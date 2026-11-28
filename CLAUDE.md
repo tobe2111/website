@@ -45,6 +45,10 @@
   3D 프린팅 연동에 필요한 건 **3D** 하나뿐입니다.
 - 승인되면 App ID · Key · Secret 을 채팅에 받지 말고, 사용자가 ur-team.com 계정의 Pages `urteam-homepage`
   → Settings → Variables and Secrets 에 **Secret** 으로 넣게 합니다(서버에서만 쓰고 화면에 드러내지 않음).
+- 2026-11-28: 열쇠 3개를 Pages Secret(JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY)에 넣음. 서버 주소 `https://open.jlcpcb.com`.
+  서명(JOP · HMAC-SHA256 · Base64)은 `ur-team-site/static/_worker.js` 의 `jlc()` — 문서 예시 키로 결과가 같은 것을 확인.
+  관리자 → 설정 · 백업 → 'JLC 연결 확인' 카드에서 API 주소 · JSON 을 넣어 시험할 수 있다(로그인 필요).
+- IP Whitelisting 은 선택 기능이라 **켜지 않습니다**(Cloudflare 는 나가는 주소가 고정되지 않음).
 - 주의: **IP Whitelisting** 이 필수면 Cloudflare 는 나가는 주소가 고정되지 않아 고정 IP 중계가 필요할 수 있습니다.
 - 계획: 무료 3D 도구에서 연 모델로 JLC 가격을 받아 유어팀 마진을 붙인 즉시 견적을 보여 주되,
   우선 유어팀 장비에 없는 소재(나일론 SLS · MJF, 금속 등)만 연결합니다.
