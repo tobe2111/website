@@ -122,6 +122,23 @@ async function admin(req, env, url) {
     }
     return new Response("", { status: 405 });
   }
+  if (p === "/api/admin/stats") { // 무료 도구 사용 기록 (달별)
+    if (!kv) return J({ kv: false });
+    const m = /^\d{4}-\d\d$/.test(url.searchParams.get("m") || "") ? url.searchParams.get("m") : month(), out = {};
+    let cursor;
+    do { const pg = await kv.list({ prefix: "t:" + m + ":", cursor }); for (const k of pg.keys) out[k.name.slice(10)] = (k.metadata && k.metadata.n) || 0; cursor = pg.list_complete ? null : pg.cursor; } while (cursor);
+    return J({ kv: true, month: m, stats: out });
+  }
+  if (p === "/api/admin/price") { // 그램당 단가 (무게 계산기에 예상 금액으로 보인다)
+    if (!kv) return J({ kv: false });
+    if (req.method === "GET") return J({ kv: true, price: (await kv.get("admin:price", "json")) || {} });
+    if (req.method === "PUT") {
+      const b = await req.json().catch(() => ({})), out = {};
+      for (const k of ["pla", "petg", "abs", "asa", "tpu", "resin", "min"]) { const n = Math.round(Number(b[k])); if (n > 0 && n < 1e7) out[k] = n; }
+      await kv.put("admin:price", JSON.stringify(out));
+      return J({ ok: true, price: out });
+    }
+  }
   if (p === "/api/admin/password" && req.method === "POST") {
     if (!kv) return new Response('{"error":"kv"}', { status: 400, headers: { "content-type": "application/json" } });
     const b = await req.json().catch(() => ({}));
@@ -141,6 +158,23 @@ async function admin(req, env, url) {
   return new Response(page.body, { status: page.status, headers: h });
 }
 
+const month = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7); // 한국 시간 기준 달
+// 무료 도구 사용 기록: POST /api/t?e=open|export|quote|lead&p=/3d-tools/stl-check/
+// 같은 곳에서 같은 일은 10분에 한 번만 센다 (KV 쓰기 한도 아끼기)
+const seen = new Map();
+async function track(req, env, url) {
+  const kv = store(env), e = url.searchParams.get("e") || "", path = url.searchParams.get("p") || "";
+  if (req.method !== "POST" || !kv || !["open", "export", "quote", "lead"].includes(e) || !/^\/[\w\/-]{1,90}$/.test(path)) return new Response(null, { status: 204 });
+  const ip = req.headers.get("cf-connecting-ip") || "0", k = ip + e + path, now = Date.now();
+  if (now - (seen.get(k) || 0) < 600e3) return new Response(null, { status: 204 });
+  seen.set(k, now); if (seen.size > 5000) seen.clear();
+  try {
+    const key = `t:${month()}:${e}|${path}`, n = (parseInt(await kv.get(key), 10) || 0) + 1;
+    await kv.put(key, String(n), { metadata: { n } });
+  } catch {}
+  return new Response(null, { status: 204 });
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -150,6 +184,12 @@ export default {
     }
     if (url.pathname === "/admin") return Response.redirect(url.origin + "/admin/", 301);
     if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) return admin(req, env, url);
+    if (url.pathname === "/api/t") return track(req, env, url);
+    if (url.pathname === "/api/price") { // 무게 계산기가 읽는 그램당 단가 (관리자가 정한 값)
+      const kv = store(env); let pr = {};
+      if (kv) { try { pr = (await kv.get("admin:price", "json")) || {}; } catch {} }
+      return J(pr, "public, max-age=300");
+    }
     if (url.pathname !== "/api/views") return env.ASSETS.fetch(req);
     const kv = env.VIEWS;
     if (req.method === "POST") {

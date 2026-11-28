@@ -471,9 +471,7 @@
       }
       const s = +$("[data-scale]").value;
       if (s !== 1) for (const p of list) for (let i = 0; i < p.pos.length; i++) p.pos[i] *= s;
-      parts = list; parts.forEach((p) => { p.on = true; }); scaleNow = 1; if ($("[data-resize]")) $("[data-resize]").value = 100;
-      baseName = files[0].name.replace(/\.[^.]+$/, "") + (files.length > 1 ? "_merged" : "");
-      upload(); refresh(); root.classList.add("is-ready");
+      use(list, files[0].name.replace(/\.[^.]+$/, "") + (files.length > 1 ? "_merged" : ""));
       // 하나로 보이는 부품 안에 떨어진 조각이 여럿이면 나눌지 묻는다
       const loose = parts.length < 400 ? parts.reduce((n, p) => n + (p.idx.length < 6e6 ? Math.max(0, islands(p).size - 1) : 0), 0) : 0;
       $("[data-islands]").hidden = !loose;
@@ -482,6 +480,13 @@
       setTimeout(() => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); }, 350);
     } catch (e) { say(L.fail + (e.message || e), true); }
   }
+  function use(list, name, quiet) { // 읽은 부품(또는 만든 모델)을 화면에 올린다
+    parts = list; parts.forEach((p) => { p.on = true; }); scaleNow = 1; if ($("[data-resize]")) $("[data-resize]").value = 100;
+    baseName = name; upload(); refresh(); root.classList.add("is-ready"); offer(false);
+    if (!quiet) beacon("open");
+  }
+  // 키링 · 리토판 만들기(p3-gen.js)가 만든 모델을 받는다
+  root.addEventListener("p3:mesh", (e) => { const m = e.detail; use([part(m.name, mesh(m.pos, m.idx))], m.file || m.name, true); say(m.msg || L.done); });
   function refresh() { // 보이는 부품만으로 정보를 다시 계산한다
     const on = chosen();
     info = on.length ? analyze(on.length > 1 ? merge(on) : on[0]) : null;
@@ -518,7 +523,7 @@
     $("[data-info-open]").classList.toggle("is-bad", !!info.open);
     const lg = $("[data-longest]"); if (lg && d.activeElement !== lg) lg.value = +Math.max(...info.size).toFixed(2);
     const on = chosen();
-    try { sessionStorage.setItem("p3-prefill", JSON.stringify({ size: `${Math.round(s[0])} × ${Math.round(s[1])} × ${Math.round(s[2])} mm`, item: `${baseName}${on.length > 1 ? ` (${L.partsLabel} ${on.length}${L.partsUnit})` : ""} (${fmt(info.vol / 1000, 1)} cm³)` })); } catch (e) {}
+    try { sessionStorage.setItem("p3-prefill", JSON.stringify({ src: (d.querySelector("h1")?.textContent || "").trim(), srcPath: location.pathname, size: `${Math.round(s[0])} × ${Math.round(s[1])} × ${Math.round(s[2])} mm`, item: `${baseName}${on.length > 1 ? ` (${L.partsLabel} ${on.length}${L.partsUnit})` : ""} (${fmt(info.vol / 1000, 1)} cm³)` })); } catch (e) {}
   }
   const save = (blob, name) => { const a = d.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; d.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
   const safe = (t) => t.replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, "_").slice(0, 80) || "part";
@@ -541,7 +546,7 @@
         for (let i = 0; i < n; i++) { save(blob.slice(i * part, (i + 1) * part), `${name}.${String(i + 1).padStart(3, "0")}`); await new Promise((r) => setTimeout(r, 350)); }
         say(`${L.saved}: ${name}.001 ~ .${String(n).padStart(3, "0")} (${n}${L.files})`);
       } else { save(blob, name); say(`${L.saved}: ${name} (${fmt(blob.size / 1048576, 2)} MB)${on.length > 1 && !each && !KEEPS[to] ? " · " + L.merged : ""}`); }
-      root.classList.add("is-done"); offer(true);
+      root.classList.add("is-done"); offer(true); beacon("export");
     } catch (e) { say(L.fail + (e.message || e), true); }
   }
   // 변환이 끝나면 출력 제안을 띄운다
@@ -589,7 +594,8 @@
 
   // ── 무게 · 재료 계산 ([data-calc] 가 있는 페이지) ─────────────────────
   const MAT = { pla: [1.24, "PLA"], petg: [1.27, "PETG"], abs: [1.04, "ABS"], asa: [1.07, "ASA"], tpu: [1.21, "TPU"], resin: [1.12, EN ? "Resin (SLA)" : "레진 (SLA)"] };
-  let lastCalc = null, lastCheck = null;
+  let lastCalc = null, lastCheck = null, PRICE = {};
+  if (root.querySelector("[data-calc]")) fetch("/api/price").then((r) => r.json()).then((j) => { PRICE = j || {}; calc(); }).catch(() => {});
   function calc() {
     const box = $("[data-calc]"); if (!box) return;
     const out = $("[data-calc-out]");
@@ -601,7 +607,9 @@
     const rows = [[EN ? "Material used" : "쓰이는 재료", `${fmt(cm3, 2)} cm³`], [EN ? "Weight (1 pc)" : "무게 (1개)", `${fmt(g, 1)} g`],
       resin ? [EN ? "Resin" : "레진 양", `${fmt(cm3, 1)} ml`] : [EN ? "Filament length" : "필라멘트 길이", `${fmt(len, 2)} m`]];
     if (qty > 1) rows.push([EN ? `Total for ${qty}` : `${qty}개 합계`, `${fmt(g * qty, 1)} g`]);
-    lastCalc = { g: g * qty, one: g, mat: MAT[m][1], qty };
+    const rate = +PRICE[m] || 0, price = rate ? Math.max(+PRICE.min || 0, Math.round(g * qty * rate / 100) * 100) : 0;
+    if (price) rows.push([EN ? "Estimated price" : "예상 금액", `${EN ? "about ₩" : "약 "}${fmt(price, 0)}${EN ? "" : "원"}`]);
+    lastCalc = { g: g * qty, one: g, mat: MAT[m][1], qty, price };
     out.textContent = "";
     for (const [a, b] of rows) { const r2 = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a; dd.textContent = b; r2.append(dt, dd); out.appendChild(r2); }
     try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = `${pf.item || baseName} · ${MAT[m][1]} ${EN ? "about" : "약"} ${fmt(g * qty, 0)} g${qty > 1 ? ` (${qty}${EN ? " pcs" : "개"})` : ""}`; sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
@@ -653,8 +661,8 @@
   }
   function resultCalc() {
     if (!info || !lastCalc) return;
-    showResult(EN ? "Estimate" : "계산 결과", EN ? `About ${fmt(lastCalc.g, 1)} g of ${lastCalc.mat}` : `${lastCalc.mat} 약 ${fmt(lastCalc.g, 1)} g`, $("[data-calc-out]"),
-      EN ? "Supports and brims are not included; real prints are usually 10–30 % heavier. Send the file and we will review it and quote by the actual material weight." : "받침(서포트)과 바닥판은 빠진 값이라 실제로는 보통 10~30% 더 나옵니다. 파일을 보내 주시면 출력 전에 검토해 피드백을 드리고, 실제로 쓰인 재료 무게로 정확히 견적해 드립니다.",
+    showResult(EN ? "Estimate" : "계산 결과", (EN ? `About ${fmt(lastCalc.g, 1)} g of ${lastCalc.mat}` : `${lastCalc.mat} 약 ${fmt(lastCalc.g, 1)} g`) + (lastCalc.price ? (EN ? ` · about ₩${fmt(lastCalc.price, 0)}` : ` · 약 ${fmt(lastCalc.price, 0)}원`) : ""), $("[data-calc-out]"),
+      EN ? "Supports and brims are not included; real prints are usually 10–30 % heavier. Send the file and we will review it and quote by the actual material weight." : (lastCalc.price ? "예상 금액은 모델 출력만 계산한 참고 값이며, 크기 · 난이도 · 후처리에 따라 달라집니다. " : "") + "받침(서포트)과 바닥판은 빠진 값이라 실제로는 보통 10~30% 더 나옵니다. 파일을 보내 주시면 출력 전에 검토해 피드백을 드리고, 실제로 쓰인 재료 무게로 정확히 견적해 드립니다.",
       EN ? "Get a print quote" : "이 무게로 출력 견적 받기");
   }
   function resultCheck() {
@@ -668,6 +676,29 @@
   $("[data-result]")?.addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
   $("[data-calc-go]")?.addEventListener("click", resultCalc);
   $("[data-check-go]")?.addEventListener("click", resultCheck);
+
+  // ── 사용 기록 (도구별 파일 연 수 · 내려받기 · 견적 클릭). 같은 페이지에서 같은 일은 한 번만 센다 ──
+  function beacon(ev) {
+    try {
+      const k = "p3-b:" + ev + ":" + location.pathname; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1");
+      navigator.sendBeacon?.(`/api/t?e=${ev}&p=${encodeURIComponent(location.pathname)}`);
+    } catch (e) {}
+  }
+  // ── 견적 문의로 넘어갈 때 지금 보는 모델을 3MF 로 묶어 문의서에 붙인다 (브라우저 안 저장소 IndexedDB 를 거친다) ──
+  const idb = () => new Promise((ok, no) => { const r = indexedDB.open("ut-p3", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  async function handoff() {
+    const on = chosen(); if (!on.length) return;
+    const blob = await W["3mf"](on, baseName), name = safe(baseName) + ".3mf", big = blob.size > 5 * 1024 * 1024;
+    const db = await idb();
+    await new Promise((ok) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put({ name, size: blob.size, big, blob: big ? null : blob, at: Date.now() }, "handoff"); t.oncomplete = ok; t.onerror = ok; });
+    beacon("quote");
+  }
+  d.addEventListener("click", (e) => {
+    const a = e.target.closest?.('a[href^="/3d-printing/#quote"], a[href^="/en/3d-printing/#quote"]');
+    if (!a || !parts.length || e.ctrlKey || e.metaKey) return;
+    e.preventDefault(); const go = () => { location.href = a.href; };
+    Promise.race([handoff(), new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).finally(go);
+  });
   const preset = root.dataset.preset; if (preset && W[preset]) $("[data-to]").value = preset;
   if (root.dataset.presetSplit) $("[data-split]").value = root.dataset.presetSplit;
 })();

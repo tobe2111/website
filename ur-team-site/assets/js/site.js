@@ -249,6 +249,29 @@
     // 3D 파일 변환기에서 넘어왔으면 크기 · 물건을 미리 채운다
     try { const pre = JSON.parse(sessionStorage.getItem("p3-prefill") || "null");
       if (pre) for (const [k, v] of [["크기", pre.size], ["Size", pre.size], ["만들 물건", pre.item], ["Item", pre.item]]) { const el = f.querySelector(`[data-msg-part="${k}"]`); if (el && !el.value && v) el.value = v; }
+      // 어느 무료 도구에서 왔는지 — 메일에 '유입 도구'로 실린다
+      if (pre && pre.src && f.querySelector('input[type="file"]')) { const h = d.createElement("input"); h.type = "hidden"; h.dataset.msgPart = EN ? "From tool" : "유입 도구"; h.value = `${pre.src} (${pre.srcPath})`; f.appendChild(h); f.dataset.fromTool = pre.srcPath; }
+    } catch (e) {}
+    // 무료 도구에서 보던 모델(3MF)을 첨부 칸에 자동으로 넣는다
+    const fileIn = f.querySelector('input[type="file"]');
+    if (fileIn && window.indexedDB && window.DataTransfer) try {
+      const r = indexedDB.open("ut-p3", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("kv");
+      r.onsuccess = () => { try {
+        const g = r.result.transaction("kv").objectStore("kv").get("handoff");
+        g.onsuccess = () => {
+          const h = g.result; if (!h || Date.now() - h.at > 3 * 3600e3) return;
+          const note = d.createElement("p"); note.className = "p3-attached";
+          if (h.big || !h.blob) { note.textContent = EN ? `Your model (${h.name}, ${(h.size / 1048576).toFixed(1)} MB) is too large to attach here. Please send it by KakaoTalk or paste a share link below.` : `보시던 모델(${h.name}, ${(h.size / 1048576).toFixed(1)} MB)은 5MB 가 넘어 자동으로 붙이지 못했습니다. 카카오톡으로 보내 주시거나 아래에 공유 링크를 붙여 주세요.`; }
+          else {
+            const dt = new DataTransfer(); dt.items.add(new File([h.blob], h.name, { type: "model/3mf" })); fileIn.files = dt.files;
+            note.textContent = EN ? `Attached the model you were viewing: ${h.name} (${(h.size / 1048576).toFixed(2)} MB). ` : `보시던 모델을 첨부했습니다: ${h.name} (${(h.size / 1048576).toFixed(2)} MB) `;
+            const x = d.createElement("button"); x.type = "button"; x.textContent = EN ? "Remove" : "빼기";
+            x.addEventListener("click", () => { fileIn.value = ""; note.remove(); }); note.appendChild(x);
+          }
+          fileIn.closest("label").after(note);
+        };
+      } catch (e) {} };
     } catch (e) {}
     if (q.get("sent")) say(q.get("sent"), true);
     if (q.get("err")) say(q.get("err"), false);
@@ -271,6 +294,7 @@
       const fileEl = f.querySelector('input[type="file"]'), picked = fileEl && fileEl.files && fileEl.files[0];
       const maxMb = Number(fileEl?.dataset.maxMb) || 5;
       if (picked && picked.size > maxMb * 1024 * 1024) { e.preventDefault(); say(L.fileBig.replace("{n}", maxMb), false); fileEl.focus(); return; }
+      if (f.dataset.fromTool) try { navigator.sendBeacon?.(`/api/t?e=lead&p=${encodeURIComponent(f.dataset.fromTool)}`); } catch (e2) {}
       // 여러 칸(관심 분야 · URL · 문제점 · 강점 · 희망 채널)을 상담 내용 한 칸으로 묶는다
       const groups = new Map();
       f.querySelectorAll("[data-msg-part]").forEach((el) => {

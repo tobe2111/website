@@ -2300,6 +2300,27 @@ a.prod:hover b { color: var(--accent); }
 .tl__cards a:hover { border-color: var(--accent); }
 .tl__cards b { font-size: 18px; letter-spacing: -.02em; }
 .tl__cards span { font-size: 14.5px; color: var(--muted); }
+.p3-attached { margin-top: -6px; padding: 10px 12px; background: #eef3ff; border-left: 3px solid var(--accent); font-size: 14px; }
+.p3-attached button { margin-left: 8px; padding: 2px 8px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.tl__drop[hidden] { display: none; }
+.tl__gen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 16px; background: var(--bg-2); border: 1px solid var(--line); }
+.tl__gen label { display: grid; gap: 4px; font-size: 13.5px; font-weight: 600; min-width: 0; }
+.tl__gen input:not([type=checkbox]), .tl__gen select { min-height: 40px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; font: inherit; font-size: 15px; width: 100%; min-width: 0; }
+.tl__gen input[type=file] { padding: 8px; }
+.tl__gen-wide { grid-column: 1 / -1; }
+.tl__gen .tl__gen-chk { display: flex; align-items: center; gap: 6px; align-self: end; min-height: 40px; }
+.tl__gen-chk input { width: 18px; height: 18px; }
+.tl__gen .btn { align-self: end; }
+@media (max-width: 600px) { .tl__gen { grid-template-columns: 1fr 1fr; } }
+.post__tools { margin: 40px 0 0; padding: 22px; background: #f2f5ff; border-left: 3px solid var(--accent); }
+.post__tools > b { font-size: 18px; letter-spacing: -.02em; }
+.post__tools > p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.post__tools ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.post__tools li a { display: grid; gap: 3px; height: 100%; padding: 14px; background: #fff; border: 1px solid var(--line-2); text-decoration: none; color: inherit; }
+.post__tools li a:hover { border-color: var(--accent); }
+.post__tools li b { font-size: 16px; }
+.post__tools li span { font-size: 13.5px; color: var(--muted); }
+.post__tools-all { display: inline-block; margin-top: 12px; font-size: 14.5px; font-weight: 600; }
 .tl__parts { margin-bottom: 4px; }
 .tl__h small { font-weight: 400; margin-left: 6px; }
 .tl__pbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
