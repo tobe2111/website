@@ -11,9 +11,9 @@
     <div class="tl__grid">
       <div class="tl__left">
         <label class="tl__drop" data-drop>
-          <input type="file" multiple accept=".stl,.obj,.ply,.off,.3mf,.glb,.gltf,.amf">
+          <input type="file" multiple accept=".stl,.obj,.ply,.off,.3mf,.glb,.gltf,.amf,.step,.stp,.iges,.igs">
           <b>3D 파일을 여기에 끌어 놓거나 눌러서 고르세요</b>
-          <span>STL · OBJ · 3MF · PLY · OFF · GLB · glTF · AMF. 파일 여러 개, 부품이 여럿 든 파일도 한 번에 엽니다.</span>
+          <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF. 파일 여러 개, 부품이 여럿 든 파일도 한 번에 엽니다.</span>
         </label>
 
         <div class="tl__view"><canvas data-view aria-label="3D 모델 보기. 끌어서 돌리고, 휠로 확대합니다" role="img"></canvas><p class="tl__hint">끌어서 돌리기 · 휠로 확대</p></div>
@@ -92,7 +92,8 @@
         <tbody>
           <tr><th scope="row">3D프린팅 · 메시</th><td>STL, OBJ, 3MF, PLY, OFF, AMF</td><td>바로 보기 · 바로 변환</td></tr>
           <tr><th scope="row">웹 · AR</th><td>GLB, glTF</td><td>바로 보기 · 바로 변환 (glTF 는 데이터가 파일 안에 든 것만)</td></tr>
-          <tr><th scope="row">산업용 CAD</th><td>STEP, STP, IGES, IGS, SAT, X_T, 3DM, DXF, DWG</td><td>파일을 보내 주시면 확인</td></tr>
+          <tr><th scope="row">CAD (STEP · IGES)</th><td>STEP, STP, IGES, IGS</td><td>바로 보기 · 바로 변환 (처음 열 때 약 7MB 해석 프로그램을 한 번 받습니다)</td></tr>
+          <tr><th scope="row">그 밖의 산업용 CAD</th><td>SAT, X_T, 3DM, DXF, DWG</td><td>파일을 보내 주시면 확인</td></tr>
           <tr><th scope="row">CAD 원본</th><td>SLDPRT, SLDASM, IPT, IAM, F3D, FCSTD, PRT, PAR</td><td>파일을 보내 주시면 확인 (원본 프로그램에서 STEP · STL 로 내보내는 것이 가장 정확합니다)</td></tr>
           <tr><th scope="row">게임 · 애니메이션</th><td>FBX, DAE, ABC, USD, USDZ, BLEND, MAX, MA, MB, C4D</td><td>파일을 보내 주시면 확인</td></tr>
           <tr><th scope="row">건축 · BIM</th><td>SKP, IFC, RVT, PLN, VWX</td><td>파일을 보내 주시면 확인</td></tr>
@@ -115,7 +116,7 @@
       <details><summary><span class="l">Q6</span>변환하면 색이나 재질도 옮겨지나요?</summary><div class="acc__body"><p>아니요. 이 도구는 형상(모양)만 옮깁니다. 색 · 재질 · 텍스처는 빠집니다. 3D프린팅에는 형상만 있으면 충분합니다.</p></div></details>
       <details><summary><span class="l">Q7</span>'열린 모서리'가 있다고 나오면 어떻게 하나요?</summary><div class="acc__body"><p>모델에 구멍이 있거나 면이 맞물리지 않은 곳이 있다는 뜻입니다. 이대로는 출력이 잘못될 수 있습니다. 파일을 보내 주시면 수정해서 출력해 드립니다.</p></div></details>
       <details><summary><span class="l">Q8</span>분할 파일은 어떻게 합치나요?</summary><div class="acc__body"><p>같은 폴더에 모든 조각(.001, .002 …)을 둔 뒤, 반디집이나 7-Zip 에서 첫 조각(.001)을 열고 압축을 풀면 원래 파일이 나옵니다.</p></div></details>
-      <details><summary><span class="l">Q9</span>STEP · SolidWorks · Fusion 360 파일도 되나요?</summary><div class="acc__body"><p>이 페이지에서는 아직 안 됩니다. 파일을 보내 주시면 변환과 출력을 함께 도와드립니다. 원본 프로그램이 있으시면 '내보내기'에서 STL 이나 3MF 로 저장하는 것이 가장 정확합니다.</p></div></details>
+      <details><summary><span class="l">Q9</span>STEP · SolidWorks · Fusion 360 파일도 되나요?</summary><div class="acc__body"><p>STEP(STP) · IGES(IGS) 는 이 페이지에서 바로 열고 STL · 3MF · OBJ 로 바꿀 수 있습니다. SolidWorks(SLDPRT) · Fusion 360(F3D) 같은 프로그램 원본은 열리지 않으니, 그 프로그램의 \'내보내기\'에서 STEP 이나 3MF 로 저장해 올려 주세요. 파일을 보내 주시면 변환과 출력을 함께 도와드립니다.</p></div></details>
       <details><summary><span class="l">Q10</span>변환한 파일을 실제로 출력할 수 있나요?</summary><div class="acc__body"><p>네. 유어팀이 출력 전에 모델 파일의 문제점(구멍, 얇은 벽, 받침이 필요한 곳 등)을 검토해 피드백을 드리고, FDM · SLA 장비 41대로 출력해 드립니다. 견적은 실제로 쓰인 재료 무게로 산정하고, 보통 3~7일 안에 출고합니다. 변환기에서 연 모델의 크기와 부피는 견적 문의서에 자동으로 채워집니다.</p></div></details>
     </div>
   </div>
@@ -123,7 +124,7 @@
 <section class="sec" id="more">
   <div class="wrap">
     <h2 class="h2">다른 무료 3D 도구</h2>
-    <ul class="tl__links"><li><a href="/3d-tools/">무료 3D 도구 모음</a></li><li><a href="/3d-tools/keychain-maker/">키링 · 명판 만들기</a></li><li><a href="/3d-tools/lithophane/">사진 리토판 만들기</a></li><li><a href="/3d-tools/print-weight/">3D프린팅 무게 계산기</a></li><li><a href="/3d-tools/stl-check/">STL 오류 검사</a></li><li><a href="/3d-tools/stl-resize/">STL 크기 조절</a></li><li><a href="/3d-tools/filament-calculator/">필라멘트 길이 · 무게 계산기</a></li></ul>
+    <ul class="tl__links"><li><a href="/3d-viewer/step/">STEP 뷰어</a></li><li><a href="/3d-converter/step-to-stl/">STEP → STL</a></li><li><a href="/3d-converter/step-to-3mf/">STEP → 3MF</a></li><li><a href="/3d-converter/iges-to-stl/">IGES → STL</a></li><li><a href="/3d-tools/">무료 3D 도구 모음</a></li><li><a href="/3d-tools/keychain-maker/">키링 · 명판 만들기</a></li><li><a href="/3d-tools/lithophane/">사진 리토판 만들기</a></li><li><a href="/3d-tools/print-weight/">3D프린팅 무게 계산기</a></li><li><a href="/3d-tools/stl-check/">STL 오류 검사</a></li><li><a href="/3d-tools/stl-resize/">STL 크기 조절</a></li><li><a href="/3d-tools/filament-calculator/">필라멘트 길이 · 무게 계산기</a></li></ul>
     <ul class="tl__links"><li><a href="/3d-converter/stl-to-obj/">STL → OBJ</a></li><li><a href="/3d-converter/obj-to-stl/">OBJ → STL</a></li><li><a href="/3d-converter/stl-to-3mf/">STL → 3MF</a></li><li><a href="/3d-converter/3mf-to-stl/">3MF → STL</a></li><li><a href="/3d-converter/stl-to-glb/">STL → GLB</a></li><li><a href="/3d-converter/glb-to-stl/">GLB → STL</a></li><li><a href="/3d-converter/obj-to-glb/">OBJ → GLB</a></li><li><a href="/3d-converter/ply-to-stl/">PLY → STL</a></li><li><a href="/3d-converter/gltf-to-stl/">glTF → STL</a></li><li><a href="/3d-converter/3mf-to-obj/">3MF → OBJ</a></li><li><a href="/3d-converter/glb-to-obj/">GLB → OBJ</a></li><li><a href="/3d-converter/3mf-to-glb/">3MF → GLB</a></li><li><a href="/3d-converter/amf-to-stl/">AMF → STL</a></li><li><a href="/3d-converter/off-to-stl/">OFF → STL</a></li><li><a href="/3d-converter/stl-to-ply/">STL → PLY</a></li></ul>
     <ul class="tl__links"><li><a href="/3d-converter/">3D 파일 변환기 (모든 형식)</a></li><li><a href="/3d-viewer/">3D 뷰어 (모든 형식)</a></li><li><a href="/3d-converter/split-zip/">3D 파일 분할 압축</a></li><li><a href="/3d-viewer/stl/">STL 뷰어</a></li><li><a href="/3d-viewer/obj/">OBJ 뷰어</a></li><li><a href="/3d-viewer/3mf/">3MF 뷰어</a></li><li><a href="/3d-viewer/glb/">GLB 뷰어</a></li><li><a href="/3d-viewer/ply/">PLY 뷰어</a></li></ul>
   </div>

@@ -17,7 +17,7 @@
     done: "준비됐습니다. 파일은 어디에도 올라가지 않았습니다.", files: "개 파일", saved: "저장했습니다", making: "파일을 만드는 중…", part: "부품", partsUnit: "개", partsLabel: "부품", showing: "보이는 것", noneShown: "고른 부품이 없습니다", merged: "이 형식은 부품 구분이 없어 하나로 합쳐 저장했습니다",
     manyParts: (n) => `이 파일에는 부품이 ${n}개 들어 있습니다. 체크를 끄면 화면과 내려받기에서 빠집니다.`, splitN: (n) => `떨어진 조각 ${n}개로 나누기`,
   };
-  const IN = ["stl", "obj", "ply", "off", "3mf", "glb", "gltf", "amf"];
+  const IN = ["stl", "obj", "ply", "off", "3mf", "glb", "gltf", "amf", "step", "stp", "iges", "igs", "brep"];
   const say = (t, bad) => { const m = $("[data-msg]"); m.textContent = t; m.classList.toggle("is-bad", !!bad); };
 
   // ── zip 읽기 · 쓰기 (3MF 는 zip 이다) ─────────────────────────────
@@ -256,11 +256,31 @@
     if (!out.length) throw new Error("glTF");
     return out;
   }
+  // STEP · IGES · BREP (CAD): 브라우저용 OpenCascade(occt-import-js, 약 7MB)를 처음 열 때 한 번만 받아 면을 삼각형으로 나눈다
+  const OCCT = "https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/";
+  let occtP = null;
+  const occt = () => occtP || (occtP = new Promise((ok, no) => {
+    say(EN ? "Loading the STEP · IGES reader (about 7 MB, first time only)…" : "STEP · IGES 해석 프로그램을 불러오는 중입니다 (약 7MB, 처음 한 번만)…");
+    const sc = d.createElement("script"); sc.src = OCCT + "occt-import-js.js"; sc.crossOrigin = "anonymous";
+    sc.onload = () => window.occtimportjs({ locateFile: (f) => OCCT + f }).then(ok, no); sc.onerror = () => { occtP = null; no(new Error(EN ? "Could not load the STEP reader. Check your connection." : "STEP 해석 프로그램을 받지 못했습니다. 인터넷 연결을 확인해 주세요.")); };
+    d.head.appendChild(sc);
+  }));
+  async function readCAD(buf, ext) {
+    const o = await occt(); say(L.reading);
+    const fn = ext === "brep" ? "ReadBrepFile" : /ig/.test(ext) ? "ReadIgesFile" : "ReadStepFile";
+    const r = o[fn](new Uint8Array(buf), { linearUnit: "millimeter", linearDeflectionType: "bounding_box_ratio", linearDeflection: 0.0008, angularDeflection: 0.4 });
+    if (!r || !r.success || !r.meshes || !r.meshes.length) throw new Error(EN ? "No solid shape found in this CAD file." : "이 CAD 파일에서 형상을 찾지 못했습니다.");
+    // CAD 는 면마다 꼭짓점을 따로 주므로, 같은 자리의 꼭짓점을 이어 닫힌 형상으로 만든다
+    return r.meshes.map((m, i) => { const P = m.attributes.position.array, I = m.index.array, flat = new Float32Array(I.length * 3);
+      for (let k = 0; k < I.length; k++) { flat[k * 3] = P[I[k] * 3]; flat[k * 3 + 1] = P[I[k] * 3 + 1]; flat[k * 3 + 2] = P[I[k] * 3 + 2]; }
+      return part(m.name || (EN ? "Body " : "바디 ") + (i + 1), weld(flat)); });
+  }
   async function readFile(f) {
     const ext = f.name.split(".").pop().toLowerCase(), buf = await f.arrayBuffer(), txt = () => new TextDecoder().decode(buf);
     switch (ext) {
       case "stl": return readSTL(buf); case "obj": return readOBJ(txt()); case "off": return [part("", readOFF(txt()))]; case "ply": return [part("", readPLY(buf))];
       case "3mf": return read3MF(buf); case "amf": return readAMF(buf); case "glb": return readGLTF(buf, true); case "gltf": return readGLTF(buf, false);
+      case "step": case "stp": case "iges": case "igs": case "brep": return readCAD(buf, ext);
       default: throw new Error(L.unsupported);
     }
   }
