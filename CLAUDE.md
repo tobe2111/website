@@ -48,6 +48,9 @@
 - 2026-11-28: 열쇠 3개를 Pages Secret(JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY)에 넣음. 서버 주소 `https://open.jlcpcb.com`.
   서명(JOP · HMAC-SHA256 · Base64)은 `ur-team-site/static/_worker.js` 의 `jlc()` — 문서 예시 키로 결과가 같은 것을 확인.
   관리자 → 설정 · 백업 → 'JLC 연결 확인' 카드에서 API 주소 · JSON 을 넣어 시험할 수 있다(로그인 필요).
+- 즉시 견적(`/api/quote/*`, 화면은 `assets/js/p3-tools.js` 의 '소재별 즉시 견적'): (JLC 원가 + 배송) × (1 + 관부가세 %) × 환율 × 마진(**최소 1.5배**, 사용자 결정).
+  관리자 → '즉시 견적' 탭에서 켜고 끔. 고객 화면에는 JLC 이름 · 달러 원가를 내보내지 않습니다. JLC 응답 모양은 `normOptions` · `/api/quote/price` 한 곳에서 읽으니
+  3D 권한 승인 뒤 실제 응답을 보고 거기만 맞추면 됩니다. 주문 만들기(order/create)는 실제 결제라 사용자 허락 전에는 만들지 않습니다.
 - IP Whitelisting 은 선택 기능이라 **켜지 않습니다**(Cloudflare 는 나가는 주소가 고정되지 않음).
 - 주의: **IP Whitelisting** 이 필수면 Cloudflare 는 나가는 주소가 고정되지 않아 고정 IP 중계가 필요할 수 있습니다.
 - 계획: 무료 3D 도구에서 연 모델로 JLC 가격을 받아 유어팀 마진을 붙인 즉시 견적을 보여 주되,

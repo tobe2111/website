@@ -2321,6 +2321,21 @@ a.prod:hover b { color: var(--accent); }
 .post__tools li b { font-size: 16px; }
 .post__tools li span { font-size: 13.5px; color: var(--muted); }
 .post__tools-all { display: inline-block; margin-top: 12px; font-size: 14.5px; font-weight: 600; }
+.tl__pop--wide { width: min(720px, calc(100% - 24px)); }
+.tl__qqty { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; font-weight: 600; }
+.tl__qqty input { width: 90px; min-height: 38px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--r); font: inherit; }
+.tl__qt { overflow-x: auto; }
+.tl__qt table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.tl__qt th, .tl__qt td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.tl__qt thead th { font-size: 13px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--ink); }
+.tl__qt .n { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tl__qt td b { display: block; }
+.tl__qt td small { color: var(--muted); font-size: 12.5px; }
+.tl__qt tr.is-na td { color: var(--muted); }
+.tl__qt tr.is-na .n { font-weight: 400; font-size: 13px; white-space: normal; }
+.tl__qt .btn { min-height: 34px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+.tl__next [data-qbtn] { margin-top: 4px; justify-self: start; }
+@media (max-width: 560px) { .tl__qt td:nth-child(2), .tl__qt th:nth-child(2) { display: none; } }
 .tl__parts { margin-bottom: 4px; }
 .tl__h small { font-weight: 400; margin-left: 6px; }
 .tl__pbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

@@ -490,7 +490,7 @@
   function refresh() { // 보이는 부품만으로 정보를 다시 계산한다
     const on = chosen();
     info = on.length ? analyze(on.length > 1 ? merge(on) : on[0]) : null;
-    list(); show(); calc(); check(); kick();
+    list(); show(); calc(); check(); kick(); qbtn();
   }
   function list() {
     const box = $("[data-parts]"), wrap = $("[data-parts-wrap]");
@@ -595,7 +595,8 @@
   // ── 무게 · 재료 계산 ([data-calc] 가 있는 페이지) ─────────────────────
   const MAT = { pla: [1.24, "PLA"], petg: [1.27, "PETG"], abs: [1.04, "ABS"], asa: [1.07, "ASA"], tpu: [1.21, "TPU"], resin: [1.12, EN ? "Resin (SLA)" : "레진 (SLA)"] };
   let lastCalc = null, lastCheck = null, PRICE = {};
-  if (root.querySelector("[data-calc]")) fetch("/api/price").then((r) => r.json()).then((j) => { PRICE = j || {}; calc(); }).catch(() => {});
+  const priceReady = fetch("/api/price").then((r) => r.json()).then((j) => { PRICE = j || {}; calc(); qbtn(); }).catch(() => {});
+  let QS = { jlc: false }; fetch("/api/quote/status").then((r) => r.json()).then((j) => { QS = j || QS; qbtn(); }).catch(() => {});
   function calc() {
     const box = $("[data-calc]"); if (!box) return;
     const out = $("[data-calc-out]");
@@ -699,6 +700,101 @@
     e.preventDefault(); const go = () => { location.href = a.href; };
     Promise.race([handoff(), new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).finally(go);
   });
+
+  // ── 소재별 즉시 견적 (팝업) ───────────────────────────────────────
+  // 유어팀 장비: 관리자가 정한 그램당 단가로 바로 계산. 제휴 생산(장비에 없는 소재): 서버가 원가 · 배송 · 관부가세 · 마진을 넣어 원화로 준다.
+  const QL = EN ? { btn: "Instant quote by material", h: "Instant quote", k: "Estimated prices", qty: "Quantity", mat: "Material", how: "Made by", days: "Delivery", price: "Price", pick: "Ask with this",
+    own: "UrTeam (in-house)", partner: "Partner production", na: "Not possible for this model", wait: "Checking more materials…", none: "No price is available yet. Send the file and we will quote it.",
+    note: "Shipping, duties and VAT included. These are automatic estimates; the final price is confirmed after we review your file.", won: "₩", d1: "3–7 days" }
+    : { btn: "소재별 즉시 견적 보기", h: "소재별 즉시 견적", k: "예상 금액", qty: "수량", mat: "소재", how: "만드는 곳", days: "받는 기간", price: "예상 금액", pick: "이 소재로 문의",
+    own: "유어팀 직접 출력", partner: "제휴 생산", na: "이 모델로는 불가", wait: "다른 소재 가격을 확인하는 중…", none: "아직 계산할 수 있는 소재가 없습니다. 파일을 보내 주시면 바로 견적해 드립니다.",
+    note: "배송비 · 관부가세 포함 금액입니다. 자동 계산한 참고 금액이며, 파일 검토 후 확정해 드립니다.", won: "원", d1: "3~7일" };
+  const OWN = [["pla", "FDM · PLA"], ["petg", "FDM · PETG"], ["abs", "FDM · ABS"], ["asa", "FDM · ASA"], ["tpu", "FDM · TPU"], ["resin", EN ? "SLA · Resin" : "SLA · 레진"]];
+  let qdlg = null, qrun = 0, qcache = { key: "", id: "", opts: null };
+  function qbtn() {
+    const box = root.querySelector(".tl__next"); if (!box) return;
+    const can = QS.jlc || OWN.some(([k]) => +PRICE[k] > 0);
+    let b = box.querySelector("[data-qbtn]");
+    if (!b) { b = d.createElement("button"); b.type = "button"; b.className = "btn btn--blue"; b.dataset.qbtn = ""; b.textContent = QL.btn; b.addEventListener("click", openQuote); box.querySelector(".btn")?.before(b); box.querySelector("a.btn")?.classList.replace("btn--blue", "btn--ghost"); }
+    b.hidden = !can || !parts.length;
+  }
+  const wonFmt = (n) => (EN ? "₩" + fmt(n, 0) : fmt(n, 0) + "원");
+  function ownRows(qty) {
+    if (!info) return [];
+    return OWN.filter(([k]) => +PRICE[k] > 0).map(([k, label]) => {
+      const resin = k === "resin", t = resin ? 2 : 3 * 0.42, shell = Math.min(info.vol, info.area * t), cm3 = (resin ? shell : shell + (info.vol - shell) * 0.15) / 1000;
+      const g = cm3 * MAT[k][0] * qty, krw = Math.max(+PRICE.min || 0, Math.round(g * PRICE[k] / 100) * 100);
+      return { label, how: QL.own, days: QL.d1, krw, ok: true };
+    });
+  }
+  function qtable(rows, pending) {
+    const wrap = d.createElement("div"); wrap.className = "tl__qt";
+    const t = d.createElement("table");
+    t.innerHTML = `<thead><tr><th scope="col">${QL.mat}</th><th scope="col">${QL.days}</th><th scope="col" class="n">${QL.price}</th><th></th></tr></thead>`;
+    const tb = d.createElement("tbody");
+    for (const r of rows) {
+      const tr = d.createElement("tr"); if (!r.ok) tr.className = "is-na";
+      const c1 = d.createElement("td"), c2 = d.createElement("td"), c3 = d.createElement("td"), c4 = d.createElement("td"); c3.className = "n";
+      const b = d.createElement("b"); b.textContent = r.label; const sm = d.createElement("small"); sm.textContent = r.how; c1.append(b, sm);
+      c2.textContent = r.ok ? r.days : "—";
+      c3.textContent = r.ok ? (r.krw ? wonFmt(r.krw) : "…") : (r.reason ? `${QL.na}: ${r.reason}` : QL.na);
+      if (r.ok && r.krw) { const a = d.createElement("button"); a.type = "button"; a.className = "btn btn--ghost"; a.textContent = QL.pick; a.addEventListener("click", () => choose(r)); c4.appendChild(a); }
+      tr.append(c1, c2, c3, c4); tb.appendChild(tr);
+    }
+    t.appendChild(tb); wrap.appendChild(t);
+    if (pending) { const p = d.createElement("p"); p.className = "tl__small"; p.textContent = QL.wait; wrap.appendChild(p); }
+    if (!rows.length && !pending) { const p = d.createElement("p"); p.textContent = QL.none; wrap.appendChild(p); }
+    return wrap;
+  }
+  function qdialog() {
+    if (qdlg) return qdlg;
+    qdlg = d.createElement("dialog"); qdlg.className = "tl__pop tl__pop--wide";
+    qdlg.innerHTML = `<button type="button" class="tl__pop-x" aria-label="${EN ? "Close" : "닫기"}">×</button><p class="tl__pop-k">${QL.k}</p><h2>${QL.h}</h2>
+      <label class="tl__qqty">${QL.qty}<input type="number" min="1" max="1000" value="1" inputmode="numeric"></label><div class="tl__pop-body"></div><p class="tl__small">${QL.note}</p>`;
+    qdlg.querySelector(".tl__pop-x").addEventListener("click", () => qdlg.close());
+    qdlg.addEventListener("click", (e) => { if (e.target === qdlg) qdlg.close(); });
+    let t = 0; qdlg.querySelector("input").addEventListener("input", () => { clearTimeout(t); t = setTimeout(fillQuote, 500); });
+    root.appendChild(qdlg); return qdlg;
+  }
+  async function post(u, body) { const r = await fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(r.status); return r.json(); }
+  async function partnerOpts() { // 모델을 한 번만 올리고, 분석이 끝날 때까지 기다린다
+    const on = chosen(), key = baseName + ":" + on.map((p) => p.idx.length).join(",") + ":" + scaleNow;
+    if (qcache.key === key && qcache.opts) return qcache;
+    qcache = { key, id: "", opts: null };
+    const blob = await W.stl(on, baseName); if (blob.size > 30 * 1024 * 1024) return qcache;
+    const fd = new FormData(); fd.append("file", blob, safe(baseName) + ".stl"); fd.append("name", safe(baseName) + ".stl");
+    const up = await (await fetch("/api/quote/upload", { method: "POST", body: fd })).json(); if (!up.id) return qcache;
+    qcache.id = up.id;
+    for (let i = 0; i < 45; i++) { const o = await post("/api/quote/options", { id: up.id }); if (o.done) { qcache.opts = o.options || []; break; } await new Promise((r) => setTimeout(r, 2000)); }
+    return qcache;
+  }
+  async function fillQuote() {
+    const run = ++qrun, body = qdlg.querySelector(".tl__pop-body"), qty = Math.max(1, Math.min(1000, Math.round(+qdlg.querySelector("input").value || 1)));
+    let rows = ownRows(qty); body.textContent = ""; body.appendChild(qtable(rows, QS.jlc));
+    if (!QS.jlc) return;
+    try {
+      const q = await partnerOpts(); if (run !== qrun) return;
+      const opts = (q.opts || []).slice(0, 14);
+      const prow = opts.map((o) => ({ label: o.name + (o.colorName ? ` · ${o.colorName}` : ""), how: QL.partner + (o.process ? ` · ${o.process}` : ""), days: (QS.days || "10~18") + (EN ? " days" : "일"), ok: o.ok, reason: o.reason, krw: 0, o }));
+      const draw = (pending) => { if (run !== qrun) return; body.textContent = ""; body.appendChild(qtable(rows.concat(prow), pending)); };
+      draw(true);
+      const todo = prow.filter((r) => r.ok);
+      for (let i = 0; i < todo.length; i += 3) {
+        await Promise.all(todo.slice(i, i + 3).map(async (r) => {
+          try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; if (!r.krw) r.ok = false; } catch (e) { r.ok = false; r.reason = ""; }
+        }));
+        draw(i + 3 < todo.length);
+      }
+      draw(false);
+    } catch (e) { if (run === qrun) { body.textContent = ""; body.appendChild(qtable(rows, false)); } }
+  }
+  function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); fillQuote(); beacon("quote"); }
+  function choose(r) {
+    const qty = Math.max(1, Math.round(+qdlg.querySelector("input").value || 1));
+    try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = `${baseName} · ${r.label} (${r.how}) ${qty}${EN ? " pcs" : "개"} · ${EN ? "instant quote" : "즉시 견적"} ${wonFmt(r.krw)}`; sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
+    const go = () => { location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; };
+    Promise.race([handoff(), new Promise((res) => setTimeout(res, 4000))]).catch(() => {}).finally(go);
+  }
   const preset = root.dataset.preset; if (preset && W[preset]) $("[data-to]").value = preset;
   if (root.dataset.presetSplit) $("[data-split]").value = root.dataset.presetSplit;
 })();

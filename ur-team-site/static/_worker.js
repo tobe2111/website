@@ -139,6 +139,31 @@ async function admin(req, env, url) {
       return J({ ok: true, price: out });
     }
   }
+  if (p === "/api/admin/quote") { // 즉시 견적 설정
+    if (!kv) return J({ kv: false });
+    if (req.method === "PUT") {
+      const b = await req.json().catch(() => ({})), o = { ...QDEF };
+      o.on = !!b.on; o.margin = Math.max(1.5, Math.min(10, +b.margin || 1.5)); o.customs = Math.max(0, Math.min(100, +b.customs || 0));
+      o.ship = Math.max(0, Math.min(1000, +b.ship || 0)); o.min = Math.max(0, Math.min(1e7, Math.round(+b.min || 0))); o.fx = Math.max(0, Math.min(5000, +b.fx || 0));
+      o.days = String(b.days || QDEF.days).slice(0, 20);
+      await kv.put("admin:quote", JSON.stringify(o));
+    }
+    const cfg = await quoteCfg(env);
+    return J({ kv: true, cfg, fx: await fxRate(env, cfg), keys: !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY) });
+  }
+  if (p === "/api/admin/quotes") { // 즉시 견적 기록 (최근 순)
+    if (!kv) return J({ kv: false });
+    const out = []; let cursor;
+    do { const pg = await kv.list({ prefix: "q:", cursor }); for (const k of pg.keys) out.push(k.name); cursor = pg.list_complete ? null : pg.cursor; } while (cursor && out.length < 2000);
+    const last = out.sort().reverse().slice(0, 200), rows = [];
+    for (const k of last) { try { const v = await kv.get(k, "json"); if (v) rows.push(v); } catch {} }
+    return J({ kv: true, rows });
+  }
+  if (p === "/api/admin/jlc/orders") { // JLC 3D 주문 목록 (읽기만)
+    if (!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY)) return J({ error: "keys" });
+    const b = await req.json().catch(() => ({}));
+    return J(await jlc(env, TDP.orders, { currentPage: Math.max(1, +b.page || 1), pageRows: 20 }));
+  }
   if (p === "/api/admin/jlc" && req.method === "POST") { // JLC 연결 확인 (관리자만): { path, body } 를 서명해 보내고 답을 그대로 보여 준다
     const b = await req.json().catch(() => ({}));
     const ready = !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
@@ -192,6 +217,104 @@ async function jlc(env, path, body) {
   return { status: r.status, trace: r.headers.get("j-trace-id"), data };
 }
 
+
+// ── 즉시 견적 (/api/quote/*) ─────────────────────────────────────
+// 유어팀 장비(FDM · SLA)는 관리자가 정한 그램당 단가로 화면에서 계산하고,
+// 장비에 없는 소재는 JLC(제휴 생산) 가격을 받아 (원가 + 배송) × (1 + 관부가세) × 환율 × 마진 으로 원화 견적을 만든다.
+// 고객에게는 JLC 이름 · 달러 원가를 보내지 않는다. 마진은 1.5배 밑으로 내려가지 않는다.
+const TDP = { upload: "/overseas/openapi/tdp/api/upload", result: "/overseas/openapi/tdp/api/file/result", price: "/overseas/openapi/tdp/api/calculate",
+  orders: "/overseas/openapi/tdp/api/order/list", detail: "/overseas/openapi/tdp/api/order/detail", progress: "/overseas/openapi/tdp/api/order/process" };
+const QDEF = { on: false, margin: 1.5, customs: 18, ship: 25, min: 10000, fx: 0, days: "10~18" };
+async function quoteCfg(env) {
+  const kv = store(env); let c = {};
+  if (kv) { try { c = (await kv.get("admin:quote", "json")) || {}; } catch {} }
+  const o = { ...QDEF, ...c }; o.margin = Math.max(1.5, +o.margin || 1.5); return o;
+}
+async function fxRate(env, cfg) {
+  if (cfg && cfg.fx > 0) return { rate: +cfg.fx, src: "manual" };
+  const kv = store(env); let cached = null;
+  if (kv) { try { cached = await kv.get("fx:usdkrw", "json"); } catch {} }
+  if (cached && Date.now() - cached.at < 12 * 3600e3) return { rate: cached.rate, src: "auto", at: cached.at };
+  try {
+    const j = await (await fetch("https://open.er-api.com/v6/latest/USD")).json(), rate = j && j.rates && j.rates.KRW;
+    if (rate > 500 && rate < 5000) { const v = { rate, at: Date.now() }; if (kv) await kv.put("fx:usdkrw", JSON.stringify(v)); return { rate, src: "auto", at: v.at }; }
+  } catch {}
+  return { rate: (cached && cached.rate) || 1450, src: cached ? "stale" : "fallback" };
+}
+const toKrw = (usd, shipUsd, cfg, fx) => Math.max(cfg.min, Math.ceil(((usd + shipUsd) * (1 + cfg.customs / 100) * fx * cfg.margin) / 100) * 100);
+// JLC 응답에서 값 찾기 (응답 모양이 확정되면 여기만 고친다)
+const dataOf = (r) => (r && r.data && typeof r.data === "object" && "data" in r.data ? r.data.data : r && r.data);
+const okOf = (r) => r && r.status === 200 && r.data && (r.data.code === 200 || r.data.success === true || r.data.code === undefined);
+function pick(o, re, depth = 0) {
+  if (!o || typeof o !== "object" || depth > 5) return undefined;
+  for (const [k, v] of Object.entries(o)) if (re.test(k) && (typeof v === "string" || typeof v === "number")) return v;
+  for (const v of Object.values(o)) { const x = pick(v, re, depth + 1); if (x !== undefined) return x; }
+}
+function findList(o, re, depth = 0) {
+  if (!o || typeof o !== "object" || depth > 5) return null;
+  if (Array.isArray(o) && o.length && typeof o[0] === "object" && Object.keys(o[0]).some((k) => re.test(k))) return o;
+  for (const v of Object.values(o)) { const x = findList(v, re, depth + 1); if (x) return x; }
+  return null;
+}
+function normOptions(raw) {
+  const d = dataOf(raw) || {}, mats = findList(d, /material/i) || [];
+  const status = String(pick(d, /status|state/i) ?? "");
+  const opts = mats.map((m) => {
+    const colors = findList(m, /color/i) || [];
+    const c0 = colors[0] || {};
+    const reason = m.reason || m.unavailableReason || m.disableReason || m.notSupportReason || "";
+    const usable = m.available ?? m.usable ?? m.enable ?? m.isAvailable ?? !reason;
+    return { mat: String(m.materialAccessId ?? m.accessId ?? m.materialId ?? m.id ?? ""), name: String(m.materialName ?? m.name ?? m.material ?? ""),
+      process: String(m.processName ?? m.process ?? m.craft ?? ""), color: String(c0.materialColorAccessId ?? c0.colorAccessId ?? c0.accessId ?? c0.id ?? ""),
+      colorName: String(c0.colorName ?? c0.name ?? ""), ok: !!usable, reason: String(reason || "") };
+  }).filter((o) => o.mat && o.name);
+  const done = opts.length > 0 || /fail|error|success|finish|done|complete/i.test(status);
+  return { done, failed: /fail|error/i.test(status) && !opts.length, options: opts };
+}
+const qhits = new Map();
+function quoteLimit(req, n) { // 같은 곳에서 한 시간에 n 번까지
+  const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (qhits.get(ip) || []).filter((x) => now - x < 3600e3);
+  if (t.length >= n) return false; t.push(now); qhits.set(ip, t); if (qhits.size > 5000) qhits.clear(); return true;
+}
+const QJ = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+async function quote(req, env, url) {
+  const p = url.pathname, cfg = await quoteCfg(env), keys = !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
+  if (p === "/api/quote/status") return QJ({ jlc: cfg.on && keys, days: cfg.days });
+  if (req.method !== "POST") return QJ({ error: "method" }, 405);
+  if (!(cfg.on && keys)) return QJ({ error: "off" }, 503);
+  if (p === "/api/quote/upload") {
+    if (!quoteLimit(req, 30)) return QJ({ error: "busy" }, 429);
+    const f = await req.formData().catch(() => null), file = f && f.get("file");
+    if (!(file instanceof Blob) || file.size > 30 * 1024 * 1024) return QJ({ error: "file" }, 400);
+    const r = await jlc(env, TDP.upload, { file, name: (f.get("name") || "model.stl").toString().slice(0, 80), meta: {} });
+    const id = pick(dataOf(r) || {}, /fileAccessId|accessId|fileId/i);
+    return id ? QJ({ id: String(id) }) : QJ({ error: "upload", trace: r.trace }, 502);
+  }
+  const b = await req.json().catch(() => ({})), id = String(b.id || "").slice(0, 120);
+  if (!id) return QJ({ error: "id" }, 400);
+  if (p === "/api/quote/options") {
+    const r = await jlc(env, TDP.result, { fileAccessId: id });
+    if (!okOf(r)) return QJ({ error: "options", trace: r.trace }, 502);
+    return QJ(normOptions(r));
+  }
+  if (p === "/api/quote/price") {
+    if (!quoteLimit(req, 200)) return QJ({ error: "busy" }, 429);
+    const qty = Math.min(1000, Math.max(1, Math.round(+b.qty || 1)));
+    const body = { fileAccessId: id, materialAccessId: String(b.mat || ""), itemCount: qty };
+    if (b.color) body.materialColorAccessId = String(b.color);
+    const r = await jlc(env, TDP.price, body), d = dataOf(r) || {};
+    if (!okOf(r)) return QJ({ error: "price", trace: r.trace }, 502);
+    const usd = +(pick(d, /^(totalPrice|totalAmount|price|amount|orderAmount)$/i) ?? pick(d, /price|amount/i)) || 0;
+    const ship = +(pick(d, /freight|shipping/i) ?? 0) || cfg.ship;
+    if (!(usd > 0)) return QJ({ error: "price", trace: r.trace }, 502);
+    const fx = await fxRate(env, cfg), krw = toKrw(usd, ship, cfg, fx.rate);
+    const kv = store(env);
+    if (kv) { try { await kv.put(`q:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify({ at: Date.now(), name: String(b.name || "").slice(0, 80), mat: String(b.matName || "").slice(0, 80), qty, usd, ship, fx: fx.rate, krw, page: String(b.page || "").slice(0, 90) }), { expirationTtl: 180 * 86400 }); } catch {} }
+    return QJ({ krw, qty, days: cfg.days });
+  }
+  return QJ({ error: "path" }, 404);
+}
+
 const month = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7); // 한국 시간 기준 달
 // 무료 도구 사용 기록: POST /api/t?e=open|export|quote|lead&p=/3d-tools/stl-check/
 // 같은 곳에서 같은 일은 10분에 한 번만 센다 (KV 쓰기 한도 아끼기)
@@ -219,6 +342,7 @@ export default {
     if (url.pathname === "/admin") return Response.redirect(url.origin + "/admin/", 301);
     if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) return admin(req, env, url);
     if (url.pathname === "/api/t") return track(req, env, url);
+    if (url.pathname.startsWith("/api/quote/")) { try { return await quote(req, env, url); } catch (e) { return QJ({ error: "server" }, 500); } }
     if (url.pathname === "/api/price") { // 무게 계산기가 읽는 그램당 단가 (관리자가 정한 값)
       const kv = store(env); let pr = {};
       if (kv) { try { pr = (await kv.get("admin:price", "json")) || {}; } catch {} }
