@@ -129,6 +129,15 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 </section>
 
 <section data-panel="set" hidden>
+  <div class="card" id="jlcCard"><h2>JLC (JLCPCB) 연결 확인</h2>
+    <p class="muted" id="jlcState">확인 중…</p>
+    <p class="muted">JLC 설명서에 나온 API 주소(예: /overseas/openapi/…)와 보낼 내용(JSON)을 넣고 보내면, 서명을 붙여 JLC 에 보내고 받은 답을 그대로 보여 줍니다. 주문을 만드는 주소는 실제 주문이 생기니 넣지 마세요.</p>
+    <form id="jf"><div class="grid" style="grid-template-columns:1fr">
+      <label>API 주소<input name="path" placeholder="/..." autocomplete="off"></label>
+      <label>보낼 내용 (JSON)<textarea name="body" rows="4">{}</textarea></label>
+    </div><div class="row" style="margin-top:12px"><button class="btn pri">보내 보기</button><span class="muted" id="jfMsg" role="status"></span></div></form>
+    <pre id="jOut" style="margin-top:12px;max-height:320px;overflow:auto;background:#f4f5f7;padding:12px;font-size:13px;white-space:pre-wrap" hidden></pre>
+  </div>
   <div class="card" id="priceCard"><h2>3D프린팅 그램당 단가</h2>
     <p class="muted">여기 넣은 값으로 '3D프린팅 무게 계산기'가 예상 금액을 보여 줍니다. 비워 두면 금액은 보이지 않고 무게만 나옵니다. 바꾸면 5분 안에 사이트에 반영됩니다.</p>
     <form id="pf"><div class="grid">
@@ -167,6 +176,8 @@ async function boot() {
   $("#where").className = "note" + (server ? "" : " warn");
   $("#where").textContent = server ? "장부는 서버에 저장됩니다. 어느 기기에서 로그인해도 같은 장부가 보입니다." : "지금은 장부가 이 브라우저에만 저장됩니다. 다른 기기에서는 보이지 않고, 브라우저 기록을 지우면 사라집니다. '설정 · 백업'에서 백업 파일을 자주 받아 두세요. (서버 저장을 켜려면 Cloudflare 에서 저장 공간 연결이 필요합니다)";
   $("#pwCard").hidden = !server; $("#priceCard").hidden = !server;
+  try { const jr = await (await fetch("/api/admin/jlc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })).json();
+    $("#jlcState").textContent = jr.configured ? `열쇠가 연결되어 있습니다. (보내는 곳: ${jr.base})` : "아직 열쇠가 없습니다. Cloudflare 에 JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY 를 Secret 으로 넣은 뒤 다시 배포해야 합니다."; } catch (e) { $("#jlcState").textContent = "확인하지 못했습니다."; }
   if (server) { try { const pr = (await (await fetch("/api/admin/price", { credentials: "same-origin" })).json()).price || {}; for (const [k, v] of Object.entries(pr)) if (pf[k]) pf[k].value = v; } catch (e) {} }
   years(); render();
 }
@@ -284,6 +295,15 @@ $("#pw").addEventListener("submit", async (e) => { e.preventDefault(); const f =
   const r = await fetch("/api/admin/password", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ current: f.current.value, next: f.next.value }) });
   const j = await r.json().catch(() => ({})); $("#pwMsg").textContent = r.ok ? "바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요." : j.error === "current" ? "지금 비밀번호가 맞지 않습니다." : j.error === "short" ? "새 비밀번호는 10자 이상이어야 합니다." : "바꾸지 못했습니다."; if (r.ok) f.reset(); });
 
+// ── JLC 연결 확인 ──────────────────────────────────────────
+$("#jf").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; let body;
+  try { body = JSON.parse(f.body.value || "{}"); } catch (x) { $("#jfMsg").textContent = "보낼 내용이 JSON 형식이 아닙니다."; return; }
+  if (/create|order\/submit|pay/i.test(f.path.value) && !confirm("주문을 만드는 주소처럼 보입니다. 실제 주문이 생길 수 있습니다. 그래도 보낼까요?")) return;
+  $("#jfMsg").textContent = "보내는 중…";
+  const r = await fetch("/api/admin/jlc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: f.path.value.trim(), body }) });
+  const j = await r.json().catch(() => ({ error: "답을 읽지 못했습니다." }));
+  $("#jfMsg").textContent = j.error ? j.error : `JLC 응답 ${j.status}` + (j.status === 401 ? " (서명 또는 열쇠가 맞지 않음)" : j.status === 403 ? " (권한 없음 · 심사 중이거나 IP 제한)" : "") + (j.trace ? ` · 추적 번호 ${j.trace}` : "");
+  $("#jOut").hidden = false; $("#jOut").textContent = JSON.stringify(j.data ?? j, null, 2); });
 // ── 단가 · 도구 통계 ─────────────────────────────────────────
 const pf = $("#pf");
 pf.addEventListener("submit", async (e) => { e.preventDefault(); const body = {}; for (const el of pf.elements) if (el.name) body[el.name] = num(el.value);

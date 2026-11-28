@@ -139,6 +139,14 @@ async function admin(req, env, url) {
       return J({ ok: true, price: out });
     }
   }
+  if (p === "/api/admin/jlc" && req.method === "POST") { // JLC 연결 확인 (관리자만): { path, body } 를 서명해 보내고 답을 그대로 보여 준다
+    const b = await req.json().catch(() => ({}));
+    const ready = !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
+    if (!b.path) return J({ configured: ready, base: jlcBase(env) });
+    if (!ready) return J({ configured: false, error: "Cloudflare 에 JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY 가 없습니다." });
+    if (!/^\/[\w\/.?=&-]{1,200}$/.test(b.path)) return J({ error: "주소 형식이 맞지 않습니다." });
+    try { return J(await jlc(env, b.path, b.body ?? {})); } catch (e) { return J({ error: String(e && e.message || e) }); }
+  }
   if (p === "/api/admin/password" && req.method === "POST") {
     if (!kv) return new Response('{"error":"kv"}', { status: 400, headers: { "content-type": "application/json" } });
     const b = await req.json().catch(() => ({}));
@@ -156,6 +164,32 @@ async function admin(req, env, url) {
   for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v);
   h.delete("content-length");
   return new Response(page.body, { status: page.status, headers: h });
+}
+
+// ── JLCPCB 오픈 API (JLC3DP 3D프린팅 견적 · 주문) ─────────────────────────
+// 서명: "POST\n경로\n유닉스초\n32자 무작위\n본문\n" 을 SecretKey 로 HMAC-SHA256 → Base64.
+// Authorization: JOP appid="…",accesskey="…",nonce="…",timestamp="…",signature="…"
+// 열쇠는 Cloudflare Pages 의 Secret(JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY)에만 둔다. 주소는 JLC_BASE 로 바꿀 수 있다.
+const jlcBase = (env) => (env.JLC_BASE || "https://open.jlcpcb.com").replace(/\/+$/, "");
+const NONCE_CH = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+async function jlcSign(secret, method, path, ts, nonce, body) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(`${method}\n${path}\n${ts}\n${nonce}\n${body}\n`)));
+  return btoa(String.fromCharCode(...sig));
+}
+// body: 객체면 JSON 으로, { file, meta } 면 파일 업로드(multipart, 서명에는 meta JSON)
+async function jlc(env, path, body) {
+  const ts = Math.floor(Date.now() / 1000), nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => NONCE_CH[b % 62]).join("");
+  let payload, signed, headers = {};
+  if (body && body.file instanceof Blob) {
+    signed = JSON.stringify(body.meta || {});
+    payload = new FormData(); payload.append("file", body.file, body.name || "model.stl"); if (body.meta) payload.append("meta", signed);
+  } else { signed = JSON.stringify(body || {}); payload = signed; headers["content-type"] = "application/json"; }
+  const signature = await jlcSign(env.JLC_SECRET_KEY, "POST", path, ts, nonce, signed);
+  headers.authorization = `JOP appid="${env.JLC_APP_ID}",accesskey="${env.JLC_ACCESS_KEY}",nonce="${nonce}",timestamp="${ts}",signature="${signature}"`;
+  const r = await fetch(jlcBase(env) + path, { method: "POST", headers, body: payload });
+  const text = await r.text(); let data; try { data = JSON.parse(text); } catch { data = text.slice(0, 2000); }
+  return { status: r.status, trace: r.headers.get("j-trace-id"), data };
 }
 
 const month = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7); // 한국 시간 기준 달
