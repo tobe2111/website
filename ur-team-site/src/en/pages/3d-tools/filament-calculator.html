@@ -1,0 +1,60 @@
+<!-- {"title": "Filament Length and Weight Calculator · how many meters in 1 kg of PLA", "name": "Filament calculator", "description": "Free filament calculator: convert PLA, PETG, ABS, ASA, TPU and nylon filament weight to length and back, for 1.75 mm and 2.85 mm, and work out how much is left on a spool.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["filament length calculator", "filament weight calculator", "how many meters in 1kg pla", "filament left on spool"]} -->
+<section class="tl-top">
+  <div class="wrap">
+    <p class="crumb"><a href="/en/">Home</a><span aria-hidden="true">/</span><a href="/en/3d-printing/">3D Printing</a><span aria-hidden="true">/</span><a href="/en/3d-tools/">Free 3D tools</a><span aria-hidden="true">/</span><span>Filament calculator</span></p>
+    <h1 class="h1">Filament length · weight calculator</h1>
+    <p class="lead">Convert filament weight to length and back, and find how much is left on a spool. The result pops up.</p>
+  </div>
+</section>
+<section class="tl" data-fcalc>
+  <div class="wrap">
+    <form class="tl__form tl__fc" data-fc>
+      <div class="tl__two"><label>Material<select name="mat"><option value="1.24">PLA (1.24 g/cm³)</option><option value="1.27">PETG (1.27 g/cm³)</option><option value="1.04">ABS (1.04 g/cm³)</option><option value="1.07">ASA (1.07 g/cm³)</option><option value="1.21">TPU (1.21 g/cm³)</option><option value="1.20">PC (1.20 g/cm³)</option><option value="1.14">Nylon PA (1.14 g/cm³)</option></select></label>
+      <label>Diameter<select name="dia"><option value="1.75">1.75 mm</option><option value="2.85">2.85 mm</option></select></label></div>
+      <label>Calculate<select name="mode"><option value="g2m">Weight → length</option><option value="m2g">Length → weight</option><option value="left">Filament left on a spool</option></select></label>
+      <div class="tl__two"><label data-f="g2m left"><span data-f-label>Weight (g)</span><input name="a" type="number" min="0" step="any" value="1000" inputmode="decimal"></label><label data-f="left">Empty spool (g)<input name="b" type="number" min="0" step="any" value="250" inputmode="decimal"></label></div>
+      <button class="btn btn--blue">Calculate</button>
+    </form>
+    <dialog class="tl__pop" data-result aria-labelledby="tl-res-h">
+      <button type="button" class="tl__pop-x" data-result-close aria-label="Close">×</button>
+      <p class="tl__pop-k">Result</p>
+      <h2 id="tl-res-h" data-result-h></h2>
+      <div class="tl__pop-body" data-result-body></div>
+      <p>Rather not deal with filament? UrTeam prints it for you on 41 FDM and SLA printers. We review your file first, and quote by the weight of material used.</p>
+      <div class="tl__pop-btns"><a class="btn btn--blue" href="/en/3d-printing/#quote" autofocus>Get a print quote</a><button type="button" class="btn btn--ghost" data-result-close>Close</button></div>
+    </dialog>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-calc.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">How many metres are in 1 kg?</h2>
+    <p class="lead">A 1 kg spool of 1.75 mm PLA holds about 335 m. Length = weight ÷ density ÷ cross-section (π × radius²). ABS is lighter, so 1 kg is longer (about 400 m); 2.85 mm filament is much shorter (about 126 m of PLA).</p>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">FAQ</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>How do I measure what is left on a spool?</summary><div class="acc__body"><p>Weigh the spool, subtract the empty spool weight (plastic spools are usually 200–280 g, cardboard 130–180 g), and choose “Filament left on a spool”.</p></div></details>
+      <details><summary><span class="l">Q2</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q3</span>Is it free?</summary><div class="acc__body"><p>Your first 3 uses are free with no sign-up. After that, log in and <a href="/en/3d-tools/subscription/">subscribe for ₩9,900 a month</a> for unlimited use. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q4</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q5</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 41 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">More free 3D tools</h2>
+    <ul class="tl__links"><li><a href="/en/3d-tools/lithophane/">Lithophane maker</a></li><li><a href="/en/3d-tools/stl-resize/">STL resize</a></li><li><a href="/en/3d-tools/filament-calculator/">Filament calculator</a></li><li><a href="/en/3d-converter/split-zip/">Split · compress 3D files</a></li><li><a href="/en/3d-viewer/step/">STEP viewer</a></li><li><a href="/en/3d-converter/step-to-stl/">STEP to STL</a></li><li><a href="/en/3d-tools/">Free 3D tools</a></li><li><a href="/en/3d-viewer/">3D viewer</a></li><li><a href="/en/3d-tools/stl-check/">STL error checker</a></li><li><a href="/en/3d-tools/print-weight/">3D print weight calculator</a></li><li><a href="/en/3d-tools/keychain-maker/">Keychain · name plate maker</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">3D printing, reviewed and done right</h2>
+    <p class="lead">We check your model before printing, send feedback, and print it on 41 FDM and SLA printers. Quotes are based on material weight.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/en/3d-printing/#quote">Get a review and print quote</a><a class="btn btn--ghost btn--lg" href="/en/3d-printing/">3D printing service</a></div>
+  </div>
+</section>
