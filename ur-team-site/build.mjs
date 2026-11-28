@@ -565,8 +565,27 @@ function renderPosts(lang) {
       <p class="post__cta-alt"><span>${EN_ ? "Prefer to chat?" : "바로 물어보고 싶다면"}</span><a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1.1.1 1.6.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>${EN_ ? "KakaoTalk" : "카카오톡 상담"}</a><a class="btn btn--ghost" href="tel:${esc(site.phone)}">${EN_ ? "Call" : "전화"} ${esc(site.phone)}</a></p>
     </aside>
     <p class="post__share"><span>이 글 공유</span><button type="button" class="btn btn--ghost" data-share>공유하기</button><button type="button" class="btn btn--ghost" data-copy data-done="주소를 복사했습니다">주소 복사</button></p>`;
+  // 3D프린팅 글 끝: 글 주제에 맞는 무료 3D 도구로 이어 준다 (도구에서 견적 문의로 이어진다)
+  const P3T = [
+    [/mesh|error|repair|hole|normal|manifold|오류|수리/, "/3d-tools/stl-check/", "STL 오류 검사", "파일에 구멍 · 뒤집힌 면이 있는지 바로 검사합니다"],
+    [/stl|obj|3mf|glb|gltf|step|format|file|파일|형식/, "/3d-converter/", "3D 파일 변환기", "STL · OBJ · 3MF · GLB 를 서로 바꿉니다"],
+    [/cost|price|weight|batch|quote|비용|단가|견적|무게/, "/3d-tools/print-weight/", "3D프린팅 무게 계산기", "모델을 올리면 재료별 출력 무게를 계산합니다"],
+    [/pla|petg|abs|asa|tpu|filament|nylon|필라멘트|재료/, "/3d-tools/filament-calculator/", "필라멘트 계산기", "무게 ↔ 길이, 스풀에 남은 양을 계산합니다"],
+    [/resin|sla|레진/, "/3d-tools/print-weight/", "레진 사용량 계산", "모델을 올리면 레진이 몇 ml 드는지 계산합니다"],
+    [/goods|keychain|keyring|gift|name|sign|굿즈|키링|명판|기념품/, "/3d-tools/keychain-maker/", "키링 · 명판 만들기", "글자만 넣으면 3D 키링 · 명판 모델을 만듭니다"],
+    [/lithophane|photo|lamp|light|사진|조명|무드등/, "/3d-tools/lithophane/", "사진 리토판 만들기", "사진을 빛에 비추면 보이는 3D 판으로 만듭니다"],
+    [/size|scale|resize|크기|치수/, "/3d-tools/stl-resize/", "STL 크기 조절", "% 나 mm 로 모델 크기를 바꿉니다"],
+  ];
+  const p3tools = (p) => {
+    if (lang !== "ko" || p.category !== "3D프린팅") return "";
+    const key = (p.slug + " " + p.title).toLowerCase(), seenU = new Set(), pick = [];
+    for (const [re, u, n, d] of P3T) if (re.test(key) && !seenU.has(n)) { seenU.add(n); pick.push([u, n, d]); }
+    if (pick.length < 2) for (const t of [["/3d-tools/stl-check/", "STL 오류 검사", "파일에 구멍 · 뒤집힌 면이 있는지 바로 검사합니다"], ["/3d-tools/print-weight/", "3D프린팅 무게 계산기", "모델을 올리면 재료별 출력 무게를 계산합니다"]]) if (!seenU.has(t[1]) && pick.length < 2) { seenU.add(t[1]); pick.push(t); }
+    return `<aside class="post__tools"><b>무료로 바로 해 보기</b><p>설치 · 회원가입 없이 브라우저에서 바로 쓰는 유어팀 무료 3D 도구입니다. 파일은 서버로 올라가지 않습니다.</p><ul>` +
+      pick.slice(0, 3).map(([u, n, d]) => `<li><a href="${u}"><b>${n}</b><span>${d}</span></a></li>`).join("") + `</ul><a class="post__tools-all" href="/3d-tools/">무료 3D 도구 모두 보기 →</a></aside>`;
+  };
   return all.map((p) => {
-    const { body: tocBody, toc } = withToc(p.body);
+    const { body: tocBody0, toc } = withToc(p.body), tocBody = tocBody0 + p3tools(p);
     const page = `<!-- ${JSON.stringify({ title: p.title, description: p.summary || excerpt(p.body), nav: "blog", image: p.cover })} -->\n` +
       tpl.replace(/\{\{post(\w+)\}\}/g, (_, k) => ({ Title: esc(p.title), Date: p.date, DateDot: p.date.replace(/-/g, "."), Views: viewsTag(p, lang, true),
         Category: esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: toc, Aside: aside.replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="">` : "", Related: related(p) })[k] ?? "");

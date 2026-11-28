@@ -56,6 +56,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   <button role="tab" aria-selected="true" data-tab="add">기록 입력</button>
   <button role="tab" aria-selected="false" data-tab="list">장부</button>
   <button role="tab" aria-selected="false" data-tab="tax">세금 계산</button>
+  <button role="tab" aria-selected="false" data-tab="stats">도구 통계</button>
   <button role="tab" aria-selected="false" data-tab="set">설정 · 백업</button>
 </nav><a href="logout">로그아웃</a></header>
 <main>
@@ -117,7 +118,25 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   </div>
 </section>
 
+<section data-panel="stats" hidden>
+  <div class="card">
+    <h2>무료 도구 통계</h2>
+    <p class="muted">무료 3D 도구에서 파일을 연 수, 내려받은 수, 견적 버튼을 누른 수, 실제로 문의를 보낸 수입니다. 같은 사람이 같은 일을 10분 안에 반복하면 한 번으로 셉니다.</p>
+    <div class="row" style="margin-bottom:12px"><label>달<input type="month" id="sm"></label><button class="btn" type="button" id="sload">불러오기</button></div>
+    <div class="sum" id="sSum"></div>
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>도구 (페이지)</th><th class="n">파일 연 수</th><th class="n">내려받기</th><th class="n">견적 클릭</th><th class="n">문의</th><th class="n">문의 전환율</th></tr></thead><tbody id="srows"></tbody></table></div>
+  </div>
+</section>
+
 <section data-panel="set" hidden>
+  <div class="card" id="priceCard"><h2>3D프린팅 그램당 단가</h2>
+    <p class="muted">여기 넣은 값으로 '3D프린팅 무게 계산기'가 예상 금액을 보여 줍니다. 비워 두면 금액은 보이지 않고 무게만 나옵니다. 바꾸면 5분 안에 사이트에 반영됩니다.</p>
+    <form id="pf"><div class="grid">
+      <label>PLA (원/g)<input name="pla" inputmode="numeric"></label><label>PETG (원/g)<input name="petg" inputmode="numeric"></label><label>ABS (원/g)<input name="abs" inputmode="numeric"></label>
+      <label>ASA (원/g)<input name="asa" inputmode="numeric"></label><label>TPU (원/g)<input name="tpu" inputmode="numeric"></label><label>레진 (원/g)<input name="resin" inputmode="numeric"></label>
+      <label>최소 금액 (원)<input name="min" inputmode="numeric" placeholder="예: 5000"></label>
+    </div><div class="row" style="margin-top:12px"><button class="btn pri">단가 저장</button><span class="muted" id="pfMsg" role="status"></span></div></form>
+  </div>
   <div class="card"><h2>백업</h2>
     <p class="muted">장부 전체를 파일 하나로 받아 두고, 다른 기기에서 불러올 수 있습니다.</p>
     <div class="row"><button class="btn" type="button" id="bk">백업 파일 받기</button><label class="btn" style="display:inline-flex;align-items:center">백업 파일 불러오기<input type="file" id="rs" accept=".json" hidden></label></div>
@@ -147,7 +166,8 @@ async function boot() {
   if (!server) { try { const l = JSON.parse(localStorage.getItem("ut-ledger") || "null"); if (l) DB = l; } catch (e) {} }
   $("#where").className = "note" + (server ? "" : " warn");
   $("#where").textContent = server ? "장부는 서버에 저장됩니다. 어느 기기에서 로그인해도 같은 장부가 보입니다." : "지금은 장부가 이 브라우저에만 저장됩니다. 다른 기기에서는 보이지 않고, 브라우저 기록을 지우면 사라집니다. '설정 · 백업'에서 백업 파일을 자주 받아 두세요. (서버 저장을 켜려면 Cloudflare 에서 저장 공간 연결이 필요합니다)";
-  $("#pwCard").hidden = !server;
+  $("#pwCard").hidden = !server; $("#priceCard").hidden = !server;
+  if (server) { try { const pr = (await (await fetch("/api/admin/price", { credentials: "same-origin" })).json()).price || {}; for (const [k, v] of Object.entries(pr)) if (pf[k]) pf[k].value = v; } catch (e) {} }
   years(); render();
 }
 function persist() {
@@ -264,6 +284,26 @@ $("#pw").addEventListener("submit", async (e) => { e.preventDefault(); const f =
   const r = await fetch("/api/admin/password", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ current: f.current.value, next: f.next.value }) });
   const j = await r.json().catch(() => ({})); $("#pwMsg").textContent = r.ok ? "바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요." : j.error === "current" ? "지금 비밀번호가 맞지 않습니다." : j.error === "short" ? "새 비밀번호는 10자 이상이어야 합니다." : "바꾸지 못했습니다."; if (r.ok) f.reset(); });
 
+// ── 단가 · 도구 통계 ─────────────────────────────────────────
+const pf = $("#pf");
+pf.addEventListener("submit", async (e) => { e.preventDefault(); const body = {}; for (const el of pf.elements) if (el.name) body[el.name] = num(el.value);
+  const r = await fetch("/api/admin/price", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  $("#pfMsg").textContent = r.ok ? "저장했습니다. 5분 안에 계산기에 반영됩니다." : "저장하지 못했습니다."; });
+const TOOLN = { "/3d-converter/": "3D 파일 변환기", "/3d-viewer/": "3D 뷰어", "/3d-tools/stl-check/": "STL 오류 검사", "/3d-tools/print-weight/": "3D프린팅 무게 계산기", "/3d-tools/stl-resize/": "STL 크기 조절",
+  "/3d-tools/keychain-maker/": "키링 · 명판 만들기", "/3d-tools/lithophane/": "리토판 만들기", "/3d-converter/split-zip/": "3D 파일 분할 압축" };
+$("#sm").value = today().slice(0, 7);
+async function stats() {
+  const r = await fetch("/api/admin/stats?m=" + $("#sm").value, { credentials: "same-origin" }), j = await r.json().catch(() => ({}));
+  if (!j.kv) { $("#srows").innerHTML = '<tr><td colspan="6" class="muted">서버 저장 공간이 연결되어 있지 않아 통계를 모을 수 없습니다.</td></tr>'; return; }
+  const by = {}; for (const [k, n] of Object.entries(j.stats || {})) { const [ev, path] = k.split("|"); (by[path] = by[path] || { open: 0, export: 0, quote: 0, lead: 0 })[ev] = n; }
+  const rows = Object.entries(by).sort((a, b) => b[1].lead - a[1].lead || b[1].open - a[1].open);
+  const t = rows.reduce((s, [, v]) => ({ open: s.open + v.open, export: s.export + v.export, quote: s.quote + v.quote, lead: s.lead + v.lead }), { open: 0, export: 0, quote: 0, lead: 0 });
+  $("#sSum").innerHTML = `<div><small>파일 연 수</small><b>${won(t.open)}</b></div><div><small>내려받기</small><b>${won(t.export)}</b></div><div><small>견적 클릭</small><b>${won(t.quote)}</b></div><div><small>문의</small><b class="good">${won(t.lead)}</b></div>`;
+  const name = (p) => TOOLN[p] || (p.startsWith("/3d-converter/") ? p.slice(14, -1).toUpperCase().replace("-TO-", " → ") + " 변환" : p.startsWith("/3d-viewer/") ? p.slice(11, -1).toUpperCase() + " 뷰어" : p);
+  $("#srows").innerHTML = rows.map(([p, v]) => `<tr><td>${esc(name(p))}<br><span class="muted">${esc(p)}</span></td><td class="n">${won(v.open)}</td><td class="n">${won(v.export)}</td><td class="n">${won(v.quote)}</td><td class="n">${won(v.lead)}</td><td class="n">${v.open ? (v.lead / v.open * 100).toFixed(1) + "%" : "-"}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">이 달에는 아직 기록이 없습니다.</td></tr>';
+}
+$("#sload").addEventListener("click", stats);
+document.querySelectorAll("[data-tab=stats]").forEach((b) => b.addEventListener("click", stats));
 // ── 탭 ─────────────────────────────────────────────────
 function tab(k) { $$("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === k))); $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== k; }); }
 $$("[data-tab]").forEach((b) => b.addEventListener("click", () => tab(b.dataset.tab)));
