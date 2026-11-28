@@ -799,6 +799,10 @@
     const go = () => { location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; };
     Promise.race([handoff(), new Promise((res) => setTimeout(res, 4000))]).catch(() => {}).finally(go);
   }
+  // 관리자 문의함에서 '3D 뷰어로 보기'로 열면 첨부 파일을 바로 불러온다 (로그인한 관리자만 받을 수 있는 주소)
+  { const qs = new URLSearchParams(location.search), src = qs.get("src");
+    if (src && /^\/api\/admin\/lead-file\?id=[\w-]{6,40}$/.test(src)) fetch(src, { credentials: "same-origin" }).then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
+      .then((b) => load([new File([b], (qs.get("name") || "model.stl").replace(/[\\/]/g, "_"))])).catch(() => say(EN ? "Could not open the attachment (log in to admin first)." : "첨부 파일을 열지 못했습니다(관리자 로그인이 필요합니다).", true)); }
   const preset = root.dataset.preset; if (preset && W[preset]) $("[data-to]").value = preset;
   if (root.dataset.presetSplit) $("[data-split]").value = root.dataset.presetSplit;
 })();

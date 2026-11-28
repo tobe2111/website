@@ -53,6 +53,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 </head>
 <body>
 <header><b>유어팀 관리자</b><nav role="tablist" aria-label="메뉴">
+  <button role="tab" aria-selected="false" data-tab="inbox">문의함</button>
   <button role="tab" aria-selected="true" data-tab="add">기록 입력</button>
   <button role="tab" aria-selected="false" data-tab="list">장부</button>
   <button role="tab" aria-selected="false" data-tab="tax">세금 계산</button>
@@ -116,6 +117,35 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     <table class="calc" id="incomeTable"></table>
     <p class="muted" style="margin-top:14px">이 계산은 장부에 적은 금액만으로 만든 <b>추정치</b>입니다. 근로 · 다른 사업 소득, 감가상각, 각종 세액공제 · 감면, 중간예납, 기납부세액은 반영하지 않았습니다. 실제 신고 전에는 세무사 확인을 받으세요.
       개인 일반과세자는 4월 · 10월에 부가세 예정고지(직전 기 납부세액의 절반)가 나올 수 있습니다.</p>
+  </div>
+</section>
+
+<section data-panel="inbox" hidden>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">문의함</h2><div class="row"><label>상태<select id="ifl"><option value="">전체</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="accepted">주문 확정</option><option value="making">제작 중</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><button class="btn" type="button" id="iload">새로 고침</button></div></div>
+    <p class="muted">홈페이지 상담 · 견적 신청서로 들어온 문의입니다. 메일과 같은 내용이 여기에도 쌓이고, 받은 날부터 365일 뒤 자동으로 지워집니다.</p>
+    <div class="sum" id="iSum" style="margin-top:12px"></div>
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>받은 때</th><th>이름 · 연락처</th><th>내용</th><th>상태</th><th class="n">금액</th></tr></thead><tbody id="irows"></tbody></table></div>
+  </div>
+  <div class="card" id="idet" hidden>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0" id="idTitle"></h2><button class="btn sm" type="button" id="idClose">닫기</button></div>
+    <div id="idBody" style="margin-top:10px"></div>
+    <div class="grid" style="margin-top:14px">
+      <label>상태<select id="idStatus"><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="accepted">주문 확정</option><option value="making">제작 중</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label>
+      <label>금액 (부가세 포함, 원)<input id="idAmount" inputmode="numeric"></label>
+    </div>
+    <label style="margin-top:10px">메모 (고객에게 안 보임)<textarea id="idNotes" rows="3"></textarea></label>
+    <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="idSave">저장</button><button class="btn" type="button" id="idDone">완료 처리 · 장부에 매출 기록</button><button class="btn" type="button" id="idDel">삭제</button><span class="muted" id="idMsg" role="status"></span></div>
+    <h3>견적서 만들기</h3>
+    <p class="muted">항목을 넣고 만들면 고객에게 보낼 견적서 주소가 생깁니다. 고객이 열어 보고 '주문 확정'을 누르면 여기 상태가 '주문 확정'으로 바뀌고, 아래 입금 안내가 보입니다.</p>
+    <div id="qItems"></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="qAdd">항목 추가</button><label class="chk"><input type="checkbox" id="qVat"> 단가에 부가세 포함</label><label>유효 기간 (일)<input id="qDays" type="number" value="14" min="1" max="90" style="width:90px"></label></div>
+    <label style="margin-top:10px">견적서에 넣을 안내 (선택)<textarea id="qMemo" rows="2" placeholder="예: 파일 검토 결과 받침 제거 후 사포 마감 포함"></textarea></label>
+    <div class="row" style="margin-top:10px"><button class="btn pri" type="button" id="qMake">견적서 만들기</button><span class="muted" id="qMsg" role="status"></span></div>
+    <p id="qLink" style="margin-top:8px"></p>
+  </div>
+  <div class="card"><h2>입금 안내 (견적서 주문 확정 뒤 고객에게 보임)</h2>
+    <form id="bf" class="row"><label style="flex:1">입금 안내<textarea name="text" rows="2" placeholder="예: 국민은행 000-00-0000-000 (예금주 유어팀) · 입금자명은 견적 번호로"></textarea></label><button class="btn pri">저장</button><span class="muted" id="bfMsg" role="status"></span></form>
   </div>
 </section>
 
@@ -256,7 +286,7 @@ function render() {
   const rows = listRows(), s = (k, f) => rows.filter((r) => r.kind === k).reduce((t, r) => t + f(r), 0);
   const sale = s("sale", (r) => r.supply), buy = s("buy", (r) => r.supply), cost = s("cost", (r) => r.supply);
   $("#listSum").innerHTML = `<div><small>매출 (공급가액)</small><b>${won(sale)}원</b></div><div><small>매입 (공급가액)</small><b>${won(buy)}원</b></div><div><small>기타 경비</small><b>${won(cost)}원</b></div><div><small>남은 금액 (매출 − 매입 − 경비)</small><b class="${sale - buy - cost < 0 ? "bad" : "good"}">${won(sale - buy - cost)}원</b></div>`;
-  $("#rows").innerHTML = rows.map((r) => `<tr><td>${r.date}</td><td><span class="tag ${r.kind}">${KN[r.kind]}</span></td><td>${esc(r.biz || "")}</td><td>${esc(r.partner)}${r.item ? "<br><span class=muted>" + esc(r.item) + "</span>" : ""}${r.memo ? "<br><span class=muted>" + esc(r.memo) + "</span>" : ""}</td><td>${EVN[r.evidence] || ""}${r.nodeduct ? "<br><span class=muted>불공제</span>" : ""}</td><td class="n">${won(r.supply)}</td><td class="n">${won(r.vat)}</td><td class="n">${won(r.supply + r.vat)}</td><td><button class="btn sm" data-edit="${r.id}">수정</button> <button class="btn sm" data-del="${r.id}">삭제</button></td></tr>`).join("") || `<tr><td colspan="9" class="muted">이 기간에 기록이 없습니다. '기록 입력'에서 첫 기록을 남겨 주세요.</td></tr>`;
+  $("#rows").innerHTML = rows.map((r) => `<tr><td>${r.date}</td><td><span class="tag ${r.kind}">${KN[r.kind]}</span></td><td>${esc(r.biz || "")}</td><td>${esc(r.partner)}${r.item ? "<br><span class=muted>" + esc(r.item) + "</span>" : ""}${r.memo ? "<br><span class=muted>" + esc(r.memo) + "</span>" : ""}</td><td>${(Object.fromEntries(EV[r.kind] || [])[r.evidence] || EVN[r.evidence]) || ""}${r.nodeduct ? "<br><span class=muted>불공제</span>" : ""}</td><td class="n">${won(r.supply)}</td><td class="n">${won(r.vat)}</td><td class="n">${won(r.supply + r.vat)}</td><td><button class="btn sm" data-edit="${r.id}">수정</button> <button class="btn sm" data-del="${r.id}">삭제</button></td></tr>`).join("") || `<tr><td colspan="9" class="muted">이 기간에 기록이 없습니다. '기록 입력'에서 첫 기록을 남겨 주세요.</td></tr>`;
   tax();
 }
 ["#ly", "#lm", "#lk", "#lb"].forEach((q) => $(q).addEventListener("change", render));
@@ -269,7 +299,7 @@ $("#rows").addEventListener("click", (e) => {
 });
 $("#csv").addEventListener("click", () => {
   const head = ["날짜", "구분", "사업", "거래처", "품목", "증빙", "매입세액 불공제", "공급가액", "부가세", "합계", "메모"];
-  const lines = [head].concat(listRows().map((r) => [r.date, KN[r.kind], r.biz, r.partner, r.item, EVN[r.evidence], r.nodeduct ? "예" : "", r.supply, r.vat, r.supply + r.vat, r.memo]));
+  const lines = [head].concat(listRows().map((r) => [r.date, KN[r.kind], r.biz, r.partner, r.item, (Object.fromEntries(EV[r.kind] || [])[r.evidence] || EVN[r.evidence]), r.nodeduct ? "예" : "", r.supply, r.vat, r.supply + r.vat, r.memo]));
   const csv = "﻿" + lines.map((l) => l.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
   dl(new Blob([csv], { type: "text/csv" }), `유어팀_장부_${$("#ly").value}${$("#lm").value ? "-" + $("#lm").value : ""}.csv`);
 });
@@ -321,6 +351,72 @@ $("#pw").addEventListener("submit", async (e) => { e.preventDefault(); const f =
   const r = await fetch("/api/admin/password", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ current: f.current.value, next: f.next.value }) });
   const j = await r.json().catch(() => ({})); $("#pwMsg").textContent = r.ok ? "바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요." : j.error === "current" ? "지금 비밀번호가 맞지 않습니다." : j.error === "short" ? "새 비밀번호는 10자 이상이어야 합니다." : "바꾸지 못했습니다."; if (r.ok) f.reset(); });
 
+// ── 문의함 · 견적서 ─────────────────────────────────────────
+const ST = { new: "신규", quoted: "견적 보냄", accepted: "주문 확정", making: "제작 중", done: "완료", lost: "보류 · 취소" };
+let LEADS = [], cur = null;
+const tKST = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
+const MESH = /\.(stl|obj|3mf|ply|off|glb|gltf|amf|step|stp|iges|igs)$/i;
+async function inbox() {
+  const j = await (await fetch("/api/admin/leads", { credentials: "same-origin" })).json().catch(() => ({}));
+  if (!j.kv) { $("#irows").innerHTML = '<tr><td colspan="5" class="muted">서버 저장 공간이 연결되어 있지 않습니다.</td></tr>'; return; }
+  LEADS = j.rows || []; drawInbox();
+}
+function drawInbox() {
+  const fl = $("#ifl").value, rows = LEADS.filter((l) => !fl || l.status === fl), c = (k) => LEADS.filter((l) => l.status === k).length;
+  $("#iSum").innerHTML = `<div><small>신규</small><b class="${c("new") ? "bad" : ""}">${c("new")}</b></div><div><small>견적 보냄</small><b>${c("quoted")}</b></div><div><small>주문 확정 · 제작 중</small><b>${c("accepted") + c("making")}</b></div><div><small>완료 금액 합계</small><b class="good">${won(LEADS.filter((l) => l.status === "done").reduce((s, l) => s + (+l.amount || 0), 0))}원</b></div>`;
+  $("#irows").innerHTML = rows.map((l) => `<tr data-id="${esc(l.id)}" style="cursor:pointer"><td>${tKST(l.at)}</td><td><b>${esc(l.name || "")}</b><br><span class="muted">${esc(l.phone || "")} ${esc(l.email || "")}</span></td><td>${esc((l.message || "").slice(0, 90))}${l.file ? '<br><span class="muted">📎 ' + esc(l.file.name) + "</span>" : ""}</td><td><span class="tag ${l.status === "new" ? "sale" : "cost"}">${ST[l.status] || l.status}</span></td><td class="n">${l.amount ? won(l.amount) : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">문의가 없습니다.</td></tr>';
+}
+$("#irows").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) openLead(tr.dataset.id); });
+$("#ifl").addEventListener("change", drawInbox); $("#iload").addEventListener("click", inbox);
+function qRow(it = {}) { const d = document.createElement("div"); d.className = "row"; d.style.marginTop = "6px";
+  d.innerHTML = `<label style="flex:2">품목<input class="qn" value="${esc(it.name || "")}"></label><label>수량<input class="qq" type="number" min="1" value="${it.qty || 1}" style="width:80px"></label><label>단가 (원)<input class="qp" inputmode="numeric" value="${it.price || ""}" style="width:130px"></label><button type="button" class="btn sm">빼기</button>`;
+  d.querySelector("button").addEventListener("click", () => d.remove()); $("#qItems").appendChild(d); }
+function openLead(id) {
+  cur = LEADS.find((l) => l.id === id); if (!cur) return;
+  $("#idet").hidden = false; $("#idTitle").textContent = `${cur.name || "이름 없음"} · ${tKST(cur.at)}`;
+  const f = cur.file, fileUrl = f ? "/api/admin/lead-file?id=" + encodeURIComponent(cur.id) : "";
+  $("#idBody").innerHTML = `<table class="calc">${[["연락처", cur.phone], ["이메일", cur.email], ["들어온 페이지", cur.page], ["예산", cur.budget], ["알게 된 경로", cur.funnel], ["광고", [cur.utm_source, cur.utm_medium, cur.utm_campaign].filter(Boolean).join(" / ")], ["이전 페이지", cur.referrer]]
+    .filter(([, v]) => v).map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table><pre style="white-space:pre-wrap;background:#f4f5f7;padding:12px;margin-top:10px;font:inherit">${esc(cur.message || "")}</pre>` +
+    (f ? `<p>📎 ${esc(f.name)} (${(f.size / 1048576).toFixed(2)} MB) <a class="btn sm" href="${fileUrl}">내려받기</a> ${MESH.test(f.name) ? `<a class="btn sm" target="_blank" href="/3d-viewer/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">3D 뷰어로 보기</a> <a class="btn sm" target="_blank" href="/3d-tools/stl-check/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">오류 검사</a>` : ""}</p>` : "") +
+    (cur.qdoc ? `<p>견적서: <a target="_blank" href="${"/q/" + esc(cur.qdoc)}">/q/${esc(cur.qdoc)}</a></p>` : "");
+  $("#idStatus").value = cur.status || "new"; $("#idAmount").value = cur.amount || ""; $("#idNotes").value = cur.notes || ""; $("#idMsg").textContent = ""; $("#qLink").textContent = ""; $("#qMsg").textContent = "";
+  $("#qItems").innerHTML = ""; qRow({ name: (cur.message || "").match(/\[만들 물건\] ([^\n]+)/)?.[1]?.slice(0, 80) || "3D프린팅 출력", qty: 1 });
+  $("#idet").scrollIntoView({ behavior: "smooth" });
+}
+$("#idClose").addEventListener("click", () => { $("#idet").hidden = true; });
+$("#qAdd").addEventListener("click", () => qRow());
+async function saveLead(extra) {
+  const body = { id: cur.id, status: $("#idStatus").value, notes: $("#idNotes").value, amount: num($("#idAmount").value), ...extra };
+  const r = await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({})); if (j.lead) Object.assign(cur, j.lead); drawInbox(); return r.ok && j.ok;
+}
+$("#idSave").addEventListener("click", async () => { $("#idMsg").textContent = (await saveLead()) ? "저장했습니다." : "저장하지 못했습니다."; });
+$("#idDone").addEventListener("click", async () => {
+  const amt = num($("#idAmount").value); if (!amt) { $("#idMsg").textContent = "금액(부가세 포함)을 먼저 넣어 주세요."; $("#idAmount").focus(); return; }
+  if (cur.ledgerId && !confirm("이미 장부에 기록한 문의입니다. 한 번 더 기록할까요?")) return;
+  const ev = prompt("증빙을 골라 숫자로 넣어 주세요.\n1 세금계산서 발행  2 카드 결제  3 현금영수증 발행  4 플랫폼 정산  5 증빙 없음", "1"); if (ev === null) return;
+  const evidence = ["tax_invoice", "card", "cash_receipt", "platform", "none"][(+ev || 5) - 1] || "none";
+  const supply = Math.round(amt / 1.1), row = { id: crypto.randomUUID(), date: today(), kind: "sale", biz: "3D프린팅", partner: cur.name || "", item: "문의 " + tKST(cur.at).slice(0, 10) + " 건", supply, vat: amt - supply, evidence, nodeduct: false, memo: "문의함에서 기록", at: Date.now() };
+  DB.rows.push(row); persist(); years(); render();
+  $("#idStatus").value = "done"; const ok = await saveLead({ doneAt: Date.now(), ledgerId: row.id });
+  $("#idMsg").textContent = ok ? `완료 처리하고 장부에 매출 ${won(amt)}원(공급가액 ${won(supply)} + 부가세 ${won(amt - supply)})을 기록했습니다.` : "장부에는 기록했지만 문의 상태 저장에 실패했습니다.";
+});
+$("#idDel").addEventListener("click", async () => { if (!confirm("이 문의와 첨부 파일을 지울까요? 되돌릴 수 없습니다.")) return;
+  await fetch("/api/admin/leads", { method: "DELETE", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: cur.id }) });
+  LEADS = LEADS.filter((l) => l.id !== cur.id); $("#idet").hidden = true; drawInbox(); });
+$("#qMake").addEventListener("click", async () => {
+  const items = [...$("#qItems").children].map((d) => ({ name: d.querySelector(".qn").value.trim(), qty: +d.querySelector(".qq").value, price: num(d.querySelector(".qp").value) })).filter((i) => i.name && i.qty && i.price);
+  if (!items.length) { $("#qMsg").textContent = "품목 · 수량 · 단가를 넣어 주세요."; return; }
+  const r = await fetch("/api/admin/qdocs", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ lead: cur.id, customer: cur.name || "", items, vatIncluded: $("#qVat").checked, validDays: +$("#qDays").value, memo: $("#qMemo").value }) });
+  const j = await r.json().catch(() => ({})); if (!j.ok) { $("#qMsg").textContent = "만들지 못했습니다."; return; }
+  cur.qdoc = j.id; cur.status = cur.status === "new" ? "quoted" : cur.status; cur.amount = j.sum.total; $("#idStatus").value = cur.status; $("#idAmount").value = j.sum.total; drawInbox();
+  $("#qMsg").textContent = `견적서를 만들었습니다. 합계 ${won(j.sum.total)}원 (공급가액 ${won(j.sum.supply)} + 부가세 ${won(j.sum.vat)})`;
+  $("#qLink").innerHTML = `<input readonly value="${esc(j.url)}" style="width:100%"> <a class="btn sm" target="_blank" href="${esc(j.url)}">열어 보기</a> <button class="btn sm" type="button" id="qCopy">주소 복사</button>`;
+  $("#qCopy").addEventListener("click", () => navigator.clipboard?.writeText(j.url).then(() => { $("#qCopy").textContent = "복사했습니다"; }));
+});
+const bf = $("#bf");
+bf.addEventListener("submit", async (e) => { e.preventDefault(); const r = await fetch("/api/admin/bank", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: bf.text.value }) }); $("#bfMsg").textContent = r.ok ? "저장했습니다." : "저장하지 못했습니다."; });
+document.querySelectorAll("[data-tab=inbox]").forEach((b) => b.addEventListener("click", async () => { inbox(); try { const j = await (await fetch("/api/admin/bank", { credentials: "same-origin" })).json(); bf.text.value = j.text || ""; } catch (e) {} }));
 // ── 즉시 견적 ─────────────────────────────────────────────
 const qf = $("#qf");
 async function qload(method, body) {
