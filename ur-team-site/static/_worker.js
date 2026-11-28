@@ -139,6 +139,41 @@ async function admin(req, env, url) {
       return J({ ok: true, price: out });
     }
   }
+  if (p === "/api/admin/leads") { // 문의함
+    if (!kv) return J({ kv: false });
+    if (req.method === "GET") return J({ kv: true, rows: await listJson(kv, "lead:", 500) });
+    const b = await req.json().catch(() => ({})), id = String(b.id || "");
+    if (!/^[\w-]{6,40}$/.test(id)) return J({ error: "id" });
+    if (req.method === "DELETE") { await kv.delete("lead:" + id); await kv.delete("leadfile:" + id); return J({ ok: true }); }
+    const L = await kv.get("lead:" + id, "json"); if (!L) return J({ error: "none" });
+    for (const k of ["status", "notes", "amount", "doneAt", "ledgerId"]) if (k in b) L[k] = typeof b[k] === "string" ? b[k].slice(0, 4000) : b[k];
+    await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
+    return J({ ok: true, lead: L });
+  }
+  if (p === "/api/admin/lead-file") {
+    const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,40}$/.test(id)) return new Response("", { status: 404 });
+    const r = await kv.getWithMetadata("leadfile:" + id, "arrayBuffer"); if (!r || !r.value) return new Response("", { status: 404 });
+    const name = (r.metadata && r.metadata.name) || "file";
+    return new Response(r.value, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, "cache-control": "no-store", "x-file-name": encodeURIComponent(name) } });
+  }
+  if (p === "/api/admin/qdocs") { // 견적서
+    if (!kv) return J({ kv: false });
+    if (req.method === "GET") return J({ kv: true, rows: await listJson(kv, "qdoc:", 300) });
+    const b = await req.json().catch(() => ({}));
+    const items = (Array.isArray(b.items) ? b.items : []).slice(0, 30).map((it) => ({ name: String(it.name || "").slice(0, 120), qty: Math.max(0, Math.round(+it.qty || 0)), price: Math.max(0, Math.round(+it.price || 0)) })).filter((it) => it.name && it.qty);
+    if (!items.length) return J({ error: "items" });
+    const id = rid(20), now = Date.now();
+    const q = { no: new Date(now + 9 * 3600e3).toISOString().slice(2, 10).replace(/-/g, "") + "-" + rid(4).toUpperCase(), at: now, customer: String(b.customer || "").slice(0, 120), items, vatIncluded: !!b.vatIncluded,
+      validDays: Math.min(90, Math.max(1, Math.round(+b.validDays || 14))), memo: String(b.memo || "").slice(0, 2000), lead: /^[\w-]{6,40}$/.test(b.lead || "") ? b.lead : "" };
+    await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
+    if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = L.status === "new" ? "quoted" : L.status; L.qdoc = id; L.amount = qdocSum(q).total; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
+    return J({ ok: true, id, url: url.origin + "/q/" + id, sum: qdocSum(q) });
+  }
+  if (p === "/api/admin/bank") { // 견적서에서 주문 확정 뒤 보여 줄 입금 안내
+    if (!kv) return J({ kv: false });
+    if (req.method === "PUT") { const b = await req.json().catch(() => ({})); await kv.put("admin:bank", String(b.text || "").slice(0, 500)); }
+    return J({ kv: true, text: (await kv.get("admin:bank")) || "" });
+  }
   if (p === "/api/admin/quote") { // 즉시 견적 설정
     if (!kv) return J({ kv: false });
     if (req.method === "PUT") {
@@ -313,6 +348,84 @@ async function quote(req, env, url) {
     return QJ({ krw, qty, days: cfg.days });
   }
   return QJ({ error: "path" }, 404);
+}
+
+
+// ── 문의함 · 견적서 ───────────────────────────────────────────────
+// 상담 · 견적 신청서는 메일(FormSubmit)과 함께 여기에도 쌓인다 → 관리자 '문의함'. 첨부 파일도 함께 보관(5MB 까지).
+// 보관 기간은 개인정보처리방침의 보유 기간(365일)과 같게 KV 자동 만료로 지운다.
+const LEAD_TTL = 365 * 86400;
+const ORG = { name: "유어팀", ceo: "정지원", biz: "479-09-02930", addr: "서울특별시 강남구 남부순환로359길 14, 3F", phone: "0503-7151-4726", email: "jiwon@ur-team.com", kakao: "https://pf.kakao.com/_AITdn/chat" };
+const LEAD_KEYS = ["name", "phone", "email", "message", "budget", "funnel", "utm_source", "utm_medium", "utm_campaign", "referrer", "page", "lang"];
+const rid = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => NONCE_CH[b % 62]).join("");
+const lhits = new Map();
+async function leadIn(req, env) {
+  const kv = store(env); if (!kv) return new Response(null, { status: 204 });
+  const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (lhits.get(ip) || []).filter((x) => now - x < 3600e3);
+  if (t.length >= 10) return new Response(null, { status: 429 }); t.push(now); lhits.set(ip, t);
+  const f = await req.formData().catch(() => null); if (!f) return new Response(null, { status: 400 });
+  if (String(f.get("website") || "")) return new Response(null, { status: 204 }); // 로봇
+  const lead = { status: "new", at: now, notes: "" };
+  for (const k of LEAD_KEYS) { const v = String(f.get(k) || "").trim(); if (v) lead[k] = v.slice(0, k === "message" ? 4000 : 300); }
+  if (!lead.name && !lead.phone && !lead.email) return new Response(null, { status: 400 });
+  const id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
+  const file = f.get("attachment");
+  if (file instanceof Blob && file.size > 0 && file.size <= 5 * 1024 * 1024) {
+    lead.file = { name: String(file.name || "file").slice(0, 120), size: file.size, type: file.type || "" };
+    await kv.put("leadfile:" + id, await file.arrayBuffer(), { expirationTtl: LEAD_TTL, metadata: lead.file });
+  }
+  await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
+  return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } });
+}
+const won0 = (n) => Math.round(n || 0).toLocaleString("ko-KR");
+const h = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function qdocSum(q) {
+  const sub = (q.items || []).reduce((s, it) => s + (+it.qty || 0) * (+it.price || 0), 0);
+  const supply = q.vatIncluded ? Math.round(sub / 1.1) : sub, vat = q.vatIncluded ? sub - supply : Math.round(sub * 0.1);
+  return { supply, vat, total: supply + vat };
+}
+function qdocPage(q, id, bank, msg) {
+  const sm = qdocSum(q), exp = q.at + (q.validDays || 14) * 86400e3, expired = Date.now() > exp && !q.acceptedAt, d = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
+  const rows = (q.items || []).map((it) => `<tr><td>${h(it.name)}</td><td class="n">${won0(it.qty)}</td><td class="n">${won0(it.price)}</td><td class="n">${won0(it.qty * it.price)}</td></tr>`).join("");
+  const done = q.acceptedAt ? `<div class="ok"><b>주문이 확정되었습니다 (${d(q.acceptedAt)})</b>${bank ? `<p>${h(bank).replace(/\n/g, "<br>")}</p>` : ""}<p>입금이 확인되면 제작을 시작하고 연락드립니다.</p></div>` : "";
+  const act = q.acceptedAt || expired ? (expired ? `<p class="warn">유효 기간이 지난 견적서입니다. 다시 견적을 요청해 주세요.</p>` : "")
+    : `<form method="post" action="/q/${h(id)}/accept"><button>이 견적으로 주문 확정</button></form><p class="s">주문을 확정하면 입금 안내가 나옵니다. 궁금한 점은 <a href="${ORG.kakao}">카카오톡</a> · ${ORG.phone} 으로 연락 주세요.</p>`;
+  return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>견적서 ${h(q.no)} | ${ORG.name}</title>
+<style>body{margin:0;background:#f4f5f7;color:#0f1216;font:15px/1.6 Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}main{max-width:760px;margin:24px auto;background:#fff;border:1px solid #dfe3e8;padding:32px}
+h1{font-size:24px;margin:0 0 4px}.m{color:#646b75;font-size:14px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{padding:10px 8px;border-bottom:1px solid #dfe3e8;text-align:left}th{font-size:13px;color:#646b75;border-bottom:1px solid #0f1216}.n{text-align:right;font-variant-numeric:tabular-nums}
+.tot td{font-weight:700;border-top:2px solid #0f1216}.g{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px;font-size:14px}.g b{display:block;font-size:12px;color:#646b75}button{margin-top:22px;width:100%;min-height:52px;border:0;border-radius:4px;background:#1747e6;color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.s{font-size:13px;color:#646b75}.ok{margin-top:20px;padding:16px;background:#eaf6ef;border-left:3px solid #11683a}.warn{margin-top:20px;color:#a32020;font-weight:600}.memo{margin-top:16px;padding:12px;background:#f4f5f7;white-space:pre-wrap;font-size:14px}
+.p{margin-top:14px;font-size:13px;background:none;color:#1747e6;width:auto;min-height:0;padding:0;text-decoration:underline}@media print{body{background:#fff}main{border:0;margin:0}button,form,.p{display:none}}@media(max-width:600px){main{margin:0;padding:20px}.g{grid-template-columns:1fr}}</style></head>
+<body><main><h1>견적서</h1><p class="m">견적 번호 ${h(q.no)} · 작성일 ${d(q.at)} · 유효 기간 ${d(exp)}까지</p>${msg ? `<p class="warn">${h(msg)}</p>` : ""}
+<div class="g"><div><b>받는 분</b>${h(q.customer || "")}</div><div><b>공급자</b>${ORG.name} (대표 ${ORG.ceo}) · 사업자등록번호 ${ORG.biz}<br>${ORG.addr}<br>${ORG.phone} · ${ORG.email}</div></div>
+<table><thead><tr><th>품목</th><th class="n">수량</th><th class="n">단가</th><th class="n">금액</th></tr></thead><tbody>${rows}
+<tr><td colspan="3">공급가액</td><td class="n">${won0(sm.supply)}원</td></tr><tr><td colspan="3">부가세 (10%)</td><td class="n">${won0(sm.vat)}원</td></tr><tr class="tot"><td colspan="3">합계</td><td class="n">${won0(sm.total)}원</td></tr></tbody></table>
+${q.memo ? `<div class="memo">${h(q.memo)}</div>` : ""}${done}${act}<button type="button" class="p" onclick="print()">인쇄 · PDF 로 저장</button></main></body></html>`,
+    { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" } });
+}
+async function qdocPublic(req, env, url) {
+  const kv = store(env), m = url.pathname.match(/^\/q\/([A-Za-z0-9]{12,40})(\/accept)?\/?$/);
+  if (!kv || !m) return new Response("견적서를 찾을 수 없습니다.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+  const id = m[1], q = await kv.get("qdoc:" + id, "json");
+  if (!q) return new Response("견적서를 찾을 수 없습니다. 주소를 다시 확인해 주세요.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+  const bank = (await kv.get("admin:bank")) || "";
+  if (m[2] && req.method === "POST") {
+    const exp = q.at + (q.validDays || 14) * 86400e3;
+    if (!q.acceptedAt && Date.now() <= exp) {
+      q.acceptedAt = Date.now(); await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
+      if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "accepted"; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
+    }
+    return new Response(null, { status: 303, headers: { location: "/q/" + id } });
+  }
+  if (!req.headers.get("cookie")?.includes("ut_admin=")) { q.views = (q.views || 0) + 1; q.viewedAt = q.viewedAt || Date.now(); await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL }); }
+  return qdocPage(q, id, bank);
+}
+async function listJson(kv, prefix, max) {
+  const names = []; let cursor;
+  do { const pg = await kv.list({ prefix, cursor }); for (const k of pg.keys) names.push(k.name); cursor = pg.list_complete ? null : pg.cursor; } while (cursor && names.length < 5000);
+  const out = [];
+  for (const k of names.sort().reverse().slice(0, max)) { try { const v = await kv.get(k, "json"); if (v) out.push({ id: k.slice(prefix.length), ...v }); } catch {} }
+  return out;
 }
 
 const month = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7); // 한국 시간 기준 달
@@ -532,6 +645,7 @@ async function toolGate(req, env, url) {
     if (p === "/api/tools/use") {
       if (req.method !== "POST") return tgJ({ error: "method" }, 405);
       if (!tgSameOrigin(req, url)) return tgJ({ error: "origin" }, 403);
+      if (await authed(req, env)) return tgJ({ allowed: true, subscribed: true, remaining: null, needLogin: false, needSub: false }); // 관리자(사장님)는 횟수 제한 없이 — 문의함 파일 확인용
       const b = await req.json().catch(() => ({})), local = Math.min(1000, Math.max(0, parseInt(b.local, 10) || 0));
       const id = await tgSession(req, env), a = cfg.kv ? await tgLoad(env, id) : null, anon = await tgAnon(req, env);
       if (a && tgSubscribed(a, now)) return tgJ({ allowed: true, subscribed: true, remaining: null, needLogin: false, needSub: false });
@@ -659,6 +773,8 @@ export default {
     if (url.pathname === "/admin") return Response.redirect(url.origin + "/admin/", 301);
     if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) return admin(req, env, url);
     if (url.pathname === "/api/t") return track(req, env, url);
+    if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
+    if (url.pathname.startsWith("/q/")) return qdocPublic(req, env, url);
     if (url.pathname.startsWith("/api/quote/")) { try { return await quote(req, env, url); } catch (e) { return QJ({ error: "server" }, 500); } }
     if (/^\/api\/(me|tools\/use|auth\/|sub\/)/.test(url.pathname)) return toolGate(req, env, url); // 무료 3D 도구 이용 횟수 · 구독 [tools-sub]
     if (url.pathname === "/api/price") { // 무게 계산기가 읽는 그램당 단가 (관리자가 정한 값)

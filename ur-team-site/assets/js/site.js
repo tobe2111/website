@@ -306,6 +306,13 @@
       });
       const msg = f.querySelector('[name="message"]');
       if (msg) msg.value = [...groups].map(([k, v]) => `[${k}] ${v.join(", ")}`).join("\n").slice(0, 2000);
+      // 관리자 '문의함'에도 같은 내용을 남긴다 (첨부 파일 포함). 메일 전달과 따로 가므로 한쪽이 실패해도 다른 쪽은 남는다
+      const toInbox = () => { try {
+        const fd = new FormData();
+        for (const el of f.querySelectorAll("input[name], textarea[name], select[name]")) { if (!el.name || el.disabled || el.type === "checkbox" || el.type === "radio") continue; if (el.type === "file") { if (el.files[0]) fd.append("attachment", el.files[0]); } else if (el.value) fd.append(el.name, el.value); }
+        fd.append("page", location.pathname); fd.append("lang", EN ? "en" : "ko");
+        return fetch("/api/lead", { method: "POST", body: fd, keepalive: !picked }).catch(() => {});
+      } catch (e3) { return Promise.resolve(); } };
       if (f.getAttribute("action") === "#") {
         e.preventDefault();
         say(L.off, false);
@@ -329,9 +336,12 @@
           f.querySelectorAll("input:not([type=file]), textarea").forEach((el) => { if (el.name && !el.value) el.disabled = true; }); // 빈 칸은 메일에 안 나오게
           f.action = f.action.replace("/ajax/", "/");
           f.enctype = "multipart/form-data";
-          return; // 브라우저가 폼을 그대로 보낸다
+          e.preventDefault(); // 문의함에 먼저 남긴 뒤(최대 8초) 폼을 그대로 보낸다
+          Promise.race([toInbox(), new Promise((r) => setTimeout(r, 8000))]).finally(() => HTMLFormElement.prototype.submit.call(f));
+          return;
         }
         e.preventDefault();
+        toInbox();
         const utm = ["utm_source", "utm_medium", "utm_campaign"].map(v).filter(Boolean).join(" / ");
         // 메일은 대표님이 읽기 쉽게: 한국어 항목 이름, 빈 칸은 빼고, 중요한 것부터
         const KO = { "Service needed": "필요한 일", "Item": "만들 물건", "Quantity": "수량", "Size": "크기", "Needed by": "필요한 날짜", "File link": "파일 링크", "Areas of interest": "관심 분야", "Inquiry": "문의 내용", "Company URL": "회사 URL", "Marketing services": "마케팅 상품",
