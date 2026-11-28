@@ -1,0 +1,169 @@
+// 무료 3D 도구 이용 횟수 · 구독 안내 (/3d-tools/ · /3d-converter/ · /3d-viewer/ · /3d-tools/subscription/)
+// 도구는 '일을 하는 순간'(모델 열기 · 내려받기 · 계산)에 UTGate.use() 를 부른다. false 면 그 일을 하지 않는다.
+//   · 처음 3번은 누구나 무료. 4번째에 로그인(구글 · 카카오) + 월 9,900원 구독 안내 창을 띄운다.
+//   · 서버(_worker.js 의 tools-sub 구역)가 서명한 쿠키 · 계정으로 센다. 이 브라우저 저장소(localStorage)에도 사본을 두고 큰 값을 쓴다.
+//   · 서버에 닿지 못하면 이 브라우저 사본만으로 센다(도구가 멈추지 않게).
+// 페이지 내용은 막지 않는다 — 검색엔진은 그대로 모든 글을 읽는다.
+(() => {
+  const d = document, EN = d.documentElement.lang === "en", LS = "ut-tools-uses", FREE = 3;
+  const T = EN ? {
+    k: "You have used your 3 free uses", h: "Unlimited 3D tools for ₩9,900 a month",
+    p: "Log in and subscribe to keep using every converter, viewer, checker, calculator and maker without limits.",
+    li: ["All free 3D tools, no limits", "Billed automatically each month on the day you subscribe", "Cancel any time — access stops immediately when you cancel (no partial refund for the current month)"],
+    google: "Continue with Google", kakao: "Continue with Kakao", loginOff: "Login coming soon", sub: "Subscribe — ₩9,900/month", subOff: "Subscription coming soon",
+    more: "Plan details", close: "Close", left: (n) => n > 0 ? `${n} free use${n > 1 ? "s" : ""} left` : "That was your last free use",
+  } : {
+    k: "무료 이용 3번을 모두 쓰셨습니다", h: "월 9,900원으로 모든 3D 도구를 제한 없이",
+    p: "로그인하고 구독하면 변환 · 뷰어 · 검사 · 계산 · 만들기 도구를 횟수 제한 없이 쓰실 수 있습니다.",
+    li: ["모든 무료 3D 도구 무제한 이용", "구독한 날과 같은 날 매달 9,900원 자동결제", "언제든 해지할 수 있고, 해지하면 그 즉시 이용이 멈춥니다(이번 달 남은 기간은 일할 환불되지 않음)"],
+    google: "구글로 로그인", kakao: "카카오로 로그인", loginOff: "로그인 준비 중", sub: "월 9,900원 구독하기", subOff: "구독 준비 중",
+    more: "요금 · 해지 안내 보기", close: "닫기", left: (n) => n > 0 ? `무료 이용이 ${n}번 남았습니다` : "마지막 무료 이용이었습니다",
+  };
+  const PAGE = EN ? "/en/3d-tools/subscription/" : "/3d-tools/subscription/";
+  let meP = null;
+  const me = (fresh) => (!fresh && meP) || (meP = fetch("/api/me", { credentials: "same-origin", cache: "no-store" })
+    .then((r) => (r.ok && /json/.test(r.headers.get("content-type") || "") ? r.json() : null)).catch(() => null));
+  const localN = () => { try { return Math.max(0, parseInt(localStorage.getItem(LS), 10) || 0); } catch (e) { return 0; } };
+  const setLocal = (n) => { try { if (n > localN()) localStorage.setItem(LS, String(n)); } catch (e) {} };
+  const el = (tag, attrs, kids) => { const e = d.createElement(tag); for (const k in attrs || {}) { if (k === "text") e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); } (kids || []).forEach((c) => c && e.appendChild(c)); return e; };
+  const loginHref = (pv, next) => `/api/auth/${pv}/start?next=${encodeURIComponent(next || location.pathname)}`;
+
+  // 공용 단추 묶음: 로그인 전이면 구글 · 카카오, 로그인 뒤면 구독. 열쇠가 없으면 '준비 중'.
+  function actions(m, next) {
+    const out = [];
+    if (!m || !m.user) {
+      if (m && m.login && m.login.google) out.push(el("a", { class: "btn btn--blue", href: loginHref("google", next), "data-gate-login": "google", text: T.google }));
+      if (m && m.login && m.login.kakao) out.push(el("a", { class: "btn btn--kakao", href: loginHref("kakao", next), "data-gate-login": "kakao", text: T.kakao }));
+      if (!out.length) out.push(el("button", { type: "button", class: "btn btn--ghost", disabled: "", "data-gate-off": "", text: T.loginOff }));
+    } else if (m.billing) out.push(el("a", { class: "btn btn--blue", href: PAGE + "#plan", "data-gate-sub": "", text: T.sub }));
+    else out.push(el("button", { type: "button", class: "btn btn--ghost", disabled: "", "data-gate-off": "", text: T.subOff }));
+    return out;
+  }
+  let style = false;
+  function css() {
+    if (style) return; style = true;
+    d.head.appendChild(el("style", { text: ".btn--kakao{background:#fee500;color:#191600;border-color:#fee500}.btn--kakao:hover{background:#f5dc00;color:#191600}" +
+      ".tg-note{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;max-width:calc(100% - 32px);padding:10px 16px;background:#0f1216;color:#fff;font-size:14px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.25)}" +
+      ".tg-note a{color:#9db8ff;margin-left:8px}" }));
+  }
+  async function modal() {
+    css();
+    const m = await me(true);
+    let dlg = d.querySelector("[data-gate]");
+    if (dlg) dlg.remove();
+    dlg = el("dialog", { class: "tl__pop", "data-gate": "", "aria-labelledby": "tg-h" }, [
+      el("button", { type: "button", class: "tl__pop-x", "data-gate-close": "", "aria-label": T.close, text: "×" }),
+      el("p", { class: "tl__pop-k", text: T.k }), el("h2", { id: "tg-h", text: T.h }), el("p", { text: T.p }),
+      el("ul", {}, T.li.map((t) => el("li", { text: t }))),
+      el("div", { class: "tl__pop-btns" }, actions(m)),
+      el("p", {}, [el("a", { href: PAGE, text: T.more })]),
+    ]);
+    d.body.appendChild(dlg);
+    dlg.querySelector("[data-gate-close]").addEventListener("click", () => dlg.close());
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+    d.querySelectorAll("dialog[open]").forEach((x) => x !== dlg && x.close());
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+  }
+  let noteT = 0;
+  function note(n) {
+    css();
+    let b = d.querySelector(".tg-note");
+    if (!b) { b = el("div", { class: "tg-note", role: "status" }); d.body.appendChild(b); }
+    b.textContent = T.left(n); b.appendChild(el("a", { href: PAGE, text: T.more }));
+    b.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { b.hidden = true; }, 5000);
+  }
+  async function use() {
+    let r = null;
+    try {
+      const res = await fetch("/api/tools/use", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ local: localN(), p: location.pathname }) });
+      if (res.ok && /json/.test(res.headers.get("content-type") || "")) r = await res.json();
+    } catch (e) { r = null; }
+    if (!r || typeof r.allowed !== "boolean") { // 서버에 닿지 못함 → 이 브라우저 사본으로만 센다
+      const n = localN();
+      r = n >= FREE ? { allowed: false } : (setLocal(n + 1), { allowed: true, remaining: FREE - n - 1 });
+    } else if (typeof r.uses === "number") setLocal(r.uses);
+    if (!r.allowed) { modal(); return false; }
+    if (!r.subscribed && typeof r.remaining === "number") note(r.remaining);
+    return true;
+  }
+  window.UTGate = { use, me };
+
+  // ── 구독 페이지 (/3d-tools/subscription/) ─────────────────────────────
+  const box = d.querySelector("[data-subpage]");
+  if (!box) return;
+  const S = EN ? {
+    off: "Subscriptions are being set up. Please check back soon — the first 3 uses of every tool are free in the meantime.",
+    guest: "Log in with Google or Kakao to subscribe. Your free-use count carries over.", loggedAs: "Logged in as", logout: "Log out",
+    none: "Not subscribed", active: "Active", past_due: "Payment failed — retrying", canceled: "Canceled (access stopped)", expired: "Ended",
+    plan: "Plan", planV: "3D tools monthly · ₩9,900 / month (VAT incl.)", status: "Status", card: "Card", next: "Next billing date", started: "Started", uses: "Free uses",
+    agree: "I understand that ₩9,900 is charged now and then automatically every month on the same day, and that canceling stops access immediately with no partial refund for the current month.",
+    needAgree: "Please tick the box to confirm the auto-billing terms.", go: "Subscribe — ₩9,900/month", goOff: "Subscription coming soon",
+    cancel: "Cancel subscription", confirm: "Cancel now? Access stops immediately and the rest of this month is not refunded.", sdk: "Could not open the card window. Please reload (an ad blocker may be blocking it).",
+    msg: { ok: "Subscribed. All tools are now unlimited.", canceled: "Card registration was canceled.", cardfail: "Card registration failed. Please try again.", payfail: "Payment failed: ", unknown: "We could not confirm the payment yet. Please check again in a few minutes — you will not be charged twice.", mismatch: "Card details did not match your login. Please try again.", login: "Login failed. Please try again.", off: "Subscriptions are being set up." },
+  } : {
+    off: "구독 결제를 준비하고 있습니다. 그동안에도 모든 도구를 3번까지 무료로 쓰실 수 있습니다.",
+    guest: "구글이나 카카오로 로그인한 뒤 구독할 수 있습니다. 지금까지 쓴 무료 횟수는 그대로 이어집니다.", loggedAs: "로그인:", logout: "로그아웃",
+    none: "구독 안 함", active: "이용 중", past_due: "결제 실패 · 다시 시도 중", canceled: "해지됨 (이용 중지)", expired: "종료됨",
+    plan: "요금제", planV: "3D 도구 월 구독 · 월 9,900원 (부가세 포함)", status: "상태", card: "결제 카드", next: "다음 결제일", started: "시작일", uses: "쓴 무료 횟수",
+    agree: "지금 9,900원이 결제되고, 이후 매달 같은 날 9,900원이 자동결제되는 것에 동의합니다. 해지하면 그 즉시 이용이 멈추고 이번 달 남은 기간은 일할 환불되지 않는다는 것을 확인했습니다.",
+    needAgree: "자동결제 안내를 확인하고 동의에 표시해 주세요.", go: "월 9,900원 구독하기", goOff: "구독 준비 중",
+    cancel: "구독 해지", confirm: "지금 해지할까요? 해지하면 그 즉시 이용이 멈추고, 이번 달 남은 기간은 환불되지 않습니다.", sdk: "결제 창을 불러오지 못했습니다. 새로고침해 주세요. (광고 차단 프로그램이 막고 있을 수 있습니다)",
+    msg: { ok: "구독이 시작됐습니다. 이제 모든 도구를 제한 없이 쓰실 수 있습니다.", canceled: "카드 등록을 취소하셨습니다.", cardfail: "카드 등록에 실패했습니다. 다시 시도해 주세요.", payfail: "결제에 실패했습니다: ", unknown: "결제 결과를 아직 확인하지 못했습니다. 몇 분 뒤 다시 확인해 주세요. 두 번 결제되지 않습니다.", mismatch: "카드 등록 정보가 로그인한 계정과 맞지 않습니다. 다시 시도해 주세요.", login: "로그인에 실패했습니다. 다시 시도해 주세요.", off: "구독 결제를 준비하고 있습니다." },
+  };
+  const won = (n) => (EN ? "₩" : "") + Number(n).toLocaleString(EN ? "en-US" : "ko-KR") + (EN ? "" : "원");
+  const dt = (s) => s ? (EN ? s : `${+s.slice(0, 4)}년 ${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일`) : "—";
+  function row(k, v) { return el("div", {}, [el("dt", { text: k }), el("dd", { text: v })]); }
+  async function render() {
+    const m = await me(true), q = new URLSearchParams(location.search).get("msg");
+    box.textContent = "";
+    if (q && S.msg[q]) box.appendChild(el("p", { class: "msg " + (q === "ok" ? "ok" : "err"), role: "status", "data-sub-msg": q, text: S.msg[q] + (q === "payfail" && m && m.subError ? m.subError : "") }));
+    if (!m || !m.ready) { box.appendChild(el("p", { "data-sub-off": "", text: S.off })); return; }
+    const s = m.sub, st = m.subscribed ? s.status : s ? s.status : "none";
+    if (m.user) box.appendChild(el("p", { class: "tg-who" }, [d.createTextNode(`${S.loggedAs} ${m.user.name || m.user.email || m.user.provider} (${m.user.provider === "google" ? "Google" : "Kakao"}) · `),
+      el("a", { href: `/api/auth/logout?next=${encodeURIComponent(location.pathname)}`, text: S.logout })]));
+    const dl = el("dl", { class: "tl__info", "data-sub-state": st }, [row(S.plan, S.planV), row(S.status, S[st] || S.none)]);
+    if (m.subscribed) { dl.appendChild(row(S.card, s.card)); dl.appendChild(row(S.next, dt(s.next))); dl.appendChild(row(S.started, dt(s.started))); }
+    else dl.appendChild(row(S.uses, `${Math.min(m.uses, m.free)} / ${m.free}`));
+    if (s && s.lastError && s.status === "past_due") dl.appendChild(row(EN ? "Last error" : "실패 이유", s.lastError));
+    box.appendChild(dl);
+    const btns = el("div", { class: "tl__pop-btns" });
+    if (!m.user) { box.appendChild(el("p", { text: S.guest })); actions(m, location.pathname).forEach((b) => btns.appendChild(b)); }
+    else if (m.subscribed) {
+      const c = el("button", { type: "button", class: "btn btn--ghost", "data-sub-cancel": "", text: S.cancel });
+      c.addEventListener("click", async () => {
+        if (!confirm(S.confirm)) return;
+        c.disabled = true;
+        await fetch("/api/sub/cancel", { method: "POST", credentials: "same-origin" }).catch(() => null);
+        history.replaceState(null, "", location.pathname); render();
+      });
+      btns.appendChild(c);
+    } else if (!m.billing) btns.appendChild(el("button", { type: "button", class: "btn btn--ghost", disabled: "", "data-gate-off": "", text: S.goOff }));
+    else {
+      const ag = el("input", { type: "checkbox", id: "tg-agree", "data-sub-agree": "" });
+      box.appendChild(el("label", { class: "agree", for: "tg-agree" }, [ag, el("span", { text: S.agree })]));
+      const go = el("button", { type: "button", class: "btn btn--blue", "data-sub-go": "", text: S.go });
+      go.addEventListener("click", async () => {
+        if (!ag.checked) { alert(S.needAgree); ag.focus(); return; }
+        go.disabled = true;
+        try {
+          const r = await fetch("/api/sub/start", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: EN ? "en" : "ko" }) });
+          const j = await r.json();
+          if (j.already) { render(); return; }
+          if (!j.clientKey) throw new Error(j.message || S.msg.off);
+          if (typeof window.TossPayments !== "function") await new Promise((ok, no) => { const sc = el("script", { src: "https://js.tosspayments.com/v2/standard" }); sc.onload = ok; sc.onerror = () => no(new Error(S.sdk)); d.head.appendChild(sc); });
+          const opts = { method: "CARD", successUrl: j.successUrl, failUrl: j.failUrl };
+          if (j.customerEmail) opts.customerEmail = j.customerEmail;
+          if (j.customerName) opts.customerName = j.customerName;
+          await window.TossPayments(j.clientKey).payment({ customerKey: j.customerKey }).requestBillingAuth(opts);
+        } catch (e) {
+          go.disabled = false;
+          if (e && (e.code === "USER_CANCEL" || e.code === "PAY_PROCESS_CANCELED")) return;
+          alert((e && e.message) || S.sdk);
+        }
+      });
+      btns.appendChild(go);
+    }
+    box.appendChild(btns);
+  }
+  css(); render();
+})();

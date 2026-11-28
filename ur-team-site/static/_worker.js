@@ -209,6 +209,323 @@ async function track(req, env, url) {
   return new Response(null, { status: 204 });
 }
 
+// ══════════════════════════════════════════════════════════════════════════════
+// ── 무료 3D 도구: 이용 횟수 · 로그인(구글 · 카카오) · 월 구독(토스 자동결제) ── [tools-sub 시작]
+// 이 구역은 한 덩어리다. 바깥과 닿는 곳은 아래 export default 안의 한 줄(toolGate 부르기)뿐이다.
+//
+// 규칙(사장님이 정함)
+//   · 누구나 무료 3번. 4번째부터는 로그인 + 월 9,900원 구독(매달 자동결제)이어야 쓴다. 구독자는 무제한.
+//   · 해지하면 그 즉시 이용이 멈춘다(이번 달 남은 기간 일할 환불 없음). 7일 안 · 미사용 환불은 문의로.
+//   · 페이지는 막지 않는다. 도구가 '일을 하는 순간'(모델 열기 · 내려받기 · 계산)만 이 창구에 묻는다.
+// 사람 구분
+//   · 로그인 전: 서명한 쿠키(ut_free, SESSION_SECRET 으로 HMAC)에 센 수 + 브라우저 저장소 사본 중 큰 값.
+//     시크릿 창 · 쿠키 삭제면 처음부터 다시 센다(받아들인 한계).
+//   · 로그인 뒤: KV 의 계정(acct:g:… / acct:k:…)에 센다. 로그인할 때 로그인 전 수와 큰 값으로 합친다.
+//   · 구글 · 카카오 액세스 토큰은 사용자 정보를 한 번 읽고 버린다(저장 안 함).
+// 저장: KV (ACCOUNTS, 없으면 VIEWS). KV · SESSION_SECRET 이 없으면 로그인 · 구독은 '준비 중', 셈은 브라우저 쪽만.
+// 결제: 토스페이먼츠 자동결제(빌링) — 엔진(cloudflare/src/billing.js)과 같은 방식.
+//   카드 등록(requestBillingAuth) → /api/sub/success 에서 빌링키 발급 → AES-GCM 으로 잠가 저장 → 첫 달 바로 결제.
+//   매달 결제는 Pages 에 정기 작업이 없어서 GitHub Actions(tools-sub-renew.yml)가 매일 /api/sub/renew 를 부른다.
+//   주문번호(t3d-…)를 Idempotency-Key 로 함께 보내 같은 달이 두 번 빠지지 않는다.
+// ══════════════════════════════════════════════════════════════════════════════
+const TG = { FREE: 3, PRICE: 9900, ITEM: "유어팀 3D 도구 월 구독", PREFIX: "t3d-", MAX_TRIES: 3, RETRY_DAYS: 3, GRACE_DAYS: 10, SESSION_DAYS: 90 };
+const TG_TOSS = "https://api.tosspayments.com";
+const tgKV = (env) => env.ACCOUNTS || env.VIEWS || null;
+const tgKakaoKey = (env) => String(env.KAKAO_REST_API_KEY || env.KAKAO_REST_KEY || "").trim(); // 유어딜과 같은 카카오 앱
+function tgCfg(env) {
+  const base = !!(env.SESSION_SECRET && tgKV(env));
+  const google = base && !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), kakao = base && !!tgKakaoKey(env);
+  return { secret: !!env.SESSION_SECRET, kv: !!tgKV(env), google, kakao, billing: base && !!(env.TOSS_CLIENT_KEY && env.TOSS_SECRET_KEY) };
+}
+const tgToday = (now = Date.now()) => new Date(now + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
+const tgDaysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+function tgNextMonth(dateStr, day) { // 31일에 시작했으면 30일까지인 달은 30일, 2월은 말일
+  const [y, m] = dateStr.split("-").map(Number), ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1;
+  return `${ny}-${String(nm).padStart(2, "0")}-${String(Math.min(Math.max(1, day || 1), tgDaysIn(ny, nm))).padStart(2, "0")}`;
+}
+const tgAddDays = (s, n) => new Date(Date.parse(s + "T00:00:00Z") + n * 86400e3).toISOString().slice(0, 10);
+const tgRand = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+const tgSig = (env, msg) => hmac(enc.encode("tools|" + env.SESSION_SECRET), msg);
+function tgCookie(req, name) {
+  const m = new RegExp("(?:^|;\\s*)" + name + "=([^;]+)").exec(req.headers.get("cookie") || "");
+  return m ? m[1] : "";
+}
+const tgSet = (name, val, age, path = "/") => `${name}=${val}; Path=${path}; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
+function tgJ(o, status = 200, cookies = []) {
+  const h = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" });
+  for (const c of cookies) h.append("set-cookie", c);
+  return new Response(JSON.stringify(o), { status, headers: h });
+}
+function tgGo(to, cookies = []) {
+  const h = new Headers({ location: to, "cache-control": "no-store" });
+  for (const c of cookies) h.append("set-cookie", c);
+  return new Response(null, { status: 302, headers: h });
+}
+const tgNext = (s, fb = "/3d-tools/") => (/^\/(?!\/)[\w\-\/.%]*$/.test(String(s || "")) && String(s).length < 200 ? String(s) : fb);
+const tgPage = (en) => (en ? "/en/3d-tools/subscription/" : "/3d-tools/subscription/");
+
+// ── 쿠키: 로그인 전 횟수(ut_free) · 로그인(ut_sess) ──
+async function tgAnon(req, env) {
+  if (!env.SESSION_SECRET) return null;
+  const [n, id, sig] = tgCookie(req, "ut_free").split(".");
+  if (!sig || !/^\d{1,4}$/.test(n) || !/^[0-9a-f]{16}$/.test(id)) return null;
+  return same(sig, await tgSig(env, `free|${n}|${id}`)) ? { n: +n, id } : null;
+}
+async function tgAnonCookie(env, n, id) {
+  id = id || tgRand(8);
+  return tgSet("ut_free", `${n}.${id}.${await tgSig(env, `free|${n}|${id}`)}`, 400 * 86400);
+}
+async function tgSession(req, env) {
+  if (!env.SESSION_SECRET) return null;
+  const [data, sig] = tgCookie(req, "ut_sess").split(".");
+  if (!data || !sig || !same(sig, await tgSig(env, "sess|" + data))) return null;
+  try { const o = JSON.parse(new TextDecoder().decode(unb64u(data))); return o && o.a && o.e > Date.now() ? o.a : null; } catch { return null; }
+}
+async function tgSessCookie(env, id) {
+  const data = b64u(enc.encode(JSON.stringify({ a: id, e: Date.now() + TG.SESSION_DAYS * 86400e3 })));
+  return tgSet("ut_sess", `${data}.${await tgSig(env, "sess|" + data)}`, TG.SESSION_DAYS * 86400);
+}
+
+// ── 계정 (KV: acct:<id>) · 매달 결제 목록 (KV: tsub:<id>, metadata.d = 다음에 결제할 날) ──
+async function tgLoad(env, id) { const kv = tgKV(env); if (!kv || !id) return null; try { return await kv.get("acct:" + id, "json"); } catch { return null; } }
+async function tgSave(env, a) {
+  const kv = tgKV(env); await kv.put("acct:" + a.id, JSON.stringify(a));
+  const s = a.sub;
+  if (s && (s.status === "active" || s.status === "past_due") && s.key) await kv.put("tsub:" + a.id, "", { metadata: { d: s.status === "past_due" ? s.retryOn : s.next } });
+  else await kv.delete("tsub:" + a.id);
+}
+function tgSubscribed(a, now = Date.now()) { // 이용 중(또는 결제 재시도 중) — 정기 작업이 멈춰도 결제일 + 10일이 지나면 막는다
+  const s = a && a.sub;
+  return !!(s && (s.status === "active" || s.status === "past_due") && s.next && tgToday(now) < tgAddDays(s.next, TG.GRACE_DAYS));
+}
+
+// ── 빌링키 잠금 (AES-GCM, 열쇠 = BILLING_SECRET || SESSION_SECRET) ──
+async function tgLock(env) {
+  const raw = await crypto.subtle.digest("SHA-256", enc.encode("billing-key|" + String(env.BILLING_SECRET || env.SESSION_SECRET || "")));
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+async function tgSeal(env, key) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await tgLock(env), enc.encode(key)));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+  return "v1." + b64u(out);
+}
+async function tgOpen(env, sealed) {
+  if (!String(sealed || "").startsWith("v1.")) return "";
+  const b = unb64u(sealed.slice(3));
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, await tgLock(env), b.slice(12)));
+}
+
+// ── 토스 API: { ok, data } | { ok:false, code, message, unknown } — unknown 은 '결과를 모름'(실패로 치지 않는다) ──
+async function tgToss(env, path, body, idem) {
+  const sk = String(env.TOSS_SECRET_KEY || "").trim();
+  if (!sk) return { ok: false, code: "NO_KEY", message: "결제 준비 중입니다." };
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
+  try {
+    const r = await fetch(TG_TOSS + path, { method: "POST", signal: ac.signal, body: JSON.stringify(body),
+      headers: { authorization: "Basic " + btoa(sk + ":"), "content-type": "application/json", ...(idem ? { "idempotency-key": idem } : {}) } });
+    let data = null; try { data = await r.json(); } catch {}
+    if (r.ok && data) return { ok: true, data };
+    if (r.status >= 500 || !data) return { ok: false, unknown: true, code: "HTTP_" + r.status, message: "토스 서버가 응답하지 않았습니다." };
+    return { ok: false, code: String(data.code || "HTTP_" + r.status), message: String(data.message || "결제가 거절되었습니다.").slice(0, 200) };
+  } catch { return { ok: false, unknown: true, code: "NETWORK", message: "토스에 닿지 못했습니다." }; } finally { clearTimeout(t); }
+}
+const TG_ERR = {
+  REJECT_CARD_PAYMENT: "카드사가 결제를 거절했습니다. 한도 · 정지 여부를 카드사에 확인해 주세요.", EXCEED_MAX_PAYMENT_AMOUNT: "카드 한도를 넘었습니다.",
+  INVALID_CARD_EXPIRATION: "카드 유효기간이 지났습니다. 새 카드로 다시 구독해 주세요.", INVALID_STOPPED_CARD: "정지된 카드입니다. 다른 카드로 다시 구독해 주세요.",
+  NOT_SUPPORTED_CARD_TYPE: "자동결제를 지원하지 않는 카드입니다.", NO_CARD: "등록된 카드를 열 수 없습니다. 다시 구독해 주세요.", NO_KEY: "결제 준비 중입니다.",
+};
+const tgWhy = (r) => TG_ERR[r.code] || r.message || "결제에 실패했습니다.";
+const tgLabel = (company, num) => [String(company || "").trim(), String(num || "").replace(/[^0-9*]/g, "").slice(0, 4) + "****"].filter((x) => x && x !== "****").join(" ") || "등록된 카드";
+async function tgCharge(env, a, billingKey, orderId, label) {
+  const body = { customerKey: a.ck, amount: TG.PRICE, orderId, orderName: `${TG.ITEM}(${label})` };
+  if (a.email) body.customerEmail = a.email;
+  if (a.name) body.customerName = String(a.name).slice(0, 100);
+  const r = await tgToss(env, "/v1/billing/" + encodeURIComponent(billingKey), body, orderId);
+  if (r.ok && r.data.status !== "DONE") return { ok: false, code: String(r.data.status || "NOT_DONE"), message: "결제가 완료 상태가 아닙니다." };
+  return r.ok ? { ok: true, receipt: String((r.data.receipt && r.data.receipt.url) || ""), paymentKey: String(r.data.paymentKey || "") } : r;
+}
+const tgLog = (s, p) => { s.pays = [p, ...(s.pays || [])].slice(0, 24); };
+const tgMD = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+
+// ── 매달 결제 한 건 ──
+async function tgRenewOne(env, a, now) {
+  const s = a.sub, today = tgToday(now), tries = s.tries || 0, due = s.next;
+  const orderId = `${TG.PREFIX}${a.uid}-m${due.replace(/-/g, "")}-${tries + 1}`;
+  const key = await tgOpen(env, s.key).catch(() => "");
+  const r = key ? await tgCharge(env, a, key, orderId, `${tgMD(due)}~${tgMD(tgAddDays(tgNextMonth(due, s.day), -1))}`) : { ok: false, code: "NO_CARD" };
+  if (r.unknown) return "unknown"; // 내일 같은 주문번호로 다시 묻는다 → 두 번 빠지지 않는다
+  tgLog(s, { o: orderId, a: TG.PRICE, d: today, ok: r.ok, r: r.receipt || "", e: r.ok ? "" : tgWhy(r) });
+  if (r.ok) { Object.assign(s, { status: "active", next: tgNextMonth(due, s.day), tries: 0, retryOn: "", lastError: "" }); await tgSave(env, a); return "charged"; }
+  s.tries = tries + 1; s.lastError = tgWhy(r);
+  if (s.tries >= TG.MAX_TRIES) { Object.assign(s, { status: "expired", key: "", retryOn: "", endedAt: today }); await tgSave(env, a); return "expired"; }
+  Object.assign(s, { status: "past_due", retryOn: tgAddDays(today, TG.RETRY_DAYS) }); await tgSave(env, a); return "failed";
+}
+
+// ── 구글 · 카카오 ──
+const TG_OAUTH = {
+  google: {
+    auth: (env, ru, state) => "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: ru, response_type: "code", scope: "openid email profile", state, prompt: "select_account" }),
+    async me(env, code, ru) {
+      const t = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: ru, grant_type: "authorization_code" }) });
+      const tj = await t.json().catch(() => ({})); if (!t.ok || !tj.access_token) return null;
+      const u = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { authorization: "Bearer " + tj.access_token } });
+      const uj = await u.json().catch(() => ({})); // 토큰은 여기서 버린다
+      return u.ok && uj.sub ? { id: "g:" + uj.sub, email: uj.email_verified === false ? "" : String(uj.email || ""), name: String(uj.name || "") } : null;
+    },
+  },
+  kakao: { // scope 는 보내지 않는다 — 유어딜 앱의 동의항목 설정을 그대로 쓴다(닉네임 · 이메일은 동의한 경우만)
+    auth: (env, ru, state) => "https://kauth.kakao.com/oauth/authorize?" + new URLSearchParams({ client_id: tgKakaoKey(env), redirect_uri: ru, response_type: "code", state }),
+    async me(env, code, ru) {
+      const body = new URLSearchParams({ grant_type: "authorization_code", client_id: tgKakaoKey(env), redirect_uri: ru, code });
+      if (env.KAKAO_CLIENT_SECRET) body.set("client_secret", env.KAKAO_CLIENT_SECRET);
+      const t = await fetch("https://kauth.kakao.com/oauth/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded;charset=utf-8" }, body });
+      const tj = await t.json().catch(() => ({})); if (!t.ok || !tj.access_token) return null;
+      const u = await fetch("https://kapi.kakao.com/v2/user/me", { headers: { authorization: "Bearer " + tj.access_token } });
+      const uj = await u.json().catch(() => ({})), acc = uj.kakao_account || {};
+      return u.ok && uj.id ? { id: "k:" + uj.id, email: String(acc.email || ""), name: String((acc.profile && acc.profile.nickname) || (uj.properties && uj.properties.nickname) || "") } : null;
+    },
+  },
+};
+
+function tgMe(a, now) {
+  const s = a && a.sub;
+  return s ? { status: tgSubscribed(a, now) ? s.status : s.status === "past_due" || s.status === "active" ? "expired" : s.status, card: s.card || "", next: s.next || "", started: s.started || "",
+    canceledAt: s.canceledAt || "", lastError: s.lastError || "", retryOn: s.retryOn || "", pays: (s.pays || []).slice(0, 6).map((p) => ({ d: p.d, a: p.a, ok: p.ok, r: p.r })) } : null;
+}
+const tgSameOrigin = (req, url) => { const o = req.headers.get("origin"); return !o || o === url.origin; };
+
+async function toolGate(req, env, url) {
+  const p = url.pathname, cfg = tgCfg(env), now = Date.now();
+  try {
+    if (p === "/api/me") {
+      const id = await tgSession(req, env), a = cfg.kv ? await tgLoad(env, id) : null, anon = await tgAnon(req, env);
+      return tgJ({ free: TG.FREE, price: TG.PRICE, login: { google: cfg.google, kakao: cfg.kakao }, billing: cfg.billing, ready: cfg.secret && cfg.kv,
+        user: a ? { provider: a.id[0] === "g" ? "google" : "kakao", email: a.email || "", name: a.name || "" } : null,
+        uses: a ? a.uses || 0 : (anon && anon.n) || 0, subscribed: tgSubscribed(a, now), sub: tgMe(a, now), subError: (a && a.subError) || "" });
+    }
+
+    if (p === "/api/tools/use") {
+      if (req.method !== "POST") return tgJ({ error: "method" }, 405);
+      if (!tgSameOrigin(req, url)) return tgJ({ error: "origin" }, 403);
+      const b = await req.json().catch(() => ({})), local = Math.min(1000, Math.max(0, parseInt(b.local, 10) || 0));
+      const id = await tgSession(req, env), a = cfg.kv ? await tgLoad(env, id) : null, anon = await tgAnon(req, env);
+      if (a && tgSubscribed(a, now)) return tgJ({ allowed: true, subscribed: true, remaining: null, needLogin: false, needSub: false });
+      const n = Math.max(local, (anon && anon.n) || 0, a ? a.uses || 0 : 0);
+      if (n >= TG.FREE) return tgJ({ allowed: false, subscribed: false, remaining: 0, uses: n, needLogin: !a, needSub: true });
+      const cookies = cfg.secret ? [await tgAnonCookie(env, n + 1, anon && anon.id)] : [];
+      if (a) { a.uses = n + 1; await tgSave(env, a); }
+      return tgJ({ allowed: true, subscribed: false, remaining: TG.FREE - n - 1, uses: n + 1, needLogin: false, needSub: false }, 200, cookies);
+    }
+
+    const m = /^\/api\/auth\/(google|kakao)\/(start|callback)$/.exec(p);
+    if (m) {
+      const [, pv, step] = m, ru = `${url.origin}/api/auth/${pv}/callback`;
+      if (step === "start") {
+        const next = tgNext(url.searchParams.get("next"));
+        if (!cfg[pv]) return tgGo(next + (next.includes("?") ? "&" : "?") + "login=off");
+        const x = tgRand(12), data = b64u(enc.encode(JSON.stringify({ p: pv, n: next, x, t: now })));
+        return tgGo(TG_OAUTH[pv].auth(env, ru, `${data}.${await tgSig(env, "state|" + data)}`), [tgSet("ut_oauth", x, 600, "/api/auth/")]);
+      }
+      // callback: 우리가 서명한 state 가 · 이 브라우저(ut_oauth)에서 · 10분 안에 돌아왔을 때만 받는다 (남의 로그인 끼워 넣기 막기)
+      const [data, sig] = String(url.searchParams.get("state") || "").split(".");
+      let st = null;
+      if (cfg[pv] && data && sig && same(sig, await tgSig(env, "state|" + data))) { try { st = JSON.parse(new TextDecoder().decode(unb64u(data))); } catch {} }
+      const back = (st && tgNext(st.n)) || "/3d-tools/", fail = tgPage(back.startsWith("/en/")) + "?msg=login";
+      const clear = tgSet("ut_oauth", "", 0, "/api/auth/");
+      if (!st || st.p !== pv || now - st.t > 600e3 || !same(String(st.x || ""), tgCookie(req, "ut_oauth")) || !url.searchParams.get("code")) return tgGo(fail, [clear]);
+      const prof = await TG_OAUTH[pv].me(env, url.searchParams.get("code"), ru).catch(() => null);
+      if (!prof) return tgGo(fail, [clear]);
+      const anon = await tgAnon(req, env);
+      const a = (await tgLoad(env, prof.id)) || { id: prof.id, uid: tgRand(6), ck: "c_" + tgRand(12), uses: 0, created: tgToday(now) };
+      if (prof.email) a.email = prof.email.slice(0, 120);
+      if (prof.name) a.name = prof.name.slice(0, 60);
+      a.uses = Math.max(a.uses || 0, (anon && anon.n) || 0);
+      await tgSave(env, a);
+      return tgGo(back, [clear, await tgSessCookie(env, a.id), await tgAnonCookie(env, a.uses, anon && anon.id)]);
+    }
+    if (p === "/api/auth/logout") return tgGo(tgNext(url.searchParams.get("next")), [tgSet("ut_sess", "", 0)]);
+
+    if (p === "/api/sub/start") {
+      if (req.method !== "POST") return tgJ({ error: "method" }, 405);
+      if (!tgSameOrigin(req, url)) return tgJ({ error: "origin" }, 403);
+      if (!cfg.billing) return tgJ({ error: "off", message: "결제 준비 중입니다." }, 503);
+      const a = await tgLoad(env, await tgSession(req, env));
+      if (!a) return tgJ({ error: "login", message: "먼저 로그인해 주세요." }, 401);
+      if (tgSubscribed(a, now)) return tgJ({ already: true });
+      const r = (await req.json().catch(() => ({}))).lang === "en" ? "?r=en" : "";
+      return tgJ({ clientKey: String(env.TOSS_CLIENT_KEY).trim(), customerKey: a.ck, amount: TG.PRICE, orderName: TG.ITEM,
+        successUrl: url.origin + "/api/sub/success" + r, failUrl: url.origin + "/api/sub/fail" + r, customerEmail: a.email || "", customerName: a.name || "" });
+    }
+    if (p === "/api/sub/fail") {
+      const c = url.searchParams.get("code") || "";
+      return tgGo(tgPage(url.searchParams.get("r") === "en") + "?msg=" + (/CANCEL/.test(c) ? "canceled" : "cardfail"));
+    }
+    if (p === "/api/sub/success") {
+      const page = tgPage(url.searchParams.get("r") === "en");
+      if (!cfg.billing) return tgGo(page + "?msg=off");
+      const a = await tgLoad(env, await tgSession(req, env)), authKey = url.searchParams.get("authKey") || "";
+      if (!a || !authKey || url.searchParams.get("customerKey") !== a.ck) return tgGo(page + "?msg=mismatch");
+      if (tgSubscribed(a, now)) return tgGo(page + "?msg=ok");
+      const iss = await tgToss(env, "/v1/billing/authorizations/issue", { authKey, customerKey: a.ck });
+      if (!iss.ok || !iss.data.billingKey) { a.subError = tgWhy(iss); await tgSave(env, a); return tgGo(page + "?msg=cardfail"); }
+      const today = tgToday(now), day = +today.slice(8, 10), next = tgNextMonth(today, day), seq = a.seq || 1;
+      const orderId = `${TG.PREFIX}${a.uid}-s${seq}-${today.replace(/-/g, "")}`; // 같은 날 새로고침해도 같은 번호 → 두 번 안 빠진다
+      const r = await tgCharge(env, a, String(iss.data.billingKey), orderId, `${tgMD(today)}~${tgMD(tgAddDays(next, -1))}`);
+      if (r.unknown) return tgGo(page + "?msg=unknown");
+      a.seq = seq + 1;
+      const card = tgLabel(iss.data.cardCompany, (iss.data.card && iss.data.card.number) || iss.data.cardNumber);
+      if (!r.ok) { a.subError = tgWhy(r); await tgSave(env, a); return tgGo(page + "?msg=payfail"); }
+      const pays = (a.sub && a.sub.pays) || [];
+      a.sub = { status: "active", key: await tgSeal(env, String(iss.data.billingKey)), card, day, started: today, next, tries: 0, retryOn: "", lastError: "", pays };
+      tgLog(a.sub, { o: orderId, a: TG.PRICE, d: today, ok: true, r: r.receipt, e: "" });
+      a.subError = "";
+      await tgSave(env, a);
+      return tgGo(page + "?msg=ok");
+    }
+    if (p === "/api/sub/cancel") { // 해지 = 그 즉시 이용 중지 · 빌링키 삭제 · 다음 결제 없음
+      if (req.method !== "POST") return tgJ({ error: "method" }, 405);
+      if (!tgSameOrigin(req, url)) return tgJ({ error: "origin" }, 403);
+      const a = await tgLoad(env, await tgSession(req, env));
+      if (!a) return tgJ({ error: "login" }, 401);
+      if (a.sub && (a.sub.status === "active" || a.sub.status === "past_due")) {
+        Object.assign(a.sub, { status: "canceled", key: "", canceledAt: tgToday(now), retryOn: "" });
+        await tgSave(env, a);
+      }
+      return tgJ({ ok: true, sub: tgMe(a, now), subscribed: false });
+    }
+    if (p === "/api/sub/renew") { // GitHub Actions 가 매일 부른다 (머리글 X-Cron-Key = CRON_KEY)
+      if (req.method !== "POST") return tgJ({ error: "method" }, 405);
+      if (!env.CRON_KEY) return tgJ({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
+      if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return tgJ({ error: "key" }, 401);
+      const out = { charged: 0, failed: 0, expired: 0, unknown: 0, skipped: !cfg.billing, today: tgToday(now) };
+      if (out.skipped) return tgJ(out);
+      const kv = tgKV(env), today = tgToday(now);
+      let cursor;
+      do {
+        const pg = await kv.list({ prefix: "tsub:", cursor });
+        for (const k of pg.keys) {
+          if (!(k.metadata && k.metadata.d && k.metadata.d <= today)) continue;
+          const a = await tgLoad(env, k.name.slice(5)), s = a && a.sub;
+          if (!s || !s.key) continue;
+          const due = s.status === "active" ? s.next <= today : s.status === "past_due" && s.retryOn && s.retryOn <= today;
+          if (!due) { await tgSave(env, a); continue; }
+          const r = await tgRenewOne(env, a, now).catch(() => "unknown");
+          out[r]++;
+        }
+        cursor = pg.list_complete ? null : pg.cursor;
+      } while (cursor);
+      return tgJ(out);
+    }
+    return tgJ({ error: "not found" }, 404);
+  } catch (e) {
+    return tgJ({ error: "server", message: "잠시 뒤 다시 시도해 주세요." }, 500);
+  }
+}
+// ── [tools-sub 끝] ═════════════════════════════════════════════════════════════
+
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -219,6 +536,7 @@ export default {
     if (url.pathname === "/admin") return Response.redirect(url.origin + "/admin/", 301);
     if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) return admin(req, env, url);
     if (url.pathname === "/api/t") return track(req, env, url);
+    if (/^\/api\/(me|tools\/use|auth\/|sub\/)/.test(url.pathname)) return toolGate(req, env, url); // 무료 3D 도구 이용 횟수 · 구독 [tools-sub]
     if (url.pathname === "/api/price") { // 무게 계산기가 읽는 그램당 단가 (관리자가 정한 값)
       const kv = store(env); let pr = {};
       if (kv) { try { pr = (await kv.get("admin:price", "json")) || {}; } catch {} }
