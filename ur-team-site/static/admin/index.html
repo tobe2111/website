@@ -56,6 +56,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   <button role="tab" aria-selected="true" data-tab="add">기록 입력</button>
   <button role="tab" aria-selected="false" data-tab="list">장부</button>
   <button role="tab" aria-selected="false" data-tab="tax">세금 계산</button>
+  <button role="tab" aria-selected="false" data-tab="quote">즉시 견적</button>
   <button role="tab" aria-selected="false" data-tab="stats">도구 통계</button>
   <button role="tab" aria-selected="false" data-tab="set">설정 · 백업</button>
 </nav><a href="logout">로그아웃</a></header>
@@ -115,6 +116,31 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     <table class="calc" id="incomeTable"></table>
     <p class="muted" style="margin-top:14px">이 계산은 장부에 적은 금액만으로 만든 <b>추정치</b>입니다. 근로 · 다른 사업 소득, 감가상각, 각종 세액공제 · 감면, 중간예납, 기납부세액은 반영하지 않았습니다. 실제 신고 전에는 세무사 확인을 받으세요.
       개인 일반과세자는 4월 · 10월에 부가세 예정고지(직전 기 납부세액의 절반)가 나올 수 있습니다.</p>
+  </div>
+</section>
+
+<section data-panel="quote" hidden>
+  <div class="card"><h2>즉시 견적 설정</h2>
+    <p class="muted">무료 3D 도구의 '소재별 즉시 견적'에 쓰입니다. 유어팀 장비(FDM · SLA) 가격은 '설정 · 백업'의 그램당 단가로 계산되고, 장비에 없는 소재는 JLC(제휴 생산) 가격으로 아래 공식에 따라 원화 견적을 냅니다.<br>
+      <b>견적 = (JLC 원가 + 배송비) × (1 + 관부가세 %) × 환율 × 마진</b> · 마진은 1.5배 아래로 내려가지 않습니다. 고객 화면에는 JLC 이름 · 달러 원가가 나오지 않습니다.</p>
+    <form id="qf"><div class="grid">
+      <label class="chk" style="align-self:center"><input type="checkbox" name="on"> 제휴 생산(JLC) 견적 켜기</label>
+      <label>마진 (배, 최소 1.5)<input name="margin" type="number" step="0.05" min="1.5" max="10"></label>
+      <label>관부가세 가산 (%)<input name="customs" type="number" step="0.5" min="0" max="100"></label>
+      <label>기본 배송비 (USD, JLC 가 배송비를 안 줄 때)<input name="ship" type="number" step="1" min="0"></label>
+      <label>최소 금액 (원)<input name="min" type="number" step="1000" min="0"></label>
+      <label>환율 직접 지정 (원/USD, 비우면 자동)<input name="fx" type="number" step="1" min="0"></label>
+      <label>받는 기간 표시 (일)<input name="days" maxlength="20" placeholder="10~18"></label>
+    </div><div class="row" style="margin-top:12px"><button class="btn pri">저장</button><span class="muted" id="qfMsg" role="status"></span></div></form>
+    <p class="muted" id="qfFx" style="margin-top:8px"></p>
+  </div>
+  <div class="card"><h2>즉시 견적 기록</h2><p class="muted">고객이 제휴 생산 소재 가격을 본 기록입니다(최근 200건, 180일 보관). 원가(USD)는 이 화면에서만 보입니다.</p>
+    <div class="row" style="margin-bottom:10px"><button class="btn" type="button" id="qlog">불러오기</button></div>
+    <div class="scroll"><table><thead><tr><th>시각</th><th>모델</th><th>소재</th><th class="n">수량</th><th class="n">원가+배송 (USD)</th><th class="n">환율</th><th class="n">견적 (원)</th><th>페이지</th></tr></thead><tbody id="qrows"></tbody></table></div>
+  </div>
+  <div class="card"><h2>JLC 3D 주문 목록</h2><p class="muted">JLC 에 들어간 3D프린팅 주문입니다(읽기만). 3D 권한 심사가 끝나야 보입니다.</p>
+    <div class="row" style="margin-bottom:10px"><button class="btn" type="button" id="jord">불러오기</button><span class="muted" id="jordMsg"></span></div>
+    <pre id="jordOut" style="max-height:360px;overflow:auto;background:#f4f5f7;padding:12px;font-size:13px;white-space:pre-wrap" hidden></pre>
   </div>
 </section>
 
@@ -295,6 +321,28 @@ $("#pw").addEventListener("submit", async (e) => { e.preventDefault(); const f =
   const r = await fetch("/api/admin/password", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ current: f.current.value, next: f.next.value }) });
   const j = await r.json().catch(() => ({})); $("#pwMsg").textContent = r.ok ? "바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요." : j.error === "current" ? "지금 비밀번호가 맞지 않습니다." : j.error === "short" ? "새 비밀번호는 10자 이상이어야 합니다." : "바꾸지 못했습니다."; if (r.ok) f.reset(); });
 
+// ── 즉시 견적 ─────────────────────────────────────────────
+const qf = $("#qf");
+async function qload(method, body) {
+  const r = await fetch("/api/admin/quote", { method: method || "GET", credentials: "same-origin", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({})); if (!j.cfg) { $("#qfMsg").textContent = "서버 저장 공간이 연결되어 있지 않습니다."; return; }
+  for (const k of ["margin", "customs", "ship", "min", "days"]) qf[k].value = j.cfg[k]; qf.fx.value = j.cfg.fx || ""; qf.on.checked = !!j.cfg.on;
+  $("#qfFx").textContent = `지금 쓰는 환율: 1 USD = ${won(j.fx.rate)}원 (${j.fx.src === "manual" ? "직접 지정" : j.fx.src === "auto" ? "자동, 하루 두 번 갱신" : "예비값"})` + (j.keys ? "" : " · JLC 열쇠가 없어 제휴 생산 견적은 나오지 않습니다.");
+  if (method === "PUT") $("#qfMsg").textContent = "저장했습니다. 바로 반영됩니다.";
+}
+qf.addEventListener("submit", (e) => { e.preventDefault(); qload("PUT", { on: qf.on.checked, margin: qf.margin.value, customs: qf.customs.value, ship: qf.ship.value, min: qf.min.value, fx: qf.fx.value, days: qf.days.value }); });
+$("#qlog").addEventListener("click", async () => {
+  const j = await (await fetch("/api/admin/quotes", { credentials: "same-origin" })).json().catch(() => ({}));
+  const t = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
+  $("#qrows").innerHTML = (j.rows || []).map((r) => `<tr><td>${t(r.at)}</td><td>${esc(r.name)}</td><td>${esc(r.mat)}</td><td class="n">${r.qty}</td><td class="n">${(r.usd + r.ship).toFixed(2)}</td><td class="n">${won(r.fx)}</td><td class="n">${won(r.krw)}</td><td class="muted">${esc(r.page)}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">아직 기록이 없습니다.</td></tr>';
+});
+$("#jord").addEventListener("click", async () => {
+  $("#jordMsg").textContent = "불러오는 중…";
+  const j = await (await fetch("/api/admin/jlc/orders", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })).json().catch(() => ({}));
+  $("#jordMsg").textContent = j.error === "keys" ? "JLC 열쇠가 없습니다." : `JLC 응답 ${j.status || "-"}` + (j.status === 403 ? " (3D 권한 심사 중)" : "") + (j.trace ? ` · 추적 번호 ${j.trace}` : "");
+  $("#jordOut").hidden = false; $("#jordOut").textContent = JSON.stringify(j.data ?? j, null, 2);
+});
+document.querySelectorAll("[data-tab=quote]").forEach((b) => b.addEventListener("click", () => qload()));
 // ── JLC 연결 확인 ──────────────────────────────────────────
 $("#jf").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; let body;
   try { body = JSON.parse(f.body.value || "{}"); } catch (x) { $("#jfMsg").textContent = "보낼 내용이 JSON 형식이 아닙니다."; return; }
