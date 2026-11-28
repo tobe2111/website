@@ -1,0 +1,42 @@
+# 무료 3D 도구 월 구독(월 9,900원) — 매달 자동결제를 돌리는 정기 작업.
+#
+# Cloudflare Pages 에는 정해진 시각에 저절로 도는 기능(크론)이 없어서, 매일 아침 이 작업이
+# https://ur-team.com/api/sub/renew 를 한 번 부른다. 그날 결제일이 된 구독만 토스로 결제하고,
+# 실패한 것은 3일 뒤 다시(최대 3번), 그래도 안 되면 구독을 끝낸다. 같은 날 두 번 돌아도 두 번 빠지지 않는다.
+#
+# 필요한 것: GitHub 저장소 → Settings → Secrets and variables → Actions 에 TOOLS_CRON_KEY
+#   (Cloudflare Pages 'urteam-homepage' 의 CRON_KEY 와 같은 값). 없으면 아무것도 하지 않고 성공으로 끝난다.
+
+name: 3D 도구 구독 매달 결제
+
+on:
+  schedule:
+    - cron: "17 0 * * *" # 매일 한국 시간 오전 9시 17분
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tools-sub-renew
+  cancel-in-progress: false
+
+jobs:
+  renew:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 결제일이 된 구독 결제
+        env:
+          TOOLS_CRON_KEY: ${{ secrets.TOOLS_CRON_KEY }}
+          SITE: https://ur-team.com
+        run: |
+          if [ -z "$TOOLS_CRON_KEY" ]; then
+            echo "TOOLS_CRON_KEY 가 아직 없습니다 — 건너뜁니다."
+            exit 0
+          fi
+          code=$(curl -sS -o out.json -w '%{http_code}' --max-time 300 -X POST \
+            -H "X-Cron-Key: $TOOLS_CRON_KEY" "$SITE/api/sub/renew" || echo 000)
+          echo "응답 $code"; cat out.json || true; echo
+          if [ "$code" = "503" ]; then echo "사이트에 CRON_KEY 가 아직 없습니다 — 건너뜁니다."; exit 0; fi
+          [ "$code" = "200" ]

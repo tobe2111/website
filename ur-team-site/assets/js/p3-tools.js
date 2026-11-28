@@ -458,6 +458,8 @@
   const fmt = (n, k = 1) => n.toLocaleString(EN ? "en-US" : "ko-KR", { maximumFractionDigits: k });
   const chosen = () => parts.filter((p) => p.on);
   let baseName = "model";
+  // [tools-sub] 무료 이용 횟수: 모델을 열 때 1번(만들기 도구는 처음 내려받을 때 1번). 막히면 tool-gate.js 가 구독 안내를 띄운다
+  let paid = false; const gate = () => (window.UTGate ? window.UTGate.use() : Promise.resolve(true));
   async function load(files) {
     files = [...files].filter(Boolean); if (!files.length) return;
     say(L.reading); root.classList.remove("is-ready", "is-done"); offer(false);
@@ -471,6 +473,7 @@
       }
       const s = +$("[data-scale]").value;
       if (s !== 1) for (const p of list) for (let i = 0; i < p.pos.length; i++) p.pos[i] *= s;
+      if (!(await gate())) return say(""); paid = true; // [tools-sub]
       use(list, files[0].name.replace(/\.[^.]+$/, "") + (files.length > 1 ? "_merged" : ""));
       // 하나로 보이는 부품 안에 떨어진 조각이 여럿이면 나눌지 묻는다
       const loose = parts.length < 400 ? parts.reduce((n, p) => n + (p.idx.length < 6e6 ? Math.max(0, islands(p).size - 1) : 0), 0) : 0;
@@ -486,7 +489,7 @@
     if (!quiet) beacon("open");
   }
   // 키링 · 리토판 만들기(p3-gen.js)가 만든 모델을 받는다
-  root.addEventListener("p3:mesh", (e) => { const m = e.detail; use([part(m.name, mesh(m.pos, m.idx))], m.file || m.name, true); say(m.msg || L.done); });
+  root.addEventListener("p3:mesh", (e) => { const m = e.detail; paid = false; use([part(m.name, mesh(m.pos, m.idx))], m.file || m.name, true); say(m.msg || L.done); });
   function refresh() { // 보이는 부품만으로 정보를 다시 계산한다
     const on = chosen();
     info = on.length ? analyze(on.length > 1 ? merge(on) : on[0]) : null;
@@ -529,6 +532,7 @@
   const safe = (t) => t.replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, "_").slice(0, 80) || "part";
   async function exportIt() {
     const on = chosen(); if (!on.length) return say(L.noneShown, true);
+    if (!paid && !(await gate())) return; paid = true; // [tools-sub]
     const to = $("[data-to]").value, pack = $("[data-pack]").value, part = +$("[data-split]").value * 1024 * 1024, each = on.length > 1 && $("[data-each]").value === "each";
     say(L.making);
     try {
@@ -565,7 +569,7 @@
   zone.addEventListener("dragleave", () => zone.classList.remove("is-over"));
   zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("is-over"); load(e.dataTransfer.files); });
   $("[data-go]").addEventListener("click", exportIt);
-  $("[data-png]").addEventListener("click", () => { if (!info) return; draw(); cv.toBlob((b) => b && save(b, baseName + ".png"), "image/png"); });
+  $("[data-png]").addEventListener("click", async () => { if (!info || (!paid && !(await gate()))) return; paid = true; draw(); cv.toBlob((b) => b && save(b, baseName + ".png"), "image/png"); });
   $("[data-all]").addEventListener("click", () => { parts.forEach((p) => { p.on = true; }); refresh(); });
   $("[data-none]").addEventListener("click", () => { parts.forEach((p) => { p.on = false; }); refresh(); });
   $("[data-islands]").addEventListener("click", () => {

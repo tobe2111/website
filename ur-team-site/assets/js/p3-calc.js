@@ -9,8 +9,9 @@
     f.querySelector("[data-f-label]").textContent = m === "m2g" ? "길이 (m)" : m === "left" ? "스풀째 잰 무게 (g)" : "무게 (g)";
   };
   f.mode.addEventListener("change", sync); sync();
-  f.addEventListener("submit", (e) => {
+  f.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (window.UTGate && !(await window.UTGate.use())) return; // [tools-sub] 무료 이용 횟수
     const rho = +f.mat.value, r = +f.dia.value / 20, area = Math.PI * r * r; // cm²
     const name = f.mat.selectedOptions[0].textContent.split(" (")[0], a = Math.max(0, +f.a.value || 0), b = Math.max(0, +f.b.value || 0);
     let h, rows;
