@@ -38,6 +38,17 @@
   결제 엔진은 빌드되지 않습니다(그 전에는 다른 갈래 빌드가 실제 사이트를 덮어써 homepage.ur-team.com 이 404 가 된 적이 있음).
   이 설정을 다시 켜려면 Version command 를 먼저 `npx wrangler versions upload` 로 바꿔야 합니다.
 
+### JLCAPI (JLCPCB · JLC3DP 연동) — api.jlcpcb.com
+
+- 로그인: **Google 계정 tobe211167@gmail.com** (위 결제 엔진 Cloudflare 계정과 같은 메일).
+- 2026-11-28 에 PCB · 3D · Parts · SMT Stencil · JLC Balance 권한을 신청 → 모두 Reviewing(심사 중).
+  3D 프린팅 연동에 필요한 건 **3D** 하나뿐입니다.
+- 승인되면 App ID · Key · Secret 을 채팅에 받지 말고, 사용자가 ur-team.com 계정의 Pages `urteam-homepage`
+  → Settings → Variables and Secrets 에 **Secret** 으로 넣게 합니다(서버에서만 쓰고 화면에 드러내지 않음).
+- 주의: **IP Whitelisting** 이 필수면 Cloudflare 는 나가는 주소가 고정되지 않아 고정 IP 중계가 필요할 수 있습니다.
+- 계획: 무료 3D 도구에서 연 모델로 JLC 가격을 받아 유어팀 마진을 붙인 즉시 견적을 보여 주되,
+  우선 유어팀 장비에 없는 소재(나일론 SLS · MJF, 금속 등)만 연결합니다.
+
 ## 스타일시트를 합칠 때 (읽지 않고 넘어가면 화면이 죽습니다)
 
 `cloudflare/public/css/app.css` 는 **한 파일 6천 줄**입니다. 여러 갈래가 동시에 이 파일을
