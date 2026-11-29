@@ -20,6 +20,7 @@
 | SLA 레진 | 9600(흰색), Black Resin(회색빛 검정), Imagine Black, JLC Black Resin, 8228, LEDO 6060, 8001, CBY, X, Grey, JLC Temp, 9000HE | 재질마다 다름 | 크기 제한 경고 없었음. 기본값에 **사포질(Sanding)이 켜져 있음**(비용 추가) (11-29) |
 | MJF 나일론 | PA12-HP(추천), PAC-HP, PA11-HP, PA12S-HP | Black(염색 자동) / Natural Gray | 28×12×10mm 작은 부품도 됨 (11-29). 부피 큰 부품은 매우 비쌈 |
 | 기타 | SLM·BJ(금속), SLS(나일론), WJP(레진) | | 미사용 |
+- 화면 언어: 한국어로도 나옴(예: 사양 편집 = Edit Specifications, 샌딩 - 일반 샌딩 = Sanding - General Sanding, 상세 정보 = Detail, 크기·부피 표시). (11-29)
 - 공통: 첫 업로드 기본값이 **9600 Resin / White / Sanding / 수량 1**. 포장은 **Blank Box**(로고 없음) 선택 가능. 즉시 견적·즉시 주문.
 - API: JLC 개발자 플랫폼 3D프린팅 API(견적·주문). **주문 이력 기반 승인** — 신청해 둠(11-29), 승인 대기.
 
@@ -59,6 +60,7 @@
 | 날짜 | 업체 | 사양 | 수량 | 금액 | 개당 | 비고 |
 |---|---|---|---|---|---|---|
 | 11-29 | JLC | SLA 9600 White + Sanding | 1 / 210 | $11.69 / $2,454.90 | $11.69 | 흰색 |
+| 11-29 | JLC | SLA 9600 White + Sanding | 200 | $2,338.00 | $11.69 | 수량 200도 단가 같음. 검정 도장 추가 가능 여부 확인 중 |
 | 11-29 | JLC | SLA Imagine Black + Sanding | 210 | $4,769.52 | $22.71 | **40% 할인가**(원래 $7,295.40) |
 | 11-29 | JLC | SLA JLC Black Resin + Sanding | 210 | $5,539.80 | $26.38 | |
 | 11-29 | JLC | SLA Black Resin + Sanding | 210 | $6,594.00 | $31.40 | 회색빛 검정 |
