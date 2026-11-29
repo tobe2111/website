@@ -70,7 +70,11 @@
 - 2026-11-29: 요금제를 둘로 나눔 — **매달 자동결제 월 5,900원**(카드 빌링) · **30일 이용권 9,900원**(일반 결제창 `/v1/payments/confirm`, 자동결제 없음, 재구매 시 남은 기간 뒤로 30일).
   토스 자동결제에 네이버페이 · 토스페이를 붙이려면 토스 별도 심사가 필요(카카오페이는 빌링 미지원 — 토스 문서 FAQ). 카카오 로그인은 실제로 확인됨.
 - 2026-11-29: 관리자 저장소 `store(env)` 는 `ADMIN || VIEWS || ACCOUNTS` — 따로 없으면 구독용 KV 를 같이 쓴다(키 앞머리로 구분). 조회수(`VIEWS`)는 그대로 별개.
-  관리자 계정: 기본 `tobe2111` + 추가 계정(KV `admin:users`, 설정 · 백업 → '관리자 계정', 사장님 계정만 만들고 지움, 추가 계정도 전체 권한).
+  관리자 계정: 기본 `tobe2111` + 추가 계정(KV `admin:users`, 설정 · 백업 → '관리자 계정', 사장님 계정만 만들고 지움).
+- 2026-11-29: 추가 계정은 **메뉴별 권한**(`perms`: dash · inbox · stats · quote · subs · ledger · settings, 기본 dash · inbox · stats). 서버 `_worker.js` 의 `NEED` 표가 주소마다 막는다(403).
+  `mechanic`(김성균)은 기본 권한. **모델 보관함**(온등 · 아득 원본, KV `vault:` · `vaultf:`)과 관리자 계정 · JLC 시험은 `tobe2111` 만.
+  자동 보관 주소 `POST /api/vault/ingest`(Authorization: Bearer = Secret `VAULT_KEY`, multipart: file · brand=ondeung|adeuk|etc · note). 열쇠가 없으면 꺼짐(503).
+  모델 파일은 공개 저장소에 절대 넣지 않는다.
 - 남은 것: 구글(`GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET`) 또는 카카오(유어딜 앱 `KAKAO_REST_API_KEY` · `KAKAO_CLIENT_SECRET`) 로그인 키,
   GitHub Actions Secret `TOOLS_CRON_KEY`(= `CRON_KEY` 와 같은 값). 설정 상태는 관리자 → '구독' 탭 맨 위 줄에서 보인다.
 

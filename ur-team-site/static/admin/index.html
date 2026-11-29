@@ -112,22 +112,24 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
   .sum{grid-template-columns:1fr 1fr}
   .sum b{font-size:21px}
 }
+.pchk{display:inline-flex!important;gap:6px;align-items:center;margin:0 14px 6px 0;font-weight:400;white-space:nowrap;font-size:13px}.pchk input{width:17px!important;height:17px!important;min-height:0!important;padding:0!important;margin:0;flex:none;accent-color:#1747e6}
 </style>
 </head>
 <body>
 <header><b class="brand">유어팀<span>관리자</span></b><nav role="tablist" aria-label="메뉴">
-  <span class="navg">손님 · 주문</span>
+  <span class="navg" data-g="a">손님 · 주문</span>
   <button role="tab" aria-selected="false" data-tab="dash"><i>◎</i>한눈에</button>
   <button role="tab" aria-selected="false" data-tab="inbox"><i>✉</i>문의함</button>
   <button role="tab" aria-selected="false" data-tab="quote"><i>₩</i>즉시 견적</button>
-  <span class="navg">3D 도구</span>
+  <span class="navg" data-g="b">3D 도구</span>
   <button role="tab" aria-selected="false" data-tab="subs"><i>★</i>구독</button>
   <button role="tab" aria-selected="false" data-tab="stats"><i>▤</i>도구 통계</button>
-  <span class="navg">돈 관리</span>
+  <span class="navg" data-g="c">돈 관리</span>
   <button role="tab" aria-selected="true" data-tab="add"><i>＋</i>기록 입력</button>
   <button role="tab" aria-selected="false" data-tab="list"><i>☰</i>장부</button>
   <button role="tab" aria-selected="false" data-tab="tax"><i>%</i>세금 계산</button>
-  <span class="navg">관리</span>
+  <span class="navg" data-g="d">관리</span>
+  <button role="tab" aria-selected="false" data-tab="vault" hidden><i>▣</i>모델 보관함</button>
   <button role="tab" aria-selected="false" data-tab="set"><i>⚙</i>설정 · 백업</button>
 </nav><a class="out" href="logout">로그아웃</a></header>
 <main>
@@ -283,6 +285,22 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
   </div>
 </section>
 
+<section data-panel="vault" hidden>
+  <div class="card"><h2>모델 보관함 (온등 · 아득 원본)</h2>
+    <p class="muted">사장님 계정(기본 계정)에만 보이는 곳입니다. 다른 관리자 계정은 메뉴도 보이지 않고, 주소를 직접 쳐도 서버가 막습니다. 파일 하나에 24MB 까지 넣을 수 있습니다.</p>
+    <p class="note" id="vIngest">확인 중…</p>
+    <form id="vf"><div class="grid">
+      <label>브랜드<select name="brand"><option value="ondeung">온등</option><option value="adeuk">아득</option><option value="etc">기타</option></select></label>
+      <label>메모 (선택)<input name="note" maxlength="300" placeholder="예: 2027 신제품 시안 v3"></label>
+      <label>모델 파일 (여러 개 가능)<input type="file" name="file" multiple required></label>
+    </div><div class="row" style="margin-top:12px"><button class="btn pri">보관하기</button><span class="muted" id="vMsg" role="status"></span></div></form>
+  </div>
+  <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">보관된 파일</h2>
+    <label>보기<select id="vBrand"><option value="">전체</option><option value="ondeung">온등</option><option value="adeuk">아득</option><option value="etc">기타</option></select></label></div>
+    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>넣은 때</th><th>브랜드</th><th>파일</th><th class="n">크기</th><th>메모</th><th>넣은 사람</th><th></th></tr></thead><tbody id="vRows"></tbody></table></div>
+  </div>
+</section>
+
 <section data-panel="set" hidden>
   <div class="card" id="jlcCard"><h2>JLC (JLCPCB) 연결 확인</h2>
     <p class="muted" id="jlcState">확인 중…</p>
@@ -301,7 +319,7 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
       <label>최소 금액 (원)<input name="min" inputmode="numeric" placeholder="예: 5000"></label>
     </div><div class="row" style="margin-top:12px"><button class="btn pri">단가 저장</button><span class="muted" id="pfMsg" role="status"></span></div></form>
   </div>
-  <div class="card"><h2>백업</h2>
+  <div class="card" id="bkCard"><h2>백업</h2>
     <p class="muted">장부 전체를 파일 하나로 받아 두고, 다른 기기에서 불러올 수 있습니다.</p>
     <div class="row"><button class="btn" type="button" id="bk">백업 파일 받기</button><label class="btn" style="display:inline-flex;align-items:center">백업 파일 불러오기<input type="file" id="rs" accept=".json" hidden></label></div>
   </div>
@@ -309,9 +327,9 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
     <form id="pw" class="row"><label>지금 비밀번호<input type="password" name="current" autocomplete="current-password" required></label><label>새 비밀번호 (10자 이상)<input type="password" name="next" minlength="10" autocomplete="new-password" required></label><button class="btn pri">바꾸기</button><span class="muted" id="pwMsg" role="status"></span></form>
   </div>
   <div class="card" id="usersCard" hidden><h2>관리자 계정</h2>
-    <p class="muted">이 관리자 화면에 들어올 수 있는 계정입니다. 새 계정은 사장님 계정과 똑같이 모든 메뉴를 쓸 수 있습니다. 계정을 지우면 그 사람은 바로 로그아웃됩니다. 비밀번호는 만든 사람이 직접 전해 주시고, 받은 사람은 로그인 뒤 '비밀번호 바꾸기'로 바꾸게 하세요.</p>
-    <div class="scroll"><table><thead><tr><th>아이디</th><th>이름</th><th>만든 날</th><th></th></tr></thead><tbody id="urows"></tbody></table></div>
-    <form id="uadd" class="row" style="margin-top:12px"><label>아이디 (영문 소문자 · 숫자 3자 이상)<input name="id" autocomplete="off" pattern="[a-z0-9][a-z0-9_.\-]{2,29}" required></label><label>이름 (메모)<input name="name" maxlength="30"></label><label>비밀번호 (10자 이상)<input type="password" name="pw" minlength="10" autocomplete="new-password" required></label><button class="btn pri">계정 만들기</button><span class="muted" id="uMsg" role="status"></span></form>
+    <p class="muted">이 관리자 화면에 들어올 수 있는 계정입니다. 계정마다 쓸 수 있는 메뉴를 체크해 주세요 — 체크하지 않은 메뉴는 그 계정에 보이지 않고 서버도 막습니다. '관리자 계정' · '모델 보관함' · 'JLC 연결 확인'은 사장님 계정만 쓸 수 있습니다. 계정을 지우면 그 사람은 바로 로그아웃됩니다. 비밀번호는 만든 사람이 직접 전해 주시고, 받은 사람은 로그인 뒤 '비밀번호 바꾸기'로 바꾸게 하세요.</p>
+    <div class="scroll"><table><thead><tr><th>아이디</th><th>이름</th><th>만든 날</th><th>쓸 수 있는 메뉴</th><th></th></tr></thead><tbody id="urows"></tbody></table></div>
+    <form id="uadd" class="row" style="margin-top:12px"><label>아이디 (영문 소문자 · 숫자 3자 이상)<input name="id" autocomplete="off" pattern="[a-z0-9][a-z0-9_.\-]{2,29}" required></label><label>이름 (메모)<input name="name" maxlength="30"></label><label>비밀번호 (10자 이상)<input type="password" name="pw" minlength="10" autocomplete="new-password" required></label><div id="uaddP" style="flex-basis:100%"></div><button class="btn pri">계정 만들기</button><span class="muted" id="uMsg" role="status"></span></form>
   </div>
 </section>
 </main>
@@ -326,24 +344,36 @@ const EV = { sale: [["tax_invoice", "세금계산서 발행"], ["card", "카드 
 const EVN = Object.fromEntries(Object.values(EV).flat());
 const KN = { sale: "매출", buy: "매입", cost: "기타 경비" };
 let DB = { version: 1, rows: [] }, server = false, editing = null, saveT = 0;
+// 이 계정이 쓸 수 있는 메뉴 (서버가 정함. 화면은 따라서 숨길 뿐, 실제로 막는 건 서버)
+let ME = { owner: false, perms: [] }, LEDGER = true;
+const can = (k) => ME.owner || ME.perms.includes(k);
+const TABP = { dash: "dash", inbox: "inbox", quote: "quote", subs: "subs", stats: "stats", add: "ledger", list: "ledger", tax: "ledger" };
+function applyPerms() {
+  $$("[data-tab]").forEach((b) => { const k = b.dataset.tab; b.hidden = k === "vault" ? !ME.owner : k === "set" ? false : !can(TABP[k]); });
+  $$(".navg").forEach((g) => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains("navg")) { if (!n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; });
+  $("#jlcCard").hidden = !ME.owner; $("#bkCard").hidden = !LEDGER; $("#idDone").textContent = LEDGER ? "완료 처리 · 장부에 매출 기록" : "완료 처리";
+}
 
 // ── 저장: 서버(KV)가 연결돼 있으면 서버에, 아니면 이 브라우저에 ─────────
 async function boot() {
-  try { const r = await fetch("/api/admin/data", { credentials: "same-origin" }); if (r.status === 401) return location.reload(); const j = await r.json();
+  try { const r = await fetch("/api/admin/me", { credentials: "same-origin" }); if (r.status === 401) return location.reload(); const j = await r.json(); ME = { owner: !!j.owner, perms: j.perms || [], id: j.id }; } catch (e) {}
+  LEDGER = can("ledger"); applyPerms();
+  if (LEDGER) try { const r = await fetch("/api/admin/data", { credentials: "same-origin" }); if (r.status === 401) return location.reload(); const j = await r.json();
     if (j.kv) { server = true; if (j.data) DB = j.data; }
     // 서버 저장이 처음 켜졌을 때: 이 브라우저에만 있던 장부를 서버로 한 번 옮긴다 (브라우저 사본은 지우지 않음)
     if (j.kv && !j.data) { try { const l = JSON.parse(localStorage.getItem("ut-ledger") || "null"); if (l) { DB = l; setTimeout(() => { persist(); $("#saved").textContent = "이 브라우저에 있던 장부를 서버로 옮겼습니다."; }, 0); } } catch (e) {} }
   } catch (e) {}
-  if (!server) { try { const l = JSON.parse(localStorage.getItem("ut-ledger") || "null"); if (l) DB = l; } catch (e) {} }
+  if (!server && LEDGER) { try { const l = JSON.parse(localStorage.getItem("ut-ledger") || "null"); if (l) DB = l; } catch (e) {} }
   $("#where").className = "note" + (server ? "" : " warn");
   $("#where").textContent = server ? "장부는 서버에 저장됩니다. 어느 기기에서 로그인해도 같은 장부가 보입니다." : "지금은 장부가 이 브라우저에만 저장됩니다. 다른 기기에서는 보이지 않고, 브라우저 기록을 지우면 사라집니다. '설정 · 백업'에서 백업 파일을 자주 받아 두세요. (서버 저장을 켜려면 Cloudflare 에서 저장 공간 연결이 필요합니다)";
-  $("#pwCard").hidden = !server; $("#priceCard").hidden = !server;
-  try { const jr = await (await fetch("/api/admin/jlc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })).json();
+  $("#pwCard").hidden = false; $("#priceCard").hidden = !can("settings");
+  if (ME.owner) try { const jr = await (await fetch("/api/admin/jlc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })).json();
     $("#jlcState").textContent = jr.configured ? `열쇠가 연결되어 있습니다. (보내는 곳: ${jr.base})` : "아직 열쇠가 없습니다. Cloudflare 에 JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY 를 Secret 으로 넣은 뒤 다시 배포해야 합니다."; } catch (e) { $("#jlcState").textContent = "확인하지 못했습니다."; }
-  if (server) { try { const pr = (await (await fetch("/api/admin/price", { credentials: "same-origin" })).json()).price || {}; for (const [k, v] of Object.entries(pr)) if (pf[k]) pf[k].value = v; } catch (e) {} }
+  if (can("settings")) { try { const pr = (await (await fetch("/api/admin/price", { credentials: "same-origin" })).json()).price || {}; for (const [k, v] of Object.entries(pr)) if (pf[k]) pf[k].value = v; } catch (e) {} }
   years(); render();
 }
 function persist() {
+  if (!LEDGER) return;
   if (!server) { try { localStorage.setItem("ut-ledger", JSON.stringify(DB)); } catch (e) {} return; }
   clearTimeout(saveT); saveT = setTimeout(async () => {
     const r = await fetch("/api/admin/data", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(DB) });
@@ -454,15 +484,20 @@ async function users(method, body, q) {
   const r = await fetch("/api/admin/users" + (q || ""), { method: method || "GET", credentials: "same-origin", headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
   if (r.status === 403) return null; return r.json().catch(() => ({}));
 }
+let ALLP = {};
+const permBoxes = (on, uid) => Object.entries(ALLP).map(([k, t]) => `<label class="pchk"><input type="checkbox" value="${k}"${on.includes(k) ? " checked" : ""}${uid ? ` data-uperm="${esc(uid)}"` : ""}>${esc(t)}</label>`).join("");
 function drawUsers(j) {
-  if (!j) return; $("#usersCard").hidden = false;
-  $("#urows").innerHTML = `<tr><td><b>${esc(j.owner || "")}</b></td><td>사장님 (기본 계정)</td><td>-</td><td></td></tr>` + (j.list || []).map((u) => `<tr><td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${esc(u.at)}</td><td><button class="btn sm" data-udel="${esc(u.id)}">지우기</button></td></tr>`).join("");
+  if (!j) return; $("#usersCard").hidden = false; ALLP = j.all || ALLP;
+  $("#urows").innerHTML = `<tr><td><b>${esc(j.owner || "")}</b></td><td>사장님 (기본 계정)</td><td>-</td><td>전체 (모델 보관함 포함)</td><td></td></tr>` + (j.list || []).map((u) => `<tr><td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${esc(u.at)}</td><td>${permBoxes(u.perms || [], u.id)}</td><td><button class="btn sm" data-udel="${esc(u.id)}">지우기</button></td></tr>`).join("");
+  if (!$("#uaddP").dataset.done) { $("#uaddP").innerHTML = "쓸 수 있는 메뉴: " + permBoxes(["dash", "inbox", "stats"]); $("#uaddP").dataset.done = 1; }
 }
-users().then(drawUsers).catch(() => {});
-$("#uadd").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target, v = (n) => f.querySelector(`[name="${n}"]`).value, j = await users("POST", { id: v("id"), name: v("name"), pw: v("pw") });
+$("#urows").addEventListener("change", async (e) => { const b = e.target.closest("[data-uperm]"); if (!b) return; const id = b.dataset.uperm;
+  const perms = $$(`[data-uperm="${CSS.escape(id)}"]`).filter((x) => x.checked).map((x) => x.value), j = await users("PUT", { id, perms });
+  $("#uMsg").textContent = j && !j.error ? `${id} 계정의 메뉴를 바꿨습니다. 그 사람이 새로고침하면 반영됩니다.` : "바꾸지 못했습니다."; });
+$("#uadd").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target, v = (n) => f.querySelector(`[name="${n}"]`).value, j = await users("POST", { id: v("id"), name: v("name"), pw: v("pw"), perms: [...f.querySelectorAll("#uaddP input:checked")].map((x) => x.value) });
   const E = { id: "아이디는 영문 소문자 · 숫자로 3~30자, 기본 계정과 다른 이름이어야 합니다.", dup: "이미 있는 아이디입니다.", short: "비밀번호는 10자 이상이어야 합니다.", max: "계정은 10개까지 만들 수 있습니다." };
   if (!j) return; if (j.kv === false) { $("#uMsg").textContent = "서버 저장 공간(KV)이 연결되어 있지 않아 계정을 만들 수 없습니다."; return; } if (j.error) { $("#uMsg").textContent = E[j.error] || "만들지 못했습니다."; return; }
-  $("#uMsg").textContent = "만들었습니다. 아이디와 비밀번호를 그 사람에게 직접 전해 주세요."; f.reset(); drawUsers(j); });
+  $("#uMsg").textContent = "만들었습니다. 아이디와 비밀번호를 그 사람에게 직접 전해 주세요."; f.reset(); $("#uaddP").dataset.done = ""; drawUsers(j); });
 $("#urows").addEventListener("click", async (e) => { const b = e.target.closest("[data-udel]"); if (!b) return;
   if (!confirm(b.dataset.udel + " 계정을 지울까요? 그 사람은 바로 로그아웃됩니다.")) return; drawUsers(await users("DELETE", null, "?id=" + encodeURIComponent(b.dataset.udel))); });
 // ── 백업 · 비밀번호 ─────────────────────────────────────────
@@ -516,6 +551,7 @@ $("#idShipNo").addEventListener("change", () => { if ($("#idShipNo").value.trim(
 $("#idSave").addEventListener("click", async () => { $("#idMsg").textContent = (await saveLead()) ? "저장했습니다." : "저장하지 못했습니다."; });
 $("#idDone").addEventListener("click", async () => {
   const amt = num($("#idAmount").value); if (!amt) { $("#idMsg").textContent = "금액(부가세 포함)을 먼저 넣어 주세요."; $("#idAmount").focus(); return; }
+  if (!LEDGER) { $("#idStatus").value = "done"; const ok = await saveLead({ doneAt: Date.now() }); $("#idMsg").textContent = ok ? "완료 처리했습니다. (장부 기록은 장부 권한이 있는 계정이 합니다)" : "저장하지 못했습니다."; return; }
   if (cur.ledgerId && !confirm("이미 장부에 기록한 문의입니다. 한 번 더 기록할까요?")) return;
   const ev = prompt("증빙을 골라 숫자로 넣어 주세요.\n1 세금계산서 발행  2 카드 결제  3 현금영수증 발행  4 플랫폼 정산  5 증빙 없음", "1"); if (ev === null) return;
   const evidence = ["tax_invoice", "card", "cash_receipt", "platform", "none"][(+ev || 5) - 1] || "none";
@@ -551,7 +587,7 @@ async function dash() {
   const leads = inM.length, quoted = inM.filter((l) => l.qdoc || has(l, ["quoted", "accepted", "paid", "making", "shipped", "done"])).length;
   const won2 = inM.filter((l) => has(l, ["accepted", "paid", "making", "shipped", "done"])).length, paidN = inM.filter((l) => has(l, ["paid", "making", "shipped", "done"])).length;
   const sales = DB.rows.filter((r) => r.kind === "sale" && r.date.startsWith(m)).reduce((s, r) => s + r.supply + r.vat, 0);
-  $("#dSum").innerHTML = `<div><small>문의</small><b>${won(leads)}건</b></div><div><small>견적 보냄</small><b>${won(quoted)}건</b></div><div><small>주문 확정</small><b>${won(won2)}건</b></div><div><small>매출 (부가세 포함, 장부)</small><b class="good">${won(sales)}원</b></div>`;
+  $("#dSum").innerHTML = `<div><small>문의</small><b>${won(leads)}건</b></div><div><small>견적 보냄</small><b>${won(quoted)}건</b></div><div><small>주문 확정</small><b>${won(won2)}건</b></div>${LEDGER ? `<div><small>매출 (부가세 포함, 장부)</small><b class="good">${won(sales)}원</b></div>` : ""}`;
   const steps = [["무료 도구에서 파일 연 수", T.open], ["견적 버튼 누름", T.quote], ["문의", Math.max(leads, T.lead)], ["견적 보냄", quoted], ["주문 확정", won2], ["결제 · 제작 이후", paidN]], top = Math.max(1, ...steps.map((x) => x[1]));
   $("#dFunnel").innerHTML = steps.map(([k, v], i) => `<div style="display:grid;grid-template-columns:170px 1fr 90px;gap:10px;align-items:center;margin:6px 0"><span>${k}</span><span style="background:#e9f0ff;height:22px;position:relative"><span style="position:absolute;inset:0 auto 0 0;width:${Math.max(1, v / top * 100)}%;background:#1747e6"></span></span><b class="n">${won(v)}${i ? `<small class="muted"> ${steps[i - 1][1] ? Math.round(v / steps[i - 1][1] * 100) + "%" : ""}</small>` : ""}</b></div>`).join("");
   const tn = (p) => TOOLN[p] || p;
@@ -640,7 +676,25 @@ document.querySelectorAll("[data-tab=subs]").forEach((b) => b.addEventListener("
 // ── 탭 ─────────────────────────────────────────────────
 function tab(k) { const cur = document.querySelector(`[data-tab="${k}"]`); if (cur) { $("#pageTitle").textContent = cur.lastChild.textContent.trim(); cur.scrollIntoView({ block: "nearest", inline: "center" }); try { history.replaceState(null, "", "#" + k); } catch (e) {} } $$("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === k))); $("#where").hidden = !["add", "list", "tax"].includes(k); { const t = $("#pageTitle").textContent, pn = document.querySelector(`[data-panel="${k}"]`), h = pn && pn.querySelector("h2"); if (h && h.textContent.trim() === t) h.classList.add("dup"); } $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== k; }); }
 $$("[data-tab]").forEach((b) => b.addEventListener("click", () => tab(b.dataset.tab)));
-boot().then(() => { tab("dash"); dash(); const h = location.hash.slice(1); const b = h && h !== "dash" && document.querySelector(`button[data-tab="${h}"]`); if (b) b.click(); }); // 새로고침해도 보던 메뉴 그대로
+// ── 모델 보관함 (사장님 계정만) ─────────────────────────────
+let VROWS = [];
+const VF = "/api/admin/vault-file?id=";
+const BRN = { ondeung: "온등", adeuk: "아득", etc: "기타" }, mb = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(n / 1024)) + "KB";
+function drawVault() { const b = $("#vBrand").value, rows = VROWS.filter((r) => !b || r.brand === b);
+  $("#vRows").innerHTML = rows.map((r) => `<tr><td>${esc(tKST(r.at || 0))}</td><td>${esc(BRN[r.brand] || "기타")}</td><td><a href="${VF + encodeURIComponent(r.id)}">${esc(r.name || "")}</a></td><td class="n">${mb(r.size || 0)}</td><td>${esc(r.note || "")}</td><td>${esc(r.by || "")}</td><td><button class="btn sm" data-vdel="${esc(r.id)}">지우기</button></td></tr>`).join("") || '<tr><td colspan="7" class="muted">아직 보관된 파일이 없습니다.</td></tr>'; }
+async function vault(j) { if (!ME.owner) return; if (!j) { const r = await fetch("/api/admin/vault", { credentials: "same-origin" }); if (!r.ok) return; j = await r.json(); }
+  VROWS = j.rows || []; drawVault();
+  $("#vIngest").textContent = j.kv === false ? "서버 저장 공간(KV)이 연결되어 있지 않아 보관할 수 없습니다." : j.ingest ? "자동 보관이 켜져 있습니다. 작업이 끝난 모델 파일은 열쇠(VAULT_KEY)를 가진 작업이 여기로 바로 넣습니다." : "자동 보관은 아직 꺼져 있습니다. Cloudflare 에 VAULT_KEY 를 Secret 으로 넣으면 켜집니다. 지금은 아래에서 직접 넣을 수 있습니다."; }
+$("#vBrand").addEventListener("change", drawVault);
+$("#vf").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; $("#vMsg").textContent = "올리는 중…";
+  const r = await fetch("/api/admin/vault", { method: "POST", credentials: "same-origin", body: new FormData(f) }), j = await r.json().catch(() => ({}));
+  $("#vMsg").textContent = j.ok ? `${j.saved}개를 보관했습니다.` + (j.tooBig && j.tooBig.length ? ` (24MB 넘어서 못 넣은 파일: ${j.tooBig.join(", ")})` : "") : "보관하지 못했습니다."; if (j.ok) { f.file.value = ""; vault(); } });
+$("#vRows").addEventListener("click", async (e) => { const b = e.target.closest("[data-vdel]"); if (!b) return; if (!confirm("이 파일을 보관함에서 지울까요? 되돌릴 수 없습니다.")) return;
+  const r = await fetch("/api/admin/vault?id=" + encodeURIComponent(b.dataset.vdel), { method: "DELETE", credentials: "same-origin" }); if (r.ok) vault(await r.json()); });
+document.querySelectorAll("[data-tab=vault]").forEach((b) => b.addEventListener("click", () => vault()));
+
+const H0 = location.hash.slice(1);
+boot().then(() => { if (ME.owner) users().then(drawUsers).catch(() => {}); const first = $$("[data-tab]").find((b) => !b.hidden); if (can("dash")) { tab("dash"); dash(); } else if (first) first.click(); const h = H0; const b = h && h !== "dash" && document.querySelector(`button[data-tab="${h}"]`); if (b && !b.hidden) b.click(); }); // 새로고침해도 보던 메뉴 그대로
 })();
 </script>
 </body>
