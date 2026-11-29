@@ -479,7 +479,7 @@
   const chosen = () => parts.filter((p) => p.on);
   let baseName = "model";
   // [tools-sub] 무료 이용 횟수: 모델을 열 때 1번(만들기 도구는 처음 내려받을 때 1번). 막히면 tool-gate.js 가 구독 안내를 띄운다
-  let paid = false; const gate = () => (window.UTGate ? window.UTGate.use() : Promise.resolve(true));
+  let paid = false; const gate = (o) => (window.UTGate ? window.UTGate.use(o) : Promise.resolve(true));
   async function load(files) {
     files = [...files].filter(Boolean); if (!files.length) return;
     say(L.reading); root.classList.remove("is-ready", "is-done"); offer(false);
@@ -493,7 +493,7 @@
       }
       const s = +$("[data-scale]").value;
       if (s !== 1) for (const p of list) for (let i = 0; i < p.pos.length; i++) p.pos[i] *= s;
-      if (!(await gate())) return say(""); paid = true; // [tools-sub]
+      if (!(await gate({ files }))) return say(""); paid = true; // [tools-sub] 막히면 고른 파일로 출력 견적을 권한다
       use(list, files[0].name.replace(/\.[^.]+$/, "") + (files.length > 1 ? "_merged" : ""));
       // 하나로 보이는 부품 안에 떨어진 조각이 여럿이면 나눌지 묻는다
       const loose = parts.length < 400 ? parts.reduce((n, p) => n + (p.idx.length < 6e6 ? Math.max(0, islands(p).size - 1) : 0), 0) : 0;

@@ -11,12 +11,18 @@
     p: "Log in and subscribe to keep using every converter, viewer, checker, calculator and maker without limits.",
     li: ["All free 3D tools, no limits", "Billed automatically each month on the day you subscribe", "Cancel any time — access stops immediately when you cancel (no partial refund for the current month)"],
     google: "Continue with Google", kakao: "Continue with Kakao", loginOff: "Login coming soon", sub: "Subscribe — ₩9,900/month", subOff: "Subscription coming soon",
+    pk: "Or skip the subscription", ph: "Need this model printed? We print it for you",
+    pp: "Send us the file and UrTeam handles the printing, from a single part to production runs. The quote is free and based on material weight.",
+    pbtn: "Get a print quote with this file", pbtn0: "Get a print quote", pnote: (n) => `${n} will be attached to the quote form.`,
     more: "Plan details", close: "Close", left: (n) => n > 0 ? `${n} free use${n > 1 ? "s" : ""} left` : "That was your last free use",
   } : {
     k: "무료 이용 3번을 모두 쓰셨습니다", h: "월 9,900원으로 모든 3D 도구를 제한 없이",
     p: "로그인하고 구독하면 변환 · 뷰어 · 검사 · 계산 · 만들기 도구를 횟수 제한 없이 쓰실 수 있습니다.",
     li: ["모든 무료 3D 도구 무제한 이용", "구독한 날과 같은 날 매달 9,900원 자동결제", "언제든 해지할 수 있고, 해지하면 그 즉시 이용이 멈춥니다(이번 달 남은 기간은 일할 환불되지 않음)"],
     google: "구글로 로그인", kakao: "카카오로 로그인", loginOff: "로그인 준비 중", sub: "월 9,900원 구독하기", subOff: "구독 준비 중",
+    pk: "구독 대신 이런 방법도 있습니다", ph: "이 모델, 출력이 필요하신가요? 유어팀이 뽑아 드립니다",
+    pp: "파일만 보내 주시면 한 개 시제품부터 대량 생산까지 유어팀이 출력합니다. 견적은 무료이고 재료 무게 기준으로 드립니다.",
+    pbtn: "이 파일로 출력 견적 받기", pbtn0: "3D 출력 견적 받기", pnote: (n) => `견적 신청서에 ${n} 파일이 자동으로 첨부됩니다.`,
     more: "요금 · 해지 안내 보기", close: "닫기", left: (n) => n > 0 ? `무료 이용이 ${n}번 남았습니다` : "마지막 무료 이용이었습니다",
   };
   const PAGE = EN ? "/en/3d-tools/subscription/" : "/3d-tools/subscription/";
@@ -44,11 +50,40 @@
     if (style) return; style = true;
     d.head.appendChild(el("style", { text: ".btn--kakao{background:#fee500;color:#191600;border-color:#fee500}.btn--kakao:hover{background:#f5dc00;color:#191600}" +
       ".tg-note{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;max-width:calc(100% - 32px);padding:10px 16px;background:#0f1216;color:#fff;font-size:14px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.25)}" +
-      ".tg-note a{color:#9db8ff;margin-left:8px}" }));
+      ".tg-note a{color:#9db8ff;margin-left:8px}" +
+      ".tg-print{margin-top:20px;padding-top:18px;border-top:1px solid rgba(15,18,22,.12)}.tg-print h3{margin:4px 0 8px;font-size:1.05rem;line-height:1.4}.tg-print p{margin:0 0 10px}.tg-print-f{font-size:.9rem;opacity:.75}" }));
   }
-  async function modal() {
-    css();
-    const m = await me(true);
+  const QUOTE = EN ? "/en/3d-printing/?from=gate#quote" : "/3d-printing/?from=gate#quote"; // '#quote' 바로 앞에 ?from= 을 둬서 도구 쪽 '보던 모델 넘기기'와 겹치지 않게
+  const ping = (ev) => { try { navigator.sendBeacon?.(`/api/t?e=${ev}&p=${encodeURIComponent(location.pathname)}`); } catch (e) {} };
+  function keep(file) { // 고른 파일을 견적 신청서로 넘긴다 (site.js 가 'ut-p3' 의 handoff 를 읽어 첨부 칸에 넣는다)
+    return new Promise((ok) => {
+      if (!file || !window.indexedDB) return ok();
+      try {
+        const r = indexedDB.open("ut-p3", 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("kv");
+        r.onerror = () => ok();
+        r.onsuccess = () => { try {
+          const big = file.size > 5 * 1024 * 1024, t = r.result.transaction("kv", "readwrite");
+          t.objectStore("kv").put({ name: file.name, size: file.size, big, blob: big ? null : file, at: Date.now() }, "handoff");
+          t.oncomplete = ok; t.onerror = ok;
+        } catch (e) { ok(); } };
+      } catch (e) { ok(); }
+    });
+  }
+  function printBox(file) {
+    const a = el("a", { class: "btn btn--ghost", href: QUOTE, "data-gate-print": "", text: file ? T.pbtn : T.pbtn0 });
+    a.addEventListener("click", (e) => {
+      if (e.ctrlKey || e.metaKey) return;
+      e.preventDefault(); ping("gprint");
+      try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.src = pf.src || d.title.split(" | ")[0]; pf.srcPath = location.pathname; if (file && !pf.item) pf.item = file.name; sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (x) {}
+      Promise.race([keep(file), new Promise((r) => setTimeout(r, 3000))]).finally(() => { location.href = a.href; });
+    });
+    return el("div", { class: "tg-print" }, [el("p", { class: "tl__pop-k", text: T.pk }), el("h3", { text: T.ph }), el("p", { text: T.pp }),
+      file ? el("p", { class: "tg-print-f", text: T.pnote(file.name) }) : null, el("div", { class: "tl__pop-btns" }, [a])]);
+  }
+  async function modal(opt) {
+    css(); ping("gate");
+    const m = await me(true), file = opt && opt.files && opt.files[0];
     let dlg = d.querySelector("[data-gate]");
     if (dlg) dlg.remove();
     dlg = el("dialog", { class: "tl__pop", "data-gate": "", "aria-labelledby": "tg-h" }, [
@@ -57,6 +92,7 @@
       el("ul", {}, T.li.map((t) => el("li", { text: t }))),
       el("div", { class: "tl__pop-btns" }, actions(m)),
       el("p", {}, [el("a", { href: PAGE, text: T.more })]),
+      printBox(file),
     ]);
     d.body.appendChild(dlg);
     dlg.querySelector("[data-gate-close]").addEventListener("click", () => dlg.close());
@@ -72,7 +108,7 @@
     b.textContent = T.left(n); b.appendChild(el("a", { href: PAGE, text: T.more }));
     b.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { b.hidden = true; }, 5000);
   }
-  async function use() {
+  async function use(opt) {
     let r = null;
     try {
       const res = await fetch("/api/tools/use", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ local: localN(), p: location.pathname }) });
@@ -82,7 +118,7 @@
       const n = localN();
       r = n >= FREE ? { allowed: false } : (setLocal(n + 1), { allowed: true, remaining: FREE - n - 1 });
     } else if (typeof r.uses === "number") setLocal(r.uses);
-    if (!r.allowed) { modal(); return false; }
+    if (!r.allowed) { modal(opt); return false; }
     if (!r.subscribed && typeof r.remaining === "number") note(r.remaining);
     return true;
   }
