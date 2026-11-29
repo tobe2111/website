@@ -8,7 +8,9 @@ export const SUPPLIER = {
   name: "유어팀",
   ceo: "정지원",
   bizNo: "479-09-02930",
-  address: "부산광역시 금정구 놀이마당로 26, 1402호",
+  // 견적서에는 서울 사무소를 적는다(사업자등록 주소와 다를 수 있어 칸 이름을 "서울 사무소"로 둔다).
+  addressLabel: "서울 사무소",
+  address: "서울특별시 강남구 남부순환로359길 14, 3F",
   phone: "0503-7151-4726",
   email: "jiwon@ur-team.com",
 };
@@ -209,7 +211,7 @@ export function renderQuote(input) {
         <tr><th>상호</th><td>${esc(sup.name)}</td></tr>
         <tr><th>대표</th><td>${esc(sup.ceo)}<span class="seal">(인)</span></td></tr>
         <tr><th>사업자번호</th><td>${esc(sup.bizNo)}</td></tr>
-        <tr><th>주소</th><td>${esc(sup.address)}</td></tr>
+        <tr><th>${esc(sup.addressLabel || "주소")}</th><td>${esc(sup.address)}</td></tr>
         <tr><th>연락처</th><td>${esc(sup.phone)} · ${esc(sup.email)}</td></tr>
       </table>
     </div>
