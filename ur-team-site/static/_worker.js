@@ -57,7 +57,7 @@ async function hmac(keyBytes, msg) {
   return b64u(await crypto.subtle.sign("HMAC", k, enc.encode(msg)));
 }
 const same = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
-const store = (env) => env.ADMIN || env.VIEWS || null;
+const store = (env) => env.ADMIN || env.VIEWS || env.ACCOUNTS || null; // 관리자 · 문의함 · 견적서 · 통계 저장소. 따로 없으면 구독용 ACCOUNTS 를 같이 쓴다(키 앞머리가 달라 섞이지 않음)
 async function creds(env) {
   const kv = store(env);
   if (kv) { try { const c = await kv.get("admin:cred", "json"); if (c && c.salt && c.verify) return c; } catch {} }
@@ -65,12 +65,19 @@ async function creds(env) {
 }
 // 쿠키 = 서명 열쇠(비밀번호에서 나온 값의 해시) 로 만든 서명. 비밀번호가 바뀌면 이전 쿠키는 모두 무효가 된다.
 async function sessKey(env) { const c = await creds(env); return unhex(c.verify); }
+// 추가 관리자 계정 (KV admin:users) — 사장님 계정과 같은 권한. 계정 만들기 · 지우기는 사장님 계정만.
+async function adminUsers(env) { const kv = store(env); if (!kv) return []; try { return ((await kv.get("admin:users", "json")) || {}).list || []; } catch { return []; } }
+const ADMIN_UID = /^[a-z0-9][a-z0-9_.-]{2,29}$/;
+// 돌려주는 값: 로그인한 아이디(사장님이면 ADMIN_ID) 또는 false
 async function authed(req, env) {
   const m = /(?:^|;\s*)ut_admin=([^;]+)/.exec(req.headers.get("cookie") || "");
   if (!m) return false;
-  const [exp, sig] = m[1].split(".");
-  if (!exp || !sig || !(Number(exp) > Date.now())) return false;
-  return same(sig, await hmac(await sessKey(env), "admin|" + exp));
+  const parts = m[1].split(".");
+  const [exp] = parts, sig = parts[parts.length - 1], uid = parts.length === 3 ? parts[1] : "";
+  if (!exp || !sig || !(Number(exp) > Date.now()) || parts.length > 3) return false;
+  if (!same(sig, await hmac(await sessKey(env), "admin|" + exp + (uid ? "|" + uid : "")))) return false;
+  if (!uid) return ADMIN_ID;
+  return (await adminUsers(env)).some((u) => u.id === uid) ? uid : false; // 지운 계정은 바로 막힌다
 }
 const tries = new Map();
 const HTML_HEAD = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "x-frame-options": "DENY", "referrer-policy": "same-origin" };
@@ -91,7 +98,11 @@ async function admin(req, env, url) {
     const f = await req.formData().catch(() => null);
     const id = String((f && f.get("id")) || "").trim(), pw = String((f && f.get("pw")) || "");
     const c = await creds(env);
-    const ok = same(id, ADMIN_ID) && pw.length > 0 && pw.length < 200 && same(await sha(await derive(pw, c.salt)), c.verify);
+    let ok = same(id, ADMIN_ID) && pw.length > 0 && pw.length < 200 && same(await sha(await derive(pw, c.salt)), c.verify), uid = "";
+    if (!ok && id !== ADMIN_ID && pw.length > 0 && pw.length < 200) {
+      const u = (await adminUsers(env)).find((x) => x.id === id.toLowerCase());
+      if (u && same(await sha(await derive(pw, u.salt)), u.verify)) { ok = true; uid = u.id; }
+    }
     if (!ok) {
       t.push(now); tries.set(ip, t);
       if (kv) { try { await kv.put("admin:fail:" + ip, String(kvFails + 1), { expirationTtl: 900 }); } catch {} }
@@ -99,11 +110,12 @@ async function admin(req, env, url) {
     }
     tries.delete(ip);
     const exp = String(now + 12 * 3600e3);
-    const sig = await hmac(unhex(c.verify), "admin|" + exp);
-    return new Response(null, { status: 303, headers: { location: "/admin/", "set-cookie": `ut_admin=${exp}.${sig}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200`, "cache-control": "no-store" } });
+    const sig = await hmac(unhex(c.verify), "admin|" + exp + (uid ? "|" + uid : ""));
+    return new Response(null, { status: 303, headers: { location: "/admin/", "set-cookie": `ut_admin=${exp}.${uid ? uid + "." : ""}${sig}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200`, "cache-control": "no-store" } });
   }
   if (p === "/admin/logout") return new Response(null, { status: 303, headers: { location: "/admin/", "set-cookie": "ut_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0", "cache-control": "no-store" } });
-  if (!(await authed(req, env))) return p.startsWith("/api/") ? new Response('{"error":"login"}', { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } }) : loginPage("");
+  const who = await authed(req, env), owner = who === ADMIN_ID;
+  if (!who) return p.startsWith("/api/") ? new Response('{"error":"login"}', { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } }) : loginPage("");
   if (p === "/api/admin/data") {
     if (req.method === "GET") {
       if (!kv) return J({ kv: false });
@@ -210,9 +222,36 @@ async function admin(req, env, url) {
     if (!/^\/[\w\/.?=&-]{1,200}$/.test(b.path)) return J({ error: "주소 형식이 맞지 않습니다." });
     try { return J(await jlc(env, b.path, b.body ?? {})); } catch (e) { return J({ error: String(e && e.message || e) }); }
   }
+  if (p === "/api/admin/me") return J({ id: who, owner });
+  if (p === "/api/admin/users") { // 관리자 계정 목록 · 추가 · 삭제 (사장님 계정만)
+    if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
+    if (!kv) return J({ kv: false, list: [] });
+    let list = await adminUsers(env);
+    if (req.method === "POST") {
+      const b = await req.json().catch(() => ({})), id = String(b.id || "").trim().toLowerCase(), pw = String(b.pw || ""), name = String(b.name || "").trim().slice(0, 30);
+      if (!ADMIN_UID.test(id) || id === ADMIN_ID) return J({ error: "id" });
+      if (list.some((u) => u.id === id)) return J({ error: "dup" });
+      if (pw.length < 10 || pw.length > 200) return J({ error: "short" });
+      if (list.length >= 10) return J({ error: "max" });
+      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      list = [...list, { id, name, salt, verify: await sha(await derive(pw, salt)), at: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) }];
+      await kv.put("admin:users", JSON.stringify({ list }));
+    } else if (req.method === "DELETE") {
+      const id = url.searchParams.get("id") || ""; list = list.filter((u) => u.id !== id);
+      await kv.put("admin:users", JSON.stringify({ list }));
+    }
+    return J({ kv: true, owner: ADMIN_ID, list: list.map((u) => ({ id: u.id, name: u.name || "", at: u.at || "" })) });
+  }
   if (p === "/api/admin/password" && req.method === "POST") {
     if (!kv) return new Response('{"error":"kv"}', { status: 400, headers: { "content-type": "application/json" } });
     const b = await req.json().catch(() => ({}));
+    if (!owner) { // 추가 계정은 자기 비밀번호만 바꾼다
+      const list = await adminUsers(env), u = list.find((x) => x.id === who);
+      if (!u || !same(await sha(await derive(String(b.current || ""), u.salt)), u.verify)) return new Response('{"error":"current"}', { status: 400, headers: { "content-type": "application/json" } });
+      const nx = String(b.next || ""); if (nx.length < 10 || nx.length > 200) return new Response('{"error":"short"}', { status: 400, headers: { "content-type": "application/json" } });
+      u.salt = hex(crypto.getRandomValues(new Uint8Array(16))); u.verify = await sha(await derive(nx, u.salt));
+      await kv.put("admin:users", JSON.stringify({ list })); return J({ ok: true });
+    }
     const c = await creds(env);
     if (!same(await sha(await derive(String(b.current || ""), c.salt)), c.verify)) return new Response('{"error":"current"}', { status: 400, headers: { "content-type": "application/json" } });
     const next = String(b.next || "");

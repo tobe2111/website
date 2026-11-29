@@ -241,6 +241,11 @@ td b.good{color:var(--good)}td b.bad{color:var(--bad)}
   <div class="card" id="pwCard"><h2>비밀번호 바꾸기</h2>
     <form id="pw" class="row"><label>지금 비밀번호<input type="password" name="current" autocomplete="current-password" required></label><label>새 비밀번호 (10자 이상)<input type="password" name="next" minlength="10" autocomplete="new-password" required></label><button class="btn pri">바꾸기</button><span class="muted" id="pwMsg" role="status"></span></form>
   </div>
+  <div class="card" id="usersCard" hidden><h2>관리자 계정</h2>
+    <p class="muted">이 관리자 화면에 들어올 수 있는 계정입니다. 새 계정은 사장님 계정과 똑같이 모든 메뉴를 쓸 수 있습니다. 계정을 지우면 그 사람은 바로 로그아웃됩니다. 비밀번호는 만든 사람이 직접 전해 주시고, 받은 사람은 로그인 뒤 '비밀번호 바꾸기'로 바꾸게 하세요.</p>
+    <div class="scroll"><table><thead><tr><th>아이디</th><th>이름</th><th>만든 날</th><th></th></tr></thead><tbody id="urows"></tbody></table></div>
+    <form id="uadd" class="row" style="margin-top:12px"><label>아이디 (영문 소문자 · 숫자 3자 이상)<input name="id" autocomplete="off" pattern="[a-z0-9][a-z0-9_.\-]{2,29}" required></label><label>이름 (메모)<input name="name" maxlength="30"></label><label>비밀번호 (10자 이상)<input type="password" name="pw" minlength="10" autocomplete="new-password" required></label><button class="btn pri">계정 만들기</button><span class="muted" id="uMsg" role="status"></span></form>
+  </div>
 </section>
 </main>
 <script>
@@ -259,6 +264,8 @@ let DB = { version: 1, rows: [] }, server = false, editing = null, saveT = 0;
 async function boot() {
   try { const r = await fetch("/api/admin/data", { credentials: "same-origin" }); if (r.status === 401) return location.reload(); const j = await r.json();
     if (j.kv) { server = true; if (j.data) DB = j.data; }
+    // 서버 저장이 처음 켜졌을 때: 이 브라우저에만 있던 장부를 서버로 한 번 옮긴다 (브라우저 사본은 지우지 않음)
+    if (j.kv && !j.data) { try { const l = JSON.parse(localStorage.getItem("ut-ledger") || "null"); if (l) { DB = l; setTimeout(() => { persist(); $("#saved").textContent = "이 브라우저에 있던 장부를 서버로 옮겼습니다."; }, 0); } } catch (e) {} }
   } catch (e) {}
   if (!server) { try { const l = JSON.parse(localStorage.getItem("ut-ledger") || "null"); if (l) DB = l; } catch (e) {} }
   $("#where").className = "note" + (server ? "" : " warn");
@@ -375,6 +382,22 @@ function tax() {
 }
 ["#ty", "#ttype", "#trate", "#tfam", "#tded", "#tcard"].forEach((q) => $(q).addEventListener("input", tax));
 
+// ── 관리자 계정 (사장님 계정에만 보임) ──────────────────────
+async function users(method, body, q) {
+  const r = await fetch("/api/admin/users" + (q || ""), { method: method || "GET", credentials: "same-origin", headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 403) return null; return r.json().catch(() => ({}));
+}
+function drawUsers(j) {
+  if (!j) return; $("#usersCard").hidden = false;
+  $("#urows").innerHTML = `<tr><td><b>${esc(j.owner || "")}</b></td><td>사장님 (기본 계정)</td><td>-</td><td></td></tr>` + (j.list || []).map((u) => `<tr><td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${esc(u.at)}</td><td><button class="btn sm" data-udel="${esc(u.id)}">지우기</button></td></tr>`).join("");
+}
+users().then(drawUsers).catch(() => {});
+$("#uadd").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target, v = (n) => f.querySelector(`[name="${n}"]`).value, j = await users("POST", { id: v("id"), name: v("name"), pw: v("pw") });
+  const E = { id: "아이디는 영문 소문자 · 숫자로 3~30자, 기본 계정과 다른 이름이어야 합니다.", dup: "이미 있는 아이디입니다.", short: "비밀번호는 10자 이상이어야 합니다.", max: "계정은 10개까지 만들 수 있습니다." };
+  if (!j) return; if (j.kv === false) { $("#uMsg").textContent = "서버 저장 공간(KV)이 연결되어 있지 않아 계정을 만들 수 없습니다."; return; } if (j.error) { $("#uMsg").textContent = E[j.error] || "만들지 못했습니다."; return; }
+  $("#uMsg").textContent = "만들었습니다. 아이디와 비밀번호를 그 사람에게 직접 전해 주세요."; f.reset(); drawUsers(j); });
+$("#urows").addEventListener("click", async (e) => { const b = e.target.closest("[data-udel]"); if (!b) return;
+  if (!confirm(b.dataset.udel + " 계정을 지울까요? 그 사람은 바로 로그아웃됩니다.")) return; drawUsers(await users("DELETE", null, "?id=" + encodeURIComponent(b.dataset.udel))); });
 // ── 백업 · 비밀번호 ─────────────────────────────────────────
 $("#bk").addEventListener("click", () => dl(new Blob([JSON.stringify(DB, null, 1)], { type: "application/json" }), `유어팀_장부_백업_${today()}.json`));
 $("#rs").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); if (!Array.isArray(j.rows)) throw 0;
