@@ -1,5 +1,7 @@
 // 유어팀 견적서 틀 — 내용(JSON)을 넣으면 같은 모양의 견적서 HTML 을 돌려준다.
 // unitOnly: true 면 총액 없이 단가·1세트 금액만 보여 준다(단가표).
+// headlines: [{label, sub, code}] 면 머리 금액을 품목별로 따로 보여 준다(예: 캡 총액 / 고리 총액).
+//   code 품목의 금액(단가×수량)을 쓰고, 단가가 비어 있으면 pend 문구(기본 '별도 안내')를 찍는다.
 // 쓰는 법은 quote-pdf.mjs 머리말과 docs/3D프린팅-외주-운영노트.md "견적서 만들기" 를 본다.
 //
 // 디자인 원칙: 종이 문서처럼. 색은 먹색 하나와 회색 몇 단계만, 장식(그라데이션·아이콘·이모지·
@@ -53,7 +55,10 @@ export function compute(q) {
     c.total = c.set == null ? null : c.set * q.sets;
   }
   let supply;
-  if (q.combos && q.combos.length) {
+  if (q.headlines) {
+    for (const h of q.headlines) h.amount = byCode[h.code] ? byCode[h.code].amount : null;
+    supply = null;
+  } else if (q.combos && q.combos.length) {
     const pick = q.headlineCombo != null ? q.combos[q.headlineCombo] : q.combos.find((c) => c.total != null);
     supply = pick && pick.total != null ? pick.total : null;
     q.headlineLabel = pick ? pick.label : "";
@@ -70,7 +75,7 @@ export function renderQuote(input) {
   const q = compute(JSON.parse(JSON.stringify(input)));
   const sup = { ...SUPPLIER, ...(q.supplier || {}) };
   const money = (n) => (n == null ? `<span class="pend">별도 안내</span>` : won(n));
-  const isOptions = !!(q.combos && q.combos.length);
+  const isOptions = !!((q.combos && q.combos.length) || q.headlines);
 
   const sections = (q.sections || []).map((s, si) => `
     <section class="blk">
@@ -90,7 +95,7 @@ export function renderQuote(input) {
       </table>
     </section>`).join("");
 
-  const combos = isOptions ? `
+  const combos = q.combos && q.combos.length ? `
     <section class="blk">
       <div class="blk-h"><h2>${esc(q.comboTitle || "조합별 금액")}</h2><span>${esc(q.comboSub || "")}</span></div>
       <table class="lines">
@@ -154,6 +159,8 @@ export function renderQuote(input) {
   .seal { display: inline-block; margin-left: 8px; color: var(--mut); }
 
   .head-amt { margin: 22px 0 6px; padding: 14px 18px; background: var(--soft); border-left: 3px solid var(--ink); display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  .head-amts { margin: 22px 0 6px; display: grid; gap: 8px; }
+  .head-amts .head-amt { margin: 0; }
   .head-amt .k { font-size: 10.5px; color: var(--ink2); }
   .head-amt .k small { display: block; color: var(--mut); font-size: 10px; }
   .head-amt .v { text-align: right; }
@@ -219,12 +226,17 @@ export function renderQuote(input) {
     </div>
   </div>
 
+  ${q.headlines ? `<div class="head-amts">${q.headlines.map((h) => `
+  <div class="head-amt">
+    <div class="k">${esc(h.label)} <small>${esc(h.sub || "")}${h.sub ? " · " : ""}부가세 별도</small></div>
+    <div class="v">${h.amount == null ? `<b class="pend">${esc(h.pend || "별도 안내")}</b>` : `<b>₩ ${won(h.amount)}</b><span>일금 ${hangulAmount(h.amount)}원정</span>`}</div>
+  </div>`).join("")}</div>` : `
   <div class="head-amt">
     <div class="k">${q.unitOnly ? "단가" : "견적 금액"} <small>${esc(isOptions ? (q.headlineLabel ? `${q.headlineLabel} 기준 · ` : "") + "부가세 별도" : "부가세 별도")}</small></div>
     <div class="v">${q.unitOnly
       ? (q.headSet == null ? `<b class="pend">별도 안내</b>` : `<b>₩ ${won(q.headSet)}</b><span>${esc(q.setLabel || "1 SET")} 기준 · 수량 확정 후 합계 안내</span>`)
       : (q.supply == null ? `<b class="pend">별도 안내</b>` : `<b>₩ ${won(q.supply)}</b><span>일금 ${hangulAmount(q.supply)}원정</span>`)}</div>
-  </div>
+  </div>`}
 
   ${sections}
   ${totals}
