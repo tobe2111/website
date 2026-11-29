@@ -1924,6 +1924,59 @@ a.prod:hover b { color: var(--accent); }
 .p3-on__tools { margin-top: 14px !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 .p3-on__tools a { padding: 16px 18px !important; }
 .p3-on__tools b { font-size: 16px !important; }
+/* ── 3D프린팅 페이지 움직임 ── */
+.p3-top .h1 .ln { display: block; overflow: hidden; padding-bottom: .04em; }
+.p3-top .h1 .ln > span { display: inline-block; }
+.js .p3-top .h1 .ln > span { animation: p3rise 1.1s var(--ease) both; animation-delay: calc(var(--i, 0) * 130ms + 120ms); }
+.js .p3-top__head .lead, .js .p3-top__head .btns { animation: p3fade .9s var(--ease) both .45s; }
+@keyframes p3rise { from { transform: translateY(108%); } }
+@keyframes p3fade { from { opacity: 0; transform: translateY(14px); } }
+.p3-band { margin-top: 18px; padding: 14px 0; border-bottom: 1px solid var(--line); --gap: 22px; }
+.p3-band .marquee__track span { font-size: 15px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.p3-band .marquee__track i { width: 6px; height: 6px; background: var(--accent); transform: rotate(45deg); flex: none; }
+/* 진행 단계: 위쪽 선이 왼쪽에서 그어진다 */
+.p3-on__steps { position: relative; }
+.p3-on__steps::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 1.6s var(--ease) .2s; }
+.p3-on__steps.is-in::before { transform: scaleX(1); }
+.js .p3-on__steps[data-reveal] { opacity: 1; transform: none; }
+/* 선 아이콘: 들어오면 선이 그려진다 */
+.p3-ic { width: 30px; height: 30px; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.p3-ic path, .p3-ic circle { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.js [data-reveal] .p3-ic path, .js [data-reveal] .p3-ic circle { stroke-dashoffset: 1; transition: stroke-dashoffset 1.1s var(--ease); transition-delay: calc(var(--i, 0) * 110ms + .25s); }
+.js [data-reveal].is-in .p3-ic path, .js [data-reveal].is-in .p3-ic circle { stroke-dashoffset: 0; }
+.p3-on__steps .p3-ic { margin-bottom: 4px; }
+.p3-on__tools .p3-ic { margin-bottom: 8px; }
+/* 도구 카드: 올리면 살짝 뜨고 아이콘이 저마다 움직인다 */
+.p3-on__tools a { transition: border-color .2s, transform .25s var(--ease), box-shadow .25s; }
+.p3-on__tools a:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(15, 18, 22, .08); }
+.p3-ic g { transform-box: fill-box; transform-origin: center; }
+.p3-ic__arm { transform-origin: 50% 0 !important; }
+.p3-on__tools a:hover .p3-ic__arm { animation: p3rock 1.1s ease-in-out infinite; }
+.p3-on__tools a:hover .p3-ic__mag { animation: p3look 1.4s ease-in-out infinite; }
+.p3-on__tools a:hover .p3-ic__sw { animation: p3swap 1s ease-in-out infinite; }
+.p3-on__tools a:hover .p3-ic__cube { animation: p3spin 2.4s linear infinite; }
+.p3-on__tools a:hover .p3-ic__sz { animation: p3grow 1s ease-in-out infinite alternate; }
+.p3-on__tools a:hover .p3-ic__key { animation: p3rock 1s ease-in-out infinite; transform-origin: 30% 30%; }
+.p3-on__tools a:hover .p3-ic__ray { animation: p3glow 1s ease-in-out infinite alternate; }
+.p3-on__tools a:hover .p3-ic--fix { animation: p3rock .8s ease-in-out infinite; }
+@keyframes p3rock { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+@keyframes p3look { 0%, 100% { transform: translate(0, 0); } 33% { transform: translate(3px, -2px); } 66% { transform: translate(-2px, 2px); } }
+@keyframes p3swap { 50% { transform: translateX(3px); } }
+@keyframes p3spin { to { transform: rotateY(360deg); } }
+@keyframes p3grow { to { transform: scale(1.18); } }
+@keyframes p3glow { from { opacity: .25; } to { opacity: 1; } }
+/* 사례 사진: 살짝 확대된 상태에서 제자리로 */
+.p3-works li a { overflow: hidden; }
+.js .p3-works [data-reveal] img { transform: scale(1.06); transition: transform 1.4s var(--ease); }
+.js .p3-works [data-reveal].is-in img { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .js .p3-top .h1 .ln > span, .js .p3-top__head .lead, .js .p3-top__head .btns { animation: none; }
+  .p3-on__steps::before { transform: none; transition: none; }
+  .js [data-reveal] .p3-ic path, .js [data-reveal] .p3-ic circle { stroke-dashoffset: 0; transition: none; }
+  .p3-on__tools a:hover .p3-ic g, .p3-on__tools a:hover .p3-ic { animation: none !important; }
+  .js .p3-works [data-reveal] img { opacity: 1; transform: none; transition: none; }
+  .p3-band .marquee__track { animation: none; }
+}
 .p3-on__more { margin-top: 14px; font-size: 14px; color: var(--muted); }
 .p3-on__more a { font-weight: 600; }
 @media (max-width: 960px) {
