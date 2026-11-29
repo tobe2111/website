@@ -33,6 +33,8 @@
 - 배송: Fast delivery(DAP) — 배송비 포함, **관세·부가세는 받는 쪽 부담**.
 - API: 공개 API는 공급 파트너용이라 **우리는 못 씀**.
 
+- PCBWay **Product Desc(필수)**: 부품마다 고르지 않으면 "please select the product desc"로 막힘. 분류: Housings & Structural Frames / **Plates & Block & Irregular Structural Parts**(판·덮개) / Supports & Mounting & Fixing Bracket Parts / Connectors (Flanges, Fittings & Couplings) / **Fasteners (Bolts, Nuts & Screws)**(클립·고정 부품) … 검색창(HS Code·제품·용도)으로도 찾을 수 있음 (11-29)
+
 ### API 비교 (11-29, 웹 검색으로 확인 — 업체 문서 원문은 직접 못 열어 봄)
 | 업체 | 3D프린팅 API | 신청 |
 |---|---|---|
