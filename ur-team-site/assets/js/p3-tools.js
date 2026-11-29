@@ -689,7 +689,7 @@
   function resultCalc() {
     if (!info || !lastCalc) return;
     showResult(EN ? "Estimate" : "계산 결과", (EN ? `About ${fmt(lastCalc.g, 1)} g of ${lastCalc.mat}` : `${lastCalc.mat} 약 ${fmt(lastCalc.g, 1)} g`) + (lastCalc.price ? (EN ? ` · about ₩${fmt(lastCalc.price, 0)}` : ` · 약 ${fmt(lastCalc.price, 0)}원`) : ""), $("[data-calc-out]"),
-      EN ? "Supports and brims are not included; real prints are usually 10–30 % heavier. Send the file and we will review it and quote by the actual material weight." : (lastCalc.price ? "예상 금액은 모델 출력만 계산한 참고 값이며, 크기 · 난이도 · 후처리에 따라 달라집니다. " : "") + "받침(서포트)과 바닥판은 빠진 값이라 실제로는 보통 10~30% 더 나옵니다. 파일을 보내 주시면 출력 전에 검토해 피드백을 드리고, 실제로 쓰인 재료 무게로 정확히 견적해 드립니다.",
+      EN ? "Supports and brims are not included; real prints are usually 10–30 % heavier. Send the file and we will review it and quote by the actual material weight." : (lastCalc.price ? "예상 금액은 모델 출력만 계산한 참고 값이며, 크기 · 난이도 · 후처리에 따라 달라집니다. 상세한 견적은 문의 부탁드립니다. " : "") + "받침(서포트)과 바닥판은 빠진 값이라 실제로는 보통 10~30% 더 나옵니다. 파일을 보내 주시면 출력 전에 검토해 피드백을 드리고, 실제로 쓰인 재료 무게로 정확히 견적해 드립니다.",
       EN ? "Get a print quote" : "이 무게로 출력 견적 받기");
   }
   function resultCheck() {
@@ -731,10 +731,10 @@
   // 유어팀 장비: 관리자가 정한 그램당 단가로 바로 계산. 제휴 생산(장비에 없는 소재): 서버가 원가 · 배송 · 관부가세 · 마진을 넣어 원화로 준다.
   const QL = EN ? { btn: "Instant quote by material", h: "Instant quote", k: "Estimated prices", qty: "Quantity", mat: "Material", how: "Made by", days: "Delivery", price: "Price", pick: "Ask with this",
     own: "UrTeam (in-house)", partner: "Partner production", na: "Not possible for this model", wait: "Checking more materials…", none: "No price is available yet. Send the file and we will quote it.",
-    note: "Shipping, duties and VAT included. These are automatic estimates; the final price is confirmed after we review your file.", won: "₩", d1: "3–7 days" }
+    note: "Shipping, duties and VAT included. These are automatic estimates; the final price is confirmed after we review your file. For a detailed quote, please send us an inquiry.", won: "₩", d1: "3–7 days" }
     : { btn: "소재별 즉시 견적 보기", h: "소재별 즉시 견적", k: "예상 금액", qty: "수량", mat: "소재", how: "만드는 곳", days: "받는 기간", price: "예상 금액", pick: "이 소재로 문의",
     own: "유어팀 직접 출력", partner: "제휴 생산", na: "이 모델로는 불가", wait: "다른 소재 가격을 확인하는 중…", none: "아직 계산할 수 있는 소재가 없습니다. 파일을 보내 주시면 바로 견적해 드립니다.",
-    note: "배송비 · 관부가세 포함 금액입니다. 자동 계산한 참고 금액이며, 파일 검토 후 확정해 드립니다.", won: "원", d1: "3~7일" };
+    note: "배송비 · 관부가세 포함 금액입니다. 자동 계산한 참고 금액이며, 파일 검토 후 확정해 드립니다. 상세한 견적은 문의 부탁드립니다.", won: "원", d1: "3~7일" };
   const OWN = [["pla", "FDM · PLA"], ["petg", "FDM · PETG"], ["abs", "FDM · ABS"], ["asa", "FDM · ASA"], ["tpu", "FDM · TPU"], ["resin", EN ? "SLA · Resin" : "SLA · 레진"]];
   let qdlg = null, qrun = 0, qcache = { key: "", id: "", opts: null };
   function qbtn() {
