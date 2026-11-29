@@ -54,6 +54,7 @@ td b.good{color:var(--good)}td b.bad{color:var(--bad)}
 </head>
 <body>
 <header><b>유어팀 관리자</b><nav role="tablist" aria-label="메뉴">
+  <button role="tab" aria-selected="false" data-tab="dash">한눈에</button>
   <button role="tab" aria-selected="false" data-tab="inbox">문의함</button>
   <button role="tab" aria-selected="true" data-tab="add">기록 입력</button>
   <button role="tab" aria-selected="false" data-tab="list">장부</button>
@@ -122,9 +123,20 @@ td b.good{color:var(--good)}td b.bad{color:var(--bad)}
   </div>
 </section>
 
+<section data-panel="dash" hidden>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">이번 달 한눈에</h2><label>달<input type="month" id="dm"></label></div>
+    <p class="muted">무료 도구에서 문의 · 견적 · 결제 · 매출까지 어디서 손님이 빠지는지 봅니다. 도구 숫자는 '도구 통계', 문의는 '문의함', 매출은 '장부'에서 가져옵니다.</p>
+    <div class="sum" id="dSum" style="margin-top:12px"></div>
+    <h3>흐름</h3><div id="dFunnel"></div>
+    <h3>매출을 만든 무료 도구</h3><div class="scroll"><table><thead><tr><th>도구</th><th class="n">파일 연 수</th><th class="n">문의</th><th class="n">문의 전환율</th></tr></thead><tbody id="dTools"></tbody></table></div>
+    <h3>처리할 일</h3><ul id="dTodo" class="muted" style="margin:6px 0 0;padding-left:1.2em"></ul>
+  </div>
+</section>
+
 <section data-panel="inbox" hidden>
   <div class="card">
-    <div class="row" style="justify-content:space-between"><h2 style="margin:0">문의함</h2><div class="row"><label>상태<select id="ifl"><option value="">전체</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="accepted">주문 확정</option><option value="making">제작 중</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><button class="btn" type="button" id="iload">새로 고침</button></div></div>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">문의함</h2><div class="row"><label>상태<select id="ifl"><option value="">전체</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><button class="btn" type="button" id="iload">새로 고침</button></div></div>
     <p class="muted">홈페이지 상담 · 견적 신청서로 들어온 문의입니다. 메일과 같은 내용이 여기에도 쌓이고, 받은 날부터 365일 뒤 자동으로 지워집니다.</p>
     <div class="sum" id="iSum" style="margin-top:12px"></div>
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th>받은 때</th><th>이름 · 연락처</th><th>내용</th><th>상태</th><th class="n">금액</th></tr></thead><tbody id="irows"></tbody></table></div>
@@ -133,7 +145,9 @@ td b.good{color:var(--good)}td b.bad{color:var(--bad)}
     <div class="row" style="justify-content:space-between"><h2 style="margin:0" id="idTitle"></h2><button class="btn sm" type="button" id="idClose">닫기</button></div>
     <div id="idBody" style="margin-top:10px"></div>
     <div class="grid" style="margin-top:14px">
-      <label>상태<select id="idStatus"><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="accepted">주문 확정</option><option value="making">제작 중</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label>
+      <label>상태<select id="idStatus"><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label>
+      <label>택배사<select id="idCarrier"><option value="">없음</option><option value="cj">CJ대한통운</option><option value="epost">우체국택배</option><option value="hanjin">한진택배</option><option value="lotte">롯데택배</option><option value="logen">로젠택배</option><option value="quick">퀵 · 직접 전달</option></select></label>
+      <label>송장 번호<input id="idShipNo" inputmode="numeric" placeholder="넣으면 고객 주문 조회에 배송 조회가 뜹니다"></label>
       <label>금액 (부가세 포함, 원)<input id="idAmount" inputmode="numeric"></label>
     </div>
     <label style="margin-top:10px">메모 (고객에게 안 보임)<textarea id="idNotes" rows="3"></textarea></label>
@@ -370,7 +384,7 @@ $("#pw").addEventListener("submit", async (e) => { e.preventDefault(); const f =
   const j = await r.json().catch(() => ({})); $("#pwMsg").textContent = r.ok ? "바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요." : j.error === "current" ? "지금 비밀번호가 맞지 않습니다." : j.error === "short" ? "새 비밀번호는 10자 이상이어야 합니다." : "바꾸지 못했습니다."; if (r.ok) f.reset(); });
 
 // ── 문의함 · 견적서 ─────────────────────────────────────────
-const ST = { new: "신규", quoted: "견적 보냄", accepted: "주문 확정", making: "제작 중", done: "완료", lost: "보류 · 취소" };
+const ST = { new: "신규", quoted: "견적 보냄", accepted: "주문 확정", paid: "결제 완료", making: "제작 중", shipped: "발송", done: "완료", lost: "보류 · 취소" };
 let LEADS = [], cur = null;
 const tKST = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
 const MESH = /\.(stl|obj|3mf|ply|off|glb|gltf|amf|step|stp|iges|igs)$/i;
@@ -397,17 +411,18 @@ function openLead(id) {
     .filter(([, v]) => v).map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table><pre style="white-space:pre-wrap;background:#f4f5f7;padding:12px;margin-top:10px;font:inherit">${esc(cur.message || "")}</pre>` +
     (f ? `<p>📎 ${esc(f.name)} (${(f.size / 1048576).toFixed(2)} MB) <a class="btn sm" href="${fileUrl}">내려받기</a> ${MESH.test(f.name) ? `<a class="btn sm" target="_blank" href="/3d-viewer/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">3D 뷰어로 보기</a> <a class="btn sm" target="_blank" href="/3d-tools/stl-check/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">오류 검사</a>` : ""}</p>` : "") +
     (cur.qdoc ? `<p>견적서: <a target="_blank" href="${"/q/" + esc(cur.qdoc)}">/q/${esc(cur.qdoc)}</a></p>` : "");
-  $("#idStatus").value = cur.status || "new"; $("#idAmount").value = cur.amount || ""; $("#idNotes").value = cur.notes || ""; $("#idMsg").textContent = ""; $("#qLink").textContent = ""; $("#qMsg").textContent = "";
+  $("#idStatus").value = cur.status || "new"; $("#idAmount").value = cur.amount || ""; $("#idCarrier").value = (cur.ship && cur.ship.carrier) || ""; $("#idShipNo").value = (cur.ship && cur.ship.no) || ""; $("#idNotes").value = cur.notes || ""; $("#idMsg").textContent = ""; $("#qLink").textContent = ""; $("#qMsg").textContent = "";
   $("#qItems").innerHTML = ""; qRow({ name: (cur.message || "").match(/\[만들 물건\] ([^\n]+)/)?.[1]?.slice(0, 80) || "3D프린팅 출력", qty: 1 });
   $("#idet").scrollIntoView({ behavior: "smooth" });
 }
 $("#idClose").addEventListener("click", () => { $("#idet").hidden = true; });
 $("#qAdd").addEventListener("click", () => qRow());
 async function saveLead(extra) {
-  const body = { id: cur.id, status: $("#idStatus").value, notes: $("#idNotes").value, amount: num($("#idAmount").value), ...extra };
+  const body = { id: cur.id, status: $("#idStatus").value, notes: $("#idNotes").value, amount: num($("#idAmount").value), ship: { carrier: $("#idCarrier").value, no: $("#idShipNo").value }, ...extra };
   const r = await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({})); if (j.lead) Object.assign(cur, j.lead); drawInbox(); return r.ok && j.ok;
 }
+$("#idShipNo").addEventListener("change", () => { if ($("#idShipNo").value.trim() && $("#idCarrier").value && !["shipped", "done"].includes($("#idStatus").value)) $("#idStatus").value = "shipped"; });
 $("#idSave").addEventListener("click", async () => { $("#idMsg").textContent = (await saveLead()) ? "저장했습니다." : "저장하지 못했습니다."; });
 $("#idDone").addEventListener("click", async () => {
   const amt = num($("#idAmount").value); if (!amt) { $("#idMsg").textContent = "금액(부가세 포함)을 먼저 넣어 주세요."; $("#idAmount").focus(); return; }
@@ -435,6 +450,31 @@ $("#qMake").addEventListener("click", async () => {
 const bf = $("#bf");
 bf.addEventListener("submit", async (e) => { e.preventDefault(); const r = await fetch("/api/admin/bank", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: bf.text.value }) }); $("#bfMsg").textContent = r.ok ? "저장했습니다." : "저장하지 못했습니다."; });
 document.querySelectorAll("[data-tab=inbox]").forEach((b) => b.addEventListener("click", async () => { inbox(); try { const j = await (await fetch("/api/admin/bank", { credentials: "same-origin" })).json(); bf.text.value = j.text || ""; } catch (e) {} }));
+// ── 한눈에 ───────────────────────────────────────────────
+$("#dm").value = today().slice(0, 7);
+async function dash() {
+  const m = $("#dm").value, [st, ld] = await Promise.all([fetch("/api/admin/stats?m=" + m, { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({})), fetch("/api/admin/leads", { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}))]);
+  if (ld.rows) LEADS = ld.rows;
+  const by = {}; for (const [k, n] of Object.entries(st.stats || {})) { const [ev, path] = k.split("|"); (by[path] = by[path] || { open: 0, export: 0, quote: 0, lead: 0 })[ev] = n; }
+  const T = Object.values(by).reduce((s, v) => ({ open: s.open + v.open, quote: s.quote + v.quote, lead: s.lead + v.lead }), { open: 0, quote: 0, lead: 0 });
+  const inM = LEADS.filter((l) => tKST(l.at).startsWith(m)), has = (l, ks) => ks.includes(l.status);
+  const leads = inM.length, quoted = inM.filter((l) => l.qdoc || has(l, ["quoted", "accepted", "paid", "making", "shipped", "done"])).length;
+  const won2 = inM.filter((l) => has(l, ["accepted", "paid", "making", "shipped", "done"])).length, paidN = inM.filter((l) => has(l, ["paid", "making", "shipped", "done"])).length;
+  const sales = DB.rows.filter((r) => r.kind === "sale" && r.date.startsWith(m)).reduce((s, r) => s + r.supply + r.vat, 0);
+  $("#dSum").innerHTML = `<div><small>문의</small><b>${won(leads)}건</b></div><div><small>견적 보냄</small><b>${won(quoted)}건</b></div><div><small>주문 확정</small><b>${won(won2)}건</b></div><div><small>매출 (부가세 포함, 장부)</small><b class="good">${won(sales)}원</b></div>`;
+  const steps = [["무료 도구에서 파일 연 수", T.open], ["견적 버튼 누름", T.quote], ["문의", Math.max(leads, T.lead)], ["견적 보냄", quoted], ["주문 확정", won2], ["결제 · 제작 이후", paidN]], top = Math.max(1, ...steps.map((x) => x[1]));
+  $("#dFunnel").innerHTML = steps.map(([k, v], i) => `<div style="display:grid;grid-template-columns:170px 1fr 90px;gap:10px;align-items:center;margin:6px 0"><span>${k}</span><span style="background:#e9f0ff;height:22px;position:relative"><span style="position:absolute;inset:0 auto 0 0;width:${Math.max(1, v / top * 100)}%;background:#1747e6"></span></span><b class="n">${won(v)}${i ? `<small class="muted"> ${steps[i - 1][1] ? Math.round(v / steps[i - 1][1] * 100) + "%" : ""}</small>` : ""}</b></div>`).join("");
+  const tn = (p) => TOOLN[p] || p;
+  $("#dTools").innerHTML = Object.entries(by).sort((a, b) => b[1].lead - a[1].lead || b[1].open - a[1].open).slice(0, 10).map(([p, v]) => `<tr><td>${esc(tn(p))}</td><td class="n">${won(v.open)}</td><td class="n">${won(v.lead)}</td><td class="n">${v.open ? (v.lead / v.open * 100).toFixed(1) + "%" : "-"}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">이 달 도구 기록이 없습니다.</td></tr>';
+  const todo = [], c = (k) => LEADS.filter((l) => l.status === k).length;
+  if (c("new")) todo.push(`답하지 않은 새 문의 ${c("new")}건 — '문의함'에서 견적서를 보내 주세요.`);
+  if (c("accepted")) todo.push(`주문 확정 후 입금 확인을 기다리는 건 ${c("accepted")}건`);
+  if (c("paid")) todo.push(`결제 완료 · 제작 시작 전 ${c("paid")}건`);
+  if (c("making")) todo.push(`제작 중 ${c("making")}건 — 발송하면 택배사 · 송장 번호를 넣어 주세요.`);
+  $("#dTodo").innerHTML = (todo.length ? todo : ["밀린 일이 없습니다."]).map((t) => `<li>${esc(t)}</li>`).join("");
+}
+$("#dm").addEventListener("change", dash);
+document.querySelectorAll("[data-tab=dash]").forEach((b) => b.addEventListener("click", dash));
 // ── 즉시 견적 ─────────────────────────────────────────────
 const qf = $("#qf");
 async function qload(method, body) {
@@ -510,7 +550,7 @@ document.querySelectorAll("[data-tab=subs]").forEach((b) => b.addEventListener("
 // ── 탭 ─────────────────────────────────────────────────
 function tab(k) { $$("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === k))); $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== k; }); }
 $$("[data-tab]").forEach((b) => b.addEventListener("click", () => tab(b.dataset.tab)));
-boot();
+boot().then(() => { tab("dash"); dash(); });
 })();
 </script>
 </body>

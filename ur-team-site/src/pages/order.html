@@ -1,0 +1,52 @@
+<!-- {"title": "주문 조회 · 3D프린팅 진행 상황 확인", "name": "주문 조회", "description": "유어팀 3D프린팅 주문의 진행 상황(주문 확정 · 결제 · 제작 · 발송)과 배송 조회를 견적 번호와 연락처 뒷자리로 확인합니다.", "nav": "print3d", "noindex": true} -->
+<section class="tl-top">
+  <div class="wrap">
+    <p class="crumb"><a href="/">홈</a><span aria-hidden="true">/</span><a href="/3d-printing/">3D프린팅 제작</a><span aria-hidden="true">/</span><span>주문 조회</span></p>
+    <h1 class="h1">주문 조회</h1>
+    <p class="lead">견적서에 적힌 견적 번호와, 문의할 때 남긴 연락처 뒷자리 4자리를 넣으면 진행 상황과 배송 조회를 볼 수 있습니다.</p>
+  </div>
+</section>
+<section class="tl">
+  <div class="wrap">
+    <form class="tl__form tl__fc" data-order>
+      <div class="tl__two">
+        <label>견적 번호<input name="no" required maxlength="11" placeholder="예: 261129-AB12" autocomplete="off"></label>
+        <label>연락처 뒷자리 4자리<input name="phone" required maxlength="4" inputmode="numeric" pattern="\d{4}" placeholder="5678" autocomplete="off"></label>
+      </div>
+      <button class="btn btn--blue">조회하기</button>
+      <p class="tl__msg" data-order-msg role="status" aria-live="polite"></p>
+    </form>
+    <div class="tl__order" data-order-out hidden></div>
+  </div>
+</section>
+<script>
+(() => {
+  const f = document.querySelector("[data-order]"), out = document.querySelector("[data-order-out]"), msg = document.querySelector("[data-order-msg]");
+  const q = new URLSearchParams(location.search); if (q.get("no")) f.no.value = q.get("no");
+  const won = (n) => Math.round(n || 0).toLocaleString("ko-KR");
+  const day = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault(); msg.textContent = "확인하는 중…"; out.hidden = true;
+    let r, j = {};
+    try { r = await fetch("/api/order-status", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ no: f.no.value, phone: f.phone.value }) }); j = await r.json(); } catch (x) {}
+    if (!r || !r.ok) { msg.textContent = j.error === "busy" ? "조회가 너무 많습니다. 잠시 뒤 다시 시도해 주세요." : j.error === "input" ? "견적 번호(예: 261129-AB12)와 연락처 뒷자리 4자리를 확인해 주세요." : "일치하는 주문을 찾지 못했습니다. 견적 번호와 연락처를 다시 확인해 주세요."; return; }
+    msg.textContent = "";
+    out.textContent = "";
+    const h = document.createElement("h2"); h.className = "h3"; h.textContent = `${j.no} · 지금 단계: ${j.label}`; out.appendChild(h);
+    const ol = document.createElement("ol"); ol.className = "tl__steps-bar";
+    j.steps.forEach((s, i) => { const li = document.createElement("li"); li.textContent = s; if (j.step >= 0 && i <= j.step) li.className = "is-done"; if (i === j.step) li.setAttribute("aria-current", "step"); ol.appendChild(li); });
+    out.appendChild(ol);
+    const dl = document.createElement("dl"); dl.className = "tl__info";
+    const rows = [["금액 (부가세 포함)", won(j.total) + "원" + (j.paid ? " · 결제 완료" : "")], ["마지막 변경", day(j.updated)]];
+    if (j.ship) rows.push(["배송", `${j.ship.carrier}${j.ship.no ? " " + j.ship.no : ""}`]);
+    for (const [k, v] of rows) { const d = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; d.append(dt, dd); dl.appendChild(d); }
+    out.appendChild(dl);
+    const p = document.createElement("p"); p.className = "tl__small";
+    if (j.ship && j.ship.url) { const a = document.createElement("a"); a.href = j.ship.url; a.target = "_blank"; a.rel = "noopener"; a.className = "btn btn--blue"; a.textContent = "배송 조회하기"; out.appendChild(a); }
+    const a2 = document.createElement("a"); a2.href = j.quote; a2.className = "btn btn--ghost"; a2.textContent = "견적서 보기"; a2.style.marginLeft = "8px"; out.appendChild(a2);
+    p.textContent = "궁금한 점은 카카오톡이나 전화로 견적 번호와 함께 알려 주세요."; out.appendChild(p);
+    out.hidden = false;
+  });
+  if (f.no.value) f.phone.focus();
+})();
+</script>
