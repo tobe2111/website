@@ -30,7 +30,8 @@
   const localN = () => { try { return Math.max(0, parseInt(localStorage.getItem(LS), 10) || 0); } catch (e) { return 0; } };
   const setLocal = (n) => { try { if (n > localN()) localStorage.setItem(LS, String(n)); } catch (e) {} };
   const el = (tag, attrs, kids) => { const e = d.createElement(tag); for (const k in attrs || {}) { if (k === "text") e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); } (kids || []).forEach((c) => c && e.appendChild(c)); return e; };
-  const loginHref = (pv, next) => `/api/auth/${pv}/start?next=${encodeURIComponent(next || location.pathname)}`;
+  const AUTH = location.hostname === "www.ur-team.com" ? "https://ur-team.com" : ""; // 로그인은 구글 · 카카오에 등록한 본 주소에서
+  const loginHref = (pv, next) => `${AUTH}/api/auth/${pv}/start?next=${encodeURIComponent(next || location.pathname)}`;
 
   // 공용 단추 묶음: 로그인 전이면 구글 · 카카오, 로그인 뒤면 구독. 열쇠가 없으면 '준비 중'.
   function actions(m, next) {

@@ -685,6 +685,8 @@ const tgSameOrigin = (req, url) => { const o = req.headers.get("origin"); return
 
 async function toolGate(req, env, url) {
   const p = url.pathname, cfg = tgCfg(env), now = Date.now();
+  // www.ur-team.com 에서 로그인 · 결제를 시작하면 구글 · 카카오에 등록한 주소(ur-team.com)와 달라져 KOE006 등이 난다 → 본 주소로 넘긴다
+  if (url.hostname === "www.ur-team.com" && req.method === "GET" && /^\/api\/(auth|sub)\//.test(p)) return Response.redirect("https://ur-team.com" + p + url.search, 302);
   try {
     if (p === "/api/me") {
       const id = await tgSession(req, env), a = cfg.kv ? await tgLoad(env, id) : null, anon = await tgAnon(req, env);
