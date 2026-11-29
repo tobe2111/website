@@ -63,6 +63,13 @@
 - 견적서(/q/…) 카드 결제: 금액 · 주문번호를 견적과 대조한 뒤 `/v1/payments/confirm` 으로 승인하고, 문의 상태 '결제 완료' · 장부 카드 매출을 자동으로 남긴다.
   키가 없으면 카드 버튼은 숨고 계좌이체 안내만 나온다. test 키는 실제 돈이 나가지 않는다.
 
+### 3D 도구 월 구독 (무료 3번 → 월 9,900원)
+
+- 2026-11-29: Pages `urteam-homepage` 에 KV 바인딩 `ACCOUNTS`(namespace `urteam-accounts`) · Secret `SESSION_SECRET` · `CRON_KEY` 를 넣음.
+  `SESSION_SECRET` 은 바꾸면 모두 로그아웃되고 잠가 둔 빌링키를 못 연다 — 바꾸지 않는다. 값은 저장소 · 채팅에 남기지 않는다.
+- 남은 것: 구글(`GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET`) 또는 카카오(유어딜 앱 `KAKAO_REST_API_KEY` · `KAKAO_CLIENT_SECRET`) 로그인 키,
+  GitHub Actions Secret `TOOLS_CRON_KEY`(= `CRON_KEY` 와 같은 값). 설정 상태는 관리자 → '구독' 탭 맨 위 줄에서 보인다.
+
 ## 스타일시트를 합칠 때 (읽지 않고 넘어가면 화면이 죽습니다)
 
 `cloudflare/public/css/app.css` 는 **한 파일 6천 줄**입니다. 여러 갈래가 동시에 이 파일을
