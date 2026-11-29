@@ -1,4 +1,5 @@
 // 유어팀 견적서 틀 — 내용(JSON)을 넣으면 같은 모양의 견적서 HTML 을 돌려준다.
+// unitOnly: true 면 총액 없이 단가·1세트 금액만 보여 준다(단가표).
 // 쓰는 법은 quote-pdf.mjs 머리말과 docs/3D프린팅-외주-운영노트.md "견적서 만들기" 를 본다.
 //
 // 디자인 원칙: 종이 문서처럼. 색은 먹색 하나와 회색 몇 단계만, 장식(그라데이션·아이콘·이모지·
@@ -56,6 +57,7 @@ export function compute(q) {
     const pick = q.headlineCombo != null ? q.combos[q.headlineCombo] : q.combos.find((c) => c.total != null);
     supply = pick && pick.total != null ? pick.total : null;
     q.headlineLabel = pick ? pick.label : "";
+    q.headSet = pick ? pick.set : null;
   } else {
     supply = (q.sections || []).flatMap((s) => s.items).reduce((a, it) => a + (it.amount || 0), 0);
   }
@@ -74,15 +76,15 @@ export function renderQuote(input) {
     <section class="blk">
       <div class="blk-h"><h2>${esc(s.title)}</h2>${s.sub ? `<span>${esc(s.sub)}</span>` : ""}</div>
       <table class="lines">
-        <colgroup><col style="width:46px"><col><col style="width:84px"><col style="width:84px"><col style="width:108px"></colgroup>
-        <thead><tr><th>${isOptions ? "구분" : "No"}</th><th class="l">품명 · 사양</th><th>수량</th><th>단가</th><th>금액</th></tr></thead>
+        <colgroup><col style="width:46px"><col><col style="width:84px"><col style="width:84px">${q.unitOnly ? "" : '<col style="width:108px">'}</colgroup>
+        <thead><tr><th>${isOptions ? "구분" : "No"}</th><th class="l">품명 · 사양</th><th>${q.unitOnly ? "기준 수량" : "수량"}</th><th>단가</th>${q.unitOnly ? "" : "<th>금액</th>"}</tr></thead>
         <tbody>${s.items.map((it, i) => `
           <tr>
             <td class="code">${esc(it.code || i + 1)}</td>
             <td class="l"><div class="nm">${esc(it.name)}${it.tag ? `<em>${esc(it.tag)}</em>` : ""}</div>${it.desc ? `<div class="ds">${esc(it.desc)}</div>` : ""}</td>
             <td class="n">${won(it.qty)}${esc(it.unitLabel || s.unitLabel || "개")}</td>
-            <td class="n">${it.unit == null ? "" : won(it.unit)}</td>
-            <td class="n">${money(it.amount)}</td>
+            <td class="n">${it.unit == null ? (q.unitOnly ? '<span class="pend">별도 안내</span>' : "") : won(it.unit)}</td>
+            ${q.unitOnly ? "" : `<td class="n">${money(it.amount)}</td>`}
           </tr>`).join("")}
         </tbody>
       </table>
@@ -92,10 +94,10 @@ export function renderQuote(input) {
     <section class="blk">
       <div class="blk-h"><h2>${esc(q.comboTitle || "조합별 금액")}</h2><span>${esc(q.comboSub || "")}</span></div>
       <table class="lines">
-        <colgroup><col><col style="width:108px"><col style="width:128px"></colgroup>
-        <thead><tr><th class="l">조합</th><th>${esc(q.setLabel || "1 SET")}</th><th>${esc(won(q.sets))} ${esc(q.setUnit || "SET")}</th></tr></thead>
+        <colgroup><col><col style="width:108px">${q.unitOnly ? "" : '<col style="width:128px">'}</colgroup>
+        <thead><tr><th class="l">조합</th><th>${esc(q.setLabel || "1 SET")}</th>${q.unitOnly ? "" : `<th>${esc(won(q.sets))} ${esc(q.setUnit || "SET")}</th>`}</tr></thead>
         <tbody>${q.combos.map((c) => `
-          <tr><td class="l">${esc(c.label)}${c.tag ? `<em>${esc(c.tag)}</em>` : ""}</td><td class="n">${money(c.set)}</td><td class="n">${money(c.total)}</td></tr>`).join("")}
+          <tr><td class="l">${esc(c.label)}${c.tag ? `<em>${esc(c.tag)}</em>` : ""}</td><td class="n">${money(c.set)}</td>${q.unitOnly ? "" : `<td class="n">${money(c.total)}</td>`}</tr>`).join("")}
         </tbody>
       </table>
     </section>` : "";
@@ -218,8 +220,10 @@ export function renderQuote(input) {
   </div>
 
   <div class="head-amt">
-    <div class="k">${isOptions ? "견적 금액" : "견적 금액"} <small>${esc(isOptions ? (q.headlineLabel ? `${q.headlineLabel} 기준 · ` : "") + "부가세 별도" : "부가세 별도")}</small></div>
-    <div class="v">${q.supply == null ? `<b class="pend">별도 안내</b>` : `<b>₩ ${won(q.supply)}</b><span>일금 ${hangulAmount(q.supply)}원정</span>`}</div>
+    <div class="k">${q.unitOnly ? "단가" : "견적 금액"} <small>${esc(isOptions ? (q.headlineLabel ? `${q.headlineLabel} 기준 · ` : "") + "부가세 별도" : "부가세 별도")}</small></div>
+    <div class="v">${q.unitOnly
+      ? (q.headSet == null ? `<b class="pend">별도 안내</b>` : `<b>₩ ${won(q.headSet)}</b><span>${esc(q.setLabel || "1 SET")} 기준 · 수량 확정 후 합계 안내</span>`)
+      : (q.supply == null ? `<b class="pend">별도 안내</b>` : `<b>₩ ${won(q.supply)}</b><span>일금 ${hangulAmount(q.supply)}원정</span>`)}</div>
   </div>
 
   ${sections}
