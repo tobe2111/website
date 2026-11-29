@@ -266,7 +266,9 @@ function jsonld(ctx) {
   if (meta.app) {
     const app = { "@type": "WebApplication", "@id": canonical + "#app", name: meta.name || meta.title, url: canonical, description: meta.description,
       applicationCategory: "MultimediaApplication", operatingSystem: "Any (web browser)", browserRequirements: "WebGL 2",
-      offers: { "@type": "Offer", price: 0, priceCurrency: "KRW" }, provider: { "@id": ORG_ID }, inLanguage: lang,
+      offers: [{ "@type": "Offer", price: 0, priceCurrency: "KRW", description: lang === "en" ? "First 3 uses free, no sign-up" : "처음 3번 무료 (회원가입 없음)" },
+        { "@type": "Offer", price: 9900, priceCurrency: "KRW", description: lang === "en" ? "Unlimited use, monthly subscription" : "월 구독, 제한 없이 이용", priceSpecification: { "@type": "UnitPriceSpecification", price: 9900, priceCurrency: "KRW", unitCode: "MON", referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "MON" } } }],
+      provider: { "@id": ORG_ID }, inLanguage: lang,
       ...(meta.keywords ? { keywords: meta.keywords.join(", ") } : {}) };
     graph.push(app); page.mainEntity = { "@id": app["@id"] };
   }
