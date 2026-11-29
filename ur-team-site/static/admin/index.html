@@ -203,7 +203,7 @@ td b.good{color:var(--good)}td b.bad{color:var(--bad)}
 <section data-panel="subs" hidden>
   <div class="card">
     <h2>3D 도구 구독</h2>
-    <p class="muted">무료 3번을 다 쓴 사람이 월 9,900원 구독을 했는지, 이번 달에 얼마가 들어왔는지 봅니다. 금액은 부가세 포함입니다. 해지한 사람은 그 즉시 이용이 멈춥니다.</p>
+    <p class="muted">무료 3번을 다 쓴 사람이 매달 자동결제(월 5,900원)나 30일 이용권(9,900원)을 샀는지, 이번 달에 얼마가 들어왔는지 봅니다. 금액은 부가세 포함입니다. 해지한 사람은 그 즉시 이용이 멈춥니다.</p>
     <div id="subReady" class="muted" style="margin:8px 0 12px"></div>
     <div class="sum" id="subSum"></div>
     <h3 style="margin:20px 0 8px">무료 3번 이후 (이번 달)</h3>
@@ -527,23 +527,23 @@ async function stats() {
 $("#sload").addEventListener("click", stats);
 document.querySelectorAll("[data-tab=stats]").forEach((b) => b.addEventListener("click", stats));
 // ── 3D 도구 구독 ─────────────────────────────────────────
-const SUBN = { active: ["이용 중", "good"], past_due: ["결제 재시도 중", "bad"], canceled: ["해지", ""], expired: ["만료", ""], never: ["구독 안 함", ""] };
+const SUBN = { active: ["자동결제 이용 중", "good"], past_due: ["결제 재시도 중", "bad"], pass: ["30일 이용권", "good"], canceled: ["해지", ""], expired: ["만료", ""], never: ["구독 안 함", ""] };
 async function subs() {
   const r = await fetch("/api/admin/subs", { credentials: "same-origin" }), j = await r.json().catch(() => ({}));
   if (!j.kv) { $("#subSum").innerHTML = ""; $("#subReady").textContent = "로그인 · 구독 정보를 담을 저장 공간(KV)이 아직 연결되어 있지 않습니다."; $("#subRows").innerHTML = $("#payRows").innerHTML = ""; return; }
   const rd = j.ready || {}, ok = (b) => (b ? "켜짐" : "준비 중");
   $("#subReady").textContent = `구글 로그인 ${ok(rd.google)} · 카카오 로그인 ${ok(rd.kakao)} · 토스 결제 ${ok(rd.billing)} · 매달 결제 작업 ${ok(rd.cron)}`;
   const c = j.count || {};
-  $("#subSum").innerHTML = `<div><small>이용 중인 구독자</small><b class="good">${won(c.active)}명</b></div><div><small>매달 들어올 금액</small><b>${won(j.mrr)}원</b></div>` +
+  $("#subSum").innerHTML = `<div><small>자동결제 구독자</small><b class="good">${won(c.active)}명</b></div><div><small>30일 이용권 사용 중</small><b class="good">${won(c.pass)}명</b></div><div><small>매달 들어올 금액 (자동결제)</small><b>${won(j.mrr)}원</b></div>` +
     `<div><small>이번 달 결제된 금액</small><b>${won(j.revMonth)}원</b></div><div><small>지금까지 결제된 금액</small><b>${won(j.revTotal)}원</b></div>` +
     `<div><small>이번 달 새 구독 · 해지</small><b>${won(c.newMonth)} · ${won(c.cancelMonth)}</b></div><div><small>결제 재시도 중</small><b class="${c.past_due ? "bad" : ""}">${won(c.past_due)}명</b></div>` +
     `<div><small>로그인한 사람 (구글 · 카카오)</small><b>${won(c.accounts)} (${won(c.google)} · ${won(c.kakao)})</b></div><div><small>이번 달 결제 실패</small><b class="${j.failMonth ? "bad" : ""}">${won(j.failMonth)}건</b></div>`;
   const f = j.funnel || {}, rate = (a, b) => (b ? (a / b * 100).toFixed(1) + "%" : "-");
   $("#subFunnel").innerHTML = `<div><small>구독 안내 창이 뜬 수</small><b>${won(f.gate)}</b></div><div><small>출력 견적 받기를 누른 수</small><b class="good">${won(f.gprint)}</b></div><div><small>출력 견적으로 넘어간 비율</small><b>${rate(f.gprint, f.gate)}</b></div><div><small>이번 달 새 구독</small><b>${won(c.newMonth)}</b></div>`;
   $("#subRows").innerHTML = (j.rows || []).map((x) => { const [t, cl] = SUBN[x.status] || [x.status, ""];
-    return `<tr><td>${esc(x.name || "-")}<br><span class="muted">${esc(x.who || "")}</span></td><td>${x.via}<br><span class="muted">${esc(x.joined)}</span></td><td><b class="${cl}">${t}</b>${x.err ? "<br><span class=muted>" + esc(x.err) + "</span>" : ""}${x.canceledAt ? "<br><span class=muted>해지 " + esc(x.canceledAt) + "</span>" : ""}</td><td>${esc(x.started || "-")}</td><td>${x.status === "active" || x.status === "past_due" ? esc(x.next) : "-"}</td><td>${esc(x.card || "-")}</td><td class="n">${won(x.paid)}</td><td class="n">${won(x.uses)}</td></tr>`; }).join("")
+    return `<tr><td>${esc(x.name || "-")}<br><span class="muted">${esc(x.who || "")}</span></td><td>${x.via}<br><span class="muted">${esc(x.joined)}</span></td><td><b class="${cl}">${t}</b>${x.err ? "<br><span class=muted>" + esc(x.err) + "</span>" : ""}${x.canceledAt ? "<br><span class=muted>해지 " + esc(x.canceledAt) + "</span>" : ""}</td><td>${esc(x.started || "-")}</td><td>${x.status === "active" || x.status === "past_due" ? esc(x.next) : x.status === "pass" ? "이용권 " + esc(x.passUntil) + " 전날까지" : "-"}</td><td>${esc(x.card || "-")}</td><td class="n">${won(x.paid)}</td><td class="n">${won(x.uses)}</td></tr>`; }).join("")
     || '<tr><td colspan="8" class="muted">아직 로그인한 사람이 없습니다.</td></tr>';
-  $("#payRows").innerHTML = (j.pays || []).map((p) => `<tr><td>${esc(p.d)}</td><td>${esc(p.who)}</td><td class="n">${won(p.a)}원</td><td>${p.ok ? '<b class="good">결제됨</b>' : '<b class="bad">실패</b> <span class="muted">' + esc(p.e) + "</span>"}</td></tr>`).join("")
+  $("#payRows").innerHTML = (j.pays || []).map((p) => `<tr><td>${esc(p.d)}</td><td>${esc(p.who)}</td><td class="n">${won(p.a)}원<br><span class="muted">${p.kind === "pass" ? "30일 이용권" : "자동결제"}</span></td><td>${p.ok ? '<b class="good">결제됨</b>' : '<b class="bad">실패</b> <span class="muted">' + esc(p.e) + "</span>"}</td></tr>`).join("")
     || '<tr><td colspan="4" class="muted">아직 결제 기록이 없습니다.</td></tr>';
 }
 document.querySelectorAll("[data-tab=subs]").forEach((b) => b.addEventListener("click", subs));
