@@ -6,9 +6,15 @@
       <h1 class="h1">도면에서 실물까지,<br>3D프린팅으로 제작합니다</h1>
       <div>
         <p class="lead">시제품, 기구 부품, 굿즈, 조형물을 만듭니다. FDM과 SLA 장비 41대로 보통 3~7일 안에 출고하고, 견적은 사용한 재료의 무게로 산정합니다.</p>
-        <div class="btns"><a class="btn btn--blue btn--lg" href="#quote">견적 문의</a><a class="btn btn--ghost btn--lg" href="/3d-converter/">3D 파일 변환 · 뷰어</a></div>
+        <div class="btns"><a class="btn btn--blue btn--lg" href="#quote">견적 문의</a><a class="btn btn--ghost btn--lg" href="/3d-tools/print-weight/">파일로 예상 금액 보기</a></div>
       </div>
     </div>
+    <dl class="p3-facts">
+      <div><dt>보유 장비</dt><dd>FDM · SLA 41대</dd></div>
+      <div><dt>출고</dt><dd>보통 3~7일</dd></div>
+      <div><dt>견적 기준</dt><dd>쓰인 재료 무게(g)</dd></div>
+      <div><dt>출력 전</dt><dd>파일 검토 · 피드백</dd></div>
+    </dl>
 
     <!-- 출력 미리보기: 슬라이서 화면처럼 한 층씩 쌓이고, 아래 막대로 레이어를 직접 넘겨 볼 수 있다 -->
     <div class="p3-sl" data-p3-slicer>
@@ -42,6 +48,37 @@
       </div>
     </div>
 
+  </div>
+</section>
+<section class="sec" id="online">
+  <div class="wrap">
+    <div class="p3-on__head">
+      <h2 class="h2">파일만 있으면,<br>견적부터 결제까지 온라인으로</h2>
+      <p class="lead">방문이나 통화 없이 진행할 수 있습니다. 파일을 올리면 바로 예상 금액이 나오고, 파일 검토가 끝나면 견적서를 보내 드립니다. 결제와 배송 조회도 온라인에서 합니다.</p>
+    </div>
+    <ol class="p3-on__steps">
+      <li><b>파일 확인</b><span>무료 도구로 크기 · 구멍 · 무게를 바로 확인합니다. STL · 3MF · STEP 모두 됩니다.</span></li>
+      <li><b>즉시 견적</b><span>소재별 예상 금액과 받는 기간이 바로 나옵니다.</span></li>
+      <li><b>견적서</b><span>파일을 검토해 문제점을 알려 드리고, 확정 금액이 적힌 견적서를 보내 드립니다.</span></li>
+      <li><b>결제</b><span>견적서에서 카드로 바로 결제하거나 계좌이체로 주문합니다.</span></li>
+      <li><b>제작 · 배송</b><span>제작 · 발송 상황과 송장 번호를 <a href="/order/">주문 조회</a>에서 확인합니다.</span></li>
+    </ol>
+    <h3 class="p3-on__h3">출력 전에 쓰는 3D 도구</h3>
+    <ul class="tl__cards p3-on__tools">
+      <li><a href="/3d-tools/print-weight/"><b>무게 · 예상 금액</b><span>모델을 올리면 소재별 무게와 예상 금액을 계산합니다.</span></a></li>
+      <li><a href="/3d-tools/stl-check/"><b>STL 오류 검사</b><span>구멍 · 뒤집힌 면 · 단위 · 크기 · 얇은 곳을 검사합니다.</span></a></li>
+      <li><a href="/3d-tools/stl-repair/"><b>STL 자동 수리</b><span>구멍을 메우고 뒤집힌 면을 바로잡습니다.</span></a></li>
+      <li><a href="/3d-converter/"><b>3D 파일 변환</b><span>STL · OBJ · 3MF · STEP · GLB 를 서로 바꿉니다.</span></a></li>
+      <li><a href="/3d-viewer/"><b>3D 뷰어</b><span>설치 없이 열어 크기 · 부피를 봅니다. 여러 부품도 나눠 봅니다.</span></a></li>
+      <li><a href="/3d-tools/stl-resize/"><b>크기 조절</b><span>% 나 mm 로 크기를 바꿔 다시 저장합니다.</span></a></li>
+      <li><a href="/3d-tools/keychain-maker/"><b>키링 · 명판 만들기</b><span>글자만 넣으면 굿즈 모델을 만들어 줍니다.</span></a></li>
+      <li><a href="/3d-tools/lithophane/"><b>사진 리토판</b><span>사진을 빛에 비추면 보이는 조명 액자로 만듭니다.</span></a></li>
+    </ul>
+    <p class="p3-on__more"><a href="/3d-tools/">무료 3D 도구 모두 보기</a> · 파일은 서버로 올라가지 않고 브라우저 안에서만 처리됩니다. 처음 3번은 회원가입 없이 쓸 수 있습니다.</p>
+  </div>
+</section>
+<section class="sec sec--soft" id="fdm-sla">
+  <div class="wrap">
     <div class="p3-cmp" data-p3-cmp data-on="fdm">
       <h2 class="h3">FDM과 SLA는 이렇게 다릅니다</h2>
       <p>위 미리보기에서 탭을 바꾸면 해당 방식의 열이 표시됩니다. 어느 방식이 맞는지는 파일을 보고 제안드립니다.</p>
@@ -58,6 +95,7 @@
     </ul>
   </div>
 </section>
+
 
 <section class="sec" id="who">
   <div class="wrap">
@@ -108,81 +146,6 @@
       <figcaption>3D 모델링 작업 예시. 인물 흉상을 세 방향에서 본 모습입니다. 당사자 동의를 받아 공개합니다.</figcaption>
     </figure>
   </div>
-</section>
-
-<section class="sec p3-brandsec" id="brands">
-  <div class="wrap">
-    <div class="head">
-      <h2 class="h2">설계부터 제작까지<br>직접 운영하는 브랜드</h2>
-      <p class="lead">의뢰 제작과 같은 장비, 같은 공정으로 자체 제품을 개발하고 있습니다. 제품 개발에서 쌓은 설계 · 출력 기준을 의뢰 작업에 그대로 적용합니다.</p>
-    </div>
-
-    <article class="p3-case p3-case--ondeung">
-      <div class="p3-case__tx">
-        <img class="p3-case__logo p3-case__logo--wide" src="/assets/img/p3/ondeung-logo.webp" alt="온등 ONDEUNG" width="800" height="333" loading="lazy">
-        <span class="k">온등 · 한국 전통 조명</span>
-        <h3 class="h3">따뜻한 빛, 온등</h3>
-        <p>청자, 달항아리, 첨성대, 한옥 문살을 조명으로 재해석했습니다. 현재 52종.</p>
-        <ul class="ticks">
-          <li>두께 차이로 무늬를 표현하는 투광 설계</li>
-          <li>서포트 없이 출력되는 일체형 형상</li>
-          <li>점등 상태 기준 검수</li>
-        </ul>
-        {{ondeungShop}}
-      </div>
-      <div class="p3-case__main"><img src="/assets/img/p3/ondeung-scene.webp" alt="온등 — 한옥 방에 놓은 조명" width="1000" height="611" loading="lazy"></div>
-      <div class="p3-case__thumbs">
-        <img src="/assets/img/p3/ondeung-d-yunseul.webp" alt="온등 — 윤슬" width="800" height="800" loading="lazy">
-        <img src="/assets/img/p3/ondeung-d-chang.webp" alt="온등 — 창살 사방등" width="800" height="800" loading="lazy">
-        <img src="/assets/img/p3/ondeung-d-crown.webp" alt="온등 — 신라 금관" width="800" height="800" loading="lazy">
-        <img src="/assets/img/p3/ondeung-d-maebyeong.webp" alt="온등 — 청자 운학문 매병" width="800" height="800" loading="lazy">
-      </div>
-      <div class="p3-lamp" data-p3-lamp>
-        <div class="p3-lamp__stage">
-          <canvas aria-label="온등 실조명 3D 미리보기. 끌어서 돌릴 수 있습니다" role="img"></canvas>
-          <p class="p3-lamp__tip">끌어서 돌리기</p>
-          <label class="p3-lamp__prog">출력 진행 <input type="range" min="2" max="100" value="100" data-p3-lamp-prog> <output data-p3-lamp-pct>100%</output></label>
-        </div>
-        <div class="p3-lamp__tx">
-          <h3 class="h3">실조명</h3>
-          <p>실을 감은 듯한 무늬의 조명입니다. 다각형 고리와 그 사이를 건너는 실을 번갈아 쌓고, 한 단마다 조금씩 돌려 나선 무늬를 만듭니다. 일반 3D 모델을 자르는 것이 아니라 노즐이 지나갈 길을 직접 설계합니다.</p>
-          <div class="p3-lamp__sizes" role="group" aria-label="크기 고르기">
-            <button type="button" aria-pressed="false" data-p3-lamp-size="s">소 <small>Ø150 × 149 mm</small></button>
-            <button type="button" aria-pressed="true" data-p3-lamp-size="m">중 <small>Ø190 × 180 mm</small></button>
-            <button type="button" aria-pressed="false" data-p3-lamp-size="l">장 <small>Ø170 × 196 mm</small></button>
-          </div>
-          <button type="button" class="p3-lamp__lit" aria-pressed="true" data-p3-lamp-lit>불 켜기</button>
-          <p class="p3-lamp__note">설계 단계의 모델입니다. 화면의 선 하나하나가 실제로 노즐이 지나가는 길입니다.</p>
-        </div>
-      </div>
-    </article>
-
-    <article class="p3-case p3-case--adeuk">
-      <div class="p3-case__main"><img src="/assets/img/p3/adeuk-tx.webp" alt="아득 — 티라노사우루스 화석 조립 모형" width="1000" height="667" loading="lazy"></div>
-      <div class="p3-case__tx">
-        <img class="p3-case__logo" src="/assets/img/p3/adeuk-logo-ivory.webp" alt="아득 Adeuk" width="600" height="331" loading="lazy">
-        <span class="k">아득 · 공룡 화석 조립 모형</span>
-        <h3 class="h3">뼈를 하나씩 끼워 세우는 화석</h3>
-        <p>티라노사우루스, 털매머드 등 15종. 뼈대는 레진(SLA), 받침판은 PLA(FDM)로 출력합니다.</p>
-        <ul class="ticks">
-          <li>뼈 경계 기준 분할 설계</li>
-          <li>무접착 핀 · 소켓 결합</li>
-          <li>전도 방지 무게중심 설계</li>
-        </ul>
-        {{adeukShop}}
-      </div>
-      <div class="p3-case__thumbs">
-        <img src="/assets/img/p3/adeuk-mm.webp" alt="아득 — 털매머드" width="1000" height="667" loading="lazy">
-        <img src="/assets/img/p3/adeuk-vr.webp" alt="아득 — 벨로키랍토르" width="1000" height="667" loading="lazy">
-        <img src="/assets/img/p3/adeuk-head.webp" alt="아득 — 티라노사우루스 머리뼈" width="1000" height="667" loading="lazy">
-        <img src="/assets/img/p3/adeuk-home.webp" alt="아득 — 책장에 놓은 모습" width="1000" height="667" loading="lazy">
-      </div>
-    </article>
-  </div>
-  <div class="p3-roll" aria-label="온등 조명 모음">
-    <div class="p3-roll__track"><figure><img src="/assets/img/p3/ondeung-c15.webp" alt="온등 조명 — 백제 금동대향로" width="600" height="750" loading="lazy"><figcaption>백제 금동대향로</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c05.webp" alt="온등 조명 — 백자 달항아리" width="600" height="750" loading="lazy"><figcaption>백자 달항아리</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c24.webp" alt="온등 조명 — 청사초롱" width="600" height="750" loading="lazy"><figcaption>청사초롱</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c07.webp" alt="온등 조명 — 첨성대" width="600" height="750" loading="lazy"><figcaption>첨성대</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c21.webp" alt="온등 조명 — 창살 사방등" width="600" height="750" loading="lazy"><figcaption>창살 사방등</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c02.webp" alt="온등 조명 — 청자 운학문 매병" width="600" height="750" loading="lazy"><figcaption>청자 운학문 매병</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c11.webp" alt="온등 조명 — 신라 금관" width="600" height="750" loading="lazy"><figcaption>신라 금관</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c28.webp" alt="온등 조명 — 윤슬" width="600" height="750" loading="lazy"><figcaption>윤슬</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c23.webp" alt="온등 조명 — 연꽃등" width="600" height="750" loading="lazy"><figcaption>연꽃등</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c52.webp" alt="온등 조명 — 백자 운룡문 항아리" width="600" height="750" loading="lazy"><figcaption>백자 운룡문 항아리</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c30.webp" alt="온등 조명 — 꽃살 투각" width="600" height="750" loading="lazy"><figcaption>꽃살 투각</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c08.webp" alt="온등 조명 — 성덕대왕신종" width="600" height="750" loading="lazy"><figcaption>성덕대왕신종</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c15.webp" alt="" width="600" height="750" loading="lazy"><figcaption>백제 금동대향로</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c05.webp" alt="" width="600" height="750" loading="lazy"><figcaption>백자 달항아리</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c24.webp" alt="" width="600" height="750" loading="lazy"><figcaption>청사초롱</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c07.webp" alt="" width="600" height="750" loading="lazy"><figcaption>첨성대</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c21.webp" alt="" width="600" height="750" loading="lazy"><figcaption>창살 사방등</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c02.webp" alt="" width="600" height="750" loading="lazy"><figcaption>청자 운학문 매병</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c11.webp" alt="" width="600" height="750" loading="lazy"><figcaption>신라 금관</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c28.webp" alt="" width="600" height="750" loading="lazy"><figcaption>윤슬</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c23.webp" alt="" width="600" height="750" loading="lazy"><figcaption>연꽃등</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c52.webp" alt="" width="600" height="750" loading="lazy"><figcaption>백자 운룡문 항아리</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c30.webp" alt="" width="600" height="750" loading="lazy"><figcaption>꽃살 투각</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c08.webp" alt="" width="600" height="750" loading="lazy"><figcaption>성덕대왕신종</figcaption></figure></div>
-  </div>
-  <div class="wrap"><p class="p3-copy" role="note"><b>ⓒ 유어팀 · 무단 사용 금지</b>아득 · 온등의 디자인, 3D 모델, 이미지, 로고는 유어팀의 저작물입니다. 허락 없이 복제 · 출력 · 판매 · 배포하거나 2차 저작물로 만들 수 없으며, 위반 시 저작권법에 따라 법적 책임을 물을 수 있습니다. <small>사진은 출력용 3D 모델을 그린 그림(렌더)입니다.</small></p></div>
 </section>
 
 <section class="sec sec--soft" id="machines">
@@ -305,6 +268,81 @@
   </div>
 </section>
 
+<section class="sec p3-brandsec" id="brands">
+  <div class="wrap">
+    <div class="head">
+      <h2 class="h2">설계부터 제작까지<br>직접 운영하는 브랜드</h2>
+      <p class="lead">의뢰 제작과 같은 장비, 같은 공정으로 자체 제품을 개발하고 있습니다. 제품 개발에서 쌓은 설계 · 출력 기준을 의뢰 작업에 그대로 적용합니다.</p>
+    </div>
+
+    <article class="p3-case p3-case--ondeung">
+      <div class="p3-case__tx">
+        <img class="p3-case__logo p3-case__logo--wide" src="/assets/img/p3/ondeung-logo.webp" alt="온등 ONDEUNG" width="800" height="333" loading="lazy">
+        <span class="k">온등 · 한국 전통 조명</span>
+        <h3 class="h3">따뜻한 빛, 온등</h3>
+        <p>청자, 달항아리, 첨성대, 한옥 문살을 조명으로 재해석했습니다. 현재 52종.</p>
+        <ul class="ticks">
+          <li>두께 차이로 무늬를 표현하는 투광 설계</li>
+          <li>서포트 없이 출력되는 일체형 형상</li>
+          <li>점등 상태 기준 검수</li>
+        </ul>
+        {{ondeungShop}}
+      </div>
+      <div class="p3-case__main"><img src="/assets/img/p3/ondeung-scene.webp" alt="온등 — 한옥 방에 놓은 조명" width="1000" height="611" loading="lazy"></div>
+      <div class="p3-case__thumbs">
+        <img src="/assets/img/p3/ondeung-d-yunseul.webp" alt="온등 — 윤슬" width="800" height="800" loading="lazy">
+        <img src="/assets/img/p3/ondeung-d-chang.webp" alt="온등 — 창살 사방등" width="800" height="800" loading="lazy">
+        <img src="/assets/img/p3/ondeung-d-crown.webp" alt="온등 — 신라 금관" width="800" height="800" loading="lazy">
+        <img src="/assets/img/p3/ondeung-d-maebyeong.webp" alt="온등 — 청자 운학문 매병" width="800" height="800" loading="lazy">
+      </div>
+      <div class="p3-lamp" data-p3-lamp>
+        <div class="p3-lamp__stage">
+          <canvas aria-label="온등 실조명 3D 미리보기. 끌어서 돌릴 수 있습니다" role="img"></canvas>
+          <p class="p3-lamp__tip">끌어서 돌리기</p>
+          <label class="p3-lamp__prog">출력 진행 <input type="range" min="2" max="100" value="100" data-p3-lamp-prog> <output data-p3-lamp-pct>100%</output></label>
+        </div>
+        <div class="p3-lamp__tx">
+          <h3 class="h3">실조명</h3>
+          <p>실을 감은 듯한 무늬의 조명입니다. 다각형 고리와 그 사이를 건너는 실을 번갈아 쌓고, 한 단마다 조금씩 돌려 나선 무늬를 만듭니다. 일반 3D 모델을 자르는 것이 아니라 노즐이 지나갈 길을 직접 설계합니다.</p>
+          <div class="p3-lamp__sizes" role="group" aria-label="크기 고르기">
+            <button type="button" aria-pressed="false" data-p3-lamp-size="s">소 <small>Ø150 × 149 mm</small></button>
+            <button type="button" aria-pressed="true" data-p3-lamp-size="m">중 <small>Ø190 × 180 mm</small></button>
+            <button type="button" aria-pressed="false" data-p3-lamp-size="l">장 <small>Ø170 × 196 mm</small></button>
+          </div>
+          <button type="button" class="p3-lamp__lit" aria-pressed="true" data-p3-lamp-lit>불 켜기</button>
+          <p class="p3-lamp__note">설계 단계의 모델입니다. 화면의 선 하나하나가 실제로 노즐이 지나가는 길입니다.</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="p3-case p3-case--adeuk">
+      <div class="p3-case__main"><img src="/assets/img/p3/adeuk-tx.webp" alt="아득 — 티라노사우루스 화석 조립 모형" width="1000" height="667" loading="lazy"></div>
+      <div class="p3-case__tx">
+        <img class="p3-case__logo" src="/assets/img/p3/adeuk-logo-ivory.webp" alt="아득 Adeuk" width="600" height="331" loading="lazy">
+        <span class="k">아득 · 공룡 화석 조립 모형</span>
+        <h3 class="h3">뼈를 하나씩 끼워 세우는 화석</h3>
+        <p>티라노사우루스, 털매머드 등 15종. 뼈대는 레진(SLA), 받침판은 PLA(FDM)로 출력합니다.</p>
+        <ul class="ticks">
+          <li>뼈 경계 기준 분할 설계</li>
+          <li>무접착 핀 · 소켓 결합</li>
+          <li>전도 방지 무게중심 설계</li>
+        </ul>
+        {{adeukShop}}
+      </div>
+      <div class="p3-case__thumbs">
+        <img src="/assets/img/p3/adeuk-mm.webp" alt="아득 — 털매머드" width="1000" height="667" loading="lazy">
+        <img src="/assets/img/p3/adeuk-vr.webp" alt="아득 — 벨로키랍토르" width="1000" height="667" loading="lazy">
+        <img src="/assets/img/p3/adeuk-head.webp" alt="아득 — 티라노사우루스 머리뼈" width="1000" height="667" loading="lazy">
+        <img src="/assets/img/p3/adeuk-home.webp" alt="아득 — 책장에 놓은 모습" width="1000" height="667" loading="lazy">
+      </div>
+    </article>
+  </div>
+  <div class="p3-roll" aria-label="온등 조명 모음">
+    <div class="p3-roll__track"><figure><img src="/assets/img/p3/ondeung-c15.webp" alt="온등 조명 — 백제 금동대향로" width="600" height="750" loading="lazy"><figcaption>백제 금동대향로</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c05.webp" alt="온등 조명 — 백자 달항아리" width="600" height="750" loading="lazy"><figcaption>백자 달항아리</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c24.webp" alt="온등 조명 — 청사초롱" width="600" height="750" loading="lazy"><figcaption>청사초롱</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c07.webp" alt="온등 조명 — 첨성대" width="600" height="750" loading="lazy"><figcaption>첨성대</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c21.webp" alt="온등 조명 — 창살 사방등" width="600" height="750" loading="lazy"><figcaption>창살 사방등</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c02.webp" alt="온등 조명 — 청자 운학문 매병" width="600" height="750" loading="lazy"><figcaption>청자 운학문 매병</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c11.webp" alt="온등 조명 — 신라 금관" width="600" height="750" loading="lazy"><figcaption>신라 금관</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c28.webp" alt="온등 조명 — 윤슬" width="600" height="750" loading="lazy"><figcaption>윤슬</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c23.webp" alt="온등 조명 — 연꽃등" width="600" height="750" loading="lazy"><figcaption>연꽃등</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c52.webp" alt="온등 조명 — 백자 운룡문 항아리" width="600" height="750" loading="lazy"><figcaption>백자 운룡문 항아리</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c30.webp" alt="온등 조명 — 꽃살 투각" width="600" height="750" loading="lazy"><figcaption>꽃살 투각</figcaption></figure><figure><img src="/assets/img/p3/ondeung-c08.webp" alt="온등 조명 — 성덕대왕신종" width="600" height="750" loading="lazy"><figcaption>성덕대왕신종</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c15.webp" alt="" width="600" height="750" loading="lazy"><figcaption>백제 금동대향로</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c05.webp" alt="" width="600" height="750" loading="lazy"><figcaption>백자 달항아리</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c24.webp" alt="" width="600" height="750" loading="lazy"><figcaption>청사초롱</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c07.webp" alt="" width="600" height="750" loading="lazy"><figcaption>첨성대</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c21.webp" alt="" width="600" height="750" loading="lazy"><figcaption>창살 사방등</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c02.webp" alt="" width="600" height="750" loading="lazy"><figcaption>청자 운학문 매병</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c11.webp" alt="" width="600" height="750" loading="lazy"><figcaption>신라 금관</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c28.webp" alt="" width="600" height="750" loading="lazy"><figcaption>윤슬</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c23.webp" alt="" width="600" height="750" loading="lazy"><figcaption>연꽃등</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c52.webp" alt="" width="600" height="750" loading="lazy"><figcaption>백자 운룡문 항아리</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c30.webp" alt="" width="600" height="750" loading="lazy"><figcaption>꽃살 투각</figcaption></figure><figure aria-hidden="true"><img src="/assets/img/p3/ondeung-c08.webp" alt="" width="600" height="750" loading="lazy"><figcaption>성덕대왕신종</figcaption></figure></div>
+  </div>
+  <div class="wrap"><p class="p3-copy" role="note"><b>ⓒ 유어팀 · 무단 사용 금지</b>아득 · 온등의 디자인, 3D 모델, 이미지, 로고는 유어팀의 저작물입니다. 허락 없이 복제 · 출력 · 판매 · 배포하거나 2차 저작물로 만들 수 없으며, 위반 시 저작권법에 따라 법적 책임을 물을 수 있습니다. <small>사진은 출력용 3D 모델을 그린 그림(렌더)입니다.</small></p></div>
+</section>
+
 <section class="sec" id="class">
   <div class="wrap p3-class">
     <div>
@@ -321,13 +359,6 @@
   </div>
 </section>
 
-<section class="sec" id="free-tools">
-  <div class="wrap">
-    <h2 class="h2">출력 전에 무료로 확인해 보세요</h2>
-    <p class="lead">파일 변환, 오류 검사, 무게 계산을 브라우저에서 바로 할 수 있습니다. 설치 · 회원가입 없이 처음 3번 무료이고, 파일은 서버로 올라가지 않습니다.</p>
-    <ul class="tl__links"><li><a href="/3d-converter/">3D 파일 변환기</a></li><li><a href="/3d-viewer/">3D 뷰어</a></li><li><a href="/3d-viewer/step/">STEP 열기 · 변환</a></li><li><a href="/3d-tools/stl-check/">STL 오류 검사</a></li><li><a href="/3d-tools/print-weight/">3D프린팅 무게 계산기</a></li><li><a href="/3d-tools/stl-resize/">STL 크기 조절</a></li><li><a href="/3d-tools/filament-calculator/">필라멘트 계산기</a></li><li><a href="/3d-converter/split-zip/">3D 파일 분할 압축</a></li><li><a href="/3d-tools/">무료 3D 도구 모음</a></li></ul>
-  </div>
-</section>
 <section class="sec sec--light" id="quote">
   <div class="wrap contact">
     <aside class="contact__side">
