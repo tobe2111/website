@@ -511,7 +511,7 @@ const pf = $("#pf");
 pf.addEventListener("submit", async (e) => { e.preventDefault(); const body = {}; for (const el of pf.elements) if (el.name) body[el.name] = num(el.value);
   const r = await fetch("/api/admin/price", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   $("#pfMsg").textContent = r.ok ? "저장했습니다. 5분 안에 계산기에 반영됩니다." : "저장하지 못했습니다."; });
-const TOOLN = { "/3d-converter/": "3D 파일 변환기", "/3d-viewer/": "3D 뷰어", "/3d-tools/stl-check/": "STL 오류 검사", "/3d-tools/print-weight/": "3D프린팅 무게 계산기", "/3d-tools/stl-resize/": "STL 크기 조절",
+const TOOLN = { "/3d-converter/": "3D 파일 변환기", "/3d-viewer/": "3D 뷰어", "/3d-tools/stl-check/": "STL 오류 검사", "/3d-tools/stl-repair/": "STL 자동 수리", "/3d-tools/print-weight/": "3D프린팅 무게 계산기", "/3d-tools/stl-resize/": "STL 크기 조절",
   "/3d-tools/keychain-maker/": "키링 · 명판 만들기", "/3d-tools/lithophane/": "리토판 만들기", "/3d-converter/split-zip/": "3D 파일 분할 압축" };
 $("#sm").value = today().slice(0, 7);
 async function stats() {

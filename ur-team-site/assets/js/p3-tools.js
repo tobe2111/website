@@ -673,14 +673,16 @@
     const ul = d.createElement("ul"); ul.className = "tl__ck";
     for (const [k, t, msg] of items) { const li = d.createElement("li"), b = d.createElement("b"), sp = d.createElement("span"), em = d.createElement("em"); li.className = "is-" + k; em.textContent = K[k]; b.textContent = t; sp.textContent = msg; li.append(em, b, sp); ul.appendChild(li); }
     box.appendChild(ul);
+    if (info.open || flipped) { const fx = d.createElement("button"); fx.type = "button"; fx.className = "btn btn--blue tl__fix"; fx.textContent = EN ? "Repair automatically" : "자동으로 고치기"; fx.addEventListener("click", runRepair); box.appendChild(fx); }
     lastCheck = { head: head.textContent, bad, warn };
   }
 
   // ── 결과 팝업 (무게 계산 · 출력 검사) ─────────────────────────────
-  function showResult(k, h, node, p, cta) {
+  function showResult(k, h, node, p, cta, fix) {
     const dlg = $("[data-result]"); if (!dlg || !dlg.showModal) return;
     $("[data-result-k]").textContent = k; $("[data-result-h]").textContent = h; $("[data-result-p]").textContent = p; $("[data-result-cta]").textContent = cta;
     const body = $("[data-result-body]"); body.textContent = ""; if (node) body.appendChild(node.cloneNode(true));
+    if (fix) { const fx = d.createElement("button"); fx.type = "button"; fx.className = "btn btn--blue tl__fix"; fx.textContent = EN ? "Repair automatically" : "자동으로 고치기"; fx.addEventListener("click", () => { $("[data-result]").close(); runRepair(); }); body.appendChild(fx); }
     if (offerT) clearTimeout(offerT); const off = $("[data-offer]"); if (off?.open) off.close();
     if (!dlg.open) dlg.showModal();
   }
@@ -692,10 +694,10 @@
   }
   function resultCheck() {
     if (!info || !lastCheck) return;
-    showResult(EN ? "Check result" : "검사 결과", lastCheck.head, $("[data-check-out] ul"),
+    showResult(EN ? "Check result" : "검사 결과", lastCheck.head, $("[data-check-out] ul.tl__ck"),
       lastCheck.bad ? (EN ? "We can review and fix the file, then print it." : "문제가 있는 파일도 괜찮습니다. 유어팀이 파일을 검토해 문제점을 피드백 드리고, 바로잡은 모델로 출력까지 진행합니다.")
         : (EN ? "Automatic checks cannot see thin walls or support needs. We review every file by hand before printing." : "자동 검사로는 부분적으로 얇은 벽, 받침이 필요한 기울기까지는 알 수 없습니다. 출력 전에 사람이 직접 한 번 더 검토해 드립니다."),
-      lastCheck.bad ? (EN ? "Ask us to review and fix" : "파일 검토 · 수정 요청하기") : (EN ? "Get a print quote" : "이 모델 출력 견적 받기"));
+      lastCheck.bad ? (EN ? "Ask us to review and fix" : "파일 검토 · 수정 요청하기") : (EN ? "Get a print quote" : "이 모델 출력 견적 받기"), !!(info && info.open) || /뒤집힌|Inverted/.test(lastCheck.head + ($("[data-check-out]")?.textContent || "")) && lastCheck.bad > 0);
   }
   root.querySelectorAll("[data-result-close]").forEach((b) => b.addEventListener("click", () => $("[data-result]").close()));
   $("[data-result]")?.addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
@@ -823,6 +825,61 @@
   { const qs = new URLSearchParams(location.search), src = qs.get("src");
     if (src && /^\/api\/admin\/lead-file\?id=[\w-]{6,40}$/.test(src)) fetch(src, { credentials: "same-origin" }).then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
       .then((b) => load([new File([b], (qs.get("name") || "model.stl").replace(/[\\/]/g, "_"))])).catch(() => say(EN ? "Could not open the attachment (log in to admin first)." : "첨부 파일을 열지 못했습니다(관리자 로그인이 필요합니다).", true)); }
+
+  // ── 자동 수리: 망가진 삼각형 · 겹친 면 지우기, 뒤집힌 면 바로잡기, 구멍 메우기 ─────────────
+  // 구멍은 가장자리 고리를 따라 가운데 점 하나로 부채꼴로 막는다(평평하거나 완만한 구멍에 맞다). 아주 큰 구멍 · 얽힌 오류는 사람이 고쳐야 한다.
+  function repairMesh(m) {
+    const P = m.pos, I0 = m.idx, seen = new Set(), keep = [];
+    let removed = 0;
+    for (let t = 0; t < I0.length; t += 3) {
+      const a = I0[t], b = I0[t + 1], c = I0[t + 2];
+      if (a === b || b === c || a === c) { removed++; continue; }
+      const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
+      if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) < 1e-12) { removed++; continue; }
+      const k = [a, b, c].sort((x, y) => x - y).join(","); if (seen.has(k)) { removed++; continue; } seen.add(k);
+      keep.push(a, b, c);
+    }
+    let idx = keep, flipped = false;
+    let vol = 0; for (let t = 0; t < idx.length; t += 3) { const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3; vol += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]); }
+    if (vol < 0) { flipped = true; for (let t = 0; t < idx.length; t += 3) { const x = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = x; } }
+    // 가장자리(한 삼각형만 쓰는 모서리) 찾기 → 반대 방향으로 이어 고리 만들기
+    const cnt = new Map(), K = (a, b) => (a < b ? a * 4294967296 + b : b * 4294967296 + a);
+    for (let t = 0; t < idx.length; t += 3) for (let j = 0; j < 3; j++) { const k = K(idx[t + j], idx[t + (j + 1) % 3]); cnt.set(k, (cnt.get(k) || 0) + 1); }
+    const next = new Map();
+    for (let t = 0; t < idx.length; t += 3) for (let j = 0; j < 3; j++) { const a = idx[t + j], b = idx[t + (j + 1) % 3]; if (cnt.get(K(a, b)) === 1) { let l = next.get(b); if (!l) next.set(b, (l = [])); l.push(a); } }
+    const pos = Array.from(P); let filled = 0, skipped = 0;
+    for (const start of [...next.keys()]) {
+      while ((next.get(start) || []).length) {
+        const loop = [start]; let v = start, ok = false;
+        for (let n = 0; n < 5000; n++) { const l = next.get(v); if (!l || !l.length) break; const w = l.pop(); if (w === start) { ok = true; break; } loop.push(w); v = w; }
+        if (!ok || loop.length < 3) { skipped++; continue; }
+        let cx = 0, cy = 0, cz = 0; for (const q of loop) { cx += P[q * 3]; cy += P[q * 3 + 1]; cz += P[q * 3 + 2]; }
+        const ci = pos.length / 3; pos.push(cx / loop.length, cy / loop.length, cz / loop.length);
+        for (let i = 0; i < loop.length; i++) idx.push(ci, loop[i], loop[(i + 1) % loop.length]);
+        filled++;
+      }
+    }
+    return { mesh: mesh(pos, idx), removed, flipped, filled, skipped };
+  }
+  function runRepair() {
+    const on = chosen(); if (!on.length) return;
+    const before = info ? info.open : 0; let filled = 0, removed = 0, flipped = 0, skipped = 0;
+    for (const p of on) { const r = repairMesh(p); const nm = p.name; Object.assign(p, r.mesh); p.name = nm; p.st = null; filled += r.filled; removed += r.removed; flipped += r.flipped ? 1 : 0; skipped += r.skipped; }
+    upload(); refresh();
+    const after = info ? info.open : 0, ul = d.createElement("ul"); ul.className = "tl__ck";
+    const li = (k, t, m) => { const x = d.createElement("li"), em = d.createElement("em"), b = d.createElement("b"), sp = d.createElement("span"); x.className = "is-" + k; em.textContent = k === "ok" ? (EN ? "Done" : "완료") : (EN ? "Check" : "확인"); b.textContent = t; sp.textContent = m; x.append(em, b, sp); ul.appendChild(x); };
+    li("ok", EN ? "Holes filled" : "메운 구멍", EN ? `${filled} hole(s) closed` : `${filled}개`);
+    li("ok", EN ? "Bad triangles removed" : "지운 망가진 · 겹친 삼각형", EN ? `${removed}` : `${removed}개`);
+    if (flipped) li("ok", EN ? "Inverted faces" : "뒤집힌 면", EN ? `${flipped} part(s) turned the right way` : `부품 ${flipped}개를 바로잡음`);
+    li(after ? "warn" : "ok", EN ? "Open edges" : "열린 모서리", `${before} → ${after}`);
+    const h = after ? (EN ? `Partly repaired — ${after} open edges left` : `일부만 고쳤습니다 — 열린 모서리 ${after}개가 남았습니다`) : (EN ? "Repaired — the model is now closed" : "고쳤습니다 — 이제 닫힌 형상입니다");
+    if ($("[data-result]")) showResult(EN ? "Repair result" : "수리 결과", h, ul,
+      after ? (EN ? "Some problems are too tangled to fix automatically. Send the file and we will repair it by hand and print it." : "자동으로 고치기 어려운 부분이 남았습니다. 파일을 보내 주시면 사람이 직접 고쳐 출력해 드립니다.")
+        : (EN ? "Download the fixed file with “Convert and download”, or have us print it — we check every file again before printing." : "'변환해서 내려받기'로 고친 파일을 받거나, 그대로 출력을 맡기세요. 출력 전에 사람이 한 번 더 확인합니다."),
+      after ? (EN ? "Ask us to fix it" : "파일 수리 · 출력 요청하기") : (EN ? "Get a print quote" : "이 모델 출력 견적 받기"));
+    else say(h);
+    beacon("export");
+  }
   const preset = root.dataset.preset; if (preset && W[preset]) $("[data-to]").value = preset;
   if (root.dataset.presetSplit) $("[data-split]").value = root.dataset.presetSplit;
 })();
