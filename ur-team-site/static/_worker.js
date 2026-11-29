@@ -148,6 +148,8 @@ async function admin(req, env, url) {
     if (req.method === "DELETE") { await kv.delete("lead:" + id); await kv.delete("leadfile:" + id); return J({ ok: true }); }
     const L = await kv.get("lead:" + id, "json"); if (!L) return J({ error: "none" });
     for (const k of ["status", "notes", "amount", "doneAt", "ledgerId"]) if (k in b) L[k] = typeof b[k] === "string" ? b[k].slice(0, 4000) : b[k];
+    if (b.ship && typeof b.ship === "object") L.ship = SHIP[b.ship.carrier] && String(b.ship.no || "").trim() ? { carrier: b.ship.carrier, no: String(b.ship.no).replace(/[^\w-]/g, "").slice(0, 40) } : null;
+    L.updatedAt = Date.now();
     await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
     return J({ ok: true, lead: L });
   }
@@ -166,7 +168,7 @@ async function admin(req, env, url) {
     const id = rid(20), now = Date.now();
     const q = { no: new Date(now + 9 * 3600e3).toISOString().slice(2, 10).replace(/-/g, "") + "-" + rid(4).toUpperCase(), at: now, customer: String(b.customer || "").slice(0, 120), items, vatIncluded: !!b.vatIncluded,
       validDays: Math.min(90, Math.max(1, Math.round(+b.validDays || 14))), memo: String(b.memo || "").slice(0, 2000), lead: /^[\w-]{6,40}$/.test(b.lead || "") ? b.lead : "" };
-    await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
+    await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL }); await kv.put("qno:" + q.no, id, { expirationTtl: LEAD_TTL });
     if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = L.status === "new" ? "quoted" : L.status; L.qdoc = id; L.amount = qdocSum(q).total; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
     return J({ ok: true, id, url: url.origin + "/q/" + id, sum: qdocSum(q) });
   }
@@ -385,31 +387,61 @@ function qdocSum(q) {
   const supply = q.vatIncluded ? Math.round(sub / 1.1) : sub, vat = q.vatIncluded ? sub - supply : Math.round(sub * 0.1);
   return { supply, vat, total: supply + vat };
 }
-function qdocPage(q, id, bank, msg) {
+const SHIP = { cj: ["CJ대한통운", "https://trace.cjlogistics.com/next/tracking.html?wblNo="], epost: ["우체국택배", "https://service.epost.go.kr/trace.RetrieveDomRigiTraceList.comm?sid1="],
+  hanjin: ["한진택배", "https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillResult.do?mCode=MN038&schLang=KR&wblnumText2="], lotte: ["롯데택배", "https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo="],
+  logen: ["로젠택배", "https://www.ilogen.com/web/personal/trace/"], quick: ["퀵 · 직접 전달", ""] };
+const payable = (env) => !!(String(env.TOSS_CLIENT_KEY || "").trim() && String(env.TOSS_SECRET_KEY || "").trim());
+function qdocPage(q, id, bank, msg, env) {
   const sm = qdocSum(q), exp = q.at + (q.validDays || 14) * 86400e3, expired = Date.now() > exp && !q.acceptedAt, d = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
   const rows = (q.items || []).map((it) => `<tr><td>${h(it.name)}</td><td class="n">${won0(it.qty)}</td><td class="n">${won0(it.price)}</td><td class="n">${won0(it.qty * it.price)}</td></tr>`).join("");
-  const done = q.acceptedAt ? `<div class="ok"><b>주문이 확정되었습니다 (${d(q.acceptedAt)})</b>${bank ? `<p>${h(bank).replace(/\n/g, "<br>")}</p>` : ""}<p>입금이 확인되면 제작을 시작하고 연락드립니다.</p></div>` : "";
-  const act = q.acceptedAt || expired ? (expired ? `<p class="warn">유효 기간이 지난 견적서입니다. 다시 견적을 요청해 주세요.</p>` : "")
-    : `<form method="post" action="/q/${h(id)}/accept"><button>이 견적으로 주문 확정</button></form><p class="s">주문을 확정하면 입금 안내가 나옵니다. 궁금한 점은 <a href="${ORG.kakao}">카카오톡</a> · ${ORG.phone} 으로 연락 주세요.</p>`;
+  const track = `<p class="s">진행 상황은 <a href="/order/?no=${encodeURIComponent(q.no)}">주문 조회</a>에서 견적 번호와 연락처 뒷자리 4자리로 언제든 확인하실 수 있습니다.</p>`;
+  const done = q.paidAt ? `<div class="ok"><b>결제가 완료되었습니다 (${d(q.paidAt)})</b><p>${h(q.payment && q.payment.method || "카드")} ${won0(sm.total)}원${q.payment && q.payment.receipt ? ` · <a href="${h(q.payment.receipt)}" target="_blank" rel="noopener">영수증 보기</a>` : ""}</p><p>파일을 다시 확인한 뒤 제작을 시작하고 연락드립니다.</p>${track}</div>`
+    : q.acceptedAt ? `<div class="ok"><b>주문이 확정되었습니다 (${d(q.acceptedAt)})</b>${bank ? `<p>${h(bank).replace(/\n/g, "<br>")}</p>` : ""}<p>입금이 확인되면 제작을 시작하고 연락드립니다.</p>${track}</div>` : "";
+  const canPay = env && payable(env) && !q.paidAt && !expired && sm.total >= 100;
+  const payBtn = canPay ? `<button type="button" class="card" id="pay">카드로 바로 결제 (${won0(sm.total)}원)</button><p class="s" id="payMsg"></p>
+<script src="https://js.tosspayments.com/v2/standard"></script><script>document.getElementById("pay").onclick=async function(){var m=document.getElementById("payMsg");try{m.textContent="결제 창을 여는 중…";
+var p=TossPayments(${JSON.stringify(String(env.TOSS_CLIENT_KEY).trim())}).payment({customerKey:TossPayments.ANONYMOUS});
+await p.requestPayment({method:"CARD",amount:{currency:"KRW",value:${sm.total}},orderId:${JSON.stringify("Q" + id.slice(0, 20) + "-")}+Date.now().toString(36),orderName:${JSON.stringify(("유어팀 견적 " + q.no).slice(0, 90))},
+customerName:${JSON.stringify(String(q.customer || "").slice(0, 40))},successUrl:location.origin+"/q/${h(id)}/paid",failUrl:location.origin+"/q/${h(id)}?fail=1"});}catch(e){m.textContent=(e&&e.message)||"결제를 시작하지 못했습니다.";}};</script>` : "";
+  const act = (q.acceptedAt || q.paidAt || expired) ? (expired ? `<p class="warn">유효 기간이 지난 견적서입니다. 다시 견적을 요청해 주세요.</p>` : (q.paidAt ? "" : payBtn))
+    : `${payBtn}<form method="post" action="/q/${h(id)}/accept"><button${canPay ? ' class="alt"' : ""}>${canPay ? "계좌이체로 주문 확정" : "이 견적으로 주문 확정"}</button></form><p class="s">${canPay ? "카드로 결제하거나, 계좌이체로 주문을 확정하면 입금 안내가 나옵니다." : "주문을 확정하면 입금 안내가 나옵니다."} 궁금한 점은 <a href="${ORG.kakao}">카카오톡</a> · ${ORG.phone} 으로 연락 주세요.</p>`;
   return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>견적서 ${h(q.no)} | ${ORG.name}</title>
 <style>body{margin:0;background:#f4f5f7;color:#0f1216;font:15px/1.6 Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}main{max-width:760px;margin:24px auto;background:#fff;border:1px solid #dfe3e8;padding:32px}
 h1{font-size:24px;margin:0 0 4px}.m{color:#646b75;font-size:14px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{padding:10px 8px;border-bottom:1px solid #dfe3e8;text-align:left}th{font-size:13px;color:#646b75;border-bottom:1px solid #0f1216}.n{text-align:right;font-variant-numeric:tabular-nums}
 .tot td{font-weight:700;border-top:2px solid #0f1216}.g{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px;font-size:14px}.g b{display:block;font-size:12px;color:#646b75}button{margin-top:22px;width:100%;min-height:52px;border:0;border-radius:4px;background:#1747e6;color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .s{font-size:13px;color:#646b75}.ok{margin-top:20px;padding:16px;background:#eaf6ef;border-left:3px solid #11683a}.warn{margin-top:20px;color:#a32020;font-weight:600}.memo{margin-top:16px;padding:12px;background:#f4f5f7;white-space:pre-wrap;font-size:14px}
-.p{margin-top:14px;font-size:13px;background:none;color:#1747e6;width:auto;min-height:0;padding:0;text-decoration:underline}@media print{body{background:#fff}main{border:0;margin:0}button,form,.p{display:none}}@media(max-width:600px){main{margin:0;padding:20px}.g{grid-template-columns:1fr}}</style></head>
+.p{margin-top:14px;font-size:13px;background:none;color:#1747e6;width:auto;min-height:0;padding:0;text-decoration:underline}button.alt{background:#fff;color:#1747e6;border:1px solid #1747e6;margin-top:10px}button.card{background:#0f1216}@media print{body{background:#fff}main{border:0;margin:0}button,form,.p{display:none}}@media(max-width:600px){main{margin:0;padding:20px}.g{grid-template-columns:1fr}}</style></head>
 <body><main><h1>견적서</h1><p class="m">견적 번호 ${h(q.no)} · 작성일 ${d(q.at)} · 유효 기간 ${d(exp)}까지</p>${msg ? `<p class="warn">${h(msg)}</p>` : ""}
 <div class="g"><div><b>받는 분</b>${h(q.customer || "")}</div><div><b>공급자</b>${ORG.name} (대표 ${ORG.ceo}) · 사업자등록번호 ${ORG.biz}<br>${ORG.addr}<br>${ORG.phone} · ${ORG.email}</div></div>
 <table><thead><tr><th>품목</th><th class="n">수량</th><th class="n">단가</th><th class="n">금액</th></tr></thead><tbody>${rows}
 <tr><td colspan="3">공급가액</td><td class="n">${won0(sm.supply)}원</td></tr><tr><td colspan="3">부가세 (10%)</td><td class="n">${won0(sm.vat)}원</td></tr><tr class="tot"><td colspan="3">합계</td><td class="n">${won0(sm.total)}원</td></tr></tbody></table>
-${q.memo ? `<div class="memo">${h(q.memo)}</div>` : ""}${done}${act}<button type="button" class="p" onclick="print()">인쇄 · PDF 로 저장</button></main></body></html>`,
+${q.memo ? `<div class="memo">${h(q.memo)}</div>` : ""}${done}${act}${!q.acceptedAt && !q.paidAt ? "" : ""}<button type="button" class="p" onclick="print()">인쇄 · PDF 로 저장</button></main></body></html>`,
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" } });
 }
 async function qdocPublic(req, env, url) {
-  const kv = store(env), m = url.pathname.match(/^\/q\/([A-Za-z0-9]{12,40})(\/accept)?\/?$/);
+  const kv = store(env), m = url.pathname.match(/^\/q\/([A-Za-z0-9]{12,40})(\/accept|\/paid)?\/?$/);
   if (!kv || !m) return new Response("견적서를 찾을 수 없습니다.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
-  const id = m[1], q = await kv.get("qdoc:" + id, "json");
+  const id = m[1], q = await kv.get("qdoc:" + id, "json"), paid = url.pathname.endsWith("/paid");
   if (!q) return new Response("견적서를 찾을 수 없습니다. 주소를 다시 확인해 주세요.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
   const bank = (await kv.get("admin:bank")) || "";
+  if (paid) { // 토스 결제창에서 돌아옴: 금액 · 주문번호를 맞춰 본 뒤 승인
+    const pk = url.searchParams.get("paymentKey") || "", oid = url.searchParams.get("orderId") || "", amt = Math.round(+url.searchParams.get("amount") || 0), sm = qdocSum(q);
+    if (q.paidAt) return new Response(null, { status: 303, headers: { location: "/q/" + id } });
+    if (!pk || !oid.startsWith("Q" + id.slice(0, 20) + "-") || amt !== sm.total) return qdocPage(q, id, bank, "결제 정보가 견적 금액과 맞지 않아 승인하지 않았습니다. 다시 시도하거나 연락 주세요.", env);
+    const r = await tgToss(env, "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, "qpay-" + oid);
+    if (!r.ok) return qdocPage(q, id, bank, r.unknown ? "결제 결과를 확인하지 못했습니다. 잠시 뒤 이 페이지를 새로 고치거나 연락 주세요." : "결제가 승인되지 않았습니다: " + tgWhy(r), env);
+    const now = Date.now(), dt = r.data || {};
+    q.paidAt = now; q.acceptedAt = q.acceptedAt || now;
+    q.payment = { key: pk, orderId: oid, method: String(dt.method || "카드"), approvedAt: String(dt.approvedAt || ""), receipt: String((dt.receipt && dt.receipt.url) || ""), card: String((dt.card && dt.card.issuerCode) || "") };
+    await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
+    // 장부에 카드 매출 기록 (관리자 장부와 같은 저장 공간)
+    let ledgerId = "";
+    try { const L = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }; ledgerId = crypto.randomUUID();
+      L.rows.push({ id: ledgerId, date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz: "3D프린팅", partner: String(q.customer || ""), item: "견적 " + q.no + " 카드 결제", supply: sm.supply, vat: sm.vat, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid, at: now });
+      await kv.put("admin:ledger", JSON.stringify(L)); } catch { ledgerId = ""; }
+    if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "paid"; L.amount = sm.total; if (ledgerId) L.ledgerId = ledgerId; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
+    return new Response(null, { status: 303, headers: { location: "/q/" + id } });
+  }
   if (m[2] && req.method === "POST") {
     const exp = q.at + (q.validDays || 14) * 86400e3;
     if (!q.acceptedAt && Date.now() <= exp) {
@@ -419,7 +451,25 @@ async function qdocPublic(req, env, url) {
     return new Response(null, { status: 303, headers: { location: "/q/" + id } });
   }
   if (!req.headers.get("cookie")?.includes("ut_admin=")) { q.views = (q.views || 0) + 1; q.viewedAt = q.viewedAt || Date.now(); await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL }); }
-  return qdocPage(q, id, bank);
+  return qdocPage(q, id, bank, url.searchParams.get("fail") ? "결제가 취소되었거나 완료되지 않았습니다. 다시 시도해 주세요." : "", env);
+}
+// ── 주문 조회 (/order/ 페이지가 부른다): 견적 번호 + 연락처 뒷자리 4자리 ───────────────
+const ORDER_STEPS = [["accepted", "주문 확정"], ["paid", "결제 완료"], ["making", "제작 중"], ["shipped", "발송"], ["done", "완료"]];
+const ohits = new Map();
+async function orderStatus(req, env) {
+  const kv = store(env); if (!kv) return QJ({ error: "off" }, 503);
+  const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (ohits.get(ip) || []).filter((x) => now - x < 3600e3);
+  if (t.length >= 20) return QJ({ error: "busy" }, 429); t.push(now); ohits.set(ip, t);
+  const b = await req.json().catch(() => ({})), no = String(b.no || "").trim().toUpperCase(), p4 = String(b.phone || "").replace(/\D/g, "").slice(-4);
+  if (!/^\d{6}-[A-Z0-9]{4}$/.test(no) || p4.length !== 4) return QJ({ error: "input" }, 400);
+  const qid = await kv.get("qno:" + no); const q = qid && (await kv.get("qdoc:" + qid, "json"));
+  const L = q && q.lead ? await kv.get("lead:" + q.lead, "json") : null;
+  if (!q || !L || String(L.phone || "").replace(/\D/g, "").slice(-4) !== p4) return QJ({ error: "none" }, 404);
+  const st = L.status === "quoted" || L.status === "new" ? (q.paidAt ? "paid" : q.acceptedAt ? "accepted" : "quoted") : L.status;
+  const idx = ORDER_STEPS.findIndex(([k]) => k === st), sh = L.ship && SHIP[L.ship.carrier];
+  return QJ({ no, status: st, label: (ORDER_STEPS.find(([k]) => k === st) || [0, st === "quoted" ? "견적 보냄" : st === "lost" ? "보류 · 취소" : "접수"])[1], step: idx,
+    steps: ORDER_STEPS.map(([, l]) => l), total: qdocSum(q).total, paid: !!q.paidAt, quote: "/q/" + qid,
+    ship: L.ship ? { carrier: sh ? sh[0] : L.ship.carrier, no: L.ship.no || "", url: sh && sh[1] && L.ship.no ? sh[1] + encodeURIComponent(L.ship.no) : "" } : null, updated: L.updatedAt || q.paidAt || q.acceptedAt || q.at });
 }
 async function listJson(kv, prefix, max) {
   const names = []; let cursor;
@@ -810,6 +860,7 @@ export default {
     if (url.pathname === "/api/t") return track(req, env, url);
     if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
     if (url.pathname.startsWith("/q/")) return qdocPublic(req, env, url);
+    if (url.pathname === "/api/order-status" && req.method === "POST") { try { return await orderStatus(req, env); } catch { return QJ({ error: "server" }, 500); } }
     if (url.pathname.startsWith("/api/quote/")) { try { return await quote(req, env, url); } catch (e) { return QJ({ error: "server" }, 500); } }
     if (/^\/api\/(me|tools\/use|auth\/|sub\/)/.test(url.pathname)) return toolGate(req, env, url); // 무료 3D 도구 이용 횟수 · 구독 [tools-sub]
     if (url.pathname === "/api/price") { // 무게 계산기가 읽는 그램당 단가 (관리자가 정한 값)

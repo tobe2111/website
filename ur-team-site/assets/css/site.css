@@ -2276,7 +2276,7 @@ a.prod:hover b { color: var(--accent); }
 .tl__pop-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 .tl__pop-btns .btn { flex: 1 1 180px; justify-content: center; }
 .tl__pop-x { position: absolute; top: 8px; right: 10px; width: 40px; height: 40px; border: 0; background: none; font-size: 26px; line-height: 1; color: var(--muted); cursor: pointer; }
-.tl__form input[type=number] { min-height: 42px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; font: inherit; font-size: 15px; width: 100%; min-width: 0; }
+.tl__form input:not([type]), .tl__form input[type=text], .tl__form input[type=number] { min-height: 42px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; font: inherit; font-size: 15px; width: 100%; min-width: 0; }
 .tl__two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tl__two > label { min-width: 0; }
 .tl__fc { max-width: 560px; }
@@ -2336,6 +2336,12 @@ a.prod:hover b { color: var(--accent); }
 .tl__qt .btn { min-height: 34px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
 .tl__next [data-qbtn] { margin-top: 4px; justify-self: start; }
 @media (max-width: 560px) { .tl__qt td:nth-child(2), .tl__qt th:nth-child(2) { display: none; } }
+.tl__order { margin-top: 24px; max-width: 640px; display: grid; gap: 14px; justify-items: start; }
+.tl__order .tl__info { width: 100%; }
+.tl__steps-bar { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; width: 100%; counter-reset: st; }
+.tl__steps-bar li { padding: 10px 6px 8px; border-top: 4px solid var(--line-2); font-size: 13.5px; color: var(--muted); text-align: center; }
+.tl__steps-bar li.is-done { border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.tl__steps-bar li[aria-current] { color: var(--accent); }
 .tl__parts { margin-bottom: 4px; }
 .tl__h small { font-weight: 400; margin-left: 6px; }
 .tl__pbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
