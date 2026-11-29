@@ -65,7 +65,12 @@ async function creds(env) {
 }
 // 쿠키 = 서명 열쇠(비밀번호에서 나온 값의 해시) 로 만든 서명. 비밀번호가 바뀌면 이전 쿠키는 모두 무효가 된다.
 async function sessKey(env) { const c = await creds(env); return unhex(c.verify); }
-// 추가 관리자 계정 (KV admin:users) — 사장님 계정과 같은 권한. 계정 만들기 · 지우기는 사장님 계정만.
+// 추가 관리자 계정 (KV admin:users). 계정마다 쓸 수 있는 메뉴(perms)를 사장님 계정이 정한다.
+// 서버가 주소마다 권한을 확인하므로, 화면에서 메뉴를 숨기는 것만으로 끝나지 않는다.
+// 사장님 계정만: 관리자 계정 · 모델 보관함(온등 · 아득 원본) · JLC 연결 시험. perms 가 없는 계정은 DEFAULT_PERMS.
+const PERMS = { dash: "한눈에", inbox: "문의함 · 견적서 · 배송", stats: "도구 통계", quote: "즉시 견적 설정", subs: "구독", ledger: "장부 · 세금 · 백업", settings: "단가 설정" };
+const DEFAULT_PERMS = ["dash", "inbox", "stats"];
+const permsOf = (u) => (u && Array.isArray(u.perms) ? u.perms.filter((k) => k in PERMS) : DEFAULT_PERMS);
 async function adminUsers(env) { const kv = store(env); if (!kv) return []; try { return ((await kv.get("admin:users", "json")) || {}).list || []; } catch { return []; } }
 const ADMIN_UID = /^[a-z0-9][a-z0-9_.-]{2,29}$/;
 // 돌려주는 값: 로그인한 아이디(사장님이면 ADMIN_ID) 또는 false
@@ -116,6 +121,15 @@ async function admin(req, env, url) {
   if (p === "/admin/logout") return new Response(null, { status: 303, headers: { location: "/admin/", "set-cookie": "ut_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0", "cache-control": "no-store" } });
   const who = await authed(req, env), owner = who === ADMIN_ID;
   if (!who) return p.startsWith("/api/") ? new Response('{"error":"login"}', { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } }) : loginPage("");
+  const perms = owner ? Object.keys(PERMS) : permsOf((await adminUsers(env)).find((u) => u.id === who));
+  { // 주소별로 필요한 권한. "owner" 는 사장님 계정만
+    const read = req.method === "GET";
+    const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash"] : ["inbox"], "/api/admin/lead-file": ["inbox"], "/api/admin/qdocs": ["inbox"], "/api/admin/bank": ["inbox"],
+      "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
+      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner" };
+    const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
+    if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  }
   if (p === "/api/admin/data") {
     if (req.method === "GET") {
       if (!kv) return J({ kv: false });
@@ -222,7 +236,20 @@ async function admin(req, env, url) {
     if (!/^\/[\w\/.?=&-]{1,200}$/.test(b.path)) return J({ error: "주소 형식이 맞지 않습니다." });
     try { return J(await jlc(env, b.path, b.body ?? {})); } catch (e) { return J({ error: String(e && e.message || e) }); }
   }
-  if (p === "/api/admin/me") return J({ id: who, owner });
+  if (p === "/api/admin/me") return J({ id: who, owner, perms, all: PERMS });
+  // ── 모델 보관함: 온등 · 아득 원본 모델 파일 (사장님 계정만 — 위에서 막음) ─────────────
+  if (p === "/api/admin/vault") {
+    if (!kv) return J({ kv: false, rows: [] });
+    if (req.method === "POST") { const r = await vaultPut(kv, await req.formData().catch(() => null), who); return J(r); }
+    if (req.method === "DELETE") { const id = url.searchParams.get("id") || ""; if (/^[\w-]{6,60}$/.test(id)) { await kv.delete("vault:" + id); await kv.delete("vaultf:" + id); } }
+    return J({ kv: true, rows: await vaultList(kv), ingest: !!String(env.VAULT_KEY || "").trim() });
+  }
+  if (p === "/api/admin/vault-file") {
+    const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,60}$/.test(id)) return new Response("", { status: 404 });
+    const r = await kv.getWithMetadata("vaultf:" + id, "arrayBuffer"); if (!r || !r.value) return new Response("", { status: 404 });
+    const name = (r.metadata && r.metadata.name) || "model";
+    return new Response(r.value, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, "cache-control": "no-store", "x-file-name": encodeURIComponent(name) } });
+  }
   if (p === "/api/admin/users") { // 관리자 계정 목록 · 추가 · 삭제 (사장님 계정만)
     if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
     if (!kv) return J({ kv: false, list: [] });
@@ -234,13 +261,19 @@ async function admin(req, env, url) {
       if (pw.length < 10 || pw.length > 200) return J({ error: "short" });
       if (list.length >= 10) return J({ error: "max" });
       const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-      list = [...list, { id, name, salt, verify: await sha(await derive(pw, salt)), at: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) }];
+      const pm = Array.isArray(b.perms) ? b.perms.filter((k) => k in PERMS) : DEFAULT_PERMS;
+      list = [...list, { id, name, salt, verify: await sha(await derive(pw, salt)), at: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), perms: pm }];
+      await kv.put("admin:users", JSON.stringify({ list }));
+    } else if (req.method === "PUT") { // 권한 바꾸기
+      const b = await req.json().catch(() => ({})), u = list.find((x) => x.id === String(b.id || ""));
+      if (!u) return J({ error: "none" });
+      u.perms = (Array.isArray(b.perms) ? b.perms : []).filter((k) => k in PERMS);
       await kv.put("admin:users", JSON.stringify({ list }));
     } else if (req.method === "DELETE") {
       const id = url.searchParams.get("id") || ""; list = list.filter((u) => u.id !== id);
       await kv.put("admin:users", JSON.stringify({ list }));
     }
-    return J({ kv: true, owner: ADMIN_ID, list: list.map((u) => ({ id: u.id, name: u.name || "", at: u.at || "" })) });
+    return J({ kv: true, owner: ADMIN_ID, all: PERMS, list: list.map((u) => ({ id: u.id, name: u.name || "", at: u.at || "", perms: permsOf(u) })) });
   }
   if (p === "/api/admin/password" && req.method === "POST") {
     if (!kv) return new Response('{"error":"kv"}', { status: 400, headers: { "content-type": "application/json" } });
@@ -516,6 +549,35 @@ async function listJson(kv, prefix, max) {
   const out = [];
   for (const k of names.sort().reverse().slice(0, max)) { try { const v = await kv.get(k, "json"); if (v) out.push({ id: k.slice(prefix.length), ...v }); } catch {} }
   return out;
+}
+
+// ── 모델 보관함 저장 · 목록 (KV: vault:<id> = 정보, vaultf:<id> = 파일, 한 파일 24MB 까지) ─────────
+const VAULT_BRANDS = { ondeung: "온등", adeuk: "아득", etc: "기타" };
+async function vaultPut(kv, f, by) {
+  if (!f) return { error: "form" };
+  const brand = VAULT_BRANDS[String(f.get("brand") || "")] ? String(f.get("brand")) : "etc", note = String(f.get("note") || "").slice(0, 300), out = [], bad = [];
+  for (const file of f.getAll("file")) {
+    if (!(file instanceof Blob) || !file.size) continue;
+    if (file.size > 24 * 1024 * 1024) { bad.push(String(file.name || "")); continue; }
+    const now = Date.now(), id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(8);
+    const meta = { name: String(file.name || "model").slice(0, 150), size: file.size, brand, note, at: now, by: String(by || "").slice(0, 40) };
+    await kv.put("vaultf:" + id, await file.arrayBuffer(), { metadata: { name: meta.name } });
+    await kv.put("vault:" + id, JSON.stringify(meta), { metadata: meta });
+    out.push({ id, ...meta });
+  }
+  return { ok: true, saved: out.length, rows: out, tooBig: bad };
+}
+async function vaultList(kv) {
+  const rows = []; let cursor;
+  do { const pg = await kv.list({ prefix: "vault:", cursor }); for (const k of pg.keys) rows.push({ id: k.name.slice(6), ...(k.metadata || {}) }); cursor = pg.list_complete ? null : pg.cursor; } while (cursor && rows.length < 5000);
+  return rows.sort((a, b) => (b.at || 0) - (a.at || 0));
+}
+// 자동 보관: 다른 작업(작업 세션 · 스크립트)이 열쇠(VAULT_KEY, Cloudflare Secret)를 들고 파일을 넣는다. 열쇠가 없으면 꺼져 있다
+async function vaultIngest(req, env) {
+  const key = String(env.VAULT_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!key || !kv) return new Response('{"error":"off"}', { status: 503, headers: { "content-type": "application/json" } });
+  if (req.method !== "POST" || got.length !== key.length || !same(got, key)) return new Response('{"error":"key"}', { status: 401, headers: { "content-type": "application/json" } });
+  return J(await vaultPut(kv, await req.formData().catch(() => null), "자동 보관"));
 }
 
 const month = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7); // 한국 시간 기준 달
@@ -934,6 +996,7 @@ export default {
     if (url.pathname === "/admin") return Response.redirect(url.origin + "/admin/", 301);
     if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) return admin(req, env, url);
     if (url.pathname === "/api/t") return track(req, env, url);
+    if (url.pathname === "/api/vault/ingest") { try { return await vaultIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
     if (url.pathname.startsWith("/q/")) return qdocPublic(req, env, url);
     if (url.pathname === "/api/order-status" && req.method === "POST") { try { return await orderStatus(req, env); } catch { return QJ({ error: "server" }, 500); } }
