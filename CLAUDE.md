@@ -67,6 +67,8 @@
 
 - 2026-11-29: Pages `urteam-homepage` 에 KV 바인딩 `ACCOUNTS`(namespace `urteam-accounts`) · Secret `SESSION_SECRET` · `CRON_KEY` 를 넣음.
   `SESSION_SECRET` 은 바꾸면 모두 로그아웃되고 잠가 둔 빌링키를 못 연다 — 바꾸지 않는다. 값은 저장소 · 채팅에 남기지 않는다.
+- 2026-11-29: 요금제를 둘로 나눔 — **매달 자동결제 월 5,900원**(카드 빌링) · **30일 이용권 9,900원**(일반 결제창 `/v1/payments/confirm`, 자동결제 없음, 재구매 시 남은 기간 뒤로 30일).
+  토스 자동결제에 네이버페이 · 토스페이를 붙이려면 토스 별도 심사가 필요(카카오페이는 빌링 미지원 — 토스 문서 FAQ). 카카오 로그인은 실제로 확인됨.
 - 남은 것: 구글(`GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET`) 또는 카카오(유어딜 앱 `KAKAO_REST_API_KEY` · `KAKAO_CLIENT_SECRET`) 로그인 키,
   GitHub Actions Secret `TOOLS_CRON_KEY`(= `CRON_KEY` 와 같은 값). 설정 상태는 관리자 → '구독' 탭 맨 위 줄에서 보인다.
 
