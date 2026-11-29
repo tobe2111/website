@@ -34,11 +34,22 @@
   const loginHref = (pv, next) => `${AUTH}/api/auth/${pv}/start?next=${encodeURIComponent(next || location.pathname)}`;
 
   // 공용 단추 묶음: 로그인 전이면 구글 · 카카오, 로그인 뒤면 구독. 열쇠가 없으면 '준비 중'.
+  // 카카오 · 구글 로그인 단추 (각 회사 안내 색 · 로고)
+  const LOGO = {
+    kakao: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#000" d="M12 3.2C6.5 3.2 2 6.7 2 11c0 2.8 1.9 5.3 4.7 6.6-.2.8-.8 2.8-.9 3.2-.1.5.2.5.4.4.2-.1 2.7-1.8 3.8-2.6.6.1 1.3.1 2 .1 5.5 0 10-3.5 10-7.8S17.5 3.2 12 3.2z"/></svg>',
+    google: '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>',
+  };
+  function sns(pv, href, label) {
+    const a = el("a", { class: "tg-sns tg-sns--" + pv, href, "data-gate-login": pv });
+    const i = el("span", { class: "tg-sns__i" }); i.innerHTML = LOGO[pv];
+    a.appendChild(i); a.appendChild(el("span", { text: label }));
+    return a;
+  }
   function actions(m, next) {
     const out = [];
     if (!m || !m.user) {
-      if (m && m.login && m.login.google) out.push(el("a", { class: "btn btn--blue", href: loginHref("google", next), "data-gate-login": "google", text: T.google }));
-      if (m && m.login && m.login.kakao) out.push(el("a", { class: "btn btn--kakao", href: loginHref("kakao", next), "data-gate-login": "kakao", text: T.kakao }));
+      if (m && m.login && m.login.kakao) out.push(sns("kakao", loginHref("kakao", next), T.kakao));
+      if (m && m.login && m.login.google) out.push(sns("google", loginHref("google", next), T.google));
       if (!out.length) out.push(el("button", { type: "button", class: "btn btn--ghost", disabled: "", "data-gate-off": "", text: T.loginOff }));
     } else if (m.billing) out.push(el("a", { class: "btn btn--blue", href: PAGE + "#plan", "data-gate-sub": "", text: T.sub }));
     else out.push(el("button", { type: "button", class: "btn btn--ghost", disabled: "", "data-gate-off": "", text: T.subOff }));
@@ -61,6 +72,12 @@
       ".tg-print{background:#0f1216;color:#fff}.tg-print .tg-c__p{color:#9db8ff}" +
       ".tg-print .btn{background:#fff;color:#0f1216;border-color:#fff;font-weight:700}.tg-print .btn:hover{background:#dfe6ff;color:#0f1216}" +
       ".tg-fine{margin-top:12px;font-size:12.5px;line-height:1.5;color:var(--muted)}.tg-fine a{color:inherit;text-decoration:underline}" +
+      ".tg-sns{position:relative;display:flex;align-items:center;justify-content:center;flex:1 1 220px;min-height:50px;padding:0 44px;border-radius:12px;font-size:15.5px;font-weight:600;letter-spacing:-.01em;text-decoration:none!important;transition:filter .15s,transform .1s}" +
+      ".tg-sns:active{transform:scale(.98)}.tg-sns__i{position:absolute;left:16px;top:50%;transform:translateY(-50%);display:flex}" +
+      ".tg-sns--kakao{background:#FEE500;color:rgba(0,0,0,.85)!important}.tg-sns--kakao:hover{filter:brightness(.96)}" +
+      ".tg-sns--google{background:#fff;color:#1f1f1f!important;border:1px solid #dadce0}.tg-sns--google:hover{background:#f6f8fb}" +
+      "[data-subpage] .tl__pop-btns{max-width:420px;flex-direction:column}[data-subpage] .tl__pop-btns>*{flex:0 0 auto;width:100%}" +
+      "[data-subpage] a.btn{text-decoration:none}[data-subpage] a.btn--blue{color:#fff}" +
       ".tg::backdrop{background:rgba(10,12,16,.68)}.tg h2:focus{outline:none}" }));
   }
   const QUOTE = EN ? "/en/3d-printing/?from=gate#quote" : "/3d-printing/?from=gate#quote"; // '#quote' 바로 앞에 ?from= 을 둬서 도구 쪽 '보던 모델 넘기기'와 겹치지 않게
