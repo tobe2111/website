@@ -40,8 +40,8 @@ async function bridge(req, url) {
 // 비밀번호는 저장소에 원문으로 두지 않는다. 소금(salt)을 친 PBKDF2 결과의 해시만 둔다.
 // 장부 · 바뀐 비밀번호는 KV(ADMIN, 없으면 VIEWS)에 저장. KV 가 연결되지 않으면 장부는 브라우저에만 남는다.
 const ADMIN_ID = "tobe2111";
-const ADMIN_SALT = "0030348a2960434f806c2607d32c97a0";
-const ADMIN_VERIFY = "5ca0586fe750820ec9ef1f07fc52fbc9986ce49d7ab802e636232c16ae9159da";
+const ADMIN_SALT = "3e502ae09446820386b7da02f6ba6941";
+const ADMIN_VERIFY = "f8bb9edb9e0af3e522ddf94c4c7f7d811cdb93e5ad49911dea57b8e4a5e1301c";
 const enc = new TextEncoder();
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const unhex = (h) => new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)));
