@@ -261,12 +261,13 @@
   let occtP = null;
   const occt = () => occtP || (occtP = new Promise((ok, no) => {
     say(EN ? "Loading the STEP · IGES reader (about 7 MB, first time only)…" : "STEP · IGES 해석 프로그램을 불러오는 중입니다 (약 7MB, 처음 한 번만)…");
+    busy(true, EN ? "Loading the STEP · IGES reader…" : "STEP · IGES 해석 프로그램을 받는 중…", EN ? "about 7 MB, first time only" : "약 7MB, 처음 한 번만 받습니다");
     const sc = d.createElement("script"); sc.src = OCCT + "occt-import-js.js"; sc.crossOrigin = "anonymous";
     sc.onload = () => window.occtimportjs({ locateFile: (f) => OCCT + f }).then(ok, no); sc.onerror = () => { occtP = null; no(new Error(EN ? "Could not load the STEP reader. Check your connection." : "STEP 해석 프로그램을 받지 못했습니다. 인터넷 연결을 확인해 주세요.")); };
     d.head.appendChild(sc);
   }));
   async function readCAD(buf, ext) {
-    const o = await occt(); say(L.reading);
+    const o = await occt(); say(L.reading); busy(true, EN ? "Turning CAD surfaces into a mesh…" : "CAD 곡면을 삼각형으로 나누는 중…", EN ? "assemblies can take a while" : "조립품은 시간이 조금 걸립니다"); await paint();
     const fn = ext === "brep" ? "ReadBrepFile" : /ig/.test(ext) ? "ReadIgesFile" : "ReadStepFile";
     const r = o[fn](new Uint8Array(buf), { linearUnit: "millimeter", linearDeflectionType: "bounding_box_ratio", linearDeflection: 0.0008, angularDeflection: 0.4 });
     if (!r || !r.success || !r.meshes || !r.meshes.length) throw new Error(EN ? "No solid shape found in this CAD file." : "이 CAD 파일에서 형상을 찾지 못했습니다.");
@@ -480,9 +481,37 @@
   let baseName = "model";
   // [tools-sub] 무료 이용 횟수: 모델을 열 때 1번(만들기 도구는 처음 내려받을 때 1번). 막히면 tool-gate.js 가 구독 안내를 띄운다
   let paid = false; const gate = (o) => (window.UTGate ? window.UTGate.use(o) : Promise.resolve(true));
+  // ── 읽는 중 표시: 3D 화면 가운데에 크게 (큰 파일은 몇 초 멈춘 것처럼 보이므로) ──────────
+  let busyEl = null;
+  function busy(on, title, sub) {
+    const view = root.querySelector(".tl__view"); if (!view) return;
+    if (!busyEl) { busyEl = d.createElement("div"); busyEl.className = "tl__busy"; busyEl.setAttribute("role", "status"); busyEl.setAttribute("aria-live", "polite"); busyEl.innerHTML = '<span class="tl__spin" aria-hidden="true"></span><b></b><small></small>'; view.appendChild(busyEl); }
+    busyEl.hidden = !on; view.classList.toggle("is-busy", !!on);
+    if (on) { busyEl.querySelector("b").textContent = title || L.reading; busyEl.querySelector("small").textContent = sub || ""; }
+  }
+  const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30))); // 표시가 먼저 그려지게 한 숨 쉰다
+  // 모델이 아주 작으면(가장 긴 변 10 mm 미만) cm · inch · m 로 만든 파일일 수 있다 → 한 번에 키우는 단추
+  function unitHint() {
+    let el = root.querySelector(".tl__unit"); if (el) el.remove();
+    if (!info || scaleNow !== 1) return;
+    const mx = Math.max(...info.size); if (!(mx > 0 && mx < 10)) return;
+    el = d.createElement("div"); el.className = "tl__unit";
+    const t = d.createElement("p"); t.innerHTML = EN ? `This model is only <b>${fmt(mx, 1)} mm</b> long. If it was made in cm, inches or metres, scale it up:` : `모델이 가장 긴 변 <b>${fmt(mx, 1)} mm</b>로 아주 작게 읽혔습니다. 원래 cm · inch · m 로 만든 파일이라면 눌러서 키워 주세요.`;
+    el.appendChild(t);
+    for (const [lab, f] of [[EN ? "cm → ×10" : "cm 였어요 (10배)", 10], [EN ? "inch → ×25.4" : "inch 였어요 (25.4배)", 25.4], [EN ? "m → ×1000" : "m 였어요 (1000배)", 1000]]) {
+      const b = d.createElement("button"); b.type = "button"; b.className = "btn btn--ghost"; b.textContent = `${lab} · ${fmt(mx * f, 0)} mm`;
+      b.addEventListener("click", () => { rescale(f); el.remove(); say(EN ? `Scaled ×${f}.` : `${f}배로 키웠습니다. 크기 · 무게가 다시 계산되었습니다.`); }); el.appendChild(b);
+    }
+    const no = d.createElement("button"); no.type = "button"; no.className = "tl__x"; no.textContent = EN ? "It really is this small" : "원래 이 크기가 맞아요"; no.addEventListener("click", () => el.remove()); el.appendChild(no);
+    const m = root.querySelector("[data-msg]"); (m || root.querySelector(".tl__view")).after(el);
+  }
   async function load(files) {
     files = [...files].filter(Boolean); if (!files.length) return;
     say(L.reading); root.classList.remove("is-ready", "is-done"); offer(false);
+    const mb = files.reduce((n, f) => n + f.size, 0) / 1048576;
+    busy(true, files.length > 1 ? (EN ? `Reading ${files.length} files…` : `파일 ${files.length}개를 읽는 중…`) : (EN ? `Reading ${files[0].name}…` : `${files[0].name} 읽는 중…`),
+      (EN ? `${fmt(mb, 1)} MB · ` : `${fmt(mb, 1)} MB · `) + (mb > 20 ? (EN ? "large files can take 10–30 seconds" : "큰 파일은 10~30초 걸릴 수 있습니다") : (EN ? "just a moment" : "잠시만 기다려 주세요")));
+    await paint();
     try {
       const list = [];
       for (const f of files) {
@@ -493,15 +522,19 @@
       }
       const s = +$("[data-scale]").value;
       if (s !== 1) for (const p of list) for (let i = 0; i < p.pos.length; i++) p.pos[i] *= s;
+      busy(false);
       if (!(await gate({ files }))) return say(""); paid = true; // [tools-sub] 막히면 고른 파일로 출력 견적을 권한다
+      busy(true, EN ? "Drawing the model…" : "모델을 화면에 그리는 중…", EN ? "almost done" : "거의 다 됐습니다"); await paint();
       use(list, files[0].name.replace(/\.[^.]+$/, "") + (files.length > 1 ? "_merged" : ""));
+      unitHint();
       // 하나로 보이는 부품 안에 떨어진 조각이 여럿이면 나눌지 묻는다
       const loose = parts.length < 400 ? parts.reduce((n, p) => n + (p.idx.length < 6e6 ? Math.max(0, islands(p).size - 1) : 0), 0) : 0;
       $("[data-islands]").hidden = !loose;
       if (loose) $("[data-islands]").textContent = L.splitN(loose + parts.length);
       say(parts.length > 1 ? L.manyParts(parts.length) : L.done);
+      busy(false);
       setTimeout(() => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); }, 350);
-    } catch (e) { say(L.fail + (e.message || e), true); }
+    } catch (e) { busy(false); say(L.fail + (e.message || e), true); }
   }
   function use(list, name, quiet) { // 읽은 부품(또는 만든 모델)을 화면에 올린다
     parts = list; parts.forEach((p) => { p.on = true; }); scaleNow = 1; if ($("[data-resize]")) $("[data-resize]").value = 100;
