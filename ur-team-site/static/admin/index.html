@@ -50,21 +50,88 @@ td b.good{color:var(--good)}td b.bad{color:var(--bad)}
 .calc tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 .muted{color:var(--muted);font-size:13px}
 @media(max-width:700px){header{flex-wrap:wrap}header nav{margin-left:0;width:100%}}
+/* ── 2026-11 새 디자인: 왼쪽 메뉴 · 큰 제목 · 둥근 카드 (아래 규칙이 위를 덮어씀) ── */
+:root{--bg:#f3f5f9;--line:#e4e8ef;--line2:#cfd5df;--accent-bg:#eef2ff;--side:248px}
+body{-webkit-font-smoothing:antialiased}
+header{position:fixed;top:0;bottom:0;left:0;width:var(--side);flex-direction:column;align-items:stretch;gap:0;padding:22px 14px;background:#0f1216;overflow-y:auto;z-index:20}
+header .brand{display:flex;align-items:baseline;gap:6px;font-size:19px;letter-spacing:-.02em;padding:0 10px 10px}
+header .brand span{font-size:13px;font-weight:600;color:#8b93a1}
+header nav{flex-direction:column;flex-wrap:nowrap;gap:2px;margin:0}
+header nav .navg{display:block;margin:16px 10px 6px;font-size:11.5px;font-weight:700;letter-spacing:.06em;color:#6b7280}
+header nav button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:8px;font-size:15px;color:#c9ced6;text-align:left;transition:background .15s,color .15s}
+header nav button i{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#1d222a;color:#8b93a1;font-style:normal;font-size:12px;flex:none}
+header nav button:hover{background:#1a1f27;color:#fff}
+header nav button[aria-selected=true]{background:var(--accent);color:#fff}
+header nav button[aria-selected=true] i{background:rgba(255,255,255,.2);color:#fff}
+header a.out{margin:auto 10px 0;padding-top:18px;color:#8b93a1;font-size:13.5px}
+main{max-width:1160px;margin:0 0 0 var(--side);padding:32px 36px 80px}
+#pageTitle{margin:0 0 14px;font-size:28px;letter-spacing:-.03em;line-height:1.2}
+.note{border:0;border-radius:10px;background:var(--accent-bg);color:#1e2a55;padding:11px 16px;font-size:13.5px}
+.note.warn{background:#fff4e0;color:#6b3d00}
+.card{border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin-bottom:18px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+h2{font-size:19px;letter-spacing:-.02em;margin-bottom:8px}
+h3{font-size:15.5px;color:var(--ink)}
+.muted{font-size:13.5px;line-height:1.6}
+input,select,textarea{min-height:44px;border-radius:8px;border-color:var(--line2);padding:0 12px;transition:border-color .15s,box-shadow .15s}
+textarea{padding:10px 12px}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px rgba(23,71,230,.15)}
+label{gap:6px}
+.grid{gap:14px 16px}
+.btn{min-height:44px;border-radius:8px;border-color:var(--line2);padding:0 18px;transition:background .15s,border-color .15s,transform .1s}
+.btn:hover{border-color:var(--ink)}
+.btn:active{transform:translateY(1px)}
+.btn.pri{box-shadow:0 1px 2px rgba(23,71,230,.3)}
+.btn.pri:hover{background:#0f36b8;border-color:#0f36b8}
+.btn.sm{min-height:34px;border-radius:7px}
+.sum{gap:14px}
+.sum div{border:1px solid var(--line);border-radius:12px;padding:16px 18px 16px 22px;position:relative;overflow:hidden}
+.sum div::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#c9d3ff}
+.sum div:has(b.good)::before{background:var(--good)}
+.sum div:has(b.bad)::before{background:var(--bad)}
+.sum small{font-size:13px;margin-bottom:4px}
+.sum b{font-size:26px;line-height:1.2}
+.scroll{border:1px solid var(--line);border-radius:12px;background:#fff}
+th{background:#f7f8fb;font-size:12.5px;padding:11px 12px;border-bottom:1px solid var(--line)}
+td{padding:12px;border-bottom:1px solid #eef1f5}
+tbody tr:hover td{background:#fafbff}
+tbody tr:last-child td{border-bottom:0}
+.tag{border-radius:999px;padding:2px 9px}
+h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
+@media(max-width:900px){
+  header{position:sticky;top:0;bottom:auto;width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px 16px 0;overflow:visible}
+  header .brand{padding:0;font-size:17px}
+  header a.out{margin:0 0 0 auto;padding:0}
+  header nav{order:3;flex-direction:row;width:calc(100% + 32px);margin:10px -16px 0;padding:0 12px 10px;overflow-x:auto;scrollbar-width:none;gap:6px}
+  header nav::-webkit-scrollbar{display:none}
+  header nav .navg{display:none}
+  header nav button{width:auto;flex:none;padding:8px 13px;font-size:14px;border-radius:999px;background:#1a1f27}
+  header nav button i{display:none}
+  main{margin:0;padding:20px 16px 60px}
+  #pageTitle{font-size:23px}
+  .card{padding:18px 16px;border-radius:12px}
+  .sum{grid-template-columns:1fr 1fr}
+  .sum b{font-size:21px}
+}
 </style>
 </head>
 <body>
-<header><b>유어팀 관리자</b><nav role="tablist" aria-label="메뉴">
-  <button role="tab" aria-selected="false" data-tab="dash">한눈에</button>
-  <button role="tab" aria-selected="false" data-tab="inbox">문의함</button>
-  <button role="tab" aria-selected="true" data-tab="add">기록 입력</button>
-  <button role="tab" aria-selected="false" data-tab="list">장부</button>
-  <button role="tab" aria-selected="false" data-tab="tax">세금 계산</button>
-  <button role="tab" aria-selected="false" data-tab="quote">즉시 견적</button>
-  <button role="tab" aria-selected="false" data-tab="stats">도구 통계</button>
-  <button role="tab" aria-selected="false" data-tab="subs">구독</button>
-  <button role="tab" aria-selected="false" data-tab="set">설정 · 백업</button>
-</nav><a href="logout">로그아웃</a></header>
+<header><b class="brand">유어팀<span>관리자</span></b><nav role="tablist" aria-label="메뉴">
+  <span class="navg">손님 · 주문</span>
+  <button role="tab" aria-selected="false" data-tab="dash"><i>◎</i>한눈에</button>
+  <button role="tab" aria-selected="false" data-tab="inbox"><i>✉</i>문의함</button>
+  <button role="tab" aria-selected="false" data-tab="quote"><i>₩</i>즉시 견적</button>
+  <span class="navg">3D 도구</span>
+  <button role="tab" aria-selected="false" data-tab="subs"><i>★</i>구독</button>
+  <button role="tab" aria-selected="false" data-tab="stats"><i>▤</i>도구 통계</button>
+  <span class="navg">돈 관리</span>
+  <button role="tab" aria-selected="true" data-tab="add"><i>＋</i>기록 입력</button>
+  <button role="tab" aria-selected="false" data-tab="list"><i>☰</i>장부</button>
+  <button role="tab" aria-selected="false" data-tab="tax"><i>%</i>세금 계산</button>
+  <span class="navg">관리</span>
+  <button role="tab" aria-selected="false" data-tab="set"><i>⚙</i>설정 · 백업</button>
+</nav><a class="out" href="logout">로그아웃</a></header>
 <main>
+<h1 id="pageTitle">한눈에</h1>
 <p class="note" id="where">불러오는 중…</p>
 
 <section data-panel="add">
@@ -571,9 +638,9 @@ async function subs() {
 }
 document.querySelectorAll("[data-tab=subs]").forEach((b) => b.addEventListener("click", subs));
 // ── 탭 ─────────────────────────────────────────────────
-function tab(k) { $$("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === k))); $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== k; }); }
+function tab(k) { const cur = document.querySelector(`[data-tab="${k}"]`); if (cur) { $("#pageTitle").textContent = cur.lastChild.textContent.trim(); cur.scrollIntoView({ block: "nearest", inline: "center" }); try { history.replaceState(null, "", "#" + k); } catch (e) {} } $$("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === k))); $("#where").hidden = !["add", "list", "tax"].includes(k); { const t = $("#pageTitle").textContent, pn = document.querySelector(`[data-panel="${k}"]`), h = pn && pn.querySelector("h2"); if (h && h.textContent.trim() === t) h.classList.add("dup"); } $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== k; }); }
 $$("[data-tab]").forEach((b) => b.addEventListener("click", () => tab(b.dataset.tab)));
-boot().then(() => { tab("dash"); dash(); });
+boot().then(() => { tab("dash"); dash(); const h = location.hash.slice(1); const b = h && h !== "dash" && document.querySelector(`button[data-tab="${h}"]`); if (b) b.click(); }); // 새로고침해도 보던 메뉴 그대로
 })();
 </script>
 </body>
