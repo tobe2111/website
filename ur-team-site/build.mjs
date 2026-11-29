@@ -639,10 +639,13 @@ const BOTS = [
   ["PerplexityBot", "Perplexity"], ["Perplexity-User", "Perplexity 가 사용자 대신 읽을 때"],
   ["ClaudeBot", "Anthropic Claude"], ["Claude-Web", "Anthropic Claude"], ["Claude-SearchBot", "Claude 검색"], ["Claude-User", "Claude 가 사용자 대신 읽을 때"],
   ["Google-Extended", "Gemini · Google AI"], ["Applebot", "Apple 검색 · Siri"], ["Applebot-Extended", "Apple Intelligence"],
+  ["Baiduspider", "바이두 (중국 검색 · 중국 환자 · 수출 마케팅)"],
 ];
+// 관리자 · 견적서 · 주문 조회 · 내부 API 는 검색에 나올 이유가 없고, 수집기가 두드리면 무료 사용량만 쓴다
+const NOREAD = ["/api/", "/admin/", "/q/", "/order/"].map((p) => `Disallow: ${p}\n`).join("");
 function robots() {
   writeFileSync(join(DIST, "robots.txt"), `# 유어팀 ur-team.com — 검색엔진과 AI 검색 서비스 모두 환영합니다.\n# AI 가 읽기 좋은 요약: ${BASE}/llms.txt\n\n` +
-    `User-agent: *\nAllow: /\n\n` + BOTS.map(([b, why]) => `# ${why}\nUser-agent: ${b}\nAllow: /\n`).join("\n") +
+    `User-agent: *\nAllow: /\n${NOREAD}\n` + BOTS.map(([b, why]) => `# ${why}\nUser-agent: ${b}\nAllow: /\n${NOREAD}`).join("\n") +
     `\nSitemap: ${BASE}/sitemap.xml\n`);
 }
 
