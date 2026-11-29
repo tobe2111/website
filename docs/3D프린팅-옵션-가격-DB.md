@@ -44,7 +44,7 @@
 ### 후보 업체 (아직 거래처 아님 · 미검증)
 | 업체 | 알려진 것 | 확인할 것 |
 |---|---|---|
-| PCBWay | FDM·SLA·SLS·MJF·SLM 등. 재질에 PLA, **PETG**, ASA, ABS, PC, TPU, 나일론, 레진. FDM 최대 출력 550×480×480mm(제3자 자료) | FDM 최소 크기, 색상, 실제 단가 (같은 파일로 즉시 견적 비교) |
+| PCBWay (pcbway.com → CNC·3D Printing → 3D printing) | 재질 선택 줄: Resin, Nylon, **PLA**, ABS, **PETG**, TPU, PC, ASA, PEEK, PPS, 금속(알루미늄·스테인리스·티타늄·공구강) (11-29 화면). 레진 종류에 UTR 8360(기본, 흰색), UTR Imagine Black, PWR Dark Black, Somos 계열 등 | ⚠️ 첫 업로드 기본값 **레진 SLA 흰색(UTR 8360)**. 210·1,300개 수량에서 두 부품 모두 **Customized Quote**(자동 금액 없음). 배송지 기본값이 **미국**(DHL $490, 38.17kg로 표시) → 한국으로 바꿔야 함. 제작 7~8 영업일. PLA 블랙 금액·최소 크기는 확인 중 |
 | 국내 출력 대행 (크몽·숨고·CAPA 등) | 관세·국제배송 없음, 빠름 | 업체별 단가·품질·세금계산서 |
 
 ---
