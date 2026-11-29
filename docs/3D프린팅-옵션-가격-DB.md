@@ -80,6 +80,9 @@
 | 11-29 | JLC | UPS Worldwide Express | 56.55kg (레진 원판 210 + 클립 1,300) | $117.58 | 3~5 영업일 |
 | 11-29 | JLC | E-POST | 0.36kg (레진 1개씩) | $6.98 | 8~12 영업일 |
 | 11-29 | Xometry | Fast delivery (DAP) | 70개 소량 | $26.74 (포함) | 발송 예정일 기준 |
+| 11-29 | PCBWay | **DHL** (한국) | 약 38kg (기본값 레진 기준으로 보임) | **$168.62** | 3~5 영업일 |
+| 11-29 | PCBWay | SF Express / FedEx-IP / EMS / FedEx-ICP | 같은 짐 | $181.29 / $222.98 / $299.93 / $440.34 | 3~5 / 4~7 / 12~14 / 4~7 영업일 |
+| 11-29 | PCBWay | Global Standard·ePacket·PostNL | 2kg 넘음 | 이용 불가 | 1.8~2kg 이하만 |
 
 ---
 
