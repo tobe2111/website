@@ -45,6 +45,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sum small{display:block;color:var(--muted);font-size:13px}
 .sum b{display:block;font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .sum b.bad{color:var(--bad)}.sum b.good{color:var(--good)}
+td b.good{color:var(--good)}td b.bad{color:var(--bad)}
 .calc td:first-child{color:var(--ink2)}
 .calc tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 .muted{color:var(--muted);font-size:13px}
@@ -59,6 +60,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   <button role="tab" aria-selected="false" data-tab="tax">세금 계산</button>
   <button role="tab" aria-selected="false" data-tab="quote">즉시 견적</button>
   <button role="tab" aria-selected="false" data-tab="stats">도구 통계</button>
+  <button role="tab" aria-selected="false" data-tab="subs">구독</button>
   <button role="tab" aria-selected="false" data-tab="set">설정 · 백업</button>
 </nav><a href="logout">로그아웃</a></header>
 <main>
@@ -181,6 +183,22 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     <div class="row" style="margin-bottom:12px"><label>달<input type="month" id="sm"></label><button class="btn" type="button" id="sload">불러오기</button></div>
     <div class="sum" id="sSum"></div>
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th>도구 (페이지)</th><th class="n">파일 연 수</th><th class="n">내려받기</th><th class="n">견적 클릭</th><th class="n">문의</th><th class="n">문의 전환율</th></tr></thead><tbody id="srows"></tbody></table></div>
+  </div>
+</section>
+
+<section data-panel="subs" hidden>
+  <div class="card">
+    <h2>3D 도구 구독</h2>
+    <p class="muted">무료 3번을 다 쓴 사람이 월 9,900원 구독을 했는지, 이번 달에 얼마가 들어왔는지 봅니다. 금액은 부가세 포함입니다. 해지한 사람은 그 즉시 이용이 멈춥니다.</p>
+    <div id="subReady" class="muted" style="margin:8px 0 12px"></div>
+    <div class="sum" id="subSum"></div>
+    <h3 style="margin:20px 0 8px">무료 3번 이후 (이번 달)</h3>
+    <p class="muted">4번째에 안내 창이 뜬 수, 그중 구독 대신 '출력 견적 받기'를 누른 수입니다. 실제 견적 문의는 '문의함'에 들어옵니다.</p>
+    <div class="sum" id="subFunnel"></div>
+    <h3 style="margin:20px 0 8px">가입자</h3>
+    <div class="scroll"><table><thead><tr><th>사람</th><th>로그인</th><th>상태</th><th>시작일</th><th>다음 결제일</th><th>카드</th><th class="n">결제 횟수</th><th class="n">무료 사용</th></tr></thead><tbody id="subRows"></tbody></table></div>
+    <h3 style="margin:20px 0 8px">최근 결제</h3>
+    <div class="scroll"><table><thead><tr><th>날짜</th><th>사람</th><th class="n">금액</th><th>결과</th></tr></thead><tbody id="payRows"></tbody></table></div>
   </div>
 </section>
 
@@ -468,6 +486,27 @@ async function stats() {
 }
 $("#sload").addEventListener("click", stats);
 document.querySelectorAll("[data-tab=stats]").forEach((b) => b.addEventListener("click", stats));
+// ── 3D 도구 구독 ─────────────────────────────────────────
+const SUBN = { active: ["이용 중", "good"], past_due: ["결제 재시도 중", "bad"], canceled: ["해지", ""], expired: ["만료", ""], never: ["구독 안 함", ""] };
+async function subs() {
+  const r = await fetch("/api/admin/subs", { credentials: "same-origin" }), j = await r.json().catch(() => ({}));
+  if (!j.kv) { $("#subSum").innerHTML = ""; $("#subReady").textContent = "로그인 · 구독 정보를 담을 저장 공간(KV)이 아직 연결되어 있지 않습니다."; $("#subRows").innerHTML = $("#payRows").innerHTML = ""; return; }
+  const rd = j.ready || {}, ok = (b) => (b ? "켜짐" : "준비 중");
+  $("#subReady").textContent = `구글 로그인 ${ok(rd.google)} · 카카오 로그인 ${ok(rd.kakao)} · 토스 결제 ${ok(rd.billing)} · 매달 결제 작업 ${ok(rd.cron)}`;
+  const c = j.count || {};
+  $("#subSum").innerHTML = `<div><small>이용 중인 구독자</small><b class="good">${won(c.active)}명</b></div><div><small>매달 들어올 금액</small><b>${won(j.mrr)}원</b></div>` +
+    `<div><small>이번 달 결제된 금액</small><b>${won(j.revMonth)}원</b></div><div><small>지금까지 결제된 금액</small><b>${won(j.revTotal)}원</b></div>` +
+    `<div><small>이번 달 새 구독 · 해지</small><b>${won(c.newMonth)} · ${won(c.cancelMonth)}</b></div><div><small>결제 재시도 중</small><b class="${c.past_due ? "bad" : ""}">${won(c.past_due)}명</b></div>` +
+    `<div><small>로그인한 사람 (구글 · 카카오)</small><b>${won(c.accounts)} (${won(c.google)} · ${won(c.kakao)})</b></div><div><small>이번 달 결제 실패</small><b class="${j.failMonth ? "bad" : ""}">${won(j.failMonth)}건</b></div>`;
+  const f = j.funnel || {}, rate = (a, b) => (b ? (a / b * 100).toFixed(1) + "%" : "-");
+  $("#subFunnel").innerHTML = `<div><small>구독 안내 창이 뜬 수</small><b>${won(f.gate)}</b></div><div><small>출력 견적 받기를 누른 수</small><b class="good">${won(f.gprint)}</b></div><div><small>출력 견적으로 넘어간 비율</small><b>${rate(f.gprint, f.gate)}</b></div><div><small>이번 달 새 구독</small><b>${won(c.newMonth)}</b></div>`;
+  $("#subRows").innerHTML = (j.rows || []).map((x) => { const [t, cl] = SUBN[x.status] || [x.status, ""];
+    return `<tr><td>${esc(x.name || "-")}<br><span class="muted">${esc(x.who || "")}</span></td><td>${x.via}<br><span class="muted">${esc(x.joined)}</span></td><td><b class="${cl}">${t}</b>${x.err ? "<br><span class=muted>" + esc(x.err) + "</span>" : ""}${x.canceledAt ? "<br><span class=muted>해지 " + esc(x.canceledAt) + "</span>" : ""}</td><td>${esc(x.started || "-")}</td><td>${x.status === "active" || x.status === "past_due" ? esc(x.next) : "-"}</td><td>${esc(x.card || "-")}</td><td class="n">${won(x.paid)}</td><td class="n">${won(x.uses)}</td></tr>`; }).join("")
+    || '<tr><td colspan="8" class="muted">아직 로그인한 사람이 없습니다.</td></tr>';
+  $("#payRows").innerHTML = (j.pays || []).map((p) => `<tr><td>${esc(p.d)}</td><td>${esc(p.who)}</td><td class="n">${won(p.a)}원</td><td>${p.ok ? '<b class="good">결제됨</b>' : '<b class="bad">실패</b> <span class="muted">' + esc(p.e) + "</span>"}</td></tr>`).join("")
+    || '<tr><td colspan="4" class="muted">아직 결제 기록이 없습니다.</td></tr>';
+}
+document.querySelectorAll("[data-tab=subs]").forEach((b) => b.addEventListener("click", subs));
 // ── 탭 ─────────────────────────────────────────────────
 function tab(k) { $$("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === k))); $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== k; }); }
 $$("[data-tab]").forEach((b) => b.addEventListener("click", () => tab(b.dataset.tab)));

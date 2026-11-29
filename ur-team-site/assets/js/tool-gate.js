@@ -7,16 +7,20 @@
 (() => {
   const d = document, EN = d.documentElement.lang === "en", LS = "ut-tools-uses", FREE = 3;
   const T = EN ? {
-    k: "You have used your 3 free uses", h: "Unlimited 3D tools for ₩9,900 a month",
-    p: "Log in and subscribe to keep using every converter, viewer, checker, calculator and maker without limits.",
-    li: ["All free 3D tools, no limits", "Billed automatically each month on the day you subscribe", "Cancel any time — access stops immediately when you cancel (no partial refund for the current month)"],
     google: "Continue with Google", kakao: "Continue with Kakao", loginOff: "Login coming soon", sub: "Subscribe — ₩9,900/month", subOff: "Subscription coming soon",
+    gk: "3 free uses done", gh: "How would you like to continue?",
+    aT: "Keep using the tools", aP: "₩9,900 a month", aS: "Every 3D tool, no limits",
+    bT: "Have it printed", bP: "Free quote", bS: (n) => n ? `We attach ${n} for you` : "Send your model, we print it",
+    pbtn: "Get a print quote with this file", pbtn0: "Get a print quote",
+    fine: "Cancel any time. Access stops immediately when you cancel (no partial refund).",
     more: "Plan details", close: "Close", left: (n) => n > 0 ? `${n} free use${n > 1 ? "s" : ""} left` : "That was your last free use",
   } : {
-    k: "무료 이용 3번을 모두 쓰셨습니다", h: "월 9,900원으로 모든 3D 도구를 제한 없이",
-    p: "로그인하고 구독하면 변환 · 뷰어 · 검사 · 계산 · 만들기 도구를 횟수 제한 없이 쓰실 수 있습니다.",
-    li: ["모든 무료 3D 도구 무제한 이용", "구독한 날과 같은 날 매달 9,900원 자동결제", "언제든 해지할 수 있고, 해지하면 그 즉시 이용이 멈춥니다(이번 달 남은 기간은 일할 환불되지 않음)"],
     google: "구글로 로그인", kakao: "카카오로 로그인", loginOff: "로그인 준비 중", sub: "월 9,900원 구독하기", subOff: "구독 준비 중",
+    gk: "무료 3번을 다 쓰셨어요", gh: "어떻게 이어 가시겠어요?",
+    aT: "구독하고 계속 쓰기", aP: "월 9,900원", aS: "모든 3D 도구 무제한",
+    bT: "유어팀에 출력 맡기기", bP: "견적 무료", bS: (n) => n ? `${n} 파일을 그대로 첨부해 드려요` : "모델만 보내 주시면 뽑아 드려요",
+    pbtn: "이 파일로 출력 견적 받기", pbtn0: "3D 출력 견적 받기",
+    fine: "언제든 해지할 수 있고, 해지하면 즉시 이용이 멈춥니다(일할 환불 없음).",
     more: "요금 · 해지 안내 보기", close: "닫기", left: (n) => n > 0 ? `무료 이용이 ${n}번 남았습니다` : "마지막 무료 이용이었습니다",
   };
   const PAGE = EN ? "/en/3d-tools/subscription/" : "/3d-tools/subscription/";
@@ -44,19 +48,63 @@
     if (style) return; style = true;
     d.head.appendChild(el("style", { text: ".btn--kakao{background:#fee500;color:#191600;border-color:#fee500}.btn--kakao:hover{background:#f5dc00;color:#191600}" +
       ".tg-note{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;max-width:calc(100% - 32px);padding:10px 16px;background:#0f1216;color:#fff;font-size:14px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.25)}" +
-      ".tg-note a{color:#9db8ff;margin-left:8px}" }));
+      ".tg-note a{color:#9db8ff;margin-left:8px}" +
+      ".tg{width:min(440px,calc(100% - 24px));padding:28px 22px 18px;border-top:0}.tg h2{margin:2px 0 16px;font-size:22px}" +
+      ".tg-k{font-size:14px;font-weight:600;color:var(--muted)}" +
+      ".tg-c{margin-top:10px;padding:16px;border-radius:10px}.tg-c+.tg-c{margin-top:10px}" +
+      ".tg-c__top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.tg-c__top b{font-size:17px;font-weight:700;letter-spacing:-.02em}" +
+      ".tg-c__p{font-size:15px;font-weight:700;white-space:nowrap}.tg-c__s{margin-top:2px;font-size:14px;opacity:.8}" +
+      ".tg-c .tl__pop-btns{margin-top:12px;gap:6px}.tg-c .btn{min-height:44px;flex:1 1 140px}" +
+      ".tg-sub{background:#eef2ff;border:2px solid var(--accent)}.tg-sub .tg-c__p{color:var(--accent)}" +
+      ".tg-sub .btn[disabled]{border-color:#c3cbe0;color:#6b7385;background:#fff;cursor:default}.tg-sub .btn[disabled]:hover{background:#fff;color:#6b7385}" +
+      ".tg-print{background:#0f1216;color:#fff}.tg-print .tg-c__p{color:#9db8ff}" +
+      ".tg-print .btn{background:#fff;color:#0f1216;border-color:#fff;font-weight:700}.tg-print .btn:hover{background:#dfe6ff;color:#0f1216}" +
+      ".tg-fine{margin-top:12px;font-size:12.5px;line-height:1.5;color:var(--muted)}.tg-fine a{color:inherit;text-decoration:underline}" +
+      ".tg::backdrop{background:rgba(10,12,16,.68)}.tg h2:focus{outline:none}" }));
   }
-  async function modal() {
-    css();
-    const m = await me(true);
+  const QUOTE = EN ? "/en/3d-printing/?from=gate#quote" : "/3d-printing/?from=gate#quote"; // '#quote' 바로 앞에 ?from= 을 둬서 도구 쪽 '보던 모델 넘기기'와 겹치지 않게
+  const ping = (ev) => { try { navigator.sendBeacon?.(`/api/t?e=${ev}&p=${encodeURIComponent(location.pathname)}`); } catch (e) {} };
+  function keep(file) { // 고른 파일을 견적 신청서로 넘긴다 (site.js 가 'ut-p3' 의 handoff 를 읽어 첨부 칸에 넣는다)
+    return new Promise((ok) => {
+      if (!file || !window.indexedDB) return ok();
+      try {
+        const r = indexedDB.open("ut-p3", 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("kv");
+        r.onerror = () => ok();
+        r.onsuccess = () => { try {
+          const big = file.size > 5 * 1024 * 1024, t = r.result.transaction("kv", "readwrite");
+          t.objectStore("kv").put({ name: file.name, size: file.size, big, blob: big ? null : file, at: Date.now() }, "handoff");
+          t.oncomplete = ok; t.onerror = ok;
+        } catch (e) { ok(); } };
+      } catch (e) { ok(); }
+    });
+  }
+  function card(cls, title, price, sub, btns) {
+    return el("div", { class: "tg-c " + cls }, [
+      el("div", { class: "tg-c__top" }, [el("b", { text: title }), el("span", { class: "tg-c__p", text: price })]),
+      el("p", { class: "tg-c__s", text: sub }), el("div", { class: "tl__pop-btns" }, btns)]);
+  }
+  function printBox(file) {
+    const a = el("a", { class: "btn", href: QUOTE, "data-gate-print": "", text: file ? T.pbtn : T.pbtn0 });
+    a.addEventListener("click", (e) => {
+      if (e.ctrlKey || e.metaKey) return;
+      e.preventDefault(); ping("gprint");
+      try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.src = pf.src || d.title.split(" | ")[0]; pf.srcPath = location.pathname; if (file && !pf.item) pf.item = file.name; sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (x) {}
+      Promise.race([keep(file), new Promise((r) => setTimeout(r, 3000))]).finally(() => { location.href = a.href; });
+    });
+    return card("tg-print", T.bT, T.bP, T.bS(file && file.name), [a]);
+  }
+  async function modal(opt) {
+    css(); ping("gate");
+    const m = await me(true), file = opt && opt.files && opt.files[0];
     let dlg = d.querySelector("[data-gate]");
     if (dlg) dlg.remove();
-    dlg = el("dialog", { class: "tl__pop", "data-gate": "", "aria-labelledby": "tg-h" }, [
+    dlg = el("dialog", { class: "tl__pop tg", "data-gate": "", "aria-labelledby": "tg-h" }, [
       el("button", { type: "button", class: "tl__pop-x", "data-gate-close": "", "aria-label": T.close, text: "×" }),
-      el("p", { class: "tl__pop-k", text: T.k }), el("h2", { id: "tg-h", text: T.h }), el("p", { text: T.p }),
-      el("ul", {}, T.li.map((t) => el("li", { text: t }))),
-      el("div", { class: "tl__pop-btns" }, actions(m)),
-      el("p", {}, [el("a", { href: PAGE, text: T.more })]),
+      el("p", { class: "tg-k", text: T.gk }), el("h2", { id: "tg-h", tabindex: "-1", autofocus: "", text: T.gh }),
+      card("tg-sub", T.aT, T.aP, T.aS, actions(m)),
+      printBox(file),
+      el("p", { class: "tg-fine" }, [d.createTextNode(T.fine + " "), el("a", { href: PAGE, text: T.more })]),
     ]);
     d.body.appendChild(dlg);
     dlg.querySelector("[data-gate-close]").addEventListener("click", () => dlg.close());
@@ -72,7 +120,7 @@
     b.textContent = T.left(n); b.appendChild(el("a", { href: PAGE, text: T.more }));
     b.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { b.hidden = true; }, 5000);
   }
-  async function use() {
+  async function use(opt) {
     let r = null;
     try {
       const res = await fetch("/api/tools/use", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ local: localN(), p: location.pathname }) });
@@ -82,7 +130,7 @@
       const n = localN();
       r = n >= FREE ? { allowed: false } : (setLocal(n + 1), { allowed: true, remaining: FREE - n - 1 });
     } else if (typeof r.uses === "number") setLocal(r.uses);
-    if (!r.allowed) { modal(); return false; }
+    if (!r.allowed) { modal(opt); return false; }
     if (!r.subscribed && typeof r.remaining === "number") note(r.remaining);
     return true;
   }

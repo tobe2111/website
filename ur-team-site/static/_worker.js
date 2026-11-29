@@ -129,6 +129,7 @@ async function admin(req, env, url) {
     do { const pg = await kv.list({ prefix: "t:" + m + ":", cursor }); for (const k of pg.keys) out[k.name.slice(10)] = (k.metadata && k.metadata.n) || 0; cursor = pg.list_complete ? null : pg.cursor; } while (cursor);
     return J({ kv: true, month: m, stats: out });
   }
+  if (p === "/api/admin/subs") return tgAdminSubs(env); // 3D 도구 구독자 · 매출 [tools-sub]
   if (p === "/api/admin/price") { // 그램당 단가 (무게 계산기에 예상 금액으로 보인다)
     if (!kv) return J({ kv: false });
     if (req.method === "GET") return J({ kv: true, price: (await kv.get("admin:price", "json")) || {} });
@@ -434,7 +435,7 @@ const month = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
 const seen = new Map();
 async function track(req, env, url) {
   const kv = store(env), e = url.searchParams.get("e") || "", path = url.searchParams.get("p") || "";
-  if (req.method !== "POST" || !kv || !["open", "export", "quote", "lead"].includes(e) || !/^\/[\w\/-]{1,90}$/.test(path)) return new Response(null, { status: 204 });
+  if (req.method !== "POST" || !kv || !["open", "export", "quote", "lead", "gate", "gprint"].includes(e) || !/^\/[\w\/-]{1,90}$/.test(path)) return new Response(null, { status: 204 });
   const ip = req.headers.get("cf-connecting-ip") || "0", k = ip + e + path, now = Date.now();
   if (now - (seen.get(k) || 0) < 600e3) return new Response(null, { status: 204 });
   seen.set(k, now); if (seen.size > 5000) seen.clear();
@@ -759,6 +760,40 @@ async function toolGate(req, env, url) {
   } catch (e) {
     return tgJ({ error: "server", message: "잠시 뒤 다시 시도해 주세요." }, 500);
   }
+}
+// 관리자 '구독' 탭: 계정을 모두 읽어 구독 상태 · 이번 달 매출 · 결제 기록을 모은다 (관리자 로그인 뒤에만 불림)
+async function tgAdminSubs(env) {
+  const kv = tgKV(env), cfg = tgCfg(env);
+  const base = { kv: !!kv, ready: { login: cfg.google || cfg.kakao, google: cfg.google, kakao: cfg.kakao, billing: cfg.billing, cron: !!env.CRON_KEY }, price: TG.PRICE };
+  if (!kv) return J(base);
+  const names = []; let cursor;
+  do { const pg = await kv.list({ prefix: "acct:", cursor }); for (const k of pg.keys) names.push(k.name); cursor = pg.list_complete ? null : pg.cursor; } while (cursor && names.length < 3000);
+  const now = Date.now(), mon = tgToday(now).slice(0, 7), rows = [], pays = [];
+  const cnt = { accounts: 0, active: 0, past_due: 0, canceled: 0, expired: 0, never: 0, google: 0, kakao: 0, newMonth: 0, cancelMonth: 0 };
+  let revMonth = 0, revTotal = 0, failMonth = 0;
+  for (let i = 0; i < names.length; i += 20) {
+    const got = await Promise.all(names.slice(i, i + 20).map((n) => kv.get(n, "json").catch(() => null)));
+    for (const a of got) {
+      if (!a || !a.id) continue;
+      cnt.accounts++; cnt[a.id[0] === "g" ? "google" : "kakao"]++;
+      const s = a.sub, st = !s ? "never" : tgSubscribed(a, now) ? s.status : s.status === "canceled" ? "canceled" : "expired";
+      cnt[st]++;
+      if (s && s.started && s.started.slice(0, 7) === mon) cnt.newMonth++;
+      if (s && s.canceledAt && s.canceledAt.slice(0, 7) === mon) cnt.cancelMonth++;
+      for (const p of (s && s.pays) || []) {
+        if (p.ok) { revTotal += p.a || 0; if ((p.d || "").slice(0, 7) === mon) revMonth += p.a || 0; } else if ((p.d || "").slice(0, 7) === mon) failMonth++;
+        pays.push({ d: p.d || "", a: p.a || 0, ok: !!p.ok, e: p.e || "", who: a.email || a.name || a.uid || "" });
+      }
+      rows.push({ who: a.email || "", name: a.name || "", via: a.id[0] === "g" ? "구글" : "카카오", joined: a.created || "", uses: a.uses || 0, status: st,
+        started: (s && s.started) || "", next: (s && s.next) || "", canceledAt: (s && s.canceledAt) || "", card: (s && s.card) || "", paid: ((s && s.pays) || []).filter((p) => p.ok).length, err: (s && s.lastError) || "" });
+    }
+  }
+  const order = { active: 0, past_due: 1, canceled: 2, expired: 3, never: 4 };
+  rows.sort((x, y) => order[x.status] - order[y.status] || String(y.started || y.joined).localeCompare(String(x.started || x.joined)));
+  pays.sort((x, y) => y.d.localeCompare(x.d));
+  const funnel = { gate: 0, gprint: 0 }, tk = store(env); // 안내 창이 뜬 수 · 거기서 출력 견적을 누른 수 (도구 통계와 같은 기록)
+  if (tk) for (const ev of ["gate", "gprint"]) { let c; do { const pg = await tk.list({ prefix: `t:${mon}:${ev}|`, cursor: c }); for (const k of pg.keys) funnel[ev] += (k.metadata && k.metadata.n) || 0; c = pg.list_complete ? null : pg.cursor; } while (c); }
+  return J({ ...base, month: mon, funnel, count: cnt, mrr: (cnt.active + cnt.past_due) * TG.PRICE, revMonth, revTotal, failMonth, rows: rows.slice(0, 500), pays: pays.slice(0, 100), capped: names.length >= 3000 });
 }
 // ── [tools-sub 끝] ═════════════════════════════════════════════════════════════
 
