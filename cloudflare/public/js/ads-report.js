@@ -202,6 +202,12 @@
         });
       });
     }
+    var memo = R.weeklyMemo ? panel('<h2 class="ads-h3">📌 이번 주 우선순위 <span class="ads-tag">AI 마케터</span></h2><div class="ads-summary">' + esc(R.weeklyMemo) + "</div>") : "";
+    var ei = arr(R.extensionIdeas).filter(function (x) { return x && x.adgroup; });
+    var extIdeas = ei.length ? panel('<h2 class="ads-h3">확장소재 문구 초안 <span class="ads-tag">AI 제안</span></h2><p class="ads-muted ads-small">확장소재가 없거나 부족한 광고그룹에 붙일 문구입니다. 광고 문구에 있는 사실로만 썼습니다 — 확인 후 네이버 광고시스템에서 등록해 주세요.</p>' +
+      ei.map(function (x) { return '<div class="ads-copy"><p class="ads-small ads-muted">' + esc(x.adgroup) + "</p>" +
+        (arr(x.promo).length ? "<p>홍보문구: <b>" + arr(x.promo).map(esc).join("</b> · <b>") + "</b></p>" : "") +
+        (arr(x.sublinks).length ? "<p>서브링크 이름: <b>" + arr(x.sublinks).map(esc).join("</b> · <b>") + "</b></p>" : "") + "</div>"; }).join("")) : "";
     var text = R.aiComment || arr(R.summary).join("\n");
     var comment = panel('<h2 class="ads-h3">' + (R.aiComment ? "AI 코멘트" : "분석 요약") + '</h2><div class="ads-summary">' + esc(text) + "</div>" +
       (n(R.saving) > 0 ? '<p class="ads-saving">추천대로 조정하면 같은 기간 기준 약 ' + won(R.saving) + "의 광고비를 아낄 수 있습니다.</p>" : ""));
@@ -242,7 +248,11 @@
     var pk = arr(R.positiveKeywords).filter(function (x) { return x && x.term; });
     var posKw = pk.length ? panel('<h2 class="ads-h3">새 키워드로 등록해 볼 검색어</h2><p class="ads-muted ads-small">손님이 실제로 검색해 들어온 말 중 아직 키워드로 등록하지 않은 것입니다. 키워드로 등록하면 입찰가를 따로 정할 수 있습니다.</p>' +
       '<div class="table-scroll"><table class="ads-table"><thead><tr><th>검색어</th><th>클릭</th><th>광고비</th><th class="ads-l">클릭률</th></tr></thead><tbody>' +
-      pk.map(function (x) { return '<tr><td class="ads-name">' + esc(x.term) + '<span class="ads-sub2">' + esc(x.campaign) + (x.adgroup ? " · " + esc(x.adgroup) : "") + "</span></td><td>" + cnt(x.clk) + "</td><td>" + won(x.cost) + '</td><td class="ads-l">' + (n(x.ctr) * 100).toFixed(2) + "%" + posBtn(x) + "</td></tr>"; }).join("") +
+      pk.map(function (x) {
+        var ai = x.source === "ai";
+        return '<tr><td class="ads-name">' + esc(x.term) + (ai ? ' <span class="ads-tag is-new">AI 제안</span>' : "") + '<span class="ads-sub2">' + esc(x.campaign) + (x.adgroup ? " · " + esc(x.adgroup) : "") + "</span></td><td>" + (ai ? "—" : cnt(x.clk)) + "</td><td>" + (ai ? "—" : won(x.cost)) + '</td><td class="ads-l">' +
+          (ai ? "월 검색 " + cnt(x.monthly) + "회" : (n(x.ctr) * 100).toFixed(2) + "%") + posBtn(x) + "</td></tr>";
+      }).join("") +
       "</tbody></table></div>") : "";
     var at = arr(R.adTests).filter(function (x) { return x && (x.winner || x.loser); });
     var adTests = at.length ? panel('<h2 class="ads-h3">문구 A/B 결과</h2><p class="ads-muted ads-small">같은 광고그룹 안의 광고 문구끼리 클릭률을 견줬습니다. 확실도가 높을수록 우연이 아닐 가능성이 큽니다.</p>' +
@@ -255,7 +265,7 @@
     var lq = arr(R.lowQuality).filter(function (x) { return x && x.name; });
     var lowQ = lq.length ? panel('<h2 class="ads-h3">품질지수가 낮은 키워드</h2><p class="ads-muted ads-small">품질지수(1~7)가 낮으면 같은 순위에 더 비싼 값을 냅니다. 고치는 방법: <b>키워드를 광고 제목에 넣기</b> · <b>그 키워드와 맞는 랜딩페이지로 보내기</b> · 관련 없는 키워드는 다른 광고그룹으로 나누기.</p>' +
       '<div class="table-scroll"><table class="ads-table"><thead><tr><th>키워드</th><th>품질지수</th><th>광고비</th><th class="ads-l">클릭</th></tr></thead><tbody>' +
-      lq.map(function (x) { return '<tr><td class="ads-name">' + esc(x.name) + '<span class="ads-sub2">' + esc(x.campaign) + (x.adgroup ? " · " + esc(x.adgroup) : "") + "</span>" + (x.fix ? '<span class="ads-sub2">→ ' + esc(x.fix) + "</span>" : "") + '</td><td><span class="ads-v v-stop">' + esc(x.qi) + " / 7</span></td><td>" + won(x.cost) + '</td><td class="ads-l">' + cnt(x.clk) + "</td></tr>"; }).join("") +
+      lq.map(function (x) { return '<tr><td class="ads-name">' + esc(x.name) + '<span class="ads-sub2">' + esc(x.campaign) + (x.adgroup ? " · " + esc(x.adgroup) : "") + "</span>" + (x.fix ? '<span class="ads-sub2">→ ' + esc(x.fix) + "</span>" : "") + (x.landingAdvice ? '<span class="ads-sub2">AI 페이지 점검: ' + esc(x.landingAdvice) + "</span>" : "") + '</td><td><span class="ads-v v-stop">' + esc(x.qi) + " / 7</span></td><td>" + won(x.cost) + '</td><td class="ads-l">' + cnt(x.clk) + "</td></tr>"; }).join("") +
       "</tbody></table></div>") : "";
     var bl2 = arr(R.budgetLimited).filter(function (x) { return x && (x.title || x.campaign); });
     var budget = bl2.length ? panel('<h2 class="ads-h3">하루 예산이 일찍 떨어지는 캠페인</h2><div class="ads-cards">' + bl2.map(function (x) {
@@ -290,7 +300,7 @@
       '<p class="ads-muted ads-small">올릴 키워드 ' + cnt(weekPlan.filter(function (i) { return i.verdict === "증액"; }).length) + "개 · 낮출 키워드 " +
       cnt(weekPlan.filter(function (i) { return i.verdict === "감액"; }).length) + "개. 한 번에 ±30% 안에서만, 같은 항목은 7일에 한 번, 네이버의 지금 값을 확인한 뒤 바꿉니다. " +
       "광고비 큰 순서로 한 번에 15개까지 — 남으면 다시 누르면 이어서 합니다. 끄기 · 키워드 등록 · 예산은 아래에서 하나씩 확인해 주세요.</p>") : "";
-    return head + effNote + track + weekly + insights + kpis + proof + store + comment + expLine + btLine + charts + breakdown + budget + campTable + actions + shopping + lowQ + neg + posKw + adTests + adCopy + sug +
+    return head + effNote + track + weekly + memo + insights + kpis + proof + store + comment + expLine + btLine + charts + breakdown + budget + campTable + actions + shopping + lowQ + extIdeas + neg + posKw + adTests + adCopy + sug +
       '<p class="ads-muted ads-small ads-center">광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.' + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
   }
 
@@ -465,7 +475,8 @@
   // ===================== 조립 =====================
   var alerts = R ? arr(R.alerts).filter(function (a) { return a && typeof a === "object"; }) : [];
   var alertBox = alerts.length ? '<div class="ads-alerts">' + alerts.map(function (a) {
-    return '<div class="ads-alert ' + (a.level === "높음" ? "is-high" : "is-warn") + '" role="alert"><b>⚠️ ' + esc(a.title) + "</b>" + (a.detail ? "<p>" + esc(a.detail) + "</p>" : "") + "</div>";
+    return '<div class="ads-alert ' + (a.level === "높음" ? "is-high" : "is-warn") + '" role="alert"><b>⚠️ ' + esc(a.title) + "</b>" + (a.detail ? "<p>" + esc(a.detail) + "</p>" : "") +
+      (a.aiNote ? '<p class="ads-small"><b>AI 추리</b> ' + esc(a.aiNote) + "</p>" : "") + "</div>";
   }).join("") + "</div>" : "";
   var panes = [];
   if ((R ? 1 : 0) + (C ? 1 : 0) + CHN.length > 1) panes.push(["sum", "합계", sumPane]);
