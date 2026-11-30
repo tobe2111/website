@@ -183,3 +183,49 @@ test("자동 운영: 꺼져 있으면 안 함 · 이상 신호 날은 쉼 · 입
   assert.notEqual(live, 1000);
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
+
+test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 키워드 시험 등록 · 3주 지나 안 되면 스스로 끔 · 흑자일 때만 예산", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  const day = 86400000;
+  await A.syncClients(env.DB, [{ id: "5004", name: "plus" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1 WHERE customer_id='5004'");
+  const store = { "nad-base": { nccAdId: "nad-base", nccAdgroupId: "grp-b", type: "TEXT_45", ad: { headline: "옛 제목", description: "옛 설명", pc: { final: "https://x" } }, userLock: false },
+                  "cmp-1": { nccCampaignId: "cmp-1", dailyBudget: 10000 } };
+  const mock = naverMock(store);
+  const o = { fetchImpl: mock.fn };
+  const rep = { generatedAt: new Date().toISOString(), totals: { profit: 50000 }, settings: { step: 0.2 }, alerts: [],
+    period: { since: new Date(Date.now() - 10 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 },
+    items: [], campaigns: [{ id: "cmp-1", name: "잘됨", verdict: "증액", cost: 1, clk: 1 }],
+    adCopy: [{ adId: "nad-base", adgroupId: "grp-b", campaign: "c", adgroup: "g", headline: "옛 제목", description: "옛 설명", suggestions: [{ headline: "새 제목", description: "새 설명" }] }],
+    positiveKeywords: [{ term: "원목침대 퀸", adgroupId: "grp-b", campaign: "c", cost: 0, clk: 9 }],
+    budgetLimited: [{ campaignId: "cmp-1", campaign: "잘됨", verdict: "증액", spent: 10000 }] };
+  await A.saveReport(env.DB, "5004", rep, JSON.stringify(rep));
+  let c = await A.getClient(env.DB, "5004");
+  assert.match((await A.autopilotRun(envKeys, env.DB, c, "copy", o, "2026-11-30")).skipped, /확장 운영/);   // 확장은 따로 켜야
+  await D.run(env.DB, "UPDATE ads_clients SET autopilot_plus=1 WHERE customer_id='5004'");
+  c = await A.getClient(env.DB, "5004");
+  assert.match((await A.autopilotRun(envKeys, env.DB, c, "copy", o, "2026-12-01")).skipped, /월요일/);
+  const cp = await A.autopilotRun(envKeys, env.DB, c, "copy", o, "2026-11-30");
+  assert.equal(cp.done.length, 1, JSON.stringify(cp));
+  const post = mock.calls.find((x) => x.m === "POST" && x.path === "/ncc/ads");
+  assert.equal(post.body.nccAdgroupId, "grp-b");
+  assert.equal(post.body.ad.headline, "새 제목");
+  assert.equal(post.body.ad.pc.final, "https://x");                     // 기존 광고의 연결 주소를 그대로
+  const ex = await A.autopilotRun(envKeys, env.DB, c, "expand", o);
+  assert.equal(ex.done.length, 1);
+  // 시험 등록한 키워드를 22일 전으로 돌리고, 지금 리포트에서 '끄기 검토'면 스스로 끔
+  const trial = (await A.listActions(env.DB, "5004")).find((a) => a.op === "add_keyword");
+  const objId = JSON.parse(trial.apply_json).objId;
+  store[objId] = { nccKeywordId: objId, userLock: false };
+  await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE id=?", new Date(Date.now() - 22 * day).toISOString(), trial.id);
+  const rep2 = { ...rep, positiveKeywords: [], items: [{ id: objId, name: "원목침대 퀸", verdict: "중단 검토", cost: 5000, clk: 40 }] };
+  await A.saveReport(env.DB, "5004", rep2, JSON.stringify(rep2));
+  const off = await A.autopilotRun(envKeys, env.DB, c, "expand", o);
+  assert.equal(off.done.filter((d) => d.op === "trial_off").length, 1, JSON.stringify(off));
+  assert.ok(store[objId].userLock);
+  // 예산: 적자면 안 올림
+  const loss = { ...rep, totals: { profit: -1 } };
+  await A.saveReport(env.DB, "5004", loss, JSON.stringify(loss));
+  assert.match((await A.autopilotRun(envKeys, env.DB, c, "budget", o, "2026-11-30")).skipped, /흑자/);
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});

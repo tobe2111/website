@@ -227,8 +227,9 @@
       ac.map(function (a) {
         return '<div class="ads-copy"><p class="ads-small ads-muted">' + esc(a.campaign) + " · " + esc(a.adgroup) + " · 클릭률 " + (n(a.ctr) * 100).toFixed(2) + "% (그룹 평균 " + (n(a.groupCtr) * 100).toFixed(2) + "%)</p>" +
           '<div class="ads-copy-now"><span class="ads-tag">지금</span><b>' + esc(a.headline) + "</b><span>" + esc(a.description) + "</span></div>" +
-          arr(a.suggestions).map(function (g) {
-            return '<div class="ads-copy-new"><span class="ads-tag is-new">제안</span><b>' + esc(g.headline) + "</b><span>" + esc(g.description) + '</span><button type="button" class="ads-mark" data-copy-text="' + esc((g.headline || "") + "\n" + (g.description || "")) + '">복사</button></div>';
+          arr(a.suggestions).map(function (g, gi) {
+            return '<div class="ads-copy-new"><span class="ads-tag is-new">제안</span><b>' + esc(g.headline) + "</b><span>" + esc(g.description) + '</span><button type="button" class="ads-mark" data-copy-text="' + esc((g.headline || "") + "\n" + (g.description || "")) + '">복사</button>' +
+              (APPLY && a.adId ? opBtn("add_ad", "copy:" + a.adId + "|" + gi, "새 문구로 추가") : "") + "</div>";
           }).join("") + "</div>";
       }).join("")) : "";
     var nk = arr(R.negativeKeywords).filter(function (x) { return x && x.term; });
