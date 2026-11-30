@@ -241,6 +241,17 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
   assert.equal(post.body.nccAdgroupId, "grp-b");
   assert.equal(post.body.ad.headline, "새 제목");
   assert.equal(post.body.ad.pc.final, "https://x");                     // 기존 광고의 연결 주소를 그대로
+  // 다음 주(7일 잠금이 풀려도): 같은 그룹에 넣은 새 문구가 아직 겨루는 중이면 또 넣지 않음
+  await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE customer_id='5004' AND op='add_ad'", new Date(Date.now() - 8 * day).toISOString());
+  const cp2 = await A.autopilotRun(envKeys, env.DB, c, "copy", o, "2026-12-07");
+  assert.equal(cp2.done.length, 0, JSON.stringify(cp2));
+  assert.match(JSON.stringify(cp2.skipped), /겨루는 중/);
+  // 4주가 지나도 그룹 문구가 이미 많으면 넣지 않음
+  await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE customer_id='5004' AND op='add_ad'", new Date(Date.now() - 30 * day).toISOString());
+  const crowded = { ...rep, adCopy: rep.adCopy.map((x) => ({ ...x, groupAds: 4 })) };
+  await A.saveReport(env.DB, "5004", crowded, JSON.stringify(crowded));
+  assert.equal((await A.autopilotRun(envKeys, env.DB, c, "copy", o, "2026-12-28")).done.length, 0);
+  await A.saveReport(env.DB, "5004", rep, JSON.stringify(rep));
   const ex = await A.autopilotRun(envKeys, env.DB, c, "expand", o);
   assert.equal(ex.done.length, 1);
   // 시험 등록한 키워드를 22일 전으로 돌리고, 지금 리포트에서 '끄기 검토'면 스스로 끔

@@ -783,6 +783,7 @@ const REPORT_MAX_AGE_DAYS = 3;
 //   budget    월요일 돈을 버는데(증액) 하루 예산이 일찍 떨어지고 최근 7일도 늘 모자란 캠페인 예산 올림 (계정이 흑자일 때만, 2개)
 export const AUTOPILOT_TASKS = ["undo", "bids", "abtest", "negatives", "copy", "expand", "budget"];
 const PLUS_TASKS = ["copy", "expand", "budget"];
+const COPY_TEST_DAYS = 28, MAX_GROUP_ADS = 4;   // 새 문구는 그룹마다 4주에 하나 · 문구 4개까지
 const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budget: 2, stop: 10 };
 // '중단 검토'(어떤 입찰가로도 이익이 안 나는) 키워드를 자동 운영이 그대로 두면, 시뮬레이션(못 본 30개 계정 × 2개 시장)에서
 // 이익이 끄는 경우의 38% · −1% 로 떨어졌다. 입찰가만 낮추는 것보다도 끄는 쪽이 4~12% 더 벌었다.
@@ -866,8 +867,20 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
       await run(`neg:${n.adgroupId}|${n.term}`, "negative", n.term);
   } else if (task === "copy") {
     if (!isMonday(today)) return { ok: true, skipped: "새 문구는 월요일에만", done: [] };
-    for (const ac of (Array.isArray(report.adCopy) ? report.adCopy : []).filter((x) => x && x.adId && Array.isArray(x.suggestions) && x.suggestions.length).slice(0, AUTO_LIMIT.copy))
+    // 같은 광고그룹에 새 문구를 매주 쌓지 않는다: 앞서 넣은 문구가 겨루는 중(4주)이거나 문구가 이미 많으면(노출이 잘게 쪼개져
+    // A/B 가 끝나지 않음) 건너뜀. 예전엔 7일 잠금만 있어, 약한 문구가 남아 있으면 그 그룹에 매주 하나씩 늘어났다.
+    const recent = await D.all(db, `SELECT apply_json FROM ads_actions WHERE customer_id=? AND op='add_ad' AND applied=1 AND undone_at='' AND done_at > ?`,
+      client.customer_id, new Date(Date.now() - COPY_TEST_DAYS * DAY).toISOString());
+    const testing = new Set(recent.map((r) => { try { return String((JSON.parse(r.apply_json || "{}") || {}).adgroupId || ""); } catch { return ""; } }).filter(Boolean));
+    const cands = (Array.isArray(report.adCopy) ? report.adCopy : []).filter((x) => x && x.adId && Array.isArray(x.suggestions) && x.suggestions.length);
+    for (const ac of cands) {
+      if (done.length >= AUTO_LIMIT.copy) break;
+      const gid = String(ac.adgroupId || "");
+      if (gid && testing.has(gid)) { skipped.push({ name: ac.headline || ac.adId, reason: "앞서 넣은 새 문구가 아직 겨루는 중" }); continue; }
+      if (Number(ac.groupAds) >= MAX_GROUP_ADS) { skipped.push({ name: ac.headline || ac.adId, reason: `이 광고그룹 문구가 이미 ${MAX_GROUP_ADS}개 이상` }); continue; }
       await run(`copy:${ac.adId}|0`, "add_ad", ac.suggestions[0].headline || "");
+      if (gid) testing.add(gid);
+    }
   } else if (task === "expand") {
     // 1) 자동 운영이 시험 등록한 키워드 중 3주 지나 '끄기 검토'인 것은 스스로 끔 (등록을 되돌림 = 끄기)
     const trials = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at < ?`,
