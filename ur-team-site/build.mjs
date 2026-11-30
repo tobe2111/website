@@ -167,7 +167,9 @@ const BLOG_NAME = { ko: "유어팀 블로그", en: "UrTeam Insights" };
 
 // ── 구조화 데이터 (JSON-LD) ───────────────────────────────
 // 검색엔진 · AI 가 "누가 · 무엇을 · 어디서" 를 기계로 읽게 한다. 회사 정보는 site.json 의 org 에서 온다.
-const SERVICE = /^\/(distribution|export|marketing|3d-printing)\/([\w-]+\/)?$/;
+const SERVICE = /^\/(distribution|export|marketing|3d-printing|homepage)\/([\w-]+\/)?$/;
+// 회사의 큰 사업 분야 (회사 정보의 '서비스 목록'과 llms.txt 의 '사업 분야'에 쓴다). 그 언어에 있는 페이지만 나온다
+const LINES = ["/distribution/", "/marketing/", "/3d-printing/", "/homepage/", "/3d-tools/"];
 const AREA = {
   "/distribution/": { ko: ["대한민국", "미국", "인도", "중국", "동남아시아", "중동", "일본", "유럽"], en: ["South Korea", "United States", "India", "China", "Southeast Asia", "Middle East", "Japan", "Europe"] },
   "/marketing/global-patients/": { ko: ["대한민국", "중국"], en: ["South Korea", "China"] },
@@ -198,9 +200,31 @@ function organization(lang) {
       "@type": "ContactPoint", contactType: "customer service", telephone: intlPhone(site.phone), email: site.email,
       url: BASE + LANGS[lang].prefix + "/contact/", areaServed: "KR", availableLanguage: ["Korean", "English"],
     }],
-    knowsAbout: [...META[lang]].filter(([p]) => SERVICE.test(p)).map(([, m]) => shortName(m, lang)),
-    sameAs: [site.urdeal, site.kakao, ...(o.sameAs || [])].filter(Boolean),
+    // 대표자: 첫 화면 '대표 인사'와 꼬리말에 실제로 나오는 사람
+    founder: o.ceo && { "@type": "Person", "@id": BASE + "/#ceo", name: lang === "en" ? o.ceoEn || o.ceo : o.ceo,
+      ...(lang === "en" ? { alternateName: o.ceo } : o.ceoEn ? { alternateName: o.ceoEn } : {}), jobTitle: lang === "en" ? "CEO" : "대표" },
+    areaServed: { "@type": "Country", name: lang === "en" ? "South Korea" : "대한민국" },
+    knowsAbout: [...META[lang]].filter(([p]) => SERVICE.test(p) || p === "/3d-tools/").map(([, m]) => shortName(m, lang)),
+    // 사업 분야 → 각 페이지의 서비스 정보(@id)로 잇는다
+    hasOfferCatalog: {
+      "@type": "OfferCatalog", name: lang === "en" ? "UrTeam services" : "유어팀 사업 분야",
+      itemListElement: LINES.filter((p) => META[lang].has(p)).map((p) => ({
+        "@type": "Offer", itemOffered: p === "/3d-tools/"
+          ? { "@type": "WebApplication", "@id": BASE + LANGS[lang].prefix + p + "#app", name: shortName(META[lang].get(p), lang), url: BASE + LANGS[lang].prefix + p }
+          : { "@type": "Service", "@id": BASE + LANGS[lang].prefix + p + "#service", name: shortName(META[lang].get(p), lang), url: BASE + LANGS[lang].prefix + p },
+      })),
+    },
+    // 같은 회사의 다른 공식 창구만 적는다 (카카오톡 채널 + site.json 의 org.sameAs). 패밀리 사이트(유어딜)는 다른 서비스라 넣지 않는다
+    sameAs: [site.kakao && site.kakao.replace(/\/chat\/?$/, ""), ...(o.sameAs || [])].filter(Boolean),
   };
+}
+
+// 자주 묻는 질문 (구조화 데이터 · llms.txt 가 함께 쓴다)
+function faqOf(body) {
+  const secs = [...body.matchAll(/<section[^>]*id="faq[\w-]*"[\s\S]*?<\/section>/g)].map((m) => m[0]).join("");
+  const text = (h) => h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+  return [...secs.matchAll(/<summary>(?:<span[^>]*>[^<]*<\/span>)?([\s\S]*?)<\/summary>\s*<div class="acc__body">([\s\S]*?)<\/div>/g)]
+    .map(([, q, a]) => ({ q: text(q), a: text(a) })).filter((x) => x.q && x.a);
 }
 
 function jsonld(ctx) {
@@ -258,6 +282,26 @@ function jsonld(ctx) {
         "@type": "Offer", name: lang === "en" ? en : ko, priceCurrency: "KRW", priceSpecification: { "@type": "PriceSpecification", minPrice: price, priceCurrency: "KRW" }, url: canonical + "#price" }));
       svc.isRelatedTo = { "@type": "WebApplication", name: lang === "en" ? "3D file converter" : "3D 파일 변환기", url: BASE + "/3d-converter/" };
     }
+    // 홈페이지 제작: 가격표(#price)의 요금제 카드에서 이름 · 초기 제작비 · 월 이용료를 그대로 읽는다 (부가세 포함이라고 페이지에 적혀 있음).
+    // 페이지 가격이 바뀌면 여기도 따라 바뀌고, 카드 모양이 달라져 못 읽으면 가격을 내보내지 않는다
+    if (path === "/homepage/") {
+      svc.serviceType = lang === "en" ? "Website design and hosting" : "홈페이지 제작 · 운영";
+      const price = body.match(/<section[^>]*id="price"[\s\S]*?<\/section>/)?.[0] || "";
+      const num = (s) => +String(s).replace(/[^\d]/g, "");
+      const offers = [...price.matchAll(/<article class="hp-plan">([\s\S]*?)<\/article>/g)].map(([, a]) => {
+        const name = plain(a.match(/<span class="k">([\s\S]*?)<\/span>/)?.[1] || "");
+        const [setup, monthly] = [...a.matchAll(/<dd><b>([\d,]+)<\/b>/g)].map((m) => num(m[1]));
+        return name && setup && monthly && {
+          "@type": "Offer", name, url: canonical + "#price", priceCurrency: "KRW",
+          priceSpecification: [
+            { "@type": "UnitPriceSpecification", name: lang === "en" ? "Setup fee" : "초기 제작비", price: setup, priceCurrency: "KRW", valueAddedTaxIncluded: true },
+            { "@type": "UnitPriceSpecification", name: lang === "en" ? "Monthly fee" : "월 이용료", price: monthly, priceCurrency: "KRW", valueAddedTaxIncluded: true,
+              billingDuration: "P1M", unitCode: "MON", referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "MON" } },
+          ],
+        };
+      }).filter(Boolean);
+      if (offers.length && /부가세 포함/.test(price)) svc.offers = offers;
+    }
     graph.push(svc);
     page.mainEntity = { "@id": svc["@id"] };
   }
@@ -310,13 +354,8 @@ function jsonld(ctx) {
   }
   // 자주 묻는 질문(<section id="faq"> 안의 <details>)은 검색엔진이 질문 · 답으로 읽게 한다
   // 한 페이지에 질문 구역이 여럿이면(id="faq", id="faq-export") 모두 모은다
-  const faqSecs = [...body.matchAll(/<section[^>]*id="faq[\w-]*"[\s\S]*?<\/section>/g)];
-  if (faqSecs.length) {
-    const text = (h) => h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-    const qa = [...faqSecs.map((m) => m[0]).join("").matchAll(/<summary>(?:<span[^>]*>[^<]*<\/span>)?([\s\S]*?)<\/summary>\s*<div class="acc__body">([\s\S]*?)<\/div>/g)]
-      .map(([, q, a]) => ({ "@type": "Question", name: text(q), acceptedAnswer: { "@type": "Answer", text: text(a) } }));
-    if (qa.length) graph.push({ "@type": "FAQPage", "@id": canonical + "#faq", inLanguage: lang, mainEntity: qa });
-  }
+  const qa = faqOf(body).map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } }));
+  if (qa.length) graph.push({ "@type": "FAQPage", "@id": canonical + "#faq", inLanguage: lang, mainEntity: qa });
   // 빈 값은 빼고, </script> 가 글 속에 있어도 깨지지 않게 '<' 를 바꿔 쓴다
   const clean = JSON.stringify({ "@context": "https://schema.org", "@graph": graph }, (k, v) =>
     v === undefined || v === "" || (Array.isArray(v) && !v.length) ? undefined : v);
@@ -353,6 +392,44 @@ function shotSize(html) {
     if (!w || !h || /\sstyle=/.test(rest)) return m;
     const cap = /pblock__media/.test(cls) ? Math.min(w, Math.round(540 * w / h)) : w; // 칸 안 사진은 높이 540px 까지
     return `${head} style="max-width:min(100%,${cap}px)"${rest}`;
+  });
+}
+
+// 사진 파일의 가로 · 세로 크기 (JPEG · PNG · WebP · GIF 머리만 읽는다 — 외부 도구 없이)
+const SIZES = new Map();
+function imgSize(url) {
+  if (SIZES.has(url)) return SIZES.get(url);
+  let r = null;
+  try {
+    const b = readFileSync(join(ROOT, decodeURIComponent(url)));
+    if (b[0] === 0x89 && b.toString("ascii", 1, 4) === "PNG") r = [b.readUInt32BE(16), b.readUInt32BE(20)];
+    else if (b.toString("ascii", 0, 3) === "GIF") r = [b.readUInt16LE(6), b.readUInt16LE(8)];
+    else if (b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP") {
+      const kind = b.toString("ascii", 12, 16);
+      if (kind === "VP8X") r = [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+      else if (kind === "VP8 ") r = [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+      else if (kind === "VP8L") { const n = b.readUInt32LE(21); r = [1 + (n & 0x3fff), 1 + ((n >> 14) & 0x3fff)]; }
+    } else if (b[0] === 0xff && b[1] === 0xd8) {
+      for (let i = 2; i < b.length - 9;) {
+        if (b[i] !== 0xff) { i++; continue; }
+        const m = b[i + 1], len = b.readUInt16BE(i + 2);
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) { r = [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; break; }
+        i += 2 + len;
+      }
+    }
+  } catch { /* 없는 파일은 크기를 달지 않는다 */ }
+  if (r && !(r[0] > 0 && r[1] > 0)) r = null;
+  SIZES.set(url, r);
+  return r;
+}
+// 가로 · 세로가 안 적힌 사진에 실제 크기를 단다 — 사진이 뜨기 전에 자리를 잡아 화면이 덜컹이지 않게
+// (사이트 CSS 가 img{height:auto} 라서 보이는 크기는 그대로이고, 비율만 브라우저에 미리 알린다)
+function sized(html) {
+  return html.replace(/<img\b([^>]*)>/g, (m, a) => {
+    if (/\swidth=/.test(a) || /\sheight=/.test(a)) return m;
+    const src = a.match(/\ssrc="(\/assets\/[^"?#]+)/)?.[1];
+    const wh = src && imgSize(src);
+    return wh ? `<img${a.replace(/\s*\/$/, "")} width="${wh[0]}" height="${wh[1]}">` : m;
   });
 }
 
@@ -403,8 +480,11 @@ function renderRaw(raw, file, route, lang, post) {
   // 공유 그림: tools/og.mjs 가 만들어 둔 것(로고 + 페이지 이름)이 있으면 그것을 쓴다
   const ogSlug = url.replace(/^\/|\/$/g, "").replace(/\//g, "-") || "home";
   const image = BASE + (existsSync(join(ROOT, "assets", "img", "og", ogSlug + ".jpg")) ? `/assets/img/og/${ogSlug}.jpg` : (meta.image || site.ogImage));
+  const ogSize = image.startsWith(BASE + "/assets/") ? imgSize(image.slice(BASE.length)) : null;
   const canonical = BASE + url;
-  const modified = post ? (post.updated || post.date) : lastmod(file);
+  // 블로그 목록은 새 글이 올라온 날 바뀐 것으로 친다 (목록 파일 자체는 그대로여도 내용이 바뀌므로)
+  const newest = path === "/blog/" ? posts(lang).map((p) => p.updated || p.date).sort().pop() : "";
+  const modified = post ? (post.updated || post.date) : [lastmod(file), newest].filter(Boolean).sort().pop();
   // 다른 언어 판 (검색엔진용)
   const langsHere = Object.keys(LANGS).filter((l) => PATHS[l].has(path));
   const alternates = langsHere
@@ -416,6 +496,7 @@ function renderRaw(raw, file, route, lang, post) {
     meta.noindex ? `<meta name="robots" content="noindex, follow">` : `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">`,
     verifyTags(),
     ...langsHere.filter((l) => l !== lang).map((l) => `<meta property="og:locale:alternate" content="${LANGS[l].locale}">`),
+    ogSize ? `<meta property="og:image:width" content="${ogSize[0]}">\n<meta property="og:image:height" content="${ogSize[1]}">` : "",
     `<meta property="og:image:alt" content="${esc(meta.title || t.fullTitle)}">`,
     `<meta name="twitter:title" content="${esc(title)}">`,
     `<meta name="twitter:description" content="${esc(desc)}">`,
@@ -451,7 +532,7 @@ function renderRaw(raw, file, route, lang, post) {
   const html = fill(partial(lang, "head")) + fill(header) + `<main id="main">\n${main}\n</main>\n` + fill(partial(lang, "footer"));
   const dest = join(DIST, out);
   mkdirSync(dirname(dest), { recursive: true });
-  writeFileSync(dest, versioned(responsive(shotSize(html))));
+  writeFileSync(dest, versioned(responsive(shotSize(sized(html)))));
   if (!meta.noindex) PAGES.push({ lang, path, url, canonical, meta: { ...meta, description: desc }, title, modified, post, main });
   return url;
 }
@@ -496,14 +577,16 @@ function topicSection([topic, pickFn], lang) {
       </a>`).join("") + `\n    </div></div></section>\n\n`;
 }
 
+const BLOG_ORDER = ["네이버 광고", "구글 · 인스타그램 광고", "당근 · 지역 마케팅", "블로그 · 콘텐츠", "마케팅 전략 · 성과", "병원 마케팅", "국내 유통", "해외 수출", "3D프린팅"];
+const blogRank = (c) => { const i = BLOG_ORDER.indexOf(c); return i < 0 ? BLOG_ORDER.length : i; };
+
 function blogList(lang) {
   const t = T(lang);
   const list = posts(lang);
   if (!list.length) return `<p class="empty">${t.blogEmpty}</p>`;
   // 분류 버튼: 글이 많아져도 원하는 주제만 골라 보게
   // 버튼 순서는 여기 적힌 대로(광고 → 지역 → 콘텐츠 → 전략 → 병원 → 유통 → 수출). 목록에 없는 분류는 뒤에 붙는다
-  const ORDER = ["네이버 광고", "구글 · 인스타그램 광고", "당근 · 지역 마케팅", "블로그 · 콘텐츠", "마케팅 전략 · 성과", "병원 마케팅", "국내 유통", "해외 수출", "3D프린팅"];
-  const rank = (c) => { const i = ORDER.indexOf(c); return i < 0 ? ORDER.length : i; };
+  const rank = blogRank;
   const cats = [...list.reduce((m, p) => m.set(p.category || t.blogDefaultCategory, (m.get(p.category || t.blogDefaultCategory) || 0) + 1), new Map())].sort((a, b) => rank(a[0]) - rank(b[0]));
   const bar = cats.length > 1 ? `<div class="pfilter" role="group" aria-label="${lang === "en" ? "Filter by topic" : "주제별로 보기"}"><button type="button" aria-pressed="true" data-f="all">${lang === "en" ? "All" : "전체"} <span>${list.length}</span></button>` +
     cats.map(([c, n]) => `<button type="button" aria-pressed="false" data-f="${esc(c)}">${esc(c)} <span>${n}</span></button>`).join("") + `</div>\n    ` : "";
@@ -641,10 +724,13 @@ function sitemap() {
       ? langs.map((l) => `\n    <xhtml:link rel="alternate" hreflang="${LANGS[l].hreflang}" href="${BASE}${LANGS[l].prefix}${p.path}"/>`).join("") +
         (PATHS.ko.has(p.path) ? `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${BASE}${p.path}"/>` : "")
       : "";
-    return `  <url>\n    <loc>${xml(p.canonical)}</loc>\n    <lastmod>${p.post ? p.post.updated || p.post.date : p.modified}</lastmod>${alts}\n  </url>`;
+    // 글의 대표 사진은 이미지 검색에도 나오게 사진 주소를 함께 알린다 (실제로 글 맨 위에 보이는 사진만)
+    const cover = p.post?.cover && /^\/assets\//.test(p.post.cover) && existsSync(join(ROOT, p.post.cover)) ? BASE + p.post.cover : "";
+    const img = cover ? `\n    <image:image>\n      <image:loc>${xml(cover)}</image:loc>\n    </image:image>` : "";
+    return `  <url>\n    <loc>${xml(p.canonical)}</loc>\n    <lastmod>${p.post ? p.post.updated || p.post.date : p.modified}</lastmod>${alts}${img}\n  </url>`;
   });
   writeFileSync(join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${rows.join("\n")}\n</urlset>\n`);
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${rows.join("\n")}\n</urlset>\n`);
 }
 
 // ── robots.txt: 모두 허용. AI 검색 · 답변 서비스의 수집기도 이름을 불러 허용한다 ─────
@@ -706,59 +792,98 @@ function homeFacts(lang) {
 const L = {
   ko: {
     about: "회사 정보", facts: "숫자로 본 유어팀 (홈페이지에 적힌 실적)", clients: "함께한 기관과 브랜드", services: "사업 분야",
-    marketing: "마케팅 상품", blog: "블로그 글", etc: "그 밖의 페이지", contact: "문의",
+    marketing: "마케팅 상품", blog: "블로그 (주제별 최신 글)", blogAll: "블로그 글 전체", etc: "그 밖의 페이지", contact: "문의",
     legal: "상호", ceo: "대표자", biz: "사업자등록번호", hq: "본사", logi: "인천 물류센터", tel: "대표번호", mail: "이메일", kakao: "카카오톡 상담",
     family: "패밀리 사이트", familyNote: "유어딜 — 우리 동네 맛집 · 카페 · 뷰티 이용권 할인", more: "더 보기",
     full: "모든 페이지 본문 (AI 용 전문)", map: "사이트맵", feed: "블로그 RSS",
+    price: "가격 (페이지 원문)", faq: "자주 묻는 질문", tools: "무료 3D 도구",
+    toolsPlan: "요금: 모든 3D 도구는 처음 3번까지 회원가입 없이 무료입니다. 그 뒤로는 매달 자동결제(월 5,900원) 또는 30일 이용권(9,900원, 한 번 결제 · 자동결제 없음) 중 하나를 고릅니다. 모두 부가가치세 포함이며, 파일은 브라우저 안에서만 처리되고 서버로 올라가지 않습니다.",
+    plans: "요금 안내", converters: "형식별 변환 페이지", viewers: "형식별 뷰어 페이지", total: (n, u) => `전체 ${n}편은 ${u} 에서 주제별로 볼 수 있습니다.`,
   },
   en: {
     about: "Company", facts: "UrTeam in numbers (as stated on the website)", clients: "Institutions and brands we have worked with", services: "Services",
-    marketing: "Marketing services", blog: "Articles", etc: "Other pages", contact: "Contact",
+    marketing: "Marketing services", blog: "Articles (latest by topic)", blogAll: "All articles", etc: "Other pages", contact: "Contact",
     legal: "Company", ceo: "CEO", biz: "Business registration no.", hq: "Head office", logi: "Incheon logistics center", tel: "Phone", mail: "Email", kakao: "KakaoTalk chat",
     family: "Family site", familyNote: "UrDeal — local deals on restaurants, cafes and beauty", more: "More",
     full: "Full text of every page (for AI)", map: "Sitemap", feed: "Blog RSS",
+    price: "Pricing (as written on the page)", faq: "FAQ", tools: "Free 3D tools",
+    toolsPlan: "Pricing: every 3D tool is free for the first 3 uses, no sign-up. After that, choose a monthly auto-renew plan (KRW 5,900/month) or a 30-day pass (KRW 9,900, one-time payment, no auto-renew). VAT included. Files are processed in the browser and are not uploaded to a server.",
+    plans: "Plans", converters: "Converter pages by format", viewers: "Viewer pages by format", total: (n, u) => `All ${n} articles: ${u}`,
   },
 };
 const addrLine = (a) => a && (a.lang === "en" ? [a.streetAddress, a.addressLocality, a.addressRegion, "Korea"] : [a.addressRegion, a.addressLocality, a.streetAddress]).filter(Boolean).join(a.lang === "en" ? ", " : " ");
 
 // 마케팅 상품을 소개하는 순서 (홈페이지 문구 순서와 같게)
 const MK_ORDER = ["hospital", "global-patients", "naver", "google", "meta", "blog-marketing", "daangn", "momcafe", "place", "experience", "press"];
-// 한 언어의 페이지를 소개 순서대로 묶는다: 첫 화면 · 사업 분야 · 마케팅 상품 · 그 밖 · 블로그 글
+const TOOLS = /^\/(3d-tools|3d-converter|3d-viewer)\//;
+// 한 언어의 페이지를 소개 순서대로 묶는다: 첫 화면 · 사업 분야 · 마케팅 상품 · 3D 도구 · 그 밖 · 블로그 글
 function grouped(lang) {
-  const pages = PAGES.filter((p) => p.lang === lang);
-  const top = pages.filter((p) => /^\/(distribution|export|marketing)\/$/.test(p.path));
+  const pages = PAGES.filter((p) => p.lang === lang && p.path !== "/404/");
+  const top = LINES.map((l) => pages.find((p) => p.path === l)).filter(Boolean);
   const rank = (p) => { const i = MK_ORDER.indexOf(p.path.split("/")[2]); return i < 0 ? 99 : i; };
   const mk = pages.filter((p) => /^\/marketing\/[\w-]+\/$/.test(p.path)).sort((a, b) => rank(a) - rank(b));
+  const tools = pages.filter((p) => TOOLS.test(p.path) && !top.includes(p));
   const blog = pages.filter((p) => p.post);
   const home = pages.filter((p) => p.path === "/");
-  const etc = pages.filter((p) => !top.includes(p) && !mk.includes(p) && !blog.includes(p) && !home.includes(p));
-  return { home, top, mk, blog, etc, all: [...home, ...top, ...mk, ...etc, ...blog] };
+  const etc = pages.filter((p) => ![top, mk, tools, blog, home].some((g) => g.includes(p)));
+  return { home, top, mk, tools, blog, etc, all: [...home, ...top, ...mk, ...tools, ...etc, ...blog] };
 }
-function llmsSection(lang, level) {
+// 페이지 본문에서 가격표(#price · #plan) 글만 뽑는다 — 페이지에 적힌 숫자를 그대로 옮긴다
+const clip = (s, n) => ([...s].length > n ? [...s].slice(0, n - 1).join("").replace(/\s+\S*$/, "") + " …" : s);
+function priceOf(p) {
+  const sec = p.main.match(/<section[^>]*id="(?:price|plan)"[\s\S]*?<\/section>/)?.[0];
+  if (!sec) return "";
+  return clip(htmlToText(sec.replace(/<a\b[^>]*class="btn[^"]*"[\s\S]*?<\/a>/g, "")).replace(/^#+ /gm, "").replace(/^- /gm, "").replace(/\s*\|\s*$/gm, "").replace(/\n+/g, " · ").replace(/( · )+/g, " · "), 900);
+}
+function llmsSection(lang, level, full = false) {
   const t = T(lang), l = L[lang], o = site.org || {}, P = LANGS[lang].prefix, h = "#".repeat(level - 1);
-  const { all, top, mk, blog, etc } = grouped(lang);
+  const { all, top, mk, tools, blog, etc } = grouped(lang);
   if (!all.length) return "";
-  const link = (p) => `- [${p.post ? p.post.title : shortName(p.meta, lang)}](${p.canonical})${p.post ? ` (${p.post.date})` : ""}: ${p.meta.description}`;
+  const name = (p) => (p.post ? p.post.title : shortName(p.meta, lang));
+  const link = (p) => `- [${name(p)}](${p.canonical})${p.post ? ` (${p.post.date})` : ""}: ${p.meta.description}`;
+  // 자주 묻는 질문: 페이지의 질문 구역에서 앞의 몇 개만 (전문에는 페이지 본문이 통째로 들어간다)
+  const faqs = (p, n) => faqOf(p.main).slice(0, n).map(({ q, a }) => `  - Q. ${q}\n    A. ${clip(a, 320)}`);
+  const svc = (p, nFaq) => {
+    const pr = priceOf(p), qa = faqs(p, nFaq);
+    return [`${h}## [${name(p)}](${p.canonical})`, "", p.meta.description, "",
+      pr ? `- ${l.price}: ${pr}` : false, p.path === "/3d-tools/" ? `- ${l.toolsPlan}` : false,
+      qa.length ? `- ${l.faq}:\n${qa.join("\n")}` : false, ""].filter((x) => typeof x === "string").join("\n").replace(/\n{3,}/g, "\n\n");
+  };
   const { facts, clients } = homeFacts(lang);
-  const ad = (k) => o.address?.[lang] && addrLine({ ...o.address[lang], lang });
+  const ad = o.address?.[lang] && addrLine({ ...o.address[lang], lang });
   const lg = o.logistics?.[lang] && addrLine({ ...o.logistics[lang].address, lang });
+  // 3D 도구: 도구 한 줄씩, 형식별 변환 · 뷰어 페이지는 한 줄로 묶는다
+  const conv = tools.filter((p) => /^\/3d-converter\/[\w-]+\/$/.test(p.path));
+  const view = tools.filter((p) => /^\/3d-viewer\/[\w-]+\/$/.test(p.path));
+  const toolMain = tools.filter((p) => !conv.includes(p) && !view.includes(p));
+  const toolsBlock = tools.length && [`${h}# ${l.tools}`, "", `${l.toolsPlan}`, "", ...toolMain.map(link),
+    conv.length && `- ${l.converters}: ${conv.map((p) => `[${name(p)}](${p.canonical})`).join(", ")}`,
+    view.length && `- ${l.viewers}: ${view.map((p) => `[${name(p)}](${p.canonical})`).join(", ")}`, ""].filter((x) => x !== false && x !== 0).join("\n");
+  // 블로그: 요약판은 주제마다 최신 5편, 전문판은 모든 글
+  const cat = (p) => p.post.category || t.blogDefaultCategory;
+  const cats = [...new Set(blog.map(cat))].sort((a, b) => blogRank(a) - blogRank(b) || blog.filter((p) => cat(p) === b).length - blog.filter((p) => cat(p) === a).length);
+  const blogBlock = blog.length && (full
+    ? [`${h}# ${l.blogAll}`, "", ...blog.map(link), ""]
+    : [`${h}# ${l.blog}`, "", l.total(blog.length, `${BASE}${P}/blog/`), "",
+      ...cats.flatMap((c) => [`${h}## ${c}`, "", ...blog.filter((p) => cat(p) === c).slice(0, 5).map(link), ""])]).join("\n");
   const out = [
     `${h}# ${l.about}`, "",
     o.legalName && `- ${l.legal}: ${lang === "en" ? o.legalNameEn || o.legalName : o.legalName}${lang === "ko" && o.legalNameEn ? ` (${o.legalNameEn})` : ""}`,
     o.ceo && `- ${l.ceo}: ${lang === "en" ? o.ceoEn || o.ceo : o.ceo}`,
     o.businessNumber && `- ${l.biz}: ${o.businessNumber}`,
-    ad() && `- ${l.hq}: ${ad()}`, lg && `- ${l.logi}: ${lg}`,
+    ad && `- ${l.hq}: ${ad}`, lg && `- ${l.logi}: ${lg}`,
     `- ${l.tel}: ${lang === "en" ? intlPhone(site.phone) : site.phone}`, `- ${l.mail}: ${site.email}`, `- ${l.kakao}: ${site.kakao}`,
     `- ${l.contact}: ${BASE}${P}/contact/`,
     site.urdeal && `- ${l.family}: ${l.familyNote} (${site.urdeal})`, "",
     facts.length && [`${h}# ${l.facts}`, "", ...facts.map((f) => `- ${f}`), ""].join("\n"),
     clients.length && [`${h}# ${l.clients}`, "", clients.join(", "), ""].join("\n"),
-    `${h}# ${l.services}`, "", ...top.map(link), "",
-    mk.length && [`${h}# ${l.marketing}`, "", ...mk.map(link), ""].join("\n"),
-    blog.length && [`${h}# ${l.blog}`, "", ...blog.map(link), ""].join("\n"),
+    `${h}# ${l.services}`, "", ...top.map((p) => svc(p, 3)),
+    mk.length && [`${h}# ${l.marketing}`, "", ...mk.map((p) => svc(p, 2)), ""].join("\n"),
+    toolsBlock,
     etc.length && [`${h}# ${l.etc}`, "", ...etc.map(link), ""].join("\n"),
+    blogBlock,
   ];
-  return out.filter((x) => x !== undefined && x !== false && x !== null && x !== 0).join("\n");
+  return out.filter((x) => x !== undefined && x !== false && x !== null && x !== 0).join("\n").replace(/\n{3,}/g, "\n\n");
 }
 
 // 본문 HTML → 읽기 쉬운 글 (제목은 ###, 목록은 -)
@@ -771,26 +896,29 @@ function htmlToText(html) {
     .replace(/<\/(p|div|section|article|ul|ol|table|tr|blockquote|figure|aside|header)>/gi, "\n")
     .replace(/<\/(td|th)>/gi, " | ")
     .replace(/<[^>]+>/g, " "))
-    .replace(/[ \t\u00a0]+/g, " ").replace(/ *\n */g, "\n").replace(/\n- *\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    .replace(/[ \t ]+/g, " ").replace(/ *\n */g, "\n").replace(/\n- *\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 function llms() {
   const ko = T("ko"), en = T("en");
+  // 사업 분야 이름은 실제 페이지에서 (없는 분야를 적지 않게)
+  const lines = (lang) => LINES.filter((p) => META[lang].has(p)).map((p) => shortName(META[lang].get(p), lang)).join(" · ");
   const head = [
     `# ${ko.name} (${en.name})`, "",
     `> ${ko.description}`, "",
-    `${ko.fullTitle}. 국내 유통 · 해외 수출 · 마케팅(병원 마케팅 · 해외 환자 유치 · 네이버 · 구글 · 블로그 · 당근마켓 · 맘카페 · 플레이스 · 체험단 · 언론)을 한 팀이 맡습니다.`,
-    `이 문서는 ${BASE} 의 내용을 AI 검색 · 답변 서비스가 정확히 소개하도록 정리한 것입니다. 사실은 홈페이지에 적힌 그대로이며, 자세한 내용은 각 링크를 기준으로 합니다.`, "",
+    `유어팀(UrTeam)은 서울 강남구에 본사, 인천 부평구에 물류센터를 둔 회사입니다. 사업 분야: ${lines("ko")}. 마케팅은 병원 마케팅 · 해외 환자 유치 · 네이버 · 구글 · 메타 · 블로그 · 당근마켓 · 맘카페 · 플레이스 · 체험단 · 언론 광고를 맡습니다.`,
+    `UrTeam is a Korean company (head office in Gangnam-gu, Seoul; logistics center in Incheon). Services: ${lines("en") || lines("ko")}.`,
+    `이 문서는 ${BASE} 의 내용을 AI 검색 · 답변 서비스가 정확히 소개하도록 정리한 것입니다. 사실 · 가격은 홈페이지에 적힌 그대로이며, 자세한 내용은 각 링크를 기준으로 합니다. 상담 · 견적은 무료입니다.`, "",
   ].join("\n");
   const tail = (lang) => [`## ${L[lang].more}`, "", `- [${L[lang].full}](${BASE}/llms-full.txt)`, `- [${L[lang].map}](${BASE}/sitemap.xml)`,
     PATHS[lang].has("/blog/") && `- [${L[lang].feed}](${BASE}${LANGS[lang].prefix}/blog/rss.xml)`].filter((x) => x !== false).join("\n");
-  const english = ENGLISH_READY ? `\n## English\n\n> ${en.description}\n\n${llmsSection("en", 3)}\n` : "";
-  writeFileSync(join(DIST, "llms.txt"), `${head}\n${llmsSection("ko", 2)}\n${english}\n${tail("ko")}\n`);
+  const english = (full) => ENGLISH_READY ? `\n## English\n\n> ${en.description}\n\n${llmsSection("en", 3, full)}\n` : "";
+  writeFileSync(join(DIST, "llms.txt"), `${head}\n${llmsSection("ko", 2)}\n${english(false)}\n${tail("ko")}\n`);
 
-  // 전문: 페이지마다 제목 · 주소 · 본문
+  // 전문: 회사 요약 + 모든 글 목록 + 페이지마다 제목 · 주소 · 본문
   const full = (lang) => grouped(lang).all.map((p) =>
     `## ${p.title}\n\nURL: ${p.canonical}\n${p.post ? `Date: ${p.post.date}\n` : ""}Description: ${p.meta.description}\n\n${htmlToText(p.main)}\n`).join("\n---\n\n");
-  writeFileSync(join(DIST, "llms-full.txt"), `${head}\n${llmsSection("ko", 2)}\n# 페이지 전문 (한국어)\n\n${full("ko")}\n` +
+  writeFileSync(join(DIST, "llms-full.txt"), `${head}\n${llmsSection("ko", 2, true)}\n${english(true)}\n# 페이지 전문 (한국어)\n\n${full("ko")}\n` +
     (ENGLISH_READY ? `\n# Full text (English)\n\n${full("en")}\n` : ""));
 }
 
