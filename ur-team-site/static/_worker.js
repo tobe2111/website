@@ -87,16 +87,19 @@ async function authed(req, env) {
 // 사장님 3D 도구 무제한 이용권: 사장님 계정으로 로그인한 기기에 1년짜리 쿠키(ut_owner)를 남긴다.
 // 비밀번호를 바꾸면 서명 열쇠가 바뀌어 모든 기기에서 풀린다. www · 본 주소 모두에서 쓰이게 도메인을 넓힌다.
 const OWNER_DAYS = 365;
-async function ownerPassCookie(env, url, on = true) {
+async function ownerPassCookie(env, url, on = true, uid = "") {
   const dom = /(^|\.)ur-team\.com$/.test(url.hostname) ? "; Domain=ur-team.com" : "";
   if (!on) return `ut_owner=; Path=/${dom}; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
-  const exp = String(Date.now() + OWNER_DAYS * 86400e3), sig = await hmac(await sessKey(env), "owner|" + exp);
-  return `ut_owner=${exp}.${sig}; Path=/${dom}; HttpOnly; Secure; SameSite=Lax; Max-Age=${OWNER_DAYS * 86400}`;
+  const exp = String(Date.now() + OWNER_DAYS * 86400e3), sig = await hmac(await sessKey(env), "owner|" + exp + (uid ? "|" + uid : ""));
+  return `ut_owner=${exp}.${uid ? uid + "." : ""}${sig}; Path=/${dom}; HttpOnly; Secure; SameSite=Lax; Max-Age=${OWNER_DAYS * 86400}`;
 }
 async function ownerPass(req, env) {
-  const m = /(?:^|;\s*)ut_owner=(\d+)\.([^;]+)/.exec(req.headers.get("cookie") || "");
-  if (!m || !(Number(m[1]) > Date.now())) return false;
-  try { return same(m[2], await hmac(await sessKey(env), "owner|" + m[1])); } catch { return false; }
+  // 값: exp.sig (사장님) 또는 exp.uid.sig (추가 관리자 — 계정을 지우면 바로 풀림)
+  const m = /(?:^|;\s*)ut_owner=([^;]+)/.exec(req.headers.get("cookie") || ""); if (!m) return false;
+  const pt = m[1].split("."), exp = pt[0], sig = pt[pt.length - 1], uid = pt.length === 3 ? pt[1] : "";
+  if (pt.length < 2 || pt.length > 3 || !(Number(exp) > Date.now())) return false;
+  try { if (!same(sig, await hmac(await sessKey(env), "owner|" + exp + (uid ? "|" + uid : "")))) return false; } catch { return false; }
+  return !uid || (await adminUsers(env)).some((u) => u.id === uid);
 }
 const tries = new Map();
 const HTML_HEAD = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "x-frame-options": "DENY", "referrer-policy": "same-origin" };
@@ -132,7 +135,7 @@ async function admin(req, env, url) {
     const sig = await hmac(unhex(c.verify), "admin|" + exp + (uid ? "|" + uid : ""));
     const h = new Headers({ location: "/admin/", "cache-control": "no-store" });
     h.append("set-cookie", `ut_admin=${exp}.${uid ? uid + "." : ""}${sig}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200`);
-    if (!uid) h.append("set-cookie", await ownerPassCookie(env, url)); // 사장님 계정: 이 기기 3D 도구 무제한
+    h.append("set-cookie", await ownerPassCookie(env, url, true, uid)); // 관리자 계정(사장님 · 김성균 등): 이 기기 3D 도구 무제한
     return new Response(null, { status: 303, headers: h });
   }
   if (p === "/admin/logout") return new Response(null, { status: 303, headers: { location: "/admin/", "set-cookie": "ut_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0", "cache-control": "no-store" } });
@@ -143,7 +146,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash"] : ["inbox"], "/api/admin/lead-file": ["inbox"], "/api/admin/qdocs": ["inbox"], "/api/admin/bank": ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/tool-pass": "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -253,10 +256,10 @@ async function admin(req, env, url) {
     if (!/^\/[\w\/.?=&-]{1,200}$/.test(b.path)) return J({ error: "주소 형식이 맞지 않습니다." });
     try { return J(await jlc(env, b.path, b.body ?? {})); } catch (e) { return J({ error: String(e && e.message || e) }); }
   }
-  if (p === "/api/admin/me") return J({ id: who, owner, perms, all: PERMS, toolPass: owner ? await ownerPass(req, env) : false });
-  if (p === "/api/admin/tool-pass" && req.method === "POST") { // 이 기기 3D 도구 무제한 켜기 · 끄기 (사장님 계정만)
+  if (p === "/api/admin/me") return J({ id: who, owner, perms, all: PERMS, toolPass: await ownerPass(req, env) });
+  if (p === "/api/admin/tool-pass" && req.method === "POST") { // 이 기기 3D 도구 무제한 켜기 · 끄기 (모든 관리자 계정)
     const on = (await req.json().catch(() => ({}))).on !== false;
-    return new Response(JSON.stringify({ ok: true, on }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": await ownerPassCookie(env, url, on) } });
+    return new Response(JSON.stringify({ ok: true, on }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": await ownerPassCookie(env, url, on, owner ? "" : who) } });
   }
   // ── 모델 보관함: 온등 · 아득 원본 모델 파일 (사장님 계정만 — 위에서 막음) ─────────────
   if (p === "/api/admin/vault") {
