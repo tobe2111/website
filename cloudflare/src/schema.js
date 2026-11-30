@@ -1037,7 +1037,8 @@ CREATE TABLE IF NOT EXISTS ads_clients (
   conv_basis      TEXT NOT NULL DEFAULT 'purchase',
   refund_rate     TEXT NOT NULL DEFAULT '',
   product_margins TEXT NOT NULL DEFAULT '',
-  experiment      INTEGER NOT NULL DEFAULT 0
+  experiment      INTEGER NOT NULL DEFAULT 0,
+  last_backtest   TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS ads_reports (
   customer_id TEXT PRIMARY KEY,
@@ -1836,7 +1837,8 @@ async function migrateColumns(db) {
   conv_basis      TEXT NOT NULL DEFAULT 'purchase',
   refund_rate     TEXT NOT NULL DEFAULT '',
   product_margins TEXT NOT NULL DEFAULT '',
-  experiment      INTEGER NOT NULL DEFAULT 0)`).run();
+  experiment      INTEGER NOT NULL DEFAULT 0,
+  last_backtest   TEXT NOT NULL DEFAULT '')`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_reports (
   customer_id TEXT PRIMARY KEY,
   json        TEXT NOT NULL,
@@ -1893,7 +1895,7 @@ async function migrateColumns(db) {
       ["google_customer_id", "TEXT NOT NULL DEFAULT ''"], ["manager", "TEXT NOT NULL DEFAULT ''"], ["view_count", "INTEGER NOT NULL DEFAULT 0"],
       ["last_view_at", "TEXT NOT NULL DEFAULT ''"], ["last_mode", "TEXT NOT NULL DEFAULT ''"], ["last_diag", "TEXT NOT NULL DEFAULT ''"],
       ["max_bid", "INTEGER NOT NULL DEFAULT 0"], ["started_at", "TEXT NOT NULL DEFAULT ''"], ["tuning", "TEXT NOT NULL DEFAULT ''"], ["last_tracking", "TEXT NOT NULL DEFAULT ''"],
-      ["conv_basis", "TEXT NOT NULL DEFAULT 'purchase'"], ["refund_rate", "TEXT NOT NULL DEFAULT ''"], ["product_margins", "TEXT NOT NULL DEFAULT ''"], ["experiment", "INTEGER NOT NULL DEFAULT 0"]];
+      ["conv_basis", "TEXT NOT NULL DEFAULT 'purchase'"], ["refund_rate", "TEXT NOT NULL DEFAULT ''"], ["product_margins", "TEXT NOT NULL DEFAULT ''"], ["experiment", "INTEGER NOT NULL DEFAULT 0"], ["last_backtest", "TEXT NOT NULL DEFAULT ''"]];
     for (const [col, def] of add) if (!have.has(col)) await db.prepare(`ALTER TABLE ads_clients ADD COLUMN ${col} ${def}`).run();
     const haveA = new Set(((await db.prepare("PRAGMA table_info(ads_actions)").all()).results || []).map((c) => c.name));
     for (const [col, def] of [["op", "TEXT NOT NULL DEFAULT ''"], ["applied", "INTEGER NOT NULL DEFAULT 0"], ["apply_json", "TEXT NOT NULL DEFAULT ''"], ["undone_at", "TEXT NOT NULL DEFAULT ''"]])

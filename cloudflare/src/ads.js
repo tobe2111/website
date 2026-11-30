@@ -189,7 +189,7 @@ export async function saveReport(db, id, report, text) {
   await D.run(db, "UPDATE ads_clients SET last_at=?, last_cost=?, last_profit=?, last_sales=?, last_alerts=?, last_mode=?, last_diag=? WHERE customer_id=?",
     at, numOr0(t.cost), numOr0(t.profit), numOr0(t.sales), alerts, report && report.mode === "efficiency" ? "efficiency" : "profit",
     diag.length ? JSON.stringify(diag) : "", String(id));
-  await D.run(db, "UPDATE ads_clients SET last_tracking=? WHERE customer_id=?", trackingOf(report), String(id));
+  await D.run(db, "UPDATE ads_clients SET last_tracking=?, last_backtest=? WHERE customer_id=?", trackingOf(report), backtestOf(report), String(id));
   // 날짜별 광고비 · 이익을 쌓는다 (같은 날짜는 덮어쓴다)
   const days = (Array.isArray(report && report.daily) ? report.daily : []).filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date))).slice(-62);
   for (let i = 0; i < days.length; i += 25) {
@@ -829,4 +829,19 @@ export async function superAdsMargins(ctx) {
   await D.run(db, "UPDATE ads_clients SET product_margins=? WHERE customer_id=?", keys.length ? JSON.stringify(cur) : "", c.customer_id);
   await audit(ctx, "광고리포트상품마진", `고객번호 ${c.customer_id} · ${keys.length}개`);
   return back(to, `상품별 마진율: ${note} 지금 ${keys.length}개.`);
+}
+
+// ---------- 추천 적중률 (report.backtest) ----------
+const pct01 = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= 1 ? Math.round(n * 1000) / 1000 : null; };
+export function backtestOf(report) {
+  const b = report && report.backtest;
+  if (!b || typeof b !== "object") return "";
+  const cnt = (o) => ({ n: Math.max(0, Math.round(Number(o && o.n) || 0)), correct: Math.max(0, Math.round(Number(o && o.correct) || 0)) });
+  return JSON.stringify({ stopPrecision: pct01(b.stopPrecision), upPrecision: pct01(b.upPrecision), summary: cap(String(b.summary || ""), 300),
+    windows: (Array.isArray(b.windows) ? b.windows : []).slice(0, 8).map((w) => ({ verdict: cap(String((w && w.verdict) || ""), 40), outcome: cap(String((w && w.outcome) || ""), 80), stop: cnt(w && w.stop), up: cnt(w && w.up) })) });
+}
+export function backtestLine(b) {
+  if (!b) return "";
+  const p = (v) => (v == null ? "-" : `${Math.round(v * 100)}%`);
+  return `끄기 추천 적중 ${p(b.stopPrecision)} · 증액 추천 적중 ${p(b.upPrecision)}`;
 }

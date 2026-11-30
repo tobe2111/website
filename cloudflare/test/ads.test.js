@@ -877,3 +877,16 @@ test("상품별 마진율: 마진 계산기 CSV(BOM · 따옴표) · 한 줄 추
   await postForm("/super/ads/client/1002/margins", superJar, { op: "clear" });
   assert.equal((await A.getClient(env.DB, "1002")).product_margins, "");
 });
+
+test("추천 적중률: 운영사 콘솔 · 월간 보고서에 (숫자 검사 · 이스케이프)", async () => {
+  const backtest = { stopPrecision: 0.82, upPrecision: 1.7, summary: "끄기 추천 11건 중 9건 <맞음>", windows: [{ verdict: "1주 전", outcome: "손해 줄어듦", stop: { n: 11, correct: 9 }, up: { n: 4, correct: 3 } }] };
+  await api("PUT", "/ads/api/reports/1001", { ...REPORT, backtest });
+  const b = JSON.parse((await A.getClient(env.DB, "1001")).last_backtest);
+  assert.deepEqual([b.stopPrecision, b.upPrecision], [0.82, null], "0~1 밖의 비율은 버린다");
+  const con = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(con, /추천 적중률 \(지난 4주 검증\): 끄기 추천 적중 82% · 증액 추천 적중 -/);
+  assert.ok(con.includes("&lt;맞음&gt;"));
+  assert.match(con, /9\/11/);
+  const mh = await (await f(`/ads/r/${await tokenOf("1001")}/m/2026-11`)).text();
+  assert.match(mh, /추천 적중률 \(지난 4주 검증\)/);
+});

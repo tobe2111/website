@@ -52,7 +52,9 @@
       rows.forEach(function (r, i) {
         var v = Number(r[s.key]) || 0, y0 = y(0), y1 = y(v);
         var bx = x(i) - (bw * bars.length) / 2 + bw * k;
-        out.push('<rect x="' + bx.toFixed(1) + '" y="' + Math.min(y0, y1).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, Math.abs(y1 - y0)).toFixed(1) + '" rx="2" fill="' + s.color + '"/>');
+        // 집계 중인 날(전환이 늦게 잡히는 최근 며칠)은 옅게 · 빗금 테두리
+        out.push('<rect x="' + bx.toFixed(1) + '" y="' + Math.min(y0, y1).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, Math.abs(y1 - y0)).toFixed(1) + '" rx="2" fill="' + s.color + '"' +
+          (r.partial ? ' fill-opacity="0.4" stroke="#94a3b8" stroke-dasharray="3 2"' : "") + "/>");
       });
     });
     series.filter(function (s) { return s.type === "line"; }).forEach(function (s) {
@@ -62,10 +64,12 @@
     });
     // 날짜마다 보이지 않는 띠 — 마우스를 올리면 그날 숫자를 말풍선으로
     rows.forEach(function (r, i) {
-      var tip = r.label + "\n" + series.map(function (s) { return s.label + ": " + won(r[s.key]); }).join("\n") + (opt.extra ? "\n" + opt.extra(r) : "");
+      var tip = r.label + (r.partial ? " (집계 중)" : "") + "\n" + series.map(function (s) { return s.label + ": " + won(r[s.key]); }).join("\n") + (opt.extra ? "\n" + opt.extra(r) : "");
       out.push('<rect x="' + (L + band * i).toFixed(1) + '" y="' + T + '" width="' + band.toFixed(1) + '" height="' + ph + '" fill="transparent"><title>' + esc(tip) + "</title></rect>");
     });
-    el.innerHTML = '<svg xmlns="' + NS + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(series.map(function (s) { return s.label; }).join(" · ") + " 일별 그래프") + '">' + out.join("") + "</svg>" + legend(series);
+    var anyPartial = rows.some(function (r) { return r.partial; });
+    el.innerHTML = '<svg xmlns="' + NS + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(series.map(function (s) { return s.label; }).join(" · ") + " 일별 그래프") + '">' + out.join("") + "</svg>" +
+      legend(anyPartial ? series.concat([{ label: "집계 중(옅은 막대)", color: "rgba(148,163,184,.4)" }]) : series);
   }
 
   // parts: [{label, value, color}]

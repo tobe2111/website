@@ -473,6 +473,9 @@ export async function adsMonthly(ctx) {
     ${rowsOf(m.daily).length ? `<section class="ads-print-sec"><h2 class="ads-h3">일별 광고비${eff ? "" : " · 실제 이익"}</h2>${svgDaily(rowsOf(m.daily).map((d) => ({ date: d.date, cost: num0(d.cost), profit: num0(d.profit) })), eff)}</section>` : ""}
     ${campRows ? `<section class="ads-print-sec"><h2 class="ads-h3">캠페인별</h2><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>${eff ? "" : "<th>실제 ROAS</th><th>실제 이익</th>"}<th class="ads-l">판단</th></tr></thead><tbody>${campRows}</tbody></table></section>` : ""}
     ${baseBlock}
+    ${(() => { const bt = A.backtestOf(m.backtest ? m : latest || {}); const b = bt ? JSON.parse(bt) : null; return b ? `<section class="ads-print-sec"><h2 class="ads-h3">추천 적중률 (지난 4주 검증)</h2>
+      <p>${esc(A.backtestLine(b))}${b.summary ? ` — ${esc(b.summary)}` : ""}</p>
+      <p class="ads-muted ads-small">지난 4주 동안 '끄기 검토' · '증액' 으로 판정한 항목이 그 뒤 실제로 손해 · 이익이었는지 다시 맞춰 본 비율입니다.</p></section>` : ""; })()}
     ${topBlock ? `<section class="ads-print-sec"><h2 class="ads-h3">이번 달 추천</h2>${topBlock}</section>` : ""}
     ${actRows ? `<section class="ads-print-sec"><h2 class="ads-h3">이번 달 실행한 조치와 효과</h2><table class="ads-table ads-left"><thead><tr><th>날짜</th><th>항목</th><th>조치</th><th class="ads-l">효과</th></tr></thead><tbody>${actRows}</tbody></table></section>` : ""}
     ${cpInMonth ? `<section class="ads-print-sec"><h2 class="ads-h3">쿠팡 광고 (올린 보고서 ${esc(coupang.period.since)} ~ ${esc(coupang.period.until)})</h2>
@@ -513,6 +516,17 @@ function marginsBlock(c) {
       ${names.length > 60 ? `<p class="ads-small ads-muted">외 ${names.length - 60}개</p>` : ""}
       <form method="post" action="${act}" class="inline-form" data-confirm="상품별 마진율을 모두 지울까요?"><input type="hidden" name="op" value="clear" /><button class="btn btn-ghost btn-xs">모두 지우기</button></form>` : ""}
   </details>`;
+}
+
+// 추천 적중률 (지난 4주 검증) — 운영사용
+function backtestBlock(c) {
+  let b = null;
+  try { b = c.last_backtest ? JSON.parse(c.last_backtest) : null; } catch {}
+  if (!b) return "";
+  return `<details class="ads-diag"><summary>추천 적중률 (지난 4주 검증): ${esc(A.backtestLine(b))}</summary>
+    ${b.summary ? `<p class="ads-small">${esc(b.summary)}</p>` : ""}
+    ${b.windows.length ? `<div class="table-scroll"><table class="ads-table ads-left"><thead><tr><th>구간</th><th>결과</th><th>끄기 추천 (맞음/전체)</th><th>증액 추천 (맞음/전체)</th></tr></thead><tbody>
+      ${b.windows.map((w) => `<tr><td>${esc(w.verdict)}</td><td>${esc(w.outcome)}</td><td>${w.stop.correct}/${w.stop.n}</td><td>${w.up.correct}/${w.up.n}</td></tr>`).join("")}</tbody></table></div>` : ""}</details>`;
 }
 
 // 자동 실행이 조치 결과로 조정한 판정 기준
@@ -586,6 +600,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
     const rk = risk.get(c.customer_id);
     return `<article class="ads-client${c.enabled ? " is-on" : ""}" id="c-${esc(c.customer_id)}" data-search="${esc(search)}" data-manager="${esc(c.manager || "")}">
       ${rk.length ? `<div class="ads-risks">${riskBadges(c)}${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
+      ${backtestBlock(c)}
       ${tuningLine(c)}
       ${trackingBlock(c)}
       ${diag.length ? `<details class="ads-diag"><summary>자동 실행 점검 메모 ${diag.length}건 (운영사만 봅니다)</summary><ul>${diag.map((d) => `<li>${esc(d)}</li>`).join("")}</ul></details>` : ""}
