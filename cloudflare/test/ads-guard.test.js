@@ -241,3 +241,37 @@ test("비상 정지: 운영사가 전체 멈춤을 누르면 켜진 고객도 �
   await D.setSetting(env.DB, A.AUTOPILOT_PAUSE_KEY, "0");
   assert.ok(!String((await A.autopilotRun(envKeys, env.DB, c, "abtest", {})).skipped || "").includes("멈춤"));
 });
+
+test("자동 되돌리기: 연달아 올린 입찰가는 첫 조치 전으로 · 되돌린 뒤 28일은 다시 안 올림 · 사람 조치는 안 건드림 · 오래된 리포트면 쉼", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  const day = 86400000;
+  await A.syncClients(env.DB, [{ id: "5006", name: "chain" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1 WHERE customer_id='5006'");
+  const c = await A.getClient(env.DB, "5006");
+  const store = { "nkw-c": { nccKeywordId: "nkw-c", bidAmt: 1440, useGroupBidAmt: false }, "nkw-m": { nccKeywordId: "nkw-m", bidAmt: 800, useGroupBidAmt: false } };
+  const o = { fetchImpl: naverMock(store).fn };
+  const ins = (item, by, ago, before, after, profitBefore) => D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, by_who, op, applied, apply_json)
+    VALUES ('5006','naver',?,?,'입찰가 올림',?,?,?,'bid_up',1,?)`, item, item, new Date(Date.now() - ago * day).toISOString(),
+    JSON.stringify({ cost: 28000, profit: profitBefore * 28, days: 28, perDay: { cost: 1000, profit: profitBefore } }), by,
+    JSON.stringify({ level: "keyword", field: "bidAmt", beforeValue: before, afterValue: after }));
+  await ins("nkw-c", "auto", 40, 1000, 1200, 2000);
+  await ins("nkw-c", "auto", 5, 1200, 1440, 1500);
+  await ins("nkw-m", "operator", 40, 1000, 800, 2000);           // 사람이 한 조치
+  const rep = { generatedAt: new Date().toISOString(), totals: {}, alerts: [], settings: { step: 0.2 },
+    period: { since: new Date(Date.now() - 10 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 },
+    items: [{ id: "nkw-c", name: "c", cost: 20000, clk: 50, profit: -5000, verdict: "증액" }, { id: "nkw-m", name: "m", cost: 20000, clk: 50, profit: -5000, verdict: "감액" }] };
+  // 오래된 리포트면 아무것도 안 함
+  const old = { ...rep, generatedAt: new Date(Date.now() - 10 * day).toISOString() };
+  await A.saveReport(env.DB, "5006", old, JSON.stringify(old));
+  assert.match((await A.autopilotRun(envKeys, env.DB, c, "undo", o)).skipped, /오래/);
+  await A.saveReport(env.DB, "5006", rep, JSON.stringify(rep));
+  const u = await A.autopilotRun(envKeys, env.DB, c, "undo", o);
+  assert.equal(u.done.length, 1, JSON.stringify(u));
+  assert.equal(Number(store["nkw-c"].bidAmt), 1000);                       // 첫 조치 전 값으로
+  assert.equal(Number(store["nkw-m"].bidAmt), 800);                        // 사람 조치는 그대로
+  // 같은 월요일에 '증액' 이어도 되돌린 항목은 28일 동안 다시 올리지 않음
+  const b = await A.autopilotRun(envKeys, env.DB, c, "bids", o, "2026-11-30");
+  assert.equal(b.done.filter((x) => x.name === "c").length, 0, JSON.stringify(b));
+  assert.equal(Number(store["nkw-c"].bidAmt), 1000);
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});

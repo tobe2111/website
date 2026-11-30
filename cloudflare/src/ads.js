@@ -682,9 +682,13 @@ export function proposeBid(live, { dir, step = 0.2, suggested = 0, maxBid = 0 })
 // 같은 항목은 7일에 한 번. 가상 시장 시뮬레이션(revate naverads/SIMULATION.md)에서 주 2회·매일 바꾸면
 // 데이터가 쌓이기 전에 또 바꿔 이익이 줄었다 — 주 1회가 가장 나았다.
 const APPLY_GAP_DAYS = 7;
-async function recentlyApplied(db, cid, itemId) {
-  return !!(await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND done_at > ?",
-    String(cid), String(itemId), new Date(Date.now() - APPLY_GAP_DAYS * DAY).toISOString()));
+// 자동 운영은 되돌린 항목을 한 측정 기간(28일) 동안 건드리지 않는다 — 되돌리면 바로 다시 올리는 줄다리기 방지
+const UNDO_COOLDOWN_DAYS = 28;
+async function recentlyApplied(db, cid, itemId, auto = false) {
+  if (await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND done_at > ?",
+    String(cid), String(itemId), new Date(Date.now() - APPLY_GAP_DAYS * DAY).toISOString())) return true;
+  return auto && !!(await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND undone_at != '' AND undone_at > ?",
+    String(cid), String(itemId), new Date(Date.now() - UNDO_COOLDOWN_DAYS * DAY).toISOString()));
 }
 // preview=true 면 네이버에서 지금 값만 읽어 '전 → 후' 를 돌려준다(바꾸지 않음).
 // 실제 적용 때는 화면이 본 값(expected)과 다시 계산한 값이 같아야 한다 — 그 사이 네이버 값이 바뀌었으면 멈춘다.
@@ -693,7 +697,8 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
   if (!Object.prototype.hasOwnProperty.call(APPLY_OPS, op)) return { error: "무엇을 할지 골라 주세요." };
   if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
   const cid = client.customer_id;
-  if (await recentlyApplied(db, cid, itemId)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다. 효과가 데이터에 쌓인 뒤(일주일 뒤) 다시 해 주세요." };
+  const isAuto = !!(opts && opts.by === "auto");
+  if (await recentlyApplied(db, cid, itemId, isAuto)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다(자동 운영은 되돌린 뒤 28일도 쉼). 효과가 데이터에 쌓인 뒤 다시 해 주세요." };
   const genAt = Date.parse(report.generatedAt || "");
   if (!preview && (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY))
     return { error: `리포트가 ${REPORT_MAX_AGE_DAYS}일보다 오래돼 적용하지 않습니다. 새 리포트가 온 뒤 다시 해 주세요.` };
@@ -710,7 +715,7 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
     RETURNING n`, lockKey, nowIso, staleBefore, staleBefore);
   if (!lk || Number(lk.n) > 1) return { error: "같은 항목을 지금 적용하고 있습니다. 잠시 뒤 결과를 확인해 주세요." };
   try {
-    if (await recentlyApplied(db, cid, itemId)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다." };
+    if (await recentlyApplied(db, cid, itemId, isAuto)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다." };
     return await applyCore(env, db, client, { itemId, op, expected, preview }, report, opts);
   } finally {
     await D.run(db, "DELETE FROM ads_limits WHERE k=?", lockKey).catch(() => {});
@@ -743,6 +748,9 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   if (!naverAdsReady(env)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   const report = await getReport(db, client.customer_id);
   if (!report) return { ok: true, skipped: "리포트 없음", done: [] };
+  const genAt = Date.parse(report.generatedAt || "");
+  if (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY)
+    return { ok: true, skipped: "리포트가 오래돼 오늘은 바꾸지 않음", done: [] };
   if ((Array.isArray(report.alerts) ? report.alerts : []).some((a) => a && a.level === "높음"))
     return { ok: true, skipped: "이상 신호가 있어 오늘은 바꾸지 않음", done: [] };
   const o = { ...opts, by: "auto" };
@@ -755,11 +763,22 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     else skipped.push({ name, reason: (r && r.error) || "적용 실패" });
   };
   if (task === "undo") {
-    const rows = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND applied=1 AND undone_at='' AND op != 'negative' AND done_at > ? ORDER BY id DESC`,
+    // 항목마다 '자동 운영이 연달아 바꾼 줄'을 하나로 본다: 매주 바꾸면 마지막 것은 영영 잴 수 없으므로,
+    // 첫 조치 전과 지금을 비교해 나빠졌으면 첫 조치 전 값으로 한꺼번에 되돌린다. 사람이 바꾼 것이 섞인 항목은 건드리지 않음.
+    const rows = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND applied=1 AND undone_at='' AND op != 'negative' AND done_at > ? ORDER BY id`,
       client.customer_id, new Date(Date.now() - UNDO_DAYS * DAY).toISOString());
-    for (const a of actionsWithEffect(rows, report, null).filter((x) => x.suggestUndo).slice(0, AUTO_LIMIT.undo)) {
-      const r = await undoAction(env, db, client, a.id, opts);
-      if (r && r.ok) done.push({ name: a.itemName, op: "undo" }); else skipped.push({ name: a.itemName, reason: (r && r.error) || "되돌리기 실패" });
+    const chains = new Map();
+    for (const a of rows) chains.set(a.item_id, [...(chains.get(a.item_id) || []), a]);
+    let n = 0;
+    for (const chain of chains.values()) {
+      if (n >= AUTO_LIMIT.undo) break;
+      if (chain.some((a) => a.by_who !== "auto")) continue;
+      const [first] = actionsWithEffect([chain[0]], report, null);
+      if (!first || !first.effect || first.effect.measuring || !first.effect.worse) continue;
+      n++;
+      const r = await undoChain(env, db, client, chain, opts);
+      if (r && r.ok) done.push({ name: chain[0].item_name, op: "undo", steps: chain.length });
+      else skipped.push({ name: chain[0].item_name, reason: (r && r.error) || "되돌리기 실패" });
     }
   } else if (task === "bids") {
     if (!isMonday(today)) return { ok: true, skipped: "입찰가는 월요일에만", done: [] };
@@ -818,7 +837,7 @@ export async function applyWeek(env, db, client, report, opts = {}) {
   const applied = [], skipped = [];
   let tried = 0;
   for (const p of plan) {
-    if (await recentlyApplied(db, client.customer_id, p.itemId)) continue;      // 이미 이번 주에 바꿈 — 개수에 안 셈
+    if (await recentlyApplied(db, client.customer_id, p.itemId, opts.by === "auto")) continue;      // 이미 이번 주에 바꿈 — 개수에 안 셈
     if (tried >= WEEK_BATCH) break;
     tried++;
     const pv = await applyAction(env, db, client, { itemId: p.itemId, op: p.op, preview: true }, report, opts);
@@ -828,7 +847,7 @@ export async function applyWeek(env, db, client, report, opts = {}) {
     else skipped.push({ name: p.name, reason: (r && r.error) || "적용 실패" });
   }
   let remaining = 0;
-  for (const p of plan) if (!(await recentlyApplied(db, client.customer_id, p.itemId))) remaining++;
+  for (const p of plan) if (!(await recentlyApplied(db, client.customer_id, p.itemId, opts.by === "auto"))) remaining++;
   return { ok: true, applied, skipped, remaining: Math.max(0, remaining - skipped.length) };
 }
 // 이 광고그룹 · 캠페인 아래에 실험 대조군 키워드가 있으면 손대지 않는다 (그룹 입찰가 · 예산 · 키워드 추가가 대조군에도 번짐)
@@ -955,6 +974,27 @@ async function logApplied(db, client, { by, itemId, name, level, campaign, op, s
     op === "negative" ? "기타" : APPLY_OPS[op], op === "negative" ? cap(`제외 키워드 등록: ${name}`, 300) : "네이버에 바로 적용", new Date().toISOString(),
     JSON.stringify(before), by === "auto" ? "auto" : "operator", op, JSON.stringify(apply));
 }
+// 같은 항목에 연달아 적용한 조치들을 첫 조치 전 값으로 한 번에 되돌린다 (지금 값이 마지막 조치의 결과일 때만)
+async function undoChain(env, db, client, chain, opts = {}) {
+  if (chain.length === 1) return undoAction(env, db, client, chain[0].id, opts);
+  const parse = (a) => { try { return JSON.parse(a.apply_json || "{}") || {}; } catch { return {}; } };
+  const aps = chain.map(parse), first = aps[0], last = aps[aps.length - 1];
+  if (aps.some((p) => p.created || p.field !== last.field || p.level !== last.level))
+    return { error: "종류가 다른 조치가 섞여 있어 자동으로 되돌리지 않습니다." };
+  const got = await getObject(env, client.customer_id, last.level, chain[0].item_id, opts);
+  if (!got.ok || !got.data) return { error: got.error || "네이버에서 지금 값을 읽지 못했습니다." };
+  const obj = got.data;
+  const live = last.field === "budget" ? Number(obj.dailyBudget) : last.field === "userLock" ? (obj.userLock === true || obj.userLock === 1 ? 1 : 0) : Number(obj.bidAmt);
+  if (String(live) !== String(last.afterValue)) return { error: `네이버의 지금 값(${live})이 마지막으로 적용한 값(${last.afterValue})과 달라 되돌리지 않습니다.` };
+  const modified = last.field === "budget" ? { ...obj, dailyBudget: first.beforeValue } : last.field === "userLock" ? { ...obj, userLock: Number(first.beforeValue) ? 1 : 0 }
+    : last.level === "keyword" ? { ...obj, bidAmt: first.beforeValue, useGroupBidAmt: first.groupBid ? 1 : 0 } : { ...obj, bidAmt: first.beforeValue };
+  const r = await putObject(env, client.customer_id, last.level, modified, last.field, opts);
+  if (!r.ok) return { error: r.error };
+  const at = new Date().toISOString();
+  for (const a of chain) await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);
+  return { ok: true };
+}
+
 export async function undoAction(env, db, client, aid, opts = {}) {
   if (!naverAdsReady(env)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   const a = await D.first(db, "SELECT * FROM ads_actions WHERE id=? AND customer_id=?", Number(aid) || 0, client.customer_id);
