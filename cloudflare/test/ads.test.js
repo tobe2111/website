@@ -227,7 +227,9 @@ test("소개 · 무료 도구: 로그인 없이 열리고, 파일을 받는 폼�
   const t = await f("/ads/tool");
   assert.equal(t.status, 200);
   const th = await t.text();
-  assert.ok(!/<form[^>]*action/i.test(th), "도구 화면에는 서버로 보내는 폼이 없다");
+  const actions = [...th.matchAll(/<form[^>]*action="([^"]*)"/gi)].map((m) => m[1]).filter((x) => x !== "/logout");
+  assert.deepEqual(actions, ["/ads/lead"], "서버로 보내는 폼은 상담 신청 하나뿐이다");
+  assert.ok(!/<form[^>]*>[\s\S]*?type="file"[\s\S]*?<\/form>/.test(th), "파일 칸은 어떤 폼 안에도 없다");
   assert.ok(!/cdn\.tailwindcss|chart\.umd|xlsx\.full|cdn\.jsdelivr\.net\/npm/.test(th), "바깥 CDN 스크립트를 싣지 않는다");
   for (const js of ["ads-xlsx.js", "ads-chart.js", "ads-tool.js"]) assert.ok(th.includes(`/js/${js}`));
 });
@@ -381,7 +383,7 @@ test("발송 주기: 정해진 값만 저장되고 sync 응답에 실린다", as
 // ── 조치함 (추천 실행 기록)
 const tokenOf = async (id) => (await A.getClient(env.DB, id)).token;
 async function clientPost(path, fields, { cookie = "", origin = BASE } = {}) {
-  const g = await f(path.replace(/\/actions.*$/, ""), { headers: cookie ? { cookie } : {} });
+  const g = await f(path.replace(/\/(actions|coupang|ask).*$/, ""), { headers: cookie ? { cookie } : {} });
   const seed = cookie || jarOf(g);
   const csrf = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await g.text())[1]).csrf;
   return f(path, { method: "POST", headers: { cookie: seed, ...(origin ? { origin } : {}), "content-type": "application/x-www-form-urlencoded" },
@@ -542,4 +544,103 @@ test("위험 표시: 오래된 리포트 · 손해 · 이상 신호 · 추적 �
   assert.equal(r.find((x) => x.key === "churn").why.length, 3);
   assert.deepEqual(A.risksOf({ ...c, last_mode: "efficiency", last_alerts: 0, email: "a@b.kr", last_view_at: new Date(now).toISOString(), last_at: new Date(now).toISOString() }, null, now, "2026-11-30").map((x) => x.key), ["notrack"]);
   assert.ok(A.riskScore(r) > 10);
+});
+
+// ── 무료 진단 → 상담 신청
+test("상담 신청: 동의 · 연락처가 있어야 하고, 운영사 영업 파이프라인에 요약 숫자와 함께 들어간다", async () => {
+  const page = await f("/ads/tool");
+  const seed = jarOf(page), h = await page.text(), tk = csrfIn(h);
+  assert.match(h, /action="\/ads\/lead"/);
+  assert.ok(!/<form[^>]*>[\s\S]*?type="file"[\s\S]*?<\/form>/.test(h), "파일 칸은 어떤 폼 안에도 없다");
+  const send = (body) => f("/ads/lead", { method: "POST", headers: { cookie: seed, origin: BASE, "content-type": "application/x-www-form-urlencoded", "cf-connecting-ip": "198.51.100.7" },
+    body: new URLSearchParams({ _csrf: tk, ...body }) });
+  const base = { name: "홍길동", company: "길동상회<b>", phone: "010-2222-3333", d_platform: "coupang", d_cost: "524700", d_reported: "1530000", d_fake: "47", d_profit: "-322200", d_loss: "524700" };
+  assert.match((await send(base)).headers.get("location"), /err=1/, "동의 없이는 안 된다");
+  assert.match((await send({ ...base, agree: "1", phone: "123" })).headers.get("location"), /err=1/, "연락처가 없으면 안 된다");
+  const ok = await send({ ...base, agree: "1" });
+  assert.doesNotMatch(ok.headers.get("location"), /err=1/);
+  const app = await env.DB.prepare("SELECT * FROM applications WHERE source='ads' ORDER BY id DESC").first();
+  assert.equal(app.assoc_name, "길동상회<b>");
+  assert.equal(app.contact_phone, "010-2222-3333");
+  assert.match(app.message, /쿠팡 · 광고비 524,700원/);
+  assert.match(app.message, /허수 47%/);
+  const sup = await (await f("/super", { headers: { cookie: superJar } })).text();
+  assert.match(sup, /광고 진단/);
+  assert.ok(!sup.includes(`/super/application/${app.id}/approve`), "광고 진단 상담에는 홈페이지 발급 단추가 없다");
+  assert.ok(sup.includes("길동상회&lt;b&gt;"));
+});
+
+// ── 알림톡
+test("알림톡 API: 연동 키 · 켜짐 · 템플릿 · 버튼 주소를 보고, 갖춰지면 알리고로 보낸다", async () => {
+  const c = await A.getClient(env.DB, "1001");
+  const body = { kind: "daily", title: "어제 광고 요약", lines: ["광고비 1만원", "이익 2천원"], link: `${BASE}/ads/r/${c.token}` };
+  assert.equal((await api("POST", "/ads/api/notify/1001", body, "")).status, 401);
+  assert.deepEqual(await (await api("POST", "/ads/api/notify/1001", body)).json(), { ok: false, reason: "not_enabled" });
+  await env.DB.prepare("UPDATE ads_clients SET alimtalk=1, phone='01099998888' WHERE customer_id='1001'").run();
+  assert.equal((await (await api("POST", "/ads/api/notify/1001", body)).json()).reason, "template_not_configured");
+  assert.equal((await (await api("POST", "/ads/api/notify/1001", { ...body, link: "https://evil.example/x" })).json()).reason, "bad_link");
+  assert.equal((await (await api("POST", "/ads/api/notify/1001", { ...body, kind: "spam" })).json()).reason, "bad_kind");
+  const r = await postForm("/super/ads/alimtalk", superJar, { template: "TPL_ADS_01", daily_max: "2" });
+  assert.equal(r.status, 303);
+  // 알리고 키가 없으면 보내지 않는다
+  assert.equal((await (await api("POST", "/ads/api/notify/1001", body)).json()).reason, "notify_not_configured");
+  const env0 = env;
+  env = { ...env0, ALIGO_API_KEY: "k", ALIGO_USER_ID: "u", ALIGO_SENDER_KEY: "s", ALIGO_SENDER: "0212345678" };
+  const orig = globalThis.fetch, sent = [];
+  globalThis.fetch = async (u, init) => { sent.push({ u: String(u), body: init && init.body }); return { ok: true, status: 200, json: async () => String(u).includes("token") ? { code: 0, token: "T" } : { code: 0, info: { mid: 1 } } }; };
+  try {
+    const j = await (await api("POST", "/ads/api/notify/1001", { ...body, lines: ["1", "2", "3", "4", "5", "6"] })).json();
+    assert.equal(j.ok, true);
+    const msg = sent.map((x) => String(x.body instanceof URLSearchParams ? x.body.toString() : x.body)).join(" ");
+    assert.match(decodeURIComponent(msg.replace(/\+/g, " ")), /\[유어팀 광고 리포트\]\n어제 광고 요약\n\n1\n2\n3\n4\n5/);
+    assert.ok(!decodeURIComponent(msg).includes("\n6"), "다섯 줄까지만");
+    await api("POST", "/ads/api/notify/1001", body);
+    assert.equal((await (await api("POST", "/ads/api/notify/1001", body)).json()).reason, "daily_limit");
+  } finally { globalThis.fetch = orig; env = env0; }
+});
+
+// ── 고객이 직접 쿠팡 올리기
+test("고객 쿠팡 올리기: 링크 · 같은 사이트 · 형식 · 하루 10번", async () => {
+  const base = `/ads/r/${await tokenOf("1002")}`;
+  const report = JSON.stringify(AN.coupangReport(AN.parse(coupangSheet(), "coupang"), S, "c.xlsx"));
+  assert.equal((await clientPost(`${base}/coupang`, { report }, { origin: "https://evil.example" })).status, 403);
+  assert.equal((await clientPost(`${base}/coupang`, { report: "{bad" })).status, 400);
+  assert.equal((await clientPost(`${base}/coupang`, { report })).status, 200);
+  assert.equal((await A.getCoupang(env.DB, "1002")).fileName, "c.xlsx");
+  for (let i = 1; i < 10; i++) assert.equal((await clientPost(`${base}/coupang`, { report })).status, 200);
+  assert.equal((await clientPost(`${base}/coupang`, { report })).status, 429);
+});
+
+// ── AI 질문
+test("AI 질문: 열쇠가 없으면 칸도 없고 404, 있으면 리포트를 붙여 묻고 글자로만 돌려준다", async () => {
+  const tok = await tokenOf("1001"), base = `/ads/r/${tok}`;
+  const data0 = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await (await f(base)).text())[1]);
+  assert.equal(data0.canAsk, false);
+  assert.equal((await clientPost(`${base}/ask`, { question: "왜?" })).status, 404);
+  const env0 = env;
+  env = { ...env0, ANTHROPIC_API_KEY: "sk-ant-test-0000000000000000000000" };
+  const orig = globalThis.fetch;
+  let seen = null, reply = { stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: "<b>키워드2</b> 를 줄이세요." }] };
+  globalThis.fetch = async (u, init) => { seen = { u: String(u), h: init.headers, b: JSON.parse(init.body) }; return { ok: true, status: 200, json: async () => reply }; };
+  try {
+    const data1 = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await (await f(base)).text())[1]);
+    assert.equal(data1.canAsk, true);
+    assert.equal((await clientPost(`${base}/ask`, { question: "" })).status, 400);
+    assert.equal((await clientPost(`${base}/ask`, { question: "가".repeat(301) })).status, 400);
+    const r = await clientPost(`${base}/ask`, { question: "어떤 키워드를 줄일까요?" });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { answer: "<b>키워드2</b> 를 줄이세요." });
+    assert.equal(seen.u, "https://api.anthropic.com/v1/messages");
+    assert.equal(seen.h["anthropic-version"], "2023-06-01");
+    assert.equal(seen.h["x-api-key"], "sk-ant-test-0000000000000000000000");
+    assert.equal(seen.b.fallbacks, "default");
+    assert.deepEqual(seen.b.output_config, { effort: "low" });
+    assert.match(seen.b.messages[0].content, /질문: 어떤 키워드를 줄일까요\?$/);
+    assert.match(seen.b.messages[0].content, /"naver"/);
+    assert.ok(!seen.b.messages[0].content.includes("diagnostics"));
+    reply = { stop_reason: "refusal", content: [] };
+    assert.match((await (await clientPost(`${base}/ask`, { question: "다른 얘기" })).json()).error, /답을 드릴 수 없습니다/);
+    for (let i = 0; i < 20; i++) await clientPost(`${base}/ask`, { question: "또" });
+    assert.equal((await clientPost(`${base}/ask`, { question: "또" })).status, 429);
+  } finally { globalThis.fetch = orig; env = env0; }
 });

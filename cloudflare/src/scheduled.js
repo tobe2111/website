@@ -78,7 +78,8 @@ export const TABLES = [
 // (인증번호는 되살리면 오히려 위험하고, 웹훅 대기열은 되살리면 지난 이벤트를 다시 쏜다)
 // poll_tries: 명부 대조를 몇 번 틀렸는지. 한 시간이면 저절로 풀리는 값이라 되살릴 것이 없다
 // (되살리면 오히려 멀쩡한 분이 잠긴 채로 복원된다).
-export const BACKUP_SKIP = ["sign_otp", "ext_otp", "webhook_queue", "poll_tries"];
+// ads_limits: 광고 리포트의 하루 횟수 제한 — 하루가 지나면 의미가 없는 값이다.
+export const BACKUP_SKIP = ["sign_otp", "ext_otp", "webhook_queue", "poll_tries", "ads_limits"];
 
 async function aesKey(secret) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("backup|" + secret));

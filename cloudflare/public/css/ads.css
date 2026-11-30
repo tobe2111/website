@@ -226,3 +226,10 @@
 .ads-copy{border-top:1px solid var(--ads-line);padding:10px 0}
 .ads-copy-now,.ads-copy-new{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin:4px 0;font-size:.92rem}
 .ads-copy-now span:last-child,.ads-copy-new span{color:var(--ink-soft,#4a524c)}
+
+/* 무료 진단 → 상담 · AI 질문 · 고객 쿠팡 올리기 */
+.ads-lead{border:2px solid var(--brand-300,#a6c2ff)}
+.ads-lead-form .ads-wide2{grid-column:1 / -1}
+.ads-ask textarea{width:100%;font:inherit;min-height:80px;padding:10px 12px;border:1px solid var(--line,#cfd5d0);border-radius:var(--r-md,6px);resize:vertical}
+.ads-answer{white-space:pre-line;line-height:1.75;background:var(--bg-alt,#f3f6f3);border-radius:var(--r-md,6px);padding:12px 14px;margin-top:10px}
+@media print{.ads-app .ads-panel{break-inside:avoid}#dropZone,#settingsCard{display:none !important}}

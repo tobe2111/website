@@ -6921,7 +6921,7 @@ export async function superConsole(ctx) {
     const overdue = a.next_action_at && a.next_action_at <= todayStr;
     return `<article class="lead-card${overdue ? " is-due" : ""}">
       <div class="lead-head">
-        <div><h3>${esc(a.assoc_name)} ${a.source === "direct" ? '<span class="badge badge-info">직접 발굴</span>' : '<span class="badge badge-muted">신청</span>'}</h3>
+        <div><h3>${esc(a.assoc_name)} ${a.source === "direct" ? '<span class="badge badge-info">직접 발굴</span>' : a.source === "ads" ? '<span class="badge badge-info">광고 진단</span>' : '<span class="badge badge-muted">신청</span>'}</h3>
           <p class="lead-contact">${esc(a.contact_name || "담당자 미상")}${a.contact_email ? ` · <a href="mailto:${esc(a.contact_email)}">${esc(a.contact_email)}</a>` : ""}${a.contact_phone ? ` · <a href="tel:${esc(a.contact_phone)}">${esc(a.contact_phone)}</a>` : ""}</p>
           <p class="lead-meta">등록 ${esc(kstDate(a.created_at))}${a.next_action_at ? ` · <b class="${overdue ? "lead-due" : ""}">다음 연락 ${esc(a.next_action_at)}</b>` : ""}</p></div>
         <span class="stage-badge stage-${st}">${esc(SALES_STAGES[st])}</span></div>
@@ -6935,7 +6935,7 @@ export async function superConsole(ctx) {
         <button class="btn btn-xs btn-ghost">기록</button></form>
       ${notes.length ? `<ul class="lead-log">${notes.slice(0, 5).map((n) => `<li><span>${esc(n.body)}</span><time>${esc(kstStamp(n.created_at, { year: false }))} · ${esc(n.actor_name)}</time></li>`).join("")}${notes.length > 5 ? `<li class="lead-more">외 ${notes.length - 5}건</li>` : ""}</ul>` : ""}
       <div class="lead-actions">
-        <form method="post" action="/super/application/${a.id}/approve" data-confirm="'${esc(a.assoc_name)}' 을(를) 승인하고 조직·관리자 계정을 발급할까요?"><button class="btn btn-xs btn-primary">승인·발급</button></form>
+        ${a.source === "ads" ? "" : `<form method="post" action="/super/application/${a.id}/approve" data-confirm="'${esc(a.assoc_name)}' 을(를) 승인하고 조직·관리자 계정을 발급할까요?"><button class="btn btn-xs btn-primary">승인·발급</button></form>`}
         <form method="post" action="/super/application/${a.id}/reject" data-confirm="반려할까요? 목록에서 사라집니다."><button class="btn btn-xs btn-ghost">반려</button></form></div>
     </article>`;
   }).join("");

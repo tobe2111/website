@@ -20,6 +20,8 @@ export const STORED_KEYS = [
   // 월 구독 정기결제(billing.js). 자동결제는 'API 개별 연동 키' 로만 된다 — 결제위젯 키(gck/gsk)는 받지 않는다.
   // test_ 로 시작하면 테스트 결제(실제 돈이 안 빠짐), live_ 로 시작하면 실제 결제다.
   ["TOSS_CLIENT_KEY", "토스페이먼츠 클라이언트 키", /^(test|live)_ck_[\w]{8,100}$/, "토스페이먼츠 개발자센터 → API 키 → API 개별 연동 키의 클라이언트 키 (test_ck_… 또는 live_ck_…)"],
+  // 광고 리포트 대시보드의 "궁금한 걸 물어보세요"(adsAi.js). 없으면 그 칸이 보이지 않는다.
+  ["ANTHROPIC_API_KEY", "AI 질문용 Anthropic API 키", /^sk-ant-[\w-]{20,300}$/, "console.anthropic.com → API Keys 에서 만든 키 (sk-ant-…). 광고 리포트 대시보드의 '궁금한 걸 물어보세요' 에 씁니다"],
   ["TOSS_SECRET_KEY", "토스페이먼츠 시크릿 키", /^(test|live)_sk_[\w]{8,100}$/, "같은 곳의 시크릿 키 (test_sk_… 또는 live_sk_…). 클라이언트 키와 같은 상점·같은 모드여야 합니다"],
 ];
 const settingKey = (name) => `key_${name}`;

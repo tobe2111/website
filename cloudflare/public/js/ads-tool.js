@@ -110,6 +110,14 @@
   function renderKpis(t, s, P) {
     var fake = t.reported > 0 ? 1 - t.real / t.reported : 0;
     var lossCost = lastGroups.filter(function (g) { return g.profit < 0; }).reduce(function (a, g) { return a + g.cost; }, 0);
+    // 상담 신청 칸 — 동의하고 보낼 때만 이 요약 숫자가 함께 간다
+    var lf = document.querySelector(".ads-lead-form");
+    if (lf) {
+      var set = function (k, v) { var el = lf.querySelector('[name="' + k + '"]'); if (el) el.value = v; };
+      set("d_platform", platform); set("d_cost", Math.round(t.cost)); set("d_reported", Math.round(t.reported));
+      set("d_fake", Math.round(fake * 100)); set("d_profit", Math.round(t.profit)); set("d_loss", Math.round(lossCost));
+      $("leadTitle").textContent = "허수 " + pct(fake) + ", 새는 광고비 " + won(lossCost) + " — 무료 상담 받기";
+    }
     $("kpis").innerHTML = [
       kpi("광고비" + (s.vat ? " (부가세 포함)" : ""), won(t.cost), "클릭 " + t.clk.toLocaleString("ko-KR") + "회 · 클릭당 " + won(t.clk ? t.cost / t.clk : 0)),
       kpi(P.label + " 표시 ROAS", pct(t.cost ? t.reported / t.cost : 0), "표시 매출 " + won(t.reported), "is-warn"),

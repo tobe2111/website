@@ -14,6 +14,7 @@ import { sha256Hex, timingSafeEqual, b64uFromBytes } from "./crypto.js";
 import { json, back } from "./http.js";
 import { cap, EMAIL_RE } from "./util.js";
 import * as D from "./db.js";
+import { sendVia, notifyEnabled, costOf } from "./notify.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
 export const SYNC_HASH_KEY = "ads_sync_token_hash";
@@ -203,7 +204,7 @@ export async function checkSyncToken(db, request) {
 const NO_STORE = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
 const jres = (obj, status = 200) => json(obj, status, NO_STORE);
 
-export async function handleApi({ db, url, request }) {
+export async function handleApi({ env, db, url, request }) {
   const path = url.pathname.replace(/\/+$/, "");
   const m = request.method;
   if (!(await checkSyncToken(db, request))) {
@@ -216,6 +217,15 @@ export async function handleApi({ db, url, request }) {
     const out = await syncClients(db, body.value && body.value.clients);
     await D.setSetting(db, SYNC_LAST_KEY, new Date().toISOString());
     return jres(out);
+  }
+  const nm = /^\/ads\/api\/notify\/(\d{1,20})$/.exec(path);
+  if (nm) {
+    if (m !== "POST") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const c = await getClient(db, nm[1]);
+    if (!c) return jres({ error: "등록되지 않은 고객입니다." }, 404);
+    const body = await readJson(request, 20000);
+    if (body.error) return jres({ error: body.error }, body.status);
+    return jres(await sendAlimtalk({ env, db, url }, c, body.value));
   }
   const mm = /^\/ads\/api\/reports\/(\d{1,20})\/monthly\/([^/]+)$/.exec(path);
   if (mm) {
@@ -480,3 +490,61 @@ export function risksOf(c, win, now = Date.now(), today = kstToday(now)) {
   return out;
 }
 export const riskScore = (risks) => risks.reduce((a, r) => a + r.w, 0);
+
+// ---------- 하루 횟수 제한 ----------
+// 같은 열쇠로 오늘 몇 번 했는지 세고, 넘으면 false. 이틀 지난 줄은 쓸 때 지운다.
+export async function takeQuota(db, key, max, today = kstToday()) {
+  const k = cap(String(key), 120);
+  const r = await D.first(db, "SELECT day, n FROM ads_limits WHERE k=?", k);
+  const n = r && r.day === today ? Number(r.n) : 0;
+  if (n >= max) return false;
+  await D.run(db, "INSERT INTO ads_limits (k, day, n) VALUES (?,?,?) ON CONFLICT(k) DO UPDATE SET day=excluded.day, n=excluded.n", k, today, n + 1);
+  if (Math.random() < 0.05) await D.run(db, "DELETE FROM ads_limits WHERE day < ?", ymdOf(dayNum(today) - 2)).catch(() => {});
+  return true;
+}
+
+// ---------- 알림톡 (자동 실행이 부른다) ----------
+// 템플릿 심사는 운영사의 일이다. 승인된 템플릿 코드를 콘솔에 넣기 전에는 보내지 않고 이유만 돌려준다(오류 아님).
+// 알림톡 비용은 고객사가 아니라 운영사가 낸다 — 상인회 지갑(sendOne)이 아니라 발송 길(sendVia)만 빌린다.
+export const ALIMTALK_TPL_KEY = "ads_alimtalk_template";
+export const ALIMTALK_MAX_KEY = "ads_alimtalk_daily_max";
+export const ALIMTALK_DEFAULT_MAX = 300;
+export const NOTIFY_KINDS = { daily: "매일 리포트", weekly: "주간 리포트", monthly: "월간 보고서", alert: "이상 신호" };
+// 카카오에 등록할 템플릿 원문 — 보내는 글이 이 모양과 글자까지 같아야 한다
+export const ALIMTALK_TEMPLATE_TEXT = "[유어팀 광고 리포트]\n#{제목}\n\n#{내용}";
+export function alimtalkText(title, lines) {
+  return `[유어팀 광고 리포트]\n${title}\n\n${lines.join("\n")}`;
+}
+export async function sendAlimtalk({ env, db, url }, c, b) {
+  if (!b || typeof b !== "object") return { ok: false, reason: "bad_request" };
+  const kind = String(b.kind || "");
+  if (!Object.prototype.hasOwnProperty.call(NOTIFY_KINDS, kind)) return { ok: false, reason: "bad_kind" };
+  const title = cap(String(b.title || "").replace(/\s+/g, " ").trim(), 60);
+  const lines = (Array.isArray(b.lines) ? b.lines : []).slice(0, 5).map((x) => cap(String(x).replace(/\s+/g, " ").trim(), 120)).filter(Boolean);
+  if (!title || !lines.length) return { ok: false, reason: "bad_request" };
+  // 버튼 주소는 이 사이트의 그 고객 대시보드만 — 남의 주소로 보내는 통로가 되지 않게
+  const link = String(b.link || "");
+  const own = `${url.origin}/ads/r/${c.token}`;
+  if (link && link !== own && !link.startsWith(own + "/")) return { ok: false, reason: "bad_link" };
+  if (!c.alimtalk || !D.isValidPhone(c.phone)) return { ok: false, reason: "not_enabled" };
+  const tpl = String((await D.getSetting(db, ALIMTALK_TPL_KEY)) || "").trim();
+  if (!tpl) return { ok: false, reason: "template_not_configured" };
+  if (!notifyEnabled(env)) return { ok: false, reason: "notify_not_configured" };
+  const max = Number(await D.getSetting(db, ALIMTALK_MAX_KEY)) || ALIMTALK_DEFAULT_MAX;
+  if (!(await takeQuota(db, "alimtalk", max))) return { ok: false, reason: "daily_limit" };
+  let r;
+  try { r = await sendVia(env, { to: D.normalizePhone(c.phone), templateCode: tpl, text: alimtalkText(title, lines), buttonName: "리포트 보기", buttonUrl: link || own }); }
+  catch (e) { r = { ok: false, error: String((e && e.message) || e).slice(0, 200) }; }
+  if (!r.ok) return { ok: false, reason: "send_failed", error: cap(String(r.error || ""), 200) };
+  return { ok: true, cost: await costOf(db, "alimtalk").catch(() => 0) };
+}
+export async function superAdsAlimtalk(ctx) {
+  const { db, form } = ctx;
+  const tpl = cap(String(form.get("template") || "").trim(), 60);
+  if (tpl && !/^[\w-]{2,60}$/.test(tpl)) return back(`${HERE}#alimtalk`, "템플릿 코드는 영문 · 숫자 · - · _ 만 됩니다.", true);
+  const max = Math.round(clampNum(form.get("daily_max"), 1, 100000, ALIMTALK_DEFAULT_MAX));
+  await D.setSetting(db, ALIMTALK_TPL_KEY, tpl);
+  await D.setSetting(db, ALIMTALK_MAX_KEY, String(max));
+  await audit(ctx, "광고리포트알림톡설정", tpl ? "템플릿 저장" : "템플릿 비움");
+  return back(`${HERE}#alimtalk`, "알림톡 설정을 저장했습니다.");
+}

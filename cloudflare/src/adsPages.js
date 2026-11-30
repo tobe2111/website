@@ -14,6 +14,10 @@ import { html, json, notFoundResponse } from "./http.js";
 import * as D from "./db.js";
 import * as A from "./ads.js";
 import { BIZ, serviceHostPath } from "./homepageSite.js";
+import { askEnabled, askClaude, compactContext, ASK_MAX_CHARS, ASK_PER_DAY } from "./adsAi.js";
+import { turnstileWidget, turnstileScript, turnstileVerify } from "./turnstile.js";
+import { back } from "./http.js";
+import { cap, EMAIL_RE } from "./util.js";
 
 const PRODUCT = { name: "유어팀 광고 리포트", home: "/ads", mark: "storefront", nav: false };
 const CSS = () => `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />`;
@@ -170,13 +174,29 @@ export async function adsTool(ctx) {
         <div class="table-scroll"><table class="ads-table"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
         <p id="tableNote" class="ads-muted"></p>
       </section>
+      <section class="ads-panel ads-lead ads-noprint" id="lead">
+        <h2 class="ads-h3" id="leadTitle">새는 광고비, 같이 잡아 드릴까요?</h2>
+        <p class="ads-muted">무료 상담을 신청하시면 담당자가 연락드립니다. 동의하시면 <b>위 진단의 요약 숫자</b>(광고비 · 허수 비율 · 실제 이익)만 함께 전달됩니다. 올린 파일은 보내지 않습니다.</p>
+        <form method="post" action="/ads/lead" class="ads-form ads-lead-form">
+          <label>이름<input type="text" name="name" maxlength="60" required autocomplete="name" /></label>
+          <label>업체명<input type="text" name="company" maxlength="100" required autocomplete="organization" /></label>
+          <label>휴대폰<input type="tel" name="phone" maxlength="20" autocomplete="tel" /></label>
+          <label>메일<input type="email" name="email" maxlength="120" autocomplete="email" /></label>
+          <input type="hidden" name="d_platform" value="" /><input type="hidden" name="d_cost" value="" /><input type="hidden" name="d_reported" value="" />
+          <input type="hidden" name="d_fake" value="" /><input type="hidden" name="d_profit" value="" /><input type="hidden" name="d_loss" value="" />
+          <label class="ads-check ads-wide2"><input type="checkbox" name="agree" value="1" required /> 상담을 위한 개인정보(이름 · 업체명 · 연락처)와 진단 요약 숫자 수집 · 이용에 동의합니다. <a href="/privacy" target="_blank">개인정보처리방침</a></label>
+          ${turnstileWidget(ctx.env)}
+          <div class="ads-wide2"><button class="btn btn-primary">무료 상담 받기</button></div>
+        </form>
+      </section>
+      <p class="ads-noprint ads-center"><button type="button" class="btn btn-ghost btn-sm" data-print>진단 결과 인쇄 · PDF로 저장</button></p>
       <p class="ads-muted ads-center">이 계산은 참고용입니다. 광고 설정은 직접 확인하고 바꿔 주세요. · <a href="/ads">매일 자동으로 받아 보기 →</a></p>
     </div>
   </div>
 </div>`;
-  return html(layout({ title: "광고 실마진 분석 (무료)", user: ctx.user, body, csrf: ctx.csrf, product: PRODUCT, head: CSS(),
+  return html(layout({ title: "광고 실마진 분석 (무료)", user: ctx.user, body: flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok") + body, csrf: ctx.csrf, product: PRODUCT, head: CSS(),
     description: "쿠팡 · 네이버 광고 보고서 엑셀을 올리면 허수 전환을 걷어내고 실제로 남는 돈을 계산합니다. 파일은 브라우저 밖으로 나가지 않습니다.",
-    scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-chart.js", "/js/ads-tool.js") }));
+    scripts: turnstileScript(ctx.env) + js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-chart.js", "/js/ads-tool.js", "/js/ads-print.js") }));
 }
 
 // ======================= 고객사 대시보드 (/ads/r/:token) =======================
@@ -204,8 +224,12 @@ export async function adsDashboard(ctx) {
     const body = `<div class="ads"><section class="section"><div class="container narrow">
       <section class="ads-panel"><p class="ads-eyebrow">유어팀 광고 리포트</p>
         <h1 class="ads-h2">${esc(c.name)} 님</h1>
-        <p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p></section></div></section></div>`;
-    return html(layout({ title, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD }), 200, PRIVATE_HEADERS);
+        <p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p></section>
+      <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, null, null, actions, months), empty: true })}</script>
+      <div id="adsApp"></div></div></section></div>`;
+    // 리포트가 없어도 쿠팡 보고서는 사장님이 직접 올릴 수 있다 — 그 칸만 그린다
+    return html(layout({ title, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
+      scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
   }
   const body = `<div class="ads ads-app"><div class="container">
     <script type="application/json" id="adsData">${safeJson(dashData(ctx, c, report, coupang, actions, months))}</script>
@@ -213,7 +237,7 @@ export async function adsDashboard(ctx) {
     <noscript><p class="flash flash-err">이 화면은 브라우저의 자바스크립트로 그립니다. 자바스크립트를 켜 주세요.</p></noscript>
   </div></div>`;
   return html(layout({ title, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
-    scripts: js("/js/ads-chart.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
+    scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-chart.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
 }
 
 const isOperator = (ctx) => !!(ctx.user && ctx.user.role === "SUPERADMIN");
@@ -222,7 +246,8 @@ function dashData(ctx, c, report, coupang, actions, months) {
   const list = A.actionsWithEffect(actions, report, coupang).map((a, i) => ({ ...a,
     canDelete: operator || A.canClientDelete(actions[i]) }));
   return { name: c.name, report, coupang, actions: list, saved: A.totalSaved(list), months, actionKinds: A.ACTIONS,
-    csrf: ctx.csrf || "", operator, base: `/ads/r/${c.token}` };
+    csrf: ctx.csrf || "", operator, base: `/ads/r/${c.token}`, canAsk: askEnabled(ctx.env), askMax: ASK_MAX_CHARS,
+    settings: { margin: c.margin, organic: c.organic, minClicks: c.min_clicks } };
 }
 
 // ---------- 조치함 (추천 실행 기록) ----------
@@ -260,6 +285,71 @@ export async function adsDeleteAction(ctx) {
   if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
   const r = await A.deleteAction(ctx.db, c.customer_id, ctx.params.aid, { operator: isOperator(ctx) });
   return r.error ? json({ error: r.error }, 403, NOSTORE) : json({ ok: true }, 200, NOSTORE);
+}
+
+// ---------- 고객사가 직접 쿠팡 보고서를 올린다 ----------
+// 운영사 콘솔과 같은 계산(ads-analyze.js)을 고객 브라우저에서 하고 결과만 보낸다. 링크(토큰)가 권한이고,
+// 다른 사이트 요청 차단 · CSRF · 1MB · 하루 10번.
+export const CLIENT_COUPANG_PER_DAY = 10;
+export async function adsClientCoupang(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return json({ error: "링크가 맞지 않습니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const r = A.checkCoupang(ctx.form.get("report"));
+  if (r.error) return json({ error: r.error }, 400, NOSTORE);
+  if (!isOperator(ctx) && !(await A.takeQuota(ctx.db, `cpup:${c.customer_id}`, CLIENT_COUPANG_PER_DAY)))
+    return json({ error: "오늘은 더 올릴 수 없습니다. 내일 다시 올려 주세요." }, 429, NOSTORE);
+  await A.saveCoupang(ctx.db, c.customer_id, r.value);
+  return json({ ok: true }, 200, NOSTORE);
+}
+
+// ---------- AI 에게 질문 ----------
+export async function adsAsk(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return json({ error: "링크가 맞지 않습니다." }, 404, NOSTORE);
+  if (!askEnabled(ctx.env)) return json({ error: "지금은 질문을 받지 않습니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const q = String(ctx.form.get("question") || "").trim();
+  if (!q) return json({ error: "궁금한 것을 적어 주세요." }, 400, NOSTORE);
+  if (q.length > ASK_MAX_CHARS) return json({ error: `질문은 ${ASK_MAX_CHARS}자까지 됩니다.` }, 400, NOSTORE);
+  if (!(await A.takeQuota(ctx.db, `ask:${c.customer_id}`, ASK_PER_DAY)))
+    return json({ error: `질문은 하루 ${ASK_PER_DAY}번까지 됩니다. 내일 다시 물어봐 주세요.` }, 429, NOSTORE);
+  const [report, coupang, months] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id), A.listMonths(ctx.db, c.customer_id)]);
+  if (!report && !coupang) return json({ error: "아직 리포트가 없어 답할 수 없습니다." }, 400, NOSTORE);
+  const monthly = months.length ? await A.getMonthly(ctx.db, c.customer_id, months[0]) : null;
+  const r = await askClaude(ctx.env, q, compactContext(report, coupang, monthly));
+  return json(r.error ? { error: r.error } : { answer: r.answer }, r.error ? 502 : 200, NOSTORE);
+}
+
+// ---------- 무료 진단 → 상담 신청 ----------
+// 운영사 영업 파이프라인(입점 신청과 같은 applications 표 · 알림)에 넣는다 — 따로 장부를 만들지 않는다.
+// 동의한 경우에만, 그리고 진단 결과의 요약 숫자만 함께 간다(파일은 애초에 서버로 오지 않는다).
+export async function adsLead(ctx) {
+  if (offSite(ctx)) return notFoundResponse(ctx);
+  const { db, env, form, ip } = ctx;
+  const to = "/ads/tool#lead";
+  if (!(await turnstileVerify(env, form.get("cf-turnstile-response"), ip))) return back(to, "봇 방지 확인에 실패했습니다. 다시 시도해 주세요.", true);
+  if (form.get("agree") !== "1") return back(to, "개인정보 수집 · 이용에 동의해 주세요.", true);
+  const name = cap(String(form.get("name") || "").trim(), 60);
+  const company = cap(String(form.get("company") || "").trim(), 100);
+  const phone = cap(String(form.get("phone") || "").trim(), 40);
+  const email = cap(String(form.get("email") || "").toLowerCase().trim(), 120);
+  if (!name || !company) return back(to, "이름과 업체명을 적어 주세요.", true);
+  if (!D.isValidPhone(phone) && !EMAIL_RE.test(email)) return back(to, "연락받을 휴대폰 번호나 메일 주소를 적어 주세요.", true);
+  if (!(await A.takeQuota(db, `lead:${String(ip).slice(0, 60)}`, 5))) return back(to, "신청이 너무 많습니다. 잠시 뒤 다시 해 주세요.", true);
+  const num = (k) => { const n = Number(form.get(k)); return form.get(k) !== null && form.get(k) !== "" && Number.isFinite(n) ? Math.round(n) : null; };
+  const pf = form.get("d_platform") === "naver" ? "네이버" : form.get("d_platform") === "coupang" ? "쿠팡" : "";
+  const lines = ["[광고 실마진 무료 진단에서 온 상담 신청]"];
+  if (pf && num("d_cost") != null) {
+    lines.push(`매체 ${pf} · 광고비 ${num("d_cost").toLocaleString("ko-KR")}원 · 표시 매출 ${(num("d_reported") || 0).toLocaleString("ko-KR")}원`);
+    lines.push(`허수 ${num("d_fake") || 0}% · 실제 이익 ${(num("d_profit") || 0).toLocaleString("ko-KR")}원 · 손해 중인 광고비 ${(num("d_loss") || 0).toLocaleString("ko-KR")}원`);
+  }
+  const memo = cap(String(form.get("message") || "").trim(), 1000);
+  if (memo) lines.push(`남긴 말: ${memo}`);
+  const app = await D.createApplication(db, { assocName: company, contactName: name, contactEmail: EMAIL_RE.test(email) ? email : "", contactPhone: D.isValidPhone(phone) ? phone : "", message: lines.join("\n") });
+  await D.run(db, "UPDATE applications SET source='ads' WHERE id=?", app.id);
+  await D.createNotification(db, { associationId: null, kind: "application", message: `광고 진단 상담 신청: ${company}`, link: "/super#s-sales" });
+  return back(to, "상담 신청이 접수되었습니다. 곧 연락드리겠습니다.");
 }
 
 // ======================= 월말 결산 보고서 (/ads/r/:token/m/:ym) =======================
@@ -504,6 +594,15 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <p class="panel-hint ads-small">마진율: 판매가에서 원가 · 수수료 · 배송비를 뺀 순이익 비율 · 자연구매: 광고가 없어도 샀을 구매 비율 · 최소 클릭: 이보다 적으면 '판단 보류'</p>
   </section>`;
 
+  const [tplCode, tplMax] = await Promise.all([D.getSetting(db, A.ALIMTALK_TPL_KEY), D.getSetting(db, A.ALIMTALK_MAX_KEY)]);
+  const alimPanel = `<details class="panel panel-fold" id="alimtalk"><summary class="panel-title">알림톡 <span class="badge ${tplCode ? "badge-ok" : "badge-muted"}">${tplCode ? "템플릿 있음" : "템플릿 없음"}</span></summary>
+    <p class="panel-hint">고객마다 <b>휴대폰</b>을 넣고 <b>알림톡도 보내기</b>를 켜면, 자동 실행이 메일과 함께 알림톡을 보냅니다. 알림톡 비용은 운영사가 냅니다(고객사 충전금에서 빠지지 않습니다).
+      카카오 심사를 받은 템플릿이 있어야 나갑니다. 아래 원문을 <b>그대로</b> 카카오 비즈니스 채널에 등록하고, 버튼은 웹링크 <b>리포트 보기</b> 하나로 둡니다.</p>
+    <pre class="code-block" data-select-all>${esc(A.ALIMTALK_TEMPLATE_TEXT)}</pre>
+    <form method="post" action="/super/ads/alimtalk" class="stack-form compact">
+      <div class="form-two"><label>승인된 템플릿 코드<input type="text" name="template" value="${esc(tplCode || "")}" maxlength="60" placeholder="카카오 심사 통과 코드" /></label>
+        <label>하루 최대 발송<input type="number" name="daily_max" value="${esc(tplMax || A.ALIMTALK_DEFAULT_MAX)}" min="1" max="100000" /></label></div>
+      <button class="btn btn-ghost btn-sm">저장</button></form></details>`;
   const guide = `<details class="panel panel-fold"${hasKey ? "" : " open"}><summary class="panel-title">처음 설정 (한 번만)</summary>
     <ol class="ads-steps">
       <li><b>네이버 API 키 받기</b> — 대행사 계정으로 <a href="https://searchad.naver.com" target="_blank" rel="noopener">네이버 광고시스템</a>에 로그인 →
@@ -553,6 +652,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       ${keyPanel}
       ${board}
       ${listPanel}
+      ${alimPanel}
       ${guide}
     </div></div></div></section>`;
   return html(layout({ title: "광고 리포트", console: "super", user, body, csrf, head: CSS(),

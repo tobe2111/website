@@ -1067,6 +1067,12 @@ CREATE TABLE IF NOT EXISTS ads_history (
   profit      REAL NOT NULL DEFAULT 0,
   PRIMARY KEY (customer_id, date)
 );
+-- 하루 횟수 제한 (고객 쿠팡 올리기 · AI 질문 · 알림톡). 이틀 지난 줄은 쓸 때 지운다
+CREATE TABLE IF NOT EXISTS ads_limits (
+  k   TEXT PRIMARY KEY,
+  day TEXT NOT NULL,
+  n   INTEGER NOT NULL DEFAULT 0
+);
 -- 월말 결산 보고서 (고객 · 달마다 한 벌)
 CREATE TABLE IF NOT EXISTS ads_monthly (
   customer_id TEXT NOT NULL,
@@ -1832,6 +1838,10 @@ async function migrateColumns(db) {
   cost        REAL NOT NULL DEFAULT 0,
   profit      REAL NOT NULL DEFAULT 0,
   PRIMARY KEY (customer_id, date))`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_limits (
+  k   TEXT PRIMARY KEY,
+  day TEXT NOT NULL,
+  n   INTEGER NOT NULL DEFAULT 0)`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_monthly (
   customer_id TEXT NOT NULL,
   month       TEXT NOT NULL,

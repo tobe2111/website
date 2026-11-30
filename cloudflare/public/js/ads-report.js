@@ -300,6 +300,18 @@
       return '<a class="btn btn-ghost btn-xs" href="' + esc(BASE + "/m/" + m) + '">' + esc(m.slice(0, 4)) + "년 " + Number(m.slice(5)) + "월</a>";
     }).join("") + '</div><p class="ads-muted ads-small">열어서 \'PDF로 저장\' 을 누르면 파일로 받을 수 있습니다.</p>');
   }
+  function askPanel() {
+    if (!data.canAsk || !BASE) return "";
+    return panel('<h2 class="ads-h3">궁금한 걸 물어보세요</h2><p class="ads-muted ads-small">이 리포트의 숫자를 바탕으로 AI 가 답합니다. 광고 설정을 바꾸지는 않습니다. 하루 20번까지.</p>' +
+      '<form class="ads-ask" data-ask><textarea name="question" maxlength="' + esc(data.askMax || 300) + '" placeholder="예: 어떤 키워드부터 줄이면 좋을까요?" aria-label="질문"></textarea>' +
+      '<p class="ads-row" style="margin-top:8px"><span class="ads-muted ads-small" data-ask-msg role="status"></span><button class="btn btn-primary btn-sm">물어보기</button></p></form><div class="ads-answer" data-ask-answer hidden></div>');
+  }
+  function uploadPanel() {
+    if (!BASE || !window.AdsXlsx || !window.AdsAnalyze) return "";
+    return panel('<h2 class="ads-h3">' + (C ? "쿠팡 보고서 새로 올리기" : "쿠팡 광고도 함께 보기") + '</h2>' +
+      '<p class="ads-muted ads-small">쿠팡 광고센터 → 보고서에서 받은 엑셀(.xlsx)을 고르면, 이 브라우저 안에서 계산해 <b>결과만</b> 저장합니다. 파일 자체는 보내지 않습니다. 하루 10번까지.</p>' +
+      '<label class="btn btn-ghost btn-sm ads-file">파일 고르기<input type="file" accept=".xlsx,.xls,.csv" data-cp-file aria-label="쿠팡 광고 보고서 파일" /></label> <span class="ads-small" data-cp-msg role="status"></span>');
+  }
   // 조치함 — 고른 내용을 이 사이트로 보낸다(CSRF 토큰 포함). 저장되면 새로 그린다.
   var dlg = null;
   function post(url, fields) {
@@ -346,14 +358,50 @@
   if (R) panes.push(["naver", "네이버", naverPane]);
   if (C) panes.push(["coupang", "쿠팡", coupangPane]);
   CHN.forEach(function (c) { panes.push([c[0], c[1], function () { return channelPane(c[0], c[1]); }]); });
-  if (!panes.length) { app.innerHTML = panel('<h1 class="ads-h2">' + esc(NAME) + " 님</h1><p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p>"); return; }
+  if (!panes.length) {
+    // 안내 문구는 서버가 이미 그렸다(data.empty) — 여기서는 쿠팡 올리기 칸만
+    app.innerHTML = (data.empty ? "" : panel('<h1 class="ads-h2">' + esc(NAME) + " 님</h1><p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p>")) + uploadPanel();
+    bindUpload();
+    return;
+  }
   var tabs = panes.length > 1 ? '<div class="ads-tabs" role="tablist">' + panes.map(function (p, i) {
     return '<button type="button" role="tab" class="ads-tab' + (i === 0 ? " on" : "") + '" data-pane="' + p[0] + '" aria-selected="' + (i === 0) + '">' + esc(p[1]) + "</button>";
   }).join("") + "</div>" : "";
   app.innerHTML = alertBox + tabs + panes.map(function (p, i) {
     return '<div class="ads-pane" role="tabpanel" id="pane-' + p[0] + '"' + (i === 0 ? "" : " hidden") + ">" + p[2]() + "</div>";
-  }).join("") + actionsPanel() + monthsPanel();
+  }).join("") + askPanel() + actionsPanel() + monthsPanel() + uploadPanel();
   after.forEach(function (fn) { try { fn(); } catch (e) { /* 한 칸이 실패해도 나머지는 보인다 */ } });
+  app.addEventListener("submit", function (e) {
+    var f = e.target.closest && e.target.closest("[data-ask]");
+    if (!f) return;
+    e.preventDefault();
+    var q = f.question.value.trim(), msg = f.querySelector("[data-ask-msg]"), out = app.querySelector("[data-ask-answer]"), btn = f.querySelector("button");
+    if (!q) { msg.textContent = "궁금한 것을 적어 주세요."; return; }
+    btn.disabled = true; msg.textContent = "답을 만드는 중입니다… (길면 1분)";
+    post(BASE + "/ask", { question: q }).then(function (j) {
+      btn.disabled = false;
+      if (j && j.answer) { msg.textContent = ""; out.hidden = false; out.textContent = j.answer; } // 답은 글자로만 넣는다
+      else msg.textContent = (j && j.error) || "답을 받지 못했습니다.";
+    }, function () { btn.disabled = false; msg.textContent = "연결이 끊겼습니다. 다시 해 주세요."; });
+  });
+  bindUpload();
+  function bindUpload() { app.addEventListener("change", function (e) {
+    var input = e.target;
+    if (!input.matches || !input.matches("[data-cp-file]") || !input.files || !input.files[0]) return;
+    var file = input.files[0], msg = app.querySelector("[data-cp-msg]"), st = data.settings || {};
+    msg.textContent = "계산 중… " + file.name;
+    file.arrayBuffer().then(function (buf) { return window.AdsXlsx.read(new Uint8Array(buf), file.name); }).then(function (sheets) {
+      var parsed = window.AdsAnalyze.parse(sheets, "coupang");
+      var rep = window.AdsAnalyze.coupangReport(parsed, { margin: n(st.margin) || 25, organic: n(st.organic), minClicks: n(st.minClicks) || 30, vat: true, basis: "dSales14", unitMargins: {} }, file.name);
+      var json = JSON.stringify(rep);
+      if (new Blob([json]).size > 1000000) throw new Error("결과가 너무 큽니다. 기간을 줄여 다시 받아 주세요.");
+      msg.textContent = "저장하는 중…";
+      return post(BASE + "/coupang", { report: json });
+    }).then(function (j) {
+      input.value = "";
+      if (j && j.ok) location.reload(); else msg.textContent = (j && j.error) || "저장하지 못했습니다.";
+    }).catch(function (err) { input.value = ""; msg.textContent = (err && err.message) || "파일을 읽지 못했습니다."; });
+  }); }
   app.addEventListener("click", function (e) {
     var cp = e.target.closest && e.target.closest("[data-copy-text]");
     if (cp) { copyText(cp.getAttribute("data-copy-text"), function () { var t0 = cp.textContent; cp.textContent = "복사됨"; setTimeout(function () { cp.textContent = t0; }, 1500); }); return; }

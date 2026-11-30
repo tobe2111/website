@@ -258,7 +258,8 @@ async function aligoToken(env) {
 
 // 한 건 발송. 성공 시 {ok:true}, 실패 시 {ok:false, error}
 // smsFallback: 알림톡 수신 불가(미가입·차단) 시 문자로 대체 발송 — 알리고 failover 사용
-async function sendVia(env, { to, templateCode, text, smsFallback = true, buttonName = "", buttonUrl = "" }) {
+// 광고 리포트 알림톡(ads.js)도 이 길로 보낸다 — 그쪽은 조직(상인회) 지갑이 아니라 운영사 비용이라 sendOne 을 거치지 않는다.
+export async function sendVia(env, { to, templateCode, text, smsFallback = true, buttonName = "", buttonUrl = "" }) {
   const token = await aligoToken(env);
   const body = new URLSearchParams({
     apikey: cfg(env, "ALIGO_API_KEY"),
