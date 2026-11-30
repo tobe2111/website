@@ -442,8 +442,25 @@ function responsive(html) {
     // 화면 전체 배경(첫 화면)은 화면 폭 그대로, 나머지는 휴대폰 100% · PC 절반 기준
     const before = all.slice(Math.max(0, off - 80), off);
     const sizes = /(phero__bg|hero__bg|bizcard__img)[^<]*$/.test(before) || /phero__bg|hero__bg/.test(before) ? "100vw" : "(max-width: 760px) 100vw, 50vw";
-    return `<img${a} src="${url}" srcset="${ver(small)} 800w, ${ver(url)} ${w}w" sizes="${sizes}"${b}>`;
+    // 화면이 아주 촘촘한 휴대폰(3배)도 800px 사진이면 눈으로 차이가 없다 — 큰 원본 대신 작은 사진을 받게 해 첫 화면을 앞당긴다
+    const cap = "(max-width: 430px) and (min-resolution: 2.5dppx) 266px, ";
+    return `<img${a} src="${url}" srcset="${ver(small)} 800w, ${ver(url)} ${w}w" sizes="${cap}${sizes}"${b}>`;
   });
+}
+
+// 첫 화면 큰 사진(대개 LCP — 첫 화면에서 가장 큰 그림)은 다른 파일보다 먼저 받게 하고, 아래쪽 지연 사진은 그리기를 미룬다
+// 대상: 본문 첫 구역 안의 첫 사진이 가로 600px 이상이고 지연 로딩이 아닐 때만 (작은 로고 줄 · 아래쪽 사진은 건드리지 않음)
+function priority(html) {
+  html = html.replace(/<img\b(?![^>]*\sdecoding=)([^>]*\sloading="lazy"[^>]*)>/g, (m, a) => `<img decoding="async"${a}>`);
+  // 흐르는 로고 줄은 화면에 바로 보이지만 작다 — 제목 · 스타일 파일이 먼저 오도록 뒤로 미룬다 (보이는 모습은 그대로)
+  html = html.replace(/(<div class="marquee__track">)([\s\S]*?)(<\/div>)/g, (m, a, inner, z) =>
+    a + inner.replace(/<img\b(?![^>]*\s(?:loading|fetchpriority)=)/g, '<img fetchpriority="low" decoding="async"') + z);
+  const m = html.indexOf("<main"), end = html.indexOf("</section>", m);
+  if (m < 0 || end < 0) return html;
+  const re = /<img\b[^>]*>/g; re.lastIndex = m;
+  const x = re.exec(html);
+  if (!x || x.index > end || /\s(loading="lazy"|fetchpriority=)/.test(x[0]) || +(x[0].match(/\swidth="(\d+)"/) || [])[1] < 600) return html;
+  return html.slice(0, x.index) + x[0].replace("<img", '<img fetchpriority="high"') + html.slice(x.index + x[0].length);
 }
 
 const PAGES = []; // 검색엔진에 내보내는 페이지 (sitemap · llms.txt · RSS 가 쓴다)
@@ -532,7 +549,7 @@ function renderRaw(raw, file, route, lang, post) {
   const html = fill(partial(lang, "head")) + fill(header) + `<main id="main">\n${main}\n</main>\n` + fill(partial(lang, "footer"));
   const dest = join(DIST, out);
   mkdirSync(dirname(dest), { recursive: true });
-  writeFileSync(dest, versioned(responsive(shotSize(sized(html)))));
+  writeFileSync(dest, versioned(priority(responsive(shotSize(sized(html))))));
   if (!meta.noindex) PAGES.push({ lang, path, url, canonical, meta: { ...meta, description: desc }, title, modified, post, main });
   return url;
 }
@@ -593,9 +610,9 @@ function blogList(lang) {
   const en = lang === "en";
   const search = list.length > 12 ? `<div class="psearch"><label class="sr-only" for="psearch">${en ? "Search articles" : "글 검색"}</label><input id="psearch" type="search" placeholder="${en ? "Search articles" : "제목 · 내용으로 글 찾기"}" autocomplete="off" data-psearch><p class="psearch__n" data-pcount aria-live="polite"></p></div>\n    ` : "";
   const more = list.length > 12 ? `\n    <p class="pmore"><button type="button" class="btn btn--ghost" data-pmore data-label="${en ? "Show more" : "글 더 보기"}">${en ? "Show more" : "글 더 보기"}</button></p>\n    <p class="empty" data-pempty hidden>${en ? "No articles match." : "찾는 글이 없습니다. 다른 낱말로 찾아보세요."}</p>` : "";
-  return bar + search + `<div class="posts" data-prods data-hide data-page="12" data-unit="${en ? "" : "편"}">` + list.map((p) => `
+  return bar + search + `<div class="posts" data-prods data-hide data-page="12" data-unit="${en ? "" : "편"}">` + list.map((p, i) => `
       <a class="post-card" data-cat="${esc(p.category || t.blogDefaultCategory)}" href="${LANGS[lang].prefix}/blog/${p.slug}/">
-        <div class="post-card__img">${p.cover ? `<img src="${esc(p.cover)}" alt="" loading="lazy">` : ""}</div>
+        <div class="post-card__img">${p.cover ? `<img src="${esc(p.cover)}" alt=""${i ? ' loading="lazy"' : ' fetchpriority="high"'}>` : ""}</div>
         <div class="post-card__tx"><span class="k">${esc(p.category || t.blogDefaultCategory)} · <time datetime="${p.date}">${p.date.replace(/-/g, ".")}</time>${viewsTag(p, lang)}</span>
         <b>${esc(p.title)}</b><p>${esc(p.summary || "")}</p></div>
       </a>`).join("") + `\n    </div>` + more;
