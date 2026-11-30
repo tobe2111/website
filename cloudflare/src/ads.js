@@ -83,7 +83,8 @@ function cleanIds(get, prev) {
     startedAt: startedAtOf(get("started_at"), prev, ["1", "on", "true", true].includes(get("enabled"))),
     convBasis: Object.prototype.hasOwnProperty.call(CONV_BASES, String(get("conv_basis") ?? "")) ? String(get("conv_basis")) : (prev.conv_basis || "purchase"),
     refundRate: refundOf(get("refund_rate"), prev),
-    experiment: ["1", "on", "true", true].includes(get("experiment")) };
+    experiment: ["1", "on", "true", true].includes(get("experiment")),
+    autopilot: ["1", "on", "true", true].includes(get("autopilot")) };
 }
 // 반품 · 취소율: 비우면 '' (스마트스토어가 연결돼 있으면 자동), 0~80
 function refundOf(raw, prev) {
@@ -138,7 +139,7 @@ export function clientOut(r) {
     phone: r.phone || "", alimtalk: !!r.alimtalk, metaAccountId: r.meta_account_id || "", googleCustomerId: r.google_customer_id || "",
     startedAt: r.started_at || "", tuning: parseTuning(r.tuning), maxBid: Number(r.max_bid) || 0,
     convBasis: r.conv_basis || "purchase", refundRate: r.refund_rate === "" || r.refund_rate == null ? null : Number(r.refund_rate),
-    productMargins: parseMargins(r.product_margins), experiment: !!r.experiment,
+    productMargins: parseMargins(r.product_margins), experiment: !!r.experiment, autopilot: !!r.autopilot,
   };
   if (r.last_at) o.last = { at: r.last_at, cost: r.last_cost, profit: r.last_profit, sales: r.last_sales, alerts: r.last_alerts || 0 };
   return o;
@@ -204,9 +205,9 @@ export async function saveReport(db, id, report, text) {
 
 export async function updateClientSettings(db, id, s) {
   await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?,
-    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=? WHERE customer_id=?`,
+    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=? WHERE customer_id=?`,
     s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily",
-    s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", s.convBasis || "purchase", s.refundRate ?? "", s.experiment ? 1 : 0, String(id));
+    s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", s.convBasis || "purchase", s.refundRate ?? "", s.experiment ? 1 : 0, s.autopilot ? 1 : 0, String(id));
 }
 export async function rotateClientToken(db, id) {
   const t = newToken();
@@ -266,6 +267,13 @@ export async function handleApi({ env, db, url, request }) {
     if (t.error) return jres({ error: t.error }, 400);
     await D.run(db, "UPDATE ads_clients SET tuning=? WHERE customer_id=?", JSON.stringify(t.value), tm[1]);
     return jres({ ok: true, tuning: t.value });
+  }
+  const am = /^\/ads\/api\/autopilot\/(\d{1,20})\/(undo|bids|abtest|negatives)$/.exec(path);
+  if (am) {
+    if (m !== "POST") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const c = await getClient(db, am[1]);
+    if (!c) return jres({ error: "등록되지 않은 고객입니다." }, 404);
+    return jres(await autopilotRun(env, db, c, am[2]));
   }
   const nm = /^\/ads\/api\/notify\/(\d{1,20})$/.exec(path);
   if (nm) {
@@ -706,6 +714,55 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
 }
 const REPORT_MAX_AGE_DAYS = 3;
 
+// ---------- 자동 운영 (마케터 모드) ----------
+// 고객별로 켠 곳만. 매일 아침 리포트를 올린 뒤 자동 실행이 일마다 한 번씩 부른다(네이버 호출 한도 때문에 일을 나눔).
+// 사람이 버튼으로 하던 것과 같은 applyAction · undoAction 을 거치므로 안전장치(±30% · 7일 · 판정 · 대조군 · 지금 값 확인)는 그대로.
+//   undo      매일  역효과 난 적용을 스스로 되돌림 (먼저 — 새로 바꾸기 전에 잘못을 거둠)
+//   bids      월요일 입찰가 추천 (주 1회가 시뮬레이션에서 가장 좋았음)
+//   abtest    매일  A/B 에서 확실히(95%) 진 문구 끄기
+//   negatives 매일  제외 키워드 후보 등록 (하루 10개까지)
+// 리포트에 '높음' 이상 신호(광고비 급증 · 클릭 0 등)가 있으면 그날은 아무것도 바꾸지 않는다.
+export const AUTOPILOT_TASKS = ["undo", "bids", "abtest", "negatives"];
+const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10 };
+export async function autopilotRun(env, db, client, task, opts = {}, today = kstToday()) {
+  if (!AUTOPILOT_TASKS.includes(task)) return { error: "알 수 없는 일입니다." };
+  if (!client || !client.enabled || !client.autopilot) return { ok: true, skipped: "자동 운영이 꺼져 있음", done: [] };
+  if (!naverAdsReady(env)) return { error: "네이버 광고 API 열쇠가 없습니다." };
+  const report = await getReport(db, client.customer_id);
+  if (!report) return { ok: true, skipped: "리포트 없음", done: [] };
+  if ((Array.isArray(report.alerts) ? report.alerts : []).some((a) => a && a.level === "높음"))
+    return { ok: true, skipped: "이상 신호가 있어 오늘은 바꾸지 않음", done: [] };
+  const o = { ...opts, by: "auto" };
+  const done = [], skipped = [];
+  const run = async (itemId, op, name) => {
+    const pv = await applyAction(env, db, client, { itemId, op, preview: true }, report, o);
+    if (!pv || !pv.preview) return skipped.push({ name, reason: (pv && pv.error) || "미리보기 실패" });
+    const r = await applyAction(env, db, client, { itemId, op, expected: String(pv.after) }, report, o);
+    if (r && r.ok) done.push({ name, op, before: pv.before, after: pv.after });
+    else skipped.push({ name, reason: (r && r.error) || "적용 실패" });
+  };
+  if (task === "undo") {
+    const rows = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND applied=1 AND undone_at='' AND op != 'negative' AND done_at > ? ORDER BY id DESC`,
+      client.customer_id, new Date(Date.now() - UNDO_DAYS * DAY).toISOString());
+    for (const a of actionsWithEffect(rows, report, null).filter((x) => x.suggestUndo).slice(0, AUTO_LIMIT.undo)) {
+      const r = await undoAction(env, db, client, a.id, opts);
+      if (r && r.ok) done.push({ name: a.itemName, op: "undo" }); else skipped.push({ name: a.itemName, reason: (r && r.error) || "되돌리기 실패" });
+    }
+  } else if (task === "bids") {
+    if (new Date(Date.parse(today + "T00:00:00Z")).getUTCDay() !== 1) return { ok: true, skipped: "입찰가는 월요일에만", done: [] };
+    const r = await applyWeek(env, db, client, report, o);
+    if (r.error) return r;
+    return { ok: true, done: r.applied, skipped: r.skipped, remaining: r.remaining };
+  } else if (task === "abtest") {
+    for (const t of (Array.isArray(report.adTests) ? report.adTests : []).filter((t) => t && t.loserAdId).slice(0, AUTO_LIMIT.abtest))
+      await run(String(t.loserAdId), "off", `진 문구: ${t.loser || ""}`);
+  } else if (task === "negatives") {
+    for (const n of (Array.isArray(report.negativeKeywords) ? report.negativeKeywords : []).filter((n) => n && n.term && n.adgroupId).slice(0, AUTO_LIMIT.negatives))
+      await run(`neg:${n.adgroupId}|${n.term}`, "negative", n.term);
+  }
+  return { ok: true, done, skipped };
+}
+
 // ---------- 이번 주 추천 한 번에 적용 ----------
 // 매주 한 번 '증액 · 감액' 입찰가 추천을 모아 적용한다 (시뮬레이션에서 주 1회 ±30% 가 가장 좋았음).
 // 끄기 · 키워드 등록 · 제외 키워드 · 예산은 사람이 하나씩 보고 하도록 빼고, 입찰가만.
@@ -756,7 +813,7 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const r = await createKeyword(env, cid, pk.adgroupId, pk.term, opts);
     if (!r.ok) return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual: [pk.term] };
     const created = Array.isArray(r.data) && r.data[0] ? r.data[0] : {};
-    await logApplied(db, client, { itemId, name: pk.term, level: "keyword", campaign: pk.campaign, op, stats: { cost: pk.cost, clk: pk.clk, sales: 0, profit: 0 }, report,
+    await logApplied(db, client, { by: opts && opts.by, itemId, name: pk.term, level: "keyword", campaign: pk.campaign, op, stats: { cost: pk.cost, clk: pk.clk, sales: 0, profit: 0 }, report,
       apply: { level: "keyword", field: "userLock", objId: String(created.nccKeywordId || ""), adgroupId: pk.adgroupId, created: true, beforeValue: "", afterValue: pk.term, status: r.status } });
     return { ok: true };
   }
@@ -768,7 +825,7 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     if (preview) return { preview: true, label: `'${nk.term}' 을(를) 제외 키워드로 등록`, before: "", after: nk.term };
     const r = await addRestrictedKeyword(env, cid, nk.adgroupId, nk.term, opts);
     if (!r.ok) return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual: [nk.term] };
-    await logApplied(db, client, { itemId, name: nk.term, level: "negative", campaign: nk.campaign, op, stats: { cost: nk.cost, clk: nk.clk, sales: 0, profit: -(Number(nk.cost) || 0) },
+    await logApplied(db, client, { by: opts && opts.by, itemId, name: nk.term, level: "negative", campaign: nk.campaign, op, stats: { cost: nk.cost, clk: nk.clk, sales: 0, profit: -(Number(nk.cost) || 0) },
       report, apply: { level: "negative", adgroupId: nk.adgroupId, field: "restricted", beforeValue: "", afterValue: nk.term, status: r.status } });
     return { ok: true };
   }
@@ -829,19 +886,19 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
   // 광고 끄기 · 캠페인 예산은 공식 예제로 확인하지 못한 호출이라, 거절되면 직접 바꾸는 길을 함께 안내한다
   if (!r.ok) return { error: level === "campaign" ? `${r.error} 네이버 광고시스템 → 캠페인 → 하루 예산에서 직접 변경해 주세요.`
     : level === "ad" ? `${r.error} 네이버 광고시스템에서 그 광고를 직접 꺼 주세요.` : r.error };
-  await logApplied(db, client, { itemId, name: item.name, level, campaign: item.campaign, op, stats: item, report,
+  await logApplied(db, client, { by: opts && opts.by, itemId, name: item.name, level, campaign: item.campaign, op, stats: item, report,
     apply: { level, field, objId: itemId, groupBid: level === "keyword" ? !!(obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1) : false,
       beforeValue, afterValue, status: r.status } });
   return { ok: true, label, note };
 }
-async function logApplied(db, client, { itemId, name, level, campaign, op, stats, report, apply }) {
+async function logApplied(db, client, { by, itemId, name, level, campaign, op, stats, report, apply }) {
   const p = report.period || {};
   const days = Number(p.days) > 0 ? Number(p.days) : 14;
   const before = statsOf(stats, { since: p.since || "", until: p.until || "", days });
   await D.run(db, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, level, campaign, action, memo, done_at, before_json, by_who, op, applied, apply_json)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?)`, client.customer_id, "naver", cap(String(itemId), 300), cap(String(name || ""), 200), level, cap(String(campaign || ""), 200),
     op === "negative" ? "기타" : APPLY_OPS[op], op === "negative" ? cap(`제외 키워드 등록: ${name}`, 300) : "네이버에 바로 적용", new Date().toISOString(),
-    JSON.stringify(before), "operator", op, JSON.stringify(apply));
+    JSON.stringify(before), by === "auto" ? "auto" : "operator", op, JSON.stringify(apply));
 }
 export async function undoAction(env, db, client, aid, opts = {}) {
   if (!naverAdsReady(env)) return { error: "네이버 광고 API 열쇠가 없습니다." };

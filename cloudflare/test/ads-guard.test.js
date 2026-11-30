@@ -15,7 +15,7 @@ function naverMock(store) {
     calls.push({ m, path, body: init.body ? JSON.parse(init.body) : undefined });
     const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
     if (m === "GET") { const o = store[path.split("/").pop()]; return o ? j(200, { ...o }) : j(404, {}); }
-    if (m === "PUT") { const b = calls.at(-1).body; for (const o of Array.isArray(b) ? b : [b]) store[o.nccKeywordId || o.nccAdgroupId || o.nccAdId] = o; return j(200, b); }
+    if (m === "PUT") { const b = calls.at(-1).body; for (const o of Array.isArray(b) ? b : [b]) store[o.nccKeywordId || o.nccAdId || o.nccAdgroupId] = o; return j(200, b); }
     if (m === "POST") return j(200, [{ nccKeywordId: "nkw-new" + calls.length }]);
     return j(405, {});
   };
@@ -134,5 +134,52 @@ test("이번 주 추천 한 번에 적용: 입찰가만 · ±30% · 15개씩 · 
   assert.equal(r2.remaining, 0);
   const r3 = await A.applyWeek(envKeys, env.DB, c, rep, o);               // 이번 주는 다 함
   assert.equal(r3.applied.length, 0);
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
+
+test("자동 운영: 꺼져 있으면 안 함 · 이상 신호 날은 쉼 · 입찰가는 월요일만 · 문구·제외 키워드 · 역효과 스스로 되돌림", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  const day = 86400000;
+  await A.syncClients(env.DB, [{ id: "5003", name: "auto" }]);
+  const store = { "nkw-u1": { nccKeywordId: "nkw-u1", bidAmt: 1000, useGroupBidAmt: false },
+                  "nad-lose": { nccAdId: "nad-lose", nccAdgroupId: "grp-a", userLock: false } };
+  const o = { fetchImpl: naverMock(store).fn };
+  const rep = { generatedAt: new Date().toISOString(), totals: {}, settings: { step: 0.2 }, alerts: [],
+    period: { since: new Date(Date.now() - 10 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 },
+    items: [{ id: "nkw-u1", name: "올릴것", campaign: "c", verdict: "증액", cost: 5000, clk: 50 }],
+    adTests: [{ adgroupId: "grp-a", loserAdId: "nad-lose", loser: "진 문구", campaign: "c" }],
+    negativeKeywords: [{ term: "침대 중고", adgroupId: "grp-a", campaign: "c", cost: 3000, clk: 5 }] };
+  await A.saveReport(env.DB, "5003", rep, JSON.stringify(rep));
+  let c = await A.getClient(env.DB, "5003");
+  assert.match((await A.autopilotRun(envKeys, env.DB, c, "abtest", o)).skipped, /꺼져/);       // 기본은 꺼짐
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1 WHERE customer_id='5003'");
+  c = await A.getClient(env.DB, "5003");
+  // 이상 신호가 있는 날은 쉼
+  const hot = { ...rep, alerts: [{ level: "높음", title: "광고비 급증" }] };
+  await A.saveReport(env.DB, "5003", hot, JSON.stringify(hot));
+  assert.match((await A.autopilotRun(envKeys, env.DB, c, "abtest", o)).skipped, /이상 신호/);
+  await A.saveReport(env.DB, "5003", rep, JSON.stringify(rep));
+  // 입찰가: 화요일엔 안 하고, 월요일엔 함
+  assert.match((await A.autopilotRun(envKeys, env.DB, c, "bids", o, "2026-12-01")).skipped, /월요일/);
+  const bids = await A.autopilotRun(envKeys, env.DB, c, "bids", o, "2026-11-30");
+  assert.equal(bids.done.length, 1);
+  assert.equal(Number(store["nkw-u1"].bidAmt) > 1000 && Number(store["nkw-u1"].bidAmt) <= 1300, true);
+  // 진 문구 끄기 · 제외 키워드
+  assert.equal((await A.autopilotRun(envKeys, env.DB, c, "abtest", o)).done.length, 1);
+  assert.ok(store["nad-lose"].userLock);
+  assert.equal((await A.autopilotRun(envKeys, env.DB, c, "negatives", o)).done.length, 1);
+  const acts = await A.listActions(env.DB, "5003");
+  assert.ok(acts.length >= 3 && acts.every((a) => a.by_who === "auto"));       // 기록에 '자동 운영'으로 남음
+  // 역효과 스스로 되돌림: 입찰가 올린 기록을 40일 전으로 돌리고, 지금 리포트에서 이익이 줄었다고 하면
+  const bidAct = acts.find((a) => a.op === "bid_up");
+  await D.run(env.DB, "UPDATE ads_actions SET done_at=?, before_json=? WHERE id=?", new Date(Date.now() - 40 * day).toISOString(),
+    JSON.stringify({ cost: 28000, profit: 56000, days: 28, perDay: { cost: 1000, profit: 2000 } }), bidAct.id);
+  const worse = { ...rep, items: [{ id: "nkw-u1", name: "올릴것", cost: 20000, clk: 50, sales: 0, profit: -20000, verdict: "감액" }] };
+  await A.saveReport(env.DB, "5003", worse, JSON.stringify(worse));
+  const live = store["nkw-u1"].bidAmt;
+  const u = await A.autopilotRun(envKeys, env.DB, c, "undo", o);
+  assert.equal(u.done.length, 1, JSON.stringify(u));
+  assert.equal(Number(store["nkw-u1"].bidAmt), 1000);                          // 올리기 전 값으로
+  assert.notEqual(live, 1000);
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });

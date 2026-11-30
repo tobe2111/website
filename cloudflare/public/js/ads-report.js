@@ -380,7 +380,7 @@
           "<br>" + (n(e.saved) >= 0 ? '<b class="ads-up">아낀 광고비 약 ' + won(e.saved) + "</b>" : '<b class="ads-down">광고비 ' + won(-n(e.saved)) + " 증가</b>") +
           (e.gone ? ' <span class="ads-muted">(최신 리포트에 없음 — 꺼진 것으로 봄)</span>' : "") +
           (a.suggestUndo ? '<br><b class="ads-down">역효과 — 조치 뒤 이익이 줄었습니다. 되돌리기를 권합니다.</b>' : "");
-      return "<tr><td>" + esc(String(a.doneAt || "").slice(0, 10)) + '<span class="ads-sub2">' + (a.by === "operator" ? "담당자" : "사장님") + "</span></td>" +
+      return "<tr><td>" + esc(String(a.doneAt || "").slice(0, 10)) + '<span class="ads-sub2">' + (a.by === "auto" ? "자동 운영" : a.by === "operator" ? "담당자" : "사장님") + "</span></td>" +
         '<td class="ads-name">' + esc(a.itemName) + '<span class="ads-sub2">' + (a.platform === "coupang" ? "쿠팡" : "네이버") + " · " + esc(a.campaign) + "</span></td>" +
         "<td>" + esc(a.action) + (a.applied ? ' <span class="ads-tag is-new">네이버에 적용</span>' : "") +
           (a.change && a.change.field === "bidAmt" ? '<span class="ads-sub2">입찰가 ' + won(a.change.before) + " → " + won(a.change.after) + "</span>" : "") +
