@@ -421,3 +421,58 @@ test("연결 점검: 대행사 키 · 고객별 계정 · 연동 키 · 자동 �
   const r3 = await A.connectionCheck({ ...env }, env.DB, { fetchImpl: ok });
   assert.ok(r3.rows.some((x) => x.s === "fail" && /키/.test(x.label)));
 });
+
+test("광고비 안전 한도: 자동 운영은 계정 하루 광고비를 한 주에 ±한도 넘게 바꾸지 않음 · 하루 상한 위로 안 늘림", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  const day = 86400000;
+  assert.equal(Math.round(A.estimateSpendDelta("bid_up", 10000, 1000, 1300)), 3000);
+  assert.equal(A.estimateSpendDelta("off", 10000), -10000);
+  assert.equal(A.estimateSpendDelta("budget_up", 0, 50000, 60000), 10000);
+  await A.syncClients(env.DB, [{ id: "5030", name: "한도" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, spend_guard=10 WHERE customer_id='5030'");
+  let c = await A.getClient(env.DB, "5030");
+  // 계정 하루 광고비 = 2,800,000 / 28 = 100,000원 → 한도 ±10% = 하루 10,000원
+  const items = [1, 2, 3, 4].map((i) => ({ id: `nkw-g${i}`, name: `올릴${i}`, verdict: "증액", cost: 700000, clk: 500, suggestedBid: 1300 }));
+  const store = Object.fromEntries(items.map((i) => [i.id, { nccKeywordId: i.id, bidAmt: 1000, useGroupBidAmt: false }]));
+  const o = { fetchImpl: naverMock(store).fn };
+  const rep = { generatedAt: new Date().toISOString(), totals: { cost: 2800000 }, settings: { step: 0.3 }, alerts: [], items,
+    period: { since: new Date(Date.now() - 28 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 28 } };
+  await A.saveReport(env.DB, "5030", rep, JSON.stringify(rep));
+  // 키워드 하나 하루 25,000원 × 30% 올림 = 하루 +7,500원 → 하나는 되고 두 번째(+15,000)부터 한도에 걸림
+  const r = await A.autopilotRun(envKeys, env.DB, c, "bids", o, "2026-12-01");
+  assert.equal(r.done.length, 1, JSON.stringify(r));
+  assert.ok(r.skipped.some((s) => s.guard && /증가 한도/.test(s.reason)));
+  assert.equal(Object.values(store).filter((k) => Number(k.bidAmt) > 1000).length, 1);
+  // 다음 날 다시 불러도 이번 주에 쓴 몫(DB 기록)을 기억해 더 늘리지 않음
+  const r2 = await A.autopilotRun(envKeys, env.DB, c, "bids", o, "2026-12-02");
+  assert.equal(r2.done.length, 0, JSON.stringify(r2));
+  // 하루 광고비 상한: 한도 폭이 넉넉해도 상한 위로는 안 늘림
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  await D.run(env.DB, "UPDATE ads_clients SET spend_guard=50, max_daily_cost=105000 WHERE customer_id='5030'");
+  c = await A.getClient(env.DB, "5030");
+  for (const k of Object.values(store)) k.bidAmt = 1000;
+  const r3 = await A.autopilotRun(envKeys, env.DB, c, "bids", o, "2026-12-01");
+  assert.equal(r3.done.length, 0, JSON.stringify(r3));
+  assert.ok(r3.skipped.some((s) => /상한/.test(s.reason)));
+  // 줄이는 쪽도: 손해 키워드를 한꺼번에 다 끄지 않고 한도만큼만 (월요일)
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  await D.run(env.DB, "UPDATE ads_clients SET spend_guard=10, max_daily_cost=0 WHERE customer_id='5030'");
+  c = await A.getClient(env.DB, "5030");
+  const losers = [1, 2, 3].map((i) => ({ id: `nkw-l${i}`, name: `손해${i}`, verdict: "중단 검토", cost: 196000, clk: 300, profit: -196000 }));
+  for (const l of losers) store[l.id] = { nccKeywordId: l.id, bidAmt: 900, userLock: false };
+  const ok = [{ id: "nkw-ok", name: "좋음", verdict: "유지", cost: 2212000, clk: 2000, profit: 100000 }];
+  const rep2 = { ...rep, items: [...losers, ...ok] };
+  await A.saveReport(env.DB, "5030", rep2, JSON.stringify(rep2));
+  // 손해 키워드 하나 하루 7,000원 → 하나는 끄고(−7,000), 두 번째(−14,000)는 다음 주로
+  const r4 = await A.autopilotRun(envKeys, env.DB, c, "bids", o, "2026-11-30");
+  assert.equal(r4.done.filter((d) => d.op === "off").length, 1, JSON.stringify(r4));
+  assert.ok(r4.skipped.some((s) => /감소 한도/.test(s.reason)));
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
+
+test("고객 설정 화면: 광고비 한도 · 하루 상한을 고객이 직접 정함", async () => {
+  await A.syncClients(env.DB, [{ id: "5031", name: "직접한도" }]);
+  const c = await A.getClient(env.DB, "5031");
+  assert.equal(Number(c.spend_guard), 15);                 // 기본 ±15%
+  assert.equal(Number(c.max_daily_cost), 0);
+});

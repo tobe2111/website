@@ -87,7 +87,17 @@ function cleanIds(get, prev) {
     experiment: ["1", "on", "true", true].includes(get("experiment")),
     autopilot: ["1", "on", "true", true].includes(get("autopilot")),
     autopilotPlus: ["1", "on", "true", true].includes(get("autopilot_plus")),
-    goal: get("goal") === "growth" ? "growth" : get("goal") === "profit" ? "profit" : (prev.goal || "profit") };
+    goal: get("goal") === "growth" ? "growth" : get("goal") === "profit" ? "profit" : (prev.goal || "profit"),
+    spendGuard: guardPctOf(get("spend_guard"), prev),
+    maxDailyCost: Math.round(clampNum(get("max_daily_cost"), 0, 1e9, Number(prev.max_daily_cost) || 0) / 1000) * 1000 };
+}
+// 자동 운영이 한 주에 바꿀 수 있는 광고비 폭(±%) — 5~50, 기본 15
+export const SPEND_GUARD_DEFAULT = 15;
+function guardPctOf(raw, prev = {}) {
+  const v = String(raw ?? "").trim();
+  if (v === "") return Number(prev.spend_guard) || SPEND_GUARD_DEFAULT;
+  const n = Number(v.replace(/[%\s]/g, ""));
+  return Number.isFinite(n) ? Math.round(Math.min(50, Math.max(5, n))) : (Number(prev.spend_guard) || SPEND_GUARD_DEFAULT);
 }
 // 반품 · 취소율: 비우면 '' (스마트스토어가 연결돼 있으면 자동), 0~80
 function refundOf(raw, prev) {
@@ -209,9 +219,10 @@ export async function saveReport(db, id, report, text) {
 
 export async function updateClientSettings(db, id, s) {
   await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?,
-    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=?, autopilot_plus=?, goal=? WHERE customer_id=?`,
+    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=?, autopilot_plus=?, goal=?, spend_guard=?, max_daily_cost=? WHERE customer_id=?`,
     s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily",
-    s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", s.convBasis || "purchase", s.refundRate ?? "", s.experiment ? 1 : 0, s.autopilot ? 1 : 0, s.autopilotPlus ? 1 : 0, s.goal === "growth" ? "growth" : "profit", String(id));
+    s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", s.convBasis || "purchase", s.refundRate ?? "", s.experiment ? 1 : 0, s.autopilot ? 1 : 0, s.autopilotPlus ? 1 : 0, s.goal === "growth" ? "growth" : "profit",
+    Number(s.spendGuard) || SPEND_GUARD_DEFAULT, Number(s.maxDailyCost) || 0, String(id));
 }
 export async function rotateClientToken(db, id) {
   const t = newToken();
@@ -772,6 +783,53 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
 }
 const REPORT_MAX_AGE_DAYS = 3;
 
+// ---------- 광고비 안전 한도 (고객 허락 없이 광고비를 크게 바꾸지 않게) ----------
+// 자동 운영의 조치마다 '하루 광고비가 얼마나 바뀔지'를 어림하고(입찰가: 그 항목 하루 광고비 × 변경 비율, 끄기: −그 항목 하루 광고비,
+// 예산: 올린 만큼), 최근 7일 자동 조치와 합쳐 계정 하루 광고비의 ±spend_guard% 를 넘으면 멈춘다 — '고객 확인 필요'로 남김.
+// 하루 광고비 상한(max_daily_cost)을 정했으면 그 위로 늘리는 조치도 하지 않는다. 사람이 버튼으로 하는 적용은 막지 않는다.
+export function estimateSpendDelta(op, perDayCost, before, after) {
+  const b = Number(before), a = Number(after), c = Number(perDayCost) || 0;
+  if (op === "off") return -c;
+  if ((op === "bid_up" || op === "bid_down") && b > 0 && a > 0) return c * (a / b - 1);
+  if (op === "budget_up" && a > b) return a - b;
+  return 0;
+}
+const perDayOf = (item, report) => {
+  const days = Number(report && report.period && report.period.days) || 0;
+  return item && days > 0 ? (Number(item.cost) || 0) / days : 0;
+};
+export async function spendGuard(db, client, report) {
+  const days = Number(report && report.period && report.period.days) || 0;
+  const base = days > 0 ? (Number(report.totals && report.totals.cost) || 0) / days : 0;
+  const pct = (Number(client.spend_guard) || SPEND_GUARD_DEFAULT) / 100;
+  const cap = Number(client.max_daily_cost) || 0;
+  let up = 0, down = 0;
+  for (const r of await D.all(db, `SELECT op, before_json, apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at='' AND done_at > ?`,
+    client.customer_id, new Date(Date.now() - 7 * DAY).toISOString())) {
+    let b = {}, ap = {};
+    try { b = JSON.parse(r.before_json || "{}") || {}; } catch {}
+    try { ap = JSON.parse(r.apply_json || "{}") || {}; } catch {}
+    const d = estimateSpendDelta(r.op, b.perDay && b.perDay.cost, ap.beforeValue, ap.afterValue);
+    if (d > 0) up += d; else down += d;
+  }
+  const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
+  return {
+    base, pct, cap,
+    get used() { return { up, down }; },
+    check(itemId, op, pv) {
+      const d = estimateSpendDelta(op, perDayOf(findItem("naver", report, null, itemId), report), pv && pv.before, pv && pv.after);
+      if (d > 0 && cap && base + up + down + d > cap)
+        return { ok: false, d, reason: `하루 광고비 상한(${won(cap)})을 넘게 됨 — 고객 확인 필요` };
+      if (base > 0 && d > 0 && up + d > base * pct)
+        return { ok: false, d, reason: `이번 주 광고비 증가 한도(+${Math.round(pct * 100)}%, 하루 약 ${won(base * pct)})에 도달 — 고객 확인 필요` };
+      if (base > 0 && d < 0 && -(down + d) > base * pct)
+        return { ok: false, d, reason: `이번 주 광고비 감소 한도(−${Math.round(pct * 100)}%)에 도달 — 다음 주에 이어서` };
+      return { ok: true, d };
+    },
+    commit(d) { if (d > 0) up += d; else down += d; },
+  };
+}
+
 // ---------- 자동 운영 (마케터 모드) ----------
 // 고객별로 켠 곳만. 매일 아침 리포트를 올린 뒤 자동 실행이 일마다 한 번씩 부른다(네이버 호출 한도 때문에 일을 나눔).
 // 사람이 버튼으로 하던 것과 같은 applyAction · undoAction 을 거치므로 안전장치(±30% · 7일 · 판정 · 대조군 · 지금 값 확인)는 그대로.
@@ -822,13 +880,16 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     return { ok: true, skipped: "리포트가 오래돼 오늘은 바꾸지 않음", done: [] };
   if ((Array.isArray(report.alerts) ? report.alerts : []).some((a) => a && a.level === "높음"))
     return { ok: true, skipped: "이상 신호가 있어 오늘은 바꾸지 않음", done: [] };
-  const o = { ...opts, by: "auto" };
+  const guard = await spendGuard(db, client, report);
+  const o = { ...opts, by: "auto", guard };
   const done = [], skipped = [];
   const run = async (itemId, op, name) => {
     const pv = await applyAction(env, db, client, { itemId, op, preview: true }, report, o);
     if (!pv || !pv.preview) return skipped.push({ name, reason: (pv && pv.error) || "미리보기 실패" });
+    const g = guard.check(itemId, op, pv);
+    if (!g.ok) return skipped.push({ name, reason: g.reason, guard: true });
     const r = await applyAction(env, db, client, { itemId, op, expected: String(pv.after) }, report, o);
-    if (r && r.ok) done.push({ name, op, before: pv.before, after: pv.after });
+    if (r && r.ok) { done.push({ name, op, before: pv.before, after: pv.after }); guard.commit(g.d); }
     else skipped.push({ name, reason: (r && r.error) || "적용 실패" });
   };
   if (task === "undo") {
@@ -944,8 +1005,10 @@ export async function applyWeek(env, db, client, report, opts = {}) {
     tried++;
     const pv = await applyAction(env, db, client, { itemId: p.itemId, op: p.op, preview: true }, report, opts);
     if (!pv || !pv.preview) { skipped.push({ name: p.name, reason: (pv && pv.error) || "미리보기 실패" }); continue; }
+    const g = opts.guard ? opts.guard.check(p.itemId, p.op, pv) : { ok: true, d: 0 };     // 자동 운영만 광고비 한도를 봄
+    if (!g.ok) { skipped.push({ name: p.name, reason: g.reason, guard: true }); continue; }
     const r = await applyAction(env, db, client, { itemId: p.itemId, op: p.op, expected: String(pv.after) }, report, opts);
-    if (r && r.ok) applied.push({ name: p.name, op: p.op, before: pv.before, after: pv.after });
+    if (r && r.ok) { applied.push({ name: p.name, op: p.op, before: pv.before, after: pv.after }); if (opts.guard) opts.guard.commit(g.d); }
     else skipped.push({ name: p.name, reason: (r && r.error) || "적용 실패" });
   }
   let remaining = 0;
