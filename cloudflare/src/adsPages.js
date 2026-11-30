@@ -688,6 +688,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
       ${rk.length ? `<div class="ads-risks">${riskBadges(c)}${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
       ${exps.get(c.customer_id) ? `<div class="ads-small ads-tuning">${esc(A.experimentLine(exps.get(c.customer_id)))}
         <form method="post" action="/super/ads/client/${esc(c.customer_id)}/experiment/reset" class="inline-form" data-confirm="실험을 처음부터 다시 시작할까요? 지금까지의 비교는 사라집니다."><button class="btn btn-ghost btn-xs">실험 다시 시작</button></form></div>` : ""}
+      ${(() => { const r = A.readinessOf(c, naverAdsReady(ctx.env)); return `<div class="ads-small">준비 ${r.done}/${r.total} ${r.steps.map((s) =>
+        `<span class="badge ${s.ok ? "badge-ok" : "badge-muted"}" title="${esc(s.ok ? "완료" : s.how)}">${s.ok ? "✓" : "○"} ${esc(s.label)}</span>`).join(" ")}</div>`; })()}
       ${backtestBlock(c)}
       ${tuningLine(c)}
       ${trackingBlock(c)}

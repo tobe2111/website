@@ -597,6 +597,21 @@ export function risksOf(c, win, now = Date.now(), today = kstToday(now), undo = 
   return out;
 }
 export const riskScore = (risks) => risks.reduce((a, r) => a + r.w, 0);
+// 고객 한 곳이 '알아서 운영'까지 몇 단계 왔는지 — 어디서 막혔는지 콘솔에서 한눈에
+export function readinessOf(c, agencyKey = false) {
+  let track = null;
+  try { track = c.last_tracking ? JSON.parse(c.last_tracking) : null; } catch {}
+  const steps = [
+    ["key", "네이버 키", !!c.naver_creds || agencyKey, "고객 설정(또는 고객 링크의 ⚙ 설정)에 이 광고 계정의 API 키"],
+    ["margin", "마진", Number(c.margin) !== 25, "순마진율이 기본값(25%) 그대로 — 고객에게 확인하거나 고객 링크에서 직접 넣게"],
+    ["email", "받을 메일", !!String(c.email || "").trim(), "리포트를 받을 메일"],
+    ["on", "발송 켜짐", !!c.enabled, "'리포트 · 메일 발송' 체크"],
+    ["report", "첫 리포트", !!c.last_at, "다음 아침 자동 실행 뒤 생김 (키 · 발송이 먼저)"],
+    ["track", "전환 추적", !!c.last_at && c.last_mode !== "efficiency" && (!track || track.status === "ok"), "네이버 전환 추적(프리미엄 로그분석) — 없으면 이익을 못 잼"],
+    ["auto", "자동 운영", !!c.autopilot, "고객 동의 후 켬 (2주쯤 추천만 보고 켜기를 권함)"],
+  ];
+  return { done: steps.filter((s) => s[2]).length, total: steps.length, steps: steps.map(([key, label, ok, how]) => ({ key, label, ok, how })) };
+}
 // 고객별 '역효과 — 되돌리기 권함' 개수. 되돌릴 수 있는 적용 기록이 있는 고객만 리포트를 읽는다.
 export async function undoSuggestions(db, now = Date.now()) {
   const rows = await D.all(db, `SELECT * FROM ads_actions WHERE applied=1 AND undone_at='' AND op != 'negative' AND done_at > ?`,

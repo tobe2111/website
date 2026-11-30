@@ -300,3 +300,14 @@ test("광고 계정 전용 네이버 키: 잠가 저장 · 다른 비밀로는 �
   assert.ok(seen.length && seen.every((k) => k === "acct-key-1234"));
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
+
+test("준비 상태: 고객마다 어디서 막혔는지", () => {
+  const blank = A.readinessOf({ margin: 25 });
+  assert.equal(blank.done, 0);
+  assert.equal(blank.total, 7);
+  const ready = A.readinessOf({ naver_creds: "v2.x", margin: 30, email: "a@b.c", enabled: 1, last_at: "2026-11-30", last_mode: "profit",
+    last_tracking: JSON.stringify({ status: "ok" }), autopilot: 1 });
+  assert.equal(ready.done, 7);
+  assert.equal(A.readinessOf({ margin: 25 }, true).steps.find((s) => s.key === "key").ok, true);   // 대행사 키로도 됨
+  assert.equal(A.readinessOf({ last_at: "x", last_mode: "efficiency" }).steps.find((s) => s.key === "track").ok, false);
+});
