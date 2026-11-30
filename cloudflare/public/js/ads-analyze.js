@@ -247,6 +247,20 @@
       reported: Math.round(g.reported), real: Math.round(g.real), profit: Math.round(g.profit), realRoas: round(g.realRoas || 0),
       be: round(g.be || 0), verdict: g.verdict, action: VERDICT[g.verdict].act, note: g.note };
   }
+  // 쿠팡 매출최적화 캠페인의 '목표 광고수익률'에 넣을 값.
+  // 쿠팡 AI 는 자기 화면 매출(허수 포함 · 부가세 뺀 광고비)로 ROAS 를 맞추므로, 손익분기를 그대로 넣으면 실제로는 손해.
+  // 목표 = 손익분기 ROAS × 부가세 ÷ (인정 매출 / 쿠팡 표시 매출) × 여유 10%. 표본이 적은 캠페인은 계정 전체 비율.
+  var TARGET_SAFETY = 1.1, TARGET_MIN_SHOWN = 300000;
+  function targetRoasOf(list, total, s) {
+    var vat = s.vat ? 1.1 : 1, acc = total.reported > 0 && total.real > 0 ? total.real / total.reported : 0;
+    if (!acc) return [];
+    return list.filter(function (g) { return g.cost > 0; }).map(function (g) {
+      var share = g.reported >= TARGET_MIN_SHOWN && g.real > 0 ? g.real / g.reported : acc;
+      var effMargin = g.real > 0 && g.gross > 0 ? g.gross / g.real : s.margin / 100;
+      var target = (1 / effMargin) * vat / share * TARGET_SAFETY, screen = g.reported / (g.cost / vat);
+      return { campaign: String(g.name).slice(0, 200), cost: Math.round(g.cost), screenRoas: round(screen), realShare: round(share), targetRoas: round(target), below: screen < target };
+    });
+  }
   function coupangReport(parsed, s, fileName) {
     var groups = groupsOf(parsed, "coupang").map(function (g) { return g.id; });
     var res = {}, finest = groups[groups.length - 1];
@@ -270,6 +284,7 @@
       saving: Math.round(savingOf(list)),
       breakEvenRoas: round(1 / (s.margin / 100)),
       campaigns: (res.campaign ? res.campaign.list : []).slice(0, TOP).map(slim),
+      targetRoas: res.campaign ? targetRoasOf(res.campaign.list, res.campaign.total, s).slice(0, 50) : [],
       products: (res.product ? res.product.list : []).slice(0, TOP).map(slim),
       keywords: (res.keyword ? res.keyword.list : []).slice(0, TOP).map(slim),
       daily: base.daily.map(function (d) { return { date: d.date, cost: Math.round(d.cost), reported: Math.round(d.reported), real: Math.round(d.real), profit: Math.round(d.profit) }; }),

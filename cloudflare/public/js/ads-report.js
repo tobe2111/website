@@ -324,7 +324,16 @@
         [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }, { key: "reported", label: "쿠팡 표시 매출", type: "line", color: "#d97706" }, { key: "profit", label: "실제 이익", type: "line", color: "#059669" }]);
       window.AdsChart.donut(document.getElementById("cp-c2"), donutData(C.byVerdict));
     });
-    return head + kpis + sum + charts + table + '<p class="ads-muted ads-small ads-center">실제 이익 = 인정 매출 × 마진율 − 광고비 · 허수 = 쿠팡이 보여 주는 매출 중 광고 효과로 인정하지 않은 몫</p>';
+    var tr = arr(C.targetRoas);
+    var target = tr.length ? panel('<h2 class="ads-h3">매출최적화 캠페인의 목표 광고수익률에 넣을 값</h2>' +
+      '<p class="ads-muted ads-small">쿠팡 AI 는 <b>쿠팡 화면 매출</b>(허수 포함)로 ROAS 를 맞춥니다. 손익분기를 그대로 넣으면 실제로는 손해가 나므로, ' +
+      "캠페인마다 '화면 매출 중 실제 매출 비율'로 환산하고 10% 여유를 얹었습니다. 쿠팡 광고센터 → 캠페인 → 목표 광고수익률에 넣으세요.</p>" +
+      '<div class="table-scroll"><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>지금 화면 ROAS</th><th>실제 매출 비율</th><th>넣을 목표</th><th class="ads-l">판단</th></tr></thead><tbody>' +
+      tr.map(function (x) {
+        return "<tr><td class=\"ads-name\">" + esc(x.campaign) + "</td><td>" + won(x.cost) + "</td><td>" + pct(x.screenRoas) + "</td><td>" + pct(x.realShare) + "</td><td><b>" + pct(x.targetRoas) + "</b></td>" +
+          '<td class="ads-l">' + (x.below ? '<b class="ads-down">목표보다 낮음 — 목표를 올리면 광고비가 줄고 이익이 남음</b>' : "목표 이상 — 유지") + "</td></tr>";
+      }).join("") + "</tbody></table></div>") : "";
+    return head + kpis + sum + target + charts + table + '<p class="ads-muted ads-small ads-center">실제 이익 = 인정 매출 × 마진율 − 광고비 · 허수 = 쿠팡이 보여 주는 매출 중 광고 효과로 인정하지 않은 몫</p>';
   }
 
   // ===================== 메타 · 구글 =====================

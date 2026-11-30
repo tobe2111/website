@@ -1115,3 +1115,16 @@ test("고객이 자기 링크로 설정: 마진 · 목표 · 자동 운영 동�
   assert.notEqual((await A.getClient(env.DB, "8802")).margin, 80);
   assert.ok(evil.status >= 300);
 });
+
+test("쿠팡 목표 광고수익률: 손익분기 × 부가세 ÷ 실제 매출 비율 × 여유 10%", () => {
+  const head = ["날짜", "캠페인명", "광고집행 상품명", "키워드", "노출수", "클릭수", "광고비", "직접 전환매출액(14일)", "총 전환매출액(14일)"];
+  const rows = [head];
+  // 캠페인 A: 화면 ROAS 600%, 실제(직접)는 절반 / 마진 20% → 목표 = 5 × 1.1 ÷ 0.5 × 1.1 = 12.1
+  for (let d = 1; d <= 10; d++) rows.push([20261100 + d, "A", "상품", "kw", 1000, 40, 10000, 30000, 60000]);
+  const r = AN.coupangReport(AN.parse([{ name: "s", rows }], "coupang"), { ...S, margin: 20 }, "t.xlsx");
+  const a = r.targetRoas.find((x) => x.campaign === "A");
+  assert.equal(a.targetRoas, 12.1);
+  assert.equal(a.screenRoas, 6);
+  assert.equal(a.below, true);
+  assert.equal(a.realShare, 0.5);
+});
