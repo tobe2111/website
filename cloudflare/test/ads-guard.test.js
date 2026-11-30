@@ -74,7 +74,7 @@ test("조치 뒤 이익이 줄면 '역효과 — 되돌리기 권함', 효과를
   const done = new Date(Date.now() - 40 * 86400000).toISOString();
   const row = () => ({ id: 1, platform: "naver", item_id: "nkw-a1", item_name: "A", campaign: "c", action: "입찰가 낮춤", op: "bid_down",
     done_at: done, by_who: "operator", applied: 1, undone_at: "", apply_json: JSON.stringify({ field: "bidAmt", beforeValue: 1000, afterValue: 800 }),
-    before_json: JSON.stringify({ cost: 28000, profit: 56000, days: 28, perDay: { cost: 1000, profit: 2000 } }) });
+    before_json: JSON.stringify({ cost: 28000, profit: 112000, days: 28, perDay: { cost: 1000, profit: 4000 } }) });
   const rep = (profit) => ({ generatedAt: new Date().toISOString(), period: { since: new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 },
     items: [{ id: "nkw-a1", name: "A", cost: 6000, clk: 10, sales: 0, profit: profit * 10 }] });
   const [bad] = A.actionsWithEffect([row()], rep(-500), null);
@@ -83,7 +83,7 @@ test("조치 뒤 이익이 줄면 '역효과 — 되돌리기 권함', 효과를
   assert.equal(bad.canUndo, true);          // 40일 지났어도 아직 되돌릴 수 있음
   assert.equal(bad.suggestUndo, true);
   const [ok] = A.actionsWithEffect([row()], rep(1900), null);
-  assert.equal(ok.effect.worse, false);     // 하루 100원 줄어든 정도는 역효과로 보지 않음
+  assert.equal(ok.effect.worse, false);     // 하루 2,100원(절반 미만) 줄어든 정도는 우연일 수 있어 역효과로 보지 않음
   assert.equal(ok.suggestUndo, false);
 });
 
@@ -92,7 +92,7 @@ test("운영사 현황판: 역효과 난 적용이 있는 고객에 '되돌리�
   await A.syncClients(env.DB, [{ id: "5001", name: "x" }, { id: "5002", name: "y" }]);
   await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, by_who, op, applied, apply_json)
     VALUES ('5002','naver','nkw-z','Z','입찰가 낮춤',?,?,'operator','bid_down',1,?)`, done,
-    JSON.stringify({ cost: 28000, profit: 56000, days: 28, perDay: { cost: 1000, profit: 2000 } }), JSON.stringify({ field: "bidAmt", beforeValue: 1000, afterValue: 800 }));
+    JSON.stringify({ cost: 28000, profit: 112000, days: 28, perDay: { cost: 1000, profit: 4000 } }), JSON.stringify({ field: "bidAmt", beforeValue: 1000, afterValue: 800 }));
   const rep2 = { generatedAt: new Date().toISOString(), totals: {}, period: { since: new Date(Date.now() - 10 * day).toISOString().slice(0, 10),
     until: new Date().toISOString().slice(0, 10), days: 10 }, items: [{ id: "nkw-z", name: "Z", cost: 6000, clk: 10, sales: 0, profit: -5000 }] };
   await A.saveReport(env.DB, "5002", rep2, JSON.stringify(rep2));
@@ -283,7 +283,7 @@ test("자동 되돌리기: 연달아 올린 입찰가는 첫 조치 전으로 ·
     VALUES ('5006','naver',?,?,'입찰가 올림',?,?,?,'bid_up',1,?)`, item, item, new Date(Date.now() - ago * day).toISOString(),
     JSON.stringify({ cost: 28000, profit: profitBefore * 28, days: 28, perDay: { cost: 1000, profit: profitBefore } }), by,
     JSON.stringify({ level: "keyword", field: "bidAmt", beforeValue: before, afterValue: after }));
-  await ins("nkw-c", "auto", 40, 1000, 1200, 2000);
+  await ins("nkw-c", "auto", 40, 1000, 1200, 4000);
   await ins("nkw-c", "auto", 5, 1200, 1440, 1500);
   await ins("nkw-m", "operator", 40, 1000, 800, 2000);           // 사람이 한 조치
   const rep = { generatedAt: new Date().toISOString(), totals: {}, alerts: [], settings: { step: 0.2 },

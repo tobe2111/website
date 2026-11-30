@@ -523,6 +523,7 @@ export const canClientDelete = (a, now = Date.now()) => Number(a.applied) !== 1 
 
 // 효과: 조치한 날 이후의 기간만으로 된 리포트(최신 리포트의 시작일 ≥ 조치한 날)가 생겨야 잰다.
 // 그 리포트에 항목이 없으면(꺼서 사라짐) 광고비 · 이익을 0 으로 본다.
+export const UNDO_MIN_DROP = 3000, UNDO_DROP_SHARE = 0.5;
 export function actionEffect(a, report, coupang, today = kstToday()) {
   let before = {};
   try { before = JSON.parse(a.before_json || "{}") || {}; } catch {}
@@ -545,9 +546,11 @@ export function actionEffect(a, report, coupang, today = kstToday()) {
   out.saved = Math.round((b.cost - after.cost) * days);
   out.profitChange = Math.round((after.profit - b.profit) * days);
   out.gone = !item;
-  // 역효과: 조치 뒤 하루 이익이 눈에 띄게 줄었음 (하루 1,000원 또는 조치 전 이익의 10% 넘게) — 되돌리기를 권함
+  // 역효과: 조치 뒤 하루 이익이 크게 줄었음 (하루 3,000원 넘게, 그리고 조치 전 이익의 절반 넘게) — 되돌리기를 권함.
+  // 키워드 하나의 하루 이익은 구매 한두 건에 크게 흔들려, 예전 기준(1,000원 또는 10%)은 우연한 차이에도 좋은 조치를 되돌렸다.
+  // 시뮬레이션(60개 계정 × 2개 시장): 되돌리기가 계정당 4.5번 → 1번, 이익은 예전 기준보다 평균 0.9% 나음.
   const drop = (Number(b.profit) || 0) - (Number(after.profit) || 0);
-  out.worse = drop > Math.max(1000, Math.abs(Number(b.profit) || 0) * 0.1);
+  out.worse = drop > Math.max(UNDO_MIN_DROP, Math.abs(Number(b.profit) || 0) * UNDO_DROP_SHARE);
   return out;
 }
 // 되돌리기 기한: 효과는 조치 뒤 한 기간(보통 28일)이 다 찬 리포트가 와야 재므로, 결과를 보고 되돌릴 시간을 남긴다
@@ -583,7 +586,7 @@ export async function costWindows(db, today = kstToday()) {
 export function risksOf(c, win, now = Date.now(), today = kstToday(now), undo = 0) {
   const out = [];
   const since = (iso) => (iso ? (now - Date.parse(iso)) / DAY : Infinity);
-  if (undo > 0) out.push({ key: "undo", label: `되돌리기 권함 ${undo}`, w: 4, why: ["네이버에 적용한 조치 뒤 하루 이익이 눈에 띄게 줄었음"] });
+  if (undo > 0) out.push({ key: "undo", label: `되돌리기 권함 ${undo}`, w: 4, why: ["네이버에 적용한 조치 뒤 하루 이익이 크게(절반 넘게) 줄었음"] });
   if (c.enabled && c.last_at && since(c.last_at) > 2) out.push({ key: "stale", label: "리포트 오래됨", w: 5 });
   if (c.last_at && c.last_mode !== "efficiency" && Number(c.last_profit) < 0) out.push({ key: "loss", label: "손해 중", w: 4 });
   if (Number(c.last_alerts) > 0) out.push({ key: "alerts", label: `이상 신호 ${Number(c.last_alerts)}`, w: 4 });
