@@ -1097,6 +1097,7 @@ test("고객이 자기 링크로 설정: 마진 · 목표 · 자동 운영 동�
   r = await post({ margin: "30", goal: "growth", autopilot: "1" }, jar);
   let row = await A.getClient(env.DB, "8802");
   assert.equal(row.margin, 30); assert.equal(row.goal, "growth"); assert.equal(row.autopilot, 1); assert.equal(row.naver_creds, ""); assert.equal(row.margin_confirmed, 1);   // 고객이 직접 넣은 마진 = 확인됨
+  assert.match(String(row.autopilot_on_at), /^\d{4}-\d{2}-\d{2}$/);   // 자동 운영 켠 날 기록 (2주 추천만의 시작)
   // 네이버가 키를 거절하면 저장하지 않음
   const realFetch = globalThis.fetch;
   try {

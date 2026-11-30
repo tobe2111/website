@@ -295,7 +295,7 @@ export async function adsSetupPage(ctx) {
           <p class="ads-small ads-muted">자동 운영이 사장님 허락 없이 광고비를 크게 늘리거나 줄이지 않도록 정합니다. 한도를 넘는 조치는 하지 않고 리포트에 '확인 필요'로 남깁니다.</p>
           <label>한 주에 바꿀 수 있는 광고비 폭 (±%) <input type="number" name="spend_guard" min="5" max="50" step="1" value="${esc(c.spend_guard || 15)}" />
             <span class="ads-small ads-muted">예) 15 → 하루 광고비 10만 원이면, 자동 운영이 한 주에 늘리거나 줄이는 폭이 하루 약 1만 5천 원까지</span></label>
-          <label>하루 광고비 상한 (원, 0이면 없음) <input type="number" name="max_daily_cost" min="0" step="1000" value="${esc(c.max_daily_cost || 0)}" />
+          <label>하루 광고비 상한 (원, 부가세 포함 · 0이면 없음) <input type="number" name="max_daily_cost" min="0" step="1000" value="${esc(c.max_daily_cost || 0)}" />
             <span class="ads-small ads-muted">이 금액을 넘게 하는 조치(입찰가 올림 · 예산 올림)는 자동으로 하지 않습니다</span></label></fieldset>
         <label class="ads-check"><input type="checkbox" name="autopilot" value="1"${c.autopilot ? " checked" : ""} />
           <b>자동 운영에 동의합니다</b> — 매일 아침 입찰가(키워드마다 주 1회, ±30% 안) · 손해만 나는 키워드 끄기 · 제외 키워드 · 진 광고 문구를 위 광고비 한도 안에서 자동으로 조정하고, 역효과가 나면 스스로 되돌립니다. 처음 2주는 추천만 하고, 설날 · 추석 앞뒤와 업체명 키워드는 건드리지 않습니다. 모든 조치는 리포트에 남고 되돌릴 수 있습니다.</label>
@@ -330,8 +330,10 @@ export async function adsSetupSave(ctx) {
   const mdc = Number(f.get("max_daily_cost"));
   const maxDaily = Number.isFinite(mdc) && mdc > 0 ? Math.round(Math.min(1e9, mdc) / 1000) * 1000 : 0;
   // 고객이 자기 링크에서 마진을 넣고 저장 = 마진 확인 (자동 운영의 전제)
-  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=1, goal=?, autopilot=?, spend_guard=?, max_daily_cost=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
-    ...[margin, goal, autopilot ? 1 : 0, guardPct, maxDaily, ...(sealed ? [sealed] : []), c.customer_id]);
+  // 자동 운영을 '꺼짐 → 켬'으로 바꾼 날을 기록 (2주 추천만 기간의 시작) · 끄면 지움
+  const onAt = autopilot ? (c.autopilot ? (c.autopilot_on_at || A.kstToday()) : A.kstToday()) : "";
+  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=1, goal=?, autopilot=?, autopilot_on_at=?, spend_guard=?, max_daily_cost=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
+    ...[margin, goal, autopilot ? 1 : 0, onAt, guardPct, maxDaily, ...(sealed ? [sealed] : []), c.customer_id]);
   await D.logAudit(ctx.db, { associationId: null, userId: null, actorName: "고객(링크)", action: "광고설정고객변경",
     detail: `고객번호 ${c.customer_id} · 마진 ${margin} · 목표 ${goal} · 자동 운영 ${autopilot ? "켬" : "끔"} · 광고비 한도 ±${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
   return back(to, `저장했습니다.${sealed ? " 네이버 키를 확인하고 잠가 두었습니다." : ""} 내일 아침 리포트부터 반영됩니다.`);
@@ -732,7 +734,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <label>최고 입찰가 <small>(적용 한도 · 0=없음)</small><input type="number" name="max_bid" value="${esc(c.max_bid || 0)}" min="0" max="100000" step="10" inputmode="numeric" /></label>
         <label class="ads-check"><input type="checkbox" name="margin_confirmed" value="1"${c.margin_confirmed ? " checked" : ""} /> 마진율을 고객에게 확인함 <small>(확인 전엔 자동 운영이 쉼 · 고객이 링크에서 넣으면 자동 체크)</small></label>
         <label>자동 운영 주간 광고비 변동 한도 <small>(±%, 고객 동의 범위)</small><input type="number" name="spend_guard" value="${esc(c.spend_guard || 15)}" min="5" max="50" step="1" inputmode="numeric" /></label>
-        <label>하루 광고비 상한 <small>(원 · 0=없음, 이 위로는 자동으로 안 늘림)</small><input type="number" name="max_daily_cost" value="${esc(c.max_daily_cost || 0)}" min="0" step="1000" inputmode="numeric" /></label>
+        <label>하루 광고비 상한 <small>(원, 부가세 포함 · 0=없음, 이 위로는 자동으로 안 늘림)</small><input type="number" name="max_daily_cost" value="${esc(c.max_daily_cost || 0)}" min="0" step="1000" inputmode="numeric" /></label>
         <label>담당자<input type="text" name="manager" value="${esc(c.manager || "")}" maxlength="40" placeholder="예: 김대리" /></label>
         <label>메타 광고 계정 ID<input type="text" name="meta_account_id" value="${esc(c.meta_account_id || "")}" maxlength="30" placeholder="act_1234567890" autocomplete="off" /></label>
         <label>구글 광고 고객 ID<input type="text" name="google_customer_id" value="${esc(c.google_customer_id || "")}" maxlength="14" placeholder="123-456-7890" autocomplete="off" /></label>
