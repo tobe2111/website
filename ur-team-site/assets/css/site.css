@@ -2474,3 +2474,23 @@ a.prod:hover b { color: var(--accent); }
   .tl__grid { grid-template-columns: 1fr; }
   .tl__facts div { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* 블로그 주제별 모음(허브): 블로그 목록 위 주제 링크 줄 · 주제 페이지의 먼저 읽을 글 */
+.ptopics { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 24px; }
+.ptopics b { margin-right: 6px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.ptopics a { font-size: 14px; font-weight: 500; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--ink-2); transition: border-color .2s, color .2s; }
+.ptopics a span { margin-left: 4px; color: var(--muted); }
+.ptopics a:hover { border-color: var(--accent); color: var(--accent); }
+.hub-others { margin: 56px 0 0; padding-top: 28px; border-top: 1px solid var(--line); }
+.hub-hero .h1 { max-width: 22ch; font-size: clamp(28px, 3.4vw, 48px); }
+.hub-hero .lead { max-width: 68ch; }
+.hub-start { max-width: 760px; }
+.hub-start h2 { margin-bottom: 10px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.hub-all { margin: 8px 0 28px; }
+.post__topic { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.post__topic:hover { color: var(--ink); }
+@media (max-width: 760px) {
+  .ptopics:not(.hub-others) { flex-wrap: nowrap; overflow-x: auto; margin-left: -20px; margin-right: -20px; padding: 2px 20px 10px; scrollbar-width: none; }
+  .ptopics:not(.hub-others)::-webkit-scrollbar { display: none; }
+  .ptopics:not(.hub-others) a, .ptopics:not(.hub-others) b { flex: 0 0 auto; white-space: nowrap; }
+}
