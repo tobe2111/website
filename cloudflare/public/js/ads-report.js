@@ -120,6 +120,35 @@
           kpi("아낄 수 있는 돈", "약 " + won(R.saving), "효율 낮은 키워드를 줄였을 때 (같은 기간 기준)", "is-up")
         : kpi("네이버 표시 ROAS", pct(t.roas), "전환매출 " + won(t.sales) + " · 손익분기 " + pct(R.breakEvenRoas), "is-warn") +
           kpi("광고로 실제 남은 돈", won(t.profit), "손해 중인 광고비 " + won(R.lossCost), n(t.profit) >= 0 ? "is-up" : "is-down")) + "</div>";
+    // 전환 추적 점검 — 문제가 있을 때만 크게 알린다(운영사용 상세 표는 운영사 콘솔에)
+    var tr = R.tracking && typeof R.tracking === "object" ? R.tracking : null, track = "";
+    if (tr && tr.status && tr.status !== "ok") {
+      var TT = { missing: "전환 추적이 설치돼 있지 않습니다", broken: "전환 추적이 제대로 동작하지 않습니다", unknown: "전환 추적 상태를 확인하지 못했습니다" };
+      var bad = arr(tr.pages).filter(function (p) { return p && !p.ok; }).length;
+      track = '<div class="ads-alert ' + (tr.status === "unknown" ? "is-info" : "is-warn") + '"><b>' + esc(TT[tr.status] || TT.unknown) + "</b>" +
+        "<p>" + esc(tr.summary || "") + (bad ? " (확인한 페이지 중 " + bad + "곳에 문제)" : "") + "</p>" +
+        '<details class="ads-howto"><summary>설정하는 방법</summary><ol>' +
+        "<li>네이버 광고시스템 → <b>도구 → 프리미엄 로그분석</b>에서 사용 신청을 합니다.</li>" +
+        "<li>안내되는 <b>공통 스크립트(wcslog.js)</b>를 홈페이지의 <b>모든 페이지</b>에 넣습니다.</li>" +
+        "<li>구매 완료 · 상담 신청 완료 페이지에는 <b>전환 스크립트</b>를 함께 넣습니다.</li>" +
+        "<li><b>스마트스토어</b>는 따로 넣을 것이 없습니다 — 광고 계정과 연결돼 있으면 자동으로 연동됩니다.</li>" +
+        "<li>어렵다면 담당자에게 말씀해 주세요. 홈페이지 관리자에게 전달할 안내를 드립니다.</li></ol></details></div>";
+    }
+    // 서비스 전 vs 지금 (하루 평균)
+    var bl = R.baseline && R.baseline.perDay ? R.baseline : null, rp = R.recentPerDay && typeof R.recentPerDay === "object" ? R.recentPerDay : null, proof = "";
+    if (bl && rp) {
+      var dl = function (cur, prev) {
+        if (!n(prev)) return '<span class="ads-muted">-</span>';
+        var p = Math.round(((n(cur) - n(prev)) / Math.abs(n(prev))) * 100);
+        return p === 0 ? '<span class="ads-muted">같음</span>' : '<span class="' + (p > 0 ? "ads-delta-up" : "ads-delta-down") + '">' + (p > 0 ? "▲" : "▼") + " " + Math.abs(p) + "%</span>";
+      };
+      var prow = function (k, lbl, fmt) { return "<tr><td>" + esc(lbl) + "</td><td>" + fmt(bl.perDay[k]) + "</td><td>" + fmt(rp[k]) + '</td><td class="ads-l">' + dl(rp[k], bl.perDay[k]) + "</td></tr>"; };
+      var c1 = function (v) { return cnt(v) + "회"; };
+      proof = panel('<h2 class="ads-h3">서비스 전 vs 지금 (하루 평균)</h2><div class="table-scroll"><table class="ads-table"><thead><tr><th>항목</th><th>서비스 전' +
+        (bl.since ? " (" + esc(bl.since) + " ~ " + esc(bl.until) + ")" : "") + '</th><th>최근</th><th class="ads-l">변화</th></tr></thead><tbody>' +
+        prow("cost", "광고비", won) + prow("clk", "클릭", c1) + (EFF ? "" : prow("sales", "전환매출", won) + prow("profit", "실제 이익", won)) + "</tbody></table></div>" +
+        (n(data.appliedSaved) > 0 ? '<p class="ads-saving">네이버에 바로 적용한 조치로 지금까지 아낀 광고비 약 ' + won(data.appliedSaved) + "</p>" : ""));
+    }
     var ins = arr(R.insights).filter(function (x) { return x && x.title; });
     var INS = { weekday: "요일", hour: "시간대", device: "기기", negative: "제외 키워드", adcopy: "광고 문구", shopping: "쇼핑 상품", channel: "다른 매체", store: "스마트스토어" };
     var insights = ins.length ? panel('<h2 class="ads-h3">더 아낄 수 있는 곳</h2><div class="ads-cards ads-insights">' + ins.map(function (x) {
@@ -212,7 +241,7 @@
         { extra: function (r) { return "클릭 " + cnt(r.clk) + "회" + (r.conv ? " · 전환 " + cnt(r.conv) + "건" : ""); } });
       window.AdsChart.donut(document.getElementById("nv-c2"), donutData(R.byVerdict));
     });
-    return head + effNote + insights + kpis + store + comment + charts + breakdown + campTable + actions + shopping + neg + adCopy + sug +
+    return head + effNote + track + insights + kpis + proof + store + comment + charts + breakdown + campTable + actions + shopping + neg + adCopy + sug +
       '<p class="ads-muted ads-small ads-center">광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.' + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
   }
 

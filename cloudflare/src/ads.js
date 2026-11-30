@@ -73,7 +73,15 @@ function cleanIds(get, prev) {
   else bad.push("구글 광고 고객 ID");
   return { phone, alimtalk: ["1", "on", "true", true].includes(get("alimtalk")), metaAccountId: meta, googleCustomerId: google,
     manager: cap(String(get("manager") ?? "").trim(), 40), badFields: bad,
-    maxBid: Math.round(clampNum(get("max_bid") ?? get("maxBid"), 0, 100000, Number(prev.max_bid) || 0) / 10) * 10 };
+    maxBid: Math.round(clampNum(get("max_bid") ?? get("maxBid"), 0, 100000, Number(prev.max_bid) || 0) / 10) * 10,
+    startedAt: startedAtOf(get("started_at"), prev, ["1", "on", "true", true].includes(get("enabled"))) };
+}
+// 서비스 시작일 — 처음 발송을 켠 날로 잡히고, 운영사가 고칠 수 있다(성과 비교의 '서비스 전' 기준)
+function startedAtOf(raw, prev, enabled) {
+  const v = String(raw ?? "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z"))) return v;
+  if (prev.started_at) return prev.started_at;
+  return enabled ? kstToday() : "";
 }
 // 운영사가 화면에서 보낸 설정을 검사해 저장할 값으로 바꾼다. prev = 지금 저장된 값(고객 행).
 export function normalizeSettings(input, prev) {
@@ -111,6 +119,7 @@ export function clientOut(r) {
     margin: r.margin, organic: r.organic, minClicks: r.min_clicks, vat: !!r.vat, enabled: !!r.enabled,
     token: r.token, memo: r.memo, addedAt: r.added_at, frequency: r.frequency || "daily",
     phone: r.phone || "", alimtalk: !!r.alimtalk, metaAccountId: r.meta_account_id || "", googleCustomerId: r.google_customer_id || "",
+    startedAt: r.started_at || "", tuning: parseTuning(r.tuning), maxBid: Number(r.max_bid) || 0,
   };
   if (r.last_at) o.last = { at: r.last_at, cost: r.last_cost, profit: r.last_profit, sales: r.last_sales, alerts: r.last_alerts || 0 };
   return o;
@@ -162,6 +171,7 @@ export async function saveReport(db, id, report, text) {
   await D.run(db, "UPDATE ads_clients SET last_at=?, last_cost=?, last_profit=?, last_sales=?, last_alerts=?, last_mode=?, last_diag=? WHERE customer_id=?",
     at, numOr0(t.cost), numOr0(t.profit), numOr0(t.sales), alerts, report && report.mode === "efficiency" ? "efficiency" : "profit",
     diag.length ? JSON.stringify(diag) : "", String(id));
+  await D.run(db, "UPDATE ads_clients SET last_tracking=? WHERE customer_id=?", trackingOf(report), String(id));
   // 날짜별 광고비 · 이익을 쌓는다 (같은 날짜는 덮어쓴다)
   const days = (Array.isArray(report && report.daily) ? report.daily : []).filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date))).slice(-62);
   for (let i = 0; i < days.length; i += 25) {
@@ -174,9 +184,9 @@ export async function saveReport(db, id, report, text) {
 
 export async function updateClientSettings(db, id, s) {
   await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?,
-    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=? WHERE customer_id=?`,
+    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=? WHERE customer_id=?`,
     s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily",
-    s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, String(id));
+    s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", String(id));
 }
 export async function rotateClientToken(db, id) {
   const t = newToken();
@@ -219,6 +229,23 @@ export async function handleApi({ env, db, url, request }) {
     const out = await syncClients(db, body.value && body.value.clients);
     await D.setSetting(db, SYNC_LAST_KEY, new Date().toISOString());
     return jres(out);
+  }
+  if (path === "/ads/api/actions") {
+    if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const since = url.searchParams.get("since") || "";
+    if (since && !/^\d{4}-\d{2}-\d{2}$/.test(since)) return jres({ error: "since 는 YYYY-MM-DD 형식이어야 합니다." }, 400);
+    return jres({ actions: await actionsFeed(db, since) });
+  }
+  const tm = /^\/ads\/api\/clients\/(\d{1,20})\/tuning$/.exec(path);
+  if (tm) {
+    if (m !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    if (!(await getClient(db, tm[1]))) return jres({ error: "등록되지 않은 고객입니다." }, 404);
+    const body = await readJson(request, 20000);
+    if (body.error) return jres({ error: body.error }, body.status);
+    const t = cleanTuning(body.value);
+    if (t.error) return jres({ error: t.error }, 400);
+    await D.run(db, "UPDATE ads_clients SET tuning=? WHERE customer_id=?", JSON.stringify(t.value), tm[1]);
+    return jres({ ok: true, tuning: t.value });
   }
   const nm = /^\/ads\/api\/notify\/(\d{1,20})$/.exec(path);
   if (nm) {
@@ -670,4 +697,65 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   if (!r.ok) return { error: r.error };
   await D.run(db, "UPDATE ads_actions SET undone_at=?, apply_json=? WHERE id=?", new Date().toISOString(), JSON.stringify({ ...ap, undoStatus: r.status }), a.id);
   return { ok: true };
+}
+
+// ---------- 전환 추적 점검 (report.tracking) ----------
+const TRACK_STATUS = ["ok", "missing", "broken", "unknown"];
+export function trackingOf(report) {
+  const t = report && report.tracking;
+  if (!t || typeof t !== "object") return "";
+  const status = TRACK_STATUS.includes(t.status) ? t.status : "unknown";
+  const pages = (Array.isArray(t.pages) ? t.pages : []).slice(0, 20).map((p) => ({
+    url: cap(String((p && p.url) || ""), 300), ok: !!(p && p.ok), wcs: !!(p && p.wcs), conversion: !!(p && p.conversion), smartstore: !!(p && p.smartstore),
+    https: !!(p && p.https), status: Number(p && p.status) || 0, ms: Number(p && p.ms) || 0, mobile: !!(p && p.mobile),
+    notes: (Array.isArray(p && p.notes) ? p.notes : []).slice(0, 5).map((x) => cap(String(x), 200)) }));
+  return JSON.stringify({ status, summary: cap(String(t.summary || ""), 500), pages });
+}
+
+// ---------- 기준값 자동 조정 (tuning) ----------
+export function parseTuning(raw) {
+  if (!raw) return null;
+  try { const v = JSON.parse(raw); return v && typeof v === "object" ? v : null; } catch { return null; }
+}
+export function cleanTuning(b) {
+  if (!b || typeof b !== "object" || Array.isArray(b)) return { error: "형식이 아닙니다." };
+  const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : NaN);
+  const up = num(b.upRatio), down = num(b.downRatio), step = num(b.step);
+  if (!(up >= 1 && up <= 3)) return { error: "upRatio 는 1~3 사이여야 합니다." };
+  if (!(down >= 0.1 && down < 1)) return { error: "downRatio 는 0.1 이상 1 미만이어야 합니다." };
+  if (!(step >= 0.05 && step <= MAX_CHANGE)) return { error: "step 은 0.05~0.3 사이여야 합니다." };
+  const basis = b.basis && typeof b.basis === "object" && !Array.isArray(b.basis) ? b.basis : {};
+  if (JSON.stringify(basis).length > 2000) return { error: "basis 가 너무 큽니다." };
+  return { value: { upRatio: Math.round(up * 100) / 100, downRatio: Math.round(down * 100) / 100, step: Math.round(step * 100) / 100, basis, at: new Date().toISOString() } };
+}
+export async function superAdsTuningReset(ctx) {
+  const c = await getClient(ctx.db, ctx.params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  await D.run(ctx.db, "UPDATE ads_clients SET tuning='' WHERE customer_id=?", c.customer_id);
+  await audit(ctx, "광고리포트기준값초기화", `고객번호 ${c.customer_id}`);
+  return back(`${HERE}#c-${c.customer_id}`, "판정 기준을 기본값으로 되돌렸습니다. 다음 자동 실행부터 기본 기준으로 판정합니다.");
+}
+
+// 자동 실행이 '조치 → 결과' 를 배워 기준값을 조정하도록 내보내는 목록
+const OP_FROM_LABEL = { "입찰가 낮춤": "bid_down", "입찰가 올림": "bid_up", "광고 끔": "off" };
+export async function actionsFeed(db, since) {
+  const rows = await D.all(db, "SELECT * FROM ads_actions WHERE done_at >= ? AND undone_at = '' ORDER BY done_at LIMIT 5000", since || "0000");
+  const cache = new Map();
+  const reportsOf = async (cid) => {
+    if (!cache.has(cid)) cache.set(cid, await Promise.all([getReport(db, cid), getCoupang(db, cid)]));
+    return cache.get(cid);
+  };
+  const out = [];
+  for (const a of rows) {
+    const [report, coupang] = await reportsOf(a.customer_id);
+    let before = {};
+    try { before = JSON.parse(a.before_json || "{}") || {}; } catch {}
+    const b = before.perDay || {};
+    const e = actionEffect(a, report, coupang);
+    out.push({ customerId: a.customer_id, platform: a.platform, itemId: a.item_id, level: a.level,
+      action: a.op || OP_FROM_LABEL[a.action] || "other", doneAt: a.done_at, applied: !!a.applied,
+      before: { costPerDay: b.cost || 0, profitPerDay: b.profit || 0, salesPerDay: b.sales || 0 },
+      after: e.measuring ? null : { costPerDay: e.after.cost, profitPerDay: e.after.profit, salesPerDay: e.after.sales || 0 } });
+  }
+  return out;
 }

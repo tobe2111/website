@@ -246,7 +246,7 @@ function dashData(ctx, c, report, coupang, actions, months) {
   const operator = isOperator(ctx);
   const list = A.actionsWithEffect(actions, report, coupang).map((a, i) => ({ ...a,
     canDelete: operator || A.canClientDelete(actions[i]) }));
-  return { name: c.name, report, coupang, actions: list, saved: A.totalSaved(list), months, actionKinds: A.ACTIONS,
+  return { name: c.name, report, coupang, actions: list, saved: A.totalSaved(list), appliedSaved: A.totalSaved(list.filter((a) => a.applied && !a.undoneAt)), months, actionKinds: A.ACTIONS,
     csrf: ctx.csrf || "", operator, base: `/ads/r/${c.token}`, canAsk: askEnabled(ctx.env), askMax: ASK_MAX_CHARS,
     settings: { margin: c.margin, organic: c.organic, minClicks: c.min_clicks },
     // 승인형 적용 — 로그인한 운영사이고 네이버 광고 API 열쇠가 있을 때만 단추가 생긴다
@@ -442,6 +442,19 @@ export async function adsMonthly(ctx) {
   const actRows = acts.map((a) => `<tr><td>${esc(String(a.doneAt).slice(5, 10))}</td><td class="ads-name">${esc(a.itemName)}<span class="ads-sub2">${a.platform === "coupang" ? "쿠팡" : "네이버"} · ${esc(a.campaign)}</span></td>
     <td>${esc(a.action)}${a.memo ? `<span class="ads-sub2">${esc(a.memo)}</span>` : ""}</td>
     <td class="ads-l">${a.effect.measuring ? `효과 측정 중 (${a.effect.daysLeft}일 남음)` : `하루 광고비 ${won(a.effect.before.cost)} → ${won(a.effect.after.cost)}${a.effect.saved >= 0 ? ` · 아낀 광고비 약 ${won(a.effect.saved)}` : ` · 광고비 ${won(-a.effect.saved)} 증가`}`}</td></tr>`).join("");
+  // 서비스 전 vs 이번 달 (하루 평균) — 기준은 이 달 보고서의 baseline, 없으면 최신 리포트의 것
+  const base = (m.baseline && m.baseline.perDay) ? m.baseline : (latest && latest.baseline && latest.baseline.perDay ? latest.baseline : null);
+  const md = Number((m.period || {}).days) || 30;
+  const appliedSaved = A.totalSaved(acts.filter((a) => a.applied && !a.undoneAt));
+  const baseBlock = base ? (() => {
+    const now = { cost: num0(t.cost) / md, sales: num0(t.sales) / md, clk: num0(t.clk) / md, profit: num0(t.profit) / md };
+    const row = (k, lbl, fmt) => `<tr><td>${esc(lbl)}</td><td>${fmt(base.perDay[k])}</td><td>${fmt(now[k])}</td><td class="ads-l">${delta(now[k], num0(base.perDay[k])) || "-"}</td></tr>`;
+    const w = (v) => won(v), c1 = (v) => `${Math.round(num0(v)).toLocaleString("ko-KR")}회`;
+    return `<section class="ads-print-sec"><h2 class="ads-h3">서비스 전 vs 이번 달 (하루 평균)</h2>
+      <table class="ads-table"><thead><tr><th>항목</th><th>서비스 전${base.since ? ` (${esc(base.since)} ~ ${esc(base.until)})` : ""}</th><th>이번 달</th><th class="ads-l">변화</th></tr></thead><tbody>
+      ${row("cost", "광고비", w)}${row("clk", "클릭", c1)}${eff ? "" : row("sales", "전환매출", w) + row("profit", "실제 이익", w)}</tbody></table>
+      ${appliedSaved > 0 ? `<p class="ads-saving">이번 달 네이버에 적용한 조치로 아낀 광고비 약 ${won(appliedSaved)}</p>` : ""}</section>`;
+  })() : "";
   const cpInMonth = coupang && coupang.period && coupang.period.since && String(coupang.period.since).slice(0, 7) <= ym && String(coupang.period.until).slice(0, 7) >= ym;
   const ct = (coupang && coupang.totals) || {};
   const body = `<div class="ads ads-print">
@@ -459,6 +472,7 @@ export async function adsMonthly(ctx) {
     ${m.aiComment || rowsOf(m.summary).length ? `<section class="ads-print-sec"><h2 class="ads-h3">한 달 요약</h2><div class="ads-summary">${esc(m.aiComment || rowsOf(m.summary).join("\n"))}</div></section>` : ""}
     ${rowsOf(m.daily).length ? `<section class="ads-print-sec"><h2 class="ads-h3">일별 광고비${eff ? "" : " · 실제 이익"}</h2>${svgDaily(rowsOf(m.daily).map((d) => ({ date: d.date, cost: num0(d.cost), profit: num0(d.profit) })), eff)}</section>` : ""}
     ${campRows ? `<section class="ads-print-sec"><h2 class="ads-h3">캠페인별</h2><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>${eff ? "" : "<th>실제 ROAS</th><th>실제 이익</th>"}<th class="ads-l">판단</th></tr></thead><tbody>${campRows}</tbody></table></section>` : ""}
+    ${baseBlock}
     ${topBlock ? `<section class="ads-print-sec"><h2 class="ads-h3">이번 달 추천</h2>${topBlock}</section>` : ""}
     ${actRows ? `<section class="ads-print-sec"><h2 class="ads-h3">이번 달 실행한 조치와 효과</h2><table class="ads-table ads-left"><thead><tr><th>날짜</th><th>항목</th><th>조치</th><th class="ads-l">효과</th></tr></thead><tbody>${actRows}</tbody></table></section>` : ""}
     ${cpInMonth ? `<section class="ads-print-sec"><h2 class="ads-h3">쿠팡 광고 (올린 보고서 ${esc(coupang.period.since)} ~ ${esc(coupang.period.until)})</h2>
@@ -478,6 +492,28 @@ const SIDE = `<aside class="console-side"><nav>
   <a href="/ads" class="side-ext" target="_blank" rel="noopener">서비스 소개 ↗</a></nav></aside>`;
 
 const stamp = (iso) => (iso ? kstStamp(iso, { year: false }) : "");
+
+// 자동 실행이 조치 결과로 조정한 판정 기준
+function tuningLine(c) {
+  const t = A.parseTuning(c.tuning);
+  if (!t) return "";
+  const n = t.basis && Number.isFinite(Number(t.basis.n)) ? ` (조치 ${Number(t.basis.n)}건 기준)` : "";
+  return `<div class="ads-small ads-tuning">자동 조정된 기준: 증액 ${esc(t.upRatio)}배 · 감액 ${esc(t.downRatio)}배 · 조정폭 ${Math.round(Number(t.step) * 100)}%${esc(n)}
+    <form method="post" action="/super/ads/client/${esc(c.customer_id)}/tuning/reset" class="inline-form" data-confirm="판정 기준을 기본값으로 되돌릴까요?"><button class="btn btn-ghost btn-xs">기본값으로</button></form></div>`;
+}
+// 전환 추적 점검 결과 (운영사용 표)
+const TRACK_LABEL = { ok: ["정상", "badge-ok"], missing: ["추적 없음", "badge-no"], broken: ["추적 고장", "badge-no"], unknown: ["확인 못 함", "badge-wait"] };
+function trackingBlock(c) {
+  let t = null;
+  try { t = c.last_tracking ? JSON.parse(c.last_tracking) : null; } catch {}
+  if (!t) return "";
+  const [label, cls] = TRACK_LABEL[t.status] || TRACK_LABEL.unknown;
+  const yes = (v) => (v ? "✓" : "✗");
+  return `<details class="ads-diag"${t.status === "ok" ? "" : " open"}><summary>전환 추적 점검 <span class="badge ${cls}">${esc(label)}</span>${t.summary ? ` — ${esc(t.summary)}` : ""}</summary>
+    ${t.pages.length ? `<div class="table-scroll"><table class="ads-table ads-left"><thead><tr><th>페이지</th><th>응답</th><th>공통 스크립트</th><th>전환 스크립트</th><th>스마트스토어</th><th>HTTPS</th><th>모바일</th><th>메모</th></tr></thead><tbody>
+      ${t.pages.map((p) => `<tr><td class="ads-name">${esc(p.url)}</td><td>${esc(p.status || "-")}${p.ms ? ` · ${esc(p.ms)}ms` : ""}</td><td>${yes(p.wcs)}</td><td>${yes(p.conversion)}</td><td>${p.smartstore ? "✓" : "-"}</td><td>${yes(p.https)}</td><td>${yes(p.mobile)}</td><td>${esc(p.notes.join(" · "))}</td></tr>`).join("")}
+    </tbody></table></div>` : ""}</details>`;
+}
 
 export async function superAds(ctx, { issued = "" } = {}) {
   const { db, user, csrf, query } = ctx;
@@ -528,6 +564,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
     const rk = risk.get(c.customer_id);
     return `<article class="ads-client${c.enabled ? " is-on" : ""}" id="c-${esc(c.customer_id)}" data-search="${esc(search)}" data-manager="${esc(c.manager || "")}">
       ${rk.length ? `<div class="ads-risks">${riskBadges(c)}${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
+      ${tuningLine(c)}
+      ${trackingBlock(c)}
       ${diag.length ? `<details class="ads-diag"><summary>자동 실행 점검 메모 ${diag.length}건 (운영사만 봅니다)</summary><ul>${diag.map((d) => `<li>${esc(d)}</li>`).join("")}</ul></details>` : ""}
       <div class="ads-client-head">
         <div><b class="ads-client-name">${esc(c.name)}</b>
@@ -542,6 +580,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <label>자연구매 %<input type="number" name="organic" value="${esc(c.organic)}" min="0" max="90" step="1" inputmode="decimal" /></label>
         <label>최소 클릭<input type="number" name="min_clicks" value="${esc(c.min_clicks)}" min="1" max="100000" step="1" inputmode="numeric" /></label>
         <label>휴대폰 <small>(알림톡)</small><input type="tel" name="phone" value="${esc(c.phone || "")}" maxlength="20" placeholder="010-0000-0000" autocomplete="off" /></label>
+        <label>서비스 시작일 <small>(성과 비교 기준)</small><input type="date" name="started_at" value="${esc(c.started_at || "")}" /></label>
         <label>최고 입찰가 <small>(적용 한도 · 0=없음)</small><input type="number" name="max_bid" value="${esc(c.max_bid || 0)}" min="0" max="100000" step="10" inputmode="numeric" /></label>
         <label>담당자<input type="text" name="manager" value="${esc(c.manager || "")}" maxlength="40" placeholder="예: 김대리" /></label>
         <label>메타 광고 계정 ID<input type="text" name="meta_account_id" value="${esc(c.meta_account_id || "")}" maxlength="30" placeholder="act_1234567890" autocomplete="off" /></label>

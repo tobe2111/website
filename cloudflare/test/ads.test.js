@@ -774,3 +774,71 @@ test("승인형 적용 주소는 운영사만 · 열쇠가 있을 때만 대시�
     assert.match((await r.json()).error, /리포트에 없는/);
   } finally { env = env0; }
 });
+
+// ── 전환 추적 점검 · 서비스 전 vs 지금 · 서비스 시작일
+test("전환 추적 점검: 운영사 콘솔에 페이지 표, 고객 데이터에는 그대로 · 글자 이스케이프", async () => {
+  const tracking = { status: "missing", summary: "공통 스크립트 없음", pages: [{ url: "https://shop.example/<x>", ok: false, wcs: false, conversion: false, https: true, status: 200, ms: 320, mobile: true, notes: ["wcslog.js 없음"] }] };
+  await api("PUT", "/ads/api/reports/1001", { ...REPORT, tracking, baseline: { since: "2026-09-01", until: "2026-09-30", days: 30, perDay: { cost: 10000, sales: 30000, clk: 50, profit: -500 } }, recentPerDay: { cost: 8000, sales: 33000, clk: 55, profit: 250 } });
+  const c = await A.getClient(env.DB, "1001");
+  assert.equal(JSON.parse(c.last_tracking).status, "missing");
+  const con = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(con, /전환 추적 점검/);
+  assert.match(con, /추적 없음/);
+  assert.ok(con.includes("https://shop.example/&lt;x&gt;"));
+  const data = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await (await f(`/ads/r/${c.token}`)).text())[1]);
+  assert.equal(data.report.tracking.status, "missing");
+  assert.equal(data.report.baseline.perDay.cost, 10000);
+  assert.equal(typeof data.appliedSaved, "number");
+});
+
+test("서비스 시작일: 처음 발송을 켤 때 오늘로 · 운영사가 고칠 수 있고 · sync 응답에", async () => {
+  await env.DB.prepare("UPDATE ads_clients SET started_at='', enabled=0 WHERE customer_id='1002'").run();
+  await postForm("/super/ads/client/1002", superJar, { name: "n", enabled: "1" });
+  assert.equal((await A.getClient(env.DB, "1002")).started_at, A.kstToday());
+  await postForm("/super/ads/client/1002", superJar, { name: "n", enabled: "1", started_at: "2026-10-01" });
+  assert.equal((await A.getClient(env.DB, "1002")).started_at, "2026-10-01");
+  await postForm("/super/ads/client/1002", superJar, { name: "n", started_at: "2026-13-45" });
+  assert.equal((await A.getClient(env.DB, "1002")).started_at, "2026-10-01", "틀린 날짜면 그대로");
+  const j = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
+  assert.equal(j.clients["1002"].startedAt, "2026-10-01");
+  assert.equal(j.clients["1002"].tuning, null);
+});
+
+test("월간 보고서: 서비스 전 vs 이번 달 하루 평균", async () => {
+  await api("PUT", "/ads/api/reports/1001/monthly/2026-11", { ...MONTHLY, month: "2026-11", period: { since: "2026-11-01", until: "2026-11-30", days: 30 }, totals: { cost: 240000, clk: 1500, sales: 900000, profit: 30000 },
+    baseline: { since: "2026-09-01", until: "2026-09-30", perDay: { cost: 10000, clk: 40, sales: 30000, profit: -500 } } });
+  const h = await (await f(`/ads/r/${await tokenOf("1001")}/m/2026-11`)).text();
+  assert.match(h, /서비스 전 vs 이번 달/);
+  assert.match(h, /▼ 20%/, "광고비 하루 8,000 vs 10,000");
+});
+
+// ── 기준값 자동 조정
+test("조치 목록 API: 연동 키 · since 형식 · 조치 전후 하루 평균", async () => {
+  assert.equal((await api("GET", "/ads/api/actions", null, "")).status, 401);
+  assert.equal((await api("GET", "/ads/api/actions?since=2026/11/01")).status, 400);
+  await env.DB.prepare(`INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, op, applied)
+    VALUES ('1001','naver','kw1','키워드','광고 끔','2026-11-02T00:00:00Z',?, '', 0)`).bind(JSON.stringify({ days: 14, perDay: { cost: 1000, profit: -500, sales: 100 } })).run();
+  await env.DB.prepare(`INSERT INTO ads_actions (customer_id, platform, item_id, action, done_at, before_json, op, applied, undone_at)
+    VALUES ('1001','naver','kw9','입찰가 낮춤','2026-11-02T00:00:00Z','{}','bid_down',1,'2026-11-03')`).run();
+  const j = await (await api("GET", "/ads/api/actions?since=2026-11-01")).json();
+  const a = j.actions.find((x) => x.itemId === "kw1");
+  assert.deepEqual([a.customerId, a.action, a.applied, a.before.costPerDay, a.before.profitPerDay], ["1001", "off", false, 1000, -500]);
+  assert.ok(a.after === null || typeof a.after.costPerDay === "number");
+  assert.ok(!j.actions.some((x) => x.itemId === "kw9"), "되돌린 조치는 빼고 보낸다");
+  await env.DB.prepare("DELETE FROM ads_actions WHERE customer_id='1001'").run();
+});
+
+test("기준값 조정 API: 범위 검사 · 저장 · sync 응답 · 콘솔 표시 · 기본값으로", async () => {
+  assert.equal((await api("PUT", "/ads/api/clients/1001/tuning", { upRatio: 5, downRatio: 0.8, step: 0.2 })).status, 400);
+  assert.equal((await api("PUT", "/ads/api/clients/1001/tuning", { upRatio: 1.2, downRatio: 1.2, step: 0.2 })).status, 400);
+  assert.equal((await api("PUT", "/ads/api/clients/1001/tuning", { upRatio: 1.2, downRatio: 0.8, step: 0.5 })).status, 400);
+  assert.equal((await api("PUT", "/ads/api/clients/9999/tuning", { upRatio: 1.2, downRatio: 0.8, step: 0.25 })).status, 404);
+  const ok = await api("PUT", "/ads/api/clients/1001/tuning", { upRatio: 1.2, downRatio: 0.8, step: 0.25, basis: { n: 12, successRate: 0.6 } });
+  assert.equal(ok.status, 200);
+  const j = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
+  assert.deepEqual([j.clients["1001"].tuning.upRatio, j.clients["1001"].tuning.step, j.clients["1001"].tuning.basis.n], [1.2, 0.25, 12]);
+  const con = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(con, /자동 조정된 기준: 증액 1\.2배 · 감액 0\.8배 · 조정폭 25% \(조치 12건 기준\)/);
+  await postForm("/super/ads/client/1001/tuning/reset", superJar, {});
+  assert.equal((await A.getClient(env.DB, "1001")).tuning, "");
+});
