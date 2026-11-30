@@ -128,7 +128,7 @@
       (EFF
         ? kpi("전환 추적", "설정 안 됨", "이익 계산 불가 · 클릭 효율로만 판단", "is-warn") +
           kpi("아낄 수 있는 돈", "약 " + won(R.saving), "효율 낮은 키워드를 줄였을 때 (같은 기간 기준)", "is-up")
-        : kpi("네이버 표시 ROAS", pct(t.roas), "전환매출 " + won(t.sales) + " · 손익분기 " + pct(R.breakEvenRoas), "is-warn") +
+        : kpi("네이버 표시 ROAS", pct((R.naverShown || t).roas), "전환매출 " + won((R.naverShown || t).sales) + " · 손익분기 " + pct(R.breakEvenRoas), "is-warn") +
           kpi("광고로 실제 남은 돈", won(t.profit), "손해 중인 광고비 " + won(R.lossCost), n(t.profit) >= 0 ? "is-up" : "is-down")) + "</div>";
     // 전환 추적 점검 — 문제가 있을 때만 크게 알린다(운영사용 상세 표는 운영사 콘솔에)
     var tr = R.tracking && typeof R.tracking === "object" ? R.tracking : null, track = "";
@@ -169,9 +169,9 @@
       var stt = R.store.totals;
       store = panel('<h2 class="ads-h3">스마트스토어 실제 매출</h2><div class="ads-kpis">' +
         kpi("스토어 실제 매출", won(stt.sales), "주문 " + cnt(stt.orders) + "건 (같은 기간)") +
-        kpi("네이버 표시 전환매출", won(t.sales), "광고가 데려왔다고 네이버가 말하는 매출") +
+        kpi("네이버 표시 전환매출", won((R.naverShown || t).sales), "광고가 데려왔다고 네이버가 말하는 매출") +
         kpi("광고비 비중", R.store.adShare != null ? pct(R.store.adShare) : (n(stt.sales) ? pct(n(t.cost) / n(stt.sales)) : "-"), "스토어 실제 매출 대비 광고비", "is-warn") +
-        kpi("광고 외 매출", won(Math.max(0, n(stt.sales) - n(t.sales))), "실제 매출 − 네이버 표시 전환매출") + "</div>" +
+        kpi("광고 외 매출", won(Math.max(0, n(stt.sales) - n((R.naverShown || t).sales))), "실제 매출 − 네이버 표시 전환매출") + "</div>" +
         (R.store.cancelRate != null || stt.canceled != null ? '<p class="ads-muted ads-small">반품 · 취소 ' + (R.store.cancelRate != null ? pct(R.store.cancelRate) : "-") + (stt.canceled != null ? " · " + won(stt.canceled) : "") + " (실제 이익 계산에 반영)</p>" : "") +
         (arr(R.store.daily).length > 1 ? '<div id="nv-store" class="ads-chart"></div>' : ""));
       after.push(function () {
