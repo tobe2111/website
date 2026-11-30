@@ -149,8 +149,123 @@ function viewsTag(p, lang, hit) {
   return ` · <span class="views" data-views="${key}" data-base="${base}" data-rate="${rate}" data-t0="${t0}"${hit ? " data-views-hit" : ""}>${lang === "en" ? "Views" : "조회"} ${n.toLocaleString("en-US")}</span>`;
 }
 
+// ── 블로그 주제별 모음(허브) 페이지: /blog/topic/<slug>/ ───────────────────
+// 블로그 목록(/blog/)은 화면 안에서 주제를 거르기만 해서, 검색엔진이 '3D프린팅 글 모음' 같은 주소를 따로 찾지 못한다.
+// 분류마다 고정된 영어 주소를 정해 두고 그 주제의 글을 모두 모은 페이지를 만든다.
+// 주소(slug)는 한 번 정하면 바꾸지 않는다 (검색엔진 · 외부 링크가 이 주소를 기억한다).
+// 같은 slug 가 두 언어에 다 있으면 서로를 언어 짝(hreflang)으로 잇는다.
+//   start: '먼저 읽을 글' — 넓고 기초적인 글의 slug (날짜 부분 빼고). 없는 글을 적으면 빌드가 멈춘다
+//   links: 이어지는 서비스 · 도구 페이지 [주소, 단추 글자]. 그 언어에 없는 페이지는 빠진다
+const HUB_MIN = 3; // 글이 이보다 적은 분류(공지 등)는 모음 페이지를 만들지 않는다
+const TOPIC_HUBS = {
+  ko: {
+    "3D프린팅": { slug: "3d-printing", name: "3D프린팅",
+      h1: "3D프린팅 가이드 · 출력 · 모델링 · 파일 · 견적",
+      title: "3D프린팅 가이드 · 출력 · 모델링 · 파일 · 견적 글 모음",
+      description: "3D프린팅 원리와 FDM · SLA · SLS 방식, PLA · PETG · 레진 재료, STL 파일 점검, 공차 · 서포트 설계, 견적 · 납기까지 유어팀 블로그 글을 한곳에 모았습니다.",
+      intro: "3D프린팅이 처음이라면 원리와 방식(FDM · SLA · SLS · MJF)부터, 맡길 준비가 됐다면 파일 형식(STL · STEP · OBJ · 3MF)과 출력 전 파일 점검부터 읽어 보세요. 재료 고르기(PLA · PETG · ABS · TPU · 레진), 공차 · 서포트 · 벽 두께 같은 설계 기준, 견적이 정해지는 방식과 납기 · 검수까지 출력을 맡기는 순서대로 다룹니다. 시제품, 굿즈, 교구, 전시 조형물처럼 쓰임새별 글도 함께 있습니다.",
+      start: ["what-is-3d-printing", "stl-file-format-basics", "pla-vs-petg-difference", "3d-print-file-checklist-before-sending", "3d-printing-quote-request-checklist"],
+      links: [["/3d-printing/", "3D프린팅 출력 대행 알아보기"], ["/3d-tools/", "무료 3D 도구 (STL 검사 · 변환 · 무게 계산)"]] },
+    "구글 · 인스타그램 광고": { slug: "google-meta-ads", name: "구글 · 인스타그램 광고",
+      h1: "구글 광고 · 인스타그램(메타) 광고 가이드 · 설정 · 성과",
+      title: "구글 광고 · 인스타그램 광고 가이드 글 모음",
+      description: "구글 검색광고 순위 · 품질평가점수 · 전환 추적 · 실적 최대화(PMAX)와 메타(인스타그램) 광고의 캠페인 목표 · 타기팅 · 픽셀 · 소재를 다룬 글을 모았습니다.",
+      intro: "구글 검색광고는 광고 순위와 품질평가점수, 검색 유형, 제외 키워드, 전환 추적처럼 돈이 새지 않게 하는 기본 설정부터 실적 최대화(PMAX) 캠페인까지 다룹니다. 메타(인스타그램 · 페이스북) 광고는 캠페인 목표 고르기, 타기팅 범위, 픽셀과 전환 측정, 이미지 · 릴스 소재와 결과 읽는 법을 정리했습니다.",
+      start: ["google-ad-rank-basics", "google-ads-conversion-actions", "google-pmax-or-search-first", "meta-ads-getting-started", "meta-ads-campaign-objective"],
+      links: [["/marketing/google/", "구글 광고 대행 알아보기"], ["/marketing/meta/", "메타(인스타그램) 광고 대행 알아보기"]] },
+    "네이버 광고": { slug: "naver-ads", name: "네이버 광고",
+      h1: "네이버 광고 가이드 · 파워링크 · 쇼핑검색 · 브랜드검색",
+      title: "네이버 광고 가이드 · 파워링크 · 쇼핑검색 글 모음",
+      description: "네이버 검색광고 파워링크 입찰가와 품질지수, 쇼핑검색 · 브랜드검색 순서, 계정 구조, 제외 키워드, 보고서 읽는 법까지 네이버 광고 글을 모았습니다.",
+      intro: "네이버 검색광고를 처음 켤 때 정할 계정 구조와 키워드, 첫 주에 매일 볼 숫자부터 시작합니다. 파워링크 순위가 입찰가와 품질지수로 함께 정해지는 방식, 적은 예산으로 시작하는 법, 제외 키워드로 새는 광고비를 막는 법, 쇼핑검색 · 브랜드검색 · 성과형 디스플레이(GFA)를 언제 더할지도 다룹니다.",
+      start: ["naver-search-ads-account-structure", "naver-search-ads-first-week", "power-link-small-budget", "naver-power-link-bid-quality-score", "power-link-shopping-brand-order"],
+      links: [["/marketing/naver/", "네이버 광고 대행 알아보기"]] },
+    "당근 · 지역 마케팅": { slug: "local-marketing", name: "당근 · 지역 마케팅",
+      h1: "당근마켓 · 네이버 플레이스 · 맘카페 지역 마케팅 가이드",
+      title: "당근마켓 · 플레이스 · 맘카페 지역 마케팅 글 모음",
+      description: "동네 가게를 위한 당근 광고 첫 캠페인, 네이버 스마트플레이스 등록 · 리뷰 답글, 맘카페 규칙, 카카오톡 채널 · 재방문 문자까지 지역 마케팅 글을 모았습니다.",
+      intro: "동네 가게 마케팅은 상권을 먼저 정하고, 당근과 네이버 플레이스 중 어디부터 할지 고르는 데서 시작합니다. 당근 광고의 반경 · 예산 · 소재, 스마트플레이스 등록 항목과 사진, 리뷰 관리와 답글, 맘카페 규칙, 카카오톡 채널과 재방문 안내 문자까지 손님이 가게를 찾고 다시 오게 하는 과정을 다룹니다.",
+      start: ["local-trade-area-first", "daangn-vs-naver-place", "daangn-ads-first-campaign", "naver-smartplace-setup-checklist", "momcafe-marketing-rules"],
+      links: [["/marketing/daangn/", "당근마켓 광고 알아보기"], ["/marketing/place/", "플레이스 마케팅 알아보기"], ["/marketing/momcafe/", "맘카페 마케팅 알아보기"]] },
+    "블로그 · 콘텐츠": { slug: "blog-content", name: "블로그 · 콘텐츠",
+      h1: "블로그 마케팅 · 체험단 · 언론 보도 콘텐츠 가이드",
+      title: "블로그 마케팅 · 체험단 · 보도자료 콘텐츠 글 모음",
+      description: "브랜드 블로그 첫 달 준비, 검색 의도에 맞춘 글 구조와 제목, 체험단 운영과 광고 표시, 보도자료 쓰는 법까지 블로그 · 콘텐츠 마케팅 글을 모았습니다.",
+      intro: "브랜드 블로그를 처음 열 때 정할 것, 검색 의도에 맞춰 글 구조와 제목을 짜는 법, 글감 달력과 오래된 글 고쳐 쓰기를 다룹니다. 체험단 · 인플루언서 후기를 운영하는 법과 '광고' 표시 기준, 보도자료 첫 문단 쓰는 법과 언론 보도에 기대할 수 있는 것도 함께 정리했습니다.",
+      start: ["brand-blog-first-month", "naver-blog-search-intent", "blog-post-title-writing", "running-blog-experience-groups", "press-release-writing-basics"],
+      links: [["/marketing/blog-marketing/", "블로그 마케팅 알아보기"], ["/marketing/experience/", "체험단 마케팅 알아보기"], ["/marketing/press/", "언론 보도 마케팅 알아보기"]] },
+    "마케팅 전략 · 성과": { slug: "marketing-strategy", name: "마케팅 전략 · 성과",
+      h1: "마케팅 전략 · 광고 성과 측정 가이드 · 예산 · 지표 · 대행사",
+      title: "마케팅 전략 · 광고 성과 측정 · 예산 글 모음",
+      description: "사장님을 위한 마케팅 퍼널, 광고 예산 정하는 법, CTR · CVR · ROAS 읽기, 전환 추적, 랜딩페이지 점검, 대행사 고르는 질문까지 전략 · 성과 글을 모았습니다.",
+      intro: "광고를 어디에 하든 먼저 정해야 하는 것들을 모았습니다. 마케팅 퍼널과 목표 지표, 광고 예산과 손익분기 ROAS 계산, 문의 · 전화 · 구매를 숫자로 남기는 전환 추적, 광고비가 새는 랜딩페이지 점검, 그리고 대행사 보고서를 읽고 대행사를 고르는 기준을 다룹니다.",
+      start: ["marketing-funnel-for-owners", "ad-budget-how-to-set", "reading-ctr-cvr-roas", "conversion-tracking-basics", "choosing-marketing-agency-questions"],
+      links: [["/marketing/", "유어팀 마케팅 상품 보기"]] },
+    "병원 마케팅": { slug: "hospital-marketing", name: "병원 마케팅",
+      h1: "병원 마케팅 가이드 · 의료광고 · 예약 · 해외 환자 유치",
+      title: "병원 마케팅 가이드 · 의료광고 · 해외 환자 유치 글 모음",
+      description: "병원 광고 전에 확인할 의료법과 사전심의, 진료과 · 지역 키워드, 문의를 예약으로 잇는 응대, 플레이스 · 리뷰 관리, 해외 환자 유치까지 병원 마케팅 글을 모았습니다.",
+      intro: "병원 광고는 의료법 안에서 해야 하므로, 광고 전에 확인할 주의사항과 의료광고 사전심의 대상부터 읽어 보세요. 진료과 · 지역 · 증상 키워드, 병원 블로그와 플레이스 관리, 문의가 예약으로 이어지게 하는 응대와 예약 안내, 개원 마케팅을 다루고, 외국인 환자 유치와 샤오홍슈 홍보 글도 함께 있습니다.",
+      start: ["hospital-ad-medical-law-checklist", "medical-ad-pre-review", "hospital-keyword-strategy", "hospital-inquiry-to-booking", "global-patient-attraction-checklist"],
+      links: [["/marketing/hospital/", "병원 마케팅 알아보기"], ["/marketing/global-patients/", "해외 환자 유치 알아보기"]] },
+    "국내 유통": { slug: "domestic-distribution", name: "국내 유통",
+      h1: "국내 유통 가이드 · 입점 · 납품 · 공동구매 · 가격 관리",
+      title: "국내 유통 가이드 · 입점 · 납품 · 공동구매 글 모음",
+      description: "공급가 · 도매가 · 소비자가 구조, 채널별 가격 정책, 폐쇄몰 유통, B2B 납품 제안서와 정산, 공동구매 · 라이브커머스 준비까지 국내 유통 글을 모았습니다.",
+      intro: "브랜드 제품을 국내 유통 채널에 내보낼 때 가격 질서를 지키는 법을 중심으로 다룹니다. 공급가 · 도매가 · 소비자가 구조와 채널별 가격 정책, 가격이 드러나지 않는 폐쇄몰 유통, 오프라인 매장 입점과 B2B 납품 제안서, 발주 · 정산 서류, 공동구매 · 라이브커머스 준비, 재고 정리와 계약서 확인까지 정리했습니다.",
+      start: ["supply-price-structure", "channel-price-policy", "closed-mall-distribution-basics", "b2b-supply-proposal", "offline-store-entry-prep"],
+      links: [["/distribution/", "국내 유통 서비스 알아보기"]] },
+    "해외 수출": { slug: "export", name: "해외 수출",
+      h1: "해외 수출 가이드 · 바이어 · 인증 · 물류 · 수출바우처",
+      title: "해외 수출 가이드 · 바이어 · 인증 · 수출바우처 글 모음",
+      description: "수출 첫 준비 순서, HS 코드와 인코텀즈 견적, 해외 바이어 첫 메일, 미국 · 유럽 · 중국 · 일본 · 동남아 진출 기본, 수출바우처까지 해외 수출 글을 모았습니다.",
+      intro: "수출이 처음이라면 준비 순서와 HS 코드, 인코텀즈(EXW · FOB · CIF · DDP) 견적의 기본부터 읽어 보세요. 해외 바이어 발굴과 첫 메일, 샘플 · 최소 주문 수량 협상, 결제 조건과 수출 서류, 물류 방식을 다루고 미국 · 유럽 · 중국 · 일본 · 동남아 · 중동 · 인도 시장별 기본과 수출바우처 활용법도 정리했습니다.",
+      start: ["export-first-steps", "hs-code-basics", "export-quote-incoterms", "overseas-buyer-first-email", "export-voucher-basics"],
+      links: [["/distribution/#export", "해외 수출 서비스 알아보기"]] },
+  },
+  en: {
+    "Distribution & export": { slug: "distribution-export", name: "Distribution & export",
+      h1: "Korea distribution and export guides: pricing, buyers, channels",
+      title: "Distribution and export guides",
+      description: "Articles on protecting your price in Korean distribution, group buys and live commerce, export quotes and Incoterms, US buyers and China.",
+      intro: "These articles cover selling a brand in Korea without breaking your price, and taking it abroad. Topics include staying off open markets, clearing excess stock, group buys and live commerce, export quote terms (EXW, FOB, CIF, DDP), preparing for US B2B buyers, choosing between China B2B and cross-border e-commerce, and the Export Voucher program.",
+      start: ["export-quote-incoterms", "china-export-b2b-vs-cross-border", "us-b2b-buyer-preparation", "why-skip-open-markets-protect-price", "export-voucher-basics"],
+      links: [["/distribution/", "Our distribution and export services"]] },
+    "Hospital marketing": { slug: "hospital-marketing", name: "Hospital marketing",
+      h1: "Hospital and clinic marketing guides for Korea",
+      title: "Hospital and clinic marketing guides",
+      description: "Articles on Korean medical advertising rules, turning clinic inquiries into bookings, patient-led blog content and attracting international patients.",
+      intro: "Clinic marketing in Korea runs inside medical advertising law, so these articles start with what to check before an ad goes out. They also cover why inquiries fail to become appointments, writing blog content from patients' questions, and a checklist for attracting international patients.",
+      start: ["hospital-ad-medical-law-checklist", "hospital-inquiry-to-booking", "global-patient-attraction-checklist"],
+      links: [["/marketing/hospital/", "Hospital marketing services"], ["/marketing/global-patients/", "International patient attraction"]] },
+    "Marketing insights": { slug: "marketing-insights", name: "Marketing insights",
+      h1: "Marketing guides for Korea: Naver, Google, local and content",
+      title: "Marketing guides for Korea: Naver, Google and local",
+      description: "Articles on Naver and Google search ads, Naver Place, mom cafes and Daangn Market, reading CTR and ROAS, landing pages and choosing an agency.",
+      intro: "Practical notes on marketing a business in Korea. They compare Google and Naver search ads, explain how Naver Power Link ranking and Brand Search work, cover local channels like Naver Place, mom cafes and Daangn Market, and walk through reading ad metrics, fixing landing pages and choosing a marketing agency.",
+      start: ["reading-ctr-cvr-roas", "google-ads-vs-naver-search-ads", "naver-place-ranking-checklist", "landing-page-conversion-mistakes", "choosing-marketing-agency-questions"],
+      links: [["/marketing/", "Our marketing services"]] },
+  },
+};
+// 언어마다 실제로 만들 허브: [{ cat, slug, path, url, posts, start, … }]
+const HUBS = Object.fromEntries(Object.keys(LANGS).map((l) => {
+  const cfg = TOPIC_HUBS[l] || {}, all = posts(l);
+  return [l, Object.entries(cfg).map(([cat, h]) => {
+    const list = all.filter((p) => p.category === cat);
+    if (list.length < HUB_MIN) return null;
+    const start = h.start.map((s) => {
+      const p = list.find((x) => x.slug.replace(/^\d{4}-\d\d-\d\d-/, "") === s);
+      if (!p) throw new Error(`${l}: 주제 모음 '${cat}' 의 먼저 읽을 글 '${s}' 이 그 분류에 없습니다`);
+      return p;
+    });
+    const path = `/blog/topic/${h.slug}/`;
+    return { ...h, cat, path, url: LANGS[l].prefix + path, posts: list, start };
+  }).filter(Boolean)];
+}));
+const hubOf = (lang, cat) => HUBS[lang].find((h) => h.cat === cat);
+
 const postsOf = (lang) => posts(lang).map((p) => `/blog/${p.slug}/`);
-const PATHS = Object.fromEntries(Object.keys(LANGS).map((l) => [l, new Set([...pagesOf(l).map((f) => routeOf(f, l).path), ...postsOf(l)])]));
+const PATHS = Object.fromEntries(Object.keys(LANGS).map((l) => [l, new Set([...pagesOf(l).map((f) => routeOf(f, l).path), ...postsOf(l), ...HUBS[l].map((h) => h.path)])]));
 const altUrl = (path, lang) => LANGS[lang].prefix + (PATHS[lang].has(path) ? path : "/");
 // 영어판 첫 화면이 아직 없으면 언어 단추를 감춘다 (없는 곳으로 보내지 않게)
 const ENGLISH_READY = PATHS.en.has("/");
@@ -158,7 +273,7 @@ const ENGLISH_READY = PATHS.en.has("/");
 // 경로별 머리말 (빵부스러기 · 서비스 목록 · llms.txt 에 쓴다)
 const META = Object.fromEntries(Object.keys(LANGS).map((l) => [l, new Map([
   ...pagesOf(l).map((f) => [routeOf(f, l).path, metaOf(readFileSync(f, "utf8"), f).meta]),
-  ...posts(l).map((p) => [`/blog/${p.slug}/`, { title: p.title, description: p.summary }]),
+  ...posts(l).map((p) => [`/blog/${p.slug}/`, { title: p.seoTitle || p.title, description: p.seoDesc || p.summary }]),
 ])]));
 // 짧은 이름: "네이버 광고 · 마케팅 상품" → "네이버 광고"
 const shortName = (meta, lang) => meta?.name || (meta?.title || T(lang).name).replace(/\s*·\s*(마케팅 상품|Marketing Services)$/, "");
@@ -228,7 +343,7 @@ function faqOf(body) {
 }
 
 function jsonld(ctx) {
-  const { lang, path, canonical, meta, image, post, modified, body = "" } = ctx;
+  const { lang, path, canonical, meta, image, post, hub, modified, body = "" } = ctx;
   const t = T(lang), P = LANGS[lang].prefix;
   const siteId = BASE + P + "/#website", pageId = canonical + "#webpage";
   const graph = [organization(lang), {
@@ -237,7 +352,7 @@ function jsonld(ctx) {
     description: t.description, inLanguage: lang, publisher: { "@id": ORG_ID },
   }];
   const page = {
-    "@type": path === "/blog/" ? "CollectionPage" : path === "/contact/" ? "ContactPage" : "WebPage",
+    "@type": path === "/blog/" || hub ? "CollectionPage" : path === "/contact/" ? "ContactPage" : "WebPage",
     "@id": pageId, url: canonical, name: meta.title || t.fullTitle, description: meta.description || t.description,
     inLanguage: lang, isPartOf: { "@id": siteId },
     primaryImageOfPage: { "@type": "ImageObject", url: image },
@@ -352,6 +467,16 @@ function jsonld(ctx) {
     });
     page.mainEntity = { "@id": canonical + "#article" };
   }
+  // 주제 모음: 그 주제의 글 목록(최신순)을 ItemList 로
+  if (hub) {
+    graph.push({
+      "@type": "ItemList", "@id": canonical + "#posts", name: hub.name, numberOfItems: hub.posts.length, itemListOrder: "https://schema.org/ItemListOrderDescending",
+      itemListElement: hub.posts.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${BASE}${P}/blog/${p.slug}/`, name: p.title })),
+    });
+    page.mainEntity = { "@id": canonical + "#posts" };
+    page.about = { "@type": "Thing", name: hub.name };
+    if (PATHS[lang].has("/blog/")) page.isPartOf = [{ "@id": siteId }, { "@id": blogId }];
+  }
   // 자주 묻는 질문(<section id="faq"> 안의 <details>)은 검색엔진이 질문 · 답으로 읽게 한다
   // 한 페이지에 질문 구역이 여럿이면(id="faq", id="faq-export") 모두 모은다
   const qa = faqOf(body).map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } }));
@@ -442,8 +567,25 @@ function responsive(html) {
     // 화면 전체 배경(첫 화면)은 화면 폭 그대로, 나머지는 휴대폰 100% · PC 절반 기준
     const before = all.slice(Math.max(0, off - 80), off);
     const sizes = /(phero__bg|hero__bg|bizcard__img)[^<]*$/.test(before) || /phero__bg|hero__bg/.test(before) ? "100vw" : "(max-width: 760px) 100vw, 50vw";
-    return `<img${a} src="${url}" srcset="${ver(small)} 800w, ${ver(url)} ${w}w" sizes="${sizes}"${b}>`;
+    // 화면이 아주 촘촘한 휴대폰(3배)도 800px 사진이면 눈으로 차이가 없다 — 큰 원본 대신 작은 사진을 받게 해 첫 화면을 앞당긴다
+    const cap = "(max-width: 430px) and (min-resolution: 2.5dppx) 266px, ";
+    return `<img${a} src="${url}" srcset="${ver(small)} 800w, ${ver(url)} ${w}w" sizes="${cap}${sizes}"${b}>`;
   });
+}
+
+// 첫 화면 큰 사진(대개 LCP — 첫 화면에서 가장 큰 그림)은 다른 파일보다 먼저 받게 하고, 아래쪽 지연 사진은 그리기를 미룬다
+// 대상: 본문 첫 구역 안의 첫 사진이 가로 600px 이상이고 지연 로딩이 아닐 때만 (작은 로고 줄 · 아래쪽 사진은 건드리지 않음)
+function priority(html) {
+  html = html.replace(/<img\b(?![^>]*\sdecoding=)([^>]*\sloading="lazy"[^>]*)>/g, (m, a) => `<img decoding="async"${a}>`);
+  // 흐르는 로고 줄은 화면에 바로 보이지만 작다 — 제목 · 스타일 파일이 먼저 오도록 뒤로 미룬다 (보이는 모습은 그대로)
+  html = html.replace(/(<div class="marquee__track">)([\s\S]*?)(<\/div>)/g, (m, a, inner, z) =>
+    a + inner.replace(/<img\b(?![^>]*\s(?:loading|fetchpriority)=)/g, '<img fetchpriority="low" decoding="async"') + z);
+  const m = html.indexOf("<main"), end = html.indexOf("</section>", m);
+  if (m < 0 || end < 0) return html;
+  const re = /<img\b[^>]*>/g; re.lastIndex = m;
+  const x = re.exec(html);
+  if (!x || x.index > end || /\s(loading="lazy"|fetchpriority=)/.test(x[0]) || +(x[0].match(/\swidth="(\d+)"/) || [])[1] < 600) return html;
+  return html.slice(0, x.index) + x[0].replace("<img", '<img fetchpriority="high"') + html.slice(x.index + x[0].length);
 }
 
 const PAGES = []; // 검색엔진에 내보내는 페이지 (sitemap · llms.txt · RSS 가 쓴다)
@@ -452,7 +594,7 @@ function render(file, lang) {
   return renderRaw(readFileSync(file, "utf8"), file, routeOf(file, lang), lang);
 }
 
-function renderRaw(raw, file, route, lang, post) {
+function renderRaw(raw, file, route, lang, post, hub) {
   const { meta, body: rawBody } = metaOf(raw, file);
   const t = T(lang);
   // <!--@ team --> 처럼 적으면 그 언어의 partials/team.html 을 끼워 넣는다
@@ -483,7 +625,7 @@ function renderRaw(raw, file, route, lang, post) {
   const ogSize = image.startsWith(BASE + "/assets/") ? imgSize(image.slice(BASE.length)) : null;
   const canonical = BASE + url;
   // 블로그 목록은 새 글이 올라온 날 바뀐 것으로 친다 (목록 파일 자체는 그대로여도 내용이 바뀌므로)
-  const newest = path === "/blog/" ? posts(lang).map((p) => p.updated || p.date).sort().pop() : "";
+  const newest = path === "/blog/" || hub ? (hub ? hub.posts : posts(lang)).map((p) => p.updated || p.date).sort().pop() : "";
   const modified = post ? (post.updated || post.date) : [lastmod(file), newest].filter(Boolean).sort().pop();
   // 다른 언어 판 (검색엔진용)
   const langsHere = Object.keys(LANGS).filter((l) => PATHS[l].has(path));
@@ -504,7 +646,7 @@ function renderRaw(raw, file, route, lang, post) {
     post ? `<meta property="article:published_time" content="${kst(post.date)}">\n<meta property="article:modified_time" content="${kst(modified)}">` +
       (post.category ? `\n<meta property="article:section" content="${esc(post.category)}">` : "") : "",
     rss,
-    jsonld({ lang, path, canonical, meta: { ...meta, description: desc }, image, post, modified, body }),
+    jsonld({ lang, path, canonical, meta: { ...meta, description: desc }, image, post, hub, modified, body }),
   ].filter(Boolean).join("\n");
   const vars = {
     lang, title: esc(title), description: esc(desc), canonical, image, alternates, headExtra,
@@ -532,8 +674,8 @@ function renderRaw(raw, file, route, lang, post) {
   const html = fill(partial(lang, "head")) + fill(header) + `<main id="main">\n${main}\n</main>\n` + fill(partial(lang, "footer"));
   const dest = join(DIST, out);
   mkdirSync(dirname(dest), { recursive: true });
-  writeFileSync(dest, versioned(responsive(shotSize(sized(html)))));
-  if (!meta.noindex) PAGES.push({ lang, path, url, canonical, meta: { ...meta, description: desc }, title, modified, post, main });
+  writeFileSync(dest, versioned(priority(responsive(shotSize(sized(html))))));
+  if (!meta.noindex) PAGES.push({ lang, path, url, canonical, meta: { ...meta, description: desc }, title, modified, post, hub, main });
   return url;
 }
 
@@ -568,7 +710,7 @@ function topicSection([topic, pickFn], lang) {
   if (pick.length < 3) return "";
   return `<section class="sec sec--soft topicposts"><div class="wrap">
     <div class="topicposts__head"><div><p class="eyebrow">블로그</p><h2 class="h3">${esc(topic)}, 더 깊이 읽기</h2></div>
-    <a class="btn btn--ghost" href="/blog/#${encodeURIComponent(topic)}">${esc(topic)} 글 ${same.length}편 모두 보기 →</a></div>
+    <a class="btn btn--ghost" href="${hubOf(lang, topic)?.url || `/blog/#${encodeURIComponent(topic)}`}">${esc(topic)} 글 ${same.length}편 모두 보기 →</a></div>
     <div class="posts">` + pick.map((x) => `
       <a class="post-card" href="/blog/${x.slug}/">
         <div class="post-card__img">${x.cover ? `<img src="${esc(x.cover)}" alt="" loading="lazy">` : ""}</div>
@@ -588,14 +730,18 @@ function blogList(lang) {
   // 버튼 순서는 여기 적힌 대로(광고 → 지역 → 콘텐츠 → 전략 → 병원 → 유통 → 수출). 목록에 없는 분류는 뒤에 붙는다
   const rank = blogRank;
   const cats = [...list.reduce((m, p) => m.set(p.category || t.blogDefaultCategory, (m.get(p.category || t.blogDefaultCategory) || 0) + 1), new Map())].sort((a, b) => rank(a[0]) - rank(b[0]));
-  const bar = cats.length > 1 ? `<div class="pfilter" role="group" aria-label="${lang === "en" ? "Filter by topic" : "주제별로 보기"}"><button type="button" aria-pressed="true" data-f="all">${lang === "en" ? "All" : "전체"} <span>${list.length}</span></button>` +
+  const bar = cats.length > 1 ? `<div class="pfilter" role="group" aria-label="${lang === "en" ? "Filter by topic" : "주제로 거르기"}"><button type="button" aria-pressed="true" data-f="all">${lang === "en" ? "All" : "전체"} <span>${list.length}</span></button>` +
     cats.map(([c, n]) => `<button type="button" aria-pressed="false" data-f="${esc(c)}">${esc(c)} <span>${n}</span></button>`).join("") + `</div>\n    ` : "";
   const en = lang === "en";
   const search = list.length > 12 ? `<div class="psearch"><label class="sr-only" for="psearch">${en ? "Search articles" : "글 검색"}</label><input id="psearch" type="search" placeholder="${en ? "Search articles" : "제목 · 내용으로 글 찾기"}" autocomplete="off" data-psearch><p class="psearch__n" data-pcount aria-live="polite"></p></div>\n    ` : "";
   const more = list.length > 12 ? `\n    <p class="pmore"><button type="button" class="btn btn--ghost" data-pmore data-label="${en ? "Show more" : "글 더 보기"}">${en ? "Show more" : "글 더 보기"}</button></p>\n    <p class="empty" data-pempty hidden>${en ? "No articles match." : "찾는 글이 없습니다. 다른 낱말로 찾아보세요."}</p>` : "";
-  return bar + search + `<div class="posts" data-prods data-hide data-page="12" data-unit="${en ? "" : "편"}">` + list.map((p) => `
+  // 주제별 모음 페이지로 가는 링크 줄 (검색엔진이 주제 페이지를 찾아가는 길이기도 하다)
+  const hubs = HUBS[lang].slice().sort((a, b) => blogRank(a.cat) - blogRank(b.cat));
+  const topics = hubs.length ? `<nav class="ptopics" aria-label="${en ? "Topic pages" : "주제별 모음"}"><b>${en ? "Browse by topic" : "주제별로 보기"}</b>` +
+    hubs.map((h) => `<a href="${h.url}">${esc(h.name)} <span>${h.posts.length}</span></a>`).join("") + `</nav>\n    ` : "";
+  return topics + bar + search + `<div class="posts" data-prods data-hide data-page="12" data-unit="${en ? "" : "편"}">` + list.map((p, i) => `
       <a class="post-card" data-cat="${esc(p.category || t.blogDefaultCategory)}" href="${LANGS[lang].prefix}/blog/${p.slug}/">
-        <div class="post-card__img">${p.cover ? `<img src="${esc(p.cover)}" alt="" loading="lazy">` : ""}</div>
+        <div class="post-card__img">${p.cover ? `<img src="${esc(p.cover)}" alt=""${i ? ' loading="lazy"' : ' fetchpriority="high"'}>` : ""}</div>
         <div class="post-card__tx"><span class="k">${esc(p.category || t.blogDefaultCategory)} · <time datetime="${p.date}">${p.date.replace(/-/g, ".")}</time>${viewsTag(p, lang)}</span>
         <b>${esc(p.title)}</b><p>${esc(p.summary || "")}</p></div>
       </a>`).join("") + `\n    </div>` + more;
@@ -619,7 +765,8 @@ function renderPosts(lang) {
     const pick = rest.slice(0, 3);
     if (!pick.length) return "";
     const same = all.filter((x) => cat(x) === cat(p)).length;
-    const allLink = `<p class="post__more-all"><a class="btn btn--ghost" href="${LANGS[lang].prefix}/blog/#${encodeURIComponent(cat(p))}">${lang === "en" ? `All ${esc(cat(p))} articles (${same})` : `${esc(cat(p))} 글 ${same}편 모두 보기`} →</a></p>`;
+    const hub = hubOf(lang, cat(p));
+    const allLink = `<p class="post__more-all"><a class="btn btn--ghost" href="${hub ? hub.url : `${LANGS[lang].prefix}/blog/#${encodeURIComponent(cat(p))}`}">${lang === "en" ? `All ${esc(cat(p))} articles (${same})` : hub ? `이 주제 모아 보기 · ${esc(cat(p))} 글 ${same}편` : `${esc(cat(p))} 글 ${same}편 모두 보기`} →</a></p>`;
     return `<section class="post__more"><div class="wrap"><h2 class="h3">${lang === "en" ? "Read next" : "함께 읽으면 좋은 글"}</h2><div class="posts">` + pick.map((x) => `
       <a class="post-card" href="${LANGS[lang].prefix}/blog/${x.slug}/">
         <div class="post-card__img">${x.cover ? `<img src="${esc(x.cover)}" alt="" loading="lazy">` : ""}</div>
@@ -684,13 +831,79 @@ function renderPosts(lang) {
     return `<aside class="post__tools"><b>무료로 바로 해 보기</b><p>설치 · 회원가입 없이 브라우저에서 바로 쓰는 유어팀 무료 3D 도구입니다. 파일은 서버로 올라가지 않습니다.</p><ul>` +
       pick.slice(0, 3).map(([u, n, d]) => `<li><a href="${u}"><b>${n}</b><span>${d}</span></a></li>`).join("") + `</ul><a class="post__tools-all" href="/3d-tools/">무료 3D 도구 모두 보기 →</a></aside>`;
   };
+  // 글 중간 상담 안내: 첫 요약 바로 뒤(없으면 두 번째 소제목 앞)에 한 줄 상자를 넣는다.
+  // 같은 문구를 화면 아래 작은 띠로도 띄운다(site.js 가 일정 이상 읽으면 보여 주고, 글 끝 상담 칸이 보이면 숨긴다).
+  // 화면을 가리는 팝업은 쓰지 않는다 — 구글이 휴대폰 첫 화면을 덮는 팝업을 검색 순위에서 불리하게 보기 때문.
+  const ASK = { "병원 마케팅": ["우리 병원에는 어떻게 적용할까요?", "진료과 · 지역에 맞춰 무료로 진단해 드립니다."],
+    "해외 수출": ["우리 제품, 수출할 수 있을까요?", "품목 · 국가에 맞춰 무료로 먼저 검토해 드립니다."],
+    "국내 유통": ["우리 제품에 맞는 판로가 궁금하다면", "공구 · 라이브커머스 · 납품 중 맞는 길을 무료로 짚어 드립니다."],
+    "3D프린팅": ["이 모델, 출력하면 얼마일까요?", "파일을 올리면 재료별 출력 견적을 바로 드립니다."] };
+  const askOf = (p) => EN_ ? ["How would this apply to your business?", "Free consultation. Leave your number and we will call you back."]
+    : ASK[p.category] || ["우리 업종에는 어떤 광고가 맞을까요?", "광고비 대비 문의가 나는 채널을 무료로 짚어 드립니다."];
+  const askHref = (p) => !EN_ && p.category === "3D프린팅" ? "/3d-printing/#quote" : "#ask";
+  const askBtn = (p) => EN_ ? "Free consultation" : p.category === "3D프린팅" ? "출력 견적 받기" : "무료 상담 받기";
+  const inlineAsk = (html, p) => {
+    const [h, sub] = askOf(p);
+    const box = `<aside class="ask-in" aria-label="${EN_ ? "Consultation" : "상담 안내"}"><div><b>${esc(h)}</b><span>${esc(sub)}</span></div>` +
+      `<p><a class="btn btn--blue" href="${askHref(p)}" data-ask-go>${askBtn(p)} <span class="arr">→</span></a>` +
+      (EN_ ? "" : `<a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카카오톡</a>`) + `</p></aside>`;
+    const m = html.match(/<p><strong>(?:핵심 요약|Key points|In short|Summary)<\/strong><\/p>\s*<(ul|ol)>[\s\S]*?<\/\1>/);
+    if (m) return html.slice(0, m.index + m[0].length) + "\n" + box + html.slice(m.index + m[0].length);
+    let n = 0; const at = html.replace(/<h2[\s>]/g, (x) => (++n === 2 ? "\u0000" : x)).indexOf("\u0000");
+    return at > 0 ? html.slice(0, at) + box + "\n" + html.slice(at) : html;
+  };
+  const askBar = (p) => `<div class="ask-bar" data-ask-bar hidden><p><b>${esc(askOf(p)[0])}</b></p><a class="btn btn--blue" href="${askHref(p)}" data-ask-go>${askBtn(p)}</a>` +
+    `<button type="button" class="ask-bar__x" data-ask-x aria-label="${EN_ ? "Close" : "닫기"}">×</button></div>`;
   return all.map((p) => {
-    const { body: tocBody0, toc } = withToc(p.body), tocBody = tocBody0 + p3tools(p);
-    const page = `<!-- ${JSON.stringify({ title: p.title, description: p.summary || excerpt(p.body), nav: "blog", image: p.cover })} -->\n` +
+    const { body: tocBody0, toc } = withToc(p.body), tocBody = inlineAsk(tocBody0, p) + p3tools(p);
+    const page = `<!-- ${JSON.stringify({ title: p.seoTitle || p.title, description: p.seoDesc || p.summary || excerpt(p.body), // seoTitle · seoDesc: 검색 결과용 짧은 제목 · 설명(없으면 본 제목 · 요약)
+      nav: "blog", image: p.cover })} -->\n` +
       tpl.replace(/\{\{post(\w+)\}\}/g, (_, k) => ({ Title: esc(p.title), Date: p.date, DateDot: p.date.replace(/-/g, "."), Views: viewsTag(p, lang, true),
-        Category: esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: toc, Aside: aside.replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="">` : "", Related: related(p) })[k] ?? "");
+        Category: hubOf(lang, p.category) ? `<a class="post__topic" href="${hubOf(lang, p.category).url}">${esc(p.category)}</a>` : esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: toc, Aside: (aside + askBar(p)).replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="">` : "", Related: related(p) })[k] ?? "");
     const path = `/blog/${p.slug}/`, url = LANGS[lang].prefix + path;
     return renderRaw(page, p.file, { path, url, out: url.replace(/^\//, "") + "index.html" }, lang, p);
+  });
+}
+
+// 주제 모음 페이지: 제목 · 소개 · 먼저 읽을 글 · 이어지는 서비스 · 그 주제의 모든 글(최신순)
+function renderHubs(lang) {
+  const en = lang === "en", P = LANGS[lang].prefix, t = T(lang);
+  const card = (p) => `
+      <a class="post-card" href="${P}/blog/${p.slug}/">
+        <div class="post-card__img">${p.cover ? `<img src="${esc(p.cover)}" alt="" loading="lazy">` : ""}</div>
+        <div class="post-card__tx"><span class="k">${esc(p.category || t.blogDefaultCategory)} · <time datetime="${p.date}">${p.date.replace(/-/g, ".")}</time>${viewsTag(p, lang)}</span>
+        <b>${esc(p.title)}</b><p>${esc(p.summary || "")}</p></div>
+      </a>`;
+  return HUBS[lang].map((h) => {
+    const links = h.links.filter(([u]) => PATHS[lang].has(u.replace(/#.*$/, ""))).map(([u, label], i) =>
+      `<a class="btn ${i ? "btn--ghost" : "btn--blue"}" href="${P}${u}">${esc(label)} <span class="arr">→</span></a>`).join("");
+    const others = HUBS[lang].filter((x) => x !== h).sort((a, b) => blogRank(a.cat) - blogRank(b.cat));
+    const raw = `<!-- ${JSON.stringify({ title: h.title, name: h.name, description: h.description, nav: "blog", image: h.start[0].cover })} -->
+<section class="phero hub-hero">
+  <div class="wrap">
+    <p class="crumb"><a href="${P}/">${HOME_NAME[lang]}</a><span aria-hidden="true">/</span><a href="${P}/blog/">${en ? "Insights" : "블로그"}</a><span aria-hidden="true">/</span><span>${esc(h.name)}</span></p>
+    <p class="eyebrow">${en ? "Topic" : "주제별 모음"} · ${en ? `${h.posts.length} articles` : `글 ${h.posts.length}편`}</p>
+    <h1 class="h1">${esc(h.h1)}</h1>
+    <p class="lead">${esc(h.intro)}</p>
+    ${links ? `<div class="btns">${links}</div>` : ""}
+  </div>
+</section>
+
+<section class="sec sec--tight">
+  <div class="wrap">
+    <nav class="toc hub-start" aria-labelledby="hub-start"><h2 id="hub-start">${en ? "Start here" : "먼저 읽을 글"}</h2><ol>` +
+      h.start.map((p) => `<li><a href="${P}/blog/${p.slug}/">${esc(p.title)}</a></li>`).join("") + `</ol></nav>
+    <h2 class="h3 hub-all">${en ? `All ${h.posts.length} articles, newest first` : `${esc(h.name)} 글 ${h.posts.length}편 · 최신순`}</h2>
+    <div class="posts">` + h.posts.map(card).join("") + `
+    </div>
+    ${others.length ? `<nav class="ptopics hub-others" aria-label="${en ? "Other topics" : "다른 주제"}"><b>${en ? "Other topics" : "다른 주제 보기"}</b>` +
+      others.map((x) => `<a href="${x.url}">${esc(x.name)} <span>${x.posts.length}</span></a>`).join("") + `<a href="${P}/blog/">${en ? "All articles" : "블로그 전체"}</a></nav>` : ""}
+  </div>
+</section>
+
+<!--@ cta -->
+`;
+    return renderRaw(raw, join(ROOT, "build.mjs"), { path: h.path, url: h.url, out: h.url.replace(/^\//, "") + "index.html" }, lang, undefined, h);
   });
 }
 
@@ -792,7 +1005,7 @@ function homeFacts(lang) {
 const L = {
   ko: {
     about: "회사 정보", facts: "숫자로 본 유어팀 (홈페이지에 적힌 실적)", clients: "함께한 기관과 브랜드", services: "사업 분야",
-    marketing: "마케팅 상품", blog: "블로그 (주제별 최신 글)", blogAll: "블로그 글 전체", etc: "그 밖의 페이지", contact: "문의",
+    marketing: "마케팅 상품", hubs: "블로그 주제별 모음 (주제마다 모든 글)", blog: "블로그 (주제별 최신 글)", blogAll: "블로그 글 전체", etc: "그 밖의 페이지", contact: "문의",
     legal: "상호", ceo: "대표자", biz: "사업자등록번호", hq: "본사", logi: "인천 물류센터", tel: "대표번호", mail: "이메일", kakao: "카카오톡 상담",
     family: "패밀리 사이트", familyNote: "유어딜 — 우리 동네 맛집 · 카페 · 뷰티 이용권 할인", more: "더 보기",
     full: "모든 페이지 본문 (AI 용 전문)", map: "사이트맵", feed: "블로그 RSS",
@@ -802,7 +1015,7 @@ const L = {
   },
   en: {
     about: "Company", facts: "UrTeam in numbers (as stated on the website)", clients: "Institutions and brands we have worked with", services: "Services",
-    marketing: "Marketing services", blog: "Articles (latest by topic)", blogAll: "All articles", etc: "Other pages", contact: "Contact",
+    marketing: "Marketing services", hubs: "Article collections by topic", blog: "Articles (latest by topic)", blogAll: "All articles", etc: "Other pages", contact: "Contact",
     legal: "Company", ceo: "CEO", biz: "Business registration no.", hq: "Head office", logi: "Incheon logistics center", tel: "Phone", mail: "Email", kakao: "KakaoTalk chat",
     family: "Family site", familyNote: "UrDeal — local deals on restaurants, cafes and beauty", more: "More",
     full: "Full text of every page (for AI)", map: "Sitemap", feed: "Blog RSS",
@@ -824,9 +1037,11 @@ function grouped(lang) {
   const mk = pages.filter((p) => /^\/marketing\/[\w-]+\/$/.test(p.path)).sort((a, b) => rank(a) - rank(b));
   const tools = pages.filter((p) => TOOLS.test(p.path) && !top.includes(p));
   const blog = pages.filter((p) => p.post);
+  const hubs = pages.filter((p) => p.hub);
   const home = pages.filter((p) => p.path === "/");
-  const etc = pages.filter((p) => ![top, mk, tools, blog, home].some((g) => g.includes(p)));
-  return { home, top, mk, tools, blog, etc, all: [...home, ...top, ...mk, ...tools, ...etc, ...blog] };
+  const etc = pages.filter((p) => ![top, mk, tools, blog, hubs, home].some((g) => g.includes(p)));
+  // 주제 모음은 글 목록을 되풀이할 뿐이라 전문(all)에는 넣지 않고 따로 한 줄씩 적는다
+  return { home, top, mk, tools, blog, hubs, etc, all: [...home, ...top, ...mk, ...tools, ...etc, ...blog] };
 }
 // 페이지 본문에서 가격표(#price · #plan) 글만 뽑는다 — 페이지에 적힌 숫자를 그대로 옮긴다
 const clip = (s, n) => ([...s].length > n ? [...s].slice(0, n - 1).join("").replace(/\s+\S*$/, "") + " …" : s);
@@ -837,7 +1052,7 @@ function priceOf(p) {
 }
 function llmsSection(lang, level, full = false) {
   const t = T(lang), l = L[lang], o = site.org || {}, P = LANGS[lang].prefix, h = "#".repeat(level - 1);
-  const { all, top, mk, tools, blog, etc } = grouped(lang);
+  const { all, top, mk, tools, blog, hubs, etc } = grouped(lang);
   if (!all.length) return "";
   const name = (p) => (p.post ? p.post.title : shortName(p.meta, lang));
   const link = (p) => `- [${name(p)}](${p.canonical})${p.post ? ` (${p.post.date})` : ""}: ${p.meta.description}`;
@@ -881,6 +1096,7 @@ function llmsSection(lang, level, full = false) {
     mk.length && [`${h}# ${l.marketing}`, "", ...mk.map((p) => svc(p, 2)), ""].join("\n"),
     toolsBlock,
     etc.length && [`${h}# ${l.etc}`, "", ...etc.map(link), ""].join("\n"),
+    hubs.length && [`${h}# ${l.hubs}`, "", ...hubs.map((p) => `- [${p.hub.name}](${p.canonical}): ${p.meta.description}`), ""].join("\n"),
     blogBlock,
   ];
   return out.filter((x) => x !== undefined && x !== false && x !== null && x !== 0).join("\n").replace(/\n{3,}/g, "\n\n");
@@ -937,7 +1153,7 @@ for (const f of ["assets/css/site.css"]) {
 }
 const urls = [];
 for (const lang of Object.keys(LANGS)) {
-  urls.push(...pagesOf(lang).map((f) => render(f, lang)), ...renderPosts(lang));
+  urls.push(...pagesOf(lang).map((f) => render(f, lang)), ...renderPosts(lang), ...renderHubs(lang));
 }
 // 없는 주소로 들어오면 보여 줄 화면 (Cloudflare Pages 는 가장 가까운 404.html 을 쓴다)
 for (const lang of Object.keys(LANGS)) {

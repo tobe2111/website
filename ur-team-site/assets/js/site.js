@@ -819,6 +819,35 @@
     fromHash(!!location.hash);
   })();
 
+  // 블로그 글 아래 띠 상담 안내: 글 중간 상담 상자를 지나 내려가면 보이고, 글 끝 상담 칸이 보이면 숨긴다.
+  // 닫으면 이번 방문 동안은 다시 띄우지 않는다. 띠가 보이는 동안 오른쪽 아래 떠 있는 버튼은 잠시 숨긴다.
+  (() => {
+    const bar = document.querySelector("[data-ask-bar]");
+    if (!bar || sessionStorageGet("askx")) return;
+    const box = document.querySelector(".ask-in"), end = document.querySelector("#ask"), fl = document.querySelector(".float");
+    let past = false, near = false, off = false;
+    const set = () => { const on = past && !near && !off; bar.hidden = !on; if (fl) fl.classList.toggle("is-ask", on); };
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.target === box) past = !e.isIntersecting && e.boundingClientRect.top < 0;
+      if (e.target === end) near = e.isIntersecting || e.boundingClientRect.top < 0;
+      set();
+    }));
+    if (box) io.observe(box); else past = true;
+    if (end) io.observe(end);
+    bar.querySelector("[data-ask-x]").addEventListener("click", () => { off = true; sessionStorageSet("askx", "1"); set(); });
+  })();
+
+  // 첫 화면 배경 영상(비메오)은 페이지가 다 뜬 뒤에 불러온다 — 그 전까지는 같은 자리의 사진이 보인다.
+  // 움직임 줄이기 · 데이터 절약을 켠 사람에게는 영상을 띄우지 않는다.
+  (() => {
+    const fr = document.querySelectorAll(".phero__vid iframe[data-src]");
+    if (!fr.length) return;
+    const c = navigator.connection;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || (c && c.saveData)) return;
+    const go = () => setTimeout(() => fr.forEach((f) => { f.src = f.dataset.src; }), 1200);
+    document.readyState === "complete" ? go() : addEventListener("load", go, { once: true });
+  })();
+
   function sessionStorageGet(k) { try { return sessionStorage.getItem("ut_" + k); } catch { return null; } }
   function sessionStorageSet(k, v) { try { sessionStorage.setItem("ut_" + k, v); } catch { /* 저장 못 해도 접수는 된다 */ } }
 })();
