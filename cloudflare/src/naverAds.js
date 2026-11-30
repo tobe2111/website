@@ -1,0 +1,79 @@
+// 네이버 검색광고 API — 운영사가 '승인'한 추천 한 건을 실제 광고에 반영한다(입찰가 · 끄기 · 제외 키워드).
+//
+// 자동으로 바꾸지 않는다. 운영사가 화면에서 바뀔 값(전 → 후)을 보고 확인을 누를 때만 부른다(ads.js applyAction).
+// 호출 모양은 네이버 공식 예제(naver/searchad-apidoc · python-sample/examples/ad_management_sample.py)를 따른다:
+//   서명 = base64(HMAC-SHA256(비밀키, `${밀리초}.${METHOD}.${경로}`)) — 경로에 물음표 뒤(쿼리)는 넣지 않는다.
+//   키워드는 GET 으로 받은 객체를 고쳐 PUT /ncc/keywords?fields=… 에 [객체] 배열로 보낸다.
+//   광고그룹 · 광고는 GET 객체를 고쳐 PUT /ncc/adgroups/{id}?fields=… · /ncc/ads/{id}?fields=… 에 객체 그대로.
+// 열쇠: NAVER_ADS_API_KEY · NAVER_ADS_SECRET · NAVER_ADS_CUSTOMER_ID (워커 Secret 또는 운영사 콘솔 열쇠 칸, keys.js)
+import { b64uFromBytes } from "./crypto.js";
+
+export const NAVER_ADS_BASE = "https://api.searchad.naver.com";
+const enc = new TextEncoder();
+
+export const naverAdsReady = (env) =>
+  ["NAVER_ADS_API_KEY", "NAVER_ADS_SECRET"].every((k) => String((env && env[k]) || "").trim());
+
+export async function signNaver(secret, ts, method, path) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(`${ts}.${method}.${path}`));
+  // 표준 base64 (네이버 예제와 같다) — base64url 을 되돌린다
+  const u = b64uFromBytes(sig).replace(/-/g, "+").replace(/_/g, "/");
+  return u + "===".slice((u.length + 3) % 4);
+}
+
+// customerId = 그 광고주의 네이버 고객번호(X-Customer). 대행사 계정 키로 관리 권한이 있는 광고주를 부른다.
+export async function naverCall(env, customerId, method, path, { query = "", body, fetchImpl = fetch } = {}) {
+  const ts = String(Date.now());
+  const sig = await signNaver(String(env.NAVER_ADS_SECRET).trim(), ts, method, path);
+  let res;
+  try {
+    res = await fetchImpl(NAVER_ADS_BASE + path + (query ? `?${query}` : ""), {
+      method,
+      headers: { "X-Timestamp": ts, "X-API-KEY": String(env.NAVER_ADS_API_KEY).trim(), "X-Customer": String(customerId),
+        "X-Signature": sig, "Content-Type": "application/json; charset=UTF-8" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    return { ok: false, status: 0, error: "네이버 광고 서버에 연결하지 못했습니다. 잠시 뒤 다시 해 주세요." };
+  }
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (res.ok) return { ok: true, status: res.status, data };
+  return { ok: false, status: res.status, error: naverError(res.status, data) };
+}
+
+// 네이버 오류를 사장님 · 운영사가 읽을 말로
+export function naverError(status, data) {
+  const said = data && (data.title || data.detail || data.message) ? String(data.title || data.detail || data.message).slice(0, 200) : "";
+  const code = data && data.code ? ` (코드 ${String(data.code).slice(0, 20)})` : "";
+  if (status === 401 || status === 403) return `네이버가 권한을 거절했습니다. 운영사 콘솔의 네이버 광고 API 열쇠와 이 광고주에 대한 관리 권한을 확인해 주세요.${code}`;
+  if (status === 404) return `네이버에 그 항목이 없습니다. 이미 지워졌거나 번호가 바뀌었을 수 있습니다.${code}`;
+  if (status === 429) return "네이버 요청이 잠시 몰렸습니다. 1분 뒤 다시 해 주세요.";
+  if (status >= 500) return "네이버 광고 서버에 문제가 있습니다. 잠시 뒤 다시 해 주세요.";
+  return `네이버가 요청을 거절했습니다${said ? `: ${said}` : ""}.${code}`;
+}
+
+// 항목 번호의 앞머리로 종류를 안다: 키워드 nkw- · 광고그룹 grp- · 쇼핑 상품 광고 nad-
+export function levelOf(id) {
+  const s = String(id || "");
+  if (s.startsWith("nkw-")) return "keyword";
+  if (s.startsWith("grp-")) return "adgroup";
+  if (s.startsWith("nad-")) return "ad";
+  return "";
+}
+const PATHS = { keyword: "/ncc/keywords", adgroup: "/ncc/adgroups", ad: "/ncc/ads" };
+
+export const getObject = (env, cid, level, id, opts) => naverCall(env, cid, "GET", `${PATHS[level]}/${id}`, opts);
+
+// 고친 객체를 보낸다. 키워드는 배열로 모아 /ncc/keywords, 그 밖은 /…/{id} 에 객체 그대로.
+export function putObject(env, cid, level, obj, field, opts = {}) {
+  if (level === "keyword") return naverCall(env, cid, "PUT", "/ncc/keywords", { ...opts, query: `fields=${field}`, body: [obj] });
+  const id = level === "adgroup" ? obj.nccAdgroupId : obj.nccAdId;
+  return naverCall(env, cid, "PUT", `${PATHS[level]}/${id}`, { ...opts, query: `fields=${field}`, body: obj });
+}
+
+// 제외 키워드 — ⚠️ 공식 예제에 없는 엔드포인트다(확인 안 됨). 거절되면 화면이 '직접 등록' 안내와 복사할 목록을 보인다.
+export const addRestrictedKeyword = (env, cid, adgroupId, keyword, opts = {}) =>
+  naverCall(env, cid, "POST", `/ncc/adgroups/${adgroupId}/restricted-keywords`,
+    { ...opts, body: [{ nccAdgroupId: adgroupId, keyword, type: "KEYWORD_PLUS_RESTRICT" }] });

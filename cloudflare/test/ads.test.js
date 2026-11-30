@@ -644,3 +644,133 @@ test("AI 질문: 열쇠가 없으면 칸도 없고 404, 있으면 리포트를 �
     assert.equal((await clientPost(`${base}/ask`, { question: "또" })).status, 429);
   } finally { globalThis.fetch = orig; env = env0; }
 });
+
+// ── 승인형 적용 (네이버 API 는 가짜로 가로챈다 — 실제 네트워크 없음)
+import { createHmac } from "node:crypto";
+import { signNaver, levelOf } from "../src/naverAds.js";
+test("입찰가 제안: ±30% · 70원 · 10원 단위 · 최고 입찰가 · 방향", () => {
+  assert.deepEqual(A.proposeBid(1000, { dir: -1 }), { after: 800, note: "" });
+  assert.deepEqual(A.proposeBid(1000, { dir: 1, step: 0.25 }), { after: 1250, note: "" });
+  assert.equal(A.proposeBid(1000, { dir: 1, suggested: 1500 }).after, 1300, "±30% 로 묶는다");
+  assert.match(A.proposeBid(1000, { dir: 1, suggested: 1500 }).note, /30%/);
+  assert.equal(A.proposeBid(1000, { dir: -1, suggested: 900 }).after, 900);
+  assert.equal(A.proposeBid(90, { dir: -1 }).after, 70);
+  assert.match(A.proposeBid(70, { dir: -1 }).error, /최저/);
+  assert.equal(A.proposeBid(1000, { dir: 1, maxBid: 1100 }).after, 1100);
+  assert.match(A.proposeBid(1000, { dir: 1, maxBid: 900 }).error, /한도/);
+  assert.match(A.proposeBid(1000, { dir: -1, suggested: 1200 }).error, /방향/);
+  assert.equal(levelOf("nkw-1"), "keyword"); assert.equal(levelOf("grp-1"), "adgroup"); assert.equal(levelOf("nad-1"), "ad"); assert.equal(levelOf("x"), "");
+});
+
+test("네이버 서명: base64(HMAC-SHA256(비밀키, '시각.방법.경로'))", async () => {
+  const want = createHmac("sha256", "sec").update("1700000000000.PUT./ncc/keywords").digest("base64");
+  assert.equal(await signNaver("sec", "1700000000000", "PUT", "/ncc/keywords"), want);
+});
+
+function naverMock(store, { failPut = 0, failNeg = 400 } = {}) {
+  const calls = [];
+  const fn = async (u, init) => {
+    const url = new URL(String(u)), path = url.pathname, m = init.method;
+    calls.push({ m, path, query: url.search, h: init.headers, body: init.body ? JSON.parse(init.body) : undefined });
+    const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
+    if (m === "GET") { const o = store[path.split("/").pop()]; return o ? j(200, { ...o }) : j(404, { code: 1018, title: "not found" }); }
+    if (m === "PUT") {
+      if (failPut) return j(failPut, { code: 3505, title: "입찰가 오류" });
+      const objs = Array.isArray(calls.at(-1).body) ? calls.at(-1).body : [calls.at(-1).body];
+      for (const o of objs) store[o.nccKeywordId || o.nccAdgroupId || o.nccAdId] = o;
+      return j(200, calls.at(-1).body);
+    }
+    if (m === "POST") return failNeg ? j(failNeg, { code: 1, title: "unknown" }) : j(200, []);
+    return j(405, {});
+  };
+  return { calls, fn };
+}
+test("승인형 적용: 미리보기 → 확인 값 그대로 적용 → 기록 · 24시간 잠금 · 되돌리기", async () => {
+  const rep = { ...REPORT, settings: { margin: 25, step: 0.2 }, period: { since: "2026-11-16", until: "2026-11-29", days: 14 },
+    items: [{ id: "nkw-a1", name: "키워드A", campaign: "캠", level: "keyword", cost: 14000, clk: 50, sales: 10000, profit: -11500, verdict: "감액", action: "입찰가 1000원 → 800원", suggestedBid: 800 },
+      { id: "nkw-g1", name: "그룹키워드", campaign: "캠", level: "keyword", cost: 1000, clk: 50, profit: 3000, verdict: "증액", suggestedBid: 0 },
+      { id: "grp-z9", name: "광고그룹Z", campaign: "캠", level: "adgroup", cost: 5000, clk: 60, profit: -5000, verdict: "중단 검토" }],
+    negativeKeywords: [{ term: "무료", campaign: "캠", adgroup: "g", adgroupId: "grp-z9", cost: 3000, clk: 20, reason: "전환 0" }] };
+  await api("PUT", "/ads/api/reports/1001", rep);
+  const store = {
+    "nkw-a1": { nccKeywordId: "nkw-a1", nccAdgroupId: "grp-z9", keyword: "키워드A", bidAmt: 1000, useGroupBidAmt: false, userLock: false },
+    "nkw-g1": { nccKeywordId: "nkw-g1", nccAdgroupId: "grp-z9", keyword: "그룹키워드", bidAmt: 70, useGroupBidAmt: true, userLock: false },
+    "grp-z9": { nccAdgroupId: "grp-z9", name: "광고그룹Z", bidAmt: 500, userLock: false },
+  };
+  const c = await A.getClient(env.DB, "1001");
+  const keyless = await A.applyAction(env, env.DB, c, { itemId: "nkw-a1", op: "bid_down", preview: true }, rep);
+  assert.match(keyless.error, /열쇠/);
+  const env2 = { ...env, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz", NAVER_ADS_CUSTOMER_ID: "999" };
+  const mock = naverMock(store);
+  const o = { fetchImpl: mock.fn };
+  // 미리보기는 네이버 값을 읽기만 한다
+  const pv = await A.applyAction(env2, env.DB, c, { itemId: "nkw-a1", op: "bid_down", preview: true }, rep, o);
+  assert.deepEqual([pv.preview, pv.before, pv.after], [true, 1000, 800]);
+  assert.ok(mock.calls.every((x) => x.m === "GET"));
+  const g = mock.calls[0];
+  assert.equal(g.path, "/ncc/keywords/nkw-a1");
+  assert.equal(g.h["X-Customer"], "1001");
+  assert.equal(g.h["X-API-KEY"], "key-0000-1111");
+  assert.equal(g.h["X-Signature"], createHmac("sha256", "secret-xyz").update(`${g.h["X-Timestamp"]}.GET./ncc/keywords/nkw-a1`).digest("base64"));
+  // 그 사이 값이 바뀐 척 — 화면이 본 값과 다르면 멈춘다
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "nkw-a1", op: "bid_down", expected: "750" }, rep, o)).error, /바뀌었습니다/);
+  const ok = await A.applyAction(env2, env.DB, c, { itemId: "nkw-a1", op: "bid_down", expected: "800" }, rep, o);
+  assert.equal(ok.ok, true);
+  const put = mock.calls.find((x) => x.m === "PUT");
+  assert.equal(put.path, "/ncc/keywords");
+  assert.equal(put.query, "?fields=bidAmt");
+  assert.ok(Array.isArray(put.body) && put.body[0].bidAmt === 800 && put.body[0].useGroupBidAmt === 0 && put.body[0].keyword === "키워드A", "GET 으로 받은 객체 전체를 배열로");
+  assert.equal(put.h["X-Signature"], createHmac("sha256", "secret-xyz").update(`${put.h["X-Timestamp"]}.PUT./ncc/keywords`).digest("base64"), "서명 경로에 쿼리를 넣지 않는다");
+  const [a] = await A.listActions(env.DB, "1001");
+  assert.deepEqual([a.applied, a.op, a.action, a.by_who], [1, "bid_down", "입찰가 낮춤", "operator"]);
+  assert.deepEqual(JSON.parse(a.apply_json), { level: "keyword", field: "bidAmt", objId: "nkw-a1", groupBid: false, beforeValue: 1000, afterValue: 800, status: 200 });
+  // 24시간 잠금
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "nkw-a1", op: "bid_down", preview: true }, rep, o)).error, /24시간/);
+  // 그룹 입찰가를 쓰는 키워드는 그룹 입찰가(500)에서 계산하고, 이 키워드만 개별 입찰가로 바꾼다
+  const gp = await A.applyAction(env2, env.DB, c, { itemId: "nkw-g1", op: "bid_up", preview: true }, rep, o);
+  assert.deepEqual([gp.before, gp.after], [500, 600]);
+  assert.match(gp.label, /그룹 입찰가 대신/);
+  // 광고그룹 끄기: /ncc/adgroups/{id}?fields=userLock 에 객체 그대로, userLock=1
+  const pv2 = await A.applyAction(env2, env.DB, c, { itemId: "grp-z9", op: "off", preview: true }, rep, o);
+  assert.equal((await A.applyAction(env2, env.DB, c, { itemId: "grp-z9", op: "off", expected: String(pv2.after) }, rep, o)).ok, true);
+  const put2 = mock.calls.filter((x) => x.m === "PUT").at(-1);
+  assert.deepEqual([put2.path, put2.query, put2.body.userLock, Array.isArray(put2.body)], ["/ncc/adgroups/grp-z9", "?fields=userLock", 1, false]);
+  // 최신 리포트에 없는 항목 · 모르는 종류
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "nkw-none", op: "off", preview: true }, rep, o)).error, /리포트에 없는/);
+  // 제외 키워드: 거절되면 직접 등록 안내 + 목록
+  const neg = await A.applyAction(env2, env.DB, c, { itemId: "neg:grp-z9|무료", op: "negative", expected: "무료" }, rep, o);
+  assert.match(neg.error, /직접 등록/);
+  assert.deepEqual(neg.manual, ["무료"]);
+  // 네이버 거절은 쉬운 말로
+  const bad = naverMock({ ...store, "nkw-x": { nccKeywordId: "nkw-x", bidAmt: 1000 } }, { failPut: 400 });
+  const rep2 = { ...rep, items: [...rep.items, { id: "nkw-x", name: "x", campaign: "c", verdict: "감액", cost: 1, clk: 1 }] };
+  const p3 = await A.applyAction(env2, env.DB, c, { itemId: "nkw-x", op: "bid_down", preview: true }, rep2, { fetchImpl: bad.fn });
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "nkw-x", op: "bid_down", expected: String(p3.after) }, rep2, { fetchImpl: bad.fn })).error, /네이버가 요청을 거절했습니다: 입찰가 오류.*3505/);
+  // 되돌리기: 이전 입찰가로 · 두 번은 안 된다
+  const u = await A.undoAction(env2, env.DB, c, a.id, o);
+  assert.equal(u.ok, true);
+  assert.equal(store["nkw-a1"].bidAmt, 1000);
+  assert.equal(store["nkw-a1"].useGroupBidAmt, 0);
+  assert.match((await A.undoAction(env2, env.DB, c, a.id, o)).error, /이미 되돌렸/);
+  const off = (await A.listActions(env.DB, "1001")).find((x) => x.op === "off");
+  assert.equal((await A.undoAction(env2, env.DB, c, off.id, o)).ok, true);
+  assert.equal(store["grp-z9"].userLock, 0);
+  await env.DB.prepare("DELETE FROM ads_actions WHERE customer_id='1001'").run();
+});
+
+test("승인형 적용 주소는 운영사만 · 열쇠가 있을 때만 대시보드에 단추", async () => {
+  const anon = await f("/super/ads/client/1001/apply", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", origin: BASE }, body: "op=off" });
+  assert.notEqual(anon.status, 200);
+  const tok = await tokenOf("1001");
+  const d = (h) => JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(h)[1]);
+  assert.equal(d(await (await f(`/ads/r/${tok}`, { headers: { cookie: superJar } })).text()).apply, "", "열쇠가 없으면 단추 없음");
+  const env0 = env;
+  env = { ...env0, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz" };
+  try {
+    assert.equal(d(await (await f(`/ads/r/${tok}`, { headers: { cookie: superJar } })).text()).apply, "/super/ads/client/1001/apply");
+    assert.equal(d(await (await f(`/ads/r/${tok}`)).text()).apply, "", "고객에게는 단추가 없다");
+    const r = await postForm("/super/ads/client/1001/apply", superJar, { item_id: "nkw-none", op: "off", preview: "1" });
+    assert.equal(r.status, 400);
+    assert.match((await r.json()).error, /리포트에 없는/);
+  } finally { env = env0; }
+});

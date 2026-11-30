@@ -15,6 +15,7 @@ import { json, back } from "./http.js";
 import { cap, EMAIL_RE } from "./util.js";
 import * as D from "./db.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
+import { naverAdsReady, getObject, putObject, addRestrictedKeyword, levelOf } from "./naverAds.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
 export const SYNC_HASH_KEY = "ads_sync_token_hash";
@@ -71,7 +72,8 @@ function cleanIds(get, prev) {
   else if (GOOGLE_RE.test(gRaw)) { const d = gRaw.replace(/-/g, ""); google = `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`; }
   else bad.push("구글 광고 고객 ID");
   return { phone, alimtalk: ["1", "on", "true", true].includes(get("alimtalk")), metaAccountId: meta, googleCustomerId: google,
-    manager: cap(String(get("manager") ?? "").trim(), 40), badFields: bad };
+    manager: cap(String(get("manager") ?? "").trim(), 40), badFields: bad,
+    maxBid: Math.round(clampNum(get("max_bid") ?? get("maxBid"), 0, 100000, Number(prev.max_bid) || 0) / 10) * 10 };
 }
 // 운영사가 화면에서 보낸 설정을 검사해 저장할 값으로 바꾼다. prev = 지금 저장된 값(고객 행).
 export function normalizeSettings(input, prev) {
@@ -172,9 +174,9 @@ export async function saveReport(db, id, report, text) {
 
 export async function updateClientSettings(db, id, s) {
   await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?,
-    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=? WHERE customer_id=?`,
+    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=? WHERE customer_id=?`,
     s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily",
-    s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", String(id));
+    s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, String(id));
 }
 export async function rotateClientToken(db, id) {
   const t = newToken();
@@ -358,6 +360,7 @@ export async function monthsByClient(db) {
 
 // ---------- 추천 실행 기록 (조치함) ----------
 export const ACTIONS = ["입찰가 낮춤", "입찰가 올림", "광고 끔", "기타"];
+export const OP_OF = { "입찰가 낮춤": "bid_down", "입찰가 올림": "bid_up", "광고 끔": "off", "기타": "other" };
 export const CLIENT_MARKS_PER_DAY = 30;
 const DAY = 86400000;
 export const kstToday = (now = Date.now()) => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
@@ -408,9 +411,9 @@ export async function markAction(db, client, { platform, itemId, action, memo, b
   const item = findItem(pf, report, coupang, itemId);
   if (!item) return { error: "최신 리포트에 없는 항목입니다. 새로고침한 뒤 다시 해 주세요." };
   const before = statsOf(item, periodOf(pf, report, coupang));
-  const r = await D.run(db, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, level, campaign, action, memo, done_at, before_json, by_who)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?)`, client.customer_id, pf, cap(String(itemId), 300), cap(String(item.name || ""), 200), cap(String(item.level || ""), 20),
-    cap(String(item.campaign || ""), 200), action, cap(String(memo || "").trim(), 300), new Date().toISOString(), JSON.stringify(before), by === "operator" ? "operator" : "client");
+  const r = await D.run(db, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, level, campaign, action, memo, done_at, before_json, by_who, op)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, client.customer_id, pf, cap(String(itemId), 300), cap(String(item.name || ""), 200), cap(String(item.level || ""), 20),
+    cap(String(item.campaign || ""), 200), action, cap(String(memo || "").trim(), 300), new Date().toISOString(), JSON.stringify(before), by === "operator" ? "operator" : "client", OP_OF[action] || "other");
   return { ok: true, id: r.meta && r.meta.last_row_id };
 }
 export const listActions = (db, id) => D.all(db, "SELECT * FROM ads_actions WHERE customer_id=? ORDER BY done_at DESC, id DESC LIMIT 200", String(id));
@@ -454,8 +457,12 @@ export function actionsWithEffect(actions, report, coupang, today) {
   return actions.map((a) => {
     let before = {};
     try { before = JSON.parse(a.before_json || "{}") || {}; } catch {}
+    let ap = {};
+    try { ap = a.apply_json ? JSON.parse(a.apply_json) : {}; } catch {}
     return { id: a.id, platform: a.platform, itemName: a.item_name, campaign: a.campaign, level: a.level, action: a.action, memo: a.memo,
-      doneAt: a.done_at, by: a.by_who, beforeTotals: { cost: before.cost, profit: before.profit, days: before.days }, effect: actionEffect(a, report, coupang, today) };
+      doneAt: a.done_at, by: a.by_who, beforeTotals: { cost: before.cost, profit: before.profit, days: before.days }, effect: actionEffect(a, report, coupang, today),
+      applied: !!a.applied, undoneAt: a.undone_at || "", change: a.applied ? { before: ap.beforeValue, after: ap.afterValue, field: ap.field } : null,
+      canUndo: !!a.applied && !a.undone_at && a.op !== "negative" && Date.now() - Date.parse(a.done_at) <= 30 * DAY };
   });
 }
 export const totalSaved = (list) => list.reduce((s, a) => s + (a.effect && !a.effect.measuring && a.effect.saved > 0 ? a.effect.saved : 0), 0);
@@ -547,4 +554,120 @@ export async function superAdsAlimtalk(ctx) {
   await D.setSetting(db, ALIMTALK_MAX_KEY, String(max));
   await audit(ctx, "광고리포트알림톡설정", tpl ? "템플릿 저장" : "템플릿 비움");
   return back(`${HERE}#alimtalk`, "알림톡 설정을 저장했습니다.");
+}
+
+// ---------- 승인형 적용 (운영사가 확인한 한 건만 네이버에 반영) ----------
+// 지킬 것: 한 번에 ±30% 를 넘지 않는다 · 입찰가 70원 이상 · 10원 단위 · 고객별 최고 입찰가(max_bid) ·
+// 최신 리포트에 있는 항목만 · 같은 항목은 24시간에 한 번 · 바꾸기 전에 네이버의 '지금 값' 을 다시 읽어 그 값에서 계산.
+// 모두 ads_actions 에 남기고(applied=1, 이전 값 · 네이버 응답), 30일 안에는 되돌린다.
+export const BID_FLOOR = 70;
+export const MAX_CHANGE = 0.3;
+export const APPLY_OPS = { bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", off: "광고 끔", negative: "제외 키워드 등록" };
+const round10 = (v) => Math.round(v / 10) * 10;
+export function proposeBid(live, { dir, step = 0.2, suggested = 0, maxBid = 0 }) {
+  const notes = [];
+  if (!(live > 0)) return { error: "네이버의 지금 입찰가를 읽지 못했습니다." };
+  if (dir < 0 && live <= BID_FLOOR) return { error: `이미 최저 입찰가(${BID_FLOOR}원)입니다.` };
+  let t = suggested > 0 ? suggested : live * (1 + dir * step);
+  if (suggested > 0 && (suggested - live) * dir <= 0) return { error: `추천 입찰가(${suggested}원)가 지금 입찰가(${live}원)와 방향이 맞지 않습니다. 리포트가 오래됐을 수 있습니다.` };
+  const lo = Math.ceil((live * (1 - MAX_CHANGE)) / 10) * 10, hi = Math.floor((live * (1 + MAX_CHANGE)) / 10) * 10;
+  t = round10(t);
+  if (t > hi) { t = hi; notes.push("한 번에 30% 넘게는 바꾸지 않아 줄였습니다"); }
+  if (t < lo) { t = lo; notes.push("한 번에 30% 넘게는 바꾸지 않아 줄였습니다"); }
+  if (t < BID_FLOOR) { t = BID_FLOOR; notes.push(`최저 ${BID_FLOOR}원`); }
+  if (maxBid > 0 && t > maxBid) { t = Math.floor(maxBid / 10) * 10; notes.push(`이 고객의 최고 입찰가 ${maxBid}원`); }
+  if (t === live) return { error: "바뀌는 값이 없습니다." };
+  if ((t - live) * dir < 0) return { error: "정한 한도 때문에 이 방향으로는 더 바꿀 수 없습니다." };
+  return { after: t, note: notes.join(" · ") };
+}
+async function recentlyApplied(db, cid, itemId) {
+  return !!(await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND done_at > ?",
+    String(cid), String(itemId), new Date(Date.now() - DAY).toISOString()));
+}
+// preview=true 면 네이버에서 지금 값만 읽어 '전 → 후' 를 돌려준다(바꾸지 않음).
+// 실제 적용 때는 화면이 본 값(expected)과 다시 계산한 값이 같아야 한다 — 그 사이 네이버 값이 바뀌었으면 멈춘다.
+export async function applyAction(env, db, client, { itemId, op, expected, preview }, report, opts = {}) {
+  if (!naverAdsReady(env)) return { error: "네이버 광고 API 열쇠가 없습니다. 운영사 콘솔 → 설정 · 보안 → 열쇠 칸에 넣어 주세요." };
+  if (!Object.prototype.hasOwnProperty.call(APPLY_OPS, op)) return { error: "무엇을 할지 골라 주세요." };
+  if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
+  const cid = client.customer_id;
+  if (await recentlyApplied(db, cid, itemId)) return { error: "이 항목은 24시간 안에 이미 적용했습니다. 효과를 본 뒤 다시 해 주세요." };
+
+  if (op === "negative") {
+    const nk = (Array.isArray(report.negativeKeywords) ? report.negativeKeywords : []).find((x) => x && `neg:${x.adgroupId || ""}|${x.term}` === String(itemId));
+    if (!nk) return { error: "최신 리포트에 없는 제외 키워드 후보입니다." };
+    if (!nk.adgroupId) return { error: "광고그룹 번호가 없어 바로 등록할 수 없습니다. 네이버 광고시스템에서 직접 등록해 주세요.", manual: [nk.term] };
+    if (preview) return { preview: true, label: `'${nk.term}' 을(를) 제외 키워드로 등록`, before: "", after: nk.term };
+    const r = await addRestrictedKeyword(env, cid, nk.adgroupId, nk.term, opts);
+    if (!r.ok) return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual: [nk.term] };
+    await logApplied(db, client, { itemId, name: nk.term, level: "negative", campaign: nk.campaign, op, stats: { cost: nk.cost, clk: nk.clk, sales: 0, profit: -(Number(nk.cost) || 0) },
+      report, apply: { level: "negative", adgroupId: nk.adgroupId, field: "restricted", beforeValue: "", afterValue: nk.term, status: r.status } });
+    return { ok: true };
+  }
+
+  const item = findItem("naver", report, null, itemId);
+  if (!item) return { error: "최신 리포트에 없는 항목입니다." };
+  const level = levelOf(itemId);
+  if (!level) return { error: "이 항목은 바로 적용할 수 없습니다. 네이버 광고시스템에서 직접 바꿔 주세요." };
+  if (level === "ad" && op !== "off") return { error: "쇼핑 상품 광고는 끄기만 바로 적용할 수 있습니다." };
+  const got = await getObject(env, cid, level, itemId, opts);
+  if (!got.ok || !got.data) return { error: got.error || "네이버에서 지금 값을 읽지 못했습니다." };
+  const obj = got.data;
+  let field, beforeValue, afterValue, note = "", label, modified;
+  if (op === "off") {
+    if (obj.userLock === true || obj.userLock === 1) return { error: "네이버에서 이미 꺼져 있습니다." };
+    field = "userLock"; beforeValue = obj.userLock ? 1 : 0; afterValue = 1;
+    modified = { ...obj, userLock: 1 };
+    label = `'${item.name}' 광고 끄기`;
+  } else {
+    let live = Number(obj.bidAmt) || 0;
+    const groupBid = level === "keyword" && (obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1);
+    if (groupBid) {
+      const g = await getObject(env, cid, "adgroup", obj.nccAdgroupId, opts);
+      if (!g.ok || !g.data) return { error: g.error || "광고그룹 입찰가를 읽지 못했습니다." };
+      live = Number(g.data.bidAmt) || 0;
+    }
+    const step = clampNum((report.settings || {}).step, 0.05, MAX_CHANGE, 0.2);
+    const p = proposeBid(live, { dir: op === "bid_up" ? 1 : -1, step, suggested: Number(item.suggestedBid) || 0, maxBid: Number(client.max_bid) || 0 });
+    if (p.error) return { error: p.error };
+    field = "bidAmt"; beforeValue = live; afterValue = p.after; note = p.note;
+    modified = level === "keyword" ? { ...obj, bidAmt: p.after, useGroupBidAmt: 0 } : { ...obj, bidAmt: p.after };
+    label = `'${item.name}' 입찰가 ${live.toLocaleString("ko-KR")}원 → ${p.after.toLocaleString("ko-KR")}원${groupBid ? " (그룹 입찰가 대신 이 키워드만)" : ""}`;
+  }
+  if (preview) return { preview: true, label, before: beforeValue, after: afterValue, note };
+  if (String(expected ?? "") !== String(afterValue)) return { error: "그 사이 네이버의 지금 값이 바뀌었습니다. 다시 눌러 확인해 주세요." };
+  const r = await putObject(env, cid, level, modified, field, opts);
+  if (!r.ok) return { error: r.error };
+  await logApplied(db, client, { itemId, name: item.name, level, campaign: item.campaign, op, stats: item, report,
+    apply: { level, field, objId: itemId, groupBid: level === "keyword" ? !!(obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1) : false,
+      beforeValue, afterValue, status: r.status } });
+  return { ok: true, label, note };
+}
+async function logApplied(db, client, { itemId, name, level, campaign, op, stats, report, apply }) {
+  const p = report.period || {};
+  const days = Number(p.days) > 0 ? Number(p.days) : 14;
+  const before = statsOf(stats, { since: p.since || "", until: p.until || "", days });
+  await D.run(db, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, level, campaign, action, memo, done_at, before_json, by_who, op, applied, apply_json)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?)`, client.customer_id, "naver", cap(String(itemId), 300), cap(String(name || ""), 200), level, cap(String(campaign || ""), 200),
+    op === "negative" ? "기타" : APPLY_OPS[op], op === "negative" ? cap(`제외 키워드 등록: ${name}`, 300) : "네이버에 바로 적용", new Date().toISOString(),
+    JSON.stringify(before), "operator", op, JSON.stringify(apply));
+}
+export async function undoAction(env, db, client, aid, opts = {}) {
+  if (!naverAdsReady(env)) return { error: "네이버 광고 API 열쇠가 없습니다." };
+  const a = await D.first(db, "SELECT * FROM ads_actions WHERE id=? AND customer_id=?", Number(aid) || 0, client.customer_id);
+  if (!a || !a.applied) return { error: "되돌릴 적용 기록이 없습니다." };
+  if (a.undone_at) return { error: "이미 되돌렸습니다." };
+  if (Date.now() - Date.parse(a.done_at) > 30 * DAY) return { error: "적용한 지 30일이 지나 되돌릴 수 없습니다. 네이버 광고시스템에서 직접 바꿔 주세요." };
+  let ap = {};
+  try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
+  if (a.op === "negative") return { error: "제외 키워드는 네이버 광고시스템에서 직접 지워 주세요.", manual: [a.item_name] };
+  const got = await getObject(env, client.customer_id, ap.level, a.item_id, opts);
+  if (!got.ok || !got.data) return { error: got.error || "네이버에서 지금 값을 읽지 못했습니다." };
+  const obj = got.data;
+  const modified = ap.field === "userLock" ? { ...obj, userLock: 0 }
+    : ap.level === "keyword" ? { ...obj, bidAmt: ap.beforeValue, useGroupBidAmt: ap.groupBid ? 1 : 0 } : { ...obj, bidAmt: ap.beforeValue };
+  const r = await putObject(env, client.customer_id, ap.level, modified, ap.field, opts);
+  if (!r.ok) return { error: r.error };
+  await D.run(db, "UPDATE ads_actions SET undone_at=?, apply_json=? WHERE id=?", new Date().toISOString(), JSON.stringify({ ...ap, undoStatus: r.status }), a.id);
+  return { ok: true };
 }

@@ -233,3 +233,10 @@
 .ads-ask textarea{width:100%;font:inherit;min-height:80px;padding:10px 12px;border:1px solid var(--line,#cfd5d0);border-radius:var(--r-md,6px);resize:vertical}
 .ads-answer{white-space:pre-line;line-height:1.75;background:var(--bg-alt,#f3f6f3);border-radius:var(--r-md,6px);padding:12px 14px;margin-top:10px}
 @media print{.ads-app .ads-panel{break-inside:avoid}#dropZone,#settingsCard{display:none !important}}
+
+/* 승인형 적용 */
+.ads-apply-row{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.ads-apply{border-color:var(--brand-600,#3d7fff);color:var(--brand-text,#1f6cff)}
+.ads-howto{margin-top:12px;font-size:.88rem}
+.ads-howto summary{cursor:pointer;font-weight:700}
+.ads-howto ol{margin:6px 0 0;padding-left:1.3em;line-height:1.7}

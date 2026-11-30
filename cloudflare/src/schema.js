@@ -1029,7 +1029,11 @@ CREATE TABLE IF NOT EXISTS ads_clients (
   view_count     INTEGER NOT NULL DEFAULT 0,
   last_view_at   TEXT NOT NULL DEFAULT '',
   last_mode      TEXT NOT NULL DEFAULT '',
-  last_diag      TEXT NOT NULL DEFAULT ''
+  last_diag      TEXT NOT NULL DEFAULT '',
+  max_bid        INTEGER NOT NULL DEFAULT 0,
+  started_at     TEXT NOT NULL DEFAULT '',
+  tuning         TEXT NOT NULL DEFAULT '',
+  last_tracking  TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS ads_reports (
   customer_id TEXT PRIMARY KEY,
@@ -1056,7 +1060,11 @@ CREATE TABLE IF NOT EXISTS ads_actions (
   memo        TEXT NOT NULL DEFAULT '',
   done_at     TEXT NOT NULL,
   before_json TEXT NOT NULL DEFAULT '{}',
-  by_who      TEXT NOT NULL DEFAULT 'client'
+  by_who      TEXT NOT NULL DEFAULT 'client',
+  op          TEXT NOT NULL DEFAULT '',
+  applied     INTEGER NOT NULL DEFAULT 0,
+  apply_json  TEXT NOT NULL DEFAULT '',
+  undone_at   TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_ads_actions_c ON ads_actions(customer_id, done_at);
 -- 날짜별 광고비 · 이익 (리포트가 올 때마다 그 기간의 날짜를 덮어쓴다) - 이탈 위험(광고비 급감) 판정에 쓴다
@@ -1809,7 +1817,11 @@ async function migrateColumns(db) {
   view_count     INTEGER NOT NULL DEFAULT 0,
   last_view_at   TEXT NOT NULL DEFAULT '',
   last_mode      TEXT NOT NULL DEFAULT '',
-  last_diag      TEXT NOT NULL DEFAULT '')`).run();
+  last_diag      TEXT NOT NULL DEFAULT '',
+  max_bid        INTEGER NOT NULL DEFAULT 0,
+  started_at     TEXT NOT NULL DEFAULT '',
+  tuning         TEXT NOT NULL DEFAULT '',
+  last_tracking  TEXT NOT NULL DEFAULT '')`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_reports (
   customer_id TEXT PRIMARY KEY,
   json        TEXT NOT NULL,
@@ -1830,7 +1842,11 @@ async function migrateColumns(db) {
   memo        TEXT NOT NULL DEFAULT '',
   done_at     TEXT NOT NULL,
   before_json TEXT NOT NULL DEFAULT '{}',
-  by_who      TEXT NOT NULL DEFAULT 'client')`).run();
+  by_who      TEXT NOT NULL DEFAULT 'client',
+  op          TEXT NOT NULL DEFAULT '',
+  applied     INTEGER NOT NULL DEFAULT 0,
+  apply_json  TEXT NOT NULL DEFAULT '',
+  undone_at   TEXT NOT NULL DEFAULT '')`).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_ads_actions_c ON ads_actions(customer_id, done_at)").run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_history (
   customer_id TEXT NOT NULL,
@@ -1855,8 +1871,12 @@ async function migrateColumns(db) {
       ["coupang_cost", "REAL NOT NULL DEFAULT 0"], ["coupang_profit", "REAL NOT NULL DEFAULT 0"], ["frequency", "TEXT NOT NULL DEFAULT 'daily'"],
       ["phone", "TEXT NOT NULL DEFAULT ''"], ["alimtalk", "INTEGER NOT NULL DEFAULT 0"], ["meta_account_id", "TEXT NOT NULL DEFAULT ''"],
       ["google_customer_id", "TEXT NOT NULL DEFAULT ''"], ["manager", "TEXT NOT NULL DEFAULT ''"], ["view_count", "INTEGER NOT NULL DEFAULT 0"],
-      ["last_view_at", "TEXT NOT NULL DEFAULT ''"], ["last_mode", "TEXT NOT NULL DEFAULT ''"], ["last_diag", "TEXT NOT NULL DEFAULT ''"]];
+      ["last_view_at", "TEXT NOT NULL DEFAULT ''"], ["last_mode", "TEXT NOT NULL DEFAULT ''"], ["last_diag", "TEXT NOT NULL DEFAULT ''"],
+      ["max_bid", "INTEGER NOT NULL DEFAULT 0"], ["started_at", "TEXT NOT NULL DEFAULT ''"], ["tuning", "TEXT NOT NULL DEFAULT ''"], ["last_tracking", "TEXT NOT NULL DEFAULT ''"]];
     for (const [col, def] of add) if (!have.has(col)) await db.prepare(`ALTER TABLE ads_clients ADD COLUMN ${col} ${def}`).run();
+    const haveA = new Set(((await db.prepare("PRAGMA table_info(ads_actions)").all()).results || []).map((c) => c.name));
+    for (const [col, def] of [["op", "TEXT NOT NULL DEFAULT ''"], ["applied", "INTEGER NOT NULL DEFAULT 0"], ["apply_json", "TEXT NOT NULL DEFAULT ''"], ["undone_at", "TEXT NOT NULL DEFAULT ''"]])
+      if (!haveA.has(col)) await db.prepare(`ALTER TABLE ads_actions ADD COLUMN ${col} ${def}`).run();
   }
 
   await romanizeSlugs(db);

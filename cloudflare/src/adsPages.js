@@ -14,6 +14,7 @@ import { html, json, notFoundResponse } from "./http.js";
 import * as D from "./db.js";
 import * as A from "./ads.js";
 import { BIZ, serviceHostPath } from "./homepageSite.js";
+import { naverAdsReady } from "./naverAds.js";
 import { askEnabled, askClaude, compactContext, ASK_MAX_CHARS, ASK_PER_DAY } from "./adsAi.js";
 import { turnstileWidget, turnstileScript, turnstileVerify } from "./turnstile.js";
 import { back } from "./http.js";
@@ -247,7 +248,9 @@ function dashData(ctx, c, report, coupang, actions, months) {
     canDelete: operator || A.canClientDelete(actions[i]) }));
   return { name: c.name, report, coupang, actions: list, saved: A.totalSaved(list), months, actionKinds: A.ACTIONS,
     csrf: ctx.csrf || "", operator, base: `/ads/r/${c.token}`, canAsk: askEnabled(ctx.env), askMax: ASK_MAX_CHARS,
-    settings: { margin: c.margin, organic: c.organic, minClicks: c.min_clicks } };
+    settings: { margin: c.margin, organic: c.organic, minClicks: c.min_clicks },
+    // 승인형 적용 — 로그인한 운영사이고 네이버 광고 API 열쇠가 있을 때만 단추가 생긴다
+    apply: operator && naverAdsReady(ctx.env) ? `/super/ads/client/${c.customer_id}/apply` : "" };
 }
 
 // ---------- 조치함 (추천 실행 기록) ----------
@@ -285,6 +288,27 @@ export async function adsDeleteAction(ctx) {
   if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
   const r = await A.deleteAction(ctx.db, c.customer_id, ctx.params.aid, { operator: isOperator(ctx) });
   return r.error ? json({ error: r.error }, 403, NOSTORE) : json({ ok: true }, 200, NOSTORE);
+}
+
+// ---------- 승인형 적용 (운영사) ----------
+export async function adsApply(ctx) {
+  const c = await A.getClient(ctx.db, ctx.params.id);
+  if (!c) return json({ error: "없는 고객입니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const f = ctx.form;
+  const report = await A.getReport(ctx.db, c.customer_id);
+  const r = await A.applyAction(ctx.env, ctx.db, c, { itemId: f.get("item_id"), op: f.get("op"), expected: f.get("expected"), preview: f.get("preview") === "1" }, report);
+  if (r.ok && f.get("preview") !== "1")
+    await D.logAudit(ctx.db, { associationId: null, userId: ctx.user.id, actorName: ctx.user.name, action: "광고리포트적용", detail: `고객번호 ${c.customer_id} · ${A.APPLY_OPS[f.get("op")] || ""}` }).catch(() => {});
+  return json(r, r.error ? 400 : 200, NOSTORE);
+}
+export async function adsUndo(ctx) {
+  const c = await A.getClient(ctx.db, ctx.params.id);
+  if (!c) return json({ error: "없는 고객입니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const r = await A.undoAction(ctx.env, ctx.db, c, ctx.params.aid);
+  if (r.ok) await D.logAudit(ctx.db, { associationId: null, userId: ctx.user.id, actorName: ctx.user.name, action: "광고리포트되돌림", detail: `고객번호 ${c.customer_id}` }).catch(() => {});
+  return json(r, r.error ? 400 : 200, NOSTORE);
 }
 
 // ---------- 고객사가 직접 쿠팡 보고서를 올린다 ----------
@@ -518,6 +542,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <label>자연구매 %<input type="number" name="organic" value="${esc(c.organic)}" min="0" max="90" step="1" inputmode="decimal" /></label>
         <label>최소 클릭<input type="number" name="min_clicks" value="${esc(c.min_clicks)}" min="1" max="100000" step="1" inputmode="numeric" /></label>
         <label>휴대폰 <small>(알림톡)</small><input type="tel" name="phone" value="${esc(c.phone || "")}" maxlength="20" placeholder="010-0000-0000" autocomplete="off" /></label>
+        <label>최고 입찰가 <small>(적용 한도 · 0=없음)</small><input type="number" name="max_bid" value="${esc(c.max_bid || 0)}" min="0" max="100000" step="10" inputmode="numeric" /></label>
         <label>담당자<input type="text" name="manager" value="${esc(c.manager || "")}" maxlength="40" placeholder="예: 김대리" /></label>
         <label>메타 광고 계정 ID<input type="text" name="meta_account_id" value="${esc(c.meta_account_id || "")}" maxlength="30" placeholder="act_1234567890" autocomplete="off" /></label>
         <label>구글 광고 고객 ID<input type="text" name="google_customer_id" value="${esc(c.google_customer_id || "")}" maxlength="14" placeholder="123-456-7890" autocomplete="off" /></label>
@@ -547,7 +572,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div>
       <div class="ads-client-link">
         <span class="ads-muted ads-small">대시보드</span>
-        <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs">열기 ↗</a>
+        <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs" title="운영사로 로그인한 채 열면 추천마다 '적용' 단추가 보입니다">열기 · 적용 ↗</a>
         <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(link)}">링크 복사</button>
         ${actCounts.get(c.customer_id) ? `<span class="ads-small">조치 기록 <b>${actCounts.get(c.customer_id)}건</b> (효과는 대시보드에서)</span>` : ""}
         ${(monthsBy[c.customer_id] || []).slice(0, 3).map((m) => `<a class="ads-small" href="${esc(`${origin}/ads/r/${c.token}/m/${m}`)}" target="_blank" rel="noopener noreferrer">${esc(m)} 월간 보고서</a>`).join(" ")}

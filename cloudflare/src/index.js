@@ -138,6 +138,9 @@ export const GLOBAL = [
   // 무료 진단 → 상담 신청 (운영사 영업 파이프라인으로)
   ["POST", "/ads/lead", adsPages.adsLead],
   ["POST", "/super/ads/alimtalk", ads.superAdsAlimtalk, "SUPERADMIN"],
+  // 승인형 적용 — 운영사가 '전 → 후' 를 확인한 한 건만 네이버 광고에 반영 · 30일 안 되돌리기 (naverAds.js)
+  ["POST", "/super/ads/client/:id/apply", adsPages.adsApply, "SUPERADMIN"],
+  ["POST", "/super/ads/client/:id/apply/:aid/undo", adsPages.adsUndo, "SUPERADMIN"],
   ["GET", "/super/ads", adsPages.superAds, "SUPERADMIN"],
   ["POST", "/super/ads/sync-token", adsPages.superAdsIssueToken, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id", ads.superAdsSave, "SUPERADMIN"],
