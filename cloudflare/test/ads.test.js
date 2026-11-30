@@ -363,3 +363,129 @@ test("쿠팡 올리기: 운영사만 · 형식 · 크기를 거르고, 저장하
   assert.equal(await A.getCoupang(env.DB, "1002"), null);
   assert.equal((await A.getClient(env.DB, "1002")).coupang_at, "");
 });
+
+// ── 발송 주기
+test("발송 주기: 정해진 값만 저장되고 sync 응답에 실린다", async () => {
+  const r = await postForm("/super/ads/client/1001", superJar, { name: "가나다", margin: "30", organic: "0", min_clicks: "30", frequency: "weekly", enabled: "1" });
+  assert.equal(r.status, 303);
+  assert.equal((await A.getClient(env.DB, "1001")).frequency, "weekly");
+  await postForm("/super/ads/client/1001", superJar, { name: "가나다", frequency: "hourly<script>" });
+  assert.equal((await A.getClient(env.DB, "1001")).frequency, "weekly", "모르는 값이면 원래 값을 지킨다");
+  const j = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
+  assert.equal(j.clients["1001"].frequency, "weekly");
+  assert.equal(j.clients["1002"].frequency, "daily");
+  const h = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(h, /급한 이상 신호는 주기와 상관없이/);
+});
+
+// ── 조치함 (추천 실행 기록)
+const tokenOf = async (id) => (await A.getClient(env.DB, id)).token;
+async function clientPost(path, fields, { cookie = "", origin = BASE } = {}) {
+  const g = await f(path.replace(/\/actions.*$/, ""), { headers: cookie ? { cookie } : {} });
+  const seed = cookie || jarOf(g);
+  const csrf = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await g.text())[1]).csrf;
+  return f(path, { method: "POST", headers: { cookie: seed, ...(origin ? { origin } : {}), "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrf, ...fields }) });
+}
+test("조치함: 고객이 링크로 표시 · 조치 전 숫자를 남기고 · 효과는 한 기간이 지나야 잰다", async () => {
+  const base = `/ads/r/${await tokenOf("1001")}`;
+  const rep = { ...REPORT, period: { since: "2026-11-16", until: "2026-11-29", days: 14 },
+    items: [{ id: "kw1", name: "키워드<1>", campaign: "캠1", level: "keyword", cost: 14000, clk: 70, sales: 28000, profit: -7000, verdict: "중단 검토", action: "끄기" },
+      { id: "kw2", name: "키워드2", campaign: "캠1", cost: 2800, clk: 10, sales: 0, profit: -2800, verdict: "감액", action: "낮추기" }] };
+  await api("PUT", "/ads/api/reports/1001", rep);
+  assert.equal((await clientPost(`${base}/actions`, { platform: "naver", item_id: "nope", action: "광고 끔" })).status, 400);
+  assert.equal((await clientPost(`${base}/actions`, { platform: "naver", item_id: "kw1", action: "아무거나" })).status, 400);
+  assert.equal((await clientPost(`${base}/actions`, { platform: "naver", item_id: "kw1", action: "광고 끔" }, { origin: "https://evil.example" })).status, 403);
+  const ok = await clientPost(`${base}/actions`, { platform: "naver", item_id: "kw1", action: "광고 끔", memo: "<b>껐음</b>" });
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).ok, true);
+  const [a] = await A.listActions(env.DB, "1001");
+  assert.equal(a.by_who, "client");
+  const before = JSON.parse(a.before_json);
+  assert.deepEqual([before.cost, before.days, before.perDay.cost, before.perDay.profit], [14000, 14, 1000, -500]);
+  // 아직 조치 뒤 한 기간이 안 찼다 → 측정 중
+  let e = A.actionEffect(a, rep, null, A.kstToday());
+  assert.equal(e.measuring, true);
+  assert.ok(e.daysLeft >= 1);
+  // 조치 뒤 기간으로 된 리포트: 그 키워드가 빠졌다(껐다) → 광고비 0
+  const done = String(a.done_at).slice(0, 10);
+  const plus = (d, k) => new Date(Date.parse(d + "T00:00:00Z") + k * 86400000).toISOString().slice(0, 10);
+  const later = { ...rep, period: { since: plus(done, 1), until: plus(done, 14), days: 14 }, items: [rep.items[1]] };
+  e = A.actionEffect(a, later, null, plus(done, 20));
+  assert.equal(e.measuring, false);
+  assert.equal(e.gone, true);
+  assert.deepEqual([e.after.cost, e.saved, e.profitChange], [0, 20000, 10000]);
+  // 대시보드 데이터: 기록 · 지울 수 있음 · 메모는 이스케이프된 데이터로
+  const h = await (await f(base)).text();
+  const data = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(h)[1]);
+  assert.equal(data.actions.length, 1);
+  assert.equal(data.actions[0].memo, "<b>껐음</b>");
+  assert.equal(data.actions[0].canDelete, true);
+  assert.ok(!h.includes("<b>껐음</b>"));
+  assert.deepEqual(data.actionKinds, A.ACTIONS);
+});
+
+test("조치함: 고객은 하루 상한 · 24시간 지난 기록은 못 지우고, 운영사는 지운다", async () => {
+  const base = `/ads/r/${await tokenOf("1001")}`;
+  const [a] = await A.listActions(env.DB, "1001");
+  await env.DB.prepare("UPDATE ads_actions SET done_at=? WHERE id=?").bind(new Date(Date.now() - 2 * 86400000).toISOString(), a.id).run();
+  assert.equal((await clientPost(`${base}/actions/${a.id}/delete`, {})).status, 403);
+  // 운영사(로그인)는 같은 화면에서 지운다
+  assert.equal((await clientPost(`${base}/actions/${a.id}/delete`, {}, { cookie: superJar })).status, 200);
+  assert.equal((await A.listActions(env.DB, "1001")).length, 0);
+  // 하루 상한
+  for (let i = 0; i < A.CLIENT_MARKS_PER_DAY; i++)
+    await env.DB.prepare("INSERT INTO ads_actions (customer_id, action, done_at, by_who) VALUES ('1001','기타',?, 'client')").bind(new Date().toISOString()).run();
+  assert.equal((await clientPost(`${base}/actions`, { platform: "naver", item_id: "kw2", action: "기타" })).status, 429);
+  // 운영사 표시는 상한을 받지 않고 '담당자' 로 남는다
+  const op = await clientPost(`${base}/actions`, { platform: "naver", item_id: "kw2", action: "입찰가 낮춤" }, { cookie: superJar });
+  assert.equal(op.status, 200);
+  assert.equal((await A.listActions(env.DB, "1001"))[0].by_who, "operator");
+  await env.DB.prepare("DELETE FROM ads_actions WHERE customer_id='1001'").run();
+  // 남의 링크로는 안 된다
+  assert.equal((await clientPost(`/ads/r/${"Z".repeat(24)}/actions`, { platform: "naver", item_id: "kw2", action: "기타" }).catch(() => ({ status: 404 }))).status, 404);
+});
+
+// ── 월말 보고서
+const MONTHLY = { kind: "monthly", month: "2026-10", period: { since: "2026-10-01", until: "2026-10-31", days: 31 }, settings: { margin: 25 },
+  totals: { cost: 310000, sales: 900000, clk: 1000, conv: 20, profit: 15000, roas: 2.9 }, prevMonth: { month: "2026-09", cost: 250000, sales: 1000000, clk: 1000, conv: 25, profit: -5000 },
+  daily: [{ date: "2026-10-01", cost: 10000, profit: 500 }, { date: "2026-10-02", cost: 9000, profit: -200 }],
+  campaigns: [{ name: "캠</td><script>x()</script>", cost: 1, clk: 1, realRoas: 1, profit: 1, verdict: "유지" }],
+  items: [{ name: "증액키워드", campaign: "c", cost: 5, verdict: "증액", action: "올리기" }], summary: ["한 줄"] };
+test("월간 보고서 API: 달 형식 · 고객 · 인증 · 저장", async () => {
+  assert.equal((await api("PUT", "/ads/api/reports/1001/monthly/2026-13", MONTHLY)).status, 400);
+  assert.equal((await api("PUT", "/ads/api/reports/1001/monthly/202610", MONTHLY)).status, 400);
+  assert.equal((await api("PUT", "/ads/api/reports/9999/monthly/2026-10", MONTHLY)).status, 404);
+  assert.equal((await api("PUT", "/ads/api/reports/1001/monthly/2026-10", MONTHLY, "")).status, 401);
+  assert.equal((await api("PUT", "/ads/api/reports/1001/monthly/2026-10", "{x")).status, 400);
+  assert.equal((await api("PUT", "/ads/api/reports/1001/monthly/2026-10", MONTHLY)).status, 200);
+  assert.equal((await api("PUT", "/ads/api/reports/1001/monthly/2026-09", { ...MONTHLY, month: "2026-09" })).status, 200);
+  assert.deepEqual(await A.listMonths(env.DB, "1001"), ["2026-10", "2026-09"]);
+});
+
+test("월간 보고서 화면: 인쇄용 · 지난달 대비 · 이스케이프 · 목록에 링크", async () => {
+  const tok = await tokenOf("1001");
+  const r = await f(`/ads/r/${tok}/m/2026-10`);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("referrer-policy"), "no-referrer");
+  const h = await r.text();
+  assert.match(h, /2026년 10월 네이버 광고 결산/);
+  assert.match(h, /▲ 24%/, "광고비 310,000 vs 250,000");
+  assert.match(h, /data-print/);
+  assert.match(h, /<svg viewBox/);
+  assert.match(h, /증액키워드/);
+  assert.ok(!h.includes("<script>x()</script>"));
+  assert.match(h, /ads-print\.js/);
+  assert.equal((await f(`/ads/r/${tok}/m/2026-08`)).status, 404);
+  assert.equal((await f(`/ads/r/${tok}/m/bad`)).status, 404);
+  assert.equal((await f(`/ads/r/${"Q".repeat(24)}/m/2026-10`)).status, 404);
+  // 전환 추적 없는 계정은 이익을 보이지 않는다
+  await api("PUT", "/ads/api/reports/1001/monthly/2026-08", { ...MONTHLY, mode: "efficiency" });
+  const eh = await (await f(`/ads/r/${tok}/m/2026-08`)).text();
+  assert.match(eh, /전환 추적/);
+  assert.doesNotMatch(eh, /광고로 실제 남은 돈/);
+  const dash = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await (await f(`/ads/r/${tok}`)).text())[1]);
+  assert.deepEqual(dash.months, ["2026-10", "2026-09", "2026-08"]);
+  const con = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(con, /2026-10 월간 보고서/);
+});

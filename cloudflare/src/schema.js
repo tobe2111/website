@@ -1019,7 +1019,8 @@ CREATE TABLE IF NOT EXISTS ads_clients (
   last_alerts INTEGER NOT NULL DEFAULT 0,
   coupang_at     TEXT NOT NULL DEFAULT '',
   coupang_cost   REAL NOT NULL DEFAULT 0,
-  coupang_profit REAL NOT NULL DEFAULT 0
+  coupang_profit REAL NOT NULL DEFAULT 0,
+  frequency      TEXT NOT NULL DEFAULT 'daily'
 );
 CREATE TABLE IF NOT EXISTS ads_reports (
   customer_id TEXT PRIMARY KEY,
@@ -1032,6 +1033,30 @@ CREATE TABLE IF NOT EXISTS ads_coupang_reports (
   customer_id TEXT PRIMARY KEY,
   json        TEXT NOT NULL,
   updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- 추천 조치를 실제로 했다는 기록. before_json = 표시한 때의 그 항목 숫자(하루 평균 포함) - 나중 리포트와 견줘 효과를 잰다.
+CREATE TABLE IF NOT EXISTS ads_actions (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id TEXT NOT NULL,
+  platform    TEXT NOT NULL DEFAULT 'naver',
+  item_id     TEXT NOT NULL DEFAULT '',
+  item_name   TEXT NOT NULL DEFAULT '',
+  level       TEXT NOT NULL DEFAULT '',
+  campaign    TEXT NOT NULL DEFAULT '',
+  action      TEXT NOT NULL DEFAULT '',
+  memo        TEXT NOT NULL DEFAULT '',
+  done_at     TEXT NOT NULL,
+  before_json TEXT NOT NULL DEFAULT '{}',
+  by_who      TEXT NOT NULL DEFAULT 'client'
+);
+CREATE INDEX IF NOT EXISTS idx_ads_actions_c ON ads_actions(customer_id, done_at);
+-- 월말 결산 보고서 (고객 · 달마다 한 벌)
+CREATE TABLE IF NOT EXISTS ads_monthly (
+  customer_id TEXT NOT NULL,
+  month       TEXT NOT NULL,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (customer_id, month)
 );
 `;
 
@@ -1751,7 +1776,8 @@ async function migrateColumns(db) {
   last_alerts INTEGER NOT NULL DEFAULT 0,
   coupang_at     TEXT NOT NULL DEFAULT '',
   coupang_cost   REAL NOT NULL DEFAULT 0,
-  coupang_profit REAL NOT NULL DEFAULT 0)`).run();
+  coupang_profit REAL NOT NULL DEFAULT 0,
+  frequency      TEXT NOT NULL DEFAULT 'daily')`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_reports (
   customer_id TEXT PRIMARY KEY,
   json        TEXT NOT NULL,
@@ -1760,11 +1786,31 @@ async function migrateColumns(db) {
   customer_id TEXT PRIMARY KEY,
   json        TEXT NOT NULL,
   updated_at  TEXT NOT NULL DEFAULT (datetime('now')))`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_actions (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id TEXT NOT NULL,
+  platform    TEXT NOT NULL DEFAULT 'naver',
+  item_id     TEXT NOT NULL DEFAULT '',
+  item_name   TEXT NOT NULL DEFAULT '',
+  level       TEXT NOT NULL DEFAULT '',
+  campaign    TEXT NOT NULL DEFAULT '',
+  action      TEXT NOT NULL DEFAULT '',
+  memo        TEXT NOT NULL DEFAULT '',
+  done_at     TEXT NOT NULL,
+  before_json TEXT NOT NULL DEFAULT '{}',
+  by_who      TEXT NOT NULL DEFAULT 'client')`).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_ads_actions_c ON ads_actions(customer_id, done_at)").run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_monthly (
+  customer_id TEXT NOT NULL,
+  month       TEXT NOT NULL,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (customer_id, month))`).run();
   // 광고 리포트 표가 먼저 만들어진 DB 에 나중에 더한 칸들 (없을 때만 더한다)
   {
     const have = new Set(((await db.prepare("PRAGMA table_info(ads_clients)").all()).results || []).map((c) => c.name));
     const add = [["last_alerts", "INTEGER NOT NULL DEFAULT 0"], ["coupang_at", "TEXT NOT NULL DEFAULT ''"],
-      ["coupang_cost", "REAL NOT NULL DEFAULT 0"], ["coupang_profit", "REAL NOT NULL DEFAULT 0"]];
+      ["coupang_cost", "REAL NOT NULL DEFAULT 0"], ["coupang_profit", "REAL NOT NULL DEFAULT 0"], ["frequency", "TEXT NOT NULL DEFAULT 'daily'"]];
     for (const [col, def] of add) if (!have.has(col)) await db.prepare(`ALTER TABLE ads_clients ADD COLUMN ${col} ${def}`).run();
   }
 

@@ -10,7 +10,7 @@
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
 import { esc, kstStamp } from "./util.js";
 import { layout, assetUrl, flash, ORIGIN } from "./render.js";
-import { html, notFoundResponse } from "./http.js";
+import { html, json, notFoundResponse } from "./http.js";
 import * as D from "./db.js";
 import * as A from "./ads.js";
 import { BIZ, serviceHostPath } from "./homepageSite.js";
@@ -195,7 +195,8 @@ export async function adsDashboard(ctx) {
       <p class="ads-muted">링크가 바뀌었을 수 있습니다. 담당자에게 새 링크를 요청해 주세요.</p></div></section></div>`;
     return html(layout({ title: "페이지를 찾을 수 없습니다", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD }), 404, PRIVATE_HEADERS);
   }
-  const [report, coupang] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id)]);
+  const [report, coupang, actions, months] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
+    A.listActions(ctx.db, c.customer_id), A.listMonths(ctx.db, c.customer_id)]);
   const title = `${c.name} 광고 리포트`;
   if (!report && !coupang) {
     const body = `<div class="ads"><section class="section"><div class="container narrow">
@@ -205,12 +206,151 @@ export async function adsDashboard(ctx) {
     return html(layout({ title, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD }), 200, PRIVATE_HEADERS);
   }
   const body = `<div class="ads ads-app"><div class="container">
-    <script type="application/json" id="adsData">${safeJson({ name: c.name, report, coupang })}</script>
+    <script type="application/json" id="adsData">${safeJson(dashData(ctx, c, report, coupang, actions, months))}</script>
     <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>
     <noscript><p class="flash flash-err">이 화면은 브라우저의 자바스크립트로 그립니다. 자바스크립트를 켜 주세요.</p></noscript>
   </div></div>`;
   return html(layout({ title, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
     scripts: js("/js/ads-chart.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
+}
+
+const isOperator = (ctx) => !!(ctx.user && ctx.user.role === "SUPERADMIN");
+function dashData(ctx, c, report, coupang, actions, months) {
+  const operator = isOperator(ctx);
+  const list = A.actionsWithEffect(actions, report, coupang).map((a, i) => ({ ...a,
+    canDelete: operator || A.canClientDelete(actions[i]) }));
+  return { name: c.name, report, coupang, actions: list, saved: A.totalSaved(list), months, actionKinds: A.ACTIONS,
+    csrf: ctx.csrf || "", operator, base: `/ads/r/${c.token}` };
+}
+
+// ---------- 조치함 (추천 실행 기록) ----------
+// 고객은 링크(토큰)로, 운영사는 로그인한 채로 같은 대시보드에서 표시한다. 둘 다 CSRF 토큰을 실은 폼 전송이고,
+// 다른 사이트에서 보낸 요청(Origin 불일치)은 막는다. 고객 쪽은 하루 표시 수에 상한을 둔다.
+function sameOrigin(ctx) {
+  const o = ctx.request && ctx.request.headers.get("origin");
+  const site = ctx.request && ctx.request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") return false;
+  return !o || o === ctx.url.origin;
+}
+async function clientFromToken(ctx) {
+  if (offSite(ctx)) return null;
+  const t = String((ctx.params && ctx.params.token) || "");
+  return A.TOKEN_RE.test(t) ? A.getClientByToken(ctx.db, t) : null;
+}
+const NOSTORE = { "cache-control": "no-store" };
+export async function adsMarkAction(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return json({ error: "링크가 맞지 않습니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const operator = isOperator(ctx);
+  if (!operator && (await A.countClientMarksToday(ctx.db, c.customer_id)) >= A.CLIENT_MARKS_PER_DAY)
+    return json({ error: "오늘은 더 표시할 수 없습니다. 내일 다시 해 주세요." }, 429, NOSTORE);
+  const f = ctx.form;
+  const [report, coupang] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id)]);
+  const r = await A.markAction(ctx.db, c, { platform: f.get("platform"), itemId: f.get("item_id"), action: f.get("action"), memo: f.get("memo"),
+    by: operator ? "operator" : "client" }, report, coupang);
+  if (r.error) return json({ error: r.error }, 400, NOSTORE);
+  return json({ ok: true, id: r.id }, 200, NOSTORE);
+}
+export async function adsDeleteAction(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return json({ error: "링크가 맞지 않습니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const r = await A.deleteAction(ctx.db, c.customer_id, ctx.params.aid, { operator: isOperator(ctx) });
+  return r.error ? json({ error: r.error }, 403, NOSTORE) : json({ ok: true }, 200, NOSTORE);
+}
+
+// ======================= 월말 결산 보고서 (/ads/r/:token/m/:ym) =======================
+// 인쇄(→ PDF)에 맞춘 A4 화면. 그래프는 서버가 SVG 로 그려 넣는다(인쇄에 스크립트가 필요 없게).
+function svgDaily(rows, eff) {
+  if (!rows.length) return "";
+  const W = 680, H = 200, L = 50, R = 8, T = 10, B = 24, pw = W - L - R, ph = H - T - B;
+  const vals = rows.flatMap((r) => (eff ? [r.cost] : [r.cost, r.profit]));
+  let lo = Math.min(0, ...vals), hi = Math.max(1, ...vals);
+  const y = (v) => T + ph - ((v - lo) / (hi - lo || 1)) * ph, band = pw / rows.length, x = (i) => L + band * i + band / 2;
+  const short = (v) => (Math.abs(v) >= 10000 ? `${Math.round(v / 1000) / 10}만` : String(Math.round(v)));
+  const out = [];
+  for (const t of [lo, (lo + hi) / 2, hi]) out.push(`<line x1="${L}" x2="${W - R}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" stroke="#e3e8e4"/><text x="${L - 4}" y="${(y(t) + 4).toFixed(1)}" text-anchor="end">${esc(short(t))}</text>`);
+  out.push(`<line x1="${L}" x2="${W - R}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" stroke="#9aa39c"/>`);
+  const every = Math.max(1, Math.ceil(rows.length / 10));
+  rows.forEach((r, i) => {
+    const y0 = y(0), y1 = y(r.cost), bw = Math.max(2, band * 0.6);
+    out.push(`<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}" fill="#cbd5e1"/>`);
+    if (i % every === 0 || i === rows.length - 1) out.push(`<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(String(r.date).slice(5))}</text>`);
+  });
+  if (!eff) out.push(`<polyline fill="none" stroke="#059669" stroke-width="2" points="${rows.map((r, i) => `${x(i).toFixed(1)},${y(r.profit).toFixed(1)}`).join(" ")}"/>`);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="일별 광고비${eff ? "" : " · 실제 이익"}" class="ads-print-svg">${out.join("")}</svg>
+    <ul class="ads-legend"><li><i style="background:#cbd5e1"></i>광고비</li>${eff ? "" : '<li><i style="background:#059669"></i>실제 이익</li>'}</ul>`;
+}
+const num0 = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+function delta(cur, prev) {
+  if (!prev) return "";
+  const d = (cur - prev) / Math.abs(prev);
+  if (!Number.isFinite(d)) return "";
+  const p = Math.round(d * 100);
+  return p === 0 ? `<span class="ads-muted">지난달과 같음</span>` : `<span class="${p > 0 ? "ads-delta-up" : "ads-delta-down"}">${p > 0 ? "▲" : "▼"} ${Math.abs(p)}%</span>`;
+}
+export async function adsMonthly(ctx) {
+  const c = await clientFromToken(ctx);
+  const ym = String((ctx.params && ctx.params.ym) || "");
+  if (!c || !A.validMonth(ym)) return adsDashboard({ ...ctx, params: { token: "-" } });
+  const [m, coupang, actions] = await Promise.all([A.getMonthly(ctx.db, c.customer_id, ym), A.getCoupang(ctx.db, c.customer_id), A.listActions(ctx.db, c.customer_id)]);
+  if (!m) {
+    const body = `<div class="ads"><section class="section"><div class="container narrow ads-center"><h1 class="ads-h2">${esc(ym)} 보고서가 없습니다</h1>
+      <p><a href="/ads/r/${esc(c.token)}">대시보드로 돌아가기</a></p></div></section></div>`;
+    return html(layout({ title: "월간 보고서", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD }), 404, PRIVATE_HEADERS);
+  }
+  const eff = m.mode === "efficiency";
+  const t = m.totals || {}, pv = m.prevMonth || {};
+  const [yy, mo] = ym.split("-");
+  const kpi = (k, v, d, s = "") => `<div class="ads-kpi"><span class="ads-kpi-k">${esc(k)}</span><b class="ads-kpi-v">${esc(v)}</b><span class="ads-kpi-s">${d}${s ? ` ${esc(s)}` : ""}</span></div>`;
+  const pct = (v) => `${Math.round(num0(v) * 100).toLocaleString("ko-KR")}%`;
+  const kpis = `<div class="ads-kpis">
+    ${kpi("광고비", won(t.cost), delta(num0(t.cost), num0(pv.cost)))}
+    ${kpi("클릭", `${Math.round(num0(t.clk)).toLocaleString("ko-KR")}회`, delta(num0(t.clk), num0(pv.clk)))}
+    ${eff ? kpi("전환 추적", "설정 안 됨", "", "이익 계산 불가 · 클릭 효율로만 판단")
+      : kpi("전환매출", won(t.sales), delta(num0(t.sales), num0(pv.sales)), `ROAS ${pct(t.roas)}`)}
+    ${eff ? kpi("전환", `${Math.round(num0(t.conv)).toLocaleString("ko-KR")}건`, delta(num0(t.conv), num0(pv.conv)))
+      : kpi("광고로 실제 남은 돈", won(t.profit), delta(num0(t.profit), num0(pv.profit)))}
+  </div>${pv.month ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${esc(pv.month)})과 견준 변화입니다.</p>` : ""}`;
+  const rowsOf = (list) => (Array.isArray(list) ? list : []);
+  const campRows = rowsOf(m.campaigns).slice(0, 30).map((x) => `<tr><td class="ads-name">${esc(x.name)}</td><td>${won(x.cost)}</td><td>${Math.round(num0(x.clk)).toLocaleString("ko-KR")}</td>
+    ${eff ? "" : `<td>${pct(x.realRoas)}</td><td class="${num0(x.profit) >= 0 ? "ads-up" : "ads-down"}">${won(x.profit)}</td>`}<td class="ads-l">${esc(x.verdict || "")}</td></tr>`).join("");
+  const top = (v) => rowsOf(m.items).filter((i) => i.verdict === v).sort((a, b) => num0(b.cost) - num0(a.cost)).slice(0, 5);
+  const topBlock = ["증액", "감액", "중단 검토"].map((v) => {
+    const list = top(v);
+    return list.length ? `<div class="ads-print-top"><h3 class="ads-h3">${esc(v)} 추천 상위</h3><ol>${list.map((i) => `<li><b>${esc(i.name)}</b> <span class="ads-muted">${esc(i.campaign || "")}</span> — 광고비 ${won(i.cost)}${eff ? "" : ` · 실제 이익 ${won(i.profit)}`}${i.action ? ` · ${esc(i.action)}` : ""}</li>`).join("")}</ol></div>` : "";
+  }).join("");
+  const latest = await A.getReport(ctx.db, c.customer_id);
+  const acts = A.actionsWithEffect(actions.filter((a) => String(a.done_at).slice(0, 7) === ym), latest, coupang);
+  const actRows = acts.map((a) => `<tr><td>${esc(String(a.doneAt).slice(5, 10))}</td><td class="ads-name">${esc(a.itemName)}<span class="ads-sub2">${a.platform === "coupang" ? "쿠팡" : "네이버"} · ${esc(a.campaign)}</span></td>
+    <td>${esc(a.action)}${a.memo ? `<span class="ads-sub2">${esc(a.memo)}</span>` : ""}</td>
+    <td class="ads-l">${a.effect.measuring ? `효과 측정 중 (${a.effect.daysLeft}일 남음)` : `하루 광고비 ${won(a.effect.before.cost)} → ${won(a.effect.after.cost)}${a.effect.saved >= 0 ? ` · 아낀 광고비 약 ${won(a.effect.saved)}` : ` · 광고비 ${won(-a.effect.saved)} 증가`}`}</td></tr>`).join("");
+  const cpInMonth = coupang && coupang.period && coupang.period.since && String(coupang.period.since).slice(0, 7) <= ym && String(coupang.period.until).slice(0, 7) >= ym;
+  const ct = (coupang && coupang.totals) || {};
+  const body = `<div class="ads ads-print">
+  <div class="container">
+    <p class="ads-noprint ads-print-bar"><a href="/ads/r/${esc(c.token)}" class="btn btn-ghost btn-sm">← 대시보드</a>
+      <button type="button" class="btn btn-primary btn-sm" data-print>PDF로 저장 · 인쇄</button>
+      <span class="ads-muted ads-small">인쇄 창에서 '대상'을 'PDF로 저장'으로 고르면 파일이 됩니다.</span></p>
+    <section class="ads-print-cover">
+      <p class="ads-eyebrow">유어팀 광고 리포트</p>
+      <h1 class="ads-h1">${esc(c.name)} 님</h1>
+      <p class="ads-print-title">${esc(yy)}년 ${Number(mo)}월 네이버 광고 결산</p>
+      ${m.period && m.period.since ? `<p class="ads-muted">${esc(m.period.since)} ~ ${esc(m.period.until)}${m.settings && m.settings.margin != null ? ` · 마진 ${esc(m.settings.margin)}% 기준` : ""}</p>` : ""}
+    </section>
+    <section class="ads-print-sec">${kpis}</section>
+    ${m.aiComment || rowsOf(m.summary).length ? `<section class="ads-print-sec"><h2 class="ads-h3">한 달 요약</h2><div class="ads-summary">${esc(m.aiComment || rowsOf(m.summary).join("\n"))}</div></section>` : ""}
+    ${rowsOf(m.daily).length ? `<section class="ads-print-sec"><h2 class="ads-h3">일별 광고비${eff ? "" : " · 실제 이익"}</h2>${svgDaily(rowsOf(m.daily).map((d) => ({ date: d.date, cost: num0(d.cost), profit: num0(d.profit) })), eff)}</section>` : ""}
+    ${campRows ? `<section class="ads-print-sec"><h2 class="ads-h3">캠페인별</h2><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>${eff ? "" : "<th>실제 ROAS</th><th>실제 이익</th>"}<th class="ads-l">판단</th></tr></thead><tbody>${campRows}</tbody></table></section>` : ""}
+    ${topBlock ? `<section class="ads-print-sec"><h2 class="ads-h3">이번 달 추천</h2>${topBlock}</section>` : ""}
+    ${actRows ? `<section class="ads-print-sec"><h2 class="ads-h3">이번 달 실행한 조치와 효과</h2><table class="ads-table ads-left"><thead><tr><th>날짜</th><th>항목</th><th>조치</th><th class="ads-l">효과</th></tr></thead><tbody>${actRows}</tbody></table></section>` : ""}
+    ${cpInMonth ? `<section class="ads-print-sec"><h2 class="ads-h3">쿠팡 광고 (올린 보고서 ${esc(coupang.period.since)} ~ ${esc(coupang.period.until)})</h2>
+      <div class="ads-kpis">${kpi("광고비", won(ct.cost), "")}${kpi("쿠팡 표시 ROAS", pct(ct.roas), "")}${kpi("실제 ROAS", pct(ct.realRoas), "", `허수 ${pct(ct.fakeRatio)}`)}${kpi("실제 남은 돈", won(ct.profit), "")}</div></section>` : ""}
+    <p class="ads-print-foot">유어팀 · 광고 설정은 자동으로 바뀌지 않습니다. 추천은 담당자와 상의한 뒤 반영됩니다.${eff ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비"}</p>
+  </div></div>`;
+  return html(layout({ title: `${yy}년 ${Number(mo)}월 광고 결산`, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
+    scripts: js("/js/ads-print.js") }), 200, PRIVATE_HEADERS);
 }
 
 // ======================= 운영사 콘솔 (/super/ads) =======================
@@ -225,9 +365,11 @@ const stamp = (iso) => (iso ? kstStamp(iso, { year: false }) : "");
 
 export async function superAds(ctx, { issued = "" } = {}) {
   const { db, user, csrf, query } = ctx;
-  const [clients, hasKey, keyAt, lastRun] = await Promise.all([
+  const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts] = await Promise.all([
     A.listClients(db),
     D.getSetting(db, A.SYNC_HASH_KEY), D.getSetting(db, A.SYNC_AT_KEY), D.getSetting(db, A.SYNC_LAST_KEY),
+    A.monthsByClient(db),
+    D.all(db, "SELECT customer_id, COUNT(*) AS n FROM ads_actions GROUP BY customer_id").then((r) => new Map(r.map((x) => [x.customer_id, x.n]))),
   ]);
   const origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
   const on = clients.filter((c) => c.enabled);
@@ -274,6 +416,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <label>자연구매 %<input type="number" name="organic" value="${esc(c.organic)}" min="0" max="90" step="1" inputmode="decimal" /></label>
         <label>최소 클릭<input type="number" name="min_clicks" value="${esc(c.min_clicks)}" min="1" max="100000" step="1" inputmode="numeric" /></label>
         <label class="ads-wide ads-memo">메모 <small>(운영사만 봅니다)</small><input type="text" name="memo" value="${esc(c.memo)}" maxlength="500" /></label>
+        <label>발송 주기<select name="frequency">${Object.entries(A.FREQUENCIES).map(([k, v]) => `<option value="${k}"${(c.frequency || "daily") === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
         <div class="ads-client-toggles">
           <label class="ads-check"><input type="checkbox" name="vat" value="1"${c.vat ? " checked" : ""} /> 광고비에 부가세 10% 더하기</label>
           <label class="ads-check"><input type="checkbox" name="enabled" value="1"${c.enabled ? " checked" : ""} /> <b>리포트 · 메일 발송</b></label>
@@ -299,6 +442,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <span class="ads-muted ads-small">대시보드</span>
         <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs">열기 ↗</a>
         <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(link)}">링크 복사</button>
+        ${actCounts.get(c.customer_id) ? `<span class="ads-small">조치 기록 <b>${actCounts.get(c.customer_id)}건</b> (효과는 대시보드에서)</span>` : ""}
+        ${(monthsBy[c.customer_id] || []).slice(0, 3).map((m) => `<a class="ads-small" href="${esc(`${origin}/ads/r/${c.token}/m/${m}`)}" target="_blank" rel="noopener noreferrer">${esc(m)} 월간 보고서</a>`).join(" ")}
         <form method="post" action="/super/ads/client/${esc(c.customer_id)}/rotate" class="inline-form" data-confirm="새 링크를 만들면 예전 링크로는 볼 수 없게 됩니다. 계속할까요?">
           <button class="btn btn-ghost btn-xs">새 링크</button></form>
       </div>
@@ -309,7 +454,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <div class="ads-row"><h2 class="panel-title">고객사 <span class="badge badge-muted">${clients.length}곳</span></h2>
       ${clients.length > 3 ? `<input type="search" class="ads-filter" data-ads-filter placeholder="고객 검색 (이름 · 아이디 · 번호)" aria-label="고객 검색" />` : ""}</div>
     <p class="panel-hint">매일 아침 자동 실행이 네이버에서 고객 목록을 가져와 여기에 더합니다. 새 고객은 <b>발송 꺼짐</b>으로 들어옵니다.
-      받을 메일 · 마진율을 넣고 <b>발송</b>을 켠 고객만 리포트 · 메일이 나갑니다.</p>
+      받을 메일 · 마진율을 넣고 <b>발송</b>을 켠 고객만 리포트 · 메일이 나갑니다.
+      <b>발송 주기</b>를 주 1회 · 월 1회로 줄여도, 광고비 급증 같은 <b>급한 이상 신호는 주기와 상관없이 바로</b> 보냅니다.</p>
     ${clients.length ? `<div class="ads-clients">${clients.map(row).join("")}</div>`
       : `<p class="empty">아직 고객이 없습니다. 연동 키를 넣고 자동 실행을 <b>test</b> 로 한 번 돌리면 네이버 광고주 목록이 여기에 들어옵니다.</p>`}
     <p class="panel-hint ads-small">쿠팡은 광고 데이터를 자동으로 가져오는 공개 API 가 없어, 쿠팡 광고센터에서 받은 보고서(.xlsx)를 고객마다 올립니다.

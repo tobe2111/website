@@ -30,6 +30,9 @@ export function newToken(nBytes = 18) {
 }
 export const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
 
+// 발송 주기. 급한 이상 신호(alerts)는 주기와 상관없이 자동 실행이 바로 보낸다(run.py 가 판단).
+export const FREQUENCIES = { daily: "매일", weekly: "주 1회(월요일)", monthly: "월 1회(월말 보고서만)" };
+
 // ---------- 숫자 칸 정리 ----------
 // 범위를 벗어나면 가장 가까운 끝값으로 붙인다(150% → 100%). 숫자가 아니면 원래 값을 지킨다.
 export function clampNum(v, lo, hi, keep) {
@@ -60,6 +63,7 @@ export function normalizeSettings(input, prev) {
     vat: ["1", "on", "true", true].includes(get("vat")),
     enabled: ["1", "on", "true", true].includes(get("enabled")),
     memo: cap(String(get("memo") ?? ""), 500),
+    frequency: Object.prototype.hasOwnProperty.call(FREQUENCIES, String(get("frequency") ?? "")) ? String(get("frequency")) : (prev.frequency || "daily"),
   };
 }
 
@@ -78,7 +82,7 @@ export function clientOut(r) {
   const o = {
     name: r.name, naverName: r.naver_name, loginId: r.login_id, email: r.email,
     margin: r.margin, organic: r.organic, minClicks: r.min_clicks, vat: !!r.vat, enabled: !!r.enabled,
-    token: r.token, memo: r.memo, addedAt: r.added_at,
+    token: r.token, memo: r.memo, addedAt: r.added_at, frequency: r.frequency || "daily",
   };
   if (r.last_at) o.last = { at: r.last_at, cost: r.last_cost, profit: r.last_profit, sales: r.last_sales, alerts: r.last_alerts || 0 };
   return o;
@@ -130,8 +134,8 @@ export async function saveReport(db, id, report, text) {
 }
 
 export async function updateClientSettings(db, id, s) {
-  await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?
-    WHERE customer_id=?`, s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, String(id));
+  await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?
+    WHERE customer_id=?`, s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily", String(id));
 }
 export async function rotateClientToken(db, id) {
   const t = newToken();
@@ -174,6 +178,18 @@ export async function handleApi({ db, url, request }) {
     const out = await syncClients(db, body.value && body.value.clients);
     await D.setSetting(db, SYNC_LAST_KEY, new Date().toISOString());
     return jres(out);
+  }
+  const mm = /^\/ads\/api\/reports\/(\d{1,20})\/monthly\/([^/]+)$/.exec(path);
+  if (mm) {
+    if (m !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    if (!validMonth(mm[2])) return jres({ error: "달은 YYYY-MM 형식이어야 합니다." }, 400);
+    if (!(await getClient(db, mm[1]))) return jres({ error: "등록되지 않은 고객입니다." }, 404);
+    const body = await readJson(request, REPORT_MAX_BYTES);
+    if (body.error) return jres({ error: body.error }, body.status);
+    if (!body.value || typeof body.value !== "object" || Array.isArray(body.value)) return jres({ error: "리포트 형식이 아닙니다." }, 400);
+    await D.run(db, `INSERT INTO ads_monthly (customer_id, month, json, updated_at) VALUES (?,?,?,datetime('now'))
+      ON CONFLICT(customer_id, month) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at`, mm[1], mm[2], body.text);
+    return jres({ ok: true });
   }
   const rm = /^\/ads\/api\/reports\/(\d{1,20})$/.exec(path);
   if (rm) {
@@ -275,3 +291,122 @@ export async function superAdsCoupangDelete(ctx) {
   await audit(ctx, "광고리포트쿠팡삭제", `고객번호 ${c.customer_id}`);
   return back(`${HERE}#c-${c.customer_id}`, "쿠팡 보고서를 지웠습니다.");
 }
+
+// ---------- 월말 보고서 ----------
+export const validMonth = (ym) => /^(\d{4})-(0[1-9]|1[0-2])$/.test(String(ym || "")) && Number(String(ym).slice(0, 4)) >= 2000;
+export async function getMonthly(db, id, ym) {
+  const r = await D.first(db, "SELECT json FROM ads_monthly WHERE customer_id=? AND month=?", String(id), String(ym));
+  if (!r) return null;
+  try { return JSON.parse(r.json); } catch { return null; }
+}
+export const listMonths = async (db, id) =>
+  (await D.all(db, "SELECT month FROM ads_monthly WHERE customer_id=? ORDER BY month DESC LIMIT 36", String(id))).map((r) => r.month);
+export async function monthsByClient(db) {
+  const out = {};
+  for (const r of await D.all(db, "SELECT customer_id, month FROM ads_monthly ORDER BY month DESC")) (out[r.customer_id] ||= []).push(r.month);
+  return out;
+}
+
+// ---------- 추천 실행 기록 (조치함) ----------
+export const ACTIONS = ["입찰가 낮춤", "입찰가 올림", "광고 끔", "기타"];
+export const CLIENT_MARKS_PER_DAY = 30;
+const DAY = 86400000;
+export const kstToday = (now = Date.now()) => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+const dayNum = (ymd) => Math.floor(Date.parse(String(ymd).slice(0, 10) + "T00:00:00Z") / DAY);
+const ymdOf = (n) => new Date(n * DAY).toISOString().slice(0, 10);
+
+// 쿠팡 항목에는 번호가 없어 '묶음|캠페인|이름' 을 열쇠로 쓴다 (화면 스크립트도 같은 식으로 만든다)
+export const coupangKey = (group, i) => `${group}|${i.campaign || ""}|${i.name || ""}`.slice(0, 300);
+const COUPANG_GROUPS = ["keywords", "products", "campaigns"];
+function periodDays(p) {
+  if (p && Number(p.days) > 0) return Number(p.days);
+  if (p && p.since && p.until) { const d = dayNum(p.until) - dayNum(p.since) + 1; if (d > 0) return d; }
+  return 14;
+}
+function periodOf(platform, report, coupang) {
+  const src = platform === "coupang" ? coupang : report;
+  if (!src) return null;
+  const p = src.period || {};
+  const days = periodDays(p);
+  const until = p.until || String(src.generatedAt || src.uploadedAt || "").slice(0, 10);
+  const since = p.since || (until ? ymdOf(dayNum(until) - days + 1) : "");
+  return { since, until, days };
+}
+export function findItem(platform, report, coupang, itemId) {
+  const id = String(itemId || "");
+  if (platform === "coupang") {
+    if (!coupang) return null;
+    for (const g of COUPANG_GROUPS) for (const i of Array.isArray(coupang[g]) ? coupang[g] : []) if (coupangKey(g, i) === id) return { ...i, level: g };
+    return null;
+  }
+  if (!report) return null;
+  for (const list of [report.items, report.shoppingProducts, report.campaigns]) {
+    for (const i of Array.isArray(list) ? list : []) if (i && String(i.id ?? "") === id && id) return i;
+  }
+  return null;
+}
+const per = (v, d) => Math.round((Number(v) || 0) / (d || 1));
+function statsOf(item, period) {
+  const d = period.days;
+  const sales = item.sales != null ? item.sales : item.real;
+  return { cost: Number(item.cost) || 0, clk: Number(item.clk) || 0, sales: Number(sales) || 0, profit: Number(item.profit) || 0,
+    days: d, since: period.since, until: period.until,
+    perDay: { cost: per(item.cost, d), clk: Math.round(((Number(item.clk) || 0) / d) * 10) / 10, sales: per(sales, d), profit: per(item.profit, d) } };
+}
+export async function markAction(db, client, { platform, itemId, action, memo, by }, report, coupang) {
+  const pf = platform === "coupang" ? "coupang" : "naver";
+  if (!ACTIONS.includes(action)) return { error: "조치 종류를 골라 주세요." };
+  const item = findItem(pf, report, coupang, itemId);
+  if (!item) return { error: "최신 리포트에 없는 항목입니다. 새로고침한 뒤 다시 해 주세요." };
+  const before = statsOf(item, periodOf(pf, report, coupang));
+  const r = await D.run(db, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, level, campaign, action, memo, done_at, before_json, by_who)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`, client.customer_id, pf, cap(String(itemId), 300), cap(String(item.name || ""), 200), cap(String(item.level || ""), 20),
+    cap(String(item.campaign || ""), 200), action, cap(String(memo || "").trim(), 300), new Date().toISOString(), JSON.stringify(before), by === "operator" ? "operator" : "client");
+  return { ok: true, id: r.meta && r.meta.last_row_id };
+}
+export const listActions = (db, id) => D.all(db, "SELECT * FROM ads_actions WHERE customer_id=? ORDER BY done_at DESC, id DESC LIMIT 200", String(id));
+export const countClientMarksToday = async (db, id) =>
+  (await D.first(db, "SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id=? AND by_who='client' AND done_at > ?", String(id), new Date(Date.now() - DAY).toISOString())).n;
+// 운영사는 언제든, 고객은 자기가 24시간 안에 표시한 것만 지운다
+export async function deleteAction(db, customerId, aid, { operator = false } = {}) {
+  const a = await D.first(db, "SELECT * FROM ads_actions WHERE id=? AND customer_id=?", Number(aid) || 0, String(customerId));
+  if (!a) return { error: "없는 기록입니다." };
+  if (!operator && (a.by_who !== "client" || Date.now() - Date.parse(a.done_at) > DAY)) return { error: "표시한 지 24시간이 지난 기록은 담당자에게 지워 달라고 해 주세요." };
+  await D.run(db, "DELETE FROM ads_actions WHERE id=?", a.id);
+  return { ok: true };
+}
+export const canClientDelete = (a, now = Date.now()) => a.by_who === "client" && now - Date.parse(a.done_at) <= DAY;
+
+// 효과: 조치한 날 이후의 기간만으로 된 리포트(최신 리포트의 시작일 ≥ 조치한 날)가 생겨야 잰다.
+// 그 리포트에 항목이 없으면(꺼서 사라짐) 광고비 · 이익을 0 으로 본다.
+export function actionEffect(a, report, coupang, today = kstToday()) {
+  let before = {};
+  try { before = JSON.parse(a.before_json || "{}") || {}; } catch {}
+  const b = before.perDay || { cost: 0, profit: 0 };
+  const done = String(a.done_at).slice(0, 10);
+  const p = periodOf(a.platform, report, coupang);
+  const win = Number(before.days) || 14;
+  const out = { before: b, after: null, measuring: true, daysLeft: 0, saved: 0, profitChange: 0, daysSince: Math.max(0, dayNum(today) - dayNum(done)) };
+  if (!p || !p.since || p.since < done) {
+    // 조치한 날부터 한 기간(보통 14일)이 다 찬 리포트가 와야 한다
+    out.daysLeft = Math.max(1, dayNum(done) + win - dayNum(today));
+    return out;
+  }
+  const item = findItem(a.platform, report, coupang, a.item_id);
+  const after = item ? statsOf(item, p).perDay : { cost: 0, clk: 0, sales: 0, profit: 0 };
+  out.measuring = false;
+  out.after = after;
+  out.saved = Math.round((b.cost - after.cost) * out.daysSince);
+  out.profitChange = Math.round((after.profit - b.profit) * out.daysSince);
+  out.gone = !item;
+  return out;
+}
+export function actionsWithEffect(actions, report, coupang, today) {
+  return actions.map((a) => {
+    let before = {};
+    try { before = JSON.parse(a.before_json || "{}") || {}; } catch {}
+    return { id: a.id, platform: a.platform, itemName: a.item_name, campaign: a.campaign, level: a.level, action: a.action, memo: a.memo,
+      doneAt: a.done_at, by: a.by_who, beforeTotals: { cost: before.cost, profit: before.profit, days: before.days }, effect: actionEffect(a, report, coupang, today) };
+  });
+}
+export const totalSaved = (list) => list.reduce((s, a) => s + (a.effect && !a.effect.measuring && a.effect.saved > 0 ? a.effect.saved : 0), 0);
