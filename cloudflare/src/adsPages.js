@@ -564,8 +564,9 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const wins = await A.costWindows(db).catch(() => new Map());
   const exps = new Map();
   for (const c of clients) { const e = await A.getExperiment(db, c.customer_id).catch(() => null); if (e) exps.set(c.customer_id, e); }
-  const risk = new Map(clients.map((c) => [c.customer_id, A.risksOf(c, wins.get(c.customer_id))]));
-  const RCLS = { stale: "badge-no", loss: "badge-no", alerts: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
+  const undos = await A.undoSuggestions(db).catch(() => new Map());
+  const risk = new Map(clients.map((c) => [c.customer_id, A.risksOf(c, wins.get(c.customer_id), Date.now(), undefined, undos.get(c.customer_id) || 0)]));
+  const RCLS = { stale: "badge-no", loss: "badge-no", alerts: "badge-no", undo: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
   const riskBadges = (c) => risk.get(c.customer_id).map((r) => `<span class="badge ${RCLS[r.key] || "badge-muted"}"${r.why ? ` title="${esc(r.why.join(" · "))}"` : ""}>${esc(r.label)}</span>`).join(" ");
   const managers = [...new Set(clients.map((c) => c.manager).filter(Boolean))].sort();
   const sum = (k) => on.reduce((a, c) => a + (Number(c[k]) || 0), 0);
@@ -683,10 +684,10 @@ export async function superAds(ctx, { issued = "" } = {}) {
         ${managers.length ? `<label class="ads-small">담당자 <select data-ads-manager><option value="">전체</option>${managers.map((m) => `<option>${esc(m)}</option>`).join("")}</select></label>` : ""}
       </div></div>
       ${today.length ? `<div class="ads-today"><b>오늘 챙길 고객</b><ol>${today.map((c) => `<li><a href="#c-${esc(c.customer_id)}">${esc(c.name)}</a> ${riskBadges(c)}</li>`).join("")}</ol></div>`
-        : `<p class="panel-hint">지금 챙길 고객이 없습니다. 손해 · 이상 신호 · 이탈 위험 · 오래된 리포트가 생기면 여기 먼저 뜹니다.</p>`}
+        : `<p class="panel-hint">지금 챙길 고객이 없습니다. 손해 · 이상 신호 · 되돌리기 권함 · 이탈 위험 · 오래된 리포트가 생기면 여기 먼저 뜹니다.</p>`}
       <div class="table-scroll"><table class="ads-table ads-board"><thead><tr><th>고객</th><th>담당자</th><th class="ads-l">표시</th><th>28일 광고비</th><th>네이버 이익</th><th>쿠팡 이익</th><th>마지막 리포트</th><th>대시보드 조회</th></tr></thead>
       <tbody data-ads-board>${clients.slice().sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id))).map(tr).join("")}</tbody></table></div>
-      <p class="panel-hint ads-small">이탈 위험: 30일 넘게 대시보드를 안 봄 · 최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음 · 발송 켜짐인데 받을 메일 없음. 리포트 오래됨: 발송 켜짐인데 2일 넘게 새 리포트가 없음.</p>
+      <p class="panel-hint ads-small">이탈 위험: 30일 넘게 대시보드를 안 봄 · 최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음 · 발송 켜짐인데 받을 메일 없음. 리포트 오래됨: 발송 켜짐인데 2일 넘게 새 리포트가 없음. 되돌리기 권함: 네이버에 적용한 조치 뒤 하루 이익이 눈에 띄게 줄었음 (고객 대시보드의 조치 기록에서 되돌리기).</p>
     </section>`;
   })() : "";
 

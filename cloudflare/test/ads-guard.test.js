@@ -86,3 +86,20 @@ test("조치 뒤 이익이 줄면 '역효과 — 되돌리기 권함', 효과를
   assert.equal(ok.effect.worse, false);     // 하루 100원 줄어든 정도는 역효과로 보지 않음
   assert.equal(ok.suggestUndo, false);
 });
+
+test("운영사 현황판: 역효과 난 적용이 있는 고객에 '되돌리기 권함' 표시", async () => {
+  const day = 86400000, done = new Date(Date.now() - 40 * day).toISOString();
+  await A.syncClients(env.DB, [{ id: "5001", name: "x" }, { id: "5002", name: "y" }]);
+  await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, by_who, op, applied, apply_json)
+    VALUES ('5002','naver','nkw-z','Z','입찰가 낮춤',?,?,'operator','bid_down',1,?)`, done,
+    JSON.stringify({ cost: 28000, profit: 56000, days: 28, perDay: { cost: 1000, profit: 2000 } }), JSON.stringify({ field: "bidAmt", beforeValue: 1000, afterValue: 800 }));
+  const rep2 = { generatedAt: new Date().toISOString(), totals: {}, period: { since: new Date(Date.now() - 10 * day).toISOString().slice(0, 10),
+    until: new Date().toISOString().slice(0, 10), days: 10 }, items: [{ id: "nkw-z", name: "Z", cost: 6000, clk: 10, sales: 0, profit: -5000 }] };
+  await A.saveReport(env.DB, "5002", rep2, JSON.stringify(rep2));
+  const m = await A.undoSuggestions(env.DB);
+  assert.equal(m.get("5002"), 1);
+  assert.equal(m.has("5001"), false);
+  const risks = A.risksOf({ enabled: 1 }, null, Date.now(), undefined, m.get("5002"));
+  assert.equal(risks[0].key, "undo");
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});

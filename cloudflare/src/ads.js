@@ -547,9 +547,10 @@ export async function costWindows(db, today = kstToday()) {
   return out;
 }
 // 고객 한 곳의 위험 표시. 무거운 순서대로.
-export function risksOf(c, win, now = Date.now(), today = kstToday(now)) {
+export function risksOf(c, win, now = Date.now(), today = kstToday(now), undo = 0) {
   const out = [];
   const since = (iso) => (iso ? (now - Date.parse(iso)) / DAY : Infinity);
+  if (undo > 0) out.push({ key: "undo", label: `되돌리기 권함 ${undo}`, w: 4, why: ["네이버에 적용한 조치 뒤 하루 이익이 눈에 띄게 줄었음"] });
   if (c.enabled && c.last_at && since(c.last_at) > 2) out.push({ key: "stale", label: "리포트 오래됨", w: 5 });
   if (c.last_at && c.last_mode !== "efficiency" && Number(c.last_profit) < 0) out.push({ key: "loss", label: "손해 중", w: 4 });
   if (Number(c.last_alerts) > 0) out.push({ key: "alerts", label: `이상 신호 ${Number(c.last_alerts)}`, w: 4 });
@@ -563,6 +564,21 @@ export function risksOf(c, win, now = Date.now(), today = kstToday(now)) {
   return out;
 }
 export const riskScore = (risks) => risks.reduce((a, r) => a + r.w, 0);
+// 고객별 '역효과 — 되돌리기 권함' 개수. 되돌릴 수 있는 적용 기록이 있는 고객만 리포트를 읽는다.
+export async function undoSuggestions(db, now = Date.now()) {
+  const rows = await D.all(db, `SELECT * FROM ads_actions WHERE applied=1 AND undone_at='' AND op != 'negative' AND done_at > ?`,
+    new Date(now - UNDO_DAYS * DAY).toISOString());
+  const by = new Map();
+  for (const r of rows) by.set(r.customer_id, [...(by.get(r.customer_id) || []), r]);
+  const out = new Map();
+  for (const [cid, list] of by) {
+    const report = await getReport(db, cid).catch(() => null);
+    if (!report) continue;
+    const n = actionsWithEffect(list, report, null).filter((a) => a.suggestUndo).length;
+    if (n) out.set(cid, n);
+  }
+  return out;
+}
 
 // ---------- 하루 횟수 제한 ----------
 // 같은 열쇠로 오늘 몇 번 했는지 세고, 넘으면 false. 이틀 지난 줄은 쓸 때 지운다.
