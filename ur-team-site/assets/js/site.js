@@ -848,6 +848,9 @@
     document.readyState === "complete" ? go() : addEventListener("load", go, { once: true });
   })();
 
+  // 특수 소재 페이지 등: data-prefill 단추를 누르면 견적 문의서의 '만들 물건' 칸을 미리 채운다
+  d.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("[data-prefill]"); if (!a) return;
+    try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = a.dataset.prefill; sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (er) {} });
   function sessionStorageGet(k) { try { return sessionStorage.getItem("ut_" + k); } catch { return null; } }
   function sessionStorageSet(k, v) { try { sessionStorage.setItem("ut_" + k, v); } catch { /* 저장 못 해도 접수는 된다 */ } }
 })();
