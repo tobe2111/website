@@ -16,7 +16,7 @@ import { cap, EMAIL_RE } from "./util.js";
 import * as D from "./db.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
-import { naverAdsReady, getObject, putObject, addRestrictedKeyword, createKeyword, createAdLike, levelOf, sealCreds, openCreds } from "./naverAds.js";
+import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, createKeyword, createAdLike, levelOf, sealCreds, openCreds } from "./naverAds.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
 export const SYNC_HASH_KEY = "ads_sync_token_hash";
@@ -263,7 +263,10 @@ export async function handleApi({ env, db, url, request }) {
       const k = await openCreds(env, c.naver_creds, c.customer_id);
       if (k) out.push({ customerId: c.customer_id, name: c.name, apiKey: k.apiKey, secret: k.secret });
     }
-    return jres({ accounts: out }, 200);
+    // 운영사 콘솔 '설정 · 보안 → 열쇠 칸'에 넣은 대행사 키도 함께 — 네이버 키를 GitHub 에 또 넣지 않아도 되게
+    const agency = naverAdsReady(env) && /^\d{3,20}$/.test(String(env.NAVER_ADS_CUSTOMER_ID || "").trim())
+      ? { customerId: String(env.NAVER_ADS_CUSTOMER_ID).trim(), apiKey: String(env.NAVER_ADS_API_KEY).trim(), secret: String(env.NAVER_ADS_SECRET).trim() } : null;
+    return jres({ accounts: out, ...(agency ? { agency } : {}) }, 200);
   }
   if (path === "/ads/api/actions") {
     if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
@@ -1159,6 +1162,55 @@ export function cleanTuning(b) {
   return { value: { upRatio: Math.round(up * 100) / 100, downRatio: Math.round(down * 100) / 100, step: Math.round(step * 100) / 100, basis, at: new Date().toISOString() } };
 }
 // 비상 정지: 모든 고객의 자동 운영을 한 번에 멈추거나 다시 켠다 (고객별 스위치는 그대로 둠)
+// ---------- 연결 점검 (콘솔 단추 하나로) ----------
+// GitHub 에서 'check' 를 돌리지 않아도, 운영사 콘솔에서 바로 네이버 키 · 고객별 키 · 연동 키 · 자동 실행을 확인한다.
+// 아무것도 바꾸지 않는다(읽기만). 결과는 설정에 남겨 콘솔에 보여 준다. 키 값은 어디에도 적지 않는다.
+export const CONNCHECK_KEY = "ads_conncheck";
+const CONNCHECK_MAX_CLIENTS = 8;
+export async function connectionCheck(env, db, opts = {}) {
+  const f = opts.fetchImpl || fetch;
+  const rows = [];
+  const add = (s, label, msg) => rows.push({ s, label, msg });
+  const hint = (st) => (st === 401 || st === 403 ? "키가 틀렸거나, 고객번호가 그 키를 받은 광고 계정이 아닙니다. 세 값을 공백 없이 다시 넣어 주세요."
+    : st === 0 ? "네이버 서버에 연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요." : st === 429 ? "네이버 요청이 몰렸습니다. 1분 뒤 다시 눌러 주세요." : `네이버가 거절했습니다 (${st}).`);
+  const hasToken = !!(await D.getSetting(db, SYNC_HASH_KEY));
+  add(hasToken ? "ok" : "fail", "연동 키", hasToken ? "발급됨" : "아래 '연동 키 발급'을 눌러 GitHub 의 DASHBOARD_TOKEN 에 넣어 주세요");
+  const last = await D.getSetting(db, SYNC_LAST_KEY);
+  const age = last ? (Date.now() - Date.parse(last)) / DAY : Infinity;
+  add(age <= 2 ? "ok" : "warn", "매일 자동 실행", last ? (age <= 2 ? "잘 다녀가고 있음" : `마지막 실행이 ${Math.floor(age)}일 전 — GitHub Actions 가 멈췄는지 확인`)
+    : "아직 한 번도 안 다녀감 — GitHub 에 DASHBOARD_URL · DASHBOARD_TOKEN 을 넣었는지 확인");
+  const clients = (await D.all(db, "SELECT customer_id, name, naver_creds FROM ads_clients WHERE enabled=1 ORDER BY customer_id"));
+  const agencyId = String(env.NAVER_ADS_CUSTOMER_ID || "").trim();
+  if (naverAdsReady(env) && agencyId) {
+    const r = await naverCall(env, agencyId, "GET", "/customer-links", { query: "type=MYCLIENTS", fetchImpl: f });
+    if (r.ok) add("ok", "대행사 네이버 키", `됩니다 — 관리 중인 광고주 ${Array.isArray(r.data) ? r.data.length : 0}곳`);
+    else add("fail", "대행사 네이버 키", hint(r.status));
+  } else if (naverAdsReady(env)) add("warn", "대행사 네이버 키", "키는 있는데 고객번호(CUSTOMER_ID)가 비어 있습니다 — 열쇠 칸에 함께 넣어 주세요");
+  else if (!clients.some((c) => c.naver_creds)) add("fail", "네이버 키", "아직 없습니다 — 설정 · 보안 → 열쇠 칸(대행사 키) 또는 고객 설정의 '네이버 API 키' 칸에 넣어 주세요");
+  else add("ok", "대행사 네이버 키", "없음 — 고객별 키만 씁니다 (괜찮습니다)");
+  if (!clients.length) add("warn", "발송 켜진 고객", "아직 없습니다 — 고객 설정에서 '리포트 · 메일 발송'을 켜 주세요");
+  for (const c of clients.slice(0, CONNCHECK_MAX_CLIENTS)) {
+    const creds = c.naver_creds ? await openCreds(env, c.naver_creds, c.customer_id) : null;
+    const label = `${c.name || c.customer_id} 광고 계정`;
+    if (c.naver_creds && !creds) { add("fail", label, "저장한 키를 열지 못했습니다 — 잠금 열쇠가 바뀌었으면 키를 다시 넣어 주세요"); continue; }
+    if (!creds && !naverAdsReady(env)) { add("fail", label, "이 계정의 네이버 키가 없습니다"); continue; }
+    const r = await naverCall(env, c.customer_id, "GET", "/ncc/campaigns", { fetchImpl: f, creds: creds || undefined });
+    if (r.ok) {
+      const n = Array.isArray(r.data) ? r.data.filter((x) => x && String(x.status || "").toUpperCase() !== "DELETED").length : 0;
+      add(n ? "ok" : "warn", label, n ? `캠페인 ${n}개를 읽음${creds ? " (이 계정 전용 키)" : ""}` : "캠페인이 없습니다 — 광고가 꺼져 있나요?");
+    } else add("fail", label, hint(r.status));
+  }
+  if (clients.length > CONNCHECK_MAX_CLIENTS) add("ok", "나머지 고객", `${clients.length - CONNCHECK_MAX_CLIENTS}곳은 점검 생략 (같은 방식)`);
+  const result = { at: new Date().toISOString(), rows };
+  await D.setSetting(db, CONNCHECK_KEY, JSON.stringify(result));
+  return result;
+}
+export async function superAdsConnectionCheck(ctx) {
+  const r = await connectionCheck(ctx.env, ctx.db);
+  const fails = r.rows.filter((x) => x.s === "fail").length;
+  return back(`${HERE}#sync`, fails ? `연결 점검: 고칠 것 ${fails}개 — 아래 표의 ❌ 줄을 확인해 주세요.` : "연결 점검: 모두 준비됐습니다.", !!fails);
+}
+
 export async function superAdsAutopilotPause(ctx) {
   const pause = ctx.form.get("pause") === "1";
   await D.setSetting(ctx.db, AUTOPILOT_PAUSE_KEY, pause ? "1" : "0");

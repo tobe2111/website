@@ -391,3 +391,33 @@ test("준비 상태: 고객마다 어디서 막혔는지", () => {
   assert.equal(A.readinessOf({ margin: 25 }, true).steps.find((s) => s.key === "key").ok, true);   // 대행사 키로도 됨
   assert.equal(A.readinessOf({ last_at: "x", last_mode: "efficiency" }).steps.find((s) => s.key === "track").ok, false);
 });
+
+test("연결 점검: 대행사 키 · 고객별 계정 · 연동 키 · 자동 실행을 읽기만 하고 결과를 남김 (키 값은 안 적음)", async () => {
+  await A.syncClients(env.DB, [{ id: "5020", name: "점검고객" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1 WHERE customer_id='5020'");
+  const calls = [];
+  const ok = async (u, init) => {
+    calls.push({ path: new URL(String(u)).pathname, m: init.method });
+    const p = new URL(String(u)).pathname;
+    const data = p === "/customer-links" ? [{ clientCustomerId: "5020" }, { clientCustomerId: "5021" }] : [{ nccCampaignId: "cmp-1", status: "ELIGIBLE" }];
+    return { ok: true, status: 200, json: async () => data };
+  };
+  const e = { ...envKeys, NAVER_ADS_API_KEY: "agency-key-abc123", NAVER_ADS_SECRET: "agency-secret-xyz789", NAVER_ADS_CUSTOMER_ID: "999" };
+  const r = await A.connectionCheck(e, env.DB, { fetchImpl: ok });
+  const by = Object.fromEntries(r.rows.map((x) => [x.label, x]));
+  assert.equal(by["대행사 네이버 키"].s, "ok");
+  assert.match(by["대행사 네이버 키"].msg, /2곳/);
+  assert.equal(by["점검고객 광고 계정"].s, "ok");
+  assert.ok(calls.every((c) => c.m === "GET"));                                  // 읽기만
+  assert.ok(!/agency-(key|secret)/.test(JSON.stringify(r)));                       // 결과에 키 값 없음
+  assert.ok(JSON.parse(await D.getSetting(env.DB, A.CONNCHECK_KEY)).rows.length);     // 콘솔에 보여 줄 결과 저장
+  // 키가 틀리면 고칠 방법과 함께 ❌
+  const denied = async () => ({ ok: false, status: 401, json: async () => ({}) });
+  const r2 = await A.connectionCheck(e, env.DB, { fetchImpl: denied });
+  const agency = r2.rows.find((x) => x.label === "대행사 네이버 키");
+  assert.equal(agency.s, "fail");
+  assert.match(agency.msg, /키가 틀렸거나/);
+  // 키가 아예 없으면
+  const r3 = await A.connectionCheck({ ...env }, env.DB, { fetchImpl: ok });
+  assert.ok(r3.rows.some((x) => x.s === "fail" && /키/.test(x.label)));
+});
