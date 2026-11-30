@@ -280,7 +280,16 @@
         { extra: function (r) { return "클릭 " + cnt(r.clk) + "회" + (r.conv ? " · 전환 " + cnt(r.conv) + "건" : ""); } });
       window.AdsChart.donut(document.getElementById("nv-c2"), donutData(R.byVerdict));
     });
-    return head + effNote + track + insights + kpis + proof + store + comment + expLine + btLine + charts + breakdown + budget + campTable + actions + shopping + lowQ + neg + posKw + adTests + adCopy + sug +
+    // 이번 주 추천 한 번에 — 증액 · 감액 입찰가만 (끄기 · 등록 · 예산은 하나씩)
+    var weekPlan = APPLY ? arr(R.items).filter(function (i) {
+      return /^(nkw|grp)-/.test(String(i.id || "")) && i.experiment !== "control" && (i.verdict === "증액" || i.verdict === "감액");
+    }) : [];
+    var weekly = weekPlan.length ? panel('<div class="ads-row"><h2 class="ads-h3">이번 주 입찰가 최적화</h2>' +
+      '<button type="button" class="btn btn-primary btn-sm" data-apply-week="' + weekPlan.length + '">추천 ' + cnt(weekPlan.length) + "개 한 번에 적용</button></div>" +
+      '<p class="ads-muted ads-small">올릴 키워드 ' + cnt(weekPlan.filter(function (i) { return i.verdict === "증액"; }).length) + "개 · 낮출 키워드 " +
+      cnt(weekPlan.filter(function (i) { return i.verdict === "감액"; }).length) + "개. 한 번에 ±30% 안에서만, 같은 항목은 7일에 한 번, 네이버의 지금 값을 확인한 뒤 바꿉니다. " +
+      "광고비 큰 순서로 한 번에 15개까지 — 남으면 다시 누르면 이어서 합니다. 끄기 · 키워드 등록 · 예산은 아래에서 하나씩 확인해 주세요.</p>") : "";
+    return head + effNote + track + weekly + insights + kpis + proof + store + comment + expLine + btLine + charts + breakdown + budget + campTable + actions + shopping + lowQ + neg + posKw + adTests + adCopy + sug +
       '<p class="ads-muted ads-small ads-center">광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.' + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
   }
 
@@ -512,6 +521,20 @@
           if (j && j.ok) location.reload(); else { ab.disabled = false; showErr(j); }
         });
       }, function () { ab.disabled = false; window.alert("연결이 끊겼습니다. 다시 해 주세요."); });
+      return;
+    }
+    var wk = e.target.closest && e.target.closest("[data-apply-week]");
+    if (wk) {
+      if (!window.confirm("이번 주 입찰가 추천을 네이버 광고에 바로 반영합니다.\n\n· 한 번에 ±30% 안에서만\n· 광고비 큰 순서로 최대 15개\n· 결과가 나쁘면 조치 기록에서 되돌릴 수 있습니다\n\n계속할까요?")) return;
+      wk.disabled = true;
+      wk.textContent = "적용하는 중…";
+      post(APPLY + "-week", {}).then(function (j) {
+        if (!j || !j.ok) { wk.disabled = false; wk.textContent = "다시 시도"; return showErr(j); }
+        var m = "적용 " + j.applied.length + "개" + (j.skipped.length ? " · 건너뜀 " + j.skipped.length + "개" : "") + (j.remaining ? " · 남은 " + j.remaining + "개 (다시 누르면 이어서)" : "");
+        if (j.skipped.length) m += "\n\n건너뛴 것:\n" + j.skipped.slice(0, 10).map(function (x) { return "· " + x.name + " — " + x.reason; }).join("\n");
+        window.alert(m);
+        location.reload();
+      }, function () { wk.disabled = false; wk.textContent = "다시 시도"; window.alert("연결이 끊겼습니다. 다시 해 주세요."); });
       return;
     }
     var ud = e.target.closest && e.target.closest("[data-undo]");

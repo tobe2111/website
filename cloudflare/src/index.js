@@ -141,6 +141,7 @@ export const GLOBAL = [
   // 승인형 적용 — 운영사가 '전 → 후' 를 확인한 한 건만 네이버 광고에 반영 · 30일 안 되돌리기 (naverAds.js)
   ["POST", "/super/ads/client/:id/apply", adsPages.adsApply, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/apply/:aid/undo", adsPages.adsUndo, "SUPERADMIN"],
+  ["POST", "/super/ads/client/:id/apply-week", adsPages.adsApplyWeek, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/tuning/reset", ads.superAdsTuningReset, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/margins", ads.superAdsMargins, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/experiment/reset", ads.superAdsExperimentReset, "SUPERADMIN"],
