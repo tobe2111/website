@@ -512,8 +512,13 @@ export function actionEffect(a, report, coupang, today = kstToday()) {
   out.saved = Math.round((b.cost - after.cost) * days);
   out.profitChange = Math.round((after.profit - b.profit) * days);
   out.gone = !item;
+  // 역효과: 조치 뒤 하루 이익이 눈에 띄게 줄었음 (하루 1,000원 또는 조치 전 이익의 10% 넘게) — 되돌리기를 권함
+  const drop = (Number(b.profit) || 0) - (Number(after.profit) || 0);
+  out.worse = drop > Math.max(1000, Math.abs(Number(b.profit) || 0) * 0.1);
   return out;
 }
+// 되돌리기 기한: 효과는 조치 뒤 한 기간(보통 28일)이 다 찬 리포트가 와야 재므로, 결과를 보고 되돌릴 시간을 남긴다
+export const UNDO_DAYS = 60;
 export function actionsWithEffect(actions, report, coupang, today) {
   return actions.map((a) => {
     let before = {};
@@ -523,8 +528,8 @@ export function actionsWithEffect(actions, report, coupang, today) {
     return { id: a.id, platform: a.platform, itemName: a.item_name, campaign: a.campaign, level: a.level, action: a.action, memo: a.memo,
       doneAt: a.done_at, by: a.by_who, beforeTotals: { cost: before.cost, profit: before.profit, days: before.days }, effect: actionEffect(a, report, coupang, today),
       applied: !!a.applied, undoneAt: a.undone_at || "", change: a.applied ? { before: ap.beforeValue, after: ap.afterValue, field: ap.field } : null,
-      canUndo: !!a.applied && !a.undone_at && a.op !== "negative" && Date.now() - Date.parse(a.done_at) <= 30 * DAY };
-  });
+      canUndo: !!a.applied && !a.undone_at && a.op !== "negative" && Date.now() - Date.parse(a.done_at) <= UNDO_DAYS * DAY };
+  }).map((x) => ({ ...x, suggestUndo: x.canUndo && !!x.effect && !x.effect.measuring && !!x.effect.worse }));
 }
 export const totalSaved = (list) => list.reduce((s, a) => s + (!a.undone_at && a.effect && !a.effect.measuring && a.effect.saved > 0 ? a.effect.saved : 0), 0);
 
@@ -621,7 +626,7 @@ export async function superAdsAlimtalk(ctx) {
 // ---------- 승인형 적용 (운영사가 확인한 한 건만 네이버에 반영) ----------
 // 지킬 것: 한 번에 ±30% 를 넘지 않는다 · 입찰가 70원 이상 · 10원 단위 · 고객별 최고 입찰가(max_bid) ·
 // 최신 리포트에 있는 항목만 · 같은 항목은 7일에 한 번 · 바꾸기 전에 네이버의 '지금 값' 을 다시 읽어 그 값에서 계산.
-// 모두 ads_actions 에 남기고(applied=1, 이전 값 · 네이버 응답), 30일 안에는 되돌린다.
+// 모두 ads_actions 에 남기고(applied=1, 이전 값 · 네이버 응답), 60일(UNDO_DAYS) 안에는 되돌린다 — 효과를 재는 데 한 기간(28일)이 걸려 결과를 보고 되돌릴 시간을 둠.
 export const BID_FLOOR = 70;
 export const MAX_CHANGE = 0.3;
 export const APPLY_OPS = { bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", off: "광고 끔", negative: "제외 키워드 등록",
@@ -795,7 +800,7 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   const a = await D.first(db, "SELECT * FROM ads_actions WHERE id=? AND customer_id=?", Number(aid) || 0, client.customer_id);
   if (!a || !a.applied) return { error: "되돌릴 적용 기록이 없습니다." };
   if (a.undone_at) return { error: "이미 되돌렸습니다." };
-  if (Date.now() - Date.parse(a.done_at) > 30 * DAY) return { error: "적용한 지 30일이 지나 되돌릴 수 없습니다. 네이버 광고시스템에서 직접 바꿔 주세요." };
+  if (Date.now() - Date.parse(a.done_at) > UNDO_DAYS * DAY) return { error: `적용한 지 ${UNDO_DAYS}일이 지나 되돌릴 수 없습니다. 네이버 광고시스템에서 직접 바꿔 주세요.` };
   let ap = {};
   try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
   if (a.op === "negative") return { error: "제외 키워드는 네이버 광고시스템에서 직접 지워 주세요.", manual: [a.item_name] };
