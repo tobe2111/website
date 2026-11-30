@@ -323,8 +323,8 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
     <p class="muted">장부 전체를 파일 하나로 받아 두고, 다른 기기에서 불러올 수 있습니다.</p>
     <div class="row"><button class="btn" type="button" id="bk">백업 파일 받기</button><label class="btn" style="display:inline-flex;align-items:center">백업 파일 불러오기<input type="file" id="rs" accept=".json" hidden></label></div>
   </div>
-  <div class="card" id="passCard" hidden><h2>3D 도구 무제한 (사장님)</h2>
-    <p class="muted">사장님 계정으로 로그인한 기기는 유어팀 3D 도구(뷰어 · 변환기 · 계산기 · 키링 · 리소페인 등)를 횟수 제한 없이 씁니다. 1년 동안 유지되고, www 주소에서도 됩니다. 휴대폰 · 다른 컴퓨터는 그 기기에서 한 번 로그인하면 켜집니다. 비밀번호를 바꾸면 모든 기기에서 풀립니다.</p>
+  <div class="card" id="passCard" hidden><h2>3D 도구 무제한</h2>
+    <p class="muted">관리자 계정(사장님 · 김성균 등)으로 로그인한 기기는 유어팀 3D 도구(뷰어 · 변환기 · 계산기 · 키링 · 리소페인 등)를 횟수 제한 없이 씁니다. 1년 동안 유지되고, www 주소에서도 됩니다. 휴대폰 · 다른 컴퓨터는 그 기기에서 한 번 로그인하면 켜집니다. 사장님 비밀번호를 바꾸거나 그 계정을 지우면 풀립니다.</p>
     <div class="row"><b id="passState">확인 중…</b><button class="btn pri" type="button" id="passOn">이 기기 무제한 켜기</button><button class="btn" type="button" id="passOff">이 기기에서 끄기</button></div>
   </div>
   <div class="card" id="pwCard"><h2>비밀번호 바꾸기</h2>
@@ -357,7 +357,7 @@ async function setPass(on) { const r = await fetch("/api/admin/tool-pass", { met
 function applyPerms() {
   $$("[data-tab]").forEach((b) => { const k = b.dataset.tab; b.hidden = k === "vault" ? !ME.owner : k === "set" ? false : !can(TABP[k]); });
   $$(".navg").forEach((g) => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains("navg")) { if (!n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; });
-  $("#jlcCard").hidden = !ME.owner; $("#passCard").hidden = !ME.owner; drawPass(); $("#bkCard").hidden = !LEDGER; $("#idDone").textContent = LEDGER ? "완료 처리 · 장부에 매출 기록" : "완료 처리";
+  $("#jlcCard").hidden = !ME.owner; $("#passCard").hidden = false; drawPass(); $("#bkCard").hidden = !LEDGER; $("#idDone").textContent = LEDGER ? "완료 처리 · 장부에 매출 기록" : "완료 처리";
 }
 
 // ── 저장: 서버(KV)가 연결돼 있으면 서버에, 아니면 이 브라우저에 ─────────
