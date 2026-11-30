@@ -1067,7 +1067,7 @@ test("광고 계정 전용 네이버 키: 콘솔에서 저장(잠금) → 화면
     naver_api_key: "acct-key-abcdef", naver_secret: "acct-secret-123456" });
   assert.equal(save.status, 303);
   const row = await D.first(env.DB, "SELECT naver_creds FROM ads_clients WHERE customer_id='8801'");
-  assert.ok(row.naver_creds.startsWith("v1.") && !row.naver_creds.includes("acct-key"));
+  assert.ok(row.naver_creds.startsWith("v2.") && !row.naver_creds.includes("acct-key"));
   const page = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
   assert.ok(!page.includes("acct-key-abcdef") && !page.includes("acct-secret-123456"));
   assert.match(page, /저장됨/);
@@ -1078,4 +1078,40 @@ test("광고 계정 전용 네이버 키: 콘솔에서 저장(잠금) → 화면
   const bad = await postForm("/super/ads/client/8801", superJar, { name: "키저장", enabled: "1", margin: "25", naver_api_key: "only-one-key" });
   assert.equal(bad.status, 303);
   assert.equal((await D.first(env.DB, "SELECT naver_creds FROM ads_clients WHERE customer_id='8801'")).naver_creds, row.naver_creds);
+});
+
+test("고객이 자기 링크로 설정: 마진 · 목표 · 자동 운영 동의 · 네이버 키(저장 전 네이버에 확인)", async () => {
+  await api("POST", "/ads/api/clients/sync", { clients: [{ id: "8802", name: "직접설정" }] });
+  const c = await A.getClient(env.DB, "8802");
+  const url = `/ads/r/${c.token}/setup`;
+  const page = await f(url);
+  assert.equal(page.status, 200);
+  const h = await page.text();
+  assert.match(h, /순마진율/);
+  const csrf = csrfIn(h);
+  const post = (body, cookie = "") => f(url, { method: "POST", headers: { origin: BASE, "content-type": "application/x-www-form-urlencoded", ...(cookie ? { cookie } : {}) },
+    body: new URLSearchParams({ _csrf: csrf || "x", ...body }) });
+  const jar = jarOf(page);
+  let r = await post({ margin: "0" }, jar);
+  assert.match(decodeURIComponent(r.headers.get("location") || ""), /1~90/);
+  r = await post({ margin: "30", goal: "growth", autopilot: "1" }, jar);
+  let row = await A.getClient(env.DB, "8802");
+  assert.equal(row.margin, 30); assert.equal(row.goal, "growth"); assert.equal(row.autopilot, 1); assert.equal(row.naver_creds, "");
+  // 네이버가 키를 거절하면 저장하지 않음
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ code: 1018, title: "auth" }) });
+    r = await post({ margin: "30", naver_api_key: "wrong-key-123", naver_secret: "wrong-secret-123" }, jar);
+    assert.match(decodeURIComponent(r.headers.get("location") || ""), /받지 않았습니다/);
+    assert.equal((await A.getClient(env.DB, "8802")).naver_creds, "");
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => [] });
+    r = await post({ margin: "30", naver_api_key: "good-key-123", naver_secret: "good-secret-123" }, jar);
+    row = await A.getClient(env.DB, "8802");
+    assert.ok(row.naver_creds.startsWith("v2."));
+  } finally { globalThis.fetch = realFetch; }
+  // 다른 사이트에서 보낸 요청은 거절
+  const evil = await f(url, { method: "POST", headers: { origin: "https://evil.example", "content-type": "application/x-www-form-urlencoded", cookie: jar },
+    body: new URLSearchParams({ _csrf: csrf || "x", margin: "80" }) });
+  assert.notEqual((await A.getClient(env.DB, "8802")).margin, 80);
+  assert.ok(evil.status >= 300);
 });
