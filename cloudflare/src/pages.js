@@ -6921,7 +6921,7 @@ export async function superConsole(ctx) {
     const overdue = a.next_action_at && a.next_action_at <= todayStr;
     return `<article class="lead-card${overdue ? " is-due" : ""}">
       <div class="lead-head">
-        <div><h3>${esc(a.assoc_name)} ${a.source === "direct" ? '<span class="badge badge-info">직접 발굴</span>' : '<span class="badge badge-muted">신청</span>'}</h3>
+        <div><h3>${esc(a.assoc_name)} ${a.source === "direct" ? '<span class="badge badge-info">직접 발굴</span>' : a.source === "ads" ? '<span class="badge badge-info">광고 진단</span>' : '<span class="badge badge-muted">신청</span>'}</h3>
           <p class="lead-contact">${esc(a.contact_name || "담당자 미상")}${a.contact_email ? ` · <a href="mailto:${esc(a.contact_email)}">${esc(a.contact_email)}</a>` : ""}${a.contact_phone ? ` · <a href="tel:${esc(a.contact_phone)}">${esc(a.contact_phone)}</a>` : ""}</p>
           <p class="lead-meta">등록 ${esc(kstDate(a.created_at))}${a.next_action_at ? ` · <b class="${overdue ? "lead-due" : ""}">다음 연락 ${esc(a.next_action_at)}</b>` : ""}</p></div>
         <span class="stage-badge stage-${st}">${esc(SALES_STAGES[st])}</span></div>
@@ -6935,7 +6935,7 @@ export async function superConsole(ctx) {
         <button class="btn btn-xs btn-ghost">기록</button></form>
       ${notes.length ? `<ul class="lead-log">${notes.slice(0, 5).map((n) => `<li><span>${esc(n.body)}</span><time>${esc(kstStamp(n.created_at, { year: false }))} · ${esc(n.actor_name)}</time></li>`).join("")}${notes.length > 5 ? `<li class="lead-more">외 ${notes.length - 5}건</li>` : ""}</ul>` : ""}
       <div class="lead-actions">
-        <form method="post" action="/super/application/${a.id}/approve" data-confirm="'${esc(a.assoc_name)}' 을(를) 승인하고 조직·관리자 계정을 발급할까요?"><button class="btn btn-xs btn-primary">승인·발급</button></form>
+        ${a.source === "ads" ? "" : `<form method="post" action="/super/application/${a.id}/approve" data-confirm="'${esc(a.assoc_name)}' 을(를) 승인하고 조직·관리자 계정을 발급할까요?"><button class="btn btn-xs btn-primary">승인·발급</button></form>`}
         <form method="post" action="/super/application/${a.id}/reject" data-confirm="반려할까요? 목록에서 사라집니다."><button class="btn btn-xs btn-ghost">반려</button></form></div>
     </article>`;
   }).join("");
@@ -7021,7 +7021,7 @@ export async function superConsole(ctx) {
   const body = `<section class="dash dash-shell"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">운영사 콘솔</h1>
       <p class="dash-sub">여기서 하는 일은 모든 고객사에 적용됩니다</p></div>
-      <div class="dash-head-actions"><a href="#new-assoc" class="btn btn-primary btn-sm" data-goto="home">＋ 새 조직</a></div></div>
+      <div class="dash-head-actions"><a href="/super/ads" class="btn btn-ghost btn-sm">광고 리포트</a><a href="#new-assoc" class="btn btn-primary btn-sm" data-goto="home">＋ 새 조직</a></div></div>
     ${flashOf(query)}
     ${loadWarnings.length ? `<div class="flash flash-err"><b>일부 정보를 불러오지 못했습니다.</b> 나머지 기능은 그대로 쓰실 수 있습니다.<br />${loadWarnings.map((w) => esc(w)).join("<br />")}</div>` : ""}
     <div class="console-grid">${sideNav}<div class="console-main">

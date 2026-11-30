@@ -69,13 +69,17 @@ export const TABLES = [
   // 월 구독 — 누가 얼마를 언제 냈는지. 날리면 다음 결제일을 몰라 결제가 통째로 멈추거나 두 번 빠진다.
   // 빌링키는 잠긴 채로 들어가고, 백업 파일 자체도 한 번 더 잠긴다.
   "subscriptions", "billing_payments",
+  // 광고 리포트 — 고객별 마진율 · 받을 메일 · 발송 여부 · 전용 링크. 날리면 운영사가 고객마다 다시 정해야 하고
+  // 이미 나간 대시보드 링크가 전부 죽는다. 리포트는 다음 날 아침 다시 만들어지지만 함께 둔다(복원 직후 빈 화면이 되지 않게).
+  "ads_clients", "ads_reports", "ads_coupang_reports", "ads_actions", "ads_monthly", "ads_history", "ads_experiments",
 ];
 
 // 일부러 백업하지 않는 표 — 몇 분이면 사라지는 값이라 복원 대상이 아니다.
 // (인증번호는 되살리면 오히려 위험하고, 웹훅 대기열은 되살리면 지난 이벤트를 다시 쏜다)
 // poll_tries: 명부 대조를 몇 번 틀렸는지. 한 시간이면 저절로 풀리는 값이라 되살릴 것이 없다
 // (되살리면 오히려 멀쩡한 분이 잠긴 채로 복원된다).
-export const BACKUP_SKIP = ["sign_otp", "ext_otp", "webhook_queue", "poll_tries"];
+// ads_limits: 광고 리포트의 하루 횟수 제한 — 하루가 지나면 의미가 없는 값이다.
+export const BACKUP_SKIP = ["sign_otp", "ext_otp", "webhook_queue", "poll_tries", "ads_limits"];
 
 async function aesKey(secret) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("backup|" + secret));

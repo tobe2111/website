@@ -993,12 +993,120 @@ CREATE TABLE IF NOT EXISTS billing_payments (
   created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_billpay_assoc ON billing_payments(association_id, id);
+
+-- ===== 네이버 광고 리포트 (광고 실마진 리포트 · ads.js) =====
+-- 매일 아침 GitHub Actions 가 네이버에서 광고주 목록을 가져와 여기에 넣고(/ads/api/clients/sync),
+-- 고객사마다 최신 리포트 하나를 덮어쓴다(/ads/api/reports/:id). 광고 설정은 바꾸지 않는다 - 추천만.
+-- customer_id 는 네이버 광고주 번호(숫자 문자열). token 은 로그인 없이 여는 고객사 전용 대시보드 주소의 열쇠.
+CREATE TABLE IF NOT EXISTS ads_clients (
+  customer_id TEXT PRIMARY KEY,
+  name        TEXT NOT NULL DEFAULT '',
+  naver_name  TEXT NOT NULL DEFAULT '',
+  login_id    TEXT NOT NULL DEFAULT '',
+  email       TEXT NOT NULL DEFAULT '',
+  margin      REAL NOT NULL DEFAULT 25,
+  organic     REAL NOT NULL DEFAULT 0,
+  min_clicks  INTEGER NOT NULL DEFAULT 30,
+  vat         INTEGER NOT NULL DEFAULT 0,
+  enabled     INTEGER NOT NULL DEFAULT 0,
+  token       TEXT NOT NULL UNIQUE,
+  memo        TEXT NOT NULL DEFAULT '',
+  added_at    TEXT NOT NULL DEFAULT '',
+  last_at     TEXT NOT NULL DEFAULT '',
+  last_cost   REAL NOT NULL DEFAULT 0,
+  last_profit REAL NOT NULL DEFAULT 0,
+  last_sales  REAL NOT NULL DEFAULT 0,
+  last_alerts INTEGER NOT NULL DEFAULT 0,
+  coupang_at     TEXT NOT NULL DEFAULT '',
+  coupang_cost   REAL NOT NULL DEFAULT 0,
+  coupang_profit REAL NOT NULL DEFAULT 0,
+  frequency      TEXT NOT NULL DEFAULT 'daily',
+  phone          TEXT NOT NULL DEFAULT '',
+  alimtalk       INTEGER NOT NULL DEFAULT 0,
+  meta_account_id    TEXT NOT NULL DEFAULT '',
+  google_customer_id TEXT NOT NULL DEFAULT '',
+  manager        TEXT NOT NULL DEFAULT '',
+  view_count     INTEGER NOT NULL DEFAULT 0,
+  last_view_at   TEXT NOT NULL DEFAULT '',
+  last_mode      TEXT NOT NULL DEFAULT '',
+  last_diag      TEXT NOT NULL DEFAULT '',
+  max_bid        INTEGER NOT NULL DEFAULT 0,
+  started_at     TEXT NOT NULL DEFAULT '',
+  tuning         TEXT NOT NULL DEFAULT '',
+  last_tracking  TEXT NOT NULL DEFAULT '',
+  conv_basis      TEXT NOT NULL DEFAULT 'purchase',
+  refund_rate     TEXT NOT NULL DEFAULT '',
+  product_margins TEXT NOT NULL DEFAULT '',
+  experiment      INTEGER NOT NULL DEFAULT 0,
+  last_backtest   TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS ads_reports (
+  customer_id TEXT PRIMARY KEY,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- 쿠팡은 광고 자동 수집 API 가 없어 운영사가 보고서 엑셀을 올린다. 계산은 운영사 브라우저에서 끝내고
+-- 결과(JSON)만 여기에 둔다 - 원본 파일은 서버로 오지 않는다. 고객당 최신 한 벌.
+CREATE TABLE IF NOT EXISTS ads_coupang_reports (
+  customer_id TEXT PRIMARY KEY,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- 추천 조치를 실제로 했다는 기록. before_json = 표시한 때의 그 항목 숫자(하루 평균 포함) - 나중 리포트와 견줘 효과를 잰다.
+CREATE TABLE IF NOT EXISTS ads_actions (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id TEXT NOT NULL,
+  platform    TEXT NOT NULL DEFAULT 'naver',
+  item_id     TEXT NOT NULL DEFAULT '',
+  item_name   TEXT NOT NULL DEFAULT '',
+  level       TEXT NOT NULL DEFAULT '',
+  campaign    TEXT NOT NULL DEFAULT '',
+  action      TEXT NOT NULL DEFAULT '',
+  memo        TEXT NOT NULL DEFAULT '',
+  done_at     TEXT NOT NULL,
+  before_json TEXT NOT NULL DEFAULT '{}',
+  by_who      TEXT NOT NULL DEFAULT 'client',
+  op          TEXT NOT NULL DEFAULT '',
+  applied     INTEGER NOT NULL DEFAULT 0,
+  apply_json  TEXT NOT NULL DEFAULT '',
+  undone_at   TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_ads_actions_c ON ads_actions(customer_id, done_at);
+-- 날짜별 광고비 · 이익 (리포트가 올 때마다 그 기간의 날짜를 덮어쓴다) - 이탈 위험(광고비 급감) 판정에 쓴다
+CREATE TABLE IF NOT EXISTS ads_history (
+  customer_id TEXT NOT NULL,
+  date        TEXT NOT NULL,
+  cost        REAL NOT NULL DEFAULT 0,
+  profit      REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (customer_id, date)
+);
+-- 하루 횟수 제한 (고객 쿠팡 올리기 · AI 질문 · 알림톡). 이틀 지난 줄은 쓸 때 지운다
+CREATE TABLE IF NOT EXISTS ads_limits (
+  k   TEXT PRIMARY KEY,
+  day TEXT NOT NULL,
+  n   INTEGER NOT NULL DEFAULT 0
+);
+-- 효과 검증 실험 - 처음 실험이 실린 리포트의 실험군 · 대조군 항목 숫자(하루 평균)를 찍어 두고, 한 기간 뒤 견준다
+CREATE TABLE IF NOT EXISTS ads_experiments (
+  customer_id   TEXT PRIMARY KEY,
+  started_at    TEXT NOT NULL,
+  snapshot_json TEXT NOT NULL DEFAULT '{}',
+  status        TEXT NOT NULL DEFAULT 'running'
+);
+-- 월말 결산 보고서 (고객 · 달마다 한 벌)
+CREATE TABLE IF NOT EXISTS ads_monthly (
+  customer_id TEXT NOT NULL,
+  month       TEXT NOT NULL,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (customer_id, month)
+);
 `;
 
 // 표가 없으면 DDL 을 적용 (idempotent). 이미 있으면 새 컬럼만 경량 마이그레이션.
 // 마이그레이션 세대 — migrateColumns 에 단계를 추가할 때마다 +1
 // 36 = 두 갈래(트렁크 33 · 모집형 35)를 합친 세대. 양쪽 DB 모두 다시 한 번 마이그레이션을 타게 한다.
-export const SCHEMA_VERSION = "57";
+export const SCHEMA_VERSION = "58";
 
 // ⚠️ 이 숫자를 올리는 걸 잊으면 **마이그레이션이 통째로 안 돈다.**
 //
@@ -1688,6 +1796,111 @@ async function migrateColumns(db) {
   created_at     TEXT NOT NULL DEFAULT (datetime('now')))`).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_sub_due ON subscriptions(status, next_charge_on)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_billpay_assoc ON billing_payments(association_id, id)").run();
+
+  // v58: 네이버 광고 리포트 — 광고주 목록과 고객사별 최신 리포트 (ads.js)
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_clients (
+  customer_id TEXT PRIMARY KEY,
+  name        TEXT NOT NULL DEFAULT '',
+  naver_name  TEXT NOT NULL DEFAULT '',
+  login_id    TEXT NOT NULL DEFAULT '',
+  email       TEXT NOT NULL DEFAULT '',
+  margin      REAL NOT NULL DEFAULT 25,
+  organic     REAL NOT NULL DEFAULT 0,
+  min_clicks  INTEGER NOT NULL DEFAULT 30,
+  vat         INTEGER NOT NULL DEFAULT 0,
+  enabled     INTEGER NOT NULL DEFAULT 0,
+  token       TEXT NOT NULL UNIQUE,
+  memo        TEXT NOT NULL DEFAULT '',
+  added_at    TEXT NOT NULL DEFAULT '',
+  last_at     TEXT NOT NULL DEFAULT '',
+  last_cost   REAL NOT NULL DEFAULT 0,
+  last_profit REAL NOT NULL DEFAULT 0,
+  last_sales  REAL NOT NULL DEFAULT 0,
+  last_alerts INTEGER NOT NULL DEFAULT 0,
+  coupang_at     TEXT NOT NULL DEFAULT '',
+  coupang_cost   REAL NOT NULL DEFAULT 0,
+  coupang_profit REAL NOT NULL DEFAULT 0,
+  frequency      TEXT NOT NULL DEFAULT 'daily',
+  phone          TEXT NOT NULL DEFAULT '',
+  alimtalk       INTEGER NOT NULL DEFAULT 0,
+  meta_account_id    TEXT NOT NULL DEFAULT '',
+  google_customer_id TEXT NOT NULL DEFAULT '',
+  manager        TEXT NOT NULL DEFAULT '',
+  view_count     INTEGER NOT NULL DEFAULT 0,
+  last_view_at   TEXT NOT NULL DEFAULT '',
+  last_mode      TEXT NOT NULL DEFAULT '',
+  last_diag      TEXT NOT NULL DEFAULT '',
+  max_bid        INTEGER NOT NULL DEFAULT 0,
+  started_at     TEXT NOT NULL DEFAULT '',
+  tuning         TEXT NOT NULL DEFAULT '',
+  last_tracking  TEXT NOT NULL DEFAULT '',
+  conv_basis      TEXT NOT NULL DEFAULT 'purchase',
+  refund_rate     TEXT NOT NULL DEFAULT '',
+  product_margins TEXT NOT NULL DEFAULT '',
+  experiment      INTEGER NOT NULL DEFAULT 0,
+  last_backtest   TEXT NOT NULL DEFAULT '')`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_reports (
+  customer_id TEXT PRIMARY KEY,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now')))`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_coupang_reports (
+  customer_id TEXT PRIMARY KEY,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now')))`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_actions (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id TEXT NOT NULL,
+  platform    TEXT NOT NULL DEFAULT 'naver',
+  item_id     TEXT NOT NULL DEFAULT '',
+  item_name   TEXT NOT NULL DEFAULT '',
+  level       TEXT NOT NULL DEFAULT '',
+  campaign    TEXT NOT NULL DEFAULT '',
+  action      TEXT NOT NULL DEFAULT '',
+  memo        TEXT NOT NULL DEFAULT '',
+  done_at     TEXT NOT NULL,
+  before_json TEXT NOT NULL DEFAULT '{}',
+  by_who      TEXT NOT NULL DEFAULT 'client',
+  op          TEXT NOT NULL DEFAULT '',
+  applied     INTEGER NOT NULL DEFAULT 0,
+  apply_json  TEXT NOT NULL DEFAULT '',
+  undone_at   TEXT NOT NULL DEFAULT '')`).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_ads_actions_c ON ads_actions(customer_id, done_at)").run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_history (
+  customer_id TEXT NOT NULL,
+  date        TEXT NOT NULL,
+  cost        REAL NOT NULL DEFAULT 0,
+  profit      REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (customer_id, date))`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_limits (
+  k   TEXT PRIMARY KEY,
+  day TEXT NOT NULL,
+  n   INTEGER NOT NULL DEFAULT 0)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_experiments (
+  customer_id   TEXT PRIMARY KEY,
+  started_at    TEXT NOT NULL,
+  snapshot_json TEXT NOT NULL DEFAULT '{}',
+  status        TEXT NOT NULL DEFAULT 'running')`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_monthly (
+  customer_id TEXT NOT NULL,
+  month       TEXT NOT NULL,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (customer_id, month))`).run();
+  // 광고 리포트 표가 먼저 만들어진 DB 에 나중에 더한 칸들 (없을 때만 더한다)
+  {
+    const have = new Set(((await db.prepare("PRAGMA table_info(ads_clients)").all()).results || []).map((c) => c.name));
+    const add = [["last_alerts", "INTEGER NOT NULL DEFAULT 0"], ["coupang_at", "TEXT NOT NULL DEFAULT ''"],
+      ["coupang_cost", "REAL NOT NULL DEFAULT 0"], ["coupang_profit", "REAL NOT NULL DEFAULT 0"], ["frequency", "TEXT NOT NULL DEFAULT 'daily'"],
+      ["phone", "TEXT NOT NULL DEFAULT ''"], ["alimtalk", "INTEGER NOT NULL DEFAULT 0"], ["meta_account_id", "TEXT NOT NULL DEFAULT ''"],
+      ["google_customer_id", "TEXT NOT NULL DEFAULT ''"], ["manager", "TEXT NOT NULL DEFAULT ''"], ["view_count", "INTEGER NOT NULL DEFAULT 0"],
+      ["last_view_at", "TEXT NOT NULL DEFAULT ''"], ["last_mode", "TEXT NOT NULL DEFAULT ''"], ["last_diag", "TEXT NOT NULL DEFAULT ''"],
+      ["max_bid", "INTEGER NOT NULL DEFAULT 0"], ["started_at", "TEXT NOT NULL DEFAULT ''"], ["tuning", "TEXT NOT NULL DEFAULT ''"], ["last_tracking", "TEXT NOT NULL DEFAULT ''"],
+      ["conv_basis", "TEXT NOT NULL DEFAULT 'purchase'"], ["refund_rate", "TEXT NOT NULL DEFAULT ''"], ["product_margins", "TEXT NOT NULL DEFAULT ''"], ["experiment", "INTEGER NOT NULL DEFAULT 0"], ["last_backtest", "TEXT NOT NULL DEFAULT ''"]];
+    for (const [col, def] of add) if (!have.has(col)) await db.prepare(`ALTER TABLE ads_clients ADD COLUMN ${col} ${def}`).run();
+    const haveA = new Set(((await db.prepare("PRAGMA table_info(ads_actions)").all()).results || []).map((c) => c.name));
+    for (const [col, def] of [["op", "TEXT NOT NULL DEFAULT ''"], ["applied", "INTEGER NOT NULL DEFAULT 0"], ["apply_json", "TEXT NOT NULL DEFAULT ''"], ["undone_at", "TEXT NOT NULL DEFAULT ''"]])
+      if (!haveA.has(col)) await db.prepare(`ALTER TABLE ads_actions ADD COLUMN ${col} ${def}`).run();
+  }
 
   await romanizeSlugs(db);
 

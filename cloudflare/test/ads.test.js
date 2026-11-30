@@ -1,0 +1,982 @@
+// 네이버 광고 리포트 — 자동 실행 연동 API · 운영사 콘솔 · 고객사 대시보드 · 브라우저 엑셀 읽기
+// 실행: node --experimental-sqlite --test cloudflare/test/*.test.js
+import { test, before } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import zlib from "node:zlib";
+import worker from "../src/index.js";
+import { makeEnv } from "./shim.js";
+import * as D from "../src/db.js";
+import * as A from "../src/ads.js";
+import { safeJson } from "../src/adsPages.js";
+import { hashPassword, sha256Hex } from "../src/crypto.js";
+import { makeZip } from "../src/zip.js";
+
+const BASE = "http://localhost";
+let env, superJar, adminJar, syncToken;
+const f = (p, init = {}) => worker.fetch(new Request(BASE + p, { redirect: "manual", ...init }), env, { waitUntil() {}, passThroughOnException() {} });
+const jarOf = (r) => (r.headers.getSetCookie?.() || []).map((c) => c.split(";")[0]).join("; ");
+const csrfIn = (h) => (/name="_csrf" value="([^"]+)"/.exec(h) || [])[1];
+async function login(email) {
+  const g = await f("/login"); const seed = jarOf(g);
+  const r = await f("/login", { method: "POST", headers: { cookie: seed, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(await g.text()), email, password: "pass1234" }) });
+  return [seed, jarOf(r)].filter(Boolean).join("; ");
+}
+async function postForm(path, jar, body) {
+  const page = await (await f("/super/ads", { headers: { cookie: jar } })).text();
+  return f(path, { method: "POST", headers: { cookie: jar, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(page) || "x", ...body }) });
+}
+const api = (method, path, body, token = syncToken) => f(path, { method,
+  headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), "content-type": "application/json" },
+  body: body == null ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+
+before(async () => {
+  env = makeEnv();
+  const pw = await hashPassword("pass1234");
+  await D.createUser(env.DB, { email: "super@p.kr", passwordHash: pw.hash, salt: pw.salt, name: "운영자", role: "SUPERADMIN", associationId: null });
+  const a = await D.createAssociation(env.DB, { slug: "shop", name: "상인회" });
+  await D.createUser(env.DB, { email: "ad@shop.kr", passwordHash: pw.hash, salt: pw.salt, name: "관리자", role: "ADMIN", associationId: a.id });
+  superJar = await login("super@p.kr");
+  adminJar = await login("ad@shop.kr");
+});
+
+// ── 연동 키
+test("연동 키가 없거나 틀리면 401 JSON", async () => {
+  const none = await api("POST", "/ads/api/clients/sync", { clients: [] }, "");
+  assert.equal(none.status, 401);
+  assert.match(none.headers.get("content-type"), /json/);
+  assert.ok((await none.json()).error);
+  // 키를 아직 발급하지 않았으면 어떤 값을 넣어도 401
+  assert.equal((await api("POST", "/ads/api/clients/sync", { clients: [] }, "a".repeat(30))).status, 401);
+});
+
+test("운영사가 콘솔에서 연동 키를 발급하면 원문은 그 화면에 한 번만, 저장은 지문만", async () => {
+  const r = await postForm("/super/ads/sync-token", superJar, {});
+  assert.equal(r.status, 200);
+  const h = await r.text();
+  syncToken = (/<pre class="code-block" data-select-all>([^<]+)<\/pre>/.exec(h) || [])[1];
+  assert.ok(syncToken && syncToken.length >= 24, "발급 화면에 키가 보여야 한다");
+  assert.match(h, /DASHBOARD_TOKEN/);
+  assert.match(h, /DASHBOARD_URL/);
+  assert.equal(await D.getSetting(env.DB, A.SYNC_HASH_KEY), await sha256Hex(syncToken));
+  const rows = (await env.DB.prepare("SELECT value FROM settings").all()).results.map((x) => x.value);
+  assert.ok(!rows.includes(syncToken), "원문이 DB 에 남으면 안 된다");
+  const again = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.ok(!again.includes(syncToken), "다시 열면 원문이 보이면 안 된다");
+  assert.equal((await api("POST", "/ads/api/clients/sync", { clients: [] }, syncToken.slice(0, -1) + (syncToken.endsWith("x") ? "y" : "x"))).status, 401);
+});
+
+test("콘솔 · 발급은 운영사만", async () => {
+  const anon = await f("/super/ads");
+  assert.notEqual(anon.status, 200);
+  assert.equal((await f("/super/ads", { headers: { cookie: adminJar } })).status, 403);
+  const p = await (await f("/account", { headers: { cookie: adminJar } })).text();
+  const r = await f("/super/ads/sync-token", { method: "POST", headers: { cookie: adminJar, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(p) || "" }) });
+  assert.equal(r.status, 403);
+});
+
+// ── 고객 목록 반영
+test("sync: 새 고객은 기본값 · 발송 꺼짐 · 무작위 링크로 생기고, 다시 보내도 설정은 지켜진다", async () => {
+  const r = await api("POST", "/ads/api/clients/sync", { clients: [{ id: "1001", name: "가나다 상회", loginId: "gnd" }, { id: "1002", loginId: "only-login" }, { id: "abc" }] });
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.added, 2);
+  const c = j.clients["1001"];
+  assert.deepEqual({ name: c.name, naverName: c.naverName, loginId: c.loginId, margin: c.margin, organic: c.organic, minClicks: c.minClicks, vat: c.vat, enabled: c.enabled, email: c.email },
+    { name: "가나다 상회", naverName: "가나다 상회", loginId: "gnd", margin: 25, organic: 0, minClicks: 30, vat: false, enabled: false, email: "" });
+  assert.match(c.token, /^[A-Za-z0-9_-]{16,}$/);
+  assert.equal(j.clients["1002"].name, "only-login");
+  assert.ok(!j.clients.abc, "숫자가 아닌 번호는 버린다");
+
+  // 운영사가 설정을 바꾼 뒤
+  const s = A.normalizeSettings({ name: "가나다(우리 이름)", email: "a@b.kr", margin: "40", organic: "10", min_clicks: "50", vat: "1", enabled: "1", memo: "m" }, await A.getClient(env.DB, "1001"));
+  await A.updateClientSettings(env.DB, "1001", s);
+  const r2 = await (await api("POST", "/ads/api/clients/sync", { clients: [{ id: "1001", name: "가나다 상회(새 이름)", loginId: "gnd2" }] })).json();
+  assert.equal(r2.added, 0);
+  const c2 = r2.clients["1001"];
+  assert.equal(c2.naverName, "가나다 상회(새 이름)");
+  assert.equal(c2.loginId, "gnd2");
+  assert.equal(c2.name, "가나다(우리 이름)");
+  assert.deepEqual([c2.margin, c2.organic, c2.minClicks, c2.vat, c2.enabled, c2.email, c2.token], [40, 10, 50, true, true, "a@b.kr", c.token]);
+  assert.ok(await D.getSetting(env.DB, A.SYNC_LAST_KEY), "마지막 자동 실행 시각을 남긴다");
+});
+
+test("sync: 광고주 수백 곳도 한 번에 (여러 줄씩 묶어 넣는다)", async () => {
+  const list = Array.from({ length: 230 }, (_, i) => ({ id: String(5000 + i), name: `광고주${i}` }));
+  const j = await (await api("POST", "/ads/api/clients/sync", { clients: list })).json();
+  assert.equal(j.added, 230);
+  assert.equal(Object.keys(j.clients).filter((k) => k >= "5000" && k < "5230").length, 230);
+});
+
+// ── 리포트
+const REPORT = {
+  client: { id: "1001", name: "가나다" }, generatedAt: "2026-11-30T07:20:00+09:00",
+  period: { since: "2026-11-16", until: "2026-11-29", days: 14 },
+  totals: { cost: 123456, sales: 400000, profit: -2345, clk: 321, imp: 9999, roas: 3.2, realRoas: 3 },
+  byVerdict: { "증액": { count: 1, cost: 1000, profit: 10 } },
+  items: [{ name: "</script><script>alert(1)</script>", campaign: "c\u2028d", cost: 1, clk: 1, verdict: "감액", action: "낮추기" }],
+  daily: [{ date: "2026-11-28", cost: 1, sales: 2, clk: 3, profit: -1, conv: 0 }],
+  alerts: [{ level: "높음", title: "광고비 급증", detail: "어제" }, { level: "주의", title: "t" }],
+};
+test("PUT 리포트: 저장하고 그 고객의 최근 숫자를 고친다", async () => {
+  const r = await api("PUT", "/ads/api/reports/1001", REPORT);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true });
+  const c = await A.getClient(env.DB, "1001");
+  assert.deepEqual([c.last_at, c.last_cost, c.last_profit, c.last_sales, c.last_alerts], [REPORT.generatedAt, 123456, -2345, 400000, 2]);
+  assert.equal((await A.getReport(env.DB, "1001")).totals.cost, 123456);
+  const sync = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
+  assert.deepEqual(sync.clients["1001"].last, { at: REPORT.generatedAt, cost: 123456, profit: -2345, sales: 400000, alerts: 2 });
+});
+
+test("PUT 리포트: 형식 · 크기 · 없는 고객 · 방법을 거른다", async () => {
+  assert.equal((await api("PUT", "/ads/api/reports/1001", "{not json")).status, 400);
+  assert.equal((await api("PUT", "/ads/api/reports/1001", "[1,2]")).status, 400);
+  assert.equal((await api("PUT", "/ads/api/reports/9999999", REPORT)).status, 404);
+  assert.equal((await api("PUT", "/ads/api/reports/1001", JSON.stringify({ x: "a".repeat(A.REPORT_MAX_BYTES) }))).status, 413);
+  assert.equal((await api("GET", "/ads/api/reports/1001")).status, 405);
+  assert.equal((await api("PUT", "/ads/api/reports/1001", REPORT, "")).status, 401);
+  assert.equal((await api("GET", "/ads/api/nope")).status, 404);
+});
+
+// ── 운영사 설정
+test("설정 값 검사: 범위를 넘으면 끝값으로, 숫자가 아니면 원래 값, 틀린 메일은 뺀다", () => {
+  const prev = { customer_id: "1", name: "a", naver_name: "네이버이름", margin: 30, organic: 5, min_clicks: 40 };
+  const hi = A.normalizeSettings({ margin: "150", organic: "95", min_clicks: "9999999", name: "  ", email: "ok@a.kr, bad, x@y.co" }, prev);
+  assert.deepEqual([hi.margin, hi.organic, hi.minClicks, hi.name, hi.email, hi.badEmails], [100, 90, 100000, "네이버이름", "ok@a.kr, x@y.co", ["bad"]]);
+  const lo = A.normalizeSettings({ margin: "0", organic: "-3", min_clicks: "0.2" }, prev);
+  assert.deepEqual([lo.margin, lo.organic, lo.minClicks, lo.vat, lo.enabled], [1, 0, 1, false, false]);
+  const nan = A.normalizeSettings({ margin: "abc", organic: "", min_clicks: "2.6" }, prev);
+  assert.deepEqual([nan.margin, nan.organic, nan.minClicks], [30, 5, 3]);
+});
+
+test("콘솔에서 고객 설정 저장 (CSRF 폼) — 서버가 다시 잘라 낸다", async () => {
+  const r = await postForm("/super/ads/client/1002", superJar, { name: "<b>새이름</b>", email: "boss@shop.kr", margin: "500", organic: "20", min_clicks: "-5", enabled: "1", memo: "메모" });
+  assert.equal(r.status, 303);
+  const c = await A.getClient(env.DB, "1002");
+  assert.deepEqual([c.name, c.email, c.margin, c.organic, c.min_clicks, c.enabled, c.vat], ["<b>새이름</b>", "boss@shop.kr", 100, 20, 1, 1, 0]);
+  const h = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.ok(h.includes("&lt;b&gt;새이름&lt;/b&gt;") && !h.includes("<b>새이름</b>"), "이름을 그대로 HTML 로 내보내면 안 된다");
+  assert.match(h, /경고 2건/);
+  // CSRF 없이 보내면 막힌다
+  const bad = await f("/super/ads/client/1002", { method: "POST", headers: { cookie: superJar, "content-type": "application/x-www-form-urlencoded" }, body: "margin=10" });
+  assert.equal(bad.status, 403);
+});
+
+test("새 링크: 예전 링크는 바로 막힌다", async () => {
+  const old = (await A.getClient(env.DB, "1001")).token;
+  assert.equal((await f(`/ads/r/${old}`)).status, 200);
+  const r = await postForm("/super/ads/client/1001/rotate", superJar, {});
+  assert.equal(r.status, 303);
+  const now = (await A.getClient(env.DB, "1001")).token;
+  assert.notEqual(now, old);
+  assert.equal((await f(`/ads/r/${old}`)).status, 404);
+  assert.equal((await f(`/ads/r/${now}`)).status, 200);
+});
+
+// ── 고객사 대시보드
+test("대시보드: 모르는 링크는 404, 리포트 전이면 안내, 검색엔진 · 캐시 · 리퍼러 차단", async () => {
+  const nf = await f("/ads/r/AAAAAAAAAAAAAAAAAAAAAAAA");
+  assert.equal(nf.status, 404);
+  assert.equal((await f("/ads/r/short")).status, 404);
+  const c = await A.getClient(env.DB, "1002");
+  const r = await f(`/ads/r/${c.token}`);
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /아직 리포트가 준비되지 않았습니다/);
+  assert.equal(r.headers.get("referrer-policy"), "no-referrer");
+  assert.equal(r.headers.get("cache-control"), "no-store");
+  assert.match(r.headers.get("x-robots-tag"), /noindex/);
+});
+
+test("대시보드: 리포트 JSON 을 데이터 블록에 안전하게 싣는다 (</script> 로 끊기지 않는다)", async () => {
+  const c = await A.getClient(env.DB, "1001");
+  const h = await (await f(`/ads/r/${c.token}`)).text();
+  const m = /<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(h);
+  assert.ok(m, "데이터 블록이 있어야 한다");
+  assert.ok(!h.includes("</script><script>alert(1)"), "리포트 글자가 HTML 로 새면 안 된다");
+  const data = JSON.parse(m[1]);
+  assert.equal(data.report.items[0].name, REPORT.items[0].name);
+  assert.equal(data.report.items[0].campaign, "c\u2028d");
+  assert.ok(!m[1].includes("\u2028"));
+  assert.match(h, /\/js\/ads-report\.js/);
+  assert.ok(!/<script>(?!<\/script>)/.test(h.replace(/<script type="application\/(json|ld\+json)"[\s\S]*?<\/script>/g, "")), "실행되는 인라인 스크립트가 없어야 한다(CSP)");
+  // 전역 CSP 는 그대로 — 바깥 스크립트 도메인을 열지 않는다
+  const csp = (await f(`/ads/r/${c.token}`)).headers.get("content-security-policy");
+  assert.ok(!/script-src[^;]*cdn\.jsdelivr/.test(csp));
+});
+
+test("safeJson: <, >, &, U+2028/2029 를 이스케이프해도 같은 값으로 읽힌다", () => {
+  const v = { a: "</script><!--", b: "\u2028\u2029", c: "&amp;" };
+  const s = safeJson(v);
+  assert.ok(!/[<>&\u2028\u2029]/.test(s));
+  assert.deepEqual(JSON.parse(s), v);
+  assert.equal(safeJson(undefined), "null");
+});
+
+// ── 공개 화면
+test("소개 · 무료 도구: 로그인 없이 열리고, 파일을 받는 폼이 없다", async () => {
+  const l = await f("/ads");
+  assert.equal(l.status, 200);
+  const lh = await l.text();
+  assert.match(lh, /광고를 자동으로 바꾸지|광고 설정을 자동으로 바꾸지 않습니다/);
+  assert.match(lh, /href="\/ads\/tool"/);
+  const t = await f("/ads/tool");
+  assert.equal(t.status, 200);
+  const th = await t.text();
+  const actions = [...th.matchAll(/<form[^>]*action="([^"]*)"/gi)].map((m) => m[1]).filter((x) => x !== "/logout");
+  assert.deepEqual(actions, ["/ads/lead"], "서버로 보내는 폼은 상담 신청 하나뿐이다");
+  assert.ok(!/<form[^>]*>[\s\S]*?type="file"[\s\S]*?<\/form>/.test(th), "파일 칸은 어떤 폼 안에도 없다");
+  assert.ok(!/cdn\.tailwindcss|chart\.umd|xlsx\.full|cdn\.jsdelivr\.net\/npm/.test(th), "바깥 CDN 스크립트를 싣지 않는다");
+  for (const js of ["ads-xlsx.js", "ads-chart.js", "ads-tool.js"]) assert.ok(th.includes(`/js/${js}`));
+});
+
+test("고객사(테넌트) 주소에서는 광고 리포트 화면을 열지 않는다", async () => {
+  assert.equal((await f("/t/shop/ads")).status, 404);
+  assert.equal((await f("/t/shop/ads/tool")).status, 404);
+});
+
+// ── 브라우저 엑셀 읽기 (public/js/ads-xlsx.js 를 그대로 돌린다)
+const ctx = vm.createContext({ TextDecoder, TextEncoder, Uint8Array, Uint16Array, Promise, Response, Blob, DecompressionStream, String, Number, Math, Object, Array, RegExp, Error, isFinite, parseInt, Date });
+vm.runInContext(readFileSync(new URL("../public/js/ads-xlsx.js", import.meta.url), "utf8"), ctx);
+const X = ctx.AdsXlsx;
+
+test("내장 inflate 가 zlib 와 같은 결과를 낸다 (옛 브라우저용 대체 경로)", () => {
+  const samples = [
+    Buffer.from("가나다라 ".repeat(2000)),
+    Buffer.from(Array.from({ length: 20000 }, (_, i) => (i * 7919) % 251)),
+    Buffer.from("짧은"),
+    Buffer.alloc(0),
+  ];
+  for (const s of samples) {
+    for (const level of [0, 1, 9]) {
+      const z = zlib.deflateRawSync(s, { level });
+      assert.deepEqual(Buffer.from(X.inflateRaw(new Uint8Array(z))), s, `level ${level}, ${s.length}바이트`);
+    }
+  }
+});
+
+const sheetXml = `<?xml version="1.0"?><worksheet><sheetData>
+<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="D1" t="inlineStr"><is><t>메모</t></is></c></row>
+<row r="3"><c r="A3"><v>46000</v></c><c r="B3"><v>1234.5</v></c><c r="D3" t="str"><v>a&amp;b</v></c></row>
+</sheetData></worksheet>`;
+const xlsxFiles = (sheetPath = "worksheets/sheet1.xml") => [
+  { name: "xl/workbook.xml", data: `<workbook><sheets><sheet name="보고서" sheetId="1" r:id="rId1"/></sheets></workbook>` },
+  { name: "xl/_rels/workbook.xml.rels", data: `<Relationships><Relationship Id="rId1" Type="x" Target="${sheetPath}"/></Relationships>` },
+  { name: "xl/sharedStrings.xml", data: `<sst><si><t>날짜</t></si><si><r><t>광고</t></r><r><t>비</t></r><rPh><t>읽는법</t></rPh></si></sst>` },
+  { name: "xl/worksheets/sheet1.xml", data: sheetXml },
+];
+
+test("xlsx: 공유 문자열 · 빈 칸 · 빈 줄 · 날짜 숫자 · 엔티티를 읽는다", async () => {
+  const zip = await makeZip(xlsxFiles());
+  const sheets = await X.read(zip, "r.xlsx");
+  assert.equal(sheets.length, 1);
+  assert.equal(sheets[0].name, "보고서");
+  const rows = JSON.parse(JSON.stringify(sheets[0].rows));
+  assert.deepEqual(rows[0], ["날짜", "광고비", "", "메모"]);
+  assert.deepEqual(rows[1], []);
+  assert.deepEqual(rows[2], [46000, 1234.5, "", "a&b"]);
+  assert.equal(X.serialToDate(46000), "2025-12-09");
+  // 절대 경로 Target 도 읽는다
+  const abs = await X.read(await makeZip(xlsxFiles("/xl/worksheets/sheet1.xml")), "r.xlsx");
+  assert.equal(abs[0].rows[0][0], "날짜");
+});
+
+test("CSV · 옛 엑셀 형식 안내", async () => {
+  const rows = X.parseCsv('캠페인,"광고비, 원",메모\r\n"가""나",1000,"줄\n바꿈"\n');
+  assert.deepEqual(JSON.parse(JSON.stringify(rows)), [["캠페인", "광고비, 원", "메모"], ['가"나', "1000", "줄\n바꿈"]]);
+  const tsv = X.parseCsv("a\tb\n1\t2");
+  assert.deepEqual(JSON.parse(JSON.stringify(tsv)), [["a", "b"], ["1", "2"]]);
+  const viaRead = await X.read(new TextEncoder().encode("﻿노출수,클릭수\n10,2"), "n.csv");
+  assert.equal(viaRead[0].rows[0][0], "노출수");
+  await assert.rejects(() => X.read(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), "old.xls"), /\.xls/);
+});
+
+// ── 쿠팡 (운영사가 올린 보고서 → 브라우저에서 계산한 결과만 저장)
+vm.runInContext(readFileSync(new URL("../public/js/ads-analyze.js", import.meta.url), "utf8"), ctx);
+const AN = ctx.AdsAnalyze;
+const coupangSheet = () => {
+  const head = ["날짜", "캠페인명", "광고집행 상품명", "키워드", "노출수", "클릭수", "광고비", "직접 전환매출액(14일)", "총 전환매출액(14일)"];
+  const rows = [head];
+  for (let i = 0; i < 40; i++) rows.push([20261101 + (i % 10), `캠페인${i % 2}`, i % 3 ? `상품${i % 3}` : "<img src=x onerror=alert(1)>", `키워드${i % 5}`, 1000, 30 + i, 5000 + i * 100, (i % 4) * 9000, (i % 4) * 15000 + 3000]);
+  rows.push(["합계", "", "", "", 0, 0, 999999, 0, 0]);
+  return [{ name: "s", rows }];
+};
+const S = { margin: 25, organic: 0, minClicks: 30, vat: true, basis: "dSales14", unitMargins: {} };
+
+test("쿠팡 계산: 결과 JSON 모양 · 합계 줄 제외 · 부가세 · 상위 300 · 기간", () => {
+  const parsed = AN.parse(coupangSheet(), "coupang");
+  assert.equal(parsed.rows.length, 40, "합계 줄은 빠진다");
+  const r = JSON.parse(JSON.stringify(AN.coupangReport(parsed, S, "a.xlsx")));
+  const rawCost = parsed.rows.reduce((a, x) => a + x.cost, 0);
+  assert.equal(r.totals.cost, Math.round(rawCost * 1.1));
+  assert.deepEqual(r.period, { since: "2026-11-01", until: "2026-11-10" });
+  assert.equal(r.settings.basis, "dSales14");
+  assert.ok(r.campaigns.length === 2 && r.products.length === 3 && r.keywords.length === 10);
+  assert.ok(r.keywords.every((k) => k.verdict && k.action));
+  assert.equal(r.breakEvenRoas, 4);
+  assert.ok(Array.isArray(r.summary) && r.summary[0].startsWith("■ 기간 광고비"));
+  assert.equal(Object.values(r.byVerdict).reduce((a, v) => a + v.cost, 0) > 0, true);
+  // 직접 전환 열이 없으면 표시 매출 기준으로 떨어진다
+  const sh = coupangSheet(); sh[0].rows = sh[0].rows.map((x) => x.slice(0, 7).concat(x.slice(8)));
+  assert.equal(AN.coupangReport(AN.parse(sh, "coupang"), S, "b.xlsx").settings.basis, "tSales14");
+  assert.throws(() => AN.parse([{ name: "s", rows: [["아무", "열"], [1, 2]] }], "coupang"), /필요한 열/);
+});
+
+test("쿠팡 올리기: 운영사만 · 형식 · 크기를 거르고, 저장하면 목록과 대시보드에 보인다", async () => {
+  const report = JSON.parse(JSON.stringify(AN.coupangReport(AN.parse(coupangSheet(), "coupang"), S, "쿠팡</script>.xlsx")));
+  report.uploadedAt = "1999-01-01T00:00:00Z";
+  const page = await (await f("/account", { headers: { cookie: adminJar } })).text();
+  const denied = await f("/super/ads/client/1002/coupang", { method: "POST", headers: { cookie: adminJar, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(page) || "", report: JSON.stringify(report) }) });
+  assert.equal(denied.status, 403);
+  for (const bad of ["", "{nope", "[1]", JSON.stringify({ fileName: "x" }), JSON.stringify({ totals: {}, keywords: "x" }), JSON.stringify({ totals: {}, pad: "a".repeat(A.COUPANG_MAX_BYTES) })]) {
+    const r = await postForm("/super/ads/client/1002/coupang", superJar, { report: bad });
+    assert.equal(r.status, 303);
+    assert.match(r.headers.get("location"), /err=1/);
+  }
+  assert.equal(await A.getCoupang(env.DB, "1002"), null);
+  const ok = await postForm("/super/ads/client/1002/coupang", superJar, { report: JSON.stringify(report) });
+  assert.doesNotMatch(ok.headers.get("location"), /err=1/);
+  const saved = await A.getCoupang(env.DB, "1002");
+  assert.equal(saved.totals.cost, report.totals.cost);
+  assert.notEqual(saved.uploadedAt, "1999-01-01T00:00:00Z", "올린 시각은 서버 시계로");
+  const c = await A.getClient(env.DB, "1002");
+  assert.equal(c.coupang_cost, report.totals.cost);
+  assert.equal(c.coupang_profit, report.totals.profit);
+  const list = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(list, /쿠팡 지우기/);
+  assert.match(list, /data-ads-coupang-file/);
+  assert.ok(!/<input[^>]*type="file"[^>]*name=/.test(list), "파일 칸에 name 이 있으면 원본 파일이 서버로 간다");
+  // 네이버 리포트가 없어도 쿠팡만으로 대시보드가 열린다 · 글자는 데이터 블록 안에서 이스케이프
+  const h = await (await f(`/ads/r/${c.token}`)).text();
+  assert.doesNotMatch(h, /아직 리포트가 준비되지 않았습니다/);
+  const m = /<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(h);
+  const data = JSON.parse(m[1]);
+  assert.equal(data.coupang.fileName, "쿠팡</script>.xlsx");
+  assert.equal(data.report, null);
+  assert.ok(!h.includes("<img src=x onerror"));
+  // 지우기
+  const del = await postForm("/super/ads/client/1002/coupang/delete", superJar, {});
+  assert.equal(del.status, 303);
+  assert.equal(await A.getCoupang(env.DB, "1002"), null);
+  assert.equal((await A.getClient(env.DB, "1002")).coupang_at, "");
+});
+
+// ── 발송 주기
+test("발송 주기: 정해진 값만 저장되고 sync 응답에 실린다", async () => {
+  const r = await postForm("/super/ads/client/1001", superJar, { name: "가나다", margin: "30", organic: "0", min_clicks: "30", frequency: "weekly", enabled: "1" });
+  assert.equal(r.status, 303);
+  assert.equal((await A.getClient(env.DB, "1001")).frequency, "weekly");
+  await postForm("/super/ads/client/1001", superJar, { name: "가나다", frequency: "hourly<script>" });
+  assert.equal((await A.getClient(env.DB, "1001")).frequency, "weekly", "모르는 값이면 원래 값을 지킨다");
+  const j = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
+  assert.equal(j.clients["1001"].frequency, "weekly");
+  assert.equal(j.clients["1002"].frequency, "daily");
+  const h = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(h, /급한 이상 신호는 주기와 상관없이/);
+});
+
+// ── 조치함 (추천 실행 기록)
+const tokenOf = async (id) => (await A.getClient(env.DB, id)).token;
+async function clientPost(path, fields, { cookie = "", origin = BASE } = {}) {
+  const g = await f(path.replace(/\/(actions|coupang|ask).*$/, ""), { headers: cookie ? { cookie } : {} });
+  const seed = cookie || jarOf(g);
+  const csrf = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await g.text())[1]).csrf;
+  return f(path, { method: "POST", headers: { cookie: seed, ...(origin ? { origin } : {}), "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrf, ...fields }) });
+}
+test("조치함: 고객이 링크로 표시 · 조치 전 숫자를 남기고 · 효과는 한 기간이 지나야 잰다", async () => {
+  const base = `/ads/r/${await tokenOf("1001")}`;
+  const rep = { ...REPORT, period: { since: "2026-11-16", until: "2026-11-29", days: 14 },
+    items: [{ id: "kw1", name: "키워드<1>", campaign: "캠1", level: "keyword", cost: 14000, clk: 70, sales: 28000, profit: -7000, verdict: "중단 검토", action: "끄기" },
+      { id: "kw2", name: "키워드2", campaign: "캠1", cost: 2800, clk: 10, sales: 0, profit: -2800, verdict: "감액", action: "낮추기" }] };
+  await api("PUT", "/ads/api/reports/1001", rep);
+  assert.equal((await clientPost(`${base}/actions`, { platform: "naver", item_id: "nope", action: "광고 끔" })).status, 400);
+  assert.equal((await clientPost(`${base}/actions`, { platform: "naver", item_id: "kw1", action: "아무거나" })).status, 400);
+  assert.equal((await clientPost(`${base}/actions`, { platform: "naver", item_id: "kw1", action: "광고 끔" }, { origin: "https://evil.example" })).status, 403);
+  const ok = await clientPost(`${base}/actions`, { platform: "naver", item_id: "kw1", action: "광고 끔", memo: "<b>껐음</b>" });
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).ok, true);
+  const [a] = await A.listActions(env.DB, "1001");
+  assert.equal(a.by_who, "client");
+  const before = JSON.parse(a.before_json);
+  assert.deepEqual([before.cost, before.days, before.perDay.cost, before.perDay.profit], [14000, 14, 1000, -500]);
+  // 아직 조치 뒤 한 기간이 안 찼다 → 측정 중
+  let e = A.actionEffect(a, rep, null, A.kstToday());
+  assert.equal(e.measuring, true);
+  assert.ok(e.daysLeft >= 1);
+  // 조치 뒤 기간으로 된 리포트: 그 키워드가 빠졌다(껐다) → 광고비 0
+  const done = String(a.done_at).slice(0, 10);
+  const plus = (d, k) => new Date(Date.parse(d + "T00:00:00Z") + k * 86400000).toISOString().slice(0, 10);
+  const later = { ...rep, period: { since: plus(done, 1), until: plus(done, 14), days: 14 }, items: [rep.items[1]] };
+  e = A.actionEffect(a, later, null, plus(done, 20));
+  assert.equal(e.measuring, false);
+  assert.equal(e.gone, true);
+  assert.deepEqual([e.after.cost, e.saved, e.profitChange], [0, 20000, 10000]);
+  // 대시보드 데이터: 기록 · 지울 수 있음 · 메모는 이스케이프된 데이터로
+  const h = await (await f(base)).text();
+  const data = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(h)[1]);
+  assert.equal(data.actions.length, 1);
+  assert.equal(data.actions[0].memo, "<b>껐음</b>");
+  assert.equal(data.actions[0].canDelete, true);
+  assert.ok(!h.includes("<b>껐음</b>"));
+  assert.deepEqual(data.actionKinds, A.ACTIONS);
+});
+
+test("조치함: 고객은 하루 상한 · 24시간 지난 기록은 못 지우고, 운영사는 지운다", async () => {
+  const base = `/ads/r/${await tokenOf("1001")}`;
+  const [a] = await A.listActions(env.DB, "1001");
+  await env.DB.prepare("UPDATE ads_actions SET done_at=? WHERE id=?").bind(new Date(Date.now() - 2 * 86400000).toISOString(), a.id).run();
+  assert.equal((await clientPost(`${base}/actions/${a.id}/delete`, {})).status, 403);
+  // 운영사(로그인)는 같은 화면에서 지운다
+  assert.equal((await clientPost(`${base}/actions/${a.id}/delete`, {}, { cookie: superJar })).status, 200);
+  assert.equal((await A.listActions(env.DB, "1001")).length, 0);
+  // 하루 상한
+  for (let i = 0; i < A.CLIENT_MARKS_PER_DAY; i++)
+    await env.DB.prepare("INSERT INTO ads_actions (customer_id, action, done_at, by_who) VALUES ('1001','기타',?, 'client')").bind(new Date().toISOString()).run();
+  assert.equal((await clientPost(`${base}/actions`, { platform: "naver", item_id: "kw2", action: "기타" })).status, 429);
+  // 운영사 표시는 상한을 받지 않고 '담당자' 로 남는다
+  const op = await clientPost(`${base}/actions`, { platform: "naver", item_id: "kw2", action: "입찰가 낮춤" }, { cookie: superJar });
+  assert.equal(op.status, 200);
+  assert.equal((await A.listActions(env.DB, "1001"))[0].by_who, "operator");
+  await env.DB.prepare("DELETE FROM ads_actions WHERE customer_id='1001'").run();
+  // 남의 링크로는 안 된다
+  assert.equal((await clientPost(`/ads/r/${"Z".repeat(24)}/actions`, { platform: "naver", item_id: "kw2", action: "기타" }).catch(() => ({ status: 404 }))).status, 404);
+});
+
+// ── 월말 보고서
+const MONTHLY = { kind: "monthly", month: "2026-10", period: { since: "2026-10-01", until: "2026-10-31", days: 31 }, settings: { margin: 25 },
+  totals: { cost: 310000, sales: 900000, clk: 1000, conv: 20, profit: 15000, roas: 2.9 }, prevMonth: { month: "2026-09", cost: 250000, sales: 1000000, clk: 1000, conv: 25, profit: -5000 },
+  daily: [{ date: "2026-10-01", cost: 10000, profit: 500 }, { date: "2026-10-02", cost: 9000, profit: -200 }],
+  campaigns: [{ name: "캠</td><script>x()</script>", cost: 1, clk: 1, realRoas: 1, profit: 1, verdict: "유지" }],
+  items: [{ name: "증액키워드", campaign: "c", cost: 5, verdict: "증액", action: "올리기" }], summary: ["한 줄"] };
+test("월간 보고서 API: 달 형식 · 고객 · 인증 · 저장", async () => {
+  assert.equal((await api("PUT", "/ads/api/reports/1001/monthly/2026-13", MONTHLY)).status, 400);
+  assert.equal((await api("PUT", "/ads/api/reports/1001/monthly/202610", MONTHLY)).status, 400);
+  assert.equal((await api("PUT", "/ads/api/reports/9999/monthly/2026-10", MONTHLY)).status, 404);
+  assert.equal((await api("PUT", "/ads/api/reports/1001/monthly/2026-10", MONTHLY, "")).status, 401);
+  assert.equal((await api("PUT", "/ads/api/reports/1001/monthly/2026-10", "{x")).status, 400);
+  assert.equal((await api("PUT", "/ads/api/reports/1001/monthly/2026-10", MONTHLY)).status, 200);
+  assert.equal((await api("PUT", "/ads/api/reports/1001/monthly/2026-09", { ...MONTHLY, month: "2026-09" })).status, 200);
+  assert.deepEqual(await A.listMonths(env.DB, "1001"), ["2026-10", "2026-09"]);
+});
+
+test("월간 보고서 화면: 인쇄용 · 지난달 대비 · 이스케이프 · 목록에 링크", async () => {
+  const tok = await tokenOf("1001");
+  const r = await f(`/ads/r/${tok}/m/2026-10`);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("referrer-policy"), "no-referrer");
+  const h = await r.text();
+  assert.match(h, /2026년 10월 네이버 광고 결산/);
+  assert.match(h, /▲ 24%/, "광고비 310,000 vs 250,000");
+  assert.match(h, /data-print/);
+  assert.match(h, /<svg viewBox/);
+  assert.match(h, /증액키워드/);
+  assert.ok(!h.includes("<script>x()</script>"));
+  assert.match(h, /ads-print\.js/);
+  assert.equal((await f(`/ads/r/${tok}/m/2026-08`)).status, 404);
+  assert.equal((await f(`/ads/r/${tok}/m/bad`)).status, 404);
+  assert.equal((await f(`/ads/r/${"Q".repeat(24)}/m/2026-10`)).status, 404);
+  // 전환 추적 없는 계정은 이익을 보이지 않는다
+  await api("PUT", "/ads/api/reports/1001/monthly/2026-08", { ...MONTHLY, mode: "efficiency" });
+  const eh = await (await f(`/ads/r/${tok}/m/2026-08`)).text();
+  assert.match(eh, /전환 추적/);
+  assert.doesNotMatch(eh, /광고로 실제 남은 돈/);
+  const dash = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await (await f(`/ads/r/${tok}`)).text())[1]);
+  assert.deepEqual(dash.months, ["2026-10", "2026-09", "2026-08"]);
+  const con = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(con, /2026-10 월간 보고서/);
+});
+
+// ── 고객 필드 · 현황판 · 이탈 위험
+test("고객 필드: 휴대폰 · 알림톡 · 메타 · 구글 · 담당자 — 형식 검사 후 sync 응답에", async () => {
+  await postForm("/super/ads/client/1002", superJar, { name: "n", phone: "010-1234-5678", alimtalk: "1", meta_account_id: "act_123456789", google_customer_id: "1234567890", manager: "김대리" });
+  let c = await A.getClient(env.DB, "1002");
+  assert.deepEqual([c.phone, c.alimtalk, c.meta_account_id, c.google_customer_id, c.manager], ["01012345678", 1, "act_123456789", "123-456-7890", "김대리"]);
+  const bad = await postForm("/super/ads/client/1002", superJar, { name: "n", phone: "12", alimtalk: "1", meta_account_id: "act_x;drop", google_customer_id: "12-34", manager: "김대리" });
+  assert.match(decodeURIComponent(bad.headers.get("location")), /휴대폰 번호 · 메타 광고 계정 ID · 구글 광고 고객 ID 형식이 맞지 않아/);
+  c = await A.getClient(env.DB, "1002");
+  assert.deepEqual([c.phone, c.meta_account_id, c.google_customer_id], ["01012345678", "act_123456789", "123-456-7890"], "틀린 값은 저장하지 않는다");
+  const j = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
+  const o = j.clients["1002"];
+  assert.deepEqual([o.phone, o.alimtalk, o.metaAccountId, o.googleCustomerId], ["01012345678", true, "act_123456789", "123-456-7890"]);
+  // 비우면 지워진다
+  await postForm("/super/ads/client/1002", superJar, { name: "n", phone: "", meta_account_id: "", google_customer_id: "", manager: "" });
+  c = await A.getClient(env.DB, "1002");
+  assert.deepEqual([c.phone, c.alimtalk, c.meta_account_id, c.google_customer_id], ["", 0, "", ""]);
+});
+
+test("리포트를 받을 때 날짜별 광고비를 쌓고(같은 날은 덮어씀), 점검 메모는 운영사에게만", async () => {
+  const daily = [{ date: "2026-11-01", cost: 100, profit: 1 }, { date: "2026-11-02", cost: 200, profit: 2 }, { date: "bad", cost: 9 }];
+  await api("PUT", "/ads/api/reports/1001", { ...REPORT, daily, diagnostics: ["토큰 만료 <임박>", "전환 0"], mode: "efficiency" });
+  await api("PUT", "/ads/api/reports/1001", { ...REPORT, daily: [{ date: "2026-11-02", cost: 250, profit: 3 }], diagnostics: ["점검 <메모>"] });
+  const rows = (await env.DB.prepare("SELECT date, cost FROM ads_history WHERE customer_id='1001' AND date < '2026-11-10' ORDER BY date").all()).results;
+  assert.deepEqual(rows.map((r) => [r.date, r.cost]), [["2026-11-01", 100], ["2026-11-02", 250]]);
+  const c = await A.getClient(env.DB, "1001");
+  assert.equal(c.last_mode, "profit");
+  assert.deepEqual(JSON.parse(c.last_diag), ["점검 <메모>"]);
+  const dash = await (await f(`/ads/r/${c.token}`)).text();
+  assert.doesNotMatch(dash, /점검/, "고객 화면에는 점검 메모가 없다");
+  const con = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(con, /점검 &lt;메모&gt;/);
+  assert.match(con, /현황판/);
+});
+
+test("대시보드 조회 수: 고객이 열면 세고, 운영사가 미리 보면 세지 않는다", async () => {
+  const c0 = await A.getClient(env.DB, "1001");
+  await f(`/ads/r/${c0.token}`);
+  await f(`/ads/r/${c0.token}`, { headers: { cookie: superJar } });
+  const c1 = await A.getClient(env.DB, "1001");
+  assert.equal(c1.view_count, c0.view_count + 1);
+  assert.ok(c1.last_view_at);
+});
+
+test("위험 표시: 오래된 리포트 · 손해 · 이상 신호 · 추적 없음 · 이탈 위험", () => {
+  const now = Date.parse("2026-11-30T00:00:00Z");
+  const old = new Date(now - 40 * 86400000).toISOString();
+  const c = { enabled: 1, email: "", added_at: old, last_view_at: "", last_at: new Date(now - 3 * 86400000).toISOString(), last_mode: "profit", last_profit: -1, last_alerts: 2 };
+  const r = A.risksOf(c, { recent: 100, prev: 1000, first: "2026-10-01" }, now, "2026-11-30");
+  assert.deepEqual(r.map((x) => x.key), ["stale", "loss", "alerts", "churn"]);
+  assert.equal(r.find((x) => x.key === "churn").why.length, 3);
+  assert.deepEqual(A.risksOf({ ...c, last_mode: "efficiency", last_alerts: 0, email: "a@b.kr", last_view_at: new Date(now).toISOString(), last_at: new Date(now).toISOString() }, null, now, "2026-11-30").map((x) => x.key), ["notrack"]);
+  assert.ok(A.riskScore(r) > 10);
+});
+
+// ── 무료 진단 → 상담 신청
+test("상담 신청: 동의 · 연락처가 있어야 하고, 운영사 영업 파이프라인에 요약 숫자와 함께 들어간다", async () => {
+  const page = await f("/ads/tool");
+  const seed = jarOf(page), h = await page.text(), tk = csrfIn(h);
+  assert.match(h, /action="\/ads\/lead"/);
+  assert.ok(!/<form[^>]*>[\s\S]*?type="file"[\s\S]*?<\/form>/.test(h), "파일 칸은 어떤 폼 안에도 없다");
+  const send = (body) => f("/ads/lead", { method: "POST", headers: { cookie: seed, origin: BASE, "content-type": "application/x-www-form-urlencoded", "cf-connecting-ip": "198.51.100.7" },
+    body: new URLSearchParams({ _csrf: tk, ...body }) });
+  const base = { name: "홍길동", company: "길동상회<b>", phone: "010-2222-3333", d_platform: "coupang", d_cost: "524700", d_reported: "1530000", d_fake: "47", d_profit: "-322200", d_loss: "524700" };
+  assert.match((await send(base)).headers.get("location"), /err=1/, "동의 없이는 안 된다");
+  assert.match((await send({ ...base, agree: "1", phone: "123" })).headers.get("location"), /err=1/, "연락처가 없으면 안 된다");
+  const ok = await send({ ...base, agree: "1" });
+  assert.doesNotMatch(ok.headers.get("location"), /err=1/);
+  const app = await env.DB.prepare("SELECT * FROM applications WHERE source='ads' ORDER BY id DESC").first();
+  assert.equal(app.assoc_name, "길동상회<b>");
+  assert.equal(app.contact_phone, "010-2222-3333");
+  assert.match(app.message, /쿠팡 · 광고비 524,700원/);
+  assert.match(app.message, /허수 47%/);
+  const sup = await (await f("/super", { headers: { cookie: superJar } })).text();
+  assert.match(sup, /광고 진단/);
+  assert.ok(!sup.includes(`/super/application/${app.id}/approve`), "광고 진단 상담에는 홈페이지 발급 단추가 없다");
+  assert.ok(sup.includes("길동상회&lt;b&gt;"));
+});
+
+// ── 알림톡
+test("알림톡 API: 연동 키 · 켜짐 · 템플릿 · 버튼 주소를 보고, 갖춰지면 알리고로 보낸다", async () => {
+  const c = await A.getClient(env.DB, "1001");
+  const body = { kind: "daily", title: "어제 광고 요약", lines: ["광고비 1만원", "이익 2천원"], link: `${BASE}/ads/r/${c.token}` };
+  assert.equal((await api("POST", "/ads/api/notify/1001", body, "")).status, 401);
+  assert.deepEqual(await (await api("POST", "/ads/api/notify/1001", body)).json(), { ok: false, reason: "not_enabled" });
+  await env.DB.prepare("UPDATE ads_clients SET alimtalk=1, phone='01099998888' WHERE customer_id='1001'").run();
+  assert.equal((await (await api("POST", "/ads/api/notify/1001", body)).json()).reason, "template_not_configured");
+  assert.equal((await (await api("POST", "/ads/api/notify/1001", { ...body, link: "https://evil.example/x" })).json()).reason, "bad_link");
+  assert.equal((await (await api("POST", "/ads/api/notify/1001", { ...body, kind: "spam" })).json()).reason, "bad_kind");
+  const r = await postForm("/super/ads/alimtalk", superJar, { template: "TPL_ADS_01", daily_max: "2" });
+  assert.equal(r.status, 303);
+  // 알리고 키가 없으면 보내지 않는다
+  assert.equal((await (await api("POST", "/ads/api/notify/1001", body)).json()).reason, "notify_not_configured");
+  const env0 = env;
+  env = { ...env0, ALIGO_API_KEY: "k", ALIGO_USER_ID: "u", ALIGO_SENDER_KEY: "s", ALIGO_SENDER: "0212345678" };
+  const orig = globalThis.fetch, sent = [];
+  globalThis.fetch = async (u, init) => { sent.push({ u: String(u), body: init && init.body }); return { ok: true, status: 200, json: async () => String(u).includes("token") ? { code: 0, token: "T" } : { code: 0, info: { mid: 1 } } }; };
+  try {
+    const j = await (await api("POST", "/ads/api/notify/1001", { ...body, lines: ["1", "2", "3", "4", "5", "6"] })).json();
+    assert.equal(j.ok, true);
+    const msg = sent.map((x) => String(x.body instanceof URLSearchParams ? x.body.toString() : x.body)).join(" ");
+    assert.match(decodeURIComponent(msg.replace(/\+/g, " ")), /\[유어팀 광고 리포트\]\n어제 광고 요약\n\n1\n2\n3\n4\n5/);
+    assert.ok(!decodeURIComponent(msg).includes("\n6"), "다섯 줄까지만");
+    await api("POST", "/ads/api/notify/1001", body);
+    assert.equal((await (await api("POST", "/ads/api/notify/1001", body)).json()).reason, "daily_limit");
+  } finally { globalThis.fetch = orig; env = env0; }
+});
+
+// ── 고객이 직접 쿠팡 올리기
+test("고객 쿠팡 올리기: 링크 · 같은 사이트 · 형식 · 하루 10번", async () => {
+  const base = `/ads/r/${await tokenOf("1002")}`;
+  const report = JSON.stringify(AN.coupangReport(AN.parse(coupangSheet(), "coupang"), S, "c.xlsx"));
+  assert.equal((await clientPost(`${base}/coupang`, { report }, { origin: "https://evil.example" })).status, 403);
+  assert.equal((await clientPost(`${base}/coupang`, { report: "{bad" })).status, 400);
+  assert.equal((await clientPost(`${base}/coupang`, { report })).status, 200);
+  assert.equal((await A.getCoupang(env.DB, "1002")).fileName, "c.xlsx");
+  for (let i = 1; i < 10; i++) assert.equal((await clientPost(`${base}/coupang`, { report })).status, 200);
+  assert.equal((await clientPost(`${base}/coupang`, { report })).status, 429);
+});
+
+// ── AI 질문
+test("AI 질문: 열쇠가 없으면 칸도 없고 404, 있으면 리포트를 붙여 묻고 글자로만 돌려준다", async () => {
+  const tok = await tokenOf("1001"), base = `/ads/r/${tok}`;
+  const data0 = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await (await f(base)).text())[1]);
+  assert.equal(data0.canAsk, false);
+  assert.equal((await clientPost(`${base}/ask`, { question: "왜?" })).status, 404);
+  const env0 = env;
+  env = { ...env0, ANTHROPIC_API_KEY: "sk-ant-test-0000000000000000000000" };
+  const orig = globalThis.fetch;
+  let seen = null, reply = { stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: "<b>키워드2</b> 를 줄이세요." }] };
+  globalThis.fetch = async (u, init) => { seen = { u: String(u), h: init.headers, b: JSON.parse(init.body) }; return { ok: true, status: 200, json: async () => reply }; };
+  try {
+    const data1 = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await (await f(base)).text())[1]);
+    assert.equal(data1.canAsk, true);
+    assert.equal((await clientPost(`${base}/ask`, { question: "" })).status, 400);
+    assert.equal((await clientPost(`${base}/ask`, { question: "가".repeat(301) })).status, 400);
+    const r = await clientPost(`${base}/ask`, { question: "어떤 키워드를 줄일까요?" });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { answer: "<b>키워드2</b> 를 줄이세요." });
+    assert.equal(seen.u, "https://api.anthropic.com/v1/messages");
+    assert.equal(seen.h["anthropic-version"], "2023-06-01");
+    assert.equal(seen.h["x-api-key"], "sk-ant-test-0000000000000000000000");
+    assert.equal(seen.b.fallbacks, "default");
+    assert.deepEqual(seen.b.output_config, { effort: "low" });
+    assert.match(seen.b.messages[0].content, /질문: 어떤 키워드를 줄일까요\?$/);
+    assert.match(seen.b.messages[0].content, /"naver"/);
+    assert.ok(!seen.b.messages[0].content.includes("diagnostics"));
+    reply = { stop_reason: "refusal", content: [] };
+    assert.match((await (await clientPost(`${base}/ask`, { question: "다른 얘기" })).json()).error, /답을 드릴 수 없습니다/);
+    for (let i = 0; i < 20; i++) await clientPost(`${base}/ask`, { question: "또" });
+    assert.equal((await clientPost(`${base}/ask`, { question: "또" })).status, 429);
+  } finally { globalThis.fetch = orig; env = env0; }
+});
+
+// ── 승인형 적용 (네이버 API 는 가짜로 가로챈다 — 실제 네트워크 없음)
+import { createHmac } from "node:crypto";
+import { signNaver, levelOf } from "../src/naverAds.js";
+test("입찰가 제안: ±30% · 70원 · 10원 단위 · 최고 입찰가 · 방향", () => {
+  assert.deepEqual(A.proposeBid(1000, { dir: -1 }), { after: 800, note: "" });
+  assert.deepEqual(A.proposeBid(1000, { dir: 1, step: 0.25 }), { after: 1250, note: "" });
+  assert.equal(A.proposeBid(1000, { dir: 1, suggested: 1500 }).after, 1300, "±30% 로 묶는다");
+  assert.match(A.proposeBid(1000, { dir: 1, suggested: 1500 }).note, /30%/);
+  assert.equal(A.proposeBid(1000, { dir: -1, suggested: 900 }).after, 900);
+  assert.equal(A.proposeBid(90, { dir: -1 }).after, 70);
+  assert.match(A.proposeBid(70, { dir: -1 }).error, /최저/);
+  assert.equal(A.proposeBid(1000, { dir: 1, maxBid: 1100 }).after, 1100);
+  assert.match(A.proposeBid(1000, { dir: 1, maxBid: 900 }).error, /한도/);
+  assert.match(A.proposeBid(1000, { dir: -1, suggested: 1200 }).error, /방향/);
+  assert.equal(levelOf("nkw-1"), "keyword"); assert.equal(levelOf("grp-1"), "adgroup"); assert.equal(levelOf("nad-1"), "ad"); assert.equal(levelOf("x"), "");
+});
+
+test("네이버 서명: base64(HMAC-SHA256(비밀키, '시각.방법.경로'))", async () => {
+  const want = createHmac("sha256", "sec").update("1700000000000.PUT./ncc/keywords").digest("base64");
+  assert.equal(await signNaver("sec", "1700000000000", "PUT", "/ncc/keywords"), want);
+});
+
+function naverMock(store, { failPut = 0, failNeg = 400 } = {}) {
+  const calls = [];
+  const fn = async (u, init) => {
+    const url = new URL(String(u)), path = url.pathname, m = init.method;
+    calls.push({ m, path, query: url.search, h: init.headers, body: init.body ? JSON.parse(init.body) : undefined });
+    const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
+    if (m === "GET") { const o = store[path.split("/").pop()]; return o ? j(200, { ...o }) : j(404, { code: 1018, title: "not found" }); }
+    if (m === "PUT") {
+      if (failPut) return j(failPut, { code: 3505, title: "입찰가 오류" });
+      const objs = Array.isArray(calls.at(-1).body) ? calls.at(-1).body : [calls.at(-1).body];
+      for (const o of objs) store[o.nccKeywordId || o.nccAdgroupId || o.nccAdId] = o;
+      return j(200, calls.at(-1).body);
+    }
+    if (m === "POST") return failNeg ? j(failNeg, { code: 1, title: "unknown" }) : j(200, []);
+    return j(405, {});
+  };
+  return { calls, fn };
+}
+test("승인형 적용: 미리보기 → 확인 값 그대로 적용 → 기록 · 7일 잠금 · 되돌리기", async () => {
+  const rep = { ...REPORT, settings: { margin: 25, step: 0.2 }, period: { since: "2026-11-16", until: "2026-11-29", days: 14 },
+    items: [{ id: "nkw-a1", name: "키워드A", campaign: "캠", level: "keyword", cost: 14000, clk: 50, sales: 10000, profit: -11500, verdict: "감액", action: "입찰가 1000원 → 800원", suggestedBid: 800 },
+      { id: "nkw-g1", name: "그룹키워드", campaign: "캠", level: "keyword", cost: 1000, clk: 50, profit: 3000, verdict: "증액", suggestedBid: 0 },
+      { id: "grp-z9", name: "광고그룹Z", campaign: "캠", level: "adgroup", cost: 5000, clk: 60, profit: -5000, verdict: "중단 검토" }],
+    negativeKeywords: [{ term: "무료", campaign: "캠", adgroup: "g", adgroupId: "grp-z9", cost: 3000, clk: 20, reason: "전환 0" }] };
+  await api("PUT", "/ads/api/reports/1001", rep);
+  const store = {
+    "nkw-a1": { nccKeywordId: "nkw-a1", nccAdgroupId: "grp-z9", keyword: "키워드A", bidAmt: 1000, useGroupBidAmt: false, userLock: false },
+    "nkw-g1": { nccKeywordId: "nkw-g1", nccAdgroupId: "grp-z9", keyword: "그룹키워드", bidAmt: 70, useGroupBidAmt: true, userLock: false },
+    "grp-z9": { nccAdgroupId: "grp-z9", name: "광고그룹Z", bidAmt: 500, userLock: false },
+  };
+  const c = await A.getClient(env.DB, "1001");
+  const keyless = await A.applyAction(env, env.DB, c, { itemId: "nkw-a1", op: "bid_down", preview: true }, rep);
+  assert.match(keyless.error, /열쇠/);
+  const env2 = { ...env, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz", NAVER_ADS_CUSTOMER_ID: "999" };
+  const mock = naverMock(store);
+  const o = { fetchImpl: mock.fn };
+  // 미리보기는 네이버 값을 읽기만 한다
+  const pv = await A.applyAction(env2, env.DB, c, { itemId: "nkw-a1", op: "bid_down", preview: true }, rep, o);
+  assert.deepEqual([pv.preview, pv.before, pv.after], [true, 1000, 800]);
+  assert.ok(mock.calls.every((x) => x.m === "GET"));
+  const g = mock.calls[0];
+  assert.equal(g.path, "/ncc/keywords/nkw-a1");
+  assert.equal(g.h["X-Customer"], "1001");
+  assert.equal(g.h["X-API-KEY"], "key-0000-1111");
+  assert.equal(g.h["X-Signature"], createHmac("sha256", "secret-xyz").update(`${g.h["X-Timestamp"]}.GET./ncc/keywords/nkw-a1`).digest("base64"));
+  // 그 사이 값이 바뀐 척 — 화면이 본 값과 다르면 멈춘다
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "nkw-a1", op: "bid_down", expected: "750" }, rep, o)).error, /바뀌었습니다/);
+  const ok = await A.applyAction(env2, env.DB, c, { itemId: "nkw-a1", op: "bid_down", expected: "800" }, rep, o);
+  assert.equal(ok.ok, true);
+  const put = mock.calls.find((x) => x.m === "PUT");
+  assert.equal(put.path, "/ncc/keywords");
+  assert.equal(put.query, "?fields=bidAmt");
+  assert.ok(Array.isArray(put.body) && put.body[0].bidAmt === 800 && put.body[0].useGroupBidAmt === 0 && put.body[0].keyword === "키워드A", "GET 으로 받은 객체 전체를 배열로");
+  assert.equal(put.h["X-Signature"], createHmac("sha256", "secret-xyz").update(`${put.h["X-Timestamp"]}.PUT./ncc/keywords`).digest("base64"), "서명 경로에 쿼리를 넣지 않는다");
+  const [a] = await A.listActions(env.DB, "1001");
+  assert.deepEqual([a.applied, a.op, a.action, a.by_who], [1, "bid_down", "입찰가 낮춤", "operator"]);
+  assert.deepEqual(JSON.parse(a.apply_json), { level: "keyword", field: "bidAmt", objId: "nkw-a1", groupBid: false, beforeValue: 1000, afterValue: 800, status: 200 });
+  // 7일 잠금 (시뮬레이션: 주 1회가 가장 나음)
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "nkw-a1", op: "bid_down", preview: true }, rep, o)).error, /7일/);
+  // 그룹 입찰가를 쓰는 키워드는 그룹 입찰가(500)에서 계산하고, 이 키워드만 개별 입찰가로 바꾼다
+  const gp = await A.applyAction(env2, env.DB, c, { itemId: "nkw-g1", op: "bid_up", preview: true }, rep, o);
+  assert.deepEqual([gp.before, gp.after], [500, 600]);
+  assert.match(gp.label, /그룹 입찰가 대신/);
+  // 광고그룹 끄기: /ncc/adgroups/{id}?fields=userLock 에 객체 그대로, userLock=1
+  const pv2 = await A.applyAction(env2, env.DB, c, { itemId: "grp-z9", op: "off", preview: true }, rep, o);
+  assert.equal((await A.applyAction(env2, env.DB, c, { itemId: "grp-z9", op: "off", expected: String(pv2.after) }, rep, o)).ok, true);
+  const put2 = mock.calls.filter((x) => x.m === "PUT").at(-1);
+  assert.deepEqual([put2.path, put2.query, put2.body.userLock, Array.isArray(put2.body)], ["/ncc/adgroups/grp-z9", "?fields=userLock", 1, false]);
+  // 최신 리포트에 없는 항목 · 모르는 종류
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "nkw-none", op: "off", preview: true }, rep, o)).error, /리포트에 없는/);
+  // 제외 키워드: 거절되면 직접 등록 안내 + 목록
+  const neg = await A.applyAction(env2, env.DB, c, { itemId: "neg:grp-z9|무료", op: "negative", expected: "무료" }, rep, o);
+  assert.match(neg.error, /직접 등록/);
+  assert.deepEqual(neg.manual, ["무료"]);
+  // 네이버 거절은 쉬운 말로
+  const bad = naverMock({ ...store, "nkw-x": { nccKeywordId: "nkw-x", bidAmt: 1000 } }, { failPut: 400 });
+  const rep2 = { ...rep, items: [...rep.items, { id: "nkw-x", name: "x", campaign: "c", verdict: "감액", cost: 1, clk: 1 }] };
+  const p3 = await A.applyAction(env2, env.DB, c, { itemId: "nkw-x", op: "bid_down", preview: true }, rep2, { fetchImpl: bad.fn });
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "nkw-x", op: "bid_down", expected: String(p3.after) }, rep2, { fetchImpl: bad.fn })).error, /네이버가 요청을 거절했습니다: 입찰가 오류.*3505/);
+  // 되돌리기: 이전 입찰가로 · 두 번은 안 된다
+  const u = await A.undoAction(env2, env.DB, c, a.id, o);
+  assert.equal(u.ok, true);
+  assert.equal(store["nkw-a1"].bidAmt, 1000);
+  assert.equal(store["nkw-a1"].useGroupBidAmt, 0);
+  assert.match((await A.undoAction(env2, env.DB, c, a.id, o)).error, /이미 되돌렸/);
+  const off = (await A.listActions(env.DB, "1001")).find((x) => x.op === "off");
+  assert.equal((await A.undoAction(env2, env.DB, c, off.id, o)).ok, true);
+  assert.equal(store["grp-z9"].userLock, 0);
+  await env.DB.prepare("DELETE FROM ads_actions WHERE customer_id='1001'").run();
+});
+
+test("승인형 적용 주소는 운영사만 · 열쇠가 있을 때만 대시보드에 단추", async () => {
+  const anon = await f("/super/ads/client/1001/apply", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", origin: BASE }, body: "op=off" });
+  assert.notEqual(anon.status, 200);
+  const tok = await tokenOf("1001");
+  const d = (h) => JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(h)[1]);
+  assert.equal(d(await (await f(`/ads/r/${tok}`, { headers: { cookie: superJar } })).text()).apply, "", "열쇠가 없으면 단추 없음");
+  const env0 = env;
+  env = { ...env0, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz" };
+  try {
+    assert.equal(d(await (await f(`/ads/r/${tok}`, { headers: { cookie: superJar } })).text()).apply, "/super/ads/client/1001/apply");
+    assert.equal(d(await (await f(`/ads/r/${tok}`)).text()).apply, "", "고객에게는 단추가 없다");
+    const r = await postForm("/super/ads/client/1001/apply", superJar, { item_id: "nkw-none", op: "off", preview: "1" });
+    assert.equal(r.status, 400);
+    assert.match((await r.json()).error, /리포트에 없는/);
+  } finally { env = env0; }
+});
+
+// ── 전환 추적 점검 · 서비스 전 vs 지금 · 서비스 시작일
+test("전환 추적 점검: 운영사 콘솔에 페이지 표, 고객 데이터에는 그대로 · 글자 이스케이프", async () => {
+  const tracking = { status: "missing", summary: "공통 스크립트 없음", pages: [{ url: "https://shop.example/<x>", ok: false, wcs: false, conversion: false, https: true, status: 200, ms: 320, mobile: true, notes: ["wcslog.js 없음"] }] };
+  await api("PUT", "/ads/api/reports/1001", { ...REPORT, tracking, baseline: { since: "2026-09-01", until: "2026-09-30", days: 30, perDay: { cost: 10000, sales: 30000, clk: 50, profit: -500 } }, recentPerDay: { cost: 8000, sales: 33000, clk: 55, profit: 250 } });
+  const c = await A.getClient(env.DB, "1001");
+  assert.equal(JSON.parse(c.last_tracking).status, "missing");
+  const con = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(con, /전환 추적 점검/);
+  assert.match(con, /추적 없음/);
+  assert.ok(con.includes("https://shop.example/&lt;x&gt;"));
+  const data = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await (await f(`/ads/r/${c.token}`)).text())[1]);
+  assert.equal(data.report.tracking.status, "missing");
+  assert.equal(data.report.baseline.perDay.cost, 10000);
+  assert.equal(typeof data.appliedSaved, "number");
+});
+
+test("서비스 시작일: 처음 발송을 켤 때 오늘로 · 운영사가 고칠 수 있고 · sync 응답에", async () => {
+  await env.DB.prepare("UPDATE ads_clients SET started_at='', enabled=0 WHERE customer_id='1002'").run();
+  await postForm("/super/ads/client/1002", superJar, { name: "n", enabled: "1" });
+  assert.equal((await A.getClient(env.DB, "1002")).started_at, A.kstToday());
+  await postForm("/super/ads/client/1002", superJar, { name: "n", enabled: "1", started_at: "2026-10-01" });
+  assert.equal((await A.getClient(env.DB, "1002")).started_at, "2026-10-01");
+  await postForm("/super/ads/client/1002", superJar, { name: "n", started_at: "2026-13-45" });
+  assert.equal((await A.getClient(env.DB, "1002")).started_at, "2026-10-01", "틀린 날짜면 그대로");
+  const j = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
+  assert.equal(j.clients["1002"].startedAt, "2026-10-01");
+  assert.equal(j.clients["1002"].tuning, null);
+});
+
+test("월간 보고서: 서비스 전 vs 이번 달 하루 평균", async () => {
+  await api("PUT", "/ads/api/reports/1001/monthly/2026-11", { ...MONTHLY, month: "2026-11", period: { since: "2026-11-01", until: "2026-11-30", days: 30 }, totals: { cost: 240000, clk: 1500, sales: 900000, profit: 30000 },
+    baseline: { since: "2026-09-01", until: "2026-09-30", perDay: { cost: 10000, clk: 40, sales: 30000, profit: -500 } } });
+  const h = await (await f(`/ads/r/${await tokenOf("1001")}/m/2026-11`)).text();
+  assert.match(h, /서비스 전 vs 이번 달/);
+  assert.match(h, /▼ 20%/, "광고비 하루 8,000 vs 10,000");
+});
+
+// ── 기준값 자동 조정
+test("조치 목록 API: 연동 키 · since 형식 · 조치 전후 하루 평균", async () => {
+  assert.equal((await api("GET", "/ads/api/actions", null, "")).status, 401);
+  assert.equal((await api("GET", "/ads/api/actions?since=2026/11/01")).status, 400);
+  await env.DB.prepare(`INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, op, applied)
+    VALUES ('1001','naver','kw1','키워드','광고 끔','2026-11-02T00:00:00Z',?, '', 0)`).bind(JSON.stringify({ days: 14, perDay: { cost: 1000, profit: -500, sales: 100 } })).run();
+  await env.DB.prepare(`INSERT INTO ads_actions (customer_id, platform, item_id, action, done_at, before_json, op, applied, undone_at)
+    VALUES ('1001','naver','kw9','입찰가 낮춤','2026-11-02T00:00:00Z','{}','bid_down',1,'2026-11-03')`).run();
+  const j = await (await api("GET", "/ads/api/actions?since=2026-11-01")).json();
+  const a = j.actions.find((x) => x.itemId === "kw1");
+  assert.deepEqual([a.customerId, a.action, a.applied, a.before.costPerDay, a.before.profitPerDay], ["1001", "off", false, 1000, -500]);
+  assert.ok(a.after === null || typeof a.after.costPerDay === "number");
+  assert.ok(!j.actions.some((x) => x.itemId === "kw9"), "되돌린 조치는 빼고 보낸다");
+  await env.DB.prepare("DELETE FROM ads_actions WHERE customer_id='1001'").run();
+});
+
+test("기준값 조정 API: 범위 검사 · 저장 · sync 응답 · 콘솔 표시 · 기본값으로", async () => {
+  assert.equal((await api("PUT", "/ads/api/clients/1001/tuning", { upRatio: 5, downRatio: 0.8, step: 0.2 })).status, 400);
+  assert.equal((await api("PUT", "/ads/api/clients/1001/tuning", { upRatio: 1.2, downRatio: 1.2, step: 0.2 })).status, 400);
+  assert.equal((await api("PUT", "/ads/api/clients/1001/tuning", { upRatio: 1.2, downRatio: 0.8, step: 0.5 })).status, 400);
+  assert.equal((await api("PUT", "/ads/api/clients/9999/tuning", { upRatio: 1.2, downRatio: 0.8, step: 0.25 })).status, 404);
+  const ok = await api("PUT", "/ads/api/clients/1001/tuning", { upRatio: 1.2, downRatio: 0.8, step: 0.25, basis: { n: 12, successRate: 0.6 } });
+  assert.equal(ok.status, 200);
+  const j = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
+  assert.deepEqual([j.clients["1001"].tuning.upRatio, j.clients["1001"].tuning.step, j.clients["1001"].tuning.basis.n], [1.2, 0.25, 12]);
+  const con = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(con, /자동 조정된 기준: 증액 1\.2배 · 감액 0\.8배 · 조정폭 25% \(조치 12건 기준\)/);
+  await postForm("/super/ads/client/1001/tuning/reset", superJar, {});
+  assert.equal((await A.getClient(env.DB, "1001")).tuning, "");
+});
+
+// ── 인정할 전환 · 반품률 · 상품별 마진율 · 실험 켜기
+test("고객 설정: 인정할 전환 · 반품·취소율 · 실험 — 검사 후 sync 응답에", async () => {
+  await postForm("/super/ads/client/1002", superJar, { name: "n", conv_basis: "purchase_direct", refund_rate: "12.5", experiment: "1" });
+  let j = (await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json()).clients["1002"];
+  assert.deepEqual([j.convBasis, j.refundRate, j.experiment], ["purchase_direct", 12.5, true]);
+  await postForm("/super/ads/client/1002", superJar, { name: "n", conv_basis: "bogus", refund_rate: "95" });
+  j = (await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json()).clients["1002"];
+  assert.deepEqual([j.convBasis, j.refundRate, j.experiment], ["purchase_direct", 80, false], "모르는 값은 그대로, 80% 위는 80");
+  await postForm("/super/ads/client/1002", superJar, { name: "n", refund_rate: "" });
+  j = (await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json()).clients["1002"];
+  assert.equal(j.refundRate, null, "비우면 자동(null)");
+  assert.equal(j.convBasis, "purchase_direct");
+});
+
+test("상품별 마진율: 마진 계산기 CSV(BOM · 따옴표) · 한 줄 추가/빼기 · 범위 · 500개 상한", async () => {
+  const csv = '﻿"상품명","판매가","마진율(%)"\r\n"사과, 5kg",30000,"25.5"\r\n배,20000,150\r\n"<b>귤</b>",10000,12\r\n';
+  const r1 = await postForm("/super/ads/client/1002/margins", superJar, { op: "csv", csv });
+  assert.match(decodeURIComponent(r1.headers.get("location")), /2개를 읽었습니다 \(마진율이 1~100 이 아닌 1줄은 뺐습니다\)/);
+  let m = (await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json()).clients["1002"].productMargins;
+  assert.deepEqual(m, { "사과, 5kg": 25.5, "<b>귤</b>": 12 });
+  await postForm("/super/ads/client/1002/margins", superJar, { op: "add", name: "  배  ", margin: "30" });
+  await postForm("/super/ads/client/1002/margins", superJar, { op: "remove", name: "사과, 5kg" });
+  m = A.parseMargins((await A.getClient(env.DB, "1002")).product_margins);
+  assert.deepEqual(m, { "<b>귤</b>": 12, "배": 30 });
+  assert.match((await postForm("/super/ads/client/1002/margins", superJar, { op: "csv", csv: "a,b\n1,2" })).headers.get("location"), /err=1/);
+  assert.match((await postForm("/super/ads/client/1002/margins", superJar, { op: "add", name: "x", margin: "0" })).headers.get("location"), /err=1/);
+  const big = "상품명,마진율(%)\n" + Array.from({ length: 501 }, (_, i) => `상품${i},20`).join("\n");
+  assert.match(decodeURIComponent((await postForm("/super/ads/client/1002/margins", superJar, { op: "csv", csv: big })).headers.get("location")), /500개까지/);
+  const h = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.ok(h.includes("&lt;b&gt;귤&lt;/b&gt;") && !h.includes("<b>귤</b>"));
+  assert.match(h, /상품별 마진율 <span class="badge badge-ok">2개/);
+  await postForm("/super/ads/client/1002/margins", superJar, { op: "clear" });
+  assert.equal((await A.getClient(env.DB, "1002")).product_margins, "");
+});
+
+test("추천 적중률: 운영사 콘솔 · 월간 보고서에 (숫자 검사 · 이스케이프)", async () => {
+  const backtest = { stopPrecision: 0.82, upPrecision: 1.7, summary: "끄기 추천 11건 중 9건 <맞음>", windows: [{ verdict: "1주 전", outcome: "손해 줄어듦", stop: { n: 11, correct: 9 }, up: { n: 4, correct: 3 } }] };
+  await api("PUT", "/ads/api/reports/1001", { ...REPORT, backtest });
+  const b = JSON.parse((await A.getClient(env.DB, "1001")).last_backtest);
+  assert.deepEqual([b.stopPrecision, b.upPrecision], [0.82, null], "0~1 밖의 비율은 버린다");
+  const con = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(con, /추천 적중률 \(지난 4주 검증\): 끄기 추천 적중 82% · 증액 추천 적중 -/);
+  assert.ok(con.includes("&lt;맞음&gt;"));
+  assert.match(con, /9\/11/);
+  const mh = await (await f(`/ads/r/${await tokenOf("1001")}/m/2026-11`)).text();
+  assert.match(mh, /추천 적중률 \(지난 4주 검증\)/);
+});
+
+test("적용 확장: 새 키워드 등록(되돌리면 끔) · 진 문구 끄기 · 하루 예산 +20%(증액 · 유지만) · 대조군은 손대지 않음", async () => {
+  const rep = { ...REPORT, settings: { margin: 25, step: 0.2 }, period: { since: "2026-11-16", until: "2026-11-29", days: 14 },
+    items: [{ id: "nkw-c1", name: "대조군키워드", campaign: "캠", verdict: "감액", experiment: "control", cost: 100, clk: 50 }],
+    positiveKeywords: [{ term: "새 검색어", campaign: "캠", adgroup: "g", adgroupId: "grp-p1", clk: 30, cost: 9000, ctr: 0.03 }, { term: "그룹없음", clk: 1 }],
+    adTests: [{ adgroup: "g", campaign: "캠", winner: "A", loserAdId: "nad-l1", loser: "B", winnerCtr: 0.04, loserCtr: 0.01 }],
+    budgetLimited: [{ campaignId: "cmp-b1", campaign: "캠B", budget: 30000, spent: 30000, verdict: "증액" }, { campaignId: "cmp-b2", campaign: "캠C", budget: 10000, verdict: "감액" }] };
+  await api("PUT", "/ads/api/reports/1001", rep);
+  const store = { "nad-l1": { nccAdId: "nad-l1", userLock: false }, "cmp-b1": { nccCampaignId: "cmp-b1", name: "캠B", dailyBudget: 30000, useDailyBudget: true }, "cmp-b2": { nccCampaignId: "cmp-b2", dailyBudget: 10000 } };
+  const calls = [];
+  const fetchImpl = async (u, init) => {
+    const url = new URL(String(u)), m = init.method, body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ m, path: url.pathname, query: url.search, body, h: init.headers });
+    const j = (st, d) => ({ ok: st < 300, status: st, json: async () => d });
+    if (m === "POST" && url.pathname === "/ncc/keywords") { const k = { nccKeywordId: "nkw-new1", nccAdgroupId: url.searchParams.get("nccAdgroupId"), keyword: body[0].keyword, userLock: false }; store[k.nccKeywordId] = k; return j(200, [k]); }
+    if (m === "GET") { const o = store[url.pathname.split("/").pop()]; return o ? j(200, { ...o }) : j(404, {}); }
+    if (m === "PUT") { const o = Array.isArray(body) ? body[0] : body; store[o.nccKeywordId || o.nccAdId || o.nccCampaignId] = o; return j(200, body); }
+    return j(400, {});
+  };
+  const o = { fetchImpl };
+  const env2 = { ...env, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz" };
+  const c = await A.getClient(env.DB, "1001");
+  const go = async (itemId, op) => {
+    const p = await A.applyAction(env2, env.DB, c, { itemId, op, preview: true }, rep, o);
+    if (!p.preview) return p;
+    return A.applyAction(env2, env.DB, c, { itemId, op, expected: String(p.after) }, rep, o);
+  };
+  // 대조군
+  assert.match((await go("nkw-c1", "bid_down")).error, /대조군/);
+  // 새 키워드
+  assert.equal((await go("pos:grp-p1|새 검색어", "add_keyword")).ok, true);
+  const post = calls.find((x) => x.m === "POST");
+  assert.deepEqual([post.path, post.query, post.body], ["/ncc/keywords", "?nccAdgroupId=grp-p1", [{ keyword: "새 검색어" }]]);
+  assert.equal(post.h["X-Signature"], createHmac("sha256", "secret-xyz").update(`${post.h["X-Timestamp"]}.POST./ncc/keywords`).digest("base64"));
+  assert.match((await go("pos:|그룹없음", "add_keyword")).error, /직접 등록/);
+  // 진 문구 끄기
+  assert.equal((await go("nad-l1", "off")).ok, true);
+  const putAd = calls.filter((x) => x.m === "PUT").at(-1);
+  assert.deepEqual([putAd.path, putAd.query, putAd.body.userLock], ["/ncc/ads/nad-l1", "?fields=userLock", 1]);
+  // 예산
+  const pb = await A.applyAction(env2, env.DB, c, { itemId: "cmp-b1", op: "budget_up", preview: true }, rep, o);
+  assert.deepEqual([pb.before, pb.after], [30000, 36000]);
+  assert.equal((await A.applyAction(env2, env.DB, c, { itemId: "cmp-b1", op: "budget_up", expected: "36000" }, rep, o)).ok, true);
+  const putB = calls.filter((x) => x.m === "PUT").at(-1);
+  assert.deepEqual([putB.path, putB.query, putB.body.dailyBudget, putB.body.name], ["/ncc/campaigns/cmp-b1", "?fields=budget", 36000, "캠B"]);
+  assert.match((await go("cmp-b2", "budget_up")).error, /증액/);
+  assert.match((await go("cmp-b1", "bid_down")).error, /7일|예산 올리기만/);
+  // 기록 · 되돌리기
+  const acts = await A.listActions(env.DB, "1001");
+  const add = acts.find((x) => x.op === "add_keyword"), bud = acts.find((x) => x.op === "budget_up");
+  assert.equal(JSON.parse(add.apply_json).objId, "nkw-new1");
+  assert.equal((await A.undoAction(env2, env.DB, c, add.id, o)).ok, true);
+  assert.equal(store["nkw-new1"].userLock, 1, "새로 만든 키워드는 되돌리면 꺼진다");
+  const putK = calls.filter((x) => x.m === "PUT").at(-1);
+  assert.deepEqual([putK.path, putK.query, Array.isArray(putK.body)], ["/ncc/keywords", "?fields=userLock", true]);
+  assert.equal((await A.undoAction(env2, env.DB, c, bud.id, o)).ok, true);
+  assert.equal(store["cmp-b1"].dailyBudget, 30000);
+  // 예산 변경이 거절되면 직접 바꾸는 안내
+  await env.DB.prepare("DELETE FROM ads_actions WHERE customer_id='1001'").run();
+  const failing = async (u, init) => (init.method === "PUT" ? { ok: false, status: 400, json: async () => ({ code: 1, title: "bad field" }) } : fetchImpl(u, init));
+  const p2 = await A.applyAction(env2, env.DB, c, { itemId: "cmp-b1", op: "budget_up", preview: true }, rep, { fetchImpl: failing });
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "cmp-b1", op: "budget_up", expected: String(p2.after) }, rep, { fetchImpl: failing })).error, /직접 변경/);
+  await env.DB.prepare("DELETE FROM ads_actions WHERE customer_id='1001'").run();
+});
+
+test("효과 검증 실험: 처음 리포트에서 기준을 찍고, 한 기간 뒤 이중차분 · 다시 시작", async () => {
+  await env.DB.prepare("DELETE FROM ads_experiments").run();
+  const today = A.kstToday(), plus = (k) => new Date(Date.parse(today + "T00:00:00Z") + k * 86400000).toISOString().slice(0, 10);
+  const first = { ...REPORT, experiment: { test: 1, control: 1, note: "절반만 추천대로" }, period: { since: plus(-13), until: today, days: 14 },
+    items: [{ id: "nkw-t1", name: "실험", experiment: "test", profit: -1400, cost: 2800 }, { id: "nkw-k1", name: "대조", experiment: "control", profit: -1400, cost: 2800 }, { id: "nkw-x", name: "밖", profit: 0 }] };
+  await api("PUT", "/ads/api/reports/1001", first);
+  let e = await A.getExperiment(env.DB, "1001");
+  assert.deepEqual([e.startedAt, e.nTest, e.nControl, e.result], [today, 1, 1, null]);
+  // 아직 한 기간이 안 찼다
+  await api("PUT", "/ads/api/reports/1001", first);
+  e = await A.getExperiment(env.DB, "1001");
+  assert.equal(e.result.measuring, true);
+  assert.match(A.experimentLine(e), /효과 검증 실험 중/);
+  // 시작 다음 날부터의 기간: 실험군 하루 -100 → +50, 대조군은 사라짐(0) → (150) − (100) = 50
+  await api("PUT", "/ads/api/reports/1001", { ...first, period: { since: plus(1), until: plus(14), days: 14 }, items: [{ id: "nkw-t1", experiment: "test", profit: 700, cost: 1400 }] });
+  e = await A.getExperiment(env.DB, "1001");
+  assert.deepEqual([e.result.measuring, e.result.diff, e.status], [false, 50, "measured"]);
+  assert.equal(A.experimentLine(e), "실험 결과: 추천을 따른 쪽이 항목 하나당 하루 평균 50원 더 남음 (1개 vs 1개)");
+  const data = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await (await f(`/ads/r/${await tokenOf("1001")}`)).text())[1]);
+  assert.match(data.experiment, /50원 더 남음/);
+  const con = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(con, /실험 다시 시작/);
+  await postForm("/super/ads/client/1001/experiment/reset", superJar, {});
+  assert.equal(await A.getExperiment(env.DB, "1001"), null);
+});

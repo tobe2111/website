@@ -1,0 +1,776 @@
+// 네이버 광고 리포트 — 화면 (서비스 소개 · 무료 분석 도구 · 고객사 대시보드 · 운영사 콘솔).
+//
+// 보안 정책(CSP)은 손대지 않는다: script-src 'self' 그대로.
+//   · 차트는 외부 라이브러리(Chart.js) 대신 우리 스크립트(public/js/ads-chart.js)가 SVG 로 그린다.
+//   · 엑셀은 외부 라이브러리(SheetJS) 대신 우리 스크립트(public/js/ads-xlsx.js)가 브라우저 안에서 푼다.
+//   · 리포트 데이터는 실행되지 않는 <script type="application/json"> 에 담아 넘긴다(인라인 실행 스크립트 없음).
+//   그래서 이 화면들 때문에 바깥 도메인의 스크립트를 열어 둘 필요가 없다. 고객 매출 파일을 다루는 화면에
+//   남의 서버 스크립트가 돌지 않는다는 것 자체가 장점이기도 하다.
+//
+// 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
+import { esc, kstStamp } from "./util.js";
+import { layout, assetUrl, flash, ORIGIN } from "./render.js";
+import { html, json, notFoundResponse } from "./http.js";
+import * as D from "./db.js";
+import * as A from "./ads.js";
+import { BIZ, serviceHostPath } from "./homepageSite.js";
+import { naverAdsReady } from "./naverAds.js";
+import { askEnabled, askClaude, compactContext, ASK_MAX_CHARS, ASK_PER_DAY } from "./adsAi.js";
+import { turnstileWidget, turnstileScript, turnstileVerify } from "./turnstile.js";
+import { back } from "./http.js";
+import { cap, EMAIL_RE } from "./util.js";
+
+const PRODUCT = { name: "유어팀 광고 리포트", home: "/ads", mark: "storefront", nav: false };
+const CSS = () => `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />`;
+const js = (...files) => files.map((f) => `<script src="${assetUrl(f)}" defer></script>`).join("");
+
+// 실행되지 않는 데이터 블록에 JSON 을 넣는다. '<' 를 \u003c 로 바꿔 </script> 로 블록이 끊기지 않게 하고,
+// 옛 JS 엔진이 줄바꿈으로 읽는 U+2028/2029 도 이스케이프한다.
+export function safeJson(v) {
+  return JSON.stringify(v === undefined ? null : v)
+    .replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+}
+
+// 이 서비스는 유어팀 자신의 것이다. 상인회 · 프랜차이즈 고객사의 도메인(테넌트)과,
+// 결제대행사 심사를 받은 홈페이지 제작 서비스 도메인(광고 · 마케팅 소개 금지)에서는 열지 않는다.
+function offSite(ctx) {
+  if (ctx.assoc) return true;
+  return !!serviceHostPath(ctx.url && ctx.url.hostname, ctx.env && ctx.env.SERVICE_HOST, "/");
+}
+
+const won = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
+
+// ======================= 서비스 소개 (/ads) =======================
+export async function adsLanding(ctx) {
+  if (offSite(ctx)) return notFoundResponse(ctx);
+  const { db, user, csrf } = ctx;
+  const email = (await D.getSetting(db, "contact_email").catch(() => "")) || BIZ.email;
+  const phone = (await D.getSetting(db, "contact_phone").catch(() => "")) || BIZ.phone;
+  const tel = String(phone).replace(/[^0-9+]/g, "");
+  const body = `<div class="ads">
+  <section class="ads-hero"><div class="container">
+    <p class="ads-eyebrow">광고 실마진 리포트</p>
+    <h1 class="ads-h1">광고로 <em>실제로 남는 돈</em>을<br />매일 아침 알려 드립니다</h1>
+    <p class="ads-lead">쿠팡 · 네이버 광고 화면의 ROAS 만 보고 광고비를 늘리면, 남는 줄 알았던 광고가 손해일 때가 많습니다.
+      원가 · 수수료를 뺀 <b>진짜 이익</b>으로 다시 계산해, 올릴 광고 · 내릴 광고 · 끌 광고를 골라 드립니다.</p>
+    <div class="ads-actions">
+      <a class="btn btn-primary" href="/ads/tool">무료로 내 광고 분석해 보기</a>
+      <a class="btn btn-ghost" href="#contact">상담 문의</a>
+    </div>
+    <p class="ads-note">무료 분석 도구는 회원가입 없이 바로 씁니다. 올린 파일은 내 컴퓨터 안에서만 계산되고 어디에도 전송되지 않습니다.</p>
+  </div></section>
+
+  <section class="section"><div class="container narrow">
+    <h2 class="ads-h2">광고 화면의 ROAS 에는 허수가 섞여 있습니다</h2>
+    <ul class="ads-list">
+      <li><b>다른 상품이 팔린 것까지 광고 덕으로 칩니다.</b> 광고를 누르고 들어와 다른 상품을 사도, 광고 매출로 잡히는 경우가 많습니다.</li>
+      <li><b>며칠 뒤의 구매까지 광고 덕으로 칩니다.</b> 쿠팡은 광고를 본 뒤 14일 안의 구매까지 광고 매출에 넣습니다.</li>
+      <li><b>원가 · 수수료 · 배송비가 빠져 있습니다.</b> ROAS 300% 도 마진율이 25% 라면 손해입니다. 마진 25% 의 손익분기 ROAS 는 400% 입니다.</li>
+      <li><b>광고가 없어도 샀을 손님</b>도 광고 매출에 섞여 있습니다.</li>
+    </ul>
+    <p class="ads-formula">실제 이익 = 인정 매출 × (1 − 자연구매 비율) × 마진율 − 광고비</p>
+  </div></section>
+
+  <section class="section ads-alt"><div class="container">
+    <h2 class="ads-h2">받으시는 것</h2>
+    <div class="ads-cards">
+      <div class="ads-card"><b>매일 아침 메일</b><p>어제와 최근 4주 광고 성과를 사장님 눈높이의 쉬운 말로 정리한 AI 코멘트가 메일로 옵니다.</p></div>
+      <div class="ads-card"><b>우리 가게 전용 대시보드</b><p>로그인 없이 링크 하나로 엽니다. 광고비 · 실제 이익 · 일별 흐름 · 캠페인별 성과를 한 화면에서 봅니다.</p></div>
+      <div class="ads-card"><b>키워드별 추천</b><p>키워드 · 광고그룹마다 <b>올리기 · 유지 · 내리기 · 끄기 검토</b> 를 실제 이익 기준으로 골라 드립니다. 데이터가 적은 것은 섣불리 판단하지 않고 보류합니다.</p></div>
+      <div class="ads-card"><b>새 키워드 추천</b><p>잘 되는 키워드와 연관된 키워드 중 아직 쓰지 않는 것을 월간 검색수 순으로 알려 드립니다.</p></div>
+    </div>
+  </div></section>
+
+  <section class="section"><div class="container narrow">
+    <h2 class="ads-h2">미리 알아 두실 점</h2>
+    <ul class="ads-list ads-honest">
+      <li><b>광고 설정을 자동으로 바꾸지 않습니다.</b> 분석하고 추천만 합니다. 입찰가 · 예산 변경은 사장님(또는 담당자)이 확인한 뒤 직접 반영합니다.</li>
+      <li><b>매일 자동으로 모으는 것은 네이버 검색광고입니다.</b> 쿠팡은 광고 데이터를 자동으로 가져오는 공개 방법(API)이 없어, 쿠팡 광고센터에서 받은 엑셀 보고서를 올려 분석합니다.</li>
+      <li><b>마진율은 사장님이 알려 주셔야 정확합니다.</b> 상품마다 마진이 다르면 결과도 달라집니다.</li>
+      <li>추천은 지난 기간의 숫자를 바탕으로 한 판단입니다. 계절 · 행사 · 재고 같은 사정은 숫자에 다 담기지 않습니다.</li>
+    </ul>
+  </div></section>
+
+  <section class="section ads-alt" id="contact"><div class="container narrow">
+    <h2 class="ads-h2">상담 문의</h2>
+    <p>이용 방법과 비용은 상담으로 안내해 드립니다. 먼저 <a href="/ads/tool">무료 분석 도구</a>로 지금 광고가 남는지부터 확인해 보셔도 됩니다.</p>
+    <div class="ads-actions">
+      ${tel ? `<a class="btn btn-primary" href="tel:${esc(tel)}">전화 ${esc(phone)}</a>` : ""}
+      ${email ? `<a class="btn btn-ghost" href="mailto:${esc(email)}">메일 ${esc(email)}</a>` : ""}
+      <a class="btn btn-ghost" href="${esc(BIZ.kakao)}" target="_blank" rel="noopener">카카오톡 문의</a>
+    </div>
+  </div></section>
+</div>`;
+  return html(layout({ title: "광고 실마진 리포트", user, body, csrf, product: PRODUCT, head: CSS(),
+    description: "쿠팡 · 네이버 광고의 ROAS 허수를 걷어내고 실제로 남는 돈으로 다시 계산합니다. 매일 아침 AI 코멘트 메일과 전용 대시보드로 올릴 광고 · 내릴 광고를 알려 드립니다." }));
+}
+
+// ======================= 무료 분석 도구 (/ads/tool) =======================
+// 파일은 서버로 오지 않는다 — 이 화면에는 업로드 폼(action)이 없고, 계산은 전부 ads-tool.js 가 브라우저 안에서 한다.
+export async function adsTool(ctx) {
+  if (offSite(ctx)) return notFoundResponse(ctx);
+  const sel = (id, opts) => `<select id="${id}">${opts}</select>`;
+  const body = `<div class="ads ads-app" id="adsTool">
+  <div class="container">
+    <section class="ads-panel">
+      <div class="ads-toolhead">
+        <div><p class="ads-eyebrow">무료 · 회원가입 없음</p>
+          <h1 class="ads-h1 ads-h1-sm">광고 실마진 분석</h1>
+          <p class="ads-sub">광고 보고서를 올리면 허수 전환을 걷어내고 실제로 남는 돈을 계산해 올릴 · 내릴 광고를 알려 드립니다.</p></div>
+        <div class="ads-seg" role="tablist" aria-label="광고 매체">
+          <button type="button" class="ads-ptab" data-platform="coupang" role="tab">쿠팡 광고</button>
+          <button type="button" class="ads-ptab" data-platform="naver" role="tab">네이버 검색광고</button>
+        </div>
+      </div>
+      <label class="ads-drop" id="dropZone" for="fileInput">
+        <b id="dropText">광고 보고서 파일을 선택하거나 여기로 끌어다 놓으세요</b>
+        <span id="dropHint" class="ads-muted"></span>
+        <span class="ads-muted">파일은 이 브라우저 안에서만 계산되고 어디에도 전송되지 않습니다. 엑셀(.xlsx) · CSV 파일을 열 수 있습니다.</span>
+      </label>
+      <input type="file" id="fileInput" accept=".xlsx,.csv" class="ads-hide" />
+      <p id="error" class="flash flash-err ads-hide" role="alert"></p>
+      <noscript><p class="flash flash-err">이 도구는 브라우저의 자바스크립트로 계산합니다. 자바스크립트를 켜 주세요.</p></noscript>
+    </section>
+
+    <section class="ads-panel ads-hide" id="settingsCard">
+      <h2 class="ads-h3">계산 기준</h2>
+      <p class="ads-muted">값을 바꾸면 바로 다시 계산됩니다. 이 브라우저에 기억됩니다.</p>
+      <div class="ads-form">
+        <label>기본 마진율 (%)<input id="setMargin" type="number" min="1" max="100" step="0.5" inputmode="decimal" />
+          <small>판매가에서 원가 · 수수료 · 배송비를 뺀 순이익 비율</small></label>
+        <label>인정할 전환${sel("setBasis", "")}<small id="basisHint"></small></label>
+        <label>자연구매 차감 (%)<input id="setOrganic" type="number" min="0" max="90" step="5" inputmode="decimal" />
+          <small>광고가 없어도 어차피 샀을 구매 비율 (모르면 0~20)</small></label>
+        <label>판단 최소 클릭수<input id="setMinClicks" type="number" min="1" step="5" inputmode="numeric" />
+          <small>이보다 적으면 "판단 보류"(데이터 부족)</small></label>
+      </div>
+      <label class="ads-check"><input id="setVat" type="checkbox" /> 광고비에 부가세 10% 더해서 계산 <small id="vatHint" class="ads-muted"></small></label>
+      <details class="ads-units" id="unitMarginBox">
+        <summary><span id="unitLabel">상품</span>별 마진율 따로 넣기 <small id="unitCount" class="ads-muted"></small></summary>
+        <p class="ads-muted">비워 두면 기본 마진율을 씁니다. 광고비가 큰 순서입니다.</p>
+        <div id="unitMarginList" class="ads-unitlist"></div>
+      </details>
+    </section>
+
+    <div id="resultArea" class="ads-hide">
+      <div id="kpis" class="ads-kpis"></div>
+      <section class="ads-panel">
+        <div class="ads-row"><h2 class="ads-h3">분석 요약</h2>
+          <button type="button" id="copySummary" class="btn btn-ghost btn-xs">고객사 안내문 복사</button></div>
+        <div id="summary" class="ads-summary"></div>
+      </section>
+      <div class="ads-two">
+        <section class="ads-panel" id="dailyBox"><h2 class="ads-h3">일별 광고비와 실제 이익</h2><div id="dailyChart" class="ads-chart"></div></section>
+        <section class="ads-panel"><h2 class="ads-h3">광고비가 어디로 가나</h2><div id="verdictChart" class="ads-chart"></div></section>
+      </div>
+      <section class="ads-panel">
+        <div class="ads-row ads-filters">
+          <h2 class="ads-h3">추천 조치</h2>
+          ${sel("groupBy", "")}
+          ${sel("verdictFilter", `<option value="">전체</option><option>증액</option><option>유지</option><option>감액</option><option>중단 검토</option><option>판단 보류</option>`)}
+          <input id="search" type="search" placeholder="이름 검색" aria-label="이름 검색" />
+          <button type="button" id="exportBtn" class="btn btn-ghost btn-xs">엑셀에서 여는 파일(CSV)로 저장</button>
+        </div>
+        <div class="table-scroll"><table class="ads-table"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+        <p id="tableNote" class="ads-muted"></p>
+      </section>
+      <section class="ads-panel ads-lead ads-noprint" id="lead">
+        <h2 class="ads-h3" id="leadTitle">새는 광고비, 같이 잡아 드릴까요?</h2>
+        <p class="ads-muted">무료 상담을 신청하시면 담당자가 연락드립니다. 동의하시면 <b>위 진단의 요약 숫자</b>(광고비 · 허수 비율 · 실제 이익)만 함께 전달됩니다. 올린 파일은 보내지 않습니다.</p>
+        <form method="post" action="/ads/lead" class="ads-form ads-lead-form">
+          <label>이름<input type="text" name="name" maxlength="60" required autocomplete="name" /></label>
+          <label>업체명<input type="text" name="company" maxlength="100" required autocomplete="organization" /></label>
+          <label>휴대폰<input type="tel" name="phone" maxlength="20" autocomplete="tel" /></label>
+          <label>메일<input type="email" name="email" maxlength="120" autocomplete="email" /></label>
+          <input type="hidden" name="d_platform" value="" /><input type="hidden" name="d_cost" value="" /><input type="hidden" name="d_reported" value="" />
+          <input type="hidden" name="d_fake" value="" /><input type="hidden" name="d_profit" value="" /><input type="hidden" name="d_loss" value="" />
+          <label class="ads-check ads-wide2"><input type="checkbox" name="agree" value="1" required /> 상담을 위한 개인정보(이름 · 업체명 · 연락처)와 진단 요약 숫자 수집 · 이용에 동의합니다. <a href="/privacy" target="_blank">개인정보처리방침</a></label>
+          ${turnstileWidget(ctx.env)}
+          <div class="ads-wide2"><button class="btn btn-primary">무료 상담 받기</button></div>
+        </form>
+      </section>
+      <p class="ads-noprint ads-center"><button type="button" class="btn btn-ghost btn-sm" data-print>진단 결과 인쇄 · PDF로 저장</button></p>
+      <p class="ads-muted ads-center">이 계산은 참고용입니다. 광고 설정은 직접 확인하고 바꿔 주세요. · <a href="/ads">매일 자동으로 받아 보기 →</a></p>
+    </div>
+  </div>
+</div>`;
+  return html(layout({ title: "광고 실마진 분석 (무료)", user: ctx.user, body: flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok") + body, csrf: ctx.csrf, product: PRODUCT, head: CSS(),
+    description: "쿠팡 · 네이버 광고 보고서 엑셀을 올리면 허수 전환을 걷어내고 실제로 남는 돈을 계산합니다. 파일은 브라우저 밖으로 나가지 않습니다.",
+    scripts: turnstileScript(ctx.env) + js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-chart.js", "/js/ads-tool.js", "/js/ads-print.js") }));
+}
+
+// ======================= 고객사 대시보드 (/ads/r/:token) =======================
+// 로그인 없이 링크만으로 연다 — 링크가 곧 열쇠다. 그래서 검색엔진에 안 걸리게, 캐시에 안 남게,
+// 다른 사이트로 넘어갈 때 주소(열쇠)가 따라가지 않게 한다.
+const PRIVATE_HEADERS = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" };
+const PRIVATE_HEAD = `<meta name="referrer" content="no-referrer" />`;
+
+export async function adsDashboard(ctx) {
+  if (offSite(ctx)) return notFoundResponse(ctx);
+  const t = String((ctx.params && ctx.params.token) || "");
+  const c = A.TOKEN_RE.test(t) ? await A.getClientByToken(ctx.db, t) : null;
+  if (!c) {
+    const body = `<div class="ads"><section class="section"><div class="container narrow ads-center">
+      <h1 class="ads-h2">링크가 맞지 않습니다</h1>
+      <p class="ads-muted">링크가 바뀌었을 수 있습니다. 담당자에게 새 링크를 요청해 주세요.</p></div></section></div>`;
+    return html(layout({ title: "페이지를 찾을 수 없습니다", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD }), 404, PRIVATE_HEADERS);
+  }
+  const [report, coupang, actions, months, experiment] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
+    A.listActions(ctx.db, c.customer_id), A.listMonths(ctx.db, c.customer_id), A.getExperiment(ctx.db, c.customer_id)]);
+  const title = `${c.name} 광고 리포트`;
+  if (!isOperator(ctx)) await A.recordView(ctx.db, c.customer_id).catch(() => {});
+  if (report) delete report.diagnostics; // 운영사용 점검 메모는 고객에게 보내지 않는다
+  if (!report && !coupang) {
+    const body = `<div class="ads"><section class="section"><div class="container narrow">
+      <section class="ads-panel"><p class="ads-eyebrow">유어팀 광고 리포트</p>
+        <h1 class="ads-h2">${esc(c.name)} 님</h1>
+        <p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p></section>
+      <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, null, null, actions, months), empty: true })}</script>
+      <div id="adsApp"></div></div></section></div>`;
+    // 리포트가 없어도 쿠팡 보고서는 사장님이 직접 올릴 수 있다 — 그 칸만 그린다
+    return html(layout({ title, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
+      scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
+  }
+  const body = `<div class="ads ads-app"><div class="container">
+    <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, report, coupang, actions, months), experiment: experiment ? A.experimentLine(experiment) : "" })}</script>
+    <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>
+    <noscript><p class="flash flash-err">이 화면은 브라우저의 자바스크립트로 그립니다. 자바스크립트를 켜 주세요.</p></noscript>
+  </div></div>`;
+  return html(layout({ title, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
+    scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-chart.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
+}
+
+const isOperator = (ctx) => !!(ctx.user && ctx.user.role === "SUPERADMIN");
+function dashData(ctx, c, report, coupang, actions, months) {
+  const operator = isOperator(ctx);
+  const list = A.actionsWithEffect(actions, report, coupang).map((a, i) => ({ ...a,
+    canDelete: operator || A.canClientDelete(actions[i]) }));
+  return { name: c.name, report, coupang, actions: list, saved: A.totalSaved(list), appliedSaved: A.totalSaved(list.filter((a) => a.applied && !a.undoneAt)), months, actionKinds: A.ACTIONS,
+    csrf: ctx.csrf || "", operator, base: `/ads/r/${c.token}`, canAsk: askEnabled(ctx.env), askMax: ASK_MAX_CHARS,
+    settings: { margin: c.margin, organic: c.organic, minClicks: c.min_clicks },
+    // 승인형 적용 — 로그인한 운영사이고 네이버 광고 API 열쇠가 있을 때만 단추가 생긴다
+    apply: operator && naverAdsReady(ctx.env) ? `/super/ads/client/${c.customer_id}/apply` : "" };
+}
+
+// ---------- 조치함 (추천 실행 기록) ----------
+// 고객은 링크(토큰)로, 운영사는 로그인한 채로 같은 대시보드에서 표시한다. 둘 다 CSRF 토큰을 실은 폼 전송이고,
+// 다른 사이트에서 보낸 요청(Origin 불일치)은 막는다. 고객 쪽은 하루 표시 수에 상한을 둔다.
+function sameOrigin(ctx) {
+  const o = ctx.request && ctx.request.headers.get("origin");
+  const site = ctx.request && ctx.request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") return false;
+  return !o || o === ctx.url.origin;
+}
+async function clientFromToken(ctx) {
+  if (offSite(ctx)) return null;
+  const t = String((ctx.params && ctx.params.token) || "");
+  return A.TOKEN_RE.test(t) ? A.getClientByToken(ctx.db, t) : null;
+}
+const NOSTORE = { "cache-control": "no-store" };
+export async function adsMarkAction(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return json({ error: "링크가 맞지 않습니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const operator = isOperator(ctx);
+  if (!operator && (await A.countClientMarksToday(ctx.db, c.customer_id)) >= A.CLIENT_MARKS_PER_DAY)
+    return json({ error: "오늘은 더 표시할 수 없습니다. 내일 다시 해 주세요." }, 429, NOSTORE);
+  const f = ctx.form;
+  const [report, coupang] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id)]);
+  const r = await A.markAction(ctx.db, c, { platform: f.get("platform"), itemId: f.get("item_id"), action: f.get("action"), memo: f.get("memo"),
+    by: operator ? "operator" : "client" }, report, coupang);
+  if (r.error) return json({ error: r.error }, 400, NOSTORE);
+  return json({ ok: true, id: r.id }, 200, NOSTORE);
+}
+export async function adsDeleteAction(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return json({ error: "링크가 맞지 않습니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const r = await A.deleteAction(ctx.db, c.customer_id, ctx.params.aid, { operator: isOperator(ctx) });
+  return r.error ? json({ error: r.error }, 403, NOSTORE) : json({ ok: true }, 200, NOSTORE);
+}
+
+// ---------- 승인형 적용 (운영사) ----------
+export async function adsApply(ctx) {
+  const c = await A.getClient(ctx.db, ctx.params.id);
+  if (!c) return json({ error: "없는 고객입니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const f = ctx.form;
+  const report = await A.getReport(ctx.db, c.customer_id);
+  const r = await A.applyAction(ctx.env, ctx.db, c, { itemId: f.get("item_id"), op: f.get("op"), expected: f.get("expected"), preview: f.get("preview") === "1" }, report);
+  if (r.ok && f.get("preview") !== "1")
+    await D.logAudit(ctx.db, { associationId: null, userId: ctx.user.id, actorName: ctx.user.name, action: "광고리포트적용", detail: `고객번호 ${c.customer_id} · ${A.APPLY_OPS[f.get("op")] || ""}` }).catch(() => {});
+  return json(r, r.error ? 400 : 200, NOSTORE);
+}
+export async function adsUndo(ctx) {
+  const c = await A.getClient(ctx.db, ctx.params.id);
+  if (!c) return json({ error: "없는 고객입니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const r = await A.undoAction(ctx.env, ctx.db, c, ctx.params.aid);
+  if (r.ok) await D.logAudit(ctx.db, { associationId: null, userId: ctx.user.id, actorName: ctx.user.name, action: "광고리포트되돌림", detail: `고객번호 ${c.customer_id}` }).catch(() => {});
+  return json(r, r.error ? 400 : 200, NOSTORE);
+}
+
+// ---------- 고객사가 직접 쿠팡 보고서를 올린다 ----------
+// 운영사 콘솔과 같은 계산(ads-analyze.js)을 고객 브라우저에서 하고 결과만 보낸다. 링크(토큰)가 권한이고,
+// 다른 사이트 요청 차단 · CSRF · 1MB · 하루 10번.
+export const CLIENT_COUPANG_PER_DAY = 10;
+export async function adsClientCoupang(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return json({ error: "링크가 맞지 않습니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const r = A.checkCoupang(ctx.form.get("report"));
+  if (r.error) return json({ error: r.error }, 400, NOSTORE);
+  if (!isOperator(ctx) && !(await A.takeQuota(ctx.db, `cpup:${c.customer_id}`, CLIENT_COUPANG_PER_DAY)))
+    return json({ error: "오늘은 더 올릴 수 없습니다. 내일 다시 올려 주세요." }, 429, NOSTORE);
+  await A.saveCoupang(ctx.db, c.customer_id, r.value);
+  return json({ ok: true }, 200, NOSTORE);
+}
+
+// ---------- AI 에게 질문 ----------
+export async function adsAsk(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return json({ error: "링크가 맞지 않습니다." }, 404, NOSTORE);
+  if (!askEnabled(ctx.env)) return json({ error: "지금은 질문을 받지 않습니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const q = String(ctx.form.get("question") || "").trim();
+  if (!q) return json({ error: "궁금한 것을 적어 주세요." }, 400, NOSTORE);
+  if (q.length > ASK_MAX_CHARS) return json({ error: `질문은 ${ASK_MAX_CHARS}자까지 됩니다.` }, 400, NOSTORE);
+  if (!(await A.takeQuota(ctx.db, `ask:${c.customer_id}`, ASK_PER_DAY)))
+    return json({ error: `질문은 하루 ${ASK_PER_DAY}번까지 됩니다. 내일 다시 물어봐 주세요.` }, 429, NOSTORE);
+  const [report, coupang, months] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id), A.listMonths(ctx.db, c.customer_id)]);
+  if (!report && !coupang) return json({ error: "아직 리포트가 없어 답할 수 없습니다." }, 400, NOSTORE);
+  const monthly = months.length ? await A.getMonthly(ctx.db, c.customer_id, months[0]) : null;
+  const r = await askClaude(ctx.env, q, compactContext(report, coupang, monthly));
+  return json(r.error ? { error: r.error } : { answer: r.answer }, r.error ? 502 : 200, NOSTORE);
+}
+
+// ---------- 무료 진단 → 상담 신청 ----------
+// 운영사 영업 파이프라인(입점 신청과 같은 applications 표 · 알림)에 넣는다 — 따로 장부를 만들지 않는다.
+// 동의한 경우에만, 그리고 진단 결과의 요약 숫자만 함께 간다(파일은 애초에 서버로 오지 않는다).
+export async function adsLead(ctx) {
+  if (offSite(ctx)) return notFoundResponse(ctx);
+  const { db, env, form, ip } = ctx;
+  const to = "/ads/tool#lead";
+  if (!(await turnstileVerify(env, form.get("cf-turnstile-response"), ip))) return back(to, "봇 방지 확인에 실패했습니다. 다시 시도해 주세요.", true);
+  if (form.get("agree") !== "1") return back(to, "개인정보 수집 · 이용에 동의해 주세요.", true);
+  const name = cap(String(form.get("name") || "").trim(), 60);
+  const company = cap(String(form.get("company") || "").trim(), 100);
+  const phone = cap(String(form.get("phone") || "").trim(), 40);
+  const email = cap(String(form.get("email") || "").toLowerCase().trim(), 120);
+  if (!name || !company) return back(to, "이름과 업체명을 적어 주세요.", true);
+  if (!D.isValidPhone(phone) && !EMAIL_RE.test(email)) return back(to, "연락받을 휴대폰 번호나 메일 주소를 적어 주세요.", true);
+  if (!(await A.takeQuota(db, `lead:${String(ip).slice(0, 60)}`, 5))) return back(to, "신청이 너무 많습니다. 잠시 뒤 다시 해 주세요.", true);
+  const num = (k) => { const n = Number(form.get(k)); return form.get(k) !== null && form.get(k) !== "" && Number.isFinite(n) ? Math.round(n) : null; };
+  const pf = form.get("d_platform") === "naver" ? "네이버" : form.get("d_platform") === "coupang" ? "쿠팡" : "";
+  const lines = ["[광고 실마진 무료 진단에서 온 상담 신청]"];
+  if (pf && num("d_cost") != null) {
+    lines.push(`매체 ${pf} · 광고비 ${num("d_cost").toLocaleString("ko-KR")}원 · 표시 매출 ${(num("d_reported") || 0).toLocaleString("ko-KR")}원`);
+    lines.push(`허수 ${num("d_fake") || 0}% · 실제 이익 ${(num("d_profit") || 0).toLocaleString("ko-KR")}원 · 손해 중인 광고비 ${(num("d_loss") || 0).toLocaleString("ko-KR")}원`);
+  }
+  const memo = cap(String(form.get("message") || "").trim(), 1000);
+  if (memo) lines.push(`남긴 말: ${memo}`);
+  const app = await D.createApplication(db, { assocName: company, contactName: name, contactEmail: EMAIL_RE.test(email) ? email : "", contactPhone: D.isValidPhone(phone) ? phone : "", message: lines.join("\n") });
+  await D.run(db, "UPDATE applications SET source='ads' WHERE id=?", app.id);
+  await D.createNotification(db, { associationId: null, kind: "application", message: `광고 진단 상담 신청: ${company}`, link: "/super#s-sales" });
+  return back(to, "상담 신청이 접수되었습니다. 곧 연락드리겠습니다.");
+}
+
+// ======================= 월말 결산 보고서 (/ads/r/:token/m/:ym) =======================
+// 인쇄(→ PDF)에 맞춘 A4 화면. 그래프는 서버가 SVG 로 그려 넣는다(인쇄에 스크립트가 필요 없게).
+function svgDaily(rows, eff) {
+  if (!rows.length) return "";
+  const W = 680, H = 200, L = 50, R = 8, T = 10, B = 24, pw = W - L - R, ph = H - T - B;
+  const vals = rows.flatMap((r) => (eff ? [r.cost] : [r.cost, r.profit]));
+  let lo = Math.min(0, ...vals), hi = Math.max(1, ...vals);
+  const y = (v) => T + ph - ((v - lo) / (hi - lo || 1)) * ph, band = pw / rows.length, x = (i) => L + band * i + band / 2;
+  const short = (v) => (Math.abs(v) >= 10000 ? `${Math.round(v / 1000) / 10}만` : String(Math.round(v)));
+  const out = [];
+  for (const t of [lo, (lo + hi) / 2, hi]) out.push(`<line x1="${L}" x2="${W - R}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" stroke="#e3e8e4"/><text x="${L - 4}" y="${(y(t) + 4).toFixed(1)}" text-anchor="end">${esc(short(t))}</text>`);
+  out.push(`<line x1="${L}" x2="${W - R}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" stroke="#9aa39c"/>`);
+  const every = Math.max(1, Math.ceil(rows.length / 10));
+  rows.forEach((r, i) => {
+    const y0 = y(0), y1 = y(r.cost), bw = Math.max(2, band * 0.6);
+    out.push(`<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}" fill="#cbd5e1"/>`);
+    if (i % every === 0 || i === rows.length - 1) out.push(`<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(String(r.date).slice(5))}</text>`);
+  });
+  if (!eff) out.push(`<polyline fill="none" stroke="#059669" stroke-width="2" points="${rows.map((r, i) => `${x(i).toFixed(1)},${y(r.profit).toFixed(1)}`).join(" ")}"/>`);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="일별 광고비${eff ? "" : " · 실제 이익"}" class="ads-print-svg">${out.join("")}</svg>
+    <ul class="ads-legend"><li><i style="background:#cbd5e1"></i>광고비</li>${eff ? "" : '<li><i style="background:#059669"></i>실제 이익</li>'}</ul>`;
+}
+const num0 = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+function delta(cur, prev) {
+  if (!prev) return "";
+  const d = (cur - prev) / Math.abs(prev);
+  if (!Number.isFinite(d)) return "";
+  const p = Math.round(d * 100);
+  return p === 0 ? `<span class="ads-muted">지난달과 같음</span>` : `<span class="${p > 0 ? "ads-delta-up" : "ads-delta-down"}">${p > 0 ? "▲" : "▼"} ${Math.abs(p)}%</span>`;
+}
+export async function adsMonthly(ctx) {
+  const c = await clientFromToken(ctx);
+  const ym = String((ctx.params && ctx.params.ym) || "");
+  if (!c || !A.validMonth(ym)) return adsDashboard({ ...ctx, params: { token: "-" } });
+  const [m, coupang, actions] = await Promise.all([A.getMonthly(ctx.db, c.customer_id, ym), A.getCoupang(ctx.db, c.customer_id), A.listActions(ctx.db, c.customer_id)]);
+  if (!m) {
+    const body = `<div class="ads"><section class="section"><div class="container narrow ads-center"><h1 class="ads-h2">${esc(ym)} 보고서가 없습니다</h1>
+      <p><a href="/ads/r/${esc(c.token)}">대시보드로 돌아가기</a></p></div></section></div>`;
+    return html(layout({ title: "월간 보고서", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD }), 404, PRIVATE_HEADERS);
+  }
+  const eff = m.mode === "efficiency";
+  const t = m.totals || {}, pv = m.prevMonth || {};
+  const [yy, mo] = ym.split("-");
+  const kpi = (k, v, d, s = "") => `<div class="ads-kpi"><span class="ads-kpi-k">${esc(k)}</span><b class="ads-kpi-v">${esc(v)}</b><span class="ads-kpi-s">${d}${s ? ` ${esc(s)}` : ""}</span></div>`;
+  const pct = (v) => `${Math.round(num0(v) * 100).toLocaleString("ko-KR")}%`;
+  const kpis = `<div class="ads-kpis">
+    ${kpi("광고비", won(t.cost), delta(num0(t.cost), num0(pv.cost)))}
+    ${kpi("클릭", `${Math.round(num0(t.clk)).toLocaleString("ko-KR")}회`, delta(num0(t.clk), num0(pv.clk)))}
+    ${eff ? kpi("전환 추적", "설정 안 됨", "", "이익 계산 불가 · 클릭 효율로만 판단")
+      : kpi("전환매출", won(t.sales), delta(num0(t.sales), num0(pv.sales)), `ROAS ${pct(t.roas)}`)}
+    ${eff ? kpi("전환", `${Math.round(num0(t.conv)).toLocaleString("ko-KR")}건`, delta(num0(t.conv), num0(pv.conv)))
+      : kpi("광고로 실제 남은 돈", won(t.profit), delta(num0(t.profit), num0(pv.profit)))}
+  </div>${pv.month ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${esc(pv.month)})과 견준 변화입니다.</p>` : ""}`;
+  const rowsOf = (list) => (Array.isArray(list) ? list : []);
+  const campRows = rowsOf(m.campaigns).slice(0, 30).map((x) => `<tr><td class="ads-name">${esc(x.name)}</td><td>${won(x.cost)}</td><td>${Math.round(num0(x.clk)).toLocaleString("ko-KR")}</td>
+    ${eff ? "" : `<td>${pct(x.realRoas)}</td><td class="${num0(x.profit) >= 0 ? "ads-up" : "ads-down"}">${won(x.profit)}</td>`}<td class="ads-l">${esc(x.verdict || "")}</td></tr>`).join("");
+  const top = (v) => rowsOf(m.items).filter((i) => i.verdict === v).sort((a, b) => num0(b.cost) - num0(a.cost)).slice(0, 5);
+  const topBlock = ["증액", "감액", "중단 검토"].map((v) => {
+    const list = top(v);
+    return list.length ? `<div class="ads-print-top"><h3 class="ads-h3">${esc(v)} 추천 상위</h3><ol>${list.map((i) => `<li><b>${esc(i.name)}</b> <span class="ads-muted">${esc(i.campaign || "")}</span> — 광고비 ${won(i.cost)}${eff ? "" : ` · 실제 이익 ${won(i.profit)}`}${i.action ? ` · ${esc(i.action)}` : ""}</li>`).join("")}</ol></div>` : "";
+  }).join("");
+  const latest = await A.getReport(ctx.db, c.customer_id);
+  const acts = A.actionsWithEffect(actions.filter((a) => String(a.done_at).slice(0, 7) === ym), latest, coupang);
+  const actRows = acts.map((a) => `<tr><td>${esc(String(a.doneAt).slice(5, 10))}</td><td class="ads-name">${esc(a.itemName)}<span class="ads-sub2">${a.platform === "coupang" ? "쿠팡" : "네이버"} · ${esc(a.campaign)}</span></td>
+    <td>${esc(a.action)}${a.memo ? `<span class="ads-sub2">${esc(a.memo)}</span>` : ""}</td>
+    <td class="ads-l">${a.effect.measuring ? `효과 측정 중 (${a.effect.daysLeft}일 남음)` : `하루 광고비 ${won(a.effect.before.cost)} → ${won(a.effect.after.cost)}${a.effect.saved >= 0 ? ` · 아낀 광고비 약 ${won(a.effect.saved)}` : ` · 광고비 ${won(-a.effect.saved)} 증가`}`}</td></tr>`).join("");
+  // 서비스 전 vs 이번 달 (하루 평균) — 기준은 이 달 보고서의 baseline, 없으면 최신 리포트의 것
+  const base = (m.baseline && m.baseline.perDay) ? m.baseline : (latest && latest.baseline && latest.baseline.perDay ? latest.baseline : null);
+  const md = Number((m.period || {}).days) || 30;
+  const appliedSaved = A.totalSaved(acts.filter((a) => a.applied && !a.undoneAt));
+  const baseBlock = base ? (() => {
+    const now = { cost: num0(t.cost) / md, sales: num0(t.sales) / md, clk: num0(t.clk) / md, profit: num0(t.profit) / md };
+    const row = (k, lbl, fmt) => `<tr><td>${esc(lbl)}</td><td>${fmt(base.perDay[k])}</td><td>${fmt(now[k])}</td><td class="ads-l">${delta(now[k], num0(base.perDay[k])) || "-"}</td></tr>`;
+    const w = (v) => won(v), c1 = (v) => `${Math.round(num0(v)).toLocaleString("ko-KR")}회`;
+    return `<section class="ads-print-sec"><h2 class="ads-h3">서비스 전 vs 이번 달 (하루 평균)</h2>
+      <table class="ads-table"><thead><tr><th>항목</th><th>서비스 전${base.since ? ` (${esc(base.since)} ~ ${esc(base.until)})` : ""}</th><th>이번 달</th><th class="ads-l">변화</th></tr></thead><tbody>
+      ${row("cost", "광고비", w)}${row("clk", "클릭", c1)}${eff ? "" : row("sales", "전환매출", w) + row("profit", "실제 이익", w)}</tbody></table>
+      ${appliedSaved > 0 ? `<p class="ads-saving">이번 달 네이버에 적용한 조치로 아낀 광고비 약 ${won(appliedSaved)}</p>` : ""}</section>`;
+  })() : "";
+  const cpInMonth = coupang && coupang.period && coupang.period.since && String(coupang.period.since).slice(0, 7) <= ym && String(coupang.period.until).slice(0, 7) >= ym;
+  const ct = (coupang && coupang.totals) || {};
+  const body = `<div class="ads ads-print">
+  <div class="container">
+    <p class="ads-noprint ads-print-bar"><a href="/ads/r/${esc(c.token)}" class="btn btn-ghost btn-sm">← 대시보드</a>
+      <button type="button" class="btn btn-primary btn-sm" data-print>PDF로 저장 · 인쇄</button>
+      <span class="ads-muted ads-small">인쇄 창에서 '대상'을 'PDF로 저장'으로 고르면 파일이 됩니다.</span></p>
+    <section class="ads-print-cover">
+      <p class="ads-eyebrow">유어팀 광고 리포트</p>
+      <h1 class="ads-h1">${esc(c.name)} 님</h1>
+      <p class="ads-print-title">${esc(yy)}년 ${Number(mo)}월 네이버 광고 결산</p>
+      ${m.period && m.period.since ? `<p class="ads-muted">${esc(m.period.since)} ~ ${esc(m.period.until)}${m.settings && m.settings.margin != null ? ` · 마진 ${esc(m.settings.margin)}% 기준` : ""}</p>` : ""}
+    </section>
+    <section class="ads-print-sec">${kpis}</section>
+    ${m.aiComment || rowsOf(m.summary).length ? `<section class="ads-print-sec"><h2 class="ads-h3">한 달 요약</h2><div class="ads-summary">${esc(m.aiComment || rowsOf(m.summary).join("\n"))}</div></section>` : ""}
+    ${rowsOf(m.daily).length ? `<section class="ads-print-sec"><h2 class="ads-h3">일별 광고비${eff ? "" : " · 실제 이익"}</h2>${svgDaily(rowsOf(m.daily).map((d) => ({ date: d.date, cost: num0(d.cost), profit: num0(d.profit) })), eff)}</section>` : ""}
+    ${campRows ? `<section class="ads-print-sec"><h2 class="ads-h3">캠페인별</h2><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>${eff ? "" : "<th>실제 ROAS</th><th>실제 이익</th>"}<th class="ads-l">판단</th></tr></thead><tbody>${campRows}</tbody></table></section>` : ""}
+    ${baseBlock}
+    ${(() => { const bt = A.backtestOf(m.backtest ? m : latest || {}); const b = bt ? JSON.parse(bt) : null; return b ? `<section class="ads-print-sec"><h2 class="ads-h3">추천 적중률 (지난 4주 검증)</h2>
+      <p>${esc(A.backtestLine(b))}${b.summary ? ` — ${esc(b.summary)}` : ""}</p>
+      <p class="ads-muted ads-small">지난 4주 동안 '끄기 검토' · '증액' 으로 판정한 항목이 그 뒤 실제로 손해 · 이익이었는지 다시 맞춰 본 비율입니다.</p></section>` : ""; })()}
+    ${topBlock ? `<section class="ads-print-sec"><h2 class="ads-h3">이번 달 추천</h2>${topBlock}</section>` : ""}
+    ${actRows ? `<section class="ads-print-sec"><h2 class="ads-h3">이번 달 실행한 조치와 효과</h2><table class="ads-table ads-left"><thead><tr><th>날짜</th><th>항목</th><th>조치</th><th class="ads-l">효과</th></tr></thead><tbody>${actRows}</tbody></table></section>` : ""}
+    ${cpInMonth ? `<section class="ads-print-sec"><h2 class="ads-h3">쿠팡 광고 (올린 보고서 ${esc(coupang.period.since)} ~ ${esc(coupang.period.until)})</h2>
+      <div class="ads-kpis">${kpi("광고비", won(ct.cost), "")}${kpi("쿠팡 표시 ROAS", pct(ct.roas), "")}${kpi("실제 ROAS", pct(ct.realRoas), "", `허수 ${pct(ct.fakeRatio)}`)}${kpi("실제 남은 돈", won(ct.profit), "")}</div></section>` : ""}
+    <p class="ads-print-foot">유어팀 · 광고 설정은 자동으로 바뀌지 않습니다. 추천은 담당자와 상의한 뒤 반영됩니다.${eff ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비"}</p>
+  </div></div>`;
+  return html(layout({ title: `${yy}년 ${Number(mo)}월 광고 결산`, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
+    scripts: js("/js/ads-print.js") }), 200, PRIVATE_HEADERS);
+}
+
+// ======================= 운영사 콘솔 (/super/ads) =======================
+const SIDE = `<aside class="console-side"><nav>
+  <a href="/super#s-home">고객사</a><a href="/super#s-sales">영업</a><a href="/super#s-money">알림톡·정산</a><a href="/super#s-settings">설정·보안</a>
+  <span class="side-sep" aria-hidden="true"></span>
+  <a href="/super/ads" class="on" aria-current="page">광고 리포트</a>
+  <a href="/ads/tool" class="side-ext" target="_blank" rel="noopener">무료 분석 도구 ↗</a>
+  <a href="/ads" class="side-ext" target="_blank" rel="noopener">서비스 소개 ↗</a></nav></aside>`;
+
+const stamp = (iso) => (iso ? kstStamp(iso, { year: false }) : "");
+
+// 상품별 마진율 — 마진 계산기 CSV 를 올리거나 한 줄씩 넣는다(최대 500개)
+function marginsBlock(c) {
+  const m = A.parseMargins(c.product_margins), names = Object.keys(m);
+  const act = `/super/ads/client/${esc(c.customer_id)}/margins`;
+  return `<details class="ads-diag ads-margins"><summary>상품별 마진율 <span class="badge ${names.length ? "badge-ok" : "badge-muted"}">${names.length}개</span></summary>
+    <p class="ads-small ads-muted">마진 계산기에서 내려받은 CSV('상품명' · '마진율(%)' 열)를 고르면 이 브라우저가 읽어 넣습니다. 여기 없는 상품은 위의 기본 마진율로 계산합니다.</p>
+    <form method="post" action="${act}" class="ads-row ads-margins-csv" data-margins-form>
+      <input type="hidden" name="op" value="csv" /><textarea name="csv" hidden></textarea>
+      <label class="btn btn-ghost btn-xs ads-file">CSV 고르기<input type="file" accept=".csv,text/csv" data-margins-file aria-label="상품별 마진율 CSV" /></label>
+      <label class="ads-check ads-small"><input type="checkbox" name="replace" value="1" /> 지금 목록을 지우고 이 파일로 바꾸기</label>
+      <span class="ads-small" data-margins-msg role="status"></span></form>
+    <form method="post" action="${act}" class="ads-row ads-margins-add"><input type="hidden" name="op" value="add" />
+      <input type="text" name="name" maxlength="200" placeholder="상품명" aria-label="상품명" required />
+      <input type="number" name="margin" min="1" max="100" step="0.5" placeholder="마진율 %" aria-label="마진율" required />
+      <button class="btn btn-ghost btn-xs">추가</button></form>
+    ${names.length ? `<ul class="ads-margin-list">${names.slice(0, 60).map((n) => `<li><span>${esc(n)}</span> <b>${esc(m[n])}%</b>
+      <form method="post" action="${act}" class="inline-form"><input type="hidden" name="op" value="remove" /><input type="hidden" name="name" value="${esc(n)}" /><button class="ads-mark" aria-label="${esc(n)} 빼기">빼기</button></form></li>`).join("")}</ul>
+      ${names.length > 60 ? `<p class="ads-small ads-muted">외 ${names.length - 60}개</p>` : ""}
+      <form method="post" action="${act}" class="inline-form" data-confirm="상품별 마진율을 모두 지울까요?"><input type="hidden" name="op" value="clear" /><button class="btn btn-ghost btn-xs">모두 지우기</button></form>` : ""}
+  </details>`;
+}
+
+// 추천 적중률 (지난 4주 검증) — 운영사용
+function backtestBlock(c) {
+  let b = null;
+  try { b = c.last_backtest ? JSON.parse(c.last_backtest) : null; } catch {}
+  if (!b) return "";
+  return `<details class="ads-diag"><summary>추천 적중률 (지난 4주 검증): ${esc(A.backtestLine(b))}</summary>
+    ${b.summary ? `<p class="ads-small">${esc(b.summary)}</p>` : ""}
+    ${b.windows.length ? `<div class="table-scroll"><table class="ads-table ads-left"><thead><tr><th>구간</th><th>결과</th><th>끄기 추천 (맞음/전체)</th><th>증액 추천 (맞음/전체)</th></tr></thead><tbody>
+      ${b.windows.map((w) => `<tr><td>${esc(w.verdict)}</td><td>${esc(w.outcome)}</td><td>${w.stop.correct}/${w.stop.n}</td><td>${w.up.correct}/${w.up.n}</td></tr>`).join("")}</tbody></table></div>` : ""}</details>`;
+}
+
+// 자동 실행이 조치 결과로 조정한 판정 기준
+function tuningLine(c) {
+  const t = A.parseTuning(c.tuning);
+  if (!t) return "";
+  const n = t.basis && Number.isFinite(Number(t.basis.n)) ? ` (조치 ${Number(t.basis.n)}건 기준)` : "";
+  return `<div class="ads-small ads-tuning">자동 조정된 기준: 증액 ${esc(t.upRatio)}배 · 감액 ${esc(t.downRatio)}배 · 조정폭 ${Math.round(Number(t.step) * 100)}%${esc(n)}
+    <form method="post" action="/super/ads/client/${esc(c.customer_id)}/tuning/reset" class="inline-form" data-confirm="판정 기준을 기본값으로 되돌릴까요?"><button class="btn btn-ghost btn-xs">기본값으로</button></form></div>`;
+}
+// 전환 추적 점검 결과 (운영사용 표)
+const TRACK_LABEL = { ok: ["정상", "badge-ok"], missing: ["추적 없음", "badge-no"], broken: ["추적 고장", "badge-no"], unknown: ["확인 못 함", "badge-wait"] };
+function trackingBlock(c) {
+  let t = null;
+  try { t = c.last_tracking ? JSON.parse(c.last_tracking) : null; } catch {}
+  if (!t) return "";
+  const [label, cls] = TRACK_LABEL[t.status] || TRACK_LABEL.unknown;
+  const yes = (v) => (v ? "✓" : "✗");
+  return `<details class="ads-diag"${t.status === "ok" ? "" : " open"}><summary>전환 추적 점검 <span class="badge ${cls}">${esc(label)}</span>${t.summary ? ` — ${esc(t.summary)}` : ""}</summary>
+    ${t.pages.length ? `<div class="table-scroll"><table class="ads-table ads-left"><thead><tr><th>페이지</th><th>응답</th><th>공통 스크립트</th><th>전환 스크립트</th><th>스마트스토어</th><th>HTTPS</th><th>모바일</th><th>메모</th></tr></thead><tbody>
+      ${t.pages.map((p) => `<tr><td class="ads-name">${esc(p.url)}</td><td>${esc(p.status || "-")}${p.ms ? ` · ${esc(p.ms)}ms` : ""}</td><td>${yes(p.wcs)}</td><td>${yes(p.conversion)}</td><td>${p.smartstore ? "✓" : "-"}</td><td>${yes(p.https)}</td><td>${yes(p.mobile)}</td><td>${esc(p.notes.join(" · "))}</td></tr>`).join("")}
+    </tbody></table></div>` : ""}</details>`;
+}
+
+export async function superAds(ctx, { issued = "" } = {}) {
+  const { db, user, csrf, query } = ctx;
+  const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts] = await Promise.all([
+    A.listClients(db),
+    D.getSetting(db, A.SYNC_HASH_KEY), D.getSetting(db, A.SYNC_AT_KEY), D.getSetting(db, A.SYNC_LAST_KEY),
+    A.monthsByClient(db),
+    D.all(db, "SELECT customer_id, COUNT(*) AS n FROM ads_actions GROUP BY customer_id").then((r) => new Map(r.map((x) => [x.customer_id, x.n]))),
+  ]);
+  const origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
+  const on = clients.filter((c) => c.enabled);
+  const wins = await A.costWindows(db).catch(() => new Map());
+  const exps = new Map();
+  for (const c of clients) { const e = await A.getExperiment(db, c.customer_id).catch(() => null); if (e) exps.set(c.customer_id, e); }
+  const risk = new Map(clients.map((c) => [c.customer_id, A.risksOf(c, wins.get(c.customer_id))]));
+  const RCLS = { stale: "badge-no", loss: "badge-no", alerts: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
+  const riskBadges = (c) => risk.get(c.customer_id).map((r) => `<span class="badge ${RCLS[r.key] || "badge-muted"}"${r.why ? ` title="${esc(r.why.join(" · "))}"` : ""}>${esc(r.label)}</span>`).join(" ");
+  const managers = [...new Set(clients.map((c) => c.manager).filter(Boolean))].sort();
+  const sum = (k) => on.reduce((a, c) => a + (Number(c[k]) || 0), 0);
+  const kpi = (k, v, u = "") => `<div class="kpi"><span class="kpi-k">${esc(k)}</span><b class="kpi-v">${v}</b>${u ? `<span class="kpi-u">${esc(u)}</span>` : ""}</div>`;
+  const profit = sum("last_profit");
+
+  const keyPanel = `<section class="panel${hasKey ? "" : " panel-accent"}" id="sync">
+    <h2 class="panel-title">자동 실행 연동 키 <span class="badge ${hasKey ? "badge-ok" : "badge-wait"}">${hasKey ? "발급됨" : "아직 없음"}</span></h2>
+    <p class="panel-hint">매일 아침 GitHub 자동 실행이 이 키로 이 사이트에 고객 목록과 리포트를 올립니다.
+      ${hasKey ? `발급 ${esc(stamp(keyAt))}` : "먼저 키를 발급해 GitHub 에 넣어야 자동 실행이 시작됩니다."}
+      · 마지막 자동 실행 ${lastRun ? `<b>${esc(stamp(lastRun))}</b>` : "<b>아직 없음</b>"}</p>
+    ${issued ? `<div class="ads-issued">
+      <p><b>새 연동 키입니다. 이 화면을 벗어나면 다시 볼 수 없습니다.</b> 지금 복사해 두세요.</p>
+      <pre class="code-block" data-select-all>${esc(issued)}</pre>
+      <ol class="ads-steps">
+        <li>GitHub 저장소 → <b>Settings → Secrets and variables → Actions</b> 로 갑니다.</li>
+        <li><b>DASHBOARD_TOKEN</b> 에 위 키를 붙여넣습니다 (있으면 <b>Update</b>).</li>
+        <li><b>DASHBOARD_URL</b> 에는 이 사이트 주소 <code>${esc(origin)}</code> 를 넣습니다.</li>
+      </ol></div>` : ""}
+    <form method="post" action="/super/ads/sync-token" class="inline-form"${hasKey ? ` data-confirm="새 키를 만들면 예전 키는 바로 못 씁니다. GitHub 의 DASHBOARD_TOKEN 도 새 키로 바꿔야 합니다. 계속할까요?"` : ""}>
+      <button class="btn ${hasKey ? "btn-ghost" : "btn-primary"} btn-sm">${hasKey ? "연동 키 새로 발급" : "연동 키 발급"}</button></form>
+  </section>`;
+
+  const row = (c) => {
+    const link = `${origin}/ads/r/${c.token}`;
+    const last = c.last_at
+      ? `<span>최근 28일 광고비 <b>${won(c.last_cost)}</b></span>
+         <span>실제 이익 <b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b></span>
+         <span>전환매출 ${won(c.last_sales)}</span>${c.last_alerts ? `<span class="badge badge-no">경고 ${Number(c.last_alerts)}건</span>` : ""}<span class="ads-muted">${esc(String(c.last_at).replace("T", " ").slice(0, 16))} 기준</span>`
+      : `<span class="ads-muted">아직 리포트 없음</span>`;
+    const search = `${c.name} ${c.naver_name} ${c.login_id} ${c.customer_id} ${c.manager || ""}`.toLowerCase();
+    let diag = [];
+    try { diag = c.last_diag ? JSON.parse(c.last_diag) : []; } catch {}
+    const rk = risk.get(c.customer_id);
+    return `<article class="ads-client${c.enabled ? " is-on" : ""}" id="c-${esc(c.customer_id)}" data-search="${esc(search)}" data-manager="${esc(c.manager || "")}">
+      ${rk.length ? `<div class="ads-risks">${riskBadges(c)}${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
+      ${exps.get(c.customer_id) ? `<div class="ads-small ads-tuning">${esc(A.experimentLine(exps.get(c.customer_id)))}
+        <form method="post" action="/super/ads/client/${esc(c.customer_id)}/experiment/reset" class="inline-form" data-confirm="실험을 처음부터 다시 시작할까요? 지금까지의 비교는 사라집니다."><button class="btn btn-ghost btn-xs">실험 다시 시작</button></form></div>` : ""}
+      ${backtestBlock(c)}
+      ${tuningLine(c)}
+      ${trackingBlock(c)}
+      ${diag.length ? `<details class="ads-diag"><summary>자동 실행 점검 메모 ${diag.length}건 (운영사만 봅니다)</summary><ul>${diag.map((d) => `<li>${esc(d)}</li>`).join("")}</ul></details>` : ""}
+      <div class="ads-client-head">
+        <div><b class="ads-client-name">${esc(c.name)}</b>
+          <span class="badge ${c.enabled ? "badge-ok" : "badge-muted"}">${c.enabled ? "발송 켜짐" : "발송 꺼짐"}</span>
+          <div class="ads-muted ads-small">네이버 ${esc(c.naver_name)}${c.login_id ? ` · ${esc(c.login_id)}` : ""} · 고객번호 ${esc(c.customer_id)}</div></div>
+        <div class="ads-client-last">${last}</div>
+      </div>
+      <form method="post" action="/super/ads/client/${esc(c.customer_id)}" class="ads-client-form">
+        <label>표시 이름<input type="text" name="name" value="${esc(c.name)}" maxlength="100" /></label>
+        <label class="ads-wide">받을 메일 <small>(쉼표로 여러 개)</small><input type="text" name="email" value="${esc(c.email)}" maxlength="300" placeholder="ceo@example.com" autocomplete="off" /></label>
+        <label>마진율 %<input type="number" name="margin" value="${esc(c.margin)}" min="1" max="100" step="0.5" inputmode="decimal" /></label>
+        <label>자연구매 %<input type="number" name="organic" value="${esc(c.organic)}" min="0" max="90" step="1" inputmode="decimal" /></label>
+        <label>최소 클릭<input type="number" name="min_clicks" value="${esc(c.min_clicks)}" min="1" max="100000" step="1" inputmode="numeric" /></label>
+        <label>휴대폰 <small>(알림톡)</small><input type="tel" name="phone" value="${esc(c.phone || "")}" maxlength="20" placeholder="010-0000-0000" autocomplete="off" /></label>
+        <label>인정할 전환<select name="conv_basis">${Object.entries(A.CONV_BASES).map(([k, v]) => `<option value="${k}"${(c.conv_basis || "purchase") === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+        <label>반품·취소율 % <small>(비우면 스마트스토어 연결 시 자동)</small><input type="number" name="refund_rate" value="${esc(c.refund_rate || "")}" min="0" max="80" step="0.5" inputmode="decimal" /></label>
+        <label>서비스 시작일 <small>(성과 비교 기준)</small><input type="date" name="started_at" value="${esc(c.started_at || "")}" /></label>
+        <label>최고 입찰가 <small>(적용 한도 · 0=없음)</small><input type="number" name="max_bid" value="${esc(c.max_bid || 0)}" min="0" max="100000" step="10" inputmode="numeric" /></label>
+        <label>담당자<input type="text" name="manager" value="${esc(c.manager || "")}" maxlength="40" placeholder="예: 김대리" /></label>
+        <label>메타 광고 계정 ID<input type="text" name="meta_account_id" value="${esc(c.meta_account_id || "")}" maxlength="30" placeholder="act_1234567890" autocomplete="off" /></label>
+        <label>구글 광고 고객 ID<input type="text" name="google_customer_id" value="${esc(c.google_customer_id || "")}" maxlength="14" placeholder="123-456-7890" autocomplete="off" /></label>
+        <label class="ads-wide ads-memo">메모 <small>(운영사만 봅니다)</small><input type="text" name="memo" value="${esc(c.memo)}" maxlength="500" /></label>
+        <label>발송 주기<select name="frequency">${Object.entries(A.FREQUENCIES).map(([k, v]) => `<option value="${k}"${(c.frequency || "daily") === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+        <div class="ads-client-toggles">
+          <label class="ads-check"><input type="checkbox" name="vat" value="1"${c.vat ? " checked" : ""} /> 광고비에 부가세 10% 더하기</label>
+          <label class="ads-check"><input type="checkbox" name="enabled" value="1"${c.enabled ? " checked" : ""} /> <b>리포트 · 메일 발송</b></label>
+          <label class="ads-check"><input type="checkbox" name="alimtalk" value="1"${c.alimtalk ? " checked" : ""} /> 알림톡도 보내기</label>
+          <label class="ads-check" title="추천을 따르는 쪽(실험군)과 그대로 두는 쪽(대조군)을 나눠 효과를 잽니다"><input type="checkbox" name="experiment" value="1"${c.experiment ? " checked" : ""} /> 효과 검증 실험 켜기</label>
+          <button class="btn btn-primary btn-xs">저장</button>
+        </div>
+      </form>
+      ${marginsBlock(c)}
+      <div class="ads-client-link ads-client-coupang">
+        <span class="ads-muted ads-small">쿠팡</span>
+        ${c.coupang_at
+          ? `<span class="ads-small">올린 날 ${esc(stamp(c.coupang_at))} · 광고비 <b>${won(c.coupang_cost)}</b> · 실제 이익 <b class="${c.coupang_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.coupang_profit)}</b></span>`
+          : `<span class="ads-muted ads-small">아직 없음</span>`}
+        <form method="post" action="/super/ads/client/${esc(c.customer_id)}/coupang" class="inline-form" data-ads-coupang
+          data-margin="${esc(c.margin)}" data-organic="${esc(c.organic)}" data-min-clicks="${esc(c.min_clicks)}">
+          <input type="hidden" name="report" value="" />
+          <label class="btn btn-ghost btn-xs ads-file">${c.coupang_at ? "쿠팡 보고서 새로 올리기" : "쿠팡 보고서 올리기"}
+            <input type="file" accept=".xlsx,.xls,.csv" data-ads-coupang-file aria-label="쿠팡 광고 보고서 파일" /></label>
+          <span class="ads-small" data-ads-coupang-msg role="status"></span>
+        </form>
+        ${c.coupang_at ? `<form method="post" action="/super/ads/client/${esc(c.customer_id)}/coupang/delete" class="inline-form" data-confirm="쿠팡 보고서를 지울까요? 고객사 대시보드의 쿠팡 탭이 사라집니다.">
+          <button class="btn btn-ghost btn-xs">쿠팡 지우기</button></form>` : ""}
+      </div>
+      <div class="ads-client-link">
+        <span class="ads-muted ads-small">대시보드</span>
+        <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs" title="운영사로 로그인한 채 열면 추천마다 '적용' 단추가 보입니다">열기 · 적용 ↗</a>
+        <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(link)}">링크 복사</button>
+        ${actCounts.get(c.customer_id) ? `<span class="ads-small">조치 기록 <b>${actCounts.get(c.customer_id)}건</b> (효과는 대시보드에서)</span>` : ""}
+        ${(monthsBy[c.customer_id] || []).slice(0, 3).map((m) => `<a class="ads-small" href="${esc(`${origin}/ads/r/${c.token}/m/${m}`)}" target="_blank" rel="noopener noreferrer">${esc(m)} 월간 보고서</a>`).join(" ")}
+        <form method="post" action="/super/ads/client/${esc(c.customer_id)}/rotate" class="inline-form" data-confirm="새 링크를 만들면 예전 링크로는 볼 수 없게 됩니다. 계속할까요?">
+          <button class="btn btn-ghost btn-xs">새 링크</button></form>
+      </div>
+    </article>`;
+  };
+
+  const board = clients.length ? (() => {
+    const today = clients.filter((c) => risk.get(c.customer_id).length)
+      .sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id)) || b.last_cost - a.last_cost).slice(0, 5);
+    const tr = (c) => `<tr data-risk="${A.riskScore(risk.get(c.customer_id))}" data-cost="${Number(c.last_cost) || 0}" data-profit="${Number(c.last_profit) || 0}"
+        data-name="${esc(c.name)}" data-manager="${esc(c.manager || "")}">
+      <td><a href="#c-${esc(c.customer_id)}"><b>${esc(c.name)}</b></a><span class="ads-sub2">${c.enabled ? "발송 켜짐" : "발송 꺼짐"}${c.frequency && c.frequency !== "daily" ? ` · ${esc(A.FREQUENCIES[c.frequency] || "")}` : ""}</span></td>
+      <td>${esc(c.manager || "-")}</td><td class="ads-l">${riskBadges(c) || '<span class="ads-muted">-</span>'}</td>
+      <td>${c.last_at ? won(c.last_cost) : "-"}</td>
+      <td>${c.last_at ? (c.last_mode === "efficiency" ? '<span class="ads-muted">추적 없음</span>' : `<b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>`) : "-"}</td>
+      <td>${c.coupang_at ? `<b class="${c.coupang_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.coupang_profit)}</b>` : "-"}</td>
+      <td>${c.last_at ? esc(stamp(c.last_at)) : "-"}</td><td>${Number(c.view_count) || 0}회${c.last_view_at ? `<span class="ads-sub2">${esc(stamp(c.last_view_at))}</span>` : ""}</td></tr>`;
+    return `<section class="panel" id="board"><div class="ads-row"><h2 class="panel-title">현황판</h2>
+      <div class="ads-row ads-board-ctl">
+        <label class="ads-small">정렬 <select data-ads-sort><option value="risk">챙길 순</option><option value="cost">광고비 큰 순</option><option value="profit">이익 낮은 순</option><option value="name">이름 순</option></select></label>
+        ${managers.length ? `<label class="ads-small">담당자 <select data-ads-manager><option value="">전체</option>${managers.map((m) => `<option>${esc(m)}</option>`).join("")}</select></label>` : ""}
+      </div></div>
+      ${today.length ? `<div class="ads-today"><b>오늘 챙길 고객</b><ol>${today.map((c) => `<li><a href="#c-${esc(c.customer_id)}">${esc(c.name)}</a> ${riskBadges(c)}</li>`).join("")}</ol></div>`
+        : `<p class="panel-hint">지금 챙길 고객이 없습니다. 손해 · 이상 신호 · 이탈 위험 · 오래된 리포트가 생기면 여기 먼저 뜹니다.</p>`}
+      <div class="table-scroll"><table class="ads-table ads-board"><thead><tr><th>고객</th><th>담당자</th><th class="ads-l">표시</th><th>28일 광고비</th><th>네이버 이익</th><th>쿠팡 이익</th><th>마지막 리포트</th><th>대시보드 조회</th></tr></thead>
+      <tbody data-ads-board>${clients.slice().sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id))).map(tr).join("")}</tbody></table></div>
+      <p class="panel-hint ads-small">이탈 위험: 30일 넘게 대시보드를 안 봄 · 최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음 · 발송 켜짐인데 받을 메일 없음. 리포트 오래됨: 발송 켜짐인데 2일 넘게 새 리포트가 없음.</p>
+    </section>`;
+  })() : "";
+
+  const listPanel = `<section class="panel" id="clients">
+    <div class="ads-row"><h2 class="panel-title">고객사 <span class="badge badge-muted">${clients.length}곳</span></h2>
+      ${clients.length > 3 ? `<input type="search" class="ads-filter" data-ads-filter placeholder="고객 검색 (이름 · 아이디 · 번호)" aria-label="고객 검색" />` : ""}</div>
+    <p class="panel-hint">매일 아침 자동 실행이 네이버에서 고객 목록을 가져와 여기에 더합니다. 새 고객은 <b>발송 꺼짐</b>으로 들어옵니다.
+      받을 메일 · 마진율을 넣고 <b>발송</b>을 켠 고객만 리포트 · 메일이 나갑니다.
+      <b>발송 주기</b>를 주 1회 · 월 1회로 줄여도, 광고비 급증 같은 <b>급한 이상 신호는 주기와 상관없이 바로</b> 보냅니다.</p>
+    ${clients.length ? `<div class="ads-clients">${clients.map(row).join("")}</div>`
+      : `<p class="empty">아직 고객이 없습니다. 연동 키를 넣고 자동 실행을 <b>test</b> 로 한 번 돌리면 네이버 광고주 목록이 여기에 들어옵니다.</p>`}
+    <p class="panel-hint ads-small">쿠팡은 광고 데이터를 자동으로 가져오는 공개 API 가 없어, 쿠팡 광고센터에서 받은 보고서(.xlsx)를 고객마다 올립니다.
+      계산은 이 브라우저 안에서 끝나고 <b>결과만</b> 저장됩니다(원본 파일은 서버로 가지 않습니다). 그 고객의 마진율 · 자연구매 · 최소 클릭 · 부가세 포함 · 직접 전환 14일 기준으로 계산합니다.</p>
+    <p class="panel-hint ads-small">마진율: 판매가에서 원가 · 수수료 · 배송비를 뺀 순이익 비율 · 자연구매: 광고가 없어도 샀을 구매 비율 · 최소 클릭: 이보다 적으면 '판단 보류'</p>
+  </section>`;
+
+  const [tplCode, tplMax] = await Promise.all([D.getSetting(db, A.ALIMTALK_TPL_KEY), D.getSetting(db, A.ALIMTALK_MAX_KEY)]);
+  const alimPanel = `<details class="panel panel-fold" id="alimtalk"><summary class="panel-title">알림톡 <span class="badge ${tplCode ? "badge-ok" : "badge-muted"}">${tplCode ? "템플릿 있음" : "템플릿 없음"}</span></summary>
+    <p class="panel-hint">고객마다 <b>휴대폰</b>을 넣고 <b>알림톡도 보내기</b>를 켜면, 자동 실행이 메일과 함께 알림톡을 보냅니다. 알림톡 비용은 운영사가 냅니다(고객사 충전금에서 빠지지 않습니다).
+      카카오 심사를 받은 템플릿이 있어야 나갑니다. 아래 원문을 <b>그대로</b> 카카오 비즈니스 채널에 등록하고, 버튼은 웹링크 <b>리포트 보기</b> 하나로 둡니다.</p>
+    <pre class="code-block" data-select-all>${esc(A.ALIMTALK_TEMPLATE_TEXT)}</pre>
+    <form method="post" action="/super/ads/alimtalk" class="stack-form compact">
+      <div class="form-two"><label>승인된 템플릿 코드<input type="text" name="template" value="${esc(tplCode || "")}" maxlength="60" placeholder="카카오 심사 통과 코드" /></label>
+        <label>하루 최대 발송<input type="number" name="daily_max" value="${esc(tplMax || A.ALIMTALK_DEFAULT_MAX)}" min="1" max="100000" /></label></div>
+      <button class="btn btn-ghost btn-sm">저장</button></form></details>`;
+  const guide = `<details class="panel panel-fold"${hasKey ? "" : " open"}><summary class="panel-title">처음 설정 (한 번만)</summary>
+    <ol class="ads-steps">
+      <li><b>네이버 API 키 받기</b> — 대행사 계정으로 <a href="https://searchad.naver.com" target="_blank" rel="noopener">네이버 광고시스템</a>에 로그인 →
+        <b>도구 → API 사용 관리</b>에서 API 라이선스를 발급받고 <b>API 키(액세스 라이선스) · 비밀키 · CUSTOMER_ID</b>(대행사 계정의 고객 번호)를 적어 둡니다.</li>
+      <li><b>AI 코멘트 키 받기 (선택)</b> — <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a> 에서 결제 수단을 등록하고 API 키를 만듭니다.
+        넣지 않아도 동작합니다. 그때는 AI 코멘트 대신 기본 요약이 나갑니다.</li>
+      <li><b>이 화면 위쪽에서 연동 키를 발급</b>합니다.</li>
+      <li><b>GitHub 에 값 넣기</b> — 저장소 → <b>Settings → Secrets and variables → Actions → Secrets</b>:
+        <div class="table-scroll"><table class="admin-table ads-secrets"><thead><tr><th>이름</th><th>값</th></tr></thead><tbody>
+          <tr><td><code>NAVER_API_KEY</code></td><td>1단계 API 키</td></tr>
+          <tr><td><code>NAVER_SECRET_KEY</code></td><td>1단계 비밀키</td></tr>
+          <tr><td><code>NAVER_CUSTOMER_ID</code></td><td>1단계 CUSTOMER_ID</td></tr>
+          <tr><td><code>DASHBOARD_URL</code></td><td>이 사이트 주소 <code>${esc(origin)}</code></td></tr>
+          <tr><td><code>DASHBOARD_TOKEN</code></td><td>3단계에서 발급한 연동 키</td></tr>
+          <tr><td><code>ANTHROPIC_API_KEY</code></td><td>2단계 키 (선택)</td></tr>
+          <tr><td><code>SMTP_USER</code> · <code>SMTP_PASS</code> · <code>REPORT_TO</code></td><td>메일 발송용 — 제휴 메일 때 넣어 둔 값을 그대로 씁니다</td></tr>
+        </tbody></table></div>
+        <p class="ads-small"><b>스마트스토어 실제 매출</b>을 함께 보려면 GitHub Secret <code>SMARTSTORE_APPS</code> 에 네이버 고객번호별 스마트스토어 연결 정보를 넣습니다(이 화면에 넣을 칸은 없습니다).
+          <b>메타 · 구글 광고</b>를 함께 보려면 고객마다 아래 <b>메타 광고 계정 ID · 구글 광고 고객 ID</b> 칸을 채웁니다.</p>
+        <p class="ads-small">예전 별도 대시보드에 쓰던 <code>CLOUDFLARE_API_TOKEN</code> · <code>CLOUDFLARE_ACCOUNT_ID</code> · <code>KV_NAMESPACE_ID</code> 는 <b>이제 필요 없습니다</b>(지워도 됩니다).
+          고객 설정과 리포트는 이 사이트의 데이터베이스에 저장됩니다.</p></li>
+      <li><b>시험 실행</b> — GitHub → <b>Actions → 네이버 광고 AI 리포트 → Run workflow</b>
+        <ol>
+          <li><b>dry-run</b>: 앞의 3곳만 분석해 개수만 보여 줍니다. 네이버 API 키가 맞는지 확인하는 용도입니다(이 사이트에는 아무것도 올리지 않습니다).</li>
+          <li><b>test</b>: 네이버 고객 목록이 이 화면에 들어옵니다. 아직 발송 켜진 고객이 없어 메일은 나가지 않습니다.</li>
+          <li>이 화면에서 고객마다 <b>받을 메일 · 마진율 · 발송</b>을 정하고 저장합니다.</li>
+          <li><b>test</b> 를 다시 실행합니다. 발송 켜진 고객의 메일이 고객사 대신 <b>전부 REPORT_TO 로만</b> 옵니다. 내용을 확인합니다.</li>
+          <li>괜찮으면 끝입니다. 다음 날 아침부터 자동으로 고객사에게 나갑니다.</li>
+        </ol></li>
+    </ol>
+    <p class="honest-line">광고 설정은 자동으로 바뀌지 않습니다. 분석과 추천만 합니다. 대시보드 링크는 아는 사람 누구나 볼 수 있으니 해당 고객사에게만 주세요.
+      새어 나갔으면 <b>새 링크</b>를 누르면 예전 링크가 바로 막힙니다.</p>
+  </details>`;
+
+  const body = `<section class="dash dash-shell ads"><div class="container">
+    <div class="dash-head"><div><h1 class="dash-title">광고 리포트</h1>
+      <p class="dash-sub">네이버 광고 AI 자동화 — 고객사별 설정 · 전용 대시보드 링크 · 자동 실행 연동</p></div>
+      <div class="dash-head-actions"><a href="/ads/tool" class="btn btn-ghost btn-sm" target="_blank" rel="noopener">무료 분석 도구 ↗</a></div></div>
+    ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
+    <div class="console-grid">${SIDE}<div class="console-main">
+      <div class="kpi-sec"><div class="kpi-grid">
+        ${kpi("전체 고객", clients.length, "곳")}
+        ${kpi("발송 켜짐", on.length, "곳")}
+        ${kpi("발송 고객 28일 광고비", Math.round(sum("last_cost")).toLocaleString("ko-KR"), "원")}
+        ${kpi("발송 고객 28일 실제 이익", Math.round(profit).toLocaleString("ko-KR"), "원")}
+      </div></div>
+      ${keyPanel}
+      ${board}
+      ${listPanel}
+      ${alimPanel}
+      ${guide}
+    </div></div></div></section>`;
+  return html(layout({ title: "광고 리포트", console: "super", user, body, csrf, head: CSS(),
+    scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-console.js") }), 200, { "cache-control": "no-store" });
+}
+
+// 연동 키 발급 — 원문은 이 응답 화면에만 그린다(주소창 · 방문 기록에 남지 않게 되돌려 보내지 않는다).
+export async function superAdsIssueToken(ctx) {
+  const token = await A.issueSyncToken(ctx.db);
+  await D.logAudit(ctx.db, { associationId: null, userId: ctx.user.id, actorName: ctx.user.name, action: "광고리포트연동키발급", detail: "" }).catch(() => {});
+  return superAds({ ...ctx, query: new URLSearchParams() }, { issued: token });
+}
