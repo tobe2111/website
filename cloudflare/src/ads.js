@@ -16,7 +16,7 @@ import { cap, EMAIL_RE } from "./util.js";
 import * as D from "./db.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
-import { naverAdsReady, getObject, putObject, addRestrictedKeyword, createKeyword, levelOf } from "./naverAds.js";
+import { naverAdsReady, getObject, putObject, addRestrictedKeyword, createKeyword, createAdLike, levelOf } from "./naverAds.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
 export const SYNC_HASH_KEY = "ads_sync_token_hash";
@@ -84,7 +84,9 @@ function cleanIds(get, prev) {
     convBasis: Object.prototype.hasOwnProperty.call(CONV_BASES, String(get("conv_basis") ?? "")) ? String(get("conv_basis")) : (prev.conv_basis || "purchase"),
     refundRate: refundOf(get("refund_rate"), prev),
     experiment: ["1", "on", "true", true].includes(get("experiment")),
-    autopilot: ["1", "on", "true", true].includes(get("autopilot")) };
+    autopilot: ["1", "on", "true", true].includes(get("autopilot")),
+    autopilotPlus: ["1", "on", "true", true].includes(get("autopilot_plus")),
+    goal: get("goal") === "growth" ? "growth" : get("goal") === "profit" ? "profit" : (prev.goal || "profit") };
 }
 // 반품 · 취소율: 비우면 '' (스마트스토어가 연결돼 있으면 자동), 0~80
 function refundOf(raw, prev) {
@@ -140,6 +142,7 @@ export function clientOut(r) {
     startedAt: r.started_at || "", tuning: parseTuning(r.tuning), maxBid: Number(r.max_bid) || 0,
     convBasis: r.conv_basis || "purchase", refundRate: r.refund_rate === "" || r.refund_rate == null ? null : Number(r.refund_rate),
     productMargins: parseMargins(r.product_margins), experiment: !!r.experiment, autopilot: !!r.autopilot,
+    autopilotPlus: !!r.autopilot_plus, goal: r.goal === "growth" ? "growth" : "profit",
   };
   if (r.last_at) o.last = { at: r.last_at, cost: r.last_cost, profit: r.last_profit, sales: r.last_sales, alerts: r.last_alerts || 0 };
   return o;
@@ -205,9 +208,9 @@ export async function saveReport(db, id, report, text) {
 
 export async function updateClientSettings(db, id, s) {
   await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?,
-    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=? WHERE customer_id=?`,
+    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=?, autopilot_plus=?, goal=? WHERE customer_id=?`,
     s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily",
-    s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", s.convBasis || "purchase", s.refundRate ?? "", s.experiment ? 1 : 0, s.autopilot ? 1 : 0, String(id));
+    s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", s.convBasis || "purchase", s.refundRate ?? "", s.experiment ? 1 : 0, s.autopilot ? 1 : 0, s.autopilotPlus ? 1 : 0, s.goal === "growth" ? "growth" : "profit", String(id));
 }
 export async function rotateClientToken(db, id) {
   const t = newToken();
@@ -268,7 +271,7 @@ export async function handleApi({ env, db, url, request }) {
     await D.run(db, "UPDATE ads_clients SET tuning=? WHERE customer_id=?", JSON.stringify(t.value), tm[1]);
     return jres({ ok: true, tuning: t.value });
   }
-  const am = /^\/ads\/api\/autopilot\/(\d{1,20})\/(undo|bids|abtest|negatives)$/.exec(path);
+  const am = /^\/ads\/api\/autopilot\/(\d{1,20})\/(undo|bids|abtest|negatives|copy|expand|budget)$/.exec(path);
   if (am) {
     if (m !== "POST") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const c = await getClient(db, am[1]);
@@ -654,7 +657,7 @@ export async function superAdsAlimtalk(ctx) {
 export const BID_FLOOR = 70;
 export const MAX_CHANGE = 0.3;
 export const APPLY_OPS = { bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", off: "광고 끔", negative: "제외 키워드 등록",
-  add_keyword: "키워드 등록", budget_up: "하루 예산 올림" };
+  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", add_ad: "새 광고 문구 추가" };
 const CONTROL_MSG = "대조군 — 비교를 위해 그대로 둡니다.";
 const round10 = (v) => Math.round(v / 10) * 10;
 export function proposeBid(live, { dir, step = 0.2, suggested = 0, maxBid = 0 }) {
@@ -722,11 +725,19 @@ const REPORT_MAX_AGE_DAYS = 3;
 //   abtest    매일  A/B 에서 확실히(95%) 진 문구 끄기
 //   negatives 매일  제외 키워드 후보 등록 (하루 10개까지)
 // 리포트에 '높음' 이상 신호(광고비 급증 · 클릭 0 등)가 있으면 그날은 아무것도 바꾸지 않는다.
-export const AUTOPILOT_TASKS = ["undo", "bids", "abtest", "negatives"];
-const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10 };
+//   ── 확장 운영(고객별 두 번째 스위치, 기본 꺼짐) — 네이버에 새로 만들거나 돈을 더 쓰는 일 ──
+//   copy      월요일 AI 가 쓴 새 문구를 같은 광고그룹에 추가 (기존 문구와 겨루고, 진 쪽은 abtest 가 끔)
+//   expand    매일  손님이 실제로 검색한 말을 새 키워드로 시험 등록(하루 5개) · 3주 지나 '끄기 검토'면 스스로 끔
+//   budget    월요일 돈을 버는데(증액) 하루 예산이 일찍 떨어지는 캠페인 예산 올림 (계정이 흑자일 때만, 2개)
+export const AUTOPILOT_TASKS = ["undo", "bids", "abtest", "negatives", "copy", "expand", "budget"];
+const PLUS_TASKS = ["copy", "expand", "budget"];
+const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budget: 2 };
+const TRIAL_DAYS = 21;
+const isMonday = (today) => new Date(Date.parse(today + "T00:00:00Z")).getUTCDay() === 1;
 export async function autopilotRun(env, db, client, task, opts = {}, today = kstToday()) {
   if (!AUTOPILOT_TASKS.includes(task)) return { error: "알 수 없는 일입니다." };
   if (!client || !client.enabled || !client.autopilot) return { ok: true, skipped: "자동 운영이 꺼져 있음", done: [] };
+  if (PLUS_TASKS.includes(task) && !client.autopilot_plus) return { ok: true, skipped: "확장 운영이 꺼져 있음", done: [] };
   if (!naverAdsReady(env)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   const report = await getReport(db, client.customer_id);
   if (!report) return { ok: true, skipped: "리포트 없음", done: [] };
@@ -749,7 +760,7 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
       if (r && r.ok) done.push({ name: a.itemName, op: "undo" }); else skipped.push({ name: a.itemName, reason: (r && r.error) || "되돌리기 실패" });
     }
   } else if (task === "bids") {
-    if (new Date(Date.parse(today + "T00:00:00Z")).getUTCDay() !== 1) return { ok: true, skipped: "입찰가는 월요일에만", done: [] };
+    if (!isMonday(today)) return { ok: true, skipped: "입찰가는 월요일에만", done: [] };
     const r = await applyWeek(env, db, client, report, o);
     if (r.error) return r;
     return { ok: true, done: r.applied, skipped: r.skipped, remaining: r.remaining };
@@ -759,6 +770,30 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   } else if (task === "negatives") {
     for (const n of (Array.isArray(report.negativeKeywords) ? report.negativeKeywords : []).filter((n) => n && n.term && n.adgroupId).slice(0, AUTO_LIMIT.negatives))
       await run(`neg:${n.adgroupId}|${n.term}`, "negative", n.term);
+  } else if (task === "copy") {
+    if (!isMonday(today)) return { ok: true, skipped: "새 문구는 월요일에만", done: [] };
+    for (const ac of (Array.isArray(report.adCopy) ? report.adCopy : []).filter((x) => x && x.adId && Array.isArray(x.suggestions) && x.suggestions.length).slice(0, AUTO_LIMIT.copy))
+      await run(`copy:${ac.adId}|0`, "add_ad", ac.suggestions[0].headline || "");
+  } else if (task === "expand") {
+    // 1) 자동 운영이 시험 등록한 키워드 중 3주 지나 '끄기 검토'인 것은 스스로 끔 (등록을 되돌림 = 끄기)
+    const trials = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at < ?`,
+      client.customer_id, new Date(Date.now() - TRIAL_DAYS * DAY).toISOString());
+    const verdictOf = new Map((Array.isArray(report.items) ? report.items : []).map((i) => [String(i.id), i.verdict]));
+    for (const a of trials) {
+      let ap = {};
+      try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
+      if (verdictOf.get(String(ap.objId || "")) !== "중단 검토") continue;
+      const r = await undoAction(env, db, client, a.id, opts);
+      if (r && r.ok) done.push({ name: a.item_name, op: "trial_off" }); else skipped.push({ name: a.item_name, reason: (r && r.error) || "끄기 실패" });
+    }
+    // 2) 새 키워드 시험 등록
+    for (const k of (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId).slice(0, AUTO_LIMIT.expand))
+      await run(`pos:${k.adgroupId}|${k.term}`, "add_keyword", k.term);
+  } else if (task === "budget") {
+    if (!isMonday(today)) return { ok: true, skipped: "예산은 월요일에만", done: [] };
+    if (!(Number(report.totals && report.totals.profit) > 0)) return { ok: true, skipped: "계정이 흑자일 때만 예산을 올림", done: [] };
+    for (const b of (Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "증액").slice(0, AUTO_LIMIT.budget))
+      await run(String(b.campaignId), "budget_up", b.campaign || "");
   }
   return { ok: true, done, skipped };
 }
@@ -815,6 +850,24 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const created = Array.isArray(r.data) && r.data[0] ? r.data[0] : {};
     await logApplied(db, client, { by: opts && opts.by, itemId, name: pk.term, level: "keyword", campaign: pk.campaign, op, stats: { cost: pk.cost, clk: pk.clk, sales: 0, profit: 0 }, report,
       apply: { level: "keyword", field: "userLock", objId: String(created.nccKeywordId || ""), adgroupId: pk.adgroupId, created: true, beforeValue: "", afterValue: pk.term, status: r.status } });
+    return { ok: true };
+  }
+  if (op === "add_ad") {
+    // itemId = copy:{광고 ID}|{제안 번호} — 리포트의 '광고 문구 제안'(AI) 중 하나를 같은 광고그룹에 새 문구로 추가해 기존 문구와 겨룬다
+    const m = /^copy:(nad-[^|]+)\|(\d)$/.exec(String(itemId));
+    const ac = m && (Array.isArray(report.adCopy) ? report.adCopy : []).find((x) => x && x.adId === m[1]);
+    const sg = ac && Array.isArray(ac.suggestions) ? ac.suggestions[Number(m[2])] : null;
+    if (!sg || !sg.headline || !sg.description) return { error: "최신 리포트에 없는 문구 제안입니다." };
+    if (ac.adgroupId && controlUnder(report, { adgroupId: ac.adgroupId })) return { error: CONTROL_MSG };
+    if (preview) return { preview: true, label: `새 문구 추가: '${sg.headline}' / '${sg.description}' (기존 문구와 클릭률을 겨룸)`, before: "", after: sg.headline };
+    const got = await getObject(env, cid, "ad", m[1], opts);
+    if (!got.ok || !got.data) return { error: got.error || "기존 광고를 읽지 못했습니다.", manual: [`${sg.headline} / ${sg.description}`] };
+    if (ac.adgroupId && got.data.nccAdgroupId && got.data.nccAdgroupId !== ac.adgroupId) return { error: "광고그룹이 리포트와 다릅니다. 새 리포트 뒤 다시 해 주세요." };
+    const r = await createAdLike(env, cid, got.data, sg.headline, sg.description, opts);
+    if (!r.ok) return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual: [`${sg.headline} / ${sg.description}`] };
+    const created = Array.isArray(r.data) ? r.data[0] || {} : r.data || {};
+    await logApplied(db, client, { by: opts && opts.by, itemId, name: sg.headline, level: "ad", campaign: ac.campaign, op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
+      apply: { level: "ad", field: "userLock", objId: String(created.nccAdId || ""), adgroupId: got.data.nccAdgroupId, created: true, beforeValue: "", afterValue: sg.headline, status: r.status } });
     return { ok: true };
   }
   if (op === "negative") {

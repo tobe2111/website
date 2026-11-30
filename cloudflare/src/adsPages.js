@@ -648,6 +648,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
           <label class="ads-check"><input type="checkbox" name="alimtalk" value="1"${c.alimtalk ? " checked" : ""} /> 알림톡도 보내기</label>
           <label class="ads-check" title="추천을 따르는 쪽(실험군)과 그대로 두는 쪽(대조군)을 나눠 효과를 잽니다"><input type="checkbox" name="experiment" value="1"${c.experiment ? " checked" : ""} /> 효과 검증 실험 켜기</label>
           <label class="ads-check" title="매일 아침 자동으로: 역효과 난 조치 되돌리기 · 월요일 입찰가 최적화 · 확실히 진 문구 끄기 · 제외 키워드 등록. 이상 신호가 있는 날은 쉼. 안전장치는 손으로 적용할 때와 같음"><input type="checkbox" name="autopilot" value="1"${c.autopilot ? " checked" : ""} /> <b>자동 운영 (마케터 모드)</b></label>
+          <label class="ads-check" title="자동 운영에 더해: 월요일 AI 새 문구 추가 · 매일 새 키워드 시험 등록(3주 뒤 안 되면 끔) · 월요일 돈 버는 캠페인 예산 올림. 네이버에 새로 만들거나 돈을 더 쓰는 일이라 따로 켭니다"><input type="checkbox" name="autopilot_plus" value="1"${c.autopilot_plus ? " checked" : ""} /> 확장 운영 (새 문구 · 새 키워드 · 예산)</label>
+          <label class="ads-small">목표 <select name="goal"><option value="profit"${c.goal === "growth" ? "" : " selected"}>이익 최대</option><option value="growth"${c.goal === "growth" ? " selected" : ""}>매출 성장 (손익분기까지 키움)</option></select></label>
           <button class="btn btn-primary btn-xs">저장</button>
         </div>
       </form>

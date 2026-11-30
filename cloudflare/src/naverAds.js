@@ -78,6 +78,13 @@ export function putObject(env, cid, level, obj, field, opts = {}) {
 export const createKeyword = (env, cid, adgroupId, keyword, opts = {}) =>
   naverCall(env, cid, "POST", "/ncc/keywords", { ...opts, query: `nccAdgroupId=${encodeURIComponent(adgroupId)}`, body: [{ keyword }] });
 
+// 새 광고 문구 — 같은 광고그룹의 기존 광고 객체를 본떠(type · 연결 URL 등 그대로) 제목 · 설명만 바꿔 만든다.
+// ⚠️ 실제 계정으로 확인 전. 거절되면 '직접 등록' 안내.
+export function createAdLike(env, cid, base, headline, description, opts = {}) {
+  const ad = { ...(base.ad || {}), headline, description };
+  return naverCall(env, cid, "POST", "/ncc/ads", { ...opts, body: { type: base.type, nccAdgroupId: base.nccAdgroupId, ad } });
+}
+
 // 제외 키워드 — ⚠️ 공식 예제에 없는 엔드포인트다(확인 안 됨). 거절되면 화면이 '직접 등록' 안내와 복사할 목록을 보인다.
 export const addRestrictedKeyword = (env, cid, adgroupId, keyword, opts = {}) =>
   naverCall(env, cid, "POST", `/ncc/adgroups/${adgroupId}/restricted-keywords`,
