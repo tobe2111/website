@@ -6,13 +6,40 @@
 //   키워드는 GET 으로 받은 객체를 고쳐 PUT /ncc/keywords?fields=… 에 [객체] 배열로 보낸다.
 //   광고그룹 · 광고는 GET 객체를 고쳐 PUT /ncc/adgroups/{id}?fields=… · /ncc/ads/{id}?fields=… 에 객체 그대로.
 // 열쇠: NAVER_ADS_API_KEY · NAVER_ADS_SECRET · NAVER_ADS_CUSTOMER_ID (워커 Secret 또는 운영사 콘솔 열쇠 칸, keys.js)
-import { b64uFromBytes } from "./crypto.js";
+import { b64uFromBytes, bytesFromB64u } from "./crypto.js";
 
 export const NAVER_ADS_BASE = "https://api.searchad.naver.com";
 const enc = new TextEncoder();
 
-export const naverAdsReady = (env) =>
-  ["NAVER_ADS_API_KEY", "NAVER_ADS_SECRET"].every((k) => String((env && env[k]) || "").trim());
+// creds = 그 광고 계정 전용 키 {apiKey, secret} (고객 설정에 잠가 저장). 없으면 대행사 키(env).
+export const naverAdsReady = (env, creds) =>
+  !!(creds && creds.apiKey && creds.secret) || ["NAVER_ADS_API_KEY", "NAVER_ADS_SECRET"].every((k) => String((env && env[k]) || "").trim());
+
+// ---------- 광고 계정별 키 잠금 (DB 사본이 새어도 그대로 쓰이지 않게) ----------
+// 잠금 열쇠는 SESSION_SECRET 에서 파생 (billing.js 와 같은 방식, 다른 이름표). 세션 시크릿을 바꾸면 키를 다시 넣어야 함.
+async function credsKey(env) {
+  const secret = String((env && (env.ADS_CREDS_SECRET || env.SESSION_SECRET)) || "");
+  if (!secret) throw new Error("잠금 열쇠가 없습니다(SESSION_SECRET).");
+  const raw = await crypto.subtle.digest("SHA-256", enc.encode("naver-ads-creds|" + secret));
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+export async function sealCreds(env, { apiKey, secret }) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await credsKey(env),
+    enc.encode(JSON.stringify({ apiKey: String(apiKey).trim(), secret: String(secret).trim() }))));
+  const out = new Uint8Array(12 + ct.length); out.set(iv, 0); out.set(ct, 12);
+  return "v1." + b64uFromBytes(out);
+}
+export async function openCreds(env, sealed) {
+  const s = String(sealed || "");
+  if (!s.startsWith("v1.")) return null;
+  try {
+    const buf = bytesFromB64u(s.slice(3));
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, await credsKey(env), buf.slice(12));
+    const v = JSON.parse(new TextDecoder().decode(pt));
+    return v && v.apiKey && v.secret ? v : null;
+  } catch { return null; }
+}
 
 export async function signNaver(secret, ts, method, path) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -23,14 +50,16 @@ export async function signNaver(secret, ts, method, path) {
 }
 
 // customerId = 그 광고주의 네이버 고객번호(X-Customer). 대행사 계정 키로 관리 권한이 있는 광고주를 부른다.
-export async function naverCall(env, customerId, method, path, { query = "", body, fetchImpl = fetch } = {}) {
+export async function naverCall(env, customerId, method, path, { query = "", body, fetchImpl = fetch, creds } = {}) {
   const ts = String(Date.now());
-  const sig = await signNaver(String(env.NAVER_ADS_SECRET).trim(), ts, method, path);
+  const key = creds && creds.apiKey ? creds.apiKey : env.NAVER_ADS_API_KEY;
+  const sec = creds && creds.secret ? creds.secret : env.NAVER_ADS_SECRET;
+  const sig = await signNaver(String(sec).trim(), ts, method, path);
   let res;
   try {
     res = await fetchImpl(NAVER_ADS_BASE + path + (query ? `?${query}` : ""), {
       method,
-      headers: { "X-Timestamp": ts, "X-API-KEY": String(env.NAVER_ADS_API_KEY).trim(), "X-Customer": String(customerId),
+      headers: { "X-Timestamp": ts, "X-API-KEY": String(key).trim(), "X-Customer": String(customerId),
         "X-Signature": sig, "Content-Type": "application/json; charset=UTF-8" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });

@@ -1060,3 +1060,22 @@ test("되돌린 적용은 '아낀 광고비' 합계에서 빠짐 · AI 질문에
   const huge = { ...REPORT, summary: ["가".repeat(300000)] };
   return import("../src/adsAi.js").then((ai) => assert.ok(ai.compactContext(huge, { totals: {}, summary: ["x".repeat(500000)] }, null).length <= ai.CONTEXT_MAX_CHARS));
 });
+
+test("광고 계정 전용 네이버 키: 콘솔에서 저장(잠금) → 화면엔 안 보이고, 연동 키로만 꺼냄", async () => {
+  await api("POST", "/ads/api/clients/sync", { clients: [{ id: "8801", name: "키저장" }] });
+  const save = await postForm("/super/ads/client/8801", superJar, { name: "키저장", enabled: "1", margin: "25",
+    naver_api_key: "acct-key-abcdef", naver_secret: "acct-secret-123456" });
+  assert.equal(save.status, 303);
+  const row = await D.first(env.DB, "SELECT naver_creds FROM ads_clients WHERE customer_id='8801'");
+  assert.ok(row.naver_creds.startsWith("v1.") && !row.naver_creds.includes("acct-key"));
+  const page = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.ok(!page.includes("acct-key-abcdef") && !page.includes("acct-secret-123456"));
+  assert.match(page, /저장됨/);
+  assert.equal((await api("GET", "/ads/api/credentials", null, "")).status, 401);
+  const got = await (await api("GET", "/ads/api/credentials")).json();
+  assert.deepEqual(got.accounts.find((a) => a.customerId === "8801"), { customerId: "8801", name: "키저장", apiKey: "acct-key-abcdef", secret: "acct-secret-123456" });
+  // 한 칸만 채우면 바꾸지 않음
+  const bad = await postForm("/super/ads/client/8801", superJar, { name: "키저장", enabled: "1", margin: "25", naver_api_key: "only-one-key" });
+  assert.equal(bad.status, 303);
+  assert.equal((await D.first(env.DB, "SELECT naver_creds FROM ads_clients WHERE customer_id='8801'")).naver_creds, row.naver_creds);
+});

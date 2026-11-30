@@ -16,7 +16,7 @@ import { cap, EMAIL_RE } from "./util.js";
 import * as D from "./db.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
-import { naverAdsReady, getObject, putObject, addRestrictedKeyword, createKeyword, createAdLike, levelOf } from "./naverAds.js";
+import { naverAdsReady, getObject, putObject, addRestrictedKeyword, createKeyword, createAdLike, levelOf, sealCreds, openCreds } from "./naverAds.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
 export const SYNC_HASH_KEY = "ads_sync_token_hash";
@@ -143,7 +143,7 @@ export function clientOut(r) {
     startedAt: r.started_at || "", tuning: parseTuning(r.tuning), maxBid: Number(r.max_bid) || 0,
     convBasis: r.conv_basis || "purchase", refundRate: r.refund_rate === "" || r.refund_rate == null ? null : Number(r.refund_rate),
     productMargins: parseMargins(r.product_margins), experiment: !!r.experiment, autopilot: !!r.autopilot,
-    autopilotPlus: !!r.autopilot_plus, goal: r.goal === "growth" ? "growth" : "profit",
+    autopilotPlus: !!r.autopilot_plus, goal: r.goal === "growth" ? "growth" : "profit", hasNaverKey: !!r.naver_creds,
   };
   if (r.last_at) o.last = { at: r.last_at, cost: r.last_cost, profit: r.last_profit, sales: r.last_sales, alerts: r.last_alerts || 0 };
   return o;
@@ -255,6 +255,16 @@ export async function handleApi({ env, db, url, request }) {
     await D.setSetting(db, SYNC_LAST_KEY, new Date().toISOString());
     return jres(out);
   }
+  if (path === "/ads/api/credentials") {
+    // 자동 실행이 광고 계정마다 그 계정의 키로 부르도록 — 발송 켜진 고객 중 키를 저장한 곳만, 연동 키로만
+    if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const out = [];
+    for (const c of await D.all(db, "SELECT customer_id, name, naver_creds FROM ads_clients WHERE enabled=1 AND naver_creds != ''")) {
+      const k = await openCreds(env, c.naver_creds);
+      if (k) out.push({ customerId: c.customer_id, name: c.name, apiKey: k.apiKey, secret: k.secret });
+    }
+    return jres({ accounts: out }, 200);
+  }
   if (path === "/ads/api/actions") {
     if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const since = url.searchParams.get("since") || "";
@@ -333,6 +343,17 @@ export async function superAdsSave(ctx) {
   const s = normalizeSettings(form, c);
   await updateClientSettings(db, c.customer_id, s);
   await audit(ctx, "광고리포트설정", `고객번호 ${c.customer_id}`);
+  // 광고 계정 전용 네이버 키 — 두 칸을 다 채웠을 때만 바꾸고, 화면에는 다시 보여 주지 않는다
+  const nk = String(form.get("naver_api_key") || "").trim(), ns = String(form.get("naver_secret") || "").trim();
+  if (form.get("naver_creds_clear") === "1") {
+    await D.run(db, "UPDATE ads_clients SET naver_creds='' WHERE customer_id=?", c.customer_id);
+    await audit(ctx, "광고계정키삭제", `고객번호 ${c.customer_id}`);
+  } else if (nk || ns) {
+    if (!/^[\w+/=-]{8,300}$/.test(nk) || !/^[\w+/=-]{8,300}$/.test(ns))
+      return back(`${HERE}#c-${c.customer_id}`, "네이버 키는 액세스라이선스와 비밀키 두 칸을 모두, 공백 없이 넣어 주세요. (다른 설정은 저장했습니다)", true);
+    await D.run(db, "UPDATE ads_clients SET naver_creds=? WHERE customer_id=?", await sealCreds(ctx.env, { apiKey: nk, secret: ns }), c.customer_id);
+    await audit(ctx, "광고계정키저장", `고객번호 ${c.customer_id}`);
+  }
   const note = (s.badEmails.length ? ` 형식이 틀린 메일 ${s.badEmails.length}개는 빼고 저장했습니다.` : "")
     + (s.badFields.length ? ` ${s.badFields.join(" · ")} 형식이 맞지 않아 그 칸은 바꾸지 않았습니다.` : "");
   return back(`${HERE}#c-${c.customer_id}`, `저장했습니다.${note}`, !!note);
@@ -692,8 +713,15 @@ async function recentlyApplied(db, cid, itemId, auto = false) {
 }
 // preview=true 면 네이버에서 지금 값만 읽어 '전 → 후' 를 돌려준다(바꾸지 않음).
 // 실제 적용 때는 화면이 본 값(expected)과 다시 계산한 값이 같아야 한다 — 그 사이 네이버 값이 바뀌었으면 멈춘다.
+// 그 고객에 광고 계정 전용 키가 저장돼 있으면 그 키로 (없으면 대행사 키)
+export async function withCreds(env, client, opts = {}) {
+  if (opts.creds || !client || !client.naver_creds) return opts;
+  const creds = await openCreds(env, client.naver_creds);
+  return creds ? { ...opts, creds } : opts;
+}
 export async function applyAction(env, db, client, { itemId, op, expected, preview }, report, opts = {}) {
-  if (!naverAdsReady(env)) return { error: "네이버 광고 API 열쇠가 없습니다. 운영사 콘솔 → 설정 · 보안 → 열쇠 칸에 넣어 주세요." };
+  opts = await withCreds(env, client, opts);
+  if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다. 운영사 콘솔 → 설정 · 보안 → 열쇠 칸에 넣어 주세요." };
   if (!Object.prototype.hasOwnProperty.call(APPLY_OPS, op)) return { error: "무엇을 할지 골라 주세요." };
   if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
   const cid = client.customer_id;
@@ -745,7 +773,8 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   if (!client || !client.enabled || !client.autopilot) return { ok: true, skipped: "자동 운영이 꺼져 있음", done: [] };
   if (PLUS_TASKS.includes(task) && !client.autopilot_plus) return { ok: true, skipped: "확장 운영이 꺼져 있음", done: [] };
   if ((await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1") return { ok: true, skipped: "운영사가 자동 운영을 전체 멈춤", done: [] };
-  if (!naverAdsReady(env)) return { error: "네이버 광고 API 열쇠가 없습니다." };
+  opts = await withCreds(env, client, opts);
+  if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   const report = await getReport(db, client.customer_id);
   if (!report) return { ok: true, skipped: "리포트 없음", done: [] };
   const genAt = Date.parse(report.generatedAt || "");
@@ -831,7 +860,8 @@ export function weeklyPlan(report) {
     .map((i) => ({ itemId: String(i.id), op: i.verdict === "증액" ? "bid_up" : "bid_down", name: String(i.name || "") }));
 }
 export async function applyWeek(env, db, client, report, opts = {}) {
-  if (!naverAdsReady(env)) return { error: "네이버 광고 API 열쇠가 없습니다." };
+  opts = await withCreds(env, client, opts);
+  if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
   const plan = weeklyPlan(report);
   const applied = [], skipped = [];
@@ -996,7 +1026,8 @@ async function undoChain(env, db, client, chain, opts = {}) {
 }
 
 export async function undoAction(env, db, client, aid, opts = {}) {
-  if (!naverAdsReady(env)) return { error: "네이버 광고 API 열쇠가 없습니다." };
+  opts = await withCreds(env, client, opts);
+  if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   const a = await D.first(db, "SELECT * FROM ads_actions WHERE id=? AND customer_id=?", Number(aid) || 0, client.customer_id);
   if (!a || !a.applied) return { error: "되돌릴 적용 기록이 없습니다." };
   if (a.undone_at) return { error: "이미 되돌렸습니다." };

@@ -275,3 +275,27 @@ test("자동 되돌리기: 연달아 올린 입찰가는 첫 조치 전으로 ·
   assert.equal(Number(store["nkw-c"].bidAmt), 1000);
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
+
+test("광고 계정 전용 네이버 키: 잠가 저장 · 다른 비밀로는 못 엶 · 적용할 때 그 키를 씀 · 연동 API 로만 꺼냄", async () => {
+  const N = await import("../src/naverAds.js");
+  const e = { ...env, SESSION_SECRET: env.SESSION_SECRET || "s".repeat(40) };
+  const sealed = await N.sealCreds(e, { apiKey: "acct-key-1234", secret: "acct-secret-5678" });
+  assert.ok(sealed.startsWith("v1.") && !sealed.includes("acct-key"));
+  assert.deepEqual(await N.openCreds(e, sealed), { apiKey: "acct-key-1234", secret: "acct-secret-5678" });
+  assert.equal(await N.openCreds({ SESSION_SECRET: "other".repeat(10) }, sealed), null);
+  await A.syncClients(e.DB, [{ id: "5007", name: "own-key" }]);
+  await D.run(e.DB, "UPDATE ads_clients SET enabled=1, naver_creds=? WHERE customer_id='5007'", sealed);
+  const c = await A.getClient(e.DB, "5007");
+  // 대행사 키(env) 없이도 그 계정 키로 적용
+  const store = { "nkw-k": { nccKeywordId: "nkw-k", bidAmt: 1000, useGroupBidAmt: false } };
+  const seen = [];
+  const m = naverMock(store);
+  const fetchImpl = (u, init) => { seen.push(init.headers["X-API-KEY"]); return m.fn(u, init); };
+  const rep = { generatedAt: new Date().toISOString(), totals: {}, settings: { step: 0.2 }, period: { since: "2026-11-20", until: "2026-11-29", days: 10 },
+    items: [{ id: "nkw-k", name: "k", campaign: "c", verdict: "감액", cost: 1, clk: 1 }] };
+  const noAgency = { ...e, NAVER_ADS_API_KEY: "", NAVER_ADS_SECRET: "" };
+  const r = await A.applyAction(noAgency, e.DB, c, { itemId: "nkw-k", op: "bid_down", preview: true }, rep, { fetchImpl });
+  assert.equal(r.preview, true, JSON.stringify(r));
+  assert.ok(seen.length && seen.every((k) => k === "acct-key-1234"));
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
