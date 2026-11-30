@@ -298,7 +298,7 @@ export async function adsSetupPage(ctx) {
           <label>하루 광고비 상한 (원, 0이면 없음) <input type="number" name="max_daily_cost" min="0" step="1000" value="${esc(c.max_daily_cost || 0)}" />
             <span class="ads-small ads-muted">이 금액을 넘게 하는 조치(입찰가 올림 · 예산 올림)는 자동으로 하지 않습니다</span></label></fieldset>
         <label class="ads-check"><input type="checkbox" name="autopilot" value="1"${c.autopilot ? " checked" : ""} />
-          <b>자동 운영에 동의합니다</b> — 매일 아침 입찰가(키워드마다 주 1회, ±30% 안) · 손해만 나는 키워드 끄기 · 제외 키워드 · 진 광고 문구를 위 광고비 한도 안에서 자동으로 조정하고, 역효과가 나면 스스로 되돌립니다. 모든 조치는 리포트에 남고 되돌릴 수 있습니다.</label>
+          <b>자동 운영에 동의합니다</b> — 매일 아침 입찰가(키워드마다 주 1회, ±30% 안) · 손해만 나는 키워드 끄기 · 제외 키워드 · 진 광고 문구를 위 광고비 한도 안에서 자동으로 조정하고, 역효과가 나면 스스로 되돌립니다. 처음 2주는 추천만 하고, 설날 · 추석 앞뒤와 업체명 키워드는 건드리지 않습니다. 모든 조치는 리포트에 남고 되돌릴 수 있습니다.</label>
         <button class="btn btn-primary">저장</button>
         <a class="btn btn-ghost" href="${base}">리포트로 돌아가기</a>
       </form></section></div></section></div>`;
@@ -329,7 +329,8 @@ export async function adsSetupSave(ctx) {
   const guardPct = Number.isFinite(sg) && sg > 0 ? Math.round(Math.min(50, Math.max(5, sg))) : (Number(c.spend_guard) || 15);
   const mdc = Number(f.get("max_daily_cost"));
   const maxDaily = Number.isFinite(mdc) && mdc > 0 ? Math.round(Math.min(1e9, mdc) / 1000) * 1000 : 0;
-  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, goal=?, autopilot=?, spend_guard=?, max_daily_cost=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
+  // 고객이 자기 링크에서 마진을 넣고 저장 = 마진 확인 (자동 운영의 전제)
+  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=1, goal=?, autopilot=?, spend_guard=?, max_daily_cost=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
     ...[margin, goal, autopilot ? 1 : 0, guardPct, maxDaily, ...(sealed ? [sealed] : []), c.customer_id]);
   await D.logAudit(ctx.db, { associationId: null, userId: null, actorName: "고객(링크)", action: "광고설정고객변경",
     detail: `고객번호 ${c.customer_id} · 마진 ${margin} · 목표 ${goal} · 자동 운영 ${autopilot ? "켬" : "끔"} · 광고비 한도 ±${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
@@ -729,6 +730,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <label>반품·취소율 % <small>(비우면 스마트스토어 연결 시 자동)</small><input type="number" name="refund_rate" value="${esc(c.refund_rate || "")}" min="0" max="80" step="0.5" inputmode="decimal" /></label>
         <label>서비스 시작일 <small>(성과 비교 기준)</small><input type="date" name="started_at" value="${esc(c.started_at || "")}" /></label>
         <label>최고 입찰가 <small>(적용 한도 · 0=없음)</small><input type="number" name="max_bid" value="${esc(c.max_bid || 0)}" min="0" max="100000" step="10" inputmode="numeric" /></label>
+        <label class="ads-check"><input type="checkbox" name="margin_confirmed" value="1"${c.margin_confirmed ? " checked" : ""} /> 마진율을 고객에게 확인함 <small>(확인 전엔 자동 운영이 쉼 · 고객이 링크에서 넣으면 자동 체크)</small></label>
         <label>자동 운영 주간 광고비 변동 한도 <small>(±%, 고객 동의 범위)</small><input type="number" name="spend_guard" value="${esc(c.spend_guard || 15)}" min="5" max="50" step="1" inputmode="numeric" /></label>
         <label>하루 광고비 상한 <small>(원 · 0=없음, 이 위로는 자동으로 안 늘림)</small><input type="number" name="max_daily_cost" value="${esc(c.max_daily_cost || 0)}" min="0" step="1000" inputmode="numeric" /></label>
         <label>담당자<input type="text" name="manager" value="${esc(c.manager || "")}" maxlength="40" placeholder="예: 김대리" /></label>
