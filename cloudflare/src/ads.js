@@ -779,7 +779,7 @@ const REPORT_MAX_AGE_DAYS = 3;
 // 리포트에 '높음' 이상 신호(광고비 급증 · 클릭 0 등)가 있으면 그날은 아무것도 바꾸지 않는다.
 //   ── 확장 운영(고객별 두 번째 스위치, 기본 꺼짐) — 네이버에 새로 만들거나 돈을 더 쓰는 일 ──
 //   copy      월요일 AI 가 쓴 새 문구를 같은 광고그룹에 추가 (기존 문구와 겨루고, 진 쪽은 abtest 가 끔)
-//   expand    매일  손님이 실제로 검색한 말을 새 키워드로 시험 등록(하루 5개) · 3주 지나 '끄기 검토'면 스스로 끔
+//   expand    매일  손님이 실제로 검색한 말을 새 키워드로 시험 등록(하루 5개 · 동시에 15개까지) · 3주 지나 '끄기 검토'거나 돈만 쓰고 안 팔렸으면 스스로 끔
 //   budget    월요일 돈을 버는데(증액) 하루 예산이 일찍 떨어지고 최근 7일도 늘 모자란 캠페인 예산 올림 (계정이 흑자일 때만, 2개)
 export const AUTOPILOT_TASKS = ["undo", "bids", "abtest", "negatives", "copy", "expand", "budget"];
 const PLUS_TASKS = ["copy", "expand", "budget"];
@@ -802,6 +802,7 @@ export function stopPlan(report) {
   return { plan, reason: "" };
 }
 const TRIAL_DAYS = 21;
+const MAX_TRIALS = 15;      // 동시에 시험 중인 새 키워드 수 한도
 const isMonday = (today) => new Date(Date.parse(today + "T00:00:00Z")).getUTCDay() === 1;
 export async function autopilotRun(env, db, client, task, opts = {}, today = kstToday()) {
   if (!AUTOPILOT_TASKS.includes(task)) return { error: "알 수 없는 일입니다." };
@@ -885,16 +886,25 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     // 1) 자동 운영이 시험 등록한 키워드 중 3주 지나 '끄기 검토'인 것은 스스로 끔 (등록을 되돌림 = 끄기)
     const trials = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at < ?`,
       client.customer_id, new Date(Date.now() - TRIAL_DAYS * DAY).toISOString());
-    const verdictOf = new Map((Array.isArray(report.items) ? report.items : []).map((i) => [String(i.id), i.verdict]));
+    const itemOf = new Map((Array.isArray(report.items) ? report.items : []).filter(Boolean).map((i) => [String(i.id), i]));
+    const tracked = report.mode !== "efficiency";
+    // 시험이 끝났는데 '증명되지 않은' 키워드: 끄기 검토이거나, (전환 추적이 있는 계정에서) 3주 동안 돈만 쓰고 한 번도 안 팔림.
+    // 클릭이 적으면 '끄기 검토'까지 갈 근거가 안 쌓여, 예전엔 안 팔리는 시험 키워드가 영영 켜져 있었다.
+    const failed = (it) => it && (it.verdict === "중단 검토" ||
+      (tracked && !["증액", "유지"].includes(it.verdict) && Number(it.cost) > 0 && !(Number(it.sales) > 0)));
     for (const a of trials) {
       let ap = {};
       try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
-      if (verdictOf.get(String(ap.objId || "")) !== "중단 검토") continue;
+      if (!failed(itemOf.get(String(ap.objId || "")))) continue;
       const r = await undoAction(env, db, client, a.id, opts);
       if (r && r.ok) done.push({ name: a.item_name, op: "trial_off" }); else skipped.push({ name: a.item_name, reason: (r && r.error) || "끄기 실패" });
     }
-    // 2) 새 키워드 시험 등록
-    for (const k of (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId).slice(0, AUTO_LIMIT.expand))
+    // 2) 새 키워드 시험 등록 — 동시에 시험 중인 키워드는 MAX_TRIALS 개까지 (하루 5개씩 끝없이 늘지 않게)
+    const live = await D.first(db, `SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at >= ?`,
+      client.customer_id, new Date(Date.now() - TRIAL_DAYS * DAY).toISOString());
+    const room = Math.max(0, Math.min(AUTO_LIMIT.expand, MAX_TRIALS - Number((live && live.n) || 0)));
+    if (!room) skipped.push({ name: "새 키워드 시험", reason: `이미 ${MAX_TRIALS}개를 시험 중 — 결과가 난 뒤 더 등록` });
+    for (const k of (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId).slice(0, room))
       await run(`pos:${k.adgroupId}|${k.term}`, "add_keyword", k.term);
   } else if (task === "budget") {
     if (!isMonday(today)) return { ok: true, skipped: "예산은 월요일에만", done: [] };

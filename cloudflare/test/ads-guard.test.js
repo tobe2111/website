@@ -264,6 +264,28 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
   const off = await A.autopilotRun(envKeys, env.DB, c, "expand", o);
   assert.equal(off.done.filter((d) => d.op === "trial_off").length, 1, JSON.stringify(off));
   assert.ok(store[objId].userLock);
+  // '끄기 검토'까지는 안 갔어도 3주 동안 돈만 쓰고 안 팔린 시험 키워드도 끔 (클릭이 적어 판단 보류인 것)
+  store[objId].userLock = false;
+  await D.run(env.DB, "UPDATE ads_actions SET undone_at='' WHERE id=?", trial.id);
+  const quiet = { ...rep, positiveKeywords: [], items: [{ id: objId, name: "원목침대 퀸", verdict: "판단 보류", cost: 4000, clk: 6, sales: 0 }] };
+  await A.saveReport(env.DB, "5004", quiet, JSON.stringify(quiet));
+  assert.equal((await A.autopilotRun(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length, 1);
+  // 팔린 적이 있거나(판단 보류라도) 전환 추적이 없는 계정이면 끄지 않음
+  store[objId].userLock = false;
+  await D.run(env.DB, "UPDATE ads_actions SET undone_at='' WHERE id=?", trial.id);
+  for (const r2 of [{ ...quiet, items: [{ ...quiet.items[0], sales: 30000 }] }, { ...quiet, mode: "efficiency" }]) {
+    await A.saveReport(env.DB, "5004", r2, JSON.stringify(r2));
+    assert.equal((await A.autopilotRun(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length, 0);
+  }
+  // 동시에 시험 중인 키워드가 한도면 새로 등록하지 않음
+  for (let i = 0; i < 15; i++)
+    await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, by_who, op, applied, apply_json)
+      VALUES ('5004','naver',?,?,'키워드 등록',?,'{}','auto','add_keyword',1,'{}')`, `pos:grp-b|t${i}`, `t${i}`, new Date().toISOString());
+  const full = { ...rep, positiveKeywords: [{ term: "또다른 검색어", adgroupId: "grp-b", campaign: "c", cost: 0, clk: 9 }] };
+  await A.saveReport(env.DB, "5004", full, JSON.stringify(full));
+  const fx = await A.autopilotRun(envKeys, env.DB, c, "expand", o);
+  assert.equal(fx.done.filter((d) => d.op !== "trial_off").length, 0, JSON.stringify(fx));
+  assert.match(JSON.stringify(fx.skipped), /시험 중/);
   // 예산: 적자면 안 올림
   const loss = { ...rep, totals: { profit: -1 } };
   await A.saveReport(env.DB, "5004", loss, JSON.stringify(loss));
