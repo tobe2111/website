@@ -385,7 +385,7 @@ export function checkCoupang(text) {
   let v;
   try { v = JSON.parse(s); } catch { return { error: "결과 형식이 아닙니다." }; }
   if (!v || typeof v !== "object" || Array.isArray(v) || !v.totals || typeof v.totals !== "object") return { error: "쿠팡 분석 결과가 아닙니다." };
-  for (const k of ["campaigns", "products", "keywords", "daily", "summary"]) {
+  for (const k of ["campaigns", "products", "keywords", "daily", "summary", "targetRoas"]) {
     if (v[k] != null && !Array.isArray(v[k])) return { error: "쿠팡 분석 결과가 아닙니다." };
   }
   // 요약은 짧은 문장 몇 개뿐 — 큰 글을 넣어 AI 질문 비용을 키우지 못하게 자름
