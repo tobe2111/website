@@ -493,7 +493,7 @@ export function actionEffect(a, report, coupang, today = kstToday()) {
   const win = Number(before.days) || 14;
   const out = { before: b, after: null, measuring: true, daysLeft: 0, saved: 0, profitChange: 0, daysSince: Math.max(0, dayNum(today) - dayNum(done)) };
   if (!p || !p.since || p.since < done) {
-    // 조치한 날부터 한 기간(보통 14일)이 다 찬 리포트가 와야 한다
+    // 조치한 날부터 한 기간(보통 28일)이 다 찬 리포트가 와야 한다
     out.daysLeft = Math.max(1, dayNum(done) + win - dayNum(today));
     return out;
   }

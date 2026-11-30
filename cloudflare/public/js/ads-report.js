@@ -380,7 +380,7 @@
     }).join("");
     return panel('<div class="ads-row"><h2 class="ads-h3">조치 기록과 효과</h2><div>조치로 아낀 광고비 합계 <span class="ads-saved-total">' + won(data.saved) + "</span></div></div>" +
       '<div class="table-scroll"><table class="ads-table ads-left"><thead><tr><th>날짜</th><th>항목</th><th>조치</th><th class="ads-l">조치 전 → 후 (하루 평균)</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
-      '<p class="ads-muted ads-small">조치한 날부터 리포트 한 기간(보통 14일)이 다 지나야 효과를 잽니다. 아낀 광고비 ≈ (조치 전 하루 광고비 − 조치 후 하루 광고비) × 조치 뒤 지난 날수.</p>');
+      '<p class="ads-muted ads-small">조치한 날부터 리포트 한 기간(보통 28일)이 다 지나야 효과를 잽니다. 아낀 광고비 ≈ (조치 전 하루 광고비 − 조치 후 하루 광고비) × 조치 뒤 지난 날수.</p>');
   }
   function monthsPanel() {
     var ms = arr0(data.months);

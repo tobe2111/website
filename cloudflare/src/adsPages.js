@@ -75,7 +75,7 @@ export async function adsLanding(ctx) {
   <section class="section ads-alt"><div class="container">
     <h2 class="ads-h2">받으시는 것</h2>
     <div class="ads-cards">
-      <div class="ads-card"><b>매일 아침 메일</b><p>어제와 최근 14일 광고 성과를 사장님 눈높이의 쉬운 말로 정리한 AI 코멘트가 메일로 옵니다.</p></div>
+      <div class="ads-card"><b>매일 아침 메일</b><p>어제와 최근 4주 광고 성과를 사장님 눈높이의 쉬운 말로 정리한 AI 코멘트가 메일로 옵니다.</p></div>
       <div class="ads-card"><b>우리 가게 전용 대시보드</b><p>로그인 없이 링크 하나로 엽니다. 광고비 · 실제 이익 · 일별 흐름 · 캠페인별 성과를 한 화면에서 봅니다.</p></div>
       <div class="ads-card"><b>키워드별 추천</b><p>키워드 · 광고그룹마다 <b>올리기 · 유지 · 내리기 · 끄기 검토</b> 를 실제 이익 기준으로 골라 드립니다. 데이터가 적은 것은 섣불리 판단하지 않고 보류합니다.</p></div>
       <div class="ads-card"><b>새 키워드 추천</b><p>잘 되는 키워드와 연관된 키워드 중 아직 쓰지 않는 것을 월간 검색수 순으로 알려 드립니다.</p></div>
@@ -592,7 +592,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const row = (c) => {
     const link = `${origin}/ads/r/${c.token}`;
     const last = c.last_at
-      ? `<span>최근 14일 광고비 <b>${won(c.last_cost)}</b></span>
+      ? `<span>최근 28일 광고비 <b>${won(c.last_cost)}</b></span>
          <span>실제 이익 <b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b></span>
          <span>전환매출 ${won(c.last_sales)}</span>${c.last_alerts ? `<span class="badge badge-no">경고 ${Number(c.last_alerts)}건</span>` : ""}<span class="ads-muted">${esc(String(c.last_at).replace("T", " ").slice(0, 16))} 기준</span>`
       : `<span class="ads-muted">아직 리포트 없음</span>`;
@@ -684,7 +684,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${today.length ? `<div class="ads-today"><b>오늘 챙길 고객</b><ol>${today.map((c) => `<li><a href="#c-${esc(c.customer_id)}">${esc(c.name)}</a> ${riskBadges(c)}</li>`).join("")}</ol></div>`
         : `<p class="panel-hint">지금 챙길 고객이 없습니다. 손해 · 이상 신호 · 이탈 위험 · 오래된 리포트가 생기면 여기 먼저 뜹니다.</p>`}
-      <div class="table-scroll"><table class="ads-table ads-board"><thead><tr><th>고객</th><th>담당자</th><th class="ads-l">표시</th><th>14일 광고비</th><th>네이버 이익</th><th>쿠팡 이익</th><th>마지막 리포트</th><th>대시보드 조회</th></tr></thead>
+      <div class="table-scroll"><table class="ads-table ads-board"><thead><tr><th>고객</th><th>담당자</th><th class="ads-l">표시</th><th>28일 광고비</th><th>네이버 이익</th><th>쿠팡 이익</th><th>마지막 리포트</th><th>대시보드 조회</th></tr></thead>
       <tbody data-ads-board>${clients.slice().sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id))).map(tr).join("")}</tbody></table></div>
       <p class="panel-hint ads-small">이탈 위험: 30일 넘게 대시보드를 안 봄 · 최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음 · 발송 켜짐인데 받을 메일 없음. 리포트 오래됨: 발송 켜짐인데 2일 넘게 새 리포트가 없음.</p>
     </section>`;
@@ -755,8 +755,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <div class="kpi-sec"><div class="kpi-grid">
         ${kpi("전체 고객", clients.length, "곳")}
         ${kpi("발송 켜짐", on.length, "곳")}
-        ${kpi("발송 고객 14일 광고비", Math.round(sum("last_cost")).toLocaleString("ko-KR"), "원")}
-        ${kpi("발송 고객 14일 실제 이익", Math.round(profit).toLocaleString("ko-KR"), "원")}
+        ${kpi("발송 고객 28일 광고비", Math.round(sum("last_cost")).toLocaleString("ko-KR"), "원")}
+        ${kpi("발송 고객 28일 실제 이익", Math.round(profit).toLocaleString("ko-KR"), "원")}
       </div></div>
       ${keyPanel}
       ${board}
