@@ -158,7 +158,7 @@ const ENGLISH_READY = PATHS.en.has("/");
 // 경로별 머리말 (빵부스러기 · 서비스 목록 · llms.txt 에 쓴다)
 const META = Object.fromEntries(Object.keys(LANGS).map((l) => [l, new Map([
   ...pagesOf(l).map((f) => [routeOf(f, l).path, metaOf(readFileSync(f, "utf8"), f).meta]),
-  ...posts(l).map((p) => [`/blog/${p.slug}/`, { title: p.title, description: p.summary }]),
+  ...posts(l).map((p) => [`/blog/${p.slug}/`, { title: p.seoTitle || p.title, description: p.seoDesc || p.summary }]),
 ])]));
 // 짧은 이름: "네이버 광고 · 마케팅 상품" → "네이버 광고"
 const shortName = (meta, lang) => meta?.name || (meta?.title || T(lang).name).replace(/\s*·\s*(마케팅 상품|Marketing Services)$/, "");
@@ -686,7 +686,8 @@ function renderPosts(lang) {
   };
   return all.map((p) => {
     const { body: tocBody0, toc } = withToc(p.body), tocBody = tocBody0 + p3tools(p);
-    const page = `<!-- ${JSON.stringify({ title: p.title, description: p.summary || excerpt(p.body), nav: "blog", image: p.cover })} -->\n` +
+    const page = `<!-- ${JSON.stringify({ title: p.seoTitle || p.title, description: p.seoDesc || p.summary || excerpt(p.body), // seoTitle · seoDesc: 검색 결과용 짧은 제목 · 설명(없으면 본 제목 · 요약)
+      nav: "blog", image: p.cover })} -->\n` +
       tpl.replace(/\{\{post(\w+)\}\}/g, (_, k) => ({ Title: esc(p.title), Date: p.date, DateDot: p.date.replace(/-/g, "."), Views: viewsTag(p, lang, true),
         Category: esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: toc, Aside: aside.replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="">` : "", Related: related(p) })[k] ?? "");
     const path = `/blog/${p.slug}/`, url = LANGS[lang].prefix + path;
