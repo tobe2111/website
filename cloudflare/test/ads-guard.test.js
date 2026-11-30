@@ -184,6 +184,35 @@ test("자동 운영: 꺼져 있으면 안 함 · 이상 신호 날은 쉼 · 입
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
 
+test("자동 운영: 손해 키워드는 월요일에 끔 · 대조군·광고그룹은 제외 · 손해가 절반 넘으면(추적 고장 의심) 안 끔", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  const day = 86400000;
+  await A.syncClients(env.DB, [{ id: "5010", name: "stop" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1 WHERE customer_id='5010'");
+  const c = await A.getClient(env.DB, "5010");
+  const store = { "nkw-bad": { nccKeywordId: "nkw-bad", bidAmt: 900, userLock: false },
+                  "nkw-ctl": { nccKeywordId: "nkw-ctl", bidAmt: 900, userLock: false },
+                  "grp-bad": { nccAdgroupId: "grp-bad", bidAmt: 900, userLock: false } };
+  const o = { fetchImpl: naverMock(store).fn };
+  const base = { generatedAt: new Date().toISOString(), totals: {}, settings: { step: 0.2 }, alerts: [], mode: "profit",
+    period: { since: new Date(Date.now() - 10 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 } };
+  const rep = { ...base, items: [
+    { id: "nkw-bad", name: "손해", verdict: "중단 검토", cost: 20000, clk: 40, profit: -20000 },
+    { id: "nkw-ctl", name: "대조", verdict: "중단 검토", cost: 20000, clk: 40, profit: -20000, experiment: "control" },
+    { id: "grp-bad", name: "그룹", verdict: "중단 검토", cost: 20000, clk: 40, profit: -20000 },
+    { id: "nkw-ok", name: "좋음", verdict: "유지", cost: 100000, clk: 300, profit: 50000 }] };
+  assert.deepEqual(A.stopPlan(rep).plan.map((p) => p.itemId), ["nkw-bad"]);
+  assert.match(A.stopPlan({ ...rep, mode: "efficiency" }).reason, /전환 추적/);
+  const heavy = { ...rep, items: rep.items.filter((i) => i.id !== "nkw-ok") };       // 손해가 광고비 대부분
+  assert.equal(A.stopPlan(heavy).plan.length, 0);
+  await A.saveReport(env.DB, "5010", rep, JSON.stringify(rep));
+  const r = await A.autopilotRun(envKeys, env.DB, c, "bids", o, "2026-11-30");
+  assert.ok(r.done.some((d) => d.op === "off" && /손해/.test(d.name)), JSON.stringify(r));
+  assert.ok(store["nkw-bad"].userLock);
+  assert.ok(!store["nkw-ctl"].userLock && !store["grp-bad"].userLock);
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
+
 test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 키워드 시험 등록 · 3주 지나 안 되면 스스로 끔 · 흑자일 때만 예산", async () => {
   await env.DB.prepare("DELETE FROM ads_actions").run();
   const day = 86400000;

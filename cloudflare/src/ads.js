@@ -770,7 +770,7 @@ const REPORT_MAX_AGE_DAYS = 3;
 // 고객별로 켠 곳만. 매일 아침 리포트를 올린 뒤 자동 실행이 일마다 한 번씩 부른다(네이버 호출 한도 때문에 일을 나눔).
 // 사람이 버튼으로 하던 것과 같은 applyAction · undoAction 을 거치므로 안전장치(±30% · 7일 · 판정 · 대조군 · 지금 값 확인)는 그대로.
 //   undo      매일  역효과 난 적용을 스스로 되돌림 (먼저 — 새로 바꾸기 전에 잘못을 거둠)
-//   bids      월요일 입찰가 추천 (주 1회가 시뮬레이션에서 가장 좋았음)
+//   bids      월요일 입찰가 추천 (주 1회가 시뮬레이션에서 가장 좋았음) + 중단 검토 키워드 끄기 (10개까지, stopPlan)
 //   abtest    매일  A/B 에서 확실히(95%) 진 문구 끄기
 //   negatives 매일  제외 키워드 후보 등록 (하루 10개까지)
 // 리포트에 '높음' 이상 신호(광고비 급증 · 클릭 0 등)가 있으면 그날은 아무것도 바꾸지 않는다.
@@ -780,7 +780,23 @@ const REPORT_MAX_AGE_DAYS = 3;
 //   budget    월요일 돈을 버는데(증액) 하루 예산이 일찍 떨어지는 캠페인 예산 올림 (계정이 흑자일 때만, 2개)
 export const AUTOPILOT_TASKS = ["undo", "bids", "abtest", "negatives", "copy", "expand", "budget"];
 const PLUS_TASKS = ["copy", "expand", "budget"];
-const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budget: 2 };
+const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budget: 2, stop: 10 };
+// '중단 검토'(어떤 입찰가로도 이익이 안 나는) 키워드를 자동 운영이 그대로 두면, 시뮬레이션(못 본 30개 계정 × 2개 시장)에서
+// 이익이 끄는 경우의 38% · −1% 로 떨어졌다. 입찰가만 낮추는 것보다도 끄는 쪽이 4~12% 더 벌었다.
+// 그래서 월요일 입찰가 조정 때 함께 끈다. 단 손해 키워드가 광고비의 절반을 넘으면 키워드보다 전환 추적이 고장났을 가능성이 커 끄지 않는다.
+export const STOP_MAX_SHARE = 0.5;
+export function stopPlan(report) {
+  if (!report || report.mode === "efficiency") return { plan: [], reason: "전환 추적이 없어 광고를 끄지 않음" };
+  const items = Array.isArray(report.items) ? report.items.filter(Boolean) : [];
+  const total = items.reduce((s, i) => s + (Number(i.cost) || 0), 0);
+  const cand = items.filter((i) => /^nkw-/.test(String(i.id ?? "")) && i.verdict === "중단 검토" && i.experiment !== "control");
+  const loss = items.filter((i) => i.verdict === "중단 검토").reduce((s, i) => s + (Number(i.cost) || 0), 0);   // 대조군·광고그룹 포함
+  if (total > 0 && loss / total > STOP_MAX_SHARE)
+    return { plan: [], reason: "손해 키워드가 광고비의 절반이 넘어 전환 추적부터 확인해야 함 — 끄지 않음" };
+  const plan = cand.sort((a, b) => (Number(a.profit) || 0) - (Number(b.profit) || 0)).slice(0, AUTO_LIMIT.stop)
+    .map((i) => ({ itemId: String(i.id), op: "off", name: String(i.name || "") }));
+  return { plan, reason: "" };
+}
 const TRIAL_DAYS = 21;
 const isMonday = (today) => new Date(Date.parse(today + "T00:00:00Z")).getUTCDay() === 1;
 export async function autopilotRun(env, db, client, task, opts = {}, today = kstToday()) {
@@ -828,7 +844,11 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     if (!isMonday(today)) return { ok: true, skipped: "입찰가는 월요일에만", done: [] };
     const r = await applyWeek(env, db, client, report, o);
     if (r.error) return r;
-    return { ok: true, done: r.applied, skipped: r.skipped, remaining: r.remaining };
+    done.push(...r.applied); skipped.push(...(r.skipped || []));
+    const sp = stopPlan(report);
+    if (sp.reason && report.items && report.items.some((i) => i && i.verdict === "중단 검토")) skipped.push({ name: "손해 키워드 끄기", reason: sp.reason });
+    for (const p of sp.plan) await run(p.itemId, p.op, `손해 키워드: ${p.name}`);
+    return { ok: true, done, skipped, remaining: r.remaining };
   } else if (task === "abtest") {
     for (const t of (Array.isArray(report.adTests) ? report.adTests : []).filter((t) => t && t.loserAdId).slice(0, AUTO_LIMIT.abtest))
       await run(String(t.loserAdId), "off", `진 문구: ${t.loser || ""}`);
