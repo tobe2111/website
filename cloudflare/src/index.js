@@ -780,7 +780,9 @@ async function finalize(res, setCookies, env, timing, canonical = "", assoc = nu
   // 표준 URL(canonical) + 웹분석 비콘을 최종 HTML 에 주입 (둘 중 하나라도 필요할 때만 버퍼링).
   // canonical = 오리진+경로(쿼리 제외) → ?err=·?page=·?category= 같은 중복 URL 을 하나로 정규화.
   const needCanon = canonical && isHtml;
-  const needBeacon = env.CF_ANALYTICS_TOKEN && isHtml;
+  // 고객 대시보드 주소(/ads/r/비밀링크)는 그 자체가 비밀이라 방문 통계(전체 주소를 보냄)를 붙이지 않음
+  // — 그런 화면은 no-referrer 를 달고 나오므로 그것으로 가름
+  const needBeacon = env.CF_ANALYTICS_TOKEN && isHtml && (res.headers.get("referrer-policy") || "") !== "no-referrer";
   if (needCanon || needBeacon) {
     let t = await res.text();
     if (needCanon && !/rel=["']canonical["']/.test(t)) {
