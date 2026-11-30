@@ -160,7 +160,7 @@
         (n(data.appliedSaved) > 0 ? '<p class="ads-saving">네이버에 바로 적용한 조치로 지금까지 아낀 광고비 약 ' + won(data.appliedSaved) + "</p>" : ""));
     }
     var ins = arr(R.insights).filter(function (x) { return x && x.title; });
-    var INS = { weekday: "요일", hour: "시간대", device: "기기", negative: "제외 키워드", adcopy: "광고 문구", shopping: "쇼핑 상품", channel: "다른 매체", store: "스마트스토어" };
+    var INS = { weekday: "요일", hour: "시간대", device: "기기", negative: "제외 키워드", adcopy: "광고 문구", shopping: "쇼핑 상품", channel: "다른 매체", store: "스마트스토어", structure: "계정 구조", competition: "경쟁", quality: "품질지수", expand: "새 키워드", budget: "예산" };
     var insights = ins.length ? panel('<h2 class="ads-h3">더 아낄 수 있는 곳</h2><div class="ads-cards ads-insights">' + ins.map(function (x) {
       return '<div class="ads-card"><span class="ads-tag">' + esc(INS[x.type] || "추천") + "</span><b>" + esc(x.title) + "</b>" + (x.detail ? "<p>" + esc(x.detail) + "</p>" : "") + "</div>";
     }).join("") + "</div>") : "";
