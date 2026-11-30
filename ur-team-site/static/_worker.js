@@ -614,8 +614,11 @@ async function track(req, env, url) {
   const ip = req.headers.get("cf-connecting-ip") || "0", k = ip + e + path, now = Date.now();
   if (now - (seen.get(k) || 0) < 600e3) return new Response(null, { status: 204 });
   seen.set(k, now); if (seen.size > 5000) seen.clear();
+  // KV 무료 한도(하루 쓰기 1,000번)를 아끼려고 자주 일어나는 open · export 는 4번 중 1번만 적고 4를 더한다 — 합계는 추정치
+  const step = e === "open" || e === "export" ? 4 : 1;
+  if (step > 1 && Math.random() >= 1 / step) return new Response(null, { status: 204 });
   try {
-    const key = `t:${month()}:${e}|${path}`, n = (parseInt(await kv.get(key), 10) || 0) + 1;
+    const key = `t:${month()}:${e}|${path}`, n = (parseInt(await kv.get(key), 10) || 0) + step;
     await kv.put(key, String(n), { metadata: { n } });
   } catch {}
   return new Response(null, { status: 204 });
@@ -642,6 +645,7 @@ async function track(req, env, url) {
 // ══════════════════════════════════════════════════════════════════════════════
 const TG = { FREE: 3, PRICE: 5900, PASS: 9900, PASS_DAYS: 30, ITEM: "유어팀 3D 도구 월 구독", PASS_ITEM: "유어팀 3D 도구 30일 이용권", PREFIX: "t3d-", PPREFIX: "t3p-", MAX_TRIES: 3, RETRY_DAYS: 3, GRACE_DAYS: 10, SESSION_DAYS: 90 };
 const TG_TOSS = "https://api.tosspayments.com";
+const TG_WHY = { price: "가격이 부담돼요", pass: "30일 이용권으로 바꿀래요", rarely: "자주 안 써요", feature: "필요한 기능이 없어요", other: "다른 도구를 써요", etc: "기타" }; // 해지 이유
 const tgKV = (env) => env.ACCOUNTS || env.VIEWS || null;
 const tgKakaoKey = (env) => String(env.KAKAO_REST_API_KEY || env.KAKAO_REST_KEY || "").trim(); // 유어딜과 같은 카카오 앱
 function tgCfg(env) {
@@ -805,9 +809,9 @@ const TG_OAUTH = {
 
 function tgMe(a, now) {
   const s = a && a.sub;
-  const pass = a && a.pass ? { on: tgPassOn(a, now), until: a.pass.until, pays: (a.pass.pays || []).slice(0, 6).map((p) => ({ d: p.d, a: p.a, ok: p.ok, r: p.r })) } : null;
+  const pass = a && a.pass ? { on: tgPassOn(a, now), until: a.pass.until, pays: (a.pass.pays || []).slice(0, 12).map((p) => ({ d: p.d, a: p.a, ok: p.ok, r: p.r, k: "pass" })) } : null;
   const out = s ? { status: tgAuto(a, now) ? s.status : s.status === "past_due" || s.status === "active" ? "expired" : s.status, card: s.card || "", next: s.next || "", started: s.started || "",
-    canceledAt: s.canceledAt || "", lastError: s.lastError || "", retryOn: s.retryOn || "", pays: (s.pays || []).slice(0, 6).map((p) => ({ d: p.d, a: p.a, ok: p.ok, r: p.r })) } : null;
+    canceledAt: s.canceledAt || "", lastError: s.lastError || "", retryOn: s.retryOn || "", pays: (s.pays || []).slice(0, 12).map((p) => ({ d: p.d, a: p.a, ok: p.ok, r: p.r, k: "auto" })) } : null;
   return out || pass ? { ...(out || { status: "none" }), pass, auto: tgAuto(a, now) } : null;
 }
 const tgSameOrigin = (req, url) => { const o = req.headers.get("origin"); return !o || o === url.origin; };
@@ -830,7 +834,7 @@ async function toolGate(req, env, url) {
       if ((await ownerPass(req, env)) || (await authed(req, env))) return tgJ({ allowed: true, subscribed: true, remaining: null, needLogin: false, needSub: false }); // 관리자(사장님)는 횟수 제한 없이 — 문의함 파일 확인용
       const b = await req.json().catch(() => ({})), local = Math.min(1000, Math.max(0, parseInt(b.local, 10) || 0));
       const id = await tgSession(req, env), a = cfg.kv ? await tgLoad(env, id) : null, anon = await tgAnon(req, env);
-      if (a && tgSubscribed(a, now)) return tgJ({ allowed: true, subscribed: true, remaining: null, needLogin: false, needSub: false });
+      if (a && tgSubscribed(a, now)) return tgJ({ allowed: true, subscribed: true, remaining: null, needLogin: false, needSub: false, passUntil: !tgAuto(a, now) && tgPassOn(a, now) ? a.pass.until : "" });
       const n = Math.max(local, (anon && anon.n) || 0, a ? a.uses || 0 : 0);
       if (n >= TG.FREE) return tgJ({ allowed: false, subscribed: false, remaining: 0, uses: n, needLogin: !a, needSub: true });
       const cookies = cfg.secret ? [await tgAnonCookie(env, n + 1, anon && anon.id)] : [];
@@ -940,7 +944,8 @@ async function toolGate(req, env, url) {
       const a = await tgLoad(env, await tgSession(req, env));
       if (!a) return tgJ({ error: "login" }, 401);
       if (a.sub && (a.sub.status === "active" || a.sub.status === "past_due")) {
-        Object.assign(a.sub, { status: "canceled", key: "", canceledAt: tgToday(now), retryOn: "" });
+        const b = await req.json().catch(() => ({})), why = TG_WHY[b.reason] ? b.reason : "etc";
+        Object.assign(a.sub, { status: "canceled", key: "", canceledAt: tgToday(now), retryOn: "", cancelReason: why, cancelNote: String(b.note || "").trim().slice(0, 200) });
         await tgSave(env, a);
       }
       return tgJ({ ok: true, sub: tgMe(a, now), subscribed: tgSubscribed(a, now) });
@@ -982,7 +987,7 @@ async function tgAdminSubs(env) {
   do { const pg = await kv.list({ prefix: "acct:", cursor }); for (const k of pg.keys) names.push(k.name); cursor = pg.list_complete ? null : pg.cursor; } while (cursor && names.length < 3000);
   const now = Date.now(), mon = tgToday(now).slice(0, 7), rows = [], pays = [];
   const cnt = { accounts: 0, active: 0, past_due: 0, pass: 0, canceled: 0, expired: 0, never: 0, google: 0, kakao: 0, newMonth: 0, cancelMonth: 0 };
-  let revMonth = 0, revTotal = 0, failMonth = 0;
+  let revMonth = 0, revTotal = 0, failMonth = 0; const why = {};
   for (let i = 0; i < names.length; i += 20) {
     const got = await Promise.all(names.slice(i, i + 20).map((n) => kv.get(n, "json").catch(() => null)));
     for (const a of got) {
@@ -991,13 +996,13 @@ async function tgAdminSubs(env) {
       const s = a.sub, st = tgAuto(a, now) ? s.status : tgPassOn(a, now) ? "pass" : !s && !a.pass ? "never" : s && s.status === "canceled" ? "canceled" : "expired";
       cnt[st]++;
       if (s && s.started && s.started.slice(0, 7) === mon) cnt.newMonth++;
-      if (s && s.canceledAt && s.canceledAt.slice(0, 7) === mon) cnt.cancelMonth++;
+      if (s && s.canceledAt && s.canceledAt.slice(0, 7) === mon) { cnt.cancelMonth++; const w = TG_WHY[s.cancelReason] ? s.cancelReason : "etc"; why[w] = (why[w] || 0) + 1; }
       for (const p of [...((s && s.pays) || []), ...((a.pass && a.pass.pays) || [])]) {
         if (p.ok) { revTotal += p.a || 0; if ((p.d || "").slice(0, 7) === mon) revMonth += p.a || 0; } else if ((p.d || "").slice(0, 7) === mon) failMonth++;
         pays.push({ d: p.d || "", a: p.a || 0, ok: !!p.ok, e: p.e || "", kind: String(p.o || "").startsWith(TG.PPREFIX) ? "pass" : "auto", who: a.email || a.name || a.uid || "" });
       }
       rows.push({ who: a.email || "", name: a.name || "", via: a.id[0] === "g" ? "구글" : "카카오", joined: a.created || "", uses: a.uses || 0, status: st,
-        started: (s && s.started) || "", next: (s && s.next) || "", passUntil: (a.pass && a.pass.until) || "", canceledAt: (s && s.canceledAt) || "", card: (s && s.card) || "", paid: ((s && s.pays) || []).filter((p) => p.ok).length + ((a.pass && a.pass.pays) || []).filter((p) => p.ok).length, err: (s && s.lastError) || "" });
+        started: (s && s.started) || "", next: (s && s.next) || "", passUntil: (a.pass && a.pass.until) || "", canceledAt: (s && s.canceledAt) || "", card: (s && s.card) || "", why: s && s.cancelReason ? (TG_WHY[s.cancelReason] || "기타") + (s.cancelNote ? " · " + s.cancelNote : "") : "", paid: ((s && s.pays) || []).filter((p) => p.ok).length + ((a.pass && a.pass.pays) || []).filter((p) => p.ok).length, err: (s && s.lastError) || "" });
     }
   }
   const order = { active: 0, past_due: 1, pass: 2, canceled: 3, expired: 4, never: 5 };
@@ -1005,7 +1010,7 @@ async function tgAdminSubs(env) {
   pays.sort((x, y) => y.d.localeCompare(x.d));
   const funnel = { gate: 0, gprint: 0 }, tk = store(env); // 안내 창이 뜬 수 · 거기서 출력 견적을 누른 수 (도구 통계와 같은 기록)
   if (tk) for (const ev of ["gate", "gprint"]) { let c; do { const pg = await tk.list({ prefix: `t:${mon}:${ev}|`, cursor: c }); for (const k of pg.keys) funnel[ev] += (k.metadata && k.metadata.n) || 0; c = pg.list_complete ? null : pg.cursor; } while (c); }
-  return J({ ...base, month: mon, funnel, count: cnt, mrr: (cnt.active + cnt.past_due) * TG.PRICE, revMonth, revTotal, failMonth, rows: rows.slice(0, 500), pays: pays.slice(0, 100), capped: names.length >= 3000 });
+  return J({ ...base, month: mon, funnel, why: Object.entries(why).map(([k, n]) => ({ k, label: TG_WHY[k], n })).sort((x, y) => y.n - x.n), count: cnt, mrr: (cnt.active + cnt.past_due) * TG.PRICE, revMonth, revTotal, failMonth, rows: rows.slice(0, 500), pays: pays.slice(0, 100), capped: names.length >= 3000 });
 }
 // ── [tools-sub 끝] ═════════════════════════════════════════════════════════════
 
