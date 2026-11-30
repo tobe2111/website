@@ -14,7 +14,7 @@ import { html, json, notFoundResponse } from "./http.js";
 import * as D from "./db.js";
 import * as A from "./ads.js";
 import { BIZ, serviceHostPath } from "./homepageSite.js";
-import { naverAdsReady } from "./naverAds.js";
+import { naverAdsReady, naverCall, sealCreds } from "./naverAds.js";
 import { askEnabled, askClaude, compactContext, ASK_MAX_CHARS, ASK_PER_DAY } from "./adsAi.js";
 import { turnstileWidget, turnstileScript, turnstileVerify } from "./turnstile.js";
 import { back } from "./http.js";
@@ -225,7 +225,8 @@ export async function adsDashboard(ctx) {
     const body = `<div class="ads"><section class="section"><div class="container narrow">
       <section class="ads-panel"><p class="ads-eyebrow">유어팀 광고 리포트</p>
         <h1 class="ads-h2">${esc(c.name)} 님</h1>
-        <p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p></section>
+        <p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p>
+        <p><a class="btn btn-primary btn-sm" href="/ads/r/${esc(c.token)}/setup">먼저 설정하기 (마진 · 네이버 키)</a></p></section>
       <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, null, null, actions, months), empty: true })}</script>
       <div id="adsApp"></div></div></section></div>`;
     // 리포트가 없어도 쿠팡 보고서는 사장님이 직접 올릴 수 있다 — 그 칸만 그린다
@@ -268,6 +269,63 @@ async function clientFromToken(ctx) {
   return A.TOKEN_RE.test(t) ? A.getClientByToken(ctx.db, t) : null;
 }
 const NOSTORE = { "cache-control": "no-store" };
+// ---------- 고객이 직접 하는 설정 (자기 링크로) ----------
+// 마진은 사장님이 가장 정확히 압니다 — 판단 정확도를 좌우하는 숫자. 네이버 키는 저장 전에 네이버에 실제로 확인.
+export const CLIENT_SETUP_PER_DAY = 10;
+export async function adsSetupPage(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return notFoundResponse(ctx);
+  const q = ctx.query;
+  const base = `/ads/r/${c.token}`;
+  const body = `<div class="ads"><section class="section"><div class="container narrow">
+    ${flash(q.get("msg") || "", q.get("err") ? "err" : "ok")}
+    <section class="ads-panel"><p class="ads-eyebrow">유어팀 광고 리포트 · 설정</p><h1 class="ads-h2">${esc(c.name)} 님</h1>
+      <p class="ads-muted">이 값들로 매일 '실제로 남는 돈'을 계산하고, 켜 두시면 마케터처럼 매일 광고를 운영합니다.</p>
+      <form method="post" action="${base}/setup" class="form-stack">
+        <input type="hidden" name="_csrf" value="${esc(ctx.csrf || "")}" />
+        <label><b>순마진율 (%)</b> <input type="number" name="margin" min="1" max="90" step="0.5" value="${esc(c.margin)}" required />
+          <span class="ads-small ads-muted">판매가에서 원가 · 수수료 · 배송비를 빼고 남는 비율. 예) 1만 원에 팔아 2,500원 남으면 25</span></label>
+        <label><b>목표</b> <select name="goal"><option value="profit"${c.goal === "growth" ? "" : " selected"}>이익 최대 — 남는 돈을 가장 크게</option>
+          <option value="growth"${c.goal === "growth" ? " selected" : ""}>매출 성장 — 손해 보지 않는 선까지 판매량을 키움</option></select></label>
+        <fieldset><legend><b>네이버 광고 API 키</b> ${c.naver_creds ? '<span class="badge badge-ok">저장됨</span>' : '<span class="badge badge-muted">아직 없음</span>'}</legend>
+          <p class="ads-small ads-muted">네이버 광고 → 광고 계정 → 도구 → SA API 사용 관리. 저장 전에 네이버에 실제로 확인하고, 잠가 두며 다시 보여 주지 않습니다.${c.naver_creds ? " 바꿀 때만 다시 넣으세요." : ""}</p>
+          <label>액세스라이선스 <input type="password" name="naver_api_key" autocomplete="off" /></label>
+          <label>비밀키 <input type="password" name="naver_secret" autocomplete="off" /></label></fieldset>
+        <label class="ads-check"><input type="checkbox" name="autopilot" value="1"${c.autopilot ? " checked" : ""} />
+          <b>자동 운영에 동의합니다</b> — 매일 아침 입찰가(주 1회, ±30% 안) · 제외 키워드 · 진 광고 문구를 자동으로 조정하고, 역효과가 나면 스스로 되돌립니다. 모든 조치는 리포트에 남고 되돌릴 수 있습니다.</label>
+        <button class="btn btn-primary">저장</button>
+        <a class="btn btn-ghost" href="${base}">리포트로 돌아가기</a>
+      </form></section></div></section></div>`;
+  return html(layout({ title: `${c.name} 광고 설정`, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD, csrf: ctx.csrf }), 200, PRIVATE_HEADERS);
+}
+export async function adsSetupSave(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return notFoundResponse(ctx);
+  const to = `/ads/r/${c.token}/setup`;
+  if (!sameOrigin(ctx)) return back(to, "다른 사이트에서 보낸 요청은 받지 않습니다.", true);
+  if (!isOperator(ctx) && !(await A.takeQuota(ctx.db, `setup:${c.customer_id}`, CLIENT_SETUP_PER_DAY)))
+    return back(to, "오늘은 설정을 너무 많이 바꿨습니다. 내일 다시 해 주세요.", true);
+  const f = ctx.form;
+  const margin = Number(f.get("margin"));
+  if (!(margin >= 1 && margin <= 90)) return back(to, "순마진율은 1~90 사이 숫자로 넣어 주세요.", true);
+  const goal = f.get("goal") === "growth" ? "growth" : "profit";
+  const nk = String(f.get("naver_api_key") || "").trim(), ns = String(f.get("naver_secret") || "").trim();
+  let sealed = null;
+  if (nk || ns) {
+    if (!/^[\w+/=-]{8,300}$/.test(nk) || !/^[\w+/=-]{8,300}$/.test(ns)) return back(to, "네이버 키는 액세스라이선스와 비밀키 두 칸을 모두, 공백 없이 넣어 주세요.", true);
+    // 저장 전에 그 키로 이 광고 계정을 실제로 읽어 봄 (틀린 키를 저장해 두고 다음 날 아침에 알게 되지 않게)
+    const t = await naverCall(ctx.env, c.customer_id, "GET", "/ncc/campaigns", { creds: { apiKey: nk, secret: ns } });
+    if (!t.ok) return back(to, `네이버가 이 키를 받지 않았습니다 (${t.error || t.status}). 이 광고 계정의 '도구 → SA API 사용 관리' 값인지 확인해 주세요.`, true);
+    sealed = await sealCreds(ctx.env, { apiKey: nk, secret: ns }, c.customer_id);
+  }
+  const autopilot = f.get("autopilot") === "1";
+  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, goal=?, autopilot=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
+    ...[margin, goal, autopilot ? 1 : 0, ...(sealed ? [sealed] : []), c.customer_id]);
+  await D.logAudit(ctx.db, { associationId: null, userId: null, actorName: "고객(링크)", action: "광고설정고객변경",
+    detail: `고객번호 ${c.customer_id} · 마진 ${margin} · 목표 ${goal} · 자동 운영 ${autopilot ? "켬" : "끔"}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
+  return back(to, `저장했습니다.${sealed ? " 네이버 키를 확인하고 잠가 두었습니다." : ""} 내일 아침 리포트부터 반영됩니다.`);
+}
+
 export async function adsMarkAction(ctx) {
   const c = await clientFromToken(ctx);
   if (!c) return json({ error: "링크가 맞지 않습니다." }, 404, NOSTORE);
@@ -586,6 +644,9 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const profit = sum("last_profit");
 
   const autoOn = clients.filter((c) => c.enabled && c.autopilot);
+  const keyRisk = clients.some((c) => c.naver_creds) && !ctx.env.SESSION_SECRET_IS_WORKER && !ctx.env.ADS_CREDS_SECRET
+    ? `<p class="flash flash-err">고객 네이버 키를 잠그는 열쇠(SESSION_SECRET)가 워커 Secret 이 아니라 데이터베이스에 있습니다. 데이터베이스 사본이 새면 키도 열릴 수 있으니,
+       설정 · 보안 화면 안내대로 SESSION_SECRET(또는 ADS_CREDS_SECRET)을 Cloudflare 워커 Secret 으로 옮겨 주세요 — 옮긴 뒤 고객 키는 다시 넣어야 합니다.</p>` : "";
   const autoPanel = autoOn.length || autoPaused ? `<section class="panel${autoPaused ? " panel-accent" : ""}" id="autopilot">
     <h2 class="panel-title">자동 운영 <span class="badge ${autoPaused ? "badge-no" : "badge-ok"}">${autoPaused ? "전체 멈춤" : "작동 중"}</span></h2>
     <p class="panel-hint">켜진 고객 ${autoOn.length}곳 (확장 운영 ${autoOn.filter((c) => c.autopilot_plus).length}곳). ${autoPaused
@@ -790,6 +851,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         ${kpi("발송 고객 28일 광고비", Math.round(sum("last_cost")).toLocaleString("ko-KR"), "원")}
         ${kpi("발송 고객 28일 실제 이익", Math.round(profit).toLocaleString("ko-KR"), "원")}
       </div></div>
+      ${keyRisk}
       ${keyPanel}
       ${autoPanel}
       ${board}

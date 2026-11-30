@@ -15,27 +15,31 @@ const enc = new TextEncoder();
 export const naverAdsReady = (env, creds) =>
   !!(creds && creds.apiKey && creds.secret) || ["NAVER_ADS_API_KEY", "NAVER_ADS_SECRET"].every((k) => String((env && env[k]) || "").trim());
 
-// ---------- 광고 계정별 키 잠금 (DB 사본이 새어도 그대로 쓰이지 않게) ----------
-// 잠금 열쇠는 SESSION_SECRET 에서 파생 (billing.js 와 같은 방식, 다른 이름표). 세션 시크릿을 바꾸면 키를 다시 넣어야 함.
+// ---------- 광고 계정별 키 잠금 ----------
+// 잠금 열쇠는 ADS_CREDS_SECRET → SESSION_SECRET 에서 파생 (billing.js 와 같은 방식, 다른 이름표).
+// ⚠️ SESSION_SECRET 이 워커 Secret 이 아니라 D1 에 자동 생성된 값이면 열쇠도 같은 DB 에 있으므로,
+//    DB 사본이 새면 키도 열 수 있다 — 콘솔이 이 경우 경고한다 (워커 Secret 으로 옮기면 안전).
+// 잠근 값은 그 광고주 번호에 묶인다(AES-GCM 추가 데이터) — 다른 고객 줄로 옮겨 붙이면 열리지 않음.
 async function credsKey(env) {
   const secret = String((env && (env.ADS_CREDS_SECRET || env.SESSION_SECRET)) || "");
   if (!secret) throw new Error("잠금 열쇠가 없습니다(SESSION_SECRET).");
   const raw = await crypto.subtle.digest("SHA-256", enc.encode("naver-ads-creds|" + secret));
   return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
-export async function sealCreds(env, { apiKey, secret }) {
+const aad = (customerId) => enc.encode("naver-ads-creds|" + String(customerId || ""));
+export async function sealCreds(env, { apiKey, secret }, customerId) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await credsKey(env),
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad(customerId) }, await credsKey(env),
     enc.encode(JSON.stringify({ apiKey: String(apiKey).trim(), secret: String(secret).trim() }))));
   const out = new Uint8Array(12 + ct.length); out.set(iv, 0); out.set(ct, 12);
-  return "v1." + b64uFromBytes(out);
+  return "v2." + b64uFromBytes(out);
 }
-export async function openCreds(env, sealed) {
+export async function openCreds(env, sealed, customerId) {
   const s = String(sealed || "");
-  if (!s.startsWith("v1.")) return null;
+  if (!s.startsWith("v2.")) return null;                       // v1(광고주 번호에 안 묶인 것)은 열지 않음 — 다시 넣어야 함
   try {
     const buf = bytesFromB64u(s.slice(3));
-    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, await credsKey(env), buf.slice(12));
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12), additionalData: aad(customerId) }, await credsKey(env), buf.slice(12));
     const v = JSON.parse(new TextDecoder().decode(pt));
     return v && v.apiKey && v.secret ? v : null;
   } catch { return null; }

@@ -260,7 +260,7 @@ export async function handleApi({ env, db, url, request }) {
     if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const out = [];
     for (const c of await D.all(db, "SELECT customer_id, name, naver_creds FROM ads_clients WHERE enabled=1 AND naver_creds != ''")) {
-      const k = await openCreds(env, c.naver_creds);
+      const k = await openCreds(env, c.naver_creds, c.customer_id);
       if (k) out.push({ customerId: c.customer_id, name: c.name, apiKey: k.apiKey, secret: k.secret });
     }
     return jres({ accounts: out }, 200);
@@ -351,7 +351,7 @@ export async function superAdsSave(ctx) {
   } else if (nk || ns) {
     if (!/^[\w+/=-]{8,300}$/.test(nk) || !/^[\w+/=-]{8,300}$/.test(ns))
       return back(`${HERE}#c-${c.customer_id}`, "네이버 키는 액세스라이선스와 비밀키 두 칸을 모두, 공백 없이 넣어 주세요. (다른 설정은 저장했습니다)", true);
-    await D.run(db, "UPDATE ads_clients SET naver_creds=? WHERE customer_id=?", await sealCreds(ctx.env, { apiKey: nk, secret: ns }), c.customer_id);
+    await D.run(db, "UPDATE ads_clients SET naver_creds=? WHERE customer_id=?", await sealCreds(ctx.env, { apiKey: nk, secret: ns }, c.customer_id), c.customer_id);
     await audit(ctx, "광고계정키저장", `고객번호 ${c.customer_id}`);
   }
   const note = (s.badEmails.length ? ` 형식이 틀린 메일 ${s.badEmails.length}개는 빼고 저장했습니다.` : "")
@@ -716,7 +716,7 @@ async function recentlyApplied(db, cid, itemId, auto = false) {
 // 그 고객에 광고 계정 전용 키가 저장돼 있으면 그 키로 (없으면 대행사 키)
 export async function withCreds(env, client, opts = {}) {
   if (opts.creds || !client || !client.naver_creds) return opts;
-  const creds = await openCreds(env, client.naver_creds);
+  const creds = await openCreds(env, client.naver_creds, client.customer_id);
   return creds ? { ...opts, creds } : opts;
 }
 export async function applyAction(env, db, client, { itemId, op, expected, preview }, report, opts = {}) {
