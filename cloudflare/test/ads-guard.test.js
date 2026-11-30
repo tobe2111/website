@@ -1,0 +1,71 @@
+// 광고 '적용' 안전장치 — 독립 검토에서 확인된 세 가지가 다시 생기지 않게
+// 실행: node --experimental-sqlite --test cloudflare/test/ads-guard.test.js
+import { test, before } from "node:test";
+import assert from "node:assert/strict";
+import { makeEnv } from "./shim.js";
+import { ensureSchema } from "../src/schema.js";
+import * as D from "../src/db.js";
+import * as A from "../src/ads.js";
+
+let env, envKeys;
+function naverMock(store) {
+  const calls = [];
+  const fn = async (u, init) => {
+    const path = new URL(String(u)).pathname, m = init.method;
+    calls.push({ m, path, body: init.body ? JSON.parse(init.body) : undefined });
+    const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
+    if (m === "GET") { const o = store[path.split("/").pop()]; return o ? j(200, { ...o }) : j(404, {}); }
+    if (m === "PUT") { const b = calls.at(-1).body; for (const o of Array.isArray(b) ? b : [b]) store[o.nccKeywordId || o.nccAdgroupId || o.nccAdId] = o; return j(200, b); }
+    if (m === "POST") return j(200, [{ nccKeywordId: "nkw-new" + calls.length }]);
+    return j(405, {});
+  };
+  return { calls, fn };
+}
+const report = () => ({ generatedAt: new Date().toISOString(), totals: {}, settings: { step: 0.2 },
+  period: { since: "2026-11-16", until: "2026-11-29", days: 14 },
+  items: [{ id: "nkw-a1", name: "A", campaign: "c", verdict: "감액", cost: 1, clk: 1, suggestedBid: 800 },
+          { id: "nkw-c1", name: "대조", campaign: "c", verdict: "유지", experiment: "control", adgroupId: "grp-x", cost: 1, clk: 1 }],
+  adTests: [{ adgroupId: "grp-x", loserAdId: "nad-l1", loser: "진 문구", campaign: "c" }],
+  positiveKeywords: [{ term: "신규", adgroupId: "grp-y", campaign: "c", cost: 1, clk: 1 }] });
+
+before(async () => {
+  env = makeEnv();
+  await ensureSchema(env.DB);
+  envKeys = { ...env, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" };
+  await A.syncClients(env.DB, [{ id: "5001", name: "x" }]);
+});
+
+test("실제로 적용한 기록은 운영사도 지울 수 없다 (7일 간격 잠금·되돌리기 정보 보호)", async () => {
+  const c = await A.getClient(env.DB, "5001");
+  const store = { "nkw-a1": { nccKeywordId: "nkw-a1", bidAmt: 1000, useGroupBidAmt: false } };
+  const o = { fetchImpl: naverMock(store).fn };
+  assert.equal((await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-a1", op: "bid_down", expected: "800" }, report(), o)).ok, true);
+  const [a] = await A.listActions(env.DB, "5001");
+  const del = await A.deleteAction(env.DB, "5001", a.id, { operator: true });
+  assert.match(del.error, /되돌리기/);
+  assert.equal(A.canClientDelete({ ...a, by_who: "client", done_at: new Date().toISOString() }), false);
+  assert.match((await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-a1", op: "bid_down", preview: true }, report(), o)).error, /7일/);
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
+
+test("적용 잠금은 분이 바뀌어도 2분 안이면 유효, 그보다 오래된(멈춘) 잠금은 풀린다", async () => {
+  const c = await A.getClient(env.DB, "5001");
+  const key = "applylock:5001:pos:grp-y|신규";
+  await D.run(env.DB, "INSERT INTO ads_limits (k, day, n) VALUES (?,?,1)", key, new Date(Date.now() - 30 * 1000).toISOString());
+  const m = naverMock({});
+  const busy = await A.applyAction(envKeys, env.DB, c, { itemId: "pos:grp-y|신규", op: "add_keyword", expected: "신규" }, report(), { fetchImpl: m.fn });
+  assert.match(busy.error, /지금 적용하고/);
+  assert.equal(m.calls.filter((x) => x.m === "POST").length, 0);
+  await D.run(env.DB, "UPDATE ads_limits SET day=? WHERE k=?", new Date(Date.now() - 5 * 60 * 1000).toISOString(), key);
+  const ok = await A.applyAction(envKeys, env.DB, c, { itemId: "pos:grp-y|신규", op: "add_keyword", expected: "신규" }, report(), { fetchImpl: m.fn });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
+
+test("진 문구 끄기도 같은 광고그룹에 대조군이 있으면 하지 않는다", async () => {
+  const c = await A.getClient(env.DB, "5001");
+  const store = { "nad-l1": { nccAdId: "nad-l1", nccAdgroupId: "grp-x", userLock: false } };
+  const out = await A.applyAction(envKeys, env.DB, c, { itemId: "nad-l1", op: "off", expected: "1" }, report(), { fetchImpl: naverMock(store).fn });
+  assert.match(out.error, /대조군/);
+  assert.equal(store["nad-l1"].userLock, false);
+});

@@ -447,7 +447,7 @@ export function findItem(platform, report, coupang, itemId) {
   }
   // 문구 A/B 에서 진 광고 · 예산이 일찍 떨어지는 캠페인도 적용 대상이다
   for (const t of Array.isArray(report.adTests) ? report.adTests : []) {
-    if (t && id && String(t.loserAdId ?? "") === id) return { id, name: `진 문구: ${t.loser || ""}`, campaign: t.campaign || "", level: "ad", cost: 0, clk: 0, profit: 0 };
+    if (t && id && String(t.loserAdId ?? "") === id) return { id, name: `진 문구: ${t.loser || ""}`, campaign: t.campaign || "", adgroupId: t.adgroupId || "", level: "ad", cost: 0, clk: 0, profit: 0 };
   }
   for (const b of Array.isArray(report.budgetLimited) ? report.budgetLimited : []) {
     if (b && id && String(b.campaignId ?? "") === id) return { id, name: b.campaign || "", campaign: b.campaign || "", level: "campaign", verdict: b.verdict, cost: Number(b.spent) || 0, clk: 0, profit: 0 };
@@ -476,15 +476,17 @@ export async function markAction(db, client, { platform, itemId, action, memo, b
 export const listActions = (db, id) => D.all(db, "SELECT * FROM ads_actions WHERE customer_id=? ORDER BY done_at DESC, id DESC LIMIT 200", String(id));
 export const countClientMarksToday = async (db, id) =>
   (await D.first(db, "SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id=? AND by_who='client' AND done_at > ?", String(id), new Date(Date.now() - DAY).toISOString())).n;
-// 운영사는 언제든, 고객은 자기가 24시간 안에 표시한 것만 지운다
+// 운영사는 언제든, 고객은 자기가 24시간 안에 표시한 것만 지운다.
+// 네이버에 실제로 적용한 기록은 아무도 지우지 못한다 — 지우면 7일 간격 잠금과 되돌리기 정보가 함께 사라진다(되돌리기를 쓴다).
 export async function deleteAction(db, customerId, aid, { operator = false } = {}) {
   const a = await D.first(db, "SELECT * FROM ads_actions WHERE id=? AND customer_id=?", Number(aid) || 0, String(customerId));
   if (!a) return { error: "없는 기록입니다." };
+  if (Number(a.applied) === 1) return { error: "네이버에 실제로 적용한 기록은 지울 수 없습니다. 되돌리려면 '되돌리기'를 눌러 주세요." };
   if (!operator && (a.by_who !== "client" || Date.now() - Date.parse(a.done_at) > DAY)) return { error: "표시한 지 24시간이 지난 기록은 담당자에게 지워 달라고 해 주세요." };
   await D.run(db, "DELETE FROM ads_actions WHERE id=?", a.id);
   return { ok: true };
 }
-export const canClientDelete = (a, now = Date.now()) => a.by_who === "client" && now - Date.parse(a.done_at) <= DAY;
+export const canClientDelete = (a, now = Date.now()) => Number(a.applied) !== 1 && a.by_who === "client" && now - Date.parse(a.done_at) <= DAY;
 
 // 효과: 조치한 날 이후의 기간만으로 된 리포트(최신 리포트의 시작일 ≥ 조치한 날)가 생겨야 잰다.
 // 그 리포트에 항목이 없으면(꺼서 사라짐) 광고비 · 이익을 0 으로 본다.
@@ -664,11 +666,15 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
     return { error: `리포트가 ${REPORT_MAX_AGE_DAYS}일보다 오래돼 적용하지 않습니다. 새 리포트가 온 뒤 다시 해 주세요.` };
   if (preview) return applyCore(env, db, client, { itemId, op, expected, preview }, report, opts);
   // 같은 항목을 두 창에서 동시에 누르면 둘 다 7일 잠금을 통과하므로, 네이버를 부르기 전에 잠금을 먼저 잡는다
+  // 잠금은 '2분 안에 잡힌 것'이면 유효 (분 단위로 비교하면 12:00:59 와 12:01:00 이 서로 다른 분이라 둘 다 통과했음).
+  // 정상 종료 때는 finally 에서 지우고, 도중에 죽으면 2분 뒤 저절로 풀린다.
   const lockKey = cap(`applylock:${cid}:${itemId}`, 120);
-  const minute = new Date().toISOString().slice(0, 16);
+  const nowIso = new Date().toISOString();
+  const staleBefore = new Date(Date.now() - 2 * 60 * 1000).toISOString();
   const lk = await D.first(db, `INSERT INTO ads_limits (k, day, n) VALUES (?,?,1)
-    ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ads_limits.day = excluded.day THEN ads_limits.n + 1 ELSE 1 END, day = excluded.day
-    RETURNING n`, lockKey, minute);
+    ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ads_limits.day > ? THEN ads_limits.n + 1 ELSE 1 END,
+      day = CASE WHEN ads_limits.day > ? THEN ads_limits.day ELSE excluded.day END
+    RETURNING n`, lockKey, nowIso, staleBefore, staleBefore);
   if (!lk || Number(lk.n) > 1) return { error: "같은 항목을 지금 적용하고 있습니다. 잠시 뒤 결과를 확인해 주세요." };
   try {
     if (await recentlyApplied(db, cid, itemId)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다." };
@@ -720,6 +726,8 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
   const level = levelOf(itemId);
   if (level === "adgroup" && controlUnder(report, { adgroupId: itemId })) return { error: CONTROL_MSG };
   if (level === "campaign" && controlUnder(report, { campaignId: itemId })) return { error: CONTROL_MSG };
+  // 진 문구 끄기도 같은 광고그룹에 대조군 키워드가 있으면 하지 않는다 (문구가 바뀌면 대조군 비교가 오염됨)
+  if (level === "ad" && item.adgroupId && controlUnder(report, { adgroupId: item.adgroupId })) return { error: CONTROL_MSG };
   // 화면에서 버튼을 숨기는 것만으로 두지 않고 서버도 판정을 확인 (손해 중인 키워드의 입찰가를 올리는 등 방지)
   const abLoser = level === "ad" && op === "off" && Array.isArray(report.adTests) && report.adTests.some((t) => t && t.loserAdId === itemId);
   if (VERDICT_FOR_OP[op] && !abLoser && !VERDICT_FOR_OP[op].includes(item.verdict))
