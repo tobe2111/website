@@ -831,12 +831,35 @@ function renderPosts(lang) {
     return `<aside class="post__tools"><b>무료로 바로 해 보기</b><p>설치 · 회원가입 없이 브라우저에서 바로 쓰는 유어팀 무료 3D 도구입니다. 파일은 서버로 올라가지 않습니다.</p><ul>` +
       pick.slice(0, 3).map(([u, n, d]) => `<li><a href="${u}"><b>${n}</b><span>${d}</span></a></li>`).join("") + `</ul><a class="post__tools-all" href="/3d-tools/">무료 3D 도구 모두 보기 →</a></aside>`;
   };
+  // 글 중간 상담 안내: 첫 요약 바로 뒤(없으면 두 번째 소제목 앞)에 한 줄 상자를 넣는다.
+  // 같은 문구를 화면 아래 작은 띠로도 띄운다(site.js 가 일정 이상 읽으면 보여 주고, 글 끝 상담 칸이 보이면 숨긴다).
+  // 화면을 가리는 팝업은 쓰지 않는다 — 구글이 휴대폰 첫 화면을 덮는 팝업을 검색 순위에서 불리하게 보기 때문.
+  const ASK = { "병원 마케팅": ["우리 병원에는 어떻게 적용할까요?", "진료과 · 지역에 맞춰 무료로 진단해 드립니다."],
+    "해외 수출": ["우리 제품, 수출할 수 있을까요?", "품목 · 국가에 맞춰 무료로 먼저 검토해 드립니다."],
+    "국내 유통": ["우리 제품에 맞는 판로가 궁금하다면", "공구 · 라이브커머스 · 납품 중 맞는 길을 무료로 짚어 드립니다."],
+    "3D프린팅": ["이 모델, 출력하면 얼마일까요?", "파일을 올리면 재료별 출력 견적을 바로 드립니다."] };
+  const askOf = (p) => EN_ ? ["How would this apply to your business?", "Free consultation. Leave your number and we will call you back."]
+    : ASK[p.category] || ["우리 업종에는 어떤 광고가 맞을까요?", "광고비 대비 문의가 나는 채널을 무료로 짚어 드립니다."];
+  const askHref = (p) => !EN_ && p.category === "3D프린팅" ? "/3d-printing/#quote" : "#ask";
+  const askBtn = (p) => EN_ ? "Free consultation" : p.category === "3D프린팅" ? "출력 견적 받기" : "무료 상담 받기";
+  const inlineAsk = (html, p) => {
+    const [h, sub] = askOf(p);
+    const box = `<aside class="ask-in" aria-label="${EN_ ? "Consultation" : "상담 안내"}"><div><b>${esc(h)}</b><span>${esc(sub)}</span></div>` +
+      `<p><a class="btn btn--blue" href="${askHref(p)}" data-ask-go>${askBtn(p)} <span class="arr">→</span></a>` +
+      (EN_ ? "" : `<a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카카오톡</a>`) + `</p></aside>`;
+    const m = html.match(/<p><strong>(?:핵심 요약|Key points|In short|Summary)<\/strong><\/p>\s*<(ul|ol)>[\s\S]*?<\/\1>/);
+    if (m) return html.slice(0, m.index + m[0].length) + "\n" + box + html.slice(m.index + m[0].length);
+    let n = 0; const at = html.replace(/<h2[\s>]/g, (x) => (++n === 2 ? "\u0000" : x)).indexOf("\u0000");
+    return at > 0 ? html.slice(0, at) + box + "\n" + html.slice(at) : html;
+  };
+  const askBar = (p) => `<div class="ask-bar" data-ask-bar hidden><p><b>${esc(askOf(p)[0])}</b></p><a class="btn btn--blue" href="${askHref(p)}" data-ask-go>${askBtn(p)}</a>` +
+    `<button type="button" class="ask-bar__x" data-ask-x aria-label="${EN_ ? "Close" : "닫기"}">×</button></div>`;
   return all.map((p) => {
-    const { body: tocBody0, toc } = withToc(p.body), tocBody = tocBody0 + p3tools(p);
+    const { body: tocBody0, toc } = withToc(p.body), tocBody = inlineAsk(tocBody0, p) + p3tools(p);
     const page = `<!-- ${JSON.stringify({ title: p.seoTitle || p.title, description: p.seoDesc || p.summary || excerpt(p.body), // seoTitle · seoDesc: 검색 결과용 짧은 제목 · 설명(없으면 본 제목 · 요약)
       nav: "blog", image: p.cover })} -->\n` +
       tpl.replace(/\{\{post(\w+)\}\}/g, (_, k) => ({ Title: esc(p.title), Date: p.date, DateDot: p.date.replace(/-/g, "."), Views: viewsTag(p, lang, true),
-        Category: hubOf(lang, p.category) ? `<a class="post__topic" href="${hubOf(lang, p.category).url}">${esc(p.category)}</a>` : esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: toc, Aside: aside.replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="">` : "", Related: related(p) })[k] ?? "");
+        Category: hubOf(lang, p.category) ? `<a class="post__topic" href="${hubOf(lang, p.category).url}">${esc(p.category)}</a>` : esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: toc, Aside: (aside + askBar(p)).replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="">` : "", Related: related(p) })[k] ?? "");
     const path = `/blog/${p.slug}/`, url = LANGS[lang].prefix + path;
     return renderRaw(page, p.file, { path, url, out: url.replace(/^\//, "") + "index.html" }, lang, p);
   });
