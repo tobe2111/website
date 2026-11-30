@@ -89,6 +89,8 @@ function cleanIds(get, prev) {
     autopilotPlus: ["1", "on", "true", true].includes(get("autopilot_plus")),
     goal: get("goal") === "growth" ? "growth" : get("goal") === "profit" ? "profit" : (prev.goal || "profit"),
     spendGuard: guardPctOf(get("spend_guard"), prev),
+    // 운영사가 '고객에게 마진을 확인함'을 체크했거나 이미 확인된 고객 — 마진이 바뀌면 다시 체크해야 함
+    marginConfirmed: ["1", "on", "true", true].includes(get("margin_confirmed")),
     maxDailyCost: Math.round(clampNum(get("max_daily_cost"), 0, 1e9, Number(prev.max_daily_cost) || 0) / 1000) * 1000 };
 }
 // 자동 운영이 한 주에 바꿀 수 있는 광고비 폭(±%) — 5~50, 기본 15
@@ -219,10 +221,10 @@ export async function saveReport(db, id, report, text) {
 
 export async function updateClientSettings(db, id, s) {
   await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?,
-    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=?, autopilot_plus=?, goal=?, spend_guard=?, max_daily_cost=? WHERE customer_id=?`,
+    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=?, autopilot_plus=?, goal=?, spend_guard=?, max_daily_cost=?, margin_confirmed=? WHERE customer_id=?`,
     s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily",
     s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", s.convBasis || "purchase", s.refundRate ?? "", s.experiment ? 1 : 0, s.autopilot ? 1 : 0, s.autopilotPlus ? 1 : 0, s.goal === "growth" ? "growth" : "profit",
-    Number(s.spendGuard) || SPEND_GUARD_DEFAULT, Number(s.maxDailyCost) || 0, String(id));
+    Number(s.spendGuard) || SPEND_GUARD_DEFAULT, Number(s.maxDailyCost) || 0, s.marginConfirmed ? 1 : 0, String(id));
 }
 export async function rotateClientToken(db, id) {
   const t = newToken();
@@ -620,7 +622,7 @@ export function readinessOf(c, agencyKey = false) {
   try { track = c.last_tracking ? JSON.parse(c.last_tracking) : null; } catch {}
   const steps = [
     ["key", "네이버 키", !!c.naver_creds || agencyKey, "고객 설정(또는 고객 링크의 ⚙ 설정)에 이 광고 계정의 API 키"],
-    ["margin", "마진", Number(c.margin) !== 25, "순마진율이 기본값(25%) 그대로 — 고객에게 확인하거나 고객 링크에서 직접 넣게"],
+    ["margin", "마진", !!c.margin_confirmed, "순마진율을 고객에게 확인하지 않음 — 고객 링크에서 직접 넣게 하거나, 확인 후 '마진 확인함' 체크 (확인 전엔 자동 운영이 쉼)"],
     ["email", "받을 메일", !!String(c.email || "").trim(), "리포트를 받을 메일"],
     ["on", "발송 켜짐", !!c.enabled, "'리포트 · 메일 발송' 체크"],
     ["report", "첫 리포트", !!c.last_at, "다음 아침 자동 실행 뒤 생김 (키 · 발송이 먼저)"],
@@ -830,6 +832,24 @@ export async function spendGuard(db, client, report) {
   };
 }
 
+// ---------- 자동 운영이 쉬는 때 ----------
+export const AUTOPILOT_WARMUP_DAYS = 14;
+// 설날 · 추석 연휴 (음력이라 해마다 다름 — 2026~2028). 하루 오차가 있어도 덮이게 앞 2일 · 뒤 4일을 넉넉히 쉼.
+const BIG_HOLIDAYS = [["설날", "2026-02-16", "2026-02-18"], ["추석", "2026-09-24", "2026-09-26"],
+  ["설날", "2027-02-06", "2027-02-09"], ["추석", "2027-09-14", "2027-09-16"],
+  ["설날", "2028-01-25", "2028-01-27"], ["추석", "2028-10-02", "2028-10-04"]];
+export function holidayFreeze(today = kstToday()) {
+  const t = dayNum(today);
+  const h = BIG_HOLIDAYS.find(([, a, b]) => t >= dayNum(a) - 2 && t <= dayNum(b) + 4);
+  return h ? h[0] : "";
+}
+// 업체명(브랜드) 키워드 — 자동으로 끄지 않는다. 전환이 다른 경로로 잡혀 손해처럼 보이기 쉬운데, 끄면 그 자리를 경쟁사가 가져감.
+export function isBrandKeyword(name, client) {
+  const sq = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
+  const kw = sq(name);
+  return [client && client.name, client && client.naver_name].map(sq).some((b) => b.length >= 2 && kw.includes(b));
+}
+
 // ---------- 자동 운영 (마케터 모드) ----------
 // 고객별로 켠 곳만. 매일 아침 리포트를 올린 뒤 자동 실행이 일마다 한 번씩 부른다(네이버 호출 한도 때문에 일을 나눔).
 // 사람이 버튼으로 하던 것과 같은 applyAction · undoAction 을 거치므로 안전장치(±30% · 7일 · 판정 · 대조군 · 지금 값 확인)는 그대로.
@@ -850,12 +870,13 @@ const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budg
 // 이익이 끄는 경우의 38% · −1% 로 떨어졌다. 입찰가만 낮추는 것보다도 끄는 쪽이 4~12% 더 벌었다.
 // 그래서 월요일 입찰가 조정 때 함께 끈다. 단 손해 키워드가 광고비의 절반을 넘으면 키워드보다 전환 추적이 고장났을 가능성이 커 끄지 않는다.
 export const STOP_MAX_SHARE = 0.5;
-export function stopPlan(report) {
+export function stopPlan(report, client = null) {
   if (!report || report.mode === "efficiency") return { plan: [], reason: "전환 추적이 없어 광고를 끄지 않음" };
   // 키워드 + 쇼핑검색 상품 광고(nad-) — 쇼핑 광고주는 광고비 대부분이 상품이라, 손해 상품을 그대로 두면 키워드와 같은 손해가 난다
   const items = [...(Array.isArray(report.items) ? report.items : []), ...(Array.isArray(report.shoppingProducts) ? report.shoppingProducts : [])].filter(Boolean);
   const total = items.reduce((s, i) => s + (Number(i.cost) || 0), 0);
-  const cand = items.filter((i) => /^(nkw|nad)-/.test(String(i.id ?? "")) && i.verdict === "중단 검토" && i.experiment !== "control");
+  const cand = items.filter((i) => /^(nkw|nad)-/.test(String(i.id ?? "")) && i.verdict === "중단 검토" && i.experiment !== "control"
+    && !(client && String(i.id).startsWith("nkw-") && isBrandKeyword(i.name, client)));
   const loss = items.filter((i) => i.verdict === "중단 검토").reduce((s, i) => s + (Number(i.cost) || 0), 0);   // 대조군·광고그룹 포함
   if (total > 0 && loss / total > STOP_MAX_SHARE)
     return { plan: [], reason: "손해 키워드가 광고비의 절반이 넘어 전환 추적부터 확인해야 함 — 끄지 않음" };
@@ -871,6 +892,14 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   if (!client || !client.enabled || !client.autopilot) return { ok: true, skipped: "자동 운영이 꺼져 있음", done: [] };
   if (PLUS_TASKS.includes(task) && !client.autopilot_plus) return { ok: true, skipped: "확장 운영이 꺼져 있음", done: [] };
   if ((await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1") return { ok: true, skipped: "운영사가 자동 운영을 전체 멈춤", done: [] };
+  // 판단 기준(마진)을 고객에게 확인하기 전에는 계정을 바꾸지 않는다 — 마진이 틀리면 켤 것을 끄고 끌 것을 켬
+  if (!client.margin_confirmed) return { ok: true, skipped: "마진율 확인 전 — 고객 링크에서 마진을 넣거나 운영사가 '마진 확인함'을 체크하면 시작", done: [] };
+  // 처음 2주는 추천만: 데이터가 쌓이고 사람이 추천을 본 뒤에 자동으로 바꾼다 (되돌리기는 예외 — 잘못을 거두는 일)
+  if (task !== "undo" && client.started_at && dayNum(today) - dayNum(client.started_at) < AUTOPILOT_WARMUP_DAYS)
+    return { ok: true, skipped: `시작 ${AUTOPILOT_WARMUP_DAYS}일 전까지는 추천만 (데이터 쌓는 중)`, done: [] };
+  // 설날 · 추석 앞뒤엔 손님 흐름이 크게 흔들려 평소 기준 판단이 틀어짐 — 광고비가 움직이는 조치는 쉼
+  const hol = holidayFreeze(today);
+  if (hol && task !== "undo") return { ok: true, skipped: `${hol} 앞뒤라 광고비 조정은 쉼 (연휴 데이터가 빠진 뒤 다시)`, done: [] };
   opts = await withCreds(env, client, opts);
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   const report = await getReport(db, client.customer_id);
@@ -918,7 +947,7 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     if (r.error) return r;
     done.push(...r.applied); skipped.push(...(r.skipped || []));
     if (!isMonday(today)) return { ok: true, done, skipped, remaining: r.remaining };
-    const sp = stopPlan(report);
+    const sp = stopPlan(report, client);
     const anyStop = [...(report.items || []), ...(report.shoppingProducts || [])].some((i) => i && i.verdict === "중단 검토");
     if (sp.reason && anyStop) skipped.push({ name: "손해 키워드 · 상품 끄기", reason: sp.reason });
     for (const p of sp.plan) await run(p.itemId, p.op, `${p.itemId.startsWith("nad-") ? "손해 상품" : "손해 키워드"}: ${p.name}`);
