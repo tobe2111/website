@@ -256,6 +256,12 @@ async function admin(req, env, url) {
     if (!/^\/[\w\/.?=&-]{1,200}$/.test(b.path)) return J({ error: "주소 형식이 맞지 않습니다." });
     try { return J(await jlc(env, b.path, b.body ?? {})); } catch (e) { return J({ error: String(e && e.message || e) }); }
   }
+  if (p === "/api/admin/alert") { // 휴대폰 알림 설정 상태 · 시험 발송 (사장님 계정만)
+    if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
+    const c = alertCfg(env);
+    if (req.method === "POST") { const r = await ownerAlert(env, "알림 시험 발송입니다. 이 메시지가 보이면 설정이 끝났습니다."); return J({ ...c, sent: r.length, ok: r.every(Boolean) }); }
+    return J(c);
+  }
   if (p === "/api/admin/me") return J({ id: who, owner, perms, all: PERMS, toolPass: await ownerPass(req, env) });
   if (p === "/api/admin/tool-pass" && req.method === "POST") { // 이 기기 3D 도구 무제한 켜기 · 끄기 (모든 관리자 계정)
     const on = (await req.json().catch(() => ({}))).on !== false;
@@ -458,6 +464,25 @@ const ORG = { name: "유어팀", ceo: "정지원", biz: "479-09-02930", addr: "�
 const LEAD_KEYS = ["name", "phone", "email", "message", "budget", "funnel", "utm_source", "utm_medium", "utm_campaign", "referrer", "page", "lang"];
 const rid = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => NONCE_CH[b % 62]).join("");
 const lhits = new Map();
+// 새 문의 · 결제가 생기면 사장님 휴대폰으로 짧게 알린다. 열쇠가 없으면 조용히 건너뛴다(사이트 동작에 영향 없음).
+//   문자: 알리고 ALIGO_API_KEY · ALIGO_USER_ID · ALIGO_SENDER(등록한 발신번호) · ALERT_PHONE(받을 번호, 쉼표로 여럿)
+//   텔레그램(무료): TELEGRAM_BOT_TOKEN · TELEGRAM_CHAT_ID
+const alertCfg = (env) => ({
+  sms: !!(String(env.ALIGO_API_KEY || "").trim() && String(env.ALIGO_USER_ID || "").trim() && String(env.ALIGO_SENDER || "").trim() && String(env.ALERT_PHONE || "").trim()),
+  tg: !!(String(env.TELEGRAM_BOT_TOKEN || "").trim() && String(env.TELEGRAM_CHAT_ID || "").trim()),
+});
+async function ownerAlert(env, text) {
+  const c = alertCfg(env), msg = "[유어팀] " + String(text).replace(/\s+/g, " ").slice(0, 300), out = [];
+  const go = (u, init) => fetch(u, { ...init, signal: AbortSignal.timeout(5000) }).then((r) => r.ok).catch(() => false);
+  if (c.sms) {
+    const b = new URLSearchParams({ key: String(env.ALIGO_API_KEY).trim(), user_id: String(env.ALIGO_USER_ID).trim(), sender: String(env.ALIGO_SENDER).replace(/\D/g, ""),
+      receiver: String(env.ALERT_PHONE).split(",").map((x) => x.replace(/\D/g, "")).filter(Boolean).join(","), msg, msg_type: new TextEncoder().encode(msg).length > 90 ? "LMS" : "SMS" });
+    if (b.get("msg_type") === "LMS") b.set("title", "유어팀 알림");
+    out.push(go("https://apis.aligo.in/send/", { method: "POST", body: b }));
+  }
+  if (c.tg) out.push(go(`https://api.telegram.org/bot${String(env.TELEGRAM_BOT_TOKEN).trim()}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: String(env.TELEGRAM_CHAT_ID).trim(), text: msg }) }));
+  return Promise.all(out);
+}
 async function leadIn(req, env) {
   const kv = store(env); if (!kv) return new Response(null, { status: 204 });
   const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (lhits.get(ip) || []).filter((x) => now - x < 3600e3);
@@ -474,6 +499,7 @@ async function leadIn(req, env) {
     await kv.put("leadfile:" + id, await file.arrayBuffer(), { expirationTtl: LEAD_TTL, metadata: lead.file });
   }
   await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
+  await ownerAlert(env, `새 문의 ${lead.name || ""} ${lead.phone || lead.email || ""} · ${String(lead.message || "").slice(0, 60)}${lead.file ? " · 첨부 " + lead.file.name : ""} · ur-team.com/admin/#inbox`).catch(() => {});
   return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } });
 }
 const won0 = (n) => Math.round(n || 0).toLocaleString("ko-KR");
@@ -535,6 +561,7 @@ async function qdocPublic(req, env, url) {
     try { const L = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }; ledgerId = crypto.randomUUID();
       L.rows.push({ id: ledgerId, date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz: "3D프린팅", partner: String(q.customer || ""), item: "견적 " + q.no + " 카드 결제", supply: sm.supply, vat: sm.vat, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid, at: now });
       await kv.put("admin:ledger", JSON.stringify(L)); } catch { ledgerId = ""; }
+    await ownerAlert(env, `견적 ${q.no} 카드 결제 완료 ${won0(sm.total)}원 · ${q.customer || ""}`).catch(() => {});
     if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "paid"; L.amount = sm.total; if (ledgerId) L.ledgerId = ledgerId; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
     return new Response(null, { status: 303, headers: { location: "/q/" + id } });
   }
@@ -905,6 +932,7 @@ async function toolGate(req, env, url) {
       tgLog(a.sub, { o: orderId, a: TG.PRICE, d: today, ok: true, r: r.receipt, e: "" });
       a.subError = "";
       await tgSave(env, a);
+      await ownerAlert(env, `3D 도구 자동결제 구독 시작 ${TG.PRICE.toLocaleString("ko-KR")}원 · ${a.name || a.email || ""}`).catch(() => {});
       return tgGo(page + "?msg=ok");
     }
     // ── 30일 이용권 (자동결제 아님 · 일반 결제창: 카드 · 간편결제 등 계약된 수단) ──
@@ -936,6 +964,7 @@ async function toolGate(req, env, url) {
       a.pass = { until: tgAddDays(from, TG.PASS_DAYS), pays: [{ o: oid, a: amt, d: today, ok: true, r: String((r.data.receipt && r.data.receipt.url) || ""), m: String(r.data.method || "") }, ...((a.pass && a.pass.pays) || [])].slice(0, 24) };
       a.subError = "";
       await tgSave(env, a); await tgKV(env).delete("tpass:" + oid).catch(() => {});
+      await ownerAlert(env, `3D 도구 30일 이용권 결제 ${amt.toLocaleString("ko-KR")}원 · ${a.name || a.email || ""}`).catch(() => {});
       return tgGo(page + "?msg=passok");
     }
     if (p === "/api/sub/cancel") { // 해지 = 그 즉시 이용 중지 · 빌링키 삭제 · 다음 결제 없음
@@ -1037,19 +1066,20 @@ export default {
       return J(pr, "public, max-age=300");
     }
     if (url.pathname !== "/api/views") return env.ASSETS.fetch(req);
-    const kv = env.VIEWS;
+    const kv = env.VIEWS || store(env), step = env.VIEWS ? 1 : 3; // 따로 연결된 VIEWS 가 없으면 3번 중 1번만 적고 3을 더한다(무료 쓰기 한도 아끼기)
     if (req.method === "POST") {
       const s = url.searchParams.get("s") || "";
       if (!OK(s)) return J({}, null);
       if (!kv) return J({ [s]: 0 });
-      const n = (parseInt(await kv.get("v:" + s), 10) || 0) + 1;
+      if (step > 1 && Math.random() >= 1 / step) return J({}, null);
+      const n = (parseInt(await kv.get("v:" + s), 10) || 0) + step;
       await kv.put("v:" + s, String(n), { metadata: { n } });
       return J({ [s]: n });
     }
     if (req.method !== "GET") return new Response("", { status: 405 });
     if (!kv) return J({}, "public, max-age=300");
-    const cache = caches.default, key = new Request(url.origin + "/api/views");
-    const hit = await cache.match(key);
+    const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + "/api/views");
+    const hit = cache && await cache.match(key);
     if (hit) return hit;
     const out = {};
     let cursor;
@@ -1059,7 +1089,7 @@ export default {
       cursor = page.list_complete ? null : page.cursor;
     } while (cursor);
     const res = J(out, "public, max-age=300");
-    ctx.waitUntil(cache.put(key, res.clone()));
+    if (cache) ctx.waitUntil(cache.put(key, res.clone()));
     return res;
   },
 };
