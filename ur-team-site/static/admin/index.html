@@ -306,6 +306,20 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
 </section>
 
 <section data-panel="vault" hidden>
+  <div class="card" id="pcCard"><h2>브랜드 제품 원가표 (온등 · 아득)</h2>
+    <p class="muted">제품 하나를 만드는 데 드는 돈을 줄마다 더해 <b>개당 원가</b>를 냅니다. 자체 출력은 무게 × 원/g, 외주(JLC)는 달러 원가 + 배송비에 관부가세 · 환율을 곱한 값(마진 없음), 부품 · 포장 · 인건비는 원 단위로 넣습니다. '마진 계산기에서 보기'를 누르면 해외 판매 마진 계산기(margin.ur-team.com)에 제품 이름과 원가만 넘어갑니다. JLC 3D 연동이 승인되면 외주 줄의 달러 원가를 모델 파일로 자동으로 받아 오게 할 예정입니다.</p>
+    <div class="grid">
+      <label>브랜드<select id="pcBrand"><option value="ondeung">온등</option><option value="adeuk">아득</option><option value="etc">기타</option></select></label>
+      <label>제품 이름<input id="pcName" maxlength="80" placeholder="예: 온등 달항아리 무드등"></label>
+      <label>한 번에 만드는 수량 (개)<input id="pcBatch" type="number" min="1" value="1"></label>
+    </div>
+    <div id="pcLines" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" type="button" data-pcadd="print">+ 자체 출력</button><button class="btn sm" type="button" data-pcadd="jlc">+ 외주 (JLC)</button><button class="btn sm" type="button" data-pcadd="item">+ 부품 · 포장 · 인건비</button></div>
+    <label style="margin-top:10px">메모<input id="pcMemo" maxlength="500"></label>
+    <p class="note" id="pcSum" style="margin-top:10px">줄을 넣으면 원가가 계산됩니다.</p>
+    <div class="row" style="margin-top:8px"><button class="btn pri" type="button" id="pcSave">저장</button><button class="btn" type="button" id="pcNew">새 제품</button><a class="btn" id="pcMargin" target="_blank" rel="noopener" href="https://margin.ur-team.com/">마진 계산기에서 보기 ↗</a><span class="muted" id="pcMsg" role="status"></span></div>
+    <div class="scroll" style="margin-top:14px"><table><thead><tr><th>브랜드</th><th>제품</th><th class="n">개당 원가</th><th>고친 날</th><th></th></tr></thead><tbody id="pcRows"></tbody></table></div>
+  </div>
   <div class="card"><h2>모델 보관함 (온등 · 아득 원본)</h2>
     <p class="muted">사장님 계정(기본 계정)에만 보이는 곳입니다. 다른 관리자 계정은 메뉴도 보이지 않고, 주소를 직접 쳐도 서버가 막습니다. 파일 하나에 24MB 까지 넣을 수 있습니다.</p>
     <p class="note" id="vIngest">확인 중…</p>
@@ -766,7 +780,37 @@ $("#vf").addEventListener("submit", async (e) => { e.preventDefault(); const f =
   $("#vMsg").textContent = j.ok ? `${j.saved}개를 보관했습니다.` + (j.tooBig && j.tooBig.length ? ` (24MB 넘어서 못 넣은 파일: ${j.tooBig.join(", ")})` : "") : "보관하지 못했습니다."; if (j.ok) { f.file.value = ""; vault(); } });
 $("#vRows").addEventListener("click", async (e) => { const b = e.target.closest("[data-vdel]"); if (!b) return; if (!confirm("이 파일을 보관함에서 지울까요? 되돌릴 수 없습니다.")) return;
   const r = await fetch("/api/admin/vault?id=" + encodeURIComponent(b.dataset.vdel), { method: "DELETE", credentials: "same-origin" }); if (r.ok) vault(await r.json()); });
-document.querySelectorAll("[data-tab=vault]").forEach((b) => b.addEventListener("click", () => vault()));
+document.querySelectorAll("[data-tab=vault]").forEach((b) => b.addEventListener("click", () => { vault(); pcLoad(); }));
+// ── 브랜드 제품 원가표 ─────────────────────────────────────
+let PC = { rows: [], fx: 0, customs: 0, ship: 0 }, pcId = "";
+const PCK = { print: ["자체 출력", "무게 (g)", "원/g"], jlc: ["외주 (JLC)", "원가 (USD)", "배송비 (USD)"], item: ["부품 · 포장 · 인건비", "단가 (원)", ""] };
+function pcLine(l = {}) { const k = l.kind || "item", [t, la, lb] = PCK[k], d = document.createElement("div"); d.className = "row pc-line"; d.dataset.kind = k; d.style.marginTop = "6px";
+  d.innerHTML = `<span class="tag" style="min-width:7em;text-align:center">${t}</span><label style="flex:2">항목<input class="pn" value="${esc(l.name || "")}" placeholder="${k === "print" ? "예: 본체 PLA" : k === "jlc" ? "예: 갓 나일론 MJF" : "예: LED 모듈 · 상자"}"></label><label>${la}<input class="pa" type="number" step="0.01" min="0" value="${l.a || ""}" style="width:110px"></label>${lb ? `<label>${lb}<input class="pb" type="number" step="0.01" min="0" value="${l.b || ""}" style="width:110px"></label>` : ""}<label>수량<input class="pq" type="number" min="1" value="${l.qty || 1}" style="width:70px"></label><b class="pv n" style="min-width:7em;text-align:right"></b><button class="btn sm" type="button">빼기</button>`;
+  d.querySelector("button").addEventListener("click", () => { d.remove(); pcCalc(); }); d.addEventListener("input", pcCalc); $("#pcLines").appendChild(d); }
+const pcVal = (k, a, b, q) => k === "print" ? a * b * q : k === "jlc" ? (a + (b || PC.ship)) * (1 + PC.customs / 100) * PC.fx * q : a * q;
+function pcLines() { return [...document.querySelectorAll("#pcLines .pc-line")].map((d) => ({ kind: d.dataset.kind, name: d.querySelector(".pn").value.trim(), a: +d.querySelector(".pa").value || 0, b: +(d.querySelector(".pb")?.value || 0), qty: +d.querySelector(".pq").value || 1 })); }
+function pcCalc() {
+  const ls = pcLines(); let tot = 0;
+  document.querySelectorAll("#pcLines .pc-line").forEach((d, i) => { const l = ls[i], v = pcVal(l.kind, l.a, l.b, l.qty); tot += v; d.querySelector(".pv").textContent = won(v) + "원"; });
+  const by = (k) => ls.filter((l) => l.kind === k).reduce((s, l) => s + pcVal(l.kind, l.a, l.b, l.qty), 0), unit = Math.round(tot);
+  $("#pcSum").innerHTML = ls.length ? `개당 원가 <b>${won(unit)}원</b> = 자체 출력 ${won(by("print"))} + 외주 ${won(by("jlc"))} + 부품 · 포장 · 인건비 ${won(by("item"))}` + (by("jlc") ? ` <span class="muted">(외주: 관부가세 ${PC.customs}% · 환율 ${won(PC.fx)}원 · 마진 없음)</span>` : "") : "줄을 넣으면 원가가 계산됩니다.";
+  $("#pcMargin").href = "https://margin.ur-team.com/?" + new URLSearchParams({ n: $("#pcName").value.trim() || "제품", p: String(unit) });
+  return unit;
+}
+["#pcName", "#pcBatch"].forEach((q) => $(q).addEventListener("input", pcCalc));
+document.querySelectorAll("[data-pcadd]").forEach((b) => b.addEventListener("click", () => { pcLine({ kind: b.dataset.pcadd }); pcCalc(); }));
+function pcOpen(r) { pcId = r ? r.id : ""; $("#pcBrand").value = r ? r.brand : "ondeung"; $("#pcName").value = r ? r.name : ""; $("#pcBatch").value = r ? r.batch : 1; $("#pcMemo").value = r ? r.memo || "" : "";
+  $("#pcLines").innerHTML = ""; (r ? r.lines : []).forEach(pcLine); if (!r) pcLine({ kind: "print" }); pcCalc(); $("#pcMsg").textContent = r ? `'${r.name}' 을(를) 불러왔습니다.` : ""; }
+function pcDraw() { $("#pcRows").innerHTML = PC.rows.map((r) => { const u = Math.round(r.lines.reduce((s, l) => s + pcVal(l.kind, l.a, l.b, l.qty), 0));
+  return `<tr><td>${esc(BRN[r.brand] || "기타")}</td><td><a href="#vault" data-pcopen="${esc(r.id)}">${esc(r.name)}</a></td><td class="n">${won(u)}원</td><td>${esc(tKST(r.at || 0).slice(0, 10))}</td><td><button class="btn sm" data-pcdel="${esc(r.id)}">지우기</button></td></tr>`; }).join("") || '<tr><td colspan="5" class="muted">저장한 제품이 없습니다.</td></tr>'; }
+async function pcLoad(method, body, q) { if (!ME.owner) return; const r = await fetch("/api/admin/products" + (q || ""), { method: method || "GET", credentials: "same-origin", headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) return; const j = await r.json(); PC = { rows: j.rows || [], fx: j.fx || 0, customs: j.customs || 0, ship: j.ship || 0 }; pcDraw(); if (!document.querySelector("#pcLines .pc-line")) pcOpen(null); else pcCalc(); return j; }
+$("#pcSave").addEventListener("click", async () => { const j = await pcLoad("POST", { id: pcId, brand: $("#pcBrand").value, name: $("#pcName").value, batch: +$("#pcBatch").value, memo: $("#pcMemo").value, lines: pcLines() });
+  if (j) { pcId = j.saved || pcId; $("#pcMsg").textContent = "저장했습니다."; } });
+$("#pcNew").addEventListener("click", () => pcOpen(null));
+$("#pcRows").addEventListener("click", async (e) => { const o = e.target.closest("[data-pcopen]"), x = e.target.closest("[data-pcdel]");
+  if (o) { e.preventDefault(); pcOpen(PC.rows.find((r) => r.id === o.dataset.pcopen)); }
+  if (x && confirm("이 제품 원가표를 지울까요?")) { await pcLoad("DELETE", null, "?id=" + encodeURIComponent(x.dataset.pcdel)); if (pcId === x.dataset.pcdel) pcOpen(null); } });
 
 const H0 = location.hash.slice(1);
 boot().then(() => { if (ME.owner) users().then(drawUsers).catch(() => {}); const first = $$("[data-tab]").find((b) => !b.hidden); if (can("dash")) { tab("dash"); dash(); } else if (first) first.click(); const h = H0; const b = h && h !== "dash" && document.querySelector(`button[data-tab="${h}"]`); if (b && !b.hidden) b.click(); }); // 새로고침해도 보던 메뉴 그대로
