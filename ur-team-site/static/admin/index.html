@@ -209,7 +209,7 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
 
 <section data-panel="inbox" hidden>
   <div class="card">
-    <div class="row" style="justify-content:space-between"><h2 style="margin:0">문의함</h2><div class="row"><label>상태<select id="ifl"><option value="">전체</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><button class="btn" type="button" id="iload">새로 고침</button></div></div>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">문의함</h2><div class="row"><label>상태<select id="ifl"><option value="">전체</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 견적 (3일+)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><button class="btn" type="button" id="iload">새로 고침</button></div></div>
     <p class="muted">홈페이지 상담 · 견적 신청서로 들어온 문의입니다. 메일과 같은 내용이 여기에도 쌓이고, 받은 날부터 365일 뒤 자동으로 지워집니다.</p>
     <div class="sum" id="iSum" style="margin-top:12px"></div>
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th>받은 때</th><th>이름 · 연락처</th><th>내용</th><th>상태</th><th class="n">금액</th></tr></thead><tbody id="irows"></tbody></table></div>
@@ -224,13 +224,17 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
       <label>금액 (부가세 포함, 원)<input id="idAmount" inputmode="numeric"></label>
     </div>
     <label style="margin-top:10px">메모 (고객에게 안 보임)<textarea id="idNotes" rows="3"></textarea></label>
-    <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="idSave">저장</button><button class="btn" type="button" id="idDone">완료 처리 · 장부에 매출 기록</button><button class="btn" type="button" id="idDel">삭제</button><span class="muted" id="idMsg" role="status"></span></div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="idSave">저장</button><button class="btn" type="button" id="idFollow" hidden>연락했어요 (3일 뒤 다시 알림)</button><button class="btn" type="button" id="idDone">완료 처리 · 장부에 매출 기록</button><button class="btn" type="button" id="idDel">삭제</button><span class="muted" id="idMsg" role="status"></span></div>
     <h3>외주 생산 (JLC) — 장비에 없는 소재</h3>
     <p class="muted">JLC 홈페이지(jlc3dp.com)에서 이 파일 가격을 확인해 달러 금액을 넣으면, 즉시 견적 설정(마진 · 관부가세 · 환율)대로 손님 가격을 계산합니다. JLC 에 실제로 주문했으면 주문 번호도 넣어 두세요 — 누적 주문액(API 재신청 기준 $400)에 더해집니다.</p>
     <div class="grid">
       <label>JLC 원가 (USD)<input id="xUsd" type="number" step="0.01" min="0" inputmode="decimal"></label>
       <label>배송비 (USD)<input id="xShip" type="number" step="0.01" min="0" inputmode="decimal"></label>
       <label>JLC 주문 번호 (주문했으면)<input id="xNo" maxlength="40"></label>
+      <label>해외 진행 단계 (상태가 '제작 중'일 때 손님에게 보임)<select id="xStage"><option value="">—</option><option value="factory">해외 공장 제작 중</option><option value="intl">국제 배송 중</option><option value="customs">통관 중</option></select></label>
+      <label>국제 배송사<select id="xCarrier"><option value="">—</option><option value="dhl">DHL</option><option value="fedex">FedEx</option><option value="ups">UPS</option><option value="ems">EMS(우체국)</option><option value="other">기타</option></select></label>
+      <label>국제 송장 번호<input id="xTrack" maxlength="40"></label>
+      <label>도착 예상일<input id="xEta" type="date"></label>
     </div>
     <p class="note" id="xOut" style="margin-top:8px">달러 금액을 넣으면 손님 가격이 계산됩니다.</p>
     <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="xAdd" disabled>이 가격을 견적서 항목에 넣기</button><span class="muted">저장은 위 '저장' 단추로</span></div>
@@ -558,9 +562,11 @@ async function inbox() {
   if (!j.kv) { $("#irows").innerHTML = '<tr><td colspan="5" class="muted">서버 저장 공간이 연결되어 있지 않습니다.</td></tr>'; return; }
   LEADS = j.rows || []; drawInbox();
 }
+// 견적을 보내고 3일 넘게 답이 없는 손님 (서버의 staleLead 와 같은 기준). '연락했어요'를 누르면 3일 동안 빠진다
+const FOLLOW = 3 * 864e5, stale = (l, now = Date.now()) => l.status === "quoted" && now - (l.quotedAt || l.updatedAt || l.at || now) > FOLLOW && !(l.followAt && now - l.followAt < FOLLOW);
 function drawInbox() {
   { const n = LEADS.filter((l) => l.status === "new").length, b = $("#inboxBadge"); b.textContent = n > 99 ? "99+" : String(n); b.hidden = !n; }
-  const fl = $("#ifl").value, rows = LEADS.filter((l) => !fl || l.status === fl), c = (k) => LEADS.filter((l) => l.status === k).length;
+  const fl = $("#ifl").value, rows = LEADS.filter((l) => !fl || (fl === "stale" ? stale(l) : l.status === fl)), c = (k) => LEADS.filter((l) => l.status === k).length;
   $("#iSum").innerHTML = `<div><small>신규</small><b class="${c("new") ? "bad" : ""}">${c("new")}</b></div><div><small>견적 보냄</small><b>${c("quoted")}</b></div><div><small>주문 확정 · 제작 중</small><b>${c("accepted") + c("making")}</b></div><div><small>완료 금액 합계</small><b class="good">${won(LEADS.filter((l) => l.status === "done").reduce((s, l) => s + (+l.amount || 0), 0))}원</b></div>`;
   $("#irows").innerHTML = rows.map((l) => `<tr data-id="${esc(l.id)}" style="cursor:pointer"><td>${tKST(l.at)}</td><td><b>${esc(l.name || "")}</b><br><span class="muted">${esc(l.phone || "")} ${esc(l.email || "")}</span></td><td>${esc((l.message || "").slice(0, 90))}${l.file ? '<br><span class="muted">📎 ' + esc(l.file.name) + "</span>" : ""}</td><td><span class="tag ${l.status === "new" ? "sale" : "cost"}">${ST[l.status] || l.status}</span></td><td class="n">${l.amount ? won(l.amount) : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">문의가 없습니다.</td></tr>';
 }
@@ -594,17 +600,21 @@ function openLead(id) {
     (cur.qdoc ? `<p>견적서: <a target="_blank" href="${"/q/" + esc(cur.qdoc)}">/q/${esc(cur.qdoc)}</a></p>` : "");
   $("#idStatus").value = cur.status || "new"; $("#idAmount").value = cur.amount || ""; $("#idCarrier").value = (cur.ship && cur.ship.carrier) || ""; $("#idShipNo").value = (cur.ship && cur.ship.no) || ""; $("#idNotes").value = cur.notes || ""; $("#idMsg").textContent = ""; $("#qLink").textContent = ""; $("#qMsg").textContent = "";
   $("#qItems").innerHTML = ""; qRow({ name: (cur.message || "").match(/\[만들 물건\] ([^\n]+)/)?.[1]?.slice(0, 80) || "3D프린팅 출력", qty: 1 });
-  const x = cur.ext || {}; $("#xUsd").value = x.usd || ""; $("#xShip").value = x.ship || ""; $("#xNo").value = x.no || ""; xCalc();
+  const x = cur.ext || {}; $("#xUsd").value = x.usd || ""; $("#xShip").value = x.ship || ""; $("#xNo").value = x.no || ""; $("#xStage").value = x.stage || ""; $("#xCarrier").value = x.carrier || ""; $("#xTrack").value = x.track || ""; $("#xEta").value = x.eta || ""; xCalc();
+  { const q = cur.status === "quoted", days = Math.floor((Date.now() - (cur.quotedAt || cur.updatedAt || cur.at)) / 864e5);
+    $("#idFollow").hidden = !q;
+    if (q) $("#idBody").insertAdjacentHTML("afterbegin", `<p class="note${stale(cur) ? " warn" : ""}">견적을 보낸 지 ${days}일${cur.followAt ? ` · 마지막 연락 ${tKST(cur.followAt).slice(0, 10)}` : ""}${stale(cur) ? " — 답이 없어요. 전화나 문자로 한 번 연락해 보세요." : ""}</p>`); }
   $("#idet").scrollIntoView({ behavior: "smooth" });
 }
 $("#idClose").addEventListener("click", () => { $("#idet").hidden = true; });
 $("#qAdd").addEventListener("click", () => qRow());
 async function saveLead(extra) {
-  const body = { id: cur.id, status: $("#idStatus").value, notes: $("#idNotes").value, amount: num($("#idAmount").value), ship: { carrier: $("#idCarrier").value, no: $("#idShipNo").value }, ext: { usd: +$("#xUsd").value || 0, ship: +$("#xShip").value || 0, no: $("#xNo").value }, ...extra };
+  const body = { id: cur.id, status: $("#idStatus").value, notes: $("#idNotes").value, amount: num($("#idAmount").value), ship: { carrier: $("#idCarrier").value, no: $("#idShipNo").value }, ext: { usd: +$("#xUsd").value || 0, ship: +$("#xShip").value || 0, no: $("#xNo").value, stage: $("#xStage").value, carrier: $("#xCarrier").value, track: $("#xTrack").value, eta: $("#xEta").value }, ...extra };
   const r = await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({})); if (j.lead) Object.assign(cur, j.lead); drawInbox(); return r.ok && j.ok;
 }
 $("#idShipNo").addEventListener("change", () => { if ($("#idShipNo").value.trim() && $("#idCarrier").value && !["shipped", "done"].includes($("#idStatus").value)) $("#idStatus").value = "shipped"; });
+$("#idFollow").addEventListener("click", async () => { const ok = await saveLead({ followAt: Date.now() }); if (ok) openLead(cur.id); $("#idMsg").textContent = ok ? "연락 기록을 남겼습니다. 3일 뒤에도 답이 없으면 다시 알려 드립니다." : "저장하지 못했습니다."; });
 $("#idSave").addEventListener("click", async () => { $("#idMsg").textContent = (await saveLead()) ? "저장했습니다." : "저장하지 못했습니다."; });
 $("#idDone").addEventListener("click", async () => {
   const amt = num($("#idAmount").value); if (!amt) { $("#idMsg").textContent = "금액(부가세 포함)을 먼저 넣어 주세요."; $("#idAmount").focus(); return; }
@@ -651,6 +661,7 @@ async function dash() {
   $("#dTools").innerHTML = Object.entries(by).sort((a, b) => b[1].lead - a[1].lead || b[1].open - a[1].open).slice(0, 10).map(([p, v]) => `<tr><td>${esc(tn(p))}</td><td class="n">${won(v.open)}</td><td class="n">${won(v.lead)}</td><td class="n">${v.open ? (v.lead / v.open * 100).toFixed(1) + "%" : "-"}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">이 달 도구 기록이 없습니다.</td></tr>';
   const todo = [], c = (k) => LEADS.filter((l) => l.status === k).length;
   if (c("new")) todo.push(`답하지 않은 새 문의 ${c("new")}건 — '문의함'에서 견적서를 보내 주세요.`);
+  { const st = LEADS.filter((l) => stale(l)); if (st.length) todo.push(`견적 보내고 3일 넘게 답이 없는 손님 ${st.length}명 (${st.slice(0, 3).map((l) => l.name || "이름 없음").join(", ")}${st.length > 3 ? " 외" : ""}) — 문의함 '답 없는 견적'에서 연락해 보세요.`); }
   if (c("accepted")) todo.push(`주문 확정 후 입금 확인을 기다리는 건 ${c("accepted")}건`);
   if (c("paid")) todo.push(`결제 완료 · 제작 시작 전 ${c("paid")}건`);
   if (c("making")) todo.push(`제작 중 ${c("making")}건 — 발송하면 택배사 · 송장 번호를 넣어 주세요.`);

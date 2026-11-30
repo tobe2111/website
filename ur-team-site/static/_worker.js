@@ -193,10 +193,14 @@ async function admin(req, env, url) {
     if (!/^[\w-]{6,40}$/.test(id)) return J({ error: "id" });
     if (req.method === "DELETE") { await kv.delete("lead:" + id); await kv.delete("leadfile:" + id); return J({ ok: true }); }
     const L = await kv.get("lead:" + id, "json"); if (!L) return J({ error: "none" });
+    const was = L.status;
     for (const k of ["status", "notes", "amount", "doneAt", "ledgerId"]) if (k in b) L[k] = typeof b[k] === "string" ? b[k].slice(0, 4000) : b[k];
+    if (L.status === "quoted" && was !== "quoted" && !L.quotedAt) L.quotedAt = Date.now(); // 견적 후속 연락 알림의 기준
+    if ("followAt" in b) L.followAt = Math.min(Date.now(), Math.max(0, +b.followAt || 0)) || null;
     if (b.ext && typeof b.ext === "object") { // 외주 생산(JLC) 주문: 원가 · 배송비(USD) · 주문 번호 — 누적 주문액(API 재신청 기준 $400)에 쓴다
-      const n = (v) => Math.max(0, Math.min(100000, Math.round((+v || 0) * 100) / 100)), e = { usd: n(b.ext.usd), ship: n(b.ext.ship), no: String(b.ext.no || "").replace(/[^\w-]/g, "").slice(0, 40) };
-      L.ext = e.usd || e.ship || e.no ? e : null;
+      const n = (v) => Math.max(0, Math.min(100000, Math.round((+v || 0) * 100) / 100)), e = { usd: n(b.ext.usd), ship: n(b.ext.ship), no: String(b.ext.no || "").replace(/[^\w-]/g, "").slice(0, 40),
+        stage: EXT_STAGE[b.ext.stage] ? b.ext.stage : "", carrier: INTL[b.ext.carrier] ? b.ext.carrier : "", track: String(b.ext.track || "").replace(/[^\w-]/g, "").slice(0, 40), eta: /^\d{4}-\d{2}-\d{2}$/.test(b.ext.eta || "") ? b.ext.eta : "" };
+      L.ext = e.usd || e.ship || e.no || e.stage || e.track ? e : null;
     }
     if (b.ship && typeof b.ship === "object") L.ship = SHIP[b.ship.carrier] && String(b.ship.no || "").trim() ? { carrier: b.ship.carrier, no: String(b.ship.no).replace(/[^\w-]/g, "").slice(0, 40) } : null;
     L.updatedAt = Date.now();
@@ -219,7 +223,7 @@ async function admin(req, env, url) {
     const q = { no: new Date(now + 9 * 3600e3).toISOString().slice(2, 10).replace(/-/g, "") + "-" + rid(4).toUpperCase(), at: now, customer: String(b.customer || "").slice(0, 120), items, vatIncluded: !!b.vatIncluded,
       validDays: Math.min(90, Math.max(1, Math.round(+b.validDays || 14))), memo: String(b.memo || "").slice(0, 2000), lead: /^[\w-]{6,40}$/.test(b.lead || "") ? b.lead : "" };
     await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL }); await kv.put("qno:" + q.no, id, { expirationTtl: LEAD_TTL });
-    if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = L.status === "new" ? "quoted" : L.status; L.qdoc = id; L.amount = qdocSum(q).total; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
+    if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = L.status === "new" ? "quoted" : L.status; L.qdoc = id; L.quotedAt = now; L.amount = qdocSum(q).total; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
     return J({ ok: true, id, url: url.origin + "/q/" + id, sum: qdocSum(q) });
   }
   if (p === "/api/admin/bank") { // 견적서에서 주문 확정 뒤 보여 줄 입금 안내
@@ -487,6 +491,20 @@ async function ownerAlert(env, text) {
   if (c.tg) out.push(go(`https://api.telegram.org/bot${String(env.TELEGRAM_BOT_TOKEN).trim()}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: String(env.TELEGRAM_CHAT_ID).trim(), text: msg }) }));
   return Promise.all(out);
 }
+// 견적을 보내고 3일 넘게 답이 없는 손님 → 하루 한 번 사장님 휴대폰 알림 (매일 도는 정기 작업이 부른다)
+const FOLLOW_DAYS = 3;
+const staleLead = (l, now) => l.status === "quoted" && now - (l.quotedAt || l.updatedAt || l.at || now) > FOLLOW_DAYS * 864e5 && !(l.followAt && now - l.followAt < FOLLOW_DAYS * 864e5);
+async function followupAlert(env, now = Date.now()) {
+  const kv = store(env), c = alertCfg(env); if (!kv || !(c.sms || c.tg)) return 0;
+  const day = new Date(now + 9 * 3600e3).toISOString().slice(0, 10), mark = "alert:follow:" + day;
+  try { if (await kv.get(mark)) return 0; } catch {}
+  const rows = (await listJson(kv, "lead:", 500)).filter((l) => staleLead(l, now));
+  await kv.put(mark, "1", { expirationTtl: 3 * 86400 });
+  if (!rows.length) return 0;
+  const names = rows.slice(0, 5).map((l) => l.name || "이름 없음").join(", ") + (rows.length > 5 ? ` 외 ${rows.length - 5}명` : "");
+  await ownerAlert(env, `견적을 보내고 ${FOLLOW_DAYS}일 넘게 답이 없는 손님 ${rows.length}명: ${names}. 관리자 > 문의함 '답 없는 견적'에서 연락해 보세요.`);
+  return rows.length;
+}
 async function leadIn(req, env) {
   const kv = store(env); if (!kv) return new Response(null, { status: 204 });
   const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (lhits.get(ip) || []).filter((x) => now - x < 3600e3);
@@ -582,6 +600,11 @@ async function qdocPublic(req, env, url) {
 }
 // ── 주문 조회 (/order/ 페이지가 부른다): 견적 번호 + 연락처 뒷자리 4자리 ───────────────
 const ORDER_STEPS = [["accepted", "주문 확정"], ["paid", "결제 완료"], ["making", "제작 중"], ["shipped", "발송"], ["done", "완료"]];
+// 해외 제휴 생산(외주) 주문: 제작 중을 '해외 공장 제작 → 국제 배송 · 통관'으로 나눠 보여 준다
+const EXT_STAGE = { factory: "해외 공장 제작 중", intl: "국제 배송 중", customs: "통관 중" };
+const INTL = { dhl: ["DHL", "https://www.dhl.com/kr-ko/home/tracking/tracking-express.html?submit=1&tracking-id="], fedex: ["FedEx", "https://www.fedex.com/fedextrack/?trknbr="],
+  ups: ["UPS", "https://www.ups.com/track?loc=ko_KR&tracknum="], ems: ["EMS(우체국)", "https://service.epost.go.kr/trace.RetrieveEmsRigiTraceList.comm?POST_CODE="], other: ["기타 국제 배송", ""] };
+const EXT_STEPS = ["주문 확정", "결제 완료", "해외 공장 제작", "국제 배송 · 통관", "국내 발송", "완료"];
 const ohits = new Map();
 async function orderStatus(req, env) {
   const kv = store(env); if (!kv) return QJ({ error: "off" }, 503);
@@ -593,9 +616,14 @@ async function orderStatus(req, env) {
   const L = q && q.lead ? await kv.get("lead:" + q.lead, "json") : null;
   if (!q || !L || String(L.phone || "").replace(/\D/g, "").slice(-4) !== p4) return QJ({ error: "none" }, 404);
   const st = L.status === "quoted" || L.status === "new" ? (q.paidAt ? "paid" : q.acceptedAt ? "accepted" : "quoted") : L.status;
-  const idx = ORDER_STEPS.findIndex(([k]) => k === st), sh = L.ship && SHIP[L.ship.carrier];
-  return QJ({ no, status: st, label: (ORDER_STEPS.find(([k]) => k === st) || [0, st === "quoted" ? "견적 보냄" : st === "lost" ? "보류 · 취소" : "접수"])[1], step: idx,
-    steps: ORDER_STEPS.map(([, l]) => l), total: qdocSum(q).total, paid: !!q.paidAt, quote: "/q/" + qid,
+  const idx = ORDER_STEPS.findIndex(([k]) => k === st), sh = L.ship && SHIP[L.ship.carrier], x = L.ext && (L.ext.no || L.ext.stage || L.ext.track) ? L.ext : null;
+  let label = (ORDER_STEPS.find(([k]) => k === st) || [0, st === "quoted" ? "견적 보냄" : st === "lost" ? "보류 · 취소" : "접수"])[1], step = idx, steps = ORDER_STEPS.map(([, l]) => l), intl = null;
+  if (x) { // 외주 주문 단계: accepted 0 · paid 1 · making(factory 2 / intl · customs 3) · shipped 4 · done 5
+    steps = EXT_STEPS; step = { accepted: 0, paid: 1, making: x.stage === "intl" || x.stage === "customs" ? 3 : 2, shipped: 4, done: 5 }[st] ?? -1;
+    if (st === "making") label = EXT_STAGE[x.stage] || "해외 공장 제작 중";
+    const ic = INTL[x.carrier]; if (x.track || x.eta) intl = { carrier: ic ? ic[0] : "", no: x.track || "", url: ic && ic[1] && x.track ? ic[1] + encodeURIComponent(x.track) : "", eta: x.eta || "" };
+  }
+  return QJ({ no, status: st, label, step, steps, ext: !!x, intl, total: qdocSum(q).total, paid: !!q.paidAt, quote: "/q/" + qid,
     ship: L.ship ? { carrier: sh ? sh[0] : L.ship.carrier, no: L.ship.no || "", url: sh && sh[1] && L.ship.no ? sh[1] + encodeURIComponent(L.ship.no) : "" } : null, updated: L.updatedAt || q.paidAt || q.acceptedAt || q.at });
 }
 async function listJson(kv, prefix, max) {
@@ -988,6 +1016,7 @@ async function toolGate(req, env, url) {
       if (!env.CRON_KEY) return tgJ({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
       if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return tgJ({ error: "key" }, 401);
       const out = { charged: 0, failed: 0, expired: 0, unknown: 0, skipped: !cfg.billing, today: tgToday(now) };
+      try { out.followup = await followupAlert(env, now); } catch { out.followup = "error"; } // 견적 후속 연락 알림 (하루 한 번)
       if (out.skipped) return tgJ(out);
       const kv = tgKV(env), today = tgToday(now);
       let cursor;

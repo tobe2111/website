@@ -38,13 +38,15 @@
     out.appendChild(ol);
     const dl = document.createElement("dl"); dl.className = "tl__info";
     const rows = [["금액 (부가세 포함)", won(j.total) + "원" + (j.paid ? " · 결제 완료" : "")], ["마지막 변경", day(j.updated)]];
-    if (j.ship) rows.push(["배송", `${j.ship.carrier}${j.ship.no ? " " + j.ship.no : ""}`]);
+    if (j.intl) { if (j.intl.carrier || j.intl.no) rows.push(["국제 배송", `${j.intl.carrier}${j.intl.no ? " " + j.intl.no : ""}`]); if (j.intl.eta) rows.push(["도착 예상", j.intl.eta.replace(/-/g, ". ")]); }
+    if (j.ship) rows.push(["국내 배송", `${j.ship.carrier}${j.ship.no ? " " + j.ship.no : ""}`]);
     for (const [k, v] of rows) { const d = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; d.append(dt, dd); dl.appendChild(d); }
     out.appendChild(dl);
     const p = document.createElement("p"); p.className = "tl__small";
+    if (j.intl && j.intl.url) { const a = document.createElement("a"); a.href = j.intl.url; a.target = "_blank"; a.rel = "noopener"; a.className = "btn btn--blue"; a.textContent = "국제 배송 조회하기"; a.style.marginRight = "8px"; out.appendChild(a); }
     if (j.ship && j.ship.url) { const a = document.createElement("a"); a.href = j.ship.url; a.target = "_blank"; a.rel = "noopener"; a.className = "btn btn--blue"; a.textContent = "배송 조회하기"; out.appendChild(a); }
     const a2 = document.createElement("a"); a2.href = j.quote; a2.className = "btn btn--ghost"; a2.textContent = "견적서 보기"; a2.style.marginLeft = "8px"; out.appendChild(a2);
-    p.textContent = "궁금한 점은 카카오톡이나 전화로 견적 번호와 함께 알려 주세요."; out.appendChild(p);
+    p.textContent = (j.ext ? "해외 제휴 공장에서 만드는 주문은 보통 10~18일 걸립니다(국제 배송 · 통관 포함). " : "") + "궁금한 점은 카카오톡이나 전화로 견적 번호와 함께 알려 주세요."; out.appendChild(p);
     out.hidden = false;
   });
   if (f.no.value) f.phone.focus();
