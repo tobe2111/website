@@ -770,7 +770,7 @@ const REPORT_MAX_AGE_DAYS = 3;
 // 고객별로 켠 곳만. 매일 아침 리포트를 올린 뒤 자동 실행이 일마다 한 번씩 부른다(네이버 호출 한도 때문에 일을 나눔).
 // 사람이 버튼으로 하던 것과 같은 applyAction · undoAction 을 거치므로 안전장치(±30% · 7일 · 판정 · 대조군 · 지금 값 확인)는 그대로.
 //   undo      매일  역효과 난 적용을 스스로 되돌림 (먼저 — 새로 바꾸기 전에 잘못을 거둠)
-//   bids      월요일 입찰가 추천 (주 1회가 시뮬레이션에서 가장 좋았음) + 중단 검토 키워드 끄기 (10개까지, stopPlan)
+//   bids      매일  입찰가 추천 15개씩 (키워드마다 7일 잠금 → 한 키워드는 주 1회) · 월요일엔 중단 검토 키워드 끄기 (10개까지, stopPlan)
 //   abtest    매일  A/B 에서 확실히(95%) 진 문구 끄기
 //   negatives 매일  제외 키워드 후보 등록 (하루 10개까지)
 // 리포트에 '높음' 이상 신호(광고비 급증 · 클릭 0 등)가 있으면 그날은 아무것도 바꾸지 않는다.
@@ -841,10 +841,13 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
       else skipped.push({ name: chain[0].item_name, reason: (r && r.error) || "되돌리기 실패" });
     }
   } else if (task === "bids") {
-    if (!isMonday(today)) return { ok: true, skipped: "입찰가는 월요일에만", done: [] };
+    // 입찰가는 매일 WEEK_BATCH 개씩 — 키워드마다 7일 잠금이 있어 한 키워드는 여전히 주 1회만 바뀐다.
+    // (예전엔 월요일에만 15개라, 키워드가 많은 계정은 대부분이 영영 조정되지 않았음.
+    //  시뮬레이션: 47개 키워드 계정에서도 주 15개 제한이 이익을 11% 깎음.)
     const r = await applyWeek(env, db, client, report, o);
     if (r.error) return r;
     done.push(...r.applied); skipped.push(...(r.skipped || []));
+    if (!isMonday(today)) return { ok: true, done, skipped, remaining: r.remaining };
     const sp = stopPlan(report);
     if (sp.reason && report.items && report.items.some((i) => i && i.verdict === "중단 검토")) skipped.push({ name: "손해 키워드 끄기", reason: sp.reason });
     for (const p of sp.plan) await run(p.itemId, p.op, `손해 키워드: ${p.name}`);

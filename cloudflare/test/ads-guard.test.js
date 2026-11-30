@@ -159,10 +159,10 @@ test("자동 운영: 꺼져 있으면 안 함 · 이상 신호 날은 쉼 · 입
   await A.saveReport(env.DB, "5003", hot, JSON.stringify(hot));
   assert.match((await A.autopilotRun(envKeys, env.DB, c, "abtest", o)).skipped, /이상 신호/);
   await A.saveReport(env.DB, "5003", rep, JSON.stringify(rep));
-  // 입찰가: 화요일엔 안 하고, 월요일엔 함
-  assert.match((await A.autopilotRun(envKeys, env.DB, c, "bids", o, "2026-12-01")).skipped, /월요일/);
-  const bids = await A.autopilotRun(envKeys, env.DB, c, "bids", o, "2026-11-30");
+  // 입찰가: 요일과 상관없이 매일 15개씩 — 한 번 바꾼 키워드는 7일 동안 다시 안 바꿈
+  const bids = await A.autopilotRun(envKeys, env.DB, c, "bids", o, "2026-12-01");
   assert.equal(bids.done.length, 1);
+  assert.equal((await A.autopilotRun(envKeys, env.DB, c, "bids", o, "2026-12-02")).done.length, 0);
   assert.equal(Number(store["nkw-u1"].bidAmt) > 1000 && Number(store["nkw-u1"].bidAmt) <= 1300, true);
   // 진 문구 끄기 · 제외 키워드
   assert.equal((await A.autopilotRun(envKeys, env.DB, c, "abtest", o)).done.length, 1);
