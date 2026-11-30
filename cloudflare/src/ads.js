@@ -221,10 +221,12 @@ export async function saveReport(db, id, report, text) {
 
 export async function updateClientSettings(db, id, s) {
   await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?,
-    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=?, autopilot_plus=?, goal=?, spend_guard=?, max_daily_cost=?, margin_confirmed=? WHERE customer_id=?`,
+    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=?, autopilot_plus=?, goal=?, spend_guard=?, max_daily_cost=?, margin_confirmed=?,
+    autopilot_on_at = CASE WHEN ?=1 AND autopilot=0 THEN ? WHEN ?=0 THEN '' ELSE autopilot_on_at END WHERE customer_id=?`,
     s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily",
     s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", s.convBasis || "purchase", s.refundRate ?? "", s.experiment ? 1 : 0, s.autopilot ? 1 : 0, s.autopilotPlus ? 1 : 0, s.goal === "growth" ? "growth" : "profit",
-    Number(s.spendGuard) || SPEND_GUARD_DEFAULT, Number(s.maxDailyCost) || 0, s.marginConfirmed ? 1 : 0, String(id));
+    Number(s.spendGuard) || SPEND_GUARD_DEFAULT, Number(s.maxDailyCost) || 0, s.marginConfirmed ? 1 : 0,
+    s.autopilot ? 1 : 0, kstToday(), s.autopilot ? 1 : 0, String(id));
 }
 export async function rotateClientToken(db, id) {
   const t = newToken();
@@ -800,18 +802,22 @@ const perDayOf = (item, report) => {
   const days = Number(report && report.period && report.period.days) || 0;
   return item && days > 0 ? (Number(item.cost) || 0) / days : 0;
 };
+const NEW_KEYWORD_MIN_DAILY = 1000;
 export async function spendGuard(db, client, report) {
   const days = Number(report && report.period && report.period.days) || 0;
   const base = days > 0 ? (Number(report.totals && report.totals.cost) || 0) / days : 0;
   const pct = (Number(client.spend_guard) || SPEND_GUARD_DEFAULT) / 100;
   const cap = Number(client.max_daily_cost) || 0;
+  const vat = !!(report && report.settings && report.settings.vat);
   let up = 0, down = 0;
   for (const r of await D.all(db, `SELECT op, before_json, apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at='' AND done_at > ?`,
     client.customer_id, new Date(Date.now() - 7 * DAY).toISOString())) {
     let b = {}, ap = {};
     try { b = JSON.parse(r.before_json || "{}") || {}; } catch {}
     try { ap = JSON.parse(r.apply_json || "{}") || {}; } catch {}
-    const d = estimateSpendDelta(r.op, b.perDay && b.perDay.cost, ap.beforeValue, ap.afterValue);
+    let d = estimateSpendDelta(r.op, b.perDay && b.perDay.cost, ap.beforeValue, ap.afterValue);
+    if (r.op === "budget_up" && vat) d *= 1.1;
+    if (r.op === "add_keyword") d = Math.max(NEW_KEYWORD_MIN_DAILY, Number(b.perDay && b.perDay.cost) || 0);
     if (d > 0) up += d; else down += d;
   }
   const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
@@ -819,7 +825,12 @@ export async function spendGuard(db, client, report) {
     base, pct, cap,
     get used() { return { up, down }; },
     check(itemId, op, pv) {
-      const d = estimateSpendDelta(op, perDayOf(findItem("naver", report, null, itemId), report), pv && pv.before, pv && pv.after);
+      let d = estimateSpendDelta(op, perDayOf(findItem("naver", report, null, itemId), report), pv && pv.before, pv && pv.after);
+      if (op === "budget_up" && vat) d *= 1.1;                 // 네이버 하루 예산은 부가세 빼고 — 리포트 광고비(부가세 포함)와 같은 기준으로
+      if (op === "add_keyword") {                              // 새 키워드도 광고비가 늘어날 수 있음 — 그 검색어가 쓰던 하루 광고비(없으면 1,000원)로 셈
+        const pk = (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).find((x) => x && `pos:${x.adgroupId || ""}|${x.term}` === String(itemId));
+        d = Math.max(NEW_KEYWORD_MIN_DAILY, perDayOf(pk, report));
+      }
       if (d > 0 && cap && base + up + down + d > cap)
         return { ok: false, d, reason: `하루 광고비 상한(${won(cap)})을 넘게 됨 — 고객 확인 필요` };
       if (base > 0 && d > 0 && up + d > base * pct)
@@ -843,11 +854,31 @@ export function holidayFreeze(today = kstToday()) {
   const h = BIG_HOLIDAYS.find(([, a, b]) => t >= dayNum(a) - 2 && t <= dayNum(b) + 4);
   return h ? h[0] : "";
 }
+export const HOLIDAY_TAIL_DAYS = 28;      // 리포트 판단 기간과 같은 길이
+export function holidayTail(today = kstToday()) {
+  const t = dayNum(today);
+  const h = BIG_HOLIDAYS.find(([, , b]) => t > dayNum(b) + 4 && t <= dayNum(b) + HOLIDAY_TAIL_DAYS);
+  return h ? h[0] : "";
+}
 // 업체명(브랜드) 키워드 — 자동으로 끄지 않는다. 전환이 다른 경로로 잡혀 손해처럼 보이기 쉬운데, 끄면 그 자리를 경쟁사가 가져감.
+export function brandTerms(client) {
+  const out = new Set();
+  for (const raw of [client && client.name, client && client.naver_name]) {
+    let s = String(raw || "").toLowerCase()
+      .replace(/\(주\)|㈜|주식회사|유한회사|\(유\)|co\.?,?\s*ltd\.?|inc\.?|corp\.?/g, " ");
+    const parts = s.split(/[\s·,/()\[\]_-]+/).filter(Boolean);
+    const whole = parts.join("");
+    if (whole.length >= 2) out.add(whole);
+    // '유어팀 강남점' → '유어팀' (지점 이름은 빼고 앞 이름으로)
+    const core = parts.filter((p) => !/(점|지점|본점|매장|센터)$/.test(p) || parts.length === 1);
+    for (const p of core) if (p.length >= 2 && !/^\d+$/.test(p)) out.add(p);
+    if (core.length) out.add(core.join(""));
+  }
+  return [...out].filter((b) => b.length >= 2);
+}
 export function isBrandKeyword(name, client) {
-  const sq = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
-  const kw = sq(name);
-  return [client && client.name, client && client.naver_name].map(sq).some((b) => b.length >= 2 && kw.includes(b));
+  const kw = String(name || "").replace(/\s+/g, "").toLowerCase();
+  return kw.length >= 2 && brandTerms(client).some((b) => kw.includes(b) || (b.includes(kw) && kw.length >= 3));
 }
 
 // ---------- 자동 운영 (마케터 모드) ----------
@@ -895,11 +926,16 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   // 판단 기준(마진)을 고객에게 확인하기 전에는 계정을 바꾸지 않는다 — 마진이 틀리면 켤 것을 끄고 끌 것을 켬
   if (!client.margin_confirmed) return { ok: true, skipped: "마진율 확인 전 — 고객 링크에서 마진을 넣거나 운영사가 '마진 확인함'을 체크하면 시작", done: [] };
   // 처음 2주는 추천만: 데이터가 쌓이고 사람이 추천을 본 뒤에 자동으로 바꾼다 (되돌리기는 예외 — 잘못을 거두는 일)
-  if (task !== "undo" && client.started_at && dayNum(today) - dayNum(client.started_at) < AUTOPILOT_WARMUP_DAYS)
+  // 자동 운영을 '켠 날'부터 셈 (리포트 시작일 started_at 이 아님 — 리포트를 두 달 받다가 켜도 2주는 추천만). 기록이 없으면 아직 켠 직후로 봄
+  if (task !== "undo" && (!client.autopilot_on_at || dayNum(today) - dayNum(client.autopilot_on_at) < AUTOPILOT_WARMUP_DAYS))
     return { ok: true, skipped: `시작 ${AUTOPILOT_WARMUP_DAYS}일 전까지는 추천만 (데이터 쌓는 중)`, done: [] };
   // 설날 · 추석 앞뒤엔 손님 흐름이 크게 흔들려 평소 기준 판단이 틀어짐 — 광고비가 움직이는 조치는 쉼
   const hol = holidayFreeze(today);
   if (hol && task !== "undo") return { ok: true, skipped: `${hol} 앞뒤라 광고비 조정은 쉼 (연휴 데이터가 빠진 뒤 다시)`, done: [] };
+  // 연휴가 끝나도 판단 기간(28일)에 연휴의 출렁임이 남아 있는 동안은 '끄기'와 '역효과 되돌리기'를 하지 않음
+  // (손님이 빠진 연휴 탓에 멀쩡한 키워드가 손해처럼 · 좋은 조치가 역효과처럼 보임). 입찰가는 ±30% 안이라 계속.
+  const holTail = holidayTail(today);
+  if (holTail && task === "undo") return { ok: true, skipped: `${holTail} 뒤 4주는 '역효과'를 연휴 탓과 가르기 어려워 되돌리지 않음`, done: [] };
   opts = await withCreds(env, client, opts);
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   const report = await getReport(db, client.customer_id);
@@ -947,7 +983,7 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     if (r.error) return r;
     done.push(...r.applied); skipped.push(...(r.skipped || []));
     if (!isMonday(today)) return { ok: true, done, skipped, remaining: r.remaining };
-    const sp = stopPlan(report, client);
+    const sp = holTail ? { plan: [], reason: `${holTail} 뒤 4주는 손해 키워드 끄기를 쉼 (연휴 데이터가 판단 기간에 남아 있음)` } : stopPlan(report, client);
     const anyStop = [...(report.items || []), ...(report.shoppingProducts || [])].some((i) => i && i.verdict === "중단 검토");
     if (sp.reason && anyStop) skipped.push({ name: "손해 키워드 · 상품 끄기", reason: sp.reason });
     for (const p of sp.plan) await run(p.itemId, p.op, `${p.itemId.startsWith("nad-") ? "손해 상품" : "손해 키워드"}: ${p.name}`);

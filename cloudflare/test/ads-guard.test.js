@@ -153,7 +153,7 @@ test("자동 운영: 꺼져 있으면 안 함 · 이상 신호 날은 쉼 · 입
   await A.saveReport(env.DB, "5003", rep, JSON.stringify(rep));
   let c = await A.getClient(env.DB, "5003");
   assert.match((await A.autopilotRun(envKeys, env.DB, c, "abtest", o)).skipped, /꺼져/);       // 기본은 꺼짐
-  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1 WHERE customer_id='5003'");
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5003'");
   c = await A.getClient(env.DB, "5003");
   // 이상 신호가 있는 날은 쉼
   const hot = { ...rep, alerts: [{ level: "높음", title: "광고비 급증" }] };
@@ -189,7 +189,7 @@ test("자동 운영: 손해 키워드는 월요일에 끔 · 대조군·광고�
   await env.DB.prepare("DELETE FROM ads_actions").run();
   const day = 86400000;
   await A.syncClients(env.DB, [{ id: "5010", name: "stop" }]);
-  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1 WHERE customer_id='5010'");
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5010'");
   const c = await A.getClient(env.DB, "5010");
   const store = { "nkw-bad": { nccKeywordId: "nkw-bad", bidAmt: 900, userLock: false },
                   "nkw-ctl": { nccKeywordId: "nkw-ctl", bidAmt: 900, userLock: false },
@@ -225,7 +225,7 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
   await env.DB.prepare("DELETE FROM ads_actions").run();
   const day = 86400000;
   await A.syncClients(env.DB, [{ id: "5004", name: "plus" }]);
-  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1 WHERE customer_id='5004'");
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5004'");
   const store = { "nad-base": { nccAdId: "nad-base", nccAdgroupId: "grp-b", type: "TEXT_45", ad: { headline: "옛 제목", description: "옛 설명", pc: { final: "https://x" } }, userLock: false },
                   "cmp-1": { nccCampaignId: "cmp-1", dailyBudget: 10000 } };
   const mock = naverMock(store);
@@ -312,7 +312,7 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
 
 test("비상 정지: 운영사가 전체 멈춤을 누르면 켜진 고객도 자동 운영을 하지 않음", async () => {
   await A.syncClients(env.DB, [{ id: "5005", name: "pause" }]);
-  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1 WHERE customer_id='5005'");
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5005'");
   const rep = { generatedAt: new Date().toISOString(), totals: {}, alerts: [], items: [], period: { since: "2026-11-20", until: "2026-11-29", days: 10 } };
   await A.saveReport(env.DB, "5005", rep, JSON.stringify(rep));
   const c = await A.getClient(env.DB, "5005");
@@ -326,7 +326,7 @@ test("자동 되돌리기: 연달아 올린 입찰가는 첫 조치 전으로 ·
   await env.DB.prepare("DELETE FROM ads_actions").run();
   const day = 86400000;
   await A.syncClients(env.DB, [{ id: "5006", name: "chain" }]);
-  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1 WHERE customer_id='5006'");
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5006'");
   const c = await A.getClient(env.DB, "5006");
   const store = { "nkw-c": { nccKeywordId: "nkw-c", bidAmt: 1440, useGroupBidAmt: false }, "nkw-m": { nccKeywordId: "nkw-m", bidAmt: 800, useGroupBidAmt: false } };
   const o = { fetchImpl: naverMock(store).fn };
@@ -430,7 +430,7 @@ test("광고비 안전 한도: 자동 운영은 계정 하루 광고비를 한 �
   assert.equal(A.estimateSpendDelta("off", 10000), -10000);
   assert.equal(A.estimateSpendDelta("budget_up", 0, 50000, 60000), 10000);
   await A.syncClients(env.DB, [{ id: "5030", name: "한도" }]);
-  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, spend_guard=10 WHERE customer_id='5030'");
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01', spend_guard=10 WHERE customer_id='5030'");
   let c = await A.getClient(env.DB, "5030");
   // 계정 하루 광고비 = 2,800,000 / 28 = 100,000원 → 한도 ±10% = 하루 10,000원
   const items = [1, 2, 3, 4].map((i) => ({ id: `nkw-g${i}`, name: `올릴${i}`, verdict: "증액", cost: 700000, clk: 500, suggestedBid: 1300 }));
@@ -480,13 +480,13 @@ test("고객 설정 화면: 광고비 한도 · 하루 상한을 고객이 직�
 
 test("자동 운영이 쉬는 때: 마진 확인 전 · 시작 2주 · 설날·추석 앞뒤 (되돌리기는 예외) · 업체명 키워드는 안 끔", async () => {
   await A.syncClients(env.DB, [{ id: "5040", name: "유어팀" }]);
-  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=0, started_at='' WHERE customer_id='5040'");
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=0, autopilot_on_at='2026-01-01' WHERE customer_id='5040'");
   const rep = { generatedAt: new Date().toISOString(), totals: {}, alerts: [], items: [], period: { since: "2026-11-01", until: "2026-11-29", days: 28 } };
   await A.saveReport(env.DB, "5040", rep, JSON.stringify(rep));
   let c = await A.getClient(env.DB, "5040");
   assert.match((await A.autopilotRun(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped, /마진율 확인 전/);
-  // 시작 2주 안에는 추천만 — 되돌리기는 함
-  await D.run(env.DB, "UPDATE ads_clients SET margin_confirmed=1, started_at='2026-11-25' WHERE customer_id='5040'");
+  // 자동 운영을 켠 지 2주 안에는 추천만 — 되돌리기는 함 (리포트를 오래 받았어도 켠 날부터 셈)
+  await D.run(env.DB, "UPDATE ads_clients SET margin_confirmed=1, started_at='2026-01-01', autopilot_on_at='2026-11-25' WHERE customer_id='5040'");
   c = await A.getClient(env.DB, "5040");
   assert.match((await A.autopilotRun(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped, /추천만/);
   assert.doesNotMatch(String((await A.autopilotRun(envKeys, env.DB, c, "undo", {}, "2026-11-30")).skipped || ""), /추천만/);
@@ -497,7 +497,7 @@ test("자동 운영이 쉬는 때: 마진 확인 전 · 시작 2주 · 설날·�
   assert.equal(A.holidayFreeze("2027-09-12"), "추석");        // 이틀 전부터
   assert.equal(A.holidayFreeze("2027-09-20"), "추석");        // 나흘 뒤까지
   assert.equal(A.holidayFreeze("2027-09-25"), "");
-  await D.run(env.DB, "UPDATE ads_clients SET started_at='2026-01-01' WHERE customer_id='5040'");
+  await D.run(env.DB, "UPDATE ads_clients SET autopilot_on_at='2026-01-01' WHERE customer_id='5040'");
   c = await A.getClient(env.DB, "5040");
   assert.match((await A.autopilotRun(envKeys, env.DB, c, "bids", {}, "2027-02-07")).skipped, /설날/);
   // 업체명 키워드는 손해로 판정돼도 자동으로 끄지 않음
@@ -508,4 +508,35 @@ test("자동 운영이 쉬는 때: 마진 확인 전 · 시작 2주 · 설날·�
     { id: "nkw-x", name: "싼 텀블러", verdict: "중단 검토", cost: 1000, clk: 30, profit: -900 },
     { id: "nkw-ok", name: "좋음", verdict: "유지", cost: 9000, clk: 300, profit: 5000 }] };
   assert.deepEqual(A.stopPlan(shop, c).plan.map((p) => p.itemId), ["nkw-x"]);
+});
+
+test("독립 검토 반영: 업체명 형식 · 연휴 뒤 4주 · 새 키워드도 광고비 한도 · 켠 날 기록 없으면 추천만", async () => {
+  // 업체명: (주) · 지점명 · 줄임
+  assert.equal(A.isBrandKeyword("유어팀", { name: "(주)유어팀" }), true);
+  assert.equal(A.isBrandKeyword("유어팀 가격", { name: "유어팀 강남점" }), true);
+  assert.equal(A.isBrandKeyword("ur team 후기", { name: "UR Team" }), true);
+  assert.equal(A.isBrandKeyword("원목침대", { name: "(주)유어팀" }), false);
+  // 연휴 뒤 4주: 끄기 · 되돌리기 쉼 (입찰가는 계속)
+  assert.equal(A.holidayFreeze("2026-10-01"), "");
+  assert.equal(A.holidayTail("2026-10-01"), "추석");
+  assert.equal(A.holidayTail("2026-10-30"), "");
+  await A.syncClients(env.DB, [{ id: "5050", name: "검토" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01', spend_guard=10, max_daily_cost=0 WHERE customer_id='5050'");
+  let c = await A.getClient(env.DB, "5050");
+  const day = 86400000;
+  const rep = { generatedAt: new Date().toISOString(), totals: { cost: 280000 }, settings: { step: 0.2 }, alerts: [], items: [], mode: "profit",
+    period: { since: new Date(Date.now() - 28 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 28 } };
+  await A.saveReport(env.DB, "5050", rep, JSON.stringify(rep));
+  assert.match((await A.autopilotRun(envKeys, env.DB, c, "undo", {}, "2026-10-01")).skipped, /추석 뒤 4주/);
+  // 새 키워드 등록도 광고비 증가로 셈: 하루 10,000원 계정 · 한도 10% = 하루 1,000원 → 하루 1,000원짜리 하나만
+  await D.run(env.DB, "UPDATE ads_clients SET autopilot_plus=1 WHERE customer_id='5050'");
+  c = await A.getClient(env.DB, "5050");
+  const g = await A.spendGuard(env.DB, c, { ...rep, positiveKeywords: [{ term: "a", adgroupId: "grp-1", cost: 0 }, { term: "b", adgroupId: "grp-1", cost: 0 }] });
+  const first = g.check("pos:grp-1|a", "add_keyword", { before: "", after: "a" });
+  assert.equal(first.ok, true); g.commit(first.d);
+  assert.equal(g.check("pos:grp-1|b", "add_keyword", { before: "", after: "b" }).ok, false);
+  // 켠 날 기록이 없으면(옛 자료) 아직 켠 직후로 보고 추천만
+  await D.run(env.DB, "UPDATE ads_clients SET autopilot_on_at='' WHERE customer_id='5050'");
+  c = await A.getClient(env.DB, "5050");
+  assert.match((await A.autopilotRun(envKeys, env.DB, c, "bids", {}, "2026-12-10")).skipped, /추천만/);
 });
