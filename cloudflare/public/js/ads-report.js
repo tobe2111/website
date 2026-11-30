@@ -89,6 +89,7 @@
   var STEP = Math.round((R && R.settings && n(R.settings.step) > 0 ? n(R.settings.step) : 0.2) * 100);
   function applyBtns(i) {
     if (!APPLY || i.id == null || !/^(nkw|grp|nad)-/.test(String(i.id))) return "";
+    if (i.experiment === "control") return '<span class="ads-sub2">대조군 — 비교를 위해 그대로 둡니다</span>';
     var id = esc(String(i.id)), out = [], sb = n(i.suggestedBid), isAd = /^nad-/.test(String(i.id));
     var b = function (op, label) { return '<button type="button" class="ads-mark ads-apply" data-apply-op="' + op + '" data-apply-id="' + id + '">' + esc(label) + "</button>"; };
     if (!isAd && i.verdict === "감액") out.push(b("bid_down", sb > 0 ? "입찰가 " + cnt(sb) + "원으로 적용" : "입찰가 −" + STEP + "% 적용"));
@@ -96,9 +97,10 @@
     if (i.verdict === "중단 검토") out.push(b("off", "끄기 적용"));
     return out.length ? '<span class="ads-apply-row">' + out.join("") + "</span>" : "";
   }
-  function posBtn(x) { return ""; }
-  function adTestBtn(x) { return ""; }
-  function budgetBtn(x) { return ""; }
+  function opBtn(op, id, label) { return ' <button type="button" class="ads-mark ads-apply" data-apply-op="' + op + '" data-apply-id="' + esc(id) + '">' + esc(label) + "</button>"; }
+  function posBtn(x) { return APPLY && x.adgroupId ? opBtn("add_keyword", "pos:" + x.adgroupId + "|" + x.term, "키워드로 등록") : ""; }
+  function adTestBtn(x) { return APPLY && x.loserAdId ? opBtn("off", String(x.loserAdId), "진 문구 끄기") : ""; }
+  function budgetBtn(x) { return APPLY && x.campaignId && (x.verdict === "증액" || x.verdict === "유지") ? opBtn("budget_up", String(x.campaignId), "하루 예산 +" + STEP + "%") : ""; }
   function verdictCell(i, grp) {
     var mark = grp && grp.platform === "coupang" ? markBtn("coupang", grp.key + "|" + (i.campaign || "") + "|" + (i.name || ""), i)
       : grp && grp.platform === "naver" ? markBtn("naver", i.id != null ? String(i.id) : "", i) : "";

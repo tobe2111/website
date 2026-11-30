@@ -66,7 +66,7 @@ test("운영사가 콘솔에서 연동 키를 발급하면 원문은 그 화면�
   assert.ok(!rows.includes(syncToken), "원문이 DB 에 남으면 안 된다");
   const again = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
   assert.ok(!again.includes(syncToken), "다시 열면 원문이 보이면 안 된다");
-  assert.equal((await api("POST", "/ads/api/clients/sync", { clients: [] }, syncToken.slice(0, -1) + "x")).status, 401);
+  assert.equal((await api("POST", "/ads/api/clients/sync", { clients: [] }, syncToken.slice(0, -1) + (syncToken.endsWith("x") ? "y" : "x"))).status, 401);
 });
 
 test("콘솔 · 발급은 운영사만", async () => {
@@ -889,4 +889,68 @@ test("추천 적중률: 운영사 콘솔 · 월간 보고서에 (숫자 검사 �
   assert.match(con, /9\/11/);
   const mh = await (await f(`/ads/r/${await tokenOf("1001")}/m/2026-11`)).text();
   assert.match(mh, /추천 적중률 \(지난 4주 검증\)/);
+});
+
+test("적용 확장: 새 키워드 등록(되돌리면 끔) · 진 문구 끄기 · 하루 예산 +20%(증액 · 유지만) · 대조군은 손대지 않음", async () => {
+  const rep = { ...REPORT, settings: { margin: 25, step: 0.2 }, period: { since: "2026-11-16", until: "2026-11-29", days: 14 },
+    items: [{ id: "nkw-c1", name: "대조군키워드", campaign: "캠", verdict: "감액", experiment: "control", cost: 100, clk: 50 }],
+    positiveKeywords: [{ term: "새 검색어", campaign: "캠", adgroup: "g", adgroupId: "grp-p1", clk: 30, cost: 9000, ctr: 0.03 }, { term: "그룹없음", clk: 1 }],
+    adTests: [{ adgroup: "g", campaign: "캠", winner: "A", loserAdId: "nad-l1", loser: "B", winnerCtr: 0.04, loserCtr: 0.01 }],
+    budgetLimited: [{ campaignId: "cmp-b1", campaign: "캠B", budget: 30000, spent: 30000, verdict: "증액" }, { campaignId: "cmp-b2", campaign: "캠C", budget: 10000, verdict: "감액" }] };
+  await api("PUT", "/ads/api/reports/1001", rep);
+  const store = { "nad-l1": { nccAdId: "nad-l1", userLock: false }, "cmp-b1": { nccCampaignId: "cmp-b1", name: "캠B", dailyBudget: 30000, useDailyBudget: true }, "cmp-b2": { nccCampaignId: "cmp-b2", dailyBudget: 10000 } };
+  const calls = [];
+  const fetchImpl = async (u, init) => {
+    const url = new URL(String(u)), m = init.method, body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ m, path: url.pathname, query: url.search, body, h: init.headers });
+    const j = (st, d) => ({ ok: st < 300, status: st, json: async () => d });
+    if (m === "POST" && url.pathname === "/ncc/keywords") { const k = { nccKeywordId: "nkw-new1", nccAdgroupId: url.searchParams.get("nccAdgroupId"), keyword: body[0].keyword, userLock: false }; store[k.nccKeywordId] = k; return j(200, [k]); }
+    if (m === "GET") { const o = store[url.pathname.split("/").pop()]; return o ? j(200, { ...o }) : j(404, {}); }
+    if (m === "PUT") { const o = Array.isArray(body) ? body[0] : body; store[o.nccKeywordId || o.nccAdId || o.nccCampaignId] = o; return j(200, body); }
+    return j(400, {});
+  };
+  const o = { fetchImpl };
+  const env2 = { ...env, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz" };
+  const c = await A.getClient(env.DB, "1001");
+  const go = async (itemId, op) => {
+    const p = await A.applyAction(env2, env.DB, c, { itemId, op, preview: true }, rep, o);
+    if (!p.preview) return p;
+    return A.applyAction(env2, env.DB, c, { itemId, op, expected: String(p.after) }, rep, o);
+  };
+  // 대조군
+  assert.match((await go("nkw-c1", "bid_down")).error, /대조군/);
+  // 새 키워드
+  assert.equal((await go("pos:grp-p1|새 검색어", "add_keyword")).ok, true);
+  const post = calls.find((x) => x.m === "POST");
+  assert.deepEqual([post.path, post.query, post.body], ["/ncc/keywords", "?nccAdgroupId=grp-p1", [{ keyword: "새 검색어" }]]);
+  assert.equal(post.h["X-Signature"], createHmac("sha256", "secret-xyz").update(`${post.h["X-Timestamp"]}.POST./ncc/keywords`).digest("base64"));
+  assert.match((await go("pos:|그룹없음", "add_keyword")).error, /직접 등록/);
+  // 진 문구 끄기
+  assert.equal((await go("nad-l1", "off")).ok, true);
+  const putAd = calls.filter((x) => x.m === "PUT").at(-1);
+  assert.deepEqual([putAd.path, putAd.query, putAd.body.userLock], ["/ncc/ads/nad-l1", "?fields=userLock", 1]);
+  // 예산
+  const pb = await A.applyAction(env2, env.DB, c, { itemId: "cmp-b1", op: "budget_up", preview: true }, rep, o);
+  assert.deepEqual([pb.before, pb.after], [30000, 36000]);
+  assert.equal((await A.applyAction(env2, env.DB, c, { itemId: "cmp-b1", op: "budget_up", expected: "36000" }, rep, o)).ok, true);
+  const putB = calls.filter((x) => x.m === "PUT").at(-1);
+  assert.deepEqual([putB.path, putB.query, putB.body.dailyBudget, putB.body.name], ["/ncc/campaigns/cmp-b1", "?fields=budget", 36000, "캠B"]);
+  assert.match((await go("cmp-b2", "budget_up")).error, /증액/);
+  assert.match((await go("cmp-b1", "bid_down")).error, /24시간|예산 올리기만/);
+  // 기록 · 되돌리기
+  const acts = await A.listActions(env.DB, "1001");
+  const add = acts.find((x) => x.op === "add_keyword"), bud = acts.find((x) => x.op === "budget_up");
+  assert.equal(JSON.parse(add.apply_json).objId, "nkw-new1");
+  assert.equal((await A.undoAction(env2, env.DB, c, add.id, o)).ok, true);
+  assert.equal(store["nkw-new1"].userLock, 1, "새로 만든 키워드는 되돌리면 꺼진다");
+  const putK = calls.filter((x) => x.m === "PUT").at(-1);
+  assert.deepEqual([putK.path, putK.query, Array.isArray(putK.body)], ["/ncc/keywords", "?fields=userLock", true]);
+  assert.equal((await A.undoAction(env2, env.DB, c, bud.id, o)).ok, true);
+  assert.equal(store["cmp-b1"].dailyBudget, 30000);
+  // 예산 변경이 거절되면 직접 바꾸는 안내
+  await env.DB.prepare("DELETE FROM ads_actions WHERE customer_id='1001'").run();
+  const failing = async (u, init) => (init.method === "PUT" ? { ok: false, status: 400, json: async () => ({ code: 1, title: "bad field" }) } : fetchImpl(u, init));
+  const p2 = await A.applyAction(env2, env.DB, c, { itemId: "cmp-b1", op: "budget_up", preview: true }, rep, { fetchImpl: failing });
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "cmp-b1", op: "budget_up", expected: String(p2.after) }, rep, { fetchImpl: failing })).error, /직접 변경/);
+  await env.DB.prepare("DELETE FROM ads_actions WHERE customer_id='1001'").run();
 });

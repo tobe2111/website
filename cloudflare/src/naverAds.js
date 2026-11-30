@@ -60,18 +60,23 @@ export function levelOf(id) {
   if (s.startsWith("nkw-")) return "keyword";
   if (s.startsWith("grp-")) return "adgroup";
   if (s.startsWith("nad-")) return "ad";
+  if (s.startsWith("cmp-")) return "campaign";
   return "";
 }
-const PATHS = { keyword: "/ncc/keywords", adgroup: "/ncc/adgroups", ad: "/ncc/ads" };
+const PATHS = { keyword: "/ncc/keywords", adgroup: "/ncc/adgroups", ad: "/ncc/ads", campaign: "/ncc/campaigns" };
 
 export const getObject = (env, cid, level, id, opts) => naverCall(env, cid, "GET", `${PATHS[level]}/${id}`, opts);
 
 // 고친 객체를 보낸다. 키워드는 배열로 모아 /ncc/keywords, 그 밖은 /…/{id} 에 객체 그대로.
 export function putObject(env, cid, level, obj, field, opts = {}) {
   if (level === "keyword") return naverCall(env, cid, "PUT", "/ncc/keywords", { ...opts, query: `fields=${field}`, body: [obj] });
-  const id = level === "adgroup" ? obj.nccAdgroupId : obj.nccAdId;
+  const id = level === "adgroup" ? obj.nccAdgroupId : level === "campaign" ? obj.nccCampaignId : obj.nccAdId;
   return naverCall(env, cid, "PUT", `${PATHS[level]}/${id}`, { ...opts, query: `fields=${field}`, body: obj });
 }
+
+// 새 키워드 등록 — 공식 예제와 같은 모양: POST /ncc/keywords?nccAdgroupId=… 에 [{keyword}] (서명 경로는 /ncc/keywords)
+export const createKeyword = (env, cid, adgroupId, keyword, opts = {}) =>
+  naverCall(env, cid, "POST", "/ncc/keywords", { ...opts, query: `nccAdgroupId=${encodeURIComponent(adgroupId)}`, body: [{ keyword }] });
 
 // 제외 키워드 — ⚠️ 공식 예제에 없는 엔드포인트다(확인 안 됨). 거절되면 화면이 '직접 등록' 안내와 복사할 목록을 보인다.
 export const addRestrictedKeyword = (env, cid, adgroupId, keyword, opts = {}) =>
