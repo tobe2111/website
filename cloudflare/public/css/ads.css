@@ -153,3 +153,16 @@
 .ads-alert p{margin:4px 0 0;line-height:1.6;font-size:.92rem}
 .ads-alert.is-warn{border-color:#fcd34d;background:#fffbeb;color:#78350f}
 .ads-alert.is-info{border-color:#93c5fd;background:#eff6ff;color:#1e3a8a}
+
+/* 쿠팡 보고서 올리기 — 파일 칸은 단추 모양 라벨 안에 숨긴다 */
+.ads-file{position:relative;overflow:hidden;cursor:pointer}
+.ads-file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.ads-file:focus-within{box-shadow:0 0 0 3px var(--brand-ring,rgba(31,108,255,.42))}
+.ads-client-coupang{margin-top:8px}
+
+/* 대시보드 탭 (합계 · 네이버 · 쿠팡) */
+.ads-tabs{display:flex;gap:4px;flex-wrap:wrap;background:var(--surface,#fff);border:1px solid var(--ads-line);border-radius:var(--r-lg,10px);padding:4px}
+.ads-tab{font:inherit;font-weight:700;border:0;background:transparent;color:var(--ink-soft,#4a524c);padding:9px 18px;border-radius:8px;cursor:pointer;min-height:40px}
+.ads-tab.on{background:var(--brand-tint,#edf2ff);color:var(--brand-text,#1f6cff)}
+.ads-pane{display:grid;gap:18px}
+.ads-pane[hidden]{display:none}

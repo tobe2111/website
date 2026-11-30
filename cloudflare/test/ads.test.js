@@ -292,3 +292,74 @@ test("CSV · 옛 엑셀 형식 안내", async () => {
   assert.equal(viaRead[0].rows[0][0], "노출수");
   await assert.rejects(() => X.read(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), "old.xls"), /\.xls/);
 });
+
+// ── 쿠팡 (운영사가 올린 보고서 → 브라우저에서 계산한 결과만 저장)
+vm.runInContext(readFileSync(new URL("../public/js/ads-analyze.js", import.meta.url), "utf8"), ctx);
+const AN = ctx.AdsAnalyze;
+const coupangSheet = () => {
+  const head = ["날짜", "캠페인명", "광고집행 상품명", "키워드", "노출수", "클릭수", "광고비", "직접 전환매출액(14일)", "총 전환매출액(14일)"];
+  const rows = [head];
+  for (let i = 0; i < 40; i++) rows.push([20261101 + (i % 10), `캠페인${i % 2}`, i % 3 ? `상품${i % 3}` : "<img src=x onerror=alert(1)>", `키워드${i % 5}`, 1000, 30 + i, 5000 + i * 100, (i % 4) * 9000, (i % 4) * 15000 + 3000]);
+  rows.push(["합계", "", "", "", 0, 0, 999999, 0, 0]);
+  return [{ name: "s", rows }];
+};
+const S = { margin: 25, organic: 0, minClicks: 30, vat: true, basis: "dSales14", unitMargins: {} };
+
+test("쿠팡 계산: 결과 JSON 모양 · 합계 줄 제외 · 부가세 · 상위 300 · 기간", () => {
+  const parsed = AN.parse(coupangSheet(), "coupang");
+  assert.equal(parsed.rows.length, 40, "합계 줄은 빠진다");
+  const r = JSON.parse(JSON.stringify(AN.coupangReport(parsed, S, "a.xlsx")));
+  const rawCost = parsed.rows.reduce((a, x) => a + x.cost, 0);
+  assert.equal(r.totals.cost, Math.round(rawCost * 1.1));
+  assert.deepEqual(r.period, { since: "2026-11-01", until: "2026-11-10" });
+  assert.equal(r.settings.basis, "dSales14");
+  assert.ok(r.campaigns.length === 2 && r.products.length === 3 && r.keywords.length === 10);
+  assert.ok(r.keywords.every((k) => k.verdict && k.action));
+  assert.equal(r.breakEvenRoas, 4);
+  assert.ok(Array.isArray(r.summary) && r.summary[0].startsWith("■ 기간 광고비"));
+  assert.equal(Object.values(r.byVerdict).reduce((a, v) => a + v.cost, 0) > 0, true);
+  // 직접 전환 열이 없으면 표시 매출 기준으로 떨어진다
+  const sh = coupangSheet(); sh[0].rows = sh[0].rows.map((x) => x.slice(0, 7).concat(x.slice(8)));
+  assert.equal(AN.coupangReport(AN.parse(sh, "coupang"), S, "b.xlsx").settings.basis, "tSales14");
+  assert.throws(() => AN.parse([{ name: "s", rows: [["아무", "열"], [1, 2]] }], "coupang"), /필요한 열/);
+});
+
+test("쿠팡 올리기: 운영사만 · 형식 · 크기를 거르고, 저장하면 목록과 대시보드에 보인다", async () => {
+  const report = JSON.parse(JSON.stringify(AN.coupangReport(AN.parse(coupangSheet(), "coupang"), S, "쿠팡</script>.xlsx")));
+  report.uploadedAt = "1999-01-01T00:00:00Z";
+  const page = await (await f("/account", { headers: { cookie: adminJar } })).text();
+  const denied = await f("/super/ads/client/1002/coupang", { method: "POST", headers: { cookie: adminJar, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(page) || "", report: JSON.stringify(report) }) });
+  assert.equal(denied.status, 403);
+  for (const bad of ["", "{nope", "[1]", JSON.stringify({ fileName: "x" }), JSON.stringify({ totals: {}, keywords: "x" }), JSON.stringify({ totals: {}, pad: "a".repeat(A.COUPANG_MAX_BYTES) })]) {
+    const r = await postForm("/super/ads/client/1002/coupang", superJar, { report: bad });
+    assert.equal(r.status, 303);
+    assert.match(r.headers.get("location"), /err=1/);
+  }
+  assert.equal(await A.getCoupang(env.DB, "1002"), null);
+  const ok = await postForm("/super/ads/client/1002/coupang", superJar, { report: JSON.stringify(report) });
+  assert.doesNotMatch(ok.headers.get("location"), /err=1/);
+  const saved = await A.getCoupang(env.DB, "1002");
+  assert.equal(saved.totals.cost, report.totals.cost);
+  assert.notEqual(saved.uploadedAt, "1999-01-01T00:00:00Z", "올린 시각은 서버 시계로");
+  const c = await A.getClient(env.DB, "1002");
+  assert.equal(c.coupang_cost, report.totals.cost);
+  assert.equal(c.coupang_profit, report.totals.profit);
+  const list = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(list, /쿠팡 지우기/);
+  assert.match(list, /data-ads-coupang-file/);
+  assert.ok(!/<input[^>]*type="file"[^>]*name=/.test(list), "파일 칸에 name 이 있으면 원본 파일이 서버로 간다");
+  // 네이버 리포트가 없어도 쿠팡만으로 대시보드가 열린다 · 글자는 데이터 블록 안에서 이스케이프
+  const h = await (await f(`/ads/r/${c.token}`)).text();
+  assert.doesNotMatch(h, /아직 리포트가 준비되지 않았습니다/);
+  const m = /<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(h);
+  const data = JSON.parse(m[1]);
+  assert.equal(data.coupang.fileName, "쿠팡</script>.xlsx");
+  assert.equal(data.report, null);
+  assert.ok(!h.includes("<img src=x onerror"));
+  // 지우기
+  const del = await postForm("/super/ads/client/1002/coupang/delete", superJar, {});
+  assert.equal(del.status, 303);
+  assert.equal(await A.getCoupang(env.DB, "1002"), null);
+  assert.equal((await A.getClient(env.DB, "1002")).coupang_at, "");
+});

@@ -133,6 +133,8 @@ export const GLOBAL = [
   ["POST", "/super/ads/sync-token", adsPages.superAdsIssueToken, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id", ads.superAdsSave, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/rotate", ads.superAdsRotate, "SUPERADMIN"],
+  ["POST", "/super/ads/client/:id/coupang", ads.superAdsCoupang, "SUPERADMIN"],
+  ["POST", "/super/ads/client/:id/coupang/delete", ads.superAdsCoupangDelete, "SUPERADMIN"],
 ];
 export const TENANT = [
   ["GET", "/", pages.home],

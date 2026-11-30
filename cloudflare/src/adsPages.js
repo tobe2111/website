@@ -176,7 +176,7 @@ export async function adsTool(ctx) {
 </div>`;
   return html(layout({ title: "광고 실마진 분석 (무료)", user: ctx.user, body, csrf: ctx.csrf, product: PRODUCT, head: CSS(),
     description: "쿠팡 · 네이버 광고 보고서 엑셀을 올리면 허수 전환을 걷어내고 실제로 남는 돈을 계산합니다. 파일은 브라우저 밖으로 나가지 않습니다.",
-    scripts: js("/js/ads-xlsx.js", "/js/ads-chart.js", "/js/ads-tool.js") }));
+    scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-chart.js", "/js/ads-tool.js") }));
 }
 
 // ======================= 고객사 대시보드 (/ads/r/:token) =======================
@@ -195,9 +195,9 @@ export async function adsDashboard(ctx) {
       <p class="ads-muted">링크가 바뀌었을 수 있습니다. 담당자에게 새 링크를 요청해 주세요.</p></div></section></div>`;
     return html(layout({ title: "페이지를 찾을 수 없습니다", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD }), 404, PRIVATE_HEADERS);
   }
-  const report = await A.getReport(ctx.db, c.customer_id);
+  const [report, coupang] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id)]);
   const title = `${c.name} 광고 리포트`;
-  if (!report) {
+  if (!report && !coupang) {
     const body = `<div class="ads"><section class="section"><div class="container narrow">
       <section class="ads-panel"><p class="ads-eyebrow">유어팀 광고 리포트</p>
         <h1 class="ads-h2">${esc(c.name)} 님</h1>
@@ -205,7 +205,7 @@ export async function adsDashboard(ctx) {
     return html(layout({ title, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD }), 200, PRIVATE_HEADERS);
   }
   const body = `<div class="ads ads-app"><div class="container">
-    <script type="application/json" id="adsData">${safeJson({ name: c.name, report })}</script>
+    <script type="application/json" id="adsData">${safeJson({ name: c.name, report, coupang })}</script>
     <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>
     <noscript><p class="flash flash-err">이 화면은 브라우저의 자바스크립트로 그립니다. 자바스크립트를 켜 주세요.</p></noscript>
   </div></div>`;
@@ -280,6 +280,21 @@ export async function superAds(ctx, { issued = "" } = {}) {
           <button class="btn btn-primary btn-xs">저장</button>
         </div>
       </form>
+      <div class="ads-client-link ads-client-coupang">
+        <span class="ads-muted ads-small">쿠팡</span>
+        ${c.coupang_at
+          ? `<span class="ads-small">올린 날 ${esc(stamp(c.coupang_at))} · 광고비 <b>${won(c.coupang_cost)}</b> · 실제 이익 <b class="${c.coupang_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.coupang_profit)}</b></span>`
+          : `<span class="ads-muted ads-small">아직 없음</span>`}
+        <form method="post" action="/super/ads/client/${esc(c.customer_id)}/coupang" class="inline-form" data-ads-coupang
+          data-margin="${esc(c.margin)}" data-organic="${esc(c.organic)}" data-min-clicks="${esc(c.min_clicks)}">
+          <input type="hidden" name="report" value="" />
+          <label class="btn btn-ghost btn-xs ads-file">${c.coupang_at ? "쿠팡 보고서 새로 올리기" : "쿠팡 보고서 올리기"}
+            <input type="file" accept=".xlsx,.xls,.csv" data-ads-coupang-file aria-label="쿠팡 광고 보고서 파일" /></label>
+          <span class="ads-small" data-ads-coupang-msg role="status"></span>
+        </form>
+        ${c.coupang_at ? `<form method="post" action="/super/ads/client/${esc(c.customer_id)}/coupang/delete" class="inline-form" data-confirm="쿠팡 보고서를 지울까요? 고객사 대시보드의 쿠팡 탭이 사라집니다.">
+          <button class="btn btn-ghost btn-xs">쿠팡 지우기</button></form>` : ""}
+      </div>
       <div class="ads-client-link">
         <span class="ads-muted ads-small">대시보드</span>
         <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs">열기 ↗</a>
@@ -297,6 +312,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
       받을 메일 · 마진율을 넣고 <b>발송</b>을 켠 고객만 리포트 · 메일이 나갑니다.</p>
     ${clients.length ? `<div class="ads-clients">${clients.map(row).join("")}</div>`
       : `<p class="empty">아직 고객이 없습니다. 연동 키를 넣고 자동 실행을 <b>test</b> 로 한 번 돌리면 네이버 광고주 목록이 여기에 들어옵니다.</p>`}
+    <p class="panel-hint ads-small">쿠팡은 광고 데이터를 자동으로 가져오는 공개 API 가 없어, 쿠팡 광고센터에서 받은 보고서(.xlsx)를 고객마다 올립니다.
+      계산은 이 브라우저 안에서 끝나고 <b>결과만</b> 저장됩니다(원본 파일은 서버로 가지 않습니다). 그 고객의 마진율 · 자연구매 · 최소 클릭 · 부가세 포함 · 직접 전환 14일 기준으로 계산합니다.</p>
     <p class="panel-hint ads-small">마진율: 판매가에서 원가 · 수수료 · 배송비를 뺀 순이익 비율 · 자연구매: 광고가 없어도 샀을 구매 비율 · 최소 클릭: 이보다 적으면 '판단 보류'</p>
   </section>`;
 
@@ -349,7 +366,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       ${guide}
     </div></div></div></section>`;
   return html(layout({ title: "광고 리포트", console: "super", user, body, csrf, head: CSS(),
-    scripts: js("/js/ads-console.js") }), 200, { "cache-control": "no-store" });
+    scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-console.js") }), 200, { "cache-control": "no-store" });
 }
 
 // 연동 키 발급 — 원문은 이 응답 화면에만 그린다(주소창 · 방문 기록에 남지 않게 되돌려 보내지 않는다).

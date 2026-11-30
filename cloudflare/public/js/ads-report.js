@@ -1,104 +1,192 @@
 // 고객사 광고 리포트 대시보드(/ads/r/:token) — 서버가 실행되지 않는 데이터 블록(#adsData)에 넣어 둔
-// 리포트 JSON 을 읽어 화면을 그린다. 모든 글자는 esc() 를 거친다(리포트 안의 키워드 · 캠페인 이름은 남이 지은 글자다).
+// {name, report(네이버), coupang} 을 읽어 그린다. 모든 글자는 esc() 를 거친다(키워드 · 캠페인 이름은 남이 지은 글자다).
+//
+// 탭: 합계(둘 다 있을 때) · 네이버 · 쿠팡 — 자료가 있는 탭만 보인다.
+// 옛 리포트에는 mode · alerts 가 없다 → 이익 기준 · 경고 없음으로 본다.
 (function () {
   "use strict";
   var app = document.getElementById("adsApp"), src = document.getElementById("adsData");
   if (!app || !src) return;
   var data;
   try { data = JSON.parse(src.textContent || "null") || {}; } catch (e) { app.innerHTML = '<p class="flash flash-err">리포트를 읽지 못했습니다.</p>'; return; }
-  var R = data.report, NAME = data.name || "";
+  var R = data.report && typeof data.report === "object" ? data.report : null;
+  var C = data.coupang && typeof data.coupang === "object" ? data.coupang : null;
+  var NAME = data.name || "";
 
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function n(v) { var x = Number(v); return isFinite(x) ? x : 0; }
   function won(v) { return Math.round(n(v)).toLocaleString("ko-KR") + "원"; }
   function pct(v) { return Math.round(n(v) * 100).toLocaleString("ko-KR") + "%"; }
   function cnt(v) { return Math.round(n(v)).toLocaleString("ko-KR"); }
+  function arr(v) { return Array.isArray(v) ? v : []; }
   var VCLS = { "증액": "v-up", "유지": "v-keep", "감액": "v-down", "중단 검토": "v-stop", "판단 보류": "v-wait" };
   var VCOL = { "증액": "#16a34a", "유지": "#0284c7", "감액": "#d97706", "중단 검토": "#dc2626", "판단 보류": "#94a3b8" };
   var VERDICTS = ["증액", "유지", "감액", "중단 검토", "판단 보류"];
   function badge(v) { return '<span class="ads-v ' + (VCLS[v] || "v-wait") + '">' + esc(v || "판단 보류") + "</span>"; }
   function panel(inner, cls) { return '<section class="ads-panel' + (cls ? " " + cls : "") + '">' + inner + "</section>"; }
   function kpi(t, v, s, tone) { return '<div class="ads-kpi"><span class="ads-kpi-k">' + esc(t) + '</span><b class="ads-kpi-v' + (tone ? " " + tone : "") + '">' + esc(v) + '</b><span class="ads-kpi-s">' + esc(s) + "</span></div>"; }
+  function tone(v) { return n(v) >= 0 ? "ads-up" : "ads-down"; }
+  var after = []; // 화면에 붙인 뒤에 할 일(차트 · 표 이벤트)
 
-  if (!R || typeof R !== "object") { app.innerHTML = panel("<h1 class=\"ads-h2\">" + esc(NAME) + " 님</h1><p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p>"); return; }
+  // 걸러 볼 수 있는 표 — rows: 항목 배열, cols: [[머리글, 칸 그리기]]
+  var tableN = 0;
+  function filterTable(title, groups, cols, extraTop) {
+    var id = "t" + (++tableN), g0 = groups[0];
+    var sel = groups.length > 1 ? '<select data-g aria-label="묶는 기준">' + groups.map(function (g, i) { return '<option value="' + i + '">' + esc(g.label) + "</option>"; }).join("") + "</select>" : "";
+    var html = panel('<div class="ads-row ads-filters"><h2 class="ads-h3">' + esc(title) + "</h2>" + sel +
+      '<select data-v aria-label="판단으로 거르기"><option value="">전체</option>' + VERDICTS.map(function (v) { return "<option>" + esc(v) + "</option>"; }).join("") + "</select>" +
+      '<input data-q type="search" placeholder="검색" aria-label="이름 검색" /></div>' + (extraTop || "") +
+      '<div class="table-scroll"><table class="ads-table"><thead><tr>' + cols.map(function (c, i) { return "<th" + (i === cols.length - 1 ? ' class="ads-l"' : "") + ">" + esc(c[0]) + "</th>"; }).join("") +
+      '</tr></thead><tbody data-b></tbody></table></div><p data-n class="ads-muted ads-small"></p>');
+    after.push(function () {
+      var box = document.getElementById(id) || document.querySelector('[data-tbl="' + id + '"]');
+      var root = box, g = root.querySelector("[data-g]"), v = root.querySelector("[data-v]"), q = root.querySelector("[data-q]");
+      function draw() {
+        var grp = groups[g ? Number(g.value) : 0] || g0, vv = v.value, qq = q.value.trim().toLowerCase();
+        var rows = arr(grp.rows).filter(function (i) { return (!vv || i.verdict === vv) && (!qq || (String(i.name || "") + " " + String(i.campaign || "")).toLowerCase().indexOf(qq) >= 0); });
+        root.querySelector("[data-b]").innerHTML = rows.map(function (i) { return "<tr>" + cols.map(function (c, k) { return "<td" + (k === cols.length - 1 ? ' class="ads-l"' : "") + ">" + c[1](i, grp) + "</td>"; }).join("") + "</tr>"; }).join("") ||
+          '<tr><td colspan="' + cols.length + '" class="ads-empty">해당 항목이 없습니다</td></tr>';
+        root.querySelector("[data-n]").textContent = rows.length.toLocaleString("ko-KR") + "개" + (grp.note ? " " + grp.note : "");
+      }
+      [g, v].forEach(function (el) { if (el) el.addEventListener("change", draw); });
+      q.addEventListener("input", draw);
+      draw();
+    });
+    return html.replace('<section class="ads-panel">', '<section class="ads-panel" id="' + id + '">');
+  }
+  function nameCell(i, grp) { return '<span class="ads-name">' + esc(i.name) + "</span>" + (grp && grp.showCamp === false ? "" : '<span class="ads-sub2">' + esc(i.campaign) + (i.level === "adgroup" ? " · 광고그룹" : "") + "</span>"); }
+  function verdictCell(i) { return badge(i.verdict) + '<span class="ads-act">' + esc(i.action) + "</span>" + (i.note ? '<span class="ads-sub2">' + esc(i.note) + "</span>" : ""); }
+  function chartBox(title, id) { return panel('<h2 class="ads-h3">' + esc(title) + '</h2><div id="' + id + '" class="ads-chart"></div>'); }
+  function donutData(bv) { return VERDICTS.map(function (v) { return { label: v, value: n((bv || {})[v] && bv[v].cost), color: VCOL[v] }; }); }
 
-  var t = R.totals || {}, y = R.yesterday || {}, p = R.period || {}, st = R.settings || {};
-  var days = n(p.days) || 14;
-  // efficiency = 전환 추적이 없는 계정. 이익 · ROAS 가 0 으로 와서 뜻이 없으므로 감추고 클릭 효율로만 보여 준다.
-  // 옛 리포트에는 mode · alerts 가 없다 → 이익 기준 · 경고 없음으로 본다.
-  var EFF = R.mode === "efficiency";
-  var alerts = (Array.isArray(R.alerts) ? R.alerts : []).filter(function (a) { return a && typeof a === "object"; });
+  // ===================== 네이버 =====================
+  var EFF = !!(R && R.mode === "efficiency");
+  function naverPane() {
+    var t = R.totals || {}, y = R.yesterday || {}, p = R.period || {}, st = R.settings || {};
+    var days = n(p.days) || 14;
+    var head = panel('<div class="ads-reporthead"><div><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h2">' + esc(NAME) + " 님 네이버 광고</h1>" +
+      '<p class="ads-muted ads-small">' + esc(p.since || "") + " ~ " + esc(p.until || "") + " (" + esc(days) + "일) · 마진 " + esc(st.margin != null ? st.margin : "-") + "% 기준</p></div>" +
+      '<p class="ads-muted ads-small">업데이트 ' + esc(String(R.generatedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>");
+    var effNote = EFF ? '<div class="ads-alert is-info"><b>이 계정은 전환 추적이 설정돼 있지 않습니다</b><p>그래서 광고로 실제 남은 돈(이익)은 계산할 수 없고, 클릭 효율로만 판단했습니다. ' +
+      "네이버 광고시스템에서 <b>전환 추적(프리미엄 로그 분석)</b>을 설정하면 다음 리포트부터 키워드별 실제 이익까지 계산해 드립니다.</p></div>" : "";
+    var kpis = '<div class="ads-kpis">' +
+      kpi("어제 광고비", won(y.cost), "클릭 " + cnt(y.clk) + "회 · 전환매출 " + won(y.sales)) +
+      kpi(days + "일 광고비", won(t.cost), "클릭 " + cnt(t.clk) + "회 · 클릭당 " + won(n(t.clk) ? n(t.cost) / n(t.clk) : 0)) +
+      (EFF
+        ? kpi("전환 추적", "설정 안 됨", "이익 계산 불가 · 클릭 효율로만 판단", "is-warn") +
+          kpi("아낄 수 있는 돈", "약 " + won(R.saving), "효율 낮은 키워드를 줄였을 때 (같은 기간 기준)", "is-up")
+        : kpi("네이버 표시 ROAS", pct(t.roas), "전환매출 " + won(t.sales) + " · 손익분기 " + pct(R.breakEvenRoas), "is-warn") +
+          kpi("광고로 실제 남은 돈", won(t.profit), "손해 중인 광고비 " + won(R.lossCost), n(t.profit) >= 0 ? "is-up" : "is-down")) + "</div>";
+    var text = R.aiComment || arr(R.summary).join("\n");
+    var comment = panel('<h2 class="ads-h3">' + (R.aiComment ? "AI 코멘트" : "분석 요약") + '</h2><div class="ads-summary">' + esc(text) + "</div>" +
+      (n(R.saving) > 0 ? '<p class="ads-saving">추천대로 조정하면 같은 기간 기준 약 ' + won(R.saving) + "의 광고비를 아낄 수 있습니다.</p>" : ""));
+    var charts = '<div class="ads-two">' + chartBox(EFF ? "일별 광고비" : "일별 광고비 · 전환매출 · 실제 이익", "nv-c1") + chartBox("광고비가 어디로 가나", "nv-c2") + "</div>";
+    var camps = arr(R.campaigns);
+    var campTable = camps.length ? panel('<h2 class="ads-h3">캠페인별</h2><div class="table-scroll"><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>' + (EFF ? "" : "<th>실제 ROAS</th><th>실제 이익</th>") + '<th class="ads-l">판단</th></tr></thead><tbody>' +
+      camps.map(function (c) {
+        return '<tr><td class="ads-name">' + esc(c.name) + "</td><td>" + won(c.cost) + "</td><td>" + cnt(c.clk) + "</td>" +
+          (EFF ? "" : "<td>" + pct(c.realRoas) + '</td><td class="' + tone(c.profit) + '"><b>' + won(c.profit) + "</b></td>") + '<td class="ads-l">' + badge(c.verdict) + "</td></tr>";
+      }).join("") + "</tbody></table></div>") : "";
+    var items = arr(R.items), total = n(R.itemCount);
+    var cols = [["이름", nameCell], ["광고비", function (i) { return won(i.cost); }], ["클릭", function (i) { return cnt(i.clk); }]].concat(EFF
+      ? [["클릭당", function (i) { return won(n(i.clk) ? n(i.cost) / n(i.clk) : 0); }]]
+      : [["전환매출", function (i) { return '<span class="ads-muted">' + won(i.sales) + "</span>"; }], ["실제 ROAS", function (i) { return "<b>" + pct(i.realRoas) + "</b>"; }],
+        ["실제 이익", function (i) { return '<b class="' + tone(i.profit) + '">' + won(i.profit) + "</b>"; }]]).concat([["판단 · 할 일", verdictCell]]);
+    var actions = filterTable("키워드 · 광고그룹별 추천 조치", [{ label: "키워드", rows: items, note: total > items.length ? "(전체 " + total.toLocaleString("ko-KR") + "개 중 광고비 상위 " + items.length + "개)" : "" }], cols);
+    var sugs = arr(R.suggestions);
+    var sug = sugs.length ? panel('<h2 class="ads-h3">새로 추가해 볼 만한 키워드</h2><p class="ads-muted ads-small">잘 되는 키워드(' + esc(arr(R.hints).join(", ")) + ")와 연관된 키워드 중 아직 안 쓰는 것 · 월간 검색수 순</p>" +
+      '<div class="ads-sugs">' + sugs.map(function (s) {
+        return '<div class="ads-sug"><b>' + esc(s.keyword) + '</b><span class="ads-muted">월 ' + cnt(s.monthly) + "회" + (s.comp ? " · 경쟁 " + esc(s.comp) : "") + "</span></div>";
+      }).join("") + "</div>") : "";
+    after.push(function () {
+      if (!window.AdsChart) return;
+      var rowsD = arr(R.daily).map(function (d) { return { label: String(d.date || "").slice(5), cost: n(d.cost), sales: n(d.sales), profit: n(d.profit), clk: n(d.clk), conv: n(d.conv) }; });
+      // 효율 모드에서는 이익 선이 늘 0 이라 그리지 않는다
+      window.AdsChart.daily(document.getElementById("nv-c1"), rowsD, EFF
+        ? [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }]
+        : [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }, { key: "sales", label: "전환매출", type: "line", color: "#d97706" },
+          { key: "profit", label: "실제 이익", type: "line", color: "#059669" }],
+        { extra: function (r) { return "클릭 " + cnt(r.clk) + "회" + (r.conv ? " · 전환 " + cnt(r.conv) + "건" : ""); } });
+      window.AdsChart.donut(document.getElementById("nv-c2"), donutData(R.byVerdict));
+    });
+    return head + effNote + kpis + comment + charts + campTable + actions + sug +
+      '<p class="ads-muted ads-small ads-center">광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.' + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
+  }
+
+  // ===================== 쿠팡 =====================
+  function coupangPane() {
+    var t = C.totals || {}, p = C.period || {}, st = C.settings || {};
+    var head = panel('<div class="ads-reporthead"><div><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h2">' + esc(NAME) + " 님 쿠팡 광고</h1>" +
+      '<p class="ads-muted ads-small">' + (p.since ? esc(p.since) + " ~ " + esc(p.until) + " · " : "") + "마진 " + esc(st.margin != null ? st.margin : "-") + "% · " +
+      (st.basis === "dSales1" ? "직접 전환 1일" : st.basis === "tSales14" ? "쿠팡 표시 그대로" : "직접 전환 14일") + " 기준" + (st.vat ? " · 광고비 부가세 포함" : "") + "</p></div>" +
+      '<p class="ads-muted ads-small">올린 날 ' + esc(String(C.uploadedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>" +
+      '<p class="ads-muted ads-small">쿠팡은 광고 데이터를 자동으로 가져올 수 없어, 쿠팡 광고센터에서 받은 보고서' + (C.fileName ? "(" + esc(C.fileName) + ")" : "") + " 기준입니다. 매일 바뀌지 않습니다.</p>");
+    var kpis = '<div class="ads-kpis">' +
+      kpi("광고비", won(t.cost), "클릭 " + cnt(t.clk) + "회 · 클릭당 " + won(n(t.clk) ? n(t.cost) / n(t.clk) : 0)) +
+      kpi("쿠팡 표시 ROAS", pct(t.roas), "표시 매출 " + won(t.reported), "is-warn") +
+      kpi("실제 ROAS", pct(t.realRoas), "허수 비율 " + pct(t.fakeRatio) + " · 손익분기 " + pct(C.breakEvenRoas), n(t.profit) >= 0 ? "is-up" : "is-down") +
+      kpi("광고로 실제 남은 돈", won(t.profit), "손해 중인 광고비 " + won(C.lossCost), n(t.profit) >= 0 ? "is-up" : "is-down") + "</div>";
+    var sum = panel('<h2 class="ads-h3">분석 요약</h2><div class="ads-summary">' + esc(arr(C.summary).join("\n")) + "</div>" +
+      (n(C.saving) > 0 ? '<p class="ads-saving">추천대로 조정하면 같은 기간 기준 약 ' + won(C.saving) + "의 광고비를 아낄 수 있습니다.</p>" : ""));
+    var charts = '<div class="ads-two">' + chartBox("일별 광고비 · 실제 이익", "cp-c1") + chartBox("광고비가 어디로 가나", "cp-c2") + "</div>";
+    var groups = [["keywords", "키워드별"], ["products", "상품별"], ["campaigns", "캠페인별"]]
+      .filter(function (g) { return arr(C[g[0]]).length; })
+      .map(function (g) { return { label: g[1], rows: C[g[0]], showCamp: g[0] !== "campaigns" }; });
+    var cols = [["이름", nameCell], ["광고비", function (i) { return won(i.cost); }], ["클릭", function (i) { return cnt(i.clk); }],
+      ["표시 ROAS", function (i) { return '<span class="ads-muted">' + pct(n(i.cost) ? n(i.reported) / n(i.cost) : 0) + "</span>"; }],
+      ["실제 ROAS", function (i) { return "<b>" + pct(i.realRoas) + "</b>"; }],
+      ["실제 이익", function (i) { return '<b class="' + tone(i.profit) + '">' + won(i.profit) + "</b>"; }], ["판단 · 할 일", verdictCell]];
+    var table = groups.length ? filterTable("추천 조치", groups, cols) : "";
+    after.push(function () {
+      if (!window.AdsChart) return;
+      window.AdsChart.daily(document.getElementById("cp-c1"), arr(C.daily).map(function (d) { return { label: String(d.date || "").slice(5), cost: n(d.cost), profit: n(d.profit), reported: n(d.reported) }; }),
+        [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }, { key: "reported", label: "쿠팡 표시 매출", type: "line", color: "#d97706" }, { key: "profit", label: "실제 이익", type: "line", color: "#059669" }]);
+      window.AdsChart.donut(document.getElementById("cp-c2"), donutData(C.byVerdict));
+    });
+    return head + kpis + sum + charts + table + '<p class="ads-muted ads-small ads-center">실제 이익 = 인정 매출 × 마진율 − 광고비 · 허수 = 쿠팡이 보여 주는 매출 중 광고 효과로 인정하지 않은 몫</p>';
+  }
+
+  // ===================== 합계 =====================
+  function sumPane() {
+    var nt = R.totals || {}, ct = C.totals || {}, np = R.period || {}, cp = C.period || {};
+    var cost = n(nt.cost) + n(ct.cost);
+    var profitKpi = EFF
+      ? kpi("실제 남은 돈", "쿠팡만 " + won(ct.profit), "네이버는 전환 추적이 없어 이익을 알 수 없습니다", n(ct.profit) >= 0 ? "is-up" : "is-down")
+      : kpi("광고로 실제 남은 돈", won(n(nt.profit) + n(ct.profit)), "네이버 " + won(nt.profit) + " · 쿠팡 " + won(ct.profit), n(nt.profit) + n(ct.profit) >= 0 ? "is-up" : "is-down");
+    var kpis = '<div class="ads-kpis">' + kpi("광고비 합계", won(cost), "네이버 " + won(nt.cost) + " · 쿠팡 " + won(ct.cost)) + profitKpi +
+      kpi("손해 중인 광고비", won((EFF ? 0 : n(R.lossCost)) + n(C.lossCost)), EFF ? "쿠팡만" : "네이버 + 쿠팡", "is-warn") +
+      kpi("아낄 수 있는 광고비", "약 " + won(n(R.saving) + n(C.saving)), "추천대로 조정했을 때", "is-up") + "</div>";
+    var row = function (label, per, t, profit) { return "<tr><td>" + esc(label) + '</td><td class="ads-muted">' + esc(per) + "</td><td>" + won(t.cost) + "</td><td>" + profit + "</td></tr>"; };
+    var table = panel('<h2 class="ads-h3">매체별</h2><div class="table-scroll"><table class="ads-table"><thead><tr><th>매체</th><th>기간</th><th>광고비</th><th class="ads-l">실제 이익</th></tr></thead><tbody>' +
+      row("네이버 검색광고", (np.since || "") + " ~ " + (np.until || ""), nt, EFF ? '<span class="ads-muted">전환 추적 없음</span>' : '<b class="' + tone(nt.profit) + '">' + won(nt.profit) + "</b>") +
+      row("쿠팡 광고", cp.since ? cp.since + " ~ " + cp.until : "올린 보고서 기간", ct, '<b class="' + tone(ct.profit) + '">' + won(ct.profit) + "</b>") +
+      '</tbody></table></div><p class="ads-muted ads-small">두 매체의 기간이 다를 수 있습니다. 네이버는 매일 아침 최근 ' + esc(n(np.days) || 14) + "일, 쿠팡은 올린 보고서의 기간입니다.</p>");
+    var head = panel('<p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h2">' + esc(NAME) + " 님 광고 합계</h1>");
+    return head + kpis + table;
+  }
+
+  // ===================== 조립 =====================
+  var alerts = R ? arr(R.alerts).filter(function (a) { return a && typeof a === "object"; }) : [];
   var alertBox = alerts.length ? '<div class="ads-alerts">' + alerts.map(function (a) {
     return '<div class="ads-alert ' + (a.level === "높음" ? "is-high" : "is-warn") + '" role="alert"><b>⚠️ ' + esc(a.title) + "</b>" + (a.detail ? "<p>" + esc(a.detail) + "</p>" : "") + "</div>";
   }).join("") + "</div>" : "";
-  var effNote = EFF ? '<div class="ads-alert is-info"><b>이 계정은 전환 추적이 설정돼 있지 않습니다</b><p>그래서 광고로 실제 남은 돈(이익)은 계산할 수 없고, 클릭 효율로만 판단했습니다. ' +
-    "네이버 광고시스템에서 <b>전환 추적(프리미엄 로그 분석)</b>을 설정하면 다음 리포트부터 키워드별 실제 이익까지 계산해 드립니다.</p></div>" : "";
-  var head = '<div class="ads-reporthead"><div><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h2">' + esc(NAME) + " 님 네이버 광고</h1>" +
-    '<p class="ads-muted ads-small">' + esc(p.since || "") + " ~ " + esc(p.until || "") + " (" + esc(days) + "일) · 마진 " + esc(st.margin != null ? st.margin : "-") + "% 기준</p></div>" +
-    '<p class="ads-muted ads-small">업데이트 ' + esc(String(R.generatedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>";
-  var kpis = '<div class="ads-kpis">' +
-    kpi("어제 광고비", won(y.cost), "클릭 " + cnt(y.clk) + "회 · 전환매출 " + won(y.sales)) +
-    kpi(days + "일 광고비", won(t.cost), "클릭 " + cnt(t.clk) + "회 · 클릭당 " + won(n(t.clk) ? n(t.cost) / n(t.clk) : 0)) +
-    (EFF
-      ? kpi("전환 추적", "설정 안 됨", "이익 계산 불가 · 클릭 효율로만 판단", "is-warn") +
-        kpi("아낄 수 있는 돈", "약 " + won(R.saving), "효율 낮은 키워드를 줄였을 때 (같은 기간 기준)", "is-up")
-      : kpi("네이버 표시 ROAS", pct(t.roas), "전환매출 " + won(t.sales) + " · 손익분기 " + pct(R.breakEvenRoas), "is-warn") +
-        kpi("광고로 실제 남은 돈", won(t.profit), "손해 중인 광고비 " + won(R.lossCost), n(t.profit) >= 0 ? "is-up" : "is-down")) + "</div>";
-  var text = R.aiComment || (Array.isArray(R.summary) ? R.summary.join("\n") : "");
-  var comment = panel('<h2 class="ads-h3">' + (R.aiComment ? "AI 코멘트" : "분석 요약") + '</h2><div class="ads-summary">' + esc(text) + "</div>" +
-    (n(R.saving) > 0 ? '<p class="ads-saving">추천대로 조정하면 같은 기간 기준 약 ' + won(R.saving) + "의 광고비를 아낄 수 있습니다.</p>" : ""));
-  var charts = '<div class="ads-two">' + panel('<h2 class="ads-h3">' + (EFF ? "일별 광고비 · 클릭" : "일별 광고비 · 전환매출 · 실제 이익") + '</h2><div id="c1" class="ads-chart"></div>') +
-    panel('<h2 class="ads-h3">광고비가 어디로 가나</h2><div id="c2" class="ads-chart"></div>') + "</div>";
-  var camps = Array.isArray(R.campaigns) ? R.campaigns : [];
-  var campTable = camps.length ? panel('<h2 class="ads-h3">캠페인별</h2><div class="table-scroll"><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>' + (EFF ? "" : "<th>실제 ROAS</th><th>실제 이익</th>") + '<th class="ads-l">판단</th></tr></thead><tbody>' +
-    camps.map(function (c) {
-      return "<tr><td class=\"ads-name\">" + esc(c.name) + "</td><td>" + won(c.cost) + "</td><td>" + cnt(c.clk) + "</td>" +
-        (EFF ? "" : "<td>" + pct(c.realRoas) + '</td><td class="' + (n(c.profit) >= 0 ? "ads-up" : "ads-down") + '"><b>' + won(c.profit) + "</b></td>") +
-        '<td class="ads-l">' + badge(c.verdict) + "</td></tr>";
-    }).join("") + "</tbody></table></div>") : "";
-  var actions = panel('<div class="ads-row ads-filters"><h2 class="ads-h3">키워드 · 광고그룹별 추천 조치</h2>' +
-    '<select id="vf" aria-label="판단으로 거르기"><option value="">전체</option>' + VERDICTS.map(function (v) { return "<option>" + esc(v) + "</option>"; }).join("") + "</select>" +
-    '<input id="q" type="search" placeholder="검색" aria-label="이름 검색" /></div>' +
-    '<div class="table-scroll"><table class="ads-table"><thead><tr><th>이름</th><th>광고비</th><th>클릭</th>' + (EFF ? "<th>클릭당</th>" : "<th>전환매출</th><th>실제 ROAS</th><th>실제 이익</th>") + '<th class="ads-l">판단 · 할 일</th></tr></thead><tbody id="tb"></tbody></table></div><p id="tn" class="ads-muted ads-small"></p>');
-  var sugs = Array.isArray(R.suggestions) ? R.suggestions : [];
-  var sug = sugs.length ? panel('<h2 class="ads-h3">새로 추가해 볼 만한 키워드</h2><p class="ads-muted ads-small">잘 되는 키워드(' + esc((R.hints || []).join(", ")) + ")와 연관된 키워드 중 아직 안 쓰는 것 · 월간 검색수 순</p>" +
-    '<div class="ads-sugs">' + sugs.map(function (s) {
-      return '<div class="ads-sug"><b>' + esc(s.keyword) + '</b><span class="ads-muted">월 ' + cnt(s.monthly) + "회" + (s.comp ? " · 경쟁 " + esc(s.comp) : "") + "</span></div>";
-    }).join("") + "</div>") : "";
-  app.innerHTML = alertBox + panel(head) + effNote + kpis + comment + charts + campTable + actions + sug +
-    '<p class="ads-muted ads-small ads-center">광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.' + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
-
-  var items = Array.isArray(R.items) ? R.items : [];
-  function renderTable() {
-    var v = document.getElementById("vf").value, q = document.getElementById("q").value.trim().toLowerCase();
-    var rows = items.filter(function (i) { return (!v || i.verdict === v) && (!q || (String(i.name || "") + " " + String(i.campaign || "")).toLowerCase().indexOf(q) >= 0); });
-    document.getElementById("tb").innerHTML = rows.map(function (i) {
-      return '<tr><td class="ads-name">' + esc(i.name) + '<span class="ads-sub2">' + esc(i.campaign) + (i.level === "adgroup" ? " · 광고그룹" : "") + "</span></td>" +
-        "<td>" + won(i.cost) + "</td><td>" + cnt(i.clk) + "</td>" +
-        (EFF ? "<td>" + won(n(i.clk) ? n(i.cost) / n(i.clk) : 0) + "</td>"
-          : "<td class=\"ads-muted\">" + won(i.sales) + "</td><td><b>" + pct(i.realRoas) + "</b></td>" +
-            '<td class="' + (n(i.profit) >= 0 ? "ads-up" : "ads-down") + '"><b>' + won(i.profit) + "</b></td>") +
-        '<td class="ads-l">' + badge(i.verdict) + '<span class="ads-act">' + esc(i.action) + "</span>" + (i.note ? '<span class="ads-sub2">' + esc(i.note) + "</span>" : "") + "</td></tr>";
-    }).join("") || '<tr><td colspan="' + (EFF ? 5 : 7) + '" class="ads-empty">해당 항목이 없습니다</td></tr>';
-    var total = n(R.itemCount);
-    document.getElementById("tn").textContent = rows.length.toLocaleString("ko-KR") + "개" + (total > items.length ? " (전체 " + total.toLocaleString("ko-KR") + "개 중 광고비 상위 " + items.length + "개)" : "");
-  }
-  document.getElementById("vf").addEventListener("change", renderTable);
-  document.getElementById("q").addEventListener("input", renderTable);
-  renderTable();
-
-  if (window.AdsChart) {
-    var D = Array.isArray(R.daily) ? R.daily : [];
-    var rowsD = D.map(function (d) { return { label: String(d.date || "").slice(5), cost: n(d.cost), sales: n(d.sales), profit: n(d.profit), clk: n(d.clk), conv: n(d.conv) }; });
-    // 효율 모드에서는 이익 선이 늘 0 이라 그리지 않는다. 클릭은 원 단위가 아니어서 광고비와 한 축에 섞지 않는다.
-    window.AdsChart.daily(document.getElementById("c1"), rowsD, EFF
-      ? [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }]
-      : [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" },
-        { key: "sales", label: "전환매출", type: "line", color: "#d97706" },
-        { key: "profit", label: "실제 이익", type: "line", color: "#059669" }], {
-        extra: function (r) { return "클릭 " + cnt(r.clk) + "회" + (r.conv ? " · 전환 " + cnt(r.conv) + "건" : ""); },
-      });
-    var bv = R.byVerdict || {};
-    window.AdsChart.donut(document.getElementById("c2"), VERDICTS.map(function (v) { return { label: v, value: n((bv[v] || {}).cost), color: VCOL[v] }; }));
-  }
+  var panes = [];
+  if (R && C) panes.push(["sum", "합계", sumPane]);
+  if (R) panes.push(["naver", "네이버", naverPane]);
+  if (C) panes.push(["coupang", "쿠팡", coupangPane]);
+  if (!panes.length) { app.innerHTML = panel('<h1 class="ads-h2">' + esc(NAME) + " 님</h1><p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p>"); return; }
+  var tabs = panes.length > 1 ? '<div class="ads-tabs" role="tablist">' + panes.map(function (p, i) {
+    return '<button type="button" role="tab" class="ads-tab' + (i === 0 ? " on" : "") + '" data-pane="' + p[0] + '" aria-selected="' + (i === 0) + '">' + esc(p[1]) + "</button>";
+  }).join("") + "</div>" : "";
+  app.innerHTML = alertBox + tabs + panes.map(function (p, i) {
+    return '<div class="ads-pane" role="tabpanel" id="pane-' + p[0] + '"' + (i === 0 ? "" : " hidden") + ">" + p[2]() + "</div>";
+  }).join("");
+  after.forEach(function (fn) { try { fn(); } catch (e) { /* 한 칸이 실패해도 나머지는 보인다 */ } });
+  app.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".ads-tab");
+    if (!b) return;
+    var want = b.getAttribute("data-pane");
+    app.querySelectorAll(".ads-tab").forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
+    app.querySelectorAll(".ads-pane").forEach(function (p) { p.hidden = p.id !== "pane-" + want; });
+  });
 })();

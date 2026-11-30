@@ -220,3 +220,58 @@ export async function superAdsRotate(ctx) {
   await audit(ctx, "광고리포트링크교체", `고객번호 ${c.customer_id}`);
   return back(`${HERE}#c-${c.customer_id}`, "새 링크를 만들었습니다. 예전 링크로는 이제 볼 수 없습니다.");
 }
+
+// ---------- 쿠팡 (운영사가 보고서 엑셀을 올린다) ----------
+// 쿠팡은 광고 데이터를 자동으로 가져오는 공개 API 가 없다. 운영사 콘솔에서 엑셀을 고르면
+// 운영사 브라우저가 계산(public/js/ads-analyze.js)을 끝내고 결과 JSON 만 보낸다 — 원본 파일은 서버로 오지 않는다.
+export const COUPANG_MAX_BYTES = 1_000_000;
+export async function getCoupang(db, id) {
+  const r = await D.first(db, "SELECT json FROM ads_coupang_reports WHERE customer_id=?", String(id));
+  if (!r) return null;
+  try { return JSON.parse(r.json); } catch { return null; }
+}
+// 브라우저가 보낸 결과를 검사한다. 모양이 맞지 않으면 저장하지 않는다(화면이 깨진 채로 고객에게 가지 않게).
+export function checkCoupang(text) {
+  const s = String(text || "");
+  if (!s) return { error: "보낼 결과가 없습니다. 파일을 다시 골라 주세요." };
+  if (new TextEncoder().encode(s).length > COUPANG_MAX_BYTES) return { error: "결과가 너무 큽니다(1MB 초과)." };
+  let v;
+  try { v = JSON.parse(s); } catch { return { error: "결과 형식이 아닙니다." }; }
+  if (!v || typeof v !== "object" || Array.isArray(v) || !v.totals || typeof v.totals !== "object") return { error: "쿠팡 분석 결과가 아닙니다." };
+  for (const k of ["campaigns", "products", "keywords", "daily", "summary"]) {
+    if (v[k] != null && !Array.isArray(v[k])) return { error: "쿠팡 분석 결과가 아닙니다." };
+  }
+  v.uploadedAt = new Date().toISOString(); // 올린 시각은 서버 시계로
+  return { value: v };
+}
+export async function saveCoupang(db, id, v) {
+  const text = JSON.stringify(v);
+  await D.run(db, `INSERT INTO ads_coupang_reports (customer_id, json, updated_at) VALUES (?,?,datetime('now'))
+    ON CONFLICT(customer_id) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at`, String(id), text);
+  const t = v.totals || {};
+  await D.run(db, "UPDATE ads_clients SET coupang_at=?, coupang_cost=?, coupang_profit=? WHERE customer_id=?",
+    v.uploadedAt, numOr0(t.cost), numOr0(t.profit), String(id));
+}
+export async function deleteCoupang(db, id) {
+  await D.run(db, "DELETE FROM ads_coupang_reports WHERE customer_id=?", String(id));
+  await D.run(db, "UPDATE ads_clients SET coupang_at='', coupang_cost=0, coupang_profit=0 WHERE customer_id=?", String(id));
+}
+
+export async function superAdsCoupang(ctx) {
+  const { db, form, params } = ctx;
+  const c = await getClient(db, params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  const r = checkCoupang(form.get("report"));
+  if (r.error) return back(`${HERE}#c-${c.customer_id}`, r.error, true);
+  await saveCoupang(db, c.customer_id, r.value);
+  await audit(ctx, "광고리포트쿠팡올림", `고객번호 ${c.customer_id}`);
+  return back(`${HERE}#c-${c.customer_id}`, "쿠팡 보고서를 반영했습니다. 고객사 대시보드의 '쿠팡' 탭에 바로 보입니다.");
+}
+export async function superAdsCoupangDelete(ctx) {
+  const { db, params } = ctx;
+  const c = await getClient(db, params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  await deleteCoupang(db, c.customer_id);
+  await audit(ctx, "광고리포트쿠팡삭제", `고객번호 ${c.customer_id}`);
+  return back(`${HERE}#c-${c.customer_id}`, "쿠팡 보고서를 지웠습니다.");
+}

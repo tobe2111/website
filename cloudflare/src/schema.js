@@ -1016,9 +1016,19 @@ CREATE TABLE IF NOT EXISTS ads_clients (
   last_cost   REAL NOT NULL DEFAULT 0,
   last_profit REAL NOT NULL DEFAULT 0,
   last_sales  REAL NOT NULL DEFAULT 0,
-  last_alerts INTEGER NOT NULL DEFAULT 0
+  last_alerts INTEGER NOT NULL DEFAULT 0,
+  coupang_at     TEXT NOT NULL DEFAULT '',
+  coupang_cost   REAL NOT NULL DEFAULT 0,
+  coupang_profit REAL NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS ads_reports (
+  customer_id TEXT PRIMARY KEY,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- 쿠팡은 광고 자동 수집 API 가 없어 운영사가 보고서 엑셀을 올린다. 계산은 운영사 브라우저에서 끝내고
+-- 결과(JSON)만 여기에 둔다 - 원본 파일은 서버로 오지 않는다. 고객당 최신 한 벌.
+CREATE TABLE IF NOT EXISTS ads_coupang_reports (
   customer_id TEXT PRIMARY KEY,
   json        TEXT NOT NULL,
   updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
@@ -1738,11 +1748,25 @@ async function migrateColumns(db) {
   last_cost   REAL NOT NULL DEFAULT 0,
   last_profit REAL NOT NULL DEFAULT 0,
   last_sales  REAL NOT NULL DEFAULT 0,
-  last_alerts INTEGER NOT NULL DEFAULT 0)`).run();
+  last_alerts INTEGER NOT NULL DEFAULT 0,
+  coupang_at     TEXT NOT NULL DEFAULT '',
+  coupang_cost   REAL NOT NULL DEFAULT 0,
+  coupang_profit REAL NOT NULL DEFAULT 0)`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_reports (
   customer_id TEXT PRIMARY KEY,
   json        TEXT NOT NULL,
   updated_at  TEXT NOT NULL DEFAULT (datetime('now')))`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_coupang_reports (
+  customer_id TEXT PRIMARY KEY,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now')))`).run();
+  // 광고 리포트 표가 먼저 만들어진 DB 에 나중에 더한 칸들 (없을 때만 더한다)
+  {
+    const have = new Set(((await db.prepare("PRAGMA table_info(ads_clients)").all()).results || []).map((c) => c.name));
+    const add = [["last_alerts", "INTEGER NOT NULL DEFAULT 0"], ["coupang_at", "TEXT NOT NULL DEFAULT ''"],
+      ["coupang_cost", "REAL NOT NULL DEFAULT 0"], ["coupang_profit", "REAL NOT NULL DEFAULT 0"]];
+    for (const [col, def] of add) if (!have.has(col)) await db.prepare(`ALTER TABLE ads_clients ADD COLUMN ${col} ${def}`).run();
+  }
 
   await romanizeSlugs(db);
 
