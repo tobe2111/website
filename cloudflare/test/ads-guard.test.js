@@ -203,13 +203,20 @@ test("자동 운영: 손해 키워드는 월요일에 끔 · 대조군·광고�
     { id: "grp-bad", name: "그룹", verdict: "중단 검토", cost: 20000, clk: 40, profit: -20000 },
     { id: "nkw-ok", name: "좋음", verdict: "유지", cost: 100000, clk: 300, profit: 50000 }] };
   assert.deepEqual(A.stopPlan(rep).plan.map((p) => p.itemId), ["nkw-bad"]);
+  // 쇼핑검색 손해 상품도 함께 (손해 순서대로)
+  const shop = { ...rep, shoppingProducts: [{ id: "nad-p1", name: "손해 상품", verdict: "중단 검토", cost: 30000, clk: 60, profit: -30000 },
+                                             { id: "nad-p2", name: "잘 팔림", verdict: "증액", cost: 30000, clk: 60, profit: 40000 }] };
+  assert.deepEqual(A.stopPlan(shop).plan.map((p) => p.itemId), ["nad-p1", "nkw-bad"]);
   assert.match(A.stopPlan({ ...rep, mode: "efficiency" }).reason, /전환 추적/);
   const heavy = { ...rep, items: rep.items.filter((i) => i.id !== "nkw-ok") };       // 손해가 광고비 대부분
   assert.equal(A.stopPlan(heavy).plan.length, 0);
-  await A.saveReport(env.DB, "5010", rep, JSON.stringify(rep));
+  store["nad-p1"] = { nccAdId: "nad-p1", nccAdgroupId: "grp-s", userLock: false };
+  await A.saveReport(env.DB, "5010", shop, JSON.stringify(shop));
   const r = await A.autopilotRun(envKeys, env.DB, c, "bids", o, "2026-11-30");
-  assert.ok(r.done.some((d) => d.op === "off" && /손해/.test(d.name)), JSON.stringify(r));
+  assert.ok(r.done.some((d) => d.op === "off" && /손해 키워드/.test(d.name)), JSON.stringify(r));
+  assert.ok(r.done.some((d) => d.op === "off" && /손해 상품/.test(d.name)), JSON.stringify(r));
   assert.ok(store["nkw-bad"].userLock);
+  assert.ok(store["nad-p1"].userLock);
   assert.ok(!store["nkw-ctl"].userLock && !store["grp-bad"].userLock);
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
