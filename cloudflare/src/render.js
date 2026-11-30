@@ -77,7 +77,7 @@ export function brandLogo(assoc, { wide = false, cls = "", w = 0, h = 0, lazy = 
   return "";
 }
 
-export function layout({ title, assoc, base = "", user = null, body, activeNav = "", description = "", scripts = "", csrf = "", ogImage = "", preloadImage = "", jsonLd = null, product = null, console: consoleKind = "", noIndex = false, authScreen = false }) {
+export function layout({ title, assoc, base = "", user = null, body, activeNav = "", description = "", scripts = "", csrf = "", ogImage = "", preloadImage = "", jsonLd = null, product = null, console: consoleKind = "", noIndex = false, authScreen = false, head = "" }) {
   // 업무 화면(콘솔)에는 손님용 메뉴를 걸지 않는다.
   //
   // 예전에는 관리자 화면 맨 위에 공개 홈 메뉴(소개·가입 점포·점포 지도·게시판·투표)가,
@@ -156,6 +156,7 @@ ${noIndex ? '<meta name="robots" content="noindex, nofollow" />' : ""}
 <link rel="stylesheet" href="${assetUrl("/css/app.css")}" />
 ${preloadImage ? `<link rel="preload" as="image" fetchpriority="high" href="${esc(preloadImage)}" />` : ""}
 <style>:root{--brand:${brandColor};--on-brand:${onBrand};--brand-text:${brandText}}</style>
+${head /* 화면 전용 스타일시트 등 — 부르는 쪽이 만든 고정 문자열만 넘긴다 */}
 ${assoc && assoc.naver_verification ? `<meta name="naver-site-verification" content="${esc(assoc.naver_verification)}" />` : ""}
 ${assoc && assoc.google_verification ? `<meta name="google-site-verification" content="${esc(assoc.google_verification)}" />` : ""}
 ${gaId ? `<link rel="preconnect" href="https://www.googletagmanager.com" crossorigin />

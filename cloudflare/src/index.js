@@ -13,6 +13,8 @@ import { withStoredKeys } from "./keys.js";
 import { runCron } from "./scheduled.js";
 import * as service from "./homepageSite.js";
 import { resolveSessionSecret } from "./secrets.js";
+import * as ads from "./ads.js";
+import * as adsPages from "./adsPages.js";
 
 // 나가는 스타일시트에서 주석만 뗀다(아이솔레이트마다 한 번).
 //
@@ -122,6 +124,15 @@ export const GLOBAL = [
   ["POST", "/super/platform-mode", api.superSetPlatformMode, "SUPERADMIN"],
   ["POST", "/super/platform-info", api.superSetPlatformInfo, "SUPERADMIN"],
   ["POST", "/super/keys", api.superSetKeys, "SUPERADMIN"],
+  // 네이버 광고 리포트 (ads.js · adsPages.js) — 서비스 소개 · 무료 분석 도구 · 고객사 전용 대시보드(링크가 곧 열쇠)
+  // 자동 실행이 부르는 연동 API(/ads/api/*)는 이 표가 아니라 아래 handle() 에서 폼 · CSRF 처리보다 먼저 갈라진다.
+  ["GET", "/ads", adsPages.adsLanding],
+  ["GET", "/ads/tool", adsPages.adsTool],
+  ["GET", "/ads/r/:token", adsPages.adsDashboard],
+  ["GET", "/super/ads", adsPages.superAds, "SUPERADMIN"],
+  ["POST", "/super/ads/sync-token", adsPages.superAdsIssueToken, "SUPERADMIN"],
+  ["POST", "/super/ads/client/:id", ads.superAdsSave, "SUPERADMIN"],
+  ["POST", "/super/ads/client/:id/rotate", ads.superAdsRotate, "SUPERADMIN"],
 ];
 export const TENANT = [
   ["GET", "/", pages.home],
@@ -607,6 +618,12 @@ async function handle(request, env) {
     const res = await apiv1.handle({ env, db, url, request, ip });
     return finalize(res, setCookies, env, timing);
   }
+  // 네이버 광고 리포트 자동 실행(GitHub Actions)의 연동 API — /api/v1 과 같은 이유로 폼 · CSRF 보다 먼저.
+  // 인증은 운영사 콘솔에서 발급한 연동 키(Bearer)로만 한다 (ads.js).
+  if (pathname === "/ads/api" || pathname.startsWith("/ads/api/")) {
+    const res = await ads.handleApi({ env, db, url, request });
+    return finalize(res, setCookies, env, timing);
+  }
 
   // 폼 파싱(POST)
   let form = null;
@@ -730,8 +747,12 @@ async function finalize(res, setCookies, env, timing, canonical = "", assoc = nu
   // 결제 화면이 남긴 표시는 정책에만 쓰고 바깥으로 내보내지 않는다
   const toss = headers.get("x-allow-toss") === "1";
   headers.delete("x-allow-toss");
+  // 링크가 곧 열쇠인 화면(광고 리포트 대시보드)은 주소가 다른 사이트로 따라가지 않게 no-referrer 를 스스로 단다.
+  // 공통 정책이 그것을 더 느슨한 값으로 덮지 않게 — 더 엄격한 값일 때만 지킨다.
+  const noRef = (headers.get("referrer-policy") || "").toLowerCase() === "no-referrer";
   const sec = securityHeaders(env, { ga: !!(assoc && assoc.ga_measurement_id), toss });
   for (const [k, v] of Object.entries(sec)) headers.set(k, v);
+  if (noRef) headers.set("Referrer-Policy", "no-referrer");
   const isHtml = (headers.get("content-type") || "").includes("text/html");
   // 호버 시 다음 페이지 선(先)로딩 — 지원 브라우저만 반응, 나머지는 무시
   if (isHtml) headers.set("Speculation-Rules", '"/speculationrules.json"');

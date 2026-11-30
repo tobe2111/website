@@ -1,0 +1,222 @@
+// 네이버 광고 리포트 — 저장 · 자동 실행 연동 API · 운영사 콘솔 동작.
+//
+// 흐름:
+//   매일 아침 GitHub Actions(naverads/run.py)가 네이버 검색광고 API 로 광고주 목록과 성과를 모은다.
+//   ① POST /ads/api/clients/sync   광고주 목록을 넘기면 새 고객을 '발송 꺼짐' 으로 등록하고, 고객별 설정을 돌려준다
+//   ② PUT  /ads/api/reports/:id    고객사마다 분석이 끝난 리포트(JSON)를 덮어쓴다
+//   운영사는 /super/ads 에서 고객마다 마진율 · 받을 메일 · 발송 여부를 정하고,
+//   고객사는 /ads/r/:token 전용 링크로 로그인 없이 자기 리포트를 본다.
+//
+// 광고 설정은 이 시스템 어디에서도 바꾸지 않는다 — 분석하고 추천만 한다.
+//
+// ⚠️ 로그(console.*)에 고객사 이름 · 번호 · 금액을 남기지 않는다. 자동 실행 기록이 공개 저장소에 남는 것과 같은 원칙이다.
+import { sha256Hex, timingSafeEqual, b64uFromBytes } from "./crypto.js";
+import { json, back } from "./http.js";
+import { cap, EMAIL_RE } from "./util.js";
+import * as D from "./db.js";
+
+// 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
+export const SYNC_HASH_KEY = "ads_sync_token_hash";
+export const SYNC_AT_KEY = "ads_sync_token_at";
+export const SYNC_LAST_KEY = "ads_sync_last_at";      // 자동 실행이 마지막으로 다녀간 시각 (콘솔에 보여 줄 신호)
+export const REPORT_MAX_BYTES = 1_900_000;             // D1 한 줄 상한(약 2MB) 아래로. 실제 리포트는 수백 KB
+
+// 새 고객의 기본값 — run.py(analyze.Settings) 의 기본값과 같아야 한다.
+export const DEFAULTS = { margin: 25, organic: 0, minClicks: 30, vat: false, enabled: false };
+
+// 주소에 그대로 들어가는 무작위 열쇠 (base64url 24자 = 144비트)
+export function newToken(nBytes = 18) {
+  return b64uFromBytes(crypto.getRandomValues(new Uint8Array(nBytes)));
+}
+export const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
+
+// ---------- 숫자 칸 정리 ----------
+// 범위를 벗어나면 가장 가까운 끝값으로 붙인다(150% → 100%). 숫자가 아니면 원래 값을 지킨다.
+export function clampNum(v, lo, hi, keep) {
+  const s = String(v ?? "").trim().replace(/,/g, "");
+  if (s === "") return keep;
+  const n = Number(s);
+  if (!Number.isFinite(n)) return keep;
+  return Math.min(hi, Math.max(lo, n));
+}
+// 받을 메일: 쉼표 · 세미콜론 · 줄바꿈으로 여러 개. 형식이 틀린 것은 빼고, 뺀 것을 알려 준다.
+export function cleanEmails(raw) {
+  const parts = String(raw || "").split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+  const ok = [], bad = [];
+  for (const p of parts) (EMAIL_RE.test(p) && p.length <= 120 ? ok : bad).push(p);
+  return { value: cap([...new Set(ok)].join(", "), 300), bad };
+}
+// 운영사가 화면에서 보낸 설정을 검사해 저장할 값으로 바꾼다. prev = 지금 저장된 값(고객 행).
+export function normalizeSettings(input, prev) {
+  const get = (k) => (input && typeof input.get === "function" ? input.get(k) : input ? input[k] : undefined);
+  const em = cleanEmails(get("email"));
+  return {
+    name: cap(String(get("name") ?? "").trim(), 100) || prev.naver_name || prev.name || prev.customer_id,
+    email: em.value,
+    badEmails: em.bad,
+    margin: Math.round(clampNum(get("margin"), 1, 100, prev.margin) * 10) / 10,
+    organic: Math.round(clampNum(get("organic"), 0, 90, prev.organic) * 10) / 10,
+    minClicks: Math.round(clampNum(get("min_clicks") ?? get("minClicks"), 1, 100000, prev.min_clicks)),
+    vat: ["1", "on", "true", true].includes(get("vat")),
+    enabled: ["1", "on", "true", true].includes(get("enabled")),
+    memo: cap(String(get("memo") ?? ""), 500),
+  };
+}
+
+// ---------- 저장소 ----------
+export const listClients = (db) => D.all(db, "SELECT * FROM ads_clients ORDER BY enabled DESC, last_cost DESC, name");
+export const getClient = (db, id) => D.first(db, "SELECT * FROM ads_clients WHERE customer_id=?", String(id));
+export const getClientByToken = (db, token) => D.first(db, "SELECT * FROM ads_clients WHERE token=?", String(token));
+export async function getReport(db, id) {
+  const r = await D.first(db, "SELECT json, updated_at FROM ads_reports WHERE customer_id=?", String(id));
+  if (!r) return null;
+  try { return JSON.parse(r.json); } catch { return null; }
+}
+
+// 화면 · 자동 실행에 내보내는 모양 (옛 KV 대시보드와 같은 키 이름)
+export function clientOut(r) {
+  const o = {
+    name: r.name, naverName: r.naver_name, loginId: r.login_id, email: r.email,
+    margin: r.margin, organic: r.organic, minClicks: r.min_clicks, vat: !!r.vat, enabled: !!r.enabled,
+    token: r.token, memo: r.memo, addedAt: r.added_at,
+  };
+  if (r.last_at) o.last = { at: r.last_at, cost: r.last_cost, profit: r.last_profit, sales: r.last_sales, alerts: r.last_alerts || 0 };
+  return o;
+}
+
+// 광고주 목록 반영. 새 고객만 기본값으로 만들고, 있던 고객은 네이버 쪽 이름 · 아이디만 새로 고친다
+// (운영사가 정한 이름 · 마진율 · 발송 여부는 절대 덮지 않는다).
+//
+// D1 은 요청 하나에 쿼리 수 상한이 있다. 광고주가 수백 곳이어도 몇 번에 끝나게 여러 줄을 한 번에 넣는다.
+export async function syncClients(db, list) {
+  const now = new Date().toISOString();
+  const seen = new Map();
+  for (const c of Array.isArray(list) ? list : []) {
+    if (!c || typeof c !== "object") continue;
+    const id = String(c.id ?? "").replace(/\D/g, "").slice(0, 20);
+    if (!id) continue;
+    const loginId = cap(String(c.loginId ?? "").trim(), 100);
+    const naverName = cap(String(c.name || c.loginId || id).trim(), 100) || id;
+    seen.set(id, { id, naverName, loginId });
+  }
+  const before = new Set((await D.all(db, "SELECT customer_id FROM ads_clients")).map((r) => r.customer_id));
+  const rows = [...seen.values()];
+  const PER = 14; // 한 줄에 7칸 × 14줄 = 98 — D1 의 바인딩 상한(100) 아래
+  for (let i = 0; i < rows.length; i += PER) {
+    const chunk = rows.slice(i, i + PER);
+    const args = [];
+    for (const r of chunk) args.push(r.id, r.naverName, r.naverName, r.loginId, newToken(), now, "");
+    await D.run(db, `INSERT INTO ads_clients (customer_id, name, naver_name, login_id, token, added_at, email)
+      VALUES ${chunk.map(() => "(?,?,?,?,?,?,?)").join(",")}
+      ON CONFLICT(customer_id) DO UPDATE SET naver_name=excluded.naver_name,
+        login_id=CASE WHEN excluded.login_id != '' THEN excluded.login_id ELSE ads_clients.login_id END`, ...args);
+  }
+  const added = rows.filter((r) => !before.has(r.id)).length;
+  const clients = {};
+  for (const r of await listClients(db)) clients[r.customer_id] = clientOut(r);
+  return { added, clients };
+}
+
+const numOr0 = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+export async function saveReport(db, id, report, text) {
+  const t = (report && report.totals) || {};
+  const at = cap(String((report && report.generatedAt) || new Date().toISOString()), 40);
+  await D.run(db, `INSERT INTO ads_reports (customer_id, json, updated_at) VALUES (?,?,datetime('now'))
+    ON CONFLICT(customer_id) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at`, String(id), text);
+  // 경고(alerts)는 개수만 따로 둔다 — 콘솔 목록에서 "손볼 고객" 이 한눈에 보이게
+  const alerts = Array.isArray(report && report.alerts) ? report.alerts.length : 0;
+  await D.run(db, "UPDATE ads_clients SET last_at=?, last_cost=?, last_profit=?, last_sales=?, last_alerts=? WHERE customer_id=?",
+    at, numOr0(t.cost), numOr0(t.profit), numOr0(t.sales), alerts, String(id));
+}
+
+export async function updateClientSettings(db, id, s) {
+  await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?
+    WHERE customer_id=?`, s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, String(id));
+}
+export async function rotateClientToken(db, id) {
+  const t = newToken();
+  await D.run(db, "UPDATE ads_clients SET token=? WHERE customer_id=?", t, String(id));
+  return t;
+}
+
+// ---------- 연동 키 ----------
+export async function issueSyncToken(db) {
+  const token = "ytads_" + newToken(24); // 앞머리로 '무슨 키인지' 가 GitHub 화면에서도 읽히게
+  await D.setSetting(db, SYNC_HASH_KEY, await sha256Hex(token));
+  await D.setSetting(db, SYNC_AT_KEY, new Date().toISOString());
+  return token;
+}
+export async function checkSyncToken(db, request) {
+  const h = request.headers.get("authorization") || "";
+  const m = /^Bearer\s+(\S+)$/i.exec(h.trim());
+  if (!m || m[1].length < 16 || m[1].length > 200) return false;
+  const want = await D.getSetting(db, SYNC_HASH_KEY);
+  if (!want) return false;
+  // 원문끼리가 아니라 지문끼리 비교한다 — 길이가 늘 같아 상수 시간 비교가 그대로 성립한다.
+  return timingSafeEqual(await sha256Hex(m[1]), want);
+}
+
+// ---------- 자동 실행 연동 API (/ads/api/*) ----------
+// 폼 · CSRF · 세션 체계 밖이다(index.js 에서 그보다 먼저 갈라진다). Bearer 연동 키로만 들어온다.
+const NO_STORE = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
+const jres = (obj, status = 200) => json(obj, status, NO_STORE);
+
+export async function handleApi({ db, url, request }) {
+  const path = url.pathname.replace(/\/+$/, "");
+  const m = request.method;
+  if (!(await checkSyncToken(db, request))) {
+    return jres({ error: "연동 키가 맞지 않습니다. 운영사 콘솔 → 광고 리포트에서 발급한 키를 DASHBOARD_TOKEN 에 넣어 주세요." }, 401);
+  }
+  if (path === "/ads/api/clients/sync") {
+    if (m !== "POST") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const body = await readJson(request, 2_000_000);
+    if (body.error) return jres({ error: body.error }, body.status);
+    const out = await syncClients(db, body.value && body.value.clients);
+    await D.setSetting(db, SYNC_LAST_KEY, new Date().toISOString());
+    return jres(out);
+  }
+  const rm = /^\/ads\/api\/reports\/(\d{1,20})$/.exec(path);
+  if (rm) {
+    if (m !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    if (!(await getClient(db, rm[1]))) return jres({ error: "등록되지 않은 고객입니다. 고객 목록 반영(sync)을 먼저 하세요." }, 404);
+    const body = await readJson(request, REPORT_MAX_BYTES);
+    if (body.error) return jres({ error: body.error }, body.status);
+    if (!body.value || typeof body.value !== "object" || Array.isArray(body.value)) return jres({ error: "리포트 형식이 아닙니다." }, 400);
+    await saveReport(db, rm[1], body.value, body.text);
+    return jres({ ok: true });
+  }
+  return jres({ error: "없는 주소입니다." }, 404);
+}
+
+async function readJson(request, max) {
+  const len = Number(request.headers.get("content-length") || 0);
+  if (len > max) return { error: "내용이 너무 큽니다.", status: 413 };
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > max) return { error: "내용이 너무 큽니다.", status: 413 };
+  try { return { value: JSON.parse(text), text }; } catch { return { error: "JSON 형식이 아닙니다.", status: 400 }; }
+}
+
+// ---------- 운영사 콘솔 동작 (POST, 폼 + CSRF) ----------
+const HERE = "/super/ads";
+const audit = (ctx, action, detail) =>
+  D.logAudit(ctx.db, { associationId: null, userId: ctx.user.id, actorName: ctx.user.name, action, detail }).catch(() => {});
+
+export async function superAdsSave(ctx) {
+  const { db, form, params } = ctx;
+  const c = await getClient(db, params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  const s = normalizeSettings(form, c);
+  await updateClientSettings(db, c.customer_id, s);
+  await audit(ctx, "광고리포트설정", `고객번호 ${c.customer_id}`);
+  const note = s.badEmails.length ? ` 형식이 틀린 메일 ${s.badEmails.length}개는 빼고 저장했습니다.` : "";
+  return back(`${HERE}#c-${c.customer_id}`, `저장했습니다.${note}`, !!note);
+}
+
+export async function superAdsRotate(ctx) {
+  const { db, params } = ctx;
+  const c = await getClient(db, params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  await rotateClientToken(db, c.customer_id);
+  await audit(ctx, "광고리포트링크교체", `고객번호 ${c.customer_id}`);
+  return back(`${HERE}#c-${c.customer_id}`, "새 링크를 만들었습니다. 예전 링크로는 이제 볼 수 없습니다.");
+}

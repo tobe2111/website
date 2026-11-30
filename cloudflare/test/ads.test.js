@@ -1,0 +1,294 @@
+// 네이버 광고 리포트 — 자동 실행 연동 API · 운영사 콘솔 · 고객사 대시보드 · 브라우저 엑셀 읽기
+// 실행: node --experimental-sqlite --test cloudflare/test/*.test.js
+import { test, before } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import zlib from "node:zlib";
+import worker from "../src/index.js";
+import { makeEnv } from "./shim.js";
+import * as D from "../src/db.js";
+import * as A from "../src/ads.js";
+import { safeJson } from "../src/adsPages.js";
+import { hashPassword, sha256Hex } from "../src/crypto.js";
+import { makeZip } from "../src/zip.js";
+
+const BASE = "http://localhost";
+let env, superJar, adminJar, syncToken;
+const f = (p, init = {}) => worker.fetch(new Request(BASE + p, { redirect: "manual", ...init }), env, { waitUntil() {}, passThroughOnException() {} });
+const jarOf = (r) => (r.headers.getSetCookie?.() || []).map((c) => c.split(";")[0]).join("; ");
+const csrfIn = (h) => (/name="_csrf" value="([^"]+)"/.exec(h) || [])[1];
+async function login(email) {
+  const g = await f("/login"); const seed = jarOf(g);
+  const r = await f("/login", { method: "POST", headers: { cookie: seed, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(await g.text()), email, password: "pass1234" }) });
+  return [seed, jarOf(r)].filter(Boolean).join("; ");
+}
+async function postForm(path, jar, body) {
+  const page = await (await f("/super/ads", { headers: { cookie: jar } })).text();
+  return f(path, { method: "POST", headers: { cookie: jar, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(page) || "x", ...body }) });
+}
+const api = (method, path, body, token = syncToken) => f(path, { method,
+  headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), "content-type": "application/json" },
+  body: body == null ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+
+before(async () => {
+  env = makeEnv();
+  const pw = await hashPassword("pass1234");
+  await D.createUser(env.DB, { email: "super@p.kr", passwordHash: pw.hash, salt: pw.salt, name: "운영자", role: "SUPERADMIN", associationId: null });
+  const a = await D.createAssociation(env.DB, { slug: "shop", name: "상인회" });
+  await D.createUser(env.DB, { email: "ad@shop.kr", passwordHash: pw.hash, salt: pw.salt, name: "관리자", role: "ADMIN", associationId: a.id });
+  superJar = await login("super@p.kr");
+  adminJar = await login("ad@shop.kr");
+});
+
+// ── 연동 키
+test("연동 키가 없거나 틀리면 401 JSON", async () => {
+  const none = await api("POST", "/ads/api/clients/sync", { clients: [] }, "");
+  assert.equal(none.status, 401);
+  assert.match(none.headers.get("content-type"), /json/);
+  assert.ok((await none.json()).error);
+  // 키를 아직 발급하지 않았으면 어떤 값을 넣어도 401
+  assert.equal((await api("POST", "/ads/api/clients/sync", { clients: [] }, "a".repeat(30))).status, 401);
+});
+
+test("운영사가 콘솔에서 연동 키를 발급하면 원문은 그 화면에 한 번만, 저장은 지문만", async () => {
+  const r = await postForm("/super/ads/sync-token", superJar, {});
+  assert.equal(r.status, 200);
+  const h = await r.text();
+  syncToken = (/<pre class="code-block" data-select-all>([^<]+)<\/pre>/.exec(h) || [])[1];
+  assert.ok(syncToken && syncToken.length >= 24, "발급 화면에 키가 보여야 한다");
+  assert.match(h, /DASHBOARD_TOKEN/);
+  assert.match(h, /DASHBOARD_URL/);
+  assert.equal(await D.getSetting(env.DB, A.SYNC_HASH_KEY), await sha256Hex(syncToken));
+  const rows = (await env.DB.prepare("SELECT value FROM settings").all()).results.map((x) => x.value);
+  assert.ok(!rows.includes(syncToken), "원문이 DB 에 남으면 안 된다");
+  const again = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.ok(!again.includes(syncToken), "다시 열면 원문이 보이면 안 된다");
+  assert.equal((await api("POST", "/ads/api/clients/sync", { clients: [] }, syncToken.slice(0, -1) + "x")).status, 401);
+});
+
+test("콘솔 · 발급은 운영사만", async () => {
+  const anon = await f("/super/ads");
+  assert.notEqual(anon.status, 200);
+  assert.equal((await f("/super/ads", { headers: { cookie: adminJar } })).status, 403);
+  const p = await (await f("/account", { headers: { cookie: adminJar } })).text();
+  const r = await f("/super/ads/sync-token", { method: "POST", headers: { cookie: adminJar, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(p) || "" }) });
+  assert.equal(r.status, 403);
+});
+
+// ── 고객 목록 반영
+test("sync: 새 고객은 기본값 · 발송 꺼짐 · 무작위 링크로 생기고, 다시 보내도 설정은 지켜진다", async () => {
+  const r = await api("POST", "/ads/api/clients/sync", { clients: [{ id: "1001", name: "가나다 상회", loginId: "gnd" }, { id: "1002", loginId: "only-login" }, { id: "abc" }] });
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.added, 2);
+  const c = j.clients["1001"];
+  assert.deepEqual({ name: c.name, naverName: c.naverName, loginId: c.loginId, margin: c.margin, organic: c.organic, minClicks: c.minClicks, vat: c.vat, enabled: c.enabled, email: c.email },
+    { name: "가나다 상회", naverName: "가나다 상회", loginId: "gnd", margin: 25, organic: 0, minClicks: 30, vat: false, enabled: false, email: "" });
+  assert.match(c.token, /^[A-Za-z0-9_-]{16,}$/);
+  assert.equal(j.clients["1002"].name, "only-login");
+  assert.ok(!j.clients.abc, "숫자가 아닌 번호는 버린다");
+
+  // 운영사가 설정을 바꾼 뒤
+  const s = A.normalizeSettings({ name: "가나다(우리 이름)", email: "a@b.kr", margin: "40", organic: "10", min_clicks: "50", vat: "1", enabled: "1", memo: "m" }, await A.getClient(env.DB, "1001"));
+  await A.updateClientSettings(env.DB, "1001", s);
+  const r2 = await (await api("POST", "/ads/api/clients/sync", { clients: [{ id: "1001", name: "가나다 상회(새 이름)", loginId: "gnd2" }] })).json();
+  assert.equal(r2.added, 0);
+  const c2 = r2.clients["1001"];
+  assert.equal(c2.naverName, "가나다 상회(새 이름)");
+  assert.equal(c2.loginId, "gnd2");
+  assert.equal(c2.name, "가나다(우리 이름)");
+  assert.deepEqual([c2.margin, c2.organic, c2.minClicks, c2.vat, c2.enabled, c2.email, c2.token], [40, 10, 50, true, true, "a@b.kr", c.token]);
+  assert.ok(await D.getSetting(env.DB, A.SYNC_LAST_KEY), "마지막 자동 실행 시각을 남긴다");
+});
+
+test("sync: 광고주 수백 곳도 한 번에 (여러 줄씩 묶어 넣는다)", async () => {
+  const list = Array.from({ length: 230 }, (_, i) => ({ id: String(5000 + i), name: `광고주${i}` }));
+  const j = await (await api("POST", "/ads/api/clients/sync", { clients: list })).json();
+  assert.equal(j.added, 230);
+  assert.equal(Object.keys(j.clients).filter((k) => k >= "5000" && k < "5230").length, 230);
+});
+
+// ── 리포트
+const REPORT = {
+  client: { id: "1001", name: "가나다" }, generatedAt: "2026-11-30T07:20:00+09:00",
+  period: { since: "2026-11-16", until: "2026-11-29", days: 14 },
+  totals: { cost: 123456, sales: 400000, profit: -2345, clk: 321, imp: 9999, roas: 3.2, realRoas: 3 },
+  byVerdict: { "증액": { count: 1, cost: 1000, profit: 10 } },
+  items: [{ name: "</script><script>alert(1)</script>", campaign: "c\u2028d", cost: 1, clk: 1, verdict: "감액", action: "낮추기" }],
+  daily: [{ date: "2026-11-28", cost: 1, sales: 2, clk: 3, profit: -1, conv: 0 }],
+  alerts: [{ level: "높음", title: "광고비 급증", detail: "어제" }, { level: "주의", title: "t" }],
+};
+test("PUT 리포트: 저장하고 그 고객의 최근 숫자를 고친다", async () => {
+  const r = await api("PUT", "/ads/api/reports/1001", REPORT);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true });
+  const c = await A.getClient(env.DB, "1001");
+  assert.deepEqual([c.last_at, c.last_cost, c.last_profit, c.last_sales, c.last_alerts], [REPORT.generatedAt, 123456, -2345, 400000, 2]);
+  assert.equal((await A.getReport(env.DB, "1001")).totals.cost, 123456);
+  const sync = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
+  assert.deepEqual(sync.clients["1001"].last, { at: REPORT.generatedAt, cost: 123456, profit: -2345, sales: 400000, alerts: 2 });
+});
+
+test("PUT 리포트: 형식 · 크기 · 없는 고객 · 방법을 거른다", async () => {
+  assert.equal((await api("PUT", "/ads/api/reports/1001", "{not json")).status, 400);
+  assert.equal((await api("PUT", "/ads/api/reports/1001", "[1,2]")).status, 400);
+  assert.equal((await api("PUT", "/ads/api/reports/9999999", REPORT)).status, 404);
+  assert.equal((await api("PUT", "/ads/api/reports/1001", JSON.stringify({ x: "a".repeat(A.REPORT_MAX_BYTES) }))).status, 413);
+  assert.equal((await api("GET", "/ads/api/reports/1001")).status, 405);
+  assert.equal((await api("PUT", "/ads/api/reports/1001", REPORT, "")).status, 401);
+  assert.equal((await api("GET", "/ads/api/nope")).status, 404);
+});
+
+// ── 운영사 설정
+test("설정 값 검사: 범위를 넘으면 끝값으로, 숫자가 아니면 원래 값, 틀린 메일은 뺀다", () => {
+  const prev = { customer_id: "1", name: "a", naver_name: "네이버이름", margin: 30, organic: 5, min_clicks: 40 };
+  const hi = A.normalizeSettings({ margin: "150", organic: "95", min_clicks: "9999999", name: "  ", email: "ok@a.kr, bad, x@y.co" }, prev);
+  assert.deepEqual([hi.margin, hi.organic, hi.minClicks, hi.name, hi.email, hi.badEmails], [100, 90, 100000, "네이버이름", "ok@a.kr, x@y.co", ["bad"]]);
+  const lo = A.normalizeSettings({ margin: "0", organic: "-3", min_clicks: "0.2" }, prev);
+  assert.deepEqual([lo.margin, lo.organic, lo.minClicks, lo.vat, lo.enabled], [1, 0, 1, false, false]);
+  const nan = A.normalizeSettings({ margin: "abc", organic: "", min_clicks: "2.6" }, prev);
+  assert.deepEqual([nan.margin, nan.organic, nan.minClicks], [30, 5, 3]);
+});
+
+test("콘솔에서 고객 설정 저장 (CSRF 폼) — 서버가 다시 잘라 낸다", async () => {
+  const r = await postForm("/super/ads/client/1002", superJar, { name: "<b>새이름</b>", email: "boss@shop.kr", margin: "500", organic: "20", min_clicks: "-5", enabled: "1", memo: "메모" });
+  assert.equal(r.status, 303);
+  const c = await A.getClient(env.DB, "1002");
+  assert.deepEqual([c.name, c.email, c.margin, c.organic, c.min_clicks, c.enabled, c.vat], ["<b>새이름</b>", "boss@shop.kr", 100, 20, 1, 1, 0]);
+  const h = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.ok(h.includes("&lt;b&gt;새이름&lt;/b&gt;") && !h.includes("<b>새이름</b>"), "이름을 그대로 HTML 로 내보내면 안 된다");
+  assert.match(h, /경고 2건/);
+  // CSRF 없이 보내면 막힌다
+  const bad = await f("/super/ads/client/1002", { method: "POST", headers: { cookie: superJar, "content-type": "application/x-www-form-urlencoded" }, body: "margin=10" });
+  assert.equal(bad.status, 403);
+});
+
+test("새 링크: 예전 링크는 바로 막힌다", async () => {
+  const old = (await A.getClient(env.DB, "1001")).token;
+  assert.equal((await f(`/ads/r/${old}`)).status, 200);
+  const r = await postForm("/super/ads/client/1001/rotate", superJar, {});
+  assert.equal(r.status, 303);
+  const now = (await A.getClient(env.DB, "1001")).token;
+  assert.notEqual(now, old);
+  assert.equal((await f(`/ads/r/${old}`)).status, 404);
+  assert.equal((await f(`/ads/r/${now}`)).status, 200);
+});
+
+// ── 고객사 대시보드
+test("대시보드: 모르는 링크는 404, 리포트 전이면 안내, 검색엔진 · 캐시 · 리퍼러 차단", async () => {
+  const nf = await f("/ads/r/AAAAAAAAAAAAAAAAAAAAAAAA");
+  assert.equal(nf.status, 404);
+  assert.equal((await f("/ads/r/short")).status, 404);
+  const c = await A.getClient(env.DB, "1002");
+  const r = await f(`/ads/r/${c.token}`);
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /아직 리포트가 준비되지 않았습니다/);
+  assert.equal(r.headers.get("referrer-policy"), "no-referrer");
+  assert.equal(r.headers.get("cache-control"), "no-store");
+  assert.match(r.headers.get("x-robots-tag"), /noindex/);
+});
+
+test("대시보드: 리포트 JSON 을 데이터 블록에 안전하게 싣는다 (</script> 로 끊기지 않는다)", async () => {
+  const c = await A.getClient(env.DB, "1001");
+  const h = await (await f(`/ads/r/${c.token}`)).text();
+  const m = /<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(h);
+  assert.ok(m, "데이터 블록이 있어야 한다");
+  assert.ok(!h.includes("</script><script>alert(1)"), "리포트 글자가 HTML 로 새면 안 된다");
+  const data = JSON.parse(m[1]);
+  assert.equal(data.report.items[0].name, REPORT.items[0].name);
+  assert.equal(data.report.items[0].campaign, "c\u2028d");
+  assert.ok(!m[1].includes("\u2028"));
+  assert.match(h, /\/js\/ads-report\.js/);
+  assert.ok(!/<script>(?!<\/script>)/.test(h.replace(/<script type="application\/(json|ld\+json)"[\s\S]*?<\/script>/g, "")), "실행되는 인라인 스크립트가 없어야 한다(CSP)");
+  // 전역 CSP 는 그대로 — 바깥 스크립트 도메인을 열지 않는다
+  const csp = (await f(`/ads/r/${c.token}`)).headers.get("content-security-policy");
+  assert.ok(!/script-src[^;]*cdn\.jsdelivr/.test(csp));
+});
+
+test("safeJson: <, >, &, U+2028/2029 를 이스케이프해도 같은 값으로 읽힌다", () => {
+  const v = { a: "</script><!--", b: "\u2028\u2029", c: "&amp;" };
+  const s = safeJson(v);
+  assert.ok(!/[<>&\u2028\u2029]/.test(s));
+  assert.deepEqual(JSON.parse(s), v);
+  assert.equal(safeJson(undefined), "null");
+});
+
+// ── 공개 화면
+test("소개 · 무료 도구: 로그인 없이 열리고, 파일을 받는 폼이 없다", async () => {
+  const l = await f("/ads");
+  assert.equal(l.status, 200);
+  const lh = await l.text();
+  assert.match(lh, /광고를 자동으로 바꾸지|광고 설정을 자동으로 바꾸지 않습니다/);
+  assert.match(lh, /href="\/ads\/tool"/);
+  const t = await f("/ads/tool");
+  assert.equal(t.status, 200);
+  const th = await t.text();
+  assert.ok(!/<form[^>]*action/i.test(th), "도구 화면에는 서버로 보내는 폼이 없다");
+  assert.ok(!/cdn\.tailwindcss|chart\.umd|xlsx\.full|cdn\.jsdelivr\.net\/npm/.test(th), "바깥 CDN 스크립트를 싣지 않는다");
+  for (const js of ["ads-xlsx.js", "ads-chart.js", "ads-tool.js"]) assert.ok(th.includes(`/js/${js}`));
+});
+
+test("고객사(테넌트) 주소에서는 광고 리포트 화면을 열지 않는다", async () => {
+  assert.equal((await f("/t/shop/ads")).status, 404);
+  assert.equal((await f("/t/shop/ads/tool")).status, 404);
+});
+
+// ── 브라우저 엑셀 읽기 (public/js/ads-xlsx.js 를 그대로 돌린다)
+const ctx = vm.createContext({ TextDecoder, TextEncoder, Uint8Array, Uint16Array, Promise, Response, Blob, DecompressionStream, String, Number, Math, Object, Array, RegExp, Error, isFinite, parseInt, Date });
+vm.runInContext(readFileSync(new URL("../public/js/ads-xlsx.js", import.meta.url), "utf8"), ctx);
+const X = ctx.AdsXlsx;
+
+test("내장 inflate 가 zlib 와 같은 결과를 낸다 (옛 브라우저용 대체 경로)", () => {
+  const samples = [
+    Buffer.from("가나다라 ".repeat(2000)),
+    Buffer.from(Array.from({ length: 20000 }, (_, i) => (i * 7919) % 251)),
+    Buffer.from("짧은"),
+    Buffer.alloc(0),
+  ];
+  for (const s of samples) {
+    for (const level of [0, 1, 9]) {
+      const z = zlib.deflateRawSync(s, { level });
+      assert.deepEqual(Buffer.from(X.inflateRaw(new Uint8Array(z))), s, `level ${level}, ${s.length}바이트`);
+    }
+  }
+});
+
+const sheetXml = `<?xml version="1.0"?><worksheet><sheetData>
+<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="D1" t="inlineStr"><is><t>메모</t></is></c></row>
+<row r="3"><c r="A3"><v>46000</v></c><c r="B3"><v>1234.5</v></c><c r="D3" t="str"><v>a&amp;b</v></c></row>
+</sheetData></worksheet>`;
+const xlsxFiles = (sheetPath = "worksheets/sheet1.xml") => [
+  { name: "xl/workbook.xml", data: `<workbook><sheets><sheet name="보고서" sheetId="1" r:id="rId1"/></sheets></workbook>` },
+  { name: "xl/_rels/workbook.xml.rels", data: `<Relationships><Relationship Id="rId1" Type="x" Target="${sheetPath}"/></Relationships>` },
+  { name: "xl/sharedStrings.xml", data: `<sst><si><t>날짜</t></si><si><r><t>광고</t></r><r><t>비</t></r><rPh><t>읽는법</t></rPh></si></sst>` },
+  { name: "xl/worksheets/sheet1.xml", data: sheetXml },
+];
+
+test("xlsx: 공유 문자열 · 빈 칸 · 빈 줄 · 날짜 숫자 · 엔티티를 읽는다", async () => {
+  const zip = await makeZip(xlsxFiles());
+  const sheets = await X.read(zip, "r.xlsx");
+  assert.equal(sheets.length, 1);
+  assert.equal(sheets[0].name, "보고서");
+  const rows = JSON.parse(JSON.stringify(sheets[0].rows));
+  assert.deepEqual(rows[0], ["날짜", "광고비", "", "메모"]);
+  assert.deepEqual(rows[1], []);
+  assert.deepEqual(rows[2], [46000, 1234.5, "", "a&b"]);
+  assert.equal(X.serialToDate(46000), "2025-12-09");
+  // 절대 경로 Target 도 읽는다
+  const abs = await X.read(await makeZip(xlsxFiles("/xl/worksheets/sheet1.xml")), "r.xlsx");
+  assert.equal(abs[0].rows[0][0], "날짜");
+});
+
+test("CSV · 옛 엑셀 형식 안내", async () => {
+  const rows = X.parseCsv('캠페인,"광고비, 원",메모\r\n"가""나",1000,"줄\n바꿈"\n');
+  assert.deepEqual(JSON.parse(JSON.stringify(rows)), [["캠페인", "광고비, 원", "메모"], ['가"나', "1000", "줄\n바꿈"]]);
+  const tsv = X.parseCsv("a\tb\n1\t2");
+  assert.deepEqual(JSON.parse(JSON.stringify(tsv)), [["a", "b"], ["1", "2"]]);
+  const viaRead = await X.read(new TextEncoder().encode("﻿노출수,클릭수\n10,2"), "n.csv");
+  assert.equal(viaRead[0].rows[0][0], "노출수");
+  await assert.rejects(() => X.read(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), "old.xls"), /\.xls/);
+});

@@ -993,12 +993,42 @@ CREATE TABLE IF NOT EXISTS billing_payments (
   created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_billpay_assoc ON billing_payments(association_id, id);
+
+-- ===== 네이버 광고 리포트 (광고 실마진 리포트 · ads.js) =====
+-- 매일 아침 GitHub Actions 가 네이버에서 광고주 목록을 가져와 여기에 넣고(/ads/api/clients/sync),
+-- 고객사마다 최신 리포트 하나를 덮어쓴다(/ads/api/reports/:id). 광고 설정은 바꾸지 않는다 - 추천만.
+-- customer_id 는 네이버 광고주 번호(숫자 문자열). token 은 로그인 없이 여는 고객사 전용 대시보드 주소의 열쇠.
+CREATE TABLE IF NOT EXISTS ads_clients (
+  customer_id TEXT PRIMARY KEY,
+  name        TEXT NOT NULL DEFAULT '',
+  naver_name  TEXT NOT NULL DEFAULT '',
+  login_id    TEXT NOT NULL DEFAULT '',
+  email       TEXT NOT NULL DEFAULT '',
+  margin      REAL NOT NULL DEFAULT 25,
+  organic     REAL NOT NULL DEFAULT 0,
+  min_clicks  INTEGER NOT NULL DEFAULT 30,
+  vat         INTEGER NOT NULL DEFAULT 0,
+  enabled     INTEGER NOT NULL DEFAULT 0,
+  token       TEXT NOT NULL UNIQUE,
+  memo        TEXT NOT NULL DEFAULT '',
+  added_at    TEXT NOT NULL DEFAULT '',
+  last_at     TEXT NOT NULL DEFAULT '',
+  last_cost   REAL NOT NULL DEFAULT 0,
+  last_profit REAL NOT NULL DEFAULT 0,
+  last_sales  REAL NOT NULL DEFAULT 0,
+  last_alerts INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS ads_reports (
+  customer_id TEXT PRIMARY KEY,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `;
 
 // 표가 없으면 DDL 을 적용 (idempotent). 이미 있으면 새 컬럼만 경량 마이그레이션.
 // 마이그레이션 세대 — migrateColumns 에 단계를 추가할 때마다 +1
 // 36 = 두 갈래(트렁크 33 · 모집형 35)를 합친 세대. 양쪽 DB 모두 다시 한 번 마이그레이션을 타게 한다.
-export const SCHEMA_VERSION = "57";
+export const SCHEMA_VERSION = "58";
 
 // ⚠️ 이 숫자를 올리는 걸 잊으면 **마이그레이션이 통째로 안 돈다.**
 //
@@ -1688,6 +1718,31 @@ async function migrateColumns(db) {
   created_at     TEXT NOT NULL DEFAULT (datetime('now')))`).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_sub_due ON subscriptions(status, next_charge_on)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_billpay_assoc ON billing_payments(association_id, id)").run();
+
+  // v58: 네이버 광고 리포트 — 광고주 목록과 고객사별 최신 리포트 (ads.js)
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_clients (
+  customer_id TEXT PRIMARY KEY,
+  name        TEXT NOT NULL DEFAULT '',
+  naver_name  TEXT NOT NULL DEFAULT '',
+  login_id    TEXT NOT NULL DEFAULT '',
+  email       TEXT NOT NULL DEFAULT '',
+  margin      REAL NOT NULL DEFAULT 25,
+  organic     REAL NOT NULL DEFAULT 0,
+  min_clicks  INTEGER NOT NULL DEFAULT 30,
+  vat         INTEGER NOT NULL DEFAULT 0,
+  enabled     INTEGER NOT NULL DEFAULT 0,
+  token       TEXT NOT NULL UNIQUE,
+  memo        TEXT NOT NULL DEFAULT '',
+  added_at    TEXT NOT NULL DEFAULT '',
+  last_at     TEXT NOT NULL DEFAULT '',
+  last_cost   REAL NOT NULL DEFAULT 0,
+  last_profit REAL NOT NULL DEFAULT 0,
+  last_sales  REAL NOT NULL DEFAULT 0,
+  last_alerts INTEGER NOT NULL DEFAULT 0)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_reports (
+  customer_id TEXT PRIMARY KEY,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now')))`).run();
 
   await romanizeSlugs(db);
 
