@@ -255,7 +255,7 @@
     var lq = arr(R.lowQuality).filter(function (x) { return x && x.name; });
     var lowQ = lq.length ? panel('<h2 class="ads-h3">품질지수가 낮은 키워드</h2><p class="ads-muted ads-small">품질지수(1~7)가 낮으면 같은 순위에 더 비싼 값을 냅니다. 고치는 방법: <b>키워드를 광고 제목에 넣기</b> · <b>그 키워드와 맞는 랜딩페이지로 보내기</b> · 관련 없는 키워드는 다른 광고그룹으로 나누기.</p>' +
       '<div class="table-scroll"><table class="ads-table"><thead><tr><th>키워드</th><th>품질지수</th><th>광고비</th><th class="ads-l">클릭</th></tr></thead><tbody>' +
-      lq.map(function (x) { return '<tr><td class="ads-name">' + esc(x.name) + '<span class="ads-sub2">' + esc(x.campaign) + (x.adgroup ? " · " + esc(x.adgroup) : "") + '</span></td><td><span class="ads-v v-stop">' + esc(x.qi) + " / 7</span></td><td>" + won(x.cost) + '</td><td class="ads-l">' + cnt(x.clk) + "</td></tr>"; }).join("") +
+      lq.map(function (x) { return '<tr><td class="ads-name">' + esc(x.name) + '<span class="ads-sub2">' + esc(x.campaign) + (x.adgroup ? " · " + esc(x.adgroup) : "") + "</span>" + (x.fix ? '<span class="ads-sub2">→ ' + esc(x.fix) + "</span>" : "") + '</td><td><span class="ads-v v-stop">' + esc(x.qi) + " / 7</span></td><td>" + won(x.cost) + '</td><td class="ads-l">' + cnt(x.clk) + "</td></tr>"; }).join("") +
       "</tbody></table></div>") : "";
     var bl2 = arr(R.budgetLimited).filter(function (x) { return x && (x.title || x.campaign); });
     var budget = bl2.length ? panel('<h2 class="ads-h3">하루 예산이 일찍 떨어지는 캠페인</h2><div class="ads-cards">' + bl2.map(function (x) {
