@@ -262,12 +262,27 @@ function jsonld(ctx) {
     page.mainEntity = { "@id": svc["@id"] };
   }
 
-  // 3D 파일 변환기 · 뷰어: 무료 웹 도구로 읽게
+  // 3D 파일 변환기 · 뷰어 · 도구: 웹 도구(WebApplication)로 읽게. 머리말에 "app": true 인 페이지만.
+  // 가격은 구독 안내(/3d-tools/subscription/)와 똑같이 — 처음 3번 무료 · 월 5,900원 자동결제 · 30일 이용권 9,900원 (부가세 포함).
+  // 별점(aggregateRating)은 실제 후기가 없으니 넣지 않는다 (지어내면 Google 정책 위반).
   if (meta.app) {
+    const en = lang === "en", plans = BASE + P + "/3d-tools/subscription/";
+    const vat = (price, extra = {}) => ({ "@type": "UnitPriceSpecification", price, priceCurrency: "KRW", valueAddedTaxIncluded: true, ...extra });
     const app = { "@type": "WebApplication", "@id": canonical + "#app", name: meta.name || meta.title, url: canonical, description: meta.description,
-      applicationCategory: "MultimediaApplication", operatingSystem: "Any (web browser)", browserRequirements: "WebGL 2",
-      offers: [{ "@type": "Offer", price: 0, priceCurrency: "KRW", description: lang === "en" ? "First 3 uses free, no sign-up" : "처음 3번 무료 (회원가입 없음)" },
-        { "@type": "Offer", price: 9900, priceCurrency: "KRW", description: lang === "en" ? "Unlimited use, monthly subscription" : "월 구독, 제한 없이 이용", priceSpecification: { "@type": "UnitPriceSpecification", price: 9900, priceCurrency: "KRW", unitCode: "MON", referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "MON" } } }],
+      applicationCategory: /^\/3d-(viewer|converter)\//.test(path) ? "MultimediaApplication"
+        : /\/(keychain-maker|lithophane|stl-resize|stl-repair)\/$/.test(path) ? "DesignApplication" : "UtilitiesApplication",
+      operatingSystem: "Web browser",
+      browserRequirements: /filament-calculator/.test(path) ? "Requires JavaScript" : "Requires JavaScript and WebGL 2",
+      image,
+      offers: [
+        { "@type": "Offer", name: en ? "Free trial" : "무료 체험", price: 0, priceCurrency: "KRW", url: canonical,
+          description: en ? "First 3 uses free, no sign-up" : "처음 3번 무료 (회원가입 없음)" },
+        { "@type": "Offer", name: en ? "Monthly plan (auto-renew)" : "매달 자동결제", price: 5900, priceCurrency: "KRW", url: plans,
+          description: en ? "Unlimited use, charged every month until cancelled" : "제한 없이 이용, 해지할 때까지 매달 자동결제",
+          priceSpecification: vat(5900, { billingDuration: "P1M", unitCode: "MON", referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "MON" } }) },
+        { "@type": "Offer", name: en ? "30-day pass" : "30일 이용권", price: 9900, priceCurrency: "KRW", url: plans,
+          description: en ? "Unlimited use for 30 days, one-time payment, no auto-renew" : "30일 동안 제한 없이 이용, 한 번 결제 (자동결제 없음)",
+          eligibleDuration: { "@type": "QuantitativeValue", value: 30, unitCode: "DAY" }, priceSpecification: vat(9900) }],
       provider: { "@id": ORG_ID }, inLanguage: lang,
       ...(meta.keywords ? { keywords: meta.keywords.join(", ") } : {}) };
     graph.push(app); page.mainEntity = { "@id": app["@id"] };
