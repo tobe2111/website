@@ -117,7 +117,7 @@
     var days = n(p.days) || 14;
     var head = panel('<div class="ads-reporthead"><div><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h2">' + esc(NAME) + " 님 네이버 광고</h1>" +
       '<p class="ads-muted ads-small">' + esc(p.since || "") + " ~ " + esc(p.until || "") + " (" + esc(days) + "일) · 마진 " + esc(st.margin != null ? st.margin : "-") + "% 기준" +
-      (st.refund != null && st.refund !== "" ? " · 반품·취소 " + esc(st.refund) + "% 반영" : "") +
+      (Number(st.refund) > 0 ? " · 반품·취소 " + esc(st.refund) + "% 반영" : "") +
       (R.convBasis && R.convBasis.name ? ' · <span class="ads-tag">' + esc(R.convBasis.name) + " 기준</span>" : "") + "</p></div>" +
       '<p class="ads-muted ads-small">업데이트 ' + esc(String(R.generatedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>");
     var effNote = EFF ? '<div class="ads-alert is-info"><b>이 계정은 전환 추적이 설정돼 있지 않습니다</b><p>그래서 광고로 실제 남은 돈(이익)은 계산할 수 없고, 클릭 효율로만 판단했습니다. ' +
