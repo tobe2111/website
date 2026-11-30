@@ -493,6 +493,28 @@ const SIDE = `<aside class="console-side"><nav>
 
 const stamp = (iso) => (iso ? kstStamp(iso, { year: false }) : "");
 
+// 상품별 마진율 — 마진 계산기 CSV 를 올리거나 한 줄씩 넣는다(최대 500개)
+function marginsBlock(c) {
+  const m = A.parseMargins(c.product_margins), names = Object.keys(m);
+  const act = `/super/ads/client/${esc(c.customer_id)}/margins`;
+  return `<details class="ads-diag ads-margins"><summary>상품별 마진율 <span class="badge ${names.length ? "badge-ok" : "badge-muted"}">${names.length}개</span></summary>
+    <p class="ads-small ads-muted">마진 계산기에서 내려받은 CSV('상품명' · '마진율(%)' 열)를 고르면 이 브라우저가 읽어 넣습니다. 여기 없는 상품은 위의 기본 마진율로 계산합니다.</p>
+    <form method="post" action="${act}" class="ads-row ads-margins-csv" data-margins-form>
+      <input type="hidden" name="op" value="csv" /><textarea name="csv" hidden></textarea>
+      <label class="btn btn-ghost btn-xs ads-file">CSV 고르기<input type="file" accept=".csv,text/csv" data-margins-file aria-label="상품별 마진율 CSV" /></label>
+      <label class="ads-check ads-small"><input type="checkbox" name="replace" value="1" /> 지금 목록을 지우고 이 파일로 바꾸기</label>
+      <span class="ads-small" data-margins-msg role="status"></span></form>
+    <form method="post" action="${act}" class="ads-row ads-margins-add"><input type="hidden" name="op" value="add" />
+      <input type="text" name="name" maxlength="200" placeholder="상품명" aria-label="상품명" required />
+      <input type="number" name="margin" min="1" max="100" step="0.5" placeholder="마진율 %" aria-label="마진율" required />
+      <button class="btn btn-ghost btn-xs">추가</button></form>
+    ${names.length ? `<ul class="ads-margin-list">${names.slice(0, 60).map((n) => `<li><span>${esc(n)}</span> <b>${esc(m[n])}%</b>
+      <form method="post" action="${act}" class="inline-form"><input type="hidden" name="op" value="remove" /><input type="hidden" name="name" value="${esc(n)}" /><button class="ads-mark" aria-label="${esc(n)} 빼기">빼기</button></form></li>`).join("")}</ul>
+      ${names.length > 60 ? `<p class="ads-small ads-muted">외 ${names.length - 60}개</p>` : ""}
+      <form method="post" action="${act}" class="inline-form" data-confirm="상품별 마진율을 모두 지울까요?"><input type="hidden" name="op" value="clear" /><button class="btn btn-ghost btn-xs">모두 지우기</button></form>` : ""}
+  </details>`;
+}
+
 // 자동 실행이 조치 결과로 조정한 판정 기준
 function tuningLine(c) {
   const t = A.parseTuning(c.tuning);
@@ -580,6 +602,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <label>자연구매 %<input type="number" name="organic" value="${esc(c.organic)}" min="0" max="90" step="1" inputmode="decimal" /></label>
         <label>최소 클릭<input type="number" name="min_clicks" value="${esc(c.min_clicks)}" min="1" max="100000" step="1" inputmode="numeric" /></label>
         <label>휴대폰 <small>(알림톡)</small><input type="tel" name="phone" value="${esc(c.phone || "")}" maxlength="20" placeholder="010-0000-0000" autocomplete="off" /></label>
+        <label>인정할 전환<select name="conv_basis">${Object.entries(A.CONV_BASES).map(([k, v]) => `<option value="${k}"${(c.conv_basis || "purchase") === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+        <label>반품·취소율 % <small>(비우면 스마트스토어 연결 시 자동)</small><input type="number" name="refund_rate" value="${esc(c.refund_rate || "")}" min="0" max="80" step="0.5" inputmode="decimal" /></label>
         <label>서비스 시작일 <small>(성과 비교 기준)</small><input type="date" name="started_at" value="${esc(c.started_at || "")}" /></label>
         <label>최고 입찰가 <small>(적용 한도 · 0=없음)</small><input type="number" name="max_bid" value="${esc(c.max_bid || 0)}" min="0" max="100000" step="10" inputmode="numeric" /></label>
         <label>담당자<input type="text" name="manager" value="${esc(c.manager || "")}" maxlength="40" placeholder="예: 김대리" /></label>
@@ -591,9 +615,11 @@ export async function superAds(ctx, { issued = "" } = {}) {
           <label class="ads-check"><input type="checkbox" name="vat" value="1"${c.vat ? " checked" : ""} /> 광고비에 부가세 10% 더하기</label>
           <label class="ads-check"><input type="checkbox" name="enabled" value="1"${c.enabled ? " checked" : ""} /> <b>리포트 · 메일 발송</b></label>
           <label class="ads-check"><input type="checkbox" name="alimtalk" value="1"${c.alimtalk ? " checked" : ""} /> 알림톡도 보내기</label>
+          <label class="ads-check" title="추천을 따르는 쪽(실험군)과 그대로 두는 쪽(대조군)을 나눠 효과를 잽니다"><input type="checkbox" name="experiment" value="1"${c.experiment ? " checked" : ""} /> 효과 검증 실험 켜기</label>
           <button class="btn btn-primary btn-xs">저장</button>
         </div>
       </form>
+      ${marginsBlock(c)}
       <div class="ads-client-link ads-client-coupang">
         <span class="ads-muted ads-small">쿠팡</span>
         ${c.coupang_at

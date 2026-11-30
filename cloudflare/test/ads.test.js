@@ -842,3 +842,38 @@ test("기준값 조정 API: 범위 검사 · 저장 · sync 응답 · 콘솔 표
   await postForm("/super/ads/client/1001/tuning/reset", superJar, {});
   assert.equal((await A.getClient(env.DB, "1001")).tuning, "");
 });
+
+// ── 인정할 전환 · 반품률 · 상품별 마진율 · 실험 켜기
+test("고객 설정: 인정할 전환 · 반품·취소율 · 실험 — 검사 후 sync 응답에", async () => {
+  await postForm("/super/ads/client/1002", superJar, { name: "n", conv_basis: "purchase_direct", refund_rate: "12.5", experiment: "1" });
+  let j = (await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json()).clients["1002"];
+  assert.deepEqual([j.convBasis, j.refundRate, j.experiment], ["purchase_direct", 12.5, true]);
+  await postForm("/super/ads/client/1002", superJar, { name: "n", conv_basis: "bogus", refund_rate: "95" });
+  j = (await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json()).clients["1002"];
+  assert.deepEqual([j.convBasis, j.refundRate, j.experiment], ["purchase_direct", 80, false], "모르는 값은 그대로, 80% 위는 80");
+  await postForm("/super/ads/client/1002", superJar, { name: "n", refund_rate: "" });
+  j = (await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json()).clients["1002"];
+  assert.equal(j.refundRate, null, "비우면 자동(null)");
+  assert.equal(j.convBasis, "purchase_direct");
+});
+
+test("상품별 마진율: 마진 계산기 CSV(BOM · 따옴표) · 한 줄 추가/빼기 · 범위 · 500개 상한", async () => {
+  const csv = '﻿"상품명","판매가","마진율(%)"\r\n"사과, 5kg",30000,"25.5"\r\n배,20000,150\r\n"<b>귤</b>",10000,12\r\n';
+  const r1 = await postForm("/super/ads/client/1002/margins", superJar, { op: "csv", csv });
+  assert.match(decodeURIComponent(r1.headers.get("location")), /2개를 읽었습니다 \(마진율이 1~100 이 아닌 1줄은 뺐습니다\)/);
+  let m = (await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json()).clients["1002"].productMargins;
+  assert.deepEqual(m, { "사과, 5kg": 25.5, "<b>귤</b>": 12 });
+  await postForm("/super/ads/client/1002/margins", superJar, { op: "add", name: "  배  ", margin: "30" });
+  await postForm("/super/ads/client/1002/margins", superJar, { op: "remove", name: "사과, 5kg" });
+  m = A.parseMargins((await A.getClient(env.DB, "1002")).product_margins);
+  assert.deepEqual(m, { "<b>귤</b>": 12, "배": 30 });
+  assert.match((await postForm("/super/ads/client/1002/margins", superJar, { op: "csv", csv: "a,b\n1,2" })).headers.get("location"), /err=1/);
+  assert.match((await postForm("/super/ads/client/1002/margins", superJar, { op: "add", name: "x", margin: "0" })).headers.get("location"), /err=1/);
+  const big = "상품명,마진율(%)\n" + Array.from({ length: 501 }, (_, i) => `상품${i},20`).join("\n");
+  assert.match(decodeURIComponent((await postForm("/super/ads/client/1002/margins", superJar, { op: "csv", csv: big })).headers.get("location")), /500개까지/);
+  const h = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.ok(h.includes("&lt;b&gt;귤&lt;/b&gt;") && !h.includes("<b>귤</b>"));
+  assert.match(h, /상품별 마진율 <span class="badge badge-ok">2개/);
+  await postForm("/super/ads/client/1002/margins", superJar, { op: "clear" });
+  assert.equal((await A.getClient(env.DB, "1002")).product_margins, "");
+});

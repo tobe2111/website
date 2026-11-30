@@ -240,3 +240,12 @@
 .ads-howto{margin-top:12px;font-size:.88rem}
 .ads-howto summary{cursor:pointer;font-weight:700}
 .ads-howto ol{margin:6px 0 0;padding-left:1.3em;line-height:1.7}
+
+/* 상품별 마진율 */
+.ads-margins .ads-row{justify-content:flex-start;gap:8px;margin:8px 0}
+.ads-margins-add input{font:inherit;min-height:34px;padding:4px 8px;border:1px solid var(--line,#cfd5d0);border-radius:var(--r-md,6px)}
+.ads-margins-add input[name=name]{flex:1;min-width:10rem}
+.ads-margins-add input[name=margin]{width:7rem}
+.ads-margin-list{list-style:none;margin:6px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 12px;font-size:.85rem}
+.ads-margin-list li{display:flex;gap:6px;align-items:center}
+.ads-margin-list li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

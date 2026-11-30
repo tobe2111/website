@@ -71,7 +71,7 @@ export const TABLES = [
   "subscriptions", "billing_payments",
   // 광고 리포트 — 고객별 마진율 · 받을 메일 · 발송 여부 · 전용 링크. 날리면 운영사가 고객마다 다시 정해야 하고
   // 이미 나간 대시보드 링크가 전부 죽는다. 리포트는 다음 날 아침 다시 만들어지지만 함께 둔다(복원 직후 빈 화면이 되지 않게).
-  "ads_clients", "ads_reports", "ads_coupang_reports", "ads_actions", "ads_monthly", "ads_history",
+  "ads_clients", "ads_reports", "ads_coupang_reports", "ads_actions", "ads_monthly", "ads_history", "ads_experiments",
 ];
 
 // 일부러 백업하지 않는 표 — 몇 분이면 사라지는 값이라 복원 대상이 아니다.

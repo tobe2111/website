@@ -64,6 +64,21 @@
   }
   if (sortSel) sortSel.addEventListener("change", arrange);
   if (mgrSel) mgrSel.addEventListener("change", arrange);
+  // 상품별 마진율 CSV — 브라우저가 글자로 읽어(UTF-8, 안 되면 EUC-KR) 폼에 실어 보낸다
+  document.addEventListener("change", function (e) {
+    var input = e.target;
+    if (!input.matches || !input.matches("[data-margins-file]") || !input.files || !input.files[0]) return;
+    var form = input.closest("form"), msg = form.querySelector("[data-margins-msg]"), file = input.files[0];
+    if (file.size > 2000000) { msg.textContent = "파일이 너무 큽니다(2MB 까지)."; input.value = ""; return; }
+    file.arrayBuffer().then(function (buf) {
+      var b = new Uint8Array(buf), t;
+      try { t = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch (err) { t = new TextDecoder("euc-kr").decode(b); }
+      form.querySelector('textarea[name="csv"]').value = t.replace(/^\uFEFF/, "");
+      input.value = "";
+      msg.textContent = "저장하는 중…";
+      form.submit();
+    });
+  });
   var q = document.querySelector("[data-ads-filter]");
   if (q) q.addEventListener("input", function () {
     var v = q.value.trim().toLowerCase();

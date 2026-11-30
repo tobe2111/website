@@ -14,6 +14,7 @@ import { sha256Hex, timingSafeEqual, b64uFromBytes } from "./crypto.js";
 import { json, back } from "./http.js";
 import { cap, EMAIL_RE } from "./util.js";
 import * as D from "./db.js";
+import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
 import { naverAdsReady, getObject, putObject, addRestrictedKeyword, levelOf } from "./naverAds.js";
 
@@ -31,6 +32,10 @@ export function newToken(nBytes = 18) {
   return b64uFromBytes(crypto.getRandomValues(new Uint8Array(nBytes)));
 }
 export const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
+
+// 인정할 전환 — 자동 실행이 어떤 전환 매출을 '광고 덕' 으로 칠지
+export const CONV_BASES = { purchase: "구매만 (추천)", purchase_direct: "직접 구매만", all: "모든 전환" };
+export const MARGINS_MAX = 500;
 
 // 발송 주기. 급한 이상 신호(alerts)는 주기와 상관없이 자동 실행이 바로 보낸다(run.py 가 판단).
 export const FREQUENCIES = { daily: "매일", weekly: "주 1회(월요일)", monthly: "월 1회(월말 보고서만)" };
@@ -74,7 +79,18 @@ function cleanIds(get, prev) {
   return { phone, alimtalk: ["1", "on", "true", true].includes(get("alimtalk")), metaAccountId: meta, googleCustomerId: google,
     manager: cap(String(get("manager") ?? "").trim(), 40), badFields: bad,
     maxBid: Math.round(clampNum(get("max_bid") ?? get("maxBid"), 0, 100000, Number(prev.max_bid) || 0) / 10) * 10,
-    startedAt: startedAtOf(get("started_at"), prev, ["1", "on", "true", true].includes(get("enabled"))) };
+    startedAt: startedAtOf(get("started_at"), prev, ["1", "on", "true", true].includes(get("enabled"))),
+    convBasis: Object.prototype.hasOwnProperty.call(CONV_BASES, String(get("conv_basis") ?? "")) ? String(get("conv_basis")) : (prev.conv_basis || "purchase"),
+    refundRate: refundOf(get("refund_rate"), prev),
+    experiment: ["1", "on", "true", true].includes(get("experiment")) };
+}
+// 반품 · 취소율: 비우면 '' (스마트스토어가 연결돼 있으면 자동), 0~80
+function refundOf(raw, prev) {
+  const v = String(raw ?? "").trim();
+  if (v === "") return "";
+  const n = Number(v.replace(/[%\s]/g, ""));
+  if (!Number.isFinite(n)) return prev.refund_rate || "";
+  return String(Math.round(Math.min(80, Math.max(0, n)) * 10) / 10);
 }
 // 서비스 시작일 — 처음 발송을 켠 날로 잡히고, 운영사가 고칠 수 있다(성과 비교의 '서비스 전' 기준)
 function startedAtOf(raw, prev, enabled) {
@@ -120,6 +136,8 @@ export function clientOut(r) {
     token: r.token, memo: r.memo, addedAt: r.added_at, frequency: r.frequency || "daily",
     phone: r.phone || "", alimtalk: !!r.alimtalk, metaAccountId: r.meta_account_id || "", googleCustomerId: r.google_customer_id || "",
     startedAt: r.started_at || "", tuning: parseTuning(r.tuning), maxBid: Number(r.max_bid) || 0,
+    convBasis: r.conv_basis || "purchase", refundRate: r.refund_rate === "" || r.refund_rate == null ? null : Number(r.refund_rate),
+    productMargins: parseMargins(r.product_margins), experiment: !!r.experiment,
   };
   if (r.last_at) o.last = { at: r.last_at, cost: r.last_cost, profit: r.last_profit, sales: r.last_sales, alerts: r.last_alerts || 0 };
   return o;
@@ -184,9 +202,9 @@ export async function saveReport(db, id, report, text) {
 
 export async function updateClientSettings(db, id, s) {
   await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?,
-    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=? WHERE customer_id=?`,
+    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=? WHERE customer_id=?`,
     s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily",
-    s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", String(id));
+    s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", s.convBasis || "purchase", s.refundRate ?? "", s.experiment ? 1 : 0, String(id));
 }
 export async function rotateClientToken(db, id) {
   const t = newToken();
@@ -758,4 +776,57 @@ export async function actionsFeed(db, since) {
       after: e.measuring ? null : { costPerDay: e.after.cost, profitPerDay: e.after.profit, salesPerDay: e.after.sales || 0 } });
   }
   return out;
+}
+
+// ---------- 상품별 마진율 ----------
+export function parseMargins(raw) {
+  if (!raw) return {};
+  try { const v = JSON.parse(raw); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; }
+}
+const cleanName = (x) => cap(String(x ?? "").replace(/\s+/g, " ").trim(), 200);
+const cleanMargin = (x) => { const n = Number(String(x ?? "").replace(/[%,\s]/g, "")); return Number.isFinite(n) && n >= 1 && n <= 100 ? Math.round(n * 10) / 10 : null; };
+// 마진 계산기에서 내려받은 CSV — '상품명' · '마진율(%)' 열을 찾는다(앞뒤 열 순서는 상관없다)
+export function marginsFromCsv(text) {
+  const rows = parseTable(String(text || "").replace(/^\uFEFF/, ""));
+  if (!rows.length) return { error: "표를 찾지 못했습니다." };
+  const head = rows[0].map((h) => String(h).replace(/\s+/g, ""));
+  const ni = head.findIndex((h) => h === "상품명" || h.includes("상품명"));
+  const mi = head.findIndex((h) => h.startsWith("마진율"));
+  if (ni < 0 || mi < 0) return { error: "'상품명' 과 '마진율(%)' 열이 있는 CSV 가 아닙니다." };
+  const out = {};
+  let bad = 0;
+  for (const r of rows.slice(1)) {
+    const name = cleanName(r[ni]), m = cleanMargin(r[mi]);
+    if (!name) continue;
+    if (m == null) { bad++; continue; }
+    out[name] = m;
+  }
+  return { value: out, bad };
+}
+export async function superAdsMargins(ctx) {
+  const { db, form, params } = ctx;
+  const c = await getClient(db, params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  const to = `${HERE}#c-${c.customer_id}`;
+  let cur = parseMargins(c.product_margins), note = "";
+  const op = String(form.get("op") || "");
+  if (op === "csv") {
+    const r = marginsFromCsv(form.get("csv"));
+    if (r.error) return back(to, r.error, true);
+    cur = form.get("replace") === "1" ? r.value : { ...cur, ...r.value };
+    note = `${Object.keys(r.value).length}개를 읽었습니다${r.bad ? ` (마진율이 1~100 이 아닌 ${r.bad}줄은 뺐습니다)` : ""}.`;
+  } else if (op === "add") {
+    const name = cleanName(form.get("name")), m = cleanMargin(form.get("margin"));
+    if (!name || m == null) return back(to, "상품명과 마진율(1~100)을 넣어 주세요.", true);
+    cur[name] = m; note = "추가했습니다.";
+  } else if (op === "remove") {
+    delete cur[cleanName(form.get("name"))]; note = "뺐습니다.";
+  } else if (op === "clear") {
+    cur = {}; note = "모두 지웠습니다.";
+  } else return back(to, "무엇을 할지 모르겠습니다.", true);
+  const keys = Object.keys(cur);
+  if (keys.length > MARGINS_MAX) return back(to, `상품별 마진율은 ${MARGINS_MAX}개까지입니다. 광고하는 상품만 남겨 주세요.`, true);
+  await D.run(db, "UPDATE ads_clients SET product_margins=? WHERE customer_id=?", keys.length ? JSON.stringify(cur) : "", c.customer_id);
+  await audit(ctx, "광고리포트상품마진", `고객번호 ${c.customer_id} · ${keys.length}개`);
+  return back(to, `상품별 마진율: ${note} 지금 ${keys.length}개.`);
 }

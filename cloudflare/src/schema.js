@@ -1033,7 +1033,11 @@ CREATE TABLE IF NOT EXISTS ads_clients (
   max_bid        INTEGER NOT NULL DEFAULT 0,
   started_at     TEXT NOT NULL DEFAULT '',
   tuning         TEXT NOT NULL DEFAULT '',
-  last_tracking  TEXT NOT NULL DEFAULT ''
+  last_tracking  TEXT NOT NULL DEFAULT '',
+  conv_basis      TEXT NOT NULL DEFAULT 'purchase',
+  refund_rate     TEXT NOT NULL DEFAULT '',
+  product_margins TEXT NOT NULL DEFAULT '',
+  experiment      INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS ads_reports (
   customer_id TEXT PRIMARY KEY,
@@ -1080,6 +1084,13 @@ CREATE TABLE IF NOT EXISTS ads_limits (
   k   TEXT PRIMARY KEY,
   day TEXT NOT NULL,
   n   INTEGER NOT NULL DEFAULT 0
+);
+-- 효과 검증 실험 - 처음 실험이 실린 리포트의 실험군 · 대조군 항목 숫자(하루 평균)를 찍어 두고, 한 기간 뒤 견준다
+CREATE TABLE IF NOT EXISTS ads_experiments (
+  customer_id   TEXT PRIMARY KEY,
+  started_at    TEXT NOT NULL,
+  snapshot_json TEXT NOT NULL DEFAULT '{}',
+  status        TEXT NOT NULL DEFAULT 'running'
 );
 -- 월말 결산 보고서 (고객 · 달마다 한 벌)
 CREATE TABLE IF NOT EXISTS ads_monthly (
@@ -1821,7 +1832,11 @@ async function migrateColumns(db) {
   max_bid        INTEGER NOT NULL DEFAULT 0,
   started_at     TEXT NOT NULL DEFAULT '',
   tuning         TEXT NOT NULL DEFAULT '',
-  last_tracking  TEXT NOT NULL DEFAULT '')`).run();
+  last_tracking  TEXT NOT NULL DEFAULT '',
+  conv_basis      TEXT NOT NULL DEFAULT 'purchase',
+  refund_rate     TEXT NOT NULL DEFAULT '',
+  product_margins TEXT NOT NULL DEFAULT '',
+  experiment      INTEGER NOT NULL DEFAULT 0)`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_reports (
   customer_id TEXT PRIMARY KEY,
   json        TEXT NOT NULL,
@@ -1858,6 +1873,11 @@ async function migrateColumns(db) {
   k   TEXT PRIMARY KEY,
   day TEXT NOT NULL,
   n   INTEGER NOT NULL DEFAULT 0)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_experiments (
+  customer_id   TEXT PRIMARY KEY,
+  started_at    TEXT NOT NULL,
+  snapshot_json TEXT NOT NULL DEFAULT '{}',
+  status        TEXT NOT NULL DEFAULT 'running')`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_monthly (
   customer_id TEXT NOT NULL,
   month       TEXT NOT NULL,
@@ -1872,7 +1892,8 @@ async function migrateColumns(db) {
       ["phone", "TEXT NOT NULL DEFAULT ''"], ["alimtalk", "INTEGER NOT NULL DEFAULT 0"], ["meta_account_id", "TEXT NOT NULL DEFAULT ''"],
       ["google_customer_id", "TEXT NOT NULL DEFAULT ''"], ["manager", "TEXT NOT NULL DEFAULT ''"], ["view_count", "INTEGER NOT NULL DEFAULT 0"],
       ["last_view_at", "TEXT NOT NULL DEFAULT ''"], ["last_mode", "TEXT NOT NULL DEFAULT ''"], ["last_diag", "TEXT NOT NULL DEFAULT ''"],
-      ["max_bid", "INTEGER NOT NULL DEFAULT 0"], ["started_at", "TEXT NOT NULL DEFAULT ''"], ["tuning", "TEXT NOT NULL DEFAULT ''"], ["last_tracking", "TEXT NOT NULL DEFAULT ''"]];
+      ["max_bid", "INTEGER NOT NULL DEFAULT 0"], ["started_at", "TEXT NOT NULL DEFAULT ''"], ["tuning", "TEXT NOT NULL DEFAULT ''"], ["last_tracking", "TEXT NOT NULL DEFAULT ''"],
+      ["conv_basis", "TEXT NOT NULL DEFAULT 'purchase'"], ["refund_rate", "TEXT NOT NULL DEFAULT ''"], ["product_margins", "TEXT NOT NULL DEFAULT ''"], ["experiment", "INTEGER NOT NULL DEFAULT 0"]];
     for (const [col, def] of add) if (!have.has(col)) await db.prepare(`ALTER TABLE ads_clients ADD COLUMN ${col} ${def}`).run();
     const haveA = new Set(((await db.prepare("PRAGMA table_info(ads_actions)").all()).results || []).map((c) => c.name));
     for (const [col, def] of [["op", "TEXT NOT NULL DEFAULT ''"], ["applied", "INTEGER NOT NULL DEFAULT 0"], ["apply_json", "TEXT NOT NULL DEFAULT ''"], ["undone_at", "TEXT NOT NULL DEFAULT ''"]])
