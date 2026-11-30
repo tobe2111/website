@@ -11,8 +11,13 @@
 # AI · 검색엔진용 글 (한글이 깨지지 않게 글자 방식을 밝힌다)
 /llms.txt
   Content-Type: text/plain; charset=utf-8
+# llms-full.txt 는 모든 페이지 본문을 한데 모은 글이라 검색 결과에는 내보내지 않는다
+# (AI 수집기는 그대로 읽는다 — 원래 페이지와 겹쳐 보이지 않게)
 /llms-full.txt
   Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex
+/sitemap.xml
+  Content-Type: application/xml; charset=utf-8
 /robots.txt
   Content-Type: text/plain; charset=utf-8
 /blog/rss.xml
