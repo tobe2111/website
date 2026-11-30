@@ -156,6 +156,7 @@ export function clientOut(r) {
     convBasis: r.conv_basis || "purchase", refundRate: r.refund_rate === "" || r.refund_rate == null ? null : Number(r.refund_rate),
     productMargins: parseMargins(r.product_margins), experiment: !!r.experiment, autopilot: !!r.autopilot,
     autopilotPlus: !!r.autopilot_plus, goal: r.goal === "growth" ? "growth" : "profit", hasNaverKey: !!r.naver_creds,
+    sentOn: r.sent_on || "",
   };
   if (r.last_at) o.last = { at: r.last_at, cost: r.last_cost, profit: r.last_profit, sales: r.last_sales, alerts: r.last_alerts || 0 };
   return o;
@@ -299,6 +300,19 @@ export async function handleApi({ env, db, url, request }) {
     if (t.error) return jres({ error: t.error }, 400);
     await D.run(db, "UPDATE ads_clients SET tuning=? WHERE customer_id=?", JSON.stringify(t.value), tm[1]);
     return jres({ ok: true, tuning: t.value });
+  }
+  // 자동 실행이 고객 한 곳을 다 처리(리포트 · 자동 운영 · 메일)하면 '오늘 보냄'을 남김 — 실행이 도중에 죽어 예비 실행이
+  // 같은 묶음을 다시 돌아도, 이미 받은 고객은 건너뛰게 (고객마다 따로 기록)
+  const sm = /^\/ads\/api\/clients\/(\d{1,20})\/sent$/.exec(path);
+  if (sm) {
+    if (m !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const body = await readJson(request, 1000);
+    if (body.error) return jres({ error: body.error }, body.status);
+    const day = String((body.value && body.value.date) || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return jres({ error: "date 는 YYYY-MM-DD" }, 400);
+    if (!(await getClient(db, sm[1]))) return jres({ error: "등록되지 않은 고객입니다." }, 404);
+    await D.run(db, "UPDATE ads_clients SET sent_on=? WHERE customer_id=?", day, sm[1]);
+    return jres({ ok: true });
   }
   const am = /^\/ads\/api\/autopilot\/(\d{1,20})\/(undo|bids|abtest|negatives|copy|expand|budget)$/.exec(path);
   if (am) {
@@ -761,6 +775,7 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
   if (!Object.prototype.hasOwnProperty.call(APPLY_OPS, op)) return { error: "무엇을 할지 골라 주세요." };
   if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
   const cid = client.customer_id;
+  report = await attachControls(db, cid, report);
   const isAuto = !!(opts && opts.by === "auto");
   if (await recentlyApplied(db, cid, itemId, isAuto)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다(자동 운영은 되돌린 뒤 28일도 쉼). 효과가 데이터에 쌓인 뒤 다시 해 주세요." };
   const genAt = Date.parse(report.generatedAt || "");
@@ -906,7 +921,7 @@ export function stopPlan(report, client = null) {
   // 키워드 + 쇼핑검색 상품 광고(nad-) — 쇼핑 광고주는 광고비 대부분이 상품이라, 손해 상품을 그대로 두면 키워드와 같은 손해가 난다
   const items = [...(Array.isArray(report.items) ? report.items : []), ...(Array.isArray(report.shoppingProducts) ? report.shoppingProducts : [])].filter(Boolean);
   const total = items.reduce((s, i) => s + (Number(i.cost) || 0), 0);
-  const cand = items.filter((i) => /^(nkw|nad)-/.test(String(i.id ?? "")) && i.verdict === "중단 검토" && i.experiment !== "control"
+  const cand = items.filter((i) => /^(nkw|nad)-/.test(String(i.id ?? "")) && i.verdict === "중단 검토" && !isControl(report, i)
     && !(client && String(i.id).startsWith("nkw-") && isBrandKeyword(i.name, client)));
   const loss = items.filter((i) => i.verdict === "중단 검토").reduce((s, i) => s + (Number(i.cost) || 0), 0);   // 대조군·광고그룹 포함
   if (total > 0 && loss / total > STOP_MAX_SHARE)
@@ -938,7 +953,7 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   if (holTail && task === "undo") return { ok: true, skipped: `${holTail} 뒤 4주는 '역효과'를 연휴 탓과 가르기 어려워 되돌리지 않음`, done: [] };
   opts = await withCreds(env, client, opts);
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
-  const report = await getReport(db, client.customer_id);
+  const report = await attachControls(db, client.customer_id, await getReport(db, client.customer_id));
   if (!report) return { ok: true, skipped: "리포트 없음", done: [] };
   const genAt = Date.parse(report.generatedAt || "");
   if (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY)
@@ -1053,7 +1068,7 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
 export const WEEK_BATCH = 15;
 export function weeklyPlan(report) {
   const items = Array.isArray(report && report.items) ? report.items : [];
-  return items.filter((i) => i && /^(nkw|grp)-/.test(String(i.id ?? "")) && i.experiment !== "control" && (i.verdict === "증액" || i.verdict === "감액"))
+  return items.filter((i) => i && /^(nkw|grp)-/.test(String(i.id ?? "")) && !isControl(report, i) && (i.verdict === "증액" || i.verdict === "감액"))
     .sort((a, b) => (Number(b.cost) || 0) - (Number(a.cost) || 0))
     .map((i) => ({ itemId: String(i.id), op: i.verdict === "증액" ? "bid_up" : "bid_down", name: String(i.name || "") }));
 }
@@ -1061,6 +1076,7 @@ export async function applyWeek(env, db, client, report, opts = {}) {
   opts = await withCreds(env, client, opts);
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
+  report = await attachControls(db, client.customer_id, report);
   const plan = weeklyPlan(report);
   const applied = [], skipped = [];
   let tried = 0;
@@ -1083,9 +1099,28 @@ export async function applyWeek(env, db, client, report, opts = {}) {
 // 이 광고그룹 · 캠페인 아래에 실험 대조군 키워드가 있으면 손대지 않는다 (그룹 입찰가 · 예산 · 키워드 추가가 대조군에도 번짐)
 function controlUnder(report, { adgroupId = "", campaignId = "" }) {
   const items = Array.isArray(report.items) ? report.items : [];
+  const ctl = report._ctl;
+  if (ctl && ((adgroupId && ctl.groups.has(String(adgroupId))) || (campaignId && ctl.camps.has(String(campaignId))))) return true;
   return items.some((i) => i && i.experiment === "control" &&
     ((adgroupId && i.adgroupId === adgroupId) || (campaignId && i.campaignId === campaignId)));
 }
+// 실험 대조군은 세 곳에서 모아 지킨다: ① 리포트 표의 표시 ② 표가 300줄로 잘려도 빠지지 않게 엔진이 따로 보내는 목록
+// ③ 실험을 시작할 때 저장한 대조군 (그 뒤 판정이 '중단 검토' 등으로 바뀌어 표시가 사라져도 대조군은 대조군)
+export async function attachControls(db, cid, report) {
+  if (!report || report._ctl) return report;
+  const ids = new Set(), groups = new Set(), camps = new Set();
+  const add = (i) => { if (!i) return; if (i.id != null) ids.add(String(i.id)); if (i.adgroupId) groups.add(String(i.adgroupId)); if (i.campaignId) camps.add(String(i.campaignId)); };
+  for (const i of Array.isArray(report.items) ? report.items : []) if (i && i.experiment === "control") add(i);
+  for (const i of Array.isArray(report.experimentControl) ? report.experimentControl : []) add(i);
+  const row = await D.first(db, "SELECT snapshot_json, status FROM ads_experiments WHERE customer_id=?", String(cid)).catch(() => null);
+  if (row && row.status === "running") {
+    let snap = {};
+    try { snap = JSON.parse(row.snapshot_json || "{}") || {}; } catch {}
+    for (const id of Object.keys(snap.control || {})) ids.add(String(id));
+  }
+  return { ...report, _ctl: { ids, groups, camps } };
+}
+const isControl = (report, i) => !!i && (i.experiment === "control" || !!(report && report._ctl && report._ctl.ids.has(String(i.id))));
 const VERDICT_FOR_OP = { bid_up: ["증액"], bid_down: ["감액", "중단 검토"], off: ["중단 검토", "감액"] };
 async function applyCore(env, db, client, { itemId, op, expected, preview }, report, opts) {
   const cid = client.customer_id;
@@ -1136,7 +1171,7 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
 
   const item = findItem("naver", report, null, itemId);
   if (!item) return { error: "최신 리포트에 없는 항목입니다." };
-  if (item.experiment === "control") return { error: CONTROL_MSG };
+  if (isControl(report, item)) return { error: CONTROL_MSG };
   const level = levelOf(itemId);
   if (level === "adgroup" && controlUnder(report, { adgroupId: itemId })) return { error: CONTROL_MSG };
   if (level === "campaign" && controlUnder(report, { campaignId: itemId })) return { error: CONTROL_MSG };

@@ -1129,3 +1129,12 @@ test("쿠팡 목표 광고수익률: 손익분기 × 부가세 ÷ 실제 매출 
   assert.equal(a.below, true);
   assert.equal(a.realShare, 0.5);
 });
+
+test("고객별 '오늘 보냄' 기록: 연동 키로만 남기고, 고객 설정과 함께 자동 실행에 돌려줌", async () => {
+  await api("POST", "/ads/api/clients/sync", { clients: [{ id: "8899", name: "보냄기록" }] });
+  assert.equal((await api("PUT", "/ads/api/clients/8899/sent", { date: "2026-11-30" }, "")).status, 401);
+  assert.equal((await api("PUT", "/ads/api/clients/8899/sent", { date: "어제" })).status, 400);
+  assert.equal((await api("PUT", "/ads/api/clients/8899/sent", { date: "2026-11-30" })).status, 200);
+  const got = await (await api("POST", "/ads/api/clients/sync", { clients: [{ id: "8899", name: "보냄기록" }] })).json();
+  assert.equal(got.clients["8899"].sentOn, "2026-11-30");
+});
