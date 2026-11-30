@@ -80,6 +80,10 @@
       ".tg-plans{display:grid;gap:12px;max-width:560px;margin-top:16px}.tg-plan{padding:18px;border-radius:12px;border:1px solid var(--line,#dfe3e8);background:#fff}" +
       ".tg-plan--auto{border:2px solid var(--accent);background:#f5f7ff}.tg-plan--auto .tg-c__p{color:var(--accent)}.tg-plan .agree{display:flex;gap:8px;align-items:flex-start;margin:12px 0;font-size:13.5px;line-height:1.5}" +
       ".tg-plan .agree input{margin-top:3px;flex:none;width:18px;height:18px}.tg-plan .btn{width:100%;margin-top:12px}.tg-plan .agree + .btn{margin-top:0}" +
+      ".tg-pays{margin:14px 0;max-width:560px}.tg-pays summary{cursor:pointer;font-weight:600;font-size:14.5px}.tg-pays table{width:100%;margin-top:8px;font-size:14px;border-collapse:collapse}" +
+      ".tg-pays th,.tg-pays td{padding:7px 6px;border-bottom:1px solid var(--line,#e4e8ef);text-align:left}.tg-pays .n{text-align:right}.tg-bad{color:#b42318}" +
+      ".tg-why{margin-top:12px;padding:16px;border:1px solid var(--line,#dfe3e8);border-radius:12px;max-width:520px;background:#fff}.tg-why p{margin:0 0 8px;font-weight:600}" +
+      ".tg-why__o{display:flex;gap:8px;align-items:center;padding:5px 0;font-size:14.5px}.tg-why input[type=text]{width:100%;margin-top:8px;min-height:42px;padding:0 10px;border:1px solid #cfd5df;border-radius:8px;font:inherit}" +
       "[data-subpage] a.btn{text-decoration:none}[data-subpage] a.btn--blue{color:#fff}" +
       ".tg::backdrop{background:rgba(10,12,16,.68)}.tg h2:focus{outline:none}" }));
   }
@@ -134,6 +138,17 @@
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
   }
   let noteT = 0;
+  function passNote(until) { // until = 이 날 0시에 끝남 → 남은 날 = until - 오늘
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), left = Math.round((Date.parse(until) - Date.parse(today)) / 86400e3);
+    if (left > 3 || left < 1) return;
+    try { if (sessionStorage.getItem("tg-pass-note") === until) return; sessionStorage.setItem("tg-pass-note", until); } catch (e) {}
+    css(); let b = d.querySelector(".tg-note");
+    if (!b) { b = el("div", { class: "tg-note", role: "status" }); d.body.appendChild(b); }
+    const last = new Date(Date.parse(until) - 86400e3), md = EN ? last.toISOString().slice(5, 10) : `${last.getUTCMonth() + 1}월 ${last.getUTCDate()}일`;
+    b.textContent = EN ? `Your 30-day pass ends on ${md}.` : `30일 이용권이 ${md}까지입니다.`;
+    b.appendChild(el("a", { href: PAGE + "#plan", "data-pass-renew": "", text: EN ? "Extend" : "연장하기" }));
+    b.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { b.hidden = true; }, 9000);
+  }
   function note(n) {
     css();
     let b = d.querySelector(".tg-note");
@@ -153,6 +168,7 @@
     } else if (typeof r.uses === "number") setLocal(r.uses);
     if (!r.allowed) { modal(opt); return false; }
     if (!r.subscribed && typeof r.remaining === "number") note(r.remaining);
+    if (r.passUntil) passNote(r.passUntil);
     return true;
   }
   window.UTGate = { use, me };
@@ -169,6 +185,9 @@
     aT: "Monthly auto-renew", aP: "₩5,900 / month", aS: "Card on file, charged on the same day every month. Cancel any time.",
     bT: "30-day pass", bP: "₩9,900", bS: "Pay once with card or an easy-pay app. No auto-renewal — buy again when it ends.", bGo: "Buy a 30-day pass", bMore: "Add 30 days",
     needAgree: "Please tick the box to confirm the auto-billing terms.", go: "Start auto-renew — ₩5,900/month", goOff: "Subscription coming soon",
+    history: "Payment history", hD: "Date", hK: "Plan", hA: "Amount", hR: "Receipt", kAuto: "Auto-renew", kPass: "30-day pass", receipt: "View receipt", paid: "Paid", failed: "Failed",
+    why: "Before you go — why are you canceling?", whyGo: "Cancel subscription", whyBack: "Keep my plan", whyNote: "Anything else? (optional)",
+    whys: { price: "It costs too much", pass: "I'd rather use the 30-day pass", rarely: "I don't use it often", feature: "A feature I need is missing", other: "I use another tool", etc: "Other" },
     cancel: "Cancel subscription", confirm: "Cancel now? Access stops immediately and the rest of this month is not refunded.", sdk: "Could not open the card window. Please reload (an ad blocker may be blocking it).",
     msg: { ok: "Subscribed. All tools are now unlimited.", passok: "Your 30-day pass is active. All tools are now unlimited.", canceled: "Card registration was canceled.", cardfail: "Card registration failed. Please try again.", payfail: "Payment failed: ", unknown: "We could not confirm the payment yet. Please check again in a few minutes — you will not be charged twice.", mismatch: "Card details did not match your login. Please try again.", login: "Login failed. Please try again.", off: "Subscriptions are being set up." },
   } : {
@@ -180,6 +199,9 @@
     bT: "30일 이용권", bP: "9,900원", bS: "카드 · 간편결제로 한 번만 결제합니다. 자동결제가 없어 끝나면 다시 구매하시면 됩니다.", bGo: "30일 이용권 구매", bMore: "30일 더 연장",
     agree: "지금 5,900원이 결제되고, 이후 매달 같은 날 5,900원이 자동결제되는 것에 동의합니다. 해지하면 그 즉시 이용이 멈추고 이번 달 남은 기간은 일할 환불되지 않는다는 것을 확인했습니다.",
     needAgree: "자동결제 안내를 확인하고 동의에 표시해 주세요.", go: "월 5,900원 자동결제 시작", goOff: "구독 준비 중",
+    history: "결제 내역", hD: "날짜", hK: "요금제", hA: "금액", hR: "영수증", kAuto: "매달 자동결제", kPass: "30일 이용권", receipt: "영수증 보기", paid: "결제됨", failed: "실패",
+    why: "해지하시는 이유를 알려 주세요. 더 나은 도구를 만드는 데 씁니다.", whyGo: "해지하기", whyBack: "계속 쓸게요", whyNote: "더 하실 말씀 (선택)",
+    whys: { price: "가격이 부담돼요", pass: "30일 이용권으로 바꿀래요", rarely: "자주 안 써요", feature: "필요한 기능이 없어요", other: "다른 도구를 써요", etc: "기타" },
     cancel: "구독 해지", confirm: "지금 해지할까요? 해지하면 그 즉시 이용이 멈추고, 이번 달 남은 기간은 환불되지 않습니다.", sdk: "결제 창을 불러오지 못했습니다. 새로고침해 주세요. (광고 차단 프로그램이 막고 있을 수 있습니다)",
     msg: { ok: "구독이 시작됐습니다. 이제 모든 도구를 제한 없이 쓰실 수 있습니다.", passok: "30일 이용권이 시작됐습니다. 이제 모든 도구를 제한 없이 쓰실 수 있습니다.", canceled: "카드 등록을 취소하셨습니다.", cardfail: "카드 등록에 실패했습니다. 다시 시도해 주세요.", payfail: "결제에 실패했습니다: ", unknown: "결제 결과를 아직 확인하지 못했습니다. 몇 분 뒤 다시 확인해 주세요. 두 번 결제되지 않습니다.", mismatch: "카드 등록 정보가 로그인한 계정과 맞지 않습니다. 다시 시도해 주세요.", login: "로그인에 실패했습니다. 다시 시도해 주세요.", off: "구독 결제를 준비하고 있습니다." },
   };
@@ -245,15 +267,33 @@
     if (!auto && !pass) dl.appendChild(row(S.uses, `${Math.min(m.uses, m.free)} / ${m.free}`));
     if (s && s.lastError && s.status === "past_due") dl.appendChild(row(EN ? "Last error" : "실패 이유", s.lastError));
     box.appendChild(dl);
+    const pays = [...((s && s.pays) || []), ...((s && s.pass && s.pass.pays) || [])].sort((x, y) => String(y.d).localeCompare(String(x.d))).slice(0, 12);
+    if (pays.length) {
+      const tb = el("tbody", {}, pays.map((x) => el("tr", {}, [el("td", { text: dt(x.d) }), el("td", { text: x.k === "pass" ? S.kPass : S.kAuto }), el("td", { class: "n", text: won(x.a) }),
+        el("td", {}, [x.ok ? (x.r ? el("a", { href: x.r, target: "_blank", rel: "noopener", "data-receipt": "", text: S.receipt }) : d.createTextNode(S.paid)) : el("span", { class: "tg-bad", text: S.failed })])])));
+      box.appendChild(el("details", { class: "tg-pays" }, [el("summary", { text: S.history + ` (${pays.length})` }),
+        el("table", {}, [el("thead", {}, [el("tr", {}, [S.hD, S.hK, S.hA, S.hR].map((t, i) => el("th", { class: i === 2 ? "n" : "", text: t })))]), tb])]));
+    }
     const btns = el("div", { class: "tl__pop-btns" });
     if (!m.user) { box.appendChild(el("p", { text: S.guest })); actions(m, location.pathname).forEach((b) => btns.appendChild(b)); }
     else if (auto) {
       const c = el("button", { type: "button", class: "btn btn--ghost", "data-sub-cancel": "", text: S.cancel });
-      c.addEventListener("click", async () => {
-        if (!confirm(S.confirm)) return;
-        c.disabled = true;
-        await fetch("/api/sub/cancel", { method: "POST", credentials: "same-origin" }).catch(() => null);
-        history.replaceState(null, "", location.pathname); render();
+      c.addEventListener("click", () => {
+        if (box.querySelector(".tg-why")) return;
+        const opts = Object.entries(S.whys).map(([k, t], n) => el("label", { class: "tg-why__o" }, [el("input", Object.assign({ type: "radio", name: "tg-why", value: k }, n === 0 ? { checked: "" } : {})), el("span", { text: t })]));
+        const note = el("input", { type: "text", maxlength: "200", placeholder: S.whyNote, "data-why-note": "" });
+        const go = el("button", { type: "button", class: "btn btn--ghost", "data-sub-cancel-go": "", text: S.whyGo });
+        const back = el("button", { type: "button", class: "btn btn--blue", text: S.whyBack });
+        const w = el("div", { class: "tg-why", role: "group" }, [el("p", { text: S.why }), ...opts, note, el("div", { class: "tl__pop-btns" }, [back, go])]);
+        back.addEventListener("click", () => w.remove());
+        go.addEventListener("click", async () => {
+          if (!confirm(S.confirm)) return;
+          go.disabled = true;
+          const reason = (w.querySelector("input[name=tg-why]:checked") || {}).value || "etc";
+          await fetch("/api/sub/cancel", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ reason, note: note.value }) }).catch(() => null);
+          history.replaceState(null, "", location.pathname); render();
+        });
+        c.after(w);
       });
       btns.appendChild(c);
     } else if (!m.billing) btns.appendChild(el("button", { type: "button", class: "btn btn--ghost", disabled: "", "data-gate-off": "", text: S.goOff }));

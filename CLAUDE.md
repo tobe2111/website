@@ -77,6 +77,8 @@
   모델 파일은 공개 저장소에 절대 넣지 않는다.
 - 2026-11-30: 관리자 계정(`tobe2111` · 추가 계정 `mechanic` 등 모두) 3D 도구 무제한 — 관리자 로그인 때 1년짜리 `ut_owner` 쿠키(Domain=ur-team.com, 서명 열쇠 = 관리자 비밀번호에서 나온 값)를 남기고 `/api/tools/use` · `/api/me` 가 통과시킨다.
   관리자 → 설정 · 백업 → '3D 도구 무제한' 카드에서 기기별로 켜고 끈다. 비밀번호를 바꾸면 모든 기기에서 풀린다.
+- 2026-11-30: GitHub Secret `TOOLS_CRON_KEY` 확인 — 수동 실행 응답 200(키 일치). 정기 작업은 **기본 갈래**(seocho)에 있어야 돌아서 `tools-sub-renew.yml` 을 그 갈래에도 넣음.
+  토스 답변: 자동결제에 간편결제(네이버페이 · 토스페이)는 **불가** → 간편결제는 30일 이용권(일반 결제창)으로만.
 - 남은 것: 구글(`GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET`) 또는 카카오(유어딜 앱 `KAKAO_REST_API_KEY` · `KAKAO_CLIENT_SECRET`) 로그인 키,
   GitHub Actions Secret `TOOLS_CRON_KEY`(= `CRON_KEY` 와 같은 값). 설정 상태는 관리자 → '구독' 탭 맨 위 줄에서 보인다.
 
