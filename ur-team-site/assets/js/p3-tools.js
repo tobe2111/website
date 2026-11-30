@@ -58,6 +58,19 @@
   // 한 파일에 물체가 여럿 든 경우(3MF 의 여러 물체, OBJ 의 o/g 묶음, glTF 의 여러 노드, 문자 STL 의 여러 solid)를 부품으로 나눠 둔다
   const mesh = (pos, idx) => ({ pos: pos instanceof Float32Array ? pos : new Float32Array(pos), idx: idx instanceof Uint32Array ? idx : new Uint32Array(idx) });
   const part = (name, m) => Object.assign(m, { name: String(name || "").trim() });
+  // ── 부품 색: 파일에 든 색 > 이름에 적힌 색(검정 · 투명 …) > 구분 색. 사람이 고르면 그 색 ──────────
+  // 색은 [r, g, b] (0~1, 화면에 보이는 값), 투명도는 a (1 = 불투명)
+  const NAMED = [
+    [/투명|clear|transparent|translucent/i, [0.8, 0.88, 0.93], 0.38], [/검정|검은|블랙|black/i, [0.13, 0.13, 0.14]], [/흰|하얀|화이트|white|아이보리|ivory/i, [0.94, 0.94, 0.92]],
+    [/회색|그레이|gr[ae]y|실버|silver|메탈|metal/i, [0.62, 0.64, 0.67]], [/빨강|빨간|레드|\bred\b/i, [0.85, 0.16, 0.16]], [/주황|오렌지|orange/i, [0.96, 0.5, 0.12]],
+    [/노랑|노란|옐로|yellow/i, [0.97, 0.82, 0.14]], [/초록|녹색|그린|green|민트|mint/i, [0.16, 0.6, 0.32]], [/남색|네이비|navy/i, [0.11, 0.16, 0.42]],
+    [/파랑|파란|블루|blue|하늘/i, [0.16, 0.38, 0.88]], [/보라|퍼플|purple|라벤더|lavender/i, [0.52, 0.32, 0.78]], [/분홍|핑크|pink/i, [0.96, 0.52, 0.72]],
+    [/갈색|브라운|brown|우드|wood|나무/i, [0.52, 0.34, 0.2]], [/금색|골드|gold/i, [0.84, 0.67, 0.22]],
+  ];
+  const nameColor = (n) => { for (const [re, c, a] of NAMED) if (re.test(n)) return { c, a: a || 1 }; return null; };
+  const fromHex = (h) => { const m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(String(h || "").trim()); if (!m) return null; const v = parseInt(m[1], 16); return { c: [(v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255], a: m[2] ? parseInt(m[2], 16) / 255 : 1 }; };
+  const toHex = (c) => "#" + c.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0")).join("");
+  const lin2s = (v) => Math.pow(Math.max(0, v), 1 / 2.2), s2lin = (v) => Math.pow(Math.max(0, v), 2.2);
   function weld(pos) { // 같은 자리의 꼭짓점을 하나로 (STL 은 삼각형마다 꼭짓점을 따로 적는다)
     const n = pos.length / 3, map = new Map(), out = [], idx = new Uint32Array(n);
     for (let i = 0; i < n; i++) {
@@ -164,11 +177,20 @@
     if (!names.length) throw new Error("3MF");
     const main = names.find((n) => /^\/?3D\/3dmodel\.model$/i.test(n)) || names[0], objs = {};
     let unit = 1;
+    const mats = {}; // 색 묶음: id → ["#RRGGBB", …]
     for (const n of names) { // 프로젝트 3MF 는 물체를 다른 .model 파일에 나눠 두기도 한다
       const doc = xmlDoc(new TextDecoder().decode(await files[n]));
+      for (const g of doc.getElementsByTagName("*")) {
+        const t = g.localName;
+        if (t === "basematerials") mats[g.getAttribute("id")] = [...g.children].map((b) => b.getAttribute("displaycolor"));
+        else if (t === "colorgroup") mats[g.getAttribute("id")] = [...g.children].map((b) => b.getAttribute("color"));
+      }
       if (n === main) unit = { micron: 0.001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000 }[doc.documentElement.getAttribute("unit") || "millimeter"] || 1;
       for (const o of doc.getElementsByTagName("object")) {
         const id = o.getAttribute("id"), key = (n === main ? "" : "/" + n.replace(/^\//, "")) + "#" + id, m = o.getElementsByTagName("mesh")[0], rec = { name: o.getAttribute("name") || "", comps: [] };
+        { let pid = o.getAttribute("pid"), pi = o.getAttribute("pindex"); const t0 = m && m.getElementsByTagName("triangle")[0];
+          if (pid == null && t0) { pid = t0.getAttribute("pid"); pi = t0.getAttribute("p1"); }
+          if (pid != null) rec.hex = (mats[pid] || [])[+(pi || 0)] || null; }
         if (m) {
           const pos = [], idx = [];
           for (const v of m.getElementsByTagName("vertex")) pos.push(+v.getAttribute("x"), +v.getAttribute("y"), +v.getAttribute("z"));
@@ -187,7 +209,7 @@
     const doc = xmlDoc(new TextDecoder().decode(await files[main])), items = [...doc.getElementsByTagName("item")];
     const list = items.length ? items.map((it) => ["#" + it.getAttribute("objectid"), tf3(it.getAttribute("transform"))]) : Object.keys(objs).filter((k) => k.startsWith("#")).map((k) => [k, I3]);
     const out = [];
-    for (const [key, M] of list) { const pos = [], idx = []; inst(key, M, pos, idx); if (idx.length) out.push(part(objs[key]?.name || (EN ? "Object " : "물체 ") + key.slice(1), mesh(pos, idx))); }
+    for (const [key, M] of list) { const pos = [], idx = []; inst(key, M, pos, idx); if (idx.length) { const q = part(objs[key]?.name || (EN ? "Object " : "물체 ") + key.slice(1), mesh(pos, idx)), fc = fromHex(objs[key]?.hex); if (fc) q.fileCol = fc; out.push(q); } }
     if (!out.length) throw new Error("3MF");
     return out;
   }
@@ -247,7 +269,12 @@
           const ix = pr.indices != null ? acc(pr.indices) : [...Array(p.length / 3).keys()];
           for (let i = 0; i < ix.length; i += 3) idx.push(base + ix[i], base + ix[i + 2], base + ix[i + 1]);
         }
-        if (idx.length) out.push(part(n.name || json.meshes[n.mesh].name || (EN ? "Mesh " : "메시 ") + (out.length + 1), mesh(pos, idx)));
+        if (idx.length) {
+          const q = part(n.name || json.meshes[n.mesh].name || (EN ? "Mesh " : "메시 ") + (out.length + 1), mesh(pos, idx));
+          const mi = json.meshes[n.mesh].primitives.find((pr) => pr.material != null)?.material, f = mi != null && json.materials?.[mi]?.pbrMetallicRoughness?.baseColorFactor;
+          if (f && f.length >= 3) q.fileCol = { c: f.slice(0, 3).map(lin2s), a: f[3] ?? 1 };
+          out.push(q);
+        }
       }
       for (const c of n.children || []) visit(c, m);
     };
@@ -384,15 +411,15 @@
       return new Blob([head, m.pos.buffer.slice(m.pos.byteOffset, m.pos.byteOffset + m.pos.byteLength), b]);
     },
     async "3mf"(ps) {
-      const objs = [], items = [];
+      const objs = [], items = [], cols = ps.map((m) => m.col || m.autoCol), MID = ps.length + 1;
       ps.forEach((m, i) => {
         const P = m.pos, I = m.idx, vs = [], ts = [];
         for (let k = 0; k < P.length; k += 3) vs.push(`<vertex x="${f6(P[k])}" y="${f6(P[k + 1])}" z="${f6(P[k + 2])}"/>`);
         for (let t = 0; t < I.length; t += 3) ts.push(`<triangle v1="${I[t]}" v2="${I[t + 1]}" v3="${I[t + 2]}"/>`);
-        objs.push(`<object id="${i + 1}" name="${xmlEsc(label(m, i))}" type="model"><mesh><vertices>${vs.join("")}</vertices><triangles>${ts.join("")}</triangles></mesh></object>`);
+        objs.push(`<object id="${i + 1}" name="${xmlEsc(label(m, i))}" type="model"${cols[i] ? ` pid="${MID}" pindex="${i}"` : ""}><mesh><vertices>${vs.join("")}</vertices><triangles>${ts.join("")}</triangles></mesh></object>`);
         items.push(`<item objectid="${i + 1}"/>`);
       });
-      const model = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">UrTeam 3D converter</metadata><resources>${objs.join("")}</resources><build>${items.join("")}</build></model>`;
+      const model = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">UrTeam 3D converter</metadata><resources>${cols.some(Boolean) ? `<basematerials id="${MID}">${ps.map((m, i) => `<base name="${xmlEsc(label(m, i))}" displaycolor="${(cols[i] ? toHex(cols[i].c) + (cols[i].a < 1 ? Math.round(cols[i].a * 255).toString(16).padStart(2, "0") : "") : "#D9D9D9").toUpperCase()}"/>`).join("")}</basematerials>` : ""}${objs.join("")}</resources><build>${items.join("")}</build></model>`;
       return zip([
         { name: "[Content_Types].xml", data: enc.encode('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>') },
         { name: "_rels/.rels", data: enc.encode('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>') },
@@ -408,12 +435,13 @@
         views.push({ buffer: 0, byteOffset: off, byteLength: pos.byteLength, target: 34962 }); off += pos.byteLength;
         views.push({ buffer: 0, byteOffset: off, byteLength: idx.byteLength, target: 34963 }); off += idx.byteLength;
         accs.push({ bufferView: i * 2, componentType: 5126, count: n, type: "VEC3", min: mn, max: mx }, { bufferView: i * 2 + 1, componentType: 5125, count: idx.length, type: "SCALAR" });
-        meshes.push({ name: label(m, i), primitives: [{ attributes: { POSITION: i * 2 }, indices: i * 2 + 1, material: 0 }] });
+        meshes.push({ name: label(m, i), primitives: [{ attributes: { POSITION: i * 2 }, indices: i * 2 + 1, material: i }] });
         nodes.push({ name: label(m, i), mesh: i });
         chunks.push(pos, idx);
       });
       const json = { asset: { version: "2.0", generator: "UrTeam 3D converter" }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes,
-        materials: [{ pbrMetallicRoughness: { baseColorFactor: [0.85, 0.85, 0.85, 1], metallicFactor: 0, roughnessFactor: 0.7 } }],
+        materials: ps.map((m, i) => { const c = m.col || m.autoCol; return { name: label(m, i), ...(c && c.a < 1 ? { alphaMode: "BLEND" } : {}),
+          pbrMetallicRoughness: { baseColorFactor: c ? [...c.c.map(s2lin), c.a] : [0.85, 0.85, 0.85, 1], metallicFactor: 0, roughnessFactor: 0.7 } }; }),
         buffers: [{ byteLength: off }], bufferViews: views, accessors: accs };
       let js = enc.encode(JSON.stringify(json)); const jp = (4 - (js.length % 4)) % 4; js = new Uint8Array([...js, ...new Array(jp).fill(32)]);
       const h = new DataView(new ArrayBuffer(20)), total = 12 + 8 + js.length + 8 + off;
@@ -429,7 +457,8 @@
   const cv = $("canvas[data-view]"), gl = cv.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true });
   let prog, vao, parts = [], ranges = [], info = null, hi = -1, yaw = 0.7, pitch = 0.55, zoom = 1, drag = null, raf = 0;
   const COLORS = [[.15, .36, .96], [.93, .45, .12], [.12, .62, .42], [.78, .2, .5], [.55, .38, .9], [.85, .68, .1], [.1, .6, .75], [.6, .4, .25], [.4, .55, .15], [.9, .3, .3]];
-  const colorOf = (i) => (parts.length === 1 ? COLORS[0] : COLORS[i % COLORS.length]);
+  const colOf = (i) => parts[i].col || parts[i].autoCol || { c: parts.length === 1 ? COLORS[0] : COLORS[i % COLORS.length], a: 1 };
+  const colorOf = (i) => colOf(i).c;
   if (gl) {
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
     prog = gl.createProgram();
@@ -438,10 +467,10 @@
       void main(){ vec3 p=(aP-uC)*uS; p=vec3(p.x,p.z,-p.y); float c=cos(uYaw),s=sin(uYaw); p=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x); c=cos(uPitch); s=sin(uPitch); p=vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);
         p.z-=3.0; vP=p; gl_Position=vec4(p.x*2.4/max(uAsp,1.),p.y*2.4*min(uAsp,1.),(p.z*10.5+10.)/-9.5,-p.z); }`));
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
-      precision highp float; in vec3 vP; uniform vec3 uCol; out vec4 o;
+      precision highp float; in vec3 vP; uniform vec3 uCol; uniform float uA; out vec4 o;
       void main(){ vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.z<0.) n=-n; vec3 L=normalize(vec3(.4,.7,.6));
         float k=.32+.62*max(dot(n,L),0.)+.14*max(dot(n,normalize(vec3(-.7,.1,.5))),0.); float sp=pow(max(dot(n,normalize(L+vec3(0,0,1))),0.),40.);
-        o=vec4(uCol*k+sp*.25,1.); }`));
+        o=vec4(uCol*k+sp*.25,uA); }`));
     gl.linkProgram(prog);
   }
   const U = (n) => gl.getUniformLocation(prog, n);
@@ -462,11 +491,12 @@
     gl.useProgram(prog); gl.bindVertexArray(vao);
     gl.uniform3fv(U("uC"), info.mn.map((v, k) => v + info.size[k] / 2)); gl.uniform1f(U("uS"), 2 / Math.max(1e-6, Math.hypot(...info.size)) * zoom);
     gl.uniform1f(U("uYaw"), yaw); gl.uniform1f(U("uPitch"), pitch); gl.uniform1f(U("uAsp"), w / h);
-    parts.forEach((p, i) => {
-      if (!p.on) return;
-      const c = colorOf(i); gl.uniform3fv(U("uCol"), hi < 0 || hi === i ? c : c.map((v) => v * 0.25 + 0.6));
-      gl.drawElements(gl.TRIANGLES, ranges[i][1], gl.UNSIGNED_INT, ranges[i][0] * 4);
-    });
+    const one = (i) => { const { c, a } = colOf(i); gl.uniform3fv(U("uCol"), hi < 0 || hi === i ? c : c.map((v) => v * 0.25 + 0.6)); gl.uniform1f(U("uA"), a); gl.drawElements(gl.TRIANGLES, ranges[i][1], gl.UNSIGNED_INT, ranges[i][0] * 4); };
+    // 불투명한 부품을 먼저, 투명한 부품(투명 커버 등)은 나중에 겹쳐 그린다
+    parts.forEach((p, i) => { if (p.on && colOf(i).a >= 1) one(i); });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    parts.forEach((p, i) => { if (p.on && colOf(i).a < 1) one(i); });
+    gl.depthMask(true); gl.disable(gl.BLEND);
   }
   const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
   cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
@@ -537,7 +567,7 @@
     } catch (e) { busy(false); say(L.fail + (e.message || e), true); }
   }
   function use(list, name, quiet) { // 읽은 부품(또는 만든 모델)을 화면에 올린다
-    parts = list; parts.forEach((p) => { p.on = true; }); scaleNow = 1; if ($("[data-resize]")) $("[data-resize]").value = 100;
+    parts = list; parts.forEach((p) => { p.on = true; if (!p.col) p.autoCol = p.fileCol || nameColor(p.name) || null; }); scaleNow = 1; if ($("[data-resize]")) $("[data-resize]").value = 100;
     baseName = name; upload(); refresh(); root.classList.add("is-ready"); offer(false);
     if (!quiet) beacon("open");
   }
@@ -557,14 +587,35 @@
       p.st = p.st || analyze(p, true);
       const li = d.createElement("li"), lab = d.createElement("label"), cb = d.createElement("input"), dot = d.createElement("i"), nm = d.createElement("span"), meta = d.createElement("small");
       cb.type = "checkbox"; cb.checked = p.on; cb.addEventListener("change", () => { p.on = cb.checked; refresh(); });
-      dot.style.background = `rgb(${colorOf(i).map((v) => Math.round(v * 255)).join(",")})`; dot.setAttribute("aria-hidden", "true");
+      const sw = d.createElement("button"); sw.type = "button"; sw.className = "tl__sw" + (colOf(i).a < 1 ? " is-clear" : "");
+      sw.style.setProperty("--c", `rgb(${colorOf(i).map((v) => Math.round(v * 255)).join(",")})`); sw.title = sw.ariaLabel = `${p.name} ${EN ? "color" : "색 바꾸기"}`;
+      sw.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); palette(sw, i); });
       nm.textContent = p.name; meta.textContent = `${p.st.size.map((v) => fmt(v, 0)).join("×")} mm · ${EN ? "about " : "약 "}${fmt(p.st.est, 1)} g`;
-      lab.append(cb, dot, nm, meta); li.appendChild(lab);
+      lab.append(cb, sw, nm, meta); li.appendChild(lab);
       li.addEventListener("pointerenter", () => { if (parts.length > 1) { hi = i; kick(); } });
       li.addEventListener("pointerleave", () => { hi = -1; kick(); });
       box.appendChild(li);
     });
   }
+  // 색 고르기 창: 자주 쓰는 필라멘트 · 레진 색 + 투명 + 직접 고르기 + 원래대로
+  const SW = [["흰색", "White", "#F0F0EB"], ["검정", "Black", "#222224"], ["회색", "Gray", "#9EA3AB"], ["빨강", "Red", "#D92929"], ["주황", "Orange", "#F5801F"], ["노랑", "Yellow", "#F7D124"],
+    ["초록", "Green", "#299952"], ["파랑", "Blue", "#2961E0"], ["남색", "Navy", "#1C296B"], ["보라", "Purple", "#8552C7"], ["분홍", "Pink", "#F585B8"], ["갈색", "Brown", "#855733"], ["금색", "Gold", "#D6AB38"], ["투명", "Clear", "#CCE0EE61"]];
+  let pal = null;
+  function palette(btn, i) {
+    if (pal) { const same = pal.dataset.i == i; pal.remove(); pal = null; if (same) return; }
+    pal = d.createElement("div"); pal.className = "tl__pal"; pal.dataset.i = i; pal.setAttribute("role", "dialog"); pal.setAttribute("aria-label", `${parts[i].name} ${EN ? "color" : "색"}`);
+    const set = (c) => { parts[i].col = c; pal?.remove(); pal = null; list(); kick(); btn.focus?.(); };
+    for (const [ko, en, hx] of SW) { const b = d.createElement("button"); b.type = "button"; b.title = b.ariaLabel = EN ? en : ko; b.style.setProperty("--c", hx.slice(0, 7)); if (hx.length > 7) b.className = "is-clear"; b.addEventListener("click", () => set(fromHex(hx))); pal.appendChild(b); }
+    const row = d.createElement("div"), pick = d.createElement("label"), inp = d.createElement("input"), back = d.createElement("button");
+    inp.type = "color"; inp.value = toHex(colorOf(i)); inp.addEventListener("change", () => set({ c: fromHex(inp.value).c, a: 1 }));
+    pick.append(inp, d.createTextNode(EN ? "Custom" : "직접 고르기")); back.type = "button"; back.textContent = EN ? "Reset" : "원래대로"; back.addEventListener("click", () => set(null));
+    row.append(pick, back); pal.appendChild(row); d.body.appendChild(pal);
+    const r = btn.getBoundingClientRect(), w = Math.min(232, innerWidth - 16);
+    pal.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; pal.style.top = (r.bottom + 6 + scrollY) + "px";
+    pal.querySelector("button")?.focus();
+  }
+  d.addEventListener("click", (e) => { if (pal && !pal.contains(e.target)) { pal.remove(); pal = null; } });
+  d.addEventListener("keydown", (e) => { if (e.key === "Escape" && pal) { const i = pal.dataset.i; pal.remove(); pal = null; d.querySelectorAll("[data-parts] .tl__sw")[i]?.focus(); } });
   function show() {
     const dl = $("[data-info]"); dl.textContent = "";
     if (!info) { dl.innerHTML = `<div><dt>${L.size}</dt><dd>${L.noneShown}</dd></div>`; return; }
