@@ -145,7 +145,7 @@ async function admin(req, env, url) {
   { // 주소별로 필요한 권한. "owner" 는 사장님 계정만
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash"] : ["inbox"], "/api/admin/lead-file": ["inbox"], "/api/admin/qdocs": ["inbox"], "/api/admin/bank": ["inbox"],
-      "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
+      "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
       "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -194,6 +194,10 @@ async function admin(req, env, url) {
     if (req.method === "DELETE") { await kv.delete("lead:" + id); await kv.delete("leadfile:" + id); return J({ ok: true }); }
     const L = await kv.get("lead:" + id, "json"); if (!L) return J({ error: "none" });
     for (const k of ["status", "notes", "amount", "doneAt", "ledgerId"]) if (k in b) L[k] = typeof b[k] === "string" ? b[k].slice(0, 4000) : b[k];
+    if (b.ext && typeof b.ext === "object") { // 외주 생산(JLC) 주문: 원가 · 배송비(USD) · 주문 번호 — 누적 주문액(API 재신청 기준 $400)에 쓴다
+      const n = (v) => Math.max(0, Math.min(100000, Math.round((+v || 0) * 100) / 100)), e = { usd: n(b.ext.usd), ship: n(b.ext.ship), no: String(b.ext.no || "").replace(/[^\w-]/g, "").slice(0, 40) };
+      L.ext = e.usd || e.ship || e.no ? e : null;
+    }
     if (b.ship && typeof b.ship === "object") L.ship = SHIP[b.ship.carrier] && String(b.ship.no || "").trim() ? { carrier: b.ship.carrier, no: String(b.ship.no).replace(/[^\w-]/g, "").slice(0, 40) } : null;
     L.updatedAt = Date.now();
     await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
@@ -229,7 +233,7 @@ async function admin(req, env, url) {
       const b = await req.json().catch(() => ({})), o = { ...QDEF };
       o.on = !!b.on; o.margin = Math.max(1.5, Math.min(10, +b.margin || 1.5)); o.customs = Math.max(0, Math.min(100, +b.customs || 0));
       o.ship = Math.max(0, Math.min(1000, +b.ship || 0)); o.min = Math.max(0, Math.min(1e7, Math.round(+b.min || 0))); o.fx = Math.max(0, Math.min(5000, +b.fx || 0));
-      o.days = String(b.days || QDEF.days).slice(0, 20);
+      o.days = String(b.days || QDEF.days).slice(0, 20); o.jlcBase = Math.max(0, Math.min(1e6, +b.jlcBase || 0));
       await kv.put("admin:quote", JSON.stringify(o));
     }
     const cfg = await quoteCfg(env);
@@ -364,7 +368,7 @@ async function jlc(env, path, body) {
 // 고객에게는 JLC 이름 · 달러 원가를 보내지 않는다. 마진은 1.5배 밑으로 내려가지 않는다.
 const TDP = { upload: "/overseas/openapi/tdp/api/upload", result: "/overseas/openapi/tdp/api/file/result", price: "/overseas/openapi/tdp/api/calculate",
   orders: "/overseas/openapi/tdp/api/order/list", detail: "/overseas/openapi/tdp/api/order/detail", progress: "/overseas/openapi/tdp/api/order/process" };
-const QDEF = { on: false, margin: 1.5, customs: 18, ship: 25, min: 10000, fx: 0, days: "10~18" };
+const QDEF = { on: false, margin: 1.5, customs: 18, ship: 25, min: 10000, fx: 0, days: "10~18", jlcBase: 0 };
 async function quoteCfg(env) {
   const kv = store(env); let c = {};
   if (kv) { try { c = (await kv.get("admin:quote", "json")) || {}; } catch {} }

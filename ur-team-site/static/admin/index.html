@@ -204,6 +204,7 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
     <h3>매출을 만든 무료 도구</h3><div class="scroll"><table><thead><tr><th>도구</th><th class="n">파일 연 수</th><th class="n">문의</th><th class="n">문의 전환율</th></tr></thead><tbody id="dTools"></tbody></table></div>
     <h3>처리할 일</h3><ul id="dTodo" class="muted" style="margin:6px 0 0;padding-left:1.2em"></ul>
   </div>
+  <div class="card"><h2>JLC 누적 주문 (3D API 재신청 기준)</h2><p class="muted">JLC 3D 연동(즉시 견적 자동화)은 JLC 누적 주문이 $400 를 넘어야 다시 신청할 수 있습니다. 문의함에서 외주 주문 번호를 넣은 건과 '즉시 견적' 설정의 이전 주문을 더합니다.</p><div id="dJlc">불러오는 중…</div></div>
 </section>
 
 <section data-panel="inbox" hidden>
@@ -224,6 +225,15 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
     </div>
     <label style="margin-top:10px">메모 (고객에게 안 보임)<textarea id="idNotes" rows="3"></textarea></label>
     <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="idSave">저장</button><button class="btn" type="button" id="idDone">완료 처리 · 장부에 매출 기록</button><button class="btn" type="button" id="idDel">삭제</button><span class="muted" id="idMsg" role="status"></span></div>
+    <h3>외주 생산 (JLC) — 장비에 없는 소재</h3>
+    <p class="muted">JLC 홈페이지(jlc3dp.com)에서 이 파일 가격을 확인해 달러 금액을 넣으면, 즉시 견적 설정(마진 · 관부가세 · 환율)대로 손님 가격을 계산합니다. JLC 에 실제로 주문했으면 주문 번호도 넣어 두세요 — 누적 주문액(API 재신청 기준 $400)에 더해집니다.</p>
+    <div class="grid">
+      <label>JLC 원가 (USD)<input id="xUsd" type="number" step="0.01" min="0" inputmode="decimal"></label>
+      <label>배송비 (USD)<input id="xShip" type="number" step="0.01" min="0" inputmode="decimal"></label>
+      <label>JLC 주문 번호 (주문했으면)<input id="xNo" maxlength="40"></label>
+    </div>
+    <p class="note" id="xOut" style="margin-top:8px">달러 금액을 넣으면 손님 가격이 계산됩니다.</p>
+    <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="xAdd" disabled>이 가격을 견적서 항목에 넣기</button><span class="muted">저장은 위 '저장' 단추로</span></div>
     <h3>견적서 만들기</h3>
     <p class="muted">항목을 넣고 만들면 고객에게 보낼 견적서 주소가 생깁니다. 고객이 열어 보고 '주문 확정'을 누르면 여기 상태가 '주문 확정'으로 바뀌고, 아래 입금 안내가 보입니다.</p>
     <div id="qItems"></div>
@@ -249,6 +259,7 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
       <label>최소 금액 (원)<input name="min" type="number" step="1000" min="0"></label>
       <label>환율 직접 지정 (원/USD, 비우면 자동)<input name="fx" type="number" step="1" min="0"></label>
       <label>받는 기간 표시 (일)<input name="days" maxlength="20" placeholder="10~18"></label>
+      <label>이전 JLC 누적 주문 (USD, 문의함 밖에서 주문한 금액)<input name="jlcBase" type="number" step="0.01" min="0"></label>
     </div><div class="row" style="margin-top:12px"><button class="btn pri">저장</button><span class="muted" id="qfMsg" role="status"></span></div></form>
     <p class="muted" id="qfFx" style="margin-top:8px"></p>
   </div>
@@ -558,6 +569,21 @@ $("#ifl").addEventListener("change", drawInbox); $("#iload").addEventListener("c
 function qRow(it = {}) { const d = document.createElement("div"); d.className = "row"; d.style.marginTop = "6px";
   d.innerHTML = `<label style="flex:2">품목<input class="qn" value="${esc(it.name || "")}"></label><label>수량<input class="qq" type="number" min="1" value="${it.qty || 1}" style="width:80px"></label><label>단가 (원)<input class="qp" inputmode="numeric" value="${it.price || ""}" style="width:130px"></label><button type="button" class="btn sm">빼기</button>`;
   d.querySelector("button").addEventListener("click", () => d.remove()); $("#qItems").appendChild(d); }
+// ── 외주 생산 가격 계산 (서버 즉시 견적과 같은 공식) ──────────────
+let QC = null;
+async function qcfg() { if (QC) return QC; try { const r = await fetch("/api/admin/quote", { credentials: "same-origin" }); if (r.ok) { const j = await r.json(); if (j.cfg) QC = { ...j.cfg, fxNow: j.fx && j.fx.rate }; } } catch (e) {} return QC; }
+let xKrw = 0;
+async function xCalc() {
+  const usd = +$("#xUsd").value || 0, sh = +$("#xShip").value || 0, c = await qcfg(); xKrw = 0; $("#xAdd").disabled = true;
+  if (!usd) { $("#xOut").textContent = "달러 금액을 넣으면 손님 가격이 계산됩니다."; return; }
+  if (!c || !c.fxNow) { $("#xOut").textContent = "환율 · 마진 설정을 불러오지 못했습니다."; return; }
+  const ship = sh || c.ship, raw = (usd + ship) * (1 + c.customs / 100) * c.fxNow * c.margin;
+  xKrw = Math.max(c.min, Math.ceil(raw / 100) * 100); $("#xAdd").disabled = false;
+  $("#xOut").innerHTML = `손님 가격 <b>${won(xKrw)}원</b> (부가세 포함) = (원가 $${usd.toFixed(2)} + 배송 $${ship.toFixed(2)}${sh ? "" : " · 기본값"}) × 관부가세 ${c.customs}% × 환율 ${won(c.fxNow)}원 × 마진 ${c.margin}배 · 남는 돈 약 ${won(xKrw - xKrw / c.margin)}원`;
+}
+["#xUsd", "#xShip"].forEach((q) => $(q).addEventListener("input", xCalc));
+$("#xAdd").addEventListener("click", () => { if (!xKrw) return; const blank = [...$("#qItems").children].find((d) => !d.querySelector(".qp").value.trim());
+  if (blank) { blank.querySelector(".qp").value = xKrw; blank.querySelector(".qn").value = blank.querySelector(".qn").value.trim() || "3D프린팅 제작 (특수 소재)"; } else qRow({ name: "3D프린팅 제작 (특수 소재)", qty: 1, price: xKrw }); $("#qVat").checked = true; $("#idAmount").value = xKrw; $("#xOut").insertAdjacentHTML("beforeend", "<br>견적서 항목에 넣었습니다(단가에 부가세 포함으로 표시)."); });
 function openLead(id) {
   cur = LEADS.find((l) => l.id === id); if (!cur) return;
   $("#idet").hidden = false; $("#idTitle").textContent = `${cur.name || "이름 없음"} · ${tKST(cur.at)}`;
@@ -568,12 +594,13 @@ function openLead(id) {
     (cur.qdoc ? `<p>견적서: <a target="_blank" href="${"/q/" + esc(cur.qdoc)}">/q/${esc(cur.qdoc)}</a></p>` : "");
   $("#idStatus").value = cur.status || "new"; $("#idAmount").value = cur.amount || ""; $("#idCarrier").value = (cur.ship && cur.ship.carrier) || ""; $("#idShipNo").value = (cur.ship && cur.ship.no) || ""; $("#idNotes").value = cur.notes || ""; $("#idMsg").textContent = ""; $("#qLink").textContent = ""; $("#qMsg").textContent = "";
   $("#qItems").innerHTML = ""; qRow({ name: (cur.message || "").match(/\[만들 물건\] ([^\n]+)/)?.[1]?.slice(0, 80) || "3D프린팅 출력", qty: 1 });
+  const x = cur.ext || {}; $("#xUsd").value = x.usd || ""; $("#xShip").value = x.ship || ""; $("#xNo").value = x.no || ""; xCalc();
   $("#idet").scrollIntoView({ behavior: "smooth" });
 }
 $("#idClose").addEventListener("click", () => { $("#idet").hidden = true; });
 $("#qAdd").addEventListener("click", () => qRow());
 async function saveLead(extra) {
-  const body = { id: cur.id, status: $("#idStatus").value, notes: $("#idNotes").value, amount: num($("#idAmount").value), ship: { carrier: $("#idCarrier").value, no: $("#idShipNo").value }, ...extra };
+  const body = { id: cur.id, status: $("#idStatus").value, notes: $("#idNotes").value, amount: num($("#idAmount").value), ship: { carrier: $("#idCarrier").value, no: $("#idShipNo").value }, ext: { usd: +$("#xUsd").value || 0, ship: +$("#xShip").value || 0, no: $("#xNo").value }, ...extra };
   const r = await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({})); if (j.lead) Object.assign(cur, j.lead); drawInbox(); return r.ok && j.ok;
 }
@@ -628,6 +655,10 @@ async function dash() {
   if (c("paid")) todo.push(`결제 완료 · 제작 시작 전 ${c("paid")}건`);
   if (c("making")) todo.push(`제작 중 ${c("making")}건 — 발송하면 택배사 · 송장 번호를 넣어 주세요.`);
   $("#dTodo").innerHTML = (todo.length ? todo : ["밀린 일이 없습니다."]).map((t) => `<li>${esc(t)}</li>`).join("");
+  { // JLC 누적 주문 (3D API 재신청 기준 $400): 문의함의 외주 주문 + 설정의 이전 주문
+    const c = await qcfg(), base = (c && c.jlcBase) || 0, ex = LEADS.filter((l) => l.ext && l.ext.no), sum = base + ex.reduce((s, l) => s + (l.ext.usd || 0) + (l.ext.ship || 0), 0), pct = Math.min(100, sum / 400 * 100);
+    $("#dJlc").innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>$${sum.toFixed(2)} / $400</b><span class="muted">${sum >= 400 ? "기준을 넘었습니다 — JLCAPI 에서 3D 권한을 다시 신청하세요." : `남은 금액 $${(400 - sum).toFixed(2)} · 외주 주문 ${ex.length}건${base ? ` + 이전 주문 $${base.toFixed(2)}` : ""}`}</span></div><div style="background:#e9f0ff;height:12px;margin-top:8px;border-radius:6px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${sum >= 400 ? "#1b8a3f" : "#1747e6"}"></div></div>`;
+  }
 }
 $("#dm").addEventListener("change", dash);
 document.querySelectorAll("[data-tab=dash]").forEach((b) => b.addEventListener("click", dash));
@@ -635,12 +666,12 @@ document.querySelectorAll("[data-tab=dash]").forEach((b) => b.addEventListener("
 const qf = $("#qf");
 async function qload(method, body) {
   const r = await fetch("/api/admin/quote", { method: method || "GET", credentials: "same-origin", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-  const j = await r.json().catch(() => ({})); if (!j.cfg) { $("#qfMsg").textContent = "서버 저장 공간이 연결되어 있지 않습니다."; return; }
-  for (const k of ["margin", "customs", "ship", "min", "days"]) qf[k].value = j.cfg[k]; qf.fx.value = j.cfg.fx || ""; qf.on.checked = !!j.cfg.on;
+  const j = await r.json().catch(() => ({})); if (!j.cfg) { $("#qfMsg").textContent = "서버 저장 공간이 연결되어 있지 않습니다."; return; } QC = { ...j.cfg, fxNow: j.fx && j.fx.rate };
+  for (const k of ["margin", "customs", "ship", "min", "days"]) qf[k].value = j.cfg[k]; qf.fx.value = j.cfg.fx || ""; qf.jlcBase.value = j.cfg.jlcBase || ""; qf.on.checked = !!j.cfg.on;
   $("#qfFx").textContent = `지금 쓰는 환율: 1 USD = ${won(j.fx.rate)}원 (${j.fx.src === "manual" ? "직접 지정" : j.fx.src === "auto" ? "자동, 하루 두 번 갱신" : "예비값"})` + (j.keys ? "" : " · JLC 열쇠가 없어 제휴 생산 견적은 나오지 않습니다.");
   if (method === "PUT") $("#qfMsg").textContent = "저장했습니다. 바로 반영됩니다.";
 }
-qf.addEventListener("submit", (e) => { e.preventDefault(); qload("PUT", { on: qf.on.checked, margin: qf.margin.value, customs: qf.customs.value, ship: qf.ship.value, min: qf.min.value, fx: qf.fx.value, days: qf.days.value }); });
+qf.addEventListener("submit", (e) => { e.preventDefault(); qload("PUT", { on: qf.on.checked, margin: qf.margin.value, customs: qf.customs.value, ship: qf.ship.value, min: qf.min.value, fx: qf.fx.value, days: qf.days.value, jlcBase: qf.jlcBase.value }); });
 $("#qlog").addEventListener("click", async () => {
   const j = await (await fetch("/api/admin/quotes", { credentials: "same-origin" })).json().catch(() => ({}));
   const t = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
