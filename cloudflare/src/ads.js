@@ -611,7 +611,7 @@ export async function superAdsAlimtalk(ctx) {
 
 // ---------- 승인형 적용 (운영사가 확인한 한 건만 네이버에 반영) ----------
 // 지킬 것: 한 번에 ±30% 를 넘지 않는다 · 입찰가 70원 이상 · 10원 단위 · 고객별 최고 입찰가(max_bid) ·
-// 최신 리포트에 있는 항목만 · 같은 항목은 24시간에 한 번 · 바꾸기 전에 네이버의 '지금 값' 을 다시 읽어 그 값에서 계산.
+// 최신 리포트에 있는 항목만 · 같은 항목은 7일에 한 번 · 바꾸기 전에 네이버의 '지금 값' 을 다시 읽어 그 값에서 계산.
 // 모두 ads_actions 에 남기고(applied=1, 이전 값 · 네이버 응답), 30일 안에는 되돌린다.
 export const BID_FLOOR = 70;
 export const MAX_CHANGE = 0.3;
@@ -635,9 +635,12 @@ export function proposeBid(live, { dir, step = 0.2, suggested = 0, maxBid = 0 })
   if ((t - live) * dir < 0) return { error: "정한 한도 때문에 이 방향으로는 더 바꿀 수 없습니다." };
   return { after: t, note: notes.join(" · ") };
 }
+// 같은 항목은 7일에 한 번. 가상 시장 시뮬레이션(revate naverads/SIMULATION.md)에서 주 2회·매일 바꾸면
+// 데이터가 쌓이기 전에 또 바꿔 이익이 줄었다 — 주 1회가 가장 나았다.
+const APPLY_GAP_DAYS = 7;
 async function recentlyApplied(db, cid, itemId) {
   return !!(await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND done_at > ?",
-    String(cid), String(itemId), new Date(Date.now() - DAY).toISOString()));
+    String(cid), String(itemId), new Date(Date.now() - APPLY_GAP_DAYS * DAY).toISOString()));
 }
 // preview=true 면 네이버에서 지금 값만 읽어 '전 → 후' 를 돌려준다(바꾸지 않음).
 // 실제 적용 때는 화면이 본 값(expected)과 다시 계산한 값이 같아야 한다 — 그 사이 네이버 값이 바뀌었으면 멈춘다.
@@ -646,7 +649,7 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
   if (!Object.prototype.hasOwnProperty.call(APPLY_OPS, op)) return { error: "무엇을 할지 골라 주세요." };
   if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
   const cid = client.customer_id;
-  if (await recentlyApplied(db, cid, itemId)) return { error: "이 항목은 24시간 안에 이미 적용했습니다. 효과를 본 뒤 다시 해 주세요." };
+  if (await recentlyApplied(db, cid, itemId)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다. 효과가 데이터에 쌓인 뒤(일주일 뒤) 다시 해 주세요." };
 
   if (op === "add_keyword") {
     const pk = (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).find((x) => x && `pos:${x.adgroupId || ""}|${x.term}` === String(itemId));

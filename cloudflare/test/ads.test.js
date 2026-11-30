@@ -685,7 +685,7 @@ function naverMock(store, { failPut = 0, failNeg = 400 } = {}) {
   };
   return { calls, fn };
 }
-test("승인형 적용: 미리보기 → 확인 값 그대로 적용 → 기록 · 24시간 잠금 · 되돌리기", async () => {
+test("승인형 적용: 미리보기 → 확인 값 그대로 적용 → 기록 · 7일 잠금 · 되돌리기", async () => {
   const rep = { ...REPORT, settings: { margin: 25, step: 0.2 }, period: { since: "2026-11-16", until: "2026-11-29", days: 14 },
     items: [{ id: "nkw-a1", name: "키워드A", campaign: "캠", level: "keyword", cost: 14000, clk: 50, sales: 10000, profit: -11500, verdict: "감액", action: "입찰가 1000원 → 800원", suggestedBid: 800 },
       { id: "nkw-g1", name: "그룹키워드", campaign: "캠", level: "keyword", cost: 1000, clk: 50, profit: 3000, verdict: "증액", suggestedBid: 0 },
@@ -724,8 +724,8 @@ test("승인형 적용: 미리보기 → 확인 값 그대로 적용 → 기록 
   const [a] = await A.listActions(env.DB, "1001");
   assert.deepEqual([a.applied, a.op, a.action, a.by_who], [1, "bid_down", "입찰가 낮춤", "operator"]);
   assert.deepEqual(JSON.parse(a.apply_json), { level: "keyword", field: "bidAmt", objId: "nkw-a1", groupBid: false, beforeValue: 1000, afterValue: 800, status: 200 });
-  // 24시간 잠금
-  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "nkw-a1", op: "bid_down", preview: true }, rep, o)).error, /24시간/);
+  // 7일 잠금 (시뮬레이션: 주 1회가 가장 나음)
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "nkw-a1", op: "bid_down", preview: true }, rep, o)).error, /7일/);
   // 그룹 입찰가를 쓰는 키워드는 그룹 입찰가(500)에서 계산하고, 이 키워드만 개별 입찰가로 바꾼다
   const gp = await A.applyAction(env2, env.DB, c, { itemId: "nkw-g1", op: "bid_up", preview: true }, rep, o);
   assert.deepEqual([gp.before, gp.after], [500, 600]);
@@ -936,7 +936,7 @@ test("적용 확장: 새 키워드 등록(되돌리면 끔) · 진 문구 끄기
   const putB = calls.filter((x) => x.m === "PUT").at(-1);
   assert.deepEqual([putB.path, putB.query, putB.body.dailyBudget, putB.body.name], ["/ncc/campaigns/cmp-b1", "?fields=budget", 36000, "캠B"]);
   assert.match((await go("cmp-b2", "budget_up")).error, /증액/);
-  assert.match((await go("cmp-b1", "bid_down")).error, /24시간|예산 올리기만/);
+  assert.match((await go("cmp-b1", "bid_down")).error, /7일|예산 올리기만/);
   // 기록 · 되돌리기
   const acts = await A.listActions(env.DB, "1001");
   const add = acts.find((x) => x.op === "add_keyword"), bud = acts.find((x) => x.op === "budget_up");
