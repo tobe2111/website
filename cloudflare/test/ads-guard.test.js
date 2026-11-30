@@ -148,7 +148,8 @@ test("자동 운영: 꺼져 있으면 안 함 · 이상 신호 날은 쉼 · 입
     period: { since: new Date(Date.now() - 10 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 },
     items: [{ id: "nkw-u1", name: "올릴것", campaign: "c", verdict: "증액", cost: 5000, clk: 50 }],
     adTests: [{ adgroupId: "grp-a", loserAdId: "nad-lose", loser: "진 문구", campaign: "c" }],
-    negativeKeywords: [{ term: "침대 중고", adgroupId: "grp-a", campaign: "c", cost: 3000, clk: 5 }] };
+    negativeKeywords: [{ term: "침대 중고", adgroupId: "grp-a", campaign: "c", cost: 3000, clk: 5, kind: "junk" },
+                       { term: "침대 쿠션", adgroupId: "grp-a", campaign: "c", cost: 3000, clk: 5, kind: "review" }] };
   await A.saveReport(env.DB, "5003", rep, JSON.stringify(rep));
   let c = await A.getClient(env.DB, "5003");
   assert.match((await A.autopilotRun(envKeys, env.DB, c, "abtest", o)).skipped, /꺼져/);       // 기본은 꺼짐

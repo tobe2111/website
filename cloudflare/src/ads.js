@@ -775,7 +775,7 @@ const REPORT_MAX_AGE_DAYS = 3;
 //   undo      매일  역효과 난 적용을 스스로 되돌림 (먼저 — 새로 바꾸기 전에 잘못을 거둠)
 //   bids      매일  입찰가 추천 15개씩 (키워드마다 7일 잠금 → 한 키워드는 주 1회) · 월요일엔 중단 검토 키워드 끄기 (10개까지, stopPlan)
 //   abtest    매일  A/B 에서 확실히(95%) 진 문구 끄기
-//   negatives 매일  제외 키워드 후보 등록 (하루 10개까지)
+//   negatives 매일  '살 사람이 아닌 말'이 든 제외 키워드 후보만 등록 (하루 10개까지 — 나머지 후보는 사람이 봄)
 // 리포트에 '높음' 이상 신호(광고비 급증 · 클릭 0 등)가 있으면 그날은 아무것도 바꾸지 않는다.
 //   ── 확장 운영(고객별 두 번째 스위치, 기본 꺼짐) — 네이버에 새로 만들거나 돈을 더 쓰는 일 ──
 //   copy      월요일 AI 가 쓴 새 문구를 같은 광고그룹에 추가 (기존 문구와 겨루고, 진 쪽은 abtest 가 끔)
@@ -859,7 +859,10 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     for (const t of (Array.isArray(report.adTests) ? report.adTests : []).filter((t) => t && t.loserAdId).slice(0, AUTO_LIMIT.abtest))
       await run(String(t.loserAdId), "off", `진 문구: ${t.loser || ""}`);
   } else if (task === "negatives") {
-    for (const n of (Array.isArray(report.negativeKeywords) ? report.negativeKeywords : []).filter((n) => n && n.term && n.adgroupId).slice(0, AUTO_LIMIT.negatives))
+    // 자동 등록은 '살 사람이 아닌 말'(무료·알바 …)이 든 검색어만. '성과 나쁜 그룹의 검색어'는 검색어별 구매 수를 몰라
+    // 잘 팔리는 검색어까지 영영 막을 수 있어 사람이 보고 정한다. (kind 가 없는 옛 리포트는 이유 문구로 가림)
+    const autoNeg = (n) => (n.kind ? n.kind === "junk" : /살 사람이 아닐/.test(String(n.reason || "")));
+    for (const n of (Array.isArray(report.negativeKeywords) ? report.negativeKeywords : []).filter((n) => n && n.term && n.adgroupId && autoNeg(n)).slice(0, AUTO_LIMIT.negatives))
       await run(`neg:${n.adgroupId}|${n.term}`, "negative", n.term);
   } else if (task === "copy") {
     if (!isMonday(today)) return { ok: true, skipped: "새 문구는 월요일에만", done: [] };
