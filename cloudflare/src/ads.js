@@ -791,9 +791,10 @@ const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budg
 export const STOP_MAX_SHARE = 0.5;
 export function stopPlan(report) {
   if (!report || report.mode === "efficiency") return { plan: [], reason: "전환 추적이 없어 광고를 끄지 않음" };
-  const items = Array.isArray(report.items) ? report.items.filter(Boolean) : [];
+  // 키워드 + 쇼핑검색 상품 광고(nad-) — 쇼핑 광고주는 광고비 대부분이 상품이라, 손해 상품을 그대로 두면 키워드와 같은 손해가 난다
+  const items = [...(Array.isArray(report.items) ? report.items : []), ...(Array.isArray(report.shoppingProducts) ? report.shoppingProducts : [])].filter(Boolean);
   const total = items.reduce((s, i) => s + (Number(i.cost) || 0), 0);
-  const cand = items.filter((i) => /^nkw-/.test(String(i.id ?? "")) && i.verdict === "중단 검토" && i.experiment !== "control");
+  const cand = items.filter((i) => /^(nkw|nad)-/.test(String(i.id ?? "")) && i.verdict === "중단 검토" && i.experiment !== "control");
   const loss = items.filter((i) => i.verdict === "중단 검토").reduce((s, i) => s + (Number(i.cost) || 0), 0);   // 대조군·광고그룹 포함
   if (total > 0 && loss / total > STOP_MAX_SHARE)
     return { plan: [], reason: "손해 키워드가 광고비의 절반이 넘어 전환 추적부터 확인해야 함 — 끄지 않음" };
@@ -854,8 +855,9 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     done.push(...r.applied); skipped.push(...(r.skipped || []));
     if (!isMonday(today)) return { ok: true, done, skipped, remaining: r.remaining };
     const sp = stopPlan(report);
-    if (sp.reason && report.items && report.items.some((i) => i && i.verdict === "중단 검토")) skipped.push({ name: "손해 키워드 끄기", reason: sp.reason });
-    for (const p of sp.plan) await run(p.itemId, p.op, `손해 키워드: ${p.name}`);
+    const anyStop = [...(report.items || []), ...(report.shoppingProducts || [])].some((i) => i && i.verdict === "중단 검토");
+    if (sp.reason && anyStop) skipped.push({ name: "손해 키워드 · 상품 끄기", reason: sp.reason });
+    for (const p of sp.plan) await run(p.itemId, p.op, `${p.itemId.startsWith("nad-") ? "손해 상품" : "손해 키워드"}: ${p.name}`);
     return { ok: true, done, skipped, remaining: r.remaining };
   } else if (task === "abtest") {
     for (const t of (Array.isArray(report.adTests) ? report.adTests : []).filter((t) => t && t.loserAdId).slice(0, AUTO_LIMIT.abtest))
