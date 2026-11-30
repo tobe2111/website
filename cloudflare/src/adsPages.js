@@ -622,13 +622,16 @@ function trackingBlock(c) {
 
 export async function superAds(ctx, { issued = "" } = {}) {
   const { db, user, csrf, query } = ctx;
-  const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts, autoPaused] = await Promise.all([
+  const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts, autoPaused, connRaw] = await Promise.all([
     A.listClients(db),
     D.getSetting(db, A.SYNC_HASH_KEY), D.getSetting(db, A.SYNC_AT_KEY), D.getSetting(db, A.SYNC_LAST_KEY),
     A.monthsByClient(db),
     D.all(db, "SELECT customer_id, COUNT(*) AS n FROM ads_actions GROUP BY customer_id").then((r) => new Map(r.map((x) => [x.customer_id, x.n]))),
     D.getSetting(db, A.AUTOPILOT_PAUSE_KEY).then((v) => v === "1"),
+    D.getSetting(db, A.CONNCHECK_KEY),
   ]);
+  let conn = null;
+  try { conn = connRaw ? JSON.parse(connRaw) : null; } catch {}
   const origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
   const on = clients.filter((c) => c.enabled);
   const wins = await A.costWindows(db).catch(() => new Map());
@@ -671,6 +674,11 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </ol></div>` : ""}
     <form method="post" action="/super/ads/sync-token" class="inline-form"${hasKey ? ` data-confirm="새 키를 만들면 예전 키는 바로 못 씁니다. GitHub 의 DASHBOARD_TOKEN 도 새 키로 바꿔야 합니다. 계속할까요?"` : ""}>
       <button class="btn ${hasKey ? "btn-ghost" : "btn-primary"} btn-sm">${hasKey ? "연동 키 새로 발급" : "연동 키 발급"}</button></form>
+    <form method="post" action="/super/ads/connection-check" class="inline-form">
+      <button class="btn ${conn ? "btn-ghost" : "btn-primary"} btn-sm">연결 점검</button>
+      <span class="ads-small ads-muted">네이버 키 · 고객별 키 · 연동 키 · 매일 자동 실행을 바로 확인합니다 (아무것도 바꾸지 않음)</span></form>
+    ${conn && Array.isArray(conn.rows) ? `<div class="table-scroll"><table class="ads-table"><caption class="ads-small ads-muted">마지막 점검 ${esc(stamp(conn.at))}</caption>
+      <tbody>${conn.rows.map((r) => `<tr><td>${r.s === "ok" ? "✅" : r.s === "warn" ? "⚠️" : "❌"}</td><td>${esc(r.label)}</td><td class="ads-l">${esc(r.msg)}</td></tr>`).join("")}</tbody></table></div>` : ""}
   </section>`;
 
   const row = (c) => {
