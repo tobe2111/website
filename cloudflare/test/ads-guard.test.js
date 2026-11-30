@@ -540,3 +540,33 @@ test("독립 검토 반영: 업체명 형식 · 연휴 뒤 4주 · 새 키워드
   c = await A.getClient(env.DB, "5050");
   assert.match((await A.autopilotRun(envKeys, env.DB, c, "bids", {}, "2026-12-10")).skipped, /추천만/);
 });
+
+test("실험 대조군: 판정이 바뀌어 표시가 사라져도 · 표가 잘려 빠져도 끝까지 손대지 않음", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  const day = 86400000;
+  await A.syncClients(env.DB, [{ id: "5060", name: "실험" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5060'");
+  const c = await A.getClient(env.DB, "5060");
+  // 실험 시작 때 저장된 대조군: nkw-ctl
+  await D.run(env.DB, "INSERT INTO ads_experiments (customer_id, started_at, snapshot_json, status) VALUES ('5060','2026-11-01',?, 'running')",
+    JSON.stringify({ test: { "nkw-t": { profit: 0, cost: 1 } }, control: { "nkw-ctl": { profit: 0, cost: 1 } } }));
+  const store = { "nkw-ctl": { nccKeywordId: "nkw-ctl", bidAmt: 900, userLock: false }, "nkw-x": { nccKeywordId: "nkw-x", bidAmt: 900, userLock: false },
+                  "grp-hidden": { nccAdgroupId: "grp-hidden", bidAmt: 900 } };
+  const o = { fetchImpl: naverMock(store).fn };
+  // 지금 리포트: 대조군 키워드가 '중단 검토'로 바뀌어 experiment 표시가 없음 + 표에 없는 대조군(엔진이 따로 보낸 목록)
+  const rep = { generatedAt: new Date().toISOString(), totals: {}, settings: { step: 0.2 }, alerts: [], mode: "profit",
+    period: { since: new Date(Date.now() - 28 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 28 },
+    items: [{ id: "nkw-ctl", name: "대조였음", verdict: "중단 검토", cost: 1000, clk: 30, profit: -1000 },
+            { id: "nkw-x", name: "손해", verdict: "중단 검토", cost: 1000, clk: 30, profit: -900 },
+            { id: "nkw-ok", name: "좋음", verdict: "유지", cost: 9000, clk: 300, profit: 5000 }],
+    experimentControl: [{ id: "nkw-small", adgroupId: "grp-hidden", campaignId: "cmp-h" }],
+    negativeKeywords: [{ term: "그룹 무료", adgroupId: "grp-hidden", campaign: "c", cost: 100, clk: 2, kind: "junk" }] };
+  await A.saveReport(env.DB, "5060", rep, JSON.stringify(rep));
+  const r = await A.autopilotRun(envKeys, env.DB, c, "bids", o, "2026-11-30");
+  assert.ok(!store["nkw-ctl"].userLock, JSON.stringify(r));          // 실험 시작 때의 대조군은 끄지 않음
+  assert.ok(store["nkw-x"].userLock);
+  const n = await A.autopilotRun(envKeys, env.DB, c, "negatives", o, "2026-11-30");
+  assert.equal(n.done.length, 0, JSON.stringify(n));                  // 표에 없는 대조군의 광고그룹엔 제외 키워드도 안 넣음
+  await env.DB.prepare("DELETE FROM ads_experiments WHERE customer_id='5060'").run();
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
