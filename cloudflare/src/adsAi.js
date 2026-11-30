@@ -19,6 +19,7 @@ const SYSTEM = [
 export const askEnabled = (env) => !!String((env && env.ANTHROPIC_API_KEY) || "").trim();
 
 // 모델에 보낼 리포트 요약 — 큰 목록은 광고비 상위 50개로 줄인다
+export const CONTEXT_MAX_CHARS = 100_000;
 export function compactContext(report, coupang, monthly) {
   const top = (list, n = 50) => (Array.isArray(list) ? list.slice().sort((a, b) => (Number(b && b.cost) || 0) - (Number(a && a.cost) || 0)).slice(0, n) : undefined);
   const out = {};
@@ -33,7 +34,16 @@ export function compactContext(report, coupang, monthly) {
   if (coupang) out.coupang = { period: coupang.period, settings: coupang.settings, totals: coupang.totals, summary: coupang.summary, byVerdict: coupang.byVerdict,
     campaigns: top(coupang.campaigns, 20), products: top(coupang.products, 30), keywords: top(coupang.keywords, 50) };
   if (monthly) out.monthly = { month: monthly.month, totals: monthly.totals, prevMonth: monthly.prevMonth, summary: monthly.summary };
-  return JSON.stringify(out);
+  // 질문 1번에 보내는 양을 제한 (비용 상한) — 넘치면 큰 목록부터 줄임
+  let text = JSON.stringify(out);
+  for (const cut of [() => { if (out.coupang) { out.coupang.keywords = top(out.coupang.keywords, 10); out.coupang.products = top(out.coupang.products, 10); } },
+                     () => { if (out.naver) out.naver.items = top(out.naver.items, 20); },
+                     () => { delete out.coupang; }, () => { delete out.monthly; }]) {
+    if (text.length <= CONTEXT_MAX_CHARS) break;
+    cut();
+    text = JSON.stringify(out);
+  }
+  return text.length <= CONTEXT_MAX_CHARS ? text : text.slice(0, CONTEXT_MAX_CHARS);
 }
 
 export async function askClaude(env, question, context, { fetchImpl = fetch, timeoutMs = 60000 } = {}) {

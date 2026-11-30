@@ -114,7 +114,7 @@ test("sync: 광고주 수백 곳도 한 번에 (여러 줄씩 묶어 넣는다)"
 
 // ── 리포트
 const REPORT = {
-  client: { id: "1001", name: "가나다" }, generatedAt: "2026-11-30T07:20:00+09:00",
+  client: { id: "1001", name: "가나다" }, generatedAt: new Date().toISOString(),   // 적용은 3일 넘은 리포트를 거부하므로 늘 '지금'
   period: { since: "2026-11-16", until: "2026-11-29", days: 14 },
   totals: { cost: 123456, sales: 400000, profit: -2345, clk: 321, imp: 9999, roas: 3.2, realRoas: 3 },
   byVerdict: { "증액": { count: 1, cost: 1000, profit: 10 } },
@@ -416,7 +416,8 @@ test("조치함: 고객이 링크로 표시 · 조치 전 숫자를 남기고 ·
   e = A.actionEffect(a, later, null, plus(done, 20));
   assert.equal(e.measuring, false);
   assert.equal(e.gone, true);
-  assert.deepEqual([e.after.cost, e.saved, e.profitChange], [0, 20000, 10000]);
+  // 조치 뒤 20일이 지났어도 아낀 돈은 리포트 한 기간(14일)까지만 셈 — 끝없이 커지지 않게
+  assert.deepEqual([e.after.cost, e.saved, e.profitChange], [0, 14000, 7000]);
   // 대시보드 데이터: 기록 · 지울 수 있음 · 메모는 이스케이프된 데이터로
   const h = await (await f(base)).text();
   const data = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(h)[1]);
@@ -979,4 +980,83 @@ test("효과 검증 실험: 처음 리포트에서 기준을 찍고, 한 기간 
   assert.match(con, /실험 다시 시작/);
   await postForm("/super/ads/client/1001/experiment/reset", superJar, {});
   assert.equal(await A.getExperiment(env.DB, "1001"), null);
+});
+
+// ---------- 보안·정확성 검토에서 나온 문제들 (다시 생기지 않게) ----------
+test("적용 안전장치: 최고 입찰가가 ±30%·최저 입찰가를 우회하지 못함", () => {
+  assert.match(A.proposeBid(1000, { dir: -1, maxBid: 500 }).error, /30%/);          // −50% 가 될 뻔
+  assert.match(A.proposeBid(200, { dir: -1, maxBid: 70 }).error, /30%/);
+  assert.equal(A.proposeBid(1000, { dir: -1, maxBid: 900 }).after, 800);            // 한도 안이면 그대로
+  assert.equal(A.proposeBid(1000, { dir: 1, maxBid: 1100 }).after, 1100);
+});
+
+test("적용 안전장치: 되돌리기는 그 사이 바뀐 값·더 최근 적용을 덮어쓰지 않음, 판정·리포트 나이·부모 대조군 확인", async () => {
+  const rep = { ...REPORT, generatedAt: new Date().toISOString(), settings: { margin: 25, step: 0.2 },
+    items: [{ id: "nkw-u1", name: "U1", campaign: "캠", campaignId: "cmp-u", adgroupId: "grp-u", level: "keyword", cost: 1000, clk: 50, profit: -500, verdict: "감액" },
+      { id: "nkw-u2", name: "U2", campaign: "캠", campaignId: "cmp-u", adgroupId: "grp-u", level: "keyword", cost: 1000, clk: 50, profit: 900, verdict: "증액" },
+      { id: "nkw-c9", name: "C9", campaign: "캠", campaignId: "cmp-x", adgroupId: "grp-x", level: "keyword", cost: 1000, clk: 50, profit: -500, verdict: "감액", experiment: "control" },
+      { id: "grp-x", name: "그룹X", campaign: "캠", campaignId: "cmp-x", level: "adgroup", cost: 1000, clk: 50, profit: -500, verdict: "감액" },
+      { id: "cmp-x", name: "캠X", campaign: "캠X", level: "campaign", cost: 1000, clk: 50, profit: 500, verdict: "증액" }],
+    positiveKeywords: [{ term: "새말", adgroupId: "grp-x", campaign: "캠", clk: 9, cost: 100 }] };
+  await api("PUT", "/ads/api/reports/1001", rep);
+  const store = { "nkw-u1": { nccKeywordId: "nkw-u1", nccAdgroupId: "grp-u", bidAmt: 1000, useGroupBidAmt: false, userLock: false },
+    "nkw-u2": { nccKeywordId: "nkw-u2", nccAdgroupId: "grp-u", bidAmt: 1000, useGroupBidAmt: false, userLock: false },
+    "grp-x": { nccAdgroupId: "grp-x", bidAmt: 500, userLock: false }, "cmp-x": { nccCampaignId: "cmp-x", dailyBudget: 10000 } };
+  const env2 = { ...env, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz", NAVER_ADS_CUSTOMER_ID: "999" };
+  const mock = naverMock(store), o = { fetchImpl: mock.fn };
+  const c = await A.getClient(env.DB, "1001");
+  const go = async (itemId, op, r = rep) => {
+    const p = await A.applyAction(env2, env.DB, c, { itemId, op, preview: true }, r, o);
+    return p.preview ? A.applyAction(env2, env.DB, c, { itemId, op, expected: String(p.after) }, r, o) : p;
+  };
+  // 판정과 맞지 않는 적용은 서버가 거부 (손해 중 키워드 입찰가 올리기)
+  assert.match((await go("nkw-u1", "bid_up")).error, /판단이/);
+  // 부모(광고그룹·캠페인) 아래 대조군이 있으면 그룹 입찰가·예산·키워드 추가 거부
+  assert.match((await go("grp-x", "bid_down")).error, /대조군/);
+  assert.match((await go("cmp-x", "budget_up")).error, /대조군/);
+  assert.match((await go("pos:grp-x|새말", "add_keyword")).error, /대조군/);
+  // 오래된 리포트로는 적용 안 함
+  const old = { ...rep, generatedAt: new Date(Date.now() - 5 * 86400000).toISOString() };
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "nkw-u2", op: "bid_up", expected: "1200" }, old, o)).error, /오래돼/);
+  // 적용 → 사람이 광고시스템에서 값을 바꿈 → 되돌리기는 덮어쓰지 않음
+  assert.equal((await go("nkw-u1", "bid_down")).ok, true);
+  store["nkw-u1"].bidAmt = 950;
+  const [a1] = (await A.listActions(env.DB, "1001")).filter((x) => x.item_id === "nkw-u1");
+  assert.match((await A.undoAction(env2, env.DB, c, a1.id, o)).error, /달라 되돌리지 않습니다/);
+  assert.equal(store["nkw-u1"].bidAmt, 950);
+  // 값이 그대로면 되돌림
+  store["nkw-u1"].bidAmt = 800;
+  assert.equal((await A.undoAction(env2, env.DB, c, a1.id, o)).ok, true);
+  assert.equal(store["nkw-u1"].bidAmt, 1000);
+  // 더 최근 적용이 있으면 옛 적용은 되돌리지 않음
+  assert.equal((await go("nkw-u2", "bid_up")).ok, true);
+  await env.DB.prepare("UPDATE ads_actions SET done_at=? WHERE item_id='nkw-u2'").bind(new Date(Date.now() - 8 * 86400000).toISOString()).run();
+  store["nkw-u2"] = { ...store["nkw-u2"] };
+  const newer = (await go("nkw-u2", "bid_up"));
+  assert.equal(newer.ok, true);
+  const olds = (await A.listActions(env.DB, "1001")).filter((x) => x.item_id === "nkw-u2").sort((x, y) => x.id - y.id);
+  assert.match((await A.undoAction(env2, env.DB, c, olds[0].id, o)).error, /더 최근에 적용/);
+});
+
+test("동시에 두 번 눌러도 한 번만 적용 · 하루 한도는 동시에 눌러도 넘지 않음", async () => {
+  const rep = { ...REPORT, generatedAt: new Date().toISOString(), settings: { step: 0.2 },
+    items: [{ id: "nkw-r1", name: "R1", campaign: "캠", level: "keyword", cost: 1000, clk: 50, profit: -500, verdict: "감액" }] };
+  await api("PUT", "/ads/api/reports/1001", rep);
+  const store = { "nkw-r1": { nccKeywordId: "nkw-r1", nccAdgroupId: "grp-r", bidAmt: 1000, useGroupBidAmt: false } };
+  const mock = naverMock(store);
+  const slow = async (u, init) => { await new Promise((r) => setTimeout(r, 20)); return mock.fn(u, init); };
+  const env2 = { ...env, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz", NAVER_ADS_CUSTOMER_ID: "999" };
+  const c = await A.getClient(env.DB, "1001");
+  const both = await Promise.all([1, 2].map(() => A.applyAction(env2, env.DB, c, { itemId: "nkw-r1", op: "bid_down", expected: "800" }, rep, { fetchImpl: slow })));
+  assert.equal(both.filter((r) => r.ok).length, 1);
+  assert.equal(mock.calls.filter((x) => x.m === "PUT").length, 1);
+  const results = await Promise.all(Array.from({ length: 30 }, () => A.takeQuota(env.DB, "test:race", 5, "2026-12-01")));
+  assert.equal(results.filter(Boolean).length, 5);
+});
+
+test("되돌린 적용은 '아낀 광고비' 합계에서 빠짐 · AI 질문에 보내는 양은 상한", () => {
+  const eff = { measuring: false, saved: 1000 };
+  assert.equal(A.totalSaved([{ effect: eff }, { effect: eff, undone_at: "2026-11-30" }]), 1000);
+  const huge = { ...REPORT, summary: ["가".repeat(300000)] };
+  return import("../src/adsAi.js").then((ai) => assert.ok(ai.compactContext(huge, { totals: {}, summary: ["x".repeat(500000)] }, null).length <= ai.CONTEXT_MAX_CHARS));
 });

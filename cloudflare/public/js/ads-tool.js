@@ -155,7 +155,8 @@
   }
   // 엑셀에서 바로 열리는 CSV (앞에 BOM 을 붙여야 엑셀이 한글을 안 깨뜨린다)
   function exportCsv() {
-    var cell = function (v) { var s = String(v == null ? "" : v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    // =, +, -, @ 로 시작하는 칸은 엑셀이 수식으로 실행하므로 앞에 ' 를 붙임 (검색어는 누구나 입력한 글)
+    var cell = function (v) { var s = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     var head = ["이름", "캠페인", "광고비", "노출", "클릭", "표시 매출", "인정 매출", "표시 ROAS(%)", "실제 ROAS(%)", "손익분기 ROAS(%)", "실제 이익", "판단", "할 일", "메모"];
     var lines = [head.map(cell).join(",")];
     filteredGroups().forEach(function (g) {

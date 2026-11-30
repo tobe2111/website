@@ -245,7 +245,7 @@ const isOperator = (ctx) => !!(ctx.user && ctx.user.role === "SUPERADMIN");
 function dashData(ctx, c, report, coupang, actions, months) {
   const operator = isOperator(ctx);
   const list = A.actionsWithEffect(actions, report, coupang).map((a, i) => ({ ...a,
-    canDelete: operator || A.canClientDelete(actions[i]) }));
+    canDelete: Number(actions[i].applied) !== 1 && (operator || A.canClientDelete(actions[i])) }));
   return { name: c.name, report, coupang, actions: list, saved: A.totalSaved(list), appliedSaved: A.totalSaved(list.filter((a) => a.applied && !a.undoneAt)), months, actionKinds: A.ACTIONS,
     csrf: ctx.csrf || "", operator, base: `/ads/r/${c.token}`, canAsk: askEnabled(ctx.env), askMax: ASK_MAX_CHARS,
     settings: { margin: c.margin, organic: c.organic, minClicks: c.min_clicks },
