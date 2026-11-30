@@ -190,6 +190,7 @@ export async function saveReport(db, id, report, text) {
     at, numOr0(t.cost), numOr0(t.profit), numOr0(t.sales), alerts, report && report.mode === "efficiency" ? "efficiency" : "profit",
     diag.length ? JSON.stringify(diag) : "", String(id));
   await D.run(db, "UPDATE ads_clients SET last_tracking=?, last_backtest=? WHERE customer_id=?", trackingOf(report), backtestOf(report), String(id));
+  await updateExperiment(db, String(id), report).catch((e) => console.error("ads experiment:", e && e.message)); // 숫자 · 이름은 로그에 남기지 않는다
   // 날짜별 광고비 · 이익을 쌓는다 (같은 날짜는 덮어쓴다)
   const days = (Array.isArray(report && report.daily) ? report.daily : []).filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date))).slice(-62);
   for (let i = 0; i < days.length; i += 25) {
@@ -883,4 +884,68 @@ export function backtestLine(b) {
   if (!b) return "";
   const p = (v) => (v == null ? "-" : `${Math.round(v * 100)}%`);
   return `끄기 추천 적중 ${p(b.stopPrecision)} · 증액 추천 적중 ${p(b.upPrecision)}`;
+}
+
+// ---------- 효과 검증 실험 (이중차분) ----------
+// 처음 실험(report.experiment)이 실린 리포트에서 실험군 · 대조군 항목의 하루 평균 이익 · 광고비를 찍어 둔다.
+// 그 뒤 리포트의 기간이 시작일 다음 날부터로 채워지면(한 기간 전부가 실험 뒤) 견준다:
+//   (실험군 뒤 − 실험군 앞) − (대조군 뒤 − 대조군 앞) — 항목 하나당 하루 평균 이익. 뒤 리포트에 없는 항목은 0.
+function experimentItems(report) {
+  const out = { test: {}, control: {} };
+  const p = report.period || {}, d = Number(p.days) > 0 ? Number(p.days) : 14;
+  for (const i of [...(Array.isArray(report.items) ? report.items : []), ...(Array.isArray(report.shoppingProducts) ? report.shoppingProducts : [])]) {
+    if (!i || i.id == null || (i.experiment !== "test" && i.experiment !== "control")) continue;
+    out[i.experiment][String(i.id)] = { profit: (Number(i.profit) || 0) / d, cost: (Number(i.cost) || 0) / d };
+  }
+  return out;
+}
+const mean = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+export function experimentResult(snap, report) {
+  const p = report.period || {};
+  const startDay = dayNum(snap.startedAt);
+  if (!p.since || dayNum(p.since) < startDay + 1) return { measuring: true, daysLeft: Math.max(1, startDay + 1 + (Number(p.days) || 14) - dayNum(kstToday())) };
+  const now = experimentItems(report), all = { ...now.test, ...now.control };
+  const change = (group, k) => Object.keys(snap[group]).map((id) => ((all[id] || { profit: 0, cost: 0 })[k]) - snap[group][id][k]);
+  const tN = Object.keys(snap.test).length, cN = Object.keys(snap.control).length;
+  if (!tN || !cN) return { measuring: false, nTest: tN, nControl: cN, diff: null };
+  return { measuring: false, nTest: tN, nControl: cN, since: p.since, until: p.until,
+    diff: Math.round(mean(change("test", "profit")) - mean(change("control", "profit"))),
+    costDiff: Math.round(mean(change("test", "cost")) - mean(change("control", "cost"))) };
+}
+export async function updateExperiment(db, id, report) {
+  if (!report || !report.experiment) return;
+  const row = await D.first(db, "SELECT * FROM ads_experiments WHERE customer_id=?", id);
+  if (!row) {
+    const items = experimentItems(report);
+    if (!Object.keys(items.test).length && !Object.keys(items.control).length) return;
+    const snap = { startedAt: kstToday(), ...items, note: cap(String((report.experiment && report.experiment.note) || ""), 300) };
+    await D.run(db, "INSERT INTO ads_experiments (customer_id, started_at, snapshot_json, status) VALUES (?,?,?, 'running')", id, snap.startedAt, JSON.stringify(snap));
+    return;
+  }
+  let snap;
+  try { snap = JSON.parse(row.snapshot_json); } catch { return; }
+  snap.result = experimentResult(snap, report);
+  await D.run(db, "UPDATE ads_experiments SET snapshot_json=?, status=? WHERE customer_id=?", JSON.stringify(snap), snap.result.measuring ? "running" : "measured", id);
+}
+export async function getExperiment(db, id) {
+  const row = await D.first(db, "SELECT * FROM ads_experiments WHERE customer_id=?", String(id));
+  if (!row) return null;
+  try {
+    const s = JSON.parse(row.snapshot_json);
+    return { startedAt: row.started_at, status: row.status, nTest: Object.keys(s.test || {}).length, nControl: Object.keys(s.control || {}).length, note: s.note || "", result: s.result || null };
+  } catch { return null; }
+}
+export function experimentLine(e) {
+  if (!e) return "";
+  const r = e.result;
+  if (!r || r.measuring) return `효과 검증 실험 중 (${e.startedAt} 시작 · 실험군 ${e.nTest}개 · 대조군 ${e.nControl}개)${r && r.daysLeft ? ` — 결과까지 약 ${r.daysLeft}일` : ""}`;
+  if (r.diff == null) return "효과 검증 실험: 실험군이나 대조군이 비어 견줄 수 없습니다.";
+  return `실험 결과: 추천을 따른 쪽이 항목 하나당 하루 평균 ${Math.abs(r.diff).toLocaleString("ko-KR")}원 ${r.diff >= 0 ? "더 남음" : "덜 남음"} (${r.nTest}개 vs ${r.nControl}개)`;
+}
+export async function superAdsExperimentReset(ctx) {
+  const c = await getClient(ctx.db, ctx.params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  await D.run(ctx.db, "DELETE FROM ads_experiments WHERE customer_id=?", c.customer_id);
+  await audit(ctx, "광고리포트실험초기화", `고객번호 ${c.customer_id}`);
+  return back(`${HERE}#c-${c.customer_id}`, "실험을 처음부터 다시 시작합니다. 다음 리포트에서 새로 기준을 찍습니다.");
 }

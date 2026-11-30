@@ -216,8 +216,8 @@ export async function adsDashboard(ctx) {
       <p class="ads-muted">링크가 바뀌었을 수 있습니다. 담당자에게 새 링크를 요청해 주세요.</p></div></section></div>`;
     return html(layout({ title: "페이지를 찾을 수 없습니다", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD }), 404, PRIVATE_HEADERS);
   }
-  const [report, coupang, actions, months] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
-    A.listActions(ctx.db, c.customer_id), A.listMonths(ctx.db, c.customer_id)]);
+  const [report, coupang, actions, months, experiment] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
+    A.listActions(ctx.db, c.customer_id), A.listMonths(ctx.db, c.customer_id), A.getExperiment(ctx.db, c.customer_id)]);
   const title = `${c.name} 광고 리포트`;
   if (!isOperator(ctx)) await A.recordView(ctx.db, c.customer_id).catch(() => {});
   if (report) delete report.diagnostics; // 운영사용 점검 메모는 고객에게 보내지 않는다
@@ -233,7 +233,7 @@ export async function adsDashboard(ctx) {
       scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
   }
   const body = `<div class="ads ads-app"><div class="container">
-    <script type="application/json" id="adsData">${safeJson(dashData(ctx, c, report, coupang, actions, months))}</script>
+    <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, report, coupang, actions, months), experiment: experiment ? A.experimentLine(experiment) : "" })}</script>
     <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>
     <noscript><p class="flash flash-err">이 화면은 브라우저의 자바스크립트로 그립니다. 자바스크립트를 켜 주세요.</p></noscript>
   </div></div>`;
@@ -562,6 +562,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
   const on = clients.filter((c) => c.enabled);
   const wins = await A.costWindows(db).catch(() => new Map());
+  const exps = new Map();
+  for (const c of clients) { const e = await A.getExperiment(db, c.customer_id).catch(() => null); if (e) exps.set(c.customer_id, e); }
   const risk = new Map(clients.map((c) => [c.customer_id, A.risksOf(c, wins.get(c.customer_id))]));
   const RCLS = { stale: "badge-no", loss: "badge-no", alerts: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
   const riskBadges = (c) => risk.get(c.customer_id).map((r) => `<span class="badge ${RCLS[r.key] || "badge-muted"}"${r.why ? ` title="${esc(r.why.join(" · "))}"` : ""}>${esc(r.label)}</span>`).join(" ");
@@ -600,6 +602,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
     const rk = risk.get(c.customer_id);
     return `<article class="ads-client${c.enabled ? " is-on" : ""}" id="c-${esc(c.customer_id)}" data-search="${esc(search)}" data-manager="${esc(c.manager || "")}">
       ${rk.length ? `<div class="ads-risks">${riskBadges(c)}${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
+      ${exps.get(c.customer_id) ? `<div class="ads-small ads-tuning">${esc(A.experimentLine(exps.get(c.customer_id)))}
+        <form method="post" action="/super/ads/client/${esc(c.customer_id)}/experiment/reset" class="inline-form" data-confirm="실험을 처음부터 다시 시작할까요? 지금까지의 비교는 사라집니다."><button class="btn btn-ghost btn-xs">실험 다시 시작</button></form></div>` : ""}
       ${backtestBlock(c)}
       ${tuningLine(c)}
       ${trackingBlock(c)}

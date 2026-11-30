@@ -261,6 +261,8 @@
       return '<div class="ads-card"><span class="ads-tag">' + esc(x.campaign) + "</span><b>" + esc(x.title || "예산 소진") + "</b><p>" + esc(x.detail || "") +
         '</p><p class="ads-small ads-muted">하루 예산 ' + won(x.budget) + " · 쓴 돈 " + won(x.spent) + (x.stopHour != null ? " · 보통 " + esc(x.stopHour) + "시쯤 멈춤" : "") + (x.verdict ? " · 판단 " + esc(x.verdict) : "") + "</p>" + budgetBtn(x) + "</div>";
     }).join("") + "</div>") : "";
+    var expLine = data.experiment ? '<div class="ads-alert is-info"><b>' + esc(data.experiment) + "</b>" + (R.experiment && R.experiment.note ? "<p>" + esc(R.experiment.note) + "</p>" : "") +
+      "<p>추천을 따르는 '실험군' 과 일부러 그대로 두는 '대조군' 을 나눠, 추천이 정말 돈이 되는지 견줍니다.</p></div>" : "";
     var btLine = R.backtest && R.backtest.summary ? '<p class="ads-muted ads-small">추천 적중률(지난 4주 검증): ' + esc(R.backtest.summary) + "</p>" : "";
     var sugs = arr(R.suggestions);
     var sug = sugs.length ? panel('<h2 class="ads-h3">새로 추가해 볼 만한 키워드</h2><p class="ads-muted ads-small">잘 되는 키워드(' + esc(arr(R.hints).join(", ")) + ")와 연관된 키워드 중 아직 안 쓰는 것 · 월간 검색수 순</p>" +
@@ -278,7 +280,7 @@
         { extra: function (r) { return "클릭 " + cnt(r.clk) + "회" + (r.conv ? " · 전환 " + cnt(r.conv) + "건" : ""); } });
       window.AdsChart.donut(document.getElementById("nv-c2"), donutData(R.byVerdict));
     });
-    return head + effNote + track + insights + kpis + proof + store + comment + btLine + charts + breakdown + budget + campTable + actions + shopping + lowQ + neg + posKw + adTests + adCopy + sug +
+    return head + effNote + track + insights + kpis + proof + store + comment + expLine + btLine + charts + breakdown + budget + campTable + actions + shopping + lowQ + neg + posKw + adTests + adCopy + sug +
       '<p class="ads-muted ads-small ads-center">광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.' + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
   }
 

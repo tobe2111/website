@@ -954,3 +954,29 @@ test("적용 확장: 새 키워드 등록(되돌리면 끔) · 진 문구 끄기
   assert.match((await A.applyAction(env2, env.DB, c, { itemId: "cmp-b1", op: "budget_up", expected: String(p2.after) }, rep, { fetchImpl: failing })).error, /직접 변경/);
   await env.DB.prepare("DELETE FROM ads_actions WHERE customer_id='1001'").run();
 });
+
+test("효과 검증 실험: 처음 리포트에서 기준을 찍고, 한 기간 뒤 이중차분 · 다시 시작", async () => {
+  await env.DB.prepare("DELETE FROM ads_experiments").run();
+  const today = A.kstToday(), plus = (k) => new Date(Date.parse(today + "T00:00:00Z") + k * 86400000).toISOString().slice(0, 10);
+  const first = { ...REPORT, experiment: { test: 1, control: 1, note: "절반만 추천대로" }, period: { since: plus(-13), until: today, days: 14 },
+    items: [{ id: "nkw-t1", name: "실험", experiment: "test", profit: -1400, cost: 2800 }, { id: "nkw-k1", name: "대조", experiment: "control", profit: -1400, cost: 2800 }, { id: "nkw-x", name: "밖", profit: 0 }] };
+  await api("PUT", "/ads/api/reports/1001", first);
+  let e = await A.getExperiment(env.DB, "1001");
+  assert.deepEqual([e.startedAt, e.nTest, e.nControl, e.result], [today, 1, 1, null]);
+  // 아직 한 기간이 안 찼다
+  await api("PUT", "/ads/api/reports/1001", first);
+  e = await A.getExperiment(env.DB, "1001");
+  assert.equal(e.result.measuring, true);
+  assert.match(A.experimentLine(e), /효과 검증 실험 중/);
+  // 시작 다음 날부터의 기간: 실험군 하루 -100 → +50, 대조군은 사라짐(0) → (150) − (100) = 50
+  await api("PUT", "/ads/api/reports/1001", { ...first, period: { since: plus(1), until: plus(14), days: 14 }, items: [{ id: "nkw-t1", experiment: "test", profit: 700, cost: 1400 }] });
+  e = await A.getExperiment(env.DB, "1001");
+  assert.deepEqual([e.result.measuring, e.result.diff, e.status], [false, 50, "measured"]);
+  assert.equal(A.experimentLine(e), "실험 결과: 추천을 따른 쪽이 항목 하나당 하루 평균 50원 더 남음 (1개 vs 1개)");
+  const data = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await (await f(`/ads/r/${await tokenOf("1001")}`)).text())[1]);
+  assert.match(data.experiment, /50원 더 남음/);
+  const con = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(con, /실험 다시 시작/);
+  await postForm("/super/ads/client/1001/experiment/reset", superJar, {});
+  assert.equal(await A.getExperiment(env.DB, "1001"), null);
+});
