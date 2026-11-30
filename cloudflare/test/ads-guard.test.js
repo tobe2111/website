@@ -69,3 +69,20 @@ test("진 문구 끄기도 같은 광고그룹에 대조군이 있으면 하지 
   assert.match(out.error, /대조군/);
   assert.equal(store["nad-l1"].userLock, false);
 });
+
+test("조치 뒤 이익이 줄면 '역효과 — 되돌리기 권함', 효과를 잰 뒤에도 되돌릴 시간이 남는다", () => {
+  const done = new Date(Date.now() - 40 * 86400000).toISOString();
+  const row = () => ({ id: 1, platform: "naver", item_id: "nkw-a1", item_name: "A", campaign: "c", action: "입찰가 낮춤", op: "bid_down",
+    done_at: done, by_who: "operator", applied: 1, undone_at: "", apply_json: JSON.stringify({ field: "bidAmt", beforeValue: 1000, afterValue: 800 }),
+    before_json: JSON.stringify({ cost: 28000, profit: 56000, days: 28, perDay: { cost: 1000, profit: 2000 } }) });
+  const rep = (profit) => ({ generatedAt: new Date().toISOString(), period: { since: new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 },
+    items: [{ id: "nkw-a1", name: "A", cost: 6000, clk: 10, sales: 0, profit: profit * 10 }] });
+  const [bad] = A.actionsWithEffect([row()], rep(-500), null);
+  assert.equal(bad.effect.measuring, false);
+  assert.equal(bad.effect.worse, true);
+  assert.equal(bad.canUndo, true);          // 40일 지났어도 아직 되돌릴 수 있음
+  assert.equal(bad.suggestUndo, true);
+  const [ok] = A.actionsWithEffect([row()], rep(1900), null);
+  assert.equal(ok.effect.worse, false);     // 하루 100원 줄어든 정도는 역효과로 보지 않음
+  assert.equal(ok.suggestUndo, false);
+});
