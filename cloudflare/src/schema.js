@@ -1041,6 +1041,8 @@ CREATE TABLE IF NOT EXISTS ads_clients (
   last_backtest   TEXT NOT NULL DEFAULT '',
   autopilot       INTEGER NOT NULL DEFAULT 0,
   autopilot_plus  INTEGER NOT NULL DEFAULT 0,
+  spend_guard     INTEGER NOT NULL DEFAULT 15,
+  max_daily_cost  INTEGER NOT NULL DEFAULT 0,
   goal            TEXT NOT NULL DEFAULT 'profit',
   naver_creds     TEXT NOT NULL DEFAULT ''
 );
@@ -1845,6 +1847,8 @@ async function migrateColumns(db) {
   last_backtest   TEXT NOT NULL DEFAULT '',
   autopilot       INTEGER NOT NULL DEFAULT 0,
   autopilot_plus  INTEGER NOT NULL DEFAULT 0,
+  spend_guard     INTEGER NOT NULL DEFAULT 15,
+  max_daily_cost  INTEGER NOT NULL DEFAULT 0,
   goal            TEXT NOT NULL DEFAULT 'profit',
   naver_creds     TEXT NOT NULL DEFAULT '')`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_reports (
@@ -1904,7 +1908,8 @@ async function migrateColumns(db) {
       ["last_view_at", "TEXT NOT NULL DEFAULT ''"], ["last_mode", "TEXT NOT NULL DEFAULT ''"], ["last_diag", "TEXT NOT NULL DEFAULT ''"],
       ["max_bid", "INTEGER NOT NULL DEFAULT 0"], ["started_at", "TEXT NOT NULL DEFAULT ''"], ["tuning", "TEXT NOT NULL DEFAULT ''"], ["last_tracking", "TEXT NOT NULL DEFAULT ''"],
       ["conv_basis", "TEXT NOT NULL DEFAULT 'purchase'"], ["refund_rate", "TEXT NOT NULL DEFAULT ''"], ["product_margins", "TEXT NOT NULL DEFAULT ''"], ["experiment", "INTEGER NOT NULL DEFAULT 0"], ["last_backtest", "TEXT NOT NULL DEFAULT ''"],
-      ["autopilot", "INTEGER NOT NULL DEFAULT 0"], ["autopilot_plus", "INTEGER NOT NULL DEFAULT 0"], ["goal", "TEXT NOT NULL DEFAULT 'profit'"], ["naver_creds", "TEXT NOT NULL DEFAULT ''"]];
+      ["autopilot", "INTEGER NOT NULL DEFAULT 0"], ["autopilot_plus", "INTEGER NOT NULL DEFAULT 0"], ["goal", "TEXT NOT NULL DEFAULT 'profit'"], ["naver_creds", "TEXT NOT NULL DEFAULT ''"],
+      ["spend_guard", "INTEGER NOT NULL DEFAULT 15"], ["max_daily_cost", "INTEGER NOT NULL DEFAULT 0"]];
     for (const [col, def] of add) if (!have.has(col)) await db.prepare(`ALTER TABLE ads_clients ADD COLUMN ${col} ${def}`).run();
     const haveA = new Set(((await db.prepare("PRAGMA table_info(ads_actions)").all()).results || []).map((c) => c.name));
     for (const [col, def] of [["op", "TEXT NOT NULL DEFAULT ''"], ["applied", "INTEGER NOT NULL DEFAULT 0"], ["apply_json", "TEXT NOT NULL DEFAULT ''"], ["undone_at", "TEXT NOT NULL DEFAULT ''"]])
