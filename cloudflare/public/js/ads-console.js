@@ -44,6 +44,26 @@
       form.submit();
     }).catch(function (err) { input.value = ""; say((err && err.message) || "파일을 읽지 못했습니다.", true); });
   });
+
+  // 현황판 정렬 · 담당자 거르기 (표와 아래 고객 카드에 함께)
+  var sortSel = document.querySelector("[data-ads-sort]"), mgrSel = document.querySelector("[data-ads-manager]"), body = document.querySelector("[data-ads-board]");
+  function arrange() {
+    if (!body) return;
+    var by = sortSel ? sortSel.value : "risk", rows = Array.prototype.slice.call(body.children);
+    var num = function (r, k) { return Number(r.getAttribute("data-" + k)) || 0; };
+    rows.sort(function (a, b) {
+      if (by === "cost") return num(b, "cost") - num(a, "cost");
+      if (by === "profit") return num(a, "profit") - num(b, "profit");
+      if (by === "name") return (a.getAttribute("data-name") || "").localeCompare(b.getAttribute("data-name") || "", "ko");
+      return num(b, "risk") - num(a, "risk") || num(b, "cost") - num(a, "cost");
+    });
+    rows.forEach(function (r) { body.appendChild(r); });
+    var m = mgrSel ? mgrSel.value : "";
+    rows.forEach(function (r) { r.hidden = !!m && r.getAttribute("data-manager") !== m; });
+    document.querySelectorAll(".ads-client").forEach(function (el) { el.classList.toggle("ads-off-mgr", !!m && el.getAttribute("data-manager") !== m); });
+  }
+  if (sortSel) sortSel.addEventListener("change", arrange);
+  if (mgrSel) mgrSel.addEventListener("change", arrange);
   var q = document.querySelector("[data-ads-filter]");
   if (q) q.addEventListener("input", function () {
     var v = q.value.trim().toLowerCase();

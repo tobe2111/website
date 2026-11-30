@@ -198,6 +198,8 @@ export async function adsDashboard(ctx) {
   const [report, coupang, actions, months] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
     A.listActions(ctx.db, c.customer_id), A.listMonths(ctx.db, c.customer_id)]);
   const title = `${c.name} 광고 리포트`;
+  if (!isOperator(ctx)) await A.recordView(ctx.db, c.customer_id).catch(() => {});
+  if (report) delete report.diagnostics; // 운영사용 점검 메모는 고객에게 보내지 않는다
   if (!report && !coupang) {
     const body = `<div class="ads"><section class="section"><div class="container narrow">
       <section class="ads-panel"><p class="ads-eyebrow">유어팀 광고 리포트</p>
@@ -373,6 +375,11 @@ export async function superAds(ctx, { issued = "" } = {}) {
   ]);
   const origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
   const on = clients.filter((c) => c.enabled);
+  const wins = await A.costWindows(db).catch(() => new Map());
+  const risk = new Map(clients.map((c) => [c.customer_id, A.risksOf(c, wins.get(c.customer_id))]));
+  const RCLS = { stale: "badge-no", loss: "badge-no", alerts: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
+  const riskBadges = (c) => risk.get(c.customer_id).map((r) => `<span class="badge ${RCLS[r.key] || "badge-muted"}"${r.why ? ` title="${esc(r.why.join(" · "))}"` : ""}>${esc(r.label)}</span>`).join(" ");
+  const managers = [...new Set(clients.map((c) => c.manager).filter(Boolean))].sort();
   const sum = (k) => on.reduce((a, c) => a + (Number(c[k]) || 0), 0);
   const kpi = (k, v, u = "") => `<div class="kpi"><span class="kpi-k">${esc(k)}</span><b class="kpi-v">${v}</b>${u ? `<span class="kpi-u">${esc(u)}</span>` : ""}</div>`;
   const profit = sum("last_profit");
@@ -401,8 +408,13 @@ export async function superAds(ctx, { issued = "" } = {}) {
          <span>실제 이익 <b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b></span>
          <span>전환매출 ${won(c.last_sales)}</span>${c.last_alerts ? `<span class="badge badge-no">경고 ${Number(c.last_alerts)}건</span>` : ""}<span class="ads-muted">${esc(String(c.last_at).replace("T", " ").slice(0, 16))} 기준</span>`
       : `<span class="ads-muted">아직 리포트 없음</span>`;
-    const search = `${c.name} ${c.naver_name} ${c.login_id} ${c.customer_id}`.toLowerCase();
-    return `<article class="ads-client${c.enabled ? " is-on" : ""}" id="c-${esc(c.customer_id)}" data-search="${esc(search)}">
+    const search = `${c.name} ${c.naver_name} ${c.login_id} ${c.customer_id} ${c.manager || ""}`.toLowerCase();
+    let diag = [];
+    try { diag = c.last_diag ? JSON.parse(c.last_diag) : []; } catch {}
+    const rk = risk.get(c.customer_id);
+    return `<article class="ads-client${c.enabled ? " is-on" : ""}" id="c-${esc(c.customer_id)}" data-search="${esc(search)}" data-manager="${esc(c.manager || "")}">
+      ${rk.length ? `<div class="ads-risks">${riskBadges(c)}${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
+      ${diag.length ? `<details class="ads-diag"><summary>자동 실행 점검 메모 ${diag.length}건 (운영사만 봅니다)</summary><ul>${diag.map((d) => `<li>${esc(d)}</li>`).join("")}</ul></details>` : ""}
       <div class="ads-client-head">
         <div><b class="ads-client-name">${esc(c.name)}</b>
           <span class="badge ${c.enabled ? "badge-ok" : "badge-muted"}">${c.enabled ? "발송 켜짐" : "발송 꺼짐"}</span>
@@ -415,11 +427,16 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <label>마진율 %<input type="number" name="margin" value="${esc(c.margin)}" min="1" max="100" step="0.5" inputmode="decimal" /></label>
         <label>자연구매 %<input type="number" name="organic" value="${esc(c.organic)}" min="0" max="90" step="1" inputmode="decimal" /></label>
         <label>최소 클릭<input type="number" name="min_clicks" value="${esc(c.min_clicks)}" min="1" max="100000" step="1" inputmode="numeric" /></label>
+        <label>휴대폰 <small>(알림톡)</small><input type="tel" name="phone" value="${esc(c.phone || "")}" maxlength="20" placeholder="010-0000-0000" autocomplete="off" /></label>
+        <label>담당자<input type="text" name="manager" value="${esc(c.manager || "")}" maxlength="40" placeholder="예: 김대리" /></label>
+        <label>메타 광고 계정 ID<input type="text" name="meta_account_id" value="${esc(c.meta_account_id || "")}" maxlength="30" placeholder="act_1234567890" autocomplete="off" /></label>
+        <label>구글 광고 고객 ID<input type="text" name="google_customer_id" value="${esc(c.google_customer_id || "")}" maxlength="14" placeholder="123-456-7890" autocomplete="off" /></label>
         <label class="ads-wide ads-memo">메모 <small>(운영사만 봅니다)</small><input type="text" name="memo" value="${esc(c.memo)}" maxlength="500" /></label>
         <label>발송 주기<select name="frequency">${Object.entries(A.FREQUENCIES).map(([k, v]) => `<option value="${k}"${(c.frequency || "daily") === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
         <div class="ads-client-toggles">
           <label class="ads-check"><input type="checkbox" name="vat" value="1"${c.vat ? " checked" : ""} /> 광고비에 부가세 10% 더하기</label>
           <label class="ads-check"><input type="checkbox" name="enabled" value="1"${c.enabled ? " checked" : ""} /> <b>리포트 · 메일 발송</b></label>
+          <label class="ads-check"><input type="checkbox" name="alimtalk" value="1"${c.alimtalk ? " checked" : ""} /> 알림톡도 보내기</label>
           <button class="btn btn-primary btn-xs">저장</button>
         </div>
       </form>
@@ -449,6 +466,30 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div>
     </article>`;
   };
+
+  const board = clients.length ? (() => {
+    const today = clients.filter((c) => risk.get(c.customer_id).length)
+      .sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id)) || b.last_cost - a.last_cost).slice(0, 5);
+    const tr = (c) => `<tr data-risk="${A.riskScore(risk.get(c.customer_id))}" data-cost="${Number(c.last_cost) || 0}" data-profit="${Number(c.last_profit) || 0}"
+        data-name="${esc(c.name)}" data-manager="${esc(c.manager || "")}">
+      <td><a href="#c-${esc(c.customer_id)}"><b>${esc(c.name)}</b></a><span class="ads-sub2">${c.enabled ? "발송 켜짐" : "발송 꺼짐"}${c.frequency && c.frequency !== "daily" ? ` · ${esc(A.FREQUENCIES[c.frequency] || "")}` : ""}</span></td>
+      <td>${esc(c.manager || "-")}</td><td class="ads-l">${riskBadges(c) || '<span class="ads-muted">-</span>'}</td>
+      <td>${c.last_at ? won(c.last_cost) : "-"}</td>
+      <td>${c.last_at ? (c.last_mode === "efficiency" ? '<span class="ads-muted">추적 없음</span>' : `<b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>`) : "-"}</td>
+      <td>${c.coupang_at ? `<b class="${c.coupang_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.coupang_profit)}</b>` : "-"}</td>
+      <td>${c.last_at ? esc(stamp(c.last_at)) : "-"}</td><td>${Number(c.view_count) || 0}회${c.last_view_at ? `<span class="ads-sub2">${esc(stamp(c.last_view_at))}</span>` : ""}</td></tr>`;
+    return `<section class="panel" id="board"><div class="ads-row"><h2 class="panel-title">현황판</h2>
+      <div class="ads-row ads-board-ctl">
+        <label class="ads-small">정렬 <select data-ads-sort><option value="risk">챙길 순</option><option value="cost">광고비 큰 순</option><option value="profit">이익 낮은 순</option><option value="name">이름 순</option></select></label>
+        ${managers.length ? `<label class="ads-small">담당자 <select data-ads-manager><option value="">전체</option>${managers.map((m) => `<option>${esc(m)}</option>`).join("")}</select></label>` : ""}
+      </div></div>
+      ${today.length ? `<div class="ads-today"><b>오늘 챙길 고객</b><ol>${today.map((c) => `<li><a href="#c-${esc(c.customer_id)}">${esc(c.name)}</a> ${riskBadges(c)}</li>`).join("")}</ol></div>`
+        : `<p class="panel-hint">지금 챙길 고객이 없습니다. 손해 · 이상 신호 · 이탈 위험 · 오래된 리포트가 생기면 여기 먼저 뜹니다.</p>`}
+      <div class="table-scroll"><table class="ads-table ads-board"><thead><tr><th>고객</th><th>담당자</th><th class="ads-l">표시</th><th>14일 광고비</th><th>네이버 이익</th><th>쿠팡 이익</th><th>마지막 리포트</th><th>대시보드 조회</th></tr></thead>
+      <tbody data-ads-board>${clients.slice().sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id))).map(tr).join("")}</tbody></table></div>
+      <p class="panel-hint ads-small">이탈 위험: 30일 넘게 대시보드를 안 봄 · 최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음 · 발송 켜짐인데 받을 메일 없음. 리포트 오래됨: 발송 켜짐인데 2일 넘게 새 리포트가 없음.</p>
+    </section>`;
+  })() : "";
 
   const listPanel = `<section class="panel" id="clients">
     <div class="ads-row"><h2 class="panel-title">고객사 <span class="badge badge-muted">${clients.length}곳</span></h2>
@@ -480,6 +521,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
           <tr><td><code>ANTHROPIC_API_KEY</code></td><td>2단계 키 (선택)</td></tr>
           <tr><td><code>SMTP_USER</code> · <code>SMTP_PASS</code> · <code>REPORT_TO</code></td><td>메일 발송용 — 제휴 메일 때 넣어 둔 값을 그대로 씁니다</td></tr>
         </tbody></table></div>
+        <p class="ads-small"><b>스마트스토어 실제 매출</b>을 함께 보려면 GitHub Secret <code>SMARTSTORE_APPS</code> 에 네이버 고객번호별 스마트스토어 연결 정보를 넣습니다(이 화면에 넣을 칸은 없습니다).
+          <b>메타 · 구글 광고</b>를 함께 보려면 고객마다 아래 <b>메타 광고 계정 ID · 구글 광고 고객 ID</b> 칸을 채웁니다.</p>
         <p class="ads-small">예전 별도 대시보드에 쓰던 <code>CLOUDFLARE_API_TOKEN</code> · <code>CLOUDFLARE_ACCOUNT_ID</code> · <code>KV_NAMESPACE_ID</code> 는 <b>이제 필요 없습니다</b>(지워도 됩니다).
           고객 설정과 리포트는 이 사이트의 데이터베이스에 저장됩니다.</p></li>
       <li><b>시험 실행</b> — GitHub → <b>Actions → 네이버 광고 AI 리포트 → Run workflow</b>
@@ -508,6 +551,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         ${kpi("발송 고객 14일 실제 이익", Math.round(profit).toLocaleString("ko-KR"), "원")}
       </div></div>
       ${keyPanel}
+      ${board}
       ${listPanel}
       ${guide}
     </div></div></div></section>`;

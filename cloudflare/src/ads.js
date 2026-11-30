@@ -49,6 +49,29 @@ export function cleanEmails(raw) {
   for (const p of parts) (EMAIL_RE.test(p) && p.length <= 120 ? ok : bad).push(p);
   return { value: cap([...new Set(ok)].join(", "), 300), bad };
 }
+// 연락처 · 다른 매체 계정 번호. 형식이 틀리면 저장하지 않고 원래 값을 지킨 뒤 알려 준다(bad).
+export const META_RE = /^(act_)?\d{5,20}$/;
+export const GOOGLE_RE = /^\d{3}-?\d{3}-?\d{4}$/;
+function cleanIds(get, prev) {
+  const bad = [];
+  const phoneRaw = String(get("phone") ?? "").trim();
+  let phone = prev.phone || "";
+  if (!phoneRaw) phone = "";
+  else if (D.isValidPhone(phoneRaw)) phone = D.normalizePhone(phoneRaw);
+  else bad.push("휴대폰 번호");
+  const metaRaw = String(get("meta_account_id") ?? get("metaAccountId") ?? "").trim();
+  let meta = prev.meta_account_id || "";
+  if (!metaRaw) meta = "";
+  else if (META_RE.test(metaRaw)) meta = metaRaw;
+  else bad.push("메타 광고 계정 ID");
+  const gRaw = String(get("google_customer_id") ?? get("googleCustomerId") ?? "").trim();
+  let google = prev.google_customer_id || "";
+  if (!gRaw) google = "";
+  else if (GOOGLE_RE.test(gRaw)) { const d = gRaw.replace(/-/g, ""); google = `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`; }
+  else bad.push("구글 광고 고객 ID");
+  return { phone, alimtalk: ["1", "on", "true", true].includes(get("alimtalk")), metaAccountId: meta, googleCustomerId: google,
+    manager: cap(String(get("manager") ?? "").trim(), 40), badFields: bad };
+}
 // 운영사가 화면에서 보낸 설정을 검사해 저장할 값으로 바꾼다. prev = 지금 저장된 값(고객 행).
 export function normalizeSettings(input, prev) {
   const get = (k) => (input && typeof input.get === "function" ? input.get(k) : input ? input[k] : undefined);
@@ -64,6 +87,7 @@ export function normalizeSettings(input, prev) {
     enabled: ["1", "on", "true", true].includes(get("enabled")),
     memo: cap(String(get("memo") ?? ""), 500),
     frequency: Object.prototype.hasOwnProperty.call(FREQUENCIES, String(get("frequency") ?? "")) ? String(get("frequency")) : (prev.frequency || "daily"),
+    ...cleanIds(get, prev),
   };
 }
 
@@ -83,6 +107,7 @@ export function clientOut(r) {
     name: r.name, naverName: r.naver_name, loginId: r.login_id, email: r.email,
     margin: r.margin, organic: r.organic, minClicks: r.min_clicks, vat: !!r.vat, enabled: !!r.enabled,
     token: r.token, memo: r.memo, addedAt: r.added_at, frequency: r.frequency || "daily",
+    phone: r.phone || "", alimtalk: !!r.alimtalk, metaAccountId: r.meta_account_id || "", googleCustomerId: r.google_customer_id || "",
   };
   if (r.last_at) o.last = { at: r.last_at, cost: r.last_cost, profit: r.last_profit, sales: r.last_sales, alerts: r.last_alerts || 0 };
   return o;
@@ -129,13 +154,26 @@ export async function saveReport(db, id, report, text) {
     ON CONFLICT(customer_id) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at`, String(id), text);
   // 경고(alerts)는 개수만 따로 둔다 — 콘솔 목록에서 "손볼 고객" 이 한눈에 보이게
   const alerts = Array.isArray(report && report.alerts) ? report.alerts.length : 0;
-  await D.run(db, "UPDATE ads_clients SET last_at=?, last_cost=?, last_profit=?, last_sales=?, last_alerts=? WHERE customer_id=?",
-    at, numOr0(t.cost), numOr0(t.profit), numOr0(t.sales), alerts, String(id));
+  // 운영사에게만 보이는 점검 메모(diagnostics) — 고객 대시보드에는 내보내지 않는다
+  const diag = (Array.isArray(report && report.diagnostics) ? report.diagnostics : []).slice(0, 20).map((x) => cap(String(x), 300));
+  await D.run(db, "UPDATE ads_clients SET last_at=?, last_cost=?, last_profit=?, last_sales=?, last_alerts=?, last_mode=?, last_diag=? WHERE customer_id=?",
+    at, numOr0(t.cost), numOr0(t.profit), numOr0(t.sales), alerts, report && report.mode === "efficiency" ? "efficiency" : "profit",
+    diag.length ? JSON.stringify(diag) : "", String(id));
+  // 날짜별 광고비 · 이익을 쌓는다 (같은 날짜는 덮어쓴다)
+  const days = (Array.isArray(report && report.daily) ? report.daily : []).filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date))).slice(-62);
+  for (let i = 0; i < days.length; i += 25) {
+    const chunk = days.slice(i, i + 25), args = [];
+    for (const d of chunk) args.push(String(id), String(d.date), numOr0(d.cost), numOr0(d.profit));
+    await D.run(db, `INSERT INTO ads_history (customer_id, date, cost, profit) VALUES ${chunk.map(() => "(?,?,?,?)").join(",")}
+      ON CONFLICT(customer_id, date) DO UPDATE SET cost=excluded.cost, profit=excluded.profit`, ...args);
+  }
 }
 
 export async function updateClientSettings(db, id, s) {
-  await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?
-    WHERE customer_id=?`, s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily", String(id));
+  await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?,
+    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=? WHERE customer_id=?`,
+    s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily",
+    s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", String(id));
 }
 export async function rotateClientToken(db, id) {
   const t = newToken();
@@ -224,7 +262,8 @@ export async function superAdsSave(ctx) {
   const s = normalizeSettings(form, c);
   await updateClientSettings(db, c.customer_id, s);
   await audit(ctx, "광고리포트설정", `고객번호 ${c.customer_id}`);
-  const note = s.badEmails.length ? ` 형식이 틀린 메일 ${s.badEmails.length}개는 빼고 저장했습니다.` : "";
+  const note = (s.badEmails.length ? ` 형식이 틀린 메일 ${s.badEmails.length}개는 빼고 저장했습니다.` : "")
+    + (s.badFields.length ? ` ${s.badFields.join(" · ")} 형식이 맞지 않아 그 칸은 바꾸지 않았습니다.` : "");
   return back(`${HERE}#c-${c.customer_id}`, `저장했습니다.${note}`, !!note);
 }
 
@@ -410,3 +449,34 @@ export function actionsWithEffect(actions, report, coupang, today) {
   });
 }
 export const totalSaved = (list) => list.reduce((s, a) => s + (a.effect && !a.effect.measuring && a.effect.saved > 0 ? a.effect.saved : 0), 0);
+
+// 고객이 대시보드를 연 횟수 · 마지막 시각 (운영사가 미리 본 것은 세지 않는다)
+export const recordView = (db, id) =>
+  D.run(db, "UPDATE ads_clients SET view_count=view_count+1, last_view_at=? WHERE customer_id=?", new Date().toISOString(), String(id));
+
+// ---------- 대행사 현황판 · 이탈 위험 ----------
+// 최근 4주와 그 앞 4주 광고비 합 (고객별)
+export async function costWindows(db, today = kstToday()) {
+  const t = dayNum(today), a = ymdOf(t - 27), b = ymdOf(t - 55), out = new Map();
+  for (const r of await D.all(db, `SELECT customer_id, SUM(CASE WHEN date >= ? THEN cost ELSE 0 END) AS recent,
+      SUM(CASE WHEN date < ? THEN cost ELSE 0 END) AS prev, MIN(date) AS first FROM ads_history WHERE date >= ? AND date <= ? GROUP BY customer_id`, a, a, b, today))
+    out.set(r.customer_id, r);
+  return out;
+}
+// 고객 한 곳의 위험 표시. 무거운 순서대로.
+export function risksOf(c, win, now = Date.now(), today = kstToday(now)) {
+  const out = [];
+  const since = (iso) => (iso ? (now - Date.parse(iso)) / DAY : Infinity);
+  if (c.enabled && c.last_at && since(c.last_at) > 2) out.push({ key: "stale", label: "리포트 오래됨", w: 5 });
+  if (c.last_at && c.last_mode !== "efficiency" && Number(c.last_profit) < 0) out.push({ key: "loss", label: "손해 중", w: 4 });
+  if (Number(c.last_alerts) > 0) out.push({ key: "alerts", label: `이상 신호 ${Number(c.last_alerts)}`, w: 4 });
+  if (c.last_mode === "efficiency") out.push({ key: "notrack", label: "전환 추적 없음", w: 2 });
+  // 이탈 위험
+  const churn = [];
+  if (c.enabled && since(c.added_at) > 30 && since(c.last_view_at) > 30) churn.push("30일 넘게 대시보드를 안 봄");
+  if (win && Number(win.prev) > 0 && win.first <= ymdOf(dayNum(today) - 55) && Number(win.recent) < Number(win.prev) * 0.7) churn.push("최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음");
+  if (c.enabled && !c.email) churn.push("발송 켜짐인데 받을 메일이 없음");
+  if (churn.length) out.push({ key: "churn", label: "이탈 위험", w: 3, why: churn });
+  return out;
+}
+export const riskScore = (risks) => risks.reduce((a, r) => a + r.w, 0);

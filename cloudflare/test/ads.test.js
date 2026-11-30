@@ -489,3 +489,57 @@ test("월간 보고서 화면: 인쇄용 · 지난달 대비 · 이스케이프 
   const con = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
   assert.match(con, /2026-10 월간 보고서/);
 });
+
+// ── 고객 필드 · 현황판 · 이탈 위험
+test("고객 필드: 휴대폰 · 알림톡 · 메타 · 구글 · 담당자 — 형식 검사 후 sync 응답에", async () => {
+  await postForm("/super/ads/client/1002", superJar, { name: "n", phone: "010-1234-5678", alimtalk: "1", meta_account_id: "act_123456789", google_customer_id: "1234567890", manager: "김대리" });
+  let c = await A.getClient(env.DB, "1002");
+  assert.deepEqual([c.phone, c.alimtalk, c.meta_account_id, c.google_customer_id, c.manager], ["01012345678", 1, "act_123456789", "123-456-7890", "김대리"]);
+  const bad = await postForm("/super/ads/client/1002", superJar, { name: "n", phone: "12", alimtalk: "1", meta_account_id: "act_x;drop", google_customer_id: "12-34", manager: "김대리" });
+  assert.match(decodeURIComponent(bad.headers.get("location")), /휴대폰 번호 · 메타 광고 계정 ID · 구글 광고 고객 ID 형식이 맞지 않아/);
+  c = await A.getClient(env.DB, "1002");
+  assert.deepEqual([c.phone, c.meta_account_id, c.google_customer_id], ["01012345678", "act_123456789", "123-456-7890"], "틀린 값은 저장하지 않는다");
+  const j = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
+  const o = j.clients["1002"];
+  assert.deepEqual([o.phone, o.alimtalk, o.metaAccountId, o.googleCustomerId], ["01012345678", true, "act_123456789", "123-456-7890"]);
+  // 비우면 지워진다
+  await postForm("/super/ads/client/1002", superJar, { name: "n", phone: "", meta_account_id: "", google_customer_id: "", manager: "" });
+  c = await A.getClient(env.DB, "1002");
+  assert.deepEqual([c.phone, c.alimtalk, c.meta_account_id, c.google_customer_id], ["", 0, "", ""]);
+});
+
+test("리포트를 받을 때 날짜별 광고비를 쌓고(같은 날은 덮어씀), 점검 메모는 운영사에게만", async () => {
+  const daily = [{ date: "2026-11-01", cost: 100, profit: 1 }, { date: "2026-11-02", cost: 200, profit: 2 }, { date: "bad", cost: 9 }];
+  await api("PUT", "/ads/api/reports/1001", { ...REPORT, daily, diagnostics: ["토큰 만료 <임박>", "전환 0"], mode: "efficiency" });
+  await api("PUT", "/ads/api/reports/1001", { ...REPORT, daily: [{ date: "2026-11-02", cost: 250, profit: 3 }], diagnostics: ["점검 <메모>"] });
+  const rows = (await env.DB.prepare("SELECT date, cost FROM ads_history WHERE customer_id='1001' AND date < '2026-11-10' ORDER BY date").all()).results;
+  assert.deepEqual(rows.map((r) => [r.date, r.cost]), [["2026-11-01", 100], ["2026-11-02", 250]]);
+  const c = await A.getClient(env.DB, "1001");
+  assert.equal(c.last_mode, "profit");
+  assert.deepEqual(JSON.parse(c.last_diag), ["점검 <메모>"]);
+  const dash = await (await f(`/ads/r/${c.token}`)).text();
+  assert.doesNotMatch(dash, /점검/, "고객 화면에는 점검 메모가 없다");
+  const con = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(con, /점검 &lt;메모&gt;/);
+  assert.match(con, /현황판/);
+});
+
+test("대시보드 조회 수: 고객이 열면 세고, 운영사가 미리 보면 세지 않는다", async () => {
+  const c0 = await A.getClient(env.DB, "1001");
+  await f(`/ads/r/${c0.token}`);
+  await f(`/ads/r/${c0.token}`, { headers: { cookie: superJar } });
+  const c1 = await A.getClient(env.DB, "1001");
+  assert.equal(c1.view_count, c0.view_count + 1);
+  assert.ok(c1.last_view_at);
+});
+
+test("위험 표시: 오래된 리포트 · 손해 · 이상 신호 · 추적 없음 · 이탈 위험", () => {
+  const now = Date.parse("2026-11-30T00:00:00Z");
+  const old = new Date(now - 40 * 86400000).toISOString();
+  const c = { enabled: 1, email: "", added_at: old, last_view_at: "", last_at: new Date(now - 3 * 86400000).toISOString(), last_mode: "profit", last_profit: -1, last_alerts: 2 };
+  const r = A.risksOf(c, { recent: 100, prev: 1000, first: "2026-10-01" }, now, "2026-11-30");
+  assert.deepEqual(r.map((x) => x.key), ["stale", "loss", "alerts", "churn"]);
+  assert.equal(r.find((x) => x.key === "churn").why.length, 3);
+  assert.deepEqual(A.risksOf({ ...c, last_mode: "efficiency", last_alerts: 0, email: "a@b.kr", last_view_at: new Date(now).toISOString(), last_at: new Date(now).toISOString() }, null, now, "2026-11-30").map((x) => x.key), ["notrack"]);
+  assert.ok(A.riskScore(r) > 10);
+});
