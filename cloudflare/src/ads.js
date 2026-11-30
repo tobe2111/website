@@ -780,7 +780,7 @@ const REPORT_MAX_AGE_DAYS = 3;
 //   ── 확장 운영(고객별 두 번째 스위치, 기본 꺼짐) — 네이버에 새로 만들거나 돈을 더 쓰는 일 ──
 //   copy      월요일 AI 가 쓴 새 문구를 같은 광고그룹에 추가 (기존 문구와 겨루고, 진 쪽은 abtest 가 끔)
 //   expand    매일  손님이 실제로 검색한 말을 새 키워드로 시험 등록(하루 5개) · 3주 지나 '끄기 검토'면 스스로 끔
-//   budget    월요일 돈을 버는데(증액) 하루 예산이 일찍 떨어지는 캠페인 예산 올림 (계정이 흑자일 때만, 2개)
+//   budget    월요일 돈을 버는데(증액) 하루 예산이 일찍 떨어지고 최근 7일도 늘 모자란 캠페인 예산 올림 (계정이 흑자일 때만, 2개)
 export const AUTOPILOT_TASKS = ["undo", "bids", "abtest", "negatives", "copy", "expand", "budget"];
 const PLUS_TASKS = ["copy", "expand", "budget"];
 const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budget: 2, stop: 10 };
@@ -886,7 +886,7 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   } else if (task === "budget") {
     if (!isMonday(today)) return { ok: true, skipped: "예산은 월요일에만", done: [] };
     if (!(Number(report.totals && report.totals.profit) > 0)) return { ok: true, skipped: "계정이 흑자일 때만 예산을 올림", done: [] };
-    for (const b of (Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "증액").slice(0, AUTO_LIMIT.budget))
+    for (const b of (Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "증액" && x.steady === true /* 최근 7일도 늘 모자란 곳만 */).slice(0, AUTO_LIMIT.budget))
       await run(String(b.campaignId), "budget_up", b.campaign || "");
   }
   return { ok: true, done, skipped };

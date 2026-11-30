@@ -15,7 +15,7 @@ function naverMock(store) {
     calls.push({ m, path, body: init.body ? JSON.parse(init.body) : undefined });
     const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
     if (m === "GET") { const o = store[path.split("/").pop()]; return o ? j(200, { ...o }) : j(404, {}); }
-    if (m === "PUT") { const b = calls.at(-1).body; for (const o of Array.isArray(b) ? b : [b]) store[o.nccKeywordId || o.nccAdId || o.nccAdgroupId] = o; return j(200, b); }
+    if (m === "PUT") { const b = calls.at(-1).body; for (const o of Array.isArray(b) ? b : [b]) store[o.nccKeywordId || o.nccAdId || o.nccAdgroupId || o.nccCampaignId] = o; return j(200, b); }
     if (m === "POST") return j(200, [{ nccKeywordId: "nkw-new" + calls.length }]);
     return j(405, {});
   };
@@ -257,6 +257,16 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
   const loss = { ...rep, totals: { profit: -1 } };
   await A.saveReport(env.DB, "5004", loss, JSON.stringify(loss));
   assert.match((await A.autopilotRun(envKeys, env.DB, c, "budget", o, "2026-11-30")).skipped, /흑자/);
+  // 흑자여도 어제 하루만 바닥난 캠페인(steady 아님)은 안 올리고, 최근 7일도 늘 모자란 곳만 올림
+  const spike = { ...rep, budgetLimited: [{ ...rep.budgetLimited[0], steady: false }] };
+  await A.saveReport(env.DB, "5004", spike, JSON.stringify(spike));
+  assert.equal((await A.autopilotRun(envKeys, env.DB, c, "budget", o, "2026-11-30")).done.length, 0);
+  assert.equal(Number(store["cmp-1"].dailyBudget), 10000);
+  const steady = { ...rep, budgetLimited: [{ ...rep.budgetLimited[0], steady: true }] };
+  await A.saveReport(env.DB, "5004", steady, JSON.stringify(steady));
+  const bu = await A.autopilotRun(envKeys, env.DB, c, "budget", o, "2026-11-30");
+  assert.equal(bu.done.length, 1, JSON.stringify(bu));
+  assert.ok(Number(store["cmp-1"].dailyBudget) > 10000 && Number(store["cmp-1"].dailyBudget) <= 13000);
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
 
