@@ -705,6 +705,38 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
   }
 }
 const REPORT_MAX_AGE_DAYS = 3;
+
+// ---------- 이번 주 추천 한 번에 적용 ----------
+// 매주 한 번 '증액 · 감액' 입찰가 추천을 모아 적용한다 (시뮬레이션에서 주 1회 ±30% 가 가장 좋았음).
+// 끄기 · 키워드 등록 · 제외 키워드 · 예산은 사람이 하나씩 보고 하도록 빼고, 입찰가만.
+// 한 번에 WEEK_BATCH 개까지(네이버 호출 수 한도) — 다시 누르면 남은 것을 이어서(이미 바꾼 것은 7일 잠금으로 건너뜀).
+export const WEEK_BATCH = 15;
+export function weeklyPlan(report) {
+  const items = Array.isArray(report && report.items) ? report.items : [];
+  return items.filter((i) => i && /^(nkw|grp)-/.test(String(i.id ?? "")) && i.experiment !== "control" && (i.verdict === "증액" || i.verdict === "감액"))
+    .sort((a, b) => (Number(b.cost) || 0) - (Number(a.cost) || 0))
+    .map((i) => ({ itemId: String(i.id), op: i.verdict === "증액" ? "bid_up" : "bid_down", name: String(i.name || "") }));
+}
+export async function applyWeek(env, db, client, report, opts = {}) {
+  if (!naverAdsReady(env)) return { error: "네이버 광고 API 열쇠가 없습니다." };
+  if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
+  const plan = weeklyPlan(report);
+  const applied = [], skipped = [];
+  let tried = 0;
+  for (const p of plan) {
+    if (await recentlyApplied(db, client.customer_id, p.itemId)) continue;      // 이미 이번 주에 바꿈 — 개수에 안 셈
+    if (tried >= WEEK_BATCH) break;
+    tried++;
+    const pv = await applyAction(env, db, client, { itemId: p.itemId, op: p.op, preview: true }, report, opts);
+    if (!pv || !pv.preview) { skipped.push({ name: p.name, reason: (pv && pv.error) || "미리보기 실패" }); continue; }
+    const r = await applyAction(env, db, client, { itemId: p.itemId, op: p.op, expected: String(pv.after) }, report, opts);
+    if (r && r.ok) applied.push({ name: p.name, op: p.op, before: pv.before, after: pv.after });
+    else skipped.push({ name: p.name, reason: (r && r.error) || "적용 실패" });
+  }
+  let remaining = 0;
+  for (const p of plan) if (!(await recentlyApplied(db, client.customer_id, p.itemId))) remaining++;
+  return { ok: true, applied, skipped, remaining: Math.max(0, remaining - skipped.length) };
+}
 // 이 광고그룹 · 캠페인 아래에 실험 대조군 키워드가 있으면 손대지 않는다 (그룹 입찰가 · 예산 · 키워드 추가가 대조군에도 번짐)
 function controlUnder(report, { adgroupId = "", campaignId = "" }) {
   const items = Array.isArray(report.items) ? report.items : [];

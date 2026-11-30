@@ -302,6 +302,17 @@ export async function adsApply(ctx) {
     await D.logAudit(ctx.db, { associationId: null, userId: ctx.user.id, actorName: ctx.user.name, action: "광고리포트적용", detail: `고객번호 ${c.customer_id} · ${A.APPLY_OPS[f.get("op")] || ""}` }).catch(() => {});
   return json(r, r.error ? 400 : 200, NOSTORE);
 }
+export async function adsApplyWeek(ctx) {
+  const c = await A.getClient(ctx.db, ctx.params.id);
+  if (!c) return json({ error: "없는 고객입니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const report = await A.getReport(ctx.db, c.customer_id);
+  const r = await A.applyWeek(ctx.env, ctx.db, c, report);
+  if (r.ok && r.applied.length)
+    await D.logAudit(ctx.db, { associationId: null, userId: ctx.user.id, actorName: ctx.user.name, action: "광고리포트주간적용",
+      detail: `고객번호 ${c.customer_id} · 입찰가 ${r.applied.length}개` }).catch(() => {});
+  return json(r, r.error ? 400 : 200, NOSTORE);
+}
 export async function adsUndo(ctx) {
   const c = await A.getClient(ctx.db, ctx.params.id);
   if (!c) return json({ error: "없는 고객입니다." }, 404, NOSTORE);

@@ -103,3 +103,36 @@ test("운영사 현황판: 역효과 난 적용이 있는 고객에 '되돌리�
   assert.equal(risks[0].key, "undo");
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
+
+test("이번 주 추천 한 번에 적용: 입찰가만 · ±30% · 15개씩 · 대조군 제외 · 다시 누르면 이어서", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  const c = await A.getClient(env.DB, "5001");
+  const store = {}, items = [];
+  for (let i = 0; i < 20; i++) {
+    const id = `nkw-w${i}`;
+    store[id] = { nccKeywordId: id, bidAmt: 1000, useGroupBidAmt: false };
+    items.push({ id, name: `k${i}`, campaign: "c", verdict: i % 2 ? "증액" : "감액", cost: 1000 - i, clk: 10 });
+  }
+  items.push({ id: "nkw-ctl", name: "대조", campaign: "c", verdict: "감액", experiment: "control", cost: 99999, clk: 10 });
+  items.push({ id: "nkw-off", name: "끄기", campaign: "c", verdict: "중단 검토", cost: 99998, clk: 10 });
+  store["nkw-ctl"] = { nccKeywordId: "nkw-ctl", bidAmt: 1000 }; store["nkw-off"] = { nccKeywordId: "nkw-off", bidAmt: 1000 };
+  const rep = { generatedAt: new Date().toISOString(), totals: {}, settings: { step: 0.2 }, period: { since: "2026-11-16", until: "2026-11-29", days: 14 }, items };
+  assert.equal(A.weeklyPlan(rep).length, 20);                          // 대조군 · 끄기는 빠짐
+  const o = { fetchImpl: naverMock(store).fn };
+  const r1 = await A.applyWeek(envKeys, env.DB, c, rep, o);
+  assert.equal(r1.applied.length, A.WEEK_BATCH);
+  assert.equal(r1.remaining, 20 - A.WEEK_BATCH);
+  for (const a of r1.applied) {
+    const ratio = Number(a.after) / Number(a.before);
+    assert.ok(ratio >= 0.7 && ratio <= 1.3, `${a.name} ${a.before}→${a.after}`);
+    assert.equal(a.op === "bid_up", ratio > 1);
+  }
+  assert.equal(store["nkw-ctl"].bidAmt, 1000);
+  assert.equal(store["nkw-off"].bidAmt, 1000);
+  const r2 = await A.applyWeek(envKeys, env.DB, c, rep, o);               // 다시 누르면 남은 5개만
+  assert.equal(r2.applied.length, 5);
+  assert.equal(r2.remaining, 0);
+  const r3 = await A.applyWeek(envKeys, env.DB, c, rep, o);               // 이번 주는 다 함
+  assert.equal(r3.applied.length, 0);
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
