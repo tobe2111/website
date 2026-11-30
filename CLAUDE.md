@@ -79,6 +79,9 @@
   `mechanic`(김성균)은 기본 권한. **모델 보관함**(온등 · 아득 원본, KV `vault:` · `vaultf:`)과 관리자 계정 · JLC 시험은 `tobe2111` 만.
   자동 보관 주소 `POST /api/vault/ingest`(Authorization: Bearer = Secret `VAULT_KEY`, multipart: file · brand=ondeung|adeuk|etc · note). 열쇠가 없으면 꺼짐(503).
   모델 파일은 공개 저장소에 절대 넣지 않는다.
+- 2026-11-30: **브랜드 제품 원가표**(관리자 → 모델 보관함 탭, `tobe2111` 만, KV `prod:`) — 자체 출력(g × 원/g) · 외주 JLC(USD → 관부가세 · 환율, 마진 없음) · 부품 줄로 개당 원가.
+  '마진 계산기에서 보기'는 별도 저장소 `tobe2111/margin-calculator`(margin.ur-team.com, 공개 · 로그인 없음)로 `?n=제품명&p=원가` 만 넘긴다 — 원가 내역은 공개 쪽에 저장하지 않는다.
+  계획: JLC 3D API 승인 뒤 외주 줄의 USD 원가를 보관함 모델 파일로 자동 조회(`/api/quote/*` 재사용).
 - 2026-11-30: 관리자 계정(`tobe2111` · 추가 계정 `mechanic` 등 모두) 3D 도구 무제한 — 관리자 로그인 때 1년짜리 `ut_owner` 쿠키(Domain=ur-team.com, 서명 열쇠 = 관리자 비밀번호에서 나온 값)를 남기고 `/api/tools/use` · `/api/me` 가 통과시킨다.
   관리자 → 설정 · 백업 → '3D 도구 무제한' 카드에서 기기별로 켜고 끈다. 비밀번호를 바꾸면 모든 기기에서 풀린다.
 - 2026-11-30: GitHub Secret `TOOLS_CRON_KEY` 확인 — 수동 실행 응답 200(키 일치). 정기 작업은 **기본 갈래**(seocho)에 있어야 돌아서 `tools-sub-renew.yml` 을 그 갈래에도 넣음.

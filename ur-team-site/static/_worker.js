@@ -146,7 +146,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash"] : ["inbox"], "/api/admin/lead-file": ["inbox"], "/api/admin/qdocs": ["inbox"], "/api/admin/bank": ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -281,6 +281,21 @@ async function admin(req, env, url) {
     if (req.method === "POST") { const r = await vaultPut(kv, await req.formData().catch(() => null), who); return J(r); }
     if (req.method === "DELETE") { const id = url.searchParams.get("id") || ""; if (/^[\w-]{6,60}$/.test(id)) { await kv.delete("vault:" + id); await kv.delete("vaultf:" + id); } }
     return J({ kv: true, rows: await vaultList(kv), ingest: !!String(env.VAULT_KEY || "").trim() });
+  }
+  // ── 브랜드 제품 원가표 (온등 · 아득, 사장님 계정만): 자체 출력 · 외주(JLC) · 부품 · 포장 줄을 더해 개당 원가 ──
+  if (p === "/api/admin/products") {
+    if (!kv) return J({ kv: false, rows: [] });
+    let saved = "";
+    if (req.method === "POST") {
+      const b = await req.json().catch(() => ({})), id = saved = /^[\w-]{6,40}$/.test(b.id || "") ? b.id : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, "") + "-" + rid(6);
+      const num = (v, max = 1e9) => Math.max(0, Math.min(max, Math.round((+v || 0) * 100) / 100));
+      const lines = (Array.isArray(b.lines) ? b.lines : []).slice(0, 40).map((l) => ({ kind: ["print", "jlc", "item"].includes(l.kind) ? l.kind : "item", name: String(l.name || "").slice(0, 80), a: num(l.a), b: num(l.b), qty: num(l.qty || 1, 1e5) || 1 }));
+      const o = { brand: VAULT_BRANDS[b.brand] ? b.brand : "etc", name: String(b.name || "").slice(0, 80) || "이름 없는 제품", memo: String(b.memo || "").slice(0, 500), batch: Math.max(1, Math.round(+b.batch || 1)), lines, model: /^[\w-]{6,60}$/.test(b.model || "") ? b.model : "", at: Date.now() };
+      await kv.put("prod:" + id, JSON.stringify(o));
+    }
+    if (req.method === "DELETE") { const id = url.searchParams.get("id") || ""; if (/^[\w-]{6,40}$/.test(id)) await kv.delete("prod:" + id); }
+    const cfg = await quoteCfg(env);
+    return J({ kv: true, saved, rows: await listJson(kv, "prod:", 300), fx: (await fxRate(env, cfg)).rate, customs: cfg.customs, ship: cfg.ship });
   }
   if (p === "/api/admin/vault-file") {
     const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,60}$/.test(id)) return new Response("", { status: 404 });
