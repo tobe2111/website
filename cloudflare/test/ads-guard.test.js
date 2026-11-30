@@ -229,3 +229,15 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
   assert.match((await A.autopilotRun(envKeys, env.DB, c, "budget", o, "2026-11-30")).skipped, /흑자/);
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
+
+test("비상 정지: 운영사가 전체 멈춤을 누르면 켜진 고객도 자동 운영을 하지 않음", async () => {
+  await A.syncClients(env.DB, [{ id: "5005", name: "pause" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1 WHERE customer_id='5005'");
+  const rep = { generatedAt: new Date().toISOString(), totals: {}, alerts: [], items: [], period: { since: "2026-11-20", until: "2026-11-29", days: 10 } };
+  await A.saveReport(env.DB, "5005", rep, JSON.stringify(rep));
+  const c = await A.getClient(env.DB, "5005");
+  await D.setSetting(env.DB, A.AUTOPILOT_PAUSE_KEY, "1");
+  assert.match((await A.autopilotRun(envKeys, env.DB, c, "abtest", {})).skipped, /전체 멈춤/);
+  await D.setSetting(env.DB, A.AUTOPILOT_PAUSE_KEY, "0");
+  assert.ok(!String((await A.autopilotRun(envKeys, env.DB, c, "abtest", {})).skipped || "").includes("멈춤"));
+});

@@ -564,11 +564,12 @@ function trackingBlock(c) {
 
 export async function superAds(ctx, { issued = "" } = {}) {
   const { db, user, csrf, query } = ctx;
-  const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts] = await Promise.all([
+  const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts, autoPaused] = await Promise.all([
     A.listClients(db),
     D.getSetting(db, A.SYNC_HASH_KEY), D.getSetting(db, A.SYNC_AT_KEY), D.getSetting(db, A.SYNC_LAST_KEY),
     A.monthsByClient(db),
     D.all(db, "SELECT customer_id, COUNT(*) AS n FROM ads_actions GROUP BY customer_id").then((r) => new Map(r.map((x) => [x.customer_id, x.n]))),
+    D.getSetting(db, A.AUTOPILOT_PAUSE_KEY).then((v) => v === "1"),
   ]);
   const origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
   const on = clients.filter((c) => c.enabled);
@@ -584,6 +585,16 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const kpi = (k, v, u = "") => `<div class="kpi"><span class="kpi-k">${esc(k)}</span><b class="kpi-v">${v}</b>${u ? `<span class="kpi-u">${esc(u)}</span>` : ""}</div>`;
   const profit = sum("last_profit");
 
+  const autoOn = clients.filter((c) => c.enabled && c.autopilot);
+  const autoPanel = autoOn.length || autoPaused ? `<section class="panel${autoPaused ? " panel-accent" : ""}" id="autopilot">
+    <h2 class="panel-title">자동 운영 <span class="badge ${autoPaused ? "badge-no" : "badge-ok"}">${autoPaused ? "전체 멈춤" : "작동 중"}</span></h2>
+    <p class="panel-hint">켜진 고객 ${autoOn.length}곳 (확장 운영 ${autoOn.filter((c) => c.autopilot_plus).length}곳). ${autoPaused
+      ? "지금은 모든 고객의 자동 운영이 멈춰 있습니다. 리포트 · 메일은 그대로 나갑니다."
+      : "네이버 정책 변경 등 이상한 일이 생기면 아래 단추로 모든 고객의 자동 운영을 한 번에 멈출 수 있습니다."}</p>
+    <form method="post" action="/super/ads/autopilot-pause" class="inline-form"${autoPaused ? "" : ` data-confirm="모든 고객의 자동 운영을 멈출까요? 리포트 · 메일은 그대로 나갑니다."`}>
+      <input type="hidden" name="pause" value="${autoPaused ? "0" : "1"}" />
+      <button class="btn ${autoPaused ? "btn-primary" : "btn-ghost"} btn-sm">${autoPaused ? "자동 운영 다시 시작" : "자동 운영 전체 멈춤"}</button></form>
+  </section>` : "";
   const keyPanel = `<section class="panel${hasKey ? "" : " panel-accent"}" id="sync">
     <h2 class="panel-title">자동 실행 연동 키 <span class="badge ${hasKey ? "badge-ok" : "badge-wait"}">${hasKey ? "발급됨" : "아직 없음"}</span></h2>
     <p class="panel-hint">매일 아침 GitHub 자동 실행이 이 키로 이 사이트에 고객 목록과 리포트를 올립니다.
@@ -774,6 +785,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         ${kpi("발송 고객 28일 실제 이익", Math.round(profit).toLocaleString("ko-KR"), "원")}
       </div></div>
       ${keyPanel}
+      ${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}

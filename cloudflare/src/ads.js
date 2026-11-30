@@ -21,6 +21,7 @@ import { naverAdsReady, getObject, putObject, addRestrictedKeyword, createKeywor
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
 export const SYNC_HASH_KEY = "ads_sync_token_hash";
 export const SYNC_AT_KEY = "ads_sync_token_at";
+export const AUTOPILOT_PAUSE_KEY = "ads_autopilot_paused";   // "1" 이면 모든 고객의 자동 운영을 멈춤 (비상 정지)
 export const SYNC_LAST_KEY = "ads_sync_last_at";      // 자동 실행이 마지막으로 다녀간 시각 (콘솔에 보여 줄 신호)
 export const REPORT_MAX_BYTES = 1_900_000;             // D1 한 줄 상한(약 2MB) 아래로. 실제 리포트는 수백 KB
 
@@ -738,6 +739,7 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   if (!AUTOPILOT_TASKS.includes(task)) return { error: "알 수 없는 일입니다." };
   if (!client || !client.enabled || !client.autopilot) return { ok: true, skipped: "자동 운영이 꺼져 있음", done: [] };
   if (PLUS_TASKS.includes(task) && !client.autopilot_plus) return { ok: true, skipped: "확장 운영이 꺼져 있음", done: [] };
+  if ((await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1") return { ok: true, skipped: "운영사가 자동 운영을 전체 멈춤", done: [] };
   if (!naverAdsReady(env)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   const report = await getReport(db, client.customer_id);
   if (!report) return { ok: true, skipped: "리포트 없음", done: [] };
@@ -1016,6 +1018,14 @@ export function cleanTuning(b) {
   if (JSON.stringify(basis).length > 2000) return { error: "basis 가 너무 큽니다." };
   return { value: { upRatio: Math.round(up * 100) / 100, downRatio: Math.round(down * 100) / 100, step: Math.round(step * 100) / 100, basis, at: new Date().toISOString() } };
 }
+// 비상 정지: 모든 고객의 자동 운영을 한 번에 멈추거나 다시 켠다 (고객별 스위치는 그대로 둠)
+export async function superAdsAutopilotPause(ctx) {
+  const pause = ctx.form.get("pause") === "1";
+  await D.setSetting(ctx.db, AUTOPILOT_PAUSE_KEY, pause ? "1" : "0");
+  await audit(ctx, pause ? "광고자동운영전체멈춤" : "광고자동운영다시시작", "");
+  return back(`${HERE}#autopilot`, pause ? "모든 고객의 자동 운영을 멈췄습니다. 리포트 · 메일은 그대로 나갑니다." : "자동 운영을 다시 시작했습니다. 다음 아침 실행부터 켜진 고객에 적용됩니다.");
+}
+
 export async function superAdsTuningReset(ctx) {
   const c = await getClient(ctx.db, ctx.params.id);
   if (!c) return back(HERE, "없는 고객입니다.", true);
