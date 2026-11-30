@@ -75,6 +75,8 @@
   `mechanic`(김성균)은 기본 권한. **모델 보관함**(온등 · 아득 원본, KV `vault:` · `vaultf:`)과 관리자 계정 · JLC 시험은 `tobe2111` 만.
   자동 보관 주소 `POST /api/vault/ingest`(Authorization: Bearer = Secret `VAULT_KEY`, multipart: file · brand=ondeung|adeuk|etc · note). 열쇠가 없으면 꺼짐(503).
   모델 파일은 공개 저장소에 절대 넣지 않는다.
+- 2026-11-30: 사장님(`tobe2111`) 3D 도구 무제한 — 관리자 로그인 때 1년짜리 `ut_owner` 쿠키(Domain=ur-team.com, 서명 열쇠 = 관리자 비밀번호에서 나온 값)를 남기고 `/api/tools/use` · `/api/me` 가 통과시킨다.
+  관리자 → 설정 · 백업 → '3D 도구 무제한' 카드에서 기기별로 켜고 끈다. 비밀번호를 바꾸면 모든 기기에서 풀린다.
 - 남은 것: 구글(`GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET`) 또는 카카오(유어딜 앱 `KAKAO_REST_API_KEY` · `KAKAO_CLIENT_SECRET`) 로그인 키,
   GitHub Actions Secret `TOOLS_CRON_KEY`(= `CRON_KEY` 와 같은 값). 설정 상태는 관리자 → '구독' 탭 맨 위 줄에서 보인다.
 

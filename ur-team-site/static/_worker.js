@@ -84,6 +84,20 @@ async function authed(req, env) {
   if (!uid) return ADMIN_ID;
   return (await adminUsers(env)).some((u) => u.id === uid) ? uid : false; // 지운 계정은 바로 막힌다
 }
+// 사장님 3D 도구 무제한 이용권: 사장님 계정으로 로그인한 기기에 1년짜리 쿠키(ut_owner)를 남긴다.
+// 비밀번호를 바꾸면 서명 열쇠가 바뀌어 모든 기기에서 풀린다. www · 본 주소 모두에서 쓰이게 도메인을 넓힌다.
+const OWNER_DAYS = 365;
+async function ownerPassCookie(env, url, on = true) {
+  const dom = /(^|\.)ur-team\.com$/.test(url.hostname) ? "; Domain=ur-team.com" : "";
+  if (!on) return `ut_owner=; Path=/${dom}; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+  const exp = String(Date.now() + OWNER_DAYS * 86400e3), sig = await hmac(await sessKey(env), "owner|" + exp);
+  return `ut_owner=${exp}.${sig}; Path=/${dom}; HttpOnly; Secure; SameSite=Lax; Max-Age=${OWNER_DAYS * 86400}`;
+}
+async function ownerPass(req, env) {
+  const m = /(?:^|;\s*)ut_owner=(\d+)\.([^;]+)/.exec(req.headers.get("cookie") || "");
+  if (!m || !(Number(m[1]) > Date.now())) return false;
+  try { return same(m[2], await hmac(await sessKey(env), "owner|" + m[1])); } catch { return false; }
+}
 const tries = new Map();
 const HTML_HEAD = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "x-frame-options": "DENY", "referrer-policy": "same-origin" };
 const loginPage = (msg) => new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>관리자 로그인 | 유어팀</title>
@@ -116,7 +130,10 @@ async function admin(req, env, url) {
     tries.delete(ip);
     const exp = String(now + 12 * 3600e3);
     const sig = await hmac(unhex(c.verify), "admin|" + exp + (uid ? "|" + uid : ""));
-    return new Response(null, { status: 303, headers: { location: "/admin/", "set-cookie": `ut_admin=${exp}.${uid ? uid + "." : ""}${sig}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200`, "cache-control": "no-store" } });
+    const h = new Headers({ location: "/admin/", "cache-control": "no-store" });
+    h.append("set-cookie", `ut_admin=${exp}.${uid ? uid + "." : ""}${sig}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200`);
+    if (!uid) h.append("set-cookie", await ownerPassCookie(env, url)); // 사장님 계정: 이 기기 3D 도구 무제한
+    return new Response(null, { status: 303, headers: h });
   }
   if (p === "/admin/logout") return new Response(null, { status: 303, headers: { location: "/admin/", "set-cookie": "ut_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0", "cache-control": "no-store" } });
   const who = await authed(req, env), owner = who === ADMIN_ID;
@@ -126,7 +143,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash"] : ["inbox"], "/api/admin/lead-file": ["inbox"], "/api/admin/qdocs": ["inbox"], "/api/admin/bank": ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/tool-pass": "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -236,7 +253,11 @@ async function admin(req, env, url) {
     if (!/^\/[\w\/.?=&-]{1,200}$/.test(b.path)) return J({ error: "주소 형식이 맞지 않습니다." });
     try { return J(await jlc(env, b.path, b.body ?? {})); } catch (e) { return J({ error: String(e && e.message || e) }); }
   }
-  if (p === "/api/admin/me") return J({ id: who, owner, perms, all: PERMS });
+  if (p === "/api/admin/me") return J({ id: who, owner, perms, all: PERMS, toolPass: owner ? await ownerPass(req, env) : false });
+  if (p === "/api/admin/tool-pass" && req.method === "POST") { // 이 기기 3D 도구 무제한 켜기 · 끄기 (사장님 계정만)
+    const on = (await req.json().catch(() => ({}))).on !== false;
+    return new Response(JSON.stringify({ ok: true, on }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": await ownerPassCookie(env, url, on) } });
+  }
   // ── 모델 보관함: 온등 · 아득 원본 모델 파일 (사장님 계정만 — 위에서 막음) ─────────────
   if (p === "/api/admin/vault") {
     if (!kv) return J({ kv: false, rows: [] });
@@ -794,16 +815,16 @@ async function toolGate(req, env, url) {
   if (url.hostname === "www.ur-team.com" && req.method === "GET" && /^\/api\/(auth|sub)\//.test(p)) return Response.redirect("https://ur-team.com" + p + url.search, 302);
   try {
     if (p === "/api/me") {
-      const id = await tgSession(req, env), a = cfg.kv ? await tgLoad(env, id) : null, anon = await tgAnon(req, env);
-      return tgJ({ free: TG.FREE, price: TG.PRICE, passPrice: TG.PASS, passDays: TG.PASS_DAYS, login: { google: cfg.google, kakao: cfg.kakao }, billing: cfg.billing, ready: cfg.secret && cfg.kv,
+      const id = await tgSession(req, env), a = cfg.kv ? await tgLoad(env, id) : null, anon = await tgAnon(req, env), boss = await ownerPass(req, env);
+      return tgJ({ owner: boss, free: TG.FREE, price: TG.PRICE, passPrice: TG.PASS, passDays: TG.PASS_DAYS, login: { google: cfg.google, kakao: cfg.kakao }, billing: cfg.billing, ready: cfg.secret && cfg.kv,
         user: a ? { provider: a.id[0] === "g" ? "google" : "kakao", email: a.email || "", name: a.name || "" } : null,
-        uses: a ? a.uses || 0 : (anon && anon.n) || 0, subscribed: tgSubscribed(a, now), sub: tgMe(a, now), subError: (a && a.subError) || "" });
+        uses: a ? a.uses || 0 : (anon && anon.n) || 0, subscribed: boss || tgSubscribed(a, now), sub: tgMe(a, now), subError: (a && a.subError) || "" });
     }
 
     if (p === "/api/tools/use") {
       if (req.method !== "POST") return tgJ({ error: "method" }, 405);
       if (!tgSameOrigin(req, url)) return tgJ({ error: "origin" }, 403);
-      if (await authed(req, env)) return tgJ({ allowed: true, subscribed: true, remaining: null, needLogin: false, needSub: false }); // 관리자(사장님)는 횟수 제한 없이 — 문의함 파일 확인용
+      if ((await ownerPass(req, env)) || (await authed(req, env))) return tgJ({ allowed: true, subscribed: true, remaining: null, needLogin: false, needSub: false }); // 관리자(사장님)는 횟수 제한 없이 — 문의함 파일 확인용
       const b = await req.json().catch(() => ({})), local = Math.min(1000, Math.max(0, parseInt(b.local, 10) || 0));
       const id = await tgSession(req, env), a = cfg.kv ? await tgLoad(env, id) : null, anon = await tgAnon(req, env);
       if (a && tgSubscribed(a, now)) return tgJ({ allowed: true, subscribed: true, remaining: null, needLogin: false, needSub: false });
