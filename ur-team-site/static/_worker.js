@@ -17,11 +17,21 @@ const J = (o, cache) => new Response(JSON.stringify(o), { headers: { "content-ty
 const BRIDGE_HOST = "homepage.ur-team.com";
 const UPSTREAM = "https://website.tobe211167.workers.dev";
 const BRIDGE_MAP = { "/": "/service", "/terms": "/service/terms", "/refund": "/service/refund", "/privacy": "/service/privacy", "/order": "/service/order" };
-async function bridge(req, url) {
+// ads.ur-team.com → 같은 엔진의 광고 실마진 리포트(/ads · /super/ads). 첫 화면(/)은 /ads 로 보낸다.
+// homepage.ur-team.com 은 토스 결제 심사에 등록한 주소라 광고 화면을 보이지 않는다 — /ads · /super/ads 는 ads 주소로 옮긴다.
+const ADS_HOST = "ads.ur-team.com";
+const ADS_PATH = /^\/(ads|super\/ads)(\/|$)/;
+async function bridge(req, url, map, sameSite) {
   const here = url.origin;
-  const path = BRIDGE_MAP[url.pathname] || url.pathname;
+  const path = (map && map[url.pathname]) || url.pathname;
   const headers = new Headers(req.headers);
   headers.delete("host");
+  // (ads 주소만) 엔진은 폼 · 버튼 요청의 Origin 이 자기 주소와 같은지 본다(다른 사이트 요청 차단). 다리를 거친 같은 사이트 요청은 엔진 주소로 바꿔 넘긴다.
+  if (sameSite) {
+    if (headers.get("origin") === here) headers.set("origin", UPSTREAM);
+    const ref = headers.get("referer");
+    if (ref && ref.startsWith(here + "/")) headers.set("referer", UPSTREAM + ref.slice(here.length));
+  }
   const init = { method: req.method, headers, redirect: "manual" };
   if (req.method !== "GET" && req.method !== "HEAD") init.body = await req.arrayBuffer();
   const res = await fetch(UPSTREAM + path + url.search, init);
@@ -1095,8 +1105,14 @@ async function tgAdminSubs(env) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (url.hostname === ADS_HOST) {
+      if (url.pathname === "/") return new Response(null, { status: 302, headers: { location: "/ads" + url.search, "cache-control": "no-store" } });
+      try { return await bridge(req, url, null, true); }
+      catch { return new Response("잠시 후 다시 시도해 주세요.", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } }); }
+    }
     if (url.hostname === BRIDGE_HOST) {
-      try { return await bridge(req, url); }
+      if (ADS_PATH.test(url.pathname)) return new Response(null, { status: 308, headers: { location: "https://" + ADS_HOST + url.pathname + url.search, "cache-control": "no-store" } });
+      try { return await bridge(req, url, BRIDGE_MAP); }
       catch { return new Response("잠시 후 다시 시도해 주세요.", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } }); }
     }
     if (url.pathname === "/admin") return Response.redirect(url.origin + "/admin/", 301);
