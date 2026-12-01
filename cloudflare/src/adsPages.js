@@ -878,6 +878,10 @@ export async function superAds(ctx, { issued = "" } = {}) {
         ${clients.length ? '<a class="btn btn-ghost btn-xs" href="/super/ads/export" download title="서비스 개선용. 고객은 고객1 · 고객2 로 바뀌고 이름 · 아이디 · 메일 · 전화 · 링크 · 키는 빠집니다">분석용 데이터 ↓</a>' : ""}
       </div></div>
     <p class="panel-hint">받을 메일 · 마진율을 넣고 <b>발송</b>을 켠 고객만 매일 리포트가 나갑니다.</p>
+    ${clients.some((c) => !c.enabled) ? `<form method="post" action="/super/ads/bulk-enable" class="inline-form ads-bulkon"
+      data-confirm="발송 꺼진 고객 ${clients.filter((c) => !c.enabled).length}곳을 모두 켤까요? 받을 메일이 빈 고객은 적은 메일로 받습니다 (고객에게는 안 감).">
+      <label class="ads-small">시험용 한 번에 켜기 — 받을 메일이 빈 고객은 <input type="email" name="email" required placeholder="내 메일" autocomplete="email" /></label>
+      <button class="btn btn-ghost btn-xs">발송 꺼진 ${clients.filter((c) => !c.enabled).length}곳 모두 켜기</button></form>` : ""}
     ${addPanel}
     ${clients.length ? `<div class="ads-clients">${clients.map(row).join("")}</div>`
       : `<p class="empty">아직 고객이 없습니다. 위 <b>고객 추가</b>로 넣거나, 자동 실행을 <b>test</b> 로 한 번 돌리면 네이버 광고주 목록이 들어옵니다.</p>`}

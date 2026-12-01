@@ -6561,10 +6561,16 @@ export async function superConsole(ctx) {
       <input type="hidden" name="_csrf" value="${esc(csrf)}" />
       ${keyRows.map(([name, label, , help, hint]) => `<label>${esc(label)} ${hint ? `<span class="badge badge-ok">저장됨 ${esc(hint)}</span>` : (String(env[name] || "").trim() ? `<span class="badge badge-ok">워커 Secret</span>` : "")}
         <input type="text" name="${name}" placeholder="${hint ? "바꾸려면 새 값을 붙여넣으세요" : "붙여넣기"}" autocomplete="off" spellcheck="false" />
-        <small>${esc(help)}${hint ? ` · <label class="key-clear"><input type="checkbox" name="clear_${name}" value="1" /> 지우기</label>` : ""}</small></label>`).join("")}
+        <small>${esc(help)}</small></label>`).join("")}
       <div class="finish-acts"><button class="btn btn-outline btn-sm">열쇠 저장</button>
-        <span class="panel-hint">빈 칸은 그대로 둡니다. 카카오 열쇠는 저장 전에 카카오에 한 번 물어봅니다.</span></div>
+        <span class="panel-hint">빈 칸은 그대로 둡니다 (지우지 않음). 카카오 열쇠는 저장 전에 카카오에 한 번 물어봅니다.</span></div>
     </form>
+    ${keyRows.some((k) => k[4]) ? `<details class="key-clear-box"><summary class="panel-hint">저장된 열쇠 지우기</summary>
+      <p class="panel-hint">지우면 그 기능이 바로 꺼집니다. 하나씩, 확인을 거쳐 지웁니다.</p>
+      ${keyRows.filter((k) => k[4]).map(([name, label, , , hint]) => `<form method="post" action="/super/keys" class="inline-form" data-confirm="${esc(label)} (${esc(hint)}…)을 지울까요? 지우면 그 기능이 바로 꺼지고, 다시 쓰려면 원래 값을 새로 붙여넣어야 합니다.">
+        <input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="clear_${name}" value="1" />
+        <button class="btn btn-ghost btn-xs">${esc(label)} 지우기</button></form>`).join(" ")}
+    </details>` : ""}
     <ul class="wire-list">${wired.map(([label, on, keys, help]) => `<li class="${on ? "is-on" : ""}">
       <span class="wire-dot" aria-hidden="true"></span>
       <div><b>${esc(label)}</b> <span class="badge ${on ? "badge-ok" : "badge-muted"}">${on ? "켜짐" : "안 켜짐"}</span>
