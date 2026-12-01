@@ -976,6 +976,14 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
   const cid = client.customer_id;
   report = await attachControls(db, cid, report);
   const isAuto = !!(opts && opts.by === "auto");
+  // 운영사가 '전체 멈춤'을 누르면 이미 돌고 있던 자동 운영도 다음 조치부터 멈춤 (시작할 때만 보던 것을 매 조치마다)
+  if (isAuto && !preview && (await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1") return { error: "운영사가 자동 운영을 전체 멈춤" };
+  // 업체명 키워드 — 자동 운영은 1~2위 밖인 업체명 키워드의 입찰가를 내리지 않음 (내 이름 검색을 경쟁사에 내줌)
+  if (isAuto && op === "bid_down") {
+    const it = findItem("naver", report, null, itemId);
+    if (it && String(itemId).startsWith("nkw-") && isBrandKeyword(it.name, client) && Number(it.rank) > BRAND_TOP_RANK)
+      return { error: `업체명 키워드는 평균 ${it.rank}위라 더 내리지 않음 (1위 지키기)` };
+  }
   // 기기 가중치는 같은 광고그룹 · 기기를 한 항목으로 본다 (제안 비율이 바뀌어도 7일 잠금 · 되돌리기 순서가 이어지게)
   const lockItem = op === "device_weight" ? weightItem(itemId) : itemId;
   if (await recentlyApplied(db, cid, lockItem, isAuto)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다(자동 운영은 되돌린 뒤 28일도 쉼). 효과가 데이터에 쌓인 뒤 다시 해 주세요." };
@@ -1038,7 +1046,12 @@ export async function spendGuard(db, client, report) {
   const cb = (report && report.convBasis) || {};
   const convFallback = cb.fallback === "failed" || (!!client.conv_basis && client.conv_basis !== "all" && cb.basis === "all" && cb.fallback !== "nodata");
   const capScale = vat ? 1 : 1.1;                    // 하루 상한은 '부가세 포함' — 부가세 빼고 계산하는 계정이면 모두 맞춰 비교
-  const capBase = base * capScale;
+  // 상한 비교는 '최근 7일 실제 하루 광고비'와 리포트 기간 평균 중 큰 쪽으로 — 28일 평균만 보면 지난주 늘린 몫이 7/28 만 반영돼
+  // 매주 조금씩 상한을 넘어 올라감 (리포트의 일별 광고비 = ads_history, 리포트와 같은 기준)
+  const h = await D.first(db, "SELECT AVG(cost) AS c, COUNT(*) AS n FROM (SELECT cost FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 7)",
+    client.customer_id).catch(() => null);
+  const recent = h && Number(h.n) >= 3 ? Number(h.c) || 0 : 0;
+  const capBase = Math.max(base, recent) * capScale;
   let up = 0, down = 0;
   for (const r of await D.all(db, `SELECT op, before_json, apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at='' AND done_at > ?`,
     client.customer_id, new Date(Date.now() - 7 * DAY).toISOString())) {
@@ -1071,6 +1084,15 @@ export async function spendGuard(db, client, report) {
       return { ok: true, d };
     },
     commit(d) { if (d > 0) up += d; else down += d; },
+    // 되돌리기처럼 '얼마나 늘어나는지'만 아는 경우 — 상한 · 주간 증가 한도 · 전환 자료 대체 날을 똑같이 봄
+    checkDelta(d) {
+      if (!(d > 0)) return { ok: true, d };
+      if (base <= 0) return { ok: false, d, reason: "계정 하루 광고비를 몰라 광고비가 늘어나는 되돌리기는 하지 않음" };
+      if (convFallback) return { ok: false, d, reason: "오늘은 구매 전환 자료를 못 받아 광고비가 늘어나는 되돌리기는 쉼" };
+      if (cap && capBase + (up + down + d) * capScale > cap) return { ok: false, d, reason: `하루 광고비 상한(${won(cap)})을 넘게 됨 — 되돌리기 보류` };
+      if (up + d > base * pct) return { ok: false, d, reason: `이번 주 광고비 증가 한도에 도달 — 되돌리기는 다음 주에` };
+      return { ok: true, d };
+    },
   };
 }
 
@@ -1135,6 +1157,7 @@ const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budg
 // 이익이 끄는 경우의 38% · −1% 로 떨어졌다. 입찰가만 낮추는 것보다도 끄는 쪽이 4~12% 더 벌었다.
 // 그래서 월요일 입찰가 조정 때 함께 끈다. 단 손해 키워드가 광고비의 절반을 넘으면 키워드보다 전환 추적이 고장났을 가능성이 커 끄지 않는다.
 export const STOP_MAX_SHARE = 0.5;
+const BRAND_TOP_RANK = 1.5;      // 엔진(revate optimize.BRAND_TOP)과 같게
 export function stopPlan(report, client = null) {
   if (!report || report.mode === "efficiency") return { plan: [], reason: "전환 추적이 없어 광고를 끄지 않음" };
   // 문의 수로만 판단하는 계정(문의 1건 가치를 모름)은 키워드끼리의 비교라 자동으로 끄지는 않음 — 입찰가 조정까지만
@@ -1186,6 +1209,22 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   // 입찰가는 하루 여러 번(15개씩 이어서) 부르므로 BIDS_CALLS_PER_DAY 까지.
   if (!opts.noDailyLimit && !(await takeQuota(db, `autoday:${task}:${client.customer_id}`, task === "bids" ? BIDS_CALLS_PER_DAY : 1, today)))
     return { ok: true, skipped: "오늘 이미 했음", done: [] };
+  // 같은 고객의 자동 운영이 동시에 두 번 돌면(재시도 · 시간 초과 뒤 다시 부름) 각자 주간 광고비 한도를 다 써서 한도의 2배까지 늘 수 있음 —
+  // 고객마다 한 번에 하나만 (15분 넘게 남은 잠금은 멈춘 것으로 보고 풀림)
+  const runKey = `autorun:${client.customer_id}`;
+  const nowIso = new Date().toISOString(), stale = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const lk = await D.first(db, `INSERT INTO ads_limits (k, day, n) VALUES (?,?,1)
+    ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ads_limits.day > ? THEN ads_limits.n + 1 ELSE 1 END,
+      day = CASE WHEN ads_limits.day > ? THEN ads_limits.day ELSE excluded.day END
+    RETURNING n`, runKey, nowIso, stale, stale);
+  if (!lk || Number(lk.n) > 1) return { ok: true, skipped: "이 고객의 자동 운영이 지금 돌고 있음 — 겹쳐 돌지 않음", done: [] };
+  try {
+    return await autopilotTask(env, db, client, task, opts, today, report, holTail);
+  } finally {
+    await D.run(db, "DELETE FROM ads_limits WHERE k=?", runKey).catch(() => {});
+  }
+}
+async function autopilotTask(env, db, client, task, opts, today, report, holTail) {
   const guard = await spendGuard(db, client, report);
   const o = { ...opts, by: "auto", guard };
   const done = [], skipped = [];
@@ -1216,9 +1255,19 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
       if (controlUnder(report, { adgroupId: iid.startsWith("grp-") ? iid : (ap0.adgroupId || ""), campaignId: iid.startsWith("cmp-") ? iid : "" })) continue;
       const [first] = actionsWithEffect([chain[0]], report, null);
       if (!first || !first.effect || first.effect.measuring || !first.effect.worse) continue;
+      // 되돌리면 광고비가 늘어나는 경우(낮춘 입찰가 · 끈 광고를 되살림)도 광고비 한도 · 최고 입찰가를 똑같이 지킴
+      let apL = {};
+      try { apL = JSON.parse(chain[chain.length - 1].apply_json || "{}") || {}; } catch {}
+      const back = -estimateSpendDelta(chain[chain.length - 1].op, (first.effect.before || {}).cost, ap0.beforeValue, apL.afterValue);
+      const g = guard.checkDelta(back);
+      if (!g.ok) { skipped.push({ name: chain[0].item_name, reason: g.reason, guard: true }); continue; }
+      if (ap0.field === "bidAmt" && Number(client.max_bid) > 0 && Number(ap0.beforeValue) > Number(client.max_bid)) {
+        skipped.push({ name: chain[0].item_name, reason: `되돌릴 값이 이 고객의 최고 입찰가(${client.max_bid}원)보다 높아 사람이 확인` });
+        continue;
+      }
       n++;
       const r = await undoChain(env, db, client, chain, opts);
-      if (r && r.ok) done.push({ name: chain[0].item_name, op: "undo", steps: chain.length });
+      if (r && r.ok) { done.push({ name: chain[0].item_name, op: "undo", steps: chain.length }); guard.commit(g.d); }
       else skipped.push({ name: chain[0].item_name, reason: (r && r.error) || "되돌리기 실패" });
     }
   } else if (task === "bids") {
@@ -1421,10 +1470,10 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const label = `'${obj.name || gid}' ${dev === "PC" ? "PC" : "모바일"} 입찰 가중치 ${live}% → ${after}%`;
     if (preview) return { preview: true, label, before: live, after };
     if (String(expected ?? "") !== String(after)) return { error: "그 사이 네이버의 지금 값이 바뀌었습니다. 다시 눌러 확인해 주세요." };
-    const r = await putObject(env, cid, "adgroup", { ...obj, [key]: after }, "networkBidWeight", opts);
+    const r = await applyLogged(db, client, { by: opts && opts.by, itemId: base, name, level: "adgroup", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
+      apply: { level: "adgroup", field: "networkBidWeight", weightKey: key, objId: gid, beforeValue: live, afterValue: after } },
+      () => putObject(env, cid, "adgroup", { ...obj, [key]: after }, "networkBidWeight", opts));
     if (!r.ok) return { error: `${r.error} 네이버 광고시스템 → 광고그룹 → 기본 설정의 입찰 가중치에서 직접 바꿔 주세요.` };
-    await logApplied(db, client, { by: opts && opts.by, itemId: base, name, level: "adgroup", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
-      apply: { level: "adgroup", field: "networkBidWeight", weightKey: key, objId: gid, beforeValue: live, afterValue: after, status: r.status } });
     return { ok: true, label };
   }
   if (op === "negative") {
@@ -1479,6 +1528,9 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     let live = Number(obj.bidAmt) || 0;
     const groupBid = level === "keyword" && (obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1);
     if (groupBid) {
+      // 광고그룹 입찰가를 최근 7일 안에 바꿨으면 그 그룹 입찰가를 따르는 키워드는 쉼 — 같은 날 그룹 +30% 뒤 키워드가 다시 +30%
+      // (실제 +69%)가 되거나, 되돌릴 때 이미 바뀐 그룹 값에 다시 묶이는 일을 막음
+      if (await recentlyApplied(db, cid, obj.nccAdgroupId)) return { error: "이 키워드가 따르는 광고그룹 입찰가를 최근 7일 안에 바꿔 이번에는 쉽니다." };
       const g = await getObject(env, cid, "adgroup", obj.nccAdgroupId, opts);
       if (!g.ok || !g.data) return { error: g.error || "광고그룹 입찰가를 읽지 못했습니다." };
       live = Number(g.data.bidAmt) || 0;
@@ -1492,23 +1544,34 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
   }
   if (preview) return { preview: true, label, before: beforeValue, after: afterValue, note };
   if (String(expected ?? "") !== String(afterValue)) return { error: "그 사이 네이버의 지금 값이 바뀌었습니다. 다시 눌러 확인해 주세요." };
-  const r = await putObject(env, cid, level, modified, field, opts);
+  const r = await applyLogged(db, client, { by: opts && opts.by, itemId, name: item.name, level, campaign: item.campaign, op, stats: item, report,
+    apply: { level, field, objId: itemId, groupBid: level === "keyword" ? !!(obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1) : false,
+      beforeValue, afterValue } }, () => putObject(env, cid, level, modified, field, opts));
   // 광고 끄기 · 캠페인 예산은 공식 예제로 확인하지 못한 호출이라, 거절되면 직접 바꾸는 길을 함께 안내한다
   if (!r.ok) return { error: level === "campaign" ? `${r.error} 네이버 광고시스템 → 캠페인 → 하루 예산에서 직접 변경해 주세요.`
     : level === "ad" ? `${r.error} 네이버 광고시스템에서 그 광고를 직접 꺼 주세요.` : r.error };
-  await logApplied(db, client, { by: opts && opts.by, itemId, name: item.name, level, campaign: item.campaign, op, stats: item, report,
-    apply: { level, field, objId: itemId, groupBid: level === "keyword" ? !!(obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1) : false,
-      beforeValue, afterValue, status: r.status } });
   return { ok: true, label, note };
 }
 async function logApplied(db, client, { by, itemId, name, level, campaign, op, stats, report, apply }) {
   const p = report.period || {};
   const days = Number(p.days) > 0 ? Number(p.days) : 14;
   const before = statsOf(stats, { since: p.since || "", until: p.until || "", days });
-  await D.run(db, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, level, campaign, action, memo, done_at, before_json, by_who, op, applied, apply_json)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?)`, client.customer_id, "naver", cap(String(itemId), 300), cap(String(name || ""), 200), level, cap(String(campaign || ""), 200),
+  const row = await D.first(db, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, level, campaign, action, memo, done_at, before_json, by_who, op, applied, apply_json)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?) RETURNING id`, client.customer_id, "naver", cap(String(itemId), 300), cap(String(name || ""), 200), level, cap(String(campaign || ""), 200),
     op === "negative" ? "기타" : APPLY_OPS[op], op === "negative" ? cap(`제외 키워드 등록: ${name}`, 300) : "네이버에 바로 적용", new Date().toISOString(),
     JSON.stringify(before), by === "auto" ? "auto" : "operator", op, JSON.stringify(apply));
+  return row && row.id;
+}
+// 네이버를 바꾸기 '전에' 기록을 먼저 남긴다 — 바꾼 뒤 기록이 실패하면 7일 잠금 · 광고비 한도가 그 변경을 못 봐
+// 같은 날 다음 실행이 또 30% 올리는 일이 생김(하루 최대 6번 → 4.8배). 네이버가 거절하면 그 기록을 지운다.
+async function applyLogged(db, client, logArgs, doPut) {
+  let id;
+  try { id = await logApplied(db, client, { ...logArgs, apply: { ...logArgs.apply, status: "pending" } }); }
+  catch (e) { return { ok: false, error: "조치 기록을 남기지 못해 네이버를 바꾸지 않았습니다. 잠시 뒤 다시 해 주세요." }; }
+  const r = await doPut();
+  if (!r.ok) { await D.run(db, "DELETE FROM ads_actions WHERE id=?", id).catch(() => {}); return r; }
+  await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...logArgs.apply, status: r.status }), id).catch(() => {});
+  return r;
 }
 // 같은 항목에 연달아 적용한 조치들을 첫 조치 전 값으로 한 번에 되돌린다 (지금 값이 마지막 조치의 결과일 때만)
 async function undoChain(env, db, client, chain, opts = {}) {
@@ -1526,10 +1589,10 @@ async function undoChain(env, db, client, chain, opts = {}) {
   const modified = last.field === "budget" ? { ...obj, dailyBudget: first.beforeValue } : last.field === "userLock" ? { ...obj, userLock: Number(first.beforeValue) ? 1 : 0 }
     : last.field === "networkBidWeight" ? { ...obj, [last.weightKey]: first.beforeValue }
     : last.level === "keyword" ? { ...obj, bidAmt: first.beforeValue, useGroupBidAmt: first.groupBid ? 1 : 0 } : { ...obj, bidAmt: first.beforeValue };
-  const r = await putObject(env, client.customer_id, last.level, modified, last.field, opts);
-  if (!r.ok) return { error: r.error };
   const at = new Date().toISOString();
-  for (const a of chain) await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);
+  for (const a of chain) await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);   // 표시 먼저 (위와 같은 이유)
+  const r = await putObject(env, client.customer_id, last.level, modified, last.field, opts);
+  if (!r.ok) { for (const a of chain) await D.run(db, "UPDATE ads_actions SET undone_at='' WHERE id=?", a.id).catch(() => {}); return { error: r.error }; }
   return { ok: true };
 }
 
@@ -1563,9 +1626,12 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   const modified = ap.created ? { ...obj, userLock: 1 } : ap.field === "budget" ? { ...obj, dailyBudget: ap.beforeValue } : ap.field === "userLock" ? { ...obj, userLock: 0 }
     : ap.field === "networkBidWeight" ? { ...obj, [ap.weightKey]: ap.beforeValue }
     : ap.level === "keyword" ? { ...obj, bidAmt: ap.beforeValue, useGroupBidAmt: ap.groupBid ? 1 : 0 } : { ...obj, bidAmt: ap.beforeValue };
+  // 되돌림 표시를 네이버를 바꾸기 '전에' — 바꾼 뒤 표시가 실패하면 '되돌린 뒤 28일 쉼'이 안 잡혀 자동 운영이 바로 다시 적용함
+  const at = new Date().toISOString();
+  await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);
   const r = await putObject(env, client.customer_id, ap.level, modified, ap.field, opts);
-  if (!r.ok) return { error: r.error };
-  await D.run(db, "UPDATE ads_actions SET undone_at=?, apply_json=? WHERE id=?", new Date().toISOString(), JSON.stringify({ ...ap, undoStatus: r.status }), a.id);
+  if (!r.ok) { await D.run(db, "UPDATE ads_actions SET undone_at='' WHERE id=?", a.id).catch(() => {}); return { error: r.error }; }
+  await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, undoStatus: r.status }), a.id).catch(() => {});
   return { ok: true };
 }
 

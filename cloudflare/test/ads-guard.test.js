@@ -684,3 +684,95 @@ test("기기 입찰 가중치: 계획표에 실린 광고그룹만 · 낮추기�
   assert.match((await A.applyAction(envKeys, env.DB, c, { itemId: "dev:grp-w1|PC|70", op: "device_weight", preview: true }, rep, o)).error, /목표\(70%\) 이하/);
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
+
+// ---- 돈 안전 점검(독립 검토) 반영 ----
+test("기록을 먼저 남기고 네이버를 바꾼다: 기록 실패면 안 바꾸고 · 네이버가 거절하면 기록을 지움", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  const c = await A.getClient(env.DB, "5001");
+  const store = { "nkw-s1": { nccKeywordId: "nkw-s1", bidAmt: 1000, useGroupBidAmt: false } };
+  const rep = { ...report(), items: [{ id: "nkw-s1", name: "s", campaign: "c", verdict: "증액", cost: 1, clk: 1, suggestedBid: 1300 }] };
+  // ① 네이버가 거절 → 기록이 남지 않아 7일 잠금도 안 걸림
+  const reject = { fetchImpl: async (u, init) => init.method === "GET" ? { ok: true, status: 200, json: async () => ({ ...store["nkw-s1"] }) }
+    : { ok: false, status: 400, json: async () => ({ title: "거절" }) } };
+  const r1 = await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-s1", op: "bid_up", expected: "1300" }, rep, reject);
+  assert.equal(r1.ok, undefined);
+  assert.equal((await A.listActions(env.DB, "5001")).length, 0);
+  // ② 기록 단계가 실패 → 네이버 PUT 을 아예 부르지 않음
+  const mock = naverMock(store);
+  const realPrepare = env.DB.prepare.bind(env.DB);
+  env.DB.prepare = (sql) => (/^\s*INSERT INTO ads_actions/.test(sql) ? { bind: () => ({ first: async () => { throw new Error("D1 down"); }, run: async () => { throw new Error("D1 down"); } }) } : realPrepare(sql));
+  try {
+    const r2 = await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-s1", op: "bid_up", expected: "1300" }, rep, { fetchImpl: mock.fn });
+    assert.match(r2.error, /기록을 남기지 못해/);
+  } finally { env.DB.prepare = realPrepare; }
+  assert.equal(mock.calls.filter((x) => x.m === "PUT").length, 0);
+  assert.equal(store["nkw-s1"].bidAmt, 1000);
+});
+
+test("그룹 입찰가를 바꾼 광고그룹의 그룹 입찰가를 따르는 키워드는 7일 쉼 (같은 날 +30% 두 번 → +69% 방지)", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  const c = await A.getClient(env.DB, "5001");
+  const store = { "grp-gg": { nccAdgroupId: "grp-gg", bidAmt: 1000 }, "nkw-gk": { nccKeywordId: "nkw-gk", nccAdgroupId: "grp-gg", bidAmt: 0, useGroupBidAmt: true } };
+  const o = { fetchImpl: naverMock(store).fn };
+  const rep = { ...report(), items: [{ id: "grp-gg", name: "그룹", campaign: "c", verdict: "증액", cost: 1, clk: 1 },
+    { id: "nkw-gk", name: "키", campaign: "c", verdict: "증액", cost: 1, clk: 1 }] };
+  const pv = await A.applyAction(envKeys, env.DB, c, { itemId: "grp-gg", op: "bid_up", preview: true }, rep, o);
+  assert.equal((await A.applyAction(envKeys, env.DB, c, { itemId: "grp-gg", op: "bid_up", expected: String(pv.after) }, rep, o)).ok, true);
+  assert.match((await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-gk", op: "bid_up", preview: true }, rep, o)).error, /광고그룹 입찰가를 최근 7일/);
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
+
+test("같은 고객의 자동 운영은 동시에 하나만 · 하루 상한은 최근 7일 실제 광고비로 · 전체 멈춤은 도중에도", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  const day = 86400000;
+  await A.syncClients(env.DB, [{ id: "5040", name: "안전" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01', spend_guard=50, max_daily_cost=0 WHERE customer_id='5040'");
+  let c = await A.getClient(env.DB, "5040");
+  const items = [1, 2].map((i) => ({ id: `nkw-z${i}`, name: `z${i}`, verdict: "증액", cost: 280000, clk: 500, suggestedBid: 1300 }));
+  const store = Object.fromEntries(items.map((i) => [i.id, { nccKeywordId: i.id, bidAmt: 1000, useGroupBidAmt: false }]));
+  const o = { fetchImpl: naverMock(store).fn };
+  const rep = { generatedAt: new Date().toISOString(), totals: { cost: 2800000 }, settings: { step: 0.3, vat: true }, alerts: [], items,
+    period: { since: new Date(Date.now() - 28 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 28 } };
+  await A.saveReport(env.DB, "5040", rep, JSON.stringify(rep));
+  // ① 다른 실행이 잡고 있으면 건너뜀
+  await D.run(env.DB, "INSERT INTO ads_limits (k, day, n) VALUES ('autorun:5040', ?, 1)", new Date().toISOString());
+  assert.match((await runAP(envKeys, env.DB, c, "bids", o, "2026-12-01")).skipped, /지금 돌고 있음/);
+  await D.run(env.DB, "DELETE FROM ads_limits WHERE k='autorun:5040'");
+  // ② 리포트 평균은 100,000원/일(+3,000원이면 103,000원 — 상한 안)이지만 최근 7일 실제가 107,000원 → 상한 109,000원을 넘음
+  for (let i = 0; i < 7; i++) await D.run(env.DB, "INSERT INTO ads_history (customer_id, date, cost, profit) VALUES ('5040', ?, 107000, 0) ON CONFLICT(customer_id, date) DO UPDATE SET cost=excluded.cost",
+    new Date(Date.now() - i * day).toISOString().slice(0, 10));
+  await D.run(env.DB, "UPDATE ads_clients SET max_daily_cost=109000 WHERE customer_id='5040'");
+  c = await A.getClient(env.DB, "5040");
+  const r = await runAP(envKeys, env.DB, c, "bids", o, "2026-12-01");
+  assert.equal(r.done.length, 0, JSON.stringify(r));
+  assert.ok(r.skipped.some((s) => /상한/.test(s.reason)));
+  // ③ 전체 멈춤: 실제 적용 직전에 다시 확인
+  await D.setSetting(env.DB, A.AUTOPILOT_PAUSE_KEY, "1");
+  const r4 = await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-z1", op: "bid_up", expected: "1300" }, rep, { ...o, by: "auto" });
+  assert.match(r4.error, /전체 멈춤/);
+  await D.setSetting(env.DB, A.AUTOPILOT_PAUSE_KEY, "0");
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
+
+test("자동 운영은 1~2위 밖 업체명 키워드의 입찰가를 내리지 않음", async () => {
+  await A.syncClients(env.DB, [{ id: "5041", name: "유어팀" }]);
+  const c = await A.getClient(env.DB, "5041");
+  const store = { "nkw-br": { nccKeywordId: "nkw-br", bidAmt: 1000, useGroupBidAmt: false } };
+  const rep = { ...report(), items: [{ id: "nkw-br", name: "유어팀 텀블러", campaign: "c", verdict: "감액", cost: 1, clk: 1, rank: 3.1, suggestedBid: 700 }] };
+  const r = await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-br", op: "bid_down", preview: true }, rep, { fetchImpl: naverMock(store).fn, by: "auto" });
+  assert.match(r.error, /업체명 키워드/);
+  // 사람이 누르면 그대로 됨 (판단은 사람 몫)
+  const r2 = await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-br", op: "bid_down", preview: true }, rep, { fetchImpl: naverMock(store).fn });
+  assert.equal(r2.after, 700);
+});
+
+test("되돌리기로 광고비가 늘어나는 것도 광고비 한도 · 상한을 지킴", async () => {
+  const c = { customer_id: "5042", spend_guard: 10, max_daily_cost: 103000 };
+  const rep = { totals: { cost: 2800000 }, settings: { vat: true }, period: { days: 28 } };
+  const g = await A.spendGuard(env.DB, c, rep);
+  assert.equal(g.checkDelta(-5000).ok, true);                      // 줄어드는 되돌리기는 그대로
+  assert.equal(g.checkDelta(2000).ok, true);                       // 102,000 ≤ 103,000
+  assert.match(g.checkDelta(5000).reason, /상한/);                 // 105,000 > 103,000
+  const g2 = await A.spendGuard(env.DB, { ...c, max_daily_cost: 0 }, rep);
+  assert.match(g2.checkDelta(15000).reason, /증가 한도/);          // 주간 +10% = 10,000원
+});
