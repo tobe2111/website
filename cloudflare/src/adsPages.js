@@ -9,6 +9,7 @@
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
 import { esc, kstStamp } from "./util.js";
+import { LEAD_TYPES, trackStatus, cleanDone } from "./adsTrack.js";
 import { layout, assetUrl, flash, ORIGIN } from "./render.js";
 import { html, json, notFoundResponse } from "./http.js";
 import * as D from "./db.js";
@@ -118,7 +119,14 @@ export async function adsTrackingGuide(ctx) {
     <section class="ads-panel"><h1 class="ads-h2">광고 성과를 '이익'으로 재는 법 — 전환 추적 설치 안내</h1>
       <p>지금은 광고를 보고 <b>실제로 몇 분이 구매 · 예약 · 전화를 했는지</b> 네이버가 모르는 상태입니다. 그래서 어떤 키워드가
         돈을 벌고 어떤 키워드가 돈만 쓰는지 가릴 수 없습니다. 아래 중 사장님 가게에 맞는 것 하나만 해 주시면 됩니다 (10~20분).</p>
-      <p class="ads-small"><a href="#store">스마트스토어</a> · <a href="#site">홈페이지 · 자사몰</a> · <a href="#local">매장 · 예약 · 상담형</a></p></section>
+      <p class="ads-small"><a href="#ours"><b>가장 쉬운 방법 (코드 한 줄)</b></a> · <a href="#store">스마트스토어</a> · <a href="#site">홈페이지 · 자사몰</a> · <a href="#local">매장 · 예약 · 상담형</a></p></section>
+    ${sec("ours", "⓪ 가장 쉬운 방법 — 유어팀 문의 추적 코드 한 줄 (홈페이지가 있는 가게)", [
+      "담당자가 보내 드린 <b>코드 한 줄</b>을 홈페이지 <b>모든 화면의 &lt;head&gt; 안</b>에 붙여 넣습니다. 아임웹 · 카페24 · 워드프레스 · 식스샵은 관리자 화면의 '외부 스크립트 · 헤더 코드' 칸에 넣으면 됩니다.",
+      "네이버 광고(searchad.naver.com)에서 <b>자동 추적 URL 파라미터</b>를 켭니다 (보통 도구 · 계정 설정 쪽 메뉴). 이걸 켜야 손님이 어느 키워드로 왔는지 알 수 있습니다. 어려우면 담당자가 대신 해 드립니다.",
+      "끝입니다. 이제 광고로 온 손님이 <b>전화번호 · 카카오톡 · 네이버 톡톡 · 네이버 예약</b>을 누르거나 <b>상담 신청서</b>를 내면 키워드별로 셉니다.",
+      "신청 완료 · 주문 완료 화면이 따로 있으면 그 주소를 담당자에게 알려 주세요. 그 화면에 닿은 것도 함께 셉니다.",
+    ], "이름 · 전화번호 · 입력한 내용은 보내지 않습니다 — 브라우저마다 무작위 번호 하나와 '어떤 버튼을 눌렀는지'만 셉니다. 개인정보처리방침에 '방문 통계 수집' 한 줄을 넣어 두시면 안전합니다. "
+      + "한계: 스마트스토어 · 네이버 블로그 · 플레이스로 바로 보내는 광고는 코드를 넣을 수 없어 셀 수 없고, 전화는 '버튼을 누른 것'까지만 셉니다(실제 통화 여부는 모름). 광고 차단 프로그램을 쓰는 일부 손님은 빠집니다.")}
     ${sec("store", "① 스마트스토어를 쓰신다면", [
       "<b>네이버 광고</b>(searchad.naver.com)에 광고 계정 주인 아이디로 로그인합니다.",
       "위쪽 메뉴 <b>도구 → 프리미엄 로그분석</b>으로 갑니다.",
@@ -693,6 +701,42 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
   const on = clients.filter((c) => c.enabled);
   const wins = await A.costWindows(db).catch(() => new Map());
+  // 문의 추적 — 최근 14일 광고 방문 · 문의 수 (고객마다 한 번에)
+  const since14 = new Date(Date.now() + 9 * 3600000 - 13 * 86400000).toISOString().slice(0, 10);
+  const leadCounts = new Map();
+  for (const r of await D.all(db, "SELECT customer_id, type, src, COUNT(*) AS n FROM ads_track WHERE day>=? GROUP BY customer_id, type, src", since14).catch(() => [])) {
+    const x = leadCounts.get(r.customer_id) || { visits: 0, adVisits: 0, leads: 0, adLeads: 0 };
+    leadCounts.set(r.customer_id, x);
+    if (r.type === "visit") { x.visits += r.n; if (r.src === "ad") x.adVisits += r.n; }
+    else if (r.type in LEAD_TYPES) { x.leads += r.n; if (r.src === "ad") x.adLeads += r.n; }
+  }
+  const leadBlock = (c) => {
+    const st = trackStatus(c), lc = leadCounts.get(c.customer_id);
+    const badge = `<span class="badge ${st.key === "ok" ? "badge-ok" : st.key === "none" ? "badge-muted" : "badge-wait"}">${esc(st.label)}</span>`;
+    const code = c.track_key ? `<script src="${origin}/ct/${c.track_key}.js" async></script>` : "";
+    return `<details class="ads-small ads-brief" id="lead-${esc(c.customer_id)}"><summary>문의 추적 (우리 코드) ${badge}${lc && lc.leads ? ` <span class="ads-muted">14일 문의 ${lc.leads}건 · 광고로 온 문의 ${lc.adLeads}건</span>` : ""}</summary>
+      <p class="panel-hint">고객 홈페이지에 코드 한 줄을 붙이면, 네이버 광고로 들어온 손님이 <b>전화 · 카톡 · 톡톡 · 예약 버튼</b>을 누르거나 <b>상담 신청서</b>를 냈는지 키워드별로 셉니다.
+        네이버 전환 추적이 없는 고객도 '문의가 나는 키워드'를 기준으로 판단할 수 있게 됩니다. 이름 · 전화번호 같은 개인정보는 받지 않습니다.
+        <a href="/ads/guide/tracking#ours" target="_blank" rel="noopener">설치 안내 ↗</a></p>
+      ${code ? `<p><b>① 이 한 줄을 홈페이지 모든 화면의 &lt;head&gt; 안에 붙여 주세요</b></p>
+      <pre class="code-block" data-select-all>${esc(code)}</pre>
+      <p><button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(code)}">코드 복사</button>
+        ${c.track_seen ? `<span class="ads-muted">마지막 신호 ${esc(stamp(c.track_seen))}</span>` : '<span class="ads-muted">붙인 뒤 그 홈페이지를 한 번 열면 여기 "작동 중"으로 바뀝니다 (몇 분 걸릴 수 있음)</span>'}</p>
+      <p><b>② 네이버 광고시스템에서 '자동 추적 URL 파라미터'를 켜 주세요</b> — 그래야 어느 키워드로 온 손님인지 알 수 있습니다. (안 켜면 '네이버에서 온 손님'까지만 셉니다)</p>
+      ${lc ? `<p>최근 14일: 광고 방문 <b>${lc.adVisits}</b> · 광고로 온 문의 <b>${lc.adLeads}</b> · 전체 문의 <b>${lc.leads}</b></p>` : ""}` : ""}
+      <form method="post" action="/super/ads/client/${esc(c.customer_id)}/track" class="ads-client-grid">
+        <label>문의 1건 가치 <small>(원 · 문의 1건이 평균 벌어 주는 매출. 모르면 0 — 그러면 '문의당 비용'으로 키워드끼리 비교)</small><input type="number" name="lead_value" min="0" step="1000" value="${esc(c.lead_value || 0)}" inputmode="numeric" /></label>
+        <label>완료 페이지 주소 <small>(선택 · 신청 완료 · 주문 완료 화면. 쉼표로 여러 개)</small><input type="text" name="done" maxlength="400" value="${esc(cleanDone(c.track_done).join(", "))}" placeholder="/thanks, /order/complete" /></label>
+        <label>우리가 만든 랜딩페이지 <small>(선택 · 조직 주소 이름 — 적으면 그 페이지에 코드가 자동으로 붙음)</small><input type="text" name="org" maxlength="80" value="${esc(c.track_org ? (orgSlugs.get(String(c.track_org)) || "") : "")}" placeholder="예: shop" /></label>
+        <div class="ads-client-toggles"><button class="btn btn-primary btn-xs">${c.track_key ? "저장" : "추적 코드 만들기"}</button></div>
+      </form>
+      ${c.track_key ? `<form method="post" action="/super/ads/client/${esc(c.customer_id)}/track" class="inline-form" data-confirm="문의 추적을 끌까요? 홈페이지에 붙은 코드가 더는 아무것도 보내지 않습니다.">
+        <input type="hidden" name="op" value="off" /><button class="btn btn-ghost btn-xs">추적 끄기</button></form>` : ""}
+    </details>`;
+  };
+  const orgIds = [...new Set(clients.map((c) => c.track_org).filter(Boolean))];
+  const orgSlugs = new Map();
+  for (const id of orgIds) { const a = await D.getAssociationById(db, id).catch(() => null); if (a) orgSlugs.set(String(id), a.slug); }
   const exps = new Map();
   for (const c of clients) { const e = await A.getExperiment(db, c.customer_id).catch(() => null); if (e) exps.set(c.customer_id, e); }
   const undos = await A.undoSuggestions(db).catch(() => new Map());
@@ -829,6 +873,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         </details>
       </form>
       ${marginsBlock(c)}
+      ${leadBlock(c)}
       ${(() => { let b = null; try { b = c.setup_brief ? JSON.parse(c.setup_brief) : null; } catch {}
         return `<details class="ads-small ads-brief"><summary>세팅안 만들기 (새 업체 · 다시 짜기) ${b ? '<span class="badge badge-ok">요청됨</span>' : ""}</summary>
         <p class="panel-hint">업종 · 지역을 적으면 다음 실행에서 네이버 키워드 도구로 키워드를 모아 광고그룹 · 문구 · 시작 입찰가 세팅안을 만듭니다. 네이버에는 아직 만들지 않습니다.</p>
@@ -873,7 +918,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <td><a href="#c-${esc(c.customer_id)}"><b>${esc(c.name)}</b></a><span class="ads-sub2">${c.enabled ? "발송 켜짐" : "발송 꺼짐"}${c.frequency && c.frequency !== "daily" ? ` · ${esc(A.FREQUENCIES[c.frequency] || "")}` : ""}</span></td>
       <td>${esc(c.manager || "-")}</td><td class="ads-l">${riskBadges(c) || '<span class="ads-muted">-</span>'}</td>
       <td>${c.last_at ? won(c.last_cost) : "-"}</td>
-      <td>${c.last_at ? (c.last_mode === "efficiency" ? '<span class="ads-muted">추적 없음</span>' : `<b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>`) : "-"}</td>
+      <td>${c.last_at ? (c.last_mode === "efficiency" ? '<span class="ads-muted">추적 없음</span>' : c.last_mode === "leads" ? '<span class="ads-muted">문의 기준</span>' : `<b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>`) : "-"}</td>
       <td>${c.coupang_at ? `<b class="${c.coupang_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.coupang_profit)}</b>` : "-"}</td>
       <td>${c.last_at ? esc(stamp(c.last_at)) : "-"}</td><td>${Number(c.view_count) || 0}회${c.last_view_at ? `<span class="ads-sub2">${esc(stamp(c.last_view_at))}</span>` : ""}</td></tr>`;
     return `<section class="panel" id="board"><div class="ads-row"><h2 class="panel-title">현황판</h2>
