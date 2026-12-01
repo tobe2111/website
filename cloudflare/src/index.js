@@ -128,6 +128,7 @@ export const GLOBAL = [
   // 자동 실행이 부르는 연동 API(/ads/api/*)는 이 표가 아니라 아래 handle() 에서 폼 · CSRF 처리보다 먼저 갈라진다.
   ["GET", "/ads", adsPages.adsLanding],
   ["GET", "/ads/tool", adsPages.adsTool],
+  ["GET", "/ads/guide/tracking", adsPages.adsTrackingGuide],
   ["GET", "/ads/r/:token", adsPages.adsDashboard],
   ["GET", "/ads/r/:token/m/:ym", adsPages.adsMonthly],
   ["GET", "/ads/r/:token/setup", adsPages.adsSetupPage],

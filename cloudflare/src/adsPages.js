@@ -108,6 +108,41 @@ export async function adsLanding(ctx) {
 
 // ======================= 무료 분석 도구 (/ads/tool) =======================
 // 파일은 서버로 오지 않는다 — 이 화면에는 업로드 폼(action)이 없고, 계산은 전부 ads-tool.js 가 브라우저 안에서 한다.
+// 업체(사장님)에게 그대로 보내는 '전환 추적 설치 안내' — 업체 유형별로 쉬운 말로.
+// 전환 추적이 있어야 '돈 버는 키워드 키우기 · 손해 키워드 줄이기'를 할 수 있다 (없으면 클릭 효율로만 판단).
+export async function adsTrackingGuide(ctx) {
+  if (offSite(ctx)) return notFoundResponse(ctx);
+  const sec = (id, title, steps, note) => `<section class="ads-panel" id="${id}"><h2 class="ads-h3">${title}</h2>
+    <ol class="ads-steps">${steps.map((s) => `<li>${s}</li>`).join("")}</ol>${note ? `<p class="ads-small ads-muted">${note}</p>` : ""}</section>`;
+  const body = `<div class="ads ads-app"><div class="container ads-guide">
+    <section class="ads-panel"><h1 class="ads-h2">광고 성과를 '이익'으로 재는 법 — 전환 추적 설치 안내</h1>
+      <p>지금은 광고를 보고 <b>실제로 몇 분이 구매 · 예약 · 전화를 했는지</b> 네이버가 모르는 상태입니다. 그래서 어떤 키워드가
+        돈을 벌고 어떤 키워드가 돈만 쓰는지 가릴 수 없습니다. 아래 중 사장님 가게에 맞는 것 하나만 해 주시면 됩니다 (10~20분).</p>
+      <p class="ads-small"><a href="#store">스마트스토어</a> · <a href="#site">홈페이지 · 자사몰</a> · <a href="#local">매장 · 예약 · 상담형</a></p></section>
+    ${sec("store", "① 스마트스토어를 쓰신다면", [
+      "<b>네이버 광고</b>(searchad.naver.com)에 광고 계정 주인 아이디로 로그인합니다.",
+      "위쪽 메뉴 <b>도구 → 프리미엄 로그분석</b>으로 갑니다.",
+      "스마트스토어 <b>연동</b>(또는 사이트 등록에서 스마트스토어 선택)을 켜고 내 스토어를 고릅니다.",
+      "다음 날부터 광고로 들어온 구매가 '전환'으로 잡힙니다. 따로 넣을 코드는 없습니다.",
+    ], "메뉴 이름은 네이버 화면 개편에 따라 조금 다를 수 있습니다. 막히면 화면을 캡처해 담당자에게 보내 주세요.")}
+    ${sec("site", "② 홈페이지 · 자사몰(카페24 · 아임웹 · 식스샵 등)이라면", [
+      "네이버 광고 → <b>도구 → 프리미엄 로그분석</b> → 사이트를 등록하고 <b>공통 스크립트</b>를 받습니다.",
+      "공통 스크립트를 홈페이지 <b>모든 페이지</b>에 넣습니다 (쇼핑몰 관리자 → 외부 스크립트 · 마케팅 설정 칸).",
+      "<b>전환 스크립트</b>(구매 완료 · 신청 완료 · 예약 완료 중 맞는 것)를 '완료' 페이지에만 넣습니다.",
+      "카페24 · 아임웹 등은 '네이버 프리미엄 로그분석' 연동 메뉴가 따로 있어 아이디만 넣으면 되는 경우가 많습니다.",
+    ], "넣고 나서 하루 뒤 담당자가 제대로 잡히는지 확인해 드립니다.")}
+    ${sec("local", "③ 매장 · 예약 · 상담이 중요한 가게라면 (식당 · 카페 · 병원 · 학원 · 법률 등)", [
+      "광고에 <b>전화번호 확장소재</b>를 붙입니다 (담당자가 해 드릴 수 있습니다). 광고에서 바로 거는 전화가 성과로 보입니다.",
+      "<b>네이버 예약 · 톡톡</b>을 쓰시면 스마트플레이스에서 켜 두세요. 광고에서 예약 · 문의로 이어진 것을 볼 수 있습니다.",
+      "홈페이지가 있으면 ②처럼 '예약 완료 · 상담 신청 완료' 페이지에 전환 스크립트를 넣습니다.",
+      "가능하면 <b>광고 전용 전화번호</b>(별도 번호)를 쓰시면 광고로 온 전화를 정확히 셀 수 있습니다.",
+    ], "")}
+    <section class="ads-panel"><p class="ads-small">이렇게 바뀝니다 — 전환이 잡히면 매일 리포트가 키워드마다 <b>실제 이익</b>을 계산해, 돈 버는 키워드는 키우고
+      손해 키워드는 줄이는 판단을 합니다. 지금처럼 클릭 효율로만 볼 때보다 훨씬 정확합니다.</p></section>
+  </div></div>`;
+  return html(layout({ title: "전환 추적 설치 안내", user: ctx.user, body, csrf: ctx.csrf, product: PRODUCT, head: CSS() }));
+}
+
 export async function adsTool(ctx) {
   if (offSite(ctx)) return notFoundResponse(ctx);
   const sel = (id, opts) => `<select id="${id}">${opts}</select>`;

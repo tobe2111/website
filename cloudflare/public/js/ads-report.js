@@ -221,7 +221,8 @@
       '<p class="ads-muted ads-small">파워링크 광고를 성과가 나게 세팅했는지 영역별로 봅니다. 위에서부터 고치면 효과가 큽니다.</p>' +
       '<div class="ads-setup">' + arr(sp.items).map(function (i) {
         return '<div class="ads-setup-row is-' + esc(i.status) + '"><span class="ads-setup-ico" aria-hidden="true">' + (SP_ICON[i.status] || "") + "</span>" +
-          '<div><b>' + esc(i.area) + "</b> " + esc(i.title) + (i.action ? '<p class="ads-small ads-muted">' + esc(i.action) + "</p>" : "") + "</div></div>";
+          '<div><b>' + esc(i.area) + "</b> " + esc(i.title) + (i.action ? '<p class="ads-small ads-muted">' + esc(i.action) + "</p>" : "") +
+          (i.area === "전환 추적" && i.status === "todo" ? '<p class="ads-small"><a href="/ads/guide/tracking" target="_blank" rel="noopener">사장님께 보낼 설치 안내 열기 ↗</a></p>' : "") + "</div></div>";
       }).join("") + "</div>") : "";
     // 세팅안 — 업종 · 지역으로 설계한 광고그룹 · 키워드 · 문구 · 시작 입찰가 (네이버에는 승인 뒤에만 만듦)
     var sd = R.setupDraft && arr(R.setupDraft.groups).length ? R.setupDraft : null;

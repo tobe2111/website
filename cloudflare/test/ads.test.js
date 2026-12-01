@@ -1338,3 +1338,10 @@ test("세팅안 요청: 업종 · 지역 저장 → 자동 실행 sync 응답에
   await postForm("/super/ads/client/66001/brief", superJar, { business: "x", clear: "1" });
   assert.equal((await A.getClient(env.DB, "66001")).setup_brief, "");
 });
+
+test("전환 추적 설치 안내: 로그인 없이 열리는 업체용 안내 (세 가지 유형)", async () => {
+  const r = await f("/ads/guide/tracking");
+  assert.equal(r.status, 200);
+  const h = await r.text();
+  for (const w of ["스마트스토어", "공통 스크립트", "전화번호 확장소재"]) assert.ok(h.includes(w), w);
+});
