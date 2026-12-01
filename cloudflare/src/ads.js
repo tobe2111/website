@@ -374,6 +374,15 @@ const audit = (ctx, action, detail) =>
 // 고객 직접 추가 — 네이버 '관리 중인 광고주' 목록에 안 뜨는 계정(요즘 흔한 '광고 계정마다 키' 구조)을 손으로 넣는다.
 // 키를 같이 넣으면 저장 전에 그 키로 이 계정을 실제로 읽어 봄 (틀린 키를 넣어 두고 다음 날 아침에 알게 되지 않게).
 // 키 없이 번호만 넣으면 고객 링크(⚙ 설정)로 고객이 직접 키를 넣게 할 수 있다.
+// 광고 계정 전용 키를 네이버가 거절했을 때 — 가장 흔한 원인은 '다른 계정(대행사 · 유어팀)의 키'를 넣은 것
+export function keyRejectMsg(t) {
+  if (t.status === 401 || t.status === 403)
+    return "네이버가 이 키와 광고 계정 번호의 짝을 거절했습니다. 키는 반드시 그 광고 계정의 주인(계정 책임자)이 자기 계정의 "
+      + "'도구 → API 사용 관리'에서 만든 것이어야 합니다 — 유어팀(대행사) 계정의 키로는 고객 계정을 열 수 없습니다. "
+      + "광고 계정 번호는 그 화면의 CUSTOMER_ID 와 같아야 합니다.";
+  return `네이버가 이 키를 받지 않았습니다 (${t.error || t.status}).`;
+}
+
 export async function superAdsAdd(ctx) {
   const { db, form } = ctx;
   const id = String(form.get("customer_id") || "").replace(/[\s-]/g, "");
@@ -385,7 +394,7 @@ export async function superAdsAdd(ctx) {
     if (!/^[\w+/=-]{8,300}$/.test(nk) || !/^[\w+/=-]{8,300}$/.test(ns))
       return back(`${HERE}#add`, "네이버 키는 액세스라이선스와 비밀키 두 칸을 모두, 공백 없이 넣어 주세요. (아직 추가하지 않았습니다)", true);
     const t = await naverCall(ctx.env, id, "GET", "/ncc/campaigns", { creds: { apiKey: nk, secret: ns } });
-    if (!t.ok) return back(`${HERE}#add`, `네이버가 이 키를 받지 않았습니다 (${t.error || t.status}). 광고 계정 번호와 그 계정의 '도구 → API 사용 관리' 값이 짝이 맞는지 확인해 주세요. (아직 추가하지 않았습니다)`, true);
+    if (!t.ok) return back(`${HERE}#add`, keyRejectMsg(t) + " (아직 추가하지 않았습니다)", true);
     sealed = await sealCreds(ctx.env, { apiKey: nk, secret: ns }, id);
   }
   const existed = await getClient(db, id);
@@ -398,6 +407,51 @@ export async function superAdsAdd(ctx) {
     : `추가했습니다.${sealed ? " 키도 확인하고 잠가 두었습니다." : " 키는 아래 고객 설정이나 고객 링크(⚙ 설정)에서 넣으면 됩니다."}`
       + " 받을 메일 · 마진율을 넣고 '발송'을 켜면 다음 날 아침부터 리포트가 나갑니다.";
   return back(`${HERE}#c-${id}`, msg, false);
+}
+
+// 분석용 데이터 내려받기 — 서비스 개선(기준값 조정 · 효과 검증)을 위해 운영사가 내려받아 전달하는 파일.
+// 고객을 '고객1 · 고객2'로 바꾸고 이름 · 로그인 아이디 · 메일 · 전화 · 고객 링크 · 키는 넣지 않는다.
+// 리포트 본문에 섞여 있을 수 있는 고객 이름 · 번호 · 아이디도 별칭으로 바꾼다. 광고 숫자와 키워드는 분석에 필요해 그대로 둔다.
+export async function superAdsExport(ctx) {
+  const { db } = ctx;
+  const parse = (t) => { try { return JSON.parse(t || "null"); } catch { return null; } };
+  const clients = await D.all(db, "SELECT * FROM ads_clients ORDER BY added_at, customer_id");
+  const reports = new Map((await D.all(db, "SELECT customer_id, json, updated_at FROM ads_reports")).map((r) => [r.customer_id, r]));
+  const out = [];
+  for (const [i, c] of clients.entries()) {
+    const alias = `고객${i + 1}`;
+    const hist = await D.all(db, "SELECT date, cost, profit FROM ads_history WHERE customer_id=? ORDER BY date", c.customer_id);
+    const acts = await D.all(db, `SELECT platform, level, campaign, item_name, action, op, by_who, applied, done_at, undone_at, before_json, apply_json
+      FROM ads_actions WHERE customer_id=? ORDER BY id DESC LIMIT 2000`, c.customer_id);
+    const monthly = await D.all(db, "SELECT month, json FROM ads_monthly WHERE customer_id=? ORDER BY month", c.customer_id);
+    const rep = reports.get(c.customer_id);
+    const row = {
+      alias,
+      settings: { margin: c.margin, marginConfirmed: !!c.margin_confirmed, organic: c.organic, minClicks: c.min_clicks, vat: !!c.vat,
+        goal: c.goal, convBasis: c.conv_basis, enabled: !!c.enabled, frequency: c.frequency, autopilot: !!c.autopilot,
+        autopilotPlus: !!c.autopilot_plus, autopilotOnAt: c.autopilot_on_at, spendGuard: c.spend_guard, maxDailyCost: c.max_daily_cost,
+        maxBid: c.max_bid, experiment: !!c.experiment, startedAt: c.started_at, addedAt: c.added_at, lastMode: c.last_mode,
+        tuning: parse(c.tuning), productMargins: parse(c.product_margins), refundRate: c.refund_rate },
+      last: { at: c.last_at, cost: c.last_cost, profit: c.last_profit, sales: c.last_sales, alerts: c.last_alerts,
+        diag: parse(c.last_diag), tracking: parse(c.last_tracking), backtest: parse(c.last_backtest) },
+      history: hist,
+      actions: acts.map((a) => ({ ...a, before_json: parse(a.before_json), apply_json: parse(a.apply_json) })),
+      report: rep ? { updatedAt: rep.updated_at, data: parse(rep.json) } : null,
+      monthly: monthly.map((m) => ({ month: m.month, data: parse(m.json) })),
+    };
+    let text = JSON.stringify(row);
+    // 광고 계정 번호는 숫자라 금액 안에 섞여 있을 수 있음 — 따옴표로 감싼 값 그대로일 때만 바꾼다
+    text = text.split(JSON.stringify(String(c.customer_id))).join(JSON.stringify(alias));
+    const ids = [c.name, c.naver_name, c.login_id, c.email, c.phone, c.token]
+      .map((v) => String(v || "").trim()).filter((v) => v.length >= 2).sort((x, y) => y.length - x.length);
+    for (const v of ids) text = text.split(JSON.stringify(v).slice(1, -1)).join(alias);
+    out.push(JSON.parse(text));
+  }
+  await audit(ctx, "광고분석자료내려받기", `고객 ${out.length}곳`);
+  const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  return new Response(JSON.stringify({ exportedAt: new Date().toISOString(), clients: out }), { headers: {
+    "content-type": "application/json; charset=utf-8", "cache-control": "no-store",
+    "content-disposition": `attachment; filename="ads-analysis-${day}.json"` } });
 }
 
 export async function superAdsSave(ctx) {
