@@ -1215,3 +1215,27 @@ test("연결 점검: 발송을 켜기 전이어도 키를 넣은 고객은 '네�
   assert.ok(labels.some((l) => /^ok 키만넣음 광고 계정 \(발송 꺼짐\) 캠페인 1개/.test(l)), labels.join("\n"));
   assert.ok(labels.some((l) => /^warn 발송 켜진 고객/.test(l)));
 });
+
+test("분석용 데이터: 숫자 이름 · 짧은 이름 · 숫자형 고객번호 · 사이트 주소도 안전하게 (금액 · 키워드는 그대로)", async () => {
+  await A.syncClients(env.DB, [{ id: "345", name: "345" }]);        // 이름 없이 추가 → 이름도 번호
+  await D.run(env.DB, "UPDATE ads_clients SET phone='01012345678' WHERE customer_id='345'");
+  await D.run(env.DB, "INSERT OR REPLACE INTO ads_history (customer_id, date, cost, profit) VALUES ('345','2026-11-30',13450,3450)");
+  await D.run(env.DB, "INSERT OR REPLACE INTO ads_reports (customer_id, json) VALUES ('345', ?)",
+    JSON.stringify({ customerId: 345, note: "고객번호 345 점검", items: [{ name: "원목가구", cost: 3451 }], tracking: { pages: [{ url: "https://myshop.kr/p", status: "ok" }] } }));
+  await A.syncClients(env.DB, [{ id: "4600", name: "가구" }]);
+  await D.run(env.DB, "INSERT OR REPLACE INTO ads_reports (customer_id, json) VALUES ('4600', ?)", JSON.stringify({ items: [{ name: "원목가구" }] }));
+  const r = await f("/super/ads/export", { headers: { cookie: superJar } });
+  assert.equal(r.status, 200);
+  const data = JSON.parse(await r.text());
+  const c = data.clients.find((x) => x.history.some((h) => h.cost === 13450));
+  assert.ok(c, "금액 13450 이 그대로");
+  assert.equal(c.history[0].profit, 3450);
+  assert.equal(c.report.data.customerId, c.alias);                 // 숫자형 고객번호도 가림
+  assert.equal(c.report.data.note, `고객번호 ${c.alias} 점검`);
+  assert.equal(c.report.data.items[0].cost, 3451);
+  assert.equal(c.report.data.tracking.pages[0].url, undefined);     // 고객 사이트 주소는 빠짐
+  assert.equal(c.report.data.tracking.pages[0].status, "ok");
+  const g = data.clients.find((x) => x.report && x.report.data.items && x.report.data.items[0].name === "원목가구" && x !== c);
+  assert.ok(g, "짧은 이름 '가구'가 키워드 '원목가구'를 망가뜨리지 않음");
+  assert.ok(!JSON.stringify(data).includes("01012345678"));
+});
