@@ -48,8 +48,13 @@ export async function superChat(ctx) {
           <small>pf.kakao.com/<b>_AITdn</b> 의 굵은 부분. 문의를 남기기 전에 이 채널 친구 추가를 확인합니다.</small></label>
         <label>새 문의 알림 받을 메일<input type="email" name="notify" value="${esc(s.notify)}" maxlength="120" /></label>
       </div>
-      <label>창 머리에 보일 안내<input type="text" name="hours" value="${esc(s.hours)}" maxlength="60" />
-        <small>예: 평일 10–18시 · 보통 당일 안에 답변드려요 — 지킬 수 있는 약속만 적으세요.</small></label>
+      <fieldset class="form-two"><legend>상담 운영시간 — 홈 화면의 "지금 운영 중 / 오전 10:00부터 운영해요" 에 씁니다</legend>
+        <label>시작<input type="time" name="open" value="${esc(s.hours.open)}" required /></label>
+        <label>끝<input type="time" name="close" value="${esc(s.hours.close)}" required /></label>
+        <label>점심(비우면 없음)<input type="text" name="lunch" value="${esc(s.hours.lunch)}" maxlength="11" placeholder="12:00-13:00" /></label>
+        <label class="check"><input type="checkbox" name="weekend" value="1"${s.hours.weekend ? " checked" : ""} /> 주말에도 운영</label>
+        <small>공휴일은 따로 따지지 않습니다(평일 공휴일에도 '운영 중' 으로 보입니다).</small>
+      </fieldset>
       <label>AI 에게 더 알려 줄 것 (선택)<textarea name="extra" rows="5" maxlength="4000" placeholder="예) 12월 31일까지 신청하면 첫 달 이용료 무료 — 사이트에 없는 안내만 적으세요">${esc(s.extra)}</textarea>
         <small>AI 는 판매 페이지 · 환불 정책 본문과 여기 적은 것만 근거로 답합니다. 적지 않은 금액 · 약속은 말하지 않습니다.</small></label>
       <label>하루 AI 답변 상한 (사이트 전체)<input type="number" name="site_max" value="${esc(s.siteMax)}" min="10" max="100000" />
@@ -149,7 +154,11 @@ export async function superChatSettings(ctx) {
   await D.setSetting(db, S.on, form.get("enabled") ? "1" : "0");
   await D.setSetting(db, S.channel, channel);
   await D.setSetting(db, S.notify, notify);
-  await D.setSetting(db, S.hours, cap(String(form.get("hours") || "").trim(), 60));
+  const hh = { open: String(form.get("open") || ""), close: String(form.get("close") || ""), lunch: String(form.get("lunch") || "").replace(/\s|~/g, (c) => (c === "~" ? "-" : "")), weekend: !!form.get("weekend") };
+  const parsed = C.parseHours(JSON.stringify(hh));
+  if (parsed.open !== hh.open || parsed.close !== hh.close || parsed.lunch !== hh.lunch || hh.open >= hh.close)
+    return back(`${HERE}#settings`, "운영시간은 09:00 꼴로, 점심은 12:00-13:00 꼴로 적어 주세요(끝이 시작보다 늦어야 합니다).", true);
+  await D.setSetting(db, S.hours, JSON.stringify(parsed));
   await D.setSetting(db, S.extra, cap(String(form.get("extra") || "").trim(), 4000));
   await D.setSetting(db, S.siteMax, String(max));
   return back(HERE, "상담창 설정을 저장했습니다.");

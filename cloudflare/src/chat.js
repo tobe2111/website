@@ -6,7 +6,7 @@
 //   목표는 "AI 답변에서 끝내는 것"이다. 사람이 필요한 문의만 운영사 상담함으로 넘긴다.
 //
 // 흐름 ——
-//   ① 선택지 버튼(자주 묻는 질문) — 답은 아래 MENU 에 미리 써 둔다. AI 를 부르지 않아 빠르고 공짜다.
+//   ① 선택지 나무(자주 묻는 질문) — 답은 아래 TREE 에 미리 써 둔다. AI 를 부르지 않아 빠르고 공짜다.
 //   ② 직접 쓴 질문 — AI 가 아래 '알고 있는 것' 안에서만 답한다. 답마다 이어 물을 버튼을 2~3개 붙인다.
 //   ③ 견적 · 계약 · 우리 사정에 맞춘 상담처럼 사람이 답해야 하는 건 → '문의 남기기' 로 돌린다.
 //   ④ 문의를 남기기 전에 **카카오톡 채널 친구 추가를 확인**한다(카카오 로그인 → 채널 관계 확인).
@@ -43,11 +43,25 @@ const NOSTORE = { "cache-control": "no-store" };
 export const SETTING = {
   on: "chat_enabled",          // "0" 이면 대화창을 띄우지 않는다
   channel: "chat_kakao_channel", // 카카오톡 채널 공개 ID(_AITdn 꼴)
-  hours: "chat_hours",
+  hours: "chat_hours",         // 운영시간 JSON {open, close, lunch, weekend}
   notify: "chat_notify_email",
   extra: "chat_extra_knowledge",
   siteMax: "chat_daily_max",
 };
+// 운영시간 — 홈 화면의 "지금 운영 중 / 오전 10:00부터 운영해요" 와 AI 지식에 쓴다. 공휴일은 따지지 않는다.
+export const DEFAULT_HOURS = { open: "10:00", close: "18:00", lunch: "12:00-13:00", weekend: false };
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+export function parseHours(v) {
+  let o = {};
+  try { o = v ? JSON.parse(v) : {}; } catch {}
+  const h = { ...DEFAULT_HOURS };
+  if (HHMM.test(o.open || "")) h.open = o.open;
+  if (HHMM.test(o.close || "")) h.close = o.close;
+  if (o.lunch === "" || /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/.test(o.lunch || "")) h.lunch = o.lunch ?? h.lunch;
+  if (typeof o.weekend === "boolean") h.weekend = o.weekend;
+  return h;
+}
+export const hoursText = (h) => `${h.weekend ? "매일" : "평일"} ${h.open}~${h.close}${h.lunch ? ` (점심 ${h.lunch.replace("-", "~")} 제외)` : ""}${h.weekend ? "" : " · 주말 · 공휴일 휴무"}`;
 const channelFromBiz = () => (String(BIZ.kakao || "").match(/pf\.kakao\.com\/(_[A-Za-z0-9]+)/) || [])[1] || "";
 export async function chatSettings(db) {
   const g = (k) => D.getSetting(db, k).then((v) => (v == null ? "" : String(v))).catch(() => "");
@@ -55,7 +69,7 @@ export async function chatSettings(db) {
   return {
     enabled: on !== "0",
     channel: /^_[A-Za-z0-9]{2,40}$/.test(channel) ? channel : channelFromBiz(),
-    hours: hours || "평일 10–18시 · 보통 당일 안에 답변드려요",
+    hours: parseHours(hours),
     notify: EMAIL_RE.test(notify) ? notify : BIZ.email,
     extra,
     siteMax: Number(siteMax) > 0 ? Math.floor(Number(siteMax)) : DEFAULT_SITE_DAY,
@@ -66,42 +80,72 @@ export const aiReady = (env) => !!String((env && env.ANTHROPIC_API_KEY) || "").t
 // 카카오로 '친구인지' 확인할 수 있는가 — 열쇠가 없으면 버튼만 누르게 하는 약한 확인으로 내려간다
 export const gateMode = (env, s) => (s.channel ? (kakaoReady(env) ? "kakao" : "link") : "none");
 
-// ---------- 선택지 버튼 ----------
+// ---------- 선택지 나무 ----------
+// AI 를 되도록 부르지 않으려고, 자주 묻는 것은 '골라 내려가는 길' 로 답한다(채널톡의 버튼 상담과 같은 방식).
 // 사이트에 적힌 그대로만 쓴다. 금액 · 정책이 바뀌면 homepageSite.js 와 함께 고친다(시험이 금액을 대조한다).
-// go: 답 아래에 붙는 '화면에서 보기' 링크. next: 이어 누를 버튼.
-export const MENU = [
-  { k: "price", label: "가격이 궁금해요",
-    a: "홈페이지 제작은 업종과 상관없이 같습니다.\n· 초기 제작비 990,000원 (한 번)\n· 월 이용료 15,000원 (매달 카드 자동결제)\n부가세 포함이고, 표에 적힌 금액 외에 따로 받는 비용은 없습니다.",
-    go: ["/service#price", "가격표 보기"], next: ["monthly", "cancel", "time"] },
-  { k: "what", label: "어떤 홈페이지를 만드나요?",
-    a: "세 가지 업종에 맞춘 틀이 있습니다.\n· 상인회 · 골목 상권 — 점포 목록 · 지도 · 공지 · 회원 명부 · 투표\n· 가맹점 모집 — 브랜드 소개부터 상담 신청까지 한 장, 신청은 상담 장부에 바로 쌓임\n· 병원 · 의원 — 오늘 진료 시간 · 진료 과목 · 의료진 · 외국어 페이지",
-    go: ["/service#what", "업종별 화면 보기"], next: ["price", "time", "edit"] },
-  { k: "time", label: "얼마나 걸리나요?",
-    a: "자료(로고 · 사진 · 소개 문구)가 준비된 날부터 셈합니다. 업종별 틀 위에 내용을 얹는 방식이라 처음부터 새로 만드는 것보다 빠릅니다. 정확한 일정은 페이지 수와 외국어 여부에 따라 달라서 상담 때 일정표로 먼저 보여 드립니다.",
-    go: ["/service#faq", "자주 묻는 질문 보기"], next: ["price", "move", "inquiry"] },
-  { k: "monthly", label: "매달 내는 돈은 뭐예요?",
-    a: "홈페이지가 계속 떠 있게 하는 서버 · 보안 연결(https) · 매주 백업 · 관리 화면, 그리고 운영 중 수정 요청을 맡는 비용입니다. 월 이용료 외에 서버비 · 관리비를 따로 받지 않습니다. 도메인(주소)은 고객님 명의로 직접 사 두시길 권합니다.",
-    go: ["/service#faq", "자세히 보기"], next: ["cancel", "edit", "price"] },
-  { k: "cancel", label: "해지 · 환불은요?",
-    a: "관리 화면에서 언제든 해지할 수 있고 위약금은 없습니다. 해지하면 다음 결제일부터 결제되지 않고, 이미 낸 기간까지는 그대로 쓰십니다. 제작비는 진행 단계에 따라 돌려드립니다(착수 전 전액 · 구성안 확정 뒤 70% · 시안 확정 뒤 30% · 오픈 뒤 없음).",
-    go: ["/service/refund", "환불 정책 보기"], next: ["price", "monthly", "inquiry"] },
-  { k: "edit", label: "제가 직접 고칠 수 있나요?",
-    a: "네. 공지 · 영업시간 · 사진은 관리 화면에서 고치면 바로 홈페이지에 반영됩니다. 휴대폰에서도 됩니다. 구조를 바꾸거나 새 페이지가 필요할 때만 유어팀에 맡기시면 됩니다.",
-    go: ["/service", "관리 화면 예시 보기"], next: ["what", "price", "move"] },
-  { k: "move", label: "지금 홈페이지를 옮길 수 있나요?",
-    a: "네. 지금 홈페이지의 글 · 사진 · 공지를 옮겨 드리고, 예전 주소로 들어온 방문자는 새 주소로 자동으로 이어지게 합니다. 검색에 이미 노출된 주소가 끊기지 않게 하는 작업까지 포함합니다.",
-    go: ["/service#faq", "자주 묻는 질문 보기"], next: ["time", "price", "inquiry"] },
-  { k: "esign", label: "전자계약도 되나요?",
-    a: "네, 전자계약은 따로 쓰실 수 있습니다. 계약서를 올리고 링크를 보내면 상대방이 휴대폰에서 서명하고, 서명 뒤에는 위변조를 확인할 수 있는 증빙이 남습니다. 요금은 전자계약 소개 화면에 적힌 금액 그대로입니다.",
-    go: ["/esign", "전자계약 소개 보기"], next: ["what", "inquiry"] },
-  { k: "inquiry", label: "담당자와 상담할래요", a: "", next: [] },
-];
-export const MENU_START = ["price", "what", "time", "cancel", "esign", "inquiry"];
+//   say: 답 · go: 답 아래 '화면에서 보기' 링크 · opts: [버튼 글자, 갈 곳]
+//   갈 곳이 @ask 면 직접 질문(AI), @inquiry 면 담당자 문의, @root 면 처음으로.
+// '이전 단계' · '처음으로' 는 화면이 알아서 붙인다.
+export const TREE = {
+  root: { say: "무엇을 도와드릴까요?\n아래에서 골라 주시면 바로 알려 드려요.", opts: [
+    ["가격 · 결제가 궁금해요", "price"], ["어떤 홈페이지를 만드나요?", "what"], ["제작 기간 · 진행 순서", "time"],
+    ["해지 · 환불이 궁금해요", "cancel"], ["이미 쓰고 있어요(고객)", "customer"], ["원하는 답이 없어요", "other"]] },
 
+  price: { say: "홈페이지 제작은 업종과 상관없이 같아요.\n· 초기 제작비 990,000원 (한 번)\n· 월 이용료 15,000원 (매달 카드 자동결제)\n부가세 포함이고, 표에 적힌 금액 외에 따로 받는 비용은 없어요.",
+    go: ["/service#price", "가격표 보기"], opts: [["매달 내는 돈은 뭐예요?", "monthly"], ["결제는 어떻게 하나요?", "pay"], ["카드 결제가 실패하면요?", "payfail"], ["바로 신청할래요", "order"]] },
+  monthly: { say: "홈페이지가 계속 떠 있게 하는 서버 · 보안 연결(https) · 매주 백업 · 관리 화면, 그리고 운영 중 수정 요청을 맡는 비용이에요. 서버비 · 관리비를 따로 받지 않아요.\n도메인(주소)은 고객님 명의로 직접 사 두시길 권해요 — 나중에 옮기셔도 주소가 고객님 것으로 남아요.",
+    go: ["/service#faq", "자주 묻는 질문 보기"], opts: [["결제는 어떻게 하나요?", "pay"], ["해지하면 어떻게 돼요?", "howcancel"]] },
+  pay: { say: "먼저 결제한 뒤 제작을 시작해요. 신청할 때 카드를 등록하면 초기 제작비와 첫 달 이용료가 한 번에 결제되고, 그 뒤로는 매달 같은 날 월 이용료가 자동 결제돼요(토스페이먼츠).",
+    go: ["/service/order", "신청 · 결제 화면 보기"], opts: [["카드 결제가 실패하면요?", "payfail"], ["바로 신청할래요", "order"]] },
+  payfail: { say: "홈페이지가 바로 닫히지 않아요. 실패하면 관리 화면에 알림이 뜨고 3일 간격으로 세 번까지 다시 시도해요. 그 사이 다른 카드로 바꾸시면 바로 다시 결제돼요. 세 번 모두 실패하면 자동결제가 멈추고 담당자가 연락드려 함께 정해요.",
+    opts: [["카드는 어디서 바꿔요?", "card"]] },
+  order: { say: "가격표에서 업종에 맞는 요금제를 고르고 신청서를 쓰시면 바로 카드 등록 · 결제로 이어져요. 결제가 끝나면 담당자가 연락드려 로고 · 사진 · 소개 문구를 받아요.",
+    go: ["/service/order", "신청하러 가기"], opts: [["진행 순서가 궁금해요", "steps"]] },
+
+  what: { say: "업종마다 손님이 찾는 게 달라서, 업종에 맞춘 틀이 세 가지 있어요. 어느 쪽이 궁금하세요?",
+    go: ["/service#what", "업종별 화면 보기"], opts: [["상인회 · 골목 상권", "merchant"], ["가맹점 모집(프랜차이즈)", "franchise"], ["병원 · 의원", "clinic"], ["전자계약도 되나요?", "esign"]] },
+  merchant: { say: "우리 골목 가게를 한 곳에서 찾게 하는 홈페이지예요.\n· 가입 점포 목록 · 지도 · 지금 영업 중 표시\n· 공지 · 행사 · 회원 게시판\n· 회원 명부 · 회비 장부 · 안건 투표\n· 우리 골목 할인 이용권(유어딜) 연결",
+    go: ["/service#what", "예시 화면 보기"], opts: [["가격이 궁금해요", "price"], ["얼마나 걸려요?", "time"]] },
+  franchise: { say: "보고 나면 연락처를 남기게 되는 한 장짜리 모집 홈페이지예요.\n· 브랜드 소개 · 창업 비용 · 가맹 절차 · 매장 안내\n· 상담 신청이 바로 쌓이는 관리 화면(연락 상태 표시)\n· 신청자 연락처는 정해 둔 기간이 지나면 자동 삭제\n· 휴대폰 하단 고정 전화 · 상담 버튼",
+    go: ["/service#what", "예시 화면 보기"], opts: [["가격이 궁금해요", "price"], ["얼마나 걸려요?", "time"]] },
+  clinic: { say: "\"지금 진료하나요?\"에 첫 화면이 답하게 만들어요.\n· 오늘 진료 시간 막대 · 점심시간 · 휴진일\n· 진료 과목 · 의료진 · 건강 칼럼 페이지\n· 영어 · 중국어(번체 · 간체) 페이지\n· 휴대폰 하단 전화 · 상담 예약 버튼",
+    go: ["/service#what", "예시 화면 보기"], opts: [["가격이 궁금해요", "price"], ["얼마나 걸려요?", "time"]] },
+  esign: { say: "네, 전자계약은 따로 쓰실 수 있어요. 계약서를 올리고 링크를 보내면 상대방이 가입 없이 휴대폰에서 서명하고, 서명 뒤에는 위변조를 확인할 수 있는 증빙이 남아요. 요금은 전자계약 소개 화면에 적힌 금액 그대로예요.",
+    go: ["/esign", "전자계약 소개 보기"], opts: [] },
+
+  time: { say: "자료(로고 · 사진 · 소개 문구)가 준비된 날부터 셈해요. 업종별 틀 위에 내용을 얹는 방식이라 처음부터 새로 만드는 것보다 빨라요. 정확한 일정은 페이지 수와 외국어 여부에 따라 달라서 상담 때 일정표로 먼저 보여 드려요.",
+    go: ["/service#faq", "자주 묻는 질문 보기"], opts: [["진행 순서가 궁금해요", "steps"], ["지금 홈페이지를 옮길 수 있나요?", "move"], ["일정을 받아 보고 싶어요", "@inquiry"]] },
+  steps: { say: "① 요금제 선택 → ② 신청 · 결제 → ③ 자료 전달(담당자가 연락드려요) → ④ 제작 · 검수(시안 보시고 고칠 곳 말씀) → ⑤ 오픈(주소 연결) → ⑥ 매달 운영 · 수정 요청\n결제부터 오픈까지 같은 담당자가 끝까지 맡아요.",
+    opts: [["바로 신청할래요", "order"]] },
+  move: { say: "네. 지금 홈페이지의 글 · 사진 · 공지를 옮겨 드리고, 예전 주소로 들어온 방문자는 새 주소로 자동으로 이어지게 해요. 검색에 이미 노출된 주소가 끊기지 않게 하는 작업까지 포함이에요.",
+    opts: [["얼마나 걸려요?", "time"]] },
+
+  cancel: { say: "언제든 해지할 수 있고 위약금은 없어요. 무엇이 궁금하세요?", go: ["/service/refund", "환불 정책 보기"],
+    opts: [["해지는 어떻게 해요?", "howcancel"], ["월 이용료 환불", "refundmonth"], ["제작비 환불", "refundsetup"]] },
+  howcancel: { say: "관리 화면 → 이용료 결제 → 해지 신청을 누르시면 돼요. 다음 결제일부터 결제되지 않고, 이미 낸 기간이 끝날 때까지는 홈페이지가 그대로 열려 있어요. 해지 예약은 다음 결제일 전까지 언제든 취소할 수 있어요.",
+    opts: [["관리 화면에 못 들어가요", "@inquiry"]] },
+  refundmonth: { say: "결제일로부터 7일 이내이고 그 기간에 이용하지 않으셨다면 전액 돌려드려요. 이용이 시작된 달은 돌려드리지 않는 대신, 해지하면 다음 달부터 결제되지 않아요.",
+    go: ["/service/refund", "환불 정책 보기"], opts: [["환불 신청할래요", "@inquiry"]] },
+  refundsetup: { say: "제작비는 진행된 단계만큼 빼고 돌려드려요.\n· 착수 전: 전액\n· 기획 · 구성안 확정 뒤: 70%\n· 디자인 시안 확정 뒤: 30%\n· 오픈 뒤: 환불 없음",
+    go: ["/service/refund", "환불 정책 보기"], opts: [["환불 신청할래요", "@inquiry"]] },
+
+  customer: { say: "이용해 주셔서 감사해요. 어떤 일로 오셨어요?", opts: [
+    ["내용을 직접 고치고 싶어요", "edit"], ["결제 카드를 바꾸고 싶어요", "card"], ["로그인이 안 돼요", "login"], ["수정 · 새 페이지를 맡기고 싶어요", "@inquiry"]] },
+  edit: { say: "공지 · 영업시간 · 사진은 관리 화면에서 고치면 바로 홈페이지에 반영돼요. 휴대폰에서도 돼요. 구조를 바꾸거나 새 페이지가 필요할 때만 저희에게 맡겨 주세요.",
+    go: ["/login", "관리 화면 로그인"], opts: [["구조 변경을 맡기고 싶어요", "@inquiry"]] },
+  card: { say: "관리 화면 → 이용료 결제에서 카드를 바꾸실 수 있어요. 결제가 실패한 상태였다면 바꾸는 즉시 다시 결제돼요.",
+    go: ["/login", "관리 화면 로그인"], opts: [["관리 화면에 못 들어가요", "@inquiry"]] },
+  login: { say: "로그인 화면의 '비밀번호 찾기'로 새 비밀번호를 받으실 수 있어요. 그래도 안 되면 담당자에게 남겨 주세요 — 확인 후 들어가실 수 있게 해 드려요.",
+    go: ["/login", "로그인 화면 열기"], opts: [["담당자에게 남길게요", "@inquiry"]] },
+
+  other: { say: "궁금한 걸 직접 적어 주시면 AI가 먼저 답해 드려요. 바로 담당자에게 남기셔도 돼요.",
+    opts: [["직접 물어볼게요", "@ask"], ["담당자에게 문의하기", "@inquiry"]] },
+};
+export const TREE_ROOT = "root";
 // ---------- 화면에서 보기 링크 ----------
 // AI 가 만든 링크는 이 목록 안의 주소만 통과시킨다. 아무 주소나 띄우면 낚시 링크의 통로가 된다.
 const SITE_LINKS = new Set(["/service", "/service#what", "/service#price", "/service#faq", "/service/refund",
-  "/service/terms", "/service/privacy", "/service/order", "/homepage", "/esign", "/"]);
+  "/service/terms", "/service/privacy", "/service/order", "/homepage", "/esign", "/", "/login"]);
 export const safeLink = (href) => (SITE_LINKS.has(String(href || "")) ? String(href) : "");
 
 // ---------- AI 가 아는 것 ----------
@@ -109,7 +153,7 @@ export async function knowledge(db) {
   const s = await chatSettings(db);
   return [
     "## 회사",
-    `상호 ${BIZ.name} · 대표 ${BIZ.ceo} · 전화 ${BIZ.phone} · 이메일 ${BIZ.email} · 상담 가능 시간: ${s.hours}`,
+    `상호 ${BIZ.name} · 대표 ${BIZ.ceo} · 전화 ${BIZ.phone} · 이메일 ${BIZ.email} · 상담 운영시간: ${hoursText(s.hours)}`,
     "",
     "## 제품 세 가지",
     "1) 홈페이지 제작 · 운영 (상인회 · 가맹점 모집 · 병원) — 아래 '판매 페이지' 내용이 전부다.",
@@ -254,7 +298,7 @@ export async function handle({ env, db, url, request, ip }) {
   const m = request.method;
   if (m === "POST" && !sameOrigin(request, url)) return json({ error: "잘못된 요청입니다." }, 403, NOSTORE);
   const s = await chatSettings(db);
-  if (p === "/chat/config" && m === "GET") return json(publicConfig(env, s), 200, { "cache-control": "public, max-age=60" });
+  if (p === "/chat/config" && m === "GET") return json(publicConfig(env, s, await friendCount(db)), 200, { "cache-control": "public, max-age=60" });
   if (!s.enabled) return json({ error: "지금은 상담창을 쉬고 있어요." }, 503, NOSTORE);
   if (p === "/chat/thread" && m === "GET") return threadView(db, url, s);
   if (p === "/chat/ask" && m === "POST") return ask(env, db, await body(request), ip);
@@ -265,14 +309,17 @@ export async function handle({ env, db, url, request, ip }) {
   return json({ error: "없는 주소입니다." }, 404, NOSTORE);
 }
 
-export function publicConfig(env, s) {
+export function publicConfig(env, s, friends = 0) {
   return {
-    enabled: s.enabled, brand: BIZ.name, hours: s.hours, ai: aiReady(env),
+    enabled: s.enabled, brand: BIZ.name, hours: s.hours, hoursText: hoursText(s.hours), ai: aiReady(env),
     gate: gateMode(env, s), channelUrl: channelUrl(s.channel), phone: BIZ.phone,
-    menu: MENU.map(({ k, label, a, go, next }) => ({ k, label, a, go: go || null, next: next || [] })),
-    start: MENU_START, email: emailEnabled(env),
+    tree: TREE, root: TREE_ROOT, email: emailEnabled(env),
+    // 1번 그림의 "벌써 N번 초대 중" 자리 — 실제로 확인된 친구 수만, 어느 정도 쌓였을 때만 보인다(작은 숫자는 오히려 깎아 먹는다)
+    friends: friends >= FRIENDS_SHOW ? friends : 0,
   };
 }
+export const FRIENDS_SHOW = 30;
+const friendCount = (db) => D.first(db, "SELECT COUNT(*) AS n FROM chat_threads WHERE kakao_ok=1 AND kakao_how='kakao'").then((r) => Number((r && r.n) || 0)).catch(() => 0);
 
 async function threadView(db, url, s) {
   const t = await getThread(db, url.searchParams.get("tid"));
@@ -306,7 +353,7 @@ async function ask(env, db, b, ip) {
     return json({ tid: t.id, reply, relayed: true }, 200, NOSTORE);
   }
   if (!aiReady(env)) {
-    const reply = { role: "bot", body: "지금은 직접 쓰신 질문에 바로 답을 드리기 어려워요. 위 버튼에서 골라 보시거나, 담당자에게 문의를 남겨 주세요.", intent: "inquiry" };
+    const reply = { role: "bot", body: "지금은 직접 쓰신 질문에 바로 답을 드리기 어려워요. 담당자에게 문의를 남겨 주시면 직접 답해 드려요.", intent: "inquiry" };
     await addMsg(db, t.id, "bot", reply.body, JSON.stringify({ intent: "inquiry" }));
     return json({ tid: t.id, reply }, 200, NOSTORE);
   }
@@ -420,7 +467,7 @@ async function inquiry(env, db, b, s, url, ip, gate) {
   await D.run(db, `UPDATE chat_threads SET status='open', email=?, phone=?, name=?, inquiry_at=?, visitor_unread=visitor_unread+1,
     kakao_how=? WHERE id=?`, email, phone, name, now(), how || "", t.id);
   await addMsg(db, t.id, "user", text, JSON.stringify({ inquiry: true }));
-  await addMsg(db, t.id, "system", `문의를 받았어요. 담당자가 확인하는 대로 ${email.replace(/^(.).*(@.*)$/, "$1***$2")} 로 답을 보내 드려요(${s.hours.split("·")[0].trim()}). 이 창을 다시 열어도 답이 보여요.`);
+  await addMsg(db, t.id, "system", `문의를 받았어요. 담당자가 확인하는 대로 ${email.replace(/^(.).*(@.*)$/, "$1***$2")} 로 답을 보내 드려요(운영시간 ${hoursText(s.hours)}). 이 창을 다시 열어도 답이 보여요.`);
   // 운영사에게 알림 메일 — 실패해도 문의는 이미 저장됐다
   if (emailEnabled(env)) {
     const link = `${url.origin}/super/chat/${t.id}`;

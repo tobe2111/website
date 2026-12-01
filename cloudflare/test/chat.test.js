@@ -64,12 +64,34 @@ test("설정 — 기본은 켜짐, 채널은 판매 사이트의 카톡 주소�
   assert.equal(c2.ai, true);
 });
 
-test("선택지 버튼의 가격이 판매 페이지 요금표와 같다", () => {
-  const price = C.MENU.find((m) => m.k === "price").a;
+test("선택지 나무 — 가격이 요금표와 같고, 모든 갈래가 실제 있는 곳으로 이어지며, 링크는 허용된 화면만", () => {
+  const price = C.TREE.price.say;
   assert.ok(price.includes(PRICE.setup.toLocaleString("ko-KR") + "원"), price);
   assert.ok(price.includes(PRICE.monthly.toLocaleString("ko-KR") + "원"), price);
-  for (const m of C.MENU) for (const n of m.next) assert.ok(C.MENU.some((x) => x.k === n), `${m.k} → ${n}`);
-  for (const k of C.MENU_START) assert.ok(C.MENU.some((x) => x.k === k));
+  assert.ok(C.TREE[C.TREE_ROOT]);
+  const reached = new Set([C.TREE_ROOT]);
+  for (const [id, n] of Object.entries(C.TREE)) {
+    assert.ok(n.say, id);
+    for (const [label, to] of n.opts) {
+      assert.ok(label && label.length <= 30, `${id}: ${label}`);
+      assert.ok(to.startsWith("@") ? ["@ask", "@inquiry", "@root"].includes(to) : C.TREE[to], `${id} → ${to}`);
+      reached.add(to);
+    }
+    if (n.go) assert.equal(C.safeLink(n.go[0]), n.go[0], `${id} 링크 ${n.go[0]}`);
+  }
+  for (const id of Object.keys(C.TREE)) assert.ok(reached.has(id), `아무 데서도 오지 않는 갈래: ${id}`);
+  // AI 로 가는 길은 '원하는 답이 없어요' 끝 하나뿐이다 — AI 를 되도록 덜 쓴다
+  const toAsk = Object.entries(C.TREE).filter(([, n]) => n.opts.some(([, to]) => to === "@ask")).map(([id]) => id);
+  assert.deepEqual(toAsk, ["other"]);
+});
+
+test("운영시간 — 잘못된 값은 기본값으로, 글로 풀어 쓴다", () => {
+  assert.deepEqual(C.parseHours(""), C.DEFAULT_HOURS);
+  assert.deepEqual(C.parseHours("{bad"), C.DEFAULT_HOURS);
+  const h = C.parseHours(JSON.stringify({ open: "09:30", close: "17:00", lunch: "", weekend: true }));
+  assert.deepEqual(h, { open: "09:30", close: "17:00", lunch: "", weekend: true });
+  assert.equal(C.parseHours(JSON.stringify({ open: "25:00" })).open, "10:00");
+  assert.equal(C.hoursText(C.DEFAULT_HOURS), "평일 10:00~18:00 (점심 12:00~13:00 제외) · 주말 · 공휴일 휴무");
 });
 
 test("남의 사이트에서 온 요청은 받지 않는다", async () => {
@@ -327,12 +349,16 @@ test("상담함 — 문의가 목록에 뜨고, 열어서 답하면 방문자 �
   await s.post(`/super/chat/${tid}/status`, { status: "done" });
   assert.equal((await (await get(env, `/chat/thread?tid=${tid}`)).json()).status, "done");
 
-  const bad = await s.post("/super/chat/settings", { enabled: "1", channel: "nope", notify: "", hours: "", extra: "", site_max: "100" });
+  const H = { open: "10:00", close: "18:00", lunch: "12:00-13:00" };
+  const bad = await s.post("/super/chat/settings", { enabled: "1", channel: "nope", notify: "", ...H, extra: "", site_max: "100" });
   assert.ok(decodeURIComponent(bad.headers.get("location")).includes("채널 ID"));
-  await s.post("/super/chat/settings", { enabled: "1", channel: "https://pf.kakao.com/_Zx9/chat", notify: "ops@ur.kr", hours: "평일 9–18시", extra: "연말 할인 없음", site_max: "300" });
+  await s.post("/super/chat/settings", { enabled: "1", channel: "https://pf.kakao.com/_Zx9/chat", notify: "ops@ur.kr", open: "09:00", close: "17:30", lunch: "", weekend: "1", extra: "연말 할인 없음", site_max: "300" });
   const st = await C.chatSettings(env.DB);
   assert.equal(st.channel, "_Zx9");
   assert.equal(st.notify, "ops@ur.kr");
   assert.equal(st.siteMax, 300);
+  assert.deepEqual(st.hours, { open: "09:00", close: "17:30", lunch: "", weekend: true });
+  const bh = await s.post("/super/chat/settings", { enabled: "1", channel: "", notify: "", open: "18:00", close: "09:00", lunch: "", extra: "", site_max: "100" });
+  assert.ok(decodeURIComponent(bh.headers.get("location")).includes("운영시간"), "끝이 시작보다 이르면 거절");
   assert.ok((await C.knowledge(env.DB)).includes("연말 할인 없음"), "운영사가 덧붙인 안내가 AI 지식에 들어간다");
 });
