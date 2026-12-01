@@ -22,7 +22,9 @@ import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, c
 export const SYNC_HASH_KEY = "ads_sync_token_hash";
 export const SYNC_AT_KEY = "ads_sync_token_at";
 export const AUTOPILOT_PAUSE_KEY = "ads_autopilot_paused";   // "1" 이면 모든 고객의 자동 운영을 멈춤 (비상 정지)
-export const SYNC_LAST_KEY = "ads_sync_last_at";      // 자동 실행이 마지막으로 다녀간 시각 (콘솔에 보여 줄 신호)
+export const SYNC_LAST_KEY = "ads_sync_last_at";
+export const RUN_REQ_KEY = "ads_run_request";          // 운영사가 콘솔에서 누른 '지금 실행' — GitHub 가 10분마다 가져가 시작
+export const RUN_REQ_MODES = { check: "연결 점검", test: "시험 실행 (메일은 내 메일로만)" };      // 자동 실행이 마지막으로 다녀간 시각 (콘솔에 보여 줄 신호)
 export const REPORT_MAX_BYTES = 1_900_000;             // D1 한 줄 상한(약 2MB) 아래로. 실제 리포트는 수백 KB
 
 // 새 고객의 기본값 — run.py(analyze.Settings) 의 기본값과 같아야 한다.
@@ -286,6 +288,22 @@ export async function handleApi({ env, db, url, request }) {
     const agency = naverAdsReady(env) && /^\d{3,20}$/.test(String(env.NAVER_ADS_CUSTOMER_ID || "").trim())
       ? { customerId: String(env.NAVER_ADS_CUSTOMER_ID).trim(), apiKey: String(env.NAVER_ADS_API_KEY).trim(), secret: String(env.NAVER_ADS_SECRET).trim() } : null;
     return jres({ accounts: out, ...(agency ? { agency } : {}) }, 200);
+  }
+  if (path === "/ads/api/run-request") {
+    // GitHub 의 '지금 실행' 확인 작업이 10분마다 묻는다. GET = 기다리는 요청, POST = 시작했으니 지움
+    if (m === "GET") {
+      let req = null;
+      try { req = JSON.parse((await D.getSetting(db, RUN_REQ_KEY)) || "null"); } catch {}
+      const fresh = req && Date.now() - Date.parse(req.at) < DAY;          // 하루 넘은 요청은 버림
+      return jres({ request: fresh && !req.startedAt ? { mode: req.mode, learn: !!req.learn } : null });
+    }
+    if (m === "POST") {
+      let req = null;
+      try { req = JSON.parse((await D.getSetting(db, RUN_REQ_KEY)) || "null"); } catch {}
+      if (req) await D.setSetting(db, RUN_REQ_KEY, JSON.stringify({ ...req, startedAt: new Date().toISOString() }));
+      return jres({ ok: true });
+    }
+    return jres({ error: "지원하지 않는 요청입니다." }, 405);
   }
   if (path === "/ads/api/actions") {
     if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
@@ -1519,6 +1537,16 @@ export async function connectionCheck(env, db, opts = {}) {
   await D.setSetting(db, CONNCHECK_KEY, JSON.stringify(result));
   return result;
 }
+// 콘솔의 '지금 실행' — 점검 또는 시험 실행만 (실제 고객 발송은 매일 아침 예약 실행이 함)
+export async function superAdsRunRequest(ctx) {
+  const mode = Object.hasOwn(RUN_REQ_MODES, ctx.form.get("mode")) ? ctx.form.get("mode") : "";
+  if (!mode) return back(`${HERE}#sync`, "실행 종류를 골라 주세요.", true);
+  const learn = mode === "test" && ctx.form.get("learn") === "1";
+  await D.setSetting(ctx.db, RUN_REQ_KEY, JSON.stringify({ mode, learn, at: new Date().toISOString(), by: ctx.user.name || "" }));
+  await audit(ctx, "광고자동실행요청", `${mode}${learn ? " + 학습" : ""}`);
+  return back(`${HERE}#sync`, `${RUN_REQ_MODES[mode]}${learn ? " + 과거 데이터 학습" : ""}을 요청했습니다. 보통 10~15분 안에 시작하고, 끝나면 '마지막 자동 실행' 시각이 바뀝니다.`);
+}
+
 export async function superAdsConnectionCheck(ctx) {
   const r = await connectionCheck(ctx.env, ctx.db);
   const fails = r.rows.filter((x) => x.s === "fail").length;

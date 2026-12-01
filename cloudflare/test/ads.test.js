@@ -1239,3 +1239,21 @@ test("분석용 데이터: 숫자 이름 · 짧은 이름 · 숫자형 고객번
   assert.ok(g, "짧은 이름 '가구'가 키워드 '원목가구'를 망가뜨리지 않음");
   assert.ok(!JSON.stringify(data).includes("01012345678"));
 });
+
+test("콘솔 '지금 실행': 운영사가 요청 → 자동 실행이 연동 키로 가져가고 시작 표시 · 실제 발송(send)은 못 고름", async () => {
+  const bad = await postForm("/super/ads/run", superJar, { mode: "send" });
+  assert.match(decodeURIComponent(bad.headers.get("location") || ""), /골라 주세요/);
+  const r = await postForm("/super/ads/run", superJar, { mode: "test", learn: "1" });
+  assert.equal(r.status, 303);
+  let j = await (await api("GET", "/ads/api/run-request")).json();
+  assert.deepEqual(j.request, { mode: "test", learn: true });
+  assert.equal((await api("GET", "/ads/api/run-request", null, "")).status, 401);
+  await api("POST", "/ads/api/run-request", {});
+  j = await (await api("GET", "/ads/api/run-request")).json();
+  assert.equal(j.request, null);                                    // 한 번 시작하면 다시 안 줌
+  await postForm("/super/ads/run", superJar, { mode: "check", learn: "1" });
+  j = await (await api("GET", "/ads/api/run-request")).json();
+  assert.deepEqual(j.request, { mode: "check", learn: false });     // 학습은 시험 실행에만
+  const denied = await f("/super/ads/run", { method: "POST", headers: { cookie: adminJar, origin: BASE, "content-type": "application/x-www-form-urlencoded" }, body: "mode=test" });
+  assert.notEqual(denied.status, 303);
+});

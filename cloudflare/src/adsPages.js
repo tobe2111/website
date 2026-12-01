@@ -652,6 +652,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
   ]);
   let conn = null;
   try { conn = connRaw ? JSON.parse(connRaw) : null; } catch {}
+  let runReq = null;
+  try { runReq = JSON.parse((await D.getSetting(db, A.RUN_REQ_KEY)) || "null"); } catch {}
   const origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
   const on = clients.filter((c) => c.enabled);
   const wins = await A.costWindows(db).catch(() => new Map());
@@ -694,6 +696,13 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </ol></div>` : ""}
     <form method="post" action="/super/ads/sync-token" class="inline-form"${hasKey ? ` data-confirm="새 키를 만들면 예전 키는 바로 못 씁니다. GitHub 의 DASHBOARD_TOKEN 도 새 키로 바꿔야 합니다. 계속할까요?"` : ""}>
       <button class="btn ${hasKey ? "btn-ghost" : "btn-primary"} btn-sm">${hasKey ? "연동 키 새로 발급" : "연동 키 발급"}</button></form>
+    ${hasKey ? `<form method="post" action="/super/ads/run" class="inline-form ads-runform">
+      <label class="ads-small">지금 실행 <select name="mode"><option value="test">시험 실행 (메일은 내 메일로만)</option><option value="check">연결 점검</option></select></label>
+      <label class="ads-check ads-small"><input type="checkbox" name="learn" value="1" checked /> 과거 데이터 학습도</label>
+      <button class="btn btn-primary btn-sm">지금 실행</button>
+      <span class="ads-small ads-muted">${runReq && runReq.at && !runReq.startedAt && Date.now() - Date.parse(runReq.at) < 86400000
+        ? `요청됨 ${esc(stamp(runReq.at))} — 10~15분 안에 시작`
+        : runReq && runReq.startedAt ? `마지막 요청 시작 ${esc(stamp(runReq.startedAt))}` : "GitHub 에 들어가지 않고 시작합니다 (보통 10~15분 뒤)"}</span></form>` : ""}
     <form method="post" action="/super/ads/connection-check" class="inline-form">
       <button class="btn ${conn ? "btn-ghost" : "btn-primary"} btn-sm">연결 점검</button>
       <span class="ads-small ads-muted">네이버 키 · 고객별 키 · 연동 키 · 매일 자동 실행을 바로 확인합니다 (아무것도 바꾸지 않음)</span></form>
