@@ -290,6 +290,20 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
     await A.saveReport(env.DB, "5004", r2, JSON.stringify(r2));
     assert.equal((await runAP(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length, 0);
   }
+  // 전환 추적이 없는 계정이라도 '감액'(비싼 클릭)이면 시험 실패로 끔
+  const effDown = { ...quiet, mode: "efficiency", items: [{ ...quiet.items[0], verdict: "감액" }] };
+  await A.saveReport(env.DB, "5004", effDown, JSON.stringify(effDown));
+  assert.equal((await runAP(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length, 1);
+  // 리포트 표에 아예 없으면(노출 · 광고비가 거의 없음) 시험 기간의 두 배(42일)가 지난 뒤 끔 — 그 전엔 그대로
+  store[objId].userLock = false;
+  await D.run(env.DB, "UPDATE ads_actions SET undone_at='' WHERE id=?", trial.id);
+  const gone = { ...quiet, items: [] };
+  await A.saveReport(env.DB, "5004", gone, JSON.stringify(gone));
+  assert.equal((await runAP(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length, 0);
+  await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE id=?", new Date(Date.now() - 43 * day).toISOString(), trial.id);
+  assert.equal((await runAP(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length, 1);
+  store[objId].userLock = false;
+  await D.run(env.DB, "UPDATE ads_actions SET undone_at='', done_at=? WHERE id=?", new Date(Date.now() - 22 * day).toISOString(), trial.id);
   // 동시에 시험 중인 키워드가 한도면 새로 등록하지 않음
   for (let i = 0; i < 15; i++)
     await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, by_who, op, applied, apply_json)

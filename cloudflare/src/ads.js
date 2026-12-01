@@ -1317,12 +1317,17 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     // 시험이 끝났는데 '증명되지 않은' 키워드: 끄기 검토이거나, (전환 추적이 있는 계정에서) 3주 동안 돈만 쓰고 한 번도 안 팔림.
     // 클릭이 적으면 '끄기 검토'까지 갈 근거가 안 쌓여, 예전엔 안 팔리는 시험 키워드가 영영 켜져 있었다.
     // 추적 코드 없는 페이지로 가는 키워드(untracked)는 매출 0 이 '안 팔림'이 아니라 '못 셈' — 시험 실패로 치지 않음
+    // 전환 추적이 없는 계정은 '감액'(평균보다 비싼 클릭 · 클릭률 낮음)이면 시험 실패로 봄 — 예전엔 '중단 검토'가 안 나와 영영 켜져 있었음.
     const failed = (it) => it && !it.untracked && (it.verdict === "중단 검토" ||
-      (tracked && !["증액", "유지"].includes(it.verdict) && Number(it.cost) > 0 && !(Number(it.sales) > 0)));
+      (tracked && !["증액", "유지"].includes(it.verdict) && Number(it.cost) > 0 && !(Number(it.sales) > 0)) ||
+      (!tracked && it.verdict === "감액" && Number(it.cost) > 0));
+    // 리포트 표(광고비 큰 300줄)에 없으면: 광고비가 아주 적거나 노출이 없는 것 — 시험 기간의 두 배가 지나도 표에 못 들면 끔 (끄는 쪽이라 돈이 새지 않음)
+    const stale = (a, it) => !it && Date.now() - Date.parse(a.done_at) > TRIAL_DAYS * 2 * DAY;
     for (const a of holTail ? [] : trials) {            // 연휴 뒤 4주는 '안 팔렸다'를 연휴 탓과 가를 수 없어 시험 끄기도 쉼
       let ap = {};
       try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
-      if (!failed(itemOf.get(String(ap.objId || "")))) continue;
+      const it0 = itemOf.get(String(ap.objId || ""));
+      if (!failed(it0) && !stale(a, it0)) continue;
       if (isControl(report, { id: ap.objId, experiment: (itemOf.get(String(ap.objId || "")) || {}).experiment })
           || controlUnder(report, { adgroupId: ap.adgroupId || "" })) continue;     // 실험 대조군은 손대지 않음
       const r = await undoAction(env, db, client, a.id, opts);
