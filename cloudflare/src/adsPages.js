@@ -737,7 +737,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       ${tuningLine(c)}
       ${trackingBlock(c)}
       ${diag.length ? `<details class="ads-diag"><summary>자동 실행 점검 메모 ${diag.length}건 (운영사만 봅니다)</summary><ul>${diag.map((d) => `<li>${esc(d)}</li>`).join("")}</ul></details>` : ""}
-      <form method="post" action="/super/ads/client/${esc(c.customer_id)}" class="ads-client-form">
+      <form method="post" action="/super/ads/client/${esc(c.customer_id)}" class="ads-client-form" novalidate>
         <div class="ads-client-grid">
         <label>표시 이름<input type="text" name="name" value="${esc(c.name)}" maxlength="100" /></label>
         <label class="ads-wide">받을 메일 <small>(쉼표로 여러 개)</small><input type="text" name="email" value="${esc(c.email)}" maxlength="300" placeholder="ceo@example.com" autocomplete="off" /></label>

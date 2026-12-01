@@ -415,15 +415,42 @@ export async function superAdsAdd(ctx) {
 export async function superAdsExport(ctx) {
   const { db } = ctx;
   const parse = (t) => { try { return JSON.parse(t || "null"); } catch { return null; } };
+  // 표마다 한 번만 읽고 고객별로 나눔 (고객 수만큼 쿼리를 돌리면 D1 한도에 걸림)
   const clients = await D.all(db, "SELECT * FROM ads_clients ORDER BY added_at, customer_id");
   const reports = new Map((await D.all(db, "SELECT customer_id, json, updated_at FROM ads_reports")).map((r) => [r.customer_id, r]));
+  const group = (rows) => { const m = new Map(); for (const r of rows) { if (!m.has(r.customer_id)) m.set(r.customer_id, []); m.get(r.customer_id).push(r); } return m; };
+  const hist = group(await D.all(db, "SELECT customer_id, date, cost, profit FROM ads_history ORDER BY customer_id, date"));
+  const acts = group(await D.all(db, `SELECT customer_id, platform, level, campaign, item_name, action, op, by_who, applied, done_at, undone_at, before_json, apply_json
+    FROM ads_actions ORDER BY id DESC LIMIT 50000`));
+  const months = group(await D.all(db, "SELECT customer_id, month, json FROM ads_monthly ORDER BY customer_id, month"));
   const out = [];
   for (const [i, c] of clients.entries()) {
     const alias = `고객${i + 1}`;
-    const hist = await D.all(db, "SELECT date, cost, profit FROM ads_history WHERE customer_id=? ORDER BY date", c.customer_id);
-    const acts = await D.all(db, `SELECT platform, level, campaign, item_name, action, op, by_who, applied, done_at, undone_at, before_json, apply_json
-      FROM ads_actions WHERE customer_id=? ORDER BY id DESC LIMIT 2000`, c.customer_id);
-    const monthly = await D.all(db, "SELECT month, json FROM ads_monthly WHERE customer_id=? ORDER BY month", c.customer_id);
+    // 고객을 알아볼 수 있는 값: 통째로 같으면 별칭으로. 숫자(고객번호 · 전화)는 통째로 같을 때만 — 금액 속 숫자를 건드리지 않게.
+    // 글자 이름은 4자 이상이고 숫자만이 아닐 때만 문장 속에서도 바꿈 (짧은 이름이 '원목가구' 같은 키워드를 망가뜨리지 않게)
+    const exact = new Set([c.name, c.naver_name, c.login_id, c.email, c.phone, c.token, c.customer_id, c.meta_account_id, c.google_customer_id]
+      .map((v) => String(v || "").trim()).filter(Boolean));
+    const inner = [c.name, c.naver_name, c.login_id, c.email]
+      .map((v) => String(v || "").trim()).filter((v) => v.length >= 4 && !/^\d+$/.test(v)).sort((x, y) => y.length - x.length);
+    const scrub = (v, key) => {
+      if (Array.isArray(v)) return v.map((x) => scrub(x, key));
+      if (v && typeof v === "object") {
+        const o = {};
+        for (const [k, x] of Object.entries(v)) {
+          if (/^(url|urls|final|finalUrl|link|landing)$/i.test(k)) continue;      // 고객 사이트 주소는 뺌
+          o[k] = scrub(x, k);
+        }
+        return o;
+      }
+      if (typeof v === "number") return String(v) === String(c.customer_id) ? alias : v;
+      if (typeof v !== "string") return v;
+      const t = v.trim();
+      if (exact.has(t)) return alias;
+      let r = v;
+      for (const n of inner) r = r.split(n).join(alias);
+      if (c.customer_id && r.includes(String(c.customer_id))) r = r.replace(new RegExp(`(^|\\D)${String(c.customer_id)}(?!\\d)`, "g"), `$1${alias}`);
+      return r;
+    };
     const rep = reports.get(c.customer_id);
     const row = {
       alias,
@@ -434,18 +461,12 @@ export async function superAdsExport(ctx) {
         tuning: parse(c.tuning), productMargins: parse(c.product_margins), refundRate: c.refund_rate },
       last: { at: c.last_at, cost: c.last_cost, profit: c.last_profit, sales: c.last_sales, alerts: c.last_alerts,
         diag: parse(c.last_diag), tracking: parse(c.last_tracking), backtest: parse(c.last_backtest) },
-      history: hist,
-      actions: acts.map((a) => ({ ...a, before_json: parse(a.before_json), apply_json: parse(a.apply_json) })),
+      history: (hist.get(c.customer_id) || []).map(({ customer_id, ...r }) => r),
+      actions: (acts.get(c.customer_id) || []).slice(0, 2000).map(({ customer_id, ...a }) => ({ ...a, before_json: parse(a.before_json), apply_json: parse(a.apply_json) })),
       report: rep ? { updatedAt: rep.updated_at, data: parse(rep.json) } : null,
-      monthly: monthly.map((m) => ({ month: m.month, data: parse(m.json) })),
+      monthly: (months.get(c.customer_id) || []).map((m) => ({ month: m.month, data: parse(m.json) })),
     };
-    let text = JSON.stringify(row);
-    // 광고 계정 번호는 숫자라 금액 안에 섞여 있을 수 있음 — 따옴표로 감싼 값 그대로일 때만 바꾼다
-    text = text.split(JSON.stringify(String(c.customer_id))).join(JSON.stringify(alias));
-    const ids = [c.name, c.naver_name, c.login_id, c.email, c.phone, c.token]
-      .map((v) => String(v || "").trim()).filter((v) => v.length >= 2).sort((x, y) => y.length - x.length);
-    for (const v of ids) text = text.split(JSON.stringify(v).slice(1, -1)).join(alias);
-    out.push(JSON.parse(text));
+    out.push(scrub(row));
   }
   await audit(ctx, "광고분석자료내려받기", `고객 ${out.length}곳`);
   const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
