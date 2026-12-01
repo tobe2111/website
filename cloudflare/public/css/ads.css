@@ -267,3 +267,8 @@
 .ads-help>summary{cursor:pointer;font-weight:700}
 .ads-help p{margin:6px 0 0;line-height:1.6}
 .ads-list-ctl{gap:8px;flex-wrap:wrap}
+.ads-setup{display:grid;gap:6px;margin-top:8px}
+.ads-setup-row{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:var(--r-md,6px);background:var(--bg-alt,#f3f6f3)}
+.ads-setup-row.is-todo{background:#fff7e6}
+.ads-setup-row p{margin:2px 0 0}
+.ads-setup-ico{flex:0 0 auto;line-height:1.5}
