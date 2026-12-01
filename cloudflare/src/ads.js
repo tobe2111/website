@@ -23,6 +23,7 @@ export const SYNC_HASH_KEY = "ads_sync_token_hash";
 export const SYNC_AT_KEY = "ads_sync_token_at";
 export const AUTOPILOT_PAUSE_KEY = "ads_autopilot_paused";   // "1" 이면 모든 고객의 자동 운영을 멈춤 (비상 정지)
 export const SYNC_LAST_KEY = "ads_sync_last_at";
+export const SEND_LAST_KEY = "ads_send_last_at";      // 실제 발송(send) 실행이 마지막으로 다녀간 시각 — 시험 · 점검 실행은 안 남김
 export const RUN_REQ_KEY = "ads_run_request";          // 운영사가 콘솔에서 누른 '지금 실행' — GitHub 가 10분마다 가져가 시작
 export const RUN_REQ_MODES = { check: "연결 점검", test: "시험 실행 (메일은 내 메일로만)" };      // 자동 실행이 마지막으로 다녀간 시각 (콘솔에 보여 줄 신호)
 export const REPORT_MAX_BYTES = 1_900_000;             // D1 한 줄 상한(약 2MB) 아래로. 실제 리포트는 수백 KB
@@ -275,6 +276,7 @@ export async function handleApi({ env, db, url, request }) {
     if (body.error) return jres({ error: body.error }, body.status);
     const out = await syncClients(db, body.value && body.value.clients);
     await D.setSetting(db, SYNC_LAST_KEY, new Date().toISOString());
+    if (url.searchParams.get("mode") === "send") await D.setSetting(db, SEND_LAST_KEY, new Date().toISOString());
     return jres(out);
   }
   if (path === "/ads/api/credentials") {
@@ -303,12 +305,15 @@ export async function handleApi({ env, db, url, request }) {
       let req = null;
       try { req = JSON.parse((await D.getSetting(db, RUN_REQ_KEY)) || "null"); } catch {}
       const fresh = req && Date.now() - Date.parse(req.at) < DAY;          // 하루 넘은 요청은 버림
-      return jres({ request: fresh && !req.startedAt ? { mode: req.mode, learn: !!req.learn } : null });
+      return jres({ request: fresh && !req.startedAt ? { mode: req.mode, learn: !!req.learn, at: req.at } : null });
     }
     if (m === "POST") {
       let req = null;
       try { req = JSON.parse((await D.getSetting(db, RUN_REQ_KEY)) || "null"); } catch {}
-      if (req) await D.setSetting(db, RUN_REQ_KEY, JSON.stringify({ ...req, startedAt: new Date().toISOString() }));
+      const b = await readJson(request, 10_000);
+      const at = b && b.value && b.value.at;
+      // 시작한 그 요청에만 '시작함'을 찍음 (그 사이 운영사가 새로 누른 요청을 덮지 않게)
+      if (req && !req.startedAt && (!at || at === req.at)) await D.setSetting(db, RUN_REQ_KEY, JSON.stringify({ ...req, startedAt: new Date().toISOString() }));
       return jres({ ok: true });
     }
     return jres({ error: "지원하지 않는 요청입니다." }, 405);
@@ -1563,12 +1568,14 @@ export async function connectionCheck(env, db, opts = {}) {
 export async function superAdsBulkEnable(ctx) {
   const email = String(ctx.form.get("email") || "").trim().toLowerCase();
   if (!EMAIL_RE.test(email)) return back(`${HERE}#clients`, "받을 메일(내 메일)을 올바르게 넣어 주세요.", true);
-  const off = await D.all(ctx.db, "SELECT customer_id FROM ads_clients WHERE enabled=0");
-  await D.run(ctx.db, "UPDATE ads_clients SET email=? WHERE enabled=0 AND TRIM(email)=''", email);
-  await D.run(ctx.db, "UPDATE ads_clients SET enabled=1 WHERE enabled=0");
+  // 받을 메일이 빈 고객만 켬 (운영사 메일로) — 이미 고객 메일이 적힌 고객을 켜면 실제 고객에게 리포트가 나가므로 건드리지 않음
+  const off = await D.all(ctx.db, "SELECT customer_id FROM ads_clients WHERE enabled=0 AND TRIM(email)=''");
+  const kept = await D.first(ctx.db, "SELECT COUNT(*) AS n FROM ads_clients WHERE enabled=0 AND TRIM(email)!=''");
+  await D.run(ctx.db, "UPDATE ads_clients SET email=?, enabled=1 WHERE enabled=0 AND TRIM(email)=''", email);
   await D.run(ctx.db, "UPDATE ads_clients SET started_at=? WHERE enabled=1 AND started_at=''", kstToday());
-  await audit(ctx, "광고고객일괄발송켜기", `${off.length}곳`);
-  return back(`${HERE}#clients`, `${off.length}곳의 발송을 켰습니다. 받을 메일이 비어 있던 고객은 ${email} 로 받습니다 — 실제 고객에게 보내려면 고객마다 메일을 바꿔 주세요.`);
+  await audit(ctx, "광고고객일괄발송켜기", `${off.length}곳: ${off.map((r) => r.customer_id).join(",")}`.slice(0, 900));
+  const n = Number(kept && kept.n) || 0;
+  return back(`${HERE}#clients`, `${off.length}곳의 발송을 켰습니다 (받을 메일 ${email}).` + (n ? ` 고객 메일이 이미 적힌 ${n}곳은 실제 고객에게 나가므로 켜지 않았습니다 — 그 고객은 하나씩 확인 후 켜 주세요.` : ""));
 }
 
 export async function superAdsRunRequest(ctx) {
@@ -1665,10 +1672,11 @@ export async function superAdsBrief(ctx) {
   if (!c) return back(HERE, "없는 고객입니다.", true);
   const to = `${HERE}#c-${c.customer_id}`;
   const business = cap(String(form.get("business") || "").trim(), 60);
-  if (form.get("clear") === "1" || !business) {
+  if (form.get("clear") === "1") {
     await D.run(db, "UPDATE ads_clients SET setup_brief='' WHERE customer_id=?", c.customer_id);
-    return back(to, business ? "세팅안 요청을 지웠습니다." : "업종을 적어 주세요 (예: 만화카페, 경매 변호사, 골프 레슨).", !business && form.get("clear") !== "1");
+    return back(to, "세팅안 요청을 지웠습니다.");
   }
+  if (!business) return back(to, "업종을 적어 주세요 (예: 만화카페, 경매 변호사, 골프 레슨).", true);
   const region = cap(String(form.get("region") || "").trim(), 60);
   const url = cap(String(form.get("url") || "").trim(), 300);
   const budget = Math.max(0, Math.min(10_000_000, Math.round(Number(form.get("budget")) || 0)));

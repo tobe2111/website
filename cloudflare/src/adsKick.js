@@ -9,7 +9,7 @@
 // 겹쳐 돌아도 괜찮다 — 매일 실행은 고객별 '오늘 보냄' 기록으로 두 번 보내지 않고, 이상 감지도 같은 알림을 하루 한 번만 보낸다.
 import * as D from "./db.js";
 import { withStoredKeys } from "./keys.js";
-import { RUN_REQ_KEY, SYNC_LAST_KEY } from "./ads.js";
+import { RUN_REQ_KEY, SEND_LAST_KEY } from "./ads.js";
 
 export const ADS_REPO = "tobe2111/revate";
 export const KICK_KEY = "ads_kick_state";
@@ -24,12 +24,17 @@ const kst = (ms) => new Date(ms + KST);
 const ymd = (d) => d.toISOString().slice(0, 10);
 
 export async function dispatch(token, workflow, inputs, fetchImpl = fetch) {
-  const r = await fetchImpl(`https://api.github.com/repos/${ADS_REPO}/actions/workflows/${workflow}/dispatches`, {
+  let r;
+  try {
+    r = await fetchImpl(`https://api.github.com/repos/${ADS_REPO}/actions/workflows/${workflow}/dispatches`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28",
       "user-agent": "urteam-ads-kick", "content-type": "application/json" },
     body: JSON.stringify({ ref: "main", inputs }),
-  });
+    });
+  } catch {
+    return { ok: false, status: 0 };          // 연결 실패 — 던지지 않음 (상태를 저장하지 못해 5분마다 다시 보내는 일이 없게)
+  }
   return { ok: r.status === 204 || r.ok, status: r.status };
 }
 
@@ -46,24 +51,36 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
   // 1) 콘솔 '지금 실행'
   let req = null;
   try { req = JSON.parse((await D.getSetting(db, RUN_REQ_KEY)) || "null"); } catch {}
-  if (req && !req.startedAt && now - Date.parse(req.at) < 86400e3 && ["check", "test"].includes(req.mode)) {
-    const r = await dispatch(token, "naver-ads-report.yml", { mode: req.mode, learn: req.mode === "test" && req.learn ? "true" : "false" }, fetchImpl);
-    if (r.ok) {
-      await D.setSetting(db, RUN_REQ_KEY, JSON.stringify({ ...req, startedAt: new Date(now).toISOString(), via: "site" }));
-      done.push(`run:${req.mode}`);
-    } else st.lastError = { at: new Date(now).toISOString(), what: "run", status: r.status };
+  if (req && !req.startedAt && now - Date.parse(req.at) < 86400e3 && ["check", "test"].includes(req.mode) && (req.fails || 0) < 3) {
+    // 먼저 '시작함'으로 찜해 두고(같은 요청을 두 곳에서 동시에 시작하지 않게) 실패하면 되돌림
+    const raw = JSON.stringify(req);
+    const claimed = JSON.stringify({ ...req, startedAt: new Date(now).toISOString(), via: "site" });
+    const won = await db.prepare("UPDATE settings SET value=? WHERE key=? AND value=?").bind(claimed, RUN_REQ_KEY, raw).run()
+      .then((x) => (x && x.meta ? x.meta.changes : 1) > 0).catch(() => true);
+    if (won) {
+      const r = await dispatch(token, "naver-ads-report.yml", { mode: req.mode, learn: req.mode === "test" && req.learn ? "true" : "false" }, fetchImpl);
+      if (r.ok) done.push(`run:${req.mode}`);
+      else {
+        await D.setSetting(db, RUN_REQ_KEY, JSON.stringify({ ...req, fails: (req.fails || 0) + 1 }));   // 세 번까지만 다시 시도
+        st.lastError = { at: new Date(now).toISOString(), what: "run", status: r.status };
+      }
+    }
   }
 
   const k = kst(now), today = ymd(k), mins = k.getUTCHours() * 60 + k.getUTCMinutes();
   // 2) 매일 아침 리포트
   if (mins >= DAILY_FROM && mins < DAILY_UNTIL) {
-    const last = await D.getSetting(db, SYNC_LAST_KEY);
-    const ranToday = last && ymd(kst(Date.parse(last))) === today && kst(Date.parse(last)).getUTCHours() >= 7;
-    const d = st.daily && st.daily.day === today ? st.daily : { day: today, tries: 0, at: 0 };
-    if (!ranToday && d.tries < DAILY_TRIES && now - (d.at || 0) >= 60 * 60e3) {
-      const r = await dispatch(token, "naver-ads-report.yml", { mode: "send" }, fetchImpl);
-      d.tries += 1; d.at = now; d.status = r.status;
+    // '오늘 실제 발송 실행이 다녀갔나'는 발송(send) 실행만 남기는 기록으로 봄 — 시험 · 점검 실행이 다녀간 것과 헷갈리지 않게
+    const last = await D.getSetting(db, SEND_LAST_KEY);
+    const ranToday = last && ymd(kst(Date.parse(last))) === today;
+    const d = st.daily && st.daily.day === today ? st.daily : { day: today, tries: 0, at: 0, ok: false };
+    // 한 번 GitHub 가 받아 줬으면(204) 다시 보내지 않음 — 줄이 밀린 것일 뿐일 수 있어 겹쳐 돌게 됨. 받아 주지 않았을 때만 1시간 뒤 한 번 더
+    if (!ranToday && !d.ok && d.tries < DAILY_TRIES && now - (d.at || 0) >= 60 * 60e3) {
+      d.tries += 1; d.at = now;
       st.daily = d;
+      await save();                                  // 보내기 전에 '보냈음'을 먼저 남김
+      const r = await dispatch(token, "naver-ads-report.yml", { mode: "send" }, fetchImpl);
+      d.status = r.status; d.ok = r.ok;
       if (r.ok) done.push("daily"); else st.lastError = { at: new Date(now).toISOString(), what: "daily", status: r.status };
     }
   }
@@ -71,10 +88,11 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
   const h = k.getUTCHours();
   if (h >= WATCH_HOURS[0] && h <= WATCH_HOURS[1] && k.getUTCMinutes() >= WATCH_MINUTE) {
     const slot = `${today}T${String(h).padStart(2, "0")}`;
-    if (st.watch !== slot) {
+    const tries = st.watchSlot === slot ? (st.watchTries || 0) : 0;
+    if (st.watch !== slot && tries < 2) {          // 실패하면 그 시간 안에 한 번 더
+      st.watchSlot = slot; st.watchTries = tries + 1;
       const r = await dispatch(token, "naver-ads-watch.yml", {}, fetchImpl);
-      st.watch = slot;
-      if (r.ok) done.push("watch"); else st.lastError = { at: new Date(now).toISOString(), what: "watch", status: r.status };
+      if (r.ok) { st.watch = slot; done.push("watch"); } else st.lastError = { at: new Date(now).toISOString(), what: "watch", status: r.status };
     }
   }
   if (done.length) st.lastOk = { at: new Date(now).toISOString(), what: done.join(",") };
