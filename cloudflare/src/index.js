@@ -151,6 +151,7 @@ export const GLOBAL = [
   ["POST", "/super/ads/client/:id/experiment/reset", ads.superAdsExperimentReset, "SUPERADMIN"],
   ["GET", "/super/ads", adsPages.superAds, "SUPERADMIN"],
   ["POST", "/super/ads/sync-token", adsPages.superAdsIssueToken, "SUPERADMIN"],
+  ["POST", "/super/ads/client-add", ads.superAdsAdd, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id", ads.superAdsSave, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/rotate", ads.superAdsRotate, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/coupang", ads.superAdsCoupang, "SUPERADMIN"],

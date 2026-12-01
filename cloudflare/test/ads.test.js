@@ -1138,3 +1138,40 @@ test("고객별 '오늘 보냄' 기록: 연동 키로만 남기고, 고객 설�
   const got = await (await api("POST", "/ads/api/clients/sync", { clients: [{ id: "8899", name: "보냄기록" }] })).json();
   assert.equal(got.clients["8899"].sentOn, "2026-11-30");
 });
+
+// ── 고객 직접 추가 (네이버 '관리 중인 광고주' 목록에 안 뜨는 계정)
+test("운영사가 고객을 직접 추가: 번호만 · 키 확인 후 저장 · 틀린 키는 추가하지 않음 · 운영사만", async () => {
+  const page = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(page, /action="\/super\/ads\/client-add"/);
+
+  const bad = await postForm("/super/ads/client-add", superJar, { customer_id: "abc" });
+  assert.match(decodeURIComponent(bad.headers.get("location") || ""), /숫자로/);
+
+  const r = await postForm("/super/ads/client-add", superJar, { customer_id: "778-899", name: "원목몰" });
+  assert.equal(r.status, 303);
+  let c = await A.getClient(env.DB, "778899");
+  assert.equal(c.name, "원목몰");
+  assert.equal(c.enabled, 0);                              // 새 고객은 발송 꺼짐
+  assert.ok(c.token);                                      // 고객 링크가 생김
+  assert.equal(c.naver_creds || "", "");
+
+  const orig = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ code: 1018, title: "인증 실패" }), text: async () => "" });
+    const no = await postForm("/super/ads/client-add", superJar, { customer_id: "990011", naver_api_key: "k".repeat(20), naver_secret: "s".repeat(20) });
+    assert.match(decodeURIComponent(no.headers.get("location") || ""), /아직 추가하지 않았습니다/);
+    assert.equal(await A.getClient(env.DB, "990011"), null);
+
+    const seen = [];
+    globalThis.fetch = async (u, init) => { seen.push({ u: String(u), h: init && init.headers }); return { ok: true, status: 200, json: async () => [], text: async () => "[]" }; };
+    const ok = await postForm("/super/ads/client-add", superJar, { customer_id: "990011", name: "가구몰", naver_api_key: "k".repeat(20), naver_secret: "s".repeat(20) });
+    assert.equal(ok.status, 303);
+    assert.ok(seen.some((x) => x.u.includes("/ncc/campaigns")));
+    c = await A.getClient(env.DB, "990011");
+    assert.ok(c.naver_creds && !c.naver_creds.includes("k".repeat(20)));   // 잠가서 저장
+  } finally { globalThis.fetch = orig; }
+
+  const denied = await f("/super/ads/client-add", { method: "POST", headers: { cookie: adminJar, origin: BASE, "content-type": "application/x-www-form-urlencoded" }, body: "customer_id=123456" });
+  assert.notEqual(denied.status, 303);
+  assert.equal(await A.getClient(env.DB, "123456"), null);
+});

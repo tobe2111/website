@@ -371,6 +371,35 @@ const HERE = "/super/ads";
 const audit = (ctx, action, detail) =>
   D.logAudit(ctx.db, { associationId: null, userId: ctx.user.id, actorName: ctx.user.name, action, detail }).catch(() => {});
 
+// 고객 직접 추가 — 네이버 '관리 중인 광고주' 목록에 안 뜨는 계정(요즘 흔한 '광고 계정마다 키' 구조)을 손으로 넣는다.
+// 키를 같이 넣으면 저장 전에 그 키로 이 계정을 실제로 읽어 봄 (틀린 키를 넣어 두고 다음 날 아침에 알게 되지 않게).
+// 키 없이 번호만 넣으면 고객 링크(⚙ 설정)로 고객이 직접 키를 넣게 할 수 있다.
+export async function superAdsAdd(ctx) {
+  const { db, form } = ctx;
+  const id = String(form.get("customer_id") || "").replace(/[\s-]/g, "");
+  if (!/^\d{3,20}$/.test(id)) return back(`${HERE}#add`, "광고 계정 번호(CUSTOMER_ID)는 숫자로 넣어 주세요. 네이버 광고 화면 오른쪽 위 계정 이름 옆 번호입니다.", true);
+  const name = cap(String(form.get("name") || "").trim(), 100);
+  const nk = String(form.get("naver_api_key") || "").trim(), ns = String(form.get("naver_secret") || "").trim();
+  let sealed = "";
+  if (nk || ns) {
+    if (!/^[\w+/=-]{8,300}$/.test(nk) || !/^[\w+/=-]{8,300}$/.test(ns))
+      return back(`${HERE}#add`, "네이버 키는 액세스라이선스와 비밀키 두 칸을 모두, 공백 없이 넣어 주세요. (아직 추가하지 않았습니다)", true);
+    const t = await naverCall(ctx.env, id, "GET", "/ncc/campaigns", { creds: { apiKey: nk, secret: ns } });
+    if (!t.ok) return back(`${HERE}#add`, `네이버가 이 키를 받지 않았습니다 (${t.error || t.status}). 광고 계정 번호와 그 계정의 '도구 → API 사용 관리' 값이 짝이 맞는지 확인해 주세요. (아직 추가하지 않았습니다)`, true);
+    sealed = await sealCreds(ctx.env, { apiKey: nk, secret: ns }, id);
+  }
+  const existed = await getClient(db, id);
+  if (!existed) await syncClients(db, [{ id, name: name || id }]);
+  if (name) await D.run(db, "UPDATE ads_clients SET name=? WHERE customer_id=?", name, id);
+  if (sealed) await D.run(db, "UPDATE ads_clients SET naver_creds=? WHERE customer_id=?", sealed, id);
+  await audit(ctx, existed ? "광고고객수정" : "광고고객추가", `고객번호 ${id}${sealed ? " · 키 저장" : ""}`);
+  const msg = existed
+    ? `이미 있는 고객입니다.${sealed ? " 새 키로 바꿨습니다." : ""}${name ? " 이름을 바꿨습니다." : ""}`
+    : `추가했습니다.${sealed ? " 키도 확인하고 잠가 두었습니다." : " 키는 아래 고객 설정이나 고객 링크(⚙ 설정)에서 넣으면 됩니다."}`
+      + " 받을 메일 · 마진율을 넣고 '발송'을 켜면 다음 날 아침부터 리포트가 나갑니다.";
+  return back(`${HERE}#c-${id}`, msg, false);
+}
+
 export async function superAdsSave(ctx) {
   const { db, form, params } = ctx;
   const c = await getClient(db, params.id);
