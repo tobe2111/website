@@ -457,3 +457,22 @@ test("운영 콘솔: 실행 계획표 합계를 '할 일 효과'로 보이고, �
   assert.match(page, /data-plan="45000"/);
   assert.match(page, /할 일 2개/);
 });
+
+test("전수 점검: 방문 신호도 고객당 하루 상한 · 주소 지문은 날짜 · 비밀값이 섞여 날마다 다름", async () => {
+  let k = (await A.getClient(env.DB, "555")).track_key;
+  if (!T.TRACK_KEY_RE.test(k || "")) { k = T.newTrackKey(); await D.run(env.DB, "UPDATE ads_clients SET track_key=? WHERE customer_id='555'", k); }
+  const before = await D.first(env.DB, "SELECT COUNT(*) AS n FROM ads_track WHERE customer_id='555' AND type='visit'");
+  await D.run(env.DB, "INSERT INTO ads_limits (k, day, n) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET day=excluded.day, n=excluded.n",
+    "ctv:555", new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), T.CLIENT_VISITS_PER_DAY);
+  const r = await T.collect(env.DB, { k, v: "capvisitor1", t: "visit", a: { s: "ad", kid: "nkw-1" } }, "9.9.9.9", Date.now(), { env });
+  assert.equal(r.why, "quota");
+  const after = await D.first(env.DB, "SELECT COUNT(*) AS n FROM ads_track WHERE customer_id='555' AND type='visit'");
+  assert.equal(after.n, before.n);
+  await D.run(env.DB, "DELETE FROM ads_limits WHERE k='ctv:555'");
+  const day1 = Date.parse("2026-12-01T03:00:00Z"), day2 = Date.parse("2026-12-02T03:00:00Z");
+  await T.collect(env.DB, { k, v: "hashvisitor1", t: "visit", a: { s: "ad", kid: "nkw-1" } }, "8.8.4.4", day1, { env });
+  await T.collect(env.DB, { k, v: "hashvisitor2", t: "visit", a: { s: "ad", kid: "nkw-1" } }, "8.8.4.4", day2, { env });
+  const rows = await D.all(env.DB, "SELECT iph FROM ads_track WHERE vid IN ('hashvisitor1','hashvisitor2') ORDER BY day");
+  assert.equal(rows.length, 2);
+  assert.notEqual(rows[0].iph, rows[1].iph);
+});
