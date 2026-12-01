@@ -377,6 +377,8 @@ export async function superAdsSave(ctx) {
   if (!c) return back(HERE, "없는 고객입니다.", true);
   const s = normalizeSettings(form, c);
   await updateClientSettings(db, c.customer_id, s);
+  // 실험을 껐다 다시 켜면 예전 대조군 명단은 버리고 새로 시작 (새 대조군이 예전 명단 탓에 보호받지 못하던 것)
+  if (!c.experiment && s.experiment) await D.run(db, "DELETE FROM ads_experiments WHERE customer_id=?", c.customer_id);
   await audit(ctx, "광고리포트설정", `고객번호 ${c.customer_id}`);
   // 광고 계정 전용 네이버 키 — 두 칸을 다 채웠을 때만 바꾸고, 화면에는 다시 보여 주지 않는다
   const nk = String(form.get("naver_api_key") || "").trim(), ns = String(form.get("naver_secret") || "").trim();
@@ -823,6 +825,7 @@ const perDayOf = (item, report) => {
   return item && days > 0 ? (Number(item.cost) || 0) / days : 0;
 };
 const NEW_KEYWORD_MIN_DAILY = 1000;
+const BIDS_CALLS_PER_DAY = 6;
 // 새 키워드 하루 광고비 어림: AI 제안은 엔진이 검색수로 어림한 estDaily, 검색어 후보는 그 검색어가 쓴 광고비 ÷ 그 기간(costDays, 보통 3일)
 export function newKeywordDaily(report, itemId) {
   const pk = (Array.isArray(report && report.positiveKeywords) ? report.positiveKeywords : []).find((x) => x && `pos:${x.adgroupId || ""}|${x.term}` === String(itemId));
@@ -836,7 +839,12 @@ export async function spendGuard(db, client, report) {
   const pct = (Number(client.spend_guard) || SPEND_GUARD_DEFAULT) / 100;
   const cap = Number(client.max_daily_cost) || 0;
   const vat = !!(report && report.settings && report.settings.vat);
-  const capBase = vat ? base : base * 1.1;          // 하루 상한은 '부가세 포함' — 부가세 빼고 계산하는 계정이면 맞춰 비교
+  // 고객이 '구매만'을 골랐는데 오늘 리포트는 전환 상세 보고서를 못 받아 '모든 전환'(회원가입 · 장바구니 포함)으로 계산됨 →
+  // 매출이 부풀어 보여 증액 판정이 나기 쉬움. 그런 날은 광고비를 늘리는 조치를 하지 않는다 (줄이는 쪽은 그대로).
+  const cb = (report && report.convBasis) || {};
+  const convFallback = cb.fallback === "failed" || (!!client.conv_basis && client.conv_basis !== "all" && cb.basis === "all" && cb.fallback !== "nodata");
+  const capScale = vat ? 1 : 1.1;                    // 하루 상한은 '부가세 포함' — 부가세 빼고 계산하는 계정이면 모두 맞춰 비교
+  const capBase = base * capScale;
   let up = 0, down = 0;
   for (const r of await D.all(db, `SELECT op, before_json, apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at='' AND done_at > ?`,
     client.customer_id, new Date(Date.now() - 7 * DAY).toISOString())) {
@@ -845,7 +853,7 @@ export async function spendGuard(db, client, report) {
     try { ap = JSON.parse(r.apply_json || "{}") || {}; } catch {}
     let d = estimateSpendDelta(r.op, b.perDay && b.perDay.cost, ap.beforeValue, ap.afterValue);
     if (r.op === "budget_up" && vat) d *= 1.1;
-    if (r.op === "add_keyword") d = Math.max(NEW_KEYWORD_MIN_DAILY, Number(b.perDay && b.perDay.cost) || 0, Number(b.estDaily) || 0);
+    if (r.op === "add_keyword") d = Math.max(NEW_KEYWORD_MIN_DAILY, Number(ap.estDaily) || 0);
     if (d > 0) up += d; else down += d;
   }
   const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
@@ -858,7 +866,9 @@ export async function spendGuard(db, client, report) {
       if (op === "add_keyword") d = newKeywordDaily(report, itemId);   // 새 키워드도 광고비가 늘어남
       if (d > 0 && base <= 0)
         return { ok: false, d, reason: "계정 하루 광고비를 몰라 늘리는 조치는 하지 않음 — 고객 확인 필요" };
-      if (d > 0 && cap && capBase + up + down + d > cap)
+      if (d > 0 && convFallback)
+        return { ok: false, d, reason: "오늘은 구매 전환 자료를 못 받아 모든 전환으로 계산됨 — 광고비를 늘리는 조치는 쉼" };
+      if (d > 0 && cap && capBase + (up + down + d) * capScale > cap)
         return { ok: false, d, reason: `하루 광고비 상한(${won(cap)})을 넘게 됨 — 고객 확인 필요` };
       if (base > 0 && d > 0 && up + d > base * pct)
         return { ok: false, d, reason: `이번 주 광고비 증가 한도(+${Math.round(pct * 100)}%, 하루 약 ${won(base * pct)})에 도달 — 고객 확인 필요` };
@@ -976,6 +986,10 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     return { ok: true, skipped: "리포트가 오래돼 오늘은 바꾸지 않음", done: [] };
   if ((Array.isArray(report.alerts) ? report.alerts : []).some((a) => a && a.level === "높음"))
     return { ok: true, skipped: "이상 신호가 있어 오늘은 바꾸지 않음", done: [] };
+  // 같은 날 같은 일을 두 번 하지 않음 (예비 실행 · 다시 보내기가 자동 운영을 또 부르면 새 키워드 · 문구 · 되돌리기가 겹쳐 쌓임).
+  // 입찰가는 하루 여러 번(15개씩 이어서) 부르므로 BIDS_CALLS_PER_DAY 까지.
+  if (!opts.noDailyLimit && !(await takeQuota(db, `autoday:${task}:${client.customer_id}`, task === "bids" ? BIDS_CALLS_PER_DAY : 1, today)))
+    return { ok: true, skipped: "오늘 이미 했음", done: [] };
   const guard = await spendGuard(db, client, report);
   const o = { ...opts, by: "auto", guard };
   const done = [], skipped = [];
@@ -1000,6 +1014,10 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
       if (n >= AUTO_LIMIT.undo) break;
       if (chain.some((a) => a.by_who !== "auto")) continue;
       if (isControl(report, { id: chain[0].item_id })) continue;          // 실험 대조군이 된 항목은 되돌리기로도 바꾸지 않음
+      let ap0 = {};
+      try { ap0 = JSON.parse(chain[0].apply_json || "{}") || {}; } catch {}
+      const iid = String(chain[0].item_id || "");
+      if (controlUnder(report, { adgroupId: iid.startsWith("grp-") ? iid : (ap0.adgroupId || ""), campaignId: iid.startsWith("cmp-") ? iid : "" })) continue;
       const [first] = actionsWithEffect([chain[0]], report, null);
       if (!first || !first.effect || first.effect.measuring || !first.effect.worse) continue;
       n++;
@@ -1160,7 +1178,8 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     if (!r.ok) return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual: [pk.term] };
     const created = Array.isArray(r.data) && r.data[0] ? r.data[0] : {};
     await logApplied(db, client, { by: opts && opts.by, itemId, name: pk.term, level: "keyword", campaign: pk.campaign, op, stats: { cost: pk.cost, clk: pk.clk, sales: 0, profit: 0 }, report,
-      apply: { level: "keyword", field: "userLock", objId: String(created.nccKeywordId || ""), adgroupId: pk.adgroupId, created: true, beforeValue: "", afterValue: pk.term, status: r.status } });
+      apply: { level: "keyword", field: "userLock", objId: String(created.nccKeywordId || ""), adgroupId: pk.adgroupId, created: true, beforeValue: "", afterValue: pk.term, status: r.status,
+        estDaily: Math.round(newKeywordDaily(report, itemId)) } });   // 광고비 한도의 '이번 주에 이미 늘린 몫'을 다음 실행도 같은 값으로 셈
     return { ok: true };
   }
   if (op === "add_ad") {
@@ -1417,7 +1436,8 @@ export async function superAdsTuningReset(ctx) {
 // 자동 실행이 '조치 → 결과' 를 배워 기준값을 조정하도록 내보내는 목록
 const OP_FROM_LABEL = { "입찰가 낮춤": "bid_down", "입찰가 올림": "bid_up", "광고 끔": "off" };
 export async function actionsFeed(db, since) {
-  const rows = await D.all(db, "SELECT * FROM ads_actions WHERE done_at >= ? AND undone_at = '' ORDER BY done_at LIMIT 5000", since || "0000");
+  // 최근 것부터 5,000개 (오래된 것부터 자르면 정작 이번 주 조치가 빠짐)
+  const rows = (await D.all(db, "SELECT * FROM ads_actions WHERE done_at >= ? AND undone_at = '' ORDER BY done_at DESC LIMIT 5000", since || "0000")).reverse();
   const cache = new Map();
   const reportsOf = async (cid) => {
     if (!cache.has(cid)) cache.set(cid, await Promise.all([getReport(db, cid), getCoupang(db, cid)]));
