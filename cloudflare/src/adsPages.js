@@ -712,56 +712,72 @@ export async function superAds(ctx, { issued = "" } = {}) {
     try { diag = c.last_diag ? JSON.parse(c.last_diag) : []; } catch {}
     const rk = risk.get(c.customer_id);
     return `<article class="ads-client${c.enabled ? " is-on" : ""}" id="c-${esc(c.customer_id)}" data-search="${esc(search)}" data-manager="${esc(c.manager || "")}">
-      ${rk.length ? `<div class="ads-risks">${riskBadges(c)}${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
-      ${exps.get(c.customer_id) ? `<div class="ads-small ads-tuning">${esc(A.experimentLine(exps.get(c.customer_id)))}
-        <form method="post" action="/super/ads/client/${esc(c.customer_id)}/experiment/reset" class="inline-form" data-confirm="실험을 처음부터 다시 시작할까요? 지금까지의 비교는 사라집니다."><button class="btn btn-ghost btn-xs">실험 다시 시작</button></form></div>` : ""}
+      <div class="ads-client-head">
+        <div><b class="ads-client-name">${esc(c.name)}</b>
+          <span class="badge ${c.enabled ? "badge-ok" : "badge-muted"}">${c.enabled ? "발송 켜짐" : "발송 꺼짐"}</span>${c.autopilot ? ' <span class="badge badge-ok">자동 운영</span>' : ""}
+          <div class="ads-muted ads-small">네이버 ${esc(c.naver_name)}${c.login_id ? ` · ${esc(c.login_id)}` : ""} · 고객번호 ${esc(c.customer_id)}</div></div>
+        <div class="ads-client-last">${last}</div>
+      </div>
       ${(() => { const r = A.readinessOf(c, naverAdsReady(ctx.env)); return `<div class="ads-small">준비 ${r.done}/${r.total} ${r.steps.map((s) =>
         `<span class="badge ${s.ok ? "badge-ok" : "badge-muted"}" title="${esc(s.ok ? "완료" : s.how)}">${s.ok ? "✓" : "○"} ${esc(s.label)}</span>`).join(" ")}</div>`; })()}
+      ${rk.length ? `<div class="ads-risks">${riskBadges(c)}${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
+      <div class="ads-client-quick">
+        <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs" title="운영사로 로그인한 채 열면 추천마다 '적용' 단추가 보입니다">대시보드 열기 · 적용 ↗</a>
+        <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(link)}">고객 링크 복사</button>
+        ${actCounts.get(c.customer_id) ? `<span class="ads-small">조치 기록 <b>${actCounts.get(c.customer_id)}건</b> (효과는 대시보드에서)</span>` : ""}
+      </div>
+      <details class="ads-client-more" data-client-more>
+        <summary>설정 열기 <span class="ads-muted ads-small">메일 · 마진 · 발송 · 자동 운영 · 쿠팡</span></summary>
+      ${exps.get(c.customer_id) ? `<div class="ads-small ads-tuning">${esc(A.experimentLine(exps.get(c.customer_id)))}
+        <form method="post" action="/super/ads/client/${esc(c.customer_id)}/experiment/reset" class="inline-form" data-confirm="실험을 처음부터 다시 시작할까요? 지금까지의 비교는 사라집니다."><button class="btn btn-ghost btn-xs">실험 다시 시작</button></form></div>` : ""}
       ${backtestBlock(c)}
       ${tuningLine(c)}
       ${trackingBlock(c)}
       ${diag.length ? `<details class="ads-diag"><summary>자동 실행 점검 메모 ${diag.length}건 (운영사만 봅니다)</summary><ul>${diag.map((d) => `<li>${esc(d)}</li>`).join("")}</ul></details>` : ""}
-      <div class="ads-client-head">
-        <div><b class="ads-client-name">${esc(c.name)}</b>
-          <span class="badge ${c.enabled ? "badge-ok" : "badge-muted"}">${c.enabled ? "발송 켜짐" : "발송 꺼짐"}</span>
-          <div class="ads-muted ads-small">네이버 ${esc(c.naver_name)}${c.login_id ? ` · ${esc(c.login_id)}` : ""} · 고객번호 ${esc(c.customer_id)}</div></div>
-        <div class="ads-client-last">${last}</div>
-      </div>
       <form method="post" action="/super/ads/client/${esc(c.customer_id)}" class="ads-client-form">
+        <div class="ads-client-grid">
         <label>표시 이름<input type="text" name="name" value="${esc(c.name)}" maxlength="100" /></label>
         <label class="ads-wide">받을 메일 <small>(쉼표로 여러 개)</small><input type="text" name="email" value="${esc(c.email)}" maxlength="300" placeholder="ceo@example.com" autocomplete="off" /></label>
         <label>마진율 %<input type="number" name="margin" value="${esc(c.margin)}" min="1" max="100" step="0.5" inputmode="decimal" /></label>
+        <label>발송 주기<select name="frequency">${Object.entries(A.FREQUENCIES).map(([k, v]) => `<option value="${k}"${(c.frequency || "daily") === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+          <label>목표<select name="goal"><option value="profit"${c.goal === "growth" ? "" : " selected"}>이익 최대</option><option value="growth"${c.goal === "growth" ? " selected" : ""}>매출 성장 (손익분기까지 키움)</option></select></label>
+        <label>인정할 전환<select name="conv_basis">${Object.entries(A.CONV_BASES).map(([k, v]) => `<option value="${k}"${(c.conv_basis || "purchase") === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+        <label class="ads-check ads-wide-all"><input type="checkbox" name="margin_confirmed" value="1"${c.margin_confirmed ? " checked" : ""} /> 마진율을 고객에게 확인함 <small>(확인 전엔 자동 운영이 쉼 · 고객이 링크에서 넣으면 자동 체크)</small></label>
+        </div>
+        <div class="ads-client-toggles">
+          <label class="ads-check"><input type="checkbox" name="enabled" value="1"${c.enabled ? " checked" : ""} /> <b>리포트 · 메일 발송</b></label>
+          <label class="ads-check" title="매일 아침 자동으로: 역효과 난 조치 되돌리기 · 입찰가 최적화(키워드마다 주 1회) · 월요일 손해만 나는 키워드 · 쇼핑 상품 끄기 · 확실히 진 문구 끄기 · 제외 키워드 등록. 이상 신호가 있는 날은 쉼. 안전장치는 손으로 적용할 때와 같음"><input type="checkbox" name="autopilot" value="1"${c.autopilot ? " checked" : ""} /> <b>자동 운영 (마케터 모드)</b></label>
+          <label class="ads-check" title="자동 운영에 더해: 월요일 AI 새 문구 추가 · 매일 새 키워드 시험 등록(3주 뒤 안 되면 끔) · 월요일 돈 버는 캠페인 예산 올림. 네이버에 새로 만들거나 돈을 더 쓰는 일이라 따로 켭니다"><input type="checkbox" name="autopilot_plus" value="1"${c.autopilot_plus ? " checked" : ""} /> 확장 운영 (새 문구 · 새 키워드 · 예산)</label>
+          <button class="btn btn-primary btn-xs">저장</button>
+        </div>
+        <details class="ads-client-adv"><summary>세부 설정 <span class="ads-muted ads-small">자연구매 · 최소 클릭 · 광고비 한도 · 연락처 · 다른 매체 · 네이버 키</span></summary>
+          <div class="ads-client-grid">
         <label>자연구매 %<input type="number" name="organic" value="${esc(c.organic)}" min="0" max="90" step="1" inputmode="decimal" /></label>
         <label>최소 클릭<input type="number" name="min_clicks" value="${esc(c.min_clicks)}" min="1" max="100000" step="1" inputmode="numeric" /></label>
-        <label>휴대폰 <small>(알림톡)</small><input type="tel" name="phone" value="${esc(c.phone || "")}" maxlength="20" placeholder="010-0000-0000" autocomplete="off" /></label>
-        <label>인정할 전환<select name="conv_basis">${Object.entries(A.CONV_BASES).map(([k, v]) => `<option value="${k}"${(c.conv_basis || "purchase") === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
         <label>반품·취소율 % <small>(비우면 스마트스토어 연결 시 자동)</small><input type="number" name="refund_rate" value="${esc(c.refund_rate || "")}" min="0" max="80" step="0.5" inputmode="decimal" /></label>
         <label>서비스 시작일 <small>(성과 비교 기준)</small><input type="date" name="started_at" value="${esc(c.started_at || "")}" /></label>
         <label>최고 입찰가 <small>(적용 한도 · 0=없음)</small><input type="number" name="max_bid" value="${esc(c.max_bid || 0)}" min="0" max="100000" step="10" inputmode="numeric" /></label>
-        <label class="ads-check"><input type="checkbox" name="margin_confirmed" value="1"${c.margin_confirmed ? " checked" : ""} /> 마진율을 고객에게 확인함 <small>(확인 전엔 자동 운영이 쉼 · 고객이 링크에서 넣으면 자동 체크)</small></label>
         <label>자동 운영 주간 광고비 변동 한도 <small>(±%, 고객 동의 범위)</small><input type="number" name="spend_guard" value="${esc(c.spend_guard || 15)}" min="5" max="50" step="1" inputmode="numeric" /></label>
         <label>하루 광고비 상한 <small>(원, 부가세 포함 · 0=없음, 이 위로는 자동으로 안 늘림)</small><input type="number" name="max_daily_cost" value="${esc(c.max_daily_cost || 0)}" min="0" step="1000" inputmode="numeric" /></label>
+        <label>휴대폰 <small>(알림톡)</small><input type="tel" name="phone" value="${esc(c.phone || "")}" maxlength="20" placeholder="010-0000-0000" autocomplete="off" /></label>
         <label>담당자<input type="text" name="manager" value="${esc(c.manager || "")}" maxlength="40" placeholder="예: 김대리" /></label>
         <label>메타 광고 계정 ID<input type="text" name="meta_account_id" value="${esc(c.meta_account_id || "")}" maxlength="30" placeholder="act_1234567890" autocomplete="off" /></label>
         <label>구글 광고 고객 ID<input type="text" name="google_customer_id" value="${esc(c.google_customer_id || "")}" maxlength="14" placeholder="123-456-7890" autocomplete="off" /></label>
         <label class="ads-wide ads-memo">메모 <small>(운영사만 봅니다)</small><input type="text" name="memo" value="${esc(c.memo)}" maxlength="500" /></label>
-        <label>발송 주기<select name="frequency">${Object.entries(A.FREQUENCIES).map(([k, v]) => `<option value="${k}"${(c.frequency || "daily") === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
-        <div class="ads-client-toggles">
+          </div>
+          <div class="ads-client-toggles">
           <label class="ads-check"><input type="checkbox" name="vat" value="1"${c.vat ? " checked" : ""} /> 광고비에 부가세 10% 더하기</label>
-          <label class="ads-check"><input type="checkbox" name="enabled" value="1"${c.enabled ? " checked" : ""} /> <b>리포트 · 메일 발송</b></label>
           <label class="ads-check"><input type="checkbox" name="alimtalk" value="1"${c.alimtalk ? " checked" : ""} /> 알림톡도 보내기</label>
           <label class="ads-check" title="추천을 따르는 쪽(실험군)과 그대로 두는 쪽(대조군)을 나눠 효과를 잽니다"><input type="checkbox" name="experiment" value="1"${c.experiment ? " checked" : ""} /> 효과 검증 실험 켜기</label>
-          <label class="ads-check" title="매일 아침 자동으로: 역효과 난 조치 되돌리기 · 입찰가 최적화(키워드마다 주 1회) · 월요일 손해만 나는 키워드 · 쇼핑 상품 끄기 · 확실히 진 문구 끄기 · 제외 키워드 등록. 이상 신호가 있는 날은 쉼. 안전장치는 손으로 적용할 때와 같음"><input type="checkbox" name="autopilot" value="1"${c.autopilot ? " checked" : ""} /> <b>자동 운영 (마케터 모드)</b></label>
-          <label class="ads-check" title="자동 운영에 더해: 월요일 AI 새 문구 추가 · 매일 새 키워드 시험 등록(3주 뒤 안 되면 끔) · 월요일 돈 버는 캠페인 예산 올림. 네이버에 새로 만들거나 돈을 더 쓰는 일이라 따로 켭니다"><input type="checkbox" name="autopilot_plus" value="1"${c.autopilot_plus ? " checked" : ""} /> 확장 운영 (새 문구 · 새 키워드 · 예산)</label>
           <details class="ads-small"><summary>네이버 API 키 (이 광고 계정 전용) ${c.naver_creds ? '<span class="badge badge-ok">저장됨</span>' : '<span class="badge badge-muted">없음 — 대행사 키 사용</span>'}</summary>
             <p class="panel-hint">광고 계정 → 도구 → SA API 사용 관리. 저장하면 잠가 두고 다시 보여 주지 않습니다. 바꿀 때만 두 칸을 다시 채우세요.</p>
             <label>액세스라이선스 <input type="password" name="naver_api_key" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label>
             <label>비밀키 <input type="password" name="naver_secret" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label>
             ${c.naver_creds ? '<label class="ads-check"><input type="checkbox" name="naver_creds_clear" value="1" /> 저장된 키 지우기</label>' : ""}
           </details>
-          <label class="ads-small">목표 <select name="goal"><option value="profit"${c.goal === "growth" ? "" : " selected"}>이익 최대</option><option value="growth"${c.goal === "growth" ? " selected" : ""}>매출 성장 (손익분기까지 키움)</option></select></label>
-          <button class="btn btn-primary btn-xs">저장</button>
-        </div>
+          </div>
+          <div class="ads-client-toggles"><button class="btn btn-primary btn-xs">저장</button></div>
+        </details>
       </form>
       ${marginsBlock(c)}
       <div class="ads-client-link ads-client-coupang">
@@ -780,14 +796,12 @@ export async function superAds(ctx, { issued = "" } = {}) {
           <button class="btn btn-ghost btn-xs">쿠팡 지우기</button></form>` : ""}
       </div>
       <div class="ads-client-link">
-        <span class="ads-muted ads-small">대시보드</span>
-        <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs" title="운영사로 로그인한 채 열면 추천마다 '적용' 단추가 보입니다">열기 · 적용 ↗</a>
-        <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(link)}">링크 복사</button>
-        ${actCounts.get(c.customer_id) ? `<span class="ads-small">조치 기록 <b>${actCounts.get(c.customer_id)}건</b> (효과는 대시보드에서)</span>` : ""}
+        <span class="ads-muted ads-small">보고서 · 링크</span>
         ${(monthsBy[c.customer_id] || []).slice(0, 3).map((m) => `<a class="ads-small" href="${esc(`${origin}/ads/r/${c.token}/m/${m}`)}" target="_blank" rel="noopener noreferrer">${esc(m)} 월간 보고서</a>`).join(" ")}
         <form method="post" action="/super/ads/client/${esc(c.customer_id)}/rotate" class="inline-form" data-confirm="새 링크를 만들면 예전 링크로는 볼 수 없게 됩니다. 계속할까요?">
           <button class="btn btn-ghost btn-xs">새 링크</button></form>
       </div>
+      </details>
     </article>`;
   };
 
