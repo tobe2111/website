@@ -289,8 +289,8 @@ export async function adsSetupPage(ctx) {
           <option value="growth"${c.goal === "growth" ? " selected" : ""}>매출 성장 — 손해 보지 않는 선까지 판매량을 키움</option></select></label>
         <fieldset><legend><b>네이버 광고 API 키</b> ${c.naver_creds ? '<span class="badge badge-ok">저장됨</span>' : '<span class="badge badge-muted">아직 없음</span>'}</legend>
           <p class="ads-small ads-muted">네이버 광고 → 광고 계정 → 도구 → SA API 사용 관리. 저장 전에 네이버에 실제로 확인하고, 잠가 두며 다시 보여 주지 않습니다.${c.naver_creds ? " 바꿀 때만 다시 넣으세요." : ""}</p>
-          <label>액세스라이선스 <input type="password" name="naver_api_key" autocomplete="off" /></label>
-          <label>비밀키 <input type="password" name="naver_secret" autocomplete="off" /></label></fieldset>
+          <label>액세스라이선스 <input type="password" name="naver_api_key" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label>
+          <label>비밀키 <input type="password" name="naver_secret" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label></fieldset>
         <fieldset><legend><b>광고비 안전 한도</b></legend>
           <p class="ads-small ads-muted">자동 운영이 사장님 허락 없이 광고비를 크게 늘리거나 줄이지 않도록 정합니다. 한도를 넘는 조치는 하지 않고 리포트에 '확인 필요'로 남깁니다.</p>
           <label>한 주에 바꿀 수 있는 광고비 폭 (±%) <input type="number" name="spend_guard" min="5" max="50" step="1" value="${esc(c.spend_guard || 15)}" />
@@ -321,7 +321,7 @@ export async function adsSetupSave(ctx) {
     if (!/^[\w+/=-]{8,300}$/.test(nk) || !/^[\w+/=-]{8,300}$/.test(ns)) return back(to, "네이버 키는 액세스라이선스와 비밀키 두 칸을 모두, 공백 없이 넣어 주세요.", true);
     // 저장 전에 그 키로 이 광고 계정을 실제로 읽어 봄 (틀린 키를 저장해 두고 다음 날 아침에 알게 되지 않게)
     const t = await naverCall(ctx.env, c.customer_id, "GET", "/ncc/campaigns", { creds: { apiKey: nk, secret: ns } });
-    if (!t.ok) return back(to, `네이버가 이 키를 받지 않았습니다 (${t.error || t.status}). 이 광고 계정의 '도구 → SA API 사용 관리' 값인지 확인해 주세요.`, true);
+    if (!t.ok) return back(to, A.keyRejectMsg(t), true);
     sealed = await sealCreds(ctx.env, { apiKey: nk, secret: ns }, c.customer_id);
   }
   const autopilot = f.get("autopilot") === "1";
@@ -755,8 +755,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
           <label class="ads-check" title="자동 운영에 더해: 월요일 AI 새 문구 추가 · 매일 새 키워드 시험 등록(3주 뒤 안 되면 끔) · 월요일 돈 버는 캠페인 예산 올림. 네이버에 새로 만들거나 돈을 더 쓰는 일이라 따로 켭니다"><input type="checkbox" name="autopilot_plus" value="1"${c.autopilot_plus ? " checked" : ""} /> 확장 운영 (새 문구 · 새 키워드 · 예산)</label>
           <details class="ads-small"><summary>네이버 API 키 (이 광고 계정 전용) ${c.naver_creds ? '<span class="badge badge-ok">저장됨</span>' : '<span class="badge badge-muted">없음 — 대행사 키 사용</span>'}</summary>
             <p class="panel-hint">광고 계정 → 도구 → SA API 사용 관리. 저장하면 잠가 두고 다시 보여 주지 않습니다. 바꿀 때만 두 칸을 다시 채우세요.</p>
-            <label>액세스라이선스 <input type="password" name="naver_api_key" autocomplete="off" /></label>
-            <label>비밀키 <input type="password" name="naver_secret" autocomplete="off" /></label>
+            <label>액세스라이선스 <input type="password" name="naver_api_key" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label>
+            <label>비밀키 <input type="password" name="naver_secret" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label>
             ${c.naver_creds ? '<label class="ads-check"><input type="checkbox" name="naver_creds_clear" value="1" /> 저장된 키 지우기</label>' : ""}
           </details>
           <label class="ads-small">목표 <select name="goal"><option value="profit"${c.goal === "growth" ? "" : " selected"}>이익 최대</option><option value="growth"${c.goal === "growth" ? " selected" : ""}>매출 성장 (손익분기까지 키움)</option></select></label>
@@ -816,17 +816,33 @@ export async function superAds(ctx, { issued = "" } = {}) {
   })() : "";
 
   // 고객 직접 추가 — 네이버 '관리 중인 광고주' 목록에 안 뜨는 계정용. 고객이 없을 때는 펼쳐 둔다.
+  // 브라우저가 저장된 네이버 로그인(아이디 · 비밀번호)을 자동으로 채우지 않게 new-password 로 둔다.
   const addPanel = `<section class="panel" id="add"><details${clients.length ? "" : " open"}>
     <summary class="panel-title">＋ 고객 추가 <span class="ads-small ads-muted">네이버 목록에 안 뜨는 광고 계정을 직접 넣기</span></summary>
-    <p class="panel-hint">대행사 연결만으로 고객이 안 들어오면 여기에 넣습니다. 키를 같이 넣으면 <b>저장 전에 네이버에 실제로 확인</b>하고 잠가 둡니다(다시 보여 주지 않음).
-      키는 비워 두고 추가한 뒤, 고객에게 <b>고객 링크의 ⚙ 설정</b>을 보내 고객이 직접 넣게 해도 됩니다.</p>
-    <form method="post" action="/super/ads/client-add" class="ads-form" autocomplete="off">
-      <label>광고 계정 번호 (CUSTOMER_ID) <input type="text" name="customer_id" inputmode="numeric" required maxlength="24" placeholder="예: 1234567" /></label>
-      <label>고객사 이름 <input type="text" name="name" maxlength="100" placeholder="예: 원목가구몰" /></label>
-      <label>액세스라이선스 (선택) <input type="password" name="naver_api_key" autocomplete="off" /></label>
-      <label>비밀키 (선택) <input type="password" name="naver_secret" autocomplete="off" /></label>
-      <p class="ads-small ads-muted">세 값은 고객의 네이버 광고 계정 → <b>도구 → API 사용 관리</b>에 있습니다. 새 고객은 <b>발송 꺼짐</b>으로 들어옵니다.</p>
-      <button class="btn btn-primary btn-sm">고객 추가</button>
+    <ol class="ads-steps ads-addsteps">
+      <li><b>그 광고 계정의 주인(계정 책임자) 아이디</b>로 <a href="https://searchad.naver.com" target="_blank" rel="noopener">searchad.naver.com</a> 에 로그인합니다.
+        <span class="ads-muted">네이버는 API 키를 계정 주인만 만들 수 있게 막아 둡니다 — 유어팀처럼 <b>권한을 받은 계정</b>으로 들어가면
+        “API 서비스를 이용할 수 없습니다”가 뜹니다. 그래서 보통은 <b>고객이 직접</b> 합니다.</span></li>
+      <li>위쪽 메뉴 <b>도구 → API 사용 관리</b>로 갑니다. 처음이면 <b>네이버 검색광고 API 서비스 신청</b> → 동의 → <b>라이선스 발급</b>.</li>
+      <li>화면의 세 값을 아래에 넣습니다 — <b>CUSTOMER_ID</b>(숫자) · <b>액세스라이선스</b> · <b>비밀키</b>(‘보기’를 눌러야 보임).
+        <span class="ads-muted">네이버 로그인 아이디 · 비밀번호가 아닙니다.</span></li>
+      <li><b>고객 추가</b>를 누르면 네이버에 키가 맞는지 바로 확인하고 저장합니다. 틀리면 저장하지 않고 이유를 알려 줍니다.</li>
+      <li>아래 고객 목록에서 그 고객을 열어 <b>받을 메일 · 마진율</b>을 넣고 <b>발송</b>을 켭니다. 다음 날 아침부터 리포트가 나갑니다.</li>
+    </ol>
+    <p class="panel-hint"><b>가장 쉬운 방법:</b> 광고 계정 번호만 넣어 추가하고, 고객에게 <b>고객 링크의 ⚙ 설정</b>을 보내 고객이 키를 직접 만들어 넣게 합니다
+      (고객은 키를 유어팀에 알려 줄 필요가 없습니다).
+      키는 잠가서 저장하고 다시 보여 주지 않습니다.</p>
+    <form method="post" action="/super/ads/client-add" class="ads-addform" autocomplete="off">
+      <label>광고 계정 번호 <small>CUSTOMER_ID · 숫자</small>
+        <input type="text" name="customer_id" inputmode="numeric" pattern="[0-9 -]{3,24}" required maxlength="24" placeholder="예: 1234567" autocomplete="off" data-lpignore="true" data-1p-ignore /></label>
+      <label>고객사 이름 <small>리포트에 보일 이름</small>
+        <input type="text" name="name" maxlength="100" placeholder="예: 원목가구몰" autocomplete="off" data-lpignore="true" data-1p-ignore /></label>
+      <label>액세스라이선스 <small>선택</small>
+        <input type="password" name="naver_api_key" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label>
+      <label>비밀키 <small>선택</small>
+        <input type="password" name="naver_secret" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label>
+      <div class="ads-addform-foot"><button class="btn btn-primary">고객 추가</button>
+        <span class="ads-small ads-muted">새 고객은 <b>발송 꺼짐</b>으로 들어옵니다.</span></div>
     </form></details>
   </section>`;
 
@@ -840,6 +856,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
       : `<p class="empty">아직 고객이 없습니다. 연동 키를 넣고 자동 실행을 <b>test</b> 로 한 번 돌리면 네이버 광고주 목록이 여기에 들어옵니다. 목록에 안 뜨는 계정은 위 <b>고객 추가</b>로 넣으세요.</p>`}
     <p class="panel-hint ads-small">쿠팡은 광고 데이터를 자동으로 가져오는 공개 API 가 없어, 쿠팡 광고센터에서 받은 보고서(.xlsx)를 고객마다 올립니다.
       계산은 이 브라우저 안에서 끝나고 <b>결과만</b> 저장됩니다(원본 파일은 서버로 가지 않습니다). 그 고객의 마진율 · 자연구매 · 최소 클릭 · 부가세 포함 · 직접 전환 14일 기준으로 계산합니다.</p>
+    <p class="panel-hint ads-small"><a class="btn btn-ghost btn-sm" href="/super/ads/export" download>분석용 데이터 내려받기</a>
+      서비스 개선용 파일입니다. 고객은 '고객1 · 고객2'로 바뀌고 이름 · 아이디 · 메일 · 전화 · 링크 · 키는 들어가지 않습니다 (광고 숫자 · 키워드는 들어감).</p>
     <p class="panel-hint ads-small">마진율: 판매가에서 원가 · 수수료 · 배송비를 뺀 순이익 비율 · 자연구매: 광고가 없어도 샀을 구매 비율 · 최소 클릭: 이보다 적으면 '판단 보류'</p>
   </section>`;
 

@@ -106,6 +106,12 @@
 @media (max-width:860px){.ads-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:480px){.ads-form{grid-template-columns:1fr}}
 .ads-form label{display:grid;gap:5px;font-weight:700;font-size:.9rem;align-content:start}
+.ads-addform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin-top:14px}
+.ads-addform label{display:grid;gap:5px;font-weight:700;font-size:.9rem;align-content:start;min-width:0;overflow-wrap:anywhere}
+.ads-addform label small{font-weight:400;color:var(--ads-muted);font-size:.78rem}
+.ads-addform input{font:inherit;width:100%;min-width:0;min-height:44px;padding:7px 10px;border:1px solid var(--line,#cfd5d0);border-radius:var(--r-md,6px);background:var(--bg,#fff);color:var(--ink,#161a17)}
+.ads-addform-foot{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.ads-addsteps{margin:12px 0 10px;font-size:.92rem}
 .ads-form small{font-weight:400;color:var(--ads-muted);font-size:.78rem;line-height:1.45}
 .ads-check{display:inline-flex;align-items:center;gap:8px;font-size:.92rem;margin-top:12px;font-weight:400}
 .ads-check input{width:18px;height:18px}

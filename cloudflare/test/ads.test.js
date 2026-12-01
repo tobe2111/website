@@ -1103,7 +1103,7 @@ test("고객이 자기 링크로 설정: 마진 · 목표 · 자동 운영 동�
   try {
     globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ code: 1018, title: "auth" }) });
     r = await post({ margin: "30", naver_api_key: "wrong-key-123", naver_secret: "wrong-secret-123" }, jar);
-    assert.match(decodeURIComponent(r.headers.get("location") || ""), /받지 않았습니다/);
+    assert.match(decodeURIComponent(r.headers.get("location") || ""), /거절했습니다|받지 않았습니다/);
     assert.equal((await A.getClient(env.DB, "8802")).naver_creds, "");
     globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => [] });
     r = await post({ margin: "30", naver_api_key: "good-key-123", naver_secret: "good-secret-123" }, jar);
@@ -1159,7 +1159,7 @@ test("운영사가 고객을 직접 추가: 번호만 · 키 확인 후 저장 �
   try {
     globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ code: 1018, title: "인증 실패" }), text: async () => "" });
     const no = await postForm("/super/ads/client-add", superJar, { customer_id: "990011", naver_api_key: "k".repeat(20), naver_secret: "s".repeat(20) });
-    assert.match(decodeURIComponent(no.headers.get("location") || ""), /아직 추가하지 않았습니다/);
+    assert.match(decodeURIComponent(no.headers.get("location") || ""), /주인.*대행사.*아직 추가하지 않았습니다/);
     assert.equal(await A.getClient(env.DB, "990011"), null);
 
     const seen = [];
@@ -1174,4 +1174,31 @@ test("운영사가 고객을 직접 추가: 번호만 · 키 확인 후 저장 �
   const denied = await f("/super/ads/client-add", { method: "POST", headers: { cookie: adminJar, origin: BASE, "content-type": "application/x-www-form-urlencoded" }, body: "customer_id=123456" });
   assert.notEqual(denied.status, 303);
   assert.equal(await A.getClient(env.DB, "123456"), null);
+});
+
+test("분석용 데이터 내려받기: 운영사만 · 고객 이름 · 아이디 · 메일 · 링크 · 키는 빠지고 별칭으로", async () => {
+  await A.syncClients(env.DB, [{ id: "990011", name: "가구몰" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET name='비밀가구', email='boss@secret.kr', naver_creds='SEALED' WHERE customer_id='990011'");
+  await D.run(env.DB, "INSERT OR REPLACE INTO ads_reports (customer_id, json) VALUES ('990011', ?)", JSON.stringify({ client: "비밀가구", id: "990011", totals: { cost: 1234, sales: 99001100 } }));
+  const c = await A.getClient(env.DB, "990011");
+  const r = await f("/super/ads/export", { headers: { cookie: superJar } });
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("content-disposition") || "", /attachment/);
+  const text = await r.text();
+  for (const secret of ["비밀가구", "boss@secret.kr", '"990011"', "SEALED", c.token]) assert.ok(!text.includes(secret), secret);
+  const data = JSON.parse(text);
+  const row = data.clients.find((x) => x.report?.data?.totals?.cost === 1234);
+  assert.ok(row);
+  assert.equal(row.report.data.totals.sales, 99001100);       // 금액 속 숫자는 건드리지 않음
+  assert.equal(row.report.data.id, row.alias);
+  assert.match(row.report.data.client, /^고객\d+$/);
+  assert.notEqual((await f("/super/ads/export", { headers: { cookie: adminJar } })).status, 200);
+});
+
+test("고객 추가 칸: 단계 안내 · 브라우저 저장 로그인 자동 채움 막기", async () => {
+  const page = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(page, /도구 → API 사용 관리/);
+  const form = page.slice(page.indexOf('action="/super/ads/client-add"'), page.indexOf("</form>", page.indexOf('action="/super/ads/client-add"')));
+  assert.equal((form.match(/autocomplete="new-password"/g) || []).length, 2);
+  assert.doesNotMatch(form, /type="password"[^>]*autocomplete="off"/);
 });
