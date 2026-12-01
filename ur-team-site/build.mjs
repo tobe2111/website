@@ -179,7 +179,7 @@ const TOPIC_HUBS = {
       description: "네이버 검색광고 파워링크 입찰가와 품질지수, 쇼핑검색 · 브랜드검색 순서, 계정 구조, 제외 키워드, 보고서 읽는 법까지 네이버 광고 글을 모았습니다.",
       intro: "네이버 검색광고를 처음 켤 때 정할 계정 구조와 키워드, 첫 주에 매일 볼 숫자부터 시작합니다. 파워링크 순위가 입찰가와 품질지수로 함께 정해지는 방식, 적은 예산으로 시작하는 법, 제외 키워드로 새는 광고비를 막는 법, 쇼핑검색 · 브랜드검색 · 성과형 디스플레이(GFA)를 언제 더할지도 다룹니다.",
       start: ["naver-search-ads-account-structure", "naver-search-ads-first-week", "power-link-small-budget", "naver-power-link-bid-quality-score", "power-link-shopping-brand-order"],
-      links: [["/marketing/naver/", "네이버 광고 대행 알아보기"]] },
+      links: [["/marketing/naver/", "네이버 광고 대행 알아보기"], ["/marketing/ad-report/", "광고 실마진 리포트"]] },
     "당근 · 지역 마케팅": { slug: "local-marketing", name: "당근 · 지역 마케팅",
       h1: "당근마켓 · 네이버 플레이스 · 맘카페 지역 마케팅 가이드",
       title: "당근마켓 · 플레이스 · 맘카페 지역 마케팅 글 모음",
@@ -684,6 +684,7 @@ function renderRaw(raw, file, route, lang, post, hub) {
 const PAGE_TOPIC = {
   "/marketing/": ["마케팅 전략 · 성과", (p) => p.category === "마케팅 전략 · 성과"],
   "/marketing/naver/": ["네이버 광고", (p) => p.category === "네이버 광고"],
+  "/marketing/ad-report/": ["네이버 광고", (p) => /roas|conversion|report|bid|negative|keyword/.test(p.slug) && /광고/.test(p.category)],
   "/marketing/google/": ["구글 · 인스타그램 광고", (p) => /google|retargeting|search-ads-vs-display/.test(p.slug)],
   "/marketing/meta/": ["구글 · 인스타그램 광고", (p) => /meta-|instagram/.test(p.slug)],
   "/marketing/daangn/": ["당근 · 지역 마케팅", (p) => /daangn/.test(p.slug)],
