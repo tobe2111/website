@@ -1345,3 +1345,16 @@ test("전환 추적 설치 안내: 로그인 없이 열리는 업체용 안내 (
   const h = await r.text();
   for (const w of ["스마트스토어", "공통 스크립트", "전화번호 확장소재"]) assert.ok(h.includes(w), w);
 });
+
+test("연동 API credentials: 열쇠 칸의 네이버 검색 키가 있으면 데이터랩용으로 함께 (없으면 없음)", async () => {
+  let j = await (await api("GET", "/ads/api/credentials")).json();
+  assert.equal(j.datalab, undefined);
+  await D.setSetting(env.DB, "key_NAVER_SEARCH_ID", "abcdEFGH1234");
+  await D.setSetting(env.DB, "key_NAVER_SEARCH_SECRET", "secretXYZ9");
+  const { forgetStoredKeys } = await import("../src/keys.js");
+  forgetStoredKeys(env.DB);
+  j = await (await api("GET", "/ads/api/credentials")).json();
+  assert.deepEqual(j.datalab, { clientId: "abcdEFGH1234", clientSecret: "secretXYZ9" });
+  await D.setSetting(env.DB, "key_NAVER_SEARCH_ID", "");
+  forgetStoredKeys(env.DB);
+});

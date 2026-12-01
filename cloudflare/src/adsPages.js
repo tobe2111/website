@@ -656,7 +656,8 @@ function backtestBlock(c) {
 function tuningLine(c) {
   const t = A.parseTuning(c.tuning);
   if (!t) return "";
-  const n = t.basis && t.basis.source === "sim" ? ` (지난 10주 실제 데이터 시뮬레이션 · 판정 ${Number(t.basis.judged) || 0}건)`
+  const n = t.basis && t.basis.source === "industry" ? ` (같은 업종 '${t.basis.industry || ""}' ${Number(t.basis.peers) || 0}곳의 기준에서 출발)`
+    : t.basis && t.basis.source === "sim" ? ` (지난 10주 실제 데이터 시뮬레이션 · 판정 ${Number(t.basis.judged) || 0}건)`
     : t.basis && Number.isFinite(Number(t.basis.n)) ? ` (조치 ${Number(t.basis.n)}건 기준)` : "";
   return `<div class="ads-small ads-tuning">자동 조정된 기준: 증액 ${esc(t.upRatio)}배 · 감액 ${esc(t.downRatio)}배 · 조정폭 ${Math.round(Number(t.step) * 100)}%${esc(n)}
     <form method="post" action="/super/ads/client/${esc(c.customer_id)}/tuning/reset" class="inline-form" data-confirm="판정 기준을 기본값으로 되돌릴까요?"><button class="btn btn-ghost btn-xs">기본값으로</button></form></div>`;

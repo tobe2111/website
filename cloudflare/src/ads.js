@@ -290,7 +290,12 @@ export async function handleApi({ env, db, url, request }) {
     // 운영사 콘솔 '설정 · 보안 → 열쇠 칸'에 넣은 대행사 키도 함께 — 네이버 키를 GitHub 에 또 넣지 않아도 되게
     const agency = naverAdsReady(env) && /^\d{3,20}$/.test(String(env.NAVER_ADS_CUSTOMER_ID || "").trim())
       ? { customerId: String(env.NAVER_ADS_CUSTOMER_ID).trim(), apiKey: String(env.NAVER_ADS_API_KEY).trim(), secret: String(env.NAVER_ADS_SECRET).trim() } : null;
-    return jres({ accounts: out, ...(agency ? { agency } : {}) }, 200);
+    // 네이버 데이터랩(검색 트렌드) — 열쇠 칸의 네이버 검색 Client ID/Secret 이 있으면 같이 (수요 예측용, 데이터랩 권한이 켜진 앱이어야 함)
+    const { withStoredKeys } = await import("./keys.js");
+    const k = await withStoredKeys(env, db, db);
+    const dl = String(k.NAVER_SEARCH_ID || "").trim() && String(k.NAVER_SEARCH_SECRET || "").trim()
+      ? { clientId: String(k.NAVER_SEARCH_ID).trim(), clientSecret: String(k.NAVER_SEARCH_SECRET).trim() } : null;
+    return jres({ accounts: out, ...(agency ? { agency } : {}), ...(dl ? { datalab: dl } : {}) }, 200);
   }
   if (path === "/ads/api/run-request") {
     // GitHub 의 '지금 실행' 확인 작업이 10분마다 묻는다. GET = 기다리는 요청, POST = 시작했으니 지움
