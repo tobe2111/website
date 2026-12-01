@@ -1469,7 +1469,10 @@ export async function connectionCheck(env, db, opts = {}) {
   const age = last ? (Date.now() - Date.parse(last)) / DAY : Infinity;
   add(age <= 2 ? "ok" : "warn", "매일 자동 실행", last ? (age <= 2 ? "잘 다녀가고 있음" : `마지막 실행이 ${Math.floor(age)}일 전 — GitHub Actions 가 멈췄는지 확인`)
     : "아직 한 번도 안 다녀감 — GitHub 에 DASHBOARD_URL · DASHBOARD_TOKEN 을 넣었는지 확인");
-  const clients = (await D.all(db, "SELECT customer_id, name, naver_creds FROM ads_clients WHERE enabled=1 ORDER BY customer_id"));
+  // 발송을 켠 고객 + 키를 넣어 둔 고객 (발송을 켜기 전에 키가 맞는지 먼저 볼 수 있게) — 발송 켠 고객을 앞에
+  const clients = (await D.all(db, `SELECT customer_id, name, naver_creds, enabled FROM ads_clients
+    WHERE enabled=1 OR naver_creds != '' ORDER BY enabled DESC, customer_id`));
+  const onCount = clients.filter((c) => c.enabled).length;
   const agencyId = String(env.NAVER_ADS_CUSTOMER_ID || "").trim();
   if (naverAdsReady(env) && agencyId) {
     const r = await naverCall(env, agencyId, "GET", "/customer-links", { query: "type=MYCLIENTS", fetchImpl: f });
@@ -1478,10 +1481,10 @@ export async function connectionCheck(env, db, opts = {}) {
   } else if (naverAdsReady(env)) add("warn", "대행사 네이버 키", "키는 있는데 고객번호(CUSTOMER_ID)가 비어 있습니다 — 열쇠 칸에 함께 넣어 주세요");
   else if (!clients.some((c) => c.naver_creds)) add("fail", "네이버 키", "아직 없습니다 — 설정 · 보안 → 열쇠 칸(대행사 키) 또는 고객 설정의 '네이버 API 키' 칸에 넣어 주세요");
   else add("ok", "대행사 네이버 키", "없음 — 고객별 키만 씁니다 (괜찮습니다)");
-  if (!clients.length) add("warn", "발송 켜진 고객", "아직 없습니다 — 고객 설정에서 '리포트 · 메일 발송'을 켜 주세요");
+  if (!onCount) add("warn", "발송 켜진 고객", "아직 없습니다 — 고객 설정에서 '리포트 · 메일 발송'을 켜야 매일 리포트를 만듭니다");
   for (const c of clients.slice(0, CONNCHECK_MAX_CLIENTS)) {
     const creds = c.naver_creds ? await openCreds(env, c.naver_creds, c.customer_id) : null;
-    const label = `${c.name || c.customer_id} 광고 계정`;
+    const label = `${c.name || c.customer_id} 광고 계정${c.enabled ? "" : " (발송 꺼짐)"}`;
     if (c.naver_creds && !creds) { add("fail", label, "저장한 키를 열지 못했습니다 — 잠금 열쇠가 바뀌었으면 키를 다시 넣어 주세요"); continue; }
     if (!creds && !naverAdsReady(env)) { add("fail", label, "이 계정의 네이버 키가 없습니다"); continue; }
     const r = await naverCall(env, c.customer_id, "GET", "/ncc/campaigns", { fetchImpl: f, creds: creds || undefined });

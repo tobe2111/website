@@ -1202,3 +1202,16 @@ test("고객 추가 칸: 단계 안내 · 브라우저 저장 로그인 자동 �
   assert.equal((form.match(/autocomplete="new-password"/g) || []).length, 2);
   assert.doesNotMatch(form, /type="password"[^>]*autocomplete="off"/);
 });
+
+test("연결 점검: 발송을 켜기 전이어도 키를 넣은 고객은 '네이버 키 없음'이 아니라 그 계정을 바로 확인", async () => {
+  const env2 = { ...env, NAVER_ADS_API_KEY: "", NAVER_ADS_SECRET: "", NAVER_ADS_CUSTOMER_ID: "" };
+  const db = makeEnv().DB;
+  await A.syncClients(db, [{ id: "3300", name: "키만넣음" }]);
+  const { sealCreds } = await import("../src/naverAds.js");
+  await D.run(db, "UPDATE ads_clients SET naver_creds=?, enabled=0 WHERE customer_id='3300'", await sealCreds(env2, { apiKey: "k".repeat(20), secret: "s".repeat(20) }, "3300"));
+  const r = await A.connectionCheck(env2, db, { fetchImpl: async () => ({ ok: true, status: 200, json: async () => [{ status: "ELIGIBLE" }], text: async () => "" }) });
+  const labels = r.rows.map((x) => `${x.s} ${x.label} ${x.msg}`);
+  assert.ok(!labels.some((l) => /^fail 네이버 키/.test(l)), labels.join("\n"));
+  assert.ok(labels.some((l) => /^ok 키만넣음 광고 계정 \(발송 꺼짐\) 캠페인 1개/.test(l)), labels.join("\n"));
+  assert.ok(labels.some((l) => /^warn 발송 켜진 고객/.test(l)));
+});
