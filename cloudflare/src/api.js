@@ -184,8 +184,6 @@ export async function kakaoCallback(ctx) {
   const st = await readState(env.SESSION_SECRET, query.get("state"));
   // state 가 어긋나면 되돌아갈 자리조차 믿을 수 없다 — 공용 로그인으로 세운다.
   if (!st) return redirect("/login?err=1&msg=" + encodeURIComponent("로그인 요청이 만료되었거나 올바르지 않습니다. 다시 시도해 주세요."));
-  // 상담 챗봇의 '카카오톡 채널 친구 확인' 으로 나갔다 온 길 — 로그인과 상관없다 (chat.js)
-  if (st.chat) return (await import("./chat.js")).kakaoReturn(ctx, st);
   const at = st.base || "";
   if (query.get("error")) {
     const msg = query.get("error_description") || "카카오 로그인을 취소했습니다.";

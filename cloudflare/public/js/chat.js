@@ -2,7 +2,7 @@
 //
 // 채널톡과 같은 짜임:
 //   홈(회사 · 운영시간 · 인사 · 문의하기) → 대화(골라 내려가는 선택지 나무 · 이전 단계 · 처음으로)
-//   → 원하는 답이 없을 때만 직접 질문(AI) → '상담원 연결' → 카카오톡 채널 추가 카드
+//   → 원하는 답이 없을 때만 직접 질문(AI) → '상담원 연결' → 카카오톡 채널 추가 권유 카드(건너뛸 수 있음)
 //   → 카톡 채팅으로 넘기기(지금까지 본 내용을 복사해 붙여넣게) · 카톡이 어려우면 문의 양식(메일 답변).
 // AI 를 되도록 덜 쓰려고 입력칸은 '직접 물어볼게요' 를 골랐을 때(또는 문의 뒤 담당자에게 이어 쓸 때)만 연다.
 // 움직임은 css/chat.css 가 맡는다. 여기서는 '언제' 만 정한다(클래스 · 순번 --i). 움직임 줄이기 설정을 따른다.
@@ -12,7 +12,7 @@
   if (window.__ytc) return;
   window.__ytc = 1;
   var me = document.currentScript;
-  var KEY = "ytc_tid", NUDGE = "ytc_nudge", OPENED = "ytc_opened";
+  var KEY = "ytc_tid", NUDGE = "ytc_nudge", OPENED = "ytc_opened", GATED = "ytc_gated";
   var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var store = {
     get: function (k, s) { try { return (s ? sessionStorage : localStorage).getItem(k) || ""; } catch (e) { return ""; } },
@@ -333,14 +333,10 @@
     if (tid) return Promise.resolve(tid);
     return api("POST", "/chat/friend-click", { page: here() }).then(function (j) { setTid(j.tid); return tid; });
   }
-  // '상담원 연결' — 카톡 채팅 직전에 채널 친구 추가를 확인한다(처음부터가 아니라 바로 이 순간에만)
+  // '상담원 연결' — 카톡 채팅 직전에 채널 추가를 한 번 권한다(처음부터가 아니라 이 순간에만, 막지 않는다)
   function startInquiry() {
-    if (cfg.gate === "none" || !cfg.chatUrl || (thread && thread.friend)) return handoffCard();
+    if (cfg.gate === "none" || !cfg.chatUrl || store.get(GATED, true)) return handoffCard();
     showGate();
-  }
-  function friendPassed() {
-    if (thread) thread.friend = true;
-    handoffCard();
   }
 
   // ---------- 카톡 채팅으로 넘기기 ----------
@@ -387,8 +383,7 @@
         done.textContent = ok ? "복사했어요! 카톡 채팅창에 붙여넣어 주세요." : "카톡 채팅창에 위 내용을 그대로 적어 주세요.";
         done.hidden = false; replay(done, "ytc-pop");
       });
-      ensureTid().then(function () { return api("POST", "/chat/handoff", { tid: tid, trail: trail.slice(-8), page: here() }); })
-        .then(function (j) { if (j && j.needFriend) showGate("채널 추가 확인이 아직이에요. 추가하신 뒤 다시 눌러 주세요."); });
+      ensureTid().then(function () { return api("POST", "/chat/handoff", { tid: tid, trail: trail.slice(-8), page: here() }); }).catch(function () {});
     });
     c.appendChild(go);
     c.appendChild(done);
@@ -414,59 +409,42 @@
       '<g class="ytc-art-spark"><path d="M150 18l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fee500"/><path d="M22 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#9dbcff"/></g>';
     return s;
   }
-  function showGate(note) {
+  // 상담원 연결 직전 한 번 — '채널을 추가하면 답변 알림을 카톡으로 받는다' 를 권한다. 막지 않는다.
+  function showGate() {
     if (gate) gate.remove();
     gate = el("section", "ytc-gate");
     gate.setAttribute("role", "dialog");
     gate.setAttribute("aria-label", "카카오톡 채널 추가");
-    var x = btn("ytc-gate-x", null, hideGate); x.appendChild(svg(ICON_X)); x.setAttribute("aria-label", "채널 추가 닫기");
+    var x = btn("ytc-gate-x", null, goOn); x.appendChild(svg(ICON_X)); x.setAttribute("aria-label", "건너뛰고 상담 이어가기");
     gate.appendChild(x);
-    var k = el("p", "ytc-gate-k ytc-rise", "상담원 연결 전 한 가지만");
-    var h = el("h3", "ytc-gate-h ytc-rise", "카카오톡 채널 추가하고\n상담원과 바로 채팅하세요"); h.style.setProperty("--i", "1");
-    var sub = el("p", "ytc-gate-sub ytc-rise", "상담 답변 · 새 소식을 카톡으로 받아요"); sub.style.setProperty("--i", "2");
+    var k = el("p", "ytc-gate-k ytc-rise", "상담원 연결 전에");
+    var h = el("h3", "ytc-gate-h ytc-rise", "카카오톡 채널을 추가하면\n답변 알림을 받을 수 있어요"); h.style.setProperty("--i", "1");
+    var sub = el("p", "ytc-gate-sub ytc-rise", "상담원 답변 · 새 소식을 카톡으로 놓치지 않게"); sub.style.setProperty("--i", "2");
     gate.appendChild(k); gate.appendChild(h); gate.appendChild(sub);
     gate.appendChild(bubblesArt());
     var foot2 = el("div", "ytc-gate-foot ytc-rise");
     foot2.style.setProperty("--i", "3");
-    if (note) { var n = el("p", "ytc-gate-note", note); n.setAttribute("role", "alert"); foot2.appendChild(n); }
-    else if (cfg.friends) {
-      var c = el("p", "ytc-gate-count");
-      c.appendChild(document.createTextNode("벌써 "));
-      var num = el("b", "", "0명");
-      c.appendChild(num);
-      c.appendChild(document.createTextNode("이 친구예요"));
-      foot2.appendChild(c);
-      countUp(num, cfg.friends);
-    }
     var add = el("a", "ytc-btn ytc-btn--kakao ytc-shine");
     add.href = cfg.channelUrl + "/friend"; add.target = "_blank"; add.rel = "noopener";
     add.appendChild(svg(ICON_CHAT));
     add.appendChild(el("span", "", "채널 추가하기"));
-    var next = btn("ytc-btn ytc-btn--main", cfg.gate === "kakao" ? "추가했어요 · 카카오로 확인" : "추가했어요 · 상담 이어가기");
-    next.hidden = !note;   // 먼저 '추가하기' 를 누르게 한다 — 돌아왔을 때(note)는 바로 보인다
+    var next = btn("ytc-btn ytc-btn--main", "추가했어요 · 상담 이어가기", goOn);
+    next.hidden = true;
+    var skip = btn("ytc-alt", "다음에 할게요 · 바로 상담하기", goOn);
     add.addEventListener("click", function () {
-      ensureTid().then(function () { return api("POST", "/chat/friend-click", { tid: tid, page: here() }); })
-        .then(function () {
-          add.classList.remove("ytc-shine"); add.classList.add("ytc-btn--done");
-          add.querySelector("span").textContent = "채널 다시 열기";
-          next.hidden = false; replay(next, "ytc-pop"); next.focus();
-        });
+      ensureTid().then(function () { return api("POST", "/chat/friend-click", { tid: tid, page: here() }); }).catch(function () {});
+      add.classList.remove("ytc-shine"); add.classList.add("ytc-btn--done");
+      add.querySelector("span").textContent = "채널 다시 열기";
+      skip.hidden = true;
+      next.hidden = false; replay(next, "ytc-pop"); next.focus();
     });
-    next.addEventListener("click", function () {
-      next.disabled = true;
-      ensureTid().then(function () {
-        if (cfg.gate === "kakao") {
-          store.set(OPENED, "1", true);
-          location.href = "/chat/kakao?tid=" + encodeURIComponent(tid) + "&back=" + encodeURIComponent(here() + location.search);
-        } else { hideGate(); friendPassed(); }
-      });
-    });
-    foot2.appendChild(add); foot2.appendChild(next);
-    foot2.appendChild(el("p", "ytc-gate-fine", "추가한 뒤에도 언제든 차단할 수 있어요"));
+    foot2.appendChild(add); foot2.appendChild(next); foot2.appendChild(skip);
     gate.appendChild(foot2);
     panel.appendChild(gate);
     setTimeout(function () { add.focus(); }, 50);
   }
+  // 추가했든 건너뛰었든 이 대화에서는 다시 묻지 않는다
+  function goOn() { store.set(GATED, "1", true); hideGate(); handoffCard(); }
   function hideGate() {
     if (!gate) return;
     var g = gate; gate = null;
@@ -474,18 +452,6 @@
     g.classList.add("is-leaving");
     setTimeout(function () { g.remove(); }, 260);
   }
-  function countUp(node, to) {
-    if (calm) { node.textContent = to.toLocaleString("ko-KR") + "명"; return; }
-    var t0 = 0;
-    function step(t) {
-      if (!t0) t0 = t;
-      var k = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(1 - k, 3);
-      node.textContent = Math.round(to * e).toLocaleString("ko-KR") + "명";
-      if (k < 1) requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-  }
-
   // ---------- 문의 쓰기 ----------
   function field(form, o) {
     var l = el("label");
@@ -551,7 +517,6 @@
           return;
         }
         go.classList.remove("is-loading");
-        if (j.needFriend) { showGate("채널 추가 확인이 아직이에요. 추가하신 뒤 다시 눌러 주세요."); return; }
         err.textContent = j.error || "보내지 못했어요. 다시 해 주세요."; err.hidden = false;
         replay(c, "ytc-shake");
         var bad = { email: email, phone: phone, body: text, agree: agree }[j.field];
@@ -684,31 +649,11 @@
     if (remember) store.set(NUDGE, new Date().toISOString().slice(0, 10));
   }
 
-  // ---------- 카카오에서 돌아왔을 때 ----------
-  var BACK = {
-    nofriend: "아직 채널 친구가 아니에요. '채널 추가하기' 를 먼저 누르신 뒤 다시 확인해 주세요.",
-    blocked: "우리 채널을 차단해 두셨어요. 카카오톡에서 차단을 푸신 뒤 다시 확인해 주세요.",
-    cancel: "카카오 확인을 취소하셨어요. 추가하신 뒤 다시 눌러 주세요.",
-    error: "카카오 확인 중 문제가 생겼어요. 잠시 뒤 다시 해 주세요.",
-    expired: "확인 시간이 지났어요. 다시 해 주세요.",
-    setup: "지금은 카카오 확인이 잠시 안 돼요. 급하시면 전화로 연락 주세요.",
-  };
+  // ---------- 주소 끝이 #chat 이면 창을 연다 (답변 메일의 '상담창 열기' 단추) ----------
   function fromHash() {
-    var m = (location.hash || "").match(/^#chat(?:-(\w+))?$/);
-    if (!m) return;
+    if (!/^#chat$/.test(location.hash || "")) return;
     history.replaceState(null, "", location.pathname + location.search);
-    var tag = m[1];
-    open(function () {
-      if (!tag) return;
-      if (tag === "ok") {
-        home.hidden = true; chat.hidden = false; chatStarted = true;
-        bubble("system", "카카오톡 채널 추가를 확인했어요. 이제 상담원과 이어 드릴게요.").classList.add("ytc-msg--done");
-        friendPassed();
-      } else if (BACK[tag]) {
-        showChat(false);
-        showGate(BACK[tag]);
-      }
-    });
+    open(function () { showChat(false); });
   }
 
   // ---------- 세우기 ----------

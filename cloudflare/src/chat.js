@@ -9,7 +9,7 @@
 //   ① 선택지 나무(자주 묻는 질문) — 답은 아래 TREE 에 미리 써 둔다. AI 를 부르지 않아 빠르고 공짜다.
 //   ② 직접 쓴 질문 — AI 가 아래 '알고 있는 것' 안에서만 답한다. 답마다 이어 물을 버튼을 2~3개 붙인다.
 //   ③ 견적 · 계약 · 우리 사정에 맞춘 상담처럼 사람이 답해야 하는 건 → '문의 남기기' 로 돌린다.
-//   ④ 문의를 남기기 전에 **카카오톡 채널 친구 추가를 확인**한다(카카오 로그인 → 채널 관계 확인).
+//   ④ 상담원 연결 직전에 '채널을 추가하면 답변 알림을 카톡으로 받는다' 고 한 번 권한다(강제하지 않는다).
 //   ⑤ 문의는 운영사 콘솔 /super/chat 에 쌓이고, 담당자가 답하면 방문자에게 메일로 가고
 //      대화창을 다시 열면 그 답이 그대로 떠 있다.
 //
@@ -17,7 +17,6 @@
 // · 대화방 열쇠(tid)는 방문자 브라우저만 안다. 그 열쇠 없이는 남의 대화를 못 읽는다.
 // · IP 는 저장하지 않는다. 하루 질문 수를 세는 데만 잠깐 쓴다.
 // · AI 비용 상한 — 대화방 하나 하루 20번, 한 접속지 하루 60번, 사이트 전체 하루 상한(설정값).
-// · 카카오 액세스 토큰은 채널 관계를 한 번 확인하고 버린다(kakao.js 와 같은 원칙).
 // · 대화 기록은 마지막 활동 뒤 1년이 지나면 일일 작업이 지운다.
 // ────────────────────────────────────────────────────────────────────
 import * as D from "./db.js";
@@ -26,7 +25,6 @@ import { json, redirect } from "./http.js";
 import { randomHex } from "./crypto.js";
 import { takeQuota } from "./ads.js";
 import { BIZ, serviceKnowledge } from "./homepageSite.js";
-import { kakaoReady, kakaoAuthUrl, kakaoRedirectUri, makeState, kakaoExchange } from "./kakao.js";
 import { sendEmail, emailEnabled, mailShell } from "./email.js";
 
 const API = "https://api.anthropic.com/v1/messages";
@@ -77,8 +75,8 @@ export async function chatSettings(db) {
 }
 const channelUrl = (ch) => (ch ? `https://pf.kakao.com/${ch}` : "");
 export const aiReady = (env) => !!String((env && env.ANTHROPIC_API_KEY) || "").trim();
-// 카카오로 '친구인지' 확인할 수 있는가 — 열쇠가 없으면 버튼만 누르게 하는 약한 확인으로 내려간다
-export const gateMode = (env, s) => (s.channel ? (kakaoReady(env) ? "kakao" : "link") : "none");
+// 상담원 연결 앞에서 채널 추가를 권할 것인가 — 권하기만 하고 막지 않는다("soft")
+export const gateMode = (env, s) => (s.channel ? "soft" : "none");
 
 // ---------- 선택지 나무 ----------
 // AI 를 되도록 부르지 않으려고, 자주 묻는 것은 '골라 내려가는 길' 로 답한다(채널톡의 버튼 상담과 같은 방식).
@@ -298,7 +296,7 @@ export async function handle({ env, db, url, request, ip }) {
   const m = request.method;
   if (m === "POST" && !sameOrigin(request, url)) return json({ error: "잘못된 요청입니다." }, 403, NOSTORE);
   const s = await chatSettings(db);
-  if (p === "/chat/config" && m === "GET") return json(publicConfig(env, s, await friendCount(db)), 200, { "cache-control": "public, max-age=60" });
+  if (p === "/chat/config" && m === "GET") return json(publicConfig(env, s), 200, { "cache-control": "public, max-age=60" });
   if (!s.enabled) return json({ error: "지금은 상담창을 쉬고 있어요." }, 503, NOSTORE);
   if (p === "/chat/thread" && m === "GET") return threadView(db, url, s);
   if (p === "/chat/ask" && m === "POST") return ask(env, db, await body(request), ip);
@@ -306,21 +304,16 @@ export async function handle({ env, db, url, request, ip }) {
   if (p === "/chat/friend-click" && m === "POST") return friendClick(db, await body(request));
   if (p === "/chat/handoff" && m === "POST") return handoff(env, db, await body(request), s, ip, gateMode(env, s));
   if (p === "/chat/inquiry" && m === "POST") return inquiry(env, db, await body(request), s, url, ip, gateMode(env, s));
-  if (p === "/chat/kakao" && m === "GET") return kakaoGo(env, db, url);
   return json({ error: "없는 주소입니다." }, 404, NOSTORE);
 }
 
-export function publicConfig(env, s, friends = 0) {
+export function publicConfig(env, s) {
   return {
     enabled: s.enabled, brand: BIZ.name, hours: s.hours, hoursText: hoursText(s.hours), ai: aiReady(env),
     gate: gateMode(env, s), channelUrl: channelUrl(s.channel), chatUrl: s.channel ? `${channelUrl(s.channel)}/chat` : "", phone: BIZ.phone,
     tree: TREE, root: TREE_ROOT, email: emailEnabled(env),
-    // 1번 그림의 "벌써 N번 초대 중" 자리 — 실제로 확인된 친구 수만, 어느 정도 쌓였을 때만 보인다(작은 숫자는 오히려 깎아 먹는다)
-    friends: friends >= FRIENDS_SHOW ? friends : 0,
   };
 }
-export const FRIENDS_SHOW = 30;
-const friendCount = (db) => D.first(db, "SELECT COUNT(*) AS n FROM chat_threads WHERE kakao_ok=1 AND kakao_how='kakao'").then((r) => Number((r && r.n) || 0)).catch(() => 0);
 
 async function threadView(db, url, s) {
   const t = await getThread(db, url.searchParams.get("tid"));
@@ -387,76 +380,6 @@ async function friendClick(db, b) {
   return json({ tid: t.id, ok: true }, 200, NOSTORE);
 }
 
-// ---------- 카카오 채널 친구 확인 ----------
-// 카카오 로그인 화면을 거쳐 '이 사람이 우리 채널을 추가했는가' 를 카카오에 직접 묻는다.
-// 되돌아오는 주소는 기존 카카오 로그인과 같은 /auth/kakao/callback 이다 — 카카오 콘솔에
-// 도메인마다 한 줄씩 이미 등록해 둔 주소를 그대로 쓰려는 것이다. state 에 chat 표시를 실어 갈라진다.
-async function kakaoGo(env, db, url) {
-  const back = safeNext(url.searchParams.get("back")) || "/service";
-  if (!kakaoReady(env)) return redirect(`${back}#chat`, 302);
-  let t = await getThread(db, url.searchParams.get("tid"));
-  if (!t) t = await newThread(db, back);
-  const state = await makeState(env.SESSION_SECRET, { next: back, chat: t.id });
-  return redirect(kakaoAuthUrl(env, { redirectUri: kakaoRedirectUri(url), state }), 302);
-}
-
-const CHANNELS = "https://kapi.kakao.com/v2/api/talk/channels";
-export const KAKAO_ERR_KEY = "chat_kakao_check_error_at";   // 마지막으로 카카오 친구 확인이 '설정 문제' 로 실패한 때
-// 결과: "ADDED" | "BLOCKED" | "NONE" | "ERROR"(설정 문제 — 동의항목 · 채널 연결이 안 된 앱)
-export async function channelRelation(token, channel) {
-  const q = new URLSearchParams({ channel_ids: channel, channel_id_type: "channel_public_id" });
-  try {
-    const r = await fetch(`${CHANNELS}?${q}`, { headers: { authorization: `Bearer ${token}` } });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { console.error("chat kakao channels status", r.status, j && j.code); return { rel: "ERROR", userId: "" }; }
-    const c = (Array.isArray(j.channels) ? j.channels : []).find((x) => x && x.channel_public_id === channel);
-    return { rel: c ? String(c.relation || "NONE") : "NONE", userId: String(j.user_id || "") };
-  } catch { return { rel: "ERROR", userId: "" }; }
-}
-async function sha(s) {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
-}
-
-// kakaoCallback 이 state.chat 을 보고 이리로 넘긴다
-export async function kakaoReturn(ctx, st) {
-  const { env, db, url, query } = ctx;
-  const back = safeNext(st.next) || "/service";
-  const to = (tag) => redirect(`${back}#chat-${tag}`, 303);
-  const t = await getThread(db, st.chat);
-  if (!t) return to("expired");
-  if (query.get("error")) return to("cancel");
-  const code = query.get("code");
-  if (!code) return to("cancel");
-  const s = await chatSettings(db);
-  const tok = await kakaoExchange(env, { code, redirectUri: kakaoRedirectUri(url) });
-  if (!tok.ok) return to("error");
-  const r = await channelRelation(tok.token, s.channel);
-  const kid = r.userId ? await sha(`${env.SESSION_SECRET}:${r.userId}`) : "";
-  if (r.rel === "ADDED") {
-    await D.run(db, "UPDATE chat_threads SET kakao_ok=1, kakao_how='kakao', kakao_hash=? WHERE id=?", kid, t.id);
-    await addMsg(db, t.id, "system", "카카오톡 채널 친구 확인을 마쳤어요.");
-    return to("ok");
-  }
-  // 친구 추가는 '강제' 다 — 카카오가 친구라고 답하지 않으면 누구도 통과시키지 않는다.
-  // 확인 자체가 안 될 때(카카오 앱의 동의항목 · 채널 연결이 덜 됐을 때)도 막는다. 대신 그 사실을
-  // 운영사 상담함 맨 위에 빨갛게 띄운다 — 설정이 빠진 채 며칠씩 상담이 막히는 일이 없게.
-  if (r.rel === "ERROR") {
-    await D.setSetting(db, KAKAO_ERR_KEY, now()).catch(() => {});
-    return to("setup");
-  }
-  return to(r.rel === "BLOCKED" ? "blocked" : "nofriend");
-}
-
-// 상담원 연결(카톡 채팅 · 문의 양식) 앞의 문턱 — 채널 친구 확인. 통과 못 하면 응답을 돌려준다
-function friendGate(t, gate) {
-  if (gate === "kakao" && !t.kakao_ok)
-    return json({ error: "카카오톡 채널 친구 추가를 먼저 확인해 주세요.", needFriend: true }, 409, NOSTORE);
-  if (gate === "link" && !t.kakao_ok && !t.friend_clicked)
-    return json({ error: "카카오톡 채널을 먼저 추가해 주세요.", needFriend: true }, 409, NOSTORE);
-  return null;
-}
-
 // ---------- 상담원 연결 = 카카오톡 채널 1:1 채팅 ----------
 // 상담은 카톡에서 한다 — 손님은 카톡 알림으로 답을 받고, 직원은 채널 관리자 앱으로 휴대폰에서 답한다.
 // 우리는 '어느 갈래를 보다가 넘어갔는지' 만 남긴다(상담함 숫자 · 어떤 질문이 사람을 부르는지).
@@ -464,14 +387,11 @@ function friendGate(t, gate) {
 async function handoff(env, db, b, s, ip, gate) {
   let t = await getThread(db, b.tid);
   if (!t) return json({ error: "대화가 만료되었습니다. 창을 닫고 다시 열어 주세요." }, 400, NOSTORE);
-  const stop = friendGate(t, gate);
-  if (stop) return stop;
   if (!s.channel) return json({ error: "카카오톡 채널이 아직 준비되지 않았어요." }, 503, NOSTORE);
   const trail = (Array.isArray(b.trail) ? b.trail : []).map((x) => cap(String(x || "").trim(), 40)).filter(Boolean).slice(-8);
   if (await takeQuota(db, `chat-kk:${t.id}`, 5)) {   // 같은 방에서 여러 번 눌러도 기록은 하루 다섯 번까지
     await addMsg(db, t.id, "system", `카카오톡 상담으로 연결했어요.${trail.length ? ` (본 내용: ${trail.join(" → ")})` : ""}`, JSON.stringify({ handoff: true, trail }));
-    const how = gate === "link" && !t.kakao_ok ? "clicked" : t.kakao_how;
-    await D.run(db, "UPDATE chat_threads SET status=CASE WHEN status='bot' THEN 'kakao' ELSE status END, kakao_how=?, inquiry_at=? WHERE id=?", how || "", now(), t.id);
+    await D.run(db, "UPDATE chat_threads SET status=CASE WHEN status='bot' THEN 'kakao' ELSE status END, kakao_how=?, inquiry_at=? WHERE id=?", t.friend_clicked ? "clicked" : "", now(), t.id);
   }
   return json({ ok: true, chatUrl: `${channelUrl(s.channel)}/chat` }, 200, NOSTORE);
 }
@@ -480,8 +400,6 @@ async function handoff(env, db, b, s, ip, gate) {
 async function inquiry(env, db, b, s, url, ip, gate) {
   const t = await getThread(db, b.tid);
   if (!t) return json({ error: "대화가 만료되었습니다. 창을 닫고 다시 열어 주세요." }, 400, NOSTORE);
-  const stop = friendGate(t, gate);
-  if (stop) return stop;
   const email = cap(String(b.email || "").trim().toLowerCase(), 120);
   const phone = D.normalizePhone(String(b.phone || ""));
   const name = cap(String(b.name || "").trim(), 60);
@@ -491,7 +409,7 @@ async function inquiry(env, db, b, s, url, ip, gate) {
   if (text.length < 2) return json({ error: "문의 내용을 적어 주세요.", field: "body" }, 400, NOSTORE);
   if (!b.agree) return json({ error: "개인정보 수집 · 이용에 동의해 주세요.", field: "agree" }, 400, NOSTORE);
   if (!(await takeQuota(db, `chat-inq:${ip || "?"}`, 10))) return json({ error: "오늘은 문의를 더 남길 수 없어요. 전화로 연락 주세요." }, 429, NOSTORE);
-  const how = gate === "link" && !t.kakao_ok ? "clicked" : t.kakao_how;
+  const how = t.friend_clicked ? "clicked" : "";
   await D.run(db, `UPDATE chat_threads SET status='open', email=?, phone=?, name=?, inquiry_at=?, visitor_unread=visitor_unread+1,
     kakao_how=? WHERE id=?`, email, phone, name, now(), how || "", t.id);
   await addMsg(db, t.id, "user", text, JSON.stringify({ inquiry: true }));
@@ -507,7 +425,7 @@ async function inquiry(env, db, b, s, url, ip, gate) {
   }
   return json(threadState(await getThread(db, t.id), publicMsgs(await listMsgs(db, t.id))), 200, NOSTORE);
 }
-export const FRIEND_LABEL = { kakao: "친구 확인됨(카카오)", unverified: "확인 못 함(예전 기록)", clicked: "추가 버튼만 누름(카카오 열쇠 없어 확인 불가)" };
+export const FRIEND_LABEL = { clicked: "채널 추가 버튼 누름" };
 
 // ---------- 운영사 상담함 (/super/chat) ----------
 export async function listThreads(db, { filter = "open", limit = 100 } = {}) {

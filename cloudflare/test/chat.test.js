@@ -49,19 +49,17 @@ function mockFetch({ ai, relation = "ADDED", channelsStatus = 200 } = {}) {
   return { calls, restore: () => { globalThis.fetch = real; } };
 }
 
-test("설정 — 기본은 켜짐, 채널은 판매 사이트의 카톡 주소에서, 카카오 열쇠가 없으면 '버튼만' 확인", async () => {
-  const env = await liveEnv();
+test("설정 — 기본은 켜짐, 채널은 판매 사이트의 카톡 주소에서, 채널 추가는 권하기만(soft)", async () => {
+  const env = await liveEnv({ KAKAO_REST_KEY: "k" });
   const r = await get(env, "/chat/config");
   assert.equal(r.status, 200);
   const c = await r.json();
   assert.equal(c.enabled, true);
   assert.equal(c.channelUrl, "https://pf.kakao.com/_AITdn");
-  assert.equal(c.gate, "link");
+  assert.equal(c.chatUrl, "https://pf.kakao.com/_AITdn/chat");
+  assert.equal(c.gate, "soft", "카카오 열쇠가 있어도 막지 않는다");
   assert.equal(c.ai, false);
-  const env2 = await liveEnv({ KAKAO_REST_KEY: "k", ANTHROPIC_API_KEY: "sk-ant-x" });
-  const c2 = await (await get(env2, "/chat/config")).json();
-  assert.equal(c2.gate, "kakao");
-  assert.equal(c2.ai, true);
+  assert.equal((await (await get(await liveEnv({ ANTHROPIC_API_KEY: "sk-ant-x" }), "/chat/config")).json()).ai, true);
 });
 
 test("선택지 나무 — 가격이 요금표와 같고, 모든 갈래가 실제 있는 곳으로 이어지며, 링크는 허용된 화면만", () => {
@@ -159,85 +157,27 @@ test("대화방 하나의 하루 AI 질문 수에 상한이 있다", async () =>
   } finally { m.restore(); }
 });
 
-test("카카오 열쇠가 있으면 — 채널 친구 확인 전에는 문의를 받지 않고, 확인되면 받는다", async () => {
+test("채널 추가는 강제하지 않는다 — 추가하지 않아도 카톡 상담 연결 · 문의 양식이 열리고, 누른 사람은 표시된다", async () => {
   const env = await liveEnv({ KAKAO_REST_KEY: "k" });
-  const tid = (await (await post(env, "/chat/friend-click", { page: "/service" })).json()).tid;
-  const form = { tid, email: "kim@shop.kr", phone: "010-1234-5678", name: "김사장", body: "병원 홈페이지 견적이요", agree: true };
-  let r = await post(env, "/chat/inquiry", form);
-  assert.equal(r.status, 409, "버튼만 눌러서는 안 된다");
-  assert.equal((await r.json()).needFriend, true);
-
-  // 카카오로 나간다 — 되돌아오는 주소는 기존 카카오 로그인과 같다
-  const go = await get(env, `/chat/kakao?tid=${tid}&back=/service`);
-  assert.equal(go.status, 302);
-  const to = new URL(go.headers.get("location"));
-  assert.equal(to.searchParams.get("redirect_uri"), `${B}/auth/kakao/callback`);
-  const state = to.searchParams.get("state");
-
-  // 친구가 아니면 되돌려 보낸다
-  let m = mockFetch({ relation: "NONE" });
-  try {
-    const cb = await get(env, `/auth/kakao/callback?code=c&state=${encodeURIComponent(state)}`);
-    assert.equal(cb.headers.get("location"), "/service#chat-nofriend");
-  } finally { m.restore(); }
-  assert.equal((await post(env, "/chat/inquiry", form)).status, 409);
-
-  m = mockFetch({ relation: "ADDED" });
-  try {
-    const cb = await get(env, `/auth/kakao/callback?code=c&state=${encodeURIComponent(state)}`);
-    assert.equal(cb.headers.get("location"), "/service#chat-ok");
-    assert.ok(m.calls.some((c) => c.u.includes("channel_ids=_AITdn")), "우리 채널을 물어봤다");
-    // 로그인 쿠키는 심지 않는다 — 회원 로그인이 아니다
-    assert.ok(!(cb.headers.get("set-cookie") || "").includes("sid="));
-  } finally { m.restore(); }
-  r = await post(env, "/chat/inquiry", form);
-  assert.equal(r.status, 200);
-  const t = await r.json();
-  assert.equal(t.status, "open");
-  assert.equal(t.friend, true);
-  assert.equal(t.inquiry.email, "k***@shop.kr");
-  const row = await D.first(env.DB, "SELECT * FROM chat_threads WHERE id=?", tid);
-  assert.equal(row.kakao_how, "kakao");
-  assert.equal(row.phone, "01012345678");
-});
-
-test("친구 추가 강제 — 카카오 확인 자체가 실패해도 통과시키지 않고, 상담함에 빨간 경고를 띄운다", async () => {
-  const env = await liveEnv({ KAKAO_REST_KEY: "k" });
-  const tid = (await (await post(env, "/chat/friend-click", {})).json()).tid;
-  const go = await get(env, `/chat/kakao?tid=${tid}&back=/esign`);
-  const state = new URL(go.headers.get("location")).searchParams.get("state");
-  const m = mockFetch({ channelsStatus: 403 });
-  try {
-    const cb = await get(env, `/auth/kakao/callback?code=c&state=${encodeURIComponent(state)}`);
-    assert.equal(cb.headers.get("location"), "/esign#chat-setup");
-  } finally { m.restore(); }
-  const row = await D.first(env.DB, "SELECT kakao_ok FROM chat_threads WHERE id=?", tid);
-  assert.equal(row.kakao_ok, 0, "통과시키지 않았다");
-  assert.equal((await post(env, "/chat/handoff", { tid })).status, 409, "카톡 채팅 주소도 주지 않는다");
-  assert.equal((await post(env, "/chat/inquiry", { tid, email: "a@b.kr", phone: "01012345678", body: "x", agree: true })).status, 409, "문의 양식도 막힌다");
-  const s = await superLogin(env);
-  assert.ok((await (await s.get("/super/chat")).text()).includes("카카오 채널 친구 확인이 실패하고 있습니다"));
-});
-
-test("친구 추가 강제 — 카카오 열쇠가 있으면 '추가' 버튼만 눌러서는 통과하지 못한다", async () => {
-  const env = await liveEnv({ KAKAO_REST_KEY: "k" });
-  const tid = (await (await post(env, "/chat/friend-click", {})).json()).tid;
-  await post(env, "/chat/friend-click", { tid });
-  assert.equal((await post(env, "/chat/handoff", { tid })).status, 409);
-});
-
-test("카카오 열쇠가 없으면 '채널 추가' 버튼을 누른 뒤에만 문의를 받는다", async () => {
-  const env = await liveEnv();
   const t0 = await (await post(env, "/chat/ask", { q: "안녕하세요" })).json();
+  const r = await post(env, "/chat/handoff", { tid: t0.tid, trail: ["가격"] });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).chatUrl, "https://pf.kakao.com/_AITdn/chat");
   const form = { tid: t0.tid, email: "a@b.kr", phone: "01099998888", body: "문의", agree: true };
-  assert.equal((await post(env, "/chat/inquiry", form)).status, 409);
-  await post(env, "/chat/friend-click", { tid: t0.tid });
   assert.equal((await post(env, "/chat/inquiry", { ...form, email: "bad" })).status, 400);
   assert.equal((await post(env, "/chat/inquiry", { ...form, agree: false })).status, 400);
-  const r = await post(env, "/chat/inquiry", form);
-  assert.equal(r.status, 200);
-  const row = await D.first(env.DB, "SELECT kakao_how FROM chat_threads WHERE id=?", t0.tid);
-  assert.equal(row.kakao_how, "clicked");
+  assert.equal((await post(env, "/chat/inquiry", form)).status, 200);
+  assert.equal((await D.first(env.DB, "SELECT kakao_how FROM chat_threads WHERE id=?", t0.tid)).kakao_how, "");
+  // '채널 추가하기' 를 누른 손님은 상담함에 표시된다(참고용 — 실제 친구인지는 모른다)
+  const t1 = (await (await post(env, "/chat/friend-click", {})).json()).tid;
+  await post(env, "/chat/friend-click", { tid: t1 });
+  await post(env, "/chat/handoff", { tid: t1 });
+  assert.equal((await D.first(env.DB, "SELECT kakao_how FROM chat_threads WHERE id=?", t1)).kakao_how, "clicked");
+});
+
+test("카카오 로그인으로 확인하던 길은 없앴다 — 기존 카카오 로그인은 그대로", async () => {
+  const env = await liveEnv({ KAKAO_REST_KEY: "k" });
+  assert.equal((await get(env, "/chat/kakao?tid=x")).status, 404);
 });
 
 test("문의 뒤 — 담당자 답은 방문자 창에 보이고, 운영사 메모는 안 보이며, 이어 쓴 말은 AI 가 아니라 담당자에게 간다", async () => {
@@ -345,7 +285,7 @@ test("상담함 — 문의가 목록에 뜨고, 열어서 답하면 방문자 �
   const lt = await list.text();
   assert.ok(lt.includes("이본부장 / OO치킨"));
   assert.ok(lt.includes("가맹 랜딩 견적 &lt;b&gt;부탁&lt;/b&gt;"), "방문자 글은 글자 그대로 — HTML 로 해석하지 않는다");
-  assert.ok(lt.includes("버튼만 누름"), "카카오 확인 방식이 보인다");
+  assert.ok(lt.includes("채널 추가 버튼 누름"), "채널 추가 버튼을 누른 손님이 표시된다");
 
   const th = await s.get(`/super/chat/${tid}`);
   assert.equal(th.status, 200);
@@ -374,16 +314,13 @@ test("상담함 — 문의가 목록에 뜨고, 열어서 답하면 방문자 �
   assert.ok((await C.knowledge(env.DB)).includes("연말 할인 없음"), "운영사가 덧붙인 안내가 AI 지식에 들어간다");
 });
 
-test("상담원 연결 = 카톡 채팅 — 채널 친구 확인 뒤에만 열리고, 어느 갈래에서 넘어갔는지 상담함에 남는다", async () => {
+test("상담원 연결 = 카톡 채팅 — 어느 갈래에서 넘어갔는지 상담함에 남는다", async () => {
   const env = await liveEnv();
   const t0 = await (await post(env, "/chat/ask", { q: "안녕하세요" })).json();
   const tid = t0.tid;
   const send = { tid, trail: ["가격 · 결제가 궁금해요", "카드 결제가 실패하면요?", "<script>"] };
-  let r = await post(env, "/chat/handoff", send);
-  assert.equal(r.status, 409, "채널 추가 전에는 카톡 채팅 주소를 주지 않는다");
-  assert.equal((await r.json()).needFriend, true);
   await post(env, "/chat/friend-click", { tid });
-  r = await post(env, "/chat/handoff", send);
+  const r = await post(env, "/chat/handoff", send);
   assert.equal(r.status, 200);
   assert.equal((await r.json()).chatUrl, "https://pf.kakao.com/_AITdn/chat");
   const row = await D.first(env.DB, "SELECT status, kakao_how FROM chat_threads WHERE id=?", tid);
@@ -405,10 +342,3 @@ test("상담원 연결 = 카톡 채팅 — 채널 친구 확인 뒤에만 열리
   assert.ok((await (await s.get("/super/chat?f=kakao")).text()).includes("카톡으로 연결"));
 });
 
-test("카카오 채널이 비어 있으면 친구 확인도 카톡 연결도 하지 않는다", async () => {
-  const env = await liveEnv();
-  await D.setSetting(env.DB, C.SETTING.channel, "");
-  // 기본값은 판매 사이트의 카톡 주소 — 비워도 그쪽으로 돌아간다(채널을 아예 없애려면 판매 사이트 주소부터 바꾼다)
-  const c = await (await get(env, "/chat/config")).json();
-  assert.equal(c.chatUrl, "https://pf.kakao.com/_AITdn/chat");
-});
