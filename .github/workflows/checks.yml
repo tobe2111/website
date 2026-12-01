@@ -41,10 +41,16 @@ jobs:
       # 저장소에는 의존성이 하나도 없다(외부 의존성 0개가 이 제품의 설계다).
       # playwright 는 검사 도구일 뿐이므로 package.json 에 넣지 않고 여기서만 전역 설치한다.
       # 검사 스크립트들이 `npm root -g` 로 찾으므로 전역이어야 한다.
+      # Ubuntu 패키지 서버(security.ubuntu.com)가 가끔 연결을 끊어 글꼴 설치에서 멈춘다 — 코드와 상관없는 실패라
+      # 잠깐 쉬고 세 번까지 다시 받는다 (실제로 연달아 두 번 이렇게 멈췄다).
       - name: 크로미움 준비
         run: |
           npm i -g playwright
-          npx playwright install --with-deps chromium
+          for i in 1 2 3; do
+            npx playwright install --with-deps chromium && break
+            [ "$i" = 3 ] && exit 1
+            echo "브라우저 준비 실패 ($i/3) — 30초 뒤 다시"; sleep 30; sudo apt-get update -qq || true
+          done
 
       # e2e 스모크(43) · 접근성 20화면(WCAG AA) · 업로드 한계 · 모바일 서명 · 인쇄
       - name: 화면 검사
