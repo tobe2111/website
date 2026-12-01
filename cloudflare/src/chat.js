@@ -135,11 +135,11 @@ export const TREE = {
     go: ["/login", "관리 화면 로그인"], opts: [["구조 변경을 맡기고 싶어요", "@inquiry"]] },
   card: { say: "관리 화면 → 이용료 결제에서 카드를 바꾸실 수 있어요. 결제가 실패한 상태였다면 바꾸는 즉시 다시 결제돼요.",
     go: ["/login", "관리 화면 로그인"], opts: [["관리 화면에 못 들어가요", "@inquiry"]] },
-  login: { say: "로그인 화면의 '비밀번호 찾기'로 새 비밀번호를 받으실 수 있어요. 그래도 안 되면 담당자에게 남겨 주세요 — 확인 후 들어가실 수 있게 해 드려요.",
-    go: ["/login", "로그인 화면 열기"], opts: [["담당자에게 남길게요", "@inquiry"]] },
+  login: { say: "로그인 화면의 '비밀번호 찾기'로 새 비밀번호를 받으실 수 있어요. 그래도 안 되면 상담원에게 말씀해 주세요 — 확인 후 들어가실 수 있게 해 드려요.",
+    go: ["/login", "로그인 화면 열기"], opts: [["상담원과 이야기할래요", "@inquiry"]] },
 
-  other: { say: "궁금한 걸 직접 적어 주시면 AI가 먼저 답해 드려요. 바로 담당자에게 남기셔도 돼요.",
-    opts: [["직접 물어볼게요", "@ask"], ["담당자에게 문의하기", "@inquiry"]] },
+  other: { say: "궁금한 걸 직접 적어 주시면 AI가 먼저 답해 드려요. 바로 상담원과 이야기하셔도 돼요.",
+    opts: [["직접 물어볼게요", "@ask"], ["상담원 연결", "@inquiry"]] },
 };
 export const TREE_ROOT = "root";
 // ---------- 화면에서 보기 링크 ----------
@@ -169,7 +169,7 @@ export async function knowledge(db) {
 const SYSTEM = [
   "너는 유어팀 홈페이지의 상담 챗봇이다. 방문자는 대부분 40~60대 사장님 · 상인회 임원 · 병원 실장님이다.",
   "아래 '알고 있는 것' 안의 내용만 근거로 답한다. 거기 없는 금액 · 기간 · 기능 · 약속은 절대 지어내지 않는다.",
-  "모르는 것이나 고객 사정에 따라 달라지는 것(견적, 일정 확정, 계약, 맞춤 기능, 할인, 결제 오류, 기존 고객의 계정 문제)은 짧게 아는 만큼만 말하고 intent 를 \"inquiry\" 로 둔다. 그러면 화면이 '담당자에게 문의 남기기' 버튼을 띄운다.",
+  "모르는 것이나 고객 사정에 따라 달라지는 것(견적, 일정 확정, 계약, 맞춤 기능, 할인, 결제 오류, 기존 고객의 계정 문제)은 짧게 아는 만큼만 말하고 intent 를 \"inquiry\" 로 둔다. 그러면 화면이 '상담원 연결' 버튼(카카오톡 채팅)을 띄운다.",
   "그 밖에는 intent 를 \"answer\" 로 두고 가능한 한 대화창 안에서 끝낸다.",
   "답은 쉬운 한국어 존댓말, 2~5문장. 전문 용어는 처음 쓸 때 풀어 쓴다. 마크다운 기호(#, **, 표)는 쓰지 않는다. 목록이 필요하면 '· ' 로 줄을 시작한다.",
   "suggestions 에는 방문자가 이어서 물을 만한 짧은 질문을 2~3개(각 20자 안쪽) 넣는다. 방문자 말투로 쓴다(예: '해지하면 위약금 있나요?').",
@@ -231,10 +231,10 @@ export function cleanAi(o) {
   return { answer, intent: o && o.intent === "inquiry" ? "inquiry" : "answer", suggestions, link };
 }
 const AI_FAIL = {
-  busy: "지금 질문이 몰려 답이 늦어지고 있어요. 잠시 뒤 다시 물어봐 주시거나, 아래 버튼으로 담당자에게 남겨 주세요.",
-  slow: "답을 만드는 데 너무 오래 걸렸어요. 질문을 조금 짧게 다시 해 주시거나, 담당자에게 남겨 주세요.",
-  refusal: "그 질문에는 제가 답을 드리기 어려워요. 홈페이지 제작 · 전자계약에 대해 물어봐 주시거나, 담당자에게 남겨 주세요.",
-  down: "지금은 제가 답을 드리기 어려워요. 아래 버튼으로 문의를 남겨 주시면 담당자가 답해 드립니다.",
+  busy: "지금 질문이 몰려 답이 늦어지고 있어요. 잠시 뒤 다시 물어봐 주시거나, 아래 '상담원 연결' 을 눌러 주세요.",
+  slow: "답을 만드는 데 너무 오래 걸렸어요. 질문을 조금 짧게 다시 해 주시거나, 아래 '상담원 연결' 을 눌러 주세요.",
+  refusal: "그 질문에는 제가 답을 드리기 어려워요. 홈페이지 제작 · 전자계약에 대해 물어봐 주시거나, 아래 '상담원 연결' 을 눌러 주세요.",
+  down: "지금은 제가 답을 드리기 어려워요. 아래 '상담원 연결' 을 누르시면 카톡으로 상담원과 이어 드려요.",
 };
 
 // ---------- 대화방 ----------
@@ -304,6 +304,7 @@ export async function handle({ env, db, url, request, ip }) {
   if (p === "/chat/ask" && m === "POST") return ask(env, db, await body(request), ip);
   if (p === "/chat/seen" && m === "POST") return seen(db, await body(request));
   if (p === "/chat/friend-click" && m === "POST") return friendClick(db, await body(request));
+  if (p === "/chat/handoff" && m === "POST") return handoff(env, db, await body(request), s, ip, gateMode(env, s));
   if (p === "/chat/inquiry" && m === "POST") return inquiry(env, db, await body(request), s, url, ip, gateMode(env, s));
   if (p === "/chat/kakao" && m === "GET") return kakaoGo(env, db, url);
   return json({ error: "없는 주소입니다." }, 404, NOSTORE);
@@ -312,7 +313,7 @@ export async function handle({ env, db, url, request, ip }) {
 export function publicConfig(env, s, friends = 0) {
   return {
     enabled: s.enabled, brand: BIZ.name, hours: s.hours, hoursText: hoursText(s.hours), ai: aiReady(env),
-    gate: gateMode(env, s), channelUrl: channelUrl(s.channel), phone: BIZ.phone,
+    gate: gateMode(env, s), channelUrl: channelUrl(s.channel), chatUrl: s.channel ? `${channelUrl(s.channel)}/chat` : "", phone: BIZ.phone,
     tree: TREE, root: TREE_ROOT, email: emailEnabled(env),
     // 1번 그림의 "벌써 N번 초대 중" 자리 — 실제로 확인된 친구 수만, 어느 정도 쌓였을 때만 보인다(작은 숫자는 오히려 깎아 먹는다)
     friends: friends >= FRIENDS_SHOW ? friends : 0,
@@ -353,7 +354,7 @@ async function ask(env, db, b, ip) {
     return json({ tid: t.id, reply, relayed: true }, 200, NOSTORE);
   }
   if (!aiReady(env)) {
-    const reply = { role: "bot", body: "지금은 직접 쓰신 질문에 바로 답을 드리기 어려워요. 담당자에게 문의를 남겨 주시면 직접 답해 드려요.", intent: "inquiry" };
+    const reply = { role: "bot", body: "지금은 직접 쓰신 질문에 바로 답을 드리기 어려워요. 아래 '상담원 연결' 을 누르시면 카톡으로 상담원과 이어 드려요.", intent: "inquiry" };
     await addMsg(db, t.id, "bot", reply.body, JSON.stringify({ intent: "inquiry" }));
     return json({ tid: t.id, reply }, 200, NOSTORE);
   }
@@ -362,7 +363,7 @@ async function ask(env, db, b, ip) {
   const okIp = okThread && await takeQuota(db, `chat-ip:${ip || "?"}`, PER_IP_DAY);
   const okSite = okIp && await takeQuota(db, "chat-site", s.siteMax);
   if (!okSite) {
-    const reply = { role: "bot", body: "오늘은 제가 답할 수 있는 질문 수를 다 썼어요. 담당자에게 문의를 남겨 주시면 직접 답해 드립니다.", intent: "inquiry" };
+    const reply = { role: "bot", body: "오늘은 제가 답할 수 있는 질문 수를 다 썼어요. 아래 '상담원 연결' 을 누르시면 카톡으로 상담원과 이어 드려요.", intent: "inquiry" };
     await addMsg(db, t.id, "bot", reply.body, JSON.stringify({ intent: "inquiry" }));
     return json({ tid: t.id, reply }, 200, NOSTORE);
   }
@@ -446,14 +447,40 @@ export async function kakaoReturn(ctx, st) {
   return to(r.rel === "BLOCKED" ? "blocked" : "nofriend");
 }
 
-// ---------- 문의 남기기 ----------
-async function inquiry(env, db, b, s, url, ip, gate) {
-  const t = await getThread(db, b.tid);
-  if (!t) return json({ error: "대화가 만료되었습니다. 창을 닫고 다시 열어 주세요." }, 400, NOSTORE);
+// 상담원 연결(카톡 채팅 · 문의 양식) 앞의 문턱 — 채널 친구 확인. 통과 못 하면 응답을 돌려준다
+function friendGate(t, gate) {
   if (gate === "kakao" && !t.kakao_ok)
     return json({ error: "카카오톡 채널 친구 추가를 먼저 확인해 주세요.", needFriend: true }, 409, NOSTORE);
   if (gate === "link" && !t.kakao_ok && !t.friend_clicked)
     return json({ error: "카카오톡 채널을 먼저 추가해 주세요.", needFriend: true }, 409, NOSTORE);
+  return null;
+}
+
+// ---------- 상담원 연결 = 카카오톡 채널 1:1 채팅 ----------
+// 상담은 카톡에서 한다 — 손님은 카톡 알림으로 답을 받고, 직원은 채널 관리자 앱으로 휴대폰에서 답한다.
+// 우리는 '어느 갈래를 보다가 넘어갔는지' 만 남긴다(상담함 숫자 · 어떤 질문이 사람을 부르는지).
+// 대화 내용은 카톡으로 넘길 길이 없어, 화면이 요약을 복사해 손님이 붙여넣게 한다.
+async function handoff(env, db, b, s, ip, gate) {
+  let t = await getThread(db, b.tid);
+  if (!t) return json({ error: "대화가 만료되었습니다. 창을 닫고 다시 열어 주세요." }, 400, NOSTORE);
+  const stop = friendGate(t, gate);
+  if (stop) return stop;
+  if (!s.channel) return json({ error: "카카오톡 채널이 아직 준비되지 않았어요." }, 503, NOSTORE);
+  const trail = (Array.isArray(b.trail) ? b.trail : []).map((x) => cap(String(x || "").trim(), 40)).filter(Boolean).slice(-8);
+  if (await takeQuota(db, `chat-kk:${t.id}`, 5)) {   // 같은 방에서 여러 번 눌러도 기록은 하루 다섯 번까지
+    await addMsg(db, t.id, "system", `카카오톡 상담으로 연결했어요.${trail.length ? ` (본 내용: ${trail.join(" → ")})` : ""}`, JSON.stringify({ handoff: true, trail }));
+    const how = gate === "link" && !t.kakao_ok ? "clicked" : t.kakao_how;
+    await D.run(db, "UPDATE chat_threads SET status=CASE WHEN status='bot' THEN 'kakao' ELSE status END, kakao_how=?, inquiry_at=? WHERE id=?", how || "", now(), t.id);
+  }
+  return json({ ok: true, chatUrl: `${channelUrl(s.channel)}/chat` }, 200, NOSTORE);
+}
+
+// ---------- 문의 남기기 (카톡이 어려운 분을 위한 보조 길 — 답은 메일로) ----------
+async function inquiry(env, db, b, s, url, ip, gate) {
+  const t = await getThread(db, b.tid);
+  if (!t) return json({ error: "대화가 만료되었습니다. 창을 닫고 다시 열어 주세요." }, 400, NOSTORE);
+  const stop = friendGate(t, gate);
+  if (stop) return stop;
   const email = cap(String(b.email || "").trim().toLowerCase(), 120);
   const phone = D.normalizePhone(String(b.phone || ""));
   const name = cap(String(b.name || "").trim(), 60);
@@ -483,7 +510,7 @@ export const FRIEND_LABEL = { kakao: "친구 확인됨(카카오)", unverified: 
 
 // ---------- 운영사 상담함 (/super/chat) ----------
 export async function listThreads(db, { filter = "open", limit = 100 } = {}) {
-  const where = filter === "all" ? "1=1" : filter === "done" ? "status='done'" : filter === "bot" ? "status='bot'" : "status IN ('open','answered')";
+  const where = filter === "all" ? "1=1" : filter === "done" ? "status='done'" : filter === "bot" ? "status='bot'" : filter === "kakao" ? "status='kakao'" : "status IN ('open','answered')";
   return D.all(db, `SELECT t.*, (SELECT body FROM chat_messages WHERE thread_id=t.id AND role='user' ORDER BY id DESC LIMIT 1) AS last_q,
     (SELECT COUNT(*) FROM chat_messages WHERE thread_id=t.id AND role='user') AS q_count
     FROM chat_threads t WHERE ${where} ORDER BY (status='open') DESC, updated_at DESC LIMIT ?`, limit);
@@ -494,10 +521,11 @@ export async function counts(db) {
     SUM(CASE WHEN status='answered' THEN 1 ELSE 0 END) AS answered,
     SUM(CASE WHEN created_at >= datetime('now','-7 days') THEN 1 ELSE 0 END) AS week,
     SUM(CASE WHEN created_at >= datetime('now','-7 days') AND status!='bot' THEN 1 ELSE 0 END) AS week_inq,
-    SUM(CASE WHEN created_at >= datetime('now','-7 days') THEN ai_count ELSE 0 END) AS week_ai
+    SUM(CASE WHEN created_at >= datetime('now','-7 days') THEN ai_count ELSE 0 END) AS week_ai,
+    SUM(CASE WHEN inquiry_at >= datetime('now','-7 days') AND status='kakao' THEN 1 ELSE 0 END) AS week_kakao
     FROM chat_threads`).catch(() => null);
   const n = (k) => Number((r && r[k]) || 0);
-  return { open: n("open"), answered: n("answered"), week: n("week"), weekInq: n("week_inq"), weekAi: n("week_ai") };
+  return { open: n("open"), answered: n("answered"), week: n("week"), weekInq: n("week_inq"), weekAi: n("week_ai"), weekKakao: n("week_kakao") };
 }
 export const threadFor = getThread;
 export const messagesFor = listMsgs;

@@ -11,7 +11,7 @@ import { aiReady, gateMode, FRIEND_LABEL } from "./chat.js";
 import { emailEnabled } from "./email.js";
 
 const HERE = "/super/chat";
-const STATUS = { bot: ["AI 대화만", "badge-info"], open: ["답변 필요", "badge-wait"], answered: ["답변함", "badge-ok"], done: ["끝냄", "badge-info"] };
+const STATUS = { bot: ["AI 대화만", "badge-info"], kakao: ["카톡으로 연결", "badge-ok"], open: ["답변 필요", "badge-wait"], answered: ["답변함", "badge-ok"], done: ["끝냄", "badge-info"] };
 const badge = (s) => { const [t, c] = STATUS[s] || [s, "badge-info"]; return `<span class="badge ${c}">${esc(t)}</span>`; };
 const when = (v) => esc(String(v || "").slice(5, 16).replace("-", "/"));
 const head = () => `<link rel="stylesheet" href="${assetUrl("/css/chat.css")}" />`;
@@ -19,9 +19,9 @@ const page = (ctx, title, body) => html(layout({ title, console: "super", user: 
 
 export async function superChat(ctx) {
   const { db, env, query, csrf } = ctx;
-  const filter = ["open", "bot", "done", "all"].includes(query.get("f")) ? query.get("f") : "open";
+  const filter = ["open", "kakao", "bot", "done", "all"].includes(query.get("f")) ? query.get("f") : "open";
   const [rows, n, s] = await Promise.all([C.listThreads(db, { filter }), C.counts(db), C.chatSettings(db)]);
-  const tabs = [["open", `답변할 문의 ${n.open}`], ["bot", "AI 대화만"], ["done", "끝낸 문의"], ["all", "전체"]]
+  const tabs = [["open", `답변할 문의 ${n.open}`], ["kakao", "카톡으로 연결"], ["bot", "AI 대화만"], ["done", "끝낸 문의"], ["all", "전체"]]
     .map(([k, t]) => `<a class="btn btn-sm ${k === filter ? "btn-primary" : "btn-ghost"}" href="${HERE}?f=${k}">${esc(t)}</a>`).join(" ");
   const list = rows.length ? `<ul class="ytc-admin-list">${rows.map((t) => `<li><a href="${HERE}/${esc(t.id)}">
       <span>${badge(t.status)} <b>${esc(t.name || t.email || "방문자")}</b>
@@ -64,7 +64,7 @@ export async function superChat(ctx) {
 
   const body = `<section class="dash dash-shell"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">챗봇 상담함</h1>
-      <p class="dash-sub">회사 사이트 상담창에서 넘어온 문의 — AI 가 답하지 못한 것만 여기로 옵니다</p></div>
+      <p class="dash-sub">상담원 연결은 카카오톡 채널 1:1 채팅으로 갑니다(답은 카카오 채널 관리자 앱에서). 여기에는 카톡이 어려운 분이 남긴 문의와, 어느 갈래에서 카톡으로 넘어갔는지가 쌓입니다</p></div>
       <div class="dash-head-actions"><a href="/super" class="btn btn-ghost btn-sm">운영사 콘솔</a></div></div>
     ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
     ${warn.length ? `<div class="flash flash-err">${warn.map((w) => `<p>${w}</p>`).join("")}</div>` : ""}
@@ -72,7 +72,7 @@ export async function superChat(ctx) {
       <div class="kpi"><span class="kpi-k">답변할 문의</span><b class="kpi-v">${n.open}</b><span class="kpi-u">건</span></div>
       <div class="kpi"><span class="kpi-k">최근 7일 대화</span><b class="kpi-v">${n.week}</b><span class="kpi-u">건</span></div>
       <div class="kpi"><span class="kpi-k">최근 7일 AI 답변</span><b class="kpi-v">${n.weekAi}</b><span class="kpi-u">건</span></div>
-      <div class="kpi"><span class="kpi-k">최근 7일 문의 전환</span><b class="kpi-v">${n.weekInq}</b><span class="kpi-u">건</span></div>
+      <div class="kpi"><span class="kpi-k">최근 7일 카톡 상담 연결</span><b class="kpi-v">${n.weekKakao}</b><span class="kpi-u">건</span></div>
     </div></div>
     <div class="panel"><p>${tabs}</p>${list}</div>
     ${settings}

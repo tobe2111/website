@@ -2,7 +2,8 @@
 //
 // 채널톡과 같은 짜임:
 //   홈(회사 · 운영시간 · 인사 · 문의하기) → 대화(골라 내려가는 선택지 나무 · 이전 단계 · 처음으로)
-//   → 원하는 답이 없을 때만 직접 질문(AI) → 사람이 필요하면 카카오톡 채널 추가 카드 → 문의 쓰기.
+//   → 원하는 답이 없을 때만 직접 질문(AI) → '상담원 연결' → 카카오톡 채널 추가 카드
+//   → 카톡 채팅으로 넘기기(지금까지 본 내용을 복사해 붙여넣게) · 카톡이 어려우면 문의 양식(메일 답변).
 // AI 를 되도록 덜 쓰려고 입력칸은 '직접 물어볼게요' 를 골랐을 때(또는 문의 뒤 담당자에게 이어 쓸 때)만 연다.
 // 움직임은 css/chat.css 가 맡는다. 여기서는 '언제' 만 정한다(클래스 · 순번 --i). 움직임 줄이기 설정을 따른다.
 // 바깥 라이브러리 없음. 글자는 전부 textContent 로 넣는다(서버가 돌려준 글도 HTML 로 해석하지 않는다).
@@ -20,7 +21,7 @@
   };
   var cfg = null, tree = {}, tid = store.get(KEY), thread = null;
   var dock, launch, dot, panel, home, chat, body, foot, input, sendBtn, gate, nudge, recent;
-  var pollT = 0, lastQ = "", busy = false, stack = [], chatStarted = false, closeT = 0;
+  var pollT = 0, lastQ = "", busy = false, stack = [], chatStarted = false, closeT = 0, trail = [];
 
   // ---------- 작은 도우미 ----------
   function el(tag, cls, text) {
@@ -56,7 +57,7 @@
   var ICON_CLOCK = "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.8-13h-1.6v6l5.2 3.1.8-1.3-4.4-2.6z";
   var ICON_X = "M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z";
   function api(method, path, data) {
-    var o = { method: method, headers: { accept: "application/json" }, credentials: "same-origin" };
+    var o = { method: method, headers: { accept: "application/json" }, credentials: "same-origin", keepalive: method === "POST" };
     if (data) { o.headers["content-type"] = "application/json"; o.body = JSON.stringify(data); }
     return fetch(path, o).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; });
@@ -273,6 +274,7 @@
   }
   function target(to, label) {
     bubble("user", label);
+    if (to !== "@inquiry") trail.push(label);
     if (to === "@inquiry") return startInquiry();
     if (to === "@ask") return startAsk();
     if (to === "@root") { stack = []; return node(cfg.root); }
@@ -289,14 +291,14 @@
       var list = (n.opts || []).map(function (o) { return { label: o[0], main: o[1] === "@inquiry", run: function () { target(o[1], o[0]); } }; });
       // 답 갈래 끝마다 '담당자에게 문의하기' 를 둔다 — 이미 같은 목적의 버튼이 있으면 겹치지 않게
       if (id !== cfg.root && id !== "other" && !(n.opts || []).some(function (o) { return o[1] === "@inquiry"; }))
-        list.push({ label: "담당자에게 문의하기", run: function () { target("@inquiry", "담당자에게 문의하기"); } });
+        list.push({ label: "상담원 연결", run: function () { target("@inquiry", "상담원 연결"); } });
       options(list, navFor());
     }, calm ? 0 : back ? 260 : 520);
   }
 
   // ---------- 직접 질문 (AI) ----------
   function startAsk() {
-    bubble("bot", cfg.ai ? "궁금한 걸 아래 칸에 적어 주세요. 제가 먼저 답해 드리고, 어려운 건 담당자에게 넘겨 드릴게요." : "궁금한 걸 아래 칸에 적어 주시면 담당자에게 전달해 드릴게요.");
+    bubble("bot", cfg.ai ? "궁금한 걸 아래 칸에 적어 주세요. 제가 먼저 답해 드리고, 어려운 건 상담원에게 이어 드릴게요." : "궁금한 걸 아래 칸에 적어 주세요. 제가 답하기 어려우면 상담원에게 이어 드릴게요.");
     openInput(cfg.ai ? "예) 병원 홈페이지에 영어 페이지도 되나요?" : "궁금한 걸 적어 주세요");
   }
   function ask(q) {
@@ -305,6 +307,7 @@
     if (!q) return;
     busy = true; sendBtn.disabled = true;
     lastQ = q;
+    trail.push("직접 질문");
     bubble("user", q);
     var t = typing();
     api("POST", "/chat/ask", { tid: tid, q: q, page: here() }).then(function (j) {
@@ -315,7 +318,7 @@
       bubble(r.role === "system" ? "system" : "bot", r.body, r);
       if (j.relayed) { startPoll(); return; }
       var list = (r.suggestions || []).map(function (s) { return { label: s, run: function () { ask(s); } }; });
-      list.push({ label: "담당자에게 문의하기", main: r.intent === "inquiry", run: function () { target("@inquiry", "담당자에게 문의하기"); } });
+      list.push({ label: "상담원 연결", main: r.intent === "inquiry", run: function () { target("@inquiry", "상담원 연결"); } });
       options(list, [{ label: "처음으로", run: function () { bubble("user", "처음으로"); foot.hidden = true; stack = []; node(cfg.root); } }]);
     }).catch(function () {
       t.remove();
@@ -330,13 +333,68 @@
     if (tid) return Promise.resolve(tid);
     return api("POST", "/chat/friend-click", { page: here() }).then(function (j) { setTid(j.tid); return tid; });
   }
+  // '상담원 연결' — 카톡 채팅 직전에 채널 친구 추가를 확인한다(처음부터가 아니라 바로 이 순간에만)
   function startInquiry() {
-    if (thread && thread.inquiry && thread.status !== "done") {
-      bubble("system", "이미 문의를 남기셨어요. 더 적으실 말은 아래 칸에 쓰시면 담당자에게 그대로 전달돼요.");
-      return openInput("담당자에게 이어서 적기");
-    }
-    if (cfg.gate === "none" || (thread && thread.friend)) return inquiryForm();
+    if (cfg.gate === "none" || !cfg.chatUrl || (thread && thread.friend)) return handoffCard();
     showGate();
+  }
+  function friendPassed() {
+    if (thread) thread.friend = true;
+    handoffCard();
+  }
+
+  // ---------- 카톡 채팅으로 넘기기 ----------
+  function summary() {
+    var t = trail.slice(-6);
+    var lines = ["[" + cfg.brand + " 홈페이지 상담]"];
+    if (t.length) lines.push("본 내용: " + t.join(" → "));
+    if (lastQ) lines.push("질문: " + lastQ.slice(0, 200));
+    lines.push("상담 부탁드립니다.");
+    return lines.join("\n");
+  }
+  function copy(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text) {
+    var ta = el("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+    return ok;
+  }
+  function handoffCard() {
+    foot.hidden = true;
+    var st = status();
+    var c = el("div", "ytc-card ytc-hand");
+    var top = el("div", "ytc-hand-top");
+    var ic = el("span", "ytc-hand-ic"); ic.appendChild(svg(ICON_CHAT)); top.appendChild(ic);
+    top.appendChild(el("h3", "", "카카오톡으로 상담원과 이어 드릴게요"));
+    c.appendChild(top);
+    c.appendChild(el("p", "", "아래 내용이 자동으로 복사돼요. 카톡 채팅창에 붙여넣기만 하시면 처음부터 다시 설명하지 않으셔도 돼요."));
+    var text = summary();
+    var box = el("pre", "ytc-hand-sum", text);
+    c.appendChild(box);
+    if (!st.open) c.appendChild(el("p", "ytc-hand-time", "지금은 운영시간이 아니에요 · " + st.line + ". 남겨 두시면 운영시간에 카톡으로 답해 드려요."));
+    var go = el("a", "ytc-btn ytc-btn--kakao ytc-shine");
+    go.href = cfg.chatUrl; go.target = "_blank"; go.rel = "noopener";
+    go.appendChild(svg(ICON_CHAT));
+    go.appendChild(el("span", "", "카톡으로 상담하기"));
+    var done = el("p", "ytc-hand-done"); done.hidden = true; done.setAttribute("role", "status");
+    go.addEventListener("click", function () {
+      // 새 창(카톡)이 열리는 같은 순간에 복사한다 — 브라우저는 '누른 순간' 의 복사만 허락한다
+      copy(text).then(function (ok) {
+        done.textContent = ok ? "복사했어요! 카톡 채팅창에 붙여넣어 주세요." : "카톡 채팅창에 위 내용을 그대로 적어 주세요.";
+        done.hidden = false; replay(done, "ytc-pop");
+      });
+      ensureTid().then(function () { return api("POST", "/chat/handoff", { tid: tid, trail: trail.slice(-8), page: here() }); })
+        .then(function (j) { if (j && j.needFriend) showGate("채널 추가 확인이 아직이에요. 추가하신 뒤 다시 눌러 주세요."); });
+    });
+    c.appendChild(go);
+    c.appendChild(done);
+    var alt = btn("ytc-alt", "카톡이 어려우세요? 여기에 남기면 메일로 답해 드려요", function () { alt.remove(); inquiryForm(); });
+    c.appendChild(alt);
+    body.appendChild(c); scroll();
   }
   function bubblesArt() {
     // 1번 참고 그림의 동전 더미 자리 — 겹쳐 쌓인 말풍선(카톡 노랑 · 하늘색)이 둥실 떠 있다. 바깥 그림 파일 없음
@@ -363,9 +421,9 @@
     gate.setAttribute("aria-label", "카카오톡 채널 추가");
     var x = btn("ytc-gate-x", null, hideGate); x.appendChild(svg(ICON_X)); x.setAttribute("aria-label", "채널 추가 닫기");
     gate.appendChild(x);
-    var k = el("p", "ytc-gate-k ytc-rise", "문의 전 한 가지만");
-    var h = el("h3", "ytc-gate-h ytc-rise", "카카오톡 채널 추가하고\n바로 문의하세요"); h.style.setProperty("--i", "1");
-    var sub = el("p", "ytc-gate-sub ytc-rise", "새 소식 · 이벤트도 카톡으로 알려 드려요"); sub.style.setProperty("--i", "2");
+    var k = el("p", "ytc-gate-k ytc-rise", "상담원 연결 전 한 가지만");
+    var h = el("h3", "ytc-gate-h ytc-rise", "카카오톡 채널 추가하고\n상담원과 바로 채팅하세요"); h.style.setProperty("--i", "1");
+    var sub = el("p", "ytc-gate-sub ytc-rise", "상담 답변 · 새 소식을 카톡으로 받아요"); sub.style.setProperty("--i", "2");
     gate.appendChild(k); gate.appendChild(h); gate.appendChild(sub);
     gate.appendChild(bubblesArt());
     var foot2 = el("div", "ytc-gate-foot ytc-rise");
@@ -384,7 +442,7 @@
     add.href = cfg.channelUrl + "/friend"; add.target = "_blank"; add.rel = "noopener";
     add.appendChild(svg(ICON_CHAT));
     add.appendChild(el("span", "", "채널 추가하기"));
-    var next = btn("ytc-btn ytc-btn--main", cfg.gate === "kakao" ? "추가했어요 · 카카오로 확인" : "추가했어요 · 문의 계속하기");
+    var next = btn("ytc-btn ytc-btn--main", cfg.gate === "kakao" ? "추가했어요 · 카카오로 확인" : "추가했어요 · 상담 이어가기");
     next.hidden = !note;   // 먼저 '추가하기' 를 누르게 한다 — 돌아왔을 때(note)는 바로 보인다
     add.addEventListener("click", function () {
       ensureTid().then(function () { return api("POST", "/chat/friend-click", { tid: tid, page: here() }); })
@@ -400,7 +458,7 @@
         if (cfg.gate === "kakao") {
           store.set(OPENED, "1", true);
           location.href = "/chat/kakao?tid=" + encodeURIComponent(tid) + "&back=" + encodeURIComponent(here() + location.search);
-        } else { hideGate(); inquiryForm(); }
+        } else { hideGate(); friendPassed(); }
       });
     });
     foot2.appendChild(add); foot2.appendChild(next);
@@ -493,7 +551,7 @@
           return;
         }
         go.classList.remove("is-loading");
-        if (j.needFriend) { c.remove(); showGate("채널 추가 확인이 아직이에요. 추가하신 뒤 다시 눌러 주세요."); return; }
+        if (j.needFriend) { showGate("채널 추가 확인이 아직이에요. 추가하신 뒤 다시 눌러 주세요."); return; }
         err.textContent = j.error || "보내지 못했어요. 다시 해 주세요."; err.hidden = false;
         replay(c, "ytc-shake");
         var bad = { email: email, phone: phone, body: text, agree: agree }[j.field];
@@ -642,10 +700,9 @@
     open(function () {
       if (!tag) return;
       if (tag === "ok") {
-        if (thread) thread.friend = true;
         home.hidden = true; chat.hidden = false; chatStarted = true;
-        bubble("system", "카카오톡 채널 추가를 확인했어요. 문의를 남겨 주세요.").classList.add("ytc-msg--done");
-        inquiryForm();
+        bubble("system", "카카오톡 채널 추가를 확인했어요. 이제 상담원과 이어 드릴게요.").classList.add("ytc-msg--done");
+        friendPassed();
       } else if (BACK[tag]) {
         showChat(false);
         showGate(BACK[tag]);

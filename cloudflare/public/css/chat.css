@@ -214,6 +214,21 @@
 .ytc-gate-fine { margin: 12px 0 0; font-size: 13px; color: #8a8a91; }
 .ytc-gate .ytc-btn { min-height: 56px; border-radius: 16px; font-size: 17px; }
 
+/* ── 카톡 채팅으로 넘기기 카드 ── */
+.ytc-hand { border-color: #f4e27a; background: linear-gradient(180deg, #fffbe0 0%, #fff 46%); }
+.ytc-hand-top { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.ytc-hand-top h3 { margin: 0; }
+.ytc-hand-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--ytc-kakao); color: #3c1e1e;
+  animation: ytc-pop .5s .1s var(--ytc-spring) both, ytc-bob 3s 1s ease-in-out infinite; }
+.ytc-hand-ic svg { width: 22px; height: 22px; fill: currentColor; }
+.ytc-hand-sum { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: #fff; border: 1px dashed #d9c75a; font: inherit; font-size: 14px; line-height: 1.6;
+  color: #3a3a3f; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; animation: ytc-rise .5s .15s var(--ytc-ease) both; }
+.ytc-hand-time { margin: 0 0 12px !important; padding: 10px 12px; border-radius: 10px; background: #f4f4f6; font-size: 13.5px !important; color: #3a3a3f; }
+.ytc-hand-done { margin: 10px 0 0; text-align: center; font-size: 14px; font-weight: 700; color: #0e7a3c; }
+.ytc-alt { display: block; width: 100%; min-height: 44px; margin-top: 8px; padding: 8px; border: 0; background: none; color: var(--ytc-muted); font: inherit;
+  font-size: 13.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ytc-alt:hover { color: var(--ytc-ink); }
+
 /* ── 문의 쓰기 카드 ── */
 .ytc-card { margin: 4px 0 14px; padding: 20px 18px; border: 1px solid #ececf0; border-radius: 20px; background: #fff; box-shadow: 0 10px 30px -22px rgba(15, 18, 22, .5);
   animation: ytc-msg-in .5s var(--ytc-ease) both; transition: opacity .3s, transform .3s var(--ytc-ease); }

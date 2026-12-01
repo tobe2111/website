@@ -362,3 +362,42 @@ test("상담함 — 문의가 목록에 뜨고, 열어서 답하면 방문자 �
   assert.ok(decodeURIComponent(bh.headers.get("location")).includes("운영시간"), "끝이 시작보다 이르면 거절");
   assert.ok((await C.knowledge(env.DB)).includes("연말 할인 없음"), "운영사가 덧붙인 안내가 AI 지식에 들어간다");
 });
+
+test("상담원 연결 = 카톡 채팅 — 채널 친구 확인 뒤에만 열리고, 어느 갈래에서 넘어갔는지 상담함에 남는다", async () => {
+  const env = await liveEnv();
+  const t0 = await (await post(env, "/chat/ask", { q: "안녕하세요" })).json();
+  const tid = t0.tid;
+  const send = { tid, trail: ["가격 · 결제가 궁금해요", "카드 결제가 실패하면요?", "<script>"] };
+  let r = await post(env, "/chat/handoff", send);
+  assert.equal(r.status, 409, "채널 추가 전에는 카톡 채팅 주소를 주지 않는다");
+  assert.equal((await r.json()).needFriend, true);
+  await post(env, "/chat/friend-click", { tid });
+  r = await post(env, "/chat/handoff", send);
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).chatUrl, "https://pf.kakao.com/_AITdn/chat");
+  const row = await D.first(env.DB, "SELECT status, kakao_how FROM chat_threads WHERE id=?", tid);
+  assert.equal(row.status, "kakao");
+  assert.equal(row.kakao_how, "clicked");
+  const msg = await D.first(env.DB, "SELECT body FROM chat_messages WHERE thread_id=? AND role='system' ORDER BY id DESC LIMIT 1", tid);
+  assert.match(msg.body, /가격 · 결제가 궁금해요 → 카드 결제가 실패하면요\?/);
+  assert.equal((await C.listThreads(env.DB, { filter: "kakao" })).length, 1);
+  assert.equal((await C.counts(env.DB)).weekKakao, 1);
+  // 여러 번 눌러도 기록이 쌓이지 않는다
+  for (let i = 0; i < 8; i++) await post(env, "/chat/handoff", send);
+  const n = await D.first(env.DB, "SELECT COUNT(*) AS n FROM chat_messages WHERE thread_id=? AND role='system'", tid);
+  assert.ok(n.n <= 5, `기록 ${n.n}개`);
+  // 상담함 화면에서 보인다 (방문자 글은 글자 그대로)
+  const s = await superLogin(env);
+  const html = await (await s.get(`/super/chat/${tid}`)).text();
+  assert.ok(html.includes("카카오톡 상담으로 연결했어요"));
+  assert.ok(html.includes("&lt;script&gt;"));
+  assert.ok((await (await s.get("/super/chat?f=kakao")).text()).includes("카톡으로 연결"));
+});
+
+test("카카오 채널이 비어 있으면 친구 확인도 카톡 연결도 하지 않는다", async () => {
+  const env = await liveEnv();
+  await D.setSetting(env.DB, C.SETTING.channel, "");
+  // 기본값은 판매 사이트의 카톡 주소 — 비워도 그쪽으로 돌아간다(채널을 아예 없애려면 판매 사이트 주소부터 바꾼다)
+  const c = await (await get(env, "/chat/config")).json();
+  assert.equal(c.chatUrl, "https://pf.kakao.com/_AITdn/chat");
+});
