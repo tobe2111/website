@@ -638,3 +638,16 @@ test("3차 독립 검토 반영: 새 키워드 몫을 다음 실행도 기억 ·
   assert.equal(g2.check("nkw-1", "bid_up", { before: 1000, after: 1100 }).ok, true);
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
+
+test("실행 계획표: 어제와 같은 제안은 처음 나온 날을 이어 받아 '며칠째 대기'를 센다", async () => {
+  await A.syncClients(env.DB, [{ id: "5004", name: "y" }]);
+  const day1 = { generatedAt: "2026-11-25T08:00+09:00", totals: {}, plan: [{ id: "neg", title: "제외", firstSeen: "2026-11-25" }] };
+  await A.saveReport(env.DB, "5004", day1, JSON.stringify(day1));
+  const day2 = { generatedAt: "2026-11-30T08:00+09:00", totals: {},
+    plan: [{ id: "neg", title: "제외", firstSeen: "2026-11-30" }, { id: "down:k", title: "새 제안", firstSeen: "2026-11-30" }] };
+  const carried = await A.saveReport(env.DB, "5004", day2, JSON.stringify(day2));
+  assert.deepEqual(carried, { neg: { firstSeen: "2026-11-25", pendingDays: 5 }, "down:k": { firstSeen: "2026-11-30", pendingDays: 0 } });
+  const row = await D.first(env.DB, "SELECT json FROM ads_reports WHERE customer_id='5004'");
+  assert.equal(JSON.parse(row.json).plan[0].pendingDays, 5);          // 저장본에도 이어 붙임 (대시보드가 그대로 보여 줌)
+  assert.equal(A.carryPlan("{bad json", { plan: [] }), null);
+});
