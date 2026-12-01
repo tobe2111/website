@@ -1313,3 +1313,13 @@ test("시험용 한 번에 켜기: 꺼진 고객 모두 발송 켜고, 빈 메�
   const denied = await f("/super/ads/bulk-enable", { method: "POST", headers: { cookie: adminJar, origin: BASE, "content-type": "application/x-www-form-urlencoded" }, body: "email=a@b.kr" });
   assert.notEqual(denied.status, 303);
 });
+
+test("연동 API credentials: 기본은 발송 켠 고객 키만, ?all=1(시험 실행)은 키를 넣은 모든 고객", async () => {
+  const { sealCreds } = await import("../src/naverAds.js");
+  await A.syncClients(env.DB, [{ id: "88001", name: "꺼짐" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=0, naver_creds=? WHERE customer_id='88001'", await sealCreds(env, { apiKey: "k".repeat(20), secret: "s".repeat(20) }, "88001"));
+  const base = await (await api("GET", "/ads/api/credentials")).json();
+  assert.ok(!base.accounts.some((a) => a.customerId === "88001"));
+  const all = await (await api("GET", "/ads/api/credentials?all=1")).json();
+  assert.ok(all.accounts.some((a) => a.customerId === "88001" && a.apiKey === "k".repeat(20)));
+});

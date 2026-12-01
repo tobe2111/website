@@ -280,7 +280,9 @@ export async function handleApi({ env, db, url, request }) {
     // 자동 실행이 광고 계정마다 그 계정의 키로 부르도록 — 발송 켜진 고객 중 키를 저장한 곳만, 연동 키로만
     if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const out = [];
-    for (const c of await D.all(db, "SELECT customer_id, name, naver_creds FROM ads_clients WHERE enabled=1 AND naver_creds != ''")) {
+    // ?all=1 — 시험 실행: 발송을 아직 안 켠 계정의 키도 (그 실행은 메일을 운영사에게만 보내고 광고를 바꾸지 않음)
+    const everyone = url.searchParams.get("all") === "1";
+    for (const c of await D.all(db, `SELECT customer_id, name, naver_creds FROM ads_clients WHERE ${everyone ? "" : "enabled=1 AND "}naver_creds != ''`)) {
       const k = await openCreds(env, c.naver_creds, c.customer_id);
       if (k) out.push({ customerId: c.customer_id, name: c.name, apiKey: k.apiKey, secret: k.secret });
     }
