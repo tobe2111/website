@@ -545,7 +545,7 @@
     var rows = L.map(function (l) {
       var t = String(l.at || "");
       var when = t ? new Date(Date.parse(t) + 9 * 3600000).toISOString().slice(5, 16).replace("T", " ") : "";
-      var state = l.outcome ? '<span class="ads-tag' + (l.outcome === "won" ? " is-new" : "") + '">' + esc(OUT[l.outcome] || "") + (l.outcome === "won" && n(l.won) ? " " + won(l.won) : "") + "</span> " +
+      var state = !BASE ? (l.outcome ? '<span class="ads-tag' + (l.outcome === "won" ? " is-new" : "") + '">' + esc(OUT[l.outcome] || "") + (l.outcome === "won" && n(l.won) ? " " + won(l.won) : "") + "</span>" : "") : l.outcome ? '<span class="ads-tag' + (l.outcome === "won" ? " is-new" : "") + '">' + esc(OUT[l.outcome] || "") + (l.outcome === "won" && n(l.won) ? " " + won(l.won) : "") + "</span> " +
           '<button type="button" class="ads-mark" data-lead="' + esc(l.id) + '" data-lead-out="">지우기</button>'
         : '<button type="button" class="ads-mark" data-lead="' + esc(l.id) + '" data-lead-out="won">계약됨</button> <button type="button" class="ads-mark" data-lead="' + esc(l.id) + '" data-lead-out="lost">아님</button>';
       return '<li><div class="ads-lead-main"><b>' + esc(l.type) + "</b>" + (l.ad ? ' <span class="ads-tag">광고</span>' : "") + ' <span class="ads-muted ads-small">' + esc(when) + "</span>" +
@@ -615,8 +615,12 @@
   var tabs = panes.length > 1 ? '<div class="ads-tabs" role="tablist">' + panes.map(function (p, i) {
     return '<button type="button" role="tab" class="ads-tab' + (i === 0 ? " on" : "") + '" data-pane="' + p[0] + '" aria-selected="' + (i === 0) + '">' + esc(p[1]) + "</button>";
   }).join("") + "</div>" : "";
+  // 예시 리포트(/ads/demo) — 실제 고객이 아니라는 표시와 다음 행동
+  var demoBar = data.demo ? panel('<p class="ads-eyebrow">예시 리포트</p><h1 class="ads-h2">매일 아침 이런 리포트를 받습니다</h1>' +
+    '<p class="ads-sub">아래는 가상의 가게로 만든 예시입니다. 실제 고객 정보는 없습니다. 내 광고로 보고 싶다면 무료 분석 도구에 광고 보고서를 올려 보세요.</p>' +
+    '<div class="ads-actions"><a class="btn btn-primary" href="/ads/tool">무료로 내 광고 분석해 보기</a><a class="btn btn-ghost" href="/ads">서비스 소개</a></div>') : "";
   var setupLink = data.base ? '<p class="ads-small"><a href="' + esc(data.base) + '/setup">⚙ 설정 (마진 · 목표 · 네이버 키 · 자동 운영)</a></p>' : "";
-  app.innerHTML = setupLink + alertBox + tabs + panes.map(function (p, i) {
+  app.innerHTML = demoBar + setupLink + alertBox + tabs + panes.map(function (p, i) {
     return '<div class="ads-pane" role="tabpanel" id="pane-' + p[0] + '"' + (i === 0 ? "" : " hidden") + ">" + p[2]() + "</div>";
   }).join("") + leadListPanel() + weeklyPanel() + askPanel() + actionsPanel() + monthsPanel() + uploadPanel();
   after.forEach(function (fn) { try { fn(); } catch (e) { /* 한 칸이 실패해도 나머지는 보인다 */ } });

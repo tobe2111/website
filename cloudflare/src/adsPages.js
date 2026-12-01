@@ -9,7 +9,7 @@
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
 import { esc, kstStamp } from "./util.js";
-import { LEAD_TYPES, trackStatus, cleanDone, leadList, markLead, weeklyScore, leadSummary } from "./adsTrack.js";
+import { LEAD_TYPES, trackStatus, cleanDone, leadList, markLead, weeklyScore, leadSummary, trackOrigin } from "./adsTrack.js";
 import { layout, assetUrl, flash, ORIGIN } from "./render.js";
 import { html, json, notFoundResponse } from "./http.js";
 import * as D from "./db.js";
@@ -57,6 +57,7 @@ export async function adsLanding(ctx) {
       원가 · 수수료를 뺀 <b>진짜 이익</b>으로 다시 계산해, 올릴 광고 · 내릴 광고 · 끌 광고를 골라 드립니다.</p>
     <div class="ads-actions">
       <a class="btn btn-primary" href="/ads/tool">무료로 내 광고 분석해 보기</a>
+      <a class="btn btn-ghost" href="/ads/demo">예시 리포트 보기</a>
       <a class="btn btn-ghost" href="#contact">상담 문의</a>
     </div>
     <p class="ads-note">무료 분석 도구는 회원가입 없이 바로 씁니다. 올린 파일은 내 컴퓨터 안에서만 계산되고 어디에도 전송되지 않습니다.</p>
@@ -285,6 +286,31 @@ export async function adsDashboard(ctx) {
   </div></div>`;
   return html(layout({ title, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
     scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-chart.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
+}
+
+// 예시 리포트 — 영업 · 소개 페이지에서 "이런 리포트를 받습니다"를 바로 보여 준다. 저장 · 표시 · 질문 단추는 모두 숨김(BASE 없음)
+export async function adsDemo(ctx) {
+  if (offSite(ctx)) return notFoundResponse(ctx);
+  const { DEMO_REPORT } = await import("./adsDemo.js");
+  const today = new Date(Date.now() + 9 * 3600000);
+  const ago = (d, h) => new Date(today.getTime() - d * 86400000 - h * 3600000 - 9 * 3600000).toISOString();
+  const leadList = [
+    { id: 1, at: ago(0, 2), type: "전화 버튼", ad: true, kw: "유어팀 텀블러", q: "유어팀 텀블러 각인", outcome: "", won: 0 },
+    { id: 2, at: ago(0, 5), type: "상담 신청서", ad: true, kw: "텀블러 각인", q: "단체 텀블러 각인", outcome: "won", won: 480000 },
+    { id: 3, at: ago(1, 3), type: "카카오톡 상담", ad: true, kw: "유어팀 텀블러", q: "", outcome: "lost", won: 0 },
+    { id: 4, at: ago(2, 1), type: "전화 버튼", ad: false, kw: "", q: "", outcome: "", won: 0 },
+  ];
+  const mon = (k) => { const d = new Date(today); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) - 7 * k); return d.toISOString().slice(0, 10); };
+  const weekly = [[5, 132000, 4, 0, 0], [4, 128000, 5, 1, 350000], [3, 121000, 6, 2], [2, 110500, 7, 1, 480000], [1, 104000, 8, 2, 820000], [0, 41000, 3, 1, 480000]]
+    .map(([k, cost, adLeads, won = 0, wonValue = 0]) => ({ week: mon(k), cost, costDays: 7, adLeads, leads: adLeads + 1, won, wonValue, applied: k === 3 ? 4 : k === 1 ? 2 : 0,
+      cpl: Math.round(cost / adLeads), partial: k === 0 }));
+  const data = { name: DEMO_REPORT.client.name, report: { ...DEMO_REPORT, tracking: null }, coupang: null, actions: [], saved: 0, appliedSaved: 0, months: [], actionKinds: [],
+    csrf: "", operator: false, base: "", canAsk: false, apply: "", settings: { margin: 30 }, demo: true, leadTracking: true, leadList, weekly };
+  const body = `<div class="ads ads-app"><div class="container">
+    <script type="application/json" id="adsData">${safeJson(data)}</script>
+    <div id="adsApp"><p class="ads-muted">예시 리포트를 불러오는 중입니다…</p></div></div></div>`;
+  return html(layout({ title: "예시 리포트", description: "유어팀 광고 리포트를 받으면 매일 아침 이런 화면을 봅니다 — 키워드별 실제 이익 · 올릴 · 내릴 · 끌 광고 · AI 코멘트.",
+    body, product: PRODUCT, head: CSS(), scripts: js("/js/ads-chart.js", "/js/ads-report.js") }));
 }
 
 const leadData = (c, leads, weekly) => ({
@@ -743,10 +769,11 @@ export async function superAds(ctx, { issued = "" } = {}) {
     if (r.type === "visit") { x.visits += r.n; if (r.src === "ad") x.adVisits += r.n; }
     else if (r.type in LEAD_TYPES) { x.leads += r.n; if (r.src === "ad") x.adLeads += r.n; }
   }
+  const tOrigin = await trackOrigin(db, origin);
   const leadBlock = (c) => {
     const st = trackStatus(c), lc = leadCounts.get(c.customer_id);
     const badge = `<span class="badge ${st.key === "ok" ? "badge-ok" : st.key === "none" ? "badge-muted" : "badge-wait"}">${esc(st.label)}</span>`;
-    const code = c.track_key ? `<script src="${origin}/ct/${c.track_key}.js" async></script>` : "";
+    const code = c.track_key ? `<script src="${tOrigin}/ct/${c.track_key}.js" async></script>` : "";
     return `<details class="ads-small ads-brief" id="lead-${esc(c.customer_id)}"><summary>문의 추적 (우리 코드) ${badge}${lc && lc.leads ? ` <span class="ads-muted">14일 문의 ${lc.leads}건 · 광고로 온 문의 ${lc.adLeads}건</span>` : ""}</summary>
       <p class="panel-hint">고객 홈페이지에 코드 한 줄을 붙이면, 네이버 광고로 들어온 손님이 <b>전화 · 카톡 · 톡톡 · 예약 버튼</b>을 누르거나 <b>상담 신청서</b>를 냈는지 키워드별로 셉니다.
         네이버 전환 추적이 없는 고객도 '문의가 나는 키워드'를 기준으로 판단할 수 있게 됩니다. 이름 · 전화번호 같은 개인정보는 받지 않습니다.

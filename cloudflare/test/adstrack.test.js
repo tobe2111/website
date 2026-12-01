@@ -336,3 +336,23 @@ test("ads. 로 시작하는 주소(ads.ur-team.com)의 첫 화면은 광고 리�
   const other = await f("/");
   assert.notEqual(other.headers.get("location"), "/ads");
 });
+
+test("추적 코드는 이 서비스에 바로 닿는 주소(workers.dev)로 — 회사 사이트를 거치는 주소로 콘솔을 열어도", async () => {
+  await worker.fetch(new Request("https://website.example.workers.dev/ads"), env, { waitUntil() {}, passThroughOnException() {} });
+  assert.equal(await T.trackOrigin(env.DB, "x"), "https://website.example.workers.dev");
+  // 다른 워커(회사 사이트)를 거쳐 온 workers.dev 요청은 기억하지 않음
+  await T.rememberDirect(env.DB, new URL("https://other.example.workers.dev/"), new Request("https://other.example.workers.dev/", { headers: { "cf-worker": "ur-team.com" } }));
+  assert.equal(await T.trackOrigin(env.DB, "x"), "https://website.example.workers.dev");
+  await postForm("/super/ads/client/999/track", { lead_value: "0" });
+  const page = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(page, /https:\/\/website\.example\.workers\.dev\/ct\//);
+});
+
+test("예시 리포트는 로그인 없이 열리고 저장 단추가 없다", async () => {
+  const r = await f("/ads/demo");
+  assert.equal(r.status, 200);
+  const h = await r.text();
+  assert.match(h, /"demo":true/);
+  assert.match(h, /"base":""/);
+  assert.match(h, /예시 생활용품점/);
+});
