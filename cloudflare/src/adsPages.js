@@ -9,7 +9,7 @@
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
 import { esc, kstStamp } from "./util.js";
-import { LEAD_TYPES, trackStatus, cleanDone } from "./adsTrack.js";
+import { LEAD_TYPES, trackStatus, cleanDone, leadList, markLead, weeklyScore, OUTCOMES } from "./adsTrack.js";
 import { layout, assetUrl, flash, ORIGIN } from "./render.js";
 import { html, json, notFoundResponse } from "./http.js";
 import * as D from "./db.js";
@@ -259,8 +259,9 @@ export async function adsDashboard(ctx) {
       <p class="ads-muted">링크가 바뀌었을 수 있습니다. 담당자에게 새 링크를 요청해 주세요.</p></div></section></div>`;
     return html(layout({ title: "페이지를 찾을 수 없습니다", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD }), 404, PRIVATE_HEADERS);
   }
-  const [report, coupang, actions, months, experiment] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
-    A.listActions(ctx.db, c.customer_id), A.listMonths(ctx.db, c.customer_id), A.getExperiment(ctx.db, c.customer_id)]);
+  const [report, coupang, actions, months, experiment, leads, weekly] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
+    A.listActions(ctx.db, c.customer_id), A.listMonths(ctx.db, c.customer_id), A.getExperiment(ctx.db, c.customer_id),
+    c.track_key ? leadList(ctx.db, c.customer_id).catch(() => []) : [], weeklyScore(ctx.db, c.customer_id).catch(() => [])]);
   const title = `${c.name} 광고 리포트`;
   if (!isOperator(ctx)) await A.recordView(ctx.db, c.customer_id).catch(() => {});
   if (report) delete report.diagnostics; // 운영사용 점검 메모는 고객에게 보내지 않는다
@@ -270,14 +271,15 @@ export async function adsDashboard(ctx) {
         <h1 class="ads-h2">${esc(c.name)} 님</h1>
         <p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p>
         <p><a class="btn btn-primary btn-sm" href="/ads/r/${esc(c.token)}/setup">먼저 설정하기 (마진 · 네이버 키)</a></p></section>
-      <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, null, null, actions, months), empty: true })}</script>
+      <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, null, null, actions, months), empty: true, ...leadData(c, leads, weekly) })}</script>
       <div id="adsApp"></div></div></section></div>`;
     // 리포트가 없어도 쿠팡 보고서는 사장님이 직접 올릴 수 있다 — 그 칸만 그린다
     return html(layout({ title, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
       scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
   }
   const body = `<div class="ads ads-app"><div class="container">
-    <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, report, coupang, actions, months), experiment: experiment ? A.experimentLine(experiment) : "" })}</script>
+    <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, report, coupang, actions, months), experiment: experiment ? A.experimentLine(experiment) : "",
+      ...leadData(c, leads, weekly) })}</script>
     <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>
     <noscript><p class="flash flash-err">이 화면은 브라우저의 자바스크립트로 그립니다. 자바스크립트를 켜 주세요.</p></noscript>
   </div></div>`;
@@ -285,6 +287,9 @@ export async function adsDashboard(ctx) {
     scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-chart.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
 }
 
+const leadData = (c, leads, weekly) => ({
+  leadList: leads.map((l) => ({ id: l.id, at: l.at, type: LEAD_TYPES[l.type] || l.type, ad: l.src === "ad", kw: l.kw, q: l.q, outcome: l.outcome, won: l.won })),
+  leadTracking: !!c.track_key, weekly });
 const isOperator = (ctx) => !!(ctx.user && ctx.user.role === "SUPERADMIN");
 function dashData(ctx, c, report, coupang, actions, months) {
   const operator = isOperator(ctx);
@@ -401,6 +406,15 @@ export async function adsMarkAction(ctx) {
     by: operator ? "operator" : "client" }, report, coupang);
   if (r.error) return json({ error: r.error }, 400, NOSTORE);
   return json({ ok: true, id: r.id }, 200, NOSTORE);
+}
+// 문의 하나에 '계약됨(금액) · 계약 안 됨' 표시 — 사장님(링크) · 운영사 둘 다
+export async function adsMarkLead(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return json({ error: "링크가 맞지 않습니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  if (!(await A.takeQuota(ctx.db, "leadmark:" + c.customer_id, 300))) return json({ error: "오늘은 더 표시할 수 없습니다. 내일 다시 해 주세요." }, 429, NOSTORE);
+  const r = await markLead(ctx.db, c.customer_id, ctx.params.lid, String(ctx.form.get("outcome") || ""), ctx.form.get("amount"));
+  return r.error ? json({ error: r.error }, 400, NOSTORE) : json(r, 200, NOSTORE);
 }
 export async function adsDeleteAction(ctx) {
   const c = await clientFromToken(ctx);
@@ -728,6 +742,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <label>문의 1건 가치 <small>(원 · 문의 1건이 평균 벌어 주는 매출. 모르면 0 — 그러면 '문의당 비용'으로 키워드끼리 비교)</small><input type="number" name="lead_value" min="0" step="1000" value="${esc(c.lead_value || 0)}" inputmode="numeric" /></label>
         <label>완료 페이지 주소 <small>(선택 · 신청 완료 · 주문 완료 화면. 쉼표로 여러 개)</small><input type="text" name="done" maxlength="400" value="${esc(cleanDone(c.track_done).join(", "))}" placeholder="/thanks, /order/complete" /></label>
         <label>우리가 만든 랜딩페이지 <small>(선택 · 조직 주소 이름 — 적으면 그 페이지에 코드가 자동으로 붙음)</small><input type="text" name="org" maxlength="80" value="${esc(c.track_org ? (orgSlugs.get(String(c.track_org)) || "") : "")}" placeholder="예: shop" /></label>
+        <input type="hidden" name="lead_alert_set" value="1" />
+        <label class="ads-check ads-wide-all"><input type="checkbox" name="lead_alert" value="1"${c.lead_alert ? " checked" : ""} /> 광고로 새 문의가 오면 사장님 메일로 바로 알림 <small>(받을 메일로 · 하루 30통까지 · 빨리 연락할수록 계약률이 오름)</small></label>
         <div class="ads-client-toggles"><button class="btn btn-primary btn-xs">${c.track_key ? "저장" : "추적 코드 만들기"}</button></div>
       </form>
       ${c.track_key ? `<form method="post" action="/super/ads/client/${esc(c.customer_id)}/track" class="inline-form" data-confirm="문의 추적을 끌까요? 홈페이지에 붙은 코드가 더는 아무것도 보내지 않습니다.">
@@ -752,6 +768,13 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const keyRisk = clients.some((c) => c.naver_creds) && !ctx.env.SESSION_SECRET_IS_WORKER && !ctx.env.ADS_CREDS_SECRET
     ? `<p class="flash flash-err">고객 네이버 키를 잠그는 열쇠(SESSION_SECRET)가 워커 Secret 이 아니라 데이터베이스에 있습니다. 데이터베이스 사본이 새면 키도 열릴 수 있으니,
        설정 · 보안 화면 안내대로 SESSION_SECRET(또는 ADS_CREDS_SECRET)을 Cloudflare 워커 Secret 으로 옮겨 주세요 — 옮긴 뒤 고객 키는 다시 넣어야 합니다.</p>` : "";
+  let missing = null;
+  try { missing = JSON.parse((await D.getSetting(db, "ads_report_missing")) || "null"); } catch {}
+  const todayK = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const missingPanel = missing && missing.date === todayK && missing.missing ? `<section class="panel panel-accent" id="report-missing">
+    <h2 class="panel-title">오늘 리포트 누락 <span class="badge badge-no">${esc(missing.missing)}곳</span></h2>
+    <p class="panel-hint">${esc(missing.cause)}</p><p class="ads-small">받지 못한 고객: ${esc((missing.names || []).join(", "))}${missing.missing > 10 ? " 외" : ""}</p>
+    <p class="ads-small">원인을 고치면 내일 아침 자동 실행에서 정상으로 나갑니다. 오늘 꼭 보내야 하면 GitHub → Actions → naver-ads-report 를 mode=send 로 직접 실행하세요 (이미 받은 고객에게는 두 번 가지 않음). 아래 '지금 실행'은 시험 실행이라 고객에게 보내지 않습니다.</p></section>` : "";
   const autoPanel = autoOn.length || autoPaused ? `<section class="panel${autoPaused ? " panel-accent" : ""}" id="autopilot">
     <h2 class="panel-title">자동 운영 <span class="badge ${autoPaused ? "badge-no" : "badge-ok"}">${autoPaused ? "전체 멈춤" : "작동 중"}</span></h2>
     <p class="panel-hint">켜진 고객 ${autoOn.length}곳 (확장 운영 ${autoOn.filter((c) => c.autopilot_plus).length}곳). ${autoPaused
@@ -1021,7 +1044,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${autoPanel}
+      ${missingPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}

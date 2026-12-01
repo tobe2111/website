@@ -90,7 +90,7 @@ const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods
 const noContent = () => new Response(null, { status: 204, headers: { ...CORS, "cache-control": "no-store" } });
 
 // /ct/열쇠.js — 스크립트 / /ct/e — 신호 받기
-export async function handleTrack({ db, url, request, ip }) {
+export async function handleTrack({ env, db, url, request, ip }) {
   const path = url.pathname;
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const jm = /^\/ct\/([A-Za-z0-9_-]{12,40})\.js$/.exec(path);
@@ -105,13 +105,13 @@ export async function handleTrack({ db, url, request, ip }) {
     if (raw.length > 2000) return noContent();
     let b;
     try { b = JSON.parse(raw); } catch { return noContent(); }
-    await collect(db, b, ip).catch((e) => console.error("ct collect:", e && e.message));
+    await collect(db, b, ip, Date.now(), { env, origin: url.origin }).catch((e) => console.error("ct collect:", e && e.message));
     return noContent();   // 무엇이 와도 같은 답 — 바깥에서 열쇠가 맞는지 떠볼 수 없게
   }
   return new Response("Not Found", { status: 404, headers: CORS });
 }
 
-export async function collect(db, b, ip = "?", now = Date.now()) {
+export async function collect(db, b, ip = "?", now = Date.now(), opts = {}) {
   if (!b || typeof b !== "object") return { ok: false, why: "shape" };
   const key = String(b.k || ""), vid = String(b.v || ""), type = String(b.t || "");
   if (!TRACK_KEY_RE.test(key) || !/^[a-z0-9]{6,40}$/.test(vid) || !TYPES.has(type)) return { ok: false, why: "shape" };
@@ -135,9 +135,11 @@ export async function collect(db, b, ip = "?", now = Date.now()) {
     const v = await D.first(db, `SELECT src, kw_id, ag_id, kw, q FROM ads_track WHERE customer_id=? AND vid=? AND type='visit' AND day>=?
       ORDER BY day DESC LIMIT 1`, c.customer_id, vid, dayBefore(day, ATTR_DAYS));
     const val = type === "buy" ? Math.max(0, Math.min(100_000_000, Math.round(Number(b.val) || 0))) : 0;
-    await D.run(db, `INSERT INTO ads_track (customer_id, day, vid, type, src, kw_id, ag_id, kw, q, value, at) VALUES (?,?,?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(customer_id, day, vid, type) DO UPDATE SET value=MAX(ads_track.value, excluded.value)`,
+    const ins = await D.run(db, `INSERT OR IGNORE INTO ads_track (customer_id, day, vid, type, src, kw_id, ag_id, kw, q, value, at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       c.customer_id, day, vid, type, v ? v.src : "other", v ? v.kw_id : "", v ? v.ag_id : "", v ? v.kw : "", v ? v.q : "", val, at);
+    const fresh = !!(ins && ins.meta && ins.meta.changes);
+    if (!fresh && type === "buy" && val) await D.run(db, "UPDATE ads_track SET value=MAX(value, ?) WHERE customer_id=? AND day=? AND vid=? AND type='buy'", val, c.customer_id, day, vid);
+    if (fresh && opts.env && v && v.src === "ad") await leadAlert(opts.env, db, c.customer_id, { type, kw: v.kw, q: v.q, at }, opts.origin || "").catch(() => {});
   }
   if (Math.random() < 0.002) await D.run(db, "DELETE FROM ads_track WHERE day < ?", dayBefore(day, KEEP_DAYS)).catch(() => {});
   return { ok: true, type };
@@ -173,8 +175,9 @@ export async function leadSummary(db, cid, since, until) {
       else if (isLead) { x.leads += n; x.value += v; x.byType[r.type] = (x.byType[r.type] || 0) + n; }
     }
     if (r.src === "ad" && r.q) {
-      const x = qs.get(r.q) || { q: r.q, visits: 0, leads: 0 };
-      qs.set(r.q, x);
+      const qk = r.q + "|" + (r.ag_id || "");
+      const x = qs.get(qk) || { q: r.q, adgroupId: r.ag_id || "", visits: 0, leads: 0 };
+      qs.set(qk, x);
       if (r.type === "visit") x.visits += n; else if (isLead) x.leads += n;
     }
   }
@@ -208,4 +211,102 @@ export function trackStatus(c, now = Date.now()) {
   const h = (now - Date.parse(c.track_seen)) / 3600000;
   if (h > 72) return { key: "stale", label: "3일 넘게 신호 없음 — 코드가 빠졌는지 확인" };
   return { key: "ok", label: "작동 중" };
+}
+
+
+// ---------- 계약 표시 — 사장님이 '이 문의는 계약됐다(얼마)' 를 남김 → 문의 1건 가치를 실제 기록으로 ----------
+export const OUTCOMES = { won: "계약됨", lost: "계약 안 됨", "": "표시 안 함" };
+export const LEAD_LIST_DAYS = 45;
+export const WIN_DAYS = 90;
+const LEAD_IN = `(${Object.keys(LEAD_TYPES).map((t) => `'${t}'`).join(",")})`;
+
+export async function leadList(db, cid, now = Date.now()) {
+  const since = dayBefore(kstDay(now), LEAD_LIST_DAYS);
+  return D.all(db, `SELECT rowid AS id, day, at, type, src, kw, q, outcome, won FROM ads_track
+    WHERE customer_id=? AND day>=? AND type IN ${LEAD_IN} ORDER BY at DESC LIMIT 150`, String(cid), since);
+}
+
+export async function markLead(db, cid, id, outcome, amount) {
+  if (!/^\d{1,15}$/.test(String(id))) return { error: "없는 문의입니다." };
+  if (!(outcome in OUTCOMES)) return { error: "표시가 맞지 않습니다." };
+  const won = outcome === "won" ? Math.max(0, Math.min(1_000_000_000, Math.round(Number(String(amount ?? "").replace(/[^\d.]/g, "")) || 0))) : 0;
+  const r = await D.run(db, `UPDATE ads_track SET outcome=?, won=?, won_at=? WHERE rowid=? AND customer_id=? AND type IN ${LEAD_IN}`,
+    outcome, won, outcome ? new Date().toISOString() : "", Number(id), String(cid));
+  if (!r || !r.meta || !r.meta.changes) return { error: "없는 문의입니다." };
+  return { ok: true, outcome, won };
+}
+
+// 최근 90일 광고 문의 중 계약 기록 — 자동 실행이 문의 1건 가치 · 키워드별 계약률을 계산
+export async function winsSummary(db, cid, until) {
+  const rows = await D.all(db, `SELECT kw_id, kw, COUNT(*) AS leads, SUM(CASE WHEN outcome='won' THEN 1 ELSE 0 END) AS won,
+      SUM(CASE WHEN outcome='won' THEN won ELSE 0 END) AS value, SUM(CASE WHEN outcome!='' THEN 1 ELSE 0 END) AS marked
+    FROM ads_track WHERE customer_id=? AND day>? AND day<=? AND src='ad' AND type IN ${LEAD_IN} GROUP BY kw_id, kw`,
+    String(cid), dayBefore(until, WIN_DAYS), until);
+  const out = { leads: 0, won: 0, value: 0, marked: 0, keywords: {} };
+  for (const r of rows) {
+    const n = Number(r.leads) || 0, w = Number(r.won) || 0, v = Number(r.value) || 0;
+    out.leads += n; out.won += w; out.value += v; out.marked += Number(r.marked) || 0;
+    const k = r.kw_id || (r.kw ? "name:" + r.kw : "");
+    if (!k) continue;
+    const x = out.keywords[k] || (out.keywords[k] = { leads: 0, won: 0, value: 0 });
+    x.leads += n; x.won += w; x.value += v;
+  }
+  // 표시를 하나도 안 한 계정은 '계약 0' 이 아니라 '모름' — 판단에 쓰지 않게 비움
+  return out.marked ? out : { leads: 0, won: 0, value: 0, marked: 0, keywords: {} };
+}
+
+// ---------- 주간 성적표 — 주마다 광고비 · 광고 문의 · 문의당 비용 · 계약 · 네이버에 바꾼 것 ----------
+export async function weeklyScore(db, cid, now = Date.now(), weeks = 8) {
+  const today = kstDay(now);
+  const dow = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7;          // 월요일 = 0
+  const thisMon = dayBefore(today, dow);
+  const start = dayBefore(thisMon, (weeks - 1) * 7);
+  const wk = (day) => dayBefore(day, (new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7);
+  const [cost, leads, acts] = await Promise.all([
+    D.all(db, "SELECT date, cost FROM ads_history WHERE customer_id=? AND date>=?", String(cid), start),
+    D.all(db, `SELECT day, src, outcome, won FROM ads_track WHERE customer_id=? AND day>=? AND type IN ${LEAD_IN}`, String(cid), start).catch(() => []),
+    D.all(db, "SELECT done_at FROM ads_actions WHERE customer_id=? AND applied=1 AND undone_at='' AND done_at>=?", String(cid), start).catch(() => []),
+  ]);
+  const map = new Map();
+  for (let i = 0; i < weeks; i++) {
+    const w = dayBefore(thisMon, 7 * i);
+    map.set(w, { week: w, cost: 0, costDays: 0, adLeads: 0, leads: 0, won: 0, wonValue: 0, applied: 0 });
+  }
+  const get = (day) => map.get(wk(day));
+  for (const r of cost) { const x = get(r.date); if (x) { x.cost += Number(r.cost) || 0; x.costDays++; } }
+  for (const r of leads) {
+    const x = get(r.day); if (!x) continue;
+    x.leads++; if (r.src === "ad") x.adLeads++;
+    if (r.outcome === "won") { x.won++; x.wonValue += Number(r.won) || 0; }
+  }
+  for (const r of acts) { const x = get(new Date(Date.parse(r.done_at) + 9 * 3600000).toISOString().slice(0, 10)); if (x) x.applied++; }
+  const rows = [...map.values()].filter((x) => x.week >= start && x.week <= thisMon).sort((a, b) => (a.week < b.week ? -1 : 1))
+    .map((x) => ({ ...x, cpl: x.adLeads ? Math.round(x.cost / x.adLeads) : 0, partial: x.week === thisMon }));
+  return rows.some((x) => x.costDays || x.leads) ? rows : [];
+}
+
+
+// ---------- 새 문의 즉시 알림 — 광고로 온 손님이 전화 · 카톡 · 신청을 하면 사장님 메일로 바로 ----------
+// 빨리 연락할수록 계약률이 오른다. 고객마다 켜야 보냄 · 하루 상한 · 메일 설정(RESEND)이 있을 때만.
+export const LEAD_ALERT_DAILY_MAX = 30;
+export async function leadAlert(env, db, cid, lead, origin) {
+  const { emailEnabled, sendEmail, mailShell } = await import("./email.js");
+  if (!emailEnabled(env)) return { skipped: "email" };
+  const c = await D.first(db, "SELECT name, email, token, lead_alert FROM ads_clients WHERE customer_id=?", String(cid));
+  if (!c || !Number(c.lead_alert) || !String(c.email || "").trim()) return { skipped: "off" };
+  const { takeQuota } = await import("./ads.js");
+  if (!(await takeQuota(db, "leadalert:" + cid, LEAD_ALERT_DAILY_MAX))) return { skipped: "quota" };
+  const esc = (x) => String(x || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
+  const when = new Date(Date.parse(lead.at) + 9 * 3600000).toISOString().slice(11, 16);
+  const what = LEAD_TYPES[lead.type] || "문의";
+  const link = origin && c.token ? `${origin}/ads/r/${c.token}#leads` : "";
+  const html = mailShell(`광고로 새 문의가 왔습니다 — ${esc(what)}`,
+    `<p><b>${esc(when)}</b> · ${esc(what)}</p>
+     ${lead.kw ? `<p>광고 키워드: <b>${esc(lead.kw)}</b></p>` : ""}${lead.q ? `<p>손님이 검색한 말: ${esc(lead.q)}</p>` : ""}
+     <p>빨리 연락할수록 계약으로 이어질 확률이 높습니다.${lead.type === "call" ? " (전화 버튼을 누른 것까지 셉니다 — 부재중 전화가 있는지 확인해 보세요)" : ""}</p>
+     ${link ? `<p><a href="${esc(link)}">계약이 되면 리포트에서 '계약됨'을 눌러 주세요 ↗</a> — 어떤 키워드가 실제 매출을 내는지 알 수 있습니다.</p>` : ""}`,
+    "유어팀 광고 리포트");
+  for (const to of String(c.email).split(",").map((x) => x.trim()).filter(Boolean).slice(0, 3))
+    await sendEmail(env, { to, subject: `[광고 문의] ${c.name} — ${what} ${when}`, html });
+  return { sent: true };
 }

@@ -16,7 +16,7 @@ import { cap, EMAIL_RE } from "./util.js";
 import * as D from "./db.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
-import { newTrackKey, cleanDone, leadSummary, forgetOrgKeys } from "./adsTrack.js";
+import { newTrackKey, cleanDone, leadSummary, winsSummary, forgetOrgKeys } from "./adsTrack.js";
 import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, createKeyword, createAdLike, levelOf, sealCreds, openCreds } from "./naverAds.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
@@ -167,7 +167,7 @@ export function clientOut(r) {
     sentOn: r.sent_on || "",
     targetRoas: Number(r.target_roas) || 0,
     // 문의 추적(우리 코드) — 열쇠 자체는 내보내지 않음. 자동 실행은 track 이 켜진 고객만 문의 수를 받아 감
-    track: !!r.track_key, trackSeen: r.track_seen || "", leadValue: Number(r.lead_value) || 0,
+    track: !!r.track_key, trackSeen: r.track_seen || "", leadValue: Number(r.lead_value) || 0, leadAlert: !!r.lead_alert,
     setupBrief: (() => { try { return r.setup_brief ? JSON.parse(r.setup_brief) : null; } catch { return null; } })(),
   };
   if (r.last_at) o.last = { at: r.last_at, cost: r.last_cost, profit: r.last_profit, sales: r.last_sales, alerts: r.last_alerts || 0 };
@@ -338,7 +338,8 @@ export async function handleApi({ env, db, url, request }) {
     const c = await getClient(db, lm[1]);
     if (!c) return jres({ error: "등록되지 않은 고객입니다." }, 404);
     if (!c.track_key) return jres({ installed: false });
-    return jres({ installed: !!c.track_seen, ...(await leadSummary(db, c.customer_id, since, until)) });
+    const [sum, wins] = await Promise.all([leadSummary(db, c.customer_id, since, until), winsSummary(db, c.customer_id, until)]);
+    return jres({ installed: !!c.track_seen, ...sum, wins });
   }
   const tm = /^\/ads\/api\/clients\/(\d{1,20})\/tuning$/.exec(path);
   if (tm) {
@@ -1731,7 +1732,8 @@ export async function superAdsTrack(ctx) {
       org = String(a.id);
     }
   }
-  await D.run(db, "UPDATE ads_clients SET track_key=?, lead_value=?, track_done=?, track_org=? WHERE customer_id=?", key, leadValue, done, org, c.customer_id);
+  const alert = form.has("lead_alert_set") ? (form.get("lead_alert") === "1" ? 1 : 0) : Number(c.lead_alert) || 0;
+  await D.run(db, "UPDATE ads_clients SET track_key=?, lead_value=?, track_done=?, track_org=?, lead_alert=? WHERE customer_id=?", key, leadValue, done, org, alert, c.customer_id);
   forgetOrgKeys();
   if (!c.track_key) await audit(ctx, "문의추적시작", `고객번호 ${c.customer_id}`);
   return back(to, c.track_key ? "문의 추적 설정을 저장했습니다." : "추적 코드를 만들었습니다. 아래 코드 한 줄을 고객 홈페이지에 붙이면 됩니다.");

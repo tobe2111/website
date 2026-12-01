@@ -1054,7 +1054,8 @@ CREATE TABLE IF NOT EXISTS ads_clients (
   track_seen      TEXT NOT NULL DEFAULT '',
   track_done      TEXT NOT NULL DEFAULT '',
   track_org       TEXT NOT NULL DEFAULT '',
-  lead_value      INTEGER NOT NULL DEFAULT 0
+  lead_value      INTEGER NOT NULL DEFAULT 0,
+  lead_alert      INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS ads_reports (
   customer_id TEXT PRIMARY KEY,
@@ -1122,6 +1123,9 @@ CREATE TABLE IF NOT EXISTS ads_track (
   q     TEXT NOT NULL DEFAULT '',
   value INTEGER NOT NULL DEFAULT 0,
   at    TEXT NOT NULL,
+  outcome TEXT NOT NULL DEFAULT '',
+  won   INTEGER NOT NULL DEFAULT 0,
+  won_at TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (customer_id, day, vid, type)
 );
 CREATE INDEX IF NOT EXISTS idx_ads_track_vid ON ads_track(customer_id, vid, day);
@@ -1939,8 +1943,16 @@ async function migrateColumns(db) {
   q     TEXT NOT NULL DEFAULT '',
   value INTEGER NOT NULL DEFAULT 0,
   at    TEXT NOT NULL,
+  outcome TEXT NOT NULL DEFAULT '',
+  won   INTEGER NOT NULL DEFAULT 0,
+  won_at TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (customer_id, day, vid, type))`).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_ads_track_vid ON ads_track(customer_id, vid, day)").run();
+  {
+    const haveT = new Set(((await db.prepare("PRAGMA table_info(ads_track)").all()).results || []).map((c) => c.name));
+    for (const [col, def] of [["outcome", "TEXT NOT NULL DEFAULT ''"], ["won", "INTEGER NOT NULL DEFAULT 0"], ["won_at", "TEXT NOT NULL DEFAULT ''"]])
+      if (!haveT.has(col)) await db.prepare(`ALTER TABLE ads_track ADD COLUMN ${col} ${def}`).run();
+  }
   // 광고 리포트 표가 먼저 만들어진 DB 에 나중에 더한 칸들 (없을 때만 더한다)
   {
     const have = new Set(((await db.prepare("PRAGMA table_info(ads_clients)").all()).results || []).map((c) => c.name));
@@ -1954,7 +1966,7 @@ async function migrateColumns(db) {
       ["autopilot", "INTEGER NOT NULL DEFAULT 0"], ["autopilot_plus", "INTEGER NOT NULL DEFAULT 0"], ["goal", "TEXT NOT NULL DEFAULT 'profit'"], ["naver_creds", "TEXT NOT NULL DEFAULT ''"],
       ["spend_guard", "INTEGER NOT NULL DEFAULT 15"], ["max_daily_cost", "INTEGER NOT NULL DEFAULT 0"], ["margin_confirmed", "INTEGER NOT NULL DEFAULT 0"], ["autopilot_on_at", "TEXT NOT NULL DEFAULT ''"], ["sent_on", "TEXT NOT NULL DEFAULT ''"],
       ["setup_brief", "TEXT NOT NULL DEFAULT ''"], ["target_roas", "INTEGER NOT NULL DEFAULT 0"],
-      ["track_key", "TEXT NOT NULL DEFAULT ''"], ["track_seen", "TEXT NOT NULL DEFAULT ''"], ["track_done", "TEXT NOT NULL DEFAULT ''"], ["track_org", "TEXT NOT NULL DEFAULT ''"], ["lead_value", "INTEGER NOT NULL DEFAULT 0"]];
+      ["track_key", "TEXT NOT NULL DEFAULT ''"], ["track_seen", "TEXT NOT NULL DEFAULT ''"], ["track_done", "TEXT NOT NULL DEFAULT ''"], ["track_org", "TEXT NOT NULL DEFAULT ''"], ["lead_value", "INTEGER NOT NULL DEFAULT 0"], ["lead_alert", "INTEGER NOT NULL DEFAULT 0"]];
     for (const [col, def] of add) if (!have.has(col)) await db.prepare(`ALTER TABLE ads_clients ADD COLUMN ${col} ${def}`).run();
     // 마진 확인 표시를 새로 만들 때: 이미 기본값(25)이 아닌 마진을 넣어 둔 고객은 확인한 것으로 봄
     if (!have.has("margin_confirmed")) await db.prepare("UPDATE ads_clients SET margin_confirmed=1 WHERE margin != 25").run();

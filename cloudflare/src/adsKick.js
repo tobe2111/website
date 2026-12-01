@@ -99,3 +99,42 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
   await save();
   return { done, error: st.lastError || null };
 }
+
+
+// ---------- 리포트 누락 경보 — 정오 반이 지나도 오늘 받아야 할 고객이 리포트를 못 받았으면 운영사에게 ----------
+// GitHub 실행이 아예 안 돌았거나(키 만료 · 예약 누락), 돌다가 고객 몇 곳에서 멈춘 것을 그날 안에 알게 한다.
+export const MISSING_KEY = "ads_report_missing";
+const WATCH_REPORT_AT = 12 * 60 + 30;   // 12:30 KST
+export async function watchReports(env, now = Date.now(), send = null) {
+  const db = env.DB;
+  const t = kst(now), today = ymd(t), mins = t.getUTCHours() * 60 + t.getUTCMinutes();
+  if (mins < WATCH_REPORT_AT) return { skipped: "early" };
+  let prev = null;
+  try { prev = JSON.parse((await D.getSetting(db, MISSING_KEY)) || "null"); } catch {}
+  if (prev && prev.date === today) return { skipped: "done" };
+  const monday = t.getUTCDay() === 1;
+  const due = (await D.all(db, "SELECT customer_id, name, frequency, sent_on FROM ads_clients WHERE enabled=1"))
+    .filter((c) => (c.frequency || "daily") === "daily" || ((c.frequency === "weekly") && monday));
+  const missing = due.filter((c) => c.sent_on !== today);
+  const lastSend = await D.getSetting(db, SEND_LAST_KEY);
+  const ran = !!lastSend && ymd(kst(Date.parse(lastSend))) === today;
+  const out = { date: today, due: due.length, missing: missing.length, names: missing.slice(0, 10).map((c) => c.name),
+    cause: !missing.length ? "" : ran ? "자동 실행은 왔지만 일부 고객에서 멈췄습니다 (그 고객의 네이버 키 · 일시적 오류 가능). GitHub 실행 기록의 실패 줄을 확인해 주세요."
+      : "오늘 아침 자동 실행이 한 번도 오지 않았습니다. GitHub 실행이 시작되지 않았을 수 있습니다 (열쇠 칸의 GitHub 실행 키 만료 · GitHub 장애)." };
+  await D.setSetting(db, MISSING_KEY, JSON.stringify(out));
+  if (!missing.length) return out;
+  const { emailEnabled, sendEmail, mailShell } = await import("./email.js");
+  const env2 = await withStoredKeys(env, db, db).catch(() => env);
+  const sender = send || ((m) => sendEmail(env2, m));
+  if (!send && !emailEnabled(env2)) return { ...out, mailed: 0 };
+  const ops = (await D.all(db, "SELECT email FROM users WHERE role='SUPERADMIN' AND email != ''")).map((u) => u.email).slice(0, 3);
+  const esc = (x) => String(x || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
+  let mailed = 0;
+  for (const to of ops) {
+    const r = await sender({ to, subject: `[광고 리포트] 오늘 ${missing.length}곳이 리포트를 못 받았습니다`,
+      html: mailShell(`오늘 리포트 ${missing.length}곳 누락`, `<p>${esc(out.cause)}</p><p>받지 못한 고객: ${out.names.map(esc).join(", ")}${missing.length > 10 ? " 외" : ""}</p>
+        <p>원인을 고치면 내일 아침 자동 실행에서 정상으로 나갑니다. 오늘 꼭 보내야 하면 GitHub → Actions → naver-ads-report 를 mode=send 로 직접 실행해 주세요 (이미 받은 고객에게는 두 번 가지 않습니다). 콘솔의 '지금 실행'은 시험 실행이라 고객에게 보내지 않습니다.</p>`, "유어팀 광고 리포트") }).catch(() => null);
+    if (r && r.sent) mailed++;
+  }
+  return { ...out, mailed };
+}

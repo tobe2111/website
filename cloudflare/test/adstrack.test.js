@@ -87,7 +87,7 @@ test("광고 방문 뒤의 전화 · 신청은 그 키워드 덕분으로 센다
   const kw = s.keywords.find((k) => k.id === "nkw-1");
   assert.deepEqual([kw.visits, kw.leads, kw.adgroupId, kw.name], [1, 2, "grp-9", "신촌 만화카페"]);
   assert.ok(!s.keywords.some((k) => k.id === "nkw-FAKE"));
-  assert.deepEqual(s.queries[0], { q: "신촌만화카페 추천", visits: 1, leads: 2 });
+  assert.deepEqual(s.queries[0], { q: "신촌만화카페 추천", adgroupId: "grp-9", visits: 1, leads: 2 });
   assert.ok(s.lastSeen);
 });
 
@@ -168,4 +168,103 @@ test("추적을 끄면 열쇠가 사라지고 스크립트도 더는 안 내려�
   assert.equal((await A.getClient(env.DB, "555")).track_key, "");
   assert.equal((await f(`/ct/${key}.js`)).status, 404);
   assert.ok(!(await (await f("/t/land")).text()).includes("/ct/"));
+});
+
+// ── 계약 표시 · 문의 가치 · 주간 성적표 · 누락 경보 · 새 문의 알림
+test("사장님이 문의에 '계약됨(금액)'을 표시하면 자동 실행이 받는 요약에 계약 기록이 실린다", async () => {
+  await A.syncClients(env.DB, [{ id: "777", name: "법률사무소" }]);
+  await postForm("/super/ads/client/777/track", { lead_value: "0", lead_alert_set: "1", lead_alert: "1" });
+  const c = await A.getClient(env.DB, "777");
+  assert.equal(c.lead_alert, 1);
+  const k = c.track_key;
+  for (const [vid, kid] of [["w1aaaaaa", "nkw-a"], ["w2aaaaaa", "nkw-a"], ["w3aaaaaa", "nkw-b"]]) {
+    await T.collect(env.DB, { k, v: vid, t: "visit", a: { s: "ad", kid, gid: "grp-1", kw: kid, q: "이혼 변호사" } }, "5.5.5." + vid.length);
+    await T.collect(env.DB, { k, v: vid, t: "form" }, "5.5.5.1");
+  }
+  const list = await T.leadList(env.DB, "777");
+  assert.equal(list.length, 3);
+  // 고객 링크로 표시 (같은 사이트에서 보낸 폼 + CSRF)
+  const page = await (await f(`/ads/r/${c.token}`)).text();
+  assert.match(page, /"leadTracking":true/);
+  const csrf = (/"csrf":"([^"]+)"/.exec(page) || [])[1];
+  const jar = ""; // 고객 링크는 로그인 없이 — CSRF 씨앗 쿠키만
+  const g = await f(`/ads/r/${c.token}`); const seed = (g.headers.getSetCookie?.() || []).map((x) => x.split(";")[0]).join("; ");
+  const token = (/"csrf":"([^"]+)"/.exec(await g.text()) || [])[1] || csrf;
+  const mark = (id, outcome, amount = "") => f(`/ads/r/${c.token}/leads/${id}`, { method: "POST", headers: { cookie: seed || jar, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: token, outcome, amount }) });
+  const wonRow = list.find((l) => l.kw === "nkw-b");
+  const r = await mark(wonRow.id, "won", "3,000,000원");
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true, outcome: "won", won: 3000000 });
+  await mark(list.find((l) => l.kw === "nkw-a").id, "lost");
+  assert.equal((await mark("999999", "won")).status, 400);
+  const day = A.kstToday();
+  const w = await T.winsSummary(env.DB, "777", day);
+  assert.deepEqual([w.leads, w.won, w.value, w.marked], [3, 1, 3000000, 2]);
+  assert.deepEqual(w.keywords["nkw-b"], { leads: 1, won: 1, value: 3000000 });
+  const api = await (await f(`/ads/api/leads/777?since=${day}&until=${day}`, { headers: { authorization: `Bearer ${syncToken}` } })).json();
+  assert.equal(api.wins.won, 1);
+  assert.equal(api.queries[0].adgroupId, "grp-1");
+  // 표시를 하나도 안 한 계정은 '계약 0' 이 아니라 '모름'
+  assert.equal((await T.winsSummary(env.DB, "555", day)).leads, 0);
+});
+
+test("주간 성적표 — 주마다 광고비 · 광고 문의 · 문의당 비용 · 계약", async () => {
+  const day = A.kstToday();
+  await D.run(env.DB, "INSERT INTO ads_history (customer_id, date, cost, profit) VALUES ('777', ?, 90000, 0)", day);
+  const lastWeek = new Date(Date.parse(day + "T00:00:00Z") - 7 * 86400000).toISOString().slice(0, 10);
+  await D.run(env.DB, "INSERT INTO ads_history (customer_id, date, cost, profit) VALUES ('777', ?, 50000, 0)", lastWeek);
+  const rows = await T.weeklyScore(env.DB, "777");
+  assert.equal(rows.length, 8);
+  const cur = rows.at(-1);
+  assert.equal(cur.partial, true);
+  assert.deepEqual([cur.cost, cur.adLeads, cur.cpl, cur.won, cur.wonValue], [90000, 3, 30000, 1, 3000000]);
+  assert.equal(rows.at(-2).cost, 50000);
+  assert.ok(rows[0].week < rows.at(-1).week);
+  const page = await (await f(`/ads/r/${(await A.getClient(env.DB, "777")).token}`)).text();
+  assert.match(page, /"weekly":\[/);
+});
+
+test("새 문의가 오면 사장님 메일로 바로 알림 (켠 고객만 · 처음 한 번만)", async () => {
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, init) => { if (String(u).includes("resend")) { sent.push(JSON.parse(init.body)); return new Response("{}", { status: 200 }); } return realFetch(u, init); };
+  try {
+    await D.run(env.DB, "UPDATE ads_clients SET email='ceo@law.kr' WHERE customer_id='777'");
+    const k = (await A.getClient(env.DB, "777")).track_key;
+    const mailEnv = { RESEND_API_KEY: "re_x", MAIL_FROM: "a@b.kr" };
+    await T.collect(env.DB, { k, v: "w4aaaaaa", t: "visit", a: { s: "ad", kid: "nkw-c", kw: "상속 변호사", q: "상속 변호사 비용" } }, "6.6.6.6");
+    await T.collect(env.DB, { k, v: "w4aaaaaa", t: "call" }, "6.6.6.6", Date.now(), { env: mailEnv, origin: "https://ex.kr" });
+    await T.collect(env.DB, { k, v: "w4aaaaaa", t: "call" }, "6.6.6.6", Date.now(), { env: mailEnv, origin: "https://ex.kr" });   // 같은 행동 두 번 → 메일 한 번
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0].to, ["ceo@law.kr"]);
+    assert.match(sent[0].subject, /전화 버튼/);
+    assert.match(sent[0].html, /상속 변호사/);
+    // 광고로 온 게 아닌 문의 · 알림 끈 고객은 안 보냄
+    await T.collect(env.DB, { k, v: "nonad0001", t: "form" }, "6.6.6.6", Date.now(), { env: mailEnv });
+    await D.run(env.DB, "UPDATE ads_clients SET lead_alert=0 WHERE customer_id='777'");
+    await T.collect(env.DB, { k, v: "w4aaaaaa", t: "form" }, "6.6.6.6", Date.now(), { env: mailEnv });
+    assert.equal(sent.length, 1);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("리포트 누락 경보 — 12:30 이 지나도 오늘 받아야 할 고객이 못 받았으면 운영사에게 하루 한 번", async () => {
+  const { watchReports, MISSING_KEY } = await import("../src/adsKick.js");
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, frequency='daily', sent_on='' WHERE customer_id IN ('555','777')");
+  const noon = Date.parse(A.kstToday() + "T03:40:00Z");   // 12:40 KST
+  assert.equal((await watchReports(env, Date.parse(A.kstToday() + "T02:00:00Z"))).skipped, "early");
+  const mails = [];
+  const r = await watchReports(env, noon, async (m) => { mails.push(m); return { sent: true }; });
+  assert.equal(r.missing, 2);
+  assert.match(r.cause, /한 번도 오지 않았습니다/);
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].subject, /2곳/);
+  assert.equal((await watchReports(env, noon + 600000, async () => ({ sent: true }))).skipped, "done");
+  const page = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(page, /오늘 리포트 누락/);
+  // 다 받은 날은 조용
+  await D.setSetting(env.DB, MISSING_KEY, "");
+  await D.run(env.DB, "UPDATE ads_clients SET sent_on=? WHERE enabled=1", A.kstToday());
+  const ok = await watchReports(env, noon, async () => { throw new Error("보내면 안 됨"); });
+  assert.equal(ok.missing, 0);
 });
