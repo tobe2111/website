@@ -815,6 +815,21 @@ export async function superAds(ctx, { issued = "" } = {}) {
     </section>`;
   })() : "";
 
+  // 고객 직접 추가 — 네이버 '관리 중인 광고주' 목록에 안 뜨는 계정용. 고객이 없을 때는 펼쳐 둔다.
+  const addPanel = `<section class="panel" id="add"><details${clients.length ? "" : " open"}>
+    <summary class="panel-title">＋ 고객 추가 <span class="ads-small ads-muted">네이버 목록에 안 뜨는 광고 계정을 직접 넣기</span></summary>
+    <p class="panel-hint">대행사 연결만으로 고객이 안 들어오면 여기에 넣습니다. 키를 같이 넣으면 <b>저장 전에 네이버에 실제로 확인</b>하고 잠가 둡니다(다시 보여 주지 않음).
+      키는 비워 두고 추가한 뒤, 고객에게 <b>고객 링크의 ⚙ 설정</b>을 보내 고객이 직접 넣게 해도 됩니다.</p>
+    <form method="post" action="/super/ads/client-add" class="ads-form" autocomplete="off">
+      <label>광고 계정 번호 (CUSTOMER_ID) <input type="text" name="customer_id" inputmode="numeric" required maxlength="24" placeholder="예: 1234567" /></label>
+      <label>고객사 이름 <input type="text" name="name" maxlength="100" placeholder="예: 원목가구몰" /></label>
+      <label>액세스라이선스 (선택) <input type="password" name="naver_api_key" autocomplete="off" /></label>
+      <label>비밀키 (선택) <input type="password" name="naver_secret" autocomplete="off" /></label>
+      <p class="ads-small ads-muted">세 값은 고객의 네이버 광고 계정 → <b>도구 → API 사용 관리</b>에 있습니다. 새 고객은 <b>발송 꺼짐</b>으로 들어옵니다.</p>
+      <button class="btn btn-primary btn-sm">고객 추가</button>
+    </form></details>
+  </section>`;
+
   const listPanel = `<section class="panel" id="clients">
     <div class="ads-row"><h2 class="panel-title">고객사 <span class="badge badge-muted">${clients.length}곳</span></h2>
       ${clients.length > 3 ? `<input type="search" class="ads-filter" data-ads-filter placeholder="고객 검색 (이름 · 아이디 · 번호)" aria-label="고객 검색" />` : ""}</div>
@@ -822,7 +837,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       받을 메일 · 마진율을 넣고 <b>발송</b>을 켠 고객만 리포트 · 메일이 나갑니다.
       <b>발송 주기</b>를 주 1회 · 월 1회로 줄여도, 광고비 급증 같은 <b>급한 이상 신호는 주기와 상관없이 바로</b> 보냅니다.</p>
     ${clients.length ? `<div class="ads-clients">${clients.map(row).join("")}</div>`
-      : `<p class="empty">아직 고객이 없습니다. 연동 키를 넣고 자동 실행을 <b>test</b> 로 한 번 돌리면 네이버 광고주 목록이 여기에 들어옵니다.</p>`}
+      : `<p class="empty">아직 고객이 없습니다. 연동 키를 넣고 자동 실행을 <b>test</b> 로 한 번 돌리면 네이버 광고주 목록이 여기에 들어옵니다. 목록에 안 뜨는 계정은 위 <b>고객 추가</b>로 넣으세요.</p>`}
     <p class="panel-hint ads-small">쿠팡은 광고 데이터를 자동으로 가져오는 공개 API 가 없어, 쿠팡 광고센터에서 받은 보고서(.xlsx)를 고객마다 올립니다.
       계산은 이 브라우저 안에서 끝나고 <b>결과만</b> 저장됩니다(원본 파일은 서버로 가지 않습니다). 그 고객의 마진율 · 자연구매 · 최소 클릭 · 부가세 포함 · 직접 전환 14일 기준으로 계산합니다.</p>
     <p class="panel-hint ads-small">마진율: 판매가에서 원가 · 수수료 · 배송비를 뺀 순이익 비율 · 자연구매: 광고가 없어도 샀을 구매 비율 · 최소 클릭: 이보다 적으면 '판단 보류'</p>
@@ -887,6 +902,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       ${keyPanel}
       ${autoPanel}
       ${board}
+      ${addPanel}
       ${listPanel}
       ${alimPanel}
       ${guide}
