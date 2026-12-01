@@ -132,6 +132,11 @@
       "계정 평균보다 문의를 싸게 받는 키워드는 키우고 비싸게 받는 키워드는 줄이도록 판단했습니다. 문의 1건이 평균 얼마의 매출로 이어지는지 알려 주시면 실제 이익까지 계산해 드립니다.</p></div>"
       : EFF ? '<div class="ads-alert is-info"><b>이 계정은 전환 추적이 설정돼 있지 않습니다</b><p>그래서 광고로 실제 남은 돈(이익)은 계산할 수 없고, 클릭 효율로만 판단했습니다. ' +
       "네이버 광고시스템에서 <b>전환 추적(프리미엄 로그 분석)</b>을 설정하면 다음 리포트부터 키워드별 실제 이익까지 계산해 드립니다.</p></div>" : "";
+    // 전환 추적이 없고 우리 문의 추적도 아직이면 — 가장 쉬운 다음 걸음(설정 화면에서 코드 받기)을 알려 준다
+    if (R.mode === "efficiency" && !data.leadTracking && BASE)
+      effNote += '<div class="ads-alert is-info"><b>전화 · 카톡 · 상담 신청을 세면 판단이 훨씬 정확해집니다</b>' +
+        '<p>홈페이지에 코드 한 줄만 붙이면, 광고로 온 손님이 문의했는지 키워드별로 셉니다. 네이버 전환 추적보다 설치가 쉽습니다.</p>' +
+        '<p><a class="btn btn-primary btn-sm" href="' + esc(BASE) + '/setup#track">문의 추적 켜기</a></p></div>';
     var kpis = '<div class="ads-kpis">' +
       kpi("어제 광고비", won(y.cost), "클릭 " + cnt(y.clk) + "회 · 전환매출 " + won(y.sales)) +
       kpi(days + "일 광고비", won(t.cost), "클릭 " + cnt(t.clk) + "회 · 클릭당 " + won(n(t.clk) ? n(t.cost) / n(t.clk) : 0)) +
@@ -545,7 +550,7 @@
     var rows = L.map(function (l) {
       var t = String(l.at || "");
       var when = t ? new Date(Date.parse(t) + 9 * 3600000).toISOString().slice(5, 16).replace("T", " ") : "";
-      var state = l.outcome ? '<span class="ads-tag' + (l.outcome === "won" ? " is-new" : "") + '">' + esc(OUT[l.outcome] || "") + (l.outcome === "won" && n(l.won) ? " " + won(l.won) : "") + "</span> " +
+      var state = !BASE ? (l.outcome ? '<span class="ads-tag' + (l.outcome === "won" ? " is-new" : "") + '">' + esc(OUT[l.outcome] || "") + (l.outcome === "won" && n(l.won) ? " " + won(l.won) : "") + "</span>" : "") : l.outcome ? '<span class="ads-tag' + (l.outcome === "won" ? " is-new" : "") + '">' + esc(OUT[l.outcome] || "") + (l.outcome === "won" && n(l.won) ? " " + won(l.won) : "") + "</span> " +
           '<button type="button" class="ads-mark" data-lead="' + esc(l.id) + '" data-lead-out="">지우기</button>'
         : '<button type="button" class="ads-mark" data-lead="' + esc(l.id) + '" data-lead-out="won">계약됨</button> <button type="button" class="ads-mark" data-lead="' + esc(l.id) + '" data-lead-out="lost">아님</button>';
       return '<li><div class="ads-lead-main"><b>' + esc(l.type) + "</b>" + (l.ad ? ' <span class="ads-tag">광고</span>' : "") + ' <span class="ads-muted ads-small">' + esc(when) + "</span>" +
@@ -615,8 +620,12 @@
   var tabs = panes.length > 1 ? '<div class="ads-tabs" role="tablist">' + panes.map(function (p, i) {
     return '<button type="button" role="tab" class="ads-tab' + (i === 0 ? " on" : "") + '" data-pane="' + p[0] + '" aria-selected="' + (i === 0) + '">' + esc(p[1]) + "</button>";
   }).join("") + "</div>" : "";
+  // 예시 리포트(/ads/demo) — 실제 고객이 아니라는 표시와 다음 행동
+  var demoBar = data.demo ? panel('<p class="ads-eyebrow">예시 리포트</p><h1 class="ads-h2">매일 아침 이런 리포트를 받습니다</h1>' +
+    '<p class="ads-sub">아래는 가상의 가게로 만든 예시입니다. 실제 고객 정보는 없습니다. 내 광고로 보고 싶다면 무료 분석 도구에 광고 보고서를 올려 보세요.</p>' +
+    '<div class="ads-actions"><a class="btn btn-primary" href="/ads/tool">무료로 내 광고 분석해 보기</a><a class="btn btn-ghost" href="/ads">서비스 소개</a></div>') : "";
   var setupLink = data.base ? '<p class="ads-small"><a href="' + esc(data.base) + '/setup">⚙ 설정 (마진 · 목표 · 네이버 키 · 자동 운영)</a></p>' : "";
-  app.innerHTML = setupLink + alertBox + tabs + panes.map(function (p, i) {
+  app.innerHTML = demoBar + setupLink + alertBox + tabs + panes.map(function (p, i) {
     return '<div class="ads-pane" role="tabpanel" id="pane-' + p[0] + '"' + (i === 0 ? "" : " hidden") + ">" + p[2]() + "</div>";
   }).join("") + leadListPanel() + weeklyPanel() + askPanel() + actionsPanel() + monthsPanel() + uploadPanel();
   after.forEach(function (fn) { try { fn(); } catch (e) { /* 한 칸이 실패해도 나머지는 보인다 */ } });

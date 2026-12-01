@@ -1,0 +1,856 @@
+// 예시 리포트 (/ads/demo) — 영업용 샘플. 실제 고객 정보는 하나도 없다: 판단 프로그램의 시험용 가짜 데이터로 만든 리포트다.
+// 리포트 모양이 바뀌면 revate 의 시험 데이터(FakeAPI)로 다시 뽑아 이 파일을 덮어쓴다.
+export const DEMO_REPORT = {
+"insights": [
+{
+"type": "device",
+"title": "기기: PC 은(는) 평균보다 효율이 낮음",
+"detail": "이 구간 실제 ROAS 50% (계정 평균 300%). 네이버 광고 기기 입찰 가중치를 PC 50% 정도로 낮추는 것을 추천합니다."
+},
+{
+"type": "device",
+"title": "기기: 모바일 은(는) 평균보다 잘 됨",
+"detail": "실제 ROAS 800% (계정 평균 300%, 손익분기 333% 이상). 기기 입찰 가중치를 모바일 150% 정도로 올려볼 만합니다."
+},
+{
+"type": "hour",
+"title": "시간대: 0~3시 은(는) 평균보다 효율이 낮음",
+"detail": "이 구간 실제 ROAS 0% (계정 평균 360%). 네이버 광고 시간대 입찰 가중치를 0~3시 50% 정도로 낮추는 것을 추천합니다."
+},
+{
+"type": "hour",
+"title": "시간대: 20~23시 은(는) 평균보다 잘 됨",
+"detail": "실제 ROAS 600% (계정 평균 360%, 손익분기 333% 이상). 시간대 입찰 가중치를 20~23시 150% 정도로 올려볼 만합니다."
+},
+{
+"type": "shopping",
+"title": "손해 보는 쇼핑 상품 1개",
+"detail": "광고비 60,000원 · 예) 머그컵"
+},
+{
+"type": "adcopy",
+"title": "클릭률이 낮은 광고 문구 1개",
+"detail": "같은 광고그룹 평균보다 30% 이상 덜 눌립니다. 새 문구 제안을 확인해보세요."
+},
+{
+"type": "negative",
+"title": "제외 키워드 후보 2개",
+"detail": "살 사람이 아닐 가능성이 큰 검색어로 20,000원가 나갔습니다. 예) 텀블러 무료 나눔, 텀블러 도매"
+},
+{
+"type": "adcopy",
+"title": "확실히 덜 눌리는 문구 1개",
+"detail": "같은 광고그룹의 다른 문구보다 클릭률이 낮다는 것이 통계적으로 확실합니다(95%). 진 문구를 끄고 새 문구를 시험해보세요."
+},
+{
+"type": "quality",
+"title": "품질지수가 낮은 키워드 1개",
+"detail": "품질지수가 낮으면 같은 순위를 더 비싸게 삽니다. 텀블러: 문구와 클릭률은 괜찮습니다 — 광고를 누르면 가는 페이지가 이 키워드 내용과 맞는지 확인하세요 (낮은 키워드 광고비 합계 200,000원)"
+},
+{
+"type": "budget",
+"title": "'파워링크_일반' 예산이 18시쯤 바닥남",
+"detail": "하루 예산 20,000원 중 21,536원 사용 후 18시 이후 광고가 꺼졌습니다. 저녁 시간 손님을 놓치고 있습니다. 이익이 나지 않는 캠페인이라 예산을 늘리기보다 키워드부터 정리하세요."
+},
+{
+"type": "structure",
+"title": "하루 예산이 없는 캠페인 1개",
+"detail": "예산 한도가 없으면 경쟁이 심한 날 광고비가 크게 나갈 수 있습니다. 평소 하루 광고비의 1.5배 정도로 한도를 두는 것을 추천합니다. 예) 쇼핑검색"
+},
+{
+"type": "structure",
+"title": "확장소재가 하나도 없는 광고그룹 1개",
+"detail": "광고비가 큰 그룹인데 이미지 · 서브링크 · 가격 · 홍보문구 같은 확장소재가 없습니다. 붙이면 광고가 크게 보여 같은 순위에서도 더 많이 눌리고, 품질지수가 올라 클릭 단가가 내려갑니다. 예) 텀블러 상품"
+},
+{
+"type": "structure",
+"title": "확장소재가 한 종류뿐인 광고그룹 1개",
+"detail": "2~3종류(예: 파워링크 이미지 + 서브링크 + 홍보문구)를 함께 쓰면 노출 면적이 커집니다. 예) 그룹A"
+},
+{
+"type": "structure",
+"title": "업체명 키워드가 등록돼 있지 않음",
+"detail": "'예시 생활용품점' 처럼 업체명을 검색한 손님은 이미 사려는 사람입니다. 업체명 키워드가 없으면 경쟁사가 그 검색에 광고를 띄워 손님을 가져갈 수 있습니다. 업체명 · 상호 · 대표 상품명 키워드를 낮은 입찰가로 등록하는 것을 추천합니다."
+}
+],
+"breakdown": {
+"weekday": [
+{
+"key": "월",
+"cost": 60214,
+"clk": 128,
+"conv": 0.0,
+"sales": 0,
+"profit": -60214,
+"roas": 0.0
+},
+{
+"key": "화",
+"cost": 60214,
+"clk": 128,
+"conv": 0.0,
+"sales": 0,
+"profit": -60214,
+"roas": 0.0
+},
+{
+"key": "수",
+"cost": 60214,
+"clk": 128,
+"conv": 0.0,
+"sales": 0,
+"profit": -60214,
+"roas": 0.0
+},
+{
+"key": "목",
+"cost": 60214,
+"clk": 128,
+"conv": 0.0,
+"sales": 0,
+"profit": -60214,
+"roas": 0.0
+},
+{
+"key": "금",
+"cost": 60214,
+"clk": 128,
+"conv": 0.0,
+"sales": 0,
+"profit": -60214,
+"roas": 0.0
+},
+{
+"key": "토",
+"cost": 60214,
+"clk": 128,
+"conv": 0.0,
+"sales": 0,
+"profit": -60214,
+"roas": 0.0
+},
+{
+"key": "일",
+"cost": 60214,
+"clk": 128,
+"conv": 0.0,
+"sales": 0,
+"profit": -60214,
+"roas": 0.0
+}
+],
+"hour": [
+{
+"key": "02",
+"cost": 100000,
+"clk": 100,
+"conv": 0.0,
+"sales": 0,
+"profit": -100000,
+"roas": 0.0
+},
+{
+"key": "20",
+"cost": 150000,
+"clk": 300,
+"conv": 20.0,
+"sales": 900000,
+"profit": 120000,
+"roas": 6.0
+}
+],
+"device": [
+{
+"key": "PC",
+"cost": 200000,
+"clk": 300,
+"conv": 2.0,
+"sales": 100000,
+"profit": -170000,
+"roas": 0.5
+},
+{
+"key": "모바일",
+"cost": 100000,
+"clk": 200,
+"conv": 18.0,
+"sales": 800000,
+"profit": 140000,
+"roas": 8.0
+}
+]
+},
+"shoppingProducts": [
+{
+"id": "nad-p1",
+"name": "보온 텀블러 500ml",
+"level": "product",
+"campaign": "쇼핑검색",
+"adgroup": "텀블러 상품",
+"imp": 12000,
+"clk": 300,
+"cost": 60000,
+"conv": 6.0,
+"sales": 400000,
+"real": 400000,
+"profit": 60000,
+"realRoas": 6.471,
+"be": 3.333,
+"rank": 0.0,
+"bid": 0,
+"campaignId": "cmp-2",
+"adgroupId": "grp-2",
+"useGroupBid": false,
+"suggestedBid": 0,
+"rawRoas": 6.667,
+"verdict": "증액",
+"action": "입찰가·예산 +20% 올리기",
+"note": ""
+},
+{
+"id": "nad-p2",
+"name": "머그컵",
+"level": "product",
+"campaign": "쇼핑검색",
+"adgroup": "텀블러 상품",
+"imp": 8000,
+"clk": 100,
+"cost": 60000,
+"conv": 0.0,
+"sales": 0,
+"real": 0,
+"profit": -60000,
+"realRoas": 0.476,
+"be": 3.333,
+"rank": 0.0,
+"bid": 0,
+"campaignId": "cmp-2",
+"adgroupId": "grp-2",
+"useGroupBid": false,
+"suggestedBid": 0,
+"rawRoas": 0.0,
+"verdict": "중단 검토",
+"action": "광고 끄기(OFF) 검토",
+"note": "평소 구매율이면 클릭 100번에 1.5건이 나는 정도라 구매 0 이 우연일 수도 있음 — 끄기 전 1주 더 지켜보거나 입찰가를 먼저 낮춰도 됨"
+}
+],
+"adCopy": [
+{
+"adId": "nad-a2",
+"adgroupId": "grp-1",
+"campaign": "파워링크_일반",
+"adgroup": "그룹A",
+"headline": "텀블러 판매",
+"description": "텀블러 팝니다",
+"ctr": 0.01,
+"groupCtr": 0.0322,
+"suggestions": [],
+"groupAds": 2
+}
+],
+"negativeKeywords": [
+{
+"term": "텀블러 무료 나눔",
+"campaign": "파워링크_일반",
+"adgroup": "그룹A",
+"adgroupId": "grp-1",
+"cost": 12000,
+"clk": 24,
+"reason": "'무료'(이)가 들어간 검색어 — 살 사람이 아닐 가능성이 큼",
+"kind": "junk"
+},
+{
+"term": "텀블러 도매",
+"campaign": "파워링크_일반",
+"adgroup": "그룹A",
+"adgroupId": "grp-1",
+"cost": 8000,
+"clk": 10,
+"reason": "성과가 나쁜 광고그룹에서 등록하지 않은 검색어로 클릭이 남 (검색어별 구매 수는 네이버가 주지 않아 사람이 확인)",
+"kind": "review"
+}
+],
+"adTests": [
+{
+"adgroup": "그룹A",
+"adgroupId": "grp-1",
+"campaign": "파워링크_일반",
+"winner": "유어팀 텀블러",
+"winnerCtr": 0.05,
+"loserAdId": "nad-a2",
+"loser": "텀블러 판매",
+"loserCtr": 0.01,
+"confidence": 0.999,
+"action": "진 문구 끄고, 이긴 문구를 바탕으로 새 문구 1개 추가"
+}
+],
+"lowQuality": [
+{
+"id": "kw-bad",
+"name": "텀블러",
+"campaign": "파워링크_일반",
+"adgroup": "그룹A",
+"adgroupId": "grp-1",
+"qi": 2,
+"cost": 200000,
+"clk": 300,
+"cause": "landing",
+"fix": "문구와 클릭률은 괜찮습니다 — 광고를 누르면 가는 페이지가 이 키워드 내용과 맞는지 확인하세요"
+}
+],
+"budgetLimited": [
+{
+"campaignId": "cmp-1",
+"campaign": "파워링크_일반",
+"budget": 20000,
+"spent": 21536,
+"stopHour": 18,
+"verdict": "감액",
+"steady": true,
+"weekAvg": 43071,
+"title": "'파워링크_일반' 예산이 18시쯤 바닥남",
+"detail": "하루 예산 20,000원 중 21,536원 사용 후 18시 이후 광고가 꺼졌습니다. 저녁 시간 손님을 놓치고 있습니다. 이익이 나지 않는 캠페인이라 예산을 늘리기보다 키워드부터 정리하세요."
+}
+],
+"structure": [
+{
+"type": "structure",
+"title": "하루 예산이 없는 캠페인 1개",
+"detail": "예산 한도가 없으면 경쟁이 심한 날 광고비가 크게 나갈 수 있습니다. 평소 하루 광고비의 1.5배 정도로 한도를 두는 것을 추천합니다. 예) 쇼핑검색"
+},
+{
+"type": "structure",
+"title": "확장소재가 하나도 없는 광고그룹 1개",
+"detail": "광고비가 큰 그룹인데 이미지 · 서브링크 · 가격 · 홍보문구 같은 확장소재가 없습니다. 붙이면 광고가 크게 보여 같은 순위에서도 더 많이 눌리고, 품질지수가 올라 클릭 단가가 내려갑니다. 예) 텀블러 상품"
+},
+{
+"type": "structure",
+"title": "확장소재가 한 종류뿐인 광고그룹 1개",
+"detail": "2~3종류(예: 파워링크 이미지 + 서브링크 + 홍보문구)를 함께 쓰면 노출 면적이 커집니다. 예) 그룹A"
+},
+{
+"type": "structure",
+"title": "업체명 키워드가 등록돼 있지 않음",
+"detail": "'예시 생활용품점' 처럼 업체명을 검색한 손님은 이미 사려는 사람입니다. 업체명 키워드가 없으면 경쟁사가 그 검색에 광고를 띄워 손님을 가져갈 수 있습니다. 업체명 · 상호 · 대표 상품명 키워드를 낮은 입찰가로 등록하는 것을 추천합니다."
+}
+],
+"tracking": {
+"status": "unknown",
+"summary": "광고에 연결된 페이지 주소를 찾지 못해 점검하지 못했습니다.",
+"pages": []
+},
+"naverShown": {
+"cost": 421500,
+"sales": 1300000,
+"clk": 903,
+"roas": 3.084
+},
+"summary": [
+"광고비 421,500원, 네이버 표시 전환매출 1,300,000원 (ROAS 308%).",
+"마진 30% 기준 광고로 실제 손해 본 돈은 31,500원입니다. (손익분기 ROAS 333%)",
+"끄기를 검토할 키워드 1개 (광고비 200,000원) 예) 텀블러",
+"입찰가를 낮출 키워드 1개 (광고비 100,000원) 예) 유어팀 텀블러"
+],
+"client": {
+"id": "0",
+"name": "예시 생활용품점"
+},
+"generatedAt": "2026-12-01T23:10+09:00",
+"kind": "daily",
+"period": {
+"since": "2026-11-02",
+"until": "2026-11-29",
+"days": 28,
+"lagDays": 0
+},
+"convBasis": {
+"basis": "purchase",
+"name": "구매 전환만"
+},
+"lagCorrection": {
+"factor": 1.0,
+"completeness": 0.4,
+"recentDays": 2
+},
+"settings": {
+"margin": 30,
+"organic": 0.0,
+"minClicks": 30,
+"vat": false,
+"upRatio": 1.3,
+"downRatio": 0.7,
+"step": 0.2,
+"goal": "profit",
+"targetRoas": 0.0
+},
+"mode": "profit",
+"totals": {
+"cost": 421500,
+"sales": 1300000,
+"real": 1300000,
+"profit": -31500,
+"imp": 34100,
+"clk": 903,
+"conv": 26.0,
+"roas": 3.084,
+"realRoas": 3.084
+},
+"byVerdict": {
+"중단 검토": {
+"count": 1,
+"cost": 200000,
+"profit": -200000
+},
+"감액": {
+"count": 1,
+"cost": 100000,
+"profit": 170000
+},
+"증액": {
+"count": 0,
+"cost": 0,
+"profit": 0
+},
+"유지": {
+"count": 1,
+"cost": 120000,
+"profit": 0
+},
+"판단 보류": {
+"count": 1,
+"cost": 1500,
+"profit": -1500
+}
+},
+"lossCost": 201500,
+"saving": 220000,
+"breakEvenRoas": 3.333,
+"itemCount": 4,
+"items": [
+{
+"id": "kw-bad",
+"name": "텀블러",
+"level": "keyword",
+"campaign": "파워링크_일반",
+"adgroup": "그룹A",
+"imp": 9000,
+"clk": 300,
+"cost": 200000,
+"conv": 0.0,
+"sales": 0,
+"real": 0,
+"profit": -200000,
+"realRoas": 0.219,
+"be": 3.333,
+"rank": 1.5,
+"bid": 500,
+"campaignId": "cmp-1",
+"adgroupId": "grp-1",
+"useGroupBid": true,
+"suggestedBid": 0,
+"rawRoas": 0.0,
+"qi": 2,
+"verdict": "중단 검토",
+"action": "광고 끄기(OFF) 검토",
+"note": ""
+},
+{
+"id": "grp-2",
+"name": "텀블러 상품",
+"level": "adgroup",
+"campaign": "쇼핑검색",
+"adgroup": "텀블러 상품",
+"imp": 20000,
+"clk": 400,
+"cost": 120000,
+"conv": 6.0,
+"sales": 400000,
+"real": 400000,
+"profit": 0,
+"realRoas": 3.333,
+"be": 3.333,
+"rank": 0.0,
+"bid": 300,
+"campaignId": "cmp-2",
+"adgroupId": "grp-2",
+"useGroupBid": false,
+"suggestedBid": 0,
+"rawRoas": 3.333,
+"verdict": "유지",
+"action": "지금처럼 유지",
+"note": ""
+},
+{
+"id": "kw-good",
+"name": "유어팀 텀블러",
+"level": "keyword",
+"campaign": "파워링크_일반",
+"adgroup": "그룹A",
+"imp": 5000,
+"clk": 200,
+"cost": 100000,
+"conv": 20.0,
+"sales": 900000,
+"real": 900000,
+"profit": 170000,
+"realRoas": 8.362,
+"be": 3.333,
+"rank": 4.2,
+"bid": 700,
+"campaignId": "cmp-1",
+"adgroupId": "grp-1",
+"useGroupBid": false,
+"suggestedBid": 490,
+"rawRoas": 9.0,
+"maxCpc": 1254,
+"verdict": "감액",
+"action": "입찰가 700원 → 490원",
+"note": "이익은 나지만 입찰가를 낮추면 더 남음 · 예상 이익이 가장 큰 입찰가 (네이버 추정 기준 약 11,281원 더 남음, 손익분기 클릭 단가 1,254원)"
+},
+{
+"id": "kw-small",
+"name": "텀블러 각인",
+"level": "keyword",
+"campaign": "파워링크_일반",
+"adgroup": "그룹A",
+"imp": 100,
+"clk": 3,
+"cost": 1500,
+"conv": 0.0,
+"sales": 0,
+"real": 0,
+"profit": -1500,
+"realRoas": 3.217,
+"be": 3.333,
+"rank": 6.0,
+"bid": 0,
+"campaignId": "cmp-1",
+"adgroupId": "grp-1",
+"useGroupBid": false,
+"suggestedBid": 0,
+"rawRoas": 0.0,
+"verdict": "판단 보류",
+"action": "데이터가 더 쌓이면 판단",
+"note": ""
+}
+],
+"campaigns": [
+{
+"id": "cmp-1",
+"name": "파워링크_일반",
+"level": "campaign",
+"campaign": "파워링크_일반",
+"adgroup": "",
+"imp": 14100,
+"clk": 503,
+"cost": 301500,
+"conv": 20.0,
+"sales": 900000,
+"real": 900000,
+"profit": -31500,
+"realRoas": 2.985,
+"be": 3.333,
+"rank": 0.0,
+"bid": 0,
+"campaignId": "",
+"adgroupId": "",
+"useGroupBid": false,
+"suggestedBid": 0,
+"verdict": "감액",
+"action": "입찰가 −20% 낮추기",
+"note": ""
+},
+{
+"id": "cmp-2",
+"name": "쇼핑검색",
+"level": "campaign",
+"campaign": "쇼핑검색",
+"adgroup": "",
+"imp": 20000,
+"clk": 400,
+"cost": 120000,
+"conv": 6.0,
+"sales": 400000,
+"real": 400000,
+"profit": 0,
+"realRoas": 3.333,
+"be": 3.333,
+"rank": 0.0,
+"bid": 0,
+"campaignId": "",
+"adgroupId": "",
+"useGroupBid": false,
+"suggestedBid": 0,
+"verdict": "유지",
+"action": "지금처럼 유지",
+"note": ""
+}
+],
+"daily": [
+{
+"date": "2026-11-16",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107
+},
+{
+"date": "2026-11-17",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107
+},
+{
+"date": "2026-11-18",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107
+},
+{
+"date": "2026-11-19",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107
+},
+{
+"date": "2026-11-20",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107
+},
+{
+"date": "2026-11-21",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107
+},
+{
+"date": "2026-11-22",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107
+},
+{
+"date": "2026-11-23",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107
+},
+{
+"date": "2026-11-24",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107
+},
+{
+"date": "2026-11-25",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107
+},
+{
+"date": "2026-11-26",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107
+},
+{
+"date": "2026-11-27",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107
+},
+{
+"date": "2026-11-28",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107,
+"partial": true
+},
+{
+"date": "2026-11-29",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107,
+"partial": true
+}
+],
+"yesterday": {
+"date": "2026-11-29",
+"cost": 30107,
+"sales": 0,
+"clk": 64,
+"conv": 0.0,
+"profit": -30107,
+"partial": true
+},
+"suggestions": [
+{
+"keyword": "텀블러선물",
+"monthly": 5000,
+"comp": "중간"
+},
+{
+"keyword": "스텐텀블러",
+"monthly": 2005,
+"comp": "높음"
+}
+],
+"alerts": [
+{
+"level": "높음",
+"title": "비즈머니 잔액 15,000원 (약 0.5일치)",
+"detail": "잔액이 떨어지면 광고가 바로 멈춥니다. 충전이 필요합니다. 가장 많이 변한 캠페인: '파워링크_일반' 어제 21,536원 (평소 하루 43,071원).",
+"campaigns": [
+{
+"캠페인": "파워링크_일반",
+"어제 광고비": 21536,
+"평소 하루 광고비": 43071,
+"어제 클릭": 36,
+"평소 하루 클릭": 72
+},
+{
+"캠페인": "쇼핑검색",
+"어제 광고비": 8571,
+"평소 하루 광고비": 17143,
+"어제 클릭": 29,
+"평소 하루 클릭": 57
+}
+]
+}
+],
+"hints": [
+"유어팀 텀블러"
+],
+"weekly": {
+"this": {
+"cost": 210749,
+"sales": 0,
+"clk": 448,
+"conv": 0.0,
+"profit": -210749
+},
+"prev": {
+"cost": 210749,
+"sales": 0,
+"clk": 448,
+"conv": 0.0,
+"profit": -210749
+}
+},
+"setupPlan": {
+"local": true,
+"score": 3,
+"total": 9,
+"items": [
+{
+"area": "확장소재",
+"status": "todo",
+"title": "확장소재가 하나도 없는 광고그룹 1개",
+"action": "광고비가 큰 그룹인데 이미지 · 서브링크 · 가격 · 홍보문구 같은 확장소재가 없습니다. 붙이면 광고가 크게 보여 같은 순위에서도 더 많이 눌리고, 품질지수가 올라 클릭 단가가 내려갑니다. 예) 텀블러 상품 매장형은 전화번호 · 위치(플레이스) · 홍보문구 · 서브링크를 기본으로 붙이세요.",
+"auto": true,
+"impact": 4
+},
+{
+"area": "예산",
+"status": "todo",
+"title": "하루 예산이 없는 캠페인 1개",
+"action": "예산 한도가 없으면 경쟁이 심한 날 광고비가 크게 나갈 수 있습니다. 평소 하루 광고비의 1.5배 정도로 한도를 두는 것을 추천합니다. 예) 쇼핑검색",
+"auto": true,
+"impact": 3
+},
+{
+"area": "광고 문구",
+"status": "todo",
+"title": "확실히 덜 눌리는 문구 1개",
+"action": "같은 광고그룹의 다른 문구보다 클릭률이 낮다는 것이 통계적으로 확실합니다(95%). 진 문구를 끄고 새 문구를 시험해보세요.",
+"auto": true,
+"impact": 3
+},
+{
+"area": "키워드 구조",
+"status": "todo",
+"title": "품질지수가 낮은 키워드 1개",
+"action": "품질지수가 낮으면 같은 순위를 더 비싸게 삽니다. 텀블러: 문구와 클릭률은 괜찮습니다 — 광고를 누르면 가는 페이지가 이 키워드 내용과 맞는지 확인하세요 (낮은 키워드 광고비 합계 200,000원)",
+"auto": false,
+"impact": 3
+},
+{
+"area": "제외 키워드",
+"status": "todo",
+"title": "제외 키워드 후보 2개",
+"action": "살 사람이 아닐 가능성이 큰 검색어로 20,000원가 나갔습니다. 예) 텀블러 무료 나눔, 텀블러 도매",
+"auto": true,
+"impact": 3
+},
+{
+"area": "시간대",
+"status": "todo",
+"title": "새벽(0~5시) 광고비가 40%입니다",
+"action": "매장형은 영업시간 밖 클릭이 전화 · 방문으로 이어지기 어렵습니다. 그 시간 입찰을 낮추거나 끄는 노출 시간 설정을 권합니다.",
+"auto": true,
+"impact": 2
+},
+{
+"area": "지역",
+"status": "info",
+"title": "매장형 계정입니다 — 노출 지역을 매장 반경(구 · 시 단위)으로 묶었는지 확인하세요",
+"action": "전국 노출이면 방문할 수 없는 지역의 클릭에도 돈이 나갑니다. 네이버 광고 → 광고그룹 → 노출 지역에서 매장 주변 시 · 구만 고르세요.",
+"auto": false,
+"impact": 3
+},
+{
+"area": "전환 추적",
+"status": "ok",
+"title": "구매 · 예약이 잡히고 있어 이익 기준으로 판단합니다",
+"action": "",
+"auto": false,
+"impact": 2
+},
+{
+"area": "기기별 입찰",
+"status": "ok",
+"title": "PC · 모바일 효율 차이가 크지 않습니다",
+"action": "",
+"auto": false,
+"impact": 2
+},
+{
+"area": "브랜드 키워드",
+"status": "ok",
+"title": "브랜드 검색이 지켜지고 있습니다",
+"action": "",
+"auto": false,
+"impact": 2
+}
+]
+},
+"aiComment": "최근 28일 광고비 421,500원으로 전환매출 1,300,000원(ROAS 308%)이 났습니다. 마진 30% 기준 손익분기 ROAS는 333%라, 광고로 실제 3만 1,500원을 손해 보고 있습니다.\n\n손해의 원인은 한 키워드입니다. '텀블러'에 20만 원이 나갔는데 클릭 300번 동안 구매가 한 건도 없었습니다. 이 키워드를 끄면 바로 흑자로 돌아섭니다.\n반대로 '유어팀 텀블러'는 광고로 17만 원이 남는 키워드입니다.\n\n이번 주 가장 중요한 할 일: '텀블러' 키워드 끄기"
+};

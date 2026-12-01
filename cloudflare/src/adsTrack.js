@@ -355,3 +355,20 @@ export async function leadAlert(env, db, cid, lead, origin) {
     await sendEmail(env, { to, subject: `[광고 문의] ${c.name} — ${what} ${when}`, html });
   return { sent: true };
 }
+
+
+// ---------- 추적 코드는 '바로 가는 주소'로 ----------
+// ads.ur-team.com 은 회사 사이트(Pages)를 한 번 거쳐 이 서비스로 온다. 그 길로 문의 신호가 오면 손님의 실제 주소가
+// 가려져(모두 같은 주소로 보임) 주소당 상한이 진짜 손님까지 막는다. 그래서 고객 홈페이지에 붙이는 코드는
+// 이 서비스에 바로 닿는 주소(*.workers.dev)로 만든다. 그 주소는 거기로 직접 온 요청(자동 실행 등)을 보고 기억한다.
+export const DIRECT_KEY = "ads_direct_origin";
+let directMem = "";
+export async function rememberDirect(db, url, request) {
+  if (!/\.workers\.dev$/i.test(url.hostname) || request.headers.get("cf-worker")) return;
+  if (directMem === url.origin) return;
+  directMem = url.origin;
+  if ((await D.getSetting(db, DIRECT_KEY).catch(() => "")) !== url.origin) await D.setSetting(db, DIRECT_KEY, url.origin).catch(() => {});
+}
+export async function trackOrigin(db, fallback) {
+  return directMem || (await D.getSetting(db, DIRECT_KEY).catch(() => "")) || fallback;
+}
