@@ -139,6 +139,7 @@ export const GLOBAL = [
   ["POST", "/ads/r/:token/actions/:aid/delete", adsPages.adsDeleteAction],
   ["POST", "/ads/r/:token/coupang", adsPages.adsClientCoupang],
   ["POST", "/ads/r/:token/ask", adsPages.adsAsk],
+  ["POST", "/ads/r/:token/leads/:lid", adsPages.adsMarkLead],
   // 무료 진단 → 상담 신청 (운영사 영업 파이프라인으로)
   ["POST", "/ads/lead", adsPages.adsLead],
   ["POST", "/super/ads/alimtalk", ads.superAdsAlimtalk, "SUPERADMIN"],
@@ -633,7 +634,7 @@ async function handle(request, env) {
   // 쿠키 · 세션보다 먼저: 남의 사이트에서 불리는 길이라 우리 쿠키를 심지 않는다.
   if (pathname.startsWith("/ct/")) {
     const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "?";
-    return finalize(await adsTrack.handleTrack({ db, url, request, ip }), [], env, timing);
+    return finalize(await adsTrack.handleTrack({ env, db, url, request, ip }), [], env, timing);
   }
 
   const cookies = parseCookies(request.headers.get("cookie") || "");

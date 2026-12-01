@@ -536,6 +536,64 @@
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
   }
 
+  // ===================== 문의 목록 · 계약 표시 =====================
+  // 사장님이 '계약됨(금액)'을 누르면 다음 아침부터 문의 1건 가치를 실제 기록으로 계산해 키워드 판단이 매출 기준이 된다
+  function leadListPanel() {
+    if (!data.leadTracking) return "";
+    var L = arr0(data.leadList);
+    var OUT = { won: "계약됨", lost: "계약 안 됨" };
+    var rows = L.map(function (l) {
+      var t = String(l.at || "");
+      var when = t ? new Date(Date.parse(t) + 9 * 3600000).toISOString().slice(5, 16).replace("T", " ") : "";
+      var state = l.outcome ? '<span class="ads-tag' + (l.outcome === "won" ? " is-new" : "") + '">' + esc(OUT[l.outcome] || "") + (l.outcome === "won" && n(l.won) ? " " + won(l.won) : "") + "</span> " +
+          '<button type="button" class="ads-mark" data-lead="' + esc(l.id) + '" data-lead-out="">지우기</button>'
+        : '<button type="button" class="ads-mark" data-lead="' + esc(l.id) + '" data-lead-out="won">계약됨</button> <button type="button" class="ads-mark" data-lead="' + esc(l.id) + '" data-lead-out="lost">아님</button>';
+      return '<li><div class="ads-lead-main"><b>' + esc(l.type) + "</b>" + (l.ad ? ' <span class="ads-tag">광고</span>' : "") + ' <span class="ads-muted ads-small">' + esc(when) + "</span>" +
+        '<span class="ads-sub2">' + (l.kw ? "키워드 " + esc(l.kw) : l.ad ? "" : "광고 외 방문") + (l.q ? " · 검색: " + esc(l.q) : "") + '</span></div><div class="ads-lead-acts">' + state + "</div></li>";
+    }).join("");
+    var marked = L.filter(function (l) { return l.outcome; }).length;
+    return panel('<h2 class="ads-h3" id="leads">최근 문의 <span class="ads-tag">' + cnt(L.length) + "건</span></h2>" +
+      '<p class="ads-muted ads-small">계약으로 이어진 문의에 <b>계약됨</b>(금액)을, 아닌 것에 <b>아님</b>을 눌러 주세요. 3건 이상 쌓이면 다음 아침부터 ' +
+      "'문의 1건이 실제로 얼마를 버는지'를 계산해, 계약이 나는 키워드에 광고비를 더 쓰도록 판단합니다. 누가 문의했는지는 우리도 모릅니다 — 시각과 방법으로 짐작해 주세요." +
+      (marked ? " (표시함 " + cnt(marked) + "건)" : "") + "</p>" +
+      (L.length ? '<ul class="ads-leads">' + rows + "</ul>"
+        : '<p class="ads-muted">아직 들어온 문의가 없습니다.</p>'));
+  }
+  function bindLeads() { app.addEventListener("click", function (e) {
+    var lb = e.target.closest && e.target.closest("[data-lead]");
+    if (lb) {
+      var out = lb.getAttribute("data-lead-out"), amount = "";
+      if (out === "won") {
+        amount = window.prompt("계약 금액(원)을 적어 주세요. 모르면 비워 두셔도 됩니다.", "");
+        if (amount === null) return;
+      }
+      lb.disabled = true;
+      post(BASE + "/leads/" + lb.getAttribute("data-lead"), { outcome: out, amount: amount }).then(function (j) {
+        if (j && j.ok) location.reload(); else { lb.disabled = false; showErr(j); }
+      }, function () { lb.disabled = false; window.alert("연결이 끊겼습니다. 다시 해 주세요."); });
+      return;
+    }
+  }); }
+  // ===================== 주간 성적표 =====================
+  function weeklyPanel() {
+    var W = arr0(data.weekly);
+    while (W.length && !n(W[0].cost) && !n(W[0].leads)) W = W.slice(1);     // 서비스 전 빈 주는 빼고
+    if (W.length < 2) return "";
+    var anyLead = W.some(function (w) { return n(w.leads); });
+    var best = null;
+    W.forEach(function (w) { if (!w.partial && n(w.cpl) && (!best || n(w.cpl) < n(best.cpl))) best = w; });
+    var first = W.filter(function (w) { return !w.partial && n(w.cpl); })[0], last = W.filter(function (w) { return !w.partial && n(w.cpl); }).slice(-1)[0];
+    var trend = first && last && first !== last ? Math.round((n(last.cpl) - n(first.cpl)) / n(first.cpl) * 100) : 0;
+    return panel('<h2 class="ads-h3">주간 성적표</h2><p class="ads-muted ads-small">주마다 광고비와 ' + (anyLead ? "광고로 온 문의, 문의 1건에 든 돈" : "네이버에 바꾼 것") + "을 봅니다. 날짜는 그 주 월요일입니다.</p>" +
+      (trend ? '<p class="ads-saving">문의 1건에 드는 돈이 ' + esc(first.week.slice(5)) + " 주보다 " + Math.abs(trend) + "% " + (trend < 0 ? "줄었습니다." : "늘었습니다.") + "</p>" : "") +
+      '<div class="table-scroll"><table class="ads-table"><thead><tr><th>주</th><th>광고비</th>' + (anyLead ? "<th>문의</th><th>문의당</th><th>계약</th>" : "") + "<th>바꾼 것</th></tr></thead><tbody>" +
+      W.map(function (w) {
+        return "<tr" + (w.partial ? ' class="ads-muted"' : "") + "><td>" + esc(w.week.slice(5).replace("-", "/")) + (w.partial ? " 진행 중" : "") + "</td><td>" + won(w.cost) + "</td>" +
+          (anyLead ? "<td>" + cnt(w.adLeads) + "건</td><td>" + (n(w.cpl) ? won(w.cpl) : "-") + "</td><td>" + (n(w.won) ? cnt(w.won) + "건" + (n(w.wonValue) ? " · " + won(w.wonValue) : "") : "-") + "</td>" : "") +
+          "<td>" + (n(w.applied) ? cnt(w.applied) + "건" : "-") + "</td></tr>";
+      }).join("") + "</tbody></table></div>");
+  }
+
   // ===================== 조립 =====================
   var alerts = R ? arr(R.alerts).filter(function (a) { return a && typeof a === "object"; }) : [];
   var alertBox = alerts.length ? '<div class="ads-alerts">' + alerts.map(function (a) {
@@ -549,8 +607,9 @@
   CHN.forEach(function (c) { panes.push([c[0], c[1], function () { return channelPane(c[0], c[1]); }]); });
   if (!panes.length) {
     // 안내 문구는 서버가 이미 그렸다(data.empty) — 여기서는 쿠팡 올리기 칸만
-    app.innerHTML = (data.empty ? "" : panel('<h1 class="ads-h2">' + esc(NAME) + " 님</h1><p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p>")) + uploadPanel();
+    app.innerHTML = (data.empty ? "" : panel('<h1 class="ads-h2">' + esc(NAME) + " 님</h1><p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p>")) + leadListPanel() + weeklyPanel() + uploadPanel();
     bindUpload();
+    bindLeads();
     return;
   }
   var tabs = panes.length > 1 ? '<div class="ads-tabs" role="tablist">' + panes.map(function (p, i) {
@@ -559,7 +618,7 @@
   var setupLink = data.base ? '<p class="ads-small"><a href="' + esc(data.base) + '/setup">⚙ 설정 (마진 · 목표 · 네이버 키 · 자동 운영)</a></p>' : "";
   app.innerHTML = setupLink + alertBox + tabs + panes.map(function (p, i) {
     return '<div class="ads-pane" role="tabpanel" id="pane-' + p[0] + '"' + (i === 0 ? "" : " hidden") + ">" + p[2]() + "</div>";
-  }).join("") + askPanel() + actionsPanel() + monthsPanel() + uploadPanel();
+  }).join("") + leadListPanel() + weeklyPanel() + askPanel() + actionsPanel() + monthsPanel() + uploadPanel();
   after.forEach(function (fn) { try { fn(); } catch (e) { /* 한 칸이 실패해도 나머지는 보인다 */ } });
   app.addEventListener("submit", function (e) {
     var f = e.target.closest && e.target.closest("[data-ask]");
@@ -575,6 +634,7 @@
     }, function () { btn.disabled = false; msg.textContent = "연결이 끊겼습니다. 다시 해 주세요."; });
   });
   bindUpload();
+  bindLeads();
   function bindUpload() { app.addEventListener("change", function (e) {
     var input = e.target;
     if (!input.matches || !input.matches("[data-cp-file]") || !input.files || !input.files[0]) return;
