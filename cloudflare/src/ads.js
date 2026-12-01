@@ -162,6 +162,7 @@ export function clientOut(r) {
     productMargins: parseMargins(r.product_margins), experiment: !!r.experiment, autopilot: !!r.autopilot,
     autopilotPlus: !!r.autopilot_plus, goal: r.goal === "growth" ? "growth" : "profit", hasNaverKey: !!r.naver_creds,
     sentOn: r.sent_on || "",
+    setupBrief: (() => { try { return r.setup_brief ? JSON.parse(r.setup_brief) : null; } catch { return null; } })(),
   };
   if (r.last_at) o.last = { at: r.last_at, cost: r.last_cost, profit: r.last_profit, sales: r.last_sales, alerts: r.last_alerts || 0 };
   return o;
@@ -1649,6 +1650,26 @@ export function marginsFromCsv(text) {
   }
   return { value: out, bad };
 }
+// 세팅안 요청 — 업종 · 지역 · 홈페이지 · 하루 예산을 적으면 다음 자동 실행이 키워드 · 광고그룹 · 문구 · 입찰가 세팅안을 만든다
+export async function superAdsBrief(ctx) {
+  const { db, form, params } = ctx;
+  const c = await getClient(db, params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  const to = `${HERE}#c-${c.customer_id}`;
+  const business = cap(String(form.get("business") || "").trim(), 60);
+  if (form.get("clear") === "1" || !business) {
+    await D.run(db, "UPDATE ads_clients SET setup_brief='' WHERE customer_id=?", c.customer_id);
+    return back(to, business ? "세팅안 요청을 지웠습니다." : "업종을 적어 주세요 (예: 만화카페, 경매 변호사, 골프 레슨).", !business && form.get("clear") !== "1");
+  }
+  const region = cap(String(form.get("region") || "").trim(), 60);
+  const url = cap(String(form.get("url") || "").trim(), 300);
+  const budget = Math.max(0, Math.min(10_000_000, Math.round(Number(form.get("budget")) || 0)));
+  const brief = { business, region, ...(url && /^https?:\/\//.test(url) ? { url } : {}), ...(budget ? { budget } : {}), at: new Date().toISOString() };
+  await D.run(db, "UPDATE ads_clients SET setup_brief=? WHERE customer_id=?", JSON.stringify(brief), c.customer_id);
+  await audit(ctx, "광고세팅안요청", `고객번호 ${c.customer_id}`);
+  return back(to, "세팅안을 요청했습니다. 다음 자동 실행(또는 '지금 실행' 시험)에서 만들어 대시보드에 보여 줍니다. 네이버에는 아직 아무것도 만들지 않습니다.");
+}
+
 export async function superAdsMargins(ctx) {
   const { db, form, params } = ctx;
   const c = await getClient(db, params.id);

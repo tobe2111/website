@@ -1323,3 +1323,18 @@ test("연동 API credentials: 기본은 발송 켠 고객 키만, ?all=1(시험 
   const all = await (await api("GET", "/ads/api/credentials?all=1")).json();
   assert.ok(all.accounts.some((a) => a.customerId === "88001" && a.apiKey === "k".repeat(20)));
 });
+
+test("세팅안 요청: 업종 · 지역 저장 → 자동 실행 sync 응답에 setupBrief · 업종 없으면 거절 · 지우기", async () => {
+  await A.syncClients(env.DB, [{ id: "66001", name: "만화" }]);
+  const bad = await postForm("/super/ads/client/66001/brief", superJar, { business: "" });
+  assert.match(decodeURIComponent(bad.headers.get("location") || ""), /업종을 적어/);
+  await postForm("/super/ads/client/66001/brief", superJar, { business: "만화카페", region: "이대 신촌", url: "javascript:x", budget: "30000" });
+  const j = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
+  const b = j.clients["66001"].setupBrief;
+  assert.equal(b.business, "만화카페");
+  assert.equal(b.region, "이대 신촌");
+  assert.equal(b.budget, 30000);
+  assert.equal(b.url, undefined);                      // http(s) 가 아닌 주소는 받지 않음
+  await postForm("/super/ads/client/66001/brief", superJar, { business: "x", clear: "1" });
+  assert.equal((await A.getClient(env.DB, "66001")).setup_brief, "");
+});

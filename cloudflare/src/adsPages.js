@@ -792,6 +792,17 @@ export async function superAds(ctx, { issued = "" } = {}) {
         </details>
       </form>
       ${marginsBlock(c)}
+      ${(() => { let b = null; try { b = c.setup_brief ? JSON.parse(c.setup_brief) : null; } catch {}
+        return `<details class="ads-small ads-brief"><summary>세팅안 만들기 (새 업체 · 다시 짜기) ${b ? '<span class="badge badge-ok">요청됨</span>' : ""}</summary>
+        <p class="panel-hint">업종 · 지역을 적으면 다음 실행에서 네이버 키워드 도구로 키워드를 모아 광고그룹 · 문구 · 시작 입찰가 세팅안을 만듭니다. 네이버에는 아직 만들지 않습니다.</p>
+        <form method="post" action="/super/ads/client/${esc(c.customer_id)}/brief" class="ads-client-grid">
+          <label>업종 <input type="text" name="business" maxlength="60" value="${esc(b ? b.business : "")}" placeholder="예: 만화카페" /></label>
+          <label>지역 <small>(매장형)</small><input type="text" name="region" maxlength="60" value="${esc(b ? b.region : "")}" placeholder="예: 이대 신촌" /></label>
+          <label>홈페이지 <small>(선택)</small><input type="text" name="url" maxlength="300" value="${esc(b && b.url ? b.url : "")}" placeholder="https://" /></label>
+          <label>하루 예산 <small>(원, 선택)</small><input type="number" name="budget" min="0" step="1000" value="${esc(b && b.budget ? b.budget : "")}" /></label>
+          <div class="ads-client-toggles"><button class="btn btn-primary btn-xs">세팅안 요청</button>
+            ${b ? '<label class="ads-check"><input type="checkbox" name="clear" value="1" /> 요청 지우기</label>' : ""}</div>
+        </form></details>`; })()}
       <div class="ads-client-link ads-client-coupang">
         <span class="ads-muted ads-small">쿠팡</span>
         ${c.coupang_at
