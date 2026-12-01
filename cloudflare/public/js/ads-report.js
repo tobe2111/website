@@ -315,12 +315,12 @@
         (APPLY ? ' <button type="button" class="ads-mark ads-apply" data-apply-op="negative" data-apply-id="' + esc("neg:" + (x.adgroupId || "") + "|" + x.term) + '">제외 키워드 등록</button>' : "") + "</td></tr>"; }).join("") +
       "</tbody></table></div>") : "";
     var pk = arr(R.positiveKeywords).filter(function (x) { return x && x.term; });
-    var posKw = pk.length ? panel('<h2 class="ads-h3">새 키워드로 등록해 볼 검색어</h2><p class="ads-muted ads-small">손님이 실제로 검색해 들어온 말 중 아직 키워드로 등록하지 않은 것입니다. 키워드로 등록하면 입찰가를 따로 정할 수 있습니다.</p>' +
+    var posKw = pk.length ? panel('<h2 class="ads-h3">새 키워드로 등록해 볼 검색어</h2><p class="ads-muted ads-small">손님이 실제로 검색해 들어온 말, 그리고 네이버 연관 검색어 중 이 상품과 맞는 말(<b>AI 제안</b>)입니다. 키워드로 등록하면 입찰가를 따로 정할 수 있습니다. 경쟁이 <b>낮음</b>인 말이 싸게 들어오기 좋습니다.</p>' +
       '<div class="table-scroll"><table class="ads-table"><thead><tr><th>검색어</th><th>클릭</th><th>광고비</th><th class="ads-l">클릭률</th></tr></thead><tbody>' +
       pk.map(function (x) {
         var ai = x.source === "ai", lead = n(x.leads) > 0;
         return '<tr><td class="ads-name">' + esc(x.term) + (ai ? ' <span class="ads-tag is-new">AI 제안</span>' : lead ? ' <span class="ads-tag is-new">문의 ' + cnt(x.leads) + "건</span>" : "") + '<span class="ads-sub2">' + esc(x.campaign) + (x.adgroup ? " · " + esc(x.adgroup) : "") + "</span></td><td>" + (ai ? "—" : cnt(x.clk)) + "</td><td>" + (ai || lead ? "—" : won(x.cost)) + '</td><td class="ads-l">' +
-          (ai ? "월 검색 " + cnt(x.monthly) + "회" : lead ? "광고 방문 " + cnt(x.clk) + "번에 문의 " + cnt(x.leads) + "건" : (n(x.ctr) * 100).toFixed(2) + "%") + posBtn(x) + "</td></tr>";
+          (ai ? "월 검색 " + cnt(x.monthly) + "회" + (x.comp ? " · 경쟁 " + esc(x.comp) : "") : lead ? "광고 방문 " + cnt(x.clk) + "번에 문의 " + cnt(x.leads) + "건" : (n(x.ctr) * 100).toFixed(2) + "%") + posBtn(x) + "</td></tr>";
       }).join("") +
       "</tbody></table></div>") : "";
     var at = arr(R.adTests).filter(function (x) { return x && (x.winner || x.loser); });
