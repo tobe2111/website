@@ -1246,14 +1246,16 @@ test("콘솔 '지금 실행': 운영사가 요청 → 자동 실행이 연동 �
   const r = await postForm("/super/ads/run", superJar, { mode: "test", learn: "1" });
   assert.equal(r.status, 303);
   let j = await (await api("GET", "/ads/api/run-request")).json();
-  assert.deepEqual(j.request, { mode: "test", learn: true });
+  assert.equal(j.request.mode, "test"); assert.equal(j.request.learn, true); assert.ok(j.request.at);
   assert.equal((await api("GET", "/ads/api/run-request", null, "")).status, 401);
-  await api("POST", "/ads/api/run-request", {});
+  await api("POST", "/ads/api/run-request", { at: "다른 요청" });               // 다른 요청이면 찍지 않음
+  assert.ok((await (await api("GET", "/ads/api/run-request")).json()).request);
+  await api("POST", "/ads/api/run-request", { at: j.request.at });
   j = await (await api("GET", "/ads/api/run-request")).json();
   assert.equal(j.request, null);                                    // 한 번 시작하면 다시 안 줌
   await postForm("/super/ads/run", superJar, { mode: "check", learn: "1" });
   j = await (await api("GET", "/ads/api/run-request")).json();
-  assert.deepEqual(j.request, { mode: "check", learn: false });     // 학습은 시험 실행에만
+  assert.equal(j.request.mode, "check"); assert.equal(j.request.learn, false);   // 학습은 시험 실행에만
   const denied = await f("/super/ads/run", { method: "POST", headers: { cookie: adminJar, origin: BASE, "content-type": "application/x-www-form-urlencoded" }, body: "mode=test" });
   assert.notEqual(denied.status, 303);
 });
@@ -1309,7 +1311,7 @@ test("시험용 한 번에 켜기: 꺼진 고객 모두 발송 켜고, 빈 메�
   assert.equal(r.status, 303);
   const a1 = await A.getClient(env.DB, "77001"), a2 = await A.getClient(env.DB, "77002");
   assert.equal(a1.enabled, 1); assert.equal(a1.email, "me@ur.kr");
-  assert.equal(a2.enabled, 1); assert.equal(a2.email, "boss@x.kr");
+  assert.equal(a2.enabled, 0); assert.equal(a2.email, "boss@x.kr");   // 고객 메일이 있으면 켜지 않음 (실제 고객에게 나가므로)
   const denied = await f("/super/ads/bulk-enable", { method: "POST", headers: { cookie: adminJar, origin: BASE, "content-type": "application/x-www-form-urlencoded" }, body: "email=a@b.kr" });
   assert.notEqual(denied.status, 303);
 });
@@ -1368,4 +1370,25 @@ test("처음 발송을 켜면 서비스 시작일이 오늘로 (비어 있을 �
   await D.run(env.DB, "UPDATE ads_clients SET started_at='2026-01-01' WHERE customer_id='55001'");
   await postForm("/super/ads/client/55001", superJar, { name: "시작일", margin: "30", enabled: "1" });
   assert.equal((await A.getClient(env.DB, "55001")).started_at, "2026-01-01");   // 이미 있으면 그대로
+});
+
+test("자동 실행 깨우기: 시험 실행이 아침에 다녀가도 실제 발송은 시작 · GitHub 가 받아 주면 다시 안 보냄 · 연결 실패해도 5분마다 반복 안 함", async () => {
+  const { kickAds } = await import("../src/adsKick.js");
+  const db = makeEnv().DB;
+  const env2 = { DB: db, GITHUB_ACTIONS_TOKEN: "github_pat_" + "a".repeat(40) };
+  const at = (kstIso) => Date.parse(kstIso + "+09:00");
+  await D.setSetting(db, A.SYNC_LAST_KEY, new Date(at("2026-12-03T07:06:00")).toISOString());   // 시험 실행이 다녀감
+  const calls = [];
+  const ok = async (u, init) => { calls.push(JSON.parse(init.body).inputs.mode); return { ok: true, status: 204 }; };
+  assert.deepEqual((await kickAds(env2, at("2026-12-03T07:30:00"), ok)).done, ["daily"]);
+  assert.deepEqual((await kickAds(env2, at("2026-12-03T08:45:00"), ok)).done, []);      // 받아 줬으면 다시 안 보냄
+  const db2 = makeEnv().DB;
+  let n = 0;
+  const boom = async () => { n++; throw new Error("reset"); };
+  for (const t of ["07:30", "07:35", "07:40", "08:35", "08:40"]) await kickAds({ ...env2, DB: db2 }, at(`2026-12-03T${t}:00`), boom);
+  assert.equal(n, 2);                                                                    // 최대 2번 (1시간 간격)
+  // 실제 발송 실행이 다녀가면 그날은 안 보냄
+  const db3 = makeEnv().DB;
+  await D.setSetting(db3, A.SEND_LAST_KEY, new Date(at("2026-12-03T07:22:00")).toISOString());
+  assert.deepEqual((await kickAds({ ...env2, DB: db3 }, at("2026-12-03T07:30:00"), ok)).done, []);
 });
