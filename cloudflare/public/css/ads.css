@@ -280,3 +280,106 @@
 .ads-lead-main{flex:1 1 220px;min-width:0}
 .ads-lead-main .ads-sub2{display:block;font-size:.8rem;color:var(--ads-muted);overflow-wrap:anywhere}
 .ads-lead-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
+/* =====================================================================
+   유어팀 기업형 디자인 — ur-team.com(hp.css)과 같은 말투로 맞춤
+   원칙: 흰 바탕 · 강조색은 브랜드 파랑 하나 · 모서리 4px 이하 · 그림자 없음 ·
+         칸 나눔은 색 상자 대신 가는 선과 여백 · 굵기는 600 까지
+   위의 규칙을 지우지 않고 맨 끝에서 덮는다 — 되돌릴 때 이 덩어리만 지우면 된다.
+   ===================================================================== */
+.ads{--ads-ink:#0f1216;--ads-ink2:#353b44;--ads-muted:#646b75;--ads-line:#dfe3e8;--ads-line2:#c9ced6;--ads-bg2:#f4f5f7;
+  --ads-accent:#1747e6;--ads-accent-ink:#0f36b8;--ads-tint:#eef2fd;--ads-r:4px;--ads-up:#0b7a3b;--ads-down:#c0262d;--ads-warn:#9a5b00;
+  color:var(--ads-ink);letter-spacing:-.01em}
+.ads-up,.ads-delta-up,.ads-saved-total,.ads-marked,.ads-kpi-v.is-up{color:var(--ads-up)}
+.ads-down,.ads-delta-down,.ads-kpi-v.is-down{color:var(--ads-down)}
+.ads-kpi-v.is-warn{color:var(--ads-warn)}
+
+/* 바탕 · 칸 */
+.ads-hero{background:#fff;border-bottom:1px solid var(--ads-line)}
+.ads-alt,.ads-app,.ads-print{background:var(--ads-bg2)}
+.ads-panel,.ads-card,.ads-kpi,.ads-client,.ads-dialog,.ads-print .container,.ads-addbox,.ads-issued,.ads-today,
+.ads-drop,.ads-seg,.ads-sug,.ads-unit,.ads-answer,.ads-formula,.ads-saving,.ads-client-adv{border-radius:var(--ads-r);box-shadow:none}
+.ads-panel,.ads-card,.ads-kpi,.ads-print .container,.ads-addbox{border-color:var(--ads-line)}
+.ads-panel{padding:clamp(18px,2.6vw,28px)}
+
+/* 글자 */
+.ads-eyebrow{color:var(--ads-accent);font-weight:500;font-size:14px;letter-spacing:0}
+.ads-h1{font-weight:600;letter-spacing:-.035em;line-height:1.18;color:var(--ads-ink)}
+.ads-h1 em{color:var(--ads-accent)}
+.ads-h2{font-weight:600;letter-spacing:-.03em;color:var(--ads-ink)}
+.ads-h3{font-weight:600;letter-spacing:-.02em;color:var(--ads-ink)}
+.ads-lead,.ads-card p{color:var(--ads-muted)}
+.ads-card b,.ads-client-name{font-weight:600}
+.ads-print-title,.ads-saved-total{font-weight:600}
+
+/* 숫자 카드 — 큰 숫자는 굵기 600, 이름표는 연하게 */
+.ads-kpis{gap:0;border:1px solid var(--ads-line);border-radius:var(--ads-r);background:#fff}
+.ads-kpi{border:0;border-radius:0;border-left:1px solid var(--ads-line);padding:16px 18px;background:transparent}
+.ads-kpi:first-child{border-left:0}
+@media (max-width:860px){.ads-kpi:nth-child(2n+1){border-left:0}.ads-kpi:nth-child(n+3){border-top:1px solid var(--ads-line)}}
+.ads-kpi-k{font-weight:500;font-size:13px}
+.ads-kpi-v{font-weight:600;letter-spacing:-.02em;font-size:clamp(1.2rem,2.4vw,1.55rem)}
+
+/* 단추 · 입력 */
+.ads .btn{border-radius:var(--ads-r);font-weight:500;box-shadow:none}
+.ads .btn-primary{background:var(--ads-accent);border-color:var(--ads-accent);color:#fff}
+.ads .btn-primary:hover{background:var(--ads-accent-ink);border-color:var(--ads-accent-ink);box-shadow:none}
+.ads .btn-ghost{background:#fff;border-color:var(--ads-line2);color:var(--ads-ink)}
+.ads .btn-ghost:hover{border-color:var(--ads-ink)}
+.ads input:not([type=checkbox]):not([type=radio]),.ads select,.ads textarea{border-radius:var(--ads-r)}
+.ads :is(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--ads-accent);outline-offset:2px}
+#adsApp>.ads-alerts,#adsApp>.ads-tabs{margin-bottom:18px}
+#adsApp>.ads-pane+section,#adsApp>section+section{margin-top:18px}
+.ads-mark{border-radius:2px;font-weight:500;border-color:var(--ads-line2);color:var(--ads-ink2)}
+.ads-apply{border-color:var(--ads-accent);color:var(--ads-accent)}
+.ads-drop{border:1px dashed var(--ads-line2)}
+.ads-drop:hover,.ads-drop.is-over{border-color:var(--ads-accent);background:var(--ads-tint)}
+
+/* 이름표 · 판단 표시 — 작은 네모, 굵기 600 */
+.ads-tag{border-radius:2px;font-weight:500;background:var(--ads-bg2);color:var(--ads-ink2)}
+.ads-tag.is-new{background:#e9f5ee;color:var(--ads-up)}
+.ads-v{border-radius:2px;font-weight:600}
+
+/* 탭 — 상자 대신 밑줄 */
+.ads-tabs{background:transparent;border:0;border-bottom:1px solid var(--ads-line);border-radius:0;padding:0;gap:4px}
+.ads-tab{border-radius:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:12px 16px;font-weight:500;color:var(--ads-muted)}
+.ads-tab.on{background:transparent;color:var(--ads-ink);border-bottom-color:var(--ads-accent);font-weight:600}
+.ads-seg{background:#fff;border:1px solid var(--ads-line)}
+.ads-ptab{border-radius:2px;font-weight:500}
+.ads-ptab.on{background:var(--ads-ink);color:#fff;box-shadow:none}
+
+/* 경고 · 안내 — 색 상자 대신 흰 바탕 + 왼쪽 색 선 */
+.ads-alert{background:#fff;border:1px solid var(--ads-line);border-left:3px solid var(--ads-down);border-radius:var(--ads-r);color:var(--ads-ink)}
+.ads-alert b{color:var(--ads-down);font-weight:600}
+.ads-alert p{color:var(--ads-ink2)}
+.ads-alert.is-warn{border-color:var(--ads-line);border-left-color:#d08a00;background:#fff;color:var(--ads-ink)}
+.ads-alert.is-warn b{color:var(--ads-warn)}
+.ads-alert.is-info{border-color:var(--ads-line);border-left-color:var(--ads-accent);background:#fff;color:var(--ads-ink)}
+.ads-alert.is-info b{color:var(--ads-accent-ink)}
+.ads-saving{background:var(--ads-tint);color:var(--ads-accent-ink);font-weight:600}
+.ads-formula{background:var(--ads-tint)}
+.ads-today{background:#fff;border:1px solid var(--ads-line);border-left:3px solid #d08a00}
+.ads-issued{background:#fff;border:1px solid var(--ads-line);border-left:3px solid #d08a00}
+
+/* 세팅 점검표 — 노란 상자 대신 줄 목록 */
+.ads-setup{gap:0;border-top:1px solid var(--ads-line)}
+.ads-setup-row,.ads-setup-row.is-todo{background:transparent;border-radius:0;border-bottom:1px solid var(--ads-line);padding:12px 2px}
+.ads-setup-row b{font-weight:600}
+
+/* 표 */
+.ads-table th{font-weight:500;border-bottom-color:var(--ads-line2)}
+.ads-table .ads-name{font-weight:500}
+.ads-table tbody tr:hover{background:var(--ads-bg2)}
+
+/* 더 아낄 수 있는 곳 · 추천 카드 — 상자 대신 위쪽 선 */
+.ads-insights{gap:0 24px}
+.ads-insights .ads-card{border:0;border-top:1px solid var(--ads-line);border-radius:0;padding:16px 0 18px;background:transparent}
+.ads-sug,.ads-unit,.ads-answer{background:var(--ads-bg2)}
+
+/* 운영사 콘솔의 고객 카드 */
+.ads-client{background:var(--ads-bg2);border-color:var(--ads-line)}
+.ads-client.is-on{background:#fff;border-color:var(--ads-line)}
+.ads-client:target{box-shadow:none;outline:2px solid var(--ads-accent);outline-offset:-1px}
+.ads-client-adv,.ads-addbox{border-style:solid;border-color:var(--ads-line)}
+.ads-lead{border:1px solid var(--ads-accent)}
+.ads-print-cover{border-bottom-color:var(--ads-ink)}
