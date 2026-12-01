@@ -401,6 +401,7 @@ async function kakaoGo(env, db, url) {
 }
 
 const CHANNELS = "https://kapi.kakao.com/v2/api/talk/channels";
+export const KAKAO_ERR_KEY = "chat_kakao_check_error_at";   // 마지막으로 카카오 친구 확인이 '설정 문제' 로 실패한 때
 // 결과: "ADDED" | "BLOCKED" | "NONE" | "ERROR"(설정 문제 — 동의항목 · 채널 연결이 안 된 앱)
 export async function channelRelation(token, channel) {
   const q = new URLSearchParams({ channel_ids: channel, channel_id_type: "channel_public_id" });
@@ -437,12 +438,12 @@ export async function kakaoReturn(ctx, st) {
     await addMsg(db, t.id, "system", "카카오톡 채널 친구 확인을 마쳤어요.");
     return to("ok");
   }
-  // 카카오 앱 설정(동의항목 · 채널 연결)이 안 돼 확인 자체가 안 될 때는 막지 않는다.
-  // 설정 실수 하나로 모든 문의가 끊기면, 친구 수보다 훨씬 큰 것(문의)을 잃는다.
-  // 운영사 상담함에는 '확인 못 함' 으로 따로 보인다.
+  // 친구 추가는 '강제' 다 — 카카오가 친구라고 답하지 않으면 누구도 통과시키지 않는다.
+  // 확인 자체가 안 될 때(카카오 앱의 동의항목 · 채널 연결이 덜 됐을 때)도 막는다. 대신 그 사실을
+  // 운영사 상담함 맨 위에 빨갛게 띄운다 — 설정이 빠진 채 며칠씩 상담이 막히는 일이 없게.
   if (r.rel === "ERROR") {
-    await D.run(db, "UPDATE chat_threads SET kakao_ok=1, kakao_how='unverified', kakao_hash=? WHERE id=?", kid, t.id);
-    return to("ok");
+    await D.setSetting(db, KAKAO_ERR_KEY, now()).catch(() => {});
+    return to("setup");
   }
   return to(r.rel === "BLOCKED" ? "blocked" : "nofriend");
 }
@@ -506,7 +507,7 @@ async function inquiry(env, db, b, s, url, ip, gate) {
   }
   return json(threadState(await getThread(db, t.id), publicMsgs(await listMsgs(db, t.id))), 200, NOSTORE);
 }
-export const FRIEND_LABEL = { kakao: "친구 확인됨(카카오)", unverified: "확인 못 함(카카오 설정 확인 필요)", clicked: "추가 버튼만 누름(확인 불가)" };
+export const FRIEND_LABEL = { kakao: "친구 확인됨(카카오)", unverified: "확인 못 함(예전 기록)", clicked: "추가 버튼만 누름(카카오 열쇠 없어 확인 불가)" };
 
 // ---------- 운영사 상담함 (/super/chat) ----------
 export async function listThreads(db, { filter = "open", limit = 100 } = {}) {

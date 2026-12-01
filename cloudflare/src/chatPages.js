@@ -32,9 +32,13 @@ export async function superChat(ctx) {
     : `<p class="empty">${filter === "open" ? "답할 문의가 없습니다." : "대화가 없습니다."}</p>`;
 
   const gate = gateMode(env, s);
+  const kErr = await D.getSetting(db, C.KAKAO_ERR_KEY).catch(() => "");
+  const kErrRecent = kErr && Date.now() - Date.parse(String(kErr).replace(" ", "T") + "Z") < 7 * 86400000;
   const warn = [
+    gate === "kakao" && kErrRecent ? `<b>카카오 채널 친구 확인이 실패하고 있습니다(마지막 ${esc(String(kErr).slice(5, 16))}).</b> 친구 추가가 강제라 이 동안 아무도 상담원 연결로 넘어가지 못합니다.
+      카카오 개발자 사이트(developers.kakao.com) → 내 애플리케이션에서 ① 카카오톡 채널 → 이 앱에 채널(${esc(s.channel)}) 연결 ② 카카오 로그인 → 동의항목 → '카카오톡 채널 추가 상태 및 내역' 켜기를 확인하세요.` : "",
     !aiReady(env) ? "AI 열쇠(Anthropic API 키)가 없어 직접 쓴 질문에는 답하지 못하고 문의로 돌립니다. <a href=\"/super#s-keys\">운영사 콘솔 → 열쇠</a>에서 넣으세요." : "",
-    gate === "link" ? "카카오 로그인 열쇠(KAKAO_REST_KEY)가 없어 채널 친구 여부를 <b>확인하지 못합니다</b> — 방문자가 '채널 추가' 버튼을 누르기만 하면 문의를 남길 수 있습니다." : "",
+    gate === "link" ? "카카오 REST API 키가 없어 친구 추가를 <b>강제하지 못하고 있습니다</b> — 지금은 '채널 추가' 버튼을 누르기만 하면 넘어갑니다. <a href=\"/super#s-keys\">운영사 콘솔 → 열쇠</a>에 카카오 REST API 키를 넣으면 카카오에 직접 물어 친구만 통과시킵니다." : "",
     gate === "none" ? "카카오톡 채널 ID 가 비어 있어 친구 추가 단계를 건너뜁니다." : "",
     !emailEnabled(env) ? "메일 발송(RESEND_API_KEY · MAIL_FROM)이 설정되지 않아 새 문의 알림과 답변 메일이 나가지 않습니다. 답변은 방문자가 상담창을 다시 열어야 보입니다." : "",
   ].filter(Boolean);
