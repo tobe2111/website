@@ -246,6 +246,10 @@ export async function saveReport(db, id, report, text) {
     at, numOr0(t.cost), numOr0(t.profit), numOr0(t.sales), alerts, report && ["efficiency", "leads"].includes(report.mode) ? report.mode : "profit",
     diag.length ? JSON.stringify(diag) : "", String(id));
   await D.run(db, "UPDATE ads_clients SET last_tracking=?, last_backtest=? WHERE customer_id=?", trackingOf(report), backtestOf(report), String(id));
+  // 실행 계획표 합계 — 운영 콘솔이 '지금 할 일을 모두 하면 한 달 약 얼마'로 보여 주고, 켜지 않아 놓치는 돈이 큰 고객을 위로 올린다
+  const plan = Array.isArray(report && report.plan) ? report.plan.filter((x) => x && x.id) : [];
+  const planMonth = Math.round(plan.reduce((a, x) => a + numOr0(x.saveDay) + numOr0(x.gainDay), 0) * 30);
+  await D.run(db, "UPDATE ads_clients SET last_plan=?, last_plan_n=? WHERE customer_id=?", Math.min(planMonth, 1e10), plan.length, String(id));
   await updateExperiment(db, String(id), report).catch((e) => console.error("ads experiment:", e && e.message)); // 숫자 · 이름은 로그에 남기지 않는다
   // 날짜별 광고비 · 이익을 쌓는다 (같은 날짜는 덮어쓴다)
   const days = (Array.isArray(report && report.daily) ? report.daily : []).filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date))).slice(-62);

@@ -1072,22 +1072,32 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const board = clients.length ? (() => {
     const today = clients.filter((c) => risk.get(c.customer_id).length)
       .sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id)) || b.last_cost - a.last_cost).slice(0, 5);
-    const tr = (c) => `<tr data-risk="${A.riskScore(risk.get(c.customer_id))}" data-cost="${Number(c.last_cost) || 0}" data-profit="${Number(c.last_profit) || 0}"
+    const planCell = (c) => Number(c.last_plan_n) > 0
+      ? `${Number(c.last_plan) > 0 ? `<b>한 달 약 ${won(c.last_plan)}</b>` : ""}<span class="ads-sub2">할 일 ${Number(c.last_plan_n)}개${c.autopilot ? " · 자동 운영 중" : ""}</span>` : "-";
+    // 켜지 않아 놓치는 돈 — 할 일의 효과가 큰데 자동 운영이 꺼진 고객 (켜면 다음 날부터 자동으로 하는 일)
+    const idle = clients.filter((c) => !c.autopilot && Number(c.last_plan) > 0).sort((a, b) => Number(b.last_plan) - Number(a.last_plan));
+    const idleSum = idle.reduce((a, c) => a + Number(c.last_plan), 0);
+    const tr = (c) => `<tr data-risk="${A.riskScore(risk.get(c.customer_id))}" data-cost="${Number(c.last_cost) || 0}" data-profit="${Number(c.last_profit) || 0}" data-plan="${Number(c.last_plan) || 0}"
         data-name="${esc(c.name)}" data-manager="${esc(c.manager || "")}">
       <td><a href="#c-${esc(c.customer_id)}"><b>${esc(c.name)}</b></a><span class="ads-sub2">${c.enabled ? "발송 켜짐" : "발송 꺼짐"}${c.frequency && c.frequency !== "daily" ? ` · ${esc(A.FREQUENCIES[c.frequency] || "")}` : ""}</span></td>
       <td>${esc(c.manager || "-")}</td><td class="ads-l">${riskBadges(c) || '<span class="ads-muted">-</span>'}</td>
       <td>${c.last_at ? won(c.last_cost) : "-"}</td>
       <td>${c.last_at ? (c.last_mode === "efficiency" ? '<span class="ads-muted">추적 없음</span>' : c.last_mode === "leads" ? '<span class="ads-muted">문의 기준</span>' : `<b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>`) : "-"}</td>
+      <td>${planCell(c)}</td>
       <td>${c.coupang_at ? `<b class="${c.coupang_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.coupang_profit)}</b>` : "-"}</td>
       <td>${c.last_at ? esc(stamp(c.last_at)) : "-"}</td><td>${Number(c.view_count) || 0}회${c.last_view_at ? `<span class="ads-sub2">${esc(stamp(c.last_view_at))}</span>` : ""}</td></tr>`;
     return `<section class="panel" id="board"><div class="ads-row"><h2 class="panel-title">현황판</h2>
       <div class="ads-row ads-board-ctl">
-        <label class="ads-small">정렬 <select data-ads-sort><option value="risk">챙길 순</option><option value="cost">광고비 큰 순</option><option value="profit">이익 낮은 순</option><option value="name">이름 순</option></select></label>
+        <label class="ads-small">정렬 <select data-ads-sort><option value="risk">챙길 순</option><option value="cost">광고비 큰 순</option><option value="profit">이익 낮은 순</option><option value="plan">할 일 효과 큰 순</option><option value="name">이름 순</option></select></label>
         ${managers.length ? `<label class="ads-small">담당자 <select data-ads-manager><option value="">전체</option>${managers.map((m) => `<option>${esc(m)}</option>`).join("")}</select></label>` : ""}
       </div></div>
+      ${idle.length ? `<div class="ads-today ads-idle"><b>켜지 않아 놓치는 돈 — 한 달 약 ${won(idleSum)} (어림)</b>
+        <p class="ads-small ads-muted">리포트의 '지금 할 일'을 다 하면 아낄(더 남길) 돈의 합입니다. 자동 운영이 꺼져 있어 아무도 하지 않고 있습니다.
+        고객을 열어 <b>자동 운영</b>을 켜면 다음 날부터 안전장치(한 번에 ±30% · 7일 간격 · 광고비 한도) 안에서 알아서 합니다.</p>
+        <ol>${idle.slice(0, 5).map((c) => `<li><a href="#c-${esc(c.customer_id)}">${esc(c.name)}</a> 한 달 약 ${won(c.last_plan)} · 할 일 ${Number(c.last_plan_n)}개</li>`).join("")}</ol></div>` : ""}
       ${today.length ? `<div class="ads-today"><b>오늘 챙길 고객</b><ol>${today.map((c) => `<li><a href="#c-${esc(c.customer_id)}">${esc(c.name)}</a> ${riskBadges(c)}</li>`).join("")}</ol></div>`
         : `<p class="panel-hint">지금 챙길 고객이 없습니다. 손해 · 이상 신호 · 되돌리기 권함 · 이탈 위험 · 오래된 리포트가 생기면 여기 먼저 뜹니다.</p>`}
-      <div class="table-scroll"><table class="ads-table ads-board"><thead><tr><th>고객</th><th>담당자</th><th class="ads-l">표시</th><th>28일 광고비</th><th>네이버 이익</th><th>쿠팡 이익</th><th>마지막 리포트</th><th>대시보드 조회</th></tr></thead>
+      <div class="table-scroll"><table class="ads-table ads-board"><thead><tr><th>고객</th><th>담당자</th><th class="ads-l">표시</th><th>28일 광고비</th><th>네이버 이익</th><th>할 일 효과</th><th>쿠팡 이익</th><th>마지막 리포트</th><th>대시보드 조회</th></tr></thead>
       <tbody data-ads-board>${clients.slice().sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id))).map(tr).join("")}</tbody></table></div>
       <details class="ads-help ads-small"><summary>표시 뜻</summary>      <p>이탈 위험: 30일 넘게 대시보드를 안 봄 · 최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음 · 발송 켜짐인데 받을 메일 없음. 리포트 오래됨: 발송 켜짐인데 2일 넘게 새 리포트가 없음. 되돌리기 권함: 네이버에 적용한 조치 뒤 하루 이익이 크게(절반 넘게) 줄었음 (고객 대시보드의 조치 기록에서 되돌리기).</p></details>
     </section>`;

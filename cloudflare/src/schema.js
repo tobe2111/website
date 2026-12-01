@@ -1055,7 +1055,9 @@ CREATE TABLE IF NOT EXISTS ads_clients (
   track_done      TEXT NOT NULL DEFAULT '',
   track_org       TEXT NOT NULL DEFAULT '',
   lead_value      INTEGER NOT NULL DEFAULT 0,
-  lead_alert      INTEGER NOT NULL DEFAULT 0
+  lead_alert      INTEGER NOT NULL DEFAULT 0,
+  last_plan       INTEGER NOT NULL DEFAULT 0,
+  last_plan_n     INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS ads_reports (
   customer_id TEXT PRIMARY KEY,
@@ -1970,7 +1972,8 @@ async function migrateColumns(db) {
       ["autopilot", "INTEGER NOT NULL DEFAULT 0"], ["autopilot_plus", "INTEGER NOT NULL DEFAULT 0"], ["goal", "TEXT NOT NULL DEFAULT 'profit'"], ["naver_creds", "TEXT NOT NULL DEFAULT ''"],
       ["spend_guard", "INTEGER NOT NULL DEFAULT 15"], ["max_daily_cost", "INTEGER NOT NULL DEFAULT 0"], ["margin_confirmed", "INTEGER NOT NULL DEFAULT 0"], ["autopilot_on_at", "TEXT NOT NULL DEFAULT ''"], ["sent_on", "TEXT NOT NULL DEFAULT ''"],
       ["setup_brief", "TEXT NOT NULL DEFAULT ''"], ["target_roas", "INTEGER NOT NULL DEFAULT 0"],
-      ["track_key", "TEXT NOT NULL DEFAULT ''"], ["track_seen", "TEXT NOT NULL DEFAULT ''"], ["track_done", "TEXT NOT NULL DEFAULT ''"], ["track_org", "TEXT NOT NULL DEFAULT ''"], ["lead_value", "INTEGER NOT NULL DEFAULT 0"], ["lead_alert", "INTEGER NOT NULL DEFAULT 0"]];
+      ["track_key", "TEXT NOT NULL DEFAULT ''"], ["track_seen", "TEXT NOT NULL DEFAULT ''"], ["track_done", "TEXT NOT NULL DEFAULT ''"], ["track_org", "TEXT NOT NULL DEFAULT ''"], ["lead_value", "INTEGER NOT NULL DEFAULT 0"], ["lead_alert", "INTEGER NOT NULL DEFAULT 0"],
+      ["last_plan", "INTEGER NOT NULL DEFAULT 0"], ["last_plan_n", "INTEGER NOT NULL DEFAULT 0"]];
     for (const [col, def] of add) if (!have.has(col)) await db.prepare(`ALTER TABLE ads_clients ADD COLUMN ${col} ${def}`).run();
     // 마진 확인 표시를 새로 만들 때: 이미 기본값(25)이 아닌 마진을 넣어 둔 고객은 확인한 것으로 봄
     if (!have.has("margin_confirmed")) await db.prepare("UPDATE ads_clients SET margin_confirmed=1 WHERE margin != 25").run();
