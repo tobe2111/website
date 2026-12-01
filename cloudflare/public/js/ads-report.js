@@ -369,7 +369,31 @@
       '<p class="ads-muted ads-small">올릴 키워드 ' + cnt(weekPlan.filter(function (i) { return i.verdict === "증액"; }).length) + "개 · 낮출 키워드 " +
       cnt(weekPlan.filter(function (i) { return i.verdict === "감액"; }).length) + "개. 한 번에 ±30% 안에서만, 같은 항목은 7일에 한 번, 네이버의 지금 값을 확인한 뒤 바꿉니다. " +
       "광고비 큰 순서로 한 번에 15개까지 — 남으면 다시 누르면 이어서 합니다. 끄기 · 키워드 등록 · 예산은 아래에서 하나씩 확인해 주세요.</p>") : "";
-    return head + effNote + track + weekly + memo + setup + draft + insights + kpis + leadsPanel + proof + store + comment + expLine + btLine + charts + breakdown + budget + campTable + actions + shopping + lowQ + extIdeas + neg + posKw + adTests + adCopy + sug +
+    // ── 지금 할 일 — 리포트를 열면 가장 먼저 보이는 3~4줄. 나머지는 아래 '자세히' 칸에 접어 둔다 ──
+    var its = arr(R.items).filter(function (i) { return i && n(i.cost) > 0; });
+    var top = function (v, key) { return its.filter(function (i) { return i.verdict === v; }).sort(function (a, b) { return n(b[key]) - n(a[key]); })[0]; };
+    var todo = [];
+    var stop = top("중단 검토", "cost"), up = top("증액", EFF ? "clk" : "profit"), down = top("감액", "cost");
+    if (stop) todo.push(["끄기", "'" + stop.name + "' 광고 끄기 검토", "광고비 " + won(stop.cost) + (EFF ? "" : " · 남은 돈 " + won(stop.profit)) + (stop.note ? " — " + stop.note : "")]);
+    if (up) todo.push(["올리기", "'" + up.name + "' 입찰가 올리기", EFF ? (up.note || "") : "광고로 남은 돈 " + won(up.profit) + " — 더 키울 수 있는 키워드"]);
+    if (down && todo.length < 3) todo.push(["낮추기", "'" + down.name + "' 입찰가 낮추기", "광고비 " + won(down.cost) + (down.note ? " — " + down.note : "")]);
+    var negN = arr(R.negativeKeywords).length;
+    if (negN && todo.length < 4) todo.push(["막기", "제외 키워드 " + negN + "개 등록", "돈만 쓰고 손님이 안 되는 검색어 — 아래 '검색어 · 광고 문구'에서 복사"]);
+    var spTodo = R.setupPlan ? arr(R.setupPlan.items).filter(function (i) { return i && i.status === "todo"; })[0] : null;
+    if (spTodo && todo.length < 4) todo.push(["세팅", spTodo.area + " — " + spTodo.title, spTodo.action || ""]);
+    var todoPanel = todo.length ? panel('<h2 class="ads-h3">지금 할 일</h2><ol class="ads-todo">' + todo.map(function (t) {
+      var d = String(t[2] || ""); if (d.length > 110) d = d.slice(0, 108) + "…";
+      return '<li><span class="ads-todo-k">' + esc(t[0]) + "</span><div><b>" + esc(t[1]) + "</b>" + (d ? '<span class="ads-sub2">' + esc(d) + "</span>" : "") + "</div></li>";
+    }).join("") + "</ol>") : "";
+    function fold(title, hint, body) {
+      return body ? '<details class="ads-fold"><summary><b>' + esc(title) + "</b>" + (hint ? ' <span class="ads-muted ads-small">' + esc(hint) + "</span>" : "") + '</summary><div class="ads-fold-body">' + body + "</div></details>" : "";
+    }
+    var nItems = n(R.itemCount) || arr(R.items).length;
+    return head + kpis + todoPanel + comment + memo + effNote + track + weekly + leadsPanel + proof + store + charts +
+      fold("키워드 · 캠페인별 추천", nItems ? "키워드 " + cnt(nItems) + "개 · 끄기 · 낮추기 · 올리기" : "", actions + shopping + campTable) +
+      fold("세팅 점검 · 더 아낄 수 있는 곳", (R.setupPlan ? R.setupPlan.score + " / " + R.setupPlan.total + " 잘 됨" : "") + (arr(R.insights).length ? " · 제안 " + arr(R.insights).length + "개" : ""), setup + insights + budget + breakdown + draft) +
+      fold("검색어 · 광고 문구", (negN ? "제외 후보 " + negN + "개" : "") + (arr(R.adCopy).length ? (negN ? " · " : "") + "문구 제안" : ""), neg + posKw + adTests + adCopy + extIdeas + lowQ + sug) +
+      fold("검증 · 학습 기록", "", expLine + btLine) +
       '<p class="ads-muted ads-small ads-center">광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.' + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
   }
 

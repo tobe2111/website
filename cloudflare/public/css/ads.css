@@ -404,3 +404,18 @@
   .ads-print .ads-table{font-size:.78rem}
   .ads-print .ads-table th,.ads-print .ads-table td{padding:8px 4px;white-space:normal}
 }
+/* 지금 할 일 · 접어 둔 자세히 칸 — 리포트를 열면 핵심만 먼저 */
+.ads-todo{list-style:none;margin:6px 0 4px;padding:0;display:grid;gap:0;border-top:1px solid var(--ads-line)}
+.ads-todo li{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--ads-line)}
+.ads-todo b{font-weight:600}
+.ads-todo .ads-sub2{display:block;font-size:13px;color:var(--ads-muted);margin-top:2px;line-height:1.6}
+.ads-todo-k{flex:0 0 auto;min-width:52px;text-align:center;font-size:12px;font-weight:600;padding:3px 8px;border-radius:2px;background:var(--ads-tint);color:var(--ads-accent-ink)}
+.ads-fold{background:#fff;border:1px solid var(--ads-line);border-radius:var(--ads-r)}
+.ads-fold>summary{cursor:pointer;list-style:none;padding:18px 22px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.ads-fold>summary::-webkit-details-marker{display:none}
+.ads-fold>summary::after{content:"펼치기 ▾";margin-left:auto;font-size:13px;color:var(--ads-accent)}
+.ads-fold[open]>summary::after{content:"접기 ▴"}
+.ads-fold>summary b{font-weight:600;font-size:1.05rem}
+.ads-fold-body{display:grid;gap:0;padding:0;border-top:1px solid var(--ads-line)}
+.ads-fold-body>.ads-panel{border:0;border-bottom:1px solid var(--ads-line);border-radius:0}
+.ads-fold-body>.ads-panel:last-child{border-bottom:0}
