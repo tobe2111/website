@@ -113,7 +113,8 @@ export async function watchReports(env, now = Date.now(), send = null) {
   try { prev = JSON.parse((await D.getSetting(db, MISSING_KEY)) || "null"); } catch {}
   if (prev && prev.date === today) return { skipped: "done" };
   const monday = t.getUTCDay() === 1;
-  const due = (await D.all(db, "SELECT customer_id, name, frequency, sent_on FROM ads_clients WHERE enabled=1"))
+  // 리포트를 한 번이라도 받은 고객만 (키를 아직 안 넣었거나 처음 켠 고객까지 세면 매일 거짓 경보)
+  const due = (await D.all(db, "SELECT customer_id, name, frequency, sent_on FROM ads_clients WHERE enabled=1 AND last_at != ''"))
     .filter((c) => (c.frequency || "daily") === "daily" || ((c.frequency === "weekly") && monday));
   const missing = due.filter((c) => c.sent_on !== today);
   const lastSend = await D.getSetting(db, SEND_LAST_KEY);

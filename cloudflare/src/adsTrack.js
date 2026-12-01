@@ -19,6 +19,19 @@ export const TRACK_KEY_RE = /^[A-Za-z0-9_-]{12,40}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,60}$/;
 export const ATTR_DAYS = 30;            // 광고로 온 뒤 이 기간 안의 문의까지 광고 덕분으로 봄
 export const IP_DAILY_MAX = 400;        // 한 주소(IP)에서 하루에 받는 신호 수 상한 — 장난 · 봇 막기
+export const IP_LEADS_PER_DAY = 3;      // 한 주소에서 한 고객에게 하루 문의 수 상한
+export const CLIENT_LEADS_PER_DAY = 300;
+// IPv6 는 한 집 · 한 회선이 /64 덩어리를 통째로 받아 끝자리를 마음대로 바꿀 수 있음 → 앞 4칸으로 묶어 셈
+export function ipKey(ip) {
+  const s = String(ip || "?").trim().toLowerCase();
+  if (s.includes(":")) return s.split(":").slice(0, 4).join(":");
+  return cap(s, 45);
+}
+// 주소는 그대로 남기지 않음 — 고객마다 다른 짧은 지문만 (같은 주소인지 견주는 데만 씀)
+async function ipHash(cid, ipk) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${cid}|${ipk}|ytct`));
+  return Array.from(new Uint8Array(d).slice(0, 6), (x) => x.toString(16).padStart(2, "0")).join("");
+}
 export const KEEP_DAYS = 400;
 const DAY = 86400000;
 const kstDay = (now = Date.now()) => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
@@ -123,23 +136,39 @@ export async function collect(db, b, ip = "?", now = Date.now(), opts = {}) {
   if (!c.track_seen || Date.parse(c.track_seen) < now - 3600000) await D.run(db, "UPDATE ads_clients SET track_seen=? WHERE customer_id=?", at, c.customer_id);
   if (type === "ping") return { ok: true, type };
   const { takeQuota } = await import("./ads.js");
-  if (!(await takeQuota(db, "ct:" + cap(String(ip), 60), IP_DAILY_MAX, day))) return { ok: false, why: "quota" };
+  const ipk = ipKey(ip);
+  if (!(await takeQuota(db, "ct:" + ipk, IP_DAILY_MAX, day))) return { ok: false, why: "quota" };
+  const iph = await ipHash(c.customer_id, ipk);
   if (type === "visit") {
     const a = b.a && typeof b.a === "object" ? b.a : {};
     const src = a.s === "ad" ? "ad" : a.s === "naver" ? "naver" : "";
     if (!src) return { ok: false, why: "src" };
     const kid = ID_RE.test(String(a.kid || "")) ? String(a.kid) : "", gid = ID_RE.test(String(a.gid || "")) ? String(a.gid) : "";
-    await D.run(db, `INSERT OR IGNORE INTO ads_track (customer_id, day, vid, type, src, kw_id, ag_id, kw, q, value, at, dev) VALUES (?,?,?,?,?,?,?,?,?,0,?,?)`,
-      c.customer_id, day, vid, "visit", src, kid, gid, cap(String(a.kw || "").trim(), 80), cap(String(a.q || "").trim(), 80), at, a.dv === "m" ? "m" : a.dv === "p" ? "p" : "");
+    // 같은 날 다시 오면: 광고로 온 방문이 그 전 방문(자연 검색 등)을 덮음 — 마지막 광고 클릭이 그 손님의 출처
+    await D.run(db, `INSERT INTO ads_track (customer_id, day, vid, type, src, kw_id, ag_id, kw, q, value, at, dev, iph) VALUES (?,?,?,?,?,?,?,?,?,0,?,?,?)
+      ON CONFLICT(customer_id, day, vid, type) DO UPDATE SET src=excluded.src, kw_id=excluded.kw_id, ag_id=excluded.ag_id, kw=excluded.kw, q=excluded.q,
+        at=excluded.at, dev=excluded.dev, iph=excluded.iph WHERE excluded.src='ad' OR ads_track.src!='ad'`,
+      c.customer_id, day, vid, "visit", src, kid, gid, cap(String(a.kw || "").trim(), 80), cap(String(a.q || "").trim(), 80), at,
+      a.dv === "m" ? "m" : a.dv === "p" ? "p" : "", iph);
   } else {
-    // 어느 광고 덕분인지는 서버에 남은 방문 기록으로 (최근 30일 중 가장 마지막 방문)
-    const v = await D.first(db, `SELECT src, kw_id, ag_id, kw, q, dev FROM ads_track WHERE customer_id=? AND vid=? AND type='visit' AND day>=?
-      ORDER BY day DESC LIMIT 1`, c.customer_id, vid, dayBefore(day, ATTR_DAYS));
     const val = type === "buy" ? Math.max(0, Math.min(100_000_000, Math.round(Number(b.val) || 0))) : 0;
-    const ins = await D.run(db, `INSERT OR IGNORE INTO ads_track (customer_id, day, vid, type, src, kw_id, ag_id, kw, q, value, at, dev) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-      c.customer_id, day, vid, type, v ? v.src : "other", v ? v.kw_id : "", v ? v.ag_id : "", v ? v.kw : "", v ? v.q : "", val, at, v ? v.dev || "" : "");
+    // 한 손님의 하루 문의는 한 건 — 신청서를 내고 완료 페이지로 넘어가도 두 번 세지 않음 (결제 금액만 보탬)
+    const dup = await D.first(db, `SELECT rowid AS id FROM ads_track WHERE customer_id=? AND day=? AND vid=? AND type IN ${LEAD_IN} LIMIT 1`, c.customer_id, day, vid);
+    if (dup) {
+      if (val) await D.run(db, "UPDATE ads_track SET value=MAX(value, ?) WHERE rowid=?", val, dup.id);
+      return { ok: true, type, dup: true };
+    }
+    // 가짜 신호 막기 — 한 주소(IP)에서 이 고객에게 하루 문의 3건 · 고객당 하루 300건까지
+    if (!(await takeQuota(db, `ctl:${c.customer_id}:${ipk}`, IP_LEADS_PER_DAY, day))) return { ok: false, why: "quota" };
+    if (!(await takeQuota(db, `ctc:${c.customer_id}`, CLIENT_LEADS_PER_DAY, day))) return { ok: false, why: "quota" };
+    // 어느 광고 덕분인지는 서버에 남은 방문 기록으로 (최근 30일 중 가장 마지막 방문).
+    // 같은 날 문의는 방문과 같은 주소(IP)에서 왔을 때만 그 키워드 덕분으로 침 — 남의 열쇠로 가짜 문의를 붙이기 어렵게
+    const v0 = await D.first(db, `SELECT src, kw_id, ag_id, kw, q, dev, iph, day FROM ads_track WHERE customer_id=? AND vid=? AND type='visit' AND day>=?
+      ORDER BY day DESC, at DESC LIMIT 1`, c.customer_id, vid, dayBefore(day, ATTR_DAYS));
+    const v = v0 && (v0.day !== day || !v0.iph || v0.iph === iph) ? v0 : null;
+    const ins = await D.run(db, `INSERT OR IGNORE INTO ads_track (customer_id, day, vid, type, src, kw_id, ag_id, kw, q, value, at, dev, iph) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      c.customer_id, day, vid, type, v ? v.src : "other", v ? v.kw_id : "", v ? v.ag_id : "", v ? v.kw : "", v ? v.q : "", val, at, v ? v.dev || "" : "", iph);
     const fresh = !!(ins && ins.meta && ins.meta.changes);
-    if (!fresh && type === "buy" && val) await D.run(db, "UPDATE ads_track SET value=MAX(value, ?) WHERE customer_id=? AND day=? AND vid=? AND type='buy'", val, c.customer_id, day, vid);
     if (fresh && opts.env && v && v.src === "ad") await leadAlert(opts.env, db, c.customer_id, { type, kw: v.kw, q: v.q, at }, opts.origin || "").catch(() => {});
   }
   if (Math.random() < 0.002) await D.run(db, "DELETE FROM ads_track WHERE day < ?", dayBefore(day, KEEP_DAYS)).catch(() => {});
@@ -148,40 +177,40 @@ export async function collect(db, b, ip = "?", now = Date.now(), opts = {}) {
 
 // 기간 요약 — 자동 실행(판단) · 운영사 콘솔 · 리포트가 함께 씀
 export async function leadSummary(db, cid, since, until) {
-  const rows = await D.all(db, `SELECT type, src, kw_id, ag_id, kw, q, day, COUNT(*) AS n, SUM(value) AS v FROM ads_track
-    WHERE customer_id=? AND day>=? AND day<=? GROUP BY type, src, kw_id, ag_id, kw, q, day LIMIT 50000`, String(cid), since, until);
+  // 합계 · 키워드 · 검색어 · 날짜를 따로 묶어 셈 (한 번에 묶으면 줄이 많아져 잘릴 수 있음)
+  const A = [String(cid), since, until];
+  const LEADSUM = `SUM(CASE WHEN type IN ${LEAD_IN} THEN 1 ELSE 0 END)`;
+  const [tot, kwRows, qRows, dayRows] = await Promise.all([
+    D.all(db, "SELECT type, src, COUNT(*) AS n, SUM(value) AS v FROM ads_track WHERE customer_id=? AND day>=? AND day<=? GROUP BY type, src", ...A),
+    D.all(db, `SELECT kw_id, ag_id, kw, SUM(CASE WHEN type='visit' THEN 1 ELSE 0 END) AS visits, ${LEADSUM} AS leads,
+        SUM(CASE WHEN type IN ${LEAD_IN} THEN value ELSE 0 END) AS value FROM ads_track
+      WHERE customer_id=? AND day>=? AND day<=? AND src='ad' AND (kw_id != '' OR kw != '') GROUP BY kw_id, ag_id, kw ORDER BY leads DESC, visits DESC LIMIT 3000`, ...A),
+    D.all(db, `SELECT q, ag_id, SUM(CASE WHEN type='visit' THEN 1 ELSE 0 END) AS visits, ${LEADSUM} AS leads FROM ads_track
+      WHERE customer_id=? AND day>=? AND day<=? AND src='ad' AND q != '' GROUP BY q, ag_id ORDER BY visits DESC LIMIT 300`, ...A),
+    D.all(db, `SELECT day, SUM(CASE WHEN type='visit' THEN 1 ELSE 0 END) AS visits, ${LEADSUM} AS leads,
+        SUM(CASE WHEN type IN ${LEAD_IN} AND src='ad' THEN 1 ELSE 0 END) AS adLeads FROM ads_track
+      WHERE customer_id=? AND day>=? AND day<=? GROUP BY day ORDER BY day`, ...A),
+  ]);
   const total = { visits: 0, adVisits: 0, naverVisits: 0, leads: 0, adLeads: 0, naverLeads: 0, otherLeads: 0, value: 0, adValue: 0, byType: {} };
-  const kws = new Map(), qs = new Map(), days = new Map();
-  for (const r of rows) {
-    const n = Number(r.n) || 0, v = Number(r.v) || 0, isLead = r.type in LEAD_TYPES;
-    const d = days.get(r.day) || { date: r.day, visits: 0, leads: 0, adLeads: 0 };
-    days.set(r.day, d);
-    if (r.type === "visit") {
-      total.visits += n;
-      d.visits += n;
-      if (r.src === "ad") total.adVisits += n; else total.naverVisits += n;
-    } else if (isLead) {
-      total.leads += n;
-      total.value += v;
+  for (const r of tot) {
+    const n = Number(r.n) || 0, v = Number(r.v) || 0;
+    if (r.type === "visit") { total.visits += n; if (r.src === "ad") total.adVisits += n; else total.naverVisits += n; }
+    else if (r.type in LEAD_TYPES) {
+      total.leads += n; total.value += v;
       total.byType[r.type] = (total.byType[r.type] || 0) + n;
-      d.leads += n;
-      if (r.src === "ad") { total.adLeads += n; total.adValue += v; d.adLeads += n; } else if (r.src === "naver") total.naverLeads += n; else total.otherLeads += n;
-    }
-    if (r.src === "ad" && (r.kw_id || r.kw)) {
-      const k = r.kw_id || "name:" + r.kw;
-      const x = kws.get(k) || { id: r.kw_id, adgroupId: r.ag_id, name: r.kw, visits: 0, leads: 0, value: 0, byType: {} };
-      kws.set(k, x);
-      if (!x.name && r.kw) x.name = r.kw;
-      if (r.type === "visit") x.visits += n;
-      else if (isLead) { x.leads += n; x.value += v; x.byType[r.type] = (x.byType[r.type] || 0) + n; }
-    }
-    if (r.src === "ad" && r.q) {
-      const qk = r.q + "|" + (r.ag_id || "");
-      const x = qs.get(qk) || { q: r.q, adgroupId: r.ag_id || "", visits: 0, leads: 0 };
-      qs.set(qk, x);
-      if (r.type === "visit") x.visits += n; else if (isLead) x.leads += n;
+      if (r.src === "ad") { total.adLeads += n; total.adValue += v; } else if (r.src === "naver") total.naverLeads += n; else total.otherLeads += n;
     }
   }
+  const kws = new Map();
+  for (const r of kwRows) {
+    const k = r.kw_id || "name:" + r.kw;
+    const x = kws.get(k) || { id: r.kw_id, adgroupId: r.ag_id, name: r.kw, visits: 0, leads: 0, value: 0 };
+    kws.set(k, x);
+    if (!x.name && r.kw) x.name = r.kw;
+    x.visits += Number(r.visits) || 0; x.leads += Number(r.leads) || 0; x.value += Number(r.value) || 0;
+  }
+  const qs = new Map(qRows.map((r) => [r.q + "|" + (r.ag_id || ""), { q: r.q, adgroupId: r.ag_id || "", visits: Number(r.visits) || 0, leads: Number(r.leads) || 0 }]));
+  const days = new Map(dayRows.map((r) => [r.day, { date: r.day, visits: Number(r.visits) || 0, leads: Number(r.leads) || 0, adLeads: Number(r.adLeads) || 0 }]));
   // 시간대(KST) · 기기별 — 광고로 온 손님만. 시간대는 문의가 난 시각, 기기는 광고로 들어온 기기
   const [hours, devs, unm] = await Promise.all([
     D.all(db, `SELECT (CAST(substr(at, 12, 2) AS INTEGER) + 9) % 24 AS h, COUNT(*) AS n FROM ads_track
@@ -251,22 +280,24 @@ export async function markLead(db, cid, id, outcome, amount) {
 }
 
 // 최근 90일 광고 문의 중 계약 기록 — 자동 실행이 문의 1건 가치 · 키워드별 계약률을 계산
+export const WIN_FRESH_DAYS = 14;   // 최근 2주 문의는 아직 계약이 안 끝났을 수 있어 빼고 셈
 export async function winsSummary(db, cid, until) {
-  const rows = await D.all(db, `SELECT kw_id, kw, COUNT(*) AS leads, SUM(CASE WHEN outcome='won' THEN 1 ELSE 0 END) AS won,
-      SUM(CASE WHEN outcome='won' THEN won ELSE 0 END) AS value, SUM(CASE WHEN outcome!='' THEN 1 ELSE 0 END) AS marked
+  const rows = await D.all(db, `SELECT kw_id, kw, COUNT(*) AS leads, SUM(CASE WHEN outcome!='' THEN 1 ELSE 0 END) AS marked,
+      SUM(CASE WHEN outcome='won' THEN 1 ELSE 0 END) AS won, SUM(CASE WHEN outcome='won' AND won>0 THEN 1 ELSE 0 END) AS priced,
+      SUM(CASE WHEN outcome='won' THEN won ELSE 0 END) AS value
     FROM ads_track WHERE customer_id=? AND day>? AND day<=? AND src='ad' AND type IN ${LEAD_IN} GROUP BY kw_id, kw`,
-    String(cid), dayBefore(until, WIN_DAYS), until);
-  const out = { leads: 0, won: 0, value: 0, marked: 0, keywords: {} };
+    String(cid), dayBefore(until, WIN_DAYS), dayBefore(until, WIN_FRESH_DAYS));
+  const out = { leads: 0, marked: 0, won: 0, priced: 0, value: 0, keywords: {} };
   for (const r of rows) {
-    const n = Number(r.leads) || 0, w = Number(r.won) || 0, v = Number(r.value) || 0;
-    out.leads += n; out.won += w; out.value += v; out.marked += Number(r.marked) || 0;
+    const x0 = { leads: Number(r.leads) || 0, marked: Number(r.marked) || 0, won: Number(r.won) || 0, priced: Number(r.priced) || 0, value: Number(r.value) || 0 };
+    for (const f of Object.keys(x0)) out[f] += x0[f];
     const k = r.kw_id || (r.kw ? "name:" + r.kw : "");
     if (!k) continue;
-    const x = out.keywords[k] || (out.keywords[k] = { leads: 0, won: 0, value: 0 });
-    x.leads += n; x.won += w; x.value += v;
+    const x = out.keywords[k] || (out.keywords[k] = { leads: 0, marked: 0, won: 0, priced: 0, value: 0 });
+    for (const f of Object.keys(x0)) x[f] += x0[f];
   }
   // 표시를 하나도 안 한 계정은 '계약 0' 이 아니라 '모름' — 판단에 쓰지 않게 비움
-  return out.marked ? out : { leads: 0, won: 0, value: 0, marked: 0, keywords: {} };
+  return out.marked ? out : { leads: 0, marked: 0, won: 0, priced: 0, value: 0, keywords: {} };
 }
 
 // ---------- 주간 성적표 — 주마다 광고비 · 광고 문의 · 문의당 비용 · 계약 · 네이버에 바꾼 것 ----------

@@ -1127,6 +1127,7 @@ CREATE TABLE IF NOT EXISTS ads_track (
   won   INTEGER NOT NULL DEFAULT 0,
   won_at TEXT NOT NULL DEFAULT '',
   dev   TEXT NOT NULL DEFAULT '',
+  iph   TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (customer_id, day, vid, type)
 );
 CREATE INDEX IF NOT EXISTS idx_ads_track_vid ON ads_track(customer_id, vid, day);
@@ -1948,11 +1949,12 @@ async function migrateColumns(db) {
   won   INTEGER NOT NULL DEFAULT 0,
   won_at TEXT NOT NULL DEFAULT '',
   dev   TEXT NOT NULL DEFAULT '',
+  iph   TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (customer_id, day, vid, type))`).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_ads_track_vid ON ads_track(customer_id, vid, day)").run();
   {
     const haveT = new Set(((await db.prepare("PRAGMA table_info(ads_track)").all()).results || []).map((c) => c.name));
-    for (const [col, def] of [["outcome", "TEXT NOT NULL DEFAULT ''"], ["won", "INTEGER NOT NULL DEFAULT 0"], ["won_at", "TEXT NOT NULL DEFAULT ''"], ["dev", "TEXT NOT NULL DEFAULT ''"]])
+    for (const [col, def] of [["outcome", "TEXT NOT NULL DEFAULT ''"], ["won", "INTEGER NOT NULL DEFAULT 0"], ["won_at", "TEXT NOT NULL DEFAULT ''"], ["dev", "TEXT NOT NULL DEFAULT ''"], ["iph", "TEXT NOT NULL DEFAULT ''"]])
       if (!haveT.has(col)) await db.prepare(`ALTER TABLE ads_track ADD COLUMN ${col} ${def}`).run();
   }
   // 광고 리포트 표가 먼저 만들어진 DB 에 나중에 더한 칸들 (없을 때만 더한다)
