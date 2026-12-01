@@ -87,3 +87,16 @@
     });
   });
 })();
+
+// 저장 뒤 '#c-고객번호'로 돌아오면 그 고객의 설정을 펼쳐 둠 (평소엔 접혀 있음)
+(function () {
+  function openTarget() {
+    var id = decodeURIComponent((location.hash || "").slice(1));
+    if (!/^c-\d+$/.test(id)) return;
+    var el = document.getElementById(id);
+    var more = el && el.querySelector("[data-client-more]");
+    if (more) more.open = true;
+  }
+  openTarget();
+  window.addEventListener("hashchange", openTarget);
+})();
