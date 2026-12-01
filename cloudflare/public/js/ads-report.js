@@ -318,9 +318,9 @@
     var posKw = pk.length ? panel('<h2 class="ads-h3">새 키워드로 등록해 볼 검색어</h2><p class="ads-muted ads-small">손님이 실제로 검색해 들어온 말 중 아직 키워드로 등록하지 않은 것입니다. 키워드로 등록하면 입찰가를 따로 정할 수 있습니다.</p>' +
       '<div class="table-scroll"><table class="ads-table"><thead><tr><th>검색어</th><th>클릭</th><th>광고비</th><th class="ads-l">클릭률</th></tr></thead><tbody>' +
       pk.map(function (x) {
-        var ai = x.source === "ai";
-        return '<tr><td class="ads-name">' + esc(x.term) + (ai ? ' <span class="ads-tag is-new">AI 제안</span>' : "") + '<span class="ads-sub2">' + esc(x.campaign) + (x.adgroup ? " · " + esc(x.adgroup) : "") + "</span></td><td>" + (ai ? "—" : cnt(x.clk)) + "</td><td>" + (ai ? "—" : won(x.cost)) + '</td><td class="ads-l">' +
-          (ai ? "월 검색 " + cnt(x.monthly) + "회" : (n(x.ctr) * 100).toFixed(2) + "%") + posBtn(x) + "</td></tr>";
+        var ai = x.source === "ai", lead = n(x.leads) > 0;
+        return '<tr><td class="ads-name">' + esc(x.term) + (ai ? ' <span class="ads-tag is-new">AI 제안</span>' : lead ? ' <span class="ads-tag is-new">문의 ' + cnt(x.leads) + "건</span>" : "") + '<span class="ads-sub2">' + esc(x.campaign) + (x.adgroup ? " · " + esc(x.adgroup) : "") + "</span></td><td>" + (ai ? "—" : cnt(x.clk)) + "</td><td>" + (ai || lead ? "—" : won(x.cost)) + '</td><td class="ads-l">' +
+          (ai ? "월 검색 " + cnt(x.monthly) + "회" : lead ? "광고 방문 " + cnt(x.clk) + "번에 문의 " + cnt(x.leads) + "건" : (n(x.ctr) * 100).toFixed(2) + "%") + posBtn(x) + "</td></tr>";
       }).join("") +
       "</tbody></table></div>") : "";
     var at = arr(R.adTests).filter(function (x) { return x && (x.winner || x.loser); });
@@ -377,6 +377,8 @@
     if (stop) todo.push(["끄기", "'" + stop.name + "' 광고 끄기 검토", "광고비 " + won(stop.cost) + (EFF ? "" : " · 남은 돈 " + won(stop.profit)) + (stop.note ? " — " + stop.note : "")]);
     if (up) todo.push(["올리기", "'" + up.name + "' 입찰가 올리기", EFF ? (up.note || "") : "광고로 남은 돈 " + won(up.profit) + " — 더 키울 수 있는 키워드"]);
     if (down && todo.length < 3) todo.push(["낮추기", "'" + down.name + "' 입찰가 낮추기", "광고비 " + won(down.cost) + (down.note ? " — " + down.note : "")]);
+    var shift = arr(R.budgetShift)[0];
+    if (shift && todo.length < 4) todo.push(["예산", "'" + shift.from + "' → '" + shift.to + "' 하루 " + won(shift.amount) + " 옮기기", "총 광고비는 그대로 — 손해 나는 캠페인 예산을 예산이 모자라는 잘 되는 캠페인으로"]);
     var negN = arr(R.negativeKeywords).length;
     if (negN && todo.length < 4) todo.push(["막기", "제외 키워드 " + negN + "개 등록", "돈만 쓰고 손님이 안 되는 검색어 — 아래 '검색어 · 광고 문구'에서 복사"]);
     var spTodo = R.setupPlan ? arr(R.setupPlan.items).filter(function (i) { return i && i.status === "todo"; })[0] : null;
