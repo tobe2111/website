@@ -329,12 +329,18 @@ export async function adsSetupSave(ctx) {
   const guardPct = Number.isFinite(sg) && sg > 0 ? Math.round(Math.min(50, Math.max(5, sg))) : (Number(c.spend_guard) || 15);
   const mdc = Number(f.get("max_daily_cost"));
   const maxDaily = Number.isFinite(mdc) && mdc > 0 ? Math.round(Math.min(1e9, mdc) / 1000) * 1000 : 0;
-  // 고객이 자기 링크에서 마진을 넣고 저장 = 마진 확인 (자동 운영의 전제)
+  // 고객이 자기 링크에서 마진을 넣고 저장 = 마진 확인 (자동 운영의 전제).
+  // 운영사가 이 화면으로 저장하면 '고객 동의 · 고객 확인'으로 남기지 않음 — 자동 운영 동의는 지금 값 그대로,
+  // 마진 확인은 숫자가 그대로이고 이미 확인된 경우만 유지 (고객 대신 동의를 만들어 내지 않게)
+  const op = isOperator(ctx);
+  const autopilotV = op ? !!c.autopilot : autopilot;
   // 자동 운영을 '꺼짐 → 켬'으로 바꾼 날을 기록 (2주 추천만 기간의 시작) · 끄면 지움
-  const onAt = autopilot ? (c.autopilot ? (c.autopilot_on_at || A.kstToday()) : A.kstToday()) : "";
-  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=1, goal=?, autopilot=?, autopilot_on_at=?, spend_guard=?, max_daily_cost=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
-    ...[margin, goal, autopilot ? 1 : 0, onAt, guardPct, maxDaily, ...(sealed ? [sealed] : []), c.customer_id]);
-  await D.logAudit(ctx.db, { associationId: null, userId: null, actorName: "고객(링크)", action: "광고설정고객변경",
+  const onAt = autopilotV ? (c.autopilot ? (c.autopilot_on_at || A.kstToday()) : A.kstToday()) : "";
+  const confirmed = op ? (Number(c.margin) === margin && c.margin_confirmed ? 1 : 0) : 1;
+  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?, goal=?, autopilot=?, autopilot_on_at=?, spend_guard=?, max_daily_cost=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
+    ...[margin, confirmed, goal, autopilotV ? 1 : 0, onAt, guardPct, maxDaily, ...(sealed ? [sealed] : []), c.customer_id]);
+  await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
+    actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 고객 링크 화면` : "고객(링크)", action: "광고설정고객변경",
     detail: `고객번호 ${c.customer_id} · 마진 ${margin} · 목표 ${goal} · 자동 운영 ${autopilot ? "켬" : "끔"} · 광고비 한도 ±${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
   return back(to, `저장했습니다.${sealed ? " 네이버 키를 확인하고 잠가 두었습니다." : ""} 내일 아침 리포트부터 반영됩니다.`);
 }
