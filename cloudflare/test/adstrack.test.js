@@ -79,15 +79,15 @@ test("광고 방문 뒤의 전화 · 신청은 그 키워드 덕분으로 센다
   const day = A.kstToday();
   const s = await T.leadSummary(env.DB, "555", day, day);
   assert.equal(s.total.adVisits, 1);
-  assert.equal(s.total.adLeads, 2);
+  assert.equal(s.total.adLeads, 1);       // 전화 → 신청서: 같은 손님의 하루 문의는 한 건
   assert.equal(s.total.otherLeads, 1);
   assert.equal(s.total.naverLeads, 1);
-  assert.equal(s.total.leads, 4);
+  assert.equal(s.total.leads, 3);
   assert.equal(s.total.value, 45000);
   const kw = s.keywords.find((k) => k.id === "nkw-1");
-  assert.deepEqual([kw.visits, kw.leads, kw.adgroupId, kw.name], [1, 2, "grp-9", "신촌 만화카페"]);
+  assert.deepEqual([kw.visits, kw.leads, kw.adgroupId, kw.name], [1, 1, "grp-9", "신촌 만화카페"]);
   assert.ok(!s.keywords.some((k) => k.id === "nkw-FAKE"));
-  assert.deepEqual(s.queries[0], { q: "신촌만화카페 추천", adgroupId: "grp-9", visits: 1, leads: 2 });
+  assert.deepEqual(s.queries[0], { q: "신촌만화카페 추천", adgroupId: "grp-9", visits: 1, leads: 1 });
   assert.ok(s.lastSeen);
 });
 
@@ -107,7 +107,7 @@ test("자동 실행은 연동 키로 키워드별 문의 요약을 받는다", a
   const j = await r.json();
   assert.equal(j.installed, true);
   assert.equal(j.leadValue, 30000);
-  assert.equal(j.total.adLeads, 2);
+  assert.equal(j.total.adLeads, 1);
   assert.equal((await f(`/ads/api/leads/555?since=${day}&until=${day}`)).status, 401);
   assert.equal((await f(`/ads/api/leads/555?since=x&until=${day}`, { headers: { authorization: `Bearer ${syncToken}` } })).status, 400);
 });
@@ -128,7 +128,7 @@ test("고객 홈페이지에서 코드가 하는 일 — 광고 꼬리표를 읽
   vm.runInNewContext(T.trackerJs(key, "https://ex.kr", ["/order/complete"]), sandbox);
   const msgs = () => sent.map((x) => JSON.parse(x.blob.text));
   assert.equal(sent[0].u, "https://ex.kr/ct/e");
-  assert.deepEqual(msgs()[0].a, { s: "ad", kid: "nkw-7", gid: "grp-3", kw: "만화", q: "신촌" });
+  assert.deepEqual(msgs()[0].a, { s: "ad", kid: "nkw-7", gid: "grp-3", kw: "만화", q: "신촌", dv: "p" });
   assert.equal(msgs()[1].t, "done");                     // 완료 페이지
   const link = { tagName: "A", getAttribute: () => "tel:01012345678", parentNode: null };
   listeners.click({ target: { tagName: "SPAN", parentNode: link } });
@@ -179,7 +179,7 @@ test("사장님이 문의에 '계약됨(금액)'을 표시하면 자동 실행�
   const k = c.track_key;
   for (const [vid, kid] of [["w1aaaaaa", "nkw-a"], ["w2aaaaaa", "nkw-a"], ["w3aaaaaa", "nkw-b"]]) {
     await T.collect(env.DB, { k, v: vid, t: "visit", a: { s: "ad", kid, gid: "grp-1", kw: kid, q: "이혼 변호사" } }, "5.5.5." + vid.length);
-    await T.collect(env.DB, { k, v: vid, t: "form" }, "5.5.5.1");
+    await T.collect(env.DB, { k, v: vid, t: "form" }, "5.5.5." + vid.length);
   }
   const list = await T.leadList(env.DB, "777");
   assert.equal(list.length, 3);
@@ -199,11 +199,16 @@ test("사장님이 문의에 '계약됨(금액)'을 표시하면 자동 실행�
   await mark(list.find((l) => l.kw === "nkw-a").id, "lost");
   assert.equal((await mark("999999", "won")).status, 400);
   const day = A.kstToday();
+  // 최근 2주 문의는 아직 계약이 안 끝났을 수 있어 빼고 셈
+  assert.equal((await T.winsSummary(env.DB, "777", day)).leads, 0);
+  const old = new Date(Date.parse(day + "T00:00:00Z") - 20 * 86400000).toISOString().slice(0, 10);
+  await D.run(env.DB, "UPDATE ads_track SET day=? WHERE customer_id='777'", old);
   const w = await T.winsSummary(env.DB, "777", day);
-  assert.deepEqual([w.leads, w.won, w.value, w.marked], [3, 1, 3000000, 2]);
-  assert.deepEqual(w.keywords["nkw-b"], { leads: 1, won: 1, value: 3000000 });
+  await D.run(env.DB, "UPDATE ads_track SET day=? WHERE customer_id='777'", day);
+  assert.deepEqual([w.leads, w.won, w.value, w.marked, w.priced], [3, 1, 3000000, 2, 1]);
+  assert.deepEqual(w.keywords["nkw-b"], { leads: 1, marked: 1, won: 1, priced: 1, value: 3000000 });
   const api = await (await f(`/ads/api/leads/777?since=${day}&until=${day}`, { headers: { authorization: `Bearer ${syncToken}` } })).json();
-  assert.equal(api.wins.won, 1);
+  assert.equal(api.total.adLeads, 3);
   assert.equal(api.queries[0].adgroupId, "grp-1");
   // 표시를 하나도 안 한 계정은 '계약 0' 이 아니라 '모름'
   assert.equal((await T.winsSummary(env.DB, "555", day)).leads, 0);
@@ -250,7 +255,8 @@ test("새 문의가 오면 사장님 메일로 바로 알림 (켠 고객만 · �
 
 test("리포트 누락 경보 — 12:30 이 지나도 오늘 받아야 할 고객이 못 받았으면 운영사에게 하루 한 번", async () => {
   const { watchReports, MISSING_KEY } = await import("../src/adsKick.js");
-  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, frequency='daily', sent_on='' WHERE customer_id IN ('555','777')");
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, frequency='daily', sent_on='', last_at='' WHERE 1");
+  await D.run(env.DB, "UPDATE ads_clients SET last_at='2026-11-30T00:00:00Z' WHERE customer_id IN ('555','777')");   // 리포트를 받아 본 고객만 셈
   const noon = Date.parse(A.kstToday() + "T03:40:00Z");   // 12:40 KST
   assert.equal((await watchReports(env, Date.parse(A.kstToday() + "T02:00:00Z"))).skipped, "early");
   const mails = [];
@@ -267,4 +273,58 @@ test("리포트 누락 경보 — 12:30 이 지나도 오늘 받아야 할 고�
   await D.run(env.DB, "UPDATE ads_clients SET sent_on=? WHERE enabled=1", A.kstToday());
   const ok = await watchReports(env, noon, async () => { throw new Error("보내면 안 됨"); });
   assert.equal(ok.missing, 0);
+});
+
+test("시간대 · 기기별 문의, 계약 표시 안 한 문의 수가 자동 실행 요약에 실린다 · 월간 보고서에 문의 성과", async () => {
+  await A.syncClients(env.DB, [{ id: "888", name: "치과" }]);
+  await postForm("/super/ads/client/888/track", { lead_value: "0" });
+  const c = await A.getClient(env.DB, "888");
+  const k = c.track_key;
+  const at = (h) => Date.parse(A.kstToday() + "T00:00:00Z") + (h - 9) * 3600000 + 60000;   // KST h 시
+  await T.collect(env.DB, { k, v: "dv1aaaaa", t: "visit", a: { s: "ad", kid: "nkw-1", dv: "m" } }, "7.7.7.1", at(10));
+  await T.collect(env.DB, { k, v: "dv1aaaaa", t: "call" }, "7.7.7.1", at(10));
+  await T.collect(env.DB, { k, v: "dv2aaaaa", t: "visit", a: { s: "ad", kid: "nkw-1", dv: "p" } }, "7.7.7.2", at(21));
+  await T.collect(env.DB, { k, v: "dv2aaaaa", t: "form" }, "7.7.7.2", at(21));
+  const day = A.kstToday();
+  const s = await T.leadSummary(env.DB, "888", day, day);
+  assert.equal(s.byHour.length, 24);
+  assert.equal(s.byHour[10], 1);
+  assert.equal(s.byHour[21], 1);
+  assert.deepEqual(s.byDevice, { m: { visits: 1, leads: 1 }, p: { visits: 1, leads: 1 } });
+  assert.equal(s.unmarked, 2);
+  // 월간 보고서 화면 — 그 달 광고 문의 · 문의당 비용
+  const ym = day.slice(0, 7);
+  await D.run(env.DB, "INSERT INTO ads_monthly (customer_id, month, json) VALUES ('888', ?, ?)", ym,
+    JSON.stringify({ month: ym, mode: "leads", totals: { cost: 50000, clk: 100 }, client: { name: "치과" }, period: { since: ym + "-01", until: day }, settings: { margin: 25 } }));
+  const page = await (await f(`/ads/r/${c.token}/m/${ym}`)).text();
+  assert.match(page, /광고로 온 문의/);
+  assert.match(page, /25,000원/);    // 50,000원 ÷ 2건
+  assert.doesNotMatch(page, /광고로 실제 남은 돈/);
+});
+
+test("검토 반영 — 가짜 문의 막기 · 같은 날 광고 방문이 출처 · 다른 주소에서 온 같은 날 문의는 키워드에 안 붙임", async () => {
+  await A.syncClients(env.DB, [{ id: "999", name: "학원" }]);
+  await postForm("/super/ads/client/999/track", { lead_value: "0" });
+  const k = (await A.getClient(env.DB, "999")).track_key;
+  const day = A.kstToday();
+  // 자연 검색으로 먼저 왔다가 광고로 다시 오면 광고가 출처
+  await T.collect(env.DB, { k, v: "re1aaaaa", t: "visit", a: { s: "naver" } }, "8.8.8.1");
+  await T.collect(env.DB, { k, v: "re1aaaaa", t: "visit", a: { s: "ad", kid: "nkw-9", kw: "수학학원" } }, "8.8.8.1");
+  await T.collect(env.DB, { k, v: "re1aaaaa", t: "form" }, "8.8.8.1");
+  await T.collect(env.DB, { k, v: "re1aaaaa", t: "done" }, "8.8.8.1");            // 신청 → 완료 페이지: 한 건
+  // 남이 열쇠와 방문 번호를 알아도 다른 주소에서 보낸 같은 날 문의는 키워드에 안 붙음
+  await T.collect(env.DB, { k, v: "re2aaaaa", t: "visit", a: { s: "ad", kid: "nkw-9" } }, "8.8.8.2");
+  await T.collect(env.DB, { k, v: "re2aaaaa", t: "call" }, "9.9.9.99");
+  // 한 주소에서 하루 문의 3건까지
+  for (let i = 0; i < 6; i++) {
+    await T.collect(env.DB, { k, v: "fl" + i + "aaaaa", t: "visit", a: { s: "ad", kid: "nkw-junk" } }, "2001:db8:1:1::" + i);   // IPv6 끝자리만 바꿔도 같은 주소
+    await T.collect(env.DB, { k, v: "fl" + i + "aaaaa", t: "buy", val: 99000000 }, "2001:db8:1:1::" + i);
+  }
+  const s = await T.leadSummary(env.DB, "999", day, day);
+  const kw = Object.fromEntries(s.keywords.map((x) => [x.id, x]));
+  assert.equal(kw["nkw-9"].leads, 1);
+  assert.equal(kw["nkw-9"].visits, 2);
+  assert.equal(kw["nkw-junk"].leads, 3);
+  assert.equal(s.total.otherLeads, 1);
+  assert.equal(T.ipKey("2001:db8:1:1:aaaa::1"), "2001:db8:1:1");
 });
