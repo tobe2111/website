@@ -33,6 +33,7 @@ async function ipHash(cid, ipk) {
   return Array.from(new Uint8Array(d).slice(0, 6), (x) => x.toString(16).padStart(2, "0")).join("");
 }
 export const KEEP_DAYS = 400;
+export const REPEAT_MIN = 3;            // 같은 주소에서 하루 광고 방문이 이만큼이면 '반복 클릭 의심' (그날 문의가 없을 때)
 const DAY = 86400000;
 const kstDay = (now = Date.now()) => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
 const dayBefore = (ymd, n) => new Date(Date.parse(ymd + "T00:00:00Z") - n * DAY).toISOString().slice(0, 10);
@@ -212,6 +213,16 @@ export async function leadSummary(db, cid, since, until) {
   const qs = new Map(qRows.map((r) => [r.q + "|" + (r.ag_id || ""), { q: r.q, adgroupId: r.ag_id || "", visits: Number(r.visits) || 0, leads: Number(r.leads) || 0 }]));
   const days = new Map(dayRows.map((r) => [r.day, { date: r.day, visits: Number(r.visits) || 0, leads: Number(r.leads) || 0, adLeads: Number(r.adLeads) || 0 }]));
   // 시간대(KST) · 기기별 — 광고로 온 손님만. 시간대는 문의가 난 시각, 기기는 광고로 들어온 기기
+  // 반복 클릭 의심 — 같은 주소(고객별 지문)에서 하루 광고 방문 3번 이상인데 그날 문의는 0
+  const [rep, repLead] = await Promise.all([
+    D.all(db, `SELECT day, iph, COUNT(*) AS n FROM ads_track WHERE customer_id=? AND day>=? AND day<=? AND src='ad' AND type='visit' AND iph != ''
+      GROUP BY day, iph HAVING COUNT(*) >= ? LIMIT 500`, String(cid), since, until, REPEAT_MIN),
+    D.all(db, `SELECT DISTINCT day, iph FROM ads_track WHERE customer_id=? AND day>=? AND day<=? AND type IN ${LEAD_IN} AND iph != ''`, String(cid), since, until),
+  ]);
+  const leadSet = new Set(repLead.map((r) => r.day + "|" + r.iph));
+  const sus = rep.filter((r) => !leadSet.has(r.day + "|" + r.iph));
+  const repeat = { visits: sus.reduce((a, r) => a + (Number(r.n) || 0), 0), sources: sus.length,
+    days: [...new Set(sus.map((r) => r.day))].sort().slice(-7) };
   const [hours, devs, unm] = await Promise.all([
     D.all(db, `SELECT (CAST(substr(at, 12, 2) AS INTEGER) + 9) % 24 AS h, COUNT(*) AS n FROM ads_track
       WHERE customer_id=? AND day>=? AND day<=? AND src='ad' AND type IN ${LEAD_IN} GROUP BY h`, String(cid), since, until),
@@ -226,7 +237,7 @@ export async function leadSummary(db, cid, since, until) {
   const c = await D.first(db, "SELECT track_seen, lead_value FROM ads_clients WHERE customer_id=?", String(cid));
   return {
     since, until, lastSeen: (c && c.track_seen) || "", leadValue: Number(c && c.lead_value) || 0, total, byHour, byDevice,
-    unmarked: Number(unm && unm.n) || 0,
+    unmarked: Number(unm && unm.n) || 0, repeat,
     keywords: [...kws.values()].sort((a, b) => b.leads - a.leads || b.visits - a.visits).slice(0, 2000),
     queries: [...qs.values()].sort((a, b) => b.visits - a.visits).slice(0, 200),
     daily: [...days.values()].sort((a, b) => (a.date < b.date ? -1 : 1)),
@@ -365,6 +376,8 @@ export const DIRECT_KEY = "ads_direct_origin";
 let directMem = "";
 export async function rememberDirect(db, url, request) {
   if (!/\.workers\.dev$/i.test(url.hostname) || request.headers.get("cf-worker")) return;
+  // 배포 미리보기 주소(<버전>-이름.계정.workers.dev)는 곧 사라짐 — 기억하지 않음
+  if (/^[0-9a-f]{8}-/i.test(url.hostname)) return;
   if (directMem === url.origin) return;
   directMem = url.origin;
   if ((await D.getSetting(db, DIRECT_KEY).catch(() => "")) !== url.origin) await D.setSetting(db, DIRECT_KEY, url.origin).catch(() => {});

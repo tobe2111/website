@@ -429,9 +429,11 @@ export async function adsClientTrack(ctx) {
   }
   if (!c.track_key) return back(to, "먼저 '추적 코드 받기'를 눌러 주세요.", true);
   const leadValue = Math.max(0, Math.min(100_000_000, Math.round(Number(String(f.get("lead_value") ?? "").replace(/[^\d.]/g, "")) || 0)));
-  await D.run(ctx.db, "UPDATE ads_clients SET lead_value=?, track_done=?, lead_alert=? WHERE customer_id=?",
+  // 문의 1건 가치가 바뀌면 판단이 '이익 기준'으로 바뀜 — 오타 하나로 자동 운영이 키워드를 끄지 않게, 운영사가 확인할 때까지 자동 운영을 쉼
+  const changed = !isOperator(ctx) && leadValue !== (Number(c.lead_value) || 0);
+  await D.run(ctx.db, `UPDATE ads_clients SET lead_value=?, track_done=?, lead_alert=?${changed ? ", margin_confirmed=0" : ""} WHERE customer_id=?`,
     leadValue, cleanDone(f.get("done")).join("\n"), f.get("lead_alert") === "1" ? 1 : 0, c.customer_id);
-  return back(to, "문의 추적 설정을 저장했습니다.");
+  return back(to, "문의 추적 설정을 저장했습니다." + (changed ? " 문의 1건 가치가 바뀌어 담당자가 확인할 때까지 자동 운영은 쉽니다." : ""));
 }
 
 export async function adsSetupSave(ctx) {

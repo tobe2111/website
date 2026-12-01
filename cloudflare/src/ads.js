@@ -1228,7 +1228,8 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     const tracked = report.mode !== "efficiency";
     // 시험이 끝났는데 '증명되지 않은' 키워드: 끄기 검토이거나, (전환 추적이 있는 계정에서) 3주 동안 돈만 쓰고 한 번도 안 팔림.
     // 클릭이 적으면 '끄기 검토'까지 갈 근거가 안 쌓여, 예전엔 안 팔리는 시험 키워드가 영영 켜져 있었다.
-    const failed = (it) => it && (it.verdict === "중단 검토" ||
+    // 추적 코드 없는 페이지로 가는 키워드(untracked)는 매출 0 이 '안 팔림'이 아니라 '못 셈' — 시험 실패로 치지 않음
+    const failed = (it) => it && !it.untracked && (it.verdict === "중단 검토" ||
       (tracked && !["증액", "유지"].includes(it.verdict) && Number(it.cost) > 0 && !(Number(it.sales) > 0)));
     for (const a of holTail ? [] : trials) {            // 연휴 뒤 4주는 '안 팔렸다'를 연휴 탓과 가를 수 없어 시험 끄기도 쉼
       let ap = {};
@@ -1244,7 +1245,7 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
       client.customer_id, new Date(Date.now() - TRIAL_DAYS * DAY).toISOString());
     const room = Math.max(0, Math.min(AUTO_LIMIT.expand, MAX_TRIALS - Number((live && live.n) || 0)));
     if (!room) skipped.push({ name: "새 키워드 시험", reason: `이미 ${MAX_TRIALS}개를 시험 중 — 결과가 난 뒤 더 등록` });
-    for (const k of (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId).slice(0, room))
+    for (const k of (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId && x.kind !== "lead").slice(0, room))   // 문의 추적에서 온 후보는 바깥 신호라 사람이 확인 후 등록
       await run(`pos:${k.adgroupId}|${k.term}`, "add_keyword", k.term);
   } else if (task === "budget") {
     if (!isMonday(today)) return { ok: true, skipped: "예산은 월요일에만", done: [] };
@@ -1614,7 +1615,9 @@ export async function superAdsQuickStart(ctx) {
     const want = f.get(`on_${id}`) === "1";
     const enable = want && !!em.value;
     if (want && !em.value) noMail.push(c.name);
-    const marginOk = confirmed ? 1 : (Number(c.margin) === margin ? c.margin_confirmed : 0);
+    // '고객에게 확인함'은 이번에 켜거나 마진을 고친 줄에만 — 손대지 않은 줄의 기본 마진(25%)까지 확인 처리하지 않게
+    const touched = want || Number(c.margin) !== margin;
+    const marginOk = confirmed && touched ? 1 : (Number(c.margin) === margin ? c.margin_confirmed : 0);
     await D.run(ctx.db, `UPDATE ads_clients SET email=?, margin=?, margin_confirmed=?, enabled=CASE WHEN ?=1 THEN 1 ELSE enabled END,
       started_at=CASE WHEN ?=1 AND started_at='' THEN ? ELSE started_at END WHERE customer_id=?`,
       em.value, margin, marginOk ? 1 : 0, enable ? 1 : 0, enable ? 1 : 0, kstToday(), id);

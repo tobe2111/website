@@ -398,3 +398,40 @@ test("빠른 시작 — 여러 고객의 받을 메일 · 마진 · 발송을 �
   const small = await A.getClient(env.DB, "3002");
   assert.deepEqual([small.enabled, small.margin, small.margin_confirmed], [0, 20, 0]);
 });
+
+test("반복 클릭 의심 — 같은 주소에서 하루 광고 방문 3번 이상 · 그날 문의 0", async () => {
+  await A.syncClients(env.DB, [{ id: "4040", name: "치킨집" }]);
+  await postForm("/super/ads/client/4040/track", { lead_value: "0" });
+  const k = (await A.getClient(env.DB, "4040")).track_key;
+  for (let i = 0; i < 4; i++) await T.collect(env.DB, { k, v: "bot" + i + "aaaaa", t: "visit", a: { s: "ad", kid: "nkw-1" } }, "66.66.66.66");
+  for (let i = 0; i < 3; i++) await T.collect(env.DB, { k, v: "real" + i + "aaaa", t: "visit", a: { s: "ad", kid: "nkw-1" } }, "77.77.77.77");
+  await T.collect(env.DB, { k, v: "real0aaaa", t: "call" }, "77.77.77.77");      // 이 주소는 문의를 했으니 의심 아님
+  const day = A.kstToday();
+  const s = await T.leadSummary(env.DB, "4040", day, day);
+  assert.deepEqual([s.repeat.visits, s.repeat.sources, s.repeat.days], [4, 1, [day]]);
+});
+
+test("검토 반영 — 빠른 시작 '확인함'은 손댄 줄만 · 미리보기 주소는 기억 안 함 · 고객이 문의 가치를 바꾸면 자동 운영 쉼", async () => {
+  await A.syncClients(env.DB, [{ id: "5001", name: "가" }, { id: "5002", name: "나" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=0, margin=25, margin_confirmed=0, last_at='2026-11-30T00:00:00Z' WHERE customer_id IN ('5001','5002')");
+  await postForm("/super/ads/quick-start", { id: "5001", email_5001: "a@a.kr", margin_5001: "25", on_5001: "1", confirmed: "1",
+    email_5002: "", margin_5002: "25" });
+  const res = await postForm("/super/ads/quick-start", { id: "5002", email_5002: "", margin_5002: "25", confirmed: "1" });
+  assert.equal(res.status, 303);
+  assert.equal((await A.getClient(env.DB, "5001")).margin_confirmed, 1);
+  assert.equal((await A.getClient(env.DB, "5002")).margin_confirmed, 0);        // 켜지도 고치지도 않은 줄
+
+  const before = await T.trackOrigin(env.DB, "x");
+  await T.rememberDirect(env.DB, new URL("https://1a2b3c4d-website.example.workers.dev/"), new Request("https://1a2b3c4d-website.example.workers.dev/"));
+  assert.equal(await T.trackOrigin(env.DB, "x"), before);
+
+  const c = await A.getClient(env.DB, "1212");
+  await D.run(env.DB, "UPDATE ads_clients SET margin_confirmed=1 WHERE customer_id='1212'");
+  const g = await f(`/ads/r/${c.token}/setup`);
+  const seed = (g.headers.getSetCookie?.() || []).map((x) => x.split(";")[0]).join("; ");
+  const csrf = (/name="_csrf" value="([^"]+)"/.exec(await g.text()) || [])[1];
+  const r = await f(`/ads/r/${c.token}/track`, { method: "POST", headers: { cookie: seed, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrf, lead_value: "5000", done: "/thanks", lead_alert: "1" }) });
+  assert.match(decodeURIComponent(r.headers.get("location") || ""), /자동 운영은 쉽니다/);
+  assert.equal((await A.getClient(env.DB, "1212")).margin_confirmed, 0);
+});
