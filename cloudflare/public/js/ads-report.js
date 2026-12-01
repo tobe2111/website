@@ -377,6 +377,8 @@
     if (stop) todo.push(["끄기", "'" + stop.name + "' 광고 끄기 검토", "광고비 " + won(stop.cost) + (EFF ? "" : " · 남은 돈 " + won(stop.profit)) + (stop.note ? " — " + stop.note : "")]);
     if (up) todo.push(["올리기", "'" + up.name + "' 입찰가 올리기", EFF ? (up.note || "") : "광고로 남은 돈 " + won(up.profit) + " — 더 키울 수 있는 키워드"]);
     if (down && todo.length < 3) todo.push(["낮추기", "'" + down.name + "' 입찰가 낮추기", "광고비 " + won(down.cost) + (down.note ? " — " + down.note : "")]);
+    var shift = arr(R.budgetShift)[0];
+    if (shift && todo.length < 4) todo.push(["예산", "'" + shift.from + "' → '" + shift.to + "' 하루 " + won(shift.amount) + " 옮기기", "총 광고비는 그대로 — 손해 나는 캠페인 예산을 예산이 모자라는 잘 되는 캠페인으로"]);
     var negN = arr(R.negativeKeywords).length;
     if (negN && todo.length < 4) todo.push(["막기", "제외 키워드 " + negN + "개 등록", "돈만 쓰고 손님이 안 되는 검색어 — 아래 '검색어 · 광고 문구'에서 복사"]);
     var spTodo = R.setupPlan ? arr(R.setupPlan.items).filter(function (i) { return i && i.status === "todo"; })[0] : null;
