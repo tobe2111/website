@@ -869,6 +869,23 @@ export async function superAds(ctx, { issued = "" } = {}) {
   let missing = null;
   try { missing = JSON.parse((await D.getSetting(db, "ads_report_missing")) || "null"); } catch {}
   const todayK = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  // 빠른 시작 — 리포트는 만들어지는데 발송이 꺼진 고객을 광고비 큰 순서로. 메일 · 마진 · 발송을 한 화면에서 한 번에
+  const qs = clients.filter((c) => !c.enabled && c.last_at).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0)).slice(0, 8);
+  const quickPanel = qs.length ? `<section class="panel" id="quick-start">
+    <h2 class="panel-title">빠른 시작 — 리포트 발송 켜기 <span class="badge badge-wait">발송 꺼진 고객 ${clients.filter((c) => !c.enabled).length}곳</span></h2>
+    <p class="panel-hint">발송이 꺼져 있으면 아침 리포트 · 자동 운영이 그 고객에게 아무것도 하지 않습니다. 광고비가 큰 곳부터 3~5곳만 먼저 켜 보세요.
+      받을 메일과 마진율(고객에게 확인한 값)을 넣고 '발송 켜기'를 체크한 뒤 한 번에 저장합니다. 자동 운영은 여기서 켜지 않습니다 — 2주 추천을 본 뒤 고객 동의를 받아 켜세요.</p>
+    <form method="post" action="/super/ads/quick-start" class="ads-quick">
+      <input type="hidden" name="_csrf" value="${esc(csrf)}" />
+      <div class="ads-quick-head" aria-hidden="true"><span>고객 · 최근 28일 광고비</span><span>받을 메일</span><span>마진율 %</span><span>발송</span></div>
+      ${qs.map((c) => `<div class="ads-quick-row"><input type="hidden" name="id" value="${esc(c.customer_id)}" />
+        <div class="ads-quick-name"><b>${esc(c.name)}</b><span class="ads-muted ads-small">${won(c.last_cost)}${c.last_mode === "efficiency" ? " · 전환 추적 없음" : ""}</span></div>
+        <label><span class="sr-only">${esc(c.name)} 받을 메일</span><input type="text" name="email_${esc(c.customer_id)}" value="${esc(c.email)}" placeholder="ceo@example.com" autocomplete="off" /></label>
+        <label><span class="sr-only">${esc(c.name)} 마진율</span><input type="number" name="margin_${esc(c.customer_id)}" value="${esc(c.margin)}" min="1" max="100" step="0.5" inputmode="decimal" /></label>
+        <label class="ads-check"><input type="checkbox" name="on_${esc(c.customer_id)}" value="1" /> 켜기</label></div>`).join("")}
+      <div class="ads-client-toggles"><label class="ads-check"><input type="checkbox" name="confirmed" value="1" /> 적은 마진율은 고객에게 확인한 값입니다</label>
+        <button class="btn btn-primary btn-sm">한 번에 저장</button></div>
+    </form></section>` : "";
   const missingPanel = missing && missing.date === todayK && missing.missing ? `<section class="panel panel-accent" id="report-missing">
     <h2 class="panel-title">오늘 리포트 누락 <span class="badge badge-no">${esc(missing.missing)}곳</span></h2>
     <p class="panel-hint">${esc(missing.cause)}</p><p class="ads-small">받지 못한 고객: ${esc((missing.names || []).join(", "))}${missing.missing > 10 ? " 외" : ""}</p>
@@ -1142,7 +1159,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${missingPanel}${autoPanel}
+      ${missingPanel}${quickPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}

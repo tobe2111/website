@@ -419,3 +419,15 @@
 .ads-fold-body{display:grid;gap:0;padding:0;border-top:1px solid var(--ads-line)}
 .ads-fold-body>.ads-panel{border:0;border-bottom:1px solid var(--ads-line);border-radius:0}
 .ads-fold-body>.ads-panel:last-child{border-bottom:0}
+/* 운영 콘솔 — 빠른 시작 (여러 고객의 메일 · 마진 · 발송을 한 번에) */
+.ads-quick{display:grid;gap:0;margin-top:10px}
+.ads-quick-head,.ads-quick-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.6fr) 6.5rem 5rem;gap:10px;align-items:center}
+.ads-quick-head{font-size:12px;color:var(--ads-muted);padding:0 0 6px;border-bottom:1px solid var(--ads-line)}
+.ads-quick-row{padding:10px 0;border-bottom:1px solid var(--ads-line)}
+.ads-quick-name{display:grid;min-width:0}
+.ads-quick-name b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ads-quick input[type=text],.ads-quick input[type=number]{font:inherit;width:100%;min-width:0;min-height:40px;padding:6px 10px;border:1px solid var(--ads-line2);border-radius:var(--ads-r);background:#fff}
+.ads-quick .ads-check{margin:0}
+.ads-quick .ads-client-toggles{padding-top:12px}
+@media (max-width:640px){.ads-quick-head{display:none}.ads-quick-row{grid-template-columns:1fr 6rem;grid-template-areas:"n n" "e e" "m o"}.ads-quick-name{grid-area:n}.ads-quick-row>label:nth-of-type(1){grid-area:e}.ads-quick-row>label:nth-of-type(2){grid-area:m}.ads-quick-row>label:nth-of-type(3){grid-area:o}}
+.ads-quick .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
