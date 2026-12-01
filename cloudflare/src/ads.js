@@ -507,6 +507,8 @@ export async function superAdsSave(ctx) {
   if (!c) return back(HERE, "없는 고객입니다.", true);
   const s = normalizeSettings(form, c);
   await updateClientSettings(db, c.customer_id, s);
+  // 처음 발송을 켠 날을 '서비스 시작일'로 (비어 있을 때만) — 서비스 전 30일과 비교하는 효과 증명이 자동으로 생기게
+  await D.run(db, "UPDATE ads_clients SET started_at=? WHERE customer_id=? AND enabled=1 AND started_at=''", kstToday(), c.customer_id);
   // 실험을 껐다 다시 켜면 예전 대조군 명단은 버리고 새로 시작 (새 대조군이 예전 명단 탓에 보호받지 못하던 것)
   if (!c.experiment && s.experiment) await D.run(db, "DELETE FROM ads_experiments WHERE customer_id=?", c.customer_id);
   await audit(ctx, "광고리포트설정", `고객번호 ${c.customer_id}`);
@@ -1564,6 +1566,7 @@ export async function superAdsBulkEnable(ctx) {
   const off = await D.all(ctx.db, "SELECT customer_id FROM ads_clients WHERE enabled=0");
   await D.run(ctx.db, "UPDATE ads_clients SET email=? WHERE enabled=0 AND TRIM(email)=''", email);
   await D.run(ctx.db, "UPDATE ads_clients SET enabled=1 WHERE enabled=0");
+  await D.run(ctx.db, "UPDATE ads_clients SET started_at=? WHERE enabled=1 AND started_at=''", kstToday());
   await audit(ctx, "광고고객일괄발송켜기", `${off.length}곳`);
   return back(`${HERE}#clients`, `${off.length}곳의 발송을 켰습니다. 받을 메일이 비어 있던 고객은 ${email} 로 받습니다 — 실제 고객에게 보내려면 고객마다 메일을 바꿔 주세요.`);
 }

@@ -159,9 +159,16 @@
       };
       var prow = function (k, lbl, fmt) { return "<tr><td>" + esc(lbl) + "</td><td>" + fmt(bl.perDay[k]) + "</td><td>" + fmt(rp[k]) + '</td><td class="ads-l">' + dl(rp[k], bl.perDay[k]) + "</td></tr>"; };
       var c1 = function (v) { return cnt(v) + "회"; };
+      // 클릭당 비용 — 낮아질수록 좋음 (전환 추적이 없어도 보여 줄 수 있는 효과)
+      var cpcB = n(bl.perDay.clk) ? n(bl.perDay.cost) / n(bl.perDay.clk) : 0, cpcN = n(rp.clk) ? n(rp.cost) / n(rp.clk) : 0;
+      var cpcRow = cpcB && cpcN ? "<tr><td>클릭당 비용</td><td>" + won(cpcB) + "</td><td>" + won(cpcN) + '</td><td class="ads-l">' +
+        (function () { var p = Math.round((cpcN - cpcB) / cpcB * 100); return p === 0 ? '<span class="ads-muted">같음</span>'
+          : '<span class="' + (p < 0 ? "ads-delta-up" : "ads-delta-down") + '">' + (p > 0 ? "▲" : "▼") + " " + Math.abs(p) + "%</span>"; })() + "</td></tr>" : "";
+      var gain = cpcB && cpcN ? Math.round((cpcB / cpcN - 1) * 100) : 0;
+      var clickGain = gain >= 5 ? '<p class="ads-saving">같은 광고비로 클릭을 서비스 전보다 약 ' + gain + "% 더 받고 있습니다.</p>" : "";
       proof = panel('<h2 class="ads-h3">서비스 전 vs 지금 (하루 평균)</h2><div class="table-scroll"><table class="ads-table"><thead><tr><th>항목</th><th>서비스 전' +
         (bl.since ? " (" + esc(bl.since) + " ~ " + esc(bl.until) + ")" : "") + '</th><th>최근</th><th class="ads-l">변화</th></tr></thead><tbody>' +
-        prow("cost", "광고비", won) + prow("clk", "클릭", c1) + (EFF ? "" : prow("sales", "전환매출", won) + prow("profit", "실제 이익", won)) + "</tbody></table></div>" +
+        prow("cost", "광고비", won) + prow("clk", "클릭", c1) + cpcRow + (EFF ? "" : prow("sales", "전환매출", won) + prow("profit", "실제 이익", won)) + "</tbody></table></div>" + clickGain +
         (n(data.appliedSaved) > 0 ? '<p class="ads-saving">네이버에 바로 적용한 조치로 지금까지 아낀 광고비 약 ' + won(data.appliedSaved) + "</p>" : ""));
     }
     var ins = arr(R.insights).filter(function (x) { return x && x.title; });
