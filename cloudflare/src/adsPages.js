@@ -888,6 +888,25 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <div class="ads-client-toggles"><label class="ads-check"><input type="checkbox" name="confirmed" value="1" /> 적은 마진율은 고객에게 확인한 값입니다</label>
         <button class="btn btn-primary btn-sm">한 번에 저장</button></div>
     </form></section>` : "";
+  // 오늘 손볼 곳 — 고객마다 가장 급한 한 가지(높은 경고 · 끌 키워드 · 예산 옮기기 · 올릴 키워드). 광고비 큰 순서로 10곳
+  const pool = clients.filter((c) => c.last_at).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0)).slice(0, 10);
+  const todoRows = [];
+  for (const c of pool) {
+    const r = await A.getReport(db, c.customer_id).catch(() => null);
+    if (!r) continue;
+    const its = (Array.isArray(r.items) ? r.items : []).filter((i) => i && Number(i.cost) > 0);
+    const top = (v, k) => its.filter((i) => i.verdict === v).sort((x, y) => (Number(y[k]) || 0) - (Number(x[k]) || 0))[0];
+    const hi = (Array.isArray(r.alerts) ? r.alerts : []).find((x) => x && x.level === "높음");
+    const stop = top("중단 검토", "cost"), shift = Array.isArray(r.budgetShift) ? r.budgetShift[0] : null, up = top("증액", "profit");
+    const what = hi ? ["경고", hi.title] : stop ? ["끄기", `'${stop.name}' 광고 끄기 검토 — 광고비 ${won(stop.cost)}`]
+      : shift ? ["예산", `'${shift.from}' → '${shift.to}' 하루 ${won(shift.amount)}`] : up ? ["올리기", `'${up.name}' 입찰가 올리기`] : null;
+    if (what) todoRows.push({ c, k: what[0], t: what[1] });
+  }
+  const todoPanel = todoRows.length ? `<section class="panel" id="today-todo">
+    <h2 class="panel-title">오늘 손볼 곳 <span class="badge badge-muted">${todoRows.length}곳</span></h2>
+    <p class="panel-hint">고객마다 리포트에서 가장 급한 한 가지입니다. '열기'로 대시보드에 들어가면 그 자리에서 적용할 수 있습니다.</p>
+    <ul class="ads-todo">${todoRows.map((x) => `<li><span class="ads-todo-k">${esc(x.k)}</span><div><b>${esc(x.c.name)}</b>
+      <span class="ads-sub2">${esc(x.t)}</span></div><a class="btn btn-ghost btn-xs" style="margin-left:auto" href="${esc(`${origin}/ads/r/${x.c.token}`)}" target="_blank" rel="noopener noreferrer">열기 ↗</a></li>`).join("")}</ul></section>` : "";
   const missingPanel = missing && missing.date === todayK && missing.missing ? `<section class="panel panel-accent" id="report-missing">
     <h2 class="panel-title">오늘 리포트 누락 <span class="badge badge-no">${esc(missing.missing)}곳</span></h2>
     <p class="panel-hint">${esc(missing.cause)}</p><p class="ads-small">받지 못한 고객: ${esc((missing.names || []).join(", "))}${missing.missing > 10 ? " 외" : ""}</p>
@@ -1161,7 +1180,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${missingPanel}${quickPanel}${autoPanel}
+      ${missingPanel}${quickPanel}${todoPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}
