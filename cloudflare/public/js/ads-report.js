@@ -18,6 +18,11 @@
   var MARKED = {};
   ACTS.forEach(function (a) { MARKED[a.platform + "\u0000" + a.itemName + "\u0000" + a.campaign] = a; });
 
+  // AI 글의 마크다운 기호(**굵게**, #, `)는 화면에 그대로 보이지 않게 지움 (예전에 저장된 리포트 포함)
+  function plain(t) {
+    return String(t == null ? "" : t).replace(/\*\*([\s\S]+?)\*\*/g, "$1").replace(/__([\s\S]+?)__/g, "$1")
+      .replace(/`([^`\n]+)`/g, "$1").replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, "").replace(/\*\*/g, "");
+  }
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function n(v) { var x = Number(v); return isFinite(x) ? x : 0; }
   function won(v) { return Math.round(n(v)).toLocaleString("ko-KR") + "원"; }
@@ -202,13 +207,13 @@
         });
       });
     }
-    var memo = R.weeklyMemo ? panel('<h2 class="ads-h3">📌 이번 주 우선순위 <span class="ads-tag">AI 마케터</span></h2><div class="ads-summary">' + esc(R.weeklyMemo) + "</div>") : "";
+    var memo = R.weeklyMemo ? panel('<h2 class="ads-h3">📌 이번 주 우선순위 <span class="ads-tag">AI 마케터</span></h2><div class="ads-summary">' + esc(plain(R.weeklyMemo)) + "</div>") : "";
     var ei = arr(R.extensionIdeas).filter(function (x) { return x && x.adgroup; });
     var extIdeas = ei.length ? panel('<h2 class="ads-h3">확장소재 문구 초안 <span class="ads-tag">AI 제안</span></h2><p class="ads-muted ads-small">확장소재가 없거나 부족한 광고그룹에 붙일 문구입니다. 광고 문구에 있는 사실로만 썼습니다 — 확인 후 네이버 광고시스템에서 등록해 주세요.</p>' +
       ei.map(function (x) { return '<div class="ads-copy"><p class="ads-small ads-muted">' + esc(x.adgroup) + "</p>" +
         (arr(x.promo).length ? "<p>홍보문구: <b>" + arr(x.promo).map(esc).join("</b> · <b>") + "</b></p>" : "") +
         (arr(x.sublinks).length ? "<p>서브링크 이름: <b>" + arr(x.sublinks).map(esc).join("</b> · <b>") + "</b></p>" : "") + "</div>"; }).join("")) : "";
-    var text = R.aiComment || arr(R.summary).join("\n");
+    var text = plain(R.aiComment || arr(R.summary).join("\n"));
     var comment = panel('<h2 class="ads-h3">' + (R.aiComment ? "AI 코멘트" : "분석 요약") + '</h2><div class="ads-summary">' + esc(text) + "</div>" +
       (n(R.saving) > 0 ? '<p class="ads-saving">추천대로 조정하면 같은 기간 기준 약 ' + won(R.saving) + "의 광고비를 아낄 수 있습니다.</p>" : ""));
     var lag = arr(R.daily).filter(function (d) { return d && d.partial; }).length || n(p.lagDays);
@@ -476,7 +481,7 @@
   var alerts = R ? arr(R.alerts).filter(function (a) { return a && typeof a === "object"; }) : [];
   var alertBox = alerts.length ? '<div class="ads-alerts">' + alerts.map(function (a) {
     return '<div class="ads-alert ' + (a.level === "높음" ? "is-high" : "is-warn") + '" role="alert"><b>⚠️ ' + esc(a.title) + "</b>" + (a.detail ? "<p>" + esc(a.detail) + "</p>" : "") +
-      (a.aiNote ? '<p class="ads-small"><b>AI 추리</b> ' + esc(a.aiNote) + "</p>" : "") + "</div>";
+      (a.aiNote ? '<p class="ads-small"><b>AI 추리</b> ' + esc(plain(a.aiNote)) + "</p>" : "") + "</div>";
   }).join("") + "</div>" : "";
   var panes = [];
   if ((R ? 1 : 0) + (C ? 1 : 0) + CHN.length > 1) panes.push(["sum", "합계", sumPane]);
