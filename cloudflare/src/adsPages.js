@@ -14,7 +14,7 @@ import { layout, assetUrl, flash, ORIGIN } from "./render.js";
 import { html, json, notFoundResponse } from "./http.js";
 import * as D from "./db.js";
 import * as A from "./ads.js";
-import { BIZ, serviceHostPath } from "./homepageSite.js";
+import { BIZ, serviceHostPath, CHAT_TAG } from "./homepageSite.js";
 import { naverAdsReady, naverCall, sealCreds } from "./naverAds.js";
 import { askEnabled, askClaude, compactContext, ASK_MAX_CHARS, ASK_PER_DAY } from "./adsAi.js";
 import { turnstileWidget, turnstileScript, turnstileVerify } from "./turnstile.js";
@@ -104,7 +104,7 @@ export async function adsLanding(ctx) {
     </div>
   </div></section>
 </div>`;
-  return html(layout({ title: "광고 실마진 리포트", user, body, csrf, product: PRODUCT, head: CSS(),
+  return html(layout({ title: "광고 실마진 리포트", user, body, csrf, product: PRODUCT, head: CSS() + CHAT_TAG(),
     description: "쿠팡 · 네이버 광고의 ROAS 허수를 걷어내고 실제로 남는 돈으로 다시 계산합니다. 매일 아침 AI 코멘트 메일과 전용 대시보드로 올릴 광고 · 내릴 광고를 알려 드립니다." }));
 }
 

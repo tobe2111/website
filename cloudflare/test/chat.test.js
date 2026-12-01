@@ -218,10 +218,10 @@ test("운영사 상담함은 운영사만 — 로그인 없이는 열리지 않�
   assert.notEqual(r.status, 200);
 });
 
-test("회사 사이트 네 화면에 대화창이 붙는다", async () => {
+test("회사 사이트 다섯 화면(판매 · 가맹점 모집 · 전자계약 · 상인회 · 광고 리포트)에 대화창이 붙는다", async () => {
   const env = await liveEnv();
   await D.setSetting(env.DB, "platform_mode", "1");
-  for (const p of ["/service", "/homepage", "/esign", "/"]) {
+  for (const p of ["/service", "/homepage", "/esign", "/", "/ads"]) {
     const t = await (await get(env, p)).text();
     assert.ok(t.includes("/js/chat.js"), p);
   }
