@@ -380,3 +380,21 @@ test("사장님이 고객 링크의 설정 화면에서 추적 코드를 직접 
   await post({ op: "create" });                                          // 두 번 눌러도 열쇠는 그대로
   assert.equal((await A.getClient(env.DB, "1212")).track_key, key);
 });
+
+test("빠른 시작 — 여러 고객의 받을 메일 · 마진 · 발송을 한 번에 (메일 없는 곳은 켜지 않음)", async () => {
+  await A.syncClients(env.DB, [{ id: "3001", name: "큰가게" }, { id: "3002", name: "작은가게" }]);
+  for (const [id, cost] of [["3001", 900000], ["3002", 100000]])
+    await D.run(env.DB, "UPDATE ads_clients SET enabled=0, last_at='2026-11-30T00:00:00Z', last_cost=?, email='' WHERE customer_id=?", cost, id);
+  const page = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(page, /빠른 시작/);
+  assert.ok(page.indexOf("큰가게") < page.indexOf("작은가게"));
+  const r = await postForm("/super/ads/quick-start", { id: "3001", email_3001: "big@shop.kr", margin_3001: "35", on_3001: "1", confirmed: "1" });
+  assert.equal(r.status, 303);
+  const big = await A.getClient(env.DB, "3001");
+  assert.deepEqual([big.enabled, big.email, big.margin, big.margin_confirmed], [1, "big@shop.kr", 35, 1]);
+  assert.ok(big.started_at);
+  const r2 = await postForm("/super/ads/quick-start", { id: "3002", email_3002: "", margin_3002: "20", on_3002: "1" });
+  assert.match(decodeURIComponent(r2.headers.get("location") || ""), /받을 메일이 없어 켜지 않은 곳: 작은가게/);
+  const small = await A.getClient(env.DB, "3002");
+  assert.deepEqual([small.enabled, small.margin, small.margin_confirmed], [0, 20, 0]);
+});

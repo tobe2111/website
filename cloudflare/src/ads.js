@@ -1598,6 +1598,34 @@ export async function superAdsBulkEnable(ctx) {
   return back(`${HERE}#clients`, `${off.length}곳의 발송을 켰습니다 (받을 메일 ${email}).` + (n ? ` 고객 메일이 이미 적힌 ${n}곳은 실제 고객에게 나가므로 켜지 않았습니다 — 그 고객은 하나씩 확인 후 켜 주세요.` : ""));
 }
 
+// 빠른 시작 — 여러 고객의 받을 메일 · 마진율 · 발송을 한 번에. 발송은 메일이 있는 고객만 켬
+export async function superAdsQuickStart(ctx) {
+  const f = ctx.form, to = `${HERE}#quick-start`;
+  const ids = [...new Set(f.getAll("id").map((x) => String(x).replace(/\D/g, "")).filter(Boolean))].slice(0, 30);
+  const confirmed = f.get("confirmed") === "1";
+  let on = 0, saved = 0;
+  const noMail = [], bad = [];
+  for (const id of ids) {
+    const c = await getClient(ctx.db, id);
+    if (!c) continue;
+    const em = cleanEmails(f.get(`email_${id}`));
+    if (em.bad.length) { bad.push(c.name); continue; }
+    const margin = Math.round(clampNum(f.get(`margin_${id}`), 1, 100, c.margin) * 10) / 10;
+    const want = f.get(`on_${id}`) === "1";
+    const enable = want && !!em.value;
+    if (want && !em.value) noMail.push(c.name);
+    const marginOk = confirmed ? 1 : (Number(c.margin) === margin ? c.margin_confirmed : 0);
+    await D.run(ctx.db, `UPDATE ads_clients SET email=?, margin=?, margin_confirmed=?, enabled=CASE WHEN ?=1 THEN 1 ELSE enabled END,
+      started_at=CASE WHEN ?=1 AND started_at='' THEN ? ELSE started_at END WHERE customer_id=?`,
+      em.value, margin, marginOk ? 1 : 0, enable ? 1 : 0, enable ? 1 : 0, kstToday(), id);
+    saved++; if (enable) on++;
+  }
+  await audit(ctx, "광고빠른시작", `저장 ${saved}곳 · 발송 켬 ${on}곳`);
+  return back(to, `${saved}곳 저장 · ${on}곳 발송을 켰습니다. 내일 아침부터 리포트가 나갑니다.`
+    + (noMail.length ? ` 받을 메일이 없어 켜지 않은 곳: ${noMail.slice(0, 5).join(", ")}.` : "")
+    + (bad.length ? ` 메일 형식이 맞지 않아 건너뛴 곳: ${bad.slice(0, 5).join(", ")}.` : ""), bad.length > 0 && !saved);
+}
+
 export async function superAdsRunRequest(ctx) {
   const mode = Object.hasOwn(RUN_REQ_MODES, ctx.form.get("mode")) ? ctx.form.get("mode") : "";
   if (!mode) return back(`${HERE}#sync`, "실행 종류를 골라 주세요.", true);
