@@ -1533,6 +1533,17 @@ export async function connectionCheck(env, db, opts = {}) {
     } else add("fail", label, hint(r.status));
   }
   if (clients.length > CONNCHECK_MAX_CLIENTS) add("ok", "나머지 고객", `${clients.length - CONNCHECK_MAX_CLIENTS}곳은 점검 생략 (같은 방식)`);
+  {
+    const { withStoredKeys } = await import("./keys.js");
+    const keys = await withStoredKeys(env, db, db);
+    let kick = {};
+    try { kick = JSON.parse((await D.getSetting(db, "ads_kick_state")) || "{}") || {}; } catch {}
+    if (!String(keys.GITHUB_ACTIONS_TOKEN || "").trim())
+      add("warn", "자동 실행 시작", "GitHub 예약에만 맡기는 중 — 늦거나 빠질 수 있습니다. 운영사 콘솔 열쇠 칸에 'GitHub 실행 시작용 키'를 넣으면 이 사이트가 제때 시작합니다");
+    else if (kick.lastError && (!kick.lastOk || kick.lastError.at > kick.lastOk.at))
+      add("fail", "자동 실행 시작", `GitHub 가 거절했습니다 (${Number(kick.lastError.status) || "연결 실패"}) — 키의 저장소가 tobe2111/revate 이고 권한이 Actions: Read and write 인지, 만료되지 않았는지 확인해 주세요`);
+    else add("ok", "자동 실행 시작", kick.lastOk ? `이 사이트가 직접 시작합니다 — 마지막 ${String(kick.lastOk.at).slice(5, 16).replace("T", " ")} (UTC)` : "키 있음 — 다음 5분 안에 확인합니다");
+  }
   const result = { at: new Date().toISOString(), rows };
   await D.setSetting(db, CONNCHECK_KEY, JSON.stringify(result));
   return result;
@@ -1544,7 +1555,14 @@ export async function superAdsRunRequest(ctx) {
   const learn = mode === "test" && ctx.form.get("learn") === "1";
   await D.setSetting(ctx.db, RUN_REQ_KEY, JSON.stringify({ mode, learn, at: new Date().toISOString(), by: ctx.user.name || "" }));
   await audit(ctx, "광고자동실행요청", `${mode}${learn ? " + 학습" : ""}`);
-  return back(`${HERE}#sync`, `${RUN_REQ_MODES[mode]}${learn ? " + 과거 데이터 학습" : ""}을 요청했습니다. 보통 10~15분 안에 시작하고, 끝나면 '마지막 자동 실행' 시각이 바뀝니다.`);
+  // GitHub 실행 시작용 키가 있으면 지금 바로 시작 (없으면 GitHub 가 10분마다 가져감)
+  let now = null;
+  try {
+    const { kickAds } = await import("./adsKick.js");
+    const r = await kickAds(ctx.env);
+    now = r && r.done && r.done.some((x) => x.startsWith("run:"));
+  } catch {}
+  return back(`${HERE}#sync`, `${RUN_REQ_MODES[mode]}${learn ? " + 과거 데이터 학습" : ""}을 ${now ? "지금 시작했습니다 (1~2분 뒤 GitHub 에서 돌기 시작)" : "요청했습니다. 보통 10~15분 안에 시작"}. 끝나면 '마지막 자동 실행' 시각이 바뀝니다.`);
 }
 
 export async function superAdsConnectionCheck(ctx) {

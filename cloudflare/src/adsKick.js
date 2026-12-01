@@ -1,0 +1,83 @@
+// 광고 자동 실행 깨우기 — GitHub 예약 실행이 늦거나 빠져도 이 사이트가 직접 시작한다.
+//
+// GitHub Actions 의 예약(schedule)은 몰리는 시간에 몇 시간씩 늦거나 아예 빠진다 (실제로 매일 리포트 예약이
+// 한 번도 안 돌고, 1시간 감지가 하루에 한 번만 돈 적이 있다). Cloudflare 의 5분 크론은 제때 돈다.
+// 그래서 운영사 콘솔 열쇠 칸에 'GitHub 실행 시작용 키'(GITHUB_ACTIONS_TOKEN)가 있으면, 5분마다 여기서
+//   1) 콘솔에서 누른 '지금 실행' 요청을 바로 시작
+//   2) 매일 아침 07:25 이후 오늘 리포트 실행이 안 다녀갔으면 시작 (실패 시 1시간 뒤 한 번 더)
+//   3) 09~23시 매시 10분 이후 그 시간의 이상 감지를 시작
+// 겹쳐 돌아도 괜찮다 — 매일 실행은 고객별 '오늘 보냄' 기록으로 두 번 보내지 않고, 이상 감지도 같은 알림을 하루 한 번만 보낸다.
+import * as D from "./db.js";
+import { withStoredKeys } from "./keys.js";
+import { RUN_REQ_KEY, SYNC_LAST_KEY } from "./ads.js";
+
+export const ADS_REPO = "tobe2111/revate";
+export const KICK_KEY = "ads_kick_state";
+const KST = 9 * 3600e3;
+const DAILY_FROM = 7 * 60 + 25;     // 07:25 KST (GitHub 예약 07:20 보다 조금 뒤)
+const DAILY_UNTIL = 12 * 60;        // 정오가 지나면 그날은 시작하지 않음 (늦은 오후에 아침 리포트가 가지 않게)
+const DAILY_TRIES = 2;
+const WATCH_HOURS = [9, 23];        // 09~23시 KST
+const WATCH_MINUTE = 10;
+
+const kst = (ms) => new Date(ms + KST);
+const ymd = (d) => d.toISOString().slice(0, 10);
+
+export async function dispatch(token, workflow, inputs, fetchImpl = fetch) {
+  const r = await fetchImpl(`https://api.github.com/repos/${ADS_REPO}/actions/workflows/${workflow}/dispatches`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28",
+      "user-agent": "urteam-ads-kick", "content-type": "application/json" },
+    body: JSON.stringify({ ref: "main", inputs }),
+  });
+  return { ok: r.status === 204 || r.ok, status: r.status };
+}
+
+export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
+  const db = env.DB;
+  const keys = await withStoredKeys(env, db, db);
+  const token = String(keys.GITHUB_ACTIONS_TOKEN || "").trim();
+  if (!token) return { skipped: "no-token" };
+  let st = {};
+  try { st = JSON.parse((await D.getSetting(db, KICK_KEY)) || "{}") || {}; } catch {}
+  const done = [];
+  const save = async () => D.setSetting(db, KICK_KEY, JSON.stringify(st));
+
+  // 1) 콘솔 '지금 실행'
+  let req = null;
+  try { req = JSON.parse((await D.getSetting(db, RUN_REQ_KEY)) || "null"); } catch {}
+  if (req && !req.startedAt && now - Date.parse(req.at) < 86400e3 && ["check", "test"].includes(req.mode)) {
+    const r = await dispatch(token, "naver-ads-report.yml", { mode: req.mode, learn: req.mode === "test" && req.learn ? "true" : "false" }, fetchImpl);
+    if (r.ok) {
+      await D.setSetting(db, RUN_REQ_KEY, JSON.stringify({ ...req, startedAt: new Date(now).toISOString(), via: "site" }));
+      done.push(`run:${req.mode}`);
+    } else st.lastError = { at: new Date(now).toISOString(), what: "run", status: r.status };
+  }
+
+  const k = kst(now), today = ymd(k), mins = k.getUTCHours() * 60 + k.getUTCMinutes();
+  // 2) 매일 아침 리포트
+  if (mins >= DAILY_FROM && mins < DAILY_UNTIL) {
+    const last = await D.getSetting(db, SYNC_LAST_KEY);
+    const ranToday = last && ymd(kst(Date.parse(last))) === today && kst(Date.parse(last)).getUTCHours() >= 7;
+    const d = st.daily && st.daily.day === today ? st.daily : { day: today, tries: 0, at: 0 };
+    if (!ranToday && d.tries < DAILY_TRIES && now - (d.at || 0) >= 60 * 60e3) {
+      const r = await dispatch(token, "naver-ads-report.yml", { mode: "send" }, fetchImpl);
+      d.tries += 1; d.at = now; d.status = r.status;
+      st.daily = d;
+      if (r.ok) done.push("daily"); else st.lastError = { at: new Date(now).toISOString(), what: "daily", status: r.status };
+    }
+  }
+  // 3) 1시간 이상 감지
+  const h = k.getUTCHours();
+  if (h >= WATCH_HOURS[0] && h <= WATCH_HOURS[1] && k.getUTCMinutes() >= WATCH_MINUTE) {
+    const slot = `${today}T${String(h).padStart(2, "0")}`;
+    if (st.watch !== slot) {
+      const r = await dispatch(token, "naver-ads-watch.yml", {}, fetchImpl);
+      st.watch = slot;
+      if (r.ok) done.push("watch"); else st.lastError = { at: new Date(now).toISOString(), what: "watch", status: r.status };
+    }
+  }
+  if (done.length) st.lastOk = { at: new Date(now).toISOString(), what: done.join(",") };
+  await save();
+  return { done, error: st.lastError || null };
+}

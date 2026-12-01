@@ -420,6 +420,10 @@ export async function runCron(cron, env, now = Date.now()) {
   let result = null, error = "";
   try {
     result = job === "weekly" ? await runWeekly(env) : job === "webhooks" ? await runWebhooks(env) : await runDaily(env);
+    if (job === "webhooks") {      // 5분마다 — 광고 자동 실행 깨우기 (실패해도 웹훅 기록을 망치지 않게 따로)
+      const { kickAds } = await import("./adsKick.js");
+      await kickAds(env, now).catch((e) => console.log("ads kick error", String((e && e.message) || e).slice(0, 200)));
+    }
   } catch (e) {
     error = String((e && e.message) || e).slice(0, 300);
   }
