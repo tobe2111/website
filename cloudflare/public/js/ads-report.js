@@ -213,6 +213,16 @@
       ei.map(function (x) { return '<div class="ads-copy"><p class="ads-small ads-muted">' + esc(x.adgroup) + "</p>" +
         (arr(x.promo).length ? "<p>홍보문구: <b>" + arr(x.promo).map(esc).join("</b> · <b>") + "</b></p>" : "") +
         (arr(x.sublinks).length ? "<p>서브링크 이름: <b>" + arr(x.sublinks).map(esc).join("</b> · <b>") + "</b></p>" : "") + "</div>"; }).join("")) : "";
+    // 세팅 점검표 — 파워링크를 어떻게 세팅해야 성과가 나는지 영역별로 (고칠 것부터)
+    var sp = R.setupPlan && arr(R.setupPlan.items).length ? R.setupPlan : null;
+    var SP_ICON = { ok: "✅", todo: "⚠️", info: "ℹ️" };
+    var setup = sp ? panel('<div class="ads-row"><h2 class="ads-h3">세팅 점검표 <span class="ads-tag">' + esc(sp.score) + " / " + esc(sp.total) + " 잘 됨</span>" +
+      (sp.local ? ' <span class="ads-tag">매장형</span>' : "") + "</h2></div>" +
+      '<p class="ads-muted ads-small">파워링크 광고를 성과가 나게 세팅했는지 영역별로 봅니다. 위에서부터 고치면 효과가 큽니다.</p>' +
+      '<div class="ads-setup">' + arr(sp.items).map(function (i) {
+        return '<div class="ads-setup-row is-' + esc(i.status) + '"><span class="ads-setup-ico" aria-hidden="true">' + (SP_ICON[i.status] || "") + "</span>" +
+          '<div><b>' + esc(i.area) + "</b> " + esc(i.title) + (i.action ? '<p class="ads-small ads-muted">' + esc(i.action) + "</p>" : "") + "</div></div>";
+      }).join("") + "</div>") : "";
     var text = plain(R.aiComment || arr(R.summary).join("\n"));
     var comment = panel('<h2 class="ads-h3">' + (R.aiComment ? "AI 코멘트" : "분석 요약") + '</h2><div class="ads-summary">' + esc(text) + "</div>" +
       (n(R.saving) > 0 ? '<p class="ads-saving">추천대로 조정하면 같은 기간 기준 약 ' + won(R.saving) + "의 광고비를 아낄 수 있습니다.</p>" : ""));
@@ -305,7 +315,7 @@
       '<p class="ads-muted ads-small">올릴 키워드 ' + cnt(weekPlan.filter(function (i) { return i.verdict === "증액"; }).length) + "개 · 낮출 키워드 " +
       cnt(weekPlan.filter(function (i) { return i.verdict === "감액"; }).length) + "개. 한 번에 ±30% 안에서만, 같은 항목은 7일에 한 번, 네이버의 지금 값을 확인한 뒤 바꿉니다. " +
       "광고비 큰 순서로 한 번에 15개까지 — 남으면 다시 누르면 이어서 합니다. 끄기 · 키워드 등록 · 예산은 아래에서 하나씩 확인해 주세요.</p>") : "";
-    return head + effNote + track + weekly + memo + insights + kpis + proof + store + comment + expLine + btLine + charts + breakdown + budget + campTable + actions + shopping + lowQ + extIdeas + neg + posKw + adTests + adCopy + sug +
+    return head + effNote + track + weekly + memo + setup + insights + kpis + proof + store + comment + expLine + btLine + charts + breakdown + budget + campTable + actions + shopping + lowQ + extIdeas + neg + posKw + adTests + adCopy + sug +
       '<p class="ads-muted ads-small ads-center">광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.' + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
   }
 
