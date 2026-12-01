@@ -665,14 +665,20 @@ export async function adsMonthly(ctx) {
         ${kpi("광고로 온 방문", `${L.total.adVisits.toLocaleString("ko-KR")}회`, "", "홈페이지 문의 추적 기준")}</div>`;
     }
   }
+  // 두 달 일수가 다르면(2월 28일 vs 1월 31일) 합계가 아니라 하루 평균으로 견줌 — 같은 하루 광고비가 '▼10%'로 보이지 않게
+  const dThis = Number((m.period || {}).days) || 0, dPrev = Number(pv.days) || 0;
+  const pd = (v, n) => (dThis && dPrev && dThis !== dPrev ? num0(v) / n : num0(v));
+  const dl = (k) => delta(pd(t[k], dThis), pd(pv[k], dPrev));
+  const leadsMode = m.mode === "leads";
   const kpis = `<div class="ads-kpis">
-    ${kpi("광고비", won(t.cost), delta(num0(t.cost), num0(pv.cost)))}
-    ${kpi("클릭", `${Math.round(num0(t.clk)).toLocaleString("ko-KR")}회`, delta(num0(t.clk), num0(pv.clk)))}
-    ${eff ? kpi("전환 추적", "설정 안 됨", "", "이익 계산 불가 · 클릭 효율로만 판단")
+    ${kpi("광고비", won(t.cost), dl("cost"))}
+    ${kpi("클릭", `${Math.round(num0(t.clk)).toLocaleString("ko-KR")}회`, dl("clk"))}
+    ${leadsMode ? kpi("판단 기준", "홈페이지 문의", "", "광고로 온 문의 수 · 문의 1건 비용으로 판단")
+      : eff ? kpi("전환 추적", "설정 안 됨", "", "이익 계산 불가 · 클릭 효율로만 판단")
       : kpi("전환매출", won(t.sales), delta(num0(t.sales), num0(pv.sales)), `ROAS ${pct(t.roas)}`)}
-    ${eff ? kpi("전환", `${Math.round(num0(t.conv)).toLocaleString("ko-KR")}건`, delta(num0(t.conv), num0(pv.conv)))
-      : kpi("광고로 실제 남은 돈", won(t.profit), delta(num0(t.profit), num0(pv.profit)))}
-  </div>${leadKpis}${pv.month ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${esc(pv.month)})과 견준 변화입니다.</p>` : ""}`;
+    ${eff ? kpi("전환", `${Math.round(num0(t.conv)).toLocaleString("ko-KR")}건`, dl("conv"))
+      : kpi("광고로 실제 남은 돈", won(t.profit), dl("profit"))}
+  </div>${leadKpis}${pv.month ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${esc(pv.month)})과 견준 변화입니다${dThis && dPrev && dThis !== dPrev ? ` (두 달 일수가 달라 하루 평균으로 견줌: ${dThis}일 · ${dPrev}일)` : ""}.</p>` : ""}`;
   const rowsOf = (list) => (Array.isArray(list) ? list : []);
   const campRows = rowsOf(m.campaigns).slice(0, 30).map((x) => `<tr><td class="ads-name">${esc(x.name)}</td><td>${won(x.cost)}</td><td>${Math.round(num0(x.clk)).toLocaleString("ko-KR")}</td>
     ${eff ? "" : `<td>${pct(x.realRoas)}</td><td class="${num0(x.profit) >= 0 ? "ads-up" : "ads-down"}">${won(x.profit)}</td>`}<td class="ads-l">${esc(x.verdict || "")}</td></tr>`).join("");
@@ -699,7 +705,7 @@ export async function adsMonthly(ctx) {
     return `<section class="ads-print-sec"><h2 class="ads-h3">서비스 전 vs 이번 달 (하루 평균)</h2>
       <table class="ads-table"><thead><tr><th>항목</th><th>서비스 전${base.since ? ` (${esc(base.since)} ~ ${esc(base.until)})` : ""}</th><th>이번 달</th><th class="ads-l">변화</th></tr></thead><tbody>
       ${row("cost", "광고비", w)}${row("clk", "클릭", c1)}${row("cpc", "클릭 1번 비용", w)}${eff ? "" : row("sales", "전환매출", w) + row("profit", "실제 이익", w)}</tbody></table>
-      ${appliedSaved > 0 ? `<p class="ads-saving">이번 달 네이버에 적용한 조치로 아낀 광고비 약 ${won(appliedSaved)}</p>` : ""}</section>`;
+      ${appliedSaved > 0 ? `<p class="ads-saving">이번 달에 네이버에 적용한 조치로 아낀 광고비 약 ${won(appliedSaved)} <span class="ads-muted ads-small">(조치한 날부터 최대 28일 동안 잰 값 — 다음 달에 걸친 몫 포함)</span></p>` : ""}</section>`;
   })() : "";
   const cpInMonth = coupang && coupang.period && coupang.period.since && String(coupang.period.since).slice(0, 7) <= ym && String(coupang.period.until).slice(0, 7) >= ym;
   const ct = (coupang && coupang.totals) || {};

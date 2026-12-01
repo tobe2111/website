@@ -28,10 +28,16 @@ export function ipKey(ip) {
   return cap(s, 45);
 }
 // 주소는 그대로 남기지 않음 — 고객마다 다른 짧은 지문만 (같은 주소인지 견주는 데만 씀)
-async function ipHash(cid, ipk) {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${cid}|${ipk}|ytct`));
+// 같은 날 같은 주소인지 견주는 데만 씀 — 비밀값 · 날짜를 섞은 HMAC 이라, 고객 번호를 알아도 주소를 거꾸로 찾을 수 없고 날이 바뀌면 이어지지 않음
+// (예전: 고정된 소금만 섞은 SHA-256 이라 IPv4 전체를 몇 분이면 맞춰 볼 수 있었음)
+async function ipHash(cid, ipk, day = "", secret = "") {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(secret || "ytct-fallback")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const d = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${cid}|${ipk}|${day}`));
   return Array.from(new Uint8Array(d).slice(0, 6), (x) => x.toString(16).padStart(2, "0")).join("");
 }
+export const CLIENT_VISITS_PER_DAY = 5000;   // 고객 한 곳이 하루에 받는 방문 신호 상한 — 여러 주소로 가짜 방문을 쏟아붓지 못하게
+export const BUY_VALUE_MAX = 10_000_000;     // 결제 금액 한 건 상한 (판단에는 안 쓰고 보여 주기만 — 그래도 터무니없는 값은 자름)
+const Q_KEEP_DAYS = 90;                      // 손님이 실제로 검색한 말(q)은 90일만 보관 (그 뒤엔 지움 — 개인 정보가 섞일 수 있어서)
 export const KEEP_DAYS = 400;
 export const REPEAT_MIN = 3;            // 같은 주소에서 하루 광고 방문이 이만큼이면 '반복 클릭 의심' (그날 문의가 없을 때)
 const DAY = 86400000;
@@ -139,11 +145,13 @@ export async function collect(db, b, ip = "?", now = Date.now(), opts = {}) {
   const { takeQuota } = await import("./ads.js");
   const ipk = ipKey(ip);
   if (!(await takeQuota(db, "ct:" + ipk, IP_DAILY_MAX, day))) return { ok: false, why: "quota" };
-  const iph = await ipHash(c.customer_id, ipk);
+  const env = opts.env || {};
+  const iph = await ipHash(c.customer_id, ipk, day, env.ADS_TRACK_SECRET || env.SESSION_SECRET || "");
   if (type === "visit") {
     const a = b.a && typeof b.a === "object" ? b.a : {};
     const src = a.s === "ad" ? "ad" : a.s === "naver" ? "naver" : "";
     if (!src) return { ok: false, why: "src" };
+    if (!(await takeQuota(db, `ctv:${c.customer_id}`, CLIENT_VISITS_PER_DAY, day))) return { ok: false, why: "quota" };
     const kid = ID_RE.test(String(a.kid || "")) ? String(a.kid) : "", gid = ID_RE.test(String(a.gid || "")) ? String(a.gid) : "";
     // 같은 날 다시 오면: 광고로 온 방문이 그 전 방문(자연 검색 등)을 덮음 — 마지막 광고 클릭이 그 손님의 출처
     await D.run(db, `INSERT INTO ads_track (customer_id, day, vid, type, src, kw_id, ag_id, kw, q, value, at, dev, iph) VALUES (?,?,?,?,?,?,?,?,?,0,?,?,?)
@@ -152,7 +160,7 @@ export async function collect(db, b, ip = "?", now = Date.now(), opts = {}) {
       c.customer_id, day, vid, "visit", src, kid, gid, cap(String(a.kw || "").trim(), 80), cap(String(a.q || "").trim(), 80), at,
       a.dv === "m" ? "m" : a.dv === "p" ? "p" : "", iph);
   } else {
-    const val = type === "buy" ? Math.max(0, Math.min(100_000_000, Math.round(Number(b.val) || 0))) : 0;
+    const val = type === "buy" ? Math.max(0, Math.min(BUY_VALUE_MAX, Math.round(Number(b.val) || 0))) : 0;
     // 한 손님의 하루 문의는 한 건 — 신청서를 내고 완료 페이지로 넘어가도 두 번 세지 않음 (결제 금액만 보탬)
     const dup = await D.first(db, `SELECT rowid AS id FROM ads_track WHERE customer_id=? AND day=? AND vid=? AND type IN ${LEAD_IN} LIMIT 1`, c.customer_id, day, vid);
     if (dup) {
@@ -172,7 +180,10 @@ export async function collect(db, b, ip = "?", now = Date.now(), opts = {}) {
     const fresh = !!(ins && ins.meta && ins.meta.changes);
     if (fresh && opts.env && v && v.src === "ad") await leadAlert(opts.env, db, c.customer_id, { type, kw: v.kw, q: v.q, at }, opts.origin || "").catch(() => {});
   }
-  if (Math.random() < 0.002) await D.run(db, "DELETE FROM ads_track WHERE day < ?", dayBefore(day, KEEP_DAYS)).catch(() => {});
+  if (Math.random() < 0.002) {
+    await D.run(db, "DELETE FROM ads_track WHERE day < ?", dayBefore(day, KEEP_DAYS)).catch(() => {});
+    await D.run(db, "UPDATE ads_track SET q='' WHERE day < ? AND q != ''", dayBefore(day, Q_KEEP_DAYS)).catch(() => {});
+  }
   return { ok: true, type };
 }
 

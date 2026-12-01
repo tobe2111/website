@@ -394,7 +394,9 @@
       if (x.effect) meta.push('<b class="ads-plan-eff">' + esc(x.effect) + "</b>");
       meta.push("확실도 " + esc(x.confidence || ""));
       meta.push(x.how === "auto" ? "자동 운영 가능" : "직접 설정");
-      if (n(x.pendingDays) >= 3) meta.push('<span class="ads-plan-wait">' + cnt(x.pendingDays) + "일째 대기" + (n(x.saveDay) + n(x.gainDay) > 0 ? " · 그동안 약 " + won((n(x.saveDay) + n(x.gainDay)) * n(x.pendingDays)) : "") + "</span>");
+      // '그동안 약 얼마'는 한 키워드처럼 같은 대상이 이어지는 할 일만 (제외 키워드 묶음 등은 날마다 내용이 바뀜)
+      var one = Math.max(n(x.saveDay), n(x.gainDay)), single = /^(stop|down|up|reach|brand|cpc|qi|seg|ab|budget|shift):/.test(String(x.id || ""));
+      if (n(x.pendingDays) >= 3) meta.push('<span class="ads-plan-wait">' + cnt(x.pendingDays) + "일째 대기" + (single && one > 0 ? " · 그동안 약 " + won(one * n(x.pendingDays)) : "") + "</span>");
       return '<li><span class="ads-todo-k">' + esc(PLAN_KIND[x.kind] || "할 일") + "</span><div><b>" + esc(x.title) + "</b>" +
         (x.why ? '<span class="ads-sub2">' + esc(x.why) + "</span>" : "") +
         '<span class="ads-plan-meta">' + meta.join(" · ") + "</span>" +
@@ -402,7 +404,7 @@
         (APPLY && arr(x.apply).length ? '<span class="ads-apply-row">' + arr(x.apply).filter(function (a) { return a && a.op && a.id; }).map(function (a) { return opBtn(a.op, a.id, a.label || "적용"); }).join("") +
           '<span class="ads-sub2">누르면 바꿀 값을 먼저 보여 주고, 확인하면 네이버에 바로 적용합니다. 조치 기록에서 되돌릴 수 있습니다.</span></span>' : "") + "</div></li>";
     }
-    var planTotal = plan.reduce(function (a, x) { return a + n(x.saveDay) + n(x.gainDay); }, 0);
+    var planTotal = plan.reduce(function (a, x) { return a + Math.max(n(x.saveDay), n(x.gainDay)); }, 0);
     var todoPanel = plan.length ? panel('<h2 class="ads-h3">지금 할 일 <span class="ads-muted ads-small">효과 큰 순' +
         (planTotal > 0 ? " · 모두 하면 한 달 약 " + won(planTotal * 30) + " (어림)" : "") + "</span></h2>" +
         '<ol class="ads-todo">' + plan.slice(0, 5).map(planRow).join("") + "</ol>" +

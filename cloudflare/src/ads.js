@@ -248,7 +248,7 @@ export async function saveReport(db, id, report, text) {
   await D.run(db, "UPDATE ads_clients SET last_tracking=?, last_backtest=? WHERE customer_id=?", trackingOf(report), backtestOf(report), String(id));
   // 실행 계획표 합계 — 운영 콘솔이 '지금 할 일을 모두 하면 한 달 약 얼마'로 보여 주고, 켜지 않아 놓치는 돈이 큰 고객을 위로 올린다
   const plan = Array.isArray(report && report.plan) ? report.plan.filter((x) => x && x.id) : [];
-  const planMonth = Math.round(plan.reduce((a, x) => a + numOr0(x.saveDay) + numOr0(x.gainDay), 0) * 30);
+  const planMonth = Math.round(plan.reduce((a, x) => a + Math.max(numOr0(x.saveDay), numOr0(x.gainDay)), 0) * 30);   // 한 할 일의 두 효과를 겹쳐 세지 않게
   await D.run(db, "UPDATE ads_clients SET last_plan=?, last_plan_n=? WHERE customer_id=?", Math.min(planMonth, 1e10), plan.length, String(id));
   await updateExperiment(db, String(id), report).catch((e) => console.error("ads experiment:", e && e.message)); // 숫자 · 이름은 로그에 남기지 않는다
   // 날짜별 광고비 · 이익을 쌓는다 (같은 날짜는 덮어쓴다)
@@ -332,6 +332,9 @@ export async function handleApi({ env, db, url, request }) {
     const k = await withStoredKeys(env, db, db);
     const dl = String(k.NAVER_SEARCH_ID || "").trim() && String(k.NAVER_SEARCH_SECRET || "").trim()
       ? { clientId: String(k.NAVER_SEARCH_ID).trim(), clientSecret: String(k.NAVER_SEARCH_SECRET).trim() } : null;
+    // 모든 고객 키를 내주는 곳이라 꺼낼 때마다 기록을 남김 (연동 키가 새면 운영 기록에서 바로 보이게 — 키 값은 남기지 않음)
+    await D.logAudit(db, { associationId: null, userId: null, actorName: "자동 실행(연동 키)", action: "ads.credentials",
+      detail: `네이버 키 ${out.length}개 꺼냄${everyone ? " (시험 실행)" : ""}` }).catch(() => {});
     return jres({ accounts: out, ...(agency ? { agency } : {}), ...(dl ? { datalab: dl } : {}) }, 200);
   }
   if (path === "/ads/api/run-request") {
@@ -763,6 +766,9 @@ export function actionEffect(a, report, coupang, today = kstToday()) {
   // 기기 가중치는 광고그룹 전체에 걸린 설정이라 키워드 하나처럼 재지 않는다 ('리포트에 없음 — 꺼진 것으로 봄'으로 잘못 보이지 않게)
   if (a.op === "device_weight") { out.measuring = false; out.unmeasured = true; out.after = b; return out; }
   const item = findItem(a.platform, report, coupang, a.item_id);
+  // 리포트 표(광고비 큰 300줄)에서 빠진 항목: 끈 것이면 광고비 0 이 맞지만, 입찰가 · 예산을 바꾼 것이면 '못 잼'이지 '0원'이 아님
+  // (예전: 표에서 밀려나면 조치 전 광고비 전부를 '아낀 광고비'로 셌음)
+  if (!item && a.op !== "off" && a.op !== "trial_off") { out.measuring = false; out.unmeasured = true; out.after = b; return out; }
   const after = item ? statsOf(item, p).perDay : { cost: 0, clk: 0, sales: 0, profit: 0 };
   out.measuring = false;
   out.after = after;
@@ -786,13 +792,25 @@ export function actionsWithEffect(actions, report, coupang, today) {
     try { before = JSON.parse(a.before_json || "{}") || {}; } catch {}
     let ap = {};
     try { ap = a.apply_json ? JSON.parse(a.apply_json) : {}; } catch {}
-    return { id: a.id, platform: a.platform, itemName: a.item_name, campaign: a.campaign, level: a.level, action: a.action, memo: a.memo,
+    return { id: a.id, platform: a.platform, itemId: a.item_id, op: a.op, itemName: a.item_name, campaign: a.campaign, level: a.level, action: a.action, memo: a.memo,
       doneAt: a.done_at, by: a.by_who, beforeTotals: { cost: before.cost, profit: before.profit, days: before.days }, effect: actionEffect(a, report, coupang, today),
       applied: !!a.applied, undoneAt: a.undone_at || "", change: a.applied ? { before: ap.beforeValue, after: ap.afterValue, field: ap.field } : null,
       canUndo: !!a.applied && !a.undone_at && a.op !== "negative" && Date.now() - Date.parse(a.done_at) <= UNDO_DAYS * DAY };
   }).map((x) => ({ ...x, suggestUndo: x.canUndo && !!x.effect && !x.effect.measuring && !!x.effect.worse }));
 }
-export const totalSaved = (list) => list.reduce((s, a) => s + (!a.undone_at && a.effect && !a.effect.measuring && a.effect.saved > 0 ? a.effect.saved : 0), 0);
+// 아낀 광고비 합계 — 되돌린 조치는 빼고(예전엔 이름이 달라 빠지지 않았음), 같은 항목에 여러 번 한 조치는 '처음 조치 전 vs 지금' 하나로만
+// (조치마다 같은 기간의 '전 − 지금'을 재서 더하면 두세 배로 부풀려짐 — 주간 보고 메일과 같은 셈법)
+export function totalSaved(list) {
+  const first = new Map();
+  for (const a of [...list].sort((x, y) => String(x.doneAt || x.done_at || "").localeCompare(String(y.doneAt || y.done_at || "")))) {
+    if (a.undone_at || a.undoneAt) continue;
+    const key = `${a.platform || ""}|${a.itemId || a.item_id || a.id}`;
+    if (!first.has(key)) first.set(key, a);
+  }
+  let s = 0;
+  for (const a of first.values()) if (a.effect && !a.effect.measuring && !a.effect.unmeasured && a.effect.saved > 0) s += a.effect.saved;
+  return s;
+}
 
 // 고객이 대시보드를 연 횟수 · 마지막 시각 (운영사가 미리 본 것은 세지 않는다)
 export const recordView = (db, id) =>
@@ -1317,12 +1335,17 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     // 시험이 끝났는데 '증명되지 않은' 키워드: 끄기 검토이거나, (전환 추적이 있는 계정에서) 3주 동안 돈만 쓰고 한 번도 안 팔림.
     // 클릭이 적으면 '끄기 검토'까지 갈 근거가 안 쌓여, 예전엔 안 팔리는 시험 키워드가 영영 켜져 있었다.
     // 추적 코드 없는 페이지로 가는 키워드(untracked)는 매출 0 이 '안 팔림'이 아니라 '못 셈' — 시험 실패로 치지 않음
+    // 전환 추적이 없는 계정은 '감액'(평균보다 비싼 클릭 · 클릭률 낮음)이면 시험 실패로 봄 — 예전엔 '중단 검토'가 안 나와 영영 켜져 있었음.
     const failed = (it) => it && !it.untracked && (it.verdict === "중단 검토" ||
-      (tracked && !["증액", "유지"].includes(it.verdict) && Number(it.cost) > 0 && !(Number(it.sales) > 0)));
+      (tracked && !["증액", "유지"].includes(it.verdict) && Number(it.cost) > 0 && !(Number(it.sales) > 0)) ||
+      (!tracked && it.verdict === "감액" && Number(it.cost) > 0));
+    // 리포트 표(광고비 큰 300줄)에 없으면: 광고비가 아주 적거나 노출이 없는 것 — 시험 기간의 두 배가 지나도 표에 못 들면 끔 (끄는 쪽이라 돈이 새지 않음)
+    const stale = (a, it) => !it && Date.now() - Date.parse(a.done_at) > TRIAL_DAYS * 2 * DAY;
     for (const a of holTail ? [] : trials) {            // 연휴 뒤 4주는 '안 팔렸다'를 연휴 탓과 가를 수 없어 시험 끄기도 쉼
       let ap = {};
       try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
-      if (!failed(itemOf.get(String(ap.objId || "")))) continue;
+      const it0 = itemOf.get(String(ap.objId || ""));
+      if (!failed(it0) && !stale(a, it0)) continue;
       if (isControl(report, { id: ap.objId, experiment: (itemOf.get(String(ap.objId || "")) || {}).experiment })
           || controlUnder(report, { adgroupId: ap.adgroupId || "" })) continue;     // 실험 대조군은 손대지 않음
       const r = await undoAction(env, db, client, a.id, opts);

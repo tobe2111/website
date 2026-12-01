@@ -290,6 +290,20 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
     await A.saveReport(env.DB, "5004", r2, JSON.stringify(r2));
     assert.equal((await runAP(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length, 0);
   }
+  // 전환 추적이 없는 계정이라도 '감액'(비싼 클릭)이면 시험 실패로 끔
+  const effDown = { ...quiet, mode: "efficiency", items: [{ ...quiet.items[0], verdict: "감액" }] };
+  await A.saveReport(env.DB, "5004", effDown, JSON.stringify(effDown));
+  assert.equal((await runAP(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length, 1);
+  // 리포트 표에 아예 없으면(노출 · 광고비가 거의 없음) 시험 기간의 두 배(42일)가 지난 뒤 끔 — 그 전엔 그대로
+  store[objId].userLock = false;
+  await D.run(env.DB, "UPDATE ads_actions SET undone_at='' WHERE id=?", trial.id);
+  const gone = { ...quiet, items: [] };
+  await A.saveReport(env.DB, "5004", gone, JSON.stringify(gone));
+  assert.equal((await runAP(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length, 0);
+  await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE id=?", new Date(Date.now() - 43 * day).toISOString(), trial.id);
+  assert.equal((await runAP(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length, 1);
+  store[objId].userLock = false;
+  await D.run(env.DB, "UPDATE ads_actions SET undone_at='', done_at=? WHERE id=?", new Date(Date.now() - 22 * day).toISOString(), trial.id);
   // 동시에 시험 중인 키워드가 한도면 새로 등록하지 않음
   for (let i = 0; i < 15; i++)
     await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, by_who, op, applied, apply_json)
@@ -775,4 +789,29 @@ test("되돌리기로 광고비가 늘어나는 것도 광고비 한도 · 상�
   assert.match(g.checkDelta(5000).reason, /상한/);                 // 105,000 > 103,000
   const g2 = await A.spendGuard(env.DB, { ...c, max_daily_cost: 0 }, rep);
   assert.match(g2.checkDelta(15000).reason, /증가 한도/);          // 주간 +10% = 10,000원
+});
+
+test("전수 점검: 아낀 광고비 합계는 되돌린 조치 빼고 · 같은 항목은 한 번 · 표에서 빠진 입찰가 조치는 '못 잼'", async () => {
+  const eff = (saved, extra = {}) => ({ measuring: false, saved, ...extra });
+  const list = [
+    { platform: "naver", itemId: "nkw-1", doneAt: "2026-10-01", effect: eff(210000), undoneAt: "2026-10-10" },   // 되돌림
+    { platform: "naver", itemId: "nkw-1", doneAt: "2026-10-12", effect: eff(210000) },                           // 같은 항목 다음 조치
+    { platform: "naver", itemId: "nkw-2", doneAt: "2026-10-01", effect: eff(100000) },
+    { platform: "naver", itemId: "nkw-2", doneAt: "2026-10-09", effect: eff(100000) },                           // 같은 항목 두 번째 — 세지 않음
+  ];
+  assert.equal(A.totalSaved(list), 310000);
+  const a = { op: "bid_down", platform: "naver", item_id: "nkw-gone", done_at: new Date(Date.now() - 40 * 86400000).toISOString(),
+    before_json: JSON.stringify({ perDay: { cost: 10000, profit: 0 }, days: 28 }) };
+  const e = A.actionEffect(a, { period: { since: new Date().toISOString().slice(0, 10), days: 28 }, items: [] });
+  assert.equal(e.unmeasured, true);
+  assert.equal(e.saved, 0);
+});
+
+test("전수 점검: 네이버 번호가 아닌 값으로는 네이버 주소를 만들지 않음", async () => {
+  const { getObject, putObject } = await import("../src/naverAds.js");
+  let called = 0;
+  const o = { fetchImpl: async () => { called++; return { ok: true, status: 200, json: async () => ({}) }; }, creds: { apiKey: "k", secret: "s" } };
+  assert.equal((await getObject({ NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" }, "1", "keyword", "nkw-1/../../x", o)).ok, false);
+  assert.equal((await putObject({ NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" }, "1", "adgroup", { nccAdgroupId: "grp-a?x=1" }, "bidAmt", o)).ok, false);
+  assert.equal(called, 0);
 });

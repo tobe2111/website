@@ -98,12 +98,17 @@ export function levelOf(id) {
 }
 const PATHS = { keyword: "/ncc/keywords", adgroup: "/ncc/adgroups", ad: "/ncc/ads", campaign: "/ncc/campaigns" };
 
-export const getObject = (env, cid, level, id, opts) => naverCall(env, cid, "GET", `${PATHS[level]}/${id}`, opts);
+// 네이버 주소에 들어가는 번호는 정해진 모양만 (리포트에서 온 값이라도 이상한 글자가 주소를 바꾸지 못하게)
+const NAVER_ID = /^(nkw|grp|nad|cmp)-[A-Za-z0-9-]{1,60}$/;
+const badId = () => ({ ok: false, status: 400, error: "네이버 번호 형식이 아닙니다." });
+export const getObject = (env, cid, level, id, opts) => (!NAVER_ID.test(String(id || "")) ? Promise.resolve(badId(id))
+  : naverCall(env, cid, "GET", `${PATHS[level]}/${id}`, opts));
 
 // 고친 객체를 보낸다. 키워드는 배열로 모아 /ncc/keywords, 그 밖은 /…/{id} 에 객체 그대로.
 export function putObject(env, cid, level, obj, field, opts = {}) {
   if (level === "keyword") return naverCall(env, cid, "PUT", "/ncc/keywords", { ...opts, query: `fields=${field}`, body: [obj] });
   const id = level === "adgroup" ? obj.nccAdgroupId : level === "campaign" ? obj.nccCampaignId : obj.nccAdId;
+  if (!NAVER_ID.test(String(id || ""))) return Promise.resolve(badId(id));
   return naverCall(env, cid, "PUT", `${PATHS[level]}/${id}`, { ...opts, query: `fields=${field}`, body: obj });
 }
 
