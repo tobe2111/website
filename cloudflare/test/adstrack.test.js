@@ -398,3 +398,15 @@ test("빠른 시작 — 여러 고객의 받을 메일 · 마진 · 발송을 �
   const small = await A.getClient(env.DB, "3002");
   assert.deepEqual([small.enabled, small.margin, small.margin_confirmed], [0, 20, 0]);
 });
+
+test("반복 클릭 의심 — 같은 주소에서 하루 광고 방문 3번 이상 · 그날 문의 0", async () => {
+  await A.syncClients(env.DB, [{ id: "4040", name: "치킨집" }]);
+  await postForm("/super/ads/client/4040/track", { lead_value: "0" });
+  const k = (await A.getClient(env.DB, "4040")).track_key;
+  for (let i = 0; i < 4; i++) await T.collect(env.DB, { k, v: "bot" + i + "aaaaa", t: "visit", a: { s: "ad", kid: "nkw-1" } }, "66.66.66.66");
+  for (let i = 0; i < 3; i++) await T.collect(env.DB, { k, v: "real" + i + "aaaa", t: "visit", a: { s: "ad", kid: "nkw-1" } }, "77.77.77.77");
+  await T.collect(env.DB, { k, v: "real0aaaa", t: "call" }, "77.77.77.77");      // 이 주소는 문의를 했으니 의심 아님
+  const day = A.kstToday();
+  const s = await T.leadSummary(env.DB, "4040", day, day);
+  assert.deepEqual([s.repeat.visits, s.repeat.sources, s.repeat.days], [4, 1, [day]]);
+});
