@@ -356,3 +356,27 @@ test("예시 리포트는 로그인 없이 열리고 저장 단추가 없다", a
   assert.match(h, /"base":""/);
   assert.match(h, /예시 생활용품점/);
 });
+
+test("사장님이 고객 링크의 설정 화면에서 추적 코드를 직접 받고, 문의 가치 · 새 문의 메일을 정한다", async () => {
+  await A.syncClients(env.DB, [{ id: "1212", name: "꽃집" }]);
+  const c = await A.getClient(env.DB, "1212");
+  const g = await f(`/ads/r/${c.token}/setup`);
+  const seed = (g.headers.getSetCookie?.() || []).map((x) => x.split(";")[0]).join("; ");
+  const h = await g.text();
+  assert.match(h, /추적 코드 받기/);
+  const csrf = (/name="_csrf" value="([^"]+)"/.exec(h) || [])[1];
+  const post = (body) => f(`/ads/r/${c.token}/track`, { method: "POST", headers: { cookie: seed, origin: BASE, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ _csrf: csrf, ...body }) });
+  assert.equal((await post({ lead_value: "1" })).status, 303);            // 코드 없이 저장 → 안내만
+  assert.equal((await A.getClient(env.DB, "1212")).lead_value, 0);
+  await post({ op: "create" });
+  const key = (await A.getClient(env.DB, "1212")).track_key;
+  assert.match(key, T.TRACK_KEY_RE);
+  const page = await (await f(`/ads/r/${c.token}/setup`)).text();
+  assert.ok(page.includes(`/ct/${key}.js`));
+  assert.match(page, /ads-console\.js/);
+  await post({ lead_value: "50,000", done: "/thanks", lead_alert: "1" });
+  const after = await A.getClient(env.DB, "1212");
+  assert.deepEqual([after.lead_value, after.track_done, after.lead_alert], [50000, "/thanks", 1]);
+  await post({ op: "create" });                                          // 두 번 눌러도 열쇠는 그대로
+  assert.equal((await A.getClient(env.DB, "1212")).track_key, key);
+});

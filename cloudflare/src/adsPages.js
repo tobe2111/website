@@ -379,9 +379,61 @@ export async function adsSetupPage(ctx) {
           <label class="ads-agree"><input type="checkbox" name="autopilot" value="1"${c.autopilot ? " checked" : ""} />
             <span><b>자동 운영에 동의합니다</b><span class="ads-field-h">매일 아침 입찰가(키워드마다 주 1회, ±30% 안) · 손해만 나는 키워드 끄기 · 제외 키워드 · 진 광고 문구를 위 광고비 한도 안에서 자동으로 조정하고, 역효과가 나면 스스로 되돌립니다. 처음 2주는 추천만 하고, 설날 · 추석 앞뒤와 업체명 키워드는 건드리지 않습니다. 모든 조치는 리포트에 남고 되돌릴 수 있습니다.</span></span></label></div>
         <div class="ads-actions"><button class="btn btn-primary">저장</button><a class="btn btn-ghost" href="${base}">리포트로 돌아가기</a></div>
-      </form></section></div></div>`;
-  return html(layout({ title: `${c.name} 광고 설정`, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD, csrf: ctx.csrf }), 200, PRIVATE_HEADERS);
+      </form></section>
+    ${await trackSection(ctx, c, base)}</div></div>`;
+  return html(layout({ title: `${c.name} 광고 설정`, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD, csrf: ctx.csrf,
+    scripts: js("/js/ads-console.js") }), 200, PRIVATE_HEADERS);
 }
+// 고객 설정 화면의 '문의 추적' 칸 — 사장님이 코드를 직접 받아 홈페이지에 붙이고, 문의 1건 가치 · 새 문의 메일을 정함
+async function trackSection(ctx, c, base) {
+  const st = trackStatus(c);
+  const tOrigin = await trackOrigin(ctx.db, (ctx.url && ctx.url.origin) || "");
+  const code = c.track_key ? `<script src="${tOrigin}/ct/${c.track_key}.js" async></script>` : "";
+  const csrf = `<input type="hidden" name="_csrf" value="${esc(ctx.csrf || "")}" />`;
+  const field = (title, input, hint = "") => `<label class="ads-field"><span class="ads-field-k">${title}</span>${input}${hint ? `<span class="ads-field-h">${hint}</span>` : ""}</label>`;
+  return `<section class="ads-panel" id="track"><p class="ads-eyebrow">문의 추적</p>
+    <h2 class="ads-h2">광고로 온 손님의 전화 · 카톡 · 신청을 셉니다 <span class="ads-tag${st.key === "ok" ? " is-new" : ""}">${esc(st.label)}</span></h2>
+    <p class="ads-sub">홈페이지에 코드 한 줄을 붙이면, 네이버 광고로 들어온 손님이 전화번호 · 카카오톡 · 톡톡 · 예약 버튼을 누르거나 상담 신청서를 냈는지 키워드별로 셉니다.
+      그러면 '문의가 나는 키워드'에 광고비를 더 쓰도록 판단합니다. 이름 · 전화번호 같은 개인정보는 받지 않습니다. <a href="/ads/guide/tracking#ours" target="_blank" rel="noopener">설치 안내 ↗</a></p>
+    ${code ? `<div class="ads-setsec"><h3 class="ads-h3">① 이 한 줄을 홈페이지 모든 화면의 &lt;head&gt; 안에 붙여 주세요</h3>
+      <pre class="code-block" data-select-all>${esc(code)}</pre>
+      <p><button type="button" class="btn btn-ghost btn-sm" data-copy="${esc(code)}">코드 복사</button></p>
+      <h3 class="ads-h3">② 네이버 광고에서 '자동 추적 URL 파라미터'를 켜 주세요</h3>
+      <p class="ads-field-h">어느 키워드로 온 손님인지 알려면 필요합니다 (네이버 광고 → 도구 · 계정 설정 쪽 메뉴). 어려우면 담당자에게 말씀해 주세요.</p></div>
+    <form method="post" action="${base}/track" class="ads-setform">${csrf}
+      <div class="ads-setsec"><div class="ads-setgrid">
+        ${field("문의 1건 가치 (원)", `<input type="number" name="lead_value" min="0" step="1000" value="${esc(c.lead_value || 0)}" inputmode="numeric" />`, "문의 1건이 평균 벌어 주는 매출. 모르면 0 — 계약 기록이 쌓이면 자동으로 계산합니다")}
+        ${field("완료 페이지 주소 (선택)", `<input type="text" name="done" maxlength="400" value="${esc(cleanDone(c.track_done).join(", "))}" placeholder="/thanks, /order/complete" />`, "신청 완료 · 주문 완료 화면 주소. 쉼표로 여러 개")}</div>
+        <label class="ads-agree"><input type="checkbox" name="lead_alert" value="1"${c.lead_alert ? " checked" : ""} />
+          <span><b>광고로 새 문의가 오면 메일로 바로 알려 주세요</b><span class="ads-field-h">리포트를 받는 메일로 보냅니다 · 하루 30통까지. 빨리 연락할수록 계약으로 이어지기 쉽습니다.</span></span></label></div>
+      <div class="ads-actions"><button class="btn btn-primary">문의 추적 저장</button></div></form>`
+    : `<form method="post" action="${base}/track" class="ads-actions">${csrf}<input type="hidden" name="op" value="create" />
+      <button class="btn btn-primary">추적 코드 받기</button></form>`}
+  </section>`;
+}
+export async function adsClientTrack(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return notFoundResponse(ctx);
+  const to = `/ads/r/${c.token}/setup#track`;
+  if (!sameOrigin(ctx)) return back(to, "다른 사이트에서 보낸 요청은 받지 않습니다.", true);
+  if (!isOperator(ctx) && !(await A.takeQuota(ctx.db, `setup:${c.customer_id}`, CLIENT_SETUP_PER_DAY)))
+    return back(to, "오늘은 설정을 너무 많이 바꿨습니다. 내일 다시 해 주세요.", true);
+  const f = ctx.form;
+  if (f.get("op") === "create") {
+    if (!c.track_key) {
+      const { newTrackKey } = await import("./adsTrack.js");
+      await D.run(ctx.db, "UPDATE ads_clients SET track_key=? WHERE customer_id=? AND track_key=''", newTrackKey(), c.customer_id);
+      await D.logAudit(ctx.db, { associationId: null, userId: null, actorName: "고객(링크)", action: "문의추적시작", detail: `고객번호 ${c.customer_id}` }).catch(() => {});
+    }
+    return back(to, "추적 코드를 만들었습니다. 아래 코드 한 줄을 홈페이지에 붙여 주세요.");
+  }
+  if (!c.track_key) return back(to, "먼저 '추적 코드 받기'를 눌러 주세요.", true);
+  const leadValue = Math.max(0, Math.min(100_000_000, Math.round(Number(String(f.get("lead_value") ?? "").replace(/[^\d.]/g, "")) || 0)));
+  await D.run(ctx.db, "UPDATE ads_clients SET lead_value=?, track_done=?, lead_alert=? WHERE customer_id=?",
+    leadValue, cleanDone(f.get("done")).join("\n"), f.get("lead_alert") === "1" ? 1 : 0, c.customer_id);
+  return back(to, "문의 추적 설정을 저장했습니다.");
+}
+
 export async function adsSetupSave(ctx) {
   const c = await clientFromToken(ctx);
   if (!c) return notFoundResponse(ctx);

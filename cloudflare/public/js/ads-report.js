@@ -132,6 +132,11 @@
       "계정 평균보다 문의를 싸게 받는 키워드는 키우고 비싸게 받는 키워드는 줄이도록 판단했습니다. 문의 1건이 평균 얼마의 매출로 이어지는지 알려 주시면 실제 이익까지 계산해 드립니다.</p></div>"
       : EFF ? '<div class="ads-alert is-info"><b>이 계정은 전환 추적이 설정돼 있지 않습니다</b><p>그래서 광고로 실제 남은 돈(이익)은 계산할 수 없고, 클릭 효율로만 판단했습니다. ' +
       "네이버 광고시스템에서 <b>전환 추적(프리미엄 로그 분석)</b>을 설정하면 다음 리포트부터 키워드별 실제 이익까지 계산해 드립니다.</p></div>" : "";
+    // 전환 추적이 없고 우리 문의 추적도 아직이면 — 가장 쉬운 다음 걸음(설정 화면에서 코드 받기)을 알려 준다
+    if (R.mode === "efficiency" && !data.leadTracking && BASE)
+      effNote += '<div class="ads-alert is-info"><b>전화 · 카톡 · 상담 신청을 세면 판단이 훨씬 정확해집니다</b>' +
+        '<p>홈페이지에 코드 한 줄만 붙이면, 광고로 온 손님이 문의했는지 키워드별로 셉니다. 네이버 전환 추적보다 설치가 쉽습니다.</p>' +
+        '<p><a class="btn btn-primary btn-sm" href="' + esc(BASE) + '/setup#track">문의 추적 켜기</a></p></div>';
     var kpis = '<div class="ads-kpis">' +
       kpi("어제 광고비", won(y.cost), "클릭 " + cnt(y.clk) + "회 · 전환매출 " + won(y.sales)) +
       kpi(days + "일 광고비", won(t.cost), "클릭 " + cnt(t.clk) + "회 · 클릭당 " + won(n(t.clk) ? n(t.cost) / n(t.clk) : 0)) +

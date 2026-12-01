@@ -141,6 +141,7 @@ export const GLOBAL = [
   ["POST", "/ads/r/:token/coupang", adsPages.adsClientCoupang],
   ["POST", "/ads/r/:token/ask", adsPages.adsAsk],
   ["POST", "/ads/r/:token/leads/:lid", adsPages.adsMarkLead],
+  ["POST", "/ads/r/:token/track", adsPages.adsClientTrack],
   // 무료 진단 → 상담 신청 (운영사 영업 파이프라인으로)
   ["POST", "/ads/lead", adsPages.adsLead],
   ["POST", "/super/ads/alimtalk", ads.superAdsAlimtalk, "SUPERADMIN"],
