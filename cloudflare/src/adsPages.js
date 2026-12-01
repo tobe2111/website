@@ -325,31 +325,35 @@ export async function adsSetupPage(ctx) {
   if (!c) return notFoundResponse(ctx);
   const q = ctx.query;
   const base = `/ads/r/${c.token}`;
-  const body = `<div class="ads"><section class="section"><div class="container narrow">
+  const field = (title, input, hint = "") => `<label class="ads-field"><span class="ads-field-k">${title}</span>${input}${hint ? `<span class="ads-field-h">${hint}</span>` : ""}</label>`;
+  const body = `<div class="ads ads-app"><div class="container ads-narrow">
     ${flash(q.get("msg") || "", q.get("err") ? "err" : "ok")}
     <section class="ads-panel"><p class="ads-eyebrow">유어팀 광고 리포트 · 설정</p><h1 class="ads-h2">${esc(c.name)} 님</h1>
-      <p class="ads-muted">이 값들로 매일 '실제로 남는 돈'을 계산하고, 켜 두시면 마케터처럼 매일 광고를 운영합니다.</p>
-      <form method="post" action="${base}/setup" class="form-stack">
+      <p class="ads-sub">이 값들로 매일 '실제로 남는 돈'을 계산하고, 켜 두시면 마케터처럼 매일 광고를 운영합니다.</p>
+      <form method="post" action="${base}/setup" class="ads-setform">
         <input type="hidden" name="_csrf" value="${esc(ctx.csrf || "")}" />
-        <label><b>순마진율 (%)</b> <input type="number" name="margin" min="1" max="90" step="0.5" value="${esc(c.margin)}" required />
-          <span class="ads-small ads-muted">판매가에서 원가 · 수수료 · 배송비를 빼고 남는 비율. 예) 1만 원에 팔아 2,500원 남으면 25</span></label>
-        <label><b>목표</b> <select name="goal"><option value="profit"${c.goal === "growth" ? "" : " selected"}>이익 최대 — 남는 돈을 가장 크게</option>
-          <option value="growth"${c.goal === "growth" ? " selected" : ""}>매출 성장 — 손해 보지 않는 선까지 판매량을 키움</option></select></label>
-        <fieldset><legend><b>네이버 광고 API 키</b> ${c.naver_creds ? '<span class="badge badge-ok">저장됨</span>' : '<span class="badge badge-muted">아직 없음</span>'}</legend>
-          <p class="ads-small ads-muted">네이버 광고 → 광고 계정 → 도구 → SA API 사용 관리. 저장 전에 네이버에 실제로 확인하고, 잠가 두며 다시 보여 주지 않습니다.${c.naver_creds ? " 바꿀 때만 다시 넣으세요." : ""}</p>
-          <label>액세스라이선스 <input type="password" name="naver_api_key" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label>
-          <label>비밀키 <input type="password" name="naver_secret" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label></fieldset>
-        <fieldset><legend><b>광고비 안전 한도</b></legend>
-          <p class="ads-small ads-muted">자동 운영이 사장님 허락 없이 광고비를 크게 늘리거나 줄이지 않도록 정합니다. 한도를 넘는 조치는 하지 않고 리포트에 '확인 필요'로 남깁니다.</p>
-          <label>한 주에 바꿀 수 있는 광고비 폭 (±%) <input type="number" name="spend_guard" min="5" max="50" step="1" value="${esc(c.spend_guard || 15)}" />
-            <span class="ads-small ads-muted">예) 15 → 하루 광고비 10만 원이면, 자동 운영이 한 주에 늘리거나 줄이는 폭이 하루 약 1만 5천 원까지</span></label>
-          <label>하루 광고비 상한 (원, 부가세 포함 · 0이면 없음) <input type="number" name="max_daily_cost" min="0" step="1000" value="${esc(c.max_daily_cost || 0)}" />
-            <span class="ads-small ads-muted">이 금액을 넘게 하는 조치(입찰가 올림 · 예산 올림)는 자동으로 하지 않습니다</span></label></fieldset>
-        <label class="ads-check"><input type="checkbox" name="autopilot" value="1"${c.autopilot ? " checked" : ""} />
-          <b>자동 운영에 동의합니다</b> — 매일 아침 입찰가(키워드마다 주 1회, ±30% 안) · 손해만 나는 키워드 끄기 · 제외 키워드 · 진 광고 문구를 위 광고비 한도 안에서 자동으로 조정하고, 역효과가 나면 스스로 되돌립니다. 처음 2주는 추천만 하고, 설날 · 추석 앞뒤와 업체명 키워드는 건드리지 않습니다. 모든 조치는 리포트에 남고 되돌릴 수 있습니다.</label>
-        <button class="btn btn-primary">저장</button>
-        <a class="btn btn-ghost" href="${base}">리포트로 돌아가기</a>
-      </form></section></div></section></div>`;
+        <div class="ads-setsec"><h2 class="ads-h3">계산 기준</h2>
+          ${field("순마진율 (%)", `<input type="number" name="margin" min="1" max="90" step="0.5" value="${esc(c.margin)}" required inputmode="decimal" />`,
+            "판매가에서 원가 · 수수료 · 배송비를 빼고 남는 비율. 예) 1만 원에 팔아 2,500원 남으면 25")}
+          ${field("목표", `<select name="goal"><option value="profit"${c.goal === "growth" ? "" : " selected"}>이익 최대 — 남는 돈을 가장 크게</option>
+            <option value="growth"${c.goal === "growth" ? " selected" : ""}>매출 성장 — 손해 보지 않는 선까지 판매량을 키움</option></select>`)}</div>
+        <div class="ads-setsec"><h2 class="ads-h3">네이버 광고 API 키 ${c.naver_creds ? '<span class="ads-tag is-new">저장됨</span>' : '<span class="ads-tag">아직 없음</span>'}</h2>
+          <p class="ads-field-h">네이버 광고 → 광고 계정 → 도구 → SA API 사용 관리. 저장 전에 네이버에 실제로 확인하고, 잠가 두며 다시 보여 주지 않습니다.${c.naver_creds ? " 바꿀 때만 다시 넣으세요." : ""}</p>
+          <div class="ads-setgrid">
+            ${field("액세스라이선스", '<input type="password" name="naver_api_key" autocomplete="new-password" data-lpignore="true" data-1p-ignore />')}
+            ${field("비밀키", '<input type="password" name="naver_secret" autocomplete="new-password" data-lpignore="true" data-1p-ignore />')}</div></div>
+        <div class="ads-setsec"><h2 class="ads-h3">광고비 안전 한도</h2>
+          <p class="ads-field-h">자동 운영이 사장님 허락 없이 광고비를 크게 늘리거나 줄이지 않도록 정합니다. 한도를 넘는 조치는 하지 않고 리포트에 '확인 필요'로 남깁니다.</p>
+          <div class="ads-setgrid">
+            ${field("한 주에 바꿀 수 있는 광고비 폭 (±%)", `<input type="number" name="spend_guard" min="5" max="50" step="1" value="${esc(c.spend_guard || 15)}" inputmode="numeric" />`,
+              "예) 15 → 하루 광고비 10만 원이면 한 주에 하루 약 1만 5천 원까지")}
+            ${field("하루 광고비 상한 (원 · 0이면 없음)", `<input type="number" name="max_daily_cost" min="0" step="1000" value="${esc(c.max_daily_cost || 0)}" inputmode="numeric" />`,
+              "부가세 포함. 이 금액을 넘게 하는 조치(입찰가 · 예산 올림)는 자동으로 하지 않습니다")}</div></div>
+        <div class="ads-setsec"><h2 class="ads-h3">자동 운영</h2>
+          <label class="ads-agree"><input type="checkbox" name="autopilot" value="1"${c.autopilot ? " checked" : ""} />
+            <span><b>자동 운영에 동의합니다</b><span class="ads-field-h">매일 아침 입찰가(키워드마다 주 1회, ±30% 안) · 손해만 나는 키워드 끄기 · 제외 키워드 · 진 광고 문구를 위 광고비 한도 안에서 자동으로 조정하고, 역효과가 나면 스스로 되돌립니다. 처음 2주는 추천만 하고, 설날 · 추석 앞뒤와 업체명 키워드는 건드리지 않습니다. 모든 조치는 리포트에 남고 되돌릴 수 있습니다.</span></span></label></div>
+        <div class="ads-actions"><button class="btn btn-primary">저장</button><a class="btn btn-ghost" href="${base}">리포트로 돌아가기</a></div>
+      </form></section></div></div>`;
   return html(layout({ title: `${c.name} 광고 설정`, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD, csrf: ctx.csrf }), 200, PRIVATE_HEADERS);
 }
 export async function adsSetupSave(ctx) {

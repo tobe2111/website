@@ -383,3 +383,24 @@
 .ads-client-adv,.ads-addbox{border-style:solid;border-color:var(--ads-line)}
 .ads-lead{border:1px solid var(--ads-accent)}
 .ads-print-cover{border-bottom-color:var(--ads-ink)}
+/* 고객 설정 화면 (/ads/r/:token/setup) */
+.ads-narrow{max-width:760px}
+.ads-setform{display:grid;gap:0;margin-top:18px}
+.ads-setsec{display:grid;gap:14px;padding:20px 0;border-top:1px solid var(--ads-line)}
+.ads-setsec .ads-h3{margin:0;display:flex;align-items:center;gap:8px}
+.ads-setgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.ads-field{display:grid;gap:6px;min-width:0}
+.ads-field-k{font-size:14px;font-weight:600;color:var(--ads-ink)}
+.ads-field-h{display:block;font-size:13px;line-height:1.6;color:var(--ads-muted);font-weight:400}
+.ads-field input,.ads-field select{font:inherit;font-size:15px;width:100%;min-width:0;min-height:46px;padding:8px 12px;border:1px solid var(--ads-line2);border-radius:var(--ads-r);background:#fff;color:var(--ads-ink)}
+.ads-field input:focus,.ads-field select:focus{border-color:var(--ads-accent)}
+.ads-agree{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid var(--ads-line);border-radius:var(--ads-r);background:var(--ads-bg2);cursor:pointer}
+.ads-agree input{width:20px;height:20px;margin-top:3px;flex:0 0 auto}
+.ads-agree b{display:block;font-weight:600;margin-bottom:4px}
+.ads-setform .ads-actions{padding-top:20px;border-top:1px solid var(--ads-line);margin-top:0}
+/* 월간 보고서 — 휴대폰에서 표가 화면을 밀지 않게 */
+@media (max-width:600px){
+  .ads-print .container{padding:20px 14px}
+  .ads-print .ads-table{font-size:.78rem}
+  .ads-print .ads-table th,.ads-print .ads-table td{padding:8px 4px;white-space:normal}
+}
