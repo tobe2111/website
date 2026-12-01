@@ -410,3 +410,28 @@ test("반복 클릭 의심 — 같은 주소에서 하루 광고 방문 3번 이
   const s = await T.leadSummary(env.DB, "4040", day, day);
   assert.deepEqual([s.repeat.visits, s.repeat.sources, s.repeat.days], [4, 1, [day]]);
 });
+
+test("검토 반영 — 빠른 시작 '확인함'은 손댄 줄만 · 미리보기 주소는 기억 안 함 · 고객이 문의 가치를 바꾸면 자동 운영 쉼", async () => {
+  await A.syncClients(env.DB, [{ id: "5001", name: "가" }, { id: "5002", name: "나" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=0, margin=25, margin_confirmed=0, last_at='2026-11-30T00:00:00Z' WHERE customer_id IN ('5001','5002')");
+  await postForm("/super/ads/quick-start", { id: "5001", email_5001: "a@a.kr", margin_5001: "25", on_5001: "1", confirmed: "1",
+    email_5002: "", margin_5002: "25" });
+  const res = await postForm("/super/ads/quick-start", { id: "5002", email_5002: "", margin_5002: "25", confirmed: "1" });
+  assert.equal(res.status, 303);
+  assert.equal((await A.getClient(env.DB, "5001")).margin_confirmed, 1);
+  assert.equal((await A.getClient(env.DB, "5002")).margin_confirmed, 0);        // 켜지도 고치지도 않은 줄
+
+  const before = await T.trackOrigin(env.DB, "x");
+  await T.rememberDirect(env.DB, new URL("https://1a2b3c4d-website.example.workers.dev/"), new Request("https://1a2b3c4d-website.example.workers.dev/"));
+  assert.equal(await T.trackOrigin(env.DB, "x"), before);
+
+  const c = await A.getClient(env.DB, "1212");
+  await D.run(env.DB, "UPDATE ads_clients SET margin_confirmed=1 WHERE customer_id='1212'");
+  const g = await f(`/ads/r/${c.token}/setup`);
+  const seed = (g.headers.getSetCookie?.() || []).map((x) => x.split(";")[0]).join("; ");
+  const csrf = (/name="_csrf" value="([^"]+)"/.exec(await g.text()) || [])[1];
+  const r = await f(`/ads/r/${c.token}/track`, { method: "POST", headers: { cookie: seed, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrf, lead_value: "5000", done: "/thanks", lead_alert: "1" }) });
+  assert.match(decodeURIComponent(r.headers.get("location") || ""), /자동 운영은 쉽니다/);
+  assert.equal((await A.getClient(env.DB, "1212")).margin_confirmed, 0);
+});

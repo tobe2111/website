@@ -376,6 +376,8 @@ export const DIRECT_KEY = "ads_direct_origin";
 let directMem = "";
 export async function rememberDirect(db, url, request) {
   if (!/\.workers\.dev$/i.test(url.hostname) || request.headers.get("cf-worker")) return;
+  // 배포 미리보기 주소(<버전>-이름.계정.workers.dev)는 곧 사라짐 — 기억하지 않음
+  if (/^[0-9a-f]{8}-/i.test(url.hostname)) return;
   if (directMem === url.origin) return;
   directMem = url.origin;
   if ((await D.getSetting(db, DIRECT_KEY).catch(() => "")) !== url.origin) await D.setSetting(db, DIRECT_KEY, url.origin).catch(() => {});
