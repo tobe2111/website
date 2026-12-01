@@ -445,3 +445,15 @@ test("운영 콘솔 '오늘 손볼 곳' — 고객마다 가장 급한 한 가�
   assert.match(page, /오늘 손볼 곳/);
   assert.match(page, /&#39;비싼키워드&#39; 광고 끄기 검토/);
 });
+
+test("운영 콘솔: 실행 계획표 합계를 '할 일 효과'로 보이고, 자동 운영이 꺼진 고객은 '켜지 않아 놓치는 돈'에 모인다", async () => {
+  const rep = { generatedAt: new Date().toISOString(), totals: { cost: 1000 },
+    plan: [{ id: "neg", title: "제외", saveDay: 1000, firstSeen: "2026-11-01" }, { id: "up:k", title: "올림", gainDay: 500, clicksDay: 3 }] };
+  await A.saveReport(env.DB, "555", rep, JSON.stringify(rep));
+  const c = await A.getClient(env.DB, "555");
+  assert.deepEqual([c.last_plan, c.last_plan_n], [45000, 2]);          // (1,000 + 500) × 30
+  const page = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(page, /켜지 않아 놓치는 돈 — 한 달 약 45,000원/);
+  assert.match(page, /data-plan="45000"/);
+  assert.match(page, /할 일 2개/);
+});

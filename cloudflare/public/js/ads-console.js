@@ -54,6 +54,7 @@
     rows.sort(function (a, b) {
       if (by === "cost") return num(b, "cost") - num(a, "cost");
       if (by === "profit") return num(a, "profit") - num(b, "profit");
+      if (by === "plan") return num(b, "plan") - num(a, "plan");
       if (by === "name") return (a.getAttribute("data-name") || "").localeCompare(b.getAttribute("data-name") || "", "ko");
       return num(b, "risk") - num(a, "risk") || num(b, "cost") - num(a, "cost");
     });
