@@ -16,6 +16,7 @@ import { cap, EMAIL_RE } from "./util.js";
 import * as D from "./db.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
+import { newTrackKey, cleanDone, leadSummary, forgetOrgKeys } from "./adsTrack.js";
 import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, createKeyword, createAdLike, levelOf, sealCreds, openCreds } from "./naverAds.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
@@ -165,6 +166,8 @@ export function clientOut(r) {
     autopilotPlus: !!r.autopilot_plus, goal: r.goal === "growth" ? "growth" : "profit", hasNaverKey: !!r.naver_creds,
     sentOn: r.sent_on || "",
     targetRoas: Number(r.target_roas) || 0,
+    // 문의 추적(우리 코드) — 열쇠 자체는 내보내지 않음. 자동 실행은 track 이 켜진 고객만 문의 수를 받아 감
+    track: !!r.track_key, trackSeen: r.track_seen || "", leadValue: Number(r.lead_value) || 0,
     setupBrief: (() => { try { return r.setup_brief ? JSON.parse(r.setup_brief) : null; } catch { return null; } })(),
   };
   if (r.last_at) o.last = { at: r.last_at, cost: r.last_cost, profit: r.last_profit, sales: r.last_sales, alerts: r.last_alerts || 0 };
@@ -215,7 +218,7 @@ export async function saveReport(db, id, report, text) {
   // 운영사에게만 보이는 점검 메모(diagnostics) — 고객 대시보드에는 내보내지 않는다
   const diag = (Array.isArray(report && report.diagnostics) ? report.diagnostics : []).slice(0, 20).map((x) => cap(String(x), 300));
   await D.run(db, "UPDATE ads_clients SET last_at=?, last_cost=?, last_profit=?, last_sales=?, last_alerts=?, last_mode=?, last_diag=? WHERE customer_id=?",
-    at, numOr0(t.cost), numOr0(t.profit), numOr0(t.sales), alerts, report && report.mode === "efficiency" ? "efficiency" : "profit",
+    at, numOr0(t.cost), numOr0(t.profit), numOr0(t.sales), alerts, report && ["efficiency", "leads"].includes(report.mode) ? report.mode : "profit",
     diag.length ? JSON.stringify(diag) : "", String(id));
   await D.run(db, "UPDATE ads_clients SET last_tracking=?, last_backtest=? WHERE customer_id=?", trackingOf(report), backtestOf(report), String(id));
   await updateExperiment(db, String(id), report).catch((e) => console.error("ads experiment:", e && e.message)); // 숫자 · 이름은 로그에 남기지 않는다
@@ -325,6 +328,17 @@ export async function handleApi({ env, db, url, request }) {
     const since = url.searchParams.get("since") || "";
     if (since && !/^\d{4}-\d{2}-\d{2}$/.test(since)) return jres({ error: "since 는 YYYY-MM-DD 형식이어야 합니다." }, 400);
     return jres({ actions: await actionsFeed(db, since) });
+  }
+  // 문의 추적 요약 — 키워드별 광고 방문 · 문의 수 (adsTrack.js)
+  const lm = /^\/ads\/api\/leads\/(\d{1,20})$/.exec(path);
+  if (lm) {
+    if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const since = url.searchParams.get("since") || "", until = url.searchParams.get("until") || "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(since) || !/^\d{4}-\d{2}-\d{2}$/.test(until)) return jres({ error: "since · until 은 YYYY-MM-DD" }, 400);
+    const c = await getClient(db, lm[1]);
+    if (!c) return jres({ error: "등록되지 않은 고객입니다." }, 404);
+    if (!c.track_key) return jres({ installed: false });
+    return jres({ installed: !!c.track_seen, ...(await leadSummary(db, c.customer_id, since, until)) });
   }
   const tm = /^\/ads\/api\/clients\/(\d{1,20})\/tuning$/.exec(path);
   if (tm) {
@@ -766,9 +780,9 @@ export function risksOf(c, win, now = Date.now(), today = kstToday(now), undo = 
   const since = (iso) => (iso ? (now - Date.parse(iso)) / DAY : Infinity);
   if (undo > 0) out.push({ key: "undo", label: `되돌리기 권함 ${undo}`, w: 4, why: ["네이버에 적용한 조치 뒤 하루 이익이 크게(절반 넘게) 줄었음"] });
   if (c.enabled && c.last_at && since(c.last_at) > 2) out.push({ key: "stale", label: "리포트 오래됨", w: 5 });
-  if (c.last_at && c.last_mode !== "efficiency" && Number(c.last_profit) < 0) out.push({ key: "loss", label: "손해 중", w: 4 });
+  if (c.last_at && c.last_mode === "profit" && Number(c.last_profit) < 0) out.push({ key: "loss", label: "손해 중", w: 4 });
   if (Number(c.last_alerts) > 0) out.push({ key: "alerts", label: `이상 신호 ${Number(c.last_alerts)}`, w: 4 });
-  if (c.last_mode === "efficiency") out.push({ key: "notrack", label: "전환 추적 없음", w: 2 });
+  if (c.last_mode === "efficiency" && !(c.track_seen && now - Date.parse(c.track_seen) < 3 * DAY)) out.push({ key: "notrack", label: "전환 추적 없음", w: 2 });
   // 이탈 위험
   const churn = [];
   if (c.enabled && since(c.added_at) > 30 && since(c.last_view_at) > 30) churn.push("30일 넘게 대시보드를 안 봄");
@@ -788,7 +802,8 @@ export function readinessOf(c, agencyKey = false) {
     ["email", "받을 메일", !!String(c.email || "").trim(), "리포트를 받을 메일"],
     ["on", "발송 켜짐", !!c.enabled, "'리포트 · 메일 발송' 체크"],
     ["report", "첫 리포트", !!c.last_at, "다음 아침 자동 실행 뒤 생김 (키 · 발송이 먼저)"],
-    ["track", "전환 추적", !!c.last_at && c.last_mode !== "efficiency" && (!track || track.status === "ok"), "네이버 전환 추적(프리미엄 로그분석) — 없으면 이익을 못 잼"],
+    ["track", "전환 추적", (!!c.last_at && c.last_mode !== "efficiency" && (!track || track.status === "ok")) || (!!c.track_seen && Date.now() - Date.parse(c.track_seen) < 3 * DAY),
+      "네이버 전환 추적(프리미엄 로그분석) 또는 우리 문의 추적 코드 — 없으면 무엇이 문의 · 매출로 이어지는지 못 잼"],
     ["auto", "자동 운영", !!c.autopilot, "고객 동의 후 켬 (2주쯤 추천만 보고 켜기를 권함)"],
   ];
   return { done: steps.filter((s) => s[2]).length, total: steps.length, steps: steps.map(([key, label, ok, how]) => ({ key, label, ok, how })) };
@@ -1082,6 +1097,8 @@ const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budg
 export const STOP_MAX_SHARE = 0.5;
 export function stopPlan(report, client = null) {
   if (!report || report.mode === "efficiency") return { plan: [], reason: "전환 추적이 없어 광고를 끄지 않음" };
+  // 문의 수로만 판단하는 계정(문의 1건 가치를 모름)은 키워드끼리의 비교라 자동으로 끄지는 않음 — 입찰가 조정까지만
+  if (report.mode === "leads") return { plan: [], reason: "문의 1건 가치를 몰라 광고를 자동으로 끄지 않음 (입찰가만 조정)" };
   // 키워드 + 쇼핑검색 상품 광고(nad-) — 쇼핑 광고주는 광고비 대부분이 상품이라, 손해 상품을 그대로 두면 키워드와 같은 손해가 난다
   const items = [...(Array.isArray(report.items) ? report.items : []), ...(Array.isArray(report.shoppingProducts) ? report.shoppingProducts : [])].filter(Boolean);
   const total = items.reduce((s, i) => s + (Number(i.cost) || 0), 0);
@@ -1686,6 +1703,38 @@ export async function superAdsBrief(ctx) {
   await D.run(db, "UPDATE ads_clients SET setup_brief=? WHERE customer_id=?", JSON.stringify(brief), c.customer_id);
   await audit(ctx, "광고세팅안요청", `고객번호 ${c.customer_id}`);
   return back(to, "세팅안을 요청했습니다. 다음 자동 실행(또는 '지금 실행' 시험)에서 만들어 대시보드에 보여 줍니다. 네이버에는 아직 아무것도 만들지 않습니다.");
+}
+
+// 문의 추적 — 코드 만들기 · 문의 1건 가치 · 완료 페이지 · 우리 랜딩페이지 연결 · 끄기
+export async function superAdsTrack(ctx) {
+  const { db, form, params } = ctx;
+  const c = await getClient(db, params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  const to = `${HERE}#c-${c.customer_id}`;
+  const op = String(form.get("op") || "save");
+  if (op === "off") {
+    await D.run(db, "UPDATE ads_clients SET track_key='', track_seen='', track_org='' WHERE customer_id=?", c.customer_id);
+    forgetOrgKeys();
+    await audit(ctx, "문의추적끔", `고객번호 ${c.customer_id}`);
+    return back(to, "문의 추적을 껐습니다. 고객 홈페이지에 붙은 코드는 이제 아무것도 보내지 않습니다 (지금까지 센 기록은 남아 있습니다).");
+  }
+  const key = c.track_key || newTrackKey();
+  const leadValue = Math.max(0, Math.min(100_000_000, Math.round(Number(String(form.get("lead_value") ?? c.lead_value).replace(/[^\d.]/g, "")) || 0)));
+  const done = form.has("done") ? cleanDone(form.get("done")).join("\n") : c.track_done;
+  let org = c.track_org;
+  if (form.has("org")) {
+    const slug = String(form.get("org") || "").trim().replace(/^https?:\/\/[^/]+\/t\//, "").replace(/\/.*$/, "");
+    if (!slug) org = "";
+    else {
+      const a = await D.getAssociationBySlug(db, slug);
+      if (!a) return back(to, `'${cap(slug, 40)}' 주소의 조직(홈페이지)을 찾지 못했습니다. 조직 주소 이름(예: shop)을 적어 주세요.`, true);
+      org = String(a.id);
+    }
+  }
+  await D.run(db, "UPDATE ads_clients SET track_key=?, lead_value=?, track_done=?, track_org=? WHERE customer_id=?", key, leadValue, done, org, c.customer_id);
+  forgetOrgKeys();
+  if (!c.track_key) await audit(ctx, "문의추적시작", `고객번호 ${c.customer_id}`);
+  return back(to, c.track_key ? "문의 추적 설정을 저장했습니다." : "추적 코드를 만들었습니다. 아래 코드 한 줄을 고객 홈페이지에 붙이면 됩니다.");
 }
 
 export async function superAdsMargins(ctx) {

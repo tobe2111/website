@@ -15,6 +15,7 @@ import * as service from "./homepageSite.js";
 import { resolveSessionSecret } from "./secrets.js";
 import * as ads from "./ads.js";
 import * as adsPages from "./adsPages.js";
+import * as adsTrack from "./adsTrack.js";
 
 // 나가는 스타일시트에서 주석만 뗀다(아이솔레이트마다 한 번).
 //
@@ -152,6 +153,7 @@ export const GLOBAL = [
   ["POST", "/super/ads/client/:id/tuning/reset", ads.superAdsTuningReset, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/margins", ads.superAdsMargins, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/brief", ads.superAdsBrief, "SUPERADMIN"],
+  ["POST", "/super/ads/client/:id/track", ads.superAdsTrack, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/experiment/reset", ads.superAdsExperimentReset, "SUPERADMIN"],
   ["GET", "/super/ads", adsPages.superAds, "SUPERADMIN"],
   ["GET", "/super/ads/export", ads.superAdsExport, "SUPERADMIN"],
@@ -627,6 +629,13 @@ async function handle(request, env) {
     else if (pathname !== "/setup") return finalize(redirect("/setup"), [], env, timing);
   }
 
+  // 문의 추적 — 고객 홈페이지(바깥 사이트)가 부르는 스크립트 · 신호. 개별 도메인에서도 같은 주소로 (adsTrack.js)
+  // 쿠키 · 세션보다 먼저: 남의 사이트에서 불리는 길이라 우리 쿠키를 심지 않는다.
+  if (pathname.startsWith("/ct/")) {
+    const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "?";
+    return finalize(await adsTrack.handleTrack({ db, url, request, ip }), [], env, timing);
+  }
+
   const cookies = parseCookies(request.headers.get("cookie") || "");
   const setCookies = [];
   const addCookie = (c) => setCookies.push(c);
@@ -705,7 +714,7 @@ async function handle(request, env) {
       const ok = authorize(user, route.auth, assoc, request.method === "GET" ? pathname : "");
       if (ok !== true) return finalize(typeof ok === "string" ? redirect(ok) : forbidden(), setCookies, env, timing);
       await attachNavCounts(db, user, assoc, request.method);
-      const res = await route.handler({ ...baseCtx, assoc, base: t.base, params: route.params });
+      const res = await withTracker(db, await route.handler({ ...baseCtx, assoc, base: t.base, params: route.params }), assoc, t.subpath, request.method);
       return finalize(res, setCookies, env, timing, tCanon, assoc);
     }
     // 테넌트 경로에 없으면 전역 라우트 폴백 (개별 도메인·서브도메인에서 /login, /verify, /sitemap.xml 등)
@@ -742,6 +751,22 @@ async function handle(request, env) {
   }
 
   return finalize(notFoundResponse({}), setCookies, env, timing);
+}
+
+// 우리가 만든 랜딩페이지(조직 홈페이지)에 광고 고객의 문의 추적 코드를 자동으로 붙인다 (운영 콘솔에서 연결한 조직만).
+// 같은 출처(/ct/…)라 보안 정책(script-src 'self')을 넓히지 않는다. 관리 화면에는 붙이지 않는다.
+async function withTracker(db, res, assoc, subpath, method) {
+  if (method !== "GET" || res.status !== 200 || !assoc) return res;
+  if (!(res.headers.get("content-type") || "").includes("text/html")) return res;
+  if (/^\/(admin|super|account|login|logout|dashboard|setup|sign|verify|invite|my)(\/|$)/.test(subpath || "/")) return res;
+  const key = await adsTrack.trackKeyForOrg(db, assoc.id);
+  if (!key) return res;
+  let t = await res.text();
+  const tag = `<script src="/ct/${key}.js" async></script>`;
+  t = t.includes("</head>") ? t.replace("</head>", tag + "</head>") : t + tag;
+  const h = new Headers(res.headers);
+  h.delete("content-length");
+  return new Response(t, { status: res.status, headers: h });
 }
 
 async function serveMedia(env, key) {

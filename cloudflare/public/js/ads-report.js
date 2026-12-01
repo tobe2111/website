@@ -116,7 +116,10 @@
   function donutData(bv) { return VERDICTS.map(function (v) { return { label: v, value: n((bv || {})[v] && bv[v].cost), color: VCOL[v] }; }); }
 
   // ===================== 네이버 =====================
-  var EFF = !!(R && R.mode === "efficiency");
+  // 문의 기준(leads) — 홈페이지 문의 추적으로 판단했지만 문의 1건 가치를 몰라 이익 금액은 없는 계정. 이익 칸은 효율 모드처럼 숨김
+  var LEADS = !!(R && R.mode === "leads");
+  var EFF = !!(R && R.mode === "efficiency") || LEADS;
+  var LI = R && R.leads && typeof R.leads === "object" ? R.leads : null;
   function naverPane() {
     var t = R.totals || {}, y = R.yesterday || {}, p = R.period || {}, st = R.settings || {};
     var days = n(p.days) || 14;
@@ -125,19 +128,24 @@
       (Number(st.refund) > 0 ? " · 반품·취소 " + esc(st.refund) + "% 반영" : "") +
       (R.convBasis && R.convBasis.name ? ' · <span class="ads-tag">' + esc(R.convBasis.name) + " 기준</span>" : "") + "</p></div>" +
       '<p class="ads-muted ads-small">업데이트 ' + esc(String(R.generatedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>");
-    var effNote = EFF ? '<div class="ads-alert is-info"><b>이 계정은 전환 추적이 설정돼 있지 않습니다</b><p>그래서 광고로 실제 남은 돈(이익)은 계산할 수 없고, 클릭 효율로만 판단했습니다. ' +
+    var effNote = LEADS ? '<div class="ads-alert is-info"><b>홈페이지 문의 추적으로 판단했습니다</b><p>광고로 들어온 손님이 전화 · 카톡 · 상담 신청을 몇 번 했는지 키워드별로 세어, ' +
+      "계정 평균보다 문의를 싸게 받는 키워드는 키우고 비싸게 받는 키워드는 줄이도록 판단했습니다. 문의 1건이 평균 얼마의 매출로 이어지는지 알려 주시면 실제 이익까지 계산해 드립니다.</p></div>"
+      : EFF ? '<div class="ads-alert is-info"><b>이 계정은 전환 추적이 설정돼 있지 않습니다</b><p>그래서 광고로 실제 남은 돈(이익)은 계산할 수 없고, 클릭 효율로만 판단했습니다. ' +
       "네이버 광고시스템에서 <b>전환 추적(프리미엄 로그 분석)</b>을 설정하면 다음 리포트부터 키워드별 실제 이익까지 계산해 드립니다.</p></div>" : "";
     var kpis = '<div class="ads-kpis">' +
       kpi("어제 광고비", won(y.cost), "클릭 " + cnt(y.clk) + "회 · 전환매출 " + won(y.sales)) +
       kpi(days + "일 광고비", won(t.cost), "클릭 " + cnt(t.clk) + "회 · 클릭당 " + won(n(t.clk) ? n(t.cost) / n(t.clk) : 0)) +
-      (EFF
+      (LEADS && LI
+        ? kpi("광고로 온 문의", cnt(LI.matched) + "건", "문의 1건에 " + won(LI.cpl) + " · 전화 · 카톡 · 신청", "is-up") +
+          kpi("아낄 수 있는 돈", "약 " + won(R.saving), "문의를 비싸게 받는 키워드를 줄였을 때 (같은 기간 기준)", "is-up")
+        : EFF
         ? kpi("전환 추적", "설정 안 됨", "이익 계산 불가 · 클릭 효율로만 판단", "is-warn") +
           kpi("아낄 수 있는 돈", "약 " + won(R.saving), "효율 낮은 키워드를 줄였을 때 (같은 기간 기준)", "is-up")
         : kpi("네이버 표시 ROAS", pct((R.naverShown || t).roas), "전환매출 " + won((R.naverShown || t).sales) + " · 손익분기 " + pct(R.breakEvenRoas), "is-warn") +
           kpi("광고로 실제 남은 돈", won(t.profit), "손해 중인 광고비 " + won(R.lossCost), n(t.profit) >= 0 ? "is-up" : "is-down")) + "</div>";
     // 전환 추적 점검 — 문제가 있을 때만 크게 알린다(운영사용 상세 표는 운영사 콘솔에)
     var tr = R.tracking && typeof R.tracking === "object" ? R.tracking : null, track = "";
-    if (tr && tr.status && tr.status !== "ok") {
+    if (tr && tr.status && tr.status !== "ok" && !LI) {   // 우리 문의 추적이 돌고 있으면 네이버 추적 경고는 뺌
       var TT = { missing: "전환 추적이 설치돼 있지 않습니다", broken: "전환 추적이 제대로 동작하지 않습니다", unknown: "전환 추적 상태를 확인하지 못했습니다" };
       var bad = arr(tr.pages).filter(function (p) { return p && !p.ok; }).length;
       track = '<div class="ads-alert ' + (tr.status === "unknown" ? "is-info" : "is-warn") + '"><b>' + esc(TT[tr.status] || TT.unknown) + "</b>" +
@@ -170,6 +178,22 @@
         (bl.since ? " (" + esc(bl.since) + " ~ " + esc(bl.until) + ")" : "") + '</th><th>최근</th><th class="ads-l">변화</th></tr></thead><tbody>' +
         prow("cost", "광고비", won) + prow("clk", "클릭", c1) + cpcRow + (EFF ? "" : prow("sales", "전환매출", won) + prow("profit", "실제 이익", won)) + "</tbody></table></div>" + clickGain +
         (n(data.appliedSaved) > 0 ? '<p class="ads-saving">네이버에 바로 적용한 조치로 지금까지 아낀 광고비 약 ' + won(data.appliedSaved) + "</p>" : ""));
+    }
+    // 문의 추적(우리 홈페이지 코드) — 몇 건 · 어떤 방법으로 · 어떤 검색어로 왔나
+    var leadsPanel = "";
+    if (LI) {
+      var lt = LI.total || {};
+      var bt = Object.keys(LI.byType || {}).map(function (k) { return '<span class="ads-tag">' + esc(k) + " " + cnt(LI.byType[k]) + "건</span>"; }).join(" ");
+      var lq = arr(LI.queries).filter(function (q) { return q && q.q; }).slice(0, 10);
+      leadsPanel = panel('<h2 class="ads-h3">홈페이지 문의 추적 <span class="ads-tag">우리 코드</span></h2>' +
+        '<div class="ads-kpis">' + kpi("광고로 온 방문", cnt(lt.adVisits) + "회", "네이버 광고를 누르고 들어온 손님") +
+        kpi("광고로 온 문의", cnt(lt.adLeads) + "건", n(LI.cpl) ? "문의 1건에 " + won(LI.cpl) : "광고 문의 기준") +
+        kpi("전체 문의", cnt(lt.leads) + "건", "광고 외(직접 방문 등) " + cnt(n(lt.leads) - n(lt.adLeads)) + "건") + "</div>" +
+        (bt ? '<p class="ads-small">' + bt + "</p>" : "") +
+        (LI.note ? '<p class="ads-muted ads-small">' + esc(LI.note) + "</p>" : "") +
+        (lq.length ? '<details class="ads-howto"><summary>손님이 실제로 검색한 말 (광고로 들어온 것)</summary><div class="table-scroll"><table class="ads-table"><thead><tr><th>검색어</th><th>방문</th><th>문의</th></tr></thead><tbody>' +
+          lq.map(function (q) { return "<tr><td>" + esc(q.q) + "</td><td>" + cnt(q.visits) + "</td><td>" + cnt(q.leads) + "</td></tr>"; }).join("") + "</tbody></table></div></details>" : "") +
+        '<p class="ads-muted ads-small">전화는 버튼을 누른 것까지 셉니다(실제 통화 여부는 모름). 이름 · 번호 같은 개인정보는 받지 않습니다.</p>');
     }
     var ins = arr(R.insights).filter(function (x) { return x && x.title; });
     var INS = { weekday: "요일", hour: "시간대", device: "기기", negative: "제외 키워드", adcopy: "광고 문구", shopping: "쇼핑 상품", channel: "다른 매체", store: "스마트스토어", structure: "계정 구조", competition: "경쟁", quality: "품질지수", expand: "새 키워드", budget: "예산" };
@@ -259,7 +283,9 @@
           (EFF ? "" : "<td>" + pct(c.realRoas) + '</td><td class="' + tone(c.profit) + '"><b>' + won(c.profit) + "</b></td>") + '<td class="ads-l">' + badge(c.verdict) + "</td></tr>";
       }).join("") + "</tbody></table></div>") : "";
     var items = arr(R.items), total = n(R.itemCount);
-    var cols = [["이름", nameCell], ["광고비", function (i) { return won(i.cost); }], ["클릭", function (i) { return cnt(i.clk); }]].concat(EFF
+    var leadCols = LI ? [["문의", function (i) { return i.leads != null ? "<b>" + cnt(i.leads) + "</b>" : '<span class="ads-muted">0</span>'; }],
+      ["문의당", function (i) { return i.cpl ? won(i.cpl) : '<span class="ads-muted">-</span>'; }]] : [];
+    var cols = [["이름", nameCell], ["광고비", function (i) { return won(i.cost); }], ["클릭", function (i) { return cnt(i.clk); }]].concat(leadCols).concat(EFF
       ? [["클릭당", function (i) { return won(n(i.clk) ? n(i.cost) / n(i.clk) : 0); }]]
       : [["전환매출", function (i) { return '<span class="ads-muted">' + won(i.sales) + "</span>"; }], ["실제 ROAS", function (i) { return i.rawRoas != null ? '<b title="실측 ' + pct(i.rawRoas) + " → 보정 " + pct(i.realRoas) + '">' + pct(i.realRoas) + '</b><span class="ads-sub2">실측 ' + pct(i.rawRoas) + " → 보정</span>" : "<b>" + pct(i.realRoas) + "</b>"; }],
         ["실제 이익", function (i) { return '<b class="' + tone(i.profit) + '">' + won(i.profit) + "</b>"; }]]).concat([["판단 · 할 일", verdictCell]]);
@@ -320,13 +346,13 @@
       }).join("") + "</div>") : "";
     after.push(function () {
       if (!window.AdsChart) return;
-      var rowsD = arr(R.daily).map(function (d) { return { label: String(d.date || "").slice(5), cost: n(d.cost), sales: n(d.sales), profit: n(d.profit), clk: n(d.clk), conv: n(d.conv), partial: !!d.partial }; });
+      var rowsD = arr(R.daily).map(function (d) { return { label: String(d.date || "").slice(5), cost: n(d.cost), sales: n(d.sales), profit: n(d.profit), clk: n(d.clk), conv: n(d.conv), partial: !!d.partial, leads: n(d.leads) }; });
       // 효율 모드에서는 이익 선이 늘 0 이라 그리지 않는다
       window.AdsChart.daily(document.getElementById("nv-c1"), rowsD, EFF
         ? [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }]
         : [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }, { key: "sales", label: "전환매출", type: "line", color: "#d97706" },
           { key: "profit", label: "실제 이익", type: "line", color: "#059669" }],
-        { extra: function (r) { return "클릭 " + cnt(r.clk) + "회" + (r.conv ? " · 전환 " + cnt(r.conv) + "건" : ""); } });
+        { extra: function (r) { return "클릭 " + cnt(r.clk) + "회" + (r.conv ? " · 전환 " + cnt(r.conv) + "건" : "") + (r.leads ? " · 문의 " + cnt(r.leads) + "건" : ""); } });
       window.AdsChart.donut(document.getElementById("nv-c2"), donutData(R.byVerdict));
     });
     // 이번 주 추천 한 번에 — 증액 · 감액 입찰가만 (끄기 · 등록 · 예산은 하나씩)
@@ -338,7 +364,7 @@
       '<p class="ads-muted ads-small">올릴 키워드 ' + cnt(weekPlan.filter(function (i) { return i.verdict === "증액"; }).length) + "개 · 낮출 키워드 " +
       cnt(weekPlan.filter(function (i) { return i.verdict === "감액"; }).length) + "개. 한 번에 ±30% 안에서만, 같은 항목은 7일에 한 번, 네이버의 지금 값을 확인한 뒤 바꿉니다. " +
       "광고비 큰 순서로 한 번에 15개까지 — 남으면 다시 누르면 이어서 합니다. 끄기 · 키워드 등록 · 예산은 아래에서 하나씩 확인해 주세요.</p>") : "";
-    return head + effNote + track + weekly + memo + setup + draft + insights + kpis + proof + store + comment + expLine + btLine + charts + breakdown + budget + campTable + actions + shopping + lowQ + extIdeas + neg + posKw + adTests + adCopy + sug +
+    return head + effNote + track + weekly + memo + setup + draft + insights + kpis + leadsPanel + proof + store + comment + expLine + btLine + charts + breakdown + budget + campTable + actions + shopping + lowQ + extIdeas + neg + posKw + adTests + adCopy + sug +
       '<p class="ads-muted ads-small ads-center">광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.' + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
   }
 
@@ -409,9 +435,9 @@
     var chCost = CHN.reduce(function (a, c) { return a + n(CH[c[0]].totals.cost); }, 0);
     var cost = n(nt.cost) + n(ct.cost) + chCost;
     var profitKpi = EFF
-      ? kpi("실제 남은 돈", "쿠팡만 " + won(ct.profit), "네이버는 전환 추적이 없어 이익을 알 수 없습니다", n(ct.profit) >= 0 ? "is-up" : "is-down")
+      ? kpi("실제 남은 돈", "쿠팡만 " + won(ct.profit), LEADS ? "네이버는 문의 수로 판단해 금액은 계산하지 않습니다" : "네이버는 전환 추적이 없어 이익을 알 수 없습니다", n(ct.profit) >= 0 ? "is-up" : "is-down")
       : kpi("광고로 실제 남은 돈", won(n(nt.profit) + n(ct.profit)), "네이버 " + won(nt.profit) + " · 쿠팡 " + won(ct.profit), n(nt.profit) + n(ct.profit) >= 0 ? "is-up" : "is-down");
-    if (!C) profitKpi = EFF ? kpi("실제 남은 돈", "알 수 없음", "네이버는 전환 추적이 없어 이익을 알 수 없습니다", "is-warn")
+    if (!C) profitKpi = EFF ? kpi("실제 남은 돈", "알 수 없음", LEADS ? "네이버는 문의 수로 판단해 금액은 계산하지 않습니다" : "네이버는 전환 추적이 없어 이익을 알 수 없습니다", "is-warn")
       : kpi("광고로 실제 남은 돈", won(nt.profit), "네이버 기준 (메타 · 구글은 이익을 계산하지 않습니다)", n(nt.profit) >= 0 ? "is-up" : "is-down");
     else if (!R) profitKpi = kpi("광고로 실제 남은 돈", won(ct.profit), "쿠팡 기준", n(ct.profit) >= 0 ? "is-up" : "is-down");
     var parts = [R ? "네이버 " + won(nt.cost) : "", C ? "쿠팡 " + won(ct.cost) : ""].concat(CHN.map(function (c) { return c[1] + " " + won(CH[c[0]].totals.cost); })).filter(Boolean);
@@ -420,7 +446,7 @@
       kpi("아낄 수 있는 광고비", "약 " + won((R ? n(R.saving) : 0) + (C ? n(C.saving) : 0)), "추천대로 조정했을 때", "is-up") + "</div>";
     var row = function (label, per, t, profit) { return "<tr><td>" + esc(label) + '</td><td class="ads-muted">' + esc(per) + "</td><td>" + won(t.cost) + "</td><td>" + profit + "</td></tr>"; };
     var table = panel('<h2 class="ads-h3">매체별</h2><div class="table-scroll"><table class="ads-table"><thead><tr><th>매체</th><th>기간</th><th>광고비</th><th class="ads-l">실제 이익</th></tr></thead><tbody>' +
-      (R ? row("네이버 검색광고", (np.since || "") + " ~ " + (np.until || ""), nt, EFF ? '<span class="ads-muted">전환 추적 없음</span>' : '<b class="' + tone(nt.profit) + '">' + won(nt.profit) + "</b>") : "") +
+      (R ? row("네이버 검색광고", (np.since || "") + " ~ " + (np.until || ""), nt, LEADS ? '<span class="ads-muted">문의 ' + cnt(LI ? LI.matched : 0) + "건</span>" : EFF ? '<span class="ads-muted">전환 추적 없음</span>' : '<b class="' + tone(nt.profit) + '">' + won(nt.profit) + "</b>") : "") +
       (C ? row("쿠팡 광고", cp.since ? cp.since + " ~ " + cp.until : "올린 보고서 기간", ct, '<b class="' + tone(ct.profit) + '">' + won(ct.profit) + "</b>") : "") +
       CHN.map(function (c) { var tt = CH[c[0]].totals; return row(c[1] + " 광고", (np.since || "") + " ~ " + (np.until || ""), tt, '<span class="ads-muted">ROAS ' + pct(tt.roas != null ? tt.roas : (n(tt.cost) ? n(tt.sales) / n(tt.cost) : 0)) + " (이익 계산 안 함)</span>"); }).join("") +
       '</tbody></table></div><p class="ads-muted ads-small">두 매체의 기간이 다를 수 있습니다. 네이버는 매일 아침 최근 ' + esc(n(np.days) || 14) + "일, 쿠팡은 올린 보고서의 기간입니다.</p>");
