@@ -409,6 +409,9 @@
 .ads-todo li{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--ads-line)}
 .ads-todo b{font-weight:600}
 .ads-todo .ads-sub2{display:block;font-size:13px;color:var(--ads-muted);margin-top:2px;line-height:1.6}
+.ads-plan-meta{display:block;font-size:12.5px;margin-top:6px;color:var(--ads-muted)}
+.ads-plan-eff{color:#047857;font-weight:600}
+.ads-plan-wait{color:#b42318;font-weight:600}
 .ads-todo-k{flex:0 0 auto;min-width:52px;text-align:center;font-size:12px;font-weight:600;padding:3px 8px;border-radius:2px;background:var(--ads-tint);color:var(--ads-accent-ink)}
 .ads-fold{background:#fff;border:1px solid var(--ads-line);border-radius:var(--ads-r)}
 .ads-fold>summary{cursor:pointer;list-style:none;padding:18px 22px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}

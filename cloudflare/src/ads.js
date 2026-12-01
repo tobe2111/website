@@ -208,7 +208,32 @@ export async function syncClients(db, list) {
 }
 
 const numOr0 = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+// 실행 계획표(plan)의 같은 제안은 처음 나온 날을 이어 붙인다 — '며칠째 안 한 제안'을 화면 · 메일에 보이려고.
+// 엔진은 날마다 firstSeen=오늘 로 보내므로, 어제 저장본에 같은 id 가 있으면 그 날짜로 바꾼다.
+export function carryPlan(prevJson, report) {
+  const plan = report && Array.isArray(report.plan) ? report.plan : null;
+  if (!plan || !plan.length) return null;
+  let prev = [];
+  try { const p = JSON.parse(prevJson || "{}"); prev = Array.isArray(p.plan) ? p.plan : []; } catch { prev = []; }
+  const seen = new Map(prev.filter((x) => x && x.id && x.firstSeen).map((x) => [String(x.id), String(x.firstSeen)]));
+  const today = String(report.generatedAt || new Date().toISOString()).slice(0, 10);
+  const out = {};
+  for (const x of plan) {
+    if (!x || !x.id) continue;
+    const first = seen.get(String(x.id));
+    if (first && /^\d{4}-\d{2}-\d{2}$/.test(first) && first < String(x.firstSeen || today)) x.firstSeen = first;
+    const days = Math.round((Date.parse(today) - Date.parse(x.firstSeen || today)) / 86400000);
+    x.pendingDays = Number.isFinite(days) && days > 0 ? days : 0;
+    out[x.id] = { firstSeen: x.firstSeen || today, pendingDays: x.pendingDays };
+  }
+  return out;
+}
+
 export async function saveReport(db, id, report, text) {
+  const prevRow = report && Array.isArray(report.plan) && report.plan.length
+    ? await D.first(db, "SELECT json FROM ads_reports WHERE customer_id=?", String(id)).catch(() => null) : null;
+  const carried = carryPlan(prevRow && prevRow.json, report);
+  if (carried) text = JSON.stringify(report);
   const t = (report && report.totals) || {};
   const at = cap(String((report && report.generatedAt) || new Date().toISOString()), 40);
   await D.run(db, `INSERT INTO ads_reports (customer_id, json, updated_at) VALUES (?,?,datetime('now'))
@@ -230,6 +255,7 @@ export async function saveReport(db, id, report, text) {
     await D.run(db, `INSERT INTO ads_history (customer_id, date, cost, profit) VALUES ${chunk.map(() => "(?,?,?,?)").join(",")}
       ON CONFLICT(customer_id, date) DO UPDATE SET cost=excluded.cost, profit=excluded.profit`, ...args);
   }
+  return carried;
 }
 
 export async function updateClientSettings(db, id, s) {
@@ -400,8 +426,8 @@ export async function handleApi({ env, db, url, request }) {
     const body = await readJson(request, REPORT_MAX_BYTES);
     if (body.error) return jres({ error: body.error }, body.status);
     if (!body.value || typeof body.value !== "object" || Array.isArray(body.value)) return jres({ error: "리포트 형식이 아닙니다." }, 400);
-    await saveReport(db, rm[1], body.value, body.text);
-    return jres({ ok: true });
+    const plan = await saveReport(db, rm[1], body.value, body.text);
+    return jres({ ok: true, ...(plan ? { plan } : {}) });
   }
   return jres({ error: "없는 주소입니다." }, 404);
 }

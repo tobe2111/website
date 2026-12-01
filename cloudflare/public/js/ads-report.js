@@ -315,12 +315,12 @@
         (APPLY ? ' <button type="button" class="ads-mark ads-apply" data-apply-op="negative" data-apply-id="' + esc("neg:" + (x.adgroupId || "") + "|" + x.term) + '">제외 키워드 등록</button>' : "") + "</td></tr>"; }).join("") +
       "</tbody></table></div>") : "";
     var pk = arr(R.positiveKeywords).filter(function (x) { return x && x.term; });
-    var posKw = pk.length ? panel('<h2 class="ads-h3">새 키워드로 등록해 볼 검색어</h2><p class="ads-muted ads-small">손님이 실제로 검색해 들어온 말 중 아직 키워드로 등록하지 않은 것입니다. 키워드로 등록하면 입찰가를 따로 정할 수 있습니다.</p>' +
+    var posKw = pk.length ? panel('<h2 class="ads-h3">새 키워드로 등록해 볼 검색어</h2><p class="ads-muted ads-small">손님이 실제로 검색해 들어온 말, 그리고 네이버 연관 검색어 중 이 상품과 맞는 말(<b>AI 제안</b>)입니다. 키워드로 등록하면 입찰가를 따로 정할 수 있습니다. 경쟁이 <b>낮음</b>인 말이 싸게 들어오기 좋습니다.</p>' +
       '<div class="table-scroll"><table class="ads-table"><thead><tr><th>검색어</th><th>클릭</th><th>광고비</th><th class="ads-l">클릭률</th></tr></thead><tbody>' +
       pk.map(function (x) {
         var ai = x.source === "ai", lead = n(x.leads) > 0;
         return '<tr><td class="ads-name">' + esc(x.term) + (ai ? ' <span class="ads-tag is-new">AI 제안</span>' : lead ? ' <span class="ads-tag is-new">문의 ' + cnt(x.leads) + "건</span>" : "") + '<span class="ads-sub2">' + esc(x.campaign) + (x.adgroup ? " · " + esc(x.adgroup) : "") + "</span></td><td>" + (ai ? "—" : cnt(x.clk)) + "</td><td>" + (ai || lead ? "—" : won(x.cost)) + '</td><td class="ads-l">' +
-          (ai ? "월 검색 " + cnt(x.monthly) + "회" : lead ? "광고 방문 " + cnt(x.clk) + "번에 문의 " + cnt(x.leads) + "건" : (n(x.ctr) * 100).toFixed(2) + "%") + posBtn(x) + "</td></tr>";
+          (ai ? "월 검색 " + cnt(x.monthly) + "회" + (x.comp ? " · 경쟁 " + esc(x.comp) : "") : lead ? "광고 방문 " + cnt(x.clk) + "번에 문의 " + cnt(x.leads) + "건" : (n(x.ctr) * 100).toFixed(2) + "%") + posBtn(x) + "</td></tr>";
       }).join("") +
       "</tbody></table></div>") : "";
     var at = arr(R.adTests).filter(function (x) { return x && (x.winner || x.loser); });
@@ -383,7 +383,27 @@
     if (negN && todo.length < 4) todo.push(["막기", "제외 키워드 " + negN + "개 등록", "돈만 쓰고 손님이 안 되는 검색어 — 아래 '검색어 · 광고 문구'에서 복사"]);
     var spTodo = R.setupPlan ? arr(R.setupPlan.items).filter(function (i) { return i && i.status === "todo"; })[0] : null;
     if (spTodo && todo.length < 4) todo.push(["세팅", spTodo.area + " — " + spTodo.title, spTodo.action || ""]);
-    var todoPanel = todo.length ? panel('<h2 class="ads-h3">지금 할 일</h2><ol class="ads-todo">' + todo.map(function (t) {
+    // 엔진이 세운 실행 계획표가 있으면 그것을 쓴다 — 기대 효과(원) 큰 순 · 확실도 · 며칠째 대기
+    var PLAN_KIND = { stop: "끄기", down: "낮추기", up: "올리기", neg: "막기", add: "키워드", budget: "예산", segment: "시간·기기", copy: "문구", quality: "품질", ext: "확장소재", setup: "세팅" };
+    var plan = arr(R.plan).filter(function (x) { return x && x.title; });
+    function planRow(x) {
+      var meta = [];
+      if (x.effect) meta.push('<b class="ads-plan-eff">' + esc(x.effect) + "</b>");
+      meta.push("확실도 " + esc(x.confidence || ""));
+      meta.push(x.how === "auto" ? "자동 운영 가능" : "직접 설정");
+      if (n(x.pendingDays) >= 3) meta.push('<span class="ads-plan-wait">' + cnt(x.pendingDays) + "일째 대기" + (n(x.saveDay) + n(x.gainDay) > 0 ? " · 그동안 약 " + won((n(x.saveDay) + n(x.gainDay)) * n(x.pendingDays)) : "") + "</span>");
+      return '<li><span class="ads-todo-k">' + esc(PLAN_KIND[x.kind] || "할 일") + "</span><div><b>" + esc(x.title) + "</b>" +
+        (x.why ? '<span class="ads-sub2">' + esc(x.why) + "</span>" : "") +
+        '<span class="ads-plan-meta">' + meta.join(" · ") + "</span>" +
+        (x.how !== "auto" && x.howText ? '<span class="ads-sub2">방법: ' + esc(x.howText) + "</span>" : "") + "</div></li>";
+    }
+    var planTotal = plan.reduce(function (a, x) { return a + n(x.saveDay) + n(x.gainDay); }, 0);
+    var todoPanel = plan.length ? panel('<h2 class="ads-h3">지금 할 일 <span class="ads-muted ads-small">효과 큰 순' +
+        (planTotal > 0 ? " · 모두 하면 한 달 약 " + won(planTotal * 30) + " (어림)" : "") + "</span></h2>" +
+        '<ol class="ads-todo">' + plan.slice(0, 5).map(planRow).join("") + "</ol>" +
+        (plan.length > 5 ? '<details class="ads-fold"><summary><b>나머지 ' + cnt(plan.length - 5) + "개</b></summary><ol class=\"ads-todo\">" + plan.slice(5).map(planRow).join("") + "</ol></details>" : "") +
+        '<p class="ads-muted ads-small">효과는 지난 기간 숫자로 잡은 어림입니다. 확실도는 판단에 쓴 클릭 수로 정합니다 (낮음 = 아직 시험 삼아).</p>')
+      : todo.length ? panel('<h2 class="ads-h3">지금 할 일</h2><ol class="ads-todo">' + todo.map(function (t) {
       var d = String(t[2] || ""); if (d.length > 110) d = d.slice(0, 108) + "…";
       return '<li><span class="ads-todo-k">' + esc(t[0]) + "</span><div><b>" + esc(t[1]) + "</b>" + (d ? '<span class="ads-sub2">' + esc(d) + "</span>" : "") + "</div></li>";
     }).join("") + "</ol>") : "";
