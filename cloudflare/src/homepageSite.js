@@ -60,6 +60,7 @@ function shell(key, body, origin) {
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="${assetUrl("/css/hp.css")}">
 <script defer src="${assetUrl("/js/hp.js")}"></script>
+${CHAT_TAG()}
 </head>
 <body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -115,6 +116,24 @@ ${body}
 </footer>
 </body>
 </html>`;
+}
+
+// 상담 챗봇 — 오른쪽 아래 대화창 (chat.js · public/js/chat.js). 끄고 켜는 건 운영사 콘솔 /super/chat
+export const CHAT_TAG = () => `<script defer src="${assetUrl("/js/chat.js")}" data-css="${assetUrl("/css/chat.css")}"></script>`;
+
+// 챗봇이 '알고 있는 것' — 판매 페이지 본문 + 환불 정책을 글자만 뽑는다.
+// 따로 적어 두면 화면과 챗봇 답이 어긋난다. 화면을 고치면 챗봇도 같이 바뀌게 같은 원본을 쓴다.
+const plain = (h) => String(h)
+  .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+  .replace(/<!--[\s\S]*?-->/g, " ")
+  .replace(/<\/(p|h\d|li|div|tr|summary|section|dt|dd)>|<br\s*\/?>/gi, "\n")
+  .replace(/<[^>]+>/g, " ")
+  .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/[ \t]+/g, " ").replace(/\n\s*/g, "\n").replace(/\n{2,}/g, "\n").trim();
+let _kb = "";
+export function serviceKnowledge() {
+  if (!_kb) _kb = `${plain(PAGES.landing)}\n\n## 환불 정책 (/service/refund)\n${plain(PAGES.refund)}`;
+  return _kb;
 }
 
 const page = (key) => async (ctx) => new Response(shell(key, PAGES[key], ctx.url.origin), {

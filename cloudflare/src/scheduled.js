@@ -74,6 +74,8 @@ export const TABLES = [
   "ads_clients", "ads_reports", "ads_coupang_reports", "ads_actions", "ads_monthly", "ads_history", "ads_experiments",
   // 문의 추적 — 고객 홈페이지에서 센 광고 방문 · 문의. 날리면 다시 셀 수 없다
   "ads_track",
+  // 상담 챗봇 — 방문자가 남긴 문의 · 연락처와 담당자 답. 날리면 답하지 못한 문의를 아무도 모른다
+  "chat_threads", "chat_messages",
 ];
 
 // 일부러 백업하지 않는 표 — 몇 분이면 사라지는 값이라 복원 대상이 아니다.
@@ -358,8 +360,10 @@ export async function runDaily(env) {
   const hooks = await runWebhooks(env).catch((e) => ({ error: String(e) }));
   const leads = await runLeadPurge(env).catch((e) => ({ error: String(e) }));
   const billing = await runMonthlyBilling(env).catch((e) => ({ error: String(e) }));
-  console.log("daily job", JSON.stringify({ expired, reminders, anchor, hooks, leads, press, billing }));
-  return { expired, reminders, anchor, hooks, leads, press, billing };
+  // 상담 챗봇 대화 — 마지막 활동 뒤 1년 지난 것과 빈 대화방을 지운다 (chat.js)
+  const chat = await (await import("./chat.js")).purge(env.DB).catch((e) => ({ error: String(e) }));
+  console.log("daily job", JSON.stringify({ expired, reminders, anchor, hooks, leads, press, billing, chat }));
+  return { expired, reminders, anchor, hooks, leads, press, billing, chat };
 }
 
 // 월 구독 결제 — 오늘이 결제일인 조직의 카드에서 이용료를 받는다(billing.js).

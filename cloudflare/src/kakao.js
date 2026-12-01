@@ -42,8 +42,9 @@ async function hmac(secret, msg) {
 const STATE_TTL_MS = 10 * 60 * 1000;
 
 // payload: 돌아와서 가야 할 자리 (테넌트 base + next) · 지금 로그인한 사람(있으면)
-export async function makeState(secret, { base = "", next = "", uid = 0 } = {}) {
-  const body = JSON.stringify({ b: base, n: next, u: uid | 0, t: Date.now() });
+// chat: 상담 챗봇의 '채널 친구 확인' 으로 나간 길이면 그 대화방 열쇠 (chat.js)
+export async function makeState(secret, { base = "", next = "", uid = 0, chat = "" } = {}) {
+  const body = JSON.stringify({ b: base, n: next, u: uid | 0, t: Date.now(), ...(chat ? { c: String(chat) } : {}) });
   const data = b64url(new TextEncoder().encode(body));
   return `${data}.${await hmac(secret, data)}`;
 }
@@ -56,7 +57,7 @@ export async function readState(secret, state) {
     o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(data.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
   } catch { return null; }
   if (!o || typeof o.t !== "number" || Date.now() - o.t > STATE_TTL_MS) return null;   // 오래된 것
-  return { base: String(o.b || ""), next: String(o.n || ""), uid: o.u | 0 };
+  return { base: String(o.b || ""), next: String(o.n || ""), uid: o.u | 0, ...(o.c ? { chat: String(o.c) } : {}) };
 }
 
 // ---------- 카카오와 주고받기 ----------

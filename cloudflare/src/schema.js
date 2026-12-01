@@ -1139,6 +1139,35 @@ CREATE TABLE IF NOT EXISTS ads_monthly (
   updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (customer_id, month)
 );
+-- 상담 챗봇 (chat.js) — 대화방 하나 = 방문자 브라우저 하나. 열쇠(id)는 그 브라우저만 안다. IP 는 남기지 않는다
+CREATE TABLE IF NOT EXISTS chat_threads (
+  id            TEXT PRIMARY KEY,
+  page          TEXT NOT NULL DEFAULT '',
+  status        TEXT NOT NULL DEFAULT 'bot',
+  email         TEXT NOT NULL DEFAULT '',
+  phone         TEXT NOT NULL DEFAULT '',
+  name          TEXT NOT NULL DEFAULT '',
+  kakao_ok      INTEGER NOT NULL DEFAULT 0,
+  kakao_how     TEXT NOT NULL DEFAULT '',
+  kakao_hash    TEXT NOT NULL DEFAULT '',
+  friend_clicked INTEGER NOT NULL DEFAULT 0,
+  ai_count      INTEGER NOT NULL DEFAULT 0,
+  staff_unread  INTEGER NOT NULL DEFAULT 0,
+  visitor_unread INTEGER NOT NULL DEFAULT 0,
+  inquiry_at    TEXT NOT NULL DEFAULT '',
+  created_at    TEXT NOT NULL,
+  updated_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chat_threads_status ON chat_threads(status, updated_at);
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  thread_id  TEXT NOT NULL,
+  role       TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  extra      TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id);
 `;
 
 // 표가 없으면 DDL 을 적용 (idempotent). 이미 있으면 새 컬럼만 경량 마이그레이션.
@@ -1980,6 +2009,36 @@ async function migrateColumns(db) {
     for (const [col, def] of [["op", "TEXT NOT NULL DEFAULT ''"], ["applied", "INTEGER NOT NULL DEFAULT 0"], ["apply_json", "TEXT NOT NULL DEFAULT ''"], ["undone_at", "TEXT NOT NULL DEFAULT ''"]])
       if (!haveA.has(col)) await db.prepare(`ALTER TABLE ads_actions ADD COLUMN ${col} ${def}`).run();
   }
+
+  // 상담 챗봇 (chat.js) — 표가 없던 DB 에 더한다
+  await db.prepare(`CREATE TABLE IF NOT EXISTS chat_threads (
+  id            TEXT PRIMARY KEY,
+  page          TEXT NOT NULL DEFAULT '',
+  status        TEXT NOT NULL DEFAULT 'bot',
+  email         TEXT NOT NULL DEFAULT '',
+  phone         TEXT NOT NULL DEFAULT '',
+  name          TEXT NOT NULL DEFAULT '',
+  kakao_ok      INTEGER NOT NULL DEFAULT 0,
+  kakao_how     TEXT NOT NULL DEFAULT '',
+  kakao_hash    TEXT NOT NULL DEFAULT '',
+  friend_clicked INTEGER NOT NULL DEFAULT 0,
+  ai_count      INTEGER NOT NULL DEFAULT 0,
+  staff_unread  INTEGER NOT NULL DEFAULT 0,
+  visitor_unread INTEGER NOT NULL DEFAULT 0,
+  inquiry_at    TEXT NOT NULL DEFAULT '',
+  created_at    TEXT NOT NULL,
+  updated_at    TEXT NOT NULL
+)`).run();
+  await db.prepare(`CREATE INDEX IF NOT EXISTS idx_chat_threads_status ON chat_threads(status, updated_at)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS chat_messages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  thread_id  TEXT NOT NULL,
+  role       TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  extra      TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+)`).run();
+  await db.prepare(`CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id)`).run();
 
   await romanizeSlugs(db);
 

@@ -1,0 +1,141 @@
+/* 상담 챗봇 대화창 (js/chat.js · src/chat.js)
+   app.css · hp.css 어느 쪽 화면에도 얹히므로 모든 이름을 .ytc 로 시작하고, 글꼴 외에는 바깥 스타일을 기대지 않는다.
+   app.css 6천 줄에 넣지 않은 이유: 여러 갈래가 그 파일을 동시에 고치다 괄호가 사라진 사고가 두 번 났다(CLAUDE.md). */
+.ytc { --ytc-ink: #1d1d1f; --ytc-muted: #5f5f66; --ytc-line: #d2d2d7; --ytc-soft: #f2f2f5; --ytc-blue: #1F6CFF; --ytc-blue-ink: #0b4fd6;
+  --ytc-ease: cubic-bezier(.2, .8, .2, 1);
+  font-family: inherit; color: var(--ytc-ink); font-size: 15px; line-height: 1.55; letter-spacing: -.01em; }
+.ytc *, .ytc *::before, .ytc *::after { box-sizing: border-box; }
+
+/* ── 여는 단추 ── */
+.ytc-dock { position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 2147483000; transition: bottom .3s cubic-bezier(.2, .8, .2, 1); display: grid; justify-items: end; gap: 10px; }
+.ytc-launch { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 56px; padding: 0 20px 0 16px; border: 0; border-radius: 999px;
+  background: var(--ytc-ink); color: #fff; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer;
+  box-shadow: 0 14px 32px -12px rgba(15, 18, 22, .55); transition: transform .2s var(--ytc-ease); }
+.ytc-launch:hover { transform: translateY(-2px); }
+.ytc-launch:focus-visible, .ytc button:focus-visible, .ytc a:focus-visible { outline: 3px solid var(--ytc-blue); outline-offset: 2px; }
+.ytc-launch svg { width: 24px; height: 24px; fill: currentColor; }
+.ytc-dot { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #e5262e; color: #fff;
+  font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; border: 2px solid #fff; }
+.ytc-dot[hidden] { display: none; }
+
+/* 말 걸기 풍선 */
+.ytc-nudge { position: relative; max-width: 260px; padding: 14px 40px 14px 16px; border-radius: 16px 16px 4px 16px; background: #fff; color: var(--ytc-ink);
+  box-shadow: 0 12px 36px -10px rgba(15, 18, 22, .35); border: 1px solid #e8e8ed; font-size: 14px; font-weight: 600; cursor: pointer;
+  animation: ytc-up .4s var(--ytc-ease); text-align: left; }
+.ytc-nudge small { display: block; margin-top: 2px; font-weight: 500; color: var(--ytc-muted); }
+.ytc-nudge-x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--ytc-muted); font-size: 18px; cursor: pointer; }
+
+/* ── 창 ── */
+.ytc-panel { position: fixed; right: 20px; bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 2147483001; width: 380px; max-width: calc(100vw - 32px);
+  height: min(640px, calc(100vh - 120px)); display: flex; flex-direction: column; overflow: hidden;
+  background: #fff; border-radius: 18px; box-shadow: 0 24px 64px -16px rgba(15, 18, 22, .45), 0 0 0 1px rgba(15, 18, 22, .06);
+  animation: ytc-up .28s var(--ytc-ease); }
+.ytc-panel[hidden] { display: none; }
+@keyframes ytc-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+.ytc-head { display: flex; align-items: center; gap: 12px; padding: 16px 12px 16px 20px; background: var(--ytc-ink); color: #fff; }
+.ytc-head b { display: block; font-size: 17px; letter-spacing: -.02em; }
+.ytc-head small { display: block; font-size: 13px; color: rgba(255, 255, 255, .78); }
+.ytc-head > div { flex: 1; min-width: 0; }
+.ytc-x { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
+.ytc-x:hover { background: rgba(255, 255, 255, .12); }
+
+.ytc-body { flex: 1; overflow-y: auto; padding: 18px 16px 8px; overscroll-behavior: contain; scroll-behavior: smooth; }
+.ytc-msg { display: flex; flex-direction: column; align-items: flex-start; margin: 0 0 12px; }
+.ytc-msg p { margin: 0; max-width: 88%; padding: 11px 14px; border-radius: 4px 16px 16px 16px; background: var(--ytc-soft); white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+.ytc-msg--user { align-items: flex-end; }
+.ytc-msg--user p { background: var(--ytc-ink); color: #fff; border-radius: 16px 4px 16px 16px; }
+.ytc-msg--staff p { background: #eaf1ff; }
+.ytc-msg--system p { max-width: 100%; align-self: center; background: transparent; color: var(--ytc-muted); font-size: 13px; text-align: center; padding: 4px 8px; }
+.ytc-who { font-size: 12px; font-weight: 700; color: var(--ytc-muted); margin: 0 0 4px 2px; }
+.ytc-go { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-top: 8px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--ytc-line);
+  color: var(--ytc-blue-ink); font-size: 14px; font-weight: 600; text-decoration: none; background: #fff; }
+.ytc-go:hover { border-color: var(--ytc-blue); }
+
+.ytc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.ytc-chip { min-height: 44px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--ytc-line); background: #fff; color: var(--ytc-ink);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s; }
+.ytc-chip:hover { border-color: var(--ytc-ink); }
+.ytc-chip--main { background: var(--ytc-ink); border-color: var(--ytc-ink); color: #fff; }
+.ytc-chip:disabled { opacity: .45; cursor: default; }
+
+.ytc-typing p { display: inline-flex; gap: 4px; padding: 14px 16px; }
+.ytc-typing i { width: 7px; height: 7px; border-radius: 50%; background: #8e8e93; animation: ytc-blink 1.2s infinite; }
+.ytc-typing i:nth-child(2) { animation-delay: .2s; } .ytc-typing i:nth-child(3) { animation-delay: .4s; }
+@keyframes ytc-blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+
+/* ── 카드 (채널 친구 · 문의 쓰기) ── */
+.ytc-card { margin: 4px 0 14px; padding: 18px; border: 1px solid #e8e8ed; border-radius: 16px; background: #fff; }
+.ytc-card h3 { margin: 0 0 4px; font-size: 16px; letter-spacing: -.02em; }
+.ytc-card > p { margin: 0 0 14px; color: #3a3a3f; font-size: 14px; }
+.ytc-card > p b { color: var(--ytc-ink); }
+.ytc-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; padding: 12px 16px; border: 0; border-radius: 12px;
+  background: var(--ytc-ink); color: #fff; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; text-decoration: none; }
+.ytc-btn + .ytc-btn { margin-top: 8px; }
+.ytc-btn--kakao { background: #fee500; color: #191600; }
+.ytc-btn--ghost { background: #fff; color: var(--ytc-ink); border: 1px solid var(--ytc-line); }
+.ytc-btn:disabled { opacity: .5; cursor: default; }
+.ytc-btn svg { width: 20px; height: 20px; fill: currentColor; }
+.ytc-step { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(0, 0, 0, .12); font-size: 12px; }
+.ytc-btn--ghost .ytc-step, .ytc-btn:not(.ytc-btn--kakao) .ytc-step { background: rgba(255, 255, 255, .2); }
+.ytc-btn--ghost .ytc-step { background: var(--ytc-soft); }
+
+.ytc-form label { display: block; margin: 0 0 14px; font-size: 14px; font-weight: 700; }
+.ytc-form label em { font-style: normal; color: #c4161c; }
+.ytc-form label span.opt { font-weight: 500; color: var(--ytc-muted); }
+.ytc-form input[type=email], .ytc-form input[type=tel], .ytc-form input[type=text], .ytc-form textarea {
+  display: block; width: 100%; margin-top: 6px; padding: 12px 14px; border: 1px solid var(--ytc-line); border-radius: 12px; background: #fff;
+  font: inherit; font-size: 16px; font-weight: 400; color: var(--ytc-ink); }
+.ytc-form textarea { min-height: 96px; resize: vertical; }
+.ytc-form input::placeholder, .ytc-form textarea::placeholder { color: #767676; }
+.ytc-form input:focus, .ytc-form textarea:focus { outline: none; border-color: var(--ytc-blue); box-shadow: 0 0 0 3px rgba(31, 108, 255, .18); }
+.ytc-form [aria-invalid=true] { border-color: #c4161c; }
+.ytc-form small { display: block; margin-top: 6px; font-size: 13px; font-weight: 500; color: var(--ytc-muted); }
+.ytc-agree { display: flex !important; gap: 8px; align-items: flex-start; font-weight: 500 !important; font-size: 13px !important; color: #3a3a3f; }
+.ytc-agree input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--ytc-ink); }
+.ytc-err { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #fdecec; color: #9b1116; font-size: 14px; font-weight: 600; }
+.ytc-err[hidden] { display: none; }
+.ytc-fine { margin: 12px 0 0; text-align: center; font-size: 13px; color: var(--ytc-muted); }
+
+/* ── 입력줄 ── */
+.ytc-foot { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid #e8e8ed; background: #fff; }
+.ytc-foot textarea { flex: 1; min-height: 44px; max-height: 120px; padding: 11px 14px; border: 1px solid var(--ytc-line); border-radius: 22px; resize: none;
+  font: inherit; font-size: 16px; color: var(--ytc-ink); background: #fff; }
+.ytc-foot textarea:focus { outline: none; border-color: var(--ytc-blue); }
+.ytc-send { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--ytc-ink); color: #fff; cursor: pointer; display: grid; place-items: center; }
+.ytc-send:disabled { opacity: .4; cursor: default; }
+.ytc-send svg { width: 20px; height: 20px; fill: currentColor; }
+.ytc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 520px) {
+  .ytc-panel, .ytc-panel[style] { inset: 0 !important; height: 100% !important; width: 100%; max-width: none; height: 100%; border-radius: 0; bottom: 0; right: 0; }
+  .ytc-head { padding-top: calc(14px + env(safe-area-inset-top)); }
+  .ytc-dock { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .ytc-launch { width: 56px; padding: 0; justify-content: center; }
+  .ytc-launch-t { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ytc-panel, .ytc-nudge { animation: none; }
+  .ytc-typing i { animation: none; opacity: .6; }
+  .ytc-body { scroll-behavior: auto; }
+}
+
+/* ── 운영사 상담함 (chatPages.js) ── */
+.ytc-admin-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.ytc-admin-list li + li { border-top: 1px solid #e8e8ed; }
+.ytc-admin-list a { display: grid; gap: 4px; padding: 14px 4px; color: inherit; text-decoration: none; }
+.ytc-admin-list a:hover { background: #f7f7f9; }
+.ytc-admin-q { color: #3a3a3f; }
+.ytc-admin-list small { color: #5f5f66; }
+.ytc-admin { display: grid; gap: 10px; }
+.ytc-admin-msg { max-width: 80%; padding: 10px 14px; border-radius: 14px; background: #f2f2f5; }
+.ytc-admin-msg p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ytc-admin-msg small { color: #5f5f66; }
+.ytc-admin-msg--user { justify-self: start; background: #fff; border: 1px solid #d2d2d7; }
+.ytc-admin-msg--bot { justify-self: start; }
+.ytc-admin-msg--staff { justify-self: end; background: #eaf1ff; }
+.ytc-admin-msg--note { justify-self: end; background: #fff8db; }
+.ytc-admin-msg--system { justify-self: center; background: transparent; text-align: center; }
+.ytc-admin-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 0; }
+.ytc-admin-who dt { font-size: 13px; color: #5f5f66; }
+.ytc-admin-who dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
