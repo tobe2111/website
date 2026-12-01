@@ -223,6 +223,21 @@
         return '<div class="ads-setup-row is-' + esc(i.status) + '"><span class="ads-setup-ico" aria-hidden="true">' + (SP_ICON[i.status] || "") + "</span>" +
           '<div><b>' + esc(i.area) + "</b> " + esc(i.title) + (i.action ? '<p class="ads-small ads-muted">' + esc(i.action) + "</p>" : "") + "</div></div>";
       }).join("") + "</div>") : "";
+    // 세팅안 — 업종 · 지역으로 설계한 광고그룹 · 키워드 · 문구 · 시작 입찰가 (네이버에는 승인 뒤에만 만듦)
+    var sd = R.setupDraft && arr(R.setupDraft.groups).length ? R.setupDraft : null;
+    var draft = sd ? panel('<h2 class="ads-h3">세팅안 <span class="ads-tag">' + esc(sd.keywordCount) + "개 키워드 · " + arr(sd.groups).length + "개 그룹</span>" +
+      ' <span class="ads-tag">예상 하루 ' + won(sd.estDaily) + "</span></h2>" +
+      '<p class="ads-muted ads-small">' + esc((sd.brief && sd.brief.business) || "") + (sd.brief && sd.brief.region ? " · " + esc(sd.brief.region) : "") +
+      " — " + esc(sd.note || "") + "</p>" +
+      arr(sd.groups).map(function (g) {
+        return '<details class="ads-copy"><summary><b>' + esc(g.name) + "</b> · 키워드 " + arr(g.keywords).length + "개 · 예상 하루 " + won(g.estDaily) + "</summary>" +
+          (g.headline ? "<p>제목: <b>" + esc(g.headline) + "</b><br>설명: " + esc(g.description) + "</p>" : "") +
+          '<div class="table-scroll"><table class="ads-table"><thead><tr><th>키워드</th><th>월 검색</th><th>경쟁</th><th>시작 입찰가</th><th>예상 하루</th></tr></thead><tbody>' +
+          arr(g.keywords).map(function (k) {
+            return "<tr><td>" + esc(k.keyword) + (k.local ? ' <span class="ads-tag">지역</span>' : "") + "</td><td>" + esc(Number(k.monthly || 0).toLocaleString("ko-KR")) +
+              "</td><td>" + esc(k.comp || "") + "</td><td>" + (k.bid ? won(k.bid) : "-") + "</td><td>" + won(k.estDaily) + "</td></tr>";
+          }).join("") + "</tbody></table></div></details>";
+      }).join("")) : "";
     var text = plain(R.aiComment || arr(R.summary).join("\n"));
     var comment = panel('<h2 class="ads-h3">' + (R.aiComment ? "AI 코멘트" : "분석 요약") + '</h2><div class="ads-summary">' + esc(text) + "</div>" +
       (n(R.saving) > 0 ? '<p class="ads-saving">추천대로 조정하면 같은 기간 기준 약 ' + won(R.saving) + "의 광고비를 아낄 수 있습니다.</p>" : ""));
@@ -315,7 +330,7 @@
       '<p class="ads-muted ads-small">올릴 키워드 ' + cnt(weekPlan.filter(function (i) { return i.verdict === "증액"; }).length) + "개 · 낮출 키워드 " +
       cnt(weekPlan.filter(function (i) { return i.verdict === "감액"; }).length) + "개. 한 번에 ±30% 안에서만, 같은 항목은 7일에 한 번, 네이버의 지금 값을 확인한 뒤 바꿉니다. " +
       "광고비 큰 순서로 한 번에 15개까지 — 남으면 다시 누르면 이어서 합니다. 끄기 · 키워드 등록 · 예산은 아래에서 하나씩 확인해 주세요.</p>") : "";
-    return head + effNote + track + weekly + memo + setup + insights + kpis + proof + store + comment + expLine + btLine + charts + breakdown + budget + campTable + actions + shopping + lowQ + extIdeas + neg + posKw + adTests + adCopy + sug +
+    return head + effNote + track + weekly + memo + setup + draft + insights + kpis + proof + store + comment + expLine + btLine + charts + breakdown + budget + campTable + actions + shopping + lowQ + extIdeas + neg + posKw + adTests + adCopy + sug +
       '<p class="ads-muted ads-small ads-center">광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.' + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
   }
 

@@ -150,6 +150,7 @@ export const GLOBAL = [
   ["POST", "/super/ads/bulk-enable", ads.superAdsBulkEnable, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/tuning/reset", ads.superAdsTuningReset, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/margins", ads.superAdsMargins, "SUPERADMIN"],
+  ["POST", "/super/ads/client/:id/brief", ads.superAdsBrief, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/experiment/reset", ads.superAdsExperimentReset, "SUPERADMIN"],
   ["GET", "/super/ads", adsPages.superAds, "SUPERADMIN"],
   ["GET", "/super/ads/export", ads.superAdsExport, "SUPERADMIN"],
