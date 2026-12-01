@@ -231,10 +231,10 @@
       after.push(function () {
         if (!window.AdsChart) return;
         parts.forEach(function (b) {
-          window.AdsChart.daily(document.getElementById("nv-bd-" + b[0]), arr(bd[b[0]]).map(function (r) { return { label: String(r.key), cost: n(r.cost), profit: n(r.profit), sales: n(r.sales) }; }),
+          window.AdsChart.daily(document.getElementById("nv-bd-" + b[0]), arr(bd[b[0]]).map(function (r) { return { label: String(r.key), cost: n(r.cost), profit: n(r.profit), sales: n(r.sales), leads: r.leads }; }),
             EFF ? [{ key: "cost", label: "광고비", type: "bar", color: "#94a3b8" }]
               : [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }, { key: "profit", label: "실제 이익", type: "bar", color: "#059669" }],
-            { extra: function (r) { return "전환매출 " + won(r.sales); } });
+            { extra: function (r) { return (EFF ? "" : "전환매출 " + won(r.sales)) + (r.leads != null ? (EFF ? "" : " · ") + "광고 문의 " + cnt(r.leads) + "건" : ""); } });
         });
       });
     }

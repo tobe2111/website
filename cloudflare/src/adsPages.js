@@ -9,7 +9,7 @@
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
 import { esc, kstStamp } from "./util.js";
-import { LEAD_TYPES, trackStatus, cleanDone, leadList, markLead, weeklyScore, OUTCOMES } from "./adsTrack.js";
+import { LEAD_TYPES, trackStatus, cleanDone, leadList, markLead, weeklyScore, leadSummary } from "./adsTrack.js";
 import { layout, assetUrl, flash, ORIGIN } from "./render.js";
 import { html, json, notFoundResponse } from "./http.js";
 import * as D from "./db.js";
@@ -561,11 +561,26 @@ export async function adsMonthly(ctx) {
       <p><a href="/ads/r/${esc(c.token)}">대시보드로 돌아가기</a></p></div></section></div>`;
     return html(layout({ title: "월간 보고서", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD }), 404, PRIVATE_HEADERS);
   }
-  const eff = m.mode === "efficiency";
+  const eff = m.mode === "efficiency" || m.mode === "leads";
   const t = m.totals || {}, pv = m.prevMonth || {};
   const [yy, mo] = ym.split("-");
   const kpi = (k, v, d, s = "") => `<div class="ads-kpi"><span class="ads-kpi-k">${esc(k)}</span><b class="ads-kpi-v">${esc(v)}</b><span class="ads-kpi-s">${d}${s ? ` ${esc(s)}` : ""}</span></div>`;
   const pct = (v) => `${Math.round(num0(v) * 100).toLocaleString("ko-KR")}%`;
+  // 문의 추적 — 그 달 광고로 온 문의 · 문의당 비용 · 계약 (서버 기록에서 바로)
+  let leadKpis = "";
+  if (c.track_key) {
+    const last = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).toISOString().slice(0, 10);
+    const L = await leadSummary(ctx.db, c.customer_id, ym + "-01", last).catch(() => null);
+    const W = await D.first(ctx.db, `SELECT SUM(CASE WHEN outcome='won' THEN 1 ELSE 0 END) AS won, SUM(CASE WHEN outcome='won' THEN won ELSE 0 END) AS v
+      FROM ads_track WHERE customer_id=? AND day>=? AND day<=? AND src='ad'`, c.customer_id, ym + "-01", last).catch(() => null);
+    if (L && L.total.leads) {
+      const al = L.total.adLeads;
+      leadKpis = `<div class="ads-kpis">${kpi("광고로 온 문의", `${al.toLocaleString("ko-KR")}건`, "", `전체 문의 ${L.total.leads.toLocaleString("ko-KR")}건`)}
+        ${kpi("문의 1건에 든 돈", al ? won(num0(t.cost) / al) : "-", "", "광고비 ÷ 광고 문의")}
+        ${kpi("계약", `${num0(W && W.won).toLocaleString("ko-KR")}건`, "", num0(W && W.v) ? `계약 금액 ${won(W.v)}` : "사장님이 '계약됨'으로 표시한 것")}
+        ${kpi("광고로 온 방문", `${L.total.adVisits.toLocaleString("ko-KR")}회`, "", "홈페이지 문의 추적 기준")}</div>`;
+    }
+  }
   const kpis = `<div class="ads-kpis">
     ${kpi("광고비", won(t.cost), delta(num0(t.cost), num0(pv.cost)))}
     ${kpi("클릭", `${Math.round(num0(t.clk)).toLocaleString("ko-KR")}회`, delta(num0(t.clk), num0(pv.clk)))}
@@ -573,7 +588,7 @@ export async function adsMonthly(ctx) {
       : kpi("전환매출", won(t.sales), delta(num0(t.sales), num0(pv.sales)), `ROAS ${pct(t.roas)}`)}
     ${eff ? kpi("전환", `${Math.round(num0(t.conv)).toLocaleString("ko-KR")}건`, delta(num0(t.conv), num0(pv.conv)))
       : kpi("광고로 실제 남은 돈", won(t.profit), delta(num0(t.profit), num0(pv.profit)))}
-  </div>${pv.month ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${esc(pv.month)})과 견준 변화입니다.</p>` : ""}`;
+  </div>${leadKpis}${pv.month ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${esc(pv.month)})과 견준 변화입니다.</p>` : ""}`;
   const rowsOf = (list) => (Array.isArray(list) ? list : []);
   const campRows = rowsOf(m.campaigns).slice(0, 30).map((x) => `<tr><td class="ads-name">${esc(x.name)}</td><td>${won(x.cost)}</td><td>${Math.round(num0(x.clk)).toLocaleString("ko-KR")}</td>
     ${eff ? "" : `<td>${pct(x.realRoas)}</td><td class="${num0(x.profit) >= 0 ? "ads-up" : "ads-down"}">${won(x.profit)}</td>`}<td class="ads-l">${esc(x.verdict || "")}</td></tr>`).join("");

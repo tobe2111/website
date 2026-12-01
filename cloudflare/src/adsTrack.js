@@ -63,6 +63,7 @@ function qp(n){var m=new RegExp("[?&]"+n+"=([^&#]*)").exec(location.search);if(!
 var kid=qp("n_keyword_id"),gid=qp("n_ad_group"),kw=qp("n_keyword"),q=qp("n_query"),med=qp("n_media"),ref=document.referrer||"",a=null;
 if(kid||gid||kw||med)a={s:"ad",kid:kid,gid:gid,kw:kw,q:q};
 else if(qp("NaPm")||/^https?:\\/\\/([a-z0-9-]+\\.)*(ader|search)\\.naver\\.com/i.test(ref))a={s:"naver"};
+if(a)a.dv=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent||"")?"m":"p";
 if(a){send({t:"visit",a:a});}
 else{var td=new Date().toISOString().slice(0,10);if(g("_ytct_p")!==td){s("_ytct_p",td);send({t:"ping"});}}
 var last={};
@@ -128,15 +129,15 @@ export async function collect(db, b, ip = "?", now = Date.now(), opts = {}) {
     const src = a.s === "ad" ? "ad" : a.s === "naver" ? "naver" : "";
     if (!src) return { ok: false, why: "src" };
     const kid = ID_RE.test(String(a.kid || "")) ? String(a.kid) : "", gid = ID_RE.test(String(a.gid || "")) ? String(a.gid) : "";
-    await D.run(db, `INSERT OR IGNORE INTO ads_track (customer_id, day, vid, type, src, kw_id, ag_id, kw, q, value, at) VALUES (?,?,?,?,?,?,?,?,?,0,?)`,
-      c.customer_id, day, vid, "visit", src, kid, gid, cap(String(a.kw || "").trim(), 80), cap(String(a.q || "").trim(), 80), at);
+    await D.run(db, `INSERT OR IGNORE INTO ads_track (customer_id, day, vid, type, src, kw_id, ag_id, kw, q, value, at, dev) VALUES (?,?,?,?,?,?,?,?,?,0,?,?)`,
+      c.customer_id, day, vid, "visit", src, kid, gid, cap(String(a.kw || "").trim(), 80), cap(String(a.q || "").trim(), 80), at, a.dv === "m" ? "m" : a.dv === "p" ? "p" : "");
   } else {
     // 어느 광고 덕분인지는 서버에 남은 방문 기록으로 (최근 30일 중 가장 마지막 방문)
-    const v = await D.first(db, `SELECT src, kw_id, ag_id, kw, q FROM ads_track WHERE customer_id=? AND vid=? AND type='visit' AND day>=?
+    const v = await D.first(db, `SELECT src, kw_id, ag_id, kw, q, dev FROM ads_track WHERE customer_id=? AND vid=? AND type='visit' AND day>=?
       ORDER BY day DESC LIMIT 1`, c.customer_id, vid, dayBefore(day, ATTR_DAYS));
     const val = type === "buy" ? Math.max(0, Math.min(100_000_000, Math.round(Number(b.val) || 0))) : 0;
-    const ins = await D.run(db, `INSERT OR IGNORE INTO ads_track (customer_id, day, vid, type, src, kw_id, ag_id, kw, q, value, at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-      c.customer_id, day, vid, type, v ? v.src : "other", v ? v.kw_id : "", v ? v.ag_id : "", v ? v.kw : "", v ? v.q : "", val, at);
+    const ins = await D.run(db, `INSERT OR IGNORE INTO ads_track (customer_id, day, vid, type, src, kw_id, ag_id, kw, q, value, at, dev) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+      c.customer_id, day, vid, type, v ? v.src : "other", v ? v.kw_id : "", v ? v.ag_id : "", v ? v.kw : "", v ? v.q : "", val, at, v ? v.dev || "" : "");
     const fresh = !!(ins && ins.meta && ins.meta.changes);
     if (!fresh && type === "buy" && val) await D.run(db, "UPDATE ads_track SET value=MAX(value, ?) WHERE customer_id=? AND day=? AND vid=? AND type='buy'", val, c.customer_id, day, vid);
     if (fresh && opts.env && v && v.src === "ad") await leadAlert(opts.env, db, c.customer_id, { type, kw: v.kw, q: v.q, at }, opts.origin || "").catch(() => {});
@@ -181,9 +182,22 @@ export async function leadSummary(db, cid, since, until) {
       if (r.type === "visit") x.visits += n; else if (isLead) x.leads += n;
     }
   }
+  // 시간대(KST) · 기기별 — 광고로 온 손님만. 시간대는 문의가 난 시각, 기기는 광고로 들어온 기기
+  const [hours, devs, unm] = await Promise.all([
+    D.all(db, `SELECT (CAST(substr(at, 12, 2) AS INTEGER) + 9) % 24 AS h, COUNT(*) AS n FROM ads_track
+      WHERE customer_id=? AND day>=? AND day<=? AND src='ad' AND type IN ${LEAD_IN} GROUP BY h`, String(cid), since, until),
+    D.all(db, `SELECT dev, SUM(CASE WHEN type='visit' THEN 1 ELSE 0 END) AS visits, SUM(CASE WHEN type IN ${LEAD_IN} THEN 1 ELSE 0 END) AS leads
+      FROM ads_track WHERE customer_id=? AND day>=? AND day<=? AND src='ad' AND dev != '' GROUP BY dev`, String(cid), since, until),
+    D.first(db, `SELECT COUNT(*) AS n FROM ads_track WHERE customer_id=? AND day>=? AND outcome='' AND type IN ${LEAD_IN}`, String(cid), dayBefore(until, 30)),
+  ]);
+  const byHour = Array(24).fill(0);
+  for (const h of hours) if (h.h >= 0 && h.h < 24) byHour[h.h] = Number(h.n) || 0;
+  const byDevice = {};
+  for (const d of devs) byDevice[d.dev] = { visits: Number(d.visits) || 0, leads: Number(d.leads) || 0 };
   const c = await D.first(db, "SELECT track_seen, lead_value FROM ads_clients WHERE customer_id=?", String(cid));
   return {
-    since, until, lastSeen: (c && c.track_seen) || "", leadValue: Number(c && c.lead_value) || 0, total,
+    since, until, lastSeen: (c && c.track_seen) || "", leadValue: Number(c && c.lead_value) || 0, total, byHour, byDevice,
+    unmarked: Number(unm && unm.n) || 0,
     keywords: [...kws.values()].sort((a, b) => b.leads - a.leads || b.visits - a.visits).slice(0, 2000),
     queries: [...qs.values()].sort((a, b) => b.visits - a.visits).slice(0, 200),
     daily: [...days.values()].sort((a, b) => (a.date < b.date ? -1 : 1)),

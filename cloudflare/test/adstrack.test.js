@@ -128,7 +128,7 @@ test("고객 홈페이지에서 코드가 하는 일 — 광고 꼬리표를 읽
   vm.runInNewContext(T.trackerJs(key, "https://ex.kr", ["/order/complete"]), sandbox);
   const msgs = () => sent.map((x) => JSON.parse(x.blob.text));
   assert.equal(sent[0].u, "https://ex.kr/ct/e");
-  assert.deepEqual(msgs()[0].a, { s: "ad", kid: "nkw-7", gid: "grp-3", kw: "만화", q: "신촌" });
+  assert.deepEqual(msgs()[0].a, { s: "ad", kid: "nkw-7", gid: "grp-3", kw: "만화", q: "신촌", dv: "p" });
   assert.equal(msgs()[1].t, "done");                     // 완료 페이지
   const link = { tagName: "A", getAttribute: () => "tel:01012345678", parentNode: null };
   listeners.click({ target: { tagName: "SPAN", parentNode: link } });
@@ -267,4 +267,31 @@ test("리포트 누락 경보 — 12:30 이 지나도 오늘 받아야 할 고�
   await D.run(env.DB, "UPDATE ads_clients SET sent_on=? WHERE enabled=1", A.kstToday());
   const ok = await watchReports(env, noon, async () => { throw new Error("보내면 안 됨"); });
   assert.equal(ok.missing, 0);
+});
+
+test("시간대 · 기기별 문의, 계약 표시 안 한 문의 수가 자동 실행 요약에 실린다 · 월간 보고서에 문의 성과", async () => {
+  await A.syncClients(env.DB, [{ id: "888", name: "치과" }]);
+  await postForm("/super/ads/client/888/track", { lead_value: "0" });
+  const c = await A.getClient(env.DB, "888");
+  const k = c.track_key;
+  const at = (h) => Date.parse(A.kstToday() + "T00:00:00Z") + (h - 9) * 3600000 + 60000;   // KST h 시
+  await T.collect(env.DB, { k, v: "dv1aaaaa", t: "visit", a: { s: "ad", kid: "nkw-1", dv: "m" } }, "7.7.7.1", at(10));
+  await T.collect(env.DB, { k, v: "dv1aaaaa", t: "call" }, "7.7.7.1", at(10));
+  await T.collect(env.DB, { k, v: "dv2aaaaa", t: "visit", a: { s: "ad", kid: "nkw-1", dv: "p" } }, "7.7.7.2", at(21));
+  await T.collect(env.DB, { k, v: "dv2aaaaa", t: "form" }, "7.7.7.2", at(21));
+  const day = A.kstToday();
+  const s = await T.leadSummary(env.DB, "888", day, day);
+  assert.equal(s.byHour.length, 24);
+  assert.equal(s.byHour[10], 1);
+  assert.equal(s.byHour[21], 1);
+  assert.deepEqual(s.byDevice, { m: { visits: 1, leads: 1 }, p: { visits: 1, leads: 1 } });
+  assert.equal(s.unmarked, 2);
+  // 월간 보고서 화면 — 그 달 광고 문의 · 문의당 비용
+  const ym = day.slice(0, 7);
+  await D.run(env.DB, "INSERT INTO ads_monthly (customer_id, month, json) VALUES ('888', ?, ?)", ym,
+    JSON.stringify({ month: ym, mode: "leads", totals: { cost: 50000, clk: 100 }, client: { name: "치과" }, period: { since: ym + "-01", until: day }, settings: { margin: 25 } }));
+  const page = await (await f(`/ads/r/${c.token}/m/${ym}`)).text();
+  assert.match(page, /광고로 온 문의/);
+  assert.match(page, /25,000원/);    // 50,000원 ÷ 2건
+  assert.doesNotMatch(page, /광고로 실제 남은 돈/);
 });
