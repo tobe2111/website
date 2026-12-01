@@ -621,7 +621,8 @@ function backtestBlock(c) {
 function tuningLine(c) {
   const t = A.parseTuning(c.tuning);
   if (!t) return "";
-  const n = t.basis && Number.isFinite(Number(t.basis.n)) ? ` (조치 ${Number(t.basis.n)}건 기준)` : "";
+  const n = t.basis && t.basis.source === "sim" ? ` (지난 10주 실제 데이터 시뮬레이션 · 판정 ${Number(t.basis.judged) || 0}건)`
+    : t.basis && Number.isFinite(Number(t.basis.n)) ? ` (조치 ${Number(t.basis.n)}건 기준)` : "";
   return `<div class="ads-small ads-tuning">자동 조정된 기준: 증액 ${esc(t.upRatio)}배 · 감액 ${esc(t.downRatio)}배 · 조정폭 ${Math.round(Number(t.step) * 100)}%${esc(n)}
     <form method="post" action="/super/ads/client/${esc(c.customer_id)}/tuning/reset" class="inline-form" data-confirm="판정 기준을 기본값으로 되돌릴까요?"><button class="btn btn-ghost btn-xs">기본값으로</button></form></div>`;
 }
@@ -718,8 +719,10 @@ export async function superAds(ctx, { issued = "" } = {}) {
           <div class="ads-muted ads-small">네이버 ${esc(c.naver_name)}${c.login_id ? ` · ${esc(c.login_id)}` : ""} · 고객번호 ${esc(c.customer_id)}</div></div>
         <div class="ads-client-last">${last}</div>
       </div>
-      ${(() => { const r = A.readinessOf(c, naverAdsReady(ctx.env)); return `<div class="ads-small">준비 ${r.done}/${r.total} ${r.steps.map((s) =>
-        `<span class="badge ${s.ok ? "badge-ok" : "badge-muted"}" title="${esc(s.ok ? "완료" : s.how)}">${s.ok ? "✓" : "○"} ${esc(s.label)}</span>`).join(" ")}</div>`; })()}
+      ${(() => { const r = A.readinessOf(c, naverAdsReady(ctx.env)); const next = r.steps.find((x) => !x.ok);
+        const all = r.steps.map((x) => `${x.ok ? "✓" : "○"} ${x.label}`).join(" · ");
+        return `<div class="ads-small ads-ready" title="${esc(all)}"><span class="badge ${next ? "badge-muted" : "badge-ok"}">준비 ${r.done}/${r.total}</span>
+          ${next ? `다음 할 일: <b>${esc(next.label)}</b> <span class="ads-muted">— ${esc(next.how || "")}</span>` : '<span class="ads-muted">모두 준비됨</span>'}</div>`; })()}
       ${rk.length ? `<div class="ads-risks">${riskBadges(c)}${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
       <div class="ads-client-quick">
         <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs" title="운영사로 로그인한 채 열면 추천마다 '적용' 단추가 보입니다">대시보드 열기 · 적용 ↗</a>
@@ -825,14 +828,14 @@ export async function superAds(ctx, { issued = "" } = {}) {
         : `<p class="panel-hint">지금 챙길 고객이 없습니다. 손해 · 이상 신호 · 되돌리기 권함 · 이탈 위험 · 오래된 리포트가 생기면 여기 먼저 뜹니다.</p>`}
       <div class="table-scroll"><table class="ads-table ads-board"><thead><tr><th>고객</th><th>담당자</th><th class="ads-l">표시</th><th>28일 광고비</th><th>네이버 이익</th><th>쿠팡 이익</th><th>마지막 리포트</th><th>대시보드 조회</th></tr></thead>
       <tbody data-ads-board>${clients.slice().sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id))).map(tr).join("")}</tbody></table></div>
-      <p class="panel-hint ads-small">이탈 위험: 30일 넘게 대시보드를 안 봄 · 최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음 · 발송 켜짐인데 받을 메일 없음. 리포트 오래됨: 발송 켜짐인데 2일 넘게 새 리포트가 없음. 되돌리기 권함: 네이버에 적용한 조치 뒤 하루 이익이 크게(절반 넘게) 줄었음 (고객 대시보드의 조치 기록에서 되돌리기).</p>
+      <details class="ads-help ads-small"><summary>표시 뜻</summary>      <p>이탈 위험: 30일 넘게 대시보드를 안 봄 · 최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음 · 발송 켜짐인데 받을 메일 없음. 리포트 오래됨: 발송 켜짐인데 2일 넘게 새 리포트가 없음. 되돌리기 권함: 네이버에 적용한 조치 뒤 하루 이익이 크게(절반 넘게) 줄었음 (고객 대시보드의 조치 기록에서 되돌리기).</p></details>
     </section>`;
   })() : "";
 
   // 고객 직접 추가 — 네이버 '관리 중인 광고주' 목록에 안 뜨는 계정용. 고객이 없을 때는 펼쳐 둔다.
   // 브라우저가 저장된 네이버 로그인(아이디 · 비밀번호)을 자동으로 채우지 않게 new-password 로 둔다.
-  const addPanel = `<section class="panel" id="add"><details${clients.length ? "" : " open"}>
-    <summary class="panel-title">＋ 고객 추가 <span class="ads-small ads-muted">네이버 목록에 안 뜨는 광고 계정을 직접 넣기</span></summary>
+  const addPanel = `<details class="ads-addbox" id="add"${clients.length ? "" : " open"}>
+    <summary>＋ 고객 추가 <span class="ads-small ads-muted">네이버 목록에 안 뜨는 광고 계정을 직접 넣기</span></summary>
     <ol class="ads-steps ads-addsteps">
       <li><b>그 광고 계정의 주인(계정 책임자) 아이디</b>로 <a href="https://searchad.naver.com" target="_blank" rel="noopener">searchad.naver.com</a> 에 로그인합니다.
         <span class="ads-muted">네이버는 API 키를 계정 주인만 만들 수 있게 막아 둡니다 — 유어팀처럼 <b>권한을 받은 계정</b>으로 들어가면
@@ -857,22 +860,23 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <input type="password" name="naver_secret" autocomplete="new-password" data-lpignore="true" data-1p-ignore /></label>
       <div class="ads-addform-foot"><button class="btn btn-primary">고객 추가</button>
         <span class="ads-small ads-muted">새 고객은 <b>발송 꺼짐</b>으로 들어옵니다.</span></div>
-    </form></details>
-  </section>`;
+    </form></details>`;
 
   const listPanel = `<section class="panel" id="clients">
     <div class="ads-row"><h2 class="panel-title">고객사 <span class="badge badge-muted">${clients.length}곳</span></h2>
-      ${clients.length > 3 ? `<input type="search" class="ads-filter" data-ads-filter placeholder="고객 검색 (이름 · 아이디 · 번호)" aria-label="고객 검색" />` : ""}</div>
-    <p class="panel-hint">매일 아침 자동 실행이 네이버에서 고객 목록을 가져와 여기에 더합니다. 새 고객은 <b>발송 꺼짐</b>으로 들어옵니다.
-      받을 메일 · 마진율을 넣고 <b>발송</b>을 켠 고객만 리포트 · 메일이 나갑니다.
-      <b>발송 주기</b>를 주 1회 · 월 1회로 줄여도, 광고비 급증 같은 <b>급한 이상 신호는 주기와 상관없이 바로</b> 보냅니다.</p>
+      <div class="ads-row ads-list-ctl">
+        ${clients.length > 3 ? `<input type="search" class="ads-filter" data-ads-filter placeholder="고객 검색 (이름 · 아이디 · 번호)" aria-label="고객 검색" />` : ""}
+        ${clients.length ? '<a class="btn btn-ghost btn-xs" href="/super/ads/export" download title="서비스 개선용. 고객은 고객1 · 고객2 로 바뀌고 이름 · 아이디 · 메일 · 전화 · 링크 · 키는 빠집니다">분석용 데이터 ↓</a>' : ""}
+      </div></div>
+    <p class="panel-hint">받을 메일 · 마진율을 넣고 <b>발송</b>을 켠 고객만 매일 리포트가 나갑니다.</p>
+    ${addPanel}
     ${clients.length ? `<div class="ads-clients">${clients.map(row).join("")}</div>`
-      : `<p class="empty">아직 고객이 없습니다. 연동 키를 넣고 자동 실행을 <b>test</b> 로 한 번 돌리면 네이버 광고주 목록이 여기에 들어옵니다. 목록에 안 뜨는 계정은 위 <b>고객 추가</b>로 넣으세요.</p>`}
-    <p class="panel-hint ads-small">쿠팡은 광고 데이터를 자동으로 가져오는 공개 API 가 없어, 쿠팡 광고센터에서 받은 보고서(.xlsx)를 고객마다 올립니다.
-      계산은 이 브라우저 안에서 끝나고 <b>결과만</b> 저장됩니다(원본 파일은 서버로 가지 않습니다). 그 고객의 마진율 · 자연구매 · 최소 클릭 · 부가세 포함 · 직접 전환 14일 기준으로 계산합니다.</p>
-    <p class="panel-hint ads-small"><a class="btn btn-ghost btn-sm" href="/super/ads/export" download>분석용 데이터 내려받기</a>
-      서비스 개선용 파일입니다. 고객은 '고객1 · 고객2'로 바뀌고 이름 · 아이디 · 메일 · 전화 · 링크 · 키는 들어가지 않습니다 (광고 숫자 · 키워드는 들어감).</p>
-    <p class="panel-hint ads-small">마진율: 판매가에서 원가 · 수수료 · 배송비를 뺀 순이익 비율 · 자연구매: 광고가 없어도 샀을 구매 비율 · 최소 클릭: 이보다 적으면 '판단 보류'</p>
+      : `<p class="empty">아직 고객이 없습니다. 위 <b>고객 추가</b>로 넣거나, 자동 실행을 <b>test</b> 로 한 번 돌리면 네이버 광고주 목록이 들어옵니다.</p>`}
+    <details class="ads-help ads-small"><summary>용어 · 쿠팡 · 발송 주기 도움말</summary>
+      <p><b>마진율</b>: 판매가에서 원가 · 수수료 · 배송비를 뺀 순이익 비율 · <b>자연구매</b>: 광고가 없어도 샀을 구매 비율 · <b>최소 클릭</b>: 이보다 적으면 '판단 보류'</p>
+      <p><b>발송 주기</b>를 주 1회 · 월 1회로 줄여도, 광고비 급증 같은 <b>급한 이상 신호는 주기와 상관없이 바로</b> 보냅니다.</p>
+      <p><b>쿠팡</b>은 자동으로 가져오는 공개 API 가 없어, 쿠팡 광고센터 보고서(.xlsx)를 고객마다 올립니다. 계산은 이 브라우저 안에서 끝나고 결과만 저장됩니다.</p>
+    </details>
   </section>`;
 
   const [tplCode, tplMax] = await Promise.all([D.getSetting(db, A.ALIMTALK_TPL_KEY), D.getSetting(db, A.ALIMTALK_MAX_KEY)]);
@@ -884,38 +888,17 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <div class="form-two"><label>승인된 템플릿 코드<input type="text" name="template" value="${esc(tplCode || "")}" maxlength="60" placeholder="카카오 심사 통과 코드" /></label>
         <label>하루 최대 발송<input type="number" name="daily_max" value="${esc(tplMax || A.ALIMTALK_DEFAULT_MAX)}" min="1" max="100000" /></label></div>
       <button class="btn btn-ghost btn-sm">저장</button></form></details>`;
-  const guide = `<details class="panel panel-fold"${hasKey ? "" : " open"}><summary class="panel-title">처음 설정 (한 번만)</summary>
+  const guide = `<details class="panel panel-fold" id="guide"${hasKey ? "" : " open"}><summary class="panel-title">처음 설정 안내</summary>
     <ol class="ads-steps">
-      <li><b>네이버 API 키 받기</b> — 대행사 계정으로 <a href="https://searchad.naver.com" target="_blank" rel="noopener">네이버 광고시스템</a>에 로그인 →
-        <b>도구 → API 사용 관리</b>에서 API 라이선스를 발급받고 <b>API 키(액세스 라이선스) · 비밀키 · CUSTOMER_ID</b>(대행사 계정의 고객 번호)를 적어 둡니다.</li>
-      <li><b>AI 코멘트 키 받기 (선택)</b> — <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a> 에서 결제 수단을 등록하고 API 키를 만듭니다.
-        넣지 않아도 동작합니다. 그때는 AI 코멘트 대신 기본 요약이 나갑니다.</li>
-      <li><b>이 화면 위쪽에서 연동 키를 발급</b>합니다.</li>
-      <li><b>GitHub 에 값 넣기</b> — 저장소 → <b>Settings → Secrets and variables → Actions → Secrets</b>:
-        <div class="table-scroll"><table class="admin-table ads-secrets"><thead><tr><th>이름</th><th>값</th></tr></thead><tbody>
-          <tr><td><code>NAVER_API_KEY</code></td><td>1단계 API 키</td></tr>
-          <tr><td><code>NAVER_SECRET_KEY</code></td><td>1단계 비밀키</td></tr>
-          <tr><td><code>NAVER_CUSTOMER_ID</code></td><td>1단계 CUSTOMER_ID</td></tr>
-          <tr><td><code>DASHBOARD_URL</code></td><td>이 사이트 주소 <code>${esc(origin)}</code></td></tr>
-          <tr><td><code>DASHBOARD_TOKEN</code></td><td>3단계에서 발급한 연동 키</td></tr>
-          <tr><td><code>ANTHROPIC_API_KEY</code></td><td>2단계 키 (선택)</td></tr>
-          <tr><td><code>SMTP_USER</code> · <code>SMTP_PASS</code> · <code>REPORT_TO</code></td><td>메일 발송용 — 제휴 메일 때 넣어 둔 값을 그대로 씁니다</td></tr>
-        </tbody></table></div>
-        <p class="ads-small"><b>스마트스토어 실제 매출</b>을 함께 보려면 GitHub Secret <code>SMARTSTORE_APPS</code> 에 네이버 고객번호별 스마트스토어 연결 정보를 넣습니다(이 화면에 넣을 칸은 없습니다).
-          <b>메타 · 구글 광고</b>를 함께 보려면 고객마다 아래 <b>메타 광고 계정 ID · 구글 광고 고객 ID</b> 칸을 채웁니다.</p>
-        <p class="ads-small">예전 별도 대시보드에 쓰던 <code>CLOUDFLARE_API_TOKEN</code> · <code>CLOUDFLARE_ACCOUNT_ID</code> · <code>KV_NAMESPACE_ID</code> 는 <b>이제 필요 없습니다</b>(지워도 됩니다).
-          고객 설정과 리포트는 이 사이트의 데이터베이스에 저장됩니다.</p></li>
-      <li><b>시험 실행</b> — GitHub → <b>Actions → 네이버 광고 AI 리포트 → Run workflow</b>
-        <ol>
-          <li><b>dry-run</b>: 앞의 3곳만 분석해 개수만 보여 줍니다. 네이버 API 키가 맞는지 확인하는 용도입니다(이 사이트에는 아무것도 올리지 않습니다).</li>
-          <li><b>test</b>: 네이버 고객 목록이 이 화면에 들어옵니다. 아직 발송 켜진 고객이 없어 메일은 나가지 않습니다.</li>
-          <li>이 화면에서 고객마다 <b>받을 메일 · 마진율 · 발송</b>을 정하고 저장합니다.</li>
-          <li><b>test</b> 를 다시 실행합니다. 발송 켜진 고객의 메일이 고객사 대신 <b>전부 REPORT_TO 로만</b> 옵니다. 내용을 확인합니다.</li>
-          <li>괜찮으면 끝입니다. 다음 날 아침부터 자동으로 고객사에게 나갑니다.</li>
-        </ol></li>
+      <li><b>연동 키 발급</b> — 위 <b>자동 실행 연동 키</b>에서 발급해 GitHub Secrets 의 <code>DASHBOARD_TOKEN</code> 에, 이 사이트 주소 <code>${esc(origin)}</code> 를 <code>DASHBOARD_URL</code> 에 넣습니다.</li>
+      <li><b>메일</b> — GitHub Secrets 의 <code>SMTP_USER</code> · <code>SMTP_PASS</code> · <code>REPORT_TO</code> (제휴 메일 때 넣은 값 그대로).</li>
+      <li><b>네이버 키</b> — 유어팀 광고 계정(계정 책임자)의 <b>도구 → API 사용 관리</b> 세 값을 <a href="/super">운영사 콘솔</a>의 열쇠 칸에.
+        고객 계정 전용 키는 <b>고객 추가</b>나 고객 링크의 ⚙ 설정에서 넣습니다.</li>
+      <li><b>AI</b> — 따로 할 일 없음 (GitHub 실행이 키 없이 Anthropic 에 연결됩니다).</li>
+      <li><b>시험</b> — GitHub → Actions → 네이버 광고 리포트 → Run workflow 에서 <b>check</b>(점검) → <b>test</b>(리포트를 고객 대신 REPORT_TO 로만) 순서로.</li>
     </ol>
-    <p class="honest-line">광고 설정은 자동으로 바뀌지 않습니다. 분석과 추천만 합니다. 대시보드 링크는 아는 사람 누구나 볼 수 있으니 해당 고객사에게만 주세요.
-      새어 나갔으면 <b>새 링크</b>를 누르면 예전 링크가 바로 막힙니다.</p>
+    <p class="honest-line">자동 운영은 고객마다 따로 켜야 하고, 켜도 주간 광고비 변동 한도 · 하루 상한 · 마진 확인 같은 안전장치 안에서만 움직입니다.
+      대시보드 링크는 아는 사람 누구나 볼 수 있으니 해당 고객사에게만 주세요. 새어 나갔으면 <b>새 링크</b>를 누르면 예전 링크가 바로 막힙니다.</p>
   </details>`;
 
   const body = `<section class="dash dash-shell ads"><div class="container">
@@ -934,7 +917,6 @@ export async function superAds(ctx, { issued = "" } = {}) {
       ${keyPanel}
       ${autoPanel}
       ${board}
-      ${addPanel}
       ${listPanel}
       ${alimPanel}
       ${guide}

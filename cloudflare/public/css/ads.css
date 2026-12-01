@@ -260,3 +260,10 @@
 .ads-margin-list{list-style:none;margin:6px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 12px;font-size:.85rem}
 .ads-margin-list li{display:flex;gap:6px;align-items:center}
 .ads-margin-list li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ads-addbox{border:1px dashed var(--line,#cfd5d0);border-radius:var(--r-lg,10px);padding:8px 14px;margin:10px 0 12px;background:var(--surface,#fff)}
+.ads-addbox>summary{cursor:pointer;font-weight:700;padding:4px 0}
+.ads-addbox[open]{padding-bottom:14px}
+.ads-help{margin-top:12px;color:var(--ads-muted)}
+.ads-help>summary{cursor:pointer;font-weight:700}
+.ads-help p{margin:6px 0 0;line-height:1.6}
+.ads-list-ctl{gap:8px;flex-wrap:wrap}
