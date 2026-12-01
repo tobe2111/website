@@ -730,3 +730,33 @@ CREATE TABLE IF NOT EXISTS landing_assets (
   created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_landing_asset_assoc ON landing_assets(association_id, created_at);
+
+-- 상담 챗봇 (chat.js) — 대화방 하나 = 방문자 브라우저 하나. 열쇠(id)는 그 브라우저만 안다. IP 는 남기지 않는다
+CREATE TABLE IF NOT EXISTS chat_threads (
+  id            TEXT PRIMARY KEY,
+  page          TEXT NOT NULL DEFAULT '',
+  status        TEXT NOT NULL DEFAULT 'bot',
+  email         TEXT NOT NULL DEFAULT '',
+  phone         TEXT NOT NULL DEFAULT '',
+  name          TEXT NOT NULL DEFAULT '',
+  kakao_ok      INTEGER NOT NULL DEFAULT 0,
+  kakao_how     TEXT NOT NULL DEFAULT '',
+  kakao_hash    TEXT NOT NULL DEFAULT '',
+  friend_clicked INTEGER NOT NULL DEFAULT 0,
+  ai_count      INTEGER NOT NULL DEFAULT 0,
+  staff_unread  INTEGER NOT NULL DEFAULT 0,
+  visitor_unread INTEGER NOT NULL DEFAULT 0,
+  inquiry_at    TEXT NOT NULL DEFAULT '',
+  created_at    TEXT NOT NULL,
+  updated_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chat_threads_status ON chat_threads(status, updated_at);
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  thread_id  TEXT NOT NULL,
+  role       TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  extra      TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id);

@@ -16,6 +16,8 @@ import { resolveSessionSecret } from "./secrets.js";
 import * as ads from "./ads.js";
 import * as adsPages from "./adsPages.js";
 import * as adsTrack from "./adsTrack.js";
+import * as chat from "./chat.js";
+import * as chatPages from "./chatPages.js";
 
 // 나가는 스타일시트에서 주석만 뗀다(아이솔레이트마다 한 번).
 //
@@ -159,6 +161,13 @@ export const GLOBAL = [
   ["POST", "/super/ads/client/:id/brief", ads.superAdsBrief, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/track", ads.superAdsTrack, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/experiment/reset", ads.superAdsExperimentReset, "SUPERADMIN"],
+  // 챗봇 상담함 — 회사 사이트 상담창에서 넘어온 문의 (chat.js · chatPages.js)
+  ["GET", "/super/chat", chatPages.superChat, "SUPERADMIN"],
+  ["POST", "/super/chat/settings", chatPages.superChatSettings, "SUPERADMIN"],
+  ["GET", "/super/chat/:id", chatPages.superChatThread, "SUPERADMIN"],
+  ["POST", "/super/chat/:id/reply", chatPages.superChatReply, "SUPERADMIN"],
+  ["POST", "/super/chat/:id/note", chatPages.superChatNote, "SUPERADMIN"],
+  ["POST", "/super/chat/:id/status", chatPages.superChatStatus, "SUPERADMIN"],
   ["GET", "/super/ads", adsPages.superAds, "SUPERADMIN"],
   ["GET", "/super/ads/export", ads.superAdsExport, "SUPERADMIN"],
   ["POST", "/super/ads/sync-token", adsPages.superAdsIssueToken, "SUPERADMIN"],
@@ -654,6 +663,12 @@ async function handle(request, env) {
   // 바깥 홈페이지(병원 사이트 등)의 상담 폼 — 우리 화면이 아니라 CSRF 토큰이 없다. 등록된 주소만 받는다 (api.externalLead)
   if (pathname.startsWith("/lead-in/")) {
     const res = await api.externalLead({ env, db, url, request, ip });
+    return finalize(res, setCookies, env, timing);
+  }
+  // 상담 챗봇(회사 사이트의 대화창) — JSON 으로 오가는 길이라 폼 · CSRF 보다 먼저 갈라진다.
+  // 문턱은 '같은 사이트에서 온 요청인가(Origin)' 와 하루 횟수 상한이다 (chat.js)
+  if (pathname.startsWith("/chat/")) {
+    const res = await chat.handle({ env, db, url, request, ip });
     return finalize(res, setCookies, env, timing);
   }
   if (pathname === "/api/v1" || pathname.startsWith("/api/v1/")) {

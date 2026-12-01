@@ -1,0 +1,300 @@
+/* 상담 챗봇 대화창 (js/chat.js · src/chat.js)
+   app.css · hp.css 어느 쪽 화면에도 얹히므로 모든 이름을 .ytc 로 시작하고, 글꼴 외에는 바깥 스타일을 기대지 않는다.
+   app.css 6천 줄에 넣지 않은 이유: 여러 갈래가 그 파일을 동시에 고치다 괄호가 사라진 사고가 두 번 났다(CLAUDE.md).
+
+   짜임은 채널톡과 같다 — 홈(회사 · 운영시간 · 문의하기) / 대화(오른쪽에 쌓이는 선택 버튼) / 카카오 채널 카드(창 전체).
+   움직임: 여는 단추가 튀어 오르고 → 창이 단추 자리에서 부풀어 열리고 → 홈 카드가 차례로 떠오르고 →
+   대화는 옆으로 밀려 들어오고 → 말풍선 · 선택 버튼이 하나씩 미끄러져 들어온다. 움직임 줄이기 설정이면 전부 끈다. */
+.ytc { --ytc-ink: #1d1d1f; --ytc-muted: #5f5f66; --ytc-line: #dcdce1; --ytc-soft: #f4f4f6; --ytc-bg: #f6f6f8;
+  --ytc-blue: #1F6CFF; --ytc-blue-ink: #0b4fd6; --ytc-kakao: #fee500;
+  --ytc-ease: cubic-bezier(.2, .8, .2, 1); --ytc-spring: cubic-bezier(.34, 1.56, .64, 1);
+  font-family: inherit; color: var(--ytc-ink); font-size: 15px; line-height: 1.55; letter-spacing: -.01em; }
+.ytc *, .ytc *::before, .ytc *::after { box-sizing: border-box; }
+.ytc [hidden] { display: none !important; }
+.ytc button { -webkit-tap-highlight-color: transparent; }
+.ytc button:focus-visible, .ytc a:focus-visible, .ytc-nudge:focus-visible { outline: 3px solid var(--ytc-blue); outline-offset: 2px; }
+
+/* ── 여는 단추 ── */
+.ytc-dock { position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 2147483000; display: grid; justify-items: end; gap: 10px;
+  transition: bottom .35s var(--ytc-ease); }
+.ytc-launch { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 58px; padding: 0 22px 0 17px; border: 0; border-radius: 999px;
+  background: var(--ytc-ink); color: #fff; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer;
+  box-shadow: 0 14px 32px -12px rgba(15, 18, 22, .55); transition: transform .25s var(--ytc-spring), box-shadow .25s, padding .3s var(--ytc-ease); }
+.ytc-launch:hover { transform: translateY(-3px) scale(1.03); box-shadow: 0 20px 40px -14px rgba(15, 18, 22, .6); }
+.ytc-launch:active { transform: scale(.94); }
+.ytc-launch-ic { position: relative; width: 24px; height: 24px; }
+.ytc-launch-ic svg { position: absolute; inset: 0; width: 24px; height: 24px; fill: currentColor; transition: transform .35s var(--ytc-spring), opacity .2s; }
+.ytc-ic-x { opacity: 0; transform: rotate(-90deg) scale(.4); }
+.ytc-launch.is-open .ytc-ic-chat { opacity: 0; transform: rotate(90deg) scale(.4); }
+.ytc-launch.is-open .ytc-ic-x { opacity: 1; transform: none; }
+/* 처음 나타날 때 아래에서 튀어 오른다 · 그 뒤 한 번 살짝 흔들어 눈길을 끈다 */
+.ytc-enter { animation: ytc-launch-in .7s var(--ytc-spring) both, ytc-wiggle .9s 1.6s ease-in-out; }
+@keyframes ytc-launch-in { from { opacity: 0; transform: translateY(40px) scale(.6); } }
+@keyframes ytc-wiggle { 0%, 100% { transform: none; } 20% { transform: rotate(-8deg) scale(1.06); } 40% { transform: rotate(6deg); } 60% { transform: rotate(-4deg); } 80% { transform: rotate(2deg); } }
+/* 새 답 · 말 걸기 때 둥글게 퍼지는 물결 */
+.ytc-launch::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.ytc-ring::after { animation: ytc-ring 1.4s var(--ytc-ease) 2; }
+@keyframes ytc-ring { from { box-shadow: 0 0 0 0 rgba(31, 108, 255, .55); } to { box-shadow: 0 0 0 18px rgba(31, 108, 255, 0); } }
+.ytc-dot { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #e5262e; color: #fff;
+  font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; border: 2px solid #fff; }
+
+/* 말 걸기 풍선 */
+.ytc-nudge { position: relative; max-width: 270px; padding: 14px 44px 14px 16px; border-radius: 18px 18px 4px 18px; background: #fff; color: var(--ytc-ink);
+  box-shadow: 0 16px 40px -12px rgba(15, 18, 22, .35); border: 1px solid #ececf0; font-size: 14px; font-weight: 700; cursor: pointer; text-align: left;
+  transform-origin: 100% 100%; animation: ytc-nudge-in .6s var(--ytc-spring) both, ytc-float 3.2s .6s ease-in-out infinite; }
+.ytc-nudge small { display: block; margin-top: 2px; font-weight: 500; color: var(--ytc-muted); }
+.ytc-nudge-x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--ytc-muted); font-size: 20px; cursor: pointer; }
+@keyframes ytc-nudge-in { from { opacity: 0; transform: translateY(14px) scale(.7); } }
+@keyframes ytc-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+/* ── 창 ── */
+.ytc-panel { position: fixed; right: 20px; bottom: calc(90px + env(safe-area-inset-bottom)); z-index: 2147483001; width: 390px; max-width: calc(100vw - 32px);
+  height: min(680px, calc(100vh - 120px)); overflow: hidden; background: var(--ytc-bg); border-radius: 26px;
+  box-shadow: 0 28px 70px -18px rgba(15, 18, 22, .45), 0 0 0 1px rgba(15, 18, 22, .06); transform-origin: 100% 100%; }
+.ytc-panel.is-opening { animation: ytc-open .5s var(--ytc-spring) both; }
+.ytc-panel.is-closing { animation: ytc-close .22s var(--ytc-ease) both; pointer-events: none; }
+@keyframes ytc-open { from { opacity: 0; transform: translateY(24px) scale(.82); border-radius: 40px; } }
+@keyframes ytc-close { to { opacity: 0; transform: translateY(16px) scale(.9); } }
+.ytc-view { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.ytc-in-fwd { animation: ytc-in-fwd .42s var(--ytc-ease) both; }
+.ytc-in-back { animation: ytc-in-back .42s var(--ytc-ease) both; }
+@keyframes ytc-in-fwd { from { opacity: 0; transform: translateX(44px); } }
+@keyframes ytc-in-back { from { opacity: 0; transform: translateX(-44px); } }
+
+/* 차례로 떠오르기 — 순번은 --i (홈 카드 · 문의 칸 · 채널 카드 글자) */
+.ytc-rise { animation: ytc-rise .55s calc(.08s + var(--i, 0) * .07s) var(--ytc-ease) both; }
+@keyframes ytc-rise { from { opacity: 0; transform: translateY(18px); } }
+.ytc-pop { animation: ytc-pop .45s var(--ytc-spring) both; }
+@keyframes ytc-pop { from { opacity: 0; transform: scale(.6); } }
+.ytc-drop { animation: ytc-drop .3s var(--ytc-ease) both; }
+@keyframes ytc-drop { from { opacity: 0; transform: translateY(-8px); } }
+.ytc-shake { animation: ytc-shake .42s ease both; }
+@keyframes ytc-shake { 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
+
+.ytc-av { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  background: linear-gradient(135deg, #e9efff, #cfdcff); color: var(--ytc-blue-ink); font-weight: 800; font-size: 14px; }
+.ytc-av--lg { width: 64px; height: 64px; font-size: 26px; border-radius: 22px; box-shadow: 0 8px 20px -10px rgba(31, 108, 255, .5); }
+.ytc-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--ytc-muted);
+  cursor: pointer; transition: background .2s, transform .3s var(--ytc-spring); }
+.ytc-x svg { width: 20px; height: 20px; fill: currentColor; }
+.ytc-x:hover { background: rgba(0, 0, 0, .06); transform: rotate(90deg); }
+
+/* ── 홈 ── */
+.ytc-home { overflow-y: auto; padding: 0 14px 84px; }
+.ytc-hhead { display: flex; align-items: center; gap: 14px; padding: 22px 4px 14px 8px; }
+.ytc-hhead-t { flex: 1; min-width: 0; }
+.ytc-hhead-t b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -.03em; }
+.ytc-hours-btn { margin: 2px 0 0; padding: 4px 0; border: 0; background: none; color: var(--ytc-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; min-height: 32px; }
+.ytc-hours-btn:hover { color: var(--ytc-ink); }
+.ytc-hours { margin: 0 6px 12px; padding: 12px 14px; border-radius: 14px; background: #fff; font-size: 14px; color: #3a3a3f; }
+.ytc-hours p { margin: 0; } .ytc-hours p + p { margin-top: 4px; color: var(--ytc-muted); }
+.ytc-hcard { padding: 18px 16px 16px; border-radius: 22px; background: #fff; box-shadow: 0 6px 24px -16px rgba(15, 18, 22, .35); }
+.ytc-hcard-who { display: flex; align-items: center; gap: 8px; }
+.ytc-hcard-who b { font-size: 14px; }
+.ytc-hcard-say { margin: 8px 0 16px 40px; white-space: pre-wrap; font-size: 15.5px; line-height: 1.6; word-break: keep-all; }
+.ytc-hcard-time { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 0; font-size: 13.5px; font-weight: 600; color: var(--ytc-muted); }
+.ytc-live { width: 8px; height: 8px; border-radius: 50%; background: #b8b8bf; }
+.ytc-live.is-open { background: #19b45a; animation: ytc-live 1.8s ease-out infinite; }
+@keyframes ytc-live { 0% { box-shadow: 0 0 0 0 rgba(25, 180, 90, .55); } 100% { box-shadow: 0 0 0 9px rgba(25, 180, 90, 0); } }
+.ytc-recent { position: relative; display: grid; gap: 2px; width: 100%; margin-top: 12px; padding: 14px 16px; border: 0; border-radius: 18px; background: #fff;
+  text-align: left; font: inherit; color: inherit; cursor: pointer; transition: transform .2s var(--ytc-ease), box-shadow .2s; }
+.ytc-recent:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -16px rgba(15, 18, 22, .4); }
+.ytc-recent small { font-size: 12.5px; font-weight: 700; color: var(--ytc-blue-ink); }
+.ytc-recent span { color: #3a3a3f; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 28px; }
+.ytc-recent-dot { position: absolute; right: 14px; top: 50%; margin-top: -11px; min-width: 22px; height: 22px; border-radius: 11px; background: #e5262e; color: #fff;
+  font-size: 12px; font-style: normal; font-weight: 700; line-height: 22px; text-align: center; animation: ytc-pop .45s var(--ytc-spring) both; }
+.ytc-tabs { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; padding: 6px 0 calc(8px + env(safe-area-inset-bottom));
+  background: rgba(246, 246, 248, .92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid #ececf0; }
+.ytc-tab { display: grid; justify-items: center; gap: 2px; min-height: 52px; padding: 6px; border: 0; background: none; color: #8a8a91; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.ytc-tab svg { width: 24px; height: 24px; fill: currentColor; transition: transform .3s var(--ytc-spring); }
+.ytc-tab:hover svg { transform: translateY(-2px) scale(1.08); }
+.ytc-tab.is-on { color: var(--ytc-ink); }
+
+/* ── 단추 ── */
+.ytc-btn { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; padding: 12px 16px;
+  border: 0; border-radius: 14px; background: var(--ytc-ink); color: #fff; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; text-decoration: none;
+  transition: transform .2s var(--ytc-spring), box-shadow .2s, background .2s; }
+.ytc-btn:hover { transform: translateY(-1px); box-shadow: 0 10px 22px -12px rgba(15, 18, 22, .55); }
+.ytc-btn:active { transform: scale(.97); }
+.ytc-btn + .ytc-btn { margin-top: 8px; }
+.ytc-btn svg { width: 20px; height: 20px; fill: currentColor; }
+.ytc-btn--main { background: linear-gradient(135deg, #1d1d1f, #3a3a42); }
+.ytc-btn--kakao { background: var(--ytc-kakao); color: #191600; }
+.ytc-btn--kakao:hover { box-shadow: 0 12px 26px -12px rgba(200, 170, 0, .75); }
+.ytc-btn--done { background: #fff6a8; }
+.ytc-btn:disabled { opacity: .55; cursor: default; transform: none; }
+.ytc-btn.is-loading::before { content: ""; width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: ytc-spin .7s linear infinite; }
+@keyframes ytc-spin { to { transform: rotate(360deg); } }
+/* 반짝 — 큰 단추 위를 빛줄기가 지나간다 */
+.ytc-shine::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent); transform: skewX(-18deg); animation: ytc-shine 3.4s 1s ease-in-out infinite; }
+@keyframes ytc-shine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+.ytc-fly { transition: transform .35s var(--ytc-spring); }
+.ytc-btn:hover .ytc-fly { transform: translate(3px, -3px) rotate(-12deg); }
+
+/* ── 대화 ── */
+.ytc-chead { display: flex; align-items: center; gap: 10px; padding: 12px 8px 12px 6px; background: rgba(246, 246, 248, .94); backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid #ececf0; }
+.ytc-back { width: 40px; height: 44px; border: 0; background: none; color: var(--ytc-ink); font-size: 30px; line-height: 1; cursor: pointer; transition: transform .25s var(--ytc-spring); }
+.ytc-back:hover { transform: translateX(-3px); }
+.ytc-chead-t { flex: 1; min-width: 0; }
+.ytc-chead-t b { display: block; font-size: 16px; }
+.ytc-chead-t small { display: block; font-size: 12.5px; color: var(--ytc-muted); }
+.ytc-body { flex: 1; overflow-y: auto; padding: 18px 16px 12px; overscroll-behavior: contain; background: #fff; }
+
+.ytc-msg { display: flex; flex-direction: column; align-items: flex-start; margin: 0 0 14px; animation: ytc-msg-in .45s var(--ytc-ease) both; transform-origin: 0 100%; }
+@keyframes ytc-msg-in { from { opacity: 0; transform: translateY(12px) scale(.96); } }
+.ytc-msg p { margin: 0; max-width: 92%; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; font-size: 15.5px; line-height: 1.65; }
+.ytc-msg--bot p { padding: 2px 2px 0; }
+.ytc-msg--staff p { padding: 12px 15px; border-radius: 4px 18px 18px 18px; background: #eaf1ff; }
+.ytc-msg--user { align-items: flex-end; transform-origin: 100% 100%; animation-name: ytc-msg-user; }
+@keyframes ytc-msg-user { from { opacity: 0; transform: translateX(16px) scale(.92); } }
+.ytc-msg--user p { padding: 11px 15px; border-radius: 18px 18px 4px 18px; background: var(--ytc-soft); max-width: 82%; }
+.ytc-msg--system p { max-width: 100%; align-self: center; color: var(--ytc-muted); font-size: 13px; text-align: center; padding: 4px 10px; }
+.ytc-msg--done p { color: #0e7a3c; font-weight: 600; background: #eaf8ef; border-radius: 12px; padding: 10px 14px; }
+.ytc-msg--done { animation: ytc-pop .5s var(--ytc-spring) both; }
+.ytc-meta { margin: 6px 0 0 2px; font-size: 12px; color: #8a8a91; }
+.ytc-go { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-top: 10px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--ytc-line);
+  color: var(--ytc-blue-ink); font-size: 14px; font-weight: 700; text-decoration: none; background: #fff; transition: border-color .2s, transform .2s var(--ytc-spring); }
+.ytc-go:hover { border-color: var(--ytc-blue); transform: translateX(3px); }
+
+/* 오른쪽에 쌓이는 선택 버튼 (3 · 4번 참고 그림) */
+.ytc-opts { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin: 2px 0 18px; }
+.ytc-opt { max-width: 88%; min-height: 46px; padding: 11px 18px; border-radius: 16px; border: 1px solid var(--ytc-line); background: #fff; color: var(--ytc-ink);
+  font: inherit; font-size: 15px; font-weight: 500; text-align: right; cursor: pointer;
+  animation: ytc-opt-in .45s calc(var(--i, 0) * .06s) var(--ytc-ease) both;
+  transition: border-color .2s, background .2s, transform .2s var(--ytc-spring), opacity .3s, box-shadow .2s; }
+@keyframes ytc-opt-in { from { opacity: 0; transform: translateX(26px); } }
+.ytc-opt:hover { border-color: var(--ytc-ink); transform: translateX(-3px); box-shadow: 0 8px 18px -14px rgba(15, 18, 22, .5); }
+.ytc-opt:active { transform: scale(.96); }
+.ytc-opt--main { background: var(--ytc-ink); border-color: var(--ytc-ink); color: #fff; font-weight: 700; }
+.ytc-opts-nav { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.ytc-opt--nav { min-height: 44px; padding: 9px 16px; font-size: 14px; color: var(--ytc-muted); background: var(--ytc-soft); border-color: transparent; }
+/* 고른 뒤 — 고른 것만 남고 나머지는 접혀 사라진다 */
+.ytc-opts.is-done .ytc-opt { cursor: default; transform: none; box-shadow: none; }
+.ytc-opts.is-done .ytc-opt:not(.is-picked) { opacity: 0; max-height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; margin: -4px 0; border-width: 0; overflow: hidden;
+  transition: opacity .2s, max-height .35s var(--ytc-ease), padding .35s, margin .35s; }
+.ytc-opts.is-done .ytc-opt.is-picked { display: none; }
+
+.ytc-typing p { display: inline-flex; gap: 5px; padding: 12px 14px; border-radius: 16px; background: var(--ytc-soft); }
+.ytc-typing i { width: 7px; height: 7px; border-radius: 50%; background: #8e8e93; animation: ytc-bounce 1s infinite ease-in-out; }
+.ytc-typing i:nth-child(2) { animation-delay: .15s; } .ytc-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes ytc-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-6px); opacity: 1; } }
+
+/* ── 카카오톡 채널 카드 (1번 참고 그림 — 창 전체를 덮는 한 장) ── */
+.ytc-gate { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; padding: 30px 22px calc(18px + env(safe-area-inset-bottom));
+  text-align: center; overflow-y: auto;
+  background: radial-gradient(120% 60% at 0% 0%, #e6efff 0%, rgba(230, 239, 255, 0) 60%), radial-gradient(90% 50% at 100% 30%, #fff9cc 0%, rgba(255, 249, 204, 0) 60%), #fff;
+  animation: ytc-gate-in .5s var(--ytc-spring) both; }
+.ytc-gate.is-leaving { animation: ytc-gate-out .26s var(--ytc-ease) both; }
+@keyframes ytc-gate-in { from { opacity: 0; transform: translateY(40px) scale(.96); } }
+@keyframes ytc-gate-out { to { opacity: 0; transform: translateY(30px); } }
+.ytc-gate-x { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%;
+  background: #a7a7ad; color: #fff; cursor: pointer; transition: transform .3s var(--ytc-spring), background .2s; }
+.ytc-gate-x svg { width: 18px; height: 18px; fill: currentColor; }
+.ytc-gate-x:hover { transform: rotate(90deg); background: #8a8a91; }
+.ytc-gate-k { margin: 6px 0 12px; font-size: 15px; font-weight: 700; color: #6b7280; }
+.ytc-gate-h { margin: 0; font-size: 26px; line-height: 1.38; font-weight: 800; letter-spacing: -.035em; white-space: pre-line; color: #2b2f38; }
+.ytc-gate-sub { margin: 10px 0 0; font-size: 14.5px; color: var(--ytc-muted); }
+.ytc-gate-art { flex: 1 1 auto; width: 200px; min-height: 150px; max-height: 260px; margin: 10px 0; overflow: visible; }
+.ytc-art-y { animation: ytc-art-in .8s .25s var(--ytc-spring) both, ytc-bob 3.6s 1.1s ease-in-out infinite; transform-origin: 100px 50px; }
+.ytc-art-b { animation: ytc-art-in .8s .4s var(--ytc-spring) both, ytc-bob 3.6s 1.4s ease-in-out infinite reverse; transform-origin: 60px 100px; }
+.ytc-art-d { animation: ytc-bounce 1.2s 1.2s infinite ease-in-out; transform-box: fill-box; transform-origin: center; }
+.ytc-art-spark path { animation: ytc-twinkle 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.ytc-art-spark path + path { animation-delay: 1.1s; }
+.ytc-art-shadow { animation: ytc-shadow 3.6s 1.1s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes ytc-art-in { from { opacity: 0; transform: translateY(30px) scale(.5) rotate(-12deg); } }
+@keyframes ytc-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-8px) rotate(1.5deg); } }
+@keyframes ytc-twinkle { 0%, 100% { opacity: .3; transform: scale(.6) rotate(0); } 50% { opacity: 1; transform: scale(1.1) rotate(45deg); } }
+@keyframes ytc-shadow { 0%, 100% { transform: scaleX(1); opacity: .08; } 50% { transform: scaleX(.85); opacity: .05; } }
+.ytc-gate-foot { width: 100%; margin-top: auto; }
+.ytc-gate .ytc-btn { min-height: 56px; border-radius: 16px; font-size: 17px; }
+.ytc-gate .ytc-alt { margin-top: 6px; }
+
+/* ── 카톡 채팅으로 넘기기 카드 ── */
+.ytc-hand { border-color: #f4e27a; background: linear-gradient(180deg, #fffbe0 0%, #fff 46%); }
+.ytc-hand-top { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.ytc-hand-top h3 { margin: 0; }
+.ytc-hand-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--ytc-kakao); color: #3c1e1e;
+  animation: ytc-pop .5s .1s var(--ytc-spring) both, ytc-bob 3s 1s ease-in-out infinite; }
+.ytc-hand-ic svg { width: 22px; height: 22px; fill: currentColor; }
+.ytc-hand-sum { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: #fff; border: 1px dashed #d9c75a; font: inherit; font-size: 14px; line-height: 1.6;
+  color: #3a3a3f; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; animation: ytc-rise .5s .15s var(--ytc-ease) both; }
+.ytc-hand-time { margin: 0 0 12px !important; padding: 10px 12px; border-radius: 10px; background: #f4f4f6; font-size: 13.5px !important; color: #3a3a3f; }
+.ytc-hand-done { margin: 10px 0 0; text-align: center; font-size: 14px; font-weight: 700; color: #0e7a3c; }
+.ytc-alt { display: block; width: 100%; min-height: 44px; margin-top: 8px; padding: 8px; border: 0; background: none; color: var(--ytc-muted); font: inherit;
+  font-size: 13.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ytc-alt:hover { color: var(--ytc-ink); }
+
+/* ── 문의 쓰기 카드 ── */
+.ytc-card { margin: 4px 0 14px; padding: 20px 18px; border: 1px solid #ececf0; border-radius: 20px; background: #fff; box-shadow: 0 10px 30px -22px rgba(15, 18, 22, .5);
+  animation: ytc-msg-in .5s var(--ytc-ease) both; transition: opacity .3s, transform .3s var(--ytc-ease); }
+.ytc-card.is-sent { opacity: 0; transform: translateY(-14px) scale(.96); }
+.ytc-card h3 { margin: 0 0 4px; font-size: 17px; letter-spacing: -.02em; }
+.ytc-card > p { margin: 0 0 16px; color: #3a3a3f; font-size: 14px; }
+.ytc-form label { display: block; margin: 0 0 14px; font-size: 14px; font-weight: 700; }
+.ytc-form label em { font-style: normal; color: #c4161c; }
+.ytc-form label span.opt { font-weight: 500; color: var(--ytc-muted); }
+.ytc-form input[type=email], .ytc-form input[type=tel], .ytc-form input[type=text], .ytc-form textarea {
+  display: block; width: 100%; margin-top: 6px; padding: 13px 14px; border: 1px solid var(--ytc-line); border-radius: 12px; background: #fff;
+  font: inherit; font-size: 16px; font-weight: 400; color: var(--ytc-ink); transition: border-color .2s, box-shadow .25s; }
+.ytc-form textarea { min-height: 96px; resize: vertical; }
+.ytc-form input::placeholder, .ytc-form textarea::placeholder { color: #767676; }
+.ytc-form input:focus, .ytc-form textarea:focus { outline: none; border-color: var(--ytc-blue); box-shadow: 0 0 0 4px rgba(31, 108, 255, .16); }
+.ytc-form [aria-invalid=true] { border-color: #c4161c; animation: ytc-shake .4s ease; }
+.ytc-form small { display: block; margin-top: 6px; font-size: 13px; font-weight: 500; color: var(--ytc-muted); }
+.ytc-agree { display: flex !important; gap: 8px; align-items: flex-start; font-weight: 500 !important; font-size: 13px !important; color: #3a3a3f; }
+.ytc-agree input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--ytc-ink); }
+.ytc-err { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #fdecec; color: #9b1116; font-size: 14px; font-weight: 600; }
+.ytc-fine { margin: 12px 0 0; text-align: center; font-size: 13px; color: var(--ytc-muted); }
+
+/* ── 입력줄 (직접 물어볼 때 · 문의 뒤 이어 쓸 때만 나타난다) ── */
+.ytc-foot { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid #ececf0; background: #fff; }
+.ytc-slideup { animation: ytc-slideup .4s var(--ytc-ease) both; }
+@keyframes ytc-slideup { from { opacity: 0; transform: translateY(100%); } }
+.ytc-foot textarea { flex: 1; min-height: 46px; max-height: 120px; padding: 12px 16px; border: 1px solid var(--ytc-line); border-radius: 23px; resize: none;
+  font: inherit; font-size: 16px; color: var(--ytc-ink); background: var(--ytc-soft); transition: border-color .2s, background .2s; }
+.ytc-foot textarea:focus { outline: none; border-color: var(--ytc-blue); background: #fff; }
+.ytc-send { flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--ytc-ink); color: #fff; cursor: pointer; display: grid; place-items: center;
+  transition: transform .25s var(--ytc-spring), opacity .2s; }
+.ytc-send:not(:disabled):hover { transform: scale(1.08) rotate(-12deg); }
+.ytc-send:disabled { opacity: .35; cursor: default; }
+.ytc-send svg { width: 20px; height: 20px; fill: currentColor; }
+.ytc-sent svg { animation: ytc-sent .5s var(--ytc-ease); }
+@keyframes ytc-sent { 40% { transform: translate(16px, -16px); opacity: 0; } 41% { transform: translate(-16px, 16px); opacity: 0; } }
+.ytc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 520px) {
+  .ytc-panel, .ytc-panel[style] { inset: 0 !important; width: 100%; max-width: none; height: 100% !important; border-radius: 0; }
+  .ytc-panel.is-opening { animation-name: ytc-open-m; }
+  @keyframes ytc-open-m { from { opacity: 0; transform: translateY(60px); } }
+  .ytc-hhead { padding-top: calc(18px + env(safe-area-inset-top)); }
+  .ytc-chead { padding-top: calc(10px + env(safe-area-inset-top)); }
+  .ytc-dock { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .ytc-launch { width: 58px; padding: 0; justify-content: center; }
+  .ytc-launch-t { display: none; }
+  .ytc-gate-h { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ytc *, .ytc *::before, .ytc *::after { animation: none !important; transition: none !important; }
+}
+
+/* ── 운영사 상담함 (chatPages.js) ── */
+.ytc-admin-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.ytc-admin-list li + li { border-top: 1px solid #e8e8ed; }
+.ytc-admin-list a { display: grid; gap: 4px; padding: 14px 4px; color: inherit; text-decoration: none; }
+.ytc-admin-list a:hover { background: #f7f7f9; }
+.ytc-admin-q { color: #3a3a3f; }
+.ytc-admin-list small { color: #5f5f66; }
+.ytc-admin { display: grid; gap: 10px; }
+.ytc-admin-msg { max-width: 80%; padding: 10px 14px; border-radius: 14px; background: #f2f2f5; }
+.ytc-admin-msg p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ytc-admin-msg small { color: #5f5f66; }
+.ytc-admin-msg--user { justify-self: start; background: #fff; border: 1px solid #d2d2d7; }
+.ytc-admin-msg--bot { justify-self: start; }
+.ytc-admin-msg--staff { justify-self: end; background: #eaf1ff; }
+.ytc-admin-msg--note { justify-self: end; background: #fff8db; }
+.ytc-admin-msg--system { justify-self: center; background: transparent; text-align: center; }
+.ytc-admin-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 0; }
+.ytc-admin-who dt { font-size: 13px; color: #5f5f66; }
+.ytc-admin-who dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }

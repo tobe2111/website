@@ -24,6 +24,7 @@ import { buildEvidence } from "./evidence.js";
 import { resolveExtToken, makeExtToken, extSignUrl } from "./extsign.js";
 import { KEY_PREFIX } from "./apiv1.js";
 import { text } from "./http.js";
+import { CHAT_TAG } from "./homepageSite.js";
 import { parseLayout, renderHome, SECTION_CATALOG, HOME_PRESETS, pressLead, pressRow } from "./homeLayout.js";
 import { parseLandingLayout, renderLanding, LANDING_CATALOG, safeSrc } from "./franchise.js";
 import { KINDS, KIND_KEYS, PRESETS, PRESET_KEYS, kindOf, kindById, assocTerms, leadLabels, dashTitleOf, AREA_THEMES } from "./kinds.js";
@@ -5732,7 +5733,7 @@ export async function esignLanding(ctx) {
       <a href="/esign/signup" class="btn btn-primary btn-lg">무료로 시작하기</a>
       <a href="/apply?kind=esign" class="btn btn-ghost btn-lg">도입 문의</a></div>
   </div></section>`;
-  return html(layout({ title: "", base: "", user: ctx.user, body, csrf, product: { name: siteName, home: "/esign" },
+  return html(layout({ title: "", base: "", user: ctx.user, body, csrf, scripts: CHAT_TAG(), product: { name: siteName, home: "/esign" },
     description: "가입 없이 링크로 서명하는 전자계약. 서명·도장 자리를 계약서 위에 놓고 보내면 그 자리에서 체결됩니다. 위변조 검증·증적 패키지·API 연동 지원." }));
 }
 
@@ -5851,7 +5852,7 @@ export async function homepageLanding(ctx) {
       <a href="/apply?kind=franchise" class="btn btn-primary btn-lg">제작 문의하기</a>
       <a href="/esign" class="btn btn-ghost btn-lg">전자계약도 보기</a></div>
   </div></section>`;
-  return html(layout({ title: "", base: "", user, body, csrf, product,
+  return html(layout({ title: "", base: "", user, body, csrf, scripts: CHAT_TAG(), product,
     description: "프랜차이즈 가맹점 모집 랜딩페이지 제작. 브랜드 소개·가맹 절차·창업 비용·상담 신청을 한 장에 담고, 들어온 상담 신청은 DB로 관리합니다." }));
 }
 
@@ -7027,7 +7028,7 @@ export async function superConsole(ctx) {
   const body = `<section class="dash dash-shell"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">운영사 콘솔</h1>
       <p class="dash-sub">여기서 하는 일은 모든 고객사에 적용됩니다</p></div>
-      <div class="dash-head-actions"><a href="/super/ads" class="btn btn-ghost btn-sm">광고 리포트</a><a href="#new-assoc" class="btn btn-primary btn-sm" data-goto="home">＋ 새 조직</a></div></div>
+      <div class="dash-head-actions"><a href="/super/chat" class="btn btn-ghost btn-sm">챗봇 상담함</a><a href="/super/ads" class="btn btn-ghost btn-sm">광고 리포트</a><a href="#new-assoc" class="btn btn-primary btn-sm" data-goto="home">＋ 새 조직</a></div></div>
     ${flashOf(query)}
     ${loadWarnings.length ? `<div class="flash flash-err"><b>일부 정보를 불러오지 못했습니다.</b> 나머지 기능은 그대로 쓰실 수 있습니다.<br />${loadWarnings.map((w) => esc(w)).join("<br />")}</div>` : ""}
     <div class="console-grid">${sideNav}<div class="console-main">
@@ -7315,7 +7316,7 @@ export async function platformLanding(ctx) {
     <h2 class="section-title">지금 우리 상권도 시작해보세요</h2>
     <p class="section-lead">신청은 무료입니다. 검토 후 관리자 계정을 발급해 드립니다.</p>
     <a href="/apply" class="btn btn-primary btn-lg">무료 신청하기</a></div></section>`;
-  return html(layout({ title: "상인회 홈페이지 플랫폼", body, csrf, product: { name: "상인회 플랫폼", home: "/", mark: "storefront", nav: false }, description: "상인회·번영회를 위한 홈페이지를 서버·개발 없이 5분 만에. 점포 안내·지도·공지·게시판·전자서명." }));
+  return html(layout({ title: "상인회 홈페이지 플랫폼", body, csrf, scripts: CHAT_TAG(), product: { name: "상인회 플랫폼", home: "/", mark: "storefront", nav: false }, description: "상인회·번영회를 위한 홈페이지를 서버·개발 없이 5분 만에. 점포 안내·지도·공지·게시판·전자서명." }));
 }
 
 // 셀프 입점 신청 폼 (공개)
