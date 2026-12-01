@@ -97,7 +97,8 @@ function cleanIds(get, prev) {
       // 마진 숫자를 바꿨으면 확인 표시를 다시 받아야 함 (체크된 채로 숫자만 바꿔 저장하면 확인 안 된 것으로)
       (!prev || prev.margin == null || Math.round(clampNum(get("margin"), 1, 100, prev.margin) * 10) / 10 === Number(prev.margin)
         || ["1", "on", "true", true].includes(get("margin_reconfirm"))),
-    maxDailyCost: Math.round(clampNum(get("max_daily_cost"), 0, 1e9, Number(prev.max_daily_cost) || 0) / 1000) * 1000 };
+    maxDailyCost: Math.round(clampNum(get("max_daily_cost"), 0, 1e9, Number(prev.max_daily_cost) || 0) / 1000) * 1000,
+    targetRoas: Math.round(clampNum(get("target_roas"), 0, 5000, Number(prev.target_roas) || 0)) };
 }
 // 자동 운영이 한 주에 바꿀 수 있는 광고비 폭(±%) — 5~50, 기본 15
 export const SPEND_GUARD_DEFAULT = 15;
@@ -163,6 +164,7 @@ export function clientOut(r) {
     productMargins: parseMargins(r.product_margins), experiment: !!r.experiment, autopilot: !!r.autopilot,
     autopilotPlus: !!r.autopilot_plus, goal: r.goal === "growth" ? "growth" : "profit", hasNaverKey: !!r.naver_creds,
     sentOn: r.sent_on || "",
+    targetRoas: Number(r.target_roas) || 0,
     setupBrief: (() => { try { return r.setup_brief ? JSON.parse(r.setup_brief) : null; } catch { return null; } })(),
   };
   if (r.last_at) o.last = { at: r.last_at, cost: r.last_cost, profit: r.last_profit, sales: r.last_sales, alerts: r.last_alerts || 0 };
@@ -229,11 +231,11 @@ export async function saveReport(db, id, report, text) {
 
 export async function updateClientSettings(db, id, s) {
   await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?,
-    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=?, autopilot_plus=?, goal=?, spend_guard=?, max_daily_cost=?, margin_confirmed=?,
+    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=?, autopilot_plus=?, goal=?, spend_guard=?, max_daily_cost=?, margin_confirmed=?, target_roas=?,
     autopilot_on_at = CASE WHEN ?=1 AND autopilot=0 THEN ? WHEN ?=0 THEN '' ELSE autopilot_on_at END WHERE customer_id=?`,
     s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily",
     s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", s.convBasis || "purchase", s.refundRate ?? "", s.experiment ? 1 : 0, s.autopilot ? 1 : 0, s.autopilotPlus ? 1 : 0, s.goal === "growth" ? "growth" : "profit",
-    Number(s.spendGuard) || SPEND_GUARD_DEFAULT, Number(s.maxDailyCost) || 0, s.marginConfirmed ? 1 : 0,
+    Number(s.spendGuard) || SPEND_GUARD_DEFAULT, Number(s.maxDailyCost) || 0, s.marginConfirmed ? 1 : 0, Number(s.targetRoas) || 0,
     s.autopilot ? 1 : 0, kstToday(), s.autopilot ? 1 : 0, String(id));
 }
 export async function rotateClientToken(db, id) {

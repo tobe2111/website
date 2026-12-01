@@ -1392,3 +1392,13 @@ test("자동 실행 깨우기: 시험 실행이 아침에 다녀가도 실제 �
   await D.setSetting(db3, A.SEND_LAST_KEY, new Date(at("2026-12-03T07:22:00")).toISOString());
   assert.deepEqual((await kickAds({ ...env2, DB: db3 }, at("2026-12-03T07:30:00"), ok)).done, []);
 });
+
+test("목표 ROAS: 고객 설정에 저장되고 자동 실행 sync 응답에 실린다 (범위 밖은 잘림)", async () => {
+  await A.syncClients(env.DB, [{ id: "44001", name: "목표" }]);
+  await postForm("/super/ads/client/44001", superJar, { name: "목표", margin: "30", target_roas: "500" });
+  let j = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
+  assert.equal(j.clients["44001"].targetRoas, 500);
+  await postForm("/super/ads/client/44001", superJar, { name: "목표", margin: "30", target_roas: "999999" });
+  j = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
+  assert.equal(j.clients["44001"].targetRoas, 5000);
+});
