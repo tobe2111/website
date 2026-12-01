@@ -1358,3 +1358,14 @@ test("연동 API credentials: 열쇠 칸의 네이버 검색 키가 있으면 �
   await D.setSetting(env.DB, "key_NAVER_SEARCH_ID", "");
   forgetStoredKeys(env.DB);
 });
+
+test("처음 발송을 켜면 서비스 시작일이 오늘로 (비어 있을 때만 — 효과 증명의 기준)", async () => {
+  await A.syncClients(env.DB, [{ id: "55001", name: "시작일" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET started_at='' WHERE customer_id='55001'");
+  await postForm("/super/ads/client/55001", superJar, { name: "시작일", margin: "30", enabled: "1" });
+  const c = await A.getClient(env.DB, "55001");
+  assert.match(c.started_at, /^\d{4}-\d{2}-\d{2}$/);
+  await D.run(env.DB, "UPDATE ads_clients SET started_at='2026-01-01' WHERE customer_id='55001'");
+  await postForm("/super/ads/client/55001", superJar, { name: "시작일", margin: "30", enabled: "1" });
+  assert.equal((await A.getClient(env.DB, "55001")).started_at, "2026-01-01");   // 이미 있으면 그대로
+});
