@@ -435,3 +435,13 @@ test("검토 반영 — 빠른 시작 '확인함'은 손댄 줄만 · 미리보�
   assert.match(decodeURIComponent(r.headers.get("location") || ""), /자동 운영은 쉽니다/);
   assert.equal((await A.getClient(env.DB, "1212")).margin_confirmed, 0);
 });
+
+test("운영 콘솔 '오늘 손볼 곳' — 고객마다 가장 급한 한 가지", async () => {
+  await A.syncClients(env.DB, [{ id: "6001", name: "손볼가게" }]);
+  const rep = { generatedAt: "2026-12-01T07:00", totals: { cost: 500000 }, mode: "profit", alerts: [],
+    items: [{ id: "nkw-1", name: "비싼키워드", verdict: "중단 검토", cost: 300000 }, { id: "nkw-2", name: "좋은키워드", verdict: "증액", cost: 100000, profit: 90000 }] };
+  await A.saveReport(env.DB, "6001", rep, JSON.stringify(rep));
+  const page = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(page, /오늘 손볼 곳/);
+  assert.match(page, /&#39;비싼키워드&#39; 광고 끄기 검토/);
+});
