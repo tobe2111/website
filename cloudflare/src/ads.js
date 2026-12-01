@@ -760,6 +760,8 @@ export function actionEffect(a, report, coupang, today = kstToday()) {
     out.daysLeft = Math.max(1, dayNum(done) + win - dayNum(today));
     return out;
   }
+  // 기기 가중치는 광고그룹 전체에 걸린 설정이라 키워드 하나처럼 재지 않는다 ('리포트에 없음 — 꺼진 것으로 봄'으로 잘못 보이지 않게)
+  if (a.op === "device_weight") { out.measuring = false; out.unmeasured = true; out.after = b; return out; }
   const item = findItem(a.platform, report, coupang, a.item_id);
   const after = item ? statsOf(item, p).perDay : { cost: 0, clk: 0, sales: 0, profit: 0 };
   out.measuring = false;
@@ -925,6 +927,8 @@ export const APPLY_OPS = { bid_down: "입찰가 낮춤", bid_up: "입찰가 올�
 // 기기 입찰 가중치 — 네이버 API 명세(ncc-heroes-ncc.json): PUT /ncc/adgroups/{id}?fields=networkBidWeight, 10~500%
 const WEIGHT_FIELD = { PC: "pcNetworkBidWeight", MOBILE: "mobileNetworkBidWeight" };
 const WEIGHT_MIN = 10;
+const WEIGHT_REST_DAYS = 28;      // 한 번 낮춘 광고그룹 · 기기는 한 측정 기간 동안 다시 낮추지 않음 (낮춘 효과가 데이터에 쌓이기 전에 또 내려가지 않게)
+const weightItem = (id) => String(id).replace(/\|\d{2,3}$/, "");
 const CONTROL_MSG = "대조군 — 비교를 위해 그대로 둡니다.";
 const round10 = (v) => Math.round(v / 10) * 10;
 export function proposeBid(live, { dir, step = 0.2, suggested = 0, maxBid = 0 }) {
@@ -972,7 +976,9 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
   const cid = client.customer_id;
   report = await attachControls(db, cid, report);
   const isAuto = !!(opts && opts.by === "auto");
-  if (await recentlyApplied(db, cid, itemId, isAuto)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다(자동 운영은 되돌린 뒤 28일도 쉼). 효과가 데이터에 쌓인 뒤 다시 해 주세요." };
+  // 기기 가중치는 같은 광고그룹 · 기기를 한 항목으로 본다 (제안 비율이 바뀌어도 7일 잠금 · 되돌리기 순서가 이어지게)
+  const lockItem = op === "device_weight" ? weightItem(itemId) : itemId;
+  if (await recentlyApplied(db, cid, lockItem, isAuto)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다(자동 운영은 되돌린 뒤 28일도 쉼). 효과가 데이터에 쌓인 뒤 다시 해 주세요." };
   const genAt = Date.parse(report.generatedAt || "");
   if (!preview && (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY))
     return { error: `리포트가 ${REPORT_MAX_AGE_DAYS}일보다 오래돼 적용하지 않습니다. 새 리포트가 온 뒤 다시 해 주세요.` };
@@ -980,7 +986,7 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
   // 같은 항목을 두 창에서 동시에 누르면 둘 다 7일 잠금을 통과하므로, 네이버를 부르기 전에 잠금을 먼저 잡는다
   // 잠금은 '2분 안에 잡힌 것'이면 유효 (분 단위로 비교하면 12:00:59 와 12:01:00 이 서로 다른 분이라 둘 다 통과했음).
   // 정상 종료 때는 finally 에서 지우고, 도중에 죽으면 2분 뒤 저절로 풀린다.
-  const lockKey = cap(`applylock:${cid}:${itemId}`, 120);
+  const lockKey = cap(`applylock:${cid}:${lockItem}`, 120);
   const nowIso = new Date().toISOString();
   const staleBefore = new Date(Date.now() - 2 * 60 * 1000).toISOString();
   const lk = await D.first(db, `INSERT INTO ads_limits (k, day, n) VALUES (?,?,1)
@@ -989,7 +995,7 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
     RETURNING n`, lockKey, nowIso, staleBefore, staleBefore);
   if (!lk || Number(lk.n) > 1) return { error: "같은 항목을 지금 적용하고 있습니다. 잠시 뒤 결과를 확인해 주세요." };
   try {
-    if (await recentlyApplied(db, cid, itemId, isAuto)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다." };
+    if (await recentlyApplied(db, cid, lockItem, isAuto)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다." };
     return await applyCore(env, db, client, { itemId, op, expected, preview }, report, opts);
   } finally {
     await D.run(db, "DELETE FROM ads_limits WHERE k=?", lockKey).catch(() => {});
@@ -1402,17 +1408,22 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const got = await getObject(env, cid, "adgroup", gid, opts);
     if (!got.ok || !got.data) return { error: got.error || "네이버에서 광고그룹을 읽지 못했습니다." };
     const obj = got.data;
+    const base = weightItem(itemId);
+    if (await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND undone_at='' AND done_at > ?",
+      cid, base, new Date(Date.now() - WEIGHT_REST_DAYS * DAY).toISOString()))
+      return { error: `이 광고그룹의 ${dev === "PC" ? "PC" : "모바일"} 가중치는 ${WEIGHT_REST_DAYS}일 안에 이미 낮췄습니다. 효과가 쌓인 뒤 새 리포트로 다시 판단합니다.` };
+    // 비율은 '목표 가중치' — 지금 값에 곱하지 않는다 (같은 제안을 다시 눌러 70 → 49 → … 로 계속 내려가지 않게)
     const live = Number(obj[key]) || 100;
     const lo = Math.ceil((live * (1 - MAX_CHANGE)) / 10) * 10;
-    const after = Math.max(WEIGHT_MIN, lo, Math.round((live * pct) / 100 / 10) * 10);
-    if (after >= live) return { error: "이미 그만큼 낮춰져 있습니다." };
+    const after = Math.max(WEIGHT_MIN, lo, pct);
+    if (after >= live) return { error: `이미 목표(${pct}%) 이하입니다 — 지금 ${live}%.` };
     const name = `${obj.name || gid} · ${dev === "PC" ? "PC" : "모바일"} 가중치`;
     const label = `'${obj.name || gid}' ${dev === "PC" ? "PC" : "모바일"} 입찰 가중치 ${live}% → ${after}%`;
     if (preview) return { preview: true, label, before: live, after };
     if (String(expected ?? "") !== String(after)) return { error: "그 사이 네이버의 지금 값이 바뀌었습니다. 다시 눌러 확인해 주세요." };
     const r = await putObject(env, cid, "adgroup", { ...obj, [key]: after }, "networkBidWeight", opts);
     if (!r.ok) return { error: `${r.error} 네이버 광고시스템 → 광고그룹 → 기본 설정의 입찰 가중치에서 직접 바꿔 주세요.` };
-    await logApplied(db, client, { by: opts && opts.by, itemId, name, level: "adgroup", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
+    await logApplied(db, client, { by: opts && opts.by, itemId: base, name, level: "adgroup", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
       apply: { level: "adgroup", field: "networkBidWeight", weightKey: key, objId: gid, beforeValue: live, afterValue: after, status: r.status } });
     return { ok: true, label };
   }

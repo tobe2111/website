@@ -670,7 +670,17 @@ test("기기 입찰 가중치: 계획표에 실린 광고그룹만 · 낮추기�
   assert.equal(store["grp-w1"].pcNetworkBidWeight, 70);
   assert.equal(store["grp-w1"].mobileNetworkBidWeight, 100);          // 다른 기기는 그대로
   const [a] = await A.listActions(env.DB, "5001");
+  assert.equal(a.item_id, "dev:grp-w1|PC");                           // 비율을 뺀 id 로 잠금 · 되돌리기
+  // 비율이 바뀐 제안(80%)이어도 같은 광고그룹 · 기기는 28일 쉼 (계속 내려가지 않게)
+  const rep80 = { ...rep, plan: [{ id: "x", apply: [{ op: "device_weight", id: "dev:grp-w1|PC|80" }] }] };
+  assert.match((await A.applyAction(envKeys, env.DB, c, { itemId: "dev:grp-w1|PC|80", op: "device_weight", preview: true }, rep80, o)).error, /7일|28일/);
+  const eff = A.actionEffect({ ...a, done_at: new Date(Date.now() - 60 * 86400000).toISOString() }, { period: { since: new Date().toISOString().slice(0, 10), days: 28 } });
+  assert.equal(eff.unmeasured, true);                                  // '리포트에 없음 — 꺼진 것으로 봄'이 아님
   assert.equal((await A.undoAction(envKeys, env.DB, c, a.id, o)).ok, true);
   assert.equal(store["grp-w1"].pcNetworkBidWeight, 100);
+  // 목표 가중치 — 이미 목표 이하면 바꾸지 않음
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  store["grp-w1"].pcNetworkBidWeight = 60;
+  assert.match((await A.applyAction(envKeys, env.DB, c, { itemId: "dev:grp-w1|PC|70", op: "device_weight", preview: true }, rep, o)).error, /목표\(70%\) 이하/);
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });

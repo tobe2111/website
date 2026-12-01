@@ -515,7 +515,8 @@
     if (!ACTS.length) return "";
     var rows = ACTS.map(function (a) {
       var e = a.effect || {}, b = e.before || {}, af = e.after || {};
-      var eff = e.measuring ? '<span class="ads-muted">효과 측정 중 (' + cnt(e.daysLeft) + "일 남음)</span>"
+      var eff = e.unmeasured ? '<span class="ads-muted">광고그룹 전체 설정 — 계정 전체 클릭 1번 비용 변화로 봅니다 (리포트의 기기별 표)</span>'
+        : e.measuring ? '<span class="ads-muted">효과 측정 중 (' + cnt(e.daysLeft) + "일 남음)</span>"
         : "하루 광고비 " + won(b.cost) + " → " + won(af.cost) + (R && R.mode === "efficiency" ? "" : "<br>하루 이익 " + won(b.profit) + " → " + won(af.profit)) +
           "<br>" + (n(e.saved) >= 0 ? '<b class="ads-up">아낀 광고비 약 ' + won(e.saved) + "</b>" : '<b class="ads-down">광고비 ' + won(-n(e.saved)) + " 증가</b>") +
           (e.gone ? ' <span class="ads-muted">(최신 리포트에 없음 — 꺼진 것으로 봄)</span>' : "") +
