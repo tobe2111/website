@@ -328,3 +328,11 @@ test("검토 반영 — 가짜 문의 막기 · 같은 날 광고 방문이 출�
   assert.equal(s.total.otherLeads, 1);
   assert.equal(T.ipKey("2001:db8:1:1:aaaa::1"), "2001:db8:1:1");
 });
+
+test("ads. 로 시작하는 주소(ads.ur-team.com)의 첫 화면은 광고 리포트 소개로", async () => {
+  const r = await worker.fetch(new Request("https://ads.ur-team.com/", { redirect: "manual" }), env, { waitUntil() {}, passThroughOnException() {} });
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get("location"), "/ads");
+  const other = await f("/");
+  assert.notEqual(other.headers.get("location"), "/ads");
+});

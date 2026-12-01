@@ -680,6 +680,11 @@ async function handle(request, env) {
     return finalize(await h({ ...baseCtx, params: {} }), setCookies, env, timing, url.origin + pathname);
   }
 
+  // 광고 리포트 전용 주소(ads.ur-team.com 처럼 'ads.' 로 시작하는 도메인) — 첫 화면을 광고 리포트 소개로.
+  // 나머지 주소(/ads/r/…, /super/ads, /ct/…)는 원래 길 그대로라 고객 링크 · 추적 코드가 어느 주소로든 열린다.
+  if (pathname === "/" && request.method === "GET" && /^ads\./i.test(url.hostname))
+    return finalize(redirect("/ads", 302), setCookies, env, timing);
+
   // 테넌트 라우트 — ① BASE_DOMAIN 서브도메인/경로(/t/:slug) ② 상인회별 개별 도메인(custom_domain)
   let t = resolveTenant(env, url.hostname, pathname);
   let assocPre = null;
