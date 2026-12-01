@@ -807,6 +807,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <label>최고 입찰가 <small>(적용 한도 · 0=없음)</small><input type="number" name="max_bid" value="${esc(c.max_bid || 0)}" min="0" max="100000" step="10" inputmode="numeric" /></label>
         <label>자동 운영 주간 광고비 변동 한도 <small>(±%, 고객 동의 범위)</small><input type="number" name="spend_guard" value="${esc(c.spend_guard || 15)}" min="5" max="50" step="1" inputmode="numeric" /></label>
         <label>하루 광고비 상한 <small>(원, 부가세 포함 · 0=없음, 이 위로는 자동으로 안 늘림)</small><input type="number" name="max_daily_cost" value="${esc(c.max_daily_cost || 0)}" min="0" step="1000" inputmode="numeric" /></label>
+        <label>목표 ROAS % <small>(실제 ROAS 기준 · 0=없음 · 이익은 나도 목표에 못 미치면 조금 낮춤)</small><input type="number" name="target_roas" value="${esc(c.target_roas || 0)}" min="0" max="5000" step="10" inputmode="numeric" /></label>
         <label>휴대폰 <small>(알림톡)</small><input type="tel" name="phone" value="${esc(c.phone || "")}" maxlength="20" placeholder="010-0000-0000" autocomplete="off" /></label>
         <label>담당자<input type="text" name="manager" value="${esc(c.manager || "")}" maxlength="40" placeholder="예: 김대리" /></label>
         <label>메타 광고 계정 ID<input type="text" name="meta_account_id" value="${esc(c.meta_account_id || "")}" maxlength="30" placeholder="act_1234567890" autocomplete="off" /></label>
