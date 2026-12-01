@@ -1549,6 +1549,17 @@ export async function connectionCheck(env, db, opts = {}) {
   return result;
 }
 // 콘솔의 '지금 실행' — 점검 또는 시험 실행만 (실제 고객 발송은 매일 아침 예약 실행이 함)
+// 시험용 한 번에 켜기 — 발송 꺼진 고객을 모두 켜고, 받을 메일이 빈 고객은 운영사가 적은 메일로 채움 (고객에게 가지 않게)
+export async function superAdsBulkEnable(ctx) {
+  const email = String(ctx.form.get("email") || "").trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return back(`${HERE}#clients`, "받을 메일(내 메일)을 올바르게 넣어 주세요.", true);
+  const off = await D.all(ctx.db, "SELECT customer_id FROM ads_clients WHERE enabled=0");
+  await D.run(ctx.db, "UPDATE ads_clients SET email=? WHERE enabled=0 AND TRIM(email)=''", email);
+  await D.run(ctx.db, "UPDATE ads_clients SET enabled=1 WHERE enabled=0");
+  await audit(ctx, "광고고객일괄발송켜기", `${off.length}곳`);
+  return back(`${HERE}#clients`, `${off.length}곳의 발송을 켰습니다. 받을 메일이 비어 있던 고객은 ${email} 로 받습니다 — 실제 고객에게 보내려면 고객마다 메일을 바꿔 주세요.`);
+}
+
 export async function superAdsRunRequest(ctx) {
   const mode = Object.hasOwn(RUN_REQ_MODES, ctx.form.get("mode")) ? ctx.form.get("mode") : "";
   if (!mode) return back(`${HERE}#sync`, "실행 종류를 골라 주세요.", true);

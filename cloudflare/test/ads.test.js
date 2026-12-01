@@ -1299,3 +1299,17 @@ test("자동 실행 깨우기: 키가 있으면 '지금 실행' · 아침 리포
   await kickAds({ DB: db2, GITHUB_ACTIONS_TOKEN: env2.GITHUB_ACTIONS_TOKEN }, at("2026-12-02T14:15:00"), deny);
   assert.equal(JSON.parse(await D.getSetting(db2, KICK_KEY)).lastError.status, 403);
 });
+
+test("시험용 한 번에 켜기: 꺼진 고객 모두 발송 켜고, 빈 메일만 운영사 메일로 (있는 메일은 그대로)", async () => {
+  await A.syncClients(env.DB, [{ id: "77001", name: "가" }, { id: "77002", name: "나" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET email='boss@x.kr' WHERE customer_id='77002'");
+  const bad = await postForm("/super/ads/bulk-enable", superJar, { email: "nope" });
+  assert.match(decodeURIComponent(bad.headers.get("location") || ""), /올바르게/);
+  const r = await postForm("/super/ads/bulk-enable", superJar, { email: "Me@Ur.kr" });
+  assert.equal(r.status, 303);
+  const a1 = await A.getClient(env.DB, "77001"), a2 = await A.getClient(env.DB, "77002");
+  assert.equal(a1.enabled, 1); assert.equal(a1.email, "me@ur.kr");
+  assert.equal(a2.enabled, 1); assert.equal(a2.email, "boss@x.kr");
+  const denied = await f("/super/ads/bulk-enable", { method: "POST", headers: { cookie: adminJar, origin: BASE, "content-type": "application/x-www-form-urlencoded" }, body: "email=a@b.kr" });
+  assert.notEqual(denied.status, 303);
+});
