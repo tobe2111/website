@@ -1257,3 +1257,45 @@ test("콘솔 '지금 실행': 운영사가 요청 → 자동 실행이 연동 �
   const denied = await f("/super/ads/run", { method: "POST", headers: { cookie: adminJar, origin: BASE, "content-type": "application/x-www-form-urlencoded" }, body: "mode=test" });
   assert.notEqual(denied.status, 303);
 });
+
+test("자동 실행 깨우기: 키가 있으면 '지금 실행' · 아침 리포트(안 돌았을 때만) · 매시 이상 감지를 이 사이트가 시작", async () => {
+  const { kickAds, KICK_KEY } = await import("../src/adsKick.js");
+  const db = makeEnv().DB;
+  const calls = [];
+  const fx = async (u, init) => { calls.push({ u: String(u), b: JSON.parse(init.body), auth: init.headers.authorization }); return { ok: true, status: 204 }; };
+  const at = (kstIso) => Date.parse(kstIso + "+09:00");
+  // 키 없으면 아무것도 안 함
+  assert.equal((await kickAds({ DB: db }, at("2026-12-02T07:30:00"), fx)).skipped, "no-token");
+  const env2 = { DB: db, GITHUB_ACTIONS_TOKEN: "github_pat_" + "a".repeat(40) };
+  // 07:30, 오늘 실행이 안 다녀감 → 매일 리포트 시작 (send)
+  let r = await kickAds(env2, at("2026-12-02T07:30:00"), fx);
+  assert.deepEqual(r.done, ["daily"]);
+  assert.match(calls[0].u, /tobe2111\/revate\/actions\/workflows\/naver-ads-report\.yml\/dispatches$/);
+  assert.deepEqual(calls[0].b, { ref: "main", inputs: { mode: "send" } });
+  assert.match(calls[0].auth, /^Bearer github_pat_/);
+  // 10분 뒤엔 또 시작하지 않음 (1시간 간격, 최대 2번)
+  r = await kickAds(env2, at("2026-12-02T07:40:00"), fx);
+  assert.deepEqual(r.done, []);
+  // 자동 실행이 다녀갔으면 다시 시작하지 않음
+  await D.setSetting(db, A.SYNC_LAST_KEY, new Date(at("2026-12-02T07:50:00")).toISOString());
+  r = await kickAds(env2, at("2026-12-02T08:45:00"), fx);
+  assert.deepEqual(r.done, []);
+  // 09:12 → 이상 감지 한 번, 같은 시간엔 다시 안 함
+  r = await kickAds(env2, at("2026-12-02T09:12:00"), fx);
+  assert.deepEqual(r.done, ["watch"]);
+  assert.match(calls.at(-1).u, /naver-ads-watch\.yml/);
+  assert.deepEqual((await kickAds(env2, at("2026-12-02T09:17:00"), fx)).done, []);
+  // '지금 실행' 요청은 바로 시작 + 시작 표시
+  await D.setSetting(db, A.RUN_REQ_KEY, JSON.stringify({ mode: "test", learn: true, at: new Date(at("2026-12-02T09:20:00")).toISOString() }));
+  r = await kickAds(env2, at("2026-12-02T09:21:00"), fx);
+  assert.deepEqual(r.done, ["run:test"]);
+  assert.deepEqual(calls.at(-1).b.inputs, { mode: "test", learn: "true" });
+  assert.ok(JSON.parse(await D.getSetting(db, A.RUN_REQ_KEY)).startedAt);
+  // 정오 넘으면 아침 리포트는 시작하지 않음
+  const db2 = makeEnv().DB;
+  assert.deepEqual((await kickAds({ DB: db2, GITHUB_ACTIONS_TOKEN: env2.GITHUB_ACTIONS_TOKEN }, at("2026-12-02T13:15:00"), fx)).done, ["watch"]);
+  // GitHub 가 거절하면 기록
+  const deny = async () => ({ ok: false, status: 403 });
+  await kickAds({ DB: db2, GITHUB_ACTIONS_TOKEN: env2.GITHUB_ACTIONS_TOKEN }, at("2026-12-02T14:15:00"), deny);
+  assert.equal(JSON.parse(await D.getSetting(db2, KICK_KEY)).lastError.status, 403);
+});
