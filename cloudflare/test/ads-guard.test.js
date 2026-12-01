@@ -144,7 +144,7 @@ test("자동 운영: 꺼져 있으면 안 함 · 이상 신호 날은 쉼 · 입
   const store = { "nkw-u1": { nccKeywordId: "nkw-u1", bidAmt: 1000, useGroupBidAmt: false },
                   "nad-lose": { nccAdId: "nad-lose", nccAdgroupId: "grp-a", userLock: false } };
   const o = { fetchImpl: naverMock(store).fn };
-  const rep = { generatedAt: new Date().toISOString(), totals: {}, settings: { step: 0.2 }, alerts: [],
+  const rep = { generatedAt: new Date().toISOString(), totals: { cost: 280000 }, settings: { step: 0.2 }, alerts: [],
     period: { since: new Date(Date.now() - 10 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 },
     items: [{ id: "nkw-u1", name: "올릴것", campaign: "c", verdict: "증액", cost: 5000, clk: 50 }],
     adTests: [{ adgroupId: "grp-a", loserAdId: "nad-lose", loser: "진 문구", campaign: "c" }],
@@ -230,7 +230,7 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
                   "cmp-1": { nccCampaignId: "cmp-1", dailyBudget: 10000 } };
   const mock = naverMock(store);
   const o = { fetchImpl: mock.fn };
-  const rep = { generatedAt: new Date().toISOString(), totals: { profit: 50000 }, settings: { step: 0.2 }, alerts: [],
+  const rep = { generatedAt: new Date().toISOString(), totals: { profit: 50000, cost: 2000000 }, settings: { step: 0.2 }, alerts: [],
     period: { since: new Date(Date.now() - 10 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 },
     items: [], campaigns: [{ id: "cmp-1", name: "잘됨", verdict: "증액", cost: 1, clk: 1 }],
     adCopy: [{ adId: "nad-base", adgroupId: "grp-b", campaign: "c", adgroup: "g", headline: "옛 제목", description: "옛 설명", suggestions: [{ headline: "새 제목", description: "새 설명" }] }],
@@ -545,7 +545,7 @@ test("실험 대조군: 판정이 바뀌어 표시가 사라져도 · 표가 잘
   await env.DB.prepare("DELETE FROM ads_actions").run();
   const day = 86400000;
   await A.syncClients(env.DB, [{ id: "5060", name: "실험" }]);
-  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5060'");
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01', experiment=1 WHERE customer_id='5060'");
   const c = await A.getClient(env.DB, "5060");
   // 실험 시작 때 저장된 대조군: nkw-ctl
   await D.run(env.DB, "INSERT INTO ads_experiments (customer_id, started_at, snapshot_json, status) VALUES ('5060','2026-11-01',?, 'running')",
@@ -569,4 +569,28 @@ test("실험 대조군: 판정이 바뀌어 표시가 사라져도 · 표가 잘
   assert.equal(n.done.length, 0, JSON.stringify(n));                  // 표에 없는 대조군의 광고그룹엔 제외 키워드도 안 넣음
   await env.DB.prepare("DELETE FROM ads_experiments WHERE customer_id='5060'").run();
   await env.DB.prepare("DELETE FROM ads_actions").run();
+});
+
+test("2차 독립 검토 반영: 새 키워드 하루 광고비 · 광고비 모를 땐 안 늘림 · 연휴엔 되돌리기도 쉼 · 명절표 · 마진 바뀌면 다시 확인", async () => {
+  // 검색어 후보: 3일치 광고비 ÷ 3 (28일로 나누던 것) · AI 제안: 검색수로 어림한 estDaily
+  const rep = { period: { days: 28 }, positiveKeywords: [{ term: "a", adgroupId: "g", cost: 30000, costDays: 3 }, { term: "b", adgroupId: "g", cost: 0, estDaily: 4200, source: "ai" }] };
+  assert.equal(A.newKeywordDaily(rep, "pos:g|a"), 10000);
+  assert.equal(A.newKeywordDaily(rep, "pos:g|b"), 4200);
+  // 계정 하루 광고비를 모르면 늘리는 조치는 하지 않음
+  await A.syncClients(env.DB, [{ id: "5070", name: "모름" }]);
+  const c0 = await A.getClient(env.DB, "5070");
+  const g = await A.spendGuard(env.DB, c0, { totals: {}, period: {}, positiveKeywords: rep.positiveKeywords });
+  assert.equal(g.check("pos:g|a", "add_keyword", {}).ok, false);
+  // 연휴 앞뒤엔 되돌리기도 쉼
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5070'");
+  const r0 = { generatedAt: new Date().toISOString(), totals: {}, alerts: [], items: [], period: { since: "2026-09-01", until: "2026-09-24", days: 24 } };
+  await A.saveReport(env.DB, "5070", r0, JSON.stringify(r0));
+  assert.match((await A.autopilotRun(envKeys, env.DB, await A.getClient(env.DB, "5070"), "undo", {}, "2026-09-25")).skipped, /추석/);
+  // 명절표는 내년까지 덮고 있어야 함 — 이 검사가 실패하면 HOLIDAY_TABLE 에 다음 해 설날 · 추석을 넣을 때
+  assert.ok(A.HOLIDAY_TABLE_LAST_YEAR >= new Date().getFullYear() + 1, "설날 · 추석 날짜표에 내년 날짜를 넣어 주세요");
+  // 마진 숫자를 바꾸면 '확인함'이 체크돼 있어도 다시 받아야 함
+  const prev = { margin: 25, margin_confirmed: 1 };
+  assert.equal(A.normalizeSettings({ margin: "25", margin_confirmed: "1" }, prev).marginConfirmed, true);
+  assert.equal(A.normalizeSettings({ margin: "30", margin_confirmed: "1" }, prev).marginConfirmed, false);
+  assert.equal(A.normalizeSettings({ margin: "30", margin_confirmed: "1", margin_reconfirm: "1" }, prev).marginConfirmed, true);
 });

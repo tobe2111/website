@@ -90,7 +90,10 @@ function cleanIds(get, prev) {
     goal: get("goal") === "growth" ? "growth" : get("goal") === "profit" ? "profit" : (prev.goal || "profit"),
     spendGuard: guardPctOf(get("spend_guard"), prev),
     // 운영사가 '고객에게 마진을 확인함'을 체크했거나 이미 확인된 고객 — 마진이 바뀌면 다시 체크해야 함
-    marginConfirmed: ["1", "on", "true", true].includes(get("margin_confirmed")),
+    marginConfirmed: ["1", "on", "true", true].includes(get("margin_confirmed")) &&
+      // 마진 숫자를 바꿨으면 확인 표시를 다시 받아야 함 (체크된 채로 숫자만 바꿔 저장하면 확인 안 된 것으로)
+      (!prev || prev.margin == null || Math.round(clampNum(get("margin"), 1, 100, prev.margin) * 10) / 10 === Number(prev.margin)
+        || ["1", "on", "true", true].includes(get("margin_reconfirm"))),
     maxDailyCost: Math.round(clampNum(get("max_daily_cost"), 0, 1e9, Number(prev.max_daily_cost) || 0) / 1000) * 1000 };
 }
 // 자동 운영이 한 주에 바꿀 수 있는 광고비 폭(±%) — 5~50, 기본 15
@@ -387,7 +390,9 @@ export async function superAdsSave(ctx) {
     await audit(ctx, "광고계정키저장", `고객번호 ${c.customer_id}`);
   }
   const note = (s.badEmails.length ? ` 형식이 틀린 메일 ${s.badEmails.length}개는 빼고 저장했습니다.` : "")
-    + (s.badFields.length ? ` ${s.badFields.join(" · ")} 형식이 맞지 않아 그 칸은 바꾸지 않았습니다.` : "");
+    + (s.badFields.length ? ` ${s.badFields.join(" · ")} 형식이 맞지 않아 그 칸은 바꾸지 않았습니다.` : "")
+    + (c.margin_confirmed && !s.marginConfirmed && form.get("margin_confirmed") === "1"
+      ? " 마진을 바꿔 '확인함'을 풀었습니다 — 고객에게 새 마진을 확인한 뒤 다시 체크해 저장해 주세요 (그때까지 자동 운영은 쉼)." : "");
   return back(`${HERE}#c-${c.customer_id}`, `저장했습니다.${note}`, !!note);
 }
 
@@ -560,7 +565,7 @@ export function actionEffect(a, report, coupang, today = kstToday()) {
   let before = {};
   try { before = JSON.parse(a.before_json || "{}") || {}; } catch {}
   const b = before.perDay || { cost: 0, profit: 0 };
-  const done = String(a.done_at).slice(0, 10);
+  const done = kstToday(Date.parse(a.done_at) || 0);      // 한국 날짜로 (아침 7시대 조치는 UTC 로는 전날)
   const p = periodOf(a.platform, report, coupang);
   const win = Number(before.days) || 14;
   const out = { before: b, after: null, measuring: true, daysLeft: 0, saved: 0, profitChange: 0, daysSince: Math.max(0, dayNum(today) - dayNum(done)) };
@@ -818,12 +823,20 @@ const perDayOf = (item, report) => {
   return item && days > 0 ? (Number(item.cost) || 0) / days : 0;
 };
 const NEW_KEYWORD_MIN_DAILY = 1000;
+// 새 키워드 하루 광고비 어림: AI 제안은 엔진이 검색수로 어림한 estDaily, 검색어 후보는 그 검색어가 쓴 광고비 ÷ 그 기간(costDays, 보통 3일)
+export function newKeywordDaily(report, itemId) {
+  const pk = (Array.isArray(report && report.positiveKeywords) ? report.positiveKeywords : []).find((x) => x && `pos:${x.adgroupId || ""}|${x.term}` === String(itemId));
+  if (!pk) return NEW_KEYWORD_MIN_DAILY;
+  const days = Number(pk.costDays) > 0 ? Number(pk.costDays) : Number(report.period && report.period.days) || 1;
+  return Math.max(NEW_KEYWORD_MIN_DAILY, Number(pk.estDaily) || 0, (Number(pk.cost) || 0) / days);
+}
 export async function spendGuard(db, client, report) {
   const days = Number(report && report.period && report.period.days) || 0;
   const base = days > 0 ? (Number(report.totals && report.totals.cost) || 0) / days : 0;
   const pct = (Number(client.spend_guard) || SPEND_GUARD_DEFAULT) / 100;
   const cap = Number(client.max_daily_cost) || 0;
   const vat = !!(report && report.settings && report.settings.vat);
+  const capBase = vat ? base : base * 1.1;          // 하루 상한은 '부가세 포함' — 부가세 빼고 계산하는 계정이면 맞춰 비교
   let up = 0, down = 0;
   for (const r of await D.all(db, `SELECT op, before_json, apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at='' AND done_at > ?`,
     client.customer_id, new Date(Date.now() - 7 * DAY).toISOString())) {
@@ -832,7 +845,7 @@ export async function spendGuard(db, client, report) {
     try { ap = JSON.parse(r.apply_json || "{}") || {}; } catch {}
     let d = estimateSpendDelta(r.op, b.perDay && b.perDay.cost, ap.beforeValue, ap.afterValue);
     if (r.op === "budget_up" && vat) d *= 1.1;
-    if (r.op === "add_keyword") d = Math.max(NEW_KEYWORD_MIN_DAILY, Number(b.perDay && b.perDay.cost) || 0);
+    if (r.op === "add_keyword") d = Math.max(NEW_KEYWORD_MIN_DAILY, Number(b.perDay && b.perDay.cost) || 0, Number(b.estDaily) || 0);
     if (d > 0) up += d; else down += d;
   }
   const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
@@ -842,11 +855,10 @@ export async function spendGuard(db, client, report) {
     check(itemId, op, pv) {
       let d = estimateSpendDelta(op, perDayOf(findItem("naver", report, null, itemId), report), pv && pv.before, pv && pv.after);
       if (op === "budget_up" && vat) d *= 1.1;                 // 네이버 하루 예산은 부가세 빼고 — 리포트 광고비(부가세 포함)와 같은 기준으로
-      if (op === "add_keyword") {                              // 새 키워드도 광고비가 늘어날 수 있음 — 그 검색어가 쓰던 하루 광고비(없으면 1,000원)로 셈
-        const pk = (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).find((x) => x && `pos:${x.adgroupId || ""}|${x.term}` === String(itemId));
-        d = Math.max(NEW_KEYWORD_MIN_DAILY, perDayOf(pk, report));
-      }
-      if (d > 0 && cap && base + up + down + d > cap)
+      if (op === "add_keyword") d = newKeywordDaily(report, itemId);   // 새 키워드도 광고비가 늘어남
+      if (d > 0 && base <= 0)
+        return { ok: false, d, reason: "계정 하루 광고비를 몰라 늘리는 조치는 하지 않음 — 고객 확인 필요" };
+      if (d > 0 && cap && capBase + up + down + d > cap)
         return { ok: false, d, reason: `하루 광고비 상한(${won(cap)})을 넘게 됨 — 고객 확인 필요` };
       if (base > 0 && d > 0 && up + d > base * pct)
         return { ok: false, d, reason: `이번 주 광고비 증가 한도(+${Math.round(pct * 100)}%, 하루 약 ${won(base * pct)})에 도달 — 고객 확인 필요` };
@@ -863,7 +875,10 @@ export const AUTOPILOT_WARMUP_DAYS = 14;
 // 설날 · 추석 연휴 (음력이라 해마다 다름 — 2026~2028). 하루 오차가 있어도 덮이게 앞 2일 · 뒤 4일을 넉넉히 쉼.
 const BIG_HOLIDAYS = [["설날", "2026-02-16", "2026-02-18"], ["추석", "2026-09-24", "2026-09-26"],
   ["설날", "2027-02-06", "2027-02-09"], ["추석", "2027-09-14", "2027-09-16"],
-  ["설날", "2028-01-25", "2028-01-27"], ["추석", "2028-10-02", "2028-10-04"]];
+  ["설날", "2028-01-25", "2028-01-27"], ["추석", "2028-10-02", "2028-10-05"],
+  ["설날", "2029-02-12", "2029-02-14"], ["추석", "2029-09-21", "2029-09-24"],
+  ["설날", "2030-02-02", "2030-02-05"], ["추석", "2030-09-11", "2030-09-13"]];
+export const HOLIDAY_TABLE_LAST_YEAR = 2030;    // 이 해가 다가오면 날짜를 더 넣어야 함 (테스트가 1년 전에 알려 줌)
 export function holidayFreeze(today = kstToday()) {
   const t = dayNum(today);
   const h = BIG_HOLIDAYS.find(([, a, b]) => t >= dayNum(a) - 2 && t <= dayNum(b) + 4);
@@ -946,11 +961,12 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     return { ok: true, skipped: `시작 ${AUTOPILOT_WARMUP_DAYS}일 전까지는 추천만 (데이터 쌓는 중)`, done: [] };
   // 설날 · 추석 앞뒤엔 손님 흐름이 크게 흔들려 평소 기준 판단이 틀어짐 — 광고비가 움직이는 조치는 쉼
   const hol = holidayFreeze(today);
-  if (hol && task !== "undo") return { ok: true, skipped: `${hol} 앞뒤라 광고비 조정은 쉼 (연휴 데이터가 빠진 뒤 다시)`, done: [] };
+  if (hol) return { ok: true, skipped: `${hol} 앞뒤라 자동 운영은 쉼 (연휴 데이터로는 좋고 나쁨을 가를 수 없음)`, done: [] };
   // 연휴가 끝나도 판단 기간(28일)에 연휴의 출렁임이 남아 있는 동안은 '끄기'와 '역효과 되돌리기'를 하지 않음
   // (손님이 빠진 연휴 탓에 멀쩡한 키워드가 손해처럼 · 좋은 조치가 역효과처럼 보임). 입찰가는 ±30% 안이라 계속.
   const holTail = holidayTail(today);
   if (holTail && task === "undo") return { ok: true, skipped: `${holTail} 뒤 4주는 '역효과'를 연휴 탓과 가르기 어려워 되돌리지 않음`, done: [] };
+  if (holTail && task === "abtest") return { ok: true, skipped: `${holTail} 뒤 4주는 문구 끄기를 쉼 (연휴 데이터가 판단 기간에 남아 있음)`, done: [] };
   opts = await withCreds(env, client, opts);
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   const report = await attachControls(db, client.customer_id, await getReport(db, client.customer_id));
@@ -983,6 +999,7 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     for (const chain of chains.values()) {
       if (n >= AUTO_LIMIT.undo) break;
       if (chain.some((a) => a.by_who !== "auto")) continue;
+      if (isControl(report, { id: chain[0].item_id })) continue;          // 실험 대조군이 된 항목은 되돌리기로도 바꾸지 않음
       const [first] = actionsWithEffect([chain[0]], report, null);
       if (!first || !first.effect || first.effect.measuring || !first.effect.worse) continue;
       n++;
@@ -1038,10 +1055,12 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     // 클릭이 적으면 '끄기 검토'까지 갈 근거가 안 쌓여, 예전엔 안 팔리는 시험 키워드가 영영 켜져 있었다.
     const failed = (it) => it && (it.verdict === "중단 검토" ||
       (tracked && !["증액", "유지"].includes(it.verdict) && Number(it.cost) > 0 && !(Number(it.sales) > 0)));
-    for (const a of trials) {
+    for (const a of holTail ? [] : trials) {            // 연휴 뒤 4주는 '안 팔렸다'를 연휴 탓과 가를 수 없어 시험 끄기도 쉼
       let ap = {};
       try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
       if (!failed(itemOf.get(String(ap.objId || "")))) continue;
+      if (isControl(report, { id: ap.objId, experiment: (itemOf.get(String(ap.objId || "")) || {}).experiment })
+          || controlUnder(report, { adgroupId: ap.adgroupId || "" })) continue;     // 실험 대조군은 손대지 않음
       const r = await undoAction(env, db, client, a.id, opts);
       if (r && r.ok) done.push({ name: a.item_name, op: "trial_off" }); else skipped.push({ name: a.item_name, reason: (r && r.error) || "끄기 실패" });
     }
@@ -1112,11 +1131,17 @@ export async function attachControls(db, cid, report) {
   const add = (i) => { if (!i) return; if (i.id != null) ids.add(String(i.id)); if (i.adgroupId) groups.add(String(i.adgroupId)); if (i.campaignId) camps.add(String(i.campaignId)); };
   for (const i of Array.isArray(report.items) ? report.items : []) if (i && i.experiment === "control") add(i);
   for (const i of Array.isArray(report.experimentControl) ? report.experimentControl : []) add(i);
-  const row = await D.first(db, "SELECT snapshot_json, status FROM ads_experiments WHERE customer_id=?", String(cid)).catch(() => null);
-  if (row && row.status === "running") {
+  // 실험을 켜 둔 동안은 (측정이 끝나도) 시작 때의 대조군과 그 광고그룹 · 캠페인을 지킴 — 실험을 끄면 풀림
+  const row = await D.first(db, `SELECT e.snapshot_json FROM ads_experiments e JOIN ads_clients c ON c.customer_id=e.customer_id
+    WHERE e.customer_id=? AND c.experiment=1`, String(cid)).catch(() => null);
+  if (row) {
     let snap = {};
     try { snap = JSON.parse(row.snapshot_json || "{}") || {}; } catch {}
-    for (const id of Object.keys(snap.control || {})) ids.add(String(id));
+    for (const [id, v] of Object.entries(snap.control || {})) {
+      ids.add(String(id));
+      if (v && v.g) groups.add(String(v.g));
+      if (v && v.c) camps.add(String(v.c));
+    }
   }
   return { ...report, _ctl: { ids, groups, camps } };
 }
@@ -1490,7 +1515,8 @@ function experimentItems(report) {
   const p = report.period || {}, d = Number(p.days) > 0 ? Number(p.days) : 14;
   for (const i of [...(Array.isArray(report.items) ? report.items : []), ...(Array.isArray(report.shoppingProducts) ? report.shoppingProducts : [])]) {
     if (!i || i.id == null || (i.experiment !== "test" && i.experiment !== "control")) continue;
-    out[i.experiment][String(i.id)] = { profit: (Number(i.profit) || 0) / d, cost: (Number(i.cost) || 0) / d };
+    out[i.experiment][String(i.id)] = { profit: (Number(i.profit) || 0) / d, cost: (Number(i.cost) || 0) / d,
+      ...(i.adgroupId ? { g: String(i.adgroupId) } : {}), ...(i.campaignId ? { c: String(i.campaignId) } : {}) };
   }
   return out;
 }
