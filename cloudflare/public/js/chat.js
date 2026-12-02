@@ -66,6 +66,15 @@
     });
   }
   function setTid(t) { if (t && t !== tid) { tid = t; store.set(KEY, t); } }
+  // 새 답이 길면 맨 아래(버튼)까지 내려가 버려 답의 첫 줄이 화면 위로 사라진다 — 답의 첫 줄에서 멈춘다.
+  // 답과 버튼이 한 화면에 다 들어오면 맨 아래까지 내려간 것과 같다.
+  function reveal(node) {
+    if (!node) return;
+    var top = Math.max(0, node.offsetTop - 12);
+    var bottom = body.scrollHeight - body.clientHeight;
+    var to = Math.min(top, bottom);
+    if (body.scrollTo) body.scrollTo({ top: to, behavior: calm ? "auto" : "smooth" }); else body.scrollTop = to;
+  }
   function scroll() { body.scrollTo ? body.scrollTo({ top: body.scrollHeight, behavior: calm ? "auto" : "smooth" }) : (body.scrollTop = body.scrollHeight); }
   // 대화가 시작된 화면 — 다른 사이트에서는 주소 전체를 남겨, 담당자 답 메일의 '상담창 열기' 가 그 사이트로 돌아가게 한다
   function here() { return SITE ? location.origin + location.pathname : location.pathname; }
@@ -290,12 +299,13 @@
     var t = typing();
     setTimeout(function () {
       t.remove();
-      bubble("bot", back ? "다시 골라 주세요." : n.say, !back && n.go ? { link: { href: n.go[0], label: n.go[1] } } : {});
+      var said = bubble("bot", back ? "다시 골라 주세요." : n.say, !back && n.go ? { link: { href: n.go[0], label: n.go[1] } } : {});
       var list = (n.opts || []).map(function (o) { return { label: o[0], main: o[1] === "@inquiry", run: function () { target(o[1], o[0]); } }; });
       // 답 갈래 끝마다 '담당자에게 문의하기' 를 둔다 — 이미 같은 목적의 버튼이 있으면 겹치지 않게
       if (id !== cfg.root && id !== "other" && !(n.opts || []).some(function (o) { return o[1] === "@inquiry"; }))
         list.push({ label: "상담원 연결", run: function () { target("@inquiry", "상담원 연결"); } });
       options(list, navFor());
+      reveal(said);
     }, calm ? 0 : back ? 260 : 520);
   }
 
@@ -318,11 +328,12 @@
       if (j.tid) setTid(j.tid);
       var r = j.reply;
       if (!r) { bubble("bot", j.error || "잠시 뒤 다시 해 주세요."); return; }
-      bubble(r.role === "system" ? "system" : "bot", r.body, r);
+      var said = bubble(r.role === "system" ? "system" : "bot", r.body, r);
       if (j.relayed) { startPoll(); return; }
       var list = (r.suggestions || []).map(function (s) { return { label: s, run: function () { ask(s); } }; });
       list.push({ label: "상담원 연결", main: r.intent === "inquiry", run: function () { target("@inquiry", "상담원 연결"); } });
       options(list, [{ label: "처음으로", run: function () { bubble("user", "처음으로"); foot.hidden = true; stack = []; node(cfg.root); } }]);
+      reveal(said);
     }).catch(function () {
       t.remove();
       bubble("bot", "연결이 잠깐 끊겼어요. 다시 보내 주세요.");

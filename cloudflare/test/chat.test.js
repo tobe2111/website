@@ -381,3 +381,21 @@ test("다리를 거쳐 온 요청은 실어 보낸 방문자 주소로 하루 �
     assert.equal(other.reply.body, "네", "다른 방문자는 그대로 답을 받는다 — 다리 주소 하나로 묶이지 않는다");
   } finally { globalThis.fetch = real; }
 });
+
+test("두 사이트 모두 — 처음 화면에서 마케팅 · 유통/수출 · 3D프린팅 · 홈페이지 · 전자계약까지 찾을 수 있고, 갈래 · 링크가 끊기지 않는다", () => {
+  for (const [site, S] of Object.entries(C.SITES)) {
+    const reached = new Set([S.root]);
+    for (const [id, n] of Object.entries(S.tree)) {
+      for (const [label, to] of n.opts) {
+        assert.ok(label && label.length <= 34, `${site}/${id}: ${label}`);
+        assert.ok(to.startsWith("@") ? ["@ask", "@inquiry", "@root"].includes(to) : S.tree[to], `${site}/${id} → ${to}`);
+        reached.add(to);
+      }
+      if (n.go) assert.equal(C.safeLink(n.go[0], site), n.go[0], `${site}/${id} 링크 ${n.go[0]}`);
+    }
+    const rootLabels = S.tree[S.root].opts.map(([l]) => l).join(" | ");
+    for (const w of ["마케팅", "유통", "3D프린팅", "홈페이지", "전자계약"]) assert.ok(rootLabels.includes(w), `${site} 처음 화면에 ${w}`);
+    // 보장 · 약속처럼 읽히는 표현을 답에 쓰지 않는다(사이트 스스로 보장하지 않는다고 밝힌 것들)
+    for (const [id, n] of Object.entries(S.tree)) assert.ok(!/보장(?!하지)|무조건|100% 효과/.test(n.say.replace(/보장하지 않|약속하지 않/g, "")), `${site}/${id}: 보장 표현`);
+  }
+});

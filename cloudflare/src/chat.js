@@ -218,9 +218,37 @@ const SITE_LINKS = new Set(["/service", "/service#what", "/service#price", "/ser
 // ---------- 사이트별 선택지 ----------
 // 같은 상담창을 다른 사이트에도 띄운다. ur-team.com(회사 사이트)은 마케팅 · 유통 · 수출 · 3D프린팅까지 다루므로
 // 질문 나무 · 링크 · AI 지식을 따로 쓴다(chatUrteam.js). 그 사이트는 자기 서버가 /chat/* 를 이 엔진으로 넘겨 준다.
+// 두 사이트가 서로의 갈래를 빌려 쓴다 — 어느 사이트에서 열어도 회사의 모든 서비스(마케팅 · 유통 · 수출 · 3D프린팅 ·
+// 홈페이지 · 전자계약)를 버튼으로 찾을 수 있게. 빌려 온 갈래는 이름 앞에 꼬리표를 붙이고, 그 사이트의 상대 주소 링크는
+// 원래 사이트의 전체 주소로 바꾼다(회사 사이트의 /marketing/ 은 이 엔진에는 없다).
+const absLink = (href, base) => (/^https:\/\//.test(href) ? href : base + href);
+export function graft(tree, prefix, base) {
+  const out = {};
+  for (const [id, n] of Object.entries(tree)) {
+    out[prefix + id] = { ...n, ...(n.go ? { go: [absLink(n.go[0], base), n.go[1]] } : {}),
+      opts: (n.opts || []).map(([l, t]) => [l, t.startsWith("@") ? t : prefix + t]) };
+  }
+  return out;
+}
+const linksOf = (tree, base) => new Set([...base, ...Object.values(tree).filter((n) => n.go).map((n) => n.go[0])]);
+const ENGINE_TREE = {
+  ...TREE, ...graft(URTEAM.TREE, "u_", "https://ur-team.com"),
+  root: { say: TREE.root.say, opts: [
+    ["마케팅 대행", "u_mk"], ["병원 마케팅 · 해외 환자 유치", "u_hosp"], ["국내 유통 · 해외 수출", "u_ue"], ["3D프린팅 제작", "u_p3d"],
+    ["홈페이지 제작 · 가격", "hpmenu"], ["AI 마케팅 서비스 (네이버 · 쿠팡 · 메타)", "ads"], ["전자계약", "esign"],
+    ["소개서 · 성공 사례", "u_docs"], ["이미 쓰고 있어요(고객)", "customer"], ["원하는 답이 없어요", "other"]] },
+  hpmenu: { say: "홈페이지 제작은 무엇이 궁금하세요?", go: ["/service", "홈페이지 제작 보기"], opts: [
+    ["가격 · 결제", "price"], ["어떤 홈페이지를 만드나요?", "what"], ["제작 기간 · 진행 순서", "time"], ["해지 · 환불", "cancel"]] },
+};
+const URTEAM_TREE = {
+  ...URTEAM.TREE, ...graft(TREE, "e_", "https://homepage.ur-team.com"),
+  root: { say: URTEAM.TREE.root.say, opts: [
+    ...URTEAM.TREE.root.opts.filter(([, t]) => t !== "other"),
+    ["AI 마케팅 서비스 (네이버 · 쿠팡 · 메타)", "adr"], ["전자계약", "e_esign"], ["이미 쓰고 있어요(고객)", "e_customer"], ["원하는 답이 없어요", "other"]] },
+};
 export const SITES = {
-  engine: { tree: TREE, root: TREE_ROOT, links: SITE_LINKS, intro: "" },
-  urteam: { tree: URTEAM.TREE, root: URTEAM.ROOT, links: new Set(URTEAM.LINKS), intro: URTEAM.KNOWLEDGE },
+  engine: { tree: ENGINE_TREE, root: TREE_ROOT, links: linksOf(ENGINE_TREE, SITE_LINKS), intro: URTEAM.KNOWLEDGE },
+  urteam: { tree: URTEAM_TREE, root: URTEAM.ROOT, links: linksOf(URTEAM_TREE, URTEAM.LINKS), intro: URTEAM.KNOWLEDGE },
 };
 export const siteOf = (name) => SITES[String(name || "")] || SITES.engine;
 export const siteKey = (name) => (SITES[String(name || "")] ? String(name) : "engine");
@@ -248,9 +276,12 @@ export async function knowledge(db, site = "engine") {
     "3) 상인회 홈페이지 플랫폼(/) — 상인회 · 번영회용. 직접 만들어 쓰려면 /apply 에서 무료 신청(검토 후 계정 발급). 맡기면 판매 페이지의 제작 서비스.",
     "4) 가맹점 모집 홈페이지(/homepage) — 프랜차이즈 본사용 모집 랜딩 + 상담 신청 명단 관리.",
     "5) AI 마케팅 서비스(/ads) — 네이버 · 쿠팡 · 메타 광고의 실제 이익 분석 · 추천(자동 변경 안 함). 매일 자동 수집은 네이버, 쿠팡은 엑셀 업로드, 메타는 계정 등록 · 범위는 상담. 비용은 상담으로 안내.",
+    "6) 마케팅 대행 · 병원 마케팅 · 국내 유통 · 해외 수출 · 3D프린팅 — 회사 사이트(https://ur-team.com) 서비스. 아래 '유어팀 회사 전체' 참고.",
+    "",
+    S.intro,
     "",
     "## 자주 묻는 질문과 답 (상담창 선택지 — 각 제품 소개 페이지에서 옮긴 것)",
-    ...Object.values(TREE).filter((n) => n.say && n.opts).map((n) => `- ${n.say.replace(/\n/g, " ")}`),
+    ...Object.values(S.tree).filter((n) => n.say && n.opts).map((n) => `- ${n.say.replace(/\n/g, " ")}`),
     "",
     "## 판매 페이지 (/service) 본문",
     serviceKnowledge(),
