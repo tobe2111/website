@@ -33,6 +33,33 @@
   var VCOL = { "증액": "#16a34a", "유지": "#0284c7", "감액": "#d97706", "중단 검토": "#dc2626", "판단 보류": "#94a3b8" };
   var VERDICTS = ["증액", "유지", "감액", "중단 검토", "판단 보류"];
   function badge(v) { return '<span class="ads-v ' + (VCLS[v] || "v-wait") + '">' + esc(v || "판단 보류") + "</span>"; }
+  // AI 코멘트를 읽기 좋게: 첫 줄(지금 상태)은 크게, '- [어디] 무엇을 → 어떻게' 줄은 목록으로(어디는 이름표),
+  // '가장 중요한 한 가지'는 강조 상자로. 모양이 다르면 문단 그대로 (글자는 모두 이스케이프)
+  function commentHtml(text) {
+    var lines = String(text || "").split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean);
+    if (!lines.length) return "";
+    var out = [], list = [], key = "";
+    var flush = function () { if (list.length) { out.push('<ul class="ads-cm-list">' + list.join("") + "</ul>"); list = []; } };
+    lines.forEach(function (l, i) {
+      var m = /^(이번 주 가장 중요한 한 가지|가장 중요한 한 가지)\s*[:：]\s*(.*)$/.exec(l);
+      if (m) { key = m[2]; return; }
+      var b = /^[-•·*]\s*(.*)$/.exec(l);
+      if (b) {
+        var t = b[1], where = /^\[([^\]]{1,60})\]\s*(.*)$/.exec(t);
+        var body = where ? where[2] : t, arrow = body.split(/\s*→\s*/);
+        list.push("<li>" + (where ? '<span class="ads-cm-where">' + esc(where[1]) + "</span> " : "") +
+          (arrow.length > 1 ? "<b>" + esc(arrow[0]) + '</b> <span class="ads-cm-arrow">→</span> ' + esc(arrow.slice(1).join(" → ")) : esc(body)) + "</li>");
+        return;
+      }
+      flush();
+      var st = i === 0 ? /^(좋음|주의|위험)\s*[:：]\s*(.*)$/.exec(l) : null;
+      out.push(i === 0 ? '<p class="ads-cm-lead">' + (st ? '<span class="ads-cm-st is-' + { "좋음": "ok", "주의": "warn", "위험": "bad" }[st[1]] + '">' + st[1] + "</span> " + esc(st[2]) : esc(l)) + "</p>"
+        : '<p class="ads-cm-p">' + esc(l) + "</p>");
+    });
+    flush();
+    if (key) out.push('<div class="ads-cm-key"><span>이번 주 가장 중요한 한 가지</span><b>' + esc(key) + "</b></div>");
+    return '<div class="ads-cm">' + out.join("") + "</div>";
+  }
   function panel(inner, cls) { return '<section class="ads-panel' + (cls ? " " + cls : "") + '">' + inner + "</section>"; }
   function kpi(t, v, s, tone) { return '<div class="ads-kpi"><span class="ads-kpi-k">' + esc(t) + '</span><b class="ads-kpi-v' + (tone ? " " + tone : "") + '">' + esc(v) + '</b><span class="ads-kpi-s">' + esc(s) + "</span></div>"; }
   function tone(v) { return n(v) >= 0 ? "ads-up" : "ads-down"; }
@@ -123,6 +150,7 @@
   // 마진율을 아직 넣지 않은 고객 — 기본값(예: 25%)으로 계산한 '실제 이익 · 손해'를 앞에 내세우면
   // 광고를 못하는 것처럼 보이고 사실과도 다를 수 있음. 매출 · 배수만 보여 주고 이익은 마진을 넣은 뒤에.
   var MARGIN_OK = !!((data.settings || {}).marginConfirmed);
+  var AUTOPILOT = !!((data.settings || {}).autopilot) && MARGIN_OK;
   // 마진을 방금 넣었지만 리포트는 아직 옛 마진으로 계산된 것 — 다시 계산될 때까지 이익을 내세우지 않음
   var REMARGIN = !!R && !EFF && MARGIN_OK && R.settings && data.settings && n(R.settings.margin) !== n(data.settings.margin);
   var NOMARGIN = !!R && !EFF && (!MARGIN_OK || REMARGIN);
@@ -159,10 +187,15 @@
           kpi("광고로 생긴 구매 매출", won(t.sales), "광고비의 " + (n(t.cost) ? (n(t.sales) / n(t.cost)).toFixed(1) : "0") + "배 · 마진율을 넣으면 실제 이익을 계산합니다")
         : kpi("네이버 표시 ROAS", pct((R.naverShown || t).roas), "전환매출 " + won((R.naverShown || t).sales) + " · 손익분기 " + pct(R.breakEvenRoas), "is-warn") +
           kpi("광고로 실제 남은 돈", won(t.profit), "손해 중인 광고비 " + won(R.lossCost), n(t.profit) >= 0 ? "is-up" : "is-down")) + "</div>" +
+      (!NOMARGIN && !REMARGIN && !EFF && MARGIN_OK && !AUTOPILOT && BASE && !data.operator ? '<div class="ads-note-info">자동 운영이 꺼져 있어 아래 할 일을 직접 하셔야 합니다. ' +
+        '켜 두면 입찰가 조정 · 손해 키워드 끄기 · 제외 키워드를 광고비 ±15% 한도 안에서 매일 알아서 하고, 바뀐 것은 모두 기록 · 되돌릴 수 있습니다.' +
+        '<form class="ads-margin-form" data-margin-form><input type="hidden" name="margin" value="' + esc(data.settings.margin) + '" /><input type="hidden" name="autopilot" value="1" />' +
+        '<button class="btn btn-primary btn-sm">자동 운영 켜기</button><span class="ads-small" data-margin-msg role="status"></span></form></div>' : "") +
       (REMARGIN ? '<p class="ads-note-warn">마진율 ' + esc(data.settings.margin) + "%로 다시 계산하고 있습니다. 10~20분 뒤 새로고침하면 실제 이익이 보입니다.</p>"
         : NOMARGIN ? '<div class="ads-note-warn">마진율(매출에서 원가 · 배송비 · 수수료를 빼고 실제로 남는 비율)을 아직 넣지 않아, 이익은 임시값으로만 계산돼 있습니다. ' +
         "아래 표의 '이익(임시)'도 임시 기준이니 마진율을 넣은 뒤에 판단하세요." +
         (BASE ? '<form class="ads-margin-form" data-margin-form><label>우리 가게 순마진율 <input name="margin" inputmode="decimal" maxlength="5" placeholder="예: 35" required /> %</label>' +
+          '<label class="ads-small"><input type="checkbox" name="autopilot" value="1" checked /> 자동 운영도 켜기 — 입찰가 조정 · 손해 키워드 끄기 · 제외 키워드를 정해진 한도(광고비 ±15%) 안에서 알아서 합니다</label>' +
           '<button class="btn btn-primary btn-sm">넣고 다시 계산</button><span class="ads-small" data-margin-msg role="status"></span></form>' +
           '<p class="ads-small">잘 모르겠으면 "1만 원어치 팔면 원가 · 배송비 · 수수료 빼고 얼마가 남나"를 생각해 보세요. 3,500원이면 35%입니다.</p>' : "") + "</div>" : "");
     // 전환 추적 점검 — 문제가 있을 때만 크게 알린다(운영사용 상세 표는 운영사 콘솔에)
@@ -321,7 +354,7 @@
           }).join("") + "</tbody></table></div></details>";
       }).join("")) : "";
     var text = plain(R.aiComment || arr(R.summary).join("\n"));
-    var comment = panel('<h2 class="ads-h3">' + (R.aiComment ? "AI 코멘트" : "분석 요약") + '</h2><div class="ads-summary">' + esc(text) + "</div>" +
+    var comment = panel('<h2 class="ads-h3">' + (R.aiComment ? "AI 코멘트" : "분석 요약") + "</h2>" + commentHtml(text) +
       (n(R.saving) > 0 ? '<p class="ads-saving">추천대로 조정하면 같은 기간 기준 약 ' + won(R.saving) + "의 광고비를 아낄 수 있습니다.</p>" : ""));
     var lag = arr(R.daily).filter(function (d) { return d && d.partial; }).length || n(p.lagDays);
     var charts = '<div class="ads-two">' + chartBox(EFF ? "일별 광고비" : NOMARGIN ? "일별 광고비 · 전환매출" : "일별 광고비 · 전환매출 · 실제 이익", "nv-c1") + chartBox("광고비가 어디로 가나", "nv-c2") + "</div>" +
@@ -433,29 +466,32 @@
     var plan = arr(R.plan).filter(function (x) { return x && x.title; });
     // 마진율을 고객에게 확인하기 전 — 손해로 보이는 키워드가 실제로는 이익일 수 있어 '끄기' 앞에 주의를 붙임
     function line(k, v) { return v ? "<div>" + (k ? "<dt>" + esc(k) + "</dt>" : "<dt></dt>") + "<dd>" + esc(v) + "</dd></div>" : ""; }
-    function planRow(x) {
-      var meta = [], caution = x.caution || "";
+    function planRow(x, i) {
+      var caution = x.caution || "";
       if (NOMARGIN && (x.kind === "stop" || x.kind === "down")) caution = "마진율 확인 전입니다 — 끄지 말고 입찰가만 조금 낮춰 보세요." + (caution ? " " + caution : "");
-      if (x.effect) meta.push('<b class="ads-plan-eff">' + esc(x.effect) + "</b>");
-      meta.push("확실도 " + esc(x.confidence || ""));
-      meta.push(x.how === "auto" ? "자동 운영 가능" : "직접 설정");
+      var pills = [];
+      if (x.effect) pills.push('<span class="ads-pill is-eff">' + esc(x.effect) + "</span>");
+      pills.push('<span class="ads-pill' + (x.confidence === "높음" ? " is-sure" : x.confidence === "낮음" ? " is-weak" : "") + '">확실도 ' + esc(x.confidence || "-") + "</span>");
+      pills.push(x.how === "auto" ? '<span class="ads-pill is-auto">' + (AUTOPILOT ? "자동 운영이 처리" : "자동 운영 가능") + "</span>" : '<span class="ads-pill is-hand">직접 설정</span>');
       // '그동안 약 얼마'는 한 키워드처럼 같은 대상이 이어지는 할 일만 (제외 키워드 묶음 등은 날마다 내용이 바뀜)
-      var one = Math.max(n(x.saveDay), n(x.gainDay)), single = /^(stop|down|up|reach|brand|cpc|qi|seg|ab|budget|shift):/.test(String(x.id || ""));
-      if (n(x.pendingDays) >= 3) meta.push('<span class="ads-plan-wait">' + cnt(x.pendingDays) + "일째 대기" + (single && one > 0 ? " · 그동안 약 " + won(one * n(x.pendingDays)) : "") + "</span>");
-      return '<li><span class="ads-todo-k">' + esc(PLAN_KIND[x.kind] || "할 일") + "</span><div><b>" + esc(x.title) + "</b>" +
-        '<span class="ads-plan-meta">' + meta.join(" · ") + "</span>" +
+      var one = Math.max(n(x.saveDay), n(x.gainDay)), single = /^(stop|down|up|reach|brand|cpc|qi|seg|ab|budget|shift|shopdown|shopup):/.test(String(x.id || ""));
+      if (n(x.pendingDays) >= 3) pills.push('<span class="ads-pill is-wait">' + cnt(x.pendingDays) + "일째 대기" + (single && one > 0 ? " · 그동안 약 " + won(one * n(x.pendingDays)) : "") + "</span>");
+      var urgent = x.kind === "money" || i === 0;
+      return '<li class="ads-plan' + (urgent ? " is-top" : "") + (x.kind === "money" ? " is-urgent" : "") + '">' +
+        '<div class="ads-plan-head"><span class="ads-plan-no">' + (i + 1) + '</span><span class="ads-todo-k">' + esc(PLAN_KIND[x.kind] || "할 일") + '</span><b class="ads-plan-title">' + esc(x.title) + "</b></div>" +
+        '<div class="ads-plan-pills">' + pills.join("") + "</div>" +
         '<dl class="ads-plan-dl">' + line("왜", x.why) + line("어디서", x.where) +
         line("어떻게", x.steps || (x.how !== "auto" ? x.howText : "")) +
-        (x.how === "auto" ? line("", "자동 운영을 켜 두면 이 일은 알아서 합니다. 직접 하려면 위 순서대로.") : "") +
         line("주의", caution) + "</dl>" +
-        (APPLY && arr(x.apply).length ? '<span class="ads-apply-row">' + arr(x.apply).filter(function (a) { return a && a.op && a.id; }).map(function (a) { return opBtn(a.op, a.id, a.label || "적용"); }).join("") +
-          '<span class="ads-sub2">누르면 바꿀 값을 먼저 보여 주고, 확인하면 네이버에 바로 적용합니다. 조치 기록에서 되돌릴 수 있습니다.</span></span>' : "") + "</div></li>";
+        (APPLY && arr(x.apply).length ? '<div class="ads-apply-row">' + arr(x.apply).filter(function (a) { return a && a.op && a.id; }).map(function (a) { return opBtn(a.op, a.id, a.label || "적용"); }).join("") +
+          '<span class="ads-sub2">누르면 바꿀 값을 먼저 보여 주고, 확인하면 네이버에 바로 적용합니다. 조치 기록에서 되돌릴 수 있습니다.</span></div>' : "") + "</li>";
     }
     var planTotal = plan.reduce(function (a, x) { return a + Math.max(n(x.saveDay), n(x.gainDay)); }, 0);
-    var todoPanel = plan.length ? panel('<h2 class="ads-h3">지금 할 일 <span class="ads-muted ads-small">효과 큰 순' +
-        (planTotal > 0 ? " · 모두 하면 한 달 약 " + won(planTotal * 30) + " (어림)" : "") + "</span></h2>" +
-        '<ol class="ads-todo">' + plan.slice(0, 5).map(planRow).join("") + "</ol>" +
-        (plan.length > 5 ? '<details class="ads-fold"><summary><b>나머지 ' + cnt(plan.length - 5) + "개</b></summary><ol class=\"ads-todo\">" + plan.slice(5).map(planRow).join("") + "</ol></details>" : "") +
+    var todoPanel = plan.length ? panel('<div class="ads-plan-top"><h2 class="ads-h3">지금 할 일</h2>' +
+        (planTotal > 0 ? '<span class="ads-plan-sum">모두 하면 한 달 약 <b>' + won(planTotal * 30) + "</b> (어림)</span>" : "") + "</div>" +
+        '<p class="ads-muted ads-small">효과가 큰 순서입니다. ' + (AUTOPILOT ? "'자동 운영이 처리'는 따로 하지 않으셔도 됩니다." : "'자동 운영 가능'은 자동 운영을 켜면 알아서 합니다.") + "</p>" +
+        '<ol class="ads-plans">' + plan.slice(0, 5).map(planRow).join("") + "</ol>" +
+        (plan.length > 5 ? '<details class="ads-fold"><summary><b>나머지 ' + cnt(plan.length - 5) + "개</b></summary><ol class=\"ads-plans\">" + plan.slice(5).map(function (x, i) { return planRow(x, i + 5); }).join("") + "</ol></details>" : "") +
         '<p class="ads-muted ads-small">효과는 지난 기간 숫자로 잡은 어림입니다. 확실도는 판단에 쓴 클릭 수로 정합니다 (낮음 = 아직 시험 삼아).</p>')
       : todo.length ? panel('<h2 class="ads-h3">지금 할 일</h2><ol class="ads-todo">' + todo.map(function (t) {
       var d = String(t[2] || ""); if (d.length > 110) d = d.slice(0, 108) + "…";
@@ -470,7 +506,8 @@
       fold("세팅 점검 · 더 아낄 수 있는 곳", (R.setupPlan ? R.setupPlan.score + " / " + R.setupPlan.total + " 잘 됨" : "") + (arr(R.insights).length ? " · 제안 " + arr(R.insights).length + "개" : ""), setup + insights + budget + breakdown + draft) +
       fold("검색어 · 광고 문구", (negN ? "제외 후보 " + negN + "개" : "") + (arr(R.adCopy).length ? (negN ? " · " : "") + "문구 제안" : ""), neg + posKw + adTests + adCopy + extIdeas + lowQ + sug) +
       fold("검증 · 학습 기록", "", expLine + btLine) +
-      '<p class="ads-muted ads-small ads-center">광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.' + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
+      '<p class="ads-muted ads-small ads-center">' + (AUTOPILOT ? "자동 운영이 켜져 있어 입찰가 · 끄기 · 제외 키워드 등은 정해진 한도 안에서 알아서 바뀝니다. 바뀐 것은 모두 조치 기록에 남고 되돌릴 수 있습니다."
+        : "자동 운영이 꺼져 있어 광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.") + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
   }
 
   // ===================== 쿠팡 =====================
@@ -624,7 +661,8 @@
     e.preventDefault();
     var msg = f.querySelector("[data-margin-msg]"), btn = f.querySelector("button");
     btn.disabled = true; msg.textContent = "저장하는 중…";
-    post(BASE + "/margin", { margin: f.margin.value }).then(function (j) {
+    var ap = f.autopilot ? (f.autopilot.type === "checkbox" ? f.autopilot.checked : f.autopilot.value === "1") : false;
+    post(BASE + "/margin", { margin: f.margin.value, autopilot: ap ? "1" : "" }).then(function (j) {
       btn.disabled = false;
       if (j && j.ok && !j.confirmed) msg.textContent = "운영사로 저장했습니다 — 고객 확인은 운영 콘솔의 '마진 확인함'으로 해 주세요.";
       else if (j && j.ok) { msg.textContent = "저장했습니다. 새 마진으로 다시 계산합니다 (10~20분)."; setTimeout(function () { location.reload(); }, 1200); }

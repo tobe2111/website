@@ -1483,3 +1483,71 @@ test("쇼핑 상품 입찰가: adAttr 안의 입찰가를 바꾸고 · 되돌리
   assert.equal((await A.undoAction(env2, env.DB, c, acts[0].id, o)).ok, true);
   assert.deepEqual([store["nad-s2"].adAttr.bidAmt, store["nad-s2"].adAttr.useGroupBidAmt], [500, true]);
 });
+
+test("리포트 화면에서 마진율과 함께 '자동 운영도 켜기' — 고객 본인만 켤 수 있음", async () => {
+  await A.syncClients(env.DB, [{ id: "880002", name: "자동고객" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET margin=25, margin_confirmed=0, autopilot=0 WHERE customer_id='880002'");
+  const base = `/ads/r/${await tokenOf("880002")}`;
+  const r = await clientPost(`${base}/margin`, { margin: "40", autopilot: "1" });
+  assert.equal(r.status, 200);
+  const c = await A.getClient(env.DB, "880002");
+  assert.equal(Number(c.autopilot), 1); assert.equal(Number(c.margin_confirmed), 1); assert.ok(c.autopilot_on_at);
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
+});
+
+test("손해 캠페인 하루 예산 줄이기: 판단이 손해일 때만 · 한 번에 최대 30% · 되돌리기 가능", async () => {
+  await A.syncClients(env.DB, [{ id: "660002", name: "예산고객" }]);
+  const rep = { ...REPORT, period: { since: "2026-11-16", until: "2026-11-29", days: 14 }, settings: { step: 0.2 }, items: [],
+    campaigns: [{ id: "cmp-l1", name: "손해캠", cost: 700000, clk: 300, sales: 100000, verdict: "중단 검토" }, { id: "cmp-g1", name: "잘됨", cost: 70000, clk: 30, sales: 900000, verdict: "증액" }] };
+  await api("PUT", "/ads/api/reports/660002", rep);
+  const store = { "cmp-l1": { nccCampaignId: "cmp-l1", dailyBudget: 50000 }, "cmp-g1": { nccCampaignId: "cmp-g1", dailyBudget: 10000 } };
+  const fetchImpl = async (u, init) => {
+    const url = new URL(String(u)), m = init.method, body = init.body ? JSON.parse(init.body) : undefined;
+    const j = (st, d) => ({ ok: st < 300, status: st, json: async () => d });
+    if (m === "GET") { const o = store[url.pathname.split("/").pop()]; return o ? j(200, { ...o }) : j(404, {}); }
+    if (m === "PUT") { store[body.nccCampaignId] = body; return j(200, body); }
+    return j(400, {});
+  };
+  const o = { fetchImpl }, env2 = { ...env, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz" };
+  const c = await A.getClient(env.DB, "660002");
+  const p = await A.applyAction(env2, env.DB, c, { itemId: "cmp-l1", op: "budget_down", preview: true }, rep, o);
+  assert.deepEqual([p.before, p.after], [50000, 40000]);
+  assert.equal((await A.applyAction(env2, env.DB, c, { itemId: "cmp-l1", op: "budget_down", expected: "40000" }, rep, o)).ok, true);
+  assert.equal(store["cmp-l1"].dailyBudget, 40000);
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "cmp-g1", op: "budget_down", preview: true }, rep, o)).error, /증액/);
+  const act = await D.first(env.DB, "SELECT id FROM ads_actions WHERE customer_id='660002' AND item_id='cmp-l1'");
+  assert.equal((await A.undoAction(env2, env.DB, c, act.id, o)).ok, true);
+  assert.equal(store["cmp-l1"].dailyBudget, 50000);
+  assert.equal(A.estimateSpendDelta("budget_down", 0, 50000, 40000), -10000);
+});
+
+test("홍보문구 등록: 리포트 초안을 그 광고그룹에 · 이미 있으면 안 함 · 되돌리면 끔", async () => {
+  await A.syncClients(env.DB, [{ id: "660003", name: "확장고객" }]);
+  const rep = { ...REPORT, period: { since: "2026-11-16", until: "2026-11-29", days: 14 }, items: [],
+    extensionIdeas: [{ adgroup: "그룹A", adgroupId: "grp-a1", promo: ["당일 출고", "무료 시안"], sublinks: [] },
+      { adgroup: "그룹B", adgroupId: "grp-b1", promo: ["전국 설치"], sublinks: [] }] };
+  await api("PUT", "/ads/api/reports/660003", rep);
+  const store = { "grp-b1": [{ type: "PROMOTION", nccAdExtensionId: "ext-old" }] };
+  const calls = [];
+  const fetchImpl = async (u, init) => {
+    const url = new URL(String(u)), m = init.method, body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ m, path: url.pathname, query: url.search, body });
+    const j = (st, d) => ({ ok: st < 300, status: st, json: async () => d });
+    if (m === "GET" && url.pathname === "/ncc/ad-extensions") return j(200, store[url.searchParams.get("ownerId")] || []);
+    if (m === "POST" && url.pathname === "/ncc/ad-extensions") { const e = { ...body, nccAdExtensionId: "ext-new1", userLock: false }; store["ext-new1"] = e; return j(200, e); }
+    if (m === "GET") { const o = store[url.pathname.split("/").pop()]; return o ? j(200, { ...o }) : j(404, {}); }
+    if (m === "PUT") { store[body.nccAdExtensionId] = body; return j(200, body); }
+    return j(400, {});
+  };
+  const o = { fetchImpl }, env2 = { ...env, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz" };
+  const c = await A.getClient(env.DB, "660003");
+  const p = await A.applyAction(env2, env.DB, c, { itemId: "ext:grp-a1", op: "add_ext", preview: true }, rep, o);
+  assert.match(p.label, /당일 출고/);
+  assert.equal((await A.applyAction(env2, env.DB, c, { itemId: "ext:grp-a1", op: "add_ext", expected: String(p.after) }, rep, o)).ok, true);
+  const post = calls.find((x) => x.m === "POST");
+  assert.deepEqual(post.body, { ownerId: "grp-a1", type: "PROMOTION", adExtension: { basicText: "당일 출고", additionalText: "무료 시안" } });
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "ext:grp-b1", op: "add_ext", preview: true }, rep, o)).error, /이미 홍보문구/);
+  const act = await D.first(env.DB, "SELECT id FROM ads_actions WHERE customer_id='660003' AND op='add_ext'");
+  assert.equal((await A.undoAction(env2, env.DB, c, act.id, o)).ok, true);
+  assert.equal(store["ext-new1"].userLock, 1);
+});

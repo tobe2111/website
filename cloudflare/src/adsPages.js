@@ -329,7 +329,7 @@ function dashData(ctx, c, report, coupang, actions, months) {
     canDelete: Number(actions[i].applied) !== 1 && (operator || A.canClientDelete(actions[i])) }));
   return { name: c.name, report, coupang, actions: list, saved: A.totalSaved(list), appliedSaved: A.totalSaved(list.filter((a) => a.applied && !a.undoneAt)), months, actionKinds: A.ACTIONS,
     csrf: ctx.csrf || "", operator, base: `/ads/r/${c.token}`, canAsk: askEnabled(ctx.env), askMax: ASK_MAX_CHARS,
-    settings: { margin: c.margin, marginConfirmed: !!c.margin_confirmed, organic: c.organic, minClicks: c.min_clicks },
+    settings: { margin: c.margin, marginConfirmed: !!c.margin_confirmed, autopilot: !!c.autopilot, organic: c.organic, minClicks: c.min_clicks },
     // 승인형 적용 — 로그인한 운영사이고 네이버 광고 API 열쇠가 있을 때만 단추가 생긴다
     apply: operator && (naverAdsReady(ctx.env) || !!c.naver_creds) ? `/super/ads/client/${c.customer_id}/apply` : "" };
 }
@@ -504,14 +504,17 @@ export async function adsClientMargin(ctx) {
   const margin = Math.round(Number(String(ctx.form.get("margin") ?? "").replace(/[^\d.]/g, "")) * 10) / 10;
   if (!(margin >= 1 && margin <= 90)) return json({ error: "순마진율은 1~90 사이 숫자로 넣어 주세요. (예: 35)" }, 400, NOSTORE);
   const confirmed = op ? (Number(c.margin) === margin && c.margin_confirmed ? 1 : 0) : 1;
-  await D.run(ctx.db, "UPDATE ads_clients SET margin=?, margin_confirmed=? WHERE customer_id=?", margin, confirmed, c.customer_id);
+  // '자동 운영도 켜기'는 고객 본인만 (운영사가 고객 대신 동의를 만들지 않게). 끄기는 설정 화면에서
+  const autoOn = !op && ctx.form.get("autopilot") === "1" && !c.autopilot;
+  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?${autoOn ? ", autopilot=1, autopilot_on_at=?" : ""} WHERE customer_id=?`,
+    ...[margin, confirmed, ...(autoOn ? [A.kstToday()] : []), c.customer_id]);
   await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
     actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 리포트 화면` : "고객(링크)", action: "광고마진입력",
-    detail: `고객번호 ${c.customer_id} · 마진 ${margin}` }).catch(() => {});
+    detail: `고객번호 ${c.customer_id} · 마진 ${margin}${autoOn ? " · 자동 운영 켬" : ""}` }).catch(() => {});
   // 새 마진으로 이 고객만 다시 계산 (시험 = 메일은 운영사에게만 · 광고는 안 바꿈) — 내일 아침까지 옛 마진 숫자가 남지 않게
   await A.requestRun(ctx.db, { mode: "test", only: c.customer_id, by: op ? (ctx.user && ctx.user.name) || "" : "고객(링크)" }).catch(() => {});
   try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
-  return json({ ok: true, margin, confirmed: !!confirmed }, 200, NOSTORE);
+  return json({ ok: true, margin, confirmed: !!confirmed, autopilot: autoOn || !!c.autopilot }, 200, NOSTORE);
 }
 
 export async function adsMarkAction(ctx) {
