@@ -38,6 +38,7 @@ function filters(query) {
     keyword: P.cleanKeyword(query.get("kw")),
     onlyNew: query.get("new") === "1",
     inquiry: query.get("inq") === "1",
+    shop: query.get("shop") === "1",
     q: String(query.get("q") || "").trim().slice(0, 40),
   };
 }
@@ -67,7 +68,8 @@ export async function superPowerlink(ctx) {
       <label>새 키워드 <small>여러 개는 쉼표나 줄바꿈으로</small><textarea name="keyword" rows="2" maxlength="4000" required placeholder="예) 임플란트, 이혼 변호사, 여성 원피스"></textarea></label>
       <div><button class="btn btn-primary btn-sm">추가하고 수집</button></div>
       <small>하나만 넣으면 그 자리에서 바로 모읍니다. 여러 개는 5분마다 ${P.KEYWORDS_PER_TICK}개씩 차례로 모읍니다.
-        그 뒤로는 매일 오전 9시부터 같은 방식으로 나눠 모읍니다(${P.MAX_KEYWORDS}개면 오후 3시쯤 끝). 키워드 하나에 광고 1~25위를 읽습니다.</small>
+        그 뒤로는 매일 오전 9시부터 같은 방식으로 나눠 모읍니다(${P.MAX_KEYWORDS}개면 오후 3시쯤 끝). 키워드 하나에 파워링크 1~25위와, 검색 결과에 함께 뜨는 쇼핑검색광고(보통 4개 안팎)를 읽습니다.
+        온라인 쇼핑몰을 찾으려면 '원피스' '캠핑의자' 처럼 상품 이름을 키워드로 넣으세요.</small>
     </form>
     ${kwRows}
     ${kws.length ? `<form method="post" action="${HERE}/run">${hid}<button class="btn btn-ghost btn-sm">모든 키워드 지금 다시 수집</button>
@@ -75,12 +77,13 @@ export async function superPowerlink(ctx) {
   </section>`;
 
   const kwOpts = [`<option value="">모든 키워드</option>`, ...kws.map((k) => `<option value="${esc(k.keyword)}"${k.keyword === f.keyword ? " selected" : ""}>${esc(k.keyword)}</option>`)].join("");
-  const qs = new URLSearchParams(Object.entries({ kw: f.keyword, new: f.onlyNew ? "1" : "", inq: f.inquiry ? "1" : "", q: f.q }).filter(([, v]) => v)).toString();
+  const qs = new URLSearchParams(Object.entries({ kw: f.keyword, new: f.onlyNew ? "1" : "", inq: f.inquiry ? "1" : "", shop: f.shop ? "1" : "", q: f.q }).filter(([, v]) => v)).toString();
   const filterForm = `<form method="get" action="${HERE}" class="pill-row">
       <select name="kw" aria-label="키워드">${kwOpts}</select>
       <input type="search" name="q" value="${esc(f.q)}" maxlength="40" placeholder="업체명 · 주소 검색" aria-label="검색" />
       <label class="check"><input type="checkbox" name="new" value="1"${f.onlyNew ? " checked" : ""} /> 오늘 처음 본 곳만</label>
       <label class="check"><input type="checkbox" name="inq" value="1"${f.inquiry ? " checked" : ""} /> 제휴 · 가맹 문의 창구 있는 곳만</label>
+      <label class="check"><input type="checkbox" name="shop" value="1"${f.shop ? " checked" : ""} /> 쇼핑검색광고에 나온 곳만</label>
       <button class="btn btn-ghost btn-sm">보기</button>
       <a class="btn btn-ghost btn-sm" href="${HERE}/export${qs ? "?" + qs : ""}">엑셀(CSV) 받기</a>
     </form>`;
@@ -89,7 +92,8 @@ export async function superPowerlink(ctx) {
   // 칸이 7개라 휴대폰에서는 글자가 세로로 쪼개진다 — 최소 너비를 주고 옆으로 밀어 보게 한다(app.css 는 건드리지 않음)
   const table = rows.length ? `<div class="table-scroll"><table class="admin-table" style="min-width:960px"><thead><tr>
       <th>업체</th><th>사업자 정보 (홈페이지 하단)</th><th>광고 제목 · 문구</th><th>노출 키워드(순위)</th><th>광고 기간</th><th>처음 본 날</th><th>본 날 수</th></tr></thead><tbody>${rows.map((r) => `<tr>
-      <td>${r.first_seen === today ? `<span class="badge badge-ok">신규</span> ` : ""}<b>${esc(r.name)}</b><br />
+      <td>${r.first_seen === today ? `<span class="badge badge-ok">신규</span> ` : ""}<b>${esc(r.name)}</b>
+        ${String(r.ad_types || P.AD_TYPE.pl).split(",").map((t) => ` <span class="badge ${t === P.AD_TYPE.shop ? "badge-wait" : "badge-info"}">${esc(t)}</span>`).join("")}<br />
         <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer nofollow"><small>${esc(host(r.url))}</small></a></td>
       <td>${bizInfo(r)}</td>
       <td>${esc(r.title)}<br /><small>${esc(r.descr)}</small></td>
@@ -123,7 +127,8 @@ export async function superPowerlink(ctx) {
       <p class="panel-hint">이메일 등 연락처는 모으지 않습니다 — 홈페이지에서 이메일을 자동으로 모으거나, 동의 없이 광고 메일을 보내는 것은
         정보통신망법 위반입니다. 하단 전화번호도 마찬가지로, 동의 없이 광고 전화 · 문자를 돌리면 같은 법(제50조) 위반입니다.
         첫 연락은 각 업체가 열어 둔 제휴 · 가맹 문의 창구로 하세요. 하단 정보는 자동으로 읽어 틀릴 수 있으니 쓰기 전에 홈페이지에서 확인하세요.
-        순위는 시간 · 지역에 따라 바뀌므로 수집한 시각의 모습입니다.</p>
+        순위는 시간 · 지역에 따라 바뀌므로 수집한 시각의 모습입니다.
+        스마트스토어와 대형 쇼핑몰(쿠팡 · G마켓 · 11번가 · 홈쇼핑 등 ${P.BIG_MALLS.length}곳)은 모으지 않습니다.</p>
     </section>
   </div></section>`;
   return page(ctx, "파워링크 광고주", body);

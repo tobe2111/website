@@ -463,3 +463,53 @@ test("이메일은 '확인용 · 발송 금지' 표시와 함께만 보이고, �
     assert.equal(out.powerlink.email.asked, 1);
   } finally { globalThis.fetch = real; }
 });
+
+// ---------- 쇼핑검색광고 · 대형몰 빼기 ----------
+const shopItem = ({ mallName, mallId, mallUrl, productUrl, productName, ad = true }) =>
+  `{"slotType":"CARD","data":{"cardType":"X",${ad ? '"sourceType":"AD","sasType":"SHOPPING",' : '"sourceType":"ORGANIC",'}"productName":"${productName}",`
+  + `"productUrl":{"pcUrl":"${productUrl.replace(/\//g, "\\u002F")}"},"mallName":"${mallName}","mallUrl":{"pcUrl":"${mallUrl.replace(/\//g, "\\u002F")}"},"mallId":"${mallId}"}}`;
+const SHOP_PAGE = "<script>" + [
+  shopItem({ mallName: "교복몰", mallId: "gyobok", mallUrl: "http://gyobokmall.co.kr/", productUrl: "https://gyobokmall.co.kr/goods/1?utm=naver", productName: "경성 원피스" }),
+  shopItem({ mallName: "로엠", mallId: "ncp_abc", mallUrl: "https://smartstore.naver.com/roem", productUrl: "https://smartstore.naver.com/main/products/1", productName: "스마트스토어 상품" }),
+  shopItem({ mallName: "홈앤쇼핑", mallId: "hnsmall", mallUrl: "http://www.hnsmall.com/x", productUrl: "https://www.hnsmall.com/goods/2", productName: "홈쇼핑 상품" }),
+  shopItem({ mallName: "교복몰", mallId: "gyobok", mallUrl: "http://gyobokmall.co.kr/", productUrl: "https://gyobokmall.co.kr/goods/3", productName: "같은 몰 두 번째" }),
+  shopItem({ mallName: "광고아님", mallId: "x", mallUrl: "https://free.kr/", productUrl: "https://free.kr/1", productName: "일반 상품", ad: false }),
+  shopItem({ mallName: "딘트", mallId: "dint", mallUrl: "https://www.dint.co.kr/", productUrl: "https://www.dint.co.kr/p/9", productName: "딘트 원피스" }),
+].join(",") + "</script>";
+
+test("쇼핑검색광고 — 광고 표시가 붙은 것만, 스마트스토어 · 대형몰은 빼고, 몰마다 한 번", () => {
+  const ads = P.parseShoppingAds(SHOP_PAGE);
+  assert.deepEqual(ads.map((a) => [a.rank, a.name, a.url, a.key]), [
+    [101, "교복몰", "https://gyobokmall.co.kr/", "gyobokmall.co.kr"],
+    [102, "딘트", "https://www.dint.co.kr/", "dint.co.kr"],
+  ]);
+  assert.equal(ads[0].title, "경성 원피스");
+  for (const u of ["https://www.coupang.com/vp/1", "http://m.gmarket.co.kr/", "https://smartstore.naver.com/x", "https://shop.hnsmall.com/"])
+    assert.ok(P.excludedHost(u), u);
+  for (const u of ["https://dint.co.kr", "https://notcoupang.com", "https://coupang.com.fake.kr"])
+    assert.ok(!P.excludedHost(u), u);
+  assert.equal(P.rankLabel("원피스", 3), "원피스(3위)");
+  assert.equal(P.rankLabel("원피스", 102), "원피스(쇼핑 2위)");
+});
+
+test("파워링크 + 쇼핑 함께 — 대형몰은 파워링크에서도 빼고, 둘 다 하는 업체는 '파워링크,쇼핑' · 광고 문구를 덮지 않는다", async () => {
+  const env = await env0(); const db = env.DB;
+  await P.addKeyword(db, "원피스");
+  const fetcher = fake({ "원피스": [item("https://www.dint.co.kr", "딘트", "딘트 공식몰"), item("https://www.coupang.com/np/search", "쿠팡", "쿠팡 원피스"), item("https://sicline.co.kr", "시크라인", "t")] });
+  const shopFetcher = async () => ({ ads: P.parseShoppingAds(SHOP_PAGE) });
+  const r = await P.collectKeyword(db, "원피스", { fetcher, shopFetcher, today: "2026-12-03" });
+  assert.equal(r.count, 4, "파워링크 2(쿠팡 빠짐) + 쇼핑 2");
+  assert.equal(r.shop, 2);
+  const rows = Object.fromEntries((await P.listAds(db, { today: "2026-12-03" })).map((x) => [x.key, x]));
+  assert.ok(!rows["coupang.com"], "쿠팡은 모으지 않는다");
+  assert.equal(rows["dint.co.kr"].ad_types, "파워링크,쇼핑");
+  assert.equal(rows["dint.co.kr"].title, "딘트 공식몰", "쇼핑 상품 이름이 파워링크 광고 제목을 덮지 않는다");
+  assert.equal(rows["dint.co.kr"].ranks, "원피스(1위), 원피스(쇼핑 2위)");
+  assert.equal(rows["gyobokmall.co.kr"].ad_types, "쇼핑");
+  assert.equal(rows["sicline.co.kr"].ad_types, "파워링크");
+  assert.deepEqual((await P.listAds(db, { shop: true })).map((x) => x.key).sort(), ["dint.co.kr", "gyobokmall.co.kr"]);
+  assert.match(P.toCsv(await P.listAds(db, {})).split("\r\n")[0], /^﻿업체명,홈페이지,광고 종류,/);
+  // 쇼핑을 못 읽어도 파워링크는 쌓이고, 이유가 남는다
+  await P.collectKeyword(db, "원피스", { fetcher, shopFetcher: async () => ({ error: "네이버 쇼핑 응답 403" }), today: "2026-12-04" });
+  assert.match((await P.listKeywords(db))[0].last_error, /쇼핑검색광고는 못 읽음\(네이버 쇼핑 응답 403\)/);
+});
