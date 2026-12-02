@@ -270,8 +270,13 @@ export async function adsDashboard(ctx) {
     const body = `<div class="ads"><section class="section"><div class="container narrow">
       <section class="ads-panel"><p class="ads-eyebrow">유어팀 광고 리포트</p>
         <h1 class="ads-h2">${esc(c.name)} 님</h1>
-        <p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p>
-        <p><a class="btn btn-primary btn-sm" href="/ads/r/${esc(c.token)}/setup">먼저 설정하기 (마진 · 네이버 키)</a></p></section>
+        ${c.naver_creds
+          ? `<p>네이버 키가 저장돼 있어 <b>첫 리포트를 만들고 있습니다</b>. 보통 5~15분 걸립니다 — 잠시 뒤 새로고침해 주세요.</p>`
+          : `<p>아직 리포트가 준비되지 않았습니다. 마진과 네이버 키를 넣으면 몇 분 안에 첫 리포트가 만들어집니다.</p>`}
+        <p><a class="btn ${c.naver_creds ? "btn-ghost" : "btn-primary"} btn-sm" href="/ads/r/${esc(c.token)}/setup">${c.naver_creds ? "설정 보기" : "먼저 설정하기 (마진 · 네이버 키)"}</a></p>
+        ${isOperator(ctx) ? `<form method="post" action="/super/ads/run" class="inline-form"><input type="hidden" name="_csrf" value="${esc(ctx.csrf || "")}" />
+          <input type="hidden" name="mode" value="test" /><input type="hidden" name="only" value="${esc(c.customer_id)}" />
+          <button class="btn btn-primary btn-sm">이 고객만 지금 분석 (운영사)</button></form>` : ""}</section>
       <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, null, null, actions, months), empty: true, ...leadData(c, leads, weekly) })}</script>
       <div id="adsApp"></div></div></section></div>`;
     // 리포트가 없어도 쿠팡 보고서는 사장님이 직접 올릴 수 있다 — 그 칸만 그린다
@@ -335,7 +340,11 @@ function sameOrigin(ctx) {
   const o = ctx.request && ctx.request.headers.get("origin");
   const site = ctx.request && ctx.request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin" && site !== "none") return false;
-  return !o || o === ctx.url.origin;
+  // 브라우저가 '같은 사이트에서 보냄'(same-origin)이라고 붙이면 그걸 믿음 — 다른 사이트의 페이지는 이 값을 바꿀 수 없음.
+  // ads.ur-team.com 은 회사 사이트를 거쳐 이 서비스로 와, 여기서 보는 주소(workers.dev)와 브라우저의 origin 이 달라
+  // 설정 저장이 '다른 사이트에서 보낸 요청'으로 거절되던 것을 고침
+  if (site === "same-origin") return true;
+  return !o || o === ctx.url.origin || /^https:\/\/ads\.ur-team\.com$/i.test(o);
 }
 async function clientFromToken(ctx) {
   if (offSite(ctx)) return null;
@@ -474,7 +483,12 @@ export async function adsSetupSave(ctx) {
   await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
     actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 고객 링크 화면` : "고객(링크)", action: "광고설정고객변경",
     detail: `고객번호 ${c.customer_id} · 마진 ${margin} · 목표 ${goal} · 자동 운영 ${autopilot ? "켬" : "끔"} · 광고비 한도 ±${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
-  return back(to, `저장했습니다.${sealed ? " 네이버 키를 확인하고 잠가 두었습니다." : ""} 내일 아침 리포트부터 반영됩니다.`);
+  if (sealed) {
+    // 키를 넣었으면 내일 아침까지 기다리지 않게 — 이 고객만 시험 분석을 바로 (메일은 운영사에게만 · 광고는 안 바꿈)
+    await A.requestRun(ctx.db, { mode: "test", only: c.customer_id, by: op ? (ctx.user && ctx.user.name) || "" : "고객(링크)" }).catch(() => {});
+    try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
+  }
+  return back(to, `저장했습니다.${sealed ? " 네이버 키를 확인하고 잠가 두었습니다. 첫 리포트를 지금 만들기 시작했습니다 — 5~15분 뒤 리포트 화면을 새로고침해 주세요." : " 다음 리포트부터 반영됩니다."}`);
 }
 
 export async function adsMarkAction(ctx) {
@@ -1078,7 +1092,11 @@ export async function superAds(ctx, { issued = "" } = {}) {
           <button class="btn btn-ghost btn-xs">새 링크</button></form>
         <form method="post" action="/super/ads/run" class="inline-form"><input type="hidden" name="mode" value="test" />
           <input type="hidden" name="only" value="${esc(c.customer_id)}" />
-          <button class="btn btn-ghost btn-xs" title="이 고객만 지금 시험 분석 (메일은 운영사에게만 · 광고는 안 바꿈) — 3~5분">이 고객만 지금 분석</button></form>
+          <button class="btn btn-ghost btn-xs" title="이 고객만 지금 시험 분석 (메일은 운영사에게만 · 광고는 안 바꿈) — 3~5분">이 고객만 지금 분석</button>
+          ${runReq && String(runReq.only || "").split(",").includes(String(c.customer_id)) && Date.now() - Date.parse(runReq.at) < 86400000
+            ? `<span class="ads-small ${runReq.startedAt ? "ads-up" : "ads-muted"}">${runReq.startedAt
+              ? `분석 시작됨 ${esc(stamp(runReq.startedAt))} — 5~15분 뒤 '대시보드 열기'에서 확인`
+              : `요청됨 ${esc(stamp(runReq.at))} — 곧 시작`}</span>` : ""}</form>
       </div>
       </details>
     </article>`;
