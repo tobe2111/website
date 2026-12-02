@@ -110,3 +110,47 @@ test("계약 1건 요금: 기본 100원, 운영 설정으로 바꾼다 · 알림
   await D.setSetting(env.DB, "price_contract", "150");
   assert.equal(await contractPriceOf(env.DB), 150);
 });
+
+// ---------- 누구에게 계약 1건 100원인가 (2026-12 결정) ----------
+import { billingMode, ESIGN_TRIAL_DEFAULT } from "../src/notify.js";
+test("전자계약 조직은 늘 계약당, 상인회 · 모집 랜딩은 운영 설정(기본 발송당)을 따른다", async () => {
+  const env = makeEnv();
+  const es = await D.createAssociation(env.DB, { slug: "es", name: "전자계약", kind: "esign" });
+  const mc = await D.createAssociation(env.DB, { slug: "mc", name: "상인회" });
+  const fr = await D.createAssociation(env.DB, { slug: "fr", name: "모집", kind: "franchise" });
+  assert.equal(await billingMode(env.DB, es), "per_doc");
+  assert.equal(await billingMode(env.DB, mc), "per_send");
+  assert.equal(await billingMode(env.DB, fr), "per_send");
+  await D.setSetting(env.DB, "billing_mode", "per_send");
+  assert.equal(await billingMode(env.DB, es), "per_doc", "운영 설정이 발송당이어도 전자계약은 계약당");
+  assert.equal(ESIGN_TRIAL_DEFAULT, 1000, "가입 체험 = 계약 10건");
+});
+
+test("전자계약: 잔액이 100원보다 적으면 계약서를 만들지 않고, 만들면 100원이 한 번 빠진다", async () => {
+  const { env, a, j } = await seed();
+  const { newApiKey, hashApiKey, KEY_PREFIX } = await import("../src/apiv1.js");
+  const key = newApiKey();
+  await D.createApiKey(env.DB, { associationId: a.id, name: "k", prefix: key.slice(0, KEY_PREFIX.length + 6), keyHash: await hashApiKey(key), webhookUrl: "", webhookSecret: "w" });
+  const make = () => worker.fetch(new Request(BASE + "/api/v1/documents", { method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ title: "임대차", template: "b-lease", signers: [{ name: "이을", email: "eul@example.com" }], send: false }) }), env);
+  await D.setSetting(env.DB, `esign_transition_${a.id}`, "1"); // 전환 체험 크레딧을 이미 받은 조직으로
+  assert.equal((await make()).status, 402, "잔액 0원");
+  await D.addCredit(env.DB, a.id, 1000, { memo: "충전" });
+  assert.equal((await make()).status, 201);
+  assert.equal(await D.getBalance(env.DB, a.id), 900, "계약 1건 100원");
+});
+
+test("전환 전에 가입한 전자계약 조직은 체험 크레딧 1,000원을 한 번만 받는다", async () => {
+  const env = makeEnv();
+  const old = await D.createAssociation(env.DB, { slug: "old", name: "예전 가입", kind: "esign" });
+  const rich = await D.createAssociation(env.DB, { slug: "rich", name: "잔액 있음", kind: "esign" });
+  await D.addCredit(env.DB, rich.id, 5000, { memo: "충전" });
+  await billingMode(env.DB, old); await billingMode(env.DB, old);
+  await billingMode(env.DB, rich);
+  assert.equal(await D.getBalance(env.DB, old.id), 1000, "한 번만");
+  assert.equal(await D.getBalance(env.DB, rich.id), 5000, "이미 잔액이 있으면 주지 않는다");
+  const mc = await D.createAssociation(env.DB, { slug: "mc2", name: "상인회" });
+  await billingMode(env.DB, mc);
+  assert.equal(await D.getBalance(env.DB, mc.id), 0, "전자계약이 아닌 조직은 해당 없음");
+});

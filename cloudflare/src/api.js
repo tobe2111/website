@@ -27,7 +27,7 @@ import { placePhoto, isPlaceUrl, placeSourceOf } from "./placePhoto.js";
 import { pickPlace, placeQuery, kmApart, NEAR_KM, repairAddress } from "./placeMatch.js";
 import { mapCategory } from "./roster.js";
 import { STORED_KEYS, storeKey, clearKey, forgetStoredKeys, checkKakaoKey } from "./keys.js";
-import { TEMPLATE_KEYS, TEMPLATES, sendTest, listProviderTemplates, matchTemplates, sendMany, sendOne, notifyEnabled, autoNotifyOn, canAutoSend, wonToJeon, renderTemplate, templateCodeFor, templateButton, billingMode, chargeContract, contractPriceOf, BILLING_MODES, priceOf } from "./notify.js";
+import { TEMPLATE_KEYS, TEMPLATES, sendTest, listProviderTemplates, matchTemplates, sendMany, sendOne, notifyEnabled, autoNotifyOn, canAutoSend, wonToJeon, renderTemplate, templateCodeFor, templateButton, billingMode, chargeContract, contractPriceOf, ESIGN_TRIAL_DEFAULT, BILLING_MODES, priceOf } from "./notify.js";
 
 // 계약 한 건을 연다 — 조직 경계와 **부서 경계**를 함께 본다.
 //
@@ -3145,7 +3145,7 @@ export async function adminCreateDocument(ctx) {
   const docHash = attHash ? await contentHash(`${body}\n--attachment--\n${attHash}`) : await contentHash(body);
   // 계약당 과금이면 문서를 만드는 시점에 한 번 청구한다. 잔액이 없으면 아예 만들지 않는다 —
   // 만들어 두고 발송이 안 되면 상대방은 링크를 못 받고 관리자만 헛일을 한다.
-  if ((await billingMode(db)) === "per_doc") {
+  if ((await billingMode(db, assoc)) === "per_doc") {
     const bal = await D.getBalance(db, assoc.id);
     const price = await contractPriceOf(db);
     if (bal < price) return back(base + "/admin/documents", `크레딧 잔액이 부족합니다. (계약 1건 ${price.toLocaleString()}원 · 잔액 ${bal.toLocaleString()}원)`, true);
@@ -3153,7 +3153,7 @@ export async function adminCreateDocument(ctx) {
   // 정기 작업이 쓸 절대 주소를 여기서 확보해 둔다(크론에는 요청이 없다)
   await rememberOrigin(db, new URL(ctx.request.url).origin);
   const doc = await D.createDocument(db, { associationId: assoc.id, title, body, contentHash: docHash, createdBy: user.id, ordered, dueDate, teamId: user.team_id });
-  if ((await billingMode(db)) === "per_doc") await chargeContract(db, assoc, { documentId: doc.id, title });
+  if ((await billingMode(db, assoc)) === "per_doc") await chargeContract(db, assoc, { documentId: doc.id, title });
   if (attKey) await D.setDocumentAttachment(db, doc.id, attKey, attName, attHash);
   if (scanFiles.length) {
     const saved = [];
@@ -4014,8 +4014,8 @@ export async function esignSignup(ctx) {
   const { hash, salt } = await hashPassword(password);
   const user = await D.createUser(db, { email, passwordHash: hash, salt, name: adminName, role: "ADMIN", associationId: assoc.id, phone });
 
-  // 체험 크레딧 (기본 0 — 슈퍼가 원하면 켠다). 0 이면 이메일 발송만 되고 알림톡은 충전 후.
-  const trial = parseInt((await D.getSetting(db, "esign_trial_credit")) || "0", 10);
+  // 체험 크레딧 (기본 1,000원 = 계약 10건 — 운영 화면에서 바꾼다). 전자계약은 계약 1건 100원이라 0이면 첫 계약도 못 만든다.
+  const trial = parseInt((await D.getSetting(db, "esign_trial_credit")) || String(ESIGN_TRIAL_DEFAULT), 10);
   if (trial > 0) await D.addCredit(db, assoc.id, trial, { kind: "charge", memo: "가입 체험 크레딧" });
 
   await D.createNotification(db, { associationId: null, kind: "signup",
@@ -5392,7 +5392,7 @@ export async function adminPublishDraft(ctx) {
   const ordered = form.get("ordered") === "1" ? 1 : 0;
 
   // 계약당 과금이면 '보내는 순간' 한 번 청구한다 — 초안은 몇 번을 고쳐도 돈이 들지 않는다.
-  if ((await billingMode(db)) === "per_doc") {
+  if ((await billingMode(db, assoc)) === "per_doc") {
     const bal = await D.getBalance(db, assoc.id);
     const price = await contractPriceOf(db);
     if (bal < price) return back(to, `크레딧 잔액이 부족합니다. (계약 1건 ${price.toLocaleString()}원 · 잔액 ${bal.toLocaleString()}원)`, true);
@@ -5466,7 +5466,7 @@ export async function adminPublishDraft(ctx) {
   // '몇 번째 당사자' 를 실제 사람으로 확정 — 여기서부터 각자 자기 자리만 채운다
   const placed = parties.length ? await D.resolveFieldSlots(db, d.id, parties) : 0;
 
-  if ((await billingMode(db)) === "per_doc") await chargeContract(db, assoc, { documentId: d.id, title: d.title });
+  if ((await billingMode(db, assoc)) === "per_doc") await chargeContract(db, assoc, { documentId: d.id, title: d.title });
   await rememberOrigin(db, new URL(ctx.request.url).origin);
   await audit(ctx, "계약서발송", d.title);
 
@@ -5697,7 +5697,7 @@ export async function adminBulkRun(ctx) {
     return jsonOut({ ok: false, error: "원본 계약서가 없습니다. 초안이 지워진 것 같습니다." }, 409);
   const rows = await D.nextBatchRows(db, b.id, BULK_CHUNK);
   const origin = new URL(ctx.request.url).origin;
-  const perDoc = (await billingMode(db)) === "per_doc";
+  const perDoc = (await billingMode(db, assoc)) === "per_doc";
   const price = perDoc ? await contractPriceOf(db) : 0;
   const srcFields = await D.listFields(db, src.id);
   const srcParties = await D.listDocParties(db, src.id);

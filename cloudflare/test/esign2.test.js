@@ -151,6 +151,7 @@ test("만들기 화면에서 외부 상대방을 바로 지정할 수 있다", a
   const e = makeEnv();
   const B = "https://x.test";
   const a = await D.createAssociation(e.DB, { slug: "law", name: "한빛법무법인", kind: "esign" });
+  await D.addCredit(e.DB, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
   const pw = await hashPassword("pass1234");
   await D.createUser(e.DB, { email: "law@a.kr", passwordHash: pw.hash, salt: pw.salt, name: "김담당", role: "ADMIN", associationId: a.id });
   const f = (p, i) => worker.fetch(new Request(B + p, i), e, { waitUntil() {}, passThroughOnException() {} });
@@ -192,6 +193,7 @@ test("외부 상대방을 골랐는데 연락처가 없으면 만들지 않는�
   const e = makeEnv();
   const B = "https://x.test";
   const a = await D.createAssociation(e.DB, { slug: "law2", name: "두빛", kind: "esign" });
+  await D.addCredit(e.DB, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
   const pw = await hashPassword("pass1234");
   await D.createUser(e.DB, { email: "l2@a.kr", passwordHash: pw.hash, salt: pw.salt, name: "담당", role: "ADMIN", associationId: a.id });
   const f = (p, i) => worker.fetch(new Request(B + p, i), e, { waitUntil() {}, passThroughOnException() {} });

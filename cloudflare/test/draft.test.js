@@ -25,6 +25,7 @@ async function post(env, j, p, f, from) {
 async function seed() {
   const env = makeEnv();
   const a = await D.createAssociation(env.DB, { slug: "law", name: "한빛법무법인", kind: "esign" });
+  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
   const mk = async (e, n, role) => {
     const pw = await hashPassword("pass1234");
     return D.createUser(env.DB, { email: e, passwordHash: pw.hash, salt: pw.salt, name: n, role, associationId: a.id });
@@ -116,6 +117,7 @@ test("빈 본문은 보내지지 않는다", async () => {
 test("남의 조직 초안은 보이지도, 보내지지도, 지워지지도 않는다", async () => {
   const { env, j } = await seed();
   const b = await D.createAssociation(env.DB, { slug: "other", name: "다른 법인", kind: "esign" });
+  await D.addCredit(env.DB, b.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
   const pw = await hashPassword("pass1234");
   const bAdmin = await D.createUser(env.DB, { email: "x@o.kr", passwordHash: pw.hash, salt: pw.salt, name: "남", role: "ADMIN", associationId: b.id });
   const body = "남의 초안";

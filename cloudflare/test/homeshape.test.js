@@ -273,6 +273,7 @@ test("휴대폰에서 읽을 수 있게, 서명 화면에 본문 크게 읽기�
   const env = makeEnv();
   const pw = await hashPassword("pass1234");
   const a = await D.createAssociation(env.DB, { slug: "law", name: "한빛법무법인", kind: "esign" });
+  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
   const ad = await D.createUser(env.DB, { email: "ad@law.kr", passwordHash: pw.hash, salt: pw.salt, name: "담당", role: "ADMIN", associationId: a.id });
   const body = "제1조 임차인은 본 계약의 조건을 성실히 이행한다.\n제2조 보증금은 금 오천만원으로 한다.";
   const d = await D.createDocument(env.DB, { associationId: a.id, title: "임대차 계약서", body,
@@ -308,6 +309,7 @@ test("PDF 양식으로 만든 계약서는 배치·서명·완성본 모두 그 
   const env = makeEnv();
   const pw = await hashPassword("pass1234");
   const a = await D.createAssociation(env.DB, { slug: "law", name: "한빛법무법인", kind: "esign" });
+  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
   await D.createUser(env.DB, { email: "ad@law.kr", passwordHash: pw.hash, salt: pw.salt, name: "담당", role: "ADMIN", associationId: a.id });
   const u = await D.createUser(env.DB, { email: "m@law.kr", passwordHash: pw.hash, salt: pw.salt, name: "서명자", role: "MERCHANT", associationId: a.id });
   const j = await login(env, "ad@law.kr");
@@ -348,6 +350,7 @@ test("쪽 그림만 보내고 원본 PDF 를 빠뜨리면 만들지 않는다", 
   const env = makeEnv();
   const pw = await hashPassword("pass1234");
   const a = await D.createAssociation(env.DB, { slug: "law", name: "한빛법무법인", kind: "esign" });
+  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
   await D.createUser(env.DB, { email: "ad@law.kr", passwordHash: pw.hash, salt: pw.salt, name: "담당", role: "ADMIN", associationId: a.id });
   const u = await D.createUser(env.DB, { email: "m@law.kr", passwordHash: pw.hash, salt: pw.salt, name: "서명자", role: "MERCHANT", associationId: a.id });
   const j = await login(env, "ad@law.kr");
