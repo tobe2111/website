@@ -9,6 +9,7 @@
 // 분류 표(CATS)는 assets/js/forms.js 와 같아야 한다 — 한쪽을 고치면 다른 쪽도 고친다.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -35,6 +36,10 @@ const OTHER = "그 밖의 계약서 · 서식";
 const EXT = { hwp: "한글", hwpx: "한글", doc: "워드", docx: "워드", xls: "엑셀", xlsx: "엑셀", pdf: "PDF" };
 const ORDER = { hwp: 0, hwpx: 0, doc: 1, docx: 1, xls: 2, xlsx: 2, pdf: 3 };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// 전자계약: 같은 양식을 유어팀 전자계약 서식으로 바꿔 둔 것(엔진 cloudflare/public/js/esign-forms/). 아이디는 양식 이름의 SHA-1 앞 10자리.
+// 누르면 엔진의 /esign/start 가 로그인 · 가입을 거쳐 그 양식의 작성 화면으로 보낸다. assets/js/forms.js 의 ESIGN 과 같아야 한다.
+export const ESIGN = "https://homepage.ur-team.com/esign/start?form=";
+export const esignId = (name) => "f-" + createHash("sha1").update(name).digest("hex").slice(0, 10);
 const fileName = (name, ext) => name.replace(/[\\/:*?"<>|]+/g, " ").trim() + "." + ext; // 받는 사람 컴퓨터에 저장될 이름
 const nice = (s) => s.replace(/([가-힣A-Za-z)])(\d{1,2})$/, "$1 ($2)");
 const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(n / 1024)) + "KB");
@@ -45,10 +50,10 @@ const groups = [...CATS.map(([n]) => ({ name: n, rows: [] })), { name: OTHER, ro
 for (const it of items) groups[catOf(it.name)].rows.push(it);
 const count = items.length;
 
-const row = (it) => `<li class="fm__row" data-n="${esc(it.name)}"><span class="fm__name">${esc(nice(it.name))}</span><span class="fm__dl">${
+const row = (it) => `<li class="fm__row" data-n="${esc(it.name)}" data-es="${esignId(it.name)}"><span class="fm__name">${esc(nice(it.name))}</span><span class="fm__dl">${
   it.files.slice().sort((a, b) => (ORDER[a.ext] ?? 9) - (ORDER[b.ext] ?? 9)).map((f) =>
     `<a href="/assets/files/forms/${encodeURIComponent(f.id)}.${esc(f.ext)}" rel="nofollow" download="${esc(fileName(it.name, f.ext))}" data-id="${esc(f.id)}" data-ext="${esc(f.ext)}" data-size="${+f.size || 0}" aria-label="${esc(it.name)} ${esc(EXT[f.ext] || f.ext)} 파일 받기">${esc(EXT[f.ext] || f.ext.toUpperCase())}${f.size ? ` <small>${kb(f.size)}</small>` : ""}</a>`).join("")
-}</span></li>`;
+}<a class="fm__es" href="${ESIGN}${esignId(it.name)}" rel="nofollow" aria-label="${esc(it.name)} 전자계약으로 보내기">전자계약</a></span></li>`;
 
 const html = `<!-- 이 파일은 tools/forms-snapshot.mjs 가 data/forms.json 으로 만든다. 손으로 고치지 말 것. -->
 <p class="fm__total">지금 받을 수 있는 양식 <b data-fm-total>${count.toLocaleString("en-US")}</b>종</p>
