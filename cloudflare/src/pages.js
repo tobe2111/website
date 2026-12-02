@@ -6555,7 +6555,7 @@ export async function superConsole(ctx) {
         <p>${esc(u.name || "")} · 생성 ${esc(kstDate(u.created_at))}</p></div></li>`).join("")}</ul>
     ${supers.some((u) => !u.totp_enabled) ? `<p class="panel-hint">이 계정 하나가 뚫리면 <b>모든 고객사</b>의 데이터가 열립니다. <a href="/account">계정 설정</a>에서 2단계 인증을 켜 두시길 권합니다.</p>` : ""}</section>`;
   const keyRows = await Promise.all(STORED_KEYS.map(async (k) => [...k, await storedKeyHint(db, k[0]).catch(() => "")]));
-  const wiredPanel = `<details class="panel panel-fold"><summary class="panel-title">있으면 좋은 것 <span class="badge ${wired.every((w) => w[1]) ? "badge-ok" : "badge-muted"}">${wired.filter((w) => w[1]).length}/${wired.length} 켜짐</span></summary>
+  const wiredPanel = `<details class="panel panel-fold" id="keys"><summary class="panel-title">있으면 좋은 것 <span class="badge ${wired.every((w) => w[1]) ? "badge-ok" : "badge-muted"}">${wired.filter((w) => w[1]).length}/${wired.length} 켜짐</span></summary>
     <p class="panel-hint">모두 선택 사항입니다. 꺼져 있어도 사이트는 정상 동작합니다. <b>지도·카카오 로그인·토스 결제 열쇠는 아래 칸에 붙여넣으면 바로 켜집니다.</b>
       그 밖의 값은 <b>Workers &amp; Pages → 이 워커 → Settings → Variables</b> 에서 넣습니다.</p>
     <form method="post" action="/super/keys" class="stack-form compact key-form" data-once>
