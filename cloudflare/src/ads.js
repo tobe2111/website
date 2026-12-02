@@ -913,7 +913,7 @@ export function readinessOf(c, agencyKey = false) {
     ["report", "첫 리포트", !!c.last_at, "다음 아침 자동 실행 뒤 생김 (키 · 발송이 먼저)"],
     ["track", "전환 추적", (!!c.last_at && c.last_mode !== "efficiency" && (!track || track.status === "ok")) || (!!c.track_seen && Date.now() - Date.parse(c.track_seen) < 3 * DAY),
       "네이버 전환 추적(프리미엄 로그분석) 또는 우리 문의 추적 코드 — 없으면 무엇이 문의 · 매출로 이어지는지 못 잼"],
-    ["auto", "자동 운영", !!c.autopilot, "고객 동의 후 켬 (2주쯤 추천만 보고 켜기를 권함)"],
+    ["auto", "자동 운영", !!c.autopilot, "고객 동의 후 켬 (켠 뒤 2주는 손해 줄이기만, 늘리는 조치는 그 뒤부터)"],
   ];
   return { done: steps.filter((s) => s[2]).length, total: steps.length, steps: steps.map(([key, label, ok, how]) => ({ key, label, ok, how })) };
 }
@@ -1120,7 +1120,7 @@ export function newKeywordDaily(report, itemId) {
   const days = Number(pk.costDays) > 0 ? Number(pk.costDays) : Number(report.period && report.period.days) || 1;
   return Math.max(NEW_KEYWORD_MIN_DAILY, Number(pk.estDaily) || 0, (Number(pk.cost) || 0) / days);
 }
-export async function spendGuard(db, client, report) {
+export async function spendGuard(db, client, report, { warm = false } = {}) {
   const days = Number(report && report.period && report.period.days) || 0;
   const base = days > 0 ? (Number(report.totals && report.totals.cost) || 0) / days : 0;
   const pct = (Number(client.spend_guard) || SPEND_GUARD_DEFAULT) / 100;
@@ -1171,6 +1171,8 @@ export async function spendGuard(db, client, report) {
       if (op === "add_keyword") d = newKeywordDaily(report, itemId);   // 새 키워드도 광고비가 늘어남
       // 입찰가를 올리면 클릭 수도 늘어 '하루 광고비 × 변경 비율'보다 더 늘어남 — 늘리는 쪽은 1.3배 · 최소 하루 500원으로 어림 (특히 지금 광고비가 거의 없는 하위 순위 키워드)
       if (op === "bid_up" && d > 0) d = Math.max(d * BID_UP_SPEND_FACTOR, NEW_KEYWORD_MIN_DAILY / 2);
+      if (d > 0 && warm)
+        return { ok: false, d, reason: `켠 뒤 ${AUTOPILOT_WARMUP_DAYS}일은 손해 줄이기만 — 광고비를 늘리는 조치는 그 뒤부터` };
       if (d > 0 && base <= 0)
         return { ok: false, d, reason: "계정 하루 광고비를 몰라 늘리는 조치는 하지 않음 — 고객 확인 필요" };
       if (d > 0 && convFallback)
@@ -1198,6 +1200,7 @@ export async function spendGuard(db, client, report) {
 
 // ---------- 자동 운영이 쉬는 때 ----------
 export const AUTOPILOT_WARMUP_DAYS = 14;
+const WARM_SKIP_TASKS = ["copy", "expand"];   // 켠 뒤 2주 동안 쉬는 일 (나머지는 하되 광고비가 늘어나는 조치만 막음)
 export const BRAKE_RATIO = 1.4;
 export async function autoBrake(db, client) {
   const rows = await D.all(db, "SELECT date, cost FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 17", client.customer_id).catch(() => []);
@@ -1307,10 +1310,14 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   // 마진율을 모르면 '이전 성과(기준선)보다 좋게'로 대신할 수 있음 — 기준선이 잡혀 있어야 시작
   if (!client.margin_confirmed && !hasBaseline(client))
     return { ok: true, skipped: client.margin_unknown ? "기준선(시작 전 성과)을 아직 못 잡음 — 첫 리포트가 들어오면 시작" : "마진율 확인 전 — 고객 링크에서 마진을 넣거나 '마진율을 몰라요(이전 성과보다 좋게)'를 고르면 시작", done: [] };
-  // 처음 2주는 추천만: 데이터가 쌓이고 사람이 추천을 본 뒤에 자동으로 바꾼다 (되돌리기는 예외 — 잘못을 거두는 일)
-  // 자동 운영을 '켠 날'부터 셈 (리포트 시작일 started_at 이 아님 — 리포트를 두 달 받다가 켜도 2주는 추천만). 기록이 없으면 아직 켠 직후로 봄
-  if (task !== "undo" && (!client.autopilot_on_at || dayNum(today) - dayNum(client.autopilot_on_at) < AUTOPILOT_WARMUP_DAYS))
-    return { ok: true, skipped: `시작 ${AUTOPILOT_WARMUP_DAYS}일 전까지는 추천만 (데이터 쌓는 중)`, done: [] };
+  // 켠 뒤 2주는 '손해 줄이기만': 입찰가 낮춤 · 손해 키워드 끄기 · 제외 키워드 · 지는 문구 끄기는 첫날부터,
+  // 광고비가 늘어나는 조치(입찰가 올림 · 예산 올림 · 새 키워드)와 새 문구 시험은 2주 뒤부터.
+  // 예전엔 2주 동안 아무것도 안 했는데, 시뮬레이션(2개 시장 × 60개)에서 2주 늦게 시작하면 이익이 34% · 49% 줄었고,
+  // 줄이기만 먼저 하면 지켜보기가 없는 것과 같거나 나았다 (683만 · 323만원 vs 683만 · 315만원). 광고비는 2주 동안 늘지 않음.
+  // 자동 운영을 '켠 날'부터 셈 (리포트 시작일 started_at 이 아님). 기록이 없으면 아직 켠 직후로 봄
+  const warm = !client.autopilot_on_at || dayNum(today) - dayNum(client.autopilot_on_at) < AUTOPILOT_WARMUP_DAYS;
+  if (warm && WARM_SKIP_TASKS.includes(task))
+    return { ok: true, skipped: `켠 뒤 ${AUTOPILOT_WARMUP_DAYS}일은 손해 줄이기만 — 새 키워드 · 새 문구는 그 뒤부터`, done: [] };
   // 자동 브레이크 — 어림(광고비 한도)이 아니라 실제 결과를 봄: 자동 운영이 최근 2주 안에 바꾼 게 있는데
   // 최근 3일 하루 광고비가 그 전 2주 평균보다 40% 넘게 늘었으면, 되돌리기 말고는 쉬고 운영사에게 알림 (정상으로 돌아오면 다시 함)
   if (task !== "undo") {
@@ -1348,14 +1355,14 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     RETURNING n`, runKey, nowIso, stale, stale);
   if (!lk || Number(lk.n) > 1) return { ok: true, skipped: "이 고객의 자동 운영이 지금 돌고 있음 — 겹쳐 돌지 않음", done: [] };
   try {
-    return await autopilotTask(env, db, client, task, opts, today, report, holTail);
+    return await autopilotTask(env, db, client, task, opts, today, report, holTail, warm);
   } finally {
     await D.run(db, "DELETE FROM ads_limits WHERE k=?", runKey).catch(() => {});
   }
 }
-async function autopilotTask(env, db, client, task, opts, today, report, holTail) {
+async function autopilotTask(env, db, client, task, opts, today, report, holTail, warm = false) {
   opts = { ...opts, verified: opts.verified || await verifiedOf(db) };
-  const guard = await spendGuard(db, client, report);
+  const guard = await spendGuard(db, client, report, { warm });
   const o = { ...opts, by: "auto", guard };
   const done = [], skipped = [];
   let authFail = false;

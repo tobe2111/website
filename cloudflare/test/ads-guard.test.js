@@ -499,20 +499,23 @@ test("고객 설정 화면: 광고비 한도 · 하루 상한을 고객이 직�
   assert.equal(Number(c.max_daily_cost), 0);
 });
 
-test("자동 운영이 쉬는 때: 마진 확인 전 · 시작 2주 · 설날·추석 앞뒤 (되돌리기는 예외) · 업체명 키워드는 안 끔", async () => {
+test("자동 운영이 쉬는 때: 마진 확인 전 · 시작 2주(손해 줄이기만) · 설날·추석 앞뒤 (되돌리기는 예외) · 업체명 키워드는 안 끔", async () => {
   await A.syncClients(env.DB, [{ id: "5040", name: "유어팀" }]);
   await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=0, autopilot_on_at='2026-01-01' WHERE customer_id='5040'");
   const rep = { generatedAt: new Date().toISOString(), totals: {}, alerts: [], items: [], period: { since: "2026-11-01", until: "2026-11-29", days: 28 } };
   await A.saveReport(env.DB, "5040", rep, JSON.stringify(rep));
   let c = await A.getClient(env.DB, "5040");
   assert.match((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped, /마진율 확인 전/);
-  // 자동 운영을 켠 지 2주 안에는 추천만 — 되돌리기는 함 (리포트를 오래 받았어도 켠 날부터 셈)
-  await D.run(env.DB, "UPDATE ads_clients SET margin_confirmed=1, started_at='2026-01-01', autopilot_on_at='2026-11-25' WHERE customer_id='5040'");
+  // 자동 운영을 켠 지 2주 안에는 '손해 줄이기만' — 입찰가 · 되돌리기는 돌고, 새 키워드 · 새 문구는 쉼 (켠 날부터 셈)
+  await D.run(env.DB, "UPDATE ads_clients SET margin_confirmed=1, autopilot_plus=1, started_at='2026-01-01', autopilot_on_at='2026-11-25' WHERE customer_id='5040'");
   c = await A.getClient(env.DB, "5040");
-  assert.match((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped, /추천만/);
-  assert.doesNotMatch(String((await runAP(envKeys, env.DB, c, "undo", {}, "2026-11-30")).skipped || ""), /추천만/);
-  // 2주가 지나면 다시 함 (리포트가 비어 할 일은 없음)
-  assert.ok(!String((await runAP(envKeys, env.DB, c, "bids", {}, "2026-12-10")).skipped || "").includes("추천만"));
+  assert.doesNotMatch(String((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped || ""), /손해 줄이기만/);
+  assert.doesNotMatch(String((await runAP(envKeys, env.DB, c, "undo", {}, "2026-11-30")).skipped || ""), /손해 줄이기만/);
+  assert.match((await runAP(envKeys, env.DB, c, "expand", {}, "2026-11-30")).skipped, /손해 줄이기만/);
+  assert.match((await runAP(envKeys, env.DB, c, "copy", {}, "2026-11-30")).skipped, /손해 줄이기만/);
+  // 2주가 지나면 새 키워드도 (리포트가 비어 할 일은 없음)
+  assert.ok(!String((await runAP(envKeys, env.DB, c, "expand", {}, "2026-12-10")).skipped || "").includes("손해 줄이기만"));
+  await D.run(env.DB, "UPDATE ads_clients SET autopilot_plus=0 WHERE customer_id='5040'");
   // 설날 · 추석 앞뒤
   assert.equal(A.holidayFreeze("2027-09-15"), "추석");
   assert.equal(A.holidayFreeze("2027-09-12"), "추석");        // 이틀 전부터
@@ -531,7 +534,7 @@ test("자동 운영이 쉬는 때: 마진 확인 전 · 시작 2주 · 설날·�
   assert.deepEqual(A.stopPlan(shop, c).plan.map((p) => p.itemId), ["nkw-x"]);
 });
 
-test("독립 검토 반영: 업체명 형식 · 연휴 뒤 4주 · 새 키워드도 광고비 한도 · 켠 날 기록 없으면 추천만", async () => {
+test("독립 검토 반영: 업체명 형식 · 연휴 뒤 4주 · 새 키워드도 광고비 한도 · 켠 날 기록 없으면 손해 줄이기만", async () => {
   // 업체명: (주) · 지점명 · 줄임
   assert.equal(A.isBrandKeyword("유어팀", { name: "(주)유어팀" }), true);
   assert.equal(A.isBrandKeyword("유어팀 가격", { name: "유어팀 강남점" }), true);
@@ -556,10 +559,15 @@ test("독립 검토 반영: 업체명 형식 · 연휴 뒤 4주 · 새 키워드
   const first = g.check("pos:grp-1|a", "add_keyword", { before: "", after: "a" });
   assert.equal(first.ok, true); g.commit(first.d);
   assert.equal(g.check("pos:grp-1|b", "add_keyword", { before: "", after: "b" }).ok, false);
-  // 켠 날 기록이 없으면(옛 자료) 아직 켠 직후로 보고 추천만
+  // 켠 뒤 2주: 광고비를 늘리는 조치는 막고 줄이는 조치는 함
+  const gw = await A.spendGuard(env.DB, c, { ...rep, positiveKeywords: [{ term: "a", adgroupId: "grp-1", cost: 0 }] }, { warm: true });
+  const wUp = gw.check("pos:grp-1|a", "add_keyword", { before: "", after: "a" });
+  assert.equal(wUp.ok, false); assert.match(wUp.reason, /손해 줄이기만/);
+  assert.equal(gw.check("nkw-x", "bid_down", { before: 1000, after: 800 }).ok, true);
+  // 켠 날 기록이 없으면(옛 자료) 아직 켠 직후로 보고 '손해 줄이기만'
   await D.run(env.DB, "UPDATE ads_clients SET autopilot_on_at='' WHERE customer_id='5050'");
   c = await A.getClient(env.DB, "5050");
-  assert.match((await runAP(envKeys, env.DB, c, "bids", {}, "2026-12-10")).skipped, /추천만/);
+  assert.match((await runAP(envKeys, env.DB, c, "expand", {}, "2026-12-10")).skipped, /손해 줄이기만/);
 });
 
 test("실험 대조군: 판정이 바뀌어 표시가 사라져도 · 표가 잘려 빠져도 끝까지 손대지 않음", async () => {
