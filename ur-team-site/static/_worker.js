@@ -347,15 +347,9 @@ async function admin(req, env, url) {
   // 3D 파일은 구글 드라이브에 두고 여기엔 제품 정보 · 드라이브 주소 · 업체 주문 사양만. 공개 저장소에는 이 목록을 넣지 않는다.
   if (p === "/api/admin/archive") {
     if (!kv) return J({ kv: false });
-    if (req.method === "PUT") {
-      const t = await req.text(); if (t.length > 8e6) return new Response('{"error":"big"}', { status: 413, headers: { "content-type": "application/json" } });
-      let d; try { d = JSON.parse(t); } catch { d = null; }
-      if (!d || d.v !== 1 || !d.ondeung || !Array.isArray(d.ondeung.items) || !d.adeuk || !Array.isArray(d.adeuk.items)) return new Response('{"error":"shape"}', { status: 400, headers: { "content-type": "application/json" } });
-      await kv.put("archive:data", t, { metadata: { at: Date.now(), by: who, made: String(d.made || "").slice(0, 10), n: d.ondeung.items.length + d.adeuk.items.length } });
-      return J({ ok: true });
-    }
+    if (req.method === "PUT") return archiveSave(kv, await req.text(), who);
     const r = await kv.getWithMetadata("archive:data", "text");
-    return new Response(`{"kv":true,"meta":${JSON.stringify(r.metadata || null)},"data":${r.value || "null"}}`, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+    return new Response(`{"kv":true,"auto":${!!String(env.ARCHIVE_KEY || "").trim()},"meta":${JSON.stringify(r.metadata || null)},"data":${r.value || "null"}}`, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
   }
   if (p === "/api/admin/vault-file") {
     const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,60}$/.test(id)) return new Response("", { status: 404 });
@@ -738,6 +732,23 @@ async function vaultList(kv) {
   return rows.sort((a, b) => (b.at || 0) - (a.at || 0));
 }
 // 자동 보관: 다른 작업(작업 세션 · 스크립트)이 열쇠(VAULT_KEY, Cloudflare Secret)를 들고 파일을 넣는다. 열쇠가 없으면 꺼져 있다
+// ── 모델 아카이브 목록 저장 (관리자 화면의 '목록 파일 올리기' · 자동 갱신 공용) ──
+async function archiveSave(kv, t, by) {
+  const bad = (e, st) => new Response(`{"error":"${e}"}`, { status: st, headers: { "content-type": "application/json" } });
+  if (t.length > 8e6) return bad("big", 413);
+  let d; try { d = JSON.parse(t); } catch { d = null; }
+  if (!d || d.v !== 1 || !d.ondeung || !Array.isArray(d.ondeung.items) || !d.adeuk || !Array.isArray(d.adeuk.items)) return bad("shape", 400);
+  await kv.put("archive:data", t, { metadata: { at: Date.now(), by, made: String(d.made || "").slice(0, 10), n: d.ondeung.items.length + d.adeuk.items.length } });
+  return J({ ok: true, n: d.ondeung.items.length + d.adeuk.items.length });
+}
+// 자동 갱신: 비공개 dino-kits 의 GitHub Actions 가 목록을 새로 만들어 PUT /api/archive/ingest (Authorization: Bearer = Secret ARCHIVE_KEY).
+// 열쇠가 없으면 꺼짐(503). 이 열쇠로는 목록만 바꿀 수 있고, 다른 관리자 기능은 못 쓴다.
+async function archiveIngest(req, env) {
+  const key = String(env.ARCHIVE_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!key || !kv) return new Response('{"error":"off"}', { status: 503, headers: { "content-type": "application/json" } });
+  if (req.method !== "PUT" || got.length !== key.length || !same(got, key)) return new Response('{"error":"key"}', { status: 401, headers: { "content-type": "application/json" } });
+  return archiveSave(kv, await req.text(), "자동 갱신");
+}
 async function vaultIngest(req, env) {
   const key = String(env.VAULT_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!key || !kv) return new Response('{"error":"off"}', { status: 503, headers: { "content-type": "application/json" } });
@@ -1248,6 +1259,7 @@ export default {
     if (url.pathname === "/admin") return Response.redirect(url.origin + "/admin/", 301);
     if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) return admin(req, env, url);
     if (url.pathname === "/api/t") return track(req, env, url);
+    if (url.pathname === "/api/archive/ingest") { try { return await archiveIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/vault/ingest") { try { return await vaultIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
     if (url.pathname.startsWith("/q/")) return qdocPublic(req, env, url);

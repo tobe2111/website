@@ -80,7 +80,7 @@ pre{white-space:pre-wrap;background:#f6f7f9;border-radius:8px;padding:12px;font-
 
   <div class="card" id="loadCard">
     <div class="row" style="justify-content:space-between">
-      <div><h2 style="margin:0">목록 파일</h2><p class="muted" id="meta" style="margin:4px 0 0">불러오는 중…</p></div>
+      <div><h2 style="margin:0">목록 파일</h2><p class="muted" id="meta" style="margin:4px 0 0">불러오는 중…</p><p class="muted" id="auto" style="margin:2px 0 0"></p></div>
       <label class="btn">목록 파일 올리기 (archive-data.json)<input type="file" id="up" accept=".json,application/json" hidden></label>
     </div>
   </div>
@@ -235,6 +235,7 @@ async function load() {
   if (r.status === 401) { location.href = "/admin/"; return; }
   if (!r.ok) { $("#meta").textContent = "사장님 계정만 볼 수 있습니다."; return; }
   const j = await r.json();
+  $("#auto").innerHTML = j.auto ? '<span class="tag ok">자동 갱신 켜짐</span> 드라이브 관리대장 · 공룡 파일이 바뀌면 비공개 저장소의 자동 작업이 이 목록을 새로 보냅니다.' : j.kv === false ? "" : '<span class="tag gray">자동 갱신 꺼짐</span> Cloudflare 에 Secret ARCHIVE_KEY 를 넣으면 켜집니다. 그 전에는 오른쪽 단추로 직접 올립니다.';
   if (j.kv === false) { $("#meta").textContent = "서버 저장 공간(KV)이 연결되어 있지 않습니다."; return; }
   if (!j.data) { $("#meta").textContent = "아직 올린 목록이 없습니다. 오른쪽 단추로 archive-data.json 을 올려 주세요."; return; }
   setData(j.data, j.meta);
