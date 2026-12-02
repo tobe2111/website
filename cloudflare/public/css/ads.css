@@ -446,3 +446,33 @@
 .ads-proof li{font-size:15px;font-weight:600;color:var(--ads-accent-ink);line-height:1.8}
 .brand-product-logo{display:block;height:20px;width:auto;flex:none}
 .ads-margin-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.ads-margin-form input{width:5.5em;padding:4px 6px;border:1px solid var(--ads-line2,#c9ced6);border-radius:3px;font:inherit}
+/* 지금 할 일 — 카드형 */
+.ads-plan-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px}
+.ads-plan-sum{font-size:14px;color:var(--ads-ink2,#353b44)}.ads-plan-sum b{color:#047857;font-size:16px}
+.ads-plans{list-style:none;margin:10px 0 6px;padding:0;display:grid;gap:10px}
+.ads-plan{border:1px solid var(--ads-line,#dfe3e8);border-radius:6px;padding:14px 16px;background:var(--surface,#fff)}
+.ads-plan.is-top{border-color:var(--ads-accent,#1747e6);box-shadow:inset 3px 0 0 var(--ads-accent,#1747e6)}
+.ads-plan.is-urgent{border-color:#c0262d;box-shadow:inset 3px 0 0 #c0262d;background:#fff8f8}
+.ads-plan-head{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.ads-plan-no{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ads-ink,#0f1216);color:#fff;font-size:12px;font-weight:700}
+.ads-plan.is-urgent .ads-plan-no{background:#c0262d}
+.ads-plan-title{flex:1 1 220px;font-size:15.5px;line-height:1.45;font-weight:600;color:var(--ads-ink,#0f1216)}
+.ads-plan-pills{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px 32px}
+.ads-pill{display:inline-block;font-size:12px;line-height:1.5;padding:2px 8px;border-radius:999px;background:var(--ads-bg2,#f4f5f7);color:var(--ads-ink2,#353b44)}
+.ads-pill.is-eff{background:#ecfdf5;color:#065f46;font-weight:600}
+.ads-pill.is-sure{background:#eef2fd;color:#0f36b8}.ads-pill.is-weak{background:#fef3c7;color:#78350f}
+.ads-pill.is-auto{background:#eef2fd;color:#0f36b8}.ads-pill.is-hand{background:#f4f5f7;color:#353b44}
+.ads-pill.is-wait{background:#fef2f2;color:#9f1239;font-weight:600}
+.ads-plan .ads-plan-dl{margin:8px 0 0 32px}
+.ads-plan .ads-apply-row{margin:10px 0 0 32px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (max-width:560px){.ads-plan{padding:12px}.ads-plan-pills,.ads-plan .ads-plan-dl,.ads-plan .ads-apply-row{margin-left:0}.ads-plan-dl>div{grid-template-columns:3em 1fr}}
+/* AI 코멘트 */
+.ads-cm{font-size:14.5px;line-height:1.75;color:var(--ads-ink,#0f1216)}
+.ads-cm-lead{font-size:16px;font-weight:600;margin:4px 0 10px;line-height:1.6}
+.ads-cm-p{margin:6px 0}
+.ads-cm-list{list-style:none;margin:6px 0;padding:0;display:grid;gap:8px}
+.ads-cm-list li{padding:10px 12px;border-radius:6px;background:var(--ads-bg2,#f4f5f7)}
+.ads-cm-where{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:3px;background:#fff;border:1px solid var(--ads-line,#dfe3e8);color:var(--ads-ink2,#353b44);margin-right:2px}
+.ads-cm-arrow{color:var(--ads-accent,#1747e6);font-weight:700}
+.ads-cm-key{margin-top:12px;padding:12px 14px;border-radius:6px;background:#eef2fd;border-left:4px solid var(--ads-accent,#1747e6)}
+.ads-cm-key span{display:block;font-size:12px;font-weight:600;color:#0f36b8;margin-bottom:2px}.ads-cm-key b{font-size:15px;line-height:1.6}
