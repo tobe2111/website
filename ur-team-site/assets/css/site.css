@@ -2906,3 +2906,10 @@ html.pop-open { overflow: hidden; }
   .aim-cal__trend { opacity: 1; } .aim-cal__trend path { stroke-dashoffset: 0; }
 }
 .aim-cal.is-done:not(.is-live) .aim-cal__row.is-ai .aim-cal__grid i.on { background: linear-gradient(135deg, #1747e6, #3b82f6); }
+/* AI 마케팅 — 무엇으로 배웠나 */
+.aim-learn__grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
+.aim-learn__stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-top: 1px solid var(--ink); }
+.aim-learn__stats li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.aim-learn__stats b { font-size: clamp(32px, 4vw, 44px); font-weight: 700; letter-spacing: -.04em; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.aim-learn__stats li > span { font-size: 15px; color: var(--ink-2); text-align: right; }
+@media (max-width: 860px) { .aim-learn__grid { grid-template-columns: 1fr; } }
