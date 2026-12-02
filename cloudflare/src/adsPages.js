@@ -21,7 +21,8 @@ import { turnstileWidget, turnstileScript, turnstileVerify } from "./turnstile.j
 import { back } from "./http.js";
 import { cap, EMAIL_RE } from "./util.js";
 
-const PRODUCT = { name: "유어팀 광고 리포트", home: "/ads", mark: "storefront", nav: false };
+// 머리글: 파란 기본 마크 대신 유어팀 글자 로고 + '광고 리포트'
+const PRODUCT = { name: "유어팀 광고 리포트", home: "/ads", mark: "storefront", nav: false, logo: "/img/urteam-logo.png", logoLabel: "광고 리포트" };
 const CSS = () => `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />`;
 const js = (...files) => files.map((f) => `<script src="${assetUrl(f)}" defer></script>`).join("");
 

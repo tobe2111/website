@@ -444,3 +444,4 @@
 .ads-proof{background:var(--ads-tint);border-radius:4px;padding:16px 18px}
 .ads-proof ul{margin:6px 0 0;padding-left:18px}
 .ads-proof li{font-size:15px;font-weight:600;color:var(--ads-accent-ink);line-height:1.8}
+.brand-product-logo{display:block;height:20px;width:auto;flex:none}
