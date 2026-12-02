@@ -954,7 +954,7 @@ export async function superAdsAlimtalk(ctx) {
 export const BID_FLOOR = 70;
 export const MAX_CHANGE = 0.3;
 export const APPLY_OPS = { bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", off: "광고 끔", negative: "제외 키워드 등록",
-  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", add_ad: "새 광고 문구 추가", device_weight: "기기 입찰 가중치 낮춤" };
+  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", add_ad: "새 광고 문구 추가", device_weight: "기기 입찰 가중치 낮춤" };
 // 기기 입찰 가중치 — 네이버 API 명세(ncc-heroes-ncc.json): PUT /ncc/adgroups/{id}?fields=networkBidWeight, 10~500%
 const WEIGHT_FIELD = { PC: "pcNetworkBidWeight", MOBILE: "mobileNetworkBidWeight" };
 const WEIGHT_MIN = 10;
@@ -1051,6 +1051,7 @@ export function estimateSpendDelta(op, perDayCost, before, after) {
   if (op === "off") return -c;
   if ((op === "bid_up" || op === "bid_down") && b > 0 && a > 0) return c * (a / b - 1);
   if (op === "budget_up" && a > b) return a - b;
+  if (op === "budget_down" && a < b) return a - b;   // 예산에 늘 걸리는 캠페인만 줄이므로 줄인 만큼 덜 씀
   return 0;
 }
 const perDayOf = (item, report) => {
@@ -1090,7 +1091,7 @@ export async function spendGuard(db, client, report) {
     try { b = JSON.parse(r.before_json || "{}") || {}; } catch {}
     try { ap = JSON.parse(r.apply_json || "{}") || {}; } catch {}
     let d = estimateSpendDelta(r.op, b.perDay && b.perDay.cost, ap.beforeValue, ap.afterValue);
-    if (r.op === "budget_up" && vat) d *= 1.1;
+    if ((r.op === "budget_up" || r.op === "budget_down") && vat) d *= 1.1;
     if (r.op === "add_keyword") d = Math.max(NEW_KEYWORD_MIN_DAILY, Number(ap.estDaily) || 0);
     if (d > 0) up += d; else down += d;
   }
@@ -1100,7 +1101,7 @@ export async function spendGuard(db, client, report) {
     get used() { return { up, down }; },
     check(itemId, op, pv) {
       let d = estimateSpendDelta(op, perDayOf(findItem("naver", report, null, itemId), report), pv && pv.before, pv && pv.after);
-      if (op === "budget_up" && vat) d *= 1.1;                 // 네이버 하루 예산은 부가세 빼고 — 리포트 광고비(부가세 포함)와 같은 기준으로
+      if ((op === "budget_up" || op === "budget_down") && vat) d *= 1.1;                 // 네이버 하루 예산은 부가세 빼고 — 리포트 광고비(부가세 포함)와 같은 기준으로
       if (op === "add_keyword") d = newKeywordDaily(report, itemId);   // 새 키워드도 광고비가 늘어남
       if (d > 0 && base <= 0)
         return { ok: false, d, reason: "계정 하루 광고비를 몰라 늘리는 조치는 하지 않음 — 고객 확인 필요" };
@@ -1373,7 +1374,10 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       await run(`pos:${k.adgroupId}|${k.term}`, "add_keyword", k.term);
   } else if (task === "budget") {
     if (!isMonday(today)) return { ok: true, skipped: "예산은 월요일에만", done: [] };
-    if (!(Number(report.totals && report.totals.profit) > 0)) return { ok: true, skipped: "계정이 흑자일 때만 예산을 올림", done: [] };
+    // 손해 나는데 예산에 늘 걸리는 캠페인은 예산을 줄임 (광고비를 줄이는 쪽이라 계정 흑자 여부와 상관없이)
+    for (const b of (Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "중단 검토" && x.steady === true).slice(0, AUTO_LIMIT.budget))
+      await run(String(b.campaignId), "budget_down", b.campaign || "");
+    if (!(Number(report.totals && report.totals.profit) > 0)) return { ok: true, skipped: "계정이 흑자일 때만 예산을 올림", done };
     for (const b of (Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "증액" && x.steady === true /* 최근 7일도 늘 모자란 곳만 */).slice(0, AUTO_LIMIT.budget))
       await run(String(b.campaignId), "budget_up", b.campaign || "");
   }
@@ -1447,7 +1451,7 @@ export async function attachControls(db, cid, report) {
   return { ...report, _ctl: { ids, groups, camps } };
 }
 const isControl = (report, i) => !!i && (i.experiment === "control" || !!(report && report._ctl && report._ctl.ids.has(String(i.id))));
-const VERDICT_FOR_OP = { bid_up: ["증액"], bid_down: ["감액", "중단 검토"], off: ["중단 검토", "감액"] };
+const VERDICT_FOR_OP = { bid_up: ["증액"], bid_down: ["감액", "중단 검토"], off: ["중단 검토", "감액"], budget_down: ["중단 검토", "감액"] };
 async function applyCore(env, db, client, { itemId, op, expected, preview }, report, opts) {
   const cid = client.customer_id;
 
@@ -1541,8 +1545,8 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
   if (!level) return { error: "이 항목은 바로 적용할 수 없습니다. 네이버 광고시스템에서 직접 바꿔 주세요." };
   // 쇼핑 상품 광고(adAttr.bidAmt)는 입찰가도 — 쇼핑 광고주는 광고비 대부분이 상품이라 끄기만으론 관리가 안 됨. 문구 광고는 끄기만
   if (level === "ad" && !["off", "bid_up", "bid_down"].includes(op)) return { error: "광고(문구 · 쇼핑 상품)는 끄기 · 입찰가만 바로 적용할 수 있습니다." };
-  if (level === "campaign" && op !== "budget_up") return { error: "캠페인은 하루 예산 올리기만 바로 적용할 수 있습니다." };
-  if (op === "budget_up" && level !== "campaign") return { error: "하루 예산은 캠페인에만 있습니다." };
+  if (level === "campaign" && op !== "budget_up" && op !== "budget_down") return { error: "캠페인은 하루 예산 올리기 · 줄이기만 바로 적용할 수 있습니다." };
+  if ((op === "budget_up" || op === "budget_down") && level !== "campaign") return { error: "하루 예산은 캠페인에만 있습니다." };
   if (op === "budget_up" && !["증액", "유지"].includes(item.verdict)) return { error: "판단이 '증액' · '유지' 인 캠페인만 예산을 올립니다. 손해 중인 캠페인에 예산을 더 쓰지 않습니다." };
   const got = await getObject(env, cid, level, itemId, opts);
   if (!got.ok || !got.data) return { error: got.error || "네이버에서 지금 값을 읽지 못했습니다." };
@@ -1557,6 +1561,16 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     field = "budget"; beforeValue = live;
     modified = { ...obj, dailyBudget: afterValue };
     label = `'${item.name}' 하루 예산 ${live.toLocaleString("ko-KR")}원 → ${afterValue.toLocaleString("ko-KR")}원`;
+  } else if (op === "budget_down") {
+    // 손해 나는데 예산에 늘 걸리는 캠페인 — 입찰가를 낮춰도 예산만큼은 다 쓰므로 예산도 함께 줄임 (한 번에 최대 step · 30%)
+    const live = Number(obj.dailyBudget) || 0;
+    if (!(live > 0)) return { error: "이 캠페인은 하루 예산 제한이 없습니다(또는 읽지 못했습니다). 광고시스템에서 직접 확인해 주세요." };
+    const step = clampNum((report.settings || {}).step, 0.05, MAX_CHANGE, 0.2);
+    afterValue = Math.max(Math.ceil((live * (1 - MAX_CHANGE)) / 10) * 10, round10(live * (1 - step)), 1000);
+    if (afterValue >= live) return { error: "줄일 만큼의 차이가 없습니다." };
+    field = "budget"; beforeValue = live;
+    modified = { ...obj, dailyBudget: afterValue };
+    label = `'${item.name}' 하루 예산 ${live.toLocaleString("ko-KR")}원 → ${afterValue.toLocaleString("ko-KR")}원 (손해 캠페인)`;
   } else if (op === "off") {
     if (obj.userLock === true || obj.userLock === 1) return { error: "네이버에서 이미 꺼져 있습니다." };
     field = "userLock"; beforeValue = obj.userLock ? 1 : 0; afterValue = 1;

@@ -1494,3 +1494,29 @@ test("리포트 화면에서 마진율과 함께 '자동 운영도 켜기' — �
   assert.equal(Number(c.autopilot), 1); assert.equal(Number(c.margin_confirmed), 1); assert.ok(c.autopilot_on_at);
   await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
 });
+
+test("손해 캠페인 하루 예산 줄이기: 판단이 손해일 때만 · 한 번에 최대 30% · 되돌리기 가능", async () => {
+  await A.syncClients(env.DB, [{ id: "660002", name: "예산고객" }]);
+  const rep = { ...REPORT, period: { since: "2026-11-16", until: "2026-11-29", days: 14 }, settings: { step: 0.2 }, items: [],
+    campaigns: [{ id: "cmp-l1", name: "손해캠", cost: 700000, clk: 300, sales: 100000, verdict: "중단 검토" }, { id: "cmp-g1", name: "잘됨", cost: 70000, clk: 30, sales: 900000, verdict: "증액" }] };
+  await api("PUT", "/ads/api/reports/660002", rep);
+  const store = { "cmp-l1": { nccCampaignId: "cmp-l1", dailyBudget: 50000 }, "cmp-g1": { nccCampaignId: "cmp-g1", dailyBudget: 10000 } };
+  const fetchImpl = async (u, init) => {
+    const url = new URL(String(u)), m = init.method, body = init.body ? JSON.parse(init.body) : undefined;
+    const j = (st, d) => ({ ok: st < 300, status: st, json: async () => d });
+    if (m === "GET") { const o = store[url.pathname.split("/").pop()]; return o ? j(200, { ...o }) : j(404, {}); }
+    if (m === "PUT") { store[body.nccCampaignId] = body; return j(200, body); }
+    return j(400, {});
+  };
+  const o = { fetchImpl }, env2 = { ...env, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz" };
+  const c = await A.getClient(env.DB, "660002");
+  const p = await A.applyAction(env2, env.DB, c, { itemId: "cmp-l1", op: "budget_down", preview: true }, rep, o);
+  assert.deepEqual([p.before, p.after], [50000, 40000]);
+  assert.equal((await A.applyAction(env2, env.DB, c, { itemId: "cmp-l1", op: "budget_down", expected: "40000" }, rep, o)).ok, true);
+  assert.equal(store["cmp-l1"].dailyBudget, 40000);
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "cmp-g1", op: "budget_down", preview: true }, rep, o)).error, /증액/);
+  const act = await D.first(env.DB, "SELECT id FROM ads_actions WHERE customer_id='660002' AND item_id='cmp-l1'");
+  assert.equal((await A.undoAction(env2, env.DB, c, act.id, o)).ok, true);
+  assert.equal(store["cmp-l1"].dailyBudget, 50000);
+  assert.equal(A.estimateSpendDelta("budget_down", 0, 50000, 40000), -10000);
+});
