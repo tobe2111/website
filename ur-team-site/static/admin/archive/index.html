@@ -96,7 +96,7 @@ pre{white-space:pre-wrap;background:#f6f7f9;border-radius:8px;padding:12px;font-
       <ol class="steps">
         <li><b>드라이브 폴더 열기</b><br>제품 오른쪽 '드라이브 폴더'를 눌러 <span class="tag ok">보낼 파일</span> 만 내려받습니다. 폴더마다 '00_업체에 보낼 파일 안내.txt' 도 있습니다.</li>
         <li><b>조각이면 합치기</b><br><span class="tag warn">조각 합쳐야 함</span> 표시가 있으면 반디집 · 7-Zip 으로 첫 조각(.zip)을 풀어 한 파일로 만듭니다.</li>
-        <li><b>압축 풀어 업체 화면에 올리기</b><br>JLC3DP 는 zip 이 아니라 <b>.stl · .obj</b> 를 받습니다. 받은 zip 을 풀어 안의 파일을 올리고 공정 · 재료를 고릅니다. 한 번에 10개, 파일 하나 100MB 까지.</li>
+        <li><b>업체 화면에 올리기</b><br>받은 zip 을 JLC3DP 주문 화면에 그대로 올리고 공정 · 재료를 고릅니다. 파일 하나 <b>100MB 까지</b> · 한 번에 10개 — 100MB 가 넘는 zip 은 풀어서 안의 .stl 을 올립니다.</li>
         <li><b>주문 메모 붙여넣기</b><br>'주문 메모 복사'를 눌러 주문 요청란(Remark)에 붙여넣습니다. 영어 · 중국어가 함께 들어 있습니다.</li>
       </ol>
     </div>
@@ -177,7 +177,7 @@ function sendO(o) {
   // 드라이브에서 모은 실제 파일이 있으면 그 이름을 누르면 바로 내려받기
   const vf = (o.vfiles || []).filter((f) => /^[\w-]{10,80}$/.test(f.id));
   if (vf.length) {
-    const yv = vf.map((f) => `<div class="y"><b>보낼 파일</b><a href="https://drive.google.com/uc?export=download&amp;id=${f.id}" target="_blank" rel="noopener"><code>${esc(f.t)}</code></a><span>${f.mb != null ? f.mb + "MB · " : ""}받아서 압축을 풀고 안의 ${o.series === "S" ? ".obj" : ".stl"} 를 올리기</span></div>`).join("");
+    const yv = vf.map((f) => `<div class="y"><b>보낼 파일</b><a href="https://drive.google.com/uc?export=download&amp;id=${f.id}" target="_blank" rel="noopener"><code>${esc(f.t)}</code></a><span>${f.mb != null ? f.mb + "MB · " : ""}zip 그대로 올리기</span></div>`).join("");
     return `<div class="send">${yv}${o.split ? row("y", "보낼 파일", ["같은 이름 조각 (.z01 …)", "드라이브 폴더에서 조각까지 모두 받아 반디집 · 7-Zip 으로 첫 .zip 을 풀기"]) : ""}<div class="n"><b>보내지 말 것</b>${n.map(([f, d]) => `<span><code>${esc(f)}</code>${d ? ` ${esc(d)}` : ""}</span>`).join(" · ")}</div></div>`;
   }
   return `<div class="send">${y.map((x) => row("y", "보낼 파일", x)).join("")}<div class="n"><b>보내지 말 것</b>${n.map(([f, d]) => `<span><code>${esc(f)}</code>${d ? ` ${esc(d)}` : ""}</span>`).join(" · ")}</div></div>`;
@@ -232,8 +232,8 @@ function drawA() {
     return `<div class="item"><span></span>
       ${photo(a.photo, a.code + " " + a.name + " " + a.ver)}
       <div><h3><code>${esc(a.code)}</code>${esc(a.name)} <span class="muted">${esc(a.ver)}</span></h3>
-        <div class="meta"><span>부품 ${esc(a.count || a.parts.length)}개</span>${a.resin ? `<span>레진 ${a.resin} cm³</span>` : ""}<span>zip ${a.zipMB ?? "?"} MB</span>${wt}${big(a) ? '<span class="tag warn">업체 업로드 한도 확인</span>' : ""}<span class="muted">만든 날 ${esc(a.made)}</span></div>
-        <div class="send"><div class="y"><b>보낼 파일</b><code>${esc(a.zip)}</code><span>zip 을 풀어 안의 STL 을 10개씩 올리기 (파일 하나 100MB 이하로 이미 맞춰 둠 · 부품표 · 영 · 중 안내문도 zip 안에 있음)</span></div>${split ? `<div class="n"><b>참고</b><span>드라이브에 나눠 담은 조각은 한 번에 못 받을 때만 씁니다(합치기.bat 으로 합친 뒤 위 zip 과 같아짐)</span></div>` : ""}</div>
+        <div class="meta"><span>부품 ${esc(a.count || a.parts.length)}개</span>${a.resin ? `<span>레진 ${a.resin} cm³</span>` : ""}<span>zip ${a.zipMB ?? "?"} MB</span>${wt}${big(a) ? '<span class="tag warn">100MB 넘음 · 풀어서 올리기</span>' : ""}<span class="muted">만든 날 ${esc(a.made)}</span></div>
+        <div class="send"><div class="y"><b>보낼 파일</b><code>${esc(a.zip)}</code><span>${(a.zipMB || 0) > 100 ? "100MB 가 넘어 업체가 한 번에 못 받을 수 있음 → zip 을 풀어 안의 STL 을 10개씩 올리기 (STL 하나는 100MB 이하로 맞춰 둠)" : "zip 그대로 올리기 (안에 STL · 부품표 · 영 · 중 안내문이 다 들어 있음)"}</span></div>${split ? `<div class="n"><b>참고</b><span>드라이브에 나눠 담은 조각은 한 번에 못 받을 때만 씁니다(합치기.bat 으로 합친 뒤 위 zip 과 같아짐)</span></div>` : ""}</div>
         ${a.sheetVer && a.sheetVer !== a.ver ? `<div class="muted">부품표는 ${esc(a.sheetVer)} 기준입니다.</div>` : ""}
         ${a.parts.length ? `<details><summary>부품표 보기 (${a.parts.length}줄)</summary><div class="scroll"><table><thead><tr><th>부품</th><th>이름</th><th>공정</th><th>재료</th><th class="n">X×Y×Z mm</th><th class="n">부피 cm³</th></tr></thead><tbody>${a.parts.map((p) => `<tr><td>${esc(p.no)}</td><td>${esc(p.ko || p.en)}</td><td>${esc(p.proc)}</td><td>${esc(p.mat)}</td><td class="n">${[p.x, p.y, p.z].map((v) => v ?? "-").join(" × ")}</td><td class="n">${p.vol ?? "-"}</td></tr>`).join("")}</tbody></table></div></details>` : '<div class="muted">부품표가 아직 저장소에 없습니다. zip 안의 ORDER_SHEET 를 보세요.</div>'}
         ${a.readme ? `<details><summary>업체 안내문 (영어 · 중국어)</summary><pre>${esc(a.readme)}</pre></details>` : ""}</div>
