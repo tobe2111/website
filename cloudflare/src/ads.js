@@ -17,7 +17,7 @@ import * as D from "./db.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
 import { newTrackKey, cleanDone, leadSummary, winsSummary, forgetOrgKeys } from "./adsTrack.js";
-import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, createKeyword, createAdLike, levelOf, sealCreds, openCreds, listExtensions, createPromotion } from "./naverAds.js";
+import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, listRestrictedKeywords, deleteRestrictedKeywords, createKeyword, createAdLike, levelOf, sealCreds, openCreds, listExtensions, createPromotion } from "./naverAds.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
 export const SYNC_HASH_KEY = "ads_sync_token_hash";
@@ -166,7 +166,7 @@ export function clientOut(r) {
     startedAt: r.started_at || "", tuning: parseTuning(r.tuning), maxBid: Number(r.max_bid) || 0,
     convBasis: r.conv_basis || "purchase", refundRate: r.refund_rate === "" || r.refund_rate == null ? null : Number(r.refund_rate),
     productMargins: parseMargins(r.product_margins), experiment: !!r.experiment, autopilot: !!r.autopilot,
-    autopilotPlus: !!r.autopilot_plus, goal: r.goal === "growth" ? "growth" : "profit", hasNaverKey: !!r.naver_creds,
+    autopilotPlus: !!r.autopilot_plus, autopilotOnAt: r.autopilot_on_at || "", goal: r.goal === "growth" ? "growth" : "profit", hasNaverKey: !!r.naver_creds,
     sentOn: r.sent_on || "",
     targetRoas: Number(r.target_roas) || 0, marginConfirmed: !!r.margin_confirmed,
     // 마진율을 모르는 고객 — 시작 전 성과(기준선)로 판단. 마진을 확인하면 기준선은 쓰지 않음
@@ -1492,6 +1492,25 @@ export async function verifiedOf(db) {
   const [n, sh] = await Promise.all([D.getSetting(db, VERIFIED_KEYS.neg).catch(() => ""), D.getSetting(db, VERIFIED_KEYS.shop).catch(() => "")]);
   return { neg: AUTO_NEGATIVES_VERIFIED || !!n, shop: AUTO_SHOPPING_VERIFIED || !!sh };
 }
+// 제외 키워드 되돌리기 = 네이버에서 지움. 등록 때 받은 번호로, 없으면 그 광고그룹의 목록에서 같은 말을 찾아서.
+// 지우지 못하면 예전처럼 '직접 지우기' 안내 (이 엔드포인트는 실제 계정에서 아직 확인 전)
+async function undoNegative(env, db, client, a, ap, opts) {
+  const manual = { error: "제외 키워드를 지우지 못했습니다. 네이버 광고시스템 → 광고그룹 → 제외 키워드에서 직접 지워 주세요.", manual: [a.item_name] };
+  const gid = String(ap.adgroupId || "");
+  if (!/^grp-[A-Za-z0-9-]{1,60}$/.test(gid)) return manual;
+  let id = String(ap.restrictedId || "");
+  if (!id) {
+    const l = await listRestrictedKeywords(env, client.customer_id, gid, opts);
+    const hit = l.ok && (Array.isArray(l.data) ? l.data : []).find((x) => x && String(x.keyword || "").replace(/\s+/g, "") === String(a.item_name || "").replace(/\s+/g, ""));
+    id = hit ? String(hit.nccRestrictedKeywordId || hit.id || "") : "";
+  }
+  if (!id) return manual;
+  const at = new Date().toISOString();
+  await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);              // 표시 먼저 (다른 되돌리기와 같은 이유)
+  const r = await deleteRestrictedKeywords(env, client.customer_id, gid, [id], opts);
+  if (!r.ok) { await D.run(db, "UPDATE ads_actions SET undone_at='' WHERE id=?", a.id).catch(() => {}); return manual; }
+  return { ok: true };
+}
 export async function markVerified(db, op, itemId, report = null) {
   const at = new Date().toISOString();
   if (op === "negative") await D.setSetting(db, VERIFIED_KEYS.neg, at).catch(() => {});
@@ -1662,7 +1681,8 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const r = await addRestrictedKeyword(env, cid, nk.adgroupId, nk.term, opts);
     if (!r.ok) return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual: [nk.term] };
     await logApplied(db, client, { by: opts && opts.by, itemId, name: nk.term, level: "negative", campaign: nk.campaign, op, stats: { cost: nk.cost, clk: nk.clk, sales: 0, profit: -(Number(nk.cost) || 0) },
-      report, apply: { level: "negative", adgroupId: nk.adgroupId, field: "restricted", beforeValue: "", afterValue: nk.term, status: r.status } });
+      report, apply: { level: "negative", adgroupId: nk.adgroupId, field: "restricted", beforeValue: "", afterValue: nk.term, status: r.status,
+        restrictedId: String((Array.isArray(r.data) ? r.data[0] : r.data || {})?.nccRestrictedKeywordId || (Array.isArray(r.data) ? r.data[0] : r.data || {})?.id || "") } });
     return { ok: true };
   }
 
@@ -1810,7 +1830,7 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   if (Date.now() - Date.parse(a.done_at) > UNDO_DAYS * DAY) return { error: `적용한 지 ${UNDO_DAYS}일이 지나 되돌릴 수 없습니다. 네이버 광고시스템에서 직접 바꿔 주세요.` };
   let ap = {};
   try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
-  if (a.op === "negative") return { error: "제외 키워드는 네이버 광고시스템에서 직접 지워 주세요.", manual: [a.item_name] };
+  if (a.op === "negative") return undoNegative(env, db, client, a, ap, opts);
   // 새로 등록한 키워드는 지우지 않고 끈다(userLock=1) — 만든 키워드 번호로
   const objId = ap.created || ap.field === "networkBidWeight" ? ap.objId : a.item_id;
   if (ap.created && !objId) return { error: "등록된 키워드 번호를 몰라 되돌릴 수 없습니다. 네이버 광고시스템에서 직접 꺼 주세요.", manual: [a.item_name] };
