@@ -123,7 +123,9 @@
   // 마진율을 아직 넣지 않은 고객 — 기본값(예: 25%)으로 계산한 '실제 이익 · 손해'를 앞에 내세우면
   // 광고를 못하는 것처럼 보이고 사실과도 다를 수 있음. 매출 · 배수만 보여 주고 이익은 마진을 넣은 뒤에.
   var MARGIN_OK = !!((data.settings || {}).marginConfirmed);
-  var NOMARGIN = !!R && !EFF && !MARGIN_OK;
+  // 마진을 방금 넣었지만 리포트는 아직 옛 마진으로 계산된 것 — 다시 계산될 때까지 이익을 내세우지 않음
+  var REMARGIN = !!R && !EFF && MARGIN_OK && R.settings && data.settings && n(R.settings.margin) !== n(data.settings.margin);
+  var NOMARGIN = !!R && !EFF && (!MARGIN_OK || REMARGIN);
   // 임시 마진으로 낸 이익은 빨강 · 초록 대신 회색으로 (손해로 단정해 보이지 않게)
   function ptone(v) { return NOMARGIN ? "ads-muted" : tone(v); }
   function naverPane() {
@@ -157,8 +159,12 @@
           kpi("광고로 생긴 구매 매출", won(t.sales), "광고비의 " + (n(t.cost) ? (n(t.sales) / n(t.cost)).toFixed(1) : "0") + "배 · 마진율을 넣으면 실제 이익을 계산합니다")
         : kpi("네이버 표시 ROAS", pct((R.naverShown || t).roas), "전환매출 " + won((R.naverShown || t).sales) + " · 손익분기 " + pct(R.breakEvenRoas), "is-warn") +
           kpi("광고로 실제 남은 돈", won(t.profit), "손해 중인 광고비 " + won(R.lossCost), n(t.profit) >= 0 ? "is-up" : "is-down")) + "</div>" +
-      (NOMARGIN ? '<p class="ads-note-warn">마진율(매출에서 원가 · 배송비 등을 빼고 남는 비율)을 아직 넣지 않아, 이익은 임시값으로만 계산돼 있습니다. ' +
-        "아래 표의 '실제 이익' · '끄기 검토'도 임시 기준이니 마진율을 넣은 뒤에 판단하세요." + (BASE ? ' <a href="' + esc(BASE) + '/setup">마진율 넣기</a>' : "") + "</p>" : "");
+      (REMARGIN ? '<p class="ads-note-warn">마진율 ' + esc(data.settings.margin) + "%로 다시 계산하고 있습니다. 10~20분 뒤 새로고침하면 실제 이익이 보입니다.</p>"
+        : NOMARGIN ? '<div class="ads-note-warn">마진율(매출에서 원가 · 배송비 · 수수료를 빼고 실제로 남는 비율)을 아직 넣지 않아, 이익은 임시값으로만 계산돼 있습니다. ' +
+        "아래 표의 '이익(임시)'도 임시 기준이니 마진율을 넣은 뒤에 판단하세요." +
+        (BASE ? '<form class="ads-margin-form" data-margin-form><label>우리 가게 순마진율 <input name="margin" inputmode="decimal" maxlength="5" placeholder="예: 35" required /> %</label>' +
+          '<button class="btn btn-primary btn-sm">넣고 다시 계산</button><span class="ads-small" data-margin-msg role="status"></span></form>' +
+          '<p class="ads-small">잘 모르겠으면 "1만 원어치 팔면 원가 · 배송비 · 수수료 빼고 얼마가 남나"를 생각해 보세요. 3,500원이면 35%입니다.</p>' : "") + "</div>" : "");
     // 전환 추적 점검 — 문제가 있을 때만 크게 알린다(운영사용 상세 표는 운영사 콘솔에)
     var tr = R.tracking && typeof R.tracking === "object" ? R.tracking : null, track = "";
     if (tr && tr.status && tr.status !== "ok" && !LI) {   // 우리 문의 추적이 돌고 있으면 네이버 추적 경고는 뺌
@@ -611,6 +617,20 @@
       return r.json().catch(function () { return { error: "요청이 거절됐습니다. 새로고침한 뒤 다시 해 주세요." }; });
     });
   }
+  // 리포트 화면에서 마진율 넣기 — 저장하면 그 고객만 다시 계산을 요청
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (!f || !f.matches || !f.matches("[data-margin-form]")) return;
+    e.preventDefault();
+    var msg = f.querySelector("[data-margin-msg]"), btn = f.querySelector("button");
+    btn.disabled = true; msg.textContent = "저장하는 중…";
+    post(BASE + "/margin", { margin: f.margin.value }).then(function (j) {
+      btn.disabled = false;
+      if (j && j.ok && !j.confirmed) msg.textContent = "운영사로 저장했습니다 — 고객 확인은 운영 콘솔의 '마진 확인함'으로 해 주세요.";
+      else if (j && j.ok) { msg.textContent = "저장했습니다. 새 마진으로 다시 계산합니다 (10~20분)."; setTimeout(function () { location.reload(); }, 1200); }
+      else msg.textContent = (j && j.error) || "저장하지 못했습니다.";
+    }, function () { btn.disabled = false; msg.textContent = "연결이 끊겼습니다. 다시 해 주세요."; });
+  });
   function openMark(btn) {
     if (!dlg) {
       dlg = document.createElement("dialog");

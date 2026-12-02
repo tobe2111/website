@@ -445,3 +445,4 @@
 .ads-proof ul{margin:6px 0 0;padding-left:18px}
 .ads-proof li{font-size:15px;font-weight:600;color:var(--ads-accent-ink);line-height:1.8}
 .brand-product-logo{display:block;height:20px;width:auto;flex:none}
+.ads-margin-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.ads-margin-form input{width:5.5em;padding:4px 6px;border:1px solid var(--ads-line2,#c9ced6);border-radius:3px;font:inherit}

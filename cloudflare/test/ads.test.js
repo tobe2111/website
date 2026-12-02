@@ -383,7 +383,7 @@ test("발송 주기: 정해진 값만 저장되고 sync 응답에 실린다", as
 // ── 조치함 (추천 실행 기록)
 const tokenOf = async (id) => (await A.getClient(env.DB, id)).token;
 async function clientPost(path, fields, { cookie = "", origin = BASE } = {}) {
-  const g = await f(path.replace(/\/(actions|coupang|ask).*$/, ""), { headers: cookie ? { cookie } : {} });
+  const g = await f(path.replace(/\/(actions|coupang|ask|margin).*$/, ""), { headers: cookie ? { cookie } : {} });
   const seed = cookie || jarOf(g);
   const csrf = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await g.text())[1]).csrf;
   return f(path, { method: "POST", headers: { cookie: seed, ...(origin ? { origin } : {}), "content-type": "application/x-www-form-urlencoded" },
@@ -1426,4 +1426,60 @@ test("대행사 키의 주인 계정: 형식에 맞는 값만 남김", () => {
   assert.deepEqual(A.cleanAgency({ loginId: "agency1", customerId: "99", keys: ["managerLoginId", "x y"] }), { loginId: "agency1", customerId: "99", keys: ["managerLoginId"] });
   assert.equal(A.cleanAgency({ loginId: "<script>", customerId: "" }), null);
   assert.equal(A.cleanAgency(null), null);
+});
+
+test("리포트 화면에서 마진율 넣기: 고객이 넣으면 확인 처리 · 그 고객만 다시 계산 요청 · 범위 · 다른 사이트 거절", async () => {
+  await A.syncClients(env.DB, [{ id: "880001", name: "마진고객" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET margin=25, margin_confirmed=0 WHERE customer_id='880001'");
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
+  const base = `/ads/r/${await tokenOf("880001")}`;
+  assert.equal((await clientPost(`${base}/margin`, { margin: "35" }, { origin: "https://evil.example" })).status, 403);
+  assert.equal((await clientPost(`${base}/margin`, { margin: "0" })).status, 400);
+  const r = await clientPost(`${base}/margin`, { margin: "35%" });
+  assert.equal(r.status, 200);
+  const c = await A.getClient(env.DB, "880001");
+  assert.equal(Number(c.margin), 35); assert.equal(Number(c.margin_confirmed), 1);
+  const req = JSON.parse(await D.getSetting(env.DB, A.RUN_REQ_KEY));
+  assert.equal(req.only, "880001"); assert.equal(req.mode, "test");
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
+});
+
+test("쇼핑 상품 입찰가: adAttr 안의 입찰가를 바꾸고 · 되돌리면 원래 값과 '그룹 입찰가 따름'까지 복구 · 문구 광고는 끄기만", async () => {
+  await A.syncClients(env.DB, [{ id: "660001", name: "쇼핑몰" }]);
+  const rep = { ...REPORT, period: { since: "2026-11-16", until: "2026-11-29", days: 14 }, settings: { step: 0.2 }, items: [],
+    shoppingProducts: [{ id: "nad-s1", name: "큰상품", campaign: "쇼핑", cost: 900000, clk: 300, sales: 900000, verdict: "감액" },
+      { id: "nad-s2", name: "그룹따름", campaign: "쇼핑", cost: 500000, clk: 200, sales: 3000000, verdict: "증액" },
+      { id: "nad-t1", name: "문구", campaign: "파워링크", cost: 50000, clk: 20, sales: 0, verdict: "감액" }] };
+  await api("PUT", "/ads/api/reports/660001", rep);
+  assert.deepEqual(A.weeklyPlan(rep).map((p) => [p.itemId, p.op]), [["nad-s1", "bid_down"], ["nad-s2", "bid_up"], ["nad-t1", "bid_down"]]);
+  const store = { "nad-s1": { nccAdId: "nad-s1", nccAdgroupId: "grp-s", adAttr: { bidAmt: 1000, useGroupBidAmt: false } },
+    "nad-s2": { nccAdId: "nad-s2", nccAdgroupId: "grp-s", adAttr: { bidAmt: 70, useGroupBidAmt: true } },
+    "grp-s": { nccAdgroupId: "grp-s", bidAmt: 500 }, "nad-t1": { nccAdId: "nad-t1", ad: { headline: "x" } } };
+  const calls = [];
+  const fetchImpl = async (u, init) => {
+    const url = new URL(String(u)), m = init.method, body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ m, path: url.pathname, query: url.search, body });
+    const j = (st, d) => ({ ok: st < 300, status: st, json: async () => d });
+    if (m === "GET") { const o = store[url.pathname.split("/").pop()]; return o ? j(200, JSON.parse(JSON.stringify(o))) : j(404, {}); }
+    if (m === "PUT") { store[body.nccAdId || body.nccAdgroupId] = body; return j(200, body); }
+    return j(400, {});
+  };
+  const o = { fetchImpl };
+  const env2 = { ...env, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz" };
+  const c = await A.getClient(env.DB, "660001");
+  const go = async (itemId, op) => {
+    const p = await A.applyAction(env2, env.DB, c, { itemId, op, preview: true }, rep, o);
+    if (!p.preview) return p;
+    return A.applyAction(env2, env.DB, c, { itemId, op, expected: String(p.after) }, rep, o);
+  };
+  assert.equal((await go("nad-s1", "bid_down")).ok, true);
+  let put = calls.filter((x) => x.m === "PUT").at(-1);
+  assert.deepEqual([put.path, put.query, put.body.adAttr.bidAmt, put.body.adAttr.useGroupBidAmt], ["/ncc/ads/nad-s1", "?fields=adAttr", 800, false]);
+  assert.equal((await go("nad-s2", "bid_up")).ok, true);               // 그룹 입찰가(500)를 따르던 상품 → 이 상품만 600
+  put = calls.filter((x) => x.m === "PUT").at(-1);
+  assert.deepEqual([put.body.adAttr.bidAmt, put.body.adAttr.useGroupBidAmt], [600, false]);
+  assert.match((await go("nad-t1", "bid_down")).error, /문구 광고/);
+  const acts = await D.all(env.DB, "SELECT * FROM ads_actions WHERE customer_id='660001' AND item_id='nad-s2' ORDER BY id DESC");
+  assert.equal((await A.undoAction(env2, env.DB, c, acts[0].id, o)).ok, true);
+  assert.deepEqual([store["nad-s2"].adAttr.bidAmt, store["nad-s2"].adAttr.useGroupBidAmt], [500, true]);
 });
