@@ -1200,7 +1200,11 @@ CREATE TABLE IF NOT EXISTS powerlink_ads (
   mail_order_no TEXT NOT NULL DEFAULT '',
   inquiry_url   TEXT NOT NULL DEFAULT '',
   footer_at     TEXT NOT NULL DEFAULT '',
-  footer_error  TEXT NOT NULL DEFAULT ''
+  footer_error  TEXT NOT NULL DEFAULT '',
+  email         TEXT NOT NULL DEFAULT '',
+  email_source  TEXT NOT NULL DEFAULT '',
+  email_checked_at TEXT NOT NULL DEFAULT '',
+  email_tries   INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_powerlink_ads_seen ON powerlink_ads(last_seen, first_seen);
 CREATE TABLE IF NOT EXISTS powerlink_hits (
@@ -2112,6 +2116,11 @@ async function migrateColumns(db) {
     const haveP = new Set(((await db.prepare("PRAGMA table_info(powerlink_ads)").all()).results || []).map((c) => c.name));
     for (const col of ["biz_name", "ceo", "biz_no", "address", "phone", "mail_order_no", "inquiry_url", "footer_at", "footer_error"])
       if (!haveP.has(col)) await db.prepare(`ALTER TABLE powerlink_ads ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`).run();
+    // 공공 원부(통신판매업 신고 등)에서 사업자등록번호로 찾은 이메일 — 확인용. 영업 메일 발송 금지(정보통신망법 제50조).
+    // 홈페이지에서 긁은 이메일은 여기에 들어오지 않는다(제50조의2) — 유어딜 통로가 공공 원부 출처만 돌려준다.
+    for (const col of ["email", "email_source", "email_checked_at"])
+      if (!haveP.has(col)) await db.prepare(`ALTER TABLE powerlink_ads ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`).run();
+    if (!haveP.has("email_tries")) await db.prepare("ALTER TABLE powerlink_ads ADD COLUMN email_tries INTEGER NOT NULL DEFAULT 0").run();
   }
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_ads_seen ON powerlink_ads(last_seen, first_seen)`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS powerlink_hits (

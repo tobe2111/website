@@ -25,6 +25,8 @@ function bizInfo(r) {
     r.biz_name && `상호 ${esc(r.biz_name)}`, r.ceo && `대표 ${esc(r.ceo)}`, r.biz_no && `사업자 ${esc(r.biz_no)}`,
     r.phone && `전화 ${esc(r.phone)}`, r.address && esc(r.address), r.mail_order_no && `통신판매 ${esc(r.mail_order_no)}`,
   ].filter(Boolean);
+  // 공공 원부에서 찾은 이메일 — 확인용. 눌러서 메일을 쓰는 링크(mailto)로 만들지 않는다
+  if (r.email) line.push(`이메일 ${esc(r.email)} <span class="badge badge-wait">${esc(P.EMAIL_WARN)}</span>`);
   const inq = r.inquiry_url ? `<a href="${esc(r.inquiry_url)}" target="_blank" rel="noopener noreferrer nofollow" class="badge badge-ok">제휴 · 가맹 문의 창구</a>` : "";
   if (!line.length && !inq) return `<small class="muted">${esc(r.footer_error || "찾지 못함")}</small>`;
   return `<small>${line.join("<br />")}</small>${inq ? `<br />${inq}` : ""}`;
@@ -112,6 +114,7 @@ export async function superPowerlink(ctx) {
     </div></div>
     ${kwPanel}
     ${await autoPanel(ctx, kws)}
+    ${await emailPanel(ctx)}
     ${await suggestPanel(ctx, kws)}
     ${sheetPanel(ctx, feedToken, sheetCfg, sheetState)}
     <section class="panel"><h2 class="panel-title">광고주 <small>${rows.length}곳</small></h2>
@@ -196,6 +199,31 @@ async function runAuto(env, head) {
   if (r.error && !r.added.length) return back(`${HERE}#auto`, `${head} 키워드를 고르지 못했습니다 — ${r.error}`.trim(), true);
   const min = Math.ceil(r.added.length / P.KEYWORDS_PER_TICK) * 5;
   return back(`${HERE}#auto`, `${head} 키워드 ${r.added.length}개를 골라 넣고 ${r.removed.length}개를 뺐습니다.${r.added.length ? ` 5분마다 ${P.KEYWORDS_PER_TICK}개씩, 약 ${min}분 안에 모두 모읍니다.` : ""}`.trim());
+}
+
+// ---- 이메일 붙이기 (확인용) ----
+async function emailPanel(ctx) {
+  const { db, env, csrf } = ctx;
+  let st = {}; try { st = JSON.parse((await D.getSetting(db, P.EMAIL_STATE)) || "{}"); } catch {}
+  const n = await D.first(db, "SELECT SUM(CASE WHEN email != '' THEN 1 ELSE 0 END) AS has, SUM(CASE WHEN biz_no != '' THEN 1 ELSE 0 END) AS biz FROM powerlink_ads");
+  const ready = !!String(env.URDEAL_LOOKUP_KEY || "").trim();
+  return `<section class="panel" id="email"><h2 class="panel-title">이메일 붙이기 <span class="badge badge-wait">${esc(P.EMAIL_WARN)}</span></h2>
+    <p>홈페이지 하단에서 읽은 사업자등록번호로, 유어딜이 가진 <b>공공 기록(통신판매업 신고 등)</b>의 이메일을 매일 한 번 붙입니다.
+      홈페이지에서 이메일을 긁어 오지는 않습니다. 못 찾은 곳은 하루 한 번씩 최대 ${P.EMAIL_MAX_TRIES}일 다시 찾아봅니다.</p>
+    <p class="flash flash-err">이 이메일로 <b>동의 없이 영업 · 광고 메일을 보내면 불법</b>입니다(정보통신망법 제50조, 과태료 최대 3천만 원 — 상대가 회사여도,
+      '받아도 될까요?' 하고 묻는 첫 메일도 마찬가지). 업체가 맞는지 확인하거나, 업체가 먼저 문의해 왔을 때만 쓰세요. 첫 연락은 제휴 · 가맹 문의 창구로 합니다.</p>
+    <p>사업자번호를 읽은 곳 ${(n.biz | 0).toLocaleString()}곳 · 이메일이 붙은 곳 ${(n.has | 0).toLocaleString()}곳</p>
+    ${!ready ? `<p class="panel-hint">유어딜 조회 열쇠가 없어 아직 붙이지 않습니다. <a href="/super#s-keys">운영사 콘솔 → 열쇠</a>의 '유어딜 이메일 조회 열쇠' 에 넣으세요.</p>`
+      : `<p class="panel-hint">${st.at ? `마지막: ${when(st.at)} · ${st.asked | 0}곳 물어 ${st.matched | 0}곳 찾음` : "아직 한 번도 돌지 않았습니다 — 매일 오전 9시에 돕니다."}
+        ${st.error ? ` · <span class="badge badge-wait">${esc(st.error)}</span>` : ""}</p>
+        <form method="post" action="${HERE}/email/run"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><button class="btn btn-ghost btn-sm">지금 한 번 찾기</button></form>`}
+  </section>`;
+}
+export async function superPowerlinkEmailRun(ctx) {
+  const r = await P.runEmailLookup(ctx.env);
+  if (r.skipped) return back(`${HERE}#email`, "유어딜 조회 열쇠가 없습니다.", true);
+  if (r.error) return back(`${HERE}#email`, r.error, true);
+  return back(`${HERE}#email`, `${r.asked}곳을 물어 ${r.matched}곳의 이메일을 찾았습니다. (${P.EMAIL_WARN})`);
 }
 
 // ---- 키워드 추천 ----

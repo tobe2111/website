@@ -28,6 +28,8 @@ export const STORED_KEYS = [
   ["ANTHROPIC_API_KEY", "AI 질문용 Anthropic API 키", /^sk-ant-[\w-]{20,300}$/, "console.anthropic.com → API Keys 에서 만든 키 (sk-ant-…). 광고 리포트 대시보드의 '궁금한 걸 물어보세요' 에 씁니다"],
   // 광고 자동 실행(GitHub Actions)을 이 사이트가 직접 시작할 때 (adsKick.js). GitHub 예약이 늦거나 빠지는 것 대비.
   ["GITHUB_ACTIONS_TOKEN", "GitHub 실행 시작용 키", /^(github_pat_\w{20,300}|ghp_\w{20,100})$/, "github.com → 오른쪽 위 사진 → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Repository access: Only select repositories → tobe2111/revate, Permissions → Actions: Read and write. 만료는 1년"],
+  // 파워링크 광고주의 사업자등록번호로 공공 원부의 이메일을 찾아 주는 유어딜 통로(powerlink.js runEmailLookup)
+  ["URDEAL_LOOKUP_KEY", "유어딜 이메일 조회 열쇠", /^[\w-]{16,200}$/, "유어딜(live.ur-team.com) 서버에 넣은 조회 전용 열쇠와 같은 값. 파워링크 광고주에 '확인용' 이메일을 붙일 때 씁니다"],
   ["TOSS_SECRET_KEY", "토스페이먼츠 시크릿 키", /^(test|live)_sk_[\w]{8,100}$/, "같은 곳의 시크릿 키 (test_sk_… 또는 live_sk_…). 클라이언트 키와 같은 상점·같은 모드여야 합니다"],
 ];
 const settingKey = (name) => `key_${name}`;

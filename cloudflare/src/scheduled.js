@@ -368,8 +368,10 @@ export async function runDaily(env) {
   // 자동 키워드는 일주일에 한 번 정리 · 채운다(켜 둔 경우만) — 09시 수집이 시작되기 바로 전이라 새 키워드가 그날부터 읽힌다
   const powerlink = await (async () => {
     const PL = await import("./powerlink.js");
-    await PL.purgeHits(env);
-    return { purged: true, auto: await PL.runAutoKeywords(env) };
+    // 운영사 콘솔에 붙여넣은 열쇠(네이버 검색광고 · 유어딜 조회)는 요청 때만 env 에 채워지므로 여기서 채운다
+    const full = await (await import("./keys.js")).withStoredKeys(env, env.DB, null);
+    await PL.purgeHits(full);
+    return { purged: true, auto: await PL.runAutoKeywords(full), email: await PL.runEmailLookup(full) };
   })().catch((e) => ({ error: String(e) }));
   console.log("daily job", JSON.stringify({ expired, reminders, anchor, hooks, leads, press, billing, chat, powerlink }));
   return { expired, reminders, anchor, hooks, leads, press, billing, chat, powerlink };
