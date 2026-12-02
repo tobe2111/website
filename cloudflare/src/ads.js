@@ -1267,14 +1267,14 @@ const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budg
 // 그래서 월요일 입찰가 조정 때 함께 끈다. 단 손해 키워드가 광고비의 절반을 넘으면 키워드보다 전환 추적이 고장났을 가능성이 커 끄지 않는다.
 export const STOP_MAX_SHARE = 0.5;
 const BRAND_TOP_RANK = 1.5;      // 엔진(revate optimize.BRAND_TOP)과 같게
-export function stopPlan(report, client = null) {
+export function stopPlan(report, client = null, shop = AUTO_SHOPPING_VERIFIED) {
   if (!report || report.mode === "efficiency") return { plan: [], reason: "전환 추적이 없어 광고를 끄지 않음" };
   // 문의 수로만 판단하는 계정(문의 1건 가치를 모름)은 키워드끼리의 비교라 자동으로 끄지는 않음 — 입찰가 조정까지만
   if (report.mode === "leads") return { plan: [], reason: "문의 1건 가치를 몰라 광고를 자동으로 끄지 않음 (입찰가만 조정)" };
   // 키워드 + 쇼핑검색 상품 광고(nad-) — 쇼핑 광고주는 광고비 대부분이 상품이라, 손해 상품을 그대로 두면 키워드와 같은 손해가 난다
   const items = [...(Array.isArray(report.items) ? report.items : []), ...(Array.isArray(report.shoppingProducts) ? report.shoppingProducts : [])].filter(Boolean);
   const total = items.reduce((s, i) => s + (Number(i.cost) || 0), 0);
-  const cand = items.filter((i) => (AUTO_SHOPPING_VERIFIED ? /^(nkw|nad)-/ : /^nkw-/).test(String(i.id ?? "")) && i.verdict === "중단 검토" && !isControl(report, i)
+  const cand = items.filter((i) => (shop ? /^(nkw|nad)-/ : /^nkw-/).test(String(i.id ?? "")) && i.verdict === "중단 검토" && !isControl(report, i)
     && !(client && String(i.id).startsWith("nkw-") && isBrandKeyword(i.name, client, i)));
   const loss = items.filter((i) => i.verdict === "중단 검토").reduce((s, i) => s + (Number(i.cost) || 0), 0);   // 대조군·광고그룹 포함
   if (total > 0 && loss / total > STOP_MAX_SHARE)
@@ -1336,6 +1336,7 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   }
 }
 async function autopilotTask(env, db, client, task, opts, today, report, holTail) {
+  opts = { ...opts, verified: opts.verified || await verifiedOf(db) };
   const guard = await spendGuard(db, client, report);
   const o = { ...opts, by: "auto", guard };
   const done = [], skipped = [];
@@ -1394,7 +1395,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     if (r.error) return r;
     done.push(...r.applied); skipped.push(...(r.skipped || []));
     if (!isMonday(today)) return { ok: true, done, skipped, remaining: r.remaining };
-    const sp = holTail ? { plan: [], reason: `${holTail} 뒤 4주는 손해 키워드 끄기를 쉼 (연휴 데이터가 판단 기간에 남아 있음)` } : stopPlan(report, client);
+    const sp = holTail ? { plan: [], reason: `${holTail} 뒤 4주는 손해 키워드 끄기를 쉼 (연휴 데이터가 판단 기간에 남아 있음)` } : stopPlan(report, client, !!(opts.verified && opts.verified.shop));
     const anyStop = [...(report.items || []), ...(report.shoppingProducts || [])].some((i) => i && i.verdict === "중단 검토");
     if (sp.reason && anyStop) skipped.push({ name: "손해 키워드 · 상품 끄기", reason: sp.reason });
     for (const p of sp.plan) await run(p.itemId, p.op, `${p.itemId.startsWith("nad-") ? "손해 상품" : "손해 키워드"}: ${p.name}`);
@@ -1404,7 +1405,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       await run(String(t.loserAdId), "off", `진 문구: ${t.loser || ""}`);
   } else if (task === "negatives") {
     // 제외 키워드 등록은 아직 실제 계정에서 확인 전(네이버 공식 예제에 없는 방식 · 되돌리기 없음) — 운영사가 버튼으로 한 번 확인할 때까지 자동으로는 하지 않음
-    if (!AUTO_NEGATIVES_VERIFIED) return { ok: true, skipped: "제외 키워드 자동 등록은 실제 계정 확인 전 — 리포트의 후보를 운영사가 보고 등록", done: [] };
+    if (!(opts.verified && opts.verified.neg)) return { ok: true, skipped: "제외 키워드 자동 등록은 실제 계정 확인 전 — 리포트의 후보를 운영사가 보고 등록", done: [] };
     // 자동 등록은 '살 사람이 아닌 말'(무료·알바 …)이 든 검색어만. '성과 나쁜 그룹의 검색어'는 검색어별 구매 수를 몰라
     // 잘 팔리는 검색어까지 영영 막을 수 있어 사람이 보고 정한다. (kind 가 없는 옛 리포트는 이유 문구로 가림)
     const autoNeg = (n) => (n.kind ? n.kind === "junk" : /살 사람이 아닐/.test(String(n.reason || "")));
@@ -1485,10 +1486,25 @@ export const WEEK_BATCH = 15;
 // 실제 계정에서 아직 확인하지 못한 자동 조치 — 첫 고객에서 운영사가 버튼으로 한 번씩 확인한 뒤 true 로
 export const AUTO_NEGATIVES_VERIFIED = false;
 export const AUTO_SHOPPING_VERIFIED = false;
-export function weeklyPlan(report, { auto = false } = {}) {
+// 운영사가 버튼으로 실제 계정에 한 번 적용해 성공하면 '확인됨'으로 기록 — 그다음부터 자동 운영도 함 (배포 없이)
+export const VERIFIED_KEYS = { neg: "ads_verified_negatives", shop: "ads_verified_shopping" };
+export async function verifiedOf(db) {
+  const [n, sh] = await Promise.all([D.getSetting(db, VERIFIED_KEYS.neg).catch(() => ""), D.getSetting(db, VERIFIED_KEYS.shop).catch(() => "")]);
+  return { neg: AUTO_NEGATIVES_VERIFIED || !!n, shop: AUTO_SHOPPING_VERIFIED || !!sh };
+}
+export async function markVerified(db, op, itemId, report = null) {
+  const at = new Date().toISOString();
+  if (op === "negative") await D.setSetting(db, VERIFIED_KEYS.neg, at).catch(() => {});
+  else if (String(itemId || "").startsWith("nad-") && ["bid_up", "bid_down", "off"].includes(op)
+    && (Array.isArray(report && report.shoppingProducts) ? report.shoppingProducts : []).some((p) => p && String(p.id) === String(itemId))) {
+    // 쇼핑 상품 광고만 (문구 광고도 nad- 로 시작 — 리포트의 쇼핑 상품 목록에 있는 것만)
+    await D.setSetting(db, VERIFIED_KEYS.shop, at).catch(() => {});
+  }
+}
+export function weeklyPlan(report, { auto = false, shop = AUTO_SHOPPING_VERIFIED } = {}) {
   // 키워드 · 광고그룹 + 쇼핑 상품(nad-) — 쇼핑은 광고비가 큰 상품부터 같은 규칙(주 1회 · 한 번 최대 30% · 한도)으로
   const items = [...(Array.isArray(report && report.items) ? report.items : []), ...(Array.isArray(report && report.shoppingProducts) ? report.shoppingProducts : [])];
-  const re = auto && !AUTO_SHOPPING_VERIFIED ? /^(nkw|grp)-/ : /^(nkw|grp|nad)-/;     // 쇼핑 상품 입찰가는 실제 계정 확인 전 — 자동 운영에서는 뺌
+  const re = auto && !shop ? /^(nkw|grp)-/ : /^(nkw|grp|nad)-/;     // 쇼핑 상품 입찰가는 실제 계정 확인 전 — 자동 운영에서는 뺌
   return items.filter((i) => i && re.test(String(i.id ?? "")) && !isControl(report, i) && (i.verdict === "증액" || i.verdict === "감액"))
     .sort((a, b) => (Number(b.cost) || 0) - (Number(a.cost) || 0))
     .map((i) => ({ itemId: String(i.id), op: i.verdict === "증액" ? "bid_up" : "bid_down", name: String(i.name || "") }));
@@ -1498,7 +1514,7 @@ export async function applyWeek(env, db, client, report, opts = {}) {
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
   report = await attachControls(db, client.customer_id, report);
-  const plan = weeklyPlan(report, { auto: opts.by === "auto" });
+  const plan = weeklyPlan(report, { auto: opts.by === "auto", shop: !!(opts.verified && opts.verified.shop) });
   const applied = [], skipped = [];
   let tried = 0, looked = 0;
   for (const p of plan) {
