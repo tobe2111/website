@@ -439,9 +439,9 @@ export async function adsSetupPage(ctx) {
             ${field("액세스라이선스", '<input type="password" name="naver_api_key" autocomplete="new-password" data-lpignore="true" data-1p-ignore />')}
             ${field("비밀키", '<input type="password" name="naver_secret" autocomplete="new-password" data-lpignore="true" data-1p-ignore />')}</div></div>
         <div class="ads-setsec"><h2 class="ads-h3">광고비 안전 한도</h2>
-          <p class="ads-field-h">자동 운영이 사장님 허락 없이 광고비를 크게 늘리거나 줄이지 않도록 정합니다. 한도를 넘는 조치는 하지 않고 리포트에 '확인 필요'로 남깁니다.</p>
+          <p class="ads-field-h">자동 운영이 사장님 허락 없이 광고비를 크게 늘리지 않도록 정합니다. 한도를 넘게 늘리는 조치는 하지 않고 리포트에 '확인 필요'로 남깁니다. 손해 나는 광고를 줄이는 쪽은 한도 없이 바로 합니다.</p>
           <div class="ads-setgrid">
-            ${field("한 주에 바꿀 수 있는 광고비 폭 (±%)", `<input type="number" name="spend_guard" min="5" max="50" step="1" value="${esc(c.spend_guard || 15)}" inputmode="numeric" />`,
+            ${field("한 주에 늘릴 수 있는 광고비 폭 (+%)", `<input type="number" name="spend_guard" min="5" max="50" step="1" value="${esc(c.spend_guard || 15)}" inputmode="numeric" />`,
               "예) 15 → 하루 광고비 10만 원이면 한 주에 하루 약 1만 5천 원까지")}
             ${field("하루 광고비 상한 (원 · 0이면 없음)", `<input type="number" name="max_daily_cost" min="0" step="1000" value="${esc(c.max_daily_cost || 0)}" inputmode="numeric" />`,
               "부가세 포함. 이 금액을 넘게 하는 조치(입찰가 · 예산 올림)는 자동으로 하지 않습니다")}</div></div>
@@ -554,7 +554,7 @@ export async function adsSetupSave(ctx) {
   if (unknown) await A.ensureBaseline(ctx.db, c.customer_id);
   await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
     actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 고객 링크 화면` : "고객(링크)", action: "광고설정고객변경",
-    detail: `고객번호 ${c.customer_id} · 마진 ${unknown ? "모름(이전 성과 기준)" : margin} · 목표 ${goal} · 운영 방식 ${op ? "(운영사 화면 — 그대로)" : { report: "보고만", basic: "기본 자동", full: "전부 자동" }[level]} · 광고비 한도 ±${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
+    detail: `고객번호 ${c.customer_id} · 마진 ${unknown ? "모름(이전 성과 기준)" : margin} · 목표 ${goal} · 운영 방식 ${op ? "(운영사 화면 — 그대로)" : { report: "보고만", basic: "기본 자동", full: "전부 자동" }[level]} · 광고비 증가 한도 +${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
   if (sealed) {
     // 키를 넣었으면 내일 아침까지 기다리지 않게 — 이 고객만 시험 분석을 바로 (메일은 운영사에게만 · 광고는 안 바꿈)
     await A.requestRun(ctx.db, { mode: "test", only: c.customer_id, by: op ? (ctx.user && ctx.user.name) || "" : "고객(링크)" }).catch(() => {});
@@ -1163,7 +1163,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <label>반품·취소율 % <small>(비우면 스마트스토어 연결 시 자동)</small><input type="number" name="refund_rate" value="${esc(c.refund_rate || "")}" min="0" max="80" step="0.5" inputmode="decimal" /></label>
         <label>서비스 시작일 <small>(성과 비교 기준)</small><input type="date" name="started_at" value="${esc(c.started_at || "")}" /></label>
         <label>최고 입찰가 <small>(적용 한도 · 0=없음)</small><input type="number" name="max_bid" value="${esc(c.max_bid || 0)}" min="0" max="100000" step="10" inputmode="numeric" /></label>
-        <label>자동 운영 주간 광고비 변동 한도 <small>(±%, 고객 동의 범위)</small><input type="number" name="spend_guard" value="${esc(c.spend_guard || 15)}" min="5" max="50" step="1" inputmode="numeric" /></label>
+        <label>자동 운영 주간 광고비 증가 한도 <small>(+%, 고객 동의 범위 · 줄이는 쪽은 한도 없음)</small><input type="number" name="spend_guard" value="${esc(c.spend_guard || 15)}" min="5" max="50" step="1" inputmode="numeric" /></label>
         <label>하루 광고비 상한 <small>(원, 부가세 포함 · 0=없음, 이 위로는 자동으로 안 늘림)</small><input type="number" name="max_daily_cost" value="${esc(c.max_daily_cost || 0)}" min="0" step="1000" inputmode="numeric" /></label>
         <label>목표 ROAS % <small>(실제 ROAS 기준 · 0=없음 · 이익은 나도 목표에 못 미치면 조금 낮춤)</small><input type="number" name="target_roas" value="${esc(c.target_roas || 0)}" min="0" max="5000" step="10" inputmode="numeric" /></label>
         <label>휴대폰 <small>(알림톡)</small><input type="tel" name="phone" value="${esc(c.phone || "")}" maxlength="20" placeholder="010-0000-0000" autocomplete="off" /></label>

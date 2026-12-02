@@ -222,7 +222,7 @@
         : kpi("광고로 생긴 매출", won(t.sales), "네이버 표시 ROAS " + pct((R.naverShown || t).roas), "", spSales) +
           kpi("광고로 실제 남은 돈", won(t.profit), "손해 중인 광고비 " + won(R.lossCost), n(t.profit) >= 0 ? "is-up" : "is-down", spProfit)) + "</div>" +
       (!NOMARGIN && !REMARGIN && !EFF && MARGIN_OK && !AUTOPILOT && BASE && !data.operator ? '<div class="ads-note-info">자동 운영이 꺼져 있어 아래 할 일을 직접 하셔야 합니다. ' +
-        '켜 두면 입찰가 조정 · 손해 키워드 끄기 · 제외 키워드를 광고비 ±15% 한도 안에서 매일 알아서 하고, 바뀐 것은 모두 기록 · 되돌릴 수 있습니다.' +
+        '켜 두면 입찰가 조정 · 손해 키워드 끄기 · 제외 키워드를 광고비 증가 +15% 한도 안에서 매일 알아서 하고, 바뀐 것은 모두 기록 · 되돌릴 수 있습니다.' +
         '<form class="ads-margin-form" data-margin-form><input type="hidden" name="margin" value="' + esc(data.settings.margin) + '" /><input type="hidden" name="autopilot" value="1" />' +
         '<button class="btn btn-primary btn-sm" data-level="1">기본 자동 켜기</button><button class="btn btn-ghost btn-sm" data-level="full">전부 자동 켜기</button>' +
         '<span class="ads-small" data-margin-msg role="status"></span></form>' +
@@ -232,7 +232,7 @@
         : NOMARGIN ? '<div class="ads-note-warn">마진율(매출에서 원가 · 배송비 · 수수료를 빼고 실제로 남는 비율)을 아직 넣지 않아, 이익은 임시값으로만 계산돼 있습니다. ' +
         "아래 표의 '이익(임시)'도 임시 기준이니 마진율을 넣은 뒤에 판단하세요." +
         (BASE ? '<form class="ads-margin-form" data-margin-form><label>우리 가게 순마진율 <input name="margin" inputmode="decimal" maxlength="5" placeholder="예: 35" required /> %</label>' +
-          '<label class="ads-small"><input type="checkbox" name="autopilot" value="1" /> 자동 운영도 켜기 — 입찰가 조정 · 손해 키워드 끄기 · 제외 키워드를 정해진 한도(광고비 ±15%) 안에서 알아서 합니다</label>' +
+          '<label class="ads-small"><input type="checkbox" name="autopilot" value="1" /> 자동 운영도 켜기 — 입찰가 조정 · 손해 키워드 끄기 · 제외 키워드를 정해진 한도(광고비 증가 +15%) 안에서 알아서 합니다</label>' +
           '<button class="btn btn-primary btn-sm">넣고 다시 계산</button><button class="btn btn-ghost btn-sm" data-unknown="1" formnovalidate>마진율을 몰라요 — 이전 성과보다 좋게</button><span class="ads-small" data-margin-msg role="status"></span></form>' +
           '<p class="ads-small">잘 모르겠으면 "1만 원어치 팔면 원가 · 배송비 · 수수료 빼고 얼마가 남나"를 생각해 보세요. 3,500원이면 35%입니다.</p>' : "") + "</div>" : "");
     // 전환 추적 점검 — 문제가 있을 때만 크게 알린다(운영사용 상세 표는 운영사 콘솔에)

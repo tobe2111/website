@@ -477,7 +477,7 @@ test("광고비 안전 한도: 자동 운영은 계정 하루 광고비를 한 �
   const r3 = await runAP(envKeys, env.DB, c, "bids", o, "2026-12-01");
   assert.equal(r3.done.length, 0, JSON.stringify(r3));
   assert.ok(r3.skipped.some((s) => /상한/.test(s.reason)));
-  // 줄이는 쪽도: 손해 키워드를 한꺼번에 다 끄지 않고 한도만큼만 (월요일)
+  // 줄이는 쪽은 주간 한도 없음: 손해 키워드는 한 주에 다 끔 (월요일) — 감소 한도가 손해를 붙잡아 이익을 날리던 것
   await env.DB.prepare("DELETE FROM ads_actions").run();
   await D.run(env.DB, "UPDATE ads_clients SET spend_guard=10, max_daily_cost=0 WHERE customer_id='5030'");
   c = await A.getClient(env.DB, "5030");
@@ -486,10 +486,9 @@ test("광고비 안전 한도: 자동 운영은 계정 하루 광고비를 한 �
   const ok = [{ id: "nkw-ok", name: "좋음", verdict: "유지", cost: 2212000, clk: 2000, profit: 100000 }];
   const rep2 = { ...rep, items: [...losers, ...ok] };
   await A.saveReport(env.DB, "5030", rep2, JSON.stringify(rep2));
-  // 손해 키워드 하나 하루 7,000원 → 하나는 끄고(−7,000), 두 번째(−14,000)는 다음 주로
   const r4 = await runAP(envKeys, env.DB, c, "bids", o, "2026-11-30");
-  assert.equal(r4.done.filter((d) => d.op === "off").length, 1, JSON.stringify(r4));
-  assert.ok(r4.skipped.some((s) => /감소 한도/.test(s.reason)));
+  assert.equal(r4.done.filter((d) => d.op === "off").length, 3, JSON.stringify(r4));
+  assert.ok(!r4.skipped.some((s) => /감소 한도/.test(s.reason)));
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
 
