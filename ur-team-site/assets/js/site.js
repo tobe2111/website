@@ -952,6 +952,24 @@
     }, { threshold: 0.2 }).observe(box);
   });
 
+  // ── 예시 리포트: 새 창 대신 이 화면 위 팝업으로 연다 (ads.ur-team.com/ads/demo 링크 전부). 닫기 · Esc · 바깥 누르기로 닫힘
+  d.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="https://ads.ur-team.com/ads/demo"]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button || typeof HTMLDialogElement === "undefined") return;
+    e.preventDefault();
+    let dlg = d.getElementById("demoPop");
+    if (!dlg) {
+      dlg = d.createElement("dialog"); dlg.id = "demoPop"; dlg.className = "demo-pop"; dlg.setAttribute("aria-label", "예시 리포트");
+      dlg.innerHTML = '<div class="demo-pop__bar"><b>예시 리포트</b><span>가상의 광고 계정으로 만든 화면입니다</span><a href="' + a.href + '" target="_blank" rel="noopener">새 창으로 ↗</a><button type="button" data-close aria-label="닫기">✕</button></div><iframe title="예시 리포트" src="about:blank"></iframe>';
+      d.body.appendChild(dlg);
+      dlg.addEventListener("click", (ev) => { if (ev.target === dlg || ev.target.closest("[data-close]")) dlg.close(); });
+      dlg.addEventListener("close", () => d.documentElement.classList.remove("pop-open"));
+    }
+    const f = dlg.querySelector("iframe");
+    if (f.getAttribute("src") !== a.href) f.setAttribute("src", a.href);
+    d.documentElement.classList.add("pop-open"); dlg.showModal();
+  });
+
   function sessionStorageGet(k) { try { return sessionStorage.getItem("ut_" + k); } catch { return null; } }
   function sessionStorageSet(k, v) { try { sessionStorage.setItem("ut_" + k, v); } catch { /* 저장 못 해도 접수는 된다 */ } }
 })();

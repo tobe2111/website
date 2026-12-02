@@ -113,6 +113,15 @@ async function ownerPass(req, env) {
   try { if (!same(sig, await hmac(await sessKey(env), "owner|" + exp + (uid ? "|" + uid : "")))) return false; } catch { return false; }
   return !uid || (await adminUsers(env)).some((u) => u.id === uid);
 }
+// 광고 콘솔(엔진)이 되묻는 곳: '이 입장권, 유어팀 관리자(사장님)가 1분 안에 만든 게 맞나?' — 맞으면 사장님 아이디만 돌려준다
+async function ssoCheck(env, url) {
+  const t = String(url.searchParams.get("t") || ""), m = /^(\d{13})\.([0-9a-f]{32})\.([A-Za-z0-9_-]{40,50})$/.exec(t);
+  const H = { "content-type": "application/json", "cache-control": "no-store" };
+  if (!m || !(Number(m[1]) > Date.now()) || Number(m[1]) > Date.now() + 120e3) return new Response('{"ok":false}', { status: 400, headers: H });
+  let good = false;
+  try { good = same(m[3], await hmac(await sessKey(env), "adsgo|" + m[1] + "|" + m[2])); } catch { good = false; }
+  return new Response(JSON.stringify(good ? { ok: true, id: ADMIN_ID } : { ok: false }), { status: good ? 200 : 403, headers: H });
+}
 const tries = new Map();
 const HTML_HEAD = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "x-frame-options": "DENY", "referrer-policy": "same-origin" };
 const loginPage = (msg) => new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>관리자 로그인 | 유어팀</title>
@@ -161,6 +170,12 @@ async function admin(req, env, url) {
       "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  }
+  if (p === "/admin/ads-go") { // 광고 AI 콘솔로 한 번에 들어가기 — 사장님 계정만. 1분짜리 일회용 입장권을 서명해 엔진으로 보낸다(엔진이 /api/sso-check 로 되묻는다)
+    if (!owner) return new Response("사장님 계정만 쓸 수 있습니다.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+    const exp = String(Date.now() + 60e3), nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
+    const sig = await hmac(await sessKey(env), "adsgo|" + exp + "|" + nonce);
+    return new Response(null, { status: 303, headers: { location: "https://" + ADS_HOST + "/super/sso?t=" + exp + "." + nonce + "." + sig, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
   }
   if (p === "/api/admin/data") {
     if (req.method === "GET") {
@@ -1165,7 +1180,17 @@ export default {
     const url = new URL(req.url);
     if (url.hostname === ADS_HOST) {
       if (url.pathname === "/") return new Response(null, { status: 302, headers: { location: "/ads" + url.search, "cache-control": "no-store" } });
-      try { return await bridge(req, url, null, true); }
+      try {
+        const res = await bridge(req, url, null, true);
+        // 예시 리포트(가짜 숫자, 로그인 없음)만 ur-team.com 화면 안 팝업에 띄울 수 있게 연다. 다른 화면은 엔진 설정 그대로(남의 사이트에 못 띄움).
+        if (url.pathname === "/ads/demo" && req.method === "GET") {
+          const h = new Headers(res.headers); h.delete("x-frame-options");
+          const csp = h.get("content-security-policy");
+          if (csp) h.set("content-security-policy", csp.replace(/frame-ancestors[^;]*/, "frame-ancestors 'self' https://ur-team.com https://www.ur-team.com"));
+          return new Response(res.body, { status: res.status, headers: h });
+        }
+        return res;
+      }
       catch { return new Response("잠시 후 다시 시도해 주세요.", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } }); }
     }
     if (url.hostname === BRIDGE_HOST) {
@@ -1179,6 +1204,7 @@ export default {
       try { return await bridge(req, url, null, true); }
       catch { return new Response('{"error":"잠시 후 다시 시도해 주세요."}', { status: 502, headers: { "content-type": "application/json; charset=utf-8" } }); }
     }
+    if (url.pathname === "/api/sso-check") return ssoCheck(env, url);
     if (url.pathname === "/admin") return Response.redirect(url.origin + "/admin/", 301);
     if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) return admin(req, env, url);
     if (url.pathname === "/api/t") return track(req, env, url);

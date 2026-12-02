@@ -766,7 +766,7 @@ async function subs() {
 document.querySelectorAll("[data-tab=subs]").forEach((b) => b.addEventListener("click", subs));
 // ── 탭 ─────────────────────────────────────────────────
 // 광고 AI 콘솔: 사장님 계정(tobe2111)에게만 링크와 안내를 그린다. 콘솔 자체도 엔진 쪽 운영자 로그인을 따로 거친다
-function adsai() { if (!ME.owner || $("#adsaiBox").childElementCount) return; const C = "https://ads.ur-team.com/super/ads";
+function adsai() { if (!ME.owner || $("#adsaiBox").childElementCount) return; const C = "/admin/ads-go";
   $("#adsaiBox").innerHTML = `<div class="card"><h2>네이버 광고 AI — 운영사 콘솔</h2>
     <p class="muted">고객사 추가 · 네이버 광고 API 키(엑세스 라이선스 · 비밀키) 넣기 · 자동 운영 켜기 · 리포트 링크 만들기를 하는 곳입니다. 이 탭은 tobe2111 계정에만 보입니다.</p>
     <p style="margin:16px 0"><a class="btn" href="${C}" target="_blank" rel="noopener noreferrer">콘솔 열기 ↗</a></p>
@@ -774,7 +774,7 @@ function adsai() { if (!ME.owner || $("#adsaiBox").childElementCount) return; co
       <li><b>새 고객사</b>: 콘솔 → <b>고객 추가</b>에 그 고객사 광고 계정의 키 세 개(고객 ID · 엑세스 라이선스 · 비밀키)를 넣습니다. 키는 네이버 광고 → 도구 → API 사용 관리에서 복사합니다.</li>
       <li><b>이미 있는 고객사</b>: 콘솔 고객 목록에서 그 고객의 <b>⚙ 설정</b>을 눌러 키를 바꿉니다.</li>
       <li>키는 이 두 곳에만 넣습니다. 채팅 · 메일 · 메신저에 붙이지 마세요. 새어 나갔으면 네이버에서 다시 발급받아 바꿔 넣으면 예전 키는 막힙니다.</li>
-      <li>콘솔은 따로 로그인합니다(운영자 계정). 로그인 화면이 뜨면 그 계정으로 들어가세요.</li>
+      <li>“콘솔 열기”를 누르면 따로 로그인하지 않고 바로 들어갑니다(12시간 동안, 광고 콘솔 화면에서만 통함). 다른 길로 콘솔을 열면 원래대로 운영자 로그인을 합니다.</li>
     </ol></div>`; }
 document.querySelectorAll("[data-tab=adsai]").forEach((b) => b.addEventListener("click", adsai));
 function tab(k) { const cur = document.querySelector(`[data-tab="${k}"]`); if (cur) { $("#pageTitle").textContent = [...cur.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(); cur.scrollIntoView({ block: "nearest", inline: "center" }); try { history.replaceState(null, "", "#" + k); } catch (e) {} } $$("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === k))); $("#where").hidden = !["add", "list", "tax"].includes(k); { const t = $("#pageTitle").textContent, pn = document.querySelector(`[data-panel="${k}"]`), h = pn && pn.querySelector("h2"); if (h && h.textContent.trim() === t) h.classList.add("dup"); } $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== k; }); }
