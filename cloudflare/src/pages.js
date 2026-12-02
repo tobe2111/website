@@ -19,7 +19,8 @@ import { priceOf, costOf, jeonToWon, notifyEnabled, autoNotifyOn, canAutoSend, t
 import { providerLabel } from "./embed.js";
 import { verifySignature, publicKeyJwk, publicKeyFingerprint, keyStorage, algorithm, verifyChain, verifyAnchor } from "./esign.js";
 import { renderPaper, fieldBox, FIELD_KINDS, paginate, pageCount } from "./paper.js";
-import { BUILTIN, builtinsFor, builtinById, isBuiltinId, normalizeTemplate, extractVars, applyVars, resolveFieldPages } from "./templates.js";
+import { BUILTIN, builtinsFor, builtinById, isBuiltinId, isLibId, normalizeTemplate, extractVars, applyVars, resolveFieldPages } from "./templates.js";
+import { libById, libIndex } from "./formsLib.js";
 import { buildEvidence } from "./evidence.js";
 import { resolveExtToken, makeExtToken, extSignUrl } from "./extsign.js";
 import { KEY_PREFIX } from "./apiv1.js";
@@ -5078,8 +5079,9 @@ export async function adminDocumentNew(ctx) {
   // 서식을 고르지 않고 이 주소로 들어온 것은 '없는 페이지' 가 아니라 '아직 안 고른 것' 이다.
   // 404 를 띄우면 주소를 직접 친 사람에게 제품이 고장 난 것처럼 보인다.
   if (!raw) return redirect(`${base}/admin/templates`);
-  const src = isBuiltinId(raw) ? builtinById(raw) : await D.getTemplate(db, Number(raw) || 0);
-  if (!src || (!isBuiltinId(raw) && src.association_id !== 0 && src.association_id !== assoc.id)) return notFoundResponse(ctx);
+  const src = isLibId(raw) ? await libById(env, ctx.url && ctx.url.origin, raw)
+    : isBuiltinId(raw) ? builtinById(raw) : await D.getTemplate(db, Number(raw) || 0);
+  if (!src || (!isBuiltinId(raw) && !isLibId(raw) && src.association_id !== 0 && src.association_id !== assoc.id)) return notFoundResponse(ctx);
   const t = normalizeTemplate(src);
   const members = await D.listSignerCandidates(db, assoc.id, assoc.kind);
   const memberOpts = members.map((m) => `<option value="${m.id}">${esc(m.name)} (${esc(m.email)})</option>`).join("");
@@ -5469,7 +5471,7 @@ export async function adminBusinessEdit(ctx) {
 
 // 우리 상인회 서식 관리 — 만든 문서를 서식으로 저장해 다음부터 재사용
 export async function adminTemplates(ctx) {
-  const { db, assoc, base, user, query, csrf } = ctx;
+  const { db, assoc, base, user, query, csrf, env } = ctx;
   // 상담 DB 에서 "계약서 만들기"로 넘어온 경우 — 그 신청자를 계약 상대방으로 끌고 간다
   const lead = Number(query.get("lead")) ? await D.getLead(db, Number(query.get("lead")), assoc.id) : null;
   const leadQ = lead ? `&lead=${lead.id}` : "";
@@ -5495,6 +5497,7 @@ export async function adminTemplates(ctx) {
     <section class="panel"><h2 class="panel-title">저장된 서식 <span class="badge badge-muted">${mine.length}</span></h2>
       <div class="table-scroll"><table class="admin-table">
         <thead><tr><th>서식</th><th>빈칸</th><th>자리</th><th>관리</th></tr></thead><tbody>${rows}</tbody></table></div></section>
+    ${await libSection(env, ctx.url && ctx.url.origin, base, leadQ)}
     <section class="panel"><h2 class="panel-title">표준 서식 (플랫폼 제공)</h2>
       <div class="tpl-grid">${builtinsFor(assoc.kind).map(normalizeTemplate).map((t) => `<a class="tpl-card" href="${base}/admin/documents/new?tpl=${t.id}${leadQ}">
         <span class="tpl-title">${esc(t.title)}</span><span class="tpl-sum">${esc(t.summary)}</span>
@@ -5503,7 +5506,29 @@ export async function adminTemplates(ctx) {
   const body = await consoleShell(ctx, { title: assoc.kind === "esign" ? "우리 서식" : "우리 상인회 서식",
     actions: `<a href="${base}/admin/documents" class="btn btn-ghost btn-sm">문서 목록</a>`,
     active: "templates", body: inner });
-  return html(layout({ title: "계약서 서식", assoc, base, user, body, csrf }));
+  return html(layout({ title: "계약서 서식", assoc, base, user, body, csrf, scripts: `<script src="${assetUrl("/js/forms-picker.js")}" defer></script>` }));
+}
+
+// 계약서 양식 477종 (formsLib.js) — 분류별로 접어 두고, 이름으로 찾는다. 고르면 바로 작성 화면.
+// 스타일은 이 칸에만 쓰므로 app.css(6천 줄, 합칠 때 사고가 잦은 파일)를 건드리지 않고 여기 둔다.
+async function libSection(env, origin, base, leadQ) {
+  const items = await libIndex(env, origin);
+  if (!items.length) return "";
+  const groups = new Map();
+  for (const it of items) { const c = it.category || "그 밖의 계약서 · 서식"; if (!groups.has(c)) groups.set(c, []); groups.get(c).push(it); }
+  const nice = (t) => String(t).replace(/([가-힣A-Za-z)])(\d{1,2})$/, "$1 ($2)");
+  const li = (it) => `<li data-search="${esc((it.title + " " + (it.summary || "")).replace(/\s+/g, "").toLowerCase())}"><a href="${base}/admin/documents/new?tpl=${esc(it.id)}${leadQ}"><b>${esc(nice(it.title))}</b><small>${esc((it.parties || []).join(" · "))}</small></a></li>`;
+  return `<style>.lib-find{display:flex;gap:8px;align-items:center;margin:4px 0 12px}.lib-find input{flex:1;max-width:420px}
+.lib-cat{border-top:1px solid var(--line,#e3e6ea);padding:8px 0}.lib-cat>summary{cursor:pointer;font-weight:700;padding:6px 0}
+.lib-list{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px 16px}
+.lib-list a{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line,#e3e6ea);border-radius:6px;text-decoration:none;color:inherit}
+.lib-list a:hover{border-color:var(--accent,#1747e6)}.lib-list small{color:var(--muted,#6b7280);white-space:nowrap}</style>
+    <section class="panel" id="lib"><h2 class="panel-title">계약서 양식 <span class="badge badge-muted">${items.length}종</span></h2>
+      <p class="panel-hint">근로 · 임대차 · 용역 · 동업 · 가맹 등 사업에 쓰는 계약서 양식입니다. 고르면 빈칸만 채워 바로 서명 요청을 보낼 수 있습니다.
+        자동으로 옮긴 양식이라 빈칸 이름이 어색하거나 문장이 어긋난 곳이 있을 수 있어요 — 작성 화면에서 본문을 고칠 수 있습니다.</p>
+      <div class="lib-find"><input type="search" placeholder="양식 이름으로 찾기 (예: 근로, 임대차, 비밀)" data-lib-q aria-label="양식 이름으로 찾기" /><small data-lib-n></small></div>
+      ${[...groups].map(([c, rows]) => `<details class="lib-cat" data-lib-cat><summary>${esc(c)} <small>${rows.length}종</small></summary><ul class="lib-list">${rows.map(li).join("")}</ul></details>`).join("")}
+    </section>`;
 }
 
 // API 연동 콘솔 — 키 발급·웹훅 설정·최근 전송 결과

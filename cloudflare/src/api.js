@@ -11,7 +11,8 @@ import { cap, sniffImage, EMAIL_RE, MAX_IMAGE_BYTES, slugify, esc, safeNext, com
 import { contentHash, sealRecord, newVerifyCode, SEAL_VER, fieldsHashOf, keyStorage, verifyChain } from "./esign.js";
 import { isFieldKind, round4, FIELD_KINDS, pageCount, remapFields } from "./paper.js";
 import { parseTable, toCsv, decodeUtf8, headerRole } from "./csv.js";
-import { builtinById, isBuiltinId, normalizeTemplate, extractVars, applyVars, fillVars, resolveFieldPages } from "./templates.js";
+import { builtinById, isBuiltinId, isLibId, normalizeTemplate, extractVars, applyVars, fillVars, resolveFieldPages } from "./templates.js";
+import { libById } from "./formsLib.js";
 import { resolveExtToken, makeExtToken, extSignUrl, sendSignLink, remindExternals, originFor, rememberOrigin } from "./extsign.js";
 import { kakaoReady, kakaoRedirectUri, kakaoAuthUrl, kakaoExchange, kakaoMe, makeState, readState, resolveKakaoUser } from "./kakao.js";
 import { enqueueDocEvent, newApiKey, hashApiKey, KEY_PREFIX, checkWebhookUrl } from "./apiv1.js";
@@ -3024,9 +3025,10 @@ export async function adminCreateDocument(ctx) {
   let tpl = null, tplBody = "", tplBase = "", saveTplBody = "", partyMap = [];
   const externalParties = []; // 가입하지 않은 상대방 — 문서를 만든 뒤에 서명자로 등록한다
   if (tplId) {
-    const src = isBuiltinId(tplId) ? builtinById(tplId) : await D.getTemplate(db, Number(tplId) || 0);
+    const src = isLibId(tplId) ? await libById(ctx.env, ctx.url && ctx.url.origin, tplId)
+      : isBuiltinId(tplId) ? builtinById(tplId) : await D.getTemplate(db, Number(tplId) || 0);
     if (!src) return back(base + "/admin/documents", "서식을 찾을 수 없습니다.", true);
-    if (!isBuiltinId(tplId) && src.association_id !== 0 && src.association_id !== assoc.id)
+    if (!isBuiltinId(tplId) && !isLibId(tplId) && src.association_id !== 0 && src.association_id !== assoc.id)
       return back(base + "/admin/documents", "다른 상인회의 서식은 쓸 수 없습니다.", true);
     tpl = normalizeTemplate(src);
     // 서식 화면에서 본문을 고쳤을 수 있다. 고친 본문이 이 계약의 원문이 된다 —

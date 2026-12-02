@@ -9,7 +9,8 @@ import { sha256Hex, hmacSign, randomHex } from "./crypto.js";
 import { contentHash } from "./esign.js";
 import { cap, EMAIL_RE } from "./util.js";
 import { makeExtToken, extSignUrl } from "./extsign.js";
-import { builtinById, isBuiltinId, normalizeTemplate, applyVars, resolveFieldPages } from "./templates.js";
+import { builtinById, isBuiltinId, isLibId, normalizeTemplate, applyVars, resolveFieldPages } from "./templates.js";
+import { libById } from "./formsLib.js";
 import { pageCount, isFieldKind, round4 } from "./paper.js";
 import { buildEvidence } from "./evidence.js";
 
@@ -175,9 +176,10 @@ async function createDocument(ctx, key, assoc) {
   // 본문: 직접 넣거나(body) 서식에서 만든다(template + variables)
   let body = "", tpl = null;
   if (b.template) {
-    const src = isBuiltinId(String(b.template)) ? builtinById(String(b.template)) : await D.getTemplate(db, Number(b.template) || 0);
+    const tid = String(b.template);
+    const src = isLibId(tid) ? await libById(ctx.env, ctx.url.origin, tid) : isBuiltinId(tid) ? builtinById(tid) : await D.getTemplate(db, Number(b.template) || 0);
     if (!src) return fail(404, "template_not_found", "서식을 찾을 수 없습니다.");
-    if (!isBuiltinId(String(b.template)) && src.association_id !== 0 && src.association_id !== assoc.id)
+    if (!isBuiltinId(tid) && !isLibId(tid) && src.association_id !== 0 && src.association_id !== assoc.id)
       return fail(403, "forbidden_template", "다른 조직의 서식은 쓸 수 없습니다.");
     tpl = normalizeTemplate(src);
     body = applyVars(tpl.body, b.variables || {});
