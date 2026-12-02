@@ -476,3 +476,41 @@
 .ads-note-info{margin:6px 0 10px;padding:12px 14px;border-left:2px solid var(--ads-ink,#0f1216);background:var(--ads-bg2,#f4f5f7);color:var(--ads-ink2,#353b44);font-size:13.5px;line-height:1.65}
 .ads-cm-st{font-size:12.5px;font-weight:600;margin-right:8px;padding-right:8px;border-right:1px solid var(--ads-line2,#c9ced6)}.ads-cm-st.is-ok{color:#0b7a3b}.ads-cm-st.is-warn{color:#9a5b00}.ads-cm-st.is-bad{color:#b42318}
 .ads-steps-sm{margin:4px 0 6px;padding-left:1.3em;line-height:1.7}
+
+/* =====================================================================
+   리포트 다듬기 — 머리(짙은 띠) · 숫자 카드 · 칸 간격 · 그래프 범례
+   맨 끝에서 덮는다. 되돌릴 때는 이 덩어리만 지우면 된다.
+   ===================================================================== */
+.ads-app{background:#f3f4f6}
+.ads-app .container{max-width:1120px;gap:20px}
+.ads-app .ads-panel,.ads-app .ads-fold,.ads-app .ads-kpis{border-color:#e4e7ec;border-radius:8px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+/* 예시 안내 — 얇은 띠로 */
+.ads-demobar{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 24px;padding:16px 22px;background:#fff;border-style:dashed}
+.ads-demobar .ads-eyebrow{grid-column:1;margin:0;font-size:12.5px}
+.ads-demobar .ads-h2{grid-column:1;margin:0;font-size:17px}
+.ads-demobar .ads-sub{grid-column:1;margin:0;font-size:13px}
+.ads-demobar .ads-actions{grid-column:2;grid-row:1/4;margin:0}
+@media (max-width:760px){.ads-demobar{grid-template-columns:1fr}.ads-demobar .ads-actions{grid-column:1;grid-row:auto;margin-top:8px}}
+/* 리포트 머리 — 짙은 띠 + 흰 글씨 */
+.ads-headpanel{background:#0f1216;border-color:#0f1216;color:#fff;padding:clamp(22px,3.2vw,34px) clamp(20px,3.2vw,36px)}
+.ads-headpanel .ads-eyebrow{color:#8fb0ff;font-size:13px;margin-bottom:10px}
+.ads-headpanel .ads-h2{color:#fff;font-size:clamp(1.45rem,3vw,2rem);letter-spacing:-.035em;margin:0 0 10px}
+.ads-headpanel .ads-muted{color:#a4abb6}
+.ads-headpanel .ads-tag{background:rgba(255,255,255,.1);color:#dfe5ee}
+.ads-headpanel .ads-reporthead{align-items:flex-end}
+/* 숫자 카드 — 머리 바로 아래 한 줄 */
+.ads-app .ads-kpis{background:#fff;overflow:hidden}
+.ads-app .ads-kpi{padding:20px 22px 18px}
+.ads-app .ads-kpi-k{font-size:12.5px;color:#6b7280}
+.ads-app .ads-kpi-v{font-size:clamp(1.35rem,2.6vw,1.85rem);margin-top:8px;letter-spacing:-.03em;line-height:1.15}
+.ads-app .ads-kpi-s{font-size:12.5px;margin-top:8px;color:#6b7280}
+/* 칸 제목 */
+.ads-app .ads-panel>.ads-h3,.ads-app .ads-panel .ads-plan-top .ads-h3{font-size:1.12rem;letter-spacing:-.025em}
+.ads-app .ads-fold>summary{padding:20px 24px}
+.ads-app .ads-fold>summary b{font-size:1.06rem;letter-spacing:-.02em}
+/* 그래프 범례 · 도넛 — 이름은 왼쪽, 숫자는 오른쪽 한 줄 */
+.ads-donut .ads-legend li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0 6px;white-space:nowrap}
+.ads-donut .ads-legend li i{margin:0}
+.ads-donut .ads-legend b{float:none;margin:0;text-align:right}
+.ads-app .ads-legend{font-size:12.5px;color:#4b5563}
+@media (max-width:860px){.ads-donut{grid-template-columns:130px 1fr}}

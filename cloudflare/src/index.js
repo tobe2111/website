@@ -170,6 +170,7 @@ export const GLOBAL = [
   ["POST", "/super/chat/:id/reply", chatPages.superChatReply, "SUPERADMIN"],
   ["POST", "/super/chat/:id/note", chatPages.superChatNote, "SUPERADMIN"],
   ["POST", "/super/chat/:id/status", chatPages.superChatStatus, "SUPERADMIN"],
+  ["GET", "/super/sso", adsPages.adsSso],
   ["GET", "/super/ads", adsPages.superAds, "SUPERADMIN"],
   ["GET", "/super/ads/export", ads.superAdsExport, "SUPERADMIN"],
   ["POST", "/super/ads/sync-token", adsPages.superAdsIssueToken, "SUPERADMIN"],
@@ -662,7 +663,9 @@ async function handle(request, env) {
   const addCookie = (c) => setCookies.push(c);
   const seed = ensureCsrfSeed(cookies, isProd, addCookie);
   const csrf = await csrfToken(seed, env.SESSION_SECRET);
-  const user = await userFromToken(db, cookies[SESSION_COOKIE], env.SESSION_SECRET);
+  let user = await userFromToken(db, cookies[SESSION_COOKIE], env.SESSION_SECRET);
+  // ur-team.com 관리자에서 넘어온 세션(scope=ads)은 광고 콘솔 안에서만 로그인으로 친다. 다른 화면에서는 로그인 안 한 사람과 같다.
+  if (user && user.scope === "ads" && !/^\/super\/ads(\/|$)/.test(pathname)) user = null;
   const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "?";
 
   // 공개 API — 폼·CSRF·세션 체계 밖이다. 인증은 Bearer 키로만 하고 본문은 JSON 이므로

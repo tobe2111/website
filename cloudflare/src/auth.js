@@ -17,8 +17,9 @@ const enc = (o) => b64uFromBytes(new TextEncoder().encode(JSON.stringify(o)));
 const dec = (s) => JSON.parse(new TextDecoder().decode(bytesFromB64u(s)));
 
 // user → 서명 토큰
-export async function sessionTokenForUser(user, secret) {
-  const payload = enc({ uid: user.id, sv: user.session_version, exp: Math.floor(Date.now() / 1000) + MAX_AGE });
+// scope: 'ads' 이면 광고 콘솔(/super/ads…)에서만 로그인한 것으로 본다 — ur-team.com 관리자에서 넘어온 세션 (adsSso)
+export async function sessionTokenForUser(user, secret, { scope = "", maxAge = MAX_AGE } = {}) {
+  const payload = enc({ uid: user.id, sv: user.session_version, exp: Math.floor(Date.now() / 1000) + maxAge, ...(scope ? { scope } : {}) });
   const sig = await hmacSign(secret, payload);
   return payload + "." + sig;
 }
@@ -33,7 +34,7 @@ export async function userFromToken(db, token, secret) {
   if (!data.exp || data.exp < Math.floor(Date.now() / 1000)) return null;
   const user = await getUserById(db, data.uid);
   if (!user || user.session_version !== data.sv) return null;
-  return user;
+  return data.scope ? { ...user, scope: String(data.scope) } : user;
 }
 
 export function sessionCookie(token, isProd) {

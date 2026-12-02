@@ -11,7 +11,8 @@
 import { esc, kstStamp } from "./util.js";
 import { LEAD_TYPES, trackStatus, cleanDone, leadList, markLead, weeklyScore, leadSummary, trackOrigin } from "./adsTrack.js";
 import { layout, assetUrl, flash, ORIGIN } from "./render.js";
-import { html, json, notFoundResponse } from "./http.js";
+import { html, json, notFoundResponse, redirect } from "./http.js";
+import { sessionTokenForUser, sessionCookie } from "./auth.js";
 import * as D from "./db.js";
 import * as A from "./ads.js";
 import { BIZ, serviceHostPath, CHAT_TAG } from "./homepageSite.js";
@@ -295,6 +296,42 @@ export async function adsDashboard(ctx) {
 }
 
 // 예시 리포트 — 영업 · 소개 페이지에서 "이런 리포트를 받습니다"를 바로 보여 준다. 저장 · 표시 · 질문 단추는 모두 숨김(BASE 없음)
+// ── ur-team.com 관리자 → 광고 콘솔 한 번에 로그인 (사장님 계정 tobe2111 만)
+// ur-team.com 이 1분짜리 일회용 입장권을 만들어 여기로 보내면, 이 엔진이 ur-team.com 에 직접 '진짜 입장권인가'를 묻는다.
+// 두 서버가 비밀값을 나눠 갖지 않아도 된다. 만든 세션은 광고 콘솔(/super/ads…) 안에서만 통하고 12시간이면 끝난다.
+export const SSO_CHECK_URL = "https://ur-team.com/api/sso-check";
+export const SSO_OWNER = "tobe2111";
+const SSO_TOKEN = /^\d{13}\.[0-9a-f]{32}\.[A-Za-z0-9_-]{40,50}$/;
+const SSO_USED = "ads_sso_used";
+export async function adsSso(ctx) {
+  const { env, db, query, addCookie, isProd } = ctx;
+  const t = String(query.get("t") || "");
+  const fail = (why) => html(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>광고 콘솔</title><div style="font:15px/1.7 system-ui,sans-serif;max-width:460px;margin:80px auto;padding:0 20px"><h1 style="font-size:20px">바로 들어가지 못했습니다</h1><p>${esc(why)}</p><p><a href="https://ur-team.com/admin/#adsai">유어팀 관리자에서 다시 누르기</a> · <a href="/login?next=%2Fsuper%2Fads">콘솔 로그인으로 들어가기</a></p></div>`, 403);
+  if (!SSO_TOKEN.test(t)) return fail("입장권 모양이 맞지 않습니다.");
+  const [expS, nonce] = t.split(".");
+  if (!(Number(expS) > Date.now()) || Number(expS) > Date.now() + 120e3) return fail("입장권이 만료되었습니다(1분).");
+  // 같은 입장권을 두 번 쓰지 못하게 — 쓴 것을 D1 에 적어 둔다(만료된 것은 지운다)
+  let used = {};
+  try { used = JSON.parse((await D.getSetting(db, SSO_USED)) || "{}") || {}; } catch { used = {}; }
+  const now = Date.now();
+  for (const k of Object.keys(used)) if (!(used[k] > now)) delete used[k];
+  if (used[nonce]) return fail("이미 쓴 입장권입니다.");
+  let ok = false;
+  try {
+    const r = await fetch(SSO_CHECK_URL + "?t=" + encodeURIComponent(t), { headers: { accept: "application/json" }, signal: AbortSignal.timeout(6000) });
+    const j = r.ok ? await r.json().catch(() => null) : null;
+    ok = !!(j && j.ok === true && j.id === SSO_OWNER);
+  } catch { ok = false; }
+  if (!ok) return fail("유어팀 관리자에서 확인되지 않았습니다.");
+  used[nonce] = Number(expS);
+  await D.setSetting(db, SSO_USED, JSON.stringify(used));
+  const boss = (await D.listSuperAdmins(db).catch(() => []))[0];
+  const user = boss && (await D.getUserById(db, boss.id));
+  if (!user) return fail("콘솔 운영자 계정이 없습니다.");
+  addCookie(sessionCookie(await sessionTokenForUser(user, env.SESSION_SECRET, { scope: "ads", maxAge: 12 * 3600 }), isProd));
+  return redirect("/super/ads", 303, { "cache-control": "no-store" });
+}
+
 export async function adsDemo(ctx) {
   if (offSite(ctx)) return notFoundResponse(ctx);
   const { DEMO_REPORT } = await import("./adsDemo.js");
