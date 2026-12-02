@@ -210,7 +210,26 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
 
 <section data-panel="inbox" hidden>
   <div class="card">
-    <div class="row" style="justify-content:space-between"><h2 style="margin:0">문의함</h2><div class="row"><label>상태<select id="ifl"><option value="">전체</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 견적 (3일+)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><button class="btn" type="button" id="iload">새로 고침</button></div></div>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">문의함</h2><div class="row"><label>상태<select id="ifl"><option value="">전체</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 견적 (3일+)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><button class="btn pri" type="button" id="inew">+ 결제 링크 만들기</button><button class="btn" type="button" id="iload">새로 고침</button></div></div>
+    <form id="inewf" class="card" hidden style="margin-top:12px;background:#f7f8fa">
+      <h3 style="margin-top:0">손님 결제 링크 만들기</h3>
+      <p class="muted">손님 이름과 금액만 넣으면 카드로 결제할 수 있는 링크가 만들어집니다. 카톡 · 문자로 보내면 손님이 링크에서 바로 결제하고, 결제되면 문의함 상태와 장부가 자동으로 바뀝니다.</p>
+      <div class="grid">
+        <label>손님 (업체명 · 담당자)<input name="name" maxlength="120" required placeholder="예: 유어팀 / 홍길동"></label>
+        <label>연락처 (선택)<input name="phone" maxlength="40" inputmode="tel" placeholder="010-0000-0000"></label>
+        <label>항목 이름<input name="item" maxlength="120" required placeholder="예: 3D프린팅 제작, 마케팅 대행 1개월"></label>
+        <label>결제 금액 (원)<input name="amount" type="number" min="100" step="1" required inputmode="numeric" placeholder="950000"></label>
+        <label id="inewKind">분야<select name="kind"><option value="3d">3D프린팅</option><option value="mkt">마케팅</option><option value="dist">국내 유통 · 해외 수출</option><option value="etc">기타</option></select></label>
+        <label class="chk" style="align-self:end"><input type="checkbox" name="vat" checked> 금액에 부가세 포함 (체크하면 적은 금액 그대로 결제)</label>
+      </div>
+      <label style="margin-top:10px">손님에게 보일 안내 (선택)<textarea name="message" rows="2" placeholder="예: 시제품 3개, 12월 10일 발송"></textarea></label>
+      <div class="row" style="margin-top:10px"><button class="btn pri" type="submit">결제 링크 만들기</button><button class="btn" type="button" id="inewx">닫기</button><span class="muted" id="inewMsg" role="status"></span></div>
+      <div id="inewOut" hidden style="margin-top:12px;padding:14px;background:#fff;border:1px solid #dfe3e8;border-radius:8px">
+        <p style="margin:0 0 8px"><b>결제 링크가 만들어졌습니다.</b> <span id="inewSum" class="muted"></span></p>
+        <div class="row"><input id="inewUrl" readonly style="flex:1;min-width:220px"><button class="btn pri" type="button" id="inewCopy">링크 복사</button><a class="btn" id="inewOpen" target="_blank" rel="noopener">열어 보기</a></div>
+        <p class="muted" style="margin:8px 0 0">이 링크를 손님에게 카톡이나 문자로 보내 주세요. 유효 기간은 14일입니다.</p>
+      </div>
+    </form>
     <p class="muted">홈페이지 상담 · 견적 신청서로 들어온 문의입니다. 메일과 같은 내용이 여기에도 쌓이고, 받은 날부터 365일 뒤 자동으로 지워집니다.</p>
     <div class="sum" id="iSum" style="margin-top:12px"></div>
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th>받은 때</th><th>이름 · 연락처</th><th>내용</th><th>상태</th><th class="n">금액</th></tr></thead><tbody id="irows"></tbody></table></div>
@@ -607,6 +626,25 @@ async function xCalc() {
 ["#xUsd", "#xShip"].forEach((q) => $(q).addEventListener("input", xCalc));
 $("#xAdd").addEventListener("click", () => { if (!xKrw) return; const blank = [...$("#qItems").children].find((d) => !d.querySelector(".qp").value.trim());
   if (blank) { blank.querySelector(".qp").value = xKrw; blank.querySelector(".qn").value = blank.querySelector(".qn").value.trim() || "3D프린팅 제작 (특수 소재)"; } else qRow({ name: "3D프린팅 제작 (특수 소재)", qty: 1, price: xKrw }); $("#qVat").checked = true; $("#idAmount").value = xKrw; $("#xOut").insertAdjacentHTML("beforeend", "<br>견적서 항목에 넣었습니다(단가에 부가세 포함으로 표시)."); });
+// 손님 결제 링크 만들기: 문의함에 손님을 넣고(관리자 직접 추가) 견적서 한 장을 바로 만들어 /q/ 결제 링크를 준다
+// (3D 전용 계정은 3D프린팅으로만 만들어진다 — 서버가 정함)
+$("#inew").addEventListener("click", () => { const f = $("#inewf"); f.hidden = !f.hidden; $("#inewKind").hidden = !ME.owner && !ME.perms.includes("inbox"); if (!f.hidden) f.querySelector("[name=name]").focus(); });
+$("#inewx").addEventListener("click", () => { $("#inewf").hidden = true; });
+$("#inewCopy").addEventListener("click", async () => { const u = $("#inewUrl"); try { await navigator.clipboard.writeText(u.value); } catch (e) { u.select(); document.execCommand("copy"); } $("#inewCopy").textContent = "복사했습니다"; setTimeout(() => { $("#inewCopy").textContent = "링크 복사"; }, 1500); });
+$("#inewf").addEventListener("submit", async (e) => {
+  e.preventDefault(); const f = e.target, v = (n) => f.querySelector(`[name="${n}"]`).value.trim(), amount = Math.round(+v("amount") || 0);
+  if (amount < 100) { $("#inewMsg").textContent = "금액은 100원 이상이어야 합니다."; return; }
+  $("#inewMsg").textContent = "만드는 중…"; $("#inewOut").hidden = true;
+  const post = async (url, body) => (await fetch(url, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json().catch(() => ({}));
+  const L = await post("/api/admin/leads", { name: v("name"), phone: v("phone"), kind: f.querySelector("[name=kind]").value, message: [v("item"), won(amount) + "원", v("message")].filter(Boolean).join(" · ") });
+  if (!L.ok) { $("#inewMsg").textContent = L.error === "name" ? "손님 이름을 적어 주세요." : "만들지 못했습니다. 다시 시도해 주세요."; return; }
+  const Q = await post("/api/admin/qdocs", { lead: L.lead.id, customer: v("name"), items: [{ name: v("item") || "결제", qty: 1, price: amount }], vatIncluded: f.querySelector("[name=vat]").checked, validDays: 14, memo: v("message") });
+  if (!Q.ok) { $("#inewMsg").textContent = "손님은 문의함에 넣었지만 결제 링크를 만들지 못했습니다. 문의함에서 견적서를 만들어 주세요."; return; }
+  $("#inewMsg").textContent = ""; $("#inewOut").hidden = false; $("#inewUrl").value = Q.url; $("#inewOpen").href = Q.url;
+  $("#inewSum").textContent = `결제 금액 ${won(Q.sum.total)}원 (공급가액 ${won(Q.sum.supply)} + 부가세 ${won(Q.sum.vat)})`;
+  L.lead.qdoc = Q.id; L.lead.status = "quoted"; L.lead.amount = Q.sum.total; LEADS = [L.lead, ...LEADS]; drawInbox();
+  ["name", "phone", "item", "amount", "message"].forEach((n) => { f.querySelector(`[name="${n}"]`).value = ""; });
+});
 function openLead(id) {
   cur = LEADS.find((l) => l.id === id); if (!cur) return;
   $("#idet").hidden = false; $("#idTitle").textContent = `${cur.name || "이름 없음"} · ${tKST(cur.at)}`;

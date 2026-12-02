@@ -222,6 +222,17 @@ async function admin(req, env, url) {
     if (!kv) return J({ kv: false });
     if (req.method === "GET") { const rows = await listJson(kv, "lead:", 500); return J({ kv: true, rows: only3d ? rows.filter(is3dLead) : rows }); }
     const b = await req.json().catch(() => ({})), id = String(b.id || "");
+    if (req.method === "POST") { // 관리자가 직접 추가하는 문의 (전화 · 카톡으로 받은 손님) — 바로 계산기 · 견적서를 쓸 수 있게
+      const now = Date.now(), s = (v, n) => String(v || "").trim().slice(0, n);
+      const kind = only3d ? "3d" : ({ "3d": 1, mkt: 1, dist: 1, etc: 1 }[b.kind] ? b.kind : "etc");
+      const KIND = { "3d": ["/3d-printing/", "3D프린팅 제작"], mkt: ["/marketing/", "마케팅"], dist: ["/distribution/", "국내 유통 · 해외 수출"], etc: ["", "기타"] }[kind];
+      const L = { status: "new", at: now, notes: "", manual: true, name: s(b.name, 120), phone: s(b.phone, 40), email: s(b.email, 120),
+        page: KIND[0] ? KIND[0] + " (관리자 직접 추가)" : "관리자 직접 추가", message: `관심 분야: ${KIND[1]}` + (s(b.message, 4000) ? "\n" + s(b.message, 4000) : "") };
+      if (!L.name && !L.phone) return J({ error: "name" });
+      const nid = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
+      await kv.put("lead:" + nid, JSON.stringify(L), { expirationTtl: LEAD_TTL });
+      return J({ ok: true, lead: { id: nid, ...L } });
+    }
     if (!/^[\w-]{6,40}$/.test(id)) return J({ error: "id" });
     if (only3d && !is3dLead(await kv.get("lead:" + id, "json"))) return NOPERM();
     if (req.method === "DELETE") { await kv.delete("lead:" + id); await kv.delete("leadfile:" + id); return J({ ok: true }); }
@@ -642,8 +653,11 @@ async function qdocPublic(req, env, url) {
     await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
     // 장부에 카드 매출 기록 (관리자 장부와 같은 저장 공간)
     let ledgerId = "";
+    // 장부의 '사업' 칸: 견적에 이어진 문의가 어느 분야인지로 정한다 (3D · 마케팅 · 유통 · 수출 · 그 밖은 공통)
+    const QL = q.lead ? await kv.get("lead:" + q.lead, "json").catch(() => null) : null;
+    const biz = !QL || is3dLead(QL) ? "3D프린팅" : /\/marketing\/|마케팅/.test((QL.page || "") + (QL.message || "")) ? "마케팅" : /\/distribution\/|유통|수출/.test((QL.page || "") + (QL.message || "")) ? "유통 · 수출" : "공통";
     try { const L = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }; ledgerId = crypto.randomUUID();
-      L.rows.push({ id: ledgerId, date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz: "3D프린팅", partner: String(q.customer || ""), item: "견적 " + q.no + " 카드 결제", supply: sm.supply, vat: sm.vat, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid, at: now });
+      L.rows.push({ id: ledgerId, date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz, partner: String(q.customer || ""), item: "견적 " + q.no + " 카드 결제", supply: sm.supply, vat: sm.vat, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid, at: now });
       await kv.put("admin:ledger", JSON.stringify(L)); } catch { ledgerId = ""; }
     await ownerAlert(env, `견적 ${q.no} 카드 결제 완료 ${won0(sm.total)}원 · ${q.customer || ""}`).catch(() => {});
     if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "paid"; L.amount = sm.total; if (ledgerId) L.ledgerId = ledgerId; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
