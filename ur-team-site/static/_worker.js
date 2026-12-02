@@ -1103,6 +1103,62 @@ async function tgAdminSubs(env) {
 }
 // ── [tools-sub 끝] ═════════════════════════════════════════════════════════════
 
+// ── 계약서 양식 (/forms/) ─────────────────────────────────────────────────────
+// 구글 드라이브의 양식을 Apps Script 다리(ur-team-site/tools/forms-apps-script.gs)로 받아 와 누구나 내려받게 한다.
+// 웹 앱 주소는 아래 FORMS_DEFAULT_URL(비어 있으면 꺼짐). Pages 변수 FORMS_URL 이 있으면 그쪽이 먼저다.
+// 스크립트에 TOKEN 을 정해 두었으면 Pages 시크릿 FORMS_TOKEN 에 같은 값을 넣는다(없으면 열쇠 없이 부른다).
+//   GET /api/forms           → { ready, updated, items: [{ name, files: [{ id, ext, size }] }] }  (6시간 보관)
+//   GET /api/forms/dl?id=…   → 파일 그대로, 이름은 '양식이름.hwp' (목록에 있는 파일만, 7일 보관)
+const FORMS_EXT = { hwp: "application/x-hwp", hwpx: "application/hwp+zip", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdf: "application/pdf", xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+const FORMS_DEFAULT_URL = "";
+const formsUrl = (env) => String(env.FORMS_URL || FORMS_DEFAULT_URL || "");
+const formsReady = (env) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(formsUrl(env));
+async function formsCall(env, params) {
+  const r = await fetch(formsUrl(env) + "?" + new URLSearchParams(env.FORMS_TOKEN ? { ...params, token: env.FORMS_TOKEN } : params), { redirect: "follow" });
+  if (!r.ok) throw new Error("forms " + r.status);
+  return r.json();
+}
+async function formsIndex(env, ctx, origin) {
+  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(origin + "/__forms/index"), kv = store(env);
+  if (cache) { const hit = await cache.match(key); if (hit) return hit.json(); }
+  try {
+    const j = await formsCall(env, { action: "index" });
+    if (!j || !Array.isArray(j.items)) throw new Error("index");
+    const items = j.items.slice(0, 5000).map((it) => ({ name: String(it.name || "").slice(0, 120),
+      files: (Array.isArray(it.files) ? it.files : []).filter((f) => f && /^[\w-]{10,80}$/.test(f.id) && FORMS_EXT[f.ext]).slice(0, 6).map((f) => ({ id: f.id, ext: f.ext, size: Math.max(0, +f.size || 0) })) }))
+      .filter((it) => it.name && it.files.length);
+    const data = { updated: String(j.updated || "").slice(0, 40), items };
+    if (cache) ctx.waitUntil(cache.put(key, new Response(JSON.stringify(data), { headers: { "content-type": "application/json", "cache-control": "public, max-age=21600" } })));
+    if (kv) ctx.waitUntil(kv.put("forms:index", JSON.stringify(data)).catch(() => {}));
+    return data;
+  } catch {
+    if (kv) { try { const v = await kv.get("forms:index", "json"); if (v) return v; } catch {} } // 다리가 잠시 안 되면 마지막으로 받은 목록
+    return null;
+  }
+}
+async function forms(req, env, ctx, url) {
+  if (req.method !== "GET") return new Response("", { status: 405 });
+  if (!formsReady(env)) return url.pathname === "/api/forms" ? J({ ready: false, items: [] }, "public, max-age=60") : new Response("양식 내려받기를 준비하고 있습니다. 잠시 뒤 다시 시도해 주세요.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex" } });
+  const idx = await formsIndex(env, ctx, url.origin);
+  if (url.pathname === "/api/forms") return idx ? J({ ready: true, ...idx }, "public, max-age=600") : J({ ready: true, error: "upstream", items: [] });
+  if (url.pathname !== "/api/forms/dl") return new Response("", { status: 404 });
+  const id = url.searchParams.get("id") || "";
+  let hitItem = null, hitFile = null;
+  if (idx && /^[\w-]{10,80}$/.test(id)) for (const it of idx.items) { const f = it.files.find((x) => x.id === id); if (f) { hitItem = it; hitFile = f; break; } }
+  if (!hitFile) return new Response("양식을 찾지 못했습니다. 목록을 새로 고친 뒤 다시 눌러 주세요.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+  const name = hitItem.name.replace(/[\\/:*?"<>|]+/g, " ").trim() + "." + hitFile.ext;
+  const head = { "content-type": FORMS_EXT[hitFile.ext], "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, "cache-control": "public, max-age=604800", "x-robots-tag": "noindex" };
+  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + "/__forms/file/" + id);
+  if (cache) { const hit = await cache.match(key); if (hit) return new Response(hit.body, { headers: head }); }
+  let j;
+  try { j = await formsCall(env, { action: "file", id }); } catch { j = null; }
+  if (!j || typeof j.data !== "string") return new Response("잠시 후 다시 시도해 주세요.", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } });
+  const bin = atob(j.data), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  if (cache) ctx.waitUntil(cache.put(key, new Response(bytes, { headers: head })));
+  return new Response(bytes, { headers: head });
+}
+
 
 export default {
   async fetch(req, env, ctx) {
@@ -1132,6 +1188,7 @@ export default {
     if (url.pathname === "/api/order-status" && req.method === "POST") { try { return await orderStatus(req, env); } catch { return QJ({ error: "server" }, 500); } }
     if (url.pathname.startsWith("/api/quote/")) { try { return await quote(req, env, url); } catch (e) { return QJ({ error: "server" }, 500); } }
     if (/^\/api\/(me|tools\/use|auth\/|sub\/)/.test(url.pathname)) return toolGate(req, env, url); // 무료 3D 도구 이용 횟수 · 구독 [tools-sub]
+    if (url.pathname === "/api/forms" || url.pathname.startsWith("/api/forms/")) { try { return await forms(req, env, ctx, url); } catch { return J({ ready: true, error: "server", items: [] }); } } // 계약서 양식
     if (url.pathname === "/api/price") { // 무게 계산기가 읽는 그램당 단가 (관리자가 정한 값)
       const kv = store(env); let pr = {};
       if (kv) { try { pr = (await kv.get("admin:price", "json")) || {}; } catch {} }

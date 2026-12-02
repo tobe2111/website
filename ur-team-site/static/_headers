@@ -34,3 +34,6 @@
 /assets/fonts/*
   Cache-Control: public, max-age=31536000, immutable
   Access-Control-Allow-Origin: *
+# 계약서 양식 파일 — 검색 결과에는 파일이 아니라 /forms/ 페이지가 나오게
+/assets/files/forms/*
+  X-Robots-Tag: noindex

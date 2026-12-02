@@ -102,6 +102,27 @@ node ur-team-site/build.mjs && node ur-team-site/tools/og.mjs && node ur-team-si
 - 그림이 없는 페이지는 `site.json` 의 기본 그림(`ogImage`)을 씁니다.
 - 카카오톡은 한 번 본 주소의 그림을 오래 기억합니다. 바뀐 그림이 안 뜨면 카카오 개발자 사이트의 "공유 디버거 → 캐시 초기화"에 주소를 넣습니다.
 
+## 계약서 양식 (/forms/)
+
+`ur-team.com/forms/` 는 구글 드라이브 `01_계약서 양식` 폴더의 계약서 양식(470여 종)을 누구나 내려받게 하는 페이지입니다.
+
+- **파일은 사이트에 함께 올라갑니다:** `assets/files/forms/<드라이브 파일 ID>.<확장자>`. 받는 사람 컴퓨터에는 `건물임대차계약서.hwp` 처럼 양식 이름으로 저장됩니다(링크의 `download` 이름).
+- **목록:** `data/forms.json` → `node ur-team-site/tools/forms-snapshot.mjs` → `src/partials/forms-list.html`(페이지에 박히는 목록). 검색엔진 · AI 가 양식 이름을 읽을 수 있게 미리 박아 둡니다.
+- 페이지의 자주 묻는 질문(`<section id="faq">`)은 빌드가 구조화 데이터(FAQ)로 바꾸고, 페이지 글은 `llms.txt` · `llms-full.txt` 에도 들어갑니다.
+- 분류 표는 `tools/forms-snapshot.mjs` 와 `assets/js/forms.js` 두 곳에 있어 같이 고칩니다.
+
+### 양식을 더하거나 바꿀 때
+
+드라이브 `01_계약서 양식` 안에 폴더 하나 = 양식 하나(폴더 이름 = 양식 이름), 안에 `1.hwp` · `2.doc` 처럼 숫자 이름 파일을 둡니다.
+그다음 Claude 에게 "드라이브 계약서 양식 새로 반영해 줘" 라고 하면 됩니다(새 파일을 받아 `assets/files/forms/` 에 넣고, `data/forms.json` 을 고치고, 목록을 다시 만듭니다).
+
+### (선택) 드라이브와 실시간으로 잇기
+
+손대지 않아도 드라이브의 새 양식이 바로 뜨게 하려면 Apps Script 다리를 켭니다 — 이때 사이트에 없는 양식은 다리를 거쳐 내려줍니다.
+`tools/forms-apps-script.gs` 를 script.google.com 새 프로젝트에 붙여 넣고 `setup` 실행 → 배포 → 웹 앱(나 · 모든 사용자) →
+나온 주소를 `static/_worker.js` 의 `FORMS_DEFAULT_URL` 이나 Pages 변수 `FORMS_URL` 에 넣습니다. 다리가 만든 `urteam-forms-index.json` 은
+`node ur-team-site/tools/forms-snapshot.mjs 받은파일.json` 으로 `data/forms.json` 을 바꾸는 데에도 씁니다.
+
 ## ur-team.com 에 올리기
 
 `dist/` 폴더가 완성본입니다. 정적 파일을 올릴 수 있는 곳이면 어디든 됩니다.

@@ -2541,3 +2541,39 @@ a.prod:hover b { color: var(--accent); }
 .p3-sp b { font-size: 17px; }
 .p3-sp span { color: var(--muted); font-size: 14.5px; }
 .p3-sp small { color: var(--accent); font-weight: 600; }
+
+/* 계약서 양식 (/forms/) — 이름 한 줄에 받기 단추. 칸 나눔은 가는 선 */
+.fm__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
+.fm__search { flex: 1 1 320px; max-width: 520px; }
+.fm__search input { width: 100%; min-height: 48px; padding: 0 16px; font: inherit; font-size: 16px; border: 1px solid var(--ink); border-radius: var(--r); background: #fff; color: var(--ink); }
+.fm__search input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fm__count { margin: 0; font-size: 14px; color: var(--muted); }
+.fm__cats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
+.fm__cats button { font: inherit; font-size: 14px; font-weight: 600; min-height: 40px; padding: 8px 15px; border-radius: 999px; border: 1px solid var(--line-2); background: #fff; color: var(--ink-2); cursor: pointer; }
+.fm__cats button small { margin-left: 4px; color: var(--muted); font-weight: 500; font-size: 13px; }
+.fm__cats button:hover { border-color: var(--ink); }
+.fm__cats button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.fm__cats button[aria-pressed="true"] small { color: rgba(255, 255, 255, .7); }
+.fm__total { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+.fm__total b { color: var(--ink); }
+.fm__grp { margin-top: 28px; }
+.fm__grp:first-child { margin-top: 8px; }
+.fm__h { font-size: 18px; font-weight: 700; margin: 0 0 10px; color: var(--ink); }
+.fm__h small { font-size: 14px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.fm__list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
+.fm__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.fm__name { font-size: 15px; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.fm__dl { display: flex; gap: 6px; flex: none; }
+.fm__dl a { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r); font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.fm__dl a small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.fm__dl a:hover { border-color: var(--accent); color: var(--accent); }
+.fm__note { margin: 18px 0 0; color: var(--muted); }
+.fm__law { margin: 32px 0 0; font-size: 14px; color: var(--muted); max-width: 72ch; }
+.fm__guide { list-style: none; counter-reset: g; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 40px; }
+.fm__guide li { counter-increment: g; border-top: 1px solid var(--ink); padding-top: 14px; display: grid; gap: 6px; }
+.fm__guide li::before { content: counter(g, decimal-leading-zero); font-size: 14px; font-weight: 700; color: var(--accent); }
+.fm__guide b { font-size: 17px; }
+.fm__guide span { color: var(--ink-2); font-size: 15px; line-height: 1.7; }
+.fm__more { margin: 32px 0 0; font-size: 15px; color: var(--ink-2); line-height: 1.8; }
+.fm__more a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 860px) { .fm__list { grid-template-columns: minmax(0, 1fr); } .fm__guide { grid-template-columns: minmax(0, 1fr); gap: 20px; } }

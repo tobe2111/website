@@ -26,6 +26,7 @@ for (const f of walk(DIST).filter((x) => x.endsWith(".html"))) {
   const where = f.slice(DIST.length);
   for (const m of html.matchAll(/\b(?:href|src|poster)="(\/[^"]*)"/g)) {
     if (m[1].startsWith("//")) continue;
+    if (m[1].startsWith("/api/")) continue; // 파일이 아니라 서버(static/_worker.js)가 답하는 주소 — 예: 계약서 양식 내려받기
     refs++;
     if (!existsSync(resolve(m[1]))) bad.push(`${where}: 없는 경로 ${m[1]}`);
   }
