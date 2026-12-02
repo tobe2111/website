@@ -124,6 +124,8 @@
   // 광고를 못하는 것처럼 보이고 사실과도 다를 수 있음. 매출 · 배수만 보여 주고 이익은 마진을 넣은 뒤에.
   var MARGIN_OK = !!((data.settings || {}).marginConfirmed);
   var NOMARGIN = !!R && !EFF && !MARGIN_OK;
+  // 임시 마진으로 낸 이익은 빨강 · 초록 대신 회색으로 (손해로 단정해 보이지 않게)
+  function ptone(v) { return NOMARGIN ? "ads-muted" : tone(v); }
   function naverPane() {
     var t = R.totals || {}, y = R.yesterday || {}, p = R.period || {}, st = R.settings || {};
     var days = n(p.days) || 14;
@@ -316,13 +318,13 @@
     var comment = panel('<h2 class="ads-h3">' + (R.aiComment ? "AI 코멘트" : "분석 요약") + '</h2><div class="ads-summary">' + esc(text) + "</div>" +
       (n(R.saving) > 0 ? '<p class="ads-saving">추천대로 조정하면 같은 기간 기준 약 ' + won(R.saving) + "의 광고비를 아낄 수 있습니다.</p>" : ""));
     var lag = arr(R.daily).filter(function (d) { return d && d.partial; }).length || n(p.lagDays);
-    var charts = '<div class="ads-two">' + chartBox(EFF ? "일별 광고비" : "일별 광고비 · 전환매출 · 실제 이익", "nv-c1") + chartBox("광고비가 어디로 가나", "nv-c2") + "</div>" +
+    var charts = '<div class="ads-two">' + chartBox(EFF ? "일별 광고비" : NOMARGIN ? "일별 광고비 · 전환매출" : "일별 광고비 · 전환매출 · 실제 이익", "nv-c1") + chartBox("광고비가 어디로 가나", "nv-c2") + "</div>" +
       (lag ? '<p class="ads-muted ads-small">전환이 며칠 늦게 잡혀 최근 ' + cnt(lag) + "일은 '집계 중' 으로 옅게 그리고 판정에서 뺐습니다.</p>" : "");
     var camps = arr(R.campaigns);
-    var campTable = camps.length ? panel('<h2 class="ads-h3">캠페인별</h2><div class="table-scroll"><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>' + (EFF ? "" : "<th>실제 ROAS</th><th>실제 이익</th>") + '<th class="ads-l">판단</th></tr></thead><tbody>' +
+    var campTable = camps.length ? panel('<h2 class="ads-h3">캠페인별</h2><div class="table-scroll"><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>클릭</th>' + (EFF ? "" : NOMARGIN ? "<th>실제 ROAS</th><th>이익(임시)</th>" : "<th>실제 ROAS</th><th>실제 이익</th>") + '<th class="ads-l">판단</th></tr></thead><tbody>' +
       camps.map(function (c) {
         return '<tr><td class="ads-name">' + esc(c.name) + "</td><td>" + won(c.cost) + "</td><td>" + cnt(c.clk) + "</td>" +
-          (EFF ? "" : "<td>" + pct(c.realRoas) + '</td><td class="' + tone(c.profit) + '"><b>' + won(c.profit) + "</b></td>") + '<td class="ads-l">' + badge(c.verdict) + "</td></tr>";
+          (EFF ? "" : "<td>" + pct(c.realRoas) + '</td><td class="' + ptone(c.profit) + '"><b>' + won(c.profit) + "</b></td>") + '<td class="ads-l">' + badge(c.verdict) + "</td></tr>";
       }).join("") + "</tbody></table></div>") : "";
     var items = arr(R.items), total = n(R.itemCount);
     var leadCols = LI ? [["문의", function (i) { return i.leads != null ? "<b>" + cnt(i.leads) + "</b>" : '<span class="ads-muted">0</span>'; }],
@@ -330,7 +332,7 @@
     var cols = [["이름", nameCell], ["광고비", function (i) { return won(i.cost); }], ["클릭", function (i) { return cnt(i.clk); }]].concat(leadCols).concat(EFF
       ? [["클릭당", function (i) { return won(n(i.clk) ? n(i.cost) / n(i.clk) : 0); }]]
       : [["전환매출", function (i) { return '<span class="ads-muted">' + won(i.sales) + "</span>"; }], ["실제 ROAS", function (i) { return i.rawRoas != null ? '<b title="실측 ' + pct(i.rawRoas) + " → 보정 " + pct(i.realRoas) + '">' + pct(i.realRoas) + '</b><span class="ads-sub2">실측 ' + pct(i.rawRoas) + " → 보정</span>" : "<b>" + pct(i.realRoas) + "</b>"; }],
-        ["실제 이익", function (i) { return '<b class="' + tone(i.profit) + '">' + won(i.profit) + "</b>"; }]]).concat([["판단 · 할 일", verdictCell]]);
+        [NOMARGIN ? "이익(임시)" : "실제 이익", function (i) { return '<b class="' + ptone(i.profit) + '">' + won(i.profit) + "</b>"; }]]).concat([["판단 · 할 일", verdictCell]]);
     var actions = filterTable("키워드 · 광고그룹별 추천 조치", [{ label: "키워드", rows: items, platform: "naver", note: total > items.length ? "(전체 " + total.toLocaleString("ko-KR") + "개 중 광고비 상위 " + items.length + "개)" : "" }], cols);
     var sp = arr(R.shoppingProducts);
     var shopping = sp.length ? filterTable("쇼핑검색 상품별 추천 조치", [{ label: "상품", rows: sp, platform: "naver" }], cols) : "";
@@ -421,7 +423,7 @@
     var spTodo = R.setupPlan ? arr(R.setupPlan.items).filter(function (i) { return i && i.status === "todo"; })[0] : null;
     if (spTodo && todo.length < 4) todo.push(["세팅", spTodo.area + " — " + spTodo.title, spTodo.action || ""]);
     // 엔진이 세운 실행 계획표가 있으면 그것을 쓴다 — 기대 효과(원) 큰 순 · 확실도 · 며칠째 대기
-    var PLAN_KIND = { stop: "끄기", down: "낮추기", up: "올리기", neg: "막기", add: "키워드", budget: "예산", segment: "시간·기기", copy: "문구", quality: "품질", ext: "확장소재", setup: "세팅" };
+    var PLAN_KIND = { money: "충전", stop: "끄기", down: "낮추기", up: "올리기", neg: "막기", add: "키워드", budget: "예산", segment: "시간·기기", copy: "문구", quality: "품질", ext: "확장소재", setup: "세팅" };
     var plan = arr(R.plan).filter(function (x) { return x && x.title; });
     // 마진율을 고객에게 확인하기 전 — 손해로 보이는 키워드가 실제로는 이익일 수 있어 '끄기' 앞에 주의를 붙임
     function line(k, v) { return v ? "<div>" + (k ? "<dt>" + esc(k) + "</dt>" : "<dt></dt>") + "<dd>" + esc(v) + "</dd></div>" : ""; }
