@@ -1173,12 +1173,49 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id);
+-- 파워링크 광고주 (powerlink.js) — 운영사 영업용. 네이버 광고 목록에 보이는 것만 담는다(연락처 없음)
+CREATE TABLE IF NOT EXISTS powerlink_keywords (
+  keyword     TEXT PRIMARY KEY,
+  created_at  TEXT NOT NULL,
+  last_run_at TEXT NOT NULL DEFAULT '',
+  last_count  INTEGER NOT NULL DEFAULT 0,
+  last_error  TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS powerlink_ads (
+  key        TEXT PRIMARY KEY,
+  name       TEXT NOT NULL DEFAULT '',
+  url        TEXT NOT NULL DEFAULT '',
+  title      TEXT NOT NULL DEFAULT '',
+  descr      TEXT NOT NULL DEFAULT '',
+  period     TEXT NOT NULL DEFAULT '',
+  first_seen TEXT NOT NULL,
+  last_seen  TEXT NOT NULL,
+  days       INTEGER NOT NULL DEFAULT 1,
+  biz_name      TEXT NOT NULL DEFAULT '',
+  ceo           TEXT NOT NULL DEFAULT '',
+  biz_no        TEXT NOT NULL DEFAULT '',
+  address       TEXT NOT NULL DEFAULT '',
+  phone         TEXT NOT NULL DEFAULT '',
+  mail_order_no TEXT NOT NULL DEFAULT '',
+  inquiry_url   TEXT NOT NULL DEFAULT '',
+  footer_at     TEXT NOT NULL DEFAULT '',
+  footer_error  TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_powerlink_ads_seen ON powerlink_ads(last_seen, first_seen);
+CREATE TABLE IF NOT EXISTS powerlink_hits (
+  day     TEXT NOT NULL,
+  keyword TEXT NOT NULL,
+  rank    INTEGER NOT NULL,
+  key     TEXT NOT NULL,
+  PRIMARY KEY (day, keyword, rank)
+);
+CREATE INDEX IF NOT EXISTS idx_powerlink_hits_key ON powerlink_hits(key, day);
 `;
 
 // 표가 없으면 DDL 을 적용 (idempotent). 이미 있으면 새 컬럼만 경량 마이그레이션.
 // 마이그레이션 세대 — migrateColumns 에 단계를 추가할 때마다 +1
 // 36 = 두 갈래(트렁크 33 · 모집형 35)를 합친 세대. 양쪽 DB 모두 다시 한 번 마이그레이션을 타게 한다.
-export const SCHEMA_VERSION = "58";
+export const SCHEMA_VERSION = "59";
 
 // ⚠️ 이 숫자를 올리는 걸 잊으면 **마이그레이션이 통째로 안 돈다.**
 //
@@ -2046,6 +2083,41 @@ async function migrateColumns(db) {
   created_at TEXT NOT NULL
 )`).run();
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id)`).run();
+
+  // 파워링크 광고주 (powerlink.js) — 표가 없던 DB 에 더한다
+  await db.prepare(`CREATE TABLE IF NOT EXISTS powerlink_keywords (
+  keyword     TEXT PRIMARY KEY,
+  created_at  TEXT NOT NULL,
+  last_run_at TEXT NOT NULL DEFAULT '',
+  last_count  INTEGER NOT NULL DEFAULT 0,
+  last_error  TEXT NOT NULL DEFAULT ''
+)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS powerlink_ads (
+  key        TEXT PRIMARY KEY,
+  name       TEXT NOT NULL DEFAULT '',
+  url        TEXT NOT NULL DEFAULT '',
+  title      TEXT NOT NULL DEFAULT '',
+  descr      TEXT NOT NULL DEFAULT '',
+  period     TEXT NOT NULL DEFAULT '',
+  first_seen TEXT NOT NULL,
+  last_seen  TEXT NOT NULL,
+  days       INTEGER NOT NULL DEFAULT 1
+)`).run();
+  {
+    // 홈페이지 하단 사업자 정보 칸 — 표가 먼저 만들어진 DB 에 나중에 더한다(이메일 칸은 일부러 없다)
+    const haveP = new Set(((await db.prepare("PRAGMA table_info(powerlink_ads)").all()).results || []).map((c) => c.name));
+    for (const col of ["biz_name", "ceo", "biz_no", "address", "phone", "mail_order_no", "inquiry_url", "footer_at", "footer_error"])
+      if (!haveP.has(col)) await db.prepare(`ALTER TABLE powerlink_ads ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`).run();
+  }
+  await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_ads_seen ON powerlink_ads(last_seen, first_seen)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS powerlink_hits (
+  day     TEXT NOT NULL,
+  keyword TEXT NOT NULL,
+  rank    INTEGER NOT NULL,
+  key     TEXT NOT NULL,
+  PRIMARY KEY (day, keyword, rank)
+)`).run();
+  await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_hits_key ON powerlink_hits(key, day)`).run();
 
   await romanizeSlugs(db);
 

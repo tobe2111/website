@@ -7116,7 +7116,7 @@ export async function superConsole(ctx) {
   const body = `<section class="dash dash-shell"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">운영사 콘솔</h1>
       <p class="dash-sub">여기서 하는 일은 모든 고객사에 적용됩니다</p></div>
-      <div class="dash-head-actions"><a href="/super/chat" class="btn btn-ghost btn-sm">챗봇 상담함</a><a href="/super/ads" class="btn btn-ghost btn-sm">광고 리포트</a><a href="#new-assoc" class="btn btn-primary btn-sm" data-goto="home">＋ 새 조직</a></div></div>
+      <div class="dash-head-actions"><a href="/super/chat" class="btn btn-ghost btn-sm">챗봇 상담함</a><a href="/super/powerlink" class="btn btn-ghost btn-sm">파워링크 광고주</a><a href="/super/ads" class="btn btn-ghost btn-sm">광고 리포트</a><a href="#new-assoc" class="btn btn-primary btn-sm" data-goto="home">＋ 새 조직</a></div></div>
     ${flashOf(query)}
     ${loadWarnings.length ? `<div class="flash flash-err"><b>일부 정보를 불러오지 못했습니다.</b> 나머지 기능은 그대로 쓰실 수 있습니다.<br />${loadWarnings.map((w) => esc(w)).join("<br />")}</div>` : ""}
     <div class="console-grid">${sideNav}<div class="console-main">

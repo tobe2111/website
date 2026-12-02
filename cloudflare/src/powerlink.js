@@ -1,0 +1,303 @@
+// 네이버 파워링크 광고주 모으기 — 운영사 영업용 (화면: powerlinkPages.js · /super/powerlink).
+//
+// 운영사가 등록한 키워드마다 네이버 파워링크 1~25위 광고를 읽어 "누가 광고비를 쓰고 있나"를 쌓는다.
+// 매일 09시(KST) 일일 작업(scheduled.js runDaily)에 얹혀 돌고, 키워드를 넣을 때 한 번 바로 돈다.
+// Claude · 외부 유료 API 를 쓰지 않는다 — 네이버 검색 결과 화면 한 장을 키워드당 한 번 읽을 뿐이다.
+//
+// 남기는 것: 업체명 · 홈페이지 · 광고 제목/문구 · 광고 집행 기간 · 키워드별 순위 · 처음/마지막으로 본 날.
+// 남기지 않는 것: 이메일 등 연락처. 홈페이지에서 이메일을 자동 수집하는 것은 정보통신망법 제50조의2
+// 위반이라, 이 모듈은 광고 목록 밖의 페이지(광고주 홈페이지)를 절대 열지 않는다.
+
+import * as D from "./db.js";
+
+export const MAX_KEYWORDS = 20;      // 일일 작업 한 번에 네이버를 부르는 횟수 상한 (워커 하위 요청 한도 · 네이버 부담)
+export const KEEP_HITS_DAYS = 180;   // 날짜별 순위 원본 보관 기간
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+
+export const kstToday = (ms = Date.now()) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
+
+// 업체를 가르는 열쇠. 보통은 도메인이지만, 네이버 지도·블로그·스마트스토어처럼
+// 여러 업체가 한 도메인을 나눠 쓰는 곳은 경로까지 봐야 서로 다른 업체가 하나로 합쳐지지 않는다.
+const SHARED_HOST = /(^|\.)(naver\.com|naver\.me|kakao\.com|instagram\.com|modoo\.at|imweb\.me|netlify\.app|pages\.dev|github\.io)$/;
+export function adKey(url) {
+  const m = String(url).match(/^(?:https?:\/\/)?(?:www\.)?([^/?#]+)([^?#]*)/i);
+  const host = (m?.[1] ?? String(url)).toLowerCase();
+  if (!SHARED_HOST.test(host)) return host;
+  return host + (m?.[2] ?? "").replace(/\/+$/, "");
+}
+
+const decode = (s) => String(s)
+  .replace(/<[^>]+>/g, "")
+  .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+  .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ")
+  .replace(/\s+/g, " ").trim();
+
+/** 네이버 광고 목록 HTML → [{rank, name, url, key, title, desc, period}] */
+export function parseAds(html) {
+  const items = String(html).split(/<li [^>]*class="lst[ "]/).slice(1);
+  const ads = [];
+  for (const it of items) {
+    const url = it.match(/"display_url":"([^"]+)"/)?.[1];
+    if (!url || !/^https?:\/\//i.test(url)) continue;
+    const title = decode(it.match(/class="lnk_tit">([\s\S]*?)<\/span>/)?.[1] ?? "").slice(0, 120);
+    ads.push({
+      rank: ads.length + 1,
+      name: (decode(it.match(/class="site"[^>]*>([^<]*)</)?.[1] ?? "") || title).slice(0, 80),
+      url: url.slice(0, 500),
+      key: adKey(url),
+      title,
+      desc: decode(it.match(/class="link_desc"[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? "").slice(0, 200),
+      period: (it.match(/광고집행기간<\/span>\s*<em class="txt">([^<]*)<\/em>/)?.[1] ?? "").slice(0, 20),
+    });
+  }
+  return ads;
+}
+
+/** 키워드 하나를 네이버에서 읽는다. 실패하면 { error } */
+export async function fetchAds(keyword) {
+  const u = new URL("https://ad.search.naver.com/search.naver");
+  u.searchParams.set("where", "ad");
+  u.searchParams.set("query", keyword);
+  try {
+    const res = await fetch(u, { headers: { "user-agent": UA, "accept-language": "ko-KR,ko;q=0.9" } });
+    if (!res.ok) return { error: `네이버 응답 ${res.status}` };
+    const ads = parseAds(await res.text());
+    // 광고가 아예 없는 키워드도 있지만, 화면 구조가 바뀌어 못 읽은 것일 수도 있다 — 둘을 구분해 알린다
+    return { ads };
+  } catch (e) {
+    return { error: `접속 실패: ${String(e && e.message || e).slice(0, 80)}` };
+  }
+}
+
+// ---- 키워드 ----
+export const cleanKeyword = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 40);
+
+export const listKeywords = (db) => D.all(db, "SELECT * FROM powerlink_keywords ORDER BY created_at, keyword");
+
+export async function addKeyword(db, raw) {
+  const kw = cleanKeyword(raw);
+  if (!kw) return { error: "키워드를 넣어 주세요." };
+  const n = (await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_keywords")).n;
+  const had = await D.first(db, "SELECT keyword FROM powerlink_keywords WHERE keyword=?", kw);
+  if (had) return { error: `"${kw}" 는 이미 등록돼 있습니다.` };
+  if (n >= MAX_KEYWORDS) return { error: `키워드는 ${MAX_KEYWORDS}개까지 등록할 수 있습니다. 안 쓰는 키워드를 먼저 빼 주세요.` };
+  await D.run(db, "INSERT INTO powerlink_keywords (keyword, created_at) VALUES (?, datetime('now'))", kw);
+  return { keyword: kw };
+}
+
+export const removeKeyword = (db, kw) => D.run(db, "DELETE FROM powerlink_keywords WHERE keyword=?", cleanKeyword(kw));
+
+// ---- 수집 ----
+/** 키워드 하나를 읽어 쌓는다. 같은 날 다시 돌리면 그날 순위를 새 결과로 바꾼다. */
+export async function collectKeyword(db, keyword, { today = kstToday(), fetcher = fetchAds } = {}) {
+  const r = await fetcher(keyword);
+  if (r.error) {
+    await D.run(db, "UPDATE powerlink_keywords SET last_run_at=datetime('now'), last_error=? WHERE keyword=?", r.error, keyword);
+    return { keyword, error: r.error };
+  }
+  const ads = r.ads;
+  // 이미 아는 업체를 한 번에 읽는다 (광고마다 묻지 않는다)
+  const keys = [...new Set(ads.map((a) => a.key))];
+  const known = new Set(keys.length
+    ? (await D.all(db, `SELECT key FROM powerlink_ads WHERE key IN (${keys.map(() => "?").join(",")})`, ...keys)).map((r) => r.key)
+    : []);
+  const fresh = keys.filter((k) => !known.has(k)).length;
+  const stmts = [db.prepare("DELETE FROM powerlink_hits WHERE day=? AND keyword=?").bind(today, keyword)];
+  for (const a of ads) {
+    stmts.push(db.prepare(`INSERT INTO powerlink_ads (key, name, url, title, descr, period, first_seen, last_seen, days)
+        VALUES (?,?,?,?,?,?,?,?,1)
+      ON CONFLICT(key) DO UPDATE SET name=excluded.name, url=excluded.url, title=excluded.title, descr=excluded.descr,
+        period=excluded.period, days = days + (CASE WHEN last_seen = excluded.last_seen THEN 0 ELSE 1 END), last_seen=excluded.last_seen`)
+      .bind(a.key, a.name, a.url, a.title, a.desc, a.period, today, today));
+    stmts.push(db.prepare("INSERT OR REPLACE INTO powerlink_hits (day, keyword, rank, key) VALUES (?,?,?,?)").bind(today, keyword, a.rank, a.key));
+  }
+  const note = ads.length ? "" : "광고가 하나도 없었습니다 — 광고 없는 키워드이거나 네이버 화면이 바뀌었을 수 있습니다.";
+  stmts.push(db.prepare("UPDATE powerlink_keywords SET last_run_at=datetime('now'), last_count=?, last_error=? WHERE keyword=?").bind(ads.length, note, keyword));
+  for (const st of stmts) await st.run(); // 코드베이스 다른 곳처럼 한 줄씩 (키워드당 최대 50여 줄)
+  return { keyword, count: ads.length, fresh };
+}
+
+/** 일일 작업 — 등록된 키워드 전부 (scheduled.js runDaily) */
+export async function runPowerlinkCollect(env, { fetcher, today = kstToday() } = {}) {
+  const db = env.DB;
+  const kws = (await listKeywords(db)).slice(0, MAX_KEYWORDS);
+  const out = [];
+  for (const k of kws) {
+    out.push(await collectKeyword(db, k.keyword, { today, fetcher }));
+    if (!fetcher) await new Promise((r) => setTimeout(r, 1500)); // 네이버에 부담 주지 않게 천천히
+  }
+  await D.run(db, "DELETE FROM powerlink_hits WHERE day < date(?, ?)", today, `-${KEEP_HITS_DAYS} days`);
+  return { keywords: kws.length, ok: out.filter((o) => !o.error).length, fresh: out.reduce((s, o) => s + (o.fresh || 0), 0) };
+}
+
+// ---- 읽기 ----
+/** 광고주 목록. keyword 를 주면 그 키워드에 걸린 적 있는 곳만, onlyNew 면 오늘 처음 본 곳만. */
+export async function listAds(db, { keyword = "", onlyNew = false, inquiry = false, q = "", today = kstToday(), limit = 1000 } = {}) {
+  const where = [], args = [];
+  if (inquiry) where.push("a.inquiry_url != ''");
+  if (keyword) { where.push("a.key IN (SELECT key FROM powerlink_hits WHERE keyword=?)"); args.push(keyword); }
+  if (onlyNew) { where.push("a.first_seen=?"); args.push(today); }
+  if (q) { where.push("(a.name LIKE ? OR a.url LIKE ? OR a.title LIKE ? OR a.biz_name LIKE ? OR a.address LIKE ?)"); const like = `%${q}%`; args.push(like, like, like, like, like); }
+  const rows = await D.all(db, `SELECT a.* FROM powerlink_ads a ${where.length ? "WHERE " + where.join(" AND ") : ""}
+    ORDER BY a.last_seen DESC, a.days DESC, a.name LIMIT ?`, ...args, limit);
+  if (!rows.length) return rows;
+  // 가장 최근에 본 날의 키워드별 순위를 붙인다
+  const hits = await D.all(db, `SELECT h.key, h.keyword, h.rank FROM powerlink_hits h
+    JOIN powerlink_ads a ON a.key = h.key AND a.last_seen = h.day ORDER BY h.keyword, h.rank`);
+  const by = new Map();
+  for (const h of hits) { if (!by.has(h.key)) by.set(h.key, []); by.get(h.key).push(`${h.keyword}(${h.rank}위)`); }
+  for (const r of rows) r.ranks = (by.get(r.key) || []).join(", ");
+  return rows;
+}
+
+export async function counts(db, today = kstToday()) {
+  const r = await D.first(db, `SELECT COUNT(*) AS total,
+      SUM(CASE WHEN last_seen=? THEN 1 ELSE 0 END) AS today,
+      SUM(CASE WHEN first_seen=? THEN 1 ELSE 0 END) AS fresh FROM powerlink_ads`, today, today);
+  return { total: r.total | 0, today: r.today | 0, fresh: r.fresh | 0 };
+}
+
+// ---- 엑셀(CSV) ----
+const cell = (v) => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+export function toCsv(rows) {
+  const head = ["업체명", "홈페이지", "광고 제목", "광고 문구", "광고 집행 기간", "최근 노출 키워드(순위)", "처음 본 날", "마지막 본 날", "본 날 수",
+    "상호", "대표자", "사업자등록번호", "주소", "대표 전화", "통신판매업 신고번호", "제휴·가맹 문의 페이지", "하단 정보 읽은 날", "하단 정보 메모"];
+  const body = rows.map((r) => [r.name, r.url, r.title, r.descr, r.period, r.ranks, r.first_seen, r.last_seen, r.days,
+    r.biz_name, r.ceo, r.biz_no, r.address, r.phone, r.mail_order_no, r.inquiry_url, String(r.footer_at || "").slice(0, 10), r.footer_error]);
+  // 엑셀에서 수식으로 읽히지 않게(= + - @ 로 시작하는 칸) 앞에 ' 를 붙인다
+  const safe = (v) => (/^[=+\-@\t]/.test(String(v ?? "")) ? "'" + v : v);
+  return "﻿" + [head, ...body].map((r) => r.map((v) => cell(safe(v))).join(",")).join("\r\n") + "\r\n";
+}
+
+// ---- 홈페이지 하단(푸터) 사업자 정보 ----
+// 광고주 홈페이지 첫 화면 하나를 열어, 법에 따라 하단에 공개하게 돼 있는 사업자 정보만 뽑는다
+// (상호 · 대표자 · 사업자등록번호 · 주소 · 대표 전화 · 통신판매업 신고번호 · 제휴/가맹 문의 페이지).
+// 이메일 주소는 뽑지도, 저장하지도 않는다 — 정보통신망법 제50조의2(이메일 자동 수집 금지).
+// 뽑은 값에 @ 가 섞여 들어와도 지운다.
+// 네이버를 부르는 일일 작업과 겹치지 않게 5분 크론에서 몇 곳씩 나눠 연다(하위 요청 한도 · 상대 서버 부담).
+export const FOOTER_PER_TICK = 4;     // 5분마다 여는 홈페이지 수 → 하루 최대 약 1,150곳
+export const FOOTER_REFRESH_DAYS = 30; // 한 번 읽은 곳은 30일 뒤에 다시 본다
+const FOOTER_MAX_BYTES = 1_500_000;
+
+const BLOCKED = /^(localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[|::1|metadata\.|.*\.local$|.*\.internal$)/i;
+/** 공개 도메인의 http(s) 기본 포트만. 내부망 · IP 주소 · 계정 정보가 붙은 주소는 연다면 남의 서버를 찌르는 창구가 된다. */
+export function publicWebUrl(raw) {
+  let u;
+  try { u = new URL(String(raw || "")); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password) return null;
+  if (u.port && !["80", "443"].includes(u.port)) return null;
+  const h = u.hostname.toLowerCase();
+  if (BLOCKED.test(h) || /^\d+\.\d+\.\d+\.\d+$/.test(h) || !h.includes(".")) return null;
+  return u;
+}
+// 네이버 지도 · 블로그처럼 업체 홈페이지가 아닌 곳은 하단 정보가 업체 것이 아니다
+const NOT_HOMEPAGE = /(^|\.)(naver\.com|naver\.me|kakao\.com|instagram\.com)$/;
+export const footerTarget = (url) => { const u = publicWebUrl(url); return u && !NOT_HOMEPAGE.test(u.hostname.toLowerCase()) ? u : null; };
+
+const EMAILISH = /[^\s|,;:<>()]*@[^\s|,;:<>()]*/g;
+const noEmail = (s) => String(s || "").replace(EMAILISH, "").replace(/\s+/g, " ").replace(/^[\s|·,:：/-]+|[\s|·,:：/-]+$/g, "").trim();
+
+/** HTML → 하단 사업자 정보. 찾지 못한 칸은 빈 문자열. */
+export function parseFooter(html, pageUrl = "") {
+  const src = String(html || "").replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ");
+  // <footer> 가 있으면 그 안만, 없으면 문서 끝 쪽(하단)만 본다 — 본문의 엉뚱한 숫자를 줍지 않게
+  const foot = [...src.matchAll(/<footer[\s\S]*?<\/footer>/gi)].map((m) => m[0]).join(" | ")
+    || src.slice(-Math.min(src.length, 20000));
+  const text = foot
+    .replace(/<br\s*\/?>|<\/(p|div|li|span|dd|dt|td|th|em|strong|b|a)>/gi, " | ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/[ \t\r\n]+/g, " ")
+    .replace(/(\s*\|\s*)+/g, " | ");
+  const STOP = "(?=\\s*\\||\\s{2}|\\s(?:대표|사업자|주소|소재지|전화|TEL|Tel|고객센터|통신판매|개인정보|팩스|FAX|Fax|E-?mail|이메일|호스팅|Copyright|COPYRIGHT|©)|$)";
+  const grab = (label, value, max = 60) => {
+    const m = text.match(new RegExp(`(?:${label})\\s*(?:명)?\\s*[:：.]?\\s*(${value})${STOP}`, "i"));
+    return m ? noEmail(m[1]).slice(0, max) : "";
+  };
+  const bizNo = (text.match(/(?:사업자\s*(?:등록)?\s*번호|사업자번호)\s*[:：.]?\s*(\d{3}\s*-\s*\d{2}\s*-\s*\d{5})/) || text.match(/\b(\d{3}-\d{2}-\d{5})\b/) || [])[1] || "";
+  const phone = (text.match(/(?:대표\s*(?:전화|번호)|고객\s*센터|전화(?:번호)?|TEL|Tel|T)\s*[:：.]?\s*((?:0\d{1,2}|1[5-9]\d{2})[-.)\s]?\d{3,4}(?:[-.\s]?\d{4})?)/) || [])[1] || "";
+  // 제휴 · 가맹 · 입점 문의 페이지 — 업체가 스스로 제안을 받겠다고 연 창구
+  let inquiry = "";
+  for (const m of src.matchAll(/<a\b[^>]*href\s*=\s*["']([^"'#][^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    const label = m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    if (!/(제휴|가맹|창업\s*문의|입점|파트너|협력|B2B|광고\s*문의)/i.test(label) || /^mailto:|^tel:|^javascript:/i.test(m[1])) continue;
+    try { const u = publicWebUrl(new URL(m[1].replace(/&amp;/g, "&"), pageUrl || undefined)); if (u) { inquiry = u.toString().slice(0, 300); break; } } catch {}
+  }
+  return {
+    biz_name: grab("상호|회사명|법인명|업체명|사업자명", "[^|]{2,40}?", 40),
+    ceo: grab("대표자|대표이사|대표", "[가-힣A-Za-z]{1,10}(?:\\s?[,·/]\\s?[가-힣A-Za-z]{1,10})?", 30),
+    biz_no: bizNo.replace(/\s/g, ""),
+    address: grab("사업장\\s*주소|본사\\s*주소|소재지|주소|ADDRESS|Address", "[^|]{6,90}?", 90),
+    phone: noEmail(phone).replace(/\s/g, "-").slice(0, 20),
+    mail_order_no: grab("통신판매업\\s*신고(?:번호)?|통신판매\\s*신고(?:번호)?", "[^|]{4,40}?", 40),
+    inquiry_url: inquiry,
+  };
+}
+
+async function readCapped(res) {
+  const reader = res.body && res.body.getReader ? res.body.getReader() : null;
+  if (!reader) return (await res.text()).slice(0, FOOTER_MAX_BYTES);
+  const chunks = []; let size = 0;
+  while (size < FOOTER_MAX_BYTES) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); size += value.byteLength;
+  }
+  try { await reader.cancel(); } catch {}
+  const buf = new Uint8Array(Math.min(size, FOOTER_MAX_BYTES)); let o = 0;
+  for (const c of chunks) { const n = Math.min(c.byteLength, buf.length - o); buf.set(c.subarray(0, n), o); o += n; if (o >= buf.length) break; }
+  const head = new TextDecoder("latin1").decode(buf.subarray(0, 4096));
+  const cs = (res.headers.get("content-type") || "").match(/charset=([\w-]+)/i)?.[1] || head.match(/charset=["']?([\w-]+)/i)?.[1] || "utf-8";
+  try { return new TextDecoder(/euc-?kr|ks_c_5601|cp949/i.test(cs) ? "euc-kr" : "utf-8").decode(buf); } catch { return new TextDecoder().decode(buf); }
+}
+
+/** 홈페이지 하나를 연다 — 다른 곳으로 넘기는 경우(리다이렉트)도 한 단계씩 같은 검사를 거친다. */
+export async function fetchFooter(url) {
+  let u = footerTarget(url);
+  if (!u) return { error: "열지 않는 주소(지도 · 블로그 · 내부망 등)" };
+  for (let hop = 0; hop < 4; hop++) {
+    let res;
+    try {
+      res = await fetch(u.toString(), { redirect: "manual", signal: AbortSignal.timeout(8000),
+        headers: { "user-agent": UA, "accept": "text/html", "accept-language": "ko-KR,ko;q=0.9" } });
+    } catch (e) { return { error: `접속 실패: ${String(e && e.message || e).slice(0, 60)}` }; }
+    if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
+      const next = publicWebUrl(new URL(res.headers.get("location"), u).toString());
+      if (!next) return { error: "넘겨 준 주소가 공개 주소가 아님" };
+      u = next; continue;
+    }
+    if (!res.ok) return { error: `응답 ${res.status}` };
+    if (!/html/i.test(res.headers.get("content-type") || "text/html")) return { error: "웹페이지가 아님" };
+    return { info: parseFooter(await readCapped(res), u.toString()) };
+  }
+  return { error: "넘겨 주기가 너무 많음" };
+}
+
+/** 5분 크론 — 하단 정보를 아직 안 읽었거나 오래된 광고주 몇 곳을 읽는다 (scheduled.js runCron) */
+export async function runFooterFill(env, { fetcher = fetchFooter, limit = FOOTER_PER_TICK } = {}) {
+  const db = env.DB;
+  const rows = await D.all(db, `SELECT key, url FROM powerlink_ads
+    WHERE footer_at = '' OR footer_at < datetime('now', ?) ORDER BY (footer_at = '') DESC, last_seen DESC LIMIT ?`,
+    `-${FOOTER_REFRESH_DAYS} days`, limit * 3);
+  let done = 0, found = 0;
+  for (const r of rows) {
+    if (done >= limit) break;
+    if (!footerTarget(r.url)) { // 지도 · 블로그 광고 — 열지 않고 표시만 해 둔다
+      await D.run(db, "UPDATE powerlink_ads SET footer_at=datetime('now'), footer_error=? WHERE key=?", "업체 홈페이지가 아님(지도 · 블로그 등)", r.key);
+      continue;
+    }
+    done++;
+    const got = await fetcher(r.url);
+    if (got.error) {
+      await D.run(db, "UPDATE powerlink_ads SET footer_at=datetime('now'), footer_error=? WHERE key=?", got.error.slice(0, 80), r.key);
+      continue;
+    }
+    const i = got.info;
+    if (i.biz_no || i.biz_name || i.phone || i.address) found++;
+    await D.run(db, `UPDATE powerlink_ads SET biz_name=?, ceo=?, biz_no=?, address=?, phone=?, mail_order_no=?, inquiry_url=?,
+      footer_at=datetime('now'), footer_error=? WHERE key=?`,
+      noEmail(i.biz_name), noEmail(i.ceo), i.biz_no, noEmail(i.address), i.phone, noEmail(i.mail_order_no), i.inquiry_url,
+      (i.biz_no || i.biz_name || i.phone || i.address) ? "" : "하단에서 사업자 정보를 찾지 못함", r.key);
+  }
+  return { opened: done, found };
+}

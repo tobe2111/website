@@ -76,6 +76,8 @@ export const TABLES = [
   "ads_track",
   // 상담 챗봇 — 방문자가 남긴 문의 · 연락처와 담당자 답. 날리면 답하지 못한 문의를 아무도 모른다
   "chat_threads", "chat_messages",
+  // 파워링크 광고주 — 운영사가 등록한 키워드와 매일 쌓은 광고주 · 처음 본 날. 지난 순위는 다시 읽을 수 없다
+  "powerlink_keywords", "powerlink_ads", "powerlink_hits",
 ];
 
 // 일부러 백업하지 않는 표 — 몇 분이면 사라지는 값이라 복원 대상이 아니다.
@@ -362,8 +364,11 @@ export async function runDaily(env) {
   const billing = await runMonthlyBilling(env).catch((e) => ({ error: String(e) }));
   // 상담 챗봇 대화 — 마지막 활동 뒤 1년 지난 것과 빈 대화방을 지운다 (chat.js)
   const chat = await (await import("./chat.js")).purge(env.DB).catch((e) => ({ error: String(e) }));
-  console.log("daily job", JSON.stringify({ expired, reminders, anchor, hooks, leads, press, billing, chat }));
-  return { expired, reminders, anchor, hooks, leads, press, billing, chat };
+  // 파워링크 광고주 — 운영사가 등록한 키워드마다 네이버 광고 목록을 읽는다 (powerlink.js).
+  // 네이버를 기다리는 시간이 길어 맨 뒤에 둔다 — 앞의 서명 · 결제 작업을 늦추지 않게.
+  const powerlink = await (await import("./powerlink.js")).runPowerlinkCollect(env).catch((e) => ({ error: String(e) }));
+  console.log("daily job", JSON.stringify({ expired, reminders, anchor, hooks, leads, press, billing, chat, powerlink }));
+  return { expired, reminders, anchor, hooks, leads, press, billing, chat, powerlink };
 }
 
 // 월 구독 결제 — 오늘이 결제일인 조직의 카드에서 이용료를 받는다(billing.js).
@@ -431,6 +436,9 @@ export async function runCron(cron, env, now = Date.now()) {
       await kickAds(env, now).catch((e) => console.log("ads kick error", String((e && e.message) || e).slice(0, 200)));
       const { watchReports } = await import("./adsKick.js");
       await watchReports(env, now).catch((e) => console.log("ads report watch error", String((e && e.message) || e).slice(0, 200)));
+      // 파워링크 광고주 홈페이지 하단 사업자 정보 — 몇 곳씩 나눠 연다 (powerlink.js · 이메일은 모으지 않음)
+      const { runFooterFill } = await import("./powerlink.js");
+      await runFooterFill(env).catch((e) => console.log("powerlink footer error", String((e && e.message) || e).slice(0, 200)));
     }
   } catch (e) {
     error = String((e && e.message) || e).slice(0, 300);
