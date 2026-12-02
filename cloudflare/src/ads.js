@@ -1292,7 +1292,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       const back = -estimateSpendDelta(chain[chain.length - 1].op, (first.effect.before || {}).cost, ap0.beforeValue, apL.afterValue);
       const g = guard.checkDelta(back);
       if (!g.ok) { skipped.push({ name: chain[0].item_name, reason: g.reason, guard: true }); continue; }
-      if (ap0.field === "bidAmt" && Number(client.max_bid) > 0 && Number(ap0.beforeValue) > Number(client.max_bid)) {
+      if ((ap0.field === "bidAmt" || ap0.field === "adAttr") && Number(client.max_bid) > 0 && Number(ap0.beforeValue) > Number(client.max_bid)) {
         skipped.push({ name: chain[0].item_name, reason: `되돌릴 값이 이 고객의 최고 입찰가(${client.max_bid}원)보다 높아 사람이 확인` });
         continue;
       }
@@ -1386,8 +1386,9 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
 // 한 번에 WEEK_BATCH 개까지(네이버 호출 수 한도) — 다시 누르면 남은 것을 이어서(이미 바꾼 것은 7일 잠금으로 건너뜀).
 export const WEEK_BATCH = 15;
 export function weeklyPlan(report) {
-  const items = Array.isArray(report && report.items) ? report.items : [];
-  return items.filter((i) => i && /^(nkw|grp)-/.test(String(i.id ?? "")) && !isControl(report, i) && (i.verdict === "증액" || i.verdict === "감액"))
+  // 키워드 · 광고그룹 + 쇼핑 상품(nad-) — 쇼핑은 광고비가 큰 상품부터 같은 규칙(주 1회 · 한 번 최대 30% · 한도)으로
+  const items = [...(Array.isArray(report && report.items) ? report.items : []), ...(Array.isArray(report && report.shoppingProducts) ? report.shoppingProducts : [])];
+  return items.filter((i) => i && /^(nkw|grp|nad)-/.test(String(i.id ?? "")) && !isControl(report, i) && (i.verdict === "증액" || i.verdict === "감액"))
     .sort((a, b) => (Number(b.cost) || 0) - (Number(a.cost) || 0))
     .map((i) => ({ itemId: String(i.id), op: i.verdict === "증액" ? "bid_up" : "bid_down", name: String(i.name || "") }));
 }
@@ -1538,7 +1539,8 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
   if (VERDICT_FOR_OP[op] && !abLoser && !VERDICT_FOR_OP[op].includes(item.verdict))
     return { error: `판단이 '${item.verdict || "없음"}' 인 항목에는 '${APPLY_OPS[op]}' 을(를) 하지 않습니다.` };
   if (!level) return { error: "이 항목은 바로 적용할 수 없습니다. 네이버 광고시스템에서 직접 바꿔 주세요." };
-  if (level === "ad" && op !== "off") return { error: "광고(문구 · 쇼핑 상품)는 끄기만 바로 적용할 수 있습니다." };
+  // 쇼핑 상품 광고(adAttr.bidAmt)는 입찰가도 — 쇼핑 광고주는 광고비 대부분이 상품이라 끄기만으론 관리가 안 됨. 문구 광고는 끄기만
+  if (level === "ad" && !["off", "bid_up", "bid_down"].includes(op)) return { error: "광고(문구 · 쇼핑 상품)는 끄기 · 입찰가만 바로 적용할 수 있습니다." };
   if (level === "campaign" && op !== "budget_up") return { error: "캠페인은 하루 예산 올리기만 바로 적용할 수 있습니다." };
   if (op === "budget_up" && level !== "campaign") return { error: "하루 예산은 캠페인에만 있습니다." };
   if (op === "budget_up" && !["증액", "유지"].includes(item.verdict)) return { error: "판단이 '증액' · '유지' 인 캠페인만 예산을 올립니다. 손해 중인 캠페인에 예산을 더 쓰지 않습니다." };
@@ -1561,8 +1563,13 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     modified = { ...obj, userLock: 1 };
     label = `'${item.name}' 광고 끄기`;
   } else {
-    let live = Number(obj.bidAmt) || 0;
-    const groupBid = level === "keyword" && (obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1);
+    // 쇼핑 상품 광고는 입찰가가 adAttr 안에 있음 (⚠️ 실제 계정으로 확인 전 — 거절되면 직접 바꾸는 길을 안내)
+    const aa = level === "ad" ? obj.adAttr : null;
+    if (level === "ad" && !(aa && typeof aa === "object" && ("bidAmt" in aa || "useGroupBidAmt" in aa)))
+      return { error: "입찰가가 따로 없는 광고(문구 광고)입니다. 끄기만 할 수 있습니다." };
+    let live = Number(level === "ad" ? aa.bidAmt : obj.bidAmt) || 0;
+    const groupBid = (level === "keyword" && (obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1))
+      || (level === "ad" && (aa.useGroupBidAmt === true || aa.useGroupBidAmt === 1));
     if (groupBid) {
       // 광고그룹 입찰가를 최근 7일 안에 바꿨으면 그 그룹 입찰가를 따르는 키워드는 쉼 — 같은 날 그룹 +30% 뒤 키워드가 다시 +30%
       // (실제 +69%)가 되거나, 되돌릴 때 이미 바뀐 그룹 값에 다시 묶이는 일을 막음
@@ -1574,18 +1581,20 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const step = clampNum((report.settings || {}).step, 0.05, MAX_CHANGE, 0.2);
     const p = proposeBid(live, { dir: op === "bid_up" ? 1 : -1, step, suggested: Number(item.suggestedBid) || 0, maxBid: Number(client.max_bid) || 0 });
     if (p.error) return { error: p.error };
-    field = "bidAmt"; beforeValue = live; afterValue = p.after; note = p.note;
-    modified = level === "keyword" ? { ...obj, bidAmt: p.after, useGroupBidAmt: 0 } : { ...obj, bidAmt: p.after };
-    label = `'${item.name}' 입찰가 ${live.toLocaleString("ko-KR")}원 → ${p.after.toLocaleString("ko-KR")}원${groupBid ? " (그룹 입찰가 대신 이 키워드만)" : ""}`;
+    field = level === "ad" ? "adAttr" : "bidAmt"; beforeValue = live; afterValue = p.after; note = p.note;
+    modified = level === "keyword" ? { ...obj, bidAmt: p.after, useGroupBidAmt: 0 }
+      : level === "ad" ? { ...obj, adAttr: { ...aa, bidAmt: p.after, useGroupBidAmt: false } } : { ...obj, bidAmt: p.after };
+    label = `'${item.name}' 입찰가 ${live.toLocaleString("ko-KR")}원 → ${p.after.toLocaleString("ko-KR")}원${groupBid ? (level === "ad" ? " (그룹 입찰가 대신 이 상품만)" : " (그룹 입찰가 대신 이 키워드만)") : ""}`;
   }
   if (preview) return { preview: true, label, before: beforeValue, after: afterValue, note };
   if (String(expected ?? "") !== String(afterValue)) return { error: "그 사이 네이버의 지금 값이 바뀌었습니다. 다시 눌러 확인해 주세요." };
   const r = await applyLogged(db, client, { by: opts && opts.by, itemId, name: item.name, level, campaign: item.campaign, op, stats: item, report,
-    apply: { level, field, objId: itemId, groupBid: level === "keyword" ? !!(obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1) : false,
+    apply: { level, field, objId: itemId, groupBid: level === "keyword" ? !!(obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1)
+      : level === "ad" && field === "adAttr" ? !!(obj.adAttr && (obj.adAttr.useGroupBidAmt === true || obj.adAttr.useGroupBidAmt === 1)) : false,
       beforeValue, afterValue } }, () => putObject(env, cid, level, modified, field, opts));
   // 광고 끄기 · 캠페인 예산은 공식 예제로 확인하지 못한 호출이라, 거절되면 직접 바꾸는 길을 함께 안내한다
   if (!r.ok) return { error: level === "campaign" ? `${r.error} 네이버 광고시스템 → 캠페인 → 하루 예산에서 직접 변경해 주세요.`
-    : level === "ad" ? `${r.error} 네이버 광고시스템에서 그 광고를 직접 꺼 주세요.` : r.error };
+    : level === "ad" ? `${r.error} 네이버 광고시스템에서 그 ${op === "off" ? "광고를 직접 꺼" : "상품 입찰가를 직접 바꿔"} 주세요.` : r.error };
   return { ok: true, label, note };
 }
 async function logApplied(db, client, { by, itemId, name, level, campaign, op, stats, report, apply }) {
@@ -1620,10 +1629,11 @@ async function undoChain(env, db, client, chain, opts = {}) {
   if (!got.ok || !got.data) return { error: got.error || "네이버에서 지금 값을 읽지 못했습니다." };
   const obj = got.data;
   const live = last.field === "budget" ? Number(obj.dailyBudget) : last.field === "userLock" ? (obj.userLock === true || obj.userLock === 1 ? 1 : 0)
-    : last.field === "networkBidWeight" ? Number(obj[last.weightKey]) : Number(obj.bidAmt);
+    : last.field === "networkBidWeight" ? Number(obj[last.weightKey]) : last.field === "adAttr" ? Number(obj.adAttr && obj.adAttr.bidAmt) : Number(obj.bidAmt);
   if (String(live) !== String(last.afterValue)) return { error: `네이버의 지금 값(${live})이 마지막으로 적용한 값(${last.afterValue})과 달라 되돌리지 않습니다.` };
   const modified = last.field === "budget" ? { ...obj, dailyBudget: first.beforeValue } : last.field === "userLock" ? { ...obj, userLock: Number(first.beforeValue) ? 1 : 0 }
     : last.field === "networkBidWeight" ? { ...obj, [last.weightKey]: first.beforeValue }
+    : last.field === "adAttr" ? { ...obj, adAttr: { ...(obj.adAttr || {}), bidAmt: first.beforeValue, useGroupBidAmt: !!first.groupBid } }
     : last.level === "keyword" ? { ...obj, bidAmt: first.beforeValue, useGroupBidAmt: first.groupBid ? 1 : 0 } : { ...obj, bidAmt: first.beforeValue };
   const at = new Date().toISOString();
   for (const a of chain) await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);   // 표시 먼저 (위와 같은 이유)
@@ -1655,12 +1665,13 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   // 지금 값이 우리가 바꾼 값 그대로일 때만 되돌림 (그 사이 사람이 광고시스템에서 바꿨으면 덮어쓰지 않음)
   if (!ap.created) {
     const live = ap.field === "budget" ? Number(obj.dailyBudget) : ap.field === "userLock" ? (obj.userLock === true || obj.userLock === 1 ? 1 : 0)
-      : ap.field === "networkBidWeight" ? Number(obj[ap.weightKey]) : Number(obj.bidAmt);
+      : ap.field === "networkBidWeight" ? Number(obj[ap.weightKey]) : ap.field === "adAttr" ? Number(obj.adAttr && obj.adAttr.bidAmt) : Number(obj.bidAmt);
     if (String(live) !== String(ap.afterValue))
       return { error: `네이버의 지금 값(${live})이 적용했던 값(${ap.afterValue})과 달라 되돌리지 않습니다. 그 사이 다른 곳에서 바꿨을 수 있습니다.` };
   }
   const modified = ap.created ? { ...obj, userLock: 1 } : ap.field === "budget" ? { ...obj, dailyBudget: ap.beforeValue } : ap.field === "userLock" ? { ...obj, userLock: 0 }
     : ap.field === "networkBidWeight" ? { ...obj, [ap.weightKey]: ap.beforeValue }
+    : ap.field === "adAttr" ? { ...obj, adAttr: { ...(obj.adAttr || {}), bidAmt: ap.beforeValue, useGroupBidAmt: !!ap.groupBid } }
     : ap.level === "keyword" ? { ...obj, bidAmt: ap.beforeValue, useGroupBidAmt: ap.groupBid ? 1 : 0 } : { ...obj, bidAmt: ap.beforeValue };
   // 되돌림 표시를 네이버를 바꾸기 '전에' — 바꾼 뒤 표시가 실패하면 '되돌린 뒤 28일 쉼'이 안 잡혀 자동 운영이 바로 다시 적용함
   const at = new Date().toISOString();
