@@ -492,6 +492,28 @@ export async function adsSetupSave(ctx) {
   return back(to, `저장했습니다.${sealed ? " 네이버 키를 확인하고 잠가 두었습니다. 첫 리포트를 지금 만들기 시작했습니다 — 5~15분 뒤 리포트 화면을 새로고침해 주세요." : " 다음 리포트부터 반영됩니다."}`);
 }
 
+// 리포트 화면에서 바로 마진율만 넣기 — 설정 화면까지 가지 않아도 되게 (설정 화면의 다른 값은 건드리지 않음)
+// 고객이 넣으면 '마진 확인'(자동 운영 · 끄기 판단의 전제). 운영사가 넣으면 확인으로 남기지 않음 — 고객 대신 동의를 만들지 않게
+export async function adsClientMargin(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return json({ error: "링크가 맞지 않습니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const op = isOperator(ctx);
+  if (!op && !(await A.takeQuota(ctx.db, `setup:${c.customer_id}`, CLIENT_SETUP_PER_DAY)))
+    return json({ error: "오늘은 설정을 너무 많이 바꿨습니다. 내일 다시 해 주세요." }, 429, NOSTORE);
+  const margin = Math.round(Number(String(ctx.form.get("margin") ?? "").replace(/[^\d.]/g, "")) * 10) / 10;
+  if (!(margin >= 1 && margin <= 90)) return json({ error: "순마진율은 1~90 사이 숫자로 넣어 주세요. (예: 35)" }, 400, NOSTORE);
+  const confirmed = op ? (Number(c.margin) === margin && c.margin_confirmed ? 1 : 0) : 1;
+  await D.run(ctx.db, "UPDATE ads_clients SET margin=?, margin_confirmed=? WHERE customer_id=?", margin, confirmed, c.customer_id);
+  await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
+    actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 리포트 화면` : "고객(링크)", action: "광고마진입력",
+    detail: `고객번호 ${c.customer_id} · 마진 ${margin}` }).catch(() => {});
+  // 새 마진으로 이 고객만 다시 계산 (시험 = 메일은 운영사에게만 · 광고는 안 바꿈) — 내일 아침까지 옛 마진 숫자가 남지 않게
+  await A.requestRun(ctx.db, { mode: "test", only: c.customer_id, by: op ? (ctx.user && ctx.user.name) || "" : "고객(링크)" }).catch(() => {});
+  try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
+  return json({ ok: true, margin, confirmed: !!confirmed }, 200, NOSTORE);
+}
+
 export async function adsMarkAction(ctx) {
   const c = await clientFromToken(ctx);
   if (!c) return json({ error: "링크가 맞지 않습니다." }, 404, NOSTORE);

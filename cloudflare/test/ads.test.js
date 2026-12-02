@@ -383,7 +383,7 @@ test("발송 주기: 정해진 값만 저장되고 sync 응답에 실린다", as
 // ── 조치함 (추천 실행 기록)
 const tokenOf = async (id) => (await A.getClient(env.DB, id)).token;
 async function clientPost(path, fields, { cookie = "", origin = BASE } = {}) {
-  const g = await f(path.replace(/\/(actions|coupang|ask).*$/, ""), { headers: cookie ? { cookie } : {} });
+  const g = await f(path.replace(/\/(actions|coupang|ask|margin).*$/, ""), { headers: cookie ? { cookie } : {} });
   const seed = cookie || jarOf(g);
   const csrf = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await g.text())[1]).csrf;
   return f(path, { method: "POST", headers: { cookie: seed, ...(origin ? { origin } : {}), "content-type": "application/x-www-form-urlencoded" },
@@ -1426,4 +1426,20 @@ test("대행사 키의 주인 계정: 형식에 맞는 값만 남김", () => {
   assert.deepEqual(A.cleanAgency({ loginId: "agency1", customerId: "99", keys: ["managerLoginId", "x y"] }), { loginId: "agency1", customerId: "99", keys: ["managerLoginId"] });
   assert.equal(A.cleanAgency({ loginId: "<script>", customerId: "" }), null);
   assert.equal(A.cleanAgency(null), null);
+});
+
+test("리포트 화면에서 마진율 넣기: 고객이 넣으면 확인 처리 · 그 고객만 다시 계산 요청 · 범위 · 다른 사이트 거절", async () => {
+  await A.syncClients(env.DB, [{ id: "880001", name: "마진고객" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET margin=25, margin_confirmed=0 WHERE customer_id='880001'");
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
+  const base = `/ads/r/${await tokenOf("880001")}`;
+  assert.equal((await clientPost(`${base}/margin`, { margin: "35" }, { origin: "https://evil.example" })).status, 403);
+  assert.equal((await clientPost(`${base}/margin`, { margin: "0" })).status, 400);
+  const r = await clientPost(`${base}/margin`, { margin: "35%" });
+  assert.equal(r.status, 200);
+  const c = await A.getClient(env.DB, "880001");
+  assert.equal(Number(c.margin), 35); assert.equal(Number(c.margin_confirmed), 1);
+  const req = JSON.parse(await D.getSetting(env.DB, A.RUN_REQ_KEY));
+  assert.equal(req.only, "880001"); assert.equal(req.mode, "test");
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
 });
