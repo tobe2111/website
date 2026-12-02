@@ -821,7 +821,9 @@ export async function superAds(ctx, { issued = "" } = {}) {
   try { conn = connRaw ? JSON.parse(connRaw) : null; } catch {}
   let runReq = null;
   try { runReq = JSON.parse((await D.getSetting(db, A.RUN_REQ_KEY)) || "null"); } catch {}
-  const origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
+  // 고객에게 줄 링크는 늘 공개 주소(ads.ur-team.com)로 — 콘솔을 workers.dev 로 열어도 고객 링크가 내부 주소로 나가지 않게
+  let origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
+  if (/\.workers\.dev$/i.test((ctx.url && ctx.url.hostname) || "")) origin = (await D.getSetting(db, "ads_public_origin").catch(() => "")) || origin;
   const on = clients.filter((c) => c.enabled);
   const wins = await A.costWindows(db).catch(() => new Map());
   // 문의 추적 — 최근 14일 광고 방문 · 문의 수 (고객마다 한 번에)
@@ -1074,6 +1076,9 @@ export async function superAds(ctx, { issued = "" } = {}) {
         ${(monthsBy[c.customer_id] || []).slice(0, 3).map((m) => `<a class="ads-small" href="${esc(`${origin}/ads/r/${c.token}/m/${m}`)}" target="_blank" rel="noopener noreferrer">${esc(m)} 월간 보고서</a>`).join(" ")}
         <form method="post" action="/super/ads/client/${esc(c.customer_id)}/rotate" class="inline-form" data-confirm="새 링크를 만들면 예전 링크로는 볼 수 없게 됩니다. 계속할까요?">
           <button class="btn btn-ghost btn-xs">새 링크</button></form>
+        <form method="post" action="/super/ads/run" class="inline-form"><input type="hidden" name="mode" value="test" />
+          <input type="hidden" name="only" value="${esc(c.customer_id)}" />
+          <button class="btn btn-ghost btn-xs" title="이 고객만 지금 시험 분석 (메일은 운영사에게만 · 광고는 안 바꿈) — 3~5분">이 고객만 지금 분석</button></form>
       </div>
       </details>
     </article>`;

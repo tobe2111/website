@@ -476,3 +476,15 @@ test("전수 점검: 방문 신호도 고객당 하루 상한 · 주소 지문�
   assert.equal(rows.length, 2);
   assert.notEqual(rows[0].iph, rows[1].iph);
 });
+
+test("이 고객만 지금 분석: 요청에 고객 번호가 실려 자동 실행이 그 고객만 돌림", async () => {
+  const r = await postForm("/super/ads/run", { mode: "test", only: "555" });
+  assert.equal(r.status, 303);
+  const req = JSON.parse(await D.getSetting(env.DB, A.RUN_REQ_KEY));
+  assert.equal(req.only, "555");
+  const api = await (await f("/ads/api/run-request", { headers: { authorization: `Bearer ${syncToken}` } })).json();
+  assert.equal(api.request.only, "555");
+  const bad = await postForm("/super/ads/run", { mode: "test", only: "55; rm" });
+  assert.equal(bad.status, 303);
+  assert.equal(JSON.parse(await D.getSetting(env.DB, A.RUN_REQ_KEY)).only, undefined);     // 숫자가 아니면 버림 → 전체 실행
+});
