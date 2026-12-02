@@ -21,7 +21,8 @@ import { turnstileWidget, turnstileScript, turnstileVerify } from "./turnstile.j
 import { back } from "./http.js";
 import { cap, EMAIL_RE } from "./util.js";
 
-const PRODUCT = { name: "유어팀 광고 리포트", home: "/ads", mark: "storefront", nav: false };
+// 머리글: 파란 기본 마크 대신 유어팀 글자 로고 + '광고 리포트'
+const PRODUCT = { name: "유어팀 광고 리포트", home: "/ads", mark: "storefront", nav: false, logo: "/img/urteam-logo.png", logoLabel: "광고 리포트" };
 const CSS = () => `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />`;
 const js = (...files) => files.map((f) => `<script src="${assetUrl(f)}" defer></script>`).join("");
 
@@ -328,7 +329,7 @@ function dashData(ctx, c, report, coupang, actions, months) {
     canDelete: Number(actions[i].applied) !== 1 && (operator || A.canClientDelete(actions[i])) }));
   return { name: c.name, report, coupang, actions: list, saved: A.totalSaved(list), appliedSaved: A.totalSaved(list.filter((a) => a.applied && !a.undoneAt)), months, actionKinds: A.ACTIONS,
     csrf: ctx.csrf || "", operator, base: `/ads/r/${c.token}`, canAsk: askEnabled(ctx.env), askMax: ASK_MAX_CHARS,
-    settings: { margin: c.margin, organic: c.organic, minClicks: c.min_clicks },
+    settings: { margin: c.margin, marginConfirmed: !!c.margin_confirmed, organic: c.organic, minClicks: c.min_clicks },
     // 승인형 적용 — 로그인한 운영사이고 네이버 광고 API 열쇠가 있을 때만 단추가 생긴다
     apply: operator && (naverAdsReady(ctx.env) || !!c.naver_creds) ? `/super/ads/client/${c.customer_id}/apply` : "" };
 }
