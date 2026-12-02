@@ -182,11 +182,12 @@
       "계정 평균보다 문의를 싸게 받는 키워드는 키우고 비싸게 받는 키워드는 줄이도록 판단했습니다. 문의 1건이 평균 얼마의 매출로 이어지는지 알려 주시면 실제 이익까지 계산해 드립니다.</p></div>"
       : EFF ? '<div class="ads-alert is-info"><b>이 계정은 전환 추적이 설정돼 있지 않습니다</b><p>그래서 광고로 실제 남은 돈(이익)은 계산할 수 없고, 클릭 효율로만 판단했습니다. ' +
       "네이버 광고시스템에서 <b>전환 추적(프리미엄 로그 분석)</b>을 설정하면 다음 리포트부터 키워드별 실제 이익까지 계산해 드립니다.</p></div>" : "";
-    // 전환 추적이 없고 우리 문의 추적도 아직이면 — 가장 쉬운 다음 걸음(설정 화면에서 코드 받기)을 알려 준다
-    if (R.mode === "efficiency" && !data.leadTracking && BASE)
-      effNote += '<div class="ads-alert is-info"><b>전화 · 카톡 · 상담 신청을 세면 판단이 훨씬 정확해집니다</b>' +
-        '<p>홈페이지에 코드 한 줄만 붙이면, 광고로 온 손님이 문의했는지 키워드별로 셉니다. 네이버 전환 추적보다 설치가 쉽습니다.</p>' +
-        '<p><a class="btn btn-primary btn-sm" href="' + esc(BASE) + '/setup#track">문의 추적 켜기</a></p></div>';
+    // 전환 추적 설치로 이끄는 단추 — 설치 안내 · 우리 코드 받기(고객 링크) · 유어팀에 맡기기
+    var trackCta = '<p class="ads-track-cta"><a class="btn btn-ghost btn-sm" href="/ads/guide/tracking" target="_blank" rel="noopener">설치 안내 보기 ↗</a>' +
+      (BASE && !data.leadTracking ? '<a class="btn btn-primary btn-sm" href="' + esc(BASE) + '/setup#track">유어팀 추적 코드 받기</a>' : "") +
+      '<a class="btn btn-ghost btn-sm" href="https://ur-team.com/contact/?topic=' + encodeURIComponent("문의 추적 설치") + '" target="_blank" rel="noopener">유어팀에 설치 맡기기 ↗</a></p>';
+    if (EFF && !LEADS) effNote = effNote.replace(/<\/div>$/, trackCta + "</div>");
+    // (우리 문의 추적 코드 받기는 위 trackCta 단추로 — 같은 안내를 두 번 띄우지 않음)
     // 기준선 대비 — 시작 전 성과와 지금(같은 계산)을 나란히. 좋아진 쪽은 초록
     function baselinePanel() {
       var now = { roas: n(t.cost) ? n(t.real != null ? t.real : t.sales) / n(t.cost) * 100 : 0, ctr: n(t.imp) ? n(t.clk) / n(t.imp) * 100 : 0,
@@ -241,7 +242,7 @@
       var bad = arr(tr.pages).filter(function (p) { return p && !p.ok; }).length;
       track = '<div class="ads-alert ' + (tr.status === "unknown" ? "is-info" : "is-warn") + '"><b>' + esc(TT[tr.status] || TT.unknown) + "</b>" +
         "<p>" + esc(tr.summary || "") + (bad ? " (확인한 페이지 중 " + bad + "곳에 문제)" : "") + "</p>" +
-        '<details class="ads-howto"><summary>설정하는 방법</summary><ol>' +
+        trackCta + '<details class="ads-howto"><summary>설정하는 방법</summary><ol>' +
         "<li>네이버 광고시스템 → <b>도구 → 프리미엄 로그분석</b>에서 사용 신청을 합니다.</li>" +
         "<li>안내되는 <b>공통 스크립트(wcslog.js)</b>를 홈페이지의 <b>모든 페이지</b>에 넣습니다.</li>" +
         "<li>구매 완료 · 상담 신청 완료 페이지에는 <b>전환 스크립트</b>를 함께 넣습니다.</li>" +
