@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>매입 · 매출 장부 | 유어팀 관리자</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#0f1216;--ink2:#353b44;--muted:#646b75;--line:#dfe3e8;--line2:#c9ced6;--accent:#1747e6;--bad:#a32020;--good:#11683a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:#0f1216;color:#fff}
+header b{font-size:16px}header nav{display:flex;gap:4px;margin-left:12px;flex-wrap:wrap}
+header nav button{padding:8px 12px;border:0;background:none;color:#b4bbc5;font:inherit;font-weight:600;cursor:pointer;border-radius:4px}
+header nav button[aria-selected=true]{background:#fff;color:#0f1216}
+header a{margin-left:auto;color:#b4bbc5;font-size:14px}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
+.note{padding:10px 14px;border-left:3px solid var(--accent);background:#fff;margin-bottom:16px;font-size:14px}
+.note.warn{border-color:#c77700;background:#fff8ec}
+[hidden]{display:none!important}
+label>input,label>select,label>textarea{width:100%;min-width:0}
+h2{font-size:18px;margin:0 0 12px}
+h3{font-size:15px;margin:22px 0 8px;color:var(--ink2)}
+.card{background:var(--card);border:1px solid var(--line);padding:18px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--ink2)}
+input,select,textarea{min-height:40px;padding:0 10px;border:1px solid var(--line2);border-radius:4px;background:#fff;font:inherit;font-size:15px;color:var(--ink)}
+textarea{padding:8px 10px;min-height:60px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:4px;background:#fff;font:inherit;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.sm{min-height:32px;padding:0 10px;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.chk{display:flex;align-items:center;gap:6px;font-weight:500}
+.chk input,label.chk>input{min-height:0;width:18px;height:18px;flex:none}
+table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12.5px;color:var(--muted);font-weight:600;background:#fafbfc;position:sticky;top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow:auto;max-height:62vh;border:1px solid var(--line)}
+.tag{display:inline-block;padding:1px 7px;border-radius:2px;font-size:12px;font-weight:600}
+.tag.sale{background:#e9f0ff;color:#0f36b8}.tag.buy{background:#fff1e6;color:#8a4500}.tag.cost{background:#eef0f2;color:#353b44}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.sum div{background:#fff;border:1px solid var(--line);padding:14px}
+.sum small{display:block;color:var(--muted);font-size:13px}
+.sum b{display:block;font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.sum b.bad{color:var(--bad)}.sum b.good{color:var(--good)}
+td b.good{color:var(--good)}td b.bad{color:var(--bad)}
+.calc td:first-child{color:var(--ink2)}
+.calc tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.muted{color:var(--muted);font-size:13px}
+@media(max-width:700px){header{flex-wrap:wrap}header nav{margin-left:0;width:100%}}
+/* ── 2026-11 새 디자인: 왼쪽 메뉴 · 큰 제목 · 둥근 카드 (아래 규칙이 위를 덮어씀) ── */
+:root{--bg:#f3f5f9;--line:#e4e8ef;--line2:#cfd5df;--accent-bg:#eef2ff;--side:248px}
+body{-webkit-font-smoothing:antialiased}
+header{position:fixed;top:0;bottom:0;left:0;width:var(--side);flex-direction:column;align-items:stretch;gap:0;padding:22px 14px;background:#0f1216;overflow-y:auto;z-index:20}
+header .brand{display:flex;align-items:baseline;gap:6px;font-size:19px;letter-spacing:-.02em;padding:0 10px 10px}
+header .brand span{font-size:13px;font-weight:600;color:#8b93a1}
+header nav{flex-direction:column;flex-wrap:nowrap;gap:2px;margin:0}
+header nav .navg{display:block;margin:16px 10px 6px;font-size:11.5px;font-weight:700;letter-spacing:.06em;color:#6b7280}
+header nav button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:8px;font-size:15px;color:#c9ced6;text-align:left;transition:background .15s,color .15s}
+header nav button i{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#1d222a;color:#8b93a1;font-style:normal;font-size:12px;flex:none}
+header nav button:hover{background:#1a1f27;color:#fff}
+header nav button[aria-selected=true]{background:var(--accent);color:#fff}
+header nav button[aria-selected=true] i{background:rgba(255,255,255,.2);color:#fff}
+header a.out{margin:auto 10px 0;padding-top:18px;color:#8b93a1;font-size:13.5px}
+main{max-width:1160px;margin:0 0 0 var(--side);padding:32px 36px 80px}
+#pageTitle{margin:0 0 14px;font-size:28px;letter-spacing:-.03em;line-height:1.2}
+.note{border:0;border-radius:10px;background:var(--accent-bg);color:#1e2a55;padding:11px 16px;font-size:13.5px}
+.note.warn{background:#fff4e0;color:#6b3d00}
+.card{border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin-bottom:18px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+h2{font-size:19px;letter-spacing:-.02em;margin-bottom:8px}
+h3{font-size:15.5px;color:var(--ink)}
+.muted{font-size:13.5px;line-height:1.6}
+input,select,textarea{min-height:44px;border-radius:8px;border-color:var(--line2);padding:0 12px;transition:border-color .15s,box-shadow .15s}
+textarea{padding:10px 12px}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px rgba(23,71,230,.15)}
+label{gap:6px}
+.grid{gap:14px 16px}
+.btn{min-height:44px;border-radius:8px;border-color:var(--line2);padding:0 18px;transition:background .15s,border-color .15s,transform .1s}
+.btn:hover{border-color:var(--ink)}
+.btn:active{transform:translateY(1px)}
+.btn.pri{box-shadow:0 1px 2px rgba(23,71,230,.3)}
+.btn.pri:hover{background:#0f36b8;border-color:#0f36b8}
+.btn.sm{min-height:34px;border-radius:7px}
+.sum{gap:14px}
+.sum div{border:1px solid var(--line);border-radius:12px;padding:16px 18px 16px 22px;position:relative;overflow:hidden}
+.sum div::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#c9d3ff}
+.sum div:has(b.good)::before{background:var(--good)}
+.sum div:has(b.bad)::before{background:var(--bad)}
+.sum small{font-size:13px;margin-bottom:4px}
+.sum b{font-size:26px;line-height:1.2}
+.scroll{border:1px solid var(--line);border-radius:12px;background:#fff}
+th{background:#f7f8fb;font-size:12.5px;padding:11px 12px;border-bottom:1px solid var(--line)}
+td{padding:12px;border-bottom:1px solid #eef1f5}
+tbody tr:hover td{background:#fafbff}
+tbody tr:last-child td{border-bottom:0}
+.tag{border-radius:999px;padding:2px 9px}
+.whyrow{display:grid;grid-template-columns:180px 1fr 50px;gap:10px;align-items:center;padding:4px 0;font-size:14px;color:var(--ink)}.whyrow i{height:10px;border-radius:6px;background:linear-gradient(90deg,var(--accent) var(--w),#eef2ff var(--w))}.whyrow b{text-align:right}
+.nbadge{margin-left:auto;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:#e5484d;color:#fff;font-size:12px;font-weight:700;display:inline-grid;place-items:center;line-height:1}
+@media(max-width:900px){.nbadge{margin-left:6px;min-width:18px;height:18px;font-size:11px;padding:0 5px}}
+h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
+@media(max-width:900px){
+  header{position:sticky;top:0;bottom:auto;width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px 16px 0;overflow:visible}
+  header .brand{padding:0;font-size:17px}
+  header a.out{margin:0 0 0 auto;padding:0}
+  header nav{order:3;flex-direction:row;width:calc(100% + 32px);margin:10px -16px 0;padding:0 12px 10px;overflow-x:auto;scrollbar-width:none;gap:6px}
+  header nav::-webkit-scrollbar{display:none}
+  header nav .navg{display:none}
+  header nav button{width:auto;flex:none;padding:8px 13px;font-size:14px;border-radius:999px;background:#1a1f27}
+  header nav button i{display:none}
+  main{margin:0;padding:20px 16px 60px}
+  #pageTitle{font-size:23px}
+  .card{padding:18px 16px;border-radius:12px}
+  .sum{grid-template-columns:1fr 1fr}
+  .sum b{font-size:21px}
+}
+.pchk{display:inline-flex!important;gap:6px;align-items:center;margin:0 14px 6px 0;font-weight:400;white-space:nowrap;font-size:13px}.pchk input{width:17px!important;height:17px!important;min-height:0!important;padding:0!important;margin:0;flex:none;accent-color:#1747e6}
+</style>
+</head>
+<body>
+<header><b class="brand">유어팀<span>관리자</span></b><nav role="tablist" aria-label="메뉴">
+  <span class="navg" data-g="a">손님 · 주문</span>
+  <button role="tab" aria-selected="false" data-tab="dash"><i>◎</i>한눈에</button>
+  <button role="tab" aria-selected="false" data-tab="inbox"><i>✉</i>문의함<b class="nbadge" id="inboxBadge" hidden></b></button>
+  <button role="tab" aria-selected="false" data-tab="quote"><i>₩</i>즉시 견적</button>
+  <span class="navg" data-g="b">3D 도구</span>
+  <button role="tab" aria-selected="false" data-tab="subs"><i>★</i>구독</button>
+  <button role="tab" aria-selected="false" data-tab="stats"><i>▤</i>도구 통계</button>
+  <span class="navg" data-g="c">돈 관리</span>
+  <button role="tab" aria-selected="true" data-tab="add"><i>＋</i>기록 입력</button>
+  <button role="tab" aria-selected="false" data-tab="list"><i>☰</i>장부</button>
+  <button role="tab" aria-selected="false" data-tab="tax"><i>%</i>세금 계산</button>
+  <span class="navg" data-g="d">관리</span>
+  <button role="tab" aria-selected="false" data-tab="vault" hidden><i>▣</i>모델 보관함</button>
+  <button role="tab" aria-selected="false" data-tab="set"><i>⚙</i>설정 · 백업</button>
+</nav><a class="out" href="logout">로그아웃</a></header>
+<main>
+<h1 id="pageTitle">한눈에</h1>
+<p class="note" id="where">불러오는 중…</p>
+
+<section data-panel="add">
+  <div class="card">
+    <h2 id="formTitle">매입 · 매출 기록</h2>
+    <form id="f">
+      <div class="grid">
+        <label>날짜<input type="date" name="date" required></label>
+        <label>구분<select name="kind"><option value="sale">매출 (판 것)</option><option value="buy">매입 (산 것 · 부가세 있음)</option><option value="cost">기타 경비 (부가세 없음: 인건비 · 보험료 · 이자 등)</option></select></label>
+        <label>사업<select name="biz"><option>3D프린팅</option><option>마케팅</option><option>유통 · 수출</option><option>홈페이지 제작</option><option>공통</option></select></label>
+        <label>거래처<input name="partner" maxlength="60" placeholder="예: 다알주식회사"></label>
+        <label>품목 · 내용<input name="item" maxlength="80" placeholder="예: PLA 목업 출력 1개"></label>
+      </div>
+      <div class="grid" style="margin-top:12px">
+        <label>입력 방식<select name="mode"><option value="total">합계 금액으로 (부가세 포함)</option><option value="supply">공급가액으로 (부가세 별도)</option></select></label>
+        <label><span id="amtLabel">합계 금액 (원)</span><input name="amount" inputmode="numeric" required placeholder="0"></label>
+        <label id="vatWrap">부가세<select name="vatType"><option value="10">과세 10%</option><option value="0">면세 · 영세율 (0%)</option></select></label>
+        <label>증빙<select name="evidence"></select></label>
+        <label class="chk" id="ndWrap" style="align-self:center"><input type="checkbox" name="nodeduct"> 매입세액 불공제 (접대비 · 개인 사용 등)</label>
+      </div>
+      <p class="muted" id="preview" style="margin:10px 0 0"></p>
+      <label style="margin-top:12px">메모<textarea name="memo" maxlength="300"></textarea></label>
+      <div class="row" style="margin-top:14px"><button class="btn pri" type="submit" id="saveBtn">기록하기</button><button class="btn" type="button" id="cancelEdit" hidden>수정 취소</button><span class="muted" id="saved" role="status"></span></div>
+    </form>
+  </div>
+</section>
+
+<section data-panel="list" hidden>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <label>연도<select id="ly"></select></label>
+      <label>월<select id="lm"><option value="">전체</option></select></label>
+      <label>구분<select id="lk"><option value="">전체</option><option value="sale">매출</option><option value="buy">매입</option><option value="cost">기타 경비</option></select></label>
+      <label>사업<select id="lb"><option value="">전체</option><option>3D프린팅</option><option>마케팅</option><option>유통 · 수출</option><option>홈페이지 제작</option><option>공통</option></select></label>
+      <button class="btn" type="button" id="csv">엑셀(CSV)로 받기</button>
+    </div>
+    <div class="sum" id="listSum"></div>
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>날짜</th><th>구분</th><th>사업</th><th>거래처 · 내용</th><th>증빙</th><th class="n">공급가액</th><th class="n">부가세</th><th class="n">합계</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+</section>
+
+<section data-panel="tax" hidden>
+  <div class="card">
+    <div class="row"><label>연도<select id="ty"></select></label><label>과세 유형<select id="ttype"><option value="general">일반과세자</option><option value="simple">간이과세자</option></select></label>
+      <label id="rateWrap" hidden>업종 부가가치율<select id="trate"><option value="15">15% (소매 · 음식점)</option><option value="20" selected>20% (제조업 · 농임어업)</option><option value="25">25% (숙박업)</option><option value="30">30% (건설 · 운수 · 정보통신)</option><option value="40">40% (그 밖의 서비스)</option></select></label>
+      <label>부양가족 수 (본인 포함)<input id="tfam" type="number" min="1" max="20" value="1" style="width:110px"></label>
+      <label>그 밖의 소득공제 (원)<input id="tded" inputmode="numeric" value="0" style="width:150px"></label>
+      <label class="chk" style="align-self:center"><input type="checkbox" id="tcard" checked> 카드 · 현금영수증 매출 세액공제 적용</label></div>
+    <div class="sum" id="taxSum" style="margin-top:16px"></div>
+    <h3>부가가치세 (반기마다 신고)</h3>
+    <div id="vatTables" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))"></div>
+    <h3>종합소득세 (다음 해 5월 신고)</h3>
+    <table class="calc" id="incomeTable"></table>
+    <p class="muted" style="margin-top:14px">이 계산은 장부에 적은 금액만으로 만든 <b>추정치</b>입니다. 근로 · 다른 사업 소득, 감가상각, 각종 세액공제 · 감면, 중간예납, 기납부세액은 반영하지 않았습니다. 실제 신고 전에는 세무사 확인을 받으세요.
+      개인 일반과세자는 4월 · 10월에 부가세 예정고지(직전 기 납부세액의 절반)가 나올 수 있습니다.</p>
+  </div>
+</section>
+
+<section data-panel="dash" hidden>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">이번 달 한눈에</h2><label>달<input type="month" id="dm"></label></div>
+    <p class="muted">무료 도구에서 문의 · 견적 · 결제 · 매출까지 어디서 손님이 빠지는지 봅니다. 도구 숫자는 '도구 통계', 문의는 '문의함', 매출은 '장부'에서 가져옵니다.</p>
+    <div class="sum" id="dSum" style="margin-top:12px"></div>
+    <h3>흐름</h3><div id="dFunnel"></div>
+    <h3>매출을 만든 무료 도구</h3><div class="scroll"><table><thead><tr><th>도구</th><th class="n">파일 연 수</th><th class="n">문의</th><th class="n">문의 전환율</th></tr></thead><tbody id="dTools"></tbody></table></div>
+    <h3>처리할 일</h3><ul id="dTodo" class="muted" style="margin:6px 0 0;padding-left:1.2em"></ul>
+  </div>
+  <div class="card"><h2>JLC 누적 주문 (3D API 재신청 기준)</h2><p class="muted">JLC 3D 연동(즉시 견적 자동화)은 JLC 누적 주문이 $400 를 넘어야 다시 신청할 수 있습니다. 문의함에서 외주 주문 번호를 넣은 건과 '즉시 견적' 설정의 이전 주문을 더합니다.</p><div id="dJlc">불러오는 중…</div></div>
+</section>
+
+<section data-panel="inbox" hidden>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">문의함</h2><div class="row"><label>상태<select id="ifl"><option value="">전체</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 견적 (3일+)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><button class="btn" type="button" id="iload">새로 고침</button></div></div>
+    <p class="muted">홈페이지 상담 · 견적 신청서로 들어온 문의입니다. 메일과 같은 내용이 여기에도 쌓이고, 받은 날부터 365일 뒤 자동으로 지워집니다.</p>
+    <div class="sum" id="iSum" style="margin-top:12px"></div>
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>받은 때</th><th>이름 · 연락처</th><th>내용</th><th>상태</th><th class="n">금액</th></tr></thead><tbody id="irows"></tbody></table></div>
+  </div>
+  <div class="card" id="idet" hidden>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0" id="idTitle"></h2><button class="btn sm" type="button" id="idClose">닫기</button></div>
+    <div id="idBody" style="margin-top:10px"></div>
+    <div class="grid" style="margin-top:14px">
+      <label>상태<select id="idStatus"><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label>
+      <label>택배사<select id="idCarrier"><option value="">없음</option><option value="cj">CJ대한통운</option><option value="epost">우체국택배</option><option value="hanjin">한진택배</option><option value="lotte">롯데택배</option><option value="logen">로젠택배</option><option value="quick">퀵 · 직접 전달</option></select></label>
+      <label>송장 번호<input id="idShipNo" inputmode="numeric" placeholder="넣으면 고객 주문 조회에 배송 조회가 뜹니다"></label>
+      <label>금액 (부가세 포함, 원)<input id="idAmount" inputmode="numeric"></label>
+    </div>
+    <label style="margin-top:10px">메모 (고객에게 안 보임)<textarea id="idNotes" rows="3"></textarea></label>
+    <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="idSave">저장</button><button class="btn" type="button" id="idFollow" hidden>연락했어요 (3일 뒤 다시 알림)</button><button class="btn" type="button" id="idDone">완료 처리 · 장부에 매출 기록</button><button class="btn" type="button" id="idDel">삭제</button><span class="muted" id="idMsg" role="status"></span></div>
+    <h3>외주 생산 (JLC) — 장비에 없는 소재</h3>
+    <p class="muted">JLC 홈페이지(jlc3dp.com)에서 이 파일 가격을 확인해 달러 금액을 넣으면, 즉시 견적 설정(마진 · 관부가세 · 환율)대로 손님 가격을 계산합니다. JLC 에 실제로 주문했으면 주문 번호도 넣어 두세요 — 누적 주문액(API 재신청 기준 $400)에 더해집니다.</p>
+    <div class="grid">
+      <label>JLC 원가 (USD)<input id="xUsd" type="number" step="0.01" min="0" inputmode="decimal"></label>
+      <label>배송비 (USD)<input id="xShip" type="number" step="0.01" min="0" inputmode="decimal"></label>
+      <label>JLC 주문 번호 (주문했으면)<input id="xNo" maxlength="40"></label>
+      <label>해외 진행 단계 (상태가 '제작 중'일 때 손님에게 보임)<select id="xStage"><option value="">—</option><option value="factory">해외 공장 제작 중</option><option value="intl">국제 배송 중</option><option value="customs">통관 중</option></select></label>
+      <label>국제 배송사<select id="xCarrier"><option value="">—</option><option value="dhl">DHL</option><option value="fedex">FedEx</option><option value="ups">UPS</option><option value="ems">EMS(우체국)</option><option value="other">기타</option></select></label>
+      <label>국제 송장 번호<input id="xTrack" maxlength="40"></label>
+      <label>도착 예상일<input id="xEta" type="date"></label>
+    </div>
+    <p class="note" id="xOut" style="margin-top:8px">달러 금액을 넣으면 손님 가격이 계산됩니다.</p>
+    <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="xAdd" disabled>이 가격을 견적서 항목에 넣기</button><span class="muted">저장은 위 '저장' 단추로</span></div>
+    <h3>견적서 만들기</h3>
+    <p class="muted">항목을 넣고 만들면 고객에게 보낼 견적서 주소가 생깁니다. 고객이 열어 보고 '주문 확정'을 누르면 여기 상태가 '주문 확정'으로 바뀌고, 아래 입금 안내가 보입니다.</p>
+    <div id="qItems"></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="qAdd">항목 추가</button><label class="chk"><input type="checkbox" id="qVat"> 단가에 부가세 포함</label><label>유효 기간 (일)<input id="qDays" type="number" value="14" min="1" max="90" style="width:90px"></label></div>
+    <label style="margin-top:10px">견적서에 넣을 안내 (선택)<textarea id="qMemo" rows="2" placeholder="예: 파일 검토 결과 받침 제거 후 사포 마감 포함"></textarea></label>
+    <div class="row" style="margin-top:10px"><button class="btn pri" type="button" id="qMake">견적서 만들기</button><span class="muted" id="qMsg" role="status"></span></div>
+    <p id="qLink" style="margin-top:8px"></p>
+  </div>
+  <div class="card"><h2>입금 안내 (견적서 주문 확정 뒤 고객에게 보임)</h2>
+    <form id="bf" class="row"><label style="flex:1">입금 안내<textarea name="text" rows="2" placeholder="예: 국민은행 000-00-0000-000 (예금주 유어팀) · 입금자명은 견적 번호로"></textarea></label><button class="btn pri">저장</button><span class="muted" id="bfMsg" role="status"></span></form>
+  </div>
+</section>
+
+<section data-panel="quote" hidden>
+  <div class="card"><h2>즉시 견적 설정</h2>
+    <p class="muted">무료 3D 도구의 '소재별 즉시 견적'에 쓰입니다. 유어팀 장비(FDM · SLA) 가격은 '설정 · 백업'의 그램당 단가로 계산되고, 장비에 없는 소재는 JLC(제휴 생산) 가격으로 아래 공식에 따라 원화 견적을 냅니다.<br>
+      <b>견적 = (JLC 원가 + 배송비) × (1 + 관부가세 %) × 환율 × 마진</b> · 마진은 1.5배 아래로 내려가지 않습니다. 고객 화면에는 JLC 이름 · 달러 원가가 나오지 않습니다.</p>
+    <form id="qf"><div class="grid">
+      <label class="chk" style="align-self:center"><input type="checkbox" name="on"> 제휴 생산(JLC) 견적 켜기</label>
+      <label>마진 (배, 최소 1.5)<input name="margin" type="number" step="0.05" min="1.5" max="10"></label>
+      <label>관부가세 가산 (%)<input name="customs" type="number" step="0.5" min="0" max="100"></label>
+      <label>기본 배송비 (USD, JLC 가 배송비를 안 줄 때)<input name="ship" type="number" step="1" min="0"></label>
+      <label>최소 금액 (원)<input name="min" type="number" step="1000" min="0"></label>
+      <label>환율 직접 지정 (원/USD, 비우면 자동)<input name="fx" type="number" step="1" min="0"></label>
+      <label>받는 기간 표시 (일)<input name="days" maxlength="20" placeholder="10~18"></label>
+      <label>이전 JLC 누적 주문 (USD, 문의함 밖에서 주문한 금액)<input name="jlcBase" type="number" step="0.01" min="0"></label>
+    </div><div class="row" style="margin-top:12px"><button class="btn pri">저장</button><span class="muted" id="qfMsg" role="status"></span></div></form>
+    <p class="muted" id="qfFx" style="margin-top:8px"></p>
+  </div>
+  <div class="card"><h2>즉시 견적 기록</h2><p class="muted">고객이 제휴 생산 소재 가격을 본 기록입니다(최근 200건, 180일 보관). 원가(USD)는 이 화면에서만 보입니다.</p>
+    <div class="row" style="margin-bottom:10px"><button class="btn" type="button" id="qlog">불러오기</button></div>
+    <div class="scroll"><table><thead><tr><th>시각</th><th>모델</th><th>소재</th><th class="n">수량</th><th class="n">원가+배송 (USD)</th><th class="n">환율</th><th class="n">견적 (원)</th><th>페이지</th></tr></thead><tbody id="qrows"></tbody></table></div>
+  </div>
+  <div class="card"><h2>JLC 3D 주문 목록</h2><p class="muted">JLC 에 들어간 3D프린팅 주문입니다(읽기만). 3D 권한 심사가 끝나야 보입니다.</p>
+    <div class="row" style="margin-bottom:10px"><button class="btn" type="button" id="jord">불러오기</button><span class="muted" id="jordMsg"></span></div>
+    <pre id="jordOut" style="max-height:360px;overflow:auto;background:#f4f5f7;padding:12px;font-size:13px;white-space:pre-wrap" hidden></pre>
+  </div>
+</section>
+
+<section data-panel="stats" hidden>
+  <div class="card">
+    <h2>무료 도구 통계</h2>
+    <p class="muted">무료 3D 도구에서 파일을 연 수, 내려받은 수, 견적 버튼을 누른 수, 실제로 문의를 보낸 수입니다. 같은 사람이 같은 일을 10분 안에 반복하면 한 번으로 셉니다. 저장 공간 무료 한도를 아끼려고 '파일 연 수 · 내려받기'는 4번 중 1번만 적어 4배로 셉니다(추정치, 1~2주면 실제와 거의 같아집니다).</p>
+    <div class="row" style="margin-bottom:12px"><label>달<input type="month" id="sm"></label><button class="btn" type="button" id="sload">불러오기</button></div>
+    <div class="sum" id="sSum"></div>
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>도구 (페이지)</th><th class="n">파일 연 수</th><th class="n">내려받기</th><th class="n">견적 클릭</th><th class="n">문의</th><th class="n">문의 전환율</th></tr></thead><tbody id="srows"></tbody></table></div>
+  </div>
+</section>
+
+<section data-panel="subs" hidden>
+  <div class="card">
+    <h2>3D 도구 구독</h2>
+    <p class="muted">무료 3번을 다 쓴 사람이 매달 자동결제(월 5,900원)나 30일 이용권(9,900원)을 샀는지, 이번 달에 얼마가 들어왔는지 봅니다. 금액은 부가세 포함입니다. 해지한 사람은 그 즉시 이용이 멈춥니다.</p>
+    <div id="subReady" class="muted" style="margin:8px 0 12px"></div>
+    <div class="sum" id="subSum"></div>
+    <h3 style="margin:20px 0 8px">무료 3번 이후 (이번 달)</h3>
+    <p class="muted">4번째에 안내 창이 뜬 수, 그중 구독 대신 '출력 견적 받기'를 누른 수입니다. 실제 견적 문의는 '문의함'에 들어옵니다.</p>
+    <div class="sum" id="subFunnel"></div>
+    <h3 style="margin:20px 0 8px">이번 달 해지 이유</h3>
+    <div id="subWhy" class="muted">이번 달 해지가 없습니다.</div>
+    <h3 style="margin:20px 0 8px">가입자</h3>
+    <div class="scroll"><table><thead><tr><th>사람</th><th>로그인</th><th>상태</th><th>시작일</th><th>다음 결제일</th><th>카드</th><th class="n">결제 횟수</th><th class="n">무료 사용</th></tr></thead><tbody id="subRows"></tbody></table></div>
+    <h3 style="margin:20px 0 8px">최근 결제</h3>
+    <div class="scroll"><table><thead><tr><th>날짜</th><th>사람</th><th class="n">금액</th><th>결과</th></tr></thead><tbody id="payRows"></tbody></table></div>
+  </div>
+</section>
+
+<section data-panel="vault" hidden>
+  <div class="card" id="pcCard"><h2>브랜드 제품 원가표 (온등 · 아득)</h2>
+    <p class="muted">제품 하나를 만드는 데 드는 돈을 줄마다 더해 <b>개당 원가</b>를 냅니다. 자체 출력은 무게 × 원/g, 외주(JLC)는 달러 원가 + 배송비에 관부가세 · 환율을 곱한 값(마진 없음), 부품 · 포장 · 인건비는 원 단위로 넣습니다. '마진 계산기에서 보기'를 누르면 해외 판매 마진 계산기(margin.ur-team.com)에 제품 이름과 원가만 넘어갑니다. JLC 3D 연동이 승인되면 외주 줄의 달러 원가를 모델 파일로 자동으로 받아 오게 할 예정입니다.</p>
+    <div class="grid">
+      <label>브랜드<select id="pcBrand"><option value="ondeung">온등</option><option value="adeuk">아득</option><option value="etc">기타</option></select></label>
+      <label>제품 이름<input id="pcName" maxlength="80" placeholder="예: 온등 달항아리 무드등"></label>
+      <label>한 번에 만드는 수량 (개)<input id="pcBatch" type="number" min="1" value="1"></label>
+    </div>
+    <div id="pcLines" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" type="button" data-pcadd="print">+ 자체 출력</button><button class="btn sm" type="button" data-pcadd="jlc">+ 외주 (JLC)</button><button class="btn sm" type="button" data-pcadd="item">+ 부품 · 포장 · 인건비</button></div>
+    <label style="margin-top:10px">메모<input id="pcMemo" maxlength="500"></label>
+    <p class="note" id="pcSum" style="margin-top:10px">줄을 넣으면 원가가 계산됩니다.</p>
+    <div class="row" style="margin-top:8px"><button class="btn pri" type="button" id="pcSave">저장</button><button class="btn" type="button" id="pcNew">새 제품</button><a class="btn" id="pcMargin" target="_blank" rel="noopener" href="https://margin.ur-team.com/">마진 계산기에서 보기 ↗</a><span class="muted" id="pcMsg" role="status"></span></div>
+    <div class="scroll" style="margin-top:14px"><table><thead><tr><th>브랜드</th><th>제품</th><th class="n">개당 원가</th><th>고친 날</th><th></th></tr></thead><tbody id="pcRows"></tbody></table></div>
+  </div>
+  <div class="card"><h2>모델 보관함 (온등 · 아득 원본)</h2>
+    <p class="muted">사장님 계정(기본 계정)에만 보이는 곳입니다. 다른 관리자 계정은 메뉴도 보이지 않고, 주소를 직접 쳐도 서버가 막습니다. 파일 하나에 24MB 까지 넣을 수 있습니다.</p>
+    <p class="note" id="vIngest">확인 중…</p>
+    <form id="vf"><div class="grid">
+      <label>브랜드<select name="brand"><option value="ondeung">온등</option><option value="adeuk">아득</option><option value="etc">기타</option></select></label>
+      <label>메모 (선택)<input name="note" maxlength="300" placeholder="예: 2027 신제품 시안 v3"></label>
+      <label>모델 파일 (여러 개 가능)<input type="file" name="file" multiple required></label>
+    </div><div class="row" style="margin-top:12px"><button class="btn pri">보관하기</button><span class="muted" id="vMsg" role="status"></span></div></form>
+  </div>
+  <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">보관된 파일</h2>
+    <label>보기<select id="vBrand"><option value="">전체</option><option value="ondeung">온등</option><option value="adeuk">아득</option><option value="etc">기타</option></select></label></div>
+    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>넣은 때</th><th>브랜드</th><th>파일</th><th class="n">크기</th><th>메모</th><th>넣은 사람</th><th></th></tr></thead><tbody id="vRows"></tbody></table></div>
+  </div>
+</section>
+
+<section data-panel="set" hidden>
+  <div class="card" id="jlcCard"><h2>JLC (JLCPCB) 연결 확인</h2>
+    <p class="muted" id="jlcState">확인 중…</p>
+    <p class="muted">JLC 설명서에 나온 API 주소(예: /overseas/openapi/…)와 보낼 내용(JSON)을 넣고 보내면, 서명을 붙여 JLC 에 보내고 받은 답을 그대로 보여 줍니다. 주문을 만드는 주소는 실제 주문이 생기니 넣지 마세요.</p>
+    <form id="jf"><div class="grid" style="grid-template-columns:1fr">
+      <label>API 주소<input name="path" placeholder="/..." autocomplete="off"></label>
+      <label>보낼 내용 (JSON)<textarea name="body" rows="4">{}</textarea></label>
+    </div><div class="row" style="margin-top:12px"><button class="btn pri">보내 보기</button><span class="muted" id="jfMsg" role="status"></span></div></form>
+    <pre id="jOut" style="margin-top:12px;max-height:320px;overflow:auto;background:#f4f5f7;padding:12px;font-size:13px;white-space:pre-wrap" hidden></pre>
+  </div>
+  <div class="card" id="priceCard"><h2>3D프린팅 그램당 단가</h2>
+    <p class="muted">여기 넣은 값으로 '3D프린팅 무게 계산기'가 예상 금액을 보여 줍니다. 비워 두면 금액은 보이지 않고 무게만 나옵니다. 바꾸면 5분 안에 사이트에 반영됩니다.</p>
+    <form id="pf"><div class="grid">
+      <label>PLA (원/g)<input name="pla" inputmode="numeric"></label><label>PETG (원/g)<input name="petg" inputmode="numeric"></label><label>ABS (원/g)<input name="abs" inputmode="numeric"></label>
+      <label>ASA (원/g)<input name="asa" inputmode="numeric"></label><label>TPU (원/g)<input name="tpu" inputmode="numeric"></label><label>레진 (원/g)<input name="resin" inputmode="numeric"></label>
+      <label>최소 금액 (원)<input name="min" inputmode="numeric" placeholder="예: 5000"></label>
+    </div><div class="row" style="margin-top:12px"><button class="btn pri">단가 저장</button><span class="muted" id="pfMsg" role="status"></span></div></form>
+  </div>
+  <div class="card" id="bkCard"><h2>백업</h2>
+    <p class="muted">장부 전체를 파일 하나로 받아 두고, 다른 기기에서 불러올 수 있습니다.</p>
+    <div class="row"><button class="btn" type="button" id="bk">백업 파일 받기</button><label class="btn" style="display:inline-flex;align-items:center">백업 파일 불러오기<input type="file" id="rs" accept=".json" hidden></label></div>
+  </div>
+  <div class="card" id="passCard" hidden><h2>3D 도구 무제한</h2>
+    <p class="muted">관리자 계정(사장님 · 김성균 등)으로 로그인한 기기는 유어팀 3D 도구(뷰어 · 변환기 · 계산기 · 키링 · 리소페인 등)를 횟수 제한 없이 씁니다. 1년 동안 유지되고, www 주소에서도 됩니다. 휴대폰 · 다른 컴퓨터는 그 기기에서 한 번 로그인하면 켜집니다. 사장님 비밀번호를 바꾸거나 그 계정을 지우면 풀립니다.</p>
+    <div class="row"><b id="passState">확인 중…</b><button class="btn pri" type="button" id="passOn">이 기기 무제한 켜기</button><button class="btn" type="button" id="passOff">이 기기에서 끄기</button></div>
+  </div>
+  <div class="card" id="pwCard"><h2>비밀번호 바꾸기</h2>
+    <form id="pw" class="row"><label>지금 비밀번호<input type="password" name="current" autocomplete="current-password" required></label><label>새 비밀번호 (10자 이상)<input type="password" name="next" minlength="10" autocomplete="new-password" required></label><button class="btn pri">바꾸기</button><span class="muted" id="pwMsg" role="status"></span></form>
+  </div>
+  <div class="card" id="alertCard" hidden><h2>휴대폰 알림</h2>
+    <p class="muted">새 문의 · 견적서 카드 결제 · 3D 도구 구독이 생기면 사장님 휴대폰으로 바로 알립니다. 문자(알리고)나 텔레그램 중 하나만 연결하면 됩니다. 열쇠는 Cloudflare 의 Variables and Secrets 에 넣습니다.</p>
+    <p id="alertState" class="muted">불러오는 중…</p>
+    <div class="row"><button class="btn" type="button" id="alertTest">시험 알림 보내기</button><span class="muted" id="alertMsg" role="status"></span></div>
+  </div>
+  <div class="card" id="usersCard" hidden><h2>관리자 계정</h2>
+    <p class="muted">이 관리자 화면에 들어올 수 있는 계정입니다. 계정마다 쓸 수 있는 메뉴를 체크해 주세요 — 체크하지 않은 메뉴는 그 계정에 보이지 않고 서버도 막습니다. '관리자 계정' · '모델 보관함' · 'JLC 연결 확인'은 사장님 계정만 쓸 수 있습니다. 계정을 지우면 그 사람은 바로 로그아웃됩니다. 비밀번호는 만든 사람이 직접 전해 주시고, 받은 사람은 로그인 뒤 '비밀번호 바꾸기'로 바꾸게 하세요.</p>
+    <div class="scroll"><table><thead><tr><th>아이디</th><th>이름</th><th>만든 날</th><th>쓸 수 있는 메뉴</th><th></th></tr></thead><tbody id="urows"></tbody></table></div>
+    <form id="uadd" class="row" style="margin-top:12px"><label>아이디 (영문 소문자 · 숫자 3자 이상)<input name="id" autocomplete="off" pattern="[a-z0-9][a-z0-9_.\-]{2,29}" required></label><label>이름 (메모)<input name="name" maxlength="30"></label><label>비밀번호 (10자 이상)<input type="password" name="pw" minlength="10" autocomplete="new-password" required></label><div id="uaddP" style="flex-basis:100%"></div><button class="btn pri">계정 만들기</button><span class="muted" id="uMsg" role="status"></span></form>
+  </div>
+</section>
+</main>
+<script>
+(() => {
+const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)];
+const won = (n) => Math.round(n || 0).toLocaleString("ko-KR");
+const num = (s) => Math.round(Number(String(s).replace(/[^\d.-]/g, "")) || 0);
+const EV = { sale: [["tax_invoice", "세금계산서 발행"], ["card", "카드 결제"], ["cash_receipt", "현금영수증 발행"], ["platform", "플랫폼 정산 (크몽 · 스마트스토어 등)"], ["none", "증빙 없음 (현금 등)"]],
+  buy: [["tax_invoice", "세금계산서 받음"], ["card", "사업용 카드"], ["cash_receipt", "현금영수증 (지출증빙)"], ["simple", "간이영수증"], ["none", "증빙 없음"]],
+  cost: [["payroll", "급여 · 원천징수"], ["insurance", "4대보험 · 보험료"], ["interest", "이자"], ["bill", "청구서 · 계약서"], ["none", "증빙 없음"]] };
+const EVN = Object.fromEntries(Object.values(EV).flat());
+const KN = { sale: "매출", buy: "매입", cost: "기타 경비" };
+let DB = { version: 1, rows: [] }, server = false, editing = null, saveT = 0;
+// 이 계정이 쓸 수 있는 메뉴 (서버가 정함. 화면은 따라서 숨길 뿐, 실제로 막는 건 서버)
+let ME = { owner: false, perms: [] }, LEDGER = true;
+const can = (k) => ME.owner || ME.perms.includes(k);
+const TABP = { dash: "dash", inbox: "inbox", quote: "quote", subs: "subs", stats: "stats", add: "ledger", list: "ledger", tax: "ledger" };
+function drawPass() { $("#passState").textContent = ME.toolPass ? "이 기기: 무제한 켜짐 ✓" : "이 기기: 꺼짐"; $("#passOn").hidden = ME.toolPass; $("#passOff").hidden = !ME.toolPass; }
+async function setPass(on) { const r = await fetch("/api/admin/tool-pass", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ on }) }); if (r.ok) { ME.toolPass = on; drawPass(); } }
+function applyPerms() {
+  $$("[data-tab]").forEach((b) => { const k = b.dataset.tab; b.hidden = k === "vault" ? !ME.owner : k === "set" ? false : !can(TABP[k]); });
+  $$(".navg").forEach((g) => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains("navg")) { if (!n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; });
+  $("#jlcCard").hidden = !ME.owner; $("#passCard").hidden = false; drawPass(); $("#bkCard").hidden = !LEDGER; $("#idDone").textContent = LEDGER ? "완료 처리 · 장부에 매출 기록" : "완료 처리";
+}
+
+// ── 저장: 서버(KV)가 연결돼 있으면 서버에, 아니면 이 브라우저에 ─────────
+async function boot() {
+  try { const r = await fetch("/api/admin/me", { credentials: "same-origin" }); if (r.status === 401) return location.reload(); const j = await r.json(); ME = { owner: !!j.owner, perms: j.perms || [], id: j.id, toolPass: !!j.toolPass }; } catch (e) {}
+  LEDGER = can("ledger"); applyPerms();
+  if (LEDGER) try { const r = await fetch("/api/admin/data", { credentials: "same-origin" }); if (r.status === 401) return location.reload(); const j = await r.json();
+    if (j.kv) { server = true; if (j.data) DB = j.data; }
+    // 서버 저장이 처음 켜졌을 때: 이 브라우저에만 있던 장부를 서버로 한 번 옮긴다 (브라우저 사본은 지우지 않음)
+    if (j.kv && !j.data) { try { const l = JSON.parse(localStorage.getItem("ut-ledger") || "null"); if (l) { DB = l; setTimeout(() => { persist(); $("#saved").textContent = "이 브라우저에 있던 장부를 서버로 옮겼습니다."; }, 0); } } catch (e) {} }
+  } catch (e) {}
+  if (!server && LEDGER) { try { const l = JSON.parse(localStorage.getItem("ut-ledger") || "null"); if (l) DB = l; } catch (e) {} }
+  $("#where").className = "note" + (server ? "" : " warn");
+  $("#where").textContent = server ? "장부는 서버에 저장됩니다. 어느 기기에서 로그인해도 같은 장부가 보입니다." : "지금은 장부가 이 브라우저에만 저장됩니다. 다른 기기에서는 보이지 않고, 브라우저 기록을 지우면 사라집니다. '설정 · 백업'에서 백업 파일을 자주 받아 두세요. (서버 저장을 켜려면 Cloudflare 에서 저장 공간 연결이 필요합니다)";
+  $("#pwCard").hidden = false; $("#priceCard").hidden = !can("settings");
+  if (ME.owner) try { const jr = await (await fetch("/api/admin/jlc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })).json();
+    $("#jlcState").textContent = jr.configured ? `열쇠가 연결되어 있습니다. (보내는 곳: ${jr.base})` : "아직 열쇠가 없습니다. Cloudflare 에 JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY 를 Secret 으로 넣은 뒤 다시 배포해야 합니다."; } catch (e) { $("#jlcState").textContent = "확인하지 못했습니다."; }
+  if (can("settings")) { try { const pr = (await (await fetch("/api/admin/price", { credentials: "same-origin" })).json()).price || {}; for (const [k, v] of Object.entries(pr)) if (pf[k]) pf[k].value = v; } catch (e) {} }
+  years(); render();
+}
+function persist() {
+  if (!LEDGER) return;
+  if (!server) { try { localStorage.setItem("ut-ledger", JSON.stringify(DB)); } catch (e) {} return; }
+  clearTimeout(saveT); saveT = setTimeout(async () => {
+    const r = await fetch("/api/admin/data", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(DB) });
+    $("#saved").textContent = r.ok ? "서버에 저장했습니다." : "서버 저장 실패. 잠시 후 다시 기록해 주세요.";
+  }, 400);
+}
+
+// ── 입력 ────────────────────────────────────────────────
+const F = $("#f");
+const evFill = () => { const k = F.kind.value, cur = F.evidence.value; F.evidence.innerHTML = EV[k].map(([v, t]) => `<option value="${v}">${t}</option>`).join(""); if (EV[k].some(([v]) => v === cur)) F.evidence.value = cur;
+  $("#vatWrap").hidden = k === "cost"; $("#ndWrap").hidden = k !== "buy"; preview(); };
+function calcRow() {
+  const k = F.kind.value, amt = num(F.amount.value), rate = k === "cost" ? 0 : Number(F.vatType.value) / 100;
+  const supply = F.mode.value === "total" ? Math.round(amt / (1 + rate)) : amt, vat = F.mode.value === "total" ? amt - supply : Math.round(supply * rate);
+  return { supply, vat };
+}
+function preview() { const { supply, vat } = calcRow(); $("#amtLabel").textContent = F.mode.value === "total" ? "합계 금액 (원)" : "공급가액 (원)";
+  $("#preview").textContent = num(F.amount.value) ? `공급가액 ${won(supply)}원 + 부가세 ${won(vat)}원 = 합계 ${won(supply + vat)}원` : ""; }
+["kind"].forEach((n) => F[n].addEventListener("change", evFill));
+["mode", "vatType", "amount"].forEach((n) => F[n].addEventListener("input", preview));
+F.addEventListener("submit", (e) => {
+  e.preventDefault(); const { supply, vat } = calcRow(); if (!supply && !vat) return;
+  const row = { id: editing || crypto.randomUUID(), date: F.date.value, kind: F.kind.value, biz: F.biz.value, partner: F.partner.value.trim(), item: F.item.value.trim(),
+    supply, vat, evidence: F.evidence.value, nodeduct: F.kind.value === "buy" && F.nodeduct.checked, memo: F.memo.value.trim(), at: Date.now() };
+  const i = DB.rows.findIndex((r) => r.id === row.id); if (i >= 0) DB.rows[i] = row; else DB.rows.push(row);
+  persist(); $("#saved").textContent = (editing ? "수정했습니다: " : "기록했습니다: ") + `${KN[row.kind]} ${won(row.supply + row.vat)}원`;
+  const keep = { date: F.date.value, kind: F.kind.value, biz: F.biz.value, mode: F.mode.value };
+  F.reset(); Object.assign(F, {}); for (const [k, v] of Object.entries(keep)) F[k].value = v; evFill(); editing = null; $("#cancelEdit").hidden = true; $("#saveBtn").textContent = "기록하기"; years(); render();
+});
+$("#cancelEdit").addEventListener("click", () => { editing = null; F.reset(); F.date.value = today(); evFill(); $("#cancelEdit").hidden = true; $("#saveBtn").textContent = "기록하기"; });
+const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+F.date.value = today(); evFill();
+
+// ── 장부 ────────────────────────────────────────────────
+function years() {
+  const ys = [...new Set(DB.rows.map((r) => r.date.slice(0, 4)).concat(today().slice(0, 4)))].sort().reverse();
+  for (const id of ["#ly", "#ty"]) { const s = $(id), cur = s.value; s.innerHTML = ys.map((y) => `<option>${y}</option>`).join(""); if (ys.includes(cur)) s.value = cur; }
+  if ($("#lm").options.length < 2) $("#lm").innerHTML += Array.from({ length: 12 }, (_, i) => `<option value="${String(i + 1).padStart(2, "0")}">${i + 1}월</option>`).join("");
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function listRows() {
+  const y = $("#ly").value, m = $("#lm").value, k = $("#lk").value, b = $("#lb").value;
+  return DB.rows.filter((r) => r.date.startsWith(y + (m ? "-" + m : "")) && (!k || r.kind === k) && (!b || r.biz === b)).sort((a, c) => c.date.localeCompare(a.date) || c.at - a.at);
+}
+function render() {
+  const rows = listRows(), s = (k, f) => rows.filter((r) => r.kind === k).reduce((t, r) => t + f(r), 0);
+  const sale = s("sale", (r) => r.supply), buy = s("buy", (r) => r.supply), cost = s("cost", (r) => r.supply);
+  $("#listSum").innerHTML = `<div><small>매출 (공급가액)</small><b>${won(sale)}원</b></div><div><small>매입 (공급가액)</small><b>${won(buy)}원</b></div><div><small>기타 경비</small><b>${won(cost)}원</b></div><div><small>남은 금액 (매출 − 매입 − 경비)</small><b class="${sale - buy - cost < 0 ? "bad" : "good"}">${won(sale - buy - cost)}원</b></div>`;
+  $("#rows").innerHTML = rows.map((r) => `<tr><td>${r.date}</td><td><span class="tag ${r.kind}">${KN[r.kind]}</span></td><td>${esc(r.biz || "")}</td><td>${esc(r.partner)}${r.item ? "<br><span class=muted>" + esc(r.item) + "</span>" : ""}${r.memo ? "<br><span class=muted>" + esc(r.memo) + "</span>" : ""}</td><td>${(Object.fromEntries(EV[r.kind] || [])[r.evidence] || EVN[r.evidence]) || ""}${r.nodeduct ? "<br><span class=muted>불공제</span>" : ""}</td><td class="n">${won(r.supply)}</td><td class="n">${won(r.vat)}</td><td class="n">${won(r.supply + r.vat)}</td><td><button class="btn sm" data-edit="${r.id}">수정</button> <button class="btn sm" data-del="${r.id}">삭제</button></td></tr>`).join("") || `<tr><td colspan="9" class="muted">이 기간에 기록이 없습니다. '기록 입력'에서 첫 기록을 남겨 주세요.</td></tr>`;
+  tax();
+}
+["#ly", "#lm", "#lk", "#lb"].forEach((q) => $(q).addEventListener("change", render));
+$("#rows").addEventListener("click", (e) => {
+  const d = e.target.dataset;
+  if (d.del && confirm("이 기록을 지울까요?")) { DB.rows = DB.rows.filter((r) => r.id !== d.del); persist(); render(); }
+  if (d.edit) { const r = DB.rows.find((x) => x.id === d.edit); editing = r.id; F.date.value = r.date; F.kind.value = r.kind; evFill(); F.biz.value = r.biz || "공통"; F.partner.value = r.partner; F.item.value = r.item || "";
+    F.mode.value = "supply"; F.amount.value = r.supply; F.vatType.value = r.vat ? "10" : "0"; F.evidence.value = r.evidence; F.nodeduct.checked = !!r.nodeduct; F.memo.value = r.memo || ""; preview();
+    $("#cancelEdit").hidden = false; $("#saveBtn").textContent = "수정 저장"; tab("add"); }
+});
+$("#csv").addEventListener("click", () => {
+  const head = ["날짜", "구분", "사업", "거래처", "품목", "증빙", "매입세액 불공제", "공급가액", "부가세", "합계", "메모"];
+  const lines = [head].concat(listRows().map((r) => [r.date, KN[r.kind], r.biz, r.partner, r.item, (Object.fromEntries(EV[r.kind] || [])[r.evidence] || EVN[r.evidence]), r.nodeduct ? "예" : "", r.supply, r.vat, r.supply + r.vat, r.memo]));
+  const csv = "﻿" + lines.map((l) => l.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  dl(new Blob([csv], { type: "text/csv" }), `유어팀_장부_${$("#ly").value}${$("#lm").value ? "-" + $("#lm").value : ""}.csv`);
+});
+const dl = (b, n) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); };
+
+// ── 세금 계산 (추정) ──────────────────────────────────────
+// 종합소득세 세율 (2023년 귀속부터 적용 중인 구간)
+const BR = [[14e6, .06, 0], [50e6, .15, 1.26e6], [88e6, .24, 5.76e6], [150e6, .35, 15.44e6], [300e6, .38, 19.94e6], [500e6, .40, 25.94e6], [1e9, .42, 35.94e6], [Infinity, .45, 65.94e6]];
+const incomeTax = (base) => { if (base <= 0) return { tax: 0, rate: 0 }; const b = BR.find(([up]) => base <= up); return { tax: Math.max(0, base * b[1] - b[2]), rate: b[1] }; };
+function tax() {
+  const y = $("#ty").value, simple = $("#ttype").value === "simple", rate = Number($("#trate").value) / 100;
+  $("#rateWrap").hidden = !simple;
+  const inYear = DB.rows.filter((r) => r.date.startsWith(y));
+  const half = (h) => inYear.filter((r) => (Number(r.date.slice(5, 7)) <= 6) === (h === 1));
+  const deductible = (r) => r.kind === "buy" && !r.nodeduct && ["tax_invoice", "card", "cash_receipt"].includes(r.evidence);
+  let cardLeft = 10e6, vatTotal = 0;
+  const vatHtml = [1, 2].map((h) => {
+    const rs = half(h), saleVat = rs.filter((r) => r.kind === "sale").reduce((t, r) => t + r.vat, 0), saleAll = rs.filter((r) => r.kind === "sale").reduce((t, r) => t + r.supply + r.vat, 0);
+    const buyVat = rs.filter(deductible).reduce((t, r) => t + r.vat, 0), buyAll = rs.filter((r) => r.kind === "buy" && ["tax_invoice", "card", "cash_receipt"].includes(r.evidence)).reduce((t, r) => t + r.supply + r.vat, 0);
+    const cardSales = rs.filter((r) => r.kind === "sale" && ["card", "cash_receipt", "platform"].includes(r.evidence)).reduce((t, r) => t + r.supply + r.vat, 0);
+    let lines, due;
+    if (!simple) {
+      const pre = saleVat - buyVat, card = $("#tcard").checked ? Math.min(cardSales * 0.013, cardLeft, Math.max(0, pre)) : 0; cardLeft -= card; due = pre - card;
+      lines = [["매출세액 (받은 부가세)", saleVat], ["매입세액 공제 (낸 부가세 중 증빙 있는 것)", -buyVat], ["카드 · 현금영수증 매출 공제 (1.3%)", -card]];
+    } else {
+      const base = saleAll * rate * 0.1, cr = buyAll * 0.005; due = Math.max(0, base - cr);
+      lines = [["납부세액 = 매출(부가세 포함) × 부가가치율 × 10%", base], ["매입 세금계산서 등 공제 (0.5%)", -cr]];
+      if (saleAll < 48e6) lines.push(["연 매출 4,800만 원 미만이면 납부 면제일 수 있음", 0]);
+    }
+    vatTotal += Math.max(0, due);
+    const when = h === 1 ? `${y}년 7월 25일까지 신고` : `${Number(y) + 1}년 1월 25일까지 신고`;
+    return `<table class="calc"><tr><th colspan="2">${h}기 (${h === 1 ? "1 ~ 6월" : "7 ~ 12월"}) · ${when}</th></tr>${lines.map(([a, v]) => `<tr><td>${a}</td><td class="n">${won(v)}원</td></tr>`).join("")}<tr class="tot"><td>${due < 0 ? "돌려받을 부가세 (환급)" : "낼 부가세"}</td><td class="n">${won(Math.abs(due))}원</td></tr></table>`;
+  }).join("");
+  $("#vatTables").innerHTML = vatHtml;
+  const rev = inYear.filter((r) => r.kind === "sale").reduce((t, r) => t + r.supply, 0);
+  const exp = inYear.filter((r) => r.kind !== "sale").reduce((t, r) => t + r.supply + (r.kind === "buy" && !deductible(r) ? r.vat : 0), 0) + (simple ? inYear.filter((r) => r.kind === "buy").reduce((t, r) => t + (deductible(r) ? r.vat : 0), 0) : 0);
+  const inc = Math.max(0, rev - exp), ded = Number($("#tfam").value || 1) * 1.5e6 + num($("#tded").value), base = Math.max(0, inc - ded), it = incomeTax(base), local = it.tax * 0.1;
+  $("#incomeTable").innerHTML = [["수입금액 (매출 공급가액 합계)", rev], ["필요경비 (매입 · 경비, 공제받지 못한 부가세 포함)", -exp], ["사업소득금액", inc], [`인적공제 (1인당 150만 원) + 그 밖의 공제`, -ded], ["과세표준", base], [`산출세액 (세율 ${Math.round(it.rate * 100)}% 구간)`, it.tax], ["지방소득세 (소득세의 10%)", local]]
+    .map(([a, v]) => `<tr><td>${a}</td><td class="n">${won(v)}원</td></tr>`).join("") + `<tr class="tot"><td>예상 종합소득세 + 지방소득세</td><td class="n">${won(it.tax + local)}원</td></tr>`;
+  $("#taxSum").innerHTML = `<div><small>${y}년 매출 (공급가액)</small><b>${won(rev)}원</b></div><div><small>${y}년 예상 부가세 (1기 + 2기)</small><b>${won(vatTotal)}원</b></div><div><small>${y}년 예상 종합소득세 + 지방소득세</small><b>${won(it.tax + local)}원</b></div><div><small>세금 낸 뒤 남는 돈 (추정)</small><b class="${inc - it.tax - local < 0 ? "bad" : "good"}">${won(inc - it.tax - local)}원</b></div>`;
+}
+["#ty", "#ttype", "#trate", "#tfam", "#tded", "#tcard"].forEach((q) => $(q).addEventListener("input", tax));
+
+// ── 관리자 계정 (사장님 계정에만 보임) ──────────────────────
+async function users(method, body, q) {
+  const r = await fetch("/api/admin/users" + (q || ""), { method: method || "GET", credentials: "same-origin", headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 403) return null; return r.json().catch(() => ({}));
+}
+let ALLP = {};
+const permBoxes = (on, uid) => Object.entries(ALLP).map(([k, t]) => `<label class="pchk"><input type="checkbox" value="${k}"${on.includes(k) ? " checked" : ""}${uid ? ` data-uperm="${esc(uid)}"` : ""}>${esc(t)}</label>`).join("");
+function drawUsers(j) {
+  if (!j) return; $("#usersCard").hidden = false; ALLP = j.all || ALLP;
+  $("#urows").innerHTML = `<tr><td><b>${esc(j.owner || "")}</b></td><td>사장님 (기본 계정)</td><td>-</td><td>전체 (모델 보관함 포함)</td><td></td></tr>` + (j.list || []).map((u) => `<tr><td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${esc(u.at)}</td><td>${permBoxes(u.perms || [], u.id)}</td><td><button class="btn sm" data-udel="${esc(u.id)}">지우기</button></td></tr>`).join("");
+  if (!$("#uaddP").dataset.done) { $("#uaddP").innerHTML = "쓸 수 있는 메뉴: " + permBoxes(["dash", "inbox", "stats"]); $("#uaddP").dataset.done = 1; }
+}
+$("#urows").addEventListener("change", async (e) => { const b = e.target.closest("[data-uperm]"); if (!b) return; const id = b.dataset.uperm;
+  const perms = $$(`[data-uperm="${CSS.escape(id)}"]`).filter((x) => x.checked).map((x) => x.value), j = await users("PUT", { id, perms });
+  $("#uMsg").textContent = j && !j.error ? `${id} 계정의 메뉴를 바꿨습니다. 그 사람이 새로고침하면 반영됩니다.` : "바꾸지 못했습니다."; });
+$("#uadd").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target, v = (n) => f.querySelector(`[name="${n}"]`).value, j = await users("POST", { id: v("id"), name: v("name"), pw: v("pw"), perms: [...f.querySelectorAll("#uaddP input:checked")].map((x) => x.value) });
+  const E = { id: "아이디는 영문 소문자 · 숫자로 3~30자, 기본 계정과 다른 이름이어야 합니다.", dup: "이미 있는 아이디입니다.", short: "비밀번호는 10자 이상이어야 합니다.", max: "계정은 10개까지 만들 수 있습니다." };
+  if (!j) return; if (j.kv === false) { $("#uMsg").textContent = "서버 저장 공간(KV)이 연결되어 있지 않아 계정을 만들 수 없습니다."; return; } if (j.error) { $("#uMsg").textContent = E[j.error] || "만들지 못했습니다."; return; }
+  $("#uMsg").textContent = "만들었습니다. 아이디와 비밀번호를 그 사람에게 직접 전해 주세요."; f.reset(); $("#uaddP").dataset.done = ""; drawUsers(j); });
+$("#urows").addEventListener("click", async (e) => { const b = e.target.closest("[data-udel]"); if (!b) return;
+  if (!confirm(b.dataset.udel + " 계정을 지울까요? 그 사람은 바로 로그아웃됩니다.")) return; drawUsers(await users("DELETE", null, "?id=" + encodeURIComponent(b.dataset.udel))); });
+// ── 문의함 새 글 배지 · 휴대폰 알림 ─────────────────────────
+async function inboxBadge() {
+  try { const r = await fetch("/api/admin/leads", { credentials: "same-origin" }); if (!r.ok) return; const j = await r.json(), n = (j.rows || []).filter((l) => l.status === "new").length;
+    const b = $("#inboxBadge"); b.textContent = n > 99 ? "99+" : String(n); b.hidden = !n; document.title = (n ? `(${n}) ` : "") + document.title.replace(/^\(\d+\+?\) /, ""); } catch (e) {}
+}
+inboxBadge(); setInterval(inboxBadge, 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) inboxBadge(); });
+async function alertState() {
+  const r = await fetch("/api/admin/alert", { credentials: "same-origin" }); if (!r.ok) return; const j = await r.json(); $("#alertCard").hidden = false;
+  $("#alertState").textContent = `문자(알리고) ${j.sms ? "켜짐" : "연결 안 됨"} · 텔레그램 ${j.tg ? "켜짐" : "연결 안 됨"}`; $("#alertTest").disabled = !(j.sms || j.tg);
+}
+alertState().catch(() => {});
+$("#alertTest").addEventListener("click", async () => { $("#alertMsg").textContent = "보내는 중…"; const j = await (await fetch("/api/admin/alert", { method: "POST", credentials: "same-origin" })).json().catch(() => ({}));
+  $("#alertMsg").textContent = j.sent ? (j.ok ? "보냈습니다. 휴대폰을 확인해 주세요." : "보내지 못한 곳이 있습니다. 열쇠 값을 확인해 주세요.") : "연결된 알림이 없습니다."; });
+// ── 백업 · 비밀번호 ─────────────────────────────────────────
+$("#bk").addEventListener("click", () => dl(new Blob([JSON.stringify(DB, null, 1)], { type: "application/json" }), `유어팀_장부_백업_${today()}.json`));
+$("#rs").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); if (!Array.isArray(j.rows)) throw 0;
+  if (!confirm(`백업의 기록 ${j.rows.length}건으로 지금 장부(${DB.rows.length}건)를 바꿀까요?`)) return; DB = j; persist(); years(); render(); alert("불러왔습니다."); } catch { alert("백업 파일이 아닙니다."); } });
+$("#pw").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target;
+  const r = await fetch("/api/admin/password", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ current: f.current.value, next: f.next.value }) });
+  const j = await r.json().catch(() => ({})); $("#pwMsg").textContent = r.ok ? "바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요." : j.error === "current" ? "지금 비밀번호가 맞지 않습니다." : j.error === "short" ? "새 비밀번호는 10자 이상이어야 합니다." : "바꾸지 못했습니다."; if (r.ok) f.reset(); });
+
+// ── 문의함 · 견적서 ─────────────────────────────────────────
+const ST = { new: "신규", quoted: "견적 보냄", accepted: "주문 확정", paid: "결제 완료", making: "제작 중", shipped: "발송", done: "완료", lost: "보류 · 취소" };
+let LEADS = [], cur = null;
+const tKST = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
+const MESH = /\.(stl|obj|3mf|ply|off|glb|gltf|amf|step|stp|iges|igs)$/i;
+async function inbox() {
+  const j = await (await fetch("/api/admin/leads", { credentials: "same-origin" })).json().catch(() => ({}));
+  if (!j.kv) { $("#irows").innerHTML = '<tr><td colspan="5" class="muted">서버 저장 공간이 연결되어 있지 않습니다.</td></tr>'; return; }
+  LEADS = j.rows || []; drawInbox();
+}
+// 견적을 보내고 3일 넘게 답이 없는 손님 (서버의 staleLead 와 같은 기준). '연락했어요'를 누르면 3일 동안 빠진다
+const FOLLOW = 3 * 864e5, stale = (l, now = Date.now()) => l.status === "quoted" && now - (l.quotedAt || l.updatedAt || l.at || now) > FOLLOW && !(l.followAt && now - l.followAt < FOLLOW);
+function drawInbox() {
+  { const n = LEADS.filter((l) => l.status === "new").length, b = $("#inboxBadge"); b.textContent = n > 99 ? "99+" : String(n); b.hidden = !n; }
+  const fl = $("#ifl").value, rows = LEADS.filter((l) => !fl || (fl === "stale" ? stale(l) : l.status === fl)), c = (k) => LEADS.filter((l) => l.status === k).length;
+  $("#iSum").innerHTML = `<div><small>신규</small><b class="${c("new") ? "bad" : ""}">${c("new")}</b></div><div><small>견적 보냄</small><b>${c("quoted")}</b></div><div><small>주문 확정 · 제작 중</small><b>${c("accepted") + c("making")}</b></div><div><small>완료 금액 합계</small><b class="good">${won(LEADS.filter((l) => l.status === "done").reduce((s, l) => s + (+l.amount || 0), 0))}원</b></div>`;
+  $("#irows").innerHTML = rows.map((l) => `<tr data-id="${esc(l.id)}" style="cursor:pointer"><td>${tKST(l.at)}</td><td><b>${esc(l.name || "")}</b><br><span class="muted">${esc(l.phone || "")} ${esc(l.email || "")}</span></td><td>${esc((l.message || "").slice(0, 90))}${l.file ? '<br><span class="muted">📎 ' + esc(l.file.name) + "</span>" : ""}</td><td><span class="tag ${l.status === "new" ? "sale" : "cost"}">${ST[l.status] || l.status}</span></td><td class="n">${l.amount ? won(l.amount) : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">문의가 없습니다.</td></tr>';
+}
+$("#irows").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) openLead(tr.dataset.id); });
+$("#ifl").addEventListener("change", drawInbox); $("#iload").addEventListener("click", inbox);
+function qRow(it = {}) { const d = document.createElement("div"); d.className = "row"; d.style.marginTop = "6px";
+  d.innerHTML = `<label style="flex:2">품목<input class="qn" value="${esc(it.name || "")}"></label><label>수량<input class="qq" type="number" min="1" value="${it.qty || 1}" style="width:80px"></label><label>단가 (원)<input class="qp" inputmode="numeric" value="${it.price || ""}" style="width:130px"></label><button type="button" class="btn sm">빼기</button>`;
+  d.querySelector("button").addEventListener("click", () => d.remove()); $("#qItems").appendChild(d); }
+// ── 외주 생산 가격 계산 (서버 즉시 견적과 같은 공식) ──────────────
+let QC = null;
+async function qcfg() { if (QC) return QC; try { const r = await fetch("/api/admin/quote", { credentials: "same-origin" }); if (r.ok) { const j = await r.json(); if (j.cfg) QC = { ...j.cfg, fxNow: j.fx && j.fx.rate }; } } catch (e) {} return QC; }
+let xKrw = 0;
+async function xCalc() {
+  const usd = +$("#xUsd").value || 0, sh = +$("#xShip").value || 0, c = await qcfg(); xKrw = 0; $("#xAdd").disabled = true;
+  if (!usd) { $("#xOut").textContent = "달러 금액을 넣으면 손님 가격이 계산됩니다."; return; }
+  if (!c || !c.fxNow) { $("#xOut").textContent = "환율 · 마진 설정을 불러오지 못했습니다."; return; }
+  const ship = sh || c.ship, raw = (usd + ship) * (1 + c.customs / 100) * c.fxNow * c.margin;
+  xKrw = Math.max(c.min, Math.ceil(raw / 100) * 100); $("#xAdd").disabled = false;
+  $("#xOut").innerHTML = `손님 가격 <b>${won(xKrw)}원</b> (부가세 포함) = (원가 $${usd.toFixed(2)} + 배송 $${ship.toFixed(2)}${sh ? "" : " · 기본값"}) × 관부가세 ${c.customs}% × 환율 ${won(c.fxNow)}원 × 마진 ${c.margin}배 · 남는 돈 약 ${won(xKrw - xKrw / c.margin)}원`;
+}
+["#xUsd", "#xShip"].forEach((q) => $(q).addEventListener("input", xCalc));
+$("#xAdd").addEventListener("click", () => { if (!xKrw) return; const blank = [...$("#qItems").children].find((d) => !d.querySelector(".qp").value.trim());
+  if (blank) { blank.querySelector(".qp").value = xKrw; blank.querySelector(".qn").value = blank.querySelector(".qn").value.trim() || "3D프린팅 제작 (특수 소재)"; } else qRow({ name: "3D프린팅 제작 (특수 소재)", qty: 1, price: xKrw }); $("#qVat").checked = true; $("#idAmount").value = xKrw; $("#xOut").insertAdjacentHTML("beforeend", "<br>견적서 항목에 넣었습니다(단가에 부가세 포함으로 표시)."); });
+function openLead(id) {
+  cur = LEADS.find((l) => l.id === id); if (!cur) return;
+  $("#idet").hidden = false; $("#idTitle").textContent = `${cur.name || "이름 없음"} · ${tKST(cur.at)}`;
+  const f = cur.file, fileUrl = f ? "/api/admin/lead-file?id=" + encodeURIComponent(cur.id) : "";
+  $("#idBody").innerHTML = `<table class="calc">${[["연락처", cur.phone], ["이메일", cur.email], ["들어온 페이지", cur.page], ["예산", cur.budget], ["알게 된 경로", cur.funnel], ["광고", [cur.utm_source, cur.utm_medium, cur.utm_campaign].filter(Boolean).join(" / ")], ["이전 페이지", cur.referrer]]
+    .filter(([, v]) => v).map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table><pre style="white-space:pre-wrap;background:#f4f5f7;padding:12px;margin-top:10px;font:inherit">${esc(cur.message || "")}</pre>` +
+    (f ? `<p>📎 ${esc(f.name)} (${(f.size / 1048576).toFixed(2)} MB) <a class="btn sm" href="${fileUrl}">내려받기</a> ${MESH.test(f.name) ? `<a class="btn sm" target="_blank" href="/3d-viewer/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">3D 뷰어로 보기</a> <a class="btn sm" target="_blank" href="/3d-tools/stl-check/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">오류 검사</a>` : ""}</p>` : "") +
+    (cur.qdoc ? `<p>견적서: <a target="_blank" href="${"/q/" + esc(cur.qdoc)}">/q/${esc(cur.qdoc)}</a></p>` : "");
+  $("#idStatus").value = cur.status || "new"; $("#idAmount").value = cur.amount || ""; $("#idCarrier").value = (cur.ship && cur.ship.carrier) || ""; $("#idShipNo").value = (cur.ship && cur.ship.no) || ""; $("#idNotes").value = cur.notes || ""; $("#idMsg").textContent = ""; $("#qLink").textContent = ""; $("#qMsg").textContent = "";
+  $("#qItems").innerHTML = ""; qRow({ name: (cur.message || "").match(/\[만들 물건\] ([^\n]+)/)?.[1]?.slice(0, 80) || "3D프린팅 출력", qty: 1 });
+  const x = cur.ext || {}; $("#xUsd").value = x.usd || ""; $("#xShip").value = x.ship || ""; $("#xNo").value = x.no || ""; $("#xStage").value = x.stage || ""; $("#xCarrier").value = x.carrier || ""; $("#xTrack").value = x.track || ""; $("#xEta").value = x.eta || ""; xCalc();
+  { const q = cur.status === "quoted", days = Math.floor((Date.now() - (cur.quotedAt || cur.updatedAt || cur.at)) / 864e5);
+    $("#idFollow").hidden = !q;
+    if (q) $("#idBody").insertAdjacentHTML("afterbegin", `<p class="note${stale(cur) ? " warn" : ""}">견적을 보낸 지 ${days}일${cur.followAt ? ` · 마지막 연락 ${tKST(cur.followAt).slice(0, 10)}` : ""}${stale(cur) ? " — 답이 없어요. 전화나 문자로 한 번 연락해 보세요." : ""}</p>`); }
+  $("#idet").scrollIntoView({ behavior: "smooth" });
+}
+$("#idClose").addEventListener("click", () => { $("#idet").hidden = true; });
+$("#qAdd").addEventListener("click", () => qRow());
+async function saveLead(extra) {
+  const body = { id: cur.id, status: $("#idStatus").value, notes: $("#idNotes").value, amount: num($("#idAmount").value), ship: { carrier: $("#idCarrier").value, no: $("#idShipNo").value }, ext: { usd: +$("#xUsd").value || 0, ship: +$("#xShip").value || 0, no: $("#xNo").value, stage: $("#xStage").value, carrier: $("#xCarrier").value, track: $("#xTrack").value, eta: $("#xEta").value }, ...extra };
+  const r = await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({})); if (j.lead) Object.assign(cur, j.lead); drawInbox(); return r.ok && j.ok;
+}
+$("#idShipNo").addEventListener("change", () => { if ($("#idShipNo").value.trim() && $("#idCarrier").value && !["shipped", "done"].includes($("#idStatus").value)) $("#idStatus").value = "shipped"; });
+$("#idFollow").addEventListener("click", async () => { const ok = await saveLead({ followAt: Date.now() }); if (ok) openLead(cur.id); $("#idMsg").textContent = ok ? "연락 기록을 남겼습니다. 3일 뒤에도 답이 없으면 다시 알려 드립니다." : "저장하지 못했습니다."; });
+$("#idSave").addEventListener("click", async () => { $("#idMsg").textContent = (await saveLead()) ? "저장했습니다." : "저장하지 못했습니다."; });
+$("#idDone").addEventListener("click", async () => {
+  const amt = num($("#idAmount").value); if (!amt) { $("#idMsg").textContent = "금액(부가세 포함)을 먼저 넣어 주세요."; $("#idAmount").focus(); return; }
+  if (!LEDGER) { $("#idStatus").value = "done"; const ok = await saveLead({ doneAt: Date.now() }); $("#idMsg").textContent = ok ? "완료 처리했습니다. (장부 기록은 장부 권한이 있는 계정이 합니다)" : "저장하지 못했습니다."; return; }
+  if (cur.ledgerId && !confirm("이미 장부에 기록한 문의입니다. 한 번 더 기록할까요?")) return;
+  const ev = prompt("증빙을 골라 숫자로 넣어 주세요.\n1 세금계산서 발행  2 카드 결제  3 현금영수증 발행  4 플랫폼 정산  5 증빙 없음", "1"); if (ev === null) return;
+  const evidence = ["tax_invoice", "card", "cash_receipt", "platform", "none"][(+ev || 5) - 1] || "none";
+  const supply = Math.round(amt / 1.1), row = { id: crypto.randomUUID(), date: today(), kind: "sale", biz: "3D프린팅", partner: cur.name || "", item: "문의 " + tKST(cur.at).slice(0, 10) + " 건", supply, vat: amt - supply, evidence, nodeduct: false, memo: "문의함에서 기록", at: Date.now() };
+  DB.rows.push(row); persist(); years(); render();
+  $("#idStatus").value = "done"; const ok = await saveLead({ doneAt: Date.now(), ledgerId: row.id });
+  $("#idMsg").textContent = ok ? `완료 처리하고 장부에 매출 ${won(amt)}원(공급가액 ${won(supply)} + 부가세 ${won(amt - supply)})을 기록했습니다.` : "장부에는 기록했지만 문의 상태 저장에 실패했습니다.";
+});
+$("#idDel").addEventListener("click", async () => { if (!confirm("이 문의와 첨부 파일을 지울까요? 되돌릴 수 없습니다.")) return;
+  await fetch("/api/admin/leads", { method: "DELETE", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: cur.id }) });
+  LEADS = LEADS.filter((l) => l.id !== cur.id); $("#idet").hidden = true; drawInbox(); });
+$("#qMake").addEventListener("click", async () => {
+  const items = [...$("#qItems").children].map((d) => ({ name: d.querySelector(".qn").value.trim(), qty: +d.querySelector(".qq").value, price: num(d.querySelector(".qp").value) })).filter((i) => i.name && i.qty && i.price);
+  if (!items.length) { $("#qMsg").textContent = "품목 · 수량 · 단가를 넣어 주세요."; return; }
+  const r = await fetch("/api/admin/qdocs", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ lead: cur.id, customer: cur.name || "", items, vatIncluded: $("#qVat").checked, validDays: +$("#qDays").value, memo: $("#qMemo").value }) });
+  const j = await r.json().catch(() => ({})); if (!j.ok) { $("#qMsg").textContent = "만들지 못했습니다."; return; }
+  cur.qdoc = j.id; cur.status = cur.status === "new" ? "quoted" : cur.status; cur.amount = j.sum.total; $("#idStatus").value = cur.status; $("#idAmount").value = j.sum.total; drawInbox();
+  $("#qMsg").textContent = `견적서를 만들었습니다. 합계 ${won(j.sum.total)}원 (공급가액 ${won(j.sum.supply)} + 부가세 ${won(j.sum.vat)})`;
+  $("#qLink").innerHTML = `<input readonly value="${esc(j.url)}" style="width:100%"> <a class="btn sm" target="_blank" href="${esc(j.url)}">열어 보기</a> <button class="btn sm" type="button" id="qCopy">주소 복사</button>`;
+  $("#qCopy").addEventListener("click", () => navigator.clipboard?.writeText(j.url).then(() => { $("#qCopy").textContent = "복사했습니다"; }));
+});
+const bf = $("#bf");
+bf.addEventListener("submit", async (e) => { e.preventDefault(); const r = await fetch("/api/admin/bank", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: bf.text.value }) }); $("#bfMsg").textContent = r.ok ? "저장했습니다." : "저장하지 못했습니다."; });
+document.querySelectorAll("[data-tab=inbox]").forEach((b) => b.addEventListener("click", async () => { inbox(); try { const j = await (await fetch("/api/admin/bank", { credentials: "same-origin" })).json(); bf.text.value = j.text || ""; } catch (e) {} }));
+// ── 한눈에 ───────────────────────────────────────────────
+$("#dm").value = today().slice(0, 7);
+async function dash() {
+  const m = $("#dm").value, [st, ld] = await Promise.all([fetch("/api/admin/stats?m=" + m, { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({})), fetch("/api/admin/leads", { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}))]);
+  if (ld.rows) LEADS = ld.rows;
+  const by = {}; for (const [k, n] of Object.entries(st.stats || {})) { const [ev, path] = k.split("|"); (by[path] = by[path] || { open: 0, export: 0, quote: 0, lead: 0 })[ev] = n; }
+  const T = Object.values(by).reduce((s, v) => ({ open: s.open + v.open, quote: s.quote + v.quote, lead: s.lead + v.lead }), { open: 0, quote: 0, lead: 0 });
+  const inM = LEADS.filter((l) => tKST(l.at).startsWith(m)), has = (l, ks) => ks.includes(l.status);
+  const leads = inM.length, quoted = inM.filter((l) => l.qdoc || has(l, ["quoted", "accepted", "paid", "making", "shipped", "done"])).length;
+  const won2 = inM.filter((l) => has(l, ["accepted", "paid", "making", "shipped", "done"])).length, paidN = inM.filter((l) => has(l, ["paid", "making", "shipped", "done"])).length;
+  const sales = DB.rows.filter((r) => r.kind === "sale" && r.date.startsWith(m)).reduce((s, r) => s + r.supply + r.vat, 0);
+  $("#dSum").innerHTML = `<div><small>문의</small><b>${won(leads)}건</b></div><div><small>견적 보냄</small><b>${won(quoted)}건</b></div><div><small>주문 확정</small><b>${won(won2)}건</b></div>${LEDGER ? `<div><small>매출 (부가세 포함, 장부)</small><b class="good">${won(sales)}원</b></div>` : ""}`;
+  const steps = [["무료 도구에서 파일 연 수", T.open], ["견적 버튼 누름", T.quote], ["문의", Math.max(leads, T.lead)], ["견적 보냄", quoted], ["주문 확정", won2], ["결제 · 제작 이후", paidN]], top = Math.max(1, ...steps.map((x) => x[1]));
+  $("#dFunnel").innerHTML = steps.map(([k, v], i) => `<div style="display:grid;grid-template-columns:170px 1fr 90px;gap:10px;align-items:center;margin:6px 0"><span>${k}</span><span style="background:#e9f0ff;height:22px;position:relative"><span style="position:absolute;inset:0 auto 0 0;width:${Math.max(1, v / top * 100)}%;background:#1747e6"></span></span><b class="n">${won(v)}${i ? `<small class="muted"> ${steps[i - 1][1] ? Math.round(v / steps[i - 1][1] * 100) + "%" : ""}</small>` : ""}</b></div>`).join("");
+  const tn = (p) => TOOLN[p] || p;
+  $("#dTools").innerHTML = Object.entries(by).sort((a, b) => b[1].lead - a[1].lead || b[1].open - a[1].open).slice(0, 10).map(([p, v]) => `<tr><td>${esc(tn(p))}</td><td class="n">${won(v.open)}</td><td class="n">${won(v.lead)}</td><td class="n">${v.open ? (v.lead / v.open * 100).toFixed(1) + "%" : "-"}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">이 달 도구 기록이 없습니다.</td></tr>';
+  const todo = [], c = (k) => LEADS.filter((l) => l.status === k).length;
+  if (c("new")) todo.push(`답하지 않은 새 문의 ${c("new")}건 — '문의함'에서 견적서를 보내 주세요.`);
+  { const st = LEADS.filter((l) => stale(l)); if (st.length) todo.push(`견적 보내고 3일 넘게 답이 없는 손님 ${st.length}명 (${st.slice(0, 3).map((l) => l.name || "이름 없음").join(", ")}${st.length > 3 ? " 외" : ""}) — 문의함 '답 없는 견적'에서 연락해 보세요.`); }
+  if (c("accepted")) todo.push(`주문 확정 후 입금 확인을 기다리는 건 ${c("accepted")}건`);
+  if (c("paid")) todo.push(`결제 완료 · 제작 시작 전 ${c("paid")}건`);
+  if (c("making")) todo.push(`제작 중 ${c("making")}건 — 발송하면 택배사 · 송장 번호를 넣어 주세요.`);
+  $("#dTodo").innerHTML = (todo.length ? todo : ["밀린 일이 없습니다."]).map((t) => `<li>${esc(t)}</li>`).join("");
+  { // JLC 누적 주문 (3D API 재신청 기준 $400): 문의함의 외주 주문 + 설정의 이전 주문
+    const c = await qcfg(), base = (c && c.jlcBase) || 0, ex = LEADS.filter((l) => l.ext && l.ext.no), sum = base + ex.reduce((s, l) => s + (l.ext.usd || 0) + (l.ext.ship || 0), 0), pct = Math.min(100, sum / 400 * 100);
+    $("#dJlc").innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>$${sum.toFixed(2)} / $400</b><span class="muted">${sum >= 400 ? "기준을 넘었습니다 — JLCAPI 에서 3D 권한을 다시 신청하세요." : `남은 금액 $${(400 - sum).toFixed(2)} · 외주 주문 ${ex.length}건${base ? ` + 이전 주문 $${base.toFixed(2)}` : ""}`}</span></div><div style="background:#e9f0ff;height:12px;margin-top:8px;border-radius:6px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${sum >= 400 ? "#1b8a3f" : "#1747e6"}"></div></div>`;
+  }
+}
+$("#dm").addEventListener("change", dash);
+document.querySelectorAll("[data-tab=dash]").forEach((b) => b.addEventListener("click", dash));
+// ── 즉시 견적 ─────────────────────────────────────────────
+const qf = $("#qf");
+async function qload(method, body) {
+  const r = await fetch("/api/admin/quote", { method: method || "GET", credentials: "same-origin", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({})); if (!j.cfg) { $("#qfMsg").textContent = "서버 저장 공간이 연결되어 있지 않습니다."; return; } QC = { ...j.cfg, fxNow: j.fx && j.fx.rate };
+  for (const k of ["margin", "customs", "ship", "min", "days"]) qf[k].value = j.cfg[k]; qf.fx.value = j.cfg.fx || ""; qf.jlcBase.value = j.cfg.jlcBase || ""; qf.on.checked = !!j.cfg.on;
+  $("#qfFx").textContent = `지금 쓰는 환율: 1 USD = ${won(j.fx.rate)}원 (${j.fx.src === "manual" ? "직접 지정" : j.fx.src === "auto" ? "자동, 하루 두 번 갱신" : "예비값"})` + (j.keys ? "" : " · JLC 열쇠가 없어 제휴 생산 견적은 나오지 않습니다.");
+  if (method === "PUT") $("#qfMsg").textContent = "저장했습니다. 바로 반영됩니다.";
+}
+qf.addEventListener("submit", (e) => { e.preventDefault(); qload("PUT", { on: qf.on.checked, margin: qf.margin.value, customs: qf.customs.value, ship: qf.ship.value, min: qf.min.value, fx: qf.fx.value, days: qf.days.value, jlcBase: qf.jlcBase.value }); });
+$("#qlog").addEventListener("click", async () => {
+  const j = await (await fetch("/api/admin/quotes", { credentials: "same-origin" })).json().catch(() => ({}));
+  const t = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
+  $("#qrows").innerHTML = (j.rows || []).map((r) => `<tr><td>${t(r.at)}</td><td>${esc(r.name)}</td><td>${esc(r.mat)}</td><td class="n">${r.qty}</td><td class="n">${(r.usd + r.ship).toFixed(2)}</td><td class="n">${won(r.fx)}</td><td class="n">${won(r.krw)}</td><td class="muted">${esc(r.page)}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">아직 기록이 없습니다.</td></tr>';
+});
+$("#jord").addEventListener("click", async () => {
+  $("#jordMsg").textContent = "불러오는 중…";
+  const j = await (await fetch("/api/admin/jlc/orders", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })).json().catch(() => ({}));
+  $("#jordMsg").textContent = j.error === "keys" ? "JLC 열쇠가 없습니다." : `JLC 응답 ${j.status || "-"}` + (j.status === 403 ? " (3D 권한 심사 중)" : "") + (j.trace ? ` · 추적 번호 ${j.trace}` : "");
+  $("#jordOut").hidden = false; $("#jordOut").textContent = JSON.stringify(j.data ?? j, null, 2);
+});
+document.querySelectorAll("[data-tab=quote]").forEach((b) => b.addEventListener("click", () => qload()));
+// ── JLC 연결 확인 ──────────────────────────────────────────
+$("#jf").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; let body;
+  try { body = JSON.parse(f.body.value || "{}"); } catch (x) { $("#jfMsg").textContent = "보낼 내용이 JSON 형식이 아닙니다."; return; }
+  if (/create|order\/submit|pay/i.test(f.path.value) && !confirm("주문을 만드는 주소처럼 보입니다. 실제 주문이 생길 수 있습니다. 그래도 보낼까요?")) return;
+  $("#jfMsg").textContent = "보내는 중…";
+  const r = await fetch("/api/admin/jlc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: f.path.value.trim(), body }) });
+  const j = await r.json().catch(() => ({ error: "답을 읽지 못했습니다." }));
+  $("#jfMsg").textContent = j.error ? j.error : `JLC 응답 ${j.status}` + (j.status === 401 ? " (서명 또는 열쇠가 맞지 않음)" : j.status === 403 ? " (권한 없음 · 심사 중이거나 IP 제한)" : "") + (j.trace ? ` · 추적 번호 ${j.trace}` : "");
+  $("#jOut").hidden = false; $("#jOut").textContent = JSON.stringify(j.data ?? j, null, 2); });
+// ── 단가 · 도구 통계 ─────────────────────────────────────────
+const pf = $("#pf");
+pf.addEventListener("submit", async (e) => { e.preventDefault(); const body = {}; for (const el of pf.elements) if (el.name) body[el.name] = num(el.value);
+  const r = await fetch("/api/admin/price", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  $("#pfMsg").textContent = r.ok ? "저장했습니다. 5분 안에 계산기에 반영됩니다." : "저장하지 못했습니다."; });
+const TOOLN = { "/3d-converter/": "3D 파일 변환기", "/3d-viewer/": "3D 뷰어", "/3d-tools/stl-check/": "STL 오류 검사", "/3d-tools/stl-repair/": "STL 자동 수리", "/3d-tools/print-weight/": "3D프린팅 무게 계산기", "/3d-tools/stl-resize/": "STL 크기 조절",
+  "/3d-tools/keychain-maker/": "키링 · 명판 만들기", "/3d-tools/lithophane/": "리토판 만들기", "/3d-converter/split-zip/": "3D 파일 분할 압축" };
+$("#sm").value = today().slice(0, 7);
+async function stats() {
+  const r = await fetch("/api/admin/stats?m=" + $("#sm").value, { credentials: "same-origin" }), j = await r.json().catch(() => ({}));
+  if (!j.kv) { $("#srows").innerHTML = '<tr><td colspan="6" class="muted">서버 저장 공간이 연결되어 있지 않아 통계를 모을 수 없습니다.</td></tr>'; return; }
+  const by = {}; for (const [k, n] of Object.entries(j.stats || {})) { const [ev, path] = k.split("|"); (by[path] = by[path] || { open: 0, export: 0, quote: 0, lead: 0 })[ev] = n; }
+  const rows = Object.entries(by).sort((a, b) => b[1].lead - a[1].lead || b[1].open - a[1].open);
+  const t = rows.reduce((s, [, v]) => ({ open: s.open + v.open, export: s.export + v.export, quote: s.quote + v.quote, lead: s.lead + v.lead }), { open: 0, export: 0, quote: 0, lead: 0 });
+  $("#sSum").innerHTML = `<div><small>파일 연 수</small><b>${won(t.open)}</b></div><div><small>내려받기</small><b>${won(t.export)}</b></div><div><small>견적 클릭</small><b>${won(t.quote)}</b></div><div><small>문의</small><b class="good">${won(t.lead)}</b></div>`;
+  const name = (p) => TOOLN[p] || (p.startsWith("/3d-converter/") ? p.slice(14, -1).toUpperCase().replace("-TO-", " → ") + " 변환" : p.startsWith("/3d-viewer/") ? p.slice(11, -1).toUpperCase() + " 뷰어" : p);
+  $("#srows").innerHTML = rows.map(([p, v]) => `<tr><td>${esc(name(p))}<br><span class="muted">${esc(p)}</span></td><td class="n">${won(v.open)}</td><td class="n">${won(v.export)}</td><td class="n">${won(v.quote)}</td><td class="n">${won(v.lead)}</td><td class="n">${v.open ? (v.lead / v.open * 100).toFixed(1) + "%" : "-"}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">이 달에는 아직 기록이 없습니다.</td></tr>';
+}
+$("#sload").addEventListener("click", stats);
+document.querySelectorAll("[data-tab=stats]").forEach((b) => b.addEventListener("click", stats));
+// ── 3D 도구 구독 ─────────────────────────────────────────
+const SUBN = { active: ["자동결제 이용 중", "good"], past_due: ["결제 재시도 중", "bad"], pass: ["30일 이용권", "good"], canceled: ["해지", ""], expired: ["만료", ""], never: ["구독 안 함", ""] };
+async function subs() {
+  const r = await fetch("/api/admin/subs", { credentials: "same-origin" }), j = await r.json().catch(() => ({}));
+  if (!j.kv) { $("#subSum").innerHTML = ""; $("#subReady").textContent = "로그인 · 구독 정보를 담을 저장 공간(KV)이 아직 연결되어 있지 않습니다."; $("#subRows").innerHTML = $("#payRows").innerHTML = ""; return; }
+  const rd = j.ready || {}, ok = (b) => (b ? "켜짐" : "준비 중");
+  $("#subReady").textContent = `구글 로그인 ${ok(rd.google)} · 카카오 로그인 ${ok(rd.kakao)} · 토스 결제 ${ok(rd.billing)} · 매달 결제 작업 ${ok(rd.cron)}`;
+  const c = j.count || {};
+  $("#subSum").innerHTML = `<div><small>자동결제 구독자</small><b class="good">${won(c.active)}명</b></div><div><small>30일 이용권 사용 중</small><b class="good">${won(c.pass)}명</b></div><div><small>매달 들어올 금액 (자동결제)</small><b>${won(j.mrr)}원</b></div>` +
+    `<div><small>이번 달 결제된 금액</small><b>${won(j.revMonth)}원</b></div><div><small>지금까지 결제된 금액</small><b>${won(j.revTotal)}원</b></div>` +
+    `<div><small>이번 달 새 구독 · 해지</small><b>${won(c.newMonth)} · ${won(c.cancelMonth)}</b></div><div><small>결제 재시도 중</small><b class="${c.past_due ? "bad" : ""}">${won(c.past_due)}명</b></div>` +
+    `<div><small>로그인한 사람 (구글 · 카카오)</small><b>${won(c.accounts)} (${won(c.google)} · ${won(c.kakao)})</b></div><div><small>이번 달 결제 실패</small><b class="${j.failMonth ? "bad" : ""}">${won(j.failMonth)}건</b></div>`;
+  const W = j.why || [], wt = W.reduce((a, x) => a + x.n, 0);
+  $("#subWhy").innerHTML = wt ? W.map((x) => `<div class="whyrow"><span>${esc(x.label)}</span><i style="--w:${Math.round(x.n / wt * 100)}%"></i><b>${x.n}명</b></div>`).join("") : "이번 달 해지가 없습니다.";
+  const f = j.funnel || {}, rate = (a, b) => (b ? (a / b * 100).toFixed(1) + "%" : "-");
+  $("#subFunnel").innerHTML = `<div><small>구독 안내 창이 뜬 수</small><b>${won(f.gate)}</b></div><div><small>출력 견적 받기를 누른 수</small><b class="good">${won(f.gprint)}</b></div><div><small>출력 견적으로 넘어간 비율</small><b>${rate(f.gprint, f.gate)}</b></div><div><small>이번 달 새 구독</small><b>${won(c.newMonth)}</b></div>`;
+  $("#subRows").innerHTML = (j.rows || []).map((x) => { const [t, cl] = SUBN[x.status] || [x.status, ""];
+    return `<tr><td>${esc(x.name || "-")}<br><span class="muted">${esc(x.who || "")}</span></td><td>${x.via}<br><span class="muted">${esc(x.joined)}</span></td><td><b class="${cl}">${t}</b>${x.err ? "<br><span class=muted>" + esc(x.err) + "</span>" : ""}${x.canceledAt ? "<br><span class=muted>해지 " + esc(x.canceledAt) + (x.why ? " · " + esc(x.why) : "") + "</span>" : ""}</td><td>${esc(x.started || "-")}</td><td>${x.status === "active" || x.status === "past_due" ? esc(x.next) : x.status === "pass" ? "이용권 " + esc(x.passUntil) + " 전날까지" : "-"}</td><td>${esc(x.card || "-")}</td><td class="n">${won(x.paid)}</td><td class="n">${won(x.uses)}</td></tr>`; }).join("")
+    || '<tr><td colspan="8" class="muted">아직 로그인한 사람이 없습니다.</td></tr>';
+  $("#payRows").innerHTML = (j.pays || []).map((p) => `<tr><td>${esc(p.d)}</td><td>${esc(p.who)}</td><td class="n">${won(p.a)}원<br><span class="muted">${p.kind === "pass" ? "30일 이용권" : "자동결제"}</span></td><td>${p.ok ? '<b class="good">결제됨</b>' : '<b class="bad">실패</b> <span class="muted">' + esc(p.e) + "</span>"}</td></tr>`).join("")
+    || '<tr><td colspan="4" class="muted">아직 결제 기록이 없습니다.</td></tr>';
+}
+document.querySelectorAll("[data-tab=subs]").forEach((b) => b.addEventListener("click", subs));
+// ── 탭 ─────────────────────────────────────────────────
+function tab(k) { const cur = document.querySelector(`[data-tab="${k}"]`); if (cur) { $("#pageTitle").textContent = [...cur.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(); cur.scrollIntoView({ block: "nearest", inline: "center" }); try { history.replaceState(null, "", "#" + k); } catch (e) {} } $$("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === k))); $("#where").hidden = !["add", "list", "tax"].includes(k); { const t = $("#pageTitle").textContent, pn = document.querySelector(`[data-panel="${k}"]`), h = pn && pn.querySelector("h2"); if (h && h.textContent.trim() === t) h.classList.add("dup"); } $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== k; }); }
+$$("[data-tab]").forEach((b) => b.addEventListener("click", () => tab(b.dataset.tab)));
+$("#passOn").addEventListener("click", () => setPass(true)); $("#passOff").addEventListener("click", () => setPass(false));
+// ── 모델 보관함 (사장님 계정만) ─────────────────────────────
+let VROWS = [];
+const VF = "/api/admin/vault-file?id=";
+const BRN = { ondeung: "온등", adeuk: "아득", etc: "기타" }, mb = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(n / 1024)) + "KB";
+function drawVault() { const b = $("#vBrand").value, rows = VROWS.filter((r) => !b || r.brand === b);
+  $("#vRows").innerHTML = rows.map((r) => `<tr><td>${esc(tKST(r.at || 0))}</td><td>${esc(BRN[r.brand] || "기타")}</td><td><a href="${VF + encodeURIComponent(r.id)}">${esc(r.name || "")}</a></td><td class="n">${mb(r.size || 0)}</td><td>${esc(r.note || "")}</td><td>${esc(r.by || "")}</td><td><button class="btn sm" data-vdel="${esc(r.id)}">지우기</button></td></tr>`).join("") || '<tr><td colspan="7" class="muted">아직 보관된 파일이 없습니다.</td></tr>'; }
+async function vault(j) { if (!ME.owner) return; if (!j) { const r = await fetch("/api/admin/vault", { credentials: "same-origin" }); if (!r.ok) return; j = await r.json(); }
+  VROWS = j.rows || []; drawVault();
+  $("#vIngest").textContent = j.kv === false ? "서버 저장 공간(KV)이 연결되어 있지 않아 보관할 수 없습니다." : j.ingest ? "자동 보관이 켜져 있습니다. 작업이 끝난 모델 파일은 열쇠(VAULT_KEY)를 가진 작업이 여기로 바로 넣습니다." : "자동 보관은 아직 꺼져 있습니다. Cloudflare 에 VAULT_KEY 를 Secret 으로 넣으면 켜집니다. 지금은 아래에서 직접 넣을 수 있습니다."; }
+$("#vBrand").addEventListener("change", drawVault);
+$("#vf").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; $("#vMsg").textContent = "올리는 중…";
+  const r = await fetch("/api/admin/vault", { method: "POST", credentials: "same-origin", body: new FormData(f) }), j = await r.json().catch(() => ({}));
+  $("#vMsg").textContent = j.ok ? `${j.saved}개를 보관했습니다.` + (j.tooBig && j.tooBig.length ? ` (24MB 넘어서 못 넣은 파일: ${j.tooBig.join(", ")})` : "") : "보관하지 못했습니다."; if (j.ok) { f.file.value = ""; vault(); } });
+$("#vRows").addEventListener("click", async (e) => { const b = e.target.closest("[data-vdel]"); if (!b) return; if (!confirm("이 파일을 보관함에서 지울까요? 되돌릴 수 없습니다.")) return;
+  const r = await fetch("/api/admin/vault?id=" + encodeURIComponent(b.dataset.vdel), { method: "DELETE", credentials: "same-origin" }); if (r.ok) vault(await r.json()); });
+document.querySelectorAll("[data-tab=vault]").forEach((b) => b.addEventListener("click", () => { vault(); pcLoad(); }));
+// ── 브랜드 제품 원가표 ─────────────────────────────────────
+let PC = { rows: [], fx: 0, customs: 0, ship: 0 }, pcId = "";
+const PCK = { print: ["자체 출력", "무게 (g)", "원/g"], jlc: ["외주 (JLC)", "원가 (USD)", "배송비 (USD)"], item: ["부품 · 포장 · 인건비", "단가 (원)", ""] };
+function pcLine(l = {}) { const k = l.kind || "item", [t, la, lb] = PCK[k], d = document.createElement("div"); d.className = "row pc-line"; d.dataset.kind = k; d.style.marginTop = "6px";
+  d.innerHTML = `<span class="tag" style="min-width:7em;text-align:center">${t}</span><label style="flex:2">항목<input class="pn" value="${esc(l.name || "")}" placeholder="${k === "print" ? "예: 본체 PLA" : k === "jlc" ? "예: 갓 나일론 MJF" : "예: LED 모듈 · 상자"}"></label><label>${la}<input class="pa" type="number" step="0.01" min="0" value="${l.a || ""}" style="width:110px"></label>${lb ? `<label>${lb}<input class="pb" type="number" step="0.01" min="0" value="${l.b || ""}" style="width:110px"></label>` : ""}<label>수량<input class="pq" type="number" min="1" value="${l.qty || 1}" style="width:70px"></label><b class="pv n" style="min-width:7em;text-align:right"></b><button class="btn sm" type="button">빼기</button>`;
+  d.querySelector("button").addEventListener("click", () => { d.remove(); pcCalc(); }); d.addEventListener("input", pcCalc); $("#pcLines").appendChild(d); }
+const pcVal = (k, a, b, q) => k === "print" ? a * b * q : k === "jlc" ? (a + (b || PC.ship)) * (1 + PC.customs / 100) * PC.fx * q : a * q;
+function pcLines() { return [...document.querySelectorAll("#pcLines .pc-line")].map((d) => ({ kind: d.dataset.kind, name: d.querySelector(".pn").value.trim(), a: +d.querySelector(".pa").value || 0, b: +(d.querySelector(".pb")?.value || 0), qty: +d.querySelector(".pq").value || 1 })); }
+function pcCalc() {
+  const ls = pcLines(); let tot = 0;
+  document.querySelectorAll("#pcLines .pc-line").forEach((d, i) => { const l = ls[i], v = pcVal(l.kind, l.a, l.b, l.qty); tot += v; d.querySelector(".pv").textContent = won(v) + "원"; });
+  const by = (k) => ls.filter((l) => l.kind === k).reduce((s, l) => s + pcVal(l.kind, l.a, l.b, l.qty), 0), unit = Math.round(tot);
+  $("#pcSum").innerHTML = ls.length ? `개당 원가 <b>${won(unit)}원</b> = 자체 출력 ${won(by("print"))} + 외주 ${won(by("jlc"))} + 부품 · 포장 · 인건비 ${won(by("item"))}` + (by("jlc") ? ` <span class="muted">(외주: 관부가세 ${PC.customs}% · 환율 ${won(PC.fx)}원 · 마진 없음)</span>` : "") : "줄을 넣으면 원가가 계산됩니다.";
+  $("#pcMargin").href = "https://margin.ur-team.com/?" + new URLSearchParams({ n: $("#pcName").value.trim() || "제품", p: String(unit) });
+  return unit;
+}
+["#pcName", "#pcBatch"].forEach((q) => $(q).addEventListener("input", pcCalc));
+document.querySelectorAll("[data-pcadd]").forEach((b) => b.addEventListener("click", () => { pcLine({ kind: b.dataset.pcadd }); pcCalc(); }));
+function pcOpen(r) { pcId = r ? r.id : ""; $("#pcBrand").value = r ? r.brand : "ondeung"; $("#pcName").value = r ? r.name : ""; $("#pcBatch").value = r ? r.batch : 1; $("#pcMemo").value = r ? r.memo || "" : "";
+  $("#pcLines").innerHTML = ""; (r ? r.lines : []).forEach(pcLine); if (!r) pcLine({ kind: "print" }); pcCalc(); $("#pcMsg").textContent = r ? `'${r.name}' 을(를) 불러왔습니다.` : ""; }
+function pcDraw() { $("#pcRows").innerHTML = PC.rows.map((r) => { const u = Math.round(r.lines.reduce((s, l) => s + pcVal(l.kind, l.a, l.b, l.qty), 0));
+  return `<tr><td>${esc(BRN[r.brand] || "기타")}</td><td><a href="#vault" data-pcopen="${esc(r.id)}">${esc(r.name)}</a></td><td class="n">${won(u)}원</td><td>${esc(tKST(r.at || 0).slice(0, 10))}</td><td><button class="btn sm" data-pcdel="${esc(r.id)}">지우기</button></td></tr>`; }).join("") || '<tr><td colspan="5" class="muted">저장한 제품이 없습니다.</td></tr>'; }
+async function pcLoad(method, body, q) { if (!ME.owner) return; const r = await fetch("/api/admin/products" + (q || ""), { method: method || "GET", credentials: "same-origin", headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) return; const j = await r.json(); PC = { rows: j.rows || [], fx: j.fx || 0, customs: j.customs || 0, ship: j.ship || 0 }; pcDraw(); if (!document.querySelector("#pcLines .pc-line")) pcOpen(null); else pcCalc(); return j; }
+$("#pcSave").addEventListener("click", async () => { const j = await pcLoad("POST", { id: pcId, brand: $("#pcBrand").value, name: $("#pcName").value, batch: +$("#pcBatch").value, memo: $("#pcMemo").value, lines: pcLines() });
+  if (j) { pcId = j.saved || pcId; $("#pcMsg").textContent = "저장했습니다."; } });
+$("#pcNew").addEventListener("click", () => pcOpen(null));
+$("#pcRows").addEventListener("click", async (e) => { const o = e.target.closest("[data-pcopen]"), x = e.target.closest("[data-pcdel]");
+  if (o) { e.preventDefault(); pcOpen(PC.rows.find((r) => r.id === o.dataset.pcopen)); }
+  if (x && confirm("이 제품 원가표를 지울까요?")) { await pcLoad("DELETE", null, "?id=" + encodeURIComponent(x.dataset.pcdel)); if (pcId === x.dataset.pcdel) pcOpen(null); } });
+
+const H0 = location.hash.slice(1);
+boot().then(() => { if (ME.owner) users().then(drawUsers).catch(() => {}); const first = $$("[data-tab]").find((b) => !b.hidden); if (can("dash")) { tab("dash"); dash(); } else if (first) first.click(); const h = H0; const b = h && h !== "dash" && document.querySelector(`button[data-tab="${h}"]`); if (b && !b.hidden) b.click(); }); // 새로고침해도 보던 메뉴 그대로
+})();
+</script>
+</body>
+</html>

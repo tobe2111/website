@@ -1,0 +1,97 @@
+<!-- {"title": "OBJ to GLB Converter · free online OBJ to GLB", "name": "OBJ → GLB", "description": "Free online OBJ to GLB converter. No install or sign-up, files stay in your browser, multi-part files supported, and you can get a 3D print quote.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["obj to glb", "convert obj to glb", "obj to glb online", "free 3d file converter"]} -->
+<section class="tl-top">
+  <div class="wrap">
+    <p class="crumb"><a href="/en/">Home</a><span aria-hidden="true">/</span><a href="/en/3d-printing/">3D Printing</a><span aria-hidden="true">/</span><a href="/en/3d-converter/">3D file converter</a><span aria-hidden="true">/</span><span>OBJ → GLB</span></p>
+    <h1 class="h1">OBJ to GLB converter</h1>
+    <p class="lead">Convert OBJ to GLB in your browser. GLB shows 3D models on web pages, shops and AR. Nothing is uploaded.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="glb">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.amf,.step,.stp,.iges,.igs">
+          <b>Drop 3D files here or click to choose</b>
+          <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF. Several files, or one file with many parts, open at once.</span>
+        </label>
+        <div class="tl__view"><canvas data-view aria-label="3D model view. Drag to rotate, scroll to zoom" role="img"></canvas><p class="tl__hint">Drag to rotate · scroll to zoom</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">Your files never leave this browser.</p>
+        <dialog class="tl__pop" data-offer aria-labelledby="tl-pop-h">
+          <button type="button" class="tl__pop-x" data-offer-close aria-label="Close">×</button>
+          <p class="tl__pop-k">Done</p>
+          <h2 id="tl-pop-h">Have it 3D printed by UrTeam, properly and at a fair price</h2>
+          <p>We review your model before printing, point out problems such as holes, walls that are too thin or areas that need support, and print the corrected model.</p>
+          <ul>
+            <li>File review and feedback before printing</li>
+            <li>3D modeling or repair when the file needs more work</li>
+            <li>41 FDM and SLA printers, most orders ship in 3–7 days</li>
+            <li>Quotes are based on the weight of material actually used</li>
+          </ul>
+          <div class="tl__pop-btns"><a class="btn btn--blue" href="/en/3d-printing/#quote" autofocus>Get a review and print quote</a><button type="button" class="btn btn--ghost" data-offer-close>Not now</button></div>
+        </dialog>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">Parts <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>Show all</button><button type="button" data-none>Hide all</button><button type="button" class="is-key" data-islands hidden>Split loose pieces</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">Model</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>Size</dt><dd>Shown when you open a file</dd></div></dl>
+        <h2 class="tl__h">Convert</h2>
+        <div class="tl__form">
+          <label>Convert to<select data-to><option value="stl" selected>STL (binary, the 3D printing standard)</option><option value="stla">STL (ASCII)</option><option value="obj">OBJ</option><option value="3mf">3MF (for slicers, compressed)</option><option value="glb">GLB (web · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>Parts<select data-each><option value="one">All parts in one file</option><option value="each">One file per part (in a ZIP)</option></select></label>
+          <label>Original unit<select data-scale><option value="1">mm (most STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>Scale (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>Longest side (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal"></label></div>
+          <label>Compression<select data-pack><option value="none">None</option><option value="zip">ZIP</option></select></label>
+          <label>Split <small>(for large files)</small><select data-split><option value="0">Don't split</option><option value="10">10 MB parts</option><option value="25">25 MB parts</option><option value="50">50 MB parts</option><option value="100">100 MB parts</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>Convert and download</button>
+          <button type="button" class="btn btn--ghost" data-png>Save view as PNG</button>
+        </div>
+        <p class="tl__small">3MF · OBJ · GLB · ASCII STL keep parts separate inside one file. Split archives (.001) open in 7-Zip or Bandizip.</p>
+        <div class="tl__next">
+          <b>Have it 3D printed by UrTeam</b>
+          <p>We review the file, send feedback, and print it. Size and volume are filled into the quote form for you, and the model is attached.</p>
+          <a class="btn btn--blue" href="/en/3d-printing/#quote">Get a print quote</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script><section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">Converting OBJ to GLB</h2>
+    <ol class="tl__steps"><li>Drop your OBJ file in the box above.</li><li>Check that “Convert to” is GLB.</li><li>Click “Convert and download”. Large files can be zipped or split.</li></ol>
+    <ul class="tl__notes"><li>GLB is saved in metres so it appears at real size on the web and in AR.</li><li>Colours, materials and textures in OBJ are not carried over.</li></ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">FAQ</h2></div>
+    <div class="acc">
+      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>Your first 3 uses are free with no sign-up. After that, log in and <a href="/en/3d-tools/subscription/">subscribe from ₩5,900 a month (or a ₩9,900 30-day pass)</a> for unlimited use. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 41 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+      <details><summary><span class="l">Q5</span>Are colors and materials kept when converting?</summary><div class="acc__body"><p>No. The converter carries over the shape (geometry) only; colors, materials and textures are dropped. For 3D printing, the shape is all you need.</p></div></details>
+      <details><summary><span class="l">Q6</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can it open STEP, SolidWorks or Fusion 360 files?</summary><div class="acc__body"><p>STEP (STP) and IGES (IGS) files open directly and can be saved as STL, 3MF or OBJ. Native SolidWorks (SLDPRT) and Fusion 360 (F3D) files do not open, so export them as STEP or 3MF from that program first.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">More free 3D tools</h2>
+    <ul class="tl__links"><li><a href="/en/3d-tools/lithophane/">Lithophane maker</a></li><li><a href="/en/3d-tools/stl-resize/">STL resize</a></li><li><a href="/en/3d-tools/filament-calculator/">Filament calculator</a></li><li><a href="/en/3d-converter/split-zip/">Split · compress 3D files</a></li><li><a href="/en/3d-viewer/step/">STEP viewer</a></li><li><a href="/en/3d-converter/step-to-stl/">STEP to STL</a></li><li><a href="/en/3d-tools/">Free 3D tools</a></li><li><a href="/en/3d-viewer/">3D viewer</a></li><li><a href="/en/3d-tools/stl-check/">STL error checker</a></li><li><a href="/en/3d-tools/print-weight/">3D print weight calculator</a></li><li><a href="/en/3d-tools/keychain-maker/">Keychain · name plate maker</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">3D printing, reviewed and done right</h2>
+    <p class="lead">We check your model before printing, send feedback, and print it on 41 FDM and SLA printers. Quotes are based on material weight.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/en/3d-printing/#quote">Get a review and print quote</a><a class="btn btn--ghost btn--lg" href="/en/3d-printing/">3D printing service</a></div>
+  </div>
+</section>

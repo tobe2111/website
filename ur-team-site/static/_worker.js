@@ -1,0 +1,1224 @@
+// 블로그 조회수 창구 (Cloudflare Pages) + homepage.ur-team.com 다리.
+// _routes.json 이 정적 페이지 폴더(/blog/*, /marketing/* …)는 빼고 나머지만 이 파일을 거치게 한다.
+// 다리는 주소(호스트)로 갈라야 해서 경로만으로는 못 가르지만, 홈페이지 제작 엔진이 쓰지 않는 폴더는 빼도 된다.
+// 그래야 방문 대부분(블로그 · 사업 페이지)이 이 프로그램을 거치지 않아 무료 한도(하루 10만 번)를 아낀다.
+// 엔진이 쓰는 경로(/, /service, /apply, /login, /css, /js, /img, /api …)는 빼면 안 된다.
+// ur-team.com 의 /api/views 외 요청은 곧바로 정적 파일(env.ASSETS)로 넘긴다.
+// 저장소: Pages 프로젝트 설정 → 바인딩에 KV 이름 공간을 'VIEWS' 로 연결해야 실제로 센다(연결 전엔 0으로 답한다).
+//   GET  /api/views        → { "글주소": 실제조회수, ... }  (5분 동안 가장자리 캐시)
+//   POST /api/views?s=글주소 → 그 글 조회수 +1
+const OK = (s) => /^(en\/)?[0-9a-z-]{5,120}$/.test(s);
+const J = (o, cache) => new Response(JSON.stringify(o), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache || "no-store" } });
+
+// ── homepage.ur-team.com → 홈페이지 제작 서비스 사이트(결제가 일어나는 엔진)로 이어 주는 다리
+// 결제대행사(카드사) 심사는 주소에 dev · test 가 들어가면 반려한다. 엔진의 기본 주소가 *.workers.dev 라서,
+// 이 Pages 프로젝트에 homepage.ur-team.com 을 연결하고 그 주소로 온 요청만 엔진으로 넘긴다.
+// ur-team.com 본 사이트는 이 분기를 타지 않는다(주소가 다르면 아래 원래 흐름 그대로).
+const BRIDGE_HOST = "homepage.ur-team.com";
+const UPSTREAM = "https://website.tobe211167.workers.dev";
+const BRIDGE_MAP = { "/": "/service", "/terms": "/service/terms", "/refund": "/service/refund", "/privacy": "/service/privacy", "/order": "/service/order" };
+// ads.ur-team.com → 같은 엔진의 광고 실마진 리포트(/ads · /super/ads). 첫 화면(/)은 /ads 로 보낸다.
+// homepage.ur-team.com 은 토스 결제 심사에 등록한 주소라 광고 화면을 보이지 않는다 — /ads · /super/ads 는 ads 주소로 옮긴다.
+const ADS_HOST = "ads.ur-team.com";
+const ADS_PATH = /^\/(ads|super\/ads)(\/|$)/;
+async function bridge(req, url, map, sameSite) {
+  const here = url.origin;
+  const path = (map && map[url.pathname]) || url.pathname;
+  const headers = new Headers(req.headers);
+  headers.delete("host");
+  // 상담 챗봇: 엔진이 하루 질문 수를 방문자마다 센다 — 다리를 거치면 다리의 주소로 보일 수 있어 방문자 주소를 따로 실어 보낸다
+  if (url.pathname.startsWith("/chat/")) headers.set("x-chat-visitor", req.headers.get("cf-connecting-ip") || "");
+  // (ads 주소만) 엔진은 폼 · 버튼 요청의 Origin 이 자기 주소와 같은지 본다(다른 사이트 요청 차단). 다리를 거친 같은 사이트 요청은 엔진 주소로 바꿔 넘긴다.
+  if (sameSite) {
+    if (headers.get("origin") === here) headers.set("origin", UPSTREAM);
+    const ref = headers.get("referer");
+    if (ref && ref.startsWith(here + "/")) headers.set("referer", UPSTREAM + ref.slice(here.length));
+  }
+  const init = { method: req.method, headers, redirect: "manual" };
+  if (req.method !== "GET" && req.method !== "HEAD") init.body = await req.arrayBuffer();
+  const res = await fetch(UPSTREAM + path + url.search, init);
+  const out = new Headers(res.headers);
+  const loc = out.get("location");
+  if (loc) out.set("location", loc.split(UPSTREAM).join(here));
+  if ((out.get("content-type") || "").includes("text/html")) {
+    const html = (await res.text()).split(UPSTREAM).join(here);
+    out.delete("content-length");
+    return new Response(html, { status: res.status, headers: out });
+  }
+  return new Response(res.body, { status: res.status, headers: out });
+}
+
+// ── 관리자(매입 · 매출 장부) — https://ur-team.com/admin/
+// 비밀번호는 저장소에 원문으로 두지 않는다. 소금(salt)을 친 PBKDF2 결과의 해시만 둔다.
+// 장부 · 바뀐 비밀번호는 KV(ADMIN, 없으면 VIEWS)에 저장. KV 가 연결되지 않으면 장부는 브라우저에만 남는다.
+const ADMIN_ID = "tobe2111";
+const ADMIN_SALT = "3e502ae09446820386b7da02f6ba6941";
+const ADMIN_VERIFY = "f8bb9edb9e0af3e522ddf94c4c7f7d811cdb93e5ad49911dea57b8e4a5e1301c";
+const enc = new TextEncoder();
+const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+const unhex = (h) => new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)));
+const b64u = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+async function derive(pw, salt) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
+  return crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: unhex(salt), iterations: 100000 }, k, 256);
+}
+const sha = async (b) => hex(await crypto.subtle.digest("SHA-256", b));
+async function hmac(keyBytes, msg) {
+  const k = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return b64u(await crypto.subtle.sign("HMAC", k, enc.encode(msg)));
+}
+const same = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+const store = (env) => env.ADMIN || env.VIEWS || env.ACCOUNTS || null; // 관리자 · 문의함 · 견적서 · 통계 저장소. 따로 없으면 구독용 ACCOUNTS 를 같이 쓴다(키 앞머리가 달라 섞이지 않음)
+async function creds(env) {
+  const kv = store(env);
+  if (kv) { try { const c = await kv.get("admin:cred", "json"); if (c && c.salt && c.verify) return c; } catch {} }
+  return { salt: ADMIN_SALT, verify: ADMIN_VERIFY };
+}
+// 쿠키 = 서명 열쇠(비밀번호에서 나온 값의 해시) 로 만든 서명. 비밀번호가 바뀌면 이전 쿠키는 모두 무효가 된다.
+async function sessKey(env) { const c = await creds(env); return unhex(c.verify); }
+// 추가 관리자 계정 (KV admin:users). 계정마다 쓸 수 있는 메뉴(perms)를 사장님 계정이 정한다.
+// 서버가 주소마다 권한을 확인하므로, 화면에서 메뉴를 숨기는 것만으로 끝나지 않는다.
+// 사장님 계정만: 관리자 계정 · 모델 보관함(온등 · 아득 원본) · JLC 연결 시험. perms 가 없는 계정은 DEFAULT_PERMS.
+const PERMS = { dash: "한눈에", inbox: "문의함 · 견적서 · 배송", stats: "도구 통계", quote: "즉시 견적 설정", subs: "구독", ledger: "장부 · 세금 · 백업", settings: "단가 설정" };
+const DEFAULT_PERMS = ["dash", "inbox", "stats"];
+const permsOf = (u) => (u && Array.isArray(u.perms) ? u.perms.filter((k) => k in PERMS) : DEFAULT_PERMS);
+async function adminUsers(env) { const kv = store(env); if (!kv) return []; try { return ((await kv.get("admin:users", "json")) || {}).list || []; } catch { return []; } }
+const ADMIN_UID = /^[a-z0-9][a-z0-9_.-]{2,29}$/;
+// 돌려주는 값: 로그인한 아이디(사장님이면 ADMIN_ID) 또는 false
+async function authed(req, env) {
+  const m = /(?:^|;\s*)ut_admin=([^;]+)/.exec(req.headers.get("cookie") || "");
+  if (!m) return false;
+  const parts = m[1].split(".");
+  const [exp] = parts, sig = parts[parts.length - 1], uid = parts.length === 3 ? parts[1] : "";
+  if (!exp || !sig || !(Number(exp) > Date.now()) || parts.length > 3) return false;
+  if (!same(sig, await hmac(await sessKey(env), "admin|" + exp + (uid ? "|" + uid : "")))) return false;
+  if (!uid) return ADMIN_ID;
+  return (await adminUsers(env)).some((u) => u.id === uid) ? uid : false; // 지운 계정은 바로 막힌다
+}
+// 사장님 3D 도구 무제한 이용권: 사장님 계정으로 로그인한 기기에 1년짜리 쿠키(ut_owner)를 남긴다.
+// 비밀번호를 바꾸면 서명 열쇠가 바뀌어 모든 기기에서 풀린다. www · 본 주소 모두에서 쓰이게 도메인을 넓힌다.
+const OWNER_DAYS = 365;
+async function ownerPassCookie(env, url, on = true, uid = "") {
+  const dom = /(^|\.)ur-team\.com$/.test(url.hostname) ? "; Domain=ur-team.com" : "";
+  if (!on) return `ut_owner=; Path=/${dom}; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+  const exp = String(Date.now() + OWNER_DAYS * 86400e3), sig = await hmac(await sessKey(env), "owner|" + exp + (uid ? "|" + uid : ""));
+  return `ut_owner=${exp}.${uid ? uid + "." : ""}${sig}; Path=/${dom}; HttpOnly; Secure; SameSite=Lax; Max-Age=${OWNER_DAYS * 86400}`;
+}
+async function ownerPass(req, env) {
+  // 값: exp.sig (사장님) 또는 exp.uid.sig (추가 관리자 — 계정을 지우면 바로 풀림)
+  const m = /(?:^|;\s*)ut_owner=([^;]+)/.exec(req.headers.get("cookie") || ""); if (!m) return false;
+  const pt = m[1].split("."), exp = pt[0], sig = pt[pt.length - 1], uid = pt.length === 3 ? pt[1] : "";
+  if (pt.length < 2 || pt.length > 3 || !(Number(exp) > Date.now())) return false;
+  try { if (!same(sig, await hmac(await sessKey(env), "owner|" + exp + (uid ? "|" + uid : "")))) return false; } catch { return false; }
+  return !uid || (await adminUsers(env)).some((u) => u.id === uid);
+}
+const tries = new Map();
+const HTML_HEAD = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "x-frame-options": "DENY", "referrer-policy": "same-origin" };
+const loginPage = (msg) => new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>관리자 로그인 | 유어팀</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f5f7;font:15px/1.5 Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#0f1216}
+form{width:min(360px,calc(100% - 32px));background:#fff;border:1px solid #dfe3e8;padding:28px}h1{font-size:19px;margin:0 0 18px}label{display:grid;gap:4px;font-size:13px;font-weight:600;margin-bottom:12px;color:#353b44}
+input{min-height:44px;padding:0 12px;border:1px solid #c9ced6;border-radius:4px;font:inherit}button{width:100%;min-height:46px;border:0;border-radius:4px;background:#1747e6;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+p{color:#a32020;font-size:14px;margin:0 0 12px}</style></head><body><form method="post" action="/admin/login"><h1>유어팀 관리자</h1>${msg ? `<p role="alert">${msg}</p>` : ""}
+<label>아이디<input name="id" autocomplete="username" required autofocus></label><label>비밀번호<input name="pw" type="password" autocomplete="current-password" required></label><button>로그인</button></form></body></html>`,
+  { status: msg ? 401 : 200, headers: HTML_HEAD });
+async function admin(req, env, url) {
+  const kv = store(env), p = url.pathname, ip = req.headers.get("cf-connecting-ip") || "0";
+  if (p === "/admin/login" && req.method === "POST") {
+    const now = Date.now(), t = (tries.get(ip) || []).filter((x) => now - x < 15 * 60e3);
+    let kvFails = 0;
+    if (kv) { try { kvFails = parseInt(await kv.get("admin:fail:" + ip), 10) || 0; } catch {} }
+    if (t.length >= 8 || kvFails >= 8) return loginPage("로그인 시도가 너무 많습니다. 15분 뒤 다시 시도해 주세요.");
+    const f = await req.formData().catch(() => null);
+    const id = String((f && f.get("id")) || "").trim(), pw = String((f && f.get("pw")) || "");
+    const c = await creds(env);
+    let ok = same(id, ADMIN_ID) && pw.length > 0 && pw.length < 200 && same(await sha(await derive(pw, c.salt)), c.verify), uid = "";
+    if (!ok && id !== ADMIN_ID && pw.length > 0 && pw.length < 200) {
+      const u = (await adminUsers(env)).find((x) => x.id === id.toLowerCase());
+      if (u && same(await sha(await derive(pw, u.salt)), u.verify)) { ok = true; uid = u.id; }
+    }
+    if (!ok) {
+      t.push(now); tries.set(ip, t);
+      if (kv) { try { await kv.put("admin:fail:" + ip, String(kvFails + 1), { expirationTtl: 900 }); } catch {} }
+      return loginPage("아이디 또는 비밀번호가 맞지 않습니다.");
+    }
+    tries.delete(ip);
+    const exp = String(now + 12 * 3600e3);
+    const sig = await hmac(unhex(c.verify), "admin|" + exp + (uid ? "|" + uid : ""));
+    const h = new Headers({ location: "/admin/", "cache-control": "no-store" });
+    h.append("set-cookie", `ut_admin=${exp}.${uid ? uid + "." : ""}${sig}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200`);
+    h.append("set-cookie", await ownerPassCookie(env, url, true, uid)); // 관리자 계정(사장님 · 김성균 등): 이 기기 3D 도구 무제한
+    return new Response(null, { status: 303, headers: h });
+  }
+  if (p === "/admin/logout") return new Response(null, { status: 303, headers: { location: "/admin/", "set-cookie": "ut_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0", "cache-control": "no-store" } });
+  const who = await authed(req, env), owner = who === ADMIN_ID;
+  if (!who) return p.startsWith("/api/") ? new Response('{"error":"login"}', { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } }) : loginPage("");
+  const perms = owner ? Object.keys(PERMS) : permsOf((await adminUsers(env)).find((u) => u.id === who));
+  { // 주소별로 필요한 권한. "owner" 는 사장님 계정만
+    const read = req.method === "GET";
+    const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash"] : ["inbox"], "/api/admin/lead-file": ["inbox"], "/api/admin/qdocs": ["inbox"], "/api/admin/bank": ["inbox"],
+      "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
+      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner" };
+    const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
+    if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  }
+  if (p === "/api/admin/data") {
+    if (req.method === "GET") {
+      if (!kv) return J({ kv: false });
+      return J({ kv: true, data: await kv.get("admin:ledger", "json") });
+    }
+    if (req.method === "PUT") {
+      if (!kv) return J({ kv: false });
+      const body = await req.text();
+      if (body.length > 5e6) return new Response('{"error":"big"}', { status: 413 });
+      let d; try { d = JSON.parse(body); } catch { return new Response('{"error":"json"}', { status: 400 }); }
+      if (!d || !Array.isArray(d.rows)) return new Response('{"error":"json"}', { status: 400 });
+      const prev = await kv.get("admin:ledger");
+      if (prev) await kv.put("admin:ledger:prev", prev);
+      await kv.put("admin:ledger", body);
+      return J({ ok: true });
+    }
+    return new Response("", { status: 405 });
+  }
+  if (p === "/api/admin/stats") { // 무료 도구 사용 기록 (달별)
+    if (!kv) return J({ kv: false });
+    const m = /^\d{4}-\d\d$/.test(url.searchParams.get("m") || "") ? url.searchParams.get("m") : month(), out = {};
+    let cursor;
+    do { const pg = await kv.list({ prefix: "t:" + m + ":", cursor }); for (const k of pg.keys) out[k.name.slice(10)] = (k.metadata && k.metadata.n) || 0; cursor = pg.list_complete ? null : pg.cursor; } while (cursor);
+    return J({ kv: true, month: m, stats: out });
+  }
+  if (p === "/api/admin/subs") return tgAdminSubs(env); // 3D 도구 구독자 · 매출 [tools-sub]
+  if (p === "/api/admin/price") { // 그램당 단가 (무게 계산기에 예상 금액으로 보인다)
+    if (!kv) return J({ kv: false });
+    if (req.method === "GET") return J({ kv: true, price: (await kv.get("admin:price", "json")) || {} });
+    if (req.method === "PUT") {
+      const b = await req.json().catch(() => ({})), out = {};
+      for (const k of ["pla", "petg", "abs", "asa", "tpu", "resin", "min"]) { const n = Math.round(Number(b[k])); if (n > 0 && n < 1e7) out[k] = n; }
+      await kv.put("admin:price", JSON.stringify(out));
+      return J({ ok: true, price: out });
+    }
+  }
+  if (p === "/api/admin/leads") { // 문의함
+    if (!kv) return J({ kv: false });
+    if (req.method === "GET") return J({ kv: true, rows: await listJson(kv, "lead:", 500) });
+    const b = await req.json().catch(() => ({})), id = String(b.id || "");
+    if (!/^[\w-]{6,40}$/.test(id)) return J({ error: "id" });
+    if (req.method === "DELETE") { await kv.delete("lead:" + id); await kv.delete("leadfile:" + id); return J({ ok: true }); }
+    const L = await kv.get("lead:" + id, "json"); if (!L) return J({ error: "none" });
+    const was = L.status;
+    for (const k of ["status", "notes", "amount", "doneAt", "ledgerId"]) if (k in b) L[k] = typeof b[k] === "string" ? b[k].slice(0, 4000) : b[k];
+    if (L.status === "quoted" && was !== "quoted" && !L.quotedAt) L.quotedAt = Date.now(); // 견적 후속 연락 알림의 기준
+    if ("followAt" in b) L.followAt = Math.min(Date.now(), Math.max(0, +b.followAt || 0)) || null;
+    if (b.ext && typeof b.ext === "object") { // 외주 생산(JLC) 주문: 원가 · 배송비(USD) · 주문 번호 — 누적 주문액(API 재신청 기준 $400)에 쓴다
+      const n = (v) => Math.max(0, Math.min(100000, Math.round((+v || 0) * 100) / 100)), e = { usd: n(b.ext.usd), ship: n(b.ext.ship), no: String(b.ext.no || "").replace(/[^\w-]/g, "").slice(0, 40),
+        stage: EXT_STAGE[b.ext.stage] ? b.ext.stage : "", carrier: INTL[b.ext.carrier] ? b.ext.carrier : "", track: String(b.ext.track || "").replace(/[^\w-]/g, "").slice(0, 40), eta: /^\d{4}-\d{2}-\d{2}$/.test(b.ext.eta || "") ? b.ext.eta : "" };
+      L.ext = e.usd || e.ship || e.no || e.stage || e.track ? e : null;
+    }
+    if (b.ship && typeof b.ship === "object") L.ship = SHIP[b.ship.carrier] && String(b.ship.no || "").trim() ? { carrier: b.ship.carrier, no: String(b.ship.no).replace(/[^\w-]/g, "").slice(0, 40) } : null;
+    L.updatedAt = Date.now();
+    await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
+    return J({ ok: true, lead: L });
+  }
+  if (p === "/api/admin/lead-file") {
+    const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,40}$/.test(id)) return new Response("", { status: 404 });
+    const r = await kv.getWithMetadata("leadfile:" + id, "arrayBuffer"); if (!r || !r.value) return new Response("", { status: 404 });
+    const name = (r.metadata && r.metadata.name) || "file";
+    return new Response(r.value, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, "cache-control": "no-store", "x-file-name": encodeURIComponent(name) } });
+  }
+  if (p === "/api/admin/qdocs") { // 견적서
+    if (!kv) return J({ kv: false });
+    if (req.method === "GET") return J({ kv: true, rows: await listJson(kv, "qdoc:", 300) });
+    const b = await req.json().catch(() => ({}));
+    const items = (Array.isArray(b.items) ? b.items : []).slice(0, 30).map((it) => ({ name: String(it.name || "").slice(0, 120), qty: Math.max(0, Math.round(+it.qty || 0)), price: Math.max(0, Math.round(+it.price || 0)) })).filter((it) => it.name && it.qty);
+    if (!items.length) return J({ error: "items" });
+    const id = rid(20), now = Date.now();
+    const q = { no: new Date(now + 9 * 3600e3).toISOString().slice(2, 10).replace(/-/g, "") + "-" + rid(4).toUpperCase(), at: now, customer: String(b.customer || "").slice(0, 120), items, vatIncluded: !!b.vatIncluded,
+      validDays: Math.min(90, Math.max(1, Math.round(+b.validDays || 14))), memo: String(b.memo || "").slice(0, 2000), lead: /^[\w-]{6,40}$/.test(b.lead || "") ? b.lead : "" };
+    await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL }); await kv.put("qno:" + q.no, id, { expirationTtl: LEAD_TTL });
+    if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = L.status === "new" ? "quoted" : L.status; L.qdoc = id; L.quotedAt = now; L.amount = qdocSum(q).total; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
+    return J({ ok: true, id, url: url.origin + "/q/" + id, sum: qdocSum(q) });
+  }
+  if (p === "/api/admin/bank") { // 견적서에서 주문 확정 뒤 보여 줄 입금 안내
+    if (!kv) return J({ kv: false });
+    if (req.method === "PUT") { const b = await req.json().catch(() => ({})); await kv.put("admin:bank", String(b.text || "").slice(0, 500)); }
+    return J({ kv: true, text: (await kv.get("admin:bank")) || "" });
+  }
+  if (p === "/api/admin/quote") { // 즉시 견적 설정
+    if (!kv) return J({ kv: false });
+    if (req.method === "PUT") {
+      const b = await req.json().catch(() => ({})), o = { ...QDEF };
+      o.on = !!b.on; o.margin = Math.max(1.5, Math.min(10, +b.margin || 1.5)); o.customs = Math.max(0, Math.min(100, +b.customs || 0));
+      o.ship = Math.max(0, Math.min(1000, +b.ship || 0)); o.min = Math.max(0, Math.min(1e7, Math.round(+b.min || 0))); o.fx = Math.max(0, Math.min(5000, +b.fx || 0));
+      o.days = String(b.days || QDEF.days).slice(0, 20); o.jlcBase = Math.max(0, Math.min(1e6, +b.jlcBase || 0));
+      await kv.put("admin:quote", JSON.stringify(o));
+    }
+    const cfg = await quoteCfg(env);
+    return J({ kv: true, cfg, fx: await fxRate(env, cfg), keys: !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY) });
+  }
+  if (p === "/api/admin/quotes") { // 즉시 견적 기록 (최근 순)
+    if (!kv) return J({ kv: false });
+    const out = []; let cursor;
+    do { const pg = await kv.list({ prefix: "q:", cursor }); for (const k of pg.keys) out.push(k.name); cursor = pg.list_complete ? null : pg.cursor; } while (cursor && out.length < 2000);
+    const last = out.sort().reverse().slice(0, 200), rows = [];
+    for (const k of last) { try { const v = await kv.get(k, "json"); if (v) rows.push(v); } catch {} }
+    return J({ kv: true, rows });
+  }
+  if (p === "/api/admin/jlc/orders") { // JLC 3D 주문 목록 (읽기만)
+    if (!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY)) return J({ error: "keys" });
+    const b = await req.json().catch(() => ({}));
+    return J(await jlc(env, TDP.orders, { currentPage: Math.max(1, +b.page || 1), pageRows: 20 }));
+  }
+  if (p === "/api/admin/jlc" && req.method === "POST") { // JLC 연결 확인 (관리자만): { path, body } 를 서명해 보내고 답을 그대로 보여 준다
+    const b = await req.json().catch(() => ({}));
+    const ready = !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
+    if (!b.path) return J({ configured: ready, base: jlcBase(env) });
+    if (!ready) return J({ configured: false, error: "Cloudflare 에 JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY 가 없습니다." });
+    if (!/^\/[\w\/.?=&-]{1,200}$/.test(b.path)) return J({ error: "주소 형식이 맞지 않습니다." });
+    try { return J(await jlc(env, b.path, b.body ?? {})); } catch (e) { return J({ error: String(e && e.message || e) }); }
+  }
+  if (p === "/api/admin/alert") { // 휴대폰 알림 설정 상태 · 시험 발송 (사장님 계정만)
+    if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
+    const c = alertCfg(env);
+    if (req.method === "POST") { const r = await ownerAlert(env, "알림 시험 발송입니다. 이 메시지가 보이면 설정이 끝났습니다."); return J({ ...c, sent: r.length, ok: r.every(Boolean) }); }
+    return J(c);
+  }
+  if (p === "/api/admin/me") return J({ id: who, owner, perms, all: PERMS, toolPass: await ownerPass(req, env) });
+  if (p === "/api/admin/tool-pass" && req.method === "POST") { // 이 기기 3D 도구 무제한 켜기 · 끄기 (모든 관리자 계정)
+    const on = (await req.json().catch(() => ({}))).on !== false;
+    return new Response(JSON.stringify({ ok: true, on }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": await ownerPassCookie(env, url, on, owner ? "" : who) } });
+  }
+  // ── 모델 보관함: 온등 · 아득 원본 모델 파일 (사장님 계정만 — 위에서 막음) ─────────────
+  if (p === "/api/admin/vault") {
+    if (!kv) return J({ kv: false, rows: [] });
+    if (req.method === "POST") { const r = await vaultPut(kv, await req.formData().catch(() => null), who); return J(r); }
+    if (req.method === "DELETE") { const id = url.searchParams.get("id") || ""; if (/^[\w-]{6,60}$/.test(id)) { await kv.delete("vault:" + id); await kv.delete("vaultf:" + id); } }
+    return J({ kv: true, rows: await vaultList(kv), ingest: !!String(env.VAULT_KEY || "").trim() });
+  }
+  // ── 브랜드 제품 원가표 (온등 · 아득, 사장님 계정만): 자체 출력 · 외주(JLC) · 부품 · 포장 줄을 더해 개당 원가 ──
+  if (p === "/api/admin/products") {
+    if (!kv) return J({ kv: false, rows: [] });
+    let saved = "";
+    if (req.method === "POST") {
+      const b = await req.json().catch(() => ({})), id = saved = /^[\w-]{6,40}$/.test(b.id || "") ? b.id : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, "") + "-" + rid(6);
+      const num = (v, max = 1e9) => Math.max(0, Math.min(max, Math.round((+v || 0) * 100) / 100));
+      const lines = (Array.isArray(b.lines) ? b.lines : []).slice(0, 40).map((l) => ({ kind: ["print", "jlc", "item"].includes(l.kind) ? l.kind : "item", name: String(l.name || "").slice(0, 80), a: num(l.a), b: num(l.b), qty: num(l.qty || 1, 1e5) || 1 }));
+      const o = { brand: VAULT_BRANDS[b.brand] ? b.brand : "etc", name: String(b.name || "").slice(0, 80) || "이름 없는 제품", memo: String(b.memo || "").slice(0, 500), batch: Math.max(1, Math.round(+b.batch || 1)), lines, model: /^[\w-]{6,60}$/.test(b.model || "") ? b.model : "", at: Date.now() };
+      await kv.put("prod:" + id, JSON.stringify(o));
+    }
+    if (req.method === "DELETE") { const id = url.searchParams.get("id") || ""; if (/^[\w-]{6,40}$/.test(id)) await kv.delete("prod:" + id); }
+    const cfg = await quoteCfg(env);
+    return J({ kv: true, saved, rows: await listJson(kv, "prod:", 300), fx: (await fxRate(env, cfg)).rate, customs: cfg.customs, ship: cfg.ship });
+  }
+  if (p === "/api/admin/vault-file") {
+    const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,60}$/.test(id)) return new Response("", { status: 404 });
+    const r = await kv.getWithMetadata("vaultf:" + id, "arrayBuffer"); if (!r || !r.value) return new Response("", { status: 404 });
+    const name = (r.metadata && r.metadata.name) || "model";
+    return new Response(r.value, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, "cache-control": "no-store", "x-file-name": encodeURIComponent(name) } });
+  }
+  if (p === "/api/admin/users") { // 관리자 계정 목록 · 추가 · 삭제 (사장님 계정만)
+    if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
+    if (!kv) return J({ kv: false, list: [] });
+    let list = await adminUsers(env);
+    if (req.method === "POST") {
+      const b = await req.json().catch(() => ({})), id = String(b.id || "").trim().toLowerCase(), pw = String(b.pw || ""), name = String(b.name || "").trim().slice(0, 30);
+      if (!ADMIN_UID.test(id) || id === ADMIN_ID) return J({ error: "id" });
+      if (list.some((u) => u.id === id)) return J({ error: "dup" });
+      if (pw.length < 10 || pw.length > 200) return J({ error: "short" });
+      if (list.length >= 10) return J({ error: "max" });
+      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      const pm = Array.isArray(b.perms) ? b.perms.filter((k) => k in PERMS) : DEFAULT_PERMS;
+      list = [...list, { id, name, salt, verify: await sha(await derive(pw, salt)), at: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), perms: pm }];
+      await kv.put("admin:users", JSON.stringify({ list }));
+    } else if (req.method === "PUT") { // 권한 바꾸기
+      const b = await req.json().catch(() => ({})), u = list.find((x) => x.id === String(b.id || ""));
+      if (!u) return J({ error: "none" });
+      u.perms = (Array.isArray(b.perms) ? b.perms : []).filter((k) => k in PERMS);
+      await kv.put("admin:users", JSON.stringify({ list }));
+    } else if (req.method === "DELETE") {
+      const id = url.searchParams.get("id") || ""; list = list.filter((u) => u.id !== id);
+      await kv.put("admin:users", JSON.stringify({ list }));
+    }
+    return J({ kv: true, owner: ADMIN_ID, all: PERMS, list: list.map((u) => ({ id: u.id, name: u.name || "", at: u.at || "", perms: permsOf(u) })) });
+  }
+  if (p === "/api/admin/password" && req.method === "POST") {
+    if (!kv) return new Response('{"error":"kv"}', { status: 400, headers: { "content-type": "application/json" } });
+    const b = await req.json().catch(() => ({}));
+    if (!owner) { // 추가 계정은 자기 비밀번호만 바꾼다
+      const list = await adminUsers(env), u = list.find((x) => x.id === who);
+      if (!u || !same(await sha(await derive(String(b.current || ""), u.salt)), u.verify)) return new Response('{"error":"current"}', { status: 400, headers: { "content-type": "application/json" } });
+      const nx = String(b.next || ""); if (nx.length < 10 || nx.length > 200) return new Response('{"error":"short"}', { status: 400, headers: { "content-type": "application/json" } });
+      u.salt = hex(crypto.getRandomValues(new Uint8Array(16))); u.verify = await sha(await derive(nx, u.salt));
+      await kv.put("admin:users", JSON.stringify({ list })); return J({ ok: true });
+    }
+    const c = await creds(env);
+    if (!same(await sha(await derive(String(b.current || ""), c.salt)), c.verify)) return new Response('{"error":"current"}', { status: 400, headers: { "content-type": "application/json" } });
+    const next = String(b.next || "");
+    if (next.length < 10 || next.length > 200) return new Response('{"error":"short"}', { status: 400, headers: { "content-type": "application/json" } });
+    const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+    await kv.put("admin:cred", JSON.stringify({ salt, verify: await sha(await derive(next, salt)) }));
+    return J({ ok: true });
+  }
+  if (p.startsWith("/api/")) return new Response("", { status: 404 });
+  const page = await env.ASSETS.fetch(new Request(new URL("/admin/", url.origin), { headers: req.headers }));
+  const h = new Headers(page.headers);
+  for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v);
+  h.delete("content-length");
+  return new Response(page.body, { status: page.status, headers: h });
+}
+
+// ── JLCPCB 오픈 API (JLC3DP 3D프린팅 견적 · 주문) ─────────────────────────
+// 서명: "POST\n경로\n유닉스초\n32자 무작위\n본문\n" 을 SecretKey 로 HMAC-SHA256 → Base64.
+// Authorization: JOP appid="…",accesskey="…",nonce="…",timestamp="…",signature="…"
+// 열쇠는 Cloudflare Pages 의 Secret(JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY)에만 둔다. 주소는 JLC_BASE 로 바꿀 수 있다.
+const jlcBase = (env) => (env.JLC_BASE || "https://open.jlcpcb.com").replace(/\/+$/, "");
+const NONCE_CH = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+async function jlcSign(secret, method, path, ts, nonce, body) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(`${method}\n${path}\n${ts}\n${nonce}\n${body}\n`)));
+  return btoa(String.fromCharCode(...sig));
+}
+// body: 객체면 JSON 으로, { file, meta } 면 파일 업로드(multipart, 서명에는 meta JSON)
+async function jlc(env, path, body) {
+  const ts = Math.floor(Date.now() / 1000), nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => NONCE_CH[b % 62]).join("");
+  let payload, signed, headers = {};
+  if (body && body.file instanceof Blob) {
+    signed = JSON.stringify(body.meta || {});
+    payload = new FormData(); payload.append("file", body.file, body.name || "model.stl"); if (body.meta) payload.append("meta", signed);
+  } else { signed = JSON.stringify(body || {}); payload = signed; headers["content-type"] = "application/json"; }
+  const signature = await jlcSign(env.JLC_SECRET_KEY, "POST", path, ts, nonce, signed);
+  headers.authorization = `JOP appid="${env.JLC_APP_ID}",accesskey="${env.JLC_ACCESS_KEY}",nonce="${nonce}",timestamp="${ts}",signature="${signature}"`;
+  const r = await fetch(jlcBase(env) + path, { method: "POST", headers, body: payload });
+  const text = await r.text(); let data; try { data = JSON.parse(text); } catch { data = text.slice(0, 2000); }
+  return { status: r.status, trace: r.headers.get("j-trace-id"), data };
+}
+
+
+// ── 즉시 견적 (/api/quote/*) ─────────────────────────────────────
+// 유어팀 장비(FDM · SLA)는 관리자가 정한 그램당 단가로 화면에서 계산하고,
+// 장비에 없는 소재는 JLC(제휴 생산) 가격을 받아 (원가 + 배송) × (1 + 관부가세) × 환율 × 마진 으로 원화 견적을 만든다.
+// 고객에게는 JLC 이름 · 달러 원가를 보내지 않는다. 마진은 1.5배 밑으로 내려가지 않는다.
+const TDP = { upload: "/overseas/openapi/tdp/api/upload", result: "/overseas/openapi/tdp/api/file/result", price: "/overseas/openapi/tdp/api/calculate",
+  orders: "/overseas/openapi/tdp/api/order/list", detail: "/overseas/openapi/tdp/api/order/detail", progress: "/overseas/openapi/tdp/api/order/process" };
+const QDEF = { on: false, margin: 1.5, customs: 18, ship: 25, min: 10000, fx: 0, days: "10~18", jlcBase: 0 };
+async function quoteCfg(env) {
+  const kv = store(env); let c = {};
+  if (kv) { try { c = (await kv.get("admin:quote", "json")) || {}; } catch {} }
+  const o = { ...QDEF, ...c }; o.margin = Math.max(1.5, +o.margin || 1.5); return o;
+}
+async function fxRate(env, cfg) {
+  if (cfg && cfg.fx > 0) return { rate: +cfg.fx, src: "manual" };
+  const kv = store(env); let cached = null;
+  if (kv) { try { cached = await kv.get("fx:usdkrw", "json"); } catch {} }
+  if (cached && Date.now() - cached.at < 12 * 3600e3) return { rate: cached.rate, src: "auto", at: cached.at };
+  try {
+    const j = await (await fetch("https://open.er-api.com/v6/latest/USD")).json(), rate = j && j.rates && j.rates.KRW;
+    if (rate > 500 && rate < 5000) { const v = { rate, at: Date.now() }; if (kv) await kv.put("fx:usdkrw", JSON.stringify(v)); return { rate, src: "auto", at: v.at }; }
+  } catch {}
+  return { rate: (cached && cached.rate) || 1450, src: cached ? "stale" : "fallback" };
+}
+const toKrw = (usd, shipUsd, cfg, fx) => Math.max(cfg.min, Math.ceil(((usd + shipUsd) * (1 + cfg.customs / 100) * fx * cfg.margin) / 100) * 100);
+// JLC 응답에서 값 찾기 (응답 모양이 확정되면 여기만 고친다)
+const dataOf = (r) => (r && r.data && typeof r.data === "object" && "data" in r.data ? r.data.data : r && r.data);
+const okOf = (r) => r && r.status === 200 && r.data && (r.data.code === 200 || r.data.success === true || r.data.code === undefined);
+function pick(o, re, depth = 0) {
+  if (!o || typeof o !== "object" || depth > 5) return undefined;
+  for (const [k, v] of Object.entries(o)) if (re.test(k) && (typeof v === "string" || typeof v === "number")) return v;
+  for (const v of Object.values(o)) { const x = pick(v, re, depth + 1); if (x !== undefined) return x; }
+}
+function findList(o, re, depth = 0) {
+  if (!o || typeof o !== "object" || depth > 5) return null;
+  if (Array.isArray(o) && o.length && typeof o[0] === "object" && Object.keys(o[0]).some((k) => re.test(k))) return o;
+  for (const v of Object.values(o)) { const x = findList(v, re, depth + 1); if (x) return x; }
+  return null;
+}
+function normOptions(raw) {
+  const d = dataOf(raw) || {}, mats = findList(d, /material/i) || [];
+  const status = String(pick(d, /status|state/i) ?? "");
+  const opts = mats.map((m) => {
+    const colors = findList(m, /color/i) || [];
+    const c0 = colors[0] || {};
+    const reason = m.reason || m.unavailableReason || m.disableReason || m.notSupportReason || "";
+    const usable = m.available ?? m.usable ?? m.enable ?? m.isAvailable ?? !reason;
+    return { mat: String(m.materialAccessId ?? m.accessId ?? m.materialId ?? m.id ?? ""), name: String(m.materialName ?? m.name ?? m.material ?? ""),
+      process: String(m.processName ?? m.process ?? m.craft ?? ""), color: String(c0.materialColorAccessId ?? c0.colorAccessId ?? c0.accessId ?? c0.id ?? ""),
+      colorName: String(c0.colorName ?? c0.name ?? ""), ok: !!usable, reason: String(reason || "") };
+  }).filter((o) => o.mat && o.name);
+  const done = opts.length > 0 || /fail|error|success|finish|done|complete/i.test(status);
+  return { done, failed: /fail|error/i.test(status) && !opts.length, options: opts };
+}
+const qhits = new Map();
+function quoteLimit(req, n) { // 같은 곳에서 한 시간에 n 번까지
+  const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (qhits.get(ip) || []).filter((x) => now - x < 3600e3);
+  if (t.length >= n) return false; t.push(now); qhits.set(ip, t); if (qhits.size > 5000) qhits.clear(); return true;
+}
+const QJ = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+async function quote(req, env, url) {
+  const p = url.pathname, cfg = await quoteCfg(env), keys = !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
+  if (p === "/api/quote/status") return QJ({ jlc: cfg.on && keys, days: cfg.days });
+  if (req.method !== "POST") return QJ({ error: "method" }, 405);
+  if (!(cfg.on && keys)) return QJ({ error: "off" }, 503);
+  if (p === "/api/quote/upload") {
+    if (!quoteLimit(req, 30)) return QJ({ error: "busy" }, 429);
+    const f = await req.formData().catch(() => null), file = f && f.get("file");
+    if (!(file instanceof Blob) || file.size > 30 * 1024 * 1024) return QJ({ error: "file" }, 400);
+    const r = await jlc(env, TDP.upload, { file, name: (f.get("name") || "model.stl").toString().slice(0, 80), meta: {} });
+    const id = pick(dataOf(r) || {}, /fileAccessId|accessId|fileId/i);
+    return id ? QJ({ id: String(id) }) : QJ({ error: "upload", trace: r.trace }, 502);
+  }
+  const b = await req.json().catch(() => ({})), id = String(b.id || "").slice(0, 120);
+  if (!id) return QJ({ error: "id" }, 400);
+  if (p === "/api/quote/options") {
+    const r = await jlc(env, TDP.result, { fileAccessId: id });
+    if (!okOf(r)) return QJ({ error: "options", trace: r.trace }, 502);
+    return QJ(normOptions(r));
+  }
+  if (p === "/api/quote/price") {
+    if (!quoteLimit(req, 200)) return QJ({ error: "busy" }, 429);
+    const qty = Math.min(1000, Math.max(1, Math.round(+b.qty || 1)));
+    const body = { fileAccessId: id, materialAccessId: String(b.mat || ""), itemCount: qty };
+    if (b.color) body.materialColorAccessId = String(b.color);
+    const r = await jlc(env, TDP.price, body), d = dataOf(r) || {};
+    if (!okOf(r)) return QJ({ error: "price", trace: r.trace }, 502);
+    const usd = +(pick(d, /^(totalPrice|totalAmount|price|amount|orderAmount)$/i) ?? pick(d, /price|amount/i)) || 0;
+    const ship = +(pick(d, /freight|shipping/i) ?? 0) || cfg.ship;
+    if (!(usd > 0)) return QJ({ error: "price", trace: r.trace }, 502);
+    const fx = await fxRate(env, cfg), krw = toKrw(usd, ship, cfg, fx.rate);
+    const kv = store(env);
+    if (kv) { try { await kv.put(`q:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify({ at: Date.now(), name: String(b.name || "").slice(0, 80), mat: String(b.matName || "").slice(0, 80), qty, usd, ship, fx: fx.rate, krw, page: String(b.page || "").slice(0, 90) }), { expirationTtl: 180 * 86400 }); } catch {} }
+    return QJ({ krw, qty, days: cfg.days });
+  }
+  return QJ({ error: "path" }, 404);
+}
+
+
+// ── 문의함 · 견적서 ───────────────────────────────────────────────
+// 상담 · 견적 신청서는 메일(FormSubmit)과 함께 여기에도 쌓인다 → 관리자 '문의함'. 첨부 파일도 함께 보관(5MB 까지).
+// 보관 기간은 개인정보처리방침의 보유 기간(365일)과 같게 KV 자동 만료로 지운다.
+const LEAD_TTL = 365 * 86400;
+const ORG = { name: "유어팀", ceo: "정지원", biz: "479-09-02930", addr: "서울특별시 강남구 남부순환로359길 14, 3F", phone: "0503-7151-4726", email: "jiwon@ur-team.com", kakao: "https://pf.kakao.com/_AITdn/chat" };
+const LEAD_KEYS = ["name", "phone", "email", "message", "budget", "funnel", "utm_source", "utm_medium", "utm_campaign", "referrer", "page", "lang"];
+const rid = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => NONCE_CH[b % 62]).join("");
+const lhits = new Map();
+// 새 문의 · 결제가 생기면 사장님 휴대폰으로 짧게 알린다. 열쇠가 없으면 조용히 건너뛴다(사이트 동작에 영향 없음).
+//   문자: 알리고 ALIGO_API_KEY · ALIGO_USER_ID · ALIGO_SENDER(등록한 발신번호) · ALERT_PHONE(받을 번호, 쉼표로 여럿)
+//   텔레그램(무료): TELEGRAM_BOT_TOKEN · TELEGRAM_CHAT_ID
+const alertCfg = (env) => ({
+  sms: !!(String(env.ALIGO_API_KEY || "").trim() && String(env.ALIGO_USER_ID || "").trim() && String(env.ALIGO_SENDER || "").trim() && String(env.ALERT_PHONE || "").trim()),
+  tg: !!(String(env.TELEGRAM_BOT_TOKEN || "").trim() && String(env.TELEGRAM_CHAT_ID || "").trim()),
+});
+async function ownerAlert(env, text) {
+  const c = alertCfg(env), msg = "[유어팀] " + String(text).replace(/\s+/g, " ").slice(0, 300), out = [];
+  const go = (u, init) => fetch(u, { ...init, signal: AbortSignal.timeout(5000) }).then((r) => r.ok).catch(() => false);
+  if (c.sms) {
+    const b = new URLSearchParams({ key: String(env.ALIGO_API_KEY).trim(), user_id: String(env.ALIGO_USER_ID).trim(), sender: String(env.ALIGO_SENDER).replace(/\D/g, ""),
+      receiver: String(env.ALERT_PHONE).split(",").map((x) => x.replace(/\D/g, "")).filter(Boolean).join(","), msg, msg_type: new TextEncoder().encode(msg).length > 90 ? "LMS" : "SMS" });
+    if (b.get("msg_type") === "LMS") b.set("title", "유어팀 알림");
+    out.push(go("https://apis.aligo.in/send/", { method: "POST", body: b }));
+  }
+  if (c.tg) out.push(go(`https://api.telegram.org/bot${String(env.TELEGRAM_BOT_TOKEN).trim()}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: String(env.TELEGRAM_CHAT_ID).trim(), text: msg }) }));
+  return Promise.all(out);
+}
+// 견적을 보내고 3일 넘게 답이 없는 손님 → 하루 한 번 사장님 휴대폰 알림 (매일 도는 정기 작업이 부른다)
+const FOLLOW_DAYS = 3;
+const staleLead = (l, now) => l.status === "quoted" && now - (l.quotedAt || l.updatedAt || l.at || now) > FOLLOW_DAYS * 864e5 && !(l.followAt && now - l.followAt < FOLLOW_DAYS * 864e5);
+async function followupAlert(env, now = Date.now()) {
+  const kv = store(env), c = alertCfg(env); if (!kv || !(c.sms || c.tg)) return 0;
+  const day = new Date(now + 9 * 3600e3).toISOString().slice(0, 10), mark = "alert:follow:" + day;
+  try { if (await kv.get(mark)) return 0; } catch {}
+  const rows = (await listJson(kv, "lead:", 500)).filter((l) => staleLead(l, now));
+  await kv.put(mark, "1", { expirationTtl: 3 * 86400 });
+  if (!rows.length) return 0;
+  const names = rows.slice(0, 5).map((l) => l.name || "이름 없음").join(", ") + (rows.length > 5 ? ` 외 ${rows.length - 5}명` : "");
+  await ownerAlert(env, `견적을 보내고 ${FOLLOW_DAYS}일 넘게 답이 없는 손님 ${rows.length}명: ${names}. 관리자 > 문의함 '답 없는 견적'에서 연락해 보세요.`);
+  return rows.length;
+}
+async function leadIn(req, env) {
+  const kv = store(env); if (!kv) return new Response(null, { status: 204 });
+  const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (lhits.get(ip) || []).filter((x) => now - x < 3600e3);
+  if (t.length >= 10) return new Response(null, { status: 429 }); t.push(now); lhits.set(ip, t);
+  const f = await req.formData().catch(() => null); if (!f) return new Response(null, { status: 400 });
+  if (String(f.get("website") || "")) return new Response(null, { status: 204 }); // 로봇
+  const lead = { status: "new", at: now, notes: "" };
+  for (const k of LEAD_KEYS) { const v = String(f.get(k) || "").trim(); if (v) lead[k] = v.slice(0, k === "message" ? 4000 : 300); }
+  if (!lead.name && !lead.phone && !lead.email) return new Response(null, { status: 400 });
+  const id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
+  const file = f.get("attachment");
+  if (file instanceof Blob && file.size > 0 && file.size <= 5 * 1024 * 1024) {
+    lead.file = { name: String(file.name || "file").slice(0, 120), size: file.size, type: file.type || "" };
+    await kv.put("leadfile:" + id, await file.arrayBuffer(), { expirationTtl: LEAD_TTL, metadata: lead.file });
+  }
+  await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
+  await ownerAlert(env, `새 문의 ${lead.name || ""} ${lead.phone || lead.email || ""} · ${String(lead.message || "").slice(0, 60)}${lead.file ? " · 첨부 " + lead.file.name : ""} · ur-team.com/admin/#inbox`).catch(() => {});
+  return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } });
+}
+const won0 = (n) => Math.round(n || 0).toLocaleString("ko-KR");
+const h = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function qdocSum(q) {
+  const sub = (q.items || []).reduce((s, it) => s + (+it.qty || 0) * (+it.price || 0), 0);
+  const supply = q.vatIncluded ? Math.round(sub / 1.1) : sub, vat = q.vatIncluded ? sub - supply : Math.round(sub * 0.1);
+  return { supply, vat, total: supply + vat };
+}
+const SHIP = { cj: ["CJ대한통운", "https://trace.cjlogistics.com/next/tracking.html?wblNo="], epost: ["우체국택배", "https://service.epost.go.kr/trace.RetrieveDomRigiTraceList.comm?sid1="],
+  hanjin: ["한진택배", "https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillResult.do?mCode=MN038&schLang=KR&wblnumText2="], lotte: ["롯데택배", "https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo="],
+  logen: ["로젠택배", "https://www.ilogen.com/web/personal/trace/"], quick: ["퀵 · 직접 전달", ""] };
+const payable = (env) => !!(String(env.TOSS_CLIENT_KEY || "").trim() && String(env.TOSS_SECRET_KEY || "").trim());
+function qdocPage(q, id, bank, msg, env) {
+  const sm = qdocSum(q), exp = q.at + (q.validDays || 14) * 86400e3, expired = Date.now() > exp && !q.acceptedAt, d = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
+  const rows = (q.items || []).map((it) => `<tr><td>${h(it.name)}</td><td class="n">${won0(it.qty)}</td><td class="n">${won0(it.price)}</td><td class="n">${won0(it.qty * it.price)}</td></tr>`).join("");
+  const track = `<p class="s">진행 상황은 <a href="/order/?no=${encodeURIComponent(q.no)}">주문 조회</a>에서 견적 번호와 연락처 뒷자리 4자리로 언제든 확인하실 수 있습니다.</p>`;
+  const done = q.paidAt ? `<div class="ok"><b>결제가 완료되었습니다 (${d(q.paidAt)})</b><p>${h(q.payment && q.payment.method || "카드")} ${won0(sm.total)}원${q.payment && q.payment.receipt ? ` · <a href="${h(q.payment.receipt)}" target="_blank" rel="noopener">영수증 보기</a>` : ""}</p><p>파일을 다시 확인한 뒤 제작을 시작하고 연락드립니다.</p>${track}</div>`
+    : q.acceptedAt ? `<div class="ok"><b>주문이 확정되었습니다 (${d(q.acceptedAt)})</b>${bank ? `<p>${h(bank).replace(/\n/g, "<br>")}</p>` : ""}<p>입금이 확인되면 제작을 시작하고 연락드립니다.</p>${track}</div>` : "";
+  const canPay = env && payable(env) && !q.paidAt && !expired && sm.total >= 100;
+  const payBtn = canPay ? `<button type="button" class="card" id="pay">카드로 바로 결제 (${won0(sm.total)}원)</button><p class="s" id="payMsg"></p>
+<script src="https://js.tosspayments.com/v2/standard"></script><script>document.getElementById("pay").onclick=async function(){var m=document.getElementById("payMsg");try{m.textContent="결제 창을 여는 중…";
+var p=TossPayments(${JSON.stringify(String(env.TOSS_CLIENT_KEY).trim())}).payment({customerKey:TossPayments.ANONYMOUS});
+await p.requestPayment({method:"CARD",amount:{currency:"KRW",value:${sm.total}},orderId:${JSON.stringify("Q" + id.slice(0, 20) + "-")}+Date.now().toString(36),orderName:${JSON.stringify(("유어팀 견적 " + q.no).slice(0, 90))},
+customerName:${JSON.stringify(String(q.customer || "").slice(0, 40))},successUrl:location.origin+"/q/${h(id)}/paid",failUrl:location.origin+"/q/${h(id)}?fail=1"});}catch(e){m.textContent=(e&&e.message)||"결제를 시작하지 못했습니다.";}};</script>` : "";
+  const act = (q.acceptedAt || q.paidAt || expired) ? (expired ? `<p class="warn">유효 기간이 지난 견적서입니다. 다시 견적을 요청해 주세요.</p>` : (q.paidAt ? "" : payBtn))
+    : `${payBtn}<form method="post" action="/q/${h(id)}/accept"><button${canPay ? ' class="alt"' : ""}>${canPay ? "계좌이체로 주문 확정" : "이 견적으로 주문 확정"}</button></form><p class="s">${canPay ? "카드로 결제하거나, 계좌이체로 주문을 확정하면 입금 안내가 나옵니다." : "주문을 확정하면 입금 안내가 나옵니다."} 궁금한 점은 <a href="${ORG.kakao}">카카오톡</a> · ${ORG.phone} 으로 연락 주세요.</p>`;
+  return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>견적서 ${h(q.no)} | ${ORG.name}</title>
+<style>body{margin:0;background:#f4f5f7;color:#0f1216;font:15px/1.6 Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}main{max-width:760px;margin:24px auto;background:#fff;border:1px solid #dfe3e8;padding:32px}
+h1{font-size:24px;margin:0 0 4px}.m{color:#646b75;font-size:14px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{padding:10px 8px;border-bottom:1px solid #dfe3e8;text-align:left}th{font-size:13px;color:#646b75;border-bottom:1px solid #0f1216}.n{text-align:right;font-variant-numeric:tabular-nums}
+.tot td{font-weight:700;border-top:2px solid #0f1216}.g{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px;font-size:14px}.g b{display:block;font-size:12px;color:#646b75}button{margin-top:22px;width:100%;min-height:52px;border:0;border-radius:4px;background:#1747e6;color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.s{font-size:13px;color:#646b75}.ok{margin-top:20px;padding:16px;background:#eaf6ef;border-left:3px solid #11683a}.warn{margin-top:20px;color:#a32020;font-weight:600}.memo{margin-top:16px;padding:12px;background:#f4f5f7;white-space:pre-wrap;font-size:14px}
+.p{margin-top:14px;font-size:13px;background:none;color:#1747e6;width:auto;min-height:0;padding:0;text-decoration:underline}button.alt{background:#fff;color:#1747e6;border:1px solid #1747e6;margin-top:10px}button.card{background:#0f1216}@media print{body{background:#fff}main{border:0;margin:0}button,form,.p{display:none}}@media(max-width:600px){main{margin:0;padding:20px}.g{grid-template-columns:1fr}}</style></head>
+<body><main><h1>견적서</h1><p class="m">견적 번호 ${h(q.no)} · 작성일 ${d(q.at)} · 유효 기간 ${d(exp)}까지</p>${msg ? `<p class="warn">${h(msg)}</p>` : ""}
+<div class="g"><div><b>받는 분</b>${h(q.customer || "")}</div><div><b>공급자</b>${ORG.name} (대표 ${ORG.ceo}) · 사업자등록번호 ${ORG.biz}<br>${ORG.addr}<br>${ORG.phone} · ${ORG.email}</div></div>
+<table><thead><tr><th>품목</th><th class="n">수량</th><th class="n">단가</th><th class="n">금액</th></tr></thead><tbody>${rows}
+<tr><td colspan="3">공급가액</td><td class="n">${won0(sm.supply)}원</td></tr><tr><td colspan="3">부가세 (10%)</td><td class="n">${won0(sm.vat)}원</td></tr><tr class="tot"><td colspan="3">합계</td><td class="n">${won0(sm.total)}원</td></tr></tbody></table>
+${q.memo ? `<div class="memo">${h(q.memo)}</div>` : ""}${done}${act}${!q.acceptedAt && !q.paidAt ? "" : ""}<button type="button" class="p" onclick="print()">인쇄 · PDF 로 저장</button></main></body></html>`,
+    { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" } });
+}
+async function qdocPublic(req, env, url) {
+  const kv = store(env), m = url.pathname.match(/^\/q\/([A-Za-z0-9]{12,40})(\/accept|\/paid)?\/?$/);
+  if (!kv || !m) return new Response("견적서를 찾을 수 없습니다.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+  const id = m[1], q = await kv.get("qdoc:" + id, "json"), paid = url.pathname.endsWith("/paid");
+  if (!q) return new Response("견적서를 찾을 수 없습니다. 주소를 다시 확인해 주세요.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+  const bank = (await kv.get("admin:bank")) || "";
+  if (paid) { // 토스 결제창에서 돌아옴: 금액 · 주문번호를 맞춰 본 뒤 승인
+    const pk = url.searchParams.get("paymentKey") || "", oid = url.searchParams.get("orderId") || "", amt = Math.round(+url.searchParams.get("amount") || 0), sm = qdocSum(q);
+    if (q.paidAt) return new Response(null, { status: 303, headers: { location: "/q/" + id } });
+    if (!pk || !oid.startsWith("Q" + id.slice(0, 20) + "-") || amt !== sm.total) return qdocPage(q, id, bank, "결제 정보가 견적 금액과 맞지 않아 승인하지 않았습니다. 다시 시도하거나 연락 주세요.", env);
+    const r = await tgToss(env, "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, "qpay-" + oid);
+    if (!r.ok) return qdocPage(q, id, bank, r.unknown ? "결제 결과를 확인하지 못했습니다. 잠시 뒤 이 페이지를 새로 고치거나 연락 주세요." : "결제가 승인되지 않았습니다: " + tgWhy(r), env);
+    const now = Date.now(), dt = r.data || {};
+    q.paidAt = now; q.acceptedAt = q.acceptedAt || now;
+    q.payment = { key: pk, orderId: oid, method: String(dt.method || "카드"), approvedAt: String(dt.approvedAt || ""), receipt: String((dt.receipt && dt.receipt.url) || ""), card: String((dt.card && dt.card.issuerCode) || "") };
+    await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
+    // 장부에 카드 매출 기록 (관리자 장부와 같은 저장 공간)
+    let ledgerId = "";
+    try { const L = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }; ledgerId = crypto.randomUUID();
+      L.rows.push({ id: ledgerId, date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz: "3D프린팅", partner: String(q.customer || ""), item: "견적 " + q.no + " 카드 결제", supply: sm.supply, vat: sm.vat, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid, at: now });
+      await kv.put("admin:ledger", JSON.stringify(L)); } catch { ledgerId = ""; }
+    await ownerAlert(env, `견적 ${q.no} 카드 결제 완료 ${won0(sm.total)}원 · ${q.customer || ""}`).catch(() => {});
+    if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "paid"; L.amount = sm.total; if (ledgerId) L.ledgerId = ledgerId; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
+    return new Response(null, { status: 303, headers: { location: "/q/" + id } });
+  }
+  if (m[2] && req.method === "POST") {
+    const exp = q.at + (q.validDays || 14) * 86400e3;
+    if (!q.acceptedAt && Date.now() <= exp) {
+      q.acceptedAt = Date.now(); await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
+      if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "accepted"; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
+    }
+    return new Response(null, { status: 303, headers: { location: "/q/" + id } });
+  }
+  if (!req.headers.get("cookie")?.includes("ut_admin=")) { q.views = (q.views || 0) + 1; q.viewedAt = q.viewedAt || Date.now(); await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL }); }
+  return qdocPage(q, id, bank, url.searchParams.get("fail") ? "결제가 취소되었거나 완료되지 않았습니다. 다시 시도해 주세요." : "", env);
+}
+// ── 주문 조회 (/order/ 페이지가 부른다): 견적 번호 + 연락처 뒷자리 4자리 ───────────────
+const ORDER_STEPS = [["accepted", "주문 확정"], ["paid", "결제 완료"], ["making", "제작 중"], ["shipped", "발송"], ["done", "완료"]];
+// 해외 제휴 생산(외주) 주문: 제작 중을 '해외 공장 제작 → 국제 배송 · 통관'으로 나눠 보여 준다
+const EXT_STAGE = { factory: "해외 공장 제작 중", intl: "국제 배송 중", customs: "통관 중" };
+const INTL = { dhl: ["DHL", "https://www.dhl.com/kr-ko/home/tracking/tracking-express.html?submit=1&tracking-id="], fedex: ["FedEx", "https://www.fedex.com/fedextrack/?trknbr="],
+  ups: ["UPS", "https://www.ups.com/track?loc=ko_KR&tracknum="], ems: ["EMS(우체국)", "https://service.epost.go.kr/trace.RetrieveEmsRigiTraceList.comm?POST_CODE="], other: ["기타 국제 배송", ""] };
+const EXT_STEPS = ["주문 확정", "결제 완료", "해외 공장 제작", "국제 배송 · 통관", "국내 발송", "완료"];
+const ohits = new Map();
+async function orderStatus(req, env) {
+  const kv = store(env); if (!kv) return QJ({ error: "off" }, 503);
+  const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (ohits.get(ip) || []).filter((x) => now - x < 3600e3);
+  if (t.length >= 20) return QJ({ error: "busy" }, 429); t.push(now); ohits.set(ip, t);
+  const b = await req.json().catch(() => ({})), no = String(b.no || "").trim().toUpperCase(), p4 = String(b.phone || "").replace(/\D/g, "").slice(-4);
+  if (!/^\d{6}-[A-Z0-9]{4}$/.test(no) || p4.length !== 4) return QJ({ error: "input" }, 400);
+  const qid = await kv.get("qno:" + no); const q = qid && (await kv.get("qdoc:" + qid, "json"));
+  const L = q && q.lead ? await kv.get("lead:" + q.lead, "json") : null;
+  if (!q || !L || String(L.phone || "").replace(/\D/g, "").slice(-4) !== p4) return QJ({ error: "none" }, 404);
+  const st = L.status === "quoted" || L.status === "new" ? (q.paidAt ? "paid" : q.acceptedAt ? "accepted" : "quoted") : L.status;
+  const idx = ORDER_STEPS.findIndex(([k]) => k === st), sh = L.ship && SHIP[L.ship.carrier], x = L.ext && (L.ext.no || L.ext.stage || L.ext.track) ? L.ext : null;
+  let label = (ORDER_STEPS.find(([k]) => k === st) || [0, st === "quoted" ? "견적 보냄" : st === "lost" ? "보류 · 취소" : "접수"])[1], step = idx, steps = ORDER_STEPS.map(([, l]) => l), intl = null;
+  if (x) { // 외주 주문 단계: accepted 0 · paid 1 · making(factory 2 / intl · customs 3) · shipped 4 · done 5
+    steps = EXT_STEPS; step = { accepted: 0, paid: 1, making: x.stage === "intl" || x.stage === "customs" ? 3 : 2, shipped: 4, done: 5 }[st] ?? -1;
+    if (st === "making") label = EXT_STAGE[x.stage] || "해외 공장 제작 중";
+    const ic = INTL[x.carrier]; if (x.track || x.eta) intl = { carrier: ic ? ic[0] : "", no: x.track || "", url: ic && ic[1] && x.track ? ic[1] + encodeURIComponent(x.track) : "", eta: x.eta || "" };
+  }
+  return QJ({ no, status: st, label, step, steps, ext: !!x, intl, total: qdocSum(q).total, paid: !!q.paidAt, quote: "/q/" + qid,
+    ship: L.ship ? { carrier: sh ? sh[0] : L.ship.carrier, no: L.ship.no || "", url: sh && sh[1] && L.ship.no ? sh[1] + encodeURIComponent(L.ship.no) : "" } : null, updated: L.updatedAt || q.paidAt || q.acceptedAt || q.at });
+}
+async function listJson(kv, prefix, max) {
+  const names = []; let cursor;
+  do { const pg = await kv.list({ prefix, cursor }); for (const k of pg.keys) names.push(k.name); cursor = pg.list_complete ? null : pg.cursor; } while (cursor && names.length < 5000);
+  const out = [];
+  for (const k of names.sort().reverse().slice(0, max)) { try { const v = await kv.get(k, "json"); if (v) out.push({ id: k.slice(prefix.length), ...v }); } catch {} }
+  return out;
+}
+
+// ── 모델 보관함 저장 · 목록 (KV: vault:<id> = 정보, vaultf:<id> = 파일, 한 파일 24MB 까지) ─────────
+const VAULT_BRANDS = { ondeung: "온등", adeuk: "아득", etc: "기타" };
+async function vaultPut(kv, f, by) {
+  if (!f) return { error: "form" };
+  const brand = VAULT_BRANDS[String(f.get("brand") || "")] ? String(f.get("brand")) : "etc", note = String(f.get("note") || "").slice(0, 300), out = [], bad = [];
+  for (const file of f.getAll("file")) {
+    if (!(file instanceof Blob) || !file.size) continue;
+    if (file.size > 24 * 1024 * 1024) { bad.push(String(file.name || "")); continue; }
+    const now = Date.now(), id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(8);
+    const meta = { name: String(file.name || "model").slice(0, 150), size: file.size, brand, note, at: now, by: String(by || "").slice(0, 40) };
+    await kv.put("vaultf:" + id, await file.arrayBuffer(), { metadata: { name: meta.name } });
+    await kv.put("vault:" + id, JSON.stringify(meta), { metadata: meta });
+    out.push({ id, ...meta });
+  }
+  return { ok: true, saved: out.length, rows: out, tooBig: bad };
+}
+async function vaultList(kv) {
+  const rows = []; let cursor;
+  do { const pg = await kv.list({ prefix: "vault:", cursor }); for (const k of pg.keys) rows.push({ id: k.name.slice(6), ...(k.metadata || {}) }); cursor = pg.list_complete ? null : pg.cursor; } while (cursor && rows.length < 5000);
+  return rows.sort((a, b) => (b.at || 0) - (a.at || 0));
+}
+// 자동 보관: 다른 작업(작업 세션 · 스크립트)이 열쇠(VAULT_KEY, Cloudflare Secret)를 들고 파일을 넣는다. 열쇠가 없으면 꺼져 있다
+async function vaultIngest(req, env) {
+  const key = String(env.VAULT_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!key || !kv) return new Response('{"error":"off"}', { status: 503, headers: { "content-type": "application/json" } });
+  if (req.method !== "POST" || got.length !== key.length || !same(got, key)) return new Response('{"error":"key"}', { status: 401, headers: { "content-type": "application/json" } });
+  return J(await vaultPut(kv, await req.formData().catch(() => null), "자동 보관"));
+}
+
+const month = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7); // 한국 시간 기준 달
+// 무료 도구 사용 기록: POST /api/t?e=open|export|quote|lead&p=/3d-tools/stl-check/
+// 같은 곳에서 같은 일은 10분에 한 번만 센다 (KV 쓰기 한도 아끼기)
+const seen = new Map();
+async function track(req, env, url) {
+  const kv = store(env), e = url.searchParams.get("e") || "", path = url.searchParams.get("p") || "";
+  if (req.method !== "POST" || !kv || !["open", "export", "quote", "lead", "gate", "gprint"].includes(e) || !/^\/[\w\/-]{1,90}$/.test(path)) return new Response(null, { status: 204 });
+  const ip = req.headers.get("cf-connecting-ip") || "0", k = ip + e + path, now = Date.now();
+  if (now - (seen.get(k) || 0) < 600e3) return new Response(null, { status: 204 });
+  seen.set(k, now); if (seen.size > 5000) seen.clear();
+  // KV 무료 한도(하루 쓰기 1,000번)를 아끼려고 자주 일어나는 open · export 는 4번 중 1번만 적고 4를 더한다 — 합계는 추정치
+  const step = e === "open" || e === "export" ? 4 : 1;
+  if (step > 1 && Math.random() >= 1 / step) return new Response(null, { status: 204 });
+  try {
+    const key = `t:${month()}:${e}|${path}`, n = (parseInt(await kv.get(key), 10) || 0) + step;
+    await kv.put(key, String(n), { metadata: { n } });
+  } catch {}
+  return new Response(null, { status: 204 });
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ── 무료 3D 도구: 이용 횟수 · 로그인(구글 · 카카오) · 월 구독(토스 자동결제) ── [tools-sub 시작]
+// 이 구역은 한 덩어리다. 바깥과 닿는 곳은 아래 export default 안의 한 줄(toolGate 부르기)뿐이다.
+//
+// 규칙(사장님이 정함)
+//   · 누구나 무료 3번. 4번째부터는 로그인 + 월 9,900원 구독(매달 자동결제)이어야 쓴다. 구독자는 무제한.
+//   · 해지하면 그 즉시 이용이 멈춘다(이번 달 남은 기간 일할 환불 없음). 7일 안 · 미사용 환불은 문의로.
+//   · 페이지는 막지 않는다. 도구가 '일을 하는 순간'(모델 열기 · 내려받기 · 계산)만 이 창구에 묻는다.
+// 사람 구분
+//   · 로그인 전: 서명한 쿠키(ut_free, SESSION_SECRET 으로 HMAC)에 센 수 + 브라우저 저장소 사본 중 큰 값.
+//     시크릿 창 · 쿠키 삭제면 처음부터 다시 센다(받아들인 한계).
+//   · 로그인 뒤: KV 의 계정(acct:g:… / acct:k:…)에 센다. 로그인할 때 로그인 전 수와 큰 값으로 합친다.
+//   · 구글 · 카카오 액세스 토큰은 사용자 정보를 한 번 읽고 버린다(저장 안 함).
+// 저장: KV (ACCOUNTS, 없으면 VIEWS). KV · SESSION_SECRET 이 없으면 로그인 · 구독은 '준비 중', 셈은 브라우저 쪽만.
+// 결제: 토스페이먼츠 자동결제(빌링) — 엔진(cloudflare/src/billing.js)과 같은 방식.
+//   카드 등록(requestBillingAuth) → /api/sub/success 에서 빌링키 발급 → AES-GCM 으로 잠가 저장 → 첫 달 바로 결제.
+//   매달 결제는 Pages 에 정기 작업이 없어서 GitHub Actions(tools-sub-renew.yml)가 매일 /api/sub/renew 를 부른다.
+//   주문번호(t3d-…)를 Idempotency-Key 로 함께 보내 같은 달이 두 번 빠지지 않는다.
+// ══════════════════════════════════════════════════════════════════════════════
+const TG = { FREE: 3, PRICE: 5900, PASS: 9900, PASS_DAYS: 30, ITEM: "유어팀 3D 도구 월 구독", PASS_ITEM: "유어팀 3D 도구 30일 이용권", PREFIX: "t3d-", PPREFIX: "t3p-", MAX_TRIES: 3, RETRY_DAYS: 3, GRACE_DAYS: 10, SESSION_DAYS: 90 };
+const TG_TOSS = "https://api.tosspayments.com";
+const TG_WHY = { price: "가격이 부담돼요", pass: "30일 이용권으로 바꿀래요", rarely: "자주 안 써요", feature: "필요한 기능이 없어요", other: "다른 도구를 써요", etc: "기타" }; // 해지 이유
+const tgKV = (env) => env.ACCOUNTS || env.VIEWS || null;
+const tgKakaoKey = (env) => String(env.KAKAO_REST_API_KEY || env.KAKAO_REST_KEY || "").trim(); // 유어딜과 같은 카카오 앱
+function tgCfg(env) {
+  const base = !!(env.SESSION_SECRET && tgKV(env));
+  const google = base && !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), kakao = base && !!tgKakaoKey(env);
+  return { secret: !!env.SESSION_SECRET, kv: !!tgKV(env), google, kakao, billing: base && !!(env.TOSS_CLIENT_KEY && env.TOSS_SECRET_KEY) };
+}
+const tgToday = (now = Date.now()) => new Date(now + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
+const tgDaysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+function tgNextMonth(dateStr, day) { // 31일에 시작했으면 30일까지인 달은 30일, 2월은 말일
+  const [y, m] = dateStr.split("-").map(Number), ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1;
+  return `${ny}-${String(nm).padStart(2, "0")}-${String(Math.min(Math.max(1, day || 1), tgDaysIn(ny, nm))).padStart(2, "0")}`;
+}
+const tgAddDays = (s, n) => new Date(Date.parse(s + "T00:00:00Z") + n * 86400e3).toISOString().slice(0, 10);
+const tgRand = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+const tgSig = (env, msg) => hmac(enc.encode("tools|" + env.SESSION_SECRET), msg);
+function tgCookie(req, name) {
+  const m = new RegExp("(?:^|;\\s*)" + name + "=([^;]+)").exec(req.headers.get("cookie") || "");
+  return m ? m[1] : "";
+}
+const tgSet = (name, val, age, path = "/") => `${name}=${val}; Path=${path}; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
+function tgJ(o, status = 200, cookies = []) {
+  const h = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" });
+  for (const c of cookies) h.append("set-cookie", c);
+  return new Response(JSON.stringify(o), { status, headers: h });
+}
+function tgGo(to, cookies = []) {
+  const h = new Headers({ location: to, "cache-control": "no-store" });
+  for (const c of cookies) h.append("set-cookie", c);
+  return new Response(null, { status: 302, headers: h });
+}
+const tgNext = (s, fb = "/3d-tools/") => (/^\/(?!\/)[\w\-\/.%]*$/.test(String(s || "")) && String(s).length < 200 ? String(s) : fb);
+const tgPage = (en) => (en ? "/en/3d-tools/subscription/" : "/3d-tools/subscription/");
+
+// ── 쿠키: 로그인 전 횟수(ut_free) · 로그인(ut_sess) ──
+async function tgAnon(req, env) {
+  if (!env.SESSION_SECRET) return null;
+  const [n, id, sig] = tgCookie(req, "ut_free").split(".");
+  if (!sig || !/^\d{1,4}$/.test(n) || !/^[0-9a-f]{16}$/.test(id)) return null;
+  return same(sig, await tgSig(env, `free|${n}|${id}`)) ? { n: +n, id } : null;
+}
+async function tgAnonCookie(env, n, id) {
+  id = id || tgRand(8);
+  return tgSet("ut_free", `${n}.${id}.${await tgSig(env, `free|${n}|${id}`)}`, 400 * 86400);
+}
+async function tgSession(req, env) {
+  if (!env.SESSION_SECRET) return null;
+  const [data, sig] = tgCookie(req, "ut_sess").split(".");
+  if (!data || !sig || !same(sig, await tgSig(env, "sess|" + data))) return null;
+  try { const o = JSON.parse(new TextDecoder().decode(unb64u(data))); return o && o.a && o.e > Date.now() ? o.a : null; } catch { return null; }
+}
+async function tgSessCookie(env, id) {
+  const data = b64u(enc.encode(JSON.stringify({ a: id, e: Date.now() + TG.SESSION_DAYS * 86400e3 })));
+  return tgSet("ut_sess", `${data}.${await tgSig(env, "sess|" + data)}`, TG.SESSION_DAYS * 86400);
+}
+
+// ── 계정 (KV: acct:<id>) · 매달 결제 목록 (KV: tsub:<id>, metadata.d = 다음에 결제할 날) ──
+async function tgLoad(env, id) { const kv = tgKV(env); if (!kv || !id) return null; try { return await kv.get("acct:" + id, "json"); } catch { return null; } }
+async function tgSave(env, a) {
+  const kv = tgKV(env); await kv.put("acct:" + a.id, JSON.stringify(a));
+  const s = a.sub;
+  if (s && (s.status === "active" || s.status === "past_due") && s.key) await kv.put("tsub:" + a.id, "", { metadata: { d: s.status === "past_due" ? s.retryOn : s.next } });
+  else await kv.delete("tsub:" + a.id);
+}
+function tgAuto(a, now = Date.now()) { // 이용 중(또는 결제 재시도 중) — 정기 작업이 멈춰도 결제일 + 10일이 지나면 막는다
+  const s = a && a.sub;
+  return !!(s && (s.status === "active" || s.status === "past_due") && s.next && tgToday(now) < tgAddDays(s.next, TG.GRACE_DAYS));
+}
+const tgPassOn = (a, now = Date.now()) => !!(a && a.pass && a.pass.until && tgToday(now) < a.pass.until); // 30일 이용권: until 날짜 전날까지
+const tgSubscribed = (a, now = Date.now()) => tgAuto(a, now) || tgPassOn(a, now);
+
+// ── 빌링키 잠금 (AES-GCM, 열쇠 = BILLING_SECRET || SESSION_SECRET) ──
+async function tgLock(env) {
+  const raw = await crypto.subtle.digest("SHA-256", enc.encode("billing-key|" + String(env.BILLING_SECRET || env.SESSION_SECRET || "")));
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+async function tgSeal(env, key) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await tgLock(env), enc.encode(key)));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+  return "v1." + b64u(out);
+}
+async function tgOpen(env, sealed) {
+  if (!String(sealed || "").startsWith("v1.")) return "";
+  const b = unb64u(sealed.slice(3));
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, await tgLock(env), b.slice(12)));
+}
+
+// ── 토스 API: { ok, data } | { ok:false, code, message, unknown } — unknown 은 '결과를 모름'(실패로 치지 않는다) ──
+async function tgToss(env, path, body, idem) {
+  const sk = String(env.TOSS_SECRET_KEY || "").trim();
+  if (!sk) return { ok: false, code: "NO_KEY", message: "결제 준비 중입니다." };
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
+  try {
+    const r = await fetch(TG_TOSS + path, { method: "POST", signal: ac.signal, body: JSON.stringify(body),
+      headers: { authorization: "Basic " + btoa(sk + ":"), "content-type": "application/json", ...(idem ? { "idempotency-key": idem } : {}) } });
+    let data = null; try { data = await r.json(); } catch {}
+    if (r.ok && data) return { ok: true, data };
+    if (r.status >= 500 || !data) return { ok: false, unknown: true, code: "HTTP_" + r.status, message: "토스 서버가 응답하지 않았습니다." };
+    return { ok: false, code: String(data.code || "HTTP_" + r.status), message: String(data.message || "결제가 거절되었습니다.").slice(0, 200) };
+  } catch { return { ok: false, unknown: true, code: "NETWORK", message: "토스에 닿지 못했습니다." }; } finally { clearTimeout(t); }
+}
+const TG_ERR = {
+  REJECT_CARD_PAYMENT: "카드사가 결제를 거절했습니다. 한도 · 정지 여부를 카드사에 확인해 주세요.", EXCEED_MAX_PAYMENT_AMOUNT: "카드 한도를 넘었습니다.",
+  INVALID_CARD_EXPIRATION: "카드 유효기간이 지났습니다. 새 카드로 다시 구독해 주세요.", INVALID_STOPPED_CARD: "정지된 카드입니다. 다른 카드로 다시 구독해 주세요.",
+  NOT_SUPPORTED_CARD_TYPE: "자동결제를 지원하지 않는 카드입니다.", NO_CARD: "등록된 카드를 열 수 없습니다. 다시 구독해 주세요.", NO_KEY: "결제 준비 중입니다.",
+};
+const tgWhy = (r) => TG_ERR[r.code] || r.message || "결제에 실패했습니다.";
+const tgLabel = (company, num) => [String(company || "").trim(), String(num || "").replace(/[^0-9*]/g, "").slice(0, 4) + "****"].filter((x) => x && x !== "****").join(" ") || "등록된 카드";
+async function tgCharge(env, a, billingKey, orderId, label) {
+  const body = { customerKey: a.ck, amount: TG.PRICE, orderId, orderName: `${TG.ITEM}(${label})` };
+  if (a.email) body.customerEmail = a.email;
+  if (a.name) body.customerName = String(a.name).slice(0, 100);
+  const r = await tgToss(env, "/v1/billing/" + encodeURIComponent(billingKey), body, orderId);
+  if (r.ok && r.data.status !== "DONE") return { ok: false, code: String(r.data.status || "NOT_DONE"), message: "결제가 완료 상태가 아닙니다." };
+  return r.ok ? { ok: true, receipt: String((r.data.receipt && r.data.receipt.url) || ""), paymentKey: String(r.data.paymentKey || "") } : r;
+}
+const tgLog = (s, p) => { s.pays = [p, ...(s.pays || [])].slice(0, 24); };
+const tgMD = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+
+// ── 매달 결제 한 건 ──
+async function tgRenewOne(env, a, now) {
+  const s = a.sub, today = tgToday(now), tries = s.tries || 0, due = s.next;
+  const orderId = `${TG.PREFIX}${a.uid}-m${due.replace(/-/g, "")}-${tries + 1}`;
+  const key = await tgOpen(env, s.key).catch(() => "");
+  const r = key ? await tgCharge(env, a, key, orderId, `${tgMD(due)}~${tgMD(tgAddDays(tgNextMonth(due, s.day), -1))}`) : { ok: false, code: "NO_CARD" };
+  if (r.unknown) return "unknown"; // 내일 같은 주문번호로 다시 묻는다 → 두 번 빠지지 않는다
+  tgLog(s, { o: orderId, a: TG.PRICE, d: today, ok: r.ok, r: r.receipt || "", e: r.ok ? "" : tgWhy(r) });
+  if (r.ok) { Object.assign(s, { status: "active", next: tgNextMonth(due, s.day), tries: 0, retryOn: "", lastError: "" }); await tgSave(env, a); return "charged"; }
+  s.tries = tries + 1; s.lastError = tgWhy(r);
+  if (s.tries >= TG.MAX_TRIES) { Object.assign(s, { status: "expired", key: "", retryOn: "", endedAt: today }); await tgSave(env, a); return "expired"; }
+  Object.assign(s, { status: "past_due", retryOn: tgAddDays(today, TG.RETRY_DAYS) }); await tgSave(env, a); return "failed";
+}
+
+// ── 구글 · 카카오 ──
+const TG_OAUTH = {
+  google: {
+    auth: (env, ru, state) => "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: ru, response_type: "code", scope: "openid email profile", state, prompt: "select_account" }),
+    async me(env, code, ru) {
+      const t = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: ru, grant_type: "authorization_code" }) });
+      const tj = await t.json().catch(() => ({})); if (!t.ok || !tj.access_token) return null;
+      const u = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { authorization: "Bearer " + tj.access_token } });
+      const uj = await u.json().catch(() => ({})); // 토큰은 여기서 버린다
+      return u.ok && uj.sub ? { id: "g:" + uj.sub, email: uj.email_verified === false ? "" : String(uj.email || ""), name: String(uj.name || "") } : null;
+    },
+  },
+  kakao: { // scope 는 보내지 않는다 — 유어딜 앱의 동의항목 설정을 그대로 쓴다(닉네임 · 이메일은 동의한 경우만)
+    auth: (env, ru, state) => "https://kauth.kakao.com/oauth/authorize?" + new URLSearchParams({ client_id: tgKakaoKey(env), redirect_uri: ru, response_type: "code", state }),
+    async me(env, code, ru) {
+      const body = new URLSearchParams({ grant_type: "authorization_code", client_id: tgKakaoKey(env), redirect_uri: ru, code });
+      if (env.KAKAO_CLIENT_SECRET) body.set("client_secret", env.KAKAO_CLIENT_SECRET);
+      const t = await fetch("https://kauth.kakao.com/oauth/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded;charset=utf-8" }, body });
+      const tj = await t.json().catch(() => ({})); if (!t.ok || !tj.access_token) return null;
+      const u = await fetch("https://kapi.kakao.com/v2/user/me", { headers: { authorization: "Bearer " + tj.access_token } });
+      const uj = await u.json().catch(() => ({})), acc = uj.kakao_account || {};
+      return u.ok && uj.id ? { id: "k:" + uj.id, email: String(acc.email || ""), name: String((acc.profile && acc.profile.nickname) || (uj.properties && uj.properties.nickname) || "") } : null;
+    },
+  },
+};
+
+function tgMe(a, now) {
+  const s = a && a.sub;
+  const pass = a && a.pass ? { on: tgPassOn(a, now), until: a.pass.until, pays: (a.pass.pays || []).slice(0, 12).map((p) => ({ d: p.d, a: p.a, ok: p.ok, r: p.r, k: "pass" })) } : null;
+  const out = s ? { status: tgAuto(a, now) ? s.status : s.status === "past_due" || s.status === "active" ? "expired" : s.status, card: s.card || "", next: s.next || "", started: s.started || "",
+    canceledAt: s.canceledAt || "", lastError: s.lastError || "", retryOn: s.retryOn || "", pays: (s.pays || []).slice(0, 12).map((p) => ({ d: p.d, a: p.a, ok: p.ok, r: p.r, k: "auto" })) } : null;
+  return out || pass ? { ...(out || { status: "none" }), pass, auto: tgAuto(a, now) } : null;
+}
+const tgSameOrigin = (req, url) => { const o = req.headers.get("origin"); return !o || o === url.origin; };
+
+async function toolGate(req, env, url) {
+  const p = url.pathname, cfg = tgCfg(env), now = Date.now();
+  // www.ur-team.com 에서 로그인 · 결제를 시작하면 구글 · 카카오에 등록한 주소(ur-team.com)와 달라져 KOE006 등이 난다 → 본 주소로 넘긴다
+  if (url.hostname === "www.ur-team.com" && req.method === "GET" && /^\/api\/(auth|sub)\//.test(p)) return Response.redirect("https://ur-team.com" + p + url.search, 302);
+  try {
+    if (p === "/api/me") {
+      const id = await tgSession(req, env), a = cfg.kv ? await tgLoad(env, id) : null, anon = await tgAnon(req, env), boss = await ownerPass(req, env);
+      return tgJ({ owner: boss, free: TG.FREE, price: TG.PRICE, passPrice: TG.PASS, passDays: TG.PASS_DAYS, login: { google: cfg.google, kakao: cfg.kakao }, billing: cfg.billing, ready: cfg.secret && cfg.kv,
+        user: a ? { provider: a.id[0] === "g" ? "google" : "kakao", email: a.email || "", name: a.name || "" } : null,
+        uses: a ? a.uses || 0 : (anon && anon.n) || 0, subscribed: boss || tgSubscribed(a, now), sub: tgMe(a, now), subError: (a && a.subError) || "" });
+    }
+
+    if (p === "/api/tools/use") {
+      if (req.method !== "POST") return tgJ({ error: "method" }, 405);
+      if (!tgSameOrigin(req, url)) return tgJ({ error: "origin" }, 403);
+      if ((await ownerPass(req, env)) || (await authed(req, env))) return tgJ({ allowed: true, subscribed: true, remaining: null, needLogin: false, needSub: false }); // 관리자(사장님)는 횟수 제한 없이 — 문의함 파일 확인용
+      const b = await req.json().catch(() => ({})), local = Math.min(1000, Math.max(0, parseInt(b.local, 10) || 0));
+      const id = await tgSession(req, env), a = cfg.kv ? await tgLoad(env, id) : null, anon = await tgAnon(req, env);
+      if (a && tgSubscribed(a, now)) return tgJ({ allowed: true, subscribed: true, remaining: null, needLogin: false, needSub: false, passUntil: !tgAuto(a, now) && tgPassOn(a, now) ? a.pass.until : "" });
+      const n = Math.max(local, (anon && anon.n) || 0, a ? a.uses || 0 : 0);
+      if (n >= TG.FREE) return tgJ({ allowed: false, subscribed: false, remaining: 0, uses: n, needLogin: !a, needSub: true });
+      const cookies = cfg.secret ? [await tgAnonCookie(env, n + 1, anon && anon.id)] : [];
+      if (a) { a.uses = n + 1; await tgSave(env, a); }
+      return tgJ({ allowed: true, subscribed: false, remaining: TG.FREE - n - 1, uses: n + 1, needLogin: false, needSub: false }, 200, cookies);
+    }
+
+    const m = /^\/api\/auth\/(google|kakao)\/(start|callback)$/.exec(p);
+    if (m) {
+      const [, pv, step] = m, ru = `${url.origin}/api/auth/${pv}/callback`;
+      if (step === "start") {
+        const next = tgNext(url.searchParams.get("next"));
+        if (!cfg[pv]) return tgGo(next + (next.includes("?") ? "&" : "?") + "login=off");
+        const x = tgRand(12), data = b64u(enc.encode(JSON.stringify({ p: pv, n: next, x, t: now })));
+        return tgGo(TG_OAUTH[pv].auth(env, ru, `${data}.${await tgSig(env, "state|" + data)}`), [tgSet("ut_oauth", x, 600, "/api/auth/")]);
+      }
+      // callback: 우리가 서명한 state 가 · 이 브라우저(ut_oauth)에서 · 10분 안에 돌아왔을 때만 받는다 (남의 로그인 끼워 넣기 막기)
+      const [data, sig] = String(url.searchParams.get("state") || "").split(".");
+      let st = null;
+      if (cfg[pv] && data && sig && same(sig, await tgSig(env, "state|" + data))) { try { st = JSON.parse(new TextDecoder().decode(unb64u(data))); } catch {} }
+      const back = (st && tgNext(st.n)) || "/3d-tools/", fail = tgPage(back.startsWith("/en/")) + "?msg=login";
+      const clear = tgSet("ut_oauth", "", 0, "/api/auth/");
+      if (!st || st.p !== pv || now - st.t > 600e3 || !same(String(st.x || ""), tgCookie(req, "ut_oauth")) || !url.searchParams.get("code")) return tgGo(fail, [clear]);
+      const prof = await TG_OAUTH[pv].me(env, url.searchParams.get("code"), ru).catch(() => null);
+      if (!prof) return tgGo(fail, [clear]);
+      const anon = await tgAnon(req, env);
+      const a = (await tgLoad(env, prof.id)) || { id: prof.id, uid: tgRand(6), ck: "c_" + tgRand(12), uses: 0, created: tgToday(now) };
+      if (prof.email) a.email = prof.email.slice(0, 120);
+      if (prof.name) a.name = prof.name.slice(0, 60);
+      a.uses = Math.max(a.uses || 0, (anon && anon.n) || 0);
+      await tgSave(env, a);
+      return tgGo(back, [clear, await tgSessCookie(env, a.id), await tgAnonCookie(env, a.uses, anon && anon.id)]);
+    }
+    if (p === "/api/auth/logout") return tgGo(tgNext(url.searchParams.get("next")), [tgSet("ut_sess", "", 0)]);
+
+    if (p === "/api/sub/start") {
+      if (req.method !== "POST") return tgJ({ error: "method" }, 405);
+      if (!tgSameOrigin(req, url)) return tgJ({ error: "origin" }, 403);
+      if (!cfg.billing) return tgJ({ error: "off", message: "결제 준비 중입니다." }, 503);
+      const a = await tgLoad(env, await tgSession(req, env));
+      if (!a) return tgJ({ error: "login", message: "먼저 로그인해 주세요." }, 401);
+      if (tgAuto(a, now)) return tgJ({ already: true });
+      const r = (await req.json().catch(() => ({}))).lang === "en" ? "?r=en" : "";
+      return tgJ({ clientKey: String(env.TOSS_CLIENT_KEY).trim(), customerKey: a.ck, amount: TG.PRICE, orderName: TG.ITEM,
+        successUrl: url.origin + "/api/sub/success" + r, failUrl: url.origin + "/api/sub/fail" + r, customerEmail: a.email || "", customerName: a.name || "" });
+    }
+    if (p === "/api/sub/fail") {
+      const c = url.searchParams.get("code") || "";
+      return tgGo(tgPage(url.searchParams.get("r") === "en") + "?msg=" + (/CANCEL/.test(c) ? "canceled" : "cardfail"));
+    }
+    if (p === "/api/sub/success") {
+      const page = tgPage(url.searchParams.get("r") === "en");
+      if (!cfg.billing) return tgGo(page + "?msg=off");
+      const a = await tgLoad(env, await tgSession(req, env)), authKey = url.searchParams.get("authKey") || "";
+      if (!a || !authKey || url.searchParams.get("customerKey") !== a.ck) return tgGo(page + "?msg=mismatch");
+      if (tgAuto(a, now)) return tgGo(page + "?msg=ok");
+      const iss = await tgToss(env, "/v1/billing/authorizations/issue", { authKey, customerKey: a.ck });
+      if (!iss.ok || !iss.data.billingKey) { a.subError = tgWhy(iss); await tgSave(env, a); return tgGo(page + "?msg=cardfail"); }
+      const today = tgToday(now), day = +today.slice(8, 10), next = tgNextMonth(today, day), seq = a.seq || 1;
+      const orderId = `${TG.PREFIX}${a.uid}-s${seq}-${today.replace(/-/g, "")}`; // 같은 날 새로고침해도 같은 번호 → 두 번 안 빠진다
+      const r = await tgCharge(env, a, String(iss.data.billingKey), orderId, `${tgMD(today)}~${tgMD(tgAddDays(next, -1))}`);
+      if (r.unknown) return tgGo(page + "?msg=unknown");
+      a.seq = seq + 1;
+      const card = tgLabel(iss.data.cardCompany, (iss.data.card && iss.data.card.number) || iss.data.cardNumber);
+      if (!r.ok) { a.subError = tgWhy(r); await tgSave(env, a); return tgGo(page + "?msg=payfail"); }
+      const pays = (a.sub && a.sub.pays) || [];
+      a.sub = { price: TG.PRICE, status: "active", key: await tgSeal(env, String(iss.data.billingKey)), card, day, started: today, next, tries: 0, retryOn: "", lastError: "", pays };
+      tgLog(a.sub, { o: orderId, a: TG.PRICE, d: today, ok: true, r: r.receipt, e: "" });
+      a.subError = "";
+      await tgSave(env, a);
+      await ownerAlert(env, `3D 도구 자동결제 구독 시작 ${TG.PRICE.toLocaleString("ko-KR")}원 · ${a.name || a.email || ""}`).catch(() => {});
+      return tgGo(page + "?msg=ok");
+    }
+    // ── 30일 이용권 (자동결제 아님 · 일반 결제창: 카드 · 간편결제 등 계약된 수단) ──
+    if (p === "/api/sub/pass/start") {
+      if (req.method !== "POST") return tgJ({ error: "method" }, 405);
+      if (!tgSameOrigin(req, url)) return tgJ({ error: "origin" }, 403);
+      if (!cfg.billing) return tgJ({ error: "off", message: "결제 준비 중입니다." }, 503);
+      const a = await tgLoad(env, await tgSession(req, env));
+      if (!a) return tgJ({ error: "login", message: "먼저 로그인해 주세요." }, 401);
+      if (tgAuto(a, now)) return tgJ({ already: true });
+      const orderId = `${TG.PPREFIX}${a.uid}-${Date.now().toString(36)}${tgRand(2)}`;
+      await tgKV(env).put("tpass:" + orderId, JSON.stringify({ id: a.id, amount: TG.PASS }), { expirationTtl: 86400 });
+      const r = (await req.json().catch(() => ({}))).lang === "en" ? "?r=en" : "";
+      return tgJ({ clientKey: String(env.TOSS_CLIENT_KEY).trim(), customerKey: a.ck, amount: TG.PASS, orderId, orderName: TG.PASS_ITEM,
+        successUrl: url.origin + "/api/sub/pass/success" + r, failUrl: url.origin + "/api/sub/fail" + r, customerEmail: a.email || "", customerName: a.name || "" });
+    }
+    if (p === "/api/sub/pass/success") {
+      const page = tgPage(url.searchParams.get("r") === "en");
+      if (!cfg.billing) return tgGo(page + "?msg=off");
+      const a = await tgLoad(env, await tgSession(req, env));
+      const pk = url.searchParams.get("paymentKey") || "", oid = url.searchParams.get("orderId") || "", amt = Number(url.searchParams.get("amount"));
+      if (!a || !pk || !oid.startsWith(TG.PPREFIX)) return tgGo(page + "?msg=mismatch");
+      if (((a.pass && a.pass.pays) || []).some((x) => x.o === oid && x.ok)) return tgGo(page + "?msg=passok"); // 새로고침
+      const pend = await tgKV(env).get("tpass:" + oid, "json");
+      if (!pend || pend.id !== a.id || pend.amount !== amt || amt !== TG.PASS) return tgGo(page + "?msg=mismatch");
+      const r = await tgToss(env, "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, oid);
+      if (!r.ok) { if (r.unknown) return tgGo(page + "?msg=unknown"); a.subError = tgWhy(r); await tgSave(env, a); return tgGo(page + "?msg=payfail"); }
+      const today = tgToday(now), from = a.pass && a.pass.until && a.pass.until > today ? a.pass.until : today; // 남은 기간이 있으면 이어 붙인다
+      a.pass = { until: tgAddDays(from, TG.PASS_DAYS), pays: [{ o: oid, a: amt, d: today, ok: true, r: String((r.data.receipt && r.data.receipt.url) || ""), m: String(r.data.method || "") }, ...((a.pass && a.pass.pays) || [])].slice(0, 24) };
+      a.subError = "";
+      await tgSave(env, a); await tgKV(env).delete("tpass:" + oid).catch(() => {});
+      await ownerAlert(env, `3D 도구 30일 이용권 결제 ${amt.toLocaleString("ko-KR")}원 · ${a.name || a.email || ""}`).catch(() => {});
+      return tgGo(page + "?msg=passok");
+    }
+    if (p === "/api/sub/cancel") { // 해지 = 그 즉시 이용 중지 · 빌링키 삭제 · 다음 결제 없음
+      if (req.method !== "POST") return tgJ({ error: "method" }, 405);
+      if (!tgSameOrigin(req, url)) return tgJ({ error: "origin" }, 403);
+      const a = await tgLoad(env, await tgSession(req, env));
+      if (!a) return tgJ({ error: "login" }, 401);
+      if (a.sub && (a.sub.status === "active" || a.sub.status === "past_due")) {
+        const b = await req.json().catch(() => ({})), why = TG_WHY[b.reason] ? b.reason : "etc";
+        Object.assign(a.sub, { status: "canceled", key: "", canceledAt: tgToday(now), retryOn: "", cancelReason: why, cancelNote: String(b.note || "").trim().slice(0, 200) });
+        await tgSave(env, a);
+      }
+      return tgJ({ ok: true, sub: tgMe(a, now), subscribed: tgSubscribed(a, now) });
+    }
+    if (p === "/api/sub/renew") { // GitHub Actions 가 매일 부른다 (머리글 X-Cron-Key = CRON_KEY)
+      if (req.method !== "POST") return tgJ({ error: "method" }, 405);
+      if (!env.CRON_KEY) return tgJ({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
+      if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return tgJ({ error: "key" }, 401);
+      const out = { charged: 0, failed: 0, expired: 0, unknown: 0, skipped: !cfg.billing, today: tgToday(now) };
+      try { out.followup = await followupAlert(env, now); } catch { out.followup = "error"; } // 견적 후속 연락 알림 (하루 한 번)
+      if (out.skipped) return tgJ(out);
+      const kv = tgKV(env), today = tgToday(now);
+      let cursor;
+      do {
+        const pg = await kv.list({ prefix: "tsub:", cursor });
+        for (const k of pg.keys) {
+          if (!(k.metadata && k.metadata.d && k.metadata.d <= today)) continue;
+          const a = await tgLoad(env, k.name.slice(5)), s = a && a.sub;
+          if (!s || !s.key) continue;
+          const due = s.status === "active" ? s.next <= today : s.status === "past_due" && s.retryOn && s.retryOn <= today;
+          if (!due) { await tgSave(env, a); continue; }
+          const r = await tgRenewOne(env, a, now).catch(() => "unknown");
+          out[r]++;
+        }
+        cursor = pg.list_complete ? null : pg.cursor;
+      } while (cursor);
+      return tgJ(out);
+    }
+    return tgJ({ error: "not found" }, 404);
+  } catch (e) {
+    return tgJ({ error: "server", message: "잠시 뒤 다시 시도해 주세요." }, 500);
+  }
+}
+// 관리자 '구독' 탭: 계정을 모두 읽어 구독 상태 · 이번 달 매출 · 결제 기록을 모은다 (관리자 로그인 뒤에만 불림)
+async function tgAdminSubs(env) {
+  const kv = tgKV(env), cfg = tgCfg(env);
+  const base = { kv: !!kv, ready: { login: cfg.google || cfg.kakao, google: cfg.google, kakao: cfg.kakao, billing: cfg.billing, cron: !!env.CRON_KEY }, price: TG.PRICE, passPrice: TG.PASS };
+  if (!kv) return J(base);
+  const names = []; let cursor;
+  do { const pg = await kv.list({ prefix: "acct:", cursor }); for (const k of pg.keys) names.push(k.name); cursor = pg.list_complete ? null : pg.cursor; } while (cursor && names.length < 3000);
+  const now = Date.now(), mon = tgToday(now).slice(0, 7), rows = [], pays = [];
+  const cnt = { accounts: 0, active: 0, past_due: 0, pass: 0, canceled: 0, expired: 0, never: 0, google: 0, kakao: 0, newMonth: 0, cancelMonth: 0 };
+  let revMonth = 0, revTotal = 0, failMonth = 0; const why = {};
+  for (let i = 0; i < names.length; i += 20) {
+    const got = await Promise.all(names.slice(i, i + 20).map((n) => kv.get(n, "json").catch(() => null)));
+    for (const a of got) {
+      if (!a || !a.id) continue;
+      cnt.accounts++; cnt[a.id[0] === "g" ? "google" : "kakao"]++;
+      const s = a.sub, st = tgAuto(a, now) ? s.status : tgPassOn(a, now) ? "pass" : !s && !a.pass ? "never" : s && s.status === "canceled" ? "canceled" : "expired";
+      cnt[st]++;
+      if (s && s.started && s.started.slice(0, 7) === mon) cnt.newMonth++;
+      if (s && s.canceledAt && s.canceledAt.slice(0, 7) === mon) { cnt.cancelMonth++; const w = TG_WHY[s.cancelReason] ? s.cancelReason : "etc"; why[w] = (why[w] || 0) + 1; }
+      for (const p of [...((s && s.pays) || []), ...((a.pass && a.pass.pays) || [])]) {
+        if (p.ok) { revTotal += p.a || 0; if ((p.d || "").slice(0, 7) === mon) revMonth += p.a || 0; } else if ((p.d || "").slice(0, 7) === mon) failMonth++;
+        pays.push({ d: p.d || "", a: p.a || 0, ok: !!p.ok, e: p.e || "", kind: String(p.o || "").startsWith(TG.PPREFIX) ? "pass" : "auto", who: a.email || a.name || a.uid || "" });
+      }
+      rows.push({ who: a.email || "", name: a.name || "", via: a.id[0] === "g" ? "구글" : "카카오", joined: a.created || "", uses: a.uses || 0, status: st,
+        started: (s && s.started) || "", next: (s && s.next) || "", passUntil: (a.pass && a.pass.until) || "", canceledAt: (s && s.canceledAt) || "", card: (s && s.card) || "", why: s && s.cancelReason ? (TG_WHY[s.cancelReason] || "기타") + (s.cancelNote ? " · " + s.cancelNote : "") : "", paid: ((s && s.pays) || []).filter((p) => p.ok).length + ((a.pass && a.pass.pays) || []).filter((p) => p.ok).length, err: (s && s.lastError) || "" });
+    }
+  }
+  const order = { active: 0, past_due: 1, pass: 2, canceled: 3, expired: 4, never: 5 };
+  rows.sort((x, y) => order[x.status] - order[y.status] || String(y.started || y.joined).localeCompare(String(x.started || x.joined)));
+  pays.sort((x, y) => y.d.localeCompare(x.d));
+  const funnel = { gate: 0, gprint: 0 }, tk = store(env); // 안내 창이 뜬 수 · 거기서 출력 견적을 누른 수 (도구 통계와 같은 기록)
+  if (tk) for (const ev of ["gate", "gprint"]) { let c; do { const pg = await tk.list({ prefix: `t:${mon}:${ev}|`, cursor: c }); for (const k of pg.keys) funnel[ev] += (k.metadata && k.metadata.n) || 0; c = pg.list_complete ? null : pg.cursor; } while (c); }
+  return J({ ...base, month: mon, funnel, why: Object.entries(why).map(([k, n]) => ({ k, label: TG_WHY[k], n })).sort((x, y) => y.n - x.n), count: cnt, mrr: (cnt.active + cnt.past_due) * TG.PRICE, revMonth, revTotal, failMonth, rows: rows.slice(0, 500), pays: pays.slice(0, 100), capped: names.length >= 3000 });
+}
+// ── [tools-sub 끝] ═════════════════════════════════════════════════════════════
+
+// ── 계약서 양식 (/forms/) ─────────────────────────────────────────────────────
+// 구글 드라이브의 양식을 Apps Script 다리(ur-team-site/tools/forms-apps-script.gs)로 받아 와 누구나 내려받게 한다.
+// 웹 앱 주소는 아래 FORMS_DEFAULT_URL(비어 있으면 꺼짐). Pages 변수 FORMS_URL 이 있으면 그쪽이 먼저다.
+// 스크립트에 TOKEN 을 정해 두었으면 Pages 시크릿 FORMS_TOKEN 에 같은 값을 넣는다(없으면 열쇠 없이 부른다).
+//   GET /api/forms           → { ready, updated, items: [{ name, files: [{ id, ext, size }] }] }  (6시간 보관)
+//   GET /api/forms/dl?id=…   → 파일 그대로, 이름은 '양식이름.hwp' (목록에 있는 파일만, 7일 보관)
+const FORMS_EXT = { hwp: "application/x-hwp", hwpx: "application/hwp+zip", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdf: "application/pdf", xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+const FORMS_DEFAULT_URL = "";
+const formsUrl = (env) => String(env.FORMS_URL || FORMS_DEFAULT_URL || "");
+const formsReady = (env) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(formsUrl(env));
+async function formsCall(env, params) {
+  const r = await fetch(formsUrl(env) + "?" + new URLSearchParams(env.FORMS_TOKEN ? { ...params, token: env.FORMS_TOKEN } : params), { redirect: "follow" });
+  if (!r.ok) throw new Error("forms " + r.status);
+  return r.json();
+}
+async function formsIndex(env, ctx, origin) {
+  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(origin + "/__forms/index"), kv = store(env);
+  if (cache) { const hit = await cache.match(key); if (hit) return hit.json(); }
+  try {
+    const j = await formsCall(env, { action: "index" });
+    if (!j || !Array.isArray(j.items)) throw new Error("index");
+    const items = j.items.slice(0, 5000).map((it) => ({ name: String(it.name || "").slice(0, 120),
+      files: (Array.isArray(it.files) ? it.files : []).filter((f) => f && /^[\w-]{10,80}$/.test(f.id) && FORMS_EXT[f.ext]).slice(0, 6).map((f) => ({ id: f.id, ext: f.ext, size: Math.max(0, +f.size || 0) })) }))
+      .filter((it) => it.name && it.files.length);
+    const data = { updated: String(j.updated || "").slice(0, 40), items };
+    if (cache) ctx.waitUntil(cache.put(key, new Response(JSON.stringify(data), { headers: { "content-type": "application/json", "cache-control": "public, max-age=21600" } })));
+    if (kv) ctx.waitUntil(kv.put("forms:index", JSON.stringify(data)).catch(() => {}));
+    return data;
+  } catch {
+    if (kv) { try { const v = await kv.get("forms:index", "json"); if (v) return v; } catch {} } // 다리가 잠시 안 되면 마지막으로 받은 목록
+    return null;
+  }
+}
+async function forms(req, env, ctx, url) {
+  if (req.method !== "GET") return new Response("", { status: 405 });
+  if (!formsReady(env)) return url.pathname === "/api/forms" ? J({ ready: false, items: [] }, "public, max-age=60") : new Response("양식 내려받기를 준비하고 있습니다. 잠시 뒤 다시 시도해 주세요.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex" } });
+  const idx = await formsIndex(env, ctx, url.origin);
+  if (url.pathname === "/api/forms") return idx ? J({ ready: true, ...idx }, "public, max-age=600") : J({ ready: true, error: "upstream", items: [] });
+  if (url.pathname !== "/api/forms/dl") return new Response("", { status: 404 });
+  const id = url.searchParams.get("id") || "";
+  let hitItem = null, hitFile = null;
+  if (idx && /^[\w-]{10,80}$/.test(id)) for (const it of idx.items) { const f = it.files.find((x) => x.id === id); if (f) { hitItem = it; hitFile = f; break; } }
+  if (!hitFile) return new Response("양식을 찾지 못했습니다. 목록을 새로 고친 뒤 다시 눌러 주세요.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+  const name = hitItem.name.replace(/[\\/:*?"<>|]+/g, " ").trim() + "." + hitFile.ext;
+  const head = { "content-type": FORMS_EXT[hitFile.ext], "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, "cache-control": "public, max-age=604800", "x-robots-tag": "noindex" };
+  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + "/__forms/file/" + id);
+  if (cache) { const hit = await cache.match(key); if (hit) return new Response(hit.body, { headers: head }); }
+  let j;
+  try { j = await formsCall(env, { action: "file", id }); } catch { j = null; }
+  if (!j || typeof j.data !== "string") return new Response("잠시 후 다시 시도해 주세요.", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } });
+  const bin = atob(j.data), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  if (cache) ctx.waitUntil(cache.put(key, new Response(bytes, { headers: head })));
+  return new Response(bytes, { headers: head });
+}
+
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    if (url.hostname === ADS_HOST) {
+      if (url.pathname === "/") return new Response(null, { status: 302, headers: { location: "/ads" + url.search, "cache-control": "no-store" } });
+      try { return await bridge(req, url, null, true); }
+      catch { return new Response("잠시 후 다시 시도해 주세요.", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } }); }
+    }
+    if (url.hostname === BRIDGE_HOST) {
+      if (ADS_PATH.test(url.pathname)) return new Response(null, { status: 308, headers: { location: "https://" + ADS_HOST + url.pathname + url.search, "cache-control": "no-store" } });
+      try { return await bridge(req, url, BRIDGE_MAP); }
+      catch { return new Response("잠시 후 다시 시도해 주세요.", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } }); }
+    }
+    // 상담 챗봇 — 대화창 · 질문 · 답은 홈페이지 제작 엔진이 맡는다. 같은 주소(/chat/…)로 받아 엔진에 넘긴다.
+    // (같은 사이트 요청인지는 엔진이 Origin 으로 본다 — 다리가 ads 주소와 같은 방식으로 엔진 주소로 바꿔 넘긴다)
+    if (url.pathname.startsWith("/chat/")) {
+      try { return await bridge(req, url, null, true); }
+      catch { return new Response('{"error":"잠시 후 다시 시도해 주세요."}', { status: 502, headers: { "content-type": "application/json; charset=utf-8" } }); }
+    }
+    if (url.pathname === "/admin") return Response.redirect(url.origin + "/admin/", 301);
+    if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) return admin(req, env, url);
+    if (url.pathname === "/api/t") return track(req, env, url);
+    if (url.pathname === "/api/vault/ingest") { try { return await vaultIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
+    if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
+    if (url.pathname.startsWith("/q/")) return qdocPublic(req, env, url);
+    if (url.pathname === "/api/order-status" && req.method === "POST") { try { return await orderStatus(req, env); } catch { return QJ({ error: "server" }, 500); } }
+    if (url.pathname.startsWith("/api/quote/")) { try { return await quote(req, env, url); } catch (e) { return QJ({ error: "server" }, 500); } }
+    if (/^\/api\/(me|tools\/use|auth\/|sub\/)/.test(url.pathname)) return toolGate(req, env, url); // 무료 3D 도구 이용 횟수 · 구독 [tools-sub]
+    if (url.pathname === "/api/forms" || url.pathname.startsWith("/api/forms/")) { try { return await forms(req, env, ctx, url); } catch { return J({ ready: true, error: "server", items: [] }); } } // 계약서 양식
+    if (url.pathname === "/api/price") { // 무게 계산기가 읽는 그램당 단가 (관리자가 정한 값)
+      const kv = store(env); let pr = {};
+      if (kv) { try { pr = (await kv.get("admin:price", "json")) || {}; } catch {} }
+      return J(pr, "public, max-age=300");
+    }
+    if (url.pathname !== "/api/views") return env.ASSETS.fetch(req);
+    const kv = env.VIEWS || store(env), step = env.VIEWS ? 1 : 3; // 따로 연결된 VIEWS 가 없으면 3번 중 1번만 적고 3을 더한다(무료 쓰기 한도 아끼기)
+    if (req.method === "POST") {
+      const s = url.searchParams.get("s") || "";
+      if (!OK(s)) return J({}, null);
+      if (!kv) return J({ [s]: 0 });
+      if (step > 1 && Math.random() >= 1 / step) return J({}, null);
+      const n = (parseInt(await kv.get("v:" + s), 10) || 0) + step;
+      await kv.put("v:" + s, String(n), { metadata: { n } });
+      return J({ [s]: n });
+    }
+    if (req.method !== "GET") return new Response("", { status: 405 });
+    if (!kv) return J({}, "public, max-age=300");
+    const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + "/api/views");
+    const hit = cache && await cache.match(key);
+    if (hit) return hit;
+    const out = {};
+    let cursor;
+    do {
+      const page = await kv.list({ prefix: "v:", cursor });
+      for (const k of page.keys) out[k.name.slice(2)] = (k.metadata && k.metadata.n) || 0;
+      cursor = page.list_complete ? null : page.cursor;
+    } while (cursor);
+    const res = J(out, "public, max-age=300");
+    if (cache) ctx.waitUntil(cache.put(key, res.clone()));
+    return res;
+  },
+};

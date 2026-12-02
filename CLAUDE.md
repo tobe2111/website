@@ -1,5 +1,15 @@
 # 이 저장소에서 일할 때
 
+## 사용자에게 말할 때 — 무조건 한글로 (가장 먼저 지킬 것)
+
+**사용자에게 보내는 모든 답변은 처음부터 끝까지 한국어로 씁니다.** 예외가 없습니다.
+작업 보고, 진행 상황, 오류 설명, 알림(자동 검사 · PR 소식)에 대한 짧은 답, 화면 안내까지 전부입니다.
+
+- 사용자는 개발자가 아닙니다. 쉽고 자세하게, 전문 용어는 풀어서 씁니다.
+- 화면에 영어로 적힌 버튼 이름(예: "Save and Deploy")은 그대로 적되, 설명 문장은 한국어로 씁니다.
+- 영어로 쓴 답을 내보냈다면 다음 답에서 사과하고 한국어로 다시 씁니다.
+  이 저장소에서 영어 답변이 여러 번 나가 사용자가 거듭 지적한 일이 있었습니다.
+
 ## 프로젝트 한 줄
 
 한 엔진(Cloudflare Workers + D1 + R2, 외부 의존성 0개) 위에서 **세 개의 제품**이 갈립니다.
@@ -12,6 +22,72 @@
 | `franchise` | 모집 랜딩 + 상담 DB | `/homepage` |
 
 코드는 `cloudflare/` 아래가 전부입니다. 저장소 루트의 초기 Node.js 레퍼런스 구현은 제거되었습니다.
+
+## Cloudflare 계정은 두 개입니다 (헷갈리지 말 것)
+
+| 무엇 | Cloudflare 프로젝트 | 계정 | 계정 번호 앞자리 |
+| --- | --- | --- | --- |
+| ur-team.com 홈페이지 (`ur-team-site/`) | Pages `urteam-homepage` | ur-team.com 이 있는 계정 | `1a2c006f` |
+| 엔진 · 결제 (`cloudflare/`, `wrangler.toml`) — homepage.ur-team.com 이 여기로 이어짐 | Workers `website` (`website.tobe211167.workers.dev`) | **tobe211167@gmail.com 로 로그인하는 계정** | `7bdf7a88` |
+
+- "Workers Builds: website" 실패 알림은 두 번째 계정의 일입니다. ur-team.com 계정에는 `website` 가 없습니다.
+- 그 계정에 `homepage-bridge` 같은 이름이 보여도 `website` 와는 다른 것이니 건드리지 않습니다.
+- 실제 사이트로 나가는 갈래(Production branch)는 `claude/seocho-merchant-website-muv3ws` 입니다.
+  홈페이지 제작 서비스 화면(`/service`)은 이 갈래에만 있습니다.
+- 2026-11-24 에 'Builds for non-production branches' 를 껐습니다. 이제 라이브 홈페이지 갈래에 푸시해도
+  결제 엔진은 빌드되지 않습니다(그 전에는 다른 갈래 빌드가 실제 사이트를 덮어써 homepage.ur-team.com 이 404 가 된 적이 있음).
+  이 설정을 다시 켜려면 Version command 를 먼저 `npx wrangler versions upload` 로 바꿔야 합니다.
+
+### JLCAPI (JLCPCB · JLC3DP 연동) — api.jlcpcb.com
+
+- 로그인: **Google 계정 tobe211167@gmail.com** (위 결제 엔진 Cloudflare 계정과 같은 메일).
+- 2026-11-28 에 PCB · 3D · Parts · SMT Stencil · JLC Balance 권한을 신청 → 모두 Reviewing(심사 중).
+  3D 프린팅 연동에 필요한 건 **3D** 하나뿐입니다.
+- 승인되면 App ID · Key · Secret 을 채팅에 받지 말고, 사용자가 ur-team.com 계정의 Pages `urteam-homepage`
+  → Settings → Variables and Secrets 에 **Secret** 으로 넣게 합니다(서버에서만 쓰고 화면에 드러내지 않음).
+- 2026-11-28: 열쇠 3개를 Pages Secret(JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY)에 넣음. 서버 주소 `https://open.jlcpcb.com`.
+  서명(JOP · HMAC-SHA256 · Base64)은 `ur-team-site/static/_worker.js` 의 `jlc()` — 문서 예시 키로 결과가 같은 것을 확인.
+  관리자 → 설정 · 백업 → 'JLC 연결 확인' 카드에서 API 주소 · JSON 을 넣어 시험할 수 있다(로그인 필요).
+- 즉시 견적(`/api/quote/*`, 화면은 `assets/js/p3-tools.js` 의 '소재별 즉시 견적'): (JLC 원가 + 배송) × (1 + 관부가세 %) × 환율 × 마진(**최소 1.5배**, 사용자 결정).
+  관리자 → '즉시 견적' 탭에서 켜고 끔. 고객 화면에는 JLC 이름 · 달러 원가를 내보내지 않습니다. JLC 응답 모양은 `normOptions` · `/api/quote/price` 한 곳에서 읽으니
+  3D 권한 승인 뒤 실제 응답을 보고 거기만 맞추면 됩니다. 주문 만들기(order/create)는 실제 결제라 사용자 허락 전에는 만들지 않습니다.
+- **2026-11-30: 3D · Parts · SMT Stencil 권한 거절**(사유: JLC 누적 주문 $400 이상이 되면 다시 신청). 승인된 것은 JLC Balance 뿐.
+  API 없이 쓰는 준비(2026-11-30): 손님 즉시 견적 창에 특수 소재(나일론 SLS · MJF · 316L · 알루미늄 · 투명 레진) '견적 요청' 줄, 문의함 '외주 생산 (JLC)' 계산기(서버와 같은 공식) · JLC 주문 번호 기록(`lead.ext`), 한눈에 'JLC 누적 주문 $/400' 막대(+ 즉시 견적 설정 `jlcBase`).
+  2026-11-30 추가: 특수 소재 페이지 `/3d-printing/nylon · metal · clear-resin/`(한/영, `data-prefill` 단추가 견적 문의서를 채움), 견적 후속 알림(견적 보내고 3일 무응답 → 한눈에 · 문의함 '답 없는 견적' · 매일 정기 작업 `/api/sub/renew` 가 휴대폰 알림, '연락했어요'로 3일 미룸), 외주 주문 해외 단계 · 국제 송장(`lead.ext.stage · carrier · track · eta`, 주문 조회 6단계).
+  즉시 견적의 JLC 줄은 관리자 '즉시 견적'에서 꺼 둔 상태(`/api/quote/status` → jlc:false)라 손님 화면에는 유어팀 장비 가격만 나온다. 코드는 그대로 두고 재신청 · 승인 뒤 켠다.
+- IP Whitelisting 은 선택 기능이라 **켜지 않습니다**(Cloudflare 는 나가는 주소가 고정되지 않음).
+- 주의: **IP Whitelisting** 이 필수면 Cloudflare 는 나가는 주소가 고정되지 않아 고정 IP 중계가 필요할 수 있습니다.
+- 계획: 무료 3D 도구에서 연 모델로 JLC 가격을 받아 유어팀 마진을 붙인 즉시 견적을 보여 주되,
+  우선 유어팀 장비에 없는 소재(나일론 SLS · MJF, 금속 등)만 연결합니다.
+
+### 토스페이먼츠 (견적서 카드 결제 · 3D 도구 월 구독)
+
+- 2026-11-29: 사용자가 ur-team.com 계정 Pages `urteam-homepage` 에 **API 개별 연동 키** 2개를 Secret 으로 넣음
+  (`TOSS_CLIENT_KEY` · `TOSS_SECRET_KEY`, 같은 세트여야 함. 결제위젯 연동 키가 아님). 키는 상점관리자 → 개발자센터 → API 키.
+- 견적서(/q/…) 카드 결제: 금액 · 주문번호를 견적과 대조한 뒤 `/v1/payments/confirm` 으로 승인하고, 문의 상태 '결제 완료' · 장부 카드 매출을 자동으로 남긴다.
+  키가 없으면 카드 버튼은 숨고 계좌이체 안내만 나온다. test 키는 실제 돈이 나가지 않는다.
+
+### 3D 도구 월 구독 (무료 3번 → 월 9,900원)
+
+- 2026-11-29: Pages `urteam-homepage` 에 KV 바인딩 `ACCOUNTS`(namespace `urteam-accounts`) · Secret `SESSION_SECRET` · `CRON_KEY` 를 넣음.
+  `SESSION_SECRET` 은 바꾸면 모두 로그아웃되고 잠가 둔 빌링키를 못 연다 — 바꾸지 않는다. 값은 저장소 · 채팅에 남기지 않는다.
+- 2026-11-29: 요금제를 둘로 나눔 — **매달 자동결제 월 5,900원**(카드 빌링) · **30일 이용권 9,900원**(일반 결제창 `/v1/payments/confirm`, 자동결제 없음, 재구매 시 남은 기간 뒤로 30일).
+  토스 자동결제에 네이버페이 · 토스페이를 붙이려면 토스 별도 심사가 필요(카카오페이는 빌링 미지원 — 토스 문서 FAQ). 카카오 로그인은 실제로 확인됨.
+- 2026-11-29: 관리자 저장소 `store(env)` 는 `ADMIN || VIEWS || ACCOUNTS` — 따로 없으면 구독용 KV 를 같이 쓴다(키 앞머리로 구분). 조회수(`VIEWS`)는 그대로 별개.
+  관리자 계정: 기본 `tobe2111` + 추가 계정(KV `admin:users`, 설정 · 백업 → '관리자 계정', 사장님 계정만 만들고 지움).
+- 2026-11-29: 추가 계정은 **메뉴별 권한**(`perms`: dash · inbox · stats · quote · subs · ledger · settings, 기본 dash · inbox · stats). 서버 `_worker.js` 의 `NEED` 표가 주소마다 막는다(403).
+  `mechanic`(김성균)은 기본 권한. **모델 보관함**(온등 · 아득 원본, KV `vault:` · `vaultf:`)과 관리자 계정 · JLC 시험은 `tobe2111` 만.
+  자동 보관 주소 `POST /api/vault/ingest`(Authorization: Bearer = Secret `VAULT_KEY`, multipart: file · brand=ondeung|adeuk|etc · note). 열쇠가 없으면 꺼짐(503).
+  모델 파일은 공개 저장소에 절대 넣지 않는다.
+- 2026-11-30: **브랜드 제품 원가표**(관리자 → 모델 보관함 탭, `tobe2111` 만, KV `prod:`) — 자체 출력(g × 원/g) · 외주 JLC(USD → 관부가세 · 환율, 마진 없음) · 부품 줄로 개당 원가.
+  '마진 계산기에서 보기'는 별도 저장소 `tobe2111/margin-calculator`(margin.ur-team.com, 공개 · 로그인 없음)로 `?n=제품명&p=원가` 만 넘긴다 — 원가 내역은 공개 쪽에 저장하지 않는다.
+  계획: JLC 3D API 승인 뒤 외주 줄의 USD 원가를 보관함 모델 파일로 자동 조회(`/api/quote/*` 재사용).
+- 2026-11-30: 관리자 계정(`tobe2111` · 추가 계정 `mechanic` 등 모두) 3D 도구 무제한 — 관리자 로그인 때 1년짜리 `ut_owner` 쿠키(Domain=ur-team.com, 서명 열쇠 = 관리자 비밀번호에서 나온 값)를 남기고 `/api/tools/use` · `/api/me` 가 통과시킨다.
+  관리자 → 설정 · 백업 → '3D 도구 무제한' 카드에서 기기별로 켜고 끈다. 비밀번호를 바꾸면 모든 기기에서 풀린다.
+- 2026-11-30: GitHub Secret `TOOLS_CRON_KEY` 확인 — 수동 실행 응답 200(키 일치). 정기 작업은 **기본 갈래**(seocho)에 있어야 돌아서 `tools-sub-renew.yml` 을 그 갈래에도 넣음.
+  토스 답변: 자동결제에 간편결제(네이버페이 · 토스페이)는 **불가** → 간편결제는 30일 이용권(일반 결제창)으로만.
+- 남은 것: 구글(`GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET`) 또는 카카오(유어딜 앱 `KAKAO_REST_API_KEY` · `KAKAO_CLIENT_SECRET`) 로그인 키,
+  GitHub Actions Secret `TOOLS_CRON_KEY`(= `CRON_KEY` 와 같은 값). 설정 상태는 관리자 → '구독' 탭 맨 위 줄에서 보인다.
 
 ## 스타일시트를 합칠 때 (읽지 않고 넘어가면 화면이 죽습니다)
 

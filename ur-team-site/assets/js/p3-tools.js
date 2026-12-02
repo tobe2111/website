@@ -1,0 +1,1048 @@
+// 유어팀 3D 파일 변환 · 뷰어 (/3d-converter/ · /3d-viewer/). 라이브러리 없이 브라우저 안에서만 처리한다.
+// 읽기: STL(문자 · 이진) · OBJ · PLY(문자 · 이진) · OFF · 3MF · GLB · glTF(파일 안에 데이터가 든 것) · AMF
+// 쓰기: STL(이진 · 문자) · OBJ · PLY · OFF · 3MF · GLB
+// 그 밖에: 크기 · 부피 · 무게 추정 · 열린 면 검사, PNG 저장, ZIP 압축, 반디집 · 7-Zip 식 분할(.001), 출력 견적으로 넘기기
+(() => {
+  const d = document, root = d.querySelector("[data-p3tool]");
+  if (!root) return;
+  const $ = (q) => root.querySelector(q), EN = d.documentElement.lang === "en";
+  const L = EN ? {
+    drop: "Drop 3D files here or click to choose", reading: "Reading…", fail: "Could not read this file: ", unsupported: "This format can't be converted in the browser. Send it to us and we will check it.",
+    tris: "Triangles", verts: "Vertices", size: "Size", vol: "Volume", area: "Surface", solid: "Solid PLA", est: "Typical print (3 walls, 15 % infill)", open: "Open edges", closed: "Closed (printable)", notClosed: "open edges, may need repair",
+    done: "Ready. Your file was not uploaded anywhere.", files: " files", saved: "Saved", making: "Making the file…", part: "Part", partsUnit: " parts", partsLabel: "Parts", showing: "showing", noneShown: "No part is selected", merged: "parts were merged into one mesh (this format has no parts)",
+    manyParts: (n) => `This file has ${n} parts. Untick a part to hide it or leave it out of the download.`, splitN: (n) => `Split into ${n} loose pieces`,
+  } : {
+    drop: "3D 파일을 여기에 끌어 놓거나 눌러서 고르세요", reading: "읽는 중…", fail: "이 파일을 읽지 못했습니다: ", unsupported: "이 형식은 브라우저에서 바로 변환할 수 없습니다. 파일을 보내 주시면 확인해 드립니다.",
+    tris: "삼각형", verts: "꼭짓점", size: "크기", vol: "부피", area: "겉넓이", solid: "꽉 채운 PLA", est: "일반 출력 (외벽 3줄 · 채움 15%)", open: "열린 모서리", closed: "닫힌 형상 (출력 가능)", notClosed: "개의 열린 모서리, 보정이 필요할 수 있음",
+    done: "준비됐습니다. 파일은 어디에도 올라가지 않았습니다.", files: "개 파일", saved: "저장했습니다", making: "파일을 만드는 중…", part: "부품", partsUnit: "개", partsLabel: "부품", showing: "보이는 것", noneShown: "고른 부품이 없습니다", merged: "이 형식은 부품 구분이 없어 하나로 합쳐 저장했습니다",
+    manyParts: (n) => `이 파일에는 부품이 ${n}개 들어 있습니다. 체크를 끄면 화면과 내려받기에서 빠집니다.`, splitN: (n) => `떨어진 조각 ${n}개로 나누기`,
+  };
+  const IN = ["stl", "obj", "ply", "off", "3mf", "glb", "gltf", "amf", "step", "stp", "iges", "igs", "brep"];
+  const say = (t, bad) => { const m = $("[data-msg]"); m.textContent = t; m.classList.toggle("is-bad", !!bad); };
+
+  // ── zip 읽기 · 쓰기 (3MF 는 zip 이다) ─────────────────────────────
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (u8) => { let c = ~0; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+  const inflate = async (u8) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+  const deflate = async (u8) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
+  async function unzip(buf) {
+    const dv = new DataView(buf), u8 = new Uint8Array(buf), out = {};
+    let e = buf.byteLength - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error("zip");
+    let p = dv.getUint32(e + 16, true); const n = dv.getUint16(e + 10, true), td = new TextDecoder();
+    for (let i = 0; i < n; i++) {
+      const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+      const name = td.decode(u8.subarray(p + 46, p + 46 + nl)), start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u8.subarray(start, start + size);
+      out[name] = method === 8 ? inflate(raw) : Promise.resolve(raw.slice());
+      p += 46 + nl + xl + cl;
+    }
+    return out;
+  }
+  const now = new Date(), DOSDATE = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  async function zip(files, pack) { // files: [{name, data:Uint8Array}], pack: true 면 압축
+    const enc = new TextEncoder(), chunks = [], cent = []; let off = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name), crc = crc32(f.data), body = pack ? await deflate(f.data) : f.data, m = pack ? 8 : 0;
+      const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x800, true); h.setUint16(8, m, true); h.setUint16(12, DOSDATE, true);
+      h.setUint32(14, crc, true); h.setUint32(18, body.length, true); h.setUint32(22, f.data.length, true); h.setUint16(26, name.length, true);
+      const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x800, true); c.setUint16(10, m, true); c.setUint16(14, DOSDATE, true);
+      c.setUint32(16, crc, true); c.setUint32(20, body.length, true); c.setUint32(24, f.data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      chunks.push(h, name, body); cent.push(c, name); off += 30 + name.length + body.length;
+    }
+    const csz = cent.reduce((s, x) => s + (x.byteLength ?? x.length), 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csz, true); e.setUint32(16, off, true);
+    return new Blob([...chunks, ...cent, e]);
+  }
+
+  // ── 읽기: 모두 부품 목록 [{ name, pos: Float32Array(xyz…), idx: Uint32Array(삼각형 3개씩) }] 로 ─────
+  // 한 파일에 물체가 여럿 든 경우(3MF 의 여러 물체, OBJ 의 o/g 묶음, glTF 의 여러 노드, 문자 STL 의 여러 solid)를 부품으로 나눠 둔다
+  const mesh = (pos, idx) => ({ pos: pos instanceof Float32Array ? pos : new Float32Array(pos), idx: idx instanceof Uint32Array ? idx : new Uint32Array(idx) });
+  const part = (name, m) => Object.assign(m, { name: String(name || "").trim() });
+  // ── 부품 색: 파일에 든 색 > 이름에 적힌 색(검정 · 투명 …) > 구분 색. 사람이 고르면 그 색 ──────────
+  // 색은 [r, g, b] (0~1, 화면에 보이는 값), 투명도는 a (1 = 불투명)
+  const NAMED = [
+    [/투명|clear|transparent|translucent/i, [0.8, 0.88, 0.93], 0.38], [/검정|검은|블랙|black/i, [0.13, 0.13, 0.14]], [/흰|하얀|화이트|white|아이보리|ivory/i, [0.94, 0.94, 0.92]],
+    [/회색|그레이|gr[ae]y|실버|silver|메탈|metal/i, [0.62, 0.64, 0.67]], [/빨강|빨간|레드|\bred\b/i, [0.85, 0.16, 0.16]], [/주황|오렌지|orange/i, [0.96, 0.5, 0.12]],
+    [/노랑|노란|옐로|yellow/i, [0.97, 0.82, 0.14]], [/초록|녹색|그린|green|민트|mint/i, [0.16, 0.6, 0.32]], [/남색|네이비|navy/i, [0.11, 0.16, 0.42]],
+    [/파랑|파란|블루|blue|하늘/i, [0.16, 0.38, 0.88]], [/보라|퍼플|purple|라벤더|lavender/i, [0.52, 0.32, 0.78]], [/분홍|핑크|pink/i, [0.96, 0.52, 0.72]],
+    [/갈색|브라운|brown|우드|wood|나무/i, [0.52, 0.34, 0.2]], [/금색|골드|gold/i, [0.84, 0.67, 0.22]],
+  ];
+  const nameColor = (n) => { for (const [re, c, a] of NAMED) if (re.test(n)) return { c, a: a || 1 }; return null; };
+  const fromHex = (h) => { const m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(String(h || "").trim()); if (!m) return null; const v = parseInt(m[1], 16); return { c: [(v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255], a: m[2] ? parseInt(m[2], 16) / 255 : 1 }; };
+  const toHex = (c) => "#" + c.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0")).join("");
+  // 삼각형마다 색(키 "#RRGGBB" 또는 "#RRGGBBAA", 없으면 null)이 있으면 색별로 부품을 나눈다.
+  // 한 색이면 부품 하나에 그 색. 색이 너무 많으면(스캔 · 꼭짓점 색) 평균 색 하나로.
+  const SWN = [["흰색", "White", "#F0F0EB"], ["검정", "Black", "#222224"], ["회색", "Gray", "#9EA3AB"], ["빨강", "Red", "#D92929"], ["주황", "Orange", "#F5801F"], ["노랑", "Yellow", "#F7D124"],
+    ["초록", "Green", "#299952"], ["파랑", "Blue", "#2961E0"], ["남색", "Navy", "#1C296B"], ["보라", "Purple", "#8552C7"], ["분홍", "Pink", "#F585B8"], ["갈색", "Brown", "#855733"], ["금색", "Gold", "#D6AB38"]];
+  const colorWord = (c) => { let best = null, bd = 1e9; for (const [ko, en, hx] of SWN) { const q = fromHex(hx).c, dd = (q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2 + (q[2] - c[2]) ** 2; if (dd < bd) { bd = dd; best = EN ? en : ko; } } return best; };
+  function byColor(name, m, keys) {
+    if (!keys || !keys.some(Boolean)) return [part(name, m)];
+    const g = new Map(); for (let t = 0; t < keys.length; t++) { const k = keys[t] || ""; let a = g.get(k); if (!a) g.set(k, (a = [])); a.push(t); }
+    if (g.size === 1) { const q = part(name, m), fc = fromHex(keys[0]); if (fc) q.fileCol = fc; return [q]; }
+    if (g.size > 24) { // 색이 아주 많으면 평균 색 하나
+      const sum = [0, 0, 0]; let n = 0; for (const k of keys) { const f = fromHex(k); if (f) { sum[0] += f.c[0]; sum[1] += f.c[1]; sum[2] += f.c[2]; n++; } }
+      const q = part(name, m); if (n) q.fileCol = { c: sum.map((v) => v / n), a: 1 }; return [q];
+    }
+    const out = [], used = new Map();
+    for (const [k, tris] of [...g].sort((a, b) => b[1].length - a[1].length)) {
+      const map = new Map(), P = [], I = new Uint32Array(tris.length * 3);
+      tris.forEach((t, j) => { for (let v = 0; v < 3; v++) { const o = m.idx[t * 3 + v]; let q = map.get(o); if (q === undefined) { q = P.length / 3; map.set(o, q); P.push(m.pos[o * 3], m.pos[o * 3 + 1], m.pos[o * 3 + 2]); } I[j * 3 + v] = q; } });
+      const fc = fromHex(k); let w = fc ? colorWord(fc.c) : (EN ? "no color" : "색 없음"); const c = used.get(w) || 0; used.set(w, c + 1); if (c) w += " " + (c + 1);
+      const q = part(`${name || (EN ? "Part" : "부품")} · ${w}`, mesh(P, I)); if (fc) q.fileCol = fc; out.push(q);
+    }
+    return out;
+  }
+  const hx2 = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0");
+  const rgbKey = (r, g, b, a = 1) => "#" + hx2(r) + hx2(g) + hx2(b) + (a < 1 ? hx2(a) : "");
+  const qKey = (r, g, b) => rgbKey(Math.round(r * 31) / 31, Math.round(g * 31) / 31, Math.round(b * 31) / 31); // 비슷한 색은 한 묶음
+  const lin2s = (v) => Math.pow(Math.max(0, v), 1 / 2.2), s2lin = (v) => Math.pow(Math.max(0, v), 2.2);
+  function weld(pos) { // 같은 자리의 꼭짓점을 하나로 (STL 은 삼각형마다 꼭짓점을 따로 적는다)
+    const n = pos.length / 3, map = new Map(), out = [], idx = new Uint32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], k = Math.round(x * 1e4) + "," + Math.round(y * 1e4) + "," + Math.round(z * 1e4);
+      let j = map.get(k); if (j === undefined) { j = out.length / 3; map.set(k, j); out.push(x, y, z); } idx[i] = j;
+    }
+    return mesh(out, idx);
+  }
+  function readSTL(buf) {
+    const dv = new DataView(buf);
+    if (buf.byteLength >= 84) {
+      const n = dv.getUint32(80, true);
+      if (84 + n * 50 === buf.byteLength) {
+        const pos = new Float32Array(n * 9);
+        for (let i = 0; i < n; i++) for (let k = 0; k < 9; k++) pos[i * 9 + k] = dv.getFloat32(84 + i * 50 + 12 + k * 4, true);
+        // 컬러 STL: 머리에 'COLOR=' 가 있으면 Materialise 방식(15번째 비트 0 = 면 색), 아니면 VisCAM 방식(15번째 비트 1 = 면 색)
+        const head = new TextDecoder("latin1").decode(new Uint8Array(buf, 0, 80)), mat = head.indexOf("COLOR=") >= 0, keys = new Array(n); let any = false;
+        for (let i = 0; i < n; i++) { const a = dv.getUint16(84 + i * 50 + 48, true), on = mat ? !(a & 0x8000) : !!(a & 0x8000);
+          if (!on || !a) { keys[i] = null; continue; } any = true; const lo = (a & 31) / 31, mid = (a >> 5 & 31) / 31, hi = (a >> 10 & 31) / 31; keys[i] = mat ? rgbKey(lo, mid, hi) : rgbKey(hi, mid, lo); }
+        return byColor("", weld(pos), any ? keys : null);
+      }
+    }
+    const t = new TextDecoder().decode(buf), re = /vertex\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+([-+\d.eE]+)/g, out = [];
+    const verts = (s) => { const v = []; let m; re.lastIndex = 0; while ((m = re.exec(s))) v.push(+m[1], +m[2], +m[3]); return v; };
+    for (const m of t.matchAll(/solid[ \t]*([^\r\n]*)([\s\S]*?)endsolid/g)) { const v = verts(m[2]); if (v.length) out.push(part(m[1], weld(new Float32Array(v)))); }
+    if (!out.length) { const v = verts(t); if (v.length) out.push(part("", weld(new Float32Array(v)))); }
+    if (!out.length) throw new Error("STL");
+    return out;
+  }
+  // .mtl (재질 파일): newmtl 이름 → Kd 색 · d(불투명도)
+  function readMTL(t, into = {}) {
+    let cur = null;
+    for (const line of t.split(/\r?\n/)) { const s = line.trim().split(/\s+/);
+      if (s[0] === "newmtl") cur = into[s.slice(1).join(" ")] = { c: null, a: 1 };
+      else if (cur && s[0] === "Kd") cur.c = [+s[1], +s[2], +s[3]].map((v) => (Number.isFinite(v) ? v : 0.8));
+      else if (cur && s[0] === "d" && +s[1] < 1) cur.a = Math.max(0.15, +s[1]);
+      else if (cur && s[0] === "Tr" && +s[1] > 0) cur.a = Math.max(0.15, 1 - +s[1]); }
+    return into;
+  }
+  function readOBJ(t, mtl = {}) {
+    const pos = [], vc = [], groups = new Map(); let nv = 0, cur = "", oName = "", mat = "";
+    const matKey = (n) => { const m = mtl[n]; if (m && m.c) return rgbKey(...m.c, m.a); const g = n && nameColor(n.replace(/[_-]+/g, " ")); return g ? rgbKey(...g.c, g.a) : null; };
+    for (const line of t.split(/\r?\n/)) {
+      const s = line.trim().split(/\s+/);
+      if (s[0] === "v") { pos.push(+s[1], +s[2], +s[3]); vc.push(s.length >= 7 ? [+s[4], +s[5], +s[6]].map((v) => (v > 1 ? v / 255 : v)) : null); nv++; }
+      else if (s[0] === "o") { oName = s.slice(1).join(" "); cur = oName; }
+      else if (s[0] === "g") cur = s.slice(1).join(" ") || oName;
+      else if (s[0] === "usemtl") mat = s.slice(1).join(" ");
+      else if (s[0] === "f") {
+        const f = s.slice(1).map((x) => { const i = parseInt(x, 10); return i < 0 ? nv + i : i - 1; });
+        let g = groups.get(cur); if (!g) groups.set(cur, (g = { i: [], k: [] }));
+        const mk = mat ? matKey(mat) : null;
+        for (let k = 1; k + 1 < f.length; k++) { g.i.push(f[0], f[k], f[k + 1]); const c = vc[f[0]]; g.k.push(mk || (c ? qKey(...c) : null)); }
+      }
+    }
+    if (!groups.size) throw new Error("OBJ");
+    return [...groups].flatMap(([name, { i: gi, k }]) => { // 부품마다 쓰는 꼭짓점만 남기고, 색이 여럿이면 색별로 나눈다
+      const map = new Map(), p = [], idx = new Uint32Array(gi.length);
+      for (let i = 0; i < gi.length; i++) { let j = map.get(gi[i]); if (j === undefined) { j = p.length / 3; map.set(gi[i], j); p.push(pos[gi[i] * 3], pos[gi[i] * 3 + 1], pos[gi[i] * 3 + 2]); } idx[i] = j; }
+      return byColor(name, mesh(p, idx), k);
+    });
+  }
+  function readOFF(t) {
+    const w = t.replace(/#.*$/gm, "").trim().split(/\s+/); let p = 0;
+    if (/^C?N?OFF$/.test(w[0])) p++;
+    const nv = +w[p++], nf = +w[p++]; p++;
+    const pos = [], idx = [];
+    for (let i = 0; i < nv; i++) { pos.push(+w[p], +w[p + 1], +w[p + 2]); p += 3; while (p < w.length && w[p] !== undefined && i < nv - 1 && false) p++; }
+    for (let i = 0; i < nf; i++) { const k = +w[p++], f = []; for (let j = 0; j < k; j++) f.push(+w[p++]); for (let j = 1; j + 1 < k; j++) idx.push(f[0], f[j], f[j + 1]); }
+    return mesh(pos, idx);
+  }
+  function readPLY(buf) {
+    const u8 = new Uint8Array(buf), head = new TextDecoder().decode(u8.subarray(0, Math.min(u8.length, 8192))), end = head.indexOf("end_header");
+    if (!head.startsWith("ply") || end < 0) throw new Error("PLY");
+    const lines = head.slice(0, end).split(/\r?\n/), els = []; let fmt = "ascii";
+    for (const l of lines) {
+      const s = l.trim().split(/\s+/);
+      if (s[0] === "format") fmt = s[1];
+      else if (s[0] === "element") els.push({ name: s[1], n: +s[2], props: [] });
+      else if (s[0] === "property") els[els.length - 1].props.push(s[1] === "list" ? { name: s[4], list: true, ct: s[2], it: s[3] } : { name: s[2], t: s[1] });
+    }
+    let off = head.indexOf("\n", end) + 1;
+    const pos = [], idx = [], vcol = [], keys = [], cmax = (t) => (/float|double/.test(t) ? 1 : /short/.test(t) ? 65535 : 255);
+    const ct = els.flatMap((e) => e.props).find((pr) => pr.name === "red")?.t || "uchar", colKey = (r) => qKey(r.red / cmax(ct), r.green / cmax(ct), r.blue / cmax(ct));
+    if (fmt === "ascii") {
+      const w = new TextDecoder().decode(u8.subarray(off)).trim().split(/\s+/); let p = 0;
+      for (const e of els) for (let i = 0; i < e.n; i++) {
+        const row = {};
+        for (const pr of e.props) { if (pr.list) { const k = +w[p++]; row[pr.name] = w.slice(p, p + k).map(Number); p += k; } else row[pr.name] = +w[p++]; }
+        if (e.name === "vertex") { pos.push(row.x, row.y, row.z); vcol.push(row.red != null ? colKey(row) : null); }
+        else if (e.name === "face") { const f = row.vertex_indices || row.vertex_index || [], fk = row.red != null ? colKey(row) : null; for (let j = 1; j + 1 < f.length; j++) { idx.push(f[0], f[j], f[j + 1]); keys.push(fk || vcol[f[0]] || null); } }
+      }
+    } else {
+      const le = fmt === "binary_little_endian", dv = new DataView(buf);
+      const SZ = { char: 1, int8: 1, uchar: 1, uint8: 1, short: 2, int16: 2, ushort: 2, uint16: 2, int: 4, int32: 4, uint: 4, uint32: 4, float: 4, float32: 4, double: 8, float64: 8 };
+      const rd = (t) => { let v; switch (t) {
+        case "char": case "int8": v = dv.getInt8(off); break; case "uchar": case "uint8": v = dv.getUint8(off); break;
+        case "short": case "int16": v = dv.getInt16(off, le); break; case "ushort": case "uint16": v = dv.getUint16(off, le); break;
+        case "int": case "int32": v = dv.getInt32(off, le); break; case "uint": case "uint32": v = dv.getUint32(off, le); break;
+        case "float": case "float32": v = dv.getFloat32(off, le); break; default: v = dv.getFloat64(off, le); }
+        off += SZ[t]; return v; };
+      for (const e of els) for (let i = 0; i < e.n; i++) {
+        const row = {};
+        for (const pr of e.props) { if (pr.list) { const k = rd(pr.ct), f = []; for (let j = 0; j < k; j++) f.push(rd(pr.it)); row[pr.name] = f; } else row[pr.name] = rd(pr.t); }
+        if (e.name === "vertex") { pos.push(row.x, row.y, row.z); vcol.push(row.red != null ? colKey(row) : null); }
+        else if (e.name === "face") { const f = row.vertex_indices || row.vertex_index || [], fk = row.red != null ? colKey(row) : null; for (let j = 1; j + 1 < f.length; j++) { idx.push(f[0], f[j], f[j + 1]); keys.push(fk || vcol[f[0]] || null); } }
+      }
+    }
+    if (!idx.length) throw new Error(EN ? "PLY has no faces (point cloud)" : "면이 없는 PLY(점 데이터)");
+    return byColor("", mesh(pos, idx), keys);
+  }
+  const xmlDoc = (t) => new DOMParser().parseFromString(t, "application/xml");
+  // 3MF 의 3×4 변환(행 벡터): a 를 먼저, b 를 나중에
+  const T3 = (a, b) => [
+    a[0] * b[0] + a[1] * b[3] + a[2] * b[6], a[0] * b[1] + a[1] * b[4] + a[2] * b[7], a[0] * b[2] + a[1] * b[5] + a[2] * b[8],
+    a[3] * b[0] + a[4] * b[3] + a[5] * b[6], a[3] * b[1] + a[4] * b[4] + a[5] * b[7], a[3] * b[2] + a[4] * b[5] + a[5] * b[8],
+    a[6] * b[0] + a[7] * b[3] + a[8] * b[6], a[6] * b[1] + a[7] * b[4] + a[8] * b[7], a[6] * b[2] + a[7] * b[5] + a[8] * b[8],
+    a[9] * b[0] + a[10] * b[3] + a[11] * b[6] + b[9], a[9] * b[1] + a[10] * b[4] + a[11] * b[7] + b[10], a[9] * b[2] + a[10] * b[5] + a[11] * b[8] + b[11]];
+  const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], tf3 = (s) => (s ? s.trim().split(/\s+/).map(Number) : I3);
+  async function read3MF(buf) {
+    const files = await unzip(buf), names = Object.keys(files).filter((n) => /\.model$/i.test(n));
+    if (!names.length) throw new Error("3MF");
+    const main = names.find((n) => /^\/?3D\/3dmodel\.model$/i.test(n)) || names[0], objs = {};
+    const txt = async (re) => { const k = Object.keys(files).find((n) => re.test(n)); return k ? new TextDecoder().decode(await files[k]) : ""; };
+    // 뱀부 · 프루사 프로젝트: 물체 · 부품마다 쓰는 필라멘트 번호 → 필라멘트 색
+    const fil = []; let extr = {};
+    { const pj = await txt(/Metadata\/project_settings\.config$/i);
+      if (pj) { try { (JSON.parse(pj).filament_colour || []).forEach((c) => fil.push(c)); } catch {} }
+      const pc = await txt(/Metadata\/Slic3r_PE\.config$/i), m = pc && /;\s*(?:extruder_colour|filament_colour)\s*=\s*([^\n]+)/.exec(pc);
+      if (!fil.length && m) m[1].split(";").forEach((c) => fil.push(c.trim()));
+      for (const cfg of [await txt(/Metadata\/model_settings\.config$/i), await txt(/Metadata\/Slic3r_PE_model\.config$/i)]) {
+        if (!cfg) continue; const doc = xmlDoc(cfg);
+        for (const o of doc.getElementsByTagName("object")) {
+          const ex = (el) => [...el.children].find((c) => c.localName === "metadata" && c.getAttribute("key") === "extruder")?.getAttribute("value");
+          const oe = ex(o); if (oe) extr["o" + o.getAttribute("id")] = +oe;
+          const on = [...o.children].find((c) => c.localName === "metadata" && c.getAttribute("key") === "name")?.getAttribute("value"); if (on) extr["n" + o.getAttribute("id")] = on;
+          for (const pt of o.getElementsByTagName("part")) { const pe = ex(pt); if (pe) extr["p" + pt.getAttribute("id")] = +pe; }
+          for (const vol of o.getElementsByTagName("volume")) { const ve = ex(vol); if (ve) extr["o" + o.getAttribute("id") + "v" + vol.getAttribute("firstid")] = +ve; }
+        }
+      }
+    }
+    const filKey = (n) => { const c = fil[(n || 1) - 1]; return c && /^#?[0-9a-f]{6}/i.test(c) ? "#" + c.replace("#", "").slice(0, 6).toUpperCase() : null; };
+    // 칠한 면(paint_color · mmu_segmentation): 나뉘지 않은 면이면 필라멘트 번호를 읽는다
+    const paintN = (h) => { if (!h) return 0; const c = parseInt(h[h.length - 1], 16); if (c & 3) return 0; let st = c >> 2; if (st === 3 && h.length > 1) st = 3 + parseInt(h[h.length - 2], 16); return st; };
+    let unit = 1;
+    for (const n of names) { // 프로젝트 3MF 는 물체를 다른 .model 파일에 나눠 두기도 한다
+      const doc = xmlDoc(new TextDecoder().decode(await files[n])), mats = {};
+      for (const g of doc.getElementsByTagName("*")) {
+        const t = g.localName;
+        if (t === "basematerials") mats[g.getAttribute("id")] = [...g.children].map((b) => b.getAttribute("displaycolor"));
+        else if (t === "colorgroup") mats[g.getAttribute("id")] = [...g.children].map((b) => b.getAttribute("color"));
+      }
+      const mc = (pid, pi) => { const h = (mats[pid] || [])[+(pi || 0)]; return h && /^#[0-9a-f]{6}/i.test(h) ? h.toUpperCase() : null; };
+      if (n === main) unit = { micron: 0.001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000 }[doc.documentElement.getAttribute("unit") || "millimeter"] || 1;
+      for (const o of doc.getElementsByTagName("object")) {
+        const id = o.getAttribute("id"), key = (n === main ? "" : "/" + n.replace(/^\//, "")) + "#" + id, m = o.getElementsByTagName("mesh")[0], rec = { id, main: n === main, name: o.getAttribute("name") || "", comps: [] };
+        const opid = o.getAttribute("pid"), opi = o.getAttribute("pindex");
+        if (m) {
+          const pos = [], idx = [], keys = [];
+          for (const v of m.getElementsByTagName("vertex")) pos.push(+v.getAttribute("x"), +v.getAttribute("y"), +v.getAttribute("z"));
+          for (const tr of m.getElementsByTagName("triangle")) {
+            idx.push(+tr.getAttribute("v1"), +tr.getAttribute("v2"), +tr.getAttribute("v3"));
+            const tp = tr.getAttribute("pid") ?? opid, paint = paintN(tr.getAttribute("paint_color") || tr.getAttribute("slic3rpe:mmu_segmentation"));
+            keys.push(paint ? { f: paint } : tp != null ? mc(tp, tr.getAttribute("p1") ?? opi) : null);
+          }
+          rec.mesh = { pos, idx, keys };
+        }
+        for (const c of o.getElementsByTagName("component")) { const path = c.getAttribute("p:path") || c.getAttributeNS("*", "path") || ""; rec.comps.push({ id: c.getAttribute("objectid"), key: (path ? "/" + path.replace(/^\//, "") : n === main ? "" : "/" + n.replace(/^\//, "")) + "#" + c.getAttribute("objectid"), m: tf3(c.getAttribute("transform")) }); }
+        objs[key] = rec;
+      }
+    }
+    // ex = 위에서 물려받은 필라멘트 번호
+    const inst = (key, M, pos, idx, keys, ex, depth = 0) => {
+      const o = objs[key]; if (!o || depth > 16) return;
+      const myEx = (depth === 0 ? extr["o" + o.id] : extr["p" + o.id]) || ex;
+      if (o.mesh) { const base = pos.length / 3, P = o.mesh.pos; for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; pos.push((x * M[0] + y * M[3] + z * M[6] + M[9]) * unit, (x * M[1] + y * M[4] + z * M[7] + M[10]) * unit, (x * M[2] + y * M[5] + z * M[8] + M[11]) * unit); } for (const v of o.mesh.idx) idx.push(v + base);
+        for (const k of o.mesh.keys) keys.push(k && k.f ? filKey(k.f) : k || (fil.length ? filKey(myEx || 1) : null)); }
+      for (const c of o.comps) inst(c.key, T3(c.m, M), pos, idx, keys, myEx, depth + 1);
+    };
+    const doc = xmlDoc(new TextDecoder().decode(await files[main])), items = [...doc.getElementsByTagName("item")];
+    const list = items.length ? items.map((it) => ["#" + it.getAttribute("objectid"), tf3(it.getAttribute("transform"))]) : Object.keys(objs).filter((k) => k.startsWith("#")).map((k) => [k, I3]);
+    const out = [];
+    for (const [key, M] of list) { const pos = [], idx = [], keys = []; inst(key, M, pos, idx, keys, 0); if (idx.length) out.push(...byColor(objs[key]?.name || extr["n" + key.slice(1)] || (EN ? "Object " : "물체 ") + key.slice(1), mesh(pos, idx), keys)); }
+    if (!out.length) throw new Error("3MF");
+    return out;
+  }
+  async function readAMF(buf) {
+    let u8 = new Uint8Array(buf);
+    if (u8[0] === 0x50 && u8[1] === 0x4b) { const f = await unzip(buf); u8 = await Object.values(f)[0]; }
+    const doc = xmlDoc(new TextDecoder().decode(u8)), unit = { micron: 0.001, millimeter: 1, inch: 25.4, feet: 304.8, meter: 1000 }[doc.documentElement.getAttribute("unit") || "millimeter"] || 1;
+    const out = [], ck = (el) => { const c = el && [...el.children].find((x) => x.localName === "color"); if (!c) return null; const g = (t) => +(c.getElementsByTagName(t)[0]?.textContent || 0); return rgbKey(g("r"), g("g"), g("b"), c.getElementsByTagName("a")[0] ? g("a") : 1); };
+    const matC = {}; for (const mt of doc.getElementsByTagName("material")) matC[mt.getAttribute("id")] = ck(mt);
+    for (const o of doc.getElementsByTagName("object")) {
+      const pos = [], idx = [], keys = [], oc = ck(o);
+      for (const m of o.getElementsByTagName("mesh")) {
+        const base = pos.length / 3;
+        for (const c of m.getElementsByTagName("coordinates")) pos.push(+c.getElementsByTagName("x")[0].textContent * unit, +c.getElementsByTagName("y")[0].textContent * unit, +c.getElementsByTagName("z")[0].textContent * unit);
+        for (const vol of m.getElementsByTagName("volume")) { const vk = ck(vol) || matC[vol.getAttribute("materialid")] || oc;
+          for (const t of vol.getElementsByTagName("triangle")) { idx.push(base + +t.getElementsByTagName("v1")[0].textContent, base + +t.getElementsByTagName("v2")[0].textContent, base + +t.getElementsByTagName("v3")[0].textContent); keys.push(ck(t) || vk); } }
+      }
+      const nm = [...o.getElementsByTagName("metadata")].find((x) => x.getAttribute("type") === "name");
+      if (idx.length) out.push(...byColor(nm ? nm.textContent : (EN ? "Object " : "물체 ") + (o.getAttribute("id") || out.length + 1), mesh(pos, idx), keys));
+    }
+    if (!out.length) throw new Error("AMF");
+    return out;
+  }
+  // glTF: 장면의 노드 변환을 모두 곱해서 점을 옮긴다. 단위는 미터라 mm 로 1000배 한다. 메시가 달린 노드 하나가 부품 하나
+  const mul = (a, b) => { const o = new Array(16); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
+  const trs = (n) => {
+    if (n.matrix) return n.matrix;
+    const [x, y, z, w] = n.rotation || [0, 0, 0, 1], [sx, sy, sz] = n.scale || [1, 1, 1], [tx, ty, tz] = n.translation || [0, 0, 0];
+    return [(1 - 2 * (y * y + z * z)) * sx, (2 * (x * y + z * w)) * sx, (2 * (x * z - y * w)) * sx, 0, (2 * (x * y - z * w)) * sy, (1 - 2 * (x * x + z * z)) * sy, (2 * (y * z + x * w)) * sy, 0, (2 * (x * z + y * w)) * sz, (2 * (y * z - x * w)) * sz, (1 - 2 * (x * x + y * y)) * sz, 0, tx, ty, tz, 1];
+  };
+  async function readGLTF(buf, isGlb) {
+    let json, bin = null;
+    if (isGlb) {
+      const dv = new DataView(buf); let p = 12;
+      while (p < buf.byteLength) { const len = dv.getUint32(p, true), type = dv.getUint32(p + 4, true); if (type === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, p + 8, len))); else if (type === 0x004e4942) bin = new Uint8Array(buf, p + 8, len); p += 8 + len; }
+    } else json = JSON.parse(new TextDecoder().decode(buf));
+    const buffers = await Promise.all((json.buffers || []).map(async (b) => {
+      if (!b.uri) return bin;
+      if (b.uri.startsWith("data:")) return new Uint8Array(await (await fetch(b.uri)).arrayBuffer());
+      throw new Error(EN ? "glTF uses a separate .bin file. Please convert the .glb version." : "glTF 가 별도 .bin 파일을 씁니다. 하나로 묶인 .glb 로 올려 주세요.");
+    }));
+    const acc = (i) => {
+      const a = json.accessors[i], v = json.bufferViews[a.bufferView], b = buffers[v.buffer], comps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
+      const C = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType];
+      const stride = v.byteStride || comps * C.BYTES_PER_ELEMENT, base = b.byteOffset + (v.byteOffset || 0) + (a.byteOffset || 0), out = new Array(a.count * comps), dv = new DataView(b.buffer);
+      const g = { 5120: "getInt8", 5121: "getUint8", 5122: "getInt16", 5123: "getUint16", 5125: "getUint32", 5126: "getFloat32" }[a.componentType];
+      for (let i2 = 0; i2 < a.count; i2++) for (let k = 0; k < comps; k++) out[i2 * comps + k] = dv[g](base + i2 * stride + k * C.BYTES_PER_ELEMENT, true);
+      return out;
+    };
+    const out = [], S = 1000;
+    const visit = (ni, parent) => {
+      const n = json.nodes[ni], m = mul(parent, trs(n));
+      if (n.mesh != null) {
+        const pos = [], idx = [], keys = [];
+        for (const pr of json.meshes[n.mesh].primitives) {
+          if ((pr.mode ?? 4) !== 4 || pr.attributes.POSITION == null) continue;
+          const f = pr.material != null && json.materials?.[pr.material]?.pbrMetallicRoughness?.baseColorFactor, mk = f && f.length >= 3 ? rgbKey(...f.slice(0, 3).map(lin2s), f[3] ?? 1) : null;
+          const vc = pr.attributes.COLOR_0 != null ? acc(pr.attributes.COLOR_0) : null, vn = vc ? json.accessors[pr.attributes.COLOR_0].type === "VEC4" ? 4 : 3 : 0;
+          const vcMax = vc ? ({ 5121: 255, 5123: 65535 }[json.accessors[pr.attributes.COLOR_0].componentType] || 1) : 1;
+          const p = acc(pr.attributes.POSITION), base = pos.length / 3;
+          for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; pos.push((m[0] * x + m[4] * y + m[8] * z + m[12]) * S, -(m[2] * x + m[6] * y + m[10] * z + m[14]) * S, (m[1] * x + m[5] * y + m[9] * z + m[13]) * S); }
+          const ix = pr.indices != null ? acc(pr.indices) : [...Array(p.length / 3).keys()];
+          for (let i = 0; i < ix.length; i += 3) { idx.push(base + ix[i], base + ix[i + 2], base + ix[i + 1]); const v = ix[i] * vn;
+            keys.push(vc && (!mk || mk === "#ffffff") ? qKey(lin2s(vc[v] / vcMax), lin2s(vc[v + 1] / vcMax), lin2s(vc[v + 2] / vcMax)) : mk); }
+        }
+        if (idx.length) out.push(...byColor(n.name || json.meshes[n.mesh].name || (EN ? "Mesh " : "메시 ") + (out.length + 1), mesh(pos, idx), keys));
+      }
+      for (const c of n.children || []) visit(c, m);
+    };
+    const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], sc = json.scenes?.[json.scene ?? 0];
+    (sc ? sc.nodes : (json.nodes || []).map((_, i) => i)).forEach((n) => visit(n, I));
+    if (!out.length) throw new Error("glTF");
+    return out;
+  }
+  // STEP · IGES · BREP (CAD): 브라우저용 OpenCascade(occt-import-js, 약 7MB)를 처음 열 때 한 번만 받아 면을 삼각형으로 나눈다
+  const OCCT = "https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/";
+  let occtP = null;
+  const occt = () => occtP || (occtP = new Promise((ok, no) => {
+    say(EN ? "Loading the STEP · IGES reader (about 7 MB, first time only)…" : "STEP · IGES 해석 프로그램을 불러오는 중입니다 (약 7MB, 처음 한 번만)…");
+    busy(true, EN ? "Loading the STEP · IGES reader…" : "STEP · IGES 해석 프로그램을 받는 중…", EN ? "about 7 MB, first time only" : "약 7MB, 처음 한 번만 받습니다");
+    const sc = d.createElement("script"); sc.src = OCCT + "occt-import-js.js"; sc.crossOrigin = "anonymous";
+    sc.onload = () => window.occtimportjs({ locateFile: (f) => OCCT + f }).then(ok, no); sc.onerror = () => { occtP = null; no(new Error(EN ? "Could not load the STEP reader. Check your connection." : "STEP 해석 프로그램을 받지 못했습니다. 인터넷 연결을 확인해 주세요.")); };
+    d.head.appendChild(sc);
+  }));
+  async function readCAD(buf, ext) {
+    const o = await occt(); say(L.reading); busy(true, EN ? "Turning CAD surfaces into a mesh…" : "CAD 곡면을 삼각형으로 나누는 중…", EN ? "assemblies can take a while" : "조립품은 시간이 조금 걸립니다"); await paint();
+    const fn = ext === "brep" ? "ReadBrepFile" : /ig/.test(ext) ? "ReadIgesFile" : "ReadStepFile";
+    const r = o[fn](new Uint8Array(buf), { linearUnit: "millimeter", linearDeflectionType: "bounding_box_ratio", linearDeflection: 0.0008, angularDeflection: 0.4 });
+    if (!r || !r.success || !r.meshes || !r.meshes.length) throw new Error(EN ? "No solid shape found in this CAD file." : "이 CAD 파일에서 형상을 찾지 못했습니다.");
+    // CAD 는 면마다 꼭짓점을 따로 주므로, 같은 자리의 꼭짓점을 이어 닫힌 형상으로 만든다
+    return r.meshes.flatMap((m, i) => { const P = m.attributes.position.array, I = m.index.array, flat = new Float32Array(I.length * 3);
+      for (let k = 0; k < I.length; k++) { flat[k * 3] = P[I[k] * 3]; flat[k * 3 + 1] = P[I[k] * 3 + 1]; flat[k * 3 + 2] = P[I[k] * 3 + 2]; }
+      // 색: 면(brep_faces)마다 정한 색 > 바디 색
+      const nt = I.length / 3, body = m.color ? rgbKey(...m.color) : null, keys = new Array(nt).fill(body);
+      for (const bf of m.brep_faces || []) if (bf.color) { const k = rgbKey(...bf.color); for (let t = bf.first; t <= bf.last && t < nt; t++) keys[t] = k; }
+      return byColor(m.name || (EN ? "Body " : "바디 ") + (i + 1), weld(flat), keys); });
+  }
+  async function readFile(f, mtl) {
+    const ext = f.name.split(".").pop().toLowerCase(), buf = await f.arrayBuffer(), txt = () => new TextDecoder().decode(buf);
+    switch (ext) {
+      case "stl": return readSTL(buf); case "obj": return readOBJ(txt(), mtl); case "off": return [part("", readOFF(txt()))]; case "ply": return readPLY(buf);
+      case "3mf": return read3MF(buf); case "amf": return readAMF(buf); case "glb": return readGLTF(buf, true); case "gltf": return readGLTF(buf, false);
+      case "step": case "stp": case "iges": case "igs": case "brep": return readCAD(buf, ext);
+      default: throw new Error(L.unsupported);
+    }
+  }
+  const merge = (list) => {
+    const n = list.reduce((s, m) => s + m.pos.length, 0), t = list.reduce((s, m) => s + m.idx.length, 0), pos = new Float32Array(n), idx = new Uint32Array(t);
+    let p = 0, q = 0; for (const m of list) { pos.set(m.pos, p); for (let i = 0; i < m.idx.length; i++) idx[q + i] = m.idx[i] + p / 3; p += m.pos.length; q += m.idx.length; }
+    return mesh(pos, idx);
+  };
+  // 떨어진 덩어리 찾기: 꼭짓점을 공유하는 삼각형끼리 한 덩어리 (STL 하나에 공룡 여러 마리가 든 경우 등)
+  function islands(m) {
+    const n = m.pos.length / 3, par = new Int32Array(n).map((_, i) => i), I = m.idx;
+    const find = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+    const uni = (a, b) => { a = find(a); b = find(b); if (a !== b) par[b] = a; };
+    for (let t = 0; t < I.length; t += 3) { uni(I[t], I[t + 1]); uni(I[t], I[t + 2]); }
+    const groups = new Map();
+    for (let t = 0; t < I.length; t += 3) { const r = find(I[t]); let g = groups.get(r); if (!g) groups.set(r, (g = [])); g.push(t); }
+    return groups;
+  }
+  function splitIslands(m, max = 400) {
+    const groups = [...islands(m).values()].sort((a, b) => b.length - a.length);
+    if (groups.length < 2) return [m];
+    const keep = groups.slice(0, max - 1), rest = groups.slice(max - 1).flat(), out = [];
+    const build = (tris, name) => {
+      const map = new Map(), p = [], idx = new Uint32Array(tris.length * 3); let q = 0;
+      for (const t of tris) for (let k = 0; k < 3; k++) { const v = m.idx[t + k]; let j = map.get(v); if (j === undefined) { j = p.length / 3; map.set(v, j); p.push(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]); } idx[q++] = j; }
+      return part(name, mesh(p, idx));
+    };
+    keep.forEach((g, i) => out.push(build(g, `${m.name || "part"} ${i + 1}`)));
+    if (rest.length) out.push(build(rest, `${m.name || "part"} ${EN ? "(small pieces)" : "(작은 조각 모음)"}`));
+    return out;
+  }
+
+  // ── 분석: 크기 · 부피 · 겉넓이 · 열린 모서리 ─────────────────────────
+  function analyze(m, quick) {
+    const P = m.pos, I = m.idx, mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { const v = P[i + k]; if (v < mn[k]) mn[k] = v; if (v > mx[k]) mx[k] = v; }
+    let vol = 0, area = 0; const edges = new Map();
+    for (let t = 0; t < I.length; t += 3) {
+      const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+      const ax = P[a], ay = P[a + 1], az = P[a + 2], bx = P[b], by = P[b + 1], bz = P[b + 2], cx = P[c], cy = P[c + 1], cz = P[c + 2];
+      vol += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
+      const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
+      area += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+      if (!quick && I.length < 9e6) for (const [p, q] of [[I[t], I[t + 1]], [I[t + 1], I[t + 2]], [I[t + 2], I[t]]]) { const k = p < q ? p * 4294967296 + q : q * 4294967296 + p; edges.set(k, (edges.get(k) || 0) + 1); }
+    }
+    let open = 0; for (const c of edges.values()) if (c !== 2) open++;
+    const signed = vol; vol = Math.abs(vol);
+    const solid = vol / 1000 * 1.24, shell = Math.min(vol, area * 1.2), est = (shell + (vol - shell) * 0.15) / 1000 * 1.24;
+    return { mn, mx, size: mx.map((v, k) => v - mn[k]), vol, signed, area, open, tris: I.length / 3, verts: P.length / 3, solid, est };
+  }
+
+  // ── 쓰기: 부품 목록을 받는다. 3MF · OBJ · GLB · 문자 STL 은 부품을 따로 담고, 나머지는 하나로 합친다 ─────
+  const enc = new TextEncoder(), f6 = (v) => +v.toFixed(5);
+  const xmlEsc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const label = (p, i) => (p.name || `part ${i + 1}`).replace(/[\r\n]+/g, " ");
+  const W = {
+    stl(ps, name) {
+      const m = ps.length > 1 ? merge(ps) : ps[0], n = m.idx.length / 3, b = new ArrayBuffer(84 + n * 50), dv = new DataView(b), P = m.pos, I = m.idx;
+      const h = enc.encode("UrTeam 3D converter " + name); new Uint8Array(b).set(h.subarray(0, 80));
+      dv.setUint32(80, n, true);
+      for (let t = 0; t < n; t++) {
+        const o = 84 + t * 50, a = I[t * 3] * 3, bb = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+        const ux = P[bb] - P[a], uy = P[bb + 1] - P[a + 1], uz = P[bb + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
+        dv.setFloat32(o, nx / l, true); dv.setFloat32(o + 4, ny / l, true); dv.setFloat32(o + 8, nz / l, true);
+        for (const [j, v] of [[0, a], [1, bb], [2, c]]) for (let k = 0; k < 3; k++) dv.setFloat32(o + 12 + j * 12 + k * 4, P[v + k], true);
+      }
+      return new Blob([b]);
+    },
+    stla(ps) {
+      const out = [];
+      ps.forEach((m, i) => {
+        const P = m.pos, I = m.idx, nm = label(m, i).replace(/\s+/g, "_");
+        out.push(`solid ${nm}\n`);
+        for (let t = 0; t < I.length; t += 3) { out.push(" facet normal 0 0 0\n  outer loop\n"); for (let j = 0; j < 3; j++) { const v = I[t + j] * 3; out.push(`   vertex ${f6(P[v])} ${f6(P[v + 1])} ${f6(P[v + 2])}\n`); } out.push("  endloop\n endfacet\n"); }
+        out.push(`endsolid ${nm}\n`);
+      });
+      return new Blob(out);
+    },
+    obj(ps) {
+      const out = ["# UrTeam 3D converter (ur-team.com/3d-converter/)\n"]; let base = 1;
+      ps.forEach((m, i) => {
+        const P = m.pos, I = m.idx; out.push(`o ${label(m, i)}\n`);
+        for (let k = 0; k < P.length; k += 3) out.push(`v ${f6(P[k])} ${f6(P[k + 1])} ${f6(P[k + 2])}\n`);
+        for (let t = 0; t < I.length; t += 3) out.push(`f ${I[t] + base} ${I[t + 1] + base} ${I[t + 2] + base}\n`);
+        base += P.length / 3;
+      });
+      return new Blob(out);
+    },
+    off(ps) {
+      const m = ps.length > 1 ? merge(ps) : ps[0], P = m.pos, I = m.idx, out = [`OFF\n${P.length / 3} ${I.length / 3} 0\n`];
+      for (let i = 0; i < P.length; i += 3) out.push(`${f6(P[i])} ${f6(P[i + 1])} ${f6(P[i + 2])}\n`);
+      for (let t = 0; t < I.length; t += 3) out.push(`3 ${I[t]} ${I[t + 1]} ${I[t + 2]}\n`);
+      return new Blob(out);
+    },
+    ply(ps) {
+      const m = ps.length > 1 ? merge(ps) : ps[0], nv = m.pos.length / 3, nf = m.idx.length / 3, head = enc.encode(`ply\nformat binary_little_endian 1.0\ncomment UrTeam 3D converter\nelement vertex ${nv}\nproperty float x\nproperty float y\nproperty float z\nelement face ${nf}\nproperty list uchar int vertex_indices\nend_header\n`);
+      const b = new ArrayBuffer(nf * 13), dv = new DataView(b);
+      for (let t = 0; t < nf; t++) { dv.setUint8(t * 13, 3); for (let j = 0; j < 3; j++) dv.setInt32(t * 13 + 1 + j * 4, m.idx[t * 3 + j], true); }
+      return new Blob([head, m.pos.buffer.slice(m.pos.byteOffset, m.pos.byteOffset + m.pos.byteLength), b]);
+    },
+    async "3mf"(ps) {
+      const objs = [], items = [], cols = ps.map((m) => m.col || m.autoCol), MID = ps.length + 1;
+      ps.forEach((m, i) => {
+        const P = m.pos, I = m.idx, vs = [], ts = [];
+        for (let k = 0; k < P.length; k += 3) vs.push(`<vertex x="${f6(P[k])}" y="${f6(P[k + 1])}" z="${f6(P[k + 2])}"/>`);
+        for (let t = 0; t < I.length; t += 3) ts.push(`<triangle v1="${I[t]}" v2="${I[t + 1]}" v3="${I[t + 2]}"/>`);
+        objs.push(`<object id="${i + 1}" name="${xmlEsc(label(m, i))}" type="model"${cols[i] ? ` pid="${MID}" pindex="${i}"` : ""}><mesh><vertices>${vs.join("")}</vertices><triangles>${ts.join("")}</triangles></mesh></object>`);
+        items.push(`<item objectid="${i + 1}"/>`);
+      });
+      const model = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">UrTeam 3D converter</metadata><resources>${cols.some(Boolean) ? `<basematerials id="${MID}">${ps.map((m, i) => `<base name="${xmlEsc(label(m, i))}" displaycolor="${(cols[i] ? toHex(cols[i].c) + (cols[i].a < 1 ? Math.round(cols[i].a * 255).toString(16).padStart(2, "0") : "") : "#D9D9D9").toUpperCase()}"/>`).join("")}</basematerials>` : ""}${objs.join("")}</resources><build>${items.join("")}</build></model>`;
+      return zip([
+        { name: "[Content_Types].xml", data: enc.encode('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>') },
+        { name: "_rels/.rels", data: enc.encode('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>') },
+        { name: "3D/3dmodel.model", data: enc.encode(model) },
+      ], true);
+    },
+    glb(ps) { // mm → m, Z 위 → Y 위. 부품 하나 = 노드 하나
+      const chunks = [], views = [], accs = [], meshes = [], nodes = []; let off = 0;
+      ps.forEach((m, i) => {
+        const P = m.pos, n = P.length / 3, pos = new Float32Array(P.length), mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+        for (let j = 0; j < n; j++) { const v = [P[j * 3] / 1000, P[j * 3 + 2] / 1000, -P[j * 3 + 1] / 1000]; for (let k = 0; k < 3; k++) { pos[j * 3 + k] = v[k]; mn[k] = Math.min(mn[k], v[k]); mx[k] = Math.max(mx[k], v[k]); } }
+        const idx = new Uint32Array(m.idx);
+        views.push({ buffer: 0, byteOffset: off, byteLength: pos.byteLength, target: 34962 }); off += pos.byteLength;
+        views.push({ buffer: 0, byteOffset: off, byteLength: idx.byteLength, target: 34963 }); off += idx.byteLength;
+        accs.push({ bufferView: i * 2, componentType: 5126, count: n, type: "VEC3", min: mn, max: mx }, { bufferView: i * 2 + 1, componentType: 5125, count: idx.length, type: "SCALAR" });
+        meshes.push({ name: label(m, i), primitives: [{ attributes: { POSITION: i * 2 }, indices: i * 2 + 1, material: i }] });
+        nodes.push({ name: label(m, i), mesh: i });
+        chunks.push(pos, idx);
+      });
+      const json = { asset: { version: "2.0", generator: "UrTeam 3D converter" }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes,
+        materials: ps.map((m, i) => { const c = m.col || m.autoCol; return { name: label(m, i), ...(c && c.a < 1 ? { alphaMode: "BLEND" } : {}),
+          pbrMetallicRoughness: { baseColorFactor: c ? [...c.c.map(s2lin), c.a] : [0.85, 0.85, 0.85, 1], metallicFactor: 0, roughnessFactor: 0.7 } }; }),
+        buffers: [{ byteLength: off }], bufferViews: views, accessors: accs };
+      let js = enc.encode(JSON.stringify(json)); const jp = (4 - (js.length % 4)) % 4; js = new Uint8Array([...js, ...new Array(jp).fill(32)]);
+      const h = new DataView(new ArrayBuffer(20)), total = 12 + 8 + js.length + 8 + off;
+      h.setUint32(0, 0x46546c67, true); h.setUint32(4, 2, true); h.setUint32(8, total, true); h.setUint32(12, js.length, true); h.setUint32(16, 0x4e4f534a, true);
+      const bh = new DataView(new ArrayBuffer(8)); bh.setUint32(0, off, true); bh.setUint32(4, 0x004e4942, true);
+      return new Blob([h, js, bh, ...chunks]);
+    },
+  };
+  const EXT = { stl: "stl", stla: "stl", obj: "obj", off: "off", ply: "ply", "3mf": "3mf", glb: "glb" };
+  const KEEPS = { stla: 1, obj: 1, "3mf": 1, glb: 1 }; // 한 파일 안에 부품을 따로 담는 형식
+
+  // ── 화면: WebGL 뷰어 (부품마다 색을 달리해 그린다) ─────────────────────
+  const cv = $("canvas[data-view]"), gl = cv.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true });
+  let prog, vao, parts = [], ranges = [], info = null, hi = -1, yaw = 0.7, pitch = 0.55, zoom = 1, drag = null, raf = 0;
+  const COLORS = [[.15, .36, .96], [.93, .45, .12], [.12, .62, .42], [.78, .2, .5], [.55, .38, .9], [.85, .68, .1], [.1, .6, .75], [.6, .4, .25], [.4, .55, .15], [.9, .3, .3]];
+  const colOf = (i) => parts[i].col || parts[i].autoCol || { c: parts.length === 1 ? COLORS[0] : COLORS[i % COLORS.length], a: 1 };
+  const colorOf = (i) => colOf(i).c;
+  if (gl) {
+    const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+    prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, `#version 300 es
+      in vec3 aP; uniform vec3 uC; uniform float uS, uYaw, uPitch, uAsp; out vec3 vP;
+      void main(){ vec3 p=(aP-uC)*uS; p=vec3(p.x,p.z,-p.y); float c=cos(uYaw),s=sin(uYaw); p=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x); c=cos(uPitch); s=sin(uPitch); p=vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);
+        p.z-=3.0; vP=p; gl_Position=vec4(p.x*2.4/max(uAsp,1.),p.y*2.4*min(uAsp,1.),(p.z*10.5+10.)/-9.5,-p.z); }`));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
+      precision highp float; in vec3 vP; uniform vec3 uCol; uniform float uA; out vec4 o;
+      void main(){ vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.z<0.) n=-n; vec3 L=normalize(vec3(.4,.7,.6));
+        float k=.32+.62*max(dot(n,L),0.)+.14*max(dot(n,normalize(vec3(-.7,.1,.5))),0.); float sp=pow(max(dot(n,normalize(L+vec3(0,0,1))),0.),40.);
+        o=vec4(uCol*k+sp*.25,uA); }`));
+    gl.linkProgram(prog);
+  }
+  const U = (n) => gl.getUniformLocation(prog, n);
+  function upload() { // 모든 부품을 한 버퍼에 넣고, 부품마다 그릴 구간만 기억한다
+    if (!gl) return;
+    const all = merge(parts); ranges = []; let q = 0; for (const p of parts) { ranges.push([q, p.idx.length]); q += p.idx.length; }
+    gl.useProgram(prog); vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, all.pos, gl.STATIC_DRAW);
+    const a = gl.getAttribLocation(prog, "aP"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, all.idx, gl.STATIC_DRAW);
+    zoom = 1; kick();
+  }
+  function draw() {
+    raf = 0; if (!gl || !info) return;
+    const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+    gl.useProgram(prog); gl.bindVertexArray(vao);
+    gl.uniform3fv(U("uC"), info.mn.map((v, k) => v + info.size[k] / 2)); gl.uniform1f(U("uS"), 2 / Math.max(1e-6, Math.hypot(...info.size)) * zoom);
+    gl.uniform1f(U("uYaw"), yaw); gl.uniform1f(U("uPitch"), pitch); gl.uniform1f(U("uAsp"), w / h);
+    const one = (i) => { const { c, a } = colOf(i); gl.uniform3fv(U("uCol"), hi < 0 || hi === i ? c : c.map((v) => v * 0.25 + 0.6)); gl.uniform1f(U("uA"), a); gl.drawElements(gl.TRIANGLES, ranges[i][1], gl.UNSIGNED_INT, ranges[i][0] * 4); };
+    // 불투명한 부품을 먼저, 투명한 부품(투명 커버 등)은 나중에 겹쳐 그린다
+    parts.forEach((p, i) => { if (p.on && colOf(i).a >= 1) one(i); });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    parts.forEach((p, i) => { if (p.on && colOf(i).a < 1) one(i); });
+    gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
+  cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointermove", (e) => { if (!drag) return; yaw += (e.clientX - drag.x) * 0.01; pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - drag.y) * 0.008)); drag = { x: e.clientX, y: e.clientY }; kick(); });
+  const up = () => { drag = null; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  cv.addEventListener("wheel", (e) => { if (!info) return; e.preventDefault(); zoom = Math.max(0.3, Math.min(6, zoom * Math.exp(-e.deltaY * 0.0012))); kick(); }, { passive: false });
+  addEventListener("resize", kick);
+
+  // ── 화면: 파일 받기 · 부품 목록 · 정보 표시 · 내려받기 ──────────────────
+  const fmt = (n, k = 1) => n.toLocaleString(EN ? "en-US" : "ko-KR", { maximumFractionDigits: k });
+  const chosen = () => parts.filter((p) => p.on);
+  let baseName = "model";
+  // [tools-sub] 무료 이용 횟수: 모델을 열 때 1번(만들기 도구는 처음 내려받을 때 1번). 막히면 tool-gate.js 가 구독 안내를 띄운다
+  let paid = false; const gate = (o) => (window.UTGate ? window.UTGate.use(o) : Promise.resolve(true));
+  // ── 읽는 중 표시: 3D 화면 가운데에 크게 (큰 파일은 몇 초 멈춘 것처럼 보이므로) ──────────
+  let busyEl = null;
+  function busy(on, title, sub) {
+    const view = root.querySelector(".tl__view"); if (!view) return;
+    if (!busyEl) { busyEl = d.createElement("div"); busyEl.className = "tl__busy"; busyEl.setAttribute("role", "status"); busyEl.setAttribute("aria-live", "polite"); busyEl.innerHTML = '<span class="tl__spin" aria-hidden="true"></span><b></b><small></small>'; view.appendChild(busyEl); }
+    busyEl.hidden = !on; view.classList.toggle("is-busy", !!on);
+    if (on) { busyEl.querySelector("b").textContent = title || L.reading; busyEl.querySelector("small").textContent = sub || ""; }
+  }
+  const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30))); // 표시가 먼저 그려지게 한 숨 쉰다
+  // 모델이 아주 작으면(가장 긴 변 10 mm 미만) cm · inch · m 로 만든 파일일 수 있다 → 한 번에 키우는 단추
+  function unitHint() {
+    let el = root.querySelector(".tl__unit"); if (el) el.remove();
+    if (!info || scaleNow !== 1) return;
+    const mx = Math.max(...info.size); if (!(mx > 0 && mx < 10)) return;
+    el = d.createElement("div"); el.className = "tl__unit";
+    const t = d.createElement("p"); t.innerHTML = EN ? `This model is only <b>${fmt(mx, 1)} mm</b> long. If it was made in cm, inches or metres, scale it up:` : `모델이 가장 긴 변 <b>${fmt(mx, 1)} mm</b>로 아주 작게 읽혔습니다. 원래 cm · inch · m 로 만든 파일이라면 눌러서 키워 주세요.`;
+    el.appendChild(t);
+    for (const [lab, f] of [[EN ? "cm → ×10" : "cm 였어요 (10배)", 10], [EN ? "inch → ×25.4" : "inch 였어요 (25.4배)", 25.4], [EN ? "m → ×1000" : "m 였어요 (1000배)", 1000]]) {
+      const b = d.createElement("button"); b.type = "button"; b.className = "btn btn--ghost"; b.textContent = `${lab} · ${fmt(mx * f, 0)} mm`;
+      b.addEventListener("click", () => { rescale(f); el.remove(); say(EN ? `Scaled ×${f}.` : `${f}배로 키웠습니다. 크기 · 무게가 다시 계산되었습니다.`); }); el.appendChild(b);
+    }
+    const no = d.createElement("button"); no.type = "button"; no.className = "tl__x"; no.textContent = EN ? "It really is this small" : "원래 이 크기가 맞아요"; no.addEventListener("click", () => el.remove()); el.appendChild(no);
+    const m = root.querySelector("[data-msg]"); (m || root.querySelector(".tl__view")).after(el);
+  }
+  async function load(files) {
+    files = [...files].filter(Boolean); if (!files.length) return;
+    say(L.reading); root.classList.remove("is-ready", "is-done"); offer(false);
+    const mb = files.reduce((n, f) => n + f.size, 0) / 1048576;
+    busy(true, files.length > 1 ? (EN ? `Reading ${files.length} files…` : `파일 ${files.length}개를 읽는 중…`) : (EN ? `Reading ${files[0].name}…` : `${files[0].name} 읽는 중…`),
+      (EN ? `${fmt(mb, 1)} MB · ` : `${fmt(mb, 1)} MB · `) + (mb > 20 ? (EN ? "large files can take 10–30 seconds" : "큰 파일은 10~30초 걸릴 수 있습니다") : (EN ? "just a moment" : "잠시만 기다려 주세요")));
+    await paint();
+    try {
+      const list = [], mtl = {};
+      for (const f of files) if (/\.mtl$/i.test(f.name)) readMTL(await f.text(), mtl); // OBJ 와 같이 고른 재질 파일(색)
+      files = files.filter((f) => !/\.mtl$/i.test(f.name)); if (!files.length) throw new Error(EN ? "Please choose the .obj together with the .mtl file." : ".mtl 은 색 정보 파일입니다. .obj 파일과 함께 골라 주세요.");
+      for (const f of files) {
+        const ext = f.name.split(".").pop().toLowerCase(), stem = f.name.replace(/\.[^.]+$/, "");
+        if (!IN.includes(ext)) throw new Error(`.${ext} — ${L.unsupported}`);
+        const ps = await readFile(f, mtl);
+        ps.forEach((p, i) => { p.name = ps.length === 1 ? (files.length > 1 || !p.name ? stem : p.name) : (files.length > 1 ? `${stem} / ` : "") + (p.name || `${L.part} ${i + 1}`); list.push(p); });
+      }
+      const s = +$("[data-scale]").value;
+      if (s !== 1) for (const p of list) for (let i = 0; i < p.pos.length; i++) p.pos[i] *= s;
+      busy(false);
+      if (!(await gate({ files }))) return say(""); paid = true; // [tools-sub] 막히면 고른 파일로 출력 견적을 권한다
+      busy(true, EN ? "Drawing the model…" : "모델을 화면에 그리는 중…", EN ? "almost done" : "거의 다 됐습니다"); await paint();
+      use(list, files[0].name.replace(/\.[^.]+$/, "") + (files.length > 1 ? "_merged" : ""));
+      unitHint();
+      // 하나로 보이는 부품 안에 떨어진 조각이 여럿이면 나눌지 묻는다
+      const loose = parts.length < 400 ? parts.reduce((n, p) => n + (p.idx.length < 6e6 ? Math.max(0, islands(p).size - 1) : 0), 0) : 0;
+      $("[data-islands]").hidden = !loose;
+      if (loose) $("[data-islands]").textContent = L.splitN(loose + parts.length);
+      say(parts.length > 1 ? L.manyParts(parts.length) : L.done);
+      busy(false);
+      setTimeout(() => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); }, 350);
+    } catch (e) { busy(false); say(L.fail + (e.message || e), true); }
+  }
+  function use(list, name, quiet) { // 읽은 부품(또는 만든 모델)을 화면에 올린다
+    parts = list; parts.forEach((p) => { p.on = true; if (!p.col) p.autoCol = p.fileCol || nameColor(p.name) || null; }); scaleNow = 1; if ($("[data-resize]")) $("[data-resize]").value = 100;
+    baseName = name; upload(); refresh(); root.classList.add("is-ready"); offer(false);
+    if (!quiet) beacon("open");
+  }
+  // 키링 · 리토판 만들기(p3-gen.js)가 만든 모델을 받는다
+  root.addEventListener("p3:mesh", (e) => { const m = e.detail; paid = false; use([part(m.name, mesh(m.pos, m.idx))], m.file || m.name, true); say(m.msg || L.done); });
+  function refresh() { // 보이는 부품만으로 정보를 다시 계산한다
+    const on = chosen();
+    info = on.length ? analyze(on.length > 1 ? merge(on) : on[0]) : null;
+    list(); show(); calc(); check(); kick(); qbtn();
+  }
+  function list() {
+    const box = $("[data-parts]"), wrap = $("[data-parts-wrap]");
+    wrap.hidden = !parts.length; box.textContent = "";
+    $("[data-parts-count]").textContent = parts.length > 1 ? `${parts.length}${L.partsUnit} · ${L.showing} ${chosen().length}` : "";
+    $("[data-each-wrap]").hidden = chosen().length < 2;
+    parts.forEach((p, i) => {
+      p.st = p.st || analyze(p, true);
+      const li = d.createElement("li"), lab = d.createElement("label"), cb = d.createElement("input"), dot = d.createElement("i"), nm = d.createElement("span"), meta = d.createElement("small");
+      cb.type = "checkbox"; cb.checked = p.on; cb.addEventListener("change", () => { p.on = cb.checked; refresh(); });
+      const sw = d.createElement("button"); sw.type = "button"; sw.className = "tl__sw" + (colOf(i).a < 1 ? " is-clear" : "");
+      sw.style.setProperty("--c", `rgb(${colorOf(i).map((v) => Math.round(v * 255)).join(",")})`); sw.title = sw.ariaLabel = `${p.name} ${EN ? "color" : "색 바꾸기"}`;
+      sw.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); palette(sw, i); });
+      nm.textContent = p.name; meta.textContent = `${p.st.size.map((v) => fmt(v, 0)).join("×")} mm · ${EN ? "about " : "약 "}${fmt(p.st.est, 1)} g`;
+      lab.append(cb, sw, nm, meta); li.appendChild(lab);
+      li.addEventListener("pointerenter", () => { if (parts.length > 1) { hi = i; kick(); } });
+      li.addEventListener("pointerleave", () => { hi = -1; kick(); });
+      box.appendChild(li);
+    });
+  }
+  // 색 고르기 창: 자주 쓰는 필라멘트 · 레진 색 + 투명 + 직접 고르기 + 원래대로
+  const SW = [["흰색", "White", "#F0F0EB"], ["검정", "Black", "#222224"], ["회색", "Gray", "#9EA3AB"], ["빨강", "Red", "#D92929"], ["주황", "Orange", "#F5801F"], ["노랑", "Yellow", "#F7D124"],
+    ["초록", "Green", "#299952"], ["파랑", "Blue", "#2961E0"], ["남색", "Navy", "#1C296B"], ["보라", "Purple", "#8552C7"], ["분홍", "Pink", "#F585B8"], ["갈색", "Brown", "#855733"], ["금색", "Gold", "#D6AB38"], ["투명", "Clear", "#CCE0EE61"]];
+  let pal = null;
+  function palette(btn, i) {
+    if (pal) { const same = pal.dataset.i == i; pal.remove(); pal = null; if (same) return; }
+    pal = d.createElement("div"); pal.className = "tl__pal"; pal.dataset.i = i; pal.setAttribute("role", "dialog"); pal.setAttribute("aria-label", `${parts[i].name} ${EN ? "color" : "색"}`);
+    const set = (c) => { parts[i].col = c; pal?.remove(); pal = null; list(); kick(); btn.focus?.(); };
+    for (const [ko, en, hx] of SW) { const b = d.createElement("button"); b.type = "button"; b.title = b.ariaLabel = EN ? en : ko; b.style.setProperty("--c", hx.slice(0, 7)); if (hx.length > 7) b.className = "is-clear"; b.addEventListener("click", () => set(fromHex(hx))); pal.appendChild(b); }
+    const row = d.createElement("div"), pick = d.createElement("label"), inp = d.createElement("input"), back = d.createElement("button");
+    inp.type = "color"; inp.value = toHex(colorOf(i)); inp.addEventListener("change", () => set({ c: fromHex(inp.value).c, a: 1 }));
+    pick.append(inp, d.createTextNode(EN ? "Custom" : "직접 고르기")); back.type = "button"; back.textContent = EN ? "Reset" : "원래대로"; back.addEventListener("click", () => set(null));
+    row.append(pick, back); pal.appendChild(row); d.body.appendChild(pal);
+    const r = btn.getBoundingClientRect(), w = Math.min(232, innerWidth - 16);
+    pal.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; pal.style.top = (r.bottom + 6 + scrollY) + "px";
+    pal.querySelector("button")?.focus();
+  }
+  d.addEventListener("click", (e) => { if (pal && !pal.contains(e.target)) { pal.remove(); pal = null; } });
+  d.addEventListener("keydown", (e) => { if (e.key === "Escape" && pal) { const i = pal.dataset.i; pal.remove(); pal = null; d.querySelectorAll("[data-parts] .tl__sw")[i]?.focus(); } });
+  function show() {
+    const dl = $("[data-info]"); dl.textContent = "";
+    if (!info) { dl.innerHTML = `<div><dt>${L.size}</dt><dd>${L.noneShown}</dd></div>`; return; }
+    const s = info.size, rows = [
+      [L.size, `${fmt(s[0])} × ${fmt(s[1])} × ${fmt(s[2])} mm`], [L.tris, fmt(info.tris, 0)], [L.verts, fmt(info.verts, 0)],
+      [L.vol, `${fmt(info.vol / 1000, 2)} cm³`], [L.area, `${fmt(info.area / 100, 1)} cm²`],
+      [L.solid, `${fmt(info.solid, 1)} g`], [L.est, `${EN ? "about " : "약 "}${fmt(info.est, 1)} g`],
+      [L.open, info.open ? `${fmt(info.open, 0)} ${L.notClosed}` : L.closed],
+    ];
+    if (parts.length > 1) rows.unshift([L.partsLabel, `${chosen().length} / ${parts.length}`]);
+    for (const [a, b] of rows) { const r = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a; dd.textContent = b; r.append(dt, dd); dl.appendChild(r); }
+    $("[data-info-open]").classList.toggle("is-bad", !!info.open);
+    const lg = $("[data-longest]"); if (lg && d.activeElement !== lg) lg.value = +Math.max(...info.size).toFixed(2);
+    const on = chosen();
+    try { sessionStorage.setItem("p3-prefill", JSON.stringify({ src: (d.querySelector("h1")?.textContent || "").trim(), srcPath: location.pathname, size: `${Math.round(s[0])} × ${Math.round(s[1])} × ${Math.round(s[2])} mm`, item: `${baseName}${on.length > 1 ? ` (${L.partsLabel} ${on.length}${L.partsUnit})` : ""} (${fmt(info.vol / 1000, 1)} cm³)` })); } catch (e) {}
+  }
+  const save = (blob, name) => { const a = d.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; d.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  const safe = (t) => t.replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, "_").slice(0, 80) || "part";
+  async function exportIt() {
+    const on = chosen(); if (!on.length) return say(L.noneShown, true);
+    if (!paid && !(await gate())) return; paid = true; // [tools-sub]
+    const to = $("[data-to]").value, pack = $("[data-pack]").value, part = +$("[data-split]").value * 1024 * 1024, each = on.length > 1 && $("[data-each]").value === "each";
+    say(L.making);
+    try {
+      let blob, name;
+      if (each) { // 부품마다 따로 만든 뒤 ZIP 하나로 묶는다
+        const used = new Map(), files = [];
+        for (const p of on) { let n = safe(p.name); const c = used.get(n) || 0; used.set(n, c + 1); if (c) n += "_" + (c + 1); files.push({ name: `${n}.${EXT[to]}`, data: new Uint8Array(await (await W[to]([p], n)).arrayBuffer()) }); }
+        blob = await zip(files, true); name = `${baseName}_${on.length}parts.zip`;
+      } else {
+        blob = await W[to](on, baseName); name = `${baseName}.${EXT[to]}`;
+        if (pack === "zip" || part) { blob = await zip([{ name, data: new Uint8Array(await blob.arrayBuffer()) }], true); name += ".zip"; }
+      }
+      if (part && blob.size > part) {
+        const n = Math.ceil(blob.size / part);
+        for (let i = 0; i < n; i++) { save(blob.slice(i * part, (i + 1) * part), `${name}.${String(i + 1).padStart(3, "0")}`); await new Promise((r) => setTimeout(r, 350)); }
+        say(`${L.saved}: ${name}.001 ~ .${String(n).padStart(3, "0")} (${n}${L.files})`);
+      } else { save(blob, name); say(`${L.saved}: ${name} (${fmt(blob.size / 1048576, 2)} MB)${on.length > 1 && !each && !KEEPS[to] ? " · " + L.merged : ""}`); }
+      root.classList.add("is-done"); offer(true); beacon("export");
+    } catch (e) { say(L.fail + (e.message || e), true); }
+  }
+  // 변환이 끝나면 출력 제안을 띄운다
+  // 내려받기가 시작된 뒤 잠깐 있다가 팝업으로 띄운다. 파일을 새로 열 때까지 한 번만
+  let offered = false, offerT = 0;
+  function offer(on) {
+    const o = $("[data-offer]"); if (!o || !o.showModal) return;
+    clearTimeout(offerT);
+    if (!on) { offered = false; if (o.open) o.close(); return; }
+    if (offered) return; offered = true;
+    offerT = setTimeout(() => { if (offered && !o.open) o.showModal(); }, 600);
+  }
+  const pick = $("input[type=file]"), zone = $("[data-drop]");
+  pick.addEventListener("change", () => load(pick.files));
+  zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("is-over"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("is-over"));
+  zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("is-over"); load(e.dataTransfer.files); });
+  $("[data-go]").addEventListener("click", exportIt);
+  $("[data-png]").addEventListener("click", async () => { if (!info || (!paid && !(await gate()))) return; paid = true; draw(); cv.toBlob((b) => b && save(b, baseName + ".png"), "image/png"); });
+  $("[data-all]").addEventListener("click", () => { parts.forEach((p) => { p.on = true; }); refresh(); });
+  $("[data-none]").addEventListener("click", () => { parts.forEach((p) => { p.on = false; }); refresh(); });
+  $("[data-islands]").addEventListener("click", () => {
+    say(L.reading);
+    setTimeout(() => {
+      const next = parts.flatMap((p) => (p.on ? splitIslands(p) : [p])); next.forEach((p) => { if (p.on === undefined) p.on = true; });
+      parts = next; upload(); refresh(); $("[data-islands]").hidden = true; say(L.manyParts(parts.length));
+    }, 20);
+  });
+  root.querySelectorAll("[data-offer-close]").forEach((b) => b.addEventListener("click", () => $("[data-offer]").close()));
+  $("[data-offer]")?.addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }); // 바깥 어두운 곳을 누르면 닫기
+
+  // ── 크기 조절 (%, 또는 가장 긴 변 mm) ─────────────────────────────
+  let scaleNow = 1;
+  function rescale(f) {
+    if (!parts.length || !(f > 0)) return;
+    const r = f / scaleNow; scaleNow = f;
+    for (const p of parts) { for (let i = 0; i < p.pos.length; i++) p.pos[i] *= r; p.st = null; }
+    upload(); refresh();
+    const rz = $("[data-resize]"), lg = $("[data-longest]");
+    if (rz) rz.value = +(f * 100).toFixed(2);
+    if (lg && info) lg.value = +Math.max(...info.size).toFixed(2);
+  }
+  $("[data-resize]")?.addEventListener("change", (e) => rescale(+e.target.value / 100));
+  $("[data-longest]")?.addEventListener("change", (e) => { if (info) rescale(scaleNow * +e.target.value / Math.max(...info.size)); });
+
+  // ── 무게 · 재료 계산 ([data-calc] 가 있는 페이지) ─────────────────────
+  const MAT = { pla: [1.24, "PLA"], petg: [1.27, "PETG"], abs: [1.04, "ABS"], asa: [1.07, "ASA"], tpu: [1.21, "TPU"], resin: [1.12, EN ? "Resin (SLA)" : "레진 (SLA)"] };
+  let lastCalc = null, lastCheck = null, PRICE = {};
+  const priceReady = fetch("/api/price").then((r) => r.json()).then((j) => { PRICE = j || {}; calc(); qbtn(); }).catch(() => {});
+  let QS = { jlc: false }; fetch("/api/quote/status").then((r) => r.json()).then((j) => { QS = j || QS; qbtn(); }).catch(() => {});
+  function calc() {
+    const box = $("[data-calc]"); if (!box) return;
+    const out = $("[data-calc-out]");
+    if (!info) { out.textContent = EN ? "Open a model to see the estimate." : "모델을 열면 계산됩니다."; return; }
+    const m = $("[data-mat]").value, fill = +$("[data-fill]").value / 100, walls = +$("[data-walls]").value, qty = Math.max(1, +$("[data-qty]").value || 1);
+    const resin = m === "resin", t = resin ? 2 : walls * 0.42;
+    const shell = Math.min(info.vol, info.area * t), cm3 = (fill >= 1 ? info.vol : shell + (info.vol - shell) * fill) / 1000, g = cm3 * MAT[m][0];
+    const r = $("[data-dia]")?.value === "2.85" ? 0.1425 : 0.0875, len = cm3 / (Math.PI * r * r) / 100;
+    const rows = [[EN ? "Material used" : "쓰이는 재료", `${fmt(cm3, 2)} cm³`], [EN ? "Weight (1 pc)" : "무게 (1개)", `${fmt(g, 1)} g`],
+      resin ? [EN ? "Resin" : "레진 양", `${fmt(cm3, 1)} ml`] : [EN ? "Filament length" : "필라멘트 길이", `${fmt(len, 2)} m`]];
+    if (qty > 1) rows.push([EN ? `Total for ${qty}` : `${qty}개 합계`, `${fmt(g * qty, 1)} g`]);
+    const rate = +PRICE[m] || 0, price = rate ? Math.max(+PRICE.min || 0, Math.round(g * qty * rate / 100) * 100) : 0;
+    if (price) rows.push([EN ? "Estimated price" : "예상 금액", `${EN ? "about ₩" : "약 "}${fmt(price, 0)}${EN ? "" : "원"}`]);
+    lastCalc = { g: g * qty, one: g, mat: MAT[m][1], qty, price };
+    out.textContent = "";
+    for (const [a, b] of rows) { const r2 = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a; dd.textContent = b; r2.append(dt, dd); out.appendChild(r2); }
+    try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = `${pf.item || baseName} · ${MAT[m][1]} ${EN ? "about" : "약"} ${fmt(g * qty, 0)} g${qty > 1 ? ` (${qty}${EN ? " pcs" : "개"})` : ""}`; sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
+  }
+  root.querySelectorAll("[data-mat],[data-fill],[data-walls],[data-qty],[data-dia]").forEach((x) => x.addEventListener("input", calc));
+  $("[data-mat]")?.addEventListener("change", () => { const r = $("[data-mat]").value === "resin"; $("[data-walls-wrap]").hidden = r; });
+
+  // ── 출력 가능 검사 ([data-check] 가 있는 페이지) ──────────────────────
+  function check() {
+    const box = $("[data-check-out]"); if (!box) return;
+    box.textContent = "";
+    if (!info) return;
+    const s = info.size, mx = Math.max(...s), mnD = Math.min(...s), on = chosen();
+    let loose = 0; if (on.length < 400) for (const p of on) if (p.idx.length < 6e6) loose += islands(p).size; else loose += 1;
+    const flipped = on.filter((p) => (p.st || analyze(p, true)).signed < 0).length;
+    const K = EN ? {
+      ok: "OK", warn: "Check", bad: "Fix needed",
+    } : { ok: "통과", warn: "확인", bad: "수정 필요" };
+    const items = [
+      info.open ? ["bad", EN ? "Holes / open edges" : "구멍 · 열린 모서리", EN ? `${fmt(info.open, 0)} open edges. The slicer may fill or skip these areas.` : `열린 모서리 ${fmt(info.open, 0)}개. 슬라이서가 이 부분을 비우거나 잘못 채울 수 있습니다.`]
+        : ["ok", EN ? "Closed shape" : "닫힌 형상", EN ? "No holes found. The model is watertight." : "구멍이 없습니다. 안이 꽉 막힌 형상입니다."],
+      flipped ? ["bad", EN ? "Inverted faces" : "뒤집힌 면", EN ? `${flipped} part(s) have faces pointing inward.` : `부품 ${flipped}개의 면이 안쪽을 향합니다. 출력 시 안팎이 바뀔 수 있습니다.`]
+        : ["ok", EN ? "Face direction" : "면 방향", EN ? "Faces point outward." : "면이 바깥을 향합니다."],
+      mx > 2000 || mx < 3 ? ["warn", EN ? "Unit" : "단위", EN ? `Longest side is ${fmt(mx)} mm. The file may be in m or inch. Change 'Original unit'.` : `가장 긴 변이 ${fmt(mx)} mm 입니다. 원래 m · inch 로 만든 파일일 수 있습니다. '원본 단위'를 바꿔 보세요.`]
+        : ["ok", EN ? "Unit" : "단위", EN ? `${fmt(s[0])} × ${fmt(s[1])} × ${fmt(s[2])} mm looks reasonable.` : `${fmt(s[0])} × ${fmt(s[1])} × ${fmt(s[2])} mm, 자연스러운 크기입니다.`],
+      mx > 256 ? ["warn", EN ? "Build size" : "출력 크기", EN ? "Larger than a typical 256 mm printer. It will be printed in pieces and joined." : "일반 프린터(256 mm)보다 큽니다. 나눠 출력한 뒤 붙여야 합니다. 분할 설계도 도와드립니다."]
+        : ["ok", EN ? "Build size" : "출력 크기", EN ? "Fits a typical printer in one piece." : "일반 프린터에서 한 번에 출력할 수 있는 크기입니다."],
+      mnD > 0 && mnD < 1.2 ? ["warn", EN ? "Very thin" : "아주 얇음", EN ? `The thinnest side is ${fmt(mnD, 2)} mm. Below about 1.2 mm may break or not print.` : `가장 얇은 방향이 ${fmt(mnD, 2)} mm 입니다. 1.2 mm 보다 얇으면 부러지거나 출력되지 않을 수 있습니다.`] : null,
+      loose > on.length ? ["warn", EN ? "Loose pieces" : "떨어진 조각", EN ? `${loose} separate pieces. Small floating pieces need support or may be lost.` : `서로 떨어진 조각이 ${loose}개입니다. 공중에 뜬 작은 조각은 받침이 필요하거나 떨어져 나갈 수 있습니다.`] : null,
+      info.tris > 2e6 ? ["warn", EN ? "File weight" : "용량", EN ? `${fmt(info.tris, 0)} triangles. Slicers get slow; it can be simplified.` : `삼각형이 ${fmt(info.tris, 0)}개로 무겁습니다. 슬라이서가 느려질 수 있어 줄이는 편이 좋습니다.`] : null,
+    ].filter(Boolean);
+    const bad = items.filter((x) => x[0] === "bad").length, warn = items.filter((x) => x[0] === "warn").length;
+    const head = d.createElement("p"); head.className = "tl__ck-sum " + (bad ? "is-bad" : warn ? "is-warn" : "is-ok");
+    head.textContent = bad ? (EN ? `${bad} problem(s) to fix before printing.` : `출력 전에 고쳐야 할 문제가 ${bad}개 있습니다.`) : warn ? (EN ? `Printable, ${warn} item(s) to check.` : `출력은 가능하고, 확인할 점이 ${warn}개 있습니다.`) : (EN ? "Ready to print." : "바로 출력할 수 있는 상태입니다.");
+    box.appendChild(head);
+    const ul = d.createElement("ul"); ul.className = "tl__ck";
+    for (const [k, t, msg] of items) { const li = d.createElement("li"), b = d.createElement("b"), sp = d.createElement("span"), em = d.createElement("em"); li.className = "is-" + k; em.textContent = K[k]; b.textContent = t; sp.textContent = msg; li.append(em, b, sp); ul.appendChild(li); }
+    box.appendChild(ul);
+    if (info.open || flipped) { const fx = d.createElement("button"); fx.type = "button"; fx.className = "btn btn--blue tl__fix"; fx.textContent = EN ? "Repair automatically" : "자동으로 고치기"; fx.addEventListener("click", runRepair); box.appendChild(fx); }
+    lastCheck = { head: head.textContent, bad, warn };
+  }
+
+  // ── 결과 팝업 (무게 계산 · 출력 검사) ─────────────────────────────
+  function showResult(k, h, node, p, cta, fix) {
+    const dlg = $("[data-result]"); if (!dlg || !dlg.showModal) return;
+    $("[data-result-k]").textContent = k; $("[data-result-h]").textContent = h; $("[data-result-p]").textContent = p; $("[data-result-cta]").textContent = cta;
+    const body = $("[data-result-body]"); body.textContent = ""; if (node) body.appendChild(node.cloneNode(true));
+    if (fix) { const fx = d.createElement("button"); fx.type = "button"; fx.className = "btn btn--blue tl__fix"; fx.textContent = EN ? "Repair automatically" : "자동으로 고치기"; fx.addEventListener("click", () => { $("[data-result]").close(); runRepair(); }); body.appendChild(fx); }
+    if (offerT) clearTimeout(offerT); const off = $("[data-offer]"); if (off?.open) off.close();
+    if (!dlg.open) dlg.showModal();
+  }
+  function resultCalc() {
+    if (!info || !lastCalc) return;
+    showResult(EN ? "Estimate" : "계산 결과", (EN ? `About ${fmt(lastCalc.g, 1)} g of ${lastCalc.mat}` : `${lastCalc.mat} 약 ${fmt(lastCalc.g, 1)} g`) + (lastCalc.price ? (EN ? ` · about ₩${fmt(lastCalc.price, 0)}` : ` · 약 ${fmt(lastCalc.price, 0)}원`) : ""), $("[data-calc-out]"),
+      EN ? "Supports and brims are not included; real prints are usually 10–30 % heavier. Send the file and we will review it and quote by the actual material weight." : (lastCalc.price ? "예상 금액은 모델 출력만 계산한 참고 값이며, 크기 · 난이도 · 후처리에 따라 달라집니다. 상세한 견적은 문의 부탁드립니다. " : "") + "받침(서포트)과 바닥판은 빠진 값이라 실제로는 보통 10~30% 더 나옵니다. 파일을 보내 주시면 출력 전에 검토해 피드백을 드리고, 실제로 쓰인 재료 무게로 정확히 견적해 드립니다.",
+      EN ? "Get a print quote" : "이 무게로 출력 견적 받기");
+  }
+  function resultCheck() {
+    if (!info || !lastCheck) return;
+    showResult(EN ? "Check result" : "검사 결과", lastCheck.head, $("[data-check-out] ul.tl__ck"),
+      lastCheck.bad ? (EN ? "We can review and fix the file, then print it." : "문제가 있는 파일도 괜찮습니다. 유어팀이 파일을 검토해 문제점을 피드백 드리고, 바로잡은 모델로 출력까지 진행합니다.")
+        : (EN ? "Automatic checks cannot see thin walls or support needs. We review every file by hand before printing." : "자동 검사로는 부분적으로 얇은 벽, 받침이 필요한 기울기까지는 알 수 없습니다. 출력 전에 사람이 직접 한 번 더 검토해 드립니다."),
+      lastCheck.bad ? (EN ? "Ask us to review and fix" : "파일 검토 · 수정 요청하기") : (EN ? "Get a print quote" : "이 모델 출력 견적 받기"), !!(info && info.open) || /뒤집힌|Inverted/.test(lastCheck.head + ($("[data-check-out]")?.textContent || "")) && lastCheck.bad > 0);
+  }
+  root.querySelectorAll("[data-result-close]").forEach((b) => b.addEventListener("click", () => $("[data-result]").close()));
+  $("[data-result]")?.addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+  $("[data-calc-go]")?.addEventListener("click", resultCalc);
+  $("[data-check-go]")?.addEventListener("click", resultCheck);
+
+  // ── 사용 기록 (도구별 파일 연 수 · 내려받기 · 견적 클릭). 같은 페이지에서 같은 일은 한 번만 센다 ──
+  function beacon(ev) {
+    try {
+      const k = "p3-b:" + ev + ":" + location.pathname; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1");
+      navigator.sendBeacon?.(`/api/t?e=${ev}&p=${encodeURIComponent(location.pathname)}`);
+    } catch (e) {}
+  }
+  // ── 견적 문의로 넘어갈 때 지금 보는 모델을 3MF 로 묶어 문의서에 붙인다 (브라우저 안 저장소 IndexedDB 를 거친다) ──
+  const idb = () => new Promise((ok, no) => { const r = indexedDB.open("ut-p3", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  async function handoff() {
+    const on = chosen(); if (!on.length) return;
+    const blob = await W["3mf"](on, baseName), name = safe(baseName) + ".3mf", big = blob.size > 5 * 1024 * 1024;
+    const db = await idb();
+    await new Promise((ok) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put({ name, size: blob.size, big, blob: big ? null : blob, at: Date.now() }, "handoff"); t.oncomplete = ok; t.onerror = ok; });
+    beacon("quote");
+  }
+  d.addEventListener("click", (e) => {
+    const a = e.target.closest?.('a[href^="/3d-printing/#quote"], a[href^="/en/3d-printing/#quote"]');
+    if (!a || !parts.length || e.ctrlKey || e.metaKey) return;
+    e.preventDefault(); const go = () => { location.href = a.href; };
+    Promise.race([handoff(), new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).finally(go);
+  });
+
+  // ── 소재별 즉시 견적 (팝업) ───────────────────────────────────────
+  // 유어팀 장비: 관리자가 정한 그램당 단가로 바로 계산. 제휴 생산(장비에 없는 소재): 서버가 원가 · 배송 · 관부가세 · 마진을 넣어 원화로 준다.
+  const QL = EN ? { btn: "Instant quote by material", h: "Instant quote", k: "Estimated prices", qty: "Quantity", mat: "Material", how: "Made by", days: "Delivery", price: "Price", pick: "Ask with this",
+    own: "UrTeam (in-house)", partner: "Partner production", na: "Not possible for this model", wait: "Checking more materials…", none: "No price is available yet. Send the file and we will quote it.",
+    note: "Shipping, duties and VAT included. These are automatic estimates; the final price is confirmed after we review your file. For a detailed quote, please send us an inquiry.", won: "₩", d1: "3–7 days" }
+    : { btn: "소재별 즉시 견적 보기", h: "소재별 즉시 견적", k: "예상 금액", qty: "수량", mat: "소재", how: "만드는 곳", days: "받는 기간", price: "예상 금액", pick: "이 소재로 문의",
+    own: "유어팀 직접 출력", partner: "제휴 생산", na: "이 모델로는 불가", wait: "다른 소재 가격을 확인하는 중…", none: "아직 계산할 수 있는 소재가 없습니다. 파일을 보내 주시면 바로 견적해 드립니다.",
+    note: "배송비 · 관부가세 포함 금액입니다. 자동 계산한 참고 금액이며, 파일 검토 후 확정해 드립니다. 상세한 견적은 문의 부탁드립니다.", won: "원", d1: "3~7일" };
+  // 장비에 없는 소재: 연결 전에는 가격 대신 '견적 요청'으로 보여 주고, 고르면 그 소재로 문의서를 채운다
+  const SPECIAL = EN ? [["Nylon PA12 · SLS", "Strong, slightly flexible functional parts"], ["Nylon PA12 · MJF", "Fine detail, dense surface"], ["Stainless steel 316L · metal", "Metal parts, high strength"], ["Aluminium AlSi10Mg · metal", "Light metal parts"], ["Clear / high-detail resin", "Transparent or very fine models"]]
+    : [["나일론 PA12 · SLS", "튼튼하고 약간 휘는 기능 부품"], ["나일론 PA12 · MJF", "정밀하고 표면이 매끈함"], ["스테인리스 316L · 금속", "금속 부품, 높은 강도"], ["알루미늄 AlSi10Mg · 금속", "가벼운 금속 부품"], ["투명 · 고정밀 레진", "투명하거나 아주 섬세한 모델"]];
+  const specialRows = () => SPECIAL.map(([label, why]) => ({ label, how: `${QL.partner} · ${why}`, days: (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, ask: true }));
+  const OWN = [["pla", "FDM · PLA"], ["petg", "FDM · PETG"], ["abs", "FDM · ABS"], ["asa", "FDM · ASA"], ["tpu", "FDM · TPU"], ["resin", EN ? "SLA · Resin" : "SLA · 레진"]];
+  let qdlg = null, qrun = 0, qcache = { key: "", id: "", opts: null };
+  function qbtn() {
+    const box = root.querySelector(".tl__next"); if (!box) return;
+    const can = true; // 특수 소재 '견적 요청' 줄이 있어 항상 연다
+    let b = box.querySelector("[data-qbtn]");
+    if (!b) { b = d.createElement("button"); b.type = "button"; b.className = "btn btn--blue"; b.dataset.qbtn = ""; b.textContent = QL.btn; b.addEventListener("click", openQuote); box.querySelector(".btn")?.before(b); box.querySelector("a.btn")?.classList.replace("btn--blue", "btn--ghost"); }
+    b.hidden = !can || !parts.length;
+  }
+  const wonFmt = (n) => (EN ? "₩" + fmt(n, 0) : fmt(n, 0) + "원");
+  function ownRows(qty) {
+    if (!info) return [];
+    return OWN.filter(([k]) => +PRICE[k] > 0).map(([k, label]) => {
+      const resin = k === "resin", t = resin ? 2 : 3 * 0.42, shell = Math.min(info.vol, info.area * t), cm3 = (resin ? shell : shell + (info.vol - shell) * 0.15) / 1000;
+      const g = cm3 * MAT[k][0] * qty, krw = Math.max(+PRICE.min || 0, Math.round(g * PRICE[k] / 100) * 100);
+      return { label, how: QL.own, days: QL.d1, krw, ok: true };
+    });
+  }
+  function qtable(rows, pending) {
+    const wrap = d.createElement("div"); wrap.className = "tl__qt";
+    const t = d.createElement("table");
+    t.innerHTML = `<thead><tr><th scope="col">${QL.mat}</th><th scope="col">${QL.days}</th><th scope="col" class="n">${QL.price}</th><th></th></tr></thead>`;
+    const tb = d.createElement("tbody");
+    for (const r of rows) {
+      const tr = d.createElement("tr"); if (!r.ok) tr.className = "is-na";
+      const c1 = d.createElement("td"), c2 = d.createElement("td"), c3 = d.createElement("td"), c4 = d.createElement("td"); c3.className = "n";
+      const b = d.createElement("b"); b.textContent = r.label; const sm = d.createElement("small"); sm.textContent = r.how; c1.append(b, sm);
+      c2.textContent = r.ok ? r.days : "—";
+      c3.textContent = r.ask ? (EN ? "Quote on request" : "견적 요청") : r.ok ? (r.krw ? wonFmt(r.krw) : "…") : (r.reason ? `${QL.na}: ${r.reason}` : QL.na);
+      if (r.ok && (r.krw || r.ask)) { const a = d.createElement("button"); a.type = "button"; a.className = "btn btn--ghost"; a.textContent = QL.pick; a.addEventListener("click", () => choose(r)); c4.appendChild(a); }
+      tr.append(c1, c2, c3, c4); tb.appendChild(tr);
+    }
+    t.appendChild(tb); wrap.appendChild(t);
+    if (pending) { const p = d.createElement("p"); p.className = "tl__small"; p.textContent = QL.wait; wrap.appendChild(p); }
+    if (!rows.length && !pending) { const p = d.createElement("p"); p.textContent = QL.none; wrap.appendChild(p); }
+    return wrap;
+  }
+  function qdialog() {
+    if (qdlg) return qdlg;
+    qdlg = d.createElement("dialog"); qdlg.className = "tl__pop tl__pop--wide";
+    qdlg.innerHTML = `<button type="button" class="tl__pop-x" aria-label="${EN ? "Close" : "닫기"}">×</button><p class="tl__pop-k">${QL.k}</p><h2>${QL.h}</h2>
+      <label class="tl__qqty">${QL.qty}<input type="number" min="1" max="1000" value="1" inputmode="numeric"></label><div class="tl__pop-body"></div><p class="tl__small">${QL.note}</p>`;
+    qdlg.querySelector(".tl__pop-x").addEventListener("click", () => qdlg.close());
+    qdlg.addEventListener("click", (e) => { if (e.target === qdlg) qdlg.close(); });
+    let t = 0; qdlg.querySelector("input").addEventListener("input", () => { clearTimeout(t); t = setTimeout(fillQuote, 500); });
+    root.appendChild(qdlg); return qdlg;
+  }
+  async function post(u, body) { const r = await fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(r.status); return r.json(); }
+  async function partnerOpts() { // 모델을 한 번만 올리고, 분석이 끝날 때까지 기다린다
+    const on = chosen(), key = baseName + ":" + on.map((p) => p.idx.length).join(",") + ":" + scaleNow;
+    if (qcache.key === key && qcache.opts) return qcache;
+    qcache = { key, id: "", opts: null };
+    const blob = await W.stl(on, baseName); if (blob.size > 30 * 1024 * 1024) return qcache;
+    const fd = new FormData(); fd.append("file", blob, safe(baseName) + ".stl"); fd.append("name", safe(baseName) + ".stl");
+    const up = await (await fetch("/api/quote/upload", { method: "POST", body: fd })).json(); if (!up.id) return qcache;
+    qcache.id = up.id;
+    for (let i = 0; i < 45; i++) { const o = await post("/api/quote/options", { id: up.id }); if (o.done) { qcache.opts = o.options || []; break; } await new Promise((r) => setTimeout(r, 2000)); }
+    return qcache;
+  }
+  async function fillQuote() {
+    const run = ++qrun, body = qdlg.querySelector(".tl__pop-body"), qty = Math.max(1, Math.min(1000, Math.round(+qdlg.querySelector("input").value || 1)));
+    let rows = ownRows(qty); body.textContent = ""; body.appendChild(qtable(QS.jlc ? rows : rows.concat(specialRows()), QS.jlc));
+    if (!QS.jlc) return;
+    try {
+      const q = await partnerOpts(); if (run !== qrun) return;
+      const opts = (q.opts || []).slice(0, 14);
+      const prow = opts.map((o) => ({ label: o.name + (o.colorName ? ` · ${o.colorName}` : ""), how: QL.partner + (o.process ? ` · ${o.process}` : ""), days: (QS.days || "10~18") + (EN ? " days" : "일"), ok: o.ok, reason: o.reason, krw: 0, o }));
+      const draw = (pending) => { if (run !== qrun) return; body.textContent = ""; body.appendChild(qtable(rows.concat(prow), pending)); };
+      draw(true);
+      const todo = prow.filter((r) => r.ok);
+      for (let i = 0; i < todo.length; i += 3) {
+        await Promise.all(todo.slice(i, i + 3).map(async (r) => {
+          try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; if (!r.krw) r.ok = false; } catch (e) { r.ok = false; r.reason = ""; }
+        }));
+        draw(i + 3 < todo.length);
+      }
+      draw(false);
+    } catch (e) { if (run === qrun) { body.textContent = ""; body.appendChild(qtable(rows, false)); } }
+  }
+  function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); fillQuote(); beacon("quote"); }
+  function choose(r) {
+    const qty = Math.max(1, Math.round(+qdlg.querySelector("input").value || 1));
+    try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = `${baseName} · ${r.label} (${r.how}) ${qty}${EN ? " pcs" : "개"} · ` + (r.ask ? (EN ? "special material — please quote" : "특수 소재 견적 요청") : `${EN ? "instant quote" : "즉시 견적"} ${wonFmt(r.krw)}`); sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
+    const go = () => { location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; };
+    Promise.race([handoff(), new Promise((res) => setTimeout(res, 4000))]).catch(() => {}).finally(go);
+  }
+  // 관리자 문의함에서 '3D 뷰어로 보기'로 열면 첨부 파일을 바로 불러온다 (로그인한 관리자만 받을 수 있는 주소)
+  { const qs = new URLSearchParams(location.search), src = qs.get("src");
+    if (src && /^\/api\/admin\/lead-file\?id=[\w-]{6,40}$/.test(src)) fetch(src, { credentials: "same-origin" }).then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
+      .then((b) => load([new File([b], (qs.get("name") || "model.stl").replace(/[\\/]/g, "_"))])).catch(() => say(EN ? "Could not open the attachment (log in to admin first)." : "첨부 파일을 열지 못했습니다(관리자 로그인이 필요합니다).", true)); }
+
+  // ── 자동 수리: 망가진 삼각형 · 겹친 면 지우기, 뒤집힌 면 바로잡기, 구멍 메우기 ─────────────
+  // 구멍은 가장자리 고리를 따라 가운데 점 하나로 부채꼴로 막는다(평평하거나 완만한 구멍에 맞다). 아주 큰 구멍 · 얽힌 오류는 사람이 고쳐야 한다.
+  function repairMesh(m) {
+    const P = m.pos, I0 = m.idx, seen = new Set(), keep = [];
+    let removed = 0;
+    for (let t = 0; t < I0.length; t += 3) {
+      const a = I0[t], b = I0[t + 1], c = I0[t + 2];
+      if (a === b || b === c || a === c) { removed++; continue; }
+      const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
+      if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) < 1e-12) { removed++; continue; }
+      const k = [a, b, c].sort((x, y) => x - y).join(","); if (seen.has(k)) { removed++; continue; } seen.add(k);
+      keep.push(a, b, c);
+    }
+    let idx = keep, flipped = false;
+    let vol = 0; for (let t = 0; t < idx.length; t += 3) { const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3; vol += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]); }
+    if (vol < 0) { flipped = true; for (let t = 0; t < idx.length; t += 3) { const x = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = x; } }
+    // 가장자리(한 삼각형만 쓰는 모서리) 찾기 → 반대 방향으로 이어 고리 만들기
+    const cnt = new Map(), K = (a, b) => (a < b ? a * 4294967296 + b : b * 4294967296 + a);
+    for (let t = 0; t < idx.length; t += 3) for (let j = 0; j < 3; j++) { const k = K(idx[t + j], idx[t + (j + 1) % 3]); cnt.set(k, (cnt.get(k) || 0) + 1); }
+    const next = new Map();
+    for (let t = 0; t < idx.length; t += 3) for (let j = 0; j < 3; j++) { const a = idx[t + j], b = idx[t + (j + 1) % 3]; if (cnt.get(K(a, b)) === 1) { let l = next.get(b); if (!l) next.set(b, (l = [])); l.push(a); } }
+    const pos = Array.from(P); let filled = 0, skipped = 0;
+    for (const start of [...next.keys()]) {
+      while ((next.get(start) || []).length) {
+        const loop = [start]; let v = start, ok = false;
+        for (let n = 0; n < 5000; n++) { const l = next.get(v); if (!l || !l.length) break; const w = l.pop(); if (w === start) { ok = true; break; } loop.push(w); v = w; }
+        if (!ok || loop.length < 3) { skipped++; continue; }
+        let cx = 0, cy = 0, cz = 0; for (const q of loop) { cx += P[q * 3]; cy += P[q * 3 + 1]; cz += P[q * 3 + 2]; }
+        const ci = pos.length / 3; pos.push(cx / loop.length, cy / loop.length, cz / loop.length);
+        for (let i = 0; i < loop.length; i++) idx.push(ci, loop[i], loop[(i + 1) % loop.length]);
+        filled++;
+      }
+    }
+    return { mesh: mesh(pos, idx), removed, flipped, filled, skipped };
+  }
+  function runRepair() {
+    const on = chosen(); if (!on.length) return;
+    const before = info ? info.open : 0; let filled = 0, removed = 0, flipped = 0, skipped = 0;
+    for (const p of on) { const r = repairMesh(p); const nm = p.name; Object.assign(p, r.mesh); p.name = nm; p.st = null; filled += r.filled; removed += r.removed; flipped += r.flipped ? 1 : 0; skipped += r.skipped; }
+    upload(); refresh();
+    const after = info ? info.open : 0, ul = d.createElement("ul"); ul.className = "tl__ck";
+    const li = (k, t, m) => { const x = d.createElement("li"), em = d.createElement("em"), b = d.createElement("b"), sp = d.createElement("span"); x.className = "is-" + k; em.textContent = k === "ok" ? (EN ? "Done" : "완료") : (EN ? "Check" : "확인"); b.textContent = t; sp.textContent = m; x.append(em, b, sp); ul.appendChild(x); };
+    li("ok", EN ? "Holes filled" : "메운 구멍", EN ? `${filled} hole(s) closed` : `${filled}개`);
+    li("ok", EN ? "Bad triangles removed" : "지운 망가진 · 겹친 삼각형", EN ? `${removed}` : `${removed}개`);
+    if (flipped) li("ok", EN ? "Inverted faces" : "뒤집힌 면", EN ? `${flipped} part(s) turned the right way` : `부품 ${flipped}개를 바로잡음`);
+    li(after ? "warn" : "ok", EN ? "Open edges" : "열린 모서리", `${before} → ${after}`);
+    const h = after ? (EN ? `Partly repaired — ${after} open edges left` : `일부만 고쳤습니다 — 열린 모서리 ${after}개가 남았습니다`) : (EN ? "Repaired — the model is now closed" : "고쳤습니다 — 이제 닫힌 형상입니다");
+    if ($("[data-result]")) showResult(EN ? "Repair result" : "수리 결과", h, ul,
+      after ? (EN ? "Some problems are too tangled to fix automatically. Send the file and we will repair it by hand and print it." : "자동으로 고치기 어려운 부분이 남았습니다. 파일을 보내 주시면 사람이 직접 고쳐 출력해 드립니다.")
+        : (EN ? "Download the fixed file with “Convert and download”, or have us print it — we check every file again before printing." : "'변환해서 내려받기'로 고친 파일을 받거나, 그대로 출력을 맡기세요. 출력 전에 사람이 한 번 더 확인합니다."),
+      after ? (EN ? "Ask us to fix it" : "파일 수리 · 출력 요청하기") : (EN ? "Get a print quote" : "이 모델 출력 견적 받기"));
+    else say(h);
+    beacon("export");
+  }
+  const preset = root.dataset.preset; if (preset && W[preset]) $("[data-to]").value = preset;
+  if (root.dataset.presetSplit) $("[data-split]").value = root.dataset.presetSplit;
+})();
