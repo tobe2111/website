@@ -169,9 +169,15 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  }
+  if (p === "/admin/archive" || p === "/admin/archive/") { // 온등 · 아득 모델 아카이브 — 사장님 계정만. 목록은 KV archive:data (아래 /api/admin/archive)
+    if (!owner) return new Response("사장님 계정만 쓸 수 있습니다.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+    const page = await env.ASSETS.fetch(new Request(new URL("/admin/archive/", url.origin), { headers: req.headers }));
+    const h = new Headers(page.headers); for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v); h.delete("content-length");
+    return new Response(page.body, { status: page.status, headers: h });
   }
   if (p === "/admin/ads-go") { // 광고 AI 콘솔로 한 번에 들어가기 — 사장님 계정만. 1분짜리 일회용 입장권을 서명해 엔진으로 보낸다(엔진이 /api/sso-check 로 되묻는다)
     if (!owner) return new Response("사장님 계정만 쓸 수 있습니다.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
@@ -336,6 +342,20 @@ async function admin(req, env, url) {
     if (req.method === "DELETE") { const id = url.searchParams.get("id") || ""; if (/^[\w-]{6,40}$/.test(id)) await kv.delete("prod:" + id); }
     const cfg = await quoteCfg(env);
     return J({ kv: true, saved, rows: await listJson(kv, "prod:", 300), fx: (await fxRate(env, cfg)).rate, customs: cfg.customs, ship: cfg.ship });
+  }
+  // ── 모델 아카이브 목록 (사장님 계정만): 비공개 dino-kits 의 make_archive.py 가 만든 archive-data.json 을 통째로 보관 ──
+  // 3D 파일은 구글 드라이브에 두고 여기엔 제품 정보 · 드라이브 주소 · 업체 주문 사양만. 공개 저장소에는 이 목록을 넣지 않는다.
+  if (p === "/api/admin/archive") {
+    if (!kv) return J({ kv: false });
+    if (req.method === "PUT") {
+      const t = await req.text(); if (t.length > 8e6) return new Response('{"error":"big"}', { status: 413, headers: { "content-type": "application/json" } });
+      let d; try { d = JSON.parse(t); } catch { d = null; }
+      if (!d || d.v !== 1 || !d.ondeung || !Array.isArray(d.ondeung.items) || !d.adeuk || !Array.isArray(d.adeuk.items)) return new Response('{"error":"shape"}', { status: 400, headers: { "content-type": "application/json" } });
+      await kv.put("archive:data", t, { metadata: { at: Date.now(), by: who, made: String(d.made || "").slice(0, 10), n: d.ondeung.items.length + d.adeuk.items.length } });
+      return J({ ok: true });
+    }
+    const r = await kv.getWithMetadata("archive:data", "text");
+    return new Response(`{"kv":true,"meta":${JSON.stringify(r.metadata || null)},"data":${r.value || "null"}}`, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
   }
   if (p === "/api/admin/vault-file") {
     const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,60}$/.test(id)) return new Response("", { status: 404 });
