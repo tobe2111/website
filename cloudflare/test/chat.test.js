@@ -342,3 +342,60 @@ test("상담원 연결 = 카톡 채팅 — 어느 갈래에서 넘어갔는지 �
   assert.ok((await (await s.get("/super/chat?f=kakao")).text()).includes("카톡으로 연결"));
 });
 
+
+// ---------- 다른 사이트(ur-team.com)에서 쓰기 ----------
+test("다른 사이트용 — 대화창 화면 파일을 /chat/ 아래로 내주고, site=urteam 이면 그 사이트 질문 나무를 준다", async () => {
+  const env = await liveEnv();
+  const js = await get(env, "/chat/widget.js");
+  assert.equal(js.status, 200);
+  assert.match(await js.text(), /data-site/);
+  assert.equal((await get(env, "/chat/widget.css")).status, 200);
+  const a = await (await get(env, "/chat/config")).json();
+  const b = await (await get(env, "/chat/config?site=urteam")).json();
+  assert.equal(a.site, "engine");
+  assert.equal(b.site, "urteam");
+  assert.notDeepEqual(Object.keys(a.tree), Object.keys(b.tree));
+  assert.equal((await (await get(env, "/chat/config?site=nope")).json()).site, "engine", "모르는 사이트는 기본으로");
+});
+
+test("다른 사이트용 — 링크는 그 사이트 목록 안의 것만", () => {
+  assert.equal(C.safeLink("/service#price", "engine"), "/service#price");
+  assert.equal(C.safeLink("/service#price", "urteam"), "", "회사 사이트에는 없는 주소");
+  for (const id of Object.keys(C.SITES)) for (const href of C.SITES[id].links)
+    assert.ok(/^\/(?!\/)/.test(href) || /^https:\/\/([a-z0-9-]+\.)?ur-team\.com\//.test(href), `${id}: ${href}`);
+});
+
+test("다리를 거쳐 온 요청은 실어 보낸 방문자 주소로 하루 질문 수를 센다", async () => {
+  const env = await liveEnv({ ANTHROPIC_API_KEY: "sk-ant-x" });
+  const real = globalThis.fetch;
+  globalThis.fetch = async (i, init) => String(i.url || i).startsWith("https://api.anthropic.com/")
+    ? new Response(JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ answer: "네", intent: "answer", suggestions: [], link: { href: "", label: "" } }) }] }))
+    : real(i, init);
+  try {
+    const send = (v) => worker.fetch(new Request(B + "/chat/ask", { method: "POST", headers: { "content-type": "application/json", origin: B, "cf-connecting-ip": "203.0.113.250", "x-chat-visitor": v },
+      body: JSON.stringify({ q: "질문", site: "urteam" }) }), env);
+    for (let i = 0; i < C.PER_IP_DAY; i++) await send("198.51.100.7");
+    const blocked = await (await send("198.51.100.7")).json();
+    assert.equal(blocked.reply.intent, "inquiry", "한 방문자는 상한에 걸린다");
+    const other = await (await send("198.51.100.8")).json();
+    assert.equal(other.reply.body, "네", "다른 방문자는 그대로 답을 받는다 — 다리 주소 하나로 묶이지 않는다");
+  } finally { globalThis.fetch = real; }
+});
+
+test("두 사이트 모두 — 처음 화면에서 마케팅 · 유통/수출 · 3D프린팅 · 홈페이지 · 전자계약까지 찾을 수 있고, 갈래 · 링크가 끊기지 않는다", () => {
+  for (const [site, S] of Object.entries(C.SITES)) {
+    const reached = new Set([S.root]);
+    for (const [id, n] of Object.entries(S.tree)) {
+      for (const [label, to] of n.opts) {
+        assert.ok(label && label.length <= 34, `${site}/${id}: ${label}`);
+        assert.ok(to.startsWith("@") ? ["@ask", "@inquiry", "@root"].includes(to) : S.tree[to], `${site}/${id} → ${to}`);
+        reached.add(to);
+      }
+      if (n.go) assert.equal(C.safeLink(n.go[0], site), n.go[0], `${site}/${id} 링크 ${n.go[0]}`);
+    }
+    const rootLabels = S.tree[S.root].opts.map(([l]) => l).join(" | ");
+    for (const w of ["마케팅", "유통", "3D프린팅", "홈페이지", "전자계약"]) assert.ok(rootLabels.includes(w), `${site} 처음 화면에 ${w}`);
+    // 보장 · 약속처럼 읽히는 표현을 답에 쓰지 않는다(사이트 스스로 보장하지 않는다고 밝힌 것들)
+    for (const [id, n] of Object.entries(S.tree)) assert.ok(!/보장(?!하지)|무조건|100% 효과/.test(n.say.replace(/보장하지 않|약속하지 않/g, "")), `${site}/${id}: 보장 표현`);
+  }
+});
