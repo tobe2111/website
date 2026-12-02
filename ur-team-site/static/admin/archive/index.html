@@ -219,25 +219,33 @@ function sheetCsv(a) {
   const H = ["Part No.", "STL file", "Part (EN)", "部件 (中文)", "부품 (한국어)", "Process", "Material", "Color", "Qty", "X mm", "Y mm", "Z mm", "Volume cm3", "Watertight", "Note"];
   return "﻿" + [H, ...a.parts.map((p) => [p.no, p.stl, p.en, p.cn, p.ko, p.proc, p.mat, p.color, p.qty, p.x, p.y, p.z, p.vol, p.wt, p.note])].map((r) => r.map(csvCell).join(",")).join("\r\n");
 }
+// 아득: 드라이브의 실제 상태(adeuk_drive.json)에 따라 받는 법을 보여 준다
+function sendA(a, split) {
+  if (a.drive === "missing") return `<div class="send"><div class="y" style="color:var(--bad)"><b style="background:var(--bad-bg);color:var(--bad)">파일 없음</b><span>드라이브에 이 판의 3D 파일이 없습니다. 공룡 작업 세션이 다시 만들어 올려야 주문할 수 있어요.</span></div></div>`;
+  const how = (a.zipMB || 0) > 100 ? "zip 을 풀어 안의 STL 을 10개씩 업체에 올리기 (STL 하나는 100MB 이하로 맞춰 둠)" : "zip 그대로 업체에 올리기";
+  if (a.drive === "pieces") return `<div class="send"><div class="y"><b>보낼 파일</b><code>${esc(a.zip)}</code><span>드라이브에는 3MB 조각 ${a.nPieces || ""}개로 나뉘어 있음</span></div><div class="n"><b>받는 법</b><span>① 오른쪽 '조각 폴더'를 통째로 내려받기 → ② 안의 <code>합치기.bat</code> 더블클릭 (윈도우) → ③ ${how}</span></div></div>`;
+  return `<div class="send"><div class="y"><b>보낼 파일</b><code>${esc(a.zip)}</code><span>${how}</span></div></div>`;
+}
 function drawA() {
   const items = D.adeuk.items, q = $("#qA").value.trim().toLowerCase();
   const big = (a) => (a.zipMB || 0) > 100;
-  const n = { all: items.length, std: items.filter((a) => !/_140/.test(a.ver)).length, x140: items.filter((a) => /_140/.test(a.ver)).length, big: items.filter(big).length };
-  $("#sumA").innerHTML = [["", "전체 판", n.all], ["std", "기본 크기", n.std], ["x140", "140% 큰 판", n.x140], ["big", "zip 100MB 넘음", n.big]]
+  const miss = (a) => a.drive === "missing";
+  const n = { all: items.length, std: items.filter((a) => !/_140/.test(a.ver)).length, x140: items.filter((a) => /_140/.test(a.ver)).length, big: items.filter(miss).length };
+  $("#sumA").innerHTML = [["", "전체 판", n.all], ["std", "기본 크기", n.std], ["x140", "140% 큰 판", n.x140], ["big", "드라이브에 파일 없음", n.big]]
     .map(([k, t, v]) => `<button type="button" data-fa="${k}" aria-pressed="${fA === k}"><small>${t}</small><b>${v}</b></button>`).join("");
-  const rows = items.filter((a) => (!fA || (fA === "std" ? !/_140/.test(a.ver) : fA === "x140" ? /_140/.test(a.ver) : big(a))) && (!q || [a.code, a.name, a.ver, a.zip].join(" ").toLowerCase().includes(q)));
+  const rows = items.filter((a) => (!fA || (fA === "std" ? !/_140/.test(a.ver) : fA === "x140" ? /_140/.test(a.ver) : miss(a))) && (!q || [a.code, a.name, a.ver, a.zip].join(" ").toLowerCase().includes(q)));
   $("#listA").innerHTML = rows.map((a) => {
-    const i = items.indexOf(a), url = safeUrl(a.folder), split = (a.note.match(/https:\/\/drive\.google\.com\/\S+/) || [""])[0];
+    const i = items.indexOf(a), url = safeUrl(a.folder), split = a.pieces || (a.note.match(/https:\/\/drive\.google\.com\/\S+/) || [""])[0];
     const wt = /OK/.test(a.watertight) ? '<span class="tag ok">닫힌 메시 모두 OK</span>' : `<span class="tag bad">닫힌 메시 ${esc(a.watertight || "확인 안 됨")}</span>`;
     return `<div class="item"><span></span>
       ${photo(a.photo, a.code + " " + a.name + " " + a.ver)}
       <div><h3><code>${esc(a.code)}</code>${esc(a.name)} <span class="muted">${esc(a.ver)}</span></h3>
-        <div class="meta"><span>부품 ${esc(a.count || a.parts.length)}개</span>${a.resin ? `<span>레진 ${a.resin} cm³</span>` : ""}<span>zip ${a.zipMB ?? "?"} MB</span>${wt}${big(a) ? '<span class="tag warn">100MB 넘음 · 풀어서 올리기</span>' : ""}<span class="muted">만든 날 ${esc(a.made)}</span></div>
-        <div class="send"><div class="y"><b>보낼 파일</b><code>${esc(a.zip)}</code><span>${(a.zipMB || 0) > 100 ? "100MB 가 넘어 업체가 한 번에 못 받을 수 있음 → zip 을 풀어 안의 STL 을 10개씩 올리기 (STL 하나는 100MB 이하로 맞춰 둠)" : "zip 그대로 올리기 (안에 STL · 부품표 · 영 · 중 안내문이 다 들어 있음)"}</span></div>${split ? `<div class="n"><b>참고</b><span>드라이브에 나눠 담은 조각은 한 번에 못 받을 때만 씁니다(합치기.bat 으로 합친 뒤 위 zip 과 같아짐)</span></div>` : ""}</div>
+        <div class="meta"><span>부품 ${esc(a.count || a.parts.length)}개</span>${a.resin ? `<span>레진 ${a.resin} cm³</span>` : ""}<span>zip ${a.zipMB ?? "?"} MB</span>${wt}${a.drive === "missing" ? '<span class="tag bad">드라이브에 파일 없음</span>' : big(a) ? '<span class="tag warn">100MB 넘음 · 풀어서 올리기</span>' : ""}<span class="muted">만든 날 ${esc(a.made)}</span></div>
+        ${sendA(a, split)}
         ${a.sheetVer && a.sheetVer !== a.ver ? `<div class="muted">부품표는 ${esc(a.sheetVer)} 기준입니다.</div>` : ""}
         ${a.parts.length ? `<details><summary>부품표 보기 (${a.parts.length}줄)</summary><div class="scroll"><table><thead><tr><th>부품</th><th>이름</th><th>공정</th><th>재료</th><th class="n">X×Y×Z mm</th><th class="n">부피 cm³</th></tr></thead><tbody>${a.parts.map((p) => `<tr><td>${esc(p.no)}</td><td>${esc(p.ko || p.en)}</td><td>${esc(p.proc)}</td><td>${esc(p.mat)}</td><td class="n">${[p.x, p.y, p.z].map((v) => v ?? "-").join(" × ")}</td><td class="n">${p.vol ?? "-"}</td></tr>`).join("")}</tbody></table></div></details>` : '<div class="muted">부품표가 아직 저장소에 없습니다. zip 안의 ORDER_SHEET 를 보세요.</div>'}
         ${a.readme ? `<details><summary>업체 안내문 (영어 · 중국어)</summary><pre>${esc(a.readme)}</pre></details>` : ""}</div>
-      <div class="acts">${url ? `<a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">드라이브 폴더 ↗</a>` : ""}${safeUrl(split) ? `<a class="btn sm" href="${esc(split)}" target="_blank" rel="noopener">나눠 담은 조각 ↗</a>` : ""}
+      <div class="acts">${url ? `<a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">드라이브 폴더 ↗</a>` : ""}${safeUrl(split) ? `<a class="btn sm" href="${esc(split)}" target="_blank" rel="noopener">조각 폴더 ↗</a>` : ""}
         ${a.parts.length ? `<button class="btn sm" type="button" data-csv="${i}">부품표 CSV</button>` : ""}${a.readme ? `<button class="btn sm" type="button" data-readme="${i}">안내문 복사</button>` : ""}
         <button class="btn sm pri" type="button" data-memoa="${i}">주문 메모 복사</button></div></div>`;
   }).join("") || '<p class="empty">찾는 판이 없습니다.</p>';
