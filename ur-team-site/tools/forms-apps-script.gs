@@ -6,7 +6,7 @@
 //   스크립트 속성에 TOKEN 을 넣으면 그 열쇠가 있는 요청에만 답합니다 — 홈페이지에는 FORMS_TOKEN 으로 같은 값을 넣습니다.)
 //
 // 어떤 폴더를 양식으로 보나:
-//   내 드라이브 맨 위(또는 스크립트 속성 FOLDER_ID 로 정한 폴더) 바로 아래 폴더 중,
+//   '01_계약서 양식' 처럼 이름에 '계약서' 가 든 맨 위 폴더(또는 스크립트 속성 FOLDER_ID 로 정한 폴더) 안쪽의 폴더 중,
 //   안에 '1.hwp', '2.doc' 처럼 숫자 이름의 문서 파일만 들어 있는 폴더 = 양식 하나. 폴더 이름이 양식 이름입니다.
 //   (사업 자료 폴더처럼 다른 이름의 파일이 섞인 폴더는 빠집니다.)
 //
@@ -26,19 +26,23 @@ function setup() {
 }
 
 // 드라이브를 훑어 양식 목록을 만들어 둡니다(드라이브에 같은 이름의 JSON 파일로 저장). 돌려주는 값: 양식 수.
+// 어디를 보나: 스크립트 속성 FOLDER_ID 가 있으면 그 폴더, 없으면 내 드라이브 맨 위에서 이름에 '계약서' 가 든 폴더
+// (예: 01_계약서 양식), 그것도 없으면 내 드라이브 전체. 고른 폴더 안쪽의 하위 폴더까지 모두 살펴봅니다.
 function rebuildIndex() {
-  DriveApp.getRootFolder(); // 드라이브 권한을 받게 하는 줄 — 지우지 마세요
+  const rootId = DriveApp.getRootFolder().getId(); // 드라이브 권한을 받게 하는 줄이기도 함 — 지우지 마세요
   const props = PropertiesService.getScriptProperties();
-  const parent = props.getProperty("FOLDER_ID") || "root";
-  let folders = [];
-  try { folders = list_("'" + parent + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false", "id,name"); }
-  catch (e) { Logger.log("폴더 목록 조회 실패(대신 느린 방법으로 찾습니다): " + e); }
+  let folders = [], files = [];
+  try {
+    folders = list_("mimeType = 'application/vnd.google-apps.folder' and trashed = false", "id,name,parents");
+    files = list_("mimeType != 'application/vnd.google-apps.folder' and trashed = false", "id,name,parents,size");
+  } catch (e) { Logger.log("드라이브 목록 조회 실패(대신 느린 방법으로 찾습니다): " + e); folders = []; files = []; }
+  let base = props.getProperty("FOLDER_ID") || "";
+  if (!base) { const f = folders.find((x) => (x.parents || []).includes(rootId) && x.name.includes("계약서")); base = f ? f.id : rootId; }
+  const under = {}; under[base] = true; // base 안쪽 폴더 모두
+  for (let changed = true; changed;) { changed = false; folders.forEach((f) => { if (!under[f.id] && (f.parents || []).some((p) => under[p])) { under[f.id] = true; changed = true; } }); }
   const byId = {};
-  folders.forEach((f) => { byId[f.id] = { name: f.name, files: [], other: false }; });
-  let files = [];
-  try { files = list_("mimeType != 'application/vnd.google-apps.folder' and trashed = false", "id,name,parents,size"); }
-  catch (e) { Logger.log("드라이브 목록 조회 실패(대신 느린 방법으로 찾습니다): " + e); }
-  Logger.log("빠른 방법 — 맨 위 폴더 " + folders.length + "개 · 파일 " + files.length + "개 (폴더 예: " + folders.slice(0, 3).map((f) => f.name).join(", ") + ")");
+  folders.forEach((f) => { if (under[f.id] && f.id !== base) byId[f.id] = { name: f.name, files: [], other: false }; });
+  Logger.log("살펴볼 곳: " + (base === rootId ? "내 드라이브 전체" : (folders.find((f) => f.id === base) || {}).name) + " · 그 안 폴더 " + Object.keys(byId).length + "개 · 드라이브 파일 " + files.length + "개");
   files.forEach((f) => {
     (f.parents || []).forEach((p) => {
       const g = byId[p]; if (!g) return;
@@ -47,7 +51,7 @@ function rebuildIndex() {
     });
   });
   let groups = Object.keys(byId).map((k) => byId[k]);
-  if (!groups.some((g) => g.files.length && !g.other)) groups = slowScan_(parent);
+  if (!groups.some((g) => g.files.length && !g.other)) groups = slowScan_(base === rootId ? DriveApp.getRootFolder() : DriveApp.getFolderById(base));
   const mixed = groups.filter((g) => g.files.length && g.other);
   if (mixed.length) Logger.log("다른 파일이 섞여 빠진 폴더 " + mixed.length + "개 (예: " + mixed.slice(0, 3).map((g) => g.name + " ← " + g.otherName).join(", ") + ")");
   const items = groups.filter((g) => g.files.length && !g.other)
@@ -61,20 +65,22 @@ function rebuildIndex() {
   return items.length;
 }
 
-// 빠른 방법(드라이브 목록 조회)으로 못 찾았을 때: 폴더를 하나씩 열어 본다. 폴더가 많으면 1~3분 걸린다.
-function slowScan_(parent) {
-  const root = parent === "root" ? DriveApp.getRootFolder() : DriveApp.getFolderById(parent);
-  const out = [], it = root.getFolders();
+// 빠른 방법(드라이브 목록 조회)으로 못 찾았을 때: 폴더를 하나씩 열어 본다(하위 폴더까지). 폴더가 많으면 1~3분 걸린다.
+function slowScan_(start) {
+  const out = [], stack = [start];
   let n = 0;
-  while (it.hasNext()) {
-    const f = it.next(), g = { name: f.getName(), files: [], other: false }, fi = f.getFiles();
-    n++;
-    while (fi.hasNext()) {
-      const x = fi.next(), nm = x.getName();
-      if (FILE_RE.test(nm)) g.files.push({ id: x.getId(), ext: nm.split(".").pop().toLowerCase(), size: x.getSize() || 0 });
-      else { g.other = true; g.otherName = nm; }
+  while (stack.length) {
+    const it = stack.pop().getFolders();
+    while (it.hasNext()) {
+      const f = it.next(), g = { name: f.getName(), files: [], other: false }, fi = f.getFiles();
+      n++; stack.push(f);
+      while (fi.hasNext()) {
+        const x = fi.next(), nm = x.getName();
+        if (FILE_RE.test(nm)) g.files.push({ id: x.getId(), ext: nm.split(".").pop().toLowerCase(), size: x.getSize() || 0 });
+        else { g.other = true; g.otherName = nm; }
+      }
+      out.push(g);
     }
-    out.push(g);
   }
   Logger.log("느린 방법 — 폴더 " + n + "개를 하나씩 열어 봤습니다.");
   return out;
