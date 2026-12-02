@@ -1179,8 +1179,8 @@ export async function spendGuard(db, client, report) {
         return { ok: false, d, reason: `하루 광고비 상한(${won(cap)}${!capSet ? " · 켜기 전 하루 평균의 1.3배 — 설정에서 바꿀 수 있음" : ""})을 넘게 됨 — 고객 확인 필요` };
       if (base > 0 && d > 0 && up + d > base * pct)
         return { ok: false, d, reason: `이번 주 광고비 증가 한도(+${Math.round(pct * 100)}%, 하루 약 ${won(base * pct)})에 도달 — 고객 확인 필요` };
-      if (base > 0 && d < 0 && -(down + d) > base * pct)
-        return { ok: false, d, reason: `이번 주 광고비 감소 한도(−${Math.round(pct * 100)}%)에 도달 — 다음 주에 이어서` };
+      // 줄이는 쪽(손해 키워드 끄기 · 입찰가 낮추기)은 주간 한도를 두지 않음 — 시뮬레이션에서 감소 한도가 손해 광고를
+      // 몇 주씩 붙잡아 이익을 거의 다 날림(시장 1: 744만 → 16만원). 급변은 입찰가 ±30% · 7일 잠금 · 월요일 끄기 개수 제한이 막음
       return { ok: true, d };
     },
     commit(d) { if (d > 0) up += d; else down += d; },
