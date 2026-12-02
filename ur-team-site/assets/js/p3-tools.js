@@ -621,7 +621,7 @@
       files = files.filter((f) => !/\.mtl$/i.test(f.name)); if (!files.length) throw new Error(EN ? "Please choose the .obj together with the .mtl file." : ".mtl 은 색 정보 파일입니다. .obj 파일과 함께 골라 주세요.");
       for (const f of files) {
         const ext = f.name.split(".").pop().toLowerCase(), stem = f.name.replace(/\.[^.]+$/, "");
-        if (!IN.includes(ext)) throw new Error(`.${ext} — ${L.unsupported}`);
+        if (!IN.includes(ext)) throw new Error(`.${ext}: ${L.unsupported}`);
         const ps = await readFile(f, mtl);
         ps.forEach((p, i) => { p.name = ps.length === 1 ? (files.length > 1 || !p.name ? stem : p.name) : (files.length > 1 ? `${stem} / ` : "") + (p.name || `${L.part} ${i + 1}`); list.push(p); });
       }
@@ -925,7 +925,7 @@
       const tr = d.createElement("tr"); if (!r.ok) tr.className = "is-na";
       const c1 = d.createElement("td"), c2 = d.createElement("td"), c3 = d.createElement("td"), c4 = d.createElement("td"); c3.className = "n";
       const b = d.createElement("b"); b.textContent = r.label; const sm = d.createElement("small"); sm.textContent = r.how; c1.append(b, sm);
-      c2.textContent = r.ok ? r.days : "—";
+      c2.textContent = r.ok ? r.days : "-";
       c3.textContent = r.ask ? (EN ? "Quote on request" : "견적 요청") : r.ok ? (r.krw ? wonFmt(r.krw) : "…") : (r.reason ? `${QL.na}: ${r.reason}` : QL.na);
       if (r.ok && (r.krw || r.ask)) { const a = d.createElement("button"); a.type = "button"; a.className = "btn btn--ghost"; a.textContent = QL.pick; a.addEventListener("click", () => choose(r)); c4.appendChild(a); }
       tr.append(c1, c2, c3, c4); tb.appendChild(tr);
@@ -980,7 +980,7 @@
   function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); fillQuote(); beacon("quote"); }
   function choose(r) {
     const qty = Math.max(1, Math.round(+qdlg.querySelector("input").value || 1));
-    try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = `${baseName} · ${r.label} (${r.how}) ${qty}${EN ? " pcs" : "개"} · ` + (r.ask ? (EN ? "special material — please quote" : "특수 소재 견적 요청") : `${EN ? "instant quote" : "즉시 견적"} ${wonFmt(r.krw)}`); sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
+    try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = `${baseName} · ${r.label} (${r.how}) ${qty}${EN ? " pcs" : "개"} · ` + (r.ask ? (EN ? "special material, please quote" : "특수 소재 견적 요청") : `${EN ? "instant quote" : "즉시 견적"} ${wonFmt(r.krw)}`); sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
     const go = () => { location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; };
     Promise.race([handoff(), new Promise((res) => setTimeout(res, 4000))]).catch(() => {}).finally(go);
   }
@@ -1035,10 +1035,10 @@
     li("ok", EN ? "Bad triangles removed" : "지운 망가진 · 겹친 삼각형", EN ? `${removed}` : `${removed}개`);
     if (flipped) li("ok", EN ? "Inverted faces" : "뒤집힌 면", EN ? `${flipped} part(s) turned the right way` : `부품 ${flipped}개를 바로잡음`);
     li(after ? "warn" : "ok", EN ? "Open edges" : "열린 모서리", `${before} → ${after}`);
-    const h = after ? (EN ? `Partly repaired — ${after} open edges left` : `일부만 고쳤습니다 — 열린 모서리 ${after}개가 남았습니다`) : (EN ? "Repaired — the model is now closed" : "고쳤습니다 — 이제 닫힌 형상입니다");
+    const h = after ? (EN ? `Partly repaired: ${after} open edges left` : `일부만 고쳤습니다. 열린 모서리 ${after}개가 남았습니다`) : (EN ? "Repaired. The model is now closed" : "고쳤습니다. 이제 닫힌 형상입니다");
     if ($("[data-result]")) showResult(EN ? "Repair result" : "수리 결과", h, ul,
       after ? (EN ? "Some problems are too tangled to fix automatically. Send the file and we will repair it by hand and print it." : "자동으로 고치기 어려운 부분이 남았습니다. 파일을 보내 주시면 사람이 직접 고쳐 출력해 드립니다.")
-        : (EN ? "Download the fixed file with “Convert and download”, or have us print it — we check every file again before printing." : "'변환해서 내려받기'로 고친 파일을 받거나, 그대로 출력을 맡기세요. 출력 전에 사람이 한 번 더 확인합니다."),
+        : (EN ? "Download the fixed file with “Convert and download”, or have us print it. We check every file again before printing." : "'변환해서 내려받기'로 고친 파일을 받거나, 그대로 출력을 맡기세요. 출력 전에 사람이 한 번 더 확인합니다."),
       after ? (EN ? "Ask us to fix it" : "파일 수리 · 출력 요청하기") : (EN ? "Get a print quote" : "이 모델 출력 견적 받기"));
     else say(h);
     beacon("export");

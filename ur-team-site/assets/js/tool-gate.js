@@ -177,19 +177,19 @@
   const box = d.querySelector("[data-subpage]");
   if (!box) return;
   const S = EN ? {
-    off: "Subscriptions are being set up. Please check back soon — the first 3 uses of every tool are free in the meantime.",
+    off: "Subscriptions are being set up. Please check back soon. The first 3 uses of every tool are free in the meantime.",
     guest: "Log in with Google or Kakao to subscribe. Your free-use count carries over.", loggedAs: "Logged in as", logout: "Log out",
-    none: "Not subscribed", active: "Active", past_due: "Payment failed — retrying", canceled: "Canceled (access stopped)", expired: "Ended",
+    none: "Not subscribed", active: "Active", past_due: "Payment failed, retrying", canceled: "Canceled (access stopped)", expired: "Ended",
     plan: "Plan", planV: "Auto-renew ₩5,900 / month · 30-day pass ₩9,900 (VAT incl.)", pass: "30-day pass", passUntil: "Pass valid until", status: "Status", card: "Card", next: "Next billing date", started: "Started", uses: "Free uses",
     agree: "I understand that ₩5,900 is charged now and then automatically every month on the same day, and that canceling stops access immediately with no partial refund for the current month.",
     aT: "Monthly auto-renew", aP: "₩5,900 / month", aS: "Card on file, charged on the same day every month. Cancel any time.",
-    bT: "30-day pass", bP: "₩9,900", bS: "Pay once with card or an easy-pay app. No auto-renewal — buy again when it ends.", bGo: "Buy a 30-day pass", bMore: "Add 30 days",
-    needAgree: "Please tick the box to confirm the auto-billing terms.", go: "Start auto-renew — ₩5,900/month", goOff: "Subscription coming soon",
+    bT: "30-day pass", bP: "₩9,900", bS: "Pay once with card or an easy-pay app. No auto-renewal. Buy again when it ends.", bGo: "Buy a 30-day pass", bMore: "Add 30 days",
+    needAgree: "Please tick the box to confirm the auto-billing terms.", go: "Start auto-renew (₩5,900/month)", goOff: "Subscription coming soon",
     history: "Payment history", hD: "Date", hK: "Plan", hA: "Amount", hR: "Receipt", kAuto: "Auto-renew", kPass: "30-day pass", receipt: "View receipt", paid: "Paid", failed: "Failed",
-    why: "Before you go — why are you canceling?", whyGo: "Cancel subscription", whyBack: "Keep my plan", whyNote: "Anything else? (optional)",
+    why: "Before you go: why are you canceling?", whyGo: "Cancel subscription", whyBack: "Keep my plan", whyNote: "Anything else? (optional)",
     whys: { price: "It costs too much", pass: "I'd rather use the 30-day pass", rarely: "I don't use it often", feature: "A feature I need is missing", other: "I use another tool", etc: "Other" },
     cancel: "Cancel subscription", confirm: "Cancel now? Access stops immediately and the rest of this month is not refunded.", sdk: "Could not open the card window. Please reload (an ad blocker may be blocking it).",
-    msg: { ok: "Subscribed. All tools are now unlimited.", passok: "Your 30-day pass is active. All tools are now unlimited.", canceled: "Card registration was canceled.", cardfail: "Card registration failed. Please try again.", payfail: "Payment failed: ", unknown: "We could not confirm the payment yet. Please check again in a few minutes — you will not be charged twice.", mismatch: "Card details did not match your login. Please try again.", login: "Login failed. Please try again.", off: "Subscriptions are being set up." },
+    msg: { ok: "Subscribed. All tools are now unlimited.", passok: "Your 30-day pass is active. All tools are now unlimited.", canceled: "Card registration was canceled.", cardfail: "Card registration failed. Please try again.", payfail: "Payment failed: ", unknown: "We could not confirm the payment yet. Please check again in a few minutes. You will not be charged twice.", mismatch: "Card details did not match your login. Please try again.", login: "Login failed. Please try again.", off: "Subscriptions are being set up." },
   } : {
     off: "구독 결제를 준비하고 있습니다. 그동안에도 모든 도구를 3번까지 무료로 쓰실 수 있습니다.",
     guest: "구글이나 카카오로 로그인한 뒤 구독할 수 있습니다. 지금까지 쓴 무료 횟수는 그대로 이어집니다.", loggedAs: "로그인:", logout: "로그아웃",
@@ -206,7 +206,7 @@
     msg: { ok: "구독이 시작됐습니다. 이제 모든 도구를 제한 없이 쓰실 수 있습니다.", passok: "30일 이용권이 시작됐습니다. 이제 모든 도구를 제한 없이 쓰실 수 있습니다.", canceled: "카드 등록을 취소하셨습니다.", cardfail: "카드 등록에 실패했습니다. 다시 시도해 주세요.", payfail: "결제에 실패했습니다: ", unknown: "결제 결과를 아직 확인하지 못했습니다. 몇 분 뒤 다시 확인해 주세요. 두 번 결제되지 않습니다.", mismatch: "카드 등록 정보가 로그인한 계정과 맞지 않습니다. 다시 시도해 주세요.", login: "로그인에 실패했습니다. 다시 시도해 주세요.", off: "구독 결제를 준비하고 있습니다." },
   };
   const won = (n) => (EN ? "₩" : "") + Number(n).toLocaleString(EN ? "en-US" : "ko-KR") + (EN ? "" : "원");
-  const dt = (s) => s ? (EN ? s : `${+s.slice(0, 4)}년 ${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일`) : "—";
+  const dt = (s) => s ? (EN ? s : `${+s.slice(0, 4)}년 ${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일`) : "-";
   function row(k, v) { return el("div", {}, [el("dt", { text: k }), el("dd", { text: v })]); }
   const tgPrev = (d) => new Date(Date.parse(d + "T00:00:00Z") - 86400e3).toISOString().slice(0, 10); // until 은 '그날 0시에 끝남' → 화면엔 전날까지
   const sdk = () => typeof window.TossPayments === "function" ? Promise.resolve() : new Promise((ok, no) => { const sc = el("script", { src: "https://js.tosspayments.com/v2/standard" }); sc.onload = ok; sc.onerror = () => no(new Error(S.sdk)); d.head.appendChild(sc); });
