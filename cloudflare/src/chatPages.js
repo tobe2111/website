@@ -33,7 +33,7 @@ export async function superChat(ctx) {
 
   const gate = gateMode(env, s);
   const warn = [
-    !aiReady(env) ? "AI 열쇠(Anthropic API 키)가 없어 직접 쓴 질문에는 답하지 못하고 문의로 돌립니다. <a href=\"/super#s-keys\">운영사 콘솔 → 열쇠</a>에서 넣으세요." : "",
+    !aiReady(env) ? "AI 열쇠(Anthropic API 키)가 없어 직접 쓴 질문에는 답하지 못하고 문의로 돌립니다. <a href=\"/super#keys\">운영사 콘솔 → 열쇠</a>에서 넣으세요." : "",
     gate === "none" ? "카카오톡 채널 ID 가 비어 있어 채널 추가 안내와 카톡 상담 연결을 건너뜁니다." : "",
     !emailEnabled(env) ? "메일 발송(RESEND_API_KEY · MAIL_FROM)이 설정되지 않아 새 문의 알림과 답변 메일이 나가지 않습니다. 답변은 방문자가 상담창을 다시 열어야 보입니다." : "",
   ].filter(Boolean);
