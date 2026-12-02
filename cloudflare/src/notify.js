@@ -339,8 +339,9 @@ export function matchTemplates(list) {
 // 계약 1건 요금(계약당 과금일 때). 알림톡 단가와 따로 둔다 — 알림톡을 올리면 공지 문자값까지 오르기 때문.
 // 기본 100원: 2인 계약의 발송 원가(요청 · 인증 · 완료 6통 ≈ 39원)를 넣고도 남는다. 운영 화면에서 바꾼다(price_contract).
 export const DEFAULT_CONTRACT_PRICE = 100;
-// 전자계약 셀프 가입 체험 크레딧(원) — 계약 10건. 운영 화면의 esign_trial_credit 이 있으면 그 값.
-export const ESIGN_TRIAL_DEFAULT = 1000;
+// 전자계약 셀프 가입 체험 크레딧(원) — 계약 1건(100원). 그다음은 1,000원에 10건씩 충전한다.
+// 운영 화면의 esign_trial_credit 이 있으면 그 값.
+export const ESIGN_TRIAL_DEFAULT = 100;
 export async function contractPriceOf(db) {
   const n = parseInt((await D.getSetting(db, "price_contract")) || "", 10);
   return Number.isFinite(n) && n >= 0 ? n : DEFAULT_CONTRACT_PRICE;
@@ -354,7 +355,7 @@ export async function contractPriceOf(db) {
 // 공지(notice)는 계약과 무관하므로 어느 모드에서든 발송당 과금이다.
 export const BILLING_MODES = { per_send: "발송당", per_doc: "계약당" };
 // 계약당으로 바뀌기 전에 가입한 전자계약 조직은 잔액이 0원이라, 바뀌는 날 바로 계약서를 못 만들게 된다.
-// 새로 가입하는 조직과 똑같이 체험 크레딧(1,000원 = 10건)을 한 번만 넣어 준다 — 표시를 남겨 두 번 주지 않는다.
+// 새로 가입하는 조직과 똑같이 체험 크레딧(계약 1건)을 한 번만 넣어 준다 — 표시를 남겨 두 번 주지 않는다.
 async function transitionCredit(db, assoc) {
   const key = "esign_transition_" + assoc.id;
   if (await D.getSetting(db, key)) return;

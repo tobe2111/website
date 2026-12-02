@@ -4014,7 +4014,7 @@ export async function esignSignup(ctx) {
   const { hash, salt } = await hashPassword(password);
   const user = await D.createUser(db, { email, passwordHash: hash, salt, name: adminName, role: "ADMIN", associationId: assoc.id, phone });
 
-  // 체험 크레딧 (기본 1,000원 = 계약 10건 — 운영 화면에서 바꾼다). 전자계약은 계약 1건 100원이라 0이면 첫 계약도 못 만든다.
+  // 체험 크레딧 (기본 100원 = 첫 계약 1건 무료 — 운영 화면에서 바꾼다). 그다음은 1,000원에 10건씩 충전.
   const trial = parseInt((await D.getSetting(db, "esign_trial_credit")) || String(ESIGN_TRIAL_DEFAULT), 10);
   if (trial > 0) await D.addCredit(db, assoc.id, trial, { kind: "charge", memo: "가입 체험 크레딧" });
 
