@@ -225,9 +225,20 @@
     }
     var bd = R.breakdown && typeof R.breakdown === "object" ? R.breakdown : null, breakdown = "";
     if (bd) {
-      var parts = [["weekday", "요일별"], ["hour", "시간대별"], ["device", "기기별"]].filter(function (b) { return arr(bd[b[0]]).length > 1; });
+      // 기기는 한 줄만 있어도 보여 줌 — 'PC 에만 나가는지'를 확인하려는 것이라 모바일이 없다는 사실 자체가 답
+      var parts = [["weekday", "요일별"], ["hour", "시간대별"], ["device", "기기별"]].filter(function (b) { return arr(bd[b[0]]).length > (b[0] === "device" ? 0 : 1); });
+      var devRows = arr(bd.device).filter(function (r) { return r && r.key; });
+      var devLine = function () {
+        var by = {}; devRows.forEach(function (r) { by[r.key] = r; });
+        var m = by["모바일"], p = by["PC"], pd = (R.period && R.period.days) || "";
+        return '<p class="ads-small">' + ["PC", "모바일"].map(function (k) {
+          var r = by[k];
+          return "<b>" + k + "</b> " + (r && (n(r.clk) > 0 || n(r.cost) > 0) ? "광고비 " + won(r.cost) + " · 클릭 " + cnt(r.clk) + "번" : "노출 · 클릭 없음");
+        }).join(" &nbsp;|&nbsp; ") + (pd ? ' <span class="ads-muted">(최근 ' + esc(pd) + "일)</span>" : "") +
+          (!(m && (n(m.clk) > 0 || n(m.cost) > 0)) && p ? '<br><b>→ 이 기간 모바일에는 광고가 나가지 않았습니다.</b>' : "") + "</p>";
+      };
       breakdown = parts.length ? panel('<h2 class="ads-h3">요일 · 시간대 · 기기별</h2><div class="ads-bd">' + parts.map(function (b) {
-        return '<div><h3 class="ads-small"><b>' + esc(b[1]) + '</b></h3><div id="nv-bd-' + b[0] + '" class="ads-chart"></div></div>';
+        return '<div><h3 class="ads-small"><b>' + esc(b[1]) + '</b></h3>' + (b[0] === "device" ? devLine() : "") + '<div id="nv-bd-' + b[0] + '" class="ads-chart"></div></div>';
       }).join("") + '</div><details class="ads-howto"><summary>네이버 광고시스템에서 설정하는 방법</summary><ol>' +
         "<li>네이버 광고시스템 → 해당 <b>캠페인</b> → <b>광고그룹</b>을 엽니다.</li>" +
         "<li>광고그룹 화면의 <b>기본 정보 → 수정</b>에서 <b>요일/시간대</b> 또는 <b>매체(PC · 모바일)</b> 입찰가 가중치를 찾습니다.</li>" +
