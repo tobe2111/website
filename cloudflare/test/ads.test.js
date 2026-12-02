@@ -1561,3 +1561,11 @@ test("운영 방식 3단계: 리포트에서 '전부 자동' 켜기 = 자동 운
   assert.equal(Number(c.autopilot), 1); assert.equal(Number(c.autopilot_plus), 1);
   await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
 });
+
+test("시작 안내 문구: 없는 것만 순서대로 · 설정 화면 링크", async () => {
+  const { startGuide } = await import("../src/adsPages.js");
+  const t = startGuide({ name: "가나", naver_creds: "", margin_confirmed: 0 }, "https://ads.example/ads/r/tok");
+  assert.match(t, /\/ads\/r\/tok\/setup/); assert.match(t, /SA API 사용 관리/); assert.match(t, /순마진율/); assert.match(t, /운영 방식/);
+  const t2 = startGuide({ name: "가나", naver_creds: "x", margin_confirmed: 1 }, "https://ads.example/ads/r/tok");
+  assert.doesNotMatch(t2, /SA API/); assert.doesNotMatch(t2, /순마진율/);
+});
