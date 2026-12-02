@@ -43,10 +43,13 @@ async function seed(extra = KEYS) {
 
 test("충전 화면: 카드 묶음 단추가 있고, 토스 창은 이 화면에서만 허용한다", async () => {
   const { env, a, j } = await seed();
+  await D.setSetting(env.DB, "billing_mode", "per_doc"); // 계약당 과금(1건 100원)
   const r = await get(env, j, "/t/sign/admin/credit");
   assert.equal(r.status, 200);
   const h = await r.text();
   assert.match(h, /data-toss-pay/);
+  assert.match(h, /data-amount="1000"/, "1,000원부터");
+  assert.match(h, /<b>10건<\/b> <small>1,000원<\/small>/, "계약당 100원이면 1,000원 = 10건");
   assert.match(h, new RegExp(`data-order="ec-${a.id}-[a-z0-9]+"`), "주문번호는 이 조직 것");
   assert.match(h, /js\.tosspayments\.com\/v2\/standard/);
   assert.match(r.headers.get("content-security-policy"), /script-src[^;]*tosspayments\.com/);

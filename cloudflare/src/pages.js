@@ -4560,8 +4560,8 @@ ${isFranchise ? `    <section class="panel panel-accent" id="p-home"><h2 class="
 
 // 카드로 바로 충전 — 계좌이체(운영사 승인)를 기다리지 않고 그 자리에서 잔액이 늘어난다.
 // 단추마다 주문번호를 새로 만든다('ec-{조직}-{임의}'). 결제창 · 승인은 public/js/credit-card.js → /admin/credit/card/success.
-// 금액을 고정 묶음으로 두는 이유: 카드 수수료가 건마다 붙어 소액을 자주 긁으면 남는 게 없다(1건 100원이면 1만원 = 100건).
-export const CARD_PACKS = [10000, 30000, 50000, 100000];
+// 금액을 고정 묶음으로 두는 이유: 결제 1번마다 카드 수수료가 붙으므로 1건씩 긁지 않고 묶어서 충전한다.
+export const CARD_PACKS = [1000, 5000, 10000, 30000]; // 1,000원 = 10건부터(계약 1건 100원 기준) — 처음 쓰는 손님이 부담 없이 시작하게
 function cardChargeBox(env, assoc, base, user, unitPrice) {
   const keys = B.tossKeys(env);
   if (!keys.ready) return "";
@@ -4570,7 +4570,7 @@ function cardChargeBox(env, assoc, base, user, unitPrice) {
   const btn = (amt) => `<button type="button" class="btn btn-ghost btn-sm" data-toss-pay data-ck="${esc(keys.ck)}" data-amount="${amt}"
       data-order="${B.CREDIT_ORDER_PREFIX}${assoc.id}-${rand()}" data-order-name="${esc(`${assoc.name} 충전 ${amt.toLocaleString()}원`.slice(0, 90))}"
       data-success="${esc(`${base}/admin/credit/card/success`)}" data-fail="${esc(`${base}/admin/credit/card/fail`)}"
-      data-email="${esc(user && user.email && !isPlaceholderEmail(user.email) ? user.email : "")}" data-name="${esc((user && user.name) || "")}">${(amt / 10000).toLocaleString()}만원 <small>약 ${Math.floor(amt / per).toLocaleString()}건</small></button>`;
+      data-email="${esc(user && user.email && !isPlaceholderEmail(user.email) ? user.email : "")}" data-name="${esc((user && user.name) || "")}"><b>${Math.floor(amt / per).toLocaleString()}건</b> <small>${amt.toLocaleString()}원</small></button>`;
   return `<div class="form-divider">카드로 바로 충전 ${keys.test ? '<span class="badge badge-wait">시험 결제</span>' : ""}</div>
     <p class="panel-hint">카드로 결제하면 <b>바로</b> 잔액에 들어갑니다. 건당 ${per.toLocaleString()}원 기준입니다.</p>
     <div class="inline-form" style="flex-wrap:wrap;gap:8px">${CARD_PACKS.map(btn).join("")}</div>`;

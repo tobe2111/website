@@ -311,7 +311,7 @@ export async function adminCreditOrder(ctx) {
 // 카드로 바로 충전 — 토스 결제창에서 돌아오는 자리(GET: 토스가 주소에 값을 붙여 보낸다).
 // 지키는 것: ① 이 조직 관리자만(라우터) ② 주문번호가 이 조직 것('ec-{조직id}-…')
 // ③ 금액은 정해 둔 범위 ④ 토스가 승인한 금액만 ⑤ 같은 주문번호는 한 번만 충전(새로고침 · 뒤로 가기).
-export const CARD_CHARGE_MIN = 10000, CARD_CHARGE_MAX = 1000000;
+export const CARD_CHARGE_MIN = 1000, CARD_CHARGE_MAX = 1000000;
 export async function adminCreditCardSuccess(ctx) {
   const { db, env, assoc, base, query } = ctx;
   const to = base + "/admin/credit";
