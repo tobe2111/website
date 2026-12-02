@@ -15,7 +15,7 @@ import * as storage from "./storage.js";
 import { NEAR_KM } from "./placeMatch.js";
 import { countable, countHomeGoal, homeVariantCookie } from "./traffic.js";
 import { galleryItem } from "./media-render.js";
-import { priceOf, costOf, jeonToWon, notifyEnabled, autoNotifyOn, canAutoSend, templateCodeFor, ALIGO_VARS, hasCfg, TEMPLATE_KEYS, TEMPLATES, billingMode, BILLING_MODES, contractPriceOf } from "./notify.js";
+import { priceOf, costOf, jeonToWon, notifyEnabled, autoNotifyOn, canAutoSend, templateCodeFor, ALIGO_VARS, hasCfg, TEMPLATE_KEYS, TEMPLATES, billingMode, BILLING_MODES, contractPriceOf, ESIGN_TRIAL_DEFAULT } from "./notify.js";
 import { providerLabel } from "./embed.js";
 import { verifySignature, publicKeyJwk, publicKeyFingerprint, keyStorage, algorithm, verifyChain, verifyAnchor } from "./esign.js";
 import { renderPaper, fieldBox, FIELD_KINDS, paginate, pageCount } from "./paper.js";
@@ -4579,7 +4579,7 @@ function cardChargeBox(env, assoc, base, user, unitPrice) {
 // 카드 충전 화면 — 결제창(토스)은 결제하는 화면에서만 연다(관리자 첫 화면의 보안 정책은 그대로).
 export async function adminCreditPage(ctx) {
   const { db, env, assoc, base, user, csrf } = ctx;
-  const perDoc = (await billingMode(db)) === "per_doc";
+  const perDoc = (await billingMode(db, assoc)) === "per_doc";
   const [balance, price, orders] = await Promise.all([D.getBalance(db, assoc.id),
     perDoc ? contractPriceOf(db) : priceOf(db, "alimtalk", assoc.id), D.listCreditOrders(db, assoc.id, 5)]);
   const keys = B.tossKeys(env);
@@ -5662,7 +5662,7 @@ export async function esignSignupForm(ctx) {
   const { db, env, csrf, query, user } = ctx;
   if (user) return redirect("/account");
   const on = await selfSignupOn(db);
-  const trial = parseInt((await D.getSetting(db, "esign_trial_credit")) || "0", 10);
+  const trial = parseInt((await D.getSetting(db, "esign_trial_credit")) || String(ESIGN_TRIAL_DEFAULT), 10);
   const body = on ? `<section class="section page-top"><div class="container narrow">
     <div class="auth-card panel">
       <div class="auth-head"><h1 class="auth-title">전자계약 시작하기</h1>
@@ -6689,7 +6689,7 @@ export async function superConsole(ctx) {
   const mode = await billingMode(db);
   const baseCost = await costOf(db, "alimtalk");
   const selfSignup = (await D.getSetting(db, "esign_self_signup")) !== "0";
-  const trialCredit = parseInt((await D.getSetting(db, "esign_trial_credit")) || "0", 10) || 0;
+  const trialCredit = parseInt((await D.getSetting(db, "esign_trial_credit")) || String(ESIGN_TRIAL_DEFAULT), 10) || 0;
   const SIGNUP_DAILY_MAX_UI = 20;
   const creditRows = pendCredits.length ? pendCredits.map((o) => `<tr><td>${esc(o.assoc_name)}</td><td>${o.amount.toLocaleString()}원</td>
     <td>${esc(o.depositor || "-")}<br /><small>${esc(kstStamp(o.created_at, { year: false }))}</small></td>

@@ -339,6 +339,8 @@ export function matchTemplates(list) {
 // 계약 1건 요금(계약당 과금일 때). 알림톡 단가와 따로 둔다 — 알림톡을 올리면 공지 문자값까지 오르기 때문.
 // 기본 100원: 2인 계약의 발송 원가(요청 · 인증 · 완료 6통 ≈ 39원)를 넣고도 남는다. 운영 화면에서 바꾼다(price_contract).
 export const DEFAULT_CONTRACT_PRICE = 100;
+// 전자계약 셀프 가입 체험 크레딧(원) — 계약 10건. 운영 화면의 esign_trial_credit 이 있으면 그 값.
+export const ESIGN_TRIAL_DEFAULT = 1000;
 export async function contractPriceOf(db) {
   const n = parseInt((await D.getSetting(db, "price_contract")) || "", 10);
   return Number.isFinite(n) && n >= 0 ? n : DEFAULT_CONTRACT_PRICE;
@@ -351,7 +353,20 @@ export async function contractPriceOf(db) {
 //            (2인 계약 6통 = 원가 39원. 5인이면 15통 = 97.5원으로 100원에 육박한다)
 // 공지(notice)는 계약과 무관하므로 어느 모드에서든 발송당 과금이다.
 export const BILLING_MODES = { per_send: "발송당", per_doc: "계약당" };
-export async function billingMode(db) {
+// 계약당으로 바뀌기 전에 가입한 전자계약 조직은 잔액이 0원이라, 바뀌는 날 바로 계약서를 못 만들게 된다.
+// 새로 가입하는 조직과 똑같이 체험 크레딧(1,000원 = 10건)을 한 번만 넣어 준다 — 표시를 남겨 두 번 주지 않는다.
+async function transitionCredit(db, assoc) {
+  const key = "esign_transition_" + assoc.id;
+  if (await D.getSetting(db, key)) return;
+  await D.setSetting(db, key, "1");
+  const trial = parseInt((await D.getSetting(db, "esign_trial_credit")) || String(ESIGN_TRIAL_DEFAULT), 10);
+  if (trial > 0 && (await D.getBalance(db, assoc.id)) < (await contractPriceOf(db)))
+    await D.addCredit(db, assoc.id, trial, { kind: "charge", memo: "계약당 요금 전환 체험 크레딧" });
+}
+// 전자계약 조직(kind=esign)은 운영 설정과 상관없이 늘 계약당이다 — 2026-12 결정: 전자계약 고객은 계약 1건 100원.
+// 상인회 · 모집 랜딩 같은 다른 조직은 운영 화면의 설정(기본 발송당)을 그대로 따른다. assoc 를 안 주면 플랫폼 설정만 본다.
+export async function billingMode(db, assoc = null) {
+  if (assoc && assoc.kind === "esign") { await transitionCredit(db, assoc); return "per_doc"; }
   return (await D.getSetting(db, "billing_mode")) === "per_doc" ? "per_doc" : "per_send";
 }
 // 계약 요금에 포함되는 발송 종류 — 이 종류들은 per_doc 모드에서 건별로 차감하지 않는다
@@ -439,7 +454,7 @@ export async function sendOne(env, db, { assoc, kind, to, text, buttonName, butt
   const baseJeon = await costJeonOf(db, "alimtalk"); // 전 단위 — 반올림 손실 없음
   const ref = `${REF_PREFIX}-${assoc.id}-${tpl}`; // 대사용: 어느 플랫폼·상인회·템플릿인지
   // 계약당 과금이면 서명 관련 발송은 이미 계약 요금에 포함되어 있다 — 여기서 또 받으면 이중 과금이다.
-  const perDoc = (await billingMode(db)) === "per_doc" && isContractKind(kind);
+  const perDoc = (await billingMode(db, assoc)) === "per_doc" && isContractKind(kind);
   const price = perDoc ? 0 : await priceOf(db, "alimtalk", assoc.id);
   if (!perDoc) {
     const paid = await D.spendCredit(db, assoc.id, price, `알림톡 ${kind}`);

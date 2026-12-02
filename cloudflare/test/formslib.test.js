@@ -19,6 +19,7 @@ let env, db, key;
 before(async () => {
   env = makeEnv(); db = env.DB;
   const a = await D.createAssociation(db, { slug: "e", name: "전자계약 고객", kind: "esign" });
+  await D.addCredit(db, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
   const h = await hashPassword("admin1234"); // 계정이 하나도 없으면 첫 설정 화면(/setup)으로 보낸다
   await D.createUser(db, { email: "ad@x.kr", passwordHash: h.hash, salt: h.salt, name: "관리자", role: "ADMIN", associationId: a.id });
   key = newApiKey();

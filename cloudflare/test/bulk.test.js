@@ -31,6 +31,7 @@ const msgOf = (r) => decodeURIComponent((/[?&]msg=([^&]*)/.exec(r.headers.get("l
 async function seed() {
   const env = makeEnv();
   const a = await D.createAssociation(env.DB, { slug: "law", name: "한빛법무법인", kind: "esign" });
+  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
   const pw = await hashPassword("pass1234");
   const admin = await D.createUser(env.DB, { email: "ad@law.kr", passwordHash: pw.hash, salt: pw.salt, name: "담당", role: "ADMIN", associationId: a.id });
   const j = jar();
@@ -319,6 +320,7 @@ test("대량 발송: 이미 보낸 계약서에서는 시작할 수 없다 (서�
 test("대량 발송: 다른 조직의 초안으로는 명단을 만들 수 없다", async () => {
   const { env, admin, j } = await seed();
   const other = await D.createAssociation(env.DB, { slug: "other", name: "남의회사", kind: "esign" });
+  await D.addCredit(env.DB, other.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
   const body = "남의 계약서";
   const d = await D.createDocument(env.DB, { associationId: other.id, title: "남의 초안", body, contentHash: await contentHash(body), createdBy: admin.id, draft: 1 });
   const r = await post(env, j, `/t/law/admin/documents/${d.id}/bulk`, { paste: ROSTER }, "/t/law/admin/documents");
@@ -329,6 +331,7 @@ test("대량 발송: 다른 조직의 초안으로는 명단을 만들 수 없�
 test("대량 발송: 다른 조직의 명단은 열지도 돌리지도 못한다", async () => {
   const { env, a, admin, j } = await seed();
   const other = await D.createAssociation(env.DB, { slug: "other", name: "남의회사", kind: "esign" });
+  await D.addCredit(env.DB, other.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
   const b = await D.createBatch(env.DB, { associationId: other.id, sourceId: 1, title: "남의 명단", createdBy: admin.id });
   assert.equal((await get(env, j, `/t/law/admin/bulk/${b.id}`)).status, 404);
   const run = await post(env, j, `/t/law/admin/bulk/${b.id}/run`, {}, "/t/law/admin/documents");

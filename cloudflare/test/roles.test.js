@@ -82,6 +82,7 @@ const csrfFrom = async (cookie, path) => (/name="_csrf" value="([^"]+)"/.exec(aw
 
 test("[준비] 전자계약 조직과 상인회에 역할별 계정을 만든다", async () => {
   org = await D.createAssociation(db, { slug: "law", name: "법무법인", kind: "esign" });
+  await D.addCredit(db, org.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
   mart = await D.createAssociation(db, { slug: "mt", name: "상인회" });
   const h = await hashPassword("password1234");
   const mk = (e, n, role, aid) => D.createUser(db, { email: e, passwordHash: h.hash, salt: h.salt, name: n, role, associationId: aid });

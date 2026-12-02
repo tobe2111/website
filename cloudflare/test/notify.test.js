@@ -299,7 +299,9 @@ test("잔액이 없어도 계약 상대방에게는 이메일이 간다", async 
     return new Response("ok");
   };
   try {
-    const a = await orgSending(env.DB, { slug: "eo2", name: "조직2", kind: "esign" });
+    // 발송당으로 과금하는 조직(상인회)이어야 '잔액 0 → 알림톡 막힘' 이 된다. 전자계약 조직은 계약 1건 100원에
+    // 서명 알림이 포함되어 있어 잔액이 0이어도 알림톡이 나간다(아래 시험).
+    const a = await orgSending(env.DB, { slug: "eo2", name: "조직2", kind: "merchant" });
     await D.setSetting(env.DB, "tpl_sign_request", "TPL_A"); // 템플릿은 있고 잔액만 0
     const { contentHash } = await import("../src/esign.js");
     const d = await D.createDocument(env.DB, { associationId: a.id, title: "계약", body: "본문",
