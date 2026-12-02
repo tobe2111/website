@@ -12,7 +12,7 @@
 //
 // 설치 방법은 ur-team-site/README.md 의 '계약서 양식 연결하기' 에 있습니다.
 
-const FILE_RE = /^\d+\.(hwp|hwpx|doc|docx|pdf)$/i;
+const FILE_RE = /^\d+\.(hwp|hwpx|doc|docx|pdf|xls|xlsx)$/i;
 const INDEX_NAME = "urteam-forms-index.json";
 
 // 처음 한 번 편집기에서 실행: 목록을 만들고, 매일 새벽 4시에 목록을 다시 만들게 예약합니다.

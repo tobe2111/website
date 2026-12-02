@@ -1109,7 +1109,7 @@ async function tgAdminSubs(env) {
 // 스크립트에 TOKEN 을 정해 두었으면 Pages 시크릿 FORMS_TOKEN 에 같은 값을 넣는다(없으면 열쇠 없이 부른다).
 //   GET /api/forms           → { ready, updated, items: [{ name, files: [{ id, ext, size }] }] }  (6시간 보관)
 //   GET /api/forms/dl?id=…   → 파일 그대로, 이름은 '양식이름.hwp' (목록에 있는 파일만, 7일 보관)
-const FORMS_EXT = { hwp: "application/x-hwp", hwpx: "application/hwp+zip", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdf: "application/pdf" };
+const FORMS_EXT = { hwp: "application/x-hwp", hwpx: "application/hwp+zip", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdf: "application/pdf", xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
 const FORMS_DEFAULT_URL = "";
 const formsUrl = (env) => String(env.FORMS_URL || FORMS_DEFAULT_URL || "");
 const formsReady = (env) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(formsUrl(env));

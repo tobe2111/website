@@ -18,7 +18,7 @@
     ["각서 · 합의", ["각서", "합의", "확약", "약정", "화해", "비밀"]],
     ["통지 · 기타", ["통지", "최고", "해지", "해제", "정관", "작성방법"]],
   ];
-  const EXT = { hwp: "한글", hwpx: "한글", doc: "워드", docx: "워드", pdf: "PDF" };
+  const EXT = { hwp: "한글", hwpx: "한글", doc: "워드", docx: "워드", xls: "엑셀", xlsx: "엑셀", pdf: "PDF" };
   const kb = (n) => (n >= 1024 * 1024 ? (n / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(n / 1024)) + "KB");
   const nice = (s) => s.replace(/([가-힣A-Za-z)])(\d{1,2})$/, "$1 ($2)");
   let items = [], cat = -1;
@@ -48,7 +48,7 @@
     .then((r) => r.json())
     .then((j) => {
       if (!j.ready) return fail("양식 목록을 준비하고 있습니다. 급하게 필요하시면 카카오톡 상담으로 말씀해 주세요.");
-      const ORDER = { hwp: 0, hwpx: 0, doc: 1, docx: 1, pdf: 2 };
+      const ORDER = { hwp: 0, hwpx: 0, doc: 1, docx: 1, xls: 2, xlsx: 2, pdf: 3 };
       items = (j.items || []).filter((it) => it && it.name && Array.isArray(it.files) && it.files.length)
         .map((it) => ({ name: it.name, files: it.files.slice().sort((a, b) => (ORDER[a.ext] ?? 9) - (ORDER[b.ext] ?? 9)) }));
       if (!items.length) return fail("양식 목록을 잠시 불러오지 못했습니다. 조금 뒤 새로 고쳐 주세요.");
