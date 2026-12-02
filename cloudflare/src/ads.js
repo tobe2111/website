@@ -17,7 +17,7 @@ import * as D from "./db.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
 import { newTrackKey, cleanDone, leadSummary, winsSummary, forgetOrgKeys } from "./adsTrack.js";
-import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, createKeyword, createAdLike, levelOf, sealCreds, openCreds } from "./naverAds.js";
+import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, createKeyword, createAdLike, levelOf, sealCreds, openCreds, listExtensions, createPromotion } from "./naverAds.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
 export const SYNC_HASH_KEY = "ads_sync_token_hash";
@@ -954,7 +954,7 @@ export async function superAdsAlimtalk(ctx) {
 export const BID_FLOOR = 70;
 export const MAX_CHANGE = 0.3;
 export const APPLY_OPS = { bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", off: "광고 끔", negative: "제외 키워드 등록",
-  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", add_ad: "새 광고 문구 추가", device_weight: "기기 입찰 가중치 낮춤" };
+  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", add_ext: "홍보문구 등록", add_ad: "새 광고 문구 추가", device_weight: "기기 입찰 가중치 낮춤" };
 // 기기 입찰 가중치 — 네이버 API 명세(ncc-heroes-ncc.json): PUT /ncc/adgroups/{id}?fields=networkBidWeight, 10~500%
 const WEIGHT_FIELD = { PC: "pcNetworkBidWeight", MOBILE: "mobileNetworkBidWeight" };
 const WEIGHT_MIN = 10;
@@ -1340,6 +1340,13 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       await run(`copy:${ac.adId}|0`, "add_ad", ac.suggestions[0].headline || "");
       if (gid) testing.add(gid);
     }
+    // 확장소재가 모자란 광고그룹에 홍보문구 달기 (한 번에 2곳 · 이미 있으면 건너뜀). 광고가 커져 클릭률이 오름
+    let ext = 0;
+    for (const ei of (Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).filter((x) => x && x.adgroupId && Array.isArray(x.promo) && x.promo.length)) {
+      if (ext >= 2) break;
+      await run(`ext:${ei.adgroupId}`, "add_ext", `${ei.adgroup}: ${ei.promo[0]}`);
+      ext++;
+    }
   } else if (task === "expand") {
     // 1) 자동 운영이 시험 등록한 키워드 중 3주 지나 '끄기 검토'인 것은 스스로 끔 (등록을 되돌림 = 끄기)
     const trials = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at < ?`,
@@ -1485,6 +1492,26 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const created = Array.isArray(r.data) ? r.data[0] || {} : r.data || {};
     await logApplied(db, client, { by: opts && opts.by, itemId, name: sg.headline, level: "ad", campaign: ac.campaign, op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
       apply: { level: "ad", field: "userLock", objId: String(created.nccAdId || ""), adgroupId: got.data.nccAdgroupId, created: true, beforeValue: "", afterValue: sg.headline, status: r.status } });
+    return { ok: true };
+  }
+  if (op === "add_ext") {
+    // itemId = ext:{광고그룹 ID} — 리포트의 'AI 확장소재 초안' 중 홍보문구를 그 광고그룹에 단다 (이미 홍보문구가 있으면 하지 않음)
+    const m = /^ext:(grp-[A-Za-z0-9-]{1,60})$/.exec(String(itemId));
+    const ei = m && (Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).find((x) => x && x.adgroupId === m[1]);
+    const promo = ei && Array.isArray(ei.promo) ? ei.promo.map((t) => String(t || "").trim()).filter((t) => t && t.length <= 14) : [];
+    if (!ei || !promo.length) return { error: "최신 리포트에 없는 확장소재 초안입니다." };
+    if (controlUnder(report, { adgroupId: m[1] })) return { error: CONTROL_MSG };
+    const manual = [`${ei.adgroup}: ${promo.join(" / ")}`];
+    const have = await listExtensions(env, cid, m[1], opts);
+    if (!have.ok) return { error: have.error || "광고그룹의 확장소재를 읽지 못했습니다.", manual };
+    if ((Array.isArray(have.data) ? have.data : []).some((x) => x && x.type === "PROMOTION"))
+      return { error: "이 광고그룹에는 이미 홍보문구가 있습니다.", manual };
+    if (preview) return { preview: true, label: `'${ei.adgroup}' 에 홍보문구 '${promo[0]}'${promo[1] ? ` · '${promo[1]}'` : ""} 등록 (네이버 검수 뒤 노출)`, before: "", after: promo[0] };
+    const r = await createPromotion(env, cid, m[1], promo[0], promo[1] || "", opts);
+    if (!r.ok) return { error: `${r.error} 네이버 광고시스템 → 광고그룹 → 확장소재에서 직접 등록해 주세요.`, manual };
+    const created = Array.isArray(r.data) ? r.data[0] || {} : r.data || {};
+    await logApplied(db, client, { by: opts && opts.by, itemId, name: `홍보문구: ${promo[0]}`, level: "extension", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
+      apply: { level: "extension", field: "userLock", objId: String(created.nccAdExtensionId || ""), adgroupId: m[1], created: true, beforeValue: "", afterValue: promo[0], status: r.status } });
     return { ok: true };
   }
   if (op === "device_weight") {
