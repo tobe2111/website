@@ -348,7 +348,7 @@ export async function adsDemo(ctx) {
     .map(([k, cost, adLeads, won = 0, wonValue = 0]) => ({ week: mon(k), cost, costDays: 7, adLeads, leads: adLeads + 1, won, wonValue, applied: k === 3 ? 4 : k === 1 ? 2 : 0,
       cpl: Math.round(cost / adLeads), partial: k === 0 }));
   const data = { name: DEMO_REPORT.client.name, report: { ...DEMO_REPORT, tracking: null }, coupang: null, actions: [], saved: 0, appliedSaved: 0, months: [], actionKinds: [],
-    csrf: "", operator: false, base: "", canAsk: false, apply: "", settings: { margin: 30 }, demo: true, leadTracking: true, leadList, weekly };
+    csrf: "", operator: false, base: "", canAsk: false, apply: "", settings: { margin: 30, marginConfirmed: true }, demo: true, leadTracking: true, leadList, weekly };
   const body = `<div class="ads ads-app"><div class="container">
     <script type="application/json" id="adsData">${safeJson(data)}</script>
     <div id="adsApp"><p class="ads-muted">예시 리포트를 불러오는 중입니다…</p></div></div></div>`;
