@@ -5688,7 +5688,7 @@ export async function esignSignupForm(ctx) {
         <button class="btn btn-primary btn-block">무료로 시작하기</button>
       </form>
       <p class="auth-note">시작하면 표준 서식(임대차·용역·비밀유지·동의서)이 준비된 상태로 바로 계약서를 만들 수 있습니다.
-        ${trial > 0 ? `가입 시 <b>${trial.toLocaleString()}원</b>의 알림톡 체험 크레딧을 드립니다.` : "카카오 알림톡 발송은 크레딧을 충전한 뒤 사용합니다."}</p>
+        ${trial > 0 ? `<b>첫 계약 ${Math.floor(trial / Math.max(1, await contractPriceOf(db))).toLocaleString()}건은 무료</b>입니다. 그다음은 계약 1건 ${(await contractPriceOf(db)).toLocaleString()}원 — 1,000원(10건)부터 카드로 충전합니다.` : `계약 1건 ${(await contractPriceOf(db)).toLocaleString()}원 — 1,000원(10건)부터 카드로 충전합니다.`}</p>
       <p class="auth-note">이미 계정이 있으신가요? <a href="/login">로그인</a></p>
     </div></div></section>`
     : `<section class="section page-top"><div class="container narrow">

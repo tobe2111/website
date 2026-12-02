@@ -241,9 +241,9 @@ test("입력이 부실하면 거부된다", async () => {
   }
 });
 
-test("가입하면 체험 크레딧 1,000원(계약 10건)이 들어온다 — 전자계약은 계약 1건 100원이라 0이면 첫 계약도 못 만든다", async () => {
+test("가입하면 첫 계약 1건이 무료다 (체험 크레딧 100원) — 그다음은 1,000원에 10건씩 충전", async () => {
   const made = (await D.listAllAssociations(db)).find((x) => x.email !== undefined && x.name === OK.name);
-  assert.equal(await D.getBalance(db, made.id), 1000, "기본 체험 크레딧");
+  assert.equal(await D.getBalance(db, made.id), 100, "기본 체험 크레딧 = 계약 1건");
 });
 
 test("체험 크레딧을 켜면 가입 시 지급된다", async () => {

@@ -123,7 +123,7 @@ test("전자계약 조직은 늘 계약당, 상인회 · 모집 랜딩은 운영
   assert.equal(await billingMode(env.DB, fr), "per_send");
   await D.setSetting(env.DB, "billing_mode", "per_send");
   assert.equal(await billingMode(env.DB, es), "per_doc", "운영 설정이 발송당이어도 전자계약은 계약당");
-  assert.equal(ESIGN_TRIAL_DEFAULT, 1000, "가입 체험 = 계약 10건");
+  assert.equal(ESIGN_TRIAL_DEFAULT, 100, "가입 체험 = 첫 계약 1건");
 });
 
 test("전자계약: 잔액이 100원보다 적으면 계약서를 만들지 않고, 만들면 100원이 한 번 빠진다", async () => {
@@ -141,14 +141,14 @@ test("전자계약: 잔액이 100원보다 적으면 계약서를 만들지 않�
   assert.equal(await D.getBalance(env.DB, a.id), 900, "계약 1건 100원");
 });
 
-test("전환 전에 가입한 전자계약 조직은 체험 크레딧 1,000원을 한 번만 받는다", async () => {
+test("전환 전에 가입한 전자계약 조직은 첫 계약 1건(100원)을 한 번만 받는다", async () => {
   const env = makeEnv();
   const old = await D.createAssociation(env.DB, { slug: "old", name: "예전 가입", kind: "esign" });
   const rich = await D.createAssociation(env.DB, { slug: "rich", name: "잔액 있음", kind: "esign" });
   await D.addCredit(env.DB, rich.id, 5000, { memo: "충전" });
   await billingMode(env.DB, old); await billingMode(env.DB, old);
   await billingMode(env.DB, rich);
-  assert.equal(await D.getBalance(env.DB, old.id), 1000, "한 번만");
+  assert.equal(await D.getBalance(env.DB, old.id), 100, "한 번만 · 1건");
   assert.equal(await D.getBalance(env.DB, rich.id), 5000, "이미 잔액이 있으면 주지 않는다");
   const mc = await D.createAssociation(env.DB, { slug: "mc2", name: "상인회" });
   await billingMode(env.DB, mc);
