@@ -121,6 +121,23 @@ export async function chargeBilling(env, { billingKey, customerKey, amount, orde
   return { ok: true, paymentKey: String(d.paymentKey || ""), receiptUrl: String((d.receipt && d.receipt.url) || ""), approvedAt: String(d.approvedAt || "") };
 }
 
+// 한 번 결제(일반 결제창) 승인 — 전자계약 충전처럼 '그때 그 금액' 을 받을 때.
+// 결제창이 돌려준 paymentKey · orderId · amount 를 토스에 그대로 확인받는다. 금액이 결제창에서
+// 요청한 금액과 다르면 토스가 거절하므로, 주소의 amount 를 사용자가 바꿔도 그 금액이 승인되지는 않는다.
+// 같은 주문번호를 다시 승인하면 토스가 '이미 처리됨' 으로 답한다 — 부르는 쪽이 중복을 따로 막는다.
+export async function confirmPayment(env, { paymentKey, orderId, amount }) {
+  const r = await toss(env, "/v1/payments/confirm", { paymentKey, orderId, amount }, orderId);
+  if (!r.ok) return r;
+  const d = r.data || {};
+  if (d.status !== "DONE") return { ok: false, code: String(d.status || "NOT_DONE"), message: "결제가 완료 상태가 아닙니다." };
+  if (Number(d.totalAmount) !== Number(amount)) return { ok: false, code: "AMOUNT_MISMATCH", message: "결제 금액이 맞지 않습니다." };
+  const card = d.card || {};
+  return { ok: true, paymentKey: String(d.paymentKey || ""), cardLabel: cardLabel(d.cardCompany || (card.issuerCode || ""), card.number || ""),
+    receiptUrl: String((d.receipt && d.receipt.url) || ""), approvedAt: String(d.approvedAt || "") };
+}
+// 전자계약 · 알림톡 충전 주문번호 머리 ('ec-{조직}-{임의}'). 이용료(hp-)와 섞이지 않게.
+export const CREDIT_ORDER_PREFIX = "ec-";
+
 // "신한 4330****" — 화면에 보여 줄 만큼만. 토스가 준 번호도 이미 가려져 있다.
 export function cardLabel(company, number) {
   const n = String(number || "").replace(/[^0-9*]/g, "").slice(0, 8);

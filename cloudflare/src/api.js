@@ -11,7 +11,8 @@ import { cap, sniffImage, EMAIL_RE, MAX_IMAGE_BYTES, slugify, esc, safeNext, com
 import { contentHash, sealRecord, newVerifyCode, SEAL_VER, fieldsHashOf, keyStorage, verifyChain } from "./esign.js";
 import { isFieldKind, round4, FIELD_KINDS, pageCount, remapFields } from "./paper.js";
 import { parseTable, toCsv, decodeUtf8, headerRole } from "./csv.js";
-import { builtinById, isBuiltinId, normalizeTemplate, extractVars, applyVars, fillVars, resolveFieldPages } from "./templates.js";
+import { builtinById, isBuiltinId, isLibId, normalizeTemplate, extractVars, applyVars, fillVars, resolveFieldPages } from "./templates.js";
+import { libById } from "./formsLib.js";
 import { resolveExtToken, makeExtToken, extSignUrl, sendSignLink, remindExternals, originFor, rememberOrigin } from "./extsign.js";
 import { kakaoReady, kakaoRedirectUri, kakaoAuthUrl, kakaoExchange, kakaoMe, makeState, readState, resolveKakaoUser } from "./kakao.js";
 import { enqueueDocEvent, newApiKey, hashApiKey, KEY_PREFIX, checkWebhookUrl } from "./apiv1.js";
@@ -26,7 +27,7 @@ import { placePhoto, isPlaceUrl, placeSourceOf } from "./placePhoto.js";
 import { pickPlace, placeQuery, kmApart, NEAR_KM, repairAddress } from "./placeMatch.js";
 import { mapCategory } from "./roster.js";
 import { STORED_KEYS, storeKey, clearKey, forgetStoredKeys, checkKakaoKey } from "./keys.js";
-import { TEMPLATE_KEYS, TEMPLATES, sendTest, listProviderTemplates, matchTemplates, sendMany, sendOne, notifyEnabled, autoNotifyOn, canAutoSend, wonToJeon, renderTemplate, templateCodeFor, templateButton, billingMode, chargeContract, BILLING_MODES, priceOf } from "./notify.js";
+import { TEMPLATE_KEYS, TEMPLATES, sendTest, listProviderTemplates, matchTemplates, sendMany, sendOne, notifyEnabled, autoNotifyOn, canAutoSend, wonToJeon, renderTemplate, templateCodeFor, templateButton, billingMode, chargeContract, contractPriceOf, BILLING_MODES, priceOf } from "./notify.js";
 
 // 계약 한 건을 연다 — 조직 경계와 **부서 경계**를 함께 본다.
 //
@@ -307,6 +308,40 @@ export async function adminCreditOrder(ctx) {
   await audit(ctx, "충전신청", `${amount}원`);
   return back(base + "/admin", "충전을 신청했습니다. 입금이 확인되면 잔액에 반영됩니다.");
 }
+// 카드로 바로 충전 — 토스 결제창에서 돌아오는 자리(GET: 토스가 주소에 값을 붙여 보낸다).
+// 지키는 것: ① 이 조직 관리자만(라우터) ② 주문번호가 이 조직 것('ec-{조직id}-…')
+// ③ 금액은 정해 둔 범위 ④ 토스가 승인한 금액만 ⑤ 같은 주문번호는 한 번만 충전(새로고침 · 뒤로 가기).
+export const CARD_CHARGE_MIN = 1000, CARD_CHARGE_MAX = 1000000;
+export async function adminCreditCardSuccess(ctx) {
+  const { db, env, assoc, base, query } = ctx;
+  const to = base + "/admin/credit";
+  const paymentKey = String(query.get("paymentKey") || "").slice(0, 200);
+  const orderId = String(query.get("orderId") || "");
+  const amount = parseInt(String(query.get("amount") || ""), 10);
+  const m = /^ec-(\d+)-[a-z0-9]{6,32}$/.exec(orderId);
+  if (!paymentKey || !m || Number(m[1]) !== assoc.id) return back(to, "결제 정보가 맞지 않습니다. 다시 시도해 주세요.", true);
+  if (!Number.isFinite(amount) || amount < CARD_CHARGE_MIN || amount > CARD_CHARGE_MAX || amount % 1000 !== 0)
+    return back(to, "충전 금액이 범위를 벗어났습니다.", true);
+  const tag = "card:" + orderId;
+  if (await D.findCreditOrderByDepositor(db, tag)) return back(to, "이미 충전된 결제입니다.");
+  const r = await B.confirmPayment(env, { paymentKey, orderId, amount });
+  if (!r.ok) {
+    if (r.code === "ALREADY_PROCESSED_PAYMENT" && await D.findCreditOrderByDepositor(db, tag)) return back(to, "이미 충전된 결제입니다.");
+    return back(to, r.unknown ? "결제 결과를 아직 확인하지 못했습니다. 잠시 뒤 새로고침해 주세요 — 카드에서 돈이 빠졌다면 운영사가 확인해 충전해 드립니다."
+      : `카드 충전이 되지 않았습니다 — ${B.friendlyError(r.code, r.message)}`, true);
+  }
+  const o = await D.createCreditOrder(db, { associationId: assoc.id, amount, depositor: tag });
+  await D.setCreditOrderStatus(db, o.id, "approved");
+  await D.addCredit(db, assoc.id, amount, { memo: `카드 충전 ${orderId}${r.cardLabel ? ` (${r.cardLabel})` : ""}` });
+  await audit(ctx, "카드충전", `${amount}원 ${orderId}`);
+  return back(to, `${amount.toLocaleString()}원을 카드로 충전했습니다.`);
+}
+export async function adminCreditCardFail(ctx) {
+  const { base, query } = ctx;
+  const code = String(query.get("code") || "");
+  if (code === "PAY_PROCESS_CANCELED" || code === "USER_CANCEL") return back(base + "/admin/credit", "카드 충전을 취소했습니다.");
+  return back(base + "/admin/credit", `카드 충전이 되지 않았습니다 — ${B.friendlyError(code, String(query.get("message") || "").slice(0, 120))}`, true);
+}
 // 슈퍼: 충전 승인/반려 — 승인 시에만 잔액이 늘어난다
 export async function superCreditApprove(ctx) {
   const { db, params, form } = ctx;
@@ -504,6 +539,11 @@ export async function superNotifySettings(ctx) {
   const price = parseInt(form.get("price_alimtalk") || "", 10);
   if (!Number.isFinite(price) || price < 0 || price > 1000) return back("/super", "판매단가는 0~1000원 사이로 입력해 주세요.", true);
   await D.setSetting(db, "price_alimtalk", String(price));
+  if (form.get("price_contract") != null) { // 계약 1건 요금(계약당 과금일 때)
+    const pc = parseInt(form.get("price_contract") || "", 10);
+    if (!Number.isFinite(pc) || pc < 0 || pc > 10000) return back("/super", "계약 1건 요금은 0~10,000원 사이로 입력해 주세요.", true);
+    await D.setSetting(db, "price_contract", String(pc));
+  }
   for (const [kind, key] of Object.entries(TEMPLATE_KEYS)) {
     const v = (form.get(key) || "").trim().slice(0, 60);
     if (v !== null) await D.setSetting(db, key, v.replace(/[^\w-]/g, ""));
@@ -3024,9 +3064,10 @@ export async function adminCreateDocument(ctx) {
   let tpl = null, tplBody = "", tplBase = "", saveTplBody = "", partyMap = [];
   const externalParties = []; // 가입하지 않은 상대방 — 문서를 만든 뒤에 서명자로 등록한다
   if (tplId) {
-    const src = isBuiltinId(tplId) ? builtinById(tplId) : await D.getTemplate(db, Number(tplId) || 0);
+    const src = isLibId(tplId) ? await libById(ctx.env, ctx.url && ctx.url.origin, tplId)
+      : isBuiltinId(tplId) ? builtinById(tplId) : await D.getTemplate(db, Number(tplId) || 0);
     if (!src) return back(base + "/admin/documents", "서식을 찾을 수 없습니다.", true);
-    if (!isBuiltinId(tplId) && src.association_id !== 0 && src.association_id !== assoc.id)
+    if (!isBuiltinId(tplId) && !isLibId(tplId) && src.association_id !== 0 && src.association_id !== assoc.id)
       return back(base + "/admin/documents", "다른 상인회의 서식은 쓸 수 없습니다.", true);
     tpl = normalizeTemplate(src);
     // 서식 화면에서 본문을 고쳤을 수 있다. 고친 본문이 이 계약의 원문이 된다 —
@@ -3106,7 +3147,7 @@ export async function adminCreateDocument(ctx) {
   // 만들어 두고 발송이 안 되면 상대방은 링크를 못 받고 관리자만 헛일을 한다.
   if ((await billingMode(db)) === "per_doc") {
     const bal = await D.getBalance(db, assoc.id);
-    const price = await priceOf(db, "alimtalk", assoc.id);
+    const price = await contractPriceOf(db);
     if (bal < price) return back(base + "/admin/documents", `크레딧 잔액이 부족합니다. (계약 1건 ${price.toLocaleString()}원 · 잔액 ${bal.toLocaleString()}원)`, true);
   }
   // 정기 작업이 쓸 절대 주소를 여기서 확보해 둔다(크론에는 요청이 없다)
@@ -3942,7 +3983,7 @@ const RESERVED_SLUGS = new Set([
 
 export async function esignSignup(ctx) {
   const { db, env, form, ip, request, addCookie, isProd } = ctx;
-  const to = "/esign/signup";
+  const to = isLibId(String(form.get("form") || "")) ? `/esign/signup?form=${form.get("form")}` : "/esign/signup"; // 잘못 입력해 돌아가도 고른 양식은 남긴다
   if (!(await selfSignupOn(db))) return back(to, "지금은 셀프 가입을 받지 않습니다. 도입 문의로 연락 주세요.", true);
   if (!(await turnstileVerify(env, form.get("cf-turnstile-response"), ip)))
     return back(to, "봇 확인에 실패했습니다. 다시 시도해 주세요.", true);
@@ -3996,6 +4037,9 @@ export async function esignSignup(ctx) {
           <p style="font-size:12px;color:#888">표준 서식(임대차·용역·비밀유지·동의서)이 준비되어 있어 빈칸만 채우면 바로 보내실 수 있습니다.</p>`) }).catch(() => {});
     }
   } catch {}
+  // ur-team.com/forms 에서 양식을 고르고 온 경우 — 그 양식으로 바로 작성 화면
+  const fromForm = String(form.get("form") || "");
+  if (isLibId(fromForm)) return redirect(`/t/${slug}/admin/documents/new?tpl=${fromForm}`);
   return redirect(`/t/${slug}/admin/documents?msg=${encodeURIComponent("환영합니다! 서식을 고르면 첫 계약서를 바로 만들 수 있습니다.")}`);
 }
 
@@ -5350,7 +5394,7 @@ export async function adminPublishDraft(ctx) {
   // 계약당 과금이면 '보내는 순간' 한 번 청구한다 — 초안은 몇 번을 고쳐도 돈이 들지 않는다.
   if ((await billingMode(db)) === "per_doc") {
     const bal = await D.getBalance(db, assoc.id);
-    const price = await priceOf(db, "alimtalk", assoc.id);
+    const price = await contractPriceOf(db);
     if (bal < price) return back(to, `크레딧 잔액이 부족합니다. (계약 1건 ${price.toLocaleString()}원 · 잔액 ${bal.toLocaleString()}원)`, true);
   }
   const valid = new Set((await D.listSignerCandidates(db, assoc.id, assoc.kind)).map((m) => m.id));
@@ -5654,7 +5698,7 @@ export async function adminBulkRun(ctx) {
   const rows = await D.nextBatchRows(db, b.id, BULK_CHUNK);
   const origin = new URL(ctx.request.url).origin;
   const perDoc = (await billingMode(db)) === "per_doc";
-  const price = perDoc ? await priceOf(db, "alimtalk", assoc.id) : 0;
+  const price = perDoc ? await contractPriceOf(db) : 0;
   const srcFields = await D.listFields(db, src.id);
   const srcParties = await D.listDocParties(db, src.id);
   const srcPages = await D.listDocPages(db, src.id);

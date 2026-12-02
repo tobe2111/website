@@ -37,6 +37,7 @@ const _usersConfirmed = new WeakSet(); // DB 별 "계정 존재" 확인 캐시
 export const GLOBAL = [
   // 전자계약 제품 · 셀프 가입 — 아래 /esign/:token 과 자리 수가 같으므로 반드시 먼저 와야 한다
   // (배열 순서대로 매칭되므로 뒤에 두면 "signup" 이 서명 토큰으로 잡힌다)
+  ["GET",  "/esign/start", pages.esignStart],
   ["GET",  "/esign/signup", pages.esignSignupForm],
   ["POST", "/esign/signup", api.esignSignup],
   // 외부(비회원) 서명 — 로그인 없이 HMAC 토큰만으로 접근. 권한 검사는 핸들러 안에서 토큰으로 한다.
@@ -367,6 +368,9 @@ export const TENANT = [
   ["POST", "/admin/leads/:id/delete", api.adminLeadDelete, "ADMIN"],
   ["GET", "/admin/documents", pages.adminDocuments, "STAFF"],
   ["POST", "/admin/credit/order", api.adminCreditOrder, "ADMIN"],
+  ["GET",  "/admin/credit", pages.adminCreditPage, "ADMIN"],
+  ["GET",  "/admin/credit/card/success", api.adminCreditCardSuccess, "ADMIN"],
+  ["GET",  "/admin/credit/card/fail", api.adminCreditCardFail, "ADMIN"],
   // 월 구독 정기결제 — 카드 등록창(토스)에서 돌아오는 두 자리는 토스가 주소를 붙여 보내므로 GET 이다
   ["GET",  "/admin/billing", pages.adminBilling, "ADMIN"],
   ["GET",  "/admin/billing/success", api.adminBillingSuccess, "ADMIN"],

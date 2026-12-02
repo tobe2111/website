@@ -78,7 +78,7 @@ const signRow = (i, who) => {
     { kind: "date",  label: "날짜",         page: -1, x: 0.76, y, w: 0.15, h: 0.032, party: i, required: 1 },
   ];
 };
-const partyRows = (parties) => parties.flatMap((who, i) => signRow(i, who));
+export const partyRows = (parties) => parties.flatMap((who, i) => signRow(i, who));
 
 // ---------- 기본 서식 (코드 내장 — DB 시딩 불필요) ----------
 // id 가 'b'로 시작하면 내장 서식, 숫자면 상인회가 저장한 서식이다.
@@ -484,11 +484,13 @@ export const builtinById = (id) => BUILTIN.find((t) => t.id === id) || null;
 // (URL 로 직접 부른 경우까지 막지는 않는다 — 남의 조직 데이터가 아니라 빈 서식일 뿐이다)
 export const builtinsFor = (kind) => BUILTIN.filter((t) => !t.only || t.only === (kind || "merchant"));
 export const isBuiltinId = (id) => typeof id === "string" && id.startsWith("b-");
+// 계약서 양식 라이브러리(formsLib.js) 의 서식 — 'f-' + 16진수 10자리. 내장 서식처럼 누구나 쓰는 플랫폼 서식이다.
+export const isLibId = (id) => typeof id === "string" && /^f-[0-9a-f]{10}$/.test(id);
 
 // 서식 → 화면에 보여줄 공통 모양 (내장·저장분을 한 목록으로 다루기 위함)
 export function normalizeTemplate(t) {
   if (!t) return null;
-  const builtin = isBuiltinId(t.id);
+  const builtin = isBuiltinId(t.id) || isLibId(t.id);
   let fields = [];
   if (builtin) fields = t.fields || [];
   else { try { fields = JSON.parse(t.fields || "[]"); } catch { fields = []; } }
