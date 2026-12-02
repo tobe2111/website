@@ -1105,13 +1105,16 @@ async function tgAdminSubs(env) {
 
 // ── 계약서 양식 (/forms/) ─────────────────────────────────────────────────────
 // 구글 드라이브의 양식을 Apps Script 다리(ur-team-site/tools/forms-apps-script.gs)로 받아 와 누구나 내려받게 한다.
-// Pages 설정 → 변수와 시크릿에 FORMS_URL(웹 앱 주소) · FORMS_TOKEN(setup 이 알려 준 열쇠)을 넣어야 켜진다.
+// 웹 앱 주소는 아래 FORMS_DEFAULT_URL(비어 있으면 꺼짐). Pages 변수 FORMS_URL 이 있으면 그쪽이 먼저다.
+// 스크립트에 TOKEN 을 정해 두었으면 Pages 시크릿 FORMS_TOKEN 에 같은 값을 넣는다(없으면 열쇠 없이 부른다).
 //   GET /api/forms           → { ready, updated, items: [{ name, files: [{ id, ext, size }] }] }  (6시간 보관)
 //   GET /api/forms/dl?id=…   → 파일 그대로, 이름은 '양식이름.hwp' (목록에 있는 파일만, 7일 보관)
 const FORMS_EXT = { hwp: "application/x-hwp", hwpx: "application/hwp+zip", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdf: "application/pdf" };
-const formsReady = (env) => !!(String(env.FORMS_URL || "").startsWith("https://") && env.FORMS_TOKEN);
+const FORMS_DEFAULT_URL = "";
+const formsUrl = (env) => String(env.FORMS_URL || FORMS_DEFAULT_URL || "");
+const formsReady = (env) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(formsUrl(env));
 async function formsCall(env, params) {
-  const r = await fetch(env.FORMS_URL + "?" + new URLSearchParams({ ...params, token: env.FORMS_TOKEN }), { redirect: "follow" });
+  const r = await fetch(formsUrl(env) + "?" + new URLSearchParams(env.FORMS_TOKEN ? { ...params, token: env.FORMS_TOKEN } : params), { redirect: "follow" });
   if (!r.ok) throw new Error("forms " + r.status);
   return r.json();
 }

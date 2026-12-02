@@ -1,8 +1,9 @@
 // 유어팀 계약서 양식 다리 — ur-team.com/forms/ 가 이 스크립트를 거쳐 구글 드라이브의 양식 목록과 파일을 받아 갑니다.
 //
 // 왜 이렇게 하나: 드라이브 파일을 '링크 공개'로 바꾸거나 한 폴더로 옮기지 않아도 됩니다.
-//   이 스크립트는 드라이브 주인(유어팀 계정)의 권한으로 돌고, 홈페이지 서버만 아는 비밀 열쇠(TOKEN)가 있어야 답합니다.
-//   또 '양식 목록에 있는 파일'만 내보냅니다 — 다른 드라이브 파일은 ID 를 알아도 받을 수 없습니다.
+//   이 스크립트는 드라이브 주인(유어팀 계정)의 권한으로 돌지만 '양식 목록에 있는 파일'만 내보냅니다 —
+//   다른 드라이브 파일은 ID 를 알아도 받을 수 없습니다. (양식은 어차피 공개용이라 따로 열쇠를 두지 않습니다.
+//   스크립트 속성에 TOKEN 을 넣으면 그 열쇠가 있는 요청에만 답합니다 — 홈페이지에는 FORMS_TOKEN 으로 같은 값을 넣습니다.)
 //
 // 어떤 폴더를 양식으로 보나:
 //   내 드라이브 맨 위(또는 스크립트 속성 FOLDER_ID 로 정한 폴더) 바로 아래 폴더 중,
@@ -14,19 +15,13 @@
 const FILE_RE = /^\d+\.(hwp|hwpx|doc|docx|pdf)$/i;
 const INDEX_NAME = "urteam-forms-index.json";
 
-// 처음 한 번 편집기에서 실행: 열쇠를 만들고, 목록을 만들고, 매일 새벽 4시에 목록을 다시 만들게 예약합니다.
+// 처음 한 번 편집기에서 실행: 목록을 만들고, 매일 새벽 4시에 목록을 다시 만들게 예약합니다.
 function setup() {
-  const props = PropertiesService.getScriptProperties();
-  let token = props.getProperty("TOKEN");
-  if (!token) {
-    token = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
-    props.setProperty("TOKEN", token);
-  }
   const n = rebuildIndex();
   ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === "rebuildIndex").forEach((t) => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger("rebuildIndex").timeBased().everyDays(1).atHour(4).create();
   Logger.log("양식 " + n + "개를 찾았습니다.");
-  Logger.log("Cloudflare 에 넣을 FORMS_TOKEN = " + token);
+  Logger.log("이제 오른쪽 위 '배포 → 새 배포 → 웹 앱(액세스: 모든 사용자)' 을 하고 웹 앱 URL 을 알려 주세요.");
 }
 
 // 드라이브를 훑어 양식 목록을 만들어 둡니다(드라이브에 같은 이름의 JSON 파일로 저장). 돌려주는 값: 양식 수.
@@ -56,11 +51,11 @@ function rebuildIndex() {
   return items.length;
 }
 
-// 홈페이지 서버가 부르는 곳. ?action=index | ?action=file&id=… , 둘 다 &token=… 이 맞아야 답합니다.
+// 홈페이지 서버가 부르는 곳. ?action=index | ?action=file&id=… (TOKEN 을 정해 두었으면 &token=… 도 맞아야 답합니다)
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const token = PropertiesService.getScriptProperties().getProperty("TOKEN");
-  if (!token || p.token !== token) return out_({ error: "token" });
+  if (token && p.token !== token) return out_({ error: "token" });
   if (p.action === "index") return out_(readIndex_());
   if (p.action === "file") {
     const idx = readIndex_();
