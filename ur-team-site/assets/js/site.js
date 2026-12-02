@@ -890,6 +890,28 @@
     new IntersectionObserver(([en]) => { alive = en.isIntersecting; if (alive) run(); }, { threshold: 0.25 }).observe(box);
   });
 
+  // ── AI 마케팅: 같은 광고비, 다른 결과 — 그래프가 그려지는 동안 숫자가 손해(빨강)에서 이익(초록)으로 넘어간다
+  d.querySelectorAll("[data-aim-impact]").forEach((sec) => {
+    const num = sec.querySelector("[data-aim-swing]");
+    const from = Number(num.dataset.from), to = Number(num.dataset.to);
+    const fmt = (v) => (v < 0 ? "−" : "+") + Math.abs(Math.round(v / 10000) * 10000).toLocaleString("ko-KR");
+    if (reduce) { sec.classList.add("is-run"); num.textContent = fmt(to); return; }
+    num.textContent = fmt(from); num.classList.add("is-neg");
+    let done = false;
+    new IntersectionObserver(([en]) => {
+      if (!en.isIntersecting || done) return;
+      done = true; sec.classList.add("is-run");
+      const t0 = performance.now(), dur = 2600;
+      const tick = (t) => {
+        const p = Math.min(1, (t - t0) / dur), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        const v = from + (to - from) * e;
+        num.textContent = fmt(v); num.classList.toggle("is-neg", v < 0);
+        if (p < 1) requestAnimationFrame(tick); else num.textContent = fmt(to);
+      };
+      requestAnimationFrame(tick);
+    }, { threshold: 0.35 }).observe(sec);
+  });
+
   function sessionStorageGet(k) { try { return sessionStorage.getItem("ut_" + k); } catch { return null; } }
   function sessionStorageSet(k, v) { try { sessionStorage.setItem("ut_" + k, v); } catch { /* 저장 못 해도 접수는 된다 */ } }
 })();
