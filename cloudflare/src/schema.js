@@ -1204,7 +1204,8 @@ CREATE TABLE IF NOT EXISTS powerlink_ads (
   email         TEXT NOT NULL DEFAULT '',
   email_source  TEXT NOT NULL DEFAULT '',
   email_checked_at TEXT NOT NULL DEFAULT '',
-  email_tries   INTEGER NOT NULL DEFAULT 0
+  email_tries   INTEGER NOT NULL DEFAULT 0,
+  ad_types      TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_powerlink_ads_seen ON powerlink_ads(last_seen, first_seen);
 CREATE TABLE IF NOT EXISTS powerlink_hits (
@@ -2121,6 +2122,11 @@ async function migrateColumns(db) {
     for (const col of ["email", "email_source", "email_checked_at"])
       if (!haveP.has(col)) await db.prepare(`ALTER TABLE powerlink_ads ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`).run();
     if (!haveP.has("email_tries")) await db.prepare("ALTER TABLE powerlink_ads ADD COLUMN email_tries INTEGER NOT NULL DEFAULT 0").run();
+    // 광고 종류('파워링크', '쇼핑', 둘 다면 '파워링크,쇼핑'). 이 칸이 생기기 전에 모은 것은 모두 파워링크였다
+    if (!haveP.has("ad_types")) {
+      await db.prepare("ALTER TABLE powerlink_ads ADD COLUMN ad_types TEXT NOT NULL DEFAULT ''").run();
+      await db.prepare("UPDATE powerlink_ads SET ad_types='파워링크' WHERE ad_types=''").run();
+    }
   }
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_ads_seen ON powerlink_ads(last_seen, first_seen)`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS powerlink_hits (

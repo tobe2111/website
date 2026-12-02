@@ -14,7 +14,7 @@ import * as D from "./db.js";
 // 네이버에는 1분에 한 번 남짓만 가고, 서버도 한 번에 잠깐만 일한다. 300개면 09시 → 15시 무렵에 다 돈다.
 //
 // 5분 크론 한 번이 밖으로 부르는 횟수(Cloudflare 무료 요금제 한도 50)를 넘지 않게 나눈다:
-//   키워드 4 + 홈페이지 하단 8곳 × 최대 3번(넘겨 주기 포함) = 28. 시트로 보내는 시간에는 하단 읽기를 쉰다.
+//   키워드 4 × 2번(파워링크 · 쇼핑) + 홈페이지 하단 8곳 × 최대 3번(넘겨 주기 포함) = 32. 시트로 보내는 시간에는 하단 읽기를 쉰다.
 export const MAX_KEYWORDS = 300;
 export const KEYWORDS_PER_TICK = 4;  // 5분마다 읽는 키워드 수 → 하루 최대 1,152개 (등록 상한 300개 · 광고 7,500개는 하루 안에 끝난다)
 export const START_HOUR_KST = 9;     // 매일 이 시각부터 그날 수집을 시작한다
@@ -38,6 +38,68 @@ const decode = (s) => String(s)
   .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
   .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ")
   .replace(/\s+/g, " ").trim();
+
+// ---- 빼는 곳: 스마트스토어 · 대형 쇼핑몰 ----
+// 운영사가 원하는 건 '자기 쇼핑몰을 가진 업체' 다. 스마트스토어는 네이버 안의 가게라 하단 정보 · 사업자번호를 읽을 수 없고,
+// 쿠팡 같은 대형 쇼핑몰 · 홈쇼핑 · 오픈마켓은 영업 대상이 아니다. 파워링크 · 쇼핑검색광고 둘 다에서 뺀다.
+export const BIG_MALLS = [
+  "coupang.com", "gmarket.co.kr", "auction.co.kr", "11st.co.kr", "ssg.com", "lotteon.com", "interpark.com", "tmon.co.kr",
+  "wemakeprice.com", "hmall.com", "hnsmall.com", "gsshop.com", "cjonmall.com", "lotteimall.com", "nsmall.com", "shoppingntmall.com",
+  "kshop.co.kr", "ohou.se", "musinsa.com", "29cm.co.kr", "wconcept.co.kr", "kurly.com", "zigzag.kr", "a-bly.com", "aliexpress.com",
+  "temu.com", "ssfshop.com", "lfmall.co.kr", "thehandsome.com", "hyundaihmall.com", "akmall.com", "galleria.co.kr", "shinsegae.com",
+  "lotteshopping.com", "lotte.com", "danawa.com", "enuri.com", "kakao.com", "gift.kakao.com", "e-himart.co.kr", "lge.co.kr", "samsung.com",
+];
+const BIG_RE = new RegExp(`(^|\\.)(${BIG_MALLS.map((d) => d.replace(/\./g, "\\.")).join("|")})$`);
+export function excludedHost(url) {
+  const h = (String(url).match(/^(?:https?:\/\/)?([^/?#]+)/i)?.[1] || "").toLowerCase();
+  return /(^|\.)smartstore\.naver\.com$|(^|\.)shopping\.naver\.com$|(^|\.)brand\.naver\.com$/.test(h) || BIG_RE.test(h);
+}
+
+// 쇼핑검색광고 순위는 파워링크와 같은 표(powerlink_hits)에 SHOP_RANK + 순위 로 둔다 — 키워드마다 두 줄을 구분하려는 것.
+export const SHOP_RANK = 100;
+export const AD_TYPE = { pl: "파워링크", shop: "쇼핑" };
+export const rankLabel = (kw, rank) => (rank > SHOP_RANK ? `${kw}(쇼핑 ${rank - SHOP_RANK}위)` : `${kw}(${rank}위)`);
+
+/** 통합검색 HTML 속 쇼핑 묶음 → 쇼핑검색광고(광고 표시가 붙은 상품)만, 스마트스토어 · 대형몰은 뺀다.
+ *  화면은 상품마다 JSON 한 덩어리를 품고 있다 — 통째로 해석하지 않고(1.7MB) 광고 표시 주변만 읽는다. */
+export function parseShoppingAds(html) {
+  const s = String(html);
+  const MARK = '"sourceType":"AD","sasType":"SHOPPING"';
+  const unesc = (v) => String(v || "").replace(/\\u002F/g, "/").replace(/\\u0026/g, "&").replace(/\\"/g, '"');
+  const pick = (chunk, re) => unesc(chunk.match(re)?.[1] || "");
+  const ads = [], seen = new Set();
+  for (let i = s.indexOf(MARK); i >= 0; i = s.indexOf(MARK, i + MARK.length)) {
+    const end = s.indexOf('"slotType"', i);
+    const chunk = s.slice(i, end > 0 ? Math.min(end, i + 12000) : i + 12000);
+    const mallUrl = pick(chunk, /"mallUrl":\{[^}]*?"pcUrl":"([^"]+)"/);
+    const productUrl = pick(chunk, /"productUrl":\{[^}]*?"pcUrl":"([^"]+)"/);
+    const mallId = pick(chunk, /"mallId":"([^"]*)"/);
+    const url = /^https?:\/\//i.test(productUrl) ? productUrl : mallUrl;
+    if (!/^https?:\/\//i.test(url) || mallId.startsWith("ncp_") || excludedHost(mallUrl) || excludedHost(productUrl)) continue;
+    // 업체 홈페이지는 상품 주소의 첫 화면 — 하단 정보도 여기서 읽는다
+    const home = url.match(/^https?:\/\/[^/?#]+/i)[0] + "/";
+    const key = adKey(home);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const decode1 = (v) => v.replace(/\\u[0-9a-fA-F]{4}/g, (m) => String.fromCharCode(parseInt(m.slice(2), 16)));
+    const name = decode1(pick(chunk, /"mallName":"([^"]*)"/)).slice(0, 80);
+    ads.push({ rank: SHOP_RANK + ads.length + 1, name: name || key, url: home.slice(0, 500), key,
+      title: decode1(pick(chunk, /"productName":"([^"]*)"/)).slice(0, 120), desc: "", period: "", type: "shop" });
+  }
+  return ads;
+}
+
+export async function fetchShoppingAds(keyword) {
+  const u = new URL("https://search.naver.com/search.naver");
+  u.searchParams.set("query", keyword);
+  try {
+    const res = await fetch(u, { headers: { "user-agent": UA, "accept-language": "ko-KR,ko;q=0.9" } });
+    if (!res.ok) return { error: `네이버 쇼핑 응답 ${res.status}` };
+    return { ads: parseShoppingAds(await res.text()) };
+  } catch (e) {
+    return { error: `네이버 쇼핑 접속 실패: ${String(e && e.message || e).slice(0, 60)}` };
+  }
+}
 
 /** 네이버 광고 목록 HTML → [{rank, name, url, key, title, desc, period}] */
 export function parseAds(html) {
@@ -104,13 +166,17 @@ export const removeKeyword = (db, kw) => D.run(db, "DELETE FROM powerlink_keywor
 
 // ---- 수집 ----
 /** 키워드 하나를 읽어 쌓는다. 같은 날 다시 돌리면 그날 순위를 새 결과로 바꾼다. */
-export async function collectKeyword(db, keyword, { today = kstToday(), fetcher = fetchAds } = {}) {
+export async function collectKeyword(db, keyword, { today = kstToday(), fetcher = fetchAds, shopFetcher } = {}) {
+  // 시험에서 파워링크만 갈아 끼우면 쇼핑은 진짜 네이버로 가지 않게 — 기본 읽기일 때만 쇼핑도 기본으로 읽는다
+  if (shopFetcher === undefined) shopFetcher = fetcher === fetchAds ? fetchShoppingAds : null;
   const r = await fetcher(keyword);
   if (r.error) {
     await D.run(db, "UPDATE powerlink_keywords SET last_run_at=datetime('now'), last_error=? WHERE keyword=?", r.error, keyword);
     return { keyword, error: r.error };
   }
-  const ads = r.ads;
+  const shop = shopFetcher ? await shopFetcher(keyword) : { ads: [] };
+  // 스마트스토어 · 대형 쇼핑몰은 파워링크에서도 뺀다. 쇼핑 쪽은 읽을 때 이미 뺐다
+  const ads = [...r.ads.filter((a) => !excludedHost(a.url)).map((a) => ({ ...a, type: "pl" })), ...(shop.ads || [])];
   // 이미 아는 업체를 한 번에 읽는다 (광고마다 묻지 않는다)
   const keys = [...new Set(ads.map((a) => a.key))];
   const known = new Set(keys.length
@@ -118,18 +184,29 @@ export async function collectKeyword(db, keyword, { today = kstToday(), fetcher 
     : []);
   const fresh = keys.filter((k) => !known.has(k)).length;
   const stmts = [db.prepare("DELETE FROM powerlink_hits WHERE day=? AND keyword=?").bind(today, keyword)];
+  // 광고 종류는 '파워링크,쇼핑' 처럼 모아 둔다(한 업체가 둘 다 할 수 있다)
+  const addType = `ad_types = CASE WHEN instr(',' || ad_types || ',', ',' || excluded.ad_types || ',') > 0 THEN ad_types
+      WHEN ad_types = '' THEN excluded.ad_types ELSE ad_types || ',' || excluded.ad_types END`;
+  const seenDay = `days = days + (CASE WHEN last_seen = excluded.last_seen THEN 0 ELSE 1 END), last_seen=excluded.last_seen`;
   for (const a of ads) {
-    stmts.push(db.prepare(`INSERT INTO powerlink_ads (key, name, url, title, descr, period, first_seen, last_seen, days)
-        VALUES (?,?,?,?,?,?,?,?,1)
-      ON CONFLICT(key) DO UPDATE SET name=excluded.name, url=excluded.url, title=excluded.title, descr=excluded.descr,
-        period=excluded.period, days = days + (CASE WHEN last_seen = excluded.last_seen THEN 0 ELSE 1 END), last_seen=excluded.last_seen`)
-      .bind(a.key, a.name, a.url, a.title, a.desc, a.period, today, today));
+    stmts.push(a.type === "shop"
+      // 쇼핑 광고는 상품 이름뿐이라, 파워링크로 이미 아는 업체의 광고 문구 · 주소를 덮지 않는다
+      ? db.prepare(`INSERT INTO powerlink_ads (key, name, url, title, descr, period, first_seen, last_seen, days, ad_types)
+          VALUES (?,?,?,?,?,?,?,?,1,?)
+        ON CONFLICT(key) DO UPDATE SET ${addType}, ${seenDay}`)
+        .bind(a.key, a.name, a.url, a.title, a.desc, a.period, today, today, AD_TYPE.shop)
+      : db.prepare(`INSERT INTO powerlink_ads (key, name, url, title, descr, period, first_seen, last_seen, days, ad_types)
+          VALUES (?,?,?,?,?,?,?,?,1,?)
+        ON CONFLICT(key) DO UPDATE SET name=excluded.name, url=excluded.url, title=excluded.title, descr=excluded.descr,
+          period=excluded.period, ${addType}, ${seenDay}`)
+        .bind(a.key, a.name, a.url, a.title, a.desc, a.period, today, today, AD_TYPE.pl));
     stmts.push(db.prepare("INSERT OR REPLACE INTO powerlink_hits (day, keyword, rank, key) VALUES (?,?,?,?)").bind(today, keyword, a.rank, a.key));
   }
-  const note = ads.length ? "" : "광고가 하나도 없었습니다 — 광고 없는 키워드이거나 네이버 화면이 바뀌었을 수 있습니다.";
+  const note = [ads.length ? "" : "광고가 하나도 없었습니다 — 광고 없는 키워드이거나 네이버 화면이 바뀌었을 수 있습니다.",
+    shop.error ? `쇼핑검색광고는 못 읽음(${shop.error})` : ""].filter(Boolean).join(" · ");
   stmts.push(db.prepare("UPDATE powerlink_keywords SET last_run_at=datetime('now'), last_count=?, last_error=? WHERE keyword=?").bind(ads.length, note, keyword));
   for (const st of stmts) await st.run(); // 코드베이스 다른 곳처럼 한 줄씩 (키워드당 최대 50여 줄)
-  return { keyword, count: ads.length, fresh };
+  return { keyword, count: ads.length, shop: (shop.ads || []).length, fresh };
 }
 
 /** 일일 작업 — 등록된 키워드 전부 (scheduled.js runDaily) */
@@ -168,8 +245,9 @@ export const purgeHits = (env, today = kstToday()) =>
 
 // ---- 읽기 ----
 /** 광고주 목록. keyword 를 주면 그 키워드에 걸린 적 있는 곳만, onlyNew 면 오늘 처음 본 곳만. */
-export async function listAds(db, { keyword = "", onlyNew = false, inquiry = false, q = "", today = kstToday(), limit = 1000 } = {}) {
+export async function listAds(db, { keyword = "", onlyNew = false, inquiry = false, shop = false, q = "", today = kstToday(), limit = 1000 } = {}) {
   const where = [], args = [];
+  if (shop) where.push("instr(a.ad_types, '쇼핑') > 0");
   if (inquiry) where.push("a.inquiry_url != ''");
   if (keyword) { where.push("a.key IN (SELECT key FROM powerlink_hits WHERE keyword=?)"); args.push(keyword); }
   if (onlyNew) { where.push("a.first_seen=?"); args.push(today); }
@@ -185,7 +263,7 @@ export async function listAds(db, { keyword = "", onlyNew = false, inquiry = fal
     const hits = await D.all(db, `SELECT h.key, h.keyword, h.rank FROM powerlink_hits h
       JOIN powerlink_ads a ON a.key = h.key AND a.last_seen = h.day
       WHERE h.key IN (${part.map(() => "?").join(",")}) ORDER BY h.keyword, h.rank`, ...part.map((r) => r.key));
-    for (const h of hits) { if (!by.has(h.key)) by.set(h.key, []); by.get(h.key).push(`${h.keyword}(${h.rank}위)`); }
+    for (const h of hits) { if (!by.has(h.key)) by.set(h.key, []); by.get(h.key).push(rankLabel(h.keyword, h.rank)); }
   }
   for (const r of rows) r.ranks = (by.get(r.key) || []).join(", ");
   return rows;
@@ -203,10 +281,10 @@ const cell = (v) => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"$
 /** 표 → 줄 배열 (첫 줄은 머리). safe 면 = + - @ 로 시작하는 칸 앞에 ' 를 붙여 엑셀이 수식으로 읽지 않게 한다.
  *  구글 시트에 직접 쓸 때는 '있는 그대로(RAW)' 로 보내 수식이 안 되므로 safe 가 필요 없다. */
 export function toCsvRows(rows, { safe = false } = {}) {
-  const head = ["업체명", "홈페이지", "광고 제목", "광고 문구", "광고 집행 기간", "최근 노출 키워드(순위)", "처음 본 날", "마지막 본 날", "본 날 수",
+  const head = ["업체명", "홈페이지", "광고 종류", "광고 제목", "광고 문구", "광고 집행 기간", "최근 노출 키워드(순위)", "처음 본 날", "마지막 본 날", "본 날 수",
     "상호", "대표자", "사업자등록번호", "주소", "대표 전화", "통신판매업 신고번호", "제휴·가맹 문의 페이지", "하단 정보 읽은 날", "하단 정보 메모",
     `이메일 (${EMAIL_WARN})`, "이메일 출처"];
-  const body = rows.map((r) => [r.name, r.url, r.title, r.descr, r.period, r.ranks, r.first_seen, r.last_seen, r.days,
+  const body = rows.map((r) => [r.name, r.url, r.ad_types || AD_TYPE.pl, r.title, r.descr, r.period, r.ranks, r.first_seen, r.last_seen, r.days,
     r.biz_name, r.ceo, r.biz_no, r.address, r.phone, r.mail_order_no, r.inquiry_url, String(r.footer_at || "").slice(0, 10), r.footer_error,
     r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : ""]);
   const fix = (v) => { const t = String(v ?? ""); return safe && /^[=+\-@\t]/.test(t) ? "'" + t : t; };
