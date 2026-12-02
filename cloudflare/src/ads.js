@@ -1056,6 +1056,12 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
   if (isAuto && !preview && (await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1") return { error: "운영사가 자동 운영을 전체 멈춤" };
   // 업체명 키워드 — 자동 운영은 1~2위 밖인 업체명 키워드의 입찰가를 내리지 않음 (내 이름 검색을 경쟁사에 내줌)
   if (isAuto && op === "bid_down") {
+    // 광고그룹 입찰가를 내리면 그룹 입찰가를 따르는 업체명 키워드도 같이 내려감 — 그 그룹에 1~2위 밖 업체명 키워드가 있으면 내리지 않음
+    if (String(itemId).startsWith("grp-")) {
+      const kws = (Array.isArray(report && report.items) ? report.items : []).filter((k) => k && String(k.adgroupId || "") === String(itemId) && String(k.id || "").startsWith("nkw-"));
+      const b = kws.find((k) => isBrandKeyword(k.name, client, k) && Number(k.rank) > BRAND_TOP_RANK);
+      if (b) return { error: `이 광고그룹에 업체명 키워드('${b.name}', 평균 ${b.rank}위)가 있어 그룹 입찰가를 내리지 않음` };
+    }
     const it = findItem("naver", report, null, itemId);
     if (it && String(itemId).startsWith("nkw-") && isBrandKeyword(it.name, client, it) && Number(it.rank) > BRAND_TOP_RANK)
       return { error: `업체명 키워드는 평균 ${it.rank}위라 더 내리지 않음 (1위 지키기)` };
@@ -1123,7 +1129,7 @@ export async function spendGuard(db, client, report) {
   // 고객이 '구매만'을 골랐는데 오늘 리포트는 전환 상세 보고서를 못 받아 '모든 전환'(회원가입 · 장바구니 포함)으로 계산됨 →
   // 매출이 부풀어 보여 증액 판정이 나기 쉬움. 그런 날은 광고비를 늘리는 조치를 하지 않는다 (줄이는 쪽은 그대로).
   const cb = (report && report.convBasis) || {};
-  const convFallback = cb.fallback === "failed" || (!!client.conv_basis && client.conv_basis !== "all" && cb.basis === "all" && cb.fallback !== "nodata");
+  const convFallback = cb.fallback === "failed" || cb.fallback === "suspect" || (!!client.conv_basis && client.conv_basis !== "all" && cb.basis === "all" && cb.fallback !== "nodata");
   const capScale = vat ? 1 : 1.1;
   // 하루 상한을 정하지 않은 고객: 자동 운영을 켜기 전 2주 하루 평균의 1.3배를 상한으로 (주간 +15% 가 매주 쌓여 몇 달 뒤 몇 배가 되지 않게)
   let capAuto = 0;
@@ -1140,14 +1146,18 @@ export async function spendGuard(db, client, report) {
   const recent = h && Number(h.n) >= 3 ? Number(h.c) || 0 : 0;
   const capBase = Math.max(base, recent) * capScale;
   let up = 0, down = 0;
-  for (const r of await D.all(db, `SELECT op, before_json, apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at='' AND done_at > ?`,
-    client.customer_id, new Date(Date.now() - 7 * DAY).toISOString())) {
+  // 최근 7일 네이버에 적용한 조치 — 자동 운영뿐 아니라 운영사가 버튼으로 적용한 것도 함께 셈 (겹치면 한도를 넘던 것).
+  // 되돌린 조치는 '되돌린 날'에 반대로 셈 — 되돌려서 늘어난 광고비가 한도 밖으로 새지 않게
+  const since7 = new Date(Date.now() - 7 * DAY).toISOString();
+  for (const r of await D.all(db, `SELECT op, before_json, apply_json, undone_at, done_at FROM ads_actions WHERE customer_id=? AND applied=1
+      AND ((undone_at='' AND done_at > ?) OR undone_at > ?)`, client.customer_id, since7, since7)) {
     let b = {}, ap = {};
     try { b = JSON.parse(r.before_json || "{}") || {}; } catch {}
     try { ap = JSON.parse(r.apply_json || "{}") || {}; } catch {}
     let d = estimateSpendDelta(r.op, b.perDay && b.perDay.cost, ap.beforeValue, ap.afterValue);
     if ((r.op === "budget_up" || r.op === "budget_down") && vat) d *= 1.1;
     if (r.op === "add_keyword") d = Math.max(NEW_KEYWORD_MIN_DAILY, Number(ap.estDaily) || 0);
+    if (r.undone_at) { if (r.done_at > since7) continue; d = -d; }   // 이번 주에 하고 이번 주에 되돌림 = 0 · 지난주 조치를 이번 주에 되돌림 = 반대로
     if (d > 0) up += d; else down += d;
   }
   const cap = capSet || capAuto;
@@ -1352,6 +1362,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     let n = 0;
     for (const chain of chains.values()) {
       if (n >= AUTO_LIMIT.undo) break;
+      if ((await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1") { skipped.push({ name: "되돌리기", reason: "운영사가 자동 운영을 전체 멈춤" }); break; }
       if (chain.some((a) => a.by_who !== "auto")) continue;
       if (isControl(report, { id: chain[0].item_id })) continue;          // 실험 대조군이 된 항목은 되돌리기로도 바꾸지 않음
       let ap0 = {};
