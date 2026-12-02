@@ -129,7 +129,8 @@ export function createAdLike(env, cid, base, headline, description, opts = {}) {
 export const listExtensions = (env, cid, adgroupId, opts = {}) => (!NAVER_ID.test(String(adgroupId || "")) ? Promise.resolve(badId(adgroupId))
   : naverCall(env, cid, "GET", "/ncc/ad-extensions", { ...opts, query: `ownerId=${encodeURIComponent(adgroupId)}` }));
 export const createPromotion = (env, cid, adgroupId, basicText, additionalText, opts = {}) =>
-  naverCall(env, cid, "POST", "/ncc/ad-extensions", { ...opts, body: { ownerId: adgroupId, type: "PROMOTION",
+  // 공식 예제(naver/searchad-apidoc AdManagementSample)처럼 customerId 도 함께
+  naverCall(env, cid, "POST", "/ncc/ad-extensions", { ...opts, body: { customerId: Number(cid), ownerId: adgroupId, type: "PROMOTION",
     adExtension: { basicText, ...(additionalText ? { additionalText } : {}) } } });
 
 // 제외 키워드 — ⚠️ 공식 예제에 없는 엔드포인트다(확인 안 됨). 거절되면 화면이 '직접 등록' 안내와 복사할 목록을 보인다.

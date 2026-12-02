@@ -1545,7 +1545,7 @@ test("홍보문구 등록: 리포트 초안을 그 광고그룹에 · 이미 있
   assert.match(p.label, /당일 출고/);
   assert.equal((await A.applyAction(env2, env.DB, c, { itemId: "ext:grp-a1", op: "add_ext", expected: String(p.after) }, rep, o)).ok, true);
   const post = calls.find((x) => x.m === "POST");
-  assert.deepEqual(post.body, { ownerId: "grp-a1", type: "PROMOTION", adExtension: { basicText: "당일 출고", additionalText: "무료 시안" } });
+  assert.deepEqual(post.body, { customerId: 660003, ownerId: "grp-a1", type: "PROMOTION", adExtension: { basicText: "당일 출고", additionalText: "무료 시안" } });
   assert.match((await A.applyAction(env2, env.DB, c, { itemId: "ext:grp-b1", op: "add_ext", preview: true }, rep, o)).error, /이미 홍보문구/);
   const act = await D.first(env.DB, "SELECT id FROM ads_actions WHERE customer_id='660003' AND op='add_ext'");
   assert.equal((await A.undoAction(env2, env.DB, c, act.id, o)).ok, true);
