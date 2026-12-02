@@ -76,6 +76,8 @@ export const TABLES = [
   "ads_track",
   // 상담 챗봇 — 방문자가 남긴 문의 · 연락처와 담당자 답. 날리면 답하지 못한 문의를 아무도 모른다
   "chat_threads", "chat_messages",
+  // 파워링크 광고주 — 운영사가 등록한 키워드와 매일 쌓은 광고주 · 처음 본 날. 지난 순위는 다시 읽을 수 없다
+  "powerlink_keywords", "powerlink_ads", "powerlink_hits",
 ];
 
 // 일부러 백업하지 않는 표 — 몇 분이면 사라지는 값이라 복원 대상이 아니다.
@@ -362,8 +364,15 @@ export async function runDaily(env) {
   const billing = await runMonthlyBilling(env).catch((e) => ({ error: String(e) }));
   // 상담 챗봇 대화 — 마지막 활동 뒤 1년 지난 것과 빈 대화방을 지운다 (chat.js)
   const chat = await (await import("./chat.js")).purge(env.DB).catch((e) => ({ error: String(e) }));
-  console.log("daily job", JSON.stringify({ expired, reminders, anchor, hooks, leads, press, billing, chat }));
-  return { expired, reminders, anchor, hooks, leads, press, billing, chat };
+  // 파워링크 광고주 — 수집은 5분 크론이 나눠서 하고, 여기서는 오래된 순위 원본만 지운다 (powerlink.js)
+  // 자동 키워드는 일주일에 한 번 정리 · 채운다(켜 둔 경우만) — 09시 수집이 시작되기 바로 전이라 새 키워드가 그날부터 읽힌다
+  const powerlink = await (async () => {
+    const PL = await import("./powerlink.js");
+    await PL.purgeHits(env);
+    return { purged: true, auto: await PL.runAutoKeywords(env) };
+  })().catch((e) => ({ error: String(e) }));
+  console.log("daily job", JSON.stringify({ expired, reminders, anchor, hooks, leads, press, billing, chat, powerlink }));
+  return { expired, reminders, anchor, hooks, leads, press, billing, chat, powerlink };
 }
 
 // 월 구독 결제 — 오늘이 결제일인 조직의 카드에서 이용료를 받는다(billing.js).
@@ -431,6 +440,15 @@ export async function runCron(cron, env, now = Date.now()) {
       await kickAds(env, now).catch((e) => console.log("ads kick error", String((e && e.message) || e).slice(0, 200)));
       const { watchReports } = await import("./adsKick.js");
       await watchReports(env, now).catch((e) => console.log("ads report watch error", String((e && e.message) || e).slice(0, 200)));
+      // 파워링크 광고주 — 키워드 2개 · 홈페이지 하단 6곳씩 나눠 읽는다 (powerlink.js · 이메일은 모으지 않음).
+      // 한꺼번에 몰아 읽지 않으니 네이버 · 상대 서버 · 우리 서버 모두 한 번에 잠깐만 일한다.
+      const { runFooterFill, runKeywordTick } = await import("./powerlink.js");
+      const { syncIfDue } = await import("./powerlinkSheet.js");
+      const logErr = (what) => (e) => console.log(`powerlink ${what} error`, String((e && e.message) || e).slice(0, 200));
+      await runKeywordTick(env, { nowMs: now }).catch(logErr("keyword"));
+      // 구글 시트로 보내는 차례(1시간에 한 번)에는 하단 읽기를 쉰다 — 한 번에 밖으로 부르는 횟수를 50 아래로
+      const sheet = await syncIfDue(env, { nowMs: now }).catch((e) => (logErr("sheet")(e), { error: String(e) }));
+      if (sheet && sheet.skipped) await runFooterFill(env).catch(logErr("footer"));
     }
   } catch (e) {
     error = String((e && e.message) || e).slice(0, 300);

@@ -18,6 +18,7 @@ import * as adsPages from "./adsPages.js";
 import * as adsTrack from "./adsTrack.js";
 import * as chat from "./chat.js";
 import * as chatPages from "./chatPages.js";
+import * as powerlinkPages from "./powerlinkPages.js";
 
 // 나가는 스타일시트에서 주석만 뗀다(아이솔레이트마다 한 번).
 //
@@ -170,6 +171,21 @@ export const GLOBAL = [
   ["POST", "/super/chat/:id/reply", chatPages.superChatReply, "SUPERADMIN"],
   ["POST", "/super/chat/:id/note", chatPages.superChatNote, "SUPERADMIN"],
   ["POST", "/super/chat/:id/status", chatPages.superChatStatus, "SUPERADMIN"],
+  // 파워링크 광고주 — 운영사 영업용. 키워드별 네이버 광고주를 매일 모은다 (powerlink.js · powerlinkPages.js)
+  ["GET", "/super/powerlink", powerlinkPages.superPowerlink, "SUPERADMIN"],
+  ["GET", "/super/powerlink/export", powerlinkPages.superPowerlinkExport, "SUPERADMIN"],
+  ["POST", "/super/powerlink/keyword", powerlinkPages.superPowerlinkAdd, "SUPERADMIN"],
+  ["POST", "/super/powerlink/keyword/remove", powerlinkPages.superPowerlinkRemove, "SUPERADMIN"],
+  ["POST", "/super/powerlink/run", powerlinkPages.superPowerlinkRun, "SUPERADMIN"],
+  ["POST", "/super/powerlink/feed", powerlinkPages.superPowerlinkFeedToken, "SUPERADMIN"],
+  ["POST", "/super/powerlink/keyword/bulk", powerlinkPages.superPowerlinkBulk, "SUPERADMIN"],
+  ["POST", "/super/powerlink/auto", powerlinkPages.superPowerlinkAutoSave, "SUPERADMIN"],
+  ["POST", "/super/powerlink/auto/run", powerlinkPages.superPowerlinkAutoRun, "SUPERADMIN"],
+  ["POST", "/super/powerlink/sheet", powerlinkPages.superPowerlinkSheetSave, "SUPERADMIN"],
+  ["POST", "/super/powerlink/sheet/push", powerlinkPages.superPowerlinkSheetPush, "SUPERADMIN"],
+  ["POST", "/super/powerlink/sheet/clear", powerlinkPages.superPowerlinkSheetClear, "SUPERADMIN"],
+  // 구글 시트(=IMPORTDATA)가 부르는 표 — 로그인 대신 주소 속 열쇠로 연다
+  ["GET", "/powerlink/feed/:token", powerlinkPages.powerlinkFeed],
   ["GET", "/super/sso", adsPages.adsSso],
   ["GET", "/super/ads", adsPages.superAds, "SUPERADMIN"],
   ["GET", "/super/ads/export", ads.superAdsExport, "SUPERADMIN"],
