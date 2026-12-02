@@ -364,9 +364,8 @@ export async function runDaily(env) {
   const billing = await runMonthlyBilling(env).catch((e) => ({ error: String(e) }));
   // 상담 챗봇 대화 — 마지막 활동 뒤 1년 지난 것과 빈 대화방을 지운다 (chat.js)
   const chat = await (await import("./chat.js")).purge(env.DB).catch((e) => ({ error: String(e) }));
-  // 파워링크 광고주 — 운영사가 등록한 키워드마다 네이버 광고 목록을 읽는다 (powerlink.js).
-  // 네이버를 기다리는 시간이 길어 맨 뒤에 둔다 — 앞의 서명 · 결제 작업을 늦추지 않게.
-  const powerlink = await (await import("./powerlink.js")).runPowerlinkCollect(env).catch((e) => ({ error: String(e) }));
+  // 파워링크 광고주 — 수집은 5분 크론이 나눠서 하고, 여기서는 오래된 순위 원본만 지운다 (powerlink.js)
+  const powerlink = await (await import("./powerlink.js")).purgeHits(env).then(() => ({ purged: true })).catch((e) => ({ error: String(e) }));
   console.log("daily job", JSON.stringify({ expired, reminders, anchor, hooks, leads, press, billing, chat, powerlink }));
   return { expired, reminders, anchor, hooks, leads, press, billing, chat, powerlink };
 }
@@ -436,8 +435,10 @@ export async function runCron(cron, env, now = Date.now()) {
       await kickAds(env, now).catch((e) => console.log("ads kick error", String((e && e.message) || e).slice(0, 200)));
       const { watchReports } = await import("./adsKick.js");
       await watchReports(env, now).catch((e) => console.log("ads report watch error", String((e && e.message) || e).slice(0, 200)));
-      // 파워링크 광고주 홈페이지 하단 사업자 정보 — 몇 곳씩 나눠 연다 (powerlink.js · 이메일은 모으지 않음)
-      const { runFooterFill } = await import("./powerlink.js");
+      // 파워링크 광고주 — 키워드 2개 · 홈페이지 하단 6곳씩 나눠 읽는다 (powerlink.js · 이메일은 모으지 않음).
+      // 한꺼번에 몰아 읽지 않으니 네이버 · 상대 서버 · 우리 서버 모두 한 번에 잠깐만 일한다.
+      const { runFooterFill, runKeywordTick } = await import("./powerlink.js");
+      await runKeywordTick(env, { nowMs: now }).catch((e) => console.log("powerlink keyword error", String((e && e.message) || e).slice(0, 200)));
       await runFooterFill(env).catch((e) => console.log("powerlink footer error", String((e && e.message) || e).slice(0, 200)));
     }
   } catch (e) {

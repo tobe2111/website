@@ -2,7 +2,9 @@
 //
 // 앱 공용 스타일(app.css)의 기존 부품(panel · btn · admin-table · kpi · badge)만 쓴다 — app.css 에 손대지 않는다.
 import * as P from "./powerlink.js";
+import * as D from "./db.js";
 import { esc } from "./util.js";
+import { timingSafeEqual, b64uFromBytes } from "./crypto.js";
 import { layout, flash } from "./render.js";
 import { html, back } from "./http.js";
 
@@ -34,7 +36,7 @@ function filters(query) {
 export async function superPowerlink(ctx) {
   const { db, query, csrf } = ctx;
   const f = filters(query);
-  const [kws, rows, n] = await Promise.all([P.listKeywords(db), P.listAds(db, { ...f, limit: 500 }), P.counts(db)]);
+  const [kws, rows, n, feedToken] = await Promise.all([P.listKeywords(db), P.listAds(db, { ...f, limit: 500 }), P.counts(db), D.getSetting(db, P.FEED_KEY)]);
   const hid = `<input type="hidden" name="_csrf" value="${esc(csrf)}" />`;
 
   const kwRows = kws.length ? `<div class="table-scroll"><table class="admin-table"><thead><tr>
@@ -52,11 +54,11 @@ export async function superPowerlink(ctx) {
     <form method="post" action="${HERE}/keyword" class="stack-form compact">${hid}
       <div class="form-two"><label>새 키워드<input type="text" name="keyword" maxlength="40" required placeholder="예) 임플란트, 이혼 변호사, 여성 원피스" /></label>
       <div><button class="btn btn-primary btn-sm">추가하고 지금 수집</button></div></div>
-      <small>넣는 즉시 한 번 모으고, 그 뒤로는 매일 오전 9시에 자동으로 모읍니다. 키워드 하나에 광고 1~25위를 읽습니다.</small>
+      <small>넣는 즉시 한 번 모으고, 그 뒤로는 매일 오전 9시부터 5분마다 ${P.KEYWORDS_PER_TICK}개씩 나눠 모읍니다(${P.MAX_KEYWORDS}개면 오후 1시쯤 끝). 키워드 하나에 광고 1~25위를 읽습니다.</small>
     </form>
     ${kwRows}
     ${kws.length ? `<form method="post" action="${HERE}/run">${hid}<button class="btn btn-ghost btn-sm">모든 키워드 지금 다시 수집</button>
-      <small> — 키워드 수만큼 몇십 초 걸립니다.</small></form>` : ""}
+      <small> — 한꺼번에 읽지 않고, 5분마다 ${P.KEYWORDS_PER_TICK}개씩 다시 읽습니다.</small></form>` : ""}
   </section>`;
 
   const kwOpts = [`<option value="">모든 키워드</option>`, ...kws.map((k) => `<option value="${esc(k.keyword)}"${k.keyword === f.keyword ? " selected" : ""}>${esc(k.keyword)}</option>`)].join("");
@@ -98,6 +100,7 @@ export async function superPowerlink(ctx) {
       <div class="kpi"><span class="kpi-k">키워드</span><b class="kpi-v">${kws.length}</b><span class="kpi-u">개</span></div>
     </div></div>
     ${kwPanel}
+    ${sheetPanel(ctx, feedToken)}
     <section class="panel"><h2 class="panel-title">광고주 <small>${rows.length}곳</small></h2>
       ${filterForm}
       ${table}
@@ -137,7 +140,57 @@ export async function superPowerlinkRemove(ctx) {
 }
 
 export async function superPowerlinkRun(ctx) {
-  const r = await P.runPowerlinkCollect(ctx.env);
-  const failed = r.keywords - r.ok;
-  return back(HERE, `키워드 ${r.keywords}개를 다시 모았습니다 — 처음 보는 곳 ${r.fresh}곳${failed ? ` · 실패 ${failed}개(키워드 표의 상태를 보세요)` : ""}.`, failed > 0);
+  // 키워드가 많으면 한 번에 다 읽는 동안 화면이 멈춘다 — 다시 읽을 목록에 올려 두고 5분 크론이 나눠 읽게 한다
+  await P.requeueAll(ctx.db);
+  const n = (await P.listKeywords(ctx.db)).length;
+  const min = Math.ceil(n / P.KEYWORDS_PER_TICK) * 5;
+  return back(`${HERE}#keywords`, `키워드 ${n}개를 다시 읽을 목록에 올렸습니다 — 5분마다 ${P.KEYWORDS_PER_TICK}개씩, 약 ${min}분 안에 끝납니다.`);
+}
+
+// ---- 구글 시트 연결 ----
+const feedUrl = (ctx, token) => `${new URL(ctx.url).origin}/powerlink/feed/${token}`;
+function sheetPanel(ctx, token) {
+  const hid = `<input type="hidden" name="_csrf" value="${esc(ctx.csrf)}" />`;
+  if (!token) return `<section class="panel" id="sheet"><h2 class="panel-title">구글 시트로 받기</h2>
+    <p>구글 시트 한 칸에 수식 한 줄만 넣으면, 이 표가 시트로 들어가고 약 1시간마다 저절로 새로 고쳐집니다. 구글 계정을 연결할 필요가 없습니다.</p>
+    <form method="post" action="${HERE}/feed">${hid}<button class="btn btn-primary btn-sm">시트 연결 주소 만들기</button></form></section>`;
+  const formula = `=IMPORTDATA("${feedUrl(ctx, token)}")`;
+  return `<section class="panel" id="sheet"><h2 class="panel-title">구글 시트로 받기</h2>
+    <ol>
+      <li>구글 시트를 새로 열고, <b>A1 칸</b>을 누릅니다.</li>
+      <li>아래 수식을 그대로 붙여 넣고 Enter 를 누릅니다.</li>
+      <li>끝입니다. 시트가 약 1시간마다 새 광고주 · 하단 정보를 알아서 가져옵니다. (최근에 본 순으로 ${P.FEED_ROWS.toLocaleString()}곳까지)</li>
+    </ol>
+    <p><input type="text" readonly value="${esc(formula)}" onclick="this.select()" style="width:100%" aria-label="구글 시트 수식" /></p>
+    <p class="panel-hint">이 주소를 아는 사람은 누구나 표를 볼 수 있습니다. 시트는 회사 사람에게만 공유하세요.
+      주소가 밖으로 나갔다면 아래 버튼으로 새로 만드세요 — 옛 주소는 바로 끊기고, 시트의 수식도 새 주소로 바꿔야 합니다.</p>
+    <form method="post" action="${HERE}/feed" onsubmit="return confirm('지금 시트에 연결된 옛 주소가 끊깁니다. 새로 만들까요?')">${hid}
+      <button class="btn btn-ghost btn-sm">주소 새로 만들기(옛 주소 끊기)</button></form>
+  </section>`;
+}
+
+export async function superPowerlinkFeedToken(ctx) {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  await D.setSetting(ctx.db, P.FEED_KEY, b64uFromBytes(bytes));
+  return back(`${HERE}#sheet`, "시트 연결 주소를 만들었습니다. 수식을 구글 시트에 붙여 넣으세요.");
+}
+
+/** 구글 시트가 부르는 주소 — 로그인 없이, 주소 속 열쇠로만 연다. 1시간 동안 같은 결과를 캐시에서 준다. */
+export async function powerlinkFeed(ctx) {
+  const { db, params, url } = ctx;
+  const want = await D.getSetting(db, P.FEED_KEY);
+  const got = String(params.token || "");
+  if (!want || got.length !== want.length || !timingSafeEqual(got, want))
+    return new Response("not found", { status: 404, headers: { "cache-control": "no-store" } });
+  const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+  const key = new Request(new URL(url).origin + "/powerlink/feed/" + got);
+  if (cache) { const hit = await cache.match(key); if (hit) return hit; }
+  const rows = await P.listAds(db, { limit: P.FEED_ROWS });
+  const res = new Response(P.toCsv(rows, { bom: false }), { headers: {
+    "content-type": "text/csv; charset=utf-8",
+    "cache-control": `public, max-age=${P.FEED_CACHE_SEC}`,
+    "x-robots-tag": "noindex",
+  } });
+  if (cache) await cache.put(key, res.clone()).catch(() => {});
+  return res;
 }

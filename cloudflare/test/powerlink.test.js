@@ -164,3 +164,48 @@ test("운영사 화면 — 운영사만 보고, 키워드를 넣으면 바로 �
     assert.match(await (await s.get("/super")).text(), /href="\/super\/powerlink"/, "운영사 콘솔에서 들어갈 수 있다");
   } finally { globalThis.fetch = real; }
 });
+
+test("5분 작업 — 키워드를 몇 개씩만, 오늘 안 읽은 것만, 09시부터 읽는다 · '모두 다시' 는 목록에만 올린다", async () => {
+  const env = await env0(); const db = env.DB;
+  for (const k of ["a", "b", "c"]) await P.addKeyword(db, k);
+  const seen = [];
+  const fetcher = async (kw) => { seen.push(kw); return { ads: P.parseAds(page(item(`https://${kw}.kr`, kw, "t"))) }; };
+  const at = (h) => Date.UTC(2026, 11, 3, h - 9, 0); // 12/3 h시(KST)
+  // 등록만 하고 한 번도 안 읽은 키워드는 09시 전이라도 읽는다(넣자마자 비어 있지 않게)
+  assert.equal((await P.runKeywordTick(env, { fetcher, nowMs: at(7), limit: 2 })).keywords, 2);
+  assert.equal((await P.runKeywordTick(env, { fetcher, nowMs: at(7), limit: 2 })).keywords, 1);
+  assert.equal((await P.runKeywordTick(env, { fetcher, nowMs: at(8), limit: 2 })).keywords, 0, "이미 읽은 것은 09시 전에 다시 읽지 않는다");
+  // 다음 날 09시부터 다시 — 한 번에 2개씩
+  await D.run(db, "UPDATE powerlink_keywords SET last_run_at='2026-12-02 01:00:00'");
+  assert.equal((await P.runKeywordTick(env, { fetcher, nowMs: at(8), limit: 2 })).keywords, 0, "09시 전엔 쉰다");
+  assert.equal((await P.runKeywordTick(env, { fetcher, nowMs: at(9), limit: 2 })).keywords, 2);
+  assert.equal((await P.runKeywordTick(env, { fetcher, nowMs: at(9), limit: 2 })).keywords, 1);
+  assert.equal((await P.runKeywordTick(env, { fetcher, nowMs: at(10), limit: 2 })).keywords, 0, "오늘 다 읽었으면 쉰다");
+  await P.requeueAll(db);
+  assert.equal((await P.runKeywordTick(env, { fetcher, nowMs: at(10), limit: 5 })).keywords, 3, "'모두 다시' 뒤엔 다시 읽는다");
+  assert.equal(seen.length, 9);
+});
+
+test("구글 시트 연결 — 주소 속 열쇠가 맞을 때만 표를 주고, 새로 만들면 옛 주소는 끊긴다", async () => {
+  const env = makeEnv();
+  const s = await superLogin(env);
+  await ensureSchema(env.DB);
+  await P.addKeyword(env.DB, "임플란트");
+  await P.collectKeyword(env.DB, "임플란트", { fetcher: fake({ "임플란트": [item("https://barun.kr", "바른치과", "t")] }) });
+  await D.run(env.DB, "UPDATE powerlink_ads SET biz_no='214-86-12345'");
+  assert.equal((await worker.fetch(new Request(B + "/powerlink/feed/anything"), env)).status, 404, "주소를 만들기 전엔 아무것도 안 준다");
+  await s.post("/super/powerlink/feed", {});
+  const html = await (await s.get("/super/powerlink")).text();
+  const url = (/=IMPORTDATA\(&quot;([^&]+)&quot;\)/.exec(html) || [])[1];
+  assert.ok(url && url.startsWith(B + "/powerlink/feed/"), "화면에 시트 수식이 뜬다");
+  const ok = await worker.fetch(new Request(url), env);
+  assert.equal(ok.status, 200);
+  assert.match(ok.headers.get("content-type"), /text\/csv/);
+  const csv = await ok.text();
+  assert.ok(csv.startsWith("업체명,"), "시트 첫 칸이 깨지지 않게 BOM 없이");
+  assert.match(csv, /barun\.kr/); assert.match(csv, /214-86-12345/);
+  assert.ok(!csv.includes("@"));
+  assert.equal((await worker.fetch(new Request(url.slice(0, -1) + (url.endsWith("A") ? "B" : "A")), env)).status, 404, "한 글자만 달라도 안 준다");
+  await s.post("/super/powerlink/feed", {});
+  assert.equal((await worker.fetch(new Request(url), env)).status, 404, "새로 만들면 옛 주소는 끊긴다");
+});

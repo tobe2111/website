@@ -10,7 +10,11 @@
 
 import * as D from "./db.js";
 
-export const MAX_KEYWORDS = 20;      // 일일 작업 한 번에 네이버를 부르는 횟수 상한 (워커 하위 요청 한도 · 네이버 부담)
+// 키워드는 한꺼번에 읽지 않는다 — 5분 크론마다 몇 개씩, 그날 아직 안 읽은 것만 읽는다.
+// 네이버에는 몇 분에 한 번꼴로만 가고, 서버도 한 번에 잠깐만 일한다. 100개면 오전 중(약 4시간)에 다 돈다.
+export const MAX_KEYWORDS = 100;
+export const KEYWORDS_PER_TICK = 2;  // 5분마다 읽는 키워드 수 → 하루 최대 576개 (등록 상한 100개는 넉넉히 하루 안에 끝난다)
+export const START_HOUR_KST = 9;     // 매일 이 시각부터 그날 수집을 시작한다
 export const KEEP_HITS_DAYS = 180;   // 날짜별 순위 원본 보관 기간
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
@@ -118,6 +122,7 @@ export async function collectKeyword(db, keyword, { today = kstToday(), fetcher 
 }
 
 /** 일일 작업 — 등록된 키워드 전부 (scheduled.js runDaily) */
+/** 등록된 키워드를 지금 전부 읽는다 — '모든 키워드 지금 다시 수집' 버튼 · 시험용 */
 export async function runPowerlinkCollect(env, { fetcher, today = kstToday() } = {}) {
   const db = env.DB;
   const kws = (await listKeywords(db)).slice(0, MAX_KEYWORDS);
@@ -126,9 +131,29 @@ export async function runPowerlinkCollect(env, { fetcher, today = kstToday() } =
     out.push(await collectKeyword(db, k.keyword, { today, fetcher }));
     if (!fetcher) await new Promise((r) => setTimeout(r, 1500)); // 네이버에 부담 주지 않게 천천히
   }
-  await D.run(db, "DELETE FROM powerlink_hits WHERE day < date(?, ?)", today, `-${KEEP_HITS_DAYS} days`);
   return { keywords: kws.length, ok: out.filter((o) => !o.error).length, fresh: out.reduce((s, o) => s + (o.fresh || 0), 0) };
 }
+
+/** 5분 크론 — 오늘(KST) 아직 안 읽은 키워드를 몇 개씩 읽는다. 09시 전에는 쉰다. */
+export async function runKeywordTick(env, { fetcher, nowMs = Date.now(), limit = KEYWORDS_PER_TICK } = {}) {
+  const db = env.DB;
+  const today = kstToday(nowMs);
+  // 09시 전에는 '지금 다시 모으기' 로 비워 둔 것(last_run_at='')만 읽는다
+  const early = new Date(nowMs + 9 * 3600e3).getUTCHours() < START_HOUR_KST;
+  // last_run_at 은 UTC 로 적힌다 — 9시간 더해 한국 날짜로 비교한다
+  const due = await D.all(db, `SELECT keyword FROM powerlink_keywords
+    WHERE last_run_at = '' ${early ? "" : "OR date(last_run_at, '+9 hours') < ?"} ORDER BY last_run_at, created_at LIMIT ?`, ...(early ? [] : [today]), limit);
+  const out = [];
+  for (const k of due) out.push(await collectKeyword(db, k.keyword, { today, fetcher }));
+  return { keywords: due.length, ok: out.filter((o) => !o.error).length, fresh: out.reduce((s, o) => s + (o.fresh || 0), 0) };
+}
+
+/** '모든 키워드 지금 다시 수집' — 한꺼번에 읽지 않고, 5분 크론이 다시 집어 가도록 표시만 한다 */
+export const requeueAll = (db) => D.run(db, "UPDATE powerlink_keywords SET last_run_at=''");
+
+/** 일일 작업 — 오래된 순위 원본만 지운다(수집은 5분 크론이 나눠서 한다) */
+export const purgeHits = (env, today = kstToday()) =>
+  D.run(env.DB, "DELETE FROM powerlink_hits WHERE day < date(?, ?)", today, `-${KEEP_HITS_DAYS} days`);
 
 // ---- 읽기 ----
 /** 광고주 목록. keyword 를 주면 그 키워드에 걸린 적 있는 곳만, onlyNew 면 오늘 처음 본 곳만. */
@@ -141,11 +166,16 @@ export async function listAds(db, { keyword = "", onlyNew = false, inquiry = fal
   const rows = await D.all(db, `SELECT a.* FROM powerlink_ads a ${where.length ? "WHERE " + where.join(" AND ") : ""}
     ORDER BY a.last_seen DESC, a.days DESC, a.name LIMIT ?`, ...args, limit);
   if (!rows.length) return rows;
-  // 가장 최근에 본 날의 키워드별 순위를 붙인다
-  const hits = await D.all(db, `SELECT h.key, h.keyword, h.rank FROM powerlink_hits h
-    JOIN powerlink_ads a ON a.key = h.key AND a.last_seen = h.day ORDER BY h.keyword, h.rank`);
+  // 가장 최근에 본 날의 키워드별 순위를 붙인다 — 보여 줄 업체 것만, 90개씩 나눠 묻는다
+  // (쌓인 순위 전체를 읽지 않는다. D1 은 한 질의에 값을 100개까지만 받는다)
   const by = new Map();
-  for (const h of hits) { if (!by.has(h.key)) by.set(h.key, []); by.get(h.key).push(`${h.keyword}(${h.rank}위)`); }
+  for (let i = 0; i < rows.length; i += 90) {
+    const part = rows.slice(i, i + 90);
+    const hits = await D.all(db, `SELECT h.key, h.keyword, h.rank FROM powerlink_hits h
+      JOIN powerlink_ads a ON a.key = h.key AND a.last_seen = h.day
+      WHERE h.key IN (${part.map(() => "?").join(",")}) ORDER BY h.keyword, h.rank`, ...part.map((r) => r.key));
+    for (const h of hits) { if (!by.has(h.key)) by.set(h.key, []); by.get(h.key).push(`${h.keyword}(${h.rank}위)`); }
+  }
   for (const r of rows) r.ranks = (by.get(r.key) || []).join(", ");
   return rows;
 }
@@ -159,14 +189,14 @@ export async function counts(db, today = kstToday()) {
 
 // ---- 엑셀(CSV) ----
 const cell = (v) => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-export function toCsv(rows) {
+export function toCsv(rows, { bom = true } = {}) {
   const head = ["업체명", "홈페이지", "광고 제목", "광고 문구", "광고 집행 기간", "최근 노출 키워드(순위)", "처음 본 날", "마지막 본 날", "본 날 수",
     "상호", "대표자", "사업자등록번호", "주소", "대표 전화", "통신판매업 신고번호", "제휴·가맹 문의 페이지", "하단 정보 읽은 날", "하단 정보 메모"];
   const body = rows.map((r) => [r.name, r.url, r.title, r.descr, r.period, r.ranks, r.first_seen, r.last_seen, r.days,
     r.biz_name, r.ceo, r.biz_no, r.address, r.phone, r.mail_order_no, r.inquiry_url, String(r.footer_at || "").slice(0, 10), r.footer_error]);
   // 엑셀에서 수식으로 읽히지 않게(= + - @ 로 시작하는 칸) 앞에 ' 를 붙인다
   const safe = (v) => (/^[=+\-@\t]/.test(String(v ?? "")) ? "'" + v : v);
-  return "﻿" + [head, ...body].map((r) => r.map((v) => cell(safe(v))).join(",")).join("\r\n") + "\r\n";
+  return (bom ? "\uFEFF" : "") + [head, ...body].map((r) => r.map((v) => cell(safe(v))).join(",")).join("\r\n") + "\r\n";
 }
 
 // ---- 홈페이지 하단(푸터) 사업자 정보 ----
@@ -175,7 +205,7 @@ export function toCsv(rows) {
 // 이메일 주소는 뽑지도, 저장하지도 않는다 — 정보통신망법 제50조의2(이메일 자동 수집 금지).
 // 뽑은 값에 @ 가 섞여 들어와도 지운다.
 // 네이버를 부르는 일일 작업과 겹치지 않게 5분 크론에서 몇 곳씩 나눠 연다(하위 요청 한도 · 상대 서버 부담).
-export const FOOTER_PER_TICK = 4;     // 5분마다 여는 홈페이지 수 → 하루 최대 약 1,150곳
+export const FOOTER_PER_TICK = 6;     // 5분마다 여는 홈페이지 수 → 하루 최대 약 1,700곳
 export const FOOTER_REFRESH_DAYS = 30; // 한 번 읽은 곳은 30일 뒤에 다시 본다
 const FOOTER_MAX_BYTES = 1_500_000;
 
@@ -301,3 +331,11 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = FOOTER
   }
   return { opened: done, found };
 }
+
+// ---- 구글 시트 연결 ----
+// 구글 시트 칸에 =IMPORTDATA("주소") 한 줄만 넣으면 시트가 이 표를 알아서 가져가 갱신한다(약 1시간마다).
+// 구글 계정 열쇠를 우리 서버에 맡길 필요가 없다. 주소 자체가 열쇠라 운영사 화면에서만 보이고, 새로 만들면 옛 주소는 죽는다.
+// 시트가 자주 불러도 DB 를 매번 읽지 않게 1시간 동안 같은 결과를 내준다(Cloudflare 캐시).
+export const FEED_KEY = "powerlink_feed_token";
+export const FEED_ROWS = 20000;       // 시트로 보내는 최대 줄 수(최근에 본 순)
+export const FEED_CACHE_SEC = 3600;
