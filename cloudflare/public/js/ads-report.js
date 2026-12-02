@@ -163,7 +163,7 @@
       '<p class="ads-muted ads-small">' + esc(p.since || "") + " ~ " + esc(p.until || "") + " (" + esc(days) + "일) · " + (NOMARGIN ? "마진율 입력 전" : "마진 " + esc(st.margin != null ? st.margin : "-") + "% 기준") +
       (Number(st.refund) > 0 ? " · 반품·취소 " + esc(st.refund) + "% 반영" : "") +
       (R.convBasis && R.convBasis.name ? ' · <span class="ads-tag">' + esc(R.convBasis.name) + " 기준</span>" : "") + "</p></div>" +
-      '<p class="ads-muted ads-small">업데이트 ' + esc(String(R.generatedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>");
+      '<p class="ads-muted ads-small">업데이트 ' + esc(String(R.generatedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>", "ads-headpanel");
     var effNote = LEADS ? '<div class="ads-alert is-info"><b>홈페이지 문의 추적으로 판단했습니다</b><p>광고로 들어온 손님이 전화 · 카톡 · 상담 신청을 몇 번 했는지 키워드별로 세어, ' +
       "계정 평균보다 문의를 싸게 받는 키워드는 키우고 비싸게 받는 키워드는 줄이도록 판단했습니다. 문의 1건이 평균 얼마의 매출로 이어지는지 알려 주시면 실제 이익까지 계산해 드립니다.</p></div>"
       : EFF ? '<div class="ads-alert is-info"><b>이 계정은 전환 추적이 설정돼 있지 않습니다</b><p>그래서 광고로 실제 남은 돈(이익)은 계산할 수 없고, 클릭 효율로만 판단했습니다. ' +
@@ -435,8 +435,8 @@
       // 효율 모드에서는 이익 선이 늘 0 이라 그리지 않는다
       window.AdsChart.daily(document.getElementById("nv-c1"), rowsD, EFF
         ? [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }]
-        : [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }, { key: "sales", label: "전환매출", type: "line", color: "#d97706" },
-          NOMARGIN ? { key: "sales", label: "전환매출", type: "line", color: "#d97706" } : { key: "profit", label: "실제 이익", type: "line", color: "#059669" }],
+        : NOMARGIN ? [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }, { key: "sales", label: "전환매출", type: "line", color: "#d97706" }]
+        : [{ key: "cost", label: "광고비", type: "bar", color: "#cbd5e1" }, { key: "sales", label: "전환매출", type: "line", color: "#d97706" }, { key: "profit", label: "실제 이익", type: "line", color: "#059669" }],
         { extra: function (r) { return "클릭 " + cnt(r.clk) + "회" + (r.conv ? " · 전환 " + cnt(r.conv) + "건" : "") + (r.leads ? " · 문의 " + cnt(r.leads) + "건" : ""); } });
       window.AdsChart.donut(document.getElementById("nv-c2"), donutData(R.byVerdict));
     });
@@ -519,7 +519,7 @@
       '<p class="ads-muted ads-small">' + (p.since ? esc(p.since) + " ~ " + esc(p.until) + " · " : "") + "마진 " + esc(st.margin != null ? st.margin : "-") + "% · " +
       (st.basis === "dSales1" ? "직접 전환 1일" : st.basis === "tSales14" ? "쿠팡 표시 그대로" : "직접 전환 14일") + " 기준" + (st.vat ? " · 광고비 부가세 포함" : "") + "</p></div>" +
       '<p class="ads-muted ads-small">올린 날 ' + esc(String(C.uploadedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>" +
-      '<p class="ads-muted ads-small">쿠팡은 광고 데이터를 자동으로 가져올 수 없어, 쿠팡 광고센터에서 받은 보고서' + (C.fileName ? "(" + esc(C.fileName) + ")" : "") + " 기준입니다. 매일 바뀌지 않습니다.</p>");
+      '<p class="ads-muted ads-small">쿠팡은 광고 데이터를 자동으로 가져올 수 없어, 쿠팡 광고센터에서 받은 보고서' + (C.fileName ? "(" + esc(C.fileName) + ")" : "") + " 기준입니다. 매일 바뀌지 않습니다.</p>", "ads-headpanel");
     var kpis = '<div class="ads-kpis">' +
       kpi("광고비", won(t.cost), "클릭 " + cnt(t.clk) + "회 · 클릭당 " + won(n(t.clk) ? n(t.cost) / n(t.clk) : 0)) +
       kpi("쿠팡 표시 ROAS", pct(t.roas), "표시 매출 " + won(t.reported), "is-warn") +
@@ -780,7 +780,7 @@
   // 예시 리포트(/ads/demo) — 실제 고객이 아니라는 표시와 다음 행동
   var demoBar = data.demo ? panel('<p class="ads-eyebrow">예시 리포트</p><h1 class="ads-h2">매일 아침 이런 리포트를 받습니다</h1>' +
     '<p class="ads-sub">아래는 가상의 가게로 만든 예시입니다. 실제 고객 정보는 없습니다. 내 광고로 보고 싶다면 무료 분석 도구에 광고 보고서를 올려 보세요.</p>' +
-    '<div class="ads-actions"><a class="btn btn-primary" href="/ads/tool">무료로 내 광고 분석해 보기</a><a class="btn btn-ghost" href="/ads">서비스 소개</a></div>') : "";
+    '<div class="ads-actions"><a class="btn btn-primary" href="/ads/tool">무료로 내 광고 분석해 보기</a><a class="btn btn-ghost" href="/ads">서비스 소개</a></div>', "ads-demobar") : "";
   var setupLink = data.base ? '<p class="ads-small"><a href="' + esc(data.base) + '/setup">⚙ 설정 (마진 · 목표 · 네이버 키 · 자동 운영)</a></p>' : "";
   app.innerHTML = demoBar + setupLink + alertBox + tabs + panes.map(function (p, i) {
     return '<div class="ads-pane" role="tabpanel" id="pane-' + p[0] + '"' + (i === 0 ? "" : " hidden") + ">" + p[2]() + "</div>";
