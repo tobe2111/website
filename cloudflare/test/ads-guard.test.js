@@ -966,3 +966,24 @@ test("제외 키워드 되돌리기: 네이버에서 지움 (등록 번호 · �
   assert.equal((await A.listActions(env.DB, "5098"))[0].undone_at, "");
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
+
+test("자동 브레이크: 자동 운영이 바꾼 뒤 실제 광고비가 3일 평균 40% 넘게 늘면 쉼 (되돌리기는 함) · 자동 조치가 없으면 안 걸림", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  await A.syncClients(env.DB, [{ id: "5099", name: "브레이크" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5099'");
+  const c = await A.getClient(env.DB, "5099");
+  const day = 86400000;
+  for (let i = 0; i < 17; i++) {
+    const d = new Date(Date.now() - (i + 1) * day).toISOString().slice(0, 10);
+    await D.run(env.DB, "INSERT OR REPLACE INTO ads_history (customer_id, date, cost, profit) VALUES ('5099', ?, ?, 0)", d, i < 3 ? 160000 : 100000);
+  }
+  assert.equal(await A.autoBrake(env.DB, c), "");          // 자동 조치가 없으면 원인이 자동 운영이 아님
+  await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, campaign, action, memo, done_at, before_json, by_who, op, applied, apply_json)
+    VALUES ('5099','naver','nkw-q','q','c','입찰가 올림','',?,'{}','auto','bid_up',1,'{}')`, new Date(Date.now() - 2 * day).toISOString());
+  assert.match(await A.autoBrake(env.DB, c), /자동 브레이크/);
+  const rep = { generatedAt: new Date().toISOString(), totals: { cost: 2800000 }, alerts: [], items: [], period: { since: "2026-11-01", until: "2026-11-28", days: 28 } };
+  await A.saveReport(env.DB, "5099", rep, JSON.stringify(rep));
+  assert.match(String((await runAP(envKeys, env.DB, c, "bids", {}, "2026-12-01")).skipped), /자동 브레이크/);
+  assert.doesNotMatch(String((await runAP(envKeys, env.DB, c, "undo", {}, "2026-12-01")).skipped || ""), /자동 브레이크/);
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
