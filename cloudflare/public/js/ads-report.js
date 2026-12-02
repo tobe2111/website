@@ -52,7 +52,9 @@
         return;
       }
       flush();
-      out.push(i === 0 ? '<p class="ads-cm-lead">' + esc(l) + "</p>" : '<p class="ads-cm-p">' + esc(l) + "</p>");
+      var st = i === 0 ? /^(좋음|주의|위험)\s*[:：]\s*(.*)$/.exec(l) : null;
+      out.push(i === 0 ? '<p class="ads-cm-lead">' + (st ? '<span class="ads-cm-st is-' + { "좋음": "ok", "주의": "warn", "위험": "bad" }[st[1]] + '">' + st[1] + "</span> " + esc(st[2]) : esc(l)) + "</p>"
+        : '<p class="ads-cm-p">' + esc(l) + "</p>");
     });
     flush();
     if (key) out.push('<div class="ads-cm-key"><span>이번 주 가장 중요한 한 가지</span><b>' + esc(key) + "</b></div>");
