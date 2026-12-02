@@ -201,10 +201,11 @@ export async function syncClients(db, list) {
       ON CONFLICT(customer_id) DO UPDATE SET naver_name=excluded.naver_name,
         login_id=CASE WHEN excluded.login_id != '' THEN excluded.login_id ELSE ads_clients.login_id END`, ...args);
   }
+  const addedIds = before.size ? rows.filter((r) => !before.has(r.id)).map((r) => r.id) : []; // 맨 처음 연동(전부 새것)은 빼고
   const added = rows.filter((r) => !before.has(r.id)).length;
   const clients = {};
   for (const r of await listClients(db)) clients[r.customer_id] = clientOut(r);
-  return { added, clients };
+  return { added, addedIds, clients };
 }
 
 const numOr0 = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -311,6 +312,10 @@ export async function handleApi({ env, db, url, request }) {
     if (body.error) return jres({ error: body.error }, body.status);
     const out = await syncClients(db, body.value && body.value.clients);
     await D.setSetting(db, SYNC_LAST_KEY, new Date().toISOString());
+    // 네이버에서 관리 권한을 새로 받은 업체 — 다음 날 아침까지 기다리지 않게 그 업체만 시험 분석을 바로 요청
+    // (시험 = 메일은 운영사에게만 · 광고는 안 바꿈). 운영사가 걸어 둔 요청이 있으면 그 요청에 덧붙이거나(일부 고객) 그대로 둠(전체)
+    if (out.addedIds && out.addedIds.length) await requestNewClients(db, out.addedIds).catch(() => {});
+    delete out.addedIds;
     if (url.searchParams.get("mode") === "send") await D.setSetting(db, SEND_LAST_KEY, new Date().toISOString());
     return jres(out);
   }
@@ -1812,6 +1817,20 @@ export async function superAdsRunRequest(ctx) {
   } catch {}
   return back(only ? `${HERE}#c-${only.split(",")[0]}` : `${HERE}#sync`, `${only ? "이 고객만 " : ""}${RUN_REQ_MODES[mode]}${learn ? " + 과거 데이터 학습" : ""}을 ${now ? "지금 시작했습니다 (1~2분 뒤 GitHub 에서 돌기 시작" + (only ? ", 3~5분이면 리포트가 생김)" : ")") : "요청했습니다. 보통 10~15분 안에 시작"}. 끝나면 '마지막 자동 실행' 시각이 바뀝니다.`);
 }
+export async function requestNewClients(db, ids) {
+  const fresh = ids.filter((x) => /^\d{3,20}$/.test(x)).slice(0, 10);
+  if (!fresh.length) return;
+  let cur = null;
+  try { cur = JSON.parse((await D.getSetting(db, RUN_REQ_KEY)) || "null"); } catch { cur = null; }
+  if (cur && cur.mode && !cur.startedAt) {          // 아직 시작 안 한 요청만 손댐 (시작한 것은 끝난 요청)
+    if (!cur.only) return;                        // 이미 전체 실행이 기다리는 중 — 새 업체도 거기에 들어감
+    const merged = [...new Set([...String(cur.only).split(","), ...fresh])].slice(0, 20).join(",");
+    await D.setSetting(db, RUN_REQ_KEY, JSON.stringify({ ...cur, only: merged }));
+    return;
+  }
+  await requestRun(db, { mode: "test", only: fresh.join(","), by: "새로 연동된 업체" });
+}
+
 export async function requestRun(db, { mode = "test", learn = false, only = "", by = "" } = {}) {
   await D.setSetting(db, RUN_REQ_KEY, JSON.stringify({ mode, learn, ...(only ? { only } : {}), at: new Date().toISOString(), by }));
 }
