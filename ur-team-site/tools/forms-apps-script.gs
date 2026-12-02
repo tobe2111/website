@@ -1,0 +1,97 @@
+// 유어팀 계약서 양식 다리 — ur-team.com/forms/ 가 이 스크립트를 거쳐 구글 드라이브의 양식 목록과 파일을 받아 갑니다.
+//
+// 왜 이렇게 하나: 드라이브 파일을 '링크 공개'로 바꾸거나 한 폴더로 옮기지 않아도 됩니다.
+//   이 스크립트는 드라이브 주인(유어팀 계정)의 권한으로 돌고, 홈페이지 서버만 아는 비밀 열쇠(TOKEN)가 있어야 답합니다.
+//   또 '양식 목록에 있는 파일'만 내보냅니다 — 다른 드라이브 파일은 ID 를 알아도 받을 수 없습니다.
+//
+// 어떤 폴더를 양식으로 보나:
+//   내 드라이브 맨 위(또는 스크립트 속성 FOLDER_ID 로 정한 폴더) 바로 아래 폴더 중,
+//   안에 '1.hwp', '2.doc' 처럼 숫자 이름의 문서 파일만 들어 있는 폴더 = 양식 하나. 폴더 이름이 양식 이름입니다.
+//   (사업 자료 폴더처럼 다른 이름의 파일이 섞인 폴더는 빠집니다.)
+//
+// 설치 방법은 ur-team-site/README.md 의 '계약서 양식 연결하기' 에 있습니다.
+
+const FILE_RE = /^\d+\.(hwp|hwpx|doc|docx|pdf)$/i;
+const INDEX_NAME = "urteam-forms-index.json";
+
+// 처음 한 번 편집기에서 실행: 열쇠를 만들고, 목록을 만들고, 매일 새벽 4시에 목록을 다시 만들게 예약합니다.
+function setup() {
+  const props = PropertiesService.getScriptProperties();
+  let token = props.getProperty("TOKEN");
+  if (!token) {
+    token = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
+    props.setProperty("TOKEN", token);
+  }
+  const n = rebuildIndex();
+  ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === "rebuildIndex").forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger("rebuildIndex").timeBased().everyDays(1).atHour(4).create();
+  Logger.log("양식 " + n + "개를 찾았습니다.");
+  Logger.log("Cloudflare 에 넣을 FORMS_TOKEN = " + token);
+}
+
+// 드라이브를 훑어 양식 목록을 만들어 둡니다(드라이브에 같은 이름의 JSON 파일로 저장). 돌려주는 값: 양식 수.
+function rebuildIndex() {
+  DriveApp.getRootFolder(); // 드라이브 권한을 받게 하는 줄 — 지우지 마세요
+  const props = PropertiesService.getScriptProperties();
+  const parent = props.getProperty("FOLDER_ID") || "root";
+  const folders = list_("'" + parent + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false", "id,name");
+  const byId = {};
+  folders.forEach((f) => { byId[f.id] = { name: f.name, files: [], other: false }; });
+  const files = list_("mimeType != 'application/vnd.google-apps.folder' and trashed = false and 'me' in owners", "id,name,parents,size");
+  files.forEach((f) => {
+    (f.parents || []).forEach((p) => {
+      const g = byId[p]; if (!g) return;
+      if (FILE_RE.test(f.name)) g.files.push({ id: f.id, ext: f.name.split(".").pop().toLowerCase(), size: Number(f.size) || 0 });
+      else g.other = true;
+    });
+  });
+  const items = Object.keys(byId).map((k) => byId[k]).filter((g) => g.files.length && !g.other)
+    .map((g) => ({ name: g.name, files: g.files.sort((a, b) => a.ext.localeCompare(b.ext)) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  const json = JSON.stringify({ updated: new Date().toISOString(), items: items });
+  let file = null;
+  const id = props.getProperty("INDEX_FILE");
+  if (id) { try { file = DriveApp.getFileById(id); file.setContent(json); } catch (e) { file = null; } }
+  if (!file) { file = DriveApp.createFile(INDEX_NAME, json, MimeType.PLAIN_TEXT); props.setProperty("INDEX_FILE", file.getId()); }
+  return items.length;
+}
+
+// 홈페이지 서버가 부르는 곳. ?action=index | ?action=file&id=… , 둘 다 &token=… 이 맞아야 답합니다.
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  const token = PropertiesService.getScriptProperties().getProperty("TOKEN");
+  if (!token || p.token !== token) return out_({ error: "token" });
+  if (p.action === "index") return out_(readIndex_());
+  if (p.action === "file") {
+    const idx = readIndex_();
+    const ok = (idx.items || []).some((it) => it.files.some((f) => f.id === p.id));
+    if (!ok) return out_({ error: "notfound" });
+    const b = DriveApp.getFileById(p.id).getBlob();
+    return out_({ mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) });
+  }
+  return out_({ error: "action" });
+}
+
+function readIndex_() {
+  const id = PropertiesService.getScriptProperties().getProperty("INDEX_FILE");
+  if (!id) { rebuildIndex(); return readIndex_(); }
+  return JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString());
+}
+
+function list_(q, fields) {
+  const out = [];
+  let pageToken = "";
+  do {
+    const qs = { q: q, fields: "nextPageToken,files(" + fields + ")", pageSize: "1000" };
+    if (pageToken) qs.pageToken = pageToken;
+    const url = "https://www.googleapis.com/drive/v3/files?" + Object.keys(qs).map((k) => k + "=" + encodeURIComponent(qs[k])).join("&");
+    const r = JSON.parse(UrlFetchApp.fetch(url, { headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() } }).getContentText());
+    (r.files || []).forEach((f) => out.push(f));
+    pageToken = r.nextPageToken || "";
+  } while (pageToken);
+  return out;
+}
+
+function out_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
