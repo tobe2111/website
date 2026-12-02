@@ -58,7 +58,8 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
     const won = await db.prepare("UPDATE settings SET value=? WHERE key=? AND value=?").bind(claimed, RUN_REQ_KEY, raw).run()
       .then((x) => (x && x.meta ? x.meta.changes : 1) > 0).catch(() => true);
     if (won) {
-      const r = await dispatch(token, "naver-ads-report.yml", { mode: req.mode, learn: req.mode === "test" && req.learn ? "true" : "false" }, fetchImpl);
+      const r = await dispatch(token, "naver-ads-report.yml", { mode: req.mode, learn: req.mode === "test" && req.learn ? "true" : "false",
+        ...(req.only ? { only: String(req.only) } : {}) }, fetchImpl);
       if (r.ok) done.push(`run:${req.mode}`);
       else {
         await D.setSetting(db, RUN_REQ_KEY, JSON.stringify({ ...req, fails: (req.fails || 0) + 1 }));   // 세 번까지만 다시 시도

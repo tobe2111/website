@@ -510,6 +510,8 @@ function authorize(user, auth, assoc, wantPath = "") {
   return false;
 }
 
+let adsPublicMem = "";   // ads.* 공개 주소 (한 번 기억하면 같은 워커 안에서는 다시 안 씀)
+
 export default {
   async fetch(request, env) {
     try {
@@ -701,6 +703,10 @@ async function handle(request, env) {
 
   // 광고 리포트 전용 주소(ads.ur-team.com 처럼 'ads.' 로 시작하는 도메인) — 첫 화면을 광고 리포트 소개로.
   // 나머지 주소(/ads/r/…, /super/ads, /ct/…)는 원래 길 그대로라 고객 링크 · 추적 코드가 어느 주소로든 열린다.
+  if (/^ads\./i.test(url.hostname) && request.method === "GET" && adsPublicMem !== url.origin) {   // 공개 광고 주소를 기억 (콘솔 링크용)
+    adsPublicMem = url.origin;
+    D.getSetting(db, "ads_public_origin").then((v) => v !== url.origin && D.setSetting(db, "ads_public_origin", url.origin)).catch(() => {});
+  }
   if (pathname === "/" && request.method === "GET" && /^ads\./i.test(url.hostname))
     return finalize(redirect("/ads", 302), setCookies, env, timing);
 

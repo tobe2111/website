@@ -343,7 +343,7 @@ export async function handleApi({ env, db, url, request }) {
       let req = null;
       try { req = JSON.parse((await D.getSetting(db, RUN_REQ_KEY)) || "null"); } catch {}
       const fresh = req && Date.now() - Date.parse(req.at) < DAY;          // 하루 넘은 요청은 버림
-      return jres({ request: fresh && !req.startedAt ? { mode: req.mode, learn: !!req.learn, at: req.at } : null });
+      return jres({ request: fresh && !req.startedAt ? { mode: req.mode, learn: !!req.learn, at: req.at, ...(req.only ? { only: req.only } : {}) } : null });
     }
     if (m === "POST") {
       let req = null;
@@ -479,7 +479,12 @@ export async function superAdsAdd(ctx) {
     sealed = await sealCreds(ctx.env, { apiKey: nk, secret: ns }, id);
   }
   const existed = await getClient(db, id);
-  if (!existed) await syncClients(db, [{ id, name: name || id }]);
+  if (!existed) {
+    await syncClients(db, [{ id, name: name || id }]);
+    // 새로 넣은 고객은 다음 날 아침까지 기다리지 않게 — 그 고객만 시험 분석을 바로 요청 (메일은 운영사에게만 · 광고는 안 바꿈)
+    await requestRun(db, { mode: "test", only: id, by: (ctx.user && ctx.user.name) || "" }).catch(() => {});
+    try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
+  }
   if (name) await D.run(db, "UPDATE ads_clients SET name=? WHERE customer_id=?", name, id);
   if (sealed) await D.run(db, "UPDATE ads_clients SET naver_creds=? WHERE customer_id=?", sealed, id);
   await audit(ctx, existed ? "광고고객수정" : "광고고객추가", `고객번호 ${id}${sealed ? " · 키 저장" : ""}`);
@@ -1794,8 +1799,10 @@ export async function superAdsRunRequest(ctx) {
   const mode = Object.hasOwn(RUN_REQ_MODES, ctx.form.get("mode")) ? ctx.form.get("mode") : "";
   if (!mode) return back(`${HERE}#sync`, "실행 종류를 골라 주세요.", true);
   const learn = mode === "test" && ctx.form.get("learn") === "1";
-  await D.setSetting(ctx.db, RUN_REQ_KEY, JSON.stringify({ mode, learn, at: new Date().toISOString(), by: ctx.user.name || "" }));
-  await audit(ctx, "광고자동실행요청", `${mode}${learn ? " + 학습" : ""}`);
+  // only: 고객 한 곳만 (새로 넣은 고객 · 카드의 '이 고객만 지금 분석') — 전체(15곳 · 20~30분) 대신 2~3분이면 끝남
+  const only = String(ctx.form.get("only") || "").split(",").map((x) => x.trim()).filter((x) => /^\d{3,20}$/.test(x)).slice(0, 5).join(",");
+  await requestRun(ctx.db, { mode, learn, only, by: ctx.user.name || "" });
+  await audit(ctx, "광고자동실행요청", `${mode}${learn ? " + 학습" : ""}${only ? " · 한 곳만" : ""}`);
   // GitHub 실행 시작용 키가 있으면 지금 바로 시작 (없으면 GitHub 가 10분마다 가져감)
   let now = null;
   try {
@@ -1803,7 +1810,10 @@ export async function superAdsRunRequest(ctx) {
     const r = await kickAds(ctx.env);
     now = r && r.done && r.done.some((x) => x.startsWith("run:"));
   } catch {}
-  return back(`${HERE}#sync`, `${RUN_REQ_MODES[mode]}${learn ? " + 과거 데이터 학습" : ""}을 ${now ? "지금 시작했습니다 (1~2분 뒤 GitHub 에서 돌기 시작)" : "요청했습니다. 보통 10~15분 안에 시작"}. 끝나면 '마지막 자동 실행' 시각이 바뀝니다.`);
+  return back(only ? `${HERE}#c-${only.split(",")[0]}` : `${HERE}#sync`, `${only ? "이 고객만 " : ""}${RUN_REQ_MODES[mode]}${learn ? " + 과거 데이터 학습" : ""}을 ${now ? "지금 시작했습니다 (1~2분 뒤 GitHub 에서 돌기 시작" + (only ? ", 3~5분이면 리포트가 생김)" : ")") : "요청했습니다. 보통 10~15분 안에 시작"}. 끝나면 '마지막 자동 실행' 시각이 바뀝니다.`);
+}
+export async function requestRun(db, { mode = "test", learn = false, only = "", by = "" } = {}) {
+  await D.setSetting(db, RUN_REQ_KEY, JSON.stringify({ mode, learn, ...(only ? { only } : {}), at: new Date().toISOString(), by }));
 }
 
 export async function superAdsConnectionCheck(ctx) {
