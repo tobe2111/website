@@ -414,8 +414,12 @@
     // 엔진이 세운 실행 계획표가 있으면 그것을 쓴다 — 기대 효과(원) 큰 순 · 확실도 · 며칠째 대기
     var PLAN_KIND = { stop: "끄기", down: "낮추기", up: "올리기", neg: "막기", add: "키워드", budget: "예산", segment: "시간·기기", copy: "문구", quality: "품질", ext: "확장소재", setup: "세팅" };
     var plan = arr(R.plan).filter(function (x) { return x && x.title; });
+    // 마진율을 고객에게 확인하기 전 — 손해로 보이는 키워드가 실제로는 이익일 수 있어 '끄기' 앞에 주의를 붙임
+    var MARGIN_OK = !!((data.settings || {}).marginConfirmed);
+    function line(k, v) { return v ? "<div>" + (k ? "<dt>" + esc(k) + "</dt>" : "<dt></dt>") + "<dd>" + esc(v) + "</dd></div>" : ""; }
     function planRow(x) {
-      var meta = [];
+      var meta = [], caution = x.caution || "";
+      if (!MARGIN_OK && (x.kind === "stop" || x.kind === "down")) caution = "마진율 확인 전입니다 — 끄지 말고 입찰가만 조금 낮춰 보세요." + (caution ? " " + caution : "");
       if (x.effect) meta.push('<b class="ads-plan-eff">' + esc(x.effect) + "</b>");
       meta.push("확실도 " + esc(x.confidence || ""));
       meta.push(x.how === "auto" ? "자동 운영 가능" : "직접 설정");
@@ -423,15 +427,18 @@
       var one = Math.max(n(x.saveDay), n(x.gainDay)), single = /^(stop|down|up|reach|brand|cpc|qi|seg|ab|budget|shift):/.test(String(x.id || ""));
       if (n(x.pendingDays) >= 3) meta.push('<span class="ads-plan-wait">' + cnt(x.pendingDays) + "일째 대기" + (single && one > 0 ? " · 그동안 약 " + won(one * n(x.pendingDays)) : "") + "</span>");
       return '<li><span class="ads-todo-k">' + esc(PLAN_KIND[x.kind] || "할 일") + "</span><div><b>" + esc(x.title) + "</b>" +
-        (x.why ? '<span class="ads-sub2">' + esc(x.why) + "</span>" : "") +
         '<span class="ads-plan-meta">' + meta.join(" · ") + "</span>" +
-        (x.how !== "auto" && x.howText ? '<span class="ads-sub2">방법: ' + esc(x.howText) + "</span>" : "") +
+        '<dl class="ads-plan-dl">' + line("왜", x.why) + line("어디서", x.where) +
+        line("어떻게", x.steps || (x.how !== "auto" ? x.howText : "")) +
+        (x.how === "auto" ? line("", "자동 운영을 켜 두면 이 일은 알아서 합니다. 직접 하려면 위 순서대로.") : "") +
+        line("주의", caution) + "</dl>" +
         (APPLY && arr(x.apply).length ? '<span class="ads-apply-row">' + arr(x.apply).filter(function (a) { return a && a.op && a.id; }).map(function (a) { return opBtn(a.op, a.id, a.label || "적용"); }).join("") +
           '<span class="ads-sub2">누르면 바꿀 값을 먼저 보여 주고, 확인하면 네이버에 바로 적용합니다. 조치 기록에서 되돌릴 수 있습니다.</span></span>' : "") + "</div></li>";
     }
     var planTotal = plan.reduce(function (a, x) { return a + Math.max(n(x.saveDay), n(x.gainDay)); }, 0);
     var todoPanel = plan.length ? panel('<h2 class="ads-h3">지금 할 일 <span class="ads-muted ads-small">효과 큰 순' +
         (planTotal > 0 ? " · 모두 하면 한 달 약 " + won(planTotal * 30) + " (어림)" : "") + "</span></h2>" +
+        (MARGIN_OK ? "" : '<p class="ads-note-warn">마진율이 아직 확인되지 않았습니다 (지금은 기본값). 마진이 실제보다 낮게 들어가 있으면 이익 나는 키워드도 손해로 보입니다 — 끄는 일은 마진을 넣은 뒤에 하세요.</p>') +
         '<ol class="ads-todo">' + plan.slice(0, 5).map(planRow).join("") + "</ol>" +
         (plan.length > 5 ? '<details class="ads-fold"><summary><b>나머지 ' + cnt(plan.length - 5) + "개</b></summary><ol class=\"ads-todo\">" + plan.slice(5).map(planRow).join("") + "</ol></details>" : "") +
         '<p class="ads-muted ads-small">효과는 지난 기간 숫자로 잡은 어림입니다. 확실도는 판단에 쓴 클릭 수로 정합니다 (낮음 = 아직 시험 삼아).</p>')
