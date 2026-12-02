@@ -1092,7 +1092,11 @@ export async function superAds(ctx, { issued = "" } = {}) {
           <button class="btn btn-ghost btn-xs">새 링크</button></form>
         <form method="post" action="/super/ads/run" class="inline-form"><input type="hidden" name="mode" value="test" />
           <input type="hidden" name="only" value="${esc(c.customer_id)}" />
-          <button class="btn btn-ghost btn-xs" title="이 고객만 지금 시험 분석 (메일은 운영사에게만 · 광고는 안 바꿈) — 3~5분">이 고객만 지금 분석</button></form>
+          <button class="btn btn-ghost btn-xs" title="이 고객만 지금 시험 분석 (메일은 운영사에게만 · 광고는 안 바꿈) — 3~5분">이 고객만 지금 분석</button>
+          ${runReq && String(runReq.only || "").split(",").includes(String(c.customer_id)) && Date.now() - Date.parse(runReq.at) < 86400000
+            ? `<span class="ads-small ${runReq.startedAt ? "ads-up" : "ads-muted"}">${runReq.startedAt
+              ? `분석 시작됨 ${esc(stamp(runReq.startedAt))} — 5~15분 뒤 '대시보드 열기'에서 확인`
+              : `요청됨 ${esc(stamp(runReq.at))} — 곧 시작`}</span>` : ""}</form>
       </div>
       </details>
     </article>`;

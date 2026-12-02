@@ -233,9 +233,23 @@
         var m = by["모바일"], p = by["PC"], pd = (R.period && R.period.days) || "";
         return '<p class="ads-small">' + ["PC", "모바일"].map(function (k) {
           var r = by[k];
-          return "<b>" + k + "</b> " + (r && (n(r.clk) > 0 || n(r.cost) > 0) ? "광고비 " + won(r.cost) + " · 클릭 " + cnt(r.clk) + "번" : "노출 · 클릭 없음");
+          return "<b>" + k + "</b> " + (r && (n(r.imp) > 0 || n(r.clk) > 0 || n(r.cost) > 0)
+            ? (n(r.imp) > 0 ? "노출 " + cnt(r.imp) + "회 · " : "") + "클릭 " + cnt(r.clk) + "번 · 광고비 " + won(r.cost) : "노출 · 클릭 없음");
         }).join(" &nbsp;|&nbsp; ") + (pd ? ' <span class="ads-muted">(최근 ' + esc(pd) + "일)</span>" : "") +
-          (!(m && (n(m.clk) > 0 || n(m.cost) > 0)) && p ? '<br><b>→ 이 기간 모바일에는 광고가 나가지 않았습니다.</b>' : "") + "</p>";
+          (!(m && (n(m.imp) > 0 || n(m.clk) > 0 || n(m.cost) > 0)) && p ? '<br><b>→ 이 기간 모바일에는 광고가 나가지 않았습니다.</b>' : "") +
+          (!(p && (n(p.imp) > 0 || n(p.clk) > 0 || n(p.cost) > 0)) && m ? '<br><b>→ 이 기간 PC 에는 광고가 나가지 않았습니다.</b>' : "") + "</p>" + devSetup();
+      };
+      // 광고그룹 설정으로 본 PC · 모바일 — 실제 노출(위)과 함께 보면 '왜 안 나가는지'까지 답이 됨
+      var devSetup = function () {
+        var d = R.deviceSetup; if (!d || !n(d.groups)) return "";
+        var parts = ["광고그룹 " + cnt(d.groups) + "개 중"];
+        if (d.known) parts.push("모바일 노출 꺼짐 <b>" + cnt(d.mobileOff) + "개</b>", "PC 노출 꺼짐 <b>" + cnt(d.pcOff) + "개</b>");
+        parts.push("모바일 입찰 비율을 100%보다 낮춘 곳 <b>" + cnt(d.mobileLow) + "개</b>");
+        var rows = arr(d.list).slice(0, 10).map(function (g) {
+          return "<li>" + esc(g.name) + ' <span class="ads-muted">' + esc(g.campaign || "") + "</span> — PC " + (g.pcOn === false ? "꺼짐" : cnt(g.pc) + "%") +
+            " · 모바일 " + (g.mobileOn === false ? "<b>꺼짐</b>" : cnt(g.mobile) + "%") + "</li>";
+        }).join("");
+        return '<p class="ads-small">설정: ' + parts.join(" · ") + '</p><details class="ads-small"><summary>광고그룹별 PC · 모바일 설정</summary><ul>' + rows + "</ul></details>";
       };
       breakdown = parts.length ? panel('<h2 class="ads-h3">요일 · 시간대 · 기기별</h2><div class="ads-bd">' + parts.map(function (b) {
         return '<div><h3 class="ads-small"><b>' + esc(b[1]) + '</b></h3>' + (b[0] === "device" ? devLine() : "") + '<div id="nv-bd-' + b[0] + '" class="ads-chart"></div></div>';
