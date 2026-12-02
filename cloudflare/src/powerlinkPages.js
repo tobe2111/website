@@ -213,7 +213,7 @@ async function emailPanel(ctx) {
     <p class="flash flash-err">이 이메일로 <b>동의 없이 영업 · 광고 메일을 보내면 불법</b>입니다(정보통신망법 제50조, 과태료 최대 3천만 원 — 상대가 회사여도,
       '받아도 될까요?' 하고 묻는 첫 메일도 마찬가지). 업체가 맞는지 확인하거나, 업체가 먼저 문의해 왔을 때만 쓰세요. 첫 연락은 제휴 · 가맹 문의 창구로 합니다.</p>
     <p>사업자번호를 읽은 곳 ${(n.biz | 0).toLocaleString()}곳 · 이메일이 붙은 곳 ${(n.has | 0).toLocaleString()}곳</p>
-    ${!ready ? `<p class="panel-hint">유어딜 조회 열쇠가 없어 아직 붙이지 않습니다. <a href="/super#s-keys">운영사 콘솔 → 열쇠</a>의 '유어딜 이메일 조회 열쇠' 에 넣으세요.</p>`
+    ${!ready ? `<p class="panel-hint">유어딜 조회 열쇠가 없어 아직 붙이지 않습니다. <a href="/super#keys">운영사 콘솔 → '있으면 좋은 것'</a>의 '유어딜 이메일 조회 열쇠' 칸에 넣으세요.</p>`
       : `<p class="panel-hint">${st.at ? `마지막: ${when(st.at)} · ${st.asked | 0}곳 물어 ${st.matched | 0}곳 찾음` : "아직 한 번도 돌지 않았습니다 — 매일 오전 9시에 돕니다."}
         ${st.error ? ` · <span class="badge badge-wait">${esc(st.error)}</span>` : ""}</p>
         <form method="post" action="${HERE}/email/run"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><button class="btn btn-ghost btn-sm">지금 한 번 찾기</button></form>`}

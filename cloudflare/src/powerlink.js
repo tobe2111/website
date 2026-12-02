@@ -378,7 +378,7 @@ export function rankSuggestions(list, { minDepth = 5, limit = 60 } = {}) {
 export async function suggestKeywords(env, seedsRaw, { fetchImpl } = {}) {
   const { naverAdsReady, naverCall } = await import("./naverAds.js");
   const cid = String(env.NAVER_ADS_CUSTOMER_ID || "").trim();
-  if (!naverAdsReady(env) || !cid) return { error: "네이버 검색광고 API 열쇠(API 키 · 비밀키 · 고객번호)가 없어 추천을 못 합니다. 운영사 콘솔 → 열쇠에서 넣어 주세요." };
+  if (!naverAdsReady(env) || !cid) return { error: "네이버 검색광고 API 열쇠(API 키 · 비밀키 · 고객번호)가 없어 추천을 못 합니다. 운영사 콘솔 → '있으면 좋은 것' 에서 넣어 주세요." };
   // 키워드 도구는 씨앗을 5개까지, 띄어쓰기 없이 받는다
   const seeds = [...new Set(String(seedsRaw || "").split(/[,\n]/).map((s) => s.replace(/\s+/g, "").slice(0, 30)).filter(Boolean))].slice(0, 5);
   if (!seeds.length) return { error: "씨앗 단어를 넣어 주세요 (예: 치과, 변호사, 원피스)." };
@@ -505,7 +505,7 @@ export async function runEmailLookup(env, { fetchImpl = fetch, nowMs = Date.now(
       const res = await fetchImpl(EMAIL_LOOKUP_URL, { method: "POST", signal: AbortSignal.timeout(20000),
         headers: { "x-lookup-key": key, "content-type": "application/json", "user-agent": UA },
         body: JSON.stringify({ business_nos: part }) });
-      if (res.status === 401) { error = "유어딜이 조회 열쇠를 거절했습니다. 운영사 콘솔 → 열쇠의 '유어딜 이메일 조회 열쇠' 를 확인하세요."; break; }
+      if (res.status === 401) { error = "유어딜이 조회 열쇠를 거절했습니다. 운영사 콘솔 → '있으면 좋은 것' 의 '유어딜 이메일 조회 열쇠' 를 확인하세요."; break; }
       if (!res.ok) { error = `유어딜 응답 ${res.status}`; break; }
       data = await res.json();
     } catch (e) { error = `유어딜에 연결하지 못했습니다: ${String(e && e.message || e).slice(0, 60)}`; break; }
