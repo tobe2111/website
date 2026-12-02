@@ -102,47 +102,26 @@ node ur-team-site/build.mjs && node ur-team-site/tools/og.mjs && node ur-team-si
 - 그림이 없는 페이지는 `site.json` 의 기본 그림(`ogImage`)을 씁니다.
 - 카카오톡은 한 번 본 주소의 그림을 오래 기억합니다. 바뀐 그림이 안 뜨면 카카오 개발자 사이트의 "공유 디버거 → 캐시 초기화"에 주소를 넣습니다.
 
-## 계약서 양식 연결하기 (/forms/)
+## 계약서 양식 (/forms/)
 
-`ur-team.com/forms/` 는 구글 드라이브에 있는 계약서 양식을 누구나 내려받게 하는 페이지입니다.
-드라이브 파일을 공개로 바꾸거나 옮기지 않습니다. 대신 드라이브 주인 계정으로 도는 작은 프로그램(Apps Script)이
-홈페이지 서버에만 목록과 파일을 건네줍니다. 드라이브에 양식 폴더를 더 넣으면 다음 날 새벽에 페이지에도 나옵니다.
+`ur-team.com/forms/` 는 구글 드라이브 `01_계약서 양식` 폴더의 계약서 양식(470여 종)을 누구나 내려받게 하는 페이지입니다.
 
-**어떤 폴더가 양식으로 잡히나:** 내 드라이브 맨 위의 `01_계약서 양식` 처럼 이름에 '계약서' 가 든 폴더 안쪽(하위 폴더까지)에서, `1.hwp` · `2.doc` 처럼 **숫자 이름의 문서 파일만** 든 폴더.
-폴더 이름이 양식 이름이 되고, 받는 사람에게는 `건물임대차계약서.hwp` 처럼 폴더 이름으로 내려갑니다.
-다른 이름의 파일이 섞인 폴더는 빠집니다. 다른 폴더를 쓰려면 스크립트 속성 `FOLDER_ID` 에 그 폴더 ID 를 넣습니다.
+- **파일은 사이트에 함께 올라갑니다:** `assets/files/forms/<드라이브 파일 ID>.<확장자>`. 받는 사람 컴퓨터에는 `건물임대차계약서.hwp` 처럼 양식 이름으로 저장됩니다(링크의 `download` 이름).
+- **목록:** `data/forms.json` → `node ur-team-site/tools/forms-snapshot.mjs` → `src/partials/forms-list.html`(페이지에 박히는 목록). 검색엔진 · AI 가 양식 이름을 읽을 수 있게 미리 박아 둡니다.
+- 페이지의 자주 묻는 질문(`<section id="faq">`)은 빌드가 구조화 데이터(FAQ)로 바꾸고, 페이지 글은 `llms.txt` · `llms-full.txt` 에도 들어갑니다.
+- 분류 표는 `tools/forms-snapshot.mjs` 와 `assets/js/forms.js` 두 곳에 있어 같이 고칩니다.
 
-### 처음 한 번 (드라이브 주인 계정으로, 5분)
+### 양식을 더하거나 바꿀 때
 
-1. **script.google.com** → 새 프로젝트 → 이름 `유어팀 계약서 양식`.
-2. 편집기의 코드를 모두 지우고 `ur-team-site/tools/forms-apps-script.gs` 내용을 붙여 넣고 저장(Ctrl+S).
-3. 위쪽 함수 목록에서 `setup` 을 고르고 **실행** → 권한 확인 창에서 계정 선택 → 허용.
-   ("확인되지 않은 앱" 이 뜨면 *고급 → 이동* 을 누릅니다. 내가 만든 스크립트라 괜찮습니다.)
-   실행 로그에 `양식 ○○개를 찾았습니다` 가 나오면 됩니다.
-4. 오른쪽 위 **배포 → 새 배포** → 톱니바퀴에서 **웹 앱** → *다음 사용자로 실행:* **나** · *액세스 권한:* **모든 사용자** → 배포.
-   나오는 **웹 앱 URL**(`https://script.google.com/macros/s/…/exec`)을 복사합니다.
-5. 그 주소를 `static/_worker.js` 의 `FORMS_DEFAULT_URL` 에 넣어 올리거나, Cloudflare Pages 변수 `FORMS_URL` 에 넣습니다.
-   (더 막고 싶으면 스크립트 속성에 `TOKEN` 을 정하고 Pages 시크릿 `FORMS_TOKEN` 에 같은 값을 넣습니다 — 선택.)
+드라이브 `01_계약서 양식` 안에 폴더 하나 = 양식 하나(폴더 이름 = 양식 이름), 안에 `1.hwp` · `2.doc` 처럼 숫자 이름 파일을 둡니다.
+그다음 Claude 에게 "드라이브 계약서 양식 새로 반영해 줘" 라고 하면 됩니다(새 파일을 받아 `assets/files/forms/` 에 넣고, `data/forms.json` 을 고치고, 목록을 다시 만듭니다).
 
-### 검색 노출 (SEO · AI 검색)
+### (선택) 드라이브와 실시간으로 잇기
 
-검색엔진과 AI(ChatGPT · Gemini · Perplexity 등)는 방문자 화면에서 나중에 불러오는 목록을 잘 못 읽습니다.
-그래서 양식 이름 전체를 분류별 제목과 함께 **페이지 안에 미리 박아 둡니다**(`src/partials/forms-list.html`).
-페이지가 열리면 실시간 목록으로 다시 그려서, 새로 넣은 양식도 바로 보입니다.
-양식을 많이 더하거나 뺐으면 미리 박아 둔 목록도 새로 만듭니다.
-
-1. 드라이브에서 스크립트가 만든 `urteam-forms-index.json` 을 받습니다.
-2. `node ur-team-site/tools/forms-snapshot.mjs 받은파일.json` → `data/forms.json` 과 목록 조각이 새로 바뀝니다. 올립니다.
-
-페이지의 자주 묻는 질문(`<section id="faq">`)은 빌드가 구조화 데이터(FAQ)로 바꾸고, 페이지 글은 `llms.txt` · `llms-full.txt` 에도 들어갑니다.
-분류 표는 `tools/forms-snapshot.mjs` 와 `assets/js/forms.js` 두 곳에 있어 같이 고칩니다.
-
-### 알아둘 것
-
-- 목록은 매일 새벽 4시에 새로 만들고, 홈페이지는 그 목록을 6시간 보관합니다. 급하면 스크립트 편집기에서 `rebuildIndex` 를 실행합니다.
-- 받은 파일은 홈페이지에 7일 보관되어 두 번째부터는 드라이브를 다시 부르지 않습니다. 양식 내용을 고쳤으면 폴더를 새로 만드는 편이 빨리 반영됩니다.
-- 드라이브(Apps Script)가 잠시 안 되면 마지막으로 받은 목록을 그대로 보여 줍니다.
-- 페이지 아래에 "참고용 견본이며 법률 자문이 아님" 안내가 붙어 있습니다. 지우지 마세요.
+손대지 않아도 드라이브의 새 양식이 바로 뜨게 하려면 Apps Script 다리를 켭니다 — 이때 사이트에 없는 양식은 다리를 거쳐 내려줍니다.
+`tools/forms-apps-script.gs` 를 script.google.com 새 프로젝트에 붙여 넣고 `setup` 실행 → 배포 → 웹 앱(나 · 모든 사용자) →
+나온 주소를 `static/_worker.js` 의 `FORMS_DEFAULT_URL` 이나 Pages 변수 `FORMS_URL` 에 넣습니다. 다리가 만든 `urteam-forms-index.json` 은
+`node ur-team-site/tools/forms-snapshot.mjs 받은파일.json` 으로 `data/forms.json` 을 바꾸는 데에도 씁니다.
 
 ## ur-team.com 에 올리기
 

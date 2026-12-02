@@ -1,5 +1,6 @@
 // 계약서 양식 페이지(/forms/) — 목록은 페이지에 미리 박혀 있고(검색엔진 · AI 용, tools/forms-snapshot.mjs),
-// 열릴 때 /api/forms 의 실시간 목록으로 다시 그린다(드라이브에 양식을 넣으면 하루 안에 여기에도 뜬다).
+// 파일은 사이트에 함께 올라가 있다(assets/files/forms/). 드라이브 다리(FORMS_URL)를 켜 두면 열릴 때
+// /api/forms 의 실시간 목록으로 다시 그려, 사이트에 아직 없는 새 양식은 다리를 거쳐 내려준다.
 // 분류 표(CATS)는 tools/forms-snapshot.mjs 와 같아야 한다.
 (() => {
   const root = document.querySelector("[data-forms]");
@@ -32,12 +33,15 @@
   // 페이지에 박혀 있는 목록을 그대로 읽어 시작한다 — 실시간 목록이 안 와도 검색 · 분류가 된다
   let items = [...root.querySelectorAll(".fm__row[data-n]")].map((li) => ({
     name: li.dataset.n,
-    files: [...li.querySelectorAll("a[data-ext]")].map((a) => ({ id: new URL(a.href, location.href).searchParams.get("id"), ext: a.dataset.ext, size: +a.dataset.size || 0 })),
+    files: [...li.querySelectorAll("a[data-ext]")].map((a) => ({ id: a.dataset.id, ext: a.dataset.ext, size: +a.dataset.size || 0, href: a.getAttribute("href") })),
   }));
+  const local = {}; // 사이트에 함께 올린 파일 (드라이브 ID → 주소)
+  items.forEach((it) => it.files.forEach((f) => { if (f.id && f.href) local[f.id] = f.href; }));
+  const saveAs = (name, ext) => name.replace(/[\\/:*?"<>|]+/g, " ").trim() + "." + ext;
   let cat = -1;
 
   const row = (it) => `<li class="fm__row" data-n="${esc(it.name)}"><span class="fm__name">${esc(nice(it.name))}</span><span class="fm__dl">${it.files.map((f) =>
-    `<a href="/api/forms/dl?id=${encodeURIComponent(f.id)}" rel="nofollow" download data-ext="${esc(f.ext)}" data-size="${f.size}" aria-label="${esc(it.name)} ${esc(EXT[f.ext] || f.ext)} 파일 받기">${esc(EXT[f.ext] || String(f.ext).toUpperCase())}${f.size ? ` <small>${kb(f.size)}</small>` : ""}</a>`).join("")}</span></li>`;
+    `<a href="${esc(local[f.id] || "/api/forms/dl?id=" + encodeURIComponent(f.id))}" rel="nofollow" download="${esc(saveAs(it.name, f.ext))}" data-id="${esc(f.id)}" data-ext="${esc(f.ext)}" data-size="${f.size}" aria-label="${esc(it.name)} ${esc(EXT[f.ext] || f.ext)} 파일 받기">${esc(EXT[f.ext] || String(f.ext).toUpperCase())}${f.size ? ` <small>${kb(f.size)}</small>` : ""}</a>`).join("")}</span></li>`;
 
   function drawCats() {
     const n = CATS.map(() => 0).concat(0);

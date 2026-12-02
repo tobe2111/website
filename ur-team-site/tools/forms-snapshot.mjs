@@ -5,6 +5,7 @@
 //
 // data/forms.json 은 Apps Script 다리가 드라이브에 만든 'urteam-forms-index.json' 을 그대로 옮긴 것이다.
 // 양식을 많이 더하거나 빼면 그 파일을 새로 받아 이 도구를 돌리고 올린다. (페이지는 열릴 때 실시간 목록으로도 고쳐 그린다.)
+// 파일은 assets/files/forms/<드라이브 파일 ID>.<확장자> 로 사이트에 함께 올라간다(내려받을 때 이름은 '양식이름.hwp').
 // 분류 표(CATS)는 assets/js/forms.js 와 같아야 한다 — 한쪽을 고치면 다른 쪽도 고친다.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -34,6 +35,7 @@ const OTHER = "그 밖의 계약서 · 서식";
 const EXT = { hwp: "한글", hwpx: "한글", doc: "워드", docx: "워드", xls: "엑셀", xlsx: "엑셀", pdf: "PDF" };
 const ORDER = { hwp: 0, hwpx: 0, doc: 1, docx: 1, xls: 2, xlsx: 2, pdf: 3 };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fileName = (name, ext) => name.replace(/[\\/:*?"<>|]+/g, " ").trim() + "." + ext; // 받는 사람 컴퓨터에 저장될 이름
 const nice = (s) => s.replace(/([가-힣A-Za-z)])(\d{1,2})$/, "$1 ($2)");
 const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(n / 1024)) + "KB");
 
@@ -45,7 +47,7 @@ const count = items.length;
 
 const row = (it) => `<li class="fm__row" data-n="${esc(it.name)}"><span class="fm__name">${esc(nice(it.name))}</span><span class="fm__dl">${
   it.files.slice().sort((a, b) => (ORDER[a.ext] ?? 9) - (ORDER[b.ext] ?? 9)).map((f) =>
-    `<a href="/api/forms/dl?id=${encodeURIComponent(f.id)}" rel="nofollow" download data-ext="${esc(f.ext)}" data-size="${+f.size || 0}" aria-label="${esc(it.name)} ${esc(EXT[f.ext] || f.ext)} 파일 받기">${esc(EXT[f.ext] || f.ext.toUpperCase())}${f.size ? ` <small>${kb(f.size)}</small>` : ""}</a>`).join("")
+    `<a href="/assets/files/forms/${encodeURIComponent(f.id)}.${esc(f.ext)}" rel="nofollow" download="${esc(fileName(it.name, f.ext))}" data-id="${esc(f.id)}" data-ext="${esc(f.ext)}" data-size="${+f.size || 0}" aria-label="${esc(it.name)} ${esc(EXT[f.ext] || f.ext)} 파일 받기">${esc(EXT[f.ext] || f.ext.toUpperCase())}${f.size ? ` <small>${kb(f.size)}</small>` : ""}</a>`).join("")
 }</span></li>`;
 
 const html = `<!-- 이 파일은 tools/forms-snapshot.mjs 가 data/forms.json 으로 만든다. 손으로 고치지 말 것. -->
