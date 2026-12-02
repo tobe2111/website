@@ -2567,6 +2567,10 @@ a.prod:hover b { color: var(--accent); }
 .fm__dl a { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r); font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; }
 .fm__dl a small { font-weight: 400; color: var(--muted); font-size: 12px; }
 .fm__dl a:hover { border-color: var(--accent); color: var(--accent); }
+.fm__dl a.fm__es { background: var(--accent); border-color: var(--accent); color: #fff; }
+.fm__dl a.fm__es:hover { background: var(--accent-ink); border-color: var(--accent-ink); color: #fff; }
+.fm__esign { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--line-2); border-left: 3px solid var(--accent); background: var(--bg-2); font-size: 15px; color: var(--ink-2); }
+.fm__esign b { color: var(--ink); }
 .fm__note { margin: 18px 0 0; color: var(--muted); }
 .fm__law { margin: 32px 0 0; font-size: 14px; color: var(--muted); max-width: 72ch; }
 .fm__guide { list-style: none; counter-reset: g; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 40px; }
@@ -2577,3 +2581,4 @@ a.prod:hover b { color: var(--accent); }
 .fm__more { margin: 32px 0 0; font-size: 15px; color: var(--ink-2); line-height: 1.8; }
 .fm__more a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 860px) { .fm__list { grid-template-columns: minmax(0, 1fr); } .fm__guide { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+@media (max-width: 600px) { .fm__row { flex-wrap: wrap; gap: 8px; } .fm__dl { width: 100%; justify-content: flex-end; } }

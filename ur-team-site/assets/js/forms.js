@@ -35,13 +35,16 @@
     name: li.dataset.n,
     files: [...li.querySelectorAll("a[data-ext]")].map((a) => ({ id: a.dataset.id, ext: a.dataset.ext, size: +a.dataset.size || 0, href: a.getAttribute("href") })),
   }));
+  const ESIGN = "https://homepage.ur-team.com/esign/start?form="; // tools/forms-snapshot.mjs 와 같아야 한다
+  const es = {}; // 양식 이름 → 전자계약 서식 아이디 (페이지에 박힌 목록에서 읽는다)
+  root.querySelectorAll(".fm__row[data-n][data-es]").forEach((li) => { es[li.dataset.n] = li.dataset.es; });
   const local = {}; // 사이트에 함께 올린 파일 (드라이브 ID → 주소)
   items.forEach((it) => it.files.forEach((f) => { if (f.id && f.href) local[f.id] = f.href; }));
   const saveAs = (name, ext) => name.replace(/[\\/:*?"<>|]+/g, " ").trim() + "." + ext;
   let cat = -1;
 
-  const row = (it) => `<li class="fm__row" data-n="${esc(it.name)}"><span class="fm__name">${esc(nice(it.name))}</span><span class="fm__dl">${it.files.map((f) =>
-    `<a href="${esc(local[f.id] || "/api/forms/dl?id=" + encodeURIComponent(f.id))}" rel="nofollow" download="${esc(saveAs(it.name, f.ext))}" data-id="${esc(f.id)}" data-ext="${esc(f.ext)}" data-size="${f.size}" aria-label="${esc(it.name)} ${esc(EXT[f.ext] || f.ext)} 파일 받기">${esc(EXT[f.ext] || String(f.ext).toUpperCase())}${f.size ? ` <small>${kb(f.size)}</small>` : ""}</a>`).join("")}</span></li>`;
+  const row = (it) => `<li class="fm__row" data-n="${esc(it.name)}"${es[it.name] ? ` data-es="${esc(es[it.name])}"` : ""}><span class="fm__name">${esc(nice(it.name))}</span><span class="fm__dl">${it.files.map((f) =>
+    `<a href="${esc(local[f.id] || "/api/forms/dl?id=" + encodeURIComponent(f.id))}" rel="nofollow" download="${esc(saveAs(it.name, f.ext))}" data-id="${esc(f.id)}" data-ext="${esc(f.ext)}" data-size="${f.size}" aria-label="${esc(it.name)} ${esc(EXT[f.ext] || f.ext)} 파일 받기">${esc(EXT[f.ext] || String(f.ext).toUpperCase())}${f.size ? ` <small>${kb(f.size)}</small>` : ""}</a>`).join("")}${es[it.name] ? `<a class="fm__es" href="${ESIGN}${esc(es[it.name])}" rel="nofollow" aria-label="${esc(it.name)} 전자계약으로 보내기">전자계약</a>` : ""}</span></li>`;
 
   function drawCats() {
     const n = CATS.map(() => 0).concat(0);
