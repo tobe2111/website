@@ -26,6 +26,8 @@ async function bridge(req, url, map, sameSite) {
   const path = (map && map[url.pathname]) || url.pathname;
   const headers = new Headers(req.headers);
   headers.delete("host");
+  // 상담 챗봇: 엔진이 하루 질문 수를 방문자마다 센다 — 다리를 거치면 다리의 주소로 보일 수 있어 방문자 주소를 따로 실어 보낸다
+  if (url.pathname.startsWith("/chat/")) headers.set("x-chat-visitor", req.headers.get("cf-connecting-ip") || "");
   // (ads 주소만) 엔진은 폼 · 버튼 요청의 Origin 이 자기 주소와 같은지 본다(다른 사이트 요청 차단). 다리를 거친 같은 사이트 요청은 엔진 주소로 바꿔 넘긴다.
   if (sameSite) {
     if (headers.get("origin") === here) headers.set("origin", UPSTREAM);
@@ -1114,6 +1116,12 @@ export default {
       if (ADS_PATH.test(url.pathname)) return new Response(null, { status: 308, headers: { location: "https://" + ADS_HOST + url.pathname + url.search, "cache-control": "no-store" } });
       try { return await bridge(req, url, BRIDGE_MAP); }
       catch { return new Response("잠시 후 다시 시도해 주세요.", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } }); }
+    }
+    // 상담 챗봇 — 대화창 · 질문 · 답은 홈페이지 제작 엔진이 맡는다. 같은 주소(/chat/…)로 받아 엔진에 넘긴다.
+    // (같은 사이트 요청인지는 엔진이 Origin 으로 본다 — 다리가 ads 주소와 같은 방식으로 엔진 주소로 바꿔 넘긴다)
+    if (url.pathname.startsWith("/chat/")) {
+      try { return await bridge(req, url, null, true); }
+      catch { return new Response('{"error":"잠시 후 다시 시도해 주세요."}', { status: 502, headers: { "content-type": "application/json; charset=utf-8" } }); }
     }
     if (url.pathname === "/admin") return Response.redirect(url.origin + "/admin/", 301);
     if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) return admin(req, env, url);

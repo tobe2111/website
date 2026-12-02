@@ -21,6 +21,15 @@
     fileBig: "첨부 파일이 {n}MB 를 넘습니다. 공유 링크를 붙여 주시거나 카카오톡 · 이메일로 보내 주세요.",
   };
 
+  // ── 상담 챗봇 — 홈페이지 제작 엔진이 /chat/* 로 내주는 대화창(_worker.js 의 다리를 거쳐 같은 주소에서 뜬다).
+  //    한국어 페이지에만 띄운다(질문 · 답이 한국어). 관리자 화면에는 띄우지 않는다.
+  if (!EN && !/^\/(admin|q)\//.test(location.pathname)) {
+    const cs = d.createElement("script");
+    cs.defer = true; cs.src = "/chat/widget.js";
+    cs.dataset.css = "/chat/widget.css"; cs.dataset.site = "urteam";
+    d.head.appendChild(cs);
+  }
+
   // ── 머리말: 어두운 첫 화면 위에서는 투명, 지나가면 흰 바탕. 빨리 내리면 숨고 올리면 나타난다
   const hd = d.querySelector("[data-hd]");
   const float = d.querySelector(".float");
