@@ -860,6 +860,98 @@
   // 특수 소재 페이지 등: data-prefill 단추를 누르면 견적 문의서의 '만들 물건' 칸을 미리 채운다
   d.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("[data-prefill]"); if (!a) return;
     try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = a.dataset.prefill; sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (er) {} });
+  // ── AI 마케팅: 운영 기록이 한 줄씩 올라오는 콘솔 (화면에 보일 때만 돌고, 움직임 줄이기면 다 보인 채로 둔다)
+  d.querySelectorAll("[data-aim-console]").forEach((box) => {
+    const log = box.querySelector("[data-aim-log]"), rows = log ? [...log.children] : [];
+    const nEl = box.querySelector("[data-aim-n]"), clock = box.querySelector("[data-aim-clock]");
+    if (!rows.length || reduce) return;
+    log.setAttribute("data-live", "");
+    let alive = false, running = false;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const run = async () => {
+      if (running) return; running = true;
+      while (alive) {
+        rows.forEach((r) => r.classList.remove("is-on", "is-new"));
+        if (nEl) nEl.textContent = "0";
+        await wait(700);
+        for (let i = 0; i < rows.length && alive; i++) {
+          const r = rows[i];
+          r.classList.add("is-on", "is-new");
+          if (nEl) nEl.textContent = String(i + 1);
+          const t = r.querySelector("time");
+          if (clock && t) clock.textContent = t.textContent;
+          setTimeout(() => r.classList.remove("is-new"), 900);
+          await wait(1100);
+        }
+        await wait(4200);
+      }
+      running = false;
+    };
+    new IntersectionObserver(([en]) => { alive = en.isIntersecting; if (alive) run(); }, { threshold: 0.25 }).observe(box);
+  });
+
+  // ── AI 마케팅: 같은 광고비, 다른 결과 — 그래프가 그려지는 동안 숫자가 손해(빨강)에서 이익(초록)으로 넘어간다
+  d.querySelectorAll("[data-aim-impact]").forEach((sec) => {
+    const num = sec.querySelector("[data-aim-swing]");
+    const from = Number(num.dataset.from), to = Number(num.dataset.to);
+    const fmt = (v) => (v < 0 ? "−" : "+") + Math.abs(Math.round(v / 10000) * 10000).toLocaleString("ko-KR");
+    if (reduce) { sec.classList.add("is-run"); num.textContent = fmt(to); return; }
+    num.textContent = fmt(from); num.classList.add("is-neg");
+    let done = false;
+    new IntersectionObserver(([en]) => {
+      if (!en.isIntersecting || done) return;
+      done = true; sec.classList.add("is-run");
+      const t0 = performance.now(), dur = 2600;
+      const tick = (t) => {
+        const p = Math.min(1, (t - t0) / dur), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        const v = from + (to - from) * e;
+        num.textContent = fmt(v); num.classList.toggle("is-neg", v < 0);
+        if (p < 1) requestAnimationFrame(tick); else num.textContent = fmt(to);
+      };
+      requestAnimationFrame(tick);
+    }, { threshold: 0.35 }).observe(sec);
+  });
+
+  // ── AI 마케팅: 관리 달력 — 한 주씩 켜지며 '들여다본 날'이 오른다. 대행 쪽 숫자는 첫 달 뒤 멈추고, 끝나면 빈 날을 짚는다
+  d.querySelectorAll("[data-aim-cal]").forEach((fig) => {
+    const rows = [...fig.querySelectorAll(".aim-cal__row")];
+    const grids = rows.map((r) => [...r.querySelectorAll(".aim-cal__grid i")]);
+    const nums = rows.map((r) => r.querySelector("[data-aim-c]"));
+    const wk = fig.querySelector("[data-aim-wk]");
+    if (reduce || !grids.every((g) => g.length)) return;
+    fig.classList.add("is-live");
+    const weeks = Math.ceil(grids[0].length / 7);
+    let timer = 0, seen = false;
+    const reset = () => { clearTimeout(timer); fig.classList.remove("is-done"); rows.forEach((r) => r.classList.remove("is-stall"));
+      grids.flat().forEach((c) => c.classList.remove("lit", "cur")); nums.forEach((n) => { if (n) n.textContent = "0"; }); if (wk) wk.textContent = ""; };
+    const play = () => {
+      reset(); let w = 0; const cnt = rows.map(() => 0), last = rows.map(() => 0);
+      const step = () => {
+        grids.forEach((g, k) => { for (let i = w * 7; i < w * 7 + 7 && i < g.length; i++) { g[i].classList.add("cur"); if (g[i].classList.contains("on")) { g[i].classList.add("lit"); cnt[k]++; } }
+          if (w) for (let i = (w - 1) * 7; i < w * 7; i++) g[i].classList.remove("cur");
+          if (nums[k]) nums[k].textContent = String(cnt[k]);
+          rows[k].classList.toggle("is-stall", w >= 4 && cnt[k] - last[k] <= 2); last[k] = cnt[k]; });
+        if (wk) wk.textContent = (w + 1) + "주차";
+        w++;
+        if (w < weeks) timer = setTimeout(step, 190);
+        else timer = setTimeout(() => { grids.flat().forEach((c) => c.classList.remove("cur")); fig.classList.add("is-done"); if (wk) wk.textContent = "13주 · 91일"; }, 350);
+      };
+      timer = setTimeout(step, 400);
+    };
+    new IntersectionObserver(([en]) => { if (en.isIntersecting && !seen) { seen = true; play(); } else if (!en.isIntersecting && seen && fig.classList.contains("is-done")) seen = false; }, { threshold: 0.4 }).observe(fig);
+  });
+
+  // ── AI 마케팅: 비교표 — 한 줄씩 들어오고, AI 마케터 칸이 오른쪽에서 따라 들어온다
+  d.querySelectorAll("[data-aim-cmp]").forEach((box) => {
+    const trs = [...box.querySelectorAll("tbody tr")];
+    if (reduce || !trs.length) return;
+    box.classList.add("is-live");
+    new IntersectionObserver(([en], ob) => {
+      if (!en.isIntersecting) return; ob.disconnect();
+      trs.forEach((tr, i) => setTimeout(() => tr.classList.add("is-on"), 200 + i * 260));
+    }, { threshold: 0.2 }).observe(box);
+  });
+
   function sessionStorageGet(k) { try { return sessionStorage.getItem("ut_" + k); } catch { return null; } }
   function sessionStorageSet(k, v) { try { sessionStorage.setItem("ut_" + k, v); } catch { /* 저장 못 해도 접수는 된다 */ } }
 })();
