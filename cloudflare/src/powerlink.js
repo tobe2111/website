@@ -11,11 +11,14 @@
 import * as D from "./db.js";
 
 // 키워드는 한꺼번에 읽지 않는다 — 5분 크론마다 몇 개씩, 그날 아직 안 읽은 것만 읽는다.
-// 네이버에는 몇 분에 한 번꼴로만 가고, 서버도 한 번에 잠깐만 일한다. 100개면 오전 중(약 4시간)에 다 돈다.
-export const MAX_KEYWORDS = 100;
-export const KEYWORDS_PER_TICK = 2;  // 5분마다 읽는 키워드 수 → 하루 최대 576개 (등록 상한 100개는 넉넉히 하루 안에 끝난다)
+// 네이버에는 1분에 한 번 남짓만 가고, 서버도 한 번에 잠깐만 일한다. 300개면 09시 → 15시 무렵에 다 돈다.
+//
+// 5분 크론 한 번이 밖으로 부르는 횟수(Cloudflare 무료 요금제 한도 50)를 넘지 않게 나눈다:
+//   키워드 4 + 홈페이지 하단 8곳 × 최대 3번(넘겨 주기 포함) = 28. 시트로 보내는 시간에는 하단 읽기를 쉰다.
+export const MAX_KEYWORDS = 300;
+export const KEYWORDS_PER_TICK = 4;  // 5분마다 읽는 키워드 수 → 하루 최대 1,152개 (등록 상한 300개 · 광고 7,500개는 하루 안에 끝난다)
 export const START_HOUR_KST = 9;     // 매일 이 시각부터 그날 수집을 시작한다
-export const KEEP_HITS_DAYS = 180;   // 날짜별 순위 원본 보관 기간
+export const KEEP_HITS_DAYS = 90;    // 날짜별 순위 원본 보관 기간 (키워드 300개면 약 67만 줄)
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
 export const kstToday = (ms = Date.now()) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
@@ -87,6 +90,14 @@ export async function addKeyword(db, raw) {
   if (n >= MAX_KEYWORDS) return { error: `키워드는 ${MAX_KEYWORDS}개까지 등록할 수 있습니다. 안 쓰는 키워드를 먼저 빼 주세요.` };
   await D.run(db, "INSERT INTO powerlink_keywords (keyword, created_at) VALUES (?, datetime('now'))", kw);
   return { keyword: kw };
+}
+
+/** 여러 개 한 번에 — 쉼표 · 줄바꿈으로 나눈다. 바로 읽지 않고 5분 크론이 나눠 읽는다(넣자마자 차례가 온다). */
+export async function addKeywords(db, raw) {
+  const list = [...new Set(String(raw || "").split(/[,\n]/).map(cleanKeyword).filter(Boolean))];
+  const added = [], skipped = [];
+  for (const kw of list) { const r = await addKeyword(db, kw); (r.error ? skipped : added).push(kw); }
+  return { added, skipped };
 }
 
 export const removeKeyword = (db, kw) => D.run(db, "DELETE FROM powerlink_keywords WHERE keyword=?", cleanKeyword(kw));
@@ -189,14 +200,18 @@ export async function counts(db, today = kstToday()) {
 
 // ---- 엑셀(CSV) ----
 const cell = (v) => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-export function toCsv(rows, { bom = true } = {}) {
+/** 표 → 줄 배열 (첫 줄은 머리). safe 면 = + - @ 로 시작하는 칸 앞에 ' 를 붙여 엑셀이 수식으로 읽지 않게 한다.
+ *  구글 시트에 직접 쓸 때는 '있는 그대로(RAW)' 로 보내 수식이 안 되므로 safe 가 필요 없다. */
+export function toCsvRows(rows, { safe = false } = {}) {
   const head = ["업체명", "홈페이지", "광고 제목", "광고 문구", "광고 집행 기간", "최근 노출 키워드(순위)", "처음 본 날", "마지막 본 날", "본 날 수",
     "상호", "대표자", "사업자등록번호", "주소", "대표 전화", "통신판매업 신고번호", "제휴·가맹 문의 페이지", "하단 정보 읽은 날", "하단 정보 메모"];
   const body = rows.map((r) => [r.name, r.url, r.title, r.descr, r.period, r.ranks, r.first_seen, r.last_seen, r.days,
     r.biz_name, r.ceo, r.biz_no, r.address, r.phone, r.mail_order_no, r.inquiry_url, String(r.footer_at || "").slice(0, 10), r.footer_error]);
-  // 엑셀에서 수식으로 읽히지 않게(= + - @ 로 시작하는 칸) 앞에 ' 를 붙인다
-  const safe = (v) => (/^[=+\-@\t]/.test(String(v ?? "")) ? "'" + v : v);
-  return (bom ? "\uFEFF" : "") + [head, ...body].map((r) => r.map((v) => cell(safe(v))).join(",")).join("\r\n") + "\r\n";
+  const fix = (v) => { const t = String(v ?? ""); return safe && /^[=+\-@\t]/.test(t) ? "'" + t : t; };
+  return [head, ...body].map((r) => r.map(fix));
+}
+export function toCsv(rows, { bom = true } = {}) {
+  return (bom ? "\uFEFF" : "") + toCsvRows(rows, { safe: true }).map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 
 // ---- 홈페이지 하단(푸터) 사업자 정보 ----
@@ -205,7 +220,7 @@ export function toCsv(rows, { bom = true } = {}) {
 // 이메일 주소는 뽑지도, 저장하지도 않는다 — 정보통신망법 제50조의2(이메일 자동 수집 금지).
 // 뽑은 값에 @ 가 섞여 들어와도 지운다.
 // 네이버를 부르는 일일 작업과 겹치지 않게 5분 크론에서 몇 곳씩 나눠 연다(하위 요청 한도 · 상대 서버 부담).
-export const FOOTER_PER_TICK = 6;     // 5분마다 여는 홈페이지 수 → 하루 최대 약 1,700곳
+export const FOOTER_PER_TICK = 8;     // 5분마다 여는 홈페이지 수 → 하루 최대 약 2,300곳
 export const FOOTER_REFRESH_DAYS = 30; // 한 번 읽은 곳은 30일 뒤에 다시 본다
 const FOOTER_MAX_BYTES = 1_500_000;
 
@@ -285,7 +300,7 @@ async function readCapped(res) {
 export async function fetchFooter(url) {
   let u = footerTarget(url);
   if (!u) return { error: "열지 않는 주소(지도 · 블로그 · 내부망 등)" };
-  for (let hop = 0; hop < 4; hop++) {
+  for (let hop = 0; hop < 3; hop++) {
     let res;
     try {
       res = await fetch(u.toString(), { redirect: "manual", signal: AbortSignal.timeout(8000),
@@ -339,3 +354,33 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = FOOTER
 export const FEED_KEY = "powerlink_feed_token";
 export const FEED_ROWS = 20000;       // 시트로 보내는 최대 줄 수(최근에 본 순)
 export const FEED_CACHE_SEC = 3600;
+
+// ---- 키워드 추천 (네이버 검색광고 '키워드 도구') ----
+// 이미 쓰고 있는 대행사 API 열쇠로, 씨앗 단어와 연관된 키워드 가운데 **광고주가 많이 붙는 것**만 고른다.
+// 고르는 잣대: 네이버가 매기는 경쟁 정도가 '높음' 이고, 평균 노출 광고 수(plAvgDepth)가 많을수록 위로.
+// 광고가 많이 붙는 키워드 = 광고비를 쓰는 업체가 많은 키워드 = 이 수집기로 영업 대상이 가장 많이 모이는 키워드.
+const num = (v) => (typeof v === "number" ? v : /^\s*<\s*10/.test(String(v)) ? 5 : Number(String(v).replace(/[^\d.]/g, "")) || 0);
+export function rankSuggestions(list, { minDepth = 5, limit = 60 } = {}) {
+  return (list || [])
+    .map((k) => ({
+      keyword: cleanKeyword(k.relKeyword),
+      searches: num(k.monthlyPcQcCnt) + num(k.monthlyMobileQcCnt),
+      depth: num(k.plAvgDepth),
+      comp: String(k.compIdx || ""),
+    }))
+    .filter((k) => k.keyword && k.comp === "높음" && k.depth >= minDepth)
+    .sort((a, b) => b.depth - a.depth || b.searches - a.searches)
+    .slice(0, limit);
+}
+
+export async function suggestKeywords(env, seedsRaw, { fetchImpl } = {}) {
+  const { naverAdsReady, naverCall } = await import("./naverAds.js");
+  const cid = String(env.NAVER_ADS_CUSTOMER_ID || "").trim();
+  if (!naverAdsReady(env) || !cid) return { error: "네이버 검색광고 API 열쇠(API 키 · 비밀키 · 고객번호)가 없어 추천을 못 합니다. 운영사 콘솔 → 열쇠에서 넣어 주세요." };
+  // 키워드 도구는 씨앗을 5개까지, 띄어쓰기 없이 받는다
+  const seeds = [...new Set(String(seedsRaw || "").split(/[,\n]/).map((s) => s.replace(/\s+/g, "").slice(0, 30)).filter(Boolean))].slice(0, 5);
+  if (!seeds.length) return { error: "씨앗 단어를 넣어 주세요 (예: 치과, 변호사, 원피스)." };
+  const r = await naverCall(env, cid, "GET", "/keywordstool", { query: `hintKeywords=${encodeURIComponent(seeds.join(","))}&showDetail=1`, fetchImpl });
+  if (!r.ok) return { error: r.error };
+  return { seeds, list: rankSuggestions(r.data && r.data.keywordList) };
+}

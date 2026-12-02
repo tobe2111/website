@@ -209,3 +209,136 @@ test("구글 시트 연결 — 주소 속 열쇠가 맞을 때만 표를 주고,
   await s.post("/super/powerlink/feed", {});
   assert.equal((await worker.fetch(new Request(url), env)).status, 404, "새로 만들면 옛 주소는 끊긴다");
 });
+
+// ---------- 키워드 추천 ----------
+test("키워드 추천 — 경쟁 '높음' 이고 광고가 많이 붙는 것만, 광고 많은 순으로", async () => {
+  const list = [
+    { relKeyword: "임플란트", monthlyPcQcCnt: 10000, monthlyMobileQcCnt: 50000, compIdx: "높음", plAvgDepth: 15 },
+    { relKeyword: "임플란트가격", monthlyPcQcCnt: "< 10", monthlyMobileQcCnt: 300, compIdx: "높음", plAvgDepth: 15 },
+    { relKeyword: "치아", monthlyPcQcCnt: 900, monthlyMobileQcCnt: 900, compIdx: "중간", plAvgDepth: 15 },
+    { relKeyword: "치과추천", monthlyPcQcCnt: 100, monthlyMobileQcCnt: 100, compIdx: "높음", plAvgDepth: 3 },
+    { relKeyword: "강남치과", monthlyPcQcCnt: 100, monthlyMobileQcCnt: 100, compIdx: "높음", plAvgDepth: 12 },
+  ];
+  assert.deepEqual(P.rankSuggestions(list).map((k) => k.keyword), ["임플란트", "임플란트가격", "강남치과"]);
+  assert.equal(P.rankSuggestions(list)[1].searches, 305, "'< 10' 같은 값도 숫자로");
+
+  assert.match((await P.suggestKeywords({}, "치과")).error, /열쇠/, "열쇠가 없으면 이유를 말한다");
+  const env = { NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "123" };
+  let called = "";
+  const fetchImpl = async (u, init) => { called = String(u); assert.equal(init.headers["X-Customer"], "123"); return new Response(JSON.stringify({ keywordList: list })); };
+  const r = await P.suggestKeywords(env, "치과, 임플 란트, 치과", { fetchImpl });
+  assert.deepEqual(r.seeds, ["치과", "임플란트"], "띄어쓰기를 빼고 겹친 것은 한 번");
+  assert.match(called, /\/keywordstool\?hintKeywords=%EC%B9%98%EA%B3%BC%2C%EC%9E%84%ED%94%8C%EB%9E%80%ED%8A%B8&showDetail=1$/);
+  assert.equal(r.list.length, 3);
+});
+
+test("키워드 여러 개 한 번에 — 겹친 것 · 상한 넘는 것은 건너뛰고, 5분 작업이 차례로 읽는다", async () => {
+  const env = await env0(); const db = env.DB;
+  await P.addKeyword(db, "a");
+  const r = await P.addKeywords(db, "a, b\nc,, b ");
+  assert.deepEqual(r, { added: ["b", "c"], skipped: ["a"] });
+  for (let i = 0; i < P.MAX_KEYWORDS; i++) await P.addKeyword(db, "k" + i);
+  assert.equal((await P.listKeywords(db)).length, P.MAX_KEYWORDS, "상한에서 멈춘다");
+});
+
+// ---------- 구글 시트 직접 쓰기 ----------
+import * as G from "../src/powerlinkSheet.js";
+async function serviceAccount() {
+  const kp = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+  const der = Buffer.from(await crypto.subtle.exportKey("pkcs8", kp.privateKey)).toString("base64");
+  const pem = `-----BEGIN PRIVATE KEY-----\n${der.match(/.{1,64}/g).join("\n")}\n-----END PRIVATE KEY-----\n`;
+  return { pub: kp.publicKey, json: JSON.stringify({ type: "service_account", client_email: "bot@proj.iam.gserviceaccount.com", private_key: pem }) };
+}
+const SHEET = "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit#gid=0";
+
+test("시트 설정 — 주소 · 열쇠를 검사하고, 비밀키는 잠가서 저장한다", async () => {
+  const env = await env0(); const db = env.DB;
+  assert.equal(G.sheetIdOf(SHEET), "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789");
+  assert.equal(G.sheetIdOf("https://example.com"), "");
+  assert.match(G.parseServiceAccount("{").error, /JSON/);
+  assert.match(G.parseServiceAccount('{"type":"user"}').error, /서비스 계정/);
+  const sa = await serviceAccount();
+  assert.match((await G.saveConfig(env, db, { sheet: "nope", json: sa.json })).error, /시트 주소/);
+  const ok = await G.saveConfig(env, db, { sheet: SHEET, json: sa.json });
+  assert.equal(ok.email, "bot@proj.iam.gserviceaccount.com");
+  const stored = await D.getSetting(db, "powerlink_sheet_cfg");
+  assert.ok(!stored.includes("PRIVATE KEY") && !stored.includes(JSON.parse(sa.json).private_key.slice(40, 80)), "비밀키가 날것으로 저장되지 않는다");
+  assert.ok((await G.saveConfig(env, db, { sheet: SHEET, json: "" })).id, "열쇠를 비워 두면 그대로 둔다");
+});
+
+test("시트에 쓰기 — 구글 로그인(서명 확인) → 2,000줄씩 → 줄이 줄면 꼬리를 지운다 · 공유 안 했으면 알려 준다 · 1시간에 한 번", async () => {
+  const env = await env0(); const db = env.DB;
+  const sa = await serviceAccount();
+  await G.saveConfig(env, db, { sheet: SHEET, json: sa.json });
+  for (let i = 0; i < 2500; i++) await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES (?,?,?,?,?,1)", `s${i}.kr`, `=업체${i}`, `https://s${i}.kr`, "2026-12-01", "2026-12-01");
+  const calls = [];
+  let deny = false;
+  const fetchImpl = async (u, init) => {
+    u = String(u); calls.push({ u, init });
+    if (u === "https://oauth2.googleapis.com/token") {
+      const jwt = new URLSearchParams(init.body).get("assertion").split(".");
+      const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", sa.pub, Buffer.from(jwt[2], "base64url"), new TextEncoder().encode(`${jwt[0]}.${jwt[1]}`));
+      const claims = JSON.parse(Buffer.from(jwt[1], "base64url"));
+      assert.ok(ok, "JWT 서명이 서비스 계정 열쇠로 확인된다");
+      assert.equal(claims.iss, "bot@proj.iam.gserviceaccount.com");
+      assert.equal(claims.scope, "https://www.googleapis.com/auth/spreadsheets");
+      return new Response(JSON.stringify({ access_token: "tok" }));
+    }
+    if (deny) return new Response(JSON.stringify({ error: { message: "The caller does not have permission" } }), { status: 403 });
+    assert.equal(init.headers.authorization, "Bearer tok");
+    return new Response("{}");
+  };
+  const r1 = await G.pushToSheet(env, db, { fetchImpl });
+  assert.deepEqual(r1, { rows: 2501 });
+  const puts = calls.filter((c) => c.init.method === "PUT");
+  assert.deepEqual(puts.map((c) => c.u.replace(/^.*\/values\//, "")), ["A1?valueInputOption=RAW", "A2001?valueInputOption=RAW"]);
+  const first = JSON.parse(puts[0].init.body).values;
+  assert.equal(first.length, 2000);
+  assert.equal(first[0][0], "업체명");
+  assert.equal(first[1][0].startsWith("'"), false, "시트에는 있는 그대로(RAW) 보내므로 ' 를 붙이지 않는다");
+  // 줄이 줄면 꼬리를 지운다
+  await D.run(db, "DELETE FROM powerlink_ads WHERE CAST(substr(key, 2) AS INTEGER) >= 100");
+  calls.length = 0;
+  assert.deepEqual(await G.pushToSheet(env, db, { fetchImpl }), { rows: 101 });
+  assert.ok(calls.some((c) => c.u.endsWith("/values/A102:Z2501:clear")), "지난번 2,501줄 → 101줄: 102~2501 줄을 지운다");
+  // 1시간 안에는 다시 보내지 않는다
+  assert.deepEqual(await G.syncIfDue(env, { fetchImpl }), { skipped: "not-due" });
+  assert.equal((await G.syncIfDue(env, { fetchImpl, nowMs: Date.now() + 61 * 60e3 })).rows, 101);
+  // 공유를 안 했으면 무엇을 해야 하는지 말한다 — 상태에도 남는다
+  deny = true;
+  const bad = await G.pushToSheet(env, db, { fetchImpl });
+  assert.match(bad.error, /bot@proj\.iam\.gserviceaccount\.com 을 '편집자'로/);
+  assert.match((await G.getState(db)).error, /편집자/);
+  assert.deepEqual(await G.syncIfDue({ DB: (await env0()).DB }, { fetchImpl }), { skipped: "not-configured" });
+});
+
+test("운영사 화면 — 추천 받아 고른 키워드를 한 번에 등록 · 시트 연결 저장하면 바로 보낸다", async () => {
+  const env = { ...makeEnv(), NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "123" };
+  const s = await superLogin(env);
+  const sa = await serviceAccount();
+  const real = globalThis.fetch;
+  globalThis.fetch = async (u) => {
+    u = String(u.url || u);
+    if (u.startsWith("https://api.searchad.naver.com/keywordstool")) return new Response(JSON.stringify({ keywordList: [
+      { relKeyword: "임플란트", monthlyPcQcCnt: 1, monthlyMobileQcCnt: 1, compIdx: "높음", plAvgDepth: 15 },
+      { relKeyword: "치아교정", monthlyPcQcCnt: 1, monthlyMobileQcCnt: 1, compIdx: "높음", plAvgDepth: 14 }] }));
+    if (u.startsWith("https://oauth2.googleapis.com/")) return new Response(JSON.stringify({ access_token: "t" }));
+    if (u.startsWith("https://sheets.googleapis.com/")) return new Response("{}");
+    return new Response("no", { status: 404 });
+  };
+  try {
+    const html = await (await s.get("/super/powerlink?seed=" + encodeURIComponent("치과"))).text();
+    assert.match(html, /name="kw" value="임플란트"/);
+    assert.match(html, /name="kw" value="치아교정"/);
+    const bulk = await s.post("/super/powerlink/keyword/bulk", { kw: "임플란트" });
+    assert.match(decodeURIComponent(bulk.headers.get("location")), /키워드 1개를 넣었습니다/);
+    assert.deepEqual((await P.listKeywords(env.DB)).map((k) => k.keyword), ["임플란트"]);
+    const again = await (await s.get("/super/powerlink?seed=" + encodeURIComponent("치과"))).text();
+    assert.match(again, /value="임플란트" disabled/, "이미 등록한 것은 고를 수 없게");
+    const save = await s.post("/super/powerlink/sheet", { sheet: SHEET, json: sa.json });
+    assert.match(decodeURIComponent(save.headers.get("location")), /시트에 \d+곳을 보냈습니다/);
+    const after = await (await s.get("/super/powerlink")).text();
+    assert.match(after, /bot@proj\.iam\.gserviceaccount\.com/);
+    assert.ok(!after.includes("PRIVATE KEY"), "열쇠를 화면에 다시 보여 주지 않는다");
+  } finally { globalThis.fetch = real; }
+});

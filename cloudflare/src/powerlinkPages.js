@@ -3,6 +3,7 @@
 // 앱 공용 스타일(app.css)의 기존 부품(panel · btn · admin-table · kpi · badge)만 쓴다 — app.css 에 손대지 않는다.
 import * as P from "./powerlink.js";
 import * as D from "./db.js";
+import * as G from "./powerlinkSheet.js";
 import { esc } from "./util.js";
 import { timingSafeEqual, b64uFromBytes } from "./crypto.js";
 import { layout, flash } from "./render.js";
@@ -10,7 +11,13 @@ import { html, back } from "./http.js";
 
 const HERE = "/super/powerlink";
 const page = (ctx, title, body) => html(layout({ title, console: "super", user: ctx.user, body, csrf: ctx.csrf }), 200, { "cache-control": "no-store" });
-const when = (v) => esc(String(v || "").slice(5, 16).replace("-", "/"));
+// DB 시각(UTC, "2026-12-02 06:18:00" 또는 ISO) → 한국 시각 "12/02 15:18"
+const when = (v) => {
+  const t = String(v || ""); if (!t) return "";
+  const ms = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? t : t.replace(" ", "T") + "Z");
+  if (!Number.isFinite(ms)) return esc(t.slice(5, 16));
+  return esc(new Date(ms + 9 * 3600e3).toISOString().slice(5, 16).replace("-", "/").replace("T", " "));
+};
 // 홈페이지 하단에서 읽은 사업자 정보 (5분마다 몇 곳씩 채워진다 — powerlink.js runFooterFill)
 function bizInfo(r) {
   if (!r.footer_at) return `<small class="muted">읽는 중 — 몇 시간 안에 채워집니다</small>`;
@@ -36,10 +43,13 @@ function filters(query) {
 export async function superPowerlink(ctx) {
   const { db, query, csrf } = ctx;
   const f = filters(query);
-  const [kws, rows, n, feedToken] = await Promise.all([P.listKeywords(db), P.listAds(db, { ...f, limit: 500 }), P.counts(db), D.getSetting(db, P.FEED_KEY)]);
+  const [kws, rows, n, feedToken, sheetCfg, sheetState] = await Promise.all([P.listKeywords(db), P.listAds(db, { ...f, limit: 500 }), P.counts(db),
+    D.getSetting(db, P.FEED_KEY), G.getConfig(ctx.env, db), G.getState(db)]);
   const hid = `<input type="hidden" name="_csrf" value="${esc(csrf)}" />`;
 
-  const kwRows = kws.length ? `<div class="table-scroll"><table class="admin-table"><thead><tr>
+  const failedN = kws.filter((k) => k.last_error).length;
+  const kwRows = kws.length ? `<details${kws.length <= 10 ? " open" : ""}><summary>키워드 ${kws.length}개 보기${failedN ? ` · <b>문제 ${failedN}개</b>` : ""}</summary>
+    <div class="table-scroll"><table class="admin-table"><thead><tr>
       <th>키워드</th><th>마지막 수집</th><th>광고 수</th><th>상태</th><th></th></tr></thead><tbody>${kws.map((k) => `<tr>
       <td><a href="${HERE}?kw=${encodeURIComponent(k.keyword)}"><b>${esc(k.keyword)}</b></a></td>
       <td>${k.last_run_at ? when(k.last_run_at) : "아직"}</td>
@@ -47,14 +57,15 @@ export async function superPowerlink(ctx) {
       <td>${k.last_error ? `<span class="badge badge-wait">${esc(k.last_error)}</span>` : k.last_run_at ? `<span class="badge badge-ok">정상</span>` : ""}</td>
       <td><form method="post" action="${HERE}/keyword/remove" onsubmit="return confirm('이 키워드를 매일 수집에서 뺄까요? 이미 모은 광고주는 남습니다.')">${hid}
         <input type="hidden" name="keyword" value="${esc(k.keyword)}" /><button class="btn btn-ghost btn-sm">빼기</button></form></td>
-    </tr>`).join("")}</tbody></table></div>`
-    : `<p class="empty">등록된 키워드가 없습니다. 위에 하나 넣어 보세요.</p>`;
+    </tr>`).join("")}</tbody></table></div></details>`
+    : `<p class="empty">등록된 키워드가 없습니다. 위에 넣거나, 아래 '키워드 추천' 으로 한 번에 고르세요.</p>`;
 
   const kwPanel = `<section class="panel" id="keywords"><h2 class="panel-title">키워드 <small>${kws.length}/${P.MAX_KEYWORDS}</small></h2>
     <form method="post" action="${HERE}/keyword" class="stack-form compact">${hid}
-      <div class="form-two"><label>새 키워드<input type="text" name="keyword" maxlength="40" required placeholder="예) 임플란트, 이혼 변호사, 여성 원피스" /></label>
-      <div><button class="btn btn-primary btn-sm">추가하고 지금 수집</button></div></div>
-      <small>넣는 즉시 한 번 모으고, 그 뒤로는 매일 오전 9시부터 5분마다 ${P.KEYWORDS_PER_TICK}개씩 나눠 모읍니다(${P.MAX_KEYWORDS}개면 오후 1시쯤 끝). 키워드 하나에 광고 1~25위를 읽습니다.</small>
+      <label>새 키워드 <small>여러 개는 쉼표나 줄바꿈으로</small><textarea name="keyword" rows="2" maxlength="4000" required placeholder="예) 임플란트, 이혼 변호사, 여성 원피스"></textarea></label>
+      <div><button class="btn btn-primary btn-sm">추가하고 수집</button></div>
+      <small>하나만 넣으면 그 자리에서 바로 모읍니다. 여러 개는 5분마다 ${P.KEYWORDS_PER_TICK}개씩 차례로 모읍니다.
+        그 뒤로는 매일 오전 9시부터 같은 방식으로 나눠 모읍니다(${P.MAX_KEYWORDS}개면 오후 3시쯤 끝). 키워드 하나에 광고 1~25위를 읽습니다.</small>
     </form>
     ${kwRows}
     ${kws.length ? `<form method="post" action="${HERE}/run">${hid}<button class="btn btn-ghost btn-sm">모든 키워드 지금 다시 수집</button>
@@ -100,7 +111,8 @@ export async function superPowerlink(ctx) {
       <div class="kpi"><span class="kpi-k">키워드</span><b class="kpi-v">${kws.length}</b><span class="kpi-u">개</span></div>
     </div></div>
     ${kwPanel}
-    ${sheetPanel(ctx, feedToken)}
+    ${await suggestPanel(ctx, kws)}
+    ${sheetPanel(ctx, feedToken, sheetCfg, sheetState)}
     <section class="panel"><h2 class="panel-title">광고주 <small>${rows.length}곳</small></h2>
       ${filterForm}
       ${table}
@@ -126,11 +138,54 @@ export async function superPowerlinkExport(ctx) {
 
 export async function superPowerlinkAdd(ctx) {
   const { db, form } = ctx;
-  const r = await P.addKeyword(db, form.get("keyword"));
+  const raw = String(form.get("keyword") || "");
+  if (/[,\n]/.test(raw.trim())) return addMany(db, raw);
+  const r = await P.addKeyword(db, raw);
   if (r.error) return back(`${HERE}#keywords`, r.error, true);
   const c = await P.collectKeyword(db, r.keyword);
   if (c.error) return back(`${HERE}#keywords`, `"${r.keyword}" 를 등록했지만 지금 수집은 실패했습니다(${c.error}). 내일 아침에 다시 시도합니다.`, true);
   return back(`${HERE}?kw=${encodeURIComponent(r.keyword)}`, `"${r.keyword}" 를 등록했습니다 — 광고 ${c.count}개, 그중 처음 보는 곳 ${c.fresh}곳.`);
+}
+
+async function addMany(db, raw) {
+  const r = await P.addKeywords(db, raw);
+  if (!r.added.length) return back(`${HERE}#keywords`, `새로 넣은 키워드가 없습니다${r.skipped.length ? ` (이미 있거나 상한 ${P.MAX_KEYWORDS}개 초과: ${r.skipped.slice(0, 5).join(", ")}${r.skipped.length > 5 ? " 외" : ""})` : ""}.`, true);
+  const min = Math.ceil(r.added.length / P.KEYWORDS_PER_TICK) * 5;
+  return back(`${HERE}#keywords`, `키워드 ${r.added.length}개를 넣었습니다 — 5분마다 ${P.KEYWORDS_PER_TICK}개씩, 약 ${min}분 안에 모두 모읍니다.${r.skipped.length ? ` (넣지 않은 것 ${r.skipped.length}개: 이미 있거나 상한 초과)` : ""}`);
+}
+
+/** 추천에서 고른 키워드 여러 개 */
+export async function superPowerlinkBulk(ctx) {
+  return addMany(ctx.db, ctx.form.getAll("kw").map(String).join("\n"));
+}
+
+// ---- 키워드 추천 ----
+async function suggestPanel(ctx, kws) {
+  const { query, csrf, env } = ctx;
+  const seed = String(query.get("seed") || "").slice(0, 200);
+  const have = new Set(kws.map((k) => k.keyword));
+  let result = "";
+  if (seed) {
+    const r = await P.suggestKeywords(env, seed);
+    if (r.error) result = `<p class="flash flash-err">${esc(r.error)}</p>`;
+    else if (!r.list.length) result = `<p class="empty">광고 경쟁이 높은 연관 키워드를 찾지 못했습니다. 다른 씨앗 단어로 해 보세요.</p>`;
+    else result = `<form method="post" action="${HERE}/keyword/bulk">
+      <input type="hidden" name="_csrf" value="${esc(csrf)}" />
+      <div class="table-scroll"><table class="admin-table"><thead><tr><th><label class="check"><input type="checkbox" checked
+        onclick="this.closest('table').querySelectorAll('tbody input:not(:disabled)').forEach((c)=>c.checked=this.checked)" /> 고르기</label></th>
+        <th>키워드</th><th>평균 광고 수</th><th>월 검색수</th></tr></thead><tbody>${r.list.map((k) => `<tr>
+        <td><input type="checkbox" name="kw" value="${esc(k.keyword)}"${have.has(k.keyword) ? " disabled" : " checked"} aria-label="${esc(k.keyword)}" /></td>
+        <td>${esc(k.keyword)}${have.has(k.keyword) ? ` <span class="badge badge-info">등록됨</span>` : ""}</td>
+        <td>${k.depth.toFixed(0)}개</td><td>${k.searches.toLocaleString()}</td></tr>`).join("")}</tbody></table></div>
+      <button class="btn btn-primary btn-sm">고른 키워드 등록</button></form>`;
+  }
+  return `<section class="panel" id="suggest"><h2 class="panel-title">키워드 추천</h2>
+    <p>업종을 나타내는 단어를 넣으면, 네이버 검색광고 '키워드 도구' 에서 <b>광고 경쟁이 높고 광고가 많이 붙는</b> 연관 키워드만 골라 드립니다.
+      광고가 많이 붙는 키워드일수록 광고비를 쓰는 업체가 많이 모입니다.</p>
+    <form method="get" action="${HERE}#suggest" class="pill-row">
+      <input type="text" name="seed" value="${esc(seed)}" maxlength="200" placeholder="예) 치과, 변호사, 원피스 (5개까지)" aria-label="씨앗 단어" />
+      <button class="btn btn-ghost btn-sm">추천 받기</button></form>
+    ${result}</section>`;
 }
 
 export async function superPowerlinkRemove(ctx) {
@@ -149,24 +204,60 @@ export async function superPowerlinkRun(ctx) {
 
 // ---- 구글 시트 연결 ----
 const feedUrl = (ctx, token) => `${new URL(ctx.url).origin}/powerlink/feed/${token}`;
-function sheetPanel(ctx, token) {
+function sheetPanel(ctx, token, cfg, st) {
   const hid = `<input type="hidden" name="_csrf" value="${esc(ctx.csrf)}" />`;
-  if (!token) return `<section class="panel" id="sheet"><h2 class="panel-title">구글 시트로 받기</h2>
-    <p>구글 시트 한 칸에 수식 한 줄만 넣으면, 이 표가 시트로 들어가고 약 1시간마다 저절로 새로 고쳐집니다. 구글 계정을 연결할 필요가 없습니다.</p>
-    <form method="post" action="${HERE}/feed">${hid}<button class="btn btn-primary btn-sm">시트 연결 주소 만들기</button></form></section>`;
-  const formula = `=IMPORTDATA("${feedUrl(ctx, token)}")`;
-  return `<section class="panel" id="sheet"><h2 class="panel-title">구글 시트로 받기</h2>
-    <ol>
-      <li>구글 시트를 새로 열고, <b>A1 칸</b>을 누릅니다.</li>
-      <li>아래 수식을 그대로 붙여 넣고 Enter 를 누릅니다.</li>
-      <li>끝입니다. 시트가 약 1시간마다 새 광고주 · 하단 정보를 알아서 가져옵니다. (최근에 본 순으로 ${P.FEED_ROWS.toLocaleString()}곳까지)</li>
-    </ol>
-    <p><input type="text" readonly value="${esc(formula)}" onclick="this.select()" style="width:100%" aria-label="구글 시트 수식" /></p>
-    <p class="panel-hint">이 주소를 아는 사람은 누구나 표를 볼 수 있습니다. 시트는 회사 사람에게만 공유하세요.
-      주소가 밖으로 나갔다면 아래 버튼으로 새로 만드세요 — 옛 주소는 바로 끊기고, 시트의 수식도 새 주소로 바꿔야 합니다.</p>
-    <form method="post" action="${HERE}/feed" onsubmit="return confirm('지금 시트에 연결된 옛 주소가 끊깁니다. 새로 만들까요?')">${hid}
-      <button class="btn btn-ghost btn-sm">주소 새로 만들기(옛 주소 끊기)</button></form>
-  </section>`;
+  // ① 바로 쓰기 (추천) — 서비스 계정
+  const status = cfg ? (st.error ? `<span class="badge badge-wait">${esc(st.error)}</span>`
+      : st.at ? `<span class="badge badge-ok">정상</span> ${when(st.at)} 에 ${(st.rows | 0) - 1}곳 보냄 · 1시간마다 다시 보냅니다`
+      : `<span class="badge badge-info">대기</span> 5분 안에 처음 보냅니다`) : "";
+  const direct = `<h3>① 시트에 바로 써 넣기 <span class="badge badge-ok">추천</span></h3>
+    ${cfg ? `<p>연결된 시트: <a href="https://docs.google.com/spreadsheets/d/${esc(cfg.id)}" target="_blank" rel="noopener noreferrer">열기</a> · 서비스 계정 <code>${esc(cfg.email)}</code></p>
+      <p>${status}</p>
+      <form method="post" action="${HERE}/sheet/push" class="pill-row">${hid}<button class="btn btn-primary btn-sm">지금 보내기</button></form>` : ""}
+    <details${cfg ? "" : " open"}><summary>${cfg ? "연결 바꾸기" : "처음 한 번만 설정하기 (약 10분)"}</summary>
+      <ol>
+        <li><a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer">구글 클라우드 콘솔</a>에서 프로젝트를 하나 만들고,
+          <b>Google Sheets API</b> 를 '사용' 으로 켭니다.</li>
+        <li>[IAM 및 관리자] → [서비스 계정] → 계정을 하나 만들고, [키] 탭에서 <b>JSON 키</b>를 내려받습니다.</li>
+        <li>내려받은 파일을 메모장으로 열어 내용을 통째로 아래 칸에 붙여 넣습니다.</li>
+        <li>구글 시트를 새로 만들고, 오른쪽 위 [공유] 에서 키 파일 속 <code>client_email</code> 주소를 <b>편집자</b>로 추가합니다. 시트 주소를 아래에 넣습니다.</li>
+      </ol>
+      <form method="post" action="${HERE}/sheet" class="stack-form compact">${hid}
+        <label>구글 시트 주소<input type="url" name="sheet" value="${cfg ? `https://docs.google.com/spreadsheets/d/${esc(cfg.id)}/edit` : ""}" required placeholder="https://docs.google.com/spreadsheets/d/…" /></label>
+        <label>서비스 계정 JSON 키 ${cfg ? "<small>(바꿀 때만 — 비워 두면 그대로)</small>" : ""}<textarea name="json" rows="4" maxlength="8000" placeholder='{"type": "service_account", ...}'${cfg ? "" : " required"}></textarea>
+          <small>비밀키는 잠가서 저장하고 다시 보여 주지 않습니다.</small></label>
+        <button class="btn btn-primary btn-sm">저장하고 바로 보내기</button>
+      </form>
+      ${cfg ? `<form method="post" action="${HERE}/sheet/clear" onsubmit="return confirm('시트 연결을 끊을까요? 시트에 이미 들어간 내용은 남습니다.')">${hid}<button class="btn btn-ghost btn-sm">연결 끊기</button></form>` : ""}
+    </details>
+    <p class="panel-hint">시트는 비공개로 둬도 됩니다. 맨 왼쪽 탭에 최근에 본 순으로 ${G.SHEET_ROWS.toLocaleString()}곳까지 통째로 다시 씁니다 — 그 탭에 손으로 적은 것은 지워지니, 메모는 다른 탭에 하세요.</p>`;
+  // ② 수식 한 줄 — 설정 없이
+  const formula = token ? `=IMPORTDATA("${feedUrl(ctx, token)}")` : "";
+  const feed = `<h3>② 설정 없이 수식 한 줄로</h3>
+    <p>구글 시트 A1 칸에 수식 한 줄만 넣으면 시트가 약 1시간마다 알아서 가져갑니다. 다만 <b>주소를 아는 누구나 볼 수 있습니다.</b></p>
+    ${token ? `<p><input type="text" readonly value="${esc(formula)}" onclick="this.select()" style="width:100%" aria-label="구글 시트 수식" /></p>
+      <form method="post" action="${HERE}/feed" onsubmit="return confirm('지금 시트에 연결된 옛 주소가 끊깁니다. 새로 만들까요?')">${hid}
+        <button class="btn btn-ghost btn-sm">주소 새로 만들기(옛 주소 끊기)</button></form>`
+      : `<form method="post" action="${HERE}/feed">${hid}<button class="btn btn-ghost btn-sm">수식 주소 만들기</button></form>`}`;
+  return `<section class="panel" id="sheet"><h2 class="panel-title">구글 시트로 받기</h2>${direct}<hr />${feed}</section>`;
+}
+
+export async function superPowerlinkSheetSave(ctx) {
+  const { env, db, form } = ctx;
+  const r = await G.saveConfig(env, db, { sheet: form.get("sheet"), json: form.get("json") });
+  if (r.error) return back(`${HERE}#sheet`, r.error, true);
+  const p = await G.pushToSheet(env, db);
+  if (p.error) return back(`${HERE}#sheet`, `저장했지만 시트에 쓰지 못했습니다 — ${p.error}`, true);
+  return back(`${HERE}#sheet`, `시트에 ${p.rows - 1}곳을 보냈습니다. 앞으로 1시간마다 저절로 다시 보냅니다.`);
+}
+export async function superPowerlinkSheetPush(ctx) {
+  const p = await G.pushToSheet(ctx.env, ctx.db);
+  if (p.error) return back(`${HERE}#sheet`, p.error, true);
+  return back(`${HERE}#sheet`, p.skipped ? "연결된 시트가 없습니다." : `시트에 ${p.rows - 1}곳을 보냈습니다.`);
+}
+export async function superPowerlinkSheetClear(ctx) {
+  await G.clearConfig(ctx.db);
+  return back(`${HERE}#sheet`, "시트 연결을 끊었습니다. 시트에 이미 들어간 내용은 남아 있습니다.");
 }
 
 export async function superPowerlinkFeedToken(ctx) {
