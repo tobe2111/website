@@ -374,7 +374,10 @@ export async function adsSetupPage(ctx) {
           ${field("목표", `<select name="goal"><option value="profit"${c.goal === "growth" ? "" : " selected"}>이익 최대 — 남는 돈을 가장 크게</option>
             <option value="growth"${c.goal === "growth" ? " selected" : ""}>매출 성장 — 손해 보지 않는 선까지 판매량을 키움</option></select>`)}</div>
         <div class="ads-setsec"><h2 class="ads-h3">네이버 광고 API 키 ${c.naver_creds ? '<span class="ads-tag is-new">저장됨</span>' : '<span class="ads-tag">아직 없음</span>'}</h2>
-          <p class="ads-field-h">네이버 광고 → 광고 계정 → 도구 → SA API 사용 관리. 저장 전에 네이버에 실제로 확인하고, 잠가 두며 다시 보여 주지 않습니다.${c.naver_creds ? " 바꿀 때만 다시 넣으세요." : ""}</p>
+          <ol class="ads-field-h ads-steps-sm"><li>네이버 광고(searchad.naver.com)에 로그인합니다.</li>
+            <li>오른쪽 위 계정 목록에서 <b>우리 가게 광고 계정</b>을 고릅니다.</li>
+            <li>왼쪽 <b>도구 → SA API 사용 관리</b>에서 액세스라이선스 · 비밀키를 복사해 아래 두 칸에 붙여넣습니다. (처음이면 'API 사용 신청'부터)</li></ol>
+          <p class="ads-field-h">저장할 때 네이버에 맞는지 확인하고, 잠가 두며 다시 보여 주지 않습니다.${c.naver_creds ? " 바꿀 때만 다시 넣으세요." : " 저장하면 10~20분 안에 첫 리포트가 만들어집니다."}</p>
           <div class="ads-setgrid">
             ${field("액세스라이선스", '<input type="password" name="naver_api_key" autocomplete="new-password" data-lpignore="true" data-1p-ignore />')}
             ${field("비밀키", '<input type="password" name="naver_secret" autocomplete="new-password" data-lpignore="true" data-1p-ignore />')}</div></div>
@@ -857,6 +860,17 @@ function trackingBlock(c) {
     </tbody></table></div>` : ""}</details>`;
 }
 
+// 업체 사장님께 보낼 시작 안내 — 네이버 광고 키는 광고 계정마다 따로라, 사장님이 직접 넣는 것이 가장 빠름
+export function startGuide(c, link) {
+  const steps = [];
+  if (!c.naver_creds) steps.push("네이버 광고(searchad.naver.com) 로그인 → 오른쪽 위에서 우리 가게 광고 계정 선택 → 왼쪽 '도구' → 'SA API 사용 관리' → 액세스라이선스 · 비밀키를 복사해 설정 화면의 '네이버 광고 API 키' 두 칸에 붙여넣기 (처음이면 'API 사용 신청'부터)");
+  if (!c.margin_confirmed) steps.push("순마진율 넣기 — 1만 원어치 팔면 원가 · 배송비 · 수수료 빼고 남는 돈의 비율 (3,500원이면 35)");
+  steps.push("운영 방식 고르기 — 보고만 받기 / 기본 자동 / 전부 자동 (마케터가 따로 없으면 '기본 자동' 이상 권장) → 저장");
+  return `[유어팀 광고 리포트] ${c.name || ""} 사장님, 광고 리포트를 시작하려면 아래만 해 주세요 (5분).\n\n설정 화면: ${link}/setup\n\n`
+    + steps.map((t, i) => `${i + 1}) ${t}`).join("\n")
+    + "\n\n키는 저장할 때 네이버에 맞는지 확인하고 잠가 두며, 다시 보여 주지 않습니다. 저장하면 10~20분 안에 첫 리포트가 만들어집니다.";
+}
+
 export async function superAds(ctx, { issued = "" } = {}) {
   const { db, user, csrf, query } = ctx;
   const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts, autoPaused, connRaw, agencyRaw] = await Promise.all([
@@ -1048,6 +1062,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <div class="ads-client-quick">
         <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs" title="운영사로 로그인한 채 열면 추천마다 '적용' 단추가 보입니다">대시보드 열기 · 적용 ↗</a>
         <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(link)}">고객 링크 복사</button>
+        ${!c.naver_creds || !c.margin_confirmed ? `<button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(startGuide(c, link))}" title="카톡 · 문자로 보낼 시작 안내 — 사장님이 직접 키 · 마진율 · 운영 방식을 넣게">시작 안내 문구 복사</button>` : ""}
         ${actCounts.get(c.customer_id) ? `<span class="ads-small">조치 기록 <b>${actCounts.get(c.customer_id)}건</b> (효과는 대시보드에서)</span>` : ""}
       </div>
       <details class="ads-client-more" data-client-more>
