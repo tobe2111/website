@@ -99,6 +99,7 @@ function cleanIds(get, prev) {
       // 마진 숫자를 바꿨으면 확인 표시를 다시 받아야 함 (체크된 채로 숫자만 바꿔 저장하면 확인 안 된 것으로)
       (!prev || prev.margin == null || Math.round(clampNum(get("margin"), 1, 100, prev.margin) * 10) / 10 === Number(prev.margin)
         || ["1", "on", "true", true].includes(get("margin_reconfirm"))),
+    marginUnknown: ["1", "on", "true", true].includes(get("margin_unknown")) && !["1", "on", "true", true].includes(get("margin_confirmed")),
     maxDailyCost: Math.round(clampNum(get("max_daily_cost"), 0, 1e9, Number(prev.max_daily_cost) || 0) / 1000) * 1000,
     targetRoas: Math.round(clampNum(get("target_roas"), 0, 5000, Number(prev.target_roas) || 0)) };
 }
@@ -167,6 +168,8 @@ export function clientOut(r) {
     autopilotPlus: !!r.autopilot_plus, goal: r.goal === "growth" ? "growth" : "profit", hasNaverKey: !!r.naver_creds,
     sentOn: r.sent_on || "",
     targetRoas: Number(r.target_roas) || 0, marginConfirmed: !!r.margin_confirmed,
+    // 마진율을 모르는 고객 — 시작 전 성과(기준선)로 판단. 마진을 확인하면 기준선은 쓰지 않음
+    marginUnknown: !!r.margin_unknown && !r.margin_confirmed, baselineRoas: baselineRoasOf(r), baseline: parseBaseline(r.baseline),
     // 문의 추적(우리 코드) — 열쇠 자체는 내보내지 않음. 자동 실행은 track 이 켜진 고객만 문의 수를 받아 감
     track: !!r.track_key, trackSeen: r.track_seen || "", leadValue: Number(r.lead_value) || 0, leadAlert: !!r.lead_alert,
     setupBrief: (() => { try { return r.setup_brief ? JSON.parse(r.setup_brief) : null; } catch { return null; } })(),
@@ -231,6 +234,30 @@ export function carryPlan(prevJson, report) {
   return out;
 }
 
+// ── 기준선(마진율을 모르는 고객) — 서비스 시작 전 성과. 리포트 합계에서 한 번 잡아 두고 그 뒤로는 바꾸지 않음(다시 잡기는 운영사 콘솔)
+export function baselineFromReport(report) {
+  const t = (report && report.totals) || {}, p = (report && report.period) || {};
+  const cost = Number(t.cost) || 0, real = Number(t.real ?? t.sales) || 0, clk = Number(t.clk) || 0, imp = Number(t.imp) || 0, conv = Number(t.conv) || 0;
+  if (!report || cost <= 0) return null;
+  const mode = report.mode === "efficiency" || report.mode === "leads" ? report.mode : "profit";
+  if (mode === "profit" ? real <= 0 : clk <= 0) return null;
+  // 전환 추적이 없는 계정(efficiency) · 문의 기준(leads)은 매출을 모르니 클릭 효율(클릭당 비용 · 클릭률)로 기준선
+  return { mode, roas: mode === "profit" ? Math.round(real / cost * 1000) / 10 : 0, ctr: imp ? Math.round(clk / imp * 10000) / 100 : 0, cvr: clk ? Math.round(conv / clk * 10000) / 100 : 0,
+    cpa: conv ? Math.round(cost / conv) : 0, cpc: clk ? Math.round(cost / clk) : 0, since: cap(String(p.since || ""), 10), until: cap(String(p.until || ""), 10), at: kstToday() };
+}
+export function parseBaseline(v) { try { const b = v ? JSON.parse(v) : null; return b && (Number(b.roas) > 0 || Number(b.cpc) > 0) ? b : null; } catch { return null; } }
+// 기준선이 잡혀 있어 '마진 대신' 쓸 수 있는가 (매출 기준선 또는 클릭 효율 기준선)
+export function hasBaseline(c) { return !!(c && c.margin_unknown && !c.margin_confirmed && parseBaseline(c.baseline)); }
+export function baselineRoasOf(c) { const b = c && c.margin_unknown && !c.margin_confirmed ? parseBaseline(c.baseline) : null; return b ? Number(b.roas) : 0; }
+// 체크를 켰는데 기준선이 아직 없으면 지금 있는 리포트로 잡음 (리포트도 없으면 첫 리포트가 들어올 때 saveReport 가 잡음)
+export async function ensureBaseline(db, id) {
+  const c = await D.first(db, "SELECT margin_unknown, margin_confirmed, baseline FROM ads_clients WHERE customer_id=?", String(id));
+  if (!c || !c.margin_unknown || c.margin_confirmed || parseBaseline(c.baseline)) return;
+  const r = await D.first(db, "SELECT json FROM ads_reports WHERE customer_id=?", String(id)).catch(() => null);
+  let rep = null; try { rep = r ? JSON.parse(r.json) : null; } catch {}
+  const b = baselineFromReport(rep);
+  if (b) await D.run(db, "UPDATE ads_clients SET baseline=? WHERE customer_id=?", JSON.stringify(b), String(id));
+}
 export async function saveReport(db, id, report, text) {
   const prevRow = report && Array.isArray(report.plan) && report.plan.length
     ? await D.first(db, "SELECT json FROM ads_reports WHERE customer_id=?", String(id)).catch(() => null) : null;
@@ -248,6 +275,7 @@ export async function saveReport(db, id, report, text) {
     at, numOr0(t.cost), numOr0(t.profit), numOr0(t.sales), alerts, report && ["efficiency", "leads"].includes(report.mode) ? report.mode : "profit",
     diag.length ? JSON.stringify(diag) : "", String(id));
   await D.run(db, "UPDATE ads_clients SET last_tracking=?, last_backtest=? WHERE customer_id=?", trackingOf(report), backtestOf(report), String(id));
+  await ensureBaseline(db, id);
   // 실행 계획표 합계 — 운영 콘솔이 '지금 할 일을 모두 하면 한 달 약 얼마'로 보여 주고, 켜지 않아 놓치는 돈이 큰 고객을 위로 올린다
   const plan = Array.isArray(report && report.plan) ? report.plan.filter((x) => x && x.id) : [];
   const planMonth = Math.round(plan.reduce((a, x) => a + Math.max(numOr0(x.saveDay), numOr0(x.gainDay)), 0) * 30);   // 한 할 일의 두 효과를 겹쳐 세지 않게
@@ -266,11 +294,11 @@ export async function saveReport(db, id, report, text) {
 
 export async function updateClientSettings(db, id, s) {
   await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?,
-    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=?, autopilot_plus=?, goal=?, spend_guard=?, max_daily_cost=?, margin_confirmed=?, target_roas=?,
+    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=?, autopilot_plus=?, goal=?, spend_guard=?, max_daily_cost=?, margin_confirmed=?, target_roas=?, margin_unknown=?,
     autopilot_on_at = CASE WHEN ?=1 AND autopilot=0 THEN ? WHEN ?=0 THEN '' ELSE autopilot_on_at END WHERE customer_id=?`,
     s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily",
     s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", s.convBasis || "purchase", s.refundRate ?? "", s.experiment ? 1 : 0, s.autopilot ? 1 : 0, s.autopilotPlus ? 1 : 0, s.goal === "growth" ? "growth" : "profit",
-    Number(s.spendGuard) || SPEND_GUARD_DEFAULT, Number(s.maxDailyCost) || 0, s.marginConfirmed ? 1 : 0, Number(s.targetRoas) || 0,
+    Number(s.spendGuard) || SPEND_GUARD_DEFAULT, Number(s.maxDailyCost) || 0, s.marginConfirmed ? 1 : 0, Number(s.targetRoas) || 0, s.marginUnknown ? 1 : 0,
     s.autopilot ? 1 : 0, kstToday(), s.autopilot ? 1 : 0, String(id));
 }
 export async function rotateClientToken(db, id) {
@@ -575,6 +603,9 @@ export async function superAdsSave(ctx) {
   if (!c) return back(HERE, "없는 고객입니다.", true);
   const s = normalizeSettings(form, c);
   await updateClientSettings(db, c.customer_id, s);
+  // 마진율을 모름 → 기준선(시작 전 성과). '기준선 다시 잡기'를 체크하면 지금 리포트로 새로 잡음
+  if (s.marginUnknown && form.get("rebaseline") === "1") await D.run(db, "UPDATE ads_clients SET baseline='' WHERE customer_id=?", c.customer_id);
+  if (s.marginUnknown) await ensureBaseline(db, c.customer_id);
   // 처음 발송을 켠 날을 '서비스 시작일'로 (비어 있을 때만) — 서비스 전 30일과 비교하는 효과 증명이 자동으로 생기게
   await D.run(db, "UPDATE ads_clients SET started_at=? WHERE customer_id=? AND enabled=1 AND started_at=''", kstToday(), c.customer_id);
   // 실험을 껐다 다시 켜면 예전 대조군 명단은 버리고 새로 시작 (새 대조군이 예전 명단 탓에 보호받지 못하던 것)
@@ -862,7 +893,7 @@ export function readinessOf(c, agencyKey = false) {
   try { track = c.last_tracking ? JSON.parse(c.last_tracking) : null; } catch {}
   const steps = [
     ["key", "네이버 키", !!c.naver_creds || agencyKey, "고객 설정(또는 고객 링크의 ⚙ 설정)에 이 광고 계정의 API 키"],
-    ["margin", "마진", !!c.margin_confirmed, "순마진율을 고객에게 확인하지 않음 — 고객 링크에서 직접 넣게 하거나, 확인 후 '마진 확인함' 체크 (확인 전엔 자동 운영이 쉼)"],
+    ["margin", "마진", !!c.margin_confirmed || hasBaseline(c), "순마진율을 고객에게 확인하지 않음 — 고객 링크에서 직접 넣게 하거나, 확인 후 '마진 확인함' 체크 (확인 전엔 자동 운영이 쉼)"],
     ["email", "받을 메일", !!String(c.email || "").trim(), "리포트를 받을 메일"],
     ["on", "발송 켜짐", !!c.enabled, "'리포트 · 메일 발송' 체크"],
     ["report", "첫 리포트", !!c.last_at, "다음 아침 자동 실행 뒤 생김 (키 · 발송이 먼저)"],
@@ -1215,7 +1246,9 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   if (PLUS_TASKS.includes(task) && !client.autopilot_plus) return { ok: true, skipped: "확장 운영이 꺼져 있음", done: [] };
   if ((await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1") return { ok: true, skipped: "운영사가 자동 운영을 전체 멈춤", done: [] };
   // 판단 기준(마진)을 고객에게 확인하기 전에는 계정을 바꾸지 않는다 — 마진이 틀리면 켤 것을 끄고 끌 것을 켬
-  if (!client.margin_confirmed) return { ok: true, skipped: "마진율 확인 전 — 고객 링크에서 마진을 넣거나 운영사가 '마진 확인함'을 체크하면 시작", done: [] };
+  // 마진율을 모르면 '이전 성과(기준선)보다 좋게'로 대신할 수 있음 — 기준선이 잡혀 있어야 시작
+  if (!client.margin_confirmed && !hasBaseline(client))
+    return { ok: true, skipped: client.margin_unknown ? "기준선(시작 전 성과)을 아직 못 잡음 — 첫 리포트가 들어오면 시작" : "마진율 확인 전 — 고객 링크에서 마진을 넣거나 '마진율을 몰라요(이전 성과보다 좋게)'를 고르면 시작", done: [] };
   // 처음 2주는 추천만: 데이터가 쌓이고 사람이 추천을 본 뒤에 자동으로 바꾼다 (되돌리기는 예외 — 잘못을 거두는 일)
   // 자동 운영을 '켠 날'부터 셈 (리포트 시작일 started_at 이 아님 — 리포트를 두 달 받다가 켜도 2주는 추천만). 기록이 없으면 아직 켠 직후로 봄
   if (task !== "undo" && (!client.autopilot_on_at || dayNum(today) - dayNum(client.autopilot_on_at) < AUTOPILOT_WARMUP_DAYS))

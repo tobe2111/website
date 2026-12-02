@@ -366,7 +366,8 @@ function dashData(ctx, c, report, coupang, actions, months) {
     canDelete: Number(actions[i].applied) !== 1 && (operator || A.canClientDelete(actions[i])) }));
   return { name: c.name, report, coupang, actions: list, saved: A.totalSaved(list), appliedSaved: A.totalSaved(list.filter((a) => a.applied && !a.undoneAt)), months, actionKinds: A.ACTIONS,
     csrf: ctx.csrf || "", operator, base: `/ads/r/${c.token}`, canAsk: askEnabled(ctx.env), askMax: ASK_MAX_CHARS,
-    settings: { margin: c.margin, marginConfirmed: !!c.margin_confirmed, autopilot: !!c.autopilot, organic: c.organic, minClicks: c.min_clicks },
+    settings: { margin: c.margin, marginConfirmed: !!c.margin_confirmed, autopilot: !!c.autopilot, organic: c.organic, minClicks: c.min_clicks,
+      marginUnknown: !!c.margin_unknown && !c.margin_confirmed, baseline: A.baselineRoasOf(c) > 0 ? A.parseBaseline(c.baseline) : null },
     // 승인형 적용 — 로그인한 운영사이고 네이버 광고 API 열쇠가 있을 때만 단추가 생긴다
     apply: operator && (naverAdsReady(ctx.env) || !!c.naver_creds) ? `/super/ads/client/${c.customer_id}/apply` : "" };
 }
@@ -408,6 +409,8 @@ export async function adsSetupPage(ctx) {
         <div class="ads-setsec"><h2 class="ads-h3">계산 기준</h2>
           ${field("순마진율 (%)", `<input type="number" name="margin" min="1" max="90" step="0.5" value="${esc(c.margin)}" required inputmode="decimal" />`,
             "판매가에서 원가 · 수수료 · 배송비를 빼고 남는 비율. 예) 1만 원에 팔아 2,500원 남으면 25")}
+          <label class="ads-agree"><input type="checkbox" name="margin_unknown" value="1"${c.margin_unknown && !c.margin_confirmed ? " checked" : ""} />
+            <span><b>마진율을 몰라요 — 지금까지의 광고 성과보다 좋게</b><span class="ads-field-h">서비스 시작 전 광고 성과(광고비 1원당 매출 · 전환 1건당 비용)를 기준선으로 잡고, 그보다 효율이 좋은 키워드는 키우고 나쁜 키워드는 줄입니다. 조금이라도 팔리는 키워드는 끄지 않습니다. 마진율을 알게 되면 체크를 풀고 넣어 주세요 — 실제로 남는 돈까지 계산합니다.${A.parseBaseline(c.baseline) ? ` <b>지금 기준선: 실제 ROAS ${esc(A.parseBaseline(c.baseline).roas)}%</b>` : ""}</span></span></label>
           ${field("목표", `<select name="goal"><option value="profit"${c.goal === "growth" ? "" : " selected"}>이익 최대 — 남는 돈을 가장 크게</option>
             <option value="growth"${c.goal === "growth" ? " selected" : ""}>매출 성장 — 손해 보지 않는 선까지 판매량을 키움</option></select>`)}</div>
         <div class="ads-setsec"><h2 class="ads-h3">네이버 광고 API 키 ${c.naver_creds ? '<span class="ads-tag is-new">저장됨</span>' : '<span class="ads-tag">아직 없음</span>'}</h2>
@@ -526,12 +529,15 @@ export async function adsSetupSave(ctx) {
   const plusV = op ? !!c.autopilot_plus : level === "full";
   // 자동 운영을 '꺼짐 → 켬'으로 바꾼 날을 기록 (2주 추천만 기간의 시작) · 끄면 지움
   const onAt = autopilotV ? (c.autopilot ? (c.autopilot_on_at || A.kstToday()) : A.kstToday()) : "";
-  const confirmed = op ? (Number(c.margin) === margin && c.margin_confirmed ? 1 : 0) : 1;
-  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?, goal=?, autopilot=?, autopilot_plus=?, autopilot_on_at=?, spend_guard=?, max_daily_cost=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
-    ...[margin, confirmed, goal, autopilotV ? 1 : 0, plusV ? 1 : 0, onAt, guardPct, maxDaily, ...(sealed ? [sealed] : []), c.customer_id]);
+  // '마진율을 몰라요'를 고르면 마진 확인은 풀고 기준선(시작 전 성과)으로 판단
+  const unknown = f.get("margin_unknown") === "1";
+  const confirmed = unknown ? 0 : op ? (Number(c.margin) === margin && c.margin_confirmed ? 1 : 0) : 1;
+  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?, margin_unknown=?, goal=?, autopilot=?, autopilot_plus=?, autopilot_on_at=?, spend_guard=?, max_daily_cost=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
+    ...[margin, confirmed, unknown ? 1 : 0, goal, autopilotV ? 1 : 0, plusV ? 1 : 0, onAt, guardPct, maxDaily, ...(sealed ? [sealed] : []), c.customer_id]);
+  if (unknown) await A.ensureBaseline(ctx.db, c.customer_id);
   await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
     actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 고객 링크 화면` : "고객(링크)", action: "광고설정고객변경",
-    detail: `고객번호 ${c.customer_id} · 마진 ${margin} · 목표 ${goal} · 운영 방식 ${op ? "(운영사 화면 — 그대로)" : { report: "보고만", basic: "기본 자동", full: "전부 자동" }[level]} · 광고비 한도 ±${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
+    detail: `고객번호 ${c.customer_id} · 마진 ${unknown ? "모름(이전 성과 기준)" : margin} · 목표 ${goal} · 운영 방식 ${op ? "(운영사 화면 — 그대로)" : { report: "보고만", basic: "기본 자동", full: "전부 자동" }[level]} · 광고비 한도 ±${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
   if (sealed) {
     // 키를 넣었으면 내일 아침까지 기다리지 않게 — 이 고객만 시험 분석을 바로 (메일은 운영사에게만 · 광고는 안 바꿈)
     await A.requestRun(ctx.db, { mode: "test", only: c.customer_id, by: op ? (ctx.user && ctx.user.name) || "" : "고객(링크)" }).catch(() => {});
@@ -549,22 +555,25 @@ export async function adsClientMargin(ctx) {
   const op = isOperator(ctx);
   if (!op && !(await A.takeQuota(ctx.db, `setup:${c.customer_id}`, CLIENT_SETUP_PER_DAY)))
     return json({ error: "오늘은 설정을 너무 많이 바꿨습니다. 내일 다시 해 주세요." }, 429, NOSTORE);
-  const margin = Math.round(Number(String(ctx.form.get("margin") ?? "").replace(/[^\d.]/g, "")) * 10) / 10;
-  if (!(margin >= 1 && margin <= 90)) return json({ error: "순마진율은 1~90 사이 숫자로 넣어 주세요. (예: 35)" }, 400, NOSTORE);
-  const confirmed = op ? (Number(c.margin) === margin && c.margin_confirmed ? 1 : 0) : 1;
+  // '마진율을 몰라요' — 숫자 대신 이전 성과(기준선)로 판단
+  const unknown = String(ctx.form.get("unknown") || "") === "1";
+  const margin = unknown ? Number(c.margin) || 25 : Math.round(Number(String(ctx.form.get("margin") ?? "").replace(/[^\d.]/g, "")) * 10) / 10;
+  if (!unknown && !(margin >= 1 && margin <= 90)) return json({ error: "순마진율은 1~90 사이 숫자로 넣어 주세요. (예: 35)" }, 400, NOSTORE);
+  const confirmed = unknown ? 0 : op ? (Number(c.margin) === margin && c.margin_confirmed ? 1 : 0) : 1;
   // '자동 운영도 켜기'는 고객 본인만 (운영사가 고객 대신 동의를 만들지 않게). 끄기는 설정 화면에서
   const want = String(ctx.form.get("autopilot") || "");          // "1" = 기본 자동, "full" = 전부 자동
   const autoOn = !op && (want === "1" || want === "full") && !c.autopilot;
   const plusOn = !op && want === "full" && !c.autopilot_plus;
-  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?${autoOn ? ", autopilot=1, autopilot_on_at=?" : ""}${plusOn ? ", autopilot_plus=1" : ""} WHERE customer_id=?`,
-    ...[margin, confirmed, ...(autoOn ? [A.kstToday()] : []), c.customer_id]);
+  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?, margin_unknown=?${autoOn ? ", autopilot=1, autopilot_on_at=?" : ""}${plusOn ? ", autopilot_plus=1" : ""} WHERE customer_id=?`,
+    ...[margin, confirmed, unknown ? 1 : 0, ...(autoOn ? [A.kstToday()] : []), c.customer_id]);
+  if (unknown) await A.ensureBaseline(ctx.db, c.customer_id);
   await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
     actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 리포트 화면` : "고객(링크)", action: "광고마진입력",
-    detail: `고객번호 ${c.customer_id} · 마진 ${margin}${autoOn ? " · 자동 운영 켬" : ""}` }).catch(() => {});
+    detail: `고객번호 ${c.customer_id} · 마진 ${unknown ? "모름(이전 성과 기준)" : margin}${autoOn ? " · 자동 운영 켬" : ""}` }).catch(() => {});
   // 새 마진으로 이 고객만 다시 계산 (시험 = 메일은 운영사에게만 · 광고는 안 바꿈) — 내일 아침까지 옛 마진 숫자가 남지 않게
   await A.requestRun(ctx.db, { mode: "test", only: c.customer_id, by: op ? (ctx.user && ctx.user.name) || "" : "고객(링크)" }).catch(() => {});
   try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
-  return json({ ok: true, margin, confirmed: !!confirmed, autopilot: autoOn || !!c.autopilot, full: plusOn || !!c.autopilot_plus }, 200, NOSTORE);
+  return json({ ok: true, margin, unknown, confirmed: !!confirmed, autopilot: autoOn || !!c.autopilot, full: plusOn || !!c.autopilot_plus }, 200, NOSTORE);
 }
 
 export async function adsMarkAction(ctx) {
@@ -1119,6 +1128,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
           <label>목표<select name="goal"><option value="profit"${c.goal === "growth" ? "" : " selected"}>이익 최대</option><option value="growth"${c.goal === "growth" ? " selected" : ""}>매출 성장 (손익분기까지 키움)</option></select></label>
         <label>인정할 전환<select name="conv_basis">${Object.entries(A.CONV_BASES).map(([k, v]) => `<option value="${k}"${(c.conv_basis || "purchase") === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
         <label class="ads-check ads-wide-all"><input type="checkbox" name="margin_confirmed" value="1"${c.margin_confirmed ? " checked" : ""} /> 마진율을 고객에게 확인함 <small>(확인 전엔 자동 운영이 쉼 · 고객이 링크에서 넣으면 자동 체크)</small></label>
+        <label class="ads-check ads-wide-all"><input type="checkbox" name="margin_unknown" value="1"${c.margin_unknown && !c.margin_confirmed ? " checked" : ""} /> 마진율을 몰라요 — 이전 성과보다 좋게 <small>(시작 전 실제 ROAS 를 기준선으로 판단 · 팔리는 키워드는 끄지 않음${A.parseBaseline(c.baseline) ? ` · 기준선 ROAS ${esc(A.parseBaseline(c.baseline).roas)}% (${esc(A.parseBaseline(c.baseline).since)}~${esc(A.parseBaseline(c.baseline).until)})` : " · 기준선은 첫 리포트로 잡힘"})</small></label>
+        ${A.parseBaseline(c.baseline) ? `<label class="ads-check ads-wide-all"><input type="checkbox" name="rebaseline" value="1" /> 기준선 다시 잡기 <small>(지금 리포트의 최근 성과로 — 성수기 · 비수기로 기준이 틀어졌을 때)</small></label>` : ""}
         </div>
         <div class="ads-client-toggles">
           <label class="ads-check"><input type="checkbox" name="enabled" value="1"${c.enabled ? " checked" : ""} /> <b>리포트 · 메일 발송</b></label>

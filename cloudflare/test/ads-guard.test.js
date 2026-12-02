@@ -815,3 +815,32 @@ test("전수 점검: 네이버 번호가 아닌 값으로는 네이버 주소를
   assert.equal((await putObject({ NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" }, "1", "adgroup", { nccAdgroupId: "grp-a?x=1" }, "bidAmt", o)).ok, false);
   assert.equal(called, 0);
 });
+
+test("마진율을 몰라요: 기준선(시작 전 성과)이 잡히면 자동 운영이 시작되고, 마진을 확인하면 기준선은 쓰지 않음", async () => {
+  await A.syncClients(env.DB, [{ id: "5090", name: "기준선" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=0, margin_unknown=1, autopilot_on_at='2026-01-01' WHERE customer_id='5090'");
+  let c = await A.getClient(env.DB, "5090");
+  // 리포트가 아직 없으면 기준선을 못 잡아 쉼
+  assert.match((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped, /기준선/);
+  const rep = { generatedAt: new Date().toISOString(), mode: "profit", alerts: [], items: [], period: { since: "2026-11-02", until: "2026-11-29", days: 28 },
+    totals: { cost: 400000, sales: 1200000, real: 1200000, imp: 40000, clk: 800, conv: 20 } };
+  await A.saveReport(env.DB, "5090", rep, JSON.stringify(rep));
+  c = await A.getClient(env.DB, "5090");
+  const b = A.parseBaseline(c.baseline);
+  assert.equal(b.roas, 300); assert.equal(b.cpa, 20000); assert.equal(b.cpc, 500); assert.equal(b.ctr, 2); assert.equal(b.cvr, 2.5);
+  assert.equal(A.clientOut(c).baselineRoas, 300);
+  assert.equal(A.clientOut(c).marginUnknown, true);
+  assert.doesNotMatch(String((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped || ""), /마진율 확인 전|기준선/);
+  // 다음 리포트가 와도 기준선은 그대로 (시작 전 성과로 고정)
+  const rep2 = { ...rep, totals: { ...rep.totals, sales: 2000000, real: 2000000 } };
+  await A.saveReport(env.DB, "5090", rep2, JSON.stringify(rep2));
+  assert.equal(A.parseBaseline((await A.getClient(env.DB, "5090")).baseline).roas, 300);
+  // 마진을 확인하면 기준선은 쓰지 않음
+  await D.run(env.DB, "UPDATE ads_clients SET margin_confirmed=1 WHERE customer_id='5090'");
+  c = await A.getClient(env.DB, "5090");
+  assert.equal(A.clientOut(c).baselineRoas, 0);
+  assert.equal(A.clientOut(c).marginUnknown, false);
+  // 전환 추적이 없는 계정은 클릭 효율로 기준선
+  const eff = A.baselineFromReport({ mode: "efficiency", period: {}, totals: { cost: 100000, clk: 250, imp: 10000 } });
+  assert.equal(eff.mode, "efficiency"); assert.equal(eff.cpc, 400); assert.equal(eff.roas, 0); assert.ok(A.parseBaseline(JSON.stringify(eff)));
+});
