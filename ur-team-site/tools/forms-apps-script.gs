@@ -30,19 +30,27 @@ function rebuildIndex() {
   DriveApp.getRootFolder(); // 드라이브 권한을 받게 하는 줄 — 지우지 마세요
   const props = PropertiesService.getScriptProperties();
   const parent = props.getProperty("FOLDER_ID") || "root";
-  const folders = list_("'" + parent + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false", "id,name");
+  let folders = [];
+  try { folders = list_("'" + parent + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false", "id,name"); }
+  catch (e) { Logger.log("폴더 목록 조회 실패(대신 느린 방법으로 찾습니다): " + e); }
   const byId = {};
   folders.forEach((f) => { byId[f.id] = { name: f.name, files: [], other: false }; });
-  const files = list_("mimeType != 'application/vnd.google-apps.folder' and trashed = false", "id,name,parents,size");
-  Logger.log("살펴본 폴더 " + folders.length + "개 · 파일 " + files.length + "개");
+  let files = [];
+  try { files = list_("mimeType != 'application/vnd.google-apps.folder' and trashed = false", "id,name,parents,size"); }
+  catch (e) { Logger.log("드라이브 목록 조회 실패(대신 느린 방법으로 찾습니다): " + e); }
+  Logger.log("빠른 방법 — 맨 위 폴더 " + folders.length + "개 · 파일 " + files.length + "개 (폴더 예: " + folders.slice(0, 3).map((f) => f.name).join(", ") + ")");
   files.forEach((f) => {
     (f.parents || []).forEach((p) => {
       const g = byId[p]; if (!g) return;
       if (FILE_RE.test(f.name)) g.files.push({ id: f.id, ext: f.name.split(".").pop().toLowerCase(), size: Number(f.size) || 0 });
-      else g.other = true;
+      else { g.other = true; g.otherName = f.name; }
     });
   });
-  const items = Object.keys(byId).map((k) => byId[k]).filter((g) => g.files.length && !g.other)
+  let groups = Object.keys(byId).map((k) => byId[k]);
+  if (!groups.some((g) => g.files.length && !g.other)) groups = slowScan_(parent);
+  const mixed = groups.filter((g) => g.files.length && g.other);
+  if (mixed.length) Logger.log("다른 파일이 섞여 빠진 폴더 " + mixed.length + "개 (예: " + mixed.slice(0, 3).map((g) => g.name + " ← " + g.otherName).join(", ") + ")");
+  const items = groups.filter((g) => g.files.length && !g.other)
     .map((g) => ({ name: g.name, files: g.files.sort((a, b) => a.ext.localeCompare(b.ext)) }))
     .sort((a, b) => a.name.localeCompare(b.name, "ko"));
   const json = JSON.stringify({ updated: new Date().toISOString(), items: items });
@@ -51,6 +59,25 @@ function rebuildIndex() {
   if (id) { try { file = DriveApp.getFileById(id); file.setContent(json); } catch (e) { file = null; } }
   if (!file) { file = DriveApp.createFile(INDEX_NAME, json, MimeType.PLAIN_TEXT); props.setProperty("INDEX_FILE", file.getId()); }
   return items.length;
+}
+
+// 빠른 방법(드라이브 목록 조회)으로 못 찾았을 때: 폴더를 하나씩 열어 본다. 폴더가 많으면 1~3분 걸린다.
+function slowScan_(parent) {
+  const root = parent === "root" ? DriveApp.getRootFolder() : DriveApp.getFolderById(parent);
+  const out = [], it = root.getFolders();
+  let n = 0;
+  while (it.hasNext()) {
+    const f = it.next(), g = { name: f.getName(), files: [], other: false }, fi = f.getFiles();
+    n++;
+    while (fi.hasNext()) {
+      const x = fi.next(), nm = x.getName();
+      if (FILE_RE.test(nm)) g.files.push({ id: x.getId(), ext: nm.split(".").pop().toLowerCase(), size: x.getSize() || 0 });
+      else { g.other = true; g.otherName = nm; }
+    }
+    out.push(g);
+  }
+  Logger.log("느린 방법 — 폴더 " + n + "개를 하나씩 열어 봤습니다.");
+  return out;
 }
 
 // 홈페이지 서버가 부르는 곳. ?action=index | ?action=file&id=… (TOKEN 을 정해 두었으면 &token=… 도 맞아야 답합니다)
