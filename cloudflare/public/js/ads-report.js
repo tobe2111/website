@@ -423,7 +423,7 @@
     var spTodo = R.setupPlan ? arr(R.setupPlan.items).filter(function (i) { return i && i.status === "todo"; })[0] : null;
     if (spTodo && todo.length < 4) todo.push(["세팅", spTodo.area + " — " + spTodo.title, spTodo.action || ""]);
     // 엔진이 세운 실행 계획표가 있으면 그것을 쓴다 — 기대 효과(원) 큰 순 · 확실도 · 며칠째 대기
-    var PLAN_KIND = { stop: "끄기", down: "낮추기", up: "올리기", neg: "막기", add: "키워드", budget: "예산", segment: "시간·기기", copy: "문구", quality: "품질", ext: "확장소재", setup: "세팅" };
+    var PLAN_KIND = { money: "충전", stop: "끄기", down: "낮추기", up: "올리기", neg: "막기", add: "키워드", budget: "예산", segment: "시간·기기", copy: "문구", quality: "품질", ext: "확장소재", setup: "세팅" };
     var plan = arr(R.plan).filter(function (x) { return x && x.title; });
     // 마진율을 고객에게 확인하기 전 — 손해로 보이는 키워드가 실제로는 이익일 수 있어 '끄기' 앞에 주의를 붙임
     function line(k, v) { return v ? "<div>" + (k ? "<dt>" + esc(k) + "</dt>" : "<dt></dt>") + "<dd>" + esc(v) + "</dd></div>" : ""; }
