@@ -1384,7 +1384,6 @@ a.prod:hover b { color: var(--accent); }
 .mk-steps li, .start, .bro__flow li { border-top: 1px solid var(--ink); }
 .prod__img { border-top: 0; }
 .eyebrow { display: inline-flex; align-items: center; gap: 10px; color: var(--ink-2); font-weight: 600; }
-.eyebrow::before { content: ""; width: 18px; height: 1px; background: currentColor; flex: none; }
 .phero--media .eyebrow, .hero .eyebrow, .sec--blue .eyebrow { color: rgba(255, 255, 255, .7); }
 .principle.is-in .n { color: var(--ink); }
 .principle .n { font-variant-numeric: tabular-nums; }
@@ -1642,7 +1641,6 @@ a.prod:hover b { color: var(--accent); }
 /* ── 마케팅 성과: 어두운 큰 숫자 */
 .v2-results { background: #0e1320; color: #fff; padding: clamp(64px, 8vw, 112px) 0; }
 .v2-results .eyebrow { color: rgba(255, 255, 255, .7); }
-.v2-results .eyebrow::before { background: rgba(255, 255, 255, .5); }
 .v2-results .h2 { color: #fff; }
 .v2-nums { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 0 48px; margin-top: 12px; }
 .v2-num { display: block; padding: 26px 0; border-top: 1px solid rgba(255, 255, 255, .18); color: #fff; }
@@ -2819,7 +2817,7 @@ a.prod:hover b { color: var(--accent); }
 .aim-cmp td.is-ai b { color: #fff; font-weight: 700; background: linear-gradient(transparent 62%, rgba(255, 255, 255, .28) 62%); }
 .aim-cmp tbody tr:last-child td.is-ai { border-radius: 0 0 6px 6px; }
 .aim-cmp tr.is-limit td.is-ai { background: #0f36b8; }
-.aim-cmp tr.is-limit td.is-ai::before { content: "—"; }
+.aim-cmp tr.is-limit td.is-ai::before { content: "△"; }
 .aim-cmp td:not(.is-ai) { position: relative; }
 .js .aim-cmp.is-live tbody tr th, .js .aim-cmp.is-live tbody tr td:not(.is-ai) { opacity: 0; transform: translateY(10px); transition: opacity .5s var(--ease), transform .5s var(--ease); }
 .js .aim-cmp.is-live tbody tr td.is-ai { opacity: 0; transform: translateX(24px); transition: opacity .5s var(--ease) .18s, transform .6s var(--ease) .18s; }
