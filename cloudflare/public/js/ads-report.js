@@ -249,6 +249,12 @@
         "<li><b>스마트스토어</b>는 따로 넣을 것이 없습니다 — 광고 계정과 연결돼 있으면 자동으로 연동됩니다.</li>" +
         "<li>어렵다면 담당자에게 말씀해 주세요. 홈페이지 관리자에게 전달할 안내를 드립니다.</li></ol></details></div>";
     }
+    // 같은 문제(전환 추적)를 상자 두 개로 말하지 않는다 — 점검 상자가 뜨면 위의 '클릭 효율로만 판단' 상자는 빼고,
+    // 그 상자가 하던 말(그래서 이익을 못 계산함)만 점검 상자에 한 줄로 붙인다. 단추도 한 벌만 남는다.
+    if (track && EFF && !LEADS) {
+      effNote = "";
+      track = track.replace("</p>", " 그래서 광고로 실제 남은 돈(이익)은 계산할 수 없고, 클릭 효율로만 판단했습니다.</p>");
+    }
     // 서비스 전 vs 지금 (하루 평균)
     var bl = R.baseline && R.baseline.perDay ? R.baseline : null, rp = R.recentPerDay && typeof R.recentPerDay === "object" ? R.recentPerDay : null, proof = "";
     if (bl && rp) {
