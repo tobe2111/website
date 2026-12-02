@@ -17,6 +17,7 @@ const INDEX_NAME = "urteam-forms-index.json";
 
 // 처음 한 번 편집기에서 실행: 목록을 만들고, 매일 새벽 4시에 목록을 다시 만들게 예약합니다.
 function setup() {
+  Logger.log("이 스크립트를 실행한 계정: " + Session.getEffectiveUser().getEmail() + "  (계약서가 있는 urteam.corp@gmail.com 이어야 합니다)");
   const n = rebuildIndex();
   ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === "rebuildIndex").forEach((t) => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger("rebuildIndex").timeBased().everyDays(1).atHour(4).create();
@@ -32,7 +33,8 @@ function rebuildIndex() {
   const folders = list_("'" + parent + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false", "id,name");
   const byId = {};
   folders.forEach((f) => { byId[f.id] = { name: f.name, files: [], other: false }; });
-  const files = list_("mimeType != 'application/vnd.google-apps.folder' and trashed = false and 'me' in owners", "id,name,parents,size");
+  const files = list_("mimeType != 'application/vnd.google-apps.folder' and trashed = false", "id,name,parents,size");
+  Logger.log("살펴본 폴더 " + folders.length + "개 · 파일 " + files.length + "개");
   files.forEach((f) => {
     (f.parents || []).forEach((p) => {
       const g = byId[p]; if (!g) return;
