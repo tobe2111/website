@@ -204,9 +204,11 @@ const cell = (v) => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"$
  *  구글 시트에 직접 쓸 때는 '있는 그대로(RAW)' 로 보내 수식이 안 되므로 safe 가 필요 없다. */
 export function toCsvRows(rows, { safe = false } = {}) {
   const head = ["업체명", "홈페이지", "광고 제목", "광고 문구", "광고 집행 기간", "최근 노출 키워드(순위)", "처음 본 날", "마지막 본 날", "본 날 수",
-    "상호", "대표자", "사업자등록번호", "주소", "대표 전화", "통신판매업 신고번호", "제휴·가맹 문의 페이지", "하단 정보 읽은 날", "하단 정보 메모"];
+    "상호", "대표자", "사업자등록번호", "주소", "대표 전화", "통신판매업 신고번호", "제휴·가맹 문의 페이지", "하단 정보 읽은 날", "하단 정보 메모",
+    `이메일 (${EMAIL_WARN})`, "이메일 출처"];
   const body = rows.map((r) => [r.name, r.url, r.title, r.descr, r.period, r.ranks, r.first_seen, r.last_seen, r.days,
-    r.biz_name, r.ceo, r.biz_no, r.address, r.phone, r.mail_order_no, r.inquiry_url, String(r.footer_at || "").slice(0, 10), r.footer_error]);
+    r.biz_name, r.ceo, r.biz_no, r.address, r.phone, r.mail_order_no, r.inquiry_url, String(r.footer_at || "").slice(0, 10), r.footer_error,
+    r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : ""]);
   const fix = (v) => { const t = String(v ?? ""); return safe && /^[=+\-@\t]/.test(t) ? "'" + t : t; };
   return [head, ...body].map((r) => r.map(fix));
 }
@@ -460,4 +462,65 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
     dropped: [...new Set([...(cfg.dropped || []), ...removed])].slice(-500) };
   await D.setSetting(db, AUTO_KEY, JSON.stringify(next));
   return { added, removed, error };
+}
+
+// ---- 이메일 붙이기 (확인용 · 영업 메일 발송 금지) ----
+// 하단에서 읽은 사업자등록번호를 유어딜(live.ur-team.com)에 보내, 공공 원부(통신판매업 신고 등)에 적힌 이메일을 받아 붙인다.
+// - 홈페이지에서 이메일을 긁지 않는다(정보통신망법 제50조의2). 받은 값도 공공 원부 출처만 저장한다.
+// - 이 이메일로 동의 없이 광고 메일을 보내면 같은 법 제50조 위반이다(수신 동의를 묻는 첫 메일도 광고로 본다).
+//   그래서 화면 · 엑셀 · 시트 어디서나 '확인용 · 영업 메일 발송 금지' 표시와 함께만 보이고, 보내는 기능은 만들지 않는다.
+// - 못 찾은 번호는 유어딜이 원부에서 천천히 찾아 두므로, 하루 한 번씩 최대 7일 다시 묻는다.
+export const EMAIL_LOOKUP_URL = "https://live.ur-team.com/api/partner-email-lookup";
+export const EMAIL_BATCH = 500;
+export const EMAIL_PER_DAY = 4000;
+export const EMAIL_MAX_TRIES = 7;
+const EMAIL_SOURCES = new Set(["commerce", "govreg", "registry"]); // 공공 원부 출처만 받는다
+export const EMAIL_SOURCE_LABEL = { commerce: "통신판매업 신고", govreg: "공공 등록 정보", registry: "사업자 원부" };
+export const EMAIL_WARN = "확인용 · 영업 메일 발송 금지";
+const EMAIL_OK = /^[^\s@<>"',;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
+export const EMAIL_STATE = "powerlink_email_state";
+
+export async function runEmailLookup(env, { fetchImpl = fetch, nowMs = Date.now() } = {}) {
+  const db = env.DB;
+  const key = String(env.URDEAL_LOOKUP_KEY || "").trim();
+  if (!key) return { skipped: "no-key" };
+  const now = new Date(nowMs).toISOString().slice(0, 19).replace("T", " ");
+  const rows = await D.all(db, `SELECT key, biz_no FROM powerlink_ads
+    WHERE biz_no != '' AND email = '' AND email_tries < ? AND (email_checked_at = '' OR email_checked_at < datetime(?, '-20 hours'))
+    ORDER BY (email_checked_at = '') DESC, last_seen DESC LIMIT ?`, EMAIL_MAX_TRIES, now, EMAIL_PER_DAY);
+  // 같은 사업자번호를 쓰는 광고(한 본사의 여러 사이트)는 한 번만 묻는다
+  const byNo = new Map();
+  for (const r of rows) {
+    const no = String(r.biz_no).replace(/\D/g, "");
+    if (no.length !== 10) continue;
+    if (!byNo.has(no)) byNo.set(no, []);
+    byNo.get(no).push(r.key);
+  }
+  const nos = [...byNo.keys()];
+  let matched = 0, error = "";
+  for (let i = 0; i < nos.length; i += EMAIL_BATCH) {
+    const part = nos.slice(i, i + EMAIL_BATCH);
+    let data = null;
+    try {
+      const res = await fetchImpl(EMAIL_LOOKUP_URL, { method: "POST", signal: AbortSignal.timeout(20000),
+        headers: { "x-lookup-key": key, "content-type": "application/json", "user-agent": UA },
+        body: JSON.stringify({ business_nos: part }) });
+      if (res.status === 401) { error = "유어딜이 조회 열쇠를 거절했습니다. 운영사 콘솔 → 열쇠의 '유어딜 이메일 조회 열쇠' 를 확인하세요."; break; }
+      if (!res.ok) { error = `유어딜 응답 ${res.status}`; break; }
+      data = await res.json();
+    } catch (e) { error = `유어딜에 연결하지 못했습니다: ${String(e && e.message || e).slice(0, 60)}`; break; }
+    for (const m of (data && data.matches) || []) {
+      const no = String(m.business_no || "").replace(/\D/g, "");
+      const email = String(m.email || "").trim().slice(0, 254);
+      if (!byNo.has(no) || !EMAIL_OK.test(email) || !EMAIL_SOURCES.has(m.source)) continue;
+      for (const k of byNo.get(no)) await D.run(db, "UPDATE powerlink_ads SET email=?, email_source=? WHERE key=?", email, m.source, k);
+      matched++;
+    }
+    // 이번에 물은 것은 모두 '물어봄' 표시 — 못 찾았으면 내일 다시
+    for (const no of part) for (const k of byNo.get(no))
+      await D.run(db, "UPDATE powerlink_ads SET email_checked_at=?, email_tries=email_tries+1 WHERE key=?", now, k);
+  }
+  const st = { at: new Date(nowMs).toISOString(), asked: nos.length, matched, error };
+  await D.setSetting(db, EMAIL_STATE, JSON.stringify(st));
+  return st;
 }

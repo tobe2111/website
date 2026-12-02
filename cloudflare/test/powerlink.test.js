@@ -119,7 +119,7 @@ test("엑셀(CSV) — 수식으로 읽히지 않고, 하단 정보 칸이 붙는
   assert.ok(csv.startsWith("﻿업체명,"));
   assert.match(csv, /사업자등록번호/);
   assert.match(csv, /"'=HYPERLINK\(""x""\)"/);
-  assert.ok(!/이메일/.test(csv.split("\r\n")[0]), "이메일 칸은 없다");
+  assert.match(csv.split("\r\n")[0], /이메일 \(확인용 · 영업 메일 발송 금지\)/, "이메일 칸은 경고와 함께만 있다");
 });
 
 async function superLogin(env) {
@@ -391,5 +391,75 @@ test("운영사 화면 — 자동 선정을 켜면 바로 한 번 고르고, 표
     const html = await (await s.get("/super/powerlink")).text();
     assert.match(html, /임플란트<\/b><\/a> <span class="badge badge-info">자동<\/span>/);
     assert.match(html, /키워드 자동 선정 <span class="badge badge-ok">켜짐/);
+  } finally { globalThis.fetch = real; }
+});
+
+// ---------- 이메일 붙이기 (확인용) ----------
+test("이메일 붙이기 — 사업자번호로 500개씩 묻고, 공공 원부 출처만 받으며, 못 찾은 곳은 하루 한 번씩 7일까지", async () => {
+  const base = await env0(); const db = base.DB;
+  const ins = (key, biz) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no) VALUES (?,?,?,?,?,1,?)", key, key, "https://" + key, "2026-12-01", "2026-12-01", biz);
+  for (let i = 0; i < 600; i++) { const n = String(1000000000 + i); await ins(`s${i}.kr`, `${n.slice(0, 3)}-${n.slice(3, 5)}-${n.slice(5)}`); }
+  await ins("same1.kr", "999-88-77777"); await ins("same2.kr", "9998877777"); // 한 본사의 두 사이트
+  await ins("nobiz.kr", "");
+  assert.deepEqual(await P.runEmailLookup({ DB: db }), { skipped: "no-key" });
+  const env = { DB: db, URDEAL_LOOKUP_KEY: "k".repeat(20) };
+  const sent = [];
+  const fetchImpl = async (u, init) => {
+    assert.equal(String(u), P.EMAIL_LOOKUP_URL);
+    assert.equal(init.headers["x-lookup-key"], "k".repeat(20));
+    const nos = JSON.parse(init.body).business_nos; sent.push(nos);
+    const matches = [];
+    if (nos.includes("9998877777")) matches.push({ business_no: "999-88-77777", email: "biz@head.co.kr", source: "commerce" });
+    if (nos.includes("1000000000")) matches.push({ business_no: "1000000000", email: "scraped@site.kr", source: "homepage" }); // 홈페이지 출처는 버린다
+    if (nos.includes("1000000001")) matches.push({ business_no: "1000000001", email: "not an email", source: "govreg" });   // 이메일 모양이 아니면 버린다
+    return new Response(JSON.stringify({ success: true, matches }));
+  };
+  const t0 = Date.UTC(2026, 11, 3, 0);
+  const r = await P.runEmailLookup(env, { fetchImpl, nowMs: t0 });
+  assert.equal(sent.length, 2, "500개씩 나눠 보낸다");
+  assert.equal(sent[0].length, 500);
+  assert.ok(sent.flat().every((n) => /^\d{10}$/.test(n)), "숫자 10자리만 보낸다");
+  assert.equal(sent.flat().filter((n) => n === "9998877777").length, 1, "같은 사업자번호는 한 번만");
+  assert.equal(r.matched, 1);
+  const get = async (k) => ({ ...(await D.first(db, "SELECT email, email_source, email_tries FROM powerlink_ads WHERE key=?", k)) });
+  assert.deepEqual(await get("same1.kr"), { email: "biz@head.co.kr", email_source: "commerce", email_tries: 1 });
+  assert.equal((await get("same2.kr")).email, "biz@head.co.kr", "같은 본사의 다른 사이트에도 붙는다");
+  assert.equal((await get("s0.kr")).email, "", "홈페이지에서 긁은 이메일은 받지 않는다");
+  // 같은 날 다시 돌리면 묻지 않고, 다음 날엔 못 찾은 곳만 다시 묻는다
+  sent.length = 0;
+  assert.equal((await P.runEmailLookup(env, { fetchImpl, nowMs: t0 + 3600e3 })).asked, 0);
+  await P.runEmailLookup(env, { fetchImpl, nowMs: t0 + 86400e3 });
+  assert.ok(!sent.flat().includes("9998877777"), "찾은 곳은 다시 묻지 않는다");
+  assert.equal(sent.flat().length, 600);
+  for (let d = 2; d < 10; d++) await P.runEmailLookup(env, { fetchImpl, nowMs: t0 + d * 86400e3 });
+  assert.equal((await get("s5.kr")).email_tries, 7, "7번까지만 묻는다");
+  // 열쇠가 틀리면 이유를 남긴다
+  const bad = await P.runEmailLookup({ ...env }, { fetchImpl: async () => new Response("no", { status: 401 }), nowMs: t0 + 30 * 86400e3 });
+  assert.equal(bad.asked, 0, "7번 다 물은 곳은 더 묻지 않는다");
+  await ins("new.kr", "123-45-67890");
+  const bad2 = await P.runEmailLookup(env, { fetchImpl: async () => new Response("no", { status: 401 }), nowMs: t0 + 31 * 86400e3 });
+  assert.match(bad2.error, /열쇠를 거절/);
+});
+
+test("이메일은 '확인용 · 발송 금지' 표시와 함께만 보이고, 메일 쓰기 링크로 만들지 않는다 · 09시 작업은 콘솔 열쇠를 쓴다", async () => {
+  const env = makeEnv();
+  const s = await superLogin(env);
+  await ensureSchema(env.DB);
+  await D.run(env.DB, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,email,email_source,footer_at) VALUES ('a.kr','가게','https://a.kr','2026-12-01','2026-12-01',1,'214-86-12345','biz@a.kr','commerce','2026-12-01 00:00:00')");
+  const html = await (await s.get("/super/powerlink")).text();
+  assert.match(html, /이메일 biz@a\.kr <span class="badge badge-wait">확인용 · 영업 메일 발송 금지<\/span>/);
+  assert.ok(!/mailto:biz@a\.kr/.test(html), "누르면 메일이 써지는 링크가 아니다");
+  assert.match(html, /동의 없이 영업 · 광고 메일을 보내면 불법/);
+  // 운영사 콘솔에 넣은 유어딜 열쇠가 09시 작업에서도 쓰인다
+  const { storeKey } = await import("../src/keys.js");
+  await storeKey(env.DB, "URDEAL_LOOKUP_KEY", "x".repeat(24));
+  const real = globalThis.fetch; let used = "";
+  globalThis.fetch = async (u, init) => { if (String(u.url || u) === P.EMAIL_LOOKUP_URL) { used = init.headers["x-lookup-key"]; return new Response(JSON.stringify({ matches: [] })); } return new Response("{}", { status: 404 }); };
+  try {
+    await D.run(env.DB, "UPDATE powerlink_ads SET email='' WHERE key='a.kr'");
+    const { runDaily } = await import("../src/scheduled.js");
+    const out = await runDaily(env);
+    assert.equal(used, "x".repeat(24));
+    assert.equal(out.powerlink.email.asked, 1);
   } finally { globalThis.fetch = real; }
 });
