@@ -3983,7 +3983,7 @@ const RESERVED_SLUGS = new Set([
 
 export async function esignSignup(ctx) {
   const { db, env, form, ip, request, addCookie, isProd } = ctx;
-  const to = "/esign/signup";
+  const to = isLibId(String(form.get("form") || "")) ? `/esign/signup?form=${form.get("form")}` : "/esign/signup"; // 잘못 입력해 돌아가도 고른 양식은 남긴다
   if (!(await selfSignupOn(db))) return back(to, "지금은 셀프 가입을 받지 않습니다. 도입 문의로 연락 주세요.", true);
   if (!(await turnstileVerify(env, form.get("cf-turnstile-response"), ip)))
     return back(to, "봇 확인에 실패했습니다. 다시 시도해 주세요.", true);
@@ -4037,6 +4037,9 @@ export async function esignSignup(ctx) {
           <p style="font-size:12px;color:#888">표준 서식(임대차·용역·비밀유지·동의서)이 준비되어 있어 빈칸만 채우면 바로 보내실 수 있습니다.</p>`) }).catch(() => {});
     }
   } catch {}
+  // ur-team.com/forms 에서 양식을 고르고 온 경우 — 그 양식으로 바로 작성 화면
+  const fromForm = String(form.get("form") || "");
+  if (isLibId(fromForm)) return redirect(`/t/${slug}/admin/documents/new?tpl=${fromForm}`);
   return redirect(`/t/${slug}/admin/documents?msg=${encodeURIComponent("환영합니다! 서식을 고르면 첫 계약서를 바로 만들 수 있습니다.")}`);
 }
 

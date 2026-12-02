@@ -84,3 +84,40 @@ test("양식 파일은 누구나 받을 수 있는 정적 자산으로 나간다
   assert.equal(r.status, 200);
   assert.equal((await r.json()).items.length, INDEX.items.length);
 });
+
+// ---------- ur-team.com/forms → 전자계약 ----------
+const jar = () => ({ c: {} });
+const ch = (j) => Object.entries(j.c).map(([k, v]) => `${k}=${v}`).join("; ");
+const absorb = (j, r) => { for (const s of r.headers.getSetCookie?.() || []) { const kv = s.split(";")[0]; const i = kv.indexOf("="); j.c[kv.slice(0, i)] = kv.slice(i + 1); } };
+async function get(j, p) { const r = await worker.fetch(new Request(BASE + p, { headers: { cookie: ch(j) }, redirect: "manual" }), env); absorb(j, r); return r; }
+async function postForm(j, p, f, from) {
+  const t = (/name="_csrf" value="([^"]+)"/.exec(await (await get(j, from)).text()) || [])[1];
+  const r = await worker.fetch(new Request(BASE + p, { method: "POST", redirect: "manual", headers: { cookie: ch(j), "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: t, ...f }).toString() }), env);
+  absorb(j, r); return r;
+}
+
+test("로그인 전: '전자계약으로 보내기' → 가입 화면이 고른 양식을 기억한다", async () => {
+  const r = await get(jar(), "/esign/start?form=f-239559ed3a");
+  assert.equal(r.headers.get("location"), "/esign/signup?form=f-239559ed3a");
+  const h = await (await get(jar(), "/esign/signup?form=f-239559ed3a")).text();
+  assert.match(h, /근로계약서/);
+  assert.match(h, /name="form" value="f-239559ed3a"/);
+  assert.match(h, /login\?next=%2Fesign%2Fstart%3Fform%3Df-239559ed3a/, "이미 계정이 있으면 로그인 후 같은 자리로");
+  const bad = await get(jar(), "/esign/start?form=https://evil.example");
+  assert.equal(bad.headers.get("location"), "/esign/signup", "양식 아이디가 아니면 무시");
+});
+
+test("로그인한 관리자: 바로 그 양식의 작성 화면 → 빈칸 입력칸이 보인다", async () => {
+  const j = jar();
+  await postForm(j, "/login", { email: "ad@x.kr", password: "admin1234" }, "/login");
+  const r = await get(j, "/esign/start?form=f-239559ed3a");
+  assert.equal(r.headers.get("location"), "/t/e/admin/documents/new?tpl=f-239559ed3a");
+  const page = await get(j, "/t/e/admin/documents/new?tpl=f-239559ed3a");
+  assert.equal(page.status, 200);
+  const h = await page.text();
+  assert.match(h, /name="var_취업장소"/);
+  const lib = await (await get(j, "/t/e/admin/templates")).text();
+  assert.match(lib, /계약서 양식 <span class="badge badge-muted">\d+종/);
+  assert.match(lib, /tpl=f-239559ed3a/);
+});

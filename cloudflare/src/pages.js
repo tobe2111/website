@@ -5640,6 +5640,24 @@ export const esignProduct = async (db) => ({
   home: "/esign",
 });
 
+// ur-team.com/forms 의 '전자계약으로 보내기' 가 여기로 온다: /esign/start?form=f-…
+// 로그인한 전자계약 관리자 → 그 양식으로 바로 계약서 작성 화면. 아니면 → 가입(이미 계정이 있으면 로그인)한 뒤 같은 자리로.
+// 양식 아이디 모양만 통과시킨다 — 다른 값은 그냥 서식 목록으로(열린 리다이렉트 없음).
+async function libTitle(env, origin, id) {
+  const it = (await libIndex(env, origin)).find((x) => x.id === id);
+  return it ? it.title : "계약서";
+}
+export async function esignStart(ctx) {
+  const { db, query, user } = ctx;
+  const form = String(query.get("form") || "");
+  const tpl = isLibId(form) ? form : "";
+  if (user && user.association_id && (user.role === "ADMIN" || user.role === "STAFF")) {
+    const a = await D.getAssociationById(db, user.association_id);
+    if (a) return redirect(tpl ? `/t/${a.slug}/admin/documents/new?tpl=${tpl}` : `/t/${a.slug}/admin/templates#lib`);
+  }
+  return redirect(`/esign/signup${tpl ? `?form=${tpl}` : ""}`);
+}
+
 export async function esignSignupForm(ctx) {
   const { db, env, csrf, query, user } = ctx;
   if (user) return redirect("/account");
@@ -5650,7 +5668,10 @@ export async function esignSignupForm(ctx) {
       <div class="auth-head"><h1 class="auth-title">전자계약 시작하기</h1>
         <p class="auth-sub">1분이면 됩니다. 신용카드도 설치도 필요 없습니다.</p></div>
       ${flashOf(query)}
+      ${isLibId(query.get("form") || "") ? `<div class="flash flash-ok">고르신 양식 <b>${esc(await libTitle(env, ctx.url && ctx.url.origin, query.get("form")))}</b>으로 가입 후 바로 계약서를 만들 수 있습니다.
+        이미 계정이 있으면 <a href="/login?next=${encodeURIComponent(`/esign/start?form=${query.get("form")}`)}">로그인</a>하세요.</div>` : ""}
       <form method="post" action="/esign/signup" class="stack-form">
+        ${isLibId(query.get("form") || "") ? `<input type="hidden" name="form" value="${esc(query.get("form"))}" />` : ""}
         <label>조직·상호 이름<input type="text" name="name" required maxlength="100" placeholder="예: ○○법무법인 · ○○공인중개사" autocomplete="organization" />
           <small class="field-note">계약서와 알림톡에 이 이름이 표시됩니다.</small></label>
         <div class="form-two">
