@@ -124,6 +124,19 @@ node ur-team-site/build.mjs && node ur-team-site/tools/og.mjs && node ur-team-si
 5. 그 주소를 `static/_worker.js` 의 `FORMS_DEFAULT_URL` 에 넣어 올리거나, Cloudflare Pages 변수 `FORMS_URL` 에 넣습니다.
    (더 막고 싶으면 스크립트 속성에 `TOKEN` 을 정하고 Pages 시크릿 `FORMS_TOKEN` 에 같은 값을 넣습니다 — 선택.)
 
+### 검색 노출 (SEO · AI 검색)
+
+검색엔진과 AI(ChatGPT · Gemini · Perplexity 등)는 방문자 화면에서 나중에 불러오는 목록을 잘 못 읽습니다.
+그래서 양식 이름 전체를 분류별 제목과 함께 **페이지 안에 미리 박아 둡니다**(`src/partials/forms-list.html`).
+페이지가 열리면 실시간 목록으로 다시 그려서, 새로 넣은 양식도 바로 보입니다.
+양식을 많이 더하거나 뺐으면 미리 박아 둔 목록도 새로 만듭니다.
+
+1. 드라이브에서 스크립트가 만든 `urteam-forms-index.json` 을 받습니다.
+2. `node ur-team-site/tools/forms-snapshot.mjs 받은파일.json` → `data/forms.json` 과 목록 조각이 새로 바뀝니다. 올립니다.
+
+페이지의 자주 묻는 질문(`<section id="faq">`)은 빌드가 구조화 데이터(FAQ)로 바꾸고, 페이지 글은 `llms.txt` · `llms-full.txt` 에도 들어갑니다.
+분류 표는 `tools/forms-snapshot.mjs` 와 `assets/js/forms.js` 두 곳에 있어 같이 고칩니다.
+
 ### 알아둘 것
 
 - 목록은 매일 새벽 4시에 새로 만들고, 홈페이지는 그 목록을 6시간 보관합니다. 급하면 스크립트 편집기에서 `rebuildIndex` 를 실행합니다.

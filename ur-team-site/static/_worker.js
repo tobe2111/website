@@ -1138,7 +1138,7 @@ async function formsIndex(env, ctx, origin) {
 }
 async function forms(req, env, ctx, url) {
   if (req.method !== "GET") return new Response("", { status: 405 });
-  if (!formsReady(env)) return J({ ready: false, items: [] }, "public, max-age=60");
+  if (!formsReady(env)) return url.pathname === "/api/forms" ? J({ ready: false, items: [] }, "public, max-age=60") : new Response("양식 내려받기를 준비하고 있습니다. 잠시 뒤 다시 시도해 주세요.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex" } });
   const idx = await formsIndex(env, ctx, url.origin);
   if (url.pathname === "/api/forms") return idx ? J({ ready: true, ...idx }, "public, max-age=600") : J({ ready: true, error: "upstream", items: [] });
   if (url.pathname !== "/api/forms/dl") return new Response("", { status: 404 });
