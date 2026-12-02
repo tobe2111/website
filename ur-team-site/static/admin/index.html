@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>매입 · 매출 장부 | 유어팀 관리자</title>
+<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css">
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--ink:#0f1216;--ink2:#353b44;--muted:#646b75;--line:#dfe3e8;--line2:#c9ced6;--accent:#1747e6;--bad:#a32020;--good:#11683a}
 *{box-sizing:border-box}
@@ -116,6 +117,37 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
   .sum b{font-size:21px}
 }
 .pchk{display:inline-flex!important;gap:6px;align-items:center;margin:0 14px 6px 0;font-weight:400;white-space:nowrap;font-size:13px}.pchk input{width:17px!important;height:17px!important;min-height:0!important;padding:0!important;margin:0;flex:none;accent-color:#1747e6}
+
+/* ── 2026-12 다듬기: Pretendard 실제로 불러오기 · 글자 크기와 굵기 정리 · 버튼 · 링크 버튼 · 줄 맞춤 ── */
+body{font-family:"Pretendard Variable",Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:14.5px;letter-spacing:-.01em;color:#111827}
+#pageTitle{font-weight:700;font-size:26px}
+h2{font-size:18px;font-weight:700;letter-spacing:-.02em}
+h3{font-size:15px;font-weight:700;margin-top:24px}
+.card{border-color:#e6e9ef;border-radius:16px;padding:24px 26px;box-shadow:0 1px 2px rgba(16,24,40,.03),0 4px 16px -8px rgba(16,24,40,.06)}
+.muted{color:#6b7280;font-size:13.5px}
+label{font-size:12.5px;font-weight:500;color:#6b7280;gap:6px}
+label.chk,.chk{font-size:13.5px;color:#374151;font-weight:500}
+input,select,textarea{min-height:42px;font-size:14.5px;border-color:#dde2ea;border-radius:10px;background:#fff;color:#111827}
+input::placeholder,textarea::placeholder{color:#a3aab5}
+select{appearance:none;-webkit-appearance:none;padding-right:34px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.4'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 18px;border:1px solid #dde2ea;border-radius:10px;background:#fff;color:#111827;font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap;line-height:1}
+.btn:hover{background:#f6f7fa;border-color:#c9ced8}
+a.btn,a.btn:visited{color:#111827;text-decoration:none}
+.btn.pri,a.btn.pri,a.btn.pri:visited{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.pri:hover{background:#0f36b8;border-color:#0f36b8}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px;border-radius:8px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.row{gap:8px 10px}
+.row>.btn,.row>a.btn{flex:none}
+th{font-size:12px;font-weight:600;color:#6b7280;letter-spacing:0}
+td{font-size:14px}
+.tag{font-weight:600;font-size:12px}
+.note{border-radius:12px}
+/* 원가표 줄: 이름표 · 금액 · 빼기 단추가 입력 칸과 같은 높이에 */
+.pc-line{align-items:end}
+.pc-line>.tag{align-self:end;display:inline-flex;align-items:center;justify-content:center;height:42px;border-radius:10px;background:#f3f5f9;color:#374151;font-size:12.5px}
+.pc-line>.pv,.pc-line>b,.pc-line>span:not(.tag){align-self:end;line-height:42px;font-variant-numeric:tabular-nums}
+.pc-line>.btn{align-self:end}
 </style>
 </head>
 <body>
