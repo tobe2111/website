@@ -894,3 +894,32 @@ test("첫 고객 점검: 업체명은 상호 전체 · 직접 지정만 (조각 
   assert.equal(r2.done.length, 0, JSON.stringify(r2));
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
+
+test("첫 고객 점검 2차: 업체명 키워드가 있는 광고그룹 입찰가는 자동으로 안 내림 · 운영사 적용도 주간 한도에 셈 · 되돌린 몫은 반대로 셈", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  await A.syncClients(env.DB, [{ id: "5097", name: "투모로우" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5097'");
+  const c = await A.getClient(env.DB, "5097");
+  const day = 86400000;
+  const rep = { generatedAt: new Date().toISOString(), totals: { cost: 2800000 }, settings: { step: 0.2 }, alerts: [],
+    period: { since: new Date(Date.now() - 28 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 28 },
+    items: [{ id: "grp-b", name: "그룹", level: "adgroup", verdict: "감액", cost: 100000, clk: 200 },
+            { id: "nkw-br", name: "투모로우 간판", adgroupId: "grp-b", rank: 3.1, verdict: "유지", cost: 50000, clk: 40, sales: 100000 }] };
+  const r = await A.applyAction(envKeys, env.DB, c, { itemId: "grp-b", op: "bid_down", preview: true }, rep, { by: "auto" });
+  assert.match(String(r.error), /업체명 키워드/);
+  // 운영사가 버튼으로 올린 것도 자동 운영의 주간 증가 한도에 들어감
+  await A.saveReport(env.DB, "5097", rep, JSON.stringify(rep));
+  await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, campaign, action, memo, done_at, before_json, by_who, op, applied, apply_json)
+    VALUES ('5097','naver','nkw-x','x','c','입찰가 올림','',?,?, 'operator','bid_up',1,?)`, new Date().toISOString(),
+    JSON.stringify({ perDay: { cost: 20000 } }), JSON.stringify({ beforeValue: 1000, afterValue: 1300 }));
+  const g = await A.spendGuard(env.DB, c, rep);
+  assert.ok(g.used.up >= 6000, JSON.stringify(g.used));
+  // 지난주에 낮춘 조치를 이번 주에 되돌림 → 늘어난 쪽으로 셈
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, campaign, action, memo, done_at, before_json, by_who, op, applied, apply_json, undone_at)
+    VALUES ('5097','naver','nkw-y','y','c','입찰가 내림','',?,?, 'auto','bid_down',1,?,?)`, new Date(Date.now() - 10 * day).toISOString(),
+    JSON.stringify({ perDay: { cost: 20000 } }), JSON.stringify({ beforeValue: 1000, afterValue: 700 }), new Date().toISOString());
+  const g2 = await A.spendGuard(env.DB, c, rep);
+  assert.ok(g2.used.up >= 6000 && g2.used.down === 0, JSON.stringify(g2.used));
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
