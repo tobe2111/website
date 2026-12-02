@@ -1483,3 +1483,14 @@ test("쇼핑 상품 입찰가: adAttr 안의 입찰가를 바꾸고 · 되돌리
   assert.equal((await A.undoAction(env2, env.DB, c, acts[0].id, o)).ok, true);
   assert.deepEqual([store["nad-s2"].adAttr.bidAmt, store["nad-s2"].adAttr.useGroupBidAmt], [500, true]);
 });
+
+test("리포트 화면에서 마진율과 함께 '자동 운영도 켜기' — 고객 본인만 켤 수 있음", async () => {
+  await A.syncClients(env.DB, [{ id: "880002", name: "자동고객" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET margin=25, margin_confirmed=0, autopilot=0 WHERE customer_id='880002'");
+  const base = `/ads/r/${await tokenOf("880002")}`;
+  const r = await clientPost(`${base}/margin`, { margin: "40", autopilot: "1" });
+  assert.equal(r.status, 200);
+  const c = await A.getClient(env.DB, "880002");
+  assert.equal(Number(c.autopilot), 1); assert.equal(Number(c.margin_confirmed), 1); assert.ok(c.autopilot_on_at);
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
+});
