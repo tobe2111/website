@@ -226,14 +226,14 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
     </div>
     <label style="margin-top:10px">메모 (고객에게 안 보임)<textarea id="idNotes" rows="3"></textarea></label>
     <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="idSave">저장</button><button class="btn" type="button" id="idFollow" hidden>연락했어요 (3일 뒤 다시 알림)</button><button class="btn" type="button" id="idDone">완료 처리 · 장부에 매출 기록</button><button class="btn" type="button" id="idDel">삭제</button><span class="muted" id="idMsg" role="status"></span></div>
-    <h3>외주 생산 (JLC) — 장비에 없는 소재</h3>
-    <p class="muted">JLC 홈페이지(jlc3dp.com)에서 이 파일 가격을 확인해 달러 금액을 넣으면, 즉시 견적 설정(마진 · 관부가세 · 환율)대로 손님 가격을 계산합니다. JLC 에 실제로 주문했으면 주문 번호도 넣어 두세요 — 누적 주문액(API 재신청 기준 $400)에 더해집니다.</p>
+    <h3>외주 생산 (JLC): 장비에 없는 소재</h3>
+    <p class="muted">JLC 홈페이지(jlc3dp.com)에서 이 파일 가격을 확인해 달러 금액을 넣으면, 즉시 견적 설정(마진 · 관부가세 · 환율)대로 손님 가격을 계산합니다. JLC 에 실제로 주문했으면 주문 번호도 넣어 두세요. 누적 주문액(API 재신청 기준 $400)에 더해집니다.</p>
     <div class="grid">
       <label>JLC 원가 (USD)<input id="xUsd" type="number" step="0.01" min="0" inputmode="decimal"></label>
       <label>배송비 (USD)<input id="xShip" type="number" step="0.01" min="0" inputmode="decimal"></label>
       <label>JLC 주문 번호 (주문했으면)<input id="xNo" maxlength="40"></label>
-      <label>해외 진행 단계 (상태가 '제작 중'일 때 손님에게 보임)<select id="xStage"><option value="">—</option><option value="factory">해외 공장 제작 중</option><option value="intl">국제 배송 중</option><option value="customs">통관 중</option></select></label>
-      <label>국제 배송사<select id="xCarrier"><option value="">—</option><option value="dhl">DHL</option><option value="fedex">FedEx</option><option value="ups">UPS</option><option value="ems">EMS(우체국)</option><option value="other">기타</option></select></label>
+      <label>해외 진행 단계 (상태가 '제작 중'일 때 손님에게 보임)<select id="xStage"><option value="">선택 안 함</option><option value="factory">해외 공장 제작 중</option><option value="intl">국제 배송 중</option><option value="customs">통관 중</option></select></label>
+      <label>국제 배송사<select id="xCarrier"><option value="">선택 안 함</option><option value="dhl">DHL</option><option value="fedex">FedEx</option><option value="ups">UPS</option><option value="ems">EMS(우체국)</option><option value="other">기타</option></select></label>
       <label>국제 송장 번호<input id="xTrack" maxlength="40"></label>
       <label>도착 예상일<input id="xEta" type="date"></label>
     </div>
@@ -373,7 +373,7 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
     <div class="row"><button class="btn" type="button" id="alertTest">시험 알림 보내기</button><span class="muted" id="alertMsg" role="status"></span></div>
   </div>
   <div class="card" id="usersCard" hidden><h2>관리자 계정</h2>
-    <p class="muted">이 관리자 화면에 들어올 수 있는 계정입니다. 계정마다 쓸 수 있는 메뉴를 체크해 주세요 — 체크하지 않은 메뉴는 그 계정에 보이지 않고 서버도 막습니다. '관리자 계정' · '모델 보관함' · 'JLC 연결 확인'은 사장님 계정만 쓸 수 있습니다. 계정을 지우면 그 사람은 바로 로그아웃됩니다. 비밀번호는 만든 사람이 직접 전해 주시고, 받은 사람은 로그인 뒤 '비밀번호 바꾸기'로 바꾸게 하세요.</p>
+    <p class="muted">이 관리자 화면에 들어올 수 있는 계정입니다. 계정마다 쓸 수 있는 메뉴를 체크해 주세요. 체크하지 않은 메뉴는 그 계정에 보이지 않고 서버도 막습니다. '관리자 계정' · '모델 보관함' · 'JLC 연결 확인'은 사장님 계정만 쓸 수 있습니다. 계정을 지우면 그 사람은 바로 로그아웃됩니다. 비밀번호는 만든 사람이 직접 전해 주시고, 받은 사람은 로그인 뒤 '비밀번호 바꾸기'로 바꾸게 하세요.</p>
     <div class="scroll"><table><thead><tr><th>아이디</th><th>이름</th><th>만든 날</th><th>쓸 수 있는 메뉴</th><th></th></tr></thead><tbody id="urows"></tbody></table></div>
     <form id="uadd" class="row" style="margin-top:12px"><label>아이디 (영문 소문자 · 숫자 3자 이상)<input name="id" autocomplete="off" pattern="[a-z0-9][a-z0-9_.\-]{2,29}" required></label><label>이름 (메모)<input name="name" maxlength="30"></label><label>비밀번호 (10자 이상)<input type="password" name="pw" minlength="10" autocomplete="new-password" required></label><div id="uaddP" style="flex-basis:100%"></div><button class="btn pri">계정 만들기</button><span class="muted" id="uMsg" role="status"></span></form>
   </div>
@@ -397,7 +397,7 @@ const TABP = { dash: "dash", inbox: "inbox", quote: "quote", subs: "subs", stats
 function drawPass() { $("#passState").textContent = ME.toolPass ? "이 기기: 무제한 켜짐 ✓" : "이 기기: 꺼짐"; $("#passOn").hidden = ME.toolPass; $("#passOff").hidden = !ME.toolPass; }
 async function setPass(on) { const r = await fetch("/api/admin/tool-pass", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ on }) }); if (r.ok) { ME.toolPass = on; drawPass(); } }
 function applyPerms() {
-  $$("[data-tab]").forEach((b) => { const k = b.dataset.tab; b.hidden = k === "vault" || k === "adsai" ? !ME.owner : k === "set" ? false : !can(TABP[k]); });
+  $$("[data-tab]").forEach((b) => { const k = b.dataset.tab; b.hidden = k === "vault" || k === "adsai" ? !ME.owner : k === "set" ? false : k === "inbox" ? !(can("inbox") || can("p3")) : !can(TABP[k]); });
   $$(".navg").forEach((g) => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains("navg")) { if (!n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; });
   $("#jlcCard").hidden = !ME.owner; $("#passCard").hidden = false; drawPass(); $("#bkCard").hidden = !LEDGER; $("#idDone").textContent = LEDGER ? "완료 처리 · 장부에 매출 기록" : "완료 처리";
 }
@@ -620,7 +620,7 @@ function openLead(id) {
   const x = cur.ext || {}; $("#xUsd").value = x.usd || ""; $("#xShip").value = x.ship || ""; $("#xNo").value = x.no || ""; $("#xStage").value = x.stage || ""; $("#xCarrier").value = x.carrier || ""; $("#xTrack").value = x.track || ""; $("#xEta").value = x.eta || ""; xCalc();
   { const q = cur.status === "quoted", days = Math.floor((Date.now() - (cur.quotedAt || cur.updatedAt || cur.at)) / 864e5);
     $("#idFollow").hidden = !q;
-    if (q) $("#idBody").insertAdjacentHTML("afterbegin", `<p class="note${stale(cur) ? " warn" : ""}">견적을 보낸 지 ${days}일${cur.followAt ? ` · 마지막 연락 ${tKST(cur.followAt).slice(0, 10)}` : ""}${stale(cur) ? " — 답이 없어요. 전화나 문자로 한 번 연락해 보세요." : ""}</p>`); }
+    if (q) $("#idBody").insertAdjacentHTML("afterbegin", `<p class="note${stale(cur) ? " warn" : ""}">견적을 보낸 지 ${days}일${cur.followAt ? ` · 마지막 연락 ${tKST(cur.followAt).slice(0, 10)}` : ""}${stale(cur) ? ". 답이 없어요. 전화나 문자로 한 번 연락해 보세요." : ""}</p>`); }
   $("#idet").scrollIntoView({ behavior: "smooth" });
 }
 $("#idClose").addEventListener("click", () => { $("#idet").hidden = true; });
@@ -677,15 +677,15 @@ async function dash() {
   const tn = (p) => TOOLN[p] || p;
   $("#dTools").innerHTML = Object.entries(by).sort((a, b) => b[1].lead - a[1].lead || b[1].open - a[1].open).slice(0, 10).map(([p, v]) => `<tr><td>${esc(tn(p))}</td><td class="n">${won(v.open)}</td><td class="n">${won(v.lead)}</td><td class="n">${v.open ? (v.lead / v.open * 100).toFixed(1) + "%" : "-"}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">이 달 도구 기록이 없습니다.</td></tr>';
   const todo = [], c = (k) => LEADS.filter((l) => l.status === k).length;
-  if (c("new")) todo.push(`답하지 않은 새 문의 ${c("new")}건 — '문의함'에서 견적서를 보내 주세요.`);
-  { const st = LEADS.filter((l) => stale(l)); if (st.length) todo.push(`견적 보내고 3일 넘게 답이 없는 손님 ${st.length}명 (${st.slice(0, 3).map((l) => l.name || "이름 없음").join(", ")}${st.length > 3 ? " 외" : ""}) — 문의함 '답 없는 견적'에서 연락해 보세요.`); }
+  if (c("new")) todo.push(`답하지 않은 새 문의 ${c("new")}건. '문의함'에서 견적서를 보내 주세요.`);
+  { const st = LEADS.filter((l) => stale(l)); if (st.length) todo.push(`견적 보내고 3일 넘게 답이 없는 손님 ${st.length}명 (${st.slice(0, 3).map((l) => l.name || "이름 없음").join(", ")}${st.length > 3 ? " 외" : ""}), 문의함 '답 없는 견적'에서 연락해 보세요.`); }
   if (c("accepted")) todo.push(`주문 확정 후 입금 확인을 기다리는 건 ${c("accepted")}건`);
   if (c("paid")) todo.push(`결제 완료 · 제작 시작 전 ${c("paid")}건`);
-  if (c("making")) todo.push(`제작 중 ${c("making")}건 — 발송하면 택배사 · 송장 번호를 넣어 주세요.`);
+  if (c("making")) todo.push(`제작 중 ${c("making")}건. 발송하면 택배사 · 송장 번호를 넣어 주세요.`);
   $("#dTodo").innerHTML = (todo.length ? todo : ["밀린 일이 없습니다."]).map((t) => `<li>${esc(t)}</li>`).join("");
   { // JLC 누적 주문 (3D API 재신청 기준 $400): 문의함의 외주 주문 + 설정의 이전 주문
     const c = await qcfg(), base = (c && c.jlcBase) || 0, ex = LEADS.filter((l) => l.ext && l.ext.no), sum = base + ex.reduce((s, l) => s + (l.ext.usd || 0) + (l.ext.ship || 0), 0), pct = Math.min(100, sum / 400 * 100);
-    $("#dJlc").innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>$${sum.toFixed(2)} / $400</b><span class="muted">${sum >= 400 ? "기준을 넘었습니다 — JLCAPI 에서 3D 권한을 다시 신청하세요." : `남은 금액 $${(400 - sum).toFixed(2)} · 외주 주문 ${ex.length}건${base ? ` + 이전 주문 $${base.toFixed(2)}` : ""}`}</span></div><div style="background:#e9f0ff;height:12px;margin-top:8px;border-radius:6px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${sum >= 400 ? "#1b8a3f" : "#1747e6"}"></div></div>`;
+    $("#dJlc").innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>$${sum.toFixed(2)} / $400</b><span class="muted">${sum >= 400 ? "기준을 넘었습니다. JLCAPI 에서 3D 권한을 다시 신청하세요." : `남은 금액 $${(400 - sum).toFixed(2)} · 외주 주문 ${ex.length}건${base ? ` + 이전 주문 $${base.toFixed(2)}` : ""}`}</span></div><div style="background:#e9f0ff;height:12px;margin-top:8px;border-radius:6px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${sum >= 400 ? "#1b8a3f" : "#1747e6"}"></div></div>`;
   }
 }
 $("#dm").addEventListener("change", dash);
@@ -765,9 +765,9 @@ async function subs() {
 }
 document.querySelectorAll("[data-tab=subs]").forEach((b) => b.addEventListener("click", subs));
 // ── 탭 ─────────────────────────────────────────────────
-// 광고 AI 콘솔: 사장님 계정(tobe2111)에게만 링크와 안내를 그린다. 콘솔 자체도 엔진 쪽 운영자 로그인을 따로 거친다
+// 광고 AI 콘솔: 사장님 계정(tobe2111)에게만 링크와 안내를 그린다. '콘솔 열기'는 /admin/ads-go 로 바로 로그인해 들어간다
 function adsai() { if (!ME.owner || $("#adsaiBox").childElementCount) return; const C = "/admin/ads-go";
-  $("#adsaiBox").innerHTML = `<div class="card"><h2>네이버 광고 AI — 운영사 콘솔</h2>
+  $("#adsaiBox").innerHTML = `<div class="card"><h2>네이버 광고 AI 운영사 콘솔</h2>
     <p class="muted">고객사 추가 · 네이버 광고 API 키(엑세스 라이선스 · 비밀키) 넣기 · 자동 운영 켜기 · 리포트 링크 만들기를 하는 곳입니다. 이 탭은 tobe2111 계정에만 보입니다.</p>
     <p style="margin:16px 0"><a class="btn" href="${C}" target="_blank" rel="noopener noreferrer">콘솔 열기 ↗</a></p>
     <ol style="line-height:1.9;padding-left:1.2em;margin:0">

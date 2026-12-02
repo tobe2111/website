@@ -80,9 +80,11 @@ async function sessKey(env) { const c = await creds(env); return unhex(c.verify)
 // 추가 관리자 계정 (KV admin:users). 계정마다 쓸 수 있는 메뉴(perms)를 사장님 계정이 정한다.
 // 서버가 주소마다 권한을 확인하므로, 화면에서 메뉴를 숨기는 것만으로 끝나지 않는다.
 // 사장님 계정만: 관리자 계정 · 모델 보관함(온등 · 아득 원본) · JLC 연결 시험. perms 가 없는 계정은 DEFAULT_PERMS.
-const PERMS = { dash: "한눈에", inbox: "문의함 · 견적서 · 배송", stats: "도구 통계", quote: "즉시 견적 설정", subs: "구독", ledger: "장부 · 세금 · 백업", settings: "단가 설정" };
+const PERMS = { dash: "한눈에", inbox: "문의함 · 견적서 · 배송", p3: "문의함 · 3D프린팅 문의만", stats: "도구 통계", quote: "즉시 견적 설정", subs: "구독", ledger: "장부 · 세금 · 백업", settings: "단가 설정" };
 const DEFAULT_PERMS = ["dash", "inbox", "stats"];
-const permsOf = (u) => (u && Array.isArray(u.perms) ? u.perms.filter((k) => k in PERMS) : DEFAULT_PERMS);
+// 김성균(mechanic) 계정은 사장님이 따로 정하기 전까지 3D프린팅 일만 본다(2026-12-02 사장님 요청). 관리자 계정 카드에서 체크를 바꾸면(u.custom) 그 값이 우선한다.
+const ACCOUNT_DEFAULT = { mechanic: ["p3", "stats", "quote"] };
+const permsOf = (u) => (u && ACCOUNT_DEFAULT[u.id] && !u.custom ? ACCOUNT_DEFAULT[u.id] : u && Array.isArray(u.perms) ? u.perms.filter((k) => k in PERMS) : DEFAULT_PERMS);
 async function adminUsers(env) { const kv = store(env); if (!kv) return []; try { return ((await kv.get("admin:users", "json")) || {}).list || []; } catch { return []; } }
 const ADMIN_UID = /^[a-z0-9][a-z0-9_.-]{2,29}$/;
 // 돌려주는 값: 로그인한 아이디(사장님이면 ADMIN_ID) 또는 false
@@ -165,8 +167,8 @@ async function admin(req, env, url) {
   const perms = owner ? Object.keys(PERMS) : permsOf((await adminUsers(env)).find((u) => u.id === who));
   { // 주소별로 필요한 권한. "owner" 는 사장님 계정만
     const read = req.method === "GET";
-    const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash"] : ["inbox"], "/api/admin/lead-file": ["inbox"], "/api/admin/qdocs": ["inbox"], "/api/admin/bank": ["inbox"],
-      "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
+    const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
+      "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
       "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -213,11 +215,15 @@ async function admin(req, env, url) {
       return J({ ok: true, price: out });
     }
   }
+  // '문의함 · 3D프린팅 문의만' 권한(p3)만 있는 계정: 3D프린팅 문의 · 그 견적서만 보고 고칠 수 있다
+  const only3d = !owner && !perms.includes("inbox") && perms.includes("p3");
+  const NOPERM = () => new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   if (p === "/api/admin/leads") { // 문의함
     if (!kv) return J({ kv: false });
-    if (req.method === "GET") return J({ kv: true, rows: await listJson(kv, "lead:", 500) });
+    if (req.method === "GET") { const rows = await listJson(kv, "lead:", 500); return J({ kv: true, rows: only3d ? rows.filter(is3dLead) : rows }); }
     const b = await req.json().catch(() => ({})), id = String(b.id || "");
     if (!/^[\w-]{6,40}$/.test(id)) return J({ error: "id" });
+    if (only3d && !is3dLead(await kv.get("lead:" + id, "json"))) return NOPERM();
     if (req.method === "DELETE") { await kv.delete("lead:" + id); await kv.delete("leadfile:" + id); return J({ ok: true }); }
     const L = await kv.get("lead:" + id, "json"); if (!L) return J({ error: "none" });
     const was = L.status;
@@ -236,14 +242,21 @@ async function admin(req, env, url) {
   }
   if (p === "/api/admin/lead-file") {
     const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,40}$/.test(id)) return new Response("", { status: 404 });
+    if (only3d && !is3dLead(await kv.get("lead:" + id, "json"))) return NOPERM();
     const r = await kv.getWithMetadata("leadfile:" + id, "arrayBuffer"); if (!r || !r.value) return new Response("", { status: 404 });
     const name = (r.metadata && r.metadata.name) || "file";
     return new Response(r.value, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, "cache-control": "no-store", "x-file-name": encodeURIComponent(name) } });
   }
   if (p === "/api/admin/qdocs") { // 견적서
     if (!kv) return J({ kv: false });
-    if (req.method === "GET") return J({ kv: true, rows: await listJson(kv, "qdoc:", 300) });
+    if (req.method === "GET") {
+      const rows = await listJson(kv, "qdoc:", 300);
+      if (!only3d) return J({ kv: true, rows });
+      const ok = new Set((await listJson(kv, "lead:", 500)).filter(is3dLead).map((l) => l.id));
+      return J({ kv: true, rows: rows.filter((q) => q.lead && ok.has(q.lead)) });
+    }
     const b = await req.json().catch(() => ({}));
+    if (only3d && !is3dLead(await kv.get("lead:" + String(b.lead || ""), "json").catch(() => null))) return NOPERM();
     const items = (Array.isArray(b.items) ? b.items : []).slice(0, 30).map((it) => ({ name: String(it.name || "").slice(0, 120), qty: Math.max(0, Math.round(+it.qty || 0)), price: Math.max(0, Math.round(+it.price || 0)) })).filter((it) => it.name && it.qty);
     if (!items.length) return J({ error: "items" });
     const id = rid(20), now = Date.now();
@@ -347,7 +360,7 @@ async function admin(req, env, url) {
     } else if (req.method === "PUT") { // 권한 바꾸기
       const b = await req.json().catch(() => ({})), u = list.find((x) => x.id === String(b.id || ""));
       if (!u) return J({ error: "none" });
-      u.perms = (Array.isArray(b.perms) ? b.perms : []).filter((k) => k in PERMS);
+      u.perms = (Array.isArray(b.perms) ? b.perms : []).filter((k) => k in PERMS); u.custom = true; // 사장님이 직접 정한 권한 — 계정별 기본값보다 우선
       await kv.put("admin:users", JSON.stringify({ list }));
     } else if (req.method === "DELETE") {
       const id = url.searchParams.get("id") || ""; list = list.filter((u) => u.id !== id);
@@ -511,6 +524,13 @@ async function quote(req, env, url) {
 // 보관 기간은 개인정보처리방침의 보유 기간(365일)과 같게 KV 자동 만료로 지운다.
 const LEAD_TTL = 365 * 86400;
 const ORG = { name: "유어팀", ceo: "정지원", biz: "479-09-02930", addr: "서울특별시 강남구 남부순환로359길 14, 3F", phone: "0503-7151-4726", email: "jiwon@ur-team.com", kakao: "https://pf.kakao.com/_AITdn/chat" };
+// 3D프린팅 문의인지: 문의를 남긴 페이지 · 내용 · 첨부 파일 · 외주(JLC) 기록으로 가른다
+function is3dLead(L) {
+  if (!L) return false;
+  if (L.ext) return true;
+  if (L.file && /\.(stl|step|stp|iges|igs|3mf|obj|glb|gltf|ply|amf|zip)$/i.test(L.file.name || "")) return true;
+  return /\/3d-|3D ?프린팅|3D ?출력|3D ?모델링|STL|STEP|IGES|필라멘트|레진/i.test((L.page || "") + " " + (L.message || ""));
+}
 const LEAD_KEYS = ["name", "phone", "email", "message", "budget", "funnel", "utm_source", "utm_medium", "utm_campaign", "referrer", "page", "lang"];
 const rid = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => NONCE_CH[b % 62]).join("");
 const lhits = new Map();
