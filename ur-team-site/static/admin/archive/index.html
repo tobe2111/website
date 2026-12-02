@@ -55,6 +55,11 @@ dialog img{display:block;width:100%;height:auto}dialog p{margin:0;padding:10px 1
 .item h3 code{font:700 12.5px ui-monospace,Menlo,monospace;color:var(--muted);margin-right:6px}
 .meta{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin-top:4px}
 .file{font:12.5px ui-monospace,Menlo,monospace;color:var(--ink2);word-break:break-all}
+.send{margin-top:8px;display:grid;gap:3px;font-size:13px}
+.send div{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.send b{flex:none;font-size:12px;padding:1px 7px;border-radius:99px}
+.send .y b{background:var(--good-bg);color:var(--good)}.send .n b{background:#eef0f3;color:var(--muted)}.send .n{color:var(--muted)}
+.send code{font:12.5px ui-monospace,Menlo,monospace;color:var(--ink);word-break:break-all}
 .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
 .tag.ok{background:var(--good-bg);color:var(--good)}.tag.warn{background:var(--warn-bg);color:var(--warn)}.tag.bad{background:var(--bad-bg);color:var(--bad)}.tag.gray{background:#eef0f3;color:var(--ink2)}
 .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
@@ -89,7 +94,7 @@ pre{white-space:pre-wrap;background:#f6f7f9;border-radius:8px;padding:12px;font-
     <div class="card">
       <h2>업체에 올리는 순서</h2>
       <ol class="steps">
-        <li><b>드라이브 폴더 열기</b><br>제품 오른쪽 '드라이브 폴더'를 눌러 업체용 zip 을 내려받습니다.</li>
+        <li><b>드라이브 폴더 열기</b><br>제품 오른쪽 '드라이브 폴더'를 눌러 <span class="tag ok">보낼 파일</span> 만 내려받습니다. 폴더마다 '00_업체에 보낼 파일 안내.txt' 도 있습니다.</li>
         <li><b>조각이면 합치기</b><br><span class="tag warn">조각 합쳐야 함</span> 표시가 있으면 반디집 · 7-Zip 으로 첫 조각(.zip)을 풀어 한 파일로 만듭니다.</li>
         <li><b>업체 화면에 올리기</b><br>JLC3DP 주문 화면에 파일을 올리고 공정 · 재료를 고릅니다.</li>
         <li><b>주문 메모 붙여넣기</b><br>'주문 메모 복사'를 눌러 주문 요청란(Remark)에 붙여넣습니다. 영어 · 중국어가 함께 들어 있습니다.</li>
@@ -155,6 +160,23 @@ function memoO(o) {
     `- 工艺: SLS 尼龙 PA12 白色 (如 3201PA-F)，无白色时用 MJF PA12 灰色。单位 mm，已是最终尺寸，请勿缩放。不加支撑、不抽壳、保留所有细条 (最小壁厚 1.0 mm)。标准后处理，不染色。` + (cap ? ` 灯罩盖: ${cap}，1 个。` : ""),
   ].filter(Boolean).join("\n");
 }
+// 드라이브 폴더 안에서 업체에 보낼 파일 / 보내지 말 파일 (파일 이름 규칙)
+function sendO(o) {
+  const y = [], n = [], base = o.file.replace(/\s*\+.*$/, ""), big = /_big_|분할/.test(o.file + o.state);
+  if (o.series === "S") {
+    y.push([base, "조명 갓" + (o.split ? " · 이름이 같은 조각(.z01…)도 모두 받아 반디집 · 7-Zip 으로 풀어 한 파일로" : "")]);
+    if (o.lid) y.push([`ondeung_cap_${o.lid.replace(/\D/g, "")}mm.zip`, "전구 덮개 (격자 · 띠살 중 하나)"]);
+    n.push(["…_gcode.zip", "우리 프린터 전용"]);
+  } else {
+    y.push([base.replace(/\*/g, "…"), "원본 3D 파일 (부품이 여럿이면 stl zip 모두)"]);
+    if (big) y.push(["…_big_….zip + 조각(.z01…)", "큰 부품 · 조각을 모두 받아 풀어 한 파일로"]);
+    n.push(["…_preview_obj.zip", "모양 확인용"]);
+    if (big) n.push(["…_split_…", "작은 프린터용으로 나눈 것"]);
+  }
+  n.push(["사진 (.jpg)", ""]);
+  const row = (cls, t, [f, d]) => `<div class="${cls}"><b>${t}</b><code>${esc(f)}</code>${d ? `<span>${esc(d)}</span>` : ""}</div>`;
+  return `<div class="send">${y.map((x) => row("y", "보낼 파일", x)).join("")}<div class="n"><b>보내지 말 것</b>${n.map(([f, d]) => `<span><code>${esc(f)}</code>${d ? ` ${esc(d)}` : ""}</span>`).join(" · ")}</div></div>`;
+}
 function drawO() {
   const items = D.ondeung.items, q = $("#qO").value.trim().toLowerCase(), cat = $("#catO").value;
   const n = { all: items.length, ready: 0, split: 0, none: 0 }; items.forEach((o) => n[oState(o)]++);
@@ -168,7 +190,7 @@ function drawO() {
       ${photo(o.photo, o.code + " " + o.name)}
       <div><h3><code>${esc(o.code)}</code>${esc(o.name)}</h3>
         <div class="meta"><span>${esc(o.cat)}</span>${o.desc ? `<span>${esc(o.desc)}</span>` : ""}${o.size ? `<span>${esc(o.size)} mm</span>` : ""}${o.lid ? `<span>전구 덮개 ${esc(o.lid)}</span>` : ""}${tag}<span class="tag gray">${esc(o.progress)}</span></div>
-        ${o.file ? `<div class="file" style="margin-top:6px">업체용: ${esc(o.file)}${o.gcode ? ` · 자체 출력용: ${esc(o.gcode)}` : ""}</div>` : `<div class="muted" style="margin-top:6px">${esc(o.state)}</div>`}
+        ${st !== "none" ? sendO(o) : `<div class="muted" style="margin-top:6px">${esc(o.state)}</div>`}
         ${o.memo ? `<div class="muted">메모: ${esc(o.memo)}</div>` : ""}</div>
       <div class="acts">${url ? `<a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">드라이브 폴더 ↗</a>` : ""}${st !== "none" ? `<button class="btn sm pri" type="button" data-memo="${esc(o.code)}">주문 메모 복사</button>` : ""}</div></div>`;
   }).join("") || '<p class="empty">찾는 제품이 없습니다.</p>';
@@ -206,7 +228,7 @@ function drawA() {
       ${photo(a.photo, a.code + " " + a.name + " " + a.ver)}
       <div><h3><code>${esc(a.code)}</code>${esc(a.name)} <span class="muted">${esc(a.ver)}</span></h3>
         <div class="meta"><span>부품 ${esc(a.count || a.parts.length)}개</span>${a.resin ? `<span>레진 ${a.resin} cm³</span>` : ""}<span>zip ${a.zipMB ?? "?"} MB</span>${wt}${big(a) ? '<span class="tag warn">업체 업로드 한도 확인</span>' : ""}<span class="muted">만든 날 ${esc(a.made)}</span></div>
-        <div class="file" style="margin-top:6px">${esc(a.zip)}</div>
+        <div class="send"><div class="y"><b>보낼 파일</b><code>${esc(a.zip)}</code><span>zip 그대로 올리기 (안에 STL · 부품표 · 영 · 중 안내문이 다 들어 있음)</span></div>${split ? `<div class="n"><b>참고</b><span>드라이브에 나눠 담은 조각은 한 번에 못 받을 때만 씁니다(합치기.bat 으로 합친 뒤 위 zip 과 같아짐)</span></div>` : ""}</div>
         ${a.sheetVer && a.sheetVer !== a.ver ? `<div class="muted">부품표는 ${esc(a.sheetVer)} 기준입니다.</div>` : ""}
         ${a.parts.length ? `<details><summary>부품표 보기 (${a.parts.length}줄)</summary><div class="scroll"><table><thead><tr><th>부품</th><th>이름</th><th>공정</th><th>재료</th><th class="n">X×Y×Z mm</th><th class="n">부피 cm³</th></tr></thead><tbody>${a.parts.map((p) => `<tr><td>${esc(p.no)}</td><td>${esc(p.ko || p.en)}</td><td>${esc(p.proc)}</td><td>${esc(p.mat)}</td><td class="n">${[p.x, p.y, p.z].map((v) => v ?? "-").join(" × ")}</td><td class="n">${p.vol ?? "-"}</td></tr>`).join("")}</tbody></table></div></details>` : '<div class="muted">부품표가 아직 저장소에 없습니다. zip 안의 ORDER_SHEET 를 보세요.</div>'}
         ${a.readme ? `<details><summary>업체 안내문 (영어 · 중국어)</summary><pre>${esc(a.readme)}</pre></details>` : ""}</div>
