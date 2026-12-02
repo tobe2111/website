@@ -1198,6 +1198,18 @@ export async function spendGuard(db, client, report) {
 
 // ---------- 자동 운영이 쉬는 때 ----------
 export const AUTOPILOT_WARMUP_DAYS = 14;
+export const BRAKE_RATIO = 1.4;
+export async function autoBrake(db, client) {
+  const rows = await D.all(db, "SELECT date, cost FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 17", client.customer_id).catch(() => []);
+  if (rows.length < 10) return "";
+  const acts = await D.first(db, "SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at='' AND done_at > ?",
+    client.customer_id, new Date(Date.now() - 14 * DAY).toISOString()).catch(() => null);
+  if (!acts || !Number(acts.n)) return "";
+  const avg = (xs) => xs.reduce((a, r) => a + (Number(r.cost) || 0), 0) / xs.length;
+  const recent = avg(rows.slice(0, 3)), prev = avg(rows.slice(3));
+  if (!(prev > 0) || recent <= prev * BRAKE_RATIO) return "";
+  return `자동 브레이크: 최근 3일 하루 광고비(약 ${Math.round(recent).toLocaleString("ko-KR")}원)가 그 전 2주 평균보다 ${Math.round((recent / prev - 1) * 100)}% 늘어 오늘은 바꾸지 않음 — 원인을 확인해 주세요 (정상으로 돌아오면 다시 함)`;
+}
 // 설날 · 추석 연휴 (음력이라 해마다 다름 — 2026~2028). 하루 오차가 있어도 덮이게 앞 2일 · 뒤 4일을 넉넉히 쉼.
 const BIG_HOLIDAYS = [["설날", "2026-02-16", "2026-02-18"], ["추석", "2026-09-24", "2026-09-26"],
   ["설날", "2027-02-06", "2027-02-09"], ["추석", "2027-09-14", "2027-09-16"],
@@ -1299,6 +1311,12 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   // 자동 운영을 '켠 날'부터 셈 (리포트 시작일 started_at 이 아님 — 리포트를 두 달 받다가 켜도 2주는 추천만). 기록이 없으면 아직 켠 직후로 봄
   if (task !== "undo" && (!client.autopilot_on_at || dayNum(today) - dayNum(client.autopilot_on_at) < AUTOPILOT_WARMUP_DAYS))
     return { ok: true, skipped: `시작 ${AUTOPILOT_WARMUP_DAYS}일 전까지는 추천만 (데이터 쌓는 중)`, done: [] };
+  // 자동 브레이크 — 어림(광고비 한도)이 아니라 실제 결과를 봄: 자동 운영이 최근 2주 안에 바꾼 게 있는데
+  // 최근 3일 하루 광고비가 그 전 2주 평균보다 40% 넘게 늘었으면, 되돌리기 말고는 쉬고 운영사에게 알림 (정상으로 돌아오면 다시 함)
+  if (task !== "undo") {
+    const brake = await autoBrake(db, client);
+    if (brake) return { ok: true, skipped: brake, brake: true, done: [] };
+  }
   // 설날 · 추석 앞뒤엔 손님 흐름이 크게 흔들려 평소 기준 판단이 틀어짐 — 광고비가 움직이는 조치는 쉼
   const hol = holidayFreeze(today);
   if (hol) return { ok: true, skipped: `${hol} 앞뒤라 자동 운영은 쉼 (연휴 데이터로는 좋고 나쁨을 가를 수 없음)`, done: [] };
