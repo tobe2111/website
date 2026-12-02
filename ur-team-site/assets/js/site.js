@@ -912,6 +912,46 @@
     }, { threshold: 0.35 }).observe(sec);
   });
 
+  // ── AI 마케팅: 관리 달력 — 한 주씩 켜지며 '들여다본 날'이 오른다. 대행 쪽 숫자는 첫 달 뒤 멈추고, 끝나면 빈 날을 짚는다
+  d.querySelectorAll("[data-aim-cal]").forEach((fig) => {
+    const rows = [...fig.querySelectorAll(".aim-cal__row")];
+    const grids = rows.map((r) => [...r.querySelectorAll(".aim-cal__grid i")]);
+    const nums = rows.map((r) => r.querySelector("[data-aim-c]"));
+    const wk = fig.querySelector("[data-aim-wk]");
+    if (reduce || !grids.every((g) => g.length)) return;
+    fig.classList.add("is-live");
+    const weeks = Math.ceil(grids[0].length / 7);
+    let timer = 0, seen = false;
+    const reset = () => { clearTimeout(timer); fig.classList.remove("is-done"); rows.forEach((r) => r.classList.remove("is-stall"));
+      grids.flat().forEach((c) => c.classList.remove("lit", "cur")); nums.forEach((n) => { if (n) n.textContent = "0"; }); if (wk) wk.textContent = ""; };
+    const play = () => {
+      reset(); let w = 0; const cnt = rows.map(() => 0), last = rows.map(() => 0);
+      const step = () => {
+        grids.forEach((g, k) => { for (let i = w * 7; i < w * 7 + 7 && i < g.length; i++) { g[i].classList.add("cur"); if (g[i].classList.contains("on")) { g[i].classList.add("lit"); cnt[k]++; } }
+          if (w) for (let i = (w - 1) * 7; i < w * 7; i++) g[i].classList.remove("cur");
+          if (nums[k]) nums[k].textContent = String(cnt[k]);
+          rows[k].classList.toggle("is-stall", w >= 4 && cnt[k] - last[k] <= 2); last[k] = cnt[k]; });
+        if (wk) wk.textContent = (w + 1) + "주차";
+        w++;
+        if (w < weeks) timer = setTimeout(step, 190);
+        else timer = setTimeout(() => { grids.flat().forEach((c) => c.classList.remove("cur")); fig.classList.add("is-done"); if (wk) wk.textContent = "13주 · 91일"; }, 350);
+      };
+      timer = setTimeout(step, 400);
+    };
+    new IntersectionObserver(([en]) => { if (en.isIntersecting && !seen) { seen = true; play(); } else if (!en.isIntersecting && seen && fig.classList.contains("is-done")) seen = false; }, { threshold: 0.4 }).observe(fig);
+  });
+
+  // ── AI 마케팅: 비교표 — 한 줄씩 들어오고, AI 마케터 칸이 오른쪽에서 따라 들어온다
+  d.querySelectorAll("[data-aim-cmp]").forEach((box) => {
+    const trs = [...box.querySelectorAll("tbody tr")];
+    if (reduce || !trs.length) return;
+    box.classList.add("is-live");
+    new IntersectionObserver(([en], ob) => {
+      if (!en.isIntersecting) return; ob.disconnect();
+      trs.forEach((tr, i) => setTimeout(() => tr.classList.add("is-on"), 200 + i * 260));
+    }, { threshold: 0.2 }).observe(box);
+  });
+
   function sessionStorageGet(k) { try { return sessionStorage.getItem("ut_" + k); } catch { return null; } }
   function sessionStorageSet(k, v) { try { sessionStorage.setItem("ut_" + k, v); } catch { /* 저장 못 해도 접수는 된다 */ } }
 })();
