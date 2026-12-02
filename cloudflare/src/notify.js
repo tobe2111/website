@@ -336,6 +336,14 @@ export function matchTemplates(list) {
   return { matched, unmatched };
 }
 
+// 계약 1건 요금(계약당 과금일 때). 알림톡 단가와 따로 둔다 — 알림톡을 올리면 공지 문자값까지 오르기 때문.
+// 기본 100원: 2인 계약의 발송 원가(요청 · 인증 · 완료 6통 ≈ 39원)를 넣고도 남는다. 운영 화면에서 바꾼다(price_contract).
+export const DEFAULT_CONTRACT_PRICE = 100;
+export async function contractPriceOf(db) {
+  const n = parseInt((await D.getSetting(db, "price_contract")) || "", 10);
+  return Number.isFinite(n) && n >= 0 ? n : DEFAULT_CONTRACT_PRICE;
+}
+
 // ---------- 과금 방식 ----------
 // per_send : 발송 1건마다 차감 (기본). 인원·재알림이 늘면 매출도 함께 는다.
 // per_doc  : 계약 1건마다 한 번만 차감. 그 계약에서 나가는 서명 관련 발송은 모두 무료.
@@ -353,7 +361,7 @@ export const isContractKind = (kind) => CONTRACT_KINDS.has(kind);
 // 계약 1건 요금 청구 — per_doc 모드에서 문서를 만들 때 한 번 부른다.
 // 매출을 message_log 에 'contract' 행으로 남겨야 기존 정산(매출=cost 합계)이 그대로 맞는다.
 export async function chargeContract(db, assoc, { documentId, title }) {
-  const price = await priceOf(db, "alimtalk", assoc.id);
+  const price = await contractPriceOf(db);
   if (price <= 0) return { ok: true, cost: 0 }; // 무료 정책
   const paid = await D.spendCredit(db, assoc.id, price, `전자계약 ${title}`.slice(0, 100));
   if (!paid.ok) return { ok: false, error: "크레딧 잔액이 부족합니다", balance: paid.balance };

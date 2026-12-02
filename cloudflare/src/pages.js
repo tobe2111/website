@@ -15,7 +15,7 @@ import * as storage from "./storage.js";
 import { NEAR_KM } from "./placeMatch.js";
 import { countable, countHomeGoal, homeVariantCookie } from "./traffic.js";
 import { galleryItem } from "./media-render.js";
-import { priceOf, costOf, jeonToWon, notifyEnabled, autoNotifyOn, canAutoSend, templateCodeFor, ALIGO_VARS, hasCfg, TEMPLATE_KEYS, TEMPLATES, billingMode, BILLING_MODES } from "./notify.js";
+import { priceOf, costOf, jeonToWon, notifyEnabled, autoNotifyOn, canAutoSend, templateCodeFor, ALIGO_VARS, hasCfg, TEMPLATE_KEYS, TEMPLATES, billingMode, BILLING_MODES, contractPriceOf } from "./notify.js";
 import { providerLabel } from "./embed.js";
 import { verifySignature, publicKeyJwk, publicKeyFingerprint, keyStorage, algorithm, verifyChain, verifyAnchor } from "./esign.js";
 import { renderPaper, fieldBox, FIELD_KINDS, paginate, pageCount } from "./paper.js";
@@ -3959,6 +3959,8 @@ export async function admin(ctx) {
         <button class="btn btn-primary btn-sm">충전 신청</button></form>
       <div>${orderRows ? `<p class="mini-label">최근 충전 신청</p><ul class="admin-mini-list">${orderRows}</ul>` : `<p class="panel-hint">충전을 신청하면 운영사가 입금을 확인한 뒤 잔액에 반영합니다.</p>`}</div>
     </div>
+    ${B.tossKeys(env).ready ? `<div class="form-divider">카드로 바로 충전</div>
+    <p class="panel-hint">계좌이체 확인을 기다리지 않고 카드로 결제하면 바로 잔액에 들어갑니다. <a class="btn btn-primary btn-sm" href="${base}/admin/credit">카드로 충전하기</a></p>` : ""}
     <div class="form-divider">발송 이력 <span class="badge badge-muted">누적 ${(msgStats.n || 0).toLocaleString()}건 · ${(msgStats.spent || 0).toLocaleString()}원${msgStats.failed ? ` · 실패 ${msgStats.failed}` : ""}</span></div>
     <div class="table-scroll"><table class="admin-table"><thead><tr><th>시각</th><th>종류</th><th>수신</th><th>상태</th><th>차감</th></tr></thead><tbody>${msgRows}</tbody></table></div>
     <p class="panel-hint">실패한 건은 자동으로 환불되어 잔액이 복구됩니다. 수신번호는 개인정보 보호를 위해 가려서 저장합니다.</p>
@@ -4554,6 +4556,45 @@ ${isFranchise ? `    <section class="panel panel-accent" id="p-home"><h2 class="
         </div></div></div></section>`;
   return html(layout({ title: "관리자", assoc, base, user, body, activeNav: `${base}/admin`, csrf,
     scripts: `<script src="${assetUrl("/js/layout-editor.js")}" defer></script><script src="${assetUrl("/js/upload-resize.js")}" defer></script><script src="${assetUrl("/js/paste-upload.js")}" defer></script><script src="${assetUrl("/js/file-preview.js")}" defer></script><script src="${assetUrl("/js/share.js")}" defer></script><script src="${assetUrl("/js/super-tabs.js")}" defer></script><script src="${assetUrl("/js/bulk-select.js")}" defer></script>${kakaoReady ? `<script src="${assetUrl("/js/place.js")}" defer></script>` : ""}` }));
+}
+
+// 카드로 바로 충전 — 계좌이체(운영사 승인)를 기다리지 않고 그 자리에서 잔액이 늘어난다.
+// 단추마다 주문번호를 새로 만든다('ec-{조직}-{임의}'). 결제창 · 승인은 public/js/credit-card.js → /admin/credit/card/success.
+// 금액을 고정 묶음으로 두는 이유: 카드 수수료가 건마다 붙어 소액을 자주 긁으면 남는 게 없다(1건 100원이면 1만원 = 100건).
+export const CARD_PACKS = [10000, 30000, 50000, 100000];
+function cardChargeBox(env, assoc, base, user, unitPrice) {
+  const keys = B.tossKeys(env);
+  if (!keys.ready) return "";
+  const rand = () => [...crypto.getRandomValues(new Uint8Array(9))].map((b) => (b % 36).toString(36)).join("");
+  const per = Math.max(1, unitPrice || 1);
+  const btn = (amt) => `<button type="button" class="btn btn-ghost btn-sm" data-toss-pay data-ck="${esc(keys.ck)}" data-amount="${amt}"
+      data-order="${B.CREDIT_ORDER_PREFIX}${assoc.id}-${rand()}" data-order-name="${esc(`${assoc.name} 충전 ${amt.toLocaleString()}원`.slice(0, 90))}"
+      data-success="${esc(`${base}/admin/credit/card/success`)}" data-fail="${esc(`${base}/admin/credit/card/fail`)}"
+      data-email="${esc(user && user.email && !isPlaceholderEmail(user.email) ? user.email : "")}" data-name="${esc((user && user.name) || "")}">${(amt / 10000).toLocaleString()}만원 <small>약 ${Math.floor(amt / per).toLocaleString()}건</small></button>`;
+  return `<div class="form-divider">카드로 바로 충전 ${keys.test ? '<span class="badge badge-wait">시험 결제</span>' : ""}</div>
+    <p class="panel-hint">카드로 결제하면 <b>바로</b> 잔액에 들어갑니다. 건당 ${per.toLocaleString()}원 기준입니다.</p>
+    <div class="inline-form" style="flex-wrap:wrap;gap:8px">${CARD_PACKS.map(btn).join("")}</div>`;
+}
+
+// 카드 충전 화면 — 결제창(토스)은 결제하는 화면에서만 연다(관리자 첫 화면의 보안 정책은 그대로).
+export async function adminCreditPage(ctx) {
+  const { db, env, assoc, base, user, csrf } = ctx;
+  const perDoc = (await billingMode(db)) === "per_doc";
+  const [balance, price, orders] = await Promise.all([D.getBalance(db, assoc.id),
+    perDoc ? contractPriceOf(db) : priceOf(db, "alimtalk", assoc.id), D.listCreditOrders(db, assoc.id, 5)]);
+  const keys = B.tossKeys(env);
+  const recent = orders.length ? `<ul class="admin-mini-list">${orders.map((o) => `<li>${o.amount.toLocaleString()}원 · ${esc(kstStamp(o.created_at, { year: false }))}
+    ${String(o.depositor || "").startsWith("card:") ? '<span class="badge badge-ok">카드 충전</span>' : o.status === "approved" ? '<span class="badge badge-ok">충전 완료</span>' : o.status === "rejected" ? '<span class="badge badge-no">반려</span>' : '<span class="badge badge-wait">입금 확인 중</span>'}</li>`).join("")}</ul>` : "";
+  const inner = `<section class="panel panel-accent"><h2 class="panel-title">잔액 <span class="badge badge-ok">${balance.toLocaleString()}원</span></h2>
+      <p class="panel-hint">${perDoc ? `전자계약 <b>1건에 ${price.toLocaleString()}원</b>씩 빠집니다(서명 요청 · 인증 · 완료 알림 포함)` : `알림톡 <b>1건에 ${price.toLocaleString()}원</b>씩 빠집니다`} — 지금 잔액으로 약 <b>${Math.floor(balance / Math.max(1, price)).toLocaleString()}건</b>입니다.</p>
+      ${keys.ready ? cardChargeBox(env, assoc, base, user, price) : `<p class="panel-hint">카드 결제는 운영사가 연결을 마무리하는 중입니다. 그동안은 <a href="${base}/admin#s-notify">계좌이체 충전 신청</a>을 써 주세요.</p>`}
+      <p class="panel-hint">계좌이체로 충전하려면 <a href="${base}/admin#s-notify">관리자 화면 → 알림 · 충전</a>에서 신청하세요(입금 확인 뒤 반영).</p>
+      ${recent ? `<p class="mini-label">최근 충전</p>${recent}` : ""}</section>`;
+  const body = await consoleShell(ctx, { title: "충전", actions: `<a href="${base}/admin" class="btn btn-ghost btn-sm">관리자 화면</a>`, active: "", body: inner });
+  const res = html(layout({ title: "충전", assoc, base, user, body, csrf, noIndex: true,
+    scripts: keys.ready ? `<script src="${B.TOSS_SDK}"></script><script src="${assetUrl("/js/credit-card.js")}" defer></script>` : "" }));
+  if (keys.ready) res.headers.set("x-allow-toss", "1");
+  return res;
 }
 
 // 기한이 지났는가 — due_date 는 'YYYY-MM-DD' 이고 그날 자정까지로 본다(KST 기준).
@@ -6862,7 +6903,8 @@ export async function superConsole(ctx) {
     <p class="panel-hint">한 번 정해 두면 다시 볼 일이 거의 없는 것들입니다.</p>
     <div class="form-divider">단가·템플릿 설정</div>
     <form method="post" action="/super/notify-settings" class="stack-form">
-      <label class="mini-label">알림톡 판매단가 (원/건)<input type="number" name="price_alimtalk" value="${unitPrice}" min="0" max="1000" required /></label>
+      <div class="form-two"><label class="mini-label">알림톡 판매단가 (원/건)<input type="number" name="price_alimtalk" value="${unitPrice}" min="0" max="1000" required /></label>
+        <label class="mini-label">계약 1건 요금 (원 · 계약당 과금일 때)<input type="number" name="price_contract" value="${await contractPriceOf(db)}" min="0" max="10000" required /></label></div>
       <div class="form-two">${tplInputs}</div>
       <p class="panel-hint">템플릿 코드는 플랫폼 카카오 채널에 등록·심사 통과된 값이어야 합니다. 비어 있으면 <b>그 종류만</b> 발송되지 않습니다(다른 종류는 정상).</p>
       <button class="btn btn-primary btn-sm">알림톡 설정 저장</button></form>

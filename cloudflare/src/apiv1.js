@@ -198,9 +198,9 @@ async function createDocument(ctx, key, assoc) {
   }
 
   // 계약당 과금이면 여기서 한 번 청구한다 (발송당 과금이면 각 발송에서 나간다)
-  const { billingMode, chargeContract, priceOf } = await import("./notify.js");
+  const { billingMode, chargeContract, contractPriceOf } = await import("./notify.js");
   if ((await billingMode(db)) === "per_doc") {
-    const [bal, price] = [await D.getBalance(db, assoc.id), await priceOf(db, "alimtalk", assoc.id)];
+    const [bal, price] = [await D.getBalance(db, assoc.id), await contractPriceOf(db)];
     if (bal < price) return fail(402, "insufficient_credit",
       `크레딧 잔액이 부족합니다. (계약 1건 ${price}원 · 잔액 ${bal}원)`);
   }

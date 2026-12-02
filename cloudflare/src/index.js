@@ -367,6 +367,9 @@ export const TENANT = [
   ["POST", "/admin/leads/:id/delete", api.adminLeadDelete, "ADMIN"],
   ["GET", "/admin/documents", pages.adminDocuments, "STAFF"],
   ["POST", "/admin/credit/order", api.adminCreditOrder, "ADMIN"],
+  ["GET",  "/admin/credit", pages.adminCreditPage, "ADMIN"],
+  ["GET",  "/admin/credit/card/success", api.adminCreditCardSuccess, "ADMIN"],
+  ["GET",  "/admin/credit/card/fail", api.adminCreditCardFail, "ADMIN"],
   // 월 구독 정기결제 — 카드 등록창(토스)에서 돌아오는 두 자리는 토스가 주소를 붙여 보내므로 GET 이다
   ["GET",  "/admin/billing", pages.adminBilling, "ADMIN"],
   ["GET",  "/admin/billing/success", api.adminBillingSuccess, "ADMIN"],
