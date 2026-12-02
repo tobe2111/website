@@ -1402,3 +1402,28 @@ test("목표 ROAS: 고객 설정에 저장되고 자동 실행 sync 응답에 �
   j = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
   assert.equal(j.clients["44001"].targetRoas, 5000);
 });
+
+test("네이버에서 관리 권한을 새로 받은 업체는 연동 즉시 그 업체만 시험 분석을 요청", async () => {
+  await A.syncClients(env.DB, [{ id: "770001", name: "기존" }]);
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
+  const out = await A.syncClients(env.DB, [{ id: "770001", name: "기존" }, { id: "770002", name: "새업체" }]);
+  assert.deepEqual(out.addedIds, ["770002"]);
+  await A.requestNewClients(env.DB, out.addedIds);
+  let req = JSON.parse(await D.getSetting(env.DB, A.RUN_REQ_KEY));
+  assert.equal(req.mode, "test");
+  assert.equal(req.only, "770002");
+  await A.requestNewClients(env.DB, ["770003"]);              // 기다리는 일부 요청에는 덧붙임
+  req = JSON.parse(await D.getSetting(env.DB, A.RUN_REQ_KEY));
+  assert.equal(req.only, "770002,770003");
+  await A.requestRun(env.DB, { mode: "check" });               // 전체 실행이 기다리면 그대로
+  await A.requestNewClients(env.DB, ["770004"]);
+  req = JSON.parse(await D.getSetting(env.DB, A.RUN_REQ_KEY));
+  assert.equal(req.mode, "check"); assert.equal(req.only, undefined);
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
+});
+
+test("대행사 키의 주인 계정: 형식에 맞는 값만 남김", () => {
+  assert.deepEqual(A.cleanAgency({ loginId: "agency1", customerId: "99", keys: ["managerLoginId", "x y"] }), { loginId: "agency1", customerId: "99", keys: ["managerLoginId"] });
+  assert.equal(A.cleanAgency({ loginId: "<script>", customerId: "" }), null);
+  assert.equal(A.cleanAgency(null), null);
+});
