@@ -12,6 +12,8 @@
   if (window.__ytc) return;
   window.__ytc = 1;
   var me = document.currentScript;
+  // 어느 사이트의 질문 나무를 쓸지 — ur-team.com 은 data-site="urteam" 으로 불러 쓴다
+  var SITE = (me && me.getAttribute("data-site")) || "";
   var KEY = "ytc_tid", NUDGE = "ytc_nudge", OPENED = "ytc_opened", GATED = "ytc_gated";
   var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var store = {
@@ -65,7 +67,8 @@
   }
   function setTid(t) { if (t && t !== tid) { tid = t; store.set(KEY, t); } }
   function scroll() { body.scrollTo ? body.scrollTo({ top: body.scrollHeight, behavior: calm ? "auto" : "smooth" }) : (body.scrollTop = body.scrollHeight); }
-  function here() { return location.pathname; }
+  // 대화가 시작된 화면 — 다른 사이트에서는 주소 전체를 남겨, 담당자 답 메일의 '상담창 열기' 가 그 사이트로 돌아가게 한다
+  function here() { return SITE ? location.origin + location.pathname : location.pathname; }
   function avatar(cls) { return el("span", "ytc-av" + (cls ? " " + cls : ""), (cfg.brand || "?").slice(0, 1)); }
 
   // ---------- 운영시간 (한국 시각) ----------
@@ -217,7 +220,7 @@
     var m = el("div", "ytc-msg ytc-msg--" + role);
     var p = el("p", "", text);
     m.appendChild(p);
-    if (extra.link && /^\/(?!\/)/.test(extra.link.href)) {
+    if (extra.link && (/^\/(?!\/)/.test(extra.link.href) || /^https:\/\/([a-z0-9-]+\.)?ur-team\.com\//.test(extra.link.href))) {
       var a = el("a", "ytc-go", (extra.link.label || "화면에서 보기") + " →");
       a.href = extra.link.href;
       a.addEventListener("click", function () {
@@ -310,7 +313,7 @@
     trail.push("직접 질문");
     bubble("user", q);
     var t = typing();
-    api("POST", "/chat/ask", { tid: tid, q: q, page: here() }).then(function (j) {
+    api("POST", "/chat/ask", { tid: tid, q: q, page: here(), site: SITE }).then(function (j) {
       t.remove();
       if (j.tid) setTid(j.tid);
       var r = j.reply;
@@ -729,7 +732,7 @@
     setTimeout(showNudge, 20000);
   }
 
-  fetch("/chat/config", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (c) {
+  fetch("/chat/config" + (SITE ? "?site=" + encodeURIComponent(SITE) : ""), { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (c) {
     if (!c || !c.enabled) return;
     cfg = c;
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();

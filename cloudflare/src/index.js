@@ -668,7 +668,9 @@ async function handle(request, env) {
   // 상담 챗봇(회사 사이트의 대화창) — JSON 으로 오가는 길이라 폼 · CSRF 보다 먼저 갈라진다.
   // 문턱은 '같은 사이트에서 온 요청인가(Origin)' 와 하루 횟수 상한이다 (chat.js)
   if (pathname.startsWith("/chat/")) {
-    const res = await chat.handle({ env, db, url, request, ip });
+    // ur-team.com 은 자기 서버(다리)를 거쳐 오므로, 그 다리가 실어 보낸 방문자 주소로 센다(하루 질문 수 상한용일 뿐 — 권한에는 쓰지 않는다)
+    const visitor = (request.headers.get("x-chat-visitor") || "").trim();
+    const res = await chat.handle({ env, db, url, request, ip: /^[0-9a-f:.]{3,45}$/i.test(visitor) ? visitor : ip });
     return finalize(res, setCookies, env, timing);
   }
   if (pathname === "/api/v1" || pathname.startsWith("/api/v1/")) {

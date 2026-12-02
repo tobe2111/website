@@ -342,3 +342,42 @@ test("상담원 연결 = 카톡 채팅 — 어느 갈래에서 넘어갔는지 �
   assert.ok((await (await s.get("/super/chat?f=kakao")).text()).includes("카톡으로 연결"));
 });
 
+
+// ---------- 다른 사이트(ur-team.com)에서 쓰기 ----------
+test("다른 사이트용 — 대화창 화면 파일을 /chat/ 아래로 내주고, site=urteam 이면 그 사이트 질문 나무를 준다", async () => {
+  const env = await liveEnv();
+  const js = await get(env, "/chat/widget.js");
+  assert.equal(js.status, 200);
+  assert.match(await js.text(), /data-site/);
+  assert.equal((await get(env, "/chat/widget.css")).status, 200);
+  const a = await (await get(env, "/chat/config")).json();
+  const b = await (await get(env, "/chat/config?site=urteam")).json();
+  assert.equal(a.site, "engine");
+  assert.equal(b.site, "urteam");
+  assert.notDeepEqual(Object.keys(a.tree), Object.keys(b.tree));
+  assert.equal((await (await get(env, "/chat/config?site=nope")).json()).site, "engine", "모르는 사이트는 기본으로");
+});
+
+test("다른 사이트용 — 링크는 그 사이트 목록 안의 것만", () => {
+  assert.equal(C.safeLink("/service#price", "engine"), "/service#price");
+  assert.equal(C.safeLink("/service#price", "urteam"), "", "회사 사이트에는 없는 주소");
+  for (const id of Object.keys(C.SITES)) for (const href of C.SITES[id].links)
+    assert.ok(/^\/(?!\/)/.test(href) || /^https:\/\/([a-z0-9-]+\.)?ur-team\.com\//.test(href), `${id}: ${href}`);
+});
+
+test("다리를 거쳐 온 요청은 실어 보낸 방문자 주소로 하루 질문 수를 센다", async () => {
+  const env = await liveEnv({ ANTHROPIC_API_KEY: "sk-ant-x" });
+  const real = globalThis.fetch;
+  globalThis.fetch = async (i, init) => String(i.url || i).startsWith("https://api.anthropic.com/")
+    ? new Response(JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ answer: "네", intent: "answer", suggestions: [], link: { href: "", label: "" } }) }] }))
+    : real(i, init);
+  try {
+    const send = (v) => worker.fetch(new Request(B + "/chat/ask", { method: "POST", headers: { "content-type": "application/json", origin: B, "cf-connecting-ip": "203.0.113.250", "x-chat-visitor": v },
+      body: JSON.stringify({ q: "질문", site: "urteam" }) }), env);
+    for (let i = 0; i < C.PER_IP_DAY; i++) await send("198.51.100.7");
+    const blocked = await (await send("198.51.100.7")).json();
+    assert.equal(blocked.reply.intent, "inquiry", "한 방문자는 상한에 걸린다");
+    const other = await (await send("198.51.100.8")).json();
+    assert.equal(other.reply.body, "네", "다른 방문자는 그대로 답을 받는다 — 다리 주소 하나로 묶이지 않는다");
+  } finally { globalThis.fetch = real; }
+});
