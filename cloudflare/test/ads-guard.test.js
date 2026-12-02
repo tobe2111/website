@@ -923,3 +923,17 @@ test("첫 고객 점검 2차: 업체명 키워드가 있는 광고그룹 입찰�
   assert.ok(g2.used.up >= 6000 && g2.used.down === 0, JSON.stringify(g2.used));
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
+
+test("실제 계정 확인: 운영사가 버튼으로 한 번 적용하면 그다음부터 자동 운영도 함 (제외 키워드 · 쇼핑 상품) · 문구 광고 끄기로는 쇼핑이 확인되지 않음", async () => {
+  await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'ads_verified_%'").run();
+  assert.deepEqual(await A.verifiedOf(env.DB), { neg: false, shop: false });
+  const rep = { shoppingProducts: [{ id: "nad-shop1", name: "상품" }] };
+  await A.markVerified(env.DB, "off", "nad-textad", rep);              // 문구 광고 — 쇼핑 아님
+  assert.equal((await A.verifiedOf(env.DB)).shop, false);
+  await A.markVerified(env.DB, "bid_down", "nad-shop1", rep);
+  assert.equal((await A.verifiedOf(env.DB)).shop, true);
+  await A.markVerified(env.DB, "negative", "neg:grp-a|무료", rep);
+  assert.equal((await A.verifiedOf(env.DB)).neg, true);
+  assert.deepEqual(A.stopPlan({ mode: "profit", items: [{ id: "nkw-ok", verdict: "유지", cost: 900 }], shoppingProducts: [{ id: "nad-p", verdict: "중단 검토", cost: 10, profit: -10 }] }, null, true).plan.map((p) => p.itemId), ["nad-p"]);
+  await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'ads_verified_%'").run();
+});
