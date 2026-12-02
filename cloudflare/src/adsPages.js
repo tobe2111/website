@@ -824,14 +824,17 @@ function trackingBlock(c) {
 
 export async function superAds(ctx, { issued = "" } = {}) {
   const { db, user, csrf, query } = ctx;
-  const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts, autoPaused, connRaw] = await Promise.all([
+  const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts, autoPaused, connRaw, agencyRaw] = await Promise.all([
     A.listClients(db),
     D.getSetting(db, A.SYNC_HASH_KEY), D.getSetting(db, A.SYNC_AT_KEY), D.getSetting(db, A.SYNC_LAST_KEY),
     A.monthsByClient(db),
     D.all(db, "SELECT customer_id, COUNT(*) AS n FROM ads_actions GROUP BY customer_id").then((r) => new Map(r.map((x) => [x.customer_id, x.n]))),
     D.getSetting(db, A.AUTOPILOT_PAUSE_KEY).then((v) => v === "1"),
     D.getSetting(db, A.CONNCHECK_KEY),
+    D.getSetting(db, A.AGENCY_KEY),
   ]);
+  let agency = null;
+  try { agency = agencyRaw ? JSON.parse(agencyRaw) : null; } catch {}
   let conn = null;
   try { conn = connRaw ? JSON.parse(connRaw) : null; } catch {}
   let runReq = null;
@@ -952,6 +955,9 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <p class="panel-hint">매일 아침 GitHub 자동 실행이 이 키로 이 사이트에 고객 목록과 리포트를 올립니다.
       ${hasKey ? `발급 ${esc(stamp(keyAt))}` : "먼저 키를 발급해 GitHub 에 넣어야 자동 실행이 시작됩니다."}
       · 마지막 자동 실행 ${lastRun ? `<b>${esc(stamp(lastRun))}</b>` : "<b>아직 없음</b>"}</p>
+    ${agency ? `<p class="panel-hint">연결된 네이버 계정: <b>${agency.loginId ? esc(agency.loginId) : "아이디 확인 중"}</b>${agency.customerId ? ` (고객번호 ${esc(agency.customerId)})` : ""}
+      — 업체가 이 계정에 광고 관리 권한을 주면, 1시간 안에 아래 고객 목록에 저절로 생기고 첫 분석이 바로 돕니다.
+      ${agency.loginId ? "" : "네이버가 아이디를 알려 주지 않아 고객번호만 보입니다. 네이버 광고시스템 → 도구 → SA API 사용 관리의 CUSTOMER_ID 와 같으면 그 계정입니다."}</p>` : ""}
     ${issued ? `<div class="ads-issued">
       <p><b>새 연동 키입니다. 이 화면을 벗어나면 다시 볼 수 없습니다.</b> 지금 복사해 두세요.</p>
       <pre class="code-block" data-select-all>${esc(issued)}</pre>

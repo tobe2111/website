@@ -1421,3 +1421,9 @@ test("네이버에서 관리 권한을 새로 받은 업체는 연동 즉시 그
   assert.equal(req.mode, "check"); assert.equal(req.only, undefined);
   await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
 });
+
+test("대행사 키의 주인 계정: 형식에 맞는 값만 남김", () => {
+  assert.deepEqual(A.cleanAgency({ loginId: "agency1", customerId: "99", keys: ["managerLoginId", "x y"] }), { loginId: "agency1", customerId: "99", keys: ["managerLoginId"] });
+  assert.equal(A.cleanAgency({ loginId: "<script>", customerId: "" }), null);
+  assert.equal(A.cleanAgency(null), null);
+});

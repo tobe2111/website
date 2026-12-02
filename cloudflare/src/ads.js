@@ -24,6 +24,7 @@ export const SYNC_HASH_KEY = "ads_sync_token_hash";
 export const SYNC_AT_KEY = "ads_sync_token_at";
 export const AUTOPILOT_PAUSE_KEY = "ads_autopilot_paused";   // "1" 이면 모든 고객의 자동 운영을 멈춤 (비상 정지)
 export const SYNC_LAST_KEY = "ads_sync_last_at";
+export const AGENCY_KEY = "ads_agency_owner";       // 대행사 키의 주인 네이버 계정 (아이디 · 고객번호) — 콘솔 표시용
 export const SEND_LAST_KEY = "ads_send_last_at";      // 실제 발송(send) 실행이 마지막으로 다녀간 시각 — 시험 · 점검 실행은 안 남김
 export const RUN_REQ_KEY = "ads_run_request";          // 운영사가 콘솔에서 누른 '지금 실행' — GitHub 가 10분마다 가져가 시작
 export const RUN_REQ_MODES = { check: "연결 점검", test: "시험 실행 (메일은 내 메일로만)" };      // 자동 실행이 마지막으로 다녀간 시각 (콘솔에 보여 줄 신호)
@@ -312,6 +313,8 @@ export async function handleApi({ env, db, url, request }) {
     if (body.error) return jres({ error: body.error }, body.status);
     const out = await syncClients(db, body.value && body.value.clients);
     await D.setSetting(db, SYNC_LAST_KEY, new Date().toISOString());
+    const ag = cleanAgency(body.value && body.value.agency);
+    if (ag) await D.setSetting(db, AGENCY_KEY, JSON.stringify({ ...ag, at: new Date().toISOString() }));
     // 네이버에서 관리 권한을 새로 받은 업체 — 다음 날 아침까지 기다리지 않게 그 업체만 시험 분석을 바로 요청
     // (시험 = 메일은 운영사에게만 · 광고는 안 바꿈). 운영사가 걸어 둔 요청이 있으면 그 요청에 덧붙이거나(일부 고객) 그대로 둠(전체)
     if (out.addedIds && out.addedIds.length) await requestNewClients(db, out.addedIds).catch(() => {});
@@ -1817,6 +1820,15 @@ export async function superAdsRunRequest(ctx) {
   } catch {}
   return back(only ? `${HERE}#c-${only.split(",")[0]}` : `${HERE}#sync`, `${only ? "이 고객만 " : ""}${RUN_REQ_MODES[mode]}${learn ? " + 과거 데이터 학습" : ""}을 ${now ? "지금 시작했습니다 (1~2분 뒤 GitHub 에서 돌기 시작" + (only ? ", 3~5분이면 리포트가 생김)" : ")") : "요청했습니다. 보통 10~15분 안에 시작"}. 끝나면 '마지막 자동 실행' 시각이 바뀝니다.`);
 }
+// 자동 실행이 알려 준 '이 키가 어느 네이버 계정 것인가' — 형식에 맞는 값만 남김
+export function cleanAgency(a) {
+  if (!a || typeof a !== "object") return null;
+  const loginId = /^[\w.@-]{1,60}$/.test(String(a.loginId || "")) ? String(a.loginId) : "";
+  const customerId = String(a.customerId || "").replace(/\D/g, "").slice(0, 20);
+  const keys = Array.isArray(a.keys) ? a.keys.filter((k) => /^[\w]{1,40}$/.test(String(k))).slice(0, 30) : [];
+  return loginId || customerId ? { loginId, customerId, keys } : null;
+}
+
 export async function requestNewClients(db, ids) {
   const fresh = ids.filter((x) => /^\d{3,20}$/.test(x)).slice(0, 10);
   if (!fresh.length) return;
