@@ -177,8 +177,8 @@ function sendO(o) {
   // 드라이브에서 모은 실제 파일이 있으면 그 이름을 누르면 바로 내려받기
   const vf = (o.vfiles || []).filter((f) => /^[\w-]{10,80}$/.test(f.id));
   if (vf.length) {
-    const yv = vf.map((f) => `<div class="y"><b>보낼 파일</b><a href="https://drive.google.com/uc?export=download&amp;id=${f.id}" target="_blank" rel="noopener"><code>${esc(f.t)}</code></a><span>${f.mb != null ? f.mb + "MB · " : ""}zip 그대로 올리기</span></div>`).join("");
-    return `<div class="send">${yv}${o.split ? row("y", "보낼 파일", ["같은 이름 조각 (.z01 …)", "드라이브 폴더에서 조각까지 모두 받아 반디집 · 7-Zip 으로 첫 .zip 을 풀기"]) : ""}<div class="n"><b>보내지 말 것</b>${n.map(([f, d]) => `<span><code>${esc(f)}</code>${d ? ` ${esc(d)}` : ""}</span>`).join(" · ")}</div></div>`;
+    const yv = vf.map((f) => `<div class="y"><b>보낼 파일</b><a href="https://drive.google.com/uc?export=download&amp;id=${f.id}" target="_blank" rel="noopener"><code>${esc(f.t)}</code></a><span>${o.split && /_big_/.test(f.t) ? "조각 묶음의 일부 · 이것만으로는 안 열림 → 드라이브 폴더에서 같은 이름 .z01 … 까지 모두 받아 반디집 · 7-Zip 으로 풀기" : (f.mb != null ? f.mb + "MB · " : "") + "zip 그대로 올리기"}</span></div>`).join("");
+    return `<div class="send">${yv}<div class="n"><b>보내지 말 것</b>${n.map(([f, d]) => `<span><code>${esc(f)}</code>${d ? ` ${esc(d)}` : ""}</span>`).join(" · ")}</div></div>`;
   }
   return `<div class="send">${y.map((x) => row("y", "보낼 파일", x)).join("")}<div class="n"><b>보내지 말 것</b>${n.map(([f, d]) => `<span><code>${esc(f)}</code>${d ? ` ${esc(d)}` : ""}</span>`).join(" · ")}</div></div>`;
 }
