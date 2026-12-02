@@ -316,7 +316,7 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
   // 예산: 적자면 안 올림
   const loss = { ...rep, totals: { profit: -1 } };
   await A.saveReport(env.DB, "5004", loss, JSON.stringify(loss));
-  assert.match((await runAP(envKeys, env.DB, c, "budget", o, "2026-11-30")).skipped, /흑자/);
+  assert.match(JSON.stringify((await runAP(envKeys, env.DB, c, "budget", o, "2026-11-30")).skipped), /흑자/);
   // 흑자여도 어제 하루만 바닥난 캠페인(steady 아님)은 안 올리고, 최근 7일도 늘 모자란 곳만 올림
   const spike = { ...rep, budgetLimited: [{ ...rep.budgetLimited[0], steady: false }] };
   await A.saveReport(env.DB, "5004", spike, JSON.stringify(spike));

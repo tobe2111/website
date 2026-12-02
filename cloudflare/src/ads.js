@@ -1266,8 +1266,9 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const g = guard.check(itemId, op, pv);
     if (!g.ok) return skipped.push({ name, reason: g.reason, guard: true });
     const r = await applyAction(env, db, client, { itemId, op, expected: String(pv.after) }, report, o);
-    if (r && r.ok) { done.push({ name, op, before: pv.before, after: pv.after }); guard.commit(g.d); }
-    else skipped.push({ name, reason: (r && r.error) || "적용 실패" });
+    if (r && r.ok) { done.push({ name, op, before: pv.before, after: pv.after }); guard.commit(g.d); return true; }
+    skipped.push({ name, reason: (r && r.error) || "적용 실패" });
+    return false;
   };
   if (task === "undo") {
     // 항목마다 '자동 운영이 연달아 바꾼 줄'을 하나로 본다: 매주 바꾸면 마지막 것은 영영 잴 수 없으므로,
@@ -1344,8 +1345,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     let ext = 0;
     for (const ei of (Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).filter((x) => x && x.adgroupId && Array.isArray(x.promo) && x.promo.length)) {
       if (ext >= 2) break;
-      await run(`ext:${ei.adgroupId}`, "add_ext", `${ei.adgroup}: ${ei.promo[0]}`);
-      ext++;
+      if ((await run(`ext:${ei.adgroupId}`, "add_ext", `${ei.adgroup}: ${ei.promo[0]}`)) === true) ext++;   // 이미 있는 곳은 자리를 차지하지 않게
     }
   } else if (task === "expand") {
     // 1) 자동 운영이 시험 등록한 키워드 중 3주 지나 '끄기 검토'인 것은 스스로 끔 (등록을 되돌림 = 끄기)
@@ -1384,7 +1384,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     // 손해 나는데 예산에 늘 걸리는 캠페인은 예산을 줄임 (광고비를 줄이는 쪽이라 계정 흑자 여부와 상관없이)
     for (const b of (Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "중단 검토" && x.steady === true).slice(0, AUTO_LIMIT.budget))
       await run(String(b.campaignId), "budget_down", b.campaign || "");
-    if (!(Number(report.totals && report.totals.profit) > 0)) return { ok: true, skipped: "계정이 흑자일 때만 예산을 올림", done };
+    if (!(Number(report.totals && report.totals.profit) > 0)) return { ok: true, done, skipped: [...skipped, { name: "예산 올리기", reason: "계정이 흑자일 때만 예산을 올림" }] };
     for (const b of (Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "증액" && x.steady === true /* 최근 7일도 늘 모자란 곳만 */).slice(0, AUTO_LIMIT.budget))
       await run(String(b.campaignId), "budget_up", b.campaign || "");
   }
@@ -1410,13 +1410,16 @@ export async function applyWeek(env, db, client, report, opts = {}) {
   report = await attachControls(db, client.customer_id, report);
   const plan = weeklyPlan(report);
   const applied = [], skipped = [];
-  let tried = 0;
+  let tried = 0, looked = 0;
   for (const p of plan) {
     if (await recentlyApplied(db, client.customer_id, p.itemId, opts.by === "auto")) continue;      // 이미 이번 주에 바꿈 — 개수에 안 셈
-    if (tried >= WEEK_BATCH) break;
-    tried++;
+    if (tried >= WEEK_BATCH || looked >= WEEK_BATCH * 3) break;
+    looked++;
     const pv = await applyAction(env, db, client, { itemId: p.itemId, op: p.op, preview: true }, report, opts);
+    // 미리보기에서 걸러진 것(그룹 입찰가를 막 바꿔 쉬는 쇼핑 상품 등)은 이번 주 개수에 넣지 않음 — 그런 상품이 많은 그룹이
+    // 하루 한도를 다 써서 키워드가 한 주 내내 조정되지 않던 것. 대신 살펴보는 수는 한도의 3배까지(네이버 호출 수)
     if (!pv || !pv.preview) { skipped.push({ name: p.name, reason: (pv && pv.error) || "미리보기 실패" }); continue; }
+    tried++;
     const g = opts.guard ? opts.guard.check(p.itemId, p.op, pv) : { ok: true, d: 0 };     // 자동 운영만 광고비 한도를 봄
     if (!g.ok) { skipped.push({ name: p.name, reason: g.reason, guard: true }); continue; }
     const r = await applyAction(env, db, client, { itemId: p.itemId, op: p.op, expected: String(pv.after) }, report, opts);
@@ -1504,7 +1507,7 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const manual = [`${ei.adgroup}: ${promo.join(" / ")}`];
     const have = await listExtensions(env, cid, m[1], opts);
     if (!have.ok) return { error: have.error || "광고그룹의 확장소재를 읽지 못했습니다.", manual };
-    if ((Array.isArray(have.data) ? have.data : []).some((x) => x && x.type === "PROMOTION"))
+    if ((Array.isArray(have.data) ? have.data : []).some((x) => x && x.type === "PROMOTION" && x.status !== "DELETED"))
       return { error: "이 광고그룹에는 이미 홍보문구가 있습니다.", manual };
     if (preview) return { preview: true, label: `'${ei.adgroup}' 에 홍보문구 '${promo[0]}'${promo[1] ? ` · '${promo[1]}'` : ""} 등록 (네이버 검수 뒤 노출)`, before: "", after: promo[0] };
     const r = await createPromotion(env, cid, m[1], promo[0], promo[1] || "", opts);
@@ -1884,15 +1887,19 @@ export function cleanAgency(a) {
 export async function requestNewClients(db, ids) {
   const fresh = ids.filter((x) => /^\d{3,20}$/.test(x)).slice(0, 10);
   if (!fresh.length) return;
+  const raw = (await D.getSetting(db, RUN_REQ_KEY)) || "";
   let cur = null;
-  try { cur = JSON.parse((await D.getSetting(db, RUN_REQ_KEY)) || "null"); } catch { cur = null; }
-  if (cur && cur.mode && !cur.startedAt) {          // 아직 시작 안 한 요청만 손댐 (시작한 것은 끝난 요청)
-    if (!cur.only) return;                        // 이미 전체 실행이 기다리는 중 — 새 업체도 거기에 들어감
-    const merged = [...new Set([...String(cur.only).split(","), ...fresh])].slice(0, 20).join(",");
-    await D.setSetting(db, RUN_REQ_KEY, JSON.stringify({ ...cur, only: merged }));
-    return;
-  }
-  await requestRun(db, { mode: "test", only: fresh.join(","), by: "새로 연동된 업체" });
+  try { cur = JSON.parse(raw || "null"); } catch { cur = null; }
+  // 아직 시작 안 한 '시험 분석' 요청에만 덧붙임 (연결 점검 요청에 섞으면 분석이 안 됨). 전체 시험 분석이 기다리면 거기에 들어감
+  if (cur && cur.mode === "test" && !cur.startedAt && !cur.only) return;
+  const next = cur && cur.mode === "test" && !cur.startedAt
+    ? { ...cur, only: [...new Set([...String(cur.only).split(","), ...fresh])].slice(0, 20).join(",") }
+    : cur && cur.mode && !cur.startedAt ? null          // 운영사의 점검 요청이 기다리는 중 — 덮어쓰지 않고 다음 동기화 때 다시
+      : { mode: "test", learn: false, only: fresh.join(","), at: new Date().toISOString(), by: "새로 연동된 업체" };
+  if (!next) return;
+  // 홈페이지(adsKick)도 같은 칸을 '비교 후 교체'로 가져가므로, 읽은 값이 그대로일 때만 씀 (사이에 시작 표시가 붙었으면 덮어쓰지 않음)
+  if (raw) await db.prepare("UPDATE settings SET value=? WHERE key=? AND value=?").bind(JSON.stringify(next), RUN_REQ_KEY, raw).run();
+  else await D.setSetting(db, RUN_REQ_KEY, JSON.stringify(next));
 }
 
 export async function requestRun(db, { mode = "test", learn = false, only = "", by = "" } = {}) {
