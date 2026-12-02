@@ -365,7 +365,12 @@ export async function runDaily(env) {
   // 상담 챗봇 대화 — 마지막 활동 뒤 1년 지난 것과 빈 대화방을 지운다 (chat.js)
   const chat = await (await import("./chat.js")).purge(env.DB).catch((e) => ({ error: String(e) }));
   // 파워링크 광고주 — 수집은 5분 크론이 나눠서 하고, 여기서는 오래된 순위 원본만 지운다 (powerlink.js)
-  const powerlink = await (await import("./powerlink.js")).purgeHits(env).then(() => ({ purged: true })).catch((e) => ({ error: String(e) }));
+  // 자동 키워드는 일주일에 한 번 정리 · 채운다(켜 둔 경우만) — 09시 수집이 시작되기 바로 전이라 새 키워드가 그날부터 읽힌다
+  const powerlink = await (async () => {
+    const PL = await import("./powerlink.js");
+    await PL.purgeHits(env);
+    return { purged: true, auto: await PL.runAutoKeywords(env) };
+  })().catch((e) => ({ error: String(e) }));
   console.log("daily job", JSON.stringify({ expired, reminders, anchor, hooks, leads, press, billing, chat, powerlink }));
   return { expired, reminders, anchor, hooks, leads, press, billing, chat, powerlink };
 }

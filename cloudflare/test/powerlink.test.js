@@ -342,3 +342,54 @@ test("운영사 화면 — 추천 받아 고른 키워드를 한 번에 등록 �
     assert.ok(!after.includes("PRIVATE KEY"), "열쇠를 화면에 다시 보여 주지 않는다");
   } finally { globalThis.fetch = real; }
 });
+
+// ---------- 키워드 자동 선정 ----------
+test("자동 선정 — 목표까지 채우고, 2주 지나 광고가 적은 자동 키워드만 빼며, 뺀 것은 다시 넣지 않는다 · 주 1회", async () => {
+  const base = await env0(); const db = base.DB;
+  const env = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "1" };
+  const pool = { 창업: ["창업A", "창업B", "창업C"], 치과: ["치과A", "치과B"] };
+  const depth = { 창업A: 15, 창업B: 14, 창업C: 4, 치과A: 13, 치과B: 12, 수동: 15 };
+  const fetchImpl = async (u) => {
+    const seeds = decodeURIComponent(/hintKeywords=([^&]+)/.exec(String(u))[1]).split(",");
+    const list = seeds.flatMap((s) => (pool[s] || []).concat(["수동"])).map((k) => ({ relKeyword: k, monthlyPcQcCnt: 100, monthlyMobileQcCnt: 100, compIdx: "높음", plAvgDepth: depth[k] }));
+    return new Response(JSON.stringify({ keywordList: list }));
+  };
+  await P.addKeyword(db, "수동");
+  assert.deepEqual(await P.runAutoKeywords(env, { fetchImpl }), { skipped: "off" });
+  await P.saveAutoSettings(db, { on: true, seeds: "창업, 치과", target: 3 });
+  const t0 = Date.UTC(2026, 11, 3, 0);
+  const r1 = await P.runAutoKeywords(env, { fetchImpl, nowMs: t0 });
+  assert.deepEqual(r1.added, ["창업A", "창업B", "치과A"], "광고 많은 순으로 목표 3개까지, 광고가 적은 '창업C'(4개)는 넣지 않는다");
+  const kws = await P.listKeywords(db);
+  assert.equal(kws.find((k) => k.keyword === "수동").auto, 0);
+  assert.deepEqual(await P.runAutoKeywords(env, { fetchImpl, nowMs: t0 + 86400e3 }), { skipped: "not-due" }, "일주일에 한 번");
+  // 2주 뒤: 창업A 는 광고가 많이 붙고(하루 20개), 창업B · 치과A 는 적다(하루 2개). '수동' 도 적지만 사람이 넣었으니 남긴다
+  await D.run(db, "UPDATE powerlink_keywords SET created_at='2026-12-01 00:00:00'");
+  for (let d = 0; d < 3; d++) {
+    const day = `2026-12-1${d}`;
+    for (let r = 1; r <= 20; r++) await D.run(db, "INSERT INTO powerlink_hits VALUES (?,?,?,?)", day, "창업A", r, `a${r}.kr`);
+    for (const kw of ["창업B", "치과A", "수동"]) for (let r = 1; r <= 2; r++) await D.run(db, "INSERT INTO powerlink_hits VALUES (?,?,?,?)", day, kw, r, `b${r}.kr`);
+  }
+  const r2 = await P.runAutoKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 17, 0) });
+  assert.deepEqual(r2.removed.sort(), ["창업B", "치과A"]);
+  assert.deepEqual(r2.added, ["치과B"], "빈자리를 채우되, 방금 뺀 것은 다시 넣지 않는다");
+  assert.deepEqual((await P.listKeywords(db)).map((k) => k.keyword).sort(), ["수동", "창업A", "치과B"]);
+});
+
+test("운영사 화면 — 자동 선정을 켜면 바로 한 번 고르고, 표에 '자동' 이 붙는다", async () => {
+  const env = { ...makeEnv(), NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "1" };
+  const s = await superLogin(env);
+  const real = globalThis.fetch;
+  globalThis.fetch = async (u) => (String(u.url || u).includes("/keywordstool")
+    ? new Response(JSON.stringify({ keywordList: [{ relKeyword: "임플란트", monthlyPcQcCnt: 1, monthlyMobileQcCnt: 1, compIdx: "높음", plAvgDepth: 15 }] }))
+    : new Response("no", { status: 404 }));
+  try {
+    const html0 = await (await s.get("/super/powerlink")).text();
+    assert.match(html0, /value="창업, 가맹, 프랜차이즈/, "업종 단어가 미리 채워져 있다");
+    const on = await s.post("/super/powerlink/auto", { on: "1", seeds: "치과", target: "50" });
+    assert.match(decodeURIComponent(on.headers.get("location")), /자동 선정을 켰습니다\. 키워드 1개를 골라 넣고/);
+    const html = await (await s.get("/super/powerlink")).text();
+    assert.match(html, /임플란트<\/b><\/a> <span class="badge badge-info">자동<\/span>/);
+    assert.match(html, /키워드 자동 선정 <span class="badge badge-ok">켜짐/);
+  } finally { globalThis.fetch = real; }
+});

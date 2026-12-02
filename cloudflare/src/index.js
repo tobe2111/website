@@ -179,6 +179,8 @@ export const GLOBAL = [
   ["POST", "/super/powerlink/run", powerlinkPages.superPowerlinkRun, "SUPERADMIN"],
   ["POST", "/super/powerlink/feed", powerlinkPages.superPowerlinkFeedToken, "SUPERADMIN"],
   ["POST", "/super/powerlink/keyword/bulk", powerlinkPages.superPowerlinkBulk, "SUPERADMIN"],
+  ["POST", "/super/powerlink/auto", powerlinkPages.superPowerlinkAutoSave, "SUPERADMIN"],
+  ["POST", "/super/powerlink/auto/run", powerlinkPages.superPowerlinkAutoRun, "SUPERADMIN"],
   ["POST", "/super/powerlink/sheet", powerlinkPages.superPowerlinkSheetSave, "SUPERADMIN"],
   ["POST", "/super/powerlink/sheet/push", powerlinkPages.superPowerlinkSheetPush, "SUPERADMIN"],
   ["POST", "/super/powerlink/sheet/clear", powerlinkPages.superPowerlinkSheetClear, "SUPERADMIN"],

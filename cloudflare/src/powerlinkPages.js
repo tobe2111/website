@@ -51,7 +51,7 @@ export async function superPowerlink(ctx) {
   const kwRows = kws.length ? `<details${kws.length <= 10 ? " open" : ""}><summary>키워드 ${kws.length}개 보기${failedN ? ` · <b>문제 ${failedN}개</b>` : ""}</summary>
     <div class="table-scroll"><table class="admin-table"><thead><tr>
       <th>키워드</th><th>마지막 수집</th><th>광고 수</th><th>상태</th><th></th></tr></thead><tbody>${kws.map((k) => `<tr>
-      <td><a href="${HERE}?kw=${encodeURIComponent(k.keyword)}"><b>${esc(k.keyword)}</b></a></td>
+      <td><a href="${HERE}?kw=${encodeURIComponent(k.keyword)}"><b>${esc(k.keyword)}</b></a>${k.auto ? ` <span class="badge badge-info">자동</span>` : ""}</td>
       <td>${k.last_run_at ? when(k.last_run_at) : "아직"}</td>
       <td>${k.last_run_at ? `${k.last_count | 0}개` : "-"}</td>
       <td>${k.last_error ? `<span class="badge badge-wait">${esc(k.last_error)}</span>` : k.last_run_at ? `<span class="badge badge-ok">정상</span>` : ""}</td>
@@ -111,6 +111,7 @@ export async function superPowerlink(ctx) {
       <div class="kpi"><span class="kpi-k">키워드</span><b class="kpi-v">${kws.length}</b><span class="kpi-u">개</span></div>
     </div></div>
     ${kwPanel}
+    ${await autoPanel(ctx, kws)}
     ${await suggestPanel(ctx, kws)}
     ${sheetPanel(ctx, feedToken, sheetCfg, sheetState)}
     <section class="panel"><h2 class="panel-title">광고주 <small>${rows.length}곳</small></h2>
@@ -157,6 +158,44 @@ async function addMany(db, raw) {
 /** 추천에서 고른 키워드 여러 개 */
 export async function superPowerlinkBulk(ctx) {
   return addMany(ctx.db, ctx.form.getAll("kw").map(String).join("\n"));
+}
+
+// ---- 키워드 자동 선정 ----
+async function autoPanel(ctx, kws) {
+  const a = await P.autoSettings(ctx.db);
+  const hid = `<input type="hidden" name="_csrf" value="${esc(ctx.csrf)}" />`;
+  const autoN = kws.filter((k) => k.auto).length;
+  const last = a.last ? `마지막: ${when(a.last)} · ${a.lastAdded | 0}개 넣음 · ${a.lastRemoved | 0}개 뺌${a.lastError ? ` · <span class="badge badge-wait">${esc(a.lastError)}</span>` : ""}` : "아직 한 번도 돌지 않았습니다.";
+  return `<section class="panel" id="auto"><h2 class="panel-title">키워드 자동 선정 ${a.on ? `<span class="badge badge-ok">켜짐</span>` : `<span class="badge badge-info">꺼짐</span>`}</h2>
+    <p>업종 단어만 정해 두면 <b>매주 한 번</b> 서버가 스스로 키워드를 고릅니다(사람 · AI 손 없음).</p>
+    <ul>
+      <li><b>넣는 잣대</b>: 네이버 키워드 도구에서 광고 경쟁 '높음' 이고 평균 광고가 ${P.AUTO_MIN_ADS * 2}개 이상 붙는 키워드를, 광고가 많은 순으로</li>
+      <li><b>빼는 잣대</b>: 자동으로 넣은 지 ${P.AUTO_GRACE_DAYS}일이 지났는데 하루 평균 광고가 ${P.AUTO_MIN_ADS}개 미만인 키워드 (한 번 뺀 것은 다시 넣지 않음)</li>
+      <li>직접 넣은 키워드는 건드리지 않습니다. 지금 자동 키워드 ${autoN}개 / 목표 ${a.target}개</li>
+    </ul>
+    <form method="post" action="${HERE}/auto" class="stack-form compact">${hid}
+      <label class="check"><input type="checkbox" name="on" value="1"${a.on ? " checked" : ""} /> 자동 선정 켜기</label>
+      <label>업종 단어 <small>쉼표로 · 20개까지</small><input type="text" name="seeds" value="${esc(a.seeds.join(", "))}" maxlength="600" /></label>
+      <label>자동 키워드 목표 개수<input type="number" name="target" value="${a.target}" min="1" max="${P.MAX_KEYWORDS}" /></label>
+      <button class="btn btn-primary btn-sm">저장${a.on ? "" : "하고 지금 고르기"}</button>
+    </form>
+    ${a.on ? `<form method="post" action="${HERE}/auto/run">${hid}<button class="btn btn-ghost btn-sm">지금 다시 고르기</button></form>` : ""}
+    <p class="panel-hint">${last}</p></section>`;
+}
+
+export async function superPowerlinkAutoSave(ctx) {
+  const { db, form, env } = ctx;
+  const before = await P.autoSettings(db);
+  const a = await P.saveAutoSettings(db, { on: form.get("on") === "1", seeds: form.get("seeds"), target: form.get("target") });
+  if (a.on && !before.on) return runAuto(env, "자동 선정을 켰습니다.");
+  return back(`${HERE}#auto`, a.on ? "자동 선정 설정을 저장했습니다. 다음 주기에 반영됩니다." : "자동 선정을 껐습니다. 이미 넣은 키워드는 그대로 둡니다.");
+}
+export const superPowerlinkAutoRun = (ctx) => runAuto(ctx.env, "");
+async function runAuto(env, head) {
+  const r = await P.runAutoKeywords(env, { force: true });
+  if (r.error && !r.added.length) return back(`${HERE}#auto`, `${head} 키워드를 고르지 못했습니다 — ${r.error}`.trim(), true);
+  const min = Math.ceil(r.added.length / P.KEYWORDS_PER_TICK) * 5;
+  return back(`${HERE}#auto`, `${head} 키워드 ${r.added.length}개를 골라 넣고 ${r.removed.length}개를 뺐습니다.${r.added.length ? ` 5분마다 ${P.KEYWORDS_PER_TICK}개씩, 약 ${min}분 안에 모두 모읍니다.` : ""}`.trim());
 }
 
 // ---- 키워드 추천 ----

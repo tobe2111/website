@@ -81,14 +81,14 @@ export const cleanKeyword = (s) => String(s || "").replace(/\s+/g, " ").trim().s
 
 export const listKeywords = (db) => D.all(db, "SELECT * FROM powerlink_keywords ORDER BY created_at, keyword");
 
-export async function addKeyword(db, raw) {
+export async function addKeyword(db, raw, { auto = false } = {}) {
   const kw = cleanKeyword(raw);
   if (!kw) return { error: "키워드를 넣어 주세요." };
   const n = (await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_keywords")).n;
   const had = await D.first(db, "SELECT keyword FROM powerlink_keywords WHERE keyword=?", kw);
   if (had) return { error: `"${kw}" 는 이미 등록돼 있습니다.` };
   if (n >= MAX_KEYWORDS) return { error: `키워드는 ${MAX_KEYWORDS}개까지 등록할 수 있습니다. 안 쓰는 키워드를 먼저 빼 주세요.` };
-  await D.run(db, "INSERT INTO powerlink_keywords (keyword, created_at) VALUES (?, datetime('now'))", kw);
+  await D.run(db, "INSERT INTO powerlink_keywords (keyword, created_at, auto) VALUES (?, datetime('now'), ?)", kw, auto ? 1 : 0);
   return { keyword: kw };
 }
 
@@ -383,4 +383,81 @@ export async function suggestKeywords(env, seedsRaw, { fetchImpl } = {}) {
   const r = await naverCall(env, cid, "GET", "/keywordstool", { query: `hintKeywords=${encodeURIComponent(seeds.join(","))}&showDetail=1`, fetchImpl });
   if (!r.ok) return { error: r.error };
   return { seeds, list: rankSuggestions(r.data && r.data.keywordList) };
+}
+
+// ---- 키워드 자동 선정 ----
+// 운영사가 업종 단어(씨앗)만 정해 두면, 매주 한 번 서버가 스스로:
+//   ① 빼기 — 자동으로 넣은 키워드 가운데 2주가 지났는데 광고가 거의 안 붙는 것(평균 5개 미만)이나 계속 실패하는 것
+//   ② 채우기 — 씨앗마다 네이버 키워드 도구에 물어 '경쟁 높음 · 광고 많이 붙는' 키워드를 목표 개수까지 넣는다
+// 사람이 직접 넣은 키워드는 절대 빼지 않는다. Claude 를 쓰지 않는다 — 판단 잣대는 아래 숫자다.
+export const AUTO_KEY = "powerlink_auto";
+export const AUTO_DEFAULT = {
+  on: false,
+  // 유어팀 제품을 살 업체가 광고하는 업종 — 모집 랜딩(프랜차이즈 본사) · 광고 대행(광고비 큰 지역 업체) · 전자계약(계약 많은 업종)
+  seeds: ["창업", "가맹", "프랜차이즈", "임플란트", "치아교정", "변호사", "인테리어", "이사", "렌탈", "학원"],
+  target: 150,
+};
+export const AUTO_MIN_ADS = 5;        // 자동 키워드가 살아남는 평균 광고 수
+export const AUTO_GRACE_DAYS = 14;    // 넣고 이만큼은 지켜본 뒤 판단
+export const AUTO_EVERY_DAYS = 7;
+
+export async function autoSettings(db) {
+  let v = {};
+  try { v = JSON.parse((await D.getSetting(db, AUTO_KEY)) || "{}"); } catch {}
+  return { ...AUTO_DEFAULT, ...v };
+}
+export async function saveAutoSettings(db, { on, seeds, target }) {
+  const cur = await autoSettings(db);
+  const list = [...new Set(String(seeds ?? cur.seeds.join(",")).split(/[,\n]/).map((s) => s.replace(/\s+/g, "").slice(0, 30)).filter(Boolean))].slice(0, 20);
+  const t = Math.max(1, Math.min(MAX_KEYWORDS, Math.floor(Number(target) || cur.target)));
+  const next = { ...cur, on: !!on, seeds: list.length ? list : cur.seeds, target: t };
+  await D.setSetting(db, AUTO_KEY, JSON.stringify(next));
+  return next;
+}
+
+/** 자동 키워드 정리 · 채우기. force 면 주기와 상관없이 지금 한다. */
+export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = Date.now() } = {}) {
+  const db = env.DB;
+  const cfg = await autoSettings(db);
+  if (!cfg.on && !force) return { skipped: "off" };
+  if (!force && cfg.last && nowMs - Date.parse(cfg.last) < (AUTO_EVERY_DAYS - 0.5) * 86400e3) return { skipped: "not-due" };
+  const today = kstToday(nowMs);
+  // ① 빼기 — 지켜본 기간이 지난 자동 키워드 가운데, 최근 2주 하루 평균 광고 수가 적은 것
+  const old = await D.all(db, `SELECT k.keyword, k.last_error,
+      (SELECT COUNT(*) * 1.0 / MAX(1, COUNT(DISTINCT h.day)) FROM powerlink_hits h WHERE h.keyword = k.keyword AND h.day >= date(?, ?)) AS avg_ads
+    FROM powerlink_keywords k WHERE k.auto = 1 AND k.created_at <= datetime(?, ?)`,
+    today, `-${AUTO_GRACE_DAYS} days`, new Date(nowMs).toISOString().slice(0, 19).replace("T", " "), `-${AUTO_GRACE_DAYS} days`);
+  const removed = [];
+  for (const k of old) {
+    if ((k.avg_ads || 0) < AUTO_MIN_ADS || (k.last_error && !/광고가 하나도/.test(k.last_error) && (k.avg_ads || 0) === 0)) {
+      await removeKeyword(db, k.keyword); removed.push(k.keyword);
+    }
+  }
+  // ② 채우기
+  const kws = await listKeywords(db);
+  const have = new Set(kws.map((k) => k.keyword));
+  let autoN = kws.filter((k) => k.auto).length;
+  let room = Math.min(cfg.target - autoN, MAX_KEYWORDS - kws.length);
+  const added = [];
+  let error = "";
+  if (room > 0) {
+    const pool = new Map();
+    for (let i = 0; i < cfg.seeds.length; i += 5) {
+      const r = await suggestKeywords(env, cfg.seeds.slice(i, i + 5).join(","), { fetchImpl });
+      if (r.error) { error = r.error; break; }
+      for (const k of r.list) if (!pool.has(k.keyword) || pool.get(k.keyword).depth < k.depth) pool.set(k.keyword, k);
+    }
+    // 고를 때도 같은 잣대 — 광고가 많이 붙는 순 → 검색이 많은 순. 한 번 빠진 키워드는 다시 넣지 않는다
+    const dropped = new Set([...(cfg.dropped || []), ...removed]); // 방금 뺀 것도 바로 막는다
+    for (const k of [...pool.values()].sort((a, b) => b.depth - a.depth || b.searches - a.searches)) {
+      if (room <= 0) break;
+      if (have.has(k.keyword) || dropped.has(k.keyword) || k.depth < AUTO_MIN_ADS * 2) continue;
+      const r = await addKeyword(db, k.keyword, { auto: true });
+      if (!r.error) { added.push(k.keyword); room--; }
+    }
+  }
+  const next = { ...cfg, last: new Date(nowMs).toISOString(), lastAdded: added.length, lastRemoved: removed.length, lastError: error,
+    dropped: [...new Set([...(cfg.dropped || []), ...removed])].slice(-500) };
+  await D.setSetting(db, AUTO_KEY, JSON.stringify(next));
+  return { added, removed, error };
 }

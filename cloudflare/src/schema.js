@@ -1179,7 +1179,8 @@ CREATE TABLE IF NOT EXISTS powerlink_keywords (
   created_at  TEXT NOT NULL,
   last_run_at TEXT NOT NULL DEFAULT '',
   last_count  INTEGER NOT NULL DEFAULT 0,
-  last_error  TEXT NOT NULL DEFAULT ''
+  last_error  TEXT NOT NULL DEFAULT '',
+  auto        INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS powerlink_ads (
   key        TEXT PRIMARY KEY,
@@ -2105,6 +2106,9 @@ async function migrateColumns(db) {
 )`).run();
   {
     // 홈페이지 하단 사업자 정보 칸 — 표가 먼저 만들어진 DB 에 나중에 더한다(이메일 칸은 일부러 없다)
+    // 자동으로 고른 키워드인지 — 자동 정리는 이 표시가 있는 것만 뺀다(사람이 넣은 키워드는 건드리지 않음)
+    const haveK = new Set(((await db.prepare("PRAGMA table_info(powerlink_keywords)").all()).results || []).map((c) => c.name));
+    if (!haveK.has("auto")) await db.prepare("ALTER TABLE powerlink_keywords ADD COLUMN auto INTEGER NOT NULL DEFAULT 0").run();
     const haveP = new Set(((await db.prepare("PRAGMA table_info(powerlink_ads)").all()).results || []).map((c) => c.name));
     for (const col of ["biz_name", "ceo", "biz_no", "address", "phone", "mail_order_no", "inquiry_url", "footer_at", "footer_error"])
       if (!haveP.has(col)) await db.prepare(`ALTER TABLE powerlink_ads ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`).run();
