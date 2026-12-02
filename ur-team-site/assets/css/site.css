@@ -2856,3 +2856,53 @@ html.pop-open { overflow: hidden; }
   .demo-pop__bar span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .demo-pop[open] { animation: none; } }
+
+/* ═══ AI 마케팅 첫 화면 — 시안 B (화이트 · 정밀 스캔): 방치된 쪽은 무너지고, AI 쪽은 은은하게 반짝이며 오른다 ═══ */
+.aim-hero { position: relative; }
+.aim-hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(#d5dae3 1px, transparent 1px); background-size: 22px 22px; -webkit-mask: linear-gradient(90deg, transparent 38%, #000 75%); mask: linear-gradient(90deg, transparent 38%, #000 75%); }
+.aim-hero .phero__grid { position: relative; }
+.aim-cal { position: relative; border-radius: 12px; border-color: #e3e7ee; box-shadow: 0 40px 80px -40px rgba(23, 71, 230, .35); }
+.aim-cal::before { content: ""; position: absolute; inset: -1px; border-radius: 12px; padding: 1px; pointer-events: none; background: conic-gradient(from var(--aim-ang, 210deg), #1747e6, #38bdf8, transparent 40%, transparent 70%, #1747e6); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+@property --aim-ang { syntax: "<angle>"; inherits: false; initial-value: 210deg; }
+.aim-cal.is-done::before { animation: aim-ring 8s linear infinite; }
+@keyframes aim-ring { to { --aim-ang: 570deg; } }
+.aim-cal__hd { display: flex; justify-content: space-between; margin: 0 0 12px; font: 600 11px/1 ui-monospace, "SFMono-Regular", Menlo, monospace; letter-spacing: .04em; color: #8a93a3; }
+.aim-cal__hd b { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 700; }
+.aim-cal__hd b i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: aim-pulse2 1.6s infinite; }
+@keyframes aim-pulse2 { 0% { box-shadow: 0 0 0 0 rgba(23, 71, 230, .5); } 70% { box-shadow: 0 0 0 7px rgba(23, 71, 230, 0); } 100% { box-shadow: 0 0 0 0 rgba(23, 71, 230, 0); } }
+.aim-cal__body { position: relative; }
+.aim-cal__name { gap: 10px; }
+.aim-cal__name .aim-cal__n { margin-left: 0; }
+.aim-cal__name .aim-cal__n b { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; letter-spacing: -.02em; }
+.aim-cal__trend { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600 !important; }
+.aim-cal__trend svg { width: 56px; height: 18px; overflow: visible; }
+.aim-cal__trend path { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 90; stroke-dashoffset: 90; transition: stroke-dashoffset 1.2s var(--ease); }
+.aim-cal__trend.is-down { color: #b42318 !important; } .aim-cal__trend.is-down path { stroke: #d92d20; }
+.aim-cal__trend.is-up { color: var(--accent) !important; } .aim-cal__trend.is-up path { stroke: var(--accent); }
+.aim-cal.is-done .aim-cal__trend path, html:not(.js) .aim-cal__trend path { stroke-dashoffset: 0; }
+.aim-cal__trend { opacity: .25; transition: opacity .6s; } .aim-cal.is-done .aim-cal__trend, html:not(.js) .aim-cal__trend { opacity: 1; }
+/* 방치된 쪽 — 끝나면 빈 날이 붉게 바래고, 켜졌던 칸도 힘이 빠진다 */
+.aim-cal.is-done .aim-cal__row:not(.is-ai) .aim-cal__grid i:not(.on) { background: #fbe4e1; transition: background 1.2s; }
+.aim-cal.is-done .aim-cal__row:not(.is-ai) .aim-cal__grid i.on.lit { background: #b8bec8; }
+.aim-cal.is-done .aim-cal__row:not(.is-ai) .aim-cal__grid { filter: saturate(.6); }
+.aim-cal__gap b { color: #b42318; }
+/* AI 쪽 — 칸이 은은하게 빛나고 반짝임이 지나간다 */
+.aim-cal__row.is-ai .aim-cal__grid { position: relative; }
+.aim-cal.is-live .aim-cal__row.is-ai .aim-cal__grid i.on.lit, html:not(.js) .aim-cal__row.is-ai .aim-cal__grid i.on { background: linear-gradient(135deg, #1747e6, #3b82f6); box-shadow: 0 0 6px rgba(23, 71, 230, .35); }
+.aim-cal__row.is-ai .aim-cal__grid::after { content: ""; position: absolute; inset: -2px; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55) 46%, rgba(186, 230, 253, .35) 52%, transparent 66%); background-size: 250% 100%; background-position: 120% 0; opacity: 0; mix-blend-mode: screen; }
+.aim-cal.is-done .aim-cal__row.is-ai .aim-cal__grid::after { opacity: 1; animation: aim-shine 3.6s ease-in-out infinite; }
+@keyframes aim-shine { 0% { background-position: 120% 0; } 60%, 100% { background-position: -40% 0; } }
+/* 스캔 선 — 주마다 오른쪽으로 */
+.aim-cal__scan { position: absolute; top: 24px; bottom: 0; left: calc((var(--wk, 0) + .5) / 13 * 100%); width: 2px; margin-left: -1px; background: var(--accent); box-shadow: 0 0 0 5px rgba(23, 71, 230, .07), 0 0 18px rgba(23, 71, 230, .45); opacity: 0; transition: left .19s linear, opacity .4s; z-index: 2; pointer-events: none; }
+.aim-cal__scan em { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font: 600 10.5px/1 ui-monospace, Menlo, monospace; font-style: normal; color: var(--accent); background: #eef2fd; padding: 3px 6px; border-radius: 3px; white-space: nowrap; }
+.aim-cal.is-live:not(.is-done) .aim-cal__scan { opacity: 1; }
+/* 아래 사실 세 칸 */
+.aim-cal__facts { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.aim-cal__facts li { background: #f6f8fb; border-radius: 6px; padding: 10px 12px; font-size: 11.5px; color: #7a8291; }
+.aim-cal__facts b { display: block; margin-top: 2px; font: 700 17px/1.2 ui-monospace, "SFMono-Regular", Menlo, monospace; color: var(--ink); letter-spacing: -.02em; }
+@media (max-width: 720px) { .aim-cal__facts li { padding: 8px 9px; font-size: 11px; } .aim-cal__facts b { font-size: 15px; } .aim-cal__trend svg { width: 40px; } }
+@media (prefers-reduced-motion: reduce) {
+  .aim-cal::before, .aim-cal__row.is-ai .aim-cal__grid::after, .aim-cal__hd b i { animation: none !important; }
+  .aim-cal__trend { opacity: 1; } .aim-cal__trend path { stroke-dashoffset: 0; }
+}
+.aim-cal.is-done:not(.is-live) .aim-cal__row.is-ai .aim-cal__grid i.on { background: linear-gradient(135deg, #1747e6, #3b82f6); }

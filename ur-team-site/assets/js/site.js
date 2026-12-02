@@ -917,8 +917,9 @@
     const rows = [...fig.querySelectorAll(".aim-cal__row")];
     const grids = rows.map((r) => [...r.querySelectorAll(".aim-cal__grid i")]);
     const nums = rows.map((r) => r.querySelector("[data-aim-c]"));
-    const wk = fig.querySelector("[data-aim-wk]");
-    if (reduce || !grids.every((g) => g.length)) return;
+    const wk = fig.querySelector("[data-aim-wk]"), scan = fig.querySelector("[data-aim-scan]");
+    if (!grids.every((g) => g.length)) return;
+    if (reduce) { fig.classList.add("is-done"); return; }
     fig.classList.add("is-live");
     const weeks = Math.ceil(grids[0].length / 7);
     let timer = 0, seen = false;
@@ -932,6 +933,7 @@
           if (nums[k]) nums[k].textContent = String(cnt[k]);
           rows[k].classList.toggle("is-stall", w >= 4 && cnt[k] - last[k] <= 2); last[k] = cnt[k]; });
         if (wk) wk.textContent = (w + 1) + "주차";
+        fig.style.setProperty("--wk", w); if (scan) scan.textContent = "WK " + String(w + 1).padStart(2, "0");
         w++;
         if (w < weeks) timer = setTimeout(step, 190);
         else timer = setTimeout(() => { grids.flat().forEach((c) => c.classList.remove("cur")); fig.classList.add("is-done"); if (wk) wk.textContent = "13주 · 91일"; }, 350);
