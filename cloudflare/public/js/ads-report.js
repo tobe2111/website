@@ -53,7 +53,7 @@
       }
       flush();
       var st = i === 0 ? /^(좋음|주의|위험)\s*[:：]\s*(.*)$/.exec(l) : null;
-      out.push(i === 0 ? '<p class="ads-cm-lead">' + (st ? '<span class="ads-cm-st is-' + { "좋음": "ok", "주의": "warn", "위험": "bad" }[st[1]] + '">' + st[1] + "</span> " + esc(st[2]) : esc(l)) + "</p>"
+      out.push(i === 0 ? '<p class="ads-cm-lead">' + (st ? '<span class="ads-cm-st is-' + { "좋음": "ok", "주의": "warn", "위험": "bad" }[st[1]] + '">' + st[1] + "</span>" + esc(st[2]) : esc(l)) + "</p>"
         : '<p class="ads-cm-p">' + esc(l) + "</p>");
     });
     flush();
@@ -469,26 +469,26 @@
     function planRow(x, i) {
       var caution = x.caution || "";
       if (NOMARGIN && (x.kind === "stop" || x.kind === "down")) caution = "마진율 확인 전입니다 — 끄지 말고 입찰가만 조금 낮춰 보세요." + (caution ? " " + caution : "");
-      var pills = [];
-      if (x.effect) pills.push('<span class="ads-pill is-eff">' + esc(x.effect) + "</span>");
-      pills.push('<span class="ads-pill' + (x.confidence === "높음" ? " is-sure" : x.confidence === "낮음" ? " is-weak" : "") + '">확실도 ' + esc(x.confidence || "-") + "</span>");
-      pills.push(x.how === "auto" ? '<span class="ads-pill is-auto">' + (AUTOPILOT ? "자동 운영이 처리" : "자동 운영 가능") + "</span>" : '<span class="ads-pill is-hand">직접 설정</span>');
+      var meta = [esc(PLAN_KIND[x.kind] || "할 일"), "확실도 " + esc(x.confidence || "-"),
+        x.how === "auto" ? (AUTOPILOT ? "자동 운영이 처리" : "자동 운영 가능") : "직접 설정"];
       // '그동안 약 얼마'는 한 키워드처럼 같은 대상이 이어지는 할 일만 (제외 키워드 묶음 등은 날마다 내용이 바뀜)
       var one = Math.max(n(x.saveDay), n(x.gainDay)), single = /^(stop|down|up|reach|brand|cpc|qi|seg|ab|budget|shift|shopdown|shopup):/.test(String(x.id || ""));
-      if (n(x.pendingDays) >= 3) pills.push('<span class="ads-pill is-wait">' + cnt(x.pendingDays) + "일째 대기" + (single && one > 0 ? " · 그동안 약 " + won(one * n(x.pendingDays)) : "") + "</span>");
-      var urgent = x.kind === "money" || i === 0;
-      return '<li class="ads-plan' + (urgent ? " is-top" : "") + (x.kind === "money" ? " is-urgent" : "") + '">' +
-        '<div class="ads-plan-head"><span class="ads-plan-no">' + (i + 1) + '</span><span class="ads-todo-k">' + esc(PLAN_KIND[x.kind] || "할 일") + '</span><b class="ads-plan-title">' + esc(x.title) + "</b></div>" +
-        '<div class="ads-plan-pills">' + pills.join("") + "</div>" +
+      if (n(x.pendingDays) >= 3) meta.push('<em class="ads-plan-late">' + cnt(x.pendingDays) + "일째 대기" + (single && one > 0 ? ", 그동안 약 " + won(one * n(x.pendingDays)) : "") + "</em>");
+      var eff = String(x.effect || "").replace(/\s*\(어림\)\s*$/, "");
+      return '<li class="ads-plan' + (x.kind === "money" ? " is-urgent" : "") + '">' +
+        '<span class="ads-plan-no">' + (i + 1 < 10 ? "0" : "") + (i + 1) + "</span>" +
+        '<div class="ads-plan-body"><div class="ads-plan-head"><b class="ads-plan-title">' + esc(x.title) + "</b>" +
+        (eff ? '<span class="ads-plan-eff">' + esc(eff) + "</span>" : "") + "</div>" +
+        '<p class="ads-plan-meta">' + meta.join('<span aria-hidden="true"> · </span>') + "</p>" +
         '<dl class="ads-plan-dl">' + line("왜", x.why) + line("어디서", x.where) +
         line("어떻게", x.steps || (x.how !== "auto" ? x.howText : "")) +
         line("주의", caution) + "</dl>" +
         (APPLY && arr(x.apply).length ? '<div class="ads-apply-row">' + arr(x.apply).filter(function (a) { return a && a.op && a.id; }).map(function (a) { return opBtn(a.op, a.id, a.label || "적용"); }).join("") +
-          '<span class="ads-sub2">누르면 바꿀 값을 먼저 보여 주고, 확인하면 네이버에 바로 적용합니다. 조치 기록에서 되돌릴 수 있습니다.</span></div>' : "") + "</li>";
+          '<span class="ads-sub2">누르면 바꿀 값을 먼저 보여 주고, 확인하면 네이버에 바로 적용합니다. 조치 기록에서 되돌릴 수 있습니다.</span></div>' : "") + "</div></li>";
     }
     var planTotal = plan.reduce(function (a, x) { return a + Math.max(n(x.saveDay), n(x.gainDay)); }, 0);
     var todoPanel = plan.length ? panel('<div class="ads-plan-top"><h2 class="ads-h3">지금 할 일</h2>' +
-        (planTotal > 0 ? '<span class="ads-plan-sum">모두 하면 한 달 약 <b>' + won(planTotal * 30) + "</b> (어림)</span>" : "") + "</div>" +
+        (planTotal > 0 ? '<span class="ads-plan-sum">모두 하면 한 달 약 <b>' + won(planTotal * 30) + "</b></span>" : "") + "</div>" +
         '<p class="ads-muted ads-small">효과가 큰 순서입니다. ' + (AUTOPILOT ? "'자동 운영이 처리'는 따로 하지 않으셔도 됩니다." : "'자동 운영 가능'은 자동 운영을 켜면 알아서 합니다.") + "</p>" +
         '<ol class="ads-plans">' + plan.slice(0, 5).map(planRow).join("") + "</ol>" +
         (plan.length > 5 ? '<details class="ads-fold"><summary><b>나머지 ' + cnt(plan.length - 5) + "개</b></summary><ol class=\"ads-plans\">" + plan.slice(5).map(function (x, i) { return planRow(x, i + 5); }).join("") + "</ol></details>" : "") +
