@@ -860,6 +860,36 @@
   // 특수 소재 페이지 등: data-prefill 단추를 누르면 견적 문의서의 '만들 물건' 칸을 미리 채운다
   d.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("[data-prefill]"); if (!a) return;
     try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = a.dataset.prefill; sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (er) {} });
+  // ── AI 마케팅: 운영 기록이 한 줄씩 올라오는 콘솔 (화면에 보일 때만 돌고, 움직임 줄이기면 다 보인 채로 둔다)
+  d.querySelectorAll("[data-aim-console]").forEach((box) => {
+    const log = box.querySelector("[data-aim-log]"), rows = log ? [...log.children] : [];
+    const nEl = box.querySelector("[data-aim-n]"), clock = box.querySelector("[data-aim-clock]");
+    if (!rows.length || reduce) return;
+    log.setAttribute("data-live", "");
+    let alive = false, running = false;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const run = async () => {
+      if (running) return; running = true;
+      while (alive) {
+        rows.forEach((r) => r.classList.remove("is-on", "is-new"));
+        if (nEl) nEl.textContent = "0";
+        await wait(700);
+        for (let i = 0; i < rows.length && alive; i++) {
+          const r = rows[i];
+          r.classList.add("is-on", "is-new");
+          if (nEl) nEl.textContent = String(i + 1);
+          const t = r.querySelector("time");
+          if (clock && t) clock.textContent = t.textContent;
+          setTimeout(() => r.classList.remove("is-new"), 900);
+          await wait(1100);
+        }
+        await wait(4200);
+      }
+      running = false;
+    };
+    new IntersectionObserver(([en]) => { alive = en.isIntersecting; if (alive) run(); }, { threshold: 0.25 }).observe(box);
+  });
+
   function sessionStorageGet(k) { try { return sessionStorage.getItem("ut_" + k); } catch { return null; } }
   function sessionStorageSet(k, v) { try { sessionStorage.setItem("ut_" + k, v); } catch { /* 저장 못 해도 접수는 된다 */ } }
 })();
