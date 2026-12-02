@@ -133,6 +133,11 @@ export const createPromotion = (env, cid, adgroupId, basicText, additionalText, 
   naverCall(env, cid, "POST", "/ncc/ad-extensions", { ...opts, body: { customerId: Number(cid), ownerId: adgroupId, type: "PROMOTION",
     adExtension: { basicText, ...(additionalText ? { additionalText } : {}) } } });
 
+// 제외 키워드 지우기 (되돌리기) — ⚠️ 등록과 같은 엔드포인트의 GET · DELETE (확인 안 됨). 실패하면 화면이 '직접 지우기' 안내를 보인다.
+export const listRestrictedKeywords = (env, cid, adgroupId, opts = {}) =>
+  naverCall(env, cid, "GET", `/ncc/adgroups/${adgroupId}/restricted-keywords`, { ...opts, query: "type=KEYWORD_PLUS_RESTRICT" });
+export const deleteRestrictedKeywords = (env, cid, adgroupId, ids, opts = {}) =>
+  naverCall(env, cid, "DELETE", `/ncc/adgroups/${adgroupId}/restricted-keywords`, { ...opts, query: `ids=${ids.map(encodeURIComponent).join(",")}` });
 // 제외 키워드 — ⚠️ 공식 예제에 없는 엔드포인트다(확인 안 됨). 거절되면 화면이 '직접 등록' 안내와 복사할 목록을 보인다.
 export const addRestrictedKeyword = (env, cid, adgroupId, keyword, opts = {}) =>
   naverCall(env, cid, "POST", `/ncc/adgroups/${adgroupId}/restricted-keywords`,

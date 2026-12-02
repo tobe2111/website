@@ -937,3 +937,32 @@ test("실제 계정 확인: 운영사가 버튼으로 한 번 적용하면 그�
   assert.deepEqual(A.stopPlan({ mode: "profit", items: [{ id: "nkw-ok", verdict: "유지", cost: 900 }], shoppingProducts: [{ id: "nad-p", verdict: "중단 검토", cost: 10, profit: -10 }] }, null, true).plan.map((p) => p.itemId), ["nad-p"]);
   await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'ads_verified_%'").run();
 });
+
+test("제외 키워드 되돌리기: 네이버에서 지움 (등록 번호 · 없으면 목록에서 찾음) · 못 지우면 직접 지우기 안내", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  await A.syncClients(env.DB, [{ id: "5098", name: "제외" }]);
+  const c = await A.getClient(env.DB, "5098");
+  const ins = (ap) => D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, campaign, action, memo, done_at, before_json, by_who, op, applied, apply_json)
+    VALUES ('5098','naver','neg:grp-a1|무료 나눔','무료 나눔','c','기타','',?,'{}','operator','negative',1,?)`, new Date().toISOString(), JSON.stringify(ap));
+  const calls = [];
+  const fetchImpl = async (u, init) => {
+    const url = new URL(String(u)); calls.push(init.method + " " + url.pathname + url.search);
+    if (init.method === "GET") return { ok: true, status: 200, json: async () => [{ nccRestrictedKeywordId: "rk-9", keyword: "무료 나눔" }] };
+    if (init.method === "DELETE") return { ok: true, status: 200, json: async () => ({}) };
+    return { ok: false, status: 405, json: async () => ({}) };
+  };
+  await ins({ level: "negative", adgroupId: "grp-a1", restrictedId: "", afterValue: "무료 나눔" });
+  const id = (await A.listActions(env.DB, "5098"))[0].id;
+  const r = await A.undoAction(envKeys, env.DB, c, id, { fetchImpl });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(calls.some((x) => /^DELETE .*restricted-keywords\?ids=rk-9/.test(x)), calls.join("\n"));
+  // 지우기가 거절되면 기록은 그대로 · 직접 지우기 안내
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  await ins({ level: "negative", adgroupId: "grp-a1", restrictedId: "rk-1", afterValue: "무료 나눔" });
+  const id2 = (await A.listActions(env.DB, "5098"))[0].id;
+  const no = async () => ({ ok: false, status: 400, json: async () => ({}) });
+  const r2 = await A.undoAction(envKeys, env.DB, c, id2, { fetchImpl: no });
+  assert.ok(r2.manual && /직접 지워/.test(r2.error));
+  assert.equal((await A.listActions(env.DB, "5098"))[0].undone_at, "");
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
