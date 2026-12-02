@@ -169,9 +169,15 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  }
+  if (p === "/admin/archive" || p === "/admin/archive/") { // 온등 · 아득 모델 아카이브 — 사장님 계정만. 목록은 KV archive:data (아래 /api/admin/archive)
+    if (!owner) return new Response("사장님 계정만 쓸 수 있습니다.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+    const page = await env.ASSETS.fetch(new Request(new URL("/admin/archive/", url.origin), { headers: req.headers }));
+    const h = new Headers(page.headers); for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v); h.delete("content-length");
+    return new Response(page.body, { status: page.status, headers: h });
   }
   if (p === "/admin/ads-go") { // 광고 AI 콘솔로 한 번에 들어가기 — 사장님 계정만. 1분짜리 일회용 입장권을 서명해 엔진으로 보낸다(엔진이 /api/sso-check 로 되묻는다)
     if (!owner) return new Response("사장님 계정만 쓸 수 있습니다.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
@@ -347,6 +353,14 @@ async function admin(req, env, url) {
     if (req.method === "DELETE") { const id = url.searchParams.get("id") || ""; if (/^[\w-]{6,40}$/.test(id)) await kv.delete("prod:" + id); }
     const cfg = await quoteCfg(env);
     return J({ kv: true, saved, rows: await listJson(kv, "prod:", 300), fx: (await fxRate(env, cfg)).rate, customs: cfg.customs, ship: cfg.ship });
+  }
+  // ── 모델 아카이브 목록 (사장님 계정만): 비공개 dino-kits 의 make_archive.py 가 만든 archive-data.json 을 통째로 보관 ──
+  // 3D 파일은 구글 드라이브에 두고 여기엔 제품 정보 · 드라이브 주소 · 업체 주문 사양만. 공개 저장소에는 이 목록을 넣지 않는다.
+  if (p === "/api/admin/archive") {
+    if (!kv) return J({ kv: false });
+    if (req.method === "PUT") return archiveSave(kv, await req.text(), who);
+    const r = await kv.getWithMetadata("archive:data", "text");
+    return new Response(`{"kv":true,"auto":${!!String(env.ARCHIVE_KEY || "").trim()},"meta":${JSON.stringify(r.metadata || null)},"data":${r.value || "null"}}`, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
   }
   if (p === "/api/admin/vault-file") {
     const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,60}$/.test(id)) return new Response("", { status: 404 });
@@ -732,6 +746,23 @@ async function vaultList(kv) {
   return rows.sort((a, b) => (b.at || 0) - (a.at || 0));
 }
 // 자동 보관: 다른 작업(작업 세션 · 스크립트)이 열쇠(VAULT_KEY, Cloudflare Secret)를 들고 파일을 넣는다. 열쇠가 없으면 꺼져 있다
+// ── 모델 아카이브 목록 저장 (관리자 화면의 '목록 파일 올리기' · 자동 갱신 공용) ──
+async function archiveSave(kv, t, by) {
+  const bad = (e, st) => new Response(`{"error":"${e}"}`, { status: st, headers: { "content-type": "application/json" } });
+  if (t.length > 8e6) return bad("big", 413);
+  let d; try { d = JSON.parse(t); } catch { d = null; }
+  if (!d || d.v !== 1 || !d.ondeung || !Array.isArray(d.ondeung.items) || !d.adeuk || !Array.isArray(d.adeuk.items)) return bad("shape", 400);
+  await kv.put("archive:data", t, { metadata: { at: Date.now(), by, made: String(d.made || "").slice(0, 10), n: d.ondeung.items.length + d.adeuk.items.length } });
+  return J({ ok: true, n: d.ondeung.items.length + d.adeuk.items.length });
+}
+// 자동 갱신: 비공개 dino-kits 의 GitHub Actions 가 목록을 새로 만들어 PUT /api/archive/ingest (Authorization: Bearer = Secret ARCHIVE_KEY).
+// 열쇠가 없으면 꺼짐(503). 이 열쇠로는 목록만 바꿀 수 있고, 다른 관리자 기능은 못 쓴다.
+async function archiveIngest(req, env) {
+  const key = String(env.ARCHIVE_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!key || !kv) return new Response('{"error":"off"}', { status: 503, headers: { "content-type": "application/json" } });
+  if (req.method !== "PUT" || got.length !== key.length || !same(got, key)) return new Response('{"error":"key"}', { status: 401, headers: { "content-type": "application/json" } });
+  return archiveSave(kv, await req.text(), "자동 갱신");
+}
 async function vaultIngest(req, env) {
   const key = String(env.VAULT_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!key || !kv) return new Response('{"error":"off"}', { status: 503, headers: { "content-type": "application/json" } });
@@ -1242,6 +1273,7 @@ export default {
     if (url.pathname === "/admin") return Response.redirect(url.origin + "/admin/", 301);
     if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) return admin(req, env, url);
     if (url.pathname === "/api/t") return track(req, env, url);
+    if (url.pathname === "/api/archive/ingest") { try { return await archiveIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/vault/ingest") { try { return await vaultIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
     if (url.pathname.startsWith("/q/")) return qdocPublic(req, env, url);
