@@ -190,7 +190,9 @@
       (!NOMARGIN && !REMARGIN && !EFF && MARGIN_OK && !AUTOPILOT && BASE && !data.operator ? '<div class="ads-note-info">자동 운영이 꺼져 있어 아래 할 일을 직접 하셔야 합니다. ' +
         '켜 두면 입찰가 조정 · 손해 키워드 끄기 · 제외 키워드를 광고비 ±15% 한도 안에서 매일 알아서 하고, 바뀐 것은 모두 기록 · 되돌릴 수 있습니다.' +
         '<form class="ads-margin-form" data-margin-form><input type="hidden" name="margin" value="' + esc(data.settings.margin) + '" /><input type="hidden" name="autopilot" value="1" />' +
-        '<button class="btn btn-primary btn-sm">자동 운영 켜기</button><span class="ads-small" data-margin-msg role="status"></span></form></div>' : "") +
+        '<button class="btn btn-primary btn-sm" data-level="1">기본 자동 켜기</button><button class="btn btn-ghost btn-sm" data-level="full">전부 자동 켜기</button>' +
+        '<span class="ads-small" data-margin-msg role="status"></span></form>' +
+        '<p class="ads-small">기본 자동: 입찰가 · 손해 키워드 끄기 · 제외 키워드. 전부 자동: 여기에 새 문구 · 새 키워드 · 홍보문구 · 예산 조정까지. 언제든 <a href="' + esc(BASE) + '/setup">설정</a>에서 바꿀 수 있습니다.</p></div>' : "") +
       (REMARGIN ? '<p class="ads-note-warn">마진율 ' + esc(data.settings.margin) + "%로 다시 계산하고 있습니다. 10~20분 뒤 새로고침하면 실제 이익이 보입니다.</p>"
         : NOMARGIN ? '<div class="ads-note-warn">마진율(매출에서 원가 · 배송비 · 수수료를 빼고 실제로 남는 비율)을 아직 넣지 않아, 이익은 임시값으로만 계산돼 있습니다. ' +
         "아래 표의 '이익(임시)'도 임시 기준이니 마진율을 넣은 뒤에 판단하세요." +
@@ -662,7 +664,8 @@
     var msg = f.querySelector("[data-margin-msg]"), btn = f.querySelector("button");
     btn.disabled = true; msg.textContent = "저장하는 중…";
     var ap = f.autopilot ? (f.autopilot.type === "checkbox" ? f.autopilot.checked : f.autopilot.value === "1") : false;
-    post(BASE + "/margin", { margin: f.margin.value, autopilot: ap ? "1" : "" }).then(function (j) {
+    var lv = e.submitter && e.submitter.getAttribute("data-level");
+    post(BASE + "/margin", { margin: f.margin.value, autopilot: lv || (ap ? "1" : "") }).then(function (j) {
       btn.disabled = false;
       if (j && j.ok && !j.confirmed) msg.textContent = "운영사로 저장했습니다 — 고객 확인은 운영 콘솔의 '마진 확인함'으로 해 주세요.";
       else if (j && j.ok) { msg.textContent = "저장했습니다. 새 마진으로 다시 계산합니다 (10~20분)."; setTimeout(function () { location.reload(); }, 1200); }

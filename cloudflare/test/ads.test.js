@@ -1551,3 +1551,13 @@ test("홍보문구 등록: 리포트 초안을 그 광고그룹에 · 이미 있
   assert.equal((await A.undoAction(env2, env.DB, c, act.id, o)).ok, true);
   assert.equal(store["ext-new1"].userLock, 1);
 });
+
+test("운영 방식 3단계: 리포트에서 '전부 자동' 켜기 = 자동 운영 + 확장 운영", async () => {
+  await A.syncClients(env.DB, [{ id: "880003", name: "전부자동" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET margin=30, margin_confirmed=1, autopilot=0, autopilot_plus=0 WHERE customer_id='880003'");
+  const base = `/ads/r/${await tokenOf("880003")}`;
+  assert.equal((await clientPost(`${base}/margin`, { margin: "30", autopilot: "full" })).status, 200);
+  const c = await A.getClient(env.DB, "880003");
+  assert.equal(Number(c.autopilot), 1); assert.equal(Number(c.autopilot_plus), 1);
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
+});

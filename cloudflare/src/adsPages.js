@@ -385,9 +385,14 @@ export async function adsSetupPage(ctx) {
               "예) 15 → 하루 광고비 10만 원이면 한 주에 하루 약 1만 5천 원까지")}
             ${field("하루 광고비 상한 (원 · 0이면 없음)", `<input type="number" name="max_daily_cost" min="0" step="1000" value="${esc(c.max_daily_cost || 0)}" inputmode="numeric" />`,
               "부가세 포함. 이 금액을 넘게 하는 조치(입찰가 · 예산 올림)는 자동으로 하지 않습니다")}</div></div>
-        <div class="ads-setsec"><h2 class="ads-h3">자동 운영</h2>
-          <label class="ads-agree"><input type="checkbox" name="autopilot" value="1"${c.autopilot ? " checked" : ""} />
-            <span><b>자동 운영에 동의합니다</b><span class="ads-field-h">매일 아침 입찰가(키워드마다 주 1회, ±30% 안) · 손해만 나는 키워드 끄기 · 제외 키워드 · 진 광고 문구를 위 광고비 한도 안에서 자동으로 조정하고, 역효과가 나면 스스로 되돌립니다. 처음 2주는 추천만 하고, 설날 · 추석 앞뒤와 업체명 키워드는 건드리지 않습니다. 모든 조치는 리포트에 남고 되돌릴 수 있습니다.</span></span></label></div>
+        <div class="ads-setsec"><h2 class="ads-h3">운영 방식</h2>
+          <p class="ads-field-h">사내에 마케터가 없으면 '기본 자동' 이상을 권합니다. 어느 쪽이든 위 광고비 한도 안에서만 움직이고, 모든 조치는 리포트에 남고 되돌릴 수 있습니다.
+            처음 2주는 추천만 하고, 설날 · 추석 앞뒤와 업체명 키워드는 건드리지 않습니다.</p>
+          ${[["report", "보고만 받기", "매일 리포트와 '지금 할 일'만 받고, 바꾸는 건 직접 합니다."],
+            ["basic", "기본 자동", "입찰가 조정(키워드 · 쇼핑 상품마다 주 1회, ±30% 안) · 손해만 나는 키워드 끄기 · 제외 키워드 · 진 광고 문구 끄기를 매일 알아서 하고, 역효과가 나면 스스로 되돌립니다."],
+            ["full", "전부 자동", "기본 자동에 더해 새 광고 문구 · 새 키워드 시험 등록(3주 뒤 안 되면 끔) · 홍보문구 등록 · 잘 되는 캠페인 예산 올림 · 손해 캠페인 예산 줄임까지."]]
+            .map(([v, t, d]) => `<label class="ads-agree"><input type="radio" name="auto_level" value="${v}"${(c.autopilot ? (c.autopilot_plus ? "full" : "basic") : "report") === v ? " checked" : ""} />
+            <span><b>${t}</b><span class="ads-field-h">${d}</span></span></label>`).join("")}</div>
         <div class="ads-actions"><button class="btn btn-primary">저장</button><a class="btn btn-ghost" href="${base}">리포트로 돌아가기</a></div>
       </form></section>
     ${await trackSection(ctx, c, base)}</div></div>`;
@@ -466,7 +471,9 @@ export async function adsSetupSave(ctx) {
     if (!t.ok) return back(to, A.keyRejectMsg(t), true);
     sealed = await sealCreds(ctx.env, { apiKey: nk, secret: ns }, c.customer_id);
   }
-  const autopilot = f.get("autopilot") === "1";
+  // 운영 방식: 보고만 · 기본 자동 · 전부 자동 (예전 체크박스 autopilot=1 도 '기본 자동'으로 받음)
+  const level = ["report", "basic", "full"].includes(f.get("auto_level")) ? f.get("auto_level") : f.get("autopilot") === "1" ? "basic" : "report";
+  const autopilot = level !== "report";
   const sg = Number(f.get("spend_guard"));
   const guardPct = Number.isFinite(sg) && sg > 0 ? Math.round(Math.min(50, Math.max(5, sg))) : (Number(c.spend_guard) || 15);
   const mdc = Number(f.get("max_daily_cost"));
@@ -476,14 +483,15 @@ export async function adsSetupSave(ctx) {
   // 마진 확인은 숫자가 그대로이고 이미 확인된 경우만 유지 (고객 대신 동의를 만들어 내지 않게)
   const op = isOperator(ctx);
   const autopilotV = op ? !!c.autopilot : autopilot;
+  const plusV = op ? !!c.autopilot_plus : level === "full";
   // 자동 운영을 '꺼짐 → 켬'으로 바꾼 날을 기록 (2주 추천만 기간의 시작) · 끄면 지움
   const onAt = autopilotV ? (c.autopilot ? (c.autopilot_on_at || A.kstToday()) : A.kstToday()) : "";
   const confirmed = op ? (Number(c.margin) === margin && c.margin_confirmed ? 1 : 0) : 1;
-  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?, goal=?, autopilot=?, autopilot_on_at=?, spend_guard=?, max_daily_cost=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
-    ...[margin, confirmed, goal, autopilotV ? 1 : 0, onAt, guardPct, maxDaily, ...(sealed ? [sealed] : []), c.customer_id]);
+  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?, goal=?, autopilot=?, autopilot_plus=?, autopilot_on_at=?, spend_guard=?, max_daily_cost=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
+    ...[margin, confirmed, goal, autopilotV ? 1 : 0, plusV ? 1 : 0, onAt, guardPct, maxDaily, ...(sealed ? [sealed] : []), c.customer_id]);
   await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
     actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 고객 링크 화면` : "고객(링크)", action: "광고설정고객변경",
-    detail: `고객번호 ${c.customer_id} · 마진 ${margin} · 목표 ${goal} · 자동 운영 ${autopilot ? "켬" : "끔"} · 광고비 한도 ±${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
+    detail: `고객번호 ${c.customer_id} · 마진 ${margin} · 목표 ${goal} · 운영 방식 ${op ? "(운영사 화면 — 그대로)" : { report: "보고만", basic: "기본 자동", full: "전부 자동" }[level]} · 광고비 한도 ±${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
   if (sealed) {
     // 키를 넣었으면 내일 아침까지 기다리지 않게 — 이 고객만 시험 분석을 바로 (메일은 운영사에게만 · 광고는 안 바꿈)
     await A.requestRun(ctx.db, { mode: "test", only: c.customer_id, by: op ? (ctx.user && ctx.user.name) || "" : "고객(링크)" }).catch(() => {});
@@ -505,8 +513,10 @@ export async function adsClientMargin(ctx) {
   if (!(margin >= 1 && margin <= 90)) return json({ error: "순마진율은 1~90 사이 숫자로 넣어 주세요. (예: 35)" }, 400, NOSTORE);
   const confirmed = op ? (Number(c.margin) === margin && c.margin_confirmed ? 1 : 0) : 1;
   // '자동 운영도 켜기'는 고객 본인만 (운영사가 고객 대신 동의를 만들지 않게). 끄기는 설정 화면에서
-  const autoOn = !op && ctx.form.get("autopilot") === "1" && !c.autopilot;
-  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?${autoOn ? ", autopilot=1, autopilot_on_at=?" : ""} WHERE customer_id=?`,
+  const want = String(ctx.form.get("autopilot") || "");          // "1" = 기본 자동, "full" = 전부 자동
+  const autoOn = !op && (want === "1" || want === "full") && !c.autopilot;
+  const plusOn = !op && want === "full" && !c.autopilot_plus;
+  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?${autoOn ? ", autopilot=1, autopilot_on_at=?" : ""}${plusOn ? ", autopilot_plus=1" : ""} WHERE customer_id=?`,
     ...[margin, confirmed, ...(autoOn ? [A.kstToday()] : []), c.customer_id]);
   await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
     actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 리포트 화면` : "고객(링크)", action: "광고마진입력",
@@ -514,7 +524,7 @@ export async function adsClientMargin(ctx) {
   // 새 마진으로 이 고객만 다시 계산 (시험 = 메일은 운영사에게만 · 광고는 안 바꿈) — 내일 아침까지 옛 마진 숫자가 남지 않게
   await A.requestRun(ctx.db, { mode: "test", only: c.customer_id, by: op ? (ctx.user && ctx.user.name) || "" : "고객(링크)" }).catch(() => {});
   try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
-  return json({ ok: true, margin, confirmed: !!confirmed, autopilot: autoOn || !!c.autopilot }, 200, NOSTORE);
+  return json({ ok: true, margin, confirmed: !!confirmed, autopilot: autoOn || !!c.autopilot, full: plusOn || !!c.autopilot_plus }, 200, NOSTORE);
 }
 
 export async function adsMarkAction(ctx) {
