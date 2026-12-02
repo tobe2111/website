@@ -114,46 +114,63 @@ export async function adsLanding(ctx) {
 // 파일은 서버로 오지 않는다 — 이 화면에는 업로드 폼(action)이 없고, 계산은 전부 ads-tool.js 가 브라우저 안에서 한다.
 // 업체(사장님)에게 그대로 보내는 '전환 추적 설치 안내' — 업체 유형별로 쉬운 말로.
 // 전환 추적이 있어야 '돈 버는 키워드 키우기 · 손해 키워드 줄이기'를 할 수 있다 (없으면 클릭 효율로만 판단).
+// 전환 추적 설치 안내 (/ads/guide/tracking) — 사장님이 혼자 읽고 따라 할 수 있게. 내 가게에 맞는 방법 하나만 고르게 먼저 보여 준다
+export const TRACK_REQUEST_URL = "https://ur-team.com/contact/?topic=" + encodeURIComponent("문의 추적 설치");
 export async function adsTrackingGuide(ctx) {
   if (offSite(ctx)) return notFoundResponse(ctx);
-  const sec = (id, title, steps, note) => `<section class="ads-panel" id="${id}"><h2 class="ads-h3">${title}</h2>
-    <ol class="ads-steps">${steps.map((s) => `<li>${s}</li>`).join("")}</ol>${note ? `<p class="ads-small ads-muted">${note}</p>` : ""}</section>`;
-  const body = `<div class="ads ads-app"><div class="container ads-guide">
-    <section class="ads-panel"><h1 class="ads-h2">광고 성과를 '이익'으로 재는 법 — 전환 추적 설치 안내</h1>
-      <p>지금은 광고를 보고 <b>실제로 몇 분이 구매 · 예약 · 전화를 했는지</b> 네이버가 모르는 상태입니다. 그래서 어떤 키워드가
-        돈을 벌고 어떤 키워드가 돈만 쓰는지 가릴 수 없습니다. 아래 중 사장님 가게에 맞는 것 하나만 해 주시면 됩니다 (10~20분).</p>
-      <p class="ads-small"><a href="#ours"><b>가장 쉬운 방법 (코드 한 줄)</b></a> · <a href="#store">스마트스토어</a> · <a href="#site">홈페이지 · 자사몰</a> · <a href="#local">매장 · 예약 · 상담형</a></p></section>
-    ${sec("ours", "⓪ 가장 쉬운 방법 — 유어팀 문의 추적 코드 한 줄 (홈페이지가 있는 가게)", [
-      "담당자가 보내 드린 <b>코드 한 줄</b>을 홈페이지 <b>모든 화면의 &lt;head&gt; 안</b>에 붙여 넣습니다. 아임웹 · 카페24 · 워드프레스 · 식스샵은 관리자 화면의 '외부 스크립트 · 헤더 코드' 칸에 넣으면 됩니다.",
-      "네이버 광고(searchad.naver.com)에서 <b>자동 추적 URL 파라미터</b>를 켭니다 (보통 도구 · 계정 설정 쪽 메뉴). 이걸 켜야 손님이 어느 키워드로 왔는지 알 수 있습니다. 어려우면 담당자가 대신 해 드립니다.",
-      "끝입니다. 이제 광고로 온 손님이 <b>전화번호 · 카카오톡 · 네이버 톡톡 · 네이버 예약</b>을 누르거나 <b>상담 신청서</b>를 내면 키워드별로 셉니다.",
-      "신청 완료 · 주문 완료 화면이 따로 있으면 그 주소를 담당자에게 알려 주세요. 그 화면에 닿은 것도 함께 셉니다.",
-    ], "이름 · 전화번호 · 입력한 내용은 보내지 않습니다 — 브라우저마다 무작위 번호 하나와 '어떤 버튼을 눌렀는지'만 셉니다. 개인정보처리방침에 '방문 통계 수집' 한 줄을 넣어 두시면 안전합니다. "
-      + "한계: 스마트스토어 · 네이버 블로그 · 플레이스로 바로 보내는 광고는 코드를 넣을 수 없어 셀 수 없고, 전화는 '버튼을 누른 것'까지만 셉니다(실제 통화 여부는 모름). 광고 차단 프로그램을 쓰는 일부 손님은 빠집니다.")}
-    ${sec("store", "① 스마트스토어를 쓰신다면", [
-      "<b>네이버 광고</b>(searchad.naver.com)에 광고 계정 주인 아이디로 로그인합니다.",
+  const steps = (list) => `<ol class="tg-steps">${list.map((x) => `<li><span class="tg-n" aria-hidden="true"></span><div>${x}</div></li>`).join("")}</ol>`;
+  const method = (id, tag, title, who, time, list, foot) => `<section class="tg-method" id="${id}">
+      <div class="tg-method-head"><span class="tg-tag">${tag}</span><h2>${title}</h2><p class="tg-meta"><span>${who}</span><span>걸리는 시간 ${time}</span></p></div>
+      ${steps(list)}${foot ? `<p class="tg-foot">${foot}</p>` : ""}</section>`;
+  const body = `<div class="ads ads-app tg"><div class="container">
+    <section class="tg-hero">
+      <p class="tg-eye">전환 추적 설치 안내</p>
+      <h1>광고를 보고 온 손님이<br><em>실제로 사는지 · 문의하는지</em> 셀 수 있게 합니다.</h1>
+      <p class="tg-lead">지금은 광고를 누른 사람이 그 뒤에 구매 · 예약 · 전화를 했는지 아무도 모릅니다. 그래서 돈 버는 키워드와 돈만 쓰는 키워드를 가를 수 없습니다.
+        아래에서 <b>우리 가게에 맞는 방법 하나</b>만 해 주시면 됩니다.</p>
+      <div class="tg-ba"><div><span>지금</span><b>클릭 수 · 클릭당 비용만 보고 판단</b></div><i aria-hidden="true">→</i><div class="is-after"><span>설치 뒤</span><b>키워드마다 구매 · 문의 · 실제 남는 돈으로 판단</b></div></div>
+    </section>
+    <nav class="tg-pick" aria-label="방법 고르기">
+      <a href="#ours" class="is-best"><span class="tg-tag">추천</span><b>홈페이지가 있는 가게</b><small>유어팀 코드 한 줄 · 약 5분</small><span class="tg-for">간판 · 병원 · 학원 · 인테리어 · 프랜차이즈</span></a>
+      <a href="#store"><b>스마트스토어로 판매</b><small>연동 스위치 · 약 3분</small><span class="tg-for">네이버 스마트스토어 쇼핑몰</span></a>
+      <a href="#site"><b>자사몰에서 결제</b><small>네이버 스크립트 · 약 15분</small><span class="tg-for">카페24 · 아임웹 · 식스샵</span></a>
+      <a href="#local"><b>매장 · 예약 · 전화가 중심</b><small>확장소재 · 예약 · 전용 번호</small><span class="tg-for">식당 · 카페 · 미용실</span></a>
+    </nav>
+    ${method("ours", "추천 · 가장 쉬움", "유어팀 문의 추적 코드 한 줄", "홈페이지가 있는 가게", "약 5분", [
+      "<b>코드를 받습니다.</b> 리포트의 ⚙ 설정 → '문의 추적' → <b>추적 코드 받기</b>를 누르면 한 줄이 나옵니다. 담당자가 보내 드릴 수도 있습니다.",
+      "<b>홈페이지 모든 화면의 &lt;head&gt; 안에 붙여 넣습니다.</b> 아임웹 · 카페24 · 워드프레스 · 식스샵은 관리자 화면의 '외부 스크립트 · 헤더 코드' 칸에 넣으면 됩니다.",
+      "<b>네이버 광고에서 '자동 추적 URL 파라미터'를 켭니다</b> (searchad.naver.com → 도구 · 계정 설정 쪽 메뉴). 손님이 어느 키워드로 왔는지 알려면 꼭 필요합니다.",
+      "<b>끝입니다.</b> 광고로 온 손님이 전화번호 · 카카오톡 · 톡톡 · 네이버 예약을 누르거나 상담 신청서를 내면 다음 날부터 키워드별로 셉니다. 신청 완료 · 주문 완료 화면이 따로 있으면 그 주소를 설정 칸에 넣어 주세요.",
+    ], "이름 · 전화번호 · 입력한 내용은 보내지 않습니다. 브라우저마다 무작위 번호 하나와 '어떤 버튼을 눌렀는지'만 셉니다.")}
+    ${method("store", "스마트스토어", "스마트스토어 연동 켜기", "스마트스토어로 파는 가게", "약 3분", [
+      "<b>네이버 광고(searchad.naver.com)</b>에 광고 계정 주인 아이디로 로그인합니다.",
       "위쪽 메뉴 <b>도구 → 프리미엄 로그분석</b>으로 갑니다.",
-      "스마트스토어 <b>연동</b>(또는 사이트 등록에서 스마트스토어 선택)을 켜고 내 스토어를 고릅니다.",
-      "다음 날부터 광고로 들어온 구매가 '전환'으로 잡힙니다. 따로 넣을 코드는 없습니다.",
-    ], "메뉴 이름은 네이버 화면 개편에 따라 조금 다를 수 있습니다. 막히면 화면을 캡처해 담당자에게 보내 주세요.")}
-    ${sec("site", "② 홈페이지 · 자사몰(카페24 · 아임웹 · 식스샵 등)이라면", [
+      "<b>스마트스토어 연동</b>(또는 사이트 등록에서 스마트스토어 선택)을 켜고 내 스토어를 고릅니다.",
+      "다음 날부터 광고로 들어온 <b>구매</b>가 전환으로 잡힙니다. 넣을 코드는 없습니다.",
+    ], "메뉴 이름은 네이버 화면 개편에 따라 조금 다를 수 있습니다.")}
+    ${method("site", "자사몰", "네이버 프리미엄 로그분석 스크립트", "자사몰 · 홈페이지에서 결제까지 받는 곳", "약 15분", [
       "네이버 광고 → <b>도구 → 프리미엄 로그분석</b> → 사이트를 등록하고 <b>공통 스크립트</b>를 받습니다.",
-      "공통 스크립트를 홈페이지 <b>모든 페이지</b>에 넣습니다 (쇼핑몰 관리자 → 외부 스크립트 · 마케팅 설정 칸).",
-      "<b>전환 스크립트</b>(구매 완료 · 신청 완료 · 예약 완료 중 맞는 것)를 '완료' 페이지에만 넣습니다.",
-      "카페24 · 아임웹 등은 '네이버 프리미엄 로그분석' 연동 메뉴가 따로 있어 아이디만 넣으면 되는 경우가 많습니다.",
-    ], "넣고 나서 하루 뒤 담당자가 제대로 잡히는지 확인해 드립니다.")}
-    ${sec("local", "③ 매장 · 예약 · 상담이 중요한 가게라면 (식당 · 카페 · 병원 · 학원 · 법률 등)", [
-      "광고에 <b>전화번호 확장소재</b>를 붙입니다 (담당자가 해 드릴 수 있습니다). 광고에서 바로 거는 전화가 성과로 보입니다.",
+      "공통 스크립트를 <b>모든 페이지</b>에 넣습니다 (쇼핑몰 관리자 → 외부 스크립트 · 마케팅 설정 칸).",
+      "<b>전환 스크립트</b>(구매 완료 · 신청 완료 · 예약 완료 중 맞는 것)를 <b>'완료' 페이지에만</b> 넣습니다.",
+      "카페24 · 아임웹은 '네이버 프리미엄 로그분석' 연동 메뉴가 따로 있어 아이디만 넣으면 되는 경우가 많습니다.",
+    ], "<b>주의:</b> 전환 스크립트를 모든 페이지에 넣으면 들어오기만 해도 '구매'로 잡혀 성과가 부풀려집니다. 꼭 완료 페이지에만.")}
+    ${method("local", "매장 · 예약형", "전화 · 예약을 성과로 보이게", "식당 · 카페 · 병원 · 미용실처럼 방문 · 전화가 중심인 곳", "10분 안팎", [
+      "광고에 <b>전화번호 확장소재</b>를 붙입니다. 광고에서 바로 거는 전화가 성과로 보입니다 (담당자가 해 드릴 수 있습니다).",
       "<b>네이버 예약 · 톡톡</b>을 쓰시면 스마트플레이스에서 켜 두세요. 광고에서 예약 · 문의로 이어진 것을 볼 수 있습니다.",
-      "홈페이지가 있으면 ②처럼 '예약 완료 · 상담 신청 완료' 페이지에 전환 스크립트를 넣습니다.",
+      "홈페이지가 있으면 위의 <b>유어팀 코드 한 줄</b>도 함께 넣으면 전화 · 카톡 · 예약 버튼 누름까지 키워드별로 셉니다.",
       "가능하면 <b>광고 전용 전화번호</b>(별도 번호)를 쓰시면 광고로 온 전화를 정확히 셀 수 있습니다.",
     ], "")}
-    <section class="ads-panel"><p class="ads-small">이렇게 바뀝니다 — 전환이 잡히면 매일 리포트가 키워드마다 <b>실제 이익</b>을 계산해, 돈 버는 키워드는 키우고
-      손해 키워드는 줄이는 판단을 합니다. 지금처럼 클릭 효율로만 볼 때보다 훨씬 정확합니다.</p></section>
+    <section class="tg-help">
+      <div><h2>직접 하기 어려우시면 맡겨 주세요</h2><p>홈페이지 관리자 화면 주소와 네이버 광고 계정만 알려 주시면 유어팀이 설치하고, 하루 뒤 제대로 잡히는지까지 확인해 드립니다.</p></div>
+      <a class="btn btn-primary" href="${TRACK_REQUEST_URL}" target="_blank" rel="noopener">유어팀에 설치 요청하기 ↗</a>
+    </section>
+    <section class="tg-notes">
+      <div><h3>설치하면 달라지는 것</h3><ul><li>매일 리포트가 키워드마다 구매 · 문의 · 실제 남는 돈을 계산합니다.</li><li>돈 버는 키워드는 키우고, 돈만 쓰는 키워드는 줄이는 판단이 훨씬 정확해집니다.</li><li>문의가 오면 바로 알림을 받을 수 있습니다.</li></ul></div>
+      <div><h3>미리 알아 두실 한계</h3><ul><li>광고가 스마트스토어 · 블로그 · 플레이스로 바로 가면 유어팀 코드는 넣을 수 없습니다 (스마트스토어 연동을 쓰세요).</li><li>전화는 '버튼을 누른 것'까지만 셉니다. 실제 통화 여부는 모릅니다.</li><li>광고 차단 프로그램을 쓰는 일부 손님은 빠집니다.</li></ul></div>
+    </section>
   </div></div>`;
   return html(layout({ title: "전환 추적 설치 안내", user: ctx.user, body, csrf: ctx.csrf, product: PRODUCT, head: CSS() }));
 }
-
 export async function adsTool(ctx) {
   if (offSite(ctx)) return notFoundResponse(ctx);
   const sel = (id, opts) => `<select id="${id}">${opts}</select>`;
@@ -366,7 +383,8 @@ function dashData(ctx, c, report, coupang, actions, months) {
     canDelete: Number(actions[i].applied) !== 1 && (operator || A.canClientDelete(actions[i])) }));
   return { name: c.name, report, coupang, actions: list, saved: A.totalSaved(list), appliedSaved: A.totalSaved(list.filter((a) => a.applied && !a.undoneAt)), months, actionKinds: A.ACTIONS,
     csrf: ctx.csrf || "", operator, base: `/ads/r/${c.token}`, canAsk: askEnabled(ctx.env), askMax: ASK_MAX_CHARS,
-    settings: { margin: c.margin, marginConfirmed: !!c.margin_confirmed, autopilot: !!c.autopilot, organic: c.organic, minClicks: c.min_clicks },
+    settings: { margin: c.margin, marginConfirmed: !!c.margin_confirmed, autopilot: !!c.autopilot, organic: c.organic, minClicks: c.min_clicks,
+      marginUnknown: !!c.margin_unknown && !c.margin_confirmed, baseline: A.baselineRoasOf(c) > 0 ? A.parseBaseline(c.baseline) : null },
     // 승인형 적용 — 로그인한 운영사이고 네이버 광고 API 열쇠가 있을 때만 단추가 생긴다
     apply: operator && (naverAdsReady(ctx.env) || !!c.naver_creds) ? `/super/ads/client/${c.customer_id}/apply` : "" };
 }
@@ -408,6 +426,8 @@ export async function adsSetupPage(ctx) {
         <div class="ads-setsec"><h2 class="ads-h3">계산 기준</h2>
           ${field("순마진율 (%)", `<input type="number" name="margin" min="1" max="90" step="0.5" value="${esc(c.margin)}" required inputmode="decimal" />`,
             "판매가에서 원가 · 수수료 · 배송비를 빼고 남는 비율. 예) 1만 원에 팔아 2,500원 남으면 25")}
+          <label class="ads-agree"><input type="checkbox" name="margin_unknown" value="1"${c.margin_unknown && !c.margin_confirmed ? " checked" : ""} />
+            <span><b>마진율을 몰라요 — 지금까지의 광고 성과보다 좋게</b><span class="ads-field-h">서비스 시작 전 광고 성과(광고비 1원당 매출 · 전환 1건당 비용)를 기준선으로 잡고, 그보다 효율이 좋은 키워드는 키우고 나쁜 키워드는 줄입니다. 조금이라도 팔리는 키워드는 끄지 않습니다. 마진율을 알게 되면 체크를 풀고 넣어 주세요 — 실제로 남는 돈까지 계산합니다.${A.parseBaseline(c.baseline) ? ` <b>지금 기준선: 실제 ROAS ${esc(A.parseBaseline(c.baseline).roas)}%</b>` : ""}</span></span></label>
           ${field("목표", `<select name="goal"><option value="profit"${c.goal === "growth" ? "" : " selected"}>이익 최대 — 남는 돈을 가장 크게</option>
             <option value="growth"${c.goal === "growth" ? " selected" : ""}>매출 성장 — 손해 보지 않는 선까지 판매량을 키움</option></select>`)}</div>
         <div class="ads-setsec"><h2 class="ads-h3">네이버 광고 API 키 ${c.naver_creds ? '<span class="ads-tag is-new">저장됨</span>' : '<span class="ads-tag">아직 없음</span>'}</h2>
@@ -526,12 +546,15 @@ export async function adsSetupSave(ctx) {
   const plusV = op ? !!c.autopilot_plus : level === "full";
   // 자동 운영을 '꺼짐 → 켬'으로 바꾼 날을 기록 (2주 추천만 기간의 시작) · 끄면 지움
   const onAt = autopilotV ? (c.autopilot ? (c.autopilot_on_at || A.kstToday()) : A.kstToday()) : "";
-  const confirmed = op ? (Number(c.margin) === margin && c.margin_confirmed ? 1 : 0) : 1;
-  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?, goal=?, autopilot=?, autopilot_plus=?, autopilot_on_at=?, spend_guard=?, max_daily_cost=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
-    ...[margin, confirmed, goal, autopilotV ? 1 : 0, plusV ? 1 : 0, onAt, guardPct, maxDaily, ...(sealed ? [sealed] : []), c.customer_id]);
+  // '마진율을 몰라요'를 고르면 마진 확인은 풀고 기준선(시작 전 성과)으로 판단
+  const unknown = f.get("margin_unknown") === "1";
+  const confirmed = unknown ? 0 : op ? (Number(c.margin) === margin && c.margin_confirmed ? 1 : 0) : 1;
+  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?, margin_unknown=?, goal=?, autopilot=?, autopilot_plus=?, autopilot_on_at=?, spend_guard=?, max_daily_cost=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
+    ...[margin, confirmed, unknown ? 1 : 0, goal, autopilotV ? 1 : 0, plusV ? 1 : 0, onAt, guardPct, maxDaily, ...(sealed ? [sealed] : []), c.customer_id]);
+  if (unknown) await A.ensureBaseline(ctx.db, c.customer_id);
   await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
     actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 고객 링크 화면` : "고객(링크)", action: "광고설정고객변경",
-    detail: `고객번호 ${c.customer_id} · 마진 ${margin} · 목표 ${goal} · 운영 방식 ${op ? "(운영사 화면 — 그대로)" : { report: "보고만", basic: "기본 자동", full: "전부 자동" }[level]} · 광고비 한도 ±${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
+    detail: `고객번호 ${c.customer_id} · 마진 ${unknown ? "모름(이전 성과 기준)" : margin} · 목표 ${goal} · 운영 방식 ${op ? "(운영사 화면 — 그대로)" : { report: "보고만", basic: "기본 자동", full: "전부 자동" }[level]} · 광고비 한도 ±${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
   if (sealed) {
     // 키를 넣었으면 내일 아침까지 기다리지 않게 — 이 고객만 시험 분석을 바로 (메일은 운영사에게만 · 광고는 안 바꿈)
     await A.requestRun(ctx.db, { mode: "test", only: c.customer_id, by: op ? (ctx.user && ctx.user.name) || "" : "고객(링크)" }).catch(() => {});
@@ -549,22 +572,25 @@ export async function adsClientMargin(ctx) {
   const op = isOperator(ctx);
   if (!op && !(await A.takeQuota(ctx.db, `setup:${c.customer_id}`, CLIENT_SETUP_PER_DAY)))
     return json({ error: "오늘은 설정을 너무 많이 바꿨습니다. 내일 다시 해 주세요." }, 429, NOSTORE);
-  const margin = Math.round(Number(String(ctx.form.get("margin") ?? "").replace(/[^\d.]/g, "")) * 10) / 10;
-  if (!(margin >= 1 && margin <= 90)) return json({ error: "순마진율은 1~90 사이 숫자로 넣어 주세요. (예: 35)" }, 400, NOSTORE);
-  const confirmed = op ? (Number(c.margin) === margin && c.margin_confirmed ? 1 : 0) : 1;
+  // '마진율을 몰라요' — 숫자 대신 이전 성과(기준선)로 판단
+  const unknown = String(ctx.form.get("unknown") || "") === "1";
+  const margin = unknown ? Number(c.margin) || 25 : Math.round(Number(String(ctx.form.get("margin") ?? "").replace(/[^\d.]/g, "")) * 10) / 10;
+  if (!unknown && !(margin >= 1 && margin <= 90)) return json({ error: "순마진율은 1~90 사이 숫자로 넣어 주세요. (예: 35)" }, 400, NOSTORE);
+  const confirmed = unknown ? 0 : op ? (Number(c.margin) === margin && c.margin_confirmed ? 1 : 0) : 1;
   // '자동 운영도 켜기'는 고객 본인만 (운영사가 고객 대신 동의를 만들지 않게). 끄기는 설정 화면에서
   const want = String(ctx.form.get("autopilot") || "");          // "1" = 기본 자동, "full" = 전부 자동
   const autoOn = !op && (want === "1" || want === "full") && !c.autopilot;
   const plusOn = !op && want === "full" && !c.autopilot_plus;
-  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?${autoOn ? ", autopilot=1, autopilot_on_at=?" : ""}${plusOn ? ", autopilot_plus=1" : ""} WHERE customer_id=?`,
-    ...[margin, confirmed, ...(autoOn ? [A.kstToday()] : []), c.customer_id]);
+  await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?, margin_unknown=?${autoOn ? ", autopilot=1, autopilot_on_at=?" : ""}${plusOn ? ", autopilot_plus=1" : ""} WHERE customer_id=?`,
+    ...[margin, confirmed, unknown ? 1 : 0, ...(autoOn ? [A.kstToday()] : []), c.customer_id]);
+  if (unknown) await A.ensureBaseline(ctx.db, c.customer_id);
   await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
     actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 리포트 화면` : "고객(링크)", action: "광고마진입력",
-    detail: `고객번호 ${c.customer_id} · 마진 ${margin}${autoOn ? " · 자동 운영 켬" : ""}` }).catch(() => {});
+    detail: `고객번호 ${c.customer_id} · 마진 ${unknown ? "모름(이전 성과 기준)" : margin}${autoOn ? " · 자동 운영 켬" : ""}` }).catch(() => {});
   // 새 마진으로 이 고객만 다시 계산 (시험 = 메일은 운영사에게만 · 광고는 안 바꿈) — 내일 아침까지 옛 마진 숫자가 남지 않게
   await A.requestRun(ctx.db, { mode: "test", only: c.customer_id, by: op ? (ctx.user && ctx.user.name) || "" : "고객(링크)" }).catch(() => {});
   try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
-  return json({ ok: true, margin, confirmed: !!confirmed, autopilot: autoOn || !!c.autopilot, full: plusOn || !!c.autopilot_plus }, 200, NOSTORE);
+  return json({ ok: true, margin, unknown, confirmed: !!confirmed, autopilot: autoOn || !!c.autopilot, full: plusOn || !!c.autopilot_plus }, 200, NOSTORE);
 }
 
 export async function adsMarkAction(ctx) {
@@ -1115,10 +1141,13 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <label>표시 이름<input type="text" name="name" value="${esc(c.name)}" maxlength="100" /></label>
         <label class="ads-wide">받을 메일 <small>(쉼표로 여러 개)</small><input type="text" name="email" value="${esc(c.email)}" maxlength="300" placeholder="ceo@example.com" autocomplete="off" /></label>
         <label>마진율 %<input type="number" name="margin" value="${esc(c.margin)}" min="1" max="100" step="0.5" inputmode="decimal" /></label>
+        <label class="ads-wide">업체명 키워드 <small>(쉼표로 · 이 말이 든 키워드만 '업체명'으로 보호 · 비우면 상호로 판단 · '없음'이면 보호 안 함. 상호가 흔한 말이면 꼭 — 예: 투모로우간판, 투모로우사인)</small><input type="text" name="brand_terms" value="${esc(c.brand_terms || "")}" maxlength="300" placeholder="비우면 상호로 판단" autocomplete="off" /></label>
         <label>발송 주기<select name="frequency">${Object.entries(A.FREQUENCIES).map(([k, v]) => `<option value="${k}"${(c.frequency || "daily") === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
           <label>목표<select name="goal"><option value="profit"${c.goal === "growth" ? "" : " selected"}>이익 최대</option><option value="growth"${c.goal === "growth" ? " selected" : ""}>매출 성장 (손익분기까지 키움)</option></select></label>
         <label>인정할 전환<select name="conv_basis">${Object.entries(A.CONV_BASES).map(([k, v]) => `<option value="${k}"${(c.conv_basis || "purchase") === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
         <label class="ads-check ads-wide-all"><input type="checkbox" name="margin_confirmed" value="1"${c.margin_confirmed ? " checked" : ""} /> 마진율을 고객에게 확인함 <small>(확인 전엔 자동 운영이 쉼 · 고객이 링크에서 넣으면 자동 체크)</small></label>
+        <label class="ads-check ads-wide-all"><input type="checkbox" name="margin_unknown" value="1"${c.margin_unknown && !c.margin_confirmed ? " checked" : ""} /> 마진율을 몰라요 — 이전 성과보다 좋게 <small>(시작 전 실제 ROAS 를 기준선으로 판단 · 팔리는 키워드는 끄지 않음${A.parseBaseline(c.baseline) ? ` · 기준선 ROAS ${esc(A.parseBaseline(c.baseline).roas)}% (${esc(A.parseBaseline(c.baseline).since)}~${esc(A.parseBaseline(c.baseline).until)})` : " · 기준선은 첫 리포트로 잡힘"})</small></label>
+        ${A.parseBaseline(c.baseline) ? `<label class="ads-check ads-wide-all"><input type="checkbox" name="rebaseline" value="1" /> 기준선 다시 잡기 <small>(지금 리포트의 최근 성과로 — 성수기 · 비수기로 기준이 틀어졌을 때)</small></label>` : ""}
         </div>
         <div class="ads-client-toggles">
           <label class="ads-check"><input type="checkbox" name="enabled" value="1"${c.enabled ? " checked" : ""} /> <b>리포트 · 메일 발송</b></label>

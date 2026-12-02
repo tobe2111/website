@@ -174,9 +174,10 @@ test("자동 운영: 꺼져 있으면 안 함 · 이상 신호 날은 쉼 · 입
   // 진 문구 끄기 · 제외 키워드
   assert.equal((await runAP(envKeys, env.DB, c, "abtest", o)).done.length, 1);
   assert.ok(store["nad-lose"].userLock);
-  assert.equal((await runAP(envKeys, env.DB, c, "negatives", o)).done.length, 1);
+  // 제외 키워드 자동 등록은 실제 계정 확인 전이라 쉼 (운영사가 버튼으로 먼저 확인)
+  assert.match(String((await runAP(envKeys, env.DB, c, "negatives", o)).skipped), /확인 전/);
   const acts = await A.listActions(env.DB, "5003");
-  assert.ok(acts.length >= 3 && acts.every((a) => a.by_who === "auto"));       // 기록에 '자동 운영'으로 남음
+  assert.ok(acts.length >= 2 && acts.every((a) => a.by_who === "auto"));       // 기록에 '자동 운영'으로 남음
   // 역효과 스스로 되돌림: 입찰가 올린 기록을 40일 전으로 돌리고, 지금 리포트에서 이익이 줄었다고 하면
   const bidAct = acts.find((a) => a.op === "bid_up");
   await D.run(env.DB, "UPDATE ads_actions SET done_at=?, before_json=? WHERE id=?", new Date(Date.now() - 40 * day).toISOString(),
@@ -212,7 +213,8 @@ test("자동 운영: 손해 키워드는 월요일에 끔 · 대조군·광고�
   // 쇼핑검색 손해 상품도 함께 (손해 순서대로)
   const shop = { ...rep, shoppingProducts: [{ id: "nad-p1", name: "손해 상품", verdict: "중단 검토", cost: 30000, clk: 60, profit: -30000 },
                                              { id: "nad-p2", name: "잘 팔림", verdict: "증액", cost: 30000, clk: 60, profit: 40000 }] };
-  assert.deepEqual(A.stopPlan(shop).plan.map((p) => p.itemId), ["nad-p1", "nkw-bad"]);
+  // 쇼핑 상품 끄기는 실제 계정 확인 전이라 자동 운영에서 뺌 (확인 뒤 AUTO_SHOPPING_VERIFIED)
+  assert.deepEqual(A.stopPlan(shop).plan.map((p) => p.itemId), A.AUTO_SHOPPING_VERIFIED ? ["nad-p1", "nkw-bad"] : ["nkw-bad"]);
   assert.match(A.stopPlan({ ...rep, mode: "efficiency" }).reason, /전환 추적/);
   const heavy = { ...rep, items: rep.items.filter((i) => i.id !== "nkw-ok") };       // 손해가 광고비 대부분
   assert.equal(A.stopPlan(heavy).plan.length, 0);
@@ -220,9 +222,9 @@ test("자동 운영: 손해 키워드는 월요일에 끔 · 대조군·광고�
   await A.saveReport(env.DB, "5010", shop, JSON.stringify(shop));
   const r = await runAP(envKeys, env.DB, c, "bids", o, "2026-11-30");
   assert.ok(r.done.some((d) => d.op === "off" && /손해 키워드/.test(d.name)), JSON.stringify(r));
-  assert.ok(r.done.some((d) => d.op === "off" && /손해 상품/.test(d.name)), JSON.stringify(r));
+  assert.equal(r.done.some((d) => d.op === "off" && /손해 상품/.test(d.name)), A.AUTO_SHOPPING_VERIFIED, JSON.stringify(r));
   assert.ok(store["nkw-bad"].userLock);
-  assert.ok(store["nad-p1"].userLock);
+  assert.equal(!!store["nad-p1"].userLock, A.AUTO_SHOPPING_VERIFIED);
   assert.ok(!store["nkw-ctl"].userLock && !store["grp-bad"].userLock);
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
@@ -626,9 +628,9 @@ test("자동 운영은 같은 날 같은 일을 두 번 하지 않음 (예비 �
     period: { since: new Date(Date.now() - 10 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 } };
   await A.saveReport(env.DB, "5080", rep, JSON.stringify(rep));
   const blocked = (r) => typeof r.skipped === "string";     // 멈춘 이유는 글자로, 해 본 일 중 건너뛴 건 목록으로 옴
-  assert.ok(!blocked(await A.autopilotRun(envKeys, env.DB, c, "negatives", {}, "2026-12-02")));
-  assert.match((await A.autopilotRun(envKeys, env.DB, c, "negatives", {}, "2026-12-02")).skipped, /오늘 이미/);
-  assert.ok(!blocked(await A.autopilotRun(envKeys, env.DB, c, "negatives", {}, "2026-12-03")));     // 다음 날은 다시
+  assert.ok(!blocked(await A.autopilotRun(envKeys, env.DB, c, "abtest", {}, "2026-12-02")));
+  assert.match((await A.autopilotRun(envKeys, env.DB, c, "abtest", {}, "2026-12-02")).skipped, /오늘 이미/);
+  assert.ok(!blocked(await A.autopilotRun(envKeys, env.DB, c, "abtest", {}, "2026-12-03")));     // 다음 날은 다시
   for (let i = 0; i < 6; i++) assert.ok(!blocked(await A.autopilotRun(envKeys, env.DB, c, "bids", {}, "2026-12-02")));
   assert.match((await A.autopilotRun(envKeys, env.DB, c, "bids", {}, "2026-12-02")).skipped, /오늘 이미/);
 });
@@ -814,4 +816,81 @@ test("전수 점검: 네이버 번호가 아닌 값으로는 네이버 주소를
   assert.equal((await getObject({ NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" }, "1", "keyword", "nkw-1/../../x", o)).ok, false);
   assert.equal((await putObject({ NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" }, "1", "adgroup", { nccAdgroupId: "grp-a?x=1" }, "bidAmt", o)).ok, false);
   assert.equal(called, 0);
+});
+
+test("마진율을 몰라요: 기준선(시작 전 성과)이 잡히면 자동 운영이 시작되고, 마진을 확인하면 기준선은 쓰지 않음", async () => {
+  await A.syncClients(env.DB, [{ id: "5095", name: "기준선" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=0, margin_unknown=1, autopilot_on_at='2026-01-01' WHERE customer_id='5095'");
+  let c = await A.getClient(env.DB, "5095");
+  // 리포트가 아직 없으면 기준선을 못 잡아 쉼
+  assert.match((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped, /기준선/);
+  const rep = { generatedAt: new Date().toISOString(), mode: "profit", alerts: [], items: [], period: { since: "2026-11-02", until: "2026-11-29", days: 28 },
+    totals: { cost: 400000, sales: 1200000, real: 1200000, imp: 40000, clk: 800, conv: 20 } };
+  await A.saveReport(env.DB, "5095", rep, JSON.stringify(rep));
+  c = await A.getClient(env.DB, "5095");
+  const b = A.parseBaseline(c.baseline);
+  assert.equal(b.roas, 300); assert.equal(b.cpa, 20000); assert.equal(b.cpc, 500); assert.equal(b.ctr, 2); assert.equal(b.cvr, 2.5);
+  assert.equal(A.clientOut(c).baselineRoas, 300);
+  assert.equal(A.clientOut(c).marginUnknown, true);
+  assert.doesNotMatch(String((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped || ""), /마진율 확인 전|기준선/);
+  // 다음 리포트가 와도 기준선은 그대로 (시작 전 성과로 고정)
+  const rep2 = { ...rep, totals: { ...rep.totals, sales: 2000000, real: 2000000 } };
+  await A.saveReport(env.DB, "5095", rep2, JSON.stringify(rep2));
+  assert.equal(A.parseBaseline((await A.getClient(env.DB, "5095")).baseline).roas, 300);
+  // 마진을 확인하면 기준선은 쓰지 않음
+  await D.run(env.DB, "UPDATE ads_clients SET margin_confirmed=1 WHERE customer_id='5095'");
+  c = await A.getClient(env.DB, "5095");
+  assert.equal(A.clientOut(c).baselineRoas, 0);
+  assert.equal(A.clientOut(c).marginUnknown, false);
+  // 전환 추적이 없는 계정은 클릭 효율로 기준선
+  const eff = A.baselineFromReport({ mode: "efficiency", period: { days: 28 }, totals: { cost: 100000, clk: 250, imp: 10000 } });
+  // 데이터가 모자라거나(며칠 · 전환 몇 건) 기준선이 말이 안 되면(큰 주문 한 건으로 2000%) 잡지 않음
+  assert.equal(A.baselineFromReport({ ...rep, period: { days: 3 } }), null);
+  assert.equal(A.baselineFromReport({ ...rep, totals: { ...rep.totals, conv: 2 } }), null);
+  assert.equal(A.baselineFromReport({ ...rep, totals: { ...rep.totals, real: 8000000, sales: 8000000 } }), null);
+  assert.equal(eff.mode, "efficiency"); assert.equal(eff.cpc, 400); assert.equal(eff.roas, 0); assert.ok(A.parseBaseline(JSON.stringify(eff)));
+});
+
+test("첫 고객 점검: 업체명은 상호 전체 · 직접 지정만 (조각 X) · 클릭 100번에 매출 0이면 보호 풂 · 응답 끊긴 적용은 기록을 남겨 다시 안 바꿈", async () => {
+  // 상호 조각('인테리어')은 업체명이 아님
+  const c1 = { name: "투모로우 인테리어", naver_name: "" };
+  assert.deepEqual(A.brandTerms(c1), ["투모로우인테리어"]);
+  assert.equal(A.isBrandKeyword("강남 인테리어", c1), false);
+  assert.equal(A.isBrandKeyword("투모로우 인테리어 견적", c1), true);
+  // 운영사가 직접 지정 · '없음'
+  assert.deepEqual(A.brandTerms({ name: "투모로우", brand_terms: "투모로우 간판, 투모로우사인" }), ["투모로우간판", "투모로우사인"]);
+  assert.equal(A.isBrandKeyword("투모로우 영화", { name: "투모로우", brand_terms: "투모로우 간판" }), false);
+  assert.deepEqual(A.brandTerms({ name: "투모로우", brand_terms: "없음" }), []);
+  // 성과로 보호 풂: 클릭 100번 넘게 받고 매출 · 문의 0
+  const c2 = { name: "투모로우" };
+  assert.equal(A.isBrandKeyword("투모로우", c2, { clk: 400, sales: 0 }), false);
+  assert.equal(A.isBrandKeyword("투모로우", c2, { clk: 400, sales: 30000 }), true);
+  assert.equal(A.isBrandKeyword("투모로우", c2, { clk: 40, sales: 0 }), true);
+  assert.equal(A.clientOut({ ...c2, customer_id: "1", brand_terms: "없음" }).brandTerms.length, 0);
+
+  // 응답이 끊긴 적용: 기록을 '결과 모름'으로 남겨 7일 잠금 유지
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  await A.syncClients(env.DB, [{ id: "5096", name: "끊김" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5096'");
+  const c = await A.getClient(env.DB, "5096");
+  const day = 86400000;
+  const rep = { generatedAt: new Date().toISOString(), totals: { cost: 280000 }, settings: { step: 0.2 }, alerts: [],
+    period: { since: new Date(Date.now() - 10 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 },
+    items: [{ id: "nkw-z1", name: "올릴것", campaign: "c", verdict: "증액", cost: 5000, clk: 50 }] };
+  await A.saveReport(env.DB, "5096", rep, JSON.stringify(rep));
+  const obj = { nccKeywordId: "nkw-z1", bidAmt: 1000, useGroupBidAmt: false };
+  const flaky = async (u, init) => {
+    if (init.method === "GET") return { ok: true, status: 200, json: async () => ({ ...obj }) };
+    throw new Error("connection reset");     // 보냈지만 응답이 끊김
+  };
+  const r = await runAP(envKeys, env.DB, c, "bids", { fetchImpl: flaky }, "2026-12-01");
+  assert.equal(r.done.length, 0);
+  const acts = await A.listActions(env.DB, "5096");
+  assert.equal(acts.length, 1, "기록이 남아야 함");
+  assert.match(String(acts[0].apply_json), /uncertain/);
+  // 다음 실행은 같은 키워드를 다시 바꾸지 않음 (7일 잠금)
+  const ok = async (u, init) => ({ ok: true, status: 200, json: async () => (init.method === "GET" ? { ...obj } : JSON.parse(init.body)) });
+  const r2 = await runAP(envKeys, env.DB, c, "bids", { fetchImpl: ok }, "2026-12-01");
+  assert.equal(r2.done.length, 0, JSON.stringify(r2));
+  await env.DB.prepare("DELETE FROM ads_actions").run();
 });
