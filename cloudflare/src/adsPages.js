@@ -980,14 +980,13 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <p class="panel-hint">매일 아침 GitHub 자동 실행이 이 키로 이 사이트에 고객 목록과 리포트를 올립니다.
       ${hasKey ? `발급 ${esc(stamp(keyAt))}` : "먼저 키를 발급해 GitHub 에 넣어야 자동 실행이 시작됩니다."}
       · 마지막 자동 실행 ${lastRun ? `<b>${esc(stamp(lastRun))}</b>` : "<b>아직 없음</b>"}</p>
-    ${!(naverAdsReady(ctx.env) && /^\d{3,20}$/.test(String(ctx.env.NAVER_ADS_CUSTOMER_ID || "").trim())) ? `<div class="flash flash-err"><b>대행사 네이버 키가 없습니다.</b>
-      그래서 업체가 대행사 계정(예: tobe2111)에 광고 관리 권한을 줘도 고객 목록에 저절로 생기지 않고, 업체마다 키를 따로 넣어야 합니다.
-      <br>넣는 법: 네이버 광고시스템에 <b>대행사 아이디로 로그인</b> → 도구 → <b>SA API 사용 관리</b>에서 액세스라이선스 · 비밀키 · CUSTOMER_ID 를 복사 →
-      이 사이트 <a href="/super#keys">운영 콘솔 → 있으면 좋은 것(열쇠 칸)</a>의 '네이버 검색광고' 세 칸에 넣기.</div>` : ""}
+    ${!naverAdsReady(ctx.env) && !clients.some((c) => c.naver_creds) ? `<div class="flash flash-err"><b>네이버 광고 키가 하나도 없습니다.</b>
+      네이버 광고는 광고 계정마다 키가 따로 나옵니다. 업체마다: 네이버 광고시스템 오른쪽 위에서 <b>그 업체 계정으로 바꾸기</b> → 도구 → <b>SA API 사용 관리</b>의
+      액세스라이선스 · 비밀키를 복사 → 아래 <b>'고객 추가'</b>에 고객번호와 함께 넣으면 바로 첫 분석이 시작됩니다.</div>` : ""}
     ${on.length ? "" : `<div class="flash flash-err"><b>리포트 · 메일 발송이 켜진 고객이 없습니다.</b> 지금은 매일 아침 리포트 메일과 자동 운영이 아무 고객에게도 돌지 않습니다.
       아래 '빠른 시작'에서 고객별 받을 메일과 마진율을 넣고 발송을 켜 주세요.</div>`}
     ${agency ? `<p class="panel-hint">연결된 네이버 계정: <b>${agency.loginId ? esc(agency.loginId) : "아이디 확인 중"}</b>${agency.customerId ? ` (고객번호 ${esc(agency.customerId)})` : ""}
-      — 업체가 이 계정에 광고 관리 권한을 주면, 1시간 안에 아래 고객 목록에 저절로 생기고 첫 분석이 바로 돕니다.
+      — 이 키가 '관리 중인 광고주'로 보는 업체는 1시간 안에 아래 목록에 저절로 생깁니다. 네이버 화면의 '운영 관리 권한'만으로는 보이지 않을 수 있어, 그런 업체는 그 업체 계정의 키를 '고객 추가'에 넣어 주세요.
       ${agency.loginId ? "" : "네이버가 아이디를 알려 주지 않아 고객번호만 보입니다. 네이버 광고시스템 → 도구 → SA API 사용 관리의 CUSTOMER_ID 와 같으면 그 계정입니다."}</p>` : ""}
     ${issued ? `<div class="ads-issued">
       <p><b>새 연동 키입니다. 이 화면을 벗어나면 다시 볼 수 없습니다.</b> 지금 복사해 두세요.</p>
