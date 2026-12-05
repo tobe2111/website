@@ -453,6 +453,13 @@ export async function runCron(cron, env, now = Date.now()) {
       // 구글 시트로 보내는 차례(1시간에 한 번)에는 하단 읽기를 쉰다 — 한 번에 밖으로 부르는 횟수를 50 아래로
       const sheet = await syncIfDue(env, { nowMs: now }).catch((e) => (logErr("sheet")(e), { error: String(e) }));
       if (sheet && sheet.skipped) await runFooterFill(env).catch(logErr("footer"));
+      // 이메일(공공 원부 · 확인용)은 하루 한 번이 아니라 수시로 — 사업자번호를 새로 읽으면 다음 5분 안에 묻는다.
+      // 물을 번호가 있을 때만 콘솔 열쇠를 읽고 유어딜을 부른다(한 번에 1회 호출).
+      const PLm = await import("./powerlink.js");
+      if (await PLm.emailLookupDue(env.DB, now).catch(() => 0)) {
+        const full = await (await import("./keys.js")).withStoredKeys(env, env.DB, null).catch(() => env);
+        await PLm.runEmailLookup(full, { nowMs: now, limit: PLm.EMAIL_PER_TICK }).catch(logErr("email"));
+      }
     }
   } catch (e) {
     error = String((e && e.message) || e).slice(0, 300);
