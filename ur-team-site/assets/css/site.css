@@ -3006,3 +3006,214 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 .cs-index b { font-size: 16px; }
 .cs-index span { font-size: 14.5px; color: var(--muted); }
 @media (max-width: 860px) { .cs-split { grid-template-columns: 1fr; } .cs-split .cs-fig { max-width: 560px; } }
+
+/* ═══ p3x 시작: 3D프린팅 용도별 · 특수 소재 페이지 9쪽 공통 부품 (2026-12) ═══
+   /3d-printing/{prototype,small-batch,figure-goods,student,large,price,nylon,metal,clear-resin}/
+   - 첫 화면: 왼쪽 글 · 오른쪽 '한 층씩 쌓이는' 출력 그림(인라인 SVG, transform · opacity 만 움직임)
+   - 숫자 줄(site.js 의 data-count 로 숫자 세기) · 참고 이미지 · 진행 선 · 표를 카드로
+   - 움직임 줄이기 설정이면 출력 그림은 완성된 모습으로 멈춘다
+   - 이 덩어리는 다른 규칙에 기대지 않는다(앞 규칙을 덮지 않고 p3x- 이름만 쓴다) */
+.p3x-hero { padding: calc(var(--hd) + 28px) 0 clamp(40px, 5vw, 64px); }
+.p3x-hero__in { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); gap: clamp(28px, 4.5vw, 72px); align-items: center; }
+.p3x-hero .h1 { margin-top: 10px; }
+.p3x-hero .lead { margin-top: 20px; max-width: 36em; }
+.p3x-hero .btns { margin-top: 26px; }
+
+/* 출력 그림 */
+.p3x-stage { margin: 0; }
+.p3x-stage__box { position: relative; aspect-ratio: 400 / 340; background: #eef1f5; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.p3x-stage__box svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.p3x-stage figcaption { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.p3x-frame { fill: none; stroke: #9aa4b1; stroke-width: 3; stroke-linecap: round; }
+.p3x-base { fill: #2a3038; }
+.p3x-plate { fill: #b8c0cb; }
+.p3x-ghost { fill: none; stroke: #7b8696; stroke-width: 1.2; stroke-dasharray: 4 4; }
+.p3x-fill { fill: var(--accent); }
+.p3x-cut { fill: #eef1f5; }
+.p3x-pin { fill: #0b2a8f; }
+.p3x-rib { fill: none; stroke: #fff; stroke-opacity: .6; stroke-width: 1.4; }
+.p3x-gtext { fill: #fff; font: 700 84px/1 "Pretendard Variable", Pretendard, sans-serif; }
+.p3x-rail { stroke: #5b6573; stroke-width: 3; stroke-linecap: round; }
+.p3x-car { fill: #2a3038; }
+.p3x-cone { fill: #5b6573; }
+.p3x-tip { fill: var(--accent); }
+.p3x-tipglow { fill: var(--accent); opacity: .25; transform-box: fill-box; transform-origin: center; }
+.p3x-beam { fill: var(--accent); opacity: .85; transform-box: fill-box; transform-origin: 50% 0; }
+.p3x-powder { fill: #d3d8df; }
+.p3x-stage--nylon .p3x-fill { fill: #4f5661; }
+.p3x-stage--metal .p3x-fill { fill: url(#p3xSteel); }
+.p3x-stage--resin .p3x-fill { fill: #2f6fe0; fill-opacity: .4; stroke: #1747e6; stroke-width: 1.4; }
+
+@keyframes p3x-z {
+  0% { transform: translateY(0); animation-timing-function: steps(25, end); }
+  72%, 84% { transform: translateY(-200px); animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
+  97%, 100% { transform: translateY(0); }
+}
+@keyframes p3x-beam {
+  0% { transform: scaleY(1); animation-timing-function: steps(25, end); }
+  72%, 84% { transform: scaleY(.187); animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
+  97%, 100% { transform: scaleY(1); }
+}
+@keyframes p3x-x { from { transform: translateX(0); } to { transform: translateX(160px); } }
+@keyframes p3x-fade { 0%, 84% { opacity: 1; } 92%, 100% { opacity: 0; } }
+@keyframes p3x-glow { from { transform: scale(.6); opacity: .1; } to { transform: scale(1.4); opacity: .35; } }
+.p3x-clip, .p3x-z { animation: p3x-z 9s infinite; }
+.p3x-x { animation: p3x-x 1.15s ease-in-out infinite alternate; }
+.p3x-obj { animation: p3x-fade 9s infinite; }
+.p3x-beam { animation: p3x-beam 9s infinite; }
+.p3x-tipglow { animation: p3x-glow .6s ease-in-out infinite alternate; }
+.p3x-stage.is-paused *, .p3x-proc.is-paused * { animation-play-state: paused !important; }
+
+/* 핵심 숫자 줄 (dt 가 먼저지만 화면에는 숫자를 위에) */
+.p3x-facts { margin: clamp(32px, 4.5vw, 56px) 0 0; display: flex; border-top: 1px solid var(--ink); }
+.p3x-facts > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 18px 20px 4px 0; border-right: 1px solid var(--line); }
+.p3x-facts > div + div { padding-left: 20px; }
+.p3x-facts > div:last-child { border-right: 0; }
+.p3x-facts dd { margin: 0; font-size: clamp(26px, 2.7vw, 38px); line-height: 1.15; font-weight: 600; letter-spacing: -.035em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.p3x-facts dd small { font-size: .5em; font-weight: 600; margin-left: 2px; letter-spacing: -.01em; }
+.p3x-facts dt { margin-top: 8px; font-size: 14px; color: var(--muted); line-height: 1.5; }
+
+/* 요약 표: 넓은 화면에서 두 줄로 */
+.p3x-spec { display: grid; grid-template-columns: 1fr 1fr; column-gap: clamp(28px, 4vw, 56px); }
+
+/* FDM · SLA 한눈 비교 */
+.p3x-vs { margin-top: clamp(32px, 4vw, 48px); display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.p3x-vs > div { display: grid; grid-template-columns: 132px 1fr; gap: 20px; align-items: center; padding: clamp(20px, 2.4vw, 28px); }
+.p3x-vs > div + div { border-left: 1px solid var(--line); background: #f7f8fa; }
+.p3x-vs svg { width: 132px; height: 110px; }
+.p3x-vs h3 { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.p3x-vs h3 small { margin-left: 6px; font-size: 14px; font-weight: 500; color: var(--muted); }
+.p3x-vs ul { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 15px; color: var(--ink-2); }
+.p3x-vs li { position: relative; padding-left: 16px; }
+.p3x-vs li::before { content: ""; position: absolute; left: 0; top: .78em; width: 7px; height: 2px; background: var(--accent); }
+.p3x-vs__note { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.p3x-mini { fill: none; stroke: #2a3038; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.p3x-mini--a { fill: var(--accent); stroke: none; }
+.p3x-mini--l { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+.p3x-mini--soft { fill: #dde3ec; stroke: none; }
+.p3x-mini--res { fill: #2f6fe0; fill-opacity: .22; stroke: none; }
+
+/* 표를 카드로: 행 하나 = 카드 하나 */
+.p3x-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: clamp(20px, 2.2vw, 28px); }
+.p3x-pick > article { display: grid; align-content: start; gap: 12px; padding-top: 18px; border-top: 2px solid var(--ink); }
+.p3x-pick > article.is-us { border-top-color: var(--accent); }
+.p3x-pick h3 { font-size: 18px; font-weight: 600; letter-spacing: -.02em; line-height: 1.4; }
+.p3x-pick dl { display: grid; gap: 10px; margin: 0; }
+.p3x-pick dt { font-size: 13px; font-weight: 600; color: var(--muted); }
+.p3x-pick dd { margin: 2px 0 0; font-size: 15px; color: var(--ink-2); line-height: 1.65; }
+.p3x-pick dd a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.p3x-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.p3x-chip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border-radius: var(--r); font-size: 13px; font-weight: 600; background: #e8eefe; color: #0f36b8; }
+.p3x-chip--sla { background: #e3f0f6; color: #0b5170; }
+.p3x-chip--pa { background: #eceef1; color: #353b44; }
+.p3x-note { margin-top: 18px; font-size: 14px; color: var(--muted); max-width: 70ch; }
+.p3x-note a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+
+/* 아이콘 카드 */
+.p3x-uses { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: clamp(20px, 2.4vw, 32px); }
+.p3x-uses li { display: grid; align-content: start; gap: 8px; padding-top: 20px; border-top: 1px solid var(--ink); }
+.p3x-uses .p3-ic { width: 34px; height: 34px; margin-bottom: 6px; }
+.p3x-uses b { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+.p3x-uses span { color: var(--muted); font-size: 15px; line-height: 1.65; }
+
+/* 진행 순서: 가로 진행 선 (좁은 화면은 세로) */
+.p3x-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); row-gap: clamp(32px, 4vw, 48px); counter-reset: p3x; }
+.p3x-steps > li { counter-increment: p3x; position: relative; padding: 50px 28px 0 0; color: var(--ink-2); font-size: 15px; line-height: 1.7; background: linear-gradient(var(--line), var(--line)) 0 15px / 100% 2px no-repeat; }
+.p3x-steps > li::before { content: counter(p3x); position: absolute; left: 0; top: 0; z-index: 1; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 2px solid var(--line-2); color: var(--ink); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; transition: background-color .4s, border-color .4s, color .4s; transition-delay: calc(var(--i, 0) * 180ms + .35s); }
+.p3x-steps > li::after { content: ""; position: absolute; left: 0; right: 0; top: 15px; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .9s var(--ease); transition-delay: calc(var(--i, 0) * 180ms + .2s); }
+.p3x-steps > li b { display: block; margin-bottom: 6px; font-size: 17px; font-weight: 600; letter-spacing: -.02em; color: var(--ink); }
+.p3x-steps > li a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.p3x-steps > li.is-in::before, html:not(.js) .p3x-steps > li::before { background: var(--accent); border-color: var(--accent); color: #fff; }
+.p3x-steps > li.is-in::after, html:not(.js) .p3x-steps > li::after { transform: none; }
+
+/* 참고 이미지: 큰 그림 하나 + 작은 그림 둘. 불러오기 전에는 밝은 회색 칸(검은 빈 칸 방지) */
+.p3x-gal { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(16px, 2vw, 24px); }
+.p3x-gal > figure { margin: 0; display: flex; flex-direction: column; min-width: 0; }
+.p3x-gal__big { grid-row: span 2; }
+.p3x-gal__img { position: relative; overflow: hidden; background: var(--bg-3); aspect-ratio: 3 / 2; }
+.p3x-gal__big .p3x-gal__img { flex: 1 1 auto; aspect-ratio: auto; min-height: 320px; }
+.p3x-gal img[src*="workshop-machine"] { object-position: 50% 92%; }
+.p3x-gal__img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--bg-3); transition: transform 1.4s var(--ease); }
+.p3x-gal figcaption { margin-top: 10px; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.p3x-gal figcaption b { margin-right: 6px; color: var(--ink); font-weight: 600; }
+.js .p3x-gal [data-reveal] img { transform: scale(1.06); }
+.js .p3x-gal [data-reveal].is-in img { transform: none; }
+.p3x-gal--two { grid-template-columns: 1fr 1fr; }
+.p3x-gal--two .p3x-gal__img { aspect-ratio: 16 / 10; }
+
+/* 특수 소재: 만드는 과정 그림 세 칸 */
+.p3x-proc { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2vw, 24px); }
+.p3x-proc li { display: grid; gap: 12px; align-content: start; }
+.p3x-proc svg { width: 100%; height: auto; aspect-ratio: 200 / 130; background: #eef1f5; border: 1px solid var(--line); border-radius: var(--r); }
+.p3x-proc b { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+.p3x-proc span { display: block; margin-top: 2px; font-size: 15px; color: var(--muted); }
+.p3x-roll { animation: p3x-roll 2.6s ease-in-out infinite alternate; }
+@keyframes p3x-roll { from { transform: translateX(0); } to { transform: translateX(120px); } }
+.p3x-blink { animation: p3x-glow .6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+.p3x-sweep { animation: p3x-sweep 1.4s ease-in-out infinite alternate; }
+@keyframes p3x-sweep { from { transform: translateX(0); } to { transform: translateX(64px); } }
+
+/* 대형: 장비별 한 번에 뽑는 크기 (앞에서 본 가로 × 높이, 같은 비율) */
+.p3x-vol { --k: .5px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 28px 32px; margin-bottom: clamp(28px, 3.6vw, 44px); padding-top: 12px; }
+.p3x-vol > div { display: grid; gap: 10px; justify-items: start; }
+.p3x-vol i { display: block; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); background: #e8eefe; border: 2px solid var(--accent); border-radius: 2px; transform-origin: bottom; }
+.p3x-vol .is-sla i { background: #e3f0f6; border-color: #0b5170; }
+.p3x-vol b { font-size: 15px; font-weight: 600; }
+.p3x-vol span { display: block; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.js .p3x-vol [data-reveal] i { transform: scaleY(.04); transition: transform 1.1s var(--ease); transition-delay: calc(var(--i, 0) * 120ms + .15s); }
+.js .p3x-vol [data-reveal].is-in i { transform: none; }
+
+/* 가격: 계산식 · 무게 예시 */
+.p3x-calc { padding: clamp(22px, 3vw, 36px); background: #f2f5ff; border-radius: var(--r); }
+.p3x-calc > p { margin-top: 16px; color: var(--ink-2); max-width: 64ch; }
+.p3x-formula { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.p3x-formula > span { display: inline-flex; align-items: center; min-height: 56px; padding: 0 20px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; }
+.p3x-formula > span.is-sum { background: var(--accent); border-color: var(--accent); color: #fff; }
+.p3x-formula > em { font-style: normal; font-size: 22px; font-weight: 500; color: var(--ink-2); }
+.p3x-ex { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 2.4vw, 32px); }
+.p3x-ex li { display: grid; align-content: start; gap: 8px; padding-top: 18px; border-top: 2px solid var(--ink); font-size: 15px; color: var(--ink-2); }
+.p3x-ex .n { font-size: clamp(30px, 3vw, 42px); line-height: 1.1; font-weight: 600; letter-spacing: -.035em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.p3x-ex .n small { font-size: .45em; color: var(--muted); font-weight: 600; margin-left: 4px; letter-spacing: 0; }
+.p3x-ex b { font-size: 17px; color: var(--ink); }
+.p3x-ex a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 1100px) {
+  .p3x-steps { --n: 2 !important; }
+  .p3x-vs > div { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .p3x-hero__in { grid-template-columns: 1fr; }
+  .p3x-stage { max-width: 520px; }
+  .p3x-vs { grid-template-columns: 1fr; }
+  .p3x-vs > div { grid-template-columns: 110px 1fr; }
+  .p3x-vs > div + div { border-left: 0; border-top: 1px solid var(--line); }
+  .p3x-vs svg { width: 110px; height: 92px; }
+  .p3x-ex { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .p3x-facts { flex-wrap: wrap; }
+  .p3x-facts > div { flex: 1 1 50%; padding: 16px 12px 14px 0; border-right: 0; border-bottom: 1px solid var(--line); }
+  .p3x-facts > div + div { padding-left: 0; }
+  .p3x-facts > div:nth-child(even) { padding-left: 14px; border-left: 1px solid var(--line); }
+  .p3x-spec { grid-template-columns: 1fr; }
+  .p3x-steps { grid-template-columns: 1fr; row-gap: 28px; }
+  .p3x-steps > li { padding: 4px 0 0 50px; background-position: 15px 0; background-size: 2px calc(100% + 28px); }
+  .p3x-steps > li:last-child { background-size: 2px 100%; }
+  .p3x-steps > li::after { left: 15px; right: auto; top: 0; width: 2px; height: calc(100% + 28px); transform: scaleY(0); transform-origin: top; }
+  .p3x-steps > li:last-child::after { height: 100%; }
+  .p3x-gal, .p3x-gal--two { grid-template-columns: 1fr; }
+  .p3x-gal__big { grid-row: auto; }
+  .p3x-gal__big .p3x-gal__img { aspect-ratio: 4 / 3; min-height: 0; flex: none; }
+  .p3x-proc { grid-template-columns: 1fr; }
+  .p3x-vol { --k: .24px; gap: 20px 22px; }
+  .p3x-formula { font-size: 16px; gap: 8px 10px; }
+  .p3x-formula > span { min-height: 48px; padding: 0 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .p3x-stage *, .p3x-proc * { animation: none !important; }
+  .p3x-clip, .p3x-z { transform: translateY(-200px); }
+  .p3x-beam { transform: scaleY(.187); }
+  .p3x-steps > li::before, .p3x-steps > li::after, .js .p3x-vol [data-reveal] i, .js .p3x-gal [data-reveal] img { transition: none !important; }
+  .js .p3x-vol [data-reveal] i, .js .p3x-gal [data-reveal] img { transform: none; }
+}
+/* ═══ p3x 끝 ═══ */

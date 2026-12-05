@@ -1030,3 +1030,11 @@
   function sessionStorageGet(k) { try { return sessionStorage.getItem("ut_" + k); } catch { return null; } }
   function sessionStorageSet(k, v) { try { sessionStorage.setItem("ut_" + k, v); } catch { /* 저장 못 해도 접수는 된다 */ } }
 })();
+
+// ── 3D프린팅 용도별 · 특수 소재 페이지(p3x): 출력 그림은 화면 밖에 있으면 멈춘다 (CSS 움직임만 쓰고, 여기서는 멈춤 · 재개만)
+(() => {
+  const els = document.querySelectorAll(".p3x-stage, .p3x-proc");
+  if (!els.length || !("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("is-paused", !e.isIntersecting)), { rootMargin: "80px" });
+  els.forEach((el) => io.observe(el));
+})();
