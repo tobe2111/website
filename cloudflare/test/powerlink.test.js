@@ -772,6 +772,36 @@ test("하단 이메일 — 동의 안 한 곳은 '있음' 표시만, 동의한 �
   assert.equal(csv.find((r) => r[1] === "https://nope.kr/")[csv[0].length - 1], "있음 · 수집 동의 필요");
 });
 
+test("동의 칸 범위 표시 — 수백 개를 한 번에 처리하고, 표시한 줄은 하단을 다시 읽어 수집 대상이 된다", async () => {
+  const env = await env0(); const db = env.DB;
+  // 하단에 이메일이 있지만 주소가 없는(동의 전) 광고주 250곳 — 이미 하단을 읽어 footer_at 이 차 있다
+  for (let i = 0; i < 250; i++) {
+    const n = String(1000000000 + i);
+    await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,footer_at,footer_has_email,biz_no) VALUES (?,?,?,?,?,1,?,1,?)",
+      `k${i}`, `업체${i}`, `https://shop${i}.kr/`, "2026-12-05", "2026-12-05", "2026-12-05 00:00:00", n);
+  }
+  // '동의 요청 대상' 탭에 250곳이 전부 뜬다(동의 칸은 비어 있음)
+  const before = needConsentList(await P.listAds(db, { needConsent: true, limit: 9999 }));
+  assert.equal(before.length, 251, "머리줄 1 + 250곳");
+  assert.equal(before[0][0].includes("동의"), true, "맨 앞이 동의 칸");
+  // 그 탭의 2번째~201번째 줄에 'O' 를 범위로 채웠다고 하자 → 200곳
+  const marked = before.slice(1, 201).map((r) => ({ url: r[2], biz_no: r[3] }));
+  const added = await P.applyConsentMarks(db, marked, { note: "네이버 공식 에이전시" });
+  assert.equal(added, 200, "200곳이 한 번에 동의로 들어간다");
+  // 동의한 200곳은 footer_at 이 비워져(=다시 읽음 예약) 수집 대상이 됐다
+  const reset = (await D.all(db, "SELECT COUNT(*) AS n FROM powerlink_ads WHERE footer_at=''"))[0].n;
+  assert.equal(reset, 200);
+  // 동의 처리된 곳은 '동의 요청 대상' 목록에서 빠진다(사업자번호 기준)
+  const after = await P.listAds(db, { needConsent: true, limit: 9999 });
+  assert.equal(after.length, 50, "남은 건 표시 안 한 50곳");
+  // 다시 같은 표시를 넣어도 중복으로 안 들어간다
+  assert.equal(await P.applyConsentMarks(db, marked), 0, "이미 동의한 곳은 다시 안 들어간다");
+  // 근거(메모)가 함께 저장된다
+  assert.equal((await D.first(db, "SELECT note FROM powerlink_consent LIMIT 1")).note, "네이버 공식 에이전시");
+});
+
+function needConsentList(rows) { return P.needConsentRows(rows); }
+
 test("새로 동의한 곳은 이미 읽었어도 하단을 다시 읽는다", async () => {
   const env = await env0(); const db = env.DB;
   await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,footer_at,biz_no) VALUES ('x','x','https://late.kr/','2026-12-05','2026-12-05',1,'2026-12-05 00:00:00','110-81-00005')");

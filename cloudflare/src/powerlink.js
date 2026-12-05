@@ -248,7 +248,7 @@ export const purgeHits = (env, today = kstToday()) =>
 export async function listAds(db, { keyword = "", onlyNew = false, inquiry = false, shop = false, hasEmail = false, needConsent = false, q = "", today = kstToday(), limit = 1000 } = {}) {
   const where = [], args = [];
   if (hasEmail) where.push("a.email != ''");
-  if (needConsent) where.push("a.footer_has_email = 1 AND a.email = ''"); // 하단에 이메일은 있는데 아직 주소가 없는 곳 = 동의를 받을 곳
+  if (needConsent) where.push("a.footer_has_email = 1 AND a.email = '' AND (a.biz_no = '' OR replace(replace(a.biz_no,'-',''),' ','') NOT IN (SELECT biz_no FROM powerlink_consent WHERE biz_no <> ''))"); // 하단에 이메일은 있는데 주소가 없고, 아직 동의 처리 안 된 곳
   if (shop) where.push("instr(a.ad_types, '쇼핑') > 0");
   if (inquiry) where.push("a.inquiry_url != ''");
   if (keyword) { where.push("a.key IN (SELECT key FROM powerlink_hits WHERE keyword=?)"); args.push(keyword); }
@@ -292,6 +292,13 @@ export function toCsvRows(rows, { safe = false } = {}) {
     r.email ? "" : Number(r.footer_has_email) ? "있음 · 수집 동의 필요" : ""]);
   const fix = (v) => { const t = String(v ?? ""); return safe && /^[=+\-@\t]/.test(t) ? "'" + t : t; };
   return [head, ...body].map((r) => r.map(fix));
+}
+// '동의 요청 대상' 탭 — 맨 앞에 '동의' 칸을 둔다. 이 칸에 아무 표시나 하면(범위 드래그 가능) 그 줄을 수집 동의로 처리한다.
+// 우리가 1시간마다 다시 쓰되, 다시 쓰기 **전에** 표시한 줄을 먼저 읽어 처리한다(powerlinkSheet.js). 처리된 표시는 지워진다.
+export const NEED_CONSENT_HEAD = ["동의 (이 칸에 O 등 아무 표시 · 여러 줄 드래그 가능)", "업체명", "홈페이지", "사업자등록번호", "하단 읽은 날"];
+export function needConsentRows(rows) {
+  const fix = (v) => { const t = String(v ?? ""); return /^[=+\-@\t]/.test(t) ? "'" + t : t; };
+  return [NEED_CONSENT_HEAD, ...rows.map((r) => ["", r.name, r.url, r.biz_no, String(r.footer_at || "").slice(0, 10)].map(fix))];
 }
 export function toCsv(rows, { bom = true } = {}) {
   return (bom ? "\uFEFF" : "") + toCsvRows(rows, { safe: true }).map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
@@ -838,6 +845,43 @@ export function consented(set, url, bizNo) {
   const h = hostOf(url), b = String(bizNo || "").replace(/\D/g, "");
   return (!!h && set.hosts.has(h)) || (b.length === 10 && set.biz.has(b));
 }
+/**
+ * '동의 요청 대상' 탭에서 **표시된 줄**(범위 드래그)을 한 번에 동의 처리한다. 수백~수천 개도 묶음으로 처리.
+ * @param marked [{ url, biz_no }] — 동의 칸이 비어 있지 않은 줄
+ * @param note 동의 근거(선택) — 이번에 들어온 전부에 같이 적는다
+ * @returns 새로 동의로 들어온 수
+ */
+export async function applyConsentMarks(db, marked, { note = "", today = kstToday() } = {}) {
+  const seen = new Set(), rows = [];
+  for (const m of marked) {
+    const host = hostOf(/^https?:\/\//i.test(m.url || "") ? m.url : m.url ? "http://" + m.url : "");
+    const biz = String(m.biz_no || "").replace(/\D/g, "");
+    const key = host + "|" + (biz.length === 10 ? biz : "");
+    if ((!host && biz.length !== 10) || seen.has(key)) continue;
+    seen.add(key);
+    rows.push({ host, biz: biz.length === 10 ? biz : "", url: String(m.url || "").trim() });
+  }
+  if (!rows.length) return 0;
+  let added = 0;
+  const CH = 25; // 25줄 × 4값 = 100 바인딩(한도)
+  for (let i = 0; i < rows.length; i += CH) {
+    const part = rows.slice(i, i + CH);
+    const ph = part.map(() => "(?,?,?,?)").join(",");
+    const args = part.flatMap((r) => [r.host, r.biz, today, String(note || "").slice(0, 200)]);
+    const res = await D.run(db, `INSERT OR IGNORE INTO powerlink_consent (host, biz_no, consented_at, note) VALUES ${ph}`, ...args);
+    added += (res && res.meta && res.meta.changes) || 0;
+  }
+  // 새로 동의한 곳은 하단을 다시 읽어 이메일 주소를 가져오게 한다(이미 읽어 둔 곳도) — 표시한 줄의 정확한 주소로 묶음 예약
+  const urls = [...new Set(rows.map((r) => r.url).filter(Boolean))];
+  for (let i = 0; i < urls.length; i += 90) {
+    const part = urls.slice(i, i + 90);
+    await D.run(db, `UPDATE powerlink_ads SET footer_at='' WHERE email='' AND url IN (${part.map(() => "?").join(",")})`, ...part);
+  }
+  // 사업자번호로도 한 번 더(주소가 조금 달라도 맞게) — 한 문장, 바인딩 없음
+  await D.run(db, "UPDATE powerlink_ads SET footer_at='' WHERE email='' AND footer_has_email=1 AND biz_no<>'' AND replace(replace(biz_no,'-',''),' ','') IN (SELECT biz_no FROM powerlink_consent WHERE biz_no<>'')");
+  return added;
+}
+
 /** 시트에서 읽은 동의 목록을 표에 넣고, 새로 동의한 곳은 하단을 다시 읽게 한다(다음 5분 크론). 반환: 새로 들어온 수 */
 export async function saveConsents(db, list) {
   let added = 0;
