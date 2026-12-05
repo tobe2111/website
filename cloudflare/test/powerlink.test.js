@@ -772,6 +772,28 @@ test("하단 이메일 — 동의 안 한 곳은 '있음' 표시만, 동의한 �
   assert.equal(csv.find((r) => r[1] === "https://nope.kr/")[csv[0].length - 1], "있음 · 수집 동의 필요");
 });
 
+test("계약 동의 모드 — 켜면 하단 이메일 전부, 끄면 동의한 곳만 · 켠 근거·날짜 기록 · 발송금지 표시", async () => {
+  const env = await env0(); const db = env.DB;
+  const ins = (key, url) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES (?,?,?,?,?,1)", key, key, url, "2026-12-05", "2026-12-05");
+  await ins("a", "https://one.kr/"); await ins("b", "https://two.kr/");
+  const fetcher = async (u) => ({ info: P.parseFooter(`<footer>상호 : 가게 | 사업자등록번호 214-86-12341 | 이메일 : hi@${u.includes("one") ? "one" : "two"}.kr</footer>`, u) });
+  // 기본(꺼짐): 동의 없으면 주소 저장 안 함 · 유무만 표시
+  await P.runFooterFill(env, { fetcher, limit: 8 });
+  assert.deepEqual((await D.all(db, "SELECT email FROM powerlink_ads WHERE email<>''")).length, 0, "꺼짐이면 수집 안 함");
+  assert.equal((await D.all(db, "SELECT 1 FROM powerlink_ads WHERE footer_has_email=1")).length, 2, "유무는 표시");
+  // 켜기: 근거·사람 기록 + 이미 읽은 곳 재읽기 예약
+  const m = await P.saveFooterMode(db, { on: true, note: "네이버 공식 대행 ABC 계약", by: "boss@ur" });
+  assert.equal(m.on, true); assert.equal(m.note, "네이버 공식 대행 ABC 계약"); assert.ok(m.at);
+  assert.equal((await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_ads WHERE footer_at=''")).n, 2, "재읽기 예약");
+  await P.runFooterFill(env, { fetcher, limit: 8 });
+  const rows = Object.fromEntries((await D.all(db, "SELECT key, email, email_source FROM powerlink_ads")).map((r) => [r.key, r]));
+  assert.deepEqual([rows.a.email, rows.a.email_source], ["hi@one.kr", "footer_contract"], "켜지면 전부 수집 · 출처 계약");
+  assert.equal(P.EMAIL_SOURCE_LABEL.footer_contract, "홈페이지 하단 · 계약 동의");
+  // 끄기: 이미 모은 건 남는다
+  await P.saveFooterMode(db, { on: false });
+  assert.equal((await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_ads WHERE email<>''")).n, 2, "끈 뒤에도 이미 모은 건 남음");
+});
+
 test("동의 칸 범위 표시 — 수백 개를 한 번에 처리하고, 표시한 줄은 하단을 다시 읽어 수집 대상이 된다", async () => {
   const env = await env0(); const db = env.DB;
   // 하단에 이메일이 있지만 주소가 없는(동의 전) 광고주 250곳 — 이미 하단을 읽어 footer_at 이 차 있다
