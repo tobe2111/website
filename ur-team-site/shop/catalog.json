@@ -134,43 +134,43 @@
      "f": "/assets/shop/adeuk/ankylosaurus-140/01",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "박물관 전시"
     },
     {
      "f": "/assets/shop/adeuk/ankylosaurus-140/02",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "스튜디오"
     },
     {
      "f": "/assets/shop/adeuk/ankylosaurus-140/03",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "머리 디테일"
     },
     {
      "f": "/assets/shop/adeuk/ankylosaurus-140/04",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "받침판"
     },
     {
      "f": "/assets/shop/adeuk/ankylosaurus-140/05",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "콘솔 위"
     },
     {
      "f": "/assets/shop/adeuk/ankylosaurus-140/06",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "책장 위"
     },
     {
      "f": "/assets/shop/adeuk/ankylosaurus-140/07",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "서재"
     }
    ],
    "manual": "",
@@ -838,43 +838,43 @@
      "f": "/assets/shop/adeuk/woolly-mammoth/01",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "박물관 전시"
     },
     {
      "f": "/assets/shop/adeuk/woolly-mammoth/02",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "스튜디오"
     },
     {
      "f": "/assets/shop/adeuk/woolly-mammoth/03",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "머리 디테일"
     },
     {
      "f": "/assets/shop/adeuk/woolly-mammoth/04",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "좌대"
     },
     {
      "f": "/assets/shop/adeuk/woolly-mammoth/05",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "콘솔 위"
     },
     {
      "f": "/assets/shop/adeuk/woolly-mammoth/06",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "책장 위"
     },
     {
      "f": "/assets/shop/adeuk/woolly-mammoth/07",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "서재"
     }
    ],
    "manual": "/assets/shop/adeuk/woolly-mammoth/manual.webp",
@@ -891,7 +891,7 @@
    "en": "Quetzalcoatlus",
    "title": "아득 케찰코아틀루스 화석 조립 키트 (높이 40 cm)",
    "sci": "Quetzalcoatlus northropi",
-   "scale": "1:20 예외",
+   "scale": "1:20",
    "dims": [
     263.0,
     null,
@@ -1372,43 +1372,43 @@
      "f": "/assets/shop/adeuk/triceratops-140/01",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "박물관 전시"
     },
     {
      "f": "/assets/shop/adeuk/triceratops-140/02",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "스튜디오"
     },
     {
      "f": "/assets/shop/adeuk/triceratops-140/03",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "머리 디테일"
     },
     {
      "f": "/assets/shop/adeuk/triceratops-140/04",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "받침판과 받침봉"
     },
     {
      "f": "/assets/shop/adeuk/triceratops-140/05",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "콘솔 위"
     },
     {
      "f": "/assets/shop/adeuk/triceratops-140/06",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "책장 위"
     },
     {
      "f": "/assets/shop/adeuk/triceratops-140/07",
      "w": 1600,
      "h": 1067,
-     "cap": ""
+     "cap": "서재"
     }
    ],
    "manual": "",

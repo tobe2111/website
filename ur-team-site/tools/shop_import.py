@@ -22,12 +22,28 @@ OUT_IMG = os.path.join(ROOT, "assets", "shop")
 
 CAP = {  # 사진 이름 끝말 → 손님에게 보일 설명
     "museum": "박물관 전시", "대표": "박물관 전시", "studio": "스튜디오", "스튜디오": "스튜디오", "white": "스튜디오",
-    "head": "머리 디테일", "클로즈업": "머리 디테일", "tusks": "엄니 디테일", "legs": "다리 디테일", "tail": "꼬리 디테일",
+    "head": "머리 디테일", "tusks": "엄니 디테일", "plinth": "좌대", "클로즈업": "머리 디테일", "legs": "다리 디테일", "tail": "꼬리 디테일",
     "base": "받침판", "rod": "받침봉으로 세운 모습", "봉": "받침봉으로 세운 모습", "pedestal": "좌대", "base_rod": "받침판과 받침봉",
     "console": "콘솔 위", "콘솔": "콘솔 위", "bookshelf": "책장 위", "shelf": "책장 위", "책장": "책장 위",
     "study": "서재", "서재": "서재", "desk": "책상 위", "living": "거실", "spotlight": "조명 아래",
 }
 SKIP_PHOTO = ("분해도", "아랫면")  # 조립 · 출력용 그림은 상세페이지 갤러리에서 뺀다
+
+
+def photo_key(path):
+    """'MM_v5.1_01_museum_spotlight.jpg' → (1, 'museum_spotlight'). 번호가 없으면 맨 뒤로."""
+    m = re.search(r"_(\d{2})_([^/]+?)$", os.path.splitext(os.path.basename(path))[0])
+    return (int(m.group(1)), m.group(2)) if m else (99, os.path.splitext(os.path.basename(path))[0])
+
+
+def caption(key):
+    """사진 이름 끝말로 설명 찾기 — 통째로, 그다음 '_' 로 나눈 낱말마다(studio_white → 스튜디오)."""
+    if key in CAP:
+        return CAP[key]
+    for w in key.split("_"):
+        if w in CAP:
+            return CAP[w]
+    return ""
 
 
 def clean(s):
@@ -68,14 +84,14 @@ def adeuk():
             continue
         slug = slugify(p["english_name"].replace("(", "").replace(")", ""))
         photos = []
-        for i, ph in enumerate(x for x in p["photo_paths"] if not any(k in x for k in SKIP_PHOTO)):
+        # 사진 순서는 파일 이름의 두 자리 번호(…_01_museum)로 — 판 번호가 섞인 목록(매머드 v5.0 · v5.1)도 01 박물관 전시가 맨 앞에 오게
+        shots = [x for x in p["photo_paths"] if not any(k in x for k in SKIP_PHOTO) and os.path.exists(os.path.join(KITS, x))]
+        shots.sort(key=lambda x: (photo_key(x)[0], x))
+        for i, ph in enumerate(shots):
             src = os.path.join(KITS, ph)
-            if not os.path.exists(src):
-                continue
-            key = os.path.splitext(os.path.basename(ph))[0].split("_", 2)[-1]
-            key = re.sub(r"^\d+_", "", key)
+            key = photo_key(ph)[1]
             w, h = save(src, os.path.join(OUT_IMG, "adeuk", slug, f"{i + 1:02d}"))
-            photos.append({"f": f"/assets/shop/adeuk/{slug}/{i + 1:02d}", "w": w, "h": h, "cap": CAP.get(key, "")})
+            photos.append({"f": f"/assets/shop/adeuk/{slug}/{i + 1:02d}", "w": w, "h": h, "cap": caption(key)})
         manual = ""
         if p.get("manual_full_image") and os.path.exists(os.path.join(KITS, p["manual_full_image"])):
             save(os.path.join(KITS, p["manual_full_image"]), os.path.join(OUT_IMG, "adeuk", slug, "manual"), (1600,))
