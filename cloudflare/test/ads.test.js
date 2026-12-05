@@ -1336,6 +1336,8 @@ test("연동 API credentials: 기본은 'AI 관리' 켠 고객 키(메일 발송
   assert.ok(!(await (await api("GET", "/ads/api/credentials")).json()).accounts.some((a) => a.customerId === "88002"));
   await postForm("/super/ads/client/88002/managed", superJar, { on: "1" });
   assert.equal(Number((await A.getClient(env.DB, "88002")).managed), 1);
+  await postForm("/super/ads/client/88002/managed", superJar, { on: "1" });          // 같은 값이면 그대로 (뒤집지 않음)
+  assert.equal(Number((await A.getClient(env.DB, "88002")).managed), 1);
   const all = await (await api("GET", "/ads/api/credentials?all=1")).json();
   assert.ok(all.accounts.some((a) => a.customerId === "88001" && a.apiKey === "k".repeat(20)));
 });
@@ -1686,4 +1688,57 @@ test("이익 브레이크: 자동 운영 뒤 최근 7일 이익이 그 전 2주�
   assert.match(await A.autoBrake(db, c), /이익 브레이크/);
   await D.run(db, "UPDATE ads_history SET profit=9000 WHERE customer_id='79001'");
   assert.equal(await A.autoBrake(db, c), "");                                  // 비슷하면 안 섬
+});
+
+test("시장 달력: 성수기 앞 · 수요 느는 날 앞엔 늘리는 한도 ×1.5, 비수기 · 수요 주는 날 앞엔 ×0.5", () => {
+  assert.equal(A.seasonFactor({}).mul, 1);
+  assert.equal(A.seasonFactor({ season: { next14: 0.35, events: [] } }).mul, 1.5);
+  assert.equal(A.seasonFactor({ season: { next14: -0.3, events: [] } }).mul, 0.5);
+  assert.equal(A.seasonFactor({ demand: { next4: 0.25 } }).mul, 1.5);                       // 데이터랩 예측만 있을 때
+  const ev = { season: { next14: 0, events: [{ name: "크리스마스", date: "2026-12-25", lift: 0.6 }] } };
+  assert.equal(A.seasonFactor(ev, "2026-12-22").mul, 1.5);
+  assert.match(A.seasonFactor(ev, "2026-12-22").why, /크리스마스/);
+  assert.equal(A.seasonFactor(ev, "2026-12-15").mul, 1);                                      // 아직 먼 날
+  assert.equal(A.seasonFactor({ season: { next14: 0.3, events: [{ name: "추석", date: "2026-09-25", lift: -0.5 }] } }, "2026-09-23").mul, 0.5);
+});
+
+test("AI 관리 성적표: 켠 날 앞뒤 같은 길이 하루 이익 비교 · 같은 기간 다른 업체 변화(가운데 값)로 계절 보정", async () => {
+  const db = makeEnv().DB;
+  await A.syncClients(db, [{ id: "80001", name: "AI" }, { id: "80002", name: "p1" }, { id: "80003", name: "p2" }, { id: "80004", name: "p3" }]);
+  await D.run(db, "UPDATE ads_clients SET autopilot=1, autopilot_on_at='2026-11-01' WHERE customer_id='80001'");
+  const put = async (cid, from, n, profit) => { for (let i = 0; i < n; i++) await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit) VALUES (?,?,?,?)", cid, new Date(Date.parse(from + "T00:00:00Z") + i * 86400000).toISOString().slice(0, 10), 10000, profit); };
+  await put("80001", "2026-10-04", 28, 1000); await put("80001", "2026-11-01", 28, 1500);       // +50%
+  for (const p of ["80002", "80003", "80004"]) { await put(p, "2026-10-04", 28, 1000); await put(p, "2026-11-01", 28, 1100); } // +10% (계절)
+  const s = await A.aiScorecard(db, await A.getClient(db, "80001"), "2026-12-05");
+  assert.equal(s.days, 28);
+  assert.ok(Math.abs(s.change - 0.5) < 1e-9); assert.ok(Math.abs(s.peer - 0.1) < 1e-9); assert.ok(Math.abs(s.adjusted - 0.4) < 1e-9);
+  assert.match(A.scorecardLine(s), /계절 보정 후 AI 몫 \+40%/);
+  assert.equal((await A.aiScorecard(db, { ...(await A.getClient(db, "80001")), autopilot_on_at: "2026-12-01" }, "2026-12-05")).pending, true);
+});
+
+test("업체 간 학습: 그림자 채점 20개 이상이면 자주 틀리는 판단은 엄격하게 · 끄기가 자주 틀리면 근거 충분한 키워드만 끔", async () => {
+  const db = makeEnv().DB;
+  assert.deepEqual((await A.shadowLearning(db)).upAdj, 0);                 // 채점 전엔 그대로
+  for (let i = 0; i < 25; i++) {
+    await D.run(db, "INSERT INTO ads_shadow (customer_id, day, item_id, op, result, scored_at) VALUES ('1','2026-11-01',?, 'bid_up', ?, '2026-12-01')", `k${i}`, i < 10 ? "right" : "wrong");
+    await D.run(db, "INSERT INTO ads_shadow (customer_id, day, item_id, op, result, scored_at) VALUES ('1','2026-11-01',?, 'off', ?, '2026-12-01')", `o${i}`, i < 12 ? "right" : "wrong");
+  }
+  const l = await A.shadowLearning(db);
+  assert.equal(l.upAdj, 0.1); assert.equal(l.stopStrict, true); assert.equal(l.downAdj, 0);
+  const rep = { mode: "profit", items: [{ id: "nkw-a", name: "약한근거", verdict: "중단 검토", cost: 1000, clk: 40, profit: -1000 },
+    { id: "nkw-b", name: "강한근거", verdict: "중단 검토", cost: 1000, clk: 150, profit: -1000 }, { id: "nkw-c", name: "x", verdict: "유지", cost: 9000, clk: 500, profit: 9000 }] };
+  assert.deepEqual(A.stopPlan(rep, null, false, true).plan.map((p) => p.itemId), ["nkw-b"]);
+  assert.equal(A.stopPlan(rep, null, false, false).plan.length, 2);
+});
+
+test("심의 업종: 병원 · 건기식 · 대출 등은 AI 새 문구 · 새 키워드 자동 등록 안 함 — 운영사가 켜고 끌 수 있음", async () => {
+  assert.match(A.regulatedOf({ name: "강남연세치과" }), /의료/);
+  assert.match(A.regulatedOf({ name: "가게" }, { items: [{ name: "햇살론 대출" }] }), /금융/);
+  assert.equal(A.regulatedOf({ name: "투모로우간판" }, { items: [{ name: "간판 제작" }] }), "");
+  assert.equal(A.regulatedOf({ name: "자동차정비", regulated: 0 }, { items: [{ name: "보험처리" }] }), "");     // 운영사가 '아님'
+  assert.match(A.regulatedOf({ name: "투모로우", regulated: 1 }), /심의 업종/);
+  const db = env.DB;
+  await A.syncClients(db, [{ id: "81001", name: "의원" }]);
+  await postForm("/super/ads/client/81001/regulated", superJar, { v: "0" });
+  assert.equal(Number((await A.getClient(db, "81001")).regulated), 0);
 });
