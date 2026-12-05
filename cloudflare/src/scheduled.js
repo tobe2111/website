@@ -77,7 +77,7 @@ export const TABLES = [
   // 상담 챗봇 — 방문자가 남긴 문의 · 연락처와 담당자 답. 날리면 답하지 못한 문의를 아무도 모른다
   "chat_threads", "chat_messages",
   // 파워링크 광고주 — 운영사가 등록한 키워드와 매일 쌓은 광고주 · 처음 본 날. 지난 순위는 다시 읽을 수 없다
-  "powerlink_keywords", "powerlink_ads", "powerlink_hits",
+  "powerlink_keywords", "powerlink_ads", "powerlink_hits", "powerlink_consent",
 ];
 
 // 일부러 백업하지 않는 표 — 몇 분이면 사라지는 값이라 복원 대상이 아니다.

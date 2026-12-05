@@ -9,13 +9,17 @@
 // - 구글 로그인: RS256 서명한 JWT → oauth2.googleapis.com/token (구글 공식 '서버 간' 방식). 외부 라이브러리 없음.
 import * as D from "./db.js";
 import { b64uFromBytes, bytesFromB64u } from "./crypto.js";
-import { listAds, toCsvRows, listCompanies, companyRows } from "./powerlink.js";
+import { listAds, toCsvRows, listCompanies, companyRows, saveConsents } from "./powerlink.js";
 
 export const SHEET_ROWS = 10000;     // 시트로 보내는 최대 줄 수 (최근에 본 순)
 export const CHUNK = 2000;           // 한 번에 보내는 줄 수 (요청 크기를 작게)
 export const SYNC_EVERY_MIN = 60;
 // 맨 왼쪽 탭(광고주) 말고 함께 쓰는 탭 — 없으면 만든다. 이 탭들도 매번 통째로 다시 쓰니 메모는 다른 탭에.
-export const EXTRA_TABS = { email: "이메일 있는 업체", company: "업체 DB" };
+export const EXTRA_TABS = { email: "이메일 있는 업체", company: "업체 DB", needConsent: "동의 요청 대상" };
+// 사람이 쓰는 탭 — 우리는 읽기만 하고(머리줄은 처음 한 번만 쓴다) 지우지 않는다.
+// 홈페이지 하단 이메일 수집에 동의한 업체를 한 줄씩 적는다. 여기 있는 곳만 하단 이메일 주소를 읽는다(powerlink.js saveConsents).
+export const CONSENT_TAB = "수집 동의";
+export const CONSENT_HEAD = ["홈페이지", "사업자등록번호", "동의일", "동의 근거(메모)"];
 const K = { cfg: "powerlink_sheet_cfg", state: "powerlink_sheet_state" };
 const enc = new TextEncoder();
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -148,19 +152,29 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
   const meta = await call(fetchImpl, `${SHEETS}/${cfg.id}?fields=sheets.properties.title`, { headers: auth }, cfg.email);
   if (meta.error) return fail(meta.error);
   const have = new Set(((meta.data && meta.data.sheets) || []).map((x) => x.properties && x.properties.title));
-  const missing = Object.values(EXTRA_TABS).filter((t) => !have.has(t));
+  const missing = [...Object.values(EXTRA_TABS), CONSENT_TAB].filter((t) => !have.has(t));
   if (missing.length) {
     const r = await call(fetchImpl, `${SHEETS}/${cfg.id}:batchUpdate`, { method: "POST", headers: auth,
       body: JSON.stringify({ requests: missing.map((title) => ({ addSheet: { properties: { title } } })) }) }, cfg.email);
     if (r.error) return fail(r.error);
   }
+  // '수집 동의' 탭 — 새로 만들었으면 머리줄만 쓰고, 있으면 읽어서 동의 목록에 넣는다(사람이 쓴 줄은 지우지 않는다)
+  let consents = 0;
+  const cpre = `${encodeURIComponent(`'${CONSENT_TAB}'`)}!`;
+  if (missing.includes(CONSENT_TAB)) {
+    await call(fetchImpl, `${SHEETS}/${cfg.id}/values/${cpre}A1?valueInputOption=RAW`, { method: "PUT", headers: auth, body: JSON.stringify({ values: [CONSENT_HEAD] }) }, cfg.email);
+  } else {
+    const got = await call(fetchImpl, `${SHEETS}/${cfg.id}/values/${cpre}A2:D5000`, { headers: auth }, cfg.email);
+    if (!got.error) consents = await saveConsents(db, ((got.data && got.data.values) || []).map((r) => ({ url: r[0], biz_no: r[1], date: r[2], note: r[3] })));
+  }
   const emailRows = toCsvRows(await listAds(db, { hasEmail: true, limit: SHEET_ROWS }));
+  const needRows = toCsvRows(await listAds(db, { needConsent: true, limit: SHEET_ROWS }));
   const companies = companyRows(await listCompanies(db, { limit: SHEET_ROWS }));
-  for (const [tab, v] of [[EXTRA_TABS.email, emailRows], [EXTRA_TABS.company, companies]]) {
+  for (const [tab, v] of [[EXTRA_TABS.email, emailRows], [EXTRA_TABS.needConsent, needRows], [EXTRA_TABS.company, companies]]) {
     const e = await writeTab(tab, v);
     if (e) return fail(e);
   }
-  await setState(db, { at: new Date().toISOString(), rows: values.length, emails: emailRows.length - 1, companies: companies.length - 1, error: "" });
+  await setState(db, { at: new Date().toISOString(), rows: values.length, emails: emailRows.length - 1, needConsent: needRows.length - 1, consents, companies: companies.length - 1, error: "" });
   return { rows: values.length };
 }
 

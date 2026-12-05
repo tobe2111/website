@@ -1224,9 +1224,17 @@ CREATE TABLE IF NOT EXISTS powerlink_ads (
   email_tries   INTEGER NOT NULL DEFAULT 0,
   ad_types      TEXT NOT NULL DEFAULT '',
   biz_status    TEXT NOT NULL DEFAULT '',
-  email_masked  INTEGER NOT NULL DEFAULT 0
+  email_masked  INTEGER NOT NULL DEFAULT 0,
+  footer_has_email INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_powerlink_ads_seen ON powerlink_ads(last_seen, first_seen);
+CREATE TABLE IF NOT EXISTS powerlink_consent (
+  host         TEXT NOT NULL DEFAULT '',
+  biz_no       TEXT NOT NULL DEFAULT '',
+  consented_at TEXT NOT NULL DEFAULT '',
+  note         TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (host, biz_no)
+);
 CREATE TABLE IF NOT EXISTS powerlink_hits (
   day     TEXT NOT NULL,
   keyword TEXT NOT NULL,
@@ -2157,6 +2165,8 @@ async function migrateColumns(db) {
     // 국세청 영업 상태(계속 · 휴업 · 폐업)와 '원부에 이메일은 있지만 가려짐' 표시 — 유어딜 조회가 함께 돌려준다
     if (!haveP.has("biz_status")) await db.prepare("ALTER TABLE powerlink_ads ADD COLUMN biz_status TEXT NOT NULL DEFAULT ''").run();
     if (!haveP.has("email_masked")) await db.prepare("ALTER TABLE powerlink_ads ADD COLUMN email_masked INTEGER NOT NULL DEFAULT 0").run();
+    // 하단에 이메일이 '있는지' 만 — 주소는 저장하지 않는다(2026-12-05 대표: 동의받을 곳을 먼저 고르려고). 동의받은 곳만 주소를 읽는다
+    if (!haveP.has("footer_has_email")) await db.prepare("ALTER TABLE powerlink_ads ADD COLUMN footer_has_email INTEGER NOT NULL DEFAULT 0").run();
     // 광고 종류('파워링크', '쇼핑', 둘 다면 '파워링크,쇼핑'). 이 칸이 생기기 전에 모은 것은 모두 파워링크였다
     if (!haveP.has("ad_types")) {
       await db.prepare("ALTER TABLE powerlink_ads ADD COLUMN ad_types TEXT NOT NULL DEFAULT ''").run();
@@ -2164,6 +2174,14 @@ async function migrateColumns(db) {
     }
   }
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_ads_seen ON powerlink_ads(last_seen, first_seen)`).run();
+  // 홈페이지 하단 이메일 수집에 동의한 광고주 — 시트 '수집 동의' 탭에서 읽는다(powerlinkSheet.js). 이 표에 있는 곳만 하단 이메일 주소를 읽는다
+  await db.prepare(`CREATE TABLE IF NOT EXISTS powerlink_consent (
+  host         TEXT NOT NULL DEFAULT '',
+  biz_no       TEXT NOT NULL DEFAULT '',
+  consented_at TEXT NOT NULL DEFAULT '',
+  note         TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (host, biz_no)
+)`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS powerlink_hits (
   day     TEXT NOT NULL,
   keyword TEXT NOT NULL,
