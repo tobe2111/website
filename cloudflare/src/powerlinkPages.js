@@ -238,7 +238,7 @@ async function suggestPanel(ctx, kws) {
   const have = new Set(kws.map((k) => k.keyword));
   let result = "";
   if (seed) {
-    const r = await P.suggestKeywords(env, seed);
+    const r = await P.suggestKeywords(env, seed, { db: ctx.db });
     if (r.error) result = `<p class="flash flash-err">${esc(r.error)}</p>`;
     else if (!r.list.length) result = `<p class="empty">광고 경쟁이 높은 연관 키워드를 찾지 못했습니다. 다른 씨앗 단어로 해 보세요.</p>`;
     else result = `<form method="post" action="${HERE}/keyword/bulk">
