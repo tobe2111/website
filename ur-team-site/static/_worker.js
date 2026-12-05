@@ -169,7 +169,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -362,6 +362,34 @@ async function admin(req, env, url) {
     return new Response(`{"kv":true,"auto":${!!String(env.ARCHIVE_KEY || "").trim()},"meta":${JSON.stringify(r.metadata || null)},"data":${r.value || "null"}}`, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
   }
   // ── 쇼핑몰(shop.ur-team.com 등) 주문 · 상품: 쇼핑몰 서버가 /api/shop/ingest 로 보낸 것을 보고, 상태 · 송장을 바꾼다 ──
+  // ── 쇼핑몰 주문 환불: 토스 결제 취소 → 주문 '환불' → 쇼핑몰이 상태를 가져가 손님 주문 내역에 반영 ──
+  if (p === "/api/admin/shop/refund" && req.method === "POST") {
+    if (!kv) return J({ error: "kv" });
+    const b = await req.json().catch(() => ({})), id = String(b.id || "");
+    const o = /^[\w-]{3,60}$/.test(id) && (await kv.get("shop:o:" + id, "json"));
+    if (!o) return J({ error: "none", message: "주문을 찾지 못했습니다." });
+    const key = o.paymentKey || shopPayKey(o);
+    if (!key) return J({ error: "nokey", message: "이 주문에는 토스 결제 번호가 없어 자동 환불을 할 수 없습니다. 토스 상점관리자에서 취소해 주세요." });
+    const done = (o.refund && o.refund.total) || 0, left = Math.max(0, o.total - done);
+    if (o.status === "refunded" || left <= 0) return J({ error: "done", message: "이미 전액 환불된 주문입니다." });
+    const amt = b.amount ? Math.min(left, Math.max(1, Math.round(+b.amount))) : left, reason = String(b.reason || "고객 요청 환불").slice(0, 200);
+    const tossEnv = { TOSS_SECRET_KEY: String(env.SHOP_TOSS_SECRET_KEY || env.TOSS_SECRET_KEY || "") }; // 쇼핑몰이 다른 키 세트를 쓰면 SHOP_TOSS_SECRET_KEY
+    const body = { cancelReason: reason }; if (amt < left || done) body.cancelAmount = amt;
+    const r = await tgToss(tossEnv, "/v1/payments/" + encodeURIComponent(key) + "/cancel", body, `shop-refund-${id}-${done}-${amt}`);
+    const now = Date.now(), log = (o.refund && o.refund.log) || [];
+    if (!r.ok) {
+      log.push({ at: now, amount: amt, ok: false, code: r.code, message: r.message, unknown: !!r.unknown });
+      o.refund = { ...(o.refund || {}), total: done, log: log.slice(-20) }; await kv.put("shop:o:" + id, JSON.stringify(o), { metadata: { at: o.at, adminAt: o.adminAt || 0 } });
+      return J({ error: r.unknown ? "unknown" : "toss", code: r.code, message: r.unknown ? "토스 응답을 받지 못했습니다. 잠시 뒤 토스 상점관리자에서 취소됐는지 확인해 주세요(같은 단추를 다시 눌러도 두 번 환불되지 않습니다)." : "토스가 환불을 거절했습니다: " + r.message, order: { id, ...o } });
+    }
+    const st = r.data && r.data.status, total = done + amt;
+    log.push({ at: now, amount: amt, ok: true, reason, tossStatus: st || "" });
+    o.refund = { total, at: now, log: log.slice(-20) };
+    o.status = total >= o.total || st === "CANCELED" ? "refunded" : o.status;
+    o.adminAt = now; o.adminMemo = ((o.adminMemo || "") + ` [${new Date(now + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ")} 환불 ${total >= o.total ? "전액" : "부분"} ${amt.toLocaleString("ko-KR")}원: ${reason}]`).slice(-500);
+    await kv.put("shop:o:" + id, JSON.stringify(o), { metadata: { at: o.at, adminAt: o.adminAt } });
+    return J({ ok: true, amount: amt, full: o.status === "refunded", order: { id, ...o } });
+  }
   if (p === "/api/admin/shop") {
     if (!kv) return J({ kv: false });
     if (req.method === "PUT") {
@@ -793,7 +821,12 @@ function shopOrder(d) {
   return { brand: VAULT_BRANDS[d.brand] ? d.brand : "etc", at: +d.at || Date.now(), status: SHOP_ST[d.status] ? d.status : "paid",
     buyer: { name: s(d.buyer?.name, 40), phone: s(d.buyer?.phone, 30), email: s(d.buyer?.email, 80) }, addr: s(d.addr, 200), memo: s(d.memo, 300),
     items: (Array.isArray(d.items) ? d.items : []).slice(0, 50).map((i) => ({ name: s(i.name, 80), option: s(i.option, 80), sku: s(i.sku, 40), qty: Math.max(1, n(i.qty)), price: n(i.price) })),
-    total: n(d.total), ship: n(d.ship), pay: s(d.pay, 200), carrier: s(d.carrier, 20), track: s(d.track, 40).replace(/[^\w-]/g, "") };
+    total: n(d.total), ship: n(d.ship), pay: s(d.pay, 200), paymentKey: shopPayKey(d), carrier: s(d.carrier, 20), track: s(d.track, 40).replace(/[^\w-]/g, "") };
+}
+// 토스 결제 번호: data.paymentKey 가 있으면 그것, 없으면 pay("카드 · tgen_…")의 마지막 조각
+function shopPayKey(d) {
+  const k = String(d.paymentKey || String(d.pay || "").split("·").pop() || "").trim();
+  return /^[\w-]{10,200}$/.test(k) ? k : "";
 }
 function shopProduct(d) {
   const s = (v, m) => String(v ?? "").slice(0, m);
@@ -815,8 +848,9 @@ async function shopIngest(req, env, url) {
     const d = it && it.data, id = String((d && (d.id || d.sku)) || "").replace(/[^\w-]/g, "").slice(0, 60);
     if (!d || !id || id.length < 3) { done.bad++; continue; }
     if (it.type === "order") { const old = await kv.get("shop:o:" + id, "json"), o = shopOrder(d);
-      if (old && old.adminAt) { o.status = old.status; o.carrier = old.carrier || o.carrier; o.track = old.track || o.track; o.adminAt = old.adminAt; o.adminMemo = old.adminMemo; } // 관리자가 바꾼 상태는 지키되, 쇼핑몰의 취소 · 환불은 받는다
-      if (old && old.adminAt && ["canceled", "refunded"].includes(d.status)) o.status = d.status;
+      if (old && old.adminAt) { o.status = old.status; o.carrier = old.carrier || o.carrier; o.track = old.track || o.track; o.adminAt = old.adminAt; o.adminMemo = old.adminMemo; }
+      if (old && old.refund) { o.refund = old.refund; if (old.status === "refunded") o.status = "refunded"; } // 관리자가 바꾼 상태는 지키되, 쇼핑몰의 취소 · 환불은 받는다
+      if (old && old.adminAt && ["canceled", "refunded"].includes(d.status) && old.status !== "refunded") o.status = d.status; // 관리자 환불 뒤 토스 웹훅으로 오는 취소 알림은 '환불' 그대로
       await kv.put("shop:o:" + id, JSON.stringify(o), { metadata: { at: o.at, adminAt: o.adminAt || 0 } }); done.order++; }
     else if (it.type === "product") { await kv.put("shop:p:" + id, JSON.stringify(shopProduct(d))); done.product++; }
     else if (it.type === "cost") { await kv.put("prod:" + id, JSON.stringify(prodClean(d))); done.cost++; }

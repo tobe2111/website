@@ -363,7 +363,7 @@ td{font-size:14px}
     <div class="row"><label>브랜드<select id="shBrand"><option value="">전체</option><option value="ondeung">온등</option><option value="adeuk">아득</option></select></label><label>상태<select id="shSt"><option value="">전체</option></select></label><button class="btn" type="button" id="shLoad">새로 고침</button></div></div>
     <p class="note" id="shLink" style="margin-top:10px">불러오는 중…</p>
     <div class="sum" id="shSum" style="margin-top:10px"></div>
-    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>주문일</th><th>브랜드</th><th>주문자</th><th>상품</th><th class="n">금액</th><th>상태</th><th>송장</th><th></th></tr></thead><tbody id="shRows"></tbody></table></div>
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>주문일</th><th>브랜드</th><th>주문자</th><th>상품</th><th class="n">금액</th><th>상태</th><th>송장</th><th></th><th>환불</th></tr></thead><tbody id="shRows"></tbody></table></div>
   </div>
   <div class="card"><h2>상품 · 재고 · 마진</h2>
     <p class="muted">쇼핑몰에 올린 상품입니다. '브랜드 제품 원가표'(모델 보관함 탭)에 같은 이름이나 같은 상품 코드(SKU)로 원가를 적어 두면 개당 남는 돈이 함께 보입니다. 재고 3개 이하는 빨간색입니다.</p>
@@ -902,13 +902,24 @@ function drawShop() {
     <td>${o.items.map((i) => esc(i.name + (i.option ? ` (${i.option})` : "") + " × " + i.qty)).join("<br>")}${o.addr ? `<br><span class="muted">${esc(o.addr)}</span>` : ""}</td><td class="n">${won(o.total)}원</td>
     <td><select class="shs">${Object.entries(SH.st).map(([k, v]) => `<option value="${k}"${k === o.status ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></td>
     <td><select class="shc"><option value="">택배사</option>${Object.entries(SHC).map(([k, v]) => `<option value="${k}"${k === o.carrier ? " selected" : ""}>${v}</option>`).join("")}</select><input class="sht" value="${esc(o.track || "")}" placeholder="송장 번호" style="width:130px"></td>
-    <td><button class="btn sm" type="button">저장</button></td></tr>`).join("") || '<tr><td colspan="8" class="muted">주문이 없습니다.</td></tr>';
+    <td><button class="btn sm" type="button" data-shsave>저장</button></td>
+    <td>${o.status === "refunded" ? `<span class="muted">환불 완료${o.refund ? " " + won(o.refund.total) + "원" : ""}</span>` : o.status === "pending" ? "" : `<button class="btn sm" type="button" data-shrefund>환불</button>${o.refund && o.refund.total ? `<br><span class="muted">부분 환불 ${won(o.refund.total)}원</span>` : ""}`}</td></tr>`).join("") || '<tr><td colspan="9" class="muted">주문이 없습니다.</td></tr>';
   $("#spRows").innerHTML = SH.products.filter((p) => !br || p.brand === br).map((p) => { const c = shCost(p), u = c ? pcUnit(c) : 0, mg = c ? pcMarginOf(u, p.price, c.fee || 0, c.shipCost || 0) : null;
     return `<tr><td>${esc(BRN[p.brand] || "기타")}</td><td>${esc(p.name)}${p.options ? `<br><span class="muted">${esc(p.options)}</span>` : ""}</td><td class="n">${won(p.price)}원</td><td class="n${p.stock != null && p.stock <= 3 ? " bad" : ""}">${p.stock == null ? "-" : won(p.stock)}</td>
       <td class="n">${c ? won(u) + "원" : '<span class="muted">원가표 없음</span>'}</td><td class="n">${mg ? `<b class="${mg.left < 0 ? "bad" : ""}">${won(mg.left)}원</b> (${mg.rate.toFixed(1)}%)` : "-"}</td><td>${p.active ? "판매 중" : "숨김"}</td></tr>`; }).join("") || '<tr><td colspan="7" class="muted">상품이 없습니다.</td></tr>';
 }
 ["#shBrand", "#shSt"].forEach((q) => $(q).addEventListener("change", drawShop)); $("#shLoad").addEventListener("click", shop);
-$("#shRows").addEventListener("click", async (e) => { const b = e.target.closest("button"); if (!b) return; const tr = b.closest("tr[data-shid]");
+$("#shRows").addEventListener("click", async (e) => { const rb = e.target.closest("[data-shrefund]"); if (!rb) return; const id = rb.closest("tr[data-shid]").dataset.shid, o = SH.orders.find((x) => x.id === id); if (!o) return;
+  const left = o.total - ((o.refund && o.refund.total) || 0);
+  const amt = prompt(`${o.buyer?.name || "손님"} 님 주문을 환불합니다.\n토스로 바로 결제가 취소되고, 쇼핑몰 주문 내역에도 '환불'로 바뀝니다.\n\n환불할 금액(원)을 확인해 주세요. 일부만 환불하려면 금액을 고치세요.`, String(left)); if (amt === null) return;
+  const n = String(amt).trim() ? Math.round(+String(amt).replace(/[^\d]/g, "")) : left; // 비워 두면 남은 금액 전부 if (!n || n > left) { alert(`1원 ~ ${won(left)}원 사이로 넣어 주세요.`); return; }
+  const reason = prompt("환불 이유 (손님에게 토스 취소 내역으로 보일 수 있습니다)", "고객 요청 환불"); if (reason === null) return;
+  if (!confirm(`${won(n)}원을 환불합니다. 되돌릴 수 없습니다. 진행할까요?`)) return;
+  rb.disabled = true; rb.textContent = "환불 중…";
+  const r = await fetch("/api/admin/shop/refund", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, amount: n, reason: String(reason).trim() || "고객 요청 환불" }) }), j = await r.json().catch(() => ({}));
+  if (j.order) { const i = SH.orders.findIndex((x) => x.id === id); if (i >= 0) SH.orders[i] = j.order; }
+  alert(j.ok ? `${won(j.amount)}원 ${j.full ? "전액" : "부분"} 환불을 마쳤습니다. 쇼핑몰 주문 내역에도 반영됩니다.` : j.message || "환불하지 못했습니다."); drawShop(); });
+$("#shRows").addEventListener("click", async (e) => { const b = e.target.closest("[data-shsave]"); if (!b) return; const tr = b.closest("tr[data-shid]");
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: tr.dataset.shid, status: tr.querySelector(".shs").value, carrier: tr.querySelector(".shc").value, track: tr.querySelector(".sht").value }) });
   const j = await r.json().catch(() => ({})); b.textContent = j.ok ? "저장됨" : "실패"; if (j.ok) { const i = SH.orders.findIndex((o) => o.id === j.order.id); if (i >= 0) SH.orders[i] = j.order; setTimeout(drawShop, 900); } });
 document.querySelectorAll("[data-tab=shop]").forEach((b) => b.addEventListener("click", async () => { if (!PC.fx) await pcLoad(); shop(); })); // 외주 원가 계산에 환율 · 관부가세가 먼저 필요
