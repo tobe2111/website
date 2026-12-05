@@ -444,9 +444,11 @@ export async function runCron(cron, env, now = Date.now()) {
       await watchReports(env, now).catch((e) => console.log("ads report watch error", String((e && e.message) || e).slice(0, 200)));
       // 파워링크 광고주 — 키워드 2개 · 홈페이지 하단 6곳씩 나눠 읽는다 (powerlink.js · 이메일은 모으지 않음).
       // 한꺼번에 몰아 읽지 않으니 네이버 · 상대 서버 · 우리 서버 모두 한 번에 잠깐만 일한다.
-      const { runFooterFill, runKeywordTick } = await import("./powerlink.js");
+      const { runFooterFill, runKeywordTick, ensureKeywords } = await import("./powerlink.js");
       const { syncIfDue } = await import("./powerlinkSheet.js");
       const logErr = (what) => (e) => console.log(`powerlink ${what} error`, String((e && e.message) || e).slice(0, 200));
+      // 키워드가 0개면 09시를 기다리지 않고 지금 자동으로 채운다(열쇠는 운영사 콘솔 저장분을 채워서)
+      await (async () => ensureKeywords(await (await import("./keys.js")).withStoredKeys(env, env.DB, null), { nowMs: now }))().catch(logErr("ensure-keywords"));
       await runKeywordTick(env, { nowMs: now }).catch(logErr("keyword"));
       // 구글 시트로 보내는 차례(1시간에 한 번)에는 하단 읽기를 쉰다 — 한 번에 밖으로 부르는 횟수를 50 아래로
       const sheet = await syncIfDue(env, { nowMs: now }).catch((e) => (logErr("sheet")(e), { error: String(e) }));
