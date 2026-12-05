@@ -27,6 +27,8 @@ function bizInfo(r) {
   ].filter(Boolean);
   // 공공 원부에서 찾은 이메일 — 확인용. 눌러서 메일을 쓰는 링크(mailto)로 만들지 않는다
   if (r.email) line.push(`이메일 ${esc(r.email)} <span class="badge badge-wait">${esc(P.EMAIL_WARN)}</span>`);
+  else if (r.email_masked) line.push(`이메일 <span class="muted">공공 기록에 있으나 가려짐</span>`);
+  if (r.biz_status && r.biz_status !== "계속") line.unshift(`<span class="badge badge-wait">${esc(r.biz_status)}</span>`);
   const inq = r.inquiry_url ? `<a href="${esc(r.inquiry_url)}" target="_blank" rel="noopener noreferrer nofollow" class="badge badge-ok">제휴 · 가맹 문의 창구</a>` : "";
   if (!line.length && !inq) return `<small class="muted">${esc(r.footer_error || "찾지 못함")}</small>`;
   return `<small>${line.join("<br />")}</small>${inq ? `<br />${inq}` : ""}`;

@@ -283,10 +283,10 @@ const cell = (v) => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"$
 export function toCsvRows(rows, { safe = false } = {}) {
   const head = ["업체명", "홈페이지", "광고 종류", "광고 제목", "광고 문구", "광고 집행 기간", "최근 노출 키워드(순위)", "처음 본 날", "마지막 본 날", "본 날 수",
     "상호", "대표자", "사업자등록번호", "주소", "대표 전화", "통신판매업 신고번호", "제휴·가맹 문의 페이지", "하단 정보 읽은 날", "하단 정보 메모",
-    `이메일 (${EMAIL_WARN})`, "이메일 출처"];
+    `이메일 (${EMAIL_WARN})`, "이메일 출처", "영업 상태(국세청)"];
   const body = rows.map((r) => [r.name, r.url, r.ad_types || AD_TYPE.pl, r.title, r.descr, r.period, r.ranks, r.first_seen, r.last_seen, r.days,
     r.biz_name, r.ceo, r.biz_no, r.address, r.phone, r.mail_order_no, r.inquiry_url, String(r.footer_at || "").slice(0, 10), r.footer_error,
-    r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : ""]);
+    r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : r.email_masked ? "공공 기록에 있으나 가려짐" : "", r.biz_status || ""]);
   const fix = (v) => { const t = String(v ?? ""); return safe && /^[=+\-@\t]/.test(t) ? "'" + t : t; };
   return [head, ...body].map((r) => r.map(fix));
 }
@@ -691,8 +691,8 @@ export async function ensureKeywords(env, { fetchImpl, nowMs = Date.now() } = {}
 //   그래서 화면 · 엑셀 · 시트 어디서나 '확인용 · 영업 메일 발송 금지' 표시와 함께만 보이고, 보내는 기능은 만들지 않는다.
 // - 못 찾은 번호는 유어딜이 원부에서 천천히 찾아 두므로, 하루 한 번씩 최대 7일 다시 묻는다.
 export const EMAIL_LOOKUP_URL = "https://live.ur-team.com/api/partner-email-lookup";
-export const EMAIL_BATCH = 500;
-export const EMAIL_PER_DAY = 4000;
+export const EMAIL_BATCH = 100;      // 유어딜이 한 묶음에서 원부에 바로 묻는 수(그 이상은 대기열로 감)
+export const EMAIL_PER_DAY = 1000;   // 09시 일일 작업 — 묶음 10번
 export const EMAIL_MAX_TRIES = 7;
 const EMAIL_SOURCES = new Set(["commerce", "govreg", "registry"]); // 공공 원부 출처만 받는다
 export const EMAIL_SOURCE_LABEL = { commerce: "통신판매업 신고", govreg: "공공 등록 정보", registry: "사업자 원부" };
@@ -700,7 +700,7 @@ export const EMAIL_WARN = "확인용 · 영업 메일 발송 금지";
 const EMAIL_OK = /^[^\s@<>"',;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 export const EMAIL_STATE = "powerlink_email_state";
 
-export const EMAIL_PER_TICK = 500;  // 5분마다 — 유어딜에 한 번 묻는 만큼(새로 읽은 사업자번호는 보통 몇 개)
+export const EMAIL_PER_TICK = 100;  // 5분마다 — 유어딜에 한 번(새로 읽은 사업자번호는 보통 몇 개)
 
 /** 지금 물어볼 사업자번호가 있나 — 5분 크론이 열쇠를 읽기 전에 가볍게 본다 */
 export async function emailLookupDue(db, nowMs = Date.now()) {
@@ -739,6 +739,15 @@ export async function runEmailLookup(env, { fetchImpl = fetch, nowMs = Date.now(
       if (!res.ok) { error = `유어딜 응답 ${res.status}`; break; }
       data = await res.json();
     } catch (e) { error = `유어딜에 연결하지 못했습니다: ${String(e && e.message || e).slice(0, 60)}`; break; }
+    // 유어딜이 함께 주는 것: 국세청 영업 상태(계속 · 휴업 · 폐업), 원부에 이메일은 있지만 가려진 번호, 이번에 못 물은 번호(queued)
+    const status = (data && data.status && typeof data.status === "object") ? data.status : {};
+    const masked = new Set(((data && data.masked) || []).map((n) => String(n).replace(/\D/g, "")));
+    const ql = data && (Array.isArray(data.queued) ? data.queued : Array.isArray(data.queued_nos) ? data.queued_nos : []);
+    const queued = new Set(ql.map((n) => String(n).replace(/\D/g, "")));
+    for (const [n, st] of Object.entries(status)) {
+      const no = String(n).replace(/\D/g, "");
+      if (byNo.has(no) && /^(계속|휴업|폐업)$/.test(String(st))) for (const k of byNo.get(no)) await D.run(db, "UPDATE powerlink_ads SET biz_status=? WHERE key=?", String(st), k);
+    }
     for (const m of (data && data.matches) || []) {
       const no = String(m.business_no || "").replace(/\D/g, "");
       const email = String(m.email || "").trim().slice(0, 254);
@@ -746,9 +755,13 @@ export async function runEmailLookup(env, { fetchImpl = fetch, nowMs = Date.now(
       for (const k of byNo.get(no)) await D.run(db, "UPDATE powerlink_ads SET email=?, email_source=? WHERE key=?", email, m.source, k);
       matched++;
     }
-    // 이번에 물은 것은 모두 '물어봄' 표시 — 못 찾았으면 내일 다시
-    for (const no of part) for (const k of byNo.get(no))
-      await D.run(db, "UPDATE powerlink_ads SET email_checked_at=?, email_tries=email_tries+1 WHERE key=?", now, k);
+    // 이번에 물은 것은 모두 '물어봄' 표시 — 못 찾았으면 내일 다시.
+    // 가려진 주소만 있는 곳은 다시 물어도 같으니 그만 묻는다. 유어딜이 이번에 못 물은 곳(queued)은 횟수에 세지 않는다.
+    for (const no of part) for (const k of byNo.get(no)) {
+      if (masked.has(no)) await D.run(db, "UPDATE powerlink_ads SET email_checked_at=?, email_masked=1, email_tries=? WHERE key=?", now, EMAIL_MAX_TRIES, k);
+      else if (queued.has(no)) await D.run(db, "UPDATE powerlink_ads SET email_checked_at=? WHERE key=?", now, k);
+      else await D.run(db, "UPDATE powerlink_ads SET email_checked_at=?, email_tries=email_tries+1 WHERE key=?", now, k);
+    }
   }
   const st = { at: new Date(nowMs).toISOString(), asked: nos.length, matched, error };
   await D.setSetting(db, EMAIL_STATE, JSON.stringify(st));
