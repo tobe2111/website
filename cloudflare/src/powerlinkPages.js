@@ -143,9 +143,13 @@ export async function superPowerlink(ctx) {
 // 영구 운영 — 수집이 조용히 멈추면 맨 위에 바로 보이게(2026-12-05 대표 "영구적이어야해")
 async function healthBanner(ctx) {
   const h = await P.collectionHealth(ctx.db, ctx.env);
+  // 5분 크론 자기 점검(powerlinkHealth.js)이 잡은 것 중 위와 겹치지 않는 것 — 네이버 차단·화면 변경·하단/시트 멈춤 등
+  const { healthState } = await import("./powerlinkHealth.js");
+  const seen = new Set(["no_keywords", "email_error", "auto_failed"]);
+  for (const p of (await healthState(ctx.db)).problems || []) if (!seen.has(p.code)) h.problems.push({ level: "err", msg: p.msg });
   const c = h.counts;
   const line = `광고주 ${c.total.toLocaleString()}곳 · 사업자번호 ${c.biz.toLocaleString()}곳 · 이메일 ${c.email.toLocaleString()}곳 · 키워드 ${c.keywords}개`;
-  if (!h.problems.length) return `<div class="flash flash-ok" style="margin:0 0 12px">정상 작동 중 — ${line}. 데이터는 매주 자동 백업됩니다.</div>`;
+  if (!h.problems.length) return `<div class="flash flash-ok" style="margin:0 0 12px">정상 작동 중 — ${line}. 데이터는 매주 자동 백업되고, 멈추면 알림 문자 · 메일로 알려 드립니다(챗봇 상담함 설정의 알림 번호 · 메일).</div>`;
   const worst = h.problems.some((p) => p.level === "err") ? "err" : "wait";
   return `<div class="flash flash-${worst === "err" ? "err" : "err"}" style="margin:0 0 12px">
     <b>${worst === "err" ? "수집이 멈췄습니다" : "확인이 필요합니다"}</b> — ${line}

@@ -462,6 +462,18 @@ export async function runCron(cron, env, now = Date.now()) {
         const full = await (await import("./keys.js")).withStoredKeys(env, env.DB, null).catch(() => env);
         await PLm.runEmailLookup(full, { nowMs: now, limit: PLm.EMAIL_PER_TICK }).catch(logErr("email"));
       }
+      // 자기 점검 — '돌았나' 가 아니라 '결과가 나오나' 를 본다. 새 문제는 운영사에게 문자 · 메일로(같은 문제는 하루 한 번)
+      await (await import("./powerlinkHealth.js")).runHealth(env, { nowMs: now, alert: async (problems) => {
+        const full = await (await import("./keys.js")).withStoredKeys(env, env.DB, null).catch(() => env);
+        const { chatSettings } = await import("./chat.js");
+        const s = await chatSettings(env.DB);
+        const lines = problems.map((p) => `· ${p.msg}`).join("\n");
+        const { sendSms, smsReady } = await import("./notify.js");
+        if (s.alertPhones && smsReady(full)) await sendSms(full, { to: s.alertPhones, text: `[유어팀] 파워링크 수집 점검 — ${problems.map((p) => p.msg).join(" / ")}`.slice(0, 300) }).catch(() => {});
+        const { sendEmail, emailEnabled, mailShell } = await import("./email.js");
+        if (s.notify && emailEnabled(full)) await sendEmail(full, { to: s.notify, subject: `[파워링크] 수집 점검에서 문제 ${problems.length}건`,
+          html: mailShell("파워링크 수집 점검", `<p style="white-space:pre-wrap">${lines.replace(/</g, "&lt;")}</p><p>운영사 화면 /super/powerlink 맨 위에서도 볼 수 있습니다.</p>`, "유어팀") }).catch(() => {});
+      } }).catch(logErr("health"));
     }
   } catch (e) {
     error = String((e && e.message) || e).slice(0, 300);
