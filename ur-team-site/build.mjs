@@ -682,7 +682,7 @@ function renderRaw(raw, file, route, lang, post, hub) {
 // 상품 · 서비스 페이지 맨 아래(상담 안내 바로 위)에 그 주제의 최신 글 3편을 붙인다.
 // [블로그 주제(전체 보기가 가는 곳), 이 페이지에 맞는 글을 고르는 조건]. 조건에 맞는 글이 3편이 안 되면 같은 주제의 최신 글로 채운다.
 const PAGE_TOPIC = {
-  "/ax/": ["마케팅 전략 · 성과", (p) => /ai-|report|in-house|conversion-tracking|utm|kpi/.test(p.slug) && p.category === "마케팅 전략 · 성과"],
+  "/ax/": ["마케팅 전략 · 성과", (p) => /ai-|automation|report|in-house|conversion-tracking|utm|kpi/.test(p.slug) && p.category === "마케팅 전략 · 성과"],
   "/marketing/": ["마케팅 전략 · 성과", (p) => p.category === "마케팅 전략 · 성과"],
   "/marketing/naver/": ["네이버 광고", (p) => p.category === "네이버 광고"],
   "/marketing/naver-marketing/": ["네이버 광고", (p) => /naver|power-link|place|smartplace|blog-cafe/.test(p.slug) && p.category !== "병원 마케팅"],
