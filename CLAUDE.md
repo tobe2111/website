@@ -91,6 +91,7 @@
 - 2026-12-05: **쇼핑몰(온등 · 아득) 관리자 연결** — 쇼핑몰 자체는 다른 곳에서 만들고, 관리자 '쇼핑몰' 탭(`tobe2111` 만)에서 주문 · 상품 · 재고 · 마진을 본다.
   쇼핑몰 서버 → `POST /api/shop/ingest`(Authorization: Bearer = Pages Secret `SHOP_KEY`, 열쇠 없으면 503): `{type:"order"|"product"|"cost", data}` 또는 `{items:[…]}` → KV `shop:o:` · `shop:p:` · `prod:`.
   관리자에서 바꾼 상태 · 송장은 `GET /api/shop/ingest?since=밀리초` 로 쇼핑몰이 가져간다(관리자가 바꾼 상태는 다시 보내도 유지, 쇼핑몰의 취소 · 환불만 덮어씀).
+  환불(2026-12-05): 쇼핑몰 탭 주문 줄 '환불' → `POST /api/admin/shop/refund {id, amount?, reason}` → 토스 `/v1/payments/{paymentKey}/cancel`(키 = `SHOP_TOSS_SECRET_KEY` 있으면 그것, 없으면 `TOSS_SECRET_KEY`, Idempotency-Key 로 두 번 환불 방지) → 상태 'refunded' · 쇼핑몰이 GET ?since 로 가져감. paymentKey 는 주문 `paymentKey` 또는 `pay` 의 마지막 '·' 조각. 부분 환불 지원.
   원가표에 판매가 · 결제 수수료 % · 판매자 부담 배송비 → 개당 남는 돈 = 판매가 − 부가세(1/11) − 수수료 − 배송비 − 원가. 상품과 원가표는 SKU 또는 이름으로 짝지음.
 - 2026-12-05: **쇼핑몰 본체를 직접 만듦 — shop.ur-team.com (아득 · 온등)**. 같은 Pages `urteam-homepage` 의 `_worker.js` 가 shop 주소를 받는다([shop] 구역).
   - 페이지: `ur-team-site/shop/build-shop.mjs`(build.mjs 가 부름) → `dist/shop/**`. 링크는 `/shop/…` 으로 쓰고, shop 주소에서는 워커가 HTMLRewriter 로 `/shop` 머리를 뗀다.

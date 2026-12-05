@@ -683,9 +683,10 @@ function renderRaw(raw, file, route, lang, post, hub) {
 // 상품 · 서비스 페이지 맨 아래(상담 안내 바로 위)에 그 주제의 최신 글 3편을 붙인다.
 // [블로그 주제(전체 보기가 가는 곳), 이 페이지에 맞는 글을 고르는 조건]. 조건에 맞는 글이 3편이 안 되면 같은 주제의 최신 글로 채운다.
 const PAGE_TOPIC = {
-  "/ax/": ["마케팅 전략 · 성과", (p) => /ai-|report|in-house|conversion-tracking|utm|kpi/.test(p.slug) && p.category === "마케팅 전략 · 성과"],
+  "/ax/": ["마케팅 전략 · 성과", (p) => /ai-|automation|report|in-house|conversion-tracking|utm|kpi/.test(p.slug) && p.category === "마케팅 전략 · 성과"],
   "/marketing/": ["마케팅 전략 · 성과", (p) => p.category === "마케팅 전략 · 성과"],
   "/marketing/naver/": ["네이버 광고", (p) => p.category === "네이버 광고"],
+  "/marketing/naver-marketing/": ["네이버 광고", (p) => /naver|power-link|place|smartplace|blog-cafe/.test(p.slug) && p.category !== "병원 마케팅"],
   "/marketing/ai-marketing/": ["네이버 광고", (p) => /roas|conversion|report|bid|negative|keyword|coupang/.test(p.slug) && /광고/.test(p.category)],
   "/marketing/google/": ["구글 · 인스타그램 광고", (p) => /google|retargeting|search-ads-vs-display/.test(p.slug)],
   "/marketing/meta/": ["구글 · 인스타그램 광고", (p) => /meta-|instagram/.test(p.slug)],
@@ -841,7 +842,9 @@ function renderPosts(lang) {
     "해외 수출": ["우리 제품, 수출할 수 있을까요?", "품목 · 국가에 맞춰 무료로 먼저 검토해 드립니다."],
     "국내 유통": ["우리 제품에 맞는 판로가 궁금하다면", "공구 · 라이브커머스 · 납품 중 맞는 길을 무료로 짚어 드립니다."],
     "3D프린팅": ["이 모델, 출력하면 얼마일까요?", "파일을 올리면 재료별 출력 견적을 바로 드립니다."] };
+  const isAx = (p) => /automation|ai-adoption|(^|-)ax(-|$)/.test(p.slug || "");
   const askOf = (p) => EN_ ? ["How would this apply to your business?", "Free consultation. Leave your number and we will call you back."]
+    : isAx(p) ? ["우리 회사는 무엇부터 자동화할까요?", "반복 업무를 함께 짚고 자동화 순서를 무료로 제안해 드립니다."]
     : ASK[p.category] || ["우리 업종에는 어떤 광고가 맞을까요?", "광고비 대비 문의가 나는 채널을 무료로 짚어 드립니다."];
   const askHref = (p) => !EN_ && p.category === "3D프린팅" ? "/3d-printing/#quote" : "#ask";
   const askBtn = (p) => EN_ ? "Free consultation" : p.category === "3D프린팅" ? "출력 견적 받기" : "무료 상담 받기";
@@ -1030,7 +1033,7 @@ const L = {
 const addrLine = (a) => a && (a.lang === "en" ? [a.streetAddress, a.addressLocality, a.addressRegion, "Korea"] : [a.addressRegion, a.addressLocality, a.streetAddress]).filter(Boolean).join(a.lang === "en" ? ", " : " ");
 
 // 마케팅 상품을 소개하는 순서 (홈페이지 문구 순서와 같게)
-const MK_ORDER = ["hospital", "global-patients", "naver", "google", "meta", "blog-marketing", "daangn", "momcafe", "place", "experience", "press"];
+const MK_ORDER = ["hospital", "global-patients", "naver-marketing", "naver", "google", "meta", "blog-marketing", "daangn", "momcafe", "place", "experience", "press"];
 const TOOLS = /^\/(3d-tools|3d-converter|3d-viewer)\//;
 // 한 언어의 페이지를 소개 순서대로 묶는다: 첫 화면 · 사업 분야 · 마케팅 상품 · 3D 도구 · 그 밖 · 블로그 글
 function grouped(lang) {
