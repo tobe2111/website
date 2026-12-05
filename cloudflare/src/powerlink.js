@@ -514,7 +514,8 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = FOOTER
   const rows = await D.all(db, `SELECT key, url, biz_no, email FROM powerlink_ads
     WHERE footer_at = '' OR footer_at < datetime('now', ?) ORDER BY (footer_at = '') DESC, last_seen DESC LIMIT ?`,
     `-${FOOTER_REFRESH_DAYS} days`, limit * 3);
-  const consent = await consentSet(db);
+  const mode = await footerMode(db); // 'contract' 면 계약으로 수집 동의 확보 — 하단 이메일을 전부 수집(운영사가 콘솔에서 켠다)
+  const consent = mode.on ? null : await consentSet(db);
   let done = 0, found = 0;
   for (const r of rows) {
     if (done >= limit) break;
@@ -534,9 +535,9 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = FOOTER
       footer_has_email=?, footer_at=datetime('now'), footer_error=? WHERE key=?`,
       noEmail(i.biz_name), noEmail(i.ceo), i.biz_no, noEmail(i.address), i.phone, noEmail(i.mail_order_no), i.inquiry_url,
       i.has_email ? 1 : 0, (i.biz_no || i.biz_name || i.phone || i.address) ? "" : "하단에서 사업자 정보를 찾지 못함", r.key);
-    // 수집 동의를 받은 곳만 하단 이메일 주소를 저장한다(공공 원부에서 이미 찾은 이메일은 덮지 않는다)
-    if (!r.email && i.emails && i.emails.length && consented(consent, r.url, i.biz_no || r.biz_no)) {
-      await D.run(db, "UPDATE powerlink_ads SET email=?, email_source='footer_consent' WHERE key=? AND email=''", i.emails[0].slice(0, 254), r.key);
+    // 계약 모드면 전부, 아니면 수집 동의를 받은 곳만 하단 이메일 주소를 저장한다(공공 원부에서 이미 찾은 이메일은 덮지 않는다)
+    if (!r.email && i.emails && i.emails.length && (mode.on || consented(consent, r.url, i.biz_no || r.biz_no))) {
+      await D.run(db, "UPDATE powerlink_ads SET email=?, email_source=? WHERE key=? AND email=''", i.emails[0].slice(0, 254), mode.on ? "footer_contract" : "footer_consent", r.key);
     }
   }
   return { opened: done, found };
@@ -728,7 +729,7 @@ export const EMAIL_BATCH = 100;      // 유어딜이 한 묶음에서 원부에 
 export const EMAIL_PER_DAY = 1000;   // 09시 일일 작업 — 묶음 10번
 export const EMAIL_MAX_TRIES = 7;
 const EMAIL_SOURCES = new Set(["commerce", "govreg", "registry"]); // 공공 원부 출처만 받는다
-export const EMAIL_SOURCE_LABEL = { commerce: "통신판매업 신고", govreg: "공공 등록 정보", registry: "사업자 원부", footer_consent: "홈페이지 하단 · 수집 동의" };
+export const EMAIL_SOURCE_LABEL = { commerce: "통신판매업 신고", govreg: "공공 등록 정보", registry: "사업자 원부", footer_consent: "홈페이지 하단 · 수집 동의", footer_contract: "홈페이지 하단 · 계약 동의" };
 export const EMAIL_WARN = "확인용 · 영업 메일 발송 금지";
 const EMAIL_OK = /^[^\s@<>"',;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 export const EMAIL_STATE = "powerlink_email_state";
@@ -899,5 +900,24 @@ export async function saveConsents(db, list) {
     }
   }
   return added;
+}
+
+// ---- 하단 이메일 수집 모드 (계약 동의) ----
+// 운영사(대표)가 네이버 · 구글 공식 에이전시와 'DB 수집 시 수집 동의 확보' 계약을 맺은 경우에만 켠다.
+// 켜면 하단 이메일을 전부 수집한다(출처 footer_contract). 켠 사람 · 켠 날 · 계약 근거를 함께 기록해 둔다(책임 소재).
+// 끄면 다시 '수집 동의' 목록에 있는 곳만 모은다. 이미 모은 주소는 지우지 않는다(끌 때 지우려면 운영사가 따로).
+// ⚠️ 이 이메일로도 동의 없이 광고 메일을 보내는 것은 별개로 정보통신망법 제50조(수신 동의) 위반이다 — '확인용 · 발송 금지' 표시는 유지.
+export const FOOTER_MODE_KEY = "powerlink_footer_mode";
+export async function footerMode(db) {
+  let v = {}; try { v = JSON.parse((await D.getSetting(db, FOOTER_MODE_KEY)) || "{}"); } catch {}
+  return { on: v.on === true, note: String(v.note || ""), by: String(v.by || ""), at: String(v.at || "") };
+}
+export async function saveFooterMode(db, { on, note = "", by = "", nowMs = Date.now() }) {
+  const cur = await footerMode(db);
+  const next = { on: !!on, note: String(note || cur.note).slice(0, 300), by: by || cur.by, at: on ? new Date(nowMs).toISOString() : cur.at };
+  await D.setSetting(db, FOOTER_MODE_KEY, JSON.stringify(next));
+  // 계약 모드를 켜면, 이미 하단을 읽어 둔(이메일 있는) 곳을 다시 읽어 주소를 가져오게 한다
+  if (on && !cur.on) await D.run(db, "UPDATE powerlink_ads SET footer_at='' WHERE email='' AND footer_has_email=1");
+  return next;
 }
 

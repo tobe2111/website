@@ -236,7 +236,33 @@ async function emailPanel(ctx) {
       : `<p class="panel-hint">${st.at ? `마지막: ${when(st.at)} · ${st.asked | 0}곳 물어 ${st.matched | 0}곳 찾음` : "아직 한 번도 돌지 않았습니다 — 사업자번호를 읽는 대로 5분마다 돕니다."}
         ${st.error ? ` · <span class="badge badge-wait">${esc(st.error)}</span>` : ""}</p>
         <form method="post" action="${HERE}/email/run"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><button class="btn btn-ghost btn-sm">지금 한 번 찾기</button></form>`}
+    ${await footerModeBlock(ctx)}
   </section>`;
+}
+// 하단 이메일 '계약 동의' 모드 — 공식 에이전시와 'DB 수집 시 동의 확보' 계약을 맺은 경우에만 켠다.
+async function footerModeBlock(ctx) {
+  const { db, csrf } = ctx;
+  const m = await P.footerMode(db);
+  const got = await D.first(db, "SELECT SUM(CASE WHEN email_source='footer_contract' AND email<>'' THEN 1 ELSE 0 END) AS c FROM powerlink_ads");
+  return `<div class="panel" style="margin-top:12px;border:1px solid #e3b7b7;background:#fff8f8">
+    <h3 style="margin:0 0 6px">홈페이지 하단 이메일 — 계약 동의 모드 ${m.on ? '<span class="badge badge-ok">켜짐</span>' : '<span class="badge badge-wait">꺼짐</span>'}</h3>
+    <p class="panel-hint">기본은 <b>꺼짐</b>입니다. 꺼져 있으면 '수집 동의' 탭에 올린 곳만 하단 이메일을 모읍니다.
+      네이버 · 구글 <b>공식 에이전시와 'DB 수집 시 수집 동의를 확보한다'는 계약</b>을 맺은 경우에만 켜세요. 켜면 하단 이메일을 전부 모읍니다(확인용 · 발송 금지 표시 유지).</p>
+    <p class="flash flash-err">⚠️ 동의 없는 수집은 정보통신망법 제50조의2(형사처벌)입니다. 켜는 것은 '계약으로 동의를 확보했다'는 <b>운영사의 책임 아래</b> 하는 결정이며, 켠 사람 · 날짜 · 계약 근거가 기록됩니다.</p>
+    ${m.on ? `<p>계약 모드로 모은 곳 ${(got && got.c | 0).toLocaleString()}곳 · 켠 날 ${m.at ? when(m.at) : "-"}${m.note ? ` · 근거: ${esc(m.note)}` : ""}</p>` : ""}
+    <form method="post" action="${HERE}/footer-mode">
+      <input type="hidden" name="_csrf" value="${esc(csrf)}" />
+      <input type="hidden" name="on" value="${m.on ? "0" : "1"}" />
+      ${m.on ? "" : `<label style="display:block;margin:6px 0">계약 근거(예: 네이버 공식 대행 ○○ 계약 2026-12-05) <input name="note" style="width:100%" placeholder="어느 에이전시 · 계약일 등" /></label>`}
+      <button class="btn ${m.on ? "btn-ghost" : "btn-primary"} btn-sm" onclick="return confirm('${m.on ? "계약 동의 모드를 끕니다. 이미 모은 이메일은 남습니다." : "계약으로 수집 동의를 확보했다는 책임 아래 켭니다. 계속할까요?"}')">${m.on ? "끄기" : "계약 동의 모드 켜기"}</button>
+    </form>
+  </div>`;
+}
+export async function superPowerlinkFooterMode(ctx) {
+  const { db, form, user } = ctx;
+  const on = form.get("on") === "1";
+  const m = await P.saveFooterMode(db, { on, note: form.get("note") || "", by: (user && (user.email || user.name)) || "운영사" });
+  return back(`${HERE}#email`, on ? `계약 동의 모드를 켰습니다 — 하단 이메일을 전부 모읍니다(확인용 · 발송 금지). 근거: ${m.note || "(미기재)"}` : "계약 동의 모드를 껐습니다. 이미 모은 이메일은 남아 있습니다.");
 }
 export async function superPowerlinkEmailRun(ctx) {
   const r = await P.runEmailLookup(ctx.env);
