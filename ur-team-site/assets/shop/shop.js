@@ -177,7 +177,7 @@
       var trail = tk && tk.ev.length ? '<div class="od__trk"><p><b>' + esc(tk.label || "배송 현황") + '</b> <span class="muted">· ' + esc(when(tk.at)) + " 기준</span></p><ol>" +
         tk.ev.map(function (e, i) { return "<li" + (i ? "" : ' class="now"') + "><time>" + esc(when(e.t)) + "</time><span>" + esc(e.s || e.d) + (e.l ? " · " + esc(e.l) : "") + (e.s && e.d && e.d !== e.s ? '<small>' + esc(e.d) + "</small>" : "") + "</span></li>"; }).join("") + "</ol></div>"
         : tk && o.status === "shipped" ? '<p class="muted">택배사에 아직 기록이 없어요. 보통 상품을 맡긴 날 저녁이나 다음 날부터 보여요.</p>' : "";
-      od.innerHTML = '<div class="od__card">' + (o.fresh ? '<p class="eyebrow">THANK YOU</p>' : "") + "<h1>" + (o.fresh ? "주문이 완료되었어요" : "주문 " + esc(o.no)) + '</h1><p class="muted">주문 번호 <b>' + esc(o.no) + "</b> · " + esc(o.date) + "</p>" +
+      od.innerHTML = '<div class="od__card">' + "<h1>" + (o.fresh ? "주문을 받았습니다" : "주문 " + esc(o.no)) + '</h1><p class="muted">주문 번호 <b>' + esc(o.no) + "</b> · " + esc(o.date) + "</p>" +
         (at == null ? '<p><b>' + esc(o.label) + "</b></p>" : '<ol class="od__steps">' + steps.map(function (s, i) { return "<li" + (i <= at ? ' class="on"' : "") + ">" + s + "</li>"; }).join("") + "</ol>") +
         (o.track ? '<p>택배 <b>' + esc(o.carrier) + " " + esc(o.track) + "</b>" + (o.trackUrl ? ' · <a href="' + esc(o.trackUrl) + '" target="_blank" rel="noopener">택배사 홈페이지에서 보기</a>' : "") + "</p>" : "") + trail +
         "<table>" + o.items.map(function (i) { return "<tr><td>" + esc(i.name) + (i.option ? " · " + esc(i.option) : "") + " × " + i.qty + "</td><td>" + won(i.price * i.qty) + "</td></tr>"; }).join("") +
