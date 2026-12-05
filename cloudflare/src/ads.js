@@ -147,6 +147,9 @@ export function normalizeSettings(input, prev) {
 }
 
 // ---------- 저장소 ----------
+// 'AI 관리' — 매일 아침 8시 분석 · 자동 운영 대상. 기본 켜짐(옛 줄은 값이 없으면 켜짐으로). '리포트 · 메일 발송'(enabled)과는 따로:
+// 발송을 꺼도 분석 · 관리는 하고, 관리를 끄면 그 고객은 아침 실행에서 빠짐
+export const isManaged = (c) => !!c && (c.managed == null || c.managed === "" || Number(c.managed) === 1);
 export const listClients = (db) => D.all(db, "SELECT * FROM ads_clients ORDER BY enabled DESC, last_cost DESC, name");
 export const getClient = (db, id) => D.first(db, "SELECT * FROM ads_clients WHERE customer_id=?", String(id));
 export const getClientByToken = (db, token) => D.first(db, "SELECT * FROM ads_clients WHERE token=?", String(token));
@@ -160,7 +163,7 @@ export async function getReport(db, id) {
 export function clientOut(r) {
   const o = {
     name: r.name, naverName: r.naver_name, loginId: r.login_id, email: r.email,
-    margin: r.margin, organic: r.organic, minClicks: r.min_clicks, vat: !!r.vat, enabled: !!r.enabled,
+    margin: r.margin, organic: r.organic, minClicks: r.min_clicks, vat: !!r.vat, enabled: !!r.enabled, managed: isManaged(r),
     token: r.token, memo: r.memo, addedAt: r.added_at, frequency: r.frequency || "daily",
     phone: r.phone || "", alimtalk: !!r.alimtalk, metaAccountId: r.meta_account_id || "", googleCustomerId: r.google_customer_id || "",
     startedAt: r.started_at || "", tuning: parseTuning(r.tuning), maxBid: Number(r.max_bid) || 0,
@@ -365,12 +368,13 @@ export async function handleApi({ env, db, url, request }) {
     return jres(out);
   }
   if (path === "/ads/api/credentials") {
-    // 자동 실행이 광고 계정마다 그 계정의 키로 부르도록 — 발송 켜진 고객 중 키를 저장한 곳만, 연동 키로만
+    // 자동 실행이 광고 계정마다 그 계정의 키로 부르도록 — 'AI 관리' 켜진 고객 중 키를 저장한 곳만, 연동 키로만
+    // (예전엔 '메일 발송'이 켜진 고객만 내줘서, 발송을 아무도 안 켠 날은 아침 실행이 아무 고객도 보지 않았음)
     if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const out = [];
     // ?all=1 — 시험 실행: 발송을 아직 안 켠 계정의 키도 (그 실행은 메일을 운영사에게만 보내고 광고를 바꾸지 않음)
     const everyone = url.searchParams.get("all") === "1";
-    for (const c of await D.all(db, `SELECT customer_id, name, naver_creds FROM ads_clients WHERE ${everyone ? "" : "enabled=1 AND "}naver_creds != ''`)) {
+    for (const c of await D.all(db, `SELECT customer_id, name, naver_creds FROM ads_clients WHERE ${everyone ? "" : "managed=1 AND "}naver_creds != ''`)) {
       const k = await openCreds(env, c.naver_creds, c.customer_id);
       if (k) out.push({ customerId: c.customer_id, name: c.name, apiKey: k.apiKey, secret: k.secret });
     }
@@ -1303,7 +1307,8 @@ const MAX_TRIALS = 15;      // 동시에 시험 중인 새 키워드 수 한도
 const isMonday = (today) => new Date(Date.parse(today + "T00:00:00Z")).getUTCDay() === 1;
 export async function autopilotRun(env, db, client, task, opts = {}, today = kstToday()) {
   if (!AUTOPILOT_TASKS.includes(task)) return { error: "알 수 없는 일입니다." };
-  if (!client || !client.enabled || !client.autopilot) return { ok: true, skipped: "자동 운영이 꺼져 있음", done: [] };
+  if (!client || !client.autopilot) return { ok: true, skipped: "자동 운영이 꺼져 있음", done: [] };
+  if (!isManaged(client)) return { ok: true, skipped: "AI 관리가 꺼진 고객", done: [] };
   if (PLUS_TASKS.includes(task) && !client.autopilot_plus) return { ok: true, skipped: "확장 운영이 꺼져 있음", done: [] };
   if ((await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1") return { ok: true, skipped: "운영사가 자동 운영을 전체 멈춤", done: [] };
   // 판단 기준(마진)을 고객에게 확인하기 전에는 계정을 바꾸지 않는다 — 마진이 틀리면 켤 것을 끄고 끌 것을 켬
@@ -1934,9 +1939,9 @@ export async function connectionCheck(env, db, opts = {}) {
   add(age <= 2 ? "ok" : "warn", "매일 자동 실행", last ? (age <= 2 ? "잘 다녀가고 있음" : `마지막 실행이 ${Math.floor(age)}일 전 — GitHub Actions 가 멈췄는지 확인`)
     : "아직 한 번도 안 다녀감 — GitHub 에 DASHBOARD_URL · DASHBOARD_TOKEN 을 넣었는지 확인");
   // 발송을 켠 고객 + 키를 넣어 둔 고객 (발송을 켜기 전에 키가 맞는지 먼저 볼 수 있게) — 발송 켠 고객을 앞에
-  const clients = (await D.all(db, `SELECT customer_id, name, naver_creds, enabled FROM ads_clients
+  const clients = (await D.all(db, `SELECT customer_id, name, naver_creds, enabled, managed FROM ads_clients
     WHERE enabled=1 OR naver_creds != '' ORDER BY enabled DESC, customer_id`));
-  const onCount = clients.filter((c) => c.enabled).length;
+  const onCount = clients.filter((c) => isManaged(c)).length;
   const agencyId = String(env.NAVER_ADS_CUSTOMER_ID || "").trim();
   if (naverAdsReady(env) && agencyId) {
     const r = await naverCall(env, agencyId, "GET", "/customer-links", { query: "type=MYCLIENTS", fetchImpl: f });
@@ -1945,7 +1950,7 @@ export async function connectionCheck(env, db, opts = {}) {
   } else if (naverAdsReady(env)) add("warn", "대행사 네이버 키", "키는 있는데 고객번호(CUSTOMER_ID)가 비어 있습니다 — 열쇠 칸에 함께 넣어 주세요");
   else if (!clients.some((c) => c.naver_creds)) add("fail", "네이버 키", "아직 없습니다 — 설정 · 보안 → 열쇠 칸(대행사 키) 또는 고객 설정의 '네이버 API 키' 칸에 넣어 주세요");
   else add("ok", "대행사 네이버 키", "없음 — 고객별 키만 씁니다 (괜찮습니다)");
-  if (!onCount) add("warn", "발송 켜진 고객", "아직 없습니다 — 고객 설정에서 '리포트 · 메일 발송'을 켜야 매일 리포트를 만듭니다");
+  if (!onCount) add("warn", "AI 관리 켜진 고객", "없습니다 — 고객 카드의 'AI 관리 켜기'를 눌러야 매일 아침 8시에 분석 · 관리합니다");
   for (const c of clients.slice(0, CONNCHECK_MAX_CLIENTS)) {
     const creds = c.naver_creds ? await openCreds(env, c.naver_creds, c.customer_id) : null;
     const label = `${c.name || c.customer_id} 광고 계정${c.enabled ? "" : " (발송 꺼짐)"}`;
@@ -2077,6 +2082,18 @@ export async function superAdsAutopilotPause(ctx) {
   await D.setSetting(ctx.db, AUTOPILOT_PAUSE_KEY, pause ? "1" : "0");
   await audit(ctx, pause ? "광고자동운영전체멈춤" : "광고자동운영다시시작", "");
   return back(`${HERE}#autopilot`, pause ? "모든 고객의 자동 운영을 멈췄습니다. 리포트 · 메일은 그대로 나갑니다." : "자동 운영을 다시 시작했습니다. 다음 아침 실행부터 켜진 고객에 적용됩니다.");
+}
+
+// 고객 카드의 'AI 관리' 켜기 · 끄기 — 끄면 매일 아침 분석 · 자동 운영에서 빠짐 (메일 발송 설정은 그대로)
+export async function superAdsManaged(ctx) {
+  const c = await getClient(ctx.db, ctx.params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  const f = await ctx.request.formData().catch(() => null);
+  const on = f ? f.get("on") === "1" : !isManaged(c);
+  await D.run(ctx.db, "UPDATE ads_clients SET managed=? WHERE customer_id=?", on ? 1 : 0, c.customer_id);
+  await audit(ctx, on ? "광고AI관리켬" : "광고AI관리끔", `고객번호 ${c.customer_id}`);
+  return back(`${HERE}#c-${c.customer_id}`, on ? `${c.name}: AI 관리를 켰습니다. 내일 아침 8시부터 매일 분석하고, 자동 운영이 켜져 있으면 광고도 손봅니다.`
+    : `${c.name}: AI 관리를 껐습니다. 내일부터 아침 분석 · 자동 운영에서 빠집니다.`);
 }
 
 export async function superAdsTuningReset(ctx) {

@@ -1213,7 +1213,7 @@ test("연결 점검: 발송을 켜기 전이어도 키를 넣은 고객은 '네�
   const labels = r.rows.map((x) => `${x.s} ${x.label} ${x.msg}`);
   assert.ok(!labels.some((l) => /^fail 네이버 키/.test(l)), labels.join("\n"));
   assert.ok(labels.some((l) => /^ok 키만넣음 광고 계정 \(발송 꺼짐\) 캠페인 1개/.test(l)), labels.join("\n"));
-  assert.ok(labels.some((l) => /^warn 발송 켜진 고객/.test(l)));
+  assert.ok(!labels.some((l) => /^warn AI 관리 켜진 고객/.test(l)));      // 발송을 안 켜도 AI 관리는 기본 켜짐 — 매일 분석함
 });
 
 test("분석용 데이터: 숫자 이름 · 짧은 이름 · 숫자형 고객번호 · 사이트 주소도 안전하게 (금액 · 키워드는 그대로)", async () => {
@@ -1267,19 +1267,19 @@ test("자동 실행 깨우기: 키가 있으면 '지금 실행' · 아침 리포
   const fx = async (u, init) => { calls.push({ u: String(u), b: JSON.parse(init.body), auth: init.headers.authorization }); return { ok: true, status: 204 }; };
   const at = (kstIso) => Date.parse(kstIso + "+09:00");
   // 키 없으면 아무것도 안 함
-  assert.equal((await kickAds({ DB: db }, at("2026-12-02T07:30:00"), fx)).skipped, "no-token");
+  assert.equal((await kickAds({ DB: db }, at("2026-12-02T08:10:00"), fx)).skipped, "no-token");
   const env2 = { DB: db, GITHUB_ACTIONS_TOKEN: "github_pat_" + "a".repeat(40) };
-  // 07:30, 오늘 실행이 안 다녀감 → 매일 리포트 시작 (send)
-  let r = await kickAds(env2, at("2026-12-02T07:30:00"), fx);
+  // 08:10, 오늘 실행이 안 다녀감 → 매일 리포트 시작 (send)
+  let r = await kickAds(env2, at("2026-12-02T08:10:00"), fx);
   assert.deepEqual(r.done, ["daily"]);
   assert.match(calls[0].u, /tobe2111\/revate\/actions\/workflows\/naver-ads-report\.yml\/dispatches$/);
   assert.deepEqual(calls[0].b, { ref: "main", inputs: { mode: "send" } });
   assert.match(calls[0].auth, /^Bearer github_pat_/);
   // 10분 뒤엔 또 시작하지 않음 (1시간 간격, 최대 2번)
-  r = await kickAds(env2, at("2026-12-02T07:40:00"), fx);
+  r = await kickAds(env2, at("2026-12-02T08:20:00"), fx);
   assert.deepEqual(r.done, []);
   // 자동 실행이 다녀갔으면 다시 시작하지 않음
-  await D.setSetting(db, A.SYNC_LAST_KEY, new Date(at("2026-12-02T07:50:00")).toISOString());
+  await D.setSetting(db, A.SYNC_LAST_KEY, new Date(at("2026-12-02T08:30:00")).toISOString());
   r = await kickAds(env2, at("2026-12-02T08:45:00"), fx);
   assert.deepEqual(r.done, []);
   // 09:12 → 이상 감지 한 번, 같은 시간엔 다시 안 함
@@ -1316,12 +1316,21 @@ test("시험용 한 번에 켜기: 꺼진 고객 모두 발송 켜고, 빈 메�
   assert.notEqual(denied.status, 303);
 });
 
-test("연동 API credentials: 기본은 발송 켠 고객 키만, ?all=1(시험 실행)은 키를 넣은 모든 고객", async () => {
+test("연동 API credentials: 기본은 'AI 관리' 켠 고객 키(메일 발송이 꺼져도), ?all=1(시험 실행)은 키를 넣은 모든 고객", async () => {
   const { sealCreds } = await import("../src/naverAds.js");
-  await A.syncClients(env.DB, [{ id: "88001", name: "꺼짐" }]);
-  await D.run(env.DB, "UPDATE ads_clients SET enabled=0, naver_creds=? WHERE customer_id='88001'", await sealCreds(env, { apiKey: "k".repeat(20), secret: "s".repeat(20) }, "88001"));
+  await A.syncClients(env.DB, [{ id: "88001", name: "꺼짐" }, { id: "88002", name: "발송만 꺼짐" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=0, managed=0, naver_creds=? WHERE customer_id='88001'", await sealCreds(env, { apiKey: "k".repeat(20), secret: "s".repeat(20) }, "88001"));
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=0, naver_creds=? WHERE customer_id='88002'", await sealCreds(env, { apiKey: "q".repeat(20), secret: "s".repeat(20) }, "88002"));
+  assert.equal(Number((await A.getClient(env.DB, "88002")).managed), 1);       // 새 고객은 기본 'AI 관리' 켜짐
   const base = await (await api("GET", "/ads/api/credentials")).json();
   assert.ok(!base.accounts.some((a) => a.customerId === "88001"));
+  assert.ok(base.accounts.some((a) => a.customerId === "88002"));               // 메일 발송이 꺼져도 매일 아침 분석 · 관리
+  // 콘솔의 'AI 관리' 단추로 켜고 끔
+  await postForm("/super/ads/client/88002/managed", superJar, { on: "0" });
+  assert.equal(Number((await A.getClient(env.DB, "88002")).managed), 0);
+  assert.ok(!(await (await api("GET", "/ads/api/credentials")).json()).accounts.some((a) => a.customerId === "88002"));
+  await postForm("/super/ads/client/88002/managed", superJar, { on: "1" });
+  assert.equal(Number((await A.getClient(env.DB, "88002")).managed), 1);
   const all = await (await api("GET", "/ads/api/credentials?all=1")).json();
   assert.ok(all.accounts.some((a) => a.customerId === "88001" && a.apiKey === "k".repeat(20)));
 });
@@ -1380,17 +1389,17 @@ test("자동 실행 깨우기: 시험 실행이 아침에 다녀가도 실제 �
   await D.setSetting(db, A.SYNC_LAST_KEY, new Date(at("2026-12-03T07:06:00")).toISOString());   // 시험 실행이 다녀감
   const calls = [];
   const ok = async (u, init) => { calls.push(JSON.parse(init.body).inputs.mode); return { ok: true, status: 204 }; };
-  assert.deepEqual((await kickAds(env2, at("2026-12-03T07:30:00"), ok)).done, ["daily"]);
+  assert.deepEqual((await kickAds(env2, at("2026-12-03T08:10:00"), ok)).done, ["daily"]);
   assert.deepEqual((await kickAds(env2, at("2026-12-03T08:45:00"), ok)).done, []);      // 받아 줬으면 다시 안 보냄
   const db2 = makeEnv().DB;
   let n = 0;
   const boom = async () => { n++; throw new Error("reset"); };
-  for (const t of ["07:30", "07:35", "07:40", "08:35", "08:40"]) await kickAds({ ...env2, DB: db2 }, at(`2026-12-03T${t}:00`), boom);
+  for (const t of ["08:00", "08:05", "08:10", "09:00", "09:05"]) await kickAds({ ...env2, DB: db2 }, at(`2026-12-03T${t}:00`), boom);
   assert.equal(n, 2);                                                                    // 최대 2번 (1시간 간격)
   // 실제 발송 실행이 다녀가면 그날은 안 보냄
   const db3 = makeEnv().DB;
-  await D.setSetting(db3, A.SEND_LAST_KEY, new Date(at("2026-12-03T07:22:00")).toISOString());
-  assert.deepEqual((await kickAds({ ...env2, DB: db3 }, at("2026-12-03T07:30:00"), ok)).done, []);
+  await D.setSetting(db3, A.SEND_LAST_KEY, new Date(at("2026-12-03T07:52:00")).toISOString());
+  assert.deepEqual((await kickAds({ ...env2, DB: db3 }, at("2026-12-03T08:10:00"), ok)).done, []);
 });
 
 test("목표 ROAS: 고객 설정에 저장되고 자동 실행 sync 응답에 실린다 (범위 밖은 잘림)", async () => {

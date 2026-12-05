@@ -14,7 +14,7 @@ import { RUN_REQ_KEY, SEND_LAST_KEY } from "./ads.js";
 export const ADS_REPO = "tobe2111/revate";
 export const KICK_KEY = "ads_kick_state";
 const KST = 9 * 3600e3;
-const DAILY_FROM = 7 * 60 + 25;     // 07:25 KST (GitHub 예약 07:20 보다 조금 뒤)
+const DAILY_FROM = 8 * 60;          // 08:00 KST — 매일 아침 8시에 모든 'AI 관리' 고객을 봄
 const DAILY_UNTIL = 12 * 60;        // 정오가 지나면 그날은 시작하지 않음 (늦은 오후에 아침 리포트가 가지 않게)
 const DAILY_TRIES = 2;
 const WATCH_HOURS = [9, 23];        // 09~23시 KST
@@ -115,7 +115,7 @@ export async function watchReports(env, now = Date.now(), send = null) {
   if (prev && prev.date === today) return { skipped: "done" };
   const monday = t.getUTCDay() === 1;
   // 리포트를 한 번이라도 받은 고객만 (키를 아직 안 넣었거나 처음 켠 고객까지 세면 매일 거짓 경보)
-  const due = (await D.all(db, "SELECT customer_id, name, frequency, sent_on FROM ads_clients WHERE enabled=1 AND last_at != ''"))
+  const due = (await D.all(db, "SELECT customer_id, name, frequency, sent_on FROM ads_clients WHERE managed=1 AND last_at != ''"))
     .filter((c) => (c.frequency || "daily") === "daily" || ((c.frequency === "weekly") && monday));
   const missing = due.filter((c) => c.sent_on !== today);
   const lastSend = await D.getSetting(db, SEND_LAST_KEY);
