@@ -380,6 +380,33 @@ export function findBizNo(rawHtml, footText = "") {
   return "";
 }
 
+// ---- 하단에서 읽은 칸 다듬기 ----
+// 하단 글자는 사이트마다 제멋대로라 이름표 찌꺼기 · 꼬리 기호 · 직함이 섞여 들어온다(실측: '(상호) : 주식회사 …',
+// '명', '이사', '번호', '… [사업자정보확인]', 홈페이지 편집 안내문이 주소 칸에). 저장 전에 칸마다 다듬고, 말이 안 되면 비운다.
+const KR_REGION = /(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주)/;
+const JUNK_NAME = /^(명|상호|상호명|회사명|법인명|업체명|대표|대표자|대표이사|이사|성명|번호|주소|자|님|사업자|사업자명|정보|확인|-)$/;
+const strip = (v) => String(v || "")
+  .replace(/\[?사업자\s*정보\s*확인\]?/g, " ")
+  // 괄호로 감싼 이름표('(상호)')나 맨 앞 이름표('상호 :')만 떼어 낸다 — '(주)바른' 의 괄호는 남긴다
+  .replace(/^\s*[(（\[]\s*(?:상호|상호명|회사명|법인명|업체명|대표자|대표|성명)\s*[)）\]]\s*[:：.]?\s*/, "")
+  .replace(/^\s*(?:상호명|상호|회사명|법인명|업체명|대표자|성명)\s*[:：]\s*/, "")
+  .replace(/^\s*[:：]\s*/, "")
+  .replace(/[\s|ㅣ│｜·,:：/\-]+$/g, "").replace(/^[\s|ㅣ│｜·,:：/\-]+/, "")
+  .replace(/\s+/g, " ").trim();
+export function tidyFooter(info) {
+  const out = { ...info };
+  const name = strip(info.biz_name);
+  out.biz_name = name.length >= 2 && !JUNK_NAME.test(name) && !/^\d+$/.test(name) ? name.slice(0, 40) : "";
+  const ceo = strip(info.ceo).replace(/\s*(대표|대표이사|님)$/, "");
+  out.ceo = ceo.length >= 2 && !JUNK_NAME.test(ceo) && /^[가-힣A-Za-z ,·/]+$/.test(ceo) ? ceo.slice(0, 30) : "";
+  const addr = strip(info.address);
+  out.address = addr.length >= 6 && (KR_REGION.test(addr) || /[시군구]\s|[로길]\s?\d/.test(addr)) && !/(클릭|수정|저장|예제|입력|버튼)/.test(addr) ? addr.slice(0, 90) : "";
+  // 통신판매업 신고번호: '제2023-서울강남-06642호' 처럼 숫자가 있어야 번호다
+  const mo = strip(info.mail_order_no).replace(/\s*호.*$/, "호");
+  out.mail_order_no = /\d{2,}/.test(mo) && !JUNK_NAME.test(mo) ? mo.slice(0, 40) : "";
+  return out;
+}
+
 export function parseFooter(html, pageUrl = "") {
   const rawHtml = String(html || "");
   const src = rawHtml.replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ");
@@ -407,7 +434,7 @@ export function parseFooter(html, pageUrl = "") {
     try { const u = publicWebUrl(new URL(m[1].replace(/&amp;/g, "&"), pageUrl || undefined)); if (u) { inquiry = u.toString().slice(0, 300); break; } } catch {}
   }
   const emails = footerEmails(rawHtml);
-  return {
+  return tidyFooter({
     has_email: emails.length > 0,
     emails, // 호출부가 동의한 곳에서만 쓴다 — 그 외에는 저장하지 않는다
     biz_name: grab("상호|회사명|법인명|업체명|사업자명", "[^|]{2,40}?", 40),
@@ -417,7 +444,7 @@ export function parseFooter(html, pageUrl = "") {
     phone: noEmail(phone).replace(/\s/g, "-").slice(0, 20),
     mail_order_no: grab("통신판매업\\s*신고(?:번호)?|통신판매\\s*신고(?:번호)?", "[^|]{4,40}?", 40),
     inquiry_url: inquiry,
-  };
+  });
 }
 
 async function readCapped(res) {
@@ -504,11 +531,17 @@ export async function fetchFooter(url) {
 }
 
 /** 5분 크론 — 하단 정보를 아직 안 읽었거나 오래된 광고주 몇 곳을 읽는다 (scheduled.js runCron) */
-export const FOOTER_VERSION = "2"; // 읽는 방식을 고치면 올린다 — 사업자번호를 못 찾았던 곳을 새 방식으로 한 번 더 읽는다
+export const FOOTER_VERSION = "3"; // 읽는 방식을 고치면 올린다 — 사업자번호를 못 찾았던 곳을 새 방식으로 한 번 더 읽는다
 export async function runFooterFill(env, { fetcher = fetchFooter, limit = FOOTER_PER_TICK } = {}) {
   const db = env.DB;
   if ((await D.getSetting(db, "powerlink_footer_v")) !== FOOTER_VERSION) {
     await D.run(db, `UPDATE powerlink_ads SET footer_at='' WHERE biz_no='' AND footer_at<>'' AND footer_error NOT LIKE '업체 홈페이지가 아님%'`);
+    // 이미 읽어 둔 칸도 새 다듬기 규칙으로 한 번 정리한다(다시 열지 않고 DB 안에서만)
+    for (const r of await D.all(db, "SELECT key, biz_name, ceo, address, mail_order_no FROM powerlink_ads WHERE footer_at<>''")) {
+      const t = tidyFooter(r);
+      if (t.biz_name !== r.biz_name || t.ceo !== r.ceo || t.address !== r.address || t.mail_order_no !== r.mail_order_no)
+        await D.run(db, "UPDATE powerlink_ads SET biz_name=?, ceo=?, address=?, mail_order_no=? WHERE key=?", t.biz_name, t.ceo, t.address, t.mail_order_no, r.key);
+    }
     await D.setSetting(db, "powerlink_footer_v", FOOTER_VERSION);
   }
   const rows = await D.all(db, `SELECT key, url, biz_no, email FROM powerlink_ads
