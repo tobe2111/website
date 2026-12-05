@@ -398,7 +398,7 @@ test("운영사 화면 — 자동 선정을 켜면 바로 한 번 고르고, 표
 });
 
 // ---------- 이메일 붙이기 (확인용) ----------
-test("이메일 붙이기 — 사업자번호로 500개씩 묻고, 공공 원부 출처만 받으며, 못 찾은 곳은 하루 한 번씩 7일까지", async () => {
+test("이메일 붙이기 — 사업자번호로 100개씩 묻고, 공공 원부 출처만 받으며, 못 찾은 곳은 하루 한 번씩 7일까지", async () => {
   const base = await env0(); const db = base.DB;
   const ins = (key, biz) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no) VALUES (?,?,?,?,?,1,?)", key, key, "https://" + key, "2026-12-01", "2026-12-01", biz);
   for (let i = 0; i < 600; i++) { const n = String(1000000000 + i); await ins(`s${i}.kr`, `${n.slice(0, 3)}-${n.slice(3, 5)}-${n.slice(5)}`); }
@@ -419,8 +419,8 @@ test("이메일 붙이기 — 사업자번호로 500개씩 묻고, 공공 원부
   };
   const t0 = Date.UTC(2026, 11, 3, 0);
   const r = await P.runEmailLookup(env, { fetchImpl, nowMs: t0 });
-  assert.equal(sent.length, 2, "500개씩 나눠 보낸다");
-  assert.equal(sent[0].length, 500);
+  assert.equal(sent.length, 7, "100개씩 나눠 보낸다(601개 → 7번)");
+  assert.equal(sent[0].length, 100);
   assert.ok(sent.flat().every((n) => /^\d{10}$/.test(n)), "숫자 10자리만 보낸다");
   assert.equal(sent.flat().filter((n) => n === "9998877777").length, 1, "같은 사업자번호는 한 번만");
   assert.equal(r.matched, 1);
@@ -679,4 +679,28 @@ test("이메일 조회는 5분 작업에서 수시로 — 새 사업자번호가
     await runCron(CRON.webhooks, env, at + 10 * 60e3);
     assert.equal(calls.length, 1, "못 찾은 곳은 하루 지나서 다시");
   } finally { globalThis.fetch = real; }
+});
+
+test("이메일 조회 응답 — 영업 상태(폐업 등)를 남기고, 가려진 곳은 그만 묻고, 유어딜이 못 물은 곳은 횟수에 안 센다 · 100개씩", async () => {
+  const base = await env0(); const db = base.DB;
+  const ins = (k, biz) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no) VALUES (?,?,?,?,?,1,?)", k, k, "https://" + k, "2026-12-05", "2026-12-05", biz);
+  for (let i = 0; i < 150; i++) { const n = String(2000000000 + i); await ins(`z${i}.kr`, `${n.slice(0, 3)}-${n.slice(3, 5)}-${n.slice(5)}`); }
+  const env = { DB: db, URDEAL_LOOKUP_KEY: "k".repeat(20) };
+  const sizes = [];
+  const fetchImpl = async (u, init) => {
+    const nos = JSON.parse(init.body).business_nos; sizes.push(nos.length);
+    return new Response(JSON.stringify({ matches: nos.includes("2000000000") ? [{ business_no: "2000000000", email: "ok@shop.kr", source: "commerce", status: "계속" }] : [],
+      status: Object.fromEntries(nos.map((n) => [n, n === "2000000001" ? "폐업" : "계속"])),
+      masked: nos.includes("2000000002") ? ["2000000002"] : [], queued: nos.includes("2000000003") ? ["2000000003"] : [] }));
+  };
+  await P.runEmailLookup(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 5, 16) });
+  assert.deepEqual(sizes, [100, 50], "100개씩 나눠 묻는다(유어딜이 묶음 전부를 바로 조회하도록)");
+  const g = async (k) => ({ ...(await D.first(db, "SELECT email, biz_status, email_masked, email_tries FROM powerlink_ads WHERE key=?", k)) });
+  assert.deepEqual(await g("z0.kr"), { email: "ok@shop.kr", biz_status: "계속", email_masked: 0, email_tries: 1 });
+  assert.equal((await g("z1.kr")).biz_status, "폐업");
+  assert.deepEqual(await g("z2.kr"), { email: "", biz_status: "계속", email_masked: 1, email_tries: P.EMAIL_MAX_TRIES }, "가려진 곳은 그만 묻는다");
+  assert.equal((await g("z3.kr")).email_tries, 0, "유어딜이 이번에 못 물은 곳은 횟수에 세지 않는다");
+  const csv = P.toCsv(await P.listAds(db, {}));
+  assert.match(csv.split("\r\n")[0], /영업 상태\(국세청\)/);
+  assert.match(csv, /공공 기록에 있으나 가려짐/);
 });
