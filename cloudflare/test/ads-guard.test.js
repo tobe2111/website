@@ -999,3 +999,49 @@ test("자동 브레이크: 자동 운영이 바꾼 뒤 실제 광고비가 3일 
   assert.doesNotMatch(String((await runAP(envKeys, env.DB, c, "undo", {}, "2026-12-01")).skipped || ""), /자동 브레이크/);
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
+
+test("돈 새는 키워드: 오늘 평소 하루치 3배 넘게 쓰고 전환 0이면 그날만 30% 낮추고, 다음 날 아침 원래대로", async () => {
+  await A.syncClients(env.DB, [{ id: "5201", name: "급증" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=0, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5201'");
+  const c = await A.getClient(env.DB, "5201");
+  const rep = { generatedAt: new Date().toISOString(), mode: "profit", alerts: [], settings: { step: 0.2, marginConfirmed: true }, period: { days: 28 },
+    totals: { cost: 100000 }, items: [
+      { id: "nkw-r1", name: "새는키워드", verdict: "유지", cost: 28000, clk: 50, profit: 100, bid: 1000 },
+      { id: "nkw-r2", name: "잘되는", verdict: "증액", cost: 28000, clk: 50, profit: 9000, bid: 1000 },
+      { id: "nkw-r3", name: "급증" + "본점", verdict: "유지", cost: 28000, clk: 50, profit: 0, bid: 1000 }] };
+  await A.saveReport(env.DB, "5201", rep, JSON.stringify(rep));
+  const ids = A.runawayWatchItems(c, rep).map((x) => x.id);
+  assert.deepEqual(ids, ["nkw-r1"]);                                          // 늘리는 중 · 업체명 키워드는 빼고
+  const store = { "nkw-r1": { nccKeywordId: "nkw-r1", bidAmt: 1000, useGroupBidAmt: false } };
+  const fx = { fetchImpl: naverMock(store).fn };
+  // 전환이 있거나 평소의 3배가 안 되면 안 낮춤
+  let r = await A.runawayRun(envKeys, env.DB, c, [{ id: "nkw-r1", today: 2500, conv: 0 }, { id: "nkw-r1", today: 20000, conv: 1 }], "2026-12-06", fx);
+  assert.equal(r.done.length, 0);
+  r = await A.runawayRun(envKeys, env.DB, c, [{ id: "nkw-r1", today: 12000, conv: 0 }], "2026-12-06", fx);
+  assert.equal(r.done.length, 1, JSON.stringify(r));
+  assert.equal(store["nkw-r1"].bidAmt, 700);
+  // 다음 날 아침: 원래대로
+  await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE customer_id='5201'", new Date(Date.now() - 86400000).toISOString());
+  const back = await A.runawayRestore(envKeys, env.DB, c, fx, new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10));
+  assert.equal(back.length, 1); assert.equal(back[0].ok, true, JSON.stringify(back));
+  assert.equal(store["nkw-r1"].bidAmt, 1000);
+  // 자동 운영이 꺼진 고객은 아무것도 안 함
+  assert.deepEqual(A.runawayWatchItems({ ...c, autopilot: 0 }, rep), []);
+});
+
+test("예산 옮기기(매일 · 총액 그대로): 손해 캠페인 예산을 줄인 만큼 잘 되는 캠페인에 — 켠 뒤 2주에도 · 줄이기 실패면 안 올림", async () => {
+  await A.syncClients(env.DB, [{ id: "5202", name: "예산옮김" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=0, autopilot=1, margin_confirmed=1, autopilot_on_at=? WHERE customer_id='5202'", new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10));
+  const c = await A.getClient(env.DB, "5202");
+  const rep = { generatedAt: new Date().toISOString(), mode: "profit", alerts: [], settings: { step: 0.2, marginConfirmed: true }, period: { days: 28 },
+    totals: { cost: 300000, profit: 50000 }, items: [
+      { id: "cmp-loss", name: "손해캠페인", level: "campaign", verdict: "감액", cost: 140000, profit: -20000 },
+      { id: "cmp-win", name: "잘되는캠페인", level: "campaign", verdict: "증액", cost: 160000, profit: 70000 }],
+    budgetShift: [{ from: "손해캠페인", fromId: "cmp-loss", to: "잘되는캠페인", toId: "cmp-win", amount: 3000 }] };
+  await A.saveReport(env.DB, "5202", rep, JSON.stringify(rep));
+  const store = { "cmp-loss": { nccCampaignId: "cmp-loss", dailyBudget: 20000, useDailyBudget: true }, "cmp-win": { nccCampaignId: "cmp-win", dailyBudget: 20000, useDailyBudget: true } };
+  const r = await runAP(envKeys, env.DB, c, "shift", { fetchImpl: naverMock(store).fn });
+  assert.equal(r.done.length, 2, JSON.stringify(r));
+  assert.equal(store["cmp-loss"].dailyBudget, 17000);
+  assert.equal(store["cmp-win"].dailyBudget, 23000);                           // 합계 40,000 그대로
+});

@@ -1004,6 +1004,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
   for (const c of clients) { const e = await A.getExperiment(db, c.customer_id).catch(() => null); if (e) exps.set(c.customer_id, e); }
   const undos = await A.undoSuggestions(db).catch(() => new Map());
   const shadow = await A.shadowSummary(db).catch(() => ({ by: new Map(), all: null }));
+  const scores = new Map();
+  for (const c of clients.filter((x) => x.autopilot)) { const s = await A.aiScorecard(db, c).catch(() => null); if (s) scores.set(c.customer_id, s); }
   const risk = new Map(clients.map((c) => [c.customer_id, A.risksOf(c, wins.get(c.customer_id), Date.now(), undefined, undos.get(c.customer_id) || 0)]));
   const RCLS = { stale: "badge-no", loss: "badge-no", alerts: "badge-no", undo: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
   const riskBadges = (c) => risk.get(c.customer_id).map((r) => `<span class="badge ${RCLS[r.key] || "badge-muted"}"${r.why ? ` title="${esc(r.why.join(" · "))}"` : ""}>${esc(r.label)}</span>`).join(" ");
@@ -1136,6 +1138,12 @@ export async function superAds(ctx, { issued = "" } = {}) {
         const all = r.steps.map((x) => `${x.ok ? "✓" : "○"} ${x.label}`).join(" · ");
         return `<div class="ads-small ads-ready" title="${esc(all)}"><span class="badge ${next ? "badge-muted" : "badge-ok"}">준비 ${r.done}/${r.total}</span>
           ${next ? `다음 할 일: <b>${esc(next.label)}</b> <span class="ads-muted">— ${esc(next.how || "")}</span>` : '<span class="ads-muted">모두 준비됨</span>'}</div>`; })()}
+      ${(() => { const reg = A.regulatedOf(c); const v = Number(c.regulated ?? -1);
+        return `<form method="post" action="/super/ads/client/${esc(c.customer_id)}/regulated" class="inline-form ads-small" title="심의 업종이면 AI 가 새 광고 문구 · 새 키워드를 자동 등록하지 않습니다 (입찰가 · 끄기 · 제외 키워드는 계속)">
+          ${reg ? `<span class="badge badge-wait">${esc(reg)}</span>` : '<span class="ads-muted">심의 업종 아님</span>'}
+          <select name="v" aria-label="심의 업종"><option value="-1"${v === -1 ? " selected" : ""}>자동 판단</option><option value="1"${v === 1 ? " selected" : ""}>심의 업종</option><option value="0"${v === 0 ? " selected" : ""}>아님</option></select>
+          <button class="btn btn-ghost btn-xs">바꾸기</button></form>`; })()}
+      ${scores.get(c.customer_id) ? `<div class="ads-small"><b>${esc(A.scorecardLine(scores.get(c.customer_id)))}</b></div>` : ""}
       ${!c.autopilot && shadow.by.get(c.customer_id) ? `<div class="ads-small ads-muted">${esc(A.shadowLine(shadow.by.get(c.customer_id)))}</div>` : ""}
       ${rk.length ? `<div class="ads-risks">${riskBadges(c)}${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
       <div class="ads-client-quick">
