@@ -399,3 +399,115 @@ test("두 사이트 모두 — 처음 화면에서 마케팅 · 유통/수출 ·
     for (const [id, n] of Object.entries(S.tree)) assert.ok(!/보장(?!하지)|무조건|100% 효과/.test(n.say.replace(/보장하지 않|약속하지 않/g, "")), `${site}/${id}: 보장 표현`);
   }
 });
+
+// ---------- 카톡으로 답하기: 손님에게 알림톡, 담당자에게 문자 ----------
+const ALIGO = { ALIGO_API_KEY: "k", ALIGO_USER_ID: "u", ALIGO_SENDER_KEY: "sk", ALIGO_SENDER: "0503-7151-4726" };
+function mockAligo() {
+  const real = globalThis.fetch, calls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const u = String(input.url || input);
+    if (u.includes("aligo.in")) {
+      const body = init.body instanceof URLSearchParams ? Object.fromEntries(init.body) : {};
+      calls.push({ u, body });
+      if (u.includes("/akv10/token/")) return new Response(JSON.stringify({ code: 0, token: "t" }));
+      if (u.includes("/akv10/alimtalk/send/")) return new Response(JSON.stringify({ code: 0, info: { mid: "1" } }));
+      if (u.includes("apis.aligo.in/send/")) return new Response(JSON.stringify({ result_code: 1 }));
+    }
+    return real(input, init);
+  };
+  return { calls, restore: () => { globalThis.fetch = real; } };
+}
+
+test("문의가 들어오면 — 손님에게 '카톡으로 상담하기' 알림톡(심사 원문 그대로), 담당자에게 문자", async () => {
+  const env = await liveEnv(ALIGO);
+  await D.setSetting(env.DB, C.SETTING.alimTpl, "TPL_CHAT");
+  await D.setSetting(env.DB, C.SETTING.alertPhones, "010-1111-2222");
+  const tid = (await (await post(env, "/chat/friend-click", {})).json()).tid;
+  const m = mockAligo();
+  try {
+    const r = await post(env, "/chat/inquiry", { tid, phone: "010-1234-5678", name: "김사장", body: "견적 문의", agree: true });
+    assert.equal(r.status, 200, "이메일은 이제 선택");
+    const alim = m.calls.find((c) => c.u.includes("/alimtalk/send/"));
+    assert.ok(alim, "알림톡을 보냈다");
+    assert.equal(alim.body.receiver_1, "01012345678");
+    assert.equal(alim.body.tpl_code, "TPL_CHAT");
+    assert.equal(alim.body.message_1, C.ALIM_TEMPLATE.replace("#{이름}", "김사장").replace("#{운영시간}", C.hoursText(C.DEFAULT_HOURS)));
+    assert.match(alim.body.button_1, /ur-team\.com\/chat\/go/);
+    const sms = m.calls.find((c) => c.u.includes("apis.aligo.in/send/"));
+    assert.ok(sms && sms.body.receiver === "01011112222" && /새 챗봇 문의/.test(sms.body.msg), "담당자 문자");
+    const v = await (await get(env, `/chat/thread?tid=${tid}`)).json();
+    assert.ok(v.messages.some((x) => /카톡으로 상담하기' 안내를 보내 드렸어요/.test(x.body)));
+    assert.ok(!v.messages.some((x) => /알림톡\)를 보냈어요/.test(x.body)), "운영사 메모는 손님에게 안 보인다");
+  } finally { m.restore(); }
+});
+
+test("알림톡 준비 전에는 보내지 않고, 문의는 그대로 받는다", async () => {
+  const env = await liveEnv();
+  const tid = (await (await post(env, "/chat/friend-click", {})).json()).tid;
+  const m = mockAligo();
+  try {
+    const r = await post(env, "/chat/inquiry", { tid, phone: "01012345678", body: "문의", agree: true });
+    assert.equal(r.status, 200);
+    assert.equal(m.calls.length, 0);
+  } finally { m.restore(); }
+});
+
+test("알림톡 버튼 주소(/chat/go)는 카톡 채널 채팅방으로 — 상담창을 꺼 둬도", async () => {
+  const env = await liveEnv();
+  await D.setSetting(env.DB, C.SETTING.on, "0");
+  const r = await get(env, "/chat/go");
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get("location"), "https://pf.kakao.com/_AITdn/chat");
+});
+
+test("회사 사이트 상담 신청(/chat/lead) — 상담함에 쌓이고 손님에게 카톡 안내, 담당자 문자는 회사 사이트가 이미 보내므로 안 보낸다", async () => {
+  const env = await liveEnv(ALIGO);
+  await D.setSetting(env.DB, C.SETTING.alimTpl, "TPL_CHAT");
+  await D.setSetting(env.DB, C.SETTING.alertPhones, "01011112222");
+  const m = mockAligo();
+  try {
+    assert.equal((await post(env, "/chat/lead", { name: "이원장", phone: "123" })).status, 400);
+    assert.equal((await post(env, "/chat/lead", { name: "이원장", phone: "010-5555-6666" }, { origin: "https://evil.example" })).status, 403);
+    const r = await (await post(env, "/chat/lead", { name: "이원장 / OO의원", phone: "010-5555-6666", message: "병원 마케팅 상담", page: "https://ur-team.com/contact/" })).json();
+    assert.equal(r.invited, true);
+    assert.ok(!m.calls.some((c) => c.u.includes("apis.aligo.in/send/")), "담당자 문자 중복 없음");
+  } finally { m.restore(); }
+  const rows = await C.listThreads(env.DB, { filter: "open" });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].phone, "01055556666");
+  assert.equal(rows[0].page, "https://ur-team.com/contact/");
+});
+
+test("알림톡 하루 상한 — 넘으면 보내지 않는다", async () => {
+  const env = await liveEnv(ALIGO);
+  await D.setSetting(env.DB, C.SETTING.alimTpl, "TPL_CHAT");
+  await D.setSetting(env.DB, C.SETTING.alimMax, "2");
+  const m = mockAligo();
+  try {
+    const out = [];
+    for (let i = 0; i < 3; i++) out.push((await (await post(env, "/chat/lead", { phone: `010-5555-000${i}` })).json()).invited);
+    assert.deepEqual(out, [true, true, false]);
+  } finally { m.restore(); }
+});
+
+test("상담함 — '카톡 상담 안내 다시 보내기' · 알림톡 설정 저장", async () => {
+  const env = await liveEnv(ALIGO);
+  const s = await superLogin(env);
+  await s.post("/super/chat/settings", { enabled: "1", channel: "_AITdn", notify: "", open: "10:00", close: "18:00", lunch: "12:00-13:00", extra: "", site_max: "100",
+    alim_tpl: "TPL_CHAT", alert_phones: "010-1111-2222, 010-3333-4444", alim_max: "50" });
+  const st = await C.chatSettings(env.DB);
+  assert.equal(st.alimTpl, "TPL_CHAT");
+  assert.equal(st.alertPhones, "01011112222,01033334444");
+  assert.equal(st.alimMax, 50);
+  const page = await (await s.get("/super/chat")).text();
+  assert.ok(page.includes("카톡으로 상담하기"), "등록할 원문이 보인다");
+  const tid = (await (await post(env, "/chat/friend-click", {})).json()).tid;
+  const m = mockAligo();
+  try {
+    await post(env, "/chat/inquiry", { tid, phone: "01012345678", body: "문의", agree: true });
+    const before = m.calls.filter((c) => c.u.includes("/alimtalk/send/")).length;
+    const r = await s.post(`/super/chat/${tid}/kakao`, {});
+    assert.ok(decodeURIComponent(r.headers.get("location")).includes("보냈습니다"));
+    assert.equal(m.calls.filter((c) => c.u.includes("/alimtalk/send/")).length, before + 1);
+  } finally { m.restore(); }
+});

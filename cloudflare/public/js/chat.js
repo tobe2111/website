@@ -373,7 +373,8 @@
     ta.remove();
     return ok;
   }
-  function handoffCard() {
+  // afterForm: 문의 양식을 이미 낸 뒤라면 '여기에 남기기' 길은 다시 보이지 않는다
+  function handoffCard(afterForm) {
     foot.hidden = true;
     var st = status();
     var c = el("div", "ytc-card ytc-hand");
@@ -402,7 +403,7 @@
     c.appendChild(go);
     c.appendChild(done);
     var alt = btn("ytc-alt", "카톡이 어려우세요? 여기에 남기면 메일로 답해 드려요", function () { alt.remove(); inquiryForm(); });
-    c.appendChild(alt);
+    if (!afterForm) c.appendChild(alt);
     body.appendChild(c); scroll();
   }
   function bubblesArt() {
@@ -489,20 +490,20 @@
     foot.hidden = true;
     var c = el("div", "ytc-card");
     c.appendChild(el("h3", "", "무엇을 도와드릴까요?"));
-    c.appendChild(el("p", "", "창을 닫으셔도 답변은 이메일로 이어서 보내 드려요."));
+    c.appendChild(el("p", "", "남겨 주신 휴대폰으로 '카톡으로 상담하기' 안내를 보내 드려요. 누르시면 카카오톡으로 상담원과 바로 이어져요."));
     var f = el("form", "ytc-form");
     f.noValidate = true;
     var err = el("p", "ytc-err"); err.hidden = true; err.setAttribute("role", "alert");
     f.appendChild(err);
-    var email = field(f, { label: "이메일", name: "email", type: "email", ph: "name@company.com", auto: "email", req: true, max: 120 });
     var phone = field(f, { label: "휴대폰 번호", name: "phone", type: "tel", ph: "010-1234-5678", auto: "tel", mode: "tel", req: true, max: 20,
-      hint: "답변 메일이 스팸함으로 가도 놓치지 않게, 필요하면 전화로도 연락드려요" });
+      hint: "카톡 상담 안내와 연락에만 써요" });
+    var email = field(f, { label: "이메일", name: "email", type: "email", ph: "name@company.com", auto: "email", max: 120 });
     var name = field(f, { label: "이름 · 소속", name: "name", type: "text", ph: "홍길동 / OO상인회", auto: "name", max: 60 });
     var text = field(f, { label: "문의 내용", name: "body", tag: "textarea", ph: "예) 병원 홈페이지를 만들고 싶은데 영어 페이지도 되나요?", req: true, max: 2000, value: lastQ });
     var ag = el("label", "ytc-agree");
     var agree = el("input"); agree.type = "checkbox"; agree.name = "agree";
     ag.appendChild(agree);
-    ag.appendChild(el("span", "", "답변 연락을 위해 이메일 · 휴대폰 · 이름을 받고, 1년 뒤 지우는 데 동의합니다. (필수)"));
+    ag.appendChild(el("span", "", "상담 연락을 위해 휴대폰 · 이름 · 이메일을 받고, 1년 뒤 지우는 데 동의합니다. (필수)"));
     f.appendChild(ag);
     [].forEach.call(f.children, function (n, i) { n.classList.add("ytc-rise"); n.style.setProperty("--i", String(i)); });
     var go = el("button", "ytc-btn ytc-btn--main", "상담 시작"); go.type = "submit";
@@ -510,7 +511,7 @@
     f.appendChild(el("p", "ytc-fine", "입력하신 연락처는 답변 연락에만 사용합니다."));
     c.appendChild(f);
     body.appendChild(c); scroll();
-    setTimeout(function () { email.focus({ preventScroll: true }); }, 380);
+    setTimeout(function () { phone.focus({ preventScroll: true }); }, 380);
     f.addEventListener("submit", function (e) {
       e.preventDefault();
       [email, phone, text, agree].forEach(function (x) { x.removeAttribute("aria-invalid"); });
@@ -525,7 +526,8 @@
             var done = bubble("system", last ? last.body : "문의를 받았어요.");
             done.classList.add("ytc-msg--done");
             markRendered(j);
-            openInput("담당자에게 이어서 적기");
+            // 기다리지 않고 지금 바로 카톡 상담을 시작할 수 있게 — 답은 카톡에서 한다
+            handoffCard(true);
             startPoll();
           }, calm ? 0 : 320);
           return;

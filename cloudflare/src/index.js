@@ -172,6 +172,7 @@ export const GLOBAL = [
   ["POST", "/super/chat/:id/reply", chatPages.superChatReply, "SUPERADMIN"],
   ["POST", "/super/chat/:id/note", chatPages.superChatNote, "SUPERADMIN"],
   ["POST", "/super/chat/:id/status", chatPages.superChatStatus, "SUPERADMIN"],
+  ["POST", "/super/chat/:id/kakao", chatPages.superChatKakao, "SUPERADMIN"],
   // 파워링크 광고주 — 운영사 영업용. 키워드별 네이버 광고주를 매일 모은다 (powerlink.js · powerlinkPages.js)
   ["GET", "/super/powerlink", powerlinkPages.superPowerlink, "SUPERADMIN"],
   ["GET", "/super/powerlink/export", powerlinkPages.superPowerlinkExport, "SUPERADMIN"],

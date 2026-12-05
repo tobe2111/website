@@ -283,6 +283,24 @@ export async function sendVia(env, { to, templateCode, text, smsFallback = true,
   return { ok: true, id: j.info && j.info.mid ? String(j.info.mid) : "" };
 }
 
+// 문자 한 건(템플릿 심사 없이) — 운영사 담당자에게 '새 문의' 를 알리는 데만 쓴다(상담 챗봇 · chat.js).
+// 손님에게 보내는 안내는 알림톡(sendVia)으로 — 문자 광고 규정을 피하고, 알림톡이 막히면 그쪽이 문자로 대신 보낸다.
+export const smsReady = (env) => ["ALIGO_API_KEY", "ALIGO_USER_ID", "ALIGO_SENDER"].every((k) => !!cfg(env, k));
+export async function sendSms(env, { to, text }) {
+  const receiver = String(to || "").split(",").map((x) => x.replace(/\D/g, "")).filter(Boolean).join(",");
+  if (!receiver || !smsReady(env)) return { ok: false, error: "not_configured" };
+  const msg = String(text || "");
+  const long = new TextEncoder().encode(msg).length > 90;
+  const body = new URLSearchParams({ key: cfg(env, "ALIGO_API_KEY"), user_id: cfg(env, "ALIGO_USER_ID"), sender: cfg(env, "ALIGO_SENDER").replace(/\D/g, ""),
+    receiver, msg, msg_type: long ? "LMS" : "SMS" });
+  if (long) body.set("title", "유어팀 알림");
+  try {
+    const res = await fetch("https://apis.aligo.in/send/", { method: "POST", body });
+    const j = await res.json().catch(() => ({}));
+    return Number(j.result_code) > 0 ? { ok: true } : { ok: false, error: j.message || `HTTP ${res.status}` };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 120) }; }
+}
+
 // ---------- 템플릿 코드 자동 채우기 ----------
 // 심사가 끝나면 템플릿마다 코드가 나온다. 그걸 사람이 일곱 칸에 손으로 옮겨 적으면
 // 오타 하나로 그 종류만 조용히 발송에 실패한다 — 계약 도중에야 알게 되는 실패다.
