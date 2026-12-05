@@ -169,7 +169,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -347,8 +347,7 @@ async function admin(req, env, url) {
       const b = await req.json().catch(() => ({})), id = saved = /^[\w-]{6,40}$/.test(b.id || "") ? b.id : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, "") + "-" + rid(6);
       const num = (v, max = 1e9) => Math.max(0, Math.min(max, Math.round((+v || 0) * 100) / 100));
       const lines = (Array.isArray(b.lines) ? b.lines : []).slice(0, 40).map((l) => ({ kind: ["print", "jlc", "item"].includes(l.kind) ? l.kind : "item", name: String(l.name || "").slice(0, 80), a: num(l.a), b: num(l.b), qty: num(l.qty || 1, 1e5) || 1 }));
-      const o = { brand: VAULT_BRANDS[b.brand] ? b.brand : "etc", name: String(b.name || "").slice(0, 80) || "이름 없는 제품", memo: String(b.memo || "").slice(0, 500), batch: Math.max(1, Math.round(+b.batch || 1)), lines, model: /^[\w-]{6,60}$/.test(b.model || "") ? b.model : "", at: Date.now() };
-      await kv.put("prod:" + id, JSON.stringify(o));
+      await kv.put("prod:" + id, JSON.stringify(prodClean(b, lines)));
     }
     if (req.method === "DELETE") { const id = url.searchParams.get("id") || ""; if (/^[\w-]{6,40}$/.test(id)) await kv.delete("prod:" + id); }
     const cfg = await quoteCfg(env);
@@ -361,6 +360,22 @@ async function admin(req, env, url) {
     if (req.method === "PUT") return archiveSave(kv, await req.text(), who);
     const r = await kv.getWithMetadata("archive:data", "text");
     return new Response(`{"kv":true,"auto":${!!String(env.ARCHIVE_KEY || "").trim()},"meta":${JSON.stringify(r.metadata || null)},"data":${r.value || "null"}}`, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+  }
+  // ── 쇼핑몰(shop.ur-team.com 등) 주문 · 상품: 쇼핑몰 서버가 /api/shop/ingest 로 보낸 것을 보고, 상태 · 송장을 바꾼다 ──
+  if (p === "/api/admin/shop") {
+    if (!kv) return J({ kv: false });
+    if (req.method === "PUT") {
+      const b = await req.json().catch(() => ({})), id = String(b.id || "");
+      const o = /^[\w-]{3,60}$/.test(id) && (await kv.get("shop:o:" + id, "json"));
+      if (!o) return J({ error: "none" });
+      if (SHOP_ST[b.status]) o.status = b.status;
+      if ("track" in b) { o.carrier = SHIP[b.carrier] || INTL[b.carrier] ? b.carrier : ""; o.track = String(b.track || "").replace(/[^\w-]/g, "").slice(0, 40); }
+      if ("memo" in b) o.adminMemo = String(b.memo || "").slice(0, 500);
+      o.adminAt = Date.now();
+      await kv.put("shop:o:" + id, JSON.stringify(o), { metadata: { at: o.at, adminAt: o.adminAt } });
+      return J({ ok: true, order: { id, ...o } });
+    }
+    return J({ kv: true, linked: !!String(env.SHOP_KEY || "").trim(), st: SHOP_ST, orders: await listJson(kv, "shop:o:", 500), products: await listJson(kv, "shop:p:", 500), costs: await listJson(kv, "prod:", 300) });
   }
   if (p === "/api/admin/vault-file") {
     const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,60}$/.test(id)) return new Response("", { status: 404 });
@@ -762,6 +777,52 @@ async function archiveIngest(req, env) {
   if (!key || !kv) return new Response('{"error":"off"}', { status: 503, headers: { "content-type": "application/json" } });
   if (req.method !== "PUT" || got.length !== key.length || !same(got, key)) return new Response('{"error":"key"}', { status: 401, headers: { "content-type": "application/json" } });
   return archiveSave(kv, await req.text(), "자동 갱신");
+}
+// ── 브랜드 제품 원가표 한 장 (관리자 화면 · 쇼핑몰 쪽 자동 전송이 같이 쓴다) ──
+function prodClean(b, lines) {
+  const n = (v, max = 1e9) => Math.max(0, Math.min(max, Math.round((+v || 0) * 100) / 100));
+  lines = lines || (Array.isArray(b.lines) ? b.lines : []).slice(0, 40).map((l) => ({ kind: ["print", "jlc", "item"].includes(l.kind) ? l.kind : "item", name: String(l.name || "").slice(0, 80), a: n(l.a), b: n(l.b), qty: n(l.qty || 1, 1e5) || 1 }));
+  return { brand: VAULT_BRANDS[b.brand] ? b.brand : "etc", name: String(b.name || "").slice(0, 80) || "이름 없는 제품", memo: String(b.memo || "").slice(0, 500), batch: Math.max(1, Math.round(+b.batch || 1)), lines,
+    price: n(b.price), fee: n(b.fee, 30), shipCost: n(b.shipCost), sku: String(b.sku || "").replace(/[^\w-]/g, "").slice(0, 40), model: /^[\w-]{6,60}$/.test(b.model || "") ? b.model : "", at: Date.now() };
+}
+// ── 쇼핑몰 연결: 쇼핑몰 서버가 열쇠(SHOP_KEY, Cloudflare Secret)를 들고 주문 · 상품 · 원가를 보낸다 ─────────────
+// POST {type:"order"|"product"|"cost", data:{…}} 또는 {items:[{type,data},…]}  ·  GET ?since=밀리초 → 관리자가 바꾼 상태 · 송장
+const SHOP_ST = { pending: "결제 대기", paid: "결제 완료", making: "제작 중", shipped: "발송", done: "완료", canceled: "취소", refunded: "환불" };
+function shopOrder(d) {
+  const s = (v, m) => String(v ?? "").slice(0, m), n = (v) => Math.max(0, Math.min(1e9, Math.round(+v || 0)));
+  return { brand: VAULT_BRANDS[d.brand] ? d.brand : "etc", at: +d.at || Date.now(), status: SHOP_ST[d.status] ? d.status : "paid",
+    buyer: { name: s(d.buyer?.name, 40), phone: s(d.buyer?.phone, 30), email: s(d.buyer?.email, 80) }, addr: s(d.addr, 200), memo: s(d.memo, 300),
+    items: (Array.isArray(d.items) ? d.items : []).slice(0, 50).map((i) => ({ name: s(i.name, 80), option: s(i.option, 80), sku: s(i.sku, 40), qty: Math.max(1, n(i.qty)), price: n(i.price) })),
+    total: n(d.total), ship: n(d.ship), pay: s(d.pay, 30), carrier: s(d.carrier, 20), track: s(d.track, 40).replace(/[^\w-]/g, "") };
+}
+function shopProduct(d) {
+  const s = (v, m) => String(v ?? "").slice(0, m);
+  return { brand: VAULT_BRANDS[d.brand] ? d.brand : "etc", name: s(d.name, 80) || "이름 없는 상품", sku: s(d.sku, 40), price: Math.max(0, Math.round(+d.price || 0)),
+    stock: d.stock == null || d.stock === "" ? null : Math.max(0, Math.round(+d.stock || 0)), options: s(d.options, 200), active: d.active !== false, at: Date.now() };
+}
+async function shopIngest(req, env, url) {
+  const key = String(env.SHOP_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!key || !kv) return new Response('{"error":"off"}', { status: 503, headers: { "content-type": "application/json" } });
+  if (got.length !== key.length || !same(got, key)) return new Response('{"error":"key"}', { status: 401, headers: { "content-type": "application/json" } });
+  if (req.method === "GET") { // 쇼핑몰이 관리자에서 바뀐 상태 · 송장을 가져간다
+    const since = +url.searchParams.get("since") || 0, rows = (await listJson(kv, "shop:o:", 1000)).filter((o) => (o.adminAt || 0) > since);
+    return J({ now: Date.now(), orders: rows.map((o) => ({ id: o.id, status: o.status, carrier: o.carrier || "", track: o.track || "", adminAt: o.adminAt })) });
+  }
+  if (req.method !== "POST") return new Response('{"error":"method"}', { status: 405, headers: { "content-type": "application/json" } });
+  const b = await req.json().catch(() => null); if (!b) return J({ error: "json" });
+  const items = Array.isArray(b.items) ? b.items.slice(0, 200) : [b], done = { order: 0, product: 0, cost: 0, bad: 0 };
+  for (const it of items) {
+    const d = it && it.data, id = String((d && (d.id || d.sku)) || "").replace(/[^\w-]/g, "").slice(0, 60);
+    if (!d || !id || id.length < 3) { done.bad++; continue; }
+    if (it.type === "order") { const old = await kv.get("shop:o:" + id, "json"), o = shopOrder(d);
+      if (old && old.adminAt) { o.status = old.status; o.carrier = old.carrier || o.carrier; o.track = old.track || o.track; o.adminAt = old.adminAt; o.adminMemo = old.adminMemo; } // 관리자가 바꾼 상태는 지키되, 쇼핑몰의 취소 · 환불은 받는다
+      if (old && old.adminAt && ["canceled", "refunded"].includes(d.status)) o.status = d.status;
+      await kv.put("shop:o:" + id, JSON.stringify(o), { metadata: { at: o.at, adminAt: o.adminAt || 0 } }); done.order++; }
+    else if (it.type === "product") { await kv.put("shop:p:" + id, JSON.stringify(shopProduct(d))); done.product++; }
+    else if (it.type === "cost") { await kv.put("prod:" + id, JSON.stringify(prodClean(d))); done.cost++; }
+    else done.bad++;
+  }
+  return J({ ok: true, ...done });
 }
 async function vaultIngest(req, env) {
   const key = String(env.VAULT_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
@@ -1274,6 +1335,7 @@ export default {
     if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) return admin(req, env, url);
     if (url.pathname === "/api/t") return track(req, env, url);
     if (url.pathname === "/api/archive/ingest") { try { return await archiveIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
+    if (url.pathname === "/api/shop/ingest") { try { return await shopIngest(req, env, url); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/vault/ingest") { try { return await vaultIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
     if (url.pathname.startsWith("/q/")) return qdocPublic(req, env, url);

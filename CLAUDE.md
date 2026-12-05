@@ -88,6 +88,10 @@
   자동 갱신: dino-kits 의 Actions `model-archive.yml` 이 재료(온등 관리대장 CSV · 사진, 아득 JLC 목록 · 부품표 · 사진)가 바뀔 때 목록을 다시 만들어
   `PUT /api/archive/ingest`(Authorization: Bearer = Pages Secret `ARCHIVE_KEY` = dino-kits Actions Secret `ARCHIVE_KEY`)로 보낸다. 열쇠가 없으면 꺼짐(503) · 목록만 바꿀 수 있음.
   온등 관리대장 · 통합 안내 문서는 드라이브에 있으니, 갱신 요청을 받은 세션이 드라이브에서 CSV · 사진을 받아 dino-kits `공통/모델아카이브/` 에 넣고 푸시한다.
+- 2026-12-05: **쇼핑몰(온등 · 아득) 관리자 연결** — 쇼핑몰 자체는 다른 곳에서 만들고, 관리자 '쇼핑몰' 탭(`tobe2111` 만)에서 주문 · 상품 · 재고 · 마진을 본다.
+  쇼핑몰 서버 → `POST /api/shop/ingest`(Authorization: Bearer = Pages Secret `SHOP_KEY`, 열쇠 없으면 503): `{type:"order"|"product"|"cost", data}` 또는 `{items:[…]}` → KV `shop:o:` · `shop:p:` · `prod:`.
+  관리자에서 바꾼 상태 · 송장은 `GET /api/shop/ingest?since=밀리초` 로 쇼핑몰이 가져간다(관리자가 바꾼 상태는 다시 보내도 유지, 쇼핑몰의 취소 · 환불만 덮어씀).
+  원가표에 판매가 · 결제 수수료 % · 판매자 부담 배송비 → 개당 남는 돈 = 판매가 − 부가세(1/11) − 수수료 − 배송비 − 원가. 상품과 원가표는 SKU 또는 이름으로 짝지음.
 - 2026-11-30: 관리자 계정(`tobe2111` · 추가 계정 `mechanic` 등 모두) 3D 도구 무제한 — 관리자 로그인 때 1년짜리 `ut_owner` 쿠키(Domain=ur-team.com, 서명 열쇠 = 관리자 비밀번호에서 나온 값)를 남기고 `/api/tools/use` · `/api/me` 가 통과시킨다.
   관리자 → 설정 · 백업 → '3D 도구 무제한' 카드에서 기기별로 켜고 끈다. 비밀번호를 바꾸면 모든 기기에서 풀린다.
 - 2026-11-30: GitHub Secret `TOOLS_CRON_KEY` 확인 — 수동 실행 응답 200(키 일치). 정기 작업은 **기본 갈래**(seocho)에 있어야 돌아서 `tools-sub-renew.yml` 을 그 갈래에도 넣음.
