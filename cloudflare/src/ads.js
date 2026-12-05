@@ -1268,8 +1268,10 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
   }
   const cap = capSet || capAuto;
   const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
+  // 광고비를 늘리기 전에 갖춰야 할 것 — 하나라도 빠지면 늘리는 조치만 보류 (줄이는 조치는 계속)
+  const prereq = increasePrereq(client, report, cap);
   return {
-    base, pct, cap, capAuto: !capSet && capAuto > 0,
+    base, pct, cap, capAuto: !capSet && capAuto > 0, prereq,
     get used() { return { up, down }; },
     check(itemId, op, pv) {
       let d = estimateSpendDelta(op, perDayOf(findItem("naver", report, null, itemId), report), pv && pv.before, pv && pv.after);
@@ -1277,6 +1279,8 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
       if (op === "add_keyword") d = newKeywordDaily(report, itemId);   // 새 키워드도 광고비가 늘어남
       // 입찰가를 올리면 클릭 수도 늘어 '하루 광고비 × 변경 비율'보다 더 늘어남 — 늘리는 쪽은 1.3배 · 최소 하루 500원으로 어림 (특히 지금 광고비가 거의 없는 하위 순위 키워드)
       if (op === "bid_up" && d > 0) d = Math.max(d * BID_UP_SPEND_FACTOR, NEW_KEYWORD_MIN_DAILY / 2);
+      if (d > 0 && prereq.length)
+        return { ok: false, d, reason: `광고비를 늘리기 전 준비가 안 됨 — ${prereq.join(" · ")}` };
       if (d > 0 && warm)
         return { ok: false, d, reason: `켠 뒤 ${AUTOPILOT_WARMUP_DAYS}일은 손해 줄이기만 — 광고비를 늘리는 조치는 그 뒤부터` };
       if (d > 0 && base <= 0)
@@ -1308,14 +1312,31 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
 export const AUTOPILOT_WARMUP_DAYS = 14;
 const WARM_SKIP_TASKS = ["copy", "expand"];   // 켠 뒤 2주 동안 쉬는 일 (나머지는 하되 광고비가 늘어나는 조치만 막음)
 export const BRAKE_RATIO = 1.4;
+// 광고비를 늘리는 조치 전에 갖춰야 할 것: 전환 추적(매출 · 문의를 셈) · 업체명이 다른 말과 겹치면 업체명 키워드 지정 · 하루 상한
+export function increasePrereq(client, report, cap) {
+  const out = [];
+  if (report && report.mode === "efficiency") out.push("전환 추적이 없어 매출을 모름 (추적을 설치하면 시작)");
+  if (report && report.brandAmbiguous && !String((client && client.brand_terms) || "").trim()) out.push("업체명이 다른 말과 겹침 — 고객 설정의 '업체명 키워드'를 적어 주세요");
+  if (!(cap > 0)) out.push("하루 광고비 상한을 정하지 못함 (설정에서 하루 상한을 넣으면 시작)");
+  return out;
+}
+export const PROFIT_BRAKE_RATIO = 0.6;      // 최근 7일 하루 이익이 그 전 2주 평균의 60% 아래로
+export const PROFIT_BRAKE_MIN = 30000;      // … 그리고 한 주 이익이 3만원 넘게 줄었을 때만 (작은 계정의 흔들림으로 서지 않게)
 export async function autoBrake(db, client) {
-  const rows = await D.all(db, "SELECT date, cost FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 17", client.customer_id).catch(() => []);
+  const rows = await D.all(db, "SELECT date, cost, profit FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 23", client.customer_id).catch(() => []);
   if (rows.length < 10) return "";
   const acts = await D.first(db, "SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at='' AND done_at > ?",
     client.customer_id, new Date(Date.now() - 14 * DAY).toISOString()).catch(() => null);
   if (!acts || !Number(acts.n)) return "";
   const avg = (xs) => xs.reduce((a, r) => a + (Number(r.cost) || 0), 0) / xs.length;
-  const recent = avg(rows.slice(0, 3)), prev = avg(rows.slice(3));
+  const recent = avg(rows.slice(0, 3)), prev = avg(rows.slice(3, 17));
+  // 이익 브레이크 — 광고비가 아니라 결과(이익)를 봄. 구매가 며칠 늦게 잡히므로 최근 2일은 빼고 그 앞 7일 vs 그 전 2주
+  if (rows.length >= 16) {
+    const pAvg = (xs) => xs.reduce((a, r) => a + (Number(r.profit) || 0), 0) / xs.length;
+    const pRecent = pAvg(rows.slice(2, 9)), pPrev = pAvg(rows.slice(9, 23));
+    if (pPrev > 0 && pRecent < pPrev * PROFIT_BRAKE_RATIO && (pPrev - pRecent) * 7 >= PROFIT_BRAKE_MIN)
+      return `이익 브레이크: 최근 7일 하루 이익(약 ${Math.round(pRecent).toLocaleString("ko-KR")}원)이 그 전 2주 평균(약 ${Math.round(pPrev).toLocaleString("ko-KR")}원)보다 ${Math.round((1 - pRecent / pPrev) * 100)}% 줄어 새 조치는 쉬고 역효과 난 조치만 되돌림 — 원인을 확인해 주세요 (회복되면 다시 함)`;
+  }
   if (!(prev > 0) || recent <= prev * BRAKE_RATIO) return "";
   return `자동 브레이크: 최근 3일 하루 광고비(약 ${Math.round(recent).toLocaleString("ko-KR")}원)가 그 전 2주 평균보다 ${Math.round((recent / prev - 1) * 100)}% 늘어 오늘은 바꾸지 않음 — 원인을 확인해 주세요 (정상으로 돌아오면 다시 함)`;
 }

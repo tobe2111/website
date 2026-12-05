@@ -952,6 +952,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
   try { conn = connRaw ? JSON.parse(connRaw) : null; } catch {}
   let runReq = null;
   let runSum = null;
+  let tokenWarn = "";
+  try { const K = await import("./adsKick.js"); tokenWarn = K.tokenWarning(JSON.parse((await D.getSetting(db, K.KICK_KEY)) || "{}") || {}); } catch {}
   try { runSum = JSON.parse((await D.getSetting(db, A.RUN_SUMMARY_KEY)) || "null"); } catch {}
   try { runReq = JSON.parse((await D.getSetting(db, A.RUN_REQ_KEY)) || "null"); } catch {}
   // 고객에게 줄 링크는 늘 공개 주소(ads.ur-team.com)로 — 콘솔을 workers.dev 로 열어도 고객 링크가 내부 주소로 나가지 않게
@@ -1071,6 +1073,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <p class="panel-hint">매일 아침 GitHub 자동 실행이 이 키로 이 사이트에 고객 목록과 리포트를 올립니다.
       ${hasKey ? `발급 ${esc(stamp(keyAt))}` : "먼저 키를 발급해 GitHub 에 넣어야 자동 실행이 시작됩니다."}
       · 마지막 자동 실행 ${lastRun ? `<b>${esc(stamp(lastRun))}</b>` : "<b>아직 없음</b>"}</p>
+    ${tokenWarn ? `<p class="flash flash-err"><b>${esc(tokenWarn)}</b></p>` : ""}
     ${runSummaryLine(runSum)}
     ${shadow.all && shadow.all.n ? `<p class="ads-small" title="자동 운영이 꺼진 고객에게 '켜져 있었다면 했을 조치'를 기록만 하고(광고는 그대로) 4주 뒤 실제 성과로 채점합니다">${esc(A.shadowLine(shadow.all))} <span class="ads-muted">(자동 운영 꺼진 고객 전체)</span></p>` : ""}
     ${!naverAdsReady(ctx.env) && !clients.some((c) => c.naver_creds) ? `<div class="flash flash-err"><b>네이버 광고 키가 하나도 없습니다.</b>

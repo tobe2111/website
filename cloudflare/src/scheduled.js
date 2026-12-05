@@ -442,6 +442,8 @@ export async function runCron(cron, env, now = Date.now()) {
       await kickAds(env, now).catch((e) => console.log("ads kick error", String((e && e.message) || e).slice(0, 200)));
       const { watchReports } = await import("./adsKick.js");
       await watchReports(env, now).catch((e) => console.log("ads report watch error", String((e && e.message) || e).slice(0, 200)));
+      const { watchToken } = await import("./adsKick.js");
+      await watchToken(env, now).catch((e) => console.log("ads token watch error", String((e && e.message) || e).slice(0, 200)));
       // 파워링크 광고주 — 키워드 2개 · 홈페이지 하단 6곳씩 나눠 읽는다 (powerlink.js · 이메일은 모으지 않음).
       // 한꺼번에 몰아 읽지 않으니 네이버 · 상대 서버 · 우리 서버 모두 한 번에 잠깐만 일한다.
       const { runFooterFill, runKeywordTick, ensureKeywords } = await import("./powerlink.js");
