@@ -1056,13 +1056,14 @@ test("바꾼 뒤 다시 읽기: 네이버가 '성공'이라 했는데 값이 그
   const store = { "nkw-v1": { nccKeywordId: "nkw-v1", bidAmt: 1000, useGroupBidAmt: false }, "nkw-v2": { nccKeywordId: "nkw-v2", bidAmt: 1000, useGroupBidAmt: false } };
   const m = naverMock(store);
   const lying = { fetchImpl: async (u, init) => (init && init.method === "PUT" ? new Response(init.body, { status: 200 }) : m.fn(u, init)) };
+  A.setReadbackRetryMs(0);
   const r = await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-v1", op: "bid_down", expected: "800" }, rep, { ...lying, by: "auto" });
   assert.equal(r.mismatch, true, JSON.stringify(r));
-  assert.ok(await D.getSetting(env.DB, A.READBACK_BAD + "bidAmt"));
+  assert.ok(await D.getSetting(env.DB, A.READBACK_BAD + "bidAmt:5203"));         // 그 고객만 (다른 고객은 계속)
   // 같은 종류 자동 조치는 7일 쉼 (사람이 콘솔에서 하는 건 됨)
   const r2 = await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-v2", op: "bid_down", preview: true }, rep, { fetchImpl: m.fn, by: "auto" });
   assert.match(r2.error, /운영사 확인 전까지/);
-  await D.setSetting(env.DB, A.READBACK_BAD + "bidAmt", "");
+  await D.setSetting(env.DB, A.READBACK_BAD + "bidAmt:5203", "");
   // 정상: 다시 읽어 맞으면 '확인됨'
   const ok = await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-v2", op: "bid_down", expected: "800" }, rep, { fetchImpl: m.fn, by: "auto" });
   assert.equal(ok.ok, true, JSON.stringify(ok));
@@ -1072,4 +1073,60 @@ test("바꾼 뒤 다시 읽기: 네이버가 '성공'이라 했는데 값이 그
   const d = await A.driftCheck(envKeys, env.DB, c, { fetchImpl: m.fn });
   assert.equal(d.length, 1); assert.equal(d[0].live, 900);
   assert.equal((await A.driftCheck(envKeys, env.DB, c, { fetchImpl: m.fn })).length, 0);   // 같은 것은 다시 안 알림
+});
+
+
+test("검토 반영: 예산 옮기기는 두 쪽을 같은 금액으로 · 돈 새는 키워드 되돌린 뒤 28일 잠금 없음 · 하루 5개는 실제로 낮춘 것만 · 되돌리기는 브레이크 날에도", async () => {
+  A.setReadbackRetryMs(0);
+  // 1) 한쪽 예산이 작으면(±30% 한도) 작은 쪽에 맞춰 같은 금액만
+  await A.syncClients(env.DB, [{ id: "5204", name: "같은금액" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5204'");
+  let c = await A.getClient(env.DB, "5204");
+  const rep = { generatedAt: new Date().toISOString(), mode: "profit", alerts: [], settings: { step: 0.2, marginConfirmed: true }, period: { days: 28 }, totals: { cost: 300000, profit: 50000 },
+    items: [{ id: "cmp-l", name: "손해", level: "campaign", verdict: "감액", cost: 140000, profit: -20000 }, { id: "cmp-w", name: "잘됨", level: "campaign", verdict: "증액", cost: 160000, profit: 70000 }],
+    budgetShift: [{ from: "손해", fromId: "cmp-l", to: "잘됨", toId: "cmp-w", amount: 10000 }] };
+  await A.saveReport(env.DB, "5204", rep, JSON.stringify(rep));
+  const store = { "cmp-l": { nccCampaignId: "cmp-l", dailyBudget: 10000, useDailyBudget: true }, "cmp-w": { nccCampaignId: "cmp-w", dailyBudget: 100000, useDailyBudget: true } };
+  const r = await runAP(envKeys, env.DB, c, "shift", { fetchImpl: naverMock(store).fn });
+  assert.equal(r.done.length, 2, JSON.stringify(r));
+  assert.equal(store["cmp-l"].dailyBudget + store["cmp-w"].dailyBudget, 110000);           // 합계 그대로
+  assert.equal(store["cmp-l"].dailyBudget, 7000);
+  // 예산 옮기기는 주간 '늘림' 한도를 쓰지 않음
+  const g = await A.spendGuard(env.DB, c, rep);
+  assert.equal(g.used.up, 0);
+  // 2) 돈 새는 키워드: 하루 5개는 실제로 낮춘 것만 · 같은 키워드 다시 안 낮춤 · 되돌린 뒤 바로 평소 판단 가능
+  await A.syncClients(env.DB, [{ id: "5205", name: "급증2" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5205'");
+  c = await A.getClient(env.DB, "5205");
+  const rr = { generatedAt: new Date().toISOString(), mode: "profit", alerts: [], settings: { step: 0.2, marginConfirmed: true }, period: { days: 28 }, totals: { cost: 100000 },
+    items: [{ id: "nkw-x1", name: "a", verdict: "감액", cost: 28000, clk: 50, profit: -10, bid: 1000 }, { id: "nkw-x2", name: "b", verdict: "유지", cost: 28000, clk: 50, profit: 10, bid: 1000 }] };
+  await A.saveReport(env.DB, "5205", rr, JSON.stringify(rr));
+  const st = { "nkw-x1": { nccKeywordId: "nkw-x1", bidAmt: 1000, useGroupBidAmt: false }, "nkw-x2": { nccKeywordId: "nkw-x2", bidAmt: 1000, useGroupBidAmt: false } };
+  const fx = { fetchImpl: naverMock(st).fn };
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  for (let i = 0; i < 6; i++) await A.runawayRun(envKeys, env.DB, c, [{ id: "nkw-x1", today: 12000, conv: 0 }], today, fx);
+  assert.equal(st["nkw-x1"].bidAmt, 800);                                                    // 한 번만 낮춤
+  const r2 = await A.runawayRun(envKeys, env.DB, c, [{ id: "nkw-x2", today: 12000, conv: 0 }], today, fx);
+  assert.equal(r2.done.length, 1);                                                           // 실패한 시도가 하루 한도를 먹지 않음
+  // 되돌린 뒤 7일 · 28일 잠금 없이 평소 판단 (감액 키워드 바로 낮출 수 있음)
+  await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE customer_id='5205'", new Date(Date.now() - 86400000).toISOString());
+  await A.runawayRestore(envKeys, env.DB, c, fx, today);
+  assert.equal(st["nkw-x1"].bidAmt, 1000);
+  const pv = await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-x1", op: "bid_down", preview: true }, rr, { ...fx, by: "auto" });
+  assert.equal(pv.preview, true, JSON.stringify(pv));
+  // 3) 되돌리기는 '되돌리기' 단계 맨 앞 — 이상 신호로 다른 일이 쉬는 날에도
+  await D.run(env.DB, "DELETE FROM ads_actions WHERE customer_id='5205'");
+  await A.runawayRun(envKeys, env.DB, c, [{ id: "nkw-x2", today: 12000, conv: 0 }], today, fx);
+  await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE customer_id='5205'", new Date(Date.now() - 86400000).toISOString());
+  const bad = { ...rr, alerts: [{ level: "높음", title: "x" }] };
+  await A.saveReport(env.DB, "5205", bad, JSON.stringify(bad));
+  const u = await runAP(envKeys, env.DB, c, "undo", fx);
+  assert.ok(u.done.some((d) => d.runaway), JSON.stringify(u));
+  assert.equal(st["nkw-x2"].bidAmt, 1000);
+});
+
+test("검토 반영: 시장 달력 날짜가 이상하면 한도를 넓히지 않음 · 심의 업종 낱말 오탐 줄임", () => {
+  assert.equal(A.seasonFactor({ season: { next14: 0, events: [{ name: "x", date: "bad", lift: 0.9 }] } }, "2026-12-01").mul, 1);
+  for (const n of ["코인세탁", "코인노래방", "사출성형", "한방에 해결", "국회의원 사무실", "보험처리 정비"]) assert.equal(A.regulatedOf({ name: n }), "", n);
+  for (const n of ["강남성형외과", "연세치과의원", "햇살론 대출", "가상자산 거래"]) assert.notEqual(A.regulatedOf({ name: n }), "", n);
 });

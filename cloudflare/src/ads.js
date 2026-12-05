@@ -1219,9 +1219,11 @@ const APPLY_GAP_DAYS = 7;
 // 자동 운영은 되돌린 항목을 한 측정 기간(28일) 동안 건드리지 않는다 — 되돌리면 바로 다시 올리는 줄다리기 방지
 const UNDO_COOLDOWN_DAYS = 28;
 async function recentlyApplied(db, cid, itemId, auto = false) {
-  if (await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND done_at > ?",
+  // '돈 새는 키워드'로 그날만 낮춘 것 · 그 되돌림은 잠금에서 뺌 — 다음 날 평소 판단이 이어지게 (예전엔 28일 동안 그 키워드를 못 건드렸음)
+  const notRunaway = ` AND apply_json NOT LIKE '%"tag":"runaway"%'`;
+  if (await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND done_at > ?" + notRunaway,
     String(cid), String(itemId), new Date(Date.now() - APPLY_GAP_DAYS * DAY).toISOString())) return true;
-  return auto && !!(await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND undone_at != '' AND undone_at > ?",
+  return auto && !!(await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND undone_at != '' AND undone_at > ?" + notRunaway,
     String(cid), String(itemId), new Date(Date.now() - UNDO_COOLDOWN_DAYS * DAY).toISOString()));
 }
 // preview=true 면 네이버에서 지금 값만 읽어 '전 → 후' 를 돌려준다(바꾸지 않음).
@@ -1342,6 +1344,7 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
     let b = {}, ap = {};
     try { b = JSON.parse(r.before_json || "{}") || {}; } catch {}
     try { ap = JSON.parse(r.apply_json || "{}") || {}; } catch {}
+    if (ap.tag === "shift") continue;          // 예산 옮기기는 같은 금액을 빼고 더함 — 늘림 · 줄임 어느 쪽 한도도 쓰지 않음
     let d = estimateSpendDelta(r.op, b.perDay && b.perDay.cost, ap.beforeValue, ap.afterValue);
     if ((r.op === "budget_up" || r.op === "budget_down") && vat) d *= 1.1;
     if (r.op === "add_keyword") d = Math.max(NEW_KEYWORD_MIN_DAILY, Number(ap.estDaily) || 0);
@@ -1407,7 +1410,7 @@ export function seasonFactor(report, today = kstToday()) {
   if (n != null && n >= 0.2) { mul = 1.5; why = `성수기 앞 (작년 다음 2주 수요 +${Math.round(n * 100)}%)`; }
   for (const e of (s && Array.isArray(s.events) ? s.events : [])) {
     const gap = dayNum(String(e.date)) - dayNum(today);
-    if (gap < -1 || gap > 3) continue;                          // 그날 사흘 전부터 다음 날까지
+    if (!Number.isFinite(gap) || gap < -1 || gap > 3) continue;                          // 그날 사흘 전부터 다음 날까지
     if (Number(e.lift) >= 0.3 && mul < 1.5) { mul = 1.5; why = `${e.name} 앞 (작년 그날 수요 +${Math.round(e.lift * 100)}%)`; }
   }
   return { mul, why };
@@ -1417,9 +1420,9 @@ export function seasonFactor(report, today = kstToday()) {
 // AI 가 새 광고 문구를 자동 등록하지 않고(심의 받은 문구만 써야 함) 새 키워드도 자동 등록하지 않음. 입찰가 · 끄기 · 제외 키워드는 계속.
 // 업체 이름 · 업체명 키워드 · 광고 키워드 이름으로 자동 판단 (운영사가 고객 설정 '심의 업종'으로 직접 켜거나 끌 수 있음)
 const REGULATED = [
-  ["의료", /병원|의원|치과|한의원|한방|피부과|성형|클리닉|정형외과|신경외과|안과|이비인후과|산부인과|비뇨|내과|소아과|재활의학|의료|임플란트|치아교정|라식|라섹|보톡스|필러|리프팅|탈모치료|도수치료|검진|약국/],
+  ["의료", /병원|(?<!국회)의원|치과|한의원|한방병원|피부과|성형외과|성형수술|클리닉|정형외과|신경외과|안과|이비인후과|산부인과|비뇨|내과|소아과|재활의학|의료|임플란트|치아교정|라식|라섹|보톡스|필러|탈모치료|도수치료|건강검진|약국/],
   ["건강기능식품 · 의료기기", /건강기능식품|건기식|영양제|다이어트약|의료기기|보청기|콘택트렌즈/],
-  ["금융 · 대부 · 보험", /대출|대부|카드론|소액대출|햇살론|보험|저축은행|투자자문|주식리딩|코인|가상자산/],
+  ["금융 · 대부 · 보험", /대출|대부업|카드론|햇살론|보험상품|보험가입|보험설계|실비보험|암보험|저축은행|투자자문|주식리딩|코인투자|코인 투자|가상자산/],
 ];
 export function regulatedOf(client, report = null) {
   if (client && (client.regulated === 0 || client.regulated === "0")) return "";
@@ -1552,15 +1555,19 @@ export async function runawayRun(env, db, client, list, today = kstToday(), extr
     .sort((a, b) => b.today - a.today);
   const done = [], skipped = [];
   const opts = { ...(await withCreds(env, client, extra)), by: "auto", tag: "runaway" };
+  const startToday = new Date(Date.parse(today + "T00:00:00+09:00")).toISOString();
+  const cutToday = new Set((await D.all(db, `SELECT item_id FROM ads_actions WHERE customer_id=? AND applied=1 AND done_at >= ? AND apply_json LIKE '%"tag":"runaway"%'`,
+    client.customer_id, startToday).catch(() => [])).map((r) => String(r.item_id)));
   for (const x of cands) {
-    if (!(await takeQuota(db, `runaway:${client.customer_id}`, RUNAWAY_MAX_PER_DAY, today))) break;
+    if (cutToday.size >= RUNAWAY_MAX_PER_DAY) break;            // 하루 고객당 5개 — 실제로 낮춘 것만 셈 (실패한 시도는 세지 않음)
+    if (cutToday.has(x.id)) continue;                            // 오늘 이미 낮춘 키워드는 다시 안 낮춤
     const item = (report.items || []).find((i) => String(i.id) === x.id);
     // 그날만 낮추는 조치라 리포트 판정(유지 등)과 상관없이 '감액'으로 · 한 번에 20%
     const rep = { ...report, settings: { ...(report.settings || {}), step: RUNAWAY_CUT }, items: (report.items || []).map((i) => (String(i.id) === x.id ? { ...i, verdict: "감액", suggestedBid: 0 } : i)) };
     const pv = await applyAction(env, db, client, { itemId: x.id, op: "bid_down", preview: true }, rep, opts);
     if (!pv || !pv.preview) { skipped.push({ name: item && item.name, reason: (pv && pv.error) || "미리보기 실패" }); continue; }
     const r = await applyAction(env, db, client, { itemId: x.id, op: "bid_down", expected: String(pv.after) }, rep, opts);
-    if (r && r.ok) done.push({ name: item && item.name, op: "bid_down", before: pv.before, after: pv.after, today: x.today, avg: x.avg });
+    if (r && r.ok) { done.push({ name: item && item.name, op: "bid_down", before: pv.before, after: pv.after, today: x.today, avg: x.avg }); cutToday.add(x.id); }
     else skipped.push({ name: item && item.name, reason: (r && r.error) || "적용 실패" });
   }
   return { ok: true, done, skipped };
@@ -1569,7 +1576,7 @@ export async function runawayRun(env, db, client, list, today = kstToday(), extr
 export async function runawayRestore(env, db, client, opts, today = kstToday()) {
   const startToday = new Date(Date.parse(today + "T00:00:00+09:00")).toISOString();
   const rows = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND applied=1 AND undone_at='' AND by_who='auto' AND op='bid_down'
-    AND apply_json LIKE '%"tag":"runaway"%' AND done_at < ? AND done_at > ?`, client.customer_id, startToday, new Date(Date.now() - 3 * DAY).toISOString()).catch(() => []);
+    AND apply_json LIKE '%"tag":"runaway"%' AND done_at < ? AND done_at > ?`, client.customer_id, startToday, new Date(Date.now() - 30 * DAY).toISOString()).catch(() => []);
   const out = [];
   for (const a of rows) {
     const r = await undoChain(env, db, client, [a], opts);
@@ -1600,7 +1607,21 @@ export function stopPlan(report, client = null, shop = AUTO_SHOPPING_VERIFIED, s
 const TRIAL_DAYS = 21;
 const MAX_TRIALS = 15;      // 동시에 시험 중인 새 키워드 수 한도
 const isMonday = (today) => new Date(Date.parse(today + "T00:00:00Z")).getUTCDay() === 1;
+// 아침 첫 일(되돌리기)에서 어제까지 '돈 새는 키워드'로 낮춘 입찰가를 먼저 원래대로 — 브레이크 · 연휴 · 이상 신호 · 오래된 리포트로
+// 다른 일이 쉬는 날에도 (예전엔 입찰가 조정 단계에 있어, 그 단계가 막히면 '오늘만' 낮춘 입찰가가 그대로 남았음)
 export async function autopilotRun(env, db, client, task, opts = {}, today = kstToday()) {
+  let restored = [];
+  if (task === "undo" && client && client.autopilot && isManaged(client) && (await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) !== "1") {
+    const ro = await withCreds(env, client, opts);
+    if (naverAdsReady(env, ro.creds)) restored = await runawayRestore(env, db, client, { ...ro, by: "auto" }, today).catch(() => []);
+  }
+  const r = await autopilotRunInner(env, db, client, task, opts, today);
+  if (!restored.length || !r || r.error) return r;
+  const done = [...(Array.isArray(r.done) ? r.done : []), ...restored.filter((x) => x.ok).map((x) => ({ name: x.name, op: "undo", steps: 1, runaway: true }))];
+  const sk = restored.filter((x) => !x.ok).map((x) => ({ name: x.name, reason: `어제 '돈 새는 키워드'로 낮춘 입찰가를 되돌리지 못함 — ${x.reason || ""}` }));
+  return { ...r, done, skipped: Array.isArray(r.skipped) ? [...r.skipped, ...sk] : sk.length ? sk : r.skipped };
+}
+async function autopilotRunInner(env, db, client, task, opts = {}, today = kstToday()) {
   if (!AUTOPILOT_TASKS.includes(task)) return { error: "알 수 없는 일입니다." };
   if (!client || !client.autopilot) return { ok: true, skipped: "자동 운영이 꺼져 있음", done: [] };
   if (!isManaged(client)) return { ok: true, skipped: "AI 관리가 꺼진 고객", done: [] };
@@ -1719,10 +1740,6 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       else skipped.push({ name: chain[0].item_name, reason: (r && r.error) || "되돌리기 실패" });
     }
   } else if (task === "bids") {
-    for (const x of await runawayRestore(env, db, client, o, today)) {
-      if (x.ok) done.push({ name: x.name, op: "undo", steps: 1, runaway: true });
-      else skipped.push({ name: x.name, reason: `어제 '돈 새는 키워드'로 낮춘 입찰가를 되돌리지 못함 — ${x.reason || ""}` });
-    }
     // 입찰가는 매일 WEEK_BATCH 개씩 — 키워드마다 7일 잠금이 있어 한 키워드는 여전히 주 1회만 바뀐다.
     // (예전엔 월요일에만 15개라, 키워드가 많은 계정은 대부분이 영영 조정되지 않았음.
     //  시뮬레이션: 47개 키워드 계정에서도 주 15개 제한이 이익을 11% 깎음.)
@@ -1816,12 +1833,20 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       const pvD = await applyAction(env, db, client, { itemId: String(s.fromId), op: "budget_down", preview: true }, report, so);
       const pvU = pvD && pvD.preview ? await applyAction(env, db, client, { itemId: String(s.toId), op: "budget_up", preview: true }, report, so) : null;
       if (!pvD || !pvD.preview || !pvU || !pvU.preview) { skipped.push({ name: `${s.from} → ${s.to}`, reason: (pvD && pvD.error) || (pvU && pvU.error) || "미리보기 실패" }); continue; }
-      const moved = Math.min(Number(pvD.before) - Number(pvD.after), Number(pvU.after) - Number(pvU.before));
+      // 양쪽 한도(±30%) 때문에 줄이는 금액과 올리는 금액이 달라질 수 있음 — 작은 쪽으로 맞춰 두 쪽을 똑같이 (총액 그대로)
+      const moved = Math.floor(Math.min(Number(pvD.before) - Number(pvD.after), Number(pvU.after) - Number(pvU.before)) / 100) * 100;
       if (!(moved >= 1000)) { skipped.push({ name: `${s.from} → ${s.to}`, reason: "옮길 금액이 너무 작음" }); continue; }
-      const d = await applyAction(env, db, client, { itemId: String(s.fromId), op: "budget_down", expected: String(pvD.after) }, report, so);
+      const so2 = { ...o, amount: moved, tag: "shift" };
+      const pD = await applyAction(env, db, client, { itemId: String(s.fromId), op: "budget_down", preview: true }, report, so2);
+      const pU = pD && pD.preview ? await applyAction(env, db, client, { itemId: String(s.toId), op: "budget_up", preview: true }, report, so2) : null;
+      if (!pD || !pD.preview || !pU || !pU.preview || Number(pD.before) - Number(pD.after) !== Number(pU.after) - Number(pU.before)) {
+        skipped.push({ name: `${s.from} → ${s.to}`, reason: "두 캠페인 예산을 같은 금액으로 맞추지 못해 이번엔 옮기지 않음" }); continue;
+      }
+      pvD.after = pD.after; pvU.after = pU.after;
+      const d = await applyAction(env, db, client, { itemId: String(s.fromId), op: "budget_down", expected: String(pvD.after) }, report, so2);
       if (!(d && d.ok)) { skipped.push({ name: s.from, reason: (d && d.error) || "예산 줄이기 실패" }); continue; }
       done.push({ name: s.from, op: "budget_down", before: pvD.before, after: pvD.after });
-      const u = await applyAction(env, db, client, { itemId: String(s.toId), op: "budget_up", expected: String(pvU.after) }, report, so);
+      const u = await applyAction(env, db, client, { itemId: String(s.toId), op: "budget_up", expected: String(pvU.after) }, report, so2);
       if (u && u.ok) done.push({ name: s.to, op: "budget_up", before: pvU.before, after: pvU.after, shift: true });
       else skipped.push({ name: s.to, reason: `예산 올리기 실패 — 줄인 쪽은 그대로 둠: ${(u && u.error) || ""}` });
     }
@@ -2116,7 +2141,7 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
       : level === "ad" ? { ...obj, adAttr: { ...aa, bidAmt: p.after, useGroupBidAmt: false } } : { ...obj, bidAmt: p.after };
     label = `'${item.name}' 입찰가 ${live.toLocaleString("ko-KR")}원 → ${p.after.toLocaleString("ko-KR")}원${groupBid ? (level === "ad" ? " (그룹 입찰가 대신 이 상품만)" : " (그룹 입찰가 대신 이 키워드만)") : ""}`;
   }
-  if (opts && opts.by === "auto" && field && await readbackBlocked(db, field))
+  if (opts && opts.by === "auto" && field && await readbackBlocked(db, field, cid))
     return { error: "최근 네이버가 '바꿨다'고 답했는데 실제 값이 그대로였던 종류라, 운영사 확인 전까지 자동으로 바꾸지 않습니다 (7일)." };
   if (preview) return { preview: true, label, before: beforeValue, after: afterValue, note };
   if (String(expected ?? "") !== String(afterValue)) return { error: "그 사이 네이버의 지금 값이 바뀌었습니다. 다시 눌러 확인해 주세요." };
@@ -2147,6 +2172,8 @@ async function logApplied(db, client, { by, itemId, name, level, campaign, op, s
 // 다르면: 그 조치를 '확인 안 됨'으로 남기고, 같은 종류(예산 · 입찰가 …)의 자동 조치를 7일 쉼 + 운영사가 보도록 기록.
 // 처음으로 맞게 확인되면 그 종류를 '확인됨'으로 표시 (예산 옮기기처럼 공식 예제로 확인 못 한 호출은 확인 전엔 하루 1건만)
 export const READBACK_OK = "ads_readback_ok_", READBACK_BAD = "ads_readback_bad_";
+export let READBACK_RETRY_MS = 1500;
+export function setReadbackRetryMs(ms) { READBACK_RETRY_MS = ms; }   // 시험용
 export function fieldValue(obj, field, weightKey) {
   if (!obj) return undefined;
   return field === "budget" ? Number(obj.dailyBudget) : field === "userLock" ? (obj.userLock === true || obj.userLock === 1 ? 1 : 0)
@@ -2172,8 +2199,8 @@ export async function driftCheck(env, db, client, opts = {}) {
   }
   return out;
 }
-async function readbackBlocked(db, field) {
-  const at = await D.getSetting(db, READBACK_BAD + field).catch(() => "");
+async function readbackBlocked(db, field, cid = "") {
+  const at = await D.getSetting(db, READBACK_BAD + field + ":" + cid).catch(() => "");
   return at && Date.now() - Date.parse(at) < 7 * DAY ? at : "";
 }
 async function applyLogged(db, client, logArgs, doPut, verify = null) {
@@ -2196,9 +2223,13 @@ async function applyLogged(db, client, logArgs, doPut, verify = null) {
     const field = String(logArgs.apply.field || "");
     let live;
     try { live = await verify(); } catch { live = undefined; }
+    if (live !== undefined && String(live) !== String(logArgs.apply.afterValue)) {      // 네이버 반영이 늦을 수 있어 잠깐 뒤 한 번 더
+      await new Promise((res) => setTimeout(res, READBACK_RETRY_MS));
+      try { live = await verify(); } catch { live = undefined; }
+    }
     if (live !== undefined && String(live) !== String(logArgs.apply.afterValue)) {
       await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...logArgs.apply, status: r.status, readback: "mismatch", live }), id).catch(() => {});
-      await D.setSetting(db, READBACK_BAD + field, new Date().toISOString()).catch(() => {});
+      await D.setSetting(db, READBACK_BAD + field + ":" + client.customer_id, new Date().toISOString()).catch(() => {});      // 그 고객만
       return { ok: false, mismatch: true, error: `네이버가 '바꿨다'고 답했지만 다시 읽어 보니 값이 ${live} 입니다(바꾸려던 값 ${logArgs.apply.afterValue}). 이 종류의 자동 조치는 7일 쉬고 운영사 확인을 기다립니다.` };
     }
     if (live !== undefined && field) await D.setSetting(db, READBACK_OK + field, new Date().toISOString()).catch(() => {});
