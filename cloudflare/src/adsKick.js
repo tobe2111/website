@@ -8,6 +8,7 @@
 //   3) 09~23시 매시 10분 이후 그 시간의 이상 감지를 시작
 // 겹쳐 돌아도 괜찮다 — 매일 실행은 고객별 '오늘 보냄' 기록으로 두 번 보내지 않고, 이상 감지도 같은 알림을 하루 한 번만 보낸다.
 import * as D from "./db.js";
+import { esc } from "./util.js";
 import { withStoredKeys } from "./keys.js";
 import { RUN_REQ_KEY, SEND_LAST_KEY } from "./ads.js";
 
@@ -35,7 +36,49 @@ export async function dispatch(token, workflow, inputs, fetchImpl = fetch) {
   } catch {
     return { ok: false, status: 0 };          // 연결 실패 — 던지지 않음 (상태를 저장하지 못해 5분마다 다시 보내는 일이 없게)
   }
-  return { ok: r.status === 204 || r.ok, status: r.status };
+  // 개인 접근 토큰이면 GitHub 가 응답 머리에 만료일을 알려 줌 ("2027-01-01 00:00:00 UTC") — 만료 전에 미리 알리려고 받아 둠
+  const expRaw = r.headers && typeof r.headers.get === "function" ? r.headers.get("github-authentication-token-expiration") : "";
+  const exp = expRaw ? Date.parse(String(expRaw).replace(" UTC", "Z").replace(" ", "T")) : NaN;
+  return { ok: r.status === 204 || r.ok, status: r.status, ...(Number.isFinite(exp) ? { exp: new Date(exp).toISOString() } : {}) };
+}
+
+// GitHub 실행 키 상태 — 거절(만료 · 삭제)됐거나 2주 안에 만료되면 콘솔 맨 위와 운영사 메일로 알림 (키가 죽으면 매일 실행이 통째로 멈춤)
+export const TOKEN_WARN_DAYS = 14;
+function noteToken(st, r, now) {
+  if (!r) return;
+  if (r.exp) st.tokenExp = r.exp;
+  if (r.status === 401) st.tokenBad = new Date(now).toISOString();
+  else if (r.ok) delete st.tokenBad;
+}
+export function tokenWarning(st, now = Date.now()) {
+  if (!st) return "";
+  if (st.tokenBad) return "GitHub 실행 키가 거절됐습니다(만료되었거나 지워짐) — 매일 아침 광고 실행이 시작되지 않습니다. 새 키를 만들어 '설정 · 보안 → 열쇠 칸'의 GitHub 실행 키에 넣어 주세요.";
+  const left = st.tokenExp ? Math.ceil((Date.parse(st.tokenExp) - now) / 86400e3) : NaN;
+  if (Number.isFinite(left) && left <= TOKEN_WARN_DAYS)
+    return `GitHub 실행 키가 ${left <= 0 ? "오늘" : `${left}일 뒤`}(${String(st.tokenExp).slice(0, 10)}) 만료됩니다 — 만료되면 매일 아침 광고 실행이 멈춥니다. 미리 새 키를 만들어 '설정 · 보안 → 열쇠 칸'에 넣어 주세요.`;
+  return "";
+}
+export async function watchToken(env, now = Date.now(), send = null) {
+  const db = env.DB;
+  let st = {};
+  try { st = JSON.parse((await D.getSetting(db, KICK_KEY)) || "{}") || {}; } catch {}
+  const msg = tokenWarning(st, now);
+  if (!msg) return { skipped: "ok" };
+  const today = ymd(kst(now));
+  if ((await D.getSetting(db, "ads_token_warn_day")) === today) return { skipped: "done" };
+  const { withStoredKeys } = await import("./keys.js");
+  const env2 = await withStoredKeys(env, db, db).catch(() => env);
+  const { emailEnabled, sendEmail, mailShell } = await import("./email.js");
+  const sender = send || ((m) => sendEmail(env2, m));
+  await D.setSetting(db, "ads_token_warn_day", today);
+  if (!send && !emailEnabled(env2)) return { msg, mailed: 0 };
+  const ops = (await D.all(db, "SELECT email FROM users WHERE role='SUPERADMIN' AND email != ''")).map((u) => u.email).slice(0, 3);
+  let mailed = 0;
+  for (const to of ops) {
+    const r = await sender({ to, subject: "[광고 자동 실행] GitHub 실행 키를 바꿔 주세요", html: mailShell("GitHub 실행 키 확인 필요", `<p>${esc(msg)}</p>`, "유어팀 광고 리포트") }).catch(() => null);
+    if (r && r.sent) mailed++;
+  }
+  return { msg, mailed };
 }
 
 // 자동 운영은 운영사가 고객마다 켬 (사용자 결정 2026-12-05: '일단 투모로우만').
@@ -74,6 +117,7 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
     if (won) {
       const r = await dispatch(token, "naver-ads-report.yml", { mode: req.mode, learn: req.mode === "test" && req.learn ? "true" : "false",
         ...(req.only ? { only: String(req.only) } : {}) }, fetchImpl);
+      noteToken(st, r, now);
       if (r.ok) done.push(`run:${req.mode}`);
       else {
         await D.setSetting(db, RUN_REQ_KEY, JSON.stringify({ ...req, fails: (req.fails || 0) + 1 }));   // 세 번까지만 다시 시도
@@ -95,6 +139,7 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
       st.daily = d;
       await save();                                  // 보내기 전에 '보냈음'을 먼저 남김
       const r = await dispatch(token, "naver-ads-report.yml", { mode: "send" }, fetchImpl);
+      noteToken(st, r, now);
       d.status = r.status; d.ok = r.ok;
       if (r.ok) done.push("daily"); else st.lastError = { at: new Date(now).toISOString(), what: "daily", status: r.status };
     }
@@ -107,6 +152,7 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
     if (st.watch !== slot && tries < 2) {          // 실패하면 그 시간 안에 한 번 더
       st.watchSlot = slot; st.watchTries = tries + 1;
       const r = await dispatch(token, "naver-ads-watch.yml", {}, fetchImpl);
+      noteToken(st, r, now);
       if (r.ok) { st.watch = slot; done.push("watch"); } else st.lastError = { at: new Date(now).toISOString(), what: "watch", status: r.status };
     }
   }

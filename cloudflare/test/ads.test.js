@@ -1646,3 +1646,44 @@ test("그림자 운영: 자동 운영 꺼진 고객은 '했을 조치'만 기록
   // 이익을 못 재는 계정은 기록하지 않음
   assert.equal((await A.shadowRun(db, "78001", { ...r1, mode: "efficiency" }, "2027-01-20")).recorded, 0);
 });
+
+test("GitHub 실행 키: 응답 머리의 만료일을 기억 → 2주 안이면 · 거절되면 경고 · 운영사 메일은 하루 한 번", async () => {
+  const { kickAds, tokenWarning, watchToken, KICK_KEY } = await import("../src/adsKick.js");
+  const db = makeEnv().DB;
+  const at = (iso) => Date.parse(iso + "+09:00");
+  const env2 = { DB: db, GITHUB_ACTIONS_TOKEN: "github_pat_" + "a".repeat(40) };
+  const fx = async () => ({ ok: true, status: 204, headers: new Headers({ "github-authentication-token-expiration": "2026-12-15 00:00:00 UTC" }) });
+  await kickAds(env2, at("2026-12-06T08:10:00"), fx);
+  const st = JSON.parse(await D.getSetting(db, KICK_KEY));
+  assert.equal(st.tokenExp.slice(0, 10), "2026-12-15");
+  assert.match(tokenWarning(st, at("2026-12-06T09:00:00")), /9일 뒤/);
+  assert.equal(tokenWarning({ tokenExp: "2027-06-01T00:00:00.000Z" }, at("2026-12-06T09:00:00")), "");
+  assert.match(tokenWarning({ tokenBad: "x" }), /거절/);
+  await D.createUser(db, { email: "ops@u.kr", passwordHash: "x", salt: "y", name: "운영", role: "SUPERADMIN", associationId: null });
+  const sent = [];
+  const send = async (m) => { sent.push(m); return { sent: true }; };
+  assert.equal((await watchToken({ DB: db }, at("2026-12-06T09:00:00"), send)).mailed, 1);
+  assert.equal((await watchToken({ DB: db }, at("2026-12-06T15:00:00"), send)).skipped, "done");   // 같은 날 두 번 안 보냄
+  assert.match(sent[0].subject, /GitHub 실행 키/);
+});
+
+test("광고비 늘리기 전 준비: 전환 추적 없음 · 업체명 겹침(키워드 미지정) · 하루 상한 없음이면 늘리는 조치만 보류", () => {
+  assert.deepEqual(A.increasePrereq({ brand_terms: "" }, { mode: "profit" }, 50000), []);
+  assert.match(A.increasePrereq({}, { mode: "efficiency" }, 50000).join(), /전환 추적/);
+  assert.match(A.increasePrereq({ brand_terms: "" }, { mode: "profit", brandAmbiguous: true }, 50000).join(), /업체명/);
+  assert.deepEqual(A.increasePrereq({ brand_terms: "투모로우간판" }, { mode: "profit", brandAmbiguous: true }, 50000), []);
+  assert.match(A.increasePrereq({}, { mode: "profit" }, 0).join(), /하루 광고비 상한/);
+});
+
+test("이익 브레이크: 자동 운영 뒤 최근 7일 이익이 그 전 2주의 60% 아래로 · 한 주 3만원 넘게 줄면 새 조치를 쉼", async () => {
+  const db = makeEnv().DB;
+  await A.syncClients(db, [{ id: "79001", name: "이익브레이크" }]);
+  const c = await A.getClient(db, "79001");
+  const day = (i) => new Date(Date.parse("2026-12-06T00:00:00Z") - i * 86400000).toISOString().slice(0, 10);
+  for (let i = 0; i < 23; i++) await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit) VALUES (?,?,?,?)", "79001", day(i), 10000, i < 9 ? 3000 : 10000);
+  assert.equal(await A.autoBrake(db, c), "");                                  // 자동 운영 조치가 없으면 안 섬
+  await D.run(db, "INSERT INTO ads_actions (customer_id, item_id, done_at, by_who, op, applied) VALUES ('79001','nkw-1',?, 'auto','bid_up',1)", new Date().toISOString());
+  assert.match(await A.autoBrake(db, c), /이익 브레이크/);
+  await D.run(db, "UPDATE ads_history SET profit=9000 WHERE customer_id='79001'");
+  assert.equal(await A.autoBrake(db, c), "");                                  // 비슷하면 안 섬
+});
