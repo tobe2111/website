@@ -1296,9 +1296,11 @@ test("자동 실행 깨우기: 키가 있으면 '지금 실행' · 아침 리포
   assert.deepEqual(r.done, ["run:test"]);
   assert.deepEqual(calls.at(-1).b.inputs, { mode: "test", learn: "true" });
   assert.ok(JSON.parse(await D.getSetting(db, A.RUN_REQ_KEY)).startedAt);
-  // 정오 넘으면 아침 리포트는 시작하지 않음
+  // 8시 실행이 안 왔으면 오후에도 따라잡음 · 23시 반이 지나면 그날은 시작하지 않음
   const db2 = makeEnv().DB;
-  assert.deepEqual((await kickAds({ DB: db2, GITHUB_ACTIONS_TOKEN: env2.GITHUB_ACTIONS_TOKEN }, at("2026-12-02T13:15:00"), fx)).done, ["watch"]);
+  assert.deepEqual((await kickAds({ DB: db2, GITHUB_ACTIONS_TOKEN: env2.GITHUB_ACTIONS_TOKEN }, at("2026-12-02T13:15:00"), fx)).done, ["daily", "watch"]);
+  const db2b = makeEnv().DB;
+  assert.deepEqual((await kickAds({ DB: db2b, GITHUB_ACTIONS_TOKEN: env2.GITHUB_ACTIONS_TOKEN }, at("2026-12-02T23:45:00"), fx)).done, ["watch"]);
   // GitHub 가 거절하면 기록
   const deny = async () => ({ ok: false, status: 403 });
   await kickAds({ DB: db2, GITHUB_ACTIONS_TOKEN: env2.GITHUB_ACTIONS_TOKEN }, at("2026-12-02T14:15:00"), deny);
@@ -1598,4 +1600,20 @@ test("아침 실행 결과: 묶음마다 알려 준 수를 모아 콘솔 한 줄
   // 다음 날 들어오면 새로 시작
   await api("PUT", "/ads/api/run-summary", { date: "2026-12-07", shard: 0, shards: 1, targets: 2, ok: 2 });
   assert.deepEqual(Object.keys(JSON.parse(await D.getSetting(env.DB, A.RUN_SUMMARY_KEY)).parts), ["0"]);
+});
+
+test("100% 자동: 고객마다 한 번 자동 운영을 켜고 마진 모르면 기준선 모드 — 운영사가 끈 고객은 다시 안 켬", async () => {
+  const { autoInit } = await import("../src/adsKick.js");
+  const db = makeEnv().DB;
+  await A.syncClients(db, [{ id: "77001", name: "새고객" }, { id: "77002", name: "마진확인" }, { id: "77003", name: "관리끔" }]);
+  await D.run(db, "UPDATE ads_clients SET margin_confirmed=1 WHERE customer_id='77002'");
+  await D.run(db, "UPDATE ads_clients SET managed=0 WHERE customer_id='77003'");
+  assert.equal(await autoInit(db, "2026-12-06"), 2);
+  const c1 = await A.getClient(db, "77001"), c2 = await A.getClient(db, "77002"), c3 = await A.getClient(db, "77003");
+  assert.equal(Number(c1.autopilot), 1); assert.equal(c1.autopilot_on_at, "2026-12-06"); assert.equal(Number(c1.margin_unknown), 1);
+  assert.equal(Number(c2.autopilot), 1); assert.equal(Number(c2.margin_unknown), 0);       // 마진을 확인한 고객은 마진으로 판단
+  assert.equal(Number(c3.autopilot), 0);                                                   // AI 관리가 꺼진 고객은 건드리지 않음
+  await D.run(db, "UPDATE ads_clients SET autopilot=0 WHERE customer_id='77001'");          // 운영사가 끔
+  assert.equal(await autoInit(db, "2026-12-07"), 0);
+  assert.equal(Number((await A.getClient(db, "77001")).autopilot), 0);
 });

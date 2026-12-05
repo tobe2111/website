@@ -1361,6 +1361,10 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   const report = await attachControls(db, client.customer_id, await getReport(db, client.customer_id));
   if (!report) return { ok: true, skipped: "리포트 없음", done: [] };
+  // 마진율을 모르는 고객은 '기준선으로 판단한 리포트'로만 움직임 — 기준선이 막 잡힌 날의 리포트는 기본 마진(25%)으로 판단한 것이라 다음 실행부터
+  const rs = report.settings || {};
+  if (!client.margin_confirmed && !(Number(rs.baselineRoas) > 0) && !rs.marginConfirmed)
+    return { ok: true, skipped: "기준선(시작 전 성과)으로 판단한 리포트가 아직 없음 — 다음 실행부터", done: [] };
   const genAt = Date.parse(report.generatedAt || "");
   if (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY)
     return { ok: true, skipped: "리포트가 오래돼 오늘은 바꾸지 않음", done: [] };

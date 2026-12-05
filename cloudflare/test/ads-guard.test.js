@@ -839,6 +839,11 @@ test("마진율을 몰라요: 기준선(시작 전 성과)이 잡히면 자동 �
   assert.equal(b.roas, 300); assert.equal(b.cpa, 20000); assert.equal(b.cpc, 500); assert.equal(b.ctr, 2); assert.equal(b.cvr, 2.5);
   assert.equal(A.clientOut(c).baselineRoas, 300);
   assert.equal(A.clientOut(c).marginUnknown, true);
+  // 기준선이 막 잡힌 날의 리포트는 기본 마진으로 판단한 것 — 그 리포트로는 움직이지 않음
+  assert.match(String((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped || ""), /기준선\(시작 전 성과\)으로 판단한 리포트가 아직 없음/);
+  // 다음 실행이 기준선으로 판단한 리포트를 올리면 시작
+  const repB = { ...rep, settings: { baselineRoas: 300, marginConfirmed: false } };
+  await A.saveReport(env.DB, "5095", repB, JSON.stringify(repB));
   assert.doesNotMatch(String((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped || ""), /마진율 확인 전|기준선/);
   // 다음 리포트가 와도 기준선은 그대로 (시작 전 성과로 고정)
   const rep2 = { ...rep, totals: { ...rep.totals, sales: 2000000, real: 2000000 } };
