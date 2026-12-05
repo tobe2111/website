@@ -38,7 +38,8 @@ export function buildShop({ ROOT, DIST, site }) {
   writeFileSync(join(DIST, "shop", "catalog.json"), JSON.stringify(lite));
   // 서버용 상품 자료 (구글 쇼핑 피드 · 검색엔진용 가격 정보): 손님 화면 스크립트는 읽지 않는다
   const feed = {};
-  for (const p of A) feed[p.sku] = { b: "adeuk", t: p.title, d: p.desc.slice(0, 1000), u: `/adeuk/${p.slug}/`, im: p.photos.slice(0, 6).map((x) => x.f + "-1600.webp"), cat: "화석 골격 조립 키트", c: p.colors };
+  for (const p of A) feed[p.sku] = { b: "adeuk", t: p.title, d: p.desc.slice(0, 1000), u: `/adeuk/${p.slug}/`, im: p.photos.slice(0, 6).map((x) => x.f + "-1600.webp"), cat: "화석 골격 조립 키트", c: p.colors,
+    pin: p.pins || 0, rod: p.rods || 0, pg: +((String(p.plateNote || "").match(/약\s*([\d.]+)\s*g/) || [])[1] || 0) }; // pin · rod · pg: 관리자 부자재 '상품표로 채우기'가 쓴다
   for (const p of O) feed[p.sku] = { b: "ondeung", t: `온등 ${p.name} — ${p.cat} 무늬 조명`, d: p.desc.slice(0, 1000), u: `/ondeung/${p.slug}/`, im: p.photo ? [p.photo] : [], cat: "조명", c: [] };
   writeFileSync(join(DIST, "shop", "products.json"), JSON.stringify(feed));
 
@@ -48,11 +49,12 @@ export function buildShop({ ROOT, DIST, site }) {
     const url = SHOP + path.replace(/^\/shop/, "");
     const graph = [orgLd, { "@type": "WebSite", "@id": SHOP + "/#site", name: "유어팀 쇼핑몰 (아득 · 온등)", url: SHOP + "/", publisher: { "@id": site.url + "/#org" } }, ...ld];
     if (crumbs) graph.push({ "@type": "BreadcrumbList", itemListElement: crumbs.map(([n, u], i) => ({ "@type": "ListItem", position: i + 1, name: n, item: SHOP + u.replace(/^\/shop/, "") })) });
-    const og = img ? SHOP + img : SHOP + "/assets/shop/adeuk/t-rex/01-1600.webp";
+    const jpg = img ? img.replace(/^\/assets\/shop\/(adeuk|ondeung)\/(.+?)(\/\d+)?(-1600)?\.webp$/, (_, b, s) => `/assets/shop/og/${b}-${s}.jpg`) : "/assets/shop/og/adeuk-t-rex.jpg";
+    const ogJ = existsSync(join(ROOT, jpg)), og = ogJ ? SHOP + jpg : img ? SHOP + img : SHOP + "/assets/shop/adeuk/t-rex/01-1600.webp"; // 카톡 · 블로그용 JPG 가 있으면 그것
     const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">${noindex ? '\n<meta name="robots" content="noindex,nofollow">' : ""}
 <link rel="canonical" href="${url}"><link rel="alternate" hreflang="ko" href="${url}"><link rel="alternate" hreflang="x-default" href="${url}">
-<meta property="og:type" content="${path.split("/").length > 4 ? "product" : "website"}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${og}"><meta property="og:locale" content="ko_KR"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:type" content="${path.split("/").length > 4 ? "product" : "website"}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${og}">${ogJ ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : ""}<meta property="og:image:alt" content="${esc(title)}"><meta property="og:locale" content="ko_KR"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="${brand === "ondeung" ? "#f3ede2" : "#15130f"}"><link rel="icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Noto+Serif+KR:wght@400;600;700&display=swap">
@@ -152,6 +154,7 @@ ${wide ? `<section class="story wrap"><figure class="story__wide"><img src="${wi
 <section class="wrap shots"><h2>놓인 모습</h2><div class="shots__grid">${ph.slice(2).map((x) => `<figure><img src="${x.f}-1600.webp" alt="${esc(p.name)} ${esc(x.cap)}" width="${x.w}" height="${x.h}" loading="lazy"><figcaption>${esc(x.cap)}</figcaption></figure>`).join("")}</div></section>
 ${p.manual ? `<section class="wrap a-how a-how--pd"><div><h2>부품 배치</h2><p>모든 부품에는 번호가 있어요. 그림의 번호 순서대로 핀을 끼우면 완성돼요.</p></div><figure><img src="${p.manual}" alt="${esc(p.name)} 부품 배치 그림" loading="lazy"></figure></section>` : ""}
 ${shipNote("adeuk")}
+${faq(p, "adeuk")}
 ${reviewSec(p.sku)}
 <section class="wrap more"><h2>${same.length ? `같은 ${esc(age(p))}의 표본 · 다른 소장품` : "함께 보면 좋은 소장품"}</h2><ul class="specs specs--4">${others.map(aCard).join("")}</ul></section>`,
     });
@@ -185,6 +188,7 @@ ${notifyBox("ondeung", "", "온등 전체")}`,
 <div class="buy"><p class="buy__no">${esc(p.code)} · ${esc(p.cat)} 무늬</p><h1>${esc(p.name)}</h1><p class="buy__desc">${esc(p.desc)}</p>
 <dl class="o-dl"><div><dt>시리즈</dt><dd>${sn} — ${sd}</dd></div>${p.size ? `<div><dt>크기</dt><dd>지름 ${esc(p.size.split("×")[0])} × 높이 ${esc(p.size.split("×")[1] || "")} mm</dd></div>` : ""}<div><dt>만드는 법</dt><dd>3D 프린팅으로 한 번에 빚은 격자 갓</dd></div></dl>
 ${buyBox(p, "ondeung")}</div></section>
+${faq(p, "ondeung")}
 ${reviewSec(p.sku)}
 ${sib.length ? `<section class="wrap more"><h2>${esc(p.cat)} 무늬 더 보기</h2><ul class="lamps lamps--4">${sib.map(oCard).join("")}</ul></section>` : ""}`,
     });
@@ -217,6 +221,18 @@ ${(p.colors || []).length ? `<label class="fld">색상<select data-opt>${p.color
   function notifyBox(brand, sku, name) {
     return `<section class="wrap nt-sec">${notifyForm(brand, sku, name, "시험 제작을 마치는 대로 판매를 열어요.")}</section>`;
   }
+  function faq(p, brand) { // 자주 묻는 질문 — 상품표에 있는 사실과 쇼핑몰 규칙만 쓴다 (모르는 것은 적지 않음)
+    const Q = [];
+    if (brand === "adeuk") {
+      Q.push(["조립이 어렵나요?", [p.parts && `부품 ${p.parts}개에 모두 번호가 있어, 부품 배치 그림의 순서대로 핀을 끼우면 돼요.`, p.glue && `접착제: ${p.glue}.`, p.time && `조립 시간: ${p.time}.`, p.age && `권장: ${p.age}.`].filter(Boolean).join(" ")]);
+      if (p.sizeNote) Q.push(["완성하면 얼마나 큰가요?", `${p.sizeNote}${p.scale ? `, 실물의 ${p.scale}` : ""}${p.realLen ? `. 실제 ${p.name}는 ${p.realLen}예요` : ""}.`]);
+      if ((p.colors || []).length) Q.push(["색상은 어떻게 고르나요?", `구매 상자에서 ${p.colors.join(" · ")} 중에 골라요. 받침판은 모든 색상에서 검정이에요.`]);
+    } else if (p.size) Q.push(["크기가 얼마나 되나요?", `지름 ${p.size.split("×")[0]} × 높이 ${p.size.split("×")[1] || ""} mm 예요.`]);
+    Q.push(["언제 받을 수 있나요?", "주문을 받은 뒤 3D 프린팅으로 만들고 검수해서 보내요. 발송 예정 기간은 위 구매 상자에 적혀 있고, 보내는 날 택배사와 송장 번호를 문자로 알려 드려요."]);
+    Q.push(["선물로 보낼 수 있나요?", "주문서에서 '선물로 보내요'를 고르면 받는 분께는 주문 · 금액 알림이 가지 않고, 가격이 적힌 종이도 넣지 않아요. 메시지 카드와 선물 포장도 고를 수 있어요."]);
+    Q.push(["부품이 깨져서 왔다면요?", "받은 날부터 3개월 안에 주문 조회 화면의 '교환 · 반품 신청'을 눌러 주세요. 배송비는 저희가 내고 새로 보내 드려요."]);
+    return `<section class="wrap faq"><h2>자주 묻는 질문</h2><dl>${Q.map(([q, a]) => `<div><dt>${esc(q)}</dt><dd>${esc(a)}</dd></div>`).join("")}</dl></section>`;
+  }
   function shipNote(brand) {
     return `<section class="wrap ship"><h2>배송 · 교환 안내</h2><ul><li>결제를 마치면 주문 번호와 함께 안내 문자를 보내 드려요. 발송 예정일은 위 구매 상자에 적혀 있어요.</li>
 <li>받은 날부터 7일 안에 교환 · 반품을 신청할 수 있어요. 부품이 깨졌거나 빠졌다면 사진을 보내 주세요. 배송비는 저희가 내고 교환 · 환불해 드려요.</li>
@@ -233,6 +249,11 @@ ${(p.colors || []).length ? `<label class="fld">색상<select data-opt>${p.color
 <div class="fld"><span>주소</span><div class="addr"><input name="zip" placeholder="우편번호" maxlength="10" required readonly><button type="button" class="btn btn--ghost" data-postcode>주소 찾기</button></div>
 <input name="addr1" placeholder="도로명 주소" required maxlength="150" readonly><input name="addr2" placeholder="상세 주소 (동 · 호수)" maxlength="80" autocomplete="address-line2"></div>
 <label class="fld">배송 메모 <small>(선택)</small><input name="memo" maxlength="200" placeholder="예: 문 앞에 놓아 주세요"></label>
+<fieldset class="gift" data-giftbox><label class="agree"><input type="checkbox" name="isGift" data-gift><span><b>선물로 보내요</b> — 받는 분께는 주문 · 금액 알림이 가지 않고, 가격이 적힌 종이도 넣지 않아요.</span></label>
+<div class="gift__f" data-giftf hidden><p class="muted">위 '받는 분'에는 선물 받을 분을, 아래에는 주문하시는 분을 적어 주세요. 주문 · 발송 알림과 주문 조회는 보내는 분 번호로 해요.</p>
+<label class="fld">보내는 분 이름<input name="gfrom" maxlength="40"></label><label class="fld">보내는 분 휴대폰<input name="gphone" maxlength="20" inputmode="tel" placeholder="010-0000-0000"></label>
+<label class="fld">메시지 카드 <small>(선택 · 100자)</small><textarea name="gmsg" maxlength="100" rows="2" placeholder="예: 생일 축하해! 같이 조립하자."></textarea></label>
+<label class="agree"><input type="checkbox" name="gwrap" data-gwrap><span>선물 포장 <b data-wrapfee></b></span></label></div></fieldset>
 <div class="fld"><span>할인 쿠폰 <small>(있으면)</small></span><div class="addr"><input name="coupon" maxlength="20" autocomplete="off" placeholder="쿠폰 코드" style="text-transform:uppercase"><button type="button" class="btn btn--ghost" data-cpn>적용</button></div><small class="cpn__m" role="status" aria-live="polite"></small></div>
 <div class="sum" data-sum></div>
 <fieldset class="pm"><legend>결제 수단</legend>
@@ -247,16 +268,18 @@ ${(p.colors || []).length ? `<label class="fld">색상<select data-opt>${p.color
 <button class="btn btn--main">조회하기</button><p class="co__msg" role="status" aria-live="polite"></p></form></section>`,
   });
   page({ path: "/shop/guide/", brand: "", title: "배송 · 교환 · 환불 안내 | 아득 · 온등", desc: "아득 · 온등 쇼핑몰의 배송 기간, 교환 · 반품 · 환불 방법과 개인정보 보관 기간을 안내해요.",
-    crumbs: [["쇼핑몰", "/shop/"], ["배송 · 교환 · 환불", "/shop/guide/"]],
+    crumbs: [["쇼핑몰", "/shop/"], ["배송 · 교환 · 환불", "/shop/guide/"]], ld: [{"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "재고가 없다고 나오면 살 수 없나요?", "acceptedAnswer": {"@type": "Answer", "text": "'주문 제작'으로 받는 상품은 품절이어도 주문할 수 있어요. 주문을 받고 만들기 때문에 발송까지 조금 더 걸리고, 그 기간은 구매 상자에 적혀 있어요. 주문 제작을 하지 않는 상품은 '재입고 알림 받기'를 신청하면 다시 들어올 때 문자로 알려 드려요."}}, {"@type": "Question", "name": "선물로 보내면 받는 분이 가격을 알게 되나요?", "acceptedAnswer": {"@type": "Answer", "text": "아니요. 주문서에서 '선물로 보내요'를 고르면 주문 · 발송 알림은 보내는 분 휴대폰으로만 가고, 상자에는 가격이 적힌 종이를 넣지 않아요. 메시지 카드(100자)를 함께 넣어 드려요."}}, {"@type": "Question", "name": "여러 개 사면 할인되나요?", "acceptedAnswer": {"@type": "Answer", "text": "묶음 할인을 하는 기간에는 상품 페이지 구매 상자와 장바구니에 할인 조건이 보이고, 조건을 채우면 장바구니에서 저절로 깎여요. 할인 쿠폰과 함께 쓸 수 있어요."}}, {"@type": "Question", "name": "후기를 쓰면 혜택이 있나요?", "acceptedAnswer": {"@type": "Answer", "text": "후기 감사 쿠폰을 드리는 기간에는 후기를 남기는 즉시 다음 주문에 한 번 쓸 수 있는 쿠폰 코드가 화면에 나오고, 주문 조회 화면에서도 다시 볼 수 있어요."}}, {"@type": "Question", "name": "결제를 끝내지 못했어요.", "acceptedAnswer": {"@type": "Answer", "text": "주문서를 쓰고 결제하지 않았다면 낮 시간에 한 번 안내 문자를 보내 드려요. 그 안의 주소를 누르면 장바구니와 받는 분 정보가 그대로 채워져 바로 결제할 수 있어요."}}, {"@type": "Question", "name": "영수증이나 지출 증빙이 필요해요.", "acceptedAnswer": {"@type": "Answer", "text": "주문 조회 화면의 '카드 영수증 보기'에서 카드 매출전표를 볼 수 있어요. 사업자 지출 증빙으로 쓸 수 있어요."}}]}],
     body: `<article class="wrap doc"><h1>배송 · 교환 · 환불 안내</h1>
 <h2>주문과 결제</h2><p>상품 페이지에서 장바구니에 담거나 바로 구매를 눌러 주문서를 작성해요. 결제는 토스페이먼츠 결제창에서 카드 · 간편결제로 해요. 결제가 끝나면 주문 번호를 문자로 보내 드려요.</p>
 <h2>배송</h2><ul><li>상품은 주문을 받은 뒤 3D 프린팅으로 만들고 검수해서 보내요. 발송 예정 기간은 상품마다 구매 상자에 적혀 있어요.</li><li>배송비와 무료 배송 기준은 주문서에 표시돼요. 제주 · 도서산간은 추가 배송비가 생길 수 있어요(주문 뒤 따로 안내).</li><li>발송하면 택배사와 송장 번호를 문자로 보내 드려요. <a href="/shop/order/">주문 조회</a>에서도 볼 수 있어요.</li></ul>
+<h2>주문 제작 · 선물</h2><ul><li>재고가 없을 때 '주문 제작'으로 받는 상품은 주문을 받고 만들어 보내요. 발송까지 걸리는 기간은 구매 상자에 따로 적혀 있어요.</li><li>주문서에서 <b>선물로 보내요</b>를 고르면 알림은 보내는 분께만 가고, 상자에는 가격이 적힌 종이를 넣지 않아요. 메시지 카드와 선물 포장을 고를 수 있어요(포장비가 있으면 주문서에 보여요).</li></ul>
 <h2>주문 취소</h2><p>제작을 시작하기 전(결제 뒤 보통 하루 안, 주문 조회 화면에 '결제 완료'로 보일 때)에는 <a href="/shop/order/">주문 조회</a>에서 <b>주문 취소</b> 단추를 눌러 바로 전액 환불받을 수 있어요. 제작을 이미 시작했더라도 발송 전이라면 주문 조회 화면의 연락처로 말씀해 주시면 취소해 드려요.</p>
 <h2>교환 · 반품</h2><ul><li><a href="/shop/order/">주문 조회</a>에서 <b>교환 · 반품 신청</b>을 누르고 사유를 적으면 바로 접수돼요. 접수 뒤 1~2일 안에 연락드려요.</li><li>상품을 받은 날부터 7일 안에 신청할 수 있어요(전자상거래법).</li><li>부품이 깨졌거나 빠졌거나 주문과 다른 상품이 왔다면, 받은 날부터 3개월 안(그 사실을 안 날부터 30일 안)에 교환 · 환불할 수 있고 배송비는 저희가 내요.</li>
 <li>단순 변심으로 반품하면 왕복 배송비를 내셔야 해요.</li><li>조립을 시작해 핀을 끼웠거나, 쓰면서 상품 가치가 크게 줄었다면 교환 · 반품이 어려워요.</li></ul>
 <h2>환불</h2><p>반품 상품을 받은 날부터 영업일 3일 안에 결제를 취소해요. 카드사에 따라 취소가 반영되기까지 며칠 더 걸릴 수 있어요.</p>
 <h2>구매 후기</h2><p>배송이 끝나면 주문 조회 화면에서 별점과 짧은 후기를 남길 수 있어요. 실제로 주문한 분만 쓸 수 있고, 이름은 첫 글자만 보여요. 욕설 · 개인정보가 담긴 후기는 가릴 수 있어요.</p>
 <h2>개인정보</h2><p>주문할 때 받은 이름 · 휴대폰 번호 · 이메일 · 주소는 주문 처리와 배송, 교환 · 환불에만 써요. 전자상거래법에 따라 계약 · 결제 기록은 5년, 소비자 불만 · 분쟁 기록은 3년 보관한 뒤 지워요. 배송을 위해 택배사에 이름 · 연락처 · 주소를 넘겨요. 자세한 내용은 <a href="https://ur-team.com/privacy/">개인정보처리방침</a>을 봐 주세요.</p>
+<h2>자주 묻는 질문</h2><dl class="faq faq--doc"><div><dt>재고가 없다고 나오면 살 수 없나요?</dt><dd>'주문 제작'으로 받는 상품은 품절이어도 주문할 수 있어요. 주문을 받고 만들기 때문에 발송까지 조금 더 걸리고, 그 기간은 구매 상자에 적혀 있어요. 주문 제작을 하지 않는 상품은 '재입고 알림 받기'를 신청하면 다시 들어올 때 문자로 알려 드려요.</dd></div><div><dt>선물로 보내면 받는 분이 가격을 알게 되나요?</dt><dd>아니요. 주문서에서 '선물로 보내요'를 고르면 주문 · 발송 알림은 보내는 분 휴대폰으로만 가고, 상자에는 가격이 적힌 종이를 넣지 않아요. 메시지 카드(100자)를 함께 넣어 드려요.</dd></div><div><dt>여러 개 사면 할인되나요?</dt><dd>묶음 할인을 하는 기간에는 상품 페이지 구매 상자와 장바구니에 할인 조건이 보이고, 조건을 채우면 장바구니에서 저절로 깎여요. 할인 쿠폰과 함께 쓸 수 있어요.</dd></div><div><dt>후기를 쓰면 혜택이 있나요?</dt><dd>후기 감사 쿠폰을 드리는 기간에는 후기를 남기는 즉시 다음 주문에 한 번 쓸 수 있는 쿠폰 코드가 화면에 나오고, 주문 조회 화면에서도 다시 볼 수 있어요.</dd></div><div><dt>결제를 끝내지 못했어요.</dt><dd>주문서를 쓰고 결제하지 않았다면 낮 시간에 한 번 안내 문자를 보내 드려요. 그 안의 주소를 누르면 장바구니와 받는 분 정보가 그대로 채워져 바로 결제할 수 있어요.</dd></div><div><dt>영수증이나 지출 증빙이 필요해요.</dt><dd>주문 조회 화면의 '카드 영수증 보기'에서 카드 매출전표를 볼 수 있어요. 사업자 지출 증빙으로 쓸 수 있어요.</dd></div></dl>
 <h2>문의</h2><p>${esc(site.phone)} · ${esc(site.email)} · <a href="${esc(site.kakao)}">카카오톡 상담</a></p></article>`,
   });
 

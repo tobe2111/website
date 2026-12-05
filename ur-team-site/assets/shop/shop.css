@@ -286,6 +286,7 @@ p { text-wrap: pretty; }
 .cart img { width: 96px; aspect-ratio: 1; object-fit: cover; background: #eee8dd; }
 .cart b { display: block; }
 .cart .opt { font-size: 13px; color: var(--mut); }
+.cart .opt--mto { display: block; color: var(--acc); }
 .cart .bad { color: #a12a1b; font-size: 13px; font-weight: 600; }
 .cart .rm { border: 0; background: none; color: var(--mut); font-size: 13px; text-decoration: underline; cursor: pointer; padding: 6px 0; }
 .cart .qty { margin-top: 8px; }
@@ -358,3 +359,20 @@ p { text-wrap: pretty; }
 .t-adeuk .toast { background: var(--bone); color: #17140f; }
 .t-adeuk .toast a { color: #7a4f1d; }
 @media (max-width: 640px) { .chips--o { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -24px; margin-right: -24px; padding-left: 24px; padding-right: 24px; } .chips--o::-webkit-scrollbar { display: none; } .chip { white-space: nowrap; flex: none; } }
+
+/* 자주 묻는 질문 (상품 · 안내 페이지) */
+.faq { padding-top: 48px; padding-bottom: 8px; border-top: 1px solid var(--line); margin-top: 48px; }
+.faq h2 { font-size: 22px; margin-bottom: 16px; }
+.faq dl, dl.faq--doc { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px 40px; }
+dl.faq--doc { border: 0; padding: 0; margin: 8px 0 0; }
+.faq dt, .faq--doc dt { font-weight: 600; margin-bottom: 4px; text-wrap: balance; }
+.faq dd, .faq--doc dd { margin: 0; color: var(--mut); font-size: 15px; line-height: 1.7; max-width: 62ch; }
+/* 주문서: 선물 */
+.gift { border: 0; padding: 0; margin: 4px 0 0; min-width: 0; }
+.gift[hidden], .gift__f[hidden] { display: none; }
+.gift__f { display: grid; gap: 12px; margin-top: 12px; padding: 14px 16px; border-left: 2px solid var(--acc); background: color-mix(in srgb, var(--acc) 5%, transparent); }
+.gift__f > .muted { margin: 0; font-size: 13px; }
+/* 주문 조회: 선물 · 후기 감사 쿠폰 */
+.od__gift { margin: 14px 0 0; padding: 10px 14px; border-left: 2px solid var(--acc); font-size: 15px; }
+.od__cpn { margin: 12px 0 0; padding: 12px 14px; border: 1px dashed var(--acc); font-size: 15px; line-height: 1.7; }
+.od__cpn code { font-size: 17px; font-weight: 700; letter-spacing: .06em; padding: 0 4px; }
