@@ -793,7 +793,7 @@ function shopOrder(d) {
   return { brand: VAULT_BRANDS[d.brand] ? d.brand : "etc", at: +d.at || Date.now(), status: SHOP_ST[d.status] ? d.status : "paid",
     buyer: { name: s(d.buyer?.name, 40), phone: s(d.buyer?.phone, 30), email: s(d.buyer?.email, 80) }, addr: s(d.addr, 200), memo: s(d.memo, 300),
     items: (Array.isArray(d.items) ? d.items : []).slice(0, 50).map((i) => ({ name: s(i.name, 80), option: s(i.option, 80), sku: s(i.sku, 40), qty: Math.max(1, n(i.qty)), price: n(i.price) })),
-    total: n(d.total), ship: n(d.ship), pay: s(d.pay, 30), carrier: s(d.carrier, 20), track: s(d.track, 40).replace(/[^\w-]/g, "") };
+    total: n(d.total), ship: n(d.ship), pay: s(d.pay, 200), carrier: s(d.carrier, 20), track: s(d.track, 40).replace(/[^\w-]/g, "") };
 }
 function shopProduct(d) {
   const s = (v, m) => String(v ?? "").slice(0, m);
