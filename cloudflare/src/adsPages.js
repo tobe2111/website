@@ -1001,6 +1001,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const exps = new Map();
   for (const c of clients) { const e = await A.getExperiment(db, c.customer_id).catch(() => null); if (e) exps.set(c.customer_id, e); }
   const undos = await A.undoSuggestions(db).catch(() => new Map());
+  const shadow = await A.shadowSummary(db).catch(() => ({ by: new Map(), all: null }));
   const risk = new Map(clients.map((c) => [c.customer_id, A.risksOf(c, wins.get(c.customer_id), Date.now(), undefined, undos.get(c.customer_id) || 0)]));
   const RCLS = { stale: "badge-no", loss: "badge-no", alerts: "badge-no", undo: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
   const riskBadges = (c) => risk.get(c.customer_id).map((r) => `<span class="badge ${RCLS[r.key] || "badge-muted"}"${r.why ? ` title="${esc(r.why.join(" · "))}"` : ""}>${esc(r.label)}</span>`).join(" ");
@@ -1071,6 +1072,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       ${hasKey ? `발급 ${esc(stamp(keyAt))}` : "먼저 키를 발급해 GitHub 에 넣어야 자동 실행이 시작됩니다."}
       · 마지막 자동 실행 ${lastRun ? `<b>${esc(stamp(lastRun))}</b>` : "<b>아직 없음</b>"}</p>
     ${runSummaryLine(runSum)}
+    ${shadow.all && shadow.all.n ? `<p class="ads-small" title="자동 운영이 꺼진 고객에게 '켜져 있었다면 했을 조치'를 기록만 하고(광고는 그대로) 4주 뒤 실제 성과로 채점합니다">${esc(A.shadowLine(shadow.all))} <span class="ads-muted">(자동 운영 꺼진 고객 전체)</span></p>` : ""}
     ${!naverAdsReady(ctx.env) && !clients.some((c) => c.naver_creds) ? `<div class="flash flash-err"><b>네이버 광고 키가 하나도 없습니다.</b>
       네이버 광고는 광고 계정마다 키가 따로 나옵니다. 업체마다: 네이버 광고시스템 오른쪽 위에서 <b>그 업체 계정으로 바꾸기</b> → 도구 → <b>SA API 사용 관리</b>의
       액세스라이선스 · 비밀키를 복사 → 아래 <b>'고객 추가'</b>에 고객번호와 함께 넣으면 바로 첫 분석이 시작됩니다.</div>` : ""}
@@ -1131,6 +1133,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         const all = r.steps.map((x) => `${x.ok ? "✓" : "○"} ${x.label}`).join(" · ");
         return `<div class="ads-small ads-ready" title="${esc(all)}"><span class="badge ${next ? "badge-muted" : "badge-ok"}">준비 ${r.done}/${r.total}</span>
           ${next ? `다음 할 일: <b>${esc(next.label)}</b> <span class="ads-muted">— ${esc(next.how || "")}</span>` : '<span class="ads-muted">모두 준비됨</span>'}</div>`; })()}
+      ${!c.autopilot && shadow.by.get(c.customer_id) ? `<div class="ads-small ads-muted">${esc(A.shadowLine(shadow.by.get(c.customer_id)))}</div>` : ""}
       ${rk.length ? `<div class="ads-risks">${riskBadges(c)}${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
       <div class="ads-client-quick">
         <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs" title="운영사로 로그인한 채 열면 추천마다 '적용' 단추가 보입니다">대시보드 열기 · 적용 ↗</a>

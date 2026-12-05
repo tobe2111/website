@@ -1096,6 +1096,20 @@ CREATE TABLE IF NOT EXISTS ads_actions (
   undone_at   TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_ads_actions_c ON ads_actions(customer_id, done_at);
+-- 그림자 운영: 자동 운영이 꺼진 고객에게 '켜져 있었다면 했을 조치'를 기록만 하고 4주 뒤 실제 결과로 채점
+CREATE TABLE IF NOT EXISTS ads_shadow (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id TEXT NOT NULL,
+  day         TEXT NOT NULL,
+  item_id     TEXT NOT NULL,
+  name        TEXT NOT NULL DEFAULT '',
+  op          TEXT NOT NULL,
+  before_json TEXT NOT NULL DEFAULT '{}',
+  result      TEXT NOT NULL DEFAULT '',
+  value       INTEGER NOT NULL DEFAULT 0,
+  scored_at   TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_ads_shadow_c ON ads_shadow(customer_id, day);
 -- 날짜별 광고비 · 이익 (리포트가 올 때마다 그 기간의 날짜를 덮어쓴다) - 이탈 위험(광고비 급감) 판정에 쓴다
 CREATE TABLE IF NOT EXISTS ads_history (
   customer_id TEXT NOT NULL,
@@ -1991,6 +2005,19 @@ async function migrateColumns(db) {
   apply_json  TEXT NOT NULL DEFAULT '',
   undone_at   TEXT NOT NULL DEFAULT '')`).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_ads_actions_c ON ads_actions(customer_id, done_at)").run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_shadow (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id TEXT NOT NULL,
+  day         TEXT NOT NULL,
+  item_id     TEXT NOT NULL,
+  name        TEXT NOT NULL DEFAULT '',
+  op          TEXT NOT NULL,
+  before_json TEXT NOT NULL DEFAULT '{}',
+  result      TEXT NOT NULL DEFAULT '',
+  value       INTEGER NOT NULL DEFAULT 0,
+  scored_at   TEXT NOT NULL DEFAULT ''
+)`).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_ads_shadow_c ON ads_shadow(customer_id, day)").run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_history (
   customer_id TEXT NOT NULL,
   date        TEXT NOT NULL,

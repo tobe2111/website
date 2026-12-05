@@ -307,7 +307,89 @@ export async function saveReport(db, id, report, text) {
     await D.run(db, `INSERT INTO ads_history (customer_id, date, cost, profit) VALUES ${chunk.map(() => "(?,?,?,?)").join(",")}
       ON CONFLICT(customer_id, date) DO UPDATE SET cost=excluded.cost, profit=excluded.profit`, ...args);
   }
+  await shadowRun(db, String(id), report).catch((e) => console.error("ads shadow:", e && e.message));
   return carried;
+}
+
+// ---------- 그림자 운영 ----------
+// 자동 운영이 꺼진 고객(AI 관리는 켜짐)에게 '켜져 있었다면 오늘 했을 조치'를 기록만 하고(광고는 그대로),
+// 4주 뒤 그 키워드의 다음 28일 성과로 판단이 맞았는지 채점한다. 판단 종류별 정확도 · '켰다면 아꼈을 손해'를 쌓아
+// 실제 운영 고객의 판단 기준을 데이터로 다듬고, 영업 자료로 쓴다.
+// 한계: 실제로 바꾸지 않았으므로 '바꿨다면 클릭이 얼마나 변했나'는 모른다 — 판단이 맞았는지만 잰다.
+export const SHADOW_SCORE_DAYS = 28;     // 리포트 판단 기간(28일)이 통째로 기록 뒤가 되도록
+const SHADOW_GAP_DAYS = 7;               // 같은 키워드 · 같은 조치는 7일에 한 번만 (실제 운영의 7일 잠금과 같게)
+const SHADOW_MAX_PER_DAY = 60;
+export function shadowPlan(report, client) {
+  if (!report || (report.mode && report.mode !== "profit")) return [];     // 이익을 못 재는 계정(추적 없음 · 문의 기준)은 채점할 수 없음
+  const out = [];
+  for (const p of stopPlan(report, client).plan) out.push({ itemId: p.itemId, op: "off", name: p.name });
+  const offIds = new Set(out.map((x) => x.itemId));
+  for (const i of Array.isArray(report.items) ? report.items : []) {
+    if (!i || !/^nkw-/.test(String(i.id ?? "")) || offIds.has(String(i.id))) continue;
+    const bid = Number(i.bid) || 0, sb = Number(i.suggestedBid) || 0;
+    if (i.verdict === "증액" && bid > 0 && sb > bid) out.push({ itemId: String(i.id), op: "bid_up", name: String(i.name || "") });
+    else if (i.verdict === "감액" && bid > 0 && sb > 0 && sb < bid && !isBrandKeyword(i.name, client, i))
+      out.push({ itemId: String(i.id), op: "bid_down", name: String(i.name || "") });
+  }
+  return out.slice(0, SHADOW_MAX_PER_DAY);
+}
+// 기록 당시 판단이 맞았는가 — 다음 28일 성과(지금 리포트의 같은 키워드)로
+export function shadowScore(op, now) {
+  if (!now) return { result: "gone", value: 0 };
+  const profit = Number(now.profit) || 0;
+  if (op === "off") return profit <= 0 ? { result: "right", value: Math.round(-profit) } : { result: "wrong", value: -Math.round(profit) };
+  if (op === "bid_up") return profit > 0 ? { result: "right", value: 0 } : { result: "wrong", value: 0 };
+  return ["감액", "중단 검토"].includes(now.verdict) || profit <= 0 ? { result: "right", value: 0 } : { result: "wrong", value: 0 };
+}
+export async function shadowRun(db, id, report, today = kstToday()) {
+  const client = await getClient(db, id);
+  if (!client || !report || (report.mode && report.mode !== "profit")) return { recorded: 0, scored: 0 };
+  const items = new Map((Array.isArray(report.items) ? report.items : []).filter(Boolean).map((i) => [String(i.id), i]));
+  // 1) 채점: 기록한 지 28일 넘은 것
+  const due = new Date(Date.parse(today + "T00:00:00Z") - SHADOW_SCORE_DAYS * DAY).toISOString().slice(0, 10);
+  let scored = 0;
+  for (const r of await D.all(db, "SELECT id, item_id, op FROM ads_shadow WHERE customer_id=? AND scored_at='' AND day<=? LIMIT 300", id, due)) {
+    const sc = shadowScore(r.op, items.get(r.item_id));
+    await D.run(db, "UPDATE ads_shadow SET result=?, value=?, scored_at=? WHERE id=?", sc.result, sc.value, today, r.id);
+    scored++;
+  }
+  // 2) 기록: 자동 운영이 꺼진 · AI 관리가 켜진 고객만 (켜진 고객은 실제 조치가 기록됨)
+  let recorded = 0;
+  if (!client.autopilot && isManaged(client)) {
+    const since = new Date(Date.parse(today + "T00:00:00Z") - SHADOW_GAP_DAYS * DAY).toISOString().slice(0, 10);
+    const recent = new Set((await D.all(db, "SELECT item_id, op FROM ads_shadow WHERE customer_id=? AND day>?", id, since)).map((r) => `${r.item_id}|${r.op}`));
+    for (const p of shadowPlan(report, client)) {
+      if (recent.has(`${p.itemId}|${p.op}`)) continue;
+      const i = items.get(p.itemId) || {};
+      const before = { cost: numOr0(i.cost), clk: numOr0(i.clk), profit: numOr0(i.profit), bid: numOr0(i.bid), suggestedBid: numOr0(i.suggestedBid), verdict: String(i.verdict || "") };
+      await D.run(db, "INSERT INTO ads_shadow (customer_id, day, item_id, name, op, before_json) VALUES (?,?,?,?,?,?)", id, today, p.itemId, cap(p.name, 100), p.op, JSON.stringify(before));
+      recorded++;
+    }
+  }
+  return { recorded, scored };
+}
+// 콘솔용 요약 — 고객별 · 전체: 기록 수 · 채점 수 · 맞은 비율(조치별) · 켰다면 아꼈을 손해(끄기 판단)
+export async function shadowSummary(db) {
+  const rows = await D.all(db, `SELECT customer_id, op, COUNT(*) AS n, SUM(CASE WHEN scored_at!='' AND result!='gone' THEN 1 ELSE 0 END) AS judged,
+      SUM(CASE WHEN result='right' THEN 1 ELSE 0 END) AS ok, SUM(value) AS value FROM ads_shadow GROUP BY customer_id, op`).catch(() => []);
+  const by = new Map(), all = { n: 0, judged: 0, ok: 0, value: 0, ops: {} };
+  for (const r of rows) {
+    const x = by.get(r.customer_id) || { n: 0, judged: 0, ok: 0, value: 0, ops: {} };
+    by.set(r.customer_id, x);
+    for (const t of [x, all]) {
+      t.n += Number(r.n) || 0; t.judged += Number(r.judged) || 0; t.ok += Number(r.ok) || 0; t.value += Number(r.value) || 0;
+      const o = t.ops[r.op] || (t.ops[r.op] = { n: 0, judged: 0, ok: 0 });
+      o.n += Number(r.n) || 0; o.judged += Number(r.judged) || 0; o.ok += Number(r.ok) || 0;
+    }
+  }
+  return { by, all };
+}
+export const SHADOW_OPS = { off: "손해 키워드 끄기", bid_up: "입찰가 올리기", bid_down: "입찰가 낮추기" };
+export function shadowLine(s) {
+  if (!s || !s.n) return "";
+  const pct = (o) => (o.judged ? `${Math.round((o.ok / o.judged) * 100)}%` : "채점 전");
+  const ops = Object.entries(s.ops).map(([k, o]) => `${SHADOW_OPS[k] || k} ${o.n}개(맞음 ${pct(o)})`).join(" · ");
+  return `그림자 운영: 켜져 있었다면 한 조치 ${s.n}개 — ${ops}${s.judged ? ` · 4주 뒤 채점 ${s.judged}개 중 ${Math.round((s.ok / s.judged) * 100)}% 맞음` : " · 첫 채점은 기록 4주 뒤"}${s.value > 0 ? ` · 켰다면 아꼈을 손해 약 ${Math.round(s.value).toLocaleString("ko-KR")}원` : ""}`;
 }
 
 export async function updateClientSettings(db, id, s) {
