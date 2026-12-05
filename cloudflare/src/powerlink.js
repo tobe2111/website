@@ -300,7 +300,7 @@ export function toCsv(rows, { bom = true } = {}) {
 // 이메일 주소는 뽑지도, 저장하지도 않는다 — 정보통신망법 제50조의2(이메일 자동 수집 금지).
 // 뽑은 값에 @ 가 섞여 들어와도 지운다.
 // 네이버를 부르는 일일 작업과 겹치지 않게 5분 크론에서 몇 곳씩 나눠 연다(하위 요청 한도 · 상대 서버 부담).
-export const FOOTER_PER_TICK = 8;     // 5분마다 여는 홈페이지 수 → 하루 최대 약 2,300곳
+export const FOOTER_PER_TICK = 8;     // 5분마다 여는 홈페이지 수 → 하루 최대 약 2,300곳 (한 곳에 최대 4번 열어 8 × 4 = 32)
 export const FOOTER_REFRESH_DAYS = 30; // 한 번 읽은 곳은 30일 뒤에 다시 본다
 const FOOTER_MAX_BYTES = 1_500_000;
 
@@ -323,8 +323,42 @@ const EMAILISH = /[^\s|,;:<>()]*@[^\s|,;:<>()]*/g;
 const noEmail = (s) => String(s || "").replace(EMAILISH, "").replace(/\s+/g, " ").replace(/^[\s|·,:：/-]+|[\s|·,:：/-]+$/g, "").trim();
 
 /** HTML → 하단 사업자 정보. 찾지 못한 칸은 빈 문자열. */
+// ---- 사업자등록번호 찾기 ----
+// 하단 글자만 보면 놓치는 곳이 많다(실측: 하단을 읽은 55곳 중 23곳만 찾음). 그래서 여러 군데를 차례로 본다:
+//   ① 공정위 '사업자정보확인' 링크(…bizCommPop.do?wrkr_no=1234567890) — 한국 쇼핑몰 하단에 거의 다 있다
+//   ② '사업자등록번호 / 사업자번호 / 등록번호 / Business License' 글자 뒤의 번호(하이픈 · 점 · 띄어쓰기 · 붙여 쓰기 · 전각 숫자 모두)
+//   ③ 화면을 스크립트로 그리는 사이트의 데이터(bizNo · businessNumber 같은 이름) — 하단 글자가 HTML 에 없는 경우
+//   ④ 하단의 이름표 없는 123-45-67890
+// 어느 길로 찾았든 국세청 검산식(마지막 자리 검증)을 통과한 번호만 받는다 — 전화번호 · 주문번호 같은 엉뚱한 10자리를 거른다.
+export function validBizNo(raw) {
+  const d = String(raw || "").replace(/\D/g, "");
+  if (d.length !== 10 || /^0{3}/.test(d)) return "";
+  const w = [1, 3, 7, 1, 3, 7, 1, 3, 5];
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += Number(d[i]) * w[i];
+  sum += Math.floor((Number(d[8]) * 5) / 10);
+  return (10 - (sum % 10)) % 10 === Number(d[9]) ? `${d.slice(0, 3)}-${d.slice(3, 5)}-${d.slice(5)}` : "";
+}
+const normDigits = (t) => String(t || "")
+  .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+  .replace(/[‐‑‒–—―－﹣]/g, "-").replace(/[．。]/g, ".").replace(/：/g, ":").replace(/\u3000/g, " ");
+const NO = "(\\d{3}\\s*[-.\\s]\\s*\\d{2}\\s*[-.\\s]\\s*\\d{5}|\\d{10})";
+export function findBizNo(rawHtml, footText = "") {
+  const raw = normDigits(rawHtml), text = normDigits(footText);
+  const tries = [];
+  for (const m of raw.matchAll(/(?:wrkr_no|bizno|biz_no|bsnmNo|b_no)=(\d{3}-?\d{2}-?\d{5})/gi)) tries.push(m[1]);                       // ①
+  const label = "(?:사업자\\s*(?:등록)?\\s*번호|사업자\\s*No\\.?|등록\\s*번호|Business\\s*(?:License|Registration)?\\s*(?:No\\.?|Number)|Biz\\s*No\\.?)";
+  for (const src of [text, raw.replace(/<[^>]+>/g, " ")])
+    for (const m of src.matchAll(new RegExp(`${label}\\s*[:：.)\\]]?\\s*${NO}`, "gi"))) tries.push(m[1]);                       // ②
+  for (const m of raw.matchAll(/["'](?:bizNo|bizno|biz_no|businessNo|businessNumber|business_number|bizRegNo|bizRegNum|bsnNo|corpBizNo|registrationNumber)["']\s*:\s*["']([\d\s.-]{10,14})["']/gi)) tries.push(m[1]); // ③
+  for (const m of text.matchAll(/(?<!\d)(\d{3}-\d{2}-\d{5})(?!\d)/g)) tries.push(m[1]);                                        // ④
+  for (const t of tries) { const v = validBizNo(t); if (v) return v; }
+  return "";
+}
+
 export function parseFooter(html, pageUrl = "") {
-  const src = String(html || "").replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ");
+  const rawHtml = String(html || "");
+  const src = rawHtml.replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ");
   // <footer> 가 있으면 그 안만, 없으면 문서 끝 쪽(하단)만 본다 — 본문의 엉뚱한 숫자를 줍지 않게
   const foot = [...src.matchAll(/<footer[\s\S]*?<\/footer>/gi)].map((m) => m[0]).join(" | ")
     || src.slice(-Math.min(src.length, 20000));
@@ -334,12 +368,12 @@ export function parseFooter(html, pageUrl = "") {
     .replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
     .replace(/[ \t\r\n]+/g, " ")
     .replace(/(\s*\|\s*)+/g, " | ");
-  const STOP = "(?=\\s*\\||\\s{2}|\\s(?:대표|사업자|주소|소재지|전화|TEL|Tel|고객센터|통신판매|개인정보|팩스|FAX|Fax|E-?mail|이메일|호스팅|Copyright|COPYRIGHT|©)|$)";
+  const STOP = "(?=\\s*\\||\\s{2}|\\s(?:대표|사업자|주소|소재지|전화|TEL|Tel|고객센터|통신판매|개인정보|팩스|FAX|Fax|E-?mail|이메일|호스팅|Copyright|COPYRIGHT|©)|\\s*$)";
   const grab = (label, value, max = 60) => {
     const m = text.match(new RegExp(`(?:${label})\\s*(?:명)?\\s*[:：.]?\\s*(${value})${STOP}`, "i"));
     return m ? noEmail(m[1]).slice(0, max) : "";
   };
-  const bizNo = (text.match(/(?:사업자\s*(?:등록)?\s*번호|사업자번호)\s*[:：.]?\s*(\d{3}\s*-\s*\d{2}\s*-\s*\d{5})/) || text.match(/\b(\d{3}-\d{2}-\d{5})\b/) || [])[1] || "";
+  const bizNo = findBizNo(rawHtml, text);
   const phone = (text.match(/(?:대표\s*(?:전화|번호)|고객\s*센터|전화(?:번호)?|TEL|Tel|T)\s*[:：.]?\s*((?:0\d{1,2}|1[5-9]\d{2})[-.)\s]?\d{3,4}(?:[-.\s]?\d{4})?)/) || [])[1] || "";
   // 제휴 · 가맹 · 입점 문의 페이지 — 업체가 스스로 제안을 받겠다고 연 창구
   let inquiry = "";
@@ -351,7 +385,7 @@ export function parseFooter(html, pageUrl = "") {
   return {
     biz_name: grab("상호|회사명|법인명|업체명|사업자명", "[^|]{2,40}?", 40),
     ceo: grab("대표자|대표이사|대표", "[가-힣A-Za-z]{1,10}(?:\\s?[,·/]\\s?[가-힣A-Za-z]{1,10})?", 30),
-    biz_no: bizNo.replace(/\s/g, ""),
+    biz_no: bizNo,
     address: grab("사업장\\s*주소|본사\\s*주소|소재지|주소|ADDRESS|Address", "[^|]{6,90}?", 90),
     phone: noEmail(phone).replace(/\s/g, "-").slice(0, 20),
     mail_order_no: grab("통신판매업\\s*신고(?:번호)?|통신판매\\s*신고(?:번호)?", "[^|]{4,40}?", 40),
@@ -377,10 +411,12 @@ async function readCapped(res) {
 }
 
 /** 홈페이지 하나를 연다 — 다른 곳으로 넘기는 경우(리다이렉트)도 한 단계씩 같은 검사를 거친다. */
-export async function fetchFooter(url) {
-  let u = footerTarget(url);
-  if (!u) return { error: "열지 않는 주소(지도 · 블로그 · 내부망 등)" };
-  for (let hop = 0; hop < 3; hop++) {
+// 한 홈페이지에 여는 횟수(넘겨 주기 포함) — 5분 한 번에 밖으로 부르는 횟수를 무료 한도(50) 아래로 두려는 것
+export const FOOTER_FETCH_BUDGET = 4;
+
+async function fetchPage(u, budget) {
+  for (;;) {
+    if (budget.left-- <= 0) return { error: "넘겨 주기가 너무 많음" };
     let res;
     try {
       res = await fetch(u.toString(), { redirect: "manual", signal: AbortSignal.timeout(8000),
@@ -393,14 +429,60 @@ export async function fetchFooter(url) {
     }
     if (!res.ok) return { error: `응답 ${res.status}` };
     if (!/html/i.test(res.headers.get("content-type") || "text/html")) return { error: "웹페이지가 아님" };
-    return { info: parseFooter(await readCapped(res), u.toString()) };
+    return { html: await readCapped(res), url: u };
   }
-  return { error: "넘겨 주기가 너무 많음" };
+}
+
+/** 첫 화면에 사업자번호가 없을 때 한 번 더 열어 볼 같은 사이트의 페이지 — 프레임 · 자동 이동 → 회사소개 · 약관 → 상위 도메인 순 */
+export function nextPageFor(html, pageUrl) {
+  const base = new URL(pageUrl);
+  const same = (href) => { try { const u = publicWebUrl(new URL(String(href).replace(/&amp;/g, "&"), base).toString()); return u && u.hostname.replace(/^www\./, "") === base.hostname.replace(/^www\./, "") && u.toString() !== base.toString() ? u : null; } catch { return null; } };
+  const h = String(html || "");
+  // 옛날식 프레임 사이트 · <meta refresh> — 첫 화면이 껍데기뿐인 경우
+  for (const m of h.matchAll(/<(?:frame|iframe)\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)) { const u = same(m[1]); if (u) return u; }
+  const refresh = h.match(/<meta[^>]+http-equiv\s*=\s*["']?refresh["']?[^>]*content\s*=\s*["'][^"']*url\s*=\s*([^"'>\s]+)/i);
+  if (refresh) { const u = same(refresh[1]); if (u) return u; }
+  // 회사소개 · 이용약관 · 사업자 정보 페이지
+  for (const m of h.matchAll(/<a\b[^>]*href\s*=\s*["']([^"'#][^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    const label = m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, "");
+    if (/(회사소개|사업자정보|이용약관|About|Company|COMPANY|ABOUT)/.test(label) && !/^javascript:|^mailto:|^tel:/i.test(m[1])) { const u = same(m[1]); if (u) return u; }
+  }
+  // landing.브랜드.co.kr 처럼 하위 주소의 광고 페이지 — 본 사이트 첫 화면
+  const parts = base.hostname.split(".");
+  const root = parts.length > 2 && !/^www$/.test(parts[0]) ? parts.slice(/\.(co|or|go|ne|re|pe)\.kr$/.test(base.hostname) ? -3 : -2).join(".") : "";
+  if (root && root !== base.hostname) { const u = publicWebUrl(`https://${root}/`); if (u) return u; }
+  return null;
+}
+
+/** 홈페이지 하나를 연다 — 넘겨 주기(리다이렉트)도 한 단계씩 같은 검사. 사업자번호가 없으면 같은 사이트의 한 페이지를 더 본다. */
+export async function fetchFooter(url) {
+  const u = footerTarget(url);
+  if (!u) return { error: "열지 않는 주소(지도 · 블로그 · 내부망 등)" };
+  const budget = { left: FOOTER_FETCH_BUDGET };
+  const first = await fetchPage(u, budget);
+  if (first.error) return { error: first.error };
+  const info = parseFooter(first.html, first.url.toString());
+  if (!info.biz_no && budget.left > 0) {
+    const next = nextPageFor(first.html, first.url.toString());
+    if (next) {
+      const more = await fetchPage(next, budget);
+      if (!more.error) {
+        const add = parseFooter(more.html, more.url.toString());
+        for (const k of Object.keys(info)) if (!info[k] && add[k]) info[k] = add[k];   // 빈 칸만 채운다
+      }
+    }
+  }
+  return { info };
 }
 
 /** 5분 크론 — 하단 정보를 아직 안 읽었거나 오래된 광고주 몇 곳을 읽는다 (scheduled.js runCron) */
+export const FOOTER_VERSION = "2"; // 읽는 방식을 고치면 올린다 — 사업자번호를 못 찾았던 곳을 새 방식으로 한 번 더 읽는다
 export async function runFooterFill(env, { fetcher = fetchFooter, limit = FOOTER_PER_TICK } = {}) {
   const db = env.DB;
+  if ((await D.getSetting(db, "powerlink_footer_v")) !== FOOTER_VERSION) {
+    await D.run(db, `UPDATE powerlink_ads SET footer_at='' WHERE biz_no='' AND footer_at<>'' AND footer_error NOT LIKE '업체 홈페이지가 아님%'`);
+    await D.setSetting(db, "powerlink_footer_v", FOOTER_VERSION);
+  }
   const rows = await D.all(db, `SELECT key, url FROM powerlink_ads
     WHERE footer_at = '' OR footer_at < datetime('now', ?) ORDER BY (footer_at = '') DESC, last_seen DESC LIMIT ?`,
     `-${FOOTER_REFRESH_DAYS} days`, limit * 3);
