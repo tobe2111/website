@@ -15,7 +15,7 @@ export const ADS_REPO = "tobe2111/revate";
 export const KICK_KEY = "ads_kick_state";
 const KST = 9 * 3600e3;
 const DAILY_FROM = 8 * 60;          // 08:00 KST — 매일 아침 8시에 모든 'AI 관리' 고객을 봄
-const DAILY_UNTIL = 12 * 60;        // 정오가 지나면 그날은 시작하지 않음 (늦은 오후에 아침 리포트가 가지 않게)
+const DAILY_UNTIL = 23 * 60 + 30;   // 8시 실행이 안 왔으면 그날 안에 언제든 따라잡음 (예전엔 정오가 지나면 그날은 건너뜀)
 const DAILY_TRIES = 2;
 const WATCH_HOURS = [9, 23];        // 09~23시 KST
 const WATCH_MINUTE = 10;
@@ -38,8 +38,19 @@ export async function dispatch(token, workflow, inputs, fetchImpl = fetch) {
   return { ok: r.status === 204 || r.ok, status: r.status };
 }
 
+// 100% 자동: 처음 보는 고객(옛 고객은 한 번)은 자동 운영을 켜고, 마진율을 확인하지 않았으면 '이전 성과보다 좋게'(기준선)로 시작.
+// 한 번만 켬(auto_init) — 운영사가 나중에 끈 고객은 다시 켜지 않음. 켠 뒤 2주는 손해 줄이기만 · 광고비 한도 · 자동 브레이크는 그대로
+export async function autoInit(db, today) {
+  const r = await db.prepare(`UPDATE ads_clients SET autopilot=1,
+      autopilot_on_at=CASE WHEN autopilot=1 AND autopilot_on_at!='' THEN autopilot_on_at ELSE ? END,
+      margin_unknown=CASE WHEN margin_confirmed=0 THEN 1 ELSE margin_unknown END, auto_init=1
+    WHERE auto_init=0 AND managed=1`).bind(today).run().catch(() => null);
+  return (r && r.meta && r.meta.changes) || 0;
+}
+
 export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
   const db = env.DB;
+  await autoInit(db, ymd(kst(now))).catch(() => 0);
   const keys = await withStoredKeys(env, db, db);
   const token = String(keys.GITHUB_ACTIONS_TOKEN || "").trim();
   if (!token) return { skipped: "no-token" };
