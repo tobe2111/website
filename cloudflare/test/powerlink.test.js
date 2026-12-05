@@ -772,6 +772,25 @@ test("하단 이메일 — 동의 안 한 곳은 '있음' 표시만, 동의한 �
   assert.equal(csv.find((r) => r[1] === "https://nope.kr/")[csv[0].length - 1], "있음 · 수집 동의 필요");
 });
 
+test("수집 건강 상태 — 멈춤·열쇠 없음·오류를 잡고, 정상이면 숫자만 (영구 운영 감시)", async () => {
+  const env0_ = await env0(); const db = env0_.DB;
+  // 키워드 0 · 열쇠 없음 → 문제 2개(수집 멈춤 err + 열쇠 warn), ok=false
+  let h = await P.collectionHealth(db, {});
+  assert.equal(h.ok, false);
+  assert.ok(h.problems.some((p) => p.level === "err" && /키워드가 없어/.test(p.msg)), "키워드 0 이면 멈춤");
+  assert.ok(h.problems.some((p) => p.level === "warn" && /조회 열쇠/.test(p.msg)), "열쇠 없으면 경고");
+  // 키워드 넣고 열쇠 주면 정상
+  await P.addKeyword(db, "창업");
+  await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,email) VALUES ('a','a','https://a.kr/','2026-12-05','2026-12-05',1,'1118600917','x@a.kr')");
+  h = await P.collectionHealth(db, { URDEAL_LOOKUP_KEY: "urk_x" });
+  assert.equal(h.ok, true, "키워드·열쇠 있으면 정상");
+  assert.deepEqual([h.counts.keywords, h.counts.total, h.counts.biz, h.counts.email], [1, 1, 1, 1]);
+  // 이메일 조회 오류가 있으면 경고로 뜬다
+  await D.setSetting(db, P.EMAIL_STATE, JSON.stringify({ error: "유어딜이 조회 열쇠를 거절했습니다" }));
+  h = await P.collectionHealth(db, { URDEAL_LOOKUP_KEY: "urk_x" });
+  assert.ok(h.problems.some((p) => /거절/.test(p.msg)), "조회 오류 노출");
+});
+
 test("계약 동의 모드 — 켜면 하단 이메일 전부, 끄면 동의한 곳만 · 켠 근거·날짜 기록 · 발송금지 표시", async () => {
   const env = await env0(); const db = env.DB;
   const ins = (key, url) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES (?,?,?,?,?,1)", key, key, url, "2026-12-05", "2026-12-05");
@@ -895,4 +914,16 @@ test("자기 점검 — 키워드 0 · 수집 멈춤 · 네이버 차단/화면 
   const after = await H.runHealth(env, { nowMs: at(18), alert });
   assert.ok(!after.problems.some((p) => p.code === "email_error"));
   assert.equal((await H.healthState(db)).problems.length, 2);
+});
+
+test("콘솔 배너 — 자기 점검이 잡은 문제(시트 멈춤 등)도 건강 배너에 함께 뜬다", async () => {
+  const env = makeEnv(); const s = await superLogin(env);
+  await ensureSchema(env.DB);
+  await P.addKeyword(env.DB, "임플란트");
+  await D.setSetting(env.DB, H.HEALTH_KEY, JSON.stringify({ at: new Date().toISOString(), problems: [
+    { code: "sheet_stale", msg: "구글 시트가 3시간 넘게 갱신되지 않았습니다." },
+    { code: "no_keywords", msg: "겹치는 문제" }] }));
+  const html = await (await s.get("/super/powerlink")).text();
+  assert.ok(html.includes("구글 시트가 3시간 넘게"), "자기 점검 문제가 배너에 보인다");
+  assert.ok(!html.includes("겹치는 문제"), "배너가 이미 직접 보는 문제는 두 번 쓰지 않는다");
 });

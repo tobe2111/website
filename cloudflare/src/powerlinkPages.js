@@ -115,13 +115,13 @@ export async function superPowerlink(ctx) {
       <p class="dash-sub">네이버 검색광고(파워링크)를 지금 집행 중인 업체를 키워드별로 매일 모읍니다. 광고비를 쓰는 곳 = 영업 대상입니다</p></div>
       <div class="dash-head-actions"><a href="/super" class="btn btn-ghost btn-sm">운영사 콘솔</a></div></div>
     ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
-    ${await healthBanner(db)}
     <div class="kpi-sec"><div class="kpi-grid">
       <div class="kpi"><span class="kpi-k">지금까지 모은 광고주</span><b class="kpi-v">${n.total}</b><span class="kpi-u">곳</span></div>
       <div class="kpi"><span class="kpi-k">오늘 광고 중</span><b class="kpi-v">${n.today}</b><span class="kpi-u">곳</span></div>
       <div class="kpi"><span class="kpi-k">오늘 처음 본 곳</span><b class="kpi-v">${n.fresh}</b><span class="kpi-u">곳</span></div>
       <div class="kpi"><span class="kpi-k">키워드</span><b class="kpi-v">${kws.length}</b><span class="kpi-u">개</span></div>
     </div></div>
+    ${await healthBanner(ctx)}
     ${kwPanel}
     ${await autoPanel(ctx, kws)}
     ${await emailPanel(ctx)}
@@ -140,15 +140,21 @@ export async function superPowerlink(ctx) {
   return page(ctx, "파워링크 광고주", body);
 }
 
-// 자기 점검 결과 — 문제가 있으면 맨 위에 빨갛게, 없으면 한 줄로 '정상'
-async function healthBanner(db) {
+// 영구 운영 — 수집이 조용히 멈추면 맨 위에 바로 보이게(2026-12-05 대표 "영구적이어야해")
+async function healthBanner(ctx) {
+  const h = await P.collectionHealth(ctx.db, ctx.env);
+  // 5분 크론 자기 점검(powerlinkHealth.js)이 잡은 것 중 위와 겹치지 않는 것 — 네이버 차단·화면 변경·하단/시트 멈춤 등
   const { healthState } = await import("./powerlinkHealth.js");
-  const h = await healthState(db);
-  if (!h.at) return "";
-  if (!(h.problems || []).length) return `<p class="panel-hint">자기 점검: <span class="badge badge-ok">정상</span> ${when(h.at)} 확인 — 문제가 생기면 알림 문자 · 메일로 알려 드립니다(챗봇 상담함 설정의 알림 번호 · 메일).</p>`;
-  return `<div class="flash flash-err"><p><b>자기 점검에서 문제 ${h.problems.length}건</b> (${when(h.at)} 확인)</p>${h.problems.map((p) => `<p>· ${esc(p.msg)}</p>`).join("")}</div>`;
+  const seen = new Set(["no_keywords", "email_error", "auto_failed"]);
+  for (const p of (await healthState(ctx.db)).problems || []) if (!seen.has(p.code)) h.problems.push({ level: "err", msg: p.msg });
+  const c = h.counts;
+  const line = `광고주 ${c.total.toLocaleString()}곳 · 사업자번호 ${c.biz.toLocaleString()}곳 · 이메일 ${c.email.toLocaleString()}곳 · 키워드 ${c.keywords}개`;
+  if (!h.problems.length) return `<div class="flash flash-ok" style="margin:0 0 12px">정상 작동 중 — ${line}. 데이터는 매주 자동 백업되고, 멈추면 알림 문자 · 메일로 알려 드립니다(챗봇 상담함 설정의 알림 번호 · 메일).</div>`;
+  const worst = h.problems.some((p) => p.level === "err") ? "err" : "wait";
+  return `<div class="flash flash-${worst === "err" ? "err" : "err"}" style="margin:0 0 12px">
+    <b>${worst === "err" ? "수집이 멈췄습니다" : "확인이 필요합니다"}</b> — ${line}
+    <ul style="margin:6px 0 0;padding-left:18px">${h.problems.map((p) => `<li>${esc(p.msg)}</li>`).join("")}</ul></div>`;
 }
-
 export async function superPowerlinkExport(ctx) {
   const f = filters(ctx.query);
   if (ctx.query.get("view") === "company") {

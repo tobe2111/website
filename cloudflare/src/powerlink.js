@@ -935,6 +935,23 @@ export async function saveConsents(db, list) {
   return added;
 }
 
+// ---- 수집 건강 상태 (영구 운영: 조용히 멈추면 바로 보이게) ----
+// 키워드 · 열쇠 · 조회 오류를 한눈에. 문제가 있으면 운영사 콘솔 맨 위에 빨간 띠로 뜬다(2026-12-05 대표 "영구적이어야해").
+export async function collectionHealth(db, env) {
+  const kw = (await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_keywords")).n | 0;
+  const a = await D.first(db, "SELECT COUNT(*) AS total, SUM(CASE WHEN biz_no<>'' THEN 1 ELSE 0 END) AS biz, SUM(CASE WHEN email<>'' THEN 1 ELSE 0 END) AS email, MAX(footer_at) AS last_footer FROM powerlink_ads");
+  let est = {}; try { est = JSON.parse((await D.getSetting(db, EMAIL_STATE)) || "{}"); } catch {}
+  const auto = await autoSettings(db);
+  const key = !!String((env && env.URDEAL_LOOKUP_KEY) || "").trim();
+  const problems = [];
+  if (kw === 0) problems.push({ level: "err", msg: "키워드가 없어 수집이 멈춰 있습니다. 자동 선정이 꺼져 있다면 켜세요." });
+  if (!key) problems.push({ level: "warn", msg: "유어딜 이메일 조회 열쇠가 없어 공공데이터 이메일이 안 붙습니다. '있으면 좋은 것'에서 넣으세요." });
+  if (est && est.error) problems.push({ level: "warn", msg: `이메일 조회 오류: ${String(est.error).slice(0, 120)}` });
+  if (auto.on && auto.lastError && auto.lastAdded === 0 && /열쇠|키|권한|고객/.test(auto.lastError)) problems.push({ level: "warn", msg: `키워드 자동 선정: ${String(auto.lastError).slice(0, 120)}` });
+  return { ok: problems.filter((p) => p.level === "err").length === 0, problems,
+    counts: { keywords: kw, total: a.total | 0, biz: a.biz | 0, email: a.email | 0, lastFooter: a.last_footer || "" } };
+}
+
 // ---- 하단 이메일 수집 모드 (계약 동의) ----
 // 운영사(대표)가 네이버 · 구글 공식 에이전시와 'DB 수집 시 수집 동의 확보' 계약을 맺은 경우에만 켠다.
 // 켜면 하단 이메일을 전부 수집한다(출처 footer_contract). 켠 사람 · 켠 날 · 계약 근거를 함께 기록해 둔다(책임 소재).
