@@ -685,6 +685,7 @@ const PAGE_TOPIC = {
   "/ax/": ["마케팅 전략 · 성과", (p) => /ai-|report|in-house|conversion-tracking|utm|kpi/.test(p.slug) && p.category === "마케팅 전략 · 성과"],
   "/marketing/": ["마케팅 전략 · 성과", (p) => p.category === "마케팅 전략 · 성과"],
   "/marketing/naver/": ["네이버 광고", (p) => p.category === "네이버 광고"],
+  "/marketing/naver-marketing/": ["네이버 광고", (p) => /naver|power-link|place|smartplace|blog-cafe/.test(p.slug) && p.category !== "병원 마케팅"],
   "/marketing/ai-marketing/": ["네이버 광고", (p) => /roas|conversion|report|bid|negative|keyword|coupang/.test(p.slug) && /광고/.test(p.category)],
   "/marketing/google/": ["구글 · 인스타그램 광고", (p) => /google|retargeting|search-ads-vs-display/.test(p.slug)],
   "/marketing/meta/": ["구글 · 인스타그램 광고", (p) => /meta-|instagram/.test(p.slug)],
@@ -1029,7 +1030,7 @@ const L = {
 const addrLine = (a) => a && (a.lang === "en" ? [a.streetAddress, a.addressLocality, a.addressRegion, "Korea"] : [a.addressRegion, a.addressLocality, a.streetAddress]).filter(Boolean).join(a.lang === "en" ? ", " : " ");
 
 // 마케팅 상품을 소개하는 순서 (홈페이지 문구 순서와 같게)
-const MK_ORDER = ["hospital", "global-patients", "naver", "google", "meta", "blog-marketing", "daangn", "momcafe", "place", "experience", "press"];
+const MK_ORDER = ["hospital", "global-patients", "naver-marketing", "naver", "google", "meta", "blog-marketing", "daangn", "momcafe", "place", "experience", "press"];
 const TOOLS = /^\/(3d-tools|3d-converter|3d-viewer)\//;
 // 한 언어의 페이지를 소개 순서대로 묶는다: 첫 화면 · 사업 분야 · 마케팅 상품 · 3D 도구 · 그 밖 · 블로그 글
 function grouped(lang) {
