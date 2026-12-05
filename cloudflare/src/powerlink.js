@@ -245,9 +245,10 @@ export const purgeHits = (env, today = kstToday()) =>
 
 // ---- 읽기 ----
 /** 광고주 목록. keyword 를 주면 그 키워드에 걸린 적 있는 곳만, onlyNew 면 오늘 처음 본 곳만. */
-export async function listAds(db, { keyword = "", onlyNew = false, inquiry = false, shop = false, hasEmail = false, q = "", today = kstToday(), limit = 1000 } = {}) {
+export async function listAds(db, { keyword = "", onlyNew = false, inquiry = false, shop = false, hasEmail = false, needConsent = false, q = "", today = kstToday(), limit = 1000 } = {}) {
   const where = [], args = [];
   if (hasEmail) where.push("a.email != ''");
+  if (needConsent) where.push("a.footer_has_email = 1 AND a.email = ''"); // 하단에 이메일은 있는데 아직 주소가 없는 곳 = 동의를 받을 곳
   if (shop) where.push("instr(a.ad_types, '쇼핑') > 0");
   if (inquiry) where.push("a.inquiry_url != ''");
   if (keyword) { where.push("a.key IN (SELECT key FROM powerlink_hits WHERE keyword=?)"); args.push(keyword); }
@@ -284,10 +285,11 @@ const cell = (v) => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"$
 export function toCsvRows(rows, { safe = false } = {}) {
   const head = ["업체명", "홈페이지", "광고 종류", "광고 제목", "광고 문구", "광고 집행 기간", "최근 노출 키워드(순위)", "처음 본 날", "마지막 본 날", "본 날 수",
     "상호", "대표자", "사업자등록번호", "주소", "대표 전화", "통신판매업 신고번호", "제휴·가맹 문의 페이지", "하단 정보 읽은 날", "하단 정보 메모",
-    `이메일 (${EMAIL_WARN})`, "이메일 출처", "영업 상태(국세청)"];
+    `이메일 (${EMAIL_WARN})`, "이메일 출처", "영업 상태(국세청)", "하단 이메일"];
   const body = rows.map((r) => [r.name, r.url, r.ad_types || AD_TYPE.pl, r.title, r.descr, r.period, r.ranks, r.first_seen, r.last_seen, r.days,
     r.biz_name, r.ceo, r.biz_no, r.address, r.phone, r.mail_order_no, r.inquiry_url, String(r.footer_at || "").slice(0, 10), r.footer_error,
-    r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : r.email_masked ? "공공 기록에 있으나 가려짐" : "", r.biz_status || ""]);
+    r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : r.email_masked ? "공공 기록에 있으나 가려짐" : "", r.biz_status || "",
+    r.email ? "" : Number(r.footer_has_email) ? "있음 · 수집 동의 필요" : ""]);
   const fix = (v) => { const t = String(v ?? ""); return safe && /^[=+\-@\t]/.test(t) ? "'" + t : t; };
   return [head, ...body].map((r) => r.map(fix));
 }
@@ -298,8 +300,10 @@ export function toCsv(rows, { bom = true } = {}) {
 // ---- 홈페이지 하단(푸터) 사업자 정보 ----
 // 광고주 홈페이지 첫 화면 하나를 열어, 법에 따라 하단에 공개하게 돼 있는 사업자 정보만 뽑는다
 // (상호 · 대표자 · 사업자등록번호 · 주소 · 대표 전화 · 통신판매업 신고번호 · 제휴/가맹 문의 페이지).
-// 이메일 주소는 뽑지도, 저장하지도 않는다 — 정보통신망법 제50조의2(이메일 자동 수집 금지).
-// 뽑은 값에 @ 가 섞여 들어와도 지운다.
+// 이메일: 동의하지 않은 곳은 주소를 저장하지 않는다 — 정보통신망법 제50조의2(운영자 사전 동의 없는 이메일 자동 수집 금지).
+//   대신 하단에 이메일이 '있는지' 만 표시한다(footer_has_email) — 동의를 먼저 받을 곳을 고르는 데 쓴다(2026-12-05 대표).
+//   **수집 동의를 받은 곳**(powerlink_consent — 시트 '수집 동의' 탭)만 하단 이메일 주소를 읽어 email_source='footer_consent' 로 저장한다.
+// 다른 칸에 @ 가 섞여 들어오면 지운다.
 // 네이버를 부르는 일일 작업과 겹치지 않게 5분 크론에서 몇 곳씩 나눠 연다(하위 요청 한도 · 상대 서버 부담).
 export const FOOTER_PER_TICK = 8;     // 5분마다 여는 홈페이지 수 → 하루 최대 약 2,300곳 (한 곳에 최대 4번 열어 8 × 4 = 32)
 export const FOOTER_REFRESH_DAYS = 30; // 한 번 읽은 곳은 30일 뒤에 다시 본다
@@ -322,6 +326,18 @@ export const footerTarget = (url) => { const u = publicWebUrl(url); return u && 
 
 const EMAILISH = /[^\s|,;:<>()]*@[^\s|,;:<>()]*/g;
 const noEmail = (s) => String(s || "").replace(EMAILISH, "").replace(/\s+/g, " ").replace(/^[\s|·,:：/-]+|[\s|·,:：/-]+$/g, "").trim();
+
+// 하단 이메일 — 동의한 곳에서만 주소를 쓴다. 그림 파일 이름(logo@2x.png) 같은 가짜는 거른다.
+const FOOT_EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}/g;
+const NOT_EMAIL = /\.(png|jpe?g|gif|svg|webp|css|js)$|@\d+x\./i;
+export function footerEmails(html) {
+  const src = String(html || "").replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ");
+  const foot = [...src.matchAll(/<footer[\s\S]*?<\/footer>/gi)].map((m) => m[0]).join(" ") || src.slice(-Math.min(src.length, 20000));
+  const text = foot.replace(/&#64;|&#x40;|\[at\]|\(at\)/gi, "@").replace(/<[^>]+>/g, " ").replace(/mailto:/gi, " ");
+  const hrefs = [...foot.matchAll(/mailto:([^"'?\s>]+)/gi)].map((m) => m[1]);
+  const all = [...hrefs, ...(text.match(FOOT_EMAIL) || [])].map((e) => e.trim().toLowerCase()).filter((e) => !NOT_EMAIL.test(e) && !e.includes("*"));
+  return [...new Set(all)];
+}
 
 /** HTML → 하단 사업자 정보. 찾지 못한 칸은 빈 문자열. */
 // ---- 사업자등록번호 찾기 ----
@@ -383,7 +399,10 @@ export function parseFooter(html, pageUrl = "") {
     if (!/(제휴|가맹|창업\s*문의|입점|파트너|협력|B2B|광고\s*문의)/i.test(label) || /^mailto:|^tel:|^javascript:/i.test(m[1])) continue;
     try { const u = publicWebUrl(new URL(m[1].replace(/&amp;/g, "&"), pageUrl || undefined)); if (u) { inquiry = u.toString().slice(0, 300); break; } } catch {}
   }
+  const emails = footerEmails(rawHtml);
   return {
+    has_email: emails.length > 0,
+    emails, // 호출부가 동의한 곳에서만 쓴다 — 그 외에는 저장하지 않는다
     biz_name: grab("상호|회사명|법인명|업체명|사업자명", "[^|]{2,40}?", 40),
     ceo: grab("대표자|대표이사|대표", "[가-힣A-Za-z]{1,10}(?:\\s?[,·/]\\s?[가-힣A-Za-z]{1,10})?", 30),
     biz_no: bizNo,
@@ -470,6 +489,7 @@ export async function fetchFooter(url) {
       if (!more.error) {
         const add = parseFooter(more.html, more.url.toString());
         for (const k of Object.keys(info)) if (!info[k] && add[k]) info[k] = add[k];   // 빈 칸만 채운다
+        if (!info.emails.length && add.emails.length) { info.emails = add.emails; info.has_email = true; }
       }
     }
   }
@@ -484,9 +504,10 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = FOOTER
     await D.run(db, `UPDATE powerlink_ads SET footer_at='' WHERE biz_no='' AND footer_at<>'' AND footer_error NOT LIKE '업체 홈페이지가 아님%'`);
     await D.setSetting(db, "powerlink_footer_v", FOOTER_VERSION);
   }
-  const rows = await D.all(db, `SELECT key, url FROM powerlink_ads
+  const rows = await D.all(db, `SELECT key, url, biz_no, email FROM powerlink_ads
     WHERE footer_at = '' OR footer_at < datetime('now', ?) ORDER BY (footer_at = '') DESC, last_seen DESC LIMIT ?`,
     `-${FOOTER_REFRESH_DAYS} days`, limit * 3);
+  const consent = await consentSet(db);
   let done = 0, found = 0;
   for (const r of rows) {
     if (done >= limit) break;
@@ -503,9 +524,13 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = FOOTER
     const i = got.info;
     if (i.biz_no || i.biz_name || i.phone || i.address) found++;
     await D.run(db, `UPDATE powerlink_ads SET biz_name=?, ceo=?, biz_no=?, address=?, phone=?, mail_order_no=?, inquiry_url=?,
-      footer_at=datetime('now'), footer_error=? WHERE key=?`,
+      footer_has_email=?, footer_at=datetime('now'), footer_error=? WHERE key=?`,
       noEmail(i.biz_name), noEmail(i.ceo), i.biz_no, noEmail(i.address), i.phone, noEmail(i.mail_order_no), i.inquiry_url,
-      (i.biz_no || i.biz_name || i.phone || i.address) ? "" : "하단에서 사업자 정보를 찾지 못함", r.key);
+      i.has_email ? 1 : 0, (i.biz_no || i.biz_name || i.phone || i.address) ? "" : "하단에서 사업자 정보를 찾지 못함", r.key);
+    // 수집 동의를 받은 곳만 하단 이메일 주소를 저장한다(공공 원부에서 이미 찾은 이메일은 덮지 않는다)
+    if (!r.email && i.emails && i.emails.length && consented(consent, r.url, i.biz_no || r.biz_no)) {
+      await D.run(db, "UPDATE powerlink_ads SET email=?, email_source='footer_consent' WHERE key=? AND email=''", i.emails[0].slice(0, 254), r.key);
+    }
   }
   return { opened: done, found };
 }
@@ -696,7 +721,7 @@ export const EMAIL_BATCH = 100;      // 유어딜이 한 묶음에서 원부에 
 export const EMAIL_PER_DAY = 1000;   // 09시 일일 작업 — 묶음 10번
 export const EMAIL_MAX_TRIES = 7;
 const EMAIL_SOURCES = new Set(["commerce", "govreg", "registry"]); // 공공 원부 출처만 받는다
-export const EMAIL_SOURCE_LABEL = { commerce: "통신판매업 신고", govreg: "공공 등록 정보", registry: "사업자 원부" };
+export const EMAIL_SOURCE_LABEL = { commerce: "통신판매업 신고", govreg: "공공 등록 정보", registry: "사업자 원부", footer_consent: "홈페이지 하단 · 수집 동의" };
 export const EMAIL_WARN = "확인용 · 영업 메일 발송 금지";
 const EMAIL_OK = /^[^\s@<>"',;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 export const EMAIL_STATE = "powerlink_email_state";
@@ -801,3 +826,34 @@ export function companyRows(rows) {
   return [head, ...body];
 }
 export const companyCsv = (rows) => "\uFEFF" + companyRows(rows).map((r) => r.map((v) => cell(/^[=+\-@\t]/.test(v) ? "'" + v : v)).join(",")).join("\r\n") + "\r\n";
+
+// ---- 수집 동의 (홈페이지 하단 이메일) ----
+// 시트 '수집 동의' 탭(powerlinkSheet.js)에서 읽은 목록. 홈페이지 주소(호스트)나 사업자번호 어느 쪽이든 맞으면 동의한 곳이다.
+export const hostOf = (url) => { try { return new URL(String(url || "")).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
+export async function consentSet(db) {
+  const rows = await D.all(db, "SELECT host, biz_no FROM powerlink_consent").catch(() => []);
+  return { hosts: new Set(rows.map((r) => r.host).filter(Boolean)), biz: new Set(rows.map((r) => r.biz_no).filter(Boolean)) };
+}
+export function consented(set, url, bizNo) {
+  const h = hostOf(url), b = String(bizNo || "").replace(/\D/g, "");
+  return (!!h && set.hosts.has(h)) || (b.length === 10 && set.biz.has(b));
+}
+/** 시트에서 읽은 동의 목록을 표에 넣고, 새로 동의한 곳은 하단을 다시 읽게 한다(다음 5분 크론). 반환: 새로 들어온 수 */
+export async function saveConsents(db, list) {
+  let added = 0;
+  for (const c of list) {
+    const raw = String(c.url || "").trim();
+    const host = hostOf(/^https?:\/\//i.test(raw) ? raw : raw ? "http://" + raw : ""), biz = String(c.biz_no || "").replace(/\D/g, "");
+    if (!host && biz.length !== 10) continue;
+    const r = await D.run(db, "INSERT OR IGNORE INTO powerlink_consent (host, biz_no, consented_at, note) VALUES (?,?,?,?)",
+      host, biz.length === 10 ? biz : "", String(c.date || "").slice(0, 20) || kstToday(), String(c.note || "").slice(0, 200));
+    if (r && r.meta && r.meta.changes) {
+      added++;
+      // 이미 읽은 곳도 다시 읽어 이메일 주소를 가져오게 한다(공공 원부 이메일이 이미 있으면 그대로 둔다)
+      await D.run(db, "UPDATE powerlink_ads SET footer_at='' WHERE email='' AND ((? <> '' AND (url LIKE ? OR url LIKE ?)) OR (? <> '' AND replace(biz_no,'-','') = ?))",
+        host, `%//${host}%`, `%.${host}%`, biz, biz);
+    }
+  }
+  return added;
+}
+

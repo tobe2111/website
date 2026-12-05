@@ -82,7 +82,10 @@ test("홈페이지 하단에서 사업자 정보를 읽고, 이메일은 남기�
   assert.equal(i.phone, "02-1234-5678");
   assert.equal(i.mail_order_no, "2024-서울서초-0001");
   assert.equal(i.inquiry_url, "https://barun.kr/partner", "mailto 링크가 아니라 문의 페이지");
-  assert.ok(!JSON.stringify(i).includes("@"), "어떤 칸에도 이메일이 없다");
+  const { emails, has_email, ...stored } = i; // emails 는 동의한 곳에서만 저장된다(runFooterFill) — 저장되는 칸에는 없다
+  assert.ok(!JSON.stringify(stored).includes("@"), "저장되는 어떤 칸에도 이메일이 없다");
+  assert.equal(has_email, true, "하단에 이메일이 있다는 사실만 남긴다");
+  assert.ok(Array.isArray(emails));
   // 이메일이 다른 칸 안에 섞여 와도 지운다
   const j = P.parseFooter("<footer>상호 : 좋은가게 sales@good.kr | 대표 : 김씨</footer>");
   assert.equal(j.biz_name, "좋은가게");
@@ -739,10 +742,41 @@ test("이메일 있는 업체만 · 업체 DB(사업자번호 기준 회사당 �
   };
   await G.pushToSheet(base, db, { fetchImpl });
   const add = calls.find((c) => c.u.endsWith(":batchUpdate"));
-  assert.deepEqual(JSON.parse(add.init.body).requests.map((r) => r.addSheet.properties.title), ["업체 DB"], "없는 탭만 만든다");
+  assert.deepEqual(JSON.parse(add.init.body).requests.map((r) => r.addSheet.properties.title), ["업체 DB", "동의 요청 대상", "수집 동의"], "없는 탭만 만든다(2026-12-05 동의 탭 둘 추가)");
   const put = (tab) => calls.find((c) => c.init.method === "PUT" && c.u.includes(encodeURIComponent(`'${tab}'`)));
   assert.equal(JSON.parse(put("이메일 있는 업체").init.body).values.length, 2, "머리줄 + 이메일 있는 1곳");
   assert.equal(JSON.parse(put("업체 DB").init.body).values.length, 3, "머리줄 + 회사 2곳");
   const st = await G.getState(db);
   assert.equal(st.emails, 1); assert.equal(st.companies, 2);
 });
+
+// ---------- 수집 동의 (2026-12-05 대표: 동의받은 곳만 하단 이메일 수집 · 이메일 있는 곳부터 동의받기) ----------
+test("하단 이메일 — 동의 안 한 곳은 '있음' 표시만, 동의한 곳만 주소를 저장한다 · 공공 원부 이메일은 덮지 않는다", async () => {
+  const env = await env0(); const db = env.DB;
+  const ins = (key, url) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES (?,?,?,?,?,1)", key, key, url, "2026-12-05", "2026-12-05");
+  await ins("a", "https://www.agree.kr/"); await ins("b", "https://nope.kr/"); await ins("c", "https://pub.kr/");
+  await D.run(db, "UPDATE powerlink_ads SET email='pub@pub.kr', email_source='commerce' WHERE key='c'");
+  const html = (mail) => `<footer>상호 : 가게 | 사업자등록번호 214-86-12341 | 이메일 : ${mail} | <img src="logo@2x.png"></footer>`;
+  assert.equal(await P.saveConsents(db, [{ url: "agree.kr", date: "2026-12-05", note: "에이전시 동의" }, { url: "", biz_no: "12" }]), 1, "잘못된 줄은 건너뛴다");
+  const fetcher = async (u) => ({ info: P.parseFooter(html(u.includes("agree") ? "hello@agree.kr" : u.includes("pub") ? "other@pub.kr" : "no@nope.kr"), u) });
+  await P.runFooterFill(env, { fetcher, limit: 8 });
+  const rows = Object.fromEntries((await D.all(db, "SELECT key, email, email_source, footer_has_email FROM powerlink_ads")).map((r) => [r.key, r]));
+  assert.deepEqual([rows.a.email, rows.a.email_source, rows.a.footer_has_email], ["hello@agree.kr", "footer_consent", 1], "동의한 곳은 주소 저장");
+  assert.deepEqual([rows.b.email, rows.b.footer_has_email], ["", 1], "동의 안 한 곳은 '있음' 표시만");
+  assert.deepEqual([rows.c.email, rows.c.email_source], ["pub@pub.kr", "commerce"], "공공 원부 이메일은 그대로");
+  assert.equal(P.footerEmails('<footer><a href="mailto:a@b.kr?subject=x">메일</a> logo@2x.png ab***@x.kr</footer>').join(","), "a@b.kr");
+  // 시트 '동의 요청 대상' = 하단에 이메일은 있는데 주소가 없는 곳
+  assert.deepEqual((await P.listAds(db, { needConsent: true })).map((r) => r.key), ["b"]);
+  const csv = P.toCsvRows(await P.listAds(db, {}));
+  assert.equal(csv[0][csv[0].length - 1], "하단 이메일");
+  assert.equal(csv.find((r) => r[1] === "https://nope.kr/")[csv[0].length - 1], "있음 · 수집 동의 필요");
+});
+
+test("새로 동의한 곳은 이미 읽었어도 하단을 다시 읽는다", async () => {
+  const env = await env0(); const db = env.DB;
+  await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,footer_at,biz_no) VALUES ('x','x','https://late.kr/','2026-12-05','2026-12-05',1,'2026-12-05 00:00:00','110-81-00005')");
+  await P.saveConsents(db, [{ biz_no: "1108100005" }]);
+  assert.equal((await D.first(db, "SELECT footer_at FROM powerlink_ads WHERE key='x'")).footer_at, "");
+  assert.equal(await P.saveConsents(db, [{ biz_no: "110-81-00005" }]), 0, "같은 동의는 한 번만");
+});
+
