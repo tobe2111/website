@@ -94,7 +94,7 @@ export function buildShop({ ROOT, DIST, site }) {
 
   // ── 아득 ─────────────────────────────────────────
   const aCard = (p, i) => `<li class="spec" data-big="${p.big ? 1 : 0}"><a href="/shop/adeuk/${p.slug}/">
-<figure><img src="${p.photos[0].f}-640.webp" alt="${esc(p.name)} 화석 골격 키트" width="640" height="${Math.round((p.photos[0].h * 640) / p.photos[0].w)}" loading="${i < 4 ? "eager" : "lazy"}"></figure>
+<figure><img${tall(p.photos[0])} src="${p.photos[0].f}-640.webp" alt="${esc(p.name)} 화석 골격 키트" width="640" height="${Math.round((p.photos[0].h * 640) / p.photos[0].w)}" loading="${i < 4 ? "eager" : "lazy"}"></figure>
 <div class="spec__lab"><span class="spec__no">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(p.name)}${p.big ? " <small>140%</small>" : ""}</h3>${p.sci ? `<i>${esc(p.sci)}</i>` : ""}
 <p class="spec__meta">${esc([sizeShort(p), p.parts && `부품 ${p.parts}개`].filter(Boolean).join(" · "))}${p.ready ? "" : " · 새 판 준비 중"}</p></div><p class="spec__price" data-price="${p.sku}"></p></div></a></li>`;
   const aSorted = [...A].sort((a, b) => (b.ready - a.ready) || (a.big - b.big) || a.name.localeCompare(b.name, "ko"));
@@ -125,7 +125,7 @@ ${tx.manual ? `<section class="a-how wrap"><div><h2>뼈 하나씩, 핀 하나씩
     return m ? `길이 ${cm(+m[1])}` : "";
   }
   function adeukPage(p) {
-    const ph = p.photos, main = ph[0], pair = A.find((x) => x.slug === p.pair);
+    const ph = p.photos, main = ph[0], wide = ph.slice(1).find((x) => x.w >= x.h), pair = A.find((x) => x.slug === p.pair);
     const rows = [["완성 크기", p.sizeNote], ["축척", p.scale], ["레진 부품", p.parts && `${p.parts}개`], ["받침판", [p.plate && p.plate + " mm", p.plateNote].filter(Boolean).join(" · ")],
       ["스테인리스 핀", p.pins && `${p.pins}개 — ${p.pinsDetail}`], ["받침봉", p.rods ? `${p.rods}개 — ${p.rodsDetail}` : ""], ["완성 무게", p.weight && `${p.weight.replace(/^약 /, "약 ")} g`.replace(/g g$/, "g").replace(/\(핀 제외\) g/, "g (핀 제외)")],
       ["접착제", p.glue], ["권장 연령 · 난이도", p.age], ["조립 시간", p.time], ["실제 크기", p.realLen], ["살았던 시대", p.era], ["색상", p.colors.join(" · ") + ` (기본 ${p.color})`]].filter(([, v]) => v);
@@ -135,15 +135,15 @@ ${tx.manual ? `<section class="a-how wrap"><div><h2>뼈 하나씩, 핀 하나씩
     page({ path: `/shop/adeuk/${p.slug}/`, brand: "adeuk", title: `${p.title} | 아득`, desc: p.desc.slice(0, 155), img: main.f + "-1600.webp", ld: [ld],
       crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"], [p.name, `/shop/adeuk/${p.slug}/`]],
       body: `<nav class="crumb wrap" aria-label="현재 위치"><a href="/shop/adeuk/">아득</a> <span>/</span> ${esc(p.name)}</nav>
-<section class="pd wrap"><div class="gal" data-gal><figure class="gal__main"><img src="${main.f}-1600.webp" alt="${esc(p.name)} — ${esc(main.cap || "전체 모습")}" width="${main.w}" height="${main.h}" fetchpriority="high"><figcaption>${esc(main.cap)}</figcaption></figure>
-<div class="gal__thumbs">${ph.map((x, i) => `<button type="button" data-src="${x.f}-1600.webp" data-cap="${esc(x.cap)}" aria-label="${esc(x.cap || "사진 " + (i + 1))}"${i ? "" : ' aria-current="true"'}><img src="${x.f}-640.webp" alt="" width="120" height="${Math.round((x.h * 120) / x.w)}" loading="lazy"></button>`).join("")}</div></div>
+<section class="pd wrap"><div class="gal" data-gal><figure class="gal__main"><img${tall(main)} src="${main.f}-1600.webp" alt="${esc(p.name)} — ${esc(main.cap || "전체 모습")}" width="${main.w}" height="${main.h}" fetchpriority="high"><figcaption>${esc(main.cap)}</figcaption></figure>
+<div class="gal__thumbs">${ph.map((x, i) => `<button type="button" data-src="${x.f}-1600.webp" data-cap="${esc(x.cap)}"${x.h > x.w ? " data-tall" : ""} aria-label="${esc(x.cap || "사진 " + (i + 1))}"${i ? "" : ' aria-current="true"'}><img${tall(x)} src="${x.f}-640.webp" alt="" width="120" height="${Math.round((x.h * 120) / x.w)}" loading="lazy"></button>`).join("")}</div></div>
 <div class="buy"><p class="buy__no">표본 ${esc(p.code)}${p.big ? " · 140% 큰 판" : ""}</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="buy__sci">${esc(p.sci)}</p>` : ""}${p.era ? `<p class="buy__era">${esc(p.era)}</p>` : ""}
 <p class="buy__desc">${esc(p.desc)}</p>
 <ul class="buy__facts">${[sizeShort(p), p.parts && `부품 ${p.parts}개`, p.glue && p.glue.startsWith("필요 없음") && "접착제 없음", p.age].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
 ${pair ? `<p class="buy__pair">${p.big ? `기본 크기가 필요하면 <a href="/shop/adeuk/${pair.slug}/">기본판 보기</a>` : `더 크게 두고 싶다면 <a href="/shop/adeuk/${pair.slug}/">140% 큰 판 보기</a>`}</p>` : ""}
 ${buyBox(p, "adeuk")}</div></section>
-<section class="story wrap"><figure class="story__wide"><img src="${(ph[1] || main).f}-1600.webp" alt="${esc(p.name)} ${esc((ph[1] || main).cap)}" width="${(ph[1] || main).w}" height="${(ph[1] || main).h}" loading="lazy">
-<figcaption>${esc((ph[1] || main).cap || p.name)}${p.realLen ? ` · 실제 크기 ${esc(p.realLen)}` : ""}</figcaption></figure></section>
+${wide ? `<section class="story wrap"><figure class="story__wide"><img src="${wide.f}-1600.webp" alt="${esc(p.name)} ${esc(wide.cap)}" width="${wide.w}" height="${wide.h}" loading="lazy">
+<figcaption>${esc(wide.cap || p.name)}${p.realLen ? ` · 실제 크기 ${esc(p.realLen)}` : ""}</figcaption></figure></section>` : ""}
 <section class="wrap label-sec"><div class="label"><p class="label__h">아득 소장품 <span>${esc(p.code)}</span></p><h2>${esc(p.name)}</h2>${p.sci ? `<i>${esc(p.sci)}</i>` : ""}
 <dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>
 <div class="box"><h2>상자 안에 든 것</h2><ol>${box.map((x) => `<li>${esc(x)}</li>`).join("")}</ol><p class="muted">뼈는 레진으로, 받침판은 검정 PLA 로 3D 프린팅해요. 색상은 화이트 · 베이지 · 다크브라운 중에서 고를 수 있어요.</p></div></section>
@@ -188,6 +188,9 @@ ${sib.length ? `<section class="wrap more"><h2>${esc(p.cat)} 무늬 더 보기</
     });
   }
 
+  function tall(ph) { // 세로로 긴 사진(일어선 브라키오사우루스)은 가로 액자에서 잘리지 않게 통째로 보인다
+    return ph && ph.h > ph.w ? ' class="tall"' : "";
+  }
   function buyBox(p, brand) {
     // 판매 여부 · 가격은 화면 스크립트가 /api/shop/catalog 를 보고 채운다. 그 전에는 '출시 알림' 상자가 보인다.
     return `<div class="bx" data-buy="${p.sku}" data-brand="${brand}" data-colors='${esc(JSON.stringify(p.colors || []))}' data-color="${esc(p.color || "")}">
