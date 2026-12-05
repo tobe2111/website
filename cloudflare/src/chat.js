@@ -26,6 +26,7 @@ import { randomHex } from "./crypto.js";
 import { takeQuota } from "./ads.js";
 import { BIZ, serviceKnowledge } from "./homepageSite.js";
 import { sendEmail, emailEnabled, mailShell } from "./email.js";
+import { sendVia, sendSms, notifyEnabled, smsReady } from "./notify.js";
 import * as URTEAM from "./chatUrteam.js";
 
 const API = "https://api.anthropic.com/v1/messages";
@@ -35,6 +36,7 @@ export const PER_THREAD_DAY = 20;      // 대화방 하나 하루 AI 질문 수
 export const PER_IP_DAY = 60;          // 접속지 하나 하루 AI 질문 수
 export const DEFAULT_SITE_DAY = 1500;  // 사이트 전체 하루 AI 질문 상한(운영사가 바꿀 수 있다)
 export const KEEP_DAYS = 365;
+export const DEFAULT_ALIM_DAY = 200;
 const NOSTORE = { "cache-control": "no-store" };
 
 // ---------- 설정 ----------
@@ -46,6 +48,9 @@ export const SETTING = {
   notify: "chat_notify_email",
   extra: "chat_extra_knowledge",
   siteMax: "chat_daily_max",
+  alimTpl: "chat_alim_template",   // 손님 '카톡으로 상담하기' 알림톡의 승인된 템플릿 코드
+  alertPhones: "chat_alert_phones", // 새 문의를 문자로 받을 담당자 휴대폰(쉼표로 여럿)
+  alimMax: "chat_alim_daily_max",  // 하루 알림톡 상한 — 남이 아무 번호나 넣어 발송비를 쓰게 하지 못하게
 };
 // 운영시간 — 홈 화면의 "지금 운영 중 / 오전 10:00부터 운영해요" 와 AI 지식에 쓴다. 공휴일은 따지지 않는다.
 export const DEFAULT_HOURS = { open: "10:00", close: "18:00", lunch: "12:00-13:00", weekend: false };
@@ -64,7 +69,7 @@ export const hoursText = (h) => `${h.weekend ? "매일" : "평일"} ${h.open}~${
 const channelFromBiz = () => (String(BIZ.kakao || "").match(/pf\.kakao\.com\/(_[A-Za-z0-9]+)/) || [])[1] || "";
 export async function chatSettings(db) {
   const g = (k) => D.getSetting(db, k).then((v) => (v == null ? "" : String(v))).catch(() => "");
-  const [on, channel, hours, notify, extra, siteMax] = await Promise.all(Object.values(SETTING).map(g));
+  const [on, channel, hours, notify, extra, siteMax, alimTpl, alertPhones, alimMax] = await Promise.all(Object.values(SETTING).map(g));
   return {
     enabled: on !== "0",
     channel: /^_[A-Za-z0-9]{2,40}$/.test(channel) ? channel : channelFromBiz(),
@@ -72,6 +77,9 @@ export async function chatSettings(db) {
     notify: EMAIL_RE.test(notify) ? notify : BIZ.email,
     extra,
     siteMax: Number(siteMax) > 0 ? Math.floor(Number(siteMax)) : DEFAULT_SITE_DAY,
+    alimTpl: /^[\w-]{2,60}$/.test(alimTpl) ? alimTpl : "",
+    alertPhones: alertPhones.split(",").map((x) => D.normalizePhone(x)).filter((x) => D.isValidPhone(x)).join(","),
+    alimMax: Number(alimMax) > 0 ? Math.floor(Number(alimMax)) : DEFAULT_ALIM_DAY,
   };
 }
 const channelUrl = (ch) => (ch ? `https://pf.kakao.com/${ch}` : "");
@@ -158,20 +166,20 @@ export const TREE = {
     go: ["/esign", "전자계약 요금 보기"], opts: [["어떻게 쓰나요?", "esteps"]] },
 
   // ── AI 마케팅 서비스 — 네이버 · 쿠팡 · 메타 (/ads) ──
-  ads: { say: "네이버 · 쿠팡 · 메타(인스타그램 · 페이스북) 광고를 AI로 분석해, 광고로 실제로 남는 돈을 매일 아침 알려 드리는 마케팅 서비스예요. 광고 화면의 ROAS(광고비 대비 매출)만 보고 광고비를 늘리면 남는 줄 알았던 광고가 손해일 때가 많아요. 원가 · 수수료를 뺀 진짜 이익으로 다시 계산해, 올릴 광고 · 내릴 광고 · 끌 광고를 골라 드려요.",
-    go: ["/ads", "AI 마케팅 서비스 소개 보기"], opts: [["왜 ROAS만 보면 안 돼요?", "adsroas"], ["무엇을 받나요?", "adsget"], ["광고를 자동으로 바꿔요?", "adsauto"],
-      ["쿠팡 · 메타도 되나요?", "adscoupang"], ["무료로 분석해 볼래요", "adsfree"], ["비용은요?", "adsprice"]] },
+  ads: { say: "AI 마케터가 매일 아침 광고를 들여다보고, 광고 화면의 ROAS(광고비 대비 매출)가 아니라 원가 · 수수료를 뺀 실제로 남는 돈을 기준으로 올릴 광고 · 내릴 광고 · 끌 광고를 골라요.\n· 네이버 검색광고 — AI 자동 운영 무료(대행비 0원) + 광고비 일부 페이백\n· 쿠팡 — 보고서로 진짜 이익 분석\n· 메타(인스타그램 · 페이스북) — 서비스 준비 중",
+    go: ["/ads", "AI 마케팅 서비스 소개 보기"], opts: [["대행비 0원 + 페이백?", "adsprice"], ["왜 ROAS만 보면 안 돼요?", "adsroas"], ["무엇을 받나요?", "adsget"], ["광고를 마음대로 바꾸진 않아요?", "adsauto"],
+      ["쿠팡 · 메타도 되나요?", "adscoupang"], ["무료로 분석해 볼래요", "adsfree"]] },
   adsroas: { say: "광고 화면의 매출에는 허수가 섞여요.\n· 광고로 들어와 다른 상품을 사도 광고 매출로 잡혀요\n· 쿠팡은 광고를 본 뒤 14일 안의 구매까지 광고 매출에 넣어요\n· 원가 · 수수료 · 배송비가 빠져 있어요 — 마진율이 25%면 ROAS 300%도 손해예요(본전은 400%)\n· 광고가 없어도 샀을 손님도 섞여 있어요",
     opts: [["무엇을 받나요?", "adsget"]] },
   adsget: { say: "· 매일 아침 메일 — 어제와 최근 4주 성과를 쉬운 말로 정리한 코멘트\n· 우리 가게 전용 화면 — 로그인 없이 링크 하나로 광고비 · 실제 이익 · 일별 흐름 · 캠페인별 성과\n· 키워드별 추천 — 올리기 · 유지 · 내리기 · 끄기 검토(데이터가 적으면 섣불리 판단하지 않고 보류)\n· 새 키워드 추천 — 잘 되는 키워드와 연관된, 아직 안 쓰는 키워드를 검색수 순으로",
     go: ["/ads/demo", "예시 리포트 보기"], opts: [["광고를 자동으로 바꿔요?", "adsauto"]] },
-  adsauto: { say: "아니요. 분석하고 추천만 해요. 입찰가 · 예산 변경은 사장님(또는 담당자)이 확인한 뒤 직접 반영하세요. 추천은 지난 숫자를 바탕으로 한 판단이라 계절 · 행사 · 재고 같은 사정은 다 담기지 않아요.",
+  adsauto: { say: "한 주에 늘릴 수 있는 광고비 폭을 사장님이 정하고(기본 +15%), 넘는 조치는 하지 않고 '확인 필요'로 남겨요. 처음 2주는 손해 나는 광고를 줄이는 일만 해요. 바꾼 것은 모두 이유와 함께 기록되고 버튼 하나로 되돌릴 수 있어요. 추천만 받는 방식도 돼요.",
     opts: [["쿠팡 · 메타도 되나요?", "adscoupang"]] },
-  adscoupang: { say: "· 네이버 검색광고 — 매일 자동으로 모아 분석해요\n· 쿠팡 — 광고 데이터를 자동으로 가져오는 공개 방법이 없어서, 쿠팡 광고센터에서 받은 엑셀 보고서를 올려 분석해요\n· 메타(인스타그램 · 페이스북) — 광고 계정을 함께 등록해 관리해요. 어디까지 맡아 드리는지는 광고 상황에 따라 달라서 상담원이 안내해 드려요\n어느 쪽이든 마진율은 사장님이 알려 주셔야 정확해요.",
-    opts: [["무료로 분석해 볼래요", "adsfree"], ["메타 광고 상담받고 싶어요", "@inquiry"]] },
+  adscoupang: { say: "· 네이버 검색광고 — 매일 자동으로 모아 AI가 운영해요\n· 쿠팡 — 광고 데이터를 자동으로 가져오는 공개 방법이 없어서, 쿠팡 광고센터에서 받은 엑셀 보고서를 올려 진짜 이익을 분석해요\n· 메타(인스타그램 · 페이스북) — 서비스 준비 중이에요\n어느 쪽이든 마진율은 사장님이 알려 주셔야 정확해요.",
+    opts: [["무료로 분석해 볼래요", "adsfree"]] },
   adsfree: { say: "무료 분석 도구는 회원가입 없이 바로 쓰세요. 올린 파일은 내 컴퓨터 안에서만 계산되고 어디에도 전송되지 않아요.",
     go: ["/ads/tool", "무료로 내 광고 분석하기"], opts: [["비용은요?", "adsprice"]] },
-  adsprice: { say: "AI 마케팅 서비스의 이용 방법과 비용은 가게 상황(광고 규모 · 채널)에 따라 달라서 상담원이 안내해 드려요. 먼저 무료 분석 도구로 지금 광고가 남는지부터 확인해 보셔도 돼요.",
+  adsprice: { say: "네이버 검색광고 AI 자동 운영은 대행비 0원이고, 쓰신 광고비의 일부를 페이백으로 돌려드려요. 페이백 비율과 지급 방식은 월 광고비 규모에 따라 상담원이 안내해 드려요. 먼저 무료 분석 도구로 지금 광고가 남는지 확인해 보셔도 돼요.",
     go: ["/ads/tool", "무료 분석 도구"], opts: [["상담원에게 물어볼래요", "@inquiry"]] },
 
   // ── 기간 · 순서 ──
@@ -275,7 +283,7 @@ export async function knowledge(db, site = "engine") {
     "2) 전자계약(/esign) — 계약서를 올리고 링크를 보내면 상대방이 휴대폰에서 서명. 서명 뒤 위변조 확인 증빙. 요금은 /esign 화면에 적힌 금액. 알림톡 발송은 건당 따로.",
     "3) 상인회 홈페이지 플랫폼(/) — 상인회 · 번영회용. 직접 만들어 쓰려면 /apply 에서 무료 신청(검토 후 계정 발급). 맡기면 판매 페이지의 제작 서비스.",
     "4) 가맹점 모집 홈페이지(/homepage) — 프랜차이즈 본사용 모집 랜딩 + 상담 신청 명단 관리.",
-    "5) AI 마케팅 서비스(/ads) — 네이버 · 쿠팡 · 메타 광고의 실제 이익 분석 · 추천(자동 변경 안 함). 매일 자동 수집은 네이버, 쿠팡은 엑셀 업로드, 메타는 계정 등록 · 범위는 상담. 비용은 상담으로 안내.",
+    "5) AI 마케팅 서비스(/ads) — 네이버 검색광고 AI 자동 운영 무료(대행비 0원 + 광고비 일부 페이백, 비율은 상담), 쿠팡은 엑셀 보고서로 진짜 이익 분석, 메타는 서비스 준비 중.",
     "6) 마케팅 대행 · 병원 마케팅 · 국내 유통 · 해외 수출 · 3D프린팅 — 회사 사이트(https://ur-team.com) 서비스. 아래 '유어팀 회사 전체' 참고.",
     "",
     S.intro,
@@ -430,6 +438,9 @@ export async function handle({ env, db, url, request, ip }) {
     h.set("cache-control", "public, max-age=600");
     return new Response(r.body, { status: r.status, headers: h });
   }
+  // 알림톡 버튼 · 회사 사이트 상담 신청은 상담창을 꺼 두어도 살아 있어야 한다
+  if (p === "/chat/go" && m === "GET") return kakaoGoTo(db);
+  if (p === "/chat/lead" && m === "POST") return leadIn(env, db, await body(request), s, ip);
   if (!s.enabled) return json({ error: "지금은 상담창을 쉬고 있어요." }, 503, NOSTORE);
   if (p === "/chat/thread" && m === "GET") return threadView(db, url, s);
   if (p === "/chat/ask" && m === "POST") return ask(env, db, await body(request), ip);
@@ -531,7 +542,54 @@ async function handoff(env, db, b, s, ip, gate) {
   return json({ ok: true, chatUrl: `${channelUrl(s.channel)}/chat` }, 200, NOSTORE);
 }
 
-// ---------- 문의 남기기 (카톡이 어려운 분을 위한 보조 길 — 답은 메일로) ----------
+// ---------- 문의가 들어오면: 손님은 카톡으로, 담당자는 문자로 ----------
+// 답은 카카오톡 채널 채팅방 한 곳에서 한다(관리자 앱). 그런데 채널은 손님이 먼저 말을 걸기 전에는 우리가 방을 열 수 없다.
+// 그래서 손님에게 알림톡으로 '카톡으로 상담하기' 버튼을 보내 손님이 방을 열게 한다. 알림톡이 안 되는 번호면 알리고가 문자로 대신 보낸다.
+// 알림톡 문구 · 버튼은 카카오 심사를 받은 그대로여야 나간다 — 운영사 콘솔에 이 원문을 그대로 등록하게 보여 준다.
+export const ALIM_TEMPLATE = "[유어팀] #{이름}님, 문의가 접수되었습니다.\n\n아래 '카톡으로 상담하기' 버튼을 누르시면 카카오톡으로 상담원과 바로 이어집니다.\n\n상담 운영시간: #{운영시간}";
+export const ALIM_BUTTON = { name: "카톡으로 상담하기", url: "https://ur-team.com/chat/go" };
+export const alimText = (name, hours) => ALIM_TEMPLATE.replace("#{이름}", cap(String(name || "고객"), 20)).replace("#{운영시간}", hoursText(hours));
+export const alimReady = (env, s) => !!(s.alimTpl && notifyEnabled(env) && s.channel);
+
+export async function kakaoInvite(env, db, s, t, { name, phone, by = "auto" }) {
+  if (!alimReady(env, s)) return { ok: false, reason: "not_ready" };
+  if (!D.isValidPhone(phone)) return { ok: false, reason: "bad_phone" };
+  if (!(await takeQuota(db, "chat-alim", s.alimMax))) return { ok: false, reason: "daily_limit" };
+  let r;
+  try { r = await sendVia(env, { to: phone, templateCode: s.alimTpl, text: alimText(name, s.hours), smsFallback: true, buttonName: ALIM_BUTTON.name, buttonUrl: ALIM_BUTTON.url }); }
+  catch (e) { r = { ok: false, error: String((e && e.message) || e).slice(0, 120) }; }
+  await addMsg(db, t.id, "note", r.ok ? `카톡 상담 안내(알림톡)를 보냈어요${by === "staff" ? " — 담당자가 다시 보냄" : ""}.` : `카톡 상담 안내를 보내지 못했어요: ${cap(String(r.error || ""), 120)}`, JSON.stringify({ alim: !!r.ok }));
+  return r.ok ? { ok: true } : { ok: false, reason: "send_failed", error: r.error };
+}
+async function staffAlert(env, s, text) {
+  if (!s.alertPhones || !smsReady(env)) return { ok: false };
+  return sendSms(env, { to: s.alertPhones, text: cap(`[유어팀] ${String(text).replace(/\s+/g, " ")}`, 300) }).catch(() => ({ ok: false }));
+}
+// 카톡 채널 채팅방으로 — 알림톡 버튼이 가리키는 고정 주소(심사받은 주소가 바뀌지 않게, 실제 채널은 설정에서)
+async function kakaoGoTo(db) {
+  const s = await chatSettings(db);
+  return redirect(s.channel ? `${channelUrl(s.channel)}/chat` : "/", 302);
+}
+
+// ---------- 회사 사이트(ur-team.com) '상담 신청' 이 넘어오는 길 ----------
+// 회사 사이트는 자기 문의함에 먼저 저장하고 담당자에게 문자도 보낸다. 여기서는 손님에게 '카톡으로 상담하기' 알림톡을 보내고,
+// 담당자가 상담함에서 '카톡 안내 다시 보내기' 를 누를 수 있게 대화방 하나를 만들어 둔다.
+async function leadIn(env, db, b, s, ip) {
+  const phone = D.normalizePhone(String(b.phone || ""));
+  if (!D.isValidPhone(phone)) return json({ ok: false, reason: "bad_phone" }, 400, NOSTORE);
+  if (!(await takeQuota(db, `chat-lead:${ip || "?"}`, 10))) return json({ ok: false, reason: "too_many" }, 429, NOSTORE);
+  const name = cap(String(b.name || "").trim(), 60);
+  const email = cap(String(b.email || "").trim().toLowerCase(), 120);
+  const text = cap(String(b.message || "").trim(), 2000) || "(내용 없이 상담 신청)";
+  const t = await newThread(db, cap(String(b.page || "https://ur-team.com/contact/"), 120));
+  await D.run(db, `UPDATE chat_threads SET status='open', email=?, phone=?, name=?, inquiry_at=?, visitor_unread=1 WHERE id=?`,
+    EMAIL_RE.test(email) ? email : "", phone, name, now(), t.id);
+  await addMsg(db, t.id, "user", text, JSON.stringify({ inquiry: true, source: cap(String(b.source || "contact"), 20) }));
+  const r = await kakaoInvite(env, db, s, t, { name, phone });
+  return json({ ok: true, invited: !!r.ok }, 200, NOSTORE);
+}
+
+// ---------- 문의 남기기 (카톡이 어려운 분을 위한 보조 길) ----------
 async function inquiry(env, db, b, s, url, ip, gate) {
   const t = await getThread(db, b.tid);
   if (!t) return json({ error: "대화가 만료되었습니다. 창을 닫고 다시 열어 주세요." }, 400, NOSTORE);
@@ -539,7 +597,7 @@ async function inquiry(env, db, b, s, url, ip, gate) {
   const phone = D.normalizePhone(String(b.phone || ""));
   const name = cap(String(b.name || "").trim(), 60);
   const text = cap(String(b.body || "").trim(), 2000);
-  if (!EMAIL_RE.test(email)) return json({ error: "답변 받으실 이메일을 확인해 주세요.", field: "email" }, 400, NOSTORE);
+  if (email && !EMAIL_RE.test(email)) return json({ error: "이메일 주소를 확인해 주세요.", field: "email" }, 400, NOSTORE);
   if (!D.isValidPhone(phone)) return json({ error: "휴대폰 번호를 확인해 주세요.", field: "phone" }, 400, NOSTORE);
   if (text.length < 2) return json({ error: "문의 내용을 적어 주세요.", field: "body" }, 400, NOSTORE);
   if (!b.agree) return json({ error: "개인정보 수집 · 이용에 동의해 주세요.", field: "agree" }, 400, NOSTORE);
@@ -548,15 +606,19 @@ async function inquiry(env, db, b, s, url, ip, gate) {
   await D.run(db, `UPDATE chat_threads SET status='open', email=?, phone=?, name=?, inquiry_at=?, visitor_unread=visitor_unread+1,
     kakao_how=? WHERE id=?`, email, phone, name, now(), how || "", t.id);
   await addMsg(db, t.id, "user", text, JSON.stringify({ inquiry: true }));
-  await addMsg(db, t.id, "system", `문의를 받았어요. 담당자가 확인하는 대로 ${email.replace(/^(.).*(@.*)$/, "$1***$2")} 로 답을 보내 드려요(운영시간 ${hoursText(s.hours)}). 이 창을 다시 열어도 답이 보여요.`);
+  const invited = await kakaoInvite(env, db, s, t, { name, phone });
+  await addMsg(db, t.id, "system", invited.ok
+    ? `문의를 받았어요. ${D.maskPhone(phone)} 로 '카톡으로 상담하기' 안내를 보내 드렸어요 — 누르시면 카카오톡으로 상담원과 바로 이어져요(운영시간 ${hoursText(s.hours)}).`
+    : `문의를 받았어요. 담당자가 확인하는 대로 ${D.maskPhone(phone)} 로 연락드려요(운영시간 ${hoursText(s.hours)}). 아래 버튼으로 지금 바로 카톡 상담을 시작하셔도 돼요.`);
+  await staffAlert(env, s, `새 챗봇 문의 ${name || ""} ${D.formatPhone(phone)} · ${cap(text, 60)} · 상담함 ${url.origin}/super/chat/${t.id}`);
   // 운영사에게 알림 메일 — 실패해도 문의는 이미 저장됐다
   if (emailEnabled(env)) {
     const link = `${url.origin}/super/chat/${t.id}`;
-    const inner = `<p><b>${esc(name || "(이름 없음)")}</b> · ${esc(D.formatPhone ? D.formatPhone(phone) : phone)} · ${esc(email)}</p>
+    const inner = `<p><b>${esc(name || "(이름 없음)")}</b> · ${esc(D.formatPhone(phone))}${email ? ` · ${esc(email)}` : ""}</p>
       <p style="white-space:pre-wrap">${esc(text)}</p>
       <p style="font-size:13px;color:#86868b">카카오톡 채널: ${esc(FRIEND_LABEL[how] || "확인 안 함")} · AI 답변 ${t.ai_count | 0}번 뒤 남긴 문의</p>
       <p><a href="${esc(link)}" style="display:inline-block;background:#1F6CFF;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:700">상담함에서 답하기</a></p>`;
-    await sendEmail(env, { to: s.notify, subject: `[챗봇 문의] ${name || email} — ${cap(text.replace(/\s+/g, " "), 40)}`, html: mailShell("새 문의가 들어왔습니다", inner, BIZ.name) }).catch(() => {});
+    await sendEmail(env, { to: s.notify, subject: `[챗봇 문의] ${name || D.formatPhone(phone)} — ${cap(text.replace(/\s+/g, " "), 40)}`, html: mailShell("새 문의가 들어왔습니다", inner, BIZ.name) }).catch(() => {});
   }
   return json(threadState(await getThread(db, t.id), publicMsgs(await listMsgs(db, t.id))), 200, NOSTORE);
 }

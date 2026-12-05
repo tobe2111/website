@@ -7,7 +7,8 @@ import * as D from "./db.js";
 import { esc, cap, EMAIL_RE } from "./util.js";
 import { layout, flash, assetUrl } from "./render.js";
 import { html, back } from "./http.js";
-import { aiReady, gateMode, FRIEND_LABEL } from "./chat.js";
+import { aiReady, gateMode, FRIEND_LABEL, alimReady, ALIM_TEMPLATE, ALIM_BUTTON } from "./chat.js";
+import { notifyEnabled, smsReady } from "./notify.js";
 import { emailEnabled } from "./email.js";
 
 const HERE = "/super/chat";
@@ -33,6 +34,8 @@ export async function superChat(ctx) {
 
   const gate = gateMode(env, s);
   const warn = [
+    !alimReady(env, s) ? `<b>문의한 손님에게 '카톡으로 상담하기' 알림톡이 아직 나가지 않습니다.</b> ${!notifyEnabled(env) ? "알리고 열쇠(ALIGO_*)가 없습니다. " : ""}${!s.alimTpl ? "아래 설정에 승인된 알림톡 템플릿 코드를 넣어 주세요(원문은 설정 안에 있습니다)." : ""}` : "",
+    !s.alertPhones ? "새 문의를 문자로 받을 담당자 휴대폰이 비어 있습니다 — 아래 설정에 넣으면 문의가 올 때마다 문자로 알려 드립니다." : !smsReady(env) ? "알리고 열쇠가 없어 담당자 문자 알림이 나가지 않습니다." : "",
     !aiReady(env) ? "AI 열쇠(Anthropic API 키)가 없어 직접 쓴 질문에는 답하지 못하고 문의로 돌립니다. <a href=\"/super#s-keys\">운영사 콘솔 → 열쇠</a>에서 넣으세요." : "",
     gate === "none" ? "카카오톡 채널 ID 가 비어 있어 채널 추가 안내와 카톡 상담 연결을 건너뜁니다." : "",
     !emailEnabled(env) ? "메일 발송(RESEND_API_KEY · MAIL_FROM)이 설정되지 않아 새 문의 알림과 답변 메일이 나가지 않습니다. 답변은 방문자가 상담창을 다시 열어야 보입니다." : "",
@@ -53,6 +56,17 @@ export async function superChat(ctx) {
         <label>점심(비우면 없음)<input type="text" name="lunch" value="${esc(s.hours.lunch)}" maxlength="11" placeholder="12:00-13:00" /></label>
         <label class="check"><input type="checkbox" name="weekend" value="1"${s.hours.weekend ? " checked" : ""} /> 주말에도 운영</label>
         <small>공휴일은 따로 따지지 않습니다(평일 공휴일에도 '운영 중' 으로 보입니다).</small>
+      </fieldset>
+      <fieldset><legend>카톡으로 답하기 — 문의가 오면 손님에게 '카톡으로 상담하기' 알림톡, 담당자에게 문자</legend>
+        <div class="form-two">
+          <label>승인된 알림톡 템플릿 코드<input type="text" name="alim_tpl" value="${esc(s.alimTpl)}" maxlength="60" placeholder="카카오 심사 통과 코드" /></label>
+          <label>새 문의 문자 받을 휴대폰 (쉼표로 여럿)<input type="text" name="alert_phones" value="${esc(s.alertPhones)}" maxlength="120" placeholder="010-1234-5678" inputmode="tel" /></label>
+        </div>
+        <label>하루 알림톡 상한<input type="number" name="alim_max" value="${esc(s.alimMax)}" min="1" max="5000" />
+          <small>남이 아무 번호나 넣어 발송비를 쓰게 하지 못하게 둔 상한입니다.</small></label>
+        <p class="panel-hint">알리고(또는 카카오 비즈니스)에 아래 원문을 <b>글자 그대로</b> 알림톡 템플릿으로 등록하세요. 버튼은 웹링크 하나 — 이름 <b>${esc(ALIM_BUTTON.name)}</b>, 주소 <b>${esc(ALIM_BUTTON.url)}</b>(모바일 · PC 같게).
+          승인되면 나온 템플릿 코드를 위 칸에 넣으면 됩니다. 알림톡을 못 받는 번호에는 문자로 대신 갑니다.</p>
+        <pre class="code-block" data-select-all>${esc(ALIM_TEMPLATE)}</pre>
       </fieldset>
       <label>AI 에게 더 알려 줄 것 (선택)<textarea name="extra" rows="5" maxlength="4000" placeholder="예) 12월 31일까지 신청하면 첫 달 이용료 무료 — 사이트에 없는 안내만 적으세요">${esc(s.extra)}</textarea>
         <small>AI 는 판매 페이지 · 환불 정책 본문과 여기 적은 것만 근거로 답합니다. 적지 않은 금액 · 약속은 말하지 않습니다.</small></label>
@@ -105,6 +119,11 @@ export async function superChatThread(ctx) {
     <div class="panel">${contact}</div>
     <div class="panel ytc-admin">${bubbles || "<p class=\"empty\">메시지가 없습니다.</p>"}</div>
     <div class="panel">
+      ${t.phone ? `<form method="post" action="${HERE}/${esc(t.id)}/kakao" style="margin-bottom:16px">
+        <input type="hidden" name="_csrf" value="${esc(csrf)}" />
+        <button class="btn btn-primary">카톡 상담 안내 다시 보내기</button>
+        <p class="panel-hint">손님 휴대폰(${esc(D.formatPhone(t.phone))})으로 '카톡으로 상담하기' 알림톡을 보냅니다. 손님이 누르면 카카오톡 채널 채팅방이 열리고, 그 뒤로는 <b>카카오톡 채널 관리자 앱</b>에서 대화하시면 됩니다.</p>
+      </form>` : ""}
       <form method="post" action="${HERE}/${esc(t.id)}/reply" class="stack-form">
         <input type="hidden" name="_csrf" value="${esc(csrf)}" />
         <label>답변<textarea name="body" rows="5" maxlength="4000" required placeholder="방문자에게 보낼 답을 적으세요. ${t.email ? "메일로도 함께 갑니다." : "연락처가 없어 상담창에만 보입니다."}"></textarea></label>
@@ -142,6 +161,16 @@ export async function superChatStatus(ctx) {
   await C.setStatus(db, params.id, String(form.get("status") || ""));
   return back(`${HERE}/${params.id}`, "상태를 바꿨습니다.");
 }
+export async function superChatKakao(ctx) {
+  const { db, env, params } = ctx;
+  const t = await C.threadFor(db, params.id);
+  if (!t || !t.phone) return back(`${HERE}/${params.id}`, "휴대폰 번호가 없는 대화입니다.", true);
+  const s = await C.chatSettings(db);
+  const r = await C.kakaoInvite(env, db, s, t, { name: t.name, phone: t.phone, by: "staff" });
+  const why = { not_ready: "알림톡 템플릿 코드나 알리고 열쇠가 아직 없습니다(아래 상담함 설정).", daily_limit: "오늘 알림톡 상한에 닿았습니다.", bad_phone: "휴대폰 번호가 올바르지 않습니다." };
+  return back(`${HERE}/${params.id}`, r.ok ? "카톡 상담 안내를 보냈습니다." : (why[r.reason] || `보내지 못했습니다: ${r.error || ""}`), !r.ok);
+}
+
 export async function superChatSettings(ctx) {
   const { db, form } = ctx;
   const S = C.SETTING;
@@ -160,5 +189,12 @@ export async function superChatSettings(ctx) {
   await D.setSetting(db, S.hours, JSON.stringify(parsed));
   await D.setSetting(db, S.extra, cap(String(form.get("extra") || "").trim(), 4000));
   await D.setSetting(db, S.siteMax, String(max));
+  const tpl = String(form.get("alim_tpl") || "").trim();
+  if (tpl && !/^[\w-]{2,60}$/.test(tpl)) return back(`${HERE}#settings`, "알림톡 템플릿 코드는 영문 · 숫자 · - · _ 만 됩니다.", true);
+  const phones = String(form.get("alert_phones") || "").split(",").map((x) => D.normalizePhone(x)).filter(Boolean);
+  if (phones.some((x) => !D.isValidPhone(x))) return back(`${HERE}#settings`, "담당자 휴대폰 번호를 확인해 주세요(010 으로 시작).", true);
+  await D.setSetting(db, S.alimTpl, tpl);
+  await D.setSetting(db, S.alertPhones, phones.join(","));
+  await D.setSetting(db, S.alimMax, String(Math.max(1, Math.min(5000, Math.floor(Number(form.get("alim_max")) || C.DEFAULT_ALIM_DAY)))));
   return back(HERE, "상담창 설정을 저장했습니다.");
 }

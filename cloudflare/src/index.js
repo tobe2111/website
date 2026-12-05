@@ -168,6 +168,7 @@ export const GLOBAL = [
   ["POST", "/super/chat/:id/reply", chatPages.superChatReply, "SUPERADMIN"],
   ["POST", "/super/chat/:id/note", chatPages.superChatNote, "SUPERADMIN"],
   ["POST", "/super/chat/:id/status", chatPages.superChatStatus, "SUPERADMIN"],
+  ["POST", "/super/chat/:id/kakao", chatPages.superChatKakao, "SUPERADMIN"],
   ["GET", "/super/ads", adsPages.superAds, "SUPERADMIN"],
   ["GET", "/super/ads/export", ads.superAdsExport, "SUPERADMIN"],
   ["POST", "/super/ads/sync-token", adsPages.superAdsIssueToken, "SUPERADMIN"],
