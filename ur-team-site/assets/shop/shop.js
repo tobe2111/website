@@ -135,7 +135,9 @@
         m.textContent = "결제 창을 여는 중…";
         return tossLoad().then(function () {
           var p = window.TossPayments(o.clientKey).payment({ customerKey: window.TossPayments.ANONYMOUS });
+          var pm = (f.querySelector("[name=pm]:checked") || {}).value || "CARD";
           return p.requestPayment({ method: "CARD", amount: { currency: "KRW", value: o.amount }, orderId: o.orderId, orderName: o.orderName,
+            card: pm === "CARD" ? { flowMode: "DEFAULT" } : { flowMode: "DIRECT", easyPay: pm },
             customerName: f.name.value.slice(0, 40), customerMobilePhone: f.phone.value.replace(/\D/g, ""), customerEmail: f.email.value || undefined,
             successUrl: location.origin + "/api/shop/paid?o=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(o.t),
             failUrl: location.origin + B + "/cart/?fail=1" });
@@ -147,6 +149,16 @@
     if (window.TossPayments) return Promise.resolve();
     return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "https://js.tosspayments.com/v2/standard"; s.onload = ok; s.onerror = function () { no(new Error("결제 창을 불러오지 못했어요.")); }; document.head.appendChild(s); });
   }
+
+  // ── 구매 후기 (상품 페이지) ──
+  var rvs = $("[data-reviews]");
+  if (rvs) fetch("/api/shop/reviews?sku=" + encodeURIComponent(rvs.getAttribute("data-reviews"))).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j.n) return;
+    var star = function (n) { return '<span class="rv__st" aria-label="별점 ' + n + '점">' + "★★★★★".slice(0, Math.round(n)) + '<i>' + "★★★★★".slice(Math.round(n)) + "</i></span>"; };
+    $(".rv__sum", rvs).innerHTML = star(j.avg) + " <b>" + j.avg + "</b> <span class=\"muted\">후기 " + j.n + "개</span>";
+    $(".rv__list", rvs).innerHTML = j.rows.map(function (r) { return "<li>" + star(r.s) + "<p>" + esc(r.t) + '</p><span class="muted">' + esc(r.n) + (r.opt ? " · " + esc(r.opt) : "") + " · " + esc(r.d) + "</span></li>"; }).join("");
+    rvs.hidden = false;
+  }).catch(function () {});
 
   // ── 주문 조회 · 결제 완료 화면 ──
   var od = $("[data-order]");
@@ -171,6 +183,30 @@
         "<table>" + o.items.map(function (i) { return "<tr><td>" + esc(i.name) + (i.option ? " · " + esc(i.option) : "") + " × " + i.qty + "</td><td>" + won(i.price * i.qty) + "</td></tr>"; }).join("") +
         "<tr><td>배송비</td><td>" + (o.ship ? won(o.ship) : "무료") + "</td></tr><tr><td><b>결제 금액</b></td><td><b>" + won(o.total) + "</b></td></tr></table>" +
         (o.days ? '<p class="muted">' + esc(o.days) + "</p>" : "") + '<p class="muted">주문 번호와 휴대폰 뒷자리 4자리로 언제든 이 화면을 다시 볼 수 있어요. 취소 · 문의는 ' + esc(o.phone) + " 로 연락 주세요.</p></div>";
+      var act = "";
+      if (o.canCancel) act += '<div class="od__act"><p><b>제작을 시작하기 전이라 바로 취소할 수 있어요.</b> 취소하면 결제한 ' + won(o.total) + '이 전액 환불돼요.</p><button type="button" class="btn btn--ghost" data-cancel>주문 취소</button><p class="od__m" role="status" aria-live="polite"></p></div>';
+      if (o.canReview) act += '<form class="od__act rvf" data-rvform><p><b>상품은 어떠셨나요?</b> 별점과 짧은 후기를 남겨 주세요. 이름은 첫 글자만 보여요.</p><div class="rvf__stars" role="radiogroup" aria-label="별점">' +
+        [5, 4, 3, 2, 1].map(function (n) { return '<label><input type="radio" name="stars" value="' + n + '"' + (n === 5 ? " checked" : "") + '><span aria-hidden="true">★</span><b class="sr">' + n + "점</b></label>"; }).join("") +
+        '</div><textarea name="text" rows="3" maxlength="500" required placeholder="예: 부품이 깔끔하고 조립 설명이 쉬웠어요."></textarea><button class="btn btn--main">후기 남기기</button><p class="od__m" role="status" aria-live="polite"></p></form>';
+      if (o.reviewed) act += '<p class="muted">후기를 남겨 주셔서 고맙습니다.</p>';
+      if (act) od.querySelector(".od__card").insertAdjacentHTML("beforeend", act);
+      var cb = od.querySelector("[data-cancel]");
+      if (cb) cb.onclick = function () {
+        if (!confirm("이 주문을 취소하고 " + won(o.total) + "을 환불할까요? 되돌릴 수 없어요.")) return;
+        var mm = cb.nextElementSibling; cb.disabled = true; mm.textContent = "취소하는 중…";
+        fetch("/api/shop/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(q) }).then(function (r) { return r.json(); }).then(function (j) {
+          if (j.ok) { mm.textContent = won(j.amount) + " 환불을 마쳤어요. 카드사에 따라 반영까지 며칠 걸릴 수 있어요."; setTimeout(function () { lookup(q); }, 2500); }
+          else { mm.textContent = j.message || "취소하지 못했어요."; cb.disabled = false; }
+        }).catch(function () { mm.textContent = "잠시 뒤 다시 시도해 주세요."; cb.disabled = false; });
+      };
+      var rf = od.querySelector("[data-rvform]");
+      if (rf) rf.onsubmit = function (e) {
+        e.preventDefault(); var mm = rf.querySelector(".od__m"), bt = rf.querySelector("button"); bt.disabled = true; mm.textContent = "저장하는 중…";
+        var body = { stars: +rf.stars.value, text: rf.text.value }; for (var k in q) body[k] = q[k];
+        fetch("/api/shop/review", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) {
+          if (j.ok) rf.outerHTML = '<p class="od__act"><b>후기를 남겨 주셔서 고맙습니다.</b></p>'; else { mm.textContent = j.message || "저장하지 못했어요."; bt.disabled = false; }
+        }).catch(function () { mm.textContent = "잠시 뒤 다시 시도해 주세요."; bt.disabled = false; });
+      };
       $("[data-lookup]").hidden = !!o.fresh;
     }).catch(function () { m.textContent = "잠시 뒤 다시 시도해 주세요."; });
   }

@@ -36,6 +36,11 @@ export function buildShop({ ROOT, DIST, site }) {
   for (const p of O) lite[p.sku] = { b: "ondeung", n: p.name, s: p.slug, i: p.photo, c: [] };
   mkdirSync(join(DIST, "shop"), { recursive: true });
   writeFileSync(join(DIST, "shop", "catalog.json"), JSON.stringify(lite));
+  // 서버용 상품 자료 (구글 쇼핑 피드 · 검색엔진용 가격 정보): 손님 화면 스크립트는 읽지 않는다
+  const feed = {};
+  for (const p of A) feed[p.sku] = { b: "adeuk", t: p.title, d: p.desc.slice(0, 1000), u: `/adeuk/${p.slug}/`, im: p.photos.slice(0, 6).map((x) => x.f + "-1600.webp"), cat: "화석 골격 조립 키트", c: p.colors };
+  for (const p of O) feed[p.sku] = { b: "ondeung", t: `온등 ${p.name} — ${p.cat} 무늬 조명`, d: p.desc.slice(0, 1000), u: `/ondeung/${p.slug}/`, im: p.photo ? [p.photo] : [], cat: "조명", c: [] };
+  writeFileSync(join(DIST, "shop", "products.json"), JSON.stringify(feed));
 
   const orgLd = { "@type": "Organization", "@id": site.url + "/#org", name: org.legalName, url: site.url, logo: site.url + org.logo.url, telephone: site.phone, email: site.email };
 
@@ -145,6 +150,7 @@ ${buyBox(p, "adeuk")}</div></section>
 <section class="wrap shots"><p class="eyebrow">IN YOUR SPACE</p><h2>어디에 두어도 전시실이 돼요</h2><div class="shots__grid">${ph.slice(2).map((x) => `<figure><img src="${x.f}-1600.webp" alt="${esc(p.name)} ${esc(x.cap)}" width="${x.w}" height="${x.h}" loading="lazy"><figcaption>${esc(x.cap)}</figcaption></figure>`).join("")}</div></section>
 ${p.manual ? `<section class="wrap a-how a-how--pd"><div><p class="eyebrow">PARTS MAP</p><h2>부품 배치 한눈에</h2><p>모든 부품에는 번호가 있어요. 그림의 번호 순서대로 핀을 끼우면 완성돼요.</p></div><figure><img src="${p.manual}" alt="${esc(p.name)} 부품 배치 그림" loading="lazy"></figure></section>` : ""}
 ${shipNote("adeuk")}
+${reviewSec(p.sku)}
 <section class="wrap more"><h2>다른 소장품</h2><ul class="specs specs--4">${others.map(aCard).join("")}</ul></section>`,
     });
   }
@@ -177,6 +183,7 @@ ${notifyBox("ondeung", "", "온등 전체")}`,
 <div class="buy"><p class="eyebrow">${esc(p.code)} · ${esc(p.cat)}</p><h1>${esc(p.name)}</h1><p class="buy__desc">${esc(p.desc)}</p>
 <dl class="o-dl"><div><dt>시리즈</dt><dd>${sn} — ${sd}</dd></div>${p.size ? `<div><dt>크기</dt><dd>지름 ${esc(p.size.split("×")[0])} × 높이 ${esc(p.size.split("×")[1] || "")} mm</dd></div>` : ""}<div><dt>만드는 법</dt><dd>3D 프린팅으로 한 번에 빚은 격자 갓</dd></div></dl>
 ${buyBox(p, "ondeung")}</div></section>
+${reviewSec(p.sku)}
 <section class="o-quote wrap"><p>“낮에는 무늬로, 밤에는 빛으로.”</p><span>불을 켜면 ${esc(p.desc.split(/[,.(]/)[0])}의 결이 벽과 천장에 번져요.</span></section>
 ${sib.length ? `<section class="wrap more"><h2>${esc(p.cat)} 무늬 더 보기</h2><ul class="lamps lamps--4">${sib.map(oCard).join("")}</ul></section>` : ""}`,
     });
@@ -200,6 +207,9 @@ ${(p.colors || []).length ? `<label class="fld">색상<select data-opt>${p.color
 <label class="agree"><input type="checkbox" required> 출시 알림을 위해 이름 · 휴대폰 번호를 모으는 데 동의해요 (알림 뒤 1년 안에 지워요)</label>
 <button class="btn btn--main">알림 신청</button><p class="nt__msg" role="status" aria-live="polite"></p></form>`;
   }
+  function reviewSec(sku) { // 구매 후기 — 손님 화면 스크립트가 /api/shop/reviews 로 채운다 (후기가 없으면 숨김)
+    return `<section class="wrap rv" data-reviews="${esc(sku)}" hidden><div class="sec-head"><p class="eyebrow">REVIEWS</p><h2>구매 후기</h2></div><div class="rv__sum"></div><ul class="rv__list"></ul></section>`;
+  }
   function notifyBox(brand, sku, name) {
     return `<section class="wrap nt-sec">${notifyForm(brand, sku, name, "시험 제작을 마치는 대로 판매를 열어요.")}</section>`;
   }
@@ -220,8 +230,11 @@ ${(p.colors || []).length ? `<label class="fld">색상<select data-opt>${p.color
 <input name="addr1" placeholder="도로명 주소" required maxlength="150" readonly><input name="addr2" placeholder="상세 주소 (동 · 호수)" maxlength="80" autocomplete="address-line2"></div>
 <label class="fld">배송 메모 <small>(선택)</small><input name="memo" maxlength="200" placeholder="예: 문 앞에 놓아 주세요"></label>
 <div class="sum" data-sum></div>
+<fieldset class="pm"><legend>결제 수단</legend>
+<label><input type="radio" name="pm" value="CARD" checked><span>카드 · 간편결제</span></label><label><input type="radio" name="pm" value="TOSSPAY"><span>토스페이</span></label>
+<label><input type="radio" name="pm" value="KAKAOPAY"><span>카카오페이</span></label><label><input type="radio" name="pm" value="NAVERPAY"><span>네이버페이</span></label></fieldset>
 <label class="agree"><input type="checkbox" name="agree" required> 주문 내용을 확인했고, <a href="/shop/guide/" target="_blank">배송 · 교환 · 환불 안내</a>와 주문 처리를 위한 개인정보(이름 · 연락처 · 주소) 수집 · 이용에 동의해요.</label>
-<button class="btn btn--main btn--big" data-pay>결제하기</button><p class="co__msg" role="status" aria-live="polite"></p><p class="muted">카드 · 간편결제는 토스페이먼츠 결제창에서 진행돼요. 결제가 끝나기 전에는 주문이 확정되지 않아요.</p></form></div></section>`,
+<button class="btn btn--main btn--big" data-pay>결제하기</button><p class="co__msg" role="status" aria-live="polite"></p><p class="muted">결제는 토스페이먼츠 결제창에서 진행돼요. 결제가 끝나기 전에는 주문이 확정되지 않아요.</p></form></div></section>`,
   });
   page({ path: "/shop/order/", brand: "", noindex: true, title: "주문 조회 | 아득 · 온등", desc: "주문 번호와 휴대폰 뒷자리로 주문 진행 상황을 확인해요.",
     body: `<section class="wrap od"><div data-order></div><form class="od__form" data-lookup><h1>주문 조회</h1><p class="muted">결제 완료 문자에 적힌 주문 번호와 휴대폰 번호 뒷자리 4자리를 넣어 주세요.</p>
@@ -233,10 +246,11 @@ ${(p.colors || []).length ? `<label class="fld">색상<select data-opt>${p.color
     body: `<article class="wrap doc"><h1>배송 · 교환 · 환불 안내</h1>
 <h2>주문과 결제</h2><p>상품 페이지에서 장바구니에 담거나 바로 구매를 눌러 주문서를 작성해요. 결제는 토스페이먼츠 결제창에서 카드 · 간편결제로 해요. 결제가 끝나면 주문 번호를 문자로 보내 드려요.</p>
 <h2>배송</h2><ul><li>상품은 주문을 받은 뒤 3D 프린팅으로 만들고 검수해서 보내요. 발송 예정 기간은 상품마다 구매 상자에 적혀 있어요.</li><li>배송비와 무료 배송 기준은 주문서에 표시돼요. 제주 · 도서산간은 추가 배송비가 생길 수 있어요(주문 뒤 따로 안내).</li><li>발송하면 택배사와 송장 번호를 문자로 보내 드려요. <a href="/shop/order/">주문 조회</a>에서도 볼 수 있어요.</li></ul>
-<h2>주문 취소</h2><p>발송 전에는 주문 조회 화면의 연락처로 말씀해 주시면 전액 취소해 드려요. 제작을 이미 시작했더라도 발송 전이라면 취소할 수 있어요.</p>
+<h2>주문 취소</h2><p>제작을 시작하기 전(주문 조회 화면에 '결제 완료'로 보일 때)에는 <a href="/shop/order/">주문 조회</a>에서 <b>주문 취소</b> 단추를 눌러 바로 전액 환불받을 수 있어요. 제작을 이미 시작했더라도 발송 전이라면 주문 조회 화면의 연락처로 말씀해 주시면 취소해 드려요.</p>
 <h2>교환 · 반품</h2><ul><li>상품을 받은 날부터 7일 안에 신청할 수 있어요(전자상거래법).</li><li>부품이 깨졌거나 빠졌거나 주문과 다른 상품이 왔다면, 받은 날부터 3개월 안(그 사실을 안 날부터 30일 안)에 교환 · 환불할 수 있고 배송비는 저희가 내요.</li>
 <li>단순 변심으로 반품하면 왕복 배송비를 내셔야 해요.</li><li>조립을 시작해 핀을 끼웠거나, 쓰면서 상품 가치가 크게 줄었다면 교환 · 반품이 어려워요.</li></ul>
 <h2>환불</h2><p>반품 상품을 받은 날부터 영업일 3일 안에 결제를 취소해요. 카드사에 따라 취소가 반영되기까지 며칠 더 걸릴 수 있어요.</p>
+<h2>구매 후기</h2><p>배송이 끝나면 주문 조회 화면에서 별점과 짧은 후기를 남길 수 있어요. 실제로 주문한 분만 쓸 수 있고, 이름은 첫 글자만 보여요. 욕설 · 개인정보가 담긴 후기는 가릴 수 있어요.</p>
 <h2>개인정보</h2><p>주문할 때 받은 이름 · 휴대폰 번호 · 이메일 · 주소는 주문 처리와 배송, 교환 · 환불에만 써요. 전자상거래법에 따라 계약 · 결제 기록은 5년, 소비자 불만 · 분쟁 기록은 3년 보관한 뒤 지워요. 배송을 위해 택배사에 이름 · 연락처 · 주소를 넘겨요. 자세한 내용은 <a href="https://ur-team.com/privacy/">개인정보처리방침</a>을 봐 주세요.</p>
 <h2>문의</h2><p>${esc(site.phone)} · ${esc(site.email)} · <a href="${esc(site.kakao)}">카카오톡 상담</a></p></article>`,
   });
