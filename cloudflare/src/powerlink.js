@@ -453,14 +453,34 @@ export function rankSuggestions(list, { minDepth = 5, limit = 60 } = {}) {
     .slice(0, limit);
 }
 
-export async function suggestKeywords(env, seedsRaw, { fetchImpl } = {}) {
-  const { naverAdsReady, naverCall } = await import("./naverAds.js");
+// 키워드 도구를 부를 수 있는 열쇠 · 고객번호를 찾는다. 키워드 도구는 어느 광고 계정으로 불러도 결과가 같으므로:
+//   ① 대행사 열쇠 + 대행사 고객번호 → ② 대행사 열쇠 + 광고 리포트에 등록된 아무 고객 계정
+//   → ③ 광고 리포트 고객이 따로 넣어 둔 자기 열쇠. 대행사 고객번호만 비어 있어 추천이 통째로 멈추던 것을 막는다.
+export async function keywordToolAccess(env, db) {
+  const { naverAdsReady, openCreds } = await import("./naverAds.js");
   const cid = String(env.NAVER_ADS_CUSTOMER_ID || "").trim();
-  if (!naverAdsReady(env) || !cid) return { error: "네이버 검색광고 API 열쇠(API 키 · 비밀키 · 고객번호)가 없어 추천을 못 합니다. 운영사 콘솔 → '있으면 좋은 것' 에서 넣어 주세요." };
+  if (naverAdsReady(env) && cid) return { cid, creds: null };
+  if (!db) return null;
+  const clients = await D.all(db, "SELECT customer_id, naver_creds FROM ads_clients ORDER BY added_at LIMIT 50").catch(() => []);
+  if (naverAdsReady(env) && clients.length) return { cid: String(clients[0].customer_id), creds: null };
+  for (const c of clients) {
+    if (!c.naver_creds) continue;
+    const creds = await openCreds(env, c.naver_creds, c.customer_id).catch(() => null);
+    if (creds) return { cid: String(c.customer_id), creds };
+  }
+  return null;
+}
+export const NO_KEY_MSG = "네이버 검색광고 API 열쇠가 없어 추천을 못 합니다. 운영사 콘솔 → '있으면 좋은 것' 에서 API 키 · 비밀키 · 고객번호를 넣거나, 광고 리포트에 고객 계정을 하나 등록해 주세요.";
+
+export async function suggestKeywords(env, seedsRaw, { fetchImpl, db } = {}) {
+  const { naverCall } = await import("./naverAds.js");
+  const acc = await keywordToolAccess(env, db);
+  if (!acc) return { error: NO_KEY_MSG, noKey: true };
+  const cid = acc.cid;
   // 키워드 도구는 씨앗을 5개까지, 띄어쓰기 없이 받는다
   const seeds = [...new Set(String(seedsRaw || "").split(/[,\n]/).map((s) => s.replace(/\s+/g, "").slice(0, 30)).filter(Boolean))].slice(0, 5);
   if (!seeds.length) return { error: "씨앗 단어를 넣어 주세요 (예: 치과, 변호사, 원피스)." };
-  const r = await naverCall(env, cid, "GET", "/keywordstool", { query: `hintKeywords=${encodeURIComponent(seeds.join(","))}&showDetail=1`, fetchImpl });
+  const r = await naverCall(env, cid, "GET", "/keywordstool", { query: `hintKeywords=${encodeURIComponent(seeds.join(","))}&showDetail=1`, fetchImpl, creds: acc.creds || undefined });
   if (!r.ok) return { error: r.error };
   return { seeds, list: rankSuggestions(r.data && r.data.keywordList) };
 }
@@ -500,7 +520,9 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
   const db = env.DB;
   const cfg = await autoSettings(db);
   if (!cfg.on && !force) return { skipped: "off" };
-  if (!force && cfg.last && nowMs - Date.parse(cfg.last) < (AUTO_EVERY_DAYS - 0.5) * 86400e3) return { skipped: "not-due" };
+  // 지난번에 하나도 못 넣고 실패했으면 일주일을 기다리지 않고 다음 날 다시 한다
+  const failedLast = cfg.lastError && !cfg.lastAdded;
+  if (!force && !failedLast && cfg.last && nowMs - Date.parse(cfg.last) < (AUTO_EVERY_DAYS - 0.5) * 86400e3) return { skipped: "not-due" };
   const today = kstToday(nowMs);
   // ① 빼기 — 지켜본 기간이 지난 자동 키워드 가운데, 최근 2주 하루 평균 광고 수가 적은 것
   const old = await D.all(db, `SELECT k.keyword, k.last_error,
@@ -522,11 +544,14 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
   let error = "";
   if (room > 0) {
     const pool = new Map();
+    var noKey = false;
     for (let i = 0; i < cfg.seeds.length; i += 5) {
-      const r = await suggestKeywords(env, cfg.seeds.slice(i, i + 5).join(","), { fetchImpl });
-      if (r.error) { error = r.error; break; }
+      const r = await suggestKeywords(env, cfg.seeds.slice(i, i + 5).join(","), { fetchImpl, db });
+      if (r.error) { error = r.error; noKey = !!r.noKey; break; }
       for (const k of r.list) if (!pool.has(k.keyword) || pool.get(k.keyword).depth < k.depth) pool.set(k.keyword, k);
     }
+    // 열쇠가 아예 없으면 업종 단어 자체를 키워드로 넣는다 — 추천은 못 해도 수집은 시작되게
+    if (noKey && !pool.size) for (const seed of cfg.seeds) pool.set(seed, { keyword: seed, depth: AUTO_MIN_ADS * 2, searches: 0 });
     // 고를 때도 같은 잣대 — 광고가 많이 붙는 순 → 검색이 많은 순. 한 번 빠진 키워드는 다시 넣지 않는다
     const dropped = new Set([...(cfg.dropped || []), ...removed]); // 방금 뺀 것도 바로 막는다
     for (const k of [...pool.values()].sort((a, b) => b.depth - a.depth || b.searches - a.searches)) {

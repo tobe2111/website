@@ -290,6 +290,7 @@ test("시트에 쓰기 — 구글 로그인(서명 확인) → 2,000줄씩 → �
   };
   const r1 = await G.pushToSheet(env, db, { fetchImpl });
   assert.deepEqual(r1, { rows: 2501 });
+  assert.ok(calls.some((c) => c.u.endsWith("/values/A2502:AZ:clear")), "처음 쓸 때도 아래에 원래 있던 줄을 지운다(손으로 넣은 줄이 남지 않게)");
   const puts = calls.filter((c) => c.init.method === "PUT");
   assert.deepEqual(puts.map((c) => c.u.replace(/^.*\/values\//, "")), ["A1?valueInputOption=RAW", "A2001?valueInputOption=RAW"]);
   const first = JSON.parse(puts[0].init.body).values;
@@ -300,7 +301,7 @@ test("시트에 쓰기 — 구글 로그인(서명 확인) → 2,000줄씩 → �
   await D.run(db, "DELETE FROM powerlink_ads WHERE CAST(substr(key, 2) AS INTEGER) >= 100");
   calls.length = 0;
   assert.deepEqual(await G.pushToSheet(env, db, { fetchImpl }), { rows: 101 });
-  assert.ok(calls.some((c) => c.u.endsWith("/values/A102:Z2501:clear")), "지난번 2,501줄 → 101줄: 102~2501 줄을 지운다");
+  assert.ok(calls.some((c) => c.u.endsWith("/values/A102:AZ:clear")), "지난번 2,501줄 → 101줄: 102줄부터 끝까지 지운다");
   // 1시간 안에는 다시 보내지 않는다
   assert.deepEqual(await G.syncIfDue(env, { fetchImpl }), { skipped: "not-due" });
   assert.equal((await G.syncIfDue(env, { fetchImpl, nowMs: Date.now() + 61 * 60e3 })).rows, 101);
@@ -512,4 +513,32 @@ test("파워링크 + 쇼핑 함께 — 대형몰은 파워링크에서도 빼고
   // 쇼핑을 못 읽어도 파워링크는 쌓이고, 이유가 남는다
   await P.collectKeyword(db, "원피스", { fetcher, shopFetcher: async () => ({ error: "네이버 쇼핑 응답 403" }), today: "2026-12-04" });
   assert.match((await P.listKeywords(db))[0].last_error, /쇼핑검색광고는 못 읽음\(네이버 쇼핑 응답 403\)/);
+});
+
+// ---------- 열쇠를 찾는 길 · 열쇠가 없을 때 ----------
+test("키워드 도구 열쇠 — 대행사 고객번호가 비어도 광고 리포트 고객 계정으로 부른다", async () => {
+  const env0_ = await env0(); const db = env0_.DB;
+  const env = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" }; // 대행사 고객번호(NAVER_ADS_CUSTOMER_ID) 없음
+  assert.equal(await P.keywordToolAccess(env, db), null, "광고 고객도 없으면 못 부른다");
+  await D.run(db, "INSERT INTO ads_clients (customer_id, name, added_at, token) VALUES ('777', '고객', '2026-12-01', 'tok777')");
+  assert.deepEqual(await P.keywordToolAccess(env, db), { cid: "777", creds: null });
+  let customer = "";
+  const fetchImpl = async (u, init) => { customer = init.headers["X-Customer"]; return new Response(JSON.stringify({ keywordList: [] })); };
+  const r = await P.suggestKeywords(env, "치과", { fetchImpl, db });
+  assert.ok(!r.error);
+  assert.equal(customer, "777");
+});
+
+test("자동 선정 — 열쇠가 아예 없으면 업종 단어 자체를 키워드로 넣고, 실패한 다음 날엔 일주일을 안 기다린다", async () => {
+  const base = await env0(); const db = base.DB;
+  const env = { DB: db };
+  await P.saveAutoSettings(db, { on: true, seeds: "임플란트, 변호사", target: 10 });
+  // 예전 판처럼 '열쇠 없음' 으로 실패한 채 멈춰 있던 상태 — 일주일이 안 지났어도 다시 한다
+  await D.setSetting(db, P.AUTO_KEY, JSON.stringify({ ...(await P.autoSettings(db)), last: new Date(Date.UTC(2026, 11, 2)).toISOString(), lastAdded: 0, lastError: "열쇠 없음" }));
+  const r = await P.runAutoKeywords(env, { nowMs: Date.UTC(2026, 11, 5) });
+  assert.deepEqual(r.added, ["임플란트", "변호사"], "업종 단어를 키워드로");
+  assert.match(r.error, /열쇠가 없어/);
+  const kws = await P.listKeywords(db);
+  assert.ok(kws.every((k) => k.auto === 1));
+  assert.deepEqual(await P.runAutoKeywords(env, { nowMs: Date.UTC(2026, 11, 6) }), { skipped: "not-due" }, "넣는 데 성공했으면 다시 주 1회");
 });
