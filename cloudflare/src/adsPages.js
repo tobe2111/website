@@ -1007,7 +1007,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const kpi = (k, v, u = "") => `<div class="kpi"><span class="kpi-k">${esc(k)}</span><b class="kpi-v">${v}</b>${u ? `<span class="kpi-u">${esc(u)}</span>` : ""}</div>`;
   const profit = sum("last_profit");
 
-  const autoOn = clients.filter((c) => c.enabled && c.autopilot);
+  const autoOn = clients.filter((c) => A.isManaged(c) && c.autopilot);
   const keyRisk = clients.some((c) => c.naver_creds) && !ctx.env.SESSION_SECRET_IS_WORKER && !ctx.env.ADS_CREDS_SECRET
     ? `<p class="flash flash-err">고객 네이버 키를 잠그는 열쇠(SESSION_SECRET)가 워커 Secret 이 아니라 데이터베이스에 있습니다. 데이터베이스 사본이 새면 키도 열릴 수 있으니,
        설정 · 보안 화면 안내대로 SESSION_SECRET(또는 ADS_CREDS_SECRET)을 Cloudflare 워커 Secret 으로 옮겨 주세요 — 옮긴 뒤 고객 키는 다시 넣어야 합니다.</p>` : "";
@@ -1114,7 +1114,12 @@ export async function superAds(ctx, { issued = "" } = {}) {
     return `<article class="ads-client${c.enabled ? " is-on" : ""}" id="c-${esc(c.customer_id)}" data-search="${esc(search)}" data-manager="${esc(c.manager || "")}">
       <div class="ads-client-head">
         <div><b class="ads-client-name">${esc(c.name)}</b>
+          <span class="badge ${A.isManaged(c) ? "badge-ok" : "badge-muted"}">${A.isManaged(c) ? "AI 관리 켜짐" : "AI 관리 꺼짐"}</span>
           <span class="badge ${c.enabled ? "badge-ok" : "badge-muted"}">${c.enabled ? "발송 켜짐" : "발송 꺼짐"}</span>${c.autopilot ? ' <span class="badge badge-ok">자동 운영</span>' : ""}
+          <form method="post" action="/super/ads/client/${esc(c.customer_id)}/managed" class="inline-form ads-managed"
+            title="켜면 매일 아침 8시에 이 고객 광고를 분석하고, 자동 운영이 켜져 있으면 광고를 손봅니다. 끄면 아침 실행에서 빠집니다 (메일 발송 설정과 따로)">
+            <input type="hidden" name="on" value="${A.isManaged(c) ? "0" : "1"}" />
+            <button class="btn btn-ghost btn-xs" aria-pressed="${A.isManaged(c) ? "true" : "false"}">${A.isManaged(c) ? "AI 관리 끄기" : "AI 관리 켜기"}</button></form>
           <div class="ads-muted ads-small">네이버 ${esc(c.naver_name)}${c.login_id ? ` · ${esc(c.login_id)}` : ""} · 고객번호 ${esc(c.customer_id)}</div></div>
         <div class="ads-client-last">${last}</div>
       </div>
@@ -1241,7 +1246,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
     const idleSum = idle.reduce((a, c) => a + Number(c.last_plan), 0);
     const tr = (c) => `<tr data-risk="${A.riskScore(risk.get(c.customer_id))}" data-cost="${Number(c.last_cost) || 0}" data-profit="${Number(c.last_profit) || 0}" data-plan="${Number(c.last_plan) || 0}"
         data-name="${esc(c.name)}" data-manager="${esc(c.manager || "")}">
-      <td><a href="#c-${esc(c.customer_id)}"><b>${esc(c.name)}</b></a><span class="ads-sub2">${c.enabled ? "발송 켜짐" : "발송 꺼짐"}${c.frequency && c.frequency !== "daily" ? ` · ${esc(A.FREQUENCIES[c.frequency] || "")}` : ""}</span></td>
+      <td><a href="#c-${esc(c.customer_id)}"><b>${esc(c.name)}</b></a><span class="ads-sub2">${A.isManaged(c) ? "AI 관리" : "관리 꺼짐"} · ${c.enabled ? "발송 켜짐" : "발송 꺼짐"}${c.frequency && c.frequency !== "daily" ? ` · ${esc(A.FREQUENCIES[c.frequency] || "")}` : ""}</span></td>
       <td>${esc(c.manager || "-")}</td><td class="ads-l">${riskBadges(c) || '<span class="ads-muted">-</span>'}</td>
       <td>${c.last_at ? won(c.last_cost) : "-"}</td>
       <td>${c.last_at ? (c.last_mode === "efficiency" ? '<span class="ads-muted">추적 없음</span>' : c.last_mode === "leads" ? '<span class="ads-muted">문의 기준</span>' : `<b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>`) : "-"}</td>
