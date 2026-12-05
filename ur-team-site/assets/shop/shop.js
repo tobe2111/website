@@ -1,0 +1,174 @@
+// 쇼핑몰 화면 스크립트 — 가격 · 재고 불러오기, 장바구니, 주문서 · 토스 결제, 주문 조회, 출시 알림 신청
+// shop.ur-team.com 에서는 주소에 /shop 머리가 없고, ur-team.com/shop/ 미리 보기에서는 있다.
+(function () {
+  "use strict";
+  var B = /^shop\./.test(location.hostname) ? "" : "/shop";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var won = function (n) { return Math.round(n || 0).toLocaleString("ko-KR") + "원"; };
+  var KEY = "ur-shop-cart";
+  var cart = function () { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } };
+  var saveCart = function (c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} count(); };
+  function count() { var n = cart().reduce(function (s, x) { return s + x.q; }, 0); $$("[data-cart-n]").forEach(function (e) { e.textContent = n; }); }
+  count();
+
+  var DATA = null, LITE = null;
+  function load() { return DATA ? Promise.resolve(DATA) : fetch("/api/shop/catalog").then(function (r) { return r.json(); }).catch(function () { return { p: {}, cfg: {} }; }).then(function (d) { DATA = d; return d; }); }
+  function lite() { return LITE ? Promise.resolve(LITE) : fetch("/shop/catalog.json").then(function (r) { return r.json(); }).then(function (d) { LITE = d; return d; }); }
+  var onSale = function (x) { return x && x.on && x.price > 0 && (x.stock == null || x.stock > 0); };
+  function shipOf(cfg, sub) { var s = cfg.ship || 0; return cfg.free && sub >= cfg.free ? 0 : s; }
+
+  function toast(html) {
+    var t = $(".toast") || document.body.appendChild(Object.assign(document.createElement("div"), { className: "toast", role: "status" }));
+    t.innerHTML = html; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove("on"); }, 3200);
+  }
+
+  // ── 가격 표시 (목록 카드 · 구매 상자) ──
+  if ($("[data-price]") || $("[data-buy]")) load().then(function (d) {
+    $$("[data-price]").forEach(function (el) {
+      var x = d.p[el.getAttribute("data-price")];
+      if (onSale(x)) { el.textContent = won(x.price); el.classList.add("on"); }
+      else if (x && x.on && x.price > 0) el.textContent = "품절";
+    });
+    $$("[data-buy]").forEach(function (bx) { buyBox(bx, d); });
+  });
+  function buyBox(bx, d) {
+    var sku = bx.getAttribute("data-buy"), x = d.p[sku], cfg = d.cfg || {};
+    if (!x || !x.on || !(x.price > 0)) return;
+    bx.classList.add("bx--on"); $(".bx__sale", bx).hidden = false;
+    $("[data-amt]", bx).textContent = won(x.price);
+    $("[data-ship]", bx).textContent = cfg.ship ? "배송비 " + won(cfg.ship) + (cfg.free ? " · " + won(cfg.free) + " 이상 무료" : "") : "무료 배송";
+    var brand = bx.getAttribute("data-brand"), days = (cfg.days || {})[brand];
+    if (days) $("[data-days]", bx).textContent = days;
+    var st = $("[data-stock]", bx), q = $("[data-qty]", bx);
+    if (x.stock === 0) { st.textContent = "지금은 품절이에요"; $$("[data-add],[data-now]", bx).forEach(function (b) { b.disabled = true; }); }
+    else if (x.stock != null && x.stock <= 3) { st.textContent = "남은 수량 " + x.stock + "개"; st.className = "bx__stock low"; q.max = x.stock; }
+    $$("[data-q]", bx).forEach(function (b) { b.onclick = function () { q.value = Math.max(1, Math.min(+q.max || 20, (+q.value || 1) + +b.getAttribute("data-q"))); }; });
+    function add(go) {
+      var opt = $("[data-opt]", bx), o = opt ? opt.value : "", n = Math.max(1, Math.min(+q.max || 20, +q.value || 1)), c = cart();
+      var hit = c.filter(function (i) { return i.sku === sku && i.o === o; })[0];
+      if (hit) hit.q = Math.min(20, hit.q + n); else c.push({ sku: sku, o: o, q: n });
+      saveCart(c);
+      if (go) location.href = B + "/cart/";
+      else toast("장바구니에 담았어요 <a href=\"" + B + "/cart/\">주문하러 가기</a>");
+    }
+    $("[data-add]", bx).onclick = function () { add(false); };
+    $("[data-now]", bx).onclick = function () { add(true); };
+  }
+
+  // ── 사진 바꾸기 ──
+  $$("[data-gal]").forEach(function (g) {
+    var img = $(".gal__main img", g), cap = $(".gal__main figcaption", g);
+    $$(".gal__thumbs button", g).forEach(function (b) {
+      b.onclick = function () {
+        img.src = b.getAttribute("data-src"); cap.textContent = b.getAttribute("data-cap") || "";
+        $$(".gal__thumbs button", g).forEach(function (x) { x.removeAttribute("aria-current"); }); b.setAttribute("aria-current", "true");
+      };
+    });
+  });
+
+  // ── 목록 거르기 (아득: 크기 / 온등: 무늬) ──
+  $$(".chips").forEach(function (box) {
+    $$("[data-filter]", box).forEach(function (b) {
+      b.onclick = function () {
+        var f = b.getAttribute("data-filter");
+        $$("[data-filter]", box).forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+        $$("[data-filter-list] > li").forEach(function (li) { li.hidden = !!f && (li.getAttribute("data-big") || li.getAttribute("data-cat")) !== f; });
+        $$(".o-group").forEach(function (g) { g.hidden = !$$("li", g).some(function (li) { return !li.hidden; }); });
+      };
+    });
+  });
+
+  // ── 출시 알림 신청 → 관리자 문의함 ──
+  $$("[data-notify]").forEach(function (f) {
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var m = $(".nt__msg", f), fd = new FormData(f), btn = $("button", f);
+      fd.append("page", location.pathname); btn.disabled = true; m.textContent = "보내는 중…";
+      fetch("/api/lead", { method: "POST", body: fd }).then(function (r) {
+        if (!r.ok) throw 0; m.textContent = "신청했어요. 판매를 여는 날 문자로 알려 드릴게요."; f.reset();
+      }).catch(function () { m.textContent = "보내지 못했어요. 잠시 뒤 다시 시도해 주세요."; }).then(function () { btn.disabled = false; });
+    });
+  });
+
+  // ── 장바구니 · 주문서 ──
+  var cartEl = $("[data-cart]");
+  if (cartEl) Promise.all([load(), lite()]).then(function (r) { drawCart(r[0], r[1]); });
+  function drawCart(d, L) {
+    var c = cart(), form = $("[data-checkout]"), sub = 0, ok = true;
+    c = c.filter(function (i) { return L[i.sku]; }); saveCart(c);
+    if (!c.length) { cartEl.innerHTML = '<li class="empty">장바구니가 비어 있어요. <a href="' + B + '/adeuk/">아득</a> · <a href="' + B + '/ondeung/">온등</a> 둘러보기</li>'; form.hidden = true; return; }
+    cartEl.innerHTML = c.map(function (i, k) {
+      var l = L[i.sku], x = d.p[i.sku], can = onSale(x) && (x.stock == null || x.stock >= i.q);
+      if (can) sub += x.price * i.q; else ok = false;
+      var href = B + "/" + l.b + "/" + l.s + "/";
+      return '<li><a href="' + href + '"><img src="' + l.i + '" alt=""></a><div><a href="' + href + '"><b>' + (l.b === "adeuk" ? "아득 " : "온등 ") + esc(l.n) + "</b></a>" +
+        (i.o ? '<span class="opt">색상 ' + esc(i.o) + "</span>" : "") + (can ? "" : '<span class="bad">' + (x && x.on && x.price > 0 ? "재고가 부족해요" : "지금은 살 수 없어요") + "</span>") +
+        '<span class="qty"><button type="button" data-k="' + k + '" data-d="-1" aria-label="하나 빼기">−</button><input value="' + i.q + '" readonly aria-label="수량"><button type="button" data-k="' + k + '" data-d="1" aria-label="하나 더하기">+</button></span>' +
+        '<br><button type="button" class="rm" data-rm="' + k + '">빼기</button></div><span class="amt">' + (can ? won(x.price * i.q) : "") + "</span></li>";
+    }).join("");
+    $$("[data-d]", cartEl).forEach(function (b) { b.onclick = function () { var k = +b.getAttribute("data-k"), cc = cart(); cc[k].q = Math.max(1, Math.min(20, cc[k].q + +b.getAttribute("data-d"))); saveCart(cc); drawCart(d, L); }; });
+    $$("[data-rm]", cartEl).forEach(function (b) { b.onclick = function () { var cc = cart(); cc.splice(+b.getAttribute("data-rm"), 1); saveCart(cc); drawCart(d, L); }; });
+    var ship = shipOf(d.cfg || {}, sub);
+    form.hidden = false;
+    $("[data-sum]").innerHTML = "<div><span>상품 금액</span><span>" + won(sub) + "</span></div><div><span>배송비</span><span>" + (ship ? won(ship) : "무료") + '</span></div><div class="tot"><span>결제 금액</span><span>' + won(sub + ship) + "</span></div>";
+    $("[data-pay]").disabled = !ok || !d.pay;
+    $(".co__msg").textContent = !d.pay ? "결제 준비 중이에요. 잠시 뒤 다시 와 주세요." : ok ? (new URLSearchParams(location.search).get("fail") ? "결제가 끝나지 않았어요. 다시 시도해 주세요." : "") : "살 수 없는 상품을 빼고 주문해 주세요.";
+  }
+  var co = $("[data-checkout]");
+  if (co) {
+    $("[data-postcode]").onclick = function () {
+      var go = function () { new window.daum.Postcode({ oncomplete: function (r) { co.zip.value = r.zonecode; co.addr1.value = r.roadAddress || r.jibunAddress; co.addr2.focus(); } }).open(); };
+      if (window.daum && window.daum.Postcode) return go();
+      var s = document.createElement("script"); s.src = "https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"; s.onload = go;
+      s.onerror = function () { co.zip.readOnly = false; co.addr1.readOnly = false; co.zip.focus(); }; document.head.appendChild(s);
+    };
+    co.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var m = $(".co__msg"), btn = $("[data-pay]"), f = co;
+      if (!f.zip.value || !f.addr1.value) { m.textContent = "주소 찾기로 주소를 넣어 주세요."; return; }
+      btn.disabled = true; m.textContent = "주문서를 만드는 중…";
+      fetch("/api/shop/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+        items: cart(), buyer: { name: f.name.value, phone: f.phone.value, email: f.email.value }, zip: f.zip.value, addr1: f.addr1.value, addr2: f.addr2.value, memo: f.memo.value, agree: f.agree.checked,
+      }) }).then(function (r) { return r.json(); }).then(function (o) {
+        if (!o.ok) throw new Error(o.message || "주문서를 만들지 못했어요.");
+        m.textContent = "결제 창을 여는 중…";
+        return tossLoad().then(function () {
+          var p = window.TossPayments(o.clientKey).payment({ customerKey: window.TossPayments.ANONYMOUS });
+          return p.requestPayment({ method: "CARD", amount: { currency: "KRW", value: o.amount }, orderId: o.orderId, orderName: o.orderName,
+            customerName: f.name.value.slice(0, 40), customerMobilePhone: f.phone.value.replace(/\D/g, ""), customerEmail: f.email.value || undefined,
+            successUrl: location.origin + "/api/shop/paid?o=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(o.t),
+            failUrl: location.origin + B + "/cart/?fail=1" });
+        });
+      }).catch(function (err) { m.textContent = (err && err.message) || "결제를 시작하지 못했어요."; btn.disabled = false; });
+    });
+  }
+  function tossLoad() {
+    if (window.TossPayments) return Promise.resolve();
+    return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "https://js.tosspayments.com/v2/standard"; s.onload = ok; s.onerror = function () { no(new Error("결제 창을 불러오지 못했어요.")); }; document.head.appendChild(s); });
+  }
+
+  // ── 주문 조회 · 결제 완료 화면 ──
+  var od = $("[data-order]");
+  if (od) {
+    var qs = new URLSearchParams(location.search);
+    if (qs.get("o") && qs.get("t")) { lookup({ o: qs.get("o"), t: qs.get("t") }); if (qs.get("paid")) saveCart([]); }
+    $("[data-lookup]").addEventListener("submit", function (e) { e.preventDefault(); lookup({ no: this.no.value.trim().toUpperCase(), p4: this.p4.value }); });
+  }
+  function lookup(q) {
+    var m = $("[data-lookup] .co__msg"); m.textContent = "찾는 중…";
+    fetch("/api/shop/lookup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(q) }).then(function (r) { return r.json(); }).then(function (o) {
+      if (!o.ok) { m.textContent = o.error === "busy" ? "잠시 뒤 다시 시도해 주세요." : "주문을 찾지 못했어요. 번호를 다시 확인해 주세요."; return; }
+      m.textContent = "";
+      var steps = ["결제 완료", "제작 중", "발송", "완료"], at = { paid: 0, making: 1, shipped: 2, done: 3 }[o.status];
+      od.innerHTML = '<div class="od__card">' + (o.fresh ? '<p class="eyebrow">THANK YOU</p>' : "") + "<h1>" + (o.fresh ? "주문이 완료되었어요" : "주문 " + esc(o.no)) + '</h1><p class="muted">주문 번호 <b>' + esc(o.no) + "</b> · " + esc(o.date) + "</p>" +
+        (at == null ? '<p><b>' + esc(o.label) + "</b></p>" : '<ol class="od__steps">' + steps.map(function (s, i) { return "<li" + (i <= at ? ' class="on"' : "") + ">" + s + "</li>"; }).join("") + "</ol>") +
+        (o.track ? '<p>택배 <b>' + esc(o.carrier) + " " + esc(o.track) + "</b>" + (o.trackUrl ? ' · <a href="' + esc(o.trackUrl) + '" target="_blank" rel="noopener">배송 조회</a>' : "") + "</p>" : "") +
+        "<table>" + o.items.map(function (i) { return "<tr><td>" + esc(i.name) + (i.option ? " · " + esc(i.option) : "") + " × " + i.qty + "</td><td>" + won(i.price * i.qty) + "</td></tr>"; }).join("") +
+        "<tr><td>배송비</td><td>" + (o.ship ? won(o.ship) : "무료") + "</td></tr><tr><td><b>결제 금액</b></td><td><b>" + won(o.total) + "</b></td></tr></table>" +
+        (o.days ? '<p class="muted">' + esc(o.days) + "</p>" : "") + '<p class="muted">주문 번호와 휴대폰 뒷자리 4자리로 언제든 이 화면을 다시 볼 수 있어요. 취소 · 문의는 ' + esc(o.phone) + " 로 연락 주세요.</p></div>";
+      $("[data-lookup]").hidden = !!o.fresh;
+    }).catch(function () { m.textContent = "잠시 뒤 다시 시도해 주세요."; });
+  }
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+})();

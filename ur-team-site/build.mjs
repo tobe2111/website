@@ -16,6 +16,7 @@
 // 검색엔진 · AI 검색용으로 함께 만드는 것 (README 의 '검색 노출' 절):
 //   페이지마다 구조화 데이터(JSON-LD), sitemap.xml(수정일 · 언어 짝), robots.txt(AI 수집기 허용),
 //   llms.txt · llms-full.txt(AI 가 읽는 회사 요약), 블로그 RSS(/blog/rss.xml, /en/blog/rss.xml)
+import { buildShop } from "./shop/build-shop.mjs";
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, cpSync, rmSync, existsSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1162,10 +1163,13 @@ for (const lang of Object.keys(LANGS)) {
   const src = join(LANGS[lang].dir, "404.html");
   if (existsSync(src)) renderRaw(readFileSync(src, "utf8"), src, { path: "/404/", url: LANGS[lang].prefix + "/404/", out: (LANGS[lang].prefix ? LANGS[lang].prefix.slice(1) + "/" : "") + "404.html" }, lang);
 }
+// 쇼핑몰(shop.ur-team.com) 페이지 — shop/build-shop.mjs
+const shopUrls = buildShop({ ROOT, DIST, site });
 redirects();
 sitemap();
 robots();
 for (const lang of Object.keys(LANGS)) rss(lang);
 llms();
+console.log(`쇼핑몰 페이지 ${shopUrls.length}개 (검색 노출) → dist/shop/`);
 console.log(`페이지 ${urls.length}개 → ${relative(process.cwd(), DIST) || DIST}`);
 for (const lang of Object.keys(LANGS)) console.log(`  ${lang}: ${urls.filter((u) => (LANGS[lang].prefix ? u.startsWith(LANGS[lang].prefix + "/") : !u.startsWith("/en/"))).length}개`);

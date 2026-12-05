@@ -92,6 +92,21 @@
   쇼핑몰 서버 → `POST /api/shop/ingest`(Authorization: Bearer = Pages Secret `SHOP_KEY`, 열쇠 없으면 503): `{type:"order"|"product"|"cost", data}` 또는 `{items:[…]}` → KV `shop:o:` · `shop:p:` · `prod:`.
   관리자에서 바꾼 상태 · 송장은 `GET /api/shop/ingest?since=밀리초` 로 쇼핑몰이 가져간다(관리자가 바꾼 상태는 다시 보내도 유지, 쇼핑몰의 취소 · 환불만 덮어씀).
   원가표에 판매가 · 결제 수수료 % · 판매자 부담 배송비 → 개당 남는 돈 = 판매가 − 부가세(1/11) − 수수료 − 배송비 − 원가. 상품과 원가표는 SKU 또는 이름으로 짝지음.
+- 2026-12-05: **쇼핑몰 본체를 직접 만듦 — shop.ur-team.com (아득 · 온등)**. 같은 Pages `urteam-homepage` 의 `_worker.js` 가 shop 주소를 받는다([shop] 구역).
+  - 페이지: `ur-team-site/shop/build-shop.mjs`(build.mjs 가 부름) → `dist/shop/**`. 링크는 `/shop/…` 으로 쓰고, shop 주소에서는 워커가 HTMLRewriter 로 `/shop` 머리를 뗀다.
+    `ur-team.com/shop/` 으로도 같은 화면(도메인 연결 전 미리 보기). 정식 주소 · sitemap(`/shop/sitemap.xml`) 은 shop 주소. `check.mjs` 가 따로 검사.
+  - 상품 자료: **비공개 dino-kits** 에서 `python3 ur-team-site/tools/shop_import.py <dino-kits 경로>` → `shop/catalog.json` + `assets/shop/**` 사진(webp).
+    공개해도 되는 것만 옮긴다(3D 파일 · 드라이브 주소 · 업체 메모 금지). 아득: 승인 대기 · 사진 없는 판 제외, 온등: '3D 파일 없음' 제외. 새 판 · 사진이 생기면 다시 돌린다.
+  - 디자인: 아득 = 어두운 박물관 전시실(명조 · 뼈색 · 호박색 · 표본 카드), 온등 = 한지 바탕 + 불 켜진 한옥 창(위가 둥근 틀). `assets/shop/shop.css` 한 파일, 본 사이트 CSS 와 섞지 않음.
+  - 가격 · 재고 · 판매: 관리자 → 쇼핑몰 탭에서 정함(KV `shop:p:<sku>`, 손님 화면은 묶음 `shop:pub` 만 읽음, `/api/shop/catalog` 30초 캐시). 배포 필요 없음.
+    배송비 · 무료 기준 · 브랜드별 발송 안내 문구도 같은 탭(`shop:cfg`). 판매가 0 또는 판매 꺼짐이면 '출시 알림 받기'(→ 문의함, `funnel=shop-notify`).
+  - 주문: `POST /api/shop/order`(서버가 가격 · 재고를 다시 계산, 결제 대기 2일 TTL) → 토스 결제창(v2, 카드) → `GET /api/shop/paid` 금액 · 주문번호 대조 후 승인
+    → 결제 완료 · 재고 차감 · 장부 카드 매출(사업 '쇼핑몰 아득/온등') · 사장님 알림(모델 아카이브에서 찾은 공장 파일 이름 포함) · 손님 문자(알리고 열쇠 있을 때).
+    관리자에서 송장 + '발송' 저장 → 손님 발송 문자 1번. 주문 조회 `/order/`(주문 번호 `YYMMDD-XXXX` + 휴대폰 뒷자리).
+  - 관리자 주문 줄의 **공장 주문 준비**: 모델 아카이브(`archive:data`)에서 보낼 zip · 드라이브 폴더 · 조각 폴더 · 영/중 주문 메모 복사(1단계 반자동).
+  - 남은 것(사용자): Pages 프로젝트에 사용자 지정 도메인 `shop.ur-team.com` 연결, 상품별 판매가 입력, 토스에 쇼핑몰 주소 · 업종(상품 판매) 확인,
+    통신판매업 신고번호를 `site.json` → `shop.mailOrderNo` 에 넣기(꼬리말에 표시), 손님 문자용 알리고 열쇠.
+  - 2단계(JLC 3D API 승인 뒤): `shopPaid` 의 공장 주문 자리에서 견적 → 주문을 이어 붙인다. 실제 돈이 나가므로 관리자 설정으로 켜고 끄게 만든다.
 - 2026-11-30: 관리자 계정(`tobe2111` · 추가 계정 `mechanic` 등 모두) 3D 도구 무제한 — 관리자 로그인 때 1년짜리 `ut_owner` 쿠키(Domain=ur-team.com, 서명 열쇠 = 관리자 비밀번호에서 나온 값)를 남기고 `/api/tools/use` · `/api/me` 가 통과시킨다.
   관리자 → 설정 · 백업 → '3D 도구 무제한' 카드에서 기기별로 켜고 끈다. 비밀번호를 바꾸면 모든 기기에서 풀린다.
 - 2026-11-30: GitHub Secret `TOOLS_CRON_KEY` 확인 — 수동 실행 응답 200(키 일치). 정기 작업은 **기본 갈래**(seocho)에 있어야 돌아서 `tools-sub-renew.yml` 을 그 갈래에도 넣음.

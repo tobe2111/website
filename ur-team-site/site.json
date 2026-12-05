@@ -9,8 +9,8 @@
   "kakao": "https://pf.kakao.com/_AITdn/chat",
   "urdeal": "https://urdeal.kr/",
   "shops": {
-    "adeuk": "",
-    "ondeung": ""
+    "adeuk": "https://shop.ur-team.com/adeuk/",
+    "ondeung": "https://shop.ur-team.com/ondeung/"
   },
   "org": {
     "legalName": "유어팀",
@@ -168,5 +168,8 @@
       "blogEmpty": "Our English articles are on the way. Please check back soon.",
       "blogDefaultCategory": "News"
     }
+  },
+  "shop": {
+    "mailOrderNo": ""
   }
 }

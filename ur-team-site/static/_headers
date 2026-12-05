@@ -9,6 +9,13 @@
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 /assets/files/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+# 쇼핑몰 상품 사진 · 디자인은 일주일 (CSS · JS 는 주소 끝 ?v= 가 바뀐다). 상품 이름 목록은 5분 — 가격은 /api/shop/catalog 가 따로 답한다
+/assets/shop/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+/shop/catalog.json
+  Cache-Control: public, max-age=300
+/shop/sitemap.xml
+  Content-Type: application/xml; charset=utf-8
 /assets/css/*
   Cache-Control: public, max-age=31536000, immutable
 /assets/js/*

@@ -1,0 +1,2996 @@
+{
+ "adeuk": [
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-AK-v1-5",
+   "slug": "ankylosaurus",
+   "code": "AK",
+   "ver": "v1.5",
+   "big": false,
+   "name": "안킬로사우루스",
+   "en": "Ankylosaurus",
+   "title": "아득 안킬로사우루스 화석 조립 키트 (34 cm)",
+   "sci": "Ankylosaurus magniventris",
+   "scale": "1:20",
+   "dims": [
+    340.0,
+    131.0,
+    146.0
+   ],
+   "sizeNote": "완성 약 340 × 131 × 146 mm",
+   "parts": 9,
+   "plate": "131 × 162.8 × 19 (발 밑 단 2.43 mm 2곳)",
+   "plateNote": "FDM 검정 무광 PLA, 약 138 g",
+   "pieces": 10,
+   "weight": "약 267 (핀 제외)",
+   "pins": 14,
+   "pinsDetail": "B핀 Ø2×10 스테인리스 14개 (사용 12 + 여분 2)",
+   "rods": 0,
+   "rodsDetail": "없음 (네 발 핀 고정)",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "약 6.8 m (이 키트 기준 개체, 보통 6~8 m로 추정)",
+   "era": "",
+   "desc": "실제 안킬로사우루스 골격(약 6.8 m)을 1:20으로 줄인 길이 34 cm의 화석 골격 조립 키트예요. 레진 뼈 9개를 스테인리스 핀 12개로 끼워 받침판에 세우며, 접착제는 필요 없어요. 곤봉 모양 꼬리까지 담긴 갑옷 공룡을 책상 위에 전시해 보세요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": "받침판"
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "/assets/shop/adeuk/ankylosaurus/manual.webp",
+   "pair": "ankylosaurus-140"
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-AK-v1-5-140",
+   "slug": "ankylosaurus-140",
+   "code": "AK",
+   "ver": "v1.5_140",
+   "big": true,
+   "name": "안킬로사우루스 (140%)",
+   "en": "Ankylosaurus (140%)",
+   "title": "아득 안킬로사우루스 화석 조립 키트 140% (48 cm)",
+   "sci": "Ankylosaurus magniventris",
+   "scale": "1:14.3 (기본판 1:20의 140%)",
+   "dims": [
+    476.0,
+    169.0,
+    197.0
+   ],
+   "sizeNote": "완성 약 476 × 169 × 197 mm",
+   "parts": 9,
+   "plate": "168.8 × 219.4 × 19 (발 밑 단 3.4 mm 2곳)",
+   "plateNote": "FDM 검정 무광 PLA, 약 235 g, 한 조각",
+   "pieces": 10,
+   "weight": "약 553 (핀 제외)",
+   "pins": 14,
+   "pinsDetail": "B핀 Ø3×16 스테인리스(L등급) 14개 (사용 12 + 여분 2)",
+   "rods": 0,
+   "rodsDetail": "없음 (네 발 핀 고정)",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "약 6.8 m",
+   "era": "",
+   "desc": "기본판(1:20, 34 cm)을 140%로 키운 길이 48 cm의 큰 안킬로사우루스 화석 조립 키트예요. 크기에 맞춰 더 굵은 Ø3 스테인리스 핀으로 레진 뼈 9개를 끼워 맞추며, 접착제는 필요 없어요. 넓은 받침판(약 169 × 219 mm)에 세워 존재감 있게 전시할 수 있어요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus-140/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus-140/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus-140/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus-140/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus-140/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus-140/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/ankylosaurus-140/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    }
+   ],
+   "manual": "",
+   "pair": "ankylosaurus"
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-BQ-v12",
+   "slug": "brachiosaurus-quadruped",
+   "code": "BQ",
+   "ver": "v12 (파일 v12.1)",
+   "big": false,
+   "name": "브라키오사우루스 네발",
+   "en": "Brachiosaurus (quadruped)",
+   "title": "아득 브라키오사우루스 네발 화석 조립 키트 (62 cm)",
+   "sci": "",
+   "scale": "",
+   "dims": [
+    625.0,
+    200.0,
+    566.0
+   ],
+   "sizeNote": "완성 약 625 × 200 × 566 mm",
+   "parts": 20,
+   "plate": "205 × 200 × 19",
+   "plateNote": "FDM 검정 PLA, 약 287.7 g",
+   "pieces": 21,
+   "weight": "",
+   "pins": 53,
+   "pinsDetail": "A핀 Ø3×20 21개(19+2), B핀 Ø2×10 30개(27+3), C봉 Ø2×50 2개(1+1)",
+   "rods": 1,
+   "rodsDetail": "받침봉 Ø4×220 1개",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "",
+   "desc": "네 발로 선 브라키오사우루스를 길이 약 62 cm, 높이 약 57 cm로 담은 대형 화석 골격 조립 키트예요. 레진 뼈 20개를 스테인리스 핀으로 끼워 받침판에 세우며, 접착제는 필요 없어요. 받침판(205 × 200 mm)에 맞춤 받침봉으로 몸통을 받쳐 안정적으로 세워요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-quadruped/01",
+     "w": 1600,
+     "h": 1120,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-quadruped/02",
+     "w": 1600,
+     "h": 1120,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-quadruped/03",
+     "w": 1600,
+     "h": 1120,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-quadruped/04",
+     "w": 1600,
+     "h": 1120,
+     "cap": "좌대"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-quadruped/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-quadruped/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-quadruped/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "/assets/shop/adeuk/brachiosaurus-quadruped/manual.webp",
+   "pair": ""
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-BR-v12",
+   "slug": "brachiosaurus-rearing",
+   "code": "BR",
+   "ver": "v12 (파일 v12.1)",
+   "big": false,
+   "name": "브라키오사우루스 일어선",
+   "en": "Brachiosaurus (rearing)",
+   "title": "아득 브라키오사우루스 일어선 화석 조립 키트 (높이 68 cm)",
+   "sci": "",
+   "scale": "",
+   "dims": [
+    395.0,
+    225.0,
+    685.0
+   ],
+   "sizeNote": "완성 약 395 × 225 × 685 mm",
+   "parts": 18,
+   "plate": "226 × 225 × 19",
+   "plateNote": "FDM 검정 PLA, 약 309 g",
+   "pieces": 19,
+   "weight": "",
+   "pins": 41,
+   "pinsDetail": "A핀 Ø3×20 26개(23+3), B핀 Ø2×10 13개(11+2), C봉 Ø2×50 2개(1+1)",
+   "rods": 1,
+   "rodsDetail": "받침봉 Ø4×142 1개",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "",
+   "desc": "앞다리를 들어 올리고 일어선 브라키오사우루스를 높이 약 68 cm로 담은 화석 골격 조립 키트예요. 레진 뼈 18개를 스테인리스 핀으로 끼워 받침판에 세우며, 접착제는 필요 없어요. 받침판은 226 × 225 mm이고, 맞춤 받침봉이 몸통을 받쳐 줘요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-rearing/01",
+     "w": 1600,
+     "h": 2000,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-rearing/02",
+     "w": 1600,
+     "h": 2000,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-rearing/03",
+     "w": 1600,
+     "h": 1120,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-rearing/04",
+     "w": 1600,
+     "h": 1120,
+     "cap": "좌대"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-rearing/05",
+     "w": 1067,
+     "h": 1600,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-rearing/06",
+     "w": 1067,
+     "h": 1600,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/brachiosaurus-rearing/07",
+     "w": 1067,
+     "h": 1600,
+     "cap": "서재"
+    }
+   ],
+   "manual": "/assets/shop/adeuk/brachiosaurus-rearing/manual.webp",
+   "pair": ""
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-CA-v1-5",
+   "slug": "carnotaurus",
+   "code": "CA",
+   "ver": "v1.5",
+   "big": false,
+   "name": "카르노타우루스",
+   "en": "Carnotaurus",
+   "title": "아득 카르노타우루스 화석 조립 키트 (45 cm)",
+   "sci": "Carnotaurus sastrei",
+   "scale": "",
+   "dims": [
+    450.0,
+    122.0,
+    176.0
+   ],
+   "sizeNote": "길이 450 × 폭 122(판) × 높이 176 mm",
+   "parts": 7,
+   "plate": "122 × 163 × 19",
+   "plateNote": "FDM 검정 무광 PLA, 약 125 g",
+   "pieces": 8,
+   "weight": "약 318",
+   "pins": 8,
+   "pinsDetail": "A핀 Ø3×20 3개(2+1), B핀 Ø2×10 5개(4+1)",
+   "rods": 1,
+   "rodsDetail": "받침봉 Ø4×160 1개",
+   "time": "약 15분 (추정값, 시험 조립 전)",
+   "age": "도구 없음",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "",
+   "desc": "길이 45 cm, 높이 약 18 cm의 카르노타우루스 화석 골격 조립 키트예요. 레진 뼈 7개를 스테인리스 핀과 받침봉으로 끼워 맞추며, 접착제와 도구 없이 약 15분(추정)이면 완성할 수 있어요. 이빨 38개가 살아 있는 머리가 포인트예요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": false,
+   "statusNote": "새 판을 다듬고 있어요",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/carnotaurus/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/carnotaurus/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/carnotaurus/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/carnotaurus/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": "받침판"
+    },
+    {
+     "f": "/assets/shop/adeuk/carnotaurus/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/carnotaurus/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/carnotaurus/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "",
+   "pair": ""
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-DN-v3-3",
+   "slug": "deinonychus",
+   "code": "DN",
+   "ver": "v3.3",
+   "big": false,
+   "name": "데이노니쿠스",
+   "en": "Deinonychus",
+   "title": "아득 데이노니쿠스 화석 조립 키트 (34 cm)",
+   "sci": "Deinonychus antirrhopus",
+   "scale": "1:10",
+   "dims": [
+    340.0,
+    78.0,
+    137.0
+   ],
+   "sizeNote": "길이 약 340 × 판 폭 78 × 뼈 높이 약 137 mm",
+   "parts": 4,
+   "plate": "77.8 × 127.6 × 19",
+   "plateNote": "FDM 검정 무광 PLA, 약 65 g",
+   "pieces": 5,
+   "weight": "약 112",
+   "pins": 5,
+   "pinsDetail": "A핀 Ø2×10 2개(1+1), B핀 Ø1.5×8 3개(2+1)",
+   "rods": 1,
+   "rodsDetail": "받침봉 Ø3×108 1개",
+   "time": "약 5~10분 (추정값, 조립 시험 전)",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "전기 백악기, 1억 1,500만~1억 800만 년 전 (115–108 Ma)",
+   "desc": "1:10 비율, 길이 34 cm의 데이노니쿠스 화석 골격 조립 키트예요. 레진 부품 4개와 받침판, 작은 금속 핀으로 접착제 없이 약 5~10분(추정)이면 완성돼요. 받침판에는 전기 백악기(115–108 Ma) 이름표가 새겨져 있어요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/deinonychus/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/deinonychus/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/deinonychus/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/deinonychus/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": "받침판과 받침봉"
+    },
+    {
+     "f": "/assets/shop/adeuk/deinonychus/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/deinonychus/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/deinonychus/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "/assets/shop/adeuk/deinonychus/manual.webp",
+   "pair": ""
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-DP-v4-4",
+   "slug": "diplodocus",
+   "code": "DP",
+   "ver": "v4.4",
+   "big": false,
+   "name": "디플로도쿠스",
+   "en": "Diplodocus",
+   "title": "아득 디플로도쿠스 화석 조립 키트 (114 cm)",
+   "sci": "Diplodocus carnegii",
+   "scale": "1:20",
+   "dims": [
+    1136.0,
+    127.0,
+    216.0
+   ],
+   "sizeNote": "길이 1136 mm, 판 윗면에서 최고 약 197 mm(판 포함 약 216 mm), 받침판 폭 127 mm",
+   "parts": 10,
+   "plate": "219 × 127 × 19",
+   "plateNote": "FDM 검정 무광 PLA, 약 175 g",
+   "pieces": 11,
+   "weight": "약 566",
+   "pins": 10,
+   "pinsDetail": "B핀 Ø3×16 10개 (사용 9 + 여분 1)",
+   "rods": 3,
+   "rodsDetail": "받침봉 Ø8×175 1개 + Ø8×169 1개 + 여분 Ø8×175 1개",
+   "time": "",
+   "age": "",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "표본 22.7 m",
+   "era": "후기 쥐라기, 1억 5,400만~1억 5,200만 년 전 (154–152 Ma)",
+   "desc": "실제 표본(22.7 m)을 1:20으로 줄인 길이 113.6 cm의 디플로도쿠스 화석 골격 조립 키트예요. 레진 뼈 10개를 Ø3 스테인리스 핀으로 이어 받침봉 2개 위에 올리는 방식이에요. 받침판에는 후기 쥐라기(154–152 Ma) 이름표가 새겨져 있어요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/diplodocus/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/diplodocus/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/diplodocus/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/diplodocus/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": "받침판과 받침봉"
+    },
+    {
+     "f": "/assets/shop/adeuk/diplodocus/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/diplodocus/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/diplodocus/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "",
+   "pair": ""
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-GG-v1-6",
+   "slug": "giganotosaurus",
+   "code": "GG",
+   "ver": "v1.6",
+   "big": false,
+   "name": "기가노토사우루스",
+   "en": "Giganotosaurus",
+   "title": "아득 기가노토사우루스 화석 조립 키트 (63 cm)",
+   "sci": "",
+   "scale": "",
+   "dims": [
+    630.0,
+    160.0,
+    229.0
+   ],
+   "sizeNote": "길이 630 × 폭 160(판, 골격 97) × 높이 229 mm",
+   "parts": 7,
+   "plate": "160 × 242 × 19",
+   "plateNote": "FDM 검정 무광 PLA, 약 236 g",
+   "pieces": 8,
+   "weight": "약 545",
+   "pins": 10,
+   "pinsDetail": "A핀 Ø3×20 6개(5+1), B핀 Ø2×10 4개(3+1)",
+   "rods": 1,
+   "rodsDetail": "받침봉 Ø4×122 1개",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "",
+   "desc": "길이 63 cm, 높이 약 23 cm의 기가노토사우루스 화석 골격 조립 키트예요. 레진 뼈 7개를 스테인리스 핀과 받침봉으로 끼워 맞추며, 접착제는 필요 없어요. 위턱 28개·아래턱 24개의 이빨을 하나하나 살린 머리가 돋보여요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": "받침판"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "/assets/shop/adeuk/giganotosaurus/manual.webp",
+   "pair": "giganotosaurus-140"
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-GG-v1-6-140",
+   "slug": "giganotosaurus-140",
+   "code": "GG",
+   "ver": "v1.6_140",
+   "big": true,
+   "name": "기가노토사우루스 (140%)",
+   "en": "Giganotosaurus (140%)",
+   "title": "아득 기가노토사우루스 화석 조립 키트 140% (88 cm)",
+   "sci": "",
+   "scale": "기본판의 140%",
+   "dims": [
+    882.0,
+    211.0,
+    313.0
+   ],
+   "sizeNote": "길이 882 × 폭 211(판, 골격 135) × 높이 313 mm",
+   "parts": 7,
+   "plate": "211 × 331 × 19",
+   "plateNote": "FDM 검정 무광 PLA, 약 417 g, 한 조각",
+   "pieces": 8,
+   "weight": "약 1210",
+   "pins": 10,
+   "pinsDetail": "A핀 Ø4×30 6개(5+1), B핀 Ø3×16 4개(3+1) (L등급)",
+   "rods": 1,
+   "rodsDetail": "받침봉 Ø8×159 1개",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "",
+   "desc": "기본판을 140%로 키운 길이 88 cm, 높이 약 31 cm의 대형 기가노토사우루스 화석 골격 조립 키트예요. 크기에 맞춘 굵은 L등급 스테인리스 핀과 Ø8 받침봉으로 레진 뼈 7개를 고정하며, 접착제는 필요 없어요. 완성 무게 약 1.2 kg의 묵직한 전시용 모델이에요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus-140/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus-140/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus-140/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus-140/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": "받침판"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus-140/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus-140/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/giganotosaurus-140/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "",
+   "pair": "giganotosaurus"
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-MM-v5-1",
+   "slug": "woolly-mammoth",
+   "code": "MM",
+   "ver": "v5.1",
+   "big": false,
+   "name": "털매머드",
+   "en": "Woolly Mammoth",
+   "title": "아득 털매머드 화석 조립 키트 (25 cm)",
+   "sci": "Mammuthus primigenius",
+   "scale": "1:20",
+   "dims": [
+    249.0,
+    92.6,
+    null
+   ],
+   "sizeNote": "엄니 끝~꼬리 249 mm, 어깨 높이 약 156 mm, 받침판 165 × 92.6 mm",
+   "parts": 7,
+   "plate": "165 × 92.6 × 19",
+   "plateNote": "FDM 검정 PLA, 약 111 g",
+   "pieces": 8,
+   "weight": "약 218",
+   "pins": 5,
+   "pinsDetail": "A핀 Ø2×10 3개(2+1), B핀 Ø1.5×8 2개(1+1)",
+   "rods": 1,
+   "rodsDetail": "받침봉 Ø3×102 1개",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "어깨 높이 약 3.0 m (성체 2.7–3.4 m)",
+   "era": "플라이스토세, 40만~1만 년 전 (400–10 ka)",
+   "desc": "어깨 높이 약 3 m인 털매머드를 1:20으로 줄인, 엄니 끝부터 꼬리까지 약 25 cm의 화석 골격 조립 키트예요. 레진 부품 7개를 작은 금속 핀과 받침봉으로 접착제 없이 조립해요. 받침판에는 플라이스토세(40만~1만 년 전) 이름표가 새겨져 있어요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/woolly-mammoth/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/woolly-mammoth/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/woolly-mammoth/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/woolly-mammoth/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/woolly-mammoth/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/woolly-mammoth/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/woolly-mammoth/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    }
+   ],
+   "manual": "/assets/shop/adeuk/woolly-mammoth/manual.webp",
+   "pair": ""
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-QZ-v1-5",
+   "slug": "quetzalcoatlus",
+   "code": "QZ",
+   "ver": "v1.5",
+   "big": false,
+   "name": "케찰코아틀루스",
+   "en": "Quetzalcoatlus",
+   "title": "아득 케찰코아틀루스 화석 조립 키트 (높이 40 cm)",
+   "sci": "Quetzalcoatlus northropi",
+   "scale": "1:20 예외",
+   "dims": [
+    263.0,
+    null,
+    419.0
+   ],
+   "sizeNote": "서 있는 높이 400 mm(받침 포함 419 mm), 길이 약 263 mm(부리 끝~왼발 뒤), 받침판 170 × 135 mm",
+   "parts": 8,
+   "plate": "170 × 135 × 19",
+   "plateNote": "FDM 검정 무광 PLA, 약 144 g",
+   "pieces": 9,
+   "weight": "약 257",
+   "pins": 8,
+   "pinsDetail": "B핀 Ø2×10 8개 (사용 7 + 여분 1)",
+   "rods": 1,
+   "rodsDetail": "받침봉 Ø4×170 1개",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "후기 백악기, 6,800만~6,600만 년 전 (68–66 Ma)",
+   "desc": "익룡 케찰코아틀루스를 서 있는 높이 40 cm로 담은 화석 골격 조립 키트예요. 레진 뼈 8개를 스테인리스 핀 7개로 이어 받침봉 위에 세우며, 접착제는 필요 없어요. 받침판에는 후기 백악기(68–66 Ma) 이름표가 새겨져 있어요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": "받침판"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "/assets/shop/adeuk/quetzalcoatlus/manual.webp",
+   "pair": "quetzalcoatlus-140"
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-QZ-v1-5-140",
+   "slug": "quetzalcoatlus-140",
+   "code": "QZ",
+   "ver": "v1.5_140",
+   "big": true,
+   "name": "케찰코아틀루스 (140%)",
+   "en": "Quetzalcoatlus (140%)",
+   "title": "아득 케찰코아틀루스 화석 조립 키트 140% (높이 56 cm)",
+   "sci": "Quetzalcoatlus northropi",
+   "scale": "기본판의 140%",
+   "dims": [
+    368.0,
+    null,
+    579.0
+   ],
+   "sizeNote": "서 있는 높이 560 mm(받침 포함 579 mm), 길이 약 368 mm, 받침판 231 × 206 mm",
+   "parts": 8,
+   "plate": "231 × 206 × 19",
+   "plateNote": "FDM 검정 무광 PLA, 약 289 g",
+   "pieces": 9,
+   "weight": "약 644",
+   "pins": 9,
+   "pinsDetail": "A핀 Ø4×30 2개(1+1), B핀 Ø3×16 7개(6+1) (L등급)",
+   "rods": 1,
+   "rodsDetail": "받침봉 Ø8×225 1개",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "후기 백악기, 6,800만~6,600만 년 전 (68–66 Ma)",
+   "desc": "기본판을 140%로 키워 서 있는 높이 56 cm가 된 케찰코아틀루스 화석 골격 조립 키트예요. 레진 뼈 8개를 크기에 맞춘 굵은 스테인리스 핀으로 이어 Ø8 받침봉 위에 세우며, 접착제는 필요 없어요. 받침판에는 후기 백악기(68–66 Ma) 이름표가 새겨져 있어요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus-140/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus-140/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus-140/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus-140/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": "받침판"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus-140/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus-140/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/quetzalcoatlus-140/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "",
+   "pair": "quetzalcoatlus"
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-SP-v4-5",
+   "slug": "spinosaurus",
+   "code": "SP",
+   "ver": "v4.5",
+   "big": false,
+   "name": "스피노사우루스",
+   "en": "Spinosaurus",
+   "title": "아득 스피노사우루스 화석 조립 키트 (58 cm)",
+   "sci": "Spinosaurus aegyptiacus",
+   "scale": "약 1/24",
+   "dims": [
+    580.0,
+    null,
+    null
+   ],
+   "sizeNote": "길이 580 mm, 받침판 175 × 156 mm",
+   "parts": 12,
+   "plate": "175 × 156 × 19",
+   "plateNote": "FDM 검정 무광 PLA, 약 167 g, 좌대 없음",
+   "pieces": 13,
+   "weight": "",
+   "pins": 16,
+   "pinsDetail": "A핀 Ø3×20 8개(7+1), B핀 Ø2×10 8개(7+1)",
+   "rods": 2,
+   "rodsDetail": "받침봉 Ø4×162 2개",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "후기 백악기, 9,900만~9,300만 년 전 (99–93 Ma)",
+   "desc": "등 돛이 특징인 스피노사우루스를 길이 58 cm로 담은 화석 골격 조립 키트예요. 레진 뼈 12개를 스테인리스 핀과 받침봉 2개로 끼워 맞추며, 접착제는 필요 없어요. 받침판에는 후기 백악기(99–93 Ma) 이름표가 새겨져 있어요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": false,
+   "statusNote": "새 판을 다듬고 있어요",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/spinosaurus/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/spinosaurus/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/spinosaurus/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/spinosaurus/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": "받침봉으로 세운 모습"
+    },
+    {
+     "f": "/assets/shop/adeuk/spinosaurus/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/spinosaurus/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/spinosaurus/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "/assets/shop/adeuk/spinosaurus/manual.webp",
+   "pair": ""
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-ST-v12",
+   "slug": "stegosaurus",
+   "code": "ST",
+   "ver": "v12",
+   "big": false,
+   "name": "스테고사우루스",
+   "en": "Stegosaurus",
+   "title": "아득 스테고사우루스 화석 조립 키트 (34 cm)",
+   "sci": "",
+   "scale": "1:20",
+   "dims": [
+    340.0,
+    112.0,
+    208.0
+   ],
+   "sizeNote": "완성 약 340 × 112 × 208 mm (받침판 포함), 몸길이 약 34 cm",
+   "parts": 20,
+   "plate": "140 × 112 × 19",
+   "plateNote": "PLA 약 101 g",
+   "pieces": 21,
+   "weight": "",
+   "pins": 28,
+   "pinsDetail": "A핀 Ø3×20 9개(8+1), B핀 Ø2×10 19개(17+2)",
+   "rods": 0,
+   "rodsDetail": "없음 (발 핀 고정)",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "",
+   "desc": "실제 스테고사우루스를 1:20으로 줄인 몸길이 약 34 cm의 화석 골격 조립 키트예요. 레진 뼈 20개를 스테인리스 핀으로 끼워 받침판에 세우며, 접착제는 필요 없어요. 위·아래 각 20개의 나뭇잎 모양 이빨까지 표현한 머리가 포인트예요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/stegosaurus/01",
+     "w": 1600,
+     "h": 1120,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus/02",
+     "w": 1600,
+     "h": 1120,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus/03",
+     "w": 1600,
+     "h": 1120,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus/04",
+     "w": 1600,
+     "h": 1120,
+     "cap": "다리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus/05",
+     "w": 1600,
+     "h": 1120,
+     "cap": "꼬리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus/08",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "/assets/shop/adeuk/stegosaurus/manual.webp",
+   "pair": ""
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-TC-v2-4",
+   "slug": "triceratops",
+   "code": "TC",
+   "ver": "v2.4",
+   "big": false,
+   "name": "트리케라톱스",
+   "en": "Triceratops",
+   "title": "아득 트리케라톱스 화석 조립 키트 (45 cm)",
+   "sci": "Triceratops horridus",
+   "scale": "1:20",
+   "dims": [
+    450.0,
+    172.0,
+    228.0
+   ],
+   "sizeNote": "약 450 × 172 × 228 mm (받침판 포함)",
+   "parts": 20,
+   "plate": "231 × 134 × 19",
+   "plateNote": "FDM PLA, 약 193 g",
+   "pieces": 21,
+   "weight": "약 559",
+   "pins": 13,
+   "pinsDetail": "A핀 Ø3×20 2개(1+1), B핀 Ø2×10 7개(6+1), C봉 Ø2×50 2개(1+1), S핀 Ø1.5×8 2개(1+1) — 그 밖에 부품에 붙은 레진 핀 9곳",
+   "rods": 2,
+   "rodsDetail": "받침봉 Ø4×180(앞) + Ø4×171(뒤)",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "몸길이 약 9 m",
+   "era": "후기 백악기, 6,800만~6,600만 년 전 (68–66 Ma)",
+   "desc": "몸길이 약 9 m인 트리케라톱스를 1:20으로 줄인 길이 45 cm의 화석 골격 조립 키트예요. 레진 뼈 20개를 스테인리스 핀과 받침봉 2개로 끼워 맞추며, 접착제는 필요 없어요. 받침판에는 후기 백악기(68–66 Ma) 이름표가 새겨져 있어요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/triceratops/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": "받침판과 받침봉"
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "/assets/shop/adeuk/triceratops/manual.webp",
+   "pair": "triceratops-140"
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-TC-v2-4-140",
+   "slug": "triceratops-140",
+   "code": "TC",
+   "ver": "v2.4_140",
+   "big": true,
+   "name": "트리케라톱스 (140%)",
+   "en": "Triceratops (140%)",
+   "title": "아득 트리케라톱스 화석 조립 키트 140% (63 cm)",
+   "sci": "Triceratops horridus",
+   "scale": "1:14.3 (1:20의 140%)",
+   "dims": [
+    630.0,
+    241.0,
+    319.0
+   ],
+   "sizeNote": "약 630 × 241 × 319 mm (받침판 포함)",
+   "parts": 20,
+   "plate": "323 × 194 × 19",
+   "plateNote": "FDM PLA, 약 380 g",
+   "pieces": 21,
+   "weight": "약 1478",
+   "pins": 14,
+   "pinsDetail": "A핀 Ø4×30 3개(2+1), B핀 Ø3×16 7개(6+1), C봉 Ø3×70 2개(1+1), B핀(M) Ø2×10 2개(1+1, 꼬리 끝) — 그 밖에 부품에 붙은 레진 핀 9곳",
+   "rods": 2,
+   "rodsDetail": "받침봉 Ø8×240(앞) + Ø8×227(뒤)",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "몸길이 약 9 m",
+   "era": "후기 백악기, 6,800만~6,600만 년 전 (68–66 Ma)",
+   "desc": "1:20 기본판을 140%로 키운 길이 63 cm의 대형 트리케라톱스 화석 골격 조립 키트예요. 크기에 맞춘 굵은 스테인리스 핀과 Ø8 받침봉 2개로 레진 뼈 20개를 고정하며, 접착제는 필요 없어요. 완성 무게 약 1.5 kg의 존재감 있는 전시용 모델이에요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/triceratops-140/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops-140/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops-140/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops-140/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops-140/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops-140/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/triceratops-140/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    }
+   ],
+   "manual": "",
+   "pair": "triceratops"
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-TX-rev6-7",
+   "slug": "t-rex",
+   "code": "TX",
+   "ver": "rev6.7",
+   "big": false,
+   "name": "티라노사우루스 · 걷기",
+   "en": "T-rex",
+   "title": "아득 티라노사우루스 걷기 화석 조립 키트",
+   "sci": "Tyrannosaurus rex",
+   "scale": "",
+   "dims": [
+    null,
+    null,
+    null
+   ],
+   "sizeNote": "받침판 209 × 181 × 19 mm, 받침봉 보이는 길이 110 mm",
+   "parts": 41,
+   "plate": "209 × 181 × 19",
+   "plateNote": "FDM 무광 검정 PLA, 약 229 g, 좌대 없음",
+   "pieces": 42,
+   "weight": "약 597.4",
+   "pins": 21,
+   "pinsDetail": "A핀 Ø3×20 8개(7+1), B핀 Ø2×10 13개(11+2) — 그 밖에 레진 키 TX-52, 갈비뼈는 스냅 끼움",
+   "rods": 1,
+   "rodsDetail": "받침봉 Ø4×141 1개",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "후기 백악기, 6,800만~6,600만 년 전 (68–66 Ma)",
+   "desc": "걷는 자세의 티라노사우루스를 뼈 40개로 세밀하게 나눈 화석 골격 조립 키트예요. 갈비뼈 하나하나까지 스테인리스 핀과 끼움 방식으로 조립하며, 접착제는 필요 없어요. 받침판에는 후기 백악기(68–66 Ma) 이름표가 새겨져 있어요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/t-rex/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": "받침판과 받침봉"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "/assets/shop/adeuk/t-rex/manual.webp",
+   "pair": ""
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-VR-v9-3",
+   "slug": "velociraptor",
+   "code": "VR",
+   "ver": "v9.3",
+   "big": false,
+   "name": "벨로키랍토르",
+   "en": "Velociraptor",
+   "title": "아득 벨로키랍토르 화석 조립 키트 (25 cm)",
+   "sci": "",
+   "scale": "1:8",
+   "dims": [
+    250.0,
+    null,
+    null
+   ],
+   "sizeNote": "길이 250 mm, 받침판 118 × 43.2 mm",
+   "parts": 2,
+   "plate": "118 × 43.2 × 19",
+   "plateNote": "FDM 검정 PLA, 34.0 g",
+   "pieces": 3,
+   "weight": "",
+   "pins": 0,
+   "pinsDetail": "금속 핀 없음 (꼬리는 D자 레진 키로 끼움)",
+   "rods": 1,
+   "rodsDetail": "받침봉 Ø3×61 1개",
+   "time": "",
+   "age": "",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "실제 성체 약 2.0 m",
+   "era": "",
+   "desc": "실제 성체 약 2 m인 벨로키랍토르를 1:8로 줄인 길이 25 cm의 화석 골격 조립 키트예요. 본체와 꼬리 두 부품을 받침봉과 D자 키로 끼우면 끝나는 간단한 구조이고, 접착제는 필요 없어요. 꼬리는 뺐다 다시 끼울 수 있어요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": false,
+   "statusNote": "새 판을 다듬고 있어요",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/velociraptor/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": "받침판과 받침봉"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "거실"
+    }
+   ],
+   "manual": "",
+   "pair": ""
+  }
+ ],
+ "ondeung": [
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S01",
+   "slug": "s01",
+   "code": "S01",
+   "series": "S",
+   "cat": "기본",
+   "name": "온등 소",
+   "desc": "곧은 원통",
+   "size": "151×151",
+   "lid": "90mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s01.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S02",
+   "slug": "s02",
+   "code": "S02",
+   "series": "S",
+   "cat": "기본",
+   "name": "온등 중",
+   "desc": "배럴 (가운데가 볼록)",
+   "size": "191×182",
+   "lid": "110mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s02.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S03",
+   "slug": "s03",
+   "code": "S03",
+   "series": "S",
+   "cat": "기본",
+   "name": "온등 장",
+   "desc": "모래시계 (가운데가 잘록)",
+   "size": "171×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s03.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S04",
+   "slug": "s04",
+   "code": "S04",
+   "series": "S",
+   "cat": "기본",
+   "name": "온등 종",
+   "desc": "종 (아래가 넓고 위가 좁음)",
+   "size": "197×162",
+   "lid": "98mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s04.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S05",
+   "slug": "s05",
+   "code": "S05",
+   "series": "S",
+   "cat": "기본",
+   "name": "온등 물방울",
+   "desc": "물방울 (위쪽이 볼록)",
+   "size": "191×191",
+   "lid": "92mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s05.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S06",
+   "slug": "s06",
+   "code": "S06",
+   "series": "S",
+   "cat": "기본",
+   "name": "온등 항아리",
+   "desc": "항아리 (아래쪽이 볼록)",
+   "size": "191×191",
+   "lid": "92mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s06.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S07",
+   "slug": "s07",
+   "code": "S07",
+   "series": "S",
+   "cat": "기본",
+   "name": "온등 호리병",
+   "desc": "호리병 (볼록이 두 번)",
+   "size": "181×196",
+   "lid": "90mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s07.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S08",
+   "slug": "s08",
+   "code": "S08",
+   "series": "S",
+   "cat": "기본",
+   "name": "온등 각",
+   "desc": "12각, 굵직한 무늬",
+   "size": "151×182",
+   "lid": "84mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s08.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S09",
+   "slug": "s09",
+   "code": "S09",
+   "series": "S",
+   "cat": "기본",
+   "name": "온등 결",
+   "desc": "24각, 나선이 좌우로 왕복",
+   "size": "181×182",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s09.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S10",
+   "slug": "s10",
+   "code": "S10",
+   "series": "S",
+   "cat": "비원통",
+   "name": "온등 원뿔",
+   "desc": "원뿔 (위로 좁아짐)",
+   "size": "197×191",
+   "lid": "98mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s10.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S11",
+   "slug": "s11",
+   "code": "S11",
+   "series": "S",
+   "cat": "비원통",
+   "name": "온등 구",
+   "desc": "둥근 구",
+   "size": "199×173",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s11.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S12",
+   "slug": "s12",
+   "code": "S12",
+   "series": "S",
+   "cat": "비원통",
+   "name": "온등 타원",
+   "desc": "타원 (위에서 보면 타원)",
+   "size": "199×182",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s12.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S13",
+   "slug": "s13",
+   "code": "S13",
+   "series": "S",
+   "cat": "비원통",
+   "name": "온등 꼬인 타원",
+   "desc": "꼬인 타원",
+   "size": "197×196",
+   "lid": "98mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s13.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S14",
+   "slug": "s14",
+   "code": "S14",
+   "series": "S",
+   "cat": "비원통",
+   "name": "온등 사각",
+   "desc": "둥근 사각기둥",
+   "size": "199×173",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s14.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S15",
+   "slug": "s15",
+   "code": "S15",
+   "series": "S",
+   "cat": "비원통",
+   "name": "온등 꼬인 사각",
+   "desc": "꼬인 사각",
+   "size": "197×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s15.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S16",
+   "slug": "s16",
+   "code": "S16",
+   "series": "S",
+   "cat": "비원통",
+   "name": "온등 꽃",
+   "desc": "꽃잎 5장",
+   "size": "199×164",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s16.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S17",
+   "slug": "s17",
+   "code": "S17",
+   "series": "S",
+   "cat": "비원통",
+   "name": "온등 삼각",
+   "desc": "둥근 삼각이 꼬임",
+   "size": "199×191",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s17.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S18",
+   "slug": "s18",
+   "code": "S18",
+   "series": "S",
+   "cat": "비원통",
+   "name": "온등 사각뿔",
+   "desc": "꼬이며 좁아지는 사각뿔",
+   "size": "197×182",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s18.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S19",
+   "slug": "s19",
+   "code": "S19",
+   "series": "S",
+   "cat": "과감한 형태",
+   "name": "온등 다이아",
+   "desc": "다이아 (가운데가 넓은 쌍원뿔)",
+   "size": "198×193",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s19.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S20",
+   "slug": "s20",
+   "code": "S20",
+   "series": "S",
+   "cat": "과감한 형태",
+   "name": "온등 공",
+   "desc": "공",
+   "size": "199×178",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s20.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S21",
+   "slug": "s21",
+   "code": "S21",
+   "series": "S",
+   "cat": "과감한 형태",
+   "name": "온등 양파",
+   "desc": "양파 (아래 불룩, 위 좁음)",
+   "size": "199×193",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s21.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S22",
+   "slug": "s22",
+   "code": "S22",
+   "series": "S",
+   "cat": "과감한 형태",
+   "name": "온등 허리",
+   "desc": "허리 (가운데가 깊게 잘록)",
+   "size": "199×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s22.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S23",
+   "slug": "s23",
+   "code": "S23",
+   "series": "S",
+   "cat": "과감한 형태",
+   "name": "온등 주름",
+   "desc": "주름 (굴곡 세 번)",
+   "size": "199×194",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s23.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S24",
+   "slug": "s24",
+   "code": "S24",
+   "series": "S",
+   "cat": "과감한 형태",
+   "name": "온등 나선",
+   "desc": "나선 기둥 (벽이 전구 둘레를 돎)",
+   "size": "173×196",
+   "lid": "84mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s24.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S25",
+   "slug": "s25",
+   "code": "S25",
+   "series": "S",
+   "cat": "과감한 형태",
+   "name": "온등 별",
+   "desc": "별 (꽃잎 5장이 꼬임)",
+   "size": "199×182",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s25.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S26",
+   "slug": "s26",
+   "code": "S26",
+   "series": "S",
+   "cat": "과감한 형태",
+   "name": "온등 휜 타원",
+   "desc": "휜 타원",
+   "size": "199×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s26.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S27",
+   "slug": "s27",
+   "code": "S27",
+   "series": "S",
+   "cat": "과감한 형태",
+   "name": "온등 각다이아",
+   "desc": "각다이아 (사각 평면 다이아)",
+   "size": "197×193",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s27.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S28",
+   "slug": "s28",
+   "code": "S28",
+   "series": "S",
+   "cat": "한국 전통",
+   "name": "온등 달항아리",
+   "desc": "달항아리 (조선 백자)",
+   "size": "199×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s28.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S29",
+   "slug": "s29",
+   "code": "S29",
+   "series": "S",
+   "cat": "한국 전통",
+   "name": "온등 매병",
+   "desc": "매병 (고려청자)",
+   "size": "199×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s29.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S30",
+   "slug": "s30",
+   "code": "S30",
+   "series": "S",
+   "cat": "한국 전통",
+   "name": "온등 청사초롱",
+   "desc": "청사초롱",
+   "size": "181×196",
+   "lid": "84mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s30.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S31",
+   "slug": "s31",
+   "code": "S31",
+   "series": "S",
+   "cat": "한국 전통",
+   "name": "온등 육각초롱",
+   "desc": "육각초롱 (곧은 세로 살)",
+   "size": "199×191",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s31.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S32",
+   "slug": "s32",
+   "code": "S32",
+   "series": "S",
+   "cat": "한국 전통",
+   "name": "온등 팔각정",
+   "desc": "팔각정 (처마 + 창살 격자)",
+   "size": "199×191",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s32.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S33",
+   "slug": "s33",
+   "code": "S33",
+   "series": "S",
+   "cat": "한국 전통",
+   "name": "온등 연꽃",
+   "desc": "연꽃 (연등, 세로 살)",
+   "size": "199×191",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s33.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S34",
+   "slug": "s34",
+   "code": "S34",
+   "series": "S",
+   "cat": "한국 전통",
+   "name": "온등 삼태극",
+   "desc": "삼태극",
+   "size": "199×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s34.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S35",
+   "slug": "s35",
+   "code": "S35",
+   "series": "S",
+   "cat": "한국 전통",
+   "name": "온등 장구",
+   "desc": "장구",
+   "size": "199×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s35.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S36",
+   "slug": "s36",
+   "code": "S36",
+   "series": "S",
+   "cat": "한국 전통",
+   "name": "온등 처마",
+   "desc": "처마 (위가 펼쳐짐)",
+   "size": "199×182",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s36.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S37",
+   "slug": "s37",
+   "code": "S37",
+   "series": "S",
+   "cat": "대나무·기와",
+   "name": "온등 대나무",
+   "desc": "대나무 마디",
+   "size": "171×196",
+   "lid": "84mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s37.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S38",
+   "slug": "s38",
+   "code": "S38",
+   "series": "S",
+   "cat": "대나무·기와",
+   "name": "온등 대숲",
+   "desc": "대숲 (대나무 다섯 줄기)",
+   "size": "199×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s38.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S39",
+   "slug": "s39",
+   "code": "S39",
+   "series": "S",
+   "cat": "대나무·기와",
+   "name": "온등 죽순",
+   "desc": "죽순 (좁아지며 마디)",
+   "size": "194×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s39.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S40",
+   "slug": "s40",
+   "code": "S40",
+   "series": "S",
+   "cat": "대나무·기와",
+   "name": "온등 마디나선",
+   "desc": "마디 나선",
+   "size": "181×196",
+   "lid": "84mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s40.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S41",
+   "slug": "s41",
+   "code": "S41",
+   "series": "S",
+   "cat": "대나무·기와",
+   "name": "온등 대나무등롱",
+   "desc": "대나무등롱 (육각 + 마디)",
+   "size": "199×191",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s41.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S42",
+   "slug": "s42",
+   "code": "S42",
+   "series": "S",
+   "cat": "대나무·기와",
+   "name": "온등 기와",
+   "desc": "기와 (세로 골 + 기와 단)",
+   "size": "199×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s42.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S43",
+   "slug": "s43",
+   "code": "S43",
+   "series": "S",
+   "cat": "대나무·기와",
+   "name": "온등 골기와",
+   "desc": "골기와 (세로 골)",
+   "size": "199×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s43.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S44",
+   "slug": "s44",
+   "code": "S44",
+   "series": "S",
+   "cat": "대나무·기와",
+   "name": "온등 기와지붕",
+   "desc": "기와지붕 (처마 + 기와 단 + 나선)",
+   "size": "197×191",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s44.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S45",
+   "slug": "s45",
+   "code": "S45",
+   "series": "S",
+   "cat": "대나무·기와",
+   "name": "온등 팔각기와",
+   "desc": "팔각기와 (팔각 + 기와 단)",
+   "size": "199×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s45.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S46",
+   "slug": "s46",
+   "code": "S46",
+   "series": "S",
+   "cat": "청자·백자·전통 등",
+   "name": "온등 참외병",
+   "desc": "참외모양 병 (고려청자, 세로 골)",
+   "size": "199×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s46.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S47",
+   "slug": "s47",
+   "code": "S47",
+   "series": "S",
+   "cat": "청자·백자·전통 등",
+   "name": "온등 청자향로",
+   "desc": "청자 향로 (좁은 굽 위 둥근 몸통)",
+   "size": "199×191",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s47.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S48",
+   "slug": "s48",
+   "code": "S48",
+   "series": "S",
+   "cat": "청자·백자·전통 등",
+   "name": "온등 백자각병",
+   "desc": "백자 각병 (팔각 면)",
+   "size": "199×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s48.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S49",
+   "slug": "s49",
+   "code": "S49",
+   "series": "S",
+   "cat": "청자·백자·전통 등",
+   "name": "온등 백자입호",
+   "desc": "백자 입호 (어깨가 높은 항아리)",
+   "size": "199×196",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s49.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S50",
+   "slug": "s50",
+   "code": "S50",
+   "series": "S",
+   "cat": "청자·백자·전통 등",
+   "name": "온등 수박등",
+   "desc": "수박등 (골이 촘촘한 공)",
+   "size": "199×182",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s50.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S51",
+   "slug": "s51",
+   "code": "S51",
+   "series": "S",
+   "cat": "청자·백자·전통 등",
+   "name": "온등 마늘등",
+   "desc": "마늘등 (골 진 마늘 모양)",
+   "size": "199×191",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s51.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S52",
+   "slug": "s52",
+   "code": "S52",
+   "series": "S",
+   "cat": "청자·백자·전통 등",
+   "name": "온등 북등",
+   "desc": "북등 (북 모양 + 위아래 테)",
+   "size": "185×191",
+   "lid": "92mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s52.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S53",
+   "slug": "s53",
+   "code": "S53",
+   "series": "S",
+   "cat": "청자·백자·전통 등",
+   "name": "온등 조족등",
+   "desc": "조족등 (아래로 퍼지는 순라등)",
+   "size": "185×182",
+   "lid": "100mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s53.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-S54",
+   "slug": "s54",
+   "code": "S54",
+   "series": "S",
+   "cat": "청자·백자·전통 등",
+   "name": "온등 석탑",
+   "desc": "석탑 (사각 지붕돌이 층층이)",
+   "size": "196×196",
+   "lid": "98mm",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/s54.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H01",
+   "slug": "h01",
+   "code": "H01",
+   "series": "H",
+   "cat": "고려청자",
+   "name": "청자 투각 칠보무늬 향로",
+   "desc": "투각 구슬 뚜껑, 연꽃잎 몸체, 토끼 세 마리가 받친 받침",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h01.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H02",
+   "slug": "h02",
+   "code": "H02",
+   "series": "H",
+   "cat": "고려청자",
+   "name": "청자 상감 운학문 매병",
+   "desc": "원창 속에서 위로 나는 학과 구름. 높이 30cm, 두께 차이로 무늬를 냄",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h02.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H03",
+   "slug": "h03",
+   "code": "H03",
+   "series": "H",
+   "cat": "고려청자",
+   "name": "청자 참외모양 병",
+   "desc": "참외골 여덟 개, 주름 굽, 꽃잎 모양 아가리",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h03.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H04",
+   "slug": "h04",
+   "code": "H04",
+   "series": "H",
+   "cat": "분청·백자",
+   "name": "분청사기 인화문 항아리",
+   "desc": "도장을 빽빽이 찍은 점무늬 띠와 어깨의 연꽃잎",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h04.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H05",
+   "slug": "h05",
+   "code": "H05",
+   "series": "H",
+   "cat": "분청·백자",
+   "name": "백자 달항아리",
+   "desc": "보름달처럼 둥근 항아리, 가운데 이음 자국",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h05.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H06",
+   "slug": "h06",
+   "code": "H06",
+   "series": "H",
+   "cat": "분청·백자",
+   "name": "백자 끈무늬 병",
+   "desc": "목에 감긴 끈 한 가닥이 흘러내려 끝에서 말림",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h06.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H07",
+   "slug": "h07",
+   "code": "H07",
+   "series": "H",
+   "cat": "신라·선사",
+   "name": "첨성대",
+   "desc": "27단으로 쌓은 돌, 네모 창, 꼭대기 정자석",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h07.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H08",
+   "slug": "h08",
+   "code": "H08",
+   "series": "H",
+   "cat": "신라·선사",
+   "name": "성덕대왕신종",
+   "desc": "유곽과 유두, 연꽃 당좌, 비천상. 종 머리에 비늘 덮인 용뉴와 음통. 펜던트",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h08.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H09",
+   "slug": "h09",
+   "code": "H09",
+   "series": "H",
+   "cat": "신라·선사",
+   "name": "굽다리 긴목항아리",
+   "desc": "굽다리의 엇갈린 네모 구멍으로 빛이 샘. 뚜껑 포함",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h09.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H10",
+   "slug": "h10",
+   "code": "H10",
+   "series": "H",
+   "cat": "신라·선사",
+   "name": "빗살무늬토기",
+   "desc": "생선뼈 모양 빗살 홈이 밝게 비침",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h10.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H11",
+   "slug": "h11",
+   "code": "H11",
+   "series": "H",
+   "cat": "신라·선사",
+   "name": "신라 금관",
+   "desc": "出자 장식 셋과 사슴뿔 장식 둘, 쉼표 모양 곱은옥과 달개를 직접 뽑아 매닮",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h11.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H12",
+   "slug": "h12",
+   "code": "H12",
+   "series": "H",
+   "cat": "신라·선사",
+   "name": "금제 관모",
+   "desc": "T자·동그라미·물결 무늬를 뚫은 금빛 모자. 펜던트",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h12.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H13",
+   "slug": "h13",
+   "code": "H13",
+   "series": "H",
+   "cat": "신라·선사",
+   "name": "석가탑",
+   "desc": "기단과 3층을 따로 뽑아 쌓는 석탑",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h13.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H14",
+   "slug": "h14",
+   "code": "H14",
+   "series": "H",
+   "cat": "신라·선사",
+   "name": "신라 유리잔",
+   "desc": "옅은 물빛 바탕에 그물무늬와 물결 띠",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h14.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H15",
+   "slug": "h15",
+   "code": "H15",
+   "series": "H",
+   "cat": "백제",
+   "name": "백제 금동대향로",
+   "desc": "비늘 덮인 용이 목을 감아 올라 연꽃 몸체를 입으로 받침, 산봉우리 뚜껑과 새 다섯 마리, 깃털 결이 있는 봉황",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h15.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H16",
+   "slug": "h16",
+   "code": "H16",
+   "series": "H",
+   "cat": "서울·부산",
+   "name": "한강",
+   "desc": "결이 오른쪽으로 흘렀다 돌아오는 굽이와 윤슬 실구멍",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h16.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H17",
+   "slug": "h17",
+   "code": "H17",
+   "series": "H",
+   "cat": "서울·부산",
+   "name": "서울숲",
+   "desc": "은행잎이 수관처럼 겹친 펜던트",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h17.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H18",
+   "slug": "h18",
+   "code": "H18",
+   "series": "H",
+   "cat": "서울·부산",
+   "name": "부산 파도",
+   "desc": "윗단이 물마루처럼 솟는 파도와 포말 구멍",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h18.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H19",
+   "slug": "h19",
+   "code": "H19",
+   "series": "H",
+   "cat": "서울·부산",
+   "name": "부산 동백",
+   "desc": "큰 꽃잎이 겹겹이 감싼 꽃봉오리",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h19.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H20",
+   "slug": "h20",
+   "code": "H20",
+   "series": "H",
+   "cat": "고려청자",
+   "name": "청자 어룡형 주전자",
+   "desc": "비늘 덮인 몸, 용머리 주둥이, 꼬리 모양 뚜껑",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h20.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H21",
+   "slug": "h21",
+   "code": "H21",
+   "series": "H",
+   "cat": "문살",
+   "name": "창살",
+   "desc": "띠살 문살과 한지의 사방등",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h21.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H22",
+   "slug": "h22",
+   "code": "H22",
+   "series": "H",
+   "cat": "생활 전통",
+   "name": "조각보",
+   "desc": "세모·네모·회문 조각을 이어 붙이고 감침질 땀을 새긴 모시 조각보",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h22.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H23",
+   "slug": "h23",
+   "code": "H23",
+   "series": "H",
+   "cat": "생활 전통",
+   "name": "연꽃등",
+   "desc": "뾰족한 연꽃잎이 겹친 연등",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h23.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H24",
+   "slug": "h24",
+   "code": "H24",
+   "series": "H",
+   "cat": "생활 전통",
+   "name": "청사초롱",
+   "desc": "살 12줄과 구름, 번개무늬가 두께 차이로 비치는 붉고 푸른 초롱. 매듭 술 포함. 펜던트",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h24.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H25",
+   "slug": "h25",
+   "code": "H25",
+   "series": "H",
+   "cat": "생활 전통",
+   "name": "기와",
+   "desc": "둥근 기와 끝이 비늘처럼 겹친 펜던트",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h25.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H26",
+   "slug": "h26",
+   "code": "H26",
+   "series": "H",
+   "cat": "생활 전통",
+   "name": "갓",
+   "desc": "말총 짜임 결이 비치는 검은 갓과 호박 구슬 갓끈. 펜던트",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h26.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H27",
+   "slug": "h27",
+   "code": "H27",
+   "series": "H",
+   "cat": "투각",
+   "name": "칠보 투각 항아리",
+   "desc": "서로 겹친 원무늬를 뚫은 둥근 항아리",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h27.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H28",
+   "slug": "h28",
+   "code": "H28",
+   "series": "H",
+   "cat": "서울·부산",
+   "name": "윤슬",
+   "desc": "한 방향으로 비틀리며 흐르는 결",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h28.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H29",
+   "slug": "h29",
+   "code": "H29",
+   "series": "H",
+   "cat": "서울·부산",
+   "name": "한강 물결 주름",
+   "desc": "물결 주름 몸통 위에 다리 아치",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h29.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H30",
+   "slug": "h30",
+   "code": "H30",
+   "series": "H",
+   "cat": "투각",
+   "name": "꽃살 투각",
+   "desc": "사찰 꽃살문의 여섯 잎 꽃",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h30.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H31",
+   "slug": "h31",
+   "code": "H31",
+   "series": "H",
+   "cat": "투각",
+   "name": "귀갑 투각",
+   "desc": "거북 등딱지 육각무늬",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h31.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H32",
+   "slug": "h32",
+   "code": "H32",
+   "series": "H",
+   "cat": "문살",
+   "name": "완자 투각",
+   "desc": "비스듬히 이어지는 卍자 문살",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h32.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H33",
+   "slug": "h33",
+   "code": "H33",
+   "series": "H",
+   "cat": "투각",
+   "name": "마름모살 투각",
+   "desc": "비스듬히 감아 오르는 마름모 격자",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h33.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H34",
+   "slug": "h34",
+   "code": "H34",
+   "series": "H",
+   "cat": "투각",
+   "name": "구름 투각",
+   "desc": "구름 세 가지 모양을 엇갈려 뚫음",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h34.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H35",
+   "slug": "h35",
+   "code": "H35",
+   "series": "H",
+   "cat": "투각",
+   "name": "윤슬 투각",
+   "desc": "물결을 타고 비스듬히 반짝이는 버들잎꼴 구멍과 작은 마름모",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h35.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H36",
+   "slug": "h36",
+   "code": "H36",
+   "series": "H",
+   "cat": "투각",
+   "name": "볕뉘 투각",
+   "desc": "은행잎 구멍과 작은 햇살 구멍",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h36.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H37",
+   "slug": "h37",
+   "code": "H37",
+   "series": "H",
+   "cat": "문살",
+   "name": "아자살 등",
+   "desc": "亞자 무늬의 둥근 북 모양 등",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h37.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H38",
+   "slug": "h38",
+   "code": "H38",
+   "series": "H",
+   "cat": "문살",
+   "name": "용자살 등",
+   "desc": "用자 무늬의 키 큰 육각 등",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h38.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H39",
+   "slug": "h39",
+   "code": "H39",
+   "series": "H",
+   "cat": "문살",
+   "name": "숫대살 등",
+   "desc": "산가지를 늘어놓은 무늬의 사각 등",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h39.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H40",
+   "slug": "h40",
+   "code": "H40",
+   "series": "H",
+   "cat": "문살",
+   "name": "꽃살문 사각등",
+   "desc": "꽃살 무늬 사각 등",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h40.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H41",
+   "slug": "h41",
+   "code": "H41",
+   "series": "H",
+   "cat": "문살",
+   "name": "완자살 펜던트",
+   "desc": "완자 무늬 천장등",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h41.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H42",
+   "slug": "h42",
+   "code": "H42",
+   "series": "H",
+   "cat": "문살",
+   "name": "아자살 등 (일체형)",
+   "desc": "문살과 막이 한 덩어리. 한 가지 색으로 한 번에 뽑음",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h42.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H43",
+   "slug": "h43",
+   "code": "H43",
+   "series": "H",
+   "cat": "문살",
+   "name": "용자살 등 (일체형)",
+   "desc": "육각 기둥. 한 가지 색, 조립 없음",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h43.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H44",
+   "slug": "h44",
+   "code": "H44",
+   "series": "H",
+   "cat": "문살",
+   "name": "숫대살 등 (일체형)",
+   "desc": "사각 등. 한 가지 색, 조립 없음",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h44.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H45",
+   "slug": "h45",
+   "code": "H45",
+   "series": "H",
+   "cat": "문살",
+   "name": "꽃살문 사각등 (일체형)",
+   "desc": "꽃살 무늬가 밝게 비치는 사각 등",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h45.webp"
+  },
+  {
+   "brand": "ondeung",
+   "sku": "ONDEUNG-H52",
+   "slug": "h52",
+   "code": "H52",
+   "series": "H",
+   "cat": "분청·백자",
+   "name": "백자 청화 운룡문 항아리",
+   "desc": "보물. 마름꽃 창 세 곳에 구름 속에서 여의주를 쫓는 용. 비늘·배비늘·발톱까지 두께로 새김",
+   "size": "",
+   "lid": "",
+   "ready": false,
+   "photo": "/assets/shop/ondeung/h52.webp"
+  }
+ ]
+}
