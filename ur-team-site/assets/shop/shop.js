@@ -160,15 +160,23 @@
     fetch("/api/shop/lookup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(q) }).then(function (r) { return r.json(); }).then(function (o) {
       if (!o.ok) { m.textContent = o.error === "busy" ? "잠시 뒤 다시 시도해 주세요." : "주문을 찾지 못했어요. 번호를 다시 확인해 주세요."; return; }
       m.textContent = "";
-      var steps = ["결제 완료", "제작 중", "발송", "완료"], at = { paid: 0, making: 1, shipped: 2, done: 3 }[o.status];
+      var steps = ["결제 완료", "제작 중", "발송", "배송 중", "배송 완료"], tk = o.trk, moving = tk && tk.ev.length && tk.code !== "INFORMATION_RECEIVED",
+        at = { paid: 0, making: 1, shipped: moving ? 3 : 2, done: 4 }[o.status];
+      var trail = tk && tk.ev.length ? '<div class="od__trk"><p><b>' + esc(tk.label || "배송 현황") + '</b> <span class="muted">· ' + esc(when(tk.at)) + " 기준</span></p><ol>" +
+        tk.ev.map(function (e, i) { return "<li" + (i ? "" : ' class="now"') + "><time>" + esc(when(e.t)) + "</time><span>" + esc(e.s || e.d) + (e.l ? " · " + esc(e.l) : "") + (e.s && e.d && e.d !== e.s ? '<small>' + esc(e.d) + "</small>" : "") + "</span></li>"; }).join("") + "</ol></div>"
+        : tk && o.status === "shipped" ? '<p class="muted">택배사에 아직 기록이 없어요. 보통 상품을 맡긴 날 저녁이나 다음 날부터 보여요.</p>' : "";
       od.innerHTML = '<div class="od__card">' + (o.fresh ? '<p class="eyebrow">THANK YOU</p>' : "") + "<h1>" + (o.fresh ? "주문이 완료되었어요" : "주문 " + esc(o.no)) + '</h1><p class="muted">주문 번호 <b>' + esc(o.no) + "</b> · " + esc(o.date) + "</p>" +
         (at == null ? '<p><b>' + esc(o.label) + "</b></p>" : '<ol class="od__steps">' + steps.map(function (s, i) { return "<li" + (i <= at ? ' class="on"' : "") + ">" + s + "</li>"; }).join("") + "</ol>") +
-        (o.track ? '<p>택배 <b>' + esc(o.carrier) + " " + esc(o.track) + "</b>" + (o.trackUrl ? ' · <a href="' + esc(o.trackUrl) + '" target="_blank" rel="noopener">배송 조회</a>' : "") + "</p>" : "") +
+        (o.track ? '<p>택배 <b>' + esc(o.carrier) + " " + esc(o.track) + "</b>" + (o.trackUrl ? ' · <a href="' + esc(o.trackUrl) + '" target="_blank" rel="noopener">택배사 홈페이지에서 보기</a>' : "") + "</p>" : "") + trail +
         "<table>" + o.items.map(function (i) { return "<tr><td>" + esc(i.name) + (i.option ? " · " + esc(i.option) : "") + " × " + i.qty + "</td><td>" + won(i.price * i.qty) + "</td></tr>"; }).join("") +
         "<tr><td>배송비</td><td>" + (o.ship ? won(o.ship) : "무료") + "</td></tr><tr><td><b>결제 금액</b></td><td><b>" + won(o.total) + "</b></td></tr></table>" +
         (o.days ? '<p class="muted">' + esc(o.days) + "</p>" : "") + '<p class="muted">주문 번호와 휴대폰 뒷자리 4자리로 언제든 이 화면을 다시 볼 수 있어요. 취소 · 문의는 ' + esc(o.phone) + " 로 연락 주세요.</p></div>";
       $("[data-lookup]").hidden = !!o.fresh;
     }).catch(function () { m.textContent = "잠시 뒤 다시 시도해 주세요."; });
+  }
+  function when(v) { // ISO 시각 · 밀리초 → "12월 5일 14:30" (한국 시간)
+    var d = new Date(typeof v === "number" ? v : String(v)); if (isNaN(d)) return "";
+    var k = new Date(d.getTime() + 9 * 3600e3); return (k.getUTCMonth() + 1) + "월 " + k.getUTCDate() + "일 " + ("0" + k.getUTCHours()).slice(-2) + ":" + ("0" + k.getUTCMinutes()).slice(-2);
   }
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 })();

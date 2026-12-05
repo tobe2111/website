@@ -1171,6 +1171,7 @@ async function toolGate(req, env, url) {
       if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return tgJ({ error: "key" }, 401);
       const out = { charged: 0, failed: 0, expired: 0, unknown: 0, skipped: !cfg.billing, today: tgToday(now) };
       try { out.followup = await followupAlert(env, now); } catch { out.followup = "error"; } // 견적 후속 연락 알림 (하루 한 번)
+      try { out.shopTrack = await shopTrackAll(env, now); } catch { out.shopTrack = "error"; } // 쇼핑몰 배송 조회 · 배송 완료 알림
       if (out.skipped) return tgJ(out);
       const kv = tgKV(env), today = tgToday(now);
       let cursor;
@@ -1337,6 +1338,78 @@ async function shopSms(env, phone, msg) { // 손님 문자 — 알리고 열쇠(
   if (b.get("msg_type") === "LMS") b.set("title", "주문 안내");
   return fetch("https://apis.aligo.in/send/", { method: "POST", body: b, signal: AbortSignal.timeout(5000) }).then((r) => r.ok).catch(() => false);
 }
+// ── 손님 알림 (카카오 알림톡 → 안 되면 문자) ──
+// 알림톡: 알리고 열쇠(ALIGO_API_KEY · ALIGO_USER_ID · ALIGO_SENDER) + Secret ALIGO_KAKAO_SENDERKEY(카카오 채널 발신 프로필 키)
+//   + 관리자 → 쇼핑몰 탭에 카카오 검수를 마친 템플릿 코드(KV shop:kakao). 템플릿 문구는 아래 SHOP_TPL 과 글자 하나까지 같아야 한다.
+//   코드가 없거나 알림톡이 실패하면 같은 내용을 문자로 보낸다. 같은 알림은 주문마다 한 번만(o.nt).
+const SHOP_TPL = {
+  paid: { title: "주문 완료 안내", body: "[#{브랜드}] 주문 완료 안내\n\n#{이름}님, 주문해 주셔서 고맙습니다.\n\n■ 주문 번호: #{주문번호}\n■ 상품: #{상품}\n■ 결제 금액: #{금액}원\n\n#{발송안내}\n\n진행 상황은 아래 '주문 조회' 단추에서 주문 번호와 휴대폰 뒷자리 4자리로 확인하실 수 있어요.",
+    sms: "[#{브랜드}] 주문이 완료되었어요. 주문 번호 #{주문번호}, 결제 #{금액}원. 진행 상황은 #{주소} 에서 주문 번호와 휴대폰 뒷자리로 볼 수 있어요." },
+  ship: { title: "상품 발송 안내", body: "[#{브랜드}] 상품 발송 안내\n\n#{이름}님, 주문하신 상품을 보냈어요.\n\n■ 주문 번호: #{주문번호}\n■ 택배: #{택배사} #{송장번호}\n\n배송 현황은 아래 '주문 조회' 단추에서 실시간으로 보실 수 있어요.",
+    sms: "[#{브랜드}] 주문 #{주문번호} 상품을 보냈어요. #{택배사} #{송장번호}. 배송 현황: #{주소}" },
+  done: { title: "배송 완료 안내", body: "[#{브랜드}] 배송 완료 안내\n\n#{이름}님, 주문하신 상품이 도착했어요.\n\n■ 주문 번호: #{주문번호}\n■ 상품: #{상품}\n\n받으신 상품에 문제가 있으면 #{전화} 로 연락 주세요. 고맙습니다.",
+    sms: "[#{브랜드}] 주문 #{주문번호} 상품이 도착했어요. 문제가 있으면 #{전화} 로 연락 주세요. 고맙습니다." },
+};
+const SHOP_ORDER_URL = "https://" + SHOP_HOST + "/order/";
+const kakaoOn = (env) => alertCfg(env).sms && !!String(env.ALIGO_KAKAO_SENDERKEY || "").trim();
+const tplFill = (t, v) => t.replace(/#\{([^}]+)\}/g, (_, k) => String(v[k] ?? ""));
+async function shopKakao(env, code, to, title, msg) {
+  const b = new URLSearchParams({ apikey: String(env.ALIGO_API_KEY).trim(), userid: String(env.ALIGO_USER_ID).trim(), senderkey: String(env.ALIGO_KAKAO_SENDERKEY).trim(), tpl_code: code,
+    sender: String(env.ALIGO_SENDER).replace(/\D/g, ""), receiver_1: to, subject_1: title, message_1: msg,
+    button_1: JSON.stringify({ button: [{ name: "주문 조회", linkType: "WL", linkTypeName: "웹링크", linkMo: SHOP_ORDER_URL, linkPc: SHOP_ORDER_URL }] }) });
+  try { const r = await fetch("https://kakaoapi.aligo.in/akv10/alimtalk/send/", { method: "POST", body: b, signal: AbortSignal.timeout(6000) }); const j = await r.json().catch(() => ({}));
+    return r.ok && String(j.code) === "0"; } catch { return false; }
+}
+async function shopNotify(env, kv, id, o, kind) { // → "kakao" | "sms" | "fail" | "off" | "" (이미 보냄)
+  o.nt = o.nt || {}; if (kind === "ship" && o.shipSms && !o.nt.ship) o.nt.ship = o.shipSms;
+  if (o.nt[kind] || o.src !== "shop") return "";
+  const to = String(o.buyer?.phone || "").replace(/\D/g, ""); if (!alertCfg(env).sms || !/^01\d{8,9}$/.test(to)) return "off";
+  const T = SHOP_TPL[kind], sh = SHIP[o.carrier] || INTL[o.carrier], pub = kv ? await shopPubGet(kv).catch(() => null) : null;
+  const v = { 브랜드: SHOP_BRAND[o.brand] || "아득 · 온등", 이름: o.buyer?.name || "고객", 주문번호: id, 금액: won0(o.total), 상품: (o.items[0]?.name || "") + (o.items.length > 1 ? ` 외 ${o.items.length - 1}건` : ""),
+    발송안내: (pub && pub.cfg.days[o.brand]) || "준비되는 대로 보내 드릴게요.", 택배사: sh ? sh[0] : "", 송장번호: o.track || "", 전화: ORG.phone, 주소: SHOP_HOST + "/order/" };
+  const codes = (kv && (await kv.get("shop:kakao", "json").catch(() => null))) || {};
+  let how = "fail";
+  if (kakaoOn(env) && codes[kind] && (await shopKakao(env, codes[kind], to, T.title, tplFill(T.body, v)))) how = "kakao";
+  else if (await shopSms(env, to, tplFill(T.sms, v))) how = "sms";
+  if (how !== "fail") { o.nt[kind] = Date.now(); if (kind === "ship") o.shipSms = o.nt.ship; }
+  return how;
+}
+// ── 배송 조회 (Delivery Tracker · tracker.delivery) ──
+// Secret TRACKER_CLIENT_ID · TRACKER_CLIENT_SECRET 이 있으면 택배사 기록을 받아 주문 조회 화면에 보이고,
+// '배송 완료'가 되면 주문을 '완료'로 바꾸고 손님에게 배송 완료 알림을 보낸다. 열쇠가 없으면 택배사 조회 링크만 보인다.
+const TRK_ID = { cj: "kr.cjlogistics", epost: "kr.epost", hanjin: "kr.hanjin", lotte: "kr.lotte", logen: "kr.logen" };
+const TRK_ST = { INFORMATION_RECEIVED: "송장 접수", AT_PICKUP: "택배사가 받음", IN_TRANSIT: "이동 중", OUT_FOR_DELIVERY: "배송 출발", ATTEMPT_FAIL: "배달 못 함", DELIVERED: "배송 완료", AVAILABLE_FOR_PICKUP: "찾아가실 곳에 보관 중", EXCEPTION: "확인 필요", UNKNOWN: "" };
+const trkOn = (env) => !!(String(env.TRACKER_CLIENT_ID || "").trim() && String(env.TRACKER_CLIENT_SECRET || "").trim());
+async function trackFetch(env, carrier, no) { // null = 확인 못 함(열쇠 · 네트워크), { code:"", ev:[] } = 아직 택배사 기록 없음
+  const cid = TRK_ID[carrier]; if (!cid || !no || !trkOn(env)) return null;
+  const query = "query T($c: ID!, $n: String!) { track(carrierId: $c, trackingNumber: $n) { lastEvent { time status { code } } events(last: 30) { edges { node { time status { code name } description location { name } } } } } }";
+  try {
+    const r = await fetch("https://apis.tracker.delivery/graphql", { method: "POST", signal: AbortSignal.timeout(8000),
+      headers: { "content-type": "application/json", authorization: `TRACKQL-API-KEY ${String(env.TRACKER_CLIENT_ID).trim()}:${String(env.TRACKER_CLIENT_SECRET).trim()}` },
+      body: JSON.stringify({ query, variables: { c: cid, n: String(no) } }) });
+    if (!r.ok) return null; const j = await r.json(), t = j && j.data && j.data.track;
+    if (!t) return (j.errors || []).some((e) => e.extensions && e.extensions.code === "NOT_FOUND") ? { code: "", ev: [] } : null;
+    const ev = ((t.events && t.events.edges) || []).map((e) => e && e.node).filter(Boolean)
+      .map((n) => ({ t: String(n.time || ""), c: String(n.status?.code || ""), d: String(n.description || n.status?.name || "").slice(0, 120), l: String(n.location?.name || "").slice(0, 40) }))
+      .sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)).slice(-30);
+    return { code: String(t.lastEvent?.status?.code || (ev.length ? ev[ev.length - 1].c : "")), ev };
+  } catch { return null; }
+}
+const shopSave = (kv, id, o) => kv.put("shop:o:" + id, JSON.stringify(o), { metadata: { at: o.at, adminAt: o.adminAt || 0 } });
+async function shopTrackOne(env, kv, id, o, now = Date.now()) { // 송장이 있는 발송 주문 하나를 새로 조회 → 바뀐 게 있으면 저장 · 알림
+  if (!o.track || !TRK_ID[o.carrier] || !["paid", "making", "shipped"].includes(o.status)) return o;
+  const r = await trackFetch(env, o.carrier, o.track); o.trkAt = now;
+  if (r) { o.trk = r;
+    if (r.code === "DELIVERED") { o.status = "done"; o.doneAt = now; await shopNotify(env, kv, id, o, "done").catch(() => {}); }
+    else if (r.ev.length && o.status !== "shipped") { o.status = "shipped"; await shopNotify(env, kv, id, o, "ship").catch(() => {}); } }
+  await shopSave(kv, id, o); return o;
+}
+async function shopTrackAll(env, now = Date.now(), minAge = 50 * 60e3, max = 60) { // 정기 작업 · 관리자 화면이 부른다
+  const kv = store(env); if (!kv || !trkOn(env)) return { on: false };
+  const due = (await listJson(kv, "shop:o:", 500)).filter((o) => o.status === "shipped" && o.track && TRK_ID[o.carrier] && now - (o.trkAt || 0) > minAge).slice(0, max);
+  let done = 0; for (const { id, ...o } of due) { const x = await shopTrackOne(env, kv, id, o, now).catch(() => o); if (x.status === "done") done++; }
+  return { on: true, checked: due.length, done };
+}
 async function shopOrderNew(req, env, url) {
   const kv = store(env), no = (message) => J({ ok: false, message });
   if (!kv) return no("주문을 받을 준비가 아직 안 됐어요. 연락 주세요.");
@@ -1397,7 +1470,7 @@ async function shopPaid(req, env, url) {
     await kv.put("admin:ledger", JSON.stringify(Lg)); } catch {}
   const make = await shopMakeNotes(kv, o).catch(() => []); // 공장 주문 준비: 모델 아카이브에서 이 상품의 업체용 파일 이름을 찾아 알림에 붙인다
   await ownerAlert(env, `쇼핑몰 새 주문 ${id} ${won0(o.total)}원 · ${o.items.map((i) => i.name + (i.option ? "(" + i.option + ")" : "") + "×" + i.qty).join(", ")} · ${o.buyer.name}${make.length ? " · 공장 파일 " + make.join(", ") : ""} · ur-team.com/admin/#shop`).catch(() => {});
-  await shopSms(env, o.buyer.phone, `[${SHOP_BRAND[o.brand]}] 주문이 완료되었어요. 주문 번호 ${id}, 결제 ${won0(o.total)}원. 진행 상황은 ${SHOP_HOST}/order/ 에서 주문 번호와 휴대폰 뒷자리로 볼 수 있어요.`).catch(() => {});
+  if (await shopNotify(env, kv, id, o, "paid").catch(() => "")) await shopSave(kv, id, o).catch(() => {}); // 손님 주문 완료 알림톡(→ 문자)
   return go(`/order/?o=${id}&t=${t}&paid=1`);
 }
 const shopCode = (sku) => { const m = String(sku).match(/^ADEUK-([A-Z]{2})-.*?(-140)?$/) || String(sku).match(/^ONDEUNG-([SH]\d+)$/); return m ? { code: m[1], big: !!m[2], brand: sku.startsWith("ADEUK") ? "adeuk" : "ondeung" } : null; };
@@ -1415,10 +1488,12 @@ async function shopLookup(req, env) {
   else { id = String(b.no || "").trim().toUpperCase(); const p4 = String(b.p4 || "").replace(/\D/g, "");
     o = SHOP_NO.test(id) && p4.length === 4 ? await kv.get("shop:o:" + id, "json") : null; if (o && String(o.buyer?.phone || "").replace(/\D/g, "").slice(-4) !== p4) o = null; }
   if (!o || o.status === "pending") return J({ ok: false, error: "none" });
-  const pub = await shopPubGet(kv), sh = SHIP[o.carrier] || INTL[o.carrier];
+  if (o.status === "shipped" && trkOn(env) && Date.now() - (o.trkAt || 0) > 20 * 60e3) await shopTrackOne(env, kv, id, o).catch(() => {}); // 손님이 볼 때 20분 넘었으면 새로 조회
+  const pub = await shopPubGet(kv), sh = SHIP[o.carrier] || INTL[o.carrier], tk = o.trk || null;
   return J({ ok: true, no: id, fresh: !!b.t && Date.now() - (o.paidAt || 0) < 3600e3, date: new Date((o.paidAt || o.at) + 9 * 3600e3).toISOString().slice(0, 10), status: o.status, label: SHOP_ST[o.status] || "",
     items: o.items.map((i) => ({ name: i.name, option: i.option, qty: i.qty, price: i.price })), ship: o.ship, total: o.total,
-    carrier: sh ? sh[0] : "", track: o.track || "", trackUrl: sh && sh[1] && o.track ? sh[1] + encodeURIComponent(o.track) : "", days: o.status === "paid" ? pub.cfg.days[o.brand] || "" : "", phone: ORG.phone });
+    carrier: sh ? sh[0] : "", track: o.track || "", trackUrl: sh && sh[1] && o.track ? sh[1] + encodeURIComponent(o.track) : "",
+    trk: tk ? { code: tk.code, label: TRK_ST[tk.code] || "", at: o.trkAt || 0, ev: tk.ev.slice().reverse().map((e) => ({ t: e.t, s: TRK_ST[e.c] || "", d: e.d, l: e.l })) } : null, days: o.status === "paid" ? pub.cfg.days[o.brand] || "" : "", phone: ORG.phone });
 }
 // 관리자 → 쇼핑몰 탭 (사장님 계정만): 주문 · 상품(가격 · 재고 · 판매) · 설정
 async function shopAdmin(req, env, kv, url) {
@@ -1433,6 +1508,8 @@ async function shopAdmin(req, env, kv, url) {
       await kv.put("shop:p:" + sku, JSON.stringify(P)); await shopPub(kv);
       return J({ ok: true, product: { id: sku, ...P } });
     }
+    if (b.kakao) { const k = {}; for (const x of ["paid", "ship", "done"]) k[x] = String(b.kakao[x] || "").replace(/[^\w-]/g, "").slice(0, 30); await kv.put("shop:kakao", JSON.stringify(k)); return J({ ok: true, kakao: k }); }
+    if (b.track === "all") return J({ ok: true, track: await shopTrackAll(env, Date.now(), 0) });
     if (b.cfg) { const c = b.cfg, cfg = { ship: Math.max(0, Math.round(+c.ship || 0)), free: Math.max(0, Math.round(+c.free || 0)), days: { adeuk: String(c.days?.adeuk || "").slice(0, 120), ondeung: String(c.days?.ondeung || "").slice(0, 120) } };
       await kv.put("shop:cfg", JSON.stringify(cfg)); return J({ ok: true, cfg: (await shopPub(kv)).cfg }); }
     const id = String(b.id || "");
@@ -1441,21 +1518,21 @@ async function shopAdmin(req, env, kv, url) {
     if (SHOP_ST[b.status]) o.status = b.status;
     if ("track" in b) { o.carrier = SHIP[b.carrier] || INTL[b.carrier] ? b.carrier : ""; o.track = String(b.track || "").replace(/[^\w-]/g, "").slice(0, 40); }
     if ("memo" in b) o.adminMemo = String(b.memo || "").slice(0, 500);
+    if (o.track && o.carrier && ["paid", "making"].includes(o.status)) o.status = "shipped"; // 송장만 넣어도 '발송'
     o.adminAt = Date.now();
     let sms = "";
-    if (o.src === "shop" && o.status === "shipped" && o.track && !o.shipSms) { // 발송 문자 (한 번만)
-      const sh = SHIP[o.carrier] || INTL[o.carrier];
-      if (await shopSms(env, o.buyer?.phone, `[${SHOP_BRAND[o.brand] || "아득 · 온등"}] 주문 ${id} 상품을 보냈어요. ${sh ? sh[0] + " " : ""}${o.track}. 배송 조회: ${SHOP_HOST}/order/`)) { o.shipSms = Date.now(); sms = "sent"; }
-      else sms = alertCfg(env).sms ? "fail" : "off";
-    }
-    await kv.put("shop:o:" + id, JSON.stringify(o), { metadata: { at: o.at, adminAt: o.adminAt } });
+    if (o.src === "shop" && o.status === "shipped" && o.track) { const how = await shopNotify(env, kv, id, o, "ship").catch(() => "fail"); sms = how === "kakao" || how === "sms" ? "sent" : how; } // 발송 알림 (한 번만)
+    if (o.status === "done" && !o.doneAt) { o.doneAt = Date.now(); await shopNotify(env, kv, id, o, "done").catch(() => {}); } // 손으로 '완료'로 바꿔도 배송 완료 알림
+    await shopSave(kv, id, o);
+    if (o.status === "shipped" && trkOn(env) && !o.trk) await shopTrackOne(env, kv, id, o).catch(() => {});
     return J({ ok: true, sms, order: { id, ...o } });
   }
   const L = await shopLite(env, url.origin), kvp = await listJson(kv, "shop:p:", 2000), byId = new Map(kvp.map((p) => [p.id, p])), products = [];
   for (const [sku, l] of Object.entries(L)) { const p = byId.get(sku); byId.delete(sku); products.push({ id: sku, sku, brand: l.b, name: l.n, slug: l.s, img: l.i, price: p?.price || 0, stock: p ? p.stock ?? null : null, active: !!p?.active, options: (l.c || []).join(" · ") }); }
   products.push(...byId.values()); // 쇼핑몰 목록에 없는(밖에서 들어온) 상품
-  const orders = (await listJson(kv, "shop:o:", 500)).map(({ tok, ...o }) => o); // 손님용 열쇠(tok)는 관리자 화면에도 내보내지 않는다
-  return J({ kv: true, linked: true, pay: payable(env), sms: alertCfg(env).sms, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, costs: await listJson(kv, "prod:", 300) });
+  await shopTrackAll(env, Date.now(), 30 * 60e3, 15).catch(() => {}); // 볼 때마다 30분 넘은 발송 주문을 새로 조회
+  const orders = (await listJson(kv, "shop:o:", 500)).map(({ tok, ...o }) => ({ ...o, trkLabel: o.trk ? TRK_ST[o.trk.code] || (o.trk.ev.length ? "" : "아직 택배사 기록 없음") : "" })); // 손님용 열쇠(tok)는 관리자 화면에도 내보내지 않는다
+  return J({ kv: true, linked: true, pay: payable(env), sms: alertCfg(env).sms, kakao: kakaoOn(env), trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, costs: await listJson(kv, "prod:", 300) });
 }
 // ── [shop 끝] ──
 
@@ -1499,6 +1576,11 @@ export default {
     if (url.pathname === "/api/shop/catalog") { const kv = store(env), pub = kv ? await shopPubGet(kv) : { cfg: SHOP_CFG0, p: {} }; return J({ cfg: pub.cfg, p: pub.p, pay: payable(env) }, "public, max-age=30"); }
     if (url.pathname === "/api/shop/order" && req.method === "POST") { try { return await shopOrderNew(req, env, url); } catch { return J({ ok: false, message: "주문서를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요." }); } }
     if (url.pathname === "/api/shop/paid") { try { return await shopPaid(req, env, url); } catch { return new Response("결제를 확인하지 못했습니다. 이 페이지를 새로 고치거나 연락 주세요.", { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } }); } }
+    if (url.pathname === "/api/shop/track" && req.method === "POST") { // GitHub Actions(shop-track.yml)가 몇 시간마다 부른다 (머리글 X-Cron-Key = CRON_KEY)
+      const R = (o, status) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+      if (!env.CRON_KEY) return R({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
+      if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return R({ error: "key" }, 401);
+      try { return R(await shopTrackAll(env), 200); } catch { return R({ error: "server" }, 500); } }
     if (url.pathname === "/api/shop/lookup" && req.method === "POST") { try { return await shopLookup(req, env); } catch { return J({ ok: false, error: "server" }); } }
     if (url.pathname === "/api/shop/ingest") { try { return await shopIngest(req, env, url); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/vault/ingest") { try { return await vaultIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }

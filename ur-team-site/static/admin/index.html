@@ -363,8 +363,15 @@ td{font-size:14px}
     <div class="row"><a class="btn" href="https://shop.ur-team.com/" target="_blank" rel="noopener">쇼핑몰 열기 ↗</a><label>브랜드<select id="shBrand"><option value="">전체</option><option value="ondeung">온등</option><option value="adeuk">아득</option></select></label><label>상태<select id="shSt"><option value="">전체</option></select></label><button class="btn" type="button" id="shLoad">새로 고침</button></div></div>
     <p class="note" id="shLink" style="margin-top:10px">불러오는 중…</p>
     <div class="sum" id="shSum" style="margin-top:10px"></div>
-    <p class="muted" style="margin-top:10px">결제가 끝난 주문은 '결제 완료'로 들어옵니다. <b>공장 주문 준비</b>를 열면 모델 아카이브에서 찾은 업체용 파일 · 드라이브 폴더 · 영어/중국어 주문 메모가 나옵니다. 업체에 주문한 뒤 '제작 중', 송장을 넣고 '발송'으로 저장하면 손님에게 발송 문자가 갑니다(알리고 열쇠가 있을 때).</p>
+    <p class="muted" style="margin-top:10px">결제가 끝난 주문은 '결제 완료'로 들어옵니다. <b>공장 주문 준비</b>를 열면 모델 아카이브에서 찾은 업체용 파일 · 드라이브 폴더 · 영어/중국어 주문 메모가 나옵니다. 업체에 주문한 뒤 '제작 중'으로 바꾸고, 물건을 보낼 때 <b>택배사 · 송장 번호만 넣고 저장</b>하면 저절로 '발송'이 되고 손님에게 발송 알림이 갑니다. 그 뒤에는 배송 조회 열쇠가 있으면 택배사 기록을 몇 시간마다 받아 와 손님 주문 조회 화면에 보여 주고, 도착하면 '완료'로 바꾸고 배송 완료 알림까지 보냅니다.</p>
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th>주문일</th><th>브랜드</th><th>주문자</th><th>상품</th><th class="n">금액</th><th>상태</th><th>송장</th><th></th></tr></thead><tbody id="shRows"></tbody></table></div>
+  </div>
+  <div class="card"><h2>손님 알림 (카카오 알림톡) · 배송 조회</h2>
+    <p class="note" id="ktState">불러오는 중…</p>
+    <p class="muted">손님에게 자동으로 가는 알림은 세 가지입니다: <b>주문 완료</b>(결제 직후) · <b>발송</b>(송장 저장 때) · <b>배송 완료</b>(택배사 기록이 '배송 완료'가 될 때). 알림톡 코드가 비어 있거나 알림톡이 실패하면 같은 내용이 문자로 갑니다. 같은 알림은 주문마다 한 번만 갑니다.</p>
+    <p class="muted">알림톡 준비: 알리고 → 카카오 알림톡 → 발신 프로필(카카오톡 채널) 등록 → 템플릿 등록에 아래 문구를 <b>글자 하나 바꾸지 말고</b> 그대로 넣고, 단추는 '웹링크' 하나(이름 <b>주문 조회</b>, 모바일 · PC 주소 <code id="ktUrl"></code>)로 만듭니다. 카카오 검수가 끝나면 받은 템플릿 코드를 여기에 넣고 저장하세요.</p>
+    <div id="ktRows"></div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="ktSave">템플릿 코드 저장</button><button class="btn" type="button" id="trkNow">배송 조회 지금 하기</button><span class="muted" id="ktMsg"></span></div>
   </div>
   <div class="card"><h2>배송비 · 발송 안내</h2>
     <div class="grid"><label>배송비 (원)<input id="scShip" type="number" min="0" step="100"></label><label>무료 배송 기준 (원, 0 이면 없음)<input id="scFree" type="number" min="0" step="1000"></label>
@@ -900,6 +907,11 @@ async function shop() { if (!ME.owner) return; const r = await fetch("/api/admin
   const miss = [!SH.pay && "토스 결제 열쇠(TOSS_CLIENT_KEY · TOSS_SECRET_KEY)", !SH.sms && "손님 문자용 알리고 열쇠(ALIGO_API_KEY · ALIGO_USER_ID · ALIGO_SENDER · ALERT_PHONE)"].filter(Boolean);
   $("#shLink").className = "note" + (SH.pay ? "" : " warn");
   $("#shLink").textContent = miss.length ? "아직 없는 것: " + miss.join(", ") + ". " + (SH.pay ? "결제는 받을 수 있고, 손님 문자만 나가지 않습니다." : "결제 열쇠가 없으면 손님이 결제할 수 없습니다.") : "결제 · 손님 문자 모두 준비되어 있습니다.";
+  $("#ktState").className = "note" + (SH.kakao && SH.trk ? "" : " warn");
+  $("#ktState").textContent = [SH.kakao ? "알림톡 열쇠 있음" : "알림톡 열쇠 없음(Secret ALIGO_KAKAO_SENDERKEY) — 지금은 문자로 보냅니다" + (SH.sms ? "" : "(문자 열쇠도 없어 아무것도 안 갑니다)"),
+    SH.trk ? "배송 조회 열쇠 있음" : "배송 조회 열쇠 없음(Secret TRACKER_CLIENT_ID · TRACKER_CLIENT_SECRET) — 손님에게는 택배사 홈페이지 링크만 보입니다"].join(" · ");
+  $("#ktUrl").textContent = SH.orderUrl || "";
+  $("#ktRows").innerHTML = Object.entries(SH.tpl || {}).map(([k, t]) => `<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><div class="row" style="align-items:end"><b style="min-width:9em">${esc(t.title)}</b><label>템플릿 코드<input class="ktc" data-k="${k}" value="${esc((SH.kakaoCodes || {})[k] || "")}" placeholder="예: TA_1234" style="width:160px"></label><button class="btn sm" type="button" data-ktcopy="${k}">문구 복사</button></div><pre style="white-space:pre-wrap;font-size:13px;margin:8px 0 0;background:var(--bg2,#f6f6f4);padding:10px">${esc(t.body)}</pre></div>`).join("");
   const c = SH.cfg || {}; $("#scShip").value = c.ship ?? 0; $("#scFree").value = c.free ?? 0; $("#scDaysA").value = c.days?.adeuk || ""; $("#scDaysO").value = c.days?.ondeung || "";
   drawShop(); }
 function shCost(p) { return (SH.costs || []).find((c) => (p.sku && c.sku === p.sku) || c.name === p.name); }
@@ -922,7 +934,7 @@ function drawShop() {
   $("#shRows").innerHTML = os.map((o) => `<tr data-shid="${esc(o.id)}"><td>${esc(tKST(o.at))}<br><span class="muted">${esc(o.id)}</span></td><td>${esc(BRN[o.brand] || "아득 · 온등")}</td><td><b>${esc(o.buyer?.name || "")}</b><br><span class="muted">${esc(o.buyer?.phone || "")}</span></td>
     <td>${o.items.map((i) => esc(i.name + (i.option ? ` (${i.option})` : "") + " × " + i.qty)).join("<br>")}${o.addr ? `<br><span class="muted">${esc(o.addr)}</span>` : ""}${o.memo ? `<br><span class="muted">메모: ${esc(o.memo)}</span>` : ""}${o.status === "pending" ? "" : shMake(o)}</td><td class="n">${won(o.total)}원${o.ship ? `<br><span class="muted">배송비 ${won(o.ship)}</span>` : ""}</td>
     <td><select class="shs">${Object.entries(SH.st).map(([k, v]) => `<option value="${k}"${k === o.status ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>${o.payment?.receipt ? `<br><a href="${esc(o.payment.receipt)}" target="_blank" rel="noopener">영수증</a>` : ""}</td>
-    <td><select class="shc"><option value="">택배사</option>${Object.entries(SHC).map(([k, v]) => `<option value="${k}"${k === o.carrier ? " selected" : ""}>${v}</option>`).join("")}</select><input class="sht" value="${esc(o.track || "")}" placeholder="송장 번호" style="width:130px">${o.shipSms ? '<br><span class="muted">발송 문자 보냄</span>' : ""}</td>
+    <td><select class="shc"><option value="">택배사</option>${Object.entries(SHC).map(([k, v]) => `<option value="${k}"${k === o.carrier ? " selected" : ""}>${v}</option>`).join("")}</select><input class="sht" value="${esc(o.track || "")}" placeholder="송장 번호" style="width:130px">${o.trkLabel ? `<br><b>${esc(o.trkLabel)}</b>` : ""}${o.shipSms ? '<br><span class="muted">발송 알림 보냄</span>' : ""}${o.nt?.done ? '<br><span class="muted">배송 완료 알림 보냄</span>' : ""}</td>
     <td><button class="btn sm" type="button" data-save>저장</button></td></tr>`).join("") || '<tr><td colspan="8" class="muted">주문이 없습니다. (결제를 마치지 않은 주문은 \'결제 대기\'로 보였다가 이틀 뒤 저절로 지워집니다)</td></tr>';
   const only = $("#spOnly").checked;
   $("#spRows").innerHTML = SH.products.filter((p) => (!br || p.brand === br) && (!only || p.active)).map((p) => { const c = shCost(p), u = c ? pcUnit(c) : 0, mg = c && p.price ? pcMarginOf(u, p.price, c.fee || 0, c.shipCost || 0) : null;
@@ -939,7 +951,7 @@ $("#shRows").addEventListener("click", async (e) => {
     try { await navigator.clipboard.writeText(txt); mb.textContent = "복사됨"; } catch { mb.textContent = "복사 실패"; } return; }
   const b = e.target.closest("[data-save]"); if (!b) return; const tr = b.closest("tr[data-shid]");
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: tr.dataset.shid, status: tr.querySelector(".shs").value, carrier: tr.querySelector(".shc").value, track: tr.querySelector(".sht").value }) });
-  const j = await r.json().catch(() => ({})); b.textContent = !j.ok ? "실패" : j.sms === "sent" ? "저장 · 문자 보냄" : j.sms === "fail" ? "저장 (문자 실패)" : "저장됨";
+  const j = await r.json().catch(() => ({})); b.textContent = !j.ok ? "실패" : j.sms === "sent" ? "저장 · 알림 보냄" : j.sms === "fail" ? "저장 (알림 실패)" : "저장됨";
   if (j.ok) { const i = SH.orders.findIndex((o) => o.id === j.order.id); if (i >= 0) SH.orders[i] = j.order; setTimeout(drawShop, 1400); } });
 $("#spRows").addEventListener("click", async (e) => { const b = e.target.closest("[data-psave]"); if (!b) return; const tr = b.closest("tr[data-sku]");
   const price = +tr.querySelector(".spp").value || 0, act = tr.querySelector(".spa").checked;
@@ -947,6 +959,14 @@ $("#spRows").addEventListener("click", async (e) => { const b = e.target.closest
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ product: { sku: tr.dataset.sku, price, stock: tr.querySelector(".sps").value, active: act } }) });
   const j = await r.json().catch(() => ({})); b.textContent = j.ok ? "저장됨" : "실패";
   if (j.ok) { const i = SH.products.findIndex((p) => p.sku === tr.dataset.sku); if (i >= 0) SH.products[i] = { ...SH.products[i], price: j.product.price, stock: j.product.stock, active: j.product.active }; setTimeout(drawShop, 1200); } });
+$("#ktRows").addEventListener("click", async (e) => { const b = e.target.closest("[data-ktcopy]"); if (!b) return;
+  try { await navigator.clipboard.writeText(SH.tpl[b.dataset.ktcopy].body); b.textContent = "복사됨"; } catch { b.textContent = "복사 실패"; } });
+$("#ktSave").addEventListener("click", async () => { const k = {}; document.querySelectorAll(".ktc").forEach((i) => { k[i.dataset.k] = i.value.trim(); });
+  const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ kakao: k }) });
+  const j = await r.json().catch(() => ({})); $("#ktMsg").textContent = j.ok ? "저장했습니다. 다음 알림부터 알림톡으로 갑니다." : "저장하지 못했습니다."; if (j.ok) SH.kakaoCodes = j.kakao; });
+$("#trkNow").addEventListener("click", async () => { $("#ktMsg").textContent = "택배사 기록을 받는 중…";
+  const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ track: "all" }) });
+  const j = await r.json().catch(() => ({})), t = j.track || {}; $("#ktMsg").textContent = !j.ok ? "실패했습니다." : !t.on ? "배송 조회 열쇠가 없어 건너뛰었습니다." : `발송 주문 ${t.checked}건을 확인했고, ${t.done}건이 배송 완료되었습니다.`; if (j.ok && t.on) shop(); });
 $("#scSave").addEventListener("click", async () => {
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cfg: { ship: $("#scShip").value, free: $("#scFree").value, days: { adeuk: $("#scDaysA").value, ondeung: $("#scDaysO").value } } }) });
   const j = await r.json().catch(() => ({})); $("#scMsg").textContent = j.ok ? "저장했습니다. 쇼핑몰에는 30초 안에 반영됩니다." : "저장하지 못했습니다."; });

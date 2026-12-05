@@ -298,6 +298,14 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.02em
 .od__steps { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 24px 0; padding: 0; font-size: 13px; text-align: center; color: var(--mut); }
 .od__steps li { padding-top: 12px; border-top: 3px solid var(--line); }
 .od__steps li.on { border-color: var(--acc); color: var(--ink); font-weight: 600; }
+.od__trk { margin: 8px 0 24px; padding: 16px 18px; border: 1px solid var(--line); }
+.od__trk ol { list-style: none; margin: 10px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); }
+.od__trk li { position: relative; padding: 0 0 12px 12px; font-size: 14px; color: var(--mut); }
+.od__trk li::before { content: ""; position: absolute; left: -20px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+.od__trk li.now { color: var(--ink); font-weight: 600; }
+.od__trk li.now::before { background: var(--acc); }
+.od__trk time { display: block; font-size: 12px; font-weight: 400; color: var(--mut); }
+.od__trk small { display: block; font-weight: 400; }
 .od__card table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .od__card td { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .od__card td:last-child { text-align: right; }

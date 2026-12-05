@@ -106,6 +106,11 @@
   - 관리자 주문 줄의 **공장 주문 준비**: 모델 아카이브(`archive:data`)에서 보낼 zip · 드라이브 폴더 · 조각 폴더 · 영/중 주문 메모 복사(1단계 반자동).
   - 남은 것(사용자): Pages 프로젝트에 사용자 지정 도메인 `shop.ur-team.com` 연결, 상품별 판매가 입력, 토스에 쇼핑몰 주소 · 업종(상품 판매) 확인,
     통신판매업 신고번호를 `site.json` → `shop.mailOrderNo` 에 넣기(꼬리말에 표시), 손님 문자용 알리고 열쇠.
+  - 2026-12-05 **배송 현황 · 손님 알림 자동화**: 관리자에서 택배사 · 송장만 넣고 저장 → 저절로 '발송' + 발송 알림.
+    배송 조회는 Delivery Tracker(`apis.tracker.delivery/graphql`, Pages Secret `TRACKER_CLIENT_ID` · `TRACKER_CLIENT_SECRET`, 국내 5개 택배사) — 손님 조회 때(20분 지난 것) · 관리자 화면 볼 때 · 매일 정기 작업 · `shop-track.yml`(2시간마다, `POST /api/shop/track` X-Cron-Key)이 받아 온다.
+    '배송 완료'가 되면 주문 '완료' + 배송 완료 알림. 열쇠가 없으면 택배사 홈페이지 링크만 보인다.
+    손님 알림 3종(주문 완료 · 발송 · 배송 완료)은 `_worker.js` 의 `SHOP_TPL`·`shopNotify`: 알리고 알림톡(Secret `ALIGO_KAKAO_SENDERKEY` + 관리자 쇼핑몰 탭의 템플릿 코드, KV `shop:kakao`) → 안 되면 문자. 주문마다 한 번씩(`o.nt`).
+    **템플릿 문구를 고치면 카카오 검수를 다시 받아야 한다**(승인된 문구와 한 글자라도 다르면 알림톡이 실패하고 문자로 간다). `shop-track.yml` 의 정해진 시각 실행은 기본 갈래에도 있어야 돈다.
   - 2단계(JLC 3D API 승인 뒤): `shopPaid` 의 공장 주문 자리에서 견적 → 주문을 이어 붙인다. 실제 돈이 나가므로 관리자 설정으로 켜고 끄게 만든다.
 - 2026-11-30: 관리자 계정(`tobe2111` · 추가 계정 `mechanic` 등 모두) 3D 도구 무제한 — 관리자 로그인 때 1년짜리 `ut_owner` 쿠키(Domain=ur-team.com, 서명 열쇠 = 관리자 비밀번호에서 나온 값)를 남기고 `/api/tools/use` · `/api/me` 가 통과시킨다.
   관리자 → 설정 · 백업 → '3D 도구 무제한' 카드에서 기기별로 켜고 끈다. 비밀번호를 바꾸면 모든 기기에서 풀린다.
