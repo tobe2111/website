@@ -290,6 +290,7 @@ test("시트에 쓰기 — 구글 로그인(서명 확인) → 2,000줄씩 → �
   };
   const r1 = await G.pushToSheet(env, db, { fetchImpl });
   assert.deepEqual(r1, { rows: 2501 });
+  assert.ok(calls.some((c) => c.u.endsWith("/values/A2502:AZ:clear")), "처음 쓸 때도 아래에 원래 있던 줄을 지운다(손으로 넣은 줄이 남지 않게)");
   const puts = calls.filter((c) => c.init.method === "PUT");
   assert.deepEqual(puts.map((c) => c.u.replace(/^.*\/values\//, "")), ["A1?valueInputOption=RAW", "A2001?valueInputOption=RAW"]);
   const first = JSON.parse(puts[0].init.body).values;
@@ -300,7 +301,7 @@ test("시트에 쓰기 — 구글 로그인(서명 확인) → 2,000줄씩 → �
   await D.run(db, "DELETE FROM powerlink_ads WHERE CAST(substr(key, 2) AS INTEGER) >= 100");
   calls.length = 0;
   assert.deepEqual(await G.pushToSheet(env, db, { fetchImpl }), { rows: 101 });
-  assert.ok(calls.some((c) => c.u.endsWith("/values/A102:Z2501:clear")), "지난번 2,501줄 → 101줄: 102~2501 줄을 지운다");
+  assert.ok(calls.some((c) => c.u.endsWith("/values/A102:AZ:clear")), "지난번 2,501줄 → 101줄: 102줄부터 끝까지 지운다");
   // 1시간 안에는 다시 보내지 않는다
   assert.deepEqual(await G.syncIfDue(env, { fetchImpl }), { skipped: "not-due" });
   assert.equal((await G.syncIfDue(env, { fetchImpl, nowMs: Date.now() + 61 * 60e3 })).rows, 101);

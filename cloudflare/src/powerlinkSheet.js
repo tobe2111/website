@@ -134,9 +134,10 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
       { method: "PUT", headers: auth, body: JSON.stringify({ values: values.slice(i, i + CHUNK) }) }, cfg.email);
     if (r.error) return fail(r.error);
   }
-  const prevRows = Number(st.rows) || 0;
-  if (prevRows > values.length) {
-    const r = await call(fetchImpl, `${SHEETS}/${cfg.id}/values/A${values.length + 1}:Z${prevRows}:clear`, { method: "POST", headers: auth, body: "{}" }, cfg.email);
+  // 쓴 줄 아래는 끝까지 지운다. 지난번 줄 수만 믿으면, 처음 연결했을 때 시트에 원래 있던 줄(손으로 넣은 것 등)이
+  // 새 머리줄 아래에 그대로 남아 칸이 어긋난 채로 섞인다 — 실제로 그렇게 났다.
+  {
+    const r = await call(fetchImpl, `${SHEETS}/${cfg.id}/values/A${values.length + 1}:AZ:clear`, { method: "POST", headers: auth, body: "{}" }, cfg.email);
     if (r.error) return fail(r.error);
   }
   await setState(db, { at: new Date().toISOString(), rows: values.length, error: "" });
