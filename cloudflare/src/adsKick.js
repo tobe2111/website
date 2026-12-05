@@ -38,19 +38,22 @@ export async function dispatch(token, workflow, inputs, fetchImpl = fetch) {
   return { ok: r.status === 204 || r.ok, status: r.status };
 }
 
-// 100% 자동: 처음 보는 고객(옛 고객은 한 번)은 자동 운영을 켜고, 마진율을 확인하지 않았으면 '이전 성과보다 좋게'(기준선)로 시작.
-// 한 번만 켬(auto_init) — 운영사가 나중에 끈 고객은 다시 켜지 않음. 켠 뒤 2주는 손해 줄이기만 · 광고비 한도 · 자동 브레이크는 그대로
-export async function autoInit(db, today) {
-  const r = await db.prepare(`UPDATE ads_clients SET autopilot=1,
-      autopilot_on_at=CASE WHEN autopilot=1 AND autopilot_on_at!='' THEN autopilot_on_at ELSE ? END,
-      margin_unknown=CASE WHEN margin_confirmed=0 THEN 1 ELSE margin_unknown END, auto_init=1
-    WHERE auto_init=0 AND managed=1`).bind(today).run().catch(() => null);
+// 자동 운영은 운영사가 고객마다 켬 (사용자 결정 2026-12-05: '일단 투모로우만').
+// 12-05 밤에 잠깐 모든 고객을 자동으로 켰던 것(auto_init)을 한 번 되돌림 — 그날 자동으로 켜진 고객 중 투모로우가 아닌 곳만.
+// 매일 아침 분석(AI 관리)은 모든 고객 그대로 (광고는 안 바꿈)
+export const AUTO_REVERT_KEY = "ads_auto_revert_v1";
+export async function revertAutoAll(db) {
+  if ((await D.getSetting(db, AUTO_REVERT_KEY)) === "1") return 0;
+  const r = await db.prepare(`UPDATE ads_clients SET autopilot=0, autopilot_on_at='', margin_unknown=0
+    WHERE auto_init=1 AND autopilot=1 AND autopilot_on_at='2026-12-05'
+      AND name NOT LIKE '%투모로우%' AND naver_name NOT LIKE '%투모로우%' AND login_id NOT LIKE '%tomorrow%'`).run().catch(() => null);
+  await D.setSetting(db, AUTO_REVERT_KEY, "1");
   return (r && r.meta && r.meta.changes) || 0;
 }
 
 export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
   const db = env.DB;
-  await autoInit(db, ymd(kst(now))).catch(() => 0);
+  await revertAutoAll(db).catch(() => 0);
   const keys = await withStoredKeys(env, db, db);
   const token = String(keys.GITHUB_ACTIONS_TOKEN || "").trim();
   if (!token) return { skipped: "no-token" };

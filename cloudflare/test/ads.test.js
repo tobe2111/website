@@ -1602,18 +1602,19 @@ test("아침 실행 결과: 묶음마다 알려 준 수를 모아 콘솔 한 줄
   assert.deepEqual(Object.keys(JSON.parse(await D.getSetting(env.DB, A.RUN_SUMMARY_KEY)).parts), ["0"]);
 });
 
-test("100% 자동: 고객마다 한 번 자동 운영을 켜고 마진 모르면 기준선 모드 — 운영사가 끈 고객은 다시 안 켬", async () => {
-  const { autoInit } = await import("../src/adsKick.js");
+test("자동 운영은 투모로우만: 12-05 밤 모든 고객을 자동으로 켰던 것을 한 번 되돌림 (투모로우 · 원래 켜져 있던 고객은 그대로)", async () => {
+  const { revertAutoAll } = await import("../src/adsKick.js");
   const db = makeEnv().DB;
-  await A.syncClients(db, [{ id: "77001", name: "새고객" }, { id: "77002", name: "마진확인" }, { id: "77003", name: "관리끔" }]);
-  await D.run(db, "UPDATE ads_clients SET margin_confirmed=1 WHERE customer_id='77002'");
-  await D.run(db, "UPDATE ads_clients SET managed=0 WHERE customer_id='77003'");
-  assert.equal(await autoInit(db, "2026-12-06"), 2);
-  const c1 = await A.getClient(db, "77001"), c2 = await A.getClient(db, "77002"), c3 = await A.getClient(db, "77003");
-  assert.equal(Number(c1.autopilot), 1); assert.equal(c1.autopilot_on_at, "2026-12-06"); assert.equal(Number(c1.margin_unknown), 1);
-  assert.equal(Number(c2.autopilot), 1); assert.equal(Number(c2.margin_unknown), 0);       // 마진을 확인한 고객은 마진으로 판단
-  assert.equal(Number(c3.autopilot), 0);                                                   // AI 관리가 꺼진 고객은 건드리지 않음
-  await D.run(db, "UPDATE ads_clients SET autopilot=0 WHERE customer_id='77001'");          // 운영사가 끔
-  assert.equal(await autoInit(db, "2026-12-07"), 0);
-  assert.equal(Number((await A.getClient(db, "77001")).autopilot), 0);
+  await A.syncClients(db, [{ id: "77001", name: "다른업체" }, { id: "77002", name: "투모로우" }, { id: "77003", name: "원래켬" }]);
+  await D.run(db, "UPDATE ads_clients SET auto_init=1, autopilot=1, autopilot_on_at='2026-12-05', margin_unknown=1 WHERE customer_id IN ('77001','77002')");
+  await D.run(db, "UPDATE ads_clients SET auto_init=1, autopilot=1, autopilot_on_at='2026-11-25' WHERE customer_id='77003'");
+  assert.equal(await revertAutoAll(db), 1);
+  const c1 = await A.getClient(db, "77001");
+  assert.equal(Number(c1.autopilot), 0); assert.equal(Number(c1.margin_unknown), 0);
+  assert.equal(Number((await A.getClient(db, "77002")).autopilot), 1);            // 투모로우는 그대로
+  assert.equal(Number((await A.getClient(db, "77003")).autopilot), 1);            // 원래 켜 둔 고객도 그대로
+  // 한 번만 — 운영사가 나중에 켠 고객을 다시 끄지 않음
+  await D.run(db, "UPDATE ads_clients SET autopilot=1, autopilot_on_at='2026-12-05' WHERE customer_id='77001'");
+  assert.equal(await revertAutoAll(db), 0);
+  assert.equal(Number((await A.getClient(db, "77001")).autopilot), 1);
 });
