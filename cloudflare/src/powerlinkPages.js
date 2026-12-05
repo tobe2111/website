@@ -175,10 +175,11 @@ async function autoPanel(ctx, kws) {
   const autoN = kws.filter((k) => k.auto).length;
   const last = a.last ? `마지막: ${when(a.last)} · ${a.lastAdded | 0}개 넣음 · ${a.lastRemoved | 0}개 뺌${a.lastError ? ` · <span class="badge badge-wait">${esc(a.lastError)}</span>` : ""}` : "아직 한 번도 돌지 않았습니다.";
   return `<section class="panel" id="auto"><h2 class="panel-title">키워드 자동 선정 ${a.on ? `<span class="badge badge-ok">켜짐</span>` : `<span class="badge badge-info">꺼짐</span>`}</h2>
-    <p>업종 단어만 정해 두면 <b>매주 한 번</b> 서버가 스스로 키워드를 고릅니다(사람 · AI 손 없음).</p>
+    <p>업종 단어만 정해 두면 <b>매일 아침 9시</b> 서버가 스스로 키워드를 고릅니다(사람 · AI 손 없음, 토큰 안 씀).</p>
     <ul>
-      <li><b>넣는 잣대</b>: 네이버 키워드 도구에서 광고 경쟁 '높음' 이고 평균 광고가 ${P.AUTO_MIN_ADS * 2}개 이상 붙는 키워드를, 광고가 많은 순으로</li>
-      <li><b>빼는 잣대</b>: 자동으로 넣은 지 ${P.AUTO_GRACE_DAYS}일이 지났는데 하루 평균 광고가 ${P.AUTO_MIN_ADS}개 미만인 키워드 (한 번 뺀 것은 다시 넣지 않음)</li>
+      <li><b>넣는 잣대</b>: 네이버 키워드 도구에서 광고 경쟁 '높음' · 평균 광고 ${P.AUTO_MIN_ADS * 2}개 이상인 키워드를 <b>광고비가 큰 순</b>(한 달 광고 클릭 수 × 붙은 광고 수)으로</li>
+      <li><b>새 키워드 찾기</b>: 업종 단어에 더해, 지금까지 광고가 가장 많이 붙은 키워드를 씨앗으로 다시 넣어 연관 키워드를 넓혀 갑니다</li>
+      <li><b>빼는 잣대</b>: 자동으로 넣은 지 ${P.AUTO_GRACE_DAYS}일이 지났는데 하루 평균 광고가 ${P.AUTO_MIN_ADS}개 미만인 키워드. 목표가 꽉 차면 가장 약한 것 ${P.AUTO_ROTATE_PER_DAY}개를 날마다 더 큰 후보로 바꿉니다 (한 번 뺀 것은 다시 넣지 않음)</li>
       <li>직접 넣은 키워드는 건드리지 않습니다. 지금 자동 키워드 ${autoN}개 / 목표 ${a.target}개</li>
     </ul>
     <form method="post" action="${HERE}/auto" class="stack-form compact">${hid}
@@ -245,14 +246,14 @@ async function suggestPanel(ctx, kws) {
       <input type="hidden" name="_csrf" value="${esc(csrf)}" />
       <div class="table-scroll"><table class="admin-table"><thead><tr><th><label class="check"><input type="checkbox" checked
         onclick="this.closest('table').querySelectorAll('tbody input:not(:disabled)').forEach((c)=>c.checked=this.checked)" /> 고르기</label></th>
-        <th>키워드</th><th>평균 광고 수</th><th>월 검색수</th></tr></thead><tbody>${r.list.map((k) => `<tr>
+        <th>키워드</th><th>평균 광고 수</th><th>월 광고 클릭</th><th>월 검색수</th></tr></thead><tbody>${r.list.map((k) => `<tr>
         <td><input type="checkbox" name="kw" value="${esc(k.keyword)}"${have.has(k.keyword) ? " disabled" : " checked"} aria-label="${esc(k.keyword)}" /></td>
         <td>${esc(k.keyword)}${have.has(k.keyword) ? ` <span class="badge badge-info">등록됨</span>` : ""}</td>
-        <td>${k.depth.toFixed(0)}개</td><td>${k.searches.toLocaleString()}</td></tr>`).join("")}</tbody></table></div>
+        <td>${k.depth.toFixed(0)}개</td><td>${Math.round(k.clicks).toLocaleString()}</td><td>${k.searches.toLocaleString()}</td></tr>`).join("")}</tbody></table></div>
       <button class="btn btn-primary btn-sm">고른 키워드 등록</button></form>`;
   }
   return `<section class="panel" id="suggest"><h2 class="panel-title">키워드 추천</h2>
-    <p>업종을 나타내는 단어를 넣으면, 네이버 검색광고 '키워드 도구' 에서 <b>광고 경쟁이 높고 광고가 많이 붙는</b> 연관 키워드만 골라 드립니다.
+    <p>업종을 나타내는 단어를 넣으면, 네이버 검색광고 '키워드 도구' 에서 <b>광고 경쟁이 높고 광고비가 큰</b>(클릭 × 광고 수) 연관 키워드만, 큰 순으로 골라 드립니다.
       광고가 많이 붙는 키워드일수록 광고비를 쓰는 업체가 많이 모입니다.</p>
     <form method="get" action="${HERE}#suggest" class="pill-row">
       <input type="text" name="seed" value="${esc(seed)}" maxlength="200" placeholder="예) 치과, 변호사, 원피스 (5개까지)" aria-label="씨앗 단어" />

@@ -440,16 +440,23 @@ export const FEED_CACHE_SEC = 3600;
 // 고르는 잣대: 네이버가 매기는 경쟁 정도가 '높음' 이고, 평균 노출 광고 수(plAvgDepth)가 많을수록 위로.
 // 광고가 많이 붙는 키워드 = 광고비를 쓰는 업체가 많은 키워드 = 이 수집기로 영업 대상이 가장 많이 모이는 키워드.
 const num = (v) => (typeof v === "number" ? v : /^\s*<\s*10/.test(String(v)) ? 5 : Number(String(v).replace(/[^\d.]/g, "")) || 0);
+// '광고비를 많이 쓰는 키워드' 의 잣대(spend): 한 달 광고 클릭 수 × 평균 광고 수.
+// 광고비는 클릭마다 나가므로 클릭이 많을수록, 거기에 붙은 광고주가 많을수록 그 키워드에 돈이 많이 쏠린다.
+// (키워드 도구는 클릭당 단가를 주지 않아 금액이 아니라 크기만 비교한다)
 export function rankSuggestions(list, { minDepth = 5, limit = 60 } = {}) {
   return (list || [])
-    .map((k) => ({
-      keyword: cleanKeyword(k.relKeyword),
-      searches: num(k.monthlyPcQcCnt) + num(k.monthlyMobileQcCnt),
-      depth: num(k.plAvgDepth),
-      comp: String(k.compIdx || ""),
-    }))
+    .map((k) => {
+      const clicks = num(k.monthlyAvePcClkCnt) + num(k.monthlyAveMobileClkCnt);
+      const depth = num(k.plAvgDepth);
+      return {
+        keyword: cleanKeyword(k.relKeyword),
+        searches: num(k.monthlyPcQcCnt) + num(k.monthlyMobileQcCnt),
+        clicks, depth, spend: Math.round(clicks * depth),
+        comp: String(k.compIdx || ""),
+      };
+    })
     .filter((k) => k.keyword && k.comp === "높음" && k.depth >= minDepth)
-    .sort((a, b) => b.depth - a.depth || b.searches - a.searches)
+    .sort((a, b) => b.spend - a.spend || b.depth - a.depth || b.searches - a.searches)
     .slice(0, limit);
 }
 
@@ -498,8 +505,10 @@ export const AUTO_DEFAULT = {
   target: 150,
 };
 export const AUTO_MIN_ADS = 5;        // 자동 키워드가 살아남는 평균 광고 수
-export const AUTO_GRACE_DAYS = 14;    // 넣고 이만큼은 지켜본 뒤 판단
-export const AUTO_EVERY_DAYS = 7;
+export const AUTO_GRACE_DAYS = 7;     // 넣고 이만큼은 지켜본 뒤 판단
+export const AUTO_EVERY_DAYS = 1;     // 매일 09시 일일 작업에서
+export const AUTO_ROTATE_PER_DAY = 5; // 목표가 꽉 찼을 때 하루에 갈아 끼우는 약한 키워드 수
+export const AUTO_MAX_SEEDS = 30;     // 키워드 도구 호출 = 씨앗 5개당 1번 → 하루 최대 6번
 
 export async function autoSettings(db) {
   let v = {};
@@ -535,7 +544,19 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
       await removeKeyword(db, k.keyword); removed.push(k.keyword);
     }
   }
-  // ② 채우기
+  // ①-2 갈아 끼우기 — 목표가 이미 꽉 찼으면, 지켜본 기간이 지난 자동 키워드 중 광고가 가장 적게 붙는 몇 개를 비운다
+  //      (그 자리에 더 큰 후보가 들어온다. 그래서 날마다 조금씩 광고비가 큰 쪽으로 옮겨 간다)
+  {
+    const autoNow = (await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_keywords WHERE auto = 1")).n;
+    if (autoNow >= cfg.target) {
+      const weak = old.filter((k) => !removed.includes(k.keyword)).sort((a, b) => (a.avg_ads || 0) - (b.avg_ads || 0)).slice(0, AUTO_ROTATE_PER_DAY);
+      for (const k of weak) if ((k.avg_ads || 0) < 15) { await removeKeyword(db, k.keyword); removed.push(k.keyword); }
+    }
+  }
+  // ② 채우기 — 씨앗: 운영사가 정한 업종 단어 + 지금까지 광고가 가장 많이 붙은 키워드(눈덩이처럼 새 키워드를 찾아 나간다)
+  const strong = (await D.all(db, `SELECT keyword, COUNT(*) * 1.0 / MAX(1, COUNT(DISTINCT day)) AS a FROM powerlink_hits
+      WHERE day >= date(?, '-7 days') AND rank < ? GROUP BY keyword ORDER BY a DESC LIMIT 10`, today, SHOP_RANK)).map((r) => r.keyword.replace(/\s+/g, ""));
+  const seeds = [...new Set([...cfg.seeds, ...strong])].slice(0, AUTO_MAX_SEEDS);
   const kws = await listKeywords(db);
   const have = new Set(kws.map((k) => k.keyword));
   let autoN = kws.filter((k) => k.auto).length;
@@ -545,16 +566,16 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
   if (room > 0) {
     const pool = new Map();
     var noKey = false;
-    for (let i = 0; i < cfg.seeds.length; i += 5) {
-      const r = await suggestKeywords(env, cfg.seeds.slice(i, i + 5).join(","), { fetchImpl, db });
+    for (let i = 0; i < seeds.length; i += 5) {
+      const r = await suggestKeywords(env, seeds.slice(i, i + 5).join(","), { fetchImpl, db });
       if (r.error) { error = r.error; noKey = !!r.noKey; break; }
-      for (const k of r.list) if (!pool.has(k.keyword) || pool.get(k.keyword).depth < k.depth) pool.set(k.keyword, k);
+      for (const k of r.list) if (!pool.has(k.keyword) || pool.get(k.keyword).spend < k.spend) pool.set(k.keyword, k);
     }
     // 열쇠가 아예 없으면 업종 단어 자체를 키워드로 넣는다 — 추천은 못 해도 수집은 시작되게
-    if (noKey && !pool.size) for (const seed of cfg.seeds) pool.set(seed, { keyword: seed, depth: AUTO_MIN_ADS * 2, searches: 0 });
-    // 고를 때도 같은 잣대 — 광고가 많이 붙는 순 → 검색이 많은 순. 한 번 빠진 키워드는 다시 넣지 않는다
+    if (noKey && !pool.size) for (const seed of cfg.seeds) pool.set(seed, { keyword: seed, depth: AUTO_MIN_ADS * 2, searches: 0, spend: 0 });
+    // 광고비가 큰 순(클릭 × 광고 수) → 광고 수 → 검색 수. 한 번 빠진 키워드는 다시 넣지 않는다
     const dropped = new Set([...(cfg.dropped || []), ...removed]); // 방금 뺀 것도 바로 막는다
-    for (const k of [...pool.values()].sort((a, b) => b.depth - a.depth || b.searches - a.searches)) {
+    for (const k of [...pool.values()].sort((a, b) => (b.spend || 0) - (a.spend || 0) || b.depth - a.depth || b.searches - a.searches)) {
       if (room <= 0) break;
       if (have.has(k.keyword) || dropped.has(k.keyword) || k.depth < AUTO_MIN_ADS * 2) continue;
       const r = await addKeyword(db, k.keyword, { auto: true });
