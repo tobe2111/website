@@ -68,7 +68,7 @@ test("모으기 — 처음 본 곳만 신규, 같은 날 다시 돌려도 본 �
 
 const FOOTER = `<html><body><main>본문 010-9999-8888 123-45-67890</main>
 <footer><div class="info"><span>상호명 : (주)바른치과</span> <span>대표자 : 홍길동</span>
-<span>사업자등록번호 : 214-86-12345</span><br>주소 : 서울특별시 서초구 서초대로 123, 4층
+<span>사업자등록번호 : 214-86-12341</span><br>주소 : 서울특별시 서초구 서초대로 123, 4층
 <p>대표전화 02-1234-5678 | 팩스 02-1234-5679 | 이메일 : help@barun.kr</p>
 <p>통신판매업 신고번호 : 2024-서울서초-0001</p>
 <a href="/partner">제휴 문의</a> <a href="mailto:biz@barun.kr">가맹 문의 메일</a></div></footer></body></html>`;
@@ -77,7 +77,7 @@ test("홈페이지 하단에서 사업자 정보를 읽고, 이메일은 남기�
   const i = P.parseFooter(FOOTER, "https://barun.kr/");
   assert.equal(i.biz_name, "(주)바른치과");
   assert.equal(i.ceo, "홍길동");
-  assert.equal(i.biz_no, "214-86-12345", "본문의 숫자가 아니라 하단의 번호");
+  assert.equal(i.biz_no, "214-86-12341", "본문의 숫자가 아니라 하단의 번호");
   assert.equal(i.address, "서울특별시 서초구 서초대로 123, 4층");
   assert.equal(i.phone, "02-1234-5678");
   assert.equal(i.mail_order_no, "2024-서울서초-0001");
@@ -87,7 +87,7 @@ test("홈페이지 하단에서 사업자 정보를 읽고, 이메일은 남기�
   const j = P.parseFooter("<footer>상호 : 좋은가게 sales@good.kr | 대표 : 김씨</footer>");
   assert.equal(j.biz_name, "좋은가게");
   // <footer> 가 없으면 문서 끝 쪽에서 찾는다
-  assert.equal(P.parseFooter(`<div>${"본문 ".repeat(10)}</div><div>사업자번호 110-81-00001 | 전화 1588-1234</div>`).biz_no, "110-81-00001");
+  assert.equal(P.parseFooter(`<div>${"본문 ".repeat(10)}</div><div>사업자번호 110-81-00005 | 전화 1588-1234</div>`).biz_no, "110-81-00005");
 });
 
 test("내부망 · IP · 지도/블로그 주소는 열지 않는다", () => {
@@ -106,7 +106,7 @@ test("5분 작업 — 몇 곳씩 하단 정보를 채우고, 지도 광고는 �
   assert.deepEqual(r, { opened: 2, found: 1 });
   assert.ok(!opened.some((u) => u.includes("map.naver")), "지도 주소는 열지 않는다");
   const rows = Object.fromEntries((await D.all(db, "SELECT * FROM powerlink_ads")).map((x) => [x.key, x]));
-  assert.equal(rows["barun.kr"].biz_no, "214-86-12345");
+  assert.equal(rows["barun.kr"].biz_no, "214-86-12341");
   assert.equal(rows["barun.kr"].biz_name, "속임", "저장 직전에도 이메일을 지운다");
   assert.ok(!JSON.stringify(rows).includes("@"), "DB 어디에도 이메일이 없다");
   assert.equal(rows["bad.kr"].footer_error, "응답 500");
@@ -115,7 +115,7 @@ test("5분 작업 — 몇 곳씩 하단 정보를 채우고, 지도 광고는 �
 });
 
 test("엑셀(CSV) — 수식으로 읽히지 않고, 하단 정보 칸이 붙는다", () => {
-  const csv = P.toCsv([{ name: "=HYPERLINK(\"x\")", url: "https://a.kr", ranks: "임플란트(1위)", days: 1, biz_no: "214-86-12345", inquiry_url: "https://a.kr/p" }]);
+  const csv = P.toCsv([{ name: "=HYPERLINK(\"x\")", url: "https://a.kr", ranks: "임플란트(1위)", days: 1, biz_no: "214-86-12341", inquiry_url: "https://a.kr/p" }]);
   assert.ok(csv.startsWith("﻿업체명,"));
   assert.match(csv, /사업자등록번호/);
   assert.match(csv, /"'=HYPERLINK\(""x""\)"/);
@@ -192,7 +192,7 @@ test("구글 시트 연결 — 주소 속 열쇠가 맞을 때만 표를 주고,
   await ensureSchema(env.DB);
   await P.addKeyword(env.DB, "임플란트");
   await P.collectKeyword(env.DB, "임플란트", { fetcher: fake({ "임플란트": [item("https://barun.kr", "바른치과", "t")] }) });
-  await D.run(env.DB, "UPDATE powerlink_ads SET biz_no='214-86-12345'");
+  await D.run(env.DB, "UPDATE powerlink_ads SET biz_no='214-86-12341'");
   assert.equal((await worker.fetch(new Request(B + "/powerlink/feed/anything"), env)).status, 404, "주소를 만들기 전엔 아무것도 안 준다");
   await s.post("/super/powerlink/feed", {});
   const html = await (await s.get("/super/powerlink")).text();
@@ -203,7 +203,7 @@ test("구글 시트 연결 — 주소 속 열쇠가 맞을 때만 표를 주고,
   assert.match(ok.headers.get("content-type"), /text\/csv/);
   const csv = await ok.text();
   assert.ok(csv.startsWith("업체명,"), "시트 첫 칸이 깨지지 않게 BOM 없이");
-  assert.match(csv, /barun\.kr/); assert.match(csv, /214-86-12345/);
+  assert.match(csv, /barun\.kr/); assert.match(csv, /214-86-12341/);
   assert.ok(!csv.includes("@"));
   assert.equal((await worker.fetch(new Request(url.slice(0, -1) + (url.endsWith("A") ? "B" : "A")), env)).status, 404, "한 글자만 달라도 안 준다");
   await s.post("/super/powerlink/feed", {});
@@ -448,7 +448,7 @@ test("이메일은 '확인용 · 발송 금지' 표시와 함께만 보이고, �
   const env = makeEnv();
   const s = await superLogin(env);
   await ensureSchema(env.DB);
-  await D.run(env.DB, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,email,email_source,footer_at) VALUES ('a.kr','가게','https://a.kr','2026-12-01','2026-12-01',1,'214-86-12345','biz@a.kr','commerce','2026-12-01 00:00:00')");
+  await D.run(env.DB, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,email,email_source,footer_at) VALUES ('a.kr','가게','https://a.kr','2026-12-01','2026-12-01',1,'214-86-12341','biz@a.kr','commerce','2026-12-01 00:00:00')");
   const html = await (await s.get("/super/powerlink")).text();
   assert.match(html, /이메일 biz@a\.kr <span class="badge badge-wait">확인용 · 영업 메일 발송 금지<\/span>/);
   assert.ok(!/mailto:biz@a\.kr/.test(html), "누르면 메일이 써지는 링크가 아니다");
@@ -596,3 +596,62 @@ test("5분 크론이 키워드 비어 있음 확인을 부른다", async () => {
   assert.match(src, /ensureKeywords\(await \(await import\("\.\/keys\.js"\)\)\.withStoredKeys\(env, env\.DB, null\), \{ nowMs: now \}\)/);
 });
 
+
+// ---------- 사업자번호를 더 잘 찾기 ----------
+test("사업자번호 — 공정위 링크 · 여러 표기 · 스크립트 데이터에서 찾고, 검산이 안 맞는 숫자는 버린다", () => {
+  assert.equal(P.validBizNo("1208147521"), "120-81-47521");
+  assert.equal(P.validBizNo("120-81-47520"), "", "마지막 자리가 틀리면 버린다");
+  assert.equal(P.validBizNo("010-1234-5678"), "", "전화번호는 사업자번호가 아니다");
+  // ① 하단 글자에는 없고 '사업자정보확인' 링크에만 있는 경우
+  assert.equal(P.parseFooter(`<footer>상호 : 가게 <a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=1208147521&amp;x=1">사업자정보확인</a></footer>`).biz_no, "120-81-47521");
+  // ② 여러 표기 — 점 · 띄어쓰기 · 붙여 쓰기 · 전각 숫자 · 영어 이름표
+  for (const t of ["사업자등록번호 120.81.47521", "사업자 등록 번호 : 120 81 47521", "사업자번호1208147521", "사업자 등록 번호 : １２０．８１．４７５２１", "Business License No. 120-81-47521", "등록번호) 120－81－47521"])
+    assert.equal(P.parseFooter(`<footer><p>${t}</p></footer>`).biz_no, "120-81-47521", t);
+  // ③ 화면을 스크립트로 그려 하단 글자가 HTML 에 없는 사이트
+  assert.equal(P.parseFooter(`<div id="app"></div><script>window.__DATA__={"shop":{"bizNo":"120-81-47521","name":"x"}}</script>`).biz_no, "120-81-47521");
+  // 검산이 안 맞는 이름표 없는 숫자는 줍지 않는다
+  assert.equal(P.parseFooter(`<footer>주문문의 123-45-67890</footer>`).biz_no, "");
+});
+
+test("첫 화면에 없으면 같은 사이트의 한 페이지를 더 본다 — 프레임 · 회사소개 · 상위 도메인 순, 다른 사이트로는 안 간다", () => {
+  const n = (h, u = "https://shop.kr/") => P.nextPageFor(h, u)?.toString() || "";
+  assert.equal(n(`<frameset><frame src="/main.html"></frameset>`), "https://shop.kr/main.html");
+  assert.equal(n(`<meta http-equiv="refresh" content="0; url=/home">`), "https://shop.kr/home");
+  assert.equal(n(`<a href="/company/about">회사 소개</a> <a href="https://evil.kr/about">회사소개</a>`), "https://shop.kr/company/about");
+  assert.equal(n(`<a href="https://other.kr/terms">이용약관</a>`), "", "다른 사이트의 페이지는 열지 않는다");
+  assert.equal(n(``, "https://landing.bossam.co.kr/"), "https://bossam.co.kr/", "광고용 하위 주소면 본 사이트 첫 화면");
+  assert.equal(n(``, "https://www.shop.kr/"), "");
+});
+
+test("홈페이지 읽기 — 첫 화면에 번호가 없으면 회사소개를 더 열어 빈 칸만 채운다 · 한 곳에 4번까지만", async () => {
+  const real = globalThis.fetch; const opened = [];
+  globalThis.fetch = async (u) => {
+    u = String(u); opened.push(u);
+    const html = u.endsWith("/about") ? "<footer>사업자등록번호 120-81-47521 | 대표 : 김바른</footer>"
+      : `<footer>상호 : 바른몰 | 대표 : 홍길동 | <a href="/about">회사소개</a></footer>`;
+    return new Response(html, { headers: { "content-type": "text/html" } });
+  };
+  try {
+    const r = await P.fetchFooter("https://barunmall.kr/");
+    assert.deepEqual(opened, ["https://barunmall.kr/", "https://barunmall.kr/about"]);
+    assert.equal(r.info.biz_no, "120-81-47521");
+    assert.equal(r.info.ceo, "홍길동", "첫 화면에서 읽은 칸은 덮지 않는다");
+    // 끝없이 넘겨 주는 사이트는 4번에서 멈춘다
+    opened.length = 0;
+    globalThis.fetch = async (u) => { opened.push(String(u)); return new Response("", { status: 302, headers: { location: `/r${opened.length}` } }); };
+    assert.match((await P.fetchFooter("https://loop.kr/")).error, /넘겨 주기/);
+    assert.equal(opened.length, P.FOOTER_FETCH_BUDGET);
+  } finally { globalThis.fetch = real; }
+});
+
+test("읽는 방식이 바뀌면 사업자번호를 못 찾았던 곳만 한 번 더 읽는다", async () => {
+  const env = await env0(); const db = env.DB;
+  const ins = (k, biz, err) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,footer_at,footer_error) VALUES (?,?,?,?,?,1,?,?,?)", k, k, `https://${k}/`, "2026-12-01", "2026-12-01", biz, "2026-12-05 00:00:00", err);
+  await ins("has.kr", "120-81-47521", ""); await ins("miss.kr", "", "하단에서 사업자 정보를 찾지 못함"); await ins("map.kr", "", "업체 홈페이지가 아님(지도 · 블로그 등)");
+  const opened = [];
+  await P.runFooterFill(env, { fetcher: async (u) => { opened.push(u); return { info: P.parseFooter("") }; }, limit: 8 });
+  assert.deepEqual(opened, ["https://miss.kr/"]);
+  opened.length = 0;
+  await P.runFooterFill(env, { fetcher: async (u) => { opened.push(u); return { info: P.parseFooter("") }; }, limit: 8 });
+  assert.deepEqual(opened, [], "한 번만");
+});
