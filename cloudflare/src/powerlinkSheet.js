@@ -9,11 +9,13 @@
 // - 구글 로그인: RS256 서명한 JWT → oauth2.googleapis.com/token (구글 공식 '서버 간' 방식). 외부 라이브러리 없음.
 import * as D from "./db.js";
 import { b64uFromBytes, bytesFromB64u } from "./crypto.js";
-import { listAds, toCsvRows } from "./powerlink.js";
+import { listAds, toCsvRows, listCompanies, companyRows } from "./powerlink.js";
 
 export const SHEET_ROWS = 10000;     // 시트로 보내는 최대 줄 수 (최근에 본 순)
 export const CHUNK = 2000;           // 한 번에 보내는 줄 수 (요청 크기를 작게)
 export const SYNC_EVERY_MIN = 60;
+// 맨 왼쪽 탭(광고주) 말고 함께 쓰는 탭 — 없으면 만든다. 이 탭들도 매번 통째로 다시 쓰니 메모는 다른 탭에.
+export const EXTRA_TABS = { email: "이메일 있는 업체", company: "업체 DB" };
 const K = { cfg: "powerlink_sheet_cfg", state: "powerlink_sheet_state" };
 const enc = new TextEncoder();
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -127,20 +129,38 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
   const fail = async (error) => { await setState(db, { ...st, at: new Date().toISOString(), error }); return { error }; };
   if (tok.error) return fail(tok.error);
   const auth = { authorization: `Bearer ${tok.data && tok.data.access_token}`, "content-type": "application/json" };
+  // 탭 하나를 통째로 다시 쓴다 — 2,000줄씩 보내고, 쓴 줄 아래는 끝까지 지운다(처음 연결한 시트에 원래 있던 줄이 남지 않게).
+  // tab 이 없으면 맨 왼쪽 탭.
+  const writeTab = async (tab, values) => {
+    const pre = tab ? `${encodeURIComponent(`'${tab}'`)}!` : "";
+    for (let i = 0; i < values.length; i += CHUNK) {
+      const r = await call(fetchImpl, `${SHEETS}/${cfg.id}/values/${pre}A${i + 1}?valueInputOption=RAW`,
+        { method: "PUT", headers: auth, body: JSON.stringify({ values: values.slice(i, i + CHUNK) }) }, cfg.email);
+      if (r.error) return r.error;
+    }
+    const r = await call(fetchImpl, `${SHEETS}/${cfg.id}/values/${pre}A${values.length + 1}:AZ:clear`, { method: "POST", headers: auth, body: "{}" }, cfg.email);
+    return r.error || "";
+  };
   const values = toCsvRows(await listAds(db, { limit: SHEET_ROWS }));
-  // 첫 시트(맨 왼쪽 탭)에 쓴다 — 범위에 탭 이름을 안 붙이면 첫 탭이다
-  for (let i = 0; i < values.length; i += CHUNK) {
-    const r = await call(fetchImpl, `${SHEETS}/${cfg.id}/values/A${i + 1}?valueInputOption=RAW`,
-      { method: "PUT", headers: auth, body: JSON.stringify({ values: values.slice(i, i + CHUNK) }) }, cfg.email);
+  const err = await writeTab(null, values);
+  if (err) return fail(err);
+  // 함께 쓰는 탭 — 없으면 만든다
+  const meta = await call(fetchImpl, `${SHEETS}/${cfg.id}?fields=sheets.properties.title`, { headers: auth }, cfg.email);
+  if (meta.error) return fail(meta.error);
+  const have = new Set(((meta.data && meta.data.sheets) || []).map((x) => x.properties && x.properties.title));
+  const missing = Object.values(EXTRA_TABS).filter((t) => !have.has(t));
+  if (missing.length) {
+    const r = await call(fetchImpl, `${SHEETS}/${cfg.id}:batchUpdate`, { method: "POST", headers: auth,
+      body: JSON.stringify({ requests: missing.map((title) => ({ addSheet: { properties: { title } } })) }) }, cfg.email);
     if (r.error) return fail(r.error);
   }
-  // 쓴 줄 아래는 끝까지 지운다. 지난번 줄 수만 믿으면, 처음 연결했을 때 시트에 원래 있던 줄(손으로 넣은 것 등)이
-  // 새 머리줄 아래에 그대로 남아 칸이 어긋난 채로 섞인다 — 실제로 그렇게 났다.
-  {
-    const r = await call(fetchImpl, `${SHEETS}/${cfg.id}/values/A${values.length + 1}:AZ:clear`, { method: "POST", headers: auth, body: "{}" }, cfg.email);
-    if (r.error) return fail(r.error);
+  const emailRows = toCsvRows(await listAds(db, { hasEmail: true, limit: SHEET_ROWS }));
+  const companies = companyRows(await listCompanies(db, { limit: SHEET_ROWS }));
+  for (const [tab, v] of [[EXTRA_TABS.email, emailRows], [EXTRA_TABS.company, companies]]) {
+    const e = await writeTab(tab, v);
+    if (e) return fail(e);
   }
-  await setState(db, { at: new Date().toISOString(), rows: values.length, error: "" });
+  await setState(db, { at: new Date().toISOString(), rows: values.length, emails: emailRows.length - 1, companies: companies.length - 1, error: "" });
   return { rows: values.length };
 }
 

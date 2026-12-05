@@ -291,7 +291,7 @@ test("시트에 쓰기 — 구글 로그인(서명 확인) → 2,000줄씩 → �
   const r1 = await G.pushToSheet(env, db, { fetchImpl });
   assert.deepEqual(r1, { rows: 2501 });
   assert.ok(calls.some((c) => c.u.endsWith("/values/A2502:AZ:clear")), "처음 쓸 때도 아래에 원래 있던 줄을 지운다(손으로 넣은 줄이 남지 않게)");
-  const puts = calls.filter((c) => c.init.method === "PUT");
+  const puts = calls.filter((c) => c.init.method === "PUT" && !c.u.includes("'"));   // 맨 왼쪽 탭(이름 없는 범위)만
   assert.deepEqual(puts.map((c) => c.u.replace(/^.*\/values\//, "")), ["A1?valueInputOption=RAW", "A2001?valueInputOption=RAW"]);
   const first = JSON.parse(puts[0].init.body).values;
   assert.equal(first.length, 2000);
@@ -703,4 +703,46 @@ test("이메일 조회 응답 — 영업 상태(폐업 등)를 남기고, 가려
   const csv = P.toCsv(await P.listAds(db, {}));
   assert.match(csv.split("\r\n")[0], /영업 상태\(국세청\)/);
   assert.match(csv, /공공 기록에 있으나 가려짐/);
+});
+
+
+test("이메일 있는 업체만 · 업체 DB(사업자번호 기준 회사당 한 줄) — 화면 · 엑셀 · 시트 탭", async () => {
+  const base = await env0(); const db = base.DB;
+  const ins = (k, name, biz, email, kw) => D.run(db, `INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,biz_name,email,email_source,biz_status,ad_types)
+    VALUES (?,?,?,?,?,1,?,?,?,?,?,'파워링크')`, k, name, "https://" + k, "2026-12-05", "2026-12-05", biz, biz ? "(주)바른" : "", email, email ? "commerce" : "", biz ? "계속" : "");
+  await ins("a.kr", "바른치과 강남", "120-81-47521", "help@barun.kr");
+  await ins("b.kr", "바른치과 서초", "120-81-47521", "");          // 같은 회사의 다른 홈페이지
+  await ins("c.kr", "다른가게", "214-86-12341", "");
+  await ins("d.kr", "번호없음", "", "");
+  for (const [k, kw] of [["a.kr", "임플란트"], ["b.kr", "치아교정"], ["c.kr", "원피스"]])
+    await D.run(db, "INSERT INTO powerlink_hits VALUES (date('now'), ?, 1, ?)", kw, k);
+  assert.deepEqual((await P.listAds(db, { hasEmail: true })).map((r) => r.key), ["a.kr"]);
+  const cos = await P.listCompanies(db);
+  assert.equal(cos.length, 2, "번호 없는 광고는 업체 DB 에 안 들어가고, 같은 번호는 한 줄로");
+  const barun = cos.find((c) => c.biz_no === "120-81-47521");
+  assert.equal(barun.sites, 2);
+  assert.equal(barun.email, "help@barun.kr");
+  assert.deepEqual(barun.keywords.split(", ").sort(), ["임플란트", "치아교정"]);
+  assert.deepEqual((await P.listCompanies(db, { hasEmail: true })).map((c) => c.biz_no), ["120-81-47521"]);
+  const csv = P.companyCsv(cos);
+  assert.match(csv.split("\r\n")[0], /^\uFEFF사업자등록번호,상호,대표자/);
+
+  // 시트: 맨 왼쪽 탭 + '이메일 있는 업체' + '업체 DB' — 없는 탭은 만든다
+  const sa = await serviceAccount();
+  await G.saveConfig(base, db, { sheet: SHEET, json: sa.json });
+  const calls = [];
+  const fetchImpl = async (u, init = {}) => {
+    u = String(u); calls.push({ u, init });
+    if (u.startsWith("https://oauth2")) return new Response(JSON.stringify({ access_token: "t" }));
+    if (u.includes("?fields=sheets.properties.title")) return new Response(JSON.stringify({ sheets: [{ properties: { title: "광고주" } }, { properties: { title: "이메일 있는 업체" } }] }));
+    return new Response("{}");
+  };
+  await G.pushToSheet(base, db, { fetchImpl });
+  const add = calls.find((c) => c.u.endsWith(":batchUpdate"));
+  assert.deepEqual(JSON.parse(add.init.body).requests.map((r) => r.addSheet.properties.title), ["업체 DB"], "없는 탭만 만든다");
+  const put = (tab) => calls.find((c) => c.init.method === "PUT" && c.u.includes(encodeURIComponent(`'${tab}'`)));
+  assert.equal(JSON.parse(put("이메일 있는 업체").init.body).values.length, 2, "머리줄 + 이메일 있는 1곳");
+  assert.equal(JSON.parse(put("업체 DB").init.body).values.length, 3, "머리줄 + 회사 2곳");
+  const st = await G.getState(db);
+  assert.equal(st.emails, 1); assert.equal(st.companies, 2);
 });

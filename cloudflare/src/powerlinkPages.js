@@ -40,6 +40,7 @@ function filters(query) {
     keyword: P.cleanKeyword(query.get("kw")),
     onlyNew: query.get("new") === "1",
     inquiry: query.get("inq") === "1",
+    hasEmail: query.get("em") === "1",
     shop: query.get("shop") === "1",
     q: String(query.get("q") || "").trim().slice(0, 40),
   };
@@ -79,15 +80,17 @@ export async function superPowerlink(ctx) {
   </section>`;
 
   const kwOpts = [`<option value="">모든 키워드</option>`, ...kws.map((k) => `<option value="${esc(k.keyword)}"${k.keyword === f.keyword ? " selected" : ""}>${esc(k.keyword)}</option>`)].join("");
-  const qs = new URLSearchParams(Object.entries({ kw: f.keyword, new: f.onlyNew ? "1" : "", inq: f.inquiry ? "1" : "", shop: f.shop ? "1" : "", q: f.q }).filter(([, v]) => v)).toString();
+  const qs = new URLSearchParams(Object.entries({ kw: f.keyword, new: f.onlyNew ? "1" : "", inq: f.inquiry ? "1" : "", em: f.hasEmail ? "1" : "", shop: f.shop ? "1" : "", q: f.q }).filter(([, v]) => v)).toString();
   const filterForm = `<form method="get" action="${HERE}" class="pill-row">
       <select name="kw" aria-label="키워드">${kwOpts}</select>
       <input type="search" name="q" value="${esc(f.q)}" maxlength="40" placeholder="업체명 · 주소 검색" aria-label="검색" />
       <label class="check"><input type="checkbox" name="new" value="1"${f.onlyNew ? " checked" : ""} /> 오늘 처음 본 곳만</label>
       <label class="check"><input type="checkbox" name="inq" value="1"${f.inquiry ? " checked" : ""} /> 제휴 · 가맹 문의 창구 있는 곳만</label>
+      <label class="check"><input type="checkbox" name="em" value="1"${f.hasEmail ? " checked" : ""} /> 이메일 있는 곳만</label>
       <label class="check"><input type="checkbox" name="shop" value="1"${f.shop ? " checked" : ""} /> 쇼핑검색광고에 나온 곳만</label>
       <button class="btn btn-ghost btn-sm">보기</button>
       <a class="btn btn-ghost btn-sm" href="${HERE}/export${qs ? "?" + qs : ""}">엑셀(CSV) 받기</a>
+      <a class="btn btn-ghost btn-sm" href="${HERE}/export?view=company${f.hasEmail ? "&amp;em=1" : ""}" title="사업자등록번호 기준으로 회사당 한 줄">업체 DB 엑셀 받기</a>
     </form>`;
 
   const today = P.kstToday();
@@ -138,6 +141,14 @@ export async function superPowerlink(ctx) {
 
 export async function superPowerlinkExport(ctx) {
   const f = filters(ctx.query);
+  if (ctx.query.get("view") === "company") {
+    const name = `powerlink-companies-${P.kstToday()}.csv`;
+    return new Response(P.companyCsv(await P.listCompanies(ctx.db, { hasEmail: f.hasEmail })), { headers: {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="powerlink-companies.csv"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "cache-control": "no-store",
+    } });
+  }
   const rows = await P.listAds(ctx.db, { ...f, limit: 50000 });
   const name = `powerlink-${P.kstToday()}${f.keyword ? "-" + f.keyword : ""}.csv`;
   return new Response(P.toCsv(rows), { headers: {
@@ -305,7 +316,9 @@ function sheetPanel(ctx, token, cfg, st) {
       </form>
       ${cfg ? `<form method="post" action="${HERE}/sheet/clear" onsubmit="return confirm('시트 연결을 끊을까요? 시트에 이미 들어간 내용은 남습니다.')">${hid}<button class="btn btn-ghost btn-sm">연결 끊기</button></form>` : ""}
     </details>
-    <p class="panel-hint">시트는 비공개로 둬도 됩니다. 맨 왼쪽 탭에 최근에 본 순으로 ${G.SHEET_ROWS.toLocaleString()}곳까지 통째로 다시 씁니다 — 그 탭에 손으로 적은 것은 지워지니, 메모는 다른 탭에 하세요.</p>`;
+    <p class="panel-hint">시트는 비공개로 둬도 됩니다. 탭 세 개를 1시간마다 통째로 다시 씁니다 —
+      맨 왼쪽 탭(광고주, 최근에 본 순 ${G.SHEET_ROWS.toLocaleString()}곳) · '${G.EXTRA_TABS.email}' · '${G.EXTRA_TABS.company}'(사업자등록번호 기준 회사당 한 줄).
+      이 탭들에 손으로 적은 것은 지워지니, 메모는 다른 탭('영업 진행' 등)에 하세요.</p>`;
   // ② 수식 한 줄 — 설정 없이
   const formula = token ? `=IMPORTDATA("${feedUrl(ctx, token)}")` : "";
   const feed = `<h3>② 설정 없이 수식 한 줄로</h3>

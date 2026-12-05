@@ -245,8 +245,9 @@ export const purgeHits = (env, today = kstToday()) =>
 
 // ---- 읽기 ----
 /** 광고주 목록. keyword 를 주면 그 키워드에 걸린 적 있는 곳만, onlyNew 면 오늘 처음 본 곳만. */
-export async function listAds(db, { keyword = "", onlyNew = false, inquiry = false, shop = false, q = "", today = kstToday(), limit = 1000 } = {}) {
+export async function listAds(db, { keyword = "", onlyNew = false, inquiry = false, shop = false, hasEmail = false, q = "", today = kstToday(), limit = 1000 } = {}) {
   const where = [], args = [];
+  if (hasEmail) where.push("a.email != ''");
   if (shop) where.push("instr(a.ad_types, '쇼핑') > 0");
   if (inquiry) where.push("a.inquiry_url != ''");
   if (keyword) { where.push("a.key IN (SELECT key FROM powerlink_hits WHERE keyword=?)"); args.push(keyword); }
@@ -767,3 +768,36 @@ export async function runEmailLookup(env, { fetchImpl = fetch, nowMs = Date.now(
   await D.setSetting(db, EMAIL_STATE, JSON.stringify(st));
   return st;
 }
+
+// ---- 업체 DB — 사업자번호 기준으로 회사당 한 줄 ----
+// 광고주 표는 광고(홈페이지) 단위라, 한 회사가 홈페이지 여러 개로 광고하면 여러 줄이 된다.
+// 여기서는 사업자등록번호로 묶어 회사당 한 줄로 만든다(번호를 못 읽은 광고는 들어오지 않는다).
+export async function listCompanies(db, { hasEmail = false, limit = 20000 } = {}) {
+  const rows = await D.all(db, `SELECT biz_no,
+      MAX(biz_name) AS biz_name, MAX(ceo) AS ceo, MAX(address) AS address, MAX(phone) AS phone, MAX(mail_order_no) AS mail_order_no,
+      MAX(email) AS email, MAX(email_source) AS email_source, MAX(email_masked) AS email_masked, MAX(biz_status) AS biz_status,
+      MAX(inquiry_url) AS inquiry_url, COUNT(*) AS sites, GROUP_CONCAT(name, ' / ') AS names, GROUP_CONCAT(url, ' ') AS urls,
+      GROUP_CONCAT(ad_types, ',') AS types, MIN(first_seen) AS first_seen, MAX(last_seen) AS last_seen
+    FROM powerlink_ads WHERE biz_no != '' ${hasEmail ? "AND email != ''" : ""}
+    GROUP BY biz_no ORDER BY MAX(last_seen) DESC, COUNT(*) DESC, MAX(biz_name) LIMIT ?`, limit);
+  // 회사가 광고에 걸린 키워드 — 최근 30일, 회사마다 묻지 않고 한 번에
+  const kw = await D.all(db, `SELECT a.biz_no, h.keyword FROM powerlink_hits h JOIN powerlink_ads a ON a.key = h.key
+    WHERE a.biz_no != '' AND h.day >= date('now', '-30 days') GROUP BY a.biz_no, h.keyword`);
+  const by = new Map();
+  for (const k of kw) { if (!by.has(k.biz_no)) by.set(k.biz_no, []); by.get(k.biz_no).push(k.keyword); }
+  for (const r of rows) {
+    r.keywords = (by.get(r.biz_no) || []).join(", ");
+    r.types = [...new Set(String(r.types || "").split(",").filter(Boolean))].join(",");
+  }
+  return rows;
+}
+
+export function companyRows(rows) {
+  const head = ["사업자등록번호", "상호", "대표자", "주소", "대표 전화", "통신판매업 신고번호", `이메일 (${EMAIL_WARN})`, "이메일 출처",
+    "영업 상태(국세청)", "광고 종류", "광고 홈페이지 수", "광고에 쓴 업체명", "홈페이지", "광고 키워드(최근 30일)", "제휴·가맹 문의 페이지", "처음 본 날", "마지막 본 날"];
+  const body = rows.map((r) => [r.biz_no, r.biz_name, r.ceo, r.address, r.phone, r.mail_order_no, r.email,
+    r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : r.email_masked ? "공공 기록에 있으나 가려짐" : "",
+    r.biz_status, r.types, r.sites, r.names, r.urls, r.keywords, r.inquiry_url, r.first_seen, r.last_seen].map((v) => String(v ?? "")));
+  return [head, ...body];
+}
+export const companyCsv = (rows) => "\uFEFF" + companyRows(rows).map((r) => r.map((v) => cell(/^[=+\-@\t]/.test(v) ? "'" + v : v)).join(",")).join("\r\n") + "\r\n";
