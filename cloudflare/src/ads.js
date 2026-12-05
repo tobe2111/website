@@ -1392,18 +1392,17 @@ export const AUTOPILOT_WARMUP_DAYS = 14;
 const WARM_SKIP_TASKS = ["copy", "expand"];   // 켠 뒤 2주 동안 쉬는 일 (나머지는 하되 광고비가 늘어나는 조치만 막음)
 export const BRAKE_RATIO = 1.4;
 // 광고비를 늘리는 조치 전에 갖춰야 할 것: 전환 추적(매출 · 문의를 셈) · 업체명이 다른 말과 겹치면 업체명 키워드 지정 · 하루 상한
-// 시장 달력(엔진이 작년 같은 때 이 계정 성과로 계산) · 데이터랩 수요 예측 → 늘리는 한도 배수
+// 시장 달력(엔진이 작년 같은 때 이 계정 성과로 계산) · 데이터랩 수요 예측 → 늘리는 한도 배수.
+// 넓히기만 함: 시뮬레이션(계절 ±40% · 150개)에서 비수기에 좁히면(×0.5) 이익이 조금 줄었음(−0.4%) — 비수기는 엔진의 판단이 알아서 줄임
 export function seasonFactor(report, today = kstToday()) {
   const s = (report && report.season) || null, dm = (report && report.demand) || null;
   let mul = 1, why = "";
   const n = s && Number.isFinite(Number(s.next14)) ? Number(s.next14) : dm && Number.isFinite(Number(dm.next4)) ? Number(dm.next4) : null;
   if (n != null && n >= 0.2) { mul = 1.5; why = `성수기 앞 (작년 다음 2주 수요 +${Math.round(n * 100)}%)`; }
-  else if (n != null && n <= -0.2) { mul = 0.5; why = `비수기 (작년 다음 2주 수요 ${Math.round(n * 100)}%)`; }
   for (const e of (s && Array.isArray(s.events) ? s.events : [])) {
     const gap = dayNum(String(e.date)) - dayNum(today);
     if (gap < -1 || gap > 3) continue;                          // 그날 사흘 전부터 다음 날까지
     if (Number(e.lift) >= 0.3 && mul < 1.5) { mul = 1.5; why = `${e.name} 앞 (작년 그날 수요 +${Math.round(e.lift * 100)}%)`; }
-    if (Number(e.lift) <= -0.3) { mul = Math.min(mul, 0.5); why = `${e.name} 앞 (작년 그날 수요 ${Math.round(e.lift * 100)}%)`; }
   }
   return { mul, why };
 }
@@ -1525,7 +1524,8 @@ const BRAND_TOP_RANK = 1.5;      // 엔진(revate optimize.BRAND_TOP)과 같게
 // 1시간마다 이상 감지가 오늘 키워드별 광고비를 보고: 이미 '평소 하루치의 3배' 넘게 썼고(1만원 이상) 오늘 전환이 0이면
 // 그 키워드 입찰가를 30% 낮추고(그날만), 다음 날 아침 자동 운영이 원래 값으로 되돌린 뒤 평소대로 판단.
 // 업체명 키워드 · 늘리는 중(증액)인 키워드는 빼고, 하루 고객당 5개까지.
-export const RUNAWAY_RATIO = 3, RUNAWAY_MIN = 10000, RUNAWAY_MAX_PER_DAY = 5;
+// 시뮬레이션(돈 새는 날이 5%인 시장 · 150개): 3배 · 20% 낮춤이 이익 +1.0% · +6.4% 로 30%(+0.8% · +1.4%)보다 나음 · 평소엔 거의 0
+export const RUNAWAY_RATIO = 3, RUNAWAY_CUT = 0.2, RUNAWAY_MIN = 10000, RUNAWAY_MAX_PER_DAY = 5;
 export function runawayWatchItems(client, report) {
   if (!client || !client.autopilot || !isManaged(client) || !report) return [];
   const days = Number((report.period || {}).days) > 0 ? Number(report.period.days) : 28;
@@ -1549,8 +1549,8 @@ export async function runawayRun(env, db, client, list, today = kstToday(), extr
   for (const x of cands) {
     if (!(await takeQuota(db, `runaway:${client.customer_id}`, RUNAWAY_MAX_PER_DAY, today))) break;
     const item = (report.items || []).find((i) => String(i.id) === x.id);
-    // 그날만 낮추는 조치라 리포트 판정(유지 등)과 상관없이 '감액'으로 · 한 번에 30%
-    const rep = { ...report, settings: { ...(report.settings || {}), step: MAX_CHANGE }, items: (report.items || []).map((i) => (String(i.id) === x.id ? { ...i, verdict: "감액", suggestedBid: 0 } : i)) };
+    // 그날만 낮추는 조치라 리포트 판정(유지 등)과 상관없이 '감액'으로 · 한 번에 20%
+    const rep = { ...report, settings: { ...(report.settings || {}), step: RUNAWAY_CUT }, items: (report.items || []).map((i) => (String(i.id) === x.id ? { ...i, verdict: "감액", suggestedBid: 0 } : i)) };
     const pv = await applyAction(env, db, client, { itemId: x.id, op: "bid_down", preview: true }, rep, opts);
     if (!pv || !pv.preview) { skipped.push({ name: item && item.name, reason: (pv && pv.error) || "미리보기 실패" }); continue; }
     const r = await applyAction(env, db, client, { itemId: x.id, op: "bid_down", expected: String(pv.after) }, rep, opts);

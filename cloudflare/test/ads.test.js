@@ -1690,16 +1690,16 @@ test("이익 브레이크: 자동 운영 뒤 최근 7일 이익이 그 전 2주�
   assert.equal(await A.autoBrake(db, c), "");                                  // 비슷하면 안 섬
 });
 
-test("시장 달력: 성수기 앞 · 수요 느는 날 앞엔 늘리는 한도 ×1.5, 비수기 · 수요 주는 날 앞엔 ×0.5", () => {
+test("시장 달력: 성수기 앞 · 수요 느는 날 앞엔 늘리는 한도 ×1.5 (비수기에 좁히지는 않음 — 시뮬레이션에서 손해)", () => {
   assert.equal(A.seasonFactor({}).mul, 1);
   assert.equal(A.seasonFactor({ season: { next14: 0.35, events: [] } }).mul, 1.5);
-  assert.equal(A.seasonFactor({ season: { next14: -0.3, events: [] } }).mul, 0.5);
+  assert.equal(A.seasonFactor({ season: { next14: -0.3, events: [] } }).mul, 1);
   assert.equal(A.seasonFactor({ demand: { next4: 0.25 } }).mul, 1.5);                       // 데이터랩 예측만 있을 때
   const ev = { season: { next14: 0, events: [{ name: "크리스마스", date: "2026-12-25", lift: 0.6 }] } };
   assert.equal(A.seasonFactor(ev, "2026-12-22").mul, 1.5);
   assert.match(A.seasonFactor(ev, "2026-12-22").why, /크리스마스/);
   assert.equal(A.seasonFactor(ev, "2026-12-15").mul, 1);                                      // 아직 먼 날
-  assert.equal(A.seasonFactor({ season: { next14: 0.3, events: [{ name: "추석", date: "2026-09-25", lift: -0.5 }] } }, "2026-09-23").mul, 0.5);
+  assert.equal(A.seasonFactor({ season: { next14: 0.3, events: [{ name: "추석", date: "2026-09-25", lift: -0.5 }] } }, "2026-09-23").mul, 1.5);
 });
 
 test("AI 관리 성적표: 켠 날 앞뒤 같은 길이 하루 이익 비교 · 같은 기간 다른 업체 변화(가운데 값)로 계절 보정", async () => {

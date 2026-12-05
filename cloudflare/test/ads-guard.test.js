@@ -1000,7 +1000,7 @@ test("자동 브레이크: 자동 운영이 바꾼 뒤 실제 광고비가 3일 
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
 
-test("돈 새는 키워드: 오늘 평소 하루치 3배 넘게 쓰고 전환 0이면 그날만 30% 낮추고, 다음 날 아침 원래대로", async () => {
+test("돈 새는 키워드: 오늘 평소 하루치 3배 넘게 쓰고 전환 0이면 그날만 20% 낮추고, 다음 날 아침 원래대로", async () => {
   await A.syncClients(env.DB, [{ id: "5201", name: "급증" }]);
   await D.run(env.DB, "UPDATE ads_clients SET enabled=0, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5201'");
   const c = await A.getClient(env.DB, "5201");
@@ -1019,7 +1019,7 @@ test("돈 새는 키워드: 오늘 평소 하루치 3배 넘게 쓰고 전환 0�
   assert.equal(r.done.length, 0);
   r = await A.runawayRun(envKeys, env.DB, c, [{ id: "nkw-r1", today: 12000, conv: 0 }], "2026-12-06", fx);
   assert.equal(r.done.length, 1, JSON.stringify(r));
-  assert.equal(store["nkw-r1"].bidAmt, 700);
+  assert.equal(store["nkw-r1"].bidAmt, 800);
   // 다음 날 아침: 원래대로
   await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE customer_id='5201'", new Date(Date.now() - 86400000).toISOString());
   const back = await A.runawayRestore(envKeys, env.DB, c, fx, new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10));
