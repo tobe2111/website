@@ -832,3 +832,30 @@ test("새로 동의한 곳은 이미 읽었어도 하단을 다시 읽는다", a
   assert.equal(await P.saveConsents(db, [{ biz_no: "110-81-00005" }]), 0, "같은 동의는 한 번만");
 });
 
+
+test("하단 칸 다듬기 — 이름표 찌꺼기 · 꼬리 기호 · 직함 · 안내문은 버리고, 쓸 만한 값만 남긴다(실측 사례)", () => {
+  const t = (o) => P.tidyFooter({ biz_name: "", ceo: "", address: "", mail_order_no: "", ...o });
+  assert.equal(t({ biz_name: "(상호)" }).biz_name, "");
+  assert.equal(t({ biz_name: "(상호) : 주식회사 알엔씨 오토모빌" }).biz_name, "주식회사 알엔씨 오토모빌");
+  assert.equal(t({ biz_name: "주식회사 파마셀 ㅣ" }).biz_name, "주식회사 파마셀");
+  assert.equal(t({ biz_name: "명" }).biz_name, "");
+  assert.equal(t({ ceo: "이사" }).ceo, "");
+  assert.equal(t({ ceo: "홍길동 대표" }).ceo, "홍길동");
+  assert.equal(t({ ceo: "김한준, 문성철" }).ceo, "김한준, 문성철");
+  assert.equal(t({ address: "작성 4. 괄호가 열고닫힘이 올바르도록 주의하여 사용하세요. 5. 수정 후 우측상단" }).address, "", "편집 안내문은 주소가 아니다");
+  assert.equal(t({ address: "서울 구로구 디지털로30길 28" }).address, "서울 구로구 디지털로30길 28");
+  assert.equal(t({ mail_order_no: "번호" }).mail_order_no, "");
+  assert.equal(t({ mail_order_no: "제 2023-서울강남-06642호 [사업자정보확인]" }).mail_order_no, "제 2023-서울강남-06642호");
+});
+
+test("읽는 방식 3판 — 이미 읽어 둔 칸도 DB 안에서 한 번 다듬는다(다시 열지 않음)", async () => {
+  const env = await env0(); const db = env.DB;
+  await D.setSetting(db, "powerlink_footer_v", "2");
+  await D.run(db, `INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,biz_name,ceo,mail_order_no,footer_at)
+    VALUES ('x.kr','x','https://x.kr','2026-12-05','2026-12-05',1,'120-81-47521','(상호) : 주식회사 엑스','이사','번호','2026-12-05 00:00:00')`);
+  const opened = [];
+  await P.runFooterFill(env, { fetcher: async (u) => { opened.push(u); return { info: P.parseFooter("") }; } });
+  assert.deepEqual(opened, [], "사업자번호가 있는 곳은 다시 열지 않는다");
+  const r = await D.first(db, "SELECT biz_name, ceo, mail_order_no FROM powerlink_ads WHERE key='x.kr'");
+  assert.deepEqual({ ...r }, { biz_name: "주식회사 엑스", ceo: "", mail_order_no: "" });
+});
