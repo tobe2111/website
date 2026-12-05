@@ -282,9 +282,9 @@ const BLOG_NAME = { ko: "유어팀 블로그", en: "UrTeam Insights" };
 
 // ── 구조화 데이터 (JSON-LD) ───────────────────────────────
 // 검색엔진 · AI 가 "누가 · 무엇을 · 어디서" 를 기계로 읽게 한다. 회사 정보는 site.json 의 org 에서 온다.
-const SERVICE = /^\/(distribution|export|marketing|3d-printing|homepage)\/([\w-]+\/)?$/;
+const SERVICE = /^\/(ax|distribution|export|marketing|3d-printing|homepage)\/([\w-]+\/)?$/;
 // 회사의 큰 사업 분야 (회사 정보의 '서비스 목록'과 llms.txt 의 '사업 분야'에 쓴다). 그 언어에 있는 페이지만 나온다
-const LINES = ["/distribution/", "/marketing/", "/3d-printing/", "/homepage/", "/3d-tools/"];
+const LINES = ["/ax/", "/distribution/", "/marketing/", "/3d-printing/", "/homepage/", "/3d-tools/"];
 const AREA = {
   "/distribution/": { ko: ["대한민국", "미국", "인도", "중국", "동남아시아", "중동", "일본", "유럽"], en: ["South Korea", "United States", "India", "China", "Southeast Asia", "Middle East", "Japan", "Europe"] },
   "/marketing/global-patients/": { ko: ["대한민국", "중국"], en: ["South Korea", "China"] },
@@ -682,6 +682,7 @@ function renderRaw(raw, file, route, lang, post, hub) {
 // 상품 · 서비스 페이지 맨 아래(상담 안내 바로 위)에 그 주제의 최신 글 3편을 붙인다.
 // [블로그 주제(전체 보기가 가는 곳), 이 페이지에 맞는 글을 고르는 조건]. 조건에 맞는 글이 3편이 안 되면 같은 주제의 최신 글로 채운다.
 const PAGE_TOPIC = {
+  "/ax/": ["마케팅 전략 · 성과", (p) => /ai-|report|in-house|conversion-tracking|utm|kpi/.test(p.slug) && p.category === "마케팅 전략 · 성과"],
   "/marketing/": ["마케팅 전략 · 성과", (p) => p.category === "마케팅 전략 · 성과"],
   "/marketing/naver/": ["네이버 광고", (p) => p.category === "네이버 광고"],
   "/marketing/ai-marketing/": ["네이버 광고", (p) => /roas|conversion|report|bid|negative|keyword|coupang/.test(p.slug) && /광고/.test(p.category)],

@@ -2949,3 +2949,35 @@ html.pop-open { overflow: hidden; }
 .bgate__done { display: grid; gap: 14px; }
 .bgate__done p { margin: 0; font-size: 15px; color: var(--ink-2); }
 .bgate [hidden] { display: none !important; }
+
+/* ═══ AX 컨설팅 (/ax/) + 첫 화면 AX 소개 — 2026-12 사장님 요청: AX 를 대표 사업으로 ═══ */
+.ax-hero__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: center; }
+.ax-live { margin: 0; padding: clamp(22px, 2.6vw, 30px); border-radius: 18px; background: var(--dark); color: #fff; }
+.ax-live__cap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid rgba(255, 255, 255, .14); font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, .78); }
+.ax-live__cap b { display: inline-flex; align-items: center; gap: 7px; flex: none; font-size: 12.5px; font-weight: 600; color: #8fb0ff; }
+.ax-live__cap b i { width: 7px; height: 7px; border-radius: 50%; background: #5b83ff; box-shadow: 0 0 0 0 rgba(91, 131, 255, .6); animation: axPulse 2s infinite; }
+@keyframes axPulse { 70% { box-shadow: 0 0 0 8px rgba(91, 131, 255, 0); } 100% { box-shadow: 0 0 0 0 rgba(91, 131, 255, 0); } }
+.ax-live__list { list-style: none; margin: 0; padding: 0; }
+.ax-live__list li { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: baseline; padding: 13px 0; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.ax-live__list li:last-child { border-bottom: 0; padding-bottom: 2px; }
+.ax-live__list span { font-size: 12.5px; color: rgba(255, 255, 255, .66); }
+.ax-live__list b { font-size: 15px; font-weight: 600; line-height: 1.45; }
+.ax-rules ul { margin-top: 14px; padding-left: 1.2em; display: grid; gap: 10px; line-height: 1.75; color: var(--ink-2); }
+.ax-rules li b { color: var(--ink); }
+.ax-proof { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 2.4vw, 32px); }
+.ax-proof__item { display: flex; flex-direction: column; padding: clamp(24px, 2.6vw, 34px); border: 1px solid var(--line); border-top: 2px solid var(--ink); background: #fff; }
+.ax-proof__k { font-size: 14px; font-weight: 600; color: var(--accent); margin-bottom: 10px; }
+.ax-proof__item h3 { font-size: clamp(18px, 1.5vw, 21px); font-weight: 600; letter-spacing: -.02em; line-height: 1.45; }
+.ax-proof__item > p:not(.ax-proof__k) { margin-top: 10px; font-size: 16px; color: var(--muted); }
+.ax-chain { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ax-chain li { font-size: 13px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: var(--bg-2); color: var(--ink-2); }
+.ax-chain li + li::before { content: "→"; margin: 0 8px 0 -2px; color: var(--accent); }
+.ax-proof__go { margin-top: auto; padding-top: 18px; font-size: 15px; font-weight: 600; color: var(--accent); }
+.ax-proof__go:hover, .ax-svc__go:hover { text-decoration: underline; }
+.ax-note { margin-top: 20px; font-size: 14px; color: var(--muted); }
+.ax-svc .card { display: flex; flex-direction: column; }
+.ax-svc__go { margin-top: auto; padding-top: 16px; font-size: 15px; font-weight: 600; color: var(--accent); }
+@media (max-width: 960px) { .ax-hero__grid { grid-template-columns: 1fr; } .ax-live { max-width: 560px; } }
+@media (max-width: 860px) { .ax-proof { grid-template-columns: 1fr; } }
+@media (min-width: 861px) and (max-width: 1100px) { .ax-svc { grid-template-columns: repeat(2, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .ax-live__cap b i { animation: none; } }
