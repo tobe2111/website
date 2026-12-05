@@ -206,7 +206,7 @@ ${(p.colors || []).length ? `<label class="fld">색상<select data-opt>${p.color
     return `<form class="nt" data-notify><p class="nt__h"><b>출시 알림 받기</b><span>${esc(lead)} 판매를 여는 날 문자로 알려 드릴게요.</span></p>
 <input type="hidden" name="message" value="[쇼핑몰 출시 알림] ${esc(BRAND[brand].ko)} ${esc(name)}${sku ? " (" + esc(sku) + ")" : ""}"><input type="hidden" name="funnel" value="shop-notify"><input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
 <div class="nt__row"><label class="fld"><span class="sr">이름</span><input name="name" placeholder="이름" autocomplete="name" required maxlength="40"></label><label class="fld"><span class="sr">휴대폰 번호</span><input name="phone" placeholder="휴대폰 번호" autocomplete="tel" inputmode="tel" required maxlength="20"></label></div>
-<label class="agree"><input type="checkbox" required> 출시 알림을 위해 이름 · 휴대폰 번호를 모으는 데 동의해요 (알림 뒤 1년 안에 지워요)</label>
+<label class="agree"><input type="checkbox" required> 알림을 보내기 위해 이름 · 휴대폰 번호를 모으는 데 동의해요 (알림 뒤 1년 안에 지워요)</label>
 <button class="btn btn--main">알림 신청</button><p class="nt__msg" role="status" aria-live="polite"></p></form>`;
   }
   function reviewSec(sku) { // 구매 후기 — 손님 화면 스크립트가 /api/shop/reviews 로 채운다 (후기가 없으면 숨김)
@@ -231,11 +231,12 @@ ${(p.colors || []).length ? `<label class="fld">색상<select data-opt>${p.color
 <div class="fld"><span>주소</span><div class="addr"><input name="zip" placeholder="우편번호" maxlength="10" required readonly><button type="button" class="btn btn--ghost" data-postcode>주소 찾기</button></div>
 <input name="addr1" placeholder="도로명 주소" required maxlength="150" readonly><input name="addr2" placeholder="상세 주소 (동 · 호수)" maxlength="80" autocomplete="address-line2"></div>
 <label class="fld">배송 메모 <small>(선택)</small><input name="memo" maxlength="200" placeholder="예: 문 앞에 놓아 주세요"></label>
+<div class="fld"><span>할인 쿠폰 <small>(있으면)</small></span><div class="addr"><input name="coupon" maxlength="20" autocomplete="off" placeholder="쿠폰 코드" style="text-transform:uppercase"><button type="button" class="btn btn--ghost" data-cpn>적용</button></div><small class="cpn__m" role="status" aria-live="polite"></small></div>
 <div class="sum" data-sum></div>
 <fieldset class="pm"><legend>결제 수단</legend>
 <label><input type="radio" name="pm" value="CARD" checked><span>카드 · 간편결제</span></label><label><input type="radio" name="pm" value="TOSSPAY"><span>토스페이</span></label>
 <label><input type="radio" name="pm" value="KAKAOPAY"><span>카카오페이</span></label><label><input type="radio" name="pm" value="NAVERPAY"><span>네이버페이</span></label></fieldset>
-<label class="agree"><input type="checkbox" name="agree" required> 주문 내용을 확인했고, <a href="/shop/guide/" target="_blank">배송 · 교환 · 환불 안내</a>와 주문 처리를 위한 개인정보(이름 · 연락처 · 주소) 수집 · 이용에 동의해요.</label>
+<label class="agree"><input type="checkbox" name="agree" required><span>주문 내용을 확인했고, <a href="/shop/guide/" target="_blank">배송 · 교환 · 환불 안내</a>와 주문 처리를 위한 개인정보(이름 · 연락처 · 주소) 수집 · 이용에 동의해요.</span></label>
 <button class="btn btn--main btn--big" data-pay>결제하기</button><p class="co__msg" role="status" aria-live="polite"></p><p class="muted">결제는 토스페이먼츠 결제창에서 진행돼요. 결제가 끝나기 전에는 주문이 확정되지 않아요.</p></form></div></section>`,
   });
   page({ path: "/shop/order/", brand: "", noindex: true, title: "주문 조회 | 아득 · 온등", desc: "주문 번호와 휴대폰 뒷자리로 주문 진행 상황을 확인해요.",
@@ -248,8 +249,8 @@ ${(p.colors || []).length ? `<label class="fld">색상<select data-opt>${p.color
     body: `<article class="wrap doc"><h1>배송 · 교환 · 환불 안내</h1>
 <h2>주문과 결제</h2><p>상품 페이지에서 장바구니에 담거나 바로 구매를 눌러 주문서를 작성해요. 결제는 토스페이먼츠 결제창에서 카드 · 간편결제로 해요. 결제가 끝나면 주문 번호를 문자로 보내 드려요.</p>
 <h2>배송</h2><ul><li>상품은 주문을 받은 뒤 3D 프린팅으로 만들고 검수해서 보내요. 발송 예정 기간은 상품마다 구매 상자에 적혀 있어요.</li><li>배송비와 무료 배송 기준은 주문서에 표시돼요. 제주 · 도서산간은 추가 배송비가 생길 수 있어요(주문 뒤 따로 안내).</li><li>발송하면 택배사와 송장 번호를 문자로 보내 드려요. <a href="/shop/order/">주문 조회</a>에서도 볼 수 있어요.</li></ul>
-<h2>주문 취소</h2><p>제작을 시작하기 전(주문 조회 화면에 '결제 완료'로 보일 때)에는 <a href="/shop/order/">주문 조회</a>에서 <b>주문 취소</b> 단추를 눌러 바로 전액 환불받을 수 있어요. 제작을 이미 시작했더라도 발송 전이라면 주문 조회 화면의 연락처로 말씀해 주시면 취소해 드려요.</p>
-<h2>교환 · 반품</h2><ul><li>상품을 받은 날부터 7일 안에 신청할 수 있어요(전자상거래법).</li><li>부품이 깨졌거나 빠졌거나 주문과 다른 상품이 왔다면, 받은 날부터 3개월 안(그 사실을 안 날부터 30일 안)에 교환 · 환불할 수 있고 배송비는 저희가 내요.</li>
+<h2>주문 취소</h2><p>제작을 시작하기 전(결제 뒤 보통 하루 안, 주문 조회 화면에 '결제 완료'로 보일 때)에는 <a href="/shop/order/">주문 조회</a>에서 <b>주문 취소</b> 단추를 눌러 바로 전액 환불받을 수 있어요. 제작을 이미 시작했더라도 발송 전이라면 주문 조회 화면의 연락처로 말씀해 주시면 취소해 드려요.</p>
+<h2>교환 · 반품</h2><ul><li><a href="/shop/order/">주문 조회</a>에서 <b>교환 · 반품 신청</b>을 누르고 사유를 적으면 바로 접수돼요. 접수 뒤 1~2일 안에 연락드려요.</li><li>상품을 받은 날부터 7일 안에 신청할 수 있어요(전자상거래법).</li><li>부품이 깨졌거나 빠졌거나 주문과 다른 상품이 왔다면, 받은 날부터 3개월 안(그 사실을 안 날부터 30일 안)에 교환 · 환불할 수 있고 배송비는 저희가 내요.</li>
 <li>단순 변심으로 반품하면 왕복 배송비를 내셔야 해요.</li><li>조립을 시작해 핀을 끼웠거나, 쓰면서 상품 가치가 크게 줄었다면 교환 · 반품이 어려워요.</li></ul>
 <h2>환불</h2><p>반품 상품을 받은 날부터 영업일 3일 안에 결제를 취소해요. 카드사에 따라 취소가 반영되기까지 며칠 더 걸릴 수 있어요.</p>
 <h2>구매 후기</h2><p>배송이 끝나면 주문 조회 화면에서 별점과 짧은 후기를 남길 수 있어요. 실제로 주문한 분만 쓸 수 있고, 이름은 첫 글자만 보여요. 욕설 · 개인정보가 담긴 후기는 가릴 수 있어요.</p>
