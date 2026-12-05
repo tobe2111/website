@@ -510,6 +510,12 @@ export async function handleApi({ env, db, url, request }) {
     out.learning = await shadowLearning(db).catch(() => null);
     return jres(out);
   }
+  if (path === "/ads/api/managed-count") {
+    // 아침 실행이 묶음 수를 정하려고 — 'AI 관리' 고객 수만 (키 · 이름 없음)
+    if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const r = await D.first(db, "SELECT COUNT(*) AS n FROM ads_clients WHERE managed=1").catch(() => null);
+    return jres({ n: Number((r && r.n) || 0) });
+  }
   if (path === "/ads/api/run-summary") {
     // 실제 실행의 묶음마다 '분석 · 실패 · 자동 운영' 수를 알려 줌 → 콘솔 맨 위 '오늘 아침 실행 결과'
     if (m !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
@@ -1677,6 +1683,8 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     return false;
   };
   if (task === "undo") {
+    for (const d of await driftCheck(env, db, client, o))
+      skipped.push({ name: d.name, reason: `네이버의 지금 값(${d.live})이 자동 운영이 바꾼 값(${d.expected})과 다름 — 사람이 직접 바꿨거나 적용이 안 된 것 (그대로 두고 알림)`, drift: true });
     // 항목마다 '자동 운영이 연달아 바꾼 줄'을 하나로 본다: 매주 바꾸면 마지막 것은 영영 잴 수 없으므로,
     // 첫 조치 전과 지금을 비교해 나빠졌으면 첫 조치 전 값으로 한꺼번에 되돌린다. 사람이 바꾼 것이 섞인 항목은 건드리지 않음.
     const rows = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND applied=1 AND undone_at='' AND op != 'negative' AND done_at > ? ORDER BY id`,
@@ -1800,7 +1808,9 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
   } else if (task === "shift") {
     // 예산 옮기기 (총액 그대로, 매일): 손해 나는 캠페인 하루 예산을 줄인 만큼, 늘 예산이 모자라는 잘 되는 캠페인에 더함.
     // 광고비 합계가 늘지 않아 기본 자동 운영에서 · 켠 뒤 2주에도 함. 줄이기가 성공해야만 올림. 캠페인마다 7일에 한 번(잠금).
-    for (const s of (Array.isArray(report.budgetShift) ? report.budgetShift : []).filter((x) => x && x.fromId && x.toId && Number(x.amount) > 0).slice(0, 2)) {
+    // 캠페인 예산 바꾸기는 공식 예제로 확인 못 한 호출 — 실제 계정에서 한 번 맞게 확인(다시 읽기)되기 전엔 하루 한 쌍만
+    const budgetOk = !!(await D.getSetting(db, READBACK_OK + "budget").catch(() => ""));
+    for (const s of (Array.isArray(report.budgetShift) ? report.budgetShift : []).filter((x) => x && x.fromId && x.toId && Number(x.amount) > 0).slice(0, budgetOk ? 2 : 1)) {
       const amt = Math.round(Number(s.amount));
       const so = { ...o, amount: amt };
       const pvD = await applyAction(env, db, client, { itemId: String(s.fromId), op: "budget_down", preview: true }, report, so);
@@ -2017,7 +2027,8 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     if (String(expected ?? "") !== String(after)) return { error: "그 사이 네이버의 지금 값이 바뀌었습니다. 다시 눌러 확인해 주세요." };
     const r = await applyLogged(db, client, { by: opts && opts.by, itemId: base, name, level: "adgroup", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
       apply: { level: "adgroup", field: "networkBidWeight", weightKey: key, objId: gid, beforeValue: live, afterValue: after } },
-      () => putObject(env, cid, "adgroup", { ...obj, [key]: after }, "networkBidWeight", opts));
+      () => putObject(env, cid, "adgroup", { ...obj, [key]: after }, "networkBidWeight", opts),
+      async () => { const g = await getObject(env, cid, "adgroup", gid, opts); return g.ok ? fieldValue(g.data, "networkBidWeight", key) : undefined; });
     if (!r.ok) return { error: `${r.error} 네이버 광고시스템 → 광고그룹 → 기본 설정의 입찰 가중치에서 직접 바꿔 주세요.` };
     return { ok: true, label };
   }
@@ -2105,12 +2116,16 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
       : level === "ad" ? { ...obj, adAttr: { ...aa, bidAmt: p.after, useGroupBidAmt: false } } : { ...obj, bidAmt: p.after };
     label = `'${item.name}' 입찰가 ${live.toLocaleString("ko-KR")}원 → ${p.after.toLocaleString("ko-KR")}원${groupBid ? (level === "ad" ? " (그룹 입찰가 대신 이 상품만)" : " (그룹 입찰가 대신 이 키워드만)") : ""}`;
   }
+  if (opts && opts.by === "auto" && field && await readbackBlocked(db, field))
+    return { error: "최근 네이버가 '바꿨다'고 답했는데 실제 값이 그대로였던 종류라, 운영사 확인 전까지 자동으로 바꾸지 않습니다 (7일)." };
   if (preview) return { preview: true, label, before: beforeValue, after: afterValue, note };
   if (String(expected ?? "") !== String(afterValue)) return { error: "그 사이 네이버의 지금 값이 바뀌었습니다. 다시 눌러 확인해 주세요." };
   const r = await applyLogged(db, client, { by: opts && opts.by, itemId, name: item.name, level, campaign: item.campaign, op, stats: item, report,
     apply: { level, field, objId: itemId, groupBid: level === "keyword" ? !!(obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1)
       : level === "ad" && field === "adAttr" ? !!(obj.adAttr && (obj.adAttr.useGroupBidAmt === true || obj.adAttr.useGroupBidAmt === 1)) : false,
-      beforeValue, afterValue, ...(opts && opts.tag ? { tag: String(opts.tag).slice(0, 20) } : {}) } }, () => putObject(env, cid, level, modified, field, opts));
+      beforeValue, afterValue, ...(opts && opts.tag ? { tag: String(opts.tag).slice(0, 20) } : {}) } }, () => putObject(env, cid, level, modified, field, opts),
+    async () => { const g = await getObject(env, cid, level, itemId, opts); return g.ok ? fieldValue(g.data, field) : undefined; });
+  if (r.mismatch) return { error: r.error, mismatch: true };
   // 광고 끄기 · 캠페인 예산은 공식 예제로 확인하지 못한 호출이라, 거절되면 직접 바꾸는 길을 함께 안내한다
   if (!r.ok) return { error: level === "campaign" ? `${r.error} 네이버 광고시스템 → 캠페인 → 하루 예산에서 직접 변경해 주세요.`
     : level === "ad" ? `${r.error} 네이버 광고시스템에서 그 ${op === "off" ? "광고를 직접 꺼" : "상품 입찰가를 직접 바꿔"} 주세요.` : r.error };
@@ -2128,7 +2143,40 @@ async function logApplied(db, client, { by, itemId, name, level, campaign, op, s
 }
 // 네이버를 바꾸기 '전에' 기록을 먼저 남긴다 — 바꾼 뒤 기록이 실패하면 7일 잠금 · 광고비 한도가 그 변경을 못 봐
 // 같은 날 다음 실행이 또 30% 올리는 일이 생김(하루 최대 6번 → 4.8배). 네이버가 거절하면 그 기록을 지운다.
-async function applyLogged(db, client, logArgs, doPut) {
+// 네이버가 '바꿨다'고 답해도 실제 값이 그대로인 경우를 잡으려고, 바꾼 뒤 한 번 다시 읽어 확인한다 (업체마다 자기 열쇠라 호출 한도는 업체별).
+// 다르면: 그 조치를 '확인 안 됨'으로 남기고, 같은 종류(예산 · 입찰가 …)의 자동 조치를 7일 쉼 + 운영사가 보도록 기록.
+// 처음으로 맞게 확인되면 그 종류를 '확인됨'으로 표시 (예산 옮기기처럼 공식 예제로 확인 못 한 호출은 확인 전엔 하루 1건만)
+export const READBACK_OK = "ads_readback_ok_", READBACK_BAD = "ads_readback_bad_";
+export function fieldValue(obj, field, weightKey) {
+  if (!obj) return undefined;
+  return field === "budget" ? Number(obj.dailyBudget) : field === "userLock" ? (obj.userLock === true || obj.userLock === 1 ? 1 : 0)
+    : field === "networkBidWeight" ? Number(obj[weightKey]) : field === "adAttr" ? Number(obj.adAttr && obj.adAttr.bidAmt) : Number(obj.bidAmt);
+}
+// 매일 아침: 최근 7일 자동 조치(최대 20개)의 네이버 지금 값이 기록(바꾼 값)과 같은지 — 조용한 실패 · 사람이 직접 바꾼 것을 찾음.
+// 다르면 한 번만 알림(drift 표시). 그 항목은 되돌리기가 이미 '지금 값이 다르면 안 되돌림'으로 막혀 있음
+export async function driftCheck(env, db, client, opts = {}) {
+  const rows = await D.all(db, `SELECT id, item_id, item_name, apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at=''
+    AND done_at > ? AND apply_json NOT LIKE '%"drift"%' AND apply_json NOT LIKE '%"uncertain"%' AND apply_json NOT LIKE '%"readback":"mismatch"%' ORDER BY done_at DESC LIMIT 20`,
+    client.customer_id, new Date(Date.now() - 7 * DAY).toISOString()).catch(() => []);
+  const out = [];
+  for (const a of rows) {
+    let ap = {};
+    try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch { continue; }
+    if (!ap.level || !ap.field || ap.created || ap.afterValue == null) continue;
+    const got = await getObject(env, client.customer_id, ap.level, ap.field === "networkBidWeight" ? ap.objId : a.item_id, opts).catch(() => null);
+    if (!got || !got.ok || !got.data) continue;
+    const live = fieldValue(got.data, ap.field, ap.weightKey);
+    if (String(live) === String(ap.afterValue)) continue;
+    await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, drift: live }), a.id).catch(() => {});
+    out.push({ name: a.item_name, live, expected: ap.afterValue });
+  }
+  return out;
+}
+async function readbackBlocked(db, field) {
+  const at = await D.getSetting(db, READBACK_BAD + field).catch(() => "");
+  return at && Date.now() - Date.parse(at) < 7 * DAY ? at : "";
+}
+async function applyLogged(db, client, logArgs, doPut, verify = null) {
   let id;
   try { id = await logApplied(db, client, { ...logArgs, apply: { ...logArgs.apply, status: "pending" } }); }
   catch (e) { return { ok: false, error: "조치 기록을 남기지 못해 네이버를 바꾸지 않았습니다. 잠시 뒤 다시 해 주세요." }; }
@@ -2144,6 +2192,17 @@ async function applyLogged(db, client, logArgs, doPut) {
     return r;
   }
   await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...logArgs.apply, status: r.status }), id).catch(() => {});
+  if (verify) {
+    const field = String(logArgs.apply.field || "");
+    let live;
+    try { live = await verify(); } catch { live = undefined; }
+    if (live !== undefined && String(live) !== String(logArgs.apply.afterValue)) {
+      await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...logArgs.apply, status: r.status, readback: "mismatch", live }), id).catch(() => {});
+      await D.setSetting(db, READBACK_BAD + field, new Date().toISOString()).catch(() => {});
+      return { ok: false, mismatch: true, error: `네이버가 '바꿨다'고 답했지만 다시 읽어 보니 값이 ${live} 입니다(바꾸려던 값 ${logArgs.apply.afterValue}). 이 종류의 자동 조치는 7일 쉬고 운영사 확인을 기다립니다.` };
+    }
+    if (live !== undefined && field) await D.setSetting(db, READBACK_OK + field, new Date().toISOString()).catch(() => {});
+  }
   return r;
 }
 // 같은 항목에 연달아 적용한 조치들을 첫 조치 전 값으로 한 번에 되돌린다 (지금 값이 마지막 조치의 결과일 때만)

@@ -1045,3 +1045,31 @@ test("예산 옮기기(매일 · 총액 그대로): 손해 캠페인 예산을 �
   assert.equal(store["cmp-loss"].dailyBudget, 17000);
   assert.equal(store["cmp-win"].dailyBudget, 23000);                           // 합계 40,000 그대로
 });
+
+test("바꾼 뒤 다시 읽기: 네이버가 '성공'이라 했는데 값이 그대로면 실패로 · 그 종류 자동 조치 7일 쉼 / 아침 점검: 기록과 다른 값 알림", async () => {
+  await A.syncClients(env.DB, [{ id: "5203", name: "다시읽기" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5203'");
+  const c = await A.getClient(env.DB, "5203");
+  const rep = { generatedAt: new Date().toISOString(), mode: "profit", alerts: [], settings: { step: 0.2 }, period: { days: 28 }, totals: { cost: 100000 },
+    items: [{ id: "nkw-v1", name: "키워드", verdict: "감액", cost: 28000, clk: 50, profit: -100, bid: 1000 }, { id: "nkw-v2", name: "키워드2", verdict: "감액", cost: 28000, clk: 50, profit: -100, bid: 1000 }] };
+  // PUT 은 200 인데 저장하지 않는 가짜 네이버
+  const store = { "nkw-v1": { nccKeywordId: "nkw-v1", bidAmt: 1000, useGroupBidAmt: false }, "nkw-v2": { nccKeywordId: "nkw-v2", bidAmt: 1000, useGroupBidAmt: false } };
+  const m = naverMock(store);
+  const lying = { fetchImpl: async (u, init) => (init && init.method === "PUT" ? new Response(init.body, { status: 200 }) : m.fn(u, init)) };
+  const r = await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-v1", op: "bid_down", expected: "800" }, rep, { ...lying, by: "auto" });
+  assert.equal(r.mismatch, true, JSON.stringify(r));
+  assert.ok(await D.getSetting(env.DB, A.READBACK_BAD + "bidAmt"));
+  // 같은 종류 자동 조치는 7일 쉼 (사람이 콘솔에서 하는 건 됨)
+  const r2 = await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-v2", op: "bid_down", preview: true }, rep, { fetchImpl: m.fn, by: "auto" });
+  assert.match(r2.error, /운영사 확인 전까지/);
+  await D.setSetting(env.DB, A.READBACK_BAD + "bidAmt", "");
+  // 정상: 다시 읽어 맞으면 '확인됨'
+  const ok = await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-v2", op: "bid_down", expected: "800" }, rep, { fetchImpl: m.fn, by: "auto" });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.ok(await D.getSetting(env.DB, A.READBACK_OK + "bidAmt"));
+  // 아침 점검: 누군가 네이버에서 직접 900으로 바꿈 → 알림 한 번
+  store["nkw-v2"].bidAmt = 900;
+  const d = await A.driftCheck(envKeys, env.DB, c, { fetchImpl: m.fn });
+  assert.equal(d.length, 1); assert.equal(d[0].live, 900);
+  assert.equal((await A.driftCheck(envKeys, env.DB, c, { fetchImpl: m.fn })).length, 0);   // 같은 것은 다시 안 알림
+});

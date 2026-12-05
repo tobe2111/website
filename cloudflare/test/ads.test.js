@@ -1742,3 +1742,9 @@ test("심의 업종: 병원 · 건기식 · 대출 등은 AI 새 문구 · 새 �
   await postForm("/super/ads/client/81001/regulated", superJar, { v: "0" });
   assert.equal(Number((await A.getClient(db, "81001")).regulated), 0);
 });
+
+test("AI 관리 고객 수: 아침 실행이 묶음 수를 정할 때 (연동 키로만 · 수만)", async () => {
+  const j = await (await api("GET", "/ads/api/managed-count")).json();
+  assert.ok(Number.isInteger(j.n) && j.n >= 0);
+  assert.equal((await api("GET", "/ads/api/managed-count", null, "")).status, 401);
+});
