@@ -655,3 +655,28 @@ test("읽는 방식이 바뀌면 사업자번호를 못 찾았던 곳만 한 번
   await P.runFooterFill(env, { fetcher: async (u) => { opened.push(u); return { info: P.parseFooter("") }; }, limit: 8 });
   assert.deepEqual(opened, [], "한 번만");
 });
+
+test("이메일 조회는 5분 작업에서 수시로 — 새 사업자번호가 있을 때만 콘솔 열쇠로 유어딜을 부른다", async () => {
+  const env = makeEnv(); await ensureSchema(env.DB);
+  const { storeKey } = await import("../src/keys.js");
+  await storeKey(env.DB, "URDEAL_LOOKUP_KEY", "y".repeat(24));
+  const calls = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (u, init) => {
+    u = String(u.url || u);
+    if (u === P.EMAIL_LOOKUP_URL) { calls.push(JSON.parse(init.body).business_nos); return new Response(JSON.stringify({ matches: [] })); }
+    return new Response("{}", { status: 404 });
+  };
+  try {
+    const { runCron, CRON } = await import("../src/scheduled.js");
+    const at = Date.UTC(2026, 11, 5, 16, 0); // 새벽 1시(KST) — 키워드 수집은 쉬는 시간
+    await runCron(CRON.webhooks, env, at);
+    assert.equal(calls.length, 0, "물을 번호가 없으면 부르지 않는다");
+    await D.run(env.DB, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,footer_at) VALUES ('a.kr','a','https://a.kr','2026-12-05','2026-12-05',1,'120-81-47521','2026-12-05 15:00:00')");
+    assert.equal(await P.emailLookupDue(env.DB, at), 1);
+    await runCron(CRON.webhooks, env, at + 5 * 60e3);
+    assert.deepEqual(calls, [["1208147521"]], "다음 5분 안에 바로 묻는다");
+    await runCron(CRON.webhooks, env, at + 10 * 60e3);
+    assert.equal(calls.length, 1, "못 찾은 곳은 하루 지나서 다시");
+  } finally { globalThis.fetch = real; }
+});

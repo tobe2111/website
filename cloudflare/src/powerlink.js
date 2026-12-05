@@ -700,14 +700,24 @@ export const EMAIL_WARN = "확인용 · 영업 메일 발송 금지";
 const EMAIL_OK = /^[^\s@<>"',;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 export const EMAIL_STATE = "powerlink_email_state";
 
-export async function runEmailLookup(env, { fetchImpl = fetch, nowMs = Date.now() } = {}) {
+export const EMAIL_PER_TICK = 500;  // 5분마다 — 유어딜에 한 번 묻는 만큼(새로 읽은 사업자번호는 보통 몇 개)
+
+/** 지금 물어볼 사업자번호가 있나 — 5분 크론이 열쇠를 읽기 전에 가볍게 본다 */
+export async function emailLookupDue(db, nowMs = Date.now()) {
+  const now = new Date(nowMs).toISOString().slice(0, 19).replace("T", " ");
+  const r = await D.first(db, `SELECT COUNT(*) AS n FROM powerlink_ads WHERE biz_no != '' AND email = '' AND email_tries < ?
+    AND (email_checked_at = '' OR email_checked_at < datetime(?, '-20 hours'))`, EMAIL_MAX_TRIES, now);
+  return (r && r.n) | 0;
+}
+
+export async function runEmailLookup(env, { fetchImpl = fetch, nowMs = Date.now(), limit = EMAIL_PER_DAY } = {}) {
   const db = env.DB;
   const key = String(env.URDEAL_LOOKUP_KEY || "").trim();
   if (!key) return { skipped: "no-key" };
   const now = new Date(nowMs).toISOString().slice(0, 19).replace("T", " ");
   const rows = await D.all(db, `SELECT key, biz_no FROM powerlink_ads
     WHERE biz_no != '' AND email = '' AND email_tries < ? AND (email_checked_at = '' OR email_checked_at < datetime(?, '-20 hours'))
-    ORDER BY (email_checked_at = '') DESC, last_seen DESC LIMIT ?`, EMAIL_MAX_TRIES, now, EMAIL_PER_DAY);
+    ORDER BY (email_checked_at = '') DESC, last_seen DESC LIMIT ?`, EMAIL_MAX_TRIES, now, limit);
   // 같은 사업자번호를 쓰는 광고(한 본사의 여러 사이트)는 한 번만 묻는다
   const byNo = new Map();
   for (const r of rows) {
