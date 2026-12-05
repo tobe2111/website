@@ -2928,3 +2928,24 @@ html.pop-open { overflow: hidden; }
 .ceo__turn-arrow { display: flex; align-items: center; gap: 12px; padding-left: 24px; font-size: 14px; color: rgba(255, 255, 255, .75); }
 .ceo__turn-arrow i { flex: none; width: 2px; height: 34px; background: linear-gradient(rgba(255, 255, 255, .2), rgba(255, 255, 255, .8)); position: relative; }
 .ceo__turn-arrow i::after { content: ""; position: absolute; left: -4px; bottom: -2px; border: 5px solid transparent; border-top-color: rgba(255, 255, 255, .8); }
+
+/* 소개서 받기 전 인적사항 창 (site.js 의 bgate) */
+.bgate { width: min(440px, calc(100% - 32px)); padding: 0; border: 0; border-radius: 18px; box-shadow: 0 30px 80px -30px rgba(15, 18, 22, .5); color: var(--ink); }
+.bgate::backdrop { background: rgba(15, 18, 22, .55); }
+.bgate__f { position: relative; display: grid; gap: 12px; padding: 28px 26px 24px; }
+.bgate h2 { margin: 0; font-size: 21px; letter-spacing: -.02em; }
+.bgate__p { margin: 0; font-size: 14.5px; color: var(--ink-2); line-height: 1.6; }
+.bgate__file { margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--bg-2); font-size: 13px; color: var(--muted); word-break: break-all; }
+.bgate label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.bgate input:not([type=checkbox]) { height: 46px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 10px; font: inherit; font-size: 15px; }
+.bgate input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bgate__agree { display: flex !important; gap: 8px; align-items: flex-start; font-weight: 400 !important; font-size: 13px !important; line-height: 1.5; }
+.bgate__agree input { margin-top: 2px; width: 18px; height: 18px; flex: none; }
+.bgate__agree a { color: var(--accent); }
+.bgate__msg { margin: 0; min-height: 1em; font-size: 13px; color: #c0362c; }
+.bgate .btn { width: 100%; }
+.bgate__x { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; font-size: 24px; line-height: 1; color: var(--muted); cursor: pointer; }
+.bgate__x:hover { background: var(--bg-2); color: var(--ink); }
+.bgate__done { display: grid; gap: 14px; }
+.bgate__done p { margin: 0; font-size: 15px; color: var(--ink-2); }
+.bgate [hidden] { display: none !important; }

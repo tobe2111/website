@@ -846,6 +846,61 @@
     bar.querySelector("[data-ask-x]").addEventListener("click", () => { off = true; sessionStorageSet("askx", "1"); set(); });
   })();
 
+  // 소개서(PDF) 받기 전에 인적사항: /assets/files/*.pdf 링크를 누르면 이름 · 연락처 창을 띄우고,
+  // 남긴 내용은 관리자 문의함(/api/lead)으로 보낸 뒤 파일을 연다. 이 기기에서 한 번 남기면 다음부터는 바로 열린다.
+  (() => {
+    const isPdf = (a) => a && /\/assets\/files\/.+\.pdf(?:$|[?#])/i.test(a.getAttribute("href") || "");
+    if (![...document.querySelectorAll("a[href]")].some(isPdf)) return;
+    const KEY = "ut_brochure_ok", T = EN
+      ? { h: "Get the brochure", p: "Leave your details and the file opens right away. We may contact you once about it.", n: "Company · name", ph: "Phone", em: "Email (optional)", ag: "I agree to the collection and use of my details to send this brochure and follow up (privacy policy).", go: "Open the brochure", x: "Close", need: "Please enter your name and phone number.", agree: "Please tick the consent box.", fail: "Could not send. Please try again." }
+      : { h: "소개서 받기", p: "이름과 연락처를 남기시면 바로 소개서가 열립니다. 담당자가 한 번 연락드릴 수 있습니다.", n: "업체명 · 담당자", ph: "연락처", em: "이메일 (선택)", ag: "소개서 전달과 상담 안내를 위한 개인정보 수집 · 이용에 동의합니다 (개인정보처리방침).", go: "소개서 열기", x: "닫기", need: "업체명과 연락처를 적어 주세요.", agree: "개인정보 수집 · 이용에 동의해 주세요.", fail: "보내지 못했습니다. 잠시 뒤 다시 시도해 주세요." };
+    const ok = () => { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } };
+    let dlg = null, want = null;
+    const build = () => {
+      dlg = document.createElement("dialog"); dlg.className = "bgate"; dlg.setAttribute("aria-labelledby", "bgate-h");
+      dlg.innerHTML = `<form method="dialog" class="bgate__f" novalidate><button type="button" class="bgate__x" aria-label="${T.x}">×</button>
+        <h2 id="bgate-h">${T.h}</h2><p class="bgate__p">${T.p}</p><p class="bgate__file"></p>
+        <label>${T.n}<input name="name" required maxlength="60" autocomplete="organization"></label>
+        <label>${T.ph}<input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+        <label>${T.em}<input name="email" type="email" maxlength="120" autocomplete="email"></label>
+        <label class="bgate__agree"><input type="checkbox" name="agree"><span>${T.ag.replace(/\((.+)\)/, `(<a href="${EN ? "/en/privacy/" : "/privacy/"}" target="_blank">$1</a>)`)}</span></label>
+        <p class="bgate__msg" role="status" aria-live="polite"></p>
+        <button type="submit" class="btn btn--blue btn--lg">${T.go}</button></form>`;
+      document.body.appendChild(dlg);
+      dlg.querySelector(".bgate__x").addEventListener("click", () => dlg.close());
+      dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+      dlg.querySelector("form").addEventListener("submit", async (e) => {
+        e.preventDefault(); const f = e.target, v = (n) => f.querySelector(`[name="${n}"]`).value.trim(), say = (t) => { f.querySelector(".bgate__msg").textContent = t; };
+        if (!v("name") || !v("phone")) return say(T.need);
+        if (!f.querySelector('[name="agree"]').checked) return say(T.agree);
+        const btn = f.querySelector('button[type="submit"]'); btn.disabled = true;
+        const fd = new FormData(); fd.append("name", v("name")); fd.append("phone", v("phone")); if (v("email")) fd.append("email", v("email"));
+        fd.append("message", `[소개서 다운로드] ${want.name}`); fd.append("page", location.pathname); fd.append("lang", EN ? "en" : "ko");
+        const r = await fetch("/api/lead", { method: "POST", body: fd }).catch(() => null);
+        btn.disabled = false;
+        if (!r || !(r.ok || r.status === 204)) return say(T.fail);
+        try { localStorage.setItem(KEY, "1"); } catch (e2) {}
+        // 기다린 뒤에 새 창을 열면 휴대폰 브라우저가 막으므로, 손님이 직접 누르는 '열기' 단추를 보여 준다
+        const done = document.createElement("div"); done.className = "bgate__done";
+        const t = document.createElement("p"); t.textContent = EN ? "Thank you. Your brochure is ready." : "감사합니다. 소개서를 열어 보세요.";
+        const go = document.createElement("a"); go.className = "btn btn--blue btn--lg"; go.href = want.href; go.target = "_blank"; go.rel = "noopener"; go.textContent = T.go;
+        go.addEventListener("click", () => setTimeout(() => dlg.close(), 300));
+        done.append(t, go); f.querySelectorAll("label, .bgate__msg, button[type=submit], .bgate__p").forEach((el) => { el.hidden = true; }); f.appendChild(done); go.focus();
+      });
+    };
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest && e.target.closest("a[href]");
+      if (!isPdf(a) || ok() || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      if (!dlg) build();
+      const name = (a.getAttribute("download") || decodeURIComponent((a.getAttribute("href") || "").split("/").pop().split(/[?#]/)[0])).trim();
+      want = { href: a.href, name: (a.closest("[data-title]")?.dataset.title || a.textContent || "").trim().replace(/\s+/g, " ").slice(0, 80) + " · " + name };
+      dlg.querySelector(".bgate__file").textContent = name; dlg.querySelector(".bgate__msg").textContent = "";
+      dlg.querySelector(".bgate__done")?.remove(); dlg.querySelectorAll("[hidden]").forEach((el) => { el.hidden = false; });
+      dlg.showModal(); dlg.querySelector('[name="name"]').focus();
+    });
+  })();
+
   // 첫 화면 배경 영상(비메오)은 페이지가 다 뜬 뒤에 불러온다 — 그 전까지는 같은 자리의 사진이 보인다.
   // 움직임 줄이기 · 데이터 절약을 켠 사람에게는 영상을 띄우지 않는다.
   (() => {
