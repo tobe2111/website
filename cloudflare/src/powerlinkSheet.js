@@ -9,7 +9,7 @@
 // - 구글 로그인: RS256 서명한 JWT → oauth2.googleapis.com/token (구글 공식 '서버 간' 방식). 외부 라이브러리 없음.
 import * as D from "./db.js";
 import { b64uFromBytes, bytesFromB64u } from "./crypto.js";
-import { listAds, toCsvRows, listCompanies, companyRows, saveConsents } from "./powerlink.js";
+import { listAds, toCsvRows, listCompanies, companyRows, saveConsents, applyConsentMarks, needConsentRows } from "./powerlink.js";
 
 export const SHEET_ROWS = 10000;     // 시트로 보내는 최대 줄 수 (최근에 본 순)
 export const CHUNK = 2000;           // 한 번에 보내는 줄 수 (요청 크기를 작게)
@@ -167,14 +167,24 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
     const got = await call(fetchImpl, `${SHEETS}/${cfg.id}/values/${cpre}A2:D5000`, { headers: auth }, cfg.email);
     if (!got.error) consents = await saveConsents(db, ((got.data && got.data.values) || []).map((r) => ({ url: r[0], biz_no: r[1], date: r[2], note: r[3] })));
   }
+  // '동의 요청 대상' 탭 — 다시 쓰기 **전에** '동의'(A열) 표시를 읽어 한 번에 처리한다(범위 드래그로 수백 개도). 처리한 표시는 다시 쓰면서 지워진다.
+  let marks = 0;
+  const npre = `${encodeURIComponent(`'${EXTRA_TABS.needConsent}'`)}!`;
+  if (!missing.includes(EXTRA_TABS.needConsent)) {
+    const got = await call(fetchImpl, `${SHEETS}/${cfg.id}/values/${npre}A2:D${SHEET_ROWS + 1}`, { headers: auth }, cfg.email);
+    if (!got.error) {
+      const picked = ((got.data && got.data.values) || []).filter((r) => String(r[0] || "").trim()).map((r) => ({ url: r[2], biz_no: r[3] }));
+      if (picked.length) marks = await applyConsentMarks(db, picked, { note: "시트 동의 표시" });
+    }
+  }
   const emailRows = toCsvRows(await listAds(db, { hasEmail: true, limit: SHEET_ROWS }));
-  const needRows = toCsvRows(await listAds(db, { needConsent: true, limit: SHEET_ROWS }));
+  const needRows = needConsentRows(await listAds(db, { needConsent: true, limit: SHEET_ROWS }));
   const companies = companyRows(await listCompanies(db, { limit: SHEET_ROWS }));
   for (const [tab, v] of [[EXTRA_TABS.email, emailRows], [EXTRA_TABS.needConsent, needRows], [EXTRA_TABS.company, companies]]) {
     const e = await writeTab(tab, v);
     if (e) return fail(e);
   }
-  await setState(db, { at: new Date().toISOString(), rows: values.length, emails: emailRows.length - 1, needConsent: needRows.length - 1, consents, companies: companies.length - 1, error: "" });
+  await setState(db, { at: new Date().toISOString(), rows: values.length, emails: emailRows.length - 1, needConsent: needRows.length - 1, consents: consents + marks, companies: companies.length - 1, error: "" });
   return { rows: values.length };
 }
 
