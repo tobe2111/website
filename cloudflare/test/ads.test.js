@@ -1618,3 +1618,31 @@ test("자동 운영은 투모로우만: 12-05 밤 모든 고객을 자동으로 
   assert.equal(await revertAutoAll(db), 0);
   assert.equal(Number((await A.getClient(db, "77001")).autopilot), 1);
 });
+
+test("그림자 운영: 자동 운영 꺼진 고객은 '했을 조치'만 기록(7일에 한 번) → 28일 뒤 다음 성과로 채점 · 켠 고객은 기록 안 함", async () => {
+  const db = makeEnv().DB;
+  await A.syncClients(db, [{ id: "78001", name: "그림자" }, { id: "78002", name: "실제운영" }]);
+  await D.run(db, "UPDATE ads_clients SET autopilot=1 WHERE customer_id='78002'");
+  const rep = (items) => ({ generatedAt: new Date().toISOString(), mode: "profit", alerts: [], totals: { cost: 100000 }, period: { days: 28 }, items });
+  const r1 = rep([
+    { id: "nkw-loss", name: "손해", verdict: "중단 검토", cost: 30000, clk: 100, profit: -30000, bid: 500, suggestedBid: 0 },
+    { id: "nkw-good", name: "좋음", verdict: "증액", cost: 50000, clk: 300, profit: 40000, bid: 500, suggestedBid: 600 },
+    { id: "nkw-pricey", name: "비쌈", verdict: "감액", cost: 20000, clk: 50, profit: 1000, bid: 900, suggestedBid: 700 },
+    { id: "nkw-keep", name: "유지", verdict: "유지", cost: 1000, clk: 10, profit: 500, bid: 300, suggestedBid: 300 }]);
+  let r = await A.shadowRun(db, "78001", r1, "2026-12-06");
+  assert.equal(r.recorded, 3);
+  assert.equal((await A.shadowRun(db, "78001", r1, "2026-12-08")).recorded, 0);                // 7일 안엔 다시 기록 안 함
+  assert.equal((await A.shadowRun(db, "78002", r1, "2026-12-06")).recorded, 0);                // 자동 운영 켠 고객은 실제 조치로
+  // 28일 뒤: 손해 키워드는 계속 손해(맞음 · 아꼈을 손해 25,000) · 올리려던 키워드는 이익(맞음) · 낮추려던 키워드는 이익이 커짐(틀림)
+  const r2 = rep([
+    { id: "nkw-loss", name: "손해", verdict: "중단 검토", cost: 25000, clk: 80, profit: -25000, bid: 500 },
+    { id: "nkw-good", name: "좋음", verdict: "유지", cost: 50000, clk: 300, profit: 30000, bid: 500 },
+    { id: "nkw-pricey", name: "비쌈", verdict: "증액", cost: 20000, clk: 50, profit: 9000, bid: 900 }]);
+  r = await A.shadowRun(db, "78001", r2, "2027-01-03");
+  assert.equal(r.scored, 3);
+  const s = (await A.shadowSummary(db)).by.get("78001");
+  assert.equal(s.judged, 3); assert.equal(s.ok, 2); assert.equal(s.value, 25000);
+  assert.match(A.shadowLine(s), /3개 중 67% 맞음 · 켰다면 아꼈을 손해 약 25,000원/);
+  // 이익을 못 재는 계정은 기록하지 않음
+  assert.equal((await A.shadowRun(db, "78001", { ...r1, mode: "efficiency" }, "2027-01-20")).recorded, 0);
+});
