@@ -130,7 +130,9 @@ ${tx.manual ? `<section class="a-how wrap"><div><h2>뼈 하나씩, 핀 하나씩
       ["스테인리스 핀", p.pins && `${p.pins}개 — ${p.pinsDetail}`], ["받침봉", p.rods ? `${p.rods}개 — ${p.rodsDetail}` : ""], ["완성 무게", p.weight && `${p.weight.replace(/^약 /, "약 ")} g`.replace(/g g$/, "g").replace(/\(핀 제외\) g/, "g (핀 제외)")],
       ["접착제", p.glue], ["권장 연령 · 난이도", p.age], ["조립 시간", p.time], ["실제 크기", p.realLen], ["살았던 시대", p.era], ["색상", p.colors.join(" · ") + ` (기본 ${p.color})`]].filter(([, v]) => v);
     const box = [`레진 부품 ${p.parts}개`, p.pins && `스테인리스 핀 ${p.pins}개 (여분 포함)`, p.rods && `받침봉 ${p.rods}개`, "학명 이름표가 새겨진 받침판 1개"].filter(Boolean);
-    const others = A.filter((x) => x.slug !== p.slug && x.code !== p.code).sort((a, b) => b.ready - a.ready).slice(0, 4);
+    const age = (x) => (String(x.era || "").match(/^[^,]+/) || [""])[0], idx = A.indexOf(p), rest = A.filter((x) => x.slug !== p.slug && x.code !== p.code && !x.big);
+    const same = age(p) ? rest.filter((x) => age(x) === age(p)) : [], rot = rest.slice(idx % Math.max(1, rest.length)).concat(rest.slice(0, idx % Math.max(1, rest.length)));
+    const others = [...new Set([...same, ...rot.sort((a, b) => b.ready - a.ready)])].slice(0, 4); // 같은 시대 먼저, 나머지는 페이지마다 다르게
     const ld = { "@type": "Product", name: p.title, description: p.desc, sku: p.sku, brand: { "@type": "Brand", name: "아득" }, image: ph.slice(0, 4).map((x) => SHOP + x.f + "-1600.webp"), category: "화석 골격 조립 키트" };
     page({ path: `/shop/adeuk/${p.slug}/`, brand: "adeuk", title: `${p.title} | 아득`, desc: p.desc.slice(0, 155), img: main.f + "-1600.webp", ld: [ld],
       crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"], [p.name, `/shop/adeuk/${p.slug}/`]],
@@ -151,7 +153,7 @@ ${wide ? `<section class="story wrap"><figure class="story__wide"><img src="${wi
 ${p.manual ? `<section class="wrap a-how a-how--pd"><div><h2>부품 배치</h2><p>모든 부품에는 번호가 있어요. 그림의 번호 순서대로 핀을 끼우면 완성돼요.</p></div><figure><img src="${p.manual}" alt="${esc(p.name)} 부품 배치 그림" loading="lazy"></figure></section>` : ""}
 ${shipNote("adeuk")}
 ${reviewSec(p.sku)}
-<section class="wrap more"><h2>다른 소장품</h2><ul class="specs specs--4">${others.map(aCard).join("")}</ul></section>`,
+<section class="wrap more"><h2>${same.length ? `같은 ${esc(age(p))}의 표본 · 다른 소장품` : "함께 보면 좋은 소장품"}</h2><ul class="specs specs--4">${others.map(aCard).join("")}</ul></section>`,
     });
   }
 

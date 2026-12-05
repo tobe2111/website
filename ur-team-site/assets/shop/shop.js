@@ -46,6 +46,7 @@
     $("[data-ship]", bx).textContent = cfg.ship ? "배송비 " + won(cfg.ship) + (cfg.free ? " · " + won(cfg.free) + " 이상 무료" : "") : "무료 배송";
     var brand = bx.getAttribute("data-brand"), days = (cfg.days || {})[brand];
     if (days) $("[data-days]", bx).textContent = days;
+    var BD = cfg.bundle || {}; if (BD.n > 1 && BD.pct > 0) $("[data-ship]", bx).textContent += " · " + BD.n + "개 이상 사면 " + BD.pct + "% 할인";
     var st = $("[data-stock]", bx), q = $("[data-qty]", bx);
     if (x.stock === 0) { st.textContent = "지금은 품절이에요"; $$("[data-add],[data-now]", bx).forEach(function (b) { b.disabled = true; }); $(".bx__btns", bx).hidden = true; $(".fld--qty", bx).hidden = true; var op = $("[data-opt]", bx); if (op) op.closest(".fld").hidden = true; restockForm(bx); }
     else if (x.stock != null && x.stock <= 3) { st.textContent = "남은 수량 " + x.stock + "개"; st.className = "bx__stock low"; q.max = x.stock; }
@@ -98,8 +99,12 @@
   });
 
   // ── 장바구니 · 주문서 ──
-  var cartEl = $("[data-cart]");
-  if (cartEl) Promise.all([load(), lite()]).then(function (r) { drawCart(r[0], r[1]); });
+  var cartEl = $("[data-cart]"), RE = new URLSearchParams(location.search);
+  if (cartEl) (RE.get("re") && RE.get("t") ? fetch("/api/shop/resume?o=" + encodeURIComponent(RE.get("re")) + "&t=" + encodeURIComponent(RE.get("t"))).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j.ok) return; saveCart(j.items); var f = $("[data-checkout]"); if (!f) return;
+    f.name.value = j.buyer.name || ""; f.phone.value = j.buyer.phone || ""; f.email.value = j.buyer.email || ""; f.zip.value = j.zip; f.addr1.value = j.addr1; f.addr2.value = j.addr2; f.memo.value = j.memo; if (j.coupon) f.coupon.value = j.coupon;
+    history.replaceState(null, "", location.pathname);
+  }).catch(function () {}) : Promise.resolve()).then(function () { return Promise.all([load(), lite()]); }).then(function (r) { drawCart(r[0], r[1]); if ($("[data-checkout]").coupon.value && !CPN) { var b = $("[data-cpn]"); if (b) b.click(); } });
   function drawCart(d, L) {
     var c = cart(), form = $("[data-checkout]"), sub = 0, ok = true;
     c = c.filter(function (i) { return L[i.sku]; }); saveCart(c);
@@ -115,10 +120,13 @@
     }).join("");
     $$("[data-d]", cartEl).forEach(function (b) { b.onclick = function () { var k = +b.getAttribute("data-k"), cc = cart(); cc[k].q = Math.max(1, Math.min(20, cc[k].q + +b.getAttribute("data-d"))); saveCart(cc); drawCart(d, L); }; });
     $$("[data-rm]", cartEl).forEach(function (b) { b.onclick = function () { var cc = cart(); cc.splice(+b.getAttribute("data-rm"), 1); saveCart(cc); drawCart(d, L); }; });
-    var ship = shipOf(d.cfg || {}, sub), disc = cpnOf(sub);
+    var ship = shipOf(d.cfg || {}, sub), BD = (d.cfg || {}).bundle || {}, qty = c.reduce(function (t, i) { return t + i.q; }, 0);
+    var bdisc = ok && BD.n > 1 && BD.pct > 0 && qty >= BD.n ? Math.floor((sub * BD.pct) / 1000) * 10 : 0, cdisc = Math.min(sub - bdisc, cpnOf(sub));
     form.hidden = false; SUB = sub;
-    $("[data-sum]").innerHTML = "<div><span>상품 금액</span><span>" + won(sub) + "</span></div>" + (disc ? '<div><span>쿠폰 할인 (' + esc(CPN.code) + ")</span><span>−" + won(disc) + "</span></div>" : "") +
-      "<div><span>배송비</span><span>" + (ship ? won(ship) : "무료") + '</span></div><div class="tot"><span>결제 금액</span><span>' + won(sub - disc + ship) + "</span></div>";
+    $("[data-sum]").innerHTML = "<div><span>상품 금액</span><span>" + won(sub) + "</span></div>" +
+      (bdisc ? "<div><span>묶음 할인 (" + BD.n + "개 이상 " + BD.pct + "%)</span><span>−" + won(bdisc) + "</span></div>" : BD.n > 1 && BD.pct > 0 ? '<div class="muted"><span>' + BD.n + "개 이상 담으면 " + BD.pct + "% 할인돼요</span><span></span></div>" : "") +
+      (cdisc ? '<div><span>쿠폰 할인 (' + esc(CPN.code) + ")</span><span>−" + won(cdisc) + "</span></div>" : "") +
+      "<div><span>배송비</span><span>" + (ship ? won(ship) : "무료") + '</span></div><div class="tot"><span>결제 금액</span><span>' + won(sub - bdisc - cdisc + ship) + "</span></div>";
     $("[data-pay]").disabled = !ok || !d.pay;
     $(".co__msg").textContent = !d.pay ? "결제 준비 중이에요. 잠시 뒤 다시 와 주세요." : ok ? (new URLSearchParams(location.search).get("fail") ? "결제가 끝나지 않았어요. 다시 시도해 주세요." : "") : "살 수 없는 상품을 빼고 주문해 주세요.";
   }
@@ -204,9 +212,9 @@
         (at == null ? '<p><b>' + esc(o.label) + "</b></p>" : '<ol class="od__steps">' + steps.map(function (s, i) { return "<li" + (i <= at ? ' class="on"' : "") + ">" + s + "</li>"; }).join("") + "</ol>") +
         (o.track ? '<p>택배 <b>' + esc(o.carrier) + " " + esc(o.track) + "</b>" + (o.trackUrl ? ' · <a href="' + esc(o.trackUrl) + '" target="_blank" rel="noopener">택배사 홈페이지에서 보기</a>' : "") + "</p>" : "") + trail +
         "<table>" + o.items.map(function (i) { return "<tr><td>" + esc(i.name) + (i.option ? " · " + esc(i.option) : "") + " × " + i.qty + "</td><td>" + won(i.price * i.qty) + "</td></tr>"; }).join("") +
-        (o.disc ? "<tr><td>쿠폰 할인" + (o.coupon ? " (" + esc(o.coupon) + ")" : "") + "</td><td>−" + won(o.disc) + "</td></tr>" : "") +
+        (o.bdisc ? "<tr><td>묶음 할인</td><td>−" + won(o.bdisc) + "</td></tr>" : "") + (o.disc - o.bdisc > 0 ? "<tr><td>쿠폰 할인" + (o.coupon ? " (" + esc(o.coupon) + ")" : "") + "</td><td>−" + won(o.disc - o.bdisc) + "</td></tr>" : "") +
         "<tr><td>배송비</td><td>" + (o.ship ? won(o.ship) : "무료") + "</td></tr><tr><td><b>결제 금액</b></td><td><b>" + won(o.total) + "</b></td></tr></table>" +
-        (o.days ? '<p class="muted">' + esc(o.days) + "</p>" : "") + '<p class="muted">주문 번호와 휴대폰 뒷자리 4자리로 언제든 이 화면을 다시 볼 수 있어요. 취소 · 문의는 ' + esc(o.phone) + " 로 연락 주세요.</p></div>";
+        (o.days ? '<p class="muted">' + esc(o.days) + "</p>" : "") + (o.receipt ? '<p><a href="' + esc(o.receipt) + '" target="_blank" rel="noopener">카드 영수증 보기</a> <span class="muted">(사업자 지출 증빙으로 쓸 수 있어요)</span></p>' : "") + '<p class="muted">주문 번호와 휴대폰 뒷자리 4자리로 언제든 이 화면을 다시 볼 수 있어요. 취소 · 문의는 ' + esc(o.phone) + " 로 연락 주세요.</p></div>";
       var act = "";
       if (o.canCancel) act += '<div class="od__act"><p><b>제작을 시작하기 전이라 바로 취소할 수 있어요' + (o.cancelBy ? " (" + esc(when(o.cancelBy)) + "까지)" : "") + '.</b> 취소하면 결제한 ' + won(o.total) + '이 전액 환불돼요.</p><button type="button" class="btn btn--ghost" data-cancel>주문 취소</button><p class="od__m" role="status" aria-live="polite"></p></div>';
       if (o.canReview) act += '<form class="od__act rvf" data-rvform><p><b>상품은 어떠셨나요?</b> 별점과 짧은 후기를 남겨 주세요. 이름은 첫 글자만 보여요.</p><div class="rvf__stars" role="radiogroup" aria-label="별점">' +

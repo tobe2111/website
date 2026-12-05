@@ -148,6 +148,7 @@ td{font-size:14px}
 .pc-line>.tag{align-self:end;display:inline-flex;align-items:center;justify-content:center;height:42px;border-radius:10px;background:#f3f5f9;color:#374151;font-size:12.5px}
 .pc-line>.pv,.pc-line>b,.pc-line>span:not(.tag){align-self:end;line-height:42px;font-variant-numeric:tabular-nums}
 .pc-line>.btn{align-self:end}
+@media print { body.print-mk * { visibility: hidden; } body.print-mk #mkCard, body.print-mk #mkCard * { visibility: visible; } body.print-mk #mkCard { position: absolute; left: 0; top: 0; width: 100%; border: 0; } body.print-mk #mkPrint { display: none; } }
 </style>
 </head>
 <body>
@@ -383,9 +384,18 @@ td{font-size:14px}
     <p><code id="gfUrl">https://shop.ur-team.com/feed.xml</code> <button class="btn sm" type="button" id="gfCopy">주소 복사</button> <a class="btn sm" href="https://shop.ur-team.com/feed.xml" target="_blank" rel="noopener">열어 보기 ↗</a> <span class="muted" id="gfCnt"></span></p>
     <ol class="muted" style="margin:8px 0 0;padding-left:18px"><li>구글 머천트 센터(merchants.google.com)에 가입하고 사이트 주소 <b>shop.ur-team.com</b>을 확인합니다.</li><li>제품 → 피드 추가 → '예약된 가져오기'에 위 주소를 넣고 매일 가져오게 합니다.</li><li>배송(대한민국, 배송비 · 기간)과 반품 정책(받은 날부터 7일)을 같은 내용으로 적습니다. 그러면 구글 '쇼핑' 탭에 무료로 나옵니다.</li></ol>
   </div>
+  <div class="card"><h2>네이버 쇼핑 (가격 비교 노출)</h2>
+    <p class="muted">네이버 쇼핑 검색 · 가격 비교에 상품을 올리는 상품 목록(EP 3.0) 주소입니다. 판매 중이고 품절이 아닌 상품만 들어가며, 가격 · 재고를 바꾸면 10분 안에 따라 바뀝니다.</p>
+    <p><code id="nvUrl">https://shop.ur-team.com/naver.tsv</code> <button class="btn sm" type="button" id="nvCopy">주소 복사</button> <a class="btn sm" href="https://shop.ur-team.com/naver.tsv" target="_blank" rel="noopener">열어 보기 ↗</a></p>
+    <ol class="muted" style="margin:8px 0 0;padding-left:18px"><li>네이버 쇼핑파트너센터(center.shopping.naver.com)에서 <b>쇼핑몰 입점 신청</b>(사업자 · 통신판매업 신고번호 필요)을 합니다.</li><li>상품 관리 → 상품 정보 수신 현황 → <b>EP 주소</b>에 위 주소를 넣고, EP 버전은 3.0으로 고릅니다.</li><li>검수가 끝나면 네이버 쇼핑 검색에 뜹니다. 광고비는 클릭당(CPC) 나가며, 쇼핑파트너센터에서 하루 한도를 정할 수 있습니다.</li></ol>
+  </div>
+  <div class="card" id="mkCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">오늘 만들 것 (제작 목록)</h2><button class="btn" type="button" id="mkPrint">인쇄</button></div>
+    <p class="muted">'결제 완료 · 제작 중'이고 송장이 아직 없는 주문을 상품 · 색상별로 묶었습니다. 오래 기다린 주문이 위에 옵니다. 인쇄해서 작업대에 두고 쓰세요.</p>
+    <div class="scroll"><table><thead><tr><th>상품 · 색상</th><th class="n">수량</th><th>주문 (결제한 지)</th></tr></thead><tbody id="mkRows"></tbody></table></div>
+  </div>
   <div class="card"><h2>손님 알림 (카카오 알림톡) · 배송 조회</h2>
     <p class="note" id="ktState">불러오는 중…</p>
-    <p class="muted">손님에게 자동으로 가는 알림: <b>주문 완료</b>(결제 직후) · <b>발송</b>(송장 저장 때) · <b>배송 완료</b>(택배사 기록이 '배송 완료'가 될 때) · <b>구매 후기</b>(배송 완료 7일 뒤) · <b>주문 취소</b>(전액 환불 때) · <b>판매 시작</b>(출시 알림 신청자, 상품 판매를 처음 켤 때) · <b>재입고</b>(품절 상품의 재입고 알림 신청자, 재고를 다시 채울 때) · <b>발송 지연</b>(결제 뒤 정한 날짜가 지나도 송장이 없을 때). 알림톡 코드가 비어 있거나 알림톡이 실패하면 같은 내용이 문자로 갑니다. 같은 알림은 주문마다 한 번만 갑니다.</p>
+    <p class="muted">손님에게 자동으로 가는 알림: <b>주문 완료</b>(결제 직후) · <b>발송</b>(송장 저장 때) · <b>배송 완료</b>(택배사 기록이 '배송 완료'가 될 때) · <b>구매 후기</b>(배송 완료 7일 뒤) · <b>주문 취소</b>(전액 환불 때) · <b>판매 시작</b>(출시 알림 신청자, 상품 판매를 처음 켤 때) · <b>재입고</b>(품절 상품의 재입고 알림 신청자, 재고를 다시 채울 때) · <b>발송 지연</b>(결제 뒤 정한 날짜가 지나도 송장이 없을 때) · <b>주문 결제 안내</b>(주문서를 쓰고 결제하지 않은 손님, 3시간~하루 사이 낮에 한 번, 누르면 장바구니와 받는 분 정보가 그대로 채워짐). 알림톡 코드가 비어 있거나 알림톡이 실패하면 같은 내용이 문자로 갑니다. 같은 알림은 주문마다 한 번만 갑니다.</p>
     <p class="muted">알림톡 준비: 알리고 → 카카오 알림톡 → 발신 프로필(카카오톡 채널) 등록 → 템플릿 등록에 아래 문구를 <b>글자 하나 바꾸지 말고</b> 그대로 넣고, 단추는 각 문구 아래 적힌 대로 '웹링크' 하나로 만듭니다. 카카오 검수가 끝나면 받은 템플릿 코드를 여기에 넣고 저장하세요.</p>
     <div id="ktRows"></div>
     <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="ktSave">템플릿 코드 저장</button><button class="btn" type="button" id="trkNow">배송 조회 지금 하기</button><span class="muted" id="ktMsg"></span></div>
@@ -397,6 +407,8 @@ td{font-size:14px}
     <div class="grid"><label>결제 뒤 몇 시간이 지나면 '제작 중'으로 (그때까지만 손님이 직접 취소)<input id="scMake" type="number" min="0" max="240"></label>
       <label>결제 뒤 며칠 안에 송장이 없으면 손님께 '발송 지연 안내' + 사장님 알림<input id="scLate" type="number" min="0" max="90"></label>
       <label>재고가 몇 개 이하로 떨어지면 사장님께 알림<input id="scLow" type="number" min="0" max="99"></label>
+      <label>묶음 할인: 한 주문에 몇 개 이상이면 (0 이면 끔)<input id="scBn" type="number" min="0" max="20"></label><label>묶음 할인 율 (%)<input id="scBp" type="number" min="0" max="50"></label>
+      <label><span><input type="checkbox" id="scRemind"> 주문서를 쓰고 결제하지 않은 손님께 한 번 알림</span><span class="muted">주문서를 쓴 지 3시간~하루 사이, 낮 9~21시에만. 그 뒤 같은 번호로 결제했으면 보내지 않음</span></label>
       <label><span><input type="checkbox" id="scReport"> 매일 아침 8시쯤 사장님 휴대폰으로 보고</span><span class="muted">어제 주문 · 매출, 발송 기다리는 주문, 교환 · 반품 신청, 재고 부족, 새 후기 (할 일이 하나도 없으면 보내지 않음)</span></label></div>
     <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="scSave">저장</button><span class="muted" id="scMsg"></span></div>
   </div>
@@ -942,7 +954,7 @@ async function shop() { if (!ME.owner) return; const r = await fetch("/api/admin
   $("#ktState").textContent = [SH.kakao ? "알림톡 열쇠 있음" : "알림톡 열쇠 없음(Secret ALIGO_KAKAO_SENDERKEY) — 지금은 문자로 보냅니다" + (SH.sms ? "" : "(문자 열쇠도 없어 아무것도 안 갑니다)"),
     SH.trk ? "배송 조회 열쇠 있음" : "배송 조회 열쇠 없음(Secret TRACKER_CLIENT_ID · TRACKER_CLIENT_SECRET) — 손님에게는 택배사 홈페이지 링크만 보입니다"].join(" · ");
   $("#ktRows").innerHTML = Object.entries(SH.tpl || {}).map(([k, t]) => `<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><div class="row" style="align-items:end"><b style="min-width:9em">${esc(t.title)}</b><label>템플릿 코드<input class="ktc" data-k="${k}" value="${esc((SH.kakaoCodes || {})[k] || "")}" placeholder="예: TA_1234" style="width:160px"></label><button class="btn sm" type="button" data-ktcopy="${k}">문구 복사</button></div><pre style="white-space:pre-wrap;font-size:13px;margin:8px 0 0;background:var(--bg2,#f6f6f4);padding:10px">${esc(t.body)}</pre><p class="muted" style="margin:4px 0 0">단추: 웹링크 '${esc((t.btn || ["주문 조회"])[0])}' → ${esc((t.btn || [0, SH.orderUrl])[1])}</p></div>`).join("");
-  const c = SH.cfg || {}; $("#scShip").value = c.ship ?? 0; $("#scFree").value = c.free ?? 0; $("#scDaysA").value = c.days?.adeuk || ""; $("#scDaysO").value = c.days?.ondeung || ""; $("#scMake").value = c.make ?? 24; $("#scLate").value = c.late ?? 14; $("#scLow").value = c.low ?? 2; $("#scReport").checked = c.report !== false; cpDraw();
+  const c = SH.cfg || {}; $("#scShip").value = c.ship ?? 0; $("#scFree").value = c.free ?? 0; $("#scDaysA").value = c.days?.adeuk || ""; $("#scDaysO").value = c.days?.ondeung || ""; $("#scMake").value = c.make ?? 24; $("#scLate").value = c.late ?? 14; $("#scLow").value = c.low ?? 2; $("#scReport").checked = c.report !== false; $("#scRemind").checked = c.remind !== false; $("#scBn").value = c.bundle?.n || 0; $("#scBp").value = c.bundle?.pct || 0; cpDraw(); mkDraw();
   drawShop(); drawShop2(); }
 function shCost(p) { return (SH.costs || []).find((c) => (p.sku && c.sku === p.sku) || c.name === p.name); }
 function shArc(sku) { // 주문 상품 → 모델 아카이브 항목 (아득: 코드 + 140% 여부, 온등: 코드)
@@ -983,6 +995,12 @@ function drawShop2() {
 $("#rvRows").addEventListener("click", async (e) => { const b = e.target.closest("[data-rvhide]"); if (!b) return;
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ review: { key: b.dataset.rvhide, hide: b.dataset.h === "1" } }) });
   if ((await r.json().catch(() => ({}))).ok) { const x = SH.reviews.find((v) => v.key === b.dataset.rvhide); if (x) x.hide = b.dataset.h === "1"; drawShop2(); } });
+$("#nvCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("#nvUrl").textContent); $("#nvCopy").textContent = "복사됨"; } catch {} });
+function mkDraw() { const G = new Map(), now = Date.now();
+  for (const o of SH.orders.filter((x) => ["paid", "making"].includes(x.status) && !x.track)) for (const i of o.items) { const k = i.name + (i.option ? " · " + i.option : ""), g = G.get(k) || { qty: 0, os: [], old: 0 };
+    const d = Math.floor((now - (o.paidAt || o.at)) / 864e5); g.qty += i.qty; g.os.push(`${o.id} ${o.buyer?.name || ""} (${d}일째${i.qty > 1 ? ` · ${i.qty}개` : ""})`); g.old = Math.max(g.old, d); G.set(k, g); }
+  $("#mkRows").innerHTML = [...G.entries()].sort((a, b) => b[1].old - a[1].old).map(([k, g]) => `<tr><td><b>${esc(k)}</b></td><td class="n"><b>${g.qty}</b></td><td>${g.os.map(esc).join("<br>")}</td></tr>`).join("") || '<tr><td colspan="3" class="muted">지금 만들 주문이 없습니다.</td></tr>'; }
+$("#mkPrint").addEventListener("click", () => { document.body.classList.add("print-mk"); window.print(); setTimeout(() => document.body.classList.remove("print-mk"), 500); });
 $("#gfCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("#gfUrl").textContent); $("#gfCopy").textContent = "복사됨"; } catch {} });
 // 송장 한꺼번에 넣기
 const bkWait = () => SH.orders.filter((o) => ["paid", "making"].includes(o.status) && !o.track);
@@ -1063,7 +1081,7 @@ $("#shRows").addEventListener("click", async (e) => { const b = e.target.closest
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, retDone: true }) });
   const j = await r.json().catch(() => ({})); if (j.ok) { const i = SH.orders.findIndex((o) => o.id === id); if (i >= 0) SH.orders[i] = j.order; drawShop(); } });
 $("#scSave").addEventListener("click", async () => {
-  const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cfg: { ship: $("#scShip").value, free: $("#scFree").value, days: { adeuk: $("#scDaysA").value, ondeung: $("#scDaysO").value }, make: $("#scMake").value, late: $("#scLate").value, low: $("#scLow").value, report: $("#scReport").checked } }) });
+  const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cfg: { ship: $("#scShip").value, free: $("#scFree").value, days: { adeuk: $("#scDaysA").value, ondeung: $("#scDaysO").value }, make: $("#scMake").value, late: $("#scLate").value, low: $("#scLow").value, report: $("#scReport").checked, remind: $("#scRemind").checked, bundle: { n: $("#scBn").value, pct: $("#scBp").value } } }) });
   const j = await r.json().catch(() => ({})); $("#scMsg").textContent = j.ok ? "저장했습니다. 쇼핑몰에는 30초 안에 반영됩니다." : "저장하지 못했습니다."; });
 document.querySelectorAll("[data-tab=shop]").forEach((b) => b.addEventListener("click", async () => { if (!PC.fx) await pcLoad(); shop(); })); // 외주 원가 계산에 환율 · 관부가세가 먼저 필요
 // ── 브랜드 제품 원가표 ─────────────────────────────────────
