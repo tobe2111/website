@@ -1240,9 +1240,12 @@ test("분석용 데이터: 숫자 이름 · 짧은 이름 · 숫자형 고객번
   assert.ok(!JSON.stringify(data).includes("01012345678"));
 });
 
-test("콘솔 '지금 실행': 운영사가 요청 → 자동 실행이 연동 키로 가져가고 시작 표시 · 실제 발송(send)은 못 고름", async () => {
+test("콘솔 '지금 실행': 운영사가 요청 → 자동 실행이 연동 키로 가져가고 시작 표시 · 실제 실행(send)은 확인 칸을 체크해야", async () => {
   const bad = await postForm("/super/ads/run", superJar, { mode: "send" });
-  assert.match(decodeURIComponent(bad.headers.get("location") || ""), /골라 주세요/);
+  assert.match(decodeURIComponent(bad.headers.get("location") || ""), /체크해야/);
+  assert.notEqual(((await (await api("GET", "/ads/api/run-request")).json()).request || {}).mode, "send");   // 확인 없이는 실제 실행 요청을 안 남김
+  await postForm("/super/ads/run", superJar, { mode: "send", confirm: "1" });
+  assert.equal((await (await api("GET", "/ads/api/run-request")).json()).request.mode, "send");
   const r = await postForm("/super/ads/run", superJar, { mode: "test", learn: "1" });
   assert.equal(r.status, 303);
   let j = await (await api("GET", "/ads/api/run-request")).json();
@@ -1577,4 +1580,22 @@ test("시작 안내 문구: 없는 것만 순서대로 · 설정 화면 링크",
   assert.match(t, /\/ads\/r\/tok\/setup/); assert.match(t, /SA API 사용 관리/); assert.match(t, /순마진율/); assert.match(t, /운영 방식/);
   const t2 = startGuide({ name: "가나", naver_creds: "x", margin_confirmed: 1 }, "https://ads.example/ads/r/tok");
   assert.doesNotMatch(t2, /SA API/); assert.doesNotMatch(t2, /순마진율/);
+});
+
+test("아침 실행 결과: 묶음마다 알려 준 수를 모아 콘솔 한 줄 — 0곳 · 실패 · 결과 없음은 빨갛게", async () => {
+  const { runSummaryLine } = await import("../src/adsPages.js");
+  const at = (iso) => Date.parse(iso + "+09:00");
+  assert.equal((await api("PUT", "/ads/api/run-summary", { date: "x" })).status, 400);
+  await api("PUT", "/ads/api/run-summary", { date: "2026-12-06", shard: 0, shards: 2, targets: 5, ok: 5, failed: 0, auto: 2 });
+  await api("PUT", "/ads/api/run-summary", { date: "2026-12-06", shard: 1, shards: 2, targets: 4, ok: 3, failed: 1, auto: 1 });
+  const r = JSON.parse(await D.getSetting(env.DB, A.RUN_SUMMARY_KEY));
+  const line = runSummaryLine(r, at("2026-12-06T09:00:00"));
+  assert.match(line, /분석 <b>8곳<\/b> · 실패 <b>1곳<\/b> · 자동 운영이 손본 고객 <b>3곳<\/b>/);
+  assert.match(line, /flash-err/);                                                  // 실패가 있으면 빨갛게
+  assert.match(runSummaryLine({ date: "2026-12-07", shards: 4, total: 0, parts: { 0: { targets: 0 } } }, at("2026-12-07T08:40:00")), /분석한 고객 0곳/);
+  assert.match(runSummaryLine(null, at("2026-12-07T10:00:00")), /아직 없습니다/);
+  assert.equal(runSummaryLine(null, at("2026-12-07T08:10:00")), "");
+  // 다음 날 들어오면 새로 시작
+  await api("PUT", "/ads/api/run-summary", { date: "2026-12-07", shard: 0, shards: 1, targets: 2, ok: 2 });
+  assert.deepEqual(Object.keys(JSON.parse(await D.getSetting(env.DB, A.RUN_SUMMARY_KEY)).parts), ["0"]);
 });

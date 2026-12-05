@@ -951,6 +951,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
   let conn = null;
   try { conn = connRaw ? JSON.parse(connRaw) : null; } catch {}
   let runReq = null;
+  let runSum = null;
+  try { runSum = JSON.parse((await D.getSetting(db, A.RUN_SUMMARY_KEY)) || "null"); } catch {}
   try { runReq = JSON.parse((await D.getSetting(db, A.RUN_REQ_KEY)) || "null"); } catch {}
   // 고객에게 줄 링크는 늘 공개 주소(ads.ur-team.com)로 — 콘솔을 workers.dev 로 열어도 고객 링크가 내부 주소로 나가지 않게
   let origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
@@ -1068,11 +1070,12 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <p class="panel-hint">매일 아침 GitHub 자동 실행이 이 키로 이 사이트에 고객 목록과 리포트를 올립니다.
       ${hasKey ? `발급 ${esc(stamp(keyAt))}` : "먼저 키를 발급해 GitHub 에 넣어야 자동 실행이 시작됩니다."}
       · 마지막 자동 실행 ${lastRun ? `<b>${esc(stamp(lastRun))}</b>` : "<b>아직 없음</b>"}</p>
+    ${runSummaryLine(runSum)}
     ${!naverAdsReady(ctx.env) && !clients.some((c) => c.naver_creds) ? `<div class="flash flash-err"><b>네이버 광고 키가 하나도 없습니다.</b>
       네이버 광고는 광고 계정마다 키가 따로 나옵니다. 업체마다: 네이버 광고시스템 오른쪽 위에서 <b>그 업체 계정으로 바꾸기</b> → 도구 → <b>SA API 사용 관리</b>의
       액세스라이선스 · 비밀키를 복사 → 아래 <b>'고객 추가'</b>에 고객번호와 함께 넣으면 바로 첫 분석이 시작됩니다.</div>` : ""}
-    ${on.length ? "" : `<div class="flash flash-err"><b>리포트 · 메일 발송이 켜진 고객이 없습니다.</b> 지금은 매일 아침 리포트 메일과 자동 운영이 아무 고객에게도 돌지 않습니다.
-      아래 '빠른 시작'에서 고객별 받을 메일과 마진율을 넣고 발송을 켜 주세요.</div>`}
+    ${clients.some((c) => A.isManaged(c)) ? "" : `<div class="flash flash-err"><b>AI 관리가 켜진 고객이 없습니다.</b> 지금은 매일 아침 분석과 자동 운영이 아무 고객에게도 돌지 않습니다.
+      고객 카드의 'AI 관리 켜기'를 눌러 주세요.</div>`}
     ${agency ? `<p class="panel-hint">연결된 네이버 계정: <b>${agency.loginId ? esc(agency.loginId) : "아이디 확인 중"}</b>${agency.customerId ? ` (고객번호 ${esc(agency.customerId)})` : ""}
       — 이 키가 '관리 중인 광고주'로 보는 업체는 1시간 안에 아래 목록에 저절로 생깁니다. 네이버 화면의 '운영 관리 권한'만으로는 보이지 않을 수 있어, 그런 업체는 그 업체 계정의 키를 '고객 추가'에 넣어 주세요.
       ${agency.loginId ? "" : "네이버가 아이디를 알려 주지 않아 고객번호만 보입니다. 네이버 광고시스템 → 도구 → SA API 사용 관리의 CUSTOMER_ID 와 같으면 그 계정입니다."}</p>` : ""}
@@ -1087,7 +1090,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <form method="post" action="/super/ads/sync-token" class="inline-form"${hasKey ? ` data-confirm="새 키를 만들면 예전 키는 바로 못 씁니다. GitHub 의 DASHBOARD_TOKEN 도 새 키로 바꿔야 합니다. 계속할까요?"` : ""}>
       <button class="btn ${hasKey ? "btn-ghost" : "btn-primary"} btn-sm">${hasKey ? "연동 키 새로 발급" : "연동 키 발급"}</button></form>
     ${hasKey ? `<form method="post" action="/super/ads/run" class="inline-form ads-runform">
-      <label class="ads-small">지금 실행 <select name="mode"><option value="test">시험 실행 (메일은 내 메일로만)</option><option value="check">연결 점검</option></select></label>
+      <label class="ads-small">지금 실행 <select name="mode"><option value="test">시험 실행 (메일은 내 메일로만)</option><option value="check">연결 점검</option><option value="send">실제 실행 (광고를 손봄)</option></select></label>
+      <label class="ads-check ads-small" title="실제 실행을 고를 때만 필요합니다 — 자동 운영이 켜진 고객의 광고를 지금 바꾸고, 메일 발송이 켜진 고객에게 리포트를 보냅니다 (오늘 이미 받은 고객은 건너뜀)"><input type="checkbox" name="confirm" value="1" /> 실제 실행이면: 광고를 실제로 바꿉니다</label>
       <label class="ads-check ads-small"><input type="checkbox" name="learn" value="1" checked /> 과거 데이터 학습도</label>
       <button class="btn btn-primary btn-sm">지금 실행</button>
       <span class="ads-small ads-muted">${runReq && runReq.at && !runReq.startedAt && Date.now() - Date.parse(runReq.at) < 86400000
@@ -1372,4 +1376,22 @@ export async function superAdsIssueToken(ctx) {
   const token = await A.issueSyncToken(ctx.db);
   await D.logAudit(ctx.db, { associationId: null, userId: ctx.user.id, actorName: ctx.user.name, action: "광고리포트연동키발급", detail: "" }).catch(() => {});
   return superAds({ ...ctx, query: new URLSearchParams() }, { issued: token });
+}
+
+// 콘솔 맨 위 '아침 실행 결과' 한 줄 — 분석 0곳 · 실패 · 묶음 누락을 바로 보이게 (예전엔 0곳이어도 조용했음)
+export function runSummaryLine(r, now = Date.now()) {
+  const today = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+  const mins = Number(new Date(now + 9 * 3600000).toISOString().slice(11, 13)) * 60 + Number(new Date(now + 9 * 3600000).toISOString().slice(14, 16));
+  if (!r || !r.parts) return mins >= 9 * 60 + 30
+    ? `<p class="flash flash-err ads-runsum"><b>오늘 아침 실행 결과가 아직 없습니다.</b> 8시 실행이 시작되지 않았을 수 있습니다 — 아래 '지금 실행 → 실제 실행'으로 시작할 수 있습니다.</p>` : "";
+  const parts = Object.values(r.parts);
+  const sum = (k) => parts.reduce((a, x) => a + (Number(x[k]) || 0), 0);
+  const targets = sum("targets"), ok = sum("ok"), failed = sum("failed"), auto = sum("auto");
+  const missing = Math.max(0, (Number(r.shards) || 1) - parts.length);
+  const old = r.date !== today;
+  const bad = (r.total === 0 || (!targets && !missing)) || failed > 0 || (missing && !old && mins >= 9 * 60 + 30);
+  const head = old ? `마지막 실행 결과 (${esc(r.date)})` : "오늘 아침 실행 결과";
+  const body = (r.total === 0 || (!targets && !missing)) ? "<b>분석한 고객 0곳</b> — AI 관리가 켜진 고객이 없거나 연결 문제입니다"
+    : `분석 <b>${ok}곳</b>${failed ? ` · 실패 <b>${failed}곳</b>` : ""} · 자동 운영이 손본 고객 <b>${auto}곳</b>${missing ? ` · 아직 안 끝난 묶음 ${missing}개` : ""}`;
+  return `<p class="${bad ? "flash flash-err" : "ads-small"} ads-runsum">${head}: ${body}</p>`;
 }

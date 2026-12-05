@@ -51,7 +51,7 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
   // 1) 콘솔 '지금 실행'
   let req = null;
   try { req = JSON.parse((await D.getSetting(db, RUN_REQ_KEY)) || "null"); } catch {}
-  if (req && !req.startedAt && now - Date.parse(req.at) < 86400e3 && ["check", "test"].includes(req.mode) && (req.fails || 0) < 3) {
+  if (req && !req.startedAt && now - Date.parse(req.at) < 86400e3 && ["check", "test", "send"].includes(req.mode) && (req.fails || 0) < 3) {
     // 먼저 '시작함'으로 찜해 두고(같은 요청을 두 곳에서 동시에 시작하지 않게) 실패하면 되돌림
     const raw = JSON.stringify(req);
     const claimed = JSON.stringify({ ...req, startedAt: new Date(now).toISOString(), via: "site" });
