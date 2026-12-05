@@ -284,7 +284,7 @@ const BLOG_NAME = { ko: "유어팀 블로그", en: "UrTeam Insights" };
 // 검색엔진 · AI 가 "누가 · 무엇을 · 어디서" 를 기계로 읽게 한다. 회사 정보는 site.json 의 org 에서 온다.
 const SERVICE = /^\/(ax|distribution|export|marketing|3d-printing|homepage)\/([\w-]+\/)?$/;
 // 회사의 큰 사업 분야 (회사 정보의 '서비스 목록'과 llms.txt 의 '사업 분야'에 쓴다). 그 언어에 있는 페이지만 나온다
-const LINES = ["/ax/", "/distribution/", "/marketing/", "/3d-printing/", "/homepage/", "/3d-tools/"];
+const LINES = ["/ax/", "/distribution/", "/marketing/", "/3d-printing/", "/3d-tools/"]; // 홈페이지 제작은 2026-12 잠시 가림(페이지는 토스 심사용으로 남김)
 const AREA = {
   "/distribution/": { ko: ["대한민국", "미국", "인도", "중국", "동남아시아", "중동", "일본", "유럽"], en: ["South Korea", "United States", "India", "China", "Southeast Asia", "Middle East", "Japan", "Europe"] },
   "/marketing/global-patients/": { ko: ["대한민국", "중국"], en: ["South Korea", "China"] },
