@@ -115,6 +115,7 @@ export async function superPowerlink(ctx) {
       <p class="dash-sub">네이버 검색광고(파워링크)를 지금 집행 중인 업체를 키워드별로 매일 모읍니다. 광고비를 쓰는 곳 = 영업 대상입니다</p></div>
       <div class="dash-head-actions"><a href="/super" class="btn btn-ghost btn-sm">운영사 콘솔</a></div></div>
     ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
+    ${await healthBanner(db)}
     <div class="kpi-sec"><div class="kpi-grid">
       <div class="kpi"><span class="kpi-k">지금까지 모은 광고주</span><b class="kpi-v">${n.total}</b><span class="kpi-u">곳</span></div>
       <div class="kpi"><span class="kpi-k">오늘 광고 중</span><b class="kpi-v">${n.today}</b><span class="kpi-u">곳</span></div>
@@ -137,6 +138,15 @@ export async function superPowerlink(ctx) {
     </section>
   </div></section>`;
   return page(ctx, "파워링크 광고주", body);
+}
+
+// 자기 점검 결과 — 문제가 있으면 맨 위에 빨갛게, 없으면 한 줄로 '정상'
+async function healthBanner(db) {
+  const { healthState } = await import("./powerlinkHealth.js");
+  const h = await healthState(db);
+  if (!h.at) return "";
+  if (!(h.problems || []).length) return `<p class="panel-hint">자기 점검: <span class="badge badge-ok">정상</span> ${when(h.at)} 확인 — 문제가 생기면 알림 문자 · 메일로 알려 드립니다(챗봇 상담함 설정의 알림 번호 · 메일).</p>`;
+  return `<div class="flash flash-err"><p><b>자기 점검에서 문제 ${h.problems.length}건</b> (${when(h.at)} 확인)</p>${h.problems.map((p) => `<p>· ${esc(p.msg)}</p>`).join("")}</div>`;
 }
 
 export async function superPowerlinkExport(ctx) {

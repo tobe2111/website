@@ -858,4 +858,39 @@ test("읽는 방식 3판 — 이미 읽어 둔 칸도 DB 안에서 한 번 다�
   assert.deepEqual(opened, [], "사업자번호가 있는 곳은 다시 열지 않는다");
   const r = await D.first(db, "SELECT biz_name, ceo, mail_order_no FROM powerlink_ads WHERE key='x.kr'");
   assert.deepEqual({ ...r }, { biz_name: "주식회사 엑스", ceo: "", mail_order_no: "" });
+// ---------- 자기 점검 ----------
+import * as H from "../src/powerlinkHealth.js";
+test("자기 점검 — 키워드 0 · 수집 멈춤 · 네이버 차단/화면 변경 · 하단 멈춤 · 이메일/시트 오류를 잡고, 같은 문제는 하루 한 번만 알린다", async () => {
+  const env = await env0(); const db = env.DB;
+  const at = (h, d = 6) => Date.UTC(2026, 11, d, h - 9);           // 12/d h시(KST)
+  const codes = async (ms) => (await H.checkHealth(db, ms)).map((p) => p.code).sort();
+  assert.deepEqual(await codes(at(10)), ["no_keywords"]);
+  // 키워드 10개 — 오후 4시인데 오늘 3개만 읽음
+  for (let i = 0; i < 10; i++) await P.addKeyword(db, "k" + i);
+  await D.run(db, "UPDATE powerlink_keywords SET last_run_at='2026-12-06 01:00:00', last_count=20 WHERE keyword IN ('k0','k1','k2')");
+  assert.deepEqual(await codes(at(15)), [], "오후 4시 전에는 밀린 것으로 보지 않는다");
+  assert.deepEqual(await codes(at(16)), ["keywords_stalled"]);
+  // 다 읽었는데 절반이 광고 0 → 화면 구조 변경, 30% 넘게 오류 → 차단
+  await D.run(db, "UPDATE powerlink_keywords SET last_run_at='2026-12-06 02:00:00', last_count=20, last_error=''");
+  await D.run(db, "UPDATE powerlink_keywords SET last_count=0 WHERE keyword IN ('k0','k1','k2','k3','k4')");
+  await D.run(db, "UPDATE powerlink_keywords SET last_error='네이버 응답 403' WHERE keyword IN ('k5','k6','k7')");
+  assert.deepEqual(await codes(at(17)), ["naver_errors", "naver_layout"]);
+  await D.run(db, "UPDATE powerlink_keywords SET last_count=20, last_error=''");
+  // 하단 읽기 멈춤 · 이메일 오류 · 시트 오래됨
+  await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,footer_at) VALUES ('a.kr','a','https://a.kr','2026-12-06','2026-12-06',1,'2026-12-06 01:00:00'),('b.kr','b','https://b.kr','2026-12-06','2026-12-06',1,'')");
+  await D.setSetting(db, "powerlink_email_state", JSON.stringify({ error: "유어딜이 조회 열쇠를 거절했습니다." }));
+  await D.setSetting(db, "powerlink_sheet_cfg", "{}");
+  await D.setSetting(db, "powerlink_sheet_state", JSON.stringify({ at: "2026-12-06T00:00:00.000Z" }));
+  assert.deepEqual(await codes(at(17)), ["email_error", "footer_stalled", "sheet_stale"]);
+  // 알림: 처음엔 3건, 같은 날 다시 돌면 0건, 하루 지나면 다시
+  const got = [];
+  const alert = async (p) => got.push(p.map((x) => x.code));
+  assert.equal((await H.runHealth(env, { nowMs: at(17), alert })).alerted, 3);
+  assert.equal((await H.runHealth(env, { nowMs: at(18), alert })).alerted, 0);
+  assert.equal(got.length, 1);
+  // 고쳐지면 사라진다
+  await D.setSetting(db, "powerlink_email_state", JSON.stringify({ error: "" }));
+  const after = await H.runHealth(env, { nowMs: at(18), alert });
+  assert.ok(!after.problems.some((p) => p.code === "email_error"));
+  assert.equal((await H.healthState(db)).problems.length, 2);
 });
