@@ -27,7 +27,8 @@ export const SYNC_LAST_KEY = "ads_sync_last_at";
 export const AGENCY_KEY = "ads_agency_owner";       // 대행사 키의 주인 네이버 계정 (아이디 · 고객번호) — 콘솔 표시용
 export const SEND_LAST_KEY = "ads_send_last_at";      // 실제 발송(send) 실행이 마지막으로 다녀간 시각 — 시험 · 점검 실행은 안 남김
 export const RUN_REQ_KEY = "ads_run_request";          // 운영사가 콘솔에서 누른 '지금 실행' — GitHub 가 10분마다 가져가 시작
-export const RUN_REQ_MODES = { check: "연결 점검", test: "시험 실행 (메일은 내 메일로만)" };      // 자동 실행이 마지막으로 다녀간 시각 (콘솔에 보여 줄 신호)
+export const RUN_REQ_MODES = { check: "연결 점검", test: "시험 실행 (메일은 내 메일로만)", send: "실제 실행 (광고를 손보고, 메일 발송 켠 고객에게 리포트)" };
+export const RUN_SUMMARY_KEY = "ads_run_summary";      // 실제 실행(아침 · 콘솔)이 묶음마다 알려 준 결과 — 콘솔 맨 위 한 줄      // 자동 실행이 마지막으로 다녀간 시각 (콘솔에 보여 줄 신호)
 export const REPORT_MAX_BYTES = 1_900_000;             // D1 한 줄 상한(약 2MB) 아래로. 실제 리포트는 수백 KB
 
 // 새 고객의 기본값 — run.py(analyze.Settings) 의 기본값과 같아야 한다.
@@ -366,6 +367,25 @@ export async function handleApi({ env, db, url, request }) {
     delete out.addedIds;
     if (url.searchParams.get("mode") === "send") await D.setSetting(db, SEND_LAST_KEY, new Date().toISOString());
     return jres(out);
+  }
+  if (path === "/ads/api/run-summary") {
+    // 실제 실행의 묶음마다 '분석 · 실패 · 자동 운영' 수를 알려 줌 → 콘솔 맨 위 '오늘 아침 실행 결과'
+    if (m !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const body = await readJson(request, 4000);
+    if (body.error) return jres({ error: body.error }, body.status);
+    const v = body.value || {};
+    const day = String(v.date || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return jres({ error: "date 는 YYYY-MM-DD" }, 400);
+    const n = (x) => Math.max(0, Math.min(100000, Math.round(Number(x) || 0)));
+    const shard = n(v.shard), shards = Math.max(1, Math.min(16, n(v.shards) || 1));
+    let cur = null;
+    try { cur = JSON.parse((await D.getSetting(db, RUN_SUMMARY_KEY)) || "null"); } catch {}
+    if (!cur || cur.date !== day) cur = { date: day, shards, parts: {} };
+    cur.shards = shards;
+    cur.parts[String(shard)] = { targets: n(v.targets), ok: n(v.ok), failed: n(v.failed), auto: n(v.auto), skipped: n(v.skipped), at: new Date().toISOString() };
+    if (v.total != null) cur.total = n(v.total);
+    await D.setSetting(db, RUN_SUMMARY_KEY, JSON.stringify(cur));
+    return jres({ ok: true });
   }
   if (path === "/ads/api/credentials") {
     // 자동 실행이 광고 계정마다 그 계정의 키로 부르도록 — 'AI 관리' 켜진 고객 중 키를 저장한 곳만, 연동 키로만
@@ -2027,6 +2047,8 @@ export async function superAdsRunRequest(ctx) {
   const mode = Object.hasOwn(RUN_REQ_MODES, ctx.form.get("mode")) ? ctx.form.get("mode") : "";
   if (!mode) return back(`${HERE}#sync`, "실행 종류를 골라 주세요.", true);
   const learn = mode === "test" && ctx.form.get("learn") === "1";
+  // 실제 실행은 광고를 바꾸므로 확인 칸을 체크해야만 (실수로 눌러도 바로 돌지 않게)
+  if (mode === "send" && ctx.form.get("confirm") !== "1") return back(`${HERE}#sync`, "실제 실행은 '광고를 실제로 바꿉니다' 칸을 체크해야 시작합니다.", true);
   // only: 고객 한 곳만 (새로 넣은 고객 · 카드의 '이 고객만 지금 분석') — 전체(15곳 · 20~30분) 대신 2~3분이면 끝남
   const only = String(ctx.form.get("only") || "").split(",").map((x) => x.trim()).filter((x) => /^\d{3,20}$/.test(x)).slice(0, 5).join(",");
   await requestRun(ctx.db, { mode, learn, only, by: ctx.user.name || "" });
