@@ -9,7 +9,8 @@ import { sha256Hex, hmacSign, randomHex } from "./crypto.js";
 import { contentHash } from "./esign.js";
 import { cap, EMAIL_RE } from "./util.js";
 import { makeExtToken, extSignUrl } from "./extsign.js";
-import { builtinById, isBuiltinId, normalizeTemplate, applyVars, resolveFieldPages } from "./templates.js";
+import { builtinById, isBuiltinId, isLibId, normalizeTemplate, applyVars, resolveFieldPages } from "./templates.js";
+import { libById } from "./formsLib.js";
 import { pageCount, isFieldKind, round4 } from "./paper.js";
 import { buildEvidence } from "./evidence.js";
 
@@ -175,9 +176,10 @@ async function createDocument(ctx, key, assoc) {
   // 본문: 직접 넣거나(body) 서식에서 만든다(template + variables)
   let body = "", tpl = null;
   if (b.template) {
-    const src = isBuiltinId(String(b.template)) ? builtinById(String(b.template)) : await D.getTemplate(db, Number(b.template) || 0);
+    const tid = String(b.template);
+    const src = isLibId(tid) ? await libById(ctx.env, ctx.url.origin, tid) : isBuiltinId(tid) ? builtinById(tid) : await D.getTemplate(db, Number(b.template) || 0);
     if (!src) return fail(404, "template_not_found", "서식을 찾을 수 없습니다.");
-    if (!isBuiltinId(String(b.template)) && src.association_id !== 0 && src.association_id !== assoc.id)
+    if (!isBuiltinId(tid) && !isLibId(tid) && src.association_id !== 0 && src.association_id !== assoc.id)
       return fail(403, "forbidden_template", "다른 조직의 서식은 쓸 수 없습니다.");
     tpl = normalizeTemplate(src);
     body = applyVars(tpl.body, b.variables || {});
@@ -196,15 +198,15 @@ async function createDocument(ctx, key, assoc) {
   }
 
   // 계약당 과금이면 여기서 한 번 청구한다 (발송당 과금이면 각 발송에서 나간다)
-  const { billingMode, chargeContract, priceOf } = await import("./notify.js");
-  if ((await billingMode(db)) === "per_doc") {
-    const [bal, price] = [await D.getBalance(db, assoc.id), await priceOf(db, "alimtalk", assoc.id)];
+  const { billingMode, chargeContract, contractPriceOf } = await import("./notify.js");
+  if ((await billingMode(db, assoc)) === "per_doc") {
+    const [bal, price] = [await D.getBalance(db, assoc.id), await contractPriceOf(db)];
     if (bal < price) return fail(402, "insufficient_credit",
       `크레딧 잔액이 부족합니다. (계약 1건 ${price}원 · 잔액 ${bal}원)`);
   }
   const doc = await D.createDocument(db, { associationId: assoc.id, title, body,
     contentHash: await contentHash(body), createdBy: null, ordered, dueDate });
-  if ((await billingMode(db)) === "per_doc") await chargeContract(db, assoc, { documentId: doc.id, title });
+  if ((await billingMode(db, assoc)) === "per_doc") await chargeContract(db, assoc, { documentId: doc.id, title });
 
   // 서명자 등록 — API 로 만드는 계약은 상대방이 회원이 아닌 것이 보통이므로 전부 외부 서명자로 둔다
   const created = [];

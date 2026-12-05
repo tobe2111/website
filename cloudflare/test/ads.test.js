@@ -383,7 +383,7 @@ test("발송 주기: 정해진 값만 저장되고 sync 응답에 실린다", as
 // ── 조치함 (추천 실행 기록)
 const tokenOf = async (id) => (await A.getClient(env.DB, id)).token;
 async function clientPost(path, fields, { cookie = "", origin = BASE } = {}) {
-  const g = await f(path.replace(/\/(actions|coupang|ask).*$/, ""), { headers: cookie ? { cookie } : {} });
+  const g = await f(path.replace(/\/(actions|coupang|ask|margin).*$/, ""), { headers: cookie ? { cookie } : {} });
   const seed = cookie || jarOf(g);
   const csrf = JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await g.text())[1]).csrf;
   return f(path, { method: "POST", headers: { cookie: seed, ...(origin ? { origin } : {}), "content-type": "application/x-www-form-urlencoded" },
@@ -1213,7 +1213,7 @@ test("연결 점검: 발송을 켜기 전이어도 키를 넣은 고객은 '네�
   const labels = r.rows.map((x) => `${x.s} ${x.label} ${x.msg}`);
   assert.ok(!labels.some((l) => /^fail 네이버 키/.test(l)), labels.join("\n"));
   assert.ok(labels.some((l) => /^ok 키만넣음 광고 계정 \(발송 꺼짐\) 캠페인 1개/.test(l)), labels.join("\n"));
-  assert.ok(labels.some((l) => /^warn 발송 켜진 고객/.test(l)));
+  assert.ok(!labels.some((l) => /^warn AI 관리 켜진 고객/.test(l)));      // 발송을 안 켜도 AI 관리는 기본 켜짐 — 매일 분석함
 });
 
 test("분석용 데이터: 숫자 이름 · 짧은 이름 · 숫자형 고객번호 · 사이트 주소도 안전하게 (금액 · 키워드는 그대로)", async () => {
@@ -1240,9 +1240,12 @@ test("분석용 데이터: 숫자 이름 · 짧은 이름 · 숫자형 고객번
   assert.ok(!JSON.stringify(data).includes("01012345678"));
 });
 
-test("콘솔 '지금 실행': 운영사가 요청 → 자동 실행이 연동 키로 가져가고 시작 표시 · 실제 발송(send)은 못 고름", async () => {
+test("콘솔 '지금 실행': 운영사가 요청 → 자동 실행이 연동 키로 가져가고 시작 표시 · 실제 실행(send)은 확인 칸을 체크해야", async () => {
   const bad = await postForm("/super/ads/run", superJar, { mode: "send" });
-  assert.match(decodeURIComponent(bad.headers.get("location") || ""), /골라 주세요/);
+  assert.match(decodeURIComponent(bad.headers.get("location") || ""), /체크해야/);
+  assert.notEqual(((await (await api("GET", "/ads/api/run-request")).json()).request || {}).mode, "send");   // 확인 없이는 실제 실행 요청을 안 남김
+  await postForm("/super/ads/run", superJar, { mode: "send", confirm: "1" });
+  assert.equal((await (await api("GET", "/ads/api/run-request")).json()).request.mode, "send");
   const r = await postForm("/super/ads/run", superJar, { mode: "test", learn: "1" });
   assert.equal(r.status, 303);
   let j = await (await api("GET", "/ads/api/run-request")).json();
@@ -1267,19 +1270,19 @@ test("자동 실행 깨우기: 키가 있으면 '지금 실행' · 아침 리포
   const fx = async (u, init) => { calls.push({ u: String(u), b: JSON.parse(init.body), auth: init.headers.authorization }); return { ok: true, status: 204 }; };
   const at = (kstIso) => Date.parse(kstIso + "+09:00");
   // 키 없으면 아무것도 안 함
-  assert.equal((await kickAds({ DB: db }, at("2026-12-02T07:30:00"), fx)).skipped, "no-token");
+  assert.equal((await kickAds({ DB: db }, at("2026-12-02T08:10:00"), fx)).skipped, "no-token");
   const env2 = { DB: db, GITHUB_ACTIONS_TOKEN: "github_pat_" + "a".repeat(40) };
-  // 07:30, 오늘 실행이 안 다녀감 → 매일 리포트 시작 (send)
-  let r = await kickAds(env2, at("2026-12-02T07:30:00"), fx);
+  // 08:10, 오늘 실행이 안 다녀감 → 매일 리포트 시작 (send)
+  let r = await kickAds(env2, at("2026-12-02T08:10:00"), fx);
   assert.deepEqual(r.done, ["daily"]);
   assert.match(calls[0].u, /tobe2111\/revate\/actions\/workflows\/naver-ads-report\.yml\/dispatches$/);
   assert.deepEqual(calls[0].b, { ref: "main", inputs: { mode: "send" } });
   assert.match(calls[0].auth, /^Bearer github_pat_/);
   // 10분 뒤엔 또 시작하지 않음 (1시간 간격, 최대 2번)
-  r = await kickAds(env2, at("2026-12-02T07:40:00"), fx);
+  r = await kickAds(env2, at("2026-12-02T08:20:00"), fx);
   assert.deepEqual(r.done, []);
   // 자동 실행이 다녀갔으면 다시 시작하지 않음
-  await D.setSetting(db, A.SYNC_LAST_KEY, new Date(at("2026-12-02T07:50:00")).toISOString());
+  await D.setSetting(db, A.SYNC_LAST_KEY, new Date(at("2026-12-02T08:30:00")).toISOString());
   r = await kickAds(env2, at("2026-12-02T08:45:00"), fx);
   assert.deepEqual(r.done, []);
   // 09:12 → 이상 감지 한 번, 같은 시간엔 다시 안 함
@@ -1293,9 +1296,11 @@ test("자동 실행 깨우기: 키가 있으면 '지금 실행' · 아침 리포
   assert.deepEqual(r.done, ["run:test"]);
   assert.deepEqual(calls.at(-1).b.inputs, { mode: "test", learn: "true" });
   assert.ok(JSON.parse(await D.getSetting(db, A.RUN_REQ_KEY)).startedAt);
-  // 정오 넘으면 아침 리포트는 시작하지 않음
+  // 8시 실행이 안 왔으면 오후에도 따라잡음 · 23시 반이 지나면 그날은 시작하지 않음
   const db2 = makeEnv().DB;
-  assert.deepEqual((await kickAds({ DB: db2, GITHUB_ACTIONS_TOKEN: env2.GITHUB_ACTIONS_TOKEN }, at("2026-12-02T13:15:00"), fx)).done, ["watch"]);
+  assert.deepEqual((await kickAds({ DB: db2, GITHUB_ACTIONS_TOKEN: env2.GITHUB_ACTIONS_TOKEN }, at("2026-12-02T13:15:00"), fx)).done, ["daily", "watch"]);
+  const db2b = makeEnv().DB;
+  assert.deepEqual((await kickAds({ DB: db2b, GITHUB_ACTIONS_TOKEN: env2.GITHUB_ACTIONS_TOKEN }, at("2026-12-02T23:45:00"), fx)).done, ["watch"]);
   // GitHub 가 거절하면 기록
   const deny = async () => ({ ok: false, status: 403 });
   await kickAds({ DB: db2, GITHUB_ACTIONS_TOKEN: env2.GITHUB_ACTIONS_TOKEN }, at("2026-12-02T14:15:00"), deny);
@@ -1316,12 +1321,21 @@ test("시험용 한 번에 켜기: 꺼진 고객 모두 발송 켜고, 빈 메�
   assert.notEqual(denied.status, 303);
 });
 
-test("연동 API credentials: 기본은 발송 켠 고객 키만, ?all=1(시험 실행)은 키를 넣은 모든 고객", async () => {
+test("연동 API credentials: 기본은 'AI 관리' 켠 고객 키(메일 발송이 꺼져도), ?all=1(시험 실행)은 키를 넣은 모든 고객", async () => {
   const { sealCreds } = await import("../src/naverAds.js");
-  await A.syncClients(env.DB, [{ id: "88001", name: "꺼짐" }]);
-  await D.run(env.DB, "UPDATE ads_clients SET enabled=0, naver_creds=? WHERE customer_id='88001'", await sealCreds(env, { apiKey: "k".repeat(20), secret: "s".repeat(20) }, "88001"));
+  await A.syncClients(env.DB, [{ id: "88001", name: "꺼짐" }, { id: "88002", name: "발송만 꺼짐" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=0, managed=0, naver_creds=? WHERE customer_id='88001'", await sealCreds(env, { apiKey: "k".repeat(20), secret: "s".repeat(20) }, "88001"));
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=0, naver_creds=? WHERE customer_id='88002'", await sealCreds(env, { apiKey: "q".repeat(20), secret: "s".repeat(20) }, "88002"));
+  assert.equal(Number((await A.getClient(env.DB, "88002")).managed), 1);       // 새 고객은 기본 'AI 관리' 켜짐
   const base = await (await api("GET", "/ads/api/credentials")).json();
   assert.ok(!base.accounts.some((a) => a.customerId === "88001"));
+  assert.ok(base.accounts.some((a) => a.customerId === "88002"));               // 메일 발송이 꺼져도 매일 아침 분석 · 관리
+  // 콘솔의 'AI 관리' 단추로 켜고 끔
+  await postForm("/super/ads/client/88002/managed", superJar, { on: "0" });
+  assert.equal(Number((await A.getClient(env.DB, "88002")).managed), 0);
+  assert.ok(!(await (await api("GET", "/ads/api/credentials")).json()).accounts.some((a) => a.customerId === "88002"));
+  await postForm("/super/ads/client/88002/managed", superJar, { on: "1" });
+  assert.equal(Number((await A.getClient(env.DB, "88002")).managed), 1);
   const all = await (await api("GET", "/ads/api/credentials?all=1")).json();
   assert.ok(all.accounts.some((a) => a.customerId === "88001" && a.apiKey === "k".repeat(20)));
 });
@@ -1380,17 +1394,17 @@ test("자동 실행 깨우기: 시험 실행이 아침에 다녀가도 실제 �
   await D.setSetting(db, A.SYNC_LAST_KEY, new Date(at("2026-12-03T07:06:00")).toISOString());   // 시험 실행이 다녀감
   const calls = [];
   const ok = async (u, init) => { calls.push(JSON.parse(init.body).inputs.mode); return { ok: true, status: 204 }; };
-  assert.deepEqual((await kickAds(env2, at("2026-12-03T07:30:00"), ok)).done, ["daily"]);
+  assert.deepEqual((await kickAds(env2, at("2026-12-03T08:10:00"), ok)).done, ["daily"]);
   assert.deepEqual((await kickAds(env2, at("2026-12-03T08:45:00"), ok)).done, []);      // 받아 줬으면 다시 안 보냄
   const db2 = makeEnv().DB;
   let n = 0;
   const boom = async () => { n++; throw new Error("reset"); };
-  for (const t of ["07:30", "07:35", "07:40", "08:35", "08:40"]) await kickAds({ ...env2, DB: db2 }, at(`2026-12-03T${t}:00`), boom);
+  for (const t of ["08:00", "08:05", "08:10", "09:00", "09:05"]) await kickAds({ ...env2, DB: db2 }, at(`2026-12-03T${t}:00`), boom);
   assert.equal(n, 2);                                                                    // 최대 2번 (1시간 간격)
   // 실제 발송 실행이 다녀가면 그날은 안 보냄
   const db3 = makeEnv().DB;
-  await D.setSetting(db3, A.SEND_LAST_KEY, new Date(at("2026-12-03T07:22:00")).toISOString());
-  assert.deepEqual((await kickAds({ ...env2, DB: db3 }, at("2026-12-03T07:30:00"), ok)).done, []);
+  await D.setSetting(db3, A.SEND_LAST_KEY, new Date(at("2026-12-03T07:52:00")).toISOString());
+  assert.deepEqual((await kickAds({ ...env2, DB: db3 }, at("2026-12-03T08:10:00"), ok)).done, []);
 });
 
 test("목표 ROAS: 고객 설정에 저장되고 자동 실행 sync 응답에 실린다 (범위 밖은 잘림)", async () => {
@@ -1401,4 +1415,205 @@ test("목표 ROAS: 고객 설정에 저장되고 자동 실행 sync 응답에 �
   await postForm("/super/ads/client/44001", superJar, { name: "목표", margin: "30", target_roas: "999999" });
   j = await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json();
   assert.equal(j.clients["44001"].targetRoas, 5000);
+});
+
+test("네이버에서 관리 권한을 새로 받은 업체는 연동 즉시 그 업체만 시험 분석을 요청", async () => {
+  await A.syncClients(env.DB, [{ id: "770001", name: "기존" }]);
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
+  const out = await A.syncClients(env.DB, [{ id: "770001", name: "기존" }, { id: "770002", name: "새업체" }]);
+  assert.deepEqual(out.addedIds, ["770002"]);
+  await A.requestNewClients(env.DB, out.addedIds);
+  let req = JSON.parse(await D.getSetting(env.DB, A.RUN_REQ_KEY));
+  assert.equal(req.mode, "test");
+  assert.equal(req.only, "770002");
+  await A.requestNewClients(env.DB, ["770003"]);              // 기다리는 일부 요청에는 덧붙임
+  req = JSON.parse(await D.getSetting(env.DB, A.RUN_REQ_KEY));
+  assert.equal(req.only, "770002,770003");
+  await A.requestRun(env.DB, { mode: "check" });               // 전체 실행이 기다리면 그대로
+  await A.requestNewClients(env.DB, ["770004"]);
+  req = JSON.parse(await D.getSetting(env.DB, A.RUN_REQ_KEY));
+  assert.equal(req.mode, "check"); assert.equal(req.only, undefined);
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
+});
+
+test("대행사 키의 주인 계정: 형식에 맞는 값만 남김", () => {
+  assert.deepEqual(A.cleanAgency({ loginId: "agency1", customerId: "99", keys: ["managerLoginId", "x y"] }), { loginId: "agency1", customerId: "99", keys: ["managerLoginId"] });
+  assert.equal(A.cleanAgency({ loginId: "<script>", customerId: "" }), null);
+  assert.equal(A.cleanAgency(null), null);
+});
+
+test("리포트 화면에서 마진율 넣기: 고객이 넣으면 확인 처리 · 그 고객만 다시 계산 요청 · 범위 · 다른 사이트 거절", async () => {
+  await A.syncClients(env.DB, [{ id: "880001", name: "마진고객" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET margin=25, margin_confirmed=0 WHERE customer_id='880001'");
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
+  const base = `/ads/r/${await tokenOf("880001")}`;
+  assert.equal((await clientPost(`${base}/margin`, { margin: "35" }, { origin: "https://evil.example" })).status, 403);
+  assert.equal((await clientPost(`${base}/margin`, { margin: "0" })).status, 400);
+  const r = await clientPost(`${base}/margin`, { margin: "35%" });
+  assert.equal(r.status, 200);
+  const c = await A.getClient(env.DB, "880001");
+  assert.equal(Number(c.margin), 35); assert.equal(Number(c.margin_confirmed), 1);
+  const req = JSON.parse(await D.getSetting(env.DB, A.RUN_REQ_KEY));
+  assert.equal(req.only, "880001"); assert.equal(req.mode, "test");
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
+});
+
+test("쇼핑 상품 입찰가: adAttr 안의 입찰가를 바꾸고 · 되돌리면 원래 값과 '그룹 입찰가 따름'까지 복구 · 문구 광고는 끄기만", async () => {
+  await A.syncClients(env.DB, [{ id: "660001", name: "쇼핑몰" }]);
+  const rep = { ...REPORT, period: { since: "2026-11-16", until: "2026-11-29", days: 14 }, settings: { step: 0.2 }, items: [],
+    shoppingProducts: [{ id: "nad-s1", name: "큰상품", campaign: "쇼핑", cost: 900000, clk: 300, sales: 900000, verdict: "감액" },
+      { id: "nad-s2", name: "그룹따름", campaign: "쇼핑", cost: 500000, clk: 200, sales: 3000000, verdict: "증액" },
+      { id: "nad-t1", name: "문구", campaign: "파워링크", cost: 50000, clk: 20, sales: 0, verdict: "감액" }] };
+  await api("PUT", "/ads/api/reports/660001", rep);
+  assert.deepEqual(A.weeklyPlan(rep).map((p) => [p.itemId, p.op]), [["nad-s1", "bid_down"], ["nad-s2", "bid_up"], ["nad-t1", "bid_down"]]);
+  const store = { "nad-s1": { nccAdId: "nad-s1", nccAdgroupId: "grp-s", adAttr: { bidAmt: 1000, useGroupBidAmt: false } },
+    "nad-s2": { nccAdId: "nad-s2", nccAdgroupId: "grp-s", adAttr: { bidAmt: 70, useGroupBidAmt: true } },
+    "grp-s": { nccAdgroupId: "grp-s", bidAmt: 500 }, "nad-t1": { nccAdId: "nad-t1", ad: { headline: "x" } } };
+  const calls = [];
+  const fetchImpl = async (u, init) => {
+    const url = new URL(String(u)), m = init.method, body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ m, path: url.pathname, query: url.search, body });
+    const j = (st, d) => ({ ok: st < 300, status: st, json: async () => d });
+    if (m === "GET") { const o = store[url.pathname.split("/").pop()]; return o ? j(200, JSON.parse(JSON.stringify(o))) : j(404, {}); }
+    if (m === "PUT") { store[body.nccAdId || body.nccAdgroupId] = body; return j(200, body); }
+    return j(400, {});
+  };
+  const o = { fetchImpl };
+  const env2 = { ...env, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz" };
+  const c = await A.getClient(env.DB, "660001");
+  const go = async (itemId, op) => {
+    const p = await A.applyAction(env2, env.DB, c, { itemId, op, preview: true }, rep, o);
+    if (!p.preview) return p;
+    return A.applyAction(env2, env.DB, c, { itemId, op, expected: String(p.after) }, rep, o);
+  };
+  assert.equal((await go("nad-s1", "bid_down")).ok, true);
+  let put = calls.filter((x) => x.m === "PUT").at(-1);
+  assert.deepEqual([put.path, put.query, put.body.adAttr.bidAmt, put.body.adAttr.useGroupBidAmt], ["/ncc/ads/nad-s1", "?fields=adAttr", 800, false]);
+  assert.equal((await go("nad-s2", "bid_up")).ok, true);               // 그룹 입찰가(500)를 따르던 상품 → 이 상품만 600
+  put = calls.filter((x) => x.m === "PUT").at(-1);
+  assert.deepEqual([put.body.adAttr.bidAmt, put.body.adAttr.useGroupBidAmt], [600, false]);
+  assert.match((await go("nad-t1", "bid_down")).error, /문구 광고/);
+  const acts = await D.all(env.DB, "SELECT * FROM ads_actions WHERE customer_id='660001' AND item_id='nad-s2' ORDER BY id DESC");
+  assert.equal((await A.undoAction(env2, env.DB, c, acts[0].id, o)).ok, true);
+  assert.deepEqual([store["nad-s2"].adAttr.bidAmt, store["nad-s2"].adAttr.useGroupBidAmt], [500, true]);
+});
+
+test("리포트 화면에서 마진율과 함께 '자동 운영도 켜기' — 고객 본인만 켤 수 있음", async () => {
+  await A.syncClients(env.DB, [{ id: "880002", name: "자동고객" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET margin=25, margin_confirmed=0, autopilot=0 WHERE customer_id='880002'");
+  const base = `/ads/r/${await tokenOf("880002")}`;
+  const r = await clientPost(`${base}/margin`, { margin: "40", autopilot: "1" });
+  assert.equal(r.status, 200);
+  const c = await A.getClient(env.DB, "880002");
+  assert.equal(Number(c.autopilot), 1); assert.equal(Number(c.margin_confirmed), 1); assert.ok(c.autopilot_on_at);
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
+});
+
+test("손해 캠페인 하루 예산 줄이기: 판단이 손해일 때만 · 한 번에 최대 30% · 되돌리기 가능", async () => {
+  await A.syncClients(env.DB, [{ id: "660002", name: "예산고객" }]);
+  const rep = { ...REPORT, period: { since: "2026-11-16", until: "2026-11-29", days: 14 }, settings: { step: 0.2 }, items: [],
+    campaigns: [{ id: "cmp-l1", name: "손해캠", cost: 700000, clk: 300, sales: 100000, verdict: "중단 검토" }, { id: "cmp-g1", name: "잘됨", cost: 70000, clk: 30, sales: 900000, verdict: "증액" }] };
+  await api("PUT", "/ads/api/reports/660002", rep);
+  const store = { "cmp-l1": { nccCampaignId: "cmp-l1", dailyBudget: 50000 }, "cmp-g1": { nccCampaignId: "cmp-g1", dailyBudget: 10000 } };
+  const fetchImpl = async (u, init) => {
+    const url = new URL(String(u)), m = init.method, body = init.body ? JSON.parse(init.body) : undefined;
+    const j = (st, d) => ({ ok: st < 300, status: st, json: async () => d });
+    if (m === "GET") { const o = store[url.pathname.split("/").pop()]; return o ? j(200, { ...o }) : j(404, {}); }
+    if (m === "PUT") { store[body.nccCampaignId] = body; return j(200, body); }
+    return j(400, {});
+  };
+  const o = { fetchImpl }, env2 = { ...env, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz" };
+  const c = await A.getClient(env.DB, "660002");
+  const p = await A.applyAction(env2, env.DB, c, { itemId: "cmp-l1", op: "budget_down", preview: true }, rep, o);
+  assert.deepEqual([p.before, p.after], [50000, 40000]);
+  assert.equal((await A.applyAction(env2, env.DB, c, { itemId: "cmp-l1", op: "budget_down", expected: "40000" }, rep, o)).ok, true);
+  assert.equal(store["cmp-l1"].dailyBudget, 40000);
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "cmp-g1", op: "budget_down", preview: true }, rep, o)).error, /증액/);
+  const act = await D.first(env.DB, "SELECT id FROM ads_actions WHERE customer_id='660002' AND item_id='cmp-l1'");
+  assert.equal((await A.undoAction(env2, env.DB, c, act.id, o)).ok, true);
+  assert.equal(store["cmp-l1"].dailyBudget, 50000);
+  assert.equal(A.estimateSpendDelta("budget_down", 0, 50000, 40000), -10000);
+});
+
+test("홍보문구 등록: 리포트 초안을 그 광고그룹에 · 이미 있으면 안 함 · 되돌리면 끔", async () => {
+  await A.syncClients(env.DB, [{ id: "660003", name: "확장고객" }]);
+  const rep = { ...REPORT, period: { since: "2026-11-16", until: "2026-11-29", days: 14 }, items: [],
+    extensionIdeas: [{ adgroup: "그룹A", adgroupId: "grp-a1", promo: ["당일 출고", "무료 시안"], sublinks: [] },
+      { adgroup: "그룹B", adgroupId: "grp-b1", promo: ["전국 설치"], sublinks: [] }] };
+  await api("PUT", "/ads/api/reports/660003", rep);
+  const store = { "grp-b1": [{ type: "PROMOTION", nccAdExtensionId: "ext-old" }] };
+  const calls = [];
+  const fetchImpl = async (u, init) => {
+    const url = new URL(String(u)), m = init.method, body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ m, path: url.pathname, query: url.search, body });
+    const j = (st, d) => ({ ok: st < 300, status: st, json: async () => d });
+    if (m === "GET" && url.pathname === "/ncc/ad-extensions") return j(200, store[url.searchParams.get("ownerId")] || []);
+    if (m === "POST" && url.pathname === "/ncc/ad-extensions") { const e = { ...body, nccAdExtensionId: "ext-new1", userLock: false }; store["ext-new1"] = e; return j(200, e); }
+    if (m === "GET") { const o = store[url.pathname.split("/").pop()]; return o ? j(200, { ...o }) : j(404, {}); }
+    if (m === "PUT") { store[body.nccAdExtensionId] = body; return j(200, body); }
+    return j(400, {});
+  };
+  const o = { fetchImpl }, env2 = { ...env, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz" };
+  const c = await A.getClient(env.DB, "660003");
+  const p = await A.applyAction(env2, env.DB, c, { itemId: "ext:grp-a1", op: "add_ext", preview: true }, rep, o);
+  assert.match(p.label, /당일 출고/);
+  assert.equal((await A.applyAction(env2, env.DB, c, { itemId: "ext:grp-a1", op: "add_ext", expected: String(p.after) }, rep, o)).ok, true);
+  const post = calls.find((x) => x.m === "POST");
+  assert.deepEqual(post.body, { customerId: 660003, ownerId: "grp-a1", type: "PROMOTION", adExtension: { basicText: "당일 출고", additionalText: "무료 시안" } });
+  assert.match((await A.applyAction(env2, env.DB, c, { itemId: "ext:grp-b1", op: "add_ext", preview: true }, rep, o)).error, /이미 홍보문구/);
+  const act = await D.first(env.DB, "SELECT id FROM ads_actions WHERE customer_id='660003' AND op='add_ext'");
+  assert.equal((await A.undoAction(env2, env.DB, c, act.id, o)).ok, true);
+  assert.equal(store["ext-new1"].userLock, 1);
+});
+
+test("운영 방식 3단계: 리포트에서 '전부 자동' 켜기 = 자동 운영 + 확장 운영", async () => {
+  await A.syncClients(env.DB, [{ id: "880003", name: "전부자동" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET margin=30, margin_confirmed=1, autopilot=0, autopilot_plus=0 WHERE customer_id='880003'");
+  const base = `/ads/r/${await tokenOf("880003")}`;
+  assert.equal((await clientPost(`${base}/margin`, { margin: "30", autopilot: "full" })).status, 200);
+  const c = await A.getClient(env.DB, "880003");
+  assert.equal(Number(c.autopilot), 1); assert.equal(Number(c.autopilot_plus), 1);
+  await D.setSetting(env.DB, A.RUN_REQ_KEY, "");
+});
+
+test("시작 안내 문구: 없는 것만 순서대로 · 설정 화면 링크", async () => {
+  const { startGuide } = await import("../src/adsPages.js");
+  const t = startGuide({ name: "가나", naver_creds: "", margin_confirmed: 0 }, "https://ads.example/ads/r/tok");
+  assert.match(t, /\/ads\/r\/tok\/setup/); assert.match(t, /SA API 사용 관리/); assert.match(t, /순마진율/); assert.match(t, /운영 방식/);
+  const t2 = startGuide({ name: "가나", naver_creds: "x", margin_confirmed: 1 }, "https://ads.example/ads/r/tok");
+  assert.doesNotMatch(t2, /SA API/); assert.doesNotMatch(t2, /순마진율/);
+});
+
+test("아침 실행 결과: 묶음마다 알려 준 수를 모아 콘솔 한 줄 — 0곳 · 실패 · 결과 없음은 빨갛게", async () => {
+  const { runSummaryLine } = await import("../src/adsPages.js");
+  const at = (iso) => Date.parse(iso + "+09:00");
+  assert.equal((await api("PUT", "/ads/api/run-summary", { date: "x" })).status, 400);
+  await api("PUT", "/ads/api/run-summary", { date: "2026-12-06", shard: 0, shards: 2, targets: 5, ok: 5, failed: 0, auto: 2 });
+  await api("PUT", "/ads/api/run-summary", { date: "2026-12-06", shard: 1, shards: 2, targets: 4, ok: 3, failed: 1, auto: 1 });
+  const r = JSON.parse(await D.getSetting(env.DB, A.RUN_SUMMARY_KEY));
+  const line = runSummaryLine(r, at("2026-12-06T09:00:00"));
+  assert.match(line, /분석 <b>8곳<\/b> · 실패 <b>1곳<\/b> · 자동 운영이 손본 고객 <b>3곳<\/b>/);
+  assert.match(line, /flash-err/);                                                  // 실패가 있으면 빨갛게
+  assert.match(runSummaryLine({ date: "2026-12-07", shards: 4, total: 0, parts: { 0: { targets: 0 } } }, at("2026-12-07T08:40:00")), /분석한 고객 0곳/);
+  assert.match(runSummaryLine(null, at("2026-12-07T10:00:00")), /아직 없습니다/);
+  assert.equal(runSummaryLine(null, at("2026-12-07T08:10:00")), "");
+  // 다음 날 들어오면 새로 시작
+  await api("PUT", "/ads/api/run-summary", { date: "2026-12-07", shard: 0, shards: 1, targets: 2, ok: 2 });
+  assert.deepEqual(Object.keys(JSON.parse(await D.getSetting(env.DB, A.RUN_SUMMARY_KEY)).parts), ["0"]);
+});
+
+test("100% 자동: 고객마다 한 번 자동 운영을 켜고 마진 모르면 기준선 모드 — 운영사가 끈 고객은 다시 안 켬", async () => {
+  const { autoInit } = await import("../src/adsKick.js");
+  const db = makeEnv().DB;
+  await A.syncClients(db, [{ id: "77001", name: "새고객" }, { id: "77002", name: "마진확인" }, { id: "77003", name: "관리끔" }]);
+  await D.run(db, "UPDATE ads_clients SET margin_confirmed=1 WHERE customer_id='77002'");
+  await D.run(db, "UPDATE ads_clients SET managed=0 WHERE customer_id='77003'");
+  assert.equal(await autoInit(db, "2026-12-06"), 2);
+  const c1 = await A.getClient(db, "77001"), c2 = await A.getClient(db, "77002"), c3 = await A.getClient(db, "77003");
+  assert.equal(Number(c1.autopilot), 1); assert.equal(c1.autopilot_on_at, "2026-12-06"); assert.equal(Number(c1.margin_unknown), 1);
+  assert.equal(Number(c2.autopilot), 1); assert.equal(Number(c2.margin_unknown), 0);       // 마진을 확인한 고객은 마진으로 판단
+  assert.equal(Number(c3.autopilot), 0);                                                   // AI 관리가 꺼진 고객은 건드리지 않음
+  await D.run(db, "UPDATE ads_clients SET autopilot=0 WHERE customer_id='77001'");          // 운영사가 끔
+  assert.equal(await autoInit(db, "2026-12-07"), 0);
+  assert.equal(Number((await A.getClient(db, "77001")).autopilot), 0);
 });

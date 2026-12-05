@@ -44,6 +44,8 @@ const mk = (e, n, role, aid) => D.createUser(env.DB, { email: e, passwordHash: p
 await mk("super@p.kr", "운영자", "SUPERADMIN", null);
 const mart = await D.createAssociation(env.DB, { slug: "seocho", name: "서초구 상인회", kind: "merchant" });
 const law  = await D.createAssociation(env.DB, { slug: "law", name: "한빛법무법인", kind: "esign" });
+// 전자계약은 계약 1건마다 요금이 빠짐(잔액이 없으면 계약을 만들지 않음) — 점검용 조직에 넉넉히 충전해 둠
+await D.addCredit(env.DB, law.id, 100000, { kind: "topup", memo: "점검용 충전" });
 const fran = await D.createAssociation(env.DB, { slug: "dapong", name: "다뽕고", kind: "franchise" });
 await mk("ad@seocho.kr", "회장", "ADMIN", mart.id);
 await mk("ad@law.kr", "대표", "ADMIN", law.id);

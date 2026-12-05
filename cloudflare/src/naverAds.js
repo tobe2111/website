@@ -94,16 +94,22 @@ export function levelOf(id) {
   if (s.startsWith("grp-")) return "adgroup";
   if (s.startsWith("nad-")) return "ad";
   if (s.startsWith("cmp-")) return "campaign";
+  if (s.startsWith("ext-")) return "extension";
   return "";
 }
-const PATHS = { keyword: "/ncc/keywords", adgroup: "/ncc/adgroups", ad: "/ncc/ads", campaign: "/ncc/campaigns" };
+const PATHS = { keyword: "/ncc/keywords", adgroup: "/ncc/adgroups", ad: "/ncc/ads", campaign: "/ncc/campaigns", extension: "/ncc/ad-extensions" };
 
-export const getObject = (env, cid, level, id, opts) => naverCall(env, cid, "GET", `${PATHS[level]}/${id}`, opts);
+// 네이버 주소에 들어가는 번호는 정해진 모양만 (리포트에서 온 값이라도 이상한 글자가 주소를 바꾸지 못하게)
+const NAVER_ID = /^(nkw|grp|nad|cmp|ext)-[A-Za-z0-9-]{1,60}$/;
+const badId = () => ({ ok: false, status: 400, error: "네이버 번호 형식이 아닙니다." });
+export const getObject = (env, cid, level, id, opts) => (!NAVER_ID.test(String(id || "")) ? Promise.resolve(badId(id))
+  : naverCall(env, cid, "GET", `${PATHS[level]}/${id}`, opts));
 
 // 고친 객체를 보낸다. 키워드는 배열로 모아 /ncc/keywords, 그 밖은 /…/{id} 에 객체 그대로.
 export function putObject(env, cid, level, obj, field, opts = {}) {
   if (level === "keyword") return naverCall(env, cid, "PUT", "/ncc/keywords", { ...opts, query: `fields=${field}`, body: [obj] });
-  const id = level === "adgroup" ? obj.nccAdgroupId : level === "campaign" ? obj.nccCampaignId : obj.nccAdId;
+  const id = level === "adgroup" ? obj.nccAdgroupId : level === "campaign" ? obj.nccCampaignId : level === "extension" ? obj.nccAdExtensionId : obj.nccAdId;
+  if (!NAVER_ID.test(String(id || ""))) return Promise.resolve(badId(id));
   return naverCall(env, cid, "PUT", `${PATHS[level]}/${id}`, { ...opts, query: `fields=${field}`, body: obj });
 }
 
@@ -118,6 +124,20 @@ export function createAdLike(env, cid, base, headline, description, opts = {}) {
   return naverCall(env, cid, "POST", "/ncc/ads", { ...opts, body: { type: base.type, nccAdgroupId: base.nccAdgroupId, ad } });
 }
 
+// 확장소재 — 광고그룹에 붙은 것 읽기 · 홍보문구 새로 달기. 모양은 실제 계정의 응답에서 확인한 것
+// (PROMOTION adExtension={basicText, additionalText}). ⚠️ 등록 호출은 실제 계정으로 확인 전 — 거절되면 '직접 등록' 안내
+export const listExtensions = (env, cid, adgroupId, opts = {}) => (!NAVER_ID.test(String(adgroupId || "")) ? Promise.resolve(badId(adgroupId))
+  : naverCall(env, cid, "GET", "/ncc/ad-extensions", { ...opts, query: `ownerId=${encodeURIComponent(adgroupId)}` }));
+export const createPromotion = (env, cid, adgroupId, basicText, additionalText, opts = {}) =>
+  // 공식 예제(naver/searchad-apidoc AdManagementSample)처럼 customerId 도 함께
+  naverCall(env, cid, "POST", "/ncc/ad-extensions", { ...opts, body: { customerId: Number(cid), ownerId: adgroupId, type: "PROMOTION",
+    adExtension: { basicText, ...(additionalText ? { additionalText } : {}) } } });
+
+// 제외 키워드 지우기 (되돌리기) — ⚠️ 등록과 같은 엔드포인트의 GET · DELETE (확인 안 됨). 실패하면 화면이 '직접 지우기' 안내를 보인다.
+export const listRestrictedKeywords = (env, cid, adgroupId, opts = {}) =>
+  naverCall(env, cid, "GET", `/ncc/adgroups/${adgroupId}/restricted-keywords`, { ...opts, query: "type=KEYWORD_PLUS_RESTRICT" });
+export const deleteRestrictedKeywords = (env, cid, adgroupId, ids, opts = {}) =>
+  naverCall(env, cid, "DELETE", `/ncc/adgroups/${adgroupId}/restricted-keywords`, { ...opts, query: `ids=${ids.map(encodeURIComponent).join(",")}` });
 // 제외 키워드 — ⚠️ 공식 예제에 없는 엔드포인트다(확인 안 됨). 거절되면 화면이 '직접 등록' 안내와 복사할 목록을 보인다.
 export const addRestrictedKeyword = (env, cid, adgroupId, keyword, opts = {}) =>
   naverCall(env, cid, "POST", `/ncc/adgroups/${adgroupId}/restricted-keywords`,

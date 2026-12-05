@@ -18,6 +18,7 @@ import * as adsPages from "./adsPages.js";
 import * as adsTrack from "./adsTrack.js";
 import * as chat from "./chat.js";
 import * as chatPages from "./chatPages.js";
+import * as powerlinkPages from "./powerlinkPages.js";
 
 // 나가는 스타일시트에서 주석만 뗀다(아이솔레이트마다 한 번).
 //
@@ -37,6 +38,7 @@ const _usersConfirmed = new WeakSet(); // DB 별 "계정 존재" 확인 캐시
 export const GLOBAL = [
   // 전자계약 제품 · 셀프 가입 — 아래 /esign/:token 과 자리 수가 같으므로 반드시 먼저 와야 한다
   // (배열 순서대로 매칭되므로 뒤에 두면 "signup" 이 서명 토큰으로 잡힌다)
+  ["GET",  "/esign/start", pages.esignStart],
   ["GET",  "/esign/signup", pages.esignSignupForm],
   ["POST", "/esign/signup", api.esignSignup],
   // 외부(비회원) 서명 — 로그인 없이 HMAC 토큰만으로 접근. 권한 검사는 핸들러 안에서 토큰으로 한다.
@@ -139,6 +141,7 @@ export const GLOBAL = [
   ["POST", "/ads/r/:token/setup", adsPages.adsSetupSave],
   // 조치함 — 고객(링크) · 운영사(로그인) 모두 같은 화면에서. 권한은 핸들러가 토큰 · 세션으로 본다
   ["POST", "/ads/r/:token/actions", adsPages.adsMarkAction],
+  ["POST", "/ads/r/:token/margin", adsPages.adsClientMargin],
   ["POST", "/ads/r/:token/actions/:aid/delete", adsPages.adsDeleteAction],
   ["POST", "/ads/r/:token/coupang", adsPages.adsClientCoupang],
   ["POST", "/ads/r/:token/ask", adsPages.adsAsk],
@@ -157,6 +160,7 @@ export const GLOBAL = [
   ["POST", "/super/ads/bulk-enable", ads.superAdsBulkEnable, "SUPERADMIN"],
   ["POST", "/super/ads/quick-start", ads.superAdsQuickStart, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/tuning/reset", ads.superAdsTuningReset, "SUPERADMIN"],
+  ["POST", "/super/ads/client/:id/managed", ads.superAdsManaged, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/margins", ads.superAdsMargins, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/brief", ads.superAdsBrief, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/track", ads.superAdsTrack, "SUPERADMIN"],
@@ -169,6 +173,23 @@ export const GLOBAL = [
   ["POST", "/super/chat/:id/note", chatPages.superChatNote, "SUPERADMIN"],
   ["POST", "/super/chat/:id/status", chatPages.superChatStatus, "SUPERADMIN"],
   ["POST", "/super/chat/:id/kakao", chatPages.superChatKakao, "SUPERADMIN"],
+  // 파워링크 광고주 — 운영사 영업용. 키워드별 네이버 광고주를 매일 모은다 (powerlink.js · powerlinkPages.js)
+  ["GET", "/super/powerlink", powerlinkPages.superPowerlink, "SUPERADMIN"],
+  ["GET", "/super/powerlink/export", powerlinkPages.superPowerlinkExport, "SUPERADMIN"],
+  ["POST", "/super/powerlink/keyword", powerlinkPages.superPowerlinkAdd, "SUPERADMIN"],
+  ["POST", "/super/powerlink/keyword/remove", powerlinkPages.superPowerlinkRemove, "SUPERADMIN"],
+  ["POST", "/super/powerlink/run", powerlinkPages.superPowerlinkRun, "SUPERADMIN"],
+  ["POST", "/super/powerlink/feed", powerlinkPages.superPowerlinkFeedToken, "SUPERADMIN"],
+  ["POST", "/super/powerlink/keyword/bulk", powerlinkPages.superPowerlinkBulk, "SUPERADMIN"],
+  ["POST", "/super/powerlink/auto", powerlinkPages.superPowerlinkAutoSave, "SUPERADMIN"],
+  ["POST", "/super/powerlink/auto/run", powerlinkPages.superPowerlinkAutoRun, "SUPERADMIN"],
+  ["POST", "/super/powerlink/email/run", powerlinkPages.superPowerlinkEmailRun, "SUPERADMIN"],
+  ["POST", "/super/powerlink/sheet", powerlinkPages.superPowerlinkSheetSave, "SUPERADMIN"],
+  ["POST", "/super/powerlink/sheet/push", powerlinkPages.superPowerlinkSheetPush, "SUPERADMIN"],
+  ["POST", "/super/powerlink/sheet/clear", powerlinkPages.superPowerlinkSheetClear, "SUPERADMIN"],
+  // 구글 시트(=IMPORTDATA)가 부르는 표 — 로그인 대신 주소 속 열쇠로 연다
+  ["GET", "/powerlink/feed/:token", powerlinkPages.powerlinkFeed],
+  ["GET", "/super/sso", adsPages.adsSso],
   ["GET", "/super/ads", adsPages.superAds, "SUPERADMIN"],
   ["GET", "/super/ads/export", ads.superAdsExport, "SUPERADMIN"],
   ["POST", "/super/ads/sync-token", adsPages.superAdsIssueToken, "SUPERADMIN"],
@@ -367,6 +388,9 @@ export const TENANT = [
   ["POST", "/admin/leads/:id/delete", api.adminLeadDelete, "ADMIN"],
   ["GET", "/admin/documents", pages.adminDocuments, "STAFF"],
   ["POST", "/admin/credit/order", api.adminCreditOrder, "ADMIN"],
+  ["GET",  "/admin/credit", pages.adminCreditPage, "ADMIN"],
+  ["GET",  "/admin/credit/card/success", api.adminCreditCardSuccess, "ADMIN"],
+  ["GET",  "/admin/credit/card/fail", api.adminCreditCardFail, "ADMIN"],
   // 월 구독 정기결제 — 카드 등록창(토스)에서 돌아오는 두 자리는 토스가 주소를 붙여 보내므로 GET 이다
   ["GET",  "/admin/billing", pages.adminBilling, "ADMIN"],
   ["GET",  "/admin/billing/success", api.adminBillingSuccess, "ADMIN"],
@@ -510,6 +534,8 @@ function authorize(user, auth, assoc, wantPath = "") {
   if (auth === "MEMBER") return user.role === ROLES.SUPERADMIN || own;
   return false;
 }
+
+let adsPublicMem = "";   // ads.* 공개 주소 (한 번 기억하면 같은 워커 안에서는 다시 안 씀)
 
 export default {
   async fetch(request, env) {
@@ -656,7 +682,9 @@ async function handle(request, env) {
   const addCookie = (c) => setCookies.push(c);
   const seed = ensureCsrfSeed(cookies, isProd, addCookie);
   const csrf = await csrfToken(seed, env.SESSION_SECRET);
-  const user = await userFromToken(db, cookies[SESSION_COOKIE], env.SESSION_SECRET);
+  let user = await userFromToken(db, cookies[SESSION_COOKIE], env.SESSION_SECRET);
+  // ur-team.com 관리자에서 넘어온 세션(scope=ads)은 광고 콘솔 안에서만 로그인으로 친다. 다른 화면에서는 로그인 안 한 사람과 같다.
+  if (user && user.scope === "ads" && !/^\/super\/ads(\/|$)/.test(pathname)) user = null;
   const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "?";
 
   // 공개 API — 폼·CSRF·세션 체계 밖이다. 인증은 Bearer 키로만 하고 본문은 JSON 이므로
@@ -704,6 +732,10 @@ async function handle(request, env) {
 
   // 광고 리포트 전용 주소(ads.ur-team.com 처럼 'ads.' 로 시작하는 도메인) — 첫 화면을 광고 리포트 소개로.
   // 나머지 주소(/ads/r/…, /super/ads, /ct/…)는 원래 길 그대로라 고객 링크 · 추적 코드가 어느 주소로든 열린다.
+  if (/^ads\./i.test(url.hostname) && request.method === "GET" && adsPublicMem !== url.origin) {   // 공개 광고 주소를 기억 (콘솔 링크용)
+    adsPublicMem = url.origin;
+    D.getSetting(db, "ads_public_origin").then((v) => v !== url.origin && D.setSetting(db, "ads_public_origin", url.origin)).catch(() => {});
+  }
   if (pathname === "/" && request.method === "GET" && /^ads\./i.test(url.hostname))
     return finalize(redirect("/ads", 302), setCookies, env, timing);
 

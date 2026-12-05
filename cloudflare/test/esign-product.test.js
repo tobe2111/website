@@ -28,6 +28,7 @@ before(async () => {
   env = makeEnv(); db = env.DB;
   mart = await D.createAssociation(db, { slug: "mart", name: "서초 상인회" });
   law = await D.createAssociation(db, { slug: "law", name: "○○법무법인", kind: "esign" });
+  await D.addCredit(db, law.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
   const mk = async (e, n, role, aid, pw) => { const h = await hashPassword(pw);
     return D.createUser(db, { email: e, passwordHash: h.hash, salt: h.salt, name: n, role, associationId: aid }); };
   await mk("m@x.kr", "상인회관리자", "ADMIN", mart.id, "admin1234");
@@ -240,9 +241,9 @@ test("입력이 부실하면 거부된다", async () => {
   }
 });
 
-test("가입만으로는 발송 크레딧이 생기지 않는다 (체험 0일 때)", async () => {
+test("가입하면 첫 계약 1건이 무료다 (체험 크레딧 100원) — 그다음은 1,000원에 10건씩 충전", async () => {
   const made = (await D.listAllAssociations(db)).find((x) => x.email !== undefined && x.name === OK.name);
-  assert.equal(await D.getBalance(db, made.id), 0, "돈이 새면 안 된다");
+  assert.equal(await D.getBalance(db, made.id), 100, "기본 체험 크레딧 = 계약 1건");
 });
 
 test("체험 크레딧을 켜면 가입 시 지급된다", async () => {

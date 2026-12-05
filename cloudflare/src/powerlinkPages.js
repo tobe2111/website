@@ -1,0 +1,360 @@
+// 운영사 화면 — 네이버 파워링크 광고주 (powerlink.js). /super/powerlink
+//
+// 앱 공용 스타일(app.css)의 기존 부품(panel · btn · admin-table · kpi · badge)만 쓴다 — app.css 에 손대지 않는다.
+import * as P from "./powerlink.js";
+import * as D from "./db.js";
+import * as G from "./powerlinkSheet.js";
+import { esc } from "./util.js";
+import { timingSafeEqual, b64uFromBytes } from "./crypto.js";
+import { layout, flash } from "./render.js";
+import { html, back } from "./http.js";
+
+const HERE = "/super/powerlink";
+const page = (ctx, title, body) => html(layout({ title, console: "super", user: ctx.user, body, csrf: ctx.csrf }), 200, { "cache-control": "no-store" });
+// DB 시각(UTC, "2026-12-02 06:18:00" 또는 ISO) → 한국 시각 "12/02 15:18"
+const when = (v) => {
+  const t = String(v || ""); if (!t) return "";
+  const ms = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? t : t.replace(" ", "T") + "Z");
+  if (!Number.isFinite(ms)) return esc(t.slice(5, 16));
+  return esc(new Date(ms + 9 * 3600e3).toISOString().slice(5, 16).replace("-", "/").replace("T", " "));
+};
+// 홈페이지 하단에서 읽은 사업자 정보 (5분마다 몇 곳씩 채워진다 — powerlink.js runFooterFill)
+function bizInfo(r) {
+  if (!r.footer_at) return `<small class="muted">읽는 중 — 몇 시간 안에 채워집니다</small>`;
+  const line = [
+    r.biz_name && `상호 ${esc(r.biz_name)}`, r.ceo && `대표 ${esc(r.ceo)}`, r.biz_no && `사업자 ${esc(r.biz_no)}`,
+    r.phone && `전화 ${esc(r.phone)}`, r.address && esc(r.address), r.mail_order_no && `통신판매 ${esc(r.mail_order_no)}`,
+  ].filter(Boolean);
+  // 공공 원부에서 찾은 이메일 — 확인용. 눌러서 메일을 쓰는 링크(mailto)로 만들지 않는다
+  if (r.email) line.push(`이메일 ${esc(r.email)} <span class="badge badge-wait">${esc(P.EMAIL_WARN)}</span>`);
+  const inq = r.inquiry_url ? `<a href="${esc(r.inquiry_url)}" target="_blank" rel="noopener noreferrer nofollow" class="badge badge-ok">제휴 · 가맹 문의 창구</a>` : "";
+  if (!line.length && !inq) return `<small class="muted">${esc(r.footer_error || "찾지 못함")}</small>`;
+  return `<small>${line.join("<br />")}</small>${inq ? `<br />${inq}` : ""}`;
+}
+const host = (u) => String(u || "").replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+
+function filters(query) {
+  return {
+    keyword: P.cleanKeyword(query.get("kw")),
+    onlyNew: query.get("new") === "1",
+    inquiry: query.get("inq") === "1",
+    shop: query.get("shop") === "1",
+    q: String(query.get("q") || "").trim().slice(0, 40),
+  };
+}
+
+export async function superPowerlink(ctx) {
+  const { db, query, csrf } = ctx;
+  const f = filters(query);
+  const [kws, rows, n, feedToken, sheetCfg, sheetState] = await Promise.all([P.listKeywords(db), P.listAds(db, { ...f, limit: 500 }), P.counts(db),
+    D.getSetting(db, P.FEED_KEY), G.getConfig(ctx.env, db), G.getState(db)]);
+  const hid = `<input type="hidden" name="_csrf" value="${esc(csrf)}" />`;
+
+  const failedN = kws.filter((k) => k.last_error).length;
+  const kwRows = kws.length ? `<details${kws.length <= 10 ? " open" : ""}><summary>키워드 ${kws.length}개 보기${failedN ? ` · <b>문제 ${failedN}개</b>` : ""}</summary>
+    <div class="table-scroll"><table class="admin-table"><thead><tr>
+      <th>키워드</th><th>마지막 수집</th><th>광고 수</th><th>상태</th><th></th></tr></thead><tbody>${kws.map((k) => `<tr>
+      <td><a href="${HERE}?kw=${encodeURIComponent(k.keyword)}"><b>${esc(k.keyword)}</b></a>${k.auto ? ` <span class="badge badge-info">자동</span>` : ""}</td>
+      <td>${k.last_run_at ? when(k.last_run_at) : "아직"}</td>
+      <td>${k.last_run_at ? `${k.last_count | 0}개` : "-"}</td>
+      <td>${k.last_error ? `<span class="badge badge-wait">${esc(k.last_error)}</span>` : k.last_run_at ? `<span class="badge badge-ok">정상</span>` : ""}</td>
+      <td><form method="post" action="${HERE}/keyword/remove" onsubmit="return confirm('이 키워드를 매일 수집에서 뺄까요? 이미 모은 광고주는 남습니다.')">${hid}
+        <input type="hidden" name="keyword" value="${esc(k.keyword)}" /><button class="btn btn-ghost btn-sm">빼기</button></form></td>
+    </tr>`).join("")}</tbody></table></div></details>`
+    : `<p class="empty">등록된 키워드가 없습니다. 위에 넣거나, 아래 '키워드 추천' 으로 한 번에 고르세요.</p>`;
+
+  const kwPanel = `<section class="panel" id="keywords"><h2 class="panel-title">키워드 <small>${kws.length}/${P.MAX_KEYWORDS}</small></h2>
+    <form method="post" action="${HERE}/keyword" class="stack-form compact">${hid}
+      <label>새 키워드 <small>여러 개는 쉼표나 줄바꿈으로</small><textarea name="keyword" rows="2" maxlength="4000" required placeholder="예) 임플란트, 이혼 변호사, 여성 원피스"></textarea></label>
+      <div><button class="btn btn-primary btn-sm">추가하고 수집</button></div>
+      <small>하나만 넣으면 그 자리에서 바로 모읍니다. 여러 개는 5분마다 ${P.KEYWORDS_PER_TICK}개씩 차례로 모읍니다.
+        그 뒤로는 매일 오전 9시부터 같은 방식으로 나눠 모읍니다(${P.MAX_KEYWORDS}개면 오후 3시쯤 끝). 키워드 하나에 파워링크 1~25위와, 검색 결과에 함께 뜨는 쇼핑검색광고(보통 4개 안팎)를 읽습니다.
+        온라인 쇼핑몰을 찾으려면 '원피스' '캠핑의자' 처럼 상품 이름을 키워드로 넣으세요.</small>
+    </form>
+    ${kwRows}
+    ${kws.length ? `<form method="post" action="${HERE}/run">${hid}<button class="btn btn-ghost btn-sm">모든 키워드 지금 다시 수집</button>
+      <small> — 한꺼번에 읽지 않고, 5분마다 ${P.KEYWORDS_PER_TICK}개씩 다시 읽습니다.</small></form>` : ""}
+  </section>`;
+
+  const kwOpts = [`<option value="">모든 키워드</option>`, ...kws.map((k) => `<option value="${esc(k.keyword)}"${k.keyword === f.keyword ? " selected" : ""}>${esc(k.keyword)}</option>`)].join("");
+  const qs = new URLSearchParams(Object.entries({ kw: f.keyword, new: f.onlyNew ? "1" : "", inq: f.inquiry ? "1" : "", shop: f.shop ? "1" : "", q: f.q }).filter(([, v]) => v)).toString();
+  const filterForm = `<form method="get" action="${HERE}" class="pill-row">
+      <select name="kw" aria-label="키워드">${kwOpts}</select>
+      <input type="search" name="q" value="${esc(f.q)}" maxlength="40" placeholder="업체명 · 주소 검색" aria-label="검색" />
+      <label class="check"><input type="checkbox" name="new" value="1"${f.onlyNew ? " checked" : ""} /> 오늘 처음 본 곳만</label>
+      <label class="check"><input type="checkbox" name="inq" value="1"${f.inquiry ? " checked" : ""} /> 제휴 · 가맹 문의 창구 있는 곳만</label>
+      <label class="check"><input type="checkbox" name="shop" value="1"${f.shop ? " checked" : ""} /> 쇼핑검색광고에 나온 곳만</label>
+      <button class="btn btn-ghost btn-sm">보기</button>
+      <a class="btn btn-ghost btn-sm" href="${HERE}/export${qs ? "?" + qs : ""}">엑셀(CSV) 받기</a>
+    </form>`;
+
+  const today = P.kstToday();
+  // 칸이 7개라 휴대폰에서는 글자가 세로로 쪼개진다 — 최소 너비를 주고 옆으로 밀어 보게 한다(app.css 는 건드리지 않음)
+  const table = rows.length ? `<div class="table-scroll"><table class="admin-table" style="min-width:960px"><thead><tr>
+      <th>업체</th><th>사업자 정보 (홈페이지 하단)</th><th>광고 제목 · 문구</th><th>노출 키워드(순위)</th><th>광고 기간</th><th>처음 본 날</th><th>본 날 수</th></tr></thead><tbody>${rows.map((r) => `<tr>
+      <td>${r.first_seen === today ? `<span class="badge badge-ok">신규</span> ` : ""}<b>${esc(r.name)}</b>
+        ${String(r.ad_types || P.AD_TYPE.pl).split(",").map((t) => ` <span class="badge ${t === P.AD_TYPE.shop ? "badge-wait" : "badge-info"}">${esc(t)}</span>`).join("")}<br />
+        <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer nofollow"><small>${esc(host(r.url))}</small></a></td>
+      <td>${bizInfo(r)}</td>
+      <td>${esc(r.title)}<br /><small>${esc(r.descr)}</small></td>
+      <td><small>${r.last_seen === today ? "" : `${esc(r.last_seen)} 기준<br />`}${esc(r.ranks || "")}</small></td>
+      <td>${esc(r.period)}</td>
+      <td>${esc(r.first_seen)}</td>
+      <td>${r.days | 0}일</td>
+    </tr>`).join("")}</tbody></table></div>
+    ${rows.length >= 500 ? `<p class="panel-hint">화면에는 500곳까지만 보입니다. 전부는 엑셀(CSV)로 받으세요.</p>` : ""}`
+    : `<p class="empty">${kws.length ? "조건에 맞는 광고주가 없습니다." : "키워드를 넣으면 여기에 광고주가 쌓입니다."}</p>`;
+
+  const body = `<section class="dash dash-shell"><div class="container">
+    <div class="dash-head"><div><h1 class="dash-title">파워링크 광고주</h1>
+      <p class="dash-sub">네이버 검색광고(파워링크)를 지금 집행 중인 업체를 키워드별로 매일 모읍니다. 광고비를 쓰는 곳 = 영업 대상입니다</p></div>
+      <div class="dash-head-actions"><a href="/super" class="btn btn-ghost btn-sm">운영사 콘솔</a></div></div>
+    ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
+    <div class="kpi-sec"><div class="kpi-grid">
+      <div class="kpi"><span class="kpi-k">지금까지 모은 광고주</span><b class="kpi-v">${n.total}</b><span class="kpi-u">곳</span></div>
+      <div class="kpi"><span class="kpi-k">오늘 광고 중</span><b class="kpi-v">${n.today}</b><span class="kpi-u">곳</span></div>
+      <div class="kpi"><span class="kpi-k">오늘 처음 본 곳</span><b class="kpi-v">${n.fresh}</b><span class="kpi-u">곳</span></div>
+      <div class="kpi"><span class="kpi-k">키워드</span><b class="kpi-v">${kws.length}</b><span class="kpi-u">개</span></div>
+    </div></div>
+    ${kwPanel}
+    ${await autoPanel(ctx, kws)}
+    ${await emailPanel(ctx)}
+    ${await suggestPanel(ctx, kws)}
+    ${sheetPanel(ctx, feedToken, sheetCfg, sheetState)}
+    <section class="panel"><h2 class="panel-title">광고주 <small>${rows.length}곳</small></h2>
+      ${filterForm}
+      ${table}
+      <p class="panel-hint">이메일 등 연락처는 모으지 않습니다 — 홈페이지에서 이메일을 자동으로 모으거나, 동의 없이 광고 메일을 보내는 것은
+        정보통신망법 위반입니다. 하단 전화번호도 마찬가지로, 동의 없이 광고 전화 · 문자를 돌리면 같은 법(제50조) 위반입니다.
+        첫 연락은 각 업체가 열어 둔 제휴 · 가맹 문의 창구로 하세요. 하단 정보는 자동으로 읽어 틀릴 수 있으니 쓰기 전에 홈페이지에서 확인하세요.
+        순위는 시간 · 지역에 따라 바뀌므로 수집한 시각의 모습입니다.
+        스마트스토어와 대형 쇼핑몰(쿠팡 · G마켓 · 11번가 · 홈쇼핑 등 ${P.BIG_MALLS.length}곳)은 모으지 않습니다.</p>
+    </section>
+  </div></section>`;
+  return page(ctx, "파워링크 광고주", body);
+}
+
+export async function superPowerlinkExport(ctx) {
+  const f = filters(ctx.query);
+  const rows = await P.listAds(ctx.db, { ...f, limit: 50000 });
+  const name = `powerlink-${P.kstToday()}${f.keyword ? "-" + f.keyword : ""}.csv`;
+  return new Response(P.toCsv(rows), { headers: {
+    "content-type": "text/csv; charset=utf-8",
+    "content-disposition": `attachment; filename="powerlink.csv"; filename*=UTF-8''${encodeURIComponent(name)}`,
+    "cache-control": "no-store",
+  } });
+}
+
+export async function superPowerlinkAdd(ctx) {
+  const { db, form } = ctx;
+  const raw = String(form.get("keyword") || "");
+  if (/[,\n]/.test(raw.trim())) return addMany(db, raw);
+  const r = await P.addKeyword(db, raw);
+  if (r.error) return back(`${HERE}#keywords`, r.error, true);
+  const c = await P.collectKeyword(db, r.keyword);
+  if (c.error) return back(`${HERE}#keywords`, `"${r.keyword}" 를 등록했지만 지금 수집은 실패했습니다(${c.error}). 내일 아침에 다시 시도합니다.`, true);
+  return back(`${HERE}?kw=${encodeURIComponent(r.keyword)}`, `"${r.keyword}" 를 등록했습니다 — 광고 ${c.count}개, 그중 처음 보는 곳 ${c.fresh}곳.`);
+}
+
+async function addMany(db, raw) {
+  const r = await P.addKeywords(db, raw);
+  if (!r.added.length) return back(`${HERE}#keywords`, `새로 넣은 키워드가 없습니다${r.skipped.length ? ` (이미 있거나 상한 ${P.MAX_KEYWORDS}개 초과: ${r.skipped.slice(0, 5).join(", ")}${r.skipped.length > 5 ? " 외" : ""})` : ""}.`, true);
+  const min = Math.ceil(r.added.length / P.KEYWORDS_PER_TICK) * 5;
+  return back(`${HERE}#keywords`, `키워드 ${r.added.length}개를 넣었습니다 — 5분마다 ${P.KEYWORDS_PER_TICK}개씩, 약 ${min}분 안에 모두 모읍니다.${r.skipped.length ? ` (넣지 않은 것 ${r.skipped.length}개: 이미 있거나 상한 초과)` : ""}`);
+}
+
+/** 추천에서 고른 키워드 여러 개 */
+export async function superPowerlinkBulk(ctx) {
+  return addMany(ctx.db, ctx.form.getAll("kw").map(String).join("\n"));
+}
+
+// ---- 키워드 자동 선정 ----
+async function autoPanel(ctx, kws) {
+  const a = await P.autoSettings(ctx.db);
+  const hid = `<input type="hidden" name="_csrf" value="${esc(ctx.csrf)}" />`;
+  const autoN = kws.filter((k) => k.auto).length;
+  const last = a.last ? `마지막: ${when(a.last)} · ${a.lastAdded | 0}개 넣음 · ${a.lastRemoved | 0}개 뺌${a.lastError ? ` · <span class="badge badge-wait">${esc(a.lastError)}</span>` : ""}` : "아직 한 번도 돌지 않았습니다.";
+  return `<section class="panel" id="auto"><h2 class="panel-title">키워드 자동 선정 ${a.on ? `<span class="badge badge-ok">켜짐</span>` : `<span class="badge badge-info">꺼짐</span>`}</h2>
+    <p>업종 단어만 정해 두면 <b>매일 아침 9시</b> 서버가 스스로 키워드를 고릅니다(사람 · AI 손 없음, 토큰 안 씀).</p>
+    <ul>
+      <li><b>넣는 잣대</b>: 네이버 키워드 도구에서 광고 경쟁 '높음' · 평균 광고 ${P.AUTO_MIN_ADS * 2}개 이상인 키워드를 <b>광고비가 큰 순</b>(한 달 광고 클릭 수 × 붙은 광고 수)으로</li>
+      <li><b>새 키워드 찾기</b>: 업종 단어에 더해, 지금까지 광고가 가장 많이 붙은 키워드를 씨앗으로 다시 넣어 연관 키워드를 넓혀 갑니다</li>
+      <li><b>빼는 잣대</b>: 자동으로 넣은 지 ${P.AUTO_GRACE_DAYS}일이 지났는데 하루 평균 광고가 ${P.AUTO_MIN_ADS}개 미만인 키워드. 목표가 꽉 차면 가장 약한 것 ${P.AUTO_ROTATE_PER_DAY}개를 날마다 더 큰 후보로 바꿉니다 (한 번 뺀 것은 다시 넣지 않음)</li>
+      <li>직접 넣은 키워드는 건드리지 않습니다. 지금 자동 키워드 ${autoN}개 / 목표 ${a.target}개</li>
+    </ul>
+    <form method="post" action="${HERE}/auto" class="stack-form compact">${hid}
+      <label class="check"><input type="checkbox" name="on" value="1"${a.on ? " checked" : ""} /> 자동 선정 켜기</label>
+      <label>업종 단어 <small>쉼표로 · 20개까지</small><input type="text" name="seeds" value="${esc(a.seeds.join(", "))}" maxlength="600" /></label>
+      <label>자동 키워드 목표 개수<input type="number" name="target" value="${a.target}" min="1" max="${P.MAX_KEYWORDS}" /></label>
+      <button class="btn btn-primary btn-sm">저장${a.on ? "" : "하고 지금 고르기"}</button>
+    </form>
+    ${a.on ? `<form method="post" action="${HERE}/auto/run">${hid}<button class="btn btn-ghost btn-sm">지금 다시 고르기</button></form>` : ""}
+    <p class="panel-hint">${last}</p></section>`;
+}
+
+export async function superPowerlinkAutoSave(ctx) {
+  const { db, form, env } = ctx;
+  const before = await P.autoSettings(db);
+  const a = await P.saveAutoSettings(db, { on: form.get("on") === "1", seeds: form.get("seeds"), target: form.get("target") });
+  if (a.on && !before.on) return runAuto(env, "자동 선정을 켰습니다.");
+  return back(`${HERE}#auto`, a.on ? "자동 선정 설정을 저장했습니다. 다음 주기에 반영됩니다." : "자동 선정을 껐습니다. 이미 넣은 키워드는 그대로 둡니다.");
+}
+export const superPowerlinkAutoRun = (ctx) => runAuto(ctx.env, "");
+async function runAuto(env, head) {
+  const r = await P.runAutoKeywords(env, { force: true });
+  if (r.error && !r.added.length) return back(`${HERE}#auto`, `${head} 키워드를 고르지 못했습니다 — ${r.error}`.trim(), true);
+  const min = Math.ceil(r.added.length / P.KEYWORDS_PER_TICK) * 5;
+  return back(`${HERE}#auto`, `${head} 키워드 ${r.added.length}개를 골라 넣고 ${r.removed.length}개를 뺐습니다.${r.added.length ? ` 5분마다 ${P.KEYWORDS_PER_TICK}개씩, 약 ${min}분 안에 모두 모읍니다.` : ""}`.trim());
+}
+
+// ---- 이메일 붙이기 (확인용) ----
+async function emailPanel(ctx) {
+  const { db, env, csrf } = ctx;
+  let st = {}; try { st = JSON.parse((await D.getSetting(db, P.EMAIL_STATE)) || "{}"); } catch {}
+  const n = await D.first(db, "SELECT SUM(CASE WHEN email != '' THEN 1 ELSE 0 END) AS has, SUM(CASE WHEN biz_no != '' THEN 1 ELSE 0 END) AS biz FROM powerlink_ads");
+  const ready = !!String(env.URDEAL_LOOKUP_KEY || "").trim();
+  return `<section class="panel" id="email"><h2 class="panel-title">이메일 붙이기 <span class="badge badge-wait">${esc(P.EMAIL_WARN)}</span></h2>
+    <p>홈페이지 하단에서 읽은 사업자등록번호로, 유어딜이 가진 <b>공공 기록(통신판매업 신고 등)</b>의 이메일을 매일 한 번 붙입니다.
+      홈페이지에서 이메일을 긁어 오지는 않습니다. 못 찾은 곳은 하루 한 번씩 최대 ${P.EMAIL_MAX_TRIES}일 다시 찾아봅니다.</p>
+    <p class="flash flash-err">이 이메일로 <b>동의 없이 영업 · 광고 메일을 보내면 불법</b>입니다(정보통신망법 제50조, 과태료 최대 3천만 원 — 상대가 회사여도,
+      '받아도 될까요?' 하고 묻는 첫 메일도 마찬가지). 업체가 맞는지 확인하거나, 업체가 먼저 문의해 왔을 때만 쓰세요. 첫 연락은 제휴 · 가맹 문의 창구로 합니다.</p>
+    <p>사업자번호를 읽은 곳 ${(n.biz | 0).toLocaleString()}곳 · 이메일이 붙은 곳 ${(n.has | 0).toLocaleString()}곳</p>
+    ${!ready ? `<p class="panel-hint">유어딜 조회 열쇠가 없어 아직 붙이지 않습니다. <a href="/super#keys">운영사 콘솔 → '있으면 좋은 것'</a>의 '유어딜 이메일 조회 열쇠' 칸에 넣으세요.</p>`
+      : `<p class="panel-hint">${st.at ? `마지막: ${when(st.at)} · ${st.asked | 0}곳 물어 ${st.matched | 0}곳 찾음` : "아직 한 번도 돌지 않았습니다 — 매일 오전 9시에 돕니다."}
+        ${st.error ? ` · <span class="badge badge-wait">${esc(st.error)}</span>` : ""}</p>
+        <form method="post" action="${HERE}/email/run"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><button class="btn btn-ghost btn-sm">지금 한 번 찾기</button></form>`}
+  </section>`;
+}
+export async function superPowerlinkEmailRun(ctx) {
+  const r = await P.runEmailLookup(ctx.env);
+  if (r.skipped) return back(`${HERE}#email`, "유어딜 조회 열쇠가 없습니다.", true);
+  if (r.error) return back(`${HERE}#email`, r.error, true);
+  return back(`${HERE}#email`, `${r.asked}곳을 물어 ${r.matched}곳의 이메일을 찾았습니다. (${P.EMAIL_WARN})`);
+}
+
+// ---- 키워드 추천 ----
+async function suggestPanel(ctx, kws) {
+  const { query, csrf, env } = ctx;
+  const seed = String(query.get("seed") || "").slice(0, 200);
+  const have = new Set(kws.map((k) => k.keyword));
+  let result = "";
+  if (seed) {
+    const r = await P.suggestKeywords(env, seed, { db: ctx.db });
+    if (r.error) result = `<p class="flash flash-err">${esc(r.error)}</p>`;
+    else if (!r.list.length) result = `<p class="empty">광고 경쟁이 높은 연관 키워드를 찾지 못했습니다. 다른 씨앗 단어로 해 보세요.</p>`;
+    else result = `<form method="post" action="${HERE}/keyword/bulk">
+      <input type="hidden" name="_csrf" value="${esc(csrf)}" />
+      <div class="table-scroll"><table class="admin-table"><thead><tr><th><label class="check"><input type="checkbox" checked
+        onclick="this.closest('table').querySelectorAll('tbody input:not(:disabled)').forEach((c)=>c.checked=this.checked)" /> 고르기</label></th>
+        <th>키워드</th><th>평균 광고 수</th><th>월 광고 클릭</th><th>월 검색수</th></tr></thead><tbody>${r.list.map((k) => `<tr>
+        <td><input type="checkbox" name="kw" value="${esc(k.keyword)}"${have.has(k.keyword) ? " disabled" : " checked"} aria-label="${esc(k.keyword)}" /></td>
+        <td>${esc(k.keyword)}${have.has(k.keyword) ? ` <span class="badge badge-info">등록됨</span>` : ""}</td>
+        <td>${k.depth.toFixed(0)}개</td><td>${Math.round(k.clicks).toLocaleString()}</td><td>${k.searches.toLocaleString()}</td></tr>`).join("")}</tbody></table></div>
+      <button class="btn btn-primary btn-sm">고른 키워드 등록</button></form>`;
+  }
+  return `<section class="panel" id="suggest"><h2 class="panel-title">키워드 추천</h2>
+    <p>업종을 나타내는 단어를 넣으면, 네이버 검색광고 '키워드 도구' 에서 <b>광고 경쟁이 높고 광고비가 큰</b>(클릭 × 광고 수) 연관 키워드만, 큰 순으로 골라 드립니다.
+      광고가 많이 붙는 키워드일수록 광고비를 쓰는 업체가 많이 모입니다.</p>
+    <form method="get" action="${HERE}#suggest" class="pill-row">
+      <input type="text" name="seed" value="${esc(seed)}" maxlength="200" placeholder="예) 치과, 변호사, 원피스 (5개까지)" aria-label="씨앗 단어" />
+      <button class="btn btn-ghost btn-sm">추천 받기</button></form>
+    ${result}</section>`;
+}
+
+export async function superPowerlinkRemove(ctx) {
+  const kw = P.cleanKeyword(ctx.form.get("keyword"));
+  await P.removeKeyword(ctx.db, kw);
+  return back(`${HERE}#keywords`, `"${kw}" 를 매일 수집에서 뺐습니다. 이미 모은 광고주는 남아 있습니다.`);
+}
+
+export async function superPowerlinkRun(ctx) {
+  // 키워드가 많으면 한 번에 다 읽는 동안 화면이 멈춘다 — 다시 읽을 목록에 올려 두고 5분 크론이 나눠 읽게 한다
+  await P.requeueAll(ctx.db);
+  const n = (await P.listKeywords(ctx.db)).length;
+  const min = Math.ceil(n / P.KEYWORDS_PER_TICK) * 5;
+  return back(`${HERE}#keywords`, `키워드 ${n}개를 다시 읽을 목록에 올렸습니다 — 5분마다 ${P.KEYWORDS_PER_TICK}개씩, 약 ${min}분 안에 끝납니다.`);
+}
+
+// ---- 구글 시트 연결 ----
+const feedUrl = (ctx, token) => `${new URL(ctx.url).origin}/powerlink/feed/${token}`;
+function sheetPanel(ctx, token, cfg, st) {
+  const hid = `<input type="hidden" name="_csrf" value="${esc(ctx.csrf)}" />`;
+  // ① 바로 쓰기 (추천) — 서비스 계정
+  const status = cfg ? (st.error ? `<span class="badge badge-wait">${esc(st.error)}</span>`
+      : st.at ? `<span class="badge badge-ok">정상</span> ${when(st.at)} 에 ${(st.rows | 0) - 1}곳 보냄 · 1시간마다 다시 보냅니다`
+      : `<span class="badge badge-info">대기</span> 5분 안에 처음 보냅니다`) : "";
+  const direct = `<h3>① 시트에 바로 써 넣기 <span class="badge badge-ok">추천</span></h3>
+    ${cfg ? `<p>연결된 시트: <a href="https://docs.google.com/spreadsheets/d/${esc(cfg.id)}" target="_blank" rel="noopener noreferrer">열기</a> · 서비스 계정 <code>${esc(cfg.email)}</code></p>
+      <p>${status}</p>
+      <form method="post" action="${HERE}/sheet/push" class="pill-row">${hid}<button class="btn btn-primary btn-sm">지금 보내기</button></form>` : ""}
+    <details${cfg ? "" : " open"}><summary>${cfg ? "연결 바꾸기" : "처음 한 번만 설정하기 (약 10분)"}</summary>
+      <ol>
+        <li><a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer">구글 클라우드 콘솔</a>에서 프로젝트를 하나 만들고,
+          <b>Google Sheets API</b> 를 '사용' 으로 켭니다.</li>
+        <li>[IAM 및 관리자] → [서비스 계정] → 계정을 하나 만들고, [키] 탭에서 <b>JSON 키</b>를 내려받습니다.</li>
+        <li>내려받은 파일을 메모장으로 열어 내용을 통째로 아래 칸에 붙여 넣습니다.</li>
+        <li>구글 시트를 새로 만들고, 오른쪽 위 [공유] 에서 키 파일 속 <code>client_email</code> 주소를 <b>편집자</b>로 추가합니다. 시트 주소를 아래에 넣습니다.</li>
+      </ol>
+      <form method="post" action="${HERE}/sheet" class="stack-form compact">${hid}
+        <label>구글 시트 주소<input type="url" name="sheet" value="${cfg ? `https://docs.google.com/spreadsheets/d/${esc(cfg.id)}/edit` : ""}" required placeholder="https://docs.google.com/spreadsheets/d/…" /></label>
+        <label>서비스 계정 JSON 키 ${cfg ? "<small>(바꿀 때만 — 비워 두면 그대로)</small>" : ""}<textarea name="json" rows="4" maxlength="8000" placeholder='{"type": "service_account", ...}'${cfg ? "" : " required"}></textarea>
+          <small>비밀키는 잠가서 저장하고 다시 보여 주지 않습니다.</small></label>
+        <button class="btn btn-primary btn-sm">저장하고 바로 보내기</button>
+      </form>
+      ${cfg ? `<form method="post" action="${HERE}/sheet/clear" onsubmit="return confirm('시트 연결을 끊을까요? 시트에 이미 들어간 내용은 남습니다.')">${hid}<button class="btn btn-ghost btn-sm">연결 끊기</button></form>` : ""}
+    </details>
+    <p class="panel-hint">시트는 비공개로 둬도 됩니다. 맨 왼쪽 탭에 최근에 본 순으로 ${G.SHEET_ROWS.toLocaleString()}곳까지 통째로 다시 씁니다 — 그 탭에 손으로 적은 것은 지워지니, 메모는 다른 탭에 하세요.</p>`;
+  // ② 수식 한 줄 — 설정 없이
+  const formula = token ? `=IMPORTDATA("${feedUrl(ctx, token)}")` : "";
+  const feed = `<h3>② 설정 없이 수식 한 줄로</h3>
+    <p>구글 시트 A1 칸에 수식 한 줄만 넣으면 시트가 약 1시간마다 알아서 가져갑니다. 다만 <b>주소를 아는 누구나 볼 수 있습니다.</b></p>
+    ${token ? `<p><input type="text" readonly value="${esc(formula)}" onclick="this.select()" style="width:100%" aria-label="구글 시트 수식" /></p>
+      <form method="post" action="${HERE}/feed" onsubmit="return confirm('지금 시트에 연결된 옛 주소가 끊깁니다. 새로 만들까요?')">${hid}
+        <button class="btn btn-ghost btn-sm">주소 새로 만들기(옛 주소 끊기)</button></form>`
+      : `<form method="post" action="${HERE}/feed">${hid}<button class="btn btn-ghost btn-sm">수식 주소 만들기</button></form>`}`;
+  return `<section class="panel" id="sheet"><h2 class="panel-title">구글 시트로 받기</h2>${direct}<hr />${feed}</section>`;
+}
+
+export async function superPowerlinkSheetSave(ctx) {
+  const { env, db, form } = ctx;
+  const r = await G.saveConfig(env, db, { sheet: form.get("sheet"), json: form.get("json") });
+  if (r.error) return back(`${HERE}#sheet`, r.error, true);
+  const p = await G.pushToSheet(env, db);
+  if (p.error) return back(`${HERE}#sheet`, `저장했지만 시트에 쓰지 못했습니다 — ${p.error}`, true);
+  return back(`${HERE}#sheet`, `시트에 ${p.rows - 1}곳을 보냈습니다. 앞으로 1시간마다 저절로 다시 보냅니다.`);
+}
+export async function superPowerlinkSheetPush(ctx) {
+  const p = await G.pushToSheet(ctx.env, ctx.db);
+  if (p.error) return back(`${HERE}#sheet`, p.error, true);
+  return back(`${HERE}#sheet`, p.skipped ? "연결된 시트가 없습니다." : `시트에 ${p.rows - 1}곳을 보냈습니다.`);
+}
+export async function superPowerlinkSheetClear(ctx) {
+  await G.clearConfig(ctx.db);
+  return back(`${HERE}#sheet`, "시트 연결을 끊었습니다. 시트에 이미 들어간 내용은 남아 있습니다.");
+}
+
+export async function superPowerlinkFeedToken(ctx) {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  await D.setSetting(ctx.db, P.FEED_KEY, b64uFromBytes(bytes));
+  return back(`${HERE}#sheet`, "시트 연결 주소를 만들었습니다. 수식을 구글 시트에 붙여 넣으세요.");
+}
+
+/** 구글 시트가 부르는 주소 — 로그인 없이, 주소 속 열쇠로만 연다. 1시간 동안 같은 결과를 캐시에서 준다. */
+export async function powerlinkFeed(ctx) {
+  const { db, params, url } = ctx;
+  const want = await D.getSetting(db, P.FEED_KEY);
+  const got = String(params.token || "");
+  if (!want || got.length !== want.length || !timingSafeEqual(got, want))
+    return new Response("not found", { status: 404, headers: { "cache-control": "no-store" } });
+  const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+  const key = new Request(new URL(url).origin + "/powerlink/feed/" + got);
+  if (cache) { const hit = await cache.match(key); if (hit) return hit; }
+  const rows = await P.listAds(db, { limit: P.FEED_ROWS });
+  const res = new Response(P.toCsv(rows, { bom: false }), { headers: {
+    "content-type": "text/csv; charset=utf-8",
+    "cache-control": `public, max-age=${P.FEED_CACHE_SEC}`,
+    "x-robots-tag": "noindex",
+  } });
+  if (cache) await cache.put(key, res.clone()).catch(() => {});
+  return res;
+}

@@ -2151,6 +2151,8 @@ export async function createCreditOrder(db, { associationId, amount, depositor }
   return first(db, "SELECT * FROM credit_orders WHERE id=?", await lastId(db));
 }
 export const getCreditOrder = (db, id) => first(db, "SELECT * FROM credit_orders WHERE id=?", id);
+// 카드 충전은 입금자 칸에 'card:주문번호' 를 적어 둔다 — 같은 결제로 두 번 충전되지 않게 이것으로 찾는다.
+export const findCreditOrderByDepositor = (db, depositor) => first(db, "SELECT * FROM credit_orders WHERE depositor=?", depositor);
 export const listCreditOrders = (db, aid, limit = 20) =>
   all(db, "SELECT * FROM credit_orders WHERE association_id=? ORDER BY id DESC LIMIT ?", aid, limit);
 export const listPendingCreditOrders = (db) =>

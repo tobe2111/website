@@ -1,0 +1,90 @@
+# 세션이 연 PR 을 사람 손 없이 합친다 — 2026-12-05 대표 *"너가 계속 합쳐 앞으로. 완전 자동화로 만들어줘"*.
+#
+# 왜 이 파일인가 — 지금까지는 대표가 PR 마다 [Ready for review] → [Merge pull request] 를 눌러야
+# 배포가 됐다. 세션끼리 전달한 "승인" 으로는 합치지 않는 게 맞기 때문에(누가 승인했는지 흐려진다)
+# 결정을 **저장소 규칙으로** 옮겼다: 아래 조건을 모두 채운 PR 은 이 워크플로가 합친다.
+#
+# 합치는 조건 (하나라도 아니면 그냥 둔다)
+#   · 이 저장소 안의 갈래(포크 아님)이고 이름이 `claude/` 로 시작한다 — 세션이 연 PR
+#   · 초안(draft)이 아니다 — 초안은 "아직 하는 중" 이라는 뜻이다
+#   · `no-auto-merge` 라벨이 없다 — 사람이 멈춰 두고 싶을 때 붙인다
+#   · 기본 갈래로 가는 PR 이다
+#   · PR 의 최신 커밋에서 `npm run test:fast`(배포 직전 검사와 같은 것)가 통과한다
+#
+# 합친 뒤 배포: GitHub 규칙상 이 워크플로의 토큰으로 합친 푸시는 다른 워크플로(배포.yml)를
+#   깨우지 않는다. 그래서 합친 직후 배포 워크플로를 손으로 부른 것과 같이(workflow_dispatch) 부른다.
+#   배포.yml 도 배포 전에 같은 검사를 다시 돌리므로, 여기서 뭔가 놓쳐도 라이브에 실패가 올라가지 않는다.
+#
+# 멈추는 법: 그 PR 에 `no-auto-merge` 라벨 · 또는 초안으로 되돌리기 · 전부 멈추려면 이 파일을 지운다.
+
+name: 자동 합치기
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'PR 번호(이미 열려 있던 PR 을 지금 검사·합치기)'
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number || github.event.inputs.pr }}
+  cancel-in-progress: true
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number || github.event.inputs.pr }}
+    steps:
+      - name: 조건 확인
+        id: gate
+        run: |
+          j=$(gh api "repos/$REPO/pulls/$PR")
+          default=$(gh api "repos/$REPO" --jq .default_branch)
+          state=$(echo "$j" | jq -r .state); draft=$(echo "$j" | jq -r .draft)
+          ref=$(echo "$j" | jq -r .head.ref); base=$(echo "$j" | jq -r .base.ref)
+          same=$(echo "$j" | jq -r '.head.repo.full_name == .base.repo.full_name')
+          hold=$(echo "$j" | jq -r '[.labels[].name] | index("no-auto-merge") != null')
+          sha=$(echo "$j" | jq -r .head.sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          ok=true
+          [ "$state" = open ] || { echo "열려 있지 않음"; ok=false; }
+          [ "$draft" = false ] || { echo "초안 — 건너뜀"; ok=false; }
+          [ "$same" = true ] || { echo "포크 PR — 건너뜀"; ok=false; }
+          case "$ref" in claude/*) ;; *) echo "세션 갈래 아님($ref) — 건너뜀"; ok=false;; esac
+          [ "$base" = "$default" ] || { echo "기본 갈래로 가는 PR 아님($base) — 건너뜀"; ok=false; }
+          [ "$hold" = false ] || { echo "no-auto-merge 라벨 — 건너뜀"; ok=false; }
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ok == 'true'
+        with:
+          ref: ${{ steps.gate.outputs.sha }}
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.ok == 'true'
+        with:
+          node-version: 22      # 검사에 --experimental-sqlite 가 필요하다 (22+)
+
+      - name: 검사 (배포 직전 검사와 같은 것)
+        if: steps.gate.outputs.ok == 'true'
+        run: npm run test:fast
+
+      - name: 합치기 + 배포 부르기
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          # 검사한 커밋이 아직 최신일 때만 합친다(그 사이 새 커밋이 오면 GitHub 이 거절한다 — 새 커밋이 다시 이 워크플로를 깨운다).
+          gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=squash -f sha="${{ steps.gate.outputs.sha }}"
+          default=$(gh api "repos/$REPO" --jq .default_branch)
+          gh workflow run deploy.yml --repo "$REPO" --ref "$default"
+          echo "### PR #$PR 자동 합치기 완료 → 배포 시작" >> "$GITHUB_STEP_SUMMARY"

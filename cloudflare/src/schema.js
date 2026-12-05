@@ -1057,7 +1057,12 @@ CREATE TABLE IF NOT EXISTS ads_clients (
   lead_value      INTEGER NOT NULL DEFAULT 0,
   lead_alert      INTEGER NOT NULL DEFAULT 0,
   last_plan       INTEGER NOT NULL DEFAULT 0,
-  last_plan_n     INTEGER NOT NULL DEFAULT 0
+  last_plan_n     INTEGER NOT NULL DEFAULT 0,
+  margin_unknown  INTEGER NOT NULL DEFAULT 0,
+  managed         INTEGER NOT NULL DEFAULT 1,
+  auto_init       INTEGER NOT NULL DEFAULT 0,
+  baseline        TEXT NOT NULL DEFAULT '',
+  brand_terms     TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS ads_reports (
   customer_id TEXT PRIMARY KEY,
@@ -1170,12 +1175,55 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id);
+-- 파워링크 광고주 (powerlink.js) — 운영사 영업용. 네이버 광고 목록에 보이는 것만 담는다(연락처 없음)
+CREATE TABLE IF NOT EXISTS powerlink_keywords (
+  keyword     TEXT PRIMARY KEY,
+  created_at  TEXT NOT NULL,
+  last_run_at TEXT NOT NULL DEFAULT '',
+  last_count  INTEGER NOT NULL DEFAULT 0,
+  last_error  TEXT NOT NULL DEFAULT '',
+  auto        INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS powerlink_ads (
+  key        TEXT PRIMARY KEY,
+  name       TEXT NOT NULL DEFAULT '',
+  url        TEXT NOT NULL DEFAULT '',
+  title      TEXT NOT NULL DEFAULT '',
+  descr      TEXT NOT NULL DEFAULT '',
+  period     TEXT NOT NULL DEFAULT '',
+  first_seen TEXT NOT NULL,
+  last_seen  TEXT NOT NULL,
+  days       INTEGER NOT NULL DEFAULT 1,
+  biz_name      TEXT NOT NULL DEFAULT '',
+  ceo           TEXT NOT NULL DEFAULT '',
+  biz_no        TEXT NOT NULL DEFAULT '',
+  address       TEXT NOT NULL DEFAULT '',
+  phone         TEXT NOT NULL DEFAULT '',
+  mail_order_no TEXT NOT NULL DEFAULT '',
+  inquiry_url   TEXT NOT NULL DEFAULT '',
+  footer_at     TEXT NOT NULL DEFAULT '',
+  footer_error  TEXT NOT NULL DEFAULT '',
+  email         TEXT NOT NULL DEFAULT '',
+  email_source  TEXT NOT NULL DEFAULT '',
+  email_checked_at TEXT NOT NULL DEFAULT '',
+  email_tries   INTEGER NOT NULL DEFAULT 0,
+  ad_types      TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_powerlink_ads_seen ON powerlink_ads(last_seen, first_seen);
+CREATE TABLE IF NOT EXISTS powerlink_hits (
+  day     TEXT NOT NULL,
+  keyword TEXT NOT NULL,
+  rank    INTEGER NOT NULL,
+  key     TEXT NOT NULL,
+  PRIMARY KEY (day, keyword, rank)
+);
+CREATE INDEX IF NOT EXISTS idx_powerlink_hits_key ON powerlink_hits(key, day);
 `;
 
 // 표가 없으면 DDL 을 적용 (idempotent). 이미 있으면 새 컬럼만 경량 마이그레이션.
 // 마이그레이션 세대 — migrateColumns 에 단계를 추가할 때마다 +1
 // 36 = 두 갈래(트렁크 33 · 모집형 35)를 합친 세대. 양쪽 DB 모두 다시 한 번 마이그레이션을 타게 한다.
-export const SCHEMA_VERSION = "58";
+export const SCHEMA_VERSION = "59";
 
 // ⚠️ 이 숫자를 올리는 걸 잊으면 **마이그레이션이 통째로 안 돈다.**
 //
@@ -2002,7 +2050,8 @@ async function migrateColumns(db) {
       ["spend_guard", "INTEGER NOT NULL DEFAULT 15"], ["max_daily_cost", "INTEGER NOT NULL DEFAULT 0"], ["margin_confirmed", "INTEGER NOT NULL DEFAULT 0"], ["autopilot_on_at", "TEXT NOT NULL DEFAULT ''"], ["sent_on", "TEXT NOT NULL DEFAULT ''"],
       ["setup_brief", "TEXT NOT NULL DEFAULT ''"], ["target_roas", "INTEGER NOT NULL DEFAULT 0"],
       ["track_key", "TEXT NOT NULL DEFAULT ''"], ["track_seen", "TEXT NOT NULL DEFAULT ''"], ["track_done", "TEXT NOT NULL DEFAULT ''"], ["track_org", "TEXT NOT NULL DEFAULT ''"], ["lead_value", "INTEGER NOT NULL DEFAULT 0"], ["lead_alert", "INTEGER NOT NULL DEFAULT 0"],
-      ["last_plan", "INTEGER NOT NULL DEFAULT 0"], ["last_plan_n", "INTEGER NOT NULL DEFAULT 0"]];
+      ["last_plan", "INTEGER NOT NULL DEFAULT 0"], ["last_plan_n", "INTEGER NOT NULL DEFAULT 0"],
+      ["margin_unknown", "INTEGER NOT NULL DEFAULT 0"], ["baseline", "TEXT NOT NULL DEFAULT ''"], ["brand_terms", "TEXT NOT NULL DEFAULT ''"], ["managed", "INTEGER NOT NULL DEFAULT 1"], ["auto_init", "INTEGER NOT NULL DEFAULT 0"]];
     for (const [col, def] of add) if (!have.has(col)) await db.prepare(`ALTER TABLE ads_clients ADD COLUMN ${col} ${def}`).run();
     // 마진 확인 표시를 새로 만들 때: 이미 기본값(25)이 아닌 마진을 넣어 둔 고객은 확인한 것으로 봄
     if (!have.has("margin_confirmed")) await db.prepare("UPDATE ads_clients SET margin_confirmed=1 WHERE margin != 25").run();
@@ -2042,6 +2091,54 @@ async function migrateColumns(db) {
   created_at TEXT NOT NULL
 )`).run();
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id)`).run();
+
+  // 파워링크 광고주 (powerlink.js) — 표가 없던 DB 에 더한다
+  await db.prepare(`CREATE TABLE IF NOT EXISTS powerlink_keywords (
+  keyword     TEXT PRIMARY KEY,
+  created_at  TEXT NOT NULL,
+  last_run_at TEXT NOT NULL DEFAULT '',
+  last_count  INTEGER NOT NULL DEFAULT 0,
+  last_error  TEXT NOT NULL DEFAULT ''
+)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS powerlink_ads (
+  key        TEXT PRIMARY KEY,
+  name       TEXT NOT NULL DEFAULT '',
+  url        TEXT NOT NULL DEFAULT '',
+  title      TEXT NOT NULL DEFAULT '',
+  descr      TEXT NOT NULL DEFAULT '',
+  period     TEXT NOT NULL DEFAULT '',
+  first_seen TEXT NOT NULL,
+  last_seen  TEXT NOT NULL,
+  days       INTEGER NOT NULL DEFAULT 1
+)`).run();
+  {
+    // 홈페이지 하단 사업자 정보 칸 — 표가 먼저 만들어진 DB 에 나중에 더한다(이메일 칸은 일부러 없다)
+    // 자동으로 고른 키워드인지 — 자동 정리는 이 표시가 있는 것만 뺀다(사람이 넣은 키워드는 건드리지 않음)
+    const haveK = new Set(((await db.prepare("PRAGMA table_info(powerlink_keywords)").all()).results || []).map((c) => c.name));
+    if (!haveK.has("auto")) await db.prepare("ALTER TABLE powerlink_keywords ADD COLUMN auto INTEGER NOT NULL DEFAULT 0").run();
+    const haveP = new Set(((await db.prepare("PRAGMA table_info(powerlink_ads)").all()).results || []).map((c) => c.name));
+    for (const col of ["biz_name", "ceo", "biz_no", "address", "phone", "mail_order_no", "inquiry_url", "footer_at", "footer_error"])
+      if (!haveP.has(col)) await db.prepare(`ALTER TABLE powerlink_ads ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`).run();
+    // 공공 원부(통신판매업 신고 등)에서 사업자등록번호로 찾은 이메일 — 확인용. 영업 메일 발송 금지(정보통신망법 제50조).
+    // 홈페이지에서 긁은 이메일은 여기에 들어오지 않는다(제50조의2) — 유어딜 통로가 공공 원부 출처만 돌려준다.
+    for (const col of ["email", "email_source", "email_checked_at"])
+      if (!haveP.has(col)) await db.prepare(`ALTER TABLE powerlink_ads ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`).run();
+    if (!haveP.has("email_tries")) await db.prepare("ALTER TABLE powerlink_ads ADD COLUMN email_tries INTEGER NOT NULL DEFAULT 0").run();
+    // 광고 종류('파워링크', '쇼핑', 둘 다면 '파워링크,쇼핑'). 이 칸이 생기기 전에 모은 것은 모두 파워링크였다
+    if (!haveP.has("ad_types")) {
+      await db.prepare("ALTER TABLE powerlink_ads ADD COLUMN ad_types TEXT NOT NULL DEFAULT ''").run();
+      await db.prepare("UPDATE powerlink_ads SET ad_types='파워링크' WHERE ad_types=''").run();
+    }
+  }
+  await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_ads_seen ON powerlink_ads(last_seen, first_seen)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS powerlink_hits (
+  day     TEXT NOT NULL,
+  keyword TEXT NOT NULL,
+  rank    INTEGER NOT NULL,
+  key     TEXT NOT NULL,
+  PRIMARY KEY (day, keyword, rank)
+)`).run();
+  await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_hits_key ON powerlink_hits(key, day)`).run();
 
   await romanizeSlugs(db);
 

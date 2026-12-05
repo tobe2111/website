@@ -17,16 +17,18 @@ import * as D from "./db.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
 import { newTrackKey, cleanDone, leadSummary, winsSummary, forgetOrgKeys } from "./adsTrack.js";
-import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, createKeyword, createAdLike, levelOf, sealCreds, openCreds } from "./naverAds.js";
+import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, listRestrictedKeywords, deleteRestrictedKeywords, createKeyword, createAdLike, levelOf, sealCreds, openCreds, listExtensions, createPromotion } from "./naverAds.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
 export const SYNC_HASH_KEY = "ads_sync_token_hash";
 export const SYNC_AT_KEY = "ads_sync_token_at";
 export const AUTOPILOT_PAUSE_KEY = "ads_autopilot_paused";   // "1" 이면 모든 고객의 자동 운영을 멈춤 (비상 정지)
 export const SYNC_LAST_KEY = "ads_sync_last_at";
+export const AGENCY_KEY = "ads_agency_owner";       // 대행사 키의 주인 네이버 계정 (아이디 · 고객번호) — 콘솔 표시용
 export const SEND_LAST_KEY = "ads_send_last_at";      // 실제 발송(send) 실행이 마지막으로 다녀간 시각 — 시험 · 점검 실행은 안 남김
 export const RUN_REQ_KEY = "ads_run_request";          // 운영사가 콘솔에서 누른 '지금 실행' — GitHub 가 10분마다 가져가 시작
-export const RUN_REQ_MODES = { check: "연결 점검", test: "시험 실행 (메일은 내 메일로만)" };      // 자동 실행이 마지막으로 다녀간 시각 (콘솔에 보여 줄 신호)
+export const RUN_REQ_MODES = { check: "연결 점검", test: "시험 실행 (메일은 내 메일로만)", send: "실제 실행 (광고를 손보고, 메일 발송 켠 고객에게 리포트)" };
+export const RUN_SUMMARY_KEY = "ads_run_summary";      // 실제 실행(아침 · 콘솔)이 묶음마다 알려 준 결과 — 콘솔 맨 위 한 줄      // 자동 실행이 마지막으로 다녀간 시각 (콘솔에 보여 줄 신호)
 export const REPORT_MAX_BYTES = 1_900_000;             // D1 한 줄 상한(약 2MB) 아래로. 실제 리포트는 수백 KB
 
 // 새 고객의 기본값 — run.py(analyze.Settings) 의 기본값과 같아야 한다.
@@ -98,6 +100,8 @@ function cleanIds(get, prev) {
       // 마진 숫자를 바꿨으면 확인 표시를 다시 받아야 함 (체크된 채로 숫자만 바꿔 저장하면 확인 안 된 것으로)
       (!prev || prev.margin == null || Math.round(clampNum(get("margin"), 1, 100, prev.margin) * 10) / 10 === Number(prev.margin)
         || ["1", "on", "true", true].includes(get("margin_reconfirm"))),
+    brandTerms: cap(String(get("brand_terms") ?? prev.brand_terms ?? "").replace(/\s*,\s*/g, ", ").trim(), 300),
+    marginUnknown: ["1", "on", "true", true].includes(get("margin_unknown")) && !["1", "on", "true", true].includes(get("margin_confirmed")),
     maxDailyCost: Math.round(clampNum(get("max_daily_cost"), 0, 1e9, Number(prev.max_daily_cost) || 0) / 1000) * 1000,
     targetRoas: Math.round(clampNum(get("target_roas"), 0, 5000, Number(prev.target_roas) || 0)) };
 }
@@ -144,6 +148,9 @@ export function normalizeSettings(input, prev) {
 }
 
 // ---------- 저장소 ----------
+// 'AI 관리' — 매일 아침 8시 분석 · 자동 운영 대상. 기본 켜짐(옛 줄은 값이 없으면 켜짐으로). '리포트 · 메일 발송'(enabled)과는 따로:
+// 발송을 꺼도 분석 · 관리는 하고, 관리를 끄면 그 고객은 아침 실행에서 빠짐
+export const isManaged = (c) => !!c && (c.managed == null || c.managed === "" || Number(c.managed) === 1);
 export const listClients = (db) => D.all(db, "SELECT * FROM ads_clients ORDER BY enabled DESC, last_cost DESC, name");
 export const getClient = (db, id) => D.first(db, "SELECT * FROM ads_clients WHERE customer_id=?", String(id));
 export const getClientByToken = (db, token) => D.first(db, "SELECT * FROM ads_clients WHERE token=?", String(token));
@@ -157,15 +164,19 @@ export async function getReport(db, id) {
 export function clientOut(r) {
   const o = {
     name: r.name, naverName: r.naver_name, loginId: r.login_id, email: r.email,
-    margin: r.margin, organic: r.organic, minClicks: r.min_clicks, vat: !!r.vat, enabled: !!r.enabled,
+    margin: r.margin, organic: r.organic, minClicks: r.min_clicks, vat: !!r.vat, enabled: !!r.enabled, managed: isManaged(r),
     token: r.token, memo: r.memo, addedAt: r.added_at, frequency: r.frequency || "daily",
     phone: r.phone || "", alimtalk: !!r.alimtalk, metaAccountId: r.meta_account_id || "", googleCustomerId: r.google_customer_id || "",
     startedAt: r.started_at || "", tuning: parseTuning(r.tuning), maxBid: Number(r.max_bid) || 0,
     convBasis: r.conv_basis || "purchase", refundRate: r.refund_rate === "" || r.refund_rate == null ? null : Number(r.refund_rate),
     productMargins: parseMargins(r.product_margins), experiment: !!r.experiment, autopilot: !!r.autopilot,
-    autopilotPlus: !!r.autopilot_plus, goal: r.goal === "growth" ? "growth" : "profit", hasNaverKey: !!r.naver_creds,
+    autopilotPlus: !!r.autopilot_plus, autopilotOnAt: r.autopilot_on_at || "", goal: r.goal === "growth" ? "growth" : "profit", hasNaverKey: !!r.naver_creds,
     sentOn: r.sent_on || "",
-    targetRoas: Number(r.target_roas) || 0,
+    targetRoas: Number(r.target_roas) || 0, marginConfirmed: !!r.margin_confirmed,
+    // 마진율을 모르는 고객 — 시작 전 성과(기준선)로 판단. 마진을 확인하면 기준선은 쓰지 않음
+    marginUnknown: !!r.margin_unknown && !r.margin_confirmed, baselineRoas: baselineRoasOf(r), baseline: parseBaseline(r.baseline),
+    // 운영사가 직접 적은 업체명 키워드 ('없음' = 보호 안 함). 비어 있으면 엔진이 상호로 판단
+    brandTerms: String(r.brand_terms || "").trim() ? (BRAND_NONE.test(String(r.brand_terms).trim()) ? [] : brandTerms(r)) : null,
     // 문의 추적(우리 코드) — 열쇠 자체는 내보내지 않음. 자동 실행은 track 이 켜진 고객만 문의 수를 받아 감
     track: !!r.track_key, trackSeen: r.track_seen || "", leadValue: Number(r.lead_value) || 0, leadAlert: !!r.lead_alert,
     setupBrief: (() => { try { return r.setup_brief ? JSON.parse(r.setup_brief) : null; } catch { return null; } })(),
@@ -201,10 +212,11 @@ export async function syncClients(db, list) {
       ON CONFLICT(customer_id) DO UPDATE SET naver_name=excluded.naver_name,
         login_id=CASE WHEN excluded.login_id != '' THEN excluded.login_id ELSE ads_clients.login_id END`, ...args);
   }
+  const addedIds = before.size ? rows.filter((r) => !before.has(r.id)).map((r) => r.id) : []; // 맨 처음 연동(전부 새것)은 빼고
   const added = rows.filter((r) => !before.has(r.id)).length;
   const clients = {};
   for (const r of await listClients(db)) clients[r.customer_id] = clientOut(r);
-  return { added, clients };
+  return { added, addedIds, clients };
 }
 
 const numOr0 = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -229,6 +241,41 @@ export function carryPlan(prevJson, report) {
   return out;
 }
 
+// ── 기준선(마진율을 모르는 고객) — 서비스 시작 전 성과. 리포트 합계에서 한 번 잡아 두고 그 뒤로는 바꾸지 않음(다시 잡기는 운영사 콘솔)
+export const BASELINE_MIN_DAYS = 14, BASELINE_MIN_COST = 100000, BASELINE_MIN_CONV = 5, BASELINE_MIN_CLICKS = 100;
+export const BASELINE_ROAS_MIN = 100, BASELINE_ROAS_MAX = 1500;     // 엔진(analyze.py)과 같은 범위 — 밖이면 기준선으로 쓰지 않음
+export function baselineFromReport(report) {
+  const t = (report && report.totals) || {}, p = (report && report.period) || {};
+  const cost = Number(t.cost) || 0, real = Number(t.real ?? t.sales) || 0, clk = Number(t.clk) || 0, imp = Number(t.imp) || 0, conv = Number(t.conv) || 0;
+  if (!report || cost <= 0) return null;
+  const mode = report.mode === "efficiency" || report.mode === "leads" ? report.mode : "profit";
+  if (mode === "profit" ? real <= 0 : clk <= 0) return null;
+  // 기준선은 충분한 데이터로만 (큰 주문 한 건 · 며칠치로 잡힌 기준선은 판단을 크게 비튼다)
+  if ((Number(p.days) || 0) < BASELINE_MIN_DAYS || cost < BASELINE_MIN_COST) return null;
+  if (mode === "profit" && (conv < BASELINE_MIN_CONV || real / cost * 100 < BASELINE_ROAS_MIN || real / cost * 100 > BASELINE_ROAS_MAX)) return null;
+  if (mode !== "profit" && clk < BASELINE_MIN_CLICKS) return null;
+  // 전환 추적이 없는 계정(efficiency) · 문의 기준(leads)은 매출을 모르니 클릭 효율(클릭당 비용 · 클릭률)로 기준선
+  return { mode, roas: mode === "profit" ? Math.round(real / cost * 1000) / 10 : 0, ctr: imp ? Math.round(clk / imp * 10000) / 100 : 0, cvr: clk ? Math.round(conv / clk * 10000) / 100 : 0,
+    cpa: conv ? Math.round(cost / conv) : 0, cpc: clk ? Math.round(cost / clk) : 0, since: cap(String(p.since || ""), 10), until: cap(String(p.until || ""), 10), at: kstToday() };
+}
+export function parseBaseline(v) {
+  try {
+    const b = v ? JSON.parse(v) : null, r = b ? Number(b.roas) : 0;
+    return b && ((r >= BASELINE_ROAS_MIN && r <= BASELINE_ROAS_MAX) || (!(r > 0) && Number(b.cpc) > 0)) ? b : null;
+  } catch { return null; }
+}
+// 기준선이 잡혀 있어 '마진 대신' 쓸 수 있는가 (매출 기준선 또는 클릭 효율 기준선)
+export function hasBaseline(c) { return !!(c && c.margin_unknown && !c.margin_confirmed && parseBaseline(c.baseline)); }
+export function baselineRoasOf(c) { const b = c && c.margin_unknown && !c.margin_confirmed ? parseBaseline(c.baseline) : null; return b ? Number(b.roas) : 0; }
+// 체크를 켰는데 기준선이 아직 없으면 지금 있는 리포트로 잡음 (리포트도 없으면 첫 리포트가 들어올 때 saveReport 가 잡음)
+export async function ensureBaseline(db, id) {
+  const c = await D.first(db, "SELECT margin_unknown, margin_confirmed, baseline FROM ads_clients WHERE customer_id=?", String(id));
+  if (!c || !c.margin_unknown || c.margin_confirmed || parseBaseline(c.baseline)) return;
+  const r = await D.first(db, "SELECT json FROM ads_reports WHERE customer_id=?", String(id)).catch(() => null);
+  let rep = null; try { rep = r ? JSON.parse(r.json) : null; } catch {}
+  const b = baselineFromReport(rep);
+  if (b) await D.run(db, "UPDATE ads_clients SET baseline=? WHERE customer_id=?", JSON.stringify(b), String(id));
+}
 export async function saveReport(db, id, report, text) {
   const prevRow = report && Array.isArray(report.plan) && report.plan.length
     ? await D.first(db, "SELECT json FROM ads_reports WHERE customer_id=?", String(id)).catch(() => null) : null;
@@ -246,9 +293,10 @@ export async function saveReport(db, id, report, text) {
     at, numOr0(t.cost), numOr0(t.profit), numOr0(t.sales), alerts, report && ["efficiency", "leads"].includes(report.mode) ? report.mode : "profit",
     diag.length ? JSON.stringify(diag) : "", String(id));
   await D.run(db, "UPDATE ads_clients SET last_tracking=?, last_backtest=? WHERE customer_id=?", trackingOf(report), backtestOf(report), String(id));
+  await ensureBaseline(db, id);
   // 실행 계획표 합계 — 운영 콘솔이 '지금 할 일을 모두 하면 한 달 약 얼마'로 보여 주고, 켜지 않아 놓치는 돈이 큰 고객을 위로 올린다
   const plan = Array.isArray(report && report.plan) ? report.plan.filter((x) => x && x.id) : [];
-  const planMonth = Math.round(plan.reduce((a, x) => a + numOr0(x.saveDay) + numOr0(x.gainDay), 0) * 30);
+  const planMonth = Math.round(plan.reduce((a, x) => a + Math.max(numOr0(x.saveDay), numOr0(x.gainDay)), 0) * 30);   // 한 할 일의 두 효과를 겹쳐 세지 않게
   await D.run(db, "UPDATE ads_clients SET last_plan=?, last_plan_n=? WHERE customer_id=?", Math.min(planMonth, 1e10), plan.length, String(id));
   await updateExperiment(db, String(id), report).catch((e) => console.error("ads experiment:", e && e.message)); // 숫자 · 이름은 로그에 남기지 않는다
   // 날짜별 광고비 · 이익을 쌓는다 (같은 날짜는 덮어쓴다)
@@ -264,11 +312,11 @@ export async function saveReport(db, id, report, text) {
 
 export async function updateClientSettings(db, id, s) {
   await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?,
-    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=?, autopilot_plus=?, goal=?, spend_guard=?, max_daily_cost=?, margin_confirmed=?, target_roas=?,
+    phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=?, autopilot_plus=?, goal=?, spend_guard=?, max_daily_cost=?, margin_confirmed=?, target_roas=?, margin_unknown=?, brand_terms=?,
     autopilot_on_at = CASE WHEN ?=1 AND autopilot=0 THEN ? WHEN ?=0 THEN '' ELSE autopilot_on_at END WHERE customer_id=?`,
     s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily",
     s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", s.convBasis || "purchase", s.refundRate ?? "", s.experiment ? 1 : 0, s.autopilot ? 1 : 0, s.autopilotPlus ? 1 : 0, s.goal === "growth" ? "growth" : "profit",
-    Number(s.spendGuard) || SPEND_GUARD_DEFAULT, Number(s.maxDailyCost) || 0, s.marginConfirmed ? 1 : 0, Number(s.targetRoas) || 0,
+    Number(s.spendGuard) || SPEND_GUARD_DEFAULT, Number(s.maxDailyCost) || 0, s.marginConfirmed ? 1 : 0, Number(s.targetRoas) || 0, s.marginUnknown ? 1 : 0, String(s.brandTerms || ""),
     s.autopilot ? 1 : 0, kstToday(), s.autopilot ? 1 : 0, String(id));
 }
 export async function rotateClientToken(db, id) {
@@ -311,16 +359,42 @@ export async function handleApi({ env, db, url, request }) {
     if (body.error) return jres({ error: body.error }, body.status);
     const out = await syncClients(db, body.value && body.value.clients);
     await D.setSetting(db, SYNC_LAST_KEY, new Date().toISOString());
+    const ag = cleanAgency(body.value && body.value.agency);
+    if (ag) await D.setSetting(db, AGENCY_KEY, JSON.stringify({ ...ag, at: new Date().toISOString() }));
+    // 네이버에서 관리 권한을 새로 받은 업체 — 다음 날 아침까지 기다리지 않게 그 업체만 시험 분석을 바로 요청
+    // (시험 = 메일은 운영사에게만 · 광고는 안 바꿈). 운영사가 걸어 둔 요청이 있으면 그 요청에 덧붙이거나(일부 고객) 그대로 둠(전체)
+    if (out.addedIds && out.addedIds.length) await requestNewClients(db, out.addedIds).catch(() => {});
+    delete out.addedIds;
     if (url.searchParams.get("mode") === "send") await D.setSetting(db, SEND_LAST_KEY, new Date().toISOString());
     return jres(out);
   }
+  if (path === "/ads/api/run-summary") {
+    // 실제 실행의 묶음마다 '분석 · 실패 · 자동 운영' 수를 알려 줌 → 콘솔 맨 위 '오늘 아침 실행 결과'
+    if (m !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const body = await readJson(request, 4000);
+    if (body.error) return jres({ error: body.error }, body.status);
+    const v = body.value || {};
+    const day = String(v.date || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return jres({ error: "date 는 YYYY-MM-DD" }, 400);
+    const n = (x) => Math.max(0, Math.min(100000, Math.round(Number(x) || 0)));
+    const shard = n(v.shard), shards = Math.max(1, Math.min(16, n(v.shards) || 1));
+    let cur = null;
+    try { cur = JSON.parse((await D.getSetting(db, RUN_SUMMARY_KEY)) || "null"); } catch {}
+    if (!cur || cur.date !== day) cur = { date: day, shards, parts: {} };
+    cur.shards = shards;
+    cur.parts[String(shard)] = { targets: n(v.targets), ok: n(v.ok), failed: n(v.failed), auto: n(v.auto), skipped: n(v.skipped), at: new Date().toISOString() };
+    if (v.total != null) cur.total = n(v.total);
+    await D.setSetting(db, RUN_SUMMARY_KEY, JSON.stringify(cur));
+    return jres({ ok: true });
+  }
   if (path === "/ads/api/credentials") {
-    // 자동 실행이 광고 계정마다 그 계정의 키로 부르도록 — 발송 켜진 고객 중 키를 저장한 곳만, 연동 키로만
+    // 자동 실행이 광고 계정마다 그 계정의 키로 부르도록 — 'AI 관리' 켜진 고객 중 키를 저장한 곳만, 연동 키로만
+    // (예전엔 '메일 발송'이 켜진 고객만 내줘서, 발송을 아무도 안 켠 날은 아침 실행이 아무 고객도 보지 않았음)
     if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const out = [];
     // ?all=1 — 시험 실행: 발송을 아직 안 켠 계정의 키도 (그 실행은 메일을 운영사에게만 보내고 광고를 바꾸지 않음)
     const everyone = url.searchParams.get("all") === "1";
-    for (const c of await D.all(db, `SELECT customer_id, name, naver_creds FROM ads_clients WHERE ${everyone ? "" : "enabled=1 AND "}naver_creds != ''`)) {
+    for (const c of await D.all(db, `SELECT customer_id, name, naver_creds FROM ads_clients WHERE ${everyone ? "" : "managed=1 AND "}naver_creds != ''`)) {
       const k = await openCreds(env, c.naver_creds, c.customer_id);
       if (k) out.push({ customerId: c.customer_id, name: c.name, apiKey: k.apiKey, secret: k.secret });
     }
@@ -332,6 +406,9 @@ export async function handleApi({ env, db, url, request }) {
     const k = await withStoredKeys(env, db, db);
     const dl = String(k.NAVER_SEARCH_ID || "").trim() && String(k.NAVER_SEARCH_SECRET || "").trim()
       ? { clientId: String(k.NAVER_SEARCH_ID).trim(), clientSecret: String(k.NAVER_SEARCH_SECRET).trim() } : null;
+    // 모든 고객 키를 내주는 곳이라 꺼낼 때마다 기록을 남김 (연동 키가 새면 운영 기록에서 바로 보이게 — 키 값은 남기지 않음)
+    await D.logAudit(db, { associationId: null, userId: null, actorName: "자동 실행(연동 키)", action: "ads.credentials",
+      detail: `네이버 키 ${out.length}개 꺼냄${everyone ? " (시험 실행)" : ""}` }).catch(() => {});
     return jres({ accounts: out, ...(agency ? { agency } : {}), ...(dl ? { datalab: dl } : {}) }, 200);
   }
   if (path === "/ads/api/run-request") {
@@ -340,7 +417,7 @@ export async function handleApi({ env, db, url, request }) {
       let req = null;
       try { req = JSON.parse((await D.getSetting(db, RUN_REQ_KEY)) || "null"); } catch {}
       const fresh = req && Date.now() - Date.parse(req.at) < DAY;          // 하루 넘은 요청은 버림
-      return jres({ request: fresh && !req.startedAt ? { mode: req.mode, learn: !!req.learn, at: req.at } : null });
+      return jres({ request: fresh && !req.startedAt ? { mode: req.mode, learn: !!req.learn, at: req.at, ...(req.only ? { only: req.only } : {}) } : null });
     }
     if (m === "POST") {
       let req = null;
@@ -476,7 +553,12 @@ export async function superAdsAdd(ctx) {
     sealed = await sealCreds(ctx.env, { apiKey: nk, secret: ns }, id);
   }
   const existed = await getClient(db, id);
-  if (!existed) await syncClients(db, [{ id, name: name || id }]);
+  if (!existed) {
+    await syncClients(db, [{ id, name: name || id }]);
+    // 새로 넣은 고객은 다음 날 아침까지 기다리지 않게 — 그 고객만 시험 분석을 바로 요청 (메일은 운영사에게만 · 광고는 안 바꿈)
+    await requestRun(db, { mode: "test", only: id, by: (ctx.user && ctx.user.name) || "" }).catch(() => {});
+    try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
+  }
   if (name) await D.run(db, "UPDATE ads_clients SET name=? WHERE customer_id=?", name, id);
   if (sealed) await D.run(db, "UPDATE ads_clients SET naver_creds=? WHERE customer_id=?", sealed, id);
   await audit(ctx, existed ? "광고고객수정" : "광고고객추가", `고객번호 ${id}${sealed ? " · 키 저장" : ""}`);
@@ -559,6 +641,9 @@ export async function superAdsSave(ctx) {
   if (!c) return back(HERE, "없는 고객입니다.", true);
   const s = normalizeSettings(form, c);
   await updateClientSettings(db, c.customer_id, s);
+  // 마진율을 모름 → 기준선(시작 전 성과). '기준선 다시 잡기'를 체크하면 지금 리포트로 새로 잡음
+  if (s.marginUnknown && form.get("rebaseline") === "1") await D.run(db, "UPDATE ads_clients SET baseline='' WHERE customer_id=?", c.customer_id);
+  if (s.marginUnknown) await ensureBaseline(db, c.customer_id);
   // 처음 발송을 켠 날을 '서비스 시작일'로 (비어 있을 때만) — 서비스 전 30일과 비교하는 효과 증명이 자동으로 생기게
   await D.run(db, "UPDATE ads_clients SET started_at=? WHERE customer_id=? AND enabled=1 AND started_at=''", kstToday(), c.customer_id);
   // 실험을 껐다 다시 켜면 예전 대조군 명단은 버리고 새로 시작 (새 대조군이 예전 명단 탓에 보호받지 못하던 것)
@@ -763,6 +848,9 @@ export function actionEffect(a, report, coupang, today = kstToday()) {
   // 기기 가중치는 광고그룹 전체에 걸린 설정이라 키워드 하나처럼 재지 않는다 ('리포트에 없음 — 꺼진 것으로 봄'으로 잘못 보이지 않게)
   if (a.op === "device_weight") { out.measuring = false; out.unmeasured = true; out.after = b; return out; }
   const item = findItem(a.platform, report, coupang, a.item_id);
+  // 리포트 표(광고비 큰 300줄)에서 빠진 항목: 끈 것이면 광고비 0 이 맞지만, 입찰가 · 예산을 바꾼 것이면 '못 잼'이지 '0원'이 아님
+  // (예전: 표에서 밀려나면 조치 전 광고비 전부를 '아낀 광고비'로 셌음)
+  if (!item && a.op !== "off" && a.op !== "trial_off") { out.measuring = false; out.unmeasured = true; out.after = b; return out; }
   const after = item ? statsOf(item, p).perDay : { cost: 0, clk: 0, sales: 0, profit: 0 };
   out.measuring = false;
   out.after = after;
@@ -786,13 +874,25 @@ export function actionsWithEffect(actions, report, coupang, today) {
     try { before = JSON.parse(a.before_json || "{}") || {}; } catch {}
     let ap = {};
     try { ap = a.apply_json ? JSON.parse(a.apply_json) : {}; } catch {}
-    return { id: a.id, platform: a.platform, itemName: a.item_name, campaign: a.campaign, level: a.level, action: a.action, memo: a.memo,
+    return { id: a.id, platform: a.platform, itemId: a.item_id, op: a.op, itemName: a.item_name, campaign: a.campaign, level: a.level, action: a.action, memo: a.memo,
       doneAt: a.done_at, by: a.by_who, beforeTotals: { cost: before.cost, profit: before.profit, days: before.days }, effect: actionEffect(a, report, coupang, today),
       applied: !!a.applied, undoneAt: a.undone_at || "", change: a.applied ? { before: ap.beforeValue, after: ap.afterValue, field: ap.field } : null,
       canUndo: !!a.applied && !a.undone_at && a.op !== "negative" && Date.now() - Date.parse(a.done_at) <= UNDO_DAYS * DAY };
   }).map((x) => ({ ...x, suggestUndo: x.canUndo && !!x.effect && !x.effect.measuring && !!x.effect.worse }));
 }
-export const totalSaved = (list) => list.reduce((s, a) => s + (!a.undone_at && a.effect && !a.effect.measuring && a.effect.saved > 0 ? a.effect.saved : 0), 0);
+// 아낀 광고비 합계 — 되돌린 조치는 빼고(예전엔 이름이 달라 빠지지 않았음), 같은 항목에 여러 번 한 조치는 '처음 조치 전 vs 지금' 하나로만
+// (조치마다 같은 기간의 '전 − 지금'을 재서 더하면 두세 배로 부풀려짐 — 주간 보고 메일과 같은 셈법)
+export function totalSaved(list) {
+  const first = new Map();
+  for (const a of [...list].sort((x, y) => String(x.doneAt || x.done_at || "").localeCompare(String(y.doneAt || y.done_at || "")))) {
+    if (a.undone_at || a.undoneAt) continue;
+    const key = `${a.platform || ""}|${a.itemId || a.item_id || a.id}`;
+    if (!first.has(key)) first.set(key, a);
+  }
+  let s = 0;
+  for (const a of first.values()) if (a.effect && !a.effect.measuring && !a.effect.unmeasured && a.effect.saved > 0) s += a.effect.saved;
+  return s;
+}
 
 // 고객이 대시보드를 연 횟수 · 마지막 시각 (운영사가 미리 본 것은 세지 않는다)
 export const recordView = (db, id) =>
@@ -831,13 +931,13 @@ export function readinessOf(c, agencyKey = false) {
   try { track = c.last_tracking ? JSON.parse(c.last_tracking) : null; } catch {}
   const steps = [
     ["key", "네이버 키", !!c.naver_creds || agencyKey, "고객 설정(또는 고객 링크의 ⚙ 설정)에 이 광고 계정의 API 키"],
-    ["margin", "마진", !!c.margin_confirmed, "순마진율을 고객에게 확인하지 않음 — 고객 링크에서 직접 넣게 하거나, 확인 후 '마진 확인함' 체크 (확인 전엔 자동 운영이 쉼)"],
+    ["margin", "마진", !!c.margin_confirmed || hasBaseline(c), "순마진율을 고객에게 확인하지 않음 — 고객 링크에서 직접 넣게 하거나, 확인 후 '마진 확인함' 체크 (확인 전엔 자동 운영이 쉼)"],
     ["email", "받을 메일", !!String(c.email || "").trim(), "리포트를 받을 메일"],
     ["on", "발송 켜짐", !!c.enabled, "'리포트 · 메일 발송' 체크"],
     ["report", "첫 리포트", !!c.last_at, "다음 아침 자동 실행 뒤 생김 (키 · 발송이 먼저)"],
     ["track", "전환 추적", (!!c.last_at && c.last_mode !== "efficiency" && (!track || track.status === "ok")) || (!!c.track_seen && Date.now() - Date.parse(c.track_seen) < 3 * DAY),
       "네이버 전환 추적(프리미엄 로그분석) 또는 우리 문의 추적 코드 — 없으면 무엇이 문의 · 매출로 이어지는지 못 잼"],
-    ["auto", "자동 운영", !!c.autopilot, "고객 동의 후 켬 (2주쯤 추천만 보고 켜기를 권함)"],
+    ["auto", "자동 운영", !!c.autopilot, "고객 동의 후 켬 (켠 뒤 2주는 손해 줄이기만, 늘리는 조치는 그 뒤부터)"],
   ];
   return { done: steps.filter((s) => s[2]).length, total: steps.length, steps: steps.map(([key, label, ok, how]) => ({ key, label, ok, how })) };
 }
@@ -923,7 +1023,7 @@ export async function superAdsAlimtalk(ctx) {
 export const BID_FLOOR = 70;
 export const MAX_CHANGE = 0.3;
 export const APPLY_OPS = { bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", off: "광고 끔", negative: "제외 키워드 등록",
-  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", add_ad: "새 광고 문구 추가", device_weight: "기기 입찰 가중치 낮춤" };
+  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", add_ext: "홍보문구 등록", add_ad: "새 광고 문구 추가", device_weight: "기기 입찰 가중치 낮춤" };
 // 기기 입찰 가중치 — 네이버 API 명세(ncc-heroes-ncc.json): PUT /ncc/adgroups/{id}?fields=networkBidWeight, 10~500%
 const WEIGHT_FIELD = { PC: "pcNetworkBidWeight", MOBILE: "mobileNetworkBidWeight" };
 const WEIGHT_MIN = 10;
@@ -976,6 +1076,20 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
   const cid = client.customer_id;
   report = await attachControls(db, cid, report);
   const isAuto = !!(opts && opts.by === "auto");
+  // 운영사가 '전체 멈춤'을 누르면 이미 돌고 있던 자동 운영도 다음 조치부터 멈춤 (시작할 때만 보던 것을 매 조치마다)
+  if (isAuto && !preview && (await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1") return { error: "운영사가 자동 운영을 전체 멈춤" };
+  // 업체명 키워드 — 자동 운영은 1~2위 밖인 업체명 키워드의 입찰가를 내리지 않음 (내 이름 검색을 경쟁사에 내줌)
+  if (isAuto && op === "bid_down") {
+    // 광고그룹 입찰가를 내리면 그룹 입찰가를 따르는 업체명 키워드도 같이 내려감 — 그 그룹에 1~2위 밖 업체명 키워드가 있으면 내리지 않음
+    if (String(itemId).startsWith("grp-")) {
+      const kws = (Array.isArray(report && report.items) ? report.items : []).filter((k) => k && String(k.adgroupId || "") === String(itemId) && String(k.id || "").startsWith("nkw-"));
+      const b = kws.find((k) => isBrandKeyword(k.name, client, k) && Number(k.rank) > BRAND_TOP_RANK);
+      if (b) return { error: `이 광고그룹에 업체명 키워드('${b.name}', 평균 ${b.rank}위)가 있어 그룹 입찰가를 내리지 않음` };
+    }
+    const it = findItem("naver", report, null, itemId);
+    if (it && String(itemId).startsWith("nkw-") && isBrandKeyword(it.name, client, it) && Number(it.rank) > BRAND_TOP_RANK)
+      return { error: `업체명 키워드는 평균 ${it.rank}위라 더 내리지 않음 (1위 지키기)` };
+  }
   // 기기 가중치는 같은 광고그룹 · 기기를 한 항목으로 본다 (제안 비율이 바뀌어도 7일 잠금 · 되돌리기 순서가 이어지게)
   const lockItem = op === "device_weight" ? weightItem(itemId) : itemId;
   if (await recentlyApplied(db, cid, lockItem, isAuto)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다(자동 운영은 되돌린 뒤 28일도 쉼). 효과가 데이터에 쌓인 뒤 다시 해 주세요." };
@@ -1012,6 +1126,7 @@ export function estimateSpendDelta(op, perDayCost, before, after) {
   if (op === "off") return -c;
   if ((op === "bid_up" || op === "bid_down") && b > 0 && a > 0) return c * (a / b - 1);
   if (op === "budget_up" && a > b) return a - b;
+  if (op === "budget_down" && a < b) return a - b;   // 예산에 늘 걸리는 캠페인만 줄이므로 줄인 만큼 덜 씀
   return 0;
 }
 const perDayOf = (item, report) => {
@@ -1019,6 +1134,8 @@ const perDayOf = (item, report) => {
   return item && days > 0 ? (Number(item.cost) || 0) / days : 0;
 };
 const NEW_KEYWORD_MIN_DAILY = 1000;
+export const AUTO_CAP_RATIO = 1.3;
+export const BID_UP_SPEND_FACTOR = 1.3;
 const BIDS_CALLS_PER_DAY = 6;
 // 새 키워드 하루 광고비 어림: AI 제안은 엔진이 검색수로 어림한 estDaily, 검색어 후보는 그 검색어가 쓴 광고비 ÷ 그 기간(costDays, 보통 3일)
 export function newKeywordDaily(report, itemId) {
@@ -1027,55 +1144,99 @@ export function newKeywordDaily(report, itemId) {
   const days = Number(pk.costDays) > 0 ? Number(pk.costDays) : Number(report.period && report.period.days) || 1;
   return Math.max(NEW_KEYWORD_MIN_DAILY, Number(pk.estDaily) || 0, (Number(pk.cost) || 0) / days);
 }
-export async function spendGuard(db, client, report) {
+export async function spendGuard(db, client, report, { warm = false } = {}) {
   const days = Number(report && report.period && report.period.days) || 0;
   const base = days > 0 ? (Number(report.totals && report.totals.cost) || 0) / days : 0;
   const pct = (Number(client.spend_guard) || SPEND_GUARD_DEFAULT) / 100;
-  const cap = Number(client.max_daily_cost) || 0;
+  const capSet = Number(client.max_daily_cost) || 0;
   const vat = !!(report && report.settings && report.settings.vat);
   // 고객이 '구매만'을 골랐는데 오늘 리포트는 전환 상세 보고서를 못 받아 '모든 전환'(회원가입 · 장바구니 포함)으로 계산됨 →
   // 매출이 부풀어 보여 증액 판정이 나기 쉬움. 그런 날은 광고비를 늘리는 조치를 하지 않는다 (줄이는 쪽은 그대로).
   const cb = (report && report.convBasis) || {};
-  const convFallback = cb.fallback === "failed" || (!!client.conv_basis && client.conv_basis !== "all" && cb.basis === "all" && cb.fallback !== "nodata");
-  const capScale = vat ? 1 : 1.1;                    // 하루 상한은 '부가세 포함' — 부가세 빼고 계산하는 계정이면 모두 맞춰 비교
-  const capBase = base * capScale;
+  const convFallback = cb.fallback === "failed" || cb.fallback === "suspect" || (!!client.conv_basis && client.conv_basis !== "all" && cb.basis === "all" && cb.fallback !== "nodata");
+  const capScale = vat ? 1 : 1.1;
+  // 하루 상한을 정하지 않은 고객: 자동 운영을 켜기 전 2주 하루 평균의 1.3배를 상한으로 (주간 +15% 가 매주 쌓여 몇 달 뒤 몇 배가 되지 않게)
+  let capAuto = 0;
+  if (!(Number(client.max_daily_cost) > 0)) {
+    const pre = client.autopilot_on_at ? await D.first(db, `SELECT AVG(cost) AS c, COUNT(*) AS n FROM (SELECT cost FROM ads_history WHERE customer_id=? AND date < ? ORDER BY date DESC LIMIT 14)`,
+      client.customer_id, String(client.autopilot_on_at)).catch(() => null) : null;
+    const preAvg = pre && Number(pre.n) >= 7 ? Number(pre.c) || 0 : base;
+    capAuto = preAvg > 0 ? Math.round(preAvg * AUTO_CAP_RATIO * capScale) : 0;
+  }                    // 하루 상한은 '부가세 포함' — 부가세 빼고 계산하는 계정이면 모두 맞춰 비교
+  // 상한 비교는 '최근 7일 실제 하루 광고비'와 리포트 기간 평균 중 큰 쪽으로 — 28일 평균만 보면 지난주 늘린 몫이 7/28 만 반영돼
+  // 매주 조금씩 상한을 넘어 올라감 (리포트의 일별 광고비 = ads_history, 리포트와 같은 기준)
+  const h = await D.first(db, "SELECT AVG(cost) AS c, COUNT(*) AS n FROM (SELECT cost FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 7)",
+    client.customer_id).catch(() => null);
+  const recent = h && Number(h.n) >= 3 ? Number(h.c) || 0 : 0;
+  const capBase = Math.max(base, recent) * capScale;
   let up = 0, down = 0;
-  for (const r of await D.all(db, `SELECT op, before_json, apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at='' AND done_at > ?`,
-    client.customer_id, new Date(Date.now() - 7 * DAY).toISOString())) {
+  // 최근 7일 네이버에 적용한 조치 — 자동 운영뿐 아니라 운영사가 버튼으로 적용한 것도 함께 셈 (겹치면 한도를 넘던 것).
+  // 되돌린 조치는 '되돌린 날'에 반대로 셈 — 되돌려서 늘어난 광고비가 한도 밖으로 새지 않게
+  const since7 = new Date(Date.now() - 7 * DAY).toISOString();
+  for (const r of await D.all(db, `SELECT op, before_json, apply_json, undone_at, done_at FROM ads_actions WHERE customer_id=? AND applied=1
+      AND ((undone_at='' AND done_at > ?) OR undone_at > ?)`, client.customer_id, since7, since7)) {
     let b = {}, ap = {};
     try { b = JSON.parse(r.before_json || "{}") || {}; } catch {}
     try { ap = JSON.parse(r.apply_json || "{}") || {}; } catch {}
     let d = estimateSpendDelta(r.op, b.perDay && b.perDay.cost, ap.beforeValue, ap.afterValue);
-    if (r.op === "budget_up" && vat) d *= 1.1;
+    if ((r.op === "budget_up" || r.op === "budget_down") && vat) d *= 1.1;
     if (r.op === "add_keyword") d = Math.max(NEW_KEYWORD_MIN_DAILY, Number(ap.estDaily) || 0);
+    if (r.undone_at) { if (r.done_at > since7) continue; d = -d; }   // 이번 주에 하고 이번 주에 되돌림 = 0 · 지난주 조치를 이번 주에 되돌림 = 반대로
     if (d > 0) up += d; else down += d;
   }
+  const cap = capSet || capAuto;
   const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
   return {
-    base, pct, cap,
+    base, pct, cap, capAuto: !capSet && capAuto > 0,
     get used() { return { up, down }; },
     check(itemId, op, pv) {
       let d = estimateSpendDelta(op, perDayOf(findItem("naver", report, null, itemId), report), pv && pv.before, pv && pv.after);
-      if (op === "budget_up" && vat) d *= 1.1;                 // 네이버 하루 예산은 부가세 빼고 — 리포트 광고비(부가세 포함)와 같은 기준으로
+      if ((op === "budget_up" || op === "budget_down") && vat) d *= 1.1;                 // 네이버 하루 예산은 부가세 빼고 — 리포트 광고비(부가세 포함)와 같은 기준으로
       if (op === "add_keyword") d = newKeywordDaily(report, itemId);   // 새 키워드도 광고비가 늘어남
+      // 입찰가를 올리면 클릭 수도 늘어 '하루 광고비 × 변경 비율'보다 더 늘어남 — 늘리는 쪽은 1.3배 · 최소 하루 500원으로 어림 (특히 지금 광고비가 거의 없는 하위 순위 키워드)
+      if (op === "bid_up" && d > 0) d = Math.max(d * BID_UP_SPEND_FACTOR, NEW_KEYWORD_MIN_DAILY / 2);
+      if (d > 0 && warm)
+        return { ok: false, d, reason: `켠 뒤 ${AUTOPILOT_WARMUP_DAYS}일은 손해 줄이기만 — 광고비를 늘리는 조치는 그 뒤부터` };
       if (d > 0 && base <= 0)
         return { ok: false, d, reason: "계정 하루 광고비를 몰라 늘리는 조치는 하지 않음 — 고객 확인 필요" };
       if (d > 0 && convFallback)
         return { ok: false, d, reason: "오늘은 구매 전환 자료를 못 받아 모든 전환으로 계산됨 — 광고비를 늘리는 조치는 쉼" };
       if (d > 0 && cap && capBase + (up + down + d) * capScale > cap)
-        return { ok: false, d, reason: `하루 광고비 상한(${won(cap)})을 넘게 됨 — 고객 확인 필요` };
+        return { ok: false, d, reason: `하루 광고비 상한(${won(cap)}${!capSet ? " · 켜기 전 하루 평균의 1.3배 — 설정에서 바꿀 수 있음" : ""})을 넘게 됨 — 고객 확인 필요` };
       if (base > 0 && d > 0 && up + d > base * pct)
         return { ok: false, d, reason: `이번 주 광고비 증가 한도(+${Math.round(pct * 100)}%, 하루 약 ${won(base * pct)})에 도달 — 고객 확인 필요` };
-      if (base > 0 && d < 0 && -(down + d) > base * pct)
-        return { ok: false, d, reason: `이번 주 광고비 감소 한도(−${Math.round(pct * 100)}%)에 도달 — 다음 주에 이어서` };
+      // 줄이는 쪽(손해 키워드 끄기 · 입찰가 낮추기)은 주간 한도를 두지 않음 — 시뮬레이션에서 감소 한도가 손해 광고를
+      // 몇 주씩 붙잡아 이익을 거의 다 날림(시장 1: 744만 → 16만원). 급변은 입찰가 ±30% · 7일 잠금 · 월요일 끄기 개수 제한이 막음
       return { ok: true, d };
     },
     commit(d) { if (d > 0) up += d; else down += d; },
+    // 되돌리기처럼 '얼마나 늘어나는지'만 아는 경우 — 상한 · 주간 증가 한도 · 전환 자료 대체 날을 똑같이 봄
+    checkDelta(d) {
+      if (!(d > 0)) return { ok: true, d };
+      if (base <= 0) return { ok: false, d, reason: "계정 하루 광고비를 몰라 광고비가 늘어나는 되돌리기는 하지 않음" };
+      if (convFallback) return { ok: false, d, reason: "오늘은 구매 전환 자료를 못 받아 광고비가 늘어나는 되돌리기는 쉼" };
+      if (cap && capBase + (up + down + d) * capScale > cap) return { ok: false, d, reason: `하루 광고비 상한(${won(cap)})을 넘게 됨 — 되돌리기 보류` };
+      if (up + d > base * pct) return { ok: false, d, reason: `이번 주 광고비 증가 한도에 도달 — 되돌리기는 다음 주에` };
+      return { ok: true, d };
+    },
   };
 }
 
 // ---------- 자동 운영이 쉬는 때 ----------
 export const AUTOPILOT_WARMUP_DAYS = 14;
+const WARM_SKIP_TASKS = ["copy", "expand"];   // 켠 뒤 2주 동안 쉬는 일 (나머지는 하되 광고비가 늘어나는 조치만 막음)
+export const BRAKE_RATIO = 1.4;
+export async function autoBrake(db, client) {
+  const rows = await D.all(db, "SELECT date, cost FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 17", client.customer_id).catch(() => []);
+  if (rows.length < 10) return "";
+  const acts = await D.first(db, "SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at='' AND done_at > ?",
+    client.customer_id, new Date(Date.now() - 14 * DAY).toISOString()).catch(() => null);
+  if (!acts || !Number(acts.n)) return "";
+  const avg = (xs) => xs.reduce((a, r) => a + (Number(r.cost) || 0), 0) / xs.length;
+  const recent = avg(rows.slice(0, 3)), prev = avg(rows.slice(3));
+  if (!(prev > 0) || recent <= prev * BRAKE_RATIO) return "";
+  return `자동 브레이크: 최근 3일 하루 광고비(약 ${Math.round(recent).toLocaleString("ko-KR")}원)가 그 전 2주 평균보다 ${Math.round((recent / prev - 1) * 100)}% 늘어 오늘은 바꾸지 않음 — 원인을 확인해 주세요 (정상으로 돌아오면 다시 함)`;
+}
 // 설날 · 추석 연휴 (음력이라 해마다 다름 — 2026~2028). 하루 오차가 있어도 덮이게 앞 2일 · 뒤 4일을 넉넉히 쉼.
 const BIG_HOLIDAYS = [["설날", "2026-02-16", "2026-02-18"], ["추석", "2026-09-24", "2026-09-26"],
   ["설날", "2027-02-06", "2027-02-09"], ["추석", "2027-09-14", "2027-09-16"],
@@ -1095,7 +1256,13 @@ export function holidayTail(today = kstToday()) {
   return h ? h[0] : "";
 }
 // 업체명(브랜드) 키워드 — 자동으로 끄지 않는다. 전환이 다른 경로로 잡혀 손해처럼 보이기 쉬운데, 끄면 그 자리를 경쟁사가 가져감.
+// 업체명 키워드 — 운영사가 '업체명 키워드'를 직접 적었으면 그것만 ('없음' = 보호 안 함).
+// 안 적었으면 상호 전체(붙여 쓴 꼴)와 지점명을 뗀 꼴만. 상호를 띄어쓰기로 쪼갠 조각('인테리어' · '서초')은 쓰지 않음 —
+// 일반 단어가 업체명으로 보호돼 손해 키워드가 꺼지지 않던 문제 (첫 고객 점검)
+export const BRAND_NONE = /^(없음|none|-)$/i;
 export function brandTerms(client) {
+  const custom = String((client && client.brand_terms) || "").trim();
+  if (custom) return BRAND_NONE.test(custom) ? [] : [...new Set(custom.split(/[,\n]/).map((x) => x.replace(/\s+/g, "").toLowerCase()).filter((x) => x.length >= 2))].slice(0, 20);
   const out = new Set();
   for (const raw of [client && client.name, client && client.naver_name]) {
     let s = String(raw || "").toLowerCase()
@@ -1105,12 +1272,15 @@ export function brandTerms(client) {
     if (whole.length >= 2) out.add(whole);
     // '유어팀 강남점' → '유어팀' (지점 이름은 빼고 앞 이름으로)
     const core = parts.filter((p) => !/(점|지점|본점|매장|센터)$/.test(p) || parts.length === 1);
-    for (const p of core) if (p.length >= 2 && !/^\d+$/.test(p)) out.add(p);
-    if (core.length) out.add(core.join(""));
+    if (core.length && core.join("").length >= 2 && !/^\d+$/.test(core.join(""))) out.add(core.join(""));
   }
   return [...out].filter((b) => b.length >= 2);
 }
-export function isBrandKeyword(name, client) {
+// item 을 주면 성과도 봄: 클릭 100번 넘게 받고 매출 · 문의가 하나도 없으면 업체명이어도 보호하지 않음
+// (예: 상호가 영화 제목과 같아 영화를 찾는 사람이 누르는 키워드)
+export const BRAND_RELEASE_CLICKS = 100;
+export function isBrandKeyword(name, client, item = null) {
+  if (item && (Number(item.clk) || 0) >= BRAND_RELEASE_CLICKS && !(Number(item.sales) > 0) && !(Number(item.real) > 0) && !(Number(item.leads) > 0)) return false;
   const kw = String(name || "").replace(/\s+/g, "").toLowerCase();
   return kw.length >= 2 && brandTerms(client).some((b) => kw.includes(b) || (b.includes(kw) && kw.length >= 3));
 }
@@ -1135,15 +1305,16 @@ const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budg
 // 이익이 끄는 경우의 38% · −1% 로 떨어졌다. 입찰가만 낮추는 것보다도 끄는 쪽이 4~12% 더 벌었다.
 // 그래서 월요일 입찰가 조정 때 함께 끈다. 단 손해 키워드가 광고비의 절반을 넘으면 키워드보다 전환 추적이 고장났을 가능성이 커 끄지 않는다.
 export const STOP_MAX_SHARE = 0.5;
-export function stopPlan(report, client = null) {
+const BRAND_TOP_RANK = 1.5;      // 엔진(revate optimize.BRAND_TOP)과 같게
+export function stopPlan(report, client = null, shop = AUTO_SHOPPING_VERIFIED) {
   if (!report || report.mode === "efficiency") return { plan: [], reason: "전환 추적이 없어 광고를 끄지 않음" };
   // 문의 수로만 판단하는 계정(문의 1건 가치를 모름)은 키워드끼리의 비교라 자동으로 끄지는 않음 — 입찰가 조정까지만
   if (report.mode === "leads") return { plan: [], reason: "문의 1건 가치를 몰라 광고를 자동으로 끄지 않음 (입찰가만 조정)" };
   // 키워드 + 쇼핑검색 상품 광고(nad-) — 쇼핑 광고주는 광고비 대부분이 상품이라, 손해 상품을 그대로 두면 키워드와 같은 손해가 난다
   const items = [...(Array.isArray(report.items) ? report.items : []), ...(Array.isArray(report.shoppingProducts) ? report.shoppingProducts : [])].filter(Boolean);
   const total = items.reduce((s, i) => s + (Number(i.cost) || 0), 0);
-  const cand = items.filter((i) => /^(nkw|nad)-/.test(String(i.id ?? "")) && i.verdict === "중단 검토" && !isControl(report, i)
-    && !(client && String(i.id).startsWith("nkw-") && isBrandKeyword(i.name, client)));
+  const cand = items.filter((i) => (shop ? /^(nkw|nad)-/ : /^nkw-/).test(String(i.id ?? "")) && i.verdict === "중단 검토" && !isControl(report, i)
+    && !(client && String(i.id).startsWith("nkw-") && isBrandKeyword(i.name, client, i)));
   const loss = items.filter((i) => i.verdict === "중단 검토").reduce((s, i) => s + (Number(i.cost) || 0), 0);   // 대조군·광고그룹 포함
   if (total > 0 && loss / total > STOP_MAX_SHARE)
     return { plan: [], reason: "손해 키워드가 광고비의 절반이 넘어 전환 추적부터 확인해야 함 — 끄지 않음" };
@@ -1156,15 +1327,28 @@ const MAX_TRIALS = 15;      // 동시에 시험 중인 새 키워드 수 한도
 const isMonday = (today) => new Date(Date.parse(today + "T00:00:00Z")).getUTCDay() === 1;
 export async function autopilotRun(env, db, client, task, opts = {}, today = kstToday()) {
   if (!AUTOPILOT_TASKS.includes(task)) return { error: "알 수 없는 일입니다." };
-  if (!client || !client.enabled || !client.autopilot) return { ok: true, skipped: "자동 운영이 꺼져 있음", done: [] };
+  if (!client || !client.autopilot) return { ok: true, skipped: "자동 운영이 꺼져 있음", done: [] };
+  if (!isManaged(client)) return { ok: true, skipped: "AI 관리가 꺼진 고객", done: [] };
   if (PLUS_TASKS.includes(task) && !client.autopilot_plus) return { ok: true, skipped: "확장 운영이 꺼져 있음", done: [] };
   if ((await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1") return { ok: true, skipped: "운영사가 자동 운영을 전체 멈춤", done: [] };
   // 판단 기준(마진)을 고객에게 확인하기 전에는 계정을 바꾸지 않는다 — 마진이 틀리면 켤 것을 끄고 끌 것을 켬
-  if (!client.margin_confirmed) return { ok: true, skipped: "마진율 확인 전 — 고객 링크에서 마진을 넣거나 운영사가 '마진 확인함'을 체크하면 시작", done: [] };
-  // 처음 2주는 추천만: 데이터가 쌓이고 사람이 추천을 본 뒤에 자동으로 바꾼다 (되돌리기는 예외 — 잘못을 거두는 일)
-  // 자동 운영을 '켠 날'부터 셈 (리포트 시작일 started_at 이 아님 — 리포트를 두 달 받다가 켜도 2주는 추천만). 기록이 없으면 아직 켠 직후로 봄
-  if (task !== "undo" && (!client.autopilot_on_at || dayNum(today) - dayNum(client.autopilot_on_at) < AUTOPILOT_WARMUP_DAYS))
-    return { ok: true, skipped: `시작 ${AUTOPILOT_WARMUP_DAYS}일 전까지는 추천만 (데이터 쌓는 중)`, done: [] };
+  // 마진율을 모르면 '이전 성과(기준선)보다 좋게'로 대신할 수 있음 — 기준선이 잡혀 있어야 시작
+  if (!client.margin_confirmed && !hasBaseline(client))
+    return { ok: true, skipped: client.margin_unknown ? "기준선(시작 전 성과)을 아직 못 잡음 — 첫 리포트가 들어오면 시작" : "마진율 확인 전 — 고객 링크에서 마진을 넣거나 '마진율을 몰라요(이전 성과보다 좋게)'를 고르면 시작", done: [] };
+  // 켠 뒤 2주는 '손해 줄이기만': 입찰가 낮춤 · 손해 키워드 끄기 · 제외 키워드 · 지는 문구 끄기는 첫날부터,
+  // 광고비가 늘어나는 조치(입찰가 올림 · 예산 올림 · 새 키워드)와 새 문구 시험은 2주 뒤부터.
+  // 예전엔 2주 동안 아무것도 안 했는데, 시뮬레이션(2개 시장 × 60개)에서 2주 늦게 시작하면 이익이 34% · 49% 줄었고,
+  // 줄이기만 먼저 하면 지켜보기가 없는 것과 같거나 나았다 (683만 · 323만원 vs 683만 · 315만원). 광고비는 2주 동안 늘지 않음.
+  // 자동 운영을 '켠 날'부터 셈 (리포트 시작일 started_at 이 아님). 기록이 없으면 아직 켠 직후로 봄
+  const warm = !client.autopilot_on_at || dayNum(today) - dayNum(client.autopilot_on_at) < AUTOPILOT_WARMUP_DAYS;
+  if (warm && WARM_SKIP_TASKS.includes(task))
+    return { ok: true, skipped: `켠 뒤 ${AUTOPILOT_WARMUP_DAYS}일은 손해 줄이기만 — 새 키워드 · 새 문구는 그 뒤부터`, done: [] };
+  // 자동 브레이크 — 어림(광고비 한도)이 아니라 실제 결과를 봄: 자동 운영이 최근 2주 안에 바꾼 게 있는데
+  // 최근 3일 하루 광고비가 그 전 2주 평균보다 40% 넘게 늘었으면, 되돌리기 말고는 쉬고 운영사에게 알림 (정상으로 돌아오면 다시 함)
+  if (task !== "undo") {
+    const brake = await autoBrake(db, client);
+    if (brake) return { ok: true, skipped: brake, brake: true, done: [] };
+  }
   // 설날 · 추석 앞뒤엔 손님 흐름이 크게 흔들려 평소 기준 판단이 틀어짐 — 광고비가 움직이는 조치는 쉼
   const hol = holidayFreeze(today);
   if (hol) return { ok: true, skipped: `${hol} 앞뒤라 자동 운영은 쉼 (연휴 데이터로는 좋고 나쁨을 가를 수 없음)`, done: [] };
@@ -1177,6 +1361,10 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   const report = await attachControls(db, client.customer_id, await getReport(db, client.customer_id));
   if (!report) return { ok: true, skipped: "리포트 없음", done: [] };
+  // 마진율을 모르는 고객은 '기준선으로 판단한 리포트'로만 움직임 — 기준선이 막 잡힌 날의 리포트는 기본 마진(25%)으로 판단한 것이라 다음 실행부터
+  const rs = report.settings || {};
+  if (!client.margin_confirmed && !(Number(rs.baselineRoas) > 0) && !rs.marginConfirmed)
+    return { ok: true, skipped: "기준선(시작 전 성과)으로 판단한 리포트가 아직 없음 — 다음 실행부터", done: [] };
   const genAt = Date.parse(report.generatedAt || "");
   if (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY)
     return { ok: true, skipped: "리포트가 오래돼 오늘은 바꾸지 않음", done: [] };
@@ -1186,17 +1374,38 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
   // 입찰가는 하루 여러 번(15개씩 이어서) 부르므로 BIDS_CALLS_PER_DAY 까지.
   if (!opts.noDailyLimit && !(await takeQuota(db, `autoday:${task}:${client.customer_id}`, task === "bids" ? BIDS_CALLS_PER_DAY : 1, today)))
     return { ok: true, skipped: "오늘 이미 했음", done: [] };
-  const guard = await spendGuard(db, client, report);
+  // 같은 고객의 자동 운영이 동시에 두 번 돌면(재시도 · 시간 초과 뒤 다시 부름) 각자 주간 광고비 한도를 다 써서 한도의 2배까지 늘 수 있음 —
+  // 고객마다 한 번에 하나만 (15분 넘게 남은 잠금은 멈춘 것으로 보고 풀림)
+  const runKey = `autorun:${client.customer_id}`;
+  const nowIso = new Date().toISOString(), stale = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const lk = await D.first(db, `INSERT INTO ads_limits (k, day, n) VALUES (?,?,1)
+    ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ads_limits.day > ? THEN ads_limits.n + 1 ELSE 1 END,
+      day = CASE WHEN ads_limits.day > ? THEN ads_limits.day ELSE excluded.day END
+    RETURNING n`, runKey, nowIso, stale, stale);
+  if (!lk || Number(lk.n) > 1) return { ok: true, skipped: "이 고객의 자동 운영이 지금 돌고 있음 — 겹쳐 돌지 않음", done: [] };
+  try {
+    return await autopilotTask(env, db, client, task, opts, today, report, holTail, warm);
+  } finally {
+    await D.run(db, "DELETE FROM ads_limits WHERE k=?", runKey).catch(() => {});
+  }
+}
+async function autopilotTask(env, db, client, task, opts, today, report, holTail, warm = false) {
+  opts = { ...opts, verified: opts.verified || await verifiedOf(db) };
+  const guard = await spendGuard(db, client, report, { warm });
   const o = { ...opts, by: "auto", guard };
   const done = [], skipped = [];
+  let authFail = false;
   const run = async (itemId, op, name) => {
+    if (authFail) return skipped.push({ name, reason: "네이버가 권한을 거절해 이 고객은 오늘 멈춤 — 열쇠 확인 필요" });
     const pv = await applyAction(env, db, client, { itemId, op, preview: true }, report, o);
     if (!pv || !pv.preview) return skipped.push({ name, reason: (pv && pv.error) || "미리보기 실패" });
     const g = guard.check(itemId, op, pv);
     if (!g.ok) return skipped.push({ name, reason: g.reason, guard: true });
     const r = await applyAction(env, db, client, { itemId, op, expected: String(pv.after) }, report, o);
-    if (r && r.ok) { done.push({ name, op, before: pv.before, after: pv.after }); guard.commit(g.d); }
-    else skipped.push({ name, reason: (r && r.error) || "적용 실패" });
+    if (r && r.ok) { done.push({ name, op, before: pv.before, after: pv.after }); guard.commit(g.d); return true; }
+    if (r && (r.status === 401 || r.status === 403)) authFail = true;
+    skipped.push({ name, reason: (r && r.error) || "적용 실패" });
+    return false;
   };
   if (task === "undo") {
     // 항목마다 '자동 운영이 연달아 바꾼 줄'을 하나로 본다: 매주 바꾸면 마지막 것은 영영 잴 수 없으므로,
@@ -1208,6 +1417,7 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     let n = 0;
     for (const chain of chains.values()) {
       if (n >= AUTO_LIMIT.undo) break;
+      if ((await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1") { skipped.push({ name: "되돌리기", reason: "운영사가 자동 운영을 전체 멈춤" }); break; }
       if (chain.some((a) => a.by_who !== "auto")) continue;
       if (isControl(report, { id: chain[0].item_id })) continue;          // 실험 대조군이 된 항목은 되돌리기로도 바꾸지 않음
       let ap0 = {};
@@ -1216,9 +1426,19 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
       if (controlUnder(report, { adgroupId: iid.startsWith("grp-") ? iid : (ap0.adgroupId || ""), campaignId: iid.startsWith("cmp-") ? iid : "" })) continue;
       const [first] = actionsWithEffect([chain[0]], report, null);
       if (!first || !first.effect || first.effect.measuring || !first.effect.worse) continue;
+      // 되돌리면 광고비가 늘어나는 경우(낮춘 입찰가 · 끈 광고를 되살림)도 광고비 한도 · 최고 입찰가를 똑같이 지킴
+      let apL = {};
+      try { apL = JSON.parse(chain[chain.length - 1].apply_json || "{}") || {}; } catch {}
+      const back = -estimateSpendDelta(chain[chain.length - 1].op, (first.effect.before || {}).cost, ap0.beforeValue, apL.afterValue);
+      const g = guard.checkDelta(back);
+      if (!g.ok) { skipped.push({ name: chain[0].item_name, reason: g.reason, guard: true }); continue; }
+      if ((ap0.field === "bidAmt" || ap0.field === "adAttr") && Number(client.max_bid) > 0 && Number(ap0.beforeValue) > Number(client.max_bid)) {
+        skipped.push({ name: chain[0].item_name, reason: `되돌릴 값이 이 고객의 최고 입찰가(${client.max_bid}원)보다 높아 사람이 확인` });
+        continue;
+      }
       n++;
       const r = await undoChain(env, db, client, chain, opts);
-      if (r && r.ok) done.push({ name: chain[0].item_name, op: "undo", steps: chain.length });
+      if (r && r.ok) { done.push({ name: chain[0].item_name, op: "undo", steps: chain.length }); guard.commit(g.d); }
       else skipped.push({ name: chain[0].item_name, reason: (r && r.error) || "되돌리기 실패" });
     }
   } else if (task === "bids") {
@@ -1229,7 +1449,7 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     if (r.error) return r;
     done.push(...r.applied); skipped.push(...(r.skipped || []));
     if (!isMonday(today)) return { ok: true, done, skipped, remaining: r.remaining };
-    const sp = holTail ? { plan: [], reason: `${holTail} 뒤 4주는 손해 키워드 끄기를 쉼 (연휴 데이터가 판단 기간에 남아 있음)` } : stopPlan(report, client);
+    const sp = holTail ? { plan: [], reason: `${holTail} 뒤 4주는 손해 키워드 끄기를 쉼 (연휴 데이터가 판단 기간에 남아 있음)` } : stopPlan(report, client, !!(opts.verified && opts.verified.shop));
     const anyStop = [...(report.items || []), ...(report.shoppingProducts || [])].some((i) => i && i.verdict === "중단 검토");
     if (sp.reason && anyStop) skipped.push({ name: "손해 키워드 · 상품 끄기", reason: sp.reason });
     for (const p of sp.plan) await run(p.itemId, p.op, `${p.itemId.startsWith("nad-") ? "손해 상품" : "손해 키워드"}: ${p.name}`);
@@ -1238,11 +1458,14 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     for (const t of (Array.isArray(report.adTests) ? report.adTests : []).filter((t) => t && t.loserAdId).slice(0, AUTO_LIMIT.abtest))
       await run(String(t.loserAdId), "off", `진 문구: ${t.loser || ""}`);
   } else if (task === "negatives") {
+    // 제외 키워드 등록은 아직 실제 계정에서 확인 전(네이버 공식 예제에 없는 방식 · 되돌리기 없음) — 운영사가 버튼으로 한 번 확인할 때까지 자동으로는 하지 않음
+    if (!(opts.verified && opts.verified.neg)) return { ok: true, skipped: "제외 키워드 자동 등록은 실제 계정 확인 전 — 리포트의 후보를 운영사가 보고 등록", done: [] };
     // 자동 등록은 '살 사람이 아닌 말'(무료·알바 …)이 든 검색어만. '성과 나쁜 그룹의 검색어'는 검색어별 구매 수를 몰라
     // 잘 팔리는 검색어까지 영영 막을 수 있어 사람이 보고 정한다. (kind 가 없는 옛 리포트는 이유 문구로 가림)
     const autoNeg = (n) => (n.kind ? n.kind === "junk" : /살 사람이 아닐/.test(String(n.reason || "")));
     for (const n of (Array.isArray(report.negativeKeywords) ? report.negativeKeywords : []).filter((n) => n && n.term && n.adgroupId && autoNeg(n)).slice(0, AUTO_LIMIT.negatives))
-      await run(`neg:${n.adgroupId}|${n.term}`, "negative", n.term);
+      { if (isBrandKeyword(n.term, client)) { skipped.push({ name: n.term, reason: "업체명이 든 검색어라 막지 않음" }); continue; }
+        await run(`neg:${n.adgroupId}|${n.term}`, "negative", n.term); }
   } else if (task === "copy") {
     if (!isMonday(today)) return { ok: true, skipped: "새 문구는 월요일에만", done: [] };
     // 같은 광고그룹에 새 문구를 매주 쌓지 않는다: 앞서 넣은 문구가 겨루는 중(4주)이거나 문구가 이미 많으면(노출이 잘게 쪼개져
@@ -1259,6 +1482,12 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
       await run(`copy:${ac.adId}|0`, "add_ad", ac.suggestions[0].headline || "");
       if (gid) testing.add(gid);
     }
+    // 확장소재가 모자란 광고그룹에 홍보문구 달기 (한 번에 2곳 · 이미 있으면 건너뜀). 광고가 커져 클릭률이 오름
+    let ext = 0;
+    for (const ei of (Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).filter((x) => x && x.adgroupId && Array.isArray(x.promo) && x.promo.length)) {
+      if (ext >= 2) break;
+      if ((await run(`ext:${ei.adgroupId}`, "add_ext", `${ei.adgroup}: ${ei.promo[0]}`)) === true) ext++;   // 이미 있는 곳은 자리를 차지하지 않게
+    }
   } else if (task === "expand") {
     // 1) 자동 운영이 시험 등록한 키워드 중 3주 지나 '끄기 검토'인 것은 스스로 끔 (등록을 되돌림 = 끄기)
     const trials = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at < ?`,
@@ -1268,12 +1497,17 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
     // 시험이 끝났는데 '증명되지 않은' 키워드: 끄기 검토이거나, (전환 추적이 있는 계정에서) 3주 동안 돈만 쓰고 한 번도 안 팔림.
     // 클릭이 적으면 '끄기 검토'까지 갈 근거가 안 쌓여, 예전엔 안 팔리는 시험 키워드가 영영 켜져 있었다.
     // 추적 코드 없는 페이지로 가는 키워드(untracked)는 매출 0 이 '안 팔림'이 아니라 '못 셈' — 시험 실패로 치지 않음
+    // 전환 추적이 없는 계정은 '감액'(평균보다 비싼 클릭 · 클릭률 낮음)이면 시험 실패로 봄 — 예전엔 '중단 검토'가 안 나와 영영 켜져 있었음.
     const failed = (it) => it && !it.untracked && (it.verdict === "중단 검토" ||
-      (tracked && !["증액", "유지"].includes(it.verdict) && Number(it.cost) > 0 && !(Number(it.sales) > 0)));
+      (tracked && !["증액", "유지"].includes(it.verdict) && Number(it.cost) > 0 && !(Number(it.sales) > 0)) ||
+      (!tracked && it.verdict === "감액" && Number(it.cost) > 0));
+    // 리포트 표(광고비 큰 300줄)에 없으면: 광고비가 아주 적거나 노출이 없는 것 — 시험 기간의 두 배가 지나도 표에 못 들면 끔 (끄는 쪽이라 돈이 새지 않음)
+    const stale = (a, it) => !it && Date.now() - Date.parse(a.done_at) > TRIAL_DAYS * 2 * DAY;
     for (const a of holTail ? [] : trials) {            // 연휴 뒤 4주는 '안 팔렸다'를 연휴 탓과 가를 수 없어 시험 끄기도 쉼
       let ap = {};
       try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
-      if (!failed(itemOf.get(String(ap.objId || "")))) continue;
+      const it0 = itemOf.get(String(ap.objId || ""));
+      if (!failed(it0) && !stale(a, it0)) continue;
       if (isControl(report, { id: ap.objId, experiment: (itemOf.get(String(ap.objId || "")) || {}).experiment })
           || controlUnder(report, { adgroupId: ap.adgroupId || "" })) continue;     // 실험 대조군은 손대지 않음
       const r = await undoAction(env, db, client, a.id, opts);
@@ -1288,7 +1522,10 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
       await run(`pos:${k.adgroupId}|${k.term}`, "add_keyword", k.term);
   } else if (task === "budget") {
     if (!isMonday(today)) return { ok: true, skipped: "예산은 월요일에만", done: [] };
-    if (!(Number(report.totals && report.totals.profit) > 0)) return { ok: true, skipped: "계정이 흑자일 때만 예산을 올림", done: [] };
+    // 손해 나는데 예산에 늘 걸리는 캠페인은 예산을 줄임 (광고비를 줄이는 쪽이라 계정 흑자 여부와 상관없이)
+    for (const b of (Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "중단 검토" && x.steady === true).slice(0, AUTO_LIMIT.budget))
+      await run(String(b.campaignId), "budget_down", b.campaign || "");
+    if (!(Number(report.totals && report.totals.profit) > 0)) return { ok: true, done, skipped: [...skipped, { name: "예산 올리기", reason: "계정이 흑자일 때만 예산을 올림" }] };
     for (const b of (Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "증액" && x.steady === true /* 최근 7일도 늘 모자란 곳만 */).slice(0, AUTO_LIMIT.budget))
       await run(String(b.campaignId), "budget_up", b.campaign || "");
   }
@@ -1300,9 +1537,48 @@ export async function autopilotRun(env, db, client, task, opts = {}, today = kst
 // 끄기 · 키워드 등록 · 제외 키워드 · 예산은 사람이 하나씩 보고 하도록 빼고, 입찰가만.
 // 한 번에 WEEK_BATCH 개까지(네이버 호출 수 한도) — 다시 누르면 남은 것을 이어서(이미 바꾼 것은 7일 잠금으로 건너뜀).
 export const WEEK_BATCH = 15;
-export function weeklyPlan(report) {
-  const items = Array.isArray(report && report.items) ? report.items : [];
-  return items.filter((i) => i && /^(nkw|grp)-/.test(String(i.id ?? "")) && !isControl(report, i) && (i.verdict === "증액" || i.verdict === "감액"))
+// 실제 계정에서 아직 확인하지 못한 자동 조치 — 첫 고객에서 운영사가 버튼으로 한 번씩 확인한 뒤 true 로
+export const AUTO_NEGATIVES_VERIFIED = false;
+export const AUTO_SHOPPING_VERIFIED = false;
+// 운영사가 버튼으로 실제 계정에 한 번 적용해 성공하면 '확인됨'으로 기록 — 그다음부터 자동 운영도 함 (배포 없이)
+export const VERIFIED_KEYS = { neg: "ads_verified_negatives", shop: "ads_verified_shopping" };
+export async function verifiedOf(db) {
+  const [n, sh] = await Promise.all([D.getSetting(db, VERIFIED_KEYS.neg).catch(() => ""), D.getSetting(db, VERIFIED_KEYS.shop).catch(() => "")]);
+  return { neg: AUTO_NEGATIVES_VERIFIED || !!n, shop: AUTO_SHOPPING_VERIFIED || !!sh };
+}
+// 제외 키워드 되돌리기 = 네이버에서 지움. 등록 때 받은 번호로, 없으면 그 광고그룹의 목록에서 같은 말을 찾아서.
+// 지우지 못하면 예전처럼 '직접 지우기' 안내 (이 엔드포인트는 실제 계정에서 아직 확인 전)
+async function undoNegative(env, db, client, a, ap, opts) {
+  const manual = { error: "제외 키워드를 지우지 못했습니다. 네이버 광고시스템 → 광고그룹 → 제외 키워드에서 직접 지워 주세요.", manual: [a.item_name] };
+  const gid = String(ap.adgroupId || "");
+  if (!/^grp-[A-Za-z0-9-]{1,60}$/.test(gid)) return manual;
+  let id = String(ap.restrictedId || "");
+  if (!id) {
+    const l = await listRestrictedKeywords(env, client.customer_id, gid, opts);
+    const hit = l.ok && (Array.isArray(l.data) ? l.data : []).find((x) => x && String(x.keyword || "").replace(/\s+/g, "") === String(a.item_name || "").replace(/\s+/g, ""));
+    id = hit ? String(hit.nccRestrictedKeywordId || hit.id || "") : "";
+  }
+  if (!id) return manual;
+  const at = new Date().toISOString();
+  await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);              // 표시 먼저 (다른 되돌리기와 같은 이유)
+  const r = await deleteRestrictedKeywords(env, client.customer_id, gid, [id], opts);
+  if (!r.ok) { await D.run(db, "UPDATE ads_actions SET undone_at='' WHERE id=?", a.id).catch(() => {}); return manual; }
+  return { ok: true };
+}
+export async function markVerified(db, op, itemId, report = null) {
+  const at = new Date().toISOString();
+  if (op === "negative") await D.setSetting(db, VERIFIED_KEYS.neg, at).catch(() => {});
+  else if (String(itemId || "").startsWith("nad-") && ["bid_up", "bid_down", "off"].includes(op)
+    && (Array.isArray(report && report.shoppingProducts) ? report.shoppingProducts : []).some((p) => p && String(p.id) === String(itemId))) {
+    // 쇼핑 상품 광고만 (문구 광고도 nad- 로 시작 — 리포트의 쇼핑 상품 목록에 있는 것만)
+    await D.setSetting(db, VERIFIED_KEYS.shop, at).catch(() => {});
+  }
+}
+export function weeklyPlan(report, { auto = false, shop = AUTO_SHOPPING_VERIFIED } = {}) {
+  // 키워드 · 광고그룹 + 쇼핑 상품(nad-) — 쇼핑은 광고비가 큰 상품부터 같은 규칙(주 1회 · 한 번 최대 30% · 한도)으로
+  const items = [...(Array.isArray(report && report.items) ? report.items : []), ...(Array.isArray(report && report.shoppingProducts) ? report.shoppingProducts : [])];
+  const re = auto && !shop ? /^(nkw|grp)-/ : /^(nkw|grp|nad)-/;     // 쇼핑 상품 입찰가는 실제 계정 확인 전 — 자동 운영에서는 뺌
+  return items.filter((i) => i && re.test(String(i.id ?? "")) && !isControl(report, i) && (i.verdict === "증액" || i.verdict === "감액"))
     .sort((a, b) => (Number(b.cost) || 0) - (Number(a.cost) || 0))
     .map((i) => ({ itemId: String(i.id), op: i.verdict === "증액" ? "bid_up" : "bid_down", name: String(i.name || "") }));
 }
@@ -1311,15 +1587,18 @@ export async function applyWeek(env, db, client, report, opts = {}) {
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
   report = await attachControls(db, client.customer_id, report);
-  const plan = weeklyPlan(report);
+  const plan = weeklyPlan(report, { auto: opts.by === "auto", shop: !!(opts.verified && opts.verified.shop) });
   const applied = [], skipped = [];
-  let tried = 0;
+  let tried = 0, looked = 0;
   for (const p of plan) {
     if (await recentlyApplied(db, client.customer_id, p.itemId, opts.by === "auto")) continue;      // 이미 이번 주에 바꿈 — 개수에 안 셈
-    if (tried >= WEEK_BATCH) break;
-    tried++;
+    if (tried >= WEEK_BATCH || looked >= WEEK_BATCH * 3) break;
+    looked++;
     const pv = await applyAction(env, db, client, { itemId: p.itemId, op: p.op, preview: true }, report, opts);
+    // 미리보기에서 걸러진 것(그룹 입찰가를 막 바꿔 쉬는 쇼핑 상품 등)은 이번 주 개수에 넣지 않음 — 그런 상품이 많은 그룹이
+    // 하루 한도를 다 써서 키워드가 한 주 내내 조정되지 않던 것. 대신 살펴보는 수는 한도의 3배까지(네이버 호출 수)
     if (!pv || !pv.preview) { skipped.push({ name: p.name, reason: (pv && pv.error) || "미리보기 실패" }); continue; }
+    tried++;
     const g = opts.guard ? opts.guard.check(p.itemId, p.op, pv) : { ok: true, d: 0 };     // 자동 운영만 광고비 한도를 봄
     if (!g.ok) { skipped.push({ name: p.name, reason: g.reason, guard: true }); continue; }
     const r = await applyAction(env, db, client, { itemId: p.itemId, op: p.op, expected: String(pv.after) }, report, opts);
@@ -1361,7 +1640,7 @@ export async function attachControls(db, cid, report) {
   return { ...report, _ctl: { ids, groups, camps } };
 }
 const isControl = (report, i) => !!i && (i.experiment === "control" || !!(report && report._ctl && report._ctl.ids.has(String(i.id))));
-const VERDICT_FOR_OP = { bid_up: ["증액"], bid_down: ["감액", "중단 검토"], off: ["중단 검토", "감액"] };
+const VERDICT_FOR_OP = { bid_up: ["증액"], bid_down: ["감액", "중단 검토"], off: ["중단 검토", "감액"], budget_down: ["중단 검토", "감액"] };
 async function applyCore(env, db, client, { itemId, op, expected, preview }, report, opts) {
   const cid = client.customer_id;
 
@@ -1397,6 +1676,26 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
       apply: { level: "ad", field: "userLock", objId: String(created.nccAdId || ""), adgroupId: got.data.nccAdgroupId, created: true, beforeValue: "", afterValue: sg.headline, status: r.status } });
     return { ok: true };
   }
+  if (op === "add_ext") {
+    // itemId = ext:{광고그룹 ID} — 리포트의 'AI 확장소재 초안' 중 홍보문구를 그 광고그룹에 단다 (이미 홍보문구가 있으면 하지 않음)
+    const m = /^ext:(grp-[A-Za-z0-9-]{1,60})$/.exec(String(itemId));
+    const ei = m && (Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).find((x) => x && x.adgroupId === m[1]);
+    const promo = ei && Array.isArray(ei.promo) ? ei.promo.map((t) => String(t || "").trim()).filter((t) => t && t.length <= 14) : [];
+    if (!ei || !promo.length) return { error: "최신 리포트에 없는 확장소재 초안입니다." };
+    if (controlUnder(report, { adgroupId: m[1] })) return { error: CONTROL_MSG };
+    const manual = [`${ei.adgroup}: ${promo.join(" / ")}`];
+    const have = await listExtensions(env, cid, m[1], opts);
+    if (!have.ok) return { error: have.error || "광고그룹의 확장소재를 읽지 못했습니다.", manual };
+    if ((Array.isArray(have.data) ? have.data : []).some((x) => x && x.type === "PROMOTION" && x.status !== "DELETED"))
+      return { error: "이 광고그룹에는 이미 홍보문구가 있습니다.", manual };
+    if (preview) return { preview: true, label: `'${ei.adgroup}' 에 홍보문구 '${promo[0]}'${promo[1] ? ` · '${promo[1]}'` : ""} 등록 (네이버 검수 뒤 노출)`, before: "", after: promo[0] };
+    const r = await createPromotion(env, cid, m[1], promo[0], promo[1] || "", opts);
+    if (!r.ok) return { error: `${r.error} 네이버 광고시스템 → 광고그룹 → 확장소재에서 직접 등록해 주세요.`, manual };
+    const created = Array.isArray(r.data) ? r.data[0] || {} : r.data || {};
+    await logApplied(db, client, { by: opts && opts.by, itemId, name: `홍보문구: ${promo[0]}`, level: "extension", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
+      apply: { level: "extension", field: "userLock", objId: String(created.nccAdExtensionId || ""), adgroupId: m[1], created: true, beforeValue: "", afterValue: promo[0], status: r.status } });
+    return { ok: true };
+  }
   if (op === "device_weight") {
     // itemId = dev:{광고그룹}|{PC|MOBILE}|{비율%} — 리포트 실행 계획표(plan)에 '적용' 대상으로 실린 것만
     const m = /^dev:(grp-[A-Za-z0-9-]+)\|(PC|MOBILE)\|(\d{2,3})$/.exec(String(itemId));
@@ -1421,10 +1720,10 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const label = `'${obj.name || gid}' ${dev === "PC" ? "PC" : "모바일"} 입찰 가중치 ${live}% → ${after}%`;
     if (preview) return { preview: true, label, before: live, after };
     if (String(expected ?? "") !== String(after)) return { error: "그 사이 네이버의 지금 값이 바뀌었습니다. 다시 눌러 확인해 주세요." };
-    const r = await putObject(env, cid, "adgroup", { ...obj, [key]: after }, "networkBidWeight", opts);
+    const r = await applyLogged(db, client, { by: opts && opts.by, itemId: base, name, level: "adgroup", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
+      apply: { level: "adgroup", field: "networkBidWeight", weightKey: key, objId: gid, beforeValue: live, afterValue: after } },
+      () => putObject(env, cid, "adgroup", { ...obj, [key]: after }, "networkBidWeight", opts));
     if (!r.ok) return { error: `${r.error} 네이버 광고시스템 → 광고그룹 → 기본 설정의 입찰 가중치에서 직접 바꿔 주세요.` };
-    await logApplied(db, client, { by: opts && opts.by, itemId: base, name, level: "adgroup", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
-      apply: { level: "adgroup", field: "networkBidWeight", weightKey: key, objId: gid, beforeValue: live, afterValue: after, status: r.status } });
     return { ok: true, label };
   }
   if (op === "negative") {
@@ -1436,7 +1735,8 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const r = await addRestrictedKeyword(env, cid, nk.adgroupId, nk.term, opts);
     if (!r.ok) return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual: [nk.term] };
     await logApplied(db, client, { by: opts && opts.by, itemId, name: nk.term, level: "negative", campaign: nk.campaign, op, stats: { cost: nk.cost, clk: nk.clk, sales: 0, profit: -(Number(nk.cost) || 0) },
-      report, apply: { level: "negative", adgroupId: nk.adgroupId, field: "restricted", beforeValue: "", afterValue: nk.term, status: r.status } });
+      report, apply: { level: "negative", adgroupId: nk.adgroupId, field: "restricted", beforeValue: "", afterValue: nk.term, status: r.status,
+        restrictedId: String((Array.isArray(r.data) ? r.data[0] : r.data || {})?.nccRestrictedKeywordId || (Array.isArray(r.data) ? r.data[0] : r.data || {})?.id || "") } });
     return { ok: true };
   }
 
@@ -1453,9 +1753,10 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
   if (VERDICT_FOR_OP[op] && !abLoser && !VERDICT_FOR_OP[op].includes(item.verdict))
     return { error: `판단이 '${item.verdict || "없음"}' 인 항목에는 '${APPLY_OPS[op]}' 을(를) 하지 않습니다.` };
   if (!level) return { error: "이 항목은 바로 적용할 수 없습니다. 네이버 광고시스템에서 직접 바꿔 주세요." };
-  if (level === "ad" && op !== "off") return { error: "광고(문구 · 쇼핑 상품)는 끄기만 바로 적용할 수 있습니다." };
-  if (level === "campaign" && op !== "budget_up") return { error: "캠페인은 하루 예산 올리기만 바로 적용할 수 있습니다." };
-  if (op === "budget_up" && level !== "campaign") return { error: "하루 예산은 캠페인에만 있습니다." };
+  // 쇼핑 상품 광고(adAttr.bidAmt)는 입찰가도 — 쇼핑 광고주는 광고비 대부분이 상품이라 끄기만으론 관리가 안 됨. 문구 광고는 끄기만
+  if (level === "ad" && !["off", "bid_up", "bid_down"].includes(op)) return { error: "광고(문구 · 쇼핑 상품)는 끄기 · 입찰가만 바로 적용할 수 있습니다." };
+  if (level === "campaign" && op !== "budget_up" && op !== "budget_down") return { error: "캠페인은 하루 예산 올리기 · 줄이기만 바로 적용할 수 있습니다." };
+  if ((op === "budget_up" || op === "budget_down") && level !== "campaign") return { error: "하루 예산은 캠페인에만 있습니다." };
   if (op === "budget_up" && !["증액", "유지"].includes(item.verdict)) return { error: "판단이 '증액' · '유지' 인 캠페인만 예산을 올립니다. 손해 중인 캠페인에 예산을 더 쓰지 않습니다." };
   const got = await getObject(env, cid, level, itemId, opts);
   if (!got.ok || !got.data) return { error: got.error || "네이버에서 지금 값을 읽지 못했습니다." };
@@ -1470,15 +1771,33 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     field = "budget"; beforeValue = live;
     modified = { ...obj, dailyBudget: afterValue };
     label = `'${item.name}' 하루 예산 ${live.toLocaleString("ko-KR")}원 → ${afterValue.toLocaleString("ko-KR")}원`;
+  } else if (op === "budget_down") {
+    // 손해 나는데 예산에 늘 걸리는 캠페인 — 입찰가를 낮춰도 예산만큼은 다 쓰므로 예산도 함께 줄임 (한 번에 최대 step · 30%)
+    const live = Number(obj.dailyBudget) || 0;
+    if (!(live > 0)) return { error: "이 캠페인은 하루 예산 제한이 없습니다(또는 읽지 못했습니다). 광고시스템에서 직접 확인해 주세요." };
+    const step = clampNum((report.settings || {}).step, 0.05, MAX_CHANGE, 0.2);
+    afterValue = Math.max(Math.ceil((live * (1 - MAX_CHANGE)) / 10) * 10, round10(live * (1 - step)), 1000);
+    if (afterValue >= live) return { error: "줄일 만큼의 차이가 없습니다." };
+    field = "budget"; beforeValue = live;
+    modified = { ...obj, dailyBudget: afterValue };
+    label = `'${item.name}' 하루 예산 ${live.toLocaleString("ko-KR")}원 → ${afterValue.toLocaleString("ko-KR")}원 (손해 캠페인)`;
   } else if (op === "off") {
     if (obj.userLock === true || obj.userLock === 1) return { error: "네이버에서 이미 꺼져 있습니다." };
     field = "userLock"; beforeValue = obj.userLock ? 1 : 0; afterValue = 1;
     modified = { ...obj, userLock: 1 };
     label = `'${item.name}' 광고 끄기`;
   } else {
-    let live = Number(obj.bidAmt) || 0;
-    const groupBid = level === "keyword" && (obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1);
+    // 쇼핑 상품 광고는 입찰가가 adAttr 안에 있음 (⚠️ 실제 계정으로 확인 전 — 거절되면 직접 바꾸는 길을 안내)
+    const aa = level === "ad" ? obj.adAttr : null;
+    if (level === "ad" && !(aa && typeof aa === "object" && ("bidAmt" in aa || "useGroupBidAmt" in aa)))
+      return { error: "입찰가가 따로 없는 광고(문구 광고)입니다. 끄기만 할 수 있습니다." };
+    let live = Number(level === "ad" ? aa.bidAmt : obj.bidAmt) || 0;
+    const groupBid = (level === "keyword" && (obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1))
+      || (level === "ad" && (aa.useGroupBidAmt === true || aa.useGroupBidAmt === 1));
     if (groupBid) {
+      // 광고그룹 입찰가를 최근 7일 안에 바꿨으면 그 그룹 입찰가를 따르는 키워드는 쉼 — 같은 날 그룹 +30% 뒤 키워드가 다시 +30%
+      // (실제 +69%)가 되거나, 되돌릴 때 이미 바뀐 그룹 값에 다시 묶이는 일을 막음
+      if (await recentlyApplied(db, cid, obj.nccAdgroupId)) return { error: "이 키워드가 따르는 광고그룹 입찰가를 최근 7일 안에 바꿔 이번에는 쉽니다." };
       const g = await getObject(env, cid, "adgroup", obj.nccAdgroupId, opts);
       if (!g.ok || !g.data) return { error: g.error || "광고그룹 입찰가를 읽지 못했습니다." };
       live = Number(g.data.bidAmt) || 0;
@@ -1486,29 +1805,51 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const step = clampNum((report.settings || {}).step, 0.05, MAX_CHANGE, 0.2);
     const p = proposeBid(live, { dir: op === "bid_up" ? 1 : -1, step, suggested: Number(item.suggestedBid) || 0, maxBid: Number(client.max_bid) || 0 });
     if (p.error) return { error: p.error };
-    field = "bidAmt"; beforeValue = live; afterValue = p.after; note = p.note;
-    modified = level === "keyword" ? { ...obj, bidAmt: p.after, useGroupBidAmt: 0 } : { ...obj, bidAmt: p.after };
-    label = `'${item.name}' 입찰가 ${live.toLocaleString("ko-KR")}원 → ${p.after.toLocaleString("ko-KR")}원${groupBid ? " (그룹 입찰가 대신 이 키워드만)" : ""}`;
+    field = level === "ad" ? "adAttr" : "bidAmt"; beforeValue = live; afterValue = p.after; note = p.note;
+    modified = level === "keyword" ? { ...obj, bidAmt: p.after, useGroupBidAmt: 0 }
+      : level === "ad" ? { ...obj, adAttr: { ...aa, bidAmt: p.after, useGroupBidAmt: false } } : { ...obj, bidAmt: p.after };
+    label = `'${item.name}' 입찰가 ${live.toLocaleString("ko-KR")}원 → ${p.after.toLocaleString("ko-KR")}원${groupBid ? (level === "ad" ? " (그룹 입찰가 대신 이 상품만)" : " (그룹 입찰가 대신 이 키워드만)") : ""}`;
   }
   if (preview) return { preview: true, label, before: beforeValue, after: afterValue, note };
   if (String(expected ?? "") !== String(afterValue)) return { error: "그 사이 네이버의 지금 값이 바뀌었습니다. 다시 눌러 확인해 주세요." };
-  const r = await putObject(env, cid, level, modified, field, opts);
+  const r = await applyLogged(db, client, { by: opts && opts.by, itemId, name: item.name, level, campaign: item.campaign, op, stats: item, report,
+    apply: { level, field, objId: itemId, groupBid: level === "keyword" ? !!(obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1)
+      : level === "ad" && field === "adAttr" ? !!(obj.adAttr && (obj.adAttr.useGroupBidAmt === true || obj.adAttr.useGroupBidAmt === 1)) : false,
+      beforeValue, afterValue } }, () => putObject(env, cid, level, modified, field, opts));
   // 광고 끄기 · 캠페인 예산은 공식 예제로 확인하지 못한 호출이라, 거절되면 직접 바꾸는 길을 함께 안내한다
   if (!r.ok) return { error: level === "campaign" ? `${r.error} 네이버 광고시스템 → 캠페인 → 하루 예산에서 직접 변경해 주세요.`
-    : level === "ad" ? `${r.error} 네이버 광고시스템에서 그 광고를 직접 꺼 주세요.` : r.error };
-  await logApplied(db, client, { by: opts && opts.by, itemId, name: item.name, level, campaign: item.campaign, op, stats: item, report,
-    apply: { level, field, objId: itemId, groupBid: level === "keyword" ? !!(obj.useGroupBidAmt === true || obj.useGroupBidAmt === 1) : false,
-      beforeValue, afterValue, status: r.status } });
+    : level === "ad" ? `${r.error} 네이버 광고시스템에서 그 ${op === "off" ? "광고를 직접 꺼" : "상품 입찰가를 직접 바꿔"} 주세요.` : r.error };
   return { ok: true, label, note };
 }
 async function logApplied(db, client, { by, itemId, name, level, campaign, op, stats, report, apply }) {
   const p = report.period || {};
   const days = Number(p.days) > 0 ? Number(p.days) : 14;
   const before = statsOf(stats, { since: p.since || "", until: p.until || "", days });
-  await D.run(db, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, level, campaign, action, memo, done_at, before_json, by_who, op, applied, apply_json)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?)`, client.customer_id, "naver", cap(String(itemId), 300), cap(String(name || ""), 200), level, cap(String(campaign || ""), 200),
+  const row = await D.first(db, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, level, campaign, action, memo, done_at, before_json, by_who, op, applied, apply_json)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?) RETURNING id`, client.customer_id, "naver", cap(String(itemId), 300), cap(String(name || ""), 200), level, cap(String(campaign || ""), 200),
     op === "negative" ? "기타" : APPLY_OPS[op], op === "negative" ? cap(`제외 키워드 등록: ${name}`, 300) : "네이버에 바로 적용", new Date().toISOString(),
     JSON.stringify(before), by === "auto" ? "auto" : "operator", op, JSON.stringify(apply));
+  return row && row.id;
+}
+// 네이버를 바꾸기 '전에' 기록을 먼저 남긴다 — 바꾼 뒤 기록이 실패하면 7일 잠금 · 광고비 한도가 그 변경을 못 봐
+// 같은 날 다음 실행이 또 30% 올리는 일이 생김(하루 최대 6번 → 4.8배). 네이버가 거절하면 그 기록을 지운다.
+async function applyLogged(db, client, logArgs, doPut) {
+  let id;
+  try { id = await logApplied(db, client, { ...logArgs, apply: { ...logArgs.apply, status: "pending" } }); }
+  catch (e) { return { ok: false, error: "조치 기록을 남기지 못해 네이버를 바꾸지 않았습니다. 잠시 뒤 다시 해 주세요." }; }
+  const r = await doPut();
+  if (!r.ok) {
+    // 연결이 끊기거나(0) 네이버 서버 오류(5xx)면 실제로는 바뀌었을 수 있음 — 기록을 지우면 7일 잠금 · 광고비 한도 · 되돌리기가 모두 사라져
+    // 다음 실행이 같은 변경을 또 함(+30% 가 두 번). '결과 모름'으로 남겨 잠금을 유지 (되돌리기는 네이버의 지금 값을 확인한 뒤에만 함)
+    if (!(Number(r.status) > 0 && Number(r.status) < 500)) {
+      await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...logArgs.apply, status: "uncertain" }), id).catch(() => {});
+      return { ...r, uncertain: true, error: (r.error || "네이버 응답을 받지 못했습니다.") + " (바뀌었을 수 있어 7일 동안 다시 바꾸지 않습니다 — 네이버 화면에서 확인해 주세요)" };
+    }
+    await D.run(db, "DELETE FROM ads_actions WHERE id=?", id).catch(() => {});
+    return r;
+  }
+  await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...logArgs.apply, status: r.status }), id).catch(() => {});
+  return r;
 }
 // 같은 항목에 연달아 적용한 조치들을 첫 조치 전 값으로 한 번에 되돌린다 (지금 값이 마지막 조치의 결과일 때만)
 async function undoChain(env, db, client, chain, opts = {}) {
@@ -1521,15 +1862,16 @@ async function undoChain(env, db, client, chain, opts = {}) {
   if (!got.ok || !got.data) return { error: got.error || "네이버에서 지금 값을 읽지 못했습니다." };
   const obj = got.data;
   const live = last.field === "budget" ? Number(obj.dailyBudget) : last.field === "userLock" ? (obj.userLock === true || obj.userLock === 1 ? 1 : 0)
-    : last.field === "networkBidWeight" ? Number(obj[last.weightKey]) : Number(obj.bidAmt);
+    : last.field === "networkBidWeight" ? Number(obj[last.weightKey]) : last.field === "adAttr" ? Number(obj.adAttr && obj.adAttr.bidAmt) : Number(obj.bidAmt);
   if (String(live) !== String(last.afterValue)) return { error: `네이버의 지금 값(${live})이 마지막으로 적용한 값(${last.afterValue})과 달라 되돌리지 않습니다.` };
   const modified = last.field === "budget" ? { ...obj, dailyBudget: first.beforeValue } : last.field === "userLock" ? { ...obj, userLock: Number(first.beforeValue) ? 1 : 0 }
     : last.field === "networkBidWeight" ? { ...obj, [last.weightKey]: first.beforeValue }
+    : last.field === "adAttr" ? { ...obj, adAttr: { ...(obj.adAttr || {}), bidAmt: first.beforeValue, useGroupBidAmt: !!first.groupBid } }
     : last.level === "keyword" ? { ...obj, bidAmt: first.beforeValue, useGroupBidAmt: first.groupBid ? 1 : 0 } : { ...obj, bidAmt: first.beforeValue };
-  const r = await putObject(env, client.customer_id, last.level, modified, last.field, opts);
-  if (!r.ok) return { error: r.error };
   const at = new Date().toISOString();
-  for (const a of chain) await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);
+  for (const a of chain) await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);   // 표시 먼저 (위와 같은 이유)
+  const r = await putObject(env, client.customer_id, last.level, modified, last.field, opts);
+  if (!r.ok) { for (const a of chain) await D.run(db, "UPDATE ads_actions SET undone_at='' WHERE id=?", a.id).catch(() => {}); return { error: r.error }; }
   return { ok: true };
 }
 
@@ -1542,7 +1884,7 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   if (Date.now() - Date.parse(a.done_at) > UNDO_DAYS * DAY) return { error: `적용한 지 ${UNDO_DAYS}일이 지나 되돌릴 수 없습니다. 네이버 광고시스템에서 직접 바꿔 주세요.` };
   let ap = {};
   try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
-  if (a.op === "negative") return { error: "제외 키워드는 네이버 광고시스템에서 직접 지워 주세요.", manual: [a.item_name] };
+  if (a.op === "negative") return undoNegative(env, db, client, a, ap, opts);
   // 새로 등록한 키워드는 지우지 않고 끈다(userLock=1) — 만든 키워드 번호로
   const objId = ap.created || ap.field === "networkBidWeight" ? ap.objId : a.item_id;
   if (ap.created && !objId) return { error: "등록된 키워드 번호를 몰라 되돌릴 수 없습니다. 네이버 광고시스템에서 직접 꺼 주세요.", manual: [a.item_name] };
@@ -1556,16 +1898,20 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   // 지금 값이 우리가 바꾼 값 그대로일 때만 되돌림 (그 사이 사람이 광고시스템에서 바꿨으면 덮어쓰지 않음)
   if (!ap.created) {
     const live = ap.field === "budget" ? Number(obj.dailyBudget) : ap.field === "userLock" ? (obj.userLock === true || obj.userLock === 1 ? 1 : 0)
-      : ap.field === "networkBidWeight" ? Number(obj[ap.weightKey]) : Number(obj.bidAmt);
+      : ap.field === "networkBidWeight" ? Number(obj[ap.weightKey]) : ap.field === "adAttr" ? Number(obj.adAttr && obj.adAttr.bidAmt) : Number(obj.bidAmt);
     if (String(live) !== String(ap.afterValue))
       return { error: `네이버의 지금 값(${live})이 적용했던 값(${ap.afterValue})과 달라 되돌리지 않습니다. 그 사이 다른 곳에서 바꿨을 수 있습니다.` };
   }
   const modified = ap.created ? { ...obj, userLock: 1 } : ap.field === "budget" ? { ...obj, dailyBudget: ap.beforeValue } : ap.field === "userLock" ? { ...obj, userLock: 0 }
     : ap.field === "networkBidWeight" ? { ...obj, [ap.weightKey]: ap.beforeValue }
+    : ap.field === "adAttr" ? { ...obj, adAttr: { ...(obj.adAttr || {}), bidAmt: ap.beforeValue, useGroupBidAmt: !!ap.groupBid } }
     : ap.level === "keyword" ? { ...obj, bidAmt: ap.beforeValue, useGroupBidAmt: ap.groupBid ? 1 : 0 } : { ...obj, bidAmt: ap.beforeValue };
+  // 되돌림 표시를 네이버를 바꾸기 '전에' — 바꾼 뒤 표시가 실패하면 '되돌린 뒤 28일 쉼'이 안 잡혀 자동 운영이 바로 다시 적용함
+  const at = new Date().toISOString();
+  await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);
   const r = await putObject(env, client.customer_id, ap.level, modified, ap.field, opts);
-  if (!r.ok) return { error: r.error };
-  await D.run(db, "UPDATE ads_actions SET undone_at=?, apply_json=? WHERE id=?", new Date().toISOString(), JSON.stringify({ ...ap, undoStatus: r.status }), a.id);
+  if (!r.ok) { await D.run(db, "UPDATE ads_actions SET undone_at='' WHERE id=?", a.id).catch(() => {}); return { error: r.error }; }
+  await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, undoStatus: r.status }), a.id).catch(() => {});
   return { ok: true };
 }
 
@@ -1617,9 +1963,9 @@ export async function connectionCheck(env, db, opts = {}) {
   add(age <= 2 ? "ok" : "warn", "매일 자동 실행", last ? (age <= 2 ? "잘 다녀가고 있음" : `마지막 실행이 ${Math.floor(age)}일 전 — GitHub Actions 가 멈췄는지 확인`)
     : "아직 한 번도 안 다녀감 — GitHub 에 DASHBOARD_URL · DASHBOARD_TOKEN 을 넣었는지 확인");
   // 발송을 켠 고객 + 키를 넣어 둔 고객 (발송을 켜기 전에 키가 맞는지 먼저 볼 수 있게) — 발송 켠 고객을 앞에
-  const clients = (await D.all(db, `SELECT customer_id, name, naver_creds, enabled FROM ads_clients
+  const clients = (await D.all(db, `SELECT customer_id, name, naver_creds, enabled, managed FROM ads_clients
     WHERE enabled=1 OR naver_creds != '' ORDER BY enabled DESC, customer_id`));
-  const onCount = clients.filter((c) => c.enabled).length;
+  const onCount = clients.filter((c) => isManaged(c)).length;
   const agencyId = String(env.NAVER_ADS_CUSTOMER_ID || "").trim();
   if (naverAdsReady(env) && agencyId) {
     const r = await naverCall(env, agencyId, "GET", "/customer-links", { query: "type=MYCLIENTS", fetchImpl: f });
@@ -1628,7 +1974,7 @@ export async function connectionCheck(env, db, opts = {}) {
   } else if (naverAdsReady(env)) add("warn", "대행사 네이버 키", "키는 있는데 고객번호(CUSTOMER_ID)가 비어 있습니다 — 열쇠 칸에 함께 넣어 주세요");
   else if (!clients.some((c) => c.naver_creds)) add("fail", "네이버 키", "아직 없습니다 — 설정 · 보안 → 열쇠 칸(대행사 키) 또는 고객 설정의 '네이버 API 키' 칸에 넣어 주세요");
   else add("ok", "대행사 네이버 키", "없음 — 고객별 키만 씁니다 (괜찮습니다)");
-  if (!onCount) add("warn", "발송 켜진 고객", "아직 없습니다 — 고객 설정에서 '리포트 · 메일 발송'을 켜야 매일 리포트를 만듭니다");
+  if (!onCount) add("warn", "AI 관리 켜진 고객", "없습니다 — 고객 카드의 'AI 관리 켜기'를 눌러야 매일 아침 8시에 분석 · 관리합니다");
   for (const c of clients.slice(0, CONNCHECK_MAX_CLIENTS)) {
     const creds = c.naver_creds ? await openCreds(env, c.naver_creds, c.customer_id) : null;
     const label = `${c.name || c.customer_id} 광고 계정${c.enabled ? "" : " (발송 꺼짐)"}`;
@@ -1705,8 +2051,12 @@ export async function superAdsRunRequest(ctx) {
   const mode = Object.hasOwn(RUN_REQ_MODES, ctx.form.get("mode")) ? ctx.form.get("mode") : "";
   if (!mode) return back(`${HERE}#sync`, "실행 종류를 골라 주세요.", true);
   const learn = mode === "test" && ctx.form.get("learn") === "1";
-  await D.setSetting(ctx.db, RUN_REQ_KEY, JSON.stringify({ mode, learn, at: new Date().toISOString(), by: ctx.user.name || "" }));
-  await audit(ctx, "광고자동실행요청", `${mode}${learn ? " + 학습" : ""}`);
+  // 실제 실행은 광고를 바꾸므로 확인 칸을 체크해야만 (실수로 눌러도 바로 돌지 않게)
+  if (mode === "send" && ctx.form.get("confirm") !== "1") return back(`${HERE}#sync`, "실제 실행은 '광고를 실제로 바꿉니다' 칸을 체크해야 시작합니다.", true);
+  // only: 고객 한 곳만 (새로 넣은 고객 · 카드의 '이 고객만 지금 분석') — 전체(15곳 · 20~30분) 대신 2~3분이면 끝남
+  const only = String(ctx.form.get("only") || "").split(",").map((x) => x.trim()).filter((x) => /^\d{3,20}$/.test(x)).slice(0, 5).join(",");
+  await requestRun(ctx.db, { mode, learn, only, by: ctx.user.name || "" });
+  await audit(ctx, "광고자동실행요청", `${mode}${learn ? " + 학습" : ""}${only ? " · 한 곳만" : ""}`);
   // GitHub 실행 시작용 키가 있으면 지금 바로 시작 (없으면 GitHub 가 10분마다 가져감)
   let now = null;
   try {
@@ -1714,7 +2064,37 @@ export async function superAdsRunRequest(ctx) {
     const r = await kickAds(ctx.env);
     now = r && r.done && r.done.some((x) => x.startsWith("run:"));
   } catch {}
-  return back(`${HERE}#sync`, `${RUN_REQ_MODES[mode]}${learn ? " + 과거 데이터 학습" : ""}을 ${now ? "지금 시작했습니다 (1~2분 뒤 GitHub 에서 돌기 시작)" : "요청했습니다. 보통 10~15분 안에 시작"}. 끝나면 '마지막 자동 실행' 시각이 바뀝니다.`);
+  return back(only ? `${HERE}#c-${only.split(",")[0]}` : `${HERE}#sync`, `${only ? "이 고객만 " : ""}${RUN_REQ_MODES[mode]}${learn ? " + 과거 데이터 학습" : ""}을 ${now ? "지금 시작했습니다 (1~2분 뒤 GitHub 에서 돌기 시작" + (only ? ", 3~5분이면 리포트가 생김)" : ")") : "요청했습니다. 보통 10~15분 안에 시작"}. 끝나면 '마지막 자동 실행' 시각이 바뀝니다.`);
+}
+// 자동 실행이 알려 준 '이 키가 어느 네이버 계정 것인가' — 형식에 맞는 값만 남김
+export function cleanAgency(a) {
+  if (!a || typeof a !== "object") return null;
+  const loginId = /^[\w.@-]{1,60}$/.test(String(a.loginId || "")) ? String(a.loginId) : "";
+  const customerId = String(a.customerId || "").replace(/\D/g, "").slice(0, 20);
+  const keys = Array.isArray(a.keys) ? a.keys.filter((k) => /^[\w]{1,40}$/.test(String(k))).slice(0, 30) : [];
+  return loginId || customerId ? { loginId, customerId, keys } : null;
+}
+
+export async function requestNewClients(db, ids) {
+  const fresh = ids.filter((x) => /^\d{3,20}$/.test(x)).slice(0, 10);
+  if (!fresh.length) return;
+  const raw = (await D.getSetting(db, RUN_REQ_KEY)) || "";
+  let cur = null;
+  try { cur = JSON.parse(raw || "null"); } catch { cur = null; }
+  // 아직 시작 안 한 '시험 분석' 요청에만 덧붙임 (연결 점검 요청에 섞으면 분석이 안 됨). 전체 시험 분석이 기다리면 거기에 들어감
+  if (cur && cur.mode === "test" && !cur.startedAt && !cur.only) return;
+  const next = cur && cur.mode === "test" && !cur.startedAt
+    ? { ...cur, only: [...new Set([...String(cur.only).split(","), ...fresh])].slice(0, 20).join(",") }
+    : cur && cur.mode && !cur.startedAt ? null          // 운영사의 점검 요청이 기다리는 중 — 덮어쓰지 않고 다음 동기화 때 다시
+      : { mode: "test", learn: false, only: fresh.join(","), at: new Date().toISOString(), by: "새로 연동된 업체" };
+  if (!next) return;
+  // 홈페이지(adsKick)도 같은 칸을 '비교 후 교체'로 가져가므로, 읽은 값이 그대로일 때만 씀 (사이에 시작 표시가 붙었으면 덮어쓰지 않음)
+  if (raw) await db.prepare("UPDATE settings SET value=? WHERE key=? AND value=?").bind(JSON.stringify(next), RUN_REQ_KEY, raw).run();
+  else await D.setSetting(db, RUN_REQ_KEY, JSON.stringify(next));
+}
+
+export async function requestRun(db, { mode = "test", learn = false, only = "", by = "" } = {}) {
+  await D.setSetting(db, RUN_REQ_KEY, JSON.stringify({ mode, learn, ...(only ? { only } : {}), at: new Date().toISOString(), by }));
 }
 
 export async function superAdsConnectionCheck(ctx) {
@@ -1728,6 +2108,18 @@ export async function superAdsAutopilotPause(ctx) {
   await D.setSetting(ctx.db, AUTOPILOT_PAUSE_KEY, pause ? "1" : "0");
   await audit(ctx, pause ? "광고자동운영전체멈춤" : "광고자동운영다시시작", "");
   return back(`${HERE}#autopilot`, pause ? "모든 고객의 자동 운영을 멈췄습니다. 리포트 · 메일은 그대로 나갑니다." : "자동 운영을 다시 시작했습니다. 다음 아침 실행부터 켜진 고객에 적용됩니다.");
+}
+
+// 고객 카드의 'AI 관리' 켜기 · 끄기 — 끄면 매일 아침 분석 · 자동 운영에서 빠짐 (메일 발송 설정은 그대로)
+export async function superAdsManaged(ctx) {
+  const c = await getClient(ctx.db, ctx.params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  const f = await ctx.request.formData().catch(() => null);
+  const on = f ? f.get("on") === "1" : !isManaged(c);
+  await D.run(ctx.db, "UPDATE ads_clients SET managed=? WHERE customer_id=?", on ? 1 : 0, c.customer_id);
+  await audit(ctx, on ? "광고AI관리켬" : "광고AI관리끔", `고객번호 ${c.customer_id}`);
+  return back(`${HERE}#c-${c.customer_id}`, on ? `${c.name}: AI 관리를 켰습니다. 내일 아침 8시부터 매일 분석하고, 자동 운영이 켜져 있으면 광고도 손봅니다.`
+    : `${c.name}: AI 관리를 껐습니다. 내일부터 아침 분석 · 자동 운영에서 빠집니다.`);
 }
 
 export async function superAdsTuningReset(ctx) {

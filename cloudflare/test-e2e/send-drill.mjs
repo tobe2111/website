@@ -66,6 +66,8 @@ const pw = await hashPassword("pass1234");
 const admin = await D.createUser(db, { email: "law@a.kr", passwordHash: pw.hash, salt: pw.salt, name: "김담당", role: "ADMIN", associationId: assoc.id });
 await D.addCredit(db, assoc.id, 100000);
 const unitPrice = await N.priceOf(db, "alimtalk", assoc.id);
+// 전자계약 조직은 계약당 과금 — 계약을 만들 때 계약 요금 한 번, 서명 요청 · 인증 · 완료 · 재알림 알림톡은 그 요금에 포함
+const contractPrice = await N.contractPriceOf(db);
 
 const f = (p, init) => worker.fetch(new Request(BASE + p, init), env, { waitUntil() {}, passThroughOnException() {} });
 async function login() {
@@ -116,7 +118,7 @@ for (const [i, e] of ext.entries()) {
   }
 }
 const spent1 = balBefore - (await D.getBalance(db, assoc.id));
-ok(spent1 === unitPrice * 2, `크레딧이 정확히 2통분 깎임 (${spent1}원 = ${unitPrice}원 × 2)`);
+ok(spent1 === contractPrice, `크레딧이 계약 1건 요금만 깎임 — 서명 요청 2통은 요금에 포함 (${spent1}원 = 계약 ${contractPrice}원)`);
 
 console.log("\n② 본인확인 번호가 OTP 전용 템플릿으로 나가는가");
 const token = await makeExtToken(env.SESSION_SECRET, ext[0].id, doc.id);
@@ -192,8 +194,8 @@ console.log("\n⑤ 돈이 맞는가");
 const month = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 7);
 const row = (await D.monthlySettlement(db, month)).find((r) => r.id === assoc.id) || { sent: 0, revenue: 0 };
 const totalSent = row.sent;
-ok(totalSent === 5, `발송 5통이 정산에 잡힘 (요청2 + OTP1 + 완료1 + 재알림1 · 실제 ${totalSent}통)`);
-ok(row.revenue === unitPrice * 5, `매출이 ${unitPrice * 5}원 (${unitPrice}원 × 5)`, `실제 ${row.revenue}원`);
+ok(totalSent === 6, `정산에 계약 1건 + 발송 5통이 잡힘 (요청2 + OTP1 + 완료1 + 재알림1 · 실제 ${totalSent}줄)`);
+ok(row.revenue === contractPrice, `매출이 계약 1건 요금 ${contractPrice}원 (서명 알림톡은 따로 청구하지 않음)`, `실제 ${row.revenue}원`);
 const logs = await D.listMessages(db, assoc.id, 50);
 ok(logs.every((l) => !/\d{7,}/.test(l.recipient)), "발송 이력에 전화번호가 통째로 남지 않음(가림 처리)");
 
@@ -201,8 +203,9 @@ console.log("\n⑥ 잔액이 없으면 어떻게 되는가");
 sent.length = 0;
 const drain = await D.getBalance(db, assoc.id);
 await D.spendCredit(db, assoc.id, drain, "리허설: 잔액 소진");
-const r2 = await N.sendOne(env, db, { assoc, kind: "sign_request", to: "01055556666", text: "t" });
-ok(r2.ok === false && r2.insufficient, "잔액이 없으면 발송을 시도하지 않음");
+// 계약 요금에 포함되지 않는 발송(공지)은 건마다 청구 — 잔액이 없으면 보내지 않아야 함
+const r2 = await N.sendOne(env, db, { assoc, kind: "notice", to: "01055556666", text: "t" });
+ok(r2.ok === false && r2.insufficient, "잔액이 없으면 (건마다 청구하는) 발송을 시도하지 않음");
 ok(sent.length === 0, "제공사에 요청 자체를 보내지 않음 (헛돈이 나가지 않음)");
 const failLog = (await D.listMessages(db, assoc.id, 5))[0];
 ok(failLog && /잔액/.test(failLog.detail || ""), "왜 못 보냈는지 이력에 남음", failLog ? failLog.detail : "");

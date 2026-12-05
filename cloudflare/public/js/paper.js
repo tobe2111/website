@@ -470,7 +470,8 @@
     wrap.className = "fd-stamp";
     wrap.innerHTML = '<input type="text" class="fd-input" maxlength="6" placeholder="성명 또는 상호" value="' + signerName.replace(/"/g, "&quot;") + '" />' +
       '<div class="fd-shapes"><button type="button" class="fd-shape on" data-s="circle">원형</button><button type="button" class="fd-shape" data-s="square">사각</button></div>' +
-      '<label class="fd-upload">보유한 도장 이미지 올리기<input type="file" accept="image/png,image/jpeg" /></label>';
+      '<label class="fd-upload">보유한 도장 이미지 올리기<input type="file" accept="image/png,image/jpeg" /></label>' +
+      '<button type="button" class="fd-shape fd-last" hidden>지난번 도장 쓰기</button>';
     host.appendChild(wrap);
     var cv = document.createElement("canvas");
     cv.width = 280; cv.height = 280; cv.className = "fd-stamp-pad";
@@ -478,10 +479,40 @@
     var ctx = cv.getContext("2d"), shape = "circle", uploaded = null;
     var RED = "#c0272d";
 
+    // 올린 도장 사진: 비율을 지켜 가운데 놓고(찌그러지지 않게), 흰 · 밝은 바탕은 투명하게 뺀다 —
+    // 계약서 글자 위에 하얀 네모가 덮이지 않고 진짜 도장처럼 찍히게.
+    function placeUploaded() {
+      var w = uploaded.naturalWidth || uploaded.width, h = uploaded.naturalHeight || uploaded.height;
+      var k = Math.min(264 / w, 264 / h), dw = w * k, dh = h * k;
+      ctx.drawImage(uploaded, (280 - dw) / 2, (280 - dh) / 2, dw, dh);
+      try {
+        var px = ctx.getImageData(0, 0, 280, 280), d = px.data;
+        for (var i = 0; i < d.length; i += 4) {
+          var r = d[i], g = d[i + 1], b = d[i + 2], lo = Math.min(r, g, b);
+          if (lo > 225) d[i + 3] = 0;                                  // 거의 흰색 → 투명
+          else if (lo > 190) d[i + 3] = Math.round(d[i + 3] * (225 - lo) / 35); // 경계는 부드럽게
+        }
+        ctx.putImageData(px, 0, 0);
+      } catch (e) { /* 그림을 읽을 수 없는 브라우저면 바탕을 그대로 둔다 */ }
+    }
+    // 이 기기에 지난번 도장을 기억한다(이 브라우저에만 남는다 — 서버로 보내지 않는다)
+    var KEY = "esign_last_stamp";
+    function remember(dataUrl) { try { localStorage.setItem(KEY, dataUrl); } catch (e) {} }
+    var lastBtn = wrap.querySelector(".fd-last"), last = null;
+    try { last = localStorage.getItem(KEY); } catch (e) { last = null; }
+    if (last && /^data:image\/png;base64,/.test(last)) {
+      lastBtn.hidden = false;
+      lastBtn.addEventListener("click", function () {
+        var img = new Image();
+        img.onload = function () { uploaded = img; draw(); };
+        img.src = last;
+      });
+    }
+
     function draw() {
       var name = wrap.querySelector("input[type=text]").value.trim();
       ctx.clearRect(0, 0, 280, 280);
-      if (uploaded) { ctx.drawImage(uploaded, 0, 0, 280, 280); return; }
+      if (uploaded) { placeUploaded(); return; }
       if (!name) return;
       ctx.strokeStyle = RED; ctx.fillStyle = RED;
       ctx.lineWidth = 12;
@@ -514,14 +545,17 @@
       uploaded = null; draw();
     });
     wrap.addEventListener("click", function (e) {
-      var b = e.target.closest(".fd-shape"); if (!b) return;
+      var b = e.target.closest(".fd-shape"); if (!b || !b.dataset.s) return; // '지난번 도장 쓰기' 단추는 위에서 따로 처리
       wrap.querySelectorAll(".fd-shape").forEach(function (x) { x.classList.remove("on"); });
       b.classList.add("on"); shape = b.dataset.s; uploaded = null; draw();
     });
     draw();
     host._get = function () {
       var name = wrap.querySelector("input[type=text]").value.trim();
-      return (name || uploaded) ? { image: cv.toDataURL("image/png") } : null;
+      if (!(name || uploaded)) return null;
+      var url = cv.toDataURL("image/png");
+      remember(url);
+      return { image: url };
     };
   }
 })();

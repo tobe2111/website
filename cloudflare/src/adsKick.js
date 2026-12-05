@@ -14,8 +14,8 @@ import { RUN_REQ_KEY, SEND_LAST_KEY } from "./ads.js";
 export const ADS_REPO = "tobe2111/revate";
 export const KICK_KEY = "ads_kick_state";
 const KST = 9 * 3600e3;
-const DAILY_FROM = 7 * 60 + 25;     // 07:25 KST (GitHub 예약 07:20 보다 조금 뒤)
-const DAILY_UNTIL = 12 * 60;        // 정오가 지나면 그날은 시작하지 않음 (늦은 오후에 아침 리포트가 가지 않게)
+const DAILY_FROM = 8 * 60;          // 08:00 KST — 매일 아침 8시에 모든 'AI 관리' 고객을 봄
+const DAILY_UNTIL = 23 * 60 + 30;   // 8시 실행이 안 왔으면 그날 안에 언제든 따라잡음 (예전엔 정오가 지나면 그날은 건너뜀)
 const DAILY_TRIES = 2;
 const WATCH_HOURS = [9, 23];        // 09~23시 KST
 const WATCH_MINUTE = 10;
@@ -38,8 +38,19 @@ export async function dispatch(token, workflow, inputs, fetchImpl = fetch) {
   return { ok: r.status === 204 || r.ok, status: r.status };
 }
 
+// 100% 자동: 처음 보는 고객(옛 고객은 한 번)은 자동 운영을 켜고, 마진율을 확인하지 않았으면 '이전 성과보다 좋게'(기준선)로 시작.
+// 한 번만 켬(auto_init) — 운영사가 나중에 끈 고객은 다시 켜지 않음. 켠 뒤 2주는 손해 줄이기만 · 광고비 한도 · 자동 브레이크는 그대로
+export async function autoInit(db, today) {
+  const r = await db.prepare(`UPDATE ads_clients SET autopilot=1,
+      autopilot_on_at=CASE WHEN autopilot=1 AND autopilot_on_at!='' THEN autopilot_on_at ELSE ? END,
+      margin_unknown=CASE WHEN margin_confirmed=0 THEN 1 ELSE margin_unknown END, auto_init=1
+    WHERE auto_init=0 AND managed=1`).bind(today).run().catch(() => null);
+  return (r && r.meta && r.meta.changes) || 0;
+}
+
 export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
   const db = env.DB;
+  await autoInit(db, ymd(kst(now))).catch(() => 0);
   const keys = await withStoredKeys(env, db, db);
   const token = String(keys.GITHUB_ACTIONS_TOKEN || "").trim();
   if (!token) return { skipped: "no-token" };
@@ -51,14 +62,15 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
   // 1) 콘솔 '지금 실행'
   let req = null;
   try { req = JSON.parse((await D.getSetting(db, RUN_REQ_KEY)) || "null"); } catch {}
-  if (req && !req.startedAt && now - Date.parse(req.at) < 86400e3 && ["check", "test"].includes(req.mode) && (req.fails || 0) < 3) {
+  if (req && !req.startedAt && now - Date.parse(req.at) < 86400e3 && ["check", "test", "send"].includes(req.mode) && (req.fails || 0) < 3) {
     // 먼저 '시작함'으로 찜해 두고(같은 요청을 두 곳에서 동시에 시작하지 않게) 실패하면 되돌림
     const raw = JSON.stringify(req);
     const claimed = JSON.stringify({ ...req, startedAt: new Date(now).toISOString(), via: "site" });
     const won = await db.prepare("UPDATE settings SET value=? WHERE key=? AND value=?").bind(claimed, RUN_REQ_KEY, raw).run()
       .then((x) => (x && x.meta ? x.meta.changes : 1) > 0).catch(() => true);
     if (won) {
-      const r = await dispatch(token, "naver-ads-report.yml", { mode: req.mode, learn: req.mode === "test" && req.learn ? "true" : "false" }, fetchImpl);
+      const r = await dispatch(token, "naver-ads-report.yml", { mode: req.mode, learn: req.mode === "test" && req.learn ? "true" : "false",
+        ...(req.only ? { only: String(req.only) } : {}) }, fetchImpl);
       if (r.ok) done.push(`run:${req.mode}`);
       else {
         await D.setSetting(db, RUN_REQ_KEY, JSON.stringify({ ...req, fails: (req.fails || 0) + 1 }));   // 세 번까지만 다시 시도
@@ -114,7 +126,7 @@ export async function watchReports(env, now = Date.now(), send = null) {
   if (prev && prev.date === today) return { skipped: "done" };
   const monday = t.getUTCDay() === 1;
   // 리포트를 한 번이라도 받은 고객만 (키를 아직 안 넣었거나 처음 켠 고객까지 세면 매일 거짓 경보)
-  const due = (await D.all(db, "SELECT customer_id, name, frequency, sent_on FROM ads_clients WHERE enabled=1 AND last_at != ''"))
+  const due = (await D.all(db, "SELECT customer_id, name, frequency, sent_on FROM ads_clients WHERE managed=1 AND last_at != ''"))
     .filter((c) => (c.frequency || "daily") === "daily" || ((c.frequency === "weekly") && monday));
   const missing = due.filter((c) => c.sent_on !== today);
   const lastSend = await D.getSetting(db, SEND_LAST_KEY);

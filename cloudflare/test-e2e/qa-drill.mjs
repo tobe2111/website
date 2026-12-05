@@ -87,7 +87,8 @@ console.log("\n═══ 돈이 맞는가 ═══\n");
     body: new URLSearchParams({ _csrf: csrfIn(lp), title: "과금 확인용 계약", body: "제1조 …", target: "none" }) });
   const did = Number((decodeURIComponent(r.headers.get("location") || "").match(/documents\/(\d+)/) || [])[1]);
   const afterCreate = await D.getBalance(env.DB, law.id);
-  const price = (await import("../src/notify.js")).priceOf && await (await import("../src/notify.js")).priceOf(env.DB, "alimtalk", law.id);
+  // 계약당 요금은 알림톡 단가와 따로(price_contract, 기본 100원)
+  const price = await (await import("../src/notify.js")).contractPriceOf(env.DB);
   chk("계약을 만들면 계약 요금이 한 번 빠진다", before - afterCreate === price, `${(before - afterCreate).toLocaleString()}원`);
 
   // 계약에 딸린 알림톡(요청·재알림·완료·본인확인)은 이미 계약 요금에 포함 — 또 받으면 이중 과금

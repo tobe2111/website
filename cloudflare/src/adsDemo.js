@@ -591,125 +591,125 @@ export const DEMO_REPORT = {
 {
 "date": "2026-11-16",
 "cost": 30107,
-"sales": 0,
+"sales": 42000,
 "clk": 64,
-"conv": 0.0,
-"profit": -30107
+"conv": 1.0,
+"profit": -17507
 },
 {
 "date": "2026-11-17",
 "cost": 30107,
-"sales": 0,
+"sales": 18000,
 "clk": 64,
 "conv": 0.0,
-"profit": -30107
+"profit": -24707
 },
 {
 "date": "2026-11-18",
 "cost": 30107,
-"sales": 0,
+"sales": 76000,
 "clk": 64,
-"conv": 0.0,
-"profit": -30107
+"conv": 2.0,
+"profit": -7307
 },
 {
 "date": "2026-11-19",
 "cost": 30107,
-"sales": 0,
+"sales": 51000,
 "clk": 64,
-"conv": 0.0,
-"profit": -30107
+"conv": 1.0,
+"profit": -14807
 },
 {
 "date": "2026-11-20",
 "cost": 30107,
-"sales": 0,
+"sales": 38000,
 "clk": 64,
-"conv": 0.0,
-"profit": -30107
+"conv": 1.0,
+"profit": -18707
 },
 {
 "date": "2026-11-21",
 "cost": 30107,
-"sales": 0,
+"sales": 89000,
 "clk": 64,
-"conv": 0.0,
-"profit": -30107
+"conv": 2.0,
+"profit": -3407
 },
 {
 "date": "2026-11-22",
 "cost": 30107,
-"sales": 0,
+"sales": 24000,
 "clk": 64,
 "conv": 0.0,
-"profit": -30107
+"profit": -22907
 },
 {
 "date": "2026-11-23",
 "cost": 30107,
-"sales": 0,
+"sales": 61000,
 "clk": 64,
-"conv": 0.0,
-"profit": -30107
+"conv": 1.0,
+"profit": -11807
 },
 {
 "date": "2026-11-24",
 "cost": 30107,
-"sales": 0,
+"sales": 95000,
 "clk": 64,
-"conv": 0.0,
-"profit": -30107
+"conv": 2.0,
+"profit": -1607
 },
 {
 "date": "2026-11-25",
 "cost": 30107,
-"sales": 0,
+"sales": 47000,
 "clk": 64,
-"conv": 0.0,
-"profit": -30107
+"conv": 1.0,
+"profit": -16007
 },
 {
 "date": "2026-11-26",
 "cost": 30107,
-"sales": 0,
+"sales": 15000,
 "clk": 64,
 "conv": 0.0,
-"profit": -30107
+"profit": -25607
 },
 {
 "date": "2026-11-27",
 "cost": 30107,
-"sales": 0,
+"sales": 54000,
 "clk": 64,
-"conv": 0.0,
-"profit": -30107
+"conv": 1.0,
+"profit": -13907
 },
 {
 "date": "2026-11-28",
 "cost": 30107,
-"sales": 0,
+"sales": 30000,
 "clk": 64,
-"conv": 0.0,
-"profit": -30107,
+"conv": 1.0,
+"profit": -21107,
 "partial": true
 },
 {
 "date": "2026-11-29",
 "cost": 30107,
-"sales": 0,
+"sales": 20000,
 "clk": 64,
 "conv": 0.0,
-"profit": -30107,
+"profit": -24107,
 "partial": true
 }
 ],
 "yesterday": {
 "date": "2026-11-29",
 "cost": 30107,
-"sales": 0,
+"sales": 20000,
 "clk": 64,
-"conv": 0.0,
-"profit": -30107,
+"conv": 0.4,
+"profit": -24107,
 "partial": true
 },
 "suggestions": [

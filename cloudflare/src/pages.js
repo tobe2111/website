@@ -15,11 +15,12 @@ import * as storage from "./storage.js";
 import { NEAR_KM } from "./placeMatch.js";
 import { countable, countHomeGoal, homeVariantCookie } from "./traffic.js";
 import { galleryItem } from "./media-render.js";
-import { priceOf, costOf, jeonToWon, notifyEnabled, autoNotifyOn, canAutoSend, templateCodeFor, ALIGO_VARS, hasCfg, TEMPLATE_KEYS, TEMPLATES, billingMode, BILLING_MODES } from "./notify.js";
+import { priceOf, costOf, jeonToWon, notifyEnabled, autoNotifyOn, canAutoSend, templateCodeFor, ALIGO_VARS, hasCfg, TEMPLATE_KEYS, TEMPLATES, billingMode, BILLING_MODES, contractPriceOf, ESIGN_TRIAL_DEFAULT } from "./notify.js";
 import { providerLabel } from "./embed.js";
 import { verifySignature, publicKeyJwk, publicKeyFingerprint, keyStorage, algorithm, verifyChain, verifyAnchor } from "./esign.js";
 import { renderPaper, fieldBox, FIELD_KINDS, paginate, pageCount } from "./paper.js";
-import { BUILTIN, builtinsFor, builtinById, isBuiltinId, normalizeTemplate, extractVars, applyVars, resolveFieldPages } from "./templates.js";
+import { BUILTIN, builtinsFor, builtinById, isBuiltinId, isLibId, normalizeTemplate, extractVars, applyVars, resolveFieldPages } from "./templates.js";
+import { libById, libIndex } from "./formsLib.js";
 import { buildEvidence } from "./evidence.js";
 import { resolveExtToken, makeExtToken, extSignUrl } from "./extsign.js";
 import { KEY_PREFIX } from "./apiv1.js";
@@ -3958,6 +3959,8 @@ export async function admin(ctx) {
         <button class="btn btn-primary btn-sm">충전 신청</button></form>
       <div>${orderRows ? `<p class="mini-label">최근 충전 신청</p><ul class="admin-mini-list">${orderRows}</ul>` : `<p class="panel-hint">충전을 신청하면 운영사가 입금을 확인한 뒤 잔액에 반영합니다.</p>`}</div>
     </div>
+    ${B.tossKeys(env).ready ? `<div class="form-divider">카드로 바로 충전</div>
+    <p class="panel-hint">계좌이체 확인을 기다리지 않고 카드로 결제하면 바로 잔액에 들어갑니다. <a class="btn btn-primary btn-sm" href="${base}/admin/credit">카드로 충전하기</a></p>` : ""}
     <div class="form-divider">발송 이력 <span class="badge badge-muted">누적 ${(msgStats.n || 0).toLocaleString()}건 · ${(msgStats.spent || 0).toLocaleString()}원${msgStats.failed ? ` · 실패 ${msgStats.failed}` : ""}</span></div>
     <div class="table-scroll"><table class="admin-table"><thead><tr><th>시각</th><th>종류</th><th>수신</th><th>상태</th><th>차감</th></tr></thead><tbody>${msgRows}</tbody></table></div>
     <p class="panel-hint">실패한 건은 자동으로 환불되어 잔액이 복구됩니다. 수신번호는 개인정보 보호를 위해 가려서 저장합니다.</p>
@@ -4555,6 +4558,45 @@ ${isFranchise ? `    <section class="panel panel-accent" id="p-home"><h2 class="
     scripts: `<script src="${assetUrl("/js/layout-editor.js")}" defer></script><script src="${assetUrl("/js/upload-resize.js")}" defer></script><script src="${assetUrl("/js/paste-upload.js")}" defer></script><script src="${assetUrl("/js/file-preview.js")}" defer></script><script src="${assetUrl("/js/share.js")}" defer></script><script src="${assetUrl("/js/super-tabs.js")}" defer></script><script src="${assetUrl("/js/bulk-select.js")}" defer></script>${kakaoReady ? `<script src="${assetUrl("/js/place.js")}" defer></script>` : ""}` }));
 }
 
+// 카드로 바로 충전 — 계좌이체(운영사 승인)를 기다리지 않고 그 자리에서 잔액이 늘어난다.
+// 단추마다 주문번호를 새로 만든다('ec-{조직}-{임의}'). 결제창 · 승인은 public/js/credit-card.js → /admin/credit/card/success.
+// 금액을 고정 묶음으로 두는 이유: 결제 1번마다 카드 수수료가 붙으므로 1건씩 긁지 않고 묶어서 충전한다.
+export const CARD_PACKS = [1000, 5000, 10000, 30000]; // 1,000원 = 10건부터(계약 1건 100원 기준) — 처음 쓰는 손님이 부담 없이 시작하게
+function cardChargeBox(env, assoc, base, user, unitPrice) {
+  const keys = B.tossKeys(env);
+  if (!keys.ready) return "";
+  const rand = () => [...crypto.getRandomValues(new Uint8Array(9))].map((b) => (b % 36).toString(36)).join("");
+  const per = Math.max(1, unitPrice || 1);
+  const btn = (amt) => `<button type="button" class="btn btn-ghost btn-sm" data-toss-pay data-ck="${esc(keys.ck)}" data-amount="${amt}"
+      data-order="${B.CREDIT_ORDER_PREFIX}${assoc.id}-${rand()}" data-order-name="${esc(`${assoc.name} 충전 ${amt.toLocaleString()}원`.slice(0, 90))}"
+      data-success="${esc(`${base}/admin/credit/card/success`)}" data-fail="${esc(`${base}/admin/credit/card/fail`)}"
+      data-email="${esc(user && user.email && !isPlaceholderEmail(user.email) ? user.email : "")}" data-name="${esc((user && user.name) || "")}"><b>${Math.floor(amt / per).toLocaleString()}건</b> <small>${amt.toLocaleString()}원</small></button>`;
+  return `<div class="form-divider">카드로 바로 충전 ${keys.test ? '<span class="badge badge-wait">시험 결제</span>' : ""}</div>
+    <p class="panel-hint">카드로 결제하면 <b>바로</b> 잔액에 들어갑니다. 건당 ${per.toLocaleString()}원 기준입니다.</p>
+    <div class="inline-form" style="flex-wrap:wrap;gap:8px">${CARD_PACKS.map(btn).join("")}</div>`;
+}
+
+// 카드 충전 화면 — 결제창(토스)은 결제하는 화면에서만 연다(관리자 첫 화면의 보안 정책은 그대로).
+export async function adminCreditPage(ctx) {
+  const { db, env, assoc, base, user, csrf } = ctx;
+  const perDoc = (await billingMode(db, assoc)) === "per_doc";
+  const [balance, price, orders] = await Promise.all([D.getBalance(db, assoc.id),
+    perDoc ? contractPriceOf(db) : priceOf(db, "alimtalk", assoc.id), D.listCreditOrders(db, assoc.id, 5)]);
+  const keys = B.tossKeys(env);
+  const recent = orders.length ? `<ul class="admin-mini-list">${orders.map((o) => `<li>${o.amount.toLocaleString()}원 · ${esc(kstStamp(o.created_at, { year: false }))}
+    ${String(o.depositor || "").startsWith("card:") ? '<span class="badge badge-ok">카드 충전</span>' : o.status === "approved" ? '<span class="badge badge-ok">충전 완료</span>' : o.status === "rejected" ? '<span class="badge badge-no">반려</span>' : '<span class="badge badge-wait">입금 확인 중</span>'}</li>`).join("")}</ul>` : "";
+  const inner = `<section class="panel panel-accent"><h2 class="panel-title">잔액 <span class="badge badge-ok">${balance.toLocaleString()}원</span></h2>
+      <p class="panel-hint">${perDoc ? `전자계약 <b>1건에 ${price.toLocaleString()}원</b>씩 빠집니다(서명 요청 · 인증 · 완료 알림 포함)` : `알림톡 <b>1건에 ${price.toLocaleString()}원</b>씩 빠집니다`} — 지금 잔액으로 약 <b>${Math.floor(balance / Math.max(1, price)).toLocaleString()}건</b>입니다.</p>
+      ${keys.ready ? cardChargeBox(env, assoc, base, user, price) : `<p class="panel-hint">카드 결제는 운영사가 연결을 마무리하는 중입니다. 그동안은 <a href="${base}/admin#s-notify">계좌이체 충전 신청</a>을 써 주세요.</p>`}
+      <p class="panel-hint">계좌이체로 충전하려면 <a href="${base}/admin#s-notify">관리자 화면 → 알림 · 충전</a>에서 신청하세요(입금 확인 뒤 반영).</p>
+      ${recent ? `<p class="mini-label">최근 충전</p>${recent}` : ""}</section>`;
+  const body = await consoleShell(ctx, { title: "충전", actions: `<a href="${base}/admin" class="btn btn-ghost btn-sm">관리자 화면</a>`, active: "", body: inner });
+  const res = html(layout({ title: "충전", assoc, base, user, body, csrf, noIndex: true,
+    scripts: keys.ready ? `<script src="${B.TOSS_SDK}"></script><script src="${assetUrl("/js/credit-card.js")}" defer></script>` : "" }));
+  if (keys.ready) res.headers.set("x-allow-toss", "1");
+  return res;
+}
+
 // 기한이 지났는가 — due_date 는 'YYYY-MM-DD' 이고 그날 자정까지로 본다(KST 기준).
 export function isOverdue(d, now = Date.now()) {
   if (d.closed || !d.due_date) return false;
@@ -5078,8 +5120,9 @@ export async function adminDocumentNew(ctx) {
   // 서식을 고르지 않고 이 주소로 들어온 것은 '없는 페이지' 가 아니라 '아직 안 고른 것' 이다.
   // 404 를 띄우면 주소를 직접 친 사람에게 제품이 고장 난 것처럼 보인다.
   if (!raw) return redirect(`${base}/admin/templates`);
-  const src = isBuiltinId(raw) ? builtinById(raw) : await D.getTemplate(db, Number(raw) || 0);
-  if (!src || (!isBuiltinId(raw) && src.association_id !== 0 && src.association_id !== assoc.id)) return notFoundResponse(ctx);
+  const src = isLibId(raw) ? await libById(env, ctx.url && ctx.url.origin, raw)
+    : isBuiltinId(raw) ? builtinById(raw) : await D.getTemplate(db, Number(raw) || 0);
+  if (!src || (!isBuiltinId(raw) && !isLibId(raw) && src.association_id !== 0 && src.association_id !== assoc.id)) return notFoundResponse(ctx);
   const t = normalizeTemplate(src);
   const members = await D.listSignerCandidates(db, assoc.id, assoc.kind);
   const memberOpts = members.map((m) => `<option value="${m.id}">${esc(m.name)} (${esc(m.email)})</option>`).join("");
@@ -5469,7 +5512,7 @@ export async function adminBusinessEdit(ctx) {
 
 // 우리 상인회 서식 관리 — 만든 문서를 서식으로 저장해 다음부터 재사용
 export async function adminTemplates(ctx) {
-  const { db, assoc, base, user, query, csrf } = ctx;
+  const { db, assoc, base, user, query, csrf, env } = ctx;
   // 상담 DB 에서 "계약서 만들기"로 넘어온 경우 — 그 신청자를 계약 상대방으로 끌고 간다
   const lead = Number(query.get("lead")) ? await D.getLead(db, Number(query.get("lead")), assoc.id) : null;
   const leadQ = lead ? `&lead=${lead.id}` : "";
@@ -5495,6 +5538,7 @@ export async function adminTemplates(ctx) {
     <section class="panel"><h2 class="panel-title">저장된 서식 <span class="badge badge-muted">${mine.length}</span></h2>
       <div class="table-scroll"><table class="admin-table">
         <thead><tr><th>서식</th><th>빈칸</th><th>자리</th><th>관리</th></tr></thead><tbody>${rows}</tbody></table></div></section>
+    ${await libSection(env, ctx.url && ctx.url.origin, base, leadQ)}
     <section class="panel"><h2 class="panel-title">표준 서식 (플랫폼 제공)</h2>
       <div class="tpl-grid">${builtinsFor(assoc.kind).map(normalizeTemplate).map((t) => `<a class="tpl-card" href="${base}/admin/documents/new?tpl=${t.id}${leadQ}">
         <span class="tpl-title">${esc(t.title)}</span><span class="tpl-sum">${esc(t.summary)}</span>
@@ -5503,7 +5547,29 @@ export async function adminTemplates(ctx) {
   const body = await consoleShell(ctx, { title: assoc.kind === "esign" ? "우리 서식" : "우리 상인회 서식",
     actions: `<a href="${base}/admin/documents" class="btn btn-ghost btn-sm">문서 목록</a>`,
     active: "templates", body: inner });
-  return html(layout({ title: "계약서 서식", assoc, base, user, body, csrf }));
+  return html(layout({ title: "계약서 서식", assoc, base, user, body, csrf, scripts: `<script src="${assetUrl("/js/forms-picker.js")}" defer></script>` }));
+}
+
+// 계약서 양식 477종 (formsLib.js) — 분류별로 접어 두고, 이름으로 찾는다. 고르면 바로 작성 화면.
+// 스타일은 이 칸에만 쓰므로 app.css(6천 줄, 합칠 때 사고가 잦은 파일)를 건드리지 않고 여기 둔다.
+async function libSection(env, origin, base, leadQ) {
+  const items = await libIndex(env, origin);
+  if (!items.length) return "";
+  const groups = new Map();
+  for (const it of items) { const c = it.category || "그 밖의 계약서 · 서식"; if (!groups.has(c)) groups.set(c, []); groups.get(c).push(it); }
+  const nice = (t) => String(t).replace(/([가-힣A-Za-z)])(\d{1,2})$/, "$1 ($2)");
+  const li = (it) => `<li data-search="${esc((it.title + " " + (it.summary || "")).replace(/\s+/g, "").toLowerCase())}"><a href="${base}/admin/documents/new?tpl=${esc(it.id)}${leadQ}"><b>${esc(nice(it.title))}</b><small>${esc((it.parties || []).join(" · "))}</small></a></li>`;
+  return `<style>.lib-find{display:flex;gap:8px;align-items:center;margin:4px 0 12px}.lib-find input{flex:1;max-width:420px}
+.lib-cat{border-top:1px solid var(--line,#e3e6ea);padding:8px 0}.lib-cat>summary{cursor:pointer;font-weight:700;padding:6px 0}
+.lib-list{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px 16px}
+.lib-list a{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line,#e3e6ea);border-radius:6px;text-decoration:none;color:inherit}
+.lib-list a:hover{border-color:var(--accent,#1747e6)}.lib-list small{color:var(--muted,#6b7280);white-space:nowrap}</style>
+    <section class="panel" id="lib"><h2 class="panel-title">계약서 양식 <span class="badge badge-muted">${items.length}종</span></h2>
+      <p class="panel-hint">근로 · 임대차 · 용역 · 동업 · 가맹 등 사업에 쓰는 계약서 양식입니다. 고르면 빈칸만 채워 바로 서명 요청을 보낼 수 있습니다.
+        자동으로 옮긴 양식이라 빈칸 이름이 어색하거나 문장이 어긋난 곳이 있을 수 있어요 — 작성 화면에서 본문을 고칠 수 있습니다.</p>
+      <div class="lib-find"><input type="search" placeholder="양식 이름으로 찾기 (예: 근로, 임대차, 비밀)" data-lib-q aria-label="양식 이름으로 찾기" /><small data-lib-n></small></div>
+      ${[...groups].map(([c, rows]) => `<details class="lib-cat" data-lib-cat><summary>${esc(c)} <small>${rows.length}종</small></summary><ul class="lib-list">${rows.map(li).join("")}</ul></details>`).join("")}
+    </section>`;
 }
 
 // API 연동 콘솔 — 키 발급·웹훅 설정·최근 전송 결과
@@ -5574,17 +5640,38 @@ export const esignProduct = async (db) => ({
   home: "/esign",
 });
 
+// ur-team.com/forms 의 '전자계약으로 보내기' 가 여기로 온다: /esign/start?form=f-…
+// 로그인한 전자계약 관리자 → 그 양식으로 바로 계약서 작성 화면. 아니면 → 가입(이미 계정이 있으면 로그인)한 뒤 같은 자리로.
+// 양식 아이디 모양만 통과시킨다 — 다른 값은 그냥 서식 목록으로(열린 리다이렉트 없음).
+async function libTitle(env, origin, id) {
+  const it = (await libIndex(env, origin)).find((x) => x.id === id);
+  return it ? it.title : "계약서";
+}
+export async function esignStart(ctx) {
+  const { db, query, user } = ctx;
+  const form = String(query.get("form") || "");
+  const tpl = isLibId(form) ? form : "";
+  if (user && user.association_id && (user.role === "ADMIN" || user.role === "STAFF")) {
+    const a = await D.getAssociationById(db, user.association_id);
+    if (a) return redirect(tpl ? `/t/${a.slug}/admin/documents/new?tpl=${tpl}` : `/t/${a.slug}/admin/templates#lib`);
+  }
+  return redirect(`/esign/signup${tpl ? `?form=${tpl}` : ""}`);
+}
+
 export async function esignSignupForm(ctx) {
   const { db, env, csrf, query, user } = ctx;
   if (user) return redirect("/account");
   const on = await selfSignupOn(db);
-  const trial = parseInt((await D.getSetting(db, "esign_trial_credit")) || "0", 10);
+  const trial = parseInt((await D.getSetting(db, "esign_trial_credit")) || String(ESIGN_TRIAL_DEFAULT), 10);
   const body = on ? `<section class="section page-top"><div class="container narrow">
     <div class="auth-card panel">
       <div class="auth-head"><h1 class="auth-title">전자계약 시작하기</h1>
         <p class="auth-sub">1분이면 됩니다. 신용카드도 설치도 필요 없습니다.</p></div>
       ${flashOf(query)}
+      ${isLibId(query.get("form") || "") ? `<div class="flash flash-ok">고르신 양식 <b>${esc(await libTitle(env, ctx.url && ctx.url.origin, query.get("form")))}</b>으로 가입 후 바로 계약서를 만들 수 있습니다.
+        이미 계정이 있으면 <a href="/login?next=${encodeURIComponent(`/esign/start?form=${query.get("form")}`)}">로그인</a>하세요.</div>` : ""}
       <form method="post" action="/esign/signup" class="stack-form">
+        ${isLibId(query.get("form") || "") ? `<input type="hidden" name="form" value="${esc(query.get("form"))}" />` : ""}
         <label>조직·상호 이름<input type="text" name="name" required maxlength="100" placeholder="예: ○○법무법인 · ○○공인중개사" autocomplete="organization" />
           <small class="field-note">계약서와 알림톡에 이 이름이 표시됩니다.</small></label>
         <div class="form-two">
@@ -5601,7 +5688,7 @@ export async function esignSignupForm(ctx) {
         <button class="btn btn-primary btn-block">무료로 시작하기</button>
       </form>
       <p class="auth-note">시작하면 표준 서식(임대차·용역·비밀유지·동의서)이 준비된 상태로 바로 계약서를 만들 수 있습니다.
-        ${trial > 0 ? `가입 시 <b>${trial.toLocaleString()}원</b>의 알림톡 체험 크레딧을 드립니다.` : "카카오 알림톡 발송은 크레딧을 충전한 뒤 사용합니다."}</p>
+        ${trial > 0 ? `<b>첫 계약 ${Math.floor(trial / Math.max(1, await contractPriceOf(db))).toLocaleString()}건은 무료</b>입니다. 그다음은 계약 1건 ${(await contractPriceOf(db)).toLocaleString()}원 — 1,000원(10건)부터 카드로 충전합니다.` : `계약 1건 ${(await contractPriceOf(db)).toLocaleString()}원 — 1,000원(10건)부터 카드로 충전합니다.`}</p>
       <p class="auth-note">이미 계정이 있으신가요? <a href="/login">로그인</a></p>
     </div></div></section>`
     : `<section class="section page-top"><div class="container narrow">
@@ -6555,7 +6642,7 @@ export async function superConsole(ctx) {
         <p>${esc(u.name || "")} · 생성 ${esc(kstDate(u.created_at))}</p></div></li>`).join("")}</ul>
     ${supers.some((u) => !u.totp_enabled) ? `<p class="panel-hint">이 계정 하나가 뚫리면 <b>모든 고객사</b>의 데이터가 열립니다. <a href="/account">계정 설정</a>에서 2단계 인증을 켜 두시길 권합니다.</p>` : ""}</section>`;
   const keyRows = await Promise.all(STORED_KEYS.map(async (k) => [...k, await storedKeyHint(db, k[0]).catch(() => "")]));
-  const wiredPanel = `<details class="panel panel-fold"><summary class="panel-title">있으면 좋은 것 <span class="badge ${wired.every((w) => w[1]) ? "badge-ok" : "badge-muted"}">${wired.filter((w) => w[1]).length}/${wired.length} 켜짐</span></summary>
+  const wiredPanel = `<details class="panel panel-fold" id="keys"><summary class="panel-title">있으면 좋은 것 <span class="badge ${wired.every((w) => w[1]) ? "badge-ok" : "badge-muted"}">${wired.filter((w) => w[1]).length}/${wired.length} 켜짐</span></summary>
     <p class="panel-hint">모두 선택 사항입니다. 꺼져 있어도 사이트는 정상 동작합니다. <b>지도·카카오 로그인·토스 결제 열쇠는 아래 칸에 붙여넣으면 바로 켜집니다.</b>
       그 밖의 값은 <b>Workers &amp; Pages → 이 워커 → Settings → Variables</b> 에서 넣습니다.</p>
     <form method="post" action="/super/keys" class="stack-form compact key-form" data-once>
@@ -6602,7 +6689,7 @@ export async function superConsole(ctx) {
   const mode = await billingMode(db);
   const baseCost = await costOf(db, "alimtalk");
   const selfSignup = (await D.getSetting(db, "esign_self_signup")) !== "0";
-  const trialCredit = parseInt((await D.getSetting(db, "esign_trial_credit")) || "0", 10) || 0;
+  const trialCredit = parseInt((await D.getSetting(db, "esign_trial_credit")) || String(ESIGN_TRIAL_DEFAULT), 10) || 0;
   const SIGNUP_DAILY_MAX_UI = 20;
   const creditRows = pendCredits.length ? pendCredits.map((o) => `<tr><td>${esc(o.assoc_name)}</td><td>${o.amount.toLocaleString()}원</td>
     <td>${esc(o.depositor || "-")}<br /><small>${esc(kstStamp(o.created_at, { year: false }))}</small></td>
@@ -6837,7 +6924,8 @@ export async function superConsole(ctx) {
     <p class="panel-hint">한 번 정해 두면 다시 볼 일이 거의 없는 것들입니다.</p>
     <div class="form-divider">단가·템플릿 설정</div>
     <form method="post" action="/super/notify-settings" class="stack-form">
-      <label class="mini-label">알림톡 판매단가 (원/건)<input type="number" name="price_alimtalk" value="${unitPrice}" min="0" max="1000" required /></label>
+      <div class="form-two"><label class="mini-label">알림톡 판매단가 (원/건)<input type="number" name="price_alimtalk" value="${unitPrice}" min="0" max="1000" required /></label>
+        <label class="mini-label">계약 1건 요금 (원 · 계약당 과금일 때)<input type="number" name="price_contract" value="${await contractPriceOf(db)}" min="0" max="10000" required /></label></div>
       <div class="form-two">${tplInputs}</div>
       <p class="panel-hint">템플릿 코드는 플랫폼 카카오 채널에 등록·심사 통과된 값이어야 합니다. 비어 있으면 <b>그 종류만</b> 발송되지 않습니다(다른 종류는 정상).</p>
       <button class="btn btn-primary btn-sm">알림톡 설정 저장</button></form>
@@ -7028,7 +7116,7 @@ export async function superConsole(ctx) {
   const body = `<section class="dash dash-shell"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">운영사 콘솔</h1>
       <p class="dash-sub">여기서 하는 일은 모든 고객사에 적용됩니다</p></div>
-      <div class="dash-head-actions"><a href="/super/chat" class="btn btn-ghost btn-sm">챗봇 상담함</a><a href="/super/ads" class="btn btn-ghost btn-sm">광고 리포트</a><a href="#new-assoc" class="btn btn-primary btn-sm" data-goto="home">＋ 새 조직</a></div></div>
+      <div class="dash-head-actions"><a href="/super/chat" class="btn btn-ghost btn-sm">챗봇 상담함</a><a href="/super/powerlink" class="btn btn-ghost btn-sm">파워링크 광고주</a><a href="/super/ads" class="btn btn-ghost btn-sm">광고 리포트</a><a href="#new-assoc" class="btn btn-primary btn-sm" data-goto="home">＋ 새 조직</a></div></div>
     ${flashOf(query)}
     ${loadWarnings.length ? `<div class="flash flash-err"><b>일부 정보를 불러오지 못했습니다.</b> 나머지 기능은 그대로 쓰실 수 있습니다.<br />${loadWarnings.map((w) => esc(w)).join("<br />")}</div>` : ""}
     <div class="console-grid">${sideNav}<div class="console-main">

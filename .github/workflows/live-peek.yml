@@ -73,6 +73,16 @@ jobs:
           # 올라오므로, 배포가 초록이라는 것과 칸이 생겼다는 것은 다른 말이다.
           q "투표 — 후보 칸이 생겼나" "SELECT COUNT(*) AS 후보칸 FROM pragma_table_info('polls') WHERE name='options'"
           q "투표 — 안건마다 어떻게 받나" "SELECT id, association_id AS 조직, CASE WHEN roster_link=1 THEN '단톡방 링크' ELSE '개인 링크만' END AS 받는길, CASE WHEN secret=1 THEN '비밀' ELSE '공개' END AS 표결, CASE WHEN options='' THEN '찬반' ELSE '후보 중 하나' END AS 고를것, closed AS 마감, title FROM polls"
+          # 파워링크 광고주 수집이 도는가 — 갯수 · 시각 · 오류 문구만(업체 이름 · 연락처 · 열쇠는 꺼내지 않는다)
+          q "파워링크 — 표가 생겼나" "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'powerlink%'"
+          q "파워링크 — 키워드" "SELECT COUNT(*) AS 키워드, SUM(auto) AS 자동, SUM(last_run_at<>'') AS 읽은적있음, MAX(last_run_at) AS 마지막수집_UTC, SUM(last_count) AS 광고합 FROM powerlink_keywords"
+          q "파워링크 — 키워드 상태 문구" "SELECT CASE WHEN last_error='' THEN '(정상)' ELSE substr(last_error,1,60) END AS 상태, COUNT(*) AS 키워드수 FROM powerlink_keywords GROUP BY 1"
+          q "파워링크 — 광고주" "SELECT COUNT(*) AS 광고주, SUM(footer_at<>'') AS 하단읽음, SUM(biz_no<>'') AS 사업자번호, SUM(email<>'') AS 이메일, SUM(email_tries>0) AS 이메일물어봄, MAX(last_seen) AS 마지막본날 FROM powerlink_ads"
+          q "파워링크 — 하단 읽기 결과" "SELECT CASE WHEN footer_at='' THEN '(아직)' WHEN footer_error='' THEN '(정상)' ELSE substr(footer_error,1,40) END AS 결과, COUNT(*) AS 곳 FROM powerlink_ads GROUP BY 1 ORDER BY 2 DESC LIMIT 12"
+          q "파워링크 — 광고 종류" "SELECT ad_types, COUNT(*) FROM powerlink_ads GROUP BY 1"
+          q "파워링크 — 이메일 조회 · 시트 · 자동 선정 상태" "SELECT key, substr(value,1,300) AS value FROM settings WHERE key IN ('powerlink_email_state','powerlink_sheet_state','powerlink_auto')"
+          q "파워링크 — 시트 연결 방식" "SELECT (SELECT COUNT(*) FROM settings WHERE key='powerlink_sheet_cfg') AS 직접쓰기연결, (SELECT COUNT(*) FROM settings WHERE key='powerlink_feed_token') AS 수식주소있음, (SELECT COUNT(*) FROM settings WHERE key='key_URDEAL_LOOKUP_KEY' AND value<>'') AS 유어딜열쇠"
+          q "크론 — 마지막으로 돈 때" "SELECT key, substr(value,1,200) AS value FROM settings WHERE key LIKE 'cron_run:%'"
       # 스타일시트 확인도 같은 이유로 뒤에 둔다 — 앞에 두면 숫자 더미에 밀려 안 읽힌다.
       - name: 스타일시트가 새 것인가
         run: |

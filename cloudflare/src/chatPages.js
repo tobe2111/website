@@ -36,7 +36,7 @@ export async function superChat(ctx) {
   const warn = [
     !alimReady(env, s) ? `<b>문의한 손님에게 '카톡으로 상담하기' 알림톡이 아직 나가지 않습니다.</b> ${!notifyEnabled(env) ? "알리고 열쇠(ALIGO_*)가 없습니다. " : ""}${!s.alimTpl ? "아래 설정에 승인된 알림톡 템플릿 코드를 넣어 주세요(원문은 설정 안에 있습니다)." : ""}` : "",
     !s.alertPhones ? "새 문의를 문자로 받을 담당자 휴대폰이 비어 있습니다 — 아래 설정에 넣으면 문의가 올 때마다 문자로 알려 드립니다." : !smsReady(env) ? "알리고 열쇠가 없어 담당자 문자 알림이 나가지 않습니다." : "",
-    !aiReady(env) ? "AI 열쇠(Anthropic API 키)가 없어 직접 쓴 질문에는 답하지 못하고 문의로 돌립니다. <a href=\"/super#s-keys\">운영사 콘솔 → 열쇠</a>에서 넣으세요." : "",
+    !aiReady(env) ? "AI 열쇠(Anthropic API 키)가 없어 직접 쓴 질문에는 답하지 못하고 문의로 돌립니다. <a href=\"/super#keys\">운영사 콘솔 → 열쇠</a>에서 넣으세요." : "",
     gate === "none" ? "카카오톡 채널 ID 가 비어 있어 채널 추가 안내와 카톡 상담 연결을 건너뜁니다." : "",
     !emailEnabled(env) ? "메일 발송(RESEND_API_KEY · MAIL_FROM)이 설정되지 않아 새 문의 알림과 답변 메일이 나가지 않습니다. 답변은 방문자가 상담창을 다시 열어야 보입니다." : "",
   ].filter(Boolean);
