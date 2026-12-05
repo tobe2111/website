@@ -57,7 +57,21 @@ jobs:
       - name: 검사 (브라우저 없이 되는 전부)
         run: npm run test:fast
 
+      # Cloudflare 가 가끔 일시 오류(예: code 10013 "unknown error")를 내 배포만 실패함 — 30초 쉬고 한 번 더
       - name: Cloudflare 배포
+        id: cf1
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: 잠깐 쉬고
+        if: steps.cf1.outcome == 'failure'
+        run: sleep 30
+
+      - name: Cloudflare 배포 (다시 한 번)
+        if: steps.cf1.outcome == 'failure'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
