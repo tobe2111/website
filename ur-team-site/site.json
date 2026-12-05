@@ -70,6 +70,7 @@
     "retentionDays": 365
   },
   "redirects": {
+    "/marketing/ad-report": "/marketing/ai-marketing/",
     "/home": "/",
     "/kr/distribution": "/distribution/",
     "/kr/export": "/distribution/#export",

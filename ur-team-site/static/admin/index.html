@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>매입 · 매출 장부 | 유어팀 관리자</title>
+<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css">
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--ink:#0f1216;--ink2:#353b44;--muted:#646b75;--line:#dfe3e8;--line2:#c9ced6;--accent:#1747e6;--bad:#a32020;--good:#11683a}
 *{box-sizing:border-box}
@@ -116,6 +117,37 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
   .sum b{font-size:21px}
 }
 .pchk{display:inline-flex!important;gap:6px;align-items:center;margin:0 14px 6px 0;font-weight:400;white-space:nowrap;font-size:13px}.pchk input{width:17px!important;height:17px!important;min-height:0!important;padding:0!important;margin:0;flex:none;accent-color:#1747e6}
+
+/* ── 2026-12 다듬기: Pretendard 실제로 불러오기 · 글자 크기와 굵기 정리 · 버튼 · 링크 버튼 · 줄 맞춤 ── */
+body{font-family:"Pretendard Variable",Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:14.5px;letter-spacing:-.01em;color:#111827}
+#pageTitle{font-weight:700;font-size:26px}
+h2{font-size:18px;font-weight:700;letter-spacing:-.02em}
+h3{font-size:15px;font-weight:700;margin-top:24px}
+.card{border-color:#e6e9ef;border-radius:16px;padding:24px 26px;box-shadow:0 1px 2px rgba(16,24,40,.03),0 4px 16px -8px rgba(16,24,40,.06)}
+.muted{color:#6b7280;font-size:13.5px}
+label{font-size:12.5px;font-weight:500;color:#6b7280;gap:6px}
+label.chk,.chk{font-size:13.5px;color:#374151;font-weight:500}
+input,select,textarea{min-height:42px;font-size:14.5px;border-color:#dde2ea;border-radius:10px;background:#fff;color:#111827}
+input::placeholder,textarea::placeholder{color:#a3aab5}
+select{appearance:none;-webkit-appearance:none;padding-right:34px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.4'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 18px;border:1px solid #dde2ea;border-radius:10px;background:#fff;color:#111827;font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap;line-height:1}
+.btn:hover{background:#f6f7fa;border-color:#c9ced8}
+a.btn,a.btn:visited{color:#111827;text-decoration:none}
+.btn.pri,a.btn.pri,a.btn.pri:visited{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.pri:hover{background:#0f36b8;border-color:#0f36b8}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px;border-radius:8px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.row{gap:8px 10px}
+.row>.btn,.row>a.btn{flex:none}
+th{font-size:12px;font-weight:600;color:#6b7280;letter-spacing:0}
+td{font-size:14px}
+.tag{font-weight:600;font-size:12px}
+.note{border-radius:12px}
+/* 원가표 줄: 이름표 · 금액 · 빼기 단추가 입력 칸과 같은 높이에 */
+.pc-line{align-items:end}
+.pc-line>.tag{align-self:end;display:inline-flex;align-items:center;justify-content:center;height:42px;border-radius:10px;background:#f3f5f9;color:#374151;font-size:12.5px}
+.pc-line>.pv,.pc-line>b,.pc-line>span:not(.tag){align-self:end;line-height:42px;font-variant-numeric:tabular-nums}
+.pc-line>.btn{align-self:end}
 </style>
 </head>
 <body>
@@ -133,6 +165,7 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
   <button role="tab" aria-selected="false" data-tab="tax"><i>%</i>세금 계산</button>
   <span class="navg" data-g="d">관리</span>
   <button role="tab" aria-selected="false" data-tab="vault" hidden><i>▣</i>모델 보관함</button>
+  <button role="tab" aria-selected="false" data-tab="adsai" hidden><i>◎</i>광고 AI 콘솔</button>
   <button role="tab" aria-selected="false" data-tab="set"><i>⚙</i>설정 · 백업</button>
 </nav><a class="out" href="logout">로그아웃</a></header>
 <main>
@@ -209,7 +242,26 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
 
 <section data-panel="inbox" hidden>
   <div class="card">
-    <div class="row" style="justify-content:space-between"><h2 style="margin:0">문의함</h2><div class="row"><label>상태<select id="ifl"><option value="">전체</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 견적 (3일+)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><button class="btn" type="button" id="iload">새로 고침</button></div></div>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">문의함</h2><div class="row"><label>상태<select id="ifl"><option value="">전체</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 견적 (3일+)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><button class="btn pri" type="button" id="inew">+ 결제 링크 만들기</button><button class="btn" type="button" id="iload">새로 고침</button></div></div>
+    <form id="inewf" class="card" hidden style="margin-top:12px;background:#f7f8fa">
+      <h3 style="margin-top:0">손님 결제 링크 만들기</h3>
+      <p class="muted">손님 이름과 금액만 넣으면 카드로 결제할 수 있는 링크가 만들어집니다. 카톡 · 문자로 보내면 손님이 링크에서 바로 결제하고, 결제되면 문의함 상태와 장부가 자동으로 바뀝니다.</p>
+      <div class="grid">
+        <label>손님 (업체명 · 담당자)<input name="name" maxlength="120" required placeholder="예: 유어팀 / 홍길동"></label>
+        <label>연락처 (선택)<input name="phone" maxlength="40" inputmode="tel" placeholder="010-0000-0000"></label>
+        <label>항목 이름<input name="item" maxlength="120" required placeholder="예: 3D프린팅 제작, 마케팅 대행 1개월"></label>
+        <label>결제 금액 (원)<input name="amount" type="number" min="100" step="1" required inputmode="numeric" placeholder="950000"></label>
+        <label id="inewKind">분야<select name="kind"><option value="3d">3D프린팅</option><option value="mkt">마케팅</option><option value="dist">국내 유통 · 해외 수출</option><option value="etc">기타</option></select></label>
+        <label class="chk" style="align-self:end"><input type="checkbox" name="vat" checked> 금액에 부가세 포함 (체크하면 적은 금액 그대로 결제)</label>
+      </div>
+      <label style="margin-top:10px">손님에게 보일 안내 (선택)<textarea name="message" rows="2" placeholder="예: 시제품 3개, 12월 10일 발송"></textarea></label>
+      <div class="row" style="margin-top:10px"><button class="btn pri" type="submit">결제 링크 만들기</button><button class="btn" type="button" id="inewx">닫기</button><span class="muted" id="inewMsg" role="status"></span></div>
+      <div id="inewOut" hidden style="margin-top:12px;padding:14px;background:#fff;border:1px solid #dfe3e8;border-radius:8px">
+        <p style="margin:0 0 8px"><b>결제 링크가 만들어졌습니다.</b> <span id="inewSum" class="muted"></span></p>
+        <div class="row"><input id="inewUrl" readonly style="flex:1;min-width:220px"><button class="btn pri" type="button" id="inewCopy">링크 복사</button><a class="btn" id="inewOpen" target="_blank" rel="noopener">열어 보기</a></div>
+        <p class="muted" style="margin:8px 0 0">이 링크를 손님에게 카톡이나 문자로 보내 주세요. 유효 기간은 14일입니다.</p>
+      </div>
+    </form>
     <p class="muted">홈페이지 상담 · 견적 신청서로 들어온 문의입니다. 메일과 같은 내용이 여기에도 쌓이고, 받은 날부터 365일 뒤 자동으로 지워집니다.</p>
     <div class="sum" id="iSum" style="margin-top:12px"></div>
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th>받은 때</th><th>이름 · 연락처</th><th>내용</th><th>상태</th><th class="n">금액</th></tr></thead><tbody id="irows"></tbody></table></div>
@@ -225,14 +277,14 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
     </div>
     <label style="margin-top:10px">메모 (고객에게 안 보임)<textarea id="idNotes" rows="3"></textarea></label>
     <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="idSave">저장</button><button class="btn" type="button" id="idFollow" hidden>연락했어요 (3일 뒤 다시 알림)</button><button class="btn" type="button" id="idDone">완료 처리 · 장부에 매출 기록</button><button class="btn" type="button" id="idDel">삭제</button><span class="muted" id="idMsg" role="status"></span></div>
-    <h3>외주 생산 (JLC) — 장비에 없는 소재</h3>
-    <p class="muted">JLC 홈페이지(jlc3dp.com)에서 이 파일 가격을 확인해 달러 금액을 넣으면, 즉시 견적 설정(마진 · 관부가세 · 환율)대로 손님 가격을 계산합니다. JLC 에 실제로 주문했으면 주문 번호도 넣어 두세요 — 누적 주문액(API 재신청 기준 $400)에 더해집니다.</p>
+    <h3>외주 생산 (JLC): 장비에 없는 소재</h3>
+    <p class="muted">JLC 홈페이지(jlc3dp.com)에서 이 파일 가격을 확인해 달러 금액을 넣으면, 즉시 견적 설정(마진 · 관부가세 · 환율)대로 손님 가격을 계산합니다. JLC 에 실제로 주문했으면 주문 번호도 넣어 두세요. 누적 주문액(API 재신청 기준 $400)에 더해집니다.</p>
     <div class="grid">
       <label>JLC 원가 (USD)<input id="xUsd" type="number" step="0.01" min="0" inputmode="decimal"></label>
       <label>배송비 (USD)<input id="xShip" type="number" step="0.01" min="0" inputmode="decimal"></label>
       <label>JLC 주문 번호 (주문했으면)<input id="xNo" maxlength="40"></label>
-      <label>해외 진행 단계 (상태가 '제작 중'일 때 손님에게 보임)<select id="xStage"><option value="">—</option><option value="factory">해외 공장 제작 중</option><option value="intl">국제 배송 중</option><option value="customs">통관 중</option></select></label>
-      <label>국제 배송사<select id="xCarrier"><option value="">—</option><option value="dhl">DHL</option><option value="fedex">FedEx</option><option value="ups">UPS</option><option value="ems">EMS(우체국)</option><option value="other">기타</option></select></label>
+      <label>해외 진행 단계 (상태가 '제작 중'일 때 손님에게 보임)<select id="xStage"><option value="">선택 안 함</option><option value="factory">해외 공장 제작 중</option><option value="intl">국제 배송 중</option><option value="customs">통관 중</option></select></label>
+      <label>국제 배송사<select id="xCarrier"><option value="">선택 안 함</option><option value="dhl">DHL</option><option value="fedex">FedEx</option><option value="ups">UPS</option><option value="ems">EMS(우체국)</option><option value="other">기타</option></select></label>
       <label>국제 송장 번호<input id="xTrack" maxlength="40"></label>
       <label>도착 예상일<input id="xEta" type="date"></label>
     </div>
@@ -320,6 +372,7 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
     <div class="row" style="margin-top:8px"><button class="btn pri" type="button" id="pcSave">저장</button><button class="btn" type="button" id="pcNew">새 제품</button><a class="btn" id="pcMargin" target="_blank" rel="noopener" href="https://margin.ur-team.com/">마진 계산기에서 보기 ↗</a><span class="muted" id="pcMsg" role="status"></span></div>
     <div class="scroll" style="margin-top:14px"><table><thead><tr><th>브랜드</th><th>제품</th><th class="n">개당 원가</th><th>고친 날</th><th></th></tr></thead><tbody id="pcRows"></tbody></table></div>
   </div>
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">모델 아카이브 (업체 주문용)</h2><p class="muted" style="margin:4px 0 0">온등 106종 · 아득 공룡 키트를 한 화면에서 찾고, 드라이브 폴더 열기와 중국 업체용 주문 메모 복사를 합니다.</p></div><a class="btn pri" href="/admin/archive/">모델 아카이브 열기 →</a></div></div>
   <div class="card"><h2>모델 보관함 (온등 · 아득 원본)</h2>
     <p class="muted">사장님 계정(기본 계정)에만 보이는 곳입니다. 다른 관리자 계정은 메뉴도 보이지 않고, 주소를 직접 쳐도 서버가 막습니다. 파일 하나에 24MB 까지 넣을 수 있습니다.</p>
     <p class="note" id="vIngest">확인 중…</p>
@@ -334,6 +387,8 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
     <div class="scroll" style="margin-top:10px"><table><thead><tr><th>넣은 때</th><th>브랜드</th><th>파일</th><th class="n">크기</th><th>메모</th><th>넣은 사람</th><th></th></tr></thead><tbody id="vRows"></tbody></table></div>
   </div>
 </section>
+
+<section data-panel="adsai" hidden><div id="adsaiBox"></div></section>
 
 <section data-panel="set" hidden>
   <div class="card" id="jlcCard"><h2>JLC (JLCPCB) 연결 확인</h2>
@@ -370,7 +425,7 @@ h2.dup{font-size:0;margin:0;height:0;overflow:hidden}
     <div class="row"><button class="btn" type="button" id="alertTest">시험 알림 보내기</button><span class="muted" id="alertMsg" role="status"></span></div>
   </div>
   <div class="card" id="usersCard" hidden><h2>관리자 계정</h2>
-    <p class="muted">이 관리자 화면에 들어올 수 있는 계정입니다. 계정마다 쓸 수 있는 메뉴를 체크해 주세요 — 체크하지 않은 메뉴는 그 계정에 보이지 않고 서버도 막습니다. '관리자 계정' · '모델 보관함' · 'JLC 연결 확인'은 사장님 계정만 쓸 수 있습니다. 계정을 지우면 그 사람은 바로 로그아웃됩니다. 비밀번호는 만든 사람이 직접 전해 주시고, 받은 사람은 로그인 뒤 '비밀번호 바꾸기'로 바꾸게 하세요.</p>
+    <p class="muted">이 관리자 화면에 들어올 수 있는 계정입니다. 계정마다 쓸 수 있는 메뉴를 체크해 주세요. 체크하지 않은 메뉴는 그 계정에 보이지 않고 서버도 막습니다. '관리자 계정' · '모델 보관함' · 'JLC 연결 확인'은 사장님 계정만 쓸 수 있습니다. 계정을 지우면 그 사람은 바로 로그아웃됩니다. 비밀번호는 만든 사람이 직접 전해 주시고, 받은 사람은 로그인 뒤 '비밀번호 바꾸기'로 바꾸게 하세요.</p>
     <div class="scroll"><table><thead><tr><th>아이디</th><th>이름</th><th>만든 날</th><th>쓸 수 있는 메뉴</th><th></th></tr></thead><tbody id="urows"></tbody></table></div>
     <form id="uadd" class="row" style="margin-top:12px"><label>아이디 (영문 소문자 · 숫자 3자 이상)<input name="id" autocomplete="off" pattern="[a-z0-9][a-z0-9_.\-]{2,29}" required></label><label>이름 (메모)<input name="name" maxlength="30"></label><label>비밀번호 (10자 이상)<input type="password" name="pw" minlength="10" autocomplete="new-password" required></label><div id="uaddP" style="flex-basis:100%"></div><button class="btn pri">계정 만들기</button><span class="muted" id="uMsg" role="status"></span></form>
   </div>
@@ -394,7 +449,7 @@ const TABP = { dash: "dash", inbox: "inbox", quote: "quote", subs: "subs", stats
 function drawPass() { $("#passState").textContent = ME.toolPass ? "이 기기: 무제한 켜짐 ✓" : "이 기기: 꺼짐"; $("#passOn").hidden = ME.toolPass; $("#passOff").hidden = !ME.toolPass; }
 async function setPass(on) { const r = await fetch("/api/admin/tool-pass", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ on }) }); if (r.ok) { ME.toolPass = on; drawPass(); } }
 function applyPerms() {
-  $$("[data-tab]").forEach((b) => { const k = b.dataset.tab; b.hidden = k === "vault" ? !ME.owner : k === "set" ? false : !can(TABP[k]); });
+  $$("[data-tab]").forEach((b) => { const k = b.dataset.tab; b.hidden = k === "vault" || k === "adsai" ? !ME.owner : k === "set" ? false : k === "inbox" ? !(can("inbox") || can("p3")) : !can(TABP[k]); });
   $$(".navg").forEach((g) => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains("navg")) { if (!n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; });
   $("#jlcCard").hidden = !ME.owner; $("#passCard").hidden = false; drawPass(); $("#bkCard").hidden = !LEDGER; $("#idDone").textContent = LEDGER ? "완료 처리 · 장부에 매출 기록" : "완료 처리";
 }
@@ -604,6 +659,25 @@ async function xCalc() {
 ["#xUsd", "#xShip"].forEach((q) => $(q).addEventListener("input", xCalc));
 $("#xAdd").addEventListener("click", () => { if (!xKrw) return; const blank = [...$("#qItems").children].find((d) => !d.querySelector(".qp").value.trim());
   if (blank) { blank.querySelector(".qp").value = xKrw; blank.querySelector(".qn").value = blank.querySelector(".qn").value.trim() || "3D프린팅 제작 (특수 소재)"; } else qRow({ name: "3D프린팅 제작 (특수 소재)", qty: 1, price: xKrw }); $("#qVat").checked = true; $("#idAmount").value = xKrw; $("#xOut").insertAdjacentHTML("beforeend", "<br>견적서 항목에 넣었습니다(단가에 부가세 포함으로 표시)."); });
+// 손님 결제 링크 만들기: 문의함에 손님을 넣고(관리자 직접 추가) 견적서 한 장을 바로 만들어 /q/ 결제 링크를 준다
+// (3D 전용 계정은 3D프린팅으로만 만들어진다 — 서버가 정함)
+$("#inew").addEventListener("click", () => { const f = $("#inewf"); f.hidden = !f.hidden; $("#inewKind").hidden = !ME.owner && !ME.perms.includes("inbox"); if (!f.hidden) f.querySelector("[name=name]").focus(); });
+$("#inewx").addEventListener("click", () => { $("#inewf").hidden = true; });
+$("#inewCopy").addEventListener("click", async () => { const u = $("#inewUrl"); try { await navigator.clipboard.writeText(u.value); } catch (e) { u.select(); document.execCommand("copy"); } $("#inewCopy").textContent = "복사했습니다"; setTimeout(() => { $("#inewCopy").textContent = "링크 복사"; }, 1500); });
+$("#inewf").addEventListener("submit", async (e) => {
+  e.preventDefault(); const f = e.target, v = (n) => f.querySelector(`[name="${n}"]`).value.trim(), amount = Math.round(+v("amount") || 0);
+  if (amount < 100) { $("#inewMsg").textContent = "금액은 100원 이상이어야 합니다."; return; }
+  $("#inewMsg").textContent = "만드는 중…"; $("#inewOut").hidden = true;
+  const post = async (url, body) => (await fetch(url, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json().catch(() => ({}));
+  const L = await post("/api/admin/leads", { name: v("name"), phone: v("phone"), kind: f.querySelector("[name=kind]").value, message: [v("item"), won(amount) + "원", v("message")].filter(Boolean).join(" · ") });
+  if (!L.ok) { $("#inewMsg").textContent = L.error === "name" ? "손님 이름을 적어 주세요." : "만들지 못했습니다. 다시 시도해 주세요."; return; }
+  const Q = await post("/api/admin/qdocs", { lead: L.lead.id, customer: v("name"), items: [{ name: v("item") || "결제", qty: 1, price: amount }], vatIncluded: f.querySelector("[name=vat]").checked, validDays: 14, memo: v("message") });
+  if (!Q.ok) { $("#inewMsg").textContent = "손님은 문의함에 넣었지만 결제 링크를 만들지 못했습니다. 문의함에서 견적서를 만들어 주세요."; return; }
+  $("#inewMsg").textContent = ""; $("#inewOut").hidden = false; $("#inewUrl").value = Q.url; $("#inewOpen").href = Q.url;
+  $("#inewSum").textContent = `결제 금액 ${won(Q.sum.total)}원 (공급가액 ${won(Q.sum.supply)} + 부가세 ${won(Q.sum.vat)})`;
+  L.lead.qdoc = Q.id; L.lead.status = "quoted"; L.lead.amount = Q.sum.total; LEADS = [L.lead, ...LEADS]; drawInbox();
+  ["name", "phone", "item", "amount", "message"].forEach((n) => { f.querySelector(`[name="${n}"]`).value = ""; });
+});
 function openLead(id) {
   cur = LEADS.find((l) => l.id === id); if (!cur) return;
   $("#idet").hidden = false; $("#idTitle").textContent = `${cur.name || "이름 없음"} · ${tKST(cur.at)}`;
@@ -617,7 +691,7 @@ function openLead(id) {
   const x = cur.ext || {}; $("#xUsd").value = x.usd || ""; $("#xShip").value = x.ship || ""; $("#xNo").value = x.no || ""; $("#xStage").value = x.stage || ""; $("#xCarrier").value = x.carrier || ""; $("#xTrack").value = x.track || ""; $("#xEta").value = x.eta || ""; xCalc();
   { const q = cur.status === "quoted", days = Math.floor((Date.now() - (cur.quotedAt || cur.updatedAt || cur.at)) / 864e5);
     $("#idFollow").hidden = !q;
-    if (q) $("#idBody").insertAdjacentHTML("afterbegin", `<p class="note${stale(cur) ? " warn" : ""}">견적을 보낸 지 ${days}일${cur.followAt ? ` · 마지막 연락 ${tKST(cur.followAt).slice(0, 10)}` : ""}${stale(cur) ? " — 답이 없어요. 전화나 문자로 한 번 연락해 보세요." : ""}</p>`); }
+    if (q) $("#idBody").insertAdjacentHTML("afterbegin", `<p class="note${stale(cur) ? " warn" : ""}">견적을 보낸 지 ${days}일${cur.followAt ? ` · 마지막 연락 ${tKST(cur.followAt).slice(0, 10)}` : ""}${stale(cur) ? ". 답이 없어요. 전화나 문자로 한 번 연락해 보세요." : ""}</p>`); }
   $("#idet").scrollIntoView({ behavior: "smooth" });
 }
 $("#idClose").addEventListener("click", () => { $("#idet").hidden = true; });
@@ -674,15 +748,15 @@ async function dash() {
   const tn = (p) => TOOLN[p] || p;
   $("#dTools").innerHTML = Object.entries(by).sort((a, b) => b[1].lead - a[1].lead || b[1].open - a[1].open).slice(0, 10).map(([p, v]) => `<tr><td>${esc(tn(p))}</td><td class="n">${won(v.open)}</td><td class="n">${won(v.lead)}</td><td class="n">${v.open ? (v.lead / v.open * 100).toFixed(1) + "%" : "-"}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">이 달 도구 기록이 없습니다.</td></tr>';
   const todo = [], c = (k) => LEADS.filter((l) => l.status === k).length;
-  if (c("new")) todo.push(`답하지 않은 새 문의 ${c("new")}건 — '문의함'에서 견적서를 보내 주세요.`);
-  { const st = LEADS.filter((l) => stale(l)); if (st.length) todo.push(`견적 보내고 3일 넘게 답이 없는 손님 ${st.length}명 (${st.slice(0, 3).map((l) => l.name || "이름 없음").join(", ")}${st.length > 3 ? " 외" : ""}) — 문의함 '답 없는 견적'에서 연락해 보세요.`); }
+  if (c("new")) todo.push(`답하지 않은 새 문의 ${c("new")}건. '문의함'에서 견적서를 보내 주세요.`);
+  { const st = LEADS.filter((l) => stale(l)); if (st.length) todo.push(`견적 보내고 3일 넘게 답이 없는 손님 ${st.length}명 (${st.slice(0, 3).map((l) => l.name || "이름 없음").join(", ")}${st.length > 3 ? " 외" : ""}), 문의함 '답 없는 견적'에서 연락해 보세요.`); }
   if (c("accepted")) todo.push(`주문 확정 후 입금 확인을 기다리는 건 ${c("accepted")}건`);
   if (c("paid")) todo.push(`결제 완료 · 제작 시작 전 ${c("paid")}건`);
-  if (c("making")) todo.push(`제작 중 ${c("making")}건 — 발송하면 택배사 · 송장 번호를 넣어 주세요.`);
+  if (c("making")) todo.push(`제작 중 ${c("making")}건. 발송하면 택배사 · 송장 번호를 넣어 주세요.`);
   $("#dTodo").innerHTML = (todo.length ? todo : ["밀린 일이 없습니다."]).map((t) => `<li>${esc(t)}</li>`).join("");
   { // JLC 누적 주문 (3D API 재신청 기준 $400): 문의함의 외주 주문 + 설정의 이전 주문
     const c = await qcfg(), base = (c && c.jlcBase) || 0, ex = LEADS.filter((l) => l.ext && l.ext.no), sum = base + ex.reduce((s, l) => s + (l.ext.usd || 0) + (l.ext.ship || 0), 0), pct = Math.min(100, sum / 400 * 100);
-    $("#dJlc").innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>$${sum.toFixed(2)} / $400</b><span class="muted">${sum >= 400 ? "기준을 넘었습니다 — JLCAPI 에서 3D 권한을 다시 신청하세요." : `남은 금액 $${(400 - sum).toFixed(2)} · 외주 주문 ${ex.length}건${base ? ` + 이전 주문 $${base.toFixed(2)}` : ""}`}</span></div><div style="background:#e9f0ff;height:12px;margin-top:8px;border-radius:6px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${sum >= 400 ? "#1b8a3f" : "#1747e6"}"></div></div>`;
+    $("#dJlc").innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>$${sum.toFixed(2)} / $400</b><span class="muted">${sum >= 400 ? "기준을 넘었습니다. JLCAPI 에서 3D 권한을 다시 신청하세요." : `남은 금액 $${(400 - sum).toFixed(2)} · 외주 주문 ${ex.length}건${base ? ` + 이전 주문 $${base.toFixed(2)}` : ""}`}</span></div><div style="background:#e9f0ff;height:12px;margin-top:8px;border-radius:6px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${sum >= 400 ? "#1b8a3f" : "#1747e6"}"></div></div>`;
   }
 }
 $("#dm").addEventListener("change", dash);
@@ -762,6 +836,18 @@ async function subs() {
 }
 document.querySelectorAll("[data-tab=subs]").forEach((b) => b.addEventListener("click", subs));
 // ── 탭 ─────────────────────────────────────────────────
+// 광고 AI 콘솔: 사장님 계정(tobe2111)에게만 링크와 안내를 그린다. '콘솔 열기'는 /admin/ads-go 로 바로 로그인해 들어간다
+function adsai() { if (!ME.owner || $("#adsaiBox").childElementCount) return; const C = "/admin/ads-go";
+  $("#adsaiBox").innerHTML = `<div class="card"><h2>네이버 광고 AI 운영사 콘솔</h2>
+    <p class="muted">고객사 추가 · 네이버 광고 API 키(엑세스 라이선스 · 비밀키) 넣기 · 자동 운영 켜기 · 리포트 링크 만들기를 하는 곳입니다. 이 탭은 tobe2111 계정에만 보입니다.</p>
+    <p style="margin:16px 0"><a class="btn" href="${C}" target="_blank" rel="noopener noreferrer">콘솔 열기 ↗</a></p>
+    <ol style="line-height:1.9;padding-left:1.2em;margin:0">
+      <li><b>새 고객사</b>: 콘솔 → <b>고객 추가</b>에 그 고객사 광고 계정의 키 세 개(고객 ID · 엑세스 라이선스 · 비밀키)를 넣습니다. 키는 네이버 광고 → 도구 → API 사용 관리에서 복사합니다.</li>
+      <li><b>이미 있는 고객사</b>: 콘솔 고객 목록에서 그 고객의 <b>⚙ 설정</b>을 눌러 키를 바꿉니다.</li>
+      <li>키는 이 두 곳에만 넣습니다. 채팅 · 메일 · 메신저에 붙이지 마세요. 새어 나갔으면 네이버에서 다시 발급받아 바꿔 넣으면 예전 키는 막힙니다.</li>
+      <li>“콘솔 열기”를 누르면 따로 로그인하지 않고 바로 들어갑니다(12시간 동안, 광고 콘솔 화면에서만 통함). 다른 길로 콘솔을 열면 원래대로 운영자 로그인을 합니다.</li>
+    </ol></div>`; }
+document.querySelectorAll("[data-tab=adsai]").forEach((b) => b.addEventListener("click", adsai));
 function tab(k) { const cur = document.querySelector(`[data-tab="${k}"]`); if (cur) { $("#pageTitle").textContent = [...cur.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(); cur.scrollIntoView({ block: "nearest", inline: "center" }); try { history.replaceState(null, "", "#" + k); } catch (e) {} } $$("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === k))); $("#where").hidden = !["add", "list", "tax"].includes(k); { const t = $("#pageTitle").textContent, pn = document.querySelector(`[data-panel="${k}"]`), h = pn && pn.querySelector("h2"); if (h && h.textContent.trim() === t) h.classList.add("dup"); } $$("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== k; }); }
 $$("[data-tab]").forEach((b) => b.addEventListener("click", () => tab(b.dataset.tab)));
 $("#passOn").addEventListener("click", () => setPass(true)); $("#passOff").addEventListener("click", () => setPass(false));

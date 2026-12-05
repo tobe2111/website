@@ -82,6 +82,12 @@
 - 2026-11-30: **브랜드 제품 원가표**(관리자 → 모델 보관함 탭, `tobe2111` 만, KV `prod:`) — 자체 출력(g × 원/g) · 외주 JLC(USD → 관부가세 · 환율, 마진 없음) · 부품 줄로 개당 원가.
   '마진 계산기에서 보기'는 별도 저장소 `tobe2111/margin-calculator`(margin.ur-team.com, 공개 · 로그인 없음)로 `?n=제품명&p=원가` 만 넘긴다 — 원가 내역은 공개 쪽에 저장하지 않는다.
   계획: JLC 3D API 승인 뒤 외주 줄의 USD 원가를 보관함 모델 파일로 자동 조회(`/api/quote/*` 재사용).
+- 2026-12-02: **모델 아카이브**(`/admin/archive/`, `tobe2111` 만) — 온등 106종 · 아득 JLC 24판을 사진 · 드라이브 폴더 · 업체 주문 메모(영 · 중)로 한 화면에.
+  3D 파일은 구글 드라이브에 그대로 두고, 목록은 **비공개** `tobe2111/dino-kits` 의 `공통/모델아카이브/make_archive.py` 가 만든 `archive-data.json` 을
+  페이지의 '목록 파일 올리기'로 KV `archive:data` 에 넣는다(`/api/admin/archive` GET · PUT). **이 저장소는 공개라 목록 · 사진 · 드라이브 주소를 여기 넣지 않는다.**
+  자동 갱신: dino-kits 의 Actions `model-archive.yml` 이 재료(온등 관리대장 CSV · 사진, 아득 JLC 목록 · 부품표 · 사진)가 바뀔 때 목록을 다시 만들어
+  `PUT /api/archive/ingest`(Authorization: Bearer = Pages Secret `ARCHIVE_KEY` = dino-kits Actions Secret `ARCHIVE_KEY`)로 보낸다. 열쇠가 없으면 꺼짐(503) · 목록만 바꿀 수 있음.
+  온등 관리대장 · 통합 안내 문서는 드라이브에 있으니, 갱신 요청을 받은 세션이 드라이브에서 CSV · 사진을 받아 dino-kits `공통/모델아카이브/` 에 넣고 푸시한다.
 - 2026-11-30: 관리자 계정(`tobe2111` · 추가 계정 `mechanic` 등 모두) 3D 도구 무제한 — 관리자 로그인 때 1년짜리 `ut_owner` 쿠키(Domain=ur-team.com, 서명 열쇠 = 관리자 비밀번호에서 나온 값)를 남기고 `/api/tools/use` · `/api/me` 가 통과시킨다.
   관리자 → 설정 · 백업 → '3D 도구 무제한' 카드에서 기기별로 켜고 끈다. 비밀번호를 바꾸면 모든 기기에서 풀린다.
 - 2026-11-30: GitHub Secret `TOOLS_CRON_KEY` 확인 — 수동 실행 응답 200(키 일치). 정기 작업은 **기본 갈래**(seocho)에 있어야 돌아서 `tools-sub-renew.yml` 을 그 갈래에도 넣음.

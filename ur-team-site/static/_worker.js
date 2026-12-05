@@ -17,11 +17,23 @@ const J = (o, cache) => new Response(JSON.stringify(o), { headers: { "content-ty
 const BRIDGE_HOST = "homepage.ur-team.com";
 const UPSTREAM = "https://website.tobe211167.workers.dev";
 const BRIDGE_MAP = { "/": "/service", "/terms": "/service/terms", "/refund": "/service/refund", "/privacy": "/service/privacy", "/order": "/service/order" };
-async function bridge(req, url) {
+// ads.ur-team.com → 같은 엔진의 광고 실마진 리포트(/ads · /super/ads). 첫 화면(/)은 /ads 로 보낸다.
+// homepage.ur-team.com 은 토스 결제 심사에 등록한 주소라 광고 화면을 보이지 않는다 — /ads · /super/ads 는 ads 주소로 옮긴다.
+const ADS_HOST = "ads.ur-team.com";
+const ADS_PATH = /^\/(ads|super\/ads)(\/|$)/;
+async function bridge(req, url, map, sameSite) {
   const here = url.origin;
-  const path = BRIDGE_MAP[url.pathname] || url.pathname;
+  const path = (map && map[url.pathname]) || url.pathname;
   const headers = new Headers(req.headers);
   headers.delete("host");
+  // 상담 챗봇: 엔진이 하루 질문 수를 방문자마다 센다 — 다리를 거치면 다리의 주소로 보일 수 있어 방문자 주소를 따로 실어 보낸다
+  if (url.pathname.startsWith("/chat/")) headers.set("x-chat-visitor", req.headers.get("cf-connecting-ip") || "");
+  // (ads 주소만) 엔진은 폼 · 버튼 요청의 Origin 이 자기 주소와 같은지 본다(다른 사이트 요청 차단). 다리를 거친 같은 사이트 요청은 엔진 주소로 바꿔 넘긴다.
+  if (sameSite) {
+    if (headers.get("origin") === here) headers.set("origin", UPSTREAM);
+    const ref = headers.get("referer");
+    if (ref && ref.startsWith(here + "/")) headers.set("referer", UPSTREAM + ref.slice(here.length));
+  }
   const init = { method: req.method, headers, redirect: "manual" };
   if (req.method !== "GET" && req.method !== "HEAD") init.body = await req.arrayBuffer();
   const res = await fetch(UPSTREAM + path + url.search, init);
@@ -68,9 +80,11 @@ async function sessKey(env) { const c = await creds(env); return unhex(c.verify)
 // 추가 관리자 계정 (KV admin:users). 계정마다 쓸 수 있는 메뉴(perms)를 사장님 계정이 정한다.
 // 서버가 주소마다 권한을 확인하므로, 화면에서 메뉴를 숨기는 것만으로 끝나지 않는다.
 // 사장님 계정만: 관리자 계정 · 모델 보관함(온등 · 아득 원본) · JLC 연결 시험. perms 가 없는 계정은 DEFAULT_PERMS.
-const PERMS = { dash: "한눈에", inbox: "문의함 · 견적서 · 배송", stats: "도구 통계", quote: "즉시 견적 설정", subs: "구독", ledger: "장부 · 세금 · 백업", settings: "단가 설정" };
+const PERMS = { dash: "한눈에", inbox: "문의함 · 견적서 · 배송", p3: "문의함 · 3D프린팅 문의만", stats: "도구 통계", quote: "즉시 견적 설정", subs: "구독", ledger: "장부 · 세금 · 백업", settings: "단가 설정" };
 const DEFAULT_PERMS = ["dash", "inbox", "stats"];
-const permsOf = (u) => (u && Array.isArray(u.perms) ? u.perms.filter((k) => k in PERMS) : DEFAULT_PERMS);
+// 김성균(mechanic) 계정은 사장님이 따로 정하기 전까지 3D프린팅 일만 본다(2026-12-02 사장님 요청). 관리자 계정 카드에서 체크를 바꾸면(u.custom) 그 값이 우선한다.
+const ACCOUNT_DEFAULT = { mechanic: ["p3", "stats", "quote"] };
+const permsOf = (u) => (u && ACCOUNT_DEFAULT[u.id] && !u.custom ? ACCOUNT_DEFAULT[u.id] : u && Array.isArray(u.perms) ? u.perms.filter((k) => k in PERMS) : DEFAULT_PERMS);
 async function adminUsers(env) { const kv = store(env); if (!kv) return []; try { return ((await kv.get("admin:users", "json")) || {}).list || []; } catch { return []; } }
 const ADMIN_UID = /^[a-z0-9][a-z0-9_.-]{2,29}$/;
 // 돌려주는 값: 로그인한 아이디(사장님이면 ADMIN_ID) 또는 false
@@ -100,6 +114,15 @@ async function ownerPass(req, env) {
   if (pt.length < 2 || pt.length > 3 || !(Number(exp) > Date.now())) return false;
   try { if (!same(sig, await hmac(await sessKey(env), "owner|" + exp + (uid ? "|" + uid : "")))) return false; } catch { return false; }
   return !uid || (await adminUsers(env)).some((u) => u.id === uid);
+}
+// 광고 콘솔(엔진)이 되묻는 곳: '이 입장권, 유어팀 관리자(사장님)가 1분 안에 만든 게 맞나?' — 맞으면 사장님 아이디만 돌려준다
+async function ssoCheck(env, url) {
+  const t = String(url.searchParams.get("t") || ""), m = /^(\d{13})\.([0-9a-f]{32})\.([A-Za-z0-9_-]{40,50})$/.exec(t);
+  const H = { "content-type": "application/json", "cache-control": "no-store" };
+  if (!m || !(Number(m[1]) > Date.now()) || Number(m[1]) > Date.now() + 120e3) return new Response('{"ok":false}', { status: 400, headers: H });
+  let good = false;
+  try { good = same(m[3], await hmac(await sessKey(env), "adsgo|" + m[1] + "|" + m[2])); } catch { good = false; }
+  return new Response(JSON.stringify(good ? { ok: true, id: ADMIN_ID } : { ok: false }), { status: good ? 200 : 403, headers: H });
 }
 const tries = new Map();
 const HTML_HEAD = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "x-frame-options": "DENY", "referrer-policy": "same-origin" };
@@ -144,11 +167,23 @@ async function admin(req, env, url) {
   const perms = owner ? Object.keys(PERMS) : permsOf((await adminUsers(env)).find((u) => u.id === who));
   { // 주소별로 필요한 권한. "owner" 는 사장님 계정만
     const read = req.method === "GET";
-    const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash"] : ["inbox"], "/api/admin/lead-file": ["inbox"], "/api/admin/qdocs": ["inbox"], "/api/admin/bank": ["inbox"],
-      "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner" };
+    const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
+      "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
+      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  }
+  if (p === "/admin/archive" || p === "/admin/archive/") { // 온등 · 아득 모델 아카이브 — 사장님 계정만. 목록은 KV archive:data (아래 /api/admin/archive)
+    if (!owner) return new Response("사장님 계정만 쓸 수 있습니다.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+    const page = await env.ASSETS.fetch(new Request(new URL("/admin/archive/", url.origin), { headers: req.headers }));
+    const h = new Headers(page.headers); for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v); h.delete("content-length");
+    return new Response(page.body, { status: page.status, headers: h });
+  }
+  if (p === "/admin/ads-go") { // 광고 AI 콘솔로 한 번에 들어가기 — 사장님 계정만. 1분짜리 일회용 입장권을 서명해 엔진으로 보낸다(엔진이 /api/sso-check 로 되묻는다)
+    if (!owner) return new Response("사장님 계정만 쓸 수 있습니다.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+    const exp = String(Date.now() + 60e3), nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
+    const sig = await hmac(await sessKey(env), "adsgo|" + exp + "|" + nonce);
+    return new Response(null, { status: 303, headers: { location: "https://" + ADS_HOST + "/super/sso?t=" + exp + "." + nonce + "." + sig, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
   }
   if (p === "/api/admin/data") {
     if (req.method === "GET") {
@@ -186,11 +221,26 @@ async function admin(req, env, url) {
       return J({ ok: true, price: out });
     }
   }
+  // '문의함 · 3D프린팅 문의만' 권한(p3)만 있는 계정: 3D프린팅 문의 · 그 견적서만 보고 고칠 수 있다
+  const only3d = !owner && !perms.includes("inbox") && perms.includes("p3");
+  const NOPERM = () => new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   if (p === "/api/admin/leads") { // 문의함
     if (!kv) return J({ kv: false });
-    if (req.method === "GET") return J({ kv: true, rows: await listJson(kv, "lead:", 500) });
+    if (req.method === "GET") { const rows = await listJson(kv, "lead:", 500); return J({ kv: true, rows: only3d ? rows.filter(is3dLead) : rows }); }
     const b = await req.json().catch(() => ({})), id = String(b.id || "");
+    if (req.method === "POST") { // 관리자가 직접 추가하는 문의 (전화 · 카톡으로 받은 손님) — 바로 계산기 · 견적서를 쓸 수 있게
+      const now = Date.now(), s = (v, n) => String(v || "").trim().slice(0, n);
+      const kind = only3d ? "3d" : ({ "3d": 1, mkt: 1, dist: 1, etc: 1 }[b.kind] ? b.kind : "etc");
+      const KIND = { "3d": ["/3d-printing/", "3D프린팅 제작"], mkt: ["/marketing/", "마케팅"], dist: ["/distribution/", "국내 유통 · 해외 수출"], etc: ["", "기타"] }[kind];
+      const L = { status: "new", at: now, notes: "", manual: true, name: s(b.name, 120), phone: s(b.phone, 40), email: s(b.email, 120),
+        page: KIND[0] ? KIND[0] + " (관리자 직접 추가)" : "관리자 직접 추가", message: `관심 분야: ${KIND[1]}` + (s(b.message, 4000) ? "\n" + s(b.message, 4000) : "") };
+      if (!L.name && !L.phone) return J({ error: "name" });
+      const nid = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
+      await kv.put("lead:" + nid, JSON.stringify(L), { expirationTtl: LEAD_TTL });
+      return J({ ok: true, lead: { id: nid, ...L } });
+    }
     if (!/^[\w-]{6,40}$/.test(id)) return J({ error: "id" });
+    if (only3d && !is3dLead(await kv.get("lead:" + id, "json"))) return NOPERM();
     if (req.method === "DELETE") { await kv.delete("lead:" + id); await kv.delete("leadfile:" + id); return J({ ok: true }); }
     const L = await kv.get("lead:" + id, "json"); if (!L) return J({ error: "none" });
     const was = L.status;
@@ -209,14 +259,21 @@ async function admin(req, env, url) {
   }
   if (p === "/api/admin/lead-file") {
     const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,40}$/.test(id)) return new Response("", { status: 404 });
+    if (only3d && !is3dLead(await kv.get("lead:" + id, "json"))) return NOPERM();
     const r = await kv.getWithMetadata("leadfile:" + id, "arrayBuffer"); if (!r || !r.value) return new Response("", { status: 404 });
     const name = (r.metadata && r.metadata.name) || "file";
     return new Response(r.value, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, "cache-control": "no-store", "x-file-name": encodeURIComponent(name) } });
   }
   if (p === "/api/admin/qdocs") { // 견적서
     if (!kv) return J({ kv: false });
-    if (req.method === "GET") return J({ kv: true, rows: await listJson(kv, "qdoc:", 300) });
+    if (req.method === "GET") {
+      const rows = await listJson(kv, "qdoc:", 300);
+      if (!only3d) return J({ kv: true, rows });
+      const ok = new Set((await listJson(kv, "lead:", 500)).filter(is3dLead).map((l) => l.id));
+      return J({ kv: true, rows: rows.filter((q) => q.lead && ok.has(q.lead)) });
+    }
     const b = await req.json().catch(() => ({}));
+    if (only3d && !is3dLead(await kv.get("lead:" + String(b.lead || ""), "json").catch(() => null))) return NOPERM();
     const items = (Array.isArray(b.items) ? b.items : []).slice(0, 30).map((it) => ({ name: String(it.name || "").slice(0, 120), qty: Math.max(0, Math.round(+it.qty || 0)), price: Math.max(0, Math.round(+it.price || 0)) })).filter((it) => it.name && it.qty);
     if (!items.length) return J({ error: "items" });
     const id = rid(20), now = Date.now();
@@ -297,6 +354,14 @@ async function admin(req, env, url) {
     const cfg = await quoteCfg(env);
     return J({ kv: true, saved, rows: await listJson(kv, "prod:", 300), fx: (await fxRate(env, cfg)).rate, customs: cfg.customs, ship: cfg.ship });
   }
+  // ── 모델 아카이브 목록 (사장님 계정만): 비공개 dino-kits 의 make_archive.py 가 만든 archive-data.json 을 통째로 보관 ──
+  // 3D 파일은 구글 드라이브에 두고 여기엔 제품 정보 · 드라이브 주소 · 업체 주문 사양만. 공개 저장소에는 이 목록을 넣지 않는다.
+  if (p === "/api/admin/archive") {
+    if (!kv) return J({ kv: false });
+    if (req.method === "PUT") return archiveSave(kv, await req.text(), who);
+    const r = await kv.getWithMetadata("archive:data", "text");
+    return new Response(`{"kv":true,"auto":${!!String(env.ARCHIVE_KEY || "").trim()},"meta":${JSON.stringify(r.metadata || null)},"data":${r.value || "null"}}`, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+  }
   if (p === "/api/admin/vault-file") {
     const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,60}$/.test(id)) return new Response("", { status: 404 });
     const r = await kv.getWithMetadata("vaultf:" + id, "arrayBuffer"); if (!r || !r.value) return new Response("", { status: 404 });
@@ -320,7 +385,7 @@ async function admin(req, env, url) {
     } else if (req.method === "PUT") { // 권한 바꾸기
       const b = await req.json().catch(() => ({})), u = list.find((x) => x.id === String(b.id || ""));
       if (!u) return J({ error: "none" });
-      u.perms = (Array.isArray(b.perms) ? b.perms : []).filter((k) => k in PERMS);
+      u.perms = (Array.isArray(b.perms) ? b.perms : []).filter((k) => k in PERMS); u.custom = true; // 사장님이 직접 정한 권한 — 계정별 기본값보다 우선
       await kv.put("admin:users", JSON.stringify({ list }));
     } else if (req.method === "DELETE") {
       const id = url.searchParams.get("id") || ""; list = list.filter((u) => u.id !== id);
@@ -484,6 +549,13 @@ async function quote(req, env, url) {
 // 보관 기간은 개인정보처리방침의 보유 기간(365일)과 같게 KV 자동 만료로 지운다.
 const LEAD_TTL = 365 * 86400;
 const ORG = { name: "유어팀", ceo: "정지원", biz: "479-09-02930", addr: "서울특별시 강남구 남부순환로359길 14, 3F", phone: "0503-7151-4726", email: "jiwon@ur-team.com", kakao: "https://pf.kakao.com/_AITdn/chat" };
+// 3D프린팅 문의인지: 문의를 남긴 페이지 · 내용 · 첨부 파일 · 외주(JLC) 기록으로 가른다
+function is3dLead(L) {
+  if (!L) return false;
+  if (L.ext) return true;
+  if (L.file && /\.(stl|step|stp|iges|igs|3mf|obj|glb|gltf|ply|amf|zip)$/i.test(L.file.name || "")) return true;
+  return /\/3d-|3D ?프린팅|3D ?출력|3D ?모델링|STL|STEP|IGES|필라멘트|레진/i.test((L.page || "") + " " + (L.message || ""));
+}
 const LEAD_KEYS = ["name", "phone", "email", "message", "budget", "funnel", "utm_source", "utm_medium", "utm_campaign", "referrer", "page", "lang"];
 const rid = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => NONCE_CH[b % 62]).join("");
 const lhits = new Map();
@@ -595,8 +667,11 @@ async function qdocPublic(req, env, url) {
     await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
     // 장부에 카드 매출 기록 (관리자 장부와 같은 저장 공간)
     let ledgerId = "";
+    // 장부의 '사업' 칸: 견적에 이어진 문의가 어느 분야인지로 정한다 (3D · 마케팅 · 유통 · 수출 · 그 밖은 공통)
+    const QL = q.lead ? await kv.get("lead:" + q.lead, "json").catch(() => null) : null;
+    const biz = !QL || is3dLead(QL) ? "3D프린팅" : /\/marketing\/|마케팅/.test((QL.page || "") + (QL.message || "")) ? "마케팅" : /\/distribution\/|유통|수출/.test((QL.page || "") + (QL.message || "")) ? "유통 · 수출" : "공통";
     try { const L = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }; ledgerId = crypto.randomUUID();
-      L.rows.push({ id: ledgerId, date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz: "3D프린팅", partner: String(q.customer || ""), item: "견적 " + q.no + " 카드 결제", supply: sm.supply, vat: sm.vat, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid, at: now });
+      L.rows.push({ id: ledgerId, date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz, partner: String(q.customer || ""), item: "견적 " + q.no + " 카드 결제", supply: sm.supply, vat: sm.vat, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid, at: now });
       await kv.put("admin:ledger", JSON.stringify(L)); } catch { ledgerId = ""; }
     await ownerAlert(env, `견적 ${q.no} 카드 결제 완료 ${won0(sm.total)}원 · ${q.customer || ""}`).catch(() => {});
     if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "paid"; L.amount = sm.total; if (ledgerId) L.ledgerId = ledgerId; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
@@ -671,6 +746,23 @@ async function vaultList(kv) {
   return rows.sort((a, b) => (b.at || 0) - (a.at || 0));
 }
 // 자동 보관: 다른 작업(작업 세션 · 스크립트)이 열쇠(VAULT_KEY, Cloudflare Secret)를 들고 파일을 넣는다. 열쇠가 없으면 꺼져 있다
+// ── 모델 아카이브 목록 저장 (관리자 화면의 '목록 파일 올리기' · 자동 갱신 공용) ──
+async function archiveSave(kv, t, by) {
+  const bad = (e, st) => new Response(`{"error":"${e}"}`, { status: st, headers: { "content-type": "application/json" } });
+  if (t.length > 8e6) return bad("big", 413);
+  let d; try { d = JSON.parse(t); } catch { d = null; }
+  if (!d || d.v !== 1 || !d.ondeung || !Array.isArray(d.ondeung.items) || !d.adeuk || !Array.isArray(d.adeuk.items)) return bad("shape", 400);
+  await kv.put("archive:data", t, { metadata: { at: Date.now(), by, made: String(d.made || "").slice(0, 10), n: d.ondeung.items.length + d.adeuk.items.length } });
+  return J({ ok: true, n: d.ondeung.items.length + d.adeuk.items.length });
+}
+// 자동 갱신: 비공개 dino-kits 의 GitHub Actions 가 목록을 새로 만들어 PUT /api/archive/ingest (Authorization: Bearer = Secret ARCHIVE_KEY).
+// 열쇠가 없으면 꺼짐(503). 이 열쇠로는 목록만 바꿀 수 있고, 다른 관리자 기능은 못 쓴다.
+async function archiveIngest(req, env) {
+  const key = String(env.ARCHIVE_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!key || !kv) return new Response('{"error":"off"}', { status: 503, headers: { "content-type": "application/json" } });
+  if (req.method !== "PUT" || got.length !== key.length || !same(got, key)) return new Response('{"error":"key"}', { status: 401, headers: { "content-type": "application/json" } });
+  return archiveSave(kv, await req.text(), "자동 갱신");
+}
 async function vaultIngest(req, env) {
   const key = String(env.VAULT_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!key || !kv) return new Response('{"error":"off"}', { status: 503, headers: { "content-type": "application/json" } });
@@ -1091,23 +1183,104 @@ async function tgAdminSubs(env) {
 }
 // ── [tools-sub 끝] ═════════════════════════════════════════════════════════════
 
+// ── 계약서 양식 (/forms/) ─────────────────────────────────────────────────────
+// 구글 드라이브의 양식을 Apps Script 다리(ur-team-site/tools/forms-apps-script.gs)로 받아 와 누구나 내려받게 한다.
+// 웹 앱 주소는 아래 FORMS_DEFAULT_URL(비어 있으면 꺼짐). Pages 변수 FORMS_URL 이 있으면 그쪽이 먼저다.
+// 스크립트에 TOKEN 을 정해 두었으면 Pages 시크릿 FORMS_TOKEN 에 같은 값을 넣는다(없으면 열쇠 없이 부른다).
+//   GET /api/forms           → { ready, updated, items: [{ name, files: [{ id, ext, size }] }] }  (6시간 보관)
+//   GET /api/forms/dl?id=…   → 파일 그대로, 이름은 '양식이름.hwp' (목록에 있는 파일만, 7일 보관)
+const FORMS_EXT = { hwp: "application/x-hwp", hwpx: "application/hwp+zip", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdf: "application/pdf", xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+const FORMS_DEFAULT_URL = "";
+const formsUrl = (env) => String(env.FORMS_URL || FORMS_DEFAULT_URL || "");
+const formsReady = (env) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(formsUrl(env));
+async function formsCall(env, params) {
+  const r = await fetch(formsUrl(env) + "?" + new URLSearchParams(env.FORMS_TOKEN ? { ...params, token: env.FORMS_TOKEN } : params), { redirect: "follow" });
+  if (!r.ok) throw new Error("forms " + r.status);
+  return r.json();
+}
+async function formsIndex(env, ctx, origin) {
+  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(origin + "/__forms/index"), kv = store(env);
+  if (cache) { const hit = await cache.match(key); if (hit) return hit.json(); }
+  try {
+    const j = await formsCall(env, { action: "index" });
+    if (!j || !Array.isArray(j.items)) throw new Error("index");
+    const items = j.items.slice(0, 5000).map((it) => ({ name: String(it.name || "").slice(0, 120),
+      files: (Array.isArray(it.files) ? it.files : []).filter((f) => f && /^[\w-]{10,80}$/.test(f.id) && FORMS_EXT[f.ext]).slice(0, 6).map((f) => ({ id: f.id, ext: f.ext, size: Math.max(0, +f.size || 0) })) }))
+      .filter((it) => it.name && it.files.length);
+    const data = { updated: String(j.updated || "").slice(0, 40), items };
+    if (cache) ctx.waitUntil(cache.put(key, new Response(JSON.stringify(data), { headers: { "content-type": "application/json", "cache-control": "public, max-age=21600" } })));
+    if (kv) ctx.waitUntil(kv.put("forms:index", JSON.stringify(data)).catch(() => {}));
+    return data;
+  } catch {
+    if (kv) { try { const v = await kv.get("forms:index", "json"); if (v) return v; } catch {} } // 다리가 잠시 안 되면 마지막으로 받은 목록
+    return null;
+  }
+}
+async function forms(req, env, ctx, url) {
+  if (req.method !== "GET") return new Response("", { status: 405 });
+  if (!formsReady(env)) return url.pathname === "/api/forms" ? J({ ready: false, items: [] }, "public, max-age=60") : new Response("양식 내려받기를 준비하고 있습니다. 잠시 뒤 다시 시도해 주세요.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex" } });
+  const idx = await formsIndex(env, ctx, url.origin);
+  if (url.pathname === "/api/forms") return idx ? J({ ready: true, ...idx }, "public, max-age=600") : J({ ready: true, error: "upstream", items: [] });
+  if (url.pathname !== "/api/forms/dl") return new Response("", { status: 404 });
+  const id = url.searchParams.get("id") || "";
+  let hitItem = null, hitFile = null;
+  if (idx && /^[\w-]{10,80}$/.test(id)) for (const it of idx.items) { const f = it.files.find((x) => x.id === id); if (f) { hitItem = it; hitFile = f; break; } }
+  if (!hitFile) return new Response("양식을 찾지 못했습니다. 목록을 새로 고친 뒤 다시 눌러 주세요.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+  const name = hitItem.name.replace(/[\\/:*?"<>|]+/g, " ").trim() + "." + hitFile.ext;
+  const head = { "content-type": FORMS_EXT[hitFile.ext], "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, "cache-control": "public, max-age=604800", "x-robots-tag": "noindex" };
+  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + "/__forms/file/" + id);
+  if (cache) { const hit = await cache.match(key); if (hit) return new Response(hit.body, { headers: head }); }
+  let j;
+  try { j = await formsCall(env, { action: "file", id }); } catch { j = null; }
+  if (!j || typeof j.data !== "string") return new Response("잠시 후 다시 시도해 주세요.", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } });
+  const bin = atob(j.data), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  if (cache) ctx.waitUntil(cache.put(key, new Response(bytes, { headers: head })));
+  return new Response(bytes, { headers: head });
+}
+
 
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    if (url.hostname === BRIDGE_HOST) {
-      try { return await bridge(req, url); }
+    if (url.hostname === ADS_HOST) {
+      if (url.pathname === "/") return new Response(null, { status: 302, headers: { location: "/ads" + url.search, "cache-control": "no-store" } });
+      try {
+        const res = await bridge(req, url, null, true);
+        // 예시 리포트(가짜 숫자, 로그인 없음)만 ur-team.com 화면 안 팝업에 띄울 수 있게 연다. 다른 화면은 엔진 설정 그대로(남의 사이트에 못 띄움).
+        if (url.pathname === "/ads/demo" && req.method === "GET") {
+          const h = new Headers(res.headers); h.delete("x-frame-options");
+          const csp = h.get("content-security-policy");
+          if (csp) h.set("content-security-policy", csp.replace(/frame-ancestors[^;]*/, "frame-ancestors 'self' https://ur-team.com https://www.ur-team.com"));
+          return new Response(res.body, { status: res.status, headers: h });
+        }
+        return res;
+      }
       catch { return new Response("잠시 후 다시 시도해 주세요.", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } }); }
     }
+    if (url.hostname === BRIDGE_HOST) {
+      if (ADS_PATH.test(url.pathname)) return new Response(null, { status: 308, headers: { location: "https://" + ADS_HOST + url.pathname + url.search, "cache-control": "no-store" } });
+      try { return await bridge(req, url, BRIDGE_MAP); }
+      catch { return new Response("잠시 후 다시 시도해 주세요.", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } }); }
+    }
+    // 상담 챗봇 — 대화창 · 질문 · 답은 홈페이지 제작 엔진이 맡는다. 같은 주소(/chat/…)로 받아 엔진에 넘긴다.
+    // (같은 사이트 요청인지는 엔진이 Origin 으로 본다 — 다리가 ads 주소와 같은 방식으로 엔진 주소로 바꿔 넘긴다)
+    if (url.pathname.startsWith("/chat/")) {
+      try { return await bridge(req, url, null, true); }
+      catch { return new Response('{"error":"잠시 후 다시 시도해 주세요."}', { status: 502, headers: { "content-type": "application/json; charset=utf-8" } }); }
+    }
+    if (url.pathname === "/api/sso-check") return ssoCheck(env, url);
     if (url.pathname === "/admin") return Response.redirect(url.origin + "/admin/", 301);
     if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) return admin(req, env, url);
     if (url.pathname === "/api/t") return track(req, env, url);
+    if (url.pathname === "/api/archive/ingest") { try { return await archiveIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/vault/ingest") { try { return await vaultIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
     if (url.pathname.startsWith("/q/")) return qdocPublic(req, env, url);
     if (url.pathname === "/api/order-status" && req.method === "POST") { try { return await orderStatus(req, env); } catch { return QJ({ error: "server" }, 500); } }
     if (url.pathname.startsWith("/api/quote/")) { try { return await quote(req, env, url); } catch (e) { return QJ({ error: "server" }, 500); } }
     if (/^\/api\/(me|tools\/use|auth\/|sub\/)/.test(url.pathname)) return toolGate(req, env, url); // 무료 3D 도구 이용 횟수 · 구독 [tools-sub]
+    if (url.pathname === "/api/forms" || url.pathname.startsWith("/api/forms/")) { try { return await forms(req, env, ctx, url); } catch { return J({ ready: true, error: "server", items: [] }); } } // 계약서 양식
     if (url.pathname === "/api/price") { // 무게 계산기가 읽는 그램당 단가 (관리자가 정한 값)
       const kv = store(env); let pr = {};
       if (kv) { try { pr = (await kv.get("admin:price", "json")) || {}; } catch {} }
