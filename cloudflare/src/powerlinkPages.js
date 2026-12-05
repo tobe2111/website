@@ -121,6 +121,7 @@ export async function superPowerlink(ctx) {
       <div class="kpi"><span class="kpi-k">오늘 처음 본 곳</span><b class="kpi-v">${n.fresh}</b><span class="kpi-u">곳</span></div>
       <div class="kpi"><span class="kpi-k">키워드</span><b class="kpi-v">${kws.length}</b><span class="kpi-u">개</span></div>
     </div></div>
+    ${await healthBanner(ctx)}
     ${kwPanel}
     ${await autoPanel(ctx, kws)}
     ${await emailPanel(ctx)}
@@ -139,6 +140,17 @@ export async function superPowerlink(ctx) {
   return page(ctx, "파워링크 광고주", body);
 }
 
+// 영구 운영 — 수집이 조용히 멈추면 맨 위에 바로 보이게(2026-12-05 대표 "영구적이어야해")
+async function healthBanner(ctx) {
+  const h = await P.collectionHealth(ctx.db, ctx.env);
+  const c = h.counts;
+  const line = `광고주 ${c.total.toLocaleString()}곳 · 사업자번호 ${c.biz.toLocaleString()}곳 · 이메일 ${c.email.toLocaleString()}곳 · 키워드 ${c.keywords}개`;
+  if (!h.problems.length) return `<div class="flash flash-ok" style="margin:0 0 12px">정상 작동 중 — ${line}. 데이터는 매주 자동 백업됩니다.</div>`;
+  const worst = h.problems.some((p) => p.level === "err") ? "err" : "wait";
+  return `<div class="flash flash-${worst === "err" ? "err" : "err"}" style="margin:0 0 12px">
+    <b>${worst === "err" ? "수집이 멈췄습니다" : "확인이 필요합니다"}</b> — ${line}
+    <ul style="margin:6px 0 0;padding-left:18px">${h.problems.map((p) => `<li>${esc(p.msg)}</li>`).join("")}</ul></div>`;
+}
 export async function superPowerlinkExport(ctx) {
   const f = filters(ctx.query);
   if (ctx.query.get("view") === "company") {
