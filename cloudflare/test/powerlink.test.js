@@ -858,6 +858,8 @@ test("읽는 방식 3판 — 이미 읽어 둔 칸도 DB 안에서 한 번 다�
   assert.deepEqual(opened, [], "사업자번호가 있는 곳은 다시 열지 않는다");
   const r = await D.first(db, "SELECT biz_name, ceo, mail_order_no FROM powerlink_ads WHERE key='x.kr'");
   assert.deepEqual({ ...r }, { biz_name: "주식회사 엑스", ceo: "", mail_order_no: "" });
+});
+
 // ---------- 자기 점검 ----------
 import * as H from "../src/powerlinkHealth.js";
 test("자기 점검 — 키워드 0 · 수집 멈춤 · 네이버 차단/화면 변경 · 하단 멈춤 · 이메일/시트 오류를 잡고, 같은 문제는 하루 한 번만 알린다", async () => {
