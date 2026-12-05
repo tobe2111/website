@@ -345,7 +345,7 @@ test("운영사 화면 — 추천 받아 고른 키워드를 한 번에 등록 �
 });
 
 // ---------- 키워드 자동 선정 ----------
-test("자동 선정 — 목표까지 채우고, 2주 지나 광고가 적은 자동 키워드만 빼며, 뺀 것은 다시 넣지 않는다 · 주 1회", async () => {
+test("자동 선정 — 목표까지 채우고, 2주 지나 광고가 적은 자동 키워드만 빼며, 뺀 것은 다시 넣지 않는다 · 하루 1회", async () => {
   const base = await env0(); const db = base.DB;
   const env = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "1" };
   const pool = { 창업: ["창업A", "창업B", "창업C"], 치과: ["치과A", "치과B"] };
@@ -363,7 +363,7 @@ test("자동 선정 — 목표까지 채우고, 2주 지나 광고가 적은 자
   assert.deepEqual(r1.added, ["창업A", "창업B", "치과A"], "광고 많은 순으로 목표 3개까지, 광고가 적은 '창업C'(4개)는 넣지 않는다");
   const kws = await P.listKeywords(db);
   assert.equal(kws.find((k) => k.keyword === "수동").auto, 0);
-  assert.deepEqual(await P.runAutoKeywords(env, { fetchImpl, nowMs: t0 + 86400e3 }), { skipped: "not-due" }, "일주일에 한 번");
+  assert.deepEqual(await P.runAutoKeywords(env, { fetchImpl, nowMs: t0 + 3 * 3600e3 }), { skipped: "not-due" }, "하루에 한 번");
   // 2주 뒤: 창업A 는 광고가 많이 붙고(하루 20개), 창업B · 치과A 는 적다(하루 2개). '수동' 도 적지만 사람이 넣었으니 남긴다
   await D.run(db, "UPDATE powerlink_keywords SET created_at='2026-12-01 00:00:00'");
   for (let d = 0; d < 3; d++) {
@@ -529,7 +529,7 @@ test("키워드 도구 열쇠 — 대행사 고객번호가 비어도 광고 리
   assert.equal(customer, "777");
 });
 
-test("자동 선정 — 열쇠가 아예 없으면 업종 단어 자체를 키워드로 넣고, 실패한 다음 날엔 일주일을 안 기다린다", async () => {
+test("자동 선정 — 열쇠가 아예 없으면 업종 단어 자체를 키워드로 넣고, 실패해 멈춰 있던 것도 바로 다시 한다", async () => {
   const base = await env0(); const db = base.DB;
   const env = { DB: db };
   await P.saveAutoSettings(db, { on: true, seeds: "임플란트, 변호사", target: 10 });
@@ -540,5 +540,37 @@ test("자동 선정 — 열쇠가 아예 없으면 업종 단어 자체를 키�
   assert.match(r.error, /열쇠가 없어/);
   const kws = await P.listKeywords(db);
   assert.ok(kws.every((k) => k.auto === 1));
-  assert.deepEqual(await P.runAutoKeywords(env, { nowMs: Date.UTC(2026, 11, 6) }), { skipped: "not-due" }, "넣는 데 성공했으면 다시 주 1회");
+  assert.deepEqual(await P.runAutoKeywords(env, { nowMs: Date.UTC(2026, 11, 5, 5) }), { skipped: "not-due" }, "넣는 데 성공했으면 다음 날 다시");
+});
+
+test("자동 선정 — 광고비가 큰 순(클릭 × 광고 수)으로 고르고, 목표가 차면 약한 것을 날마다 갈아 끼우며, 잘 붙는 키워드를 씨앗으로 넓혀 간다", async () => {
+  // 광고 수는 같아도 클릭이 많은 쪽이 먼저
+  const ranked = P.rankSuggestions([
+    { relKeyword: "적게", compIdx: "높음", plAvgDepth: 15, monthlyAvePcClkCnt: 10, monthlyAveMobileClkCnt: 10 },
+    { relKeyword: "많이", compIdx: "높음", plAvgDepth: 12, monthlyAvePcClkCnt: 300, monthlyAveMobileClkCnt: 900 },
+  ]);
+  assert.deepEqual(ranked.map((k) => [k.keyword, k.spend]), [["많이", 14400], ["적게", 300]]);
+
+  const base = await env0(); const db = base.DB;
+  const env = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "1" };
+  const asked = [];
+  const fetchImpl = async (u) => {
+    const seeds = decodeURIComponent(/hintKeywords=([^&]+)/.exec(String(u))[1]).split(","); asked.push(...seeds);
+    const out = [];
+    if (seeds.includes("치과")) out.push({ relKeyword: "새키워드", compIdx: "높음", plAvgDepth: 15, monthlyAvePcClkCnt: 999, monthlyAveMobileClkCnt: 999 });
+    if (seeds.includes("잘붙음")) out.push({ relKeyword: "눈덩이", compIdx: "높음", plAvgDepth: 15, monthlyAvePcClkCnt: 50, monthlyAveMobileClkCnt: 50 });
+    return new Response(JSON.stringify({ keywordList: out }));
+  };
+  await P.saveAutoSettings(db, { on: true, seeds: "치과", target: 2 });
+  for (const kw of ["약함", "잘붙음"]) await P.addKeyword(db, kw, { auto: true });
+  await D.run(db, "UPDATE powerlink_keywords SET created_at='2026-11-01 00:00:00'");
+  // 최근 일주일: '잘붙음' 은 하루 20개(하지만 갈아 끼우는 기준 15개 이상이라 남김), '약함' 은 하루 6개(기준 5개는 넘어 정리 대상은 아님)
+  for (let d = 1; d <= 3; d++) {
+    for (let r = 1; r <= 20; r++) await D.run(db, "INSERT INTO powerlink_hits VALUES (?,?,?,?)", `2026-12-0${d}`, "잘붙음", r, `g${r}.kr`);
+    for (let r = 1; r <= 6; r++) await D.run(db, "INSERT INTO powerlink_hits VALUES (?,?,?,?)", `2026-12-0${d}`, "약함", r, `w${r}.kr`);
+  }
+  const r = await P.runAutoKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 5) });
+  assert.deepEqual(r.removed, ["약함"], "목표가 차 있어 가장 약한 것을 비운다");
+  assert.deepEqual(r.added, ["새키워드"], "빈자리에 광고비가 가장 큰 후보");
+  assert.ok(asked.includes("잘붙음"), "잘 붙는 키워드를 씨앗으로도 묻는다");
 });
