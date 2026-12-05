@@ -499,7 +499,8 @@ export async function suggestKeywords(env, seedsRaw, { fetchImpl, db } = {}) {
 // 사람이 직접 넣은 키워드는 절대 빼지 않는다. Claude 를 쓰지 않는다 — 판단 잣대는 아래 숫자다.
 export const AUTO_KEY = "powerlink_auto";
 export const AUTO_DEFAULT = {
-  on: false,
+  // 2026-12-05 대표 "키워드도 매번 자동화로 알아서 넣어줘" — 기본이 켜짐이다(끄려면 운영사 화면에서 끈다)
+  on: true,
   // 유어팀 제품을 살 업체가 광고하는 업종 — 모집 랜딩(프랜차이즈 본사) · 광고 대행(광고비 큰 지역 업체) · 전자계약(계약 많은 업종)
   seeds: ["창업", "가맹", "프랜차이즈", "임플란트", "치아교정", "변호사", "인테리어", "이사", "렌탈", "학원"],
   target: 150,
@@ -571,8 +572,8 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
       if (r.error) { error = r.error; noKey = !!r.noKey; break; }
       for (const k of r.list) if (!pool.has(k.keyword) || pool.get(k.keyword).spend < k.spend) pool.set(k.keyword, k);
     }
-    // 열쇠가 아예 없으면 업종 단어 자체를 키워드로 넣는다 — 추천은 못 해도 수집은 시작되게
-    if (noKey && !pool.size) for (const seed of cfg.seeds) pool.set(seed, { keyword: seed, depth: AUTO_MIN_ADS * 2, searches: 0, spend: 0 });
+    // 추천을 하나도 못 받았으면(열쇠 없음 · 네이버 오류 · 빈 응답) 업종 단어 자체를 키워드로 넣는다 — 추천은 못 해도 수집은 시작되게
+    if (!pool.size) for (const seed of cfg.seeds) pool.set(seed, { keyword: seed, depth: AUTO_MIN_ADS * 2, searches: 0, spend: 0 });
     // 광고비가 큰 순(클릭 × 광고 수) → 광고 수 → 검색 수. 한 번 빠진 키워드는 다시 넣지 않는다
     const dropped = new Set([...(cfg.dropped || []), ...removed]); // 방금 뺀 것도 바로 막는다
     for (const k of [...pool.values()].sort((a, b) => (b.spend || 0) - (a.spend || 0) || b.depth - a.depth || b.searches - a.searches)) {
@@ -586,6 +587,19 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
     dropped: [...new Set([...(cfg.dropped || []), ...removed])].slice(-500) };
   await D.setSetting(db, AUTO_KEY, JSON.stringify(next));
   return { added, removed, error };
+}
+
+/**
+ * 키워드가 하나도 없으면 하루를 기다리지 않고 지금 채운다 — 5분 크론이 부른다.
+ * 왜: 자동 선정은 09시 일일 작업에서만 돌아서, 처음 켜거나 키워드가 모두 빠지면 다음 날 09시까지 수집이 0 이었다
+ * (2026-12-02~05 실측: 키워드 0 · 광고주 0 이 사흘). 확인은 1문장이고 키워드가 있으면 아무것도 안 한다.
+ */
+export async function ensureKeywords(env, { fetchImpl, nowMs = Date.now() } = {}) {
+  const n = (await D.first(env.DB, "SELECT COUNT(*) AS n FROM powerlink_keywords")).n;
+  if (n > 0) return { skipped: "has-keywords" };
+  const cfg = await autoSettings(env.DB);
+  if (!cfg.on) return { skipped: "off" };
+  return runAutoKeywords(env, { force: true, fetchImpl, nowMs });
 }
 
 // ---- 이메일 붙이기 (확인용 · 영업 메일 발송 금지) ----

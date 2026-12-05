@@ -356,7 +356,8 @@ test("자동 선정 — 목표까지 채우고, 2주 지나 광고가 적은 자
     return new Response(JSON.stringify({ keywordList: list }));
   };
   await P.addKeyword(db, "수동");
-  assert.deepEqual(await P.runAutoKeywords(env, { fetchImpl }), { skipped: "off" });
+  await P.saveAutoSettings(db, { on: false });
+  assert.deepEqual(await P.runAutoKeywords(env, { fetchImpl }), { skipped: "off" }, "운영사가 끄면 돌지 않는다");
   await P.saveAutoSettings(db, { on: true, seeds: "창업, 치과", target: 3 });
   const t0 = Date.UTC(2026, 11, 3, 0);
   const r1 = await P.runAutoKeywords(env, { fetchImpl, nowMs: t0 });
@@ -387,6 +388,7 @@ test("운영사 화면 — 자동 선정을 켜면 바로 한 번 고르고, 표
   try {
     const html0 = await (await s.get("/super/powerlink")).text();
     assert.match(html0, /value="창업, 가맹, 프랜차이즈/, "업종 단어가 미리 채워져 있다");
+    await s.post("/super/powerlink/auto", { on: "0", seeds: "치과", target: "50" }); // 기본이 켜짐(2026-12-05)이라 먼저 끈다
     const on = await s.post("/super/powerlink/auto", { on: "1", seeds: "치과", target: "50" });
     assert.match(decodeURIComponent(on.headers.get("location")), /자동 선정을 켰습니다\. 키워드 1개를 골라 넣고/);
     const html = await (await s.get("/super/powerlink")).text();
@@ -574,3 +576,23 @@ test("자동 선정 — 광고비가 큰 순(클릭 × 광고 수)으로 고르�
   assert.deepEqual(r.added, ["새키워드"], "빈자리에 광고비가 가장 큰 후보");
   assert.ok(asked.includes("잘붙음"), "잘 붙는 키워드를 씨앗으로도 묻는다");
 });
+
+test("자동 선정 — 기본이 켜짐이고, 키워드가 0개면 5분 크론이 09시를 기다리지 않고 바로 채운다 · 네이버 오류여도 업종 단어로 시작한다", async () => {
+  assert.equal(P.AUTO_DEFAULT.on, true, "2026-12-05 대표 지시: 키워드도 자동으로");
+  const base = await env0(); const db = base.DB;
+  const env = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "1" };
+  const fetchImpl = async () => new Response("server error", { status: 500 }); // 네이버가 실패해도
+  const r = await P.ensureKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 5, 15) });
+  assert.ok(r.added.length > 0, "업종 단어로라도 수집을 시작한다");
+  assert.deepEqual(r.added, P.AUTO_DEFAULT.seeds.slice(0, r.added.length));
+  assert.deepEqual(await P.ensureKeywords(env, { fetchImpl }), { skipped: "has-keywords" }, "키워드가 있으면 아무것도 안 한다");
+  const db2 = (await env0()).DB;
+  await P.saveAutoSettings(db2, { on: false });
+  assert.deepEqual(await P.ensureKeywords({ DB: db2 }, { fetchImpl }), { skipped: "off" }, "운영사가 끄면 채우지 않는다");
+});
+
+test("5분 크론이 키워드 비어 있음 확인을 부른다", async () => {
+  const src = (await import("node:fs")).readFileSync(new URL("../src/scheduled.js", import.meta.url), "utf8");
+  assert.match(src, /ensureKeywords\(await \(await import\("\.\/keys\.js"\)\)\.withStoredKeys\(env, env\.DB, null\), \{ nowMs: now \}\)/);
+});
+
