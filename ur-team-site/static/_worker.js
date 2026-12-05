@@ -651,6 +651,13 @@ async function leadIn(req, env) {
     await kv.put("leadfile:" + id, await file.arrayBuffer(), { expirationTtl: LEAD_TTL, metadata: lead.file });
   }
   await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
+  // 상담 챗봇 엔진에도 넘긴다 — 손님에게 '카톡으로 상담하기' 알림톡을 보내고(답은 카카오톡 채널에서 한다),
+  // 엔진 상담함에서 '카톡 안내 다시 보내기' 를 누를 수 있게. 엔진이 멈춰 있어도 여기 문의함 저장은 이미 끝났다.
+  if (lead.phone && lead.lang !== "en") {
+    await fetch(UPSTREAM + "/chat/lead", { method: "POST", signal: AbortSignal.timeout(5000),
+      headers: { "content-type": "application/json", origin: UPSTREAM, "x-chat-visitor": ip },
+      body: JSON.stringify({ name: lead.name || "", phone: lead.phone, email: lead.email || "", message: lead.message || "", page: "https://ur-team.com" + (lead.page || "/contact/"), source: "contact" }) }).catch(() => {});
+  }
   await ownerAlert(env, `새 문의 ${lead.name || ""} ${lead.phone || lead.email || ""} · ${String(lead.message || "").slice(0, 60)}${lead.file ? " · 첨부 " + lead.file.name : ""} · ur-team.com/admin/#inbox`).catch(() => {});
   return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } });
 }
