@@ -1342,13 +1342,19 @@ export async function runEmailLookup(env, { fetchImpl = fetch, nowMs = Date.now(
 // 광고주 표는 광고(홈페이지) 단위라, 한 회사가 홈페이지 여러 개로 광고하면 여러 줄이 된다.
 // 여기서는 사업자등록번호로 묶어 회사당 한 줄로 만든다(번호를 못 읽은 광고는 들어오지 않는다).
 export async function listCompanies(db, { hasEmail = false, limit = 20000 } = {}) {
+  // 연락 가능 업체(이메일 있는 곳)는 '연락처 확보순' — 하단을 가장 최근에 읽어 연락처가 잡힌 곳이 맨 위.
+  //   (옛 '최근 본 날짜순' 은 광고 노출이 뜸한 업체가 계속 바닥에 깔려, 새로 잡힌 리드가 묻혔다.)
+  // 업체 DB(이메일 유무 무관)는 종전처럼 최근 본 날짜순.
+  const orderBy = hasEmail
+    ? "MAX(footer_at) DESC, MAX(last_seen) DESC, MAX(biz_name)"
+    : "MAX(last_seen) DESC, COUNT(*) DESC, MAX(biz_name)";
   const rows = await D.all(db, `SELECT biz_no,
       MAX(biz_name) AS biz_name, MAX(ceo) AS ceo, MAX(address) AS address, MAX(phone) AS phone, MAX(mail_order_no) AS mail_order_no,
       MAX(email) AS email, MAX(email_source) AS email_source, MAX(email_masked) AS email_masked, MAX(biz_status) AS biz_status,
       MAX(inquiry_url) AS inquiry_url, COUNT(*) AS sites, GROUP_CONCAT(name, ' / ') AS names, GROUP_CONCAT(url, ' ') AS urls,
       GROUP_CONCAT(ad_types, ',') AS types, MIN(first_seen) AS first_seen, MAX(last_seen) AS last_seen
     FROM powerlink_ads WHERE biz_no != '' ${hasEmail ? "AND email != ''" : ""}
-    GROUP BY biz_no ORDER BY MAX(last_seen) DESC, COUNT(*) DESC, MAX(biz_name) LIMIT ?`, limit);
+    GROUP BY biz_no ORDER BY ${orderBy} LIMIT ?`, limit);
   // 회사가 광고에 걸린 키워드 — 최근 30일, 회사마다 묻지 않고 한 번에
   const kw = await D.all(db, `SELECT a.biz_no, h.keyword FROM powerlink_hits h JOIN powerlink_ads a ON a.key = h.key
     WHERE a.biz_no != '' AND h.day >= date('now', '-30 days') GROUP BY a.biz_no, h.keyword`);
