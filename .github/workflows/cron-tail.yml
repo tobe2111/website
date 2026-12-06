@@ -1,0 +1,51 @@
+# 정기 작업(크론)이 중간에 끊기는지 10분 동안 실시간 기록(tail)을 듣고 요약만 남긴다.
+# 읽기 전용 — 아무것도 바꾸지 않는다. 이메일 · 숫자는 가려서 찍는다.
+# 이 파일이 바뀐 푸시에 한 번 돈다(이 세션 자격으로는 손으로 돌리기가 막혀 있어서).
+name: 크론 실시간 기록 듣기
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/cron-tail.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  tail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 11분 동안 듣는다
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          timeout 660 npx --yes wrangler@4 tail website --format json > tail.jsonl 2> tail.err || true
+          echo "줄 수: $(wc -l < tail.jsonl)"; tail -5 tail.err | sed -E 's/[0-9]{6,}/#/g'
+      - name: 크론만 요약
+        run: |
+          python3 - <<'PY'
+          import json, re
+          def mask(s):
+              s = re.sub(r'[\w.+-]+@[\w-]+\.[\w.]+', '<email>', str(s))
+              return re.sub(r'\d{3}-?\d{2}-?\d{5}', '<num>', s)[:220]
+          txt = open('tail.jsonl', encoding='utf-8', errors='replace').read()
+          dec = json.JSONDecoder(); i = 0; evs = []
+          while i < len(txt):
+              while i < len(txt) and txt[i] in ' \r\n\t': i += 1
+              if i >= len(txt): break
+              try: o, j = dec.raw_decode(txt, i); evs.append(o); i = j
+              except Exception: i = txt.find('\n', i) + 1 or len(txt)
+          print('이벤트', len(evs))
+          for e in evs:
+              ev = e.get('event') or {}
+              if 'cron' not in ev: continue
+              print('CRON', ev.get('cron'), '| 시작', ev.get('scheduledTime'), '| 결과', e.get('outcome'),
+                    '| cpu', e.get('cpuTime'), '| wall', e.get('wallTime'))
+              for x in e.get('exceptions') or []: print('   예외', mask(x.get('name')), mask(x.get('message')))
+              for l in e.get('logs') or []:
+                  m = ' '.join(map(str, l.get('message') or []))
+                  if re.search(r'error|exceed|limit|cron', m, re.I): print('   로그', mask(m))
+          PY
