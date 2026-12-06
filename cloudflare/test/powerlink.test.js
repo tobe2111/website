@@ -998,13 +998,15 @@ test("다음 광고 파싱 — 리다이렉트 링크에서 진짜 주소를 꺼
   assert.ok(ads.every((a) => a.rank >= 1), "순위가 붙는다");
 });
 
-test("다음 수집 — 꺼져 있으면 '다음' 광고를 쌓지 않는다(기본 꺼짐)", async () => {
+test("다음 수집 — 기본 켜짐, 콘솔에서 'off' 저장하면 '다음' 광고를 쌓지 않는다", async () => {
   const env = makeEnv(); await ensureSchema(env.DB);
-  const fetchAds = async () => ({ ads: [{ rank: 1, name: "네이버가게", url: "https://www.naver-only.co.kr", key: P.adKey("https://www.naver-only.co.kr"), title: "t", desc: "", period: "" }] });
-  // 기본(꺼짐): daumEnabled=false → fetchDaumAds 미호출
-  await P.collectKeyword(env.DB, "치과", { fetcher: fetchAds, shopFetcher: async () => ({ ads: [] }) });
-  const row = await D.first(env.DB, "SELECT COUNT(*) AS c FROM powerlink_ads WHERE ad_types LIKE '%다음%'");
-  assert.equal(row.c | 0, 0, "꺼져 있으면 다음 광고 0");
+  // 사용자 지정 fetcher 는 real fetchAds 가 아니라(collectKeyword 의 daum 가지는 fetcher===fetchAds 일 때만 돈다),
+  // daumEnabled 자체의 기본값을 직접 검증한다.
+  assert.equal(await P.daumEnabled(env.DB), true, "설정이 없으면 기본 켜짐");
+  await D.setSetting(env.DB, P.DAUM_KEY, "off");
+  assert.equal(await P.daumEnabled(env.DB), false, "'off' 저장하면 꺼짐");
+  await D.setSetting(env.DB, P.DAUM_KEY, "on");
+  assert.equal(await P.daumEnabled(env.DB), true, "'on' 저장하면 켜짐");
 });
 
 test("큰 페이지(아임웹 2~3MB) — 하단이 맨 끝에 있어도 사업자번호를 읽는다 · 스크립트 데이터의 제각각 이름도", async () => {

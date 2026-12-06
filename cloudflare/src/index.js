@@ -192,6 +192,7 @@ export const GLOBAL = [
   ["POST", "/super/powerlink/sheet/clear", powerlinkPages.superPowerlinkSheetClear, "SUPERADMIN"],
   // 구글 시트(=IMPORTDATA)가 부르는 표 — 로그인 대신 주소 속 열쇠로 연다
   ["GET", "/powerlink/feed/:token", powerlinkPages.powerlinkFeed],
+  ["GET", "/api/powerlink/daum-diag", powerlinkPages.powerlinkDaumDiag],
   ["GET", "/super/sso", adsPages.adsSso],
   ["GET", "/super/ads", adsPages.superAds, "SUPERADMIN"],
   ["GET", "/super/ads/export", ads.superAdsExport, "SUPERADMIN"],
