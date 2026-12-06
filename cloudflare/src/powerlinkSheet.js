@@ -230,5 +230,8 @@ export async function syncIfDue(env, { fetchImpl, nowMs = Date.now() } = {}) {
   if (!(await D.getSetting(db, K.cfg))) return { skipped: "not-configured" };
   const st = await getState(db);
   if (st.at && nowMs - Date.parse(st.at) < SYNC_EVERY_MIN * 60e3) return { skipped: "not-due" };
+  // 한국시간 01~08시는 키워드 수집이 쉬어 바뀌는 게 적다 — 한 번 보낼 때 광고주 표를 세 번 통째로 읽으므로 밤에는 쉰다(D1 무료 한도)
+  const h = new Date(nowMs + 9 * 3600e3).getUTCHours();
+  if (st.at && h >= 1 && h < 9) return { skipped: "night" };
   return pushToSheet(env, db, { fetchImpl });
 }

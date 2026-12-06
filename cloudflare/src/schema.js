@@ -1244,6 +1244,7 @@ CREATE TABLE IF NOT EXISTS powerlink_hits (
 );
 CREATE INDEX IF NOT EXISTS idx_powerlink_hits_key ON powerlink_hits(key, day);
 -- D1 무료 한도(하루 읽은 줄 500만)를 지키려고: 5분마다 '아직 안 읽은 곳' · '이메일 물을 곳' 을 표 전체를 훑지 않고 이 색인만 본다
+CREATE INDEX IF NOT EXISTS idx_powerlink_kw_run ON powerlink_keywords(last_run_at, created_at);
 CREATE INDEX IF NOT EXISTS idx_powerlink_ads_pending ON powerlink_ads(last_seen) WHERE footer_at = '';
 CREATE INDEX IF NOT EXISTS idx_powerlink_ads_emailq ON powerlink_ads(email_checked_at) WHERE biz_no <> '' AND email = '' AND email_tries < 7;
 `;
@@ -2194,6 +2195,7 @@ async function migrateColumns(db) {
 )`).run();
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_hits_key ON powerlink_hits(key, day)`).run();
   // D1 무료 한도(하루 읽은 줄 500만) — 5분마다 표 전체를 훑지 않게 부분 색인(조건에 맞는 줄만 담는다)
+  await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_kw_run ON powerlink_keywords(last_run_at, created_at)`).run();
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_ads_pending ON powerlink_ads(last_seen) WHERE footer_at = ''`).run();
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_ads_emailq ON powerlink_ads(email_checked_at) WHERE biz_no <> '' AND email = '' AND email_tries < 7`).run();
 
