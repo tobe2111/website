@@ -133,6 +133,12 @@ for (const p of pages) {
     if (dl > hi) add(1, "설명이 김", u, `${dl}자: 검색 결과에서 잘림 (권장 ${hi}자 이하)`);
     (seenDesc[p.desc] ||= []).push(u);
   }
+  // 영문 · 단위 뒤 조사를 띄어 씀("STL 를", "mm 로") — 어색하게 읽혀 신뢰를 깎는다. 붙여 쓰고 받침에 맞춘다(STL을 · OBJ를 · STEP으로 · mm로)
+  if (!isEn(u)) {
+    const raw = p.main.replace(/<(script|style)[\s\S]*?<\/\1>/g, " ").replace(/<\/?(?:b|strong|em|i|a|span|small|code|mark|u|sup|sub)\b[^>]*>/g, "").replace(/<[^>]+>/g, " ");
+    const jo = (raw + " " + p.title + " " + p.desc).match(/(?<![A-Za-z0-9.])(?:STL|OBJ|GLB|GLTF|glTF|3MF|PLY|STEP|IGES|OFF|AMF|ZIP|Zip|MB|mm|PNG|PLA|ABS|SLA|FDM|TPU|AI|kg) (?:를|을|가|이|는|은|와|과|의|으로|로)(?=[\s,.)·!?:]|$)/g);
+    if (jo) add(1, "조사 띄어씀", u, `${jo.length}곳: ${[...new Set(jo)].slice(0, 4).join(" · ")} → 붙여 쓰고 받침에 맞춤 (STL을 · OBJ를 · STEP으로 · mm로)`);
+  }
   if (p.h1 !== 1) add(2, "h1 개수", u, `h1 이 ${p.h1}개 (하나여야 함)`);
   if (!p.canon) add(2, "대표 주소 없음", u, "canonical 이 없음");
   else if (p.canon.replace(ORIGIN, "") !== u) add(2, "대표 주소가 다름", u, `canonical 이 ${p.canon} 을 가리킴`);

@@ -20,7 +20,7 @@
   const IN = ["stl", "obj", "ply", "off", "3mf", "glb", "gltf", "amf", "step", "stp", "iges", "igs", "brep"];
   const say = (t, bad) => { const m = $("[data-msg]"); m.textContent = t; m.classList.toggle("is-bad", !!bad); };
 
-  // ── zip 읽기 · 쓰기 (3MF 는 zip 이다) ─────────────────────────────
+  // ── zip 읽기 · 쓰기 (3MF는 zip 이다) ─────────────────────────────
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   const crc32 = (u8) => { let c = ~0; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
   const inflate = async (u8) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
@@ -55,7 +55,7 @@
   }
 
   // ── 읽기: 모두 부품 목록 [{ name, pos: Float32Array(xyz…), idx: Uint32Array(삼각형 3개씩) }] 로 ─────
-  // 한 파일에 물체가 여럿 든 경우(3MF 의 여러 물체, OBJ 의 o/g 묶음, glTF 의 여러 노드, 문자 STL 의 여러 solid)를 부품으로 나눠 둔다
+  // 한 파일에 물체가 여럿 든 경우(3MF의 여러 물체, OBJ의 o/g 묶음, glTF 의 여러 노드, 문자 STL의 여러 solid)를 부품으로 나눠 둔다
   const mesh = (pos, idx) => ({ pos: pos instanceof Float32Array ? pos : new Float32Array(pos), idx: idx instanceof Uint32Array ? idx : new Uint32Array(idx) });
   const part = (name, m) => Object.assign(m, { name: String(name || "").trim() });
   // ── 부품 색: 파일에 든 색 > 이름에 적힌 색(검정 · 투명 …) > 구분 색. 사람이 고르면 그 색 ──────────
@@ -96,7 +96,7 @@
   const rgbKey = (r, g, b, a = 1) => "#" + hx2(r) + hx2(g) + hx2(b) + (a < 1 ? hx2(a) : "");
   const qKey = (r, g, b) => rgbKey(Math.round(r * 31) / 31, Math.round(g * 31) / 31, Math.round(b * 31) / 31); // 비슷한 색은 한 묶음
   const lin2s = (v) => Math.pow(Math.max(0, v), 1 / 2.2), s2lin = (v) => Math.pow(Math.max(0, v), 2.2);
-  function weld(pos) { // 같은 자리의 꼭짓점을 하나로 (STL 은 삼각형마다 꼭짓점을 따로 적는다)
+  function weld(pos) { // 같은 자리의 꼭짓점을 하나로 (STL은 삼각형마다 꼭짓점을 따로 적는다)
     const n = pos.length / 3, map = new Map(), out = [], idx = new Uint32Array(n);
     for (let i = 0; i < n; i++) {
       const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], k = Math.round(x * 1e4) + "," + Math.round(y * 1e4) + "," + Math.round(z * 1e4);
@@ -208,7 +208,7 @@
     return byColor("", mesh(pos, idx), keys);
   }
   const xmlDoc = (t) => new DOMParser().parseFromString(t, "application/xml");
-  // 3MF 의 3×4 변환(행 벡터): a 를 먼저, b 를 나중에
+  // 3MF의 3×4 변환(행 벡터): a 를 먼저, b 를 나중에
   const T3 = (a, b) => [
     a[0] * b[0] + a[1] * b[3] + a[2] * b[6], a[0] * b[1] + a[1] * b[4] + a[2] * b[7], a[0] * b[2] + a[1] * b[5] + a[2] * b[8],
     a[3] * b[0] + a[4] * b[3] + a[5] * b[6], a[3] * b[1] + a[4] * b[4] + a[5] * b[7], a[3] * b[2] + a[4] * b[5] + a[5] * b[8],
@@ -241,7 +241,7 @@
     // 칠한 면(paint_color · mmu_segmentation): 나뉘지 않은 면이면 필라멘트 번호를 읽는다
     const paintN = (h) => { if (!h) return 0; const c = parseInt(h[h.length - 1], 16); if (c & 3) return 0; let st = c >> 2; if (st === 3 && h.length > 1) st = 3 + parseInt(h[h.length - 2], 16); return st; };
     let unit = 1;
-    for (const n of names) { // 프로젝트 3MF 는 물체를 다른 .model 파일에 나눠 두기도 한다
+    for (const n of names) { // 프로젝트 3MF는 물체를 다른 .model 파일에 나눠 두기도 한다
       const doc = xmlDoc(new TextDecoder().decode(await files[n])), mats = {};
       for (const g of doc.getElementsByTagName("*")) {
         const t = g.localName;
@@ -433,7 +433,7 @@
     return { mn, mx, size: mx.map((v, k) => v - mn[k]), vol, signed, area, open, tris: I.length / 3, verts: P.length / 3, solid, est };
   }
 
-  // ── 쓰기: 부품 목록을 받는다. 3MF · OBJ · GLB · 문자 STL 은 부품을 따로 담고, 나머지는 하나로 합친다 ─────
+  // ── 쓰기: 부품 목록을 받는다. 3MF · OBJ · GLB · 문자 STL은 부품을 따로 담고, 나머지는 하나로 합친다 ─────
   const enc = new TextEncoder(), f6 = (v) => +v.toFixed(5);
   const xmlEsc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const label = (p, i) => (p.name || `part ${i + 1}`).replace(/[\r\n]+/g, " ");
@@ -617,7 +617,7 @@
     await paint();
     try {
       const list = [], mtl = {};
-      for (const f of files) if (/\.mtl$/i.test(f.name)) readMTL(await f.text(), mtl); // OBJ 와 같이 고른 재질 파일(색)
+      for (const f of files) if (/\.mtl$/i.test(f.name)) readMTL(await f.text(), mtl); // OBJ와 같이 고른 재질 파일(색)
       files = files.filter((f) => !/\.mtl$/i.test(f.name)); if (!files.length) throw new Error(EN ? "Please choose the .obj together with the .mtl file." : ".mtl 은 색 정보 파일입니다. .obj 파일과 함께 골라 주세요.");
       for (const f of files) {
         const ext = f.name.split(".").pop().toLowerCase(), stem = f.name.replace(/\.[^.]+$/, "");
@@ -870,7 +870,7 @@
       navigator.sendBeacon?.(`/api/t?e=${ev}&p=${encodeURIComponent(location.pathname)}`);
     } catch (e) {}
   }
-  // ── 견적 문의로 넘어갈 때 지금 보는 모델을 3MF 로 묶어 문의서에 붙인다 (브라우저 안 저장소 IndexedDB 를 거친다) ──
+  // ── 견적 문의로 넘어갈 때 지금 보는 모델을 3MF로 묶어 문의서에 붙인다 (브라우저 안 저장소 IndexedDB 를 거친다) ──
   const idb = () => new Promise((ok, no) => { const r = indexedDB.open("ut-p3", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   async function handoff() {
     const on = chosen(); if (!on.length) return;
