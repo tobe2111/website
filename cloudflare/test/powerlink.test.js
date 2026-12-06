@@ -984,6 +984,29 @@ test("콘솔 배너 — 자기 점검이 잡은 문제(시트 멈춤 등)도 건
   assert.ok(!html.includes("겹치는 문제"), "배너가 이미 직접 보는 문제는 두 번 쓰지 않는다");
 });
 
+// ---- 카카오(다음) 수집 (2026-12-06) ----
+test("다음 광고 파싱 — 리다이렉트 링크에서 진짜 주소를 꺼내고, 스마트스토어·대형몰은 뺀다", () => {
+  const html = `<div class="ad_area">
+    <a href="https://rc.search.daum.net/r?url=https%3A%2F%2Fwww.shop-a.co.kr%2F&q=x">가게A 광고</a>
+    <a href="https://rc.search.daum.net/r?url=https%3A%2F%2Fsmartstore.naver.com%2Fxyz">스토어 광고</a>
+    <a href="https://www.shop-b.co.kr/promo">가게B</a>
+  </div>`;
+  const ads = P.parseDaumAds(html);
+  const urls = ads.map((a) => a.url);
+  assert.ok(urls.some((u) => u.includes("shop-a.co.kr")), "리다이렉트 안의 진짜 주소를 꺼낸다");
+  assert.ok(!urls.some((u) => u.includes("smartstore")), "스마트스토어는 뺀다");
+  assert.ok(ads.every((a) => a.rank >= 1), "순위가 붙는다");
+});
+
+test("다음 수집 — 꺼져 있으면 '다음' 광고를 쌓지 않는다(기본 꺼짐)", async () => {
+  const env = makeEnv(); await ensureSchema(env.DB);
+  const fetchAds = async () => ({ ads: [{ rank: 1, name: "네이버가게", url: "https://www.naver-only.co.kr", key: P.adKey("https://www.naver-only.co.kr"), title: "t", desc: "", period: "" }] });
+  // 기본(꺼짐): daumEnabled=false → fetchDaumAds 미호출
+  await P.collectKeyword(env.DB, "치과", { fetcher: fetchAds, shopFetcher: async () => ({ ads: [] }) });
+  const row = await D.first(env.DB, "SELECT COUNT(*) AS c FROM powerlink_ads WHERE ad_types LIKE '%다음%'");
+  assert.equal(row.c | 0, 0, "꺼져 있으면 다음 광고 0");
+});
+
 test("큰 페이지(아임웹 2~3MB) — 하단이 맨 끝에 있어도 사업자번호를 읽는다 · 스크립트 데이터의 제각각 이름도", async () => {
   const real = globalThis.fetch;
   const big = "<html><head><meta charset='utf-8'></head><body>" + "<div>메뉴</div>".repeat(250_000) + "<footer>상호 바른가게 | 사업자등록번호 : 120-81-47521</footer></body></html>";

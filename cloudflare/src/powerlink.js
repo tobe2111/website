@@ -57,7 +57,11 @@ export function excludedHost(url) {
 
 // 쇼핑검색광고 순위는 파워링크와 같은 표(powerlink_hits)에 SHOP_RANK + 순위 로 둔다 — 키워드마다 두 줄을 구분하려는 것.
 export const SHOP_RANK = 100;
-export const AD_TYPE = { pl: "파워링크", shop: "쇼핑" };
+export const DAUM_RANK = 200; // 다음(카카오) 검색광고 순위는 powerlink_hits 에 DAUM_RANK + 순위 로 둔다(네이버 쇼핑이 100대인 것과 같은 방식)
+export const DAUM_KEY = "powerlink_daum";       // 운영사 콘솔 토글(기본 꺼짐 — 라이브에서 구조 확인 후 켠다)
+export const DAUM_DIAG_KEY = "powerlink_daum_diag";
+export async function daumEnabled(db) { return (await D.getSetting(db, DAUM_KEY)) === "on"; }
+export const AD_TYPE = { pl: "파워링크", shop: "쇼핑", daum: "다음" };
 export const rankLabel = (kw, rank) => (rank > SHOP_RANK ? `${kw}(쇼핑 ${rank - SHOP_RANK}위)` : `${kw}(${rank}위)`);
 
 /** 통합검색 HTML 속 쇼핑 묶음 → 쇼핑검색광고(광고 표시가 붙은 상품)만, 스마트스토어 · 대형몰은 뺀다.
@@ -138,6 +142,56 @@ export async function fetchAds(keyword) {
   }
 }
 
+// ---- 카카오(다음) 검색광고 ----
+// 다음 통합검색의 광고(프리미엄링크/비즈사이트)를 읽는다. 네이버와 **따로** 수집한다(광고 종류 '다음').
+// ⚠️ 다음 광고 HTML 구조는 이 환경에서 볼 수 없어 **라이브에서 확인**해야 한다 — 그래서 기본 꺼짐이고,
+//   돌 때마다 진단(ads 수 · '광고' 표시 수 · 광고영역 샘플)을 powerlink_daum_diag 에 남긴다. 운영사 콘솔에서 보고 맞춘 뒤 켠다.
+const DAUM_UA = UA;
+// 다음 광고 링크는 보통 리다이렉트(rc/rd.search.daum.net)로 감싸이고 진짜 주소가 쿼리(&q=|&url=|&rurl=)에 담긴다.
+function daumRealUrl(href) {
+  try {
+    const u = new URL(href, "https://search.daum.net/");
+    if (/(^|\.)search\.daum\.net$/.test(u.hostname)) {
+      for (const k of ["url", "rurl", "u", "q", "link"]) { const v = u.searchParams.get(k); if (v && /^https?:\/\//i.test(v)) return v; }
+      return "";
+    }
+    return /^https?:$/.test(u.protocol) ? u.toString() : "";
+  } catch { return ""; }
+}
+// 광고로 표시된 영역의 바깥링크만 — 네이버 BIG_MALLS(스마트스토어·대형몰) 제외 규칙을 그대로 쓴다.
+export function parseDaumAds(html) {
+  const src = String(html || "");
+  // 광고 영역 후보: 'AD'·'광고'·'비즈' 표시가 붙은 블록. 구조가 바뀌어도 리다이렉트 링크로 한 번 더 건진다.
+  const blocks = [...src.matchAll(/<(?:div|ul|section)[^>]*(?:class|id)="[^"]*(?:ad|biz|prem|sponsor)[^"]*"[\s\S]*?<\/(?:div|ul|section)>/gi)].map((m) => m[0]);
+  const area = blocks.join("\n") || src;
+  const ads = [], seen = new Set();
+  for (const m of area.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    const real = daumRealUrl(m[1].replace(/&amp;/g, "&"));
+    if (!real || excludedHost(real)) continue;
+    const key = adKey(real);
+    if (seen.has(key)) continue; seen.add(key);
+    const title = decode(m[2].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 120);
+    if (!title) continue;
+    ads.push({ rank: ads.length + 1, name: title.slice(0, 80), url: real.slice(0, 500), key, title, desc: "", period: "" });
+  }
+  return ads;
+}
+export async function fetchDaumAds(keyword) {
+  const u = new URL("https://search.daum.net/search");
+  u.searchParams.set("w", "tot"); u.searchParams.set("q", keyword);
+  try {
+    const res = await fetch(u, { headers: { "user-agent": DAUM_UA, "accept-language": "ko-KR,ko;q=0.9" } });
+    if (!res.ok) return { error: `다음 응답 ${res.status}`, diag: { http: res.status } };
+    const html = await res.text();
+    const ads = parseDaumAds(html);
+    const marker = (html.match(/광고/g) || []).length;
+    const sample = (html.match(/<(?:div|ul|section)[^>]*(?:class|id)="[^"]*(?:ad|biz|prem|sponsor)[^"]*"[\s\S]{0,400}/i) || [""])[0].replace(/\s+/g, " ").slice(0, 400);
+    return { ads, diag: { ads: ads.length, 광고표시: marker, sample } };
+  } catch (e) {
+    return { error: `다음 접속 실패: ${String(e && e.message || e).slice(0, 80)}`, diag: { err: String(e && e.message || e).slice(0, 80) } };
+  }
+}
+
 // ---- 키워드 ----
 export const cleanKeyword = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 40);
 
@@ -175,8 +229,15 @@ export async function collectKeyword(db, keyword, { today = kstToday(), fetcher 
     return { keyword, error: r.error };
   }
   const shop = shopFetcher ? await shopFetcher(keyword) : { ads: [] };
-  // 스마트스토어 · 대형 쇼핑몰은 파워링크에서도 뺀다. 쇼핑 쪽은 읽을 때 이미 뺐다
-  const ads = [...r.ads.filter((a) => !excludedHost(a.url)).map((a) => ({ ...a, type: "pl" })), ...(shop.ads || [])];
+  // 🟡 카카오(다음) — 켜 둔 경우만, 네이버와 따로. 진단은 매번 남긴다(라이브 구조 확인용).
+  let daum = { ads: [] };
+  if (fetcher === fetchAds && await daumEnabled(db)) {
+    daum = await fetchDaumAds(keyword);
+    await D.setSetting(db, DAUM_DIAG_KEY, JSON.stringify({ at: new Date().toISOString(), keyword, ...(daum.diag || {}), error: daum.error || "" })).catch(() => {});
+  }
+  // 스마트스토어 · 대형 쇼핑몰은 파워링크에서도 뺀다. 쇼핑 · 다음 쪽은 읽을 때 이미 뺐다
+  const ads = [...r.ads.filter((a) => !excludedHost(a.url)).map((a) => ({ ...a, type: "pl" })), ...(shop.ads || []),
+    ...((daum.ads || []).map((a) => ({ ...a, type: "daum", rank: DAUM_RANK + a.rank })))];
   // 이미 아는 업체를 한 번에 읽는다 (광고마다 묻지 않는다)
   const keys = [...new Set(ads.map((a) => a.key))];
   const known = new Set(keys.length
@@ -189,12 +250,12 @@ export async function collectKeyword(db, keyword, { today = kstToday(), fetcher 
       WHEN ad_types = '' THEN excluded.ad_types ELSE ad_types || ',' || excluded.ad_types END`;
   const seenDay = `days = days + (CASE WHEN last_seen = excluded.last_seen THEN 0 ELSE 1 END), last_seen=excluded.last_seen`;
   for (const a of ads) {
-    stmts.push(a.type === "shop"
+    stmts.push((a.type === "shop" || a.type === "daum")
       // 쇼핑 광고는 상품 이름뿐이라, 파워링크로 이미 아는 업체의 광고 문구 · 주소를 덮지 않는다
       ? db.prepare(`INSERT INTO powerlink_ads (key, name, url, title, descr, period, first_seen, last_seen, days, ad_types)
           VALUES (?,?,?,?,?,?,?,?,1,?)
         ON CONFLICT(key) DO UPDATE SET ${addType}, ${seenDay}`)
-        .bind(a.key, a.name, a.url, a.title, a.desc, a.period, today, today, AD_TYPE.shop)
+        .bind(a.key, a.name, a.url, a.title, a.desc, a.period, today, today, a.type === "daum" ? AD_TYPE.daum : AD_TYPE.shop)
       : db.prepare(`INSERT INTO powerlink_ads (key, name, url, title, descr, period, first_seen, last_seen, days, ad_types)
           VALUES (?,?,?,?,?,?,?,?,1,?)
         ON CONFLICT(key) DO UPDATE SET name=excluded.name, url=excluded.url, title=excluded.title, descr=excluded.descr,
@@ -398,8 +459,11 @@ export function findBizNo(rawHtml, footText = "") {
   for (const m of raw.matchAll(/["'](?:bizNo|bizno|biz_no|businessNo|businessNumber|business_number|bizRegNo|bizRegNum|bsnNo|corpBizNo|registrationNumber)["']\s*:\s*["']([\d\s.-]{10,14})["']/gi)) tries.push(m[1]); // ③
   // ③-2 이름이 제각각인 스크립트 데이터(Next.js · 아임웹 · 윅스) — 'biz · business · 사업자(\uc0ac\uc5c5\uc790)' 가 든 이름 바로 뒤 40자 안의 번호만
   for (const m of raw.matchAll(/(?:biz|business|brn|corp_?reg|co_?regist|tax_?id|vat_?id|사업자|\\u?c0ac\\u?c5c5\\u?c790)(?:\\u[0-9a-f]{4}|[^<>\d]){0,40}?(?<!\d)(\d{3}[-.]?\d{2}[-.]?\d{5})(?!\d)/gi)) tries.push(m[1]);
-  for (const m of text.matchAll(/(?<!\d)(\d{3}-\d{2}-\d{5})(?!\d)/g)) tries.push(m[1]);                                        // ④
+  for (const m of text.matchAll(/(?<!\d)(\d{3}-\d{2}-\d{5})(?!\d)/g)) tries.push(m[1]);                                        // ④ 하단
   for (const t of tries) { const v = validBizNo(t); if (v) return v; }
+  // ⑤ 하단에서 못 찾으면 **페이지 전체**에서 '3-2-5' 를 찾는다 — 검산(validBizNo)이 가짜를 거르므로 오탐이 낮다(2026-12-06 읽기율 개선)
+  const whole = raw.replace(/<[^>]+>/g, " ");
+  for (const m of whole.matchAll(/(?<!\d)(\d{3}-\d{2}-\d{5})(?!\d)/g)) { const v = validBizNo(m[1]); if (v) return v; }
   return "";
 }
 

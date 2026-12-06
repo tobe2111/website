@@ -125,6 +125,7 @@ export async function superPowerlink(ctx) {
     ${kwPanel}
     ${await autoPanel(ctx, kws)}
     ${await emailPanel(ctx)}
+    ${await mediaPanel(ctx)}
     ${await suggestPanel(ctx, kws)}
     ${sheetPanel(ctx, feedToken, sheetCfg, sheetState)}
     <section class="panel"><h2 class="panel-title">광고주 <small>${rows.length}곳</small></h2>
@@ -277,6 +278,29 @@ async function footerModeBlock(ctx) {
       <button class="btn ${m.on ? "btn-ghost" : "btn-primary"} btn-sm" onclick="return confirm('${m.on ? "계약 동의 모드를 끕니다. 이미 모은 이메일은 남습니다." : "계약으로 수집 동의를 확보했다는 책임 아래 켭니다. 계속할까요?"}')">${m.on ? "끄기" : "계약 동의 모드 켜기"}</button>
     </form>
   </div>`;
+}
+// 매체별 수집 — 네이버(기본) 외에 카카오(다음)를 따로 켠다. 다음 광고 구조는 라이브에서 확인하므로 진단을 함께 보여준다.
+async function mediaPanel(ctx) {
+  const { db, csrf } = ctx;
+  const on = await P.daumEnabled(db);
+  let diag = {}; try { diag = JSON.parse((await D.getSetting(db, P.DAUM_DIAG_KEY)) || "{}"); } catch {}
+  const n = await D.first(db, "SELECT COUNT(*) AS c FROM powerlink_ads WHERE ad_types LIKE '%다음%'");
+  return `<section class="panel" id="media"><h2 class="panel-title">매체별 수집 — 카카오(다음) ${on ? '<span class="badge badge-ok">켜짐</span>' : '<span class="badge badge-wait">꺼짐</span>'}</h2>
+    <p>네이버(파워링크 · 쇼핑)는 늘 모읍니다. 카카오(다음) 검색광고는 <b>네이버와 따로</b> 모읍니다 — 광고 종류 '다음'으로 쌓입니다.</p>
+    <p class="panel-hint">다음 광고 화면 구조는 이 환경에서 미리 볼 수 없어, 켜 두면 돌 때마다 아래 '진단'에 읽은 광고 수와 화면 조각을 남깁니다. 숫자가 0이면 구조가 바뀐 것이니 그 조각을 보고 맞춥니다. 카카오(다음) 광고주 ${(n && n.c | 0).toLocaleString()}곳.</p>
+    ${diag.at ? `<p class="panel-hint">마지막 진단(${when(diag.at)} · '${esc(diag.keyword || "")}'): 읽은 광고 ${(diag.ads | 0)}개 · '광고' 표시 ${(diag.광고표시 | 0)}개${diag.error ? ` · <span class="badge badge-wait">${esc(diag.error)}</span>` : ""}${diag.http ? ` · HTTP ${esc(String(diag.http))}` : ""}${diag.sample ? `<br><code style="font-size:11px;word-break:break-all">${esc(String(diag.sample).slice(0, 300))}</code>` : ""}</p>` : `<p class="panel-hint">아직 진단 기록이 없습니다.</p>`}
+    <form method="post" action="${HERE}/daum-mode">
+      <input type="hidden" name="_csrf" value="${esc(csrf)}" />
+      <input type="hidden" name="on" value="${on ? "0" : "1"}" />
+      <button class="btn ${on ? "btn-ghost" : "btn-primary"} btn-sm">${on ? "카카오(다음) 수집 끄기" : "카카오(다음) 수집 켜기"}</button>
+    </form>
+  </section>`;
+}
+export async function superPowerlinkDaumMode(ctx) {
+  const { db, form } = ctx;
+  const on = form.get("on") === "1";
+  await D.setSetting(db, P.DAUM_KEY, on ? "on" : "off");
+  return back(`${HERE}#media`, on ? "카카오(다음) 수집을 켰습니다 — 다음 검색광고를 네이버와 따로 모읍니다. 몇 분 뒤 '진단'에서 읽은 광고 수를 확인하세요." : "카카오(다음) 수집을 껐습니다.");
 }
 export async function superPowerlinkFooterMode(ctx) {
   const { db, form, user } = ctx;
