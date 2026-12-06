@@ -26,7 +26,8 @@ export const START_HOUR_KST = 9;     // 매일 이 시각부터 그날 수집을
 export const KEYWORD_DAILY_CAP = KEYWORDS_PER_TICK * 12 * (24 - START_HOUR_KST);
 /** 키워드 n개를 한 바퀴 다 읽는 데 걸리는 날 수 — 하루 능력 안이면 1(매일), 넘으면 2·3·…일에 한 번 */
 export const keywordCycleDays = (n) => Math.max(1, Math.ceil((n | 0) / KEYWORD_DAILY_CAP));
-export const KEEP_HITS_DAYS = 90;    // 날짜별 순위 원본 보관 기간 (키워드 300개면 약 67만 줄)
+// 날짜별 순위 원본 보관 기간. 90 → 30일(2026-12-06): 쓰는 곳은 최근 30일까지뿐이고, 줄이 쌓일수록 시트 · 자동 선정이 읽는 줄(D1 무료 한도)이 커진다.
+export const KEEP_HITS_DAYS = 30;
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
 export const kstToday = (ms = Date.now()) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
@@ -378,9 +379,10 @@ export async function listAds(db, { keyword = "", onlyNew = false, inquiry = fal
   const by = new Map();
   for (let i = 0; i < rows.length; i += 90) {
     const part = rows.slice(i, i + 90);
-    const hits = await D.all(db, `SELECT h.key, h.keyword, h.rank FROM powerlink_hits h
-      JOIN powerlink_ads a ON a.key = h.key AND a.last_seen = h.day
-      WHERE h.key IN (${part.map(() => "?").join(",")}) ORDER BY h.keyword, h.rank`, ...part.map((r) => r.key));
+    // 광고주(기본키) → 그 날의 순위(색인 key, day)로 찾아가야 그 날 줄만 읽는다(예전 순서는 업체의 모든 날 순위를 다 읽었다)
+    const hits = await D.all(db, `SELECT h.key, h.keyword, h.rank FROM powerlink_ads a
+      JOIN powerlink_hits h ON h.key = a.key AND h.day = a.last_seen
+      WHERE a.key IN (${part.map(() => "?").join(",")}) ORDER BY h.keyword, h.rank`, ...part.map((r) => r.key));
     for (const h of hits) { if (!by.has(h.key)) by.set(h.key, []); by.get(h.key).push(rankLabel(h.keyword, h.rank)); }
   }
   for (const r of rows) r.ranks = (by.get(r.key) || []).join(", ");
@@ -833,11 +835,19 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fet
     }
     await D.setSetting(db, "powerlink_footer_v", FOOTER_VERSION);
   }
-  const rows = await D.all(db, `SELECT key, url, biz_no, email FROM powerlink_ads
-    WHERE footer_at = '' OR footer_at < datetime('now', ?)
-      OR (footer_at < datetime('now', ?) AND (footer_error LIKE '접속 실패%' OR footer_error LIKE '응답 5%' OR footer_error = '응답 429' OR footer_error = '응답 403' OR footer_error LIKE '넘겨 주기%' OR footer_error LIKE '접속 실패: Too many subrequests%'))
-    ORDER BY (footer_at = '') DESC, last_seen DESC LIMIT ?`,
-    `-${FOOTER_REFRESH_DAYS} days`, `-${FOOTER_RETRY_DAYS} days`, (limit || FOOTER_MAX_SITES) * 3);
+  // D1 무료 한도(하루 읽은 줄 500만) — 5분마다 두 번 도는 곳이라 표 전체를 훑지 않는다.
+  // ① 아직 안 읽은 곳은 부분 색인(idx_powerlink_ads_pending)에서 필요한 만큼만.
+  // ② 다시 볼 곳(30일 지남 · 잠깐 안 열렸던 곳)은 표 전체를 봐야 하므로, ①이 모자랄 때만 · 한 시간에 한 번만.
+  const want = (limit || FOOTER_MAX_SITES) * 3;
+  let rows = await D.all(db, `SELECT key, url, biz_no, email FROM powerlink_ads WHERE footer_at = '' ORDER BY last_seen DESC LIMIT ?`, want);
+  const RETRY_KEY = "powerlink_footer_retry_at";
+  if (rows.length < want && Date.now() - Date.parse((await D.getSetting(db, RETRY_KEY)) || 0) >= 3600e3) {
+    await D.setSetting(db, RETRY_KEY, new Date().toISOString());
+    rows = rows.concat(await D.all(db, `SELECT key, url, biz_no, email FROM powerlink_ads
+      WHERE footer_at <> '' AND (footer_at < datetime('now', ?)
+        OR (footer_at < datetime('now', ?) AND (footer_error LIKE '접속 실패%' OR footer_error LIKE '응답 5%' OR footer_error = '응답 429' OR footer_error = '응답 403' OR footer_error LIKE '넘겨 주기%' OR footer_error LIKE '접속 실패: Too many subrequests%')))
+      ORDER BY last_seen DESC LIMIT ?`, `-${FOOTER_REFRESH_DAYS} days`, `-${FOOTER_RETRY_DAYS} days`, want - rows.length));
+  }
   const budget = { left: fetchBudget };
   const mode = await footerMode(db); // 'contract' 면 계약으로 수집 동의 확보 — 하단 이메일을 전부 수집(운영사가 콘솔에서 켠다)
   const consent = mode.on ? null : await consentSet(db);
@@ -1031,13 +1041,17 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
   }
   // ① 빼기 — 지켜본 기간이 지난 자동 키워드 가운데, 최근 2주 하루 평균 광고 수가 적은 것
   // 연락처 수율 — 그 키워드에 붙은 광고주 중 홈페이지를 읽은 곳(read) · 사업자번호를 얻은 곳(contact)
-  const old = await D.all(db, `SELECT k.keyword, k.last_error, k.auto,
-      (SELECT COUNT(*) * 1.0 / MAX(1, COUNT(DISTINCT h.day)) FROM powerlink_hits h WHERE h.keyword = k.keyword AND h.day >= date(?, ?)) AS avg_ads,
-      (SELECT COUNT(DISTINCT a.key) FROM powerlink_hits h JOIN powerlink_ads a ON a.key = h.key WHERE h.keyword = k.keyword AND h.day >= date(?, ?) AND a.footer_at <> '') AS read,
-      (SELECT COUNT(DISTINCT a.key) FROM powerlink_hits h JOIN powerlink_ads a ON a.key = h.key WHERE h.keyword = k.keyword AND h.day >= date(?, ?) AND a.biz_no <> '') AS contact
-    FROM powerlink_keywords k WHERE k.auto >= 1 AND k.created_at <= datetime(?, ?)`,
-    today, `-${AUTO_GRACE_DAYS * 2} days`, today, `-${AUTO_GRACE_DAYS * 2} days`, today, `-${AUTO_GRACE_DAYS * 2} days`,
-    new Date(nowMs).toISOString().slice(0, 19).replace("T", " "), `-${AUTO_GRACE_DAYS} days`);
+  //   키워드마다 따로 묻지 않고(키워드 400개 × 순위 전체 = 하루 수천만 줄) 순위 표를 한 번만 훑어 묶는다.
+  const stat = new Map((await D.all(db, `SELECT h.keyword,
+      SUM(h.day >= date(?, ?)) * 1.0 / MAX(1, COUNT(DISTINCT CASE WHEN h.day >= date(?, ?) THEN h.day END)) AS avg_ads,
+      COUNT(DISTINCT CASE WHEN a.footer_at <> '' THEN a.key END) AS read,
+      COUNT(DISTINCT CASE WHEN a.biz_no <> '' THEN a.key END) AS contact
+    FROM powerlink_hits h LEFT JOIN powerlink_ads a ON a.key = h.key
+    WHERE h.day >= date(?, ?) GROUP BY h.keyword`,
+    today, `-${AUTO_GRACE_DAYS} days`, today, `-${AUTO_GRACE_DAYS} days`, today, `-${AUTO_GRACE_DAYS * 2} days`)).map((r) => [r.keyword, r]));
+  const old = (await D.all(db, `SELECT keyword, last_error, auto FROM powerlink_keywords WHERE auto >= 1 AND created_at <= datetime(?, ?)`,
+    new Date(nowMs).toISOString().slice(0, 19).replace("T", " "), `-${AUTO_GRACE_DAYS} days`))
+    .map((k) => { const st = stat.get(k.keyword) || {}; return { ...k, avg_ads: st.avg_ads || 0, read: st.read | 0, contact: st.contact | 0 }; });
   const removed = [];
   for (const k of old) {
     if ((k.avg_ads || 0) < AUTO_MIN_ADS || (k.last_error && !/광고가 하나도/.test(k.last_error) && (k.avg_ads || 0) === 0)) {
@@ -1140,8 +1154,9 @@ export const EMAIL_PER_TICK = 100;  // 5분마다 — 유어딜에 한 번(새�
 /** 지금 물어볼 사업자번호가 있나 — 5분 크론이 열쇠를 읽기 전에 가볍게 본다 */
 export async function emailLookupDue(db, nowMs = Date.now()) {
   const now = new Date(nowMs).toISOString().slice(0, 19).replace("T", " ");
-  const r = await D.first(db, `SELECT COUNT(*) AS n FROM powerlink_ads WHERE biz_no != '' AND email = '' AND email_tries < ?
-    AND (email_checked_at = '' OR email_checked_at < datetime(?, '-20 hours'))`, EMAIL_MAX_TRIES, now);
+  // 조건을 부분 색인(idx_powerlink_ads_emailq)과 똑같이 적어야 색인만 읽는다 — 횟수는 값으로 넘기지 않고 글자로 박는다
+  const r = await D.first(db, `SELECT COUNT(*) AS n FROM powerlink_ads WHERE biz_no <> '' AND email = '' AND email_tries < ${EMAIL_MAX_TRIES | 0}
+    AND (email_checked_at = '' OR email_checked_at < datetime(?, '-20 hours'))`, now);
   return (r && r.n) | 0;
 }
 
@@ -1151,8 +1166,8 @@ export async function runEmailLookup(env, { fetchImpl = fetch, nowMs = Date.now(
   if (!key) return { skipped: "no-key" };
   const now = new Date(nowMs).toISOString().slice(0, 19).replace("T", " ");
   const rows = await D.all(db, `SELECT key, biz_no FROM powerlink_ads
-    WHERE biz_no != '' AND email = '' AND email_tries < ? AND (email_checked_at = '' OR email_checked_at < datetime(?, '-20 hours'))
-    ORDER BY (email_checked_at = '') DESC, last_seen DESC LIMIT ?`, EMAIL_MAX_TRIES, now, limit);
+    WHERE biz_no <> '' AND email = '' AND email_tries < ${EMAIL_MAX_TRIES | 0} AND (email_checked_at = '' OR email_checked_at < datetime(?, '-20 hours'))
+    ORDER BY (email_checked_at = '') DESC, last_seen DESC LIMIT ?`, now, limit);
   // 같은 사업자번호를 쓰는 광고(한 본사의 여러 사이트)는 한 번만 묻는다
   const byNo = new Map();
   for (const r of rows) {

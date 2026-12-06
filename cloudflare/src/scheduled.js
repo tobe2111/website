@@ -468,7 +468,8 @@ export async function runCron(cron, env, now = Date.now()) {
         await PLm.runEmailLookup(full, { nowMs: now, limit: PLm.EMAIL_PER_TICK }).catch(logErr("email"));
       }
       // 자기 점검 — '돌았나' 가 아니라 '결과가 나오나' 를 본다. 새 문제는 운영사에게 문자 · 메일로(같은 문제는 하루 한 번)
-      await (await import("./powerlinkHealth.js")).runHealth(env, { nowMs: now, alert: async (problems) => {
+      // 30분에 한 번만 — 점검은 광고주 표 전체를 세므로, 5분마다면 그것만으로 D1 무료 한도(하루 읽은 줄 500만)의 4분의 1을 쓴다
+      if (new Date(now).getUTCMinutes() % 30 < 5) await (await import("./powerlinkHealth.js")).runHealth(env, { nowMs: now, alert: async (problems) => {
         const full = await (await import("./keys.js")).withStoredKeys(env, env.DB, null).catch(() => env);
         const { chatSettings } = await import("./chat.js");
         const s = await chatSettings(env.DB);
