@@ -386,10 +386,11 @@ function sheetPanel(ctx, token, cfg, st) {
       </form>
       ${cfg ? `<form method="post" action="${HERE}/sheet/clear" onsubmit="return confirm('시트 연결을 끊을까요? 시트에 이미 들어간 내용은 남습니다.')">${hid}<button class="btn btn-ghost btn-sm">연결 끊기</button></form>` : ""}
     </details>
-    <p class="panel-hint">시트는 비공개로 둬도 됩니다. 데이터는 <b>맨 왼쪽 '광고주' 탭 하나</b>에 1시간마다 통째로 다시 씁니다
-      (최근에 본 순 ${G.SHEET_ROWS.toLocaleString()}곳 — 이메일·이메일 출처·영업 상태·하단 이메일 열까지 한 줄에 다 들어 있습니다).
+    <p class="panel-hint">시트는 비공개로 둬도 됩니다. 1시간마다 통째로 다시 쓰는 탭은 둘입니다 —
+      <b>맨 왼쪽 '광고주' 탭</b>(원본 전체, 최근에 본 순 ${G.SHEET_ROWS.toLocaleString()}곳 — 이메일·출처·영업 상태·하단 이메일 열까지 한 줄에 다),
+      그리고 <b>'${G.CONTACT_TAB}' 탭</b>(그중 <b>이메일이 있는 곳만</b> 추린 영업용 한 장 — 업체명·이메일·전화·문의 페이지·영업 상태만).
       수집 동의를 직접 받을 때만 '${G.EXTRA_TABS.needConsent}' · '${G.CONSENT_TAB}' 두 탭이 더 생깁니다(여기엔 손으로 입력하세요).
-      '광고주' 탭에 손으로 적은 것은 지워지니, 메모는 다른 탭('영업 진행' 등)에 하세요.</p>`;
+      자동으로 다시 쓰는 탭에 손으로 적은 것은 지워지니, 메모는 다른 탭('영업 진행' 등)에 하세요.</p>`;
   // ② 수식 한 줄 — 설정 없이
   const formula = token ? `=IMPORTDATA("${feedUrl(ctx, token)}")` : "";
   const feed = `<h3>② 설정 없이 수식 한 줄로</h3>
