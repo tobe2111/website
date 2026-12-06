@@ -626,6 +626,33 @@ test("자동 선정 — 광고비가 큰 순(클릭 × 광고 수)으로 고르�
   assert.ok(asked.includes("잘붙음"), "잘 붙는 키워드를 씨앗으로도 묻는다");
 });
 
+test("자동 선정 — 광고는 많아도 연락처(사업자번호)가 안 나오는 키워드를 먼저 빼고, 연락처가 잘 나오는 키워드를 씨앗으로 넓힌다", async () => {
+  const base = await env0(); const db = base.DB;
+  const env = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "1" };
+  const asked = [];
+  const fetchImpl = async (u) => { asked.push(...decodeURIComponent(/hintKeywords=([^&]+)/.exec(String(u))[1]).split(",")); return new Response(JSON.stringify({ keywordList: [] })); };
+  await P.saveAutoSettings(db, { on: true, seeds: "치과", target: 3, shopTarget: 0 });
+  for (const kw of ["법무사", "인테리어", "학원"]) await P.addKeyword(db, kw, { auto: true });
+  await D.run(db, "UPDATE powerlink_keywords SET created_at='2026-11-01 00:00:00'");
+  const ad = (key, biz) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,footer_at,biz_no) VALUES (?,?,?,'2026-12-01','2026-12-04',1,'2026-12-04 01:00:00',?)", key, key, `https://${key}/`, biz);
+  // 셋 다 하루 20개 광고(광고 수로는 약하지 않다). 법무사: 20곳 읽어 1곳만 번호 · 인테리어: 20곳 중 16곳 · 학원: 20곳 중 10곳
+  for (let r = 1; r <= 20; r++) {
+    await ad(`law${r}.kr`, r === 1 ? "214-86-12341" : "");
+    await ad(`int${r}.kr`, r <= 16 ? "214-86-12341" : "");
+    await ad(`aca${r}.kr`, r <= 10 ? "214-86-12341" : "");
+    for (let d = 1; d <= 3; d++) {
+      await D.run(db, "INSERT INTO powerlink_hits VALUES (?,?,?,?)", `2026-12-0${d}`, "법무사", r, `law${r}.kr`);
+      await D.run(db, "INSERT INTO powerlink_hits VALUES (?,?,?,?)", `2026-12-0${d}`, "인테리어", r, `int${r}.kr`);
+      await D.run(db, "INSERT INTO powerlink_hits VALUES (?,?,?,?)", `2026-12-0${d}`, "학원", r, `aca${r}.kr`);
+    }
+  }
+  assert.equal(P.contactPoor({ read: 20, contact: 1 }), true);
+  assert.equal(P.contactPoor({ read: 3, contact: 0 }), false, "몇 곳 안 읽었으면 아직 판단하지 않는다");
+  const r = await P.runAutoKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 5) });
+  assert.deepEqual(r.removed, ["법무사"], "연락처가 안 나오는 키워드만 뺀다");
+  assert.equal(asked[asked.indexOf("치과") + 1], "인테리어", "연락처가 가장 많이 나온 키워드가 첫 씨앗");
+});
+
 test("자동 선정 — 기본이 켜짐이고, 키워드가 0개면 5분 크론이 09시를 기다리지 않고 바로 채운다 · 네이버 오류여도 업종 단어로 시작한다", async () => {
   assert.equal(P.AUTO_DEFAULT.on, true, "2026-12-05 대표 지시: 키워드도 자동으로");
   const base = await env0(); const db = base.DB;
