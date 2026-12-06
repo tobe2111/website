@@ -287,7 +287,7 @@ async function mediaPanel(ctx) {
   const n = await D.first(db, "SELECT COUNT(*) AS c FROM powerlink_ads WHERE ad_types LIKE '%다음%'");
   return `<section class="panel" id="media"><h2 class="panel-title">매체별 수집 — 카카오(다음) ${on ? '<span class="badge badge-ok">켜짐</span>' : '<span class="badge badge-wait">꺼짐</span>'}</h2>
     <p>네이버(파워링크 · 쇼핑)는 늘 모읍니다. 카카오(다음) 검색광고는 <b>네이버와 따로</b> 모읍니다 — 광고 종류 '다음'으로 쌓입니다.</p>
-    <p class="panel-hint">다음 광고 화면 구조는 이 환경에서 미리 볼 수 없어, 켜 두면 돌 때마다 아래 '진단'에 읽은 광고 수와 화면 조각을 남깁니다. 숫자가 0이면 구조가 바뀐 것이니 그 조각을 보고 맞춥니다. 카카오(다음) 광고주 ${(n && n.c | 0).toLocaleString()}곳.</p>
+    <p class="panel-hint">기본 켜짐입니다. 돌 때마다 아래 '진단'에 읽은 광고 수와 화면 조각을 남깁니다. 숫자가 0이면 다음 광고 화면 구조가 바뀐 것이니 그 조각을 보고 맞춥니다. 카카오(다음) 광고주 ${(n && n.c | 0).toLocaleString()}곳.</p>
     ${diag.at ? `<p class="panel-hint">마지막 진단(${when(diag.at)} · '${esc(diag.keyword || "")}'): 읽은 광고 ${(diag.ads | 0)}개 · '광고' 표시 ${(diag.광고표시 | 0)}개${diag.error ? ` · <span class="badge badge-wait">${esc(diag.error)}</span>` : ""}${diag.http ? ` · HTTP ${esc(String(diag.http))}` : ""}${diag.sample ? `<br><code style="font-size:11px;word-break:break-all">${esc(String(diag.sample).slice(0, 300))}</code>` : ""}</p>` : `<p class="panel-hint">아직 진단 기록이 없습니다.</p>`}
     <form method="post" action="${HERE}/daum-mode">
       <input type="hidden" name="_csrf" value="${esc(csrf)}" />
@@ -422,6 +422,19 @@ export async function superPowerlinkFeedToken(ctx) {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   await D.setSetting(ctx.db, P.FEED_KEY, b64uFromBytes(bytes));
   return back(`${HERE}#sheet`, "시트 연결 주소를 만들었습니다. 수식을 구글 시트에 붙여 넣으세요.");
+}
+
+// 🩺 카카오(다음) 수집 라이브 진단 — 읽기 전용·민감정보 없음(광고 수 + 공개 SERP HTML 조각뿐).
+//   다음 광고 화면 구조를 이 작업 환경에서 못 보기 때문에(프록시 차단), 세션이 라이브에서 파서를 맞추려고 읽는다.
+//   noindex. 확인이 끝나면 지워도 된다(2026-12-06).
+export async function powerlinkDaumDiag(ctx) {
+  const { db } = ctx;
+  let diag = {}; try { diag = JSON.parse((await D.getSetting(db, P.DAUM_DIAG_KEY)) || "{}"); } catch {}
+  const on = await P.daumEnabled(db);
+  const n = await D.first(db, "SELECT COUNT(*) AS c FROM powerlink_ads WHERE ad_types LIKE '%다음%'");
+  return new Response(JSON.stringify({ enabled: on, daum_ads: (n && n.c | 0), diag }, null, 1), {
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" },
+  });
 }
 
 /** 구글 시트가 부르는 주소 — 로그인 없이, 주소 속 열쇠로만 연다. 1시간 동안 같은 결과를 캐시에서 준다. */

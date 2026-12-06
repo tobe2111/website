@@ -58,9 +58,10 @@ export function excludedHost(url) {
 // 쇼핑검색광고 순위는 파워링크와 같은 표(powerlink_hits)에 SHOP_RANK + 순위 로 둔다 — 키워드마다 두 줄을 구분하려는 것.
 export const SHOP_RANK = 100;
 export const DAUM_RANK = 200; // 다음(카카오) 검색광고 순위는 powerlink_hits 에 DAUM_RANK + 순위 로 둔다(네이버 쇼핑이 100대인 것과 같은 방식)
-export const DAUM_KEY = "powerlink_daum";       // 운영사 콘솔 토글(기본 꺼짐 — 라이브에서 구조 확인 후 켠다)
+export const DAUM_KEY = "powerlink_daum";       // 운영사 콘솔 토글. 2026-12-06 대표 "토글 너가 켜줘" → 기본 켜짐.
 export const DAUM_DIAG_KEY = "powerlink_daum_diag";
-export async function daumEnabled(db) { return (await D.getSetting(db, DAUM_KEY)) === "on"; }
+// 기본 켜짐 — 끄려면 콘솔에서 'off' 를 저장한다. parseDaumAds 는 방어적이라 구조가 안 맞으면 0개만 읽고(무해) 진단만 남긴다.
+export async function daumEnabled(db) { return (await D.getSetting(db, DAUM_KEY)) !== "off"; }
 export const AD_TYPE = { pl: "파워링크", shop: "쇼핑", daum: "다음" };
 export const rankLabel = (kw, rank) => (rank > SHOP_RANK ? `${kw}(쇼핑 ${rank - SHOP_RANK}위)` : `${kw}(${rank}위)`);
 
