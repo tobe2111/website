@@ -46,7 +46,8 @@ const xml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const partial = (lang, name) => {
   const f = join(LANGS[lang].dir, "partials", name + ".html");
   if (!existsSync(f)) throw new Error(`${lang}: partials/${name}.html 이 없습니다 (언어마다 따로 둡니다)`);
-  return readFileSync(f, "utf8");
+  // rf- 조각은 다른 rf- 조각을 품을 수 있다 (움직이는 그림 묶음)
+  return readFileSync(f, "utf8").replace(/<!--@\s*(rf-[\w-]+)\s*-->/g, (_, n) => partial(lang, n));
 };
 const FRONT = /^<!--\s*(\{[\s\S]*?\})\s*-->\s*/;
 const metaOf = (raw, file) => {
@@ -285,7 +286,7 @@ const BLOG_NAME = { ko: "유어팀 블로그", en: "UrTeam Insights" };
 // 검색엔진 · AI 가 "누가 · 무엇을 · 어디서" 를 기계로 읽게 한다. 회사 정보는 site.json 의 org 에서 온다.
 const SERVICE = /^\/(ax|distribution|export|marketing|3d-printing|homepage)\/([\w-]+\/)?$/;
 // 회사의 큰 사업 분야 (회사 정보의 '서비스 목록'과 llms.txt 의 '사업 분야'에 쓴다). 그 언어에 있는 페이지만 나온다
-const LINES = ["/ax/", "/distribution/", "/marketing/", "/3d-printing/", "/3d-tools/"]; // 홈페이지 제작은 2026-12 잠시 가림(페이지는 토스 심사용으로 남김)
+const LINES = ["/marketing/", "/3d-printing/", "/3d-tools/", "/distribution/"]; // 2026-12: AI 마케팅 · 3D프린팅을 앞에. 홈페이지 제작 · AX 컨설팅은 가림(페이지는 noindex 로 남김)
 const AREA = {
   "/distribution/": { ko: ["대한민국", "미국", "인도", "중국", "동남아시아", "중동", "일본", "유럽"], en: ["South Korea", "United States", "India", "China", "Southeast Asia", "Middle East", "Japan", "Europe"] },
   "/marketing/global-patients/": { ko: ["대한민국", "중국"], en: ["South Korea", "China"] },
@@ -320,7 +321,7 @@ function organization(lang) {
     founder: o.ceo && { "@type": "Person", "@id": BASE + "/#ceo", name: lang === "en" ? o.ceoEn || o.ceo : o.ceo,
       ...(lang === "en" ? { alternateName: o.ceo } : o.ceoEn ? { alternateName: o.ceoEn } : {}), jobTitle: lang === "en" ? "CEO" : "대표" },
     areaServed: { "@type": "Country", name: lang === "en" ? "South Korea" : "대한민국" },
-    knowsAbout: [...META[lang]].filter(([p]) => SERVICE.test(p) || p === "/3d-tools/").map(([, m]) => shortName(m, lang)),
+    knowsAbout: [...META[lang]].filter(([p, m]) => !m.noindex && (SERVICE.test(p) || p === "/3d-tools/")).map(([, m]) => shortName(m, lang)),
     // 사업 분야 → 각 페이지의 서비스 정보(@id)로 잇는다
     hasOfferCatalog: {
       "@type": "OfferCatalog", name: lang === "en" ? "UrTeam services" : "유어팀 사업 분야",
@@ -386,11 +387,16 @@ function jsonld(ctx) {
       areaServed: (AREA[path] || { ko: ["대한민국"], en: ["South Korea"] })[lang],
       availableChannel: { "@type": "ServiceChannel", serviceUrl: BASE + P + "/contact/", servicePhone: { "@type": "ContactPoint", telephone: intlPhone(site.phone), contactType: "customer service" } },
     };
-    const kids = [...META[lang]].filter(([p]) => p !== path && p.startsWith(path) && SERVICE.test(p));
+    const kids = [...META[lang]].filter(([p, m]) => !m.noindex && p !== path && p.startsWith(path) && SERVICE.test(p));
     if (kids.length) svc.hasOfferCatalog = {
       "@type": "OfferCatalog", name: shortName(meta, lang),
       itemListElement: kids.map(([p, m]) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name: shortName(m, lang), url: BASE + P + p, description: m.description } })),
     };
+    // 마케팅 입구: 대표 서비스는 네이버 광고 AI 자동화 운영 (대행비 0원 · 페이백 비율은 상담에서 안내하므로 숫자를 넣지 않는다)
+    if (path === "/marketing/" && lang === "ko") {
+      svc.name = "네이버 광고 AI 자동화 운영"; svc.serviceType = "네이버 광고 대행 · AI 자동 운영";
+      svc.alternateName = ["네이버 광고 대행", "AI 마케팅", "마케팅 대행"];
+    }
     // 3D프린팅: 시작 가격을 기계가 읽게 (원화, 부가세 포함 여부는 페이지 본문 기준)
     if (path === "/3d-printing/") {
       svc.serviceType = lang === "en" ? "3D printing service" : "3D프린팅 출력 대행";
@@ -613,8 +619,14 @@ function renderRaw(raw, file, route, lang, post, hub) {
     const at = h.lastIndexOf('<section class="cta">');
     return at < 0 ? h : h.slice(0, at) + add + h.slice(at);
   };
+  // 갈래(마케팅 · 3D프린팅)마다 끝 상담 안내와 휴대폰 아래 고정 띠를 따로 쓴다 — 서로 섞지 않는다
+  const sec = lang !== "ko" ? "" : post ? (post.category === "병원 마케팅" ? "" : SECTION(post.category) === "dist" ? "" : SECTION(post.category))
+    : /^\/marketing\/(?!hospital\/|global-patients\/)/.test(route.path) ? "mk" : /^\/3d-printing\//.test(route.path) ? "p3" : "";
   let body = (post ? rawBody : withTopic(rawBody))
-    .replace(/<!--@\s*([\w-]+)\s*-->/g, (_, n) => partial(lang, n));
+    .replace(/<!--@\s*([\w-]+)\s*-->/g, (_, n) => partial(lang, n === "cta" && sec ? "cta-" + sec : n));
+  if (sec && !post) body += sec === "mk"
+    ? `\n<nav class="rf-mbar" aria-label="빠른 상담"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}">네이버 광고 무료 점검</a><a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`
+    : `\n<nav class="rf-mbar" aria-label="빠른 견적"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 견적</a><a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`;
   // 마케팅 상품 탭: 지금 보고 있는 상품에 표시
   if (meta.tab) body = body.replace(`data-tab="${meta.tab}"`, `data-tab="${meta.tab}" aria-current="page"`);
   const { path, url, out } = route;
@@ -725,6 +737,9 @@ function topicSection([topic, pickFn], lang) {
 
 const BLOG_ORDER = ["네이버 광고", "구글 · 인스타그램 광고", "당근 · 지역 마케팅", "블로그 · 콘텐츠", "마케팅 전략 · 성과", "병원 마케팅", "국내 유통", "해외 수출", "3D프린팅"];
 const blogRank = (c) => { const i = BLOG_ORDER.indexOf(c); return i < 0 ? BLOG_ORDER.length : i; };
+// 블로그 갈래: 마케팅 · 3D프린팅 · 유통 수출은 서로 섞지 않는다 (2026-12 사장님: "완전히 따로")
+// 끝 안내 · 관련 글 · 글 아래 상담 띠가 모두 같은 갈래 안에서만 이어진다
+const SECTION = (c) => (/3D/.test(c || "") ? "p3" : /유통|수출|Distribution|Export/.test(c || "") ? "dist" : "mk");
 
 function blogList(lang) {
   const t = T(lang);
@@ -741,8 +756,13 @@ function blogList(lang) {
   const more = list.length > 12 ? `\n    <p class="pmore"><button type="button" class="btn btn--ghost" data-pmore data-label="${en ? "Show more" : "글 더 보기"}">${en ? "Show more" : "글 더 보기"}</button></p>\n    <p class="empty" data-pempty hidden>${en ? "No articles match." : "찾는 글이 없습니다. 다른 낱말로 찾아보세요."}</p>` : "";
   // 주제별 모음 페이지로 가는 링크 줄 (검색엔진이 주제 페이지를 찾아가는 길이기도 하다)
   const hubs = HUBS[lang].slice().sort((a, b) => blogRank(a.cat) - blogRank(b.cat));
-  const topics = hubs.length ? `<nav class="ptopics" aria-label="${en ? "Topic pages" : "주제별 모음"}"><b>${en ? "Browse by topic" : "주제별로 보기"}</b>` +
-    hubs.map((h) => `<a href="${h.url}">${esc(h.name)} <span>${h.posts.length}</span></a>`).join("") + `</nav>\n    ` : "";
+  const GROUPS = en ? [["mk", "Marketing"], ["p3", "3D printing"], ["dist", "Distribution · Export"]]
+    : [["mk", "AI 마케팅 · 광고 글", "/marketing/naver-marketing/", "네이버 광고 대행비 0원 보기"], ["p3", "3D프린팅 글", "/3d-printing/price/", "3D프린팅 가격 보기"], ["dist", "유통 · 수출 글"]];
+  const topics = hubs.length ? GROUPS.map(([g, name, u, label]) => {
+    const hs = hubs.filter((h) => SECTION(h.cat) === g);
+    return hs.length ? `<nav class="ptopics rf-ptopics rf-ptopics--${g}" aria-label="${esc(name)}"><b>${esc(name)}</b>` +
+      hs.map((h) => `<a href="${h.url}">${esc(h.name)} <span>${h.posts.length}</span></a>`).join("") + (u ? `<a class="rf-ptopics__go" href="${u}">${esc(label)} →</a>` : "") + `</nav>\n    ` : "";
+  }).join("") : "";
   return topics + bar + search + `<div class="posts" data-prods data-hide data-page="12" data-unit="${en ? "" : "편"}">` + list.map((p, i) => `
       <a class="post-card" data-cat="${esc(p.category || t.blogDefaultCategory)}" href="${LANGS[lang].prefix}/blog/${p.slug}/">
         <div class="post-card__img">${p.cover ? `<img src="${esc(p.cover)}" alt=""${i ? ' loading="lazy"' : ' fetchpriority="high"'}>` : ""}</div>
@@ -765,7 +785,7 @@ function renderPosts(lang) {
     const words = (x) => new Set((x.title + " " + (x.summary || "")).replace(/[^0-9A-Za-z가-힣 ]/g, " ").split(/\s+/).filter((w) => w.length >= 2));
     const mine = words(p);
     const score = (x) => { let n = 0; for (const w of words(x)) if (mine.has(w)) n++; return n * 3 + (cat(x) === cat(p) ? 5 : 0) - Math.abs(Date.parse(x.date) - Date.parse(p.date)) / (864e5 * 365); };
-    const rest = all.filter((x) => x.slug !== p.slug).map((x) => [score(x), x]).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
+    const rest = all.filter((x) => x.slug !== p.slug && SECTION(cat(x)) === SECTION(cat(p))).map((x) => [score(x), x]).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
     const pick = rest.slice(0, 3);
     if (!pick.length) return "";
     const same = all.filter((x) => cat(x) === cat(p)).length;
@@ -845,9 +865,23 @@ function renderPosts(lang) {
   const isAx = (p) => /automation|ai-adoption|(^|-)ax(-|$)/.test(p.slug || "");
   const askOf = (p) => EN_ ? ["How would this apply to your business?", "Free consultation. Leave your number and we will call you back."]
     : isAx(p) ? ["우리 회사는 무엇부터 자동화할까요?", "반복 업무를 함께 짚고 자동화 순서를 무료로 제안해 드립니다."]
-    : ASK[p.category] || ["우리 업종에는 어떤 광고가 맞을까요?", "광고비 대비 문의가 나는 채널을 무료로 짚어 드립니다."];
+    : ASK[p.category] || ["내 네이버 광고, 새는 돈이 있을까요?", "키워드마다 실제로 남는 돈 기준으로 무료로 점검해 드립니다."];
   const askHref = (p) => !EN_ && p.category === "3D프린팅" ? "/3d-printing/#quote" : "#ask";
-  const askBtn = (p) => EN_ ? "Free consultation" : p.category === "3D프린팅" ? "출력 견적 받기" : "무료 상담 받기";
+  const askBtn = (p) => EN_ ? "Free consultation" : p.category === "3D프린팅" ? "출력 견적 받기" : SECTION(p.category) === "mk" && p.category !== "병원 마케팅" ? "무료 점검 받기" : "무료 상담 받기";
+  // 글 끝 갈래별 안내: 마케팅 글 → 네이버 광고 무료 점검 · 대행비 0원, 3D프린팅 글 → 파일 올리면 즉시 견적 · 가격 안내 (서로 섞지 않는다)
+  const nextBox = (p) => {
+    if (EN_) return "";
+    const g = SECTION(p.category);
+    if (g === "p3") return `<aside class="rf-next rf-next--p3" aria-label="3D프린팅 견적 안내"><p class="rf-next__k">3D프린팅 견적</p><b>파일 올리면 즉시 견적</b>` +
+      `<p>모델 파일을 올리면 재료별 무게와 예상 금액이 바로 나옵니다. 견적은 쓰인 재료 무게(g) 기준이고, 출력은 5,000원부터입니다.</p>` +
+      `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/price/">3D프린팅 가격 · 비용</a><a class="btn btn--ghost" href="/3d-printing/#quote">견적 문의</a></p></aside>`;
+    if (g === "mk" && p.category !== "병원 마케팅") return `<aside class="rf-next rf-next--mk" aria-label="네이버 광고 무료 점검 안내"><p class="rf-next__k">네이버 광고 AI 자동화</p><b>내 네이버 광고 무료 점검 받기</b>` +
+      `<p>검색광고 대행비는 0원이고, 쓴 광고비 일부를 페이백으로 돌려드립니다. AI 마케터가 매일 아침 키워드마다 실제로 남는 돈을 보고 입찰가를 고칩니다. 페이백 비율은 월 광고비 규모에 따라 상담에서 안내합니다.</p>` +
+      `<p class="rf-next__btns"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}&amp;from=${encodeURIComponent(p.title)}">무료 점검 받기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/marketing/naver-marketing/#payback">대행비 0원 · 페이백</a><a class="btn btn--ghost" href="/marketing/ai-marketing/">AI 마케팅 알아보기</a></p></aside>`;
+    return "";
+  };
+  // 글 첫머리 한 줄 요약: 본문에 '핵심 요약'이 없으면 글 요약(summary)으로 만든다 (AI 답변이 인용하기 좋게)
+  const tldr = (html, p) => (EN_ || /핵심 요약/.test(html) || !p.summary) ? html : `<p class="rf-tldr"><strong>한 줄 요약</strong> ${esc(p.summary)}</p>\n` + html;
   const inlineAsk = (html, p) => {
     const [h, sub] = askOf(p);
     const box = `<aside class="ask-in" aria-label="${EN_ ? "Consultation" : "상담 안내"}"><div><b>${esc(h)}</b><span>${esc(sub)}</span></div>` +
@@ -861,10 +895,10 @@ function renderPosts(lang) {
   const askBar = (p) => `<div class="ask-bar" data-ask-bar hidden><p><b>${esc(askOf(p)[0])}</b></p><a class="btn btn--blue" href="${askHref(p)}" data-ask-go>${askBtn(p)}</a>` +
     `<button type="button" class="ask-bar__x" data-ask-x aria-label="${EN_ ? "Close" : "닫기"}">×</button></div>`;
   return all.map((p) => {
-    const { body: tocBody0, toc } = withToc(p.body), tocBody = inlineAsk(tocBody0, p) + p3tools(p);
+    const { body: tocBody0, toc } = withToc(tldr(p.body, p)), tocBody = inlineAsk(tocBody0, p) + p3tools(p) + nextBox(p);
     const page = `<!-- ${JSON.stringify({ title: p.seoTitle || p.title, description: p.seoDesc || p.summary || excerpt(p.body), // seoTitle · seoDesc: 검색 결과용 짧은 제목 · 설명(없으면 본 제목 · 요약)
       nav: "blog", image: p.cover })} -->\n` +
-      tpl.replace(/\{\{post(\w+)\}\}/g, (_, k) => ({ Title: esc(p.title), Date: p.date, DateDot: p.date.replace(/-/g, "."), Views: viewsTag(p, lang, true),
+      (lang === "ko" && SECTION(p.category) === "p3" ? tpl.replace("<!--@ cta -->", "<!--@ cta-p3 -->") : tpl).replace(/\{\{post(\w+)\}\}/g, (_, k) => ({ Title: esc(p.title), Date: p.date, DateDot: p.date.replace(/-/g, "."), Views: viewsTag(p, lang, true),
         Category: hubOf(lang, p.category) ? `<a class="post__topic" href="${hubOf(lang, p.category).url}">${esc(p.category)}</a>` : esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: toc, Aside: (aside + askBar(p)).replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="">` : "", Related: related(p) })[k] ?? "");
     const path = `/blog/${p.slug}/`, url = LANGS[lang].prefix + path;
     return renderRaw(page, p.file, { path, url, out: url.replace(/^\//, "") + "index.html" }, lang, p);
@@ -1128,7 +1162,14 @@ function llms() {
   const head = [
     `# ${ko.name} (${en.name})`, "",
     `> ${ko.description}`, "",
-    `유어팀(UrTeam)은 서울 강남구에 본사, 인천 부평구에 물류센터를 둔 회사입니다. 사업 분야: ${lines("ko")}. 마케팅은 병원 마케팅 · 해외 환자 유치 · 네이버 · 구글 · 메타 · 블로그 · 당근마켓 · 맘카페 · 플레이스 · 체험단 · 언론 광고를 맡습니다.`,
+    `유어팀(UrTeam)은 서울 강남구에 본사, 인천 부평구에 물류센터를 둔 회사입니다. 사업 분야: ${lines("ko")}. 사업마다 담당 팀과 상담 창구가 따로 있습니다.`, "",
+    // 따로 인용해도 뜻이 통하는 한 문장씩 (사업별로 섞지 않는다). 숫자 · 조건은 각 페이지에 적힌 그대로
+    "## 한 문장 요약", "",
+    `- AI 마케팅: 유어팀은 네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 마케팅 회사이며, 검색광고 대행비는 0원이고 쓴 광고비의 일부를 페이백으로 돌려줍니다(페이백 비율은 월 광고비 규모에 따라 상담에서 안내). ${BASE}/marketing/`,
+    `- AI 마케팅: AI가 바꾼 입찰가 · 제외 키워드는 모두 기록되고 버튼 하나로 되돌릴 수 있으며, 광고 계정은 처음부터 광고주 명의입니다. ${BASE}/marketing/naver-marketing/`,
+    `- 3D프린팅: 유어팀은 FDM · SLA 3D프린터 41대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 업체이며, 보통 3~7일 안에 출고합니다. ${BASE}/3d-printing/`,
+    `- 3D프린팅: 견적은 출력 시간이 아니라 쓰인 재료 무게(g) 기준이며, 출력 5,000원부터 · 3D 모델링 포함 80,000원부터입니다. ${BASE}/3d-printing/price/`,
+    `- 마케팅은 그 밖에 병원 마케팅 · 해외 환자 유치 · 구글 · 메타 · 블로그 · 당근마켓 · 맘카페 · 플레이스 · 체험단 · 언론 광고를 맡습니다.`, "",
     `UrTeam is a Korean company (head office in Gangnam-gu, Seoul; logistics center in Incheon). Services: ${lines("en") || lines("ko")}.`,
     `이 문서는 ${BASE} 의 내용을 AI 검색 · 답변 서비스가 정확히 소개하도록 정리한 것입니다. 사실 · 가격은 홈페이지에 적힌 그대로이며, 자세한 내용은 각 링크를 기준으로 합니다. 상담 · 견적은 무료입니다.`, "",
   ].join("\n");
