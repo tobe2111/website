@@ -376,7 +376,7 @@ export function findBizNo(rawHtml, footText = "") {
     for (const m of src.matchAll(new RegExp(`${label}\\s*[:：.)\\]]?\\s*${NO}`, "gi"))) tries.push(m[1]);                       // ②
   for (const m of raw.matchAll(/["'](?:bizNo|bizno|biz_no|businessNo|businessNumber|business_number|bizRegNo|bizRegNum|bsnNo|corpBizNo|registrationNumber)["']\s*:\s*["']([\d\s.-]{10,14})["']/gi)) tries.push(m[1]); // ③
   // ③-2 이름이 제각각인 스크립트 데이터(Next.js · 아임웹 · 윅스) — 'biz · business · 사업자(\uc0ac\uc5c5\uc790)' 가 든 이름 바로 뒤 40자 안의 번호만
-  for (const m of raw.matchAll(/(?:biz|business|brn|corp_?reg|사업자|\\u?c0ac\\u?c5c5\\u?c790)(?:\\u[0-9a-f]{4}|[^<>\d]){0,40}?(?<!\d)(\d{3}[-.]?\d{2}[-.]?\d{5})(?!\d)/gi)) tries.push(m[1]);
+  for (const m of raw.matchAll(/(?:biz|business|brn|corp_?reg|co_?regist|tax_?id|vat_?id|사업자|\\u?c0ac\\u?c5c5\\u?c790)(?:\\u[0-9a-f]{4}|[^<>\d]){0,40}?(?<!\d)(\d{3}[-.]?\d{2}[-.]?\d{5})(?!\d)/gi)) tries.push(m[1]);
   for (const m of text.matchAll(/(?<!\d)(\d{3}-\d{2}-\d{5})(?!\d)/g)) tries.push(m[1]);                                        // ④
   for (const t of tries) { const v = validBizNo(t); if (v) return v; }
   return "";

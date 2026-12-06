@@ -945,5 +945,8 @@ test("큰 페이지(아임웹 2~3MB) — 하단이 맨 끝에 있어도 사업�
   // Next.js · 윅스처럼 하단 글자가 스크립트 안에만 있는 경우
   assert.equal(P.findBizNo(`<script>self.__next_f.push([1,"{\\"companyBizNumber\\":\\"120-81-47521\\"}"])</script>`), "120-81-47521");
   assert.equal(P.findBizNo(`<script>{"\\uc0ac\\uc5c5\\uc790\\ubc88\\ud638":"1208147521"}</script>`), "120-81-47521");
+  assert.equal(P.findBizNo(`<script>{"address_detail":"1호","co_regist_num":"1208147521"}</script>`), "120-81-47521", "쇼핑몰 설정의 co_regist_num");
+  assert.equal(P.findBizNo(`<script type="application/ld+json">{"telephone":"+82-2-000-0000","taxID":"120-81-47521"}</script>`), "120-81-47521", "schema.org taxID");
   assert.equal(P.findBizNo(`<script>{"orderNo":"1208147521"}</script>`), "", "biz · 사업자 이름이 아니면 받지 않는다");
+  assert.equal(P.findBizNo(`<link href="/css/site/bootstrap.css?1208147521"><a href="https://apps.apple.com/kr/app/id1208147521">`), "", "CSS 버전 · 앱 번호 같은 숫자는 받지 않는다");
 });
