@@ -1138,3 +1138,16 @@ test("시트 — 표가 시트 칸 수보다 길면 쓰기 전에 줄 · 열을 
   assert.ok(rows >= 2501);
   assert.equal(sent[0].requests[0].appendDimension.sheetId, 7, "맨 왼쪽 탭의 줄을 늘린다");
 });
+
+test("하단 전용 크론 — 하단만 읽고 실행 기록을 남긴다(관리 화면 정기 작업 표에 뜬다)", async () => {
+  const { runCron, CRON, cronRunKey, CRON_JOBS } = await import("../src/scheduled.js");
+  const env = await env0(); const db = env.DB;
+  await D.setSetting(db, "powerlink_footer_v", P.FOOTER_VERSION);
+  await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES ('m.kr','m','https://map.naver.com/p/1','2026-12-06','2026-12-06',1)");
+  await runCron(CRON.footer, env);
+  const rec = JSON.parse(await D.getSetting(db, cronRunKey("footer")));
+  assert.equal(rec.error, "");
+  assert.match((await D.first(db, "SELECT footer_error FROM powerlink_ads WHERE key='m.kr'")).footer_error, /홈페이지가 아님/, "하단 읽기가 돌았다");
+  assert.equal(await D.getSetting(db, cronRunKey("daily")), null, "일일 작업으로 새지 않는다");
+  assert.ok(CRON_JOBS.footer);
+});

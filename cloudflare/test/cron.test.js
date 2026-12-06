@@ -51,6 +51,15 @@ test("크론은 다섯 자리이고 값의 범위가 Cloudflare 가 받는 범�
   }
 });
 
-test("세 가지 정기 작업이 서로 다른 크론을 쓴다 (분기가 겹치지 않게)", () => {
-  assert.equal(new Set(Object.values(CRON)).size, 3);
+test("네 가지 정기 작업이 서로 다른 크론을 쓴다 (분기가 겹치지 않게)", () => {
+  assert.equal(new Set(Object.values(CRON)).size, 4);
+});
+
+test("하단 읽기 크론은 5분 작업과 같은 분에 돌지 않고, 엉뚱한 작업(일일)으로 갈라지지 않는다", async () => {
+  const { jobForCron } = await import("../src/scheduled.js");
+  const mins = CRON.footer.split(" ")[0].split(",").map(Number);
+  assert.equal(mins.length, 12);
+  assert.ok(mins.every((m) => m % 5 === 2), "5분 작업(0 · 5 · 10 …분)과 겹치지 않는다");
+  assert.equal(jobForCron(CRON.footer), "footer");
+  assert.equal(jobForCron(CRON.daily), "daily");
 });
