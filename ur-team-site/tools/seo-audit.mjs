@@ -235,7 +235,7 @@ issues.sort((a, b) => b.sev - a.sev || (isHub(b.url) - isHub(a.url)) || a.url.lo
 const report = {
   date: today, score, pages: pages.length,
   counts: Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, v.length]).sort((a, b) => b[1] - a[1])),
-  hubs: hubReport, stale: stale.length, staleSample: stale.slice(0, 10), todo: issues.slice(0, 60),
+  hubs: hubReport, stale: stale.length, staleSample: stale.slice(0, 10), todo: issues.slice(0, 60), all: issues,
 };
 writeFileSync(join(ROOT, "tools/seo-report.json"), JSON.stringify(report, null, 1) + "\n");
 const logPath = join(ROOT, "tools/seo-score-log.json");
