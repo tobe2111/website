@@ -98,6 +98,9 @@ jobs:
           q "파워링크 — 사업자번호 있는데 이메일 없음" "SELECT SUM(biz_no<>'' AND email='') AS 번호만, SUM(biz_no<>'' AND email='' AND email_tries>0) AS 물어봤는데없음, SUM(biz_no<>'' AND email='' AND email_tries=0) AS 아직안물음, SUM(biz_no<>'' AND email='' AND footer_has_email=1) AS 하단엔이메일있음, MAX(email_tries) AS 최대물은횟수 FROM powerlink_ads"
           q "파워링크 — 못 찾음 주소 예" "SELECT substr(url,1,50) AS url FROM powerlink_ads WHERE footer_error='하단에서 사업자 정보를 찾지 못함' ORDER BY last_seen DESC LIMIT 40"
           q "파워링크 — 계약 모드" "SELECT key, value FROM settings WHERE key LIKE 'powerlink_footer_mode%' OR key='powerlink_contract'"
+          q "파워링크 — ader 주소" "SELECT ad_types, COUNT(*) AS 곳, MIN(name) AS 이름예, MIN(substr(url,1,80)) AS 주소예 FROM powerlink_ads WHERE url LIKE '%ader.naver.com%' GROUP BY 1"
+          q "파워링크 — 다음 광고 주소 호스트" "SELECT substr(replace(replace(url,'https://',''),'http://',''),1,instr(replace(replace(url,'https://',''),'http://','')||'/','/')-1) AS 호스트, COUNT(*) AS 곳, MIN(substr(name,1,30)) AS 이름예 FROM powerlink_ads WHERE ad_types='다음' GROUP BY 1 ORDER BY 2 DESC LIMIT 25"
+          q "파워링크 — 다음 진단" "SELECT substr(value,1,900) AS v FROM settings WHERE key='powerlink_daum_diag'"
           q "크론 — 마지막으로 돈 때" "SELECT key, substr(value,1,200) AS value FROM settings WHERE key LIKE 'cron_run:%'"
       # 스타일시트 확인도 같은 이유로 뒤에 둔다 — 앞에 두면 숫자 더미에 밀려 안 읽힌다.
       - name: 스타일시트가 새 것인가
