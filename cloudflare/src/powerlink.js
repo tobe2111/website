@@ -587,8 +587,10 @@ async function fetchPage(u, budget) {
   }
 }
 
-/** 첫 화면에 사업자번호가 없을 때 한 번 더 열어 볼 같은 사이트의 페이지 — 프레임 · 자동 이동 → 회사소개 · 약관 → 상위 도메인 순 */
-export function nextPageFor(html, pageUrl) {
+/** 첫 화면에 사업자번호(또는 이메일)가 없을 때 한 번 더 열어 볼 같은 사이트의 페이지.
+ *   프레임 · 자동 이동 → (이메일이 없으면) 개인정보처리방침 · 고객센터 · 문의 → 회사소개 · 약관 · 사업자정보 → 상위 도메인 순.
+ *   wantEmail=true 면 **개인정보처리방침**을 먼저 노린다 — 한국 사이트는 개인정보보호책임자 이메일을 거기 거의 다 싣는다. */
+export function nextPageFor(html, pageUrl, { wantEmail = false } = {}) {
   const base = new URL(pageUrl);
   const same = (href) => { try { const u = publicWebUrl(new URL(String(href).replace(/&amp;/g, "&"), base).toString()); return u && u.hostname.replace(/^www\./, "") === base.hostname.replace(/^www\./, "") && u.toString() !== base.toString() ? u : null; } catch { return null; } };
   const h = String(html || "");
@@ -596,11 +598,14 @@ export function nextPageFor(html, pageUrl) {
   for (const m of h.matchAll(/<(?:frame|iframe)\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)) { const u = same(m[1]); if (u) return u; }
   const refresh = h.match(/<meta[^>]+http-equiv\s*=\s*["']?refresh["']?[^>]*content\s*=\s*["'][^"']*url\s*=\s*([^"'>\s]+)/i);
   if (refresh) { const u = same(refresh[1]); if (u) return u; }
-  // 회사소개 · 이용약관 · 사업자 정보 페이지
-  for (const m of h.matchAll(/<a\b[^>]*href\s*=\s*["']([^"'#][^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
-    const label = m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, "");
-    if (/(회사소개|사업자정보|이용약관|About|Company|COMPANY|ABOUT)/.test(label) && !/^javascript:|^mailto:|^tel:/i.test(m[1])) { const u = same(m[1]); if (u) return u; }
-  }
+  // 링크 이름표로 페이지를 고른다. 이메일이 없으면 개인정보·고객센터·문의를 먼저(이메일이 거기 있다), 그 다음 회사소개·약관·사업자정보.
+  const EMAIL_FIRST = /(개인정보|개인정보처리방침|고객센터|문의|제휴문의|Contact|CONTACT|Privacy|PRIVACY)/;
+  const INFO = /(회사소개|사업자정보|이용약관|About|Company|COMPANY|ABOUT)/;
+  const order = wantEmail ? [EMAIL_FIRST, INFO] : [INFO, EMAIL_FIRST];
+  const links = [...h.matchAll(/<a\b[^>]*href\s*=\s*["']([^"'#][^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+    .map((m) => ({ href: m[1], label: m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, "") }))
+    .filter((x) => !/^javascript:|^mailto:|^tel:/i.test(x.href));
+  for (const re of order) for (const x of links) if (re.test(x.label)) { const u = same(x.href); if (u) return u; }
   // landing.브랜드.co.kr 처럼 하위 주소의 광고 페이지 — 본 사이트 첫 화면
   const parts = base.hostname.split(".");
   const root = parts.length > 2 && !/^www$/.test(parts[0]) ? parts.slice(/\.(co|or|go|ne|re|pe)\.kr$/.test(base.hostname) ? -3 : -2).join(".") : "";
@@ -620,8 +625,9 @@ async function readFooterPages(u, budget) {
   const first = await fetchPage(u, budget);
   if (first.error) return { error: first.error };
   const info = parseFooter(first.html, first.url.toString());
-  if (!info.biz_no && budget.left > 0) {
-    const next = nextPageFor(first.html, first.url.toString());
+  // 2페이지째를 보는 조건: 사업자번호가 없거나 **이메일이 없을 때**(번호는 있고 이메일만 없는 곳이 많다 — 개인정보처리방침에 담당자 이메일이 있다).
+  if ((!info.biz_no || !info.emails.length) && budget.left > 0) {
+    const next = nextPageFor(first.html, first.url.toString(), { wantEmail: !!info.biz_no && !info.emails.length });
     if (next) {
       const more = await fetchPage(next, budget);
       if (!more.error) {
