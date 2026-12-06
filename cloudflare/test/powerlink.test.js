@@ -784,7 +784,8 @@ test("이메일 있는 업체만 · 업체 DB(사업자번호 기준 회사당 �
   const csv = P.companyCsv(cos);
   assert.match(csv.split("\r\n")[0], /^\uFEFF사업자등록번호,상호,대표자/);
 
-  // 시트(계약 모드 꺼짐 기본): 연락 가능 업체 + 동의 요청 대상 + 수집 동의 — 없는 탭만 만든다(2026-12-06 탭 최소화)
+  // 시트 한 탭으로 모으기(2026-12-06 대표 지시): 데이터는 '광고주' 탭 하나에만. '연락 가능 업체'(중복) 자동 쓰기 중단.
+  // 계약 모드 꺼짐 기본: 동의 요청 대상 + 수집 동의(사람 입력 장치)만 없는 탭으로 만든다.
   const sa = await serviceAccount();
   await G.saveConfig(base, db, { sheet: SHEET, json: sa.json });
   const calls = [];
@@ -796,19 +797,21 @@ test("이메일 있는 업체만 · 업체 DB(사업자번호 기준 회사당 �
   };
   await G.pushToSheet(base, db, { fetchImpl });
   const add = calls.find((c) => c.u.endsWith(":batchUpdate"));
-  assert.deepEqual(JSON.parse(add.init.body).requests.map((r) => r.addSheet.properties.title), ["연락 가능 업체", "동의 요청 대상", "수집 동의"], "연락 목록 + 동의 탭(계약 모드 꺼짐)");
+  assert.deepEqual(JSON.parse(add.init.body).requests.map((r) => r.addSheet.properties.title), ["동의 요청 대상", "수집 동의"], "동의 탭만 만든다(연락 가능 업체 없음)");
   const put = (tab) => calls.find((c) => c.init.method === "PUT" && c.u.includes(encodeURIComponent(`'${tab}'`)));
-  assert.equal(JSON.parse(put("연락 가능 업체").init.body).values.length, 2, "머리줄 + 이메일 있는 1곳");
-  // 계약 모드 켜면 동의 탭은 안 만들고 연락 목록만
+  assert.ok(!put("연락 가능 업체"), "'연락 가능 업체' 탭에는 더 이상 쓰지 않는다(광고주 탭 T~W 열과 중복)");
+  // 계약 모드 켜면 데이터 탭('광고주')만 — 만들 탭도 쓸 탭도 없다
   await P.saveFooterMode(db, { on: true, note: "계약" });
   const calls2 = [];
   const fetch2 = async (u, init = {}) => { u = String(u); calls2.push({ u, init });
     if (u.startsWith("https://oauth2")) return new Response(JSON.stringify({ access_token: "t" }));
-    if (u.includes("?fields=sheets.properties.title")) return new Response(JSON.stringify({ sheets: [{ properties: { title: "광고주" } }, { properties: { title: "연락 가능 업체" } }] }));
+    if (u.includes("?fields=sheets.properties.title")) return new Response(JSON.stringify({ sheets: [{ properties: { title: "광고주" } }] }));
     return new Response("{}"); };
   await G.pushToSheet(base, db, { fetchImpl: fetch2 });
   const add2 = calls2.find((c) => c.u.endsWith(":batchUpdate"));
-  assert.ok(!add2, "계약 모드면 연락 가능 업체만 있으면 새 탭을 안 만든다(동의 탭 없음)");
+  assert.ok(!add2, "계약 모드면 만들 탭이 없다(광고주 한 탭)");
+  const put2 = (tab) => calls2.find((c) => c.init.method === "PUT" && c.u.includes(encodeURIComponent(`'${tab}'`)));
+  assert.ok(!put2("연락 가능 업체"), "계약 모드에서도 연락 가능 업체에 안 쓴다");
 });
 
 test("하단 이메일 품질 — 플랫폼·발신전용·전화번호·엔티티 가짜는 거르고 진짜 업체 주소만", () => {
