@@ -118,7 +118,7 @@ test("5분 작업 — 몇 곳씩 하단 정보를 채우고, 지도 광고는 �
   assert.deepEqual([again.opened, again.found], [0, 0], "한 번 읽은 곳은 30일 동안 다시 열지 않는다");
 });
 
-test("필터 생기기 전 저장된 가짜 하단 이메일을 버전 올림 때 소급 정리한다", async () => {
+test("필터 안 거치고 저장된 가짜 이메일을 버전 올림 때 소급 정리한다 (모든 출처 — 하단·공공원부)", async () => {
   const env = await env0(); const db = env.DB;
   await P.addKeyword(db, "렌탈");
   await P.runPowerlinkCollect(env, { fetcher: fake({ "렌탈": [
@@ -132,7 +132,7 @@ test("필터 생기기 전 저장된 가짜 하단 이메일을 버전 올림 �
   const rows = Object.fromEntries((await D.all(db, "SELECT key, email, email_source FROM powerlink_ads")).map((x) => [x.key, x]));
   assert.equal(rows["fake.kr"].email, "", "하단 출처(footer_consent)의 플랫폼 가짜 이메일은 지워진다");
   assert.equal(rows["real.kr"].email, "boss@real.kr", "하단 출처의 진짜 이메일은 남는다");
-  assert.equal(rows["pub.kr"].email, "fraud@netlify.com", "공공 원부(public) 출처는 소급 정리 대상이 아니다");
+  assert.equal(rows["pub.kr"].email, "", "공공원부(public) 출처의 플랫폼 가짜도 v6부터 소급 정리된다");
 });
 
 test("엑셀(CSV) — 수식으로 읽히지 않고, 하단 정보 칸이 붙는다", () => {

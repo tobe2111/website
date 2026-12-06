@@ -641,15 +641,19 @@ async function readFooterPages(u, budget) {
 }
 
 /** 5분 크론 — 하단 정보를 아직 안 읽었거나 오래된 광고주 몇 곳을 읽는다 (scheduled.js runCron) */
-export const FOOTER_VERSION = "5"; // 읽는 방식을 고치면 올린다 — 사업자번호를 못 찾았던 곳을 새 방식으로 한 번 더 읽는다 (5: 필터 생기기 전 저장된 가짜 이메일 소급 정리)
+export const FOOTER_VERSION = "6"; // 읽는 방식을 고치면 올린다 — 사업자번호를 못 찾았던 곳을 새 방식으로 한 번 더 읽는다 (5: 필터 생기기 전 저장된 가짜 이메일 소급 정리 / 6: 공공원부 포함 모든 출처로 확대 — support@imweb.me 류)
 export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fetchBudget = FOOTER_TICK_FETCHES } = {}) {
   const db = env.DB;
   if ((await D.getSetting(db, "powerlink_footer_v")) !== FOOTER_VERSION) {
     await D.run(db, `UPDATE powerlink_ads SET footer_at='' WHERE biz_no='' AND footer_at<>'' AND footer_error NOT LIKE '업체 홈페이지가 아님%'`);
-    // 가짜 이메일 소급 정리 — 필터(isRealContactEmail)가 생기기 전(#339 이전)에 저장된 플랫폼/발신전용/엔티티·전화번호 주소를
+    // 가짜 이메일 소급 정리 — 필터(isRealContactEmail)를 안 거치고 저장된 플랫폼/발신전용/엔티티·전화번호 주소를
     // 지운다. write 경로는 email='' 만 채워서 한 번 들어온 가짜는 저절로 안 빠진다. 지우면서 footer_at 도 비워 다시 읽게 한다
-    // (그때 deEnt 가 '…&#x40;gmail.com' 같은 잔재도 복원). 하단 수집 출처만 대상 — 공공 원부 이메일(partner_email 등)은 건드리지 않는다.
-    for (const r of await D.all(db, "SELECT key, email FROM powerlink_ads WHERE email<>'' AND email_source IN ('footer_consent','footer_contract')")) {
+    // (그때 deEnt 가 '…&#x40;gmail.com' 같은 잔재도 복원). 2026-12-06(v6): 하단 수집뿐 아니라 '모든 출처'로 확대 —
+    // 공공원부(partner_email) 경로도 isRealContactEmail 을 안 거쳐서 support@imweb.me 같은 플랫폼 주소가 남아 있었다.
+    // isRealContactEmail 은 플랫폼 도메인·발신전용(no-reply·abuse 등)·이미지·전화번호만 거르고 info@·support@ 같은
+    // 정상 업체 주소는 통과시키므로 공공원부 정상 이메일은 지워지지 않는다. 지운 공공원부 건은 runEmailLookup 이 다시 묻고
+    // 같은 필터로 재차 거른다(email='' 로 재조회 대상).
+    for (const r of await D.all(db, "SELECT key, email FROM powerlink_ads WHERE email<>''")) {
       if (!isRealContactEmail(String(r.email || "").trim().toLowerCase()))
         await D.run(db, "UPDATE powerlink_ads SET email='', email_source='', footer_at='' WHERE key=?", r.key);
     }
@@ -957,8 +961,10 @@ export async function runEmailLookup(env, { fetchImpl = fetch, nowMs = Date.now(
     }
     for (const m of (data && data.matches) || []) {
       const no = String(m.business_no || "").replace(/\D/g, "");
-      const email = String(m.email || "").trim().slice(0, 254);
-      if (!byNo.has(no) || !EMAIL_OK.test(email) || !EMAIL_SOURCES.has(m.source)) continue;
+      const email = String(m.email || "").trim().slice(0, 254).toLowerCase();
+      // 공공원부 이메일도 하단 수집과 같은 필터를 거친다 — 플랫폼 주소(support@imweb.me)·발신전용·전화번호는 안 받는다.
+      // isRealContactEmail 은 info@·support@ 같은 정상 업체 주소는 통과시킨다(GENERIC_LOCAL 은 no-reply·abuse 류만).
+      if (!byNo.has(no) || !EMAIL_OK.test(email) || !EMAIL_SOURCES.has(m.source) || !isRealContactEmail(email)) continue;
       for (const k of byNo.get(no)) await D.run(db, "UPDATE powerlink_ads SET email=?, email_source=? WHERE key=?", email, m.source, k);
       matched++;
     }
