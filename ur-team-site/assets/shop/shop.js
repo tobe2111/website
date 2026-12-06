@@ -12,6 +12,14 @@
   function count() { var n = cart().reduce(function (s, x) { return s + x.q; }, 0); $$("[data-cart-n]").forEach(function (e) { e.textContent = n; }); }
   count();
 
+  (function () {
+    var P = new URLSearchParams(location.search), s = P.get("utm_source") || P.get("src") || "", h = "";
+    if (!s && location.pathname.indexOf(B + "/k/") === 0) s = "box"; // 상자 속 QR 카드
+    if (!s && document.referrer) { try { h = new URL(document.referrer).hostname.replace(/^www\./, ""); } catch (e) {}
+      if (h && h !== location.hostname) s = /naver/.test(h) ? "naver" : /google/.test(h) ? "google" : /instagram/.test(h) ? "instagram" : /kakao/.test(h) ? "kakao" : /facebook|fb\.com/.test(h) ? "facebook" : /youtube|youtu\.be/.test(h) ? "youtube" : /daum/.test(h) ? "daum" : /ur-team\.com$/.test(h) ? "ur-team" : h; }
+    if (s) try { localStorage.setItem("ur-shop-src", JSON.stringify({ s: s.toLowerCase().replace(/[^\w.-]/g, "").slice(0, 30), t: Date.now() })); } catch (e) {}
+  })();
+  function src() { try { var v = JSON.parse(localStorage.getItem("ur-shop-src")); return v && Date.now() - v.t < 30 * 864e5 ? v.s : ""; } catch (e) { return ""; } }
   var DATA = null, LITE = null;
   function load() { return DATA ? Promise.resolve(DATA) : fetch("/api/shop/catalog").then(function (r) { return r.json(); }).catch(function () { return { p: {}, cfg: {} }; }).then(function (d) { DATA = d; return d; }); }
   function lite() { return LITE ? Promise.resolve(LITE) : fetch("/shop/catalog.json").then(function (r) { return r.json(); }).then(function (d) { LITE = d; return d; }); }
@@ -99,6 +107,35 @@
     });
   });
 
+  // ── 세트 상품 (관리자가 만든 묶음) ──
+  function setState(d, s, q) { var ok = true, mto = false; s.items.forEach(function (i) { var x = d.p[i.sku]; if (!x || !x.on) { ok = false; return; } if (x.stock != null && x.stock < i.q * q) { if (x.mto) mto = true; else ok = false; } }); return { ok: ok, mto: mto }; }
+  var setEls = $$("[data-sets]");
+  if (setEls.length) load().then(function (d) {
+    var S = d.sets || {};
+    setEls.forEach(function (sec) {
+      var b = sec.getAttribute("data-sets"), ids = Object.keys(S).filter(function (id) { return !b || S[id].b === b || S[id].b === "etc"; });
+      if (!ids.length) return;
+      $(".sets__l", sec).innerHTML = ids.map(function (id) {
+        var s = S[id], st = setState(d, s, 1), alone = s.items.reduce(function (t, i) { var x = d.p[i.sku]; return t + (x && x.price ? x.price * i.q : 0); }, 0);
+        return '<li class="set" data-set="' + id + '"><div class="set__pics">' + s.items.slice(0, 3).map(function (i) { return '<img src="' + esc(i.i || "") + '" alt="" loading="lazy">'; }).join("") + '</div><div class="set__txt"><h3>' + esc(s.n) + "</h3>" + (s.d ? "<p>" + esc(s.d) + "</p>" : "") +
+          '<p class="set__in">' + s.items.map(function (i) { return esc(i.n) + (i.q > 1 ? " × " + i.q : ""); }).join(" · ") + "</p>" +
+          '<p class="set__pr"><b>' + won(s.price) + "</b>" + (alone > s.price ? " <s>" + won(alone) + "</s> <span>따로 살 때보다 " + won(alone - s.price) + " 아껴요</span>" : "") + "</p>" +
+          (s.c.length ? '<label class="fld">색상<select data-sopt>' + s.c.map(function (c) { return "<option>" + esc(c) + "</option>"; }).join("") + "</select></label>" : "") +
+          (st.ok ? '<button type="button" class="btn btn--main" data-sadd>장바구니에 담기</button>' + (st.mto ? '<p class="muted">일부 구성품은 주문 제작이라 발송이 조금 늦어요.</p>' : "") : '<p class="bad">지금은 살 수 없어요</p>') + "</div></li>";
+      }).join("");
+      sec.hidden = false;
+      $$("[data-sadd]", sec).forEach(function (btn) { btn.onclick = function () {
+        var li = btn.closest("[data-set]"), id = li.getAttribute("data-set"), op = $("[data-sopt]", li), o = op ? op.value : "", c = cart(), hit = c.filter(function (x) { return x.sku === id && (x.o || "") === o; })[0];
+        if (hit) hit.q = Math.min(20, hit.q + 1); else c.push({ sku: id, o: o, q: 1 });
+        saveCart(c); toast("<b>" + esc(S[id].n) + '</b>을(를) 장바구니에 담았어요. <a href="' + B + '/cart/">장바구니 보기</a>');
+      }; });
+    });
+  });
+  var qf = $("[data-qfind]"); // 인쇄용 카드 고르기
+  if (qf) qf.oninput = function () { var v = qf.value.trim(); $$("[data-qn]").forEach(function (c) { c.hidden = !!v && c.getAttribute("data-qn").indexOf(v) < 0; }); };
+  var rc = $("[data-rvcpn]"); // 상자 안내 페이지: 후기 감사 쿠폰 안내
+  if (rc) load().then(function (d) { var R = (d.cfg || {}).rvCpn || {}; if (R.v > 0) rc.textContent = "후기를 남기면 다음 주문에 쓸 수 있는 " + (R.type === "pct" ? R.v + "%" : won(R.v)) + " 할인 쿠폰을 바로 드려요."; });
+
   // ── 장바구니 · 주문서 ──
   var cartEl = $("[data-cart]"), RE = new URLSearchParams(location.search);
   if (cartEl) (RE.get("re") && RE.get("t") ? fetch("/api/shop/resume?o=" + encodeURIComponent(RE.get("re")) + "&t=" + encodeURIComponent(RE.get("t"))).then(function (r) { return r.json(); }).then(function (j) {
@@ -109,16 +146,17 @@
   }).catch(function () {}) : Promise.resolve()).then(function () { return Promise.all([load(), lite()]); }).then(function (r) { drawCart(r[0], r[1]); if ($("[data-checkout]").coupon.value && !CPN) { var b = $("[data-cpn]"); if (b) b.click(); } });
   function drawCart(d, L) {
     var c = cart(), form = $("[data-checkout]"), sub = 0, ok = true;
-    c = c.filter(function (i) { return L[i.sku]; }); saveCart(c);
+    c = c.filter(function (i) { return L[i.sku] || (d.sets || {})[i.sku]; }); saveCart(c);
     if (!c.length) { cartEl.innerHTML = '<li class="empty">장바구니가 비어 있어요. <a href="' + B + '/adeuk/">아득</a> · <a href="' + B + '/ondeung/">온등</a> 둘러보기</li>'; form.hidden = true; return; }
     cartEl.innerHTML = c.map(function (i, k) {
-      var l = L[i.sku], x = d.p[i.sku], can = onSale(x) && (x.stock == null || x.stock >= i.q || !!x.mto), made = can && x.stock != null && x.stock < i.q;
-      if (can) sub += x.price * i.q; else ok = false;
-      var href = B + "/" + l.b + "/" + l.s + "/";
-      return '<li><a href="' + href + '"><img src="' + l.i + '" alt=""></a><div><a href="' + href + '"><b>' + (l.b === "adeuk" ? "아득 " : "온등 ") + esc(l.n) + "</b></a>" +
-        (i.o ? '<span class="opt">색상 ' + esc(i.o) + "</span>" : "") + (made ? '<span class="opt opt--mto">' + (x.stock ? x.stock + "개는 바로, 나머지는 " : "") + "주문 제작이라 발송이 조금 늦어요</span>" : "") + (can ? "" : '<span class="bad">' + (x && x.on && x.price > 0 ? "재고가 부족해요" : "지금은 살 수 없어요") + "</span>") +
+      var l = L[i.sku], S = (d.sets || {})[i.sku], x = d.p[i.sku], st = S && setState(d, S, i.q);
+      var can = S ? st.ok : onSale(x) && (x.stock == null || x.stock >= i.q || !!x.mto), made = S ? can && st.mto : can && x.stock != null && x.stock < i.q, price = S ? S.price : x && x.price;
+      if (can) sub += price * i.q; else ok = false;
+      var href = S ? B + (S.b === "etc" ? "/" : "/" + S.b + "/") + "#sets" : B + "/" + l.b + "/" + l.s + "/", img = S ? (S.items[0] || {}).i || "" : l.i;
+      return '<li><a href="' + href + '"><img src="' + esc(img) + '" alt=""></a><div><a href="' + href + '"><b>' + (S ? "세트 · " + esc(S.n) : (l.b === "adeuk" ? "아득 " : "온등 ") + esc(l.n)) + "</b></a>" + (S ? '<span class="opt">' + S.items.map(function (p) { return esc(p.n) + (p.q > 1 ? " × " + p.q : ""); }).join(" · ") + "</span>" : "") +
+        (i.o ? '<span class="opt">색상 ' + esc(i.o) + "</span>" : "") + (made ? '<span class="opt opt--mto">' + (S ? "일부 구성품은 " : x.stock ? x.stock + "개는 바로, 나머지는 " : "") + "주문 제작이라 발송이 조금 늦어요</span>" : "") + (can ? "" : '<span class="bad">' + (!S && x && x.on && x.price > 0 ? "재고가 부족해요" : "지금은 살 수 없어요") + "</span>") +
         '<span class="qty"><button type="button" data-k="' + k + '" data-d="-1" aria-label="하나 빼기">−</button><input value="' + i.q + '" readonly aria-label="수량"><button type="button" data-k="' + k + '" data-d="1" aria-label="하나 더하기">+</button></span>' +
-        '<br><button type="button" class="rm" data-rm="' + k + '">빼기</button></div><span class="amt">' + (can ? won(x.price * i.q) : "") + "</span></li>";
+        '<br><button type="button" class="rm" data-rm="' + k + '">빼기</button></div><span class="amt">' + (can ? won(price * i.q) : "") + "</span></li>";
     }).join("");
     $$("[data-d]", cartEl).forEach(function (b) { b.onclick = function () { var k = +b.getAttribute("data-k"), cc = cart(); cc[k].q = Math.max(1, Math.min(20, cc[k].q + +b.getAttribute("data-d"))); saveCart(cc); drawCart(d, L); }; });
     $$("[data-rm]", cartEl).forEach(function (b) { b.onclick = function () { var cc = cart(); cc.splice(+b.getAttribute("data-rm"), 1); saveCart(cc); drawCart(d, L); }; });
@@ -168,7 +206,7 @@
       if (!f.zip.value || !f.addr1.value) { m.textContent = "주소 찾기로 주소를 넣어 주세요."; return; }
       btn.disabled = true; m.textContent = "주문서를 만드는 중…";
       fetch("/api/shop/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
-        items: cart(), coupon: CPN && cpnOf(SUB) ? CPN.code : "", buyer: { name: f.name.value, phone: f.phone.value, email: f.email.value }, gift: f.isGift && f.isGift.checked ? { from: f.gfrom.value, phone: f.gphone.value, msg: f.gmsg.value, wrap: f.gwrap.checked } : null, zip: f.zip.value, addr1: f.addr1.value, addr2: f.addr2.value, memo: f.memo.value, agree: f.agree.checked,
+        items: cart(), coupon: CPN && cpnOf(SUB) ? CPN.code : "", buyer: { name: f.name.value, phone: f.phone.value, email: f.email.value }, gift: f.isGift && f.isGift.checked ? { from: f.gfrom.value, phone: f.gphone.value, msg: f.gmsg.value, wrap: f.gwrap.checked } : null, zip: f.zip.value, addr1: f.addr1.value, addr2: f.addr2.value, memo: f.memo.value, agree: f.agree.checked, mkt: !!(f.mkt && f.mkt.checked), ref: src(),
       }) }).then(function (r) { return r.json(); }).then(function (o) {
         if (!o.ok) throw new Error(o.message || "주문서를 만들지 못했어요.");
         m.textContent = "결제 창을 여는 중…";
