@@ -18,6 +18,10 @@ export const CRON = {
   weekly: "0 18 * * SUN", // 일 18:00 UTC = 월 03:00 KST — 백업 + 주간 리포트
   daily: "0 0 * * *",     // 매일 09:00 KST — 서명 기한 리마인더
   webhooks: "*/5 * * * *", // 5분마다 — 웹훅 재전송 큐
+  // 5분 작업 사이(2 · 7 · 12 … 분)에 홈페이지 하단만 한 번 더 읽는다 — 크론 한 번마다 밖으로 부르는 횟수 한도가 따로라
+  // 같은 한도 안에서 하단 읽기가 두 배가 된다(2026-12-06 실측: 새 광고주 하루 2,800곳 > 하단 읽기 속도).
+  // '*/5' 와 겹치지 않게 분을 하나씩 적는다(범위 · 간격 문법보다 확실히 받아들여지는 형식).
+  footer: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *",
 };
 
 const BACKUP_PREFIX = "backups/";
@@ -427,16 +431,17 @@ export async function runWeekly(env) {
 // 크론이 등록되지 않으면 아무 일도 일어나지 않는데, 화면에는 아무 표시도 없었다.
 // 그래서 백업이 한 번도 만들어지지 않은 채 몇 달이 지났다(요일 자리에 0 을 쓴 탓).
 // 이제는 돌 때마다 시각을 남겨서, 안 돌고 있으면 /super 에서 바로 보이게 한다.
-export const CRON_JOBS = { weekly: "주간 백업·리포트", daily: "일일 서명 리마인더", webhooks: "웹훅 재전송" };
+export const CRON_JOBS = { weekly: "주간 백업·리포트", daily: "일일 서명 리마인더", webhooks: "웹훅 재전송", footer: "파워링크 하단 읽기" };
 export const cronRunKey = (job) => `cron_run:${job}`;
-export const jobForCron = (cron) => (cron === CRON.weekly ? "weekly" : cron === CRON.webhooks ? "webhooks" : "daily");
+export const jobForCron = (cron) => (cron === CRON.weekly ? "weekly" : cron === CRON.webhooks ? "webhooks" : cron === CRON.footer ? "footer" : "daily");
 
 // 크론 한 번의 실행 = 작업 수행 + 실행 기록. index.js 의 scheduled() 가 이것만 부른다.
 export async function runCron(cron, env, now = Date.now()) {
   const job = jobForCron(cron);
   let result = null, error = "";
   try {
-    result = job === "weekly" ? await runWeekly(env) : job === "webhooks" ? await runWebhooks(env) : await runDaily(env);
+    result = job === "weekly" ? await runWeekly(env) : job === "webhooks" ? await runWebhooks(env)
+      : job === "footer" ? await (await import("./powerlink.js")).runFooterFill(env) : await runDaily(env);
     if (job === "webhooks") {      // 5분마다 — 광고 자동 실행 깨우기 (실패해도 웹훅 기록을 망치지 않게 따로)
       const { kickAds } = await import("./adsKick.js");
       await kickAds(env, now).catch((e) => console.log("ads kick error", String((e && e.message) || e).slice(0, 200)));
