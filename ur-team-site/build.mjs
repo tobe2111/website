@@ -301,8 +301,8 @@ const DIVISIONS = [
     ko: { name: "유어팀 AI 마케팅 사업부", desc: "네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 광고 운영. 검색광고 대행비 0원, 쓴 광고비 일부 페이백. 바꾼 내용은 모두 기록되고 되돌릴 수 있습니다." },
     en: { name: "UrTeam AI Marketing Division", desc: "Naver search ads checked and adjusted every morning by an AI marketer, with no agency fee on search ads and part of the ad spend paid back." } },
   { id: "3d-printing", hub: "/3d-printing/",
-    ko: { name: "유어팀 3D프린팅 사업부", desc: "FDM · SLA 3D프린터 41대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 · 출력 대행. 파일을 올리면 예상 금액이 바로 나오고, 출력 5,000원부터입니다." },
-    en: { name: "UrTeam 3D Printing Division", desc: "3D printing production with 41 FDM and SLA printers for prototypes, parts and goods." } },
+    ko: { name: "유어팀 3D프린팅 사업부", desc: "FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 · 출력 대행. 파일을 올리면 예상 금액이 바로 나오고, 출력 5,000원부터입니다." },
+    en: { name: "UrTeam 3D Printing Division", desc: "3D printing production with 62 FDM and SLA printers for prototypes, parts and goods." } },
 ];
 
 function organization(lang) {
@@ -1203,7 +1203,7 @@ function llms() {
     "## 한 문장 요약", "",
     `- AI 마케팅: 유어팀은 네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 마케팅 회사이며, 검색광고 대행비는 0원이고 쓴 광고비의 일부를 페이백으로 돌려줍니다(페이백 비율은 월 광고비 규모에 따라 상담에서 안내). ${BASE}/marketing/`,
     `- AI 마케팅: AI가 바꾼 입찰가 · 제외 키워드는 모두 기록되고 버튼 하나로 되돌릴 수 있으며, 광고 계정은 처음부터 광고주 명의입니다. ${BASE}/marketing/naver-marketing/`,
-    `- 3D프린팅: 유어팀은 FDM · SLA 3D프린터 41대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 업체이며, 보통 3~7일 안에 출고합니다. ${BASE}/3d-printing/`,
+    `- 3D프린팅: 유어팀은 FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 업체이며, 보통 3~7일 안에 출고합니다. ${BASE}/3d-printing/`,
     `- 3D프린팅: 견적은 출력 시간이 아니라 쓰인 재료 무게(g) 기준이며, 출력 5,000원부터이고, 3D 모델링 + 출력은 자료(스케치 · 사진 · 도면)를 보고 무료로 견적을 드립니다(수정 무제한). ${BASE}/3d-printing/price/`,
     `- 마케팅은 그 밖에 병원 마케팅 · 해외 환자 유치 · 구글 · 메타 · 블로그 · 당근마켓 · 맘카페 · 플레이스 · 체험단 · 언론 광고를 맡습니다.`, "",
     `UrTeam is a Korean company (head office in Gangnam-gu, Seoul; logistics center in Incheon). Services: ${lines("en") || lines("ko")}.`,
