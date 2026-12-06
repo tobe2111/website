@@ -348,9 +348,18 @@ export async function runKeywordTick(env, { fetcher, nowMs = Date.now(), limit =
   const early = new Date(nowMs + 9 * 3600e3).getUTCHours() < START_HOUR_KST;
   // last_run_at 은 UTC 로 적힌다 — 9시간 더해 한국 날짜로 비교한다
   // 키워드가 하루 능력보다 많으면 '오늘 안 읽은 것' 이 아니라 '한 바퀴(cycle 일) 동안 안 읽은 것' 을 오래된 순으로 읽는다
-  const cycle = keywordCycleDays((await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_keywords")).n);
+  // D1 읽기를 아끼려고: 키워드 수(주기 계산용)는 한 시간에 한 번만 세고, 읽을 차례는 색인(last_run_at)에서 앞의 몇 줄만 본다.
+  // '한국 날짜 ≤ 오늘 − 주기' 는 'UTC 시각 < (오늘 − 주기 + 1)일 한국 0시' 와 같다 — 함수를 씌우지 않아야 색인을 탄다.
+  const CYC = "powerlink_kw_cycle";
+  let cyc = {}; try { cyc = JSON.parse((await D.getSetting(db, CYC)) || "{}") || {}; } catch {}
+  if (!cyc.at || nowMs - Date.parse(cyc.at) >= 3600e3) {
+    cyc = { at: new Date(nowMs).toISOString(), cycle: keywordCycleDays((await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_keywords")).n) };
+    await D.setSetting(db, CYC, JSON.stringify(cyc));
+  }
+  const cycle = Math.max(1, cyc.cycle | 0);
+  const cut = new Date(Date.parse(`${today}T00:00:00Z`) - 9 * 3600e3 - (cycle - 1) * 86400e3).toISOString().slice(0, 19).replace("T", " ");
   const due = await D.all(db, `SELECT keyword FROM powerlink_keywords
-    WHERE last_run_at = '' ${early ? "" : "OR date(last_run_at, '+9 hours') <= date(?, ?)"} ORDER BY last_run_at, created_at LIMIT ?`, ...(early ? [] : [today, `-${cycle} days`]), limit);
+    WHERE last_run_at ${early ? "= ''" : "< ?"} ORDER BY last_run_at, created_at LIMIT ?`, ...(early ? [] : [cut]), limit);
   const out = [];
   for (const k of due) out.push(await collectKeyword(db, k.keyword, { today, fetcher }));
   return { keywords: due.length, ok: out.filter((o) => !o.error).length, fresh: out.reduce((s, o) => s + (o.fresh || 0), 0) };
@@ -1121,15 +1130,17 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
  * (2026-12-02~05 실측: 키워드 0 · 광고주 0 이 사흘). 확인은 1문장이고 키워드가 있으면 아무것도 안 한다.
  */
 export async function ensureKeywords(env, { fetchImpl, nowMs = Date.now() } = {}) {
-  const n = (await D.first(env.DB, "SELECT COUNT(*) AS n FROM powerlink_keywords")).n;
+  // 5분마다 도는 곳 — 키워드를 세지 않고 '하나라도 있나' 만 본다(D1 읽기: 키워드 수 → 1줄)
+  const n = (await D.first(env.DB, "SELECT 1 AS n FROM powerlink_keywords LIMIT 1")) ? 1 : 0;
   const cfg = await autoSettings(env.DB);
   // 상품 갈래를 새로 켰으면(아직 한 번도 안 채움) 다음 날 09시를 기다리지 않고 지금 한 번 채운다
   const shopFirst = cfg.on && (cfg.shopTarget | 0) > 0 && !cfg.shopStarted;
   // 목표보다 모자라면(목표를 올렸거나, 약한 키워드를 많이 뺐는데 그날 다 못 채웠으면) 6시간마다 다시 채운다 — 다음 날 09시까지 기다리지 않게
   let short = false;
-  if (n > 0 && !shopFirst && cfg.on && (!cfg.last || nowMs - Date.parse(cfg.last) >= AUTO_REFILL_HOURS * 3600e3) && n < MAX_KEYWORDS) {
+  if (n > 0 && !shopFirst && cfg.on && (!cfg.last || nowMs - Date.parse(cfg.last) >= AUTO_REFILL_HOURS * 3600e3)) {
     const by = Object.fromEntries((await D.all(env.DB, "SELECT auto, COUNT(*) AS n FROM powerlink_keywords GROUP BY auto")).map((r) => [r.auto, r.n]));
-    short = (by[AUTO_TRACK.biz] || 0) < cfg.target || (by[AUTO_TRACK.shop] || 0) < (cfg.shopTarget | 0);
+    const total = Object.values(by).reduce((a, b) => a + b, 0);
+    short = total < MAX_KEYWORDS && ((by[AUTO_TRACK.biz] || 0) < cfg.target || (by[AUTO_TRACK.shop] || 0) < (cfg.shopTarget | 0));
   }
   if (n > 0 && !shopFirst && !short) return { skipped: "has-keywords" };
   if (!cfg.on) return { skipped: "off" };

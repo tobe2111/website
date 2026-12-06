@@ -351,7 +351,13 @@ test("시트에 쓰기 — 구글 로그인(서명 확인) → 2,000줄씩 → �
   assert.deepEqual(await G.pushToSheet(env, db, { fetchImpl: full }), { rows: 101 }, "꽉 찬 시트도 멈추지 않는다");
   // 1시간 안에는 다시 보내지 않는다
   assert.deepEqual(await G.syncIfDue(env, { fetchImpl }), { skipped: "not-due" });
-  assert.equal((await G.syncIfDue(env, { fetchImpl, nowMs: Date.now() + 61 * 60e3 })).rows, 101);
+  // 한 시간 뒤 — 단, 한국시간 01~08시(밤)는 쉰다. 밤에 걸리면 낮으로 민다
+  let later = Date.now() + 61 * 60e3;
+  const kh = (ms) => new Date(ms + 9 * 3600e3).getUTCHours();
+  const night = (() => { let t = later; while (kh(t) < 1 || kh(t) >= 9) t += 3600e3; return t; })();
+  assert.deepEqual(await G.syncIfDue(env, { fetchImpl, nowMs: night }), { skipped: "night" }, "밤에는 시트를 쉰다(D1 읽기 절약)");
+  while (kh(later) >= 1 && kh(later) < 9) later += 3600e3;
+  assert.equal((await G.syncIfDue(env, { fetchImpl, nowMs: later })).rows, 101);
   // 공유를 안 했으면 무엇을 해야 하는지 말한다 — 상태에도 남는다
   deny = true;
   const bad = await G.pushToSheet(env, db, { fetchImpl });
