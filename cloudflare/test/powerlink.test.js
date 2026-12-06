@@ -612,7 +612,10 @@ test("자동 선정 — 기본이 켜짐이고, 키워드가 0개면 5분 크론
   assert.ok(r.added.length > 0, "업종 단어로라도 수집을 시작한다");
   assert.deepEqual(r.added.slice(0, P.AUTO_DEFAULT.seeds.length), P.AUTO_DEFAULT.seeds, "업종 단어 먼저");
   assert.deepEqual(r.added.slice(P.AUTO_DEFAULT.seeds.length), P.AUTO_DEFAULT.shopSeeds, "상품 단어도 함께");
-  assert.deepEqual(await P.ensureKeywords(env, { fetchImpl }), { skipped: "has-keywords" }, "키워드가 있으면 아무것도 안 한다");
+  assert.deepEqual(await P.ensureKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 5, 16) }), { skipped: "has-keywords" }, "키워드가 있고 방금 채웠으면 아무것도 안 한다");
+  // 목표(220 · 180)보다 모자라면 6시간 뒤에 다시 채우러 간다 — 다음 날 09시까지 기다리지 않는다
+  const again = await P.ensureKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 5, 15) + P.AUTO_REFILL_HOURS * 3600e3 });
+  assert.ok(!again.skipped, "모자라면 다시 채운다");
   const db2 = (await env0()).DB;
   await P.saveAutoSettings(db2, { on: false });
   assert.deepEqual(await P.ensureKeywords({ DB: db2 }, { fetchImpl }), { skipped: "off" }, "운영사가 끄면 채우지 않는다");
@@ -630,7 +633,7 @@ test("자동 선정 — 상품 키워드는 따로 목표를 두고(auto=2) 업�
     return new Response(JSON.stringify({ keywordList: out }));
   };
   // 업종 키워드만 이미 꽉 차 있는 상태(오늘 아침 자동 선정이 끝난 뒤 이 판이 올라온 경우)
-  await D.setSetting(db, P.AUTO_KEY, JSON.stringify({ on: true, seeds: ["치과"], target: 1, last: new Date(Date.UTC(2026, 11, 6)).toISOString(), lastAdded: 1 }));
+  await D.setSetting(db, P.AUTO_KEY, JSON.stringify({ on: true, custom: true, seeds: ["치과"], target: 1, last: new Date(Date.UTC(2026, 11, 6)).toISOString(), lastAdded: 1 }));
   await P.addKeyword(db, "치과", { auto: true });
   const cfg = await P.autoSettings(db);
   assert.equal(cfg.shopTarget, 180, "예전에 저장한 설정에도 상품 기본값이 붙는다");
@@ -1237,4 +1240,25 @@ test("하단 읽기 — 본문을 읽다 시간 초과가 나도 그 곳만 '접
     assert.match(rows["slow.kr"].footer_error, /^읽기 실패/);
     assert.equal(rows["ok.kr"].biz_no, "214-86-12341", "뒤에 있던 곳도 읽었다");
   } finally { globalThis.fetch = real; }
+});
+
+test("자동 선정 — 운영사가 직접 고치지 않은 목표는 코드 기본값(220 · 180)을 따르고, 자동 선정이 옛 기본값을 굳혀 저장하지 않는다", async () => {
+  const db = (await env0()).DB;
+  // 12-06 라이브에 저장돼 있던 모양 — 자동 선정이 그때 기본값(150 · 100)을 통째로 저장해 둔 것
+  await D.setSetting(db, P.AUTO_KEY, JSON.stringify({ on: true, seeds: ["창업"], target: 150, shopSeeds: ["화장품"], shopTarget: 100, last: "2026-12-06T01:40:06.737Z", shopStarted: true }));
+  const c = await P.autoSettings(db);
+  assert.deepEqual([c.target, c.shopTarget], [P.AUTO_DEFAULT.target, P.AUTO_DEFAULT.shopTarget]);
+  assert.deepEqual([c.target + c.shopTarget, P.MAX_KEYWORDS], [400, 400], "업종 220 + 상품 180 = 등록 상한 400");
+  assert.equal(c.shopStarted, true, "다른 기록은 그대로");
+  // 자동 선정이 돌아도 목표 · 씨앗을 저장하지 않는다
+  await P.runAutoKeywords({ DB: db }, { force: true, fetchImpl: async () => new Response("x", { status: 500 }), nowMs: Date.UTC(2026, 11, 7, 0) });
+  const raw = JSON.parse(await D.getSetting(db, P.AUTO_KEY));
+  assert.equal(raw.target, undefined); assert.equal(raw.shopTarget, undefined);
+  // 운영사가 화면에서 정하면 그 값을 지킨다
+  await P.saveAutoSettings(db, { on: true, target: 100, shopTarget: 50 });
+  const d = await P.autoSettings(db);
+  assert.deepEqual([d.target, d.shopTarget, d.custom], [100, 50, true]);
+  await P.runAutoKeywords({ DB: db }, { force: true, fetchImpl: async () => new Response("x", { status: 500 }), nowMs: Date.UTC(2026, 11, 8, 0) });
+  assert.deepEqual([(await P.autoSettings(db)).target, (await P.autoSettings(db)).shopTarget], [100, 50]);
+  assert.equal(P.AUTO_ROTATE_PER_DAY, 20, "약한 키워드를 하루 20개씩(갈래마다) 갈아 끼운다");
 });
