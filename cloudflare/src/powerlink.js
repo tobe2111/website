@@ -19,7 +19,8 @@ import * as D from "./db.js";
 // 하루에 다 못 읽을 만큼 많아지면 며칠에 걸쳐 돌아가며 읽는다(keywordCycleDays). 이 값은 바닥 없는 증가를 막는 천장이다.
 export const MAX_KEYWORDS = 3000;
 export const MAX_KEYWORDS_OLD_NOTE = 400;  // 2026-12-06 대표 "2000에서 안 늘어나" — 포화를 밀어 올리려 300→400(업종 220 + 상품 180). 하루 수집 능력(1,152) 안.
-export const KEYWORDS_PER_TICK = 4;  // 5분마다 읽는 키워드 수 → 하루 최대 1,152개 (등록 상한 400개 · 광고 10,000개는 하루 안에 끝난다)
+// 5분마다 읽는 키워드 수. 2026-12-06 다음 수집을 끄면서(키워드 하나에 접속 3번 → 2번) 4 → 5 로 올렸다 — 접속 수는 오히려 12 → 10 으로 준다.
+export const KEYWORDS_PER_TICK = 5;
 export const START_HOUR_KST = 9;     // 매일 이 시각부터 그날 수집을 시작한다
 // 하루에 읽을 수 있는 키워드 수(09시~자정, 5분마다 KEYWORDS_PER_TICK 개). 이보다 많으면 며칠에 나눠 돌아가며 읽는다.
 export const KEYWORD_DAILY_CAP = KEYWORDS_PER_TICK * 12 * (24 - START_HOUR_KST);
@@ -65,10 +66,12 @@ export function excludedHost(url) {
 // 쇼핑검색광고 순위는 파워링크와 같은 표(powerlink_hits)에 SHOP_RANK + 순위 로 둔다 — 키워드마다 두 줄을 구분하려는 것.
 export const SHOP_RANK = 100;
 export const DAUM_RANK = 200; // 다음(카카오) 검색광고 순위는 powerlink_hits 에 DAUM_RANK + 순위 로 둔다(네이버 쇼핑이 100대인 것과 같은 방식)
-export const DAUM_KEY = "powerlink_daum";       // 운영사 콘솔 토글. 2026-12-06 대표 "토글 너가 켜줘" → 기본 켜짐.
+// 운영사 콘솔 토글. 2026-12-06 대표 "네이버가 우선이야. 네이버만 해." → 기본 꺼짐.
+// 열쇠 이름을 바꿔(powerlink_daum → powerlink_daum_on) 예전에 저장된 '켜짐' 이 되살아나지 않게 한다. 다시 켜려면 콘솔에서 켠다.
+export const DAUM_KEY = "powerlink_daum_on";
 export const DAUM_DIAG_KEY = "powerlink_daum_diag";
-// 기본 켜짐 — 끄려면 콘솔에서 'off' 를 저장한다. parseDaumAds 는 방어적이라 구조가 안 맞으면 0개만 읽고(무해) 진단만 남긴다.
-export async function daumEnabled(db) { return (await D.getSetting(db, DAUM_KEY)) !== "off"; }
+// 기본 꺼짐 — 콘솔에서 'on' 을 저장해야 켜진다. 이미 모은 다음 광고주는 지우지 않는다(시트에도 그대로 남는다).
+export async function daumEnabled(db) { return (await D.getSetting(db, DAUM_KEY)) === "on"; }
 export const AD_TYPE = { pl: "파워링크", shop: "쇼핑", daum: "다음" };
 export const rankLabel = (kw, rank) => (rank > SHOP_RANK ? `${kw}(쇼핑 ${rank - SHOP_RANK}위)` : `${kw}(${rank}위)`);
 

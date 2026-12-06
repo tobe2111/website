@@ -1051,11 +1051,13 @@ test("다음 광고 파싱 — 리다이렉트 링크에서 진짜 주소를 꺼
   assert.ok(ads.every((a) => a.rank >= 1), "순위가 붙는다");
 });
 
-test("다음 수집 — 기본 켜짐, 콘솔에서 'off' 저장하면 '다음' 광고를 쌓지 않는다", async () => {
+test("다음 수집 — 기본 꺼짐(대표: 네이버만), 콘솔에서 'off' 저장하면 '다음' 광고를 쌓지 않는다", async () => {
   const env = makeEnv(); await ensureSchema(env.DB);
   // 사용자 지정 fetcher 는 real fetchAds 가 아니라(collectKeyword 의 daum 가지는 fetcher===fetchAds 일 때만 돈다),
   // daumEnabled 자체의 기본값을 직접 검증한다.
-  assert.equal(await P.daumEnabled(env.DB), true, "설정이 없으면 기본 켜짐");
+  assert.equal(await P.daumEnabled(env.DB), false, "설정이 없으면 기본 꺼짐 — 대표: 네이버만");
+  await D.setSetting(env.DB, "powerlink_daum", "on");
+  assert.equal(await P.daumEnabled(env.DB), false, "예전 열쇠에 남은 '켜짐' 은 무시");
   await D.setSetting(env.DB, P.DAUM_KEY, "off");
   assert.equal(await P.daumEnabled(env.DB), false, "'off' 저장하면 꺼짐");
   await D.setSetting(env.DB, P.DAUM_KEY, "on");
