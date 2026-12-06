@@ -488,7 +488,8 @@ test("이메일 붙이기 — 사업자번호로 100개씩 묻고, 공공 원부
   assert.ok(!sent.flat().includes("9998877777"), "찾은 곳은 다시 묻지 않는다");
   assert.equal(sent.flat().length, 600);
   for (let d = 2; d < 10; d++) await P.runEmailLookup(env, { fetchImpl, nowMs: t0 + d * 86400e3 });
-  assert.equal((await get("s5.kr")).email_tries, 7, "7번까지만 묻는다");
+  assert.equal((await get("s5.kr")).email_tries, P.EMAIL_MAX_TRIES, "정해진 횟수까지만 묻는다");
+  assert.equal(P.EMAIL_MAX_TRIES, 2, "대표: 이메일 없는 곳은 과감히 포기 — 처음 + 다음 날 한 번");
   // 열쇠가 틀리면 이유를 남긴다
   const bad = await P.runEmailLookup({ ...env }, { fetchImpl: async () => new Response("no", { status: 401 }), nowMs: t0 + 30 * 86400e3 });
   assert.equal(bad.asked, 0, "7번 다 물은 곳은 더 묻지 않는다");
@@ -1407,4 +1408,20 @@ test("부를 이름 — 하단 상호를 먼저(법인 표시는 뗀다), 없으
   assert.equal(rows[1][1], "", "빈칸이면 '담당자님' 으로 부른다");
   const csv = P.toCsvRows([{ name: "감동국밥", url: "https://b.kr/" }]);
   assert.equal(csv[1][csv[0].length - 1], "감동국밥", "광고주 탭은 맨 끝 칸에 — 기존 칸 순서는 그대로");
+});
+
+test("쇼핑광고 화면 — 광고를 본 뒤 한참 더 나오지 않으면 끝까지 받지 않는다(CPU 절약) · 조각 경계에 걸친 표시도 놓치지 않는다", async () => {
+  const mark = '"sourceType":"AD","sasType":"SHOPPING"';
+  const ad = (i) => `${mark},"mallUrl":{"pcUrl":"https://shop${i}.kr/"},"productUrl":{"pcUrl":"https://shop${i}.kr/p/1"},"mallId":"m${i}","mallName":"가게${i}","productName":"상품","slotType":"x"`;
+  const page = "x".repeat(300_000) + ad(1) + "y".repeat(5_000) + ad(2) + "z".repeat(1_500_000);
+  let pulled = 0;
+  const chunks = []; for (let i = 0; i < page.length; i += 7_777) chunks.push(new TextEncoder().encode(page.slice(i, i + 7_777)));   // 표시가 조각 경계에 걸치게 어중간한 크기로
+  const body = new ReadableStream({ pull(c) { if (pulled < chunks.length) c.enqueue(chunks[pulled++]); else c.close(); } });
+  const text = await P.readShoppingPage(new Response(body));
+  assert.ok(text.length < 600_000, `끝까지 받지 않았다(${text.length})`);
+  assert.deepEqual(P.parseShoppingAds(text).map((a) => a.key), ["shop1.kr", "shop2.kr"]);
+  // 쇼핑광고가 없는 화면도 상한에서 멈춘다
+  const big = new TextEncoder().encode("q".repeat(3_000_000)); let at = 0;
+  const none = await P.readShoppingPage(new Response(new ReadableStream({ pull(c) { if (at < big.length) { c.enqueue(big.slice(at, at + 65_536)); at += 65_536; } else c.close(); } })));
+  assert.ok(none.length <= P.SHOP_MAX + 70_000);
 });
