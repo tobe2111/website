@@ -971,6 +971,11 @@ export const AUTO_ROTATE_PER_DAY = 20;
 export const AUTO_REFILL_HOURS = 6;
 // 목표가 다 찼으면 다음 날 목표를 이만큼 늘린다(갈래마다) — 천장(MAX_KEYWORDS)까지 하루 50개씩 영구히.
 export const AUTO_GROW_PER_DAY = { biz: 30, shop: 20 };   // 목표보다 키워드가 모자라면 다음 날 09시를 기다리지 않고 이 간격으로 다시 채운다
+// 연락처가 안 나오는 키워드 — 광고주 홈페이지를 충분히(CONTACT_MIN_READ 곳 이상) 읽었는데 사업자번호 비율이 이보다 낮다.
+// 2026-12-06 실측: 법무사 1/19 · 근처헬스장 2/24 · 헬스장 1/14 — 광고는 많아도 지도 · 예약 · 플랫폼 광고라 연락처가 안 나온다.
+export const CONTACT_MIN_READ = 8;
+export const CONTACT_MIN_RATE = 0.25;
+export const contactPoor = (k) => (k.read | 0) >= CONTACT_MIN_READ && (k.contact | 0) / (k.read | 0) < CONTACT_MIN_RATE;
 export const AUTO_MAX_SEEDS = 30;     // 키워드 도구 호출 = 씨앗 5개당 1번 → 하루 최대 6번
 
 export async function autoSettings(db) {
@@ -1025,10 +1030,14 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
     }
   }
   // ① 빼기 — 지켜본 기간이 지난 자동 키워드 가운데, 최근 2주 하루 평균 광고 수가 적은 것
+  // 연락처 수율 — 그 키워드에 붙은 광고주 중 홈페이지를 읽은 곳(read) · 사업자번호를 얻은 곳(contact)
   const old = await D.all(db, `SELECT k.keyword, k.last_error, k.auto,
-      (SELECT COUNT(*) * 1.0 / MAX(1, COUNT(DISTINCT h.day)) FROM powerlink_hits h WHERE h.keyword = k.keyword AND h.day >= date(?, ?)) AS avg_ads
+      (SELECT COUNT(*) * 1.0 / MAX(1, COUNT(DISTINCT h.day)) FROM powerlink_hits h WHERE h.keyword = k.keyword AND h.day >= date(?, ?)) AS avg_ads,
+      (SELECT COUNT(DISTINCT a.key) FROM powerlink_hits h JOIN powerlink_ads a ON a.key = h.key WHERE h.keyword = k.keyword AND h.day >= date(?, ?) AND a.footer_at <> '') AS read,
+      (SELECT COUNT(DISTINCT a.key) FROM powerlink_hits h JOIN powerlink_ads a ON a.key = h.key WHERE h.keyword = k.keyword AND h.day >= date(?, ?) AND a.biz_no <> '') AS contact
     FROM powerlink_keywords k WHERE k.auto >= 1 AND k.created_at <= datetime(?, ?)`,
-    today, `-${AUTO_GRACE_DAYS} days`, new Date(nowMs).toISOString().slice(0, 19).replace("T", " "), `-${AUTO_GRACE_DAYS} days`);
+    today, `-${AUTO_GRACE_DAYS * 2} days`, today, `-${AUTO_GRACE_DAYS * 2} days`, today, `-${AUTO_GRACE_DAYS * 2} days`,
+    new Date(nowMs).toISOString().slice(0, 19).replace("T", " "), `-${AUTO_GRACE_DAYS} days`);
   const removed = [];
   for (const k of old) {
     if ((k.avg_ads || 0) < AUTO_MIN_ADS || (k.last_error && !/광고가 하나도/.test(k.last_error) && (k.avg_ads || 0) === 0)) {
@@ -1048,14 +1057,17 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
     //      (그 자리에 더 큰 후보가 들어온다. 그래서 날마다 조금씩 광고비가 큰 쪽으로 옮겨 간다)
     const autoNow = (await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_keywords WHERE auto = ?", tr.auto)).n;
     if (tr.target > 0 && autoNow >= Math.min(tr.target, before[tr.auto] || tr.target)) {
-      const weak = old.filter((k) => (k.auto | 0) === tr.auto && !removed.includes(k.keyword)).sort((a, b) => (a.avg_ads || 0) - (b.avg_ads || 0)).slice(0, AUTO_ROTATE_PER_DAY);
-      for (const k of weak) if ((k.avg_ads || 0) < 15) { await removeKeyword(db, k.keyword); removed.push(k.keyword); dropped.add(k.keyword); }
+      // 약한 것 = 광고가 적거나(15개 미만) · 연락처가 안 나오는 것(읽은 곳 중 사업자번호 비율이 낮음). 연락처 적은 순으로 먼저 뺀다.
+      const weak = old.filter((k) => (k.auto | 0) === tr.auto && !removed.includes(k.keyword) && ((k.avg_ads || 0) < 15 || contactPoor(k)))
+        .sort((a, b) => (a.contact | 0) - (b.contact | 0) || (a.avg_ads || 0) - (b.avg_ads || 0)).slice(0, AUTO_ROTATE_PER_DAY);
+      for (const k of weak) { await removeKeyword(db, k.keyword); removed.push(k.keyword); dropped.add(k.keyword); }
     }
     if (!tr.target || !tr.seeds.length) continue;
     // ② 채우기 — 씨앗: 운영사가 정한 단어 + 이 갈래에서 지금까지 광고가 가장 많이 붙은 키워드(눈덩이처럼 새 키워드를 찾아 나간다)
-    const strong = (await D.all(db, `SELECT h.keyword, COUNT(*) * 1.0 / MAX(1, COUNT(DISTINCT h.day)) AS a FROM powerlink_hits h
-        JOIN powerlink_keywords k ON k.keyword = h.keyword
-        WHERE h.day >= date(?, '-7 days') AND (k.auto = ? OR (? = 1 AND k.auto = 0)) GROUP BY h.keyword ORDER BY a DESC LIMIT 10`, today, tr.auto, tr.auto)).map((r) => r.keyword.replace(/\s+/g, ""));
+    //      씨앗은 '광고가 많은' 키워드가 아니라 '연락처(사업자번호)를 얻은 광고주가 많은' 키워드 — 비슷한 업종으로 번져 나가게
+    const strong = (await D.all(db, `SELECT h.keyword, COUNT(DISTINCT CASE WHEN a.biz_no <> '' THEN a.key END) AS c, COUNT(*) AS n FROM powerlink_hits h
+        JOIN powerlink_keywords k ON k.keyword = h.keyword LEFT JOIN powerlink_ads a ON a.key = h.key
+        WHERE h.day >= date(?, '-7 days') AND (k.auto = ? OR (? = 1 AND k.auto = 0)) GROUP BY h.keyword ORDER BY c DESC, n DESC LIMIT 10`, today, tr.auto, tr.auto)).map((r) => r.keyword.replace(/\s+/g, ""));
     const seeds = [...new Set([...tr.seeds, ...strong])].slice(0, AUTO_MAX_SEEDS);
     const kws = await listKeywords(db);
     const have = new Set(kws.map((k) => k.keyword));
