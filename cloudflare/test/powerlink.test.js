@@ -847,6 +847,12 @@ test("이메일 있는 업체만 · 업체 DB(사업자번호 기준 회사당 �
   assert.equal(barun.email, "help@barun.kr");
   assert.deepEqual(barun.keywords.split(", ").sort(), ["임플란트", "치아교정"]);
   assert.deepEqual((await P.listCompanies(db, { hasEmail: true })).map((c) => c.biz_no), ["120-81-47521"]);
+  // 연락 가능 업체 탭은 '연락처 확보순'(하단을 최근에 읽은 곳이 위) — 광고 노출이 뜸해도 바닥에 묻히지 않는다.
+  await D.run(db, `INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,biz_name,email,email_source,footer_at)
+    VALUES ('old.kr','오래전','https://old.kr','2026-11-01','2026-11-01',1,'111-11-11111','(주)올드','a@old.kr','commerce','2026-11-01 00:00:00'),
+           ('new.kr','최근','https://new.kr','2026-12-06','2026-12-06',1,'222-22-22222','(주)뉴','b@new.kr','commerce','2026-12-06 00:00:00')`);
+  assert.deepEqual((await P.listCompanies(db, { hasEmail: true })).map((c) => c.biz_no),
+    ["222-22-22222", "111-11-11111", "120-81-47521"], "최근 확보(footer_at)가 맨 위");
   const csv = P.companyCsv(cos);
   assert.match(csv.split("\r\n")[0], /^\uFEFF사업자등록번호,상호,대표자/);
 
