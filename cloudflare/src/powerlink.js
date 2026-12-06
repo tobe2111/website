@@ -300,6 +300,14 @@ export function needConsentRows(rows) {
   const fix = (v) => { const t = String(v ?? ""); return /^[=+\-@\t]/.test(t) ? "'" + t : t; };
   return [NEED_CONSENT_HEAD, ...rows.map((r) => ["", r.name, r.url, r.biz_no, String(r.footer_at || "").slice(0, 10)].map(fix))];
 }
+// '연락 가능 업체' 탭 — 깔끔한 연락 목록(이메일 있는 곳만). 영업에 바로 쓰는 한 장.
+export const contactHead = () => ["업체명", "홈페이지", `이메일 (${EMAIL_WARN})`, "이메일 출처", "대표 전화", "제휴·가맹 문의 페이지", "영업 상태(국세청)", "최근 노출 키워드(순위)"];
+export function contactRows(rows) {
+  const fix = (v) => { const t = String(v ?? ""); return /^[=+\-@\t]/.test(t) ? "'" + t : t; };
+  const CONTACT_HEAD = contactHead();
+  const body = rows.map((r) => [r.name, r.url, r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : "", r.phone || "", r.inquiry_url || "", r.biz_status || "", r.ranks || ""].map(fix));
+  return [CONTACT_HEAD, ...body];
+}
 export function toCsv(rows, { bom = true } = {}) {
   return (bom ? "\uFEFF" : "") + toCsvRows(rows, { safe: true }).map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
@@ -334,16 +342,24 @@ export const footerTarget = (url) => { const u = publicWebUrl(url); return u && 
 const EMAILISH = /[^\s|,;:<>()]*@[^\s|,;:<>()]*/g;
 const noEmail = (s) => String(s || "").replace(EMAILISH, "").replace(/\s+/g, " ").replace(/^[\s|·,:：/-]+|[\s|·,:：/-]+$/g, "").trim();
 
-// 하단 이메일 — 동의한 곳에서만 주소를 쓴다. 그림 파일 이름(logo@2x.png) 같은 가짜는 거른다.
-const FOOT_EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}/g;
+// 하단 이메일 — 업체 것이 아닌 가짜는 거른다: 그림 파일명(logo@2x.png)·사이트 제작/플랫폼 주소·발신전용 주소.
+const FOOT_EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 const NOT_EMAIL = /\.(png|jpe?g|gif|svg|webp|css|js)$|@\d+x\./i;
+// 사이트 제작 도구 · 호스팅 · 결제대행 등 '업체 연락처가 아닌' 도메인 — 2026-12-06 실측(fraud@netlify.com, help@imweb.me, godo@godo.co.kr …)
+const PLATFORM_DOMAIN = /(^|\.)(netlify\.com|imweb\.me|imweb\.com|godo\.co\.kr|cafe24\.com|cafe24corp\.com|makeshop\.co\.kr|sixshop\.com|readdy\.ai|wix\.com|wixpress\.com|shopify\.com|squarespace\.com|weebly\.com|modoo\.at|creatorlink\.net|aboutcookies\.org|sentry\.io|google\.com|gmail-noreply)$/i;
+// 발신전용 · 자동 주소(업체 연락 대상이 아님)
+const GENERIC_LOCAL = /^(no-?reply|noreply|donotreply|mailer-daemon|postmaster|abuse|fraud|hostmaster|accessibility(\.info)?)@/i;
+function isRealContactEmail(e) {
+  return FOOT_EMAIL.test(e) && !NOT_EMAIL.test(e) && !e.includes("*") && !PLATFORM_DOMAIN.test(e.split("@")[1] || "") && !GENERIC_LOCAL.test(e);
+}
 export function footerEmails(html) {
   const src = String(html || "").replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ");
   const foot = [...src.matchAll(/<footer[\s\S]*?<\/footer>/gi)].map((m) => m[0]).join(" ") || src.slice(-Math.min(src.length, 20000));
-  const text = foot.replace(/&#64;|&#x40;|\[at\]|\(at\)/gi, "@").replace(/<[^>]+>/g, " ").replace(/mailto:/gi, " ");
-  const hrefs = [...foot.matchAll(/mailto:([^"'?\s>]+)/gi)].map((m) => m[1]);
-  const all = [...hrefs, ...(text.match(FOOT_EMAIL) || [])].map((e) => e.trim().toLowerCase()).filter((e) => !NOT_EMAIL.test(e) && !e.includes("*"));
-  return [...new Set(all)];
+  const deEnt = (t) => String(t).replace(/&#64;|&#x40;?|\[at\]|\(at\)/gi, "@"); // 기호 변환(@)까지 — '…&#x40;gmail.com' 같은 잔재 방지
+  const text = deEnt(foot).replace(/<[^>]+>/g, " ").replace(/mailto:/gi, " ");
+  const hrefs = [...foot.matchAll(/mailto:([^"'?\s>]+)/gi)].map((m) => deEnt(m[1])); // mailto 안의 엔티티도 디코드
+  const cand = [...hrefs, ...(text.match(/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}/g) || [])].map((e) => e.trim().toLowerCase());
+  return [...new Set(cand.filter(isRealContactEmail))];
 }
 
 /** HTML → 하단 사업자 정보. 찾지 못한 칸은 빈 문자열. */
