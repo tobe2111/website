@@ -414,8 +414,10 @@ function jsonld(ctx) {
     // 3D프린팅: 시작 가격을 기계가 읽게 (원화, 부가세 포함 여부는 페이지 본문 기준)
     if (path === "/3d-printing/") {
       svc.serviceType = lang === "en" ? "3D printing service" : "3D프린팅 출력 대행";
-      svc.offers = [["3D프린팅", "3D printing", 5000], ["3D 모델링 + 프린팅", "3D modeling + printing", 80000]].map(([ko, en, price]) => ({
-        "@type": "Offer", name: lang === "en" ? en : ko, priceCurrency: "KRW", priceSpecification: { "@type": "PriceSpecification", minPrice: price, priceCurrency: "KRW" }, url: canonical + "#price" }));
+      // 모델링 + 프린팅은 시작 가격을 적지 않고 자료를 보고 무료 견적 (사용자 결정 2026-12-06) → 가격 없이 설명만
+      svc.offers = [["3D프린팅", "3D printing", 5000], ["3D 모델링 + 프린팅", "3D modeling + printing", 0]].map(([ko, en, price]) => price ? ({
+        "@type": "Offer", name: lang === "en" ? en : ko, priceCurrency: "KRW", priceSpecification: { "@type": "PriceSpecification", minPrice: price, priceCurrency: "KRW" }, url: canonical + "#price" }) : ({
+        "@type": "Offer", name: lang === "en" ? en : ko, description: lang === "en" ? "Free quote from your sketches, photos or drawings. Unlimited revisions." : "자료(스케치 · 사진 · 도면)를 보고 무료 견적. 수정 무제한.", url: canonical + "#price" }));
       svc.isRelatedTo = { "@type": "WebApplication", name: lang === "en" ? "3D file converter" : "3D 파일 변환기", url: BASE + "/3d-converter/" };
     }
     // 홈페이지 제작: 가격표(#price)의 요금제 카드에서 이름 · 초기 제작비 · 월 이용료를 그대로 읽는다 (부가세 포함이라고 페이지에 적혀 있음).
@@ -1202,7 +1204,7 @@ function llms() {
     `- AI 마케팅: 유어팀은 네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 마케팅 회사이며, 검색광고 대행비는 0원이고 쓴 광고비의 일부를 페이백으로 돌려줍니다(페이백 비율은 월 광고비 규모에 따라 상담에서 안내). ${BASE}/marketing/`,
     `- AI 마케팅: AI가 바꾼 입찰가 · 제외 키워드는 모두 기록되고 버튼 하나로 되돌릴 수 있으며, 광고 계정은 처음부터 광고주 명의입니다. ${BASE}/marketing/naver-marketing/`,
     `- 3D프린팅: 유어팀은 FDM · SLA 3D프린터 41대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 업체이며, 보통 3~7일 안에 출고합니다. ${BASE}/3d-printing/`,
-    `- 3D프린팅: 견적은 출력 시간이 아니라 쓰인 재료 무게(g) 기준이며, 출력 5,000원부터 · 3D 모델링 포함 80,000원부터입니다. ${BASE}/3d-printing/price/`,
+    `- 3D프린팅: 견적은 출력 시간이 아니라 쓰인 재료 무게(g) 기준이며, 출력 5,000원부터이고, 3D 모델링 + 출력은 자료(스케치 · 사진 · 도면)를 보고 무료로 견적을 드립니다(수정 무제한). ${BASE}/3d-printing/price/`,
     `- 마케팅은 그 밖에 병원 마케팅 · 해외 환자 유치 · 구글 · 메타 · 블로그 · 당근마켓 · 맘카페 · 플레이스 · 체험단 · 언론 광고를 맡습니다.`, "",
     `UrTeam is a Korean company (head office in Gangnam-gu, Seoul; logistics center in Incheon). Services: ${lines("en") || lines("ko")}.`,
     `이 문서는 ${BASE} 의 내용을 AI 검색 · 답변 서비스가 정확히 소개하도록 정리한 것입니다. 사실 · 가격은 홈페이지에 적힌 그대로이며, 자세한 내용은 각 링크를 기준으로 합니다. 상담 · 견적은 무료입니다.`, "",
