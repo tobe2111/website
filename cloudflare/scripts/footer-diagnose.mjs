@@ -23,7 +23,12 @@ for (const raw of urls) {
     for (const [k, re] of Object.entries(PLAT)) if (re.test(html)) sig.push(k);
     if (/사업자/.test(t)) sig.push("word_in_text"); else if (/사업자/.test(html)) sig.push("word_in_script_only");
     const ct = cands(t), ch = cands(html);
-    if (ct.length) sig.push(`valid_no_in_text:${ct.length}`); else if (ch.length) sig.push(`valid_no_in_html_only:${ch.length}`);
+    if (ct.length) sig.push(`valid_no_in_text:${ct.length}`); else if (ch.length) {
+      sig.push(`valid_no_in_html_only:${ch.length}`);
+      // 번호 앞 40자 — 숫자는 # 으로 가려 이름표만 본다
+      for (const n of ch.slice(0, 2)) { const re = new RegExp(n.slice(0, 3) + "\\D?" + n.slice(3, 5) + "\\D?" + n.slice(5)); const m = re.exec(html);
+        if (m) sig.push("ctx=" + JSON.stringify(html.slice(Math.max(0, m.index - 40), m.index).replace(/\d/g, "#").replace(/\s+/g, " "))); }
+    }
     if (/<img[^>]+(alt|src)=["'][^"']*(사업자|footer|foot|copyright|info)[^"']*["']/i.test(html)) sig.push("footer_image");
     if (/<(frame|iframe)\b/i.test(html)) sig.push("frame");
     const nx = nextPageFor(html, res.url);
