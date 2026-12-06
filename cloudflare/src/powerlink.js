@@ -444,11 +444,11 @@ const cell = (v) => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"$
 export function toCsvRows(rows, { safe = false } = {}) {
   const head = ["업체명", "홈페이지", "광고 종류", "광고 제목", "광고 문구", "광고 집행 기간", "최근 노출 키워드(순위)", "처음 본 날", "마지막 본 날", "본 날 수",
     "상호", "대표자", "사업자등록번호", "주소", "대표 전화", "통신판매업 신고번호", "제휴·가맹 문의 페이지", "하단 정보 읽은 날", "하단 정보 메모",
-    `이메일 (${EMAIL_WARN})`, "이메일 출처", "영업 상태(국세청)", "하단 이메일", "같은 업체의 다른 홈페이지"];
+    `이메일 (${EMAIL_WARN})`, "이메일 출처", "영업 상태(국세청)", "하단 이메일", "같은 업체의 다른 홈페이지", "부를 이름(빈칸이면 '담당자님')"];
   const body = rows.map((r) => [r.name, r.url, r.ad_types || AD_TYPE.pl, r.title, r.descr, r.period, r.ranks, r.first_seen, r.last_seen, r.days,
     r.biz_name, r.ceo, r.biz_no, r.address, r.phone, r.mail_order_no, r.inquiry_url, String(r.footer_at || "").slice(0, 10), r.footer_error,
     r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : r.email_masked ? "공공 기록에 있으나 가려짐" : "", r.biz_status || "",
-    r.email ? "" : Number(r.footer_has_email) ? "있음 · 수집 동의 필요" : "", r.sameBizUrls || ""]);
+    r.email ? "" : Number(r.footer_has_email) ? "있음 · 수집 동의 필요" : "", r.sameBizUrls || "", callName(r)]);
   const fix = (v) => { const t = String(v ?? ""); return safe && /^[=+\-@\t]/.test(t) ? "'" + t : t; };
   return [head, ...body].map((r) => r.map(fix));
 }
@@ -460,11 +460,25 @@ export function needConsentRows(rows) {
   return [NEED_CONSENT_HEAD, ...rows.map((r) => ["", r.name, r.url, r.biz_no, String(r.footer_at || "").slice(0, 10)].map(fix))];
 }
 // '연락 가능 업체' 탭 — 깔끔한 연락 목록(이메일 있는 곳만). 영업에 바로 쓰는 한 장.
-export const contactHead = () => ["업체명", "홈페이지", `이메일 (${EMAIL_WARN})`, "이메일 출처", "대표 전화", "제휴·가맹 문의 페이지", "영업 상태(국세청)", "최근 노출 키워드(순위)"];
+// ---- 부를 이름(메일 · 전화 호칭) ----
+// 광고에 쓴 업체명은 광고 문구인 경우가 많다('100만구독설비', '1천만원 지원, b;eat', '가장맛있는치킨창업').
+// 그래서 ① 홈페이지 하단의 상호(법에 따라 공개하는 진짜 이름)를 먼저, ② 없으면 광고 업체명이 이름처럼 보일 때만,
+// ③ 둘 다 아니면 빈칸 — 빈칸이면 '담당자님' 으로 부른다.
+const CORP = /\(\s*(주|유|사|재|합|의)\s*\)|㈜|주식회사|유한회사|유한책임회사|합자회사|합명회사|사단법인|재단법인|농업회사법인|영농조합법인|협동조합/g;
+const AD_COPY = /(\d|%|!|\?|,|;|·|\||\/|~|창업|지원|무료|할인|최저|최대|1위|이벤트|특가|상담|가맹|모집|문의|전문|추천|가격|비용|견적|싼곳|잘하는|맛있는|빠른|저렴|당일|무이자|무사고|공식|본사|직영)/;
+export function callName(r) {
+  const clean = (v) => String(v || "").replace(CORP, " ").replace(/\s+/g, " ").trim();
+  const biz = clean(r && r.biz_name);
+  if (biz.length >= 2 && biz.length <= 20 && !/^\d/.test(biz)) return biz;
+  const ad = clean(r && r.name);
+  if (ad.length >= 2 && ad.length <= 12 && !AD_COPY.test(ad) && !/[a-z]{1,2};/i.test(ad) && !/[가-힣](은|는|을|를|엔|도|만)\s/.test(ad)) return ad;   // '가슴성형은 미다스의원' 같은 문장형은 뺀다
+  return "";
+}
+export const contactHead = () => ["업체명", "부를 이름(빈칸이면 '담당자님')", "홈페이지", `이메일 (${EMAIL_WARN})`, "이메일 출처", "대표 전화", "제휴·가맹 문의 페이지", "영업 상태(국세청)", "최근 노출 키워드(순위)"];
 export function contactRows(rows) {
   const fix = (v) => { const t = String(v ?? ""); return /^[=+\-@\t]/.test(t) ? "'" + t : t; };
   const CONTACT_HEAD = contactHead();
-  const body = rows.map((r) => [r.name, r.url, r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : "", r.phone || "", r.inquiry_url || "", r.biz_status || "", r.ranks || ""].map(fix));
+  const body = rows.map((r) => [r.name, callName(r), r.url, r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : "", r.phone || "", r.inquiry_url || "", r.biz_status || "", r.ranks || ""].map(fix));
   return [CONTACT_HEAD, ...body];
 }
 export function toCsv(rows, { bom = true } = {}) {

@@ -910,7 +910,7 @@ test("하단 이메일 — 동의 안 한 곳은 '있음' 표시만, 동의한 �
   assert.deepEqual((await P.listAds(db, { needConsent: true })).map((r) => r.key), ["b"]);
   const csv = P.toCsvRows(await P.listAds(db, {}));
   const col = csv[0].indexOf("하단 이메일");
-  assert.equal(csv[0][csv[0].length - 1], "같은 업체의 다른 홈페이지");
+  assert.equal(csv[0][csv[0].length - 2], "같은 업체의 다른 홈페이지");
   assert.equal(csv.find((r) => r[1] === "https://nope.kr/")[col], "있음 · 수집 동의 필요");
 });
 
@@ -1239,7 +1239,7 @@ test("같은 업체 한 줄로 — 사업자번호가 같으면 합치고, 이�
   assert.equal(m[0].sameBizUrls, "https://a.kr/ https://c.kr/");
   assert.equal(m[1].key, "x");
   const csv = P.toCsvRows(m);
-  assert.equal(csv[1][csv[0].length - 1], "https://a.kr/ https://c.kr/");
+  assert.equal(csv[1][csv[0].indexOf("같은 업체의 다른 홈페이지")], "https://a.kr/ https://c.kr/");
   // 이메일이 어디에도 없으면 첫 줄이 대표 · 이메일 출처 칸이 남의 것으로 섞이지 않는다
   const n = P.mergeSameBiz([{ url: "u1", biz_no: "1112233333", email: "", email_masked: 1 }, { url: "u2", biz_no: "1112233333", email: "", email_source: "commerce" }]);
   assert.deepEqual([n.length, n[0].url, n[0].email, n[0].email_source], [1, "u1", "", undefined]);
@@ -1394,4 +1394,17 @@ test("키워드가 하루 능력보다 많으면 며칠에 나눠 돌아가며 �
   const read = [];
   await P.runKeywordTick(env, { nowMs: Date.UTC(2026, 11, 6, 3), limit: 10, fetcher: async (kw) => { read.push(kw); return { ads: [] }; } });
   assert.deepEqual(read.sort(), ["k0", "k1", "k2", "k3", "k4"], "이틀 주기 — 어제(12-05) 읽은 것은 아직, 그제(12-04) 읽은 것만");
+});
+
+test("부를 이름 — 하단 상호를 먼저(법인 표시는 뗀다), 없으면 이름 같은 광고 업체명만, 광고 문구면 빈칸('담당자님')", () => {
+  assert.equal(P.callName({ name: "가장맛있는치킨창업", biz_name: "(주)치킨마루" }), "치킨마루");
+  assert.equal(P.callName({ name: "x", biz_name: "주식회사 유어팀" }), "유어팀");
+  for (const n of ["100만구독설비", "1천만원 지원, b;eat", "가장맛있는치킨창업", "BNK캐피탈공식지점", "가슴성형은 미다스의원", "24시법률 서울경기인천상담"])
+    assert.equal(P.callName({ name: n }), "", n);
+  for (const n of ["감동국밥", "법무법인테헤란", "강남 미니쉬치과의원", "LG헬로렌탈"]) assert.equal(P.callName({ name: n }), n, n);
+  const rows = P.contactRows([{ name: "가장맛있는치킨창업", biz_name: "", url: "https://a.kr/", email: "a@a.kr", email_source: "commerce" }]);
+  assert.match(rows[0][1], /부를 이름/);
+  assert.equal(rows[1][1], "", "빈칸이면 '담당자님' 으로 부른다");
+  const csv = P.toCsvRows([{ name: "감동국밥", url: "https://b.kr/" }]);
+  assert.equal(csv[1][csv[0].length - 1], "감동국밥", "광고주 탭은 맨 끝 칸에 — 기존 칸 순서는 그대로");
 });
