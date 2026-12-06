@@ -138,8 +138,26 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
   const auth = { authorization: `Bearer ${tok.data && tok.data.access_token}`, "content-type": "application/json" };
   // 탭 하나를 통째로 다시 쓴다 — 2,000줄씩 보내고, 쓴 줄 아래는 끝까지 지운다(처음 연결한 시트에 원래 있던 줄이 남지 않게).
   // tab 이 없으면 맨 왼쪽 탭.
+  // 쓰기 전에 탭의 칸(줄 · 열) 수를 늘려 둔다 — 구글은 '시트 밖에서 시작하는 범위' 에는 쓰지 못한다.
+  // (2026-12-06 실측: 광고주가 2,000곳을 넘자 2,001번째 줄부터 보내는 두 번째 묶음이 'exceeds grid limits' 로 거절돼 시트가 다시 멈춤)
+  const ensureGrid = async (tab, rows, cols) => {
+    const meta = await call(fetchImpl, `${SHEETS}/${cfg.id}?fields=sheets.properties(sheetId,title,index,gridProperties)`, { headers: auth }, cfg.email);
+    if (meta.error) return meta.error;
+    const sheets = ((meta.data && meta.data.sheets) || []).map((x) => x.properties || {});
+    const sh = tab ? sheets.find((p) => p.title === tab) : sheets.slice().sort((a, b) => (a.index | 0) - (b.index | 0))[0];
+    const g = sh && sh.gridProperties;
+    if (!g) return "";
+    const requests = [];
+    if ((g.rowCount | 0) < rows) requests.push({ appendDimension: { sheetId: sh.sheetId, dimension: "ROWS", length: rows - (g.rowCount | 0) + 500 } });
+    if ((g.columnCount | 0) < cols) requests.push({ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: cols - (g.columnCount | 0) } });
+    if (!requests.length) return "";
+    const r = await call(fetchImpl, `${SHEETS}/${cfg.id}:batchUpdate`, { method: "POST", headers: auth, body: JSON.stringify({ requests }) }, cfg.email);
+    return r.error || "";
+  };
   const writeTab = async (tab, values) => {
     const pre = tab ? `${encodeURIComponent(`'${tab}'`)}!` : "";
+    const grown = await ensureGrid(tab, values.length, Math.max(1, ...values.map((r) => r.length)));
+    if (grown) return grown;
     for (let i = 0; i < values.length; i += CHUNK) {
       const r = await call(fetchImpl, `${SHEETS}/${cfg.id}/values/${pre}A${i + 1}?valueInputOption=RAW`,
         { method: "PUT", headers: auth, body: JSON.stringify({ values: values.slice(i, i + CHUNK) }) }, cfg.email);
