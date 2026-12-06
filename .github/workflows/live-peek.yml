@@ -90,6 +90,8 @@ jobs:
           q "파워링크 — 날짜별 새 광고주" "SELECT first_seen AS 날짜, COUNT(*) AS 새광고주 FROM powerlink_ads GROUP BY 1 ORDER BY 1 DESC LIMIT 7"
           q "파워링크 — 키워드 갈래(0 직접 · 1 업종 · 2 상품)" "SELECT auto AS 갈래, COUNT(*) AS 키워드, SUM(last_run_at<>'') AS 읽음, SUM(last_count) AS 광고 FROM powerlink_keywords GROUP BY auto"
           q "파워링크 — 하단 읽기 방식 판" "SELECT key, value FROM settings WHERE key='powerlink_footer_v'"
+          q "파워링크 — 상품 키워드 예시" "SELECT keyword, last_count, CASE WHEN last_error='' THEN '' ELSE substr(last_error,1,40) END AS err FROM powerlink_keywords WHERE auto=2 ORDER BY last_count DESC LIMIT 15"
+          q "파워링크 — 한 시간 단위 하단 읽기" "SELECT substr(footer_at,1,13) AS 시각_UTC, COUNT(*) AS 곳, SUM(biz_no<>'') AS 사업자번호 FROM powerlink_ads WHERE footer_at >= datetime('now','-4 hours') GROUP BY 1 ORDER BY 1 DESC"
           q "크론 — 마지막으로 돈 때" "SELECT key, substr(value,1,200) AS value FROM settings WHERE key LIKE 'cron_run:%'"
       # 스타일시트 확인도 같은 이유로 뒤에 둔다 — 앞에 두면 숫자 더미에 밀려 안 읽힌다.
       - name: 스타일시트가 새 것인가
