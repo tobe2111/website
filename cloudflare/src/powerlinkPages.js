@@ -57,7 +57,7 @@ export async function superPowerlink(ctx) {
   const kwRows = kws.length ? `<details${kws.length <= 10 ? " open" : ""}><summary>키워드 ${kws.length}개 보기${failedN ? ` · <b>문제 ${failedN}개</b>` : ""}</summary>
     <div class="table-scroll"><table class="admin-table"><thead><tr>
       <th>키워드</th><th>마지막 수집</th><th>광고 수</th><th>상태</th><th></th></tr></thead><tbody>${kws.map((k) => `<tr>
-      <td><a href="${HERE}?kw=${encodeURIComponent(k.keyword)}"><b>${esc(k.keyword)}</b></a>${k.auto ? ` <span class="badge badge-info">자동</span>` : ""}</td>
+      <td><a href="${HERE}?kw=${encodeURIComponent(k.keyword)}"><b>${esc(k.keyword)}</b></a>${k.auto === P.AUTO_TRACK.shop ? ` <span class="badge badge-info">자동 · 상품</span>` : k.auto ? ` <span class="badge badge-info">자동</span>` : ""}</td>
       <td>${k.last_run_at ? when(k.last_run_at) : "아직"}</td>
       <td>${k.last_run_at ? `${k.last_count | 0}개` : "-"}</td>
       <td>${k.last_error ? `<span class="badge badge-wait">${esc(k.last_error)}</span>` : k.last_run_at ? `<span class="badge badge-ok">정상</span>` : ""}</td>
@@ -202,7 +202,8 @@ export async function superPowerlinkBulk(ctx) {
 async function autoPanel(ctx, kws) {
   const a = await P.autoSettings(ctx.db);
   const hid = `<input type="hidden" name="_csrf" value="${esc(ctx.csrf)}" />`;
-  const autoN = kws.filter((k) => k.auto).length;
+  const autoN = kws.filter((k) => k.auto === P.AUTO_TRACK.biz).length;
+  const shopN = kws.filter((k) => k.auto === P.AUTO_TRACK.shop).length;
   const last = a.last ? `마지막: ${when(a.last)} · ${a.lastAdded | 0}개 넣음 · ${a.lastRemoved | 0}개 뺌${a.lastError ? ` · <span class="badge badge-wait">${esc(a.lastError)}</span>` : ""}` : "아직 한 번도 돌지 않았습니다.";
   return `<section class="panel" id="auto"><h2 class="panel-title">키워드 자동 선정 ${a.on ? `<span class="badge badge-ok">켜짐</span>` : `<span class="badge badge-info">꺼짐</span>`}</h2>
     <p>업종 단어만 정해 두면 <b>매일 아침 9시</b> 서버가 스스로 키워드를 고릅니다(사람 · AI 손 없음, 토큰 안 씀).</p>
@@ -210,12 +211,15 @@ async function autoPanel(ctx, kws) {
       <li><b>넣는 잣대</b>: 네이버 키워드 도구에서 광고 경쟁 '높음' · 평균 광고 ${P.AUTO_MIN_ADS * 2}개 이상인 키워드를 <b>광고비가 큰 순</b>(한 달 광고 클릭 수 × 붙은 광고 수)으로</li>
       <li><b>새 키워드 찾기</b>: 업종 단어에 더해, 지금까지 광고가 가장 많이 붙은 키워드를 씨앗으로 다시 넣어 연관 키워드를 넓혀 갑니다</li>
       <li><b>빼는 잣대</b>: 자동으로 넣은 지 ${P.AUTO_GRACE_DAYS}일이 지났는데 하루 평균 광고가 ${P.AUTO_MIN_ADS}개 미만인 키워드. 목표가 꽉 차면 가장 약한 것 ${P.AUTO_ROTATE_PER_DAY}개를 날마다 더 큰 후보로 바꿉니다 (한 번 뺀 것은 다시 넣지 않음)</li>
-      <li>직접 넣은 키워드는 건드리지 않습니다. 지금 자동 키워드 ${autoN}개 / 목표 ${a.target}개</li>
+      <li><b>상품 키워드</b>는 따로 고릅니다 — 스마트스토어가 아닌 자사 쇼핑몰이 파워링크 · 쇼핑검색광고를 많이 하는 상품군. 쿠팡 · 무신사처럼 대형몰 이름이 든 키워드는 넣지 않습니다</li>
+      <li>직접 넣은 키워드는 건드리지 않습니다. 지금 업종 키워드 ${autoN}개 / 목표 ${a.target}개 · 상품 키워드 ${shopN}개 / 목표 ${a.shopTarget}개</li>
     </ul>
     <form method="post" action="${HERE}/auto" class="stack-form compact">${hid}
       <label class="check"><input type="checkbox" name="on" value="1"${a.on ? " checked" : ""} /> 자동 선정 켜기</label>
       <label>업종 단어 <small>쉼표로 · 20개까지</small><input type="text" name="seeds" value="${esc(a.seeds.join(", "))}" maxlength="600" /></label>
-      <label>자동 키워드 목표 개수<input type="number" name="target" value="${a.target}" min="1" max="${P.MAX_KEYWORDS}" /></label>
+      <label>업종 키워드 목표 개수<input type="number" name="target" value="${a.target}" min="1" max="${P.MAX_KEYWORDS}" /></label>
+      <label>상품 단어 <small>쉼표로 · 20개까지</small><input type="text" name="shop_seeds" value="${esc((a.shopSeeds || []).join(", "))}" maxlength="600" /></label>
+      <label>상품 키워드 목표 개수 <small>0 이면 안 씀</small><input type="number" name="shop_target" value="${a.shopTarget | 0}" min="0" max="${P.MAX_KEYWORDS}" /></label>
       <button class="btn btn-primary btn-sm">저장${a.on ? "" : "하고 지금 고르기"}</button>
     </form>
     ${a.on ? `<form method="post" action="${HERE}/auto/run">${hid}<button class="btn btn-ghost btn-sm">지금 다시 고르기</button></form>` : ""}
@@ -225,7 +229,7 @@ async function autoPanel(ctx, kws) {
 export async function superPowerlinkAutoSave(ctx) {
   const { db, form, env } = ctx;
   const before = await P.autoSettings(db);
-  const a = await P.saveAutoSettings(db, { on: form.get("on") === "1", seeds: form.get("seeds"), target: form.get("target") });
+  const a = await P.saveAutoSettings(db, { on: form.get("on") === "1", seeds: form.get("seeds"), target: form.get("target"), shopSeeds: form.get("shop_seeds"), shopTarget: form.get("shop_target") });
   if (a.on && !before.on) return runAuto(env, "자동 선정을 켰습니다.");
   return back(`${HERE}#auto`, a.on ? "자동 선정 설정을 저장했습니다. 다음 주기에 반영됩니다." : "자동 선정을 껐습니다. 이미 넣은 키워드는 그대로 둡니다.");
 }

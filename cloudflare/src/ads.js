@@ -1101,7 +1101,7 @@ export function readinessOf(c, agencyKey = false) {
     ["report", "첫 리포트", !!c.last_at, "다음 아침 자동 실행 뒤 생김 (키 · 발송이 먼저)"],
     ["track", "전환 추적", (!!c.last_at && c.last_mode !== "efficiency" && (!track || track.status === "ok")) || (!!c.track_seen && Date.now() - Date.parse(c.track_seen) < 3 * DAY),
       "네이버 전환 추적(프리미엄 로그분석) 또는 우리 문의 추적 코드 — 없으면 무엇이 문의 · 매출로 이어지는지 못 잼"],
-    ["auto", "자동 운영", !!c.autopilot, "고객 동의 후 켬 (켠 뒤 2주는 손해 줄이기만, 늘리는 조치는 그 뒤부터)"],
+    ["auto", "자동 운영", !!c.autopilot, "고객 동의 후 켬 (켠 뒤 1주(전환 추적 없으면 2주)는 손해 줄이기만, 늘리는 조치는 그 뒤부터)"],
   ];
   return { done: steps.filter((s) => s[2]).length, total: steps.length, steps: steps.map(([key, label, ok, how]) => ({ key, label, ok, how })) };
 }
@@ -1367,10 +1367,14 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
       if (op === "add_keyword") d = newKeywordDaily(report, itemId);   // 새 키워드도 광고비가 늘어남
       // 입찰가를 올리면 클릭 수도 늘어 '하루 광고비 × 변경 비율'보다 더 늘어남 — 늘리는 쪽은 1.3배 · 최소 하루 500원으로 어림 (특히 지금 광고비가 거의 없는 하위 순위 키워드)
       if (op === "bid_up" && d > 0) d = Math.max(d * BID_UP_SPEND_FACTOR, NEW_KEYWORD_MIN_DAILY / 2);
+      // 전환 추적이 없는 계정: 매출을 모르니 광고비 총액은 늘리지 않고, 이번 주 줄인 만큼만 클릭 효율 좋은 키워드로 옮김.
+      // 시뮬레이션(추적 없는 시장 · 120개): 증액 없음 대비 8주 이익 합계 +73만 · 한도 없이 늘리면 오히려 나빠짐
+      if (d > 0 && report && report.mode === "efficiency" && up + d > -down)
+        return { ok: false, d, reason: "전환 추적이 없어 이번 주 줄인 광고비만큼만 효율 좋은 키워드로 옮김 — 더 줄인 뒤에 이어서" };
       if (d > 0 && prereq.length)
         return { ok: false, d, reason: `광고비를 늘리기 전 준비가 안 됨 — ${prereq.join(" · ")}` };
       if (d > 0 && warm)
-        return { ok: false, d, reason: `켠 뒤 ${AUTOPILOT_WARMUP_DAYS}일은 손해 줄이기만 — 광고비를 늘리는 조치는 그 뒤부터` };
+        return { ok: false, d, reason: `켠 뒤 ${warmupDays(report)}일은 손해 줄이기만 — 광고비를 늘리는 조치는 그 뒤부터` };
       if (d > 0 && base <= 0)
         return { ok: false, d, reason: "계정 하루 광고비를 몰라 늘리는 조치는 하지 않음 — 고객 확인 필요" };
       if (d > 0 && convFallback)
@@ -1398,6 +1402,10 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
 
 // ---------- 자동 운영이 쉬는 때 ----------
 export const AUTOPILOT_WARMUP_DAYS = 14;
+// 전환 추적이 있는 계정은 1주 — 시뮬레이션(2개 시장 × 100개 · 계절 · 급증 포함): 2주 → 1주로 줄이면 8주 이익 548만 → 551만 · 259만 → 264만.
+// 지켜보기가 길면 그동안 잘 되는 키워드를 못 키워 손해(과보호). 추적 없는 계정은 매출을 몰라 2주 그대로 (같은 실험에서 1주가 더 나빴음)
+export const AUTOPILOT_WARMUP_DAYS_TRACKED = 7;
+export const warmupDays = (report) => (report && report.mode && report.mode !== "efficiency" ? AUTOPILOT_WARMUP_DAYS_TRACKED : AUTOPILOT_WARMUP_DAYS);
 const WARM_SKIP_TASKS = ["copy", "expand"];   // 켠 뒤 2주 동안 쉬는 일 (나머지는 하되 광고비가 늘어나는 조치만 막음)
 export const BRAKE_RATIO = 1.4;
 // 광고비를 늘리는 조치 전에 갖춰야 할 것: 전환 추적(매출 · 문의를 셈) · 업체명이 다른 말과 겹치면 업체명 키워드 지정 · 하루 상한
@@ -1434,7 +1442,6 @@ export function regulatedOf(client, report = null) {
 }
 export function increasePrereq(client, report, cap) {
   const out = [];
-  if (report && report.mode === "efficiency") out.push("전환 추적이 없어 매출을 모름 (추적을 설치하면 시작)");
   if (report && report.brandAmbiguous && !String((client && client.brand_terms) || "").trim()) out.push("업체명이 다른 말과 겹침 — 고객 설정의 '업체명 키워드'를 적어 주세요");
   if (!(cap > 0)) out.push("하루 광고비 상한을 정하지 못함 (설정에서 하루 상한을 넣으면 시작)");
   return out;
@@ -1636,9 +1643,6 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   // 예전엔 2주 동안 아무것도 안 했는데, 시뮬레이션(2개 시장 × 60개)에서 2주 늦게 시작하면 이익이 34% · 49% 줄었고,
   // 줄이기만 먼저 하면 지켜보기가 없는 것과 같거나 나았다 (683만 · 323만원 vs 683만 · 315만원). 광고비는 2주 동안 늘지 않음.
   // 자동 운영을 '켠 날'부터 셈 (리포트 시작일 started_at 이 아님). 기록이 없으면 아직 켠 직후로 봄
-  const warm = !client.autopilot_on_at || dayNum(today) - dayNum(client.autopilot_on_at) < AUTOPILOT_WARMUP_DAYS;
-  if (warm && WARM_SKIP_TASKS.includes(task))
-    return { ok: true, skipped: `켠 뒤 ${AUTOPILOT_WARMUP_DAYS}일은 손해 줄이기만 — 새 키워드 · 새 문구는 그 뒤부터`, done: [] };
   // 자동 브레이크 — 어림(광고비 한도)이 아니라 실제 결과를 봄: 자동 운영이 최근 2주 안에 바꾼 게 있는데
   // 최근 3일 하루 광고비가 그 전 2주 평균보다 40% 넘게 늘었으면, 되돌리기 말고는 쉬고 운영사에게 알림 (정상으로 돌아오면 다시 함)
   if (task !== "undo") {
@@ -1657,6 +1661,10 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다." };
   const report = await attachControls(db, client.customer_id, await getReport(db, client.customer_id));
   if (!report) return { ok: true, skipped: "리포트 없음", done: [] };
+  const wd = warmupDays(report);     // 추적 있는 계정 7일 · 없는 계정 14일
+  const warm = !client.autopilot_on_at || dayNum(today) - dayNum(client.autopilot_on_at) < wd;
+  if (warm && WARM_SKIP_TASKS.includes(task))
+    return { ok: true, skipped: `켠 뒤 ${wd}일은 손해 줄이기만 — 새 키워드 · 새 문구는 그 뒤부터`, done: [] };
   // 마진율을 모르는 고객은 '기준선으로 판단한 리포트'로만 움직임 — 기준선이 막 잡힌 날의 리포트는 기본 마진(25%)으로 판단한 것이라 다음 실행부터
   const rs = report.settings || {};
   // 매출로 판단하는 계정(profit)만 해당 — 전환 추적이 없거나(efficiency) 문의로 판단하는(leads) 계정은 마진을 쓰지 않아
@@ -1909,9 +1917,10 @@ export async function markVerified(db, op, itemId, report = null) {
 export function weeklyPlan(report, { auto = false, shop = AUTO_SHOPPING_VERIFIED } = {}) {
   // 키워드 · 광고그룹 + 쇼핑 상품(nad-) — 쇼핑은 광고비가 큰 상품부터 같은 규칙(주 1회 · 한 번 최대 30% · 한도)으로
   const items = [...(Array.isArray(report && report.items) ? report.items : []), ...(Array.isArray(report && report.shoppingProducts) ? report.shoppingProducts : [])];
+  const eff = !!(report && report.mode === "efficiency");
   const re = auto && !shop ? /^(nkw|grp)-/ : /^(nkw|grp|nad)-/;     // 쇼핑 상품 입찰가는 실제 계정 확인 전 — 자동 운영에서는 뺌
   return items.filter((i) => i && re.test(String(i.id ?? "")) && !isControl(report, i) && (i.verdict === "증액" || i.verdict === "감액"))
-    .sort((a, b) => (Number(b.cost) || 0) - (Number(a.cost) || 0))
+    .sort((a, b) => (eff ? (a.verdict === "감액" ? 0 : 1) - (b.verdict === "감액" ? 0 : 1) : 0) || (Number(b.cost) || 0) - (Number(a.cost) || 0))   // 효율 모드는 줄이기 먼저 (늘리기는 줄인 만큼만)
     .map((i) => ({ itemId: String(i.id), op: i.verdict === "증액" ? "bid_up" : "bid_down", name: String(i.name || "") }));
 }
 export async function applyWeek(env, db, client, report, opts = {}) {

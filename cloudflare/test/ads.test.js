@@ -1671,7 +1671,7 @@ test("GitHub 실행 키: 응답 머리의 만료일을 기억 → 2주 안이면
 
 test("광고비 늘리기 전 준비: 전환 추적 없음 · 업체명 겹침(키워드 미지정) · 하루 상한 없음이면 늘리는 조치만 보류", () => {
   assert.deepEqual(A.increasePrereq({ brand_terms: "" }, { mode: "profit" }, 50000), []);
-  assert.match(A.increasePrereq({}, { mode: "efficiency" }, 50000).join(), /전환 추적/);
+  assert.deepEqual(A.increasePrereq({ brand_terms: "" }, { mode: "efficiency" }, 50000), []);   // 효율 모드는 막지 않음 — 줄인 만큼만 (spendGuard)
   assert.match(A.increasePrereq({ brand_terms: "" }, { mode: "profit", brandAmbiguous: true }, 50000).join(), /업체명/);
   assert.deepEqual(A.increasePrereq({ brand_terms: "투모로우간판" }, { mode: "profit", brandAmbiguous: true }, 50000), []);
   assert.match(A.increasePrereq({}, { mode: "profit" }, 0).join(), /하루 광고비 상한/);
@@ -1747,4 +1747,19 @@ test("AI 관리 고객 수: 아침 실행이 묶음 수를 정할 때 (연동 �
   const j = await (await api("GET", "/ads/api/managed-count")).json();
   assert.ok(Number.isInteger(j.n) && j.n >= 0);
   assert.equal((await api("GET", "/ads/api/managed-count", null, "")).status, 401);
+});
+
+test("전환 추적 없는 계정(효율 모드): 늘리는 조치는 이번 주 줄인 만큼만 · 줄이기 먼저", async () => {
+  const db = makeEnv().DB;
+  await A.syncClients(db, [{ id: "82001", name: "효율" }]);
+  const c = await A.getClient(db, "82001");
+  const rep = { mode: "efficiency", period: { days: 28 }, totals: { cost: 280000 }, items: [
+    { id: "nkw-up", name: "효율좋음", verdict: "증액", cost: 28000, clk: 100, bid: 500 },
+    { id: "nkw-dn", name: "비쌈", verdict: "감액", cost: 140000, clk: 50, bid: 1000 }] };
+  const g = await A.spendGuard(db, c, rep);
+  assert.equal(g.check("nkw-up", "bid_up", { before: 500, after: 600 }).ok, false);      // 아직 줄인 게 없으면 못 늘림
+  const dn = g.check("nkw-dn", "bid_down", { before: 1000, after: 800 }); assert.equal(dn.ok, true); g.commit(dn.d);   // 하루 −1,000
+  const up = g.check("nkw-up", "bid_up", { before: 500, after: 550 });                    // 하루 +500 (최소 어림) → 줄인 범위 안
+  assert.equal(up.ok, true, JSON.stringify(up));
+  assert.equal(A.weeklyPlan(rep)[0].itemId, "nkw-dn");                                   // 줄이기를 먼저 해야 늘릴 여유가 생김
 });
