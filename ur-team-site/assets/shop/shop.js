@@ -19,6 +19,20 @@
       if (h && h !== location.hostname) s = /naver/.test(h) ? "naver" : /google/.test(h) ? "google" : /instagram/.test(h) ? "instagram" : /kakao/.test(h) ? "kakao" : /facebook|fb\.com/.test(h) ? "facebook" : /youtube|youtu\.be/.test(h) ? "youtube" : /daum/.test(h) ? "daum" : /ur-team\.com$/.test(h) ? "ur-team" : h; }
     if (s) try { localStorage.setItem("ur-shop-src", JSON.stringify({ s: s.toLowerCase().replace(/[^\w.-]/g, "").slice(0, 30), t: Date.now() })); } catch (e) {}
   })();
+  (function () { // 토스 결제창이 실패로 돌려보냈을 때(?fail=1&code=…) 사장님 쪽에 알린다 — 한 주문서에 한 번
+    var P = new URLSearchParams(location.search), c = P.get("code"); if (!P.get("fail") || !c) return;
+    var k = "ur-shop-fail:" + (P.get("orderId") || c); try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) {}
+    fetch("/api/shop/fail", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: c, msg: P.get("message") || "" }), keepalive: true }).catch(function () {});
+  })();
+  function shrink(file) { // 후기 사진: 긴 변 1280px · JPEG 로 줄여 보낸다 (휴대폰 원본 사진은 너무 큼)
+    return new Promise(function (ok) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () { var s = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        var q = 0.82, d = c.toDataURL("image/jpeg", q); while (d.length > 540000 && q > 0.4) { q -= 0.12; d = c.toDataURL("image/jpeg", q); } ok(d.length <= 540000 ? d : ""); };
+      im.onerror = function () { URL.revokeObjectURL(u); ok(""); }; im.src = u;
+    });
+  }
   function src() { try { var v = JSON.parse(localStorage.getItem("ur-shop-src")); return v && Date.now() - v.t < 30 * 864e5 ? v.s : ""; } catch (e) { return ""; } }
   var DATA = null, LITE = null;
   function load() { return DATA ? Promise.resolve(DATA) : fetch("/api/shop/catalog").then(function (r) { return r.json(); }).catch(function () { return { p: {}, cfg: {} }; }).then(function (d) { DATA = d; return d; }); }
@@ -233,7 +247,7 @@
     if (!j.n) return;
     var star = function (n) { return '<span class="rv__st" aria-label="별점 ' + n + '점">' + "★★★★★".slice(0, Math.round(n)) + '<i>' + "★★★★★".slice(Math.round(n)) + "</i></span>"; };
     $(".rv__sum", rvs).innerHTML = star(j.avg) + " <b>" + j.avg + "</b> <span class=\"muted\">후기 " + j.n + "개</span>";
-    $(".rv__list", rvs).innerHTML = j.rows.map(function (r) { return "<li>" + star(r.s) + "<p>" + esc(r.t) + '</p><span class="muted">' + esc(r.n) + (r.opt ? " · " + esc(r.opt) : "") + " · " + esc(r.d) + "</span></li>"; }).join("");
+    $(".rv__list", rvs).innerHTML = j.rows.map(function (r) { return "<li>" + star(r.s) + "<p>" + esc(r.t) + "</p>" + ((r.ph || []).length ? '<div class="rv__ph">' + r.ph.map(function (p) { var u = "/api/shop/rphoto?id=" + encodeURIComponent(p); return '<a href="' + u + '" target="_blank" rel="noopener"><img src="' + u + '" alt="' + esc(r.n) + ' 님이 올린 사진" loading="lazy" width="96" height="96"></a>'; }).join("") + "</div>" : "") + '<span class="muted">' + esc(r.n) + (r.opt ? " · " + esc(r.opt) : "") + " · " + esc(r.d) + "</span></li>"; }).join("");
     rvs.hidden = false;
   }).catch(function () {});
 
@@ -266,7 +280,7 @@
       if (o.canCancel) act += '<div class="od__act"><p><b>제작을 시작하기 전이라 바로 취소할 수 있어요' + (o.cancelBy ? " (" + esc(when(o.cancelBy)) + "까지)" : "") + '.</b> 취소하면 결제한 ' + won(o.total) + '이 전액 환불돼요.</p><button type="button" class="btn btn--ghost" data-cancel>주문 취소</button><p class="od__m" role="status" aria-live="polite"></p></div>';
       if (o.canReview) act += '<form class="od__act rvf" data-rvform><p><b>상품은 어떠셨나요?</b> 별점과 짧은 후기를 남겨 주세요. 이름은 첫 글자만 보여요.</p><div class="rvf__stars" role="radiogroup" aria-label="별점">' +
         [5, 4, 3, 2, 1].map(function (n) { return '<label><input type="radio" name="stars" value="' + n + '"' + (n === 5 ? " checked" : "") + '><span aria-hidden="true">★</span><b class="sr">' + n + "점</b></label>"; }).join("") +
-        '</div><textarea name="text" rows="3" maxlength="500" required placeholder="예: 부품이 깔끔하고 조립 설명이 쉬웠어요."></textarea><button class="btn btn--main">후기 남기기</button><p class="od__m" role="status" aria-live="polite"></p></form>';
+        '</div><textarea name="text" rows="3" maxlength="500" required placeholder="예: 부품이 깔끔하고 조립 설명이 쉬웠어요."></textarea><label class="rvf__ph">사진 (선택 · 3장까지)<input type="file" name="ph" accept="image/*" multiple></label><button class="btn btn--main">후기 남기기</button><p class="od__m" role="status" aria-live="polite"></p></form>';
       if (o.reviewed) act += '<p class="muted">후기를 남겨 주셔서 고맙습니다.</p>';
       var RK = { defect: "파손 · 누락 · 다른 상품", exchange: "교환", change: "단순 변심 반품" };
       if (o.ret) act += '<div class="od__act"><p><b>' + esc(RK[o.ret.k] || "교환 · 반품") + " 신청" + (o.ret.st === "done" ? "을 처리했어요" : "을 받았어요") + "</b> (" + esc(o.ret.d) + ")" + (o.ret.st === "done" ? "" : " · 1~2일 안에 연락드릴게요. 급하시면 " + esc(o.phone) + " 로 연락 주세요.") + "</p></div>";
@@ -295,7 +309,9 @@
       if (rf) rf.onsubmit = function (e) {
         e.preventDefault(); var mm = rf.querySelector(".od__m"), bt = rf.querySelector("button"); bt.disabled = true; mm.textContent = "저장하는 중…";
         var body = { stars: +rf.stars.value, text: rf.text.value }; for (var k in q) body[k] = q[k];
-        fetch("/api/shop/review", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) {
+        var fs = Array.prototype.slice.call((rf.ph && rf.ph.files) || [], 0, 3).filter(function (f) { return /^image\//.test(f.type); });
+        if (fs.length) mm.textContent = "사진을 줄이는 중…";
+        Promise.all(fs.map(shrink)).then(function (ph) { body.photos = ph.filter(Boolean); return fetch("/api/shop/review", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); }).then(function (r) { return r.json(); }).then(function (j) {
           if (j.ok) rf.outerHTML = '<div class="od__act"><p><b>후기를 남겨 주셔서 고맙습니다.</b></p>' + cpnBox(j.coupon) + "</div>"; else { mm.textContent = j.message || "저장하지 못했어요."; bt.disabled = false; }
         }).catch(function () { mm.textContent = "잠시 뒤 다시 시도해 주세요."; bt.disabled = false; });
       };
