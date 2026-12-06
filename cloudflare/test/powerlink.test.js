@@ -735,24 +735,43 @@ test("이메일 있는 업체만 · 업체 DB(사업자번호 기준 회사당 �
   const csv = P.companyCsv(cos);
   assert.match(csv.split("\r\n")[0], /^\uFEFF사업자등록번호,상호,대표자/);
 
-  // 시트: 맨 왼쪽 탭 + '이메일 있는 업체' + '업체 DB' — 없는 탭은 만든다
+  // 시트(계약 모드 꺼짐 기본): 연락 가능 업체 + 동의 요청 대상 + 수집 동의 — 없는 탭만 만든다(2026-12-06 탭 최소화)
   const sa = await serviceAccount();
   await G.saveConfig(base, db, { sheet: SHEET, json: sa.json });
   const calls = [];
   const fetchImpl = async (u, init = {}) => {
     u = String(u); calls.push({ u, init });
     if (u.startsWith("https://oauth2")) return new Response(JSON.stringify({ access_token: "t" }));
-    if (u.includes("?fields=sheets.properties.title")) return new Response(JSON.stringify({ sheets: [{ properties: { title: "광고주" } }, { properties: { title: "이메일 있는 업체" } }] }));
+    if (u.includes("?fields=sheets.properties.title")) return new Response(JSON.stringify({ sheets: [{ properties: { title: "광고주" } }] }));
     return new Response("{}");
   };
   await G.pushToSheet(base, db, { fetchImpl });
   const add = calls.find((c) => c.u.endsWith(":batchUpdate"));
-  assert.deepEqual(JSON.parse(add.init.body).requests.map((r) => r.addSheet.properties.title), ["업체 DB", "동의 요청 대상", "수집 동의"], "없는 탭만 만든다(2026-12-05 동의 탭 둘 추가)");
+  assert.deepEqual(JSON.parse(add.init.body).requests.map((r) => r.addSheet.properties.title), ["연락 가능 업체", "동의 요청 대상", "수집 동의"], "연락 목록 + 동의 탭(계약 모드 꺼짐)");
   const put = (tab) => calls.find((c) => c.init.method === "PUT" && c.u.includes(encodeURIComponent(`'${tab}'`)));
-  assert.equal(JSON.parse(put("이메일 있는 업체").init.body).values.length, 2, "머리줄 + 이메일 있는 1곳");
-  assert.equal(JSON.parse(put("업체 DB").init.body).values.length, 3, "머리줄 + 회사 2곳");
-  const st = await G.getState(db);
-  assert.equal(st.emails, 1); assert.equal(st.companies, 2);
+  assert.equal(JSON.parse(put("연락 가능 업체").init.body).values.length, 2, "머리줄 + 이메일 있는 1곳");
+  // 계약 모드 켜면 동의 탭은 안 만들고 연락 목록만
+  await P.saveFooterMode(db, { on: true, note: "계약" });
+  const calls2 = [];
+  const fetch2 = async (u, init = {}) => { u = String(u); calls2.push({ u, init });
+    if (u.startsWith("https://oauth2")) return new Response(JSON.stringify({ access_token: "t" }));
+    if (u.includes("?fields=sheets.properties.title")) return new Response(JSON.stringify({ sheets: [{ properties: { title: "광고주" } }, { properties: { title: "연락 가능 업체" } }] }));
+    return new Response("{}"); };
+  await G.pushToSheet(base, db, { fetchImpl: fetch2 });
+  const add2 = calls2.find((c) => c.u.endsWith(":batchUpdate"));
+  assert.ok(!add2, "계약 모드면 연락 가능 업체만 있으면 새 탭을 안 만든다(동의 탭 없음)");
+});
+
+test("하단 이메일 품질 — 플랫폼·발신전용·전화번호·엔티티 가짜는 거르고 진짜 업체 주소만", () => {
+  const html = `<footer>
+    문의 <a href="mailto:boss@shop.co.kr">메일</a>
+    <a href="mailto:1800-8440">전화</a>
+    <a href="mailto:thenew&#x40;shop.kr">엔티티</a>
+    fraud@netlify.com help@imweb.me godo@godo.co.kr no-reply@shop.co.kr accessibility.info@goldengoose.com
+    logo@2x.png ab***@x.kr
+  </footer>`;
+  assert.deepEqual(P.footerEmails(html).sort(), ["boss@shop.co.kr", "thenew@shop.kr"], "진짜만 — 플랫폼·발신전용·전화·그림·가려짐 제외");
+  assert.deepEqual(P.footerEmails("<footer>cs@realbiz.kr</footer>"), ["cs@realbiz.kr"]);
 });
 
 // ---------- 수집 동의 (2026-12-05 대표: 동의받은 곳만 하단 이메일 수집 · 이메일 있는 곳부터 동의받기) ----------
