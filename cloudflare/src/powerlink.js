@@ -628,6 +628,24 @@ const GENERIC_LOCAL = /^(no-?reply|noreply|donotreply|mailer-daemon|postmaster|a
 function isRealContactEmail(e) {
   return FOOT_EMAIL.test(e) && !NOT_EMAIL.test(e) && !e.includes("*") && !PLATFORM_DOMAIN.test(e.split("@")[1] || "") && !GENERIC_LOCAL.test(e);
 }
+// 남의 큰 회사 주소 — 하단에 붙여 넣은 약관 · 위젯 문구에 섞여 들어온다(12-06 시트: 한 건강기기 업체 줄에 AI 회사의 개인정보 담당 주소).
+// 그 회사 자기 홈페이지가 아니면 업체 연락처가 아니다.
+const FOREIGN_CORP = /(^|\.)(anthropic\.com|openai\.com|apple\.com|microsoft\.com|facebook\.com|meta\.com|amazon\.com|kakaocorp\.com|navercorp\.com|samsung\.com|youtube\.com|instagram\.com|tiktok\.com|twitter\.com|x\.com)$/i;
+const FREE_MAIL = /(^|\.)(naver\.com|gmail\.com|daum\.net|hanmail\.net|nate\.com|kakao\.com|hotmail\.com|outlook\.com|icloud\.com)$/i;
+const baseDomain = (h) => { const p = String(h || "").toLowerCase().split(".").filter(Boolean); const n = /^(co|or|ne|go|ac|re|pe|com|net|org)$/.test(p[p.length - 2] || "") && (p[p.length - 1] || "").length === 2 ? 3 : 2; return p.slice(-n).join("."); };
+/** 이 홈페이지의 연락처로 볼 수 있는 주소인가 — 남의 큰 회사 주소(그 회사 홈페이지가 아닐 때)는 아니다 */
+export function emailFitsSite(email, siteUrl) {
+  const d = String(email || "").split("@")[1] || "";
+  if (!d) return false;
+  if (!FOREIGN_CORP.test(d)) return true;
+  try { return baseDomain(new URL(siteUrl).hostname) === baseDomain(d); } catch { return false; }
+}
+/** 하단 이메일이 여러 개면 — 홈페이지와 같은 도메인 → 무료 메일(naver · gmail …) → 그 밖 순으로. 남의 큰 회사 주소는 뺀다 */
+export function rankEmails(emails, siteUrl) {
+  let site = ""; try { site = baseDomain(new URL(siteUrl).hostname); } catch {}
+  const score = (e) => { const d = e.split("@")[1] || ""; return site && baseDomain(d) === site ? 0 : FREE_MAIL.test(d) ? 1 : 2; };
+  return (emails || []).filter((e) => emailFitsSite(e, siteUrl)).map((e, i) => [e, score(e), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
+}
 export function footerEmails(html) {
   const src = String(html || "").replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ");
   const foot = [...src.matchAll(/<footer[\s\S]*?<\/footer>/gi)].map((m) => m[0]).join(" ") || src.slice(-Math.min(src.length, 20000));
@@ -969,8 +987,9 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fet
       i.has_email ? 1 : 0, (i.biz_no || i.biz_name || i.phone || i.address) ? ""
         : ("하단에서 사업자 정보를 찾지 못함" + (i.foot_sample ? " · 표본: " + i.foot_sample : "")).slice(0, 220), r.key);
     // 계약 모드면 전부, 아니면 수집 동의를 받은 곳만 하단 이메일 주소를 저장한다(공공 원부에서 이미 찾은 이메일은 덮지 않는다)
-    if (!r.email && i.emails && i.emails.length && (mode.on || consented(consent, r.url, i.biz_no || r.biz_no))) {
-      await D.run(db, "UPDATE powerlink_ads SET email=?, email_source=? WHERE key=? AND email=''", i.emails[0].slice(0, 254), mode.on ? "footer_contract" : "footer_consent", r.key);
+    const best = rankEmails(i.emails, r.url)[0];
+    if (!r.email && best && (mode.on || consented(consent, r.url, i.biz_no || r.biz_no))) {
+      await D.run(db, "UPDATE powerlink_ads SET email=?, email_source=? WHERE key=? AND email=''", best.slice(0, 254), mode.on ? "footer_contract" : "footer_consent", r.key);
     }
   }
   return { opened: done, found, fetches: fetchBudget - budget.left };
