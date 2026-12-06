@@ -75,6 +75,19 @@ export const DAUM_DIAG_KEY = "powerlink_daum_diag";
 export async function daumEnabled(db) { return (await D.getSetting(db, DAUM_KEY)) === "on"; }
 export const AD_TYPE = { pl: "파워링크", shop: "쇼핑", daum: "다음" };
 export const rankLabel = (kw, rank) => (rank > SHOP_RANK ? `${kw}(쇼핑 ${rank - SHOP_RANK}위)` : `${kw}(${rank}위)`);
+/** 순위 꼬리표 목록에서 같은 키워드(파워링크 · 쇼핑 따로)는 **가장 좋은 순위 하나만** 남긴다.
+ *  한 업체가 같은 키워드에 광고를 두 칸 내거나(같은 날 7위 · 16위), 같은 업체 여러 주소를 합칠 때 겹친다 —
+ *  시트에 '정수기추천(7위), 정수기추천(16위)' 처럼 보여 읽기 어려웠다(12-06 시트). 처음 나온 자리 순서는 그대로. */
+export function bestRanks(labels) {
+  const best = new Map();
+  for (const t of labels) {
+    const m = String(t).match(/^(.*)\((쇼핑 )?(\d+)위\)$/);
+    const k = m ? m[1] + "|" + (m[2] ? "s" : "p") : "=" + t, n = m ? Number(m[3]) : 0;
+    const cur = best.get(k);
+    if (!cur) best.set(k, { t, n }); else if (n < cur.n) cur.t = t, cur.n = n;
+  }
+  return [...best.values()].map((v) => v.t);
+}
 
 /** 통합검색 HTML 속 쇼핑 묶음 → 쇼핑검색광고(광고 표시가 붙은 상품)만, 스마트스토어 · 대형몰은 뺀다.
  *  화면은 상품마다 JSON 한 덩어리를 품고 있다 — 통째로 해석하지 않고(1.7MB) 광고 표시 주변만 읽는다. */
@@ -421,7 +434,7 @@ export async function listAds(db, { keyword = "", onlyNew = false, inquiry = fal
       WHERE a.key IN (${part.map(() => "?").join(",")}) ORDER BY h.keyword, h.rank`, ...part.map((r) => r.key));
     for (const h of hits) { if (!by.has(h.key)) by.set(h.key, []); by.get(h.key).push(rankLabel(h.keyword, h.rank)); }
   }
-  for (const r of rows) r.ranks = (by.get(r.key) || []).join(", ");
+  for (const r of rows) r.ranks = bestRanks(by.get(r.key) || []).join(", ");
   return rows;
 }
 
@@ -452,7 +465,7 @@ export function mergeSameBiz(rows) {
     for (const r of g) for (const k of Object.keys(r)) if ((m[k] === "" || m[k] == null) && r[k] !== "" && r[k] != null) m[k] = r[k];
     if (!String(lead.email || "").trim()) { m.email = ""; m.email_source = lead.email_source; } // 이메일 칸은 출처와 짝이 맞아야 한다
     m.ad_types = [...new Set(g.flatMap((r) => String(r.ad_types || "").split(",")).filter(Boolean))].join(",") || lead.ad_types;
-    m.ranks = [...new Set(g.flatMap((r) => String(r.ranks || "").split(", ")).filter(Boolean))].join(", ");
+    m.ranks = bestRanks(g.flatMap((r) => String(r.ranks || "").split(", ")).filter(Boolean)).join(", ");
     m.first_seen = g.map((r) => r.first_seen).filter(Boolean).sort()[0] || lead.first_seen;
     m.last_seen = g.map((r) => r.last_seen).filter(Boolean).sort().pop() || lead.last_seen;
     m.days = Math.max(...g.map((r) => Number(r.days) || 0));
@@ -498,11 +511,31 @@ export function callName(r) {
   if (ad.length >= 2 && ad.length <= 12 && !AD_COPY.test(ad) && !/[a-z]{1,2};/i.test(ad) && !/[가-힣](은|는|을|를|엔|도|만)\s/.test(ad)) return ad;   // '가슴성형은 미다스의원' 같은 문장형은 뺀다
   return "";
 }
-export const contactHead = () => ["업체명", "부를 이름(빈칸이면 '담당자님')", "홈페이지", `이메일 (${EMAIL_WARN})`, "이메일 출처", "대표 전화", "제휴·가맹 문의 페이지", "영업 상태(국세청)", "최근 노출 키워드(순위)"];
+export const contactHead = () => ["업체명", "부를 이름(빈칸이면 '담당자님')", "홈페이지", `이메일 (${EMAIL_WARN})`, "이메일 출처", "대표 전화", "제휴·가맹 문의 페이지", "영업 상태(국세청)", "최근 노출 키워드(순위)", "같은 이메일의 다른 업체"];
+/** 연락 목록은 **이메일 한 개 = 한 줄**. 한 사람이 업체 이름 · 홈페이지를 여러 개 돌리며 광고하는 경우가 있다
+ *  (12-06 시트: 꽃배달 4곳이 같은 메일 — 사업자번호가 다르거나 없어 mergeSameBiz 로는 안 묶였다).
+ *  그대로 두면 영업이 같은 사람에게 네 번 연락한다. 대표 줄은 먼저 온 줄(최근에 본 순), 나머지는 '이름 주소' 로 맨 끝 칸에.
+ *  전화 · 영업 상태 등은 대표 줄 것만 쓴다(다른 사업자 것이 섞이지 않게). 이메일 없는 줄은 그대로 둔다. */
+export function mergeSameEmail(rows) {
+  const groups = new Map(), out = [];
+  for (const r of rows) {
+    const e = String(r.email || "").trim().toLowerCase();
+    if (!e) { out.push({ ...r, sameEmailOthers: "" }); continue; }
+    if (!groups.has(e)) { const g = []; groups.set(e, g); out.push(g); }
+    groups.get(e).push(r);
+  }
+  return out.map((g) => {
+    if (!Array.isArray(g)) return g;
+    const m = { ...g[0] };
+    m.ranks = bestRanks(g.flatMap((r) => String(r.ranks || "").split(", ")).filter(Boolean)).join(", ");
+    m.sameEmailOthers = g.slice(1).map((r) => `${r.name || ""} ${r.url || ""}`.trim()).join(" · ");
+    return m;
+  });
+}
 export function contactRows(rows) {
   const fix = (v) => { const t = String(v ?? ""); return /^[=+\-@\t]/.test(t) ? "'" + t : t; };
   const CONTACT_HEAD = contactHead();
-  const body = rows.map((r) => [r.name, callName(r), r.url, r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : "", r.phone || "", r.inquiry_url || "", r.biz_status || "", r.ranks || ""].map(fix));
+  const body = rows.map((r) => [r.name, callName(r), r.url, r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : "", r.phone || "", r.inquiry_url || "", r.biz_status || "", r.ranks || "", r.sameEmailOthers || ""].map(fix));
   return [CONTACT_HEAD, ...body];
 }
 export function toCsv(rows, { bom = true } = {}) {

@@ -9,7 +9,7 @@
 // - 구글 로그인: RS256 서명한 JWT → oauth2.googleapis.com/token (구글 공식 '서버 간' 방식). 외부 라이브러리 없음.
 import * as D from "./db.js";
 import { b64uFromBytes, bytesFromB64u } from "./crypto.js";
-import { listAds, toCsvRows, mergeSameBiz, contactRows, saveConsents, applyConsentMarks, needConsentRows, footerMode, consentSet } from "./powerlink.js";
+import { listAds, toCsvRows, mergeSameBiz, contactRows, saveConsents, applyConsentMarks, needConsentRows, footerMode, consentSet, mergeSameEmail } from "./powerlink.js";
 
 export const SHEET_ROWS = 10000;     // 시트로 보내는 최대 줄 수 (최근에 본 순)
 export const CHUNK = 2000;           // 한 번에 보내는 줄 수 (요청 크기를 작게)
@@ -221,7 +221,7 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
   // 처음(2026-12-06 오전)엔 ②가 ①의 이메일 열을 통째로 복사하는 중복이라 껐었는데, 대표가 '이메일 있는 곳만
   // 모인 한 장'을 원해 **걸러낸 뷰**로 되살린다(중복 아님 — hasEmail 로 줄 수가 줄고 열도 영업용으로 좁다).
   // 매시간 통째로 다시 쓰므로 ①과 늘 맞는다. (동의 탭은 사람이 입력하는 장치라 footer 모드 off 일 때만 — 위 블록.)
-  const contacts = mergeSameBiz(raw.filter((r) => String(r.email || "") !== ""));   // 같은 회사 여러 주소는 한 줄로
+  const contacts = mergeSameEmail(mergeSameBiz(raw.filter((r) => String(r.email || "") !== "")));   // 같은 회사 · 같은 메일은 한 줄로
   const ce = await writeTab(CONTACT_TAB, contactRows(contacts));
   if (ce) return fail(ce);
   const emails = contacts.length;
@@ -235,7 +235,7 @@ export async function syncIfDue(env, { fetchImpl, nowMs = Date.now() } = {}) {
   if (!(await D.getSetting(db, K.cfg))) return { skipped: "not-configured" };
   const st = await getState(db);
   if (st.at && nowMs - Date.parse(st.at) < SYNC_EVERY_MIN * 60e3) return { skipped: "not-due" };
-  // 한국시간 01~08시는 키워드 수집이 쉬어 바뀌는 게 적다 — 한 번 보낼 때 광고주 표를 세 번 통째로 읽으므로 밤에는 쉰다(D1 무료 한도)
+  // 한국시간 01~08시는 키워드 수집이 쉬어 바뀌는 게 적다 — 한 번 보낼 때 광고주 표를 통째로 읽으므로 밤에는 쉰다(D1 무료 한도)
   const h = new Date(nowMs + 9 * 3600e3).getUTCHours();
   if (st.at && h >= 1 && h < 9) return { skipped: "night" };
   return pushToSheet(env, db, { fetchImpl });
