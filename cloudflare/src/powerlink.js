@@ -340,6 +340,35 @@ export async function counts(db, today = kstToday()) {
   return { total: r.total | 0, today: r.today | 0, fresh: r.fresh | 0 };
 }
 
+// ---- 같은 업체 한 줄로 ----
+/** 사업자등록번호가 같은 줄을 한 줄로 합친다 — 한 회사가 홈페이지 주소를 여러 개 쓰며 광고하는 경우
+ *  (실측 12-06: 사업자번호 797줄 중 서로 다른 번호 738개 · 최대 8개 주소). 영업이 같은 곳에 두 번 연락하지 않게.
+ *  대표 줄은 이메일이 있는 줄 → 먼저 온 줄(최근에 본 순). 빈 칸은 같은 업체 다른 줄에서 채우고,
+ *  나머지 주소는 sameBizUrls 에 모은다. 사업자번호가 없는 줄은 그대로 둔다. 순서는 대표 줄 자리 그대로. */
+export function mergeSameBiz(rows) {
+  const groups = new Map(), out = [];
+  for (const r of rows) {
+    const no = String(r.biz_no || "").replace(/\D/g, "");
+    if (no.length !== 10) { out.push({ ...r, sameBizUrls: "" }); continue; }
+    if (!groups.has(no)) { const g = []; groups.set(no, g); out.push(g); }
+    groups.get(no).push(r);
+  }
+  return out.map((g) => {
+    if (!Array.isArray(g)) return g;
+    const lead = g.find((r) => String(r.email || "").trim()) || g[0];
+    const m = { ...lead };
+    for (const r of g) for (const k of Object.keys(r)) if ((m[k] === "" || m[k] == null) && r[k] !== "" && r[k] != null) m[k] = r[k];
+    if (!String(lead.email || "").trim()) { m.email = ""; m.email_source = lead.email_source; } // 이메일 칸은 출처와 짝이 맞아야 한다
+    m.ad_types = [...new Set(g.flatMap((r) => String(r.ad_types || "").split(",")).filter(Boolean))].join(",") || lead.ad_types;
+    m.ranks = [...new Set(g.flatMap((r) => String(r.ranks || "").split(", ")).filter(Boolean))].join(", ");
+    m.first_seen = g.map((r) => r.first_seen).filter(Boolean).sort()[0] || lead.first_seen;
+    m.last_seen = g.map((r) => r.last_seen).filter(Boolean).sort().pop() || lead.last_seen;
+    m.days = Math.max(...g.map((r) => Number(r.days) || 0));
+    m.sameBizUrls = g.filter((r) => r !== lead).map((r) => r.url).join(" ");
+    return m;
+  });
+}
+
 // ---- 엑셀(CSV) ----
 const cell = (v) => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 /** 표 → 줄 배열 (첫 줄은 머리). safe 면 = + - @ 로 시작하는 칸 앞에 ' 를 붙여 엑셀이 수식으로 읽지 않게 한다.
@@ -347,11 +376,11 @@ const cell = (v) => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"$
 export function toCsvRows(rows, { safe = false } = {}) {
   const head = ["업체명", "홈페이지", "광고 종류", "광고 제목", "광고 문구", "광고 집행 기간", "최근 노출 키워드(순위)", "처음 본 날", "마지막 본 날", "본 날 수",
     "상호", "대표자", "사업자등록번호", "주소", "대표 전화", "통신판매업 신고번호", "제휴·가맹 문의 페이지", "하단 정보 읽은 날", "하단 정보 메모",
-    `이메일 (${EMAIL_WARN})`, "이메일 출처", "영업 상태(국세청)", "하단 이메일"];
+    `이메일 (${EMAIL_WARN})`, "이메일 출처", "영업 상태(국세청)", "하단 이메일", "같은 업체의 다른 홈페이지"];
   const body = rows.map((r) => [r.name, r.url, r.ad_types || AD_TYPE.pl, r.title, r.descr, r.period, r.ranks, r.first_seen, r.last_seen, r.days,
     r.biz_name, r.ceo, r.biz_no, r.address, r.phone, r.mail_order_no, r.inquiry_url, String(r.footer_at || "").slice(0, 10), r.footer_error,
     r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : r.email_masked ? "공공 기록에 있으나 가려짐" : "", r.biz_status || "",
-    r.email ? "" : Number(r.footer_has_email) ? "있음 · 수집 동의 필요" : ""]);
+    r.email ? "" : Number(r.footer_has_email) ? "있음 · 수집 동의 필요" : "", r.sameBizUrls || ""]);
   const fix = (v) => { const t = String(v ?? ""); return safe && /^[=+\-@\t]/.test(t) ? "'" + t : t; };
   return [head, ...body].map((r) => r.map(fix));
 }
@@ -371,7 +400,7 @@ export function contactRows(rows) {
   return [CONTACT_HEAD, ...body];
 }
 export function toCsv(rows, { bom = true } = {}) {
-  return (bom ? "\uFEFF" : "") + toCsvRows(rows, { safe: true }).map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+  return (bom ? "\uFEFF" : "") + toCsvRows(mergeSameBiz(rows), { safe: true }).map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 
 // ---- 홈페이지 하단(푸터) 사업자 정보 ----
@@ -568,15 +597,32 @@ async function readCapped(res) {
 // 한 홈페이지에 여는 횟수(넘겨 주기 포함) — 5분 한 번에 밖으로 부르는 횟수를 무료 한도(50) 아래로 두려는 것
 export const FOOTER_FETCH_BUDGET = 4;
 
+// 보통 브라우저가 보내는 머리말 — 머리말이 빈약하면 403 으로 막는 홈페이지가 있다(실측 12-06: 27곳)
+const PAGE_HEADERS = { "user-agent": UA, "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "accept-language": "ko-KR,ko;q=0.9,en;q=0.8", "upgrade-insecure-requests": "1" };
+// 넘겨 줄 때 받은 쿠키를 다음 요청에 돌려준다 — "쿠키를 심고 같은 주소로 다시" 넘기는 사이트가
+// 쿠키 없이는 끝없이 넘기기만 한다(실측 12-06 '넘겨 주기가 너무 많음' 12곳의 흔한 원인).
+function keepCookies(jar, res) {
+  const list = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [res.headers.get("set-cookie") || ""];
+  for (const line of list) {
+    for (const part of String(line).split(/,(?=\s*[^;,=\s]+=)/)) {
+      const m = part.match(/^\s*([^=;\s]+)=([^;]*)/);
+      if (m && !/^(expires|path|domain|max-age|samesite|secure|httponly)$/i.test(m[1])) jar.set(m[1], m[2]);
+    }
+  }
+}
 async function fetchPage(u, budget) {
+  const jar = new Map();
   for (;;) {
-    if (budget.left-- <= 0) return { error: "넘겨 주기가 너무 많음" };
+    if (budget.left-- <= 0) return { error: "넘겨 주기가 너무 많음", outOfBudget: true };
     let res;
     try {
-      res = await fetch(u.toString(), { redirect: "manual", signal: AbortSignal.timeout(8000),
-        headers: { "user-agent": UA, "accept": "text/html", "accept-language": "ko-KR,ko;q=0.9" } });
+      const headers = { ...PAGE_HEADERS };
+      if (jar.size) headers.cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
+      res = await fetch(u.toString(), { redirect: "manual", signal: AbortSignal.timeout(8000), headers });
     } catch (e) { return { error: `접속 실패: ${String(e && e.message || e).slice(0, 60)}` }; }
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
+      keepCookies(jar, res);
       const next = publicWebUrl(new URL(res.headers.get("location"), u).toString());
       if (!next) return { error: "넘겨 준 주소가 공개 주소가 아님" };
       u = next; continue;
@@ -619,11 +665,17 @@ export async function fetchFooter(url, { budget: shared } = {}) {
   if (!u) return { error: "열지 않는 주소(지도 · 블로그 · 내부망 등)" };
   const start = shared ? Math.min(FOOTER_FETCH_BUDGET, shared.left) : FOOTER_FETCH_BUDGET;
   const budget = { left: start };
-  try { return await readFooterPages(u, budget); } finally { if (shared) shared.left -= start - Math.max(0, budget.left); }
+  try {
+    const got = await readFooterPages(u, budget);
+    // 이번 차례에 남은 횟수가 모자라 끝까지 못 따라간 것 — 그 홈페이지 잘못이 아니다. 기록하지 않고 다음 차례로 미룬다.
+    // (전에는 끝자락에 걸린 곳이 http→https 한 번만 넘겨도 '넘겨 주기가 너무 많음' 으로 굳었다)
+    if (got.outOfBudget && start < FOOTER_FETCH_BUDGET) return { later: true };
+    return got;
+  } finally { if (shared) shared.left -= start - Math.max(0, budget.left); }
 }
 async function readFooterPages(u, budget) {
   const first = await fetchPage(u, budget);
-  if (first.error) return { error: first.error };
+  if (first.error) return { error: first.error, outOfBudget: !!first.outOfBudget };
   const info = parseFooter(first.html, first.url.toString());
   // 2페이지째를 보는 조건: 사업자번호가 없거나 **이메일이 없을 때**(번호는 있고 이메일만 없는 곳이 많다 — 개인정보처리방침에 담당자 이메일이 있다).
   if ((!info.biz_no || !info.emails.length) && budget.left > 0) {
@@ -667,7 +719,7 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fet
   }
   const rows = await D.all(db, `SELECT key, url, biz_no, email FROM powerlink_ads
     WHERE footer_at = '' OR footer_at < datetime('now', ?)
-      OR (footer_at < datetime('now', ?) AND (footer_error LIKE '접속 실패%' OR footer_error LIKE '응답 5%' OR footer_error = '응답 429'))
+      OR (footer_at < datetime('now', ?) AND (footer_error LIKE '접속 실패%' OR footer_error LIKE '응답 5%' OR footer_error = '응답 429' OR footer_error = '응답 403' OR footer_error LIKE '넘겨 주기%'))
     ORDER BY (footer_at = '') DESC, last_seen DESC LIMIT ?`,
     `-${FOOTER_REFRESH_DAYS} days`, `-${FOOTER_RETRY_DAYS} days`, (limit || FOOTER_MAX_SITES) * 3);
   const budget = { left: fetchBudget };
@@ -682,6 +734,7 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fet
     }
     done++;
     const got = await fetcher(r.url, { budget });
+    if (got.later) break;   // 이번 차례 횟수가 바닥 — 이 곳은 다음 차례에 처음부터
     if (got.error) {
       await D.run(db, "UPDATE powerlink_ads SET footer_at=datetime('now'), footer_error=? WHERE key=?", got.error.slice(0, 80), r.key);
       continue;

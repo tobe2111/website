@@ -9,7 +9,7 @@
 // - 구글 로그인: RS256 서명한 JWT → oauth2.googleapis.com/token (구글 공식 '서버 간' 방식). 외부 라이브러리 없음.
 import * as D from "./db.js";
 import { b64uFromBytes, bytesFromB64u } from "./crypto.js";
-import { listAds, toCsvRows, saveConsents, applyConsentMarks, needConsentRows, footerMode } from "./powerlink.js";
+import { listAds, toCsvRows, mergeSameBiz, saveConsents, applyConsentMarks, needConsentRows, footerMode } from "./powerlink.js";
 
 export const SHEET_ROWS = 10000;     // 시트로 보내는 최대 줄 수 (최근에 본 순)
 export const CHUNK = 2000;           // 한 번에 보내는 줄 수 (요청 크기를 작게)
@@ -168,7 +168,8 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
     if (r.error && /exceeds grid limits/i.test(r.error)) return "";
     return r.error || "";
   };
-  const allRows = await listAds(db, { limit: SHEET_ROWS });
+  // 같은 사업자번호(한 회사의 여러 홈페이지)는 한 줄로 — 맨 끝 열에 나머지 주소를 적는다
+  const allRows = mergeSameBiz(await listAds(db, { limit: SHEET_ROWS }));
   const values = toCsvRows(allRows);
   const err = await writeTab(null, values);
   if (err) return fail(err);

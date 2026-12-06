@@ -844,8 +844,9 @@ test("하단 이메일 — 동의 안 한 곳은 '있음' 표시만, 동의한 �
   // 시트 '동의 요청 대상' = 하단에 이메일은 있는데 주소가 없는 곳
   assert.deepEqual((await P.listAds(db, { needConsent: true })).map((r) => r.key), ["b"]);
   const csv = P.toCsvRows(await P.listAds(db, {}));
-  assert.equal(csv[0][csv[0].length - 1], "하단 이메일");
-  assert.equal(csv.find((r) => r[1] === "https://nope.kr/")[csv[0].length - 1], "있음 · 수집 동의 필요");
+  const col = csv[0].indexOf("하단 이메일");
+  assert.equal(csv[0][csv[0].length - 1], "같은 업체의 다른 홈페이지");
+  assert.equal(csv.find((r) => r[1] === "https://nope.kr/")[col], "있음 · 수집 동의 필요");
 });
 
 test("수집 건강 상태 — 멈춤·열쇠 없음·오류를 잡고, 정상이면 숫자만 (영구 운영 감시)", async () => {
@@ -1047,7 +1048,7 @@ test("큰 페이지(아임웹 2~3MB) — 하단이 맨 끝에 있어도 사업�
   assert.equal(P.findBizNo(`<link href="/css/site/bootstrap.css?1208147521"><a href="https://apps.apple.com/kr/app/id1208147521">`), "", "CSS 버전 · 앱 번호 같은 숫자는 받지 않는다");
 });
 
-test("하단 읽기 — 잠깐 안 열렸던 곳(시간 초과 · 5xx · 429)은 3일 뒤 다시 읽고, 403 · 못 찾음은 30일을 기다린다", async () => {
+test("하단 읽기 — 잠깐 안 열렸던 곳(시간 초과 · 5xx · 429 · 403 · 넘겨 주기)은 3일 뒤 다시 읽고, 못 찾음은 30일을 기다린다", async () => {
   const env = await env0(); const db = env.DB;
   await D.setSetting(db, "powerlink_footer_v", P.FOOTER_VERSION);
   const ins = (k, err, ago) => D.run(db, `INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,footer_at,footer_error)
@@ -1057,10 +1058,11 @@ test("하단 읽기 — 잠깐 안 열렸던 곳(시간 초과 · 5xx · 429)은
   await ins("busy.kr", "응답 429", 4);
   await ins("fresh.kr", "응답 502", 1);
   await ins("forbid.kr", "응답 403", 4);
+  await ins("loop.kr", "넘겨 주기가 너무 많음", 4);
   await ins("none.kr", "하단에서 사업자 정보를 찾지 못함", 4);
   const opened = [];
   await P.runFooterFill(env, { fetcher: async (u) => { opened.push(new URL(u).hostname); return { info: P.parseFooter("") }; } });
-  assert.deepEqual(opened.sort(), ["busy.kr", "down.kr", "timeout.kr"]);
+  assert.deepEqual(opened.sort(), ["busy.kr", "down.kr", "forbid.kr", "loop.kr", "timeout.kr"]);
 });
 
 test("하단 읽기 — 5분마다 여는 횟수(32번)를 여러 곳이 나눠 쓴다: 한 번에 끝나는 곳이 많으면 더 많은 곳을 읽고, 한 곳은 여전히 최대 4번", async () => {
@@ -1150,4 +1152,59 @@ test("하단 전용 크론 — 하단만 읽고 실행 기록을 남긴다(관�
   assert.match((await D.first(db, "SELECT footer_error FROM powerlink_ads WHERE key='m.kr'")).footer_error, /홈페이지가 아님/, "하단 읽기가 돌았다");
   assert.equal(await D.getSetting(db, cronRunKey("daily")), null, "일일 작업으로 새지 않는다");
   assert.ok(CRON_JOBS.footer);
+});
+
+test("같은 업체 한 줄로 — 사업자번호가 같으면 합치고, 이메일 있는 줄이 대표 · 빈 칸은 채우고 · 나머지 주소는 끝 열에", () => {
+  const rows = [
+    { key: "a", name: "가", url: "https://a.kr/", biz_no: "123-45-67890", email: "", ceo: "", phone: "02-1", ad_types: "파워링크", ranks: "학원(1)", first_seen: "2026-12-05", last_seen: "2026-12-06", days: 2 },
+    { key: "x", name: "다른", url: "https://x.kr/", biz_no: "", email: "" },
+    { key: "b", name: "가2", url: "https://b.kr/", biz_no: "1234567890", email: "hi@b.kr", email_source: "commerce", ceo: "김", phone: "", ad_types: "쇼핑", ranks: "학원(1), 과외(3)", first_seen: "2026-12-04", last_seen: "2026-12-06", days: 3 },
+    { key: "c", name: "가3", url: "https://c.kr/", biz_no: "123-45-67890", email: "", ceo: "", ad_types: "파워링크", ranks: "", first_seen: "2026-12-06", last_seen: "2026-12-06", days: 1 },
+  ];
+  const m = P.mergeSameBiz(rows);
+  assert.equal(m.length, 2, "사업자번호 없는 줄은 그대로, 같은 번호 3줄은 1줄");
+  assert.equal(m[0].key, "b", "이메일 있는 줄이 대표 — 자리는 그 업체가 처음 나온 자리");
+  assert.deepEqual([m[0].email, m[0].ceo, m[0].phone], ["hi@b.kr", "김", "02-1"], "빈 칸은 같은 업체 다른 줄에서 채운다");
+  assert.equal(m[0].ad_types, "파워링크,쇼핑");
+  assert.equal(m[0].ranks, "학원(1), 과외(3)");
+  assert.deepEqual([m[0].first_seen, m[0].days], ["2026-12-04", 3]);
+  assert.equal(m[0].sameBizUrls, "https://a.kr/ https://c.kr/");
+  assert.equal(m[1].key, "x");
+  const csv = P.toCsvRows(m);
+  assert.equal(csv[1][csv[0].length - 1], "https://a.kr/ https://c.kr/");
+  // 이메일이 어디에도 없으면 첫 줄이 대표 · 이메일 출처 칸이 남의 것으로 섞이지 않는다
+  const n = P.mergeSameBiz([{ url: "u1", biz_no: "1112233333", email: "", email_masked: 1 }, { url: "u2", biz_no: "1112233333", email: "", email_source: "commerce" }]);
+  assert.deepEqual([n.length, n[0].url, n[0].email, n[0].email_source], [1, "u1", "", undefined]);
+});
+
+test("하단 읽기 — 이번 차례 횟수가 바닥나 못 따라간 곳은 '넘겨 주기가 너무 많음' 으로 굳히지 않고 다음 차례로", async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (u) => new Response("", { status: 301, headers: { location: String(u).replace("http://", "https://") } });
+  try {
+    const shared = { left: 1 };
+    assert.deepEqual(await P.fetchFooter("http://late.kr/", { budget: shared }), { later: true });
+    const full = await P.fetchFooter("http://late.kr/");
+    assert.equal(full.error, "넘겨 주기가 너무 많음", "한 곳 몫(4번)을 다 써도 못 끝나면 그때는 진짜 오류");
+  } finally { globalThis.fetch = real; }
+  const env = await env0(); const db = env.DB;
+  await D.setSetting(db, "powerlink_footer_v", P.FOOTER_VERSION);
+  for (const k of ["p.kr", "q.kr"]) await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES (?,?,?,'2026-12-06','2026-12-06',1)", k, k, `https://${k}/`);
+  await P.runFooterFill(env, { fetcher: async () => ({ later: true }) });
+  const r = await D.all(db, "SELECT footer_at FROM powerlink_ads WHERE footer_at<>''");
+  assert.equal(r.length, 0, "기록하지 않았다 — 다음 차례에 다시");
+});
+
+test("하단 읽기 — 넘겨 줄 때 심은 쿠키를 돌려줘서 '쿠키 심고 같은 주소로' 넘기는 사이트도 열린다", async () => {
+  const real = globalThis.fetch; const seen = [];
+  globalThis.fetch = async (u, opt) => {
+    const c = (opt && opt.headers && opt.headers.cookie) || "";
+    seen.push(c);
+    if (!/ok=1/.test(c)) return new Response("", { status: 302, headers: { location: String(u), "set-cookie": "ok=1; Path=/; HttpOnly" } });
+    return new Response('<footer>사업자등록번호 : 214-86-12341</footer>', { status: 200, headers: { "content-type": "text/html" } });
+  };
+  try {
+    const got = await P.fetchFooter("https://cookie.kr/");
+    assert.equal(got.info && got.info.biz_no, "214-86-12341");
+    assert.equal(seen[1], "ok=1");
+  } finally { globalThis.fetch = real; }
 });
