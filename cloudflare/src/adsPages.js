@@ -447,7 +447,7 @@ export async function adsSetupPage(ctx) {
               "부가세 포함. 이 금액을 넘게 하는 조치(입찰가 · 예산 올림)는 자동으로 하지 않습니다")}</div></div>
         <div class="ads-setsec"><h2 class="ads-h3">운영 방식</h2>
           <p class="ads-field-h">사내에 마케터가 없으면 '기본 자동' 이상을 권합니다. 어느 쪽이든 위 광고비 한도 안에서만 움직이고, 모든 조치는 리포트에 남고 되돌릴 수 있습니다.
-            처음 2주는 손해 나는 광고를 줄이는 일만 하고(광고비를 늘리는 조치는 그 뒤부터), 설날 · 추석 앞뒤와 업체명 키워드는 건드리지 않습니다.</p>
+            처음 1주(매출 추적이 없으면 2주)는 손해 나는 광고를 줄이는 일만 하고(광고비를 늘리는 조치는 그 뒤부터), 설날 · 추석 앞뒤와 업체명 키워드는 건드리지 않습니다.</p>
           ${[["report", "보고만 받기", "매일 리포트와 '지금 할 일'만 받고, 바꾸는 건 직접 합니다."],
             ["basic", "기본 자동", "입찰가 조정(키워드 · 쇼핑 상품마다 주 1회, ±30% 안) · 손해만 나는 키워드 끄기 · 제외 키워드 · 진 광고 문구 끄기를 매일 알아서 하고, 역효과가 나면 스스로 되돌립니다."],
             ["full", "전부 자동", "기본 자동에 더해 새 광고 문구 · 새 키워드 시험 등록(3주 뒤 안 되면 끔) · 홍보문구 등록 · 잘 되는 캠페인 예산 올림 · 손해 캠페인 예산 줄임까지."]]
@@ -1026,7 +1026,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const quickPanel = qs.length ? `<section class="panel" id="quick-start">
     <h2 class="panel-title">빠른 시작 — 리포트 발송 켜기 <span class="badge badge-wait">발송 꺼진 고객 ${clients.filter((c) => !c.enabled).length}곳</span></h2>
     <p class="panel-hint">발송이 꺼져 있으면 아침 리포트 · 자동 운영이 그 고객에게 아무것도 하지 않습니다. 광고비가 큰 곳부터 3~5곳만 먼저 켜 보세요.
-      받을 메일과 마진율(고객에게 확인한 값)을 넣고 '발송 켜기'를 체크한 뒤 한 번에 저장합니다. 자동 운영은 여기서 켜지 않습니다 — 고객 동의를 받아 켜세요(켠 뒤 2주는 손해 줄이기만 합니다).</p>
+      받을 메일과 마진율(고객에게 확인한 값)을 넣고 '발송 켜기'를 체크한 뒤 한 번에 저장합니다. 자동 운영은 여기서 켜지 않습니다 — 고객 동의를 받아 켜세요(켠 뒤 1주 · 추적 없으면 2주는 손해 줄이기만 합니다).</p>
     <form method="post" action="/super/ads/quick-start" class="ads-quick">
       <input type="hidden" name="_csrf" value="${esc(csrf)}" />
       <div class="ads-quick-head" aria-hidden="true"><span>고객 · 최근 28일 광고비</span><span>받을 메일</span><span>마진율 %</span><span>발송</span></div>
