@@ -633,7 +633,7 @@ test("자동 선정 — 상품 키워드는 따로 목표를 두고(auto=2) 업�
   await D.setSetting(db, P.AUTO_KEY, JSON.stringify({ on: true, seeds: ["치과"], target: 1, last: new Date(Date.UTC(2026, 11, 6)).toISOString(), lastAdded: 1 }));
   await P.addKeyword(db, "치과", { auto: true });
   const cfg = await P.autoSettings(db);
-  assert.equal(cfg.shopTarget, 100, "예전에 저장한 설정에도 상품 기본값이 붙는다");
+  assert.equal(cfg.shopTarget, 180, "예전에 저장한 설정에도 상품 기본값이 붙는다");
   await P.saveAutoSettings(db, { on: true, shopSeeds: "화장품", shopTarget: 2 });
   const r = await P.ensureKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 6, 2) });
   assert.deepEqual(r.added, ["수분크림", "선크림"], "상품은 광고비 큰 순 · 대형몰 이름 키워드는 빼고 · 목표 2개");
