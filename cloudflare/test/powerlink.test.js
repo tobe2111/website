@@ -668,6 +668,12 @@ test("사업자번호 — 공정위 링크 · 여러 표기 · 스크립트 데�
   assert.equal(P.parseFooter(`<div id="app"></div><script>window.__DATA__={"shop":{"bizNo":"120-81-47521","name":"x"}}</script>`).biz_no, "120-81-47521");
   // 검산이 안 맞는 이름표 없는 숫자는 줍지 않는다
   assert.equal(P.parseFooter(`<footer>주문문의 123-45-67890</footer>`).biz_no, "");
+  // 못 찾았을 때 '왜'인지 진단할 하단 본문 표본을 남긴다 — 단, 이메일은 지운다(정보통신망법).
+  const miss = P.parseFooter(`<footer>고객센터 1588-0000 · 메일 hi@shop.kr · 평일 10-18시</footer>`);
+  assert.equal(miss.biz_no, "");
+  assert.ok(miss.foot_sample.includes("고객센터") && miss.foot_sample.includes("평일"), "하단 본문이 표본에 담긴다");
+  assert.ok(!miss.foot_sample.includes("@") && !miss.foot_sample.includes("hi@shop"), "표본에서 이메일은 지워진다");
+  assert.equal(P.parseFooter("").foot_sample, "", "읽을 게 없으면 표본도 비어 기존 메모가 그대로 쓰인다");
 });
 
 test("첫 화면에 없으면 같은 사이트의 한 페이지를 더 본다 — 프레임 · 회사소개 · 상위 도메인 순, 다른 사이트로는 안 간다", () => {
