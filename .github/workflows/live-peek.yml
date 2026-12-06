@@ -93,6 +93,9 @@ jobs:
           q "파워링크 — 키워드 갈래별 광고 종류" "SELECT k.auto AS 갈래, COUNT(DISTINCT h.key) AS 광고주, SUM(h.rank>100) AS 쇼핑광고칸, COUNT(DISTINCT CASE WHEN h.rank>100 THEN h.key END) AS 쇼핑광고주 FROM powerlink_hits h JOIN powerlink_keywords k ON k.keyword=h.keyword WHERE h.day=date('now','+9 hours') GROUP BY k.auto"
           q "파워링크 — 상품 키워드 상위" "SELECT keyword, last_count FROM powerlink_keywords WHERE auto=2 AND last_run_at<>'' ORDER BY last_count DESC LIMIT 12"
           q "파워링크 — 상품 키워드 광고 0개 수" "SELECT SUM(last_count=0) AS 광고0, SUM(last_count>0) AS 광고있음 FROM powerlink_keywords WHERE auto=2 AND last_run_at<>''"
+          q "파워링크 — 시간대별 읽은 키워드(한국시간)" "SELECT strftime('%m-%d %H시', last_run_at, '+9 hours') AS 시각, COUNT(*) AS 키워드, SUM(last_count) AS 광고 FROM powerlink_keywords WHERE last_run_at<>'' GROUP BY 1 ORDER BY 1 DESC LIMIT 20"
+          q "파워링크 — 시간대별 하단 읽기(한국시간)" "SELECT strftime('%m-%d %H시', footer_at, '+9 hours') AS 시각, COUNT(*) AS 읽음, SUM(biz_no<>'') AS 사업자번호 FROM powerlink_ads WHERE footer_at<>'' AND footer_at >= datetime('now','-30 hours') GROUP BY 1 ORDER BY 1 DESC LIMIT 30"
+          q "파워링크 — 시간대별 이메일 조회(한국시간)" "SELECT strftime('%m-%d %H시', email_checked_at, '+9 hours') AS 시각, COUNT(*) AS 물어봄, SUM(email<>'') AS 이메일 FROM powerlink_ads WHERE email_checked_at<>'' AND email_checked_at >= datetime('now','-30 hours') GROUP BY 1 ORDER BY 1 DESC LIMIT 30"
           q "크론 — 마지막으로 돈 때" "SELECT key, substr(value,1,200) AS value FROM settings WHERE key LIKE 'cron_run:%'"
       # 스타일시트 확인도 같은 이유로 뒤에 둔다 — 앞에 두면 숫자 더미에 밀려 안 읽힌다.
       - name: 스타일시트가 새 것인가
