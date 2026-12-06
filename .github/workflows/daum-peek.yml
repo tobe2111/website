@@ -1,0 +1,29 @@
+# 다음 검색 광고 HTML 구조 보기 — 읽기 전용. 광고 링크(ader) 주변 글자만 찍는다(광고는 공개 정보).
+# ⚠️ 광고 클릭 링크(ader.naver.com)는 절대 열지 않는다 — 열면 광고주에게 클릭 요금이 나간다.
+name: 다음 광고 구조 보기
+on:
+  push:
+    paths: ['.github/workflows/daum-peek.yml']
+permissions:
+  contents: read
+jobs:
+  peek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          curl -s -m 20 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" -H "accept-language: ko-KR,ko;q=0.9" "https://search.daum.net/search?w=tot&q=%EC%9B%94%EB%A0%8C%ED%8A%B8" -o d.html
+          python3 - <<'PY'
+          import re
+          s = open('d.html', encoding='utf-8', errors='replace').read()
+          print('len', len(s), 'ader', s.count('ader.naver.com'))
+          idx = [m.start() for m in re.finditer('ader.naver.com', s)]
+          shown = 0; last = -10**9
+          for i in idx:
+              if i - last < 1500: continue
+              last = i
+              print('=====', i)
+              print(re.sub(r'\s+', ' ', s[max(0, i-900): i+1100]))
+              shown += 1
+              if shown >= 4: break
+          PY
