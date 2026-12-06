@@ -1446,3 +1446,10 @@ test("연락 목록 — 같은 키워드는 가장 좋은 순위만 · 같은 �
   assert.equal(sheet[1].at(-1), "꽃천지꽃배달 http://꽃천사.net");
   assert.equal(sheet[2].at(-1), "");
 });
+
+test("제휴 문의 페이지 — 상품 후기 제목 · 상품 상세 링크는 창구로 치지 않는다", () => {
+  const html = (a) => `<html><body>${a}<footer>상호명 : 가 | 사업자등록번호 : 214-86-12341</footer></body></html>`;
+  assert.equal(P.parseFooter(html(`<a href="/product-review/1i8/x">파워J 프로 검색러의 30일 검색 결론 렌트리가 답이다 파트너</a><a href="/btob">제휴문의</a>`), "https://r.kr/").inquiry_url, "https://r.kr/btob");
+  assert.equal(P.parseFooter(html(`<a href="/shop/shopdetail.html?branduid=1">입점 기념 특가</a>`), "https://b.kr/").inquiry_url, "");
+  assert.equal(P.parseFooter(html(`<a href="/partner">파트너 제휴 안내</a>`), "https://c.kr/").inquiry_url, "https://c.kr/partner");
+});
