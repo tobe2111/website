@@ -1292,3 +1292,14 @@ test("다음 광고 — 클릭 과금 주소(ader)는 열지도 저장하지도 
   await ins("ader.naver.com/v1/new", "https://ader.naver.com/v1/new", "다음");
   assert.equal(await P.cleanDaumJunk(db), 0, "한 번만");
 });
+
+test("하단 읽기 — Cloudflare 호출 한도('Too many subrequests')에 걸리면 그 곳 잘못으로 적지 않고 다음 차례로 미룬다", async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("Too many subrequests by single Worker invocation."); };
+  try {
+    assert.deepEqual(await P.fetchFooter("https://limit.kr/"), { later: true });
+  } finally { globalThis.fetch = real; }
+  assert.ok(P.FOOTER_SHARED_TICK_FETCHES < P.FOOTER_TICK_FETCHES, "웹훅 차례는 하단 몫을 줄인다");
+  const src = (await import("node:fs")).readFileSync(new URL("../src/scheduled.js", import.meta.url), "utf8");
+  assert.match(src, /runFooterFill\(env, \{ fetchBudget: \(await import\("\.\/powerlink\.js"\)\)\.FOOTER_SHARED_TICK_FETCHES \}\)/);
+});

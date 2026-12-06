@@ -457,6 +457,9 @@ export const FOOTER_PER_TICK = 8;     // (예전 방식) 5분마다 여는 홈�
 // 5분마다 밖으로 여는 횟수(페이지 수)의 상한. 예전에는 '8곳 × 한 곳에 4번' 을 미리 떼어 두었는데 대부분 1~2번이면 끝나
 // 남는 몫이 버려졌다. 이제 32번을 여러 곳이 나눠 쓴다 — 같은 부담으로 더 많은 곳을 읽는다(한 곳은 여전히 최대 4번).
 export const FOOTER_TICK_FETCHES = 32;
+// 5분 웹훅 차례는 키워드(네이버 · 쇼핑 · 다음 = 키워드당 3번 × 4) · 이메일 조회도 같은 50번 안에서 쓴다 — 하단 읽기 몫을 줄인다.
+// (하단만 읽는 차례는 32번 그대로)
+export const FOOTER_SHARED_TICK_FETCHES = 20;
 export const FOOTER_MAX_SITES = 24;   // 한 차례에 여는 곳 수의 상한(시간이 너무 길어지지 않게)
 export const FOOTER_REFRESH_DAYS = 30; // 한 번 읽은 곳은 30일 뒤에 다시 본다
 export const FOOTER_RETRY_DAYS = 3;    // 잠깐 안 열렸던 곳(시간 초과 · 서버 오류 · 요청 몰림)은 3일 뒤에 다시 — 실측 12-06: 약 50곳
@@ -665,7 +668,12 @@ async function fetchPage(u, budget) {
       const headers = { ...PAGE_HEADERS };
       if (jar.size) headers.cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
       res = await fetch(u.toString(), { redirect: "manual", signal: AbortSignal.timeout(8000), headers });
-    } catch (e) { return { error: `접속 실패: ${String(e && e.message || e).slice(0, 60)}` }; }
+    } catch (e) {
+      const msg = String(e && e.message || e);
+      // Cloudflare 한 번 실행에 밖으로 부르는 횟수(무료 50번)를 다 쓴 것 — 그 홈페이지 잘못이 아니다(실측 12-06: 5곳이 이걸로 '접속 실패')
+      if (/too many subrequests/i.test(msg)) return { error: "넘겨 주기가 너무 많음", outOfBudget: true, platformLimit: true };
+      return { error: `접속 실패: ${msg.slice(0, 60)}` };
+    }
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
       keepCookies(jar, res);
       const next = publicWebUrl(new URL(res.headers.get("location"), u).toString());
@@ -717,13 +725,13 @@ export async function fetchFooter(url, { budget: shared } = {}) {
     const got = await readFooterPages(u, budget);
     // 이번 차례에 남은 횟수가 모자라 끝까지 못 따라간 것 — 그 홈페이지 잘못이 아니다. 기록하지 않고 다음 차례로 미룬다.
     // (전에는 끝자락에 걸린 곳이 http→https 한 번만 넘겨도 '넘겨 주기가 너무 많음' 으로 굳었다)
-    if (got.outOfBudget && start < FOOTER_FETCH_BUDGET) return { later: true };
+    if (got.outOfBudget && (start < FOOTER_FETCH_BUDGET || got.platformLimit)) return { later: true };
     return got;
   } finally { if (shared) shared.left -= start - Math.max(0, budget.left); }
 }
 async function readFooterPages(u, budget) {
   const first = await fetchPage(u, budget);
-  if (first.error) return { error: first.error, outOfBudget: !!first.outOfBudget };
+  if (first.error) return { error: first.error, outOfBudget: !!first.outOfBudget, platformLimit: !!first.platformLimit };
   const info = parseFooter(first.html, first.url.toString());
   // 2페이지째를 보는 조건: 사업자번호가 없거나 **이메일이 없을 때**(번호는 있고 이메일만 없는 곳이 많다 — 개인정보처리방침에 담당자 이메일이 있다).
   if ((!info.biz_no || !info.emails.length) && budget.left > 0) {
@@ -767,7 +775,7 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fet
   }
   const rows = await D.all(db, `SELECT key, url, biz_no, email FROM powerlink_ads
     WHERE footer_at = '' OR footer_at < datetime('now', ?)
-      OR (footer_at < datetime('now', ?) AND (footer_error LIKE '접속 실패%' OR footer_error LIKE '응답 5%' OR footer_error = '응답 429' OR footer_error = '응답 403' OR footer_error LIKE '넘겨 주기%'))
+      OR (footer_at < datetime('now', ?) AND (footer_error LIKE '접속 실패%' OR footer_error LIKE '응답 5%' OR footer_error = '응답 429' OR footer_error = '응답 403' OR footer_error LIKE '넘겨 주기%' OR footer_error LIKE '접속 실패: Too many subrequests%'))
     ORDER BY (footer_at = '') DESC, last_seen DESC LIMIT ?`,
     `-${FOOTER_REFRESH_DAYS} days`, `-${FOOTER_RETRY_DAYS} days`, (limit || FOOTER_MAX_SITES) * 3);
   const budget = { left: fetchBudget };
