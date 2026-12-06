@@ -106,7 +106,7 @@ test("5분 작업 — 몇 곳씩 하단 정보를 채우고, 지도 광고는 �
   const opened = [];
   const fetcher = async (url) => { opened.push(url); return url.includes("bad") ? { error: "응답 500" } : { info: { ...P.parseFooter(FOOTER, url), biz_name: "속임 x@y.kr" } }; };
   const r = await P.runFooterFill(env, { fetcher, limit: 4 });
-  assert.deepEqual(r, { opened: 2, found: 1 });
+  assert.deepEqual([r.opened, r.found], [2, 1]);
   assert.ok(!opened.some((u) => u.includes("map.naver")), "지도 주소는 열지 않는다");
   const rows = Object.fromEntries((await D.all(db, "SELECT * FROM powerlink_ads")).map((x) => [x.key, x]));
   assert.equal(rows["barun.kr"].biz_no, "214-86-12341");
@@ -114,7 +114,8 @@ test("5분 작업 — 몇 곳씩 하단 정보를 채우고, 지도 광고는 �
   assert.ok(!JSON.stringify(rows).includes("@"), "DB 어디에도 이메일이 없다");
   assert.equal(rows["bad.kr"].footer_error, "응답 500");
   assert.match(rows["map.naver.com/p/1"].footer_error, /홈페이지가 아님/);
-  assert.deepEqual(await P.runFooterFill(env, { fetcher, limit: 4 }), { opened: 0, found: 0 }, "한 번 읽은 곳은 30일 동안 다시 열지 않는다");
+  const again = await P.runFooterFill(env, { fetcher, limit: 4 });
+  assert.deepEqual([again.opened, again.found], [0, 0], "한 번 읽은 곳은 30일 동안 다시 열지 않는다");
 });
 
 test("엑셀(CSV) — 수식으로 읽히지 않고, 하단 정보 칸이 붙는다", () => {
@@ -1015,4 +1016,28 @@ test("하단 읽기 — 잠깐 안 열렸던 곳(시간 초과 · 5xx · 429)은
   const opened = [];
   await P.runFooterFill(env, { fetcher: async (u) => { opened.push(new URL(u).hostname); return { info: P.parseFooter("") }; } });
   assert.deepEqual(opened.sort(), ["busy.kr", "down.kr", "timeout.kr"]);
+});
+
+test("하단 읽기 — 5분마다 여는 횟수(32번)를 여러 곳이 나눠 쓴다: 한 번에 끝나는 곳이 많으면 더 많은 곳을 읽고, 한 곳은 여전히 최대 4번", async () => {
+  const env = await env0(); const db = env.DB;
+  await D.setSetting(db, "powerlink_footer_v", P.FOOTER_VERSION);
+  for (let i = 0; i < 40; i++) await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES (?,?,?,'2026-12-06','2026-12-06',1)", `s${i}.kr`, `s${i}`, `https://s${i}.kr/`);
+  // 첫 화면에서 바로 찾는 곳 — 한 번씩만 쓴다 → 예전 8곳이 아니라 상한 24곳까지
+  const one = async (u, { budget }) => { budget.left -= 1; return { info: P.parseFooter("") }; };
+  const a = await P.runFooterFill(env, { fetcher: one });
+  assert.deepEqual([a.opened, a.fetches], [P.FOOTER_MAX_SITES, P.FOOTER_MAX_SITES]);
+  // 매번 4번씩 다 쓰는 곳뿐이면 예전처럼 8곳(32번)에서 멈춘다 — 밖으로 여는 횟수는 늘지 않는다
+  await D.run(db, "UPDATE powerlink_ads SET footer_at=''");
+  const four = async (u, { budget }) => { budget.left -= 4; return { info: P.parseFooter("") }; };
+  const b = await P.runFooterFill(env, { fetcher: four });
+  assert.deepEqual([b.opened, b.fetches], [8, 32]);
+  // 실제 fetchFooter 는 남은 몫이 4보다 적으면 그만큼만 쓴다
+  const real = globalThis.fetch; let calls = 0;
+  try {
+    globalThis.fetch = async () => { calls++; return new Response("<html><body>없음</body></html>", { headers: { "content-type": "text/html" } }); };
+    const shared = { left: 1 };
+    await P.fetchFooter("https://landing.shop.co.kr/", { budget: shared });
+    assert.equal(calls, 1, "남은 몫(1번)만 연다");
+    assert.equal(shared.left, 0);
+  } finally { globalThis.fetch = real; }
 });
