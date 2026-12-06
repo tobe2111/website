@@ -932,3 +932,18 @@ test("콘솔 배너 — 자기 점검이 잡은 문제(시트 멈춤 등)도 건
   assert.ok(html.includes("구글 시트가 3시간 넘게"), "자기 점검 문제가 배너에 보인다");
   assert.ok(!html.includes("겹치는 문제"), "배너가 이미 직접 보는 문제는 두 번 쓰지 않는다");
 });
+
+test("큰 페이지(아임웹 2~3MB) — 하단이 맨 끝에 있어도 사업자번호를 읽는다 · 스크립트 데이터의 제각각 이름도", async () => {
+  const real = globalThis.fetch;
+  const big = "<html><head><meta charset='utf-8'></head><body>" + "<div>메뉴</div>".repeat(250_000) + "<footer>상호 바른가게 | 사업자등록번호 : 120-81-47521</footer></body></html>";
+  assert.ok(new TextEncoder().encode(big).length > 2_500_000);
+  try {
+    globalThis.fetch = async () => new Response(new Blob([big]).stream(), { headers: { "content-type": "text/html; charset=utf-8" } });
+    const r = await P.fetchFooter("https://big.example.kr/");
+    assert.equal(r.info.biz_no, "120-81-47521", "끝 부분을 남겨 하단을 읽는다");
+  } finally { globalThis.fetch = real; }
+  // Next.js · 윅스처럼 하단 글자가 스크립트 안에만 있는 경우
+  assert.equal(P.findBizNo(`<script>self.__next_f.push([1,"{\\"companyBizNumber\\":\\"120-81-47521\\"}"])</script>`), "120-81-47521");
+  assert.equal(P.findBizNo(`<script>{"\\uc0ac\\uc5c5\\uc790\\ubc88\\ud638":"1208147521"}</script>`), "120-81-47521");
+  assert.equal(P.findBizNo(`<script>{"orderNo":"1208147521"}</script>`), "", "biz · 사업자 이름이 아니면 받지 않는다");
+});
