@@ -15,9 +15,16 @@ import * as D from "./db.js";
 //
 // 5분 크론 한 번이 밖으로 부르는 횟수(Cloudflare 무료 요금제 한도 50)를 넘지 않게 나눈다:
 //   키워드 4 × 2번(파워링크 · 쇼핑) + 홈페이지 하단 8곳 × 최대 3번(넘겨 주기 포함) = 32. 시트로 보내는 시간에는 하단 읽기를 쉰다.
-export const MAX_KEYWORDS = 400;  // 2026-12-06 대표 "2000에서 안 늘어나" — 포화를 밀어 올리려 300→400(업종 220 + 상품 180). 하루 수집 능력(1,152) 안.
+// 2026-12-06 대표 "키워드도 계속 늘려야 할 것 같아 영구적으로" — 목표가 매일 저절로 늘어난다(AUTO_GROW_PER_DAY).
+// 하루에 다 못 읽을 만큼 많아지면 며칠에 걸쳐 돌아가며 읽는다(keywordCycleDays). 이 값은 바닥 없는 증가를 막는 천장이다.
+export const MAX_KEYWORDS = 3000;
+export const MAX_KEYWORDS_OLD_NOTE = 400;  // 2026-12-06 대표 "2000에서 안 늘어나" — 포화를 밀어 올리려 300→400(업종 220 + 상품 180). 하루 수집 능력(1,152) 안.
 export const KEYWORDS_PER_TICK = 4;  // 5분마다 읽는 키워드 수 → 하루 최대 1,152개 (등록 상한 400개 · 광고 10,000개는 하루 안에 끝난다)
 export const START_HOUR_KST = 9;     // 매일 이 시각부터 그날 수집을 시작한다
+// 하루에 읽을 수 있는 키워드 수(09시~자정, 5분마다 KEYWORDS_PER_TICK 개). 이보다 많으면 며칠에 나눠 돌아가며 읽는다.
+export const KEYWORD_DAILY_CAP = KEYWORDS_PER_TICK * 12 * (24 - START_HOUR_KST);
+/** 키워드 n개를 한 바퀴 다 읽는 데 걸리는 날 수 — 하루 능력 안이면 1(매일), 넘으면 2·3·…일에 한 번 */
+export const keywordCycleDays = (n) => Math.max(1, Math.ceil((n | 0) / KEYWORD_DAILY_CAP));
 export const KEEP_HITS_DAYS = 90;    // 날짜별 순위 원본 보관 기간 (키워드 300개면 약 67만 줄)
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
@@ -333,8 +340,10 @@ export async function runKeywordTick(env, { fetcher, nowMs = Date.now(), limit =
   // 09시 전에는 '지금 다시 모으기' 로 비워 둔 것(last_run_at='')만 읽는다
   const early = new Date(nowMs + 9 * 3600e3).getUTCHours() < START_HOUR_KST;
   // last_run_at 은 UTC 로 적힌다 — 9시간 더해 한국 날짜로 비교한다
+  // 키워드가 하루 능력보다 많으면 '오늘 안 읽은 것' 이 아니라 '한 바퀴(cycle 일) 동안 안 읽은 것' 을 오래된 순으로 읽는다
+  const cycle = keywordCycleDays((await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_keywords")).n);
   const due = await D.all(db, `SELECT keyword FROM powerlink_keywords
-    WHERE last_run_at = '' ${early ? "" : "OR date(last_run_at, '+9 hours') < ?"} ORDER BY last_run_at, created_at LIMIT ?`, ...(early ? [] : [today]), limit);
+    WHERE last_run_at = '' ${early ? "" : "OR date(last_run_at, '+9 hours') <= date(?, ?)"} ORDER BY last_run_at, created_at LIMIT ?`, ...(early ? [] : [today, `-${cycle} days`]), limit);
   const out = [];
   for (const k of due) out.push(await collectKeyword(db, k.keyword, { today, fetcher }));
   return { keywords: due.length, ok: out.filter((o) => !o.error).length, fresh: out.reduce((s, o) => s + (o.fresh || 0), 0) };
@@ -908,7 +917,9 @@ export const AUTO_EVERY_DAYS = 1;     // 매일 09시 일일 작업에서
 // 목표가 꽉 찼을 때 하루에 갈아 끼우는 약한 키워드 수(갈래마다). 2026-12-06 대표 "키워드도 계속 바꿔가면서" — 5 → 20.
 // 같은 키워드만 매일 다시 읽으면 이미 본 광고주만 나온다. 약한 키워드를 빨리 비워야 새 광고주가 들어온다.
 export const AUTO_ROTATE_PER_DAY = 20;
-export const AUTO_REFILL_HOURS = 6;   // 목표보다 키워드가 모자라면 다음 날 09시를 기다리지 않고 이 간격으로 다시 채운다
+export const AUTO_REFILL_HOURS = 6;
+// 목표가 다 찼으면 다음 날 목표를 이만큼 늘린다(갈래마다) — 천장(MAX_KEYWORDS)까지 하루 50개씩 영구히.
+export const AUTO_GROW_PER_DAY = { biz: 30, shop: 20 };   // 목표보다 키워드가 모자라면 다음 날 09시를 기다리지 않고 이 간격으로 다시 채운다
 export const AUTO_MAX_SEEDS = 30;     // 키워드 도구 호출 = 씨앗 5개당 1번 → 하루 최대 6번
 
 export async function autoSettings(db) {
@@ -917,8 +928,15 @@ export async function autoSettings(db) {
   // 운영사가 화면에서 직접 고친 적이 없으면(custom 없음) 목표 · 씨앗은 늘 코드의 기본값을 따른다.
   // 전에는 자동 선정이 돌 때마다 그때의 기본값(150 · 100)을 통째로 저장해 버려서, 기본값을 올려도(220 · 180) 반영되지 않았다(실측 12-06).
   if (!v.custom) { delete v.target; delete v.shopTarget; delete v.seeds; delete v.shopSeeds; }
-  return { ...AUTO_DEFAULT, ...v };
+  const c = { ...AUTO_DEFAULT, ...v };
+  // 날마다 늘어난 몫(grown 일치)을 얹는다. 상품 갈래를 끈(0) 운영사 설정은 늘리지 않는다.
+  const g = Math.max(0, v.grown | 0);
+  c.baseTarget = c.target; c.baseShopTarget = c.shopTarget | 0;
+  c.target = Math.min(MAX_KEYWORDS, c.target + g * AUTO_GROW_PER_DAY.biz);
+  c.shopTarget = c.baseShopTarget > 0 ? Math.max(0, Math.min(MAX_KEYWORDS - c.target, c.baseShopTarget + g * AUTO_GROW_PER_DAY.shop)) : 0;
+  return c;
 }
+const rawAuto = async (db) => { try { return JSON.parse((await D.getSetting(db, AUTO_KEY)) || "{}"); } catch { return {}; } };
 export async function saveAutoSettings(db, { on, seeds, target, shopSeeds, shopTarget }) {
   const cur = await autoSettings(db);
   const words = (v, fallback) => { const l = [...new Set(String(v ?? fallback.join(",")).split(/[,\n]/).map((s) => s.replace(/\s+/g, "").slice(0, 30)).filter(Boolean))].slice(0, 20); return l.length ? l : fallback; };
@@ -926,9 +944,11 @@ export async function saveAutoSettings(db, { on, seeds, target, shopSeeds, shopT
   // 상품 목표는 0 도 된다(상품 키워드를 안 쓰려면 0). 두 갈래 합이 등록 상한을 넘지 않게
   const st0 = shopTarget === undefined || shopTarget === null || shopTarget === "" ? cur.shopTarget : Math.floor(Number(shopTarget));
   const st = Math.max(0, Math.min(MAX_KEYWORDS - t, Number.isFinite(st0) ? st0 : cur.shopTarget));
-  const next = { ...cur, on: !!on, seeds: words(seeds, cur.seeds), target: t, shopSeeds: words(shopSeeds, cur.shopSeeds), shopTarget: st, custom: true };
+  // 운영사가 적은 숫자가 새 출발점 — 그동안 늘어난 몫(grown)은 그 숫자에 이미 들어 있으니 0 으로
+  const { baseTarget: _b, baseShopTarget: _bs, ...curRaw } = cur;
+  const next = { ...curRaw, on: !!on, seeds: words(seeds, cur.seeds), target: t, shopSeeds: words(shopSeeds, cur.shopSeeds), shopTarget: st, custom: true, grown: 0 };
   await D.setSetting(db, AUTO_KEY, JSON.stringify(next));
-  return next;
+  return autoSettings(db);
 }
 
 /** 자동 키워드 정리 · 채우기. force 면 주기와 상관없이 지금 한다. */
@@ -940,6 +960,19 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
   const failedLast = cfg.lastError && !cfg.lastAdded;
   if (!force && !failedLast && cfg.last && nowMs - Date.parse(cfg.last) < (AUTO_EVERY_DAYS - 0.5) * 86400e3) return { skipped: "not-due" };
   const today = kstToday(nowMs);
+  // ⓪ 늘리기 — 어제까지 두 갈래 목표가 다 찼으면 오늘 목표를 늘린다(천장까지 영구히). 못 채운 날은 그대로 둔다.
+  let grown = Math.max(0, (await rawAuto(db)).grown | 0);
+  const before = { [AUTO_TRACK.biz]: cfg.target, [AUTO_TRACK.shop]: cfg.shopTarget | 0 };   // 늘리기 전 목표 — 갈아 끼우기는 이 기준으로
+  if (!force || cfg.last) {
+    const by = Object.fromEntries((await D.all(db, "SELECT auto, COUNT(*) AS n FROM powerlink_keywords GROUP BY auto")).map((r) => [r.auto, r.n]));
+    const full = (by[AUTO_TRACK.biz] || 0) >= cfg.target && (by[AUTO_TRACK.shop] || 0) >= (cfg.shopTarget | 0);
+    const total = Object.values(by).reduce((a, b) => a + b, 0);
+    if (full && !cfg.lastError && total + AUTO_GROW_PER_DAY.biz + AUTO_GROW_PER_DAY.shop <= MAX_KEYWORDS && (!cfg.grewOn || cfg.grewOn !== today)) {
+      grown++;
+      await D.setSetting(db, AUTO_KEY, JSON.stringify({ ...(await rawAuto(db)), grown, grewOn: today }));
+      Object.assign(cfg, await autoSettings(db));
+    }
+  }
   // ① 빼기 — 지켜본 기간이 지난 자동 키워드 가운데, 최근 2주 하루 평균 광고 수가 적은 것
   const old = await D.all(db, `SELECT k.keyword, k.last_error, k.auto,
       (SELECT COUNT(*) * 1.0 / MAX(1, COUNT(DISTINCT h.day)) FROM powerlink_hits h WHERE h.keyword = k.keyword AND h.day >= date(?, ?)) AS avg_ads
@@ -963,7 +996,7 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
     // ①-2 갈아 끼우기 — 목표가 이미 꽉 찼으면, 지켜본 기간이 지난 자동 키워드 중 광고가 가장 적게 붙는 몇 개를 비운다
     //      (그 자리에 더 큰 후보가 들어온다. 그래서 날마다 조금씩 광고비가 큰 쪽으로 옮겨 간다)
     const autoNow = (await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_keywords WHERE auto = ?", tr.auto)).n;
-    if (tr.target > 0 && autoNow >= tr.target) {
+    if (tr.target > 0 && autoNow >= Math.min(tr.target, before[tr.auto] || tr.target)) {
       const weak = old.filter((k) => (k.auto | 0) === tr.auto && !removed.includes(k.keyword)).sort((a, b) => (a.avg_ads || 0) - (b.avg_ads || 0)).slice(0, AUTO_ROTATE_PER_DAY);
       for (const k of weak) if ((k.avg_ads || 0) < 15) { await removeKeyword(db, k.keyword); removed.push(k.keyword); dropped.add(k.keyword); }
     }
@@ -993,8 +1026,10 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
       if (!r.error) { added.push(k.keyword); have.add(k.keyword); room--; }
     }
   }
-  const { target: _t, shopTarget: _st, seeds: _s, shopSeeds: _ss, ...keep } = cfg;   // 운영사가 정하지 않은 목표 · 씨앗은 저장하지 않는다(기본값이 바뀌면 따라가게)
-  const next = { ...(cfg.custom ? cfg : keep), last: new Date(nowMs).toISOString(), lastAdded: added.length, lastRemoved: removed.length, lastError: error, shopStarted: true,
+  // 저장은 원래 저장돼 있던 값 위에만 — 계산된 목표(늘어난 몫 포함)를 저장하면 다음 날 또 얹혀 두 번 늘어난다
+  const raw0 = await rawAuto(db);
+  if (!raw0.custom) { delete raw0.target; delete raw0.shopTarget; delete raw0.seeds; delete raw0.shopSeeds; }   // 운영사가 정하지 않은 목표 · 씨앗은 저장하지 않는다
+  const next = { ...raw0, last: new Date(nowMs).toISOString(), lastAdded: added.length, lastRemoved: removed.length, lastError: error, shopStarted: true,
     dropped: [...new Set([...(cfg.dropped || []), ...removed])].slice(-500) };
   await D.setSetting(db, AUTO_KEY, JSON.stringify(next));
   return { added, removed, error };

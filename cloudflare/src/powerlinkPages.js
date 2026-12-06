@@ -71,7 +71,7 @@ export async function superPowerlink(ctx) {
       <label>새 키워드 <small>여러 개는 쉼표나 줄바꿈으로</small><textarea name="keyword" rows="2" maxlength="4000" required placeholder="예) 임플란트, 이혼 변호사, 여성 원피스"></textarea></label>
       <div><button class="btn btn-primary btn-sm">추가하고 수집</button></div>
       <small>하나만 넣으면 그 자리에서 바로 모읍니다. 여러 개는 5분마다 ${P.KEYWORDS_PER_TICK}개씩 차례로 모읍니다.
-        그 뒤로는 매일 오전 9시부터 같은 방식으로 나눠 모읍니다(${P.MAX_KEYWORDS}개면 오후 3시쯤 끝). 키워드 하나에 파워링크 1~25위와, 검색 결과에 함께 뜨는 쇼핑검색광고(보통 4개 안팎)를 읽습니다.
+        그 뒤로는 매일 오전 9시부터 같은 방식으로 나눠 모읍니다(하루 ${P.KEYWORD_DAILY_CAP}개까지 — 그보다 많으면 며칠에 나눠 돌아가며 읽습니다). 키워드 하나에 파워링크 1~25위와, 검색 결과에 함께 뜨는 쇼핑검색광고(보통 4개 안팎)를 읽습니다.
         온라인 쇼핑몰을 찾으려면 '원피스' '캠핑의자' 처럼 상품 이름을 키워드로 넣으세요.</small>
     </form>
     ${kwRows}
@@ -213,6 +213,7 @@ async function autoPanel(ctx, kws) {
       <li><b>빼는 잣대</b>: 자동으로 넣은 지 ${P.AUTO_GRACE_DAYS}일이 지났는데 하루 평균 광고가 ${P.AUTO_MIN_ADS}개 미만인 키워드. 목표가 꽉 차면 가장 약한 것 ${P.AUTO_ROTATE_PER_DAY}개를 날마다 더 큰 후보로 바꿉니다 (한 번 뺀 것은 다시 넣지 않음)</li>
       <li><b>상품 키워드</b>는 따로 고릅니다 — 스마트스토어가 아닌 자사 쇼핑몰이 파워링크 · 쇼핑검색광고를 많이 하는 상품군. 쿠팡 · 무신사처럼 대형몰 이름이 든 키워드는 넣지 않습니다</li>
       <li>직접 넣은 키워드는 건드리지 않습니다. 지금 업종 키워드 ${autoN}개 / 목표 ${a.target}개 · 상품 키워드 ${shopN}개 / 목표 ${a.shopTarget}개</li>
+      <li>목표가 다 차면 다음 날 목표가 저절로 늘어납니다(하루 업종 +${P.AUTO_GROW_PER_DAY.biz} · 상품 +${P.AUTO_GROW_PER_DAY.shop}, 최대 ${P.MAX_KEYWORDS}개).</li>
     </ul>
     <form method="post" action="${HERE}/auto" class="stack-form compact">${hid}
       <label class="check"><input type="checkbox" name="on" value="1"${a.on ? " checked" : ""} /> 자동 선정 켜기</label>

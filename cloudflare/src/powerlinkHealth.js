@@ -6,7 +6,7 @@
 // 문제가 새로 생기면 운영사에게 문자 · 메일(챗봇 설정의 알림 번호 · 알림 메일)로 알리고, 같은 문제는 하루 한 번만 다시 알린다.
 // 화면(/super/powerlink) 맨 위에도 띄운다. 고쳐지면 저절로 사라진다.
 import * as D from "./db.js";
-import { kstToday, autoSettings, EMAIL_STATE } from "./powerlink.js";
+import { kstToday, autoSettings, EMAIL_STATE, KEYWORD_DAILY_CAP } from "./powerlink.js";
 
 export const HEALTH_KEY = "powerlink_health";
 const REALERT_MS = 24 * 3600e3;
@@ -25,7 +25,8 @@ export async function checkHealth(db, nowMs = Date.now()) {
   const n = k.n | 0, done = k.today | 0;
   if (n === 0) problems.push({ code: "no_keywords", msg: "등록된 키워드가 0개라 아무것도 모으지 못하고 있습니다. 키워드 자동 선정 상태를 확인하세요." });
   // 300개도 15시면 다 돈다 — 그 뒤에도 절반이 안 읽혔으면 멈춘 것이다
-  if (n > 0 && kstHour(nowMs) >= 16 && done < n / 2)
+  // 키워드가 하루 능력보다 많으면 며칠에 나눠 읽으니, 하루 몫(능력)의 절반을 기준으로 본다
+  if (n > 0 && kstHour(nowMs) >= 16 && done < Math.min(n, KEYWORD_DAILY_CAP) / 2)
     problems.push({ code: "keywords_stalled", msg: `오늘 읽은 키워드가 ${done}/${n}개뿐입니다. 5분 크론이 멈췄거나 네이버 접속이 막혔을 수 있습니다.` });
   if (done >= 5 && (k.err | 0) >= done * 0.3)
     problems.push({ code: "naver_errors", msg: `오늘 읽은 키워드 ${done}개 중 ${k.err | 0}개가 오류입니다(네이버가 접속을 막았을 수 있음).` });
