@@ -723,6 +723,9 @@ export function parseFooter(html, pageUrl = "") {
   for (const m of src.matchAll(/<a\b[^>]*href\s*=\s*["']([^"'#][^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
     const label = m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
     if (!/(제휴|가맹|창업\s*문의|입점|파트너|협력|B2B|광고\s*문의)/i.test(label) || /^mailto:|^tel:|^javascript:/i.test(m[1])) continue;
+    // 메뉴 이름은 짧다 — 긴 글자(상품명 · 후기 제목에 '파트너' 가 섞인 것)와 상품 · 후기 페이지는 창구가 아니다
+    // (12-06 시트: 상품 후기 글 · 상품 상세 화면이 '제휴 문의 페이지' 로 들어가 있었다)
+    if (label.length > 15 || /(product[-_]?review|shopdetail|goods_view|product\/detail|\/product\/[^/]+\/\d|review\/)/i.test(m[1])) continue;
     try { const u = publicWebUrl(new URL(m[1].replace(/&amp;/g, "&"), pageUrl || undefined)); if (u) { inquiry = u.toString().slice(0, 300); break; } } catch {}
   }
   const emails = footerEmails(rawHtml);
