@@ -1111,3 +1111,30 @@ test("하단 읽기 — 첫 화면에 번호만 있고 이메일이 없으면 �
     assert.ok(r.info.emails.includes("privacy@barun.co.kr"), "개인정보처리방침의 담당자 이메일을 가져온다");
   } finally { globalThis.fetch = real; }
 });
+
+test("시트 — 표가 시트 칸 수보다 길면 쓰기 전에 줄 · 열을 늘린다(2,001번째 줄부터 보내는 묶음이 거절되지 않게)", async () => {
+  const env = await env0(); const db = env.DB;
+  const sa = await serviceAccount();
+  await G.saveConfig(env, db, { sheet: SHEET, json: sa.json });
+  for (let i = 0; i < 2500; i++) await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES (?,?,?,?,?,1)", `g${i}.kr`, `업체${i}`, `https://g${i}.kr`, "2026-12-01", "2026-12-01");
+  let rows = 2000, cols = 26;
+  const sent = [];
+  const fetchImpl = async (u, init = {}) => {
+    u = String(u);
+    if (u === "https://oauth2.googleapis.com/token") return new Response(JSON.stringify({ access_token: "tok" }));
+    if (u.includes("fields=sheets.properties(")) return new Response(JSON.stringify({ sheets: [{ properties: { sheetId: 7, title: "광고주", index: 0, gridProperties: { rowCount: rows, columnCount: cols } } }] }));
+    if (u.endsWith(":batchUpdate")) {
+      const body = JSON.parse(init.body); sent.push(body);
+      for (const q of body.requests) if (q.appendDimension) { if (q.appendDimension.dimension === "ROWS") rows += q.appendDimension.length; else cols += q.appendDimension.length; }
+      return new Response("{}");
+    }
+    const m = /\/values\/A(\d+)\?/.exec(u);
+    if (m && init.method === "PUT" && Number(m[1]) > rows)
+      return new Response(JSON.stringify({ error: { message: `Range ('광고주'!A${m[1]}) exceeds grid limits. Max rows: ${rows}, max columns: ${cols}` } }), { status: 400 });
+    return new Response("{}");
+  };
+  const r = await G.pushToSheet(env, db, { fetchImpl });
+  assert.deepEqual(r, { rows: 2501 }, "2,000줄 넘는 표도 끝까지 쓴다");
+  assert.ok(rows >= 2501);
+  assert.equal(sent[0].requests[0].appendDimension.sheetId, 7, "맨 왼쪽 탭의 줄을 늘린다");
+});
