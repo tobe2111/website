@@ -93,6 +93,9 @@ jobs:
           q "파워링크 — 키워드 갈래별 광고 종류" "SELECT k.auto AS 갈래, COUNT(DISTINCT h.key) AS 광고주, SUM(h.rank>100) AS 쇼핑광고칸, COUNT(DISTINCT CASE WHEN h.rank>100 THEN h.key END) AS 쇼핑광고주 FROM powerlink_hits h JOIN powerlink_keywords k ON k.keyword=h.keyword WHERE h.day=date('now','+9 hours') GROUP BY k.auto"
           q "파워링크 — 상품 키워드 상위" "SELECT keyword, last_count FROM powerlink_keywords WHERE auto=2 AND last_run_at<>'' ORDER BY last_count DESC LIMIT 12"
           q "파워링크 — 상품 키워드 광고 0개 수" "SELECT SUM(last_count=0) AS 광고0, SUM(last_count>0) AS 광고있음 FROM powerlink_keywords WHERE auto=2 AND last_run_at<>''"
+          q "파워링크 — 같은 사업자번호 묶음 크기" "SELECT n AS 묶음크기, COUNT(*) AS 묶음수 FROM (SELECT COUNT(*) AS n FROM powerlink_ads WHERE biz_no<>'' GROUP BY replace(biz_no,'-','') HAVING n>1) GROUP BY n ORDER BY n"
+          q "파워링크 — 큰 묶음 (번호 가림)" "SELECT substr(replace(biz_no,'-',''),1,3)||'*******' AS 번호, COUNT(*) AS 곳, COUNT(DISTINCT biz_name) AS 상호종류, MIN(biz_name) AS 상호예, group_concat(DISTINCT substr(replace(replace(url,'https://',''),'http://',''),1,30)) AS 주소들 FROM powerlink_ads WHERE biz_no<>'' GROUP BY replace(biz_no,'-','') HAVING COUNT(*)>=3 ORDER BY 2 DESC LIMIT 15"
+          q "파워링크 — 넘겨주기 많음 · 403 주소 예" "SELECT footer_error, substr(url,1,60) AS url FROM powerlink_ads WHERE footer_error LIKE '넘겨 주기%' OR footer_error LIKE '응답 403%' OR footer_error LIKE '접속 실패%' ORDER BY footer_error LIMIT 70"
           q "크론 — 마지막으로 돈 때" "SELECT key, substr(value,1,200) AS value FROM settings WHERE key LIKE 'cron_run:%'"
       # 스타일시트 확인도 같은 이유로 뒤에 둔다 — 앞에 두면 숫자 더미에 밀려 안 읽힌다.
       - name: 스타일시트가 새 것인가
