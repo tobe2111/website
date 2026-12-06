@@ -31,7 +31,7 @@ export const HUBS = [
   { kw: "3D프린팅", need: ["title", "h1"], also: ["3D프린팅 업체", "3D프린팅 출력 대행", "3D 출력", "3D프린터 출력"], url: "/3d-printing/", div: "3d" },
   { kw: "3D프린팅 견적", need: ["desc", "body"], also: ["즉시 견적", "3D 출력 견적"], url: "/3d-printing/", div: "3d" },
   { kw: "3D프린팅 가격", need: ["title", "h1"], also: ["3D프린팅 비용", "3D 출력 가격"], url: "/3d-printing/price/", div: "3d" },
-  { kw: "3D 모델링 대행", need: ["title", "h1"], also: ["3D 모델링 외주", "스케치", "도면"], url: "/3d-printing/modeling/", div: "3d" },
+  { kw: "3D 모델링 대행", need: ["body"], also: ["3D 모델링 외주", "스케치", "도면"], url: "/3d-printing/", div: "3d" }, // 따로 페이지를 두지 않고 3D프린팅 메인에서 (사용자 결정 2026-12-06)
   { kw: "3D프린팅 시제품", need: ["title", "h1"], also: ["시제품 제작", "목업"], url: "/3d-printing/prototype/", div: "3d" },
   { kw: "3D프린팅 소량 생산", need: ["title", "h1"], also: ["소량 생산"], url: "/3d-printing/small-batch/", div: "3d" },
   // ── AI 마케팅 사업부
