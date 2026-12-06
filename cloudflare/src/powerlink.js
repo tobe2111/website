@@ -483,7 +483,7 @@ export function toCsvRows(rows, { safe = false } = {}) {
     "상호", "대표자", "사업자등록번호", "주소", "대표 전화", "통신판매업 신고번호", "제휴·가맹 문의 페이지", "하단 정보 읽은 날", "하단 정보 메모",
     `이메일 (${EMAIL_WARN})`, "이메일 출처", "영업 상태(국세청)", "하단 이메일", "같은 업체의 다른 홈페이지", "부를 이름(빈칸이면 '담당자님')"];
   const body = rows.map((r) => [r.name, r.url, r.ad_types || AD_TYPE.pl, r.title, r.descr, r.period, r.ranks, r.first_seen, r.last_seen, r.days,
-    r.biz_name, r.ceo, r.biz_no, r.address, r.phone, r.mail_order_no, r.inquiry_url, String(r.footer_at || "").slice(0, 10), r.footer_error,
+    r.biz_name, r.ceo, r.biz_no, r.address, r.phone, r.mail_order_no, inquiryOk(r.inquiry_url) ? r.inquiry_url : "", String(r.footer_at || "").slice(0, 10), r.footer_error,
     r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : r.email_masked ? "공공 기록에 있으나 가려짐" : "", r.biz_status || "",
     r.email ? "" : Number(r.footer_has_email) ? "있음 · 수집 동의 필요" : "", r.sameBizUrls || "", callName(r)]);
   const fix = (v) => { const t = String(v ?? ""); return safe && /^[=+\-@\t]/.test(t) ? "'" + t : t; };
@@ -503,10 +503,15 @@ export function needConsentRows(rows) {
 // ③ 둘 다 아니면 빈칸 — 빈칸이면 '담당자님' 으로 부른다.
 const CORP = /\(\s*(주|유|사|재|합|의)\s*\)|㈜|주식회사|유한회사|유한책임회사|합자회사|합명회사|사단법인|재단법인|농업회사법인|영농조합법인|협동조합/g;
 const AD_COPY = /(\d|%|!|\?|,|;|·|\||\/|~|창업|지원|무료|할인|최저|최대|1위|이벤트|특가|상담|가맹|모집|문의|전문|추천|가격|비용|견적|싼곳|잘하는|맛있는|빠른|저렴|당일|무이자|무사고|공식|본사|직영)/;
+/** 제휴 문의 칸에 내보내도 되는 주소인가 — 카드 혜택 · 이벤트 · 상품 · 후기 · 뉴스 화면은 창구가 아니다.
+ *  예전에 잘못 저장된 값(30일 뒤에야 다시 읽는다)도 시트에 나가기 전에 여기서 거른다. */
+const BAD_INQUIRY = /(card|event|product[-_]?review|product_view|shopdetail|goods_view|newsroom|\/news\/|\/review|\/industry\/\d{4}\/)/i;
+export const inquiryOk = (u) => !!u && !BAD_INQUIRY.test(String(u));
 export function callName(r) {
-  const clean = (v) => String(v || "").replace(CORP, " ").replace(/\s+/g, " ").trim();
+  // 전화번호가 붙은 이름('코웨이렌탈 1670-3060')은 번호를 뗀다
+  const clean = (v) => String(v || "").replace(CORP, " ").replace(/\(?\b\d{2,4}[-.)]\d{3,4}(?:[-.]\d{4})?\b\)?/g, " ").replace(/\s+/g, " ").trim();
   const biz = clean(r && r.biz_name);
-  if (biz.length >= 2 && biz.length <= 20 && !/^\d/.test(biz)) return biz;
+  if (biz.length >= 2 && biz.length <= 20 && !/^\d/.test(biz) && !NOT_NAME.test(biz)) return biz;
   const ad = clean(r && r.name);
   if (ad.length >= 2 && ad.length <= 12 && !AD_COPY.test(ad) && !/[a-z]{1,2};/i.test(ad) && !/[가-힣](은|는|을|를|엔|도|만)\s/.test(ad)) return ad;   // '가슴성형은 미다스의원' 같은 문장형은 뺀다
   return "";
@@ -535,7 +540,7 @@ export function mergeSameEmail(rows) {
 export function contactRows(rows) {
   const fix = (v) => { const t = String(v ?? ""); return /^[=+\-@\t]/.test(t) ? "'" + t : t; };
   const CONTACT_HEAD = contactHead();
-  const body = rows.map((r) => [r.name, callName(r), r.url, r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : "", r.phone || "", r.inquiry_url || "", r.biz_status || "", r.ranks || "", r.sameEmailOthers || ""].map(fix));
+  const body = rows.map((r) => [r.name, callName(r), r.url, r.email || "", r.email ? EMAIL_SOURCE_LABEL[r.email_source] || r.email_source : "", r.phone || "", inquiryOk(r.inquiry_url) ? r.inquiry_url : "", r.biz_status || "", r.ranks || "", r.sameEmailOthers || ""].map(fix));
   return [CONTACT_HEAD, ...body];
 }
 export function toCsv(rows, { bom = true } = {}) {
@@ -676,6 +681,7 @@ export function findBizNo(rawHtml, footText = "") {
 // 하단 글자는 사이트마다 제멋대로라 이름표 찌꺼기 · 꼬리 기호 · 직함이 섞여 들어온다(실측: '(상호) : 주식회사 …',
 // '명', '이사', '번호', '… [사업자정보확인]', 홈페이지 편집 안내문이 주소 칸에). 저장 전에 칸마다 다듬고, 말이 안 되면 비운다.
 const KR_REGION = /(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주)/;
+const NOT_NAME = /[:：]|^(?:대표\s*)?(?:전화|번호|TEL|Tel|팩스|FAX|주소|이메일|E-?mail|사업자\s*등록|통신판매)/i;
 const JUNK_NAME = /^(명|상호|상호명|회사명|법인명|업체명|대표|대표자|대표이사|이사|성명|번호|주소|자|님|사업자|사업자명|정보|확인|-)$/;
 const strip = (v) => String(v || "")
   .replace(/\[?사업자\s*정보\s*확인\]?/g, " ")
@@ -688,7 +694,8 @@ const strip = (v) => String(v || "")
 export function tidyFooter(info) {
   const out = { ...info };
   const name = strip(info.biz_name);
-  out.biz_name = name.length >= 2 && !JUNK_NAME.test(name) && !/^\d+$/.test(name) ? name.slice(0, 40) : "";
+  // '대표전화 : 02-…' 처럼 다음 칸 이름표가 상호 자리에 들어온 것은 버린다(12-06 시트)
+  out.biz_name = name.length >= 2 && !JUNK_NAME.test(name) && !/^\d+$/.test(name) && !NOT_NAME.test(name) ? name.slice(0, 40) : "";
   const ceo = strip(info.ceo).replace(/\s*(대표|대표이사|님)$/, "");
   out.ceo = ceo.length >= 2 && !JUNK_NAME.test(ceo) && /^[가-힣A-Za-z ,·/]+$/.test(ceo) ? ceo.slice(0, 30) : "";
   const addr = strip(info.address);
@@ -725,7 +732,9 @@ export function parseFooter(html, pageUrl = "") {
     if (!/(제휴|가맹|창업\s*문의|입점|파트너|협력|B2B|광고\s*문의)/i.test(label) || /^mailto:|^tel:|^javascript:/i.test(m[1])) continue;
     // 메뉴 이름은 짧다 — 긴 글자(상품명 · 후기 제목에 '파트너' 가 섞인 것)와 상품 · 후기 페이지는 창구가 아니다
     // (12-06 시트: 상품 후기 글 · 상품 상세 화면이 '제휴 문의 페이지' 로 들어가 있었다)
-    if (label.length > 15 || /(product[-_]?review|shopdetail|goods_view|product\/detail|\/product\/[^/]+\/\d|review\/)/i.test(m[1])) continue;
+    // '제휴카드 · 제휴 혜택 · 이벤트' 는 고객용 할인 안내다 — 업체가 제안을 받는 창구가 아니다(12-06 시트: 카드 혜택 화면이 많이 들어와 있었다)
+    if (/(카드|혜택|이벤트|할인|프로모션|쿠폰)/.test(label)) continue;
+    if (label.length > 15 || !inquiryOk(m[1]) || /(product\/detail|\/product\/[^/]+\/\d)/i.test(m[1])) continue;
     try { const u = publicWebUrl(new URL(m[1].replace(/&amp;/g, "&"), pageUrl || undefined)); if (u) { inquiry = u.toString().slice(0, 300); break; } } catch {}
   }
   const emails = footerEmails(rawHtml);

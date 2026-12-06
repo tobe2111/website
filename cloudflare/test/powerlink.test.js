@@ -1453,3 +1453,21 @@ test("제휴 문의 페이지 — 상품 후기 제목 · 상품 상세 링크�
   assert.equal(P.parseFooter(html(`<a href="/shop/shopdetail.html?branduid=1">입점 기념 특가</a>`), "https://b.kr/").inquiry_url, "");
   assert.equal(P.parseFooter(html(`<a href="/partner">파트너 제휴 안내</a>`), "https://c.kr/").inquiry_url, "https://c.kr/partner");
 });
+
+test("상호 자리에 다음 칸 이름표가 들어오면 버리고, 부를 이름에서 전화번호는 뗀다 · 제휴카드 링크는 창구가 아니다", () => {
+  assert.equal(P.tidyFooter({ biz_name: "대표전화 : 02-928-6119" }).biz_name, "");
+  assert.equal(P.tidyFooter({ biz_name: "안전지대" }).biz_name, "안전지대");
+  assert.equal(P.callName({ name: "안전지대은호안전", biz_name: "대표전화 : 02-928-6119" }), "안전지대은호안전");
+  assert.equal(P.callName({ name: "x", biz_name: "코웨이렌탈 1670-3060" }), "코웨이렌탈");
+  const html = (a) => `<html><body>${a}<footer>상호명 : 가 | 사업자등록번호 : 214-86-12341</footer></body></html>`;
+  assert.equal(P.parseFooter(html(`<a href="/card.asp">제휴카드 혜택</a>`), "https://w.kr/").inquiry_url, "");
+});
+
+test("예전에 잘못 저장된 제휴 문의 주소(카드 혜택 · 이벤트 · 뉴스)는 시트에 내보내지 않는다", () => {
+  assert.equal(P.inquiryOk("https://wjplaza.com/card.asp?src=side_card"), false);
+  assert.equal(P.inquiryOk("https://1661-7780.cowaymall.co.kr/content/eventCard"), false);
+  assert.equal(P.inquiryOk("https://www.mt.co.kr/industry/2026/03/24/2026032411053665023"), false);
+  assert.equal(P.inquiryOk("https://www.kolonmall.com/Partner"), true);
+  const rows = P.contactRows([{ name: "웅진프라자", url: "http://wjplaza.com", email: "a@b.kr", inquiry_url: "https://wjplaza.com/card.asp" }]);
+  assert.equal(rows[1][6], "");
+});
