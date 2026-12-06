@@ -93,6 +93,7 @@ jobs:
           q "파워링크 — 키워드 갈래별 광고 종류" "SELECT k.auto AS 갈래, COUNT(DISTINCT h.key) AS 광고주, SUM(h.rank>100) AS 쇼핑광고칸, COUNT(DISTINCT CASE WHEN h.rank>100 THEN h.key END) AS 쇼핑광고주 FROM powerlink_hits h JOIN powerlink_keywords k ON k.keyword=h.keyword WHERE h.day=date('now','+9 hours') GROUP BY k.auto"
           q "파워링크 — 상품 키워드 상위" "SELECT keyword, last_count FROM powerlink_keywords WHERE auto=2 AND last_run_at<>'' ORDER BY last_count DESC LIMIT 12"
           q "파워링크 — 상품 키워드 광고 0개 수" "SELECT SUM(last_count=0) AS 광고0, SUM(last_count>0) AS 광고있음 FROM powerlink_keywords WHERE auto=2 AND last_run_at<>''"
+          q "파워링크 — 자동 선정 저장값 전체(목표 · 늘린 횟수)" "SELECT substr(value,1,900) AS v FROM settings WHERE key='powerlink_auto'"
           q "크론 — 마지막으로 돈 때" "SELECT key, substr(value,1,200) AS value FROM settings WHERE key LIKE 'cron_run:%'"
       # 스타일시트 확인도 같은 이유로 뒤에 둔다 — 앞에 두면 숫자 더미에 밀려 안 읽힌다.
       - name: 스타일시트가 새 것인가
