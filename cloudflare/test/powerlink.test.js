@@ -305,6 +305,11 @@ test("시트에 쓰기 — 구글 로그인(서명 확인) → 2,000줄씩 → �
   calls.length = 0;
   assert.deepEqual(await G.pushToSheet(env, db, { fetchImpl }), { rows: 101 });
   assert.ok(calls.some((c) => c.u.endsWith("/values/A102:AZ:clear")), "지난번 2,501줄 → 101줄: 102줄부터 끝까지 지운다");
+  // 표가 시트 끝까지 꽉 차면 구글은 '지울 범위가 시트 밖' 이라고 400 을 준다 — 지울 게 없다는 뜻이지 실패가 아니다(12-06 실제로 1,130줄에서 멈춤)
+  const full = async (u, init) => String(u).includes(":clear")
+    ? new Response(JSON.stringify({ error: { message: "Range ('광고주'!A102:AZ) exceeds grid limits. Max rows: 101, max columns: 26" } }), { status: 400 })
+    : fetchImpl(u, init);
+  assert.deepEqual(await G.pushToSheet(env, db, { fetchImpl: full }), { rows: 101 }, "꽉 찬 시트도 멈추지 않는다");
   // 1시간 안에는 다시 보내지 않는다
   assert.deepEqual(await G.syncIfDue(env, { fetchImpl }), { skipped: "not-due" });
   assert.equal((await G.syncIfDue(env, { fetchImpl, nowMs: Date.now() + 61 * 60e3 })).rows, 101);

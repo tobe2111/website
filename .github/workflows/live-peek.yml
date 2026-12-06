@@ -85,6 +85,9 @@ jobs:
           q "파워링크 — 하단 읽은 곳 중 사업자번호 비율" "SELECT SUM(footer_at<>'' AND footer_error NOT LIKE '업체 홈페이지가 아님%') AS 홈페이지읽음, SUM(biz_no<>'') AS 사업자번호, ROUND(100.0*SUM(biz_no<>'')/MAX(1,SUM(footer_at<>'' AND footer_error NOT LIKE '업체 홈페이지가 아님%')),1) AS 비율 FROM powerlink_ads"
           q "파워링크 — 이메일 조회 · 시트 · 자동 선정 상태" "SELECT key, substr(value,1,300) AS value FROM settings WHERE key IN ('powerlink_email_state','powerlink_sheet_state','powerlink_auto')"
           q "파워링크 — 시트 연결 방식" "SELECT (SELECT COUNT(*) FROM settings WHERE key='powerlink_sheet_cfg') AS 직접쓰기연결, (SELECT COUNT(*) FROM settings WHERE key='powerlink_feed_token') AS 수식주소있음, (SELECT COUNT(*) FROM settings WHERE key='key_URDEAL_LOOKUP_KEY' AND value<>'') AS 유어딜열쇠"
+          q "파워링크 — 자기 점검" "SELECT substr(value,1,600) AS value FROM settings WHERE key='powerlink_health'"
+          q "파워링크 — 날짜별 읽은 키워드(한국시간)" "SELECT date(last_run_at,'+9 hours') AS 날짜, COUNT(*) AS 키워드, SUM(last_count) AS 광고 FROM powerlink_keywords GROUP BY 1 ORDER BY 1 DESC LIMIT 5"
+          q "파워링크 — 날짜별 새 광고주" "SELECT first_seen AS 날짜, COUNT(*) AS 새광고주 FROM powerlink_ads GROUP BY 1 ORDER BY 1 DESC LIMIT 7"
           q "크론 — 마지막으로 돈 때" "SELECT key, substr(value,1,200) AS value FROM settings WHERE key LIKE 'cron_run:%'"
       # 스타일시트 확인도 같은 이유로 뒤에 둔다 — 앞에 두면 숫자 더미에 밀려 안 읽힌다.
       - name: 스타일시트가 새 것인가

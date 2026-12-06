@@ -108,6 +108,7 @@ function googleError(status, data, email) {
   const msg = String((data && data.error && (data.error.message || data.error_description)) || (data && data.error_description) || "").slice(0, 160);
   if (status === 403 || status === 404)
     return `구글 시트가 서비스 계정을 받아 주지 않았습니다. 시트 오른쪽 위 [공유] 에서 ${email} 을 '편집자'로 추가했는지 확인하세요.${msg ? ` (${msg})` : ""}`;
+  if (status === 400 && !/invalid_grant|invalid_client|jwt|signature|token/i.test(msg)) return `구글이 요청을 거절했습니다${msg ? `: ${msg}` : ""}`;
   if (status === 400 || status === 401) return `구글 로그인이 거절됐습니다 — 열쇠가 지워졌거나 틀렸을 수 있습니다.${msg ? ` (${msg})` : ""}`;
   if (status === 429) return "구글 요청이 잠시 몰렸습니다. 다음 차례에 다시 보냅니다.";
   return `구글 응답 ${status}${msg ? `: ${msg}` : ""}`;
@@ -143,6 +144,8 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
       if (r.error) return r.error;
     }
     const r = await call(fetchImpl, `${SHEETS}/${cfg.id}/values/${pre}A${values.length + 1}:AZ:clear`, { method: "POST", headers: auth, body: "{}" }, cfg.email);
+    // 표가 시트 끝까지 꽉 찼으면 아래에 지울 줄이 없다 — 구글은 이걸 '범위가 시트 밖' 오류로 돌려준다(2026-12-06 시트가 1,130줄에서 멈춘 원인)
+    if (r.error && /exceeds grid limits/i.test(r.error)) return "";
     return r.error || "";
   };
   const values = toCsvRows(await listAds(db, { limit: SHEET_ROWS }));
