@@ -629,7 +629,10 @@ async function fetchPage(u, budget) {
     }
     if (!res.ok) return { error: `응답 ${res.status}` };
     if (!/html/i.test(res.headers.get("content-type") || "text/html")) return { error: "웹페이지가 아님" };
-    return { html: await readCapped(res), url: u };
+    // 본문을 읽는 도중에도 시간 초과가 난다(같은 8초 타이머) — 여기서 잡지 않으면 하단 읽기 한 차례 전체가 멈추고,
+    // 그 곳이 기록되지 않아 다음 차례에 또 맨 앞에서 같은 일이 되풀이된다(실측 12-06 실시간 기록: "aborted due to timeout").
+    try { return { html: await readCapped(res), url: u }; }
+    catch (e) { return { error: `접속 실패: 읽는 중 ${String(e && e.message || e).slice(0, 50)}` }; }
   }
 }
 
@@ -733,7 +736,8 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fet
       continue;
     }
     done++;
-    const got = await fetcher(r.url, { budget });
+    // 한 곳에서 무슨 일이 나도 그 곳만 기록하고 다음으로 — 차례 전체가 멈추면 같은 곳이 영원히 맨 앞에 남는다
+    const got = await fetcher(r.url, { budget }).catch((e) => ({ error: `읽기 실패: ${String(e && e.message || e).slice(0, 60)}` }));
     if (got.later) break;   // 이번 차례 횟수가 바닥 — 이 곳은 다음 차례에 처음부터
     if (got.error) {
       await D.run(db, "UPDATE powerlink_ads SET footer_at=datetime('now'), footer_error=? WHERE key=?", got.error.slice(0, 80), r.key);
