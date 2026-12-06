@@ -179,6 +179,11 @@ async function admin(req, env, url) {
     const h = new Headers(page.headers); for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v); h.delete("content-length");
     return new Response(page.body, { status: page.status, headers: h });
   }
+  if (p === "/admin/naver" || p.startsWith("/admin/naver/")) { // 네이버 블로그 올리기 도우미(static/admin/naver/**, tools/naver-kit.mjs 가 만듦) — 로그인한 관리자 누구나
+    const page = await env.ASSETS.fetch(new Request(new URL(p.endsWith("/") ? p : p + "/", url.origin), { headers: req.headers }));
+    const h = new Headers(page.headers); for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v); h.delete("content-length");
+    return new Response(page.body, { status: page.status, headers: h });
+  }
   if (p === "/admin/ads-go") { // 광고 AI 콘솔로 한 번에 들어가기 — 사장님 계정만. 1분짜리 일회용 입장권을 서명해 엔진으로 보낸다(엔진이 /api/sso-check 로 되묻는다)
     if (!owner) return new Response("사장님 계정만 쓸 수 있습니다.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
     const exp = String(Date.now() + 60e3), nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
