@@ -3737,6 +3737,103 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 }
 /* ── p3v 끝 ── */
 
+/* p3v 추가: 가격 · 시제품 (2026-12, /3d-printing/price/ · /3d-printing/prototype/)
+   - 다섯 가지 그림 카드(p3v-five = p3v-why 변형) · 예시 카드(p3v-ex) · 기본 과정 / 정직한 한계(p3v-pc) · 4칸 · 6칸 진행 띠(p3v-band--4 · --6)
+   - 앞 p3v 규칙은 고치지 않고, 같은 이름에 붙는 변형만 여기서 */
+.p3v-five { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(16px, 1.6vw, 22px); }
+.p3v-five h3 { margin-top: 2px; font-size: 18px; }
+.p3v-five .p3v-one { font-size: 15px; line-height: 1.6; }
+.p3v-five .p3x-chips { margin-top: 2px; }
+.p3v-tip { margin: auto 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.p3v-tip i { display: block; margin-bottom: 2px; font-style: normal; font-size: 13px; font-weight: 700; color: var(--accent-ink); }
+.p3v-ex { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2vw, 24px); }
+.p3v-ex > li { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: clamp(16px, 1.6vw, 20px); background: #fff; border: 1px solid var(--line); border-radius: var(--r); }
+.p3v-ex .p3v-pic { margin-bottom: 8px; }
+.p3v-ex .p3v-big { font-size: clamp(34px, 3.2vw, 44px); }
+.p3v-ex__t { font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
+.p3v-ex > li > p:last-child { font-size: 14.5px; line-height: 1.65; color: var(--ink-2); }
+.p3v-ex a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.p3v-pc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 2vw, 24px); }
+.p3v-pc > div { padding: clamp(20px, 2.2vw, 28px); background: #fff; border: 1px solid var(--line); border-radius: var(--r); }
+.p3v-pc > .p3v-pc__no { background: #17191c; border-color: #17191c; color: #f3f5f8; }
+.p3v-inc, .p3v-no { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 16px; }
+.p3v-inc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.p3v-inc li { display: flex; flex-direction: column; gap: 8px; font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--ink); }
+.p3v-inc svg { width: 40px; height: 40px; }
+.p3v-no li { position: relative; padding-left: 32px; font-size: 15px; line-height: 1.65; color: #d5d9df; }
+.p3v-no li::before { content: ""; position: absolute; left: 0; top: .2em; width: 20px; height: 20px; box-sizing: border-box; border: 1.5px solid #f2a27a; border-radius: 50%; background: linear-gradient(45deg, transparent 46%, #f2a27a 46% 54%, transparent 54%) 50% 50% / 10px 10px no-repeat, linear-gradient(-45deg, transparent 46%, #f2a27a 46% 54%, transparent 54%) 50% 50% / 10px 10px no-repeat; }
+.p3v-band--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.p3v-band--4::before, .p3v-band--4::after { left: 12.5%; right: 12.5%; }
+.p3v-band--6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.p3v-band--6::before, .p3v-band--6::after { left: 8.4%; right: 8.4%; }
+.p3v-band--6 span { font-size: 13.5px; }
+.p3v-bar { fill: #8a9098; transform-box: fill-box; transform-origin: 0 50%; }
+.p3v-bar--a { fill: var(--accent); }
+.p3v-lbl { font-size: 12px; font-weight: 700; fill: #17191c; }
+.p3v-val { font-size: 12px; font-weight: 600; fill: #43474e; }
+.p3v-wall { fill: #fff; stroke: #17191c; stroke-width: 2; }
+.p3v-inf2 { fill: none; stroke: var(--accent); stroke-width: 1.4; }
+.p3v-sy { fill: var(--accent); opacity: 0; }
+.p3v-gear { fill: none; stroke: var(--accent); stroke-width: 6; stroke-dasharray: 3.2 2.6; }
+.p3v-gearH { fill: #fff; stroke: #17191c; stroke-width: 2; }
+.p3v-cp { transform-box: fill-box; transform-origin: 50% 100%; }
+.p3v-peb { fill: #353b44; }
+.p3v-shine { fill: #fff; opacity: 0; }
+.p3v-flap { transform-box: view-box; transform-origin: 120px 112px; }
+.p3v-drawL { stroke-dasharray: 1; stroke-dashoffset: 0; }
+@keyframes p3v-scanY { 0% { opacity: .9; transform: none; } 80% { opacity: .9; transform: translateY(77px); } 90%, 100% { opacity: 0; transform: translateY(77px); } }
+@keyframes p3v-drawL { 0%, 6% { stroke-dashoffset: 1; } 46%, 88% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes p3v-peg { 0%, 12% { transform: translateX(-34px); } 46%, 86% { transform: none; } 100% { transform: translateX(-34px); } }
+@keyframes p3v-push { 0%, 100% { transform: none; } 50% { transform: translateY(6px); } }
+@keyframes p3v-flap { 0%, 12% { transform: rotate(-48deg); } 44%, 82% { transform: none; } 100% { transform: rotate(-48deg); } }
+@keyframes p3v-shine { 0%, 30% { opacity: .55; transform: translateX(-80px); } 75% { opacity: .55; transform: translateX(130px); } 76%, 100% { opacity: 0; transform: translateX(130px); } }
+.is-in .p3v-bar { animation: p3v-wr 6s calc(.6s + var(--k, 0) * .15s) infinite both; }
+.is-in .p3v-sy { animation: p3v-scanY 4s linear infinite; }
+.is-in .p3v-cp { animation: p3v-lay 6s calc(var(--k, 0) * .3s) infinite both; }
+.is-in .p3v-drawL { animation: p3v-drawL 5s var(--ease) infinite both; }
+.is-in .p3v-peg { animation: p3v-peg 5s var(--ease) infinite both; }
+.is-in .p3v-push { animation: p3v-push 1.6s ease-in-out infinite; }
+.is-in .p3v-flap { animation: p3v-flap 4.5s var(--ease) infinite both; }
+.is-in .p3v-shine { animation: p3v-shine 4s ease-in-out infinite both; }
+@media (max-width: 1080px) {
+  .p3v-five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 960px) {
+  .p3v-five { max-width: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .p3v-ex { grid-template-columns: 1fr; max-width: 560px; }
+  .p3v-pc { grid-template-columns: 1fr; }
+  .p3v-band--6 { grid-template-columns: 1fr; row-gap: 18px; }
+  .p3v-band--6::before, .p3v-band--6::after { left: 27px; right: auto; top: 28px; bottom: 28px; width: 2px; height: auto; }
+  .p3v-band--6::after { left: 26px; width: 4px; background: linear-gradient(180deg, transparent, var(--accent) 50%, transparent) no-repeat 0 -30% / 100% 22%; }
+  .p3v-band--6.is-in::after { animation-name: p3v-cometY; }
+  .p3v-band--6 li { display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 16px; align-items: center; padding: 0; text-align: left; }
+  .p3v-band--6 i { grid-row: span 2; width: 56px; height: 56px; margin: 0; }
+  .p3v-band--6 svg { width: 28px; height: 28px; }
+  .p3v-band--6 span { margin-top: 2px; font-size: 14px; }
+}
+@media (max-width: 760px) {
+  .p3v-band--4 { grid-template-columns: 1fr; }
+  .p3v-band--4::before { left: 27px; right: auto; }
+  .p3v-band--4::after { left: 26px; right: auto; }
+}
+@media (max-width: 560px) {
+  .p3v-five { grid-template-columns: 1fr; gap: 22px; }
+  .p3v-five article { display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: 14px; row-gap: 6px; align-content: start; }
+  .p3v-five article > * { grid-column: 2; }
+  .p3v-five .p3v-pic { grid-column: 1; grid-row: 1 / span 5; align-self: start; }
+  .p3v-five h3 { margin-top: 0; font-size: 17px; }
+  .p3v-five .p3v-one { font-size: 14.5px; }
+  .p3v-tip { margin-top: 2px; }
+  .p3v-inc { gap: 14px; }
+  .p3v-inc li { font-size: 14px; }
+  .p3v-no li { font-size: 14.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .p3v-ex *, .p3v-pc *, .p3v-five * { animation: none !important; transition: none !important; }
+  .p3v-sy, .p3v-shine { display: none; }
+}
+/* p3v 추가 끝 */
+
 /* ── mkv: 마케팅 페이지 그림 ── (2026-12, /marketing/ 허브 · 네이버 마케팅 · 병원 마케팅)
    - 글 대신 그림: 채널 고르기(mkv-pick) · 채널 묶음 타일(mkv-tiles) · 진행 띠(mkv-band) · 사실 칩(mkv-facts)
      · 원칙 그림 카드(mkv-why) · AI 운영 고리(mkv-loop) · 검색 화면(mkv-serp) · 검색어 → 채널(mkv-route)
