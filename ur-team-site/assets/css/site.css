@@ -4091,3 +4091,161 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
   .mkv-loop .mkv-verd em:first-child { opacity: 1; }
 }
 /* ── mkv 끝 ── */
+
+/* mkv 추가: AI 마케팅 · 플레이스 · 블로그 */
+/* 그림 카드 4칸(mkv-why--4) · 플레이스 화면(mkv-pl) · 검색 → 글 → 문의(mkv-st3) · 작은 막대(mkv-plat · mkv-hb)
+   · 남는 돈 식(mkv-fx) · 손익분기 눈금(mkv-scale) · 판단 타일(mkv-vd). 앞 mkv 규칙은 고치지 않는다 */
+.mkv-why.mkv-why--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mkv-why.mkv-why--4 li, .mkv-why.mkv-why--4 li:nth-child(n+4), .mkv-why.mkv-why--4 li:last-child { grid-column: auto; }
+.mkv-why--4 h3 { font-size: 17px; }
+.mkv-why--4 p { font-size: 14px; }
+.mkv-pk { fill: #f2a900; }
+.mkv-fR { fill: #fdecec; stroke: #a32020; stroke-width: 2; }
+.mkv-lnR { fill: none; stroke: #a32020; stroke-width: 2.6; stroke-linecap: round; }
+.mkv-dash { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 4; }
+.mkv-pull, .mkv-knob { transform-box: fill-box; }
+
+/* 플레이스 화면: 지도 핀 · 별점 · 버튼 */
+.mkv-pl { margin: 0; padding: 12px 12px 14px; border: 2px solid #0a1430; border-radius: 26px; background: #fff; box-shadow: 0 24px 50px -32px rgba(15, 23, 42, .5); width: 100%; max-width: 320px; justify-self: center; }
+.mkv-pl__map { position: relative; overflow: hidden; border-radius: 16px; background: #eef2f7; }
+.mkv-pl__map svg { display: block; width: 100%; height: auto; }
+.mkv-pl__map .mkv-serp__q { position: absolute; left: 6px; right: 6px; top: 6px; margin: 0; background: #fff; }
+.mkv-pl__rd { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; }
+.mkv-pl__gp { fill: #9aa4b2; }
+.mkv-pl__pin { transform-box: fill-box; transform-origin: 50% 100%; }
+.mkv-pl__ring { fill: none; stroke: var(--accent); stroke-width: 2; transform-box: fill-box; transform-origin: center; opacity: 0; }
+.mkv-pl__card { display: grid; gap: 8px; margin-top: 10px; padding: 4px 4px 0; }
+.mkv-pl__nm { display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 700; color: var(--ink); }
+.mkv-pl__nm small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.mkv-pl__stars { display: flex; align-items: center; gap: 3px; font-size: 12.5px; color: var(--muted); }
+.mkv-pl__stars i { width: 15px; height: 15px; background: #f2a900; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.mkv-pl__stars span { margin-left: 6px; }
+.mkv-pl__kw { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.mkv-pl__kw li { padding: 3px 9px; border-radius: 999px; background: #f2f5ff; font-size: 12px; font-weight: 600; color: var(--accent-ink); }
+.mkv-pl__btn { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.mkv-pl__btn span { display: grid; place-items: center; padding: 7px 4px; border: 1px solid var(--line); border-radius: 10px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.mkv-pl__rv { display: flex; gap: 8px; align-items: flex-start; padding: 9px 10px; border-radius: 12px; background: #f4f5f7; }
+.mkv-pl__rv em { flex: none; padding: 2px 7px; border-radius: 6px; background: #e6f6ec; color: #116b35; font-style: normal; font-size: 11.5px; font-weight: 700; }
+.mkv-pl__rv i { flex: 1; display: grid; gap: 5px; padding-top: 4px; }
+.mkv-pl__rv i::before, .mkv-pl__rv i::after { content: ""; display: block; height: 5px; border-radius: 3px; background: #d5dae1; transform-origin: left; }
+.mkv-pl__rv i::after { width: 62%; }
+.mkv-pl figcaption { margin: 10px 4px 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+
+/* 검색 → 글 → 문의: 작은 화면 세 장 */
+.mkv-st3 { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px; }
+.mkv-st3 > li { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mkv-st3 > li + li::before { content: ""; position: absolute; left: -23px; top: 82px; width: 10px; height: 10px; border-top: 2.5px solid var(--accent); border-right: 2.5px solid var(--accent); transform: rotate(45deg); }
+.mkv-st3__scr { position: relative; display: grid; grid-auto-rows: max-content; align-content: start; gap: 7px; height: 176px; margin-bottom: 8px; padding: 12px; overflow: hidden; border: 2px solid #0a1430; border-radius: 18px; background: #fff; }
+.mkv-st3__scr::after { content: ""; position: absolute; inset: -2px; border: 3px solid var(--accent); border-radius: 18px; opacity: 0; }
+.mkv-st3 > li > b { font-size: 16.5px; font-weight: 600; letter-spacing: -.02em; }
+.mkv-st3 > li > span { font-size: 14px; line-height: 1.55; color: var(--muted); word-break: keep-all; }
+.mkv-st3__q { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 2px solid #03c75a; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; }
+.mkv-st3__q .mkv-i { width: 14px; height: 14px; color: #02863c; stroke-width: 2.4; }
+.mkv-st3__q u { display: inline-block; overflow: hidden; max-width: 12em; text-decoration: none; vertical-align: bottom; }
+.mkv-st3__r { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 9px; background: #f4f5f7; font-size: 11.5px; font-weight: 700; color: var(--ink-2); }
+.mkv-st3__r i, .mkv-st3__ln { flex: 1; display: block; height: 6px; border-radius: 3px; background: #dfe3e8; transform-origin: left; }
+.mkv-st3__r.on { background: #eef2ff; box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent-ink); }
+.mkv-st3__r.on i { background: #c8d4f7; }
+.mkv-st3__t { height: 10px; width: 78%; border-radius: 4px; background: #0a1430; }
+.mkv-st3__ph { height: 40px; border-radius: 8px; background: linear-gradient(135deg, #dbe5ff, #f2f5ff); }
+.mkv-st3__ans { padding: 5px 8px; border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; background: #f2f5ff; font-size: 11.5px; font-weight: 700; color: var(--accent-ink); }
+.mkv-st3__ln { flex: none; }
+.mkv-st3__ln.s { width: 70%; }
+.mkv-st3__b { justify-self: start; max-width: 88%; padding: 7px 11px; border-radius: 12px 12px 12px 4px; background: #f4f5f7; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.mkv-st3__b.me { justify-self: end; border-radius: 12px 12px 4px 12px; background: var(--accent); color: #fff; }
+.mkv-st3__bell { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px; background: #0a1430; color: #fff; font-size: 11.5px; font-weight: 700; }
+.mkv-st3__bell .mkv-i { width: 14px; height: 14px; }
+
+/* 작은 막대: 매체별로 보는 이유 */
+.mkv-plat { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.mkv-plat > li { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 18px; background: #fff; border: 1px solid var(--line); border-radius: var(--r); }
+.mkv-plat > li.is-me { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.mkv-plat h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 16.5px; font-weight: 600; letter-spacing: -.02em; }
+.mkv-plat h3 small { font-size: 12.5px; font-weight: 600; color: var(--accent-ink); }
+.mkv-hb { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.mkv-hb li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; font-size: 13.5px; line-height: 1.35; color: var(--ink-2); }
+.mkv-hb li b { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.mkv-hb li i { grid-column: 1 / -1; display: block; height: 8px; border-radius: 4px; background: #eef1f6; overflow: hidden; }
+.mkv-hb li i::before { content: ""; display: block; height: 100%; width: var(--v); border-radius: 4px; background: #8eaaf6; transform-origin: left; }
+.mkv-hb li.on i::before { background: var(--accent); }
+.js .mkv-hb li i::before { transform: scaleX(0); transition: transform 1.2s var(--ease) calc(.2s + var(--k, 0) * .12s); }
+.js .is-in .mkv-hb li i::before { transform: none; }
+
+/* 남는 돈 식 · 손익분기 눈금 · 판단 타일 */
+.mkv-fx { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; padding: clamp(18px, 2.4vw, 26px); border-radius: var(--r); background: #0a1430; color: #fff; }
+.mkv-fx span { padding: 10px 14px; border-radius: 12px; background: rgba(255, 255, 255, .1); font-size: clamp(15px, 1.6vw, 17px); font-weight: 600; letter-spacing: -.02em; }
+.mkv-fx span.is-out { background: var(--accent); }
+.mkv-fx i { font-style: normal; font-size: 20px; font-weight: 700; color: #b9cbff; }
+.mkv-scale { position: relative; margin: 22px 0 0; padding: 6px 0 26px; overflow: hidden; }
+.mkv-scale__bar { position: relative; display: flex; height: 14px; border-radius: 7px; overflow: hidden; }
+.mkv-scale__bar i { display: block; height: 100%; }
+.mkv-scale__bar .off { width: 38.9%; background: #e26a6a; }
+.mkv-scale__bar .down { width: 16.7%; background: #f0a35e; }
+.mkv-scale__bar .keep { width: 16.6%; background: #a9b3c2; }
+.mkv-scale__bar .up { flex: 1; background: #3fb46e; }
+.mkv-scale__m { position: absolute; left: 0; right: 0; top: 0; height: 26px; transform: translateX(80%); pointer-events: none; }
+.mkv-scale__m::after { content: ""; position: absolute; left: 0; top: 0; width: 6px; height: 26px; margin-left: -3px; border-radius: 3px; background: #0a1430; box-shadow: 0 0 0 2px #fff; }
+.mkv-scale__tk span { position: absolute; bottom: 0; left: var(--x); transform: translateX(-50%); font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.mkv-vd { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.mkv-vd li { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 14px; background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--c, #a9b3c2); border-radius: var(--r); font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+.mkv-vd li em { align-self: flex-start; padding: 3px 9px; border-radius: 999px; background: var(--bg-c, #eef1f6); color: var(--fg-c, #3d4654); font-style: normal; font-size: 13px; font-weight: 700; }
+.mkv-vd li b { font-size: 14.5px; font-weight: 600; line-height: 1.45; color: var(--ink); }
+.mkv-vd .is-off { --c: #e26a6a; --bg-c: #fdecec; --fg-c: #a32020; }
+.mkv-vd .is-down { --c: #f0a35e; --bg-c: #fff1e8; --fg-c: #a3470c; }
+.mkv-vd .is-keep { --c: #a9b3c2; }
+.mkv-vd .is-up { --c: #3fb46e; --bg-c: #e6f6ec; --fg-c: #116b35; }
+.mkv-vd .is-hold { --c: #c8d4f7; --bg-c: #eef2ff; --fg-c: var(--accent-ink); }
+
+/* 움직임 */
+@keyframes mkv-drop { 0%, 6% { transform: translateY(-40px); opacity: 0; } 16% { transform: none; opacity: 1; } 20% { transform: scaleY(.86); } 25%, 92% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }
+@keyframes mkv-ring { 0%, 22% { opacity: 0; transform: scale(.6); } 26% { opacity: .9; } 50%, 100% { opacity: 0; transform: scale(2.4); } }
+@keyframes mkv-star { 0%, 10% { background: #dfe3e8; transform: scale(.7); } 18%, 92% { background: #f2a900; transform: none; } 100% { background: #dfe3e8; transform: none; } }
+@keyframes mkv-st { 0%, 2% { opacity: 0; } 5%, 30% { opacity: 1; } 33%, 100% { opacity: 0; } }
+@keyframes mkv-tok { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes mkv-sweep { 0%, 8% { transform: translateX(8%); } 45%, 60% { transform: translateX(88%); } 100% { transform: translateX(8%); } }
+@keyframes mkv-knob { 0%, 10% { transform: translateX(-46px); } 40%, 70% { transform: none; } 100% { transform: translateX(-46px); } }
+@keyframes mkv-pull { 0%, 12% { transform: none; } 45%, 85% { transform: translateY(var(--dy, 0)); } 100% { transform: none; } }
+@keyframes mkv-fade { 0%, 15% { opacity: 1; } 40%, 85% { opacity: .2; } 100% { opacity: 1; } }
+
+.mkv-pl.is-in .mkv-pl__pin { animation: mkv-drop 6s var(--ease) infinite both; }
+.mkv-pl.is-in .mkv-pl__ring { animation: mkv-ring 6s ease-out infinite both; }
+.mkv-pl.is-in .mkv-pl__stars i { animation: mkv-star 6s var(--ease) calc(.9s + var(--k, 0) * .15s) infinite both; }
+.mkv-pl.is-in .mkv-serp__q u { animation: mkv-type 6s steps(12, end) infinite both; }
+.mkv-pl.is-in .mkv-pl__rv i::before, .mkv-pl.is-in .mkv-pl__rv i::after { animation: mkv-wr 6s var(--ease) 1.6s infinite both; }
+.mkv-st3.is-in .mkv-st3__scr::after { animation: mkv-st 7.5s calc(var(--k, 0) * 2.5s) infinite both; }
+.mkv-st3.is-in .mkv-st3__q u { animation: mkv-type 7.5s steps(12, end) infinite both; }
+.mkv-st3.is-in .mkv-st3__ln { animation: mkv-wr 7.5s var(--ease) calc(2.5s + var(--k, 0) * .2s) infinite both; }
+.mkv-st3.is-in .mkv-st3__b, .mkv-st3.is-in .mkv-st3__bell { animation: mkv-pop 7.5s var(--ease) calc(4.6s + var(--k, 0) * .5s) infinite both; }
+.mkv-fx.is-in span, .mkv-fx.is-in i { animation: mkv-tok .6s var(--ease) calc(var(--k, 0) * .14s) both; }
+.mkv-scale.is-in .mkv-scale__m { animation: mkv-sweep 7s ease-in-out infinite; }
+.is-in .mkv-knob { animation: mkv-knob 6s var(--ease) infinite both; }
+.is-in .mkv-pull { animation: mkv-pull 6s var(--ease) infinite both; }
+.is-in .mkv-fade { animation: mkv-fade 6s ease-in-out infinite both; }
+
+@media (max-width: 1080px) {
+  .mkv-why.mkv-why--4, .mkv-plat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mkv-vd { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .mkv-st3 { grid-template-columns: 1fr; gap: 30px; max-width: 420px; }
+  .mkv-st3__scr { height: 150px; }
+  .mkv-st3 > li + li::before { left: 50%; top: -22px; margin-left: -5px; transform: rotate(135deg); }
+  .mkv-vd { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .mkv-why.mkv-why--4, .mkv-plat { grid-template-columns: 1fr; }
+  .mkv-why.mkv-why--4 li { display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: 14px; row-gap: 4px; align-content: start; padding: 14px; }
+  .mkv-why--4 .mkv-why__pic { grid-row: span 3; height: 72px; align-self: center; }
+  .mkv-why--4 h3 { font-size: 16px; }
+  .mkv-why--4 p { font-size: 13.5px; }
+  .mkv-vd { grid-template-columns: 1fr; }
+  .mkv-fx { gap: 8px; }
+  .mkv-fx span { padding: 8px 11px; }
+  .mkv-plat > li { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mkv-pl *, .mkv-pl *::before, .mkv-pl *::after, .mkv-st3 *, .mkv-st3 *::before, .mkv-st3 *::after, .mkv-fx *, .mkv-scale *, .mkv-knob, .mkv-pull, .mkv-fade { animation: none !important; transition: none !important; }
+  .js .mkv-hb li i::before { transform: none; transition: none; }
+  .mkv-scale__m { display: none; }
+}
+/* ── mkv 추가 끝 ── */
