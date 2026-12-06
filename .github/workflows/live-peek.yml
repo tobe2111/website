@@ -94,6 +94,17 @@ jobs:
           q "파워링크 — 상품 키워드 상위" "SELECT keyword, last_count FROM powerlink_keywords WHERE auto=2 AND last_run_at<>'' ORDER BY last_count DESC LIMIT 12"
           q "파워링크 — 상품 키워드 광고 0개 수" "SELECT SUM(last_count=0) AS 광고0, SUM(last_count>0) AS 광고있음 FROM powerlink_keywords WHERE auto=2 AND last_run_at<>''"
           q "크론 — 마지막으로 돈 때" "SELECT key, substr(value,1,200) AS value FROM settings WHERE key LIKE 'cron_run:%'"
+      - name: 네이버 화면 크기 · 쇼핑광고 위치 (수집기가 읽는 것과 같은 화면)
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+          for kw in 여성의류 누수탐지 꽃배달 영어학원 매트리스; do
+            curl -s -m 20 -A "$UA" -H "accept-language: ko-KR,ko;q=0.9" --get --data-urlencode "query=$kw" https://search.naver.com/search.naver -o /tmp/s.html
+            curl -s -m 20 -A "$UA" -H "accept-language: ko-KR,ko;q=0.9" --get --data-urlencode "where=ad" --data-urlencode "query=$kw" https://ad.search.naver.com/search.naver -o /tmp/a.html
+            offs=$(grep -bo '"sourceType":"AD","sasType":"SHOPPING"' /tmp/s.html | cut -d: -f1 | tr '\n' ' ')
+            last=$(grep -bo '"sourceType":"AD","sasType":"SHOPPING"' /tmp/s.html | tail -1 | cut -d: -f1)
+            echo "PEEKSIZE $kw 통합=$(wc -c </tmp/s.html) 광고전용=$(wc -c </tmp/a.html) 쇼핑광고위치=[$offs] 마지막=${last:-없음}"
+            gz=$(curl -s -m 20 -A "$UA" -H "accept-encoding: gzip" --get --data-urlencode "query=$kw" https://search.naver.com/search.naver | wc -c); echo "PEEKSIZE $kw 압축전송=$gz"
+          done
       # 스타일시트 확인도 같은 이유로 뒤에 둔다 — 앞에 두면 숫자 더미에 밀려 안 읽힌다.
       - name: 스타일시트가 새 것인가
         run: |
