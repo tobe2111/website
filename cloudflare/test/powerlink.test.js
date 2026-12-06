@@ -1471,3 +1471,11 @@ test("예전에 잘못 저장된 제휴 문의 주소(카드 혜택 · 이벤트
   const rows = P.contactRows([{ name: "웅진프라자", url: "http://wjplaza.com", email: "a@b.kr", inquiry_url: "https://wjplaza.com/card.asp" }]);
   assert.equal(rows[1][6], "");
 });
+
+test("하단 이메일 고르기 — 홈페이지 도메인 → 무료 메일 → 그 밖, 남의 큰 회사 주소는 뺀다", () => {
+  assert.equal(P.emailFitsSite("privacy@anthropic.com", "https://algocare.me"), false);
+  assert.equal(P.emailFitsSite("privacy@anthropic.com", "https://www.anthropic.com/"), true, "그 회사 자기 홈페이지면 괜찮다");
+  assert.equal(P.emailFitsSite("a@naver.com", "https://x.kr"), true);
+  assert.deepEqual(P.rankEmails(["privacy@anthropic.com", "x@other.co.kr", "me@gmail.com", "cs@shop.co.kr"], "https://www.shop.co.kr/"),
+    ["cs@shop.co.kr", "me@gmail.com", "x@other.co.kr"]);
+});

@@ -9,7 +9,7 @@
 // - 구글 로그인: RS256 서명한 JWT → oauth2.googleapis.com/token (구글 공식 '서버 간' 방식). 외부 라이브러리 없음.
 import * as D from "./db.js";
 import { b64uFromBytes, bytesFromB64u } from "./crypto.js";
-import { listAds, toCsvRows, mergeSameBiz, contactRows, saveConsents, applyConsentMarks, needConsentRows, footerMode, consentSet, mergeSameEmail } from "./powerlink.js";
+import { listAds, toCsvRows, mergeSameBiz, contactRows, saveConsents, applyConsentMarks, needConsentRows, footerMode, consentSet, mergeSameEmail, emailFitsSite } from "./powerlink.js";
 
 export const SHEET_ROWS = 10000;     // 시트로 보내는 최대 줄 수 (최근에 본 순)
 export const CHUNK = 2000;           // 한 번에 보내는 줄 수 (요청 크기를 작게)
@@ -221,7 +221,8 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
   // 처음(2026-12-06 오전)엔 ②가 ①의 이메일 열을 통째로 복사하는 중복이라 껐었는데, 대표가 '이메일 있는 곳만
   // 모인 한 장'을 원해 **걸러낸 뷰**로 되살린다(중복 아님 — hasEmail 로 줄 수가 줄고 열도 영업용으로 좁다).
   // 매시간 통째로 다시 쓰므로 ①과 늘 맞는다. (동의 탭은 사람이 입력하는 장치라 footer 모드 off 일 때만 — 위 블록.)
-  const contacts = mergeSameEmail(mergeSameBiz(raw.filter((r) => String(r.email || "") !== "")));   // 같은 회사 · 같은 메일은 한 줄로
+  // 예전에 잘못 저장된 남의 큰 회사 주소(emailFitsSite)는 연락 목록에 올리지 않는다
+  const contacts = mergeSameEmail(mergeSameBiz(raw.filter((r) => String(r.email || "") !== "" && emailFitsSite(r.email, r.url))));   // 같은 회사 · 같은 메일은 한 줄로
   const ce = await writeTab(CONTACT_TAB, contactRows(contacts));
   if (ce) return fail(ce);
   const emails = contacts.length;
