@@ -9,7 +9,7 @@
 // - 구글 로그인: RS256 서명한 JWT → oauth2.googleapis.com/token (구글 공식 '서버 간' 방식). 외부 라이브러리 없음.
 import * as D from "./db.js";
 import { b64uFromBytes, bytesFromB64u } from "./crypto.js";
-import { listAds, toCsvRows, mergeSameBiz, contactRows, saveConsents, applyConsentMarks, needConsentRows, footerMode } from "./powerlink.js";
+import { listAds, toCsvRows, mergeSameBiz, contactRows, saveConsents, applyConsentMarks, needConsentRows, footerMode, consentSet } from "./powerlink.js";
 
 export const SHEET_ROWS = 10000;     // 시트로 보내는 최대 줄 수 (최근에 본 순)
 export const CHUNK = 2000;           // 한 번에 보내는 줄 수 (요청 크기를 작게)
@@ -169,7 +169,9 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
     return r.error || "";
   };
   // 같은 사업자번호(한 회사의 여러 홈페이지)는 한 줄로 — 맨 끝 열에 나머지 주소를 적는다
-  const allRows = mergeSameBiz(await listAds(db, { limit: SHEET_ROWS }));
+  // 광고주 표는 **한 번만** 읽고, 다른 탭(이메일 있는 곳 · 동의 요청 대상)은 여기서 걸러 쓴다 — 예전엔 세 번 통째로 읽었다(D1 무료 한도)
+  const raw = await listAds(db, { limit: SHEET_ROWS });
+  const allRows = mergeSameBiz(raw);
   const values = toCsvRows(allRows);
   const err = await writeTab(null, values);
   if (err) return fail(err);
@@ -206,7 +208,10 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
         if (picked.length) marks = await applyConsentMarks(db, picked, { note: "시트 동의 표시" });
       }
     }
-    const needRows = needConsentRows(await listAds(db, { needConsent: true, limit: SHEET_ROWS }));
+    // listAds({needConsent}) 와 같은 조건 — 하단에 이메일은 있는데 주소가 없고, 사업자번호로 아직 동의 처리 안 된 곳(위에서 방금 반영한 동의까지)
+    const agreed = (await consentSet(db)).biz;
+    const needRows = needConsentRows(raw.filter((r) => Number(r.footer_has_email) === 1 && !r.email
+      && (!r.biz_no || !agreed.has(String(r.biz_no).replace(/[-\s]/g, "")))));
     const e = await writeTab(EXTRA_TABS.needConsent, needRows);
     if (e) return fail(e);
   }
@@ -216,7 +221,7 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
   // 처음(2026-12-06 오전)엔 ②가 ①의 이메일 열을 통째로 복사하는 중복이라 껐었는데, 대표가 '이메일 있는 곳만
   // 모인 한 장'을 원해 **걸러낸 뷰**로 되살린다(중복 아님 — hasEmail 로 줄 수가 줄고 열도 영업용으로 좁다).
   // 매시간 통째로 다시 쓰므로 ①과 늘 맞는다. (동의 탭은 사람이 입력하는 장치라 footer 모드 off 일 때만 — 위 블록.)
-  const contacts = mergeSameBiz(await listAds(db, { hasEmail: true, limit: SHEET_ROWS }));   // 같은 회사 여러 주소는 한 줄로
+  const contacts = mergeSameBiz(raw.filter((r) => String(r.email || "") !== ""));   // 같은 회사 여러 주소는 한 줄로
   const ce = await writeTab(CONTACT_TAB, contactRows(contacts));
   if (ce) return fail(ce);
   const emails = contacts.length;
