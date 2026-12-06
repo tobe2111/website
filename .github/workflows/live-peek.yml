@@ -93,6 +93,12 @@ jobs:
           q "파워링크 — 키워드 갈래별 광고 종류" "SELECT k.auto AS 갈래, COUNT(DISTINCT h.key) AS 광고주, SUM(h.rank>100) AS 쇼핑광고칸, COUNT(DISTINCT CASE WHEN h.rank>100 THEN h.key END) AS 쇼핑광고주 FROM powerlink_hits h JOIN powerlink_keywords k ON k.keyword=h.keyword WHERE h.day=date('now','+9 hours') GROUP BY k.auto"
           q "파워링크 — 상품 키워드 상위" "SELECT keyword, last_count FROM powerlink_keywords WHERE auto=2 AND last_run_at<>'' ORDER BY last_count DESC LIMIT 12"
           q "파워링크 — 상품 키워드 광고 0개 수" "SELECT SUM(last_count=0) AS 광고0, SUM(last_count>0) AS 광고있음 FROM powerlink_keywords WHERE auto=2 AND last_run_at<>''"
+          q "하단 실패 — 자동등록방지 주소" "SELECT substr(url,1,60) AS u FROM powerlink_ads WHERE footer_error LIKE '%자동등록방지%' LIMIT 25"
+          q "하단 실패 — 찾지 못함 주소(최근)" "SELECT substr(url,1,60) AS u FROM powerlink_ads WHERE footer_error='하단에서 사업자 정보를 찾지 못함' ORDER BY footer_at DESC LIMIT 40"
+          q "하단 실패 — 403 · 시간초과 주소" "SELECT substr(footer_error,1,20) AS e, substr(url,1,60) AS u FROM powerlink_ads WHERE footer_error LIKE '응답 403%' OR footer_error LIKE '접속 실패%' ORDER BY footer_at DESC LIMIT 40"
+          q "하단 실패 — 한글 주소 여부" "SELECT (url GLOB '*[^ -~]*') AS 한글주소, COUNT(*) AS 곳, SUM(biz_no<>'') AS 번호, SUM(footer_error LIKE '접속 실패%') AS 접속실패 FROM powerlink_ads WHERE footer_at<>'' GROUP BY 1"
+          q "하단 실패 — 플레이스 주소 예" "SELECT substr(url,1,70) AS u FROM powerlink_ads WHERE footer_error LIKE '플레이스%' LIMIT 10"
+          q "키워드별 연락처 수율(최근 7일)" "SELECT k.auto, h.keyword, COUNT(DISTINCT h.key) AS 광고주, COUNT(DISTINCT CASE WHEN a.biz_no<>'' THEN h.key END) AS 번호, COUNT(DISTINCT CASE WHEN a.footer_at<>'' THEN h.key END) AS 읽음 FROM powerlink_hits h JOIN powerlink_keywords k ON k.keyword=h.keyword JOIN powerlink_ads a ON a.key=h.key WHERE h.day>=date('now','-7 days') GROUP BY h.keyword ORDER BY 번호*1.0/MAX(1,읽음) ASC LIMIT 30"
           q "크론 — 마지막으로 돈 때" "SELECT key, substr(value,1,200) AS value FROM settings WHERE key LIKE 'cron_run:%'"
       # 스타일시트 확인도 같은 이유로 뒤에 둔다 — 앞에 두면 숫자 더미에 밀려 안 읽힌다.
       - name: 스타일시트가 새 것인가
