@@ -168,6 +168,44 @@ const hubReport = HUBS.map((h) => {
   return row;
 });
 
+// 페이지마다 정해 둔 검색어(src 의 첫 줄 JSON "keywords", 맨 앞 = 그 페이지의 대표 검색어)
+// 3D 도구 · 변환기 · 뷰어처럼 대표 페이지 목록(HUBS)에 없는 페이지도, 새로 생기는 페이지도 저절로 관리된다.
+import_kw: {
+  const { readdirSync, statSync } = await import("node:fs");
+  const SRC = join(ROOT, "src/pages");
+  const kwPages = [];
+  (function walk(d) {
+    for (const f of readdirSync(d)) {
+      const fp = join(d, f);
+      if (statSync(fp).isDirectory()) { walk(fp); continue; }
+      if (!f.endsWith(".html")) continue;
+      const first = readFileSync(fp, "utf8").split("\n", 1)[0];
+      const m = first.match(/^<!--\s*(\{[\s\S]*\})\s*-->/); if (!m) continue;
+      let meta; try { meta = JSON.parse(m[1]); } catch { continue; }
+      if (!Array.isArray(meta.keywords) || !meta.keywords.length) continue;
+      const rel = fp.slice(SRC.length).replace(/\\/g, "/").replace(/(\/index)?\.html$/, "");
+      kwPages.push({ url: (rel || "") + "/", kws: meta.keywords });
+    }
+  })(SRC);
+  const primaryOwner = {};
+  for (const k of kwPages) {
+    const p = byUrl[k.url]; if (!p || p.missing) continue;
+    const [main, ...rest] = k.kws;
+    const body = textOf(p.main), h1t = textOf((p.main.match(/<h1[\s\S]*?<\/h1>/) || [""])[0]);
+    const hub = HUBS.some((h) => h.url === k.url);
+    if (!hub) {
+      if (!p.title.includes(main)) add(2, "페이지 검색어가 제목에 없음", k.url, `대표 검색어 '${main}' 가 제목에 없음 · "${p.title}" → 제목 앞쪽에 넣거나, keywords 맨 앞을 이 페이지에 맞는 말로`);
+      else if (!h1t.includes(main) && !body.slice(0, 400).includes(main)) add(1, "페이지 검색어가 첫 화면에 없음", k.url, `'${main}' 가 h1 · 첫 문단에 없음`);
+      if (!p.desc.includes(main)) add(1, "페이지 검색어가 설명에 없음", k.url, `'${main}' 가 설명(description)에 없음`);
+    }
+    const miss = rest.slice(0, 4).filter((w) => !body.includes(w) && !p.title.includes(w) && !p.desc.includes(w));
+    if (miss.length >= 2) add(1, "페이지 보조 검색어 없음", k.url, `본문에 ${miss.map((w) => `'${w}'`).join(" · ")} 가 없음 → 사실에 맞는 문장 속에 자연스럽게, 안 맞으면 keywords 에서 뺌`);
+    if (/^\/(3d-tools|3d-converter|3d-viewer)\//.test(k.url) && !p.ld.some((j) => j.includes('"FAQPage"'))) add(1, "도구 페이지 FAQ 없음", k.url, "자주 묻는 질문(FAQPage)이 없음 → AI 검색이 인용할 질문 · 답 3개 이상");
+    (primaryOwner[main] ||= []).push(k.url);
+  }
+  for (const [kw, us] of Object.entries(primaryOwner)) if (us.length > 1) add(2, "대표 검색어 겹침", us[0], `'${kw}' 를 대표 검색어로 쓰는 페이지가 ${us.length}개: ${us.join(", ")} → 한 페이지만 남기고 나머지는 자기 검색어로`);
+}
+
 // 오래된 글(손질 후보) — 매주 예전 글 손질 루틴이 씀
 const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const daysAgo = (d) => Math.round((Date.parse(today) - Date.parse(d)) / 86400e3);
@@ -177,7 +215,7 @@ const stale = pages.filter((p) => isPost(p.url) && !isEn(p.url) && lastmod[p.url
 const kinds = {};
 for (const i of issues) (kinds[i.kind] ||= []).push(i);
 let lost = 0;
-for (const list of Object.values(kinds)) lost += Math.min(12, list.reduce((s, i) => s + i.sev * 0.5, 0));
+for (const list of Object.values(kinds)) lost += Math.min(4 * Math.max(...list.map((i) => i.sev)), list.reduce((s, i) => s + i.sev * 0.5, 0)); // 가벼운 종류는 많아도 조금만 깎음
 const score = Math.max(0, Math.round(100 - lost));
 
 issues.sort((a, b) => b.sev - a.sev || (isHub(b.url) - isHub(a.url)) || a.url.localeCompare(b.url));
