@@ -1208,3 +1208,27 @@ test("하단 읽기 — 넘겨 줄 때 심은 쿠키를 돌려줘서 '쿠키 심
     assert.equal(seen[1], "ok=1");
   } finally { globalThis.fetch = real; }
 });
+
+test("하단 읽기 — 본문을 읽다 시간 초과가 나도 그 곳만 '접속 실패' 로 적고 다음 곳으로 간다(차례 전체가 멈추지 않는다)", async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (u) => {
+    if (String(u).includes("slow.kr")) {
+      const body = new ReadableStream({ pull() { const e = new Error("The operation was aborted due to timeout"); e.name = "TimeoutError"; throw e; } });
+      return new Response(body, { status: 200, headers: { "content-type": "text/html" } });
+    }
+    return new Response("<footer>사업자등록번호 : 214-86-12341</footer>", { status: 200, headers: { "content-type": "text/html" } });
+  };
+  try {
+    const got = await P.fetchFooter("https://slow.kr/");
+    assert.match(got.error, /^접속 실패: 읽는 중/);
+    const env = await env0(); const db = env.DB;
+    await D.setSetting(db, "powerlink_footer_v", P.FOOTER_VERSION);
+    await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES ('slow.kr','s','https://slow.kr/','2026-12-06','2026-12-06',2)");
+    await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES ('ok.kr','o','https://ok.kr/','2026-12-06','2026-12-06',1)");
+    await P.runFooterFill(env, { fetcher: async (u, o) => { if (u.includes("ok.kr")) return P.fetchFooter(u, o); throw new Error("boom"); } });
+    const rows = Object.fromEntries((await D.all(db, "SELECT key, footer_at<>'' AS done, footer_error, biz_no FROM powerlink_ads")).map((r) => [r.key, r]));
+    assert.equal(rows["slow.kr"].done, 1);
+    assert.match(rows["slow.kr"].footer_error, /^읽기 실패/);
+    assert.equal(rows["ok.kr"].biz_no, "214-86-12341", "뒤에 있던 곳도 읽었다");
+  } finally { globalThis.fetch = real; }
+});
