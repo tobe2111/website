@@ -34,11 +34,24 @@ export const HUBS = [
   { kw: "3D 모델링 대행", need: ["body"], also: ["3D 모델링 외주", "스케치", "도면"], url: "/3d-printing/", div: "3d" }, // 따로 페이지를 두지 않고 3D프린팅 메인에서 (사용자 결정 2026-12-06)
   { kw: "3D프린팅 시제품", need: ["title", "h1"], also: ["시제품 제작", "목업"], url: "/3d-printing/prototype/", div: "3d" },
   { kw: "3D프린팅 소량 생산", need: ["title", "h1"], also: ["소량 생산"], url: "/3d-printing/small-batch/", div: "3d" },
+  // ── '대행 · 외주' 검색어 (사용자 요청 2026-12-06: 따로 페이지를 두지 않고 기존 페이지에서, 매일 관리)
+  { kw: "3D프린팅 출력 대행", need: ["desc", "body"], also: ["3D프린팅 대행", "3D 출력 대행", "3D프린팅 외주", "3D 모델링 외주"], url: "/3d-printing/", div: "3d", agency: true },
+  { kw: "시제품 3D프린팅 대행", need: ["body"], also: ["시제품 제작 대행"], url: "/3d-printing/prototype/", div: "3d", agency: true },
   // ── AI 마케팅 사업부
   { kw: "네이버 마케팅", need: ["title", "h1"], also: ["네이버 광고 대행", "네이버 광고 대행비"], url: "/marketing/naver-marketing/", div: "mk" },
   { kw: "네이버 검색광고", need: ["title", "h1"], also: ["파워링크", "검색광고 대행"], url: "/marketing/naver/", div: "mk" },
   { kw: "AI 마케팅", need: ["title", "h1"], also: ["AI 광고 자동화", "네이버 광고 자동화"], url: "/marketing/ai-marketing/", div: "mk" },
   { kw: "마케팅 대행", need: ["title", "h1"], also: ["마케팅 대행사"], url: "/marketing/", div: "mk" },
+  { kw: "네이버 광고 대행", need: ["desc", "body"], also: ["네이버 광고 대행사"], url: "/marketing/naver-marketing/", div: "mk", agency: true },
+  { kw: "검색광고 대행", need: ["title", "body"], also: ["파워링크 대행"], url: "/marketing/naver/", div: "mk", agency: true },
+  { kw: "블로그 마케팅 대행", need: ["title", "h1"], also: [], url: "/marketing/blog-marketing/", div: "mk", agency: true },
+  { kw: "구글 광고 대행", need: ["title", "h1"], also: ["구글 애즈 대행"], url: "/marketing/google/", div: "mk", agency: true },
+  { kw: "인스타그램 광고 대행", need: ["title", "h1"], also: ["메타 광고 대행"], url: "/marketing/meta/", div: "mk", agency: true },
+  { kw: "병원 마케팅 대행", need: ["title", "h1"], also: ["병원 광고 대행"], url: "/marketing/hospital/", div: "mk", agency: true },
+  { kw: "당근마켓 광고 대행", need: ["title", "h1"], also: [], url: "/marketing/daangn/", div: "mk", agency: true },
+  { kw: "체험단 마케팅 대행", need: ["title", "h1"], also: [], url: "/marketing/experience/", div: "mk", agency: true },
+  { kw: "플레이스 마케팅 대행", need: ["title", "h1"], also: [], url: "/marketing/place/", div: "mk", agency: true },
+  { kw: "기사 송출 대행", need: ["title"], also: [], url: "/marketing/press/", div: "mk", agency: true },
 ];
 const MK_CATS = new Set(["네이버 광고", "마케팅 전략 · 성과", "블로그 · 콘텐츠", "당근 · 지역 마케팅", "병원 마케팅", "구글 · 인스타그램 광고"]);
 
@@ -158,8 +171,8 @@ const hubReport = HUBS.map((h) => {
   row.missing = need.filter((k) => !where[k].includes(h.kw));
   row.alsoMissing = (h.also || []).filter((a) => !body.includes(a) && !p.title.includes(a));
   row.faq = p.ld.some((j) => j.includes('"FAQPage"'));
-  for (const k of row.missing) add(k === "title" ? 4 : 3, `핵심 검색어가 ${k === "body" ? "본문" : k === "desc" ? "설명" : k}에 없음`, h.url, `'${h.kw}' 가 ${k} 에 없음${k === "title" ? ` · "${p.title}"` : ""}`);
-  if (row.alsoMissing.length) add(2, "비슷한 검색어 없음", h.url, `'${h.kw}' 대표 페이지 본문에 ${row.alsoMissing.map((a) => `'${a}'`).join(" · ")} 가 없음 → 사실에 맞는 문장 속에 자연스럽게 1번`);
+  for (const k of row.missing) add((k === "title" ? 4 : 3) + (h.agency ? 0.5 : 0), `핵심 검색어가 ${k === "body" ? "본문" : k === "desc" ? "설명" : k}에 없음`, h.url, `'${h.kw}' 가 ${k} 에 없음${k === "title" ? ` · "${p.title}"` : ""}`);
+  if (row.alsoMissing.length) add(h.agency ? 2.5 : 2, h.agency ? "대행 검색어 빠짐" : "비슷한 검색어 없음", h.url, `'${h.kw}' 대표 페이지 본문에 ${row.alsoMissing.map((a) => `'${a}'`).join(" · ")} 가 없음 → 사실에 맞는 문장 속에 자연스럽게 1번`);
   if (!row.faq) add(3, "대표 페이지 FAQ 없음", h.url, "FAQPage 구조화 데이터가 없음 (AI 검색이 답으로 인용하기 좋음)");
   if (!row.inLlms) add(3, "llms.txt 에 없음", h.url, "AI 검색용 요약(llms.txt)에 이 대표 페이지 주소가 없음");
   // 다른 페이지가 같은 검색어로 제목을 시작하면 표가 갈린다
