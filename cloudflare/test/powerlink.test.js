@@ -1262,3 +1262,33 @@ test("자동 선정 — 운영사가 직접 고치지 않은 목표는 코드 �
   assert.deepEqual([(await P.autoSettings(db)).target, (await P.autoSettings(db)).shopTarget], [100, 50]);
   assert.equal(P.AUTO_ROTATE_PER_DAY, 20, "약한 키워드를 하루 20개씩(갈래마다) 갈아 끼운다");
 });
+
+test("다음 광고 — 클릭 과금 주소(ader)는 열지도 저장하지도 않고, 같은 칸의 진짜 주소 · 보이는 주소로 홈페이지를 잡는다 · 포털 링크는 버린다", async () => {
+  // 2026-12-06 라이브 다음 화면 구조(줄임)
+  const ader = "https://ader.naver.com/v1/hf7xipKGUH2ds0GsV1mew?c=daum.ch1&amp;t=0";
+  const html = `<c-header-collection data-title="파워링크"><a href="https://saedu.naver.com/help/faq" onclick="smartLog(this, 'dc=0NL&pg=1&at=link&e=14&d=saedu.naver.com', event)">도움말</a>
+    <c-link slot="other" data-href="https://saedu.naver.com/adbiz/searchad/intro.nhn">신청하기</c-link></c-header-collection>
+    <c-list-ad> <div class="c-item-ad"> <div class="item-title"> <div class="wrap_url"> <a href="${ader}" class="link_item" onclick="smartLog(this, 'dc=0NL&pg=1&at=link&p=21&r=1&rc=10&d=https%3A%2F%2Facerentcar.co.kr%2F', event)"> <span class="link_site">에이스렌터카</span> <span class="txt_url clamp-g1">acerentcar.co.kr</span> </a> </div>
+    <strong class="tit-g clamp-g"> <a href="${ader}"><span class="txt_headline"><b>월</b><b>렌트</b> 에이스렌터카</span></a> </strong> <p class="conts-desc"><a href="${ader}">레이 <b>월</b> 60만원부터</a></p> </div> </div>
+    <div class="c-item-ad"> <div class="wrap_url"><a href="${ader}"><span class="link_site">비카</span> <span class="txt_url clamp-g1">www.bcar.kr</span></a></div></div>
+    <div class="c-item-ad"> <a href="${ader}" onclick="smartLog(this, 'd=https%3A%2F%2Fsmartstore.naver.com%2Fx', event)"><span class="link_site">스토어</span></a></div>
+    </c-list-ad> <a href="https://v.daum.net/loop">다음 루프</a>`;
+  const ads = P.parseDaumAds(html);
+  assert.deepEqual(ads.map((a) => [a.name, a.url, a.key]), [["에이스렌터카", "https://acerentcar.co.kr/", "acerentcar.co.kr"], ["비카", "https://www.bcar.kr/", "bcar.kr"]]);
+  assert.equal(ads[0].title, "월렌트 에이스렌터카");
+  assert.equal(ads[0].desc, "레이 월 60만원부터");
+  assert.ok(ads.every((a) => !/ader\.naver|daum\.net|naver\.com/.test(a.url)), "클릭 과금 주소 · 포털 링크는 없다");
+  // 예전 파서가 쌓은 줄 정리 — ader · 포털 줄만 지우고, 진짜 홈페이지 줄은 그대로. 한 번만 돈다.
+  const env = makeEnv(); await ensureSchema(env.DB); const db = env.DB;
+  const ins = (key, url, t) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,ad_types) VALUES (?,?,?,'2026-12-06','2026-12-06',1,?)", key, key, url, t);
+  await ins("ader.naver.com/v1/abc", "https://ader.naver.com/v1/abc", "다음");
+  await ins("dic.daum.net/x", "https://dic.daum.net/x", "다음");
+  await ins("real.kr", "https://real.kr/", "다음");
+  await ins("ader-pl", "https://ader.naver.com/v1/zzz", "파워링크");
+  await D.run(db, "INSERT INTO powerlink_hits (day,keyword,key,rank) VALUES ('2026-12-06','렌트','ader.naver.com/v1/abc',201)");
+  assert.equal(await P.cleanDaumJunk(db), 2);
+  assert.deepEqual((await D.all(db, "SELECT key FROM powerlink_ads ORDER BY key")).map((r) => r.key), ["ader-pl", "real.kr"]);
+  assert.equal((await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_hits")).n, 0);
+  await ins("ader.naver.com/v1/new", "https://ader.naver.com/v1/new", "다음");
+  assert.equal(await P.cleanDaumJunk(db), 0, "한 번만");
+});
