@@ -332,6 +332,14 @@ td{font-size:14px}
     <div class="row" style="margin-top:10px"><button class="btn pri" type="button" id="qMake">견적서 만들기</button><span class="muted" id="qMsg" role="status"></span></div>
     <p id="qLink" style="margin-top:8px"></p>
   </div>
+  <div class="card" id="p3rvCard"><h2>3D 의뢰 후기</h2>
+    <p class="muted">발송 · 완료된 3D프린팅 주문의 손님이 주문 조회 화면에서 남긴 후기입니다(실제 주문한 사람만, 견적 번호와 연락처 뒷자리로 확인). 발송 · 완료 5일 뒤 손님 휴대폰으로 후기 부탁 문자가 한 번 갑니다(문자 열쇠가 있을 때).
+    <b>처음에는 모두 숨김</b>이고, '공개'를 누른 후기만 3D프린팅 메인 페이지 '실제 의뢰 후기'에 이름을 가려(예: 김○○) 실립니다. 공개 후기가 하나도 없으면 그 구역은 보이지 않습니다.
+    손님이 '홈페이지에 공개해도 좋아요'에 동의하지 않은 후기는 공개할 수 없고, 손님이 후기를 고치면 다시 숨김이 됩니다. 욕설 · 개인정보(전화번호 · 주소 등)가 적힌 후기는 공개하지 마세요.</p>
+    <div class="sum" id="p3rvSum" style="margin-top:12px"></div>
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>날짜</th><th>견적 번호 · 이름</th><th>별점</th><th>후기</th><th>공개</th></tr></thead><tbody id="p3rvRows"></tbody></table></div>
+    <p class="muted" id="p3rvMsg" role="status"></p>
+  </div>
   <div class="card"><h2>입금 안내 (견적서 주문 확정 뒤 고객에게 보임)</h2>
     <form id="bf" class="row"><label style="flex:1">입금 안내<textarea name="text" rows="2" placeholder="예: 국민은행 000-00-0000-000 (예금주 유어팀) · 입금자명은 견적 번호로"></textarea></label><button class="btn pri">저장</button><span class="muted" id="bfMsg" role="status"></span></form>
   </div>
@@ -939,7 +947,30 @@ const ST = { new: "신규", quoted: "견적 보냄", accepted: "주문 확정", 
 let LEADS = [], cur = null;
 const tKST = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
 const MESH = /\.(stl|obj|3mf|ply|off|glb|gltf|amf|step|stp|iges|igs)$/i;
+// ── 3D 의뢰 후기: 기본 숨김, 사장님이 '공개'를 누른 것만 3D 메인 페이지에 실린다 ──
+let P3RV = [];
+async function p3rv() {
+  const j = await (await fetch("/api/admin/p3reviews", { credentials: "same-origin" })).json().catch(() => ({}));
+  if (!j.kv) { $("#p3rvRows").innerHTML = '<tr><td colspan="5" class="muted">서버 저장 공간이 연결되어 있지 않습니다.</td></tr>'; return; }
+  P3RV = j.rows || []; drawP3rv();
+}
+function drawP3rv() {
+  const all = P3RV, pub = all.filter((r) => r.pub && r.ok), avg = (a) => a.length ? (Math.round((a.reduce((t, r) => t + r.s, 0) / a.length) * 10) / 10).toFixed(1) : "-", hi = all.filter((r) => r.s >= 4).length;
+  $("#p3rvSum").innerHTML = `<div><small>받은 후기</small><b>${all.length}개</b></div><div><small>전체 평균 별점</small><b>${avg(all)}</b></div><div><small>4점 이상</small><b class="good">${all.length ? Math.round((hi / all.length) * 100) : 0}%</b></div><div><small>공개 중 (평균)</small><b>${pub.length}개 (${avg(pub)})</b></div>`;
+  $("#p3rvRows").innerHTML = all.map((r) => `<tr${r.pub ? "" : ' style="opacity:.75"'}><td>${esc(tKST(r.ed))}${r.ed !== r.at ? '<br><span class="muted">고친 후기</span>' : ""}</td><td>${esc(r.no)}<br><span class="muted">${esc(r.n)}</span></td><td>${"★".repeat(r.s)}${"☆".repeat(5 - r.s)}</td><td>${esc(r.t)}${r.ph.length ? "<br>" + r.ph.map((p, i) => `<a href="/api/admin/p3reviews?photo=${encodeURIComponent(p)}" target="_blank" rel="noopener">사진 ${i + 1}</a>`).join(" · ") : ""}</td>`
+    + `<td>${r.pub ? '<span class="tag sale">공개 중</span>' : r.ok ? '<span class="tag cost">숨김</span>' : '<span class="tag cost">공개 동의 안 함</span>'}${ME.owner ? `<br><button class="btn sm" type="button" data-p3pub="${esc(r.no)}" data-v="${r.pub ? 0 : 1}"${!r.pub && !r.ok ? " disabled" : ""}>${r.pub ? "숨기기" : "공개"}</button> <button class="btn sm" type="button" data-p3del="${esc(r.no)}">지우기</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">아직 후기가 없습니다.</td></tr>';
+}
+$("#p3rvRows").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-p3pub],[data-p3del]"); if (!b) return;
+  const del = !!b.dataset.p3del, no = b.dataset.p3pub || b.dataset.p3del;
+  if (del && !confirm("이 후기를 지울까요? 사진도 함께 지워지고 되돌릴 수 없습니다.")) return;
+  b.disabled = true;
+  const j = await (await fetch("/api/admin/p3reviews", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(del ? { no, del: true } : { no, pub: b.dataset.v === "1" }) })).json().catch(() => ({}));
+  $("#p3rvMsg").textContent = j.ok ? (del ? "지웠습니다." : j.pub ? `공개했습니다. 3D프린팅 페이지에 1~5분 안에 보입니다 (공개 후기 ${j.n}개).` : `숨겼습니다 (공개 후기 ${j.n}개).`) : j.message || "바꾸지 못했습니다.";
+  p3rv();
+});
 async function inbox() {
+  p3rv().catch(() => {});
   const j = await (await fetch("/api/admin/leads", { credentials: "same-origin" })).json().catch(() => ({}));
   if (!j.kv) { $("#irows").innerHTML = '<tr><td colspan="5" class="muted">서버 저장 공간이 연결되어 있지 않습니다.</td></tr>'; return; }
   LEADS = j.rows || []; drawInbox();

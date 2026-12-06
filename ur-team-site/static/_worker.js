@@ -169,7 +169,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"] };
+      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -255,6 +255,7 @@ async function admin(req, env, url) {
   // '문의함 · 3D프린팅 문의만' 권한(p3)만 있는 계정: 3D프린팅 문의 · 그 견적서만 보고 고칠 수 있다
   const only3d = !owner && !perms.includes("inbox") && perms.includes("p3");
   const NOPERM = () => new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  if (p === "/api/admin/p3reviews") return p3Admin(req, env, url, owner); // 3D 의뢰 후기: 보기는 문의함 권한, 공개 · 숨기기는 사장님만 [p3-review]
   if (p === "/api/admin/leads") { // 문의함
     if (!kv) return J({ kv: false });
     if (req.method === "GET") { const rows = await listJson(kv, "lead:", 500); return J({ kv: true, rows: only3d ? rows.filter(is3dLead) : rows }); }
@@ -277,6 +278,8 @@ async function admin(req, env, url) {
     const was = L.status;
     for (const k of ["status", "notes", "amount", "doneAt", "ledgerId"]) if (k in b) L[k] = typeof b[k] === "string" ? b[k].slice(0, 4000) : b[k];
     if (L.status === "quoted" && was !== "quoted" && !L.quotedAt) L.quotedAt = Date.now(); // 견적 후속 연락 알림의 기준
+    if (L.status !== was && L.status === "shipped" && !L.shipAt) L.shipAt = Date.now(); // 3D 의뢰 후기 부탁 문자의 기준 (발송 · 완료 5일 뒤)
+    if (L.status !== was && L.status === "done" && !(+L.doneAt > 0)) L.doneAt = Date.now();
     if ("followAt" in b) L.followAt = Math.min(Date.now(), Math.max(0, +b.followAt || 0)) || null;
     if (b.ext && typeof b.ext === "object") { // 외주 생산(JLC) 주문: 원가 · 배송비(USD) · 주문 번호 — 누적 주문액(API 재신청 기준 $400)에 쓴다
       const n = (v) => Math.max(0, Math.min(100000, Math.round((+v || 0) * 100) / 100)), e = { usd: n(b.ext.usd), ship: n(b.ext.ship), no: String(b.ext.no || "").replace(/[^\w-]/g, "").slice(0, 40),
@@ -763,7 +766,8 @@ async function orderStatus(req, env) {
     if (st === "making") label = EXT_STAGE[x.stage] || "해외 공장 제작 중";
     const ic = INTL[x.carrier]; if (x.track || x.eta) intl = { carrier: ic ? ic[0] : "", no: x.track || "", url: ic && ic[1] && x.track ? ic[1] + encodeURIComponent(x.track) : "", eta: x.eta || "" };
   }
-  return QJ({ no, status: st, label, step, steps, ext: !!x, intl, total: qdocSum(q).total, paid: !!q.paidAt, quote: "/q/" + qid,
+  const rv = p3CanReview(L) ? p3Mine(await kv.get("p3:r:" + no, "json")) : null; // 3D 의뢰 후기 (발송 · 완료된 3D 주문만)
+  return QJ({ no, status: st, label, step, steps, ext: !!x, intl, rv, total: qdocSum(q).total, paid: !!q.paidAt, quote: "/q/" + qid,
     ship: L.ship ? { carrier: sh ? sh[0] : L.ship.carrier, no: L.ship.no || "", url: sh && sh[1] && L.ship.no ? sh[1] + encodeURIComponent(L.ship.no) : "" } : null, updated: L.updatedAt || q.paidAt || q.acceptedAt || q.at });
 }
 async function listJson(kv, prefix, max) {
@@ -1228,6 +1232,7 @@ async function toolGate(req, env, url) {
       try { out.followup = await followupAlert(env, now); } catch { out.followup = "error"; } // 견적 후속 연락 알림 (하루 한 번)
       try { out.shopTrack = await shopTrackAll(env, now); } catch { out.shopTrack = "error"; } // 쇼핑몰 배송 조회 · 배송 완료 알림
       try { out.shopReview = await shopReviewAsk(env, now); } catch { out.shopReview = "error"; } // 배송 완료 7일 뒤 후기 부탁
+      try { out.p3Review = await p3ReviewAsk(env, now); } catch { out.p3Review = "error"; } // 3D 의뢰 발송 · 완료 5~30일 뒤 후기 부탁 문자 [p3-review]
       try { out.shopAuto = await shopAuto(env, now); } catch { out.shopAuto = "error"; } // 제작 중 전환 · 발송 지연 안내 · 아침 보고
       try { out.tax = await taxAuto(env, now); } catch { out.tax = "error"; } // 세금 마감 알림 · 토스 수수료 장부 기록 · 토스 ↔ 장부 대조
       try { out.backup = await bkAuto(env, now); } catch { out.backup = "error"; } // 매주 자동 백업
@@ -1816,7 +1821,7 @@ async function tossRecon(env, ym, fix = false, now = Date.now()) {
 // ══ 매주 자동 백업 (정기 작업이 6.5일마다 한 번, KV bk:<날짜> 91일 보관) ══════════════════════
 // 장부 · 문의함 · 견적서 · 쇼핑몰 주문 · 상품 · 원가표 · 후기 · 설정을 JSON 하나로. 사진 · 모델 파일 같은 큰 파일은 담지 않는다.
 const BK_ONE = ["admin:ledger", "admin:bank", "admin:price", "admin:quote", "shop:cfg", "shop:cpn", "shop:set", "shop:mat", "shop:kakao", "shop:ptime", "jlc:usd"];
-const BK_PRE = ["lead:", "qdoc:", "shop:o:", "shop:p:", "prod:", "shop:r:"], BK_MAX = 700;
+const BK_PRE = ["lead:", "qdoc:", "shop:o:", "shop:p:", "prod:", "shop:r:", "p3:r:"], BK_MAX = 700;
 async function bkAuto(env, now = Date.now(), force = false) {
   const kv = store(env); if (!kv) return { on: false };
   if (!force && now - +((await kv.get("bk:last")) || 0) < 6.5 * 864e5) return { skip: true };
@@ -2202,6 +2207,115 @@ async function shopAdmin(req, env, kv, url) {
 }
 // ── [shop 끝] ──
 
+// ── 3D프린팅 의뢰 후기 [p3-review] ──
+// 손님: 주문 조회(/order/)에서 발송 · 완료된 3D 주문에 후기(별점 · 글 · 사진 3장까지 · '홈페이지에 공개해도 좋아요' 동의).
+//   견적 번호 하나에 후기 하나. 다시 쓰면 고치고, 고친 후기는 다시 '숨김'이 된다(사장님이 다시 공개를 눌러야 실린다).
+// KV p3:r:<견적 번호> = { s 별점, t 글, n 가린 이름, ok 공개 동의, pub 공개한 때(0 = 숨김), lead, at 처음 쓴 때, ed 고친 때, wd · wn 그날 쓴 횟수, ph [사진 번호] }
+//   사진 p3:rp:<무작위 12자>(그림 그대로, metadata ct · rk 후기 열쇠) · 공개 묶음 p3:rv = { n, sum, rows } — 사장님이 공개한 것(동의한 것)만.
+//   3D 메인 페이지(워커가 FAQ 앞에 HTML 로 끼움) · GET /api/p3/reviews 는 이 묶음만 읽는다. 검색엔진용 별점(aggregateRating)은 넣지 않는다(자기 서비스 후기라 구글 정책상 표시 안 됨).
+// 후기 부탁: 매일 정기 작업(/api/sub/renew)이 발송 · 완료 뒤 5~30일 된 3D 주문에 문자 한 번(lead.p3ask). 알리고 열쇠가 없으면 보내지 않는다.
+const P3_PH = /^[A-Za-z0-9]{12}$/;
+const p3Mask = (n) => { const x = [...String(n || "").replace(/\s+/g, "")]; return x.length ? x[0] + "○".repeat(Math.max(1, Math.min(2, x.length - 1))) : "의뢰 고객"; };
+const p3CanReview = (L) => !!L && (L.status === "shipped" || L.status === "done") && is3dLead(L);
+const p3Mine = (R) => (R ? { s: R.s, t: R.t, ok: !!R.ok, pub: !!R.pub, ph: (R.ph || []).length, at: R.ed || R.at } : {});
+async function p3Find(kv, b) { // 주문 조회와 같은 확인: 견적 번호 + 연락처 뒷자리 4자리
+  const no = String(b.no || "").trim().toUpperCase(), p4 = String(b.phone || "").replace(/\D/g, "").slice(-4);
+  if (!/^\d{6}-[A-Z0-9]{4}$/.test(no) || p4.length !== 4) return null;
+  const qid = await kv.get("qno:" + no), q = qid && (await kv.get("qdoc:" + qid, "json")), L = q && q.lead ? await kv.get("lead:" + q.lead, "json") : null;
+  if (!q || !L || String(L.phone || "").replace(/\D/g, "").slice(-4) !== p4) return null;
+  return { no, q, L, lid: q.lead };
+}
+let P3RV = null, P3RV_AT = 0;
+async function p3RvGet(kv) { // 공개 묶음 (같은 서버 안에서 1분 기억)
+  if (P3RV && Date.now() - P3RV_AT < 60e3) return P3RV;
+  P3RV = (await kv.get("p3:rv", "json")) || { n: 0, sum: 0, rows: [] }; P3RV_AT = Date.now(); return P3RV;
+}
+async function p3Agg(kv) { // 공개 묶음을 다시 만든다 (공개 · 숨기기 · 손님이 공개된 후기를 고쳤을 때)
+  const rows = (await listJson(kv, "p3:r:", 2000)).filter((r) => r.pub && r.ok).sort((a, b) => b.at - a.at);
+  const A = { n: rows.length, sum: rows.reduce((t, r) => t + r.s, 0), rows: rows.slice(0, 30).map((r) => ({ s: r.s, t: r.t, n: r.n, d: kday(r.at), ph: r.ph || [] })), at: Date.now() };
+  await kv.put("p3:rv", JSON.stringify(A)); P3RV = A; P3RV_AT = Date.now(); return A;
+}
+async function p3Review(req, env) {
+  const kv = store(env); if (!kv) return J({ ok: false, message: "지금은 후기를 받을 수 없어요." });
+  if (shopBusy(req, 10)) return J({ ok: false, message: "잠시 뒤 다시 시도해 주세요." });
+  const b = await req.json().catch(() => ({})), f = await p3Find(kv, b);
+  if (!f) return J({ ok: false, message: "주문을 찾지 못했어요. 견적 번호와 연락처 뒷자리를 확인해 주세요." });
+  if (!p3CanReview(f.L)) return J({ ok: false, message: "발송이 끝난 주문에만 후기를 쓸 수 있어요." });
+  const st = Math.round(+b.stars), t = String(b.text || "").replace(/\s+/g, " ").trim().slice(0, 500);
+  if (!(st >= 1 && st <= 5)) return J({ ok: false, message: "별점을 골라 주세요." });
+  if (t.length < 5) return J({ ok: false, message: "후기를 다섯 글자 넘게 적어 주세요." });
+  const key = "p3:r:" + f.no, old = await kv.get(key, "json"), now = Date.now(), day = kday(now), wn = old && old.wd === day ? old.wn || 0 : 0;
+  if (wn >= 5) return J({ ok: false, message: "오늘은 더 고칠 수 없어요. 내일 다시 해 주세요." });
+  let ph = (old && old.ph) || [];
+  const np = rvPhotos(b.photos);
+  if (np.length || b.dropPhotos) { // 새 사진을 올리면 예전 사진은 지우고 바꾼다 (사진 없이 고치면 예전 사진 그대로)
+    for (const id of ph) await kv.delete("p3:rp:" + id).catch(() => {});
+    ph = []; for (const p of np) { const id = rid(12); await kv.put("p3:rp:" + id, p.bin, { metadata: { ct: p.ct, rk: key } }); ph.push(id); } }
+  const R = { s: st, t, n: p3Mask(f.L.name), ok: !!b.agree, pub: 0, lead: f.lid, at: (old && old.at) || now, ed: now, wd: day, wn: wn + 1, ...(ph.length ? { ph } : {}) };
+  await kv.put(key, JSON.stringify(R));
+  if (old && old.pub) await p3Agg(kv); // 공개돼 있던 후기를 고치면 다시 숨김 → 공개 묶음에서 뺀다
+  f.L.p3rv = now; await kv.put("lead:" + f.lid, JSON.stringify(f.L), { expirationTtl: LEAD_TTL });
+  await ownerAlert(env, `3D 의뢰 ${old ? "후기 수정" : "새 후기"} ★${st}${ph.length ? ` · 사진 ${ph.length}장` : ""} ${f.no}${R.ok ? "" : " (공개 동의 안 함)"}: ${t.slice(0, 60)} · 공개 여부는 ur-team.com/admin/#inbox`).catch(() => {});
+  return J({ ok: true, review: p3Mine(R) });
+}
+async function p3ReviewAsk(env, now = Date.now()) { // 발송 · 완료 5~30일 뒤 후기 부탁 문자 (정기 작업 · 주문마다 한 번)
+  const kv = store(env); if (!kv) return { on: false };
+  if (!alertCfg(env).sms) return { sms: false };
+  let sent = 0, fail = 0;
+  for (const { id, ...L } of await listJson(kv, "lead:", 500)) {
+    if (sent + fail >= 20) break;
+    if (!p3CanReview(L) || L.p3rv || L.p3ask || !L.qdoc || !/^01\d{8,9}$/.test(String(L.phone || "").replace(/\D/g, ""))) continue;
+    const base = L.doneAt || L.shipAt || L.updatedAt || 0; if (!base || now - base < 5 * 864e5 || now - base > 30 * 864e5) continue;
+    const q = await kv.get("qdoc:" + L.qdoc, "json"); if (!q || !q.no || q.lead !== id) continue;
+    if (await kv.get("p3:r:" + q.no)) { L.p3rv = L.p3rv || now; await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }); continue; }
+    const ok = await shopSms(env, L.phone, `[유어팀] 맡겨 주신 3D프린팅 작업(견적 번호 ${q.no})은 마음에 드셨나요? 별점과 짧은 후기를 남겨 주시면 큰 힘이 됩니다. 1분이면 되고 사진은 선택이에요. https://ur-team.com/order/?no=${q.no}#review (연락처 뒷자리 4자리로 들어가요)`).catch(() => false);
+    L.p3ask = now; if (!ok) L.p3askFail = 1; ok ? sent++ : fail++; // 실패해도 다시 보내지 않는다 (한 번만)
+    await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
+  }
+  return { sent, fail };
+}
+function p3Html(A) { // 3D 메인 페이지 FAQ 앞에 끼울 '실제 의뢰 후기' 구역 (공개 후기가 없으면 아무것도 넣지 않는다)
+  if (!A || !A.n || !(A.rows || []).length) return "";
+  const avg = Math.round((A.sum / A.n) * 10) / 10, star = (s) => "★".repeat(s) + "☆".repeat(5 - s), e = xmlEsc;
+  const li = A.rows.slice(0, 9).map((r) => `<li><p class="p3rv__s"><span aria-hidden="true">${star(r.s)}</span><span class="sr-only">별점 5점 만점에 ${r.s}점</span></p><p class="p3rv__t">${e(r.t)}</p>`
+    + (r.ph && r.ph.length ? `<p class="p3rv__ph">${r.ph.filter((p) => P3_PH.test(p)).map((p, i) => `<a href="/api/p3/rphoto?id=${p}" target="_blank" rel="noopener"><img src="/api/p3/rphoto?id=${p}" alt="후기 사진 ${i + 1}" width="88" height="88" loading="lazy" decoding="async"></a>`).join("")}</p>` : "")
+    + `<p class="p3rv__m">${e(r.n)} · ${e(r.d)}</p></li>`).join("");
+  return `<section class="sec" id="reviews" aria-labelledby="p3rv-h"><style>.p3rv__sum{margin:0 0 18px;font-size:17px}.p3rv__sum b{font-size:22px}.p3rv__sum .p3rv__s{color:#b7791f;margin-right:6px}`
+    + `.p3rv{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.p3rv li{display:grid;gap:8px;align-content:start;padding:20px;border:1px solid var(--line-2);border-radius:var(--r);background:#fff}`
+    + `.p3rv p{margin:0}.p3rv .p3rv__s{color:#b7791f;letter-spacing:2px}.p3rv__t{line-height:1.7;overflow-wrap:anywhere}.p3rv__m{color:var(--muted);font-size:14px}.p3rv__ph{display:flex;gap:8px;flex-wrap:wrap}.p3rv__ph img{width:88px;height:88px;object-fit:cover;border-radius:var(--r);border:1px solid var(--line)}.p3rv__note{margin-top:14px;color:var(--muted);font-size:14px}</style>`
+    + `<div class="wrap"><div class="head"><p class="eyebrow">실제 의뢰 후기</p><h2 class="h2" id="p3rv-h">맡겨 주신 분들이 남긴 후기</h2></div>`
+    + `<p class="p3rv__sum"><span class="p3rv__s" aria-hidden="true">${star(Math.round(avg))}</span>평균 <b>${avg}</b> / 5 · 후기 <b>${A.n}</b>개</p><ul class="p3rv">${li}</ul>`
+    + `<p class="p3rv__note">물건을 받은 분이 주문 조회 화면에서 직접 남기고 홈페이지 공개에 동의한 후기입니다. 이름은 가렸고, 평균 별점과 개수는 여기 실린 후기로 계산했습니다.</p></div></section>`;
+}
+async function p3Page(req, env, url) { // /3d-printing/ 을 내보낼 때 공개 후기를 HTML 로 끼운다 (검색엔진 · AI 가 읽을 수 있게)
+  const h0 = new Headers(req.headers); h0.delete("if-none-match"); h0.delete("if-modified-since"); // 후기가 바뀌어도 옛 화면(304)이 남지 않게
+  const r = await env.ASSETS.fetch(new Request(url.toString(), { method: req.method, headers: h0 }));
+  const kv = store(env); if (!kv || req.method !== "GET" || r.status !== 200 || !(r.headers.get("content-type") || "").includes("text/html")) return r;
+  let html = ""; try { html = p3Html(await p3RvGet(kv)); } catch {}
+  if (!html) return r;
+  const h = new Headers(r.headers); h.delete("content-length"); h.delete("etag");
+  return new HTMLRewriter().on("section#faq", { element(el) { el.before(html, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
+}
+async function p3Admin(req, env, url, owner) { // 관리자: 목록(GET) · 사진(GET ?photo=) · 공개 · 숨기기 · 지우기(PUT, 사장님만)
+  const kv = store(env); if (!kv) return J({ kv: false });
+  if (req.method === "GET") {
+    const pid = String(url.searchParams.get("photo") || "");
+    if (pid) { if (!P3_PH.test(pid)) return new Response("", { status: 404 }); const g = await kv.getWithMetadata("p3:rp:" + pid, "arrayBuffer"); if (!g || !g.value) return new Response("", { status: 404 });
+      return new Response(g.value, { headers: { "content-type": (g.metadata && g.metadata.ct) || "image/jpeg", "cache-control": "no-store", "x-content-type-options": "nosniff" } }); }
+    const rows = (await listJson(kv, "p3:r:", 300)).map((r) => ({ no: r.id, s: r.s, t: r.t, n: r.n, ok: !!r.ok, pub: r.pub || 0, at: r.at, ed: r.ed || r.at, ph: r.ph || [], lead: r.lead })).sort((a, b) => b.ed - a.ed);
+    return J({ kv: true, rows, owner, sms: alertCfg(env).sms });
+  }
+  if (req.method !== "PUT") return new Response("", { status: 405 });
+  if (!owner) return J({ error: "perm" });
+  const b = await req.json().catch(() => ({})), no = String(b.no || "").toUpperCase(); if (!/^\d{6}-[A-Z0-9]{4}$/.test(no)) return J({ error: "none" });
+  const key = "p3:r:" + no, R = await kv.get(key, "json"); if (!R) return J({ error: "none" });
+  if (b.del) { for (const id of R.ph || []) await kv.delete("p3:rp:" + id).catch(() => {}); await kv.delete(key); if (R.pub) await p3Agg(kv); return J({ ok: true }); }
+  if (b.pub && !R.ok) return J({ error: "agree", message: "손님이 공개에 동의하지 않은 후기는 공개할 수 없습니다." });
+  R.pub = b.pub ? Date.now() : 0; await kv.put(key, JSON.stringify(R)); const A = await p3Agg(kv);
+  return J({ ok: true, pub: R.pub, n: A.n });
+}
+// ── [p3-review 끝] ──
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -2277,6 +2391,17 @@ export default {
       if (kv) { try { pr = (await kv.get("admin:price", "json")) || {}; } catch {} }
       return J(pr, "public, max-age=300");
     }
+    if (url.pathname === "/api/p3/review" && req.method === "POST") { try { return await p3Review(req, env); } catch { return J({ ok: false, message: "후기를 저장하지 못했어요." }); } } // 3D 의뢰 후기 [p3-review]
+    if (url.pathname === "/api/p3/reviews") { try { const kv = store(env), A = kv ? await p3RvGet(kv) : { n: 0, sum: 0, rows: [] };
+      return J({ n: A.n || 0, avg: A.n ? Math.round((A.sum / A.n) * 10) / 10 : 0, rows: (A.rows || []).map((r) => ({ s: r.s, t: r.t, n: r.n, d: r.d, ph: (r.ph || []).map((p) => "/api/p3/rphoto?id=" + p) })) }, "public, max-age=300"); } catch { return J({ n: 0, avg: 0, rows: [] }); } }
+    if (url.pathname === "/api/p3/rphoto") { // 공개된 후기의 사진만
+      const kv = store(env), id = String(url.searchParams.get("id") || ""), NF = () => new Response("", { status: 404 });
+      if (!kv || !P3_PH.test(id)) return NF();
+      const g = await kv.getWithMetadata("p3:rp:" + id, "arrayBuffer"); if (!g || !g.value) return NF();
+      const rk = g.metadata && g.metadata.rk, R = rk ? await kv.get(rk, "json") : null; if (!R || !R.pub || !R.ok || !(R.ph || []).includes(id)) return NF();
+      return new Response(g.value, { headers: { "content-type": (g.metadata && g.metadata.ct) || "image/jpeg", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
+    }
+    if (url.pathname === "/3d-printing/" && (req.method === "GET" || req.method === "HEAD")) { try { return await p3Page(req, env, url); } catch { return env.ASSETS.fetch(req); } }
     if (url.pathname !== "/api/views") return env.ASSETS.fetch(req);
     const kv = env.VIEWS || store(env), step = env.VIEWS ? 1 : 3; // 따로 연결된 VIEWS 가 없으면 3번 중 1번만 적고 3을 더한다(무료 쓰기 한도 아끼기)
     if (req.method === "POST") {
