@@ -320,7 +320,11 @@ export function toCsv(rows, { bom = true } = {}) {
 //   **수집 동의를 받은 곳**(powerlink_consent — 시트 '수집 동의' 탭)만 하단 이메일 주소를 읽어 email_source='footer_consent' 로 저장한다.
 // 다른 칸에 @ 가 섞여 들어오면 지운다.
 // 네이버를 부르는 일일 작업과 겹치지 않게 5분 크론에서 몇 곳씩 나눠 연다(하위 요청 한도 · 상대 서버 부담).
-export const FOOTER_PER_TICK = 8;     // 5분마다 여는 홈페이지 수 → 하루 최대 약 2,300곳 (한 곳에 최대 4번 열어 8 × 4 = 32)
+export const FOOTER_PER_TICK = 8;     // (예전 방식) 5분마다 여는 홈페이지 수 — 테스트 · 수동 호출에서 limit 로 쓴다
+// 5분마다 밖으로 여는 횟수(페이지 수)의 상한. 예전에는 '8곳 × 한 곳에 4번' 을 미리 떼어 두었는데 대부분 1~2번이면 끝나
+// 남는 몫이 버려졌다. 이제 32번을 여러 곳이 나눠 쓴다 — 같은 부담으로 더 많은 곳을 읽는다(한 곳은 여전히 최대 4번).
+export const FOOTER_TICK_FETCHES = 32;
+export const FOOTER_MAX_SITES = 24;   // 한 차례에 여는 곳 수의 상한(시간이 너무 길어지지 않게)
 export const FOOTER_REFRESH_DAYS = 30; // 한 번 읽은 곳은 30일 뒤에 다시 본다
 export const FOOTER_RETRY_DAYS = 3;    // 잠깐 안 열렸던 곳(시간 초과 · 서버 오류 · 요청 몰림)은 3일 뒤에 다시 — 실측 12-06: 약 50곳
 const FOOTER_MAX_BYTES = 1_500_000;
@@ -540,10 +544,14 @@ export function nextPageFor(html, pageUrl) {
 }
 
 /** 홈페이지 하나를 연다 — 넘겨 주기(리다이렉트)도 한 단계씩 같은 검사. 사업자번호가 없으면 같은 사이트의 한 페이지를 더 본다. */
-export async function fetchFooter(url) {
+export async function fetchFooter(url, { budget: shared } = {}) {
   const u = footerTarget(url);
   if (!u) return { error: "열지 않는 주소(지도 · 블로그 · 내부망 등)" };
-  const budget = { left: FOOTER_FETCH_BUDGET };
+  const start = shared ? Math.min(FOOTER_FETCH_BUDGET, shared.left) : FOOTER_FETCH_BUDGET;
+  const budget = { left: start };
+  try { return await readFooterPages(u, budget); } finally { if (shared) shared.left -= start - Math.max(0, budget.left); }
+}
+async function readFooterPages(u, budget) {
   const first = await fetchPage(u, budget);
   if (first.error) return { error: first.error };
   const info = parseFooter(first.html, first.url.toString());
@@ -563,7 +571,7 @@ export async function fetchFooter(url) {
 
 /** 5분 크론 — 하단 정보를 아직 안 읽었거나 오래된 광고주 몇 곳을 읽는다 (scheduled.js runCron) */
 export const FOOTER_VERSION = "4"; // 읽는 방식을 고치면 올린다 — 사업자번호를 못 찾았던 곳을 새 방식으로 한 번 더 읽는다
-export async function runFooterFill(env, { fetcher = fetchFooter, limit = FOOTER_PER_TICK } = {}) {
+export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fetchBudget = FOOTER_TICK_FETCHES } = {}) {
   const db = env.DB;
   if ((await D.getSetting(db, "powerlink_footer_v")) !== FOOTER_VERSION) {
     await D.run(db, `UPDATE powerlink_ads SET footer_at='' WHERE biz_no='' AND footer_at<>'' AND footer_error NOT LIKE '업체 홈페이지가 아님%'`);
@@ -579,18 +587,19 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = FOOTER
     WHERE footer_at = '' OR footer_at < datetime('now', ?)
       OR (footer_at < datetime('now', ?) AND (footer_error LIKE '접속 실패%' OR footer_error LIKE '응답 5%' OR footer_error = '응답 429'))
     ORDER BY (footer_at = '') DESC, last_seen DESC LIMIT ?`,
-    `-${FOOTER_REFRESH_DAYS} days`, `-${FOOTER_RETRY_DAYS} days`, limit * 3);
+    `-${FOOTER_REFRESH_DAYS} days`, `-${FOOTER_RETRY_DAYS} days`, (limit || FOOTER_MAX_SITES) * 3);
+  const budget = { left: fetchBudget };
   const mode = await footerMode(db); // 'contract' 면 계약으로 수집 동의 확보 — 하단 이메일을 전부 수집(운영사가 콘솔에서 켠다)
   const consent = mode.on ? null : await consentSet(db);
   let done = 0, found = 0;
   for (const r of rows) {
-    if (done >= limit) break;
+    if (limit ? done >= limit : done >= FOOTER_MAX_SITES || budget.left < 1) break;
     if (!footerTarget(r.url)) { // 지도 · 블로그 광고 — 열지 않고 표시만 해 둔다
       await D.run(db, "UPDATE powerlink_ads SET footer_at=datetime('now'), footer_error=? WHERE key=?", "업체 홈페이지가 아님(지도 · 블로그 등)", r.key);
       continue;
     }
     done++;
-    const got = await fetcher(r.url);
+    const got = await fetcher(r.url, { budget });
     if (got.error) {
       await D.run(db, "UPDATE powerlink_ads SET footer_at=datetime('now'), footer_error=? WHERE key=?", got.error.slice(0, 80), r.key);
       continue;
@@ -606,7 +615,7 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = FOOTER
       await D.run(db, "UPDATE powerlink_ads SET email=?, email_source=? WHERE key=? AND email=''", i.emails[0].slice(0, 254), mode.on ? "footer_contract" : "footer_consent", r.key);
     }
   }
-  return { opened: done, found };
+  return { opened: done, found, fetches: fetchBudget - budget.left };
 }
 
 // ---- 구글 시트 연결 ----
