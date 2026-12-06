@@ -96,6 +96,10 @@ jobs:
           q "파워링크 — 시간대별 읽은 키워드(한국시간)" "SELECT strftime('%m-%d %H시', last_run_at, '+9 hours') AS 시각, COUNT(*) AS 키워드, SUM(last_count) AS 광고 FROM powerlink_keywords WHERE last_run_at<>'' GROUP BY 1 ORDER BY 1 DESC LIMIT 20"
           q "파워링크 — 시간대별 하단 읽기(한국시간)" "SELECT strftime('%m-%d %H시', footer_at, '+9 hours') AS 시각, COUNT(*) AS 읽음, SUM(biz_no<>'') AS 사업자번호 FROM powerlink_ads WHERE footer_at<>'' AND footer_at >= datetime('now','-30 hours') GROUP BY 1 ORDER BY 1 DESC LIMIT 30"
           q "파워링크 — 시간대별 이메일 조회(한국시간)" "SELECT strftime('%m-%d %H시', email_checked_at, '+9 hours') AS 시각, COUNT(*) AS 물어봄, SUM(email<>'') AS 이메일 FROM powerlink_ads WHERE email_checked_at<>'' AND email_checked_at >= datetime('now','-30 hours') GROUP BY 1 ORDER BY 1 DESC LIMIT 30"
+          q "파워링크 — 최근 3시간 하단 결과" "SELECT CASE WHEN footer_error='' THEN '(정상)' ELSE substr(footer_error,1,40) END AS 결과, ad_types, COUNT(*) AS 곳, SUM(biz_no<>'') AS 번호 FROM powerlink_ads WHERE footer_at >= datetime('now','-3 hours') GROUP BY 1,2 ORDER BY 3 DESC LIMIT 15"
+          q "파워링크 — 최근 3시간 하단 주소 종류" "SELECT substr(replace(replace(url,'https://',''),'http://',''),1,22) AS 주소, COUNT(*) AS 곳 FROM powerlink_ads WHERE footer_at >= datetime('now','-3 hours') AND biz_no='' GROUP BY 1 ORDER BY 2 DESC LIMIT 15"
+          q "파워링크 — 최근 3시간 이메일 조회 대상" "SELECT email_tries AS 물은횟수, COUNT(*) AS 곳, SUM(email<>'') AS 이메일 FROM powerlink_ads WHERE email_checked_at >= datetime('now','-3 hours') GROUP BY 1"
+          q "파워링크 — 하단 아직 남은 곳" "SELECT ad_types, COUNT(*) AS 곳 FROM powerlink_ads WHERE footer_at='' GROUP BY 1"
           q "크론 — 마지막으로 돈 때" "SELECT key, substr(value,1,200) AS value FROM settings WHERE key LIKE 'cron_run:%'"
       # 스타일시트 확인도 같은 이유로 뒤에 둔다 — 앞에 두면 숫자 더미에 밀려 안 읽힌다.
       - name: 스타일시트가 새 것인가
