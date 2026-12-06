@@ -159,23 +159,64 @@ function daumRealUrl(href) {
     return /^https?:$/.test(u.protocol) ? u.toString() : "";
   } catch { return ""; }
 }
-// 광고로 표시된 영역의 바깥링크만 — 네이버 BIG_MALLS(스마트스토어·대형몰) 제외 규칙을 그대로 쓴다.
+// 다음 화면에 함께 걸리는 포털 자체 링크(도움말 · 신청하기 · 다음 루프 · 사전 등) — 광고주가 아니다
+const PORTAL_HOST = /(^|\.)(daum\.net|daumcdn\.net|kakao\.com|naver\.com|nate\.com)$/i;
+const daumHost = (url) => (String(url).match(/^(?:https?:\/\/)?([^/?#]+)/i)?.[1] || "").toLowerCase();
+/** 다음 광고 목록 HTML → 광고주. 다음의 파워링크 칸은 네이버 광고를 받아 싣는데, 링크가 네이버 **클릭 과금 주소(ader.naver.com)** 다.
+ *  ⚠️ 그 링크는 절대 열지 않는다(열면 광고주에게 클릭 요금이 나간다). 대신 광고 한 칸(c-item-ad)에 함께 실린
+ *  ① 클릭 기록용 진짜 주소(onclick 의 d=…) ② 화면에 보이는 주소(txt_url) 로 홈페이지를 알아낸다.
+ *  (2026-12-06 실측: 전에는 클릭 주소를 그대로 저장해 '다음' 광고주 544곳이 전부 '업체 홈페이지가 아님' 이었다) */
 export function parseDaumAds(html) {
   const src = String(html || "");
-  // 광고 영역 후보: 'AD'·'광고'·'비즈' 표시가 붙은 블록. 구조가 바뀌어도 리다이렉트 링크로 한 번 더 건진다.
+  const ads = [], seen = new Set();
+  const push = (real, name, title, desc) => {
+    if (!real || excludedHost(real) || PORTAL_HOST.test(daumHost(real))) return;
+    const key = adKey(real);
+    if (seen.has(key)) return; seen.add(key);
+    ads.push({ rank: ads.length + 1, name: (name || title || key).slice(0, 80), url: real.slice(0, 500), key, title: (title || name || "").slice(0, 120), desc: (desc || "").slice(0, 200), period: "" });
+  };
+  const items = src.split(/<div class="c-item-ad"/).slice(1);
+  for (const it of items) {
+    const chunk = it.slice(0, 8000);
+    let real = "";
+    const d = chunk.match(/[?&]d=(https?%3A%2F%2F[^&'"]+)/i);
+    if (d) { try { real = decodeURIComponent(d[1]); } catch {} }
+    if (!/^https?:\/\//i.test(real)) {
+      const shown = decode(chunk.match(/class="txt_url[^"]*">([\s\S]*?)<\/span>/)?.[1] || "").replace(/\s+/g, "");
+      real = /^[^\s/]+\.[^\s/]+/.test(shown) ? `https://${shown.replace(/^https?:\/\//i, "")}` : "";
+    }
+    if (real && !/\/$/.test(real) && !/[?#]/.test(real) && real.split("/").length <= 3) real += "/";
+    push(real, decode(chunk.match(/class="link_site">([\s\S]*?)<\/span>/)?.[1] || ""),
+      decode(chunk.match(/class="txt_headline">([\s\S]*?)<\/span>/)?.[1] || ""),
+      decode(chunk.match(/class="conts-desc">([\s\S]*?)<\/p>/)?.[1] || ""));
+  }
+  if (items.length) return ads;
+  // 예전 구조(광고 칸 표시가 없을 때) — 리다이렉트 안의 진짜 주소만. 클릭 과금 주소 · 포털 링크는 버린다.
   const blocks = [...src.matchAll(/<(?:div|ul|section)[^>]*(?:class|id)="[^"]*(?:ad|biz|prem|sponsor)[^"]*"[\s\S]*?<\/(?:div|ul|section)>/gi)].map((m) => m[0]);
   const area = blocks.join("\n") || src;
-  const ads = [], seen = new Set();
   for (const m of area.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
     const real = daumRealUrl(m[1].replace(/&amp;/g, "&"));
-    if (!real || excludedHost(real)) continue;
-    const key = adKey(real);
-    if (seen.has(key)) continue; seen.add(key);
     const title = decode(m[2].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 120);
-    if (!title) continue;
-    ads.push({ rank: ads.length + 1, name: title.slice(0, 80), url: real.slice(0, 500), key, title, desc: "", period: "" });
+    if (title) push(real, title, title, "");
   }
   return ads;
+}
+
+/** 한 번만 — 예전 파서가 쌓은 '다음' 줄 가운데 클릭 과금 주소(ader) · 포털 링크인 것을 지운다.
+ *  같은 광고주는 다음 수집 때 진짜 홈페이지 주소로 다시 들어온다. */
+export const DAUM_FIX_KEY = "powerlink_daum_v";
+export async function cleanDaumJunk(db) {
+  if ((await D.getSetting(db, DAUM_FIX_KEY)) === "2") return 0;
+  const rows = await D.all(db, "SELECT key, url FROM powerlink_ads WHERE ad_types = ?", AD_TYPE.daum);
+  let n = 0;
+  for (const r of rows) {
+    if (!/ader\.naver\.com/i.test(r.url) && !PORTAL_HOST.test(daumHost(r.url))) continue;
+    await D.run(db, "DELETE FROM powerlink_hits WHERE key = ?", r.key);
+    await D.run(db, "DELETE FROM powerlink_ads WHERE key = ?", r.key);
+    n++;
+  }
+  await D.setSetting(db, DAUM_FIX_KEY, "2");
+  return n;
 }
 export async function fetchDaumAds(keyword) {
   const u = new URL("https://search.daum.net/search");
@@ -287,6 +328,7 @@ export async function runPowerlinkCollect(env, { fetcher, today = kstToday() } =
 /** 5분 크론 — 오늘(KST) 아직 안 읽은 키워드를 몇 개씩 읽는다. 09시 전에는 쉰다. */
 export async function runKeywordTick(env, { fetcher, nowMs = Date.now(), limit = KEYWORDS_PER_TICK } = {}) {
   const db = env.DB;
+  await cleanDaumJunk(db).catch(() => 0);
   const today = kstToday(nowMs);
   // 09시 전에는 '지금 다시 모으기' 로 비워 둔 것(last_run_at='')만 읽는다
   const early = new Date(nowMs + 9 * 3600e3).getUTCHours() < START_HOUR_KST;
