@@ -26,12 +26,19 @@ const TOP = Number(process.argv[process.argv.indexOf("--top") + 1]) || 10;
 
 // 핵심 검색어 → 그 말로 1등 해야 하는 대표 페이지(허브). 바꾸면 docs/블로그-자동-작성-지침.md 의 지도도 같이 바꾼다.
 export const HUBS = [
-  { kw: "3D프린팅", also: ["3D프린팅 업체", "3D프린팅 출력 대행", "3D 출력"], url: "/3d-printing/", div: "3d" },
-  { kw: "3D프린팅 가격", also: ["3D프린팅 비용", "3D 출력 가격"], url: "/3d-printing/price/", div: "3d" },
-  { kw: "네이버 마케팅", also: ["네이버 광고 대행", "네이버 광고 대행비"], url: "/marketing/naver-marketing/", div: "mk" },
-  { kw: "네이버 검색광고", also: ["파워링크"], url: "/marketing/naver/", div: "mk" },
-  { kw: "AI 마케팅", also: ["AI 광고 자동화", "네이버 광고 자동화"], url: "/marketing/ai-marketing/", div: "mk" },
-  { kw: "마케팅 대행", also: ["마케팅 대행사"], url: "/marketing/", div: "mk" },
+  // need: 이 검색어가 꼭 있어야 할 자리 (title · h1 · desc · body). also: 본문에 한 번 이상 자연스럽게 있어야 할 비슷한 말
+  // ── 3D프린팅 사업부
+  { kw: "3D프린팅", need: ["title", "h1"], also: ["3D프린팅 업체", "3D프린팅 출력 대행", "3D 출력", "3D프린터 출력"], url: "/3d-printing/", div: "3d" },
+  { kw: "3D프린팅 견적", need: ["desc", "body"], also: ["즉시 견적", "3D 출력 견적"], url: "/3d-printing/", div: "3d" },
+  { kw: "3D프린팅 가격", need: ["title", "h1"], also: ["3D프린팅 비용", "3D 출력 가격"], url: "/3d-printing/price/", div: "3d" },
+  { kw: "3D 모델링 대행", need: ["title", "h1"], also: ["3D 모델링 외주", "스케치", "도면"], url: "/3d-printing/modeling/", div: "3d" },
+  { kw: "3D프린팅 시제품", need: ["title", "h1"], also: ["시제품 제작", "목업"], url: "/3d-printing/prototype/", div: "3d" },
+  { kw: "3D프린팅 소량 생산", need: ["title", "h1"], also: ["소량 생산"], url: "/3d-printing/small-batch/", div: "3d" },
+  // ── AI 마케팅 사업부
+  { kw: "네이버 마케팅", need: ["title", "h1"], also: ["네이버 광고 대행", "네이버 광고 대행비"], url: "/marketing/naver-marketing/", div: "mk" },
+  { kw: "네이버 검색광고", need: ["title", "h1"], also: ["파워링크", "검색광고 대행"], url: "/marketing/naver/", div: "mk" },
+  { kw: "AI 마케팅", need: ["title", "h1"], also: ["AI 광고 자동화", "네이버 광고 자동화"], url: "/marketing/ai-marketing/", div: "mk" },
+  { kw: "마케팅 대행", need: ["title", "h1"], also: ["마케팅 대행사"], url: "/marketing/", div: "mk" },
 ];
 const MK_CATS = new Set(["네이버 광고", "마케팅 전략 · 성과", "블로그 · 콘텐츠", "당근 · 지역 마케팅", "병원 마케팅", "구글 · 인스타그램 광고"]);
 
@@ -143,15 +150,20 @@ const hubReport = HUBS.map((h) => {
   const p = byUrl[h.url];
   const row = { kw: h.kw, url: h.url, inTitle: false, inH1: false, faq: false, inbound: inbound[h.url] || 0, inLlms: llms.includes(ORIGIN + h.url), rivals: [] };
   if (!p || p.missing) { add(3, "대표 페이지 없음", h.url, `'${h.kw}' 대표 페이지가 사이트맵에 없음`); return row; }
+  const body = textOf(p.main), h1t = textOf((p.main.match(/<h1[\s\S]*?<\/h1>/) || [""])[0]);
+  const where = { title: p.title, h1: h1t, desc: p.desc, body };
+  const need = h.need || ["title", "h1"];
   row.inTitle = p.title.includes(h.kw);
-  row.inH1 = textOf((p.main.match(/<h1[\s\S]*?<\/h1>/) || [""])[0]).includes(h.kw);
+  row.inH1 = h1t.includes(h.kw);
+  row.missing = need.filter((k) => !where[k].includes(h.kw));
+  row.alsoMissing = (h.also || []).filter((a) => !body.includes(a) && !p.title.includes(a));
   row.faq = p.ld.some((j) => j.includes('"FAQPage"'));
-  if (!row.inTitle) add(4, "핵심 검색어가 제목에 없음", h.url, `'${h.kw}' 가 제목에 없음 · "${p.title}"`);
-  if (!row.inH1) add(3, "핵심 검색어가 h1 에 없음", h.url, `'${h.kw}' 가 h1 에 없음`);
+  for (const k of row.missing) add(k === "title" ? 4 : 3, `핵심 검색어가 ${k === "body" ? "본문" : k === "desc" ? "설명" : k}에 없음`, h.url, `'${h.kw}' 가 ${k} 에 없음${k === "title" ? ` · "${p.title}"` : ""}`);
+  if (row.alsoMissing.length) add(2, "비슷한 검색어 없음", h.url, `'${h.kw}' 대표 페이지 본문에 ${row.alsoMissing.map((a) => `'${a}'`).join(" · ")} 가 없음 → 사실에 맞는 문장 속에 자연스럽게 1번`);
   if (!row.faq) add(3, "대표 페이지 FAQ 없음", h.url, "FAQPage 구조화 데이터가 없음 (AI 검색이 답으로 인용하기 좋음)");
   if (!row.inLlms) add(3, "llms.txt 에 없음", h.url, "AI 검색용 요약(llms.txt)에 이 대표 페이지 주소가 없음");
   // 다른 페이지가 같은 검색어로 제목을 시작하면 표가 갈린다
-  row.rivals = pages.filter((q) => !q.missing && q.url !== h.url && !isEn(q.url) && !HUBS.some((x) => x.url === q.url) && q.title.startsWith(h.kw + " ") && !isPost(q.url)).map((q) => q.url);
+  row.rivals = pages.filter((q) => !q.missing && q.url !== h.url && !isEn(q.url) && !HUBS.some((x) => x.url === q.url) && new RegExp("^" + h.kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*(?:·|\\||$)").test(q.title) && !isPost(q.url)).map((q) => q.url);
   if (row.rivals.length) add(2, "검색어 겹침", h.url, `'${h.kw}' 로 제목을 시작하는 다른 페이지: ${row.rivals.join(", ")} → 그쪽 제목 앞머리를 바꾸거나 이 페이지로 링크`);
   return row;
 });
@@ -185,7 +197,7 @@ writeFileSync(logPath, JSON.stringify(log.slice(-400), null, 1) + "\n");
 const prev = log.length > 1 ? log[log.length - 2] : null;
 console.log(`SEO · GEO 점수 ${score}/100${prev && prev.date !== today ? ` (지난번 ${prev.score})` : ""} · 검색 노출 페이지 ${pages.length}개 · 문제 ${issues.length}건 · 오래된 글 ${stale.length}개`);
 console.log("\n대표 페이지:");
-for (const h of hubReport) console.log(`  ${h.inTitle && h.inH1 && h.faq && h.inLlms ? "✓" : "!"} ${h.kw.padEnd(10)} ${h.url}  제목${h.inTitle ? "O" : "X"} h1${h.inH1 ? "O" : "X"} FAQ${h.faq ? "O" : "X"} llms${h.inLlms ? "O" : "X"} 들어오는 링크 ${h.inbound}${h.rivals.length ? ` 겹침 ${h.rivals.length}` : ""}`);
+for (const h of hubReport) console.log(`  ${!h.missing?.length && !h.alsoMissing?.length && h.faq && h.inLlms ? "✓" : "!"} ${h.kw.padEnd(12)} ${h.url}  ${h.missing?.length ? `빠진 자리 ${h.missing.join("·")} ` : ""}${h.alsoMissing?.length ? `비슷한 말 빠짐 ${h.alsoMissing.join("·")} ` : ""}FAQ${h.faq ? "O" : "X"} llms${h.inLlms ? "O" : "X"} 들어오는 링크 ${h.inbound}${h.rivals.length ? ` 겹침 ${h.rivals.length}` : ""}`);
 console.log("\n종류별:", Object.entries(report.counts).map(([k, v]) => `${k} ${v}`).join(" · ") || "없음");
 console.log(`\n먼저 고칠 것 (${Math.min(TOP, issues.length)}개):`);
 for (const i of issues.slice(0, TOP)) console.log(`  [${i.sev}] ${i.kind} · ${i.url} · ${i.msg}`);
