@@ -250,7 +250,7 @@ async function emailPanel(ctx) {
   const ready = !!String(env.URDEAL_LOOKUP_KEY || "").trim();
   return `<section class="panel" id="email"><h2 class="panel-title">이메일 붙이기 <span class="badge badge-wait">${esc(P.EMAIL_WARN)}</span></h2>
     <p>홈페이지 하단에서 읽은 사업자등록번호로, 유어딜이 가진 <b>공공 기록(통신판매업 신고 등)</b>의 이메일을 수시로(5분마다) 붙입니다.
-      홈페이지에서 이메일을 긁어 오지는 않습니다. 새로 읽은 사업자번호는 <b>5분 안에</b> 바로 묻고, 못 찾은 곳은 하루 한 번씩 최대 ${P.EMAIL_MAX_TRIES}일 다시 찾아봅니다.</p>
+      홈페이지에서 이메일을 긁어 오지는 않습니다. 새로 읽은 사업자번호는 <b>5분 안에</b> 바로 묻고, 못 찾은 곳은 다음 날 한 번만 더 찾아보고 없으면 포기합니다(최대 ${P.EMAIL_MAX_TRIES}번).</p>
     <p class="flash flash-err">이 이메일로 <b>동의 없이 영업 · 광고 메일을 보내면 불법</b>입니다(정보통신망법 제50조, 과태료 최대 3천만 원 — 상대가 회사여도,
       '받아도 될까요?' 하고 묻는 첫 메일도 마찬가지). 업체가 맞는지 확인하거나, 업체가 먼저 문의해 왔을 때만 쓰세요. 첫 연락은 제휴 · 가맹 문의 창구로 합니다.</p>
     <p>사업자번호를 읽은 곳 ${(n.biz | 0).toLocaleString()}곳 · 이메일이 붙은 곳 ${(n.has | 0).toLocaleString()}곳</p>

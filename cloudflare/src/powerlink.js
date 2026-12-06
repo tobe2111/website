@@ -105,13 +105,37 @@ export function parseShoppingAds(html) {
   return ads;
 }
 
+// 통합검색 화면은 키워드 하나에 1.8MB 안팎인데, 쇼핑광고는 중간(실측 12-06 '누수탐지': 0.81MB 언저리)에 몰려 있다.
+// 끝까지 받지 않고, 쇼핑광고를 본 뒤 SHOP_TAIL 만큼 더 나오지 않으면 멈춘다(CPU · 시간 절약 — 무료 요금제는 한 번에 CPU 10ms).
+export const SHOP_TAIL = 200_000;
+export const SHOP_MAX = 1_400_000;
+const SHOP_MARK = '"sourceType":"AD","sasType":"SHOPPING"';
+export async function readShoppingPage(res) {
+  if (!res.body || !res.body.getReader) return await res.text();
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let text = "", lastMark = -1, scanned = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) { text += dec.decode(); break; }
+      text += dec.decode(value, { stream: true });
+      // 새로 들어온 부분만 훑는다(표시가 조각 경계에 걸쳐도 놓치지 않게 표시 길이만큼 겹쳐서)
+      for (let i = text.indexOf(SHOP_MARK, Math.max(0, scanned - SHOP_MARK.length)); i >= 0; i = text.indexOf(SHOP_MARK, i + 1)) lastMark = i;
+      scanned = text.length;
+      if ((lastMark >= 0 && text.length - lastMark > SHOP_TAIL) || text.length > SHOP_MAX) break;
+    }
+  } finally { reader.cancel().catch(() => {}); }
+  return text;
+}
+
 export async function fetchShoppingAds(keyword) {
   const u = new URL("https://search.naver.com/search.naver");
   u.searchParams.set("query", keyword);
   try {
     const res = await fetch(u, { headers: { "user-agent": UA, "accept-language": "ko-KR,ko;q=0.9" } });
     if (!res.ok) return { error: `네이버 쇼핑 응답 ${res.status}` };
-    return { ads: parseShoppingAds(await res.text()) };
+    return { ads: parseShoppingAds(await readShoppingPage(res)) };
   } catch (e) {
     return { error: `네이버 쇼핑 접속 실패: ${String(e && e.message || e).slice(0, 60)}` };
   }
@@ -1170,7 +1194,9 @@ export async function ensureKeywords(env, { fetchImpl, nowMs = Date.now() } = {}
 export const EMAIL_LOOKUP_URL = "https://live.ur-team.com/api/partner-email-lookup";
 export const EMAIL_BATCH = 100;      // 유어딜이 한 묶음에서 원부에 바로 묻는 수(그 이상은 대기열로 감)
 export const EMAIL_PER_DAY = 1000;   // 09시 일일 작업 — 묶음 10번
-export const EMAIL_MAX_TRIES = 7;
+// 7 → 2 (2026-12-06 대표 "이메일 없는 곳은 과감히 포기"). 실측: 두 번째 이후로 물어 찾은 곳이 거의 없다(최근 3시간 2회차 32곳 중 0곳).
+// 처음 묻고, 유어딜이 원부에서 늦게 찾아 둘 수 있으니 다음 날 한 번만 더 묻는다. 부분 색인 조건(email_tries < 2)과 같아야 한다.
+export const EMAIL_MAX_TRIES = 2;
 const EMAIL_SOURCES = new Set(["commerce", "govreg", "registry"]); // 공공 원부 출처만 받는다
 export const EMAIL_SOURCE_LABEL = { commerce: "통신판매업 신고", govreg: "공공 등록 정보", registry: "사업자 원부", footer_consent: "홈페이지 하단 · 수집 동의", footer_contract: "홈페이지 하단 · 계약 동의" };
 export const EMAIL_WARN = "확인용 · 영업 메일 발송 금지";
