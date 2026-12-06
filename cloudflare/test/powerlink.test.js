@@ -542,7 +542,7 @@ test("키워드 도구 열쇠 — 대행사 고객번호가 비어도 광고 리
 test("자동 선정 — 열쇠가 아예 없으면 업종 단어 자체를 키워드로 넣고, 실패해 멈춰 있던 것도 바로 다시 한다", async () => {
   const base = await env0(); const db = base.DB;
   const env = { DB: db };
-  await P.saveAutoSettings(db, { on: true, seeds: "임플란트, 변호사", target: 10 });
+  await P.saveAutoSettings(db, { on: true, seeds: "임플란트, 변호사", target: 10, shopTarget: 0 });
   // 예전 판처럼 '열쇠 없음' 으로 실패한 채 멈춰 있던 상태 — 일주일이 안 지났어도 다시 한다
   await D.setSetting(db, P.AUTO_KEY, JSON.stringify({ ...(await P.autoSettings(db)), last: new Date(Date.UTC(2026, 11, 2)).toISOString(), lastAdded: 0, lastError: "열쇠 없음" }));
   const r = await P.runAutoKeywords(env, { nowMs: Date.UTC(2026, 11, 5) });
@@ -571,7 +571,7 @@ test("자동 선정 — 광고비가 큰 순(클릭 × 광고 수)으로 고르�
     if (seeds.includes("잘붙음")) out.push({ relKeyword: "눈덩이", compIdx: "높음", plAvgDepth: 15, monthlyAvePcClkCnt: 50, monthlyAveMobileClkCnt: 50 });
     return new Response(JSON.stringify({ keywordList: out }));
   };
-  await P.saveAutoSettings(db, { on: true, seeds: "치과", target: 2 });
+  await P.saveAutoSettings(db, { on: true, seeds: "치과", target: 2, shopTarget: 0 });
   for (const kw of ["약함", "잘붙음"]) await P.addKeyword(db, kw, { auto: true });
   await D.run(db, "UPDATE powerlink_keywords SET created_at='2026-11-01 00:00:00'");
   // 최근 일주일: '잘붙음' 은 하루 20개(하지만 갈아 끼우는 기준 15개 이상이라 남김), '약함' 은 하루 6개(기준 5개는 넘어 정리 대상은 아님)
@@ -592,11 +592,42 @@ test("자동 선정 — 기본이 켜짐이고, 키워드가 0개면 5분 크론
   const fetchImpl = async () => new Response("server error", { status: 500 }); // 네이버가 실패해도
   const r = await P.ensureKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 5, 15) });
   assert.ok(r.added.length > 0, "업종 단어로라도 수집을 시작한다");
-  assert.deepEqual(r.added, P.AUTO_DEFAULT.seeds.slice(0, r.added.length));
+  assert.deepEqual(r.added.slice(0, P.AUTO_DEFAULT.seeds.length), P.AUTO_DEFAULT.seeds, "업종 단어 먼저");
+  assert.deepEqual(r.added.slice(P.AUTO_DEFAULT.seeds.length), P.AUTO_DEFAULT.shopSeeds, "상품 단어도 함께");
   assert.deepEqual(await P.ensureKeywords(env, { fetchImpl }), { skipped: "has-keywords" }, "키워드가 있으면 아무것도 안 한다");
   const db2 = (await env0()).DB;
   await P.saveAutoSettings(db2, { on: false });
   assert.deepEqual(await P.ensureKeywords({ DB: db2 }, { fetchImpl }), { skipped: "off" }, "운영사가 끄면 채우지 않는다");
+});
+
+test("자동 선정 — 상품 키워드는 따로 목표를 두고(auto=2) 업종 자리를 뺏지 않으며, 대형몰 이름이 든 키워드는 넣지 않는다 · 처음 켜면 바로 채운다", async () => {
+  const base = await env0(); const db = base.DB;
+  const env = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "1" };
+  const fetchImpl = async (u) => {
+    const seeds = decodeURIComponent(/hintKeywords=([^&]+)/.exec(String(u))[1]).split(",");
+    const out = [];
+    if (seeds.includes("치과")) out.push({ relKeyword: "치과임플란트", compIdx: "높음", plAvgDepth: 15, monthlyAvePcClkCnt: 100, monthlyAveMobileClkCnt: 100 });
+    if (seeds.includes("화장품")) for (const [k, c] of [["쿠팡화장품", 99999], ["수분크림", 5000], ["선크림", 4000], ["토너", 10]])
+      out.push({ relKeyword: k, compIdx: "높음", plAvgDepth: 15, monthlyAvePcClkCnt: c, monthlyAveMobileClkCnt: c });
+    return new Response(JSON.stringify({ keywordList: out }));
+  };
+  // 업종 키워드만 이미 꽉 차 있는 상태(오늘 아침 자동 선정이 끝난 뒤 이 판이 올라온 경우)
+  await D.setSetting(db, P.AUTO_KEY, JSON.stringify({ on: true, seeds: ["치과"], target: 1, last: new Date(Date.UTC(2026, 11, 6)).toISOString(), lastAdded: 1 }));
+  await P.addKeyword(db, "치과", { auto: true });
+  const cfg = await P.autoSettings(db);
+  assert.equal(cfg.shopTarget, 100, "예전에 저장한 설정에도 상품 기본값이 붙는다");
+  await P.saveAutoSettings(db, { on: true, shopSeeds: "화장품", shopTarget: 2 });
+  const r = await P.ensureKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 6, 2) });
+  assert.deepEqual(r.added, ["수분크림", "선크림"], "상품은 광고비 큰 순 · 대형몰 이름 키워드는 빼고 · 목표 2개");
+  const kws = await P.listKeywords(db);
+  assert.deepEqual(kws.filter((k) => k.auto === 2).map((k) => k.keyword).sort(), ["선크림", "수분크림"]);
+  assert.deepEqual(kws.filter((k) => k.auto === 1).map((k) => k.keyword), ["치과"], "업종 자리는 그대로");
+  assert.deepEqual(await P.ensureKeywords(env, { fetchImpl }), { skipped: "has-keywords" }, "한 번 채운 뒤에는 09시 일일 작업에 맡긴다");
+  assert.equal(P.excludedKeyword("무신사 세일"), true);
+  assert.equal(P.excludedKeyword("수분크림"), false);
+  // 두 갈래 합은 등록 상한을 넘지 않는다 · 상품 0 이면 안 쓴다
+  const s2 = await P.saveAutoSettings(db, { on: true, target: P.MAX_KEYWORDS, shopTarget: 50 });
+  assert.equal(s2.shopTarget, 0);
 });
 
 test("5분 크론이 키워드 비어 있음 확인을 부른다", async () => {
@@ -968,4 +999,20 @@ test("큰 페이지(아임웹 2~3MB) — 하단이 맨 끝에 있어도 사업�
   assert.equal(P.findBizNo(`<script type="application/ld+json">{"telephone":"+82-2-000-0000","taxID":"120-81-47521"}</script>`), "120-81-47521", "schema.org taxID");
   assert.equal(P.findBizNo(`<script>{"orderNo":"1208147521"}</script>`), "", "biz · 사업자 이름이 아니면 받지 않는다");
   assert.equal(P.findBizNo(`<link href="/css/site/bootstrap.css?1208147521"><a href="https://apps.apple.com/kr/app/id1208147521">`), "", "CSS 버전 · 앱 번호 같은 숫자는 받지 않는다");
+});
+
+test("하단 읽기 — 잠깐 안 열렸던 곳(시간 초과 · 5xx · 429)은 3일 뒤 다시 읽고, 403 · 못 찾음은 30일을 기다린다", async () => {
+  const env = await env0(); const db = env.DB;
+  await D.setSetting(db, "powerlink_footer_v", P.FOOTER_VERSION);
+  const ins = (k, err, ago) => D.run(db, `INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,footer_at,footer_error)
+    VALUES (?,?,?,'2026-12-01','2026-12-01',1,datetime('now', ?),?)`, k, k, `https://${k}/`, `-${ago} days`, err);
+  await ins("timeout.kr", "접속 실패: The operation was aborted due to timeout", 4);
+  await ins("down.kr", "응답 502", 4);
+  await ins("busy.kr", "응답 429", 4);
+  await ins("fresh.kr", "응답 502", 1);
+  await ins("forbid.kr", "응답 403", 4);
+  await ins("none.kr", "하단에서 사업자 정보를 찾지 못함", 4);
+  const opened = [];
+  await P.runFooterFill(env, { fetcher: async (u) => { opened.push(new URL(u).hostname); return { info: P.parseFooter("") }; } });
+  assert.deepEqual(opened.sort(), ["busy.kr", "down.kr", "timeout.kr"]);
 });
