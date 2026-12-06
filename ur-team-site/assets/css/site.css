@@ -4228,7 +4228,7 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 }
 @media (max-width: 860px) {
   .mkv-st3 { grid-template-columns: 1fr; gap: 30px; max-width: 420px; }
-  .mkv-st3__scr { height: 150px; }
+  .mkv-st3__scr { height: auto; min-height: 150px; }
   .mkv-st3 > li + li::before { left: 50%; top: -22px; margin-left: -5px; transform: rotate(135deg); }
   .mkv-vd { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
