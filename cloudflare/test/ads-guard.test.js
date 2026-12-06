@@ -1130,3 +1130,14 @@ test("검토 반영: 시장 달력 날짜가 이상하면 한도를 넓히지 �
   for (const n of ["코인세탁", "코인노래방", "사출성형", "한방에 해결", "국회의원 사무실", "보험처리 정비"]) assert.equal(A.regulatedOf({ name: n }), "", n);
   for (const n of ["강남성형외과", "연세치과의원", "햇살론 대출", "가상자산 거래"]) assert.notEqual(A.regulatedOf({ name: n }), "", n);
 });
+
+test("전환 추적 없는 계정(efficiency) · 문의 계정(leads)은 마진 모름이어도 '기준선 리포트' 조건에 막히지 않음", async () => {
+  await A.syncClients(env.DB, [{ id: "5206", name: "추적없음" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET autopilot=1, margin_confirmed=0, margin_unknown=1, autopilot_on_at='2026-01-01', baseline=? WHERE customer_id='5206'",
+    JSON.stringify({ roas: 0, ctr: 2, cvr: 0, cpa: 0, cpc: 400, since: "2026-11-01", until: "2026-11-28", mode: "efficiency" }));
+  const c = await A.getClient(env.DB, "5206");
+  const rep = { generatedAt: new Date().toISOString(), mode: "efficiency", alerts: [], settings: { step: 0.2, baselineRoas: 0, marginConfirmed: false }, period: { days: 28 }, totals: { cost: 100000 }, items: [] };
+  await A.saveReport(env.DB, "5206", rep, JSON.stringify(rep));
+  const r = await runAP(envKeys, env.DB, c, "bids", {});
+  assert.doesNotMatch(String(r.skipped || ""), /기준선/, JSON.stringify(r));
+});

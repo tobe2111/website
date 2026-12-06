@@ -1659,7 +1659,9 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   if (!report) return { ok: true, skipped: "리포트 없음", done: [] };
   // 마진율을 모르는 고객은 '기준선으로 판단한 리포트'로만 움직임 — 기준선이 막 잡힌 날의 리포트는 기본 마진(25%)으로 판단한 것이라 다음 실행부터
   const rs = report.settings || {};
-  if (!client.margin_confirmed && !(Number(rs.baselineRoas) > 0) && !rs.marginConfirmed)
+  // 매출로 판단하는 계정(profit)만 해당 — 전환 추적이 없거나(efficiency) 문의로 판단하는(leads) 계정은 마진을 쓰지 않아
+  // 기준선 ROAS 가 늘 0 이라, 예전엔 이 조건에 걸려 자동 운영이 영영 시작되지 않았음 (12-06 첫 실행에서 발견)
+  if ((report.mode || "profit") === "profit" && !client.margin_confirmed && !(Number(rs.baselineRoas) > 0) && !rs.marginConfirmed)
     return { ok: true, skipped: "기준선(시작 전 성과)으로 판단한 리포트가 아직 없음 — 다음 실행부터", done: [] };
   const genAt = Date.parse(report.generatedAt || "");
   if (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY)
