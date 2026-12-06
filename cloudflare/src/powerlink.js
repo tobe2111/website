@@ -150,7 +150,7 @@ export async function addKeyword(db, raw, { auto = false } = {}) {
   const had = await D.first(db, "SELECT keyword FROM powerlink_keywords WHERE keyword=?", kw);
   if (had) return { error: `"${kw}" 는 이미 등록돼 있습니다.` };
   if (n >= MAX_KEYWORDS) return { error: `키워드는 ${MAX_KEYWORDS}개까지 등록할 수 있습니다. 안 쓰는 키워드를 먼저 빼 주세요.` };
-  await D.run(db, "INSERT INTO powerlink_keywords (keyword, created_at, auto) VALUES (?, datetime('now'), ?)", kw, auto ? 1 : 0);
+  await D.run(db, "INSERT INTO powerlink_keywords (keyword, created_at, auto) VALUES (?, datetime('now'), ?)", kw, auto === true ? 1 : Number(auto) | 0);
   return { keyword: kw };
 }
 
@@ -322,6 +322,7 @@ export function toCsv(rows, { bom = true } = {}) {
 // 네이버를 부르는 일일 작업과 겹치지 않게 5분 크론에서 몇 곳씩 나눠 연다(하위 요청 한도 · 상대 서버 부담).
 export const FOOTER_PER_TICK = 8;     // 5분마다 여는 홈페이지 수 → 하루 최대 약 2,300곳 (한 곳에 최대 4번 열어 8 × 4 = 32)
 export const FOOTER_REFRESH_DAYS = 30; // 한 번 읽은 곳은 30일 뒤에 다시 본다
+export const FOOTER_RETRY_DAYS = 3;    // 잠깐 안 열렸던 곳(시간 초과 · 서버 오류 · 요청 몰림)은 3일 뒤에 다시 — 실측 12-06: 약 50곳
 const FOOTER_MAX_BYTES = 1_500_000;
 
 const BLOCKED = /^(localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[|::1|metadata\.|.*\.local$|.*\.internal$)/i;
@@ -575,8 +576,10 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = FOOTER
     await D.setSetting(db, "powerlink_footer_v", FOOTER_VERSION);
   }
   const rows = await D.all(db, `SELECT key, url, biz_no, email FROM powerlink_ads
-    WHERE footer_at = '' OR footer_at < datetime('now', ?) ORDER BY (footer_at = '') DESC, last_seen DESC LIMIT ?`,
-    `-${FOOTER_REFRESH_DAYS} days`, limit * 3);
+    WHERE footer_at = '' OR footer_at < datetime('now', ?)
+      OR (footer_at < datetime('now', ?) AND (footer_error LIKE '접속 실패%' OR footer_error LIKE '응답 5%' OR footer_error = '응답 429'))
+    ORDER BY (footer_at = '') DESC, last_seen DESC LIMIT ?`,
+    `-${FOOTER_REFRESH_DAYS} days`, `-${FOOTER_RETRY_DAYS} days`, limit * 3);
   const mode = await footerMode(db); // 'contract' 면 계약으로 수집 동의 확보 — 하단 이메일을 전부 수집(운영사가 콘솔에서 켠다)
   const consent = mode.on ? null : await consentSet(db);
   let done = 0, found = 0;
@@ -683,7 +686,16 @@ export const AUTO_DEFAULT = {
   // 유어팀 제품을 살 업체가 광고하는 업종 — 모집 랜딩(프랜차이즈 본사) · 광고 대행(광고비 큰 지역 업체) · 전자계약(계약 많은 업종)
   seeds: ["창업", "가맹", "프랜차이즈", "임플란트", "치아교정", "변호사", "인테리어", "이사", "렌탈", "학원"],
   target: 150,
+  // 2026-12-06 대표 "상품 키워드도 넣어줘" — 스마트스토어가 아닌 자사 쇼핑몰이 파워링크 · 쇼핑검색광고를 많이 하는 상품군.
+  // 업종 키워드와 자리를 다투지 않게 따로 목표를 둔다(auto=2 로 표시).
+  shopSeeds: ["화장품", "스킨케어", "건강기능식품", "영양제", "다이어트", "여성의류", "남성의류", "가방", "신발", "안경",
+    "가구", "매트리스", "조명", "반려동물용품", "캠핑용품", "골프용품", "유아용품", "주방용품", "커피", "꽃배달"],
+  shopTarget: 100,
 };
+export const AUTO_TRACK = { biz: 1, shop: 2 }; // powerlink_keywords.auto — 1 업종 · 2 상품
+// 대형몰 · 플랫폼 이름이 든 키워드(쿠팡 원피스 · 무신사 세일)는 그 몰 광고만 잔뜩 붙어 자사몰 광고주가 안 모인다
+const BIG_MALL_WORDS = /(쿠팡|무신사|지마켓|G마켓|11번가|옥션|위메프|티몬|올리브영|마켓컬리|컬리|에이블리|지그재그|29cm|오늘의집|네이버|스마트스토어|알리|테무|이마트|SSG|롯데온|하이마트|다이소)/i;
+export const excludedKeyword = (kw) => BIG_MALL_WORDS.test(String(kw || ""));
 export const AUTO_MIN_ADS = 5;        // 자동 키워드가 살아남는 평균 광고 수
 export const AUTO_GRACE_DAYS = 7;     // 넣고 이만큼은 지켜본 뒤 판단
 export const AUTO_EVERY_DAYS = 1;     // 매일 09시 일일 작업에서
@@ -695,11 +707,14 @@ export async function autoSettings(db) {
   try { v = JSON.parse((await D.getSetting(db, AUTO_KEY)) || "{}"); } catch {}
   return { ...AUTO_DEFAULT, ...v };
 }
-export async function saveAutoSettings(db, { on, seeds, target }) {
+export async function saveAutoSettings(db, { on, seeds, target, shopSeeds, shopTarget }) {
   const cur = await autoSettings(db);
-  const list = [...new Set(String(seeds ?? cur.seeds.join(",")).split(/[,\n]/).map((s) => s.replace(/\s+/g, "").slice(0, 30)).filter(Boolean))].slice(0, 20);
+  const words = (v, fallback) => { const l = [...new Set(String(v ?? fallback.join(",")).split(/[,\n]/).map((s) => s.replace(/\s+/g, "").slice(0, 30)).filter(Boolean))].slice(0, 20); return l.length ? l : fallback; };
   const t = Math.max(1, Math.min(MAX_KEYWORDS, Math.floor(Number(target) || cur.target)));
-  const next = { ...cur, on: !!on, seeds: list.length ? list : cur.seeds, target: t };
+  // 상품 목표는 0 도 된다(상품 키워드를 안 쓰려면 0). 두 갈래 합이 등록 상한을 넘지 않게
+  const st0 = shopTarget === undefined || shopTarget === null || shopTarget === "" ? cur.shopTarget : Math.floor(Number(shopTarget));
+  const st = Math.max(0, Math.min(MAX_KEYWORDS - t, Number.isFinite(st0) ? st0 : cur.shopTarget));
+  const next = { ...cur, on: !!on, seeds: words(seeds, cur.seeds), target: t, shopSeeds: words(shopSeeds, cur.shopSeeds), shopTarget: st };
   await D.setSetting(db, AUTO_KEY, JSON.stringify(next));
   return next;
 }
@@ -714,9 +729,9 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
   if (!force && !failedLast && cfg.last && nowMs - Date.parse(cfg.last) < (AUTO_EVERY_DAYS - 0.5) * 86400e3) return { skipped: "not-due" };
   const today = kstToday(nowMs);
   // ① 빼기 — 지켜본 기간이 지난 자동 키워드 가운데, 최근 2주 하루 평균 광고 수가 적은 것
-  const old = await D.all(db, `SELECT k.keyword, k.last_error,
+  const old = await D.all(db, `SELECT k.keyword, k.last_error, k.auto,
       (SELECT COUNT(*) * 1.0 / MAX(1, COUNT(DISTINCT h.day)) FROM powerlink_hits h WHERE h.keyword = k.keyword AND h.day >= date(?, ?)) AS avg_ads
-    FROM powerlink_keywords k WHERE k.auto = 1 AND k.created_at <= datetime(?, ?)`,
+    FROM powerlink_keywords k WHERE k.auto >= 1 AND k.created_at <= datetime(?, ?)`,
     today, `-${AUTO_GRACE_DAYS} days`, new Date(nowMs).toISOString().slice(0, 19).replace("T", " "), `-${AUTO_GRACE_DAYS} days`);
   const removed = [];
   for (const k of old) {
@@ -724,45 +739,49 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
       await removeKeyword(db, k.keyword); removed.push(k.keyword);
     }
   }
-  // ①-2 갈아 끼우기 — 목표가 이미 꽉 찼으면, 지켜본 기간이 지난 자동 키워드 중 광고가 가장 적게 붙는 몇 개를 비운다
-  //      (그 자리에 더 큰 후보가 들어온다. 그래서 날마다 조금씩 광고비가 큰 쪽으로 옮겨 간다)
-  {
-    const autoNow = (await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_keywords WHERE auto = 1")).n;
-    if (autoNow >= cfg.target) {
-      const weak = old.filter((k) => !removed.includes(k.keyword)).sort((a, b) => (a.avg_ads || 0) - (b.avg_ads || 0)).slice(0, AUTO_ROTATE_PER_DAY);
-      for (const k of weak) if ((k.avg_ads || 0) < 15) { await removeKeyword(db, k.keyword); removed.push(k.keyword); }
-    }
-  }
-  // ② 채우기 — 씨앗: 운영사가 정한 업종 단어 + 지금까지 광고가 가장 많이 붙은 키워드(눈덩이처럼 새 키워드를 찾아 나간다)
-  const strong = (await D.all(db, `SELECT keyword, COUNT(*) * 1.0 / MAX(1, COUNT(DISTINCT day)) AS a FROM powerlink_hits
-      WHERE day >= date(?, '-7 days') AND rank < ? GROUP BY keyword ORDER BY a DESC LIMIT 10`, today, SHOP_RANK)).map((r) => r.keyword.replace(/\s+/g, ""));
-  const seeds = [...new Set([...cfg.seeds, ...strong])].slice(0, AUTO_MAX_SEEDS);
-  const kws = await listKeywords(db);
-  const have = new Set(kws.map((k) => k.keyword));
-  let autoN = kws.filter((k) => k.auto).length;
-  let room = Math.min(cfg.target - autoN, MAX_KEYWORDS - kws.length);
+  // 두 갈래(업종 · 상품)를 따로 채운다 — 상품 키워드는 클릭이 커서 한데 섞으면 업종 키워드 자리를 다 가져간다
+  const tracks = [
+    { auto: AUTO_TRACK.biz, seeds: cfg.seeds, target: cfg.target },
+    { auto: AUTO_TRACK.shop, seeds: cfg.shopSeeds || [], target: cfg.shopTarget | 0 },
+  ];
+  const dropped = new Set([...(cfg.dropped || []), ...removed]); // 방금 뺀 것도 바로 막는다
   const added = [];
   let error = "";
-  if (room > 0) {
+  for (const tr of tracks) {
+    // ①-2 갈아 끼우기 — 목표가 이미 꽉 찼으면, 지켜본 기간이 지난 자동 키워드 중 광고가 가장 적게 붙는 몇 개를 비운다
+    //      (그 자리에 더 큰 후보가 들어온다. 그래서 날마다 조금씩 광고비가 큰 쪽으로 옮겨 간다)
+    const autoNow = (await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_keywords WHERE auto = ?", tr.auto)).n;
+    if (tr.target > 0 && autoNow >= tr.target) {
+      const weak = old.filter((k) => (k.auto | 0) === tr.auto && !removed.includes(k.keyword)).sort((a, b) => (a.avg_ads || 0) - (b.avg_ads || 0)).slice(0, AUTO_ROTATE_PER_DAY);
+      for (const k of weak) if ((k.avg_ads || 0) < 15) { await removeKeyword(db, k.keyword); removed.push(k.keyword); dropped.add(k.keyword); }
+    }
+    if (!tr.target || !tr.seeds.length) continue;
+    // ② 채우기 — 씨앗: 운영사가 정한 단어 + 이 갈래에서 지금까지 광고가 가장 많이 붙은 키워드(눈덩이처럼 새 키워드를 찾아 나간다)
+    const strong = (await D.all(db, `SELECT h.keyword, COUNT(*) * 1.0 / MAX(1, COUNT(DISTINCT h.day)) AS a FROM powerlink_hits h
+        JOIN powerlink_keywords k ON k.keyword = h.keyword
+        WHERE h.day >= date(?, '-7 days') AND (k.auto = ? OR (? = 1 AND k.auto = 0)) GROUP BY h.keyword ORDER BY a DESC LIMIT 10`, today, tr.auto, tr.auto)).map((r) => r.keyword.replace(/\s+/g, ""));
+    const seeds = [...new Set([...tr.seeds, ...strong])].slice(0, AUTO_MAX_SEEDS);
+    const kws = await listKeywords(db);
+    const have = new Set(kws.map((k) => k.keyword));
+    let room = Math.min(tr.target - kws.filter((k) => (k.auto | 0) === tr.auto).length, MAX_KEYWORDS - kws.length);
+    if (room <= 0) continue;
     const pool = new Map();
-    var noKey = false;
     for (let i = 0; i < seeds.length; i += 5) {
       const r = await suggestKeywords(env, seeds.slice(i, i + 5).join(","), { fetchImpl, db });
-      if (r.error) { error = r.error; noKey = !!r.noKey; break; }
+      if (r.error) { error = r.error; break; }
       for (const k of r.list) if (!pool.has(k.keyword) || pool.get(k.keyword).spend < k.spend) pool.set(k.keyword, k);
     }
-    // 추천을 하나도 못 받았으면(열쇠 없음 · 네이버 오류 · 빈 응답) 업종 단어 자체를 키워드로 넣는다 — 추천은 못 해도 수집은 시작되게
-    if (!pool.size) for (const seed of cfg.seeds) pool.set(seed, { keyword: seed, depth: AUTO_MIN_ADS * 2, searches: 0, spend: 0 });
+    // 추천을 하나도 못 받았으면(열쇠 없음 · 네이버 오류 · 빈 응답) 단어 자체를 키워드로 넣는다 — 추천은 못 해도 수집은 시작되게
+    if (!pool.size) for (const seed of tr.seeds) pool.set(seed, { keyword: seed, depth: AUTO_MIN_ADS * 2, searches: 0, spend: 0 });
     // 광고비가 큰 순(클릭 × 광고 수) → 광고 수 → 검색 수. 한 번 빠진 키워드는 다시 넣지 않는다
-    const dropped = new Set([...(cfg.dropped || []), ...removed]); // 방금 뺀 것도 바로 막는다
     for (const k of [...pool.values()].sort((a, b) => (b.spend || 0) - (a.spend || 0) || b.depth - a.depth || b.searches - a.searches)) {
       if (room <= 0) break;
-      if (have.has(k.keyword) || dropped.has(k.keyword) || k.depth < AUTO_MIN_ADS * 2) continue;
-      const r = await addKeyword(db, k.keyword, { auto: true });
-      if (!r.error) { added.push(k.keyword); room--; }
+      if (have.has(k.keyword) || dropped.has(k.keyword) || k.depth < AUTO_MIN_ADS * 2 || excludedKeyword(k.keyword)) continue;
+      const r = await addKeyword(db, k.keyword, { auto: tr.auto });
+      if (!r.error) { added.push(k.keyword); have.add(k.keyword); room--; }
     }
   }
-  const next = { ...cfg, last: new Date(nowMs).toISOString(), lastAdded: added.length, lastRemoved: removed.length, lastError: error,
+  const next = { ...cfg, last: new Date(nowMs).toISOString(), lastAdded: added.length, lastRemoved: removed.length, lastError: error, shopStarted: true,
     dropped: [...new Set([...(cfg.dropped || []), ...removed])].slice(-500) };
   await D.setSetting(db, AUTO_KEY, JSON.stringify(next));
   return { added, removed, error };
@@ -775,8 +794,10 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
  */
 export async function ensureKeywords(env, { fetchImpl, nowMs = Date.now() } = {}) {
   const n = (await D.first(env.DB, "SELECT COUNT(*) AS n FROM powerlink_keywords")).n;
-  if (n > 0) return { skipped: "has-keywords" };
   const cfg = await autoSettings(env.DB);
+  // 상품 갈래를 새로 켰으면(아직 한 번도 안 채움) 다음 날 09시를 기다리지 않고 지금 한 번 채운다
+  const shopFirst = cfg.on && (cfg.shopTarget | 0) > 0 && !cfg.shopStarted;
+  if (n > 0 && !shopFirst) return { skipped: "has-keywords" };
   if (!cfg.on) return { skipped: "off" };
   return runAutoKeywords(env, { force: true, fetchImpl, nowMs });
 }
