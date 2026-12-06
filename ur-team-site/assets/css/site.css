@@ -3736,3 +3736,261 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
   .p3v-band::after { display: none; }
 }
 /* ── p3v 끝 ── */
+
+/* ── mkv: 마케팅 페이지 그림 ── (2026-12, /marketing/ 허브 · 네이버 마케팅 · 병원 마케팅)
+   - 글 대신 그림: 채널 고르기(mkv-pick) · 채널 묶음 타일(mkv-tiles) · 진행 띠(mkv-band) · 사실 칩(mkv-facts)
+     · 원칙 그림 카드(mkv-why) · AI 운영 고리(mkv-loop) · 검색 화면(mkv-serp) · 검색어 → 채널(mkv-route)
+     · 업종별 조합(mkv-combo) · 비용 타일(mkv-cost) · 하지 않는 것(mkv-no) · 의료광고 ✕/○(mkv-rules) · 안전장치(mkv-safe)
+   - 색은 마케팅 사업부 그대로: 파랑 var(--accent) · 남색 #0a1430 · 옅은 파랑 #f2f5ff · #dbe5ff (rf-ai · rf-pay · gw-door--mk 와 같은 말씨)
+   - 움직임은 CSS 만. data-reveal 이 붙인 .is-in 안에서만 돌고(화면 밖이면 site.js 가 .is-in 을 떼어 멈춤), 움직임 줄이기면 완성된 그림으로 멈춘다
+   - 이 덩어리는 mkv- 이름만 쓰고 앞 규칙을 고치지 않는다 */
+.mkv-i { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.mkv-ic { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 12px; background: #eef2ff; color: var(--accent); }
+.mkv-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.mkv-pills li { display: flex; min-width: 0; }
+.mkv-pills a, .mkv-pills span { display: inline-flex; align-items: center; min-height: 32px; padding: 5px 11px; border: 1px solid #c8d4f7; border-radius: 999px; background: #fff; font-size: 14px; font-weight: 500; line-height: 1.35; color: var(--ink-2); word-break: keep-all; }
+.mkv-pills a { color: var(--accent-ink); transition: background .2s, border-color .2s, color .2s; }
+.mkv-pills a:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.mkv-cap { margin-top: 12px; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.mkv-cap a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+.mkv-sub { margin: clamp(28px, 3vw, 40px) 0 14px; font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+
+/* 채널 고르기: 9가지 → 업종 · 지역 · 예산 → 필요한 것만 */
+.mkv-pick { margin: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) auto minmax(0, .9fr) auto minmax(0, 1fr); align-items: center; gap: 14px; padding: clamp(18px, 2.4vw, 28px); background: #f2f5ff; border-radius: var(--r); }
+.mkv-pick__all { display: flex; flex-wrap: wrap; gap: 6px; }
+.mkv-pick__all span { padding: 6px 10px; border-radius: 999px; background: #fff; border: 1px solid #d5ddf3; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.mkv-pick__all span.on { border-color: var(--accent); color: var(--accent-ink); }
+.mkv-pick__sieve { position: relative; display: grid; justify-items: center; gap: 8px; padding: 16px 14px; overflow: hidden; border-radius: 14px; background: #0a1430; color: #fff; text-align: center; }
+.mkv-pick__sieve b { font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
+.mkv-pick__sieve small { font-size: 12.5px; color: #b9cbff; }
+.mkv-pick__sieve .mkv-i { width: 30px; height: 30px; color: #7fa0ff; }
+.mkv-pick__sieve::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 40%; background: linear-gradient(180deg, transparent, rgba(127, 160, 255, .28), transparent); transform: translateY(-110%); }
+.mkv-pick__out { display: grid; gap: 8px; }
+.mkv-pick__out span { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: var(--r); background: #fff; border-left: 3px solid var(--accent); font-size: 14.5px; font-weight: 600; color: var(--ink); box-shadow: 0 10px 24px -18px rgba(15, 23, 42, .5); }
+.mkv-pick__out .mkv-i { width: 18px; height: 18px; color: #16a34a; stroke-width: 2.4; }
+.mkv-arw { width: 28px; height: 28px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mkv-pick figcaption { grid-column: 1 / -1; padding-top: 12px; border-top: 1px dashed #c8d4f7; font-size: 14px; color: var(--muted); }
+
+/* 채널 묶음 타일 · 사실 타일 */
+.mkv-tiles { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.mkv-tile { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 18px; background: #fff; border: 1px solid var(--line); border-radius: var(--r); }
+.mkv-tile__hd { display: flex; align-items: center; gap: 12px; }
+.mkv-tile__hd b { font-size: 16.5px; font-weight: 600; letter-spacing: -.02em; line-height: 1.35; }
+.mkv-tile > p { font-size: 14px; line-height: 1.6; color: var(--muted); }
+.mkv-tile > p a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+.mkv-tile--dark { background: #0a1430; border-color: #0a1430; color: #fff; }
+.mkv-tile--dark .mkv-ic { background: rgba(255, 255, 255, .1); color: #b9cbff; }
+.mkv-tile--dark > p { color: #c3cde6; }
+.mkv-facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.mkv-facts li { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #fff; border: 1px solid var(--line); border-radius: var(--r); font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.mkv-facts li b { display: block; color: var(--ink); font-weight: 600; }
+.mkv-facts li small { display: block; font-size: 13.5px; color: var(--muted); }
+
+/* 진행 띠: 아이콘 동그라미 + 지나가는 빛 */
+.mkv-band { --n: 5; position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.mkv-band::before, .mkv-band::after { content: ""; position: absolute; left: calc(50% / var(--n)); right: calc(50% / var(--n)); top: 31px; height: 2px; background: #c8d4f7; }
+.mkv-band::after { top: 30px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--accent) 50%, transparent) no-repeat -30% 0 / 22% 100%; opacity: 0; }
+.mkv-band li { position: relative; padding: 0 6px; text-align: center; }
+.mkv-band i { position: relative; z-index: 1; display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 50%; background: #fff; border: 2px solid var(--accent); color: var(--accent); }
+.mkv-band i::after { content: ""; position: absolute; inset: -2px; border: 2px solid var(--accent); border-radius: 50%; opacity: 0; }
+.mkv-band .mkv-i { width: 28px; height: 28px; }
+.mkv-band li:last-child i { background: var(--accent); color: #fff; }
+.mkv-band b { display: block; font-size: 15.5px; font-weight: 600; letter-spacing: -.02em; line-height: 1.35; word-break: keep-all; }
+.mkv-band span { display: block; margin-top: 4px; font-size: 13.5px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
+
+/* 원칙: 움직이는 작은 그림 + 한 줄 */
+.mkv-why { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.mkv-why li { grid-column: span 2; display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: var(--r); }
+.mkv-why li:nth-child(n+4) { grid-column: span 3; }
+.mkv-why__pic { display: block; width: 100%; height: 96px; border-radius: 10px; background: #f2f5ff; }
+.mkv-why__n { font-size: 13px; font-weight: 700; color: var(--accent-ink); }
+.mkv-why h3 { font-size: 18px; font-weight: 600; letter-spacing: -.025em; line-height: 1.4; }
+.mkv-why p { font-size: 14.5px; line-height: 1.6; color: var(--muted); }
+.mkv-ln { fill: none; stroke: #0a1430; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.mkv-lnB { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.mkv-fB { fill: var(--accent); }
+.mkv-fL { fill: #c8d4f7; }
+.mkv-fW { fill: #fff; stroke: #0a1430; stroke-width: 2; stroke-linejoin: round; }
+.mkv-tx { font-size: 12px; font-weight: 700; fill: #0a1430; }
+.mkv-txW { font-size: 12px; font-weight: 700; fill: #fff; }
+.mkv-bar { transform-box: fill-box; transform-origin: 50% 100%; }
+.mkv-row { transform-box: fill-box; transform-origin: 0 50%; }
+.mkv-pop { transform-box: fill-box; transform-origin: center; }
+.mkv-draw { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.mkv-lit { fill: #8eaaf6; }
+
+/* AI 운영 고리: 가져오기 → 빼기 → 고르기 → 아침 보고 */
+.mkv-loop { margin: 18px 0 0; padding: 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; background: #f2f5ff; border-radius: var(--r); list-style: none; }
+.mkv-loop li { position: relative; display: grid; justify-items: center; gap: 6px; padding: 12px 6px; text-align: center; background: #fff; border-radius: var(--r); font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--ink); word-break: keep-all; }
+.mkv-loop li small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.mkv-loop li + li::before { content: ""; position: absolute; left: -7px; top: 50%; width: 6px; height: 6px; border-top: 2px solid var(--accent); border-right: 2px solid var(--accent); transform: translate(0, -50%) rotate(45deg); }
+.mkv-loop .mkv-ic { width: 38px; height: 38px; border-radius: 10px; }
+.mkv-loop li::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; }
+.mkv-verd { position: relative; display: block; height: 22px; width: 64px; }
+.mkv-verd em { position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--r); font-style: normal; font-size: 12px; font-weight: 700; opacity: 0; }
+.mkv-verd em:first-child { opacity: 1; }
+.mkv-verd .is-up { background: #e6f6ec; color: #116b35; }
+.mkv-verd .is-keep { background: #eef1f6; color: #3d4654; }
+.mkv-verd .is-down { background: #fff1e8; color: #a3470c; }
+.mkv-verd .is-off { background: #fdecec; color: #a32020; }
+
+/* 네이버 통합 검색 화면 + 검색어 → 시작 채널 */
+.mkv-nv { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: center; }
+.mkv-serp { margin: 0; padding: 14px 12px 16px; border: 2px solid #0a1430; border-radius: 26px; background: #fff; box-shadow: 0 24px 50px -32px rgba(15, 23, 42, .5); }
+.mkv-serp__q { display: flex; align-items: center; gap: 8px; margin: 4px 4px 10px; padding: 8px 10px; border: 2px solid #03c75a; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.mkv-serp__q .mkv-i { width: 16px; height: 16px; color: #02863c; stroke-width: 2.4; }
+.mkv-serp__q u { text-decoration: none; display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; max-width: 12em; }
+.mkv-serp ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mkv-serp li { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #f4f5f7; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.mkv-serp li i { flex: 1; display: grid; gap: 4px; }
+.mkv-serp li i::before, .mkv-serp li i::after { content: ""; display: block; height: 5px; border-radius: 3px; background: #dfe3e8; }
+.mkv-serp li i::after { width: 60%; }
+.mkv-serp li b { min-width: 4.6em; font-weight: 600; }
+.mkv-serp li::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--accent); border-radius: 10px; opacity: 0; }
+.mkv-serp figcaption { margin: 10px 4px 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.mkv-route { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.mkv-route li { display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, .8fr); align-items: center; gap: 8px; }
+.mkv-route__q { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-radius: 999px; font-size: 14.5px; font-weight: 500; color: var(--ink-2); word-break: keep-all; }
+.mkv-route__q .mkv-i { width: 18px; height: 18px; color: var(--muted); }
+.mkv-route__a { padding: 12px 14px; border-radius: var(--r); background: #0a1430; color: #fff; font-size: 15px; font-weight: 600; text-align: center; word-break: keep-all; }
+.mkv-route__a a { color: #fff; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .4); text-underline-offset: 4px; }
+.mkv-route .mkv-arw { justify-self: center; }
+
+/* 하지 않는 것 / 정직한 한계 */
+.mkv-no { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+.mkv-no li { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px; background: #fff; border: 1px solid var(--line); border-radius: var(--r); font-size: 14px; line-height: 1.55; color: var(--muted); }
+.mkv-no li > b { font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--ink); letter-spacing: -.02em; }
+.mkv-x { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #fdecec; color: #a32020; }
+.mkv-x .mkv-i { width: 20px; height: 20px; stroke-width: 2.6; }
+.mkv-x--i { background: #eef2ff; color: var(--accent-ink); }
+.mkv-no--chips { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.mkv-no--chips li { flex-direction: row; align-items: center; padding: 10px 12px; font-size: 14px; font-weight: 500; color: var(--ink-2); }
+.mkv-no--chips .mkv-x { width: 30px; height: 30px; }
+.mkv-no--chips .mkv-x .mkv-i { width: 15px; height: 15px; }
+
+/* 안전장치: 기록 · 늘리는 폭 · 계정 */
+.mkv-safe { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.mkv-safe li { display: flex; gap: 14px; align-items: flex-start; padding: 16px; background: #f2f5ff; border-radius: var(--r); font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.mkv-safe li b { display: block; margin-bottom: 2px; font-size: 15.5px; font-weight: 600; color: var(--ink); }
+.mkv-safe .mkv-ic { background: #fff; }
+
+/* 업종별 조합: 순서대로 켜지는 채널 */
+.mkv-combo { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mkv-combo > li { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: var(--r); }
+.mkv-combo__k { display: flex; align-items: center; gap: 10px; font-size: 16.5px; font-weight: 600; letter-spacing: -.02em; }
+.mkv-combo ol { counter-reset: mkvc; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
+.mkv-combo ol li { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #f2f5ff; font-size: 14px; font-weight: 600; color: var(--accent-ink); }
+.mkv-combo ol li { counter-increment: mkvc; }
+.mkv-combo ol li::before { content: counter(mkvc); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: var(--accent-ink); box-shadow: inset 0 0 0 1.5px currentColor; font-size: 11.5px; font-weight: 700; }
+.mkv-combo ol li + li::after { content: ""; position: absolute; left: -15px; top: 50%; width: 6px; height: 6px; border-top: 2px solid #8eaaf6; border-right: 2px solid #8eaaf6; transform: translate(0, -50%) rotate(45deg); }
+.mkv-combo > li > p { font-size: 14.5px; line-height: 1.6; color: var(--muted); }
+.mkv-combo > li > p a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* 비용 타일 */
+.mkv-cost { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.mkv-cost li { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 18px; background: #fff; border: 1px solid var(--line); border-radius: var(--r); }
+.mkv-cost__hd { display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
+.mkv-cost__v { font-size: 22px; font-weight: 700; letter-spacing: -.03em; color: var(--accent-ink); line-height: 1.25; }
+.mkv-cost li > p { font-size: 14px; line-height: 1.55; color: var(--muted); }
+.mkv-cost .is-zero { grid-row: span 2; justify-content: center; background: #0a1430; border-color: #0a1430; color: #fff; }
+.mkv-cost .is-zero .mkv-ic { background: rgba(255, 255, 255, .1); color: #b9cbff; }
+.mkv-cost .is-zero .mkv-cost__v { font-size: clamp(44px, 5vw, 64px); color: #fff; }
+.mkv-cost .is-zero .mkv-cost__v s { margin-right: 10px; font-size: 18px; font-weight: 500; color: #9fb0d6; }
+.mkv-cost .is-zero > p { color: #c3cde6; }
+.mkv-cost li:last-child:not(.is-zero) { grid-column: span 2; }
+
+/* 의료광고: ✕ 하지 않는 것 / ○ 대신 하는 것 */
+.mkv-rules { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.mkv-rules > li { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 18px; background: #fff; border: 1px solid var(--line); border-radius: var(--r); }
+.mkv-rules > li > b { font-size: 16.5px; font-weight: 600; letter-spacing: -.02em; }
+.mkv-rules p { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.mkv-rules p::before { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 13px; font-weight: 700; }
+.mkv-rules .no::before { content: "✕"; background: #fdecec; color: #a32020; }
+.mkv-rules .ok::before { content: "○"; background: #e6f6ec; color: #116b35; }
+.mkv-rules .no { color: var(--muted); }
+
+/* 움직임: 화면 안(.is-in)에서만 */
+@keyframes mkv-comet { 0% { opacity: 1; background-position: -30% 0; } 100% { opacity: 1; background-position: 130% 0; } }
+@keyframes mkv-cometY { 0% { opacity: 1; background-position: 0 -30%; } 100% { opacity: 1; background-position: 0 130%; } }
+@keyframes mkv-ping { 0% { opacity: 0; transform: none; } 2% { opacity: .9; transform: none; } 22% { opacity: 0; transform: scale(1.45); } 100% { opacity: 0; transform: scale(1.45); } }
+@keyframes mkv-scan { 0% { transform: translateY(-110%); } 100% { transform: translateY(260%); } }
+@keyframes mkv-dim { 0%, 100% { opacity: 1; } 45%, 70% { opacity: .35; } }
+@keyframes mkv-in { 0%, 30% { opacity: 0; transform: translateX(-10px); } 42%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes mkv-nudge { 0%, 100% { transform: none; } 50% { transform: translateX(5px); } }
+@keyframes mkv-shrink { 0%, 12% { transform: scaleY(1); } 50%, 86% { transform: scaleY(var(--to, .4)); } 100% { transform: scaleY(1); } }
+@keyframes mkv-wr { 0%, 8% { transform: scaleX(0); } 22%, 88% { transform: none; } 100% { transform: scaleX(0); } }
+@keyframes mkv-pop { 0%, 8% { transform: scale(0); opacity: 0; } 16%, 86% { transform: none; opacity: 1; } 96%, 100% { transform: scale(0); opacity: 0; } }
+@keyframes mkv-lit { 0%, 100% { fill: #8eaaf6; } 30%, 80% { fill: var(--accent); } }
+@keyframes mkv-draw { 0%, 6% { stroke-dashoffset: 1; } 45%, 88% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 1; } }
+@keyframes mkv-rot { to { transform: rotate(360deg); } }
+@keyframes mkv-prog { 0% { transform: scaleX(0); opacity: 1; } 24% { transform: scaleX(1); opacity: 1; } 25%, 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes mkv-verd { 0%, 2% { opacity: 0; } 4%, 23% { opacity: 1; } 25%, 100% { opacity: 0; } }
+@keyframes mkv-hl { 0%, 2% { opacity: 0; } 5%, 17% { opacity: 1; } 20%, 100% { opacity: 0; } }
+@keyframes mkv-type { 0%, 4% { max-width: 0; } 30%, 100% { max-width: 12em; } }
+@keyframes mkv-chip { 0%, 10% { background: #f2f5ff; color: var(--accent-ink); } 18%, 85% { background: var(--accent); color: #fff; } 100% { background: #f2f5ff; color: var(--accent-ink); } }
+@keyframes mkv-stamp { 0%, 10% { transform: scale(1.5) rotate(-20deg); opacity: 0; } 18%, 90% { transform: none; opacity: 1; } 100% { transform: none; opacity: 1; } }
+
+.mkv-band.is-in::after { animation: mkv-comet 6s linear infinite; }
+.mkv-band.is-in i::after { animation: mkv-ping 6s calc(.3s + var(--k, 0) * (5.4s / var(--n))) infinite both; }
+.mkv-pick.is-in .mkv-pick__sieve::after { animation: mkv-scan 2.4s linear infinite; }
+.mkv-pick.is-in .mkv-pick__all span:not(.on) { animation: mkv-dim 6s ease-in-out infinite; }
+.mkv-pick.is-in .mkv-pick__out span { animation: mkv-in 6s var(--ease) calc(var(--k, 0) * .25s) infinite both; }
+.is-in .mkv-arw { animation: mkv-nudge 1.6s ease-in-out infinite; }
+.is-in .mkv-bar { animation: mkv-shrink 6s var(--ease) calc(var(--k, 0) * .15s) infinite both; }
+.is-in .mkv-row { animation: mkv-wr 6s var(--ease) calc(var(--k, 0) * .3s) infinite both; }
+.is-in .mkv-pop { animation: mkv-pop 6s var(--ease) calc(var(--k, 0) * .9s) infinite both; }
+.is-in .mkv-lit { animation: mkv-lit 6s calc(var(--k, 0) * .8s) infinite both; }
+.is-in .mkv-draw { animation: mkv-draw 6s var(--ease) infinite both; }
+.is-in .mkv-spin { transform-box: fill-box; transform-origin: center; animation: mkv-rot 5s linear infinite; }
+.mkv-loop.is-in li::after { animation: mkv-prog 8s linear calc(var(--k, 0) * 2s) infinite both; }
+.mkv-loop.is-in .mkv-verd em { animation: mkv-verd 8s calc(var(--k, 0) * 2s) infinite both; }
+.mkv-loop.is-in .mkv-verd em:first-child { opacity: 0; }
+.mkv-nv.is-in .mkv-serp li::after { animation: mkv-hl 7.5s calc(var(--k, 0) * 1.5s) infinite both; }
+.mkv-nv.is-in .mkv-serp__q u { animation: mkv-type 7.5s steps(14, end) infinite both; }
+.mkv-combo.is-in ol li, .mkv-combo .is-in ol li { animation: mkv-chip 6s calc(var(--k, 0) * .7s) infinite both; }
+.mkv-no.is-in .mkv-x, .mkv-no .is-in .mkv-x { animation: mkv-stamp 1.2s var(--ease) calc(.2s + var(--k, 0) * .12s) both; }
+
+/* 폭에 따라 */
+@media (max-width: 1080px) {
+  .mkv-pick { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .mkv-pick__all { grid-column: 1 / -1; }
+  .mkv-pick > .mkv-arw:first-of-type { display: none; }
+  .mkv-why { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mkv-why li, .mkv-why li:nth-child(n+4) { grid-column: auto; }
+  .mkv-why li:last-child { grid-column: 1 / -1; }
+  .mkv-cost, .mkv-rules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .mkv-band { grid-template-columns: 1fr; row-gap: 16px; }
+  .mkv-band::before, .mkv-band::after { left: 25px; right: auto; top: 26px; bottom: 26px; width: 2px; height: auto; }
+  .mkv-band::after { left: 24px; width: 4px; background: linear-gradient(180deg, transparent, var(--accent) 50%, transparent) no-repeat 0 -30% / 100% 22%; }
+  .mkv-band.is-in::after { animation-name: mkv-cometY; }
+  .mkv-band li { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: 14px; align-items: center; padding: 0; text-align: left; }
+  .mkv-band i { grid-row: span 2; width: 52px; height: 52px; margin: 0; }
+  .mkv-band .mkv-i { width: 24px; height: 24px; }
+  .mkv-band span { margin-top: 2px; }
+  .mkv-band li > b:last-child { grid-row: span 2; align-self: center; }
+  .mkv-nv { grid-template-columns: 1fr; }
+  .mkv-serp { max-width: 340px; width: 100%; justify-self: center; }
+  .mkv-combo, .mkv-safe { grid-template-columns: 1fr; }
+  .mkv-loop { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mkv-loop li:nth-child(3)::before { display: none; }
+}
+@media (max-width: 600px) {
+  .mkv-pick { grid-template-columns: 1fr; justify-items: stretch; }
+  .mkv-pick > .mkv-arw { justify-self: center; transform: rotate(90deg); animation: none !important; }
+  .mkv-pick > .mkv-arw:first-of-type { display: block; }
+  .mkv-why, .mkv-cost, .mkv-rules { grid-template-columns: 1fr; }
+  .mkv-why__pic { height: 84px; }
+  .mkv-cost .is-zero { grid-row: auto; }
+  .mkv-cost li:last-child:not(.is-zero) { grid-column: auto; }
+  .mkv-route li { grid-template-columns: 1fr; gap: 6px; }
+  .mkv-route .mkv-arw { transform: rotate(90deg); animation: none !important; }
+  .mkv-tile, .mkv-why li, .mkv-combo > li, .mkv-cost li, .mkv-rules > li { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mkv-pick *, .mkv-pick *::after, .mkv-band *, .mkv-band *::after, .mkv-why *, .mkv-loop *, .mkv-loop *::after, .mkv-nv *, .mkv-nv *::after, .mkv-combo *, .mkv-no *, .mkv-arw { animation: none !important; transition: none !important; }
+  .mkv-band::after, .mkv-pick__sieve::after { display: none; }
+  .mkv-loop .mkv-verd em:first-child { opacity: 1; }
+}
+/* ── mkv 끝 ── */
