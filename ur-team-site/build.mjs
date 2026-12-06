@@ -295,6 +295,15 @@ const AREA = {
 const kst = (d) => (/^\d{4}-\d\d-\d\d$/.test(d) ? `${d}T09:00:00+09:00` : d);
 const intlPhone = (p) => "+82-" + String(p).replace(/^0/, "");
 const ORG_ID = BASE + "/#organization";
+// 두 사업부 (회사 정보 JSON-LD · llms.txt 가 함께 쓴다). 숫자 · 조건은 각 페이지에 적힌 그대로
+const DIVISIONS = [
+  { id: "marketing", hub: "/marketing/",
+    ko: { name: "유어팀 AI 마케팅 사업부", desc: "네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 광고 운영. 검색광고 대행비 0원, 쓴 광고비 일부 페이백. 바꾼 내용은 모두 기록되고 되돌릴 수 있습니다." },
+    en: { name: "UrTeam AI Marketing Division", desc: "Naver search ads checked and adjusted every morning by an AI marketer, with no agency fee on search ads and part of the ad spend paid back." } },
+  { id: "3d-printing", hub: "/3d-printing/",
+    ko: { name: "유어팀 3D프린팅 사업부", desc: "FDM · SLA 3D프린터 41대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 · 출력 대행. 파일을 올리면 예상 금액이 바로 나오고, 출력 5,000원부터입니다." },
+    en: { name: "UrTeam 3D Printing Division", desc: "3D printing production with 41 FDM and SLA printers for prototypes, parts and goods." } },
+];
 
 function organization(lang) {
   const t = T(lang), o = site.org || {};
@@ -322,6 +331,11 @@ function organization(lang) {
       ...(lang === "en" ? { alternateName: o.ceo } : o.ceoEn ? { alternateName: o.ceoEn } : {}), jobTitle: lang === "en" ? "CEO" : "대표" },
     areaServed: { "@type": "Country", name: lang === "en" ? "South Korea" : "대한민국" },
     knowsAbout: [...META[lang]].filter(([p, m]) => !m.noindex && (SERVICE.test(p) || p === "/3d-tools/")).map(([, m]) => shortName(m, lang)),
+    // 한 회사 · 두 사업부: AI 마케팅 사업부와 3D프린팅 사업부를 따로 적는다 (유통 · 수출은 아래 사업 분야 목록에만)
+    department: DIVISIONS.filter((d) => META[lang].has(d.hub)).map((d) => ({
+      "@type": "Organization", "@id": BASE + "/#division-" + d.id, name: d[lang].name, description: d[lang].desc,
+      url: BASE + LANGS[lang].prefix + d.hub, parentOrganization: { "@id": ORG_ID },
+    })),
     // 사업 분야 → 각 페이지의 서비스 정보(@id)로 잇는다
     hasOfferCatalog: {
       "@type": "OfferCatalog", name: lang === "en" ? "UrTeam services" : "유어팀 사업 분야",
@@ -680,7 +694,15 @@ function renderRaw(raw, file, route, lang, post, hub) {
   };
   const fill = (s) => s.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? t[k] ?? "");
   // 지금 보고 있는 메뉴에 표시
-  let header = partial(lang, "header");
+  // 사업부(AI 마케팅 · 3D프린팅) 페이지는 머리말을 그 사업부 것으로 바꾸고, <body> 에 색 세계(z-mk · z-p3)를 단다
+  const zone = zoneOf(path, lang, post, hub);
+  vars.bodyAttr = zone ? ` class="z-${zone}"` : "";
+  let header = partial(lang, zone ? "header-" + zone : "header");
+  if (zone) {
+    // 지금 보고 있는 주소와 같은 메뉴 줄에 표시 (첫 번째 것만)
+    const here = `href="${path}"`;
+    header = header.replace(here + ">", here + ' aria-current="page">');
+  }
   if (!ENGLISH_READY) header = header.replace(/<nav class="lang"[\s\S]*?<\/nav>\n?/, "").replace(/<p class="mnav__lang">[\s\S]*?<\/p>\n?/, "");
   if (meta.nav) header = header.replaceAll(`data-nav="${meta.nav}"`, `data-nav="${meta.nav}" aria-current="page"`);
   const main = fill(body);
@@ -739,6 +761,15 @@ const BLOG_ORDER = ["네이버 광고", "구글 · 인스타그램 광고", "당
 const blogRank = (c) => { const i = BLOG_ORDER.indexOf(c); return i < 0 ? BLOG_ORDER.length : i; };
 // 블로그 갈래: 마케팅 · 3D프린팅 · 유통 수출은 서로 섞지 않는다 (2026-12 사장님: "완전히 따로")
 // 끝 안내 · 관련 글 · 글 아래 상담 띠가 모두 같은 갈래 안에서만 이어진다
+// 사업부 구역: 마케팅 페이지 · 마케팅 글은 mk, 3D프린팅 · 3D 도구 · 3D 글은 p3, 그 밖(홈 · 회사 · 유통 · 수출)은 공통 머리말
+function zoneOf(path, lang, post, hub) {
+  if (lang !== "ko") return "";
+  const cat = post ? post.category : hub ? hub.cat : null;
+  if (cat != null) { const g = SECTION(cat); return g === "dist" ? "" : g; }
+  if (/^\/marketing\//.test(path)) return "mk";
+  if (/^\/(3d-printing|3d-tools|3d-converter|3d-viewer|order)\//.test(path)) return "p3";
+  return "";
+}
 const SECTION = (c) => (/3D/.test(c || "") ? "p3" : /유통|수출|Distribution|Export/.test(c || "") ? "dist" : "mk");
 
 function blogList(lang) {
@@ -1162,7 +1193,10 @@ function llms() {
   const head = [
     `# ${ko.name} (${en.name})`, "",
     `> ${ko.description}`, "",
-    `유어팀(UrTeam)은 서울 강남구에 본사, 인천 부평구에 물류센터를 둔 회사입니다. 사업 분야: ${lines("ko")}. 사업마다 담당 팀과 상담 창구가 따로 있습니다.`, "",
+    `유어팀(UrTeam, 주식회사 유어팀)은 서울 강남구에 본사, 인천 부평구에 물류센터를 둔 한 회사이며, 두 사업부를 따로 운영합니다. 사업부마다 담당 팀과 상담 창구가 다릅니다.`, "",
+    "## 두 사업부", "",
+    ...DIVISIONS.map((d) => `- ${d.ko.name}: ${d.ko.desc} 입구: ${BASE}${d.hub}`),
+    `- 그 밖의 사업: 국내 유통 · 해외 수출 (${BASE}/distribution/)`, "",
     // 따로 인용해도 뜻이 통하는 한 문장씩 (사업별로 섞지 않는다). 숫자 · 조건은 각 페이지에 적힌 그대로
     "## 한 문장 요약", "",
     `- AI 마케팅: 유어팀은 네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 마케팅 회사이며, 검색광고 대행비는 0원이고 쓴 광고비의 일부를 페이백으로 돌려줍니다(페이백 비율은 월 광고비 규모에 따라 상담에서 안내). ${BASE}/marketing/`,
