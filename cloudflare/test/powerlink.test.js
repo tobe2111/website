@@ -1066,3 +1066,28 @@ test("하단 읽기 — 5분마다 여는 횟수(32번)를 여러 곳이 나눠 
     assert.equal(shared.left, 0);
   } finally { globalThis.fetch = real; }
 });
+
+// ---- 이메일 수율: 번호는 있고 이메일만 없을 때 개인정보처리방침을 본다 (2026-12-06) ----
+test("다음 페이지 고르기 — 이메일을 찾을 땐 개인정보처리방침을 회사소개보다 먼저 연다", () => {
+  const html = `<a href="/about">회사소개</a> <a href="/privacy">개인정보처리방침</a> <a href="/terms">이용약관</a>`;
+  const forEmail = P.nextPageFor(html, "https://shop.example.kr/", { wantEmail: true });
+  assert.ok(forEmail && forEmail.pathname === "/privacy", "이메일을 찾을 땐 개인정보처리방침 먼저");
+  const forBiz = P.nextPageFor(html, "https://shop.example.kr/", { wantEmail: false });
+  assert.ok(forBiz && forBiz.pathname === "/about", "번호를 찾을 땐 회사소개/약관 먼저");
+});
+
+test("하단 읽기 — 첫 화면에 번호만 있고 이메일이 없으면 개인정보처리방침에서 이메일을 가져온다", async () => {
+  const real = globalThis.fetch;
+  const first = `<html><body><footer>상호 바른치과 | 사업자등록번호 120-81-47521</footer><a href="/privacy">개인정보처리방침</a></body></html>`;
+  const privacy = `<html><body>개인정보보호책임자 홍길동 (<a href="mailto:privacy@barun.co.kr">privacy@barun.co.kr</a>)</body></html>`;
+  try {
+    globalThis.fetch = async (u) => {
+      const url = String(u);
+      const html = /privacy/.test(url) ? privacy : first;
+      return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+    };
+    const r = await P.fetchFooter("https://barun.co.kr/");
+    assert.equal(r.info.biz_no, "120-81-47521");
+    assert.ok(r.info.emails.includes("privacy@barun.co.kr"), "개인정보처리방침의 담당자 이메일을 가져온다");
+  } finally { globalThis.fetch = real; }
+});
