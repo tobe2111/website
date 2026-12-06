@@ -288,7 +288,7 @@ async function mediaPanel(ctx) {
   const n = await D.first(db, "SELECT COUNT(*) AS c FROM powerlink_ads WHERE ad_types LIKE '%다음%'");
   return `<section class="panel" id="media"><h2 class="panel-title">매체별 수집 — 카카오(다음) ${on ? '<span class="badge badge-ok">켜짐</span>' : '<span class="badge badge-wait">꺼짐</span>'}</h2>
     <p>네이버(파워링크 · 쇼핑)는 늘 모읍니다. 카카오(다음) 검색광고는 <b>네이버와 따로</b> 모읍니다 — 광고 종류 '다음'으로 쌓입니다.</p>
-    <p class="panel-hint">기본 켜짐입니다. 돌 때마다 아래 '진단'에 읽은 광고 수와 화면 조각을 남깁니다. 숫자가 0이면 다음 광고 화면 구조가 바뀐 것이니 그 조각을 보고 맞춥니다. 카카오(다음) 광고주 ${(n && n.c | 0).toLocaleString()}곳.</p>
+    <p class="panel-hint">기본 꺼짐입니다 — 네이버를 우선합니다(2026-12-06). 켜면 키워드마다 다음도 함께 읽습니다. 돌 때마다 아래 '진단'에 읽은 광고 수와 화면 조각을 남깁니다. 숫자가 0이면 다음 광고 화면 구조가 바뀐 것이니 그 조각을 보고 맞춥니다. 카카오(다음) 광고주 ${(n && n.c | 0).toLocaleString()}곳.</p>
     ${diag.at ? `<p class="panel-hint">마지막 진단(${when(diag.at)} · '${esc(diag.keyword || "")}'): 읽은 광고 ${(diag.ads | 0)}개 · '광고' 표시 ${(diag.광고표시 | 0)}개${diag.error ? ` · <span class="badge badge-wait">${esc(diag.error)}</span>` : ""}${diag.http ? ` · HTTP ${esc(String(diag.http))}` : ""}${diag.sample ? `<br><code style="font-size:11px;word-break:break-all">${esc(String(diag.sample).slice(0, 300))}</code>` : ""}</p>` : `<p class="panel-hint">아직 진단 기록이 없습니다.</p>`}
     <form method="post" action="${HERE}/daum-mode">
       <input type="hidden" name="_csrf" value="${esc(csrf)}" />
