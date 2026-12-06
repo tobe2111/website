@@ -561,6 +561,9 @@ export function parseFooter(html, pageUrl = "") {
     phone: noEmail(phone).replace(/\s/g, "-").slice(0, 20),
     mail_order_no: grab("통신판매업\\s*신고(?:번호)?|통신판매\\s*신고(?:번호)?", "[^|]{4,40}?", 40),
     inquiry_url: inquiry,
+    // 번호를 못 찾았을 때 '왜'인지 진단하려고 남기는 하단 본문 표본 — 이메일은 지운다(noEmail, 정보통신망법).
+    // 저장은 호출부(runFooterFill)가 '아무것도 못 찾았을 때'만 한다. 이메일이 지워지므로 저장되는 칸에 @ 가 없다.
+    foot_sample: noEmail(text).slice(0, 200),
   });
 }
 
@@ -748,7 +751,8 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fet
     await D.run(db, `UPDATE powerlink_ads SET biz_name=?, ceo=?, biz_no=?, address=?, phone=?, mail_order_no=?, inquiry_url=?,
       footer_has_email=?, footer_at=datetime('now'), footer_error=? WHERE key=?`,
       noEmail(i.biz_name), noEmail(i.ceo), i.biz_no, noEmail(i.address), i.phone, noEmail(i.mail_order_no), i.inquiry_url,
-      i.has_email ? 1 : 0, (i.biz_no || i.biz_name || i.phone || i.address) ? "" : "하단에서 사업자 정보를 찾지 못함", r.key);
+      i.has_email ? 1 : 0, (i.biz_no || i.biz_name || i.phone || i.address) ? ""
+        : ("하단에서 사업자 정보를 찾지 못함" + (i.foot_sample ? " · 표본: " + i.foot_sample : "")).slice(0, 220), r.key);
     // 계약 모드면 전부, 아니면 수집 동의를 받은 곳만 하단 이메일 주소를 저장한다(공공 원부에서 이미 찾은 이메일은 덮지 않는다)
     if (!r.email && i.emails && i.emails.length && (mode.on || consented(consent, r.url, i.biz_no || r.biz_no))) {
       await D.run(db, "UPDATE powerlink_ads SET email=?, email_source=? WHERE key=? AND email=''", i.emails[0].slice(0, 254), mode.on ? "footer_contract" : "footer_consent", r.key);
