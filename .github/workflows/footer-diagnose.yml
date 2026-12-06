@@ -1,0 +1,29 @@
+# 하단에서 사업자번호를 못 찾은 광고주 홈페이지를 열어 '왜' 못 찾았는지 신호만 센다 (읽기 전용 · 1회성 진단).
+# 업체 이름 · 연락처 · 번호는 찍지 않고 도메인과 신호(플랫폼 · 글자 유무 등)만 남긴다.
+name: 파워링크 하단 진단
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/footer-diagnose.yml'
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 못 찾은 곳 주소를 읽는다
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4 d1 execute seocho-db --remote --yes --json --command "SELECT url FROM powerlink_ads WHERE footer_error='하단에서 사업자 정보를 찾지 못함' ORDER BY RANDOM() LIMIT 70" > rows.json
+          node -e 'const d=JSON.parse(require("fs").readFileSync("rows.json","utf8"));require("fs").writeFileSync("urls.txt",d[0].results.map(r=>r.url).join("\n"))'
+          wc -l urls.txt
+      - name: 열어서 신호를 센다
+        run: node --experimental-sqlite cloudflare/scripts/footer-diagnose.mjs urls.txt
