@@ -1367,6 +1367,10 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
       if (op === "add_keyword") d = newKeywordDaily(report, itemId);   // 새 키워드도 광고비가 늘어남
       // 입찰가를 올리면 클릭 수도 늘어 '하루 광고비 × 변경 비율'보다 더 늘어남 — 늘리는 쪽은 1.3배 · 최소 하루 500원으로 어림 (특히 지금 광고비가 거의 없는 하위 순위 키워드)
       if (op === "bid_up" && d > 0) d = Math.max(d * BID_UP_SPEND_FACTOR, NEW_KEYWORD_MIN_DAILY / 2);
+      // 전환 추적이 없는 계정: 매출을 모르니 광고비 총액은 늘리지 않고, 이번 주 줄인 만큼만 클릭 효율 좋은 키워드로 옮김.
+      // 시뮬레이션(추적 없는 시장 · 120개): 증액 없음 대비 8주 이익 합계 +73만 · 한도 없이 늘리면 오히려 나빠짐
+      if (d > 0 && report && report.mode === "efficiency" && up + d > -down)
+        return { ok: false, d, reason: "전환 추적이 없어 이번 주 줄인 광고비만큼만 효율 좋은 키워드로 옮김 — 더 줄인 뒤에 이어서" };
       if (d > 0 && prereq.length)
         return { ok: false, d, reason: `광고비를 늘리기 전 준비가 안 됨 — ${prereq.join(" · ")}` };
       if (d > 0 && warm)
@@ -1434,7 +1438,6 @@ export function regulatedOf(client, report = null) {
 }
 export function increasePrereq(client, report, cap) {
   const out = [];
-  if (report && report.mode === "efficiency") out.push("전환 추적이 없어 매출을 모름 (추적을 설치하면 시작)");
   if (report && report.brandAmbiguous && !String((client && client.brand_terms) || "").trim()) out.push("업체명이 다른 말과 겹침 — 고객 설정의 '업체명 키워드'를 적어 주세요");
   if (!(cap > 0)) out.push("하루 광고비 상한을 정하지 못함 (설정에서 하루 상한을 넣으면 시작)");
   return out;
@@ -1909,9 +1912,10 @@ export async function markVerified(db, op, itemId, report = null) {
 export function weeklyPlan(report, { auto = false, shop = AUTO_SHOPPING_VERIFIED } = {}) {
   // 키워드 · 광고그룹 + 쇼핑 상품(nad-) — 쇼핑은 광고비가 큰 상품부터 같은 규칙(주 1회 · 한 번 최대 30% · 한도)으로
   const items = [...(Array.isArray(report && report.items) ? report.items : []), ...(Array.isArray(report && report.shoppingProducts) ? report.shoppingProducts : [])];
+  const eff = !!(report && report.mode === "efficiency");
   const re = auto && !shop ? /^(nkw|grp)-/ : /^(nkw|grp|nad)-/;     // 쇼핑 상품 입찰가는 실제 계정 확인 전 — 자동 운영에서는 뺌
   return items.filter((i) => i && re.test(String(i.id ?? "")) && !isControl(report, i) && (i.verdict === "증액" || i.verdict === "감액"))
-    .sort((a, b) => (Number(b.cost) || 0) - (Number(a.cost) || 0))
+    .sort((a, b) => (eff ? (a.verdict === "감액" ? 0 : 1) - (b.verdict === "감액" ? 0 : 1) : 0) || (Number(b.cost) || 0) - (Number(a.cost) || 0))   // 효율 모드는 줄이기 먼저 (늘리기는 줄인 만큼만)
     .map((i) => ({ itemId: String(i.id), op: i.verdict === "증액" ? "bid_up" : "bid_down", name: String(i.name || "") }));
 }
 export async function applyWeek(env, db, client, report, opts = {}) {
