@@ -391,6 +391,8 @@ export function findBizNo(rawHtml, footText = "") {
   for (const src of [text, raw.replace(/<[^>]+>/g, " ")])
     for (const m of src.matchAll(new RegExp(`${label}\\s*[:：.)\\]]?\\s*${NO}`, "gi"))) tries.push(m[1]);                       // ②
   for (const m of raw.matchAll(/["'](?:bizNo|bizno|biz_no|businessNo|businessNumber|business_number|bizRegNo|bizRegNum|bsnNo|corpBizNo|registrationNumber)["']\s*:\s*["']([\d\s.-]{10,14})["']/gi)) tries.push(m[1]); // ③
+  // ③-2 이름이 제각각인 스크립트 데이터(Next.js · 아임웹 · 윅스) — 'biz · business · 사업자(\uc0ac\uc5c5\uc790)' 가 든 이름 바로 뒤 40자 안의 번호만
+  for (const m of raw.matchAll(/(?:biz|business|brn|corp_?reg|co_?regist|tax_?id|vat_?id|사업자|\\u?c0ac\\u?c5c5\\u?c790)(?:\\u[0-9a-f]{4}|[^<>\d]){0,40}?(?<!\d)(\d{3}[-.]?\d{2}[-.]?\d{5})(?!\d)/gi)) tries.push(m[1]);
   for (const m of text.matchAll(/(?<!\d)(\d{3}-\d{2}-\d{5})(?!\d)/g)) tries.push(m[1]);                                        // ④
   for (const t of tries) { const v = validBizNo(t); if (v) return v; }
   return "";
@@ -463,21 +465,33 @@ export function parseFooter(html, pageUrl = "") {
   });
 }
 
+// 앞 HEAD_BYTES 와 끝 TAIL_BYTES 만 남긴다 — 하단(사업자 정보)은 맨 끝에 있다.
+// 실측(12-06): 아임웹 등으로 만든 사이트는 한 페이지가 2~3MB 라, 앞 1.5MB 만 읽으면 하단이 잘려 사업자번호를 못 찾았다.
+const FOOTER_HEAD_BYTES = 300_000, FOOTER_TAIL_BYTES = 1_200_000, FOOTER_READ_LIMIT = 8_000_000;
+const joinBytes = (chunks, n) => { const buf = new Uint8Array(n); let o = 0; for (const c of chunks) { buf.set(c, o); o += c.byteLength; } return buf; };
 async function readCapped(res) {
   const reader = res.body && res.body.getReader ? res.body.getReader() : null;
-  if (!reader) return (await res.text()).slice(0, FOOTER_MAX_BYTES);
-  const chunks = []; let size = 0;
-  while (size < FOOTER_MAX_BYTES) {
+  if (!reader) { const t = await res.text(); return t.length > FOOTER_MAX_BYTES ? t.slice(0, FOOTER_HEAD_BYTES) + "\n" + t.slice(-FOOTER_TAIL_BYTES) : t; }
+  const head = []; let headN = 0;
+  let tail = []; let tailN = 0, total = 0;
+  while (total < FOOTER_READ_LIMIT) {
     const { done, value } = await reader.read();
     if (done) break;
-    chunks.push(value); size += value.byteLength;
+    total += value.byteLength;
+    if (headN < FOOTER_HEAD_BYTES) {
+      const n = Math.min(value.byteLength, FOOTER_HEAD_BYTES - headN);
+      head.push(value.subarray(0, n)); headN += n;
+      if (n < value.byteLength) { tail.push(value.subarray(n)); tailN += value.byteLength - n; }
+    } else { tail.push(value); tailN += value.byteLength; }
+    while (tail.length > 1 && tailN - tail[0].byteLength >= FOOTER_TAIL_BYTES) tailN -= tail.shift().byteLength;   // 끝 쪽만 굴려 가며 남긴다
   }
   try { await reader.cancel(); } catch {}
-  const buf = new Uint8Array(Math.min(size, FOOTER_MAX_BYTES)); let o = 0;
-  for (const c of chunks) { const n = Math.min(c.byteLength, buf.length - o); buf.set(c.subarray(0, n), o); o += n; if (o >= buf.length) break; }
-  const head = new TextDecoder("latin1").decode(buf.subarray(0, 4096));
-  const cs = (res.headers.get("content-type") || "").match(/charset=([\w-]+)/i)?.[1] || head.match(/charset=["']?([\w-]+)/i)?.[1] || "utf-8";
-  try { return new TextDecoder(/euc-?kr|ks_c_5601|cp949/i.test(cs) ? "euc-kr" : "utf-8").decode(buf); } catch { return new TextDecoder().decode(buf); }
+  const h = joinBytes(head, headN), t = joinBytes(tail, tailN);
+  const sniff = new TextDecoder("latin1").decode(h.subarray(0, 4096));
+  const cs = (res.headers.get("content-type") || "").match(/charset=([\w-]+)/i)?.[1] || sniff.match(/charset=["']?([\w-]+)/i)?.[1] || "utf-8";
+  const dec = (b) => { try { return new TextDecoder(/euc-?kr|ks_c_5601|cp949/i.test(cs) ? "euc-kr" : "utf-8").decode(b); } catch { return new TextDecoder().decode(b); } };
+  // 가운데를 건너뛰었으면 앞 · 끝을 따로 풀어 잇는다(끊긴 글자 하나는 깨져도 무해)
+  return total <= headN + tailN ? dec(joinBytes([h, t], headN + tailN)) : dec(h) + "\n" + dec(t);
 }
 
 /** 홈페이지 하나를 연다 — 다른 곳으로 넘기는 경우(리다이렉트)도 한 단계씩 같은 검사를 거친다. */
@@ -547,7 +561,7 @@ export async function fetchFooter(url) {
 }
 
 /** 5분 크론 — 하단 정보를 아직 안 읽었거나 오래된 광고주 몇 곳을 읽는다 (scheduled.js runCron) */
-export const FOOTER_VERSION = "3"; // 읽는 방식을 고치면 올린다 — 사업자번호를 못 찾았던 곳을 새 방식으로 한 번 더 읽는다
+export const FOOTER_VERSION = "4"; // 읽는 방식을 고치면 올린다 — 사업자번호를 못 찾았던 곳을 새 방식으로 한 번 더 읽는다
 export async function runFooterFill(env, { fetcher = fetchFooter, limit = FOOTER_PER_TICK } = {}) {
   const db = env.DB;
   if ((await D.getSetting(db, "powerlink_footer_v")) !== FOOTER_VERSION) {
