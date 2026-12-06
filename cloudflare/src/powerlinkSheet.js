@@ -9,7 +9,7 @@
 // - 구글 로그인: RS256 서명한 JWT → oauth2.googleapis.com/token (구글 공식 '서버 간' 방식). 외부 라이브러리 없음.
 import * as D from "./db.js";
 import { b64uFromBytes, bytesFromB64u } from "./crypto.js";
-import { listAds, toCsvRows, mergeSameBiz, saveConsents, applyConsentMarks, needConsentRows, footerMode } from "./powerlink.js";
+import { listAds, toCsvRows, mergeSameBiz, contactRows, saveConsents, applyConsentMarks, needConsentRows, footerMode } from "./powerlink.js";
 
 export const SHEET_ROWS = 10000;     // 시트로 보내는 최대 줄 수 (최근에 본 순)
 export const CHUNK = 2000;           // 한 번에 보내는 줄 수 (요청 크기를 작게)
@@ -179,7 +179,8 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
   const have = new Set(((meta.data && meta.data.sheets) || []).map((x) => x.properties && x.properties.title));
   const fm = await footerMode(db); // 계약 모드가 켜져 있으면 동의 탭(요청 대상·수집 동의)은 필요 없어 안 만든다
   const wantConsentTabs = !fm.on;
-  const want = wantConsentTabs ? [EXTRA_TABS.needConsent, CONSENT_TAB] : [];
+  // '연락 가능 업체' 탭은 계약/동의 모드와 무관하게 늘 유지(이메일 있는 곳만 추린 뷰) + 동의 탭은 계약 모드 꺼졌을 때만.
+  const want = [CONTACT_TAB, ...(wantConsentTabs ? [EXTRA_TABS.needConsent, CONSENT_TAB] : [])];
   const missing = want.filter((t) => !have.has(t));
   if (missing.length) {
     const r = await call(fetchImpl, `${SHEETS}/${cfg.id}:batchUpdate`, { method: "POST", headers: auth,
@@ -209,11 +210,17 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
     const e = await writeTab(EXTRA_TABS.needConsent, needRows);
     if (e) return fail(e);
   }
-  // 2026-12-06 — '한 탭으로 모으기'(대표 지시): 데이터는 맨 왼쪽 '광고주' 탭 하나에만 쓴다.
-  // '연락 가능 업체' 탭은 광고주 탭의 이메일 열(T~W)과 완전히 겹치는 중복이라 자동 쓰기를 중단.
-  // (동의 탭은 사람이 입력하는 수집-동의 장치라 footer 모드 off 일 때만 유지 — 위 블록.)
-  const emails = allRows.filter((r) => String(r.email || "").trim()).length;
-  await setState(db, { at: new Date().toISOString(), rows: values.length, emails, consents: consents + marks, error: "" });
+  // 2026-12-06 — 구조 정리(대표 지시): 탭 둘로 고정한다.
+  //   ① '광고주'(맨 왼쪽) = 원본 전체 — 모든 광고주·모든 열.
+  //   ② '연락 가능 업체' = ①에서 **이메일이 실제로 있는 곳만** 추린 좁은 뷰(영업에 바로 쓰는 한 장).
+  // 처음(2026-12-06 오전)엔 ②가 ①의 이메일 열을 통째로 복사하는 중복이라 껐었는데, 대표가 '이메일 있는 곳만
+  // 모인 한 장'을 원해 **걸러낸 뷰**로 되살린다(중복 아님 — hasEmail 로 줄 수가 줄고 열도 영업용으로 좁다).
+  // 매시간 통째로 다시 쓰므로 ①과 늘 맞는다. (동의 탭은 사람이 입력하는 장치라 footer 모드 off 일 때만 — 위 블록.)
+  const contacts = mergeSameBiz(await listAds(db, { hasEmail: true, limit: SHEET_ROWS }));   // 같은 회사 여러 주소는 한 줄로
+  const ce = await writeTab(CONTACT_TAB, contactRows(contacts));
+  if (ce) return fail(ce);
+  const emails = contacts.length;
+  await setState(db, { at: new Date().toISOString(), rows: values.length, emails, contacts: contacts.length, consents: consents + marks, error: "" });
   return { rows: values.length };
 }
 
