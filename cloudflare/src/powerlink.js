@@ -302,17 +302,20 @@ export async function collectKeyword(db, keyword, { today = kstToday(), fetcher 
   const addType = `ad_types = CASE WHEN instr(',' || ad_types || ',', ',' || excluded.ad_types || ',') > 0 THEN ad_types
       WHEN ad_types = '' THEN excluded.ad_types ELSE ad_types || ',' || excluded.ad_types END`;
   const seenDay = `days = days + (CASE WHEN last_seen = excluded.last_seen THEN 0 ELSE 1 END), last_seen=excluded.last_seen`;
+  // D1 무료 한도(하루 쓴 줄 10만) — 오늘 이미 다른 키워드에서 본 업체(같은 광고 종류)는 다시 쓰지 않는다.
+  // 한 업체가 키워드 수십 개에 함께 뜨므로, 이것만으로 광고주 표 쓰기가 크게 준다.
+  const onlyNew = `WHERE powerlink_ads.last_seen <> excluded.last_seen OR instr(',' || powerlink_ads.ad_types || ',', ',' || excluded.ad_types || ',') = 0`;
   for (const a of ads) {
     stmts.push((a.type === "shop" || a.type === "daum")
       // 쇼핑 광고는 상품 이름뿐이라, 파워링크로 이미 아는 업체의 광고 문구 · 주소를 덮지 않는다
       ? db.prepare(`INSERT INTO powerlink_ads (key, name, url, title, descr, period, first_seen, last_seen, days, ad_types)
           VALUES (?,?,?,?,?,?,?,?,1,?)
-        ON CONFLICT(key) DO UPDATE SET ${addType}, ${seenDay}`)
+        ON CONFLICT(key) DO UPDATE SET ${addType}, ${seenDay} ${onlyNew}`)
         .bind(a.key, a.name, a.url, a.title, a.desc, a.period, today, today, a.type === "daum" ? AD_TYPE.daum : AD_TYPE.shop)
       : db.prepare(`INSERT INTO powerlink_ads (key, name, url, title, descr, period, first_seen, last_seen, days, ad_types)
           VALUES (?,?,?,?,?,?,?,?,1,?)
         ON CONFLICT(key) DO UPDATE SET name=excluded.name, url=excluded.url, title=excluded.title, descr=excluded.descr,
-          period=excluded.period, ${addType}, ${seenDay}`)
+          period=excluded.period, ${addType}, ${seenDay} ${onlyNew}`)
         .bind(a.key, a.name, a.url, a.title, a.desc, a.period, today, today, AD_TYPE.pl));
     stmts.push(db.prepare("INSERT OR REPLACE INTO powerlink_hits (day, keyword, rank, key) VALUES (?,?,?,?)").bind(today, keyword, a.rank, a.key));
   }
