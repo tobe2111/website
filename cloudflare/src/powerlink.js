@@ -641,11 +641,18 @@ async function readFooterPages(u, budget) {
 }
 
 /** 5분 크론 — 하단 정보를 아직 안 읽었거나 오래된 광고주 몇 곳을 읽는다 (scheduled.js runCron) */
-export const FOOTER_VERSION = "4"; // 읽는 방식을 고치면 올린다 — 사업자번호를 못 찾았던 곳을 새 방식으로 한 번 더 읽는다
+export const FOOTER_VERSION = "5"; // 읽는 방식을 고치면 올린다 — 사업자번호를 못 찾았던 곳을 새 방식으로 한 번 더 읽는다 (5: 필터 생기기 전 저장된 가짜 이메일 소급 정리)
 export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fetchBudget = FOOTER_TICK_FETCHES } = {}) {
   const db = env.DB;
   if ((await D.getSetting(db, "powerlink_footer_v")) !== FOOTER_VERSION) {
     await D.run(db, `UPDATE powerlink_ads SET footer_at='' WHERE biz_no='' AND footer_at<>'' AND footer_error NOT LIKE '업체 홈페이지가 아님%'`);
+    // 가짜 이메일 소급 정리 — 필터(isRealContactEmail)가 생기기 전(#339 이전)에 저장된 플랫폼/발신전용/엔티티·전화번호 주소를
+    // 지운다. write 경로는 email='' 만 채워서 한 번 들어온 가짜는 저절로 안 빠진다. 지우면서 footer_at 도 비워 다시 읽게 한다
+    // (그때 deEnt 가 '…&#x40;gmail.com' 같은 잔재도 복원). 하단 수집 출처만 대상 — 공공 원부 이메일(partner_email 등)은 건드리지 않는다.
+    for (const r of await D.all(db, "SELECT key, email FROM powerlink_ads WHERE email<>'' AND email_source IN ('footer_consent','footer_contract')")) {
+      if (!isRealContactEmail(String(r.email || "").trim().toLowerCase()))
+        await D.run(db, "UPDATE powerlink_ads SET email='', email_source='', footer_at='' WHERE key=?", r.key);
+    }
     // 이미 읽어 둔 칸도 새 다듬기 규칙으로 한 번 정리한다(다시 열지 않고 DB 안에서만)
     for (const r of await D.all(db, "SELECT key, biz_name, ceo, address, mail_order_no FROM powerlink_ads WHERE footer_at<>''")) {
       const t = tidyFooter(r);
