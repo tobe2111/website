@@ -620,7 +620,9 @@ test("자동 선정 — 광고비가 큰 순(클릭 × 광고 수)으로 고르�
   }
   const r = await P.runAutoKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 5) });
   assert.deepEqual(r.removed, ["약함"], "목표가 차 있어 가장 약한 것을 비운다");
-  assert.deepEqual(r.added, ["새키워드"], "빈자리에 광고비가 가장 큰 후보");
+  assert.equal(r.added[0], "새키워드", "빈자리에 광고비가 가장 큰 후보");
+  assert.ok(r.added.includes("눈덩이"), "목표가 다 차 있었으니 오늘 목표가 늘어 잘 붙는 키워드에서 넓힌 후보도 들어온다");
+  assert.equal((await P.autoSettings(db)).target, 2 + P.AUTO_GROW_PER_DAY.biz);
   assert.ok(asked.includes("잘붙음"), "잘 붙는 키워드를 씨앗으로도 묻는다");
 });
 
@@ -1270,7 +1272,8 @@ test("자동 선정 — 운영사가 직접 고치지 않은 목표는 코드 �
   await D.setSetting(db, P.AUTO_KEY, JSON.stringify({ on: true, seeds: ["창업"], target: 150, shopSeeds: ["화장품"], shopTarget: 100, last: "2026-12-06T01:40:06.737Z", shopStarted: true }));
   const c = await P.autoSettings(db);
   assert.deepEqual([c.target, c.shopTarget], [P.AUTO_DEFAULT.target, P.AUTO_DEFAULT.shopTarget]);
-  assert.deepEqual([c.target + c.shopTarget, P.MAX_KEYWORDS], [400, 400], "업종 220 + 상품 180 = 등록 상한 400");
+  assert.equal(c.target + c.shopTarget, 400, "업종 220 + 상품 180 에서 출발");
+  assert.ok(P.MAX_KEYWORDS > 400, "천장은 그보다 높다 — 날마다 늘어난다");
   assert.equal(c.shopStarted, true, "다른 기록은 그대로");
   // 자동 선정이 돌아도 목표 · 씨앗을 저장하지 않는다
   await P.runAutoKeywords({ DB: db }, { force: true, fetchImpl: async () => new Response("x", { status: 500 }), nowMs: Date.UTC(2026, 11, 7, 0) });
@@ -1324,4 +1327,36 @@ test("하단 읽기 — Cloudflare 호출 한도('Too many subrequests')에 걸�
   assert.ok(P.FOOTER_SHARED_TICK_FETCHES < P.FOOTER_TICK_FETCHES, "웹훅 차례는 하단 몫을 줄인다");
   const src = (await import("node:fs")).readFileSync(new URL("../src/scheduled.js", import.meta.url), "utf8");
   assert.match(src, /runFooterFill\(env, \{ fetchBudget: \(await import\("\.\/powerlink\.js"\)\)\.FOOTER_SHARED_TICK_FETCHES \}\)/);
+});
+
+test("키워드 영구 증가 — 목표가 다 찬 날마다 다음 목표가 +50(업종 30 · 상품 20), 하루 한 번만, 못 채운 날은 그대로, 천장까지", async () => {
+  const db = (await env0()).DB; const env = { DB: db };
+  const fetchImpl = async () => new Response("x", { status: 500 });
+  await P.saveAutoSettings(db, { on: true, seeds: "가", target: 2, shopSeeds: "나", shopTarget: 1 });
+  const fill = async (auto, n, tag) => { for (let i = 0; i < n; i++) await P.addKeyword(db, `${tag}${i}`, { auto }); };
+  await fill(1, 2, "업"); await fill(2, 1, "상");
+  await D.setSetting(db, P.AUTO_KEY, JSON.stringify({ ...JSON.parse(await D.getSetting(db, P.AUTO_KEY)), last: "2026-12-05T00:00:00.000Z" }));
+  await P.runAutoKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 6, 0) });
+  let c = await P.autoSettings(db);
+  assert.deepEqual([c.target, c.shopTarget], [2 + 30, 1 + 20], "다 찼으니 늘었다");
+  await P.runAutoKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 6, 0), force: true });
+  assert.equal((await P.autoSettings(db)).target, 32, "같은 날 두 번 늘지 않는다");
+  await P.runAutoKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 7, 0) });
+  assert.equal((await P.autoSettings(db)).target, 32, "못 채웠으면(2/32) 그대로");
+  // 운영사가 숫자를 적으면 그게 새 출발점
+  c = await P.saveAutoSettings(db, { on: true, target: 5, shopTarget: 0 });
+  assert.deepEqual([c.target, c.shopTarget], [5, 0]);
+  // 천장 · 돌아가며 읽기
+  assert.equal(P.keywordCycleDays(P.KEYWORD_DAILY_CAP), 1);
+  assert.equal(P.keywordCycleDays(P.KEYWORD_DAILY_CAP + 1), 2);
+  assert.equal(P.keywordCycleDays(P.MAX_KEYWORDS), Math.ceil(P.MAX_KEYWORDS / P.KEYWORD_DAILY_CAP));
+});
+
+test("키워드가 하루 능력보다 많으면 며칠에 나눠 돌아가며 읽는다 — 오래 안 읽은 것부터", async () => {
+  const db = (await env0()).DB; const env = { DB: db };
+  const n = P.KEYWORD_DAILY_CAP + 10;   // 이틀 주기
+  for (let i = 0; i < n; i++) await D.run(db, "INSERT INTO powerlink_keywords (keyword, created_at, last_run_at) VALUES (?, '2026-12-01 00:00:00', ?)", `k${i}`, i < 5 ? "2026-12-04 01:00:00" : "2026-12-05 01:00:00");
+  const read = [];
+  await P.runKeywordTick(env, { nowMs: Date.UTC(2026, 11, 6, 3), limit: 10, fetcher: async (kw) => { read.push(kw); return { ads: [] }; } });
+  assert.deepEqual(read.sort(), ["k0", "k1", "k2", "k3", "k4"], "이틀 주기 — 어제(12-05) 읽은 것은 아직, 그제(12-04) 읽은 것만");
 });
