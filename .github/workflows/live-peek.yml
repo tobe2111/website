@@ -101,6 +101,8 @@ jobs:
           q "파워링크 — ader 주소" "SELECT ad_types, COUNT(*) AS 곳, MIN(name) AS 이름예, MIN(substr(url,1,80)) AS 주소예 FROM powerlink_ads WHERE url LIKE '%ader.naver.com%' GROUP BY 1"
           q "파워링크 — 다음 광고 주소 호스트" "SELECT substr(replace(replace(url,'https://',''),'http://',''),1,instr(replace(replace(url,'https://',''),'http://','')||'/','/')-1) AS 호스트, COUNT(*) AS 곳, MIN(substr(name,1,30)) AS 이름예 FROM powerlink_ads WHERE ad_types='다음' GROUP BY 1 ORDER BY 2 DESC LIMIT 25"
           q "파워링크 — 다음 진단" "SELECT substr(value,1,900) AS v FROM settings WHERE key='powerlink_daum_diag'"
+          q "파워링크 — 다음 광고주 지금" "SELECT COUNT(*) AS 곳, SUM(url LIKE '%ader.naver%') AS ader, SUM(footer_at<>'') AS 하단읽음, SUM(biz_no<>'') AS 사업자번호, SUM(email<>'') AS 이메일 FROM powerlink_ads WHERE ad_types LIKE '%다음%'"
+          q "파워링크 — 키워드 갈래별 읽음" "SELECT auto, COUNT(*) AS n, SUM(last_run_at<>'') AS 읽음, SUM(last_count) AS 광고 FROM powerlink_keywords GROUP BY auto"
           q "크론 — 마지막으로 돈 때" "SELECT key, substr(value,1,200) AS value FROM settings WHERE key LIKE 'cron_run:%'"
       # 스타일시트 확인도 같은 이유로 뒤에 둔다 — 앞에 두면 숫자 더미에 밀려 안 읽힌다.
       - name: 스타일시트가 새 것인가
