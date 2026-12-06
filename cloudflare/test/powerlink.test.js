@@ -99,21 +99,42 @@ test("내부망 · IP · 지도/블로그 주소는 열지 않는다", () => {
   assert.equal(P.footerTarget("http://www.shop.co.kr/")?.hostname, "www.shop.co.kr");
 });
 
-test("5분 작업 — 몇 곳씩 하단 정보를 채우고, 지도 광고는 열지 않고 표시만 한다", async () => {
+test("플레이스 · 지도는 업체 홈페이지 링크를 찾아 그리로 넘어간다 (블로그 · 카페 · SNS 는 제외)", () => {
+  // 플레이스/지도만 대상으로 삼는다 — 블로그 · 카페 · 예약 · 외부 홈페이지는 placeTarget 이 아니다
+  assert.equal(P.placeTarget("https://map.naver.com/p/entry/place/123")?.hostname, "map.naver.com");
+  assert.equal(P.placeTarget("https://m.place.naver.com/place/456/home")?.hostname, "m.place.naver.com");
+  for (const no of ["https://blog.naver.com/x", "https://cafe.naver.com/y", "https://booking.naver.com/z", "https://www.shop.co.kr/", "https://instagram.com/a"])
+    assert.equal(P.placeTarget(no), null, no);
+  // ① 데이터 키(homePage · website …)에서 업체 홈페이지를 뽑는다
+  assert.equal(P.placeHomepage(`<script>window.__APOLLO__={"place":{"homePage":"https://good-shop.co.kr/","name":"좋은가게"}}</script>`), "https://good-shop.co.kr/");
+  assert.equal(P.placeHomepage(`{"websiteUrl":"http://barun.kr/intro"}`), "http://barun.kr/intro");
+  // ② '홈페이지' 라고 쓰인 링크에서 뽑는다
+  assert.equal(P.placeHomepage(`<a href="https://realsite.kr/">홈페이지</a>`), "https://realsite.kr/");
+  // 네이버/SNS/스마트스토어·대형몰 주소는 업체 홈페이지로 치지 않는다(남의 번호 방지)
+  assert.equal(P.placeHomepage(`<a href="https://blog.naver.com/me">홈페이지</a><a href="https://instagram.com/me">웹사이트</a>`), "");
+  assert.equal(P.placeHomepage(`{"homePage":"https://smartstore.naver.com/abc"}`), "");
+  assert.equal(P.placeHomepage(`{"homePage":"https://coupang.com/x"}`), "");
+  // 아무 외부 주소나 줍지 않는다 — 이름표 없는 링크는 무시
+  assert.equal(P.placeHomepage(`<a href="https://ad-tracker.io/x">쿠폰받기</a>`), "");
+  assert.equal(P.placeHomepage(`<div>홈페이지 링크 없는 플레이스</div>`), "");
+});
+
+test("5분 작업 — 몇 곳씩 하단 정보를 채우고, 블로그 · 카페 광고는 열지 않고 표시만 한다", async () => {
+  // 플레이스/지도는 이제 업체 홈페이지 링크를 따라가 열지만(fetchFooter 안에서), 블로그·카페는 번호가 없어 그대로 건너뛴다.
   const env = await env0(); const db = env.DB;
   await P.addKeyword(db, "임플란트");
-  await P.runPowerlinkCollect(env, { fetcher: fake({ "임플란트": [item("https://map.naver.com/p/1", "", "지도치과"), item("https://barun.kr", "바른", "t"), item("https://bad.kr", "나쁜", "t")] }), today: "2026-12-01" });
+  await P.runPowerlinkCollect(env, { fetcher: fake({ "임플란트": [item("https://blog.naver.com/x", "", "블로그치과"), item("https://barun.kr", "바른", "t"), item("https://bad.kr", "나쁜", "t")] }), today: "2026-12-01" });
   const opened = [];
   const fetcher = async (url) => { opened.push(url); return url.includes("bad") ? { error: "응답 500" } : { info: { ...P.parseFooter(FOOTER, url), biz_name: "속임 x@y.kr" } }; };
   const r = await P.runFooterFill(env, { fetcher, limit: 4 });
   assert.deepEqual([r.opened, r.found], [2, 1]);
-  assert.ok(!opened.some((u) => u.includes("map.naver")), "지도 주소는 열지 않는다");
+  assert.ok(!opened.some((u) => u.includes("blog.naver")), "블로그 주소는 열지 않는다");
   const rows = Object.fromEntries((await D.all(db, "SELECT * FROM powerlink_ads")).map((x) => [x.key, x]));
   assert.equal(rows["barun.kr"].biz_no, "214-86-12341");
   assert.equal(rows["barun.kr"].biz_name, "속임", "저장 직전에도 이메일을 지운다");
   assert.ok(!JSON.stringify(rows).includes("@"), "DB 어디에도 이메일이 없다");
   assert.equal(rows["bad.kr"].footer_error, "응답 500");
-  assert.match(rows["map.naver.com/p/1"].footer_error, /홈페이지가 아님/);
+  assert.match(rows["blog.naver.com/x"].footer_error, /홈페이지가 아님/);
   const again = await P.runFooterFill(env, { fetcher, limit: 4 });
   assert.deepEqual([again.opened, again.found], [0, 0], "한 번 읽은 곳은 30일 동안 다시 열지 않는다");
 });
@@ -1154,11 +1175,12 @@ test("하단 전용 크론 — 하단만 읽고 실행 기록을 남긴다(관�
   const { runCron, CRON, cronRunKey, CRON_JOBS } = await import("../src/scheduled.js");
   const env = await env0(); const db = env.DB;
   await D.setSetting(db, "powerlink_footer_v", P.FOOTER_VERSION);
-  await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES ('m.kr','m','https://map.naver.com/p/1','2026-12-06','2026-12-06',1)");
+  // 블로그는 네트워크 없이 바로 '홈페이지 아님' 으로 표시된다(플레이스/지도는 이제 홈페이지를 찾아 열러 가므로 네트워크가 필요).
+  await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES ('b.blog','m','https://blog.naver.com/clinic','2026-12-06','2026-12-06',1)");
   await runCron(CRON.footer, env);
   const rec = JSON.parse(await D.getSetting(db, cronRunKey("footer")));
   assert.equal(rec.error, "");
-  assert.match((await D.first(db, "SELECT footer_error FROM powerlink_ads WHERE key='m.kr'")).footer_error, /홈페이지가 아님/, "하단 읽기가 돌았다");
+  assert.match((await D.first(db, "SELECT footer_error FROM powerlink_ads WHERE key='b.blog'")).footer_error, /홈페이지가 아님/, "하단 읽기가 돌았다");
   assert.equal(await D.getSetting(db, cronRunKey("daily")), null, "일일 작업으로 새지 않는다");
   assert.ok(CRON_JOBS.footer);
 });

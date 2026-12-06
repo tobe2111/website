@@ -480,6 +480,39 @@ export function publicWebUrl(raw) {
 const NOT_HOMEPAGE = /(^|\.)(naver\.com|naver\.me|kakao\.com|instagram\.com)$/;
 export const footerTarget = (url) => { const u = publicWebUrl(url); return u && !NOT_HOMEPAGE.test(u.hostname.toLowerCase()) ? u : null; };
 
+// 네이버 플레이스 · 지도 — 업체 홈페이지가 아니라 '안내 페이지' 다. 여기엔 사업자번호가 없지만, 많은 업체가
+// '홈페이지' 링크를 달아 둔다. 그 링크(업체의 진짜 홈페이지)로 넘어가 거기 하단을 읽는다.
+// 블로그 · 카페 · 예약은 제외 — 사업자번호가 없어 네이버 호출만 버려진다.
+const PLACE_HOST = /(^|\.)(place\.naver\.com|map\.naver\.com)$/;
+export const placeTarget = (url) => {
+  try { const u = new URL(/^https?:/i.test(String(url)) ? String(url) : "https://" + String(url)); return PLACE_HOST.test(u.hostname.toLowerCase()) ? u : null; } catch { return null; }
+};
+// 플레이스 페이지 HTML 에서 업체의 '진짜 홈페이지' 외부 주소만 고른다. 네이버/SNS/스마트스토어·대형몰은 뺀다.
+// 이름이 분명한 자리만 믿는다(homePage · website 같은 데이터 키 · '홈페이지'라고 쓰인 링크) — 아무 외부 주소나
+// 줍지 않는다. 엉뚱한 주소를 따라가면 남의 사업자번호를 가져오기 때문이다(검산이 거르지만 1차 방어를 둔다).
+const PLACE_SKIP_HOST = /(^|\.)(naver\.com|naver\.me|kakao\.com|instagram\.com|facebook\.com|youtube\.com|youtu\.be|blog\.me|band\.us|tiktok\.com|twitter\.com|x\.com|threads\.net)$/;
+export function placeHomepage(html) {
+  const h = String(html || "");
+  const cands = [];
+  // ① 데이터 키: homePage · homepageUrl · website · siteUrl 등 (플레이스가 화면을 스크립트로 그릴 때의 업체 홈페이지)
+  for (const m of h.matchAll(/"(?:home_?page(?:_?url)?|website(?:_?url)?|site_?url)"\s*:\s*"(https?:\/\/[^"\\]+)"/gi)) cands.push(m[1]);
+  // ② '홈페이지 · 웹사이트' 라고 쓰인 링크
+  for (const m of h.matchAll(/<a\b[^>]*href\s*=\s*["'](https?:\/\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    const label = m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, "");
+    if (/(홈페이지|웹사이트|website|homepage)/i.test(label)) cands.push(m[1]);
+  }
+  for (const raw of cands) {
+    try {
+      const u = new URL(String(raw).replace(/&amp;/g, "&"));
+      if (!/^https?:$/.test(u.protocol)) continue;
+      if (PLACE_SKIP_HOST.test(u.hostname.toLowerCase())) continue;
+      if (excludedHost(u.toString())) continue;   // 스마트스토어 · 대형몰은 사업자번호를 못 읽는다
+      return u.toString();
+    } catch {}
+  }
+  return "";
+}
+
 const EMAILISH = /[^\s|,;:<>()]*@[^\s|,;:<>()]*/g;
 const noEmail = (s) => String(s || "").replace(EMAILISH, "").replace(/\s+/g, " ").replace(/^[\s|·,:：/-]+|[\s|·,:：/-]+$/g, "").trim();
 
@@ -717,11 +750,23 @@ export function nextPageFor(html, pageUrl, { wantEmail = false } = {}) {
 
 /** 홈페이지 하나를 연다 — 넘겨 주기(리다이렉트)도 한 단계씩 같은 검사. 사업자번호가 없으면 같은 사이트의 한 페이지를 더 본다. */
 export async function fetchFooter(url, { budget: shared } = {}) {
-  const u = footerTarget(url);
-  if (!u) return { error: "열지 않는 주소(지도 · 블로그 · 내부망 등)" };
+  let u = footerTarget(url);
+  const place = u ? null : placeTarget(url);               // 플레이스/지도면 업체 홈페이지를 먼저 찾아 그리로 넘어간다
+  if (!u && !place) return { error: "열지 않는 주소(지도 · 블로그 · 내부망 등)" };
   const start = shared ? Math.min(FOOTER_FETCH_BUDGET, shared.left) : FOOTER_FETCH_BUDGET;
   const budget = { left: start };
   try {
+    if (place) {
+      const pg = await fetchPage(place, budget);
+      if (pg.error) return { error: pg.error, outOfBudget: !!pg.outOfBudget };
+      const hp = placeHomepage(pg.html);
+      if (!hp) {   // 홈페이지 링크를 못 찾음 — 왜인지 진단 표본만 남긴다(이메일 지움, 정보통신망법 제50조의2)
+        const sample = noEmail(String(pg.html).replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ")).slice(0, 150);
+        return { error: ("플레이스: 업체 홈페이지 링크 없음" + (sample ? " · 표본: " + sample : "")).slice(0, 200) };
+      }
+      u = footerTarget(hp);
+      if (!u) return { error: "플레이스 홈페이지가 공개 주소가 아님" };
+    }
     const got = await readFooterPages(u, budget);
     // 이번 차례에 남은 횟수가 모자라 끝까지 못 따라간 것 — 그 홈페이지 잘못이 아니다. 기록하지 않고 다음 차례로 미룬다.
     // (전에는 끝자락에 걸린 곳이 http→https 한 번만 넘겨도 '넘겨 주기가 너무 많음' 으로 굳었다)
@@ -749,11 +794,14 @@ async function readFooterPages(u, budget) {
 }
 
 /** 5분 크론 — 하단 정보를 아직 안 읽었거나 오래된 광고주 몇 곳을 읽는다 (scheduled.js runCron) */
-export const FOOTER_VERSION = "6"; // 읽는 방식을 고치면 올린다 — 사업자번호를 못 찾았던 곳을 새 방식으로 한 번 더 읽는다 (5: 필터 생기기 전 저장된 가짜 이메일 소급 정리 / 6: 공공원부 포함 모든 출처로 확대 — support@imweb.me 류)
+export const FOOTER_VERSION = "7"; // 읽는 방식을 고치면 올린다 — 사업자번호를 못 찾았던 곳을 새 방식으로 한 번 더 읽는다 (5: 필터 생기기 전 저장된 가짜 이메일 소급 정리 / 6: 공공원부 포함 모든 출처로 확대 — support@imweb.me 류 / 7: 네이버 플레이스·지도는 업체 홈페이지 링크를 따라가 읽는다)
 export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fetchBudget = FOOTER_TICK_FETCHES } = {}) {
   const db = env.DB;
   if ((await D.getSetting(db, "powerlink_footer_v")) !== FOOTER_VERSION) {
     await D.run(db, `UPDATE powerlink_ads SET footer_at='' WHERE biz_no='' AND footer_at<>'' AND footer_error NOT LIKE '업체 홈페이지가 아님%'`);
+    // v7: 플레이스/지도는 이제 '업체 홈페이지 링크'를 따라가 읽는다 — 전에 '홈페이지 아님'으로 건너뛴 place/map 행만 다시 큐에 올린다.
+    // 블로그·카페·예약은 번호가 없으니 그대로 둔다(url 로 가려 네이버 호출을 아낀다).
+    await D.run(db, `UPDATE powerlink_ads SET footer_at='', footer_error='' WHERE footer_error LIKE '업체 홈페이지가 아님%' AND (url LIKE '%place.naver.com%' OR url LIKE '%map.naver.com%')`);
     // 가짜 이메일 소급 정리 — 필터(isRealContactEmail)를 안 거치고 저장된 플랫폼/발신전용/엔티티·전화번호 주소를
     // 지운다. write 경로는 email='' 만 채워서 한 번 들어온 가짜는 저절로 안 빠진다. 지우면서 footer_at 도 비워 다시 읽게 한다
     // (그때 deEnt 가 '…&#x40;gmail.com' 같은 잔재도 복원). 2026-12-06(v6): 하단 수집뿐 아니라 '모든 출처'로 확대 —
@@ -784,7 +832,7 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fet
   let done = 0, found = 0;
   for (const r of rows) {
     if (limit ? done >= limit : done >= FOOTER_MAX_SITES || budget.left < 1) break;
-    if (!footerTarget(r.url)) { // 지도 · 블로그 광고 — 열지 않고 표시만 해 둔다
+    if (!footerTarget(r.url) && !placeTarget(r.url)) { // 블로그 · 카페 · 예약 등 — 열지 않고 표시만(번호 없음). 플레이스/지도는 fetchFooter 가 홈페이지를 찾아 읽는다
       await D.run(db, "UPDATE powerlink_ads SET footer_at=datetime('now'), footer_error=? WHERE key=?", "업체 홈페이지가 아님(지도 · 블로그 등)", r.key);
       continue;
     }
