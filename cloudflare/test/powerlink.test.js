@@ -58,7 +58,7 @@ test("모으기 — 처음 본 곳만 신규, 같은 날 다시 돌려도 본 �
   assert.equal(by["b.kr"].days, 2);
   assert.equal(by["a.kr"].days, 1);
   assert.equal(by["b.kr"].ranks, "임플란트(1위)");
-  assert.equal(by["a.kr"].ranks, "임플란트(1위), 임플란트(2위)", "마지막으로 본 날의 순위");
+  assert.equal(by["a.kr"].ranks, "임플란트(1위)", "마지막으로 본 날의 순위 — 같은 키워드 두 칸이면 좋은 순위 하나만");
   assert.deepEqual(await P.counts(db, "2026-12-02"), { total: 4, today: 2, fresh: 1 });
   assert.deepEqual((await P.listAds(db, { onlyNew: true, today: "2026-12-02" })).map((r) => r.key), ["d.kr"]);
   assert.deepEqual((await P.listAds(db, { keyword: "이혼 변호사" })).map((r) => r.key), ["law.kr"]);
@@ -1424,4 +1424,25 @@ test("쇼핑광고 화면 — 광고를 본 뒤 한참 더 나오지 않으면 �
   const big = new TextEncoder().encode("q".repeat(3_000_000)); let at = 0;
   const none = await P.readShoppingPage(new Response(new ReadableStream({ pull(c) { if (at < big.length) { c.enqueue(big.slice(at, at + 65_536)); at += 65_536; } else c.close(); } })));
   assert.ok(none.length <= P.SHOP_MAX + 70_000);
+});
+
+test("연락 목록 — 같은 키워드는 가장 좋은 순위만 · 같은 이메일은 한 줄(다른 업체는 맨 끝 칸)", () => {
+  assert.deepEqual(P.bestRanks(["정수기추천(7위)", "LG얼음정수기(2위)", "정수기추천(16위)", "정수기추천(쇼핑 3위)", "정수기추천(쇼핑 1위)"]),
+    ["정수기추천(7위)", "LG얼음정수기(2위)", "정수기추천(쇼핑 1위)"]);
+  assert.deepEqual(P.bestRanks(["a(9위)", "a(2위)"]), ["a(2위)"], "나중에 나온 더 좋은 순위로 바꾼다(자리는 처음 그대로)");
+  const rows = P.mergeSameEmail([
+    { name: "36화환플라워", url: "http://36000.biz", email: "Gwg@naver.com", ranks: "화분배달(20위)", phone: "1522-5959" },
+    { name: "SK매직", url: "https://skmagic.site", email: "moon@x.com", ranks: "" },
+    { name: "꽃천지꽃배달", url: "http://꽃천사.net", email: "gwg@naver.com", ranks: "화분배달(25위), 꽃배달추천(22위)", phone: "02-1" },
+    { name: "이메일없음", url: "http://n.kr", email: "" },
+  ]);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].name, "36화환플라워");
+  assert.equal(rows[0].phone, "1522-5959", "대표 줄 전화 그대로");
+  assert.equal(rows[0].ranks, "화분배달(20위), 꽃배달추천(22위)");
+  assert.equal(rows[0].sameEmailOthers, "꽃천지꽃배달 http://꽃천사.net");
+  const sheet = P.contactRows(rows);
+  assert.equal(sheet[0].at(-1), "같은 이메일의 다른 업체");
+  assert.equal(sheet[1].at(-1), "꽃천지꽃배달 http://꽃천사.net");
+  assert.equal(sheet[2].at(-1), "");
 });
