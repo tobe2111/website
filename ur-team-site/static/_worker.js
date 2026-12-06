@@ -196,10 +196,14 @@ async function admin(req, env, url) {
       if (body.length > 5e6) return new Response('{"error":"big"}', { status: 413 });
       let d; try { d = JSON.parse(body); } catch { return new Response('{"error":"json"}', { status: 400 }); }
       if (!d || !Array.isArray(d.rows)) return new Response('{"error":"json"}', { status: 400 });
-      const prev = await kv.get("admin:ledger");
+      const prev = await kv.get("admin:ledger"); let added = 0;
       if (prev) await kv.put("admin:ledger:prev", prev);
-      await kv.put("admin:ledger", body);
-      return J({ ok: true });
+      if (prev && !d.replace) { // 서버가 따로 적은 줄(카드 결제 · 환불 · 토스 수수료 · JLC 매입)을 열려 있던 화면이 덮어쓰지 않게: 지운 줄(del)만 빼고 합친다
+        const have = new Set(d.rows.map((r) => r.id)), del = new Set(Array.isArray(d.del) ? d.del : []);
+        for (const r of (JSON.parse(prev).rows || [])) if (!have.has(r.id) && !del.has(r.id)) { d.rows.push(r); added++; } }
+      delete d.replace; if (Array.isArray(d.del)) d.del = d.del.slice(-2000);
+      await kv.put("admin:ledger", JSON.stringify(d));
+      return J({ ok: true, added });
     }
     return new Response("", { status: 405 });
   }
@@ -250,7 +254,9 @@ async function admin(req, env, url) {
     if (b.ext && typeof b.ext === "object") { // 외주 생산(JLC) 주문: 원가 · 배송비(USD) · 주문 번호 — 누적 주문액(API 재신청 기준 $400)에 쓴다
       const n = (v) => Math.max(0, Math.min(100000, Math.round((+v || 0) * 100) / 100)), e = { usd: n(b.ext.usd), ship: n(b.ext.ship), no: String(b.ext.no || "").replace(/[^\w-]/g, "").slice(0, 40),
         stage: EXT_STAGE[b.ext.stage] ? b.ext.stage : "", carrier: INTL[b.ext.carrier] ? b.ext.carrier : "", track: String(b.ext.track || "").replace(/[^\w-]/g, "").slice(0, 40), eta: /^\d{4}-\d{2}-\d{2}$/.test(b.ext.eta || "") ? b.ext.eta : "" };
+      const j = jlcClean(b.ext); if (j.krw) e.krw = j.krw; if (j.duty) e.duty = j.duty; if (j.cvat) e.cvat = j.cvat;
       L.ext = e.usd || e.ship || e.no || e.stage || e.track ? e : null;
+      if (L.ext && e.no) L.book = await jlcBook(env, kv, "lead:" + id, { ...j, no: e.no }, { biz: "3D프린팅", what: "문의 " + (L.name || "") }).catch(() => null) || L.book; // 장부 매입 자동 기록
     }
     if (b.ship && typeof b.ship === "object") L.ship = SHIP[b.ship.carrier] && String(b.ship.no || "").trim() ? { carrier: b.ship.carrier, no: String(b.ship.no).replace(/[^\w-]/g, "").slice(0, 40) } : null;
     L.updatedAt = Date.now();
@@ -298,6 +304,7 @@ async function admin(req, env, url) {
       await kv.put("admin:quote", JSON.stringify(o));
     }
     const cfg = await quoteCfg(env);
+    const U = (await kv.get("jlc:usd", "json")) || {}; cfg.jlcShop = Object.entries(U).filter(([k]) => k.startsWith("shop:")).reduce((t, [, v]) => t + v, 0); // 한눈에 $400 막대: 쇼핑몰 공장 주문분
     return J({ kv: true, cfg, fx: await fxRate(env, cfg), keys: !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY) });
   }
   if (p === "/api/admin/quotes") { // 즉시 견적 기록 (최근 순)
@@ -1675,6 +1682,30 @@ async function shopCancel(req, env) { // 손님 '주문 취소' — 제작 시�
 // 최근 쓴 양으로 '며칠치 남았나'를 내고, 남은 양이 알림 기준 이하이거나 '며칠치 ≤ 주문하면 걸리는 날 + 3일'이면 사장님께 한 번 알린다('들어옴'을 누르면 다시 알릴 수 있게 됨).
 const matGet = async (kv) => (await kv.get("shop:mat", "json")) || {};
 const kday = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
+// ══ JLC 외주 주문 → 장부 매입 (문의함 · 쇼핑몰 공용) ═══════════════════════════
+// 주문 번호 하나에 장부 1줄(auto "jlc:<번호>"): 카드 청구 원화가 있으면 그 값, 없으면 (원가 + 배송) × 오늘 환율(추정).
+// 해외 구매라 부가세 0 · 증빙 카드. 관세 · 수입 부가세(세관 수입세금계산서)를 넣으면 한 줄 더(auto "jlcv:<번호>").
+// 같은 번호로 다시 저장하면 그 줄을 고친다(날짜는 처음 그대로). 누적 주문액($400, 3D API 재신청 기준)을 넘으면 사장님 알림 1번.
+const jlcClean = (x) => { const n = (v, hi = 1e5) => Math.max(0, Math.min(hi, Math.round((+v || 0) * 100) / 100));
+  return { no: String(x.no || "").replace(/[^\w-]/g, "").slice(0, 40), usd: n(x.usd), ship: n(x.ship), krw: Math.round(n(x.krw, 1e9)), duty: Math.round(n(x.duty, 1e9)), cvat: Math.round(n(x.cvat, 1e9)) }; };
+async function jlcBook(env, kv, key, x, label, now = Date.now()) {
+  if (!kv || !x || !x.no || !(x.usd + x.ship > 0 || x.krw > 0)) return null;
+  const fx = x.krw ? 0 : (await fxRate(env, await quoteCfg(env))).rate, krw = x.krw || Math.round((x.usd + x.ship) * fx);
+  const L = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] };
+  const up = (auto, row) => { const i = L.rows.findIndex((r) => r.auto === auto);
+    if (!row) { if (i >= 0) L.rows.splice(i, 1); return; }
+    if (i >= 0) L.rows[i] = { ...L.rows[i], ...row, date: L.rows[i].date }; else L.rows.push({ id: crypto.randomUUID(), at: now, auto, date: kday(now), ...row }); };
+  up("jlc:" + x.no, { kind: "buy", biz: label.biz, partner: "JLC (JLCPCB · JLC3DP)", item: `JLC 외주 생산 ${x.no} · ${label.what} · $${(x.usd + x.ship).toFixed(2)}${x.krw ? "" : ` × ${Math.round(fx)}원 (환율로 낸 추정)`}`,
+    supply: krw, vat: 0, evidence: "card", nodeduct: false, memo: x.krw ? "카드 청구 원화 · 해외 구매라 부가세 없음" : "카드 명세서의 원화 금액을 넣으면 그 값으로 바뀜 · 해외 구매라 부가세 없음" });
+  up("jlcv:" + x.no, x.duty || x.cvat ? { kind: "buy", biz: label.biz, partner: "세관", item: `수입 관세 · 부가세 ${x.no}`, supply: x.duty, vat: x.cvat, evidence: x.cvat ? "tax_invoice" : "none", nodeduct: false,
+    memo: "관세는 경비, 수입 부가세는 수입세금계산서(사업자 통관)가 있으면 매입세액 공제" } : null);
+  const prev = await kv.get("admin:ledger"); if (prev) await kv.put("admin:ledger:prev", prev); await kv.put("admin:ledger", JSON.stringify(L));
+  const U = (await kv.get("jlc:usd", "json")) || {}; U[key] = x.usd + x.ship; await kv.put("jlc:usd", JSON.stringify(U)); // 누적 주문액
+  const sum = (await quoteCfg(env)).jlcBase + Object.values(U).reduce((t, v) => t + v, 0);
+  if (sum >= 400 && !(await kv.get("jlc:alert400"))) { await kv.put("jlc:alert400", String(now)); await ownerAlert(env, `JLC 누적 주문이 $${sum.toFixed(2)} 로 $400 을 넘었어요. api.jlcpcb.com 에서 3D 권한을 다시 신청하세요.`).catch(() => {}); }
+  return { krw, fx: Math.round(fx), sum: Math.round(sum * 100) / 100 };
+}
+
 // ══ 세금 자동화 (매일 정기 작업) ══════════════════════════════════════════════
 // 1) 신고 · 납부 마감 14일 · 3일 전과 당일에 사장님 휴대폰 알림 (장부로 낸 대략의 금액과 함께)
 // 2) 매달 2일부터: 지난달 토스 결제 수수료(결제 금액 − 실제 입금액)를 장부 '매입'으로 한 줄 기록 (토스가 매달 수수료 세금계산서를 발행)
@@ -2026,6 +2057,12 @@ async function shopAdmin(req, env, kv, url) {
       const k = String(b.review.key || ""); if (!/^shop:r:[\w-]+:\d{6}-[A-Z2-9]{4}$/.test(k)) return J({ error: "none" });
       const r = await kv.get(k, "json"); if (!r) return J({ error: "none" });
       r.hide = !!b.review.hide; await kv.put(k, JSON.stringify(r)); await shopRvAgg(kv, k.split(":")[2]); return J({ ok: true });
+    }
+    if (b.fab && b.id) { // 공장(JLC) 주문 번호 · 금액 → 주문에 남기고 장부 매입 자동 기록
+      const id = String(b.id).replace(/[^\w-]/g, ""), o = await kv.get("shop:o:" + id, "json"); if (!o) return J({ error: "none" });
+      const x = jlcClean(b.fab); if (!x.no) return J({ error: "no", message: "JLC 주문 번호를 넣어 주세요." });
+      o.fab = x; const book = await jlcBook(env, kv, "shop:" + id, x, { biz: "쇼핑몰 아득 · 온등", what: "쇼핑몰 주문 " + id }); if (book) o.fab.book = book;
+      await shopSave(kv, id, o); return J({ ok: true, fab: o.fab });
     }
     return J(await shopOrderSet(env, kv, String(b.id || ""), b));
   }
