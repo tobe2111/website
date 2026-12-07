@@ -1072,15 +1072,15 @@ async function kitCostIngest(req, env) {
   const rows = {}; for (const r of d.rows.slice(0, 200)) { const code = String(r.code || "").replace(/[^A-Z]/g, "").slice(0, 2); if (code.length !== 2) continue;
     rows[code + (r.big ? "_140" : "")] = { ver: String(r.ver || "").slice(0, 20), note: String(r.note || "").slice(0, 60), parts: n(r.parts), usd1: Math.round((+r.usd1 || 0) * 100) / 100, plate: Math.round((+r.plate || 0) * 100) / 100,
       cost: Object.fromEntries(qtys.map((q) => [q, n((r.cost || {})[q])])), sale: Object.fromEntries(qtys.map((q) => [q, n((r.sale || {})[q])])) }; }
-  const doc = { at: Date.now(), made: String(d.at || "").slice(0, 20), fx: +d.fx || 0, margin: +d.margin || 0, qtys, rows };
+  const doc = { at: Date.now(), made: String(d.at || "").slice(0, 20), fx: +d.fx || 0, margin: +d.margin || 0, fee: +d.fee || 0, qtys, rows };
   await kv.put("shop:kitcost", JSON.stringify(doc));
   const low = await kitMarginCheck(env, kv, doc).catch(() => []);
   return R({ ok: true, n: Object.keys(rows).length, low });
 }
 async function kitMarginCheck(env, kv, doc) { // 판매 중 · 값이 있는 아득 상품 중 남는 돈이 KIT_MIN_MARGIN% 밑인 것 → 바뀌었을 때만 알림
   doc = doc || (await kv.get("shop:kitcost", "json")); if (!doc) return [];
-  const low = [];
-  for (const p of await listJson(kv, "shop:p:", 2000)) { const k = kitKey(p.id), r = k && doc.rows[k], c = r && r.cost["1"]; if (!p.active || !(p.price > 0) || !c) continue;
+  const low = [], M = await matGet(kv);
+  for (const p of await listJson(kv, "shop:p:", 2000)) { const k = kitKey(p.id), r = k && doc.rows[k], c = r && r.cost["1"] && r.cost["1"] + matPer(M, p.id); if (!p.active || !(p.price > 0) || !c) continue;
     const left = kitLeft(p.price, c), rate = Math.round((left / p.price) * 1000) / 10; if (rate < KIT_MIN_MARGIN) low.push(`${p.name || p.id} ${won0(p.price)}원 (원가 ${won0(c)}원 · 부가세 · 수수료 빼고 남는 돈 ${won0(left)}원 · ${rate}%)`); }
   const sig = low.join("|"), prev = (await kv.get("shop:kitlow")) || "";
   if (sig !== prev) { await kv.put("shop:kitlow", sig); if (low.length) await ownerAlert(env, `쇼핑몰 마진 경고 (환율 ${Math.round(doc.fx)}원 기준): ${low.join(", ")} — 관리자 > 쇼핑몰 > 상품 'JLC 제안가'에서 값을 확인하세요 · ur-team.com/admin/#shop`).catch(() => {}); }
@@ -2261,6 +2261,8 @@ async function taxAuto(env, now = Date.now()) {
 }
 
 const r2 = (v) => Math.round(v * 100) / 100;
+// 상품 1개를 팔 때 드는 부자재 값(원): 값 ÷ 묶음 양 × 쓰는 양 (주문마다 쓰는 것도 1개 주문으로 보고 넣음)
+const matPer = (M, sku) => Math.round(Object.values(M || {}).reduce((t, m) => t + (m.pack > 0 && m.price > 0 ? (m.price / m.pack) * matUse(m, [{ sku, qty: 1 }]) : 0), 0));
 function matUse(m, items) {
   const P = m.per || {}, S = P.sku || {}; let q = +P.order || 0;
   for (const i of shopFlat(items)) q += i.qty * ((+P.item || 0) + (+P[/^ADEUK/.test(i.sku) ? "adeuk" : /^ONDEUNG/.test(i.sku) ? "ondeung" : "-"] || 0) + (+S[i.sku] || 0));
