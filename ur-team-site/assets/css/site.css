@@ -3257,6 +3257,11 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 .rf-ai__log { margin: 12px 0 0; padding: 8px 10px; border-left: 2px solid var(--accent); background: #f6f8fc; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); opacity: 0; animation: rf-log 8s infinite; }
 .rf-ai__log b { margin-right: 6px; color: var(--accent); }
 .rf-ai figcaption { margin-top: 10px; font-size: 12px; color: var(--muted); }
+.rf-ch__rows { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.rf-ch__rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 0 0; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-2); }
+.rf-ch__rows li:first-child { border-top: 0; padding-top: 0; }
+.rf-ch__rows b { flex: 0 0 100%; font-size: 13.5px; color: var(--ink); }
+.rf-ch__rows span { padding: 3px 9px; border-radius: var(--r); background: #e9f8ef; color: #0f6b33; font-weight: 600; }
 @keyframes rf-blink { from { opacity: .35; } to { opacity: 1; } }
 @keyframes rf-node { 0% { opacity: 0; } 4%, 22% { opacity: 1; } 27%, 100% { opacity: 0; } }
 @keyframes rf-prog { 0% { transform: scaleX(0); } 24% { transform: scaleX(1); opacity: 1; } 27%, 100% { transform: scaleX(1); opacity: 0; } }
