@@ -40,7 +40,7 @@ export function buildShop({ ROOT, DIST, site }) {
   const A = cat.adeuk, O = cat.ondeung;
   for (const p of A) { p.colors = ADEUK_COLORS.map((c) => c.n); p.color = ADEUK_COLORS[0].n; } // 아득은 모든 키트가 같은 7색
   const ver = (f) => createHash("sha1").update(readFileSync(join(ROOT, f))).digest("hex").slice(0, 8);
-  const cssV = ver("assets/shop/shop.css"), jsV = ver("assets/shop/shop.js"), axCssV = ver("assets/shop/adeuk.css"), axJsV = ver("assets/shop/adeuk.js");
+  const cssV = ver("assets/shop/shop.css"), jsV = ver("assets/shop/shop.js"), axCssV = ver("assets/shop/adeuk.css"), oxCssV = ver("assets/shop/ondeung.css"), axJsV = ver("assets/shop/adeuk.js");
   const org = site.org, addr = `${org.address.ko.addressRegion} ${org.address.ko.addressLocality} ${org.address.ko.streetAddress}`;
   const mailOrder = (site.shop && site.shop.mailOrderNo) || "";
   const urls = [];
@@ -76,9 +76,9 @@ export function buildShop({ ROOT, DIST, site }) {
 <meta name="theme-color" content="${ax ? "#000000" : brand === "ondeung" ? "#f3ede2" : "#15130f"}"><link rel="icon" href="/favicon.ico">
 ${ax ? "" : `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Noto+Serif+KR:wght@400;600;700&display=swap">
-`}<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/assets/shop/shop.css?v=${cssV}">${ax ? `<link rel="stylesheet" href="/assets/shop/adeuk.css?v=${axCssV}">` : ""}
+`}<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/assets/shop/shop.css?v=${cssV}">${ax ? `<link rel="stylesheet" href="/assets/shop/adeuk.css?v=${axCssV}">` : ""}${ax && brand === "ondeung" ? `<link rel="stylesheet" href="/assets/shop/ondeung.css?v=${oxCssV}">` : ""}
 <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph })}</script>${site.ga && !/\/(order|cart)\//.test(path) ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${site.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${site.ga}');</script>` : ""}
-</head><body class="t-${brand || "home"}${ax ? " ax" : ""}">${ax ? axHeader() : header(brand)}<main id="main">${body}</main>${ax ? axFooter() : footer(brand)}<script src="/assets/shop/shop.js?v=${jsV}" defer></script>${ax ? `<script src="/assets/shop/adeuk.js?v=${axJsV}" defer></script>` : ""}</body></html>`;
+</head><body class="t-${brand || "home"}${ax ? " ax" : ""}${ax && brand === "ondeung" ? " ox" : ""}">${ax ? axHeader(brand) : header(brand)}<main id="main">${body}</main>${ax ? axFooter(brand) : footer(brand)}<script src="/assets/shop/shop.js?v=${jsV}" defer></script>${ax ? `<script src="/assets/shop/adeuk.js?v=${axJsV}" defer></script>` : ""}</body></html>`;
     const out = join(DIST, path, "index.html");
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, html);
@@ -92,14 +92,14 @@ ${ax ? "" : `<link rel="preconnect" href="https://fonts.googleapis.com"><link re
 <nav class="hd__nav" aria-label="브랜드"><a href="/shop/adeuk/"${brand === "adeuk" ? ' aria-current="page"' : ""}>아득</a><a href="/shop/ondeung/"${brand === "ondeung" ? ' aria-current="page"' : ""}>온등</a><a href="/shop/order/">주문 조회</a>
 <a class="hd__cart" href="/shop/cart/">장바구니 <span>(<span data-cart-n>0</span>)</span></a></nav></div></header>`;
   }
-  function axHeader() {
+  function axHeader(brand) {
     return `<a class="skip" href="#main">본문 바로가기</a><header class="axh"><div class="axh__in">
-<nav class="axh__brands" aria-label="브랜드"><a href="/shop/adeuk/" aria-current="page"><img src="/assets/shop/brand/adeuk-ivory.png" alt="아득" width="56" height="32"></a><a href="/shop/ondeung/"><img src="/assets/shop/brand/ondeung-ivory.png" alt="온등" width="48" height="32"></a></nav>
+<nav class="axh__brands" aria-label="브랜드"><a href="/shop/adeuk/"${brand === "adeuk" ? ' aria-current="page"' : ""}><img src="/assets/shop/brand/adeuk-ivory.png" alt="아득" width="56" height="32"></a><a href="/shop/ondeung/"${brand === "ondeung" ? ' aria-current="page"' : ""}><img src="/assets/shop/brand/ondeung-ivory.png" alt="온등" width="48" height="32"></a></nav>
 <nav class="axh__util" aria-label="주문"><a href="/shop/order/">주문 조회</a><a class="axh__cart" href="/shop/cart/" aria-label="장바구니"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8Zm3 0V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span data-cart-n>0</span></a></nav></div></header>`;
   }
-  function axFooter() {
-    return `<footer class="axf"><div class="axf__in"><img src="/assets/shop/brand/adeuk-ivory.png" alt="아득" width="70" height="40" loading="lazy">
-<nav class="axf__nav" aria-label="쇼핑 안내"><a href="/shop/guide/">배송 · 교환 · 환불</a><a href="/shop/order/">주문 조회</a><a href="/shop/ondeung/">온등</a><a href="https://ur-team.com/privacy/">개인정보처리방침</a><a href="https://ur-team.com/terms/">이용약관</a></nav>
+  function axFooter(brand) {
+    return `<footer class="axf"><div class="axf__in">${brand === "ondeung" ? '<img src="/assets/shop/brand/ondeung-ivory.png" alt="온등" width="60" height="40" loading="lazy">' : '<img src="/assets/shop/brand/adeuk-ivory.png" alt="아득" width="70" height="40" loading="lazy">'}
+<nav class="axf__nav" aria-label="쇼핑 안내"><a href="/shop/guide/">배송 · 교환 · 환불</a><a href="/shop/order/">주문 조회</a>${brand === "ondeung" ? '<a href="/shop/adeuk/">아득</a>' : '<a href="/shop/ondeung/">온등</a>'}<a href="https://ur-team.com/privacy/">개인정보처리방침</a><a href="https://ur-team.com/terms/">이용약관</a></nav>
 <p class="axf__biz">상호 ${esc(org.legalName)} · 대표 ${esc(org.ceo)} · 사업자등록번호 ${esc(org.businessNumber)}${mailOrder ? ` · 통신판매업 신고 ${esc(mailOrder)}` : ""}<br>${esc(addr)} · 고객센터 ${esc(site.phone)} · ${esc(site.email)} · <a href="${esc(site.kakao)}">카카오톡 상담</a><br>
 <a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=${org.businessNumber.replace(/\D/g, "")}" rel="noopener" target="_blank">사업자 정보 확인</a> · 결제는 토스페이먼츠가 처리합니다</p></div></footer>`;
   }
@@ -245,38 +245,85 @@ ${reviewSec(p.sku)}
     });
   }
 
-  // ── 온등 ─────────────────────────────────────────
-  const oCard = (p, i) => `<li class="lamp" data-cat="${esc(p.cat)}"><a href="/shop/ondeung/${p.slug}/"><figure>${p.photo ? `<img src="${p.photo}" alt="${esc(p.name)}" width="600" height="600" loading="${i < 8 ? "eager" : "lazy"}">` : ""}</figure>
-<div class="lamp__cap"><h3>${esc(p.name)}</h3><span class="lamp__code">${esc(p.code)}</span></div><p>${esc(p.desc)}</p><span class="lamp__soon" data-price="${p.sku}"></span></a></li>`;
+  // ── 온등 (새 화면: 아득과 같은 검정 타일 집안 + 등불색 강조, body.ax.ox) ──────────
+  // 사진: ① 메인 사이트에 이미 있는 실제 조명 렌더(H 12종, /assets/img/p3/ondeung-cNN.webp) ② 드라이브 원본에서 잘라 낸 큰 그림(<slug>-1200.webp)
+  //       ③ 없으면 예전 작은 그림(p.photo). 큰 그림은 tools/shop_import.py 가 dino-kits 의 사진_온등_원본/ 에서 만든다.
+  const O_REN = new Set(["H02", "H05", "H07", "H08", "H11", "H15", "H21", "H23", "H24", "H28", "H30", "H52"]);
+  const O_SCENE = { H02: "maebyeong", H11: "crown", H21: "chang", H28: "yunseul" };
+  const oRen = (p) => (O_REN.has(p.code) ? `/assets/img/p3/ondeung-c${p.code.slice(1)}.webp` : "");
+  const oBig = (p) => (existsSync(join(ROOT, `assets/shop/ondeung/${p.slug}-1200.webp`)) ? `/assets/shop/ondeung/${p.slug}-1200.webp` : "");
+  const oCardPic = (p) => oRen(p) || (existsSync(join(ROOT, `assets/shop/ondeung/${p.slug}-640.webp`)) ? `/assets/shop/ondeung/${p.slug}-640.webp` : p.photo);
+  const oDims = (p) => { const m = String(p.size || "").match(/(\d+)\s*×\s*(\d+)/); return m ? { d: +m[1], h: +m[2] } : null; };
+  const oSize = (p) => { const x = oDims(p); return x ? `지름 ${cm(x.d)} · 높이 ${cm(x.h)}` : ""; };
+  const sName = (k) => ONDEUNG_SERIES[k][0];
+  const oCard = (p, i) => `<li class="oxc" data-cat="${esc(p.cat)}"><a href="/shop/ondeung/${p.slug}/"><figure class="oxc__pic${oRen(p) ? " is-ren" : ""}"><img src="${oCardPic(p)}" alt="온등 ${esc(p.name)} 조명" width="600" height="750" loading="${i < 6 ? "eager" : "lazy"}"></figure>
+<div class="oxc__txt"><p class="oxc__k">${esc(p.cat)}</p><h3>${esc(p.name)}</h3><p class="oxc__d">${esc(p.desc)}</p>${oSize(p) ? `<p class="oxc__m">${oSize(p)}</p>` : ""}<p class="oxc__price" data-price="${p.sku}"></p><span class="axt__go" aria-hidden="true">자세히 보기</span></div></a></li>`;
   const cats = ONDEUNG_CATS.filter((c) => O.some((p) => p.cat === c));
-  const hero = ["S54", "H07", "S01", "S37", "H52"].map((c) => O.find((p) => p.code === c)).filter((p) => p && p.photo);
-  page({ path: "/shop/ondeung/", brand: "ondeung", title: "온등 | 한국 무늬 조명 · 문살 · 청자 · 첨성대 무드등", desc: "문살 · 청자 · 기와 · 첨성대처럼 한국의 무늬와 유물을 빛으로 옮긴 조명, 온등. 3D 프린팅으로 빚은 격자 사이로 빛이 번져요. 출시 알림을 받아 보세요.",
-    img: hero[0] && hero[0].photo, crumbs: [["쇼핑몰", "/shop/"], ["온등", "/shop/ondeung/"]],
+  const oBy = (c) => O.find((p) => p.code === c);
+  const masters = [...O_REN].map(oBy).filter(Boolean);
+  const oS = O.filter((p) => p.series === "S"), oH = O.filter((p) => p.series === "H");
+  const sizedO = ["S01", "S03", "S02", "S28"].map(oBy).filter((p) => p && oDims(p));
+  const maxO = Math.max(PHONE_MM, ...sizedO.map((p) => oDims(p).h));
+  const oBar = (n, mm, cls) => `<li class="${cls || ""}"><span class="axb__n">${esc(n)}</span><span class="axb__bar"><i style="--w:${((mm / maxO) * 100).toFixed(1)}%"></i></span><span class="axb__v">${Math.round(mm)} mm</span></li>`;
+  page({ path: "/shop/ondeung/", brand: "ondeung", ax: true, title: "온등 | 한국 무늬 조명 · 문살 · 청자 · 첨성대 무드등", desc: "문살 · 청자 · 기와 · 첨성대처럼 한국의 무늬와 유물을 빛으로 옮긴 조명, 온등. 3D 프린팅으로 빚은 갓 사이로 빛이 번져요. 출시 알림을 받아 보세요.",
+    img: "/assets/img/p3/ondeung-scene.webp", crumbs: [["쇼핑몰", "/shop/"], ["온등", "/shop/ondeung/"]],
     ld: [{ "@type": "ItemList", name: "온등 한국 무늬 조명", itemListElement: O.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${SHOP}/ondeung/${p.slug}/`, name: p.name })) }],
-    body: `<section class="o-hero"><div class="o-hero__txt"><h1>빛으로 읽는<br>우리 무늬</h1>
-<p>문살, 청자, 기와, 첨성대. 오래 보아 온 한국의 무늬를 3D 프린팅으로 빚었습니다. 촘촘한 격자 사이로 빛이 새어 나와 무늬가 벽에 번집니다.</p>
-<p class="o-note">지금은 시험 제작 중입니다. 가격이 붙은 것부터 판매하고, 나머지는 출시 알림을 신청하시면 여는 날 알려 드립니다.</p></div>
-<div class="o-hero__lamps">${hero.slice(0, 3).map((p, i) => `<figure class="g${i}"><img src="${p.photo}" alt="${esc(p.name)}" width="600" height="600"${i ? ' loading="lazy"' : ' fetchpriority="high"'}></figure>`).join("")}</div></section>
-<nav class="o-series wrap" aria-label="시리즈">${Object.entries(ONDEUNG_SERIES).map(([k, [n, d]], i) => `<a href="#s-${k}"><span>${String(i + 1).padStart(2, "0")}</span><b>${n}</b><em>${d}</em><span>${O.filter((p) => p.series === k).length}</span></a>`).join("")}</nav>
-<section class="wrap" id="collection"><div class="chips chips--o" role="group" aria-label="무늬로 거르기"><button type="button" class="chip" aria-pressed="true" data-filter="">전체</button>${cats.map((c) => `<button type="button" class="chip" aria-pressed="false" data-filter="${esc(c)}">${esc(c)}</button>`).join("")}</div>
-${Object.entries(ONDEUNG_SERIES).map(([k, [n, d]]) => `<div class="o-group" id="s-${k}"><div class="sec-head"><h2>${n} <span class="cnt">${O.filter((p) => p.series === k).length}</span></h2><p>${d}</p></div><ul class="lamps" data-filter-list>${O.filter((p) => p.series === k).map(oCard).join("")}</ul></div>`).join("")}</section>
-<section class="wrap sets" id="sets" data-sets="ondeung" hidden><div class="sec-head"><h2>세트</h2></div><ul class="sets__l"></ul></section>
-${notifyBox("ondeung", "", "온등 전체")}`,
+    body: `<nav class="axs" aria-label="온등 메뉴"><div class="axs__in"><b class="axs__t">한국 무늬 조명</b><div class="axs__l"><a href="#light">빛</a><a href="#lines">두 가지 라인</a><a href="#size">크기</a><a href="#collection">전체 조명</a><a class="axs__buy" href="#notify">출시 알림</a></div></div></nav>
+<section class="axhero oxhero"><p class="axhero__k ax-rise">온등 · ONDEUNG</p><h1 class="ax-rise" style="--d:.08s">빛으로 읽는<br>우리 무늬.</h1>
+<p class="axhero__sub ax-rise" style="--d:.16s">문살, 청자, 기와, 첨성대. 오래 보아 온 한국의 무늬를 갓으로 빚었어요. 불을 켜면 무늬가 방 안에 번져요.</p>
+<p class="axhero__cta ax-rise" style="--d:.24s"><a class="axbtn" href="#collection">조명 둘러보기</a><a class="axlink" href="#notify">출시 알림 받기</a></p>
+<figure class="oxhero__pic"><img src="/assets/img/p3/ondeung-scene.webp" alt="한옥 방 창가 탁자 위에 켜 둔 온등 조명들" width="1000" height="611" fetchpriority="high"></figure></section>
+<section class="axw axfeat" aria-label="온등의 특징"><div class="axfeat__g">
+<div class="axtile axtile--big axr"><p class="axtile__k">무늬</p><p class="axtile__num"><span class="ax-shine ox-shine">${O.length}</span><small>가지</small></p><p>매일 쓰는 원통부터 청자 · 금관 · 첨성대까지. 한국의 형태와 무늬를 하나씩 갓으로 옮겼어요.</p></div>
+<div class="axtile axr"><p class="axtile__k">한 번에 빚은 갓</p><p class="axtile__num">3D</p><p>이음매 없이 3D 프린팅으로 한 번에 빚어요. 손으로는 깎기 어려운 가는 살과 투각도 그대로 살아요.</p></div>
+<div class="axtile axr"><p class="axtile__k">두 가지 라인</p><p class="axtile__num">${oS.length}<small>+</small>${oH.length}</p><p>${esc(sName("S"))} ${oS.length}가지, ${esc(sName("H"))} ${oH.length}가지. 쓰임과 분위기에 맞춰 고르세요.</p></div></div></section>
+<section class="axw oxlight" id="light"><div class="oxlight__in axr"><figure><img src="/assets/img/p3/ondeung-light.webp" alt="어두운 방에서 켠 온등 조명이 벽에 무늬 그림자를 드리운 모습" width="1000" height="625" loading="lazy"></figure>
+<div class="oxlight__txt"><p class="axtile__k">켜는 순간</p><h2>낮에는 조형,<br>밤에는 무늬.</h2><p>불을 끄면 방 한쪽의 작은 조형물. 불을 켜면 살과 구멍 사이로 빛이 새어 나와 벽과 천장에 무늬가 번져요.</p></div></div></section>
+<section class="axw oxlines" id="lines"><h2 class="axr">두 가지 라인.</h2><p class="axsec__sub axr">어떤 방에, 어떤 빛을 둘지에 따라 골라 보세요.</p><div class="oxlines__g">
+${[["S", oBy("S28") || oS[0], "가는 실을 엮은 듯한 갓. 매일 켜 두는 실내 조명으로, 원통 · 항아리 · 초롱 · 기와처럼 형태로 고르는 라인이에요."], ["H", oBy("H07") || oH[0], "고려청자 · 신라 금관 · 첨성대 · 창살처럼 우리 유물과 건축을 빛으로 옮긴 조명 조각이에요."]].map(([k, rep, t]) => `<a class="oxline axr" href="#s-${k}"><figure><img src="${oRen(rep) || oBig(rep) || rep.photo}" alt="${esc(rep.name)}" width="600" height="750" loading="lazy"></figure><div><p class="axtile__k">${k === "S" ? "01" : "02"} · ${O.filter((p) => p.series === k).length}가지</p><h3>${esc(sName(k))}</h3><p>${esc(t)}</p><span class="axlink">${esc(sName(k))} 보기</span></div></a>`).join("")}</div></section>
+<section class="axw oxshelf" id="masters"><div class="axhead"><h2 class="axr">유물을 빛으로.</h2><p class="axsec__sub axr">박물관에서 본 그 형태 그대로, 손바닥 위의 조명으로.</p></div>
+<ul class="oxshelf__l" tabindex="0" aria-label="대표 조명">${masters.map(oCard).join("")}</ul></section>
+${sizedO.length ? `<section class="axw axsize" id="size"><h2 class="axr">책상 위에서 얼마나 클까요?</h2><p class="axsec__sub axr">휴대폰 길이(147 mm)와 나란히, 같은 비율로 그린 높이예요. ${esc(sName("S"))}는 대부분 높이 15~20 cm 사이예요.</p>
+<ol class="axb">${oBar("휴대폰", PHONE_MM, "axb__phone")}${sizedO.map((p) => oBar(p.name, oDims(p).h)).join("")}</ol></section>` : ""}
+<section class="axw" id="collection"><div class="axhead"><h2 class="axr">전체 조명 <span class="cnt">${O.length}</span></h2></div>
+<div class="chips oxchips" role="group" aria-label="무늬로 거르기"><button type="button" class="chip" aria-pressed="true" data-filter="">전체</button>${cats.map((c) => `<button type="button" class="chip" aria-pressed="false" data-filter="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+${Object.entries(ONDEUNG_SERIES).map(([k, [n, d]]) => `<div class="oxgroup o-group" id="s-${k}"><h3 class="oxgroup__t">${esc(n)} <span class="cnt">${O.filter((p) => p.series === k).length}</span></h3><p class="oxgroup__d">${esc(d)}</p><ul class="oxgrid" data-filter-list>${O.filter((p) => p.series === k).map(oCard).join("")}</ul></div>`).join("")}</section>
+<section class="axw sets" id="sets" data-sets="ondeung" hidden><div class="axhead"><h2>세트</h2></div><ul class="sets__l"></ul></section>
+<div id="notify" class="oxnt">${notifyBox("ondeung", "", "온등 전체")}</div>`,
   });
   for (const p of O) {
     const [sn, sd] = ONDEUNG_SERIES[p.series];
-    const sib = O.filter((x) => x.cat === p.cat && x.code !== p.code).slice(0, 4);
-    page({ path: `/shop/ondeung/${p.slug}/`, brand: "ondeung", title: `${p.name} — ${p.cat} 무늬 조명 | 온등`, desc: `${p.name}: ${p.desc}. 한국의 무늬를 3D 프린팅으로 빚은 온등 ${sn}이에요. 지금 시험 제작 중이며, 출시 알림을 신청할 수 있어요.`.slice(0, 158),
-      img: p.photo, crumbs: [["쇼핑몰", "/shop/"], ["온등", "/shop/ondeung/"], [p.name, `/shop/ondeung/${p.slug}/`]],
-      ld: [{ "@type": "Product", name: `온등 ${p.name}`, description: p.desc, sku: p.sku, brand: { "@type": "Brand", name: "온등" }, image: p.photo ? [SHOP + p.photo] : undefined, category: "조명" }],
-      body: `<nav class="crumb wrap" aria-label="현재 위치"><a href="/shop/ondeung/">온등</a> <span>/</span> <a href="/shop/ondeung/#s-${p.series}">${sn}</a> <span>/</span> ${esc(p.name)}</nav>
-<section class="pd pd--o wrap"><figure class="o-stage">${p.photo ? `<img src="${p.photo}" alt="${esc(p.name)} 조명" width="600" height="600" fetchpriority="high">` : ""}</figure>
-<div class="buy"><p class="buy__no">${esc(p.code)} · ${esc(p.cat)} 무늬</p><h1>${esc(p.name)}</h1><p class="buy__desc">${esc(p.desc)}</p>
-<dl class="o-dl"><div><dt>시리즈</dt><dd>${sn} — ${sd}</dd></div>${p.size ? `<div><dt>크기</dt><dd>지름 ${esc(p.size.split("×")[0])} × 높이 ${esc(p.size.split("×")[1] || "")} mm</dd></div>` : ""}<div><dt>만드는 법</dt><dd>3D 프린팅으로 한 번에 빚은 격자 갓</dd></div></dl>
-${buyBox(p, "ondeung")}</div></section>
+    const same = O.filter((x) => x.cat === p.cat && x.code !== p.code);
+    const more = (same.length >= 3 ? same : same.concat(O.filter((x) => x.series === p.series && x.cat !== p.cat && x.code !== p.code))).slice(0, 6);
+    const shots = [oRen(p) && [oRen(p), "불을 켠 모습"], O_SCENE[p.code] && [`/assets/img/p3/ondeung-d-${O_SCENE[p.code]}.webp`, "방 안에 놓은 모습"], (oBig(p) || p.photo) && [oBig(p) || p.photo, "갓의 짜임"]].filter(Boolean);
+    const main = shots[0];
+    const dm = oDims(p);
+    const facts = [p.cat + " 무늬", sn, dm && `지름 ${cm(dm.d)} × 높이 ${cm(dm.h)}`].filter(Boolean);
+    const rows = [["시리즈", `${sn} — ${sd}`], ["무늬", p.cat], dm && ["크기", `지름 ${dm.d} × 높이 ${dm.h} mm`], p.lid && ["전구 가림 뚜껑", `지름 ${p.lid.replace(/mm/, " mm")}`], ["만드는 법", "3D 프린팅으로 한 번에 빚은 갓"], ["상품 번호", p.code]].filter(Boolean);
+    page({ path: `/shop/ondeung/${p.slug}/`, brand: "ondeung", ax: true, title: `${p.name} — ${p.cat} 무늬 조명 | 온등`, desc: `${p.name}: ${p.desc}. 한국의 무늬를 3D 프린팅으로 빚은 온등 ${sn}이에요. 지금 시험 제작 중이며, 출시 알림을 신청할 수 있어요.`.slice(0, 158),
+      img: main ? main[0] : p.photo, crumbs: [["쇼핑몰", "/shop/"], ["온등", "/shop/ondeung/"], [p.name, `/shop/ondeung/${p.slug}/`]],
+      ld: [{ "@type": "Product", name: `온등 ${p.name}`, description: p.desc, sku: p.sku, brand: { "@type": "Brand", name: "온등" }, image: shots.map((x) => SHOP + x[0]), category: "조명" }],
+      body: `<nav class="axs" aria-label="${esc(p.name)} 메뉴"><div class="axs__in"><b class="axs__t">${esc(p.name)}</b><div class="axs__l"><a href="#spec">사양</a><a href="#how">켜는 법</a><a href="#faq">질문</a><a class="axs__buy" href="#buy">구매하기</a></div></div></nav>
+<nav class="crumb axw" aria-label="현재 위치"><a href="/shop/ondeung/">온등</a> <span>/</span> <a href="/shop/ondeung/#s-${p.series}">${esc(sn)}</a> <span>/</span> ${esc(p.name)}</nav>
+<section class="axpd axw oxpd"><div class="axpd__gal gal" data-gal><figure class="gal__main${main && main[0] === oRen(p) ? " is-ren" : ""}">${main ? `<img src="${main[0]}" alt="온등 ${esc(p.name)} — ${esc(main[1])}" width="600" height="750" fetchpriority="high">` : ""}<figcaption>${main ? esc(main[1]) : ""}</figcaption></figure>
+${shots.length > 1 ? `<div class="gal__thumbs">${shots.map((x, i) => `<button type="button" data-src="${x[0]}" data-cap="${esc(x[1])}" aria-label="${esc(x[1])}"${i ? "" : ' aria-current="true"'}><img src="${x[0]}" alt="" width="120" height="150" loading="lazy"></button>`).join("")}</div>` : ""}</div>
+<div class="axpd__buy" id="buy"><p class="axpd__no">${esc(p.code)} · ${esc(p.cat)} 무늬</p><h1>${esc(p.name)}</h1>
+<p class="axpd__desc">${esc(p.desc)}</p>
+<ul class="axfacts">${facts.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+${buyBox(p, "ondeung")}
+<div class="axbox"><h2>${p.series === "S" ? "매일 켜 두는 무늬 조명" : "빛으로 옮긴 유물"}</h2><p class="oxbox__t">${p.series === "S" ? "가는 살이 겹겹이 엮인 갓이라, 불을 켜면 살 사이로 빛이 고르게 번져요." : "형태와 무늬를 두께로 새겨, 얇은 곳은 밝게 두꺼운 곳은 어둡게 빛이 비쳐요."}</p></div></div></section>
+${dm ? `<section class="axw axsize oxsz"><h2 class="axr">손에 쥐면 이만해요.</h2><p class="axsec__sub axr">휴대폰 길이(147 mm)와 같은 비율로 그렸어요.</p>
+<ol class="axb">${[["휴대폰", PHONE_MM, "axb__phone"], ["높이", dm.h], ["지름", dm.d]].map(([n, mm, c]) => `<li class="${c || ""}"><span class="axb__n">${n}</span><span class="axb__bar"><i style="--w:${((mm / Math.max(PHONE_MM, dm.h, dm.d)) * 100).toFixed(1)}%"></i></span><span class="axb__v">${Math.round(mm)} mm</span></li>`).join("")}</ol></section>` : ""}
+<section class="axw axsteps" id="how"><h2 class="axr">켜는 법은 간단해요.</h2><ol class="axsteps__l">
+<li class="axtile axr"><span>1</span><h3>전구 끼우기</h3><p>받침에 전구를 끼워요.</p></li>
+<li class="axtile axr"><span>2</span><h3>갓 씌우기</h3><p>무늬 갓을 받침 위에 살며시 올려요.</p></li>
+<li class="axtile axr"><span>3</span><h3>불 켜기</h3><p>불을 켜면 무늬가 방 안에 번져요. 어두울수록 또렷해요.</p></li></ol></section>
+<section class="axw axspec" id="spec"><div class="axtile"><p class="axtile__k">온등 ${esc(p.code)}</p><h2>${esc(p.name)}</h2>
+<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div></section>
 ${faq(p, "ondeung")}
 ${reviewSec(p.sku)}
-${sib.length ? `<section class="wrap more"><h2>${esc(p.cat)} 무늬 더 보기</h2><ul class="lamps lamps--4">${sib.map(oCard).join("")}</ul></section>` : ""}`,
+<section class="axw axmore"><h2>${same.length ? `${esc(p.cat)} 무늬 더 보기` : `${esc(sn)} 더 보기`}</h2><ul class="oxgrid oxgrid--more">${more.map(oCard).join("")}</ul></section>
+<div class="axbar" data-axbar hidden><div><b>${esc(p.name)}</b><span data-axbar-p></span></div><a class="axbtn" href="#buy">구매하기</a></div>`,
     });
   }
 

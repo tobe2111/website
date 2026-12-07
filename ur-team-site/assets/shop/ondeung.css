@@ -1,0 +1,85 @@
+/* 온등 새 화면 (body.ax.ox) — 아득 새 화면(adeuk.css)의 검정 타일 집안을 그대로 쓰고, 온등만의 것만 더한다.
+   등불색 강조 · 세로(4:5) 조명 카드 · 옆으로 넘기는 대표작 선반 · '켜는 순간' 큰 장면. adeuk.css 뒤에 읽는다. */
+.ox { --acc: #f4b860; --glow: rgba(244, 184, 96, .22); }
+.ox ::selection { background: #f4b86055; }
+.ox .ox-shine { background-image: linear-gradient(100deg, #f4b860 20%, #fff4dc 42%, #f4b860 64%); }
+
+/* 첫 화면: 넓은 장면 그림 */
+.oxhero__pic { margin: 44px auto 0; max-width: 1080px; position: relative; }
+.oxhero__pic img { width: 100%; border-radius: 28px; animation: ax-zoom 1.6s var(--ease) both; }
+.oxhero__pic::after { content: ""; position: absolute; inset: auto 10% -30px; height: 60px; background: radial-gradient(ellipse at center, var(--glow), transparent 70%); filter: blur(12px); pointer-events: none; }
+
+/* 켜는 순간 */
+.oxlight { padding-top: 112px; }
+.oxlight__in { display: grid; grid-template-columns: 1.35fr 1fr; gap: 0; background: var(--sf); border-radius: 28px; overflow: hidden; align-items: center; }
+.oxlight figure { margin: 0; height: 100%; }
+.oxlight figure img { width: 100%; height: 100%; object-fit: cover; }
+.oxlight__txt { padding: 40px 44px; }
+.oxlight__txt h2 { font-size: clamp(32px, 4.2vw, 48px); margin: 8px 0 14px; }
+.oxlight__txt p:last-child { color: var(--mut); margin: 0; }
+@media (max-width: 860px) { .oxlight__in { grid-template-columns: 1fr; } .oxlight__txt { padding: 28px 26px 32px; } }
+
+/* 두 가지 라인 */
+.oxlines { padding-top: 112px; }
+.oxlines h2, .oxshelf h2, .ox #collection h2 { font-size: clamp(32px, 4.6vw, 48px); }
+.oxlines__g { margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.oxline { display: grid; grid-template-columns: 1fr 1.1fr; align-items: center; background: var(--sf); border-radius: 28px; overflow: hidden; text-decoration: none; transition: transform .45s var(--ease), box-shadow .45s var(--ease); }
+.oxline:hover { transform: translateY(-6px); box-shadow: 0 24px 48px -24px var(--glow); }
+.oxline figure { margin: 0; aspect-ratio: 4 / 5; background: #0b0b0c; overflow: hidden; }
+.oxline figure img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease); }
+.oxline:hover figure img { transform: scale(1.04); }
+.oxline > div { padding: 24px 28px; }
+.oxline h3 { font-size: 28px; margin: 6px 0 10px; }
+.oxline p:not(.axtile__k) { color: var(--mut); font-size: 15px; margin: 0 0 14px; }
+@media (max-width: 860px) { .oxlines__g { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .oxline { grid-template-columns: 1fr; } .oxline figure { aspect-ratio: 16 / 11; } }
+
+/* 조명 카드 (세로 4:5) */
+.oxc > a { display: flex; flex-direction: column; height: 100%; background: var(--sf); border-radius: 24px; overflow: hidden; text-decoration: none; transition: transform .45s var(--ease), box-shadow .45s var(--ease); }
+.oxc > a:hover { transform: translateY(-6px); box-shadow: 0 24px 48px -24px var(--glow); }
+.oxc__pic { margin: 0; aspect-ratio: 4 / 5; overflow: hidden; background: #0b0b0c; position: relative; }
+.oxc__pic img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease); }
+.oxc > a:hover .oxc__pic img { transform: scale(1.05); }
+.oxc__txt { padding: 18px 20px 22px; display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.oxc__k { margin: 0; color: var(--acc); font-size: 12.5px; font-weight: 600; }
+.oxc h3 { font-size: 20px; font-weight: 700; margin: 0; }
+.oxc__d { margin: 2px 0 0; color: var(--mut); font-size: 14px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.oxc__m { margin: 6px 0 0; color: var(--mut2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.oxc__price { margin: auto 0 0; padding-top: 12px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; min-height: 1.6em; }
+.oxc__price:empty::before { content: "출시 준비 중"; color: var(--mut2); font-weight: 500; font-size: 14px; }
+.oxc .axt__go { font-size: 14px; }
+
+/* 대표작 선반 (옆으로 넘김) */
+.oxshelf { padding-top: 112px; }
+.oxshelf__l { list-style: none; margin: 28px -22px 0; padding: 0 22px 8px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 26%); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 22px; scrollbar-width: none; }
+.oxshelf__l::-webkit-scrollbar { display: none; }
+.oxshelf__l > li { scroll-snap-align: start; }
+.oxshelf__l:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; border-radius: 12px; }
+@media (max-width: 640px) { .oxshelf__l { grid-auto-columns: 72%; } }
+
+/* 전체 조명 */
+.ox #collection { padding-top: 112px; }
+.oxchips { display: flex; gap: 8px; margin-top: 20px; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 6px; scrollbar-width: none; }
+.oxchips::-webkit-scrollbar { display: none; }
+.oxchips .chip { flex: none; }
+.oxgroup { margin-top: 44px; }
+.oxgroup[hidden] { display: none; }
+.oxgroup__t { font-size: 24px; margin: 0; }
+.oxgroup__d { color: var(--mut); margin: 4px 0 0; font-size: 15px; }
+.oxgrid { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.oxgrid--more { margin-top: 28px; }
+@media (max-width: 520px) { .oxgrid { grid-template-columns: 1fr 1fr; gap: 10px; } .oxc__txt { padding: 14px 14px 16px; } .oxc h3 { font-size: 16px; } .oxc__d { font-size: 12.5px; } }
+
+/* 출시 알림 */
+.oxnt { padding-top: 96px; padding-bottom: 120px; scroll-margin-top: 110px; }
+.oxnt .nt-sec { max-width: 720px; }
+
+/* 상세 */
+.oxpd .gal__main { aspect-ratio: 4 / 5; max-height: 78vh; margin-inline: auto; }
+.oxpd .gal__main img { width: 100%; height: 100%; object-fit: cover; }
+.oxpd .gal__main figcaption { position: absolute; left: 18px; bottom: 14px; color: rgba(255, 255, 255, .7); font-size: 12px; }
+.oxpd .gal__main { position: relative; }
+.oxpd .gal__thumbs button img { aspect-ratio: 4 / 5; object-fit: cover; }
+.oxbox__t { margin: 0 !important; color: var(--mut) !important; font-size: 15px !important; }
+.oxsz { padding-top: 112px; }
+.oxsz .axb { max-width: 720px; }
