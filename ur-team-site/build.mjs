@@ -320,6 +320,8 @@ function organization(lang) {
     email: site.email,
     telephone: intlPhone(site.phone),
     taxID: o.businessNumber,
+    foundingDate: o.foundingDate,
+    numberOfEmployees: o.numberOfEmployees && { "@type": "QuantitativeValue", value: o.numberOfEmployees },
     address: addr(o.address?.[lang]),
     location: o.logistics?.[lang] && { "@type": "Place", name: o.logistics[lang].name, address: addr(o.logistics[lang].address) },
     contactPoint: [{
@@ -368,7 +370,7 @@ function jsonld(ctx) {
     description: t.description, inLanguage: lang, publisher: { "@id": ORG_ID },
   }];
   const page = {
-    "@type": path === "/blog/" || hub ? "CollectionPage" : path === "/contact/" ? "ContactPage" : "WebPage",
+    "@type": path === "/blog/" || hub ? "CollectionPage" : path === "/contact/" ? "ContactPage" : path === "/about/" ? "AboutPage" : "WebPage",
     "@id": pageId, url: canonical, name: meta.title || t.fullTitle, description: meta.description || t.description,
     inLanguage: lang, isPartOf: { "@id": siteId },
     primaryImageOfPage: { "@type": "ImageObject", url: image },
@@ -1045,7 +1047,9 @@ const NOREAD = ["/api/", "/admin/", "/q/", "/order/"].map((p) => `Disallow: ${p}
 function robots() {
   writeFileSync(join(DIST, "robots.txt"), `# 유어팀 ur-team.com — 검색엔진과 AI 검색 서비스 모두 환영합니다.\n# AI 가 읽기 좋은 요약: ${BASE}/llms.txt\n\n` +
     `User-agent: *\nAllow: /\n${NOREAD}\n` + BOTS.map(([b, why]) => `# ${why}\nUser-agent: ${b}\nAllow: /\n${NOREAD}`).join("\n") +
-    `\nSitemap: ${BASE}/sitemap.xml\n`);
+    `\nSitemap: ${BASE}/sitemap.xml\n` +
+    // 다음(카카오) 웹마스터도구 소유 확인 (2026-12-07 등록, 비밀 아님)
+    `\n#DaumWebMasterTool:04fa4f067ca7cf33de2d34650d03131e1bb8a393f6c385e2b31e5b2e0d8e6fbc:bP4otEqnO6ueGvsUbhOWPQ==\n`);
 }
 
 // ── 블로그 RSS ─────────────────────────────────────────────
@@ -1208,7 +1212,7 @@ function llms() {
   const head = [
     `# ${ko.name} (${en.name})`, "",
     `> ${ko.description}`, "",
-    `유어팀(UrTeam, 주식회사 유어팀)은 서울 강남구에 본사, 인천 부평구에 물류센터를 둔 한 회사이며, 두 사업부를 따로 운영합니다. 사업부마다 담당 팀과 상담 창구가 다릅니다.`, "",
+    `유어팀(UrTeam)은 서울 강남구에 본사, 인천 부평구에 물류센터를 둔 한 회사이며, 두 사업부를 따로 운영합니다. 사업부마다 담당 팀과 상담 창구가 다릅니다.`, "",
     "## 두 사업부", "",
     ...DIVISIONS.map((d) => `- ${d.ko.name}: ${d.ko.desc} 입구: ${BASE}${d.hub}`),
     `- 그 밖의 사업: 국내 유통 · 해외 수출 (${BASE}/distribution/)`, "",
