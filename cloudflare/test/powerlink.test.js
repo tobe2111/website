@@ -1052,6 +1052,11 @@ test("자기 점검 — 키워드 0 · 수집 멈춤 · 네이버 차단/화면 
   await D.setSetting(db, "powerlink_sheet_cfg", "{}");
   await D.setSetting(db, "powerlink_sheet_state", JSON.stringify({ at: "2026-12-06T00:00:00.000Z" }));
   assert.deepEqual(await codes(at(17)), ["email_error", "footer_stalled", "sheet_stale"]);
+  // 하단 읽기가 최근에 돌았다는 기록(설정 한 줄)이 있으면 표를 훑지 않고 그걸 믿는다
+  await D.setSetting(db, P.FOOTER_LAST_KEY, new Date(at(17) - 600e3).toISOString());
+  assert.deepEqual(await codes(at(17)), ["email_error", "sheet_stale"]);
+  await D.setSetting(db, P.FOOTER_LAST_KEY, new Date(at(17) - 3 * 3600e3).toISOString());
+  assert.deepEqual(await codes(at(17)), ["email_error", "footer_stalled", "sheet_stale"]);
   // 알림: 처음엔 3건, 같은 날 다시 돌면 0건, 하루 지나면 다시
   const got = [];
   const alert = async (p) => got.push(p.map((x) => x.code));
