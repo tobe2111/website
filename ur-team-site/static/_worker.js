@@ -693,6 +693,7 @@ async function costAutoRow(kv, v, p, now) { // 원가표 '자동' 줄: 가장 �
     src: `자동 · ${String(v.name).slice(0, 40)} · ${p.name} · ${p.qty}개 기준 · ${new Date(now + 9 * 3600e3).toISOString().slice(0, 10)}` };
   const keep = old ? (old.lines || []).filter((l) => !(l.kind === "jlc" && /^자동 · /.test(l.src || ""))) : [];
   const row = prodClean({ ...(old || {}), brand: (old && old.brand) || v.brand, name: (old && old.name) || String(v.name).replace(/\.[^.]+$/, ""), batch: (old && old.batch) || p.qty, model: v.id }, [line, ...keep]);
+  if (!row.sku) { const m = String(v.name || "").match(/ondeung[_\s-]*(H)?(\d{1,3})(?!\d)/i) || String(v.name || "").match(/(?:^|[^A-Za-z0-9])([SH])(\d{2})(?![0-9])/); if (m) row.sku = "ONDEUNG-" + (m[1] ? m[1].toUpperCase() : "S") + String(+m[2]).padStart(2, "0"); }
   row.auto = 1; await kv.put(key, JSON.stringify(row));
 }
 // JLC 선불 잔액(JPay): { ok, balance, frozen, active } (달러)
@@ -1075,15 +1076,45 @@ async function kitCostIngest(req, env) {
   const rows = {}; for (const r of d.rows.slice(0, 200)) { const code = String(r.code || "").replace(/[^A-Z]/g, "").slice(0, 2); if (code.length !== 2) continue;
     rows[code + (r.big ? "_140" : "")] = { ver: String(r.ver || "").slice(0, 20), note: String(r.note || "").slice(0, 60), parts: n(r.parts), usd1: Math.round((+r.usd1 || 0) * 100) / 100, plate: Math.round((+r.plate || 0) * 100) / 100,
       cost: Object.fromEntries(qtys.map((q) => [q, n((r.cost || {})[q])])), sale: Object.fromEntries(qtys.map((q) => [q, n((r.sale || {})[q])])) }; }
-  const doc = { at: Date.now(), made: String(d.at || "").slice(0, 20), fx: +d.fx || 0, margin: +d.margin || 0, qtys, rows };
+  const doc = { at: Date.now(), made: String(d.at || "").slice(0, 20), fx: +d.fx || 0, margin: +d.margin || 0, fee: +d.fee || 0, qtys, rows };
   await kv.put("shop:kitcost", JSON.stringify(doc));
+  const auto = await priceAuto(env, new URL(req.url).origin).catch(() => null);
   const low = await kitMarginCheck(env, kv, doc).catch(() => []);
-  return R({ ok: true, n: Object.keys(rows).length, low });
+  return R({ ok: true, n: Object.keys(rows).length, low, auto });
+}
+// ── 판매가 자동: 사람이 판매가를 정하지 않은 상품(0원)은 원가에 맞춰 저절로 채운다 ──
+// 원가 = 원가표(같은 SKU 줄) 또는 JLC 키트 원가(5세트 모아 주문 기준) + 부자재 · 판매가 = 원가 × (1+마진) × 부가세 1.1 ÷ (1 − 결제 수수료), 100원 단위 올림.
+// 자동으로 채운 값(priceAuto)은 원가가 바뀌면 다시 맞춘다. 관리자에서 값을 바꿔 저장하면 그때부터 사람 값 — 다시는 건드리지 않는다. 판매 켜기는 하지 않는다.
+const autoSale = (cost, margin, fee = KIT_FEE) => Math.ceil((cost * (1 + margin / 100) * 1.1) / (1 - fee / 100) / 100) * 100;
+async function priceAuto(env, origin, now = Date.now()) {
+  const kv = store(env); if (!kv) return "off";
+  const cfg = (await shopPubGet(kv)).cfg || {}; if (cfg.autoPrice === false) return "off";
+  const L = await shopLite(env, origin); if (!Object.keys(L).length) return "nocat";
+  const margin = +cfg.autoMargin > 0 ? +cfg.autoMargin : 35, qc = await quoteCfg(env), fx = (await fxRate(env, qc)).rate * (1 + (qc.fxPad || 0) / 100);
+  const costs = (await listJson(kv, "prod:", 300)).filter((r) => r.sku), kc = await kv.get("shop:kitcost", "json"), M = await matGet(kv);
+  const kq = kc && kc.qtys ? (kc.qtys.includes("5") ? "5" : kc.qtys[kc.qtys.length - 1]) : "";
+  const val = (l) => (l.kind === "print" ? l.a * l.b * l.qty : l.kind === "jlc" ? (l.a + (l.b || qc.ship || 0)) * (l.nd ? 1 : 1 + (qc.customs || 0) / 100) * fx * l.qty : l.a * l.qty);
+  const out = [];
+  for (const [sku, l] of Object.entries(L)) {
+    const p = await kv.get("shop:p:" + sku, "json");
+    if (p && p.price > 0 && !p.priceAuto) continue; // 사람이 정한 값
+    const c = costs.find((r) => r.sku === sku), k = kitKey(sku), kr = k && kc && kc.rows && kc.rows[k];
+    let cost = c ? Math.round((c.lines || []).reduce((t, x) => t + val(x), 0)) + (+c.shipCost || 0) : kr && kr.cost[kq] ? kr.cost[kq] : 0;
+    if (!(cost > 0)) continue;
+    cost += matPer(M, sku);
+    const price = autoSale(cost, margin, c && c.fee > 0 ? c.fee : KIT_FEE);
+    if (p && p.price === price) continue;
+    const P = { ...(p || { stock: null, active: false, mto: false }), brand: l.b, name: l.n, sku, price, priceAuto: 1, priceCost: cost, at: now };
+    await kv.put("shop:p:" + sku, JSON.stringify(P)); out.push(`${l.n} ${won0(price)}원`);
+  }
+  if (out.length) { await shopPub(kv);
+    await ownerAlert(env, `판매가를 원가에 맞춰 저절로 정했어요 (마진 ${margin}%): ${out.slice(0, 8).join(", ")}${out.length > 8 ? ` 외 ${out.length - 8}개` : ""} — 판매는 켜지 않았어요. 값을 바꾸고 싶으면 관리자 > 쇼핑몰 > 상품에서 고쳐 저장하세요 · ur-team.com/admin/#shop`).catch(() => {}); }
+  return { n: out.length };
 }
 async function kitMarginCheck(env, kv, doc) { // 판매 중 · 값이 있는 아득 상품 중 남는 돈이 KIT_MIN_MARGIN% 밑인 것 → 바뀌었을 때만 알림
   doc = doc || (await kv.get("shop:kitcost", "json")); if (!doc) return [];
-  const low = [];
-  for (const p of await listJson(kv, "shop:p:", 2000)) { const k = kitKey(p.id), r = k && doc.rows[k], c = r && r.cost["1"]; if (!p.active || !(p.price > 0) || !c) continue;
+  const low = [], M = await matGet(kv);
+  for (const p of await listJson(kv, "shop:p:", 2000)) { const k = kitKey(p.id), r = k && doc.rows[k], c = r && r.cost["1"] && r.cost["1"] + matPer(M, p.id); if (!p.active || !(p.price > 0) || !c) continue;
     const left = kitLeft(p.price, c), rate = Math.round((left / p.price) * 1000) / 10; if (rate < KIT_MIN_MARGIN) low.push(`${p.name || p.id} ${won0(p.price)}원 (원가 ${won0(c)}원 · 부가세 · 수수료 빼고 남는 돈 ${won0(left)}원 · ${rate}%)`); }
   const sig = low.join("|"), prev = (await kv.get("shop:kitlow")) || "";
   if (sig !== prev) { await kv.put("shop:kitlow", sig); if (low.length) await ownerAlert(env, `쇼핑몰 마진 경고 (환율 ${Math.round(doc.fx)}원 기준): ${low.join(", ")} — 관리자 > 쇼핑몰 > 상품 'JLC 제안가'에서 값을 확인하세요 · ur-team.com/admin/#shop`).catch(() => {}); }
@@ -2075,7 +2106,7 @@ async function jlcBook(env, kv, key, x, label, now = Date.now()) {
 //    장부 매입 · JLC 누적을 그 금액으로 고친다. 인쇄가 시작되면 주문을 '제작 중'으로, JLC 에서 출발하면 사장님께 알린다.
 // ── 정기 작업 지킴이: 같은 작업이 2번 연속 실패하면 사장님께 한 번 알리고, 다시 되면 '복구' 알림 ──
 const CRON_NAME = { followup: "견적 후속 알림", shopTrack: "쇼핑몰 배송 조회", track: "쇼핑몰 배송 조회", shopReview: "후기 부탁", review: "후기 부탁", p3Review: "3D 후기 부탁", shopAuto: "쇼핑몰 자동 처리", auto: "쇼핑몰 자동 처리",
-  jlcAuto: "JLC 발주 · 자동 반영", jlc: "JLC 발주 · 자동 반영", tax: "세금 자동화", backup: "자동 백업", costAuto: "원가 자동 계산" };
+  jlcAuto: "JLC 발주 · 자동 반영", jlc: "JLC 발주 · 자동 반영", priceAuto: "판매가 자동", tax: "세금 자동화", backup: "자동 백업", costAuto: "원가 자동 계산" };
 async function cronWatch(env, res, now = Date.now()) {
   const kv = store(env); if (!kv || !res || typeof res !== "object") return;
   const F = (await kv.get("cron:fail", "json")) || {}, bad = [], back = []; let ch = false;
@@ -2287,6 +2318,8 @@ async function taxAuto(env, now = Date.now()) {
 }
 
 const r2 = (v) => Math.round(v * 100) / 100;
+// 상품 1개를 팔 때 드는 부자재 값(원): 값 ÷ 묶음 양 × 쓰는 양 (주문마다 쓰는 것도 1개 주문으로 보고 넣음)
+const matPer = (M, sku) => Math.round(Object.values(M || {}).reduce((t, m) => t + (m.pack > 0 && m.price > 0 ? (m.price / m.pack) * matUse(m, [{ sku, qty: 1 }]) : 0), 0));
 function matUse(m, items) {
   const P = m.per || {}, S = P.sku || {}; let q = +P.order || 0;
   for (const i of shopFlat(items)) q += i.qty * ((+P.item || 0) + (+P[/^ADEUK/.test(i.sku) ? "adeuk" : /^ONDEUNG/.test(i.sku) ? "ondeung" : "-"] || 0) + (+S[i.sku] || 0));
@@ -2542,6 +2575,7 @@ async function shopAdmin(req, env, kv, url) {
       if (!l && !old.name) return J({ error: "none" });
       const stock = b.product.stock === "" || b.product.stock == null ? null : Math.max(0, Math.round(+b.product.stock || 0));
       const P = { ...old, brand: l ? l.b : old.brand, name: l ? l.n : old.name, sku, price: Math.max(0, Math.min(1e8, Math.round(+b.product.price || 0))), stock, active: !!b.product.active && +b.product.price > 0, mto: !!b.product.mto, at: Date.now() };
+      if (P.price !== old.price || !P.price) { delete P.priceAuto; delete P.priceCost; } // 값을 사람이 바꾸면 자동에서 빠진다 (0원으로 지우면 다시 자동)
       await kv.put("shop:p:" + sku, JSON.stringify(P)); await shopPub(kv); await kitMarginCheck(env, kv).catch(() => {});
       const launch = P.active && !old.active && l ? await shopLaunch(env, kv, sku, l).catch(() => null) // 처음 판매를 켜면 출시 알림 신청자에게
         : P.active && old.active && old.stock === 0 && P.stock !== 0 && l ? await shopLaunch(env, kv, sku, l, "restock").catch(() => null) : null; // 품절 → 재고를 채우면 재입고 알림 신청자에게
@@ -2585,7 +2619,7 @@ async function shopAdmin(req, env, kv, url) {
     if (b.cfg) { const c = b.cfg, n = (v, d, hi) => (v === "" || v == null ? d : Math.max(0, Math.min(hi, Math.round(+v || 0))));
       const cfg = { ship: Math.max(0, Math.round(+c.ship || 0)), free: Math.max(0, Math.round(+c.free || 0)), days: { adeuk: String(c.days?.adeuk || "").slice(0, 120), ondeung: String(c.days?.ondeung || "").slice(0, 120) },
         make: n(c.make, SHOP_CFG0.make, 240), late: n(c.late, SHOP_CFG0.late, 90), low: n(c.low, SHOP_CFG0.low, 99), report: c.report !== false,
-        bundle: { n: n(c.bundle?.n, 0, 20), pct: n(c.bundle?.pct, 0, 50) }, remind: c.remind !== false, fabPrep: c.fabPrep !== false,
+        bundle: { n: n(c.bundle?.n, 0, 20), pct: n(c.bundle?.pct, 0, 50) }, remind: c.remind !== false, fabPrep: c.fabPrep !== false, autoPrice: c.autoPrice !== false, autoMargin: n(c.autoMargin, 35, 300) || 35,
         mtoDays: String(c.mtoDays ?? SHOP_CFG0.mtoDays).slice(0, 120), gift: { on: c.gift?.on !== false, wrap: n(c.gift?.wrap, 0, 20000) },
         rvCpn: { type: c.rvCpn?.type === "pct" ? "pct" : "won", v: n(c.rvCpn?.v, 0, c.rvCpn?.type === "pct" ? 50 : 100000), days: n(c.rvCpn?.days, 60, 365) || 60 } };
       await kv.put("shop:cfg", JSON.stringify(cfg)); return J({ ok: true, cfg: (await shopPub(kv)).cfg }); }
@@ -2787,7 +2821,7 @@ export default {
       const R = (o, status) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
       if (!env.CRON_KEY) return R({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
       if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return R({ error: "key" }, 401);
-      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
+      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
     if (url.pathname === "/api/shop/resume") { try { return await shopResume(req, env, url); } catch { return J({ ok: false }); } }
     if (url.pathname === "/api/shop/naver.tsv") { try { return await shopNaver(env, url); } catch { return new Response("feed error", { status: 500 }); } }
     if (url.pathname === "/api/shop/coupon") { try { return await shopCoupon(req, env, url); } catch { return J({ ok: false, message: "쿠폰을 확인하지 못했어요." }); } }
