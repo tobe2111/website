@@ -1504,3 +1504,17 @@ test("광고주를 많이 내보낼 때 순위는 한 번에 묻는다 — 무�
   assert.ok(n <= 3, `질의 ${n}번`);
   assert.equal(rows.find((r) => r.key === "q8.kr").ranks, "kw1(2위)");
 });
+
+test("모으기 — 광고 40개짜리 키워드도 DB 질의는 몇 번뿐 (무료 요금제 '한 번 실행에 50번' 한도)", async () => {
+  const env = await env0(); const raw = env.DB;
+  await P.addKeyword(raw, "임플란트");
+  let n = 0;
+  const db = { prepare: (sql) => { const st = raw.prepare(sql); const w = (s) => ({ bind: (...a) => w(s.bind(...a)),
+      first: (...a) => (n++, s.first(...a)), all: (...a) => (n++, s.all(...a)), run: (...a) => (n++, s.run(...a)), __raw: s }); return w(st); },
+    batch: (ss) => (n++, raw.batch(ss.map((s) => s.__raw || s))) };
+  const ads = Array.from({ length: 40 }, (_, i) => item(`https://s${i}.kr`, `업체${i}`, "t"));
+  const r = await P.runPowerlinkCollect({ ...env, DB: db }, { fetcher: fake({ "임플란트": ads }), today: "2026-12-01" });
+  assert.equal(r.fresh, 40);
+  assert.ok(n <= 8, `질의 ${n}번 — 광고마다 한 번씩 보내면 한도를 넘는다`);
+  assert.equal((await raw.prepare("SELECT COUNT(*) c FROM powerlink_hits").first()).c, 40, "묶어 보내도 40개 모두 저장");
+});
