@@ -940,8 +940,8 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
   .nav-toggle{display:flex}
   /* 닫힌 상태에서도 상하 패딩(24px)이 남아 흰 띠 + 활성 링크의 민트 배경이 삐져나왔습니다.
      max-height:0 은 border-box 라도 패딩을 줄이지 못하므로, 패딩 자체를 열릴 때만 줍니다. */
-  .main-nav{position:fixed;inset:var(--header-h) 0 auto 0;flex-direction:column;align-items:stretch;gap:0;padding:0 16px;background:var(--surface);border-bottom:1px solid transparent;box-shadow:none;max-height:0;overflow:hidden;transition:max-height .35s var(--ease),padding .35s var(--ease)}
-  .main-nav.open{max-height:420px;padding:8px 16px 16px;border-bottom-color:var(--line);box-shadow:0 20px 30px rgba(0,0,0,.08)}
+  .main-nav{position:fixed;inset:var(--header-h) 0 auto 0;flex-direction:column;align-items:stretch;gap:0;padding:0 16px;background:var(--surface);border-bottom:0 solid transparent;box-shadow:none;max-height:0;overflow:hidden;transition:max-height .35s var(--ease),padding .35s var(--ease)}
+  .main-nav.open{max-height:420px;padding:8px 16px 16px;border-bottom-width:1px;border-bottom-color:var(--line);box-shadow:0 20px 30px rgba(0,0,0,.08)}
   /* .main-nav a 의 좁은 화면 값은 파일 뒤(머리말 v3 블록 다음)에서 정합니다, 여기 두면 덮입니다 */
   .main-nav .btn{margin-top:10px;justify-content:center}
   .nav-logout{margin-left:0}

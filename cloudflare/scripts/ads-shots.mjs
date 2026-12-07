@@ -67,6 +67,16 @@ for (const [w, tag] of [[1366, "pc"], [390, "mo"]]) {
   if (process.argv[3] === "only") { await ctx.close(); continue; }
   await ctx.addCookies(await loginCookie());
   await shot(page, "/super/ads", `console-${tag}.png`);
+  if (process.env.PROBE_LINE && tag === "mo") console.log(JSON.stringify(await page.evaluate(() => {
+    const out = [];
+    for (const el of document.querySelectorAll("body *")) {
+      const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+      if (r.top > 40 && r.top < 80 && r.height <= 3 && r.width > 200) out.push({ tag: el.tagName, cls: el.className, h: r.height, top: r.top });
+      for (const side of ["Top", "Bottom"]) { const w = parseFloat(cs["border" + side + "Width"]); if (w > 0 && r.width > 300) { const y = side === "Top" ? r.top : r.bottom; if (y > 50 && y < 75) out.push({ tag: el.tagName, cls: String(el.className), side, y, color: cs["border" + side + "Color"] }); } }
+      for (const pe of ["::before", "::after"]) { const ps = getComputedStyle(el, pe); if (ps.content !== "none" && ps.position === "absolute" && parseFloat(ps.height) <= 3) out.push({ tag: el.tagName, cls: String(el.className), pe, top: ps.top, h: ps.height, bg: ps.backgroundColor }); }
+    }
+    const nv = document.querySelector("nav.main-nav"), c = getComputedStyle(nv); out.push({ ov: c.overflow, mh: c.maxHeight, pad: c.padding, h: c.height, bb: c.borderBottom, vis: c.visibility }); const no = nv.querySelector(".nav-out"); if (no) { const r = no.getBoundingClientRect(); out.push({ noTop: r.top, noH: r.height, noW: r.width }); } return out.slice(0, 20);
+  })));
   await ctx.close();
 }
 await b.close(); srv.close();
