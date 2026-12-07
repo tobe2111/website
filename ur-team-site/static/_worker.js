@@ -3209,6 +3209,16 @@ export default {
     if (url.pathname === "/api/t") return track(req, env, url);
     if (url.pathname === "/api/archive/kitcost") { try { return await kitCostIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/archive/ingest") { try { return await archiveIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
+    if (url.pathname === "/api/shop/epost-check") { // 우체국 열쇠가 우체국 서버에서 받아들여지는지만 본다 (열쇠 값은 보이지 않음, 10분에 한 번만 실제 조회)
+      const kv = store(env), c = kv && (await kv.get("shop:epostChk", "json"));
+      if (c && Date.now() - c.at < 600e3) return J(c);
+      let r = { at: Date.now(), key: epostOn(env), http: 0, auth: "", reason: "", sample: "" };
+      if (r.key) { const k = String(env.EPOST_KEY).trim(), key = /%/.test(k) ? k : encodeURIComponent(k);
+        try { const x = await fetch(`${env.EPOST_URL || EPOST_URL}?ServiceKey=${key}&rgist=6000000000000`, { signal: AbortSignal.timeout(8000) }); r.http = x.status; const t = await x.text();
+          const tag = (n) => ((t.match(new RegExp(`<${n}>([^<]*)</${n}>`)) || [])[1] || "").trim();
+          r.auth = tag("returnAuthMsg"); r.reason = tag("returnReasonCode") || tag("errMsg") || tag("resultMsg"); r.sample = t.replace(/\s+/g, " ").slice(0, 300).replace(k, "***"); } catch (e) { r.reason = "fetch: " + String(e.message || e).slice(0, 80); } }
+      if (kv) await kv.put("shop:epostChk", JSON.stringify(r), { expirationTtl: 3600 }); return J(r);
+    }
     if (url.pathname === "/api/shop/catalog") { const kv0 = store(env); if (kv0) await shopFixOnce(env, kv0, url.origin).catch(() => 0);
       const kv = kv0, pub = kv ? await shopPubGet(kv) : { cfg: SHOP_CFG0, p: {} }; return J({ cfg: pub.cfg, p: pub.p, sets: pub.sets || {}, pay: payable(env) }, "public, max-age=30"); }
     if (url.pathname === "/api/shop/order" && req.method === "POST") { try { return await shopOrderNew(req, env, url); } catch { return J({ ok: false, message: "주문서를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요." }); } }
