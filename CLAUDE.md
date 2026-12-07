@@ -56,6 +56,11 @@
   2026-11-30 추가: 특수 소재 페이지 `/3d-printing/nylon · metal · clear-resin/`(한/영, `data-prefill` 단추가 견적 문의서를 채움), 견적 후속 알림(견적 보내고 3일 무응답 → 한눈에 · 문의함 '답 없는 견적' · 매일 정기 작업 `/api/sub/renew` 가 휴대폰 알림, '연락했어요'로 3일 미룸), 외주 주문 해외 단계 · 국제 송장(`lead.ext.stage · carrier · track · eta`, 주문 조회 6단계).
   2026-12-07: **투명 레진은 유어팀 SLA 직접 출력**(보통 3~7일)으로 바뀜(사용자 확인). 제휴 생산은 나일론 · 금속 · 고정밀 특수 레진만. 즉시 견적 창의 투명 레진 줄은 '유어팀 직접 출력 · 견적 요청'.
   즉시 견적의 JLC 줄은 관리자 '즉시 견적'에서 꺼 둔 상태(`/api/quote/status` → jlc:false)라 손님 화면에는 유어팀 장비 가격만 나온다. 코드는 그대로 두고 재신청 · 승인 뒤 켠다.
+- **2026-12-07: 3D 권한 승인**(같은 앱 `urteam`, 열쇠 그대로) · 관리자 '즉시 견적' 켬 → 손님 즉시 견적에 JLC 가격이 실제로 나온다.
+  실제 응답: 업로드 `{code:200, message:"<fileAccessId>", data:null}`(번호가 message 에 옴) · 분석 `data.threeDimensionsMaterials[]`(materialTechnicsName = SLS/MJF/SLM/BJ/WJP/SLA/FDM, materialColorList, materialDeliveryVOList, enableFlag · unableReason, modelAccessId, fileName).
+  가격 계산은 설명서대로 fileAccessId · fileName · itemName · itemCount · material/color/delivery/model id · **shippingAddress(한국은 taxVat 필수 → 사업자등록번호, Pages 변수 JLC_TAX_ID 로 바꿀 수 있음)**.
+  응답 `tdpTotalMoney` + `expressDetailResults` 중 가장 싼 배송(배송비 + 수수료 + DDP 관세) → DDP 면 우리 관부가세 % 생략. 손님 목록은 방식별 몇 개(나일론 · 금속 · 풀컬러 · 투명 레진 · 엔지니어링), 못 만드는 소재 · 일반 FDM · 일반 레진 제외.
+  잔액: `GET /overseas/openapi/jpay/customerJpayAccount/getAccountDetail`(GET 도 content-type 필요) → 관리자 한눈에 'JLC 선불 잔액'. 주문 만들기는 사장님 허락 전에는 만들지 않는다(설명서 PDF 는 사용자가 줌).
 - IP Whitelisting 은 선택 기능이라 **켜지 않습니다**(Cloudflare 는 나가는 주소가 고정되지 않음).
 - 주의: **IP Whitelisting** 이 필수면 Cloudflare 는 나가는 주소가 고정되지 않아 고정 IP 중계가 필요할 수 있습니다.
 - 계획: 무료 3D 도구에서 연 모델로 JLC 가격을 받아 유어팀 마진을 붙인 즉시 견적을 보여 주되,
