@@ -61,6 +61,7 @@
   가격 계산은 설명서대로 fileAccessId · fileName · itemName · itemCount · material/color/delivery/model id · **shippingAddress(한국은 taxVat 필수 → 사업자등록번호, Pages 변수 JLC_TAX_ID 로 바꿀 수 있음)**.
   응답 `tdpTotalMoney` + `expressDetailResults` 중 가장 싼 배송(배송비 + 수수료 + DDP 관세) → DDP 면 우리 관부가세 % 생략. 손님 목록은 방식별 몇 개(나일론 · 금속 · 풀컬러 · 투명 레진 · 엔지니어링), 못 만드는 소재 · 일반 FDM · 일반 레진 제외.
   잔액: `GET /overseas/openapi/jpay/customerJpayAccount/getAccountDetail`(GET 도 content-type 필요) → 관리자 한눈에 'JLC 선불 잔액'. 주문 만들기는 사장님 허락 전에는 만들지 않는다(설명서 PDF 는 사용자가 줌).
+- 2026-12-07: 사용자가 JLC Access · Secret Key 를 새로 바꿈 → Pages Secret 을 바꾼 뒤에는 **다시 배포해야** 적용된다(그 전까지 401 "signature verify failed"). 확인은 `/api/quote/upload` 에 작은 STL 을 올려 id 가 오는지.
 - IP Whitelisting 은 선택 기능이라 **켜지 않습니다**(Cloudflare 는 나가는 주소가 고정되지 않음).
 - 주의: **IP Whitelisting** 이 필수면 Cloudflare 는 나가는 주소가 고정되지 않아 고정 IP 중계가 필요할 수 있습니다.
 - 계획: 무료 3D 도구에서 연 모델로 JLC 가격을 받아 유어팀 마진을 붙인 즉시 견적을 보여 주되,
