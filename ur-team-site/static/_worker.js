@@ -1358,13 +1358,13 @@ async function archiveSave(kv, t, by) {
 // 아득 색상 7가지 (손님 화면 · 주문 option 이름 = n). jlc = [JLC 소재 코드, JLC 색 이름]. build-shop.mjs 의 ADEUK_COLORS 와 이름 · 순서가 같아야 한다.
 // 기본(9600 화이트) 말고는 사장님이 관리자에서 추가 금액을 정해야(0원 포함) 팔린다 — 정하기 전에는 손님 화면에 '준비 중'.
 const ADEUK_COLORS = [
-  { k: "w9600", n: "9600 화이트", jlc: ["WR9", "White"] }, { k: "natural", n: "내추럴 화이트", jlc: ["LC6", "Natural White"] },
+  { k: "w9600", n: "화이트", jlc: ["WR9", "White"] }, { k: "natural", n: "내추럴 화이트", jlc: ["LC6", "Natural White"] },
   { k: "ivory", n: "상아 옐로", jlc: ["CBY", "Faint Yellow"] }, { k: "grey", n: "스톤 그레이", jlc: ["GY", "Grey"] },
   { k: "black", n: "블랙", jlc: ["BR9", "Black"] }, { k: "clear", n: "투명", jlc: ["DJT", "Transparent"] },
   { k: "fossil", n: "화석 브라운", jlc: ["FC", "Multicolor"], mto: 1 },
 ];
 const ACOL = Object.fromEntries(ADEUK_COLORS.map((c) => [c.k, c]));
-const acolOf = (name) => { const s = String(name || "").trim(); const c = ADEUK_COLORS.find((x) => x.n === s) || (s === "화이트" ? ACOL.w9600 : null); return c ? c.k : ""; }; // 옛 주문의 '화이트'는 9600 화이트
+const acolOf = (name) => { const s = String(name || "").trim(); const c = ADEUK_COLORS.find((x) => x.n === s) || (s === "9600 화이트" ? ACOL.w9600 : null); return c ? c.k : ""; }; // 옛 주문의 '화이트'는 9600 화이트
 const JLC_MATS = { "9600": ["WR9", "White"], LEDO: ["LC6", "Natural White"], PLATE: ["PLAP", "Black"], ...Object.fromEntries(ADEUK_COLORS.map((c) => [c.k, c.jlc])) }; // PLATE = 받침판 PLA-P 검정 (dino-kits jlc_order.py --with-plates 와 같음)
 const JLC_RESIN = (m) => (m === "LEDO" ? "LEDO" : ACOL[m] ? m : "9600");
 const JLC_TDP = "/overseas/openapi/tdp/api";
@@ -2592,7 +2592,7 @@ async function shopBrandsLoad(env) { // 새 브랜드를 관리자 화면에서 
 }
 // make: 결제 뒤 몇 시간이 지나면 저절로 '제작 중'(그 전까지 손님이 직접 취소 가능) · late: 며칠 안에 송장이 없으면 손님께 지연 안내 · low: 재고 부족 알림 기준 · report: 사장님 아침 보고
 const SHOP_CFG0 = { ship: 3000, free: 50000, days: { adeuk: "결제 후 보통 7~14일 안에 발송해요 (주문을 받고 만드는 상품이에요)", ondeung: "" }, make: 24, late: 14, low: 2, report: true, bundle: { n: 0, pct: 0 }, remind: true,
-  mtoDays: "재고가 없을 때는 주문을 받고 만들어요 · 결제 후 보통 10~14일 안에 발송", gift: { on: true, wrap: 0 }, rvCpn: { type: "won", v: 0, days: 60 } };
+  mtoDays: "재고가 없을 때는 주문을 받고 만들어요. 결제 후 보통 10~14일 안에 발송", gift: { on: true, wrap: 0 }, rvCpn: { type: "won", v: 0, days: 60 } };
 // mtoDays: '주문 제작'을 켠 상품이 품절일 때 보일 발송 안내 · gift: 선물 주문(보내는 분 · 메시지 카드 · 포장비 wrap 원) · rvCpn: 후기 감사 쿠폰(v 0 이면 끔, days 쓸 수 있는 날)
 // bundle: 한 주문에 n개 이상이면 상품 금액의 pct% 할인(0 이면 끔) · remind: 주문서를 쓰고 결제하지 않은 손님께 몇 시간 뒤 한 번 알림
 const SHOP_NO = /^\d{6}-[A-Z2-9]{4}$/;
@@ -2607,7 +2607,10 @@ let shopSeenAt = 0;
 async function shopHostServe(req, env, url) {
   const p = url.pathname;
   if (Date.now() - shopSeenAt > 3600e3) { shopSeenAt = Date.now(); const kv = store(env); if (kv) await kv.put("shop:seen", String(shopSeenAt)).catch(() => {}); } // 출시 점검표: shop 주소가 연결돼 손님이 들어오는가
-  if (p === "/robots.txt") return new Response(`User-agent: *\nAllow: /\nDisallow: /cart/\nDisallow: /order/\nDisallow: /api/\nSitemap: https://${SHOP_HOST}/shop/sitemap.xml\n`, { headers: { "content-type": "text/plain; charset=utf-8" } });
+  if (p === "/robots.txt") { // 검색엔진과 AI 검색 로봇은 상품 페이지를 읽어도 된다 (장바구니 · 주문 조회 · API 는 빼고)
+    const no = "Allow: /\nDisallow: /cart/\nDisallow: /order/\nDisallow: /api/\nDisallow: /admin/\n";
+    const bots = ["Googlebot", "Yeti", "Daumoa", "Bingbot", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Google-Extended", "Applebot", "Applebot-Extended"];
+    return new Response(`${bots.map((b) => `User-agent: ${b}\n${no}`).join("\n")}\nUser-agent: *\n${no}\nSitemap: https://${SHOP_HOST}/shop/sitemap.xml\n# AI 검색용 요약: https://${SHOP_HOST}/llms.txt\n`, { headers: { "content-type": "text/plain; charset=utf-8" } }); }
   if (p.startsWith("/admin")) return Response.redirect("https://ur-team.com" + p + url.search, 302);
   if (p === "/feed.xml") return shopFeed(env, url);
   if (p === "/naver.tsv") return shopNaver(env, url);
@@ -3712,8 +3715,10 @@ async function shopAdmin(req, env, kv, url) {
   await shopTrackAll(env, Date.now(), 30 * 60e3, 15).catch(() => {}); // 볼 때마다 30분 넘은 발송 주문을 새로 조회
   const orders = (await listJson(kv, "shop:o:", 500)).map(({ tok, ...o }) => ({ ...o, trkLabel: o.trk ? TRK_ST[o.trk.code] || (o.trk.ev.length ? "" : "아직 택배사 기록 없음") : "" })); // 손님용 열쇠(tok)는 관리자 화면에도 내보내지 않는다
   const reviews = (await listJson(kv, "shop:r:", 300)).map((r) => ({ key: "shop:r:" + r.id, sku: r.id.split(":")[0], order: r.id.split(":")[1], s: r.s, t: r.t, n: r.n, at: r.at, hide: !!r.hide, ph: r.ph || [] })).sort((a, b) => b.at - a.at);
-  const wait = {}; for (const l of await listJson(kv, "lead:", 800)) { if (l.funnel !== "shop-notify" || l.launchedAt) continue; const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/); const k = (String(l.message || "").startsWith(SHOP_RE) ? "re:" : "") + (m ? m[1] : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체"); wait[k] = (wait[k] || 0) + 1; }
-  return J({ kv: true, linked: true, colors: ADEUK_COLORS.map(({ k, n }) => ({ k, n })), colorst: (await kv.get("shop:colorst", "json")) || {}, cfee: (await kv.get("shop:cfee", "json")) || {}, sender: (await kv.get("shop:sender", "json")) || {}, reviews, notifyWait: wait, coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), jq: Object.fromEntries((await listJson(kv, "jlc:q:", 60)).map(({ id, ...q }) => [id, q])), osms: alertCfg(env).sms, sms: custSmsOn(env), smsVia: sensSmsOn(env) ? "SENS" : aligoOn(env) ? "알리고" : "", tg: alertCfg(env).tg, kakao: kakaoOn(env), kakaoVia: sensKakaoOn(env) ? "SENS" : kakaoOn(env) ? "알리고" : "", trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, sns: await snsList(env, kv).catch(() => ({ rows: [], tok: {} })), kitcost: await kv.get("shop:kitcost", "json"), costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)),
+  const wait = {}, nlist = []; for (const l of await listJson(kv, "lead:", 800)) { if (l.funnel !== "shop-notify") continue;
+    { const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/), re = String(l.message || "").startsWith(SHOP_RE); nlist.push({ id: l.id, at: l.at, name: l.name || "", phone: l.phone || "", sku: m ? m[1] : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체", kind: re ? "재입고" : "출시", sent: l.launchedAt || l.restockAt || 0 }); }
+    if (l.launchedAt) continue; const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/); const k = (String(l.message || "").startsWith(SHOP_RE) ? "re:" : "") + (m ? m[1] : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체"); wait[k] = (wait[k] || 0) + 1; }
+  return J({ kv: true, linked: true, colors: ADEUK_COLORS.map(({ k, n }) => ({ k, n })), colorst: (await kv.get("shop:colorst", "json")) || {}, cfee: (await kv.get("shop:cfee", "json")) || {}, sender: (await kv.get("shop:sender", "json")) || {}, reviews, notifyWait: wait, notifyList: nlist.sort((a, b) => b.at - a.at).slice(0, 500), coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), jq: Object.fromEntries((await listJson(kv, "jlc:q:", 60)).map(({ id, ...q }) => [id, q])), osms: alertCfg(env).sms, sms: custSmsOn(env), smsVia: sensSmsOn(env) ? "SENS" : aligoOn(env) ? "알리고" : "", tg: alertCfg(env).tg, kakao: kakaoOn(env), kakaoVia: sensKakaoOn(env) ? "SENS" : kakaoOn(env) ? "알리고" : "", trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, sns: await snsList(env, kv).catch(() => ({ rows: [], tok: {} })), kitcost: await kv.get("shop:kitcost", "json"), costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)),
     sets: (await kv.get("shop:set", "json")) || {}, seenAt: +((await kv.get("shop:seen")) || 0), autoAt: +((await kv.get("shop:autoAt")) || 0), ptime: (await kv.get("shop:ptime", "json")) || {}, fail: (await kv.get("shop:fail:" + kday(Date.now()), "json")) || null });
 }
 // ── [shop 끝] ──
