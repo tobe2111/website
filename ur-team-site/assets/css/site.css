@@ -4443,3 +4443,8 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 .cmp-foot p { margin: 0; flex: 1 1 260px; }
 .cmp-more { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
 .cmp-more > summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--muted); padding: 6px 0; }
+
+/* 견적 비교 · 바로 결제 */
+.cmp-card .cmp-pay{margin-top:8px}
+.cmp-payf{display:grid;gap:10px;margin-top:12px}.cmp-payf label{display:grid;gap:4px;font-size:14px}.cmp-payf input:not([type=checkbox]){min-height:44px;padding:8px 10px;border:1px solid #c9ced6;border-radius:4px;font:inherit}
+.cmp-payf .cmp-agree{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:#4a515b}.cmp-payf .cmp-agree input{margin-top:3px}
