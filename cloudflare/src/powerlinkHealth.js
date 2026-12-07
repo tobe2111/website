@@ -6,7 +6,7 @@
 // 문제가 새로 생기면 운영사에게 문자 · 메일(챗봇 설정의 알림 번호 · 알림 메일)로 알리고, 같은 문제는 하루 한 번만 다시 알린다.
 // 화면(/super/powerlink) 맨 위에도 띄운다. 고쳐지면 저절로 사라진다.
 import * as D from "./db.js";
-import { kstToday, autoSettings, EMAIL_STATE, KEYWORD_DAILY_CAP } from "./powerlink.js";
+import { kstToday, autoSettings, EMAIL_STATE, KEYWORD_DAILY_CAP, FOOTER_LAST_KEY } from "./powerlink.js";
 
 export const HEALTH_KEY = "powerlink_health";
 const REALERT_MS = 24 * 3600e3;
@@ -33,8 +33,15 @@ export async function checkHealth(db, nowMs = Date.now()) {
   if (done >= 5 && (k.zero | 0) >= done * 0.5)
     problems.push({ code: "naver_layout", msg: `오늘 읽은 키워드 ${done}개 중 ${k.zero | 0}개에서 광고를 0개 읽었습니다. 네이버 화면 구조가 바뀌었을 수 있습니다.` });
 
-  const f = await D.first(db, `SELECT SUM(footer_at = '') AS pending, MAX(footer_at) AS last FROM powerlink_ads`);
-  if ((f.pending | 0) > 0 && f.last && nowMs - Date.parse(String(f.last).replace(" ", "T") + "Z") > 2 * 3600e3)
+  // 남은 곳은 부분 색인(아직 안 읽은 곳만 담음)으로 세고, 마지막으로 읽은 때는 설정 한 줄로 본다 —
+  // 예전엔 30분마다 광고주 표 전체를 훑었다(하루 48번 × 수천 줄, D1 무료 한도)
+  const f = await D.first(db, `SELECT COUNT(*) AS pending FROM powerlink_ads WHERE footer_at = ''`);
+  if ((f.pending | 0) > 0) {
+    f.last = await D.getSetting(db, FOOTER_LAST_KEY);
+    if (!f.last) f.last = (await D.first(db, `SELECT MAX(footer_at) AS last FROM powerlink_ads`)).last;   // 처음 한 번(설정이 생기기 전)만
+    if (f.last && !String(f.last).includes("T")) f.last = String(f.last).replace(" ", "T") + "Z";
+  }
+  if ((f.pending | 0) > 0 && f.last && nowMs - Date.parse(f.last) > 2 * 3600e3)
     problems.push({ code: "footer_stalled", msg: `홈페이지 하단 읽기가 2시간 넘게 멈췄습니다(남은 곳 ${f.pending | 0}곳).` });
 
   const em = parse(await D.getSetting(db, EMAIL_STATE));

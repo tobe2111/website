@@ -563,6 +563,7 @@ export const FOOTER_TICK_FETCHES = 32;
 // (하단만 읽는 차례는 32번 그대로)
 export const FOOTER_SHARED_TICK_FETCHES = 20;
 export const FOOTER_MAX_SITES = 24;   // 한 차례에 여는 곳 수의 상한(시간이 너무 길어지지 않게)
+export const FOOTER_LAST_KEY = "powerlink_footer_last_at";
 export const FOOTER_REFRESH_DAYS = 30; // 한 번 읽은 곳은 30일 뒤에 다시 본다
 export const FOOTER_RETRY_DAYS = 3;    // 잠깐 안 열렸던 곳(시간 초과 · 서버 오류 · 요청 몰림)은 3일 뒤에 다시 — 실측 12-06: 약 50곳
 const FOOTER_MAX_BYTES = 1_500_000;
@@ -992,6 +993,8 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fet
       await D.run(db, "UPDATE powerlink_ads SET email=?, email_source=? WHERE key=? AND email=''", best.slice(0, 254), mode.on ? "footer_contract" : "footer_consent", r.key);
     }
   }
+  // 마지막으로 하단을 읽은 때 — 자기 점검(powerlinkHealth)이 광고주 표 전체를 훑지 않고 이 한 줄만 본다
+  if (done) await D.setSetting(db, FOOTER_LAST_KEY, new Date().toISOString()).catch(() => {});
   return { opened: done, found, fetches: fetchBudget - budget.left };
 }
 
