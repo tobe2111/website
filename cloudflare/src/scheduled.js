@@ -441,7 +441,8 @@ export async function runCron(cron, env, now = Date.now()) {
   let result = null, error = "";
   try {
     result = job === "weekly" ? await runWeekly(env) : job === "webhooks" ? await runWebhooks(env)
-      : job === "footer" ? await (await import("./powerlink.js")).runFooterFill(env) : await runDaily(env);
+      : job === "footer" ? await (await import("./d1budget.js")).withPowerlinkBudget(env, now, async (e) => (await import("./powerlink.js")).runFooterFill(e))
+      : await runDaily(env);
     if (job === "webhooks") {      // 5분마다 — 광고 자동 실행 깨우기 (실패해도 웹훅 기록을 망치지 않게 따로)
       const { kickAds } = await import("./adsKick.js");
       await kickAds(env, now).catch((e) => console.log("ads kick error", String((e && e.message) || e).slice(0, 200)));
@@ -449,37 +450,41 @@ export async function runCron(cron, env, now = Date.now()) {
       await watchReports(env, now).catch((e) => console.log("ads report watch error", String((e && e.message) || e).slice(0, 200)));
       const { watchToken } = await import("./adsKick.js");
       await watchToken(env, now).catch((e) => console.log("ads token watch error", String((e && e.message) || e).slice(0, 200)));
-      // 파워링크 광고주 — 키워드 2개 · 홈페이지 하단 6곳씩 나눠 읽는다 (powerlink.js · 이메일은 모으지 않음).
-      // 한꺼번에 몰아 읽지 않으니 네이버 · 상대 서버 · 우리 서버 모두 한 번에 잠깐만 일한다.
-      const { runFooterFill, runKeywordTick, ensureKeywords } = await import("./powerlink.js");
-      const { syncIfDue } = await import("./powerlinkSheet.js");
-      const logErr = (what) => (e) => console.log(`powerlink ${what} error`, String((e && e.message) || e).slice(0, 200));
-      // 키워드가 0개면 09시를 기다리지 않고 지금 자동으로 채운다(열쇠는 운영사 콘솔 저장분을 채워서)
-      await (async () => ensureKeywords(await (await import("./keys.js")).withStoredKeys(env, env.DB, null), { nowMs: now }))().catch(logErr("ensure-keywords"));
-      await runKeywordTick(env, { nowMs: now }).catch(logErr("keyword"));
-      // 구글 시트로 보내는 차례(1시간에 한 번)에는 하단 읽기를 쉰다 — 한 번에 밖으로 부르는 횟수를 50 아래로
-      const sheet = await syncIfDue(env, { nowMs: now }).catch((e) => (logErr("sheet")(e), { error: String(e) }));
-      if (sheet && sheet.skipped) await runFooterFill(env, { fetchBudget: (await import("./powerlink.js")).FOOTER_SHARED_TICK_FETCHES }).catch(logErr("footer"));
-      // 이메일(공공 원부 · 확인용)은 하루 한 번이 아니라 수시로 — 사업자번호를 새로 읽으면 다음 5분 안에 묻는다.
-      // 물을 번호가 있을 때만 콘솔 열쇠를 읽고 유어딜을 부른다(한 번에 1회 호출).
-      const PLm = await import("./powerlink.js");
-      if (await PLm.emailLookupDue(env.DB, now).catch(() => 0)) {
-        const full = await (await import("./keys.js")).withStoredKeys(env, env.DB, null).catch(() => env);
-        await PLm.runEmailLookup(full, { nowMs: now, limit: PLm.EMAIL_PER_TICK }).catch(logErr("email"));
-      }
-      // 자기 점검 — '돌았나' 가 아니라 '결과가 나오나' 를 본다. 새 문제는 운영사에게 문자 · 메일로(같은 문제는 하루 한 번)
-      // 30분에 한 번만 — 점검은 광고주 표 전체를 세므로, 5분마다면 그것만으로 D1 무료 한도(하루 읽은 줄 500만)의 4분의 1을 쓴다
-      if (new Date(now).getUTCMinutes() % 30 < 5) await (await import("./powerlinkHealth.js")).runHealth(env, { nowMs: now, alert: async (problems) => {
-        const full = await (await import("./keys.js")).withStoredKeys(env, env.DB, null).catch(() => env);
-        const { chatSettings } = await import("./chat.js");
-        const s = await chatSettings(env.DB);
-        const lines = problems.map((p) => `· ${p.msg}`).join("\n");
-        const { sendSms, smsReady } = await import("./notify.js");
-        if (s.alertPhones && smsReady(full)) await sendSms(full, { to: s.alertPhones, text: `[유어팀] 파워링크 수집 점검 — ${problems.map((p) => p.msg).join(" / ")}`.slice(0, 300) }).catch(() => {});
-        const { sendEmail, emailEnabled, mailShell } = await import("./email.js");
-        if (s.notify && emailEnabled(full)) await sendEmail(full, { to: s.notify, subject: `[파워링크] 수집 점검에서 문제 ${problems.length}건`,
-          html: mailShell("파워링크 수집 점검", `<p style="white-space:pre-wrap">${lines.replace(/</g, "&lt;")}</p><p>운영사 화면 /super/powerlink 맨 위에서도 볼 수 있습니다.</p>`, "유어팀") }).catch(() => {});
-      } }).catch(logErr("health"));
+      // D1 하루 예산 안에서만 (d1budget.js) — 수집이 무료 한도를 다 써서 홈페이지 · 광고 AI 까지 멈춘 일이 있었음
+      const plb = await (await import("./d1budget.js")).withPowerlinkBudget(env, now, async (e) => {
+        // 파워링크 광고주 — 키워드 2개 · 홈페이지 하단 6곳씩 나눠 읽는다 (powerlink.js · 이메일은 모으지 않음).
+        // 한꺼번에 몰아 읽지 않으니 네이버 · 상대 서버 · 우리 서버 모두 한 번에 잠깐만 일한다.
+        const { runFooterFill, runKeywordTick, ensureKeywords } = await import("./powerlink.js");
+        const { syncIfDue } = await import("./powerlinkSheet.js");
+        const logErr = (what) => (e) => console.log(`powerlink ${what} error`, String((e && e.message) || e).slice(0, 200));
+        // 키워드가 0개면 09시를 기다리지 않고 지금 자동으로 채운다(열쇠는 운영사 콘솔 저장분을 채워서)
+        await (async () => ensureKeywords(await (await import("./keys.js")).withStoredKeys(e, e.DB, null), { nowMs: now }))().catch(logErr("ensure-keywords"));
+        await runKeywordTick(e, { nowMs: now }).catch(logErr("keyword"));
+        // 구글 시트로 보내는 차례(1시간에 한 번)에는 하단 읽기를 쉰다 — 한 번에 밖으로 부르는 횟수를 50 아래로
+        const sheet = await syncIfDue(e, { nowMs: now }).catch((e) => (logErr("sheet")(e), { error: String(e) }));
+        if (sheet && sheet.skipped) await runFooterFill(e, { fetchBudget: (await import("./powerlink.js")).FOOTER_SHARED_TICK_FETCHES }).catch(logErr("footer"));
+        // 이메일(공공 원부 · 확인용)은 하루 한 번이 아니라 수시로 — 사업자번호를 새로 읽으면 다음 5분 안에 묻는다.
+        // 물을 번호가 있을 때만 콘솔 열쇠를 읽고 유어딜을 부른다(한 번에 1회 호출).
+        const PLm = await import("./powerlink.js");
+        if (await PLm.emailLookupDue(e.DB, now).catch(() => 0)) {
+          const full = await (await import("./keys.js")).withStoredKeys(e, e.DB, null).catch(() => e);
+          await PLm.runEmailLookup(full, { nowMs: now, limit: PLm.EMAIL_PER_TICK }).catch(logErr("email"));
+        }
+        // 자기 점검 — '돌았나' 가 아니라 '결과가 나오나' 를 본다. 새 문제는 운영사에게 문자 · 메일로(같은 문제는 하루 한 번)
+        // 30분에 한 번만 — 점검은 광고주 표 전체를 세므로, 5분마다면 그것만으로 D1 무료 한도(하루 읽은 줄 500만)의 4분의 1을 쓴다
+        if (new Date(now).getUTCMinutes() % 30 < 5) await (await import("./powerlinkHealth.js")).runHealth(e, { nowMs: now, alert: async (problems) => {
+          const full = await (await import("./keys.js")).withStoredKeys(e, e.DB, null).catch(() => e);
+          const { chatSettings } = await import("./chat.js");
+          const s = await chatSettings(e.DB);
+          const lines = problems.map((p) => `· ${p.msg}`).join("\n");
+          const { sendSms, smsReady } = await import("./notify.js");
+          if (s.alertPhones && smsReady(full)) await sendSms(full, { to: s.alertPhones, text: `[유어팀] 파워링크 수집 점검 — ${problems.map((p) => p.msg).join(" / ")}`.slice(0, 300) }).catch(() => {});
+          const { sendEmail, emailEnabled, mailShell } = await import("./email.js");
+          if (s.notify && emailEnabled(full)) await sendEmail(full, { to: s.notify, subject: `[파워링크] 수집 점검에서 문제 ${problems.length}건`,
+            html: mailShell("파워링크 수집 점검", `<p style="white-space:pre-wrap">${lines.replace(/</g, "&lt;")}</p><p>운영사 화면 /super/powerlink 맨 위에서도 볼 수 있습니다.</p>`, "유어팀") }).catch(() => {});
+        } }).catch(logErr("health"));
+      }).catch((err) => console.log("powerlink budget error", String((err && err.message) || err).slice(0, 200)));
+      if (plb && plb.skipped) console.log("powerlink skipped", plb.skipped);
     }
   } catch (e) {
     error = String((e && e.message) || e).slice(0, 300);
