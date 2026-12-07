@@ -727,7 +727,7 @@ const PAGE_TOPIC = {
   "/ax/": ["마케팅 전략 · 성과", (p) => /ai-|automation|report|in-house|conversion-tracking|utm|kpi/.test(p.slug) && p.category === "마케팅 전략 · 성과"],
   "/marketing/": ["마케팅 전략 · 성과", (p) => p.category === "마케팅 전략 · 성과"],
   "/marketing/naver/": ["네이버 광고", (p) => p.category === "네이버 광고"],
-  "/marketing/naver-marketing/": ["네이버 광고", (p) => /naver|power-link|place|smartplace|blog-cafe/.test(p.slug) && p.category !== "병원 마케팅"],
+  "/marketing/naver-marketing/": ["네이버 광고", (p) => /place|smartplace|blog-cafe|naver-blog|naver-shopping|momcafe|brand/.test(p.slug) && p.category !== "병원 마케팅"],
   "/marketing/ai-marketing/": ["네이버 광고", (p) => /roas|conversion|report|bid|negative|keyword|coupang/.test(p.slug) && /광고/.test(p.category)],
   "/marketing/google/": ["구글 · 인스타그램 광고", (p) => /google|retargeting|search-ads-vs-display/.test(p.slug)],
   "/marketing/meta/": ["구글 · 인스타그램 광고", (p) => /meta-|instagram/.test(p.slug)],
