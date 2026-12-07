@@ -517,6 +517,7 @@ td{font-size:14px}
       <label>결제 뒤 며칠 안에 송장이 없으면 손님께 '발송 지연 안내' + 사장님 알림<input id="scLate" type="number" min="0" max="90"></label>
       <label>재고가 몇 개 이하로 떨어지면 사장님께 알림<input id="scLow" type="number" min="0" max="99"></label>
       <label>묶음 할인: 한 주문에 몇 개 이상이면 (0 이면 끔)<input id="scBn" type="number" min="0" max="20"></label><label>묶음 할인 율 (%)<input id="scBp" type="number" min="0" max="50"></label>
+      <label><span><input type="checkbox" id="scFabPrep"> JLC 발주할 것 알림 · JLC 금액 · 진행 자동 반영</span><span class="muted">결제된 주문 중 공장 주문 번호가 없는 것을 모아 6시간에 한 번까지 알림. JLC 주문 번호를 넣으면 실제 금액 · 진행 단계가 저절로 채워지고, JLC 에서 출발하면 알림. JLC 결제는 하지 않음</span></label>
       <label><span><input type="checkbox" id="scRemind"> 주문서를 쓰고 결제하지 않은 손님께 한 번 알림</span><span class="muted">주문서를 쓴 지 3시간~하루 사이, 낮 9~21시에만. 그 뒤 같은 번호로 결제했으면 보내지 않음</span></label>
       <label>주문 제작 상품이 품절일 때 보일 발송 안내<input id="scMto" maxlength="120" placeholder="예: 재고가 없을 때는 주문을 받고 만들어요 · 결제 후 보통 10~14일 안에 발송"></label>
       <label><span><input type="checkbox" id="scGift"> 선물 주문 받기 (보내는 분 · 메시지 카드)</span></label><label>선물 포장비 (원, 0 이면 무료)<input id="scWrap" type="number" min="0" step="500"></label>
@@ -561,7 +562,7 @@ td{font-size:14px}
   </div>
   <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">모델 아카이브 (업체 주문용)</h2><p class="muted" style="margin:4px 0 0">온등 106종 · 아득 공룡 키트를 한 화면에서 찾고, 드라이브 폴더 열기와 중국 업체용 주문 메모 복사를 합니다.</p></div><a class="btn pri" href="/admin/archive/">모델 아카이브 열기 →</a></div></div>
   <div class="card"><h2>모델 보관함 (온등 · 아득 원본)</h2>
-    <p class="muted">사장님 계정(기본 계정)에만 보이는 곳입니다. 다른 관리자 계정은 메뉴도 보이지 않고, 주소를 직접 쳐도 서버가 막습니다. 파일 하나에 24MB 까지 넣을 수 있습니다.</p>
+    <p class="muted">사장님 계정(기본 계정)에만 보이는 곳입니다. 다른 관리자 계정은 메뉴도 보이지 않고, 주소를 직접 쳐도 서버가 막습니다. 파일 하나에 24MB 까지 넣을 수 있습니다(Cloudflare R2 저장소 FILES 를 붙이면 95MB 까지).</p>
     <p class="note" id="vIngest">확인 중…</p>
     <form id="vf"><div class="grid">
       <label>브랜드<select name="brand" data-brands><option value="ondeung">온등</option><option value="adeuk">아득</option><option value="etc">기타</option></select></label>
@@ -1038,6 +1039,7 @@ function openLead(id) {
   $("#idBody").innerHTML = `<table class="calc">${[["연락처", cur.phone], ["이메일", cur.email], ["들어온 페이지", cur.page], ["예산", cur.budget], ["알게 된 경로", cur.funnel], ["광고", [cur.utm_source, cur.utm_medium, cur.utm_campaign].filter(Boolean).join(" / ")], ["이전 페이지", cur.referrer]]
     .filter(([, v]) => v).map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table><pre style="white-space:pre-wrap;background:#f4f5f7;padding:12px;margin-top:10px;font:inherit">${esc(cur.message || "")}</pre>` +
     (f ? `<p>📎 ${esc(f.name)} (${(f.size / 1048576).toFixed(2)} MB) <a class="btn sm" href="${fileUrl}">내려받기</a> ${MESH.test(f.name) ? `<a class="btn sm" target="_blank" href="/3d-viewer/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">3D 뷰어로 보기</a> <a class="btn sm" target="_blank" href="/3d-tools/stl-check/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">오류 검사</a>` : ""}</p>` : "") +
+    (cur.fileDrop ? `<p class="muted">⚠ 손님이 올린 ${esc(cur.fileDrop.name)} (${(cur.fileDrop.size / 1048576).toFixed(1)} MB) 는 너무 커서 받지 못했어요 — 손님께 파일을 다시 받아 주세요.</p>` : "") +
     (cur.qdoc ? `<p>견적서: <a target="_blank" href="${"/q/" + esc(cur.qdoc)}">/q/${esc(cur.qdoc)}</a></p>` : "");
   $("#idStatus").value = cur.status || "new"; $("#idAmount").value = cur.amount || ""; $("#idCarrier").value = (cur.ship && cur.ship.carrier) || ""; $("#idShipNo").value = (cur.ship && cur.ship.no) || ""; $("#idNotes").value = cur.notes || ""; $("#idMsg").textContent = ""; $("#qLink").textContent = ""; $("#qMsg").textContent = "";
   $("#qItems").innerHTML = ""; qRow({ name: (cur.message || "").match(/\[만들 물건\] ([^\n]+)/)?.[1]?.slice(0, 80) || "3D프린팅 출력", qty: 1 });
@@ -1250,7 +1252,7 @@ async function shop() { if (!ME.owner) return; const r = await fetch("/api/admin
   $("#ktState").textContent = [SH.kakao ? "알림톡 열쇠 있음" : "알림톡 열쇠 없음(Secret ALIGO_KAKAO_SENDERKEY) — 지금은 문자로 보냅니다" + (SH.sms ? "" : "(문자 열쇠도 없어 아무것도 안 갑니다)"),
     SH.trk ? "배송 조회 열쇠 있음" : "배송 조회 열쇠 없음(Secret TRACKER_CLIENT_ID · TRACKER_CLIENT_SECRET) — 손님에게는 택배사 홈페이지 링크만 보입니다"].join(" · ");
   $("#ktRows").innerHTML = Object.entries(SH.tpl || {}).map(([k, t]) => `<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><div class="row" style="align-items:end"><b style="min-width:9em">${esc(t.title)}</b><label>템플릿 코드<input class="ktc" data-k="${k}" value="${esc((SH.kakaoCodes || {})[k] || "")}" placeholder="예: TA_1234" style="width:160px"></label><button class="btn sm" type="button" data-ktcopy="${k}">문구 복사</button></div><pre style="white-space:pre-wrap;font-size:13px;margin:8px 0 0;background:var(--bg2,#f6f6f4);padding:10px">${esc(t.body)}</pre><p class="muted" style="margin:4px 0 0">단추: 웹링크 '${esc((t.btn || ["주문 조회"])[0])}' → ${esc((t.btn || [0, SH.orderUrl])[1])}</p></div>`).join("");
-  const c = SH.cfg || {}; $("#scShip").value = c.ship ?? 0; $("#scFree").value = c.free ?? 0; $("#scDaysA").value = c.days?.adeuk || ""; $("#scDaysO").value = c.days?.ondeung || ""; $("#scMake").value = c.make ?? 24; $("#scLate").value = c.late ?? 14; $("#scLow").value = c.low ?? 2; $("#scReport").checked = c.report !== false; $("#scRemind").checked = c.remind !== false; $("#scBn").value = c.bundle?.n || 0; $("#scBp").value = c.bundle?.pct || 0; cpDraw(); mkDraw(); mtDraw();
+  const c = SH.cfg || {}; $("#scShip").value = c.ship ?? 0; $("#scFree").value = c.free ?? 0; $("#scDaysA").value = c.days?.adeuk || ""; $("#scDaysO").value = c.days?.ondeung || ""; $("#scMake").value = c.make ?? 24; $("#scLate").value = c.late ?? 14; $("#scLow").value = c.low ?? 2; $("#scReport").checked = c.report !== false; $("#scRemind").checked = c.remind !== false; $("#scFabPrep").checked = c.fabPrep !== false; $("#scBn").value = c.bundle?.n || 0; $("#scBp").value = c.bundle?.pct || 0; cpDraw(); mkDraw(); mtDraw();
   $("#scMto").value = c.mtoDays || ""; $("#scGift").checked = c.gift?.on !== false; $("#scWrap").value = c.gift?.wrap || 0; $("#scRvT").value = c.rvCpn?.type || "won"; $("#scRvV").value = c.rvCpn?.v || 0; $("#scRvD").value = c.rvCpn?.days || 60;
   drawShop(); drawShop2(); ckDraw(); rpDraw(); stDraw(); lnDraw(); cuDraw(); }
 function shCost(p) { return (SH.costs || []).find((c) => (p.sku && c.sku === p.sku) || c.name === p.name); }
@@ -1265,7 +1267,7 @@ function shMake(o) {
       <br>${a.folder ? `<a href="${esc(a.folder)}" target="_blank" rel="noopener">드라이브 폴더</a>` : ""}${a.pieces ? ` · <a href="${esc(a.pieces)}" target="_blank" rel="noopener">조각 폴더(합치기)</a>` : ""}
       ${a.readme || ARC.ondeung?.guide ? ` · <button class="btn sm" type="button" data-memo="${esc(o.id)}|${k}">업체 주문 메모 복사</button>` : ""} · <a href="/admin/archive/" target="_blank">모델 아카이브</a></li>`; }).join("");
   const fabs = o.fabs || (o.fab ? [o.fab] : []), f = {};
-  const fl = fabs.map((x) => `<li><b>${esc(x.v || "JLC")} ${esc(x.no)}</b>${x.dom ? " (국내)" : ""} · ${x.book ? `장부 매입 ${won(x.book.krw)}원${x.book.fx ? " (환율 추정)" : ""}` : "금액 없음"} <button class="btn sm" type="button" data-fabedit="${esc(o.id)}|${esc(x.no)}">고치기</button> <button class="btn sm" type="button" data-fabdel="${esc(o.id)}|${esc(x.no)}">지우기</button></li>`).join("");
+  const fl = fabs.map((x) => `<li><b>${esc(x.v || "JLC")} ${esc(x.no)}</b>${x.dom ? " (국내)" : ""}${x.st ? ` · <b>${esc(x.st)}</b>` : ""}${x.auto ? ` · <span class="muted">JLC 금액 자동 반영 $${((x.usd || 0) + (x.ship || 0)).toFixed(2)}</span>` : ""} · ${x.book ? `장부 매입 ${won(x.book.krw)}원${x.book.fx ? " (환율 추정)" : ""}` : "금액 없음"} <button class="btn sm" type="button" data-fabedit="${esc(o.id)}|${esc(x.no)}">고치기</button> <button class="btn sm" type="button" data-fabdel="${esc(o.id)}|${esc(x.no)}">지우기</button></li>`).join("");
   return `<details style="margin-top:6px"><summary>공장 주문 준비${fabs.length ? ` · ${fabs.map((x) => esc(x.v || "JLC") + " " + esc(x.no)).join(", ")}` : ""}</summary><ul style="margin:6px 0 0;padding-left:18px">${rows}</ul>
     ${fl ? `<p style="margin:8px 0 0"><b>맡긴 업체 주문</b> (업체 여러 곳에 나눠 맡겨도 됩니다)</p><ul style="margin:4px 0 0;padding-left:18px">${fl}</ul>` : ""}
     <div class="fab" data-fab="${esc(o.id)}" style="margin-top:8px;display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
@@ -1562,7 +1564,7 @@ $("#shRows").addEventListener("click", async (e) => { const b = e.target.closest
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, retDone: true }) });
   const j = await r.json().catch(() => ({})); if (j.ok) { const i = SH.orders.findIndex((o) => o.id === id); if (i >= 0) SH.orders[i] = j.order; drawShop(); } });
 $("#scSave").addEventListener("click", async () => {
-  const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cfg: { ship: $("#scShip").value, free: $("#scFree").value, days: { adeuk: $("#scDaysA").value, ondeung: $("#scDaysO").value }, make: $("#scMake").value, late: $("#scLate").value, low: $("#scLow").value, report: $("#scReport").checked, remind: $("#scRemind").checked, bundle: { n: $("#scBn").value, pct: $("#scBp").value },
+  const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cfg: { ship: $("#scShip").value, free: $("#scFree").value, days: { adeuk: $("#scDaysA").value, ondeung: $("#scDaysO").value }, make: $("#scMake").value, late: $("#scLate").value, low: $("#scLow").value, report: $("#scReport").checked, fabPrep: $("#scFabPrep").checked, remind: $("#scRemind").checked, bundle: { n: $("#scBn").value, pct: $("#scBp").value },
     mtoDays: $("#scMto").value, gift: { on: $("#scGift").checked, wrap: $("#scWrap").value }, rvCpn: { type: $("#scRvT").value, v: $("#scRvV").value, days: $("#scRvD").value } } }) });
   const j = await r.json().catch(() => ({})); $("#scMsg").textContent = j.ok ? "저장했습니다. 쇼핑몰에는 30초 안에 반영됩니다." : "저장하지 못했습니다."; });
 document.querySelectorAll("[data-tab=shop]").forEach((b) => b.addEventListener("click", async () => { if (!PC.fx) await pcLoad(); shop(); })); // 외주 원가 계산에 환율 · 관부가세가 먼저 필요
