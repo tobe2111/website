@@ -47,7 +47,7 @@
     if (j.intl && j.intl.url) { const a = document.createElement("a"); a.href = j.intl.url; a.target = "_blank"; a.rel = "noopener"; a.className = "btn btn--blue"; a.textContent = "국제 배송 조회하기"; a.style.marginRight = "8px"; out.appendChild(a); }
     if (j.ship && j.ship.url) { const a = document.createElement("a"); a.href = j.ship.url; a.target = "_blank"; a.rel = "noopener"; a.className = "btn btn--blue"; a.textContent = "배송 조회하기"; out.appendChild(a); }
     const a2 = document.createElement("a"); a2.href = j.quote; a2.className = "btn btn--ghost"; a2.textContent = "견적서 보기"; a2.style.marginLeft = "8px"; out.appendChild(a2);
-    p.textContent = (j.ext ? "해외 제휴 공장에서 만드는 주문은 보통 10~18일 걸립니다(국제 배송 · 통관 포함). " : "") + "궁금한 점은 카카오톡이나 전화로 견적 번호와 함께 알려 주세요."; out.appendChild(p);
+    p.textContent = (j.ext ? "해외 공장에서 만드는 주문은 보통 10~18일 걸립니다(국제 배송 · 통관 포함). " : "") + "궁금한 점은 카카오톡이나 전화로 견적 번호와 함께 알려 주세요."; out.appendChild(p);
     if (j.rv) review(j.rv, { no: j.no, phone: f.phone.value });
     out.hidden = false;
     if (j.rv && location.hash === "#review") { const rb = document.getElementById("review"); if (rb) rb.scrollIntoView({ behavior: "smooth" }); }
