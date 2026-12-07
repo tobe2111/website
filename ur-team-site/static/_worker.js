@@ -1068,7 +1068,8 @@ async function kitCostIngest(req, env) {
   const key = String(env.ARCHIVE_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const R = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json" } });
   if (!key || !kv) return R({ error: "off" }, 503);
-  if (req.method !== "PUT" || got.length !== key.length || !same(got, key)) return R({ error: "key" }, 401);
+  if (!["PUT", "GET"].includes(req.method) || got.length !== key.length || !same(got, key)) return R({ error: "key" }, 401);
+  if (req.method === "GET") return R({ v: 1, actual: (await kv.get("jlc:actual", "json")) || {} }); // 실제 JLC 금액 (원가 계산 맞추기)
   const t = await req.text(); if (t.length > 2e5) return R({ error: "big" }, 413);
   let d; try { d = JSON.parse(t); } catch { d = null; }
   if (!d || d.v !== 1 || !Array.isArray(d.rows)) return R({ error: "shape" }, 400);
@@ -2120,6 +2121,28 @@ async function cronWatch(env, res, now = Date.now()) {
   if (back.length) await ownerAlert(env, `자동 작업 복구됐어요: ${back.join(", ")}`).catch(() => {});
 }
 const JLC_GO = 32; // JLC 진행 단계 번호: 32 = Delivery(출발)
+// 모아 주문: JLC 는 만들고(2~3일) 한국까지 오는 데(5~8일) 약 9일 → 결제 후 '늦음 기준(쇼핑몰 설정 late, 기본 14일)' − 9일 안에 주문해야 약속을 지킨다
+const JLC_LEAD_DAYS = 9;
+const jlcDue = (o, cfg) => (o.paidAt || o.at) + Math.max(1, (+(cfg && cfg.late) || 14) - JLC_LEAD_DAYS) * 864e5;
+async function jlcBatchSave(kv, wait) { // 기다리는 아득 키트들: 1세트씩 vs 5세트 모아 주문의 세트당 원가 차이 중 가장 큰 값(원)
+  const kc = await kv.get("shop:kitcost", "json"); if (!kc || !kc.rows) return 0; let m = 0;
+  for (const o of wait) for (const it of shopFlat(o.items)) { const k = kitKey(it.sku), r = k && kc.rows[k]; if (r && r.cost["1"] && r.cost["5"]) m = Math.max(m, r.cost["1"] - r.cost["5"]); }
+  return Math.round(m / 100) * 100;
+}
+// 실제 JLC 금액 기록(원가 계산 맞추기용): 키트 파일(DN-01… · JLC_DN_…)이 든 JLC 묶음마다 제작비 · 배송비 · 관세 · 키트별 세트 수 → KV jlc:actual (최근 100개)
+// dino-kits 의 kit-cost.yml 이 GET /api/archive/kitcost 로 받아 관세율 · 추정 오차를 맞춘다.
+async function jlcActualSave(kv, batches) {
+  const A = (await kv.get("jlc:actual", "json")) || {}; let ch = false;
+  const codeOf = (x) => (String(x.fileName || (x.productInfo || {}).fileName || "").match(/^(?:JLC_)?([A-Z]{2})[-_]/) || [])[1];
+  for (const B of batches) {
+    const xs = B.xs.filter((x) => x.payStatus === "paySuccess" && !x.closeReason); if (!xs.length || A[B.no]) continue;
+    const sets = {}; for (const x of xs) { const c = codeOf(x); if (!c) continue; const q = +((x.productInfo || {}).quantity) || 0; sets[c] = Math.min(sets[c] ?? 1e9, q); }
+    if (!Object.keys(sets).length) continue;
+    const r2 = (v) => Math.round(v * 100) / 100, sum = (k) => r2(xs.reduce((t, x) => t + (+x[k] || 0), 0));
+    A[B.no] = { at: String(xs[0].createTime || "").slice(0, 10), usd: sum("productFee"), ship: sum("shippingCharge"), tax: sum("tariffChargesMoney"), sets, parts: xs.length }; ch = true;
+  }
+  if (ch) { const keep = Object.entries(A).sort((a, b) => String(b[1].at).localeCompare(String(a[1].at))).slice(0, 100); await kv.put("jlc:actual", JSON.stringify(Object.fromEntries(keep))); }
+}
 async function jlcAuto(env, now = Date.now()) {
   const kv = store(env); if (!kv) return { on: false };
   const out = { wait: 0, told: 0, synced: 0, sent: 0 }, orders = await listJson(kv, "shop:o:", 500), cfg = (await shopPubGet(kv)).cfg;
@@ -2134,10 +2157,17 @@ async function jlcAuto(env, now = Date.now()) {
         const k = c ? c.brand + c.code + (c.big ? "_140" : "") : it.sku, r = sum[k] || (sum[k] = { n: 0, name: String(it.name || it.sku).replace(/^(아득|온등)\s*/, ""), file: hit ? hit.zip || hit.file || "" : "" });
         r.n += it.qty; }
       const lines = Object.values(sum).map((r) => `${r.name}${r.n > 1 ? " ×" + r.n : ""}${r.file ? " [" + r.file + "]" : ""}`);
-      await ownerAlert(env, `JLC 발주할 것 (결제 주문 ${wait.length}건): ${lines.join(", ")} — JLC 에 올려 결제한 뒤 주문 번호만 관리자 > 쇼핑몰 > 주문 '공장 주문 준비'에 넣으면 금액 · 진행이 저절로 채워져요 · ur-team.com/admin/#shop`).catch(() => {});
+      const due = Math.min(...wait.map((o) => jlcDue(o, cfg))), save = await jlcBatchSave(kv, wait);
+      const tip = ` · 늦어도 ${kday(due).slice(5).replace("-", "/")}까지 주문하면 발송 약속을 지켜요${save ? `. 그때까지 모아 한 번에 주문하면 배송비를 나눠 세트당 최대 약 ${won0(save)}원 아껴요` : ""}`;
+      await ownerAlert(env, `JLC 발주할 것 (결제 주문 ${wait.length}건): ${lines.join(", ")}${tip} — JLC 에 올려 결제한 뒤 주문 번호만 관리자 > 쇼핑몰 > 주문 '공장 주문 준비'에 넣으면 금액 · 진행이 저절로 채워져요 · ur-team.com/admin/#shop`).catch(() => {});
       await kv.put("jlc:prepAt", String(now));
       for (const o of fresh) { o.prepAt = now; const { id, ...v } = o; await shopSave(kv, id, v); }
       out.told = fresh.length; }
+    const urgent = wait.filter((o) => !o.dueTold && now > jlcDue(o, cfg) - 864e5); // 주문 마감 하루 전 · 지남 → 한 번 더
+    if (urgent.length) {
+      await ownerAlert(env, `오늘 JLC 주문해야 발송 약속을 지켜요: 주문 ${urgent.map((o) => o.id).join(", ")}${wait.length > urgent.length ? ` (기다리는 다른 주문 ${wait.length - urgent.length}건도 같이 넣으면 배송비 절약)` : ""} · ur-team.com/admin/#shop`).catch(() => {});
+      for (const o of urgent) { o.dueTold = now; const { id, ...v } = o; await shopSave(kv, id, v); }
+      out.urgent = urgent.length; }
   }
   if (!env.JLC_APP_ID || !env.JLC_SECRET_KEY) return out;
   const want = []; for (const o of orders) for (const f of o.fabs || []) if (isJlc(f.v) && !f.dom && f.no && !f.gone) want.push([o, f]);
@@ -2151,6 +2181,7 @@ async function jlcAuto(env, now = Date.now()) {
       for (const x of xs) { (map[x.orderNo] = map[x.orderNo] || []).push(x); if (b.batchNum) (map[b.batchNum] = map[b.batchNum] || []).push(x); } }
     if (!d.pages || pg >= d.pages) break;
   }
+  await jlcActualSave(kv, batches).catch(() => {});
   const touched = new Map();
   if (cfg.fabPrep !== false && waiting.length) { // ④ JLC 주문 자동 연결 — 사장님이 JLC 에서 결제만 하면, 파일 이름(DN-01… · JLC_DN_…)과 수량으로 어느 쇼핑몰 주문인지 찾아 붙인다
     const used = new Set(), no = new Set(JSON.parse((await kv.get("jlc:nolink")) || "[]"));
