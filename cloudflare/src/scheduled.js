@@ -457,6 +457,20 @@ export async function runCron(cron, env, now = Date.now()) {
         const { runFooterFill, runKeywordTick, ensureKeywords } = await import("./powerlink.js");
         const { syncIfDue } = await import("./powerlinkSheet.js");
         const logErr = (what) => (e) => console.log(`powerlink ${what} error`, String((e && e.message) || e).slice(0, 200));
+        // 자기 점검 — '돌았나' 가 아니라 '결과가 나오나' 를 본다. 새 문제는 운영사에게 문자 · 메일로(같은 문제는 하루 한 번)
+        // 30분에 한 번만. **맨 앞에서** 돈다 — 뒤의 네이버 · 홈페이지 읽기가 시간 · 호출 한도를 다 쓰면 뒤에 둔 점검이 잘렸다
+        // (12-07: 마지막 점검 기록이 01시에서 멈춘 채 9시 30분 차례에도 안 남았다). 점검 자체는 몇 줄만 읽는다.
+        if (new Date(now).getUTCMinutes() % 30 < 5) await (await import("./powerlinkHealth.js")).runHealth(e, { nowMs: now, alert: async (problems) => {
+          const full = await (await import("./keys.js")).withStoredKeys(e, e.DB, null).catch(() => e);
+          const { chatSettings } = await import("./chat.js");
+          const s = await chatSettings(e.DB);
+          const lines = problems.map((p) => `· ${p.msg}`).join("\n");
+          const { sendSms, smsReady } = await import("./notify.js");
+          if (s.alertPhones && smsReady(full)) await sendSms(full, { to: s.alertPhones, text: `[유어팀] 파워링크 수집 점검 — ${problems.map((p) => p.msg).join(" / ")}`.slice(0, 300) }).catch(() => {});
+          const { sendEmail, emailEnabled, mailShell } = await import("./email.js");
+          if (s.notify && emailEnabled(full)) await sendEmail(full, { to: s.notify, subject: `[파워링크] 수집 점검에서 문제 ${problems.length}건`,
+            html: mailShell("파워링크 수집 점검", `<p style="white-space:pre-wrap">${lines.replace(/</g, "&lt;")}</p><p>운영사 화면 /super/powerlink 맨 위에서도 볼 수 있습니다.</p>`, "유어팀") }).catch(() => {});
+        } }).catch(logErr("health"));
         // 키워드가 0개면 09시를 기다리지 않고 지금 자동으로 채운다(열쇠는 운영사 콘솔 저장분을 채워서)
         await (async () => ensureKeywords(await (await import("./keys.js")).withStoredKeys(e, e.DB, null), { nowMs: now }))().catch(logErr("ensure-keywords"));
         await runKeywordTick(e, { nowMs: now }).catch(logErr("keyword"));
@@ -470,19 +484,6 @@ export async function runCron(cron, env, now = Date.now()) {
           const full = await (await import("./keys.js")).withStoredKeys(e, e.DB, null).catch(() => e);
           await PLm.runEmailLookup(full, { nowMs: now, limit: PLm.EMAIL_PER_TICK }).catch(logErr("email"));
         }
-        // 자기 점검 — '돌았나' 가 아니라 '결과가 나오나' 를 본다. 새 문제는 운영사에게 문자 · 메일로(같은 문제는 하루 한 번)
-        // 30분에 한 번만 — 점검은 광고주 표 전체를 세므로, 5분마다면 그것만으로 D1 무료 한도(하루 읽은 줄 500만)의 4분의 1을 쓴다
-        if (new Date(now).getUTCMinutes() % 30 < 5) await (await import("./powerlinkHealth.js")).runHealth(e, { nowMs: now, alert: async (problems) => {
-          const full = await (await import("./keys.js")).withStoredKeys(e, e.DB, null).catch(() => e);
-          const { chatSettings } = await import("./chat.js");
-          const s = await chatSettings(e.DB);
-          const lines = problems.map((p) => `· ${p.msg}`).join("\n");
-          const { sendSms, smsReady } = await import("./notify.js");
-          if (s.alertPhones && smsReady(full)) await sendSms(full, { to: s.alertPhones, text: `[유어팀] 파워링크 수집 점검 — ${problems.map((p) => p.msg).join(" / ")}`.slice(0, 300) }).catch(() => {});
-          const { sendEmail, emailEnabled, mailShell } = await import("./email.js");
-          if (s.notify && emailEnabled(full)) await sendEmail(full, { to: s.notify, subject: `[파워링크] 수집 점검에서 문제 ${problems.length}건`,
-            html: mailShell("파워링크 수집 점검", `<p style="white-space:pre-wrap">${lines.replace(/</g, "&lt;")}</p><p>운영사 화면 /super/powerlink 맨 위에서도 볼 수 있습니다.</p>`, "유어팀") }).catch(() => {});
-        } }).catch(logErr("health"));
       }).catch((err) => console.log("powerlink budget error", String((err && err.message) || err).slice(0, 200)));
       if (plb && plb.skipped) console.log("powerlink skipped", plb.skipped);
     }
