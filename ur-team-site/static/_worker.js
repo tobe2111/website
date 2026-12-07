@@ -1056,7 +1056,9 @@ async function jlcOrderApi(req, env, kv) {
 // 열쇠가 없으면 꺼짐(503). 이 열쇠로는 목록만 바꿀 수 있고, 다른 관리자 기능은 못 쓴다.
 // 키트 원가 · 제안가: dino-kits 의 GitHub Actions(kit-cost.yml)가 매주 PUT /api/archive/kitcost (열쇠 ARCHIVE_KEY 같은 것).
 // 받으면 shop:kitcost 에 두고(관리자 쇼핑몰 > 상품 표 'JLC 제안가'), 판매 중 상품 값이 원가에 너무 가까우면 사장님께 알린다.
-const KIT_MIN_MARGIN = 15; // %: 판매가에서 원가(1세트씩 주문 기준)를 빼고 이만큼도 안 남으면 알림
+const KIT_MIN_MARGIN = 15; // %: 판매가에서 부가세(1/11) · 결제 수수료 · 원가(1세트씩 주문 기준)를 빼고 판매가의 이만큼도 안 남으면 알림
+const KIT_FEE = 3.3; // 결제 수수료 % (관리자 화면 마진 계산과 같은 값을 기본으로)
+const kitLeft = (price, cost, fee = KIT_FEE) => price - Math.round(price / 11) - Math.round((price * fee) / 100) - cost; // 관리자 화면 pcMarginOf 와 같은 식
 const kitKey = (sku) => { const c = shopCode(sku); return c && c.brand === "adeuk" ? c.code + (c.big ? "_140" : "") : ""; };
 async function kitCostIngest(req, env) {
   const key = String(env.ARCHIVE_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
@@ -1079,7 +1081,7 @@ async function kitMarginCheck(env, kv, doc) { // 판매 중 · 값이 있는 아
   doc = doc || (await kv.get("shop:kitcost", "json")); if (!doc) return [];
   const low = [];
   for (const p of await listJson(kv, "shop:p:", 2000)) { const k = kitKey(p.id), r = k && doc.rows[k], c = r && r.cost["1"]; if (!p.active || !(p.price > 0) || !c) continue;
-    const rate = Math.round(((p.price - c) / p.price) * 1000) / 10; if (rate < KIT_MIN_MARGIN) low.push(`${p.name || p.id} ${won0(p.price)}원 (원가 ${won0(c)}원 · 남는 비율 ${rate}%)`); }
+    const left = kitLeft(p.price, c), rate = Math.round((left / p.price) * 1000) / 10; if (rate < KIT_MIN_MARGIN) low.push(`${p.name || p.id} ${won0(p.price)}원 (원가 ${won0(c)}원 · 부가세 · 수수료 빼고 남는 돈 ${won0(left)}원 · ${rate}%)`); }
   const sig = low.join("|"), prev = (await kv.get("shop:kitlow")) || "";
   if (sig !== prev) { await kv.put("shop:kitlow", sig); if (low.length) await ownerAlert(env, `쇼핑몰 마진 경고 (환율 ${Math.round(doc.fx)}원 기준): ${low.join(", ")} — 관리자 > 쇼핑몰 > 상품 'JLC 제안가'에서 값을 확인하세요 · ur-team.com/admin/#shop`).catch(() => {}); }
   return low;
