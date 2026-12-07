@@ -517,6 +517,8 @@ async function fxRate(env, cfg) {
 }
 const toKrw = (usd, shipUsd, cfg, fx) => Math.max(cfg.min, Math.ceil(((usd + shipUsd) * (1 + cfg.customs / 100) * fx * cfg.margin) / 100) * 100);
 // JLC 응답에서 값 찾기 (응답 모양이 확정되면 여기만 고친다)
+// JLC 가 거절한 이유(코드 · 메시지 · 추적 번호). 502 로 돌려주면 Cloudflare 가 자기 오류 화면으로 덮어써서 424 로 보낸다
+const jlcWhy = (r) => { const d = r && r.data, o = d && typeof d === "object" ? d : {}; return { http: r && r.status, trace: r && r.trace, code: o.code ?? o.errorCode ?? null, msg: String(o.message ?? o.msg ?? o.errorMessage ?? (typeof d === "string" ? d : "")).slice(0, 300) }; };
 const dataOf = (r) => (r && r.data && typeof r.data === "object" && "data" in r.data ? r.data.data : r && r.data);
 const okOf = (r) => r && r.status === 200 && r.data && (r.data.code === 200 || r.data.success === true || r.data.code === undefined);
 function pick(o, re, depth = 0) {
@@ -562,13 +564,13 @@ async function quote(req, env, url) {
     if (!(file instanceof Blob) || file.size > 30 * 1024 * 1024) return QJ({ error: "file" }, 400);
     const r = await jlc(env, TDP.upload, { file, name: (f.get("name") || "model.stl").toString().slice(0, 80), meta: {} });
     const id = pick(dataOf(r) || {}, /fileAccessId|accessId|fileId/i);
-    return id ? QJ({ id: String(id) }) : QJ({ error: "upload", trace: r.trace }, 502);
+    return id ? QJ({ id: String(id) }) : QJ({ error: "upload", ...jlcWhy(r) }, 424);
   }
   const b = await req.json().catch(() => ({})), id = String(b.id || "").slice(0, 120);
   if (!id) return QJ({ error: "id" }, 400);
   if (p === "/api/quote/options") {
     const r = await jlc(env, TDP.result, { fileAccessId: id });
-    if (!okOf(r)) return QJ({ error: "options", trace: r.trace }, 502);
+    if (!okOf(r)) return QJ({ error: "options", ...jlcWhy(r) }, 424);
     return QJ(normOptions(r));
   }
   if (p === "/api/quote/price") {
@@ -577,10 +579,10 @@ async function quote(req, env, url) {
     const body = { fileAccessId: id, materialAccessId: String(b.mat || ""), itemCount: qty };
     if (b.color) body.materialColorAccessId = String(b.color);
     const r = await jlc(env, TDP.price, body), d = dataOf(r) || {};
-    if (!okOf(r)) return QJ({ error: "price", trace: r.trace }, 502);
+    if (!okOf(r)) return QJ({ error: "price", ...jlcWhy(r) }, 424);
     const usd = +(pick(d, /^(totalPrice|totalAmount|price|amount|orderAmount)$/i) ?? pick(d, /price|amount/i)) || 0;
     const ship = +(pick(d, /freight|shipping/i) ?? 0) || cfg.ship;
-    if (!(usd > 0)) return QJ({ error: "price", trace: r.trace }, 502);
+    if (!(usd > 0)) return QJ({ error: "price", ...jlcWhy(r) }, 424);
     const fx = await fxRate(env, cfg), krw = toKrw(usd, ship, cfg, fx.rate);
     const kv = store(env);
     if (kv) { try { await kv.put(`q:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify({ at: Date.now(), name: String(b.name || "").slice(0, 80), mat: String(b.matName || "").slice(0, 80), qty, usd, ship, fx: fx.rate, krw, page: String(b.page || "").slice(0, 90) }), { expirationTtl: 180 * 86400 }); } catch {} }
