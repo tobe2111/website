@@ -4448,3 +4448,12 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 .cmp-card .cmp-pay{margin-top:8px}
 .cmp-payf{display:grid;gap:10px;margin-top:12px}.cmp-payf label{display:grid;gap:4px;font-size:14px}.cmp-payf input:not([type=checkbox]){min-height:44px;padding:8px 10px;border:1px solid #c9ced6;border-radius:4px;font:inherit}
 .cmp-payf .cmp-agree{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:#4a515b}.cmp-payf .cmp-agree input{margin-top:3px}
+
+/* 도구에서 모델을 열면 뜨는 예상 견적 안내 */
+.p3-nudge{position:fixed;right:16px;bottom:88px;z-index:60;width:min(360px,calc(100vw - 32px));background:#fff;color:#0f1216;border:1px solid #dfe3e8;border-radius:10px;box-shadow:0 12px 32px rgba(15,18,22,.18);padding:16px 16px 14px;opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .25s,transform .25s}
+.p3-nudge.is-on{opacity:1;transform:none;pointer-events:auto}
+.p3-nudge__k{display:inline-block;margin:0 24px 8px 0;padding:3px 8px;border-radius:4px;background:#fdeee6;color:#a33a0b;font-size:13px;font-weight:700}
+.p3-nudge__h{margin:0 24px 4px 0;font-weight:700;font-size:16px;line-height:1.4}.p3-nudge__s{margin:0 0 12px;font-size:14px;color:#4a515b}
+.p3-nudge__b{display:flex;gap:8px;flex-wrap:wrap}.p3-nudge__b .btn{min-height:44px}
+.p3-nudge__x{position:absolute;top:6px;right:6px;width:36px;height:36px;border:0;background:none;font-size:22px;color:#646b75;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.p3-nudge{transition:none}}
