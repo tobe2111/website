@@ -1045,7 +1045,9 @@ const NOREAD = ["/api/", "/admin/", "/q/", "/order/"].map((p) => `Disallow: ${p}
 function robots() {
   writeFileSync(join(DIST, "robots.txt"), `# 유어팀 ur-team.com — 검색엔진과 AI 검색 서비스 모두 환영합니다.\n# AI 가 읽기 좋은 요약: ${BASE}/llms.txt\n\n` +
     `User-agent: *\nAllow: /\n${NOREAD}\n` + BOTS.map(([b, why]) => `# ${why}\nUser-agent: ${b}\nAllow: /\n${NOREAD}`).join("\n") +
-    `\nSitemap: ${BASE}/sitemap.xml\n`);
+    `\nSitemap: ${BASE}/sitemap.xml\n` +
+    // 다음(카카오) 웹마스터도구 소유 확인 (2026-12-07 등록, 비밀 아님)
+    `\n#DaumWebMasterTool:04fa4f067ca7cf33de2d34650d03131e1bb8a393f6c385e2b31e5b2e0d8e6fbc:bP4otEqnO6ueGvsUbhOWPQ==\n`);
 }
 
 // ── 블로그 RSS ─────────────────────────────────────────────
