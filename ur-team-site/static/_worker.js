@@ -1278,6 +1278,22 @@ async function snsAuto(env, origin, now = Date.now()) {
   let tok = "skip"; try { tok = await snsRefresh(env, kv, now); } catch { tok = "error"; }
   return { n: mk.length, first, tok };
 }
+// 재고 미리 만들기 추천: 매주 월요일 한 번, 지난 30일 2개 넘게 팔린 상품 중 재고가 2주치보다 적은 것 → 사장님 알림 (주문은 하지 않음)
+async function stockSuggest(env, now = Date.now()) {
+  const kv = store(env); if (!kv) return "off";
+  const kst = new Date(now + 9 * 3600e3), wk = snsWeek(now); if (kst.getUTCDay() !== 1 || kst.getUTCHours() < 10 || (await kv.get("shop:stkSug")) === wk) return "skip";
+  await kv.put("shop:stkSug", wk);
+  const sold = {}, names = {};
+  for (const o of await listJson(kv, "shop:o:", 1000)) { if (o.src !== "shop" || !o.paidAt || now - o.paidAt > 30 * 864e5 || ["canceled", "refunded"].includes(o.status)) continue;
+    for (const it of shopFlat(o.items || [])) { sold[it.sku] = (sold[it.sku] || 0) + (+it.qty || 0); names[it.sku] = names[it.sku] || it.name; } }
+  const kc = await kv.get("shop:kitcost", "json"), out = [];
+  for (const [sku, n] of Object.entries(sold).sort((a, b) => b[1] - a[1])) { if (n < 2) continue;
+    const P = (await kv.get("shop:p:" + sku, "json")) || {}, have = P.stock == null ? 0 : +P.stock || 0, want = Math.ceil(n / 2) - have; if (want <= 0) continue;
+    const k = kitKey(sku), r = k && kc && kc.rows && kc.rows[k], c = r && r.cost && (r.cost["1"] || 0);
+    out.push(`${P.name || names[sku] || sku} ${want}개 (30일 ${n}개 팔림 · 재고 ${P.stock == null ? "관리 안 함" : have + "개"}${c ? ` · 약 ${won0(c * want)}원` : ""})`); }
+  if (out.length) await ownerAlert(env, `재고 미리 만들기 추천 (2주치): ${out.slice(0, 6).join(", ")} — 미리 만들어 두면 손님이 기다리지 않아요. 만들면 관리자 > 쇼핑몰 > 상품에서 재고 수를 넣어 주세요 · ur-team.com/admin/#shop`).catch(() => {});
+  return { n: out.length };
+}
 async function snsWait(fetchJson, url, ok, n = 10, ms = 3000) { for (let i = 0; i < n; i++) { const j = await fetchJson(url); if (ok(j)) return j; if (j && /ERROR|EXPIRED/.test(j.status_code || j.status || "")) return j; await new Promise((r) => setTimeout(r, ms)); } return null; }
 async function snsPost(env, kv, d, to) { // 사장님이 '올리기'를 눌렀을 때만 부른다
   const res = {}, why = (j) => String((j && j.error && (j.error.error_user_msg || j.error.message)) || "응답 없음").slice(0, 160);
@@ -2312,7 +2328,7 @@ async function jlcBook(env, kv, key, x, label, now = Date.now()) {
 //    장부 매입 · JLC 누적을 그 금액으로 고친다. 인쇄가 시작되면 주문을 '제작 중'으로, JLC 에서 출발하면 사장님께 알린다.
 // ── 정기 작업 지킴이: 같은 작업이 2번 연속 실패하면 사장님께 한 번 알리고, 다시 되면 '복구' 알림 ──
 const CRON_NAME = { followup: "견적 후속 알림", shopTrack: "쇼핑몰 배송 조회", track: "쇼핑몰 배송 조회", shopReview: "후기 부탁", review: "후기 부탁", p3Review: "3D 후기 부탁", shopAuto: "쇼핑몰 자동 처리", auto: "쇼핑몰 자동 처리",
-  jlcAuto: "JLC 발주 · 자동 반영", jlc: "JLC 발주 · 자동 반영", priceAuto: "판매가 자동", sns: "SNS 글 초안", tax: "세금 자동화", backup: "자동 백업", costAuto: "원가 자동 계산" };
+  jlcAuto: "JLC 발주 · 자동 반영", jlc: "JLC 발주 · 자동 반영", priceAuto: "판매가 자동", sns: "SNS 글 초안", stock: "재고 추천", tax: "세금 자동화", backup: "자동 백업", costAuto: "원가 자동 계산" };
 async function cronWatch(env, res, now = Date.now()) {
   const kv = store(env); if (!kv || !res || typeof res !== "object") return;
   const F = (await kv.get("cron:fail", "json")) || {}, bad = [], back = []; let ch = false;
@@ -3101,7 +3117,7 @@ export default {
       const R = (o, status) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
       if (!env.CRON_KEY) return R({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
       if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return R({ error: "key" }, 401);
-      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
+      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); t.stock = await stockSuggest(env).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
     if (url.pathname === "/api/shop/resume") { try { return await shopResume(req, env, url); } catch { return J({ ok: false }); } }
     if (url.pathname === "/api/shop/naver.tsv") { try { return await shopNaver(env, url); } catch { return new Response("feed error", { status: 500 }); } }
     if (url.pathname === "/api/shop/coupon") { try { return await shopCoupon(req, env, url); } catch { return J({ ok: false, message: "쿠폰을 확인하지 못했어요." }); } }
