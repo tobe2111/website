@@ -453,7 +453,7 @@ test("운영 콘솔: 실행 계획표 합계를 '할 일 효과'로 보이고, �
   const c = await A.getClient(env.DB, "555");
   assert.deepEqual([c.last_plan, c.last_plan_n], [45000, 2]);          // (1,000 + 500) × 30
   const page = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
-  assert.match(page, /켜지 않아 놓치는 돈 — 한 달 약 45,000원/);
+  assert.match(page, /켜지 않아 놓치는 돈, 한 달 약 45,000원/);
   assert.match(page, /data-plan="45000"/);
   assert.match(page, /할 일 2개/);
 });

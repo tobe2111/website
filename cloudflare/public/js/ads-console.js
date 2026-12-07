@@ -1,4 +1,4 @@
-// 운영사 콘솔 · 광고 리포트(/super/ads) — 링크 복사 · 고객 검색.
+// 운영사 콘솔 · 광고 리포트(/super/ads), 링크 복사 · 고객 검색.
 // 인라인 스크립트를 쓰지 않는다(CSP script-src 'self').
 (function () {
   "use strict";
@@ -23,7 +23,7 @@
     copyText(text, done);
   });
 
-  // 쿠팡 보고서 올리기 — 파일은 이 브라우저 안에서만 읽고 계산한다. 서버로는 결과(JSON)만 간다.
+  // 쿠팡 보고서 올리기, 파일은 이 브라우저 안에서만 읽고 계산한다. 서버로는 결과(JSON)만 간다.
   // (파일 칸에는 name 이 없어 폼을 보내도 파일 자체는 실리지 않는다)
   document.addEventListener("change", function (e) {
     var input = e.target;
@@ -65,7 +65,7 @@
   }
   if (sortSel) sortSel.addEventListener("change", arrange);
   if (mgrSel) mgrSel.addEventListener("change", arrange);
-  // 상품별 마진율 CSV — 브라우저가 글자로 읽어(UTF-8, 안 되면 EUC-KR) 폼에 실어 보낸다
+  // 상품별 마진율 CSV, 브라우저가 글자로 읽어(UTF-8, 안 되면 EUC-KR) 폼에 실어 보낸다
   document.addEventListener("change", function (e) {
     var input = e.target;
     if (!input.matches || !input.matches("[data-margins-file]") || !input.files || !input.files[0]) return;

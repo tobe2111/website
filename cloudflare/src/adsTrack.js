@@ -1,4 +1,4 @@
-// 문의 추적 — 네이버 광고로 들어온 손님이 전화 · 카톡 · 상담 신청 · 결제까지 했는지 우리가 직접 셉니다.
+// 문의 추적, 네이버 광고로 들어온 손님이 전화 · 카톡 · 상담 신청 · 결제까지 했는지 우리가 직접 셉니다.
 //
 // 흐름:
 //   ① 고객 홈페이지에 <script src="https://우리주소/ct/열쇠.js" async></script> 한 줄
@@ -18,7 +18,7 @@ const TYPES = new Set(["visit", "ping", ...Object.keys(LEAD_TYPES)]);
 export const TRACK_KEY_RE = /^[A-Za-z0-9_-]{12,40}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,60}$/;
 export const ATTR_DAYS = 30;            // 광고로 온 뒤 이 기간 안의 문의까지 광고 덕분으로 봄
-export const IP_DAILY_MAX = 400;        // 한 주소(IP)에서 하루에 받는 신호 수 상한 — 장난 · 봇 막기
+export const IP_DAILY_MAX = 400;        // 한 주소(IP)에서 하루에 받는 신호 수 상한, 장난 · 봇 막기
 export const IP_LEADS_PER_DAY = 3;      // 한 주소에서 한 고객에게 하루 문의 수 상한
 export const CLIENT_LEADS_PER_DAY = 300;
 // IPv6 는 한 집 · 한 회선이 /64 덩어리를 통째로 받아 끝자리를 마음대로 바꿀 수 있음 → 앞 4칸으로 묶어 셈
@@ -27,17 +27,17 @@ export function ipKey(ip) {
   if (s.includes(":")) return s.split(":").slice(0, 4).join(":");
   return cap(s, 45);
 }
-// 주소는 그대로 남기지 않음 — 고객마다 다른 짧은 지문만 (같은 주소인지 견주는 데만 씀)
-// 같은 날 같은 주소인지 견주는 데만 씀 — 비밀값 · 날짜를 섞은 HMAC 이라, 고객 번호를 알아도 주소를 거꾸로 찾을 수 없고 날이 바뀌면 이어지지 않음
+// 주소는 그대로 남기지 않음, 고객마다 다른 짧은 지문만 (같은 주소인지 견주는 데만 씀)
+// 같은 날 같은 주소인지 견주는 데만 씀, 비밀값 · 날짜를 섞은 HMAC 이라, 고객 번호를 알아도 주소를 거꾸로 찾을 수 없고 날이 바뀌면 이어지지 않음
 // (예전: 고정된 소금만 섞은 SHA-256 이라 IPv4 전체를 몇 분이면 맞춰 볼 수 있었음)
 async function ipHash(cid, ipk, day = "", secret = "") {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(secret || "ytct-fallback")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const d = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${cid}|${ipk}|${day}`));
   return Array.from(new Uint8Array(d).slice(0, 6), (x) => x.toString(16).padStart(2, "0")).join("");
 }
-export const CLIENT_VISITS_PER_DAY = 5000;   // 고객 한 곳이 하루에 받는 방문 신호 상한 — 여러 주소로 가짜 방문을 쏟아붓지 못하게
-export const BUY_VALUE_MAX = 10_000_000;     // 결제 금액 한 건 상한 (판단에는 안 쓰고 보여 주기만 — 그래도 터무니없는 값은 자름)
-const Q_KEEP_DAYS = 90;                      // 손님이 실제로 검색한 말(q)은 90일만 보관 (그 뒤엔 지움 — 개인 정보가 섞일 수 있어서)
+export const CLIENT_VISITS_PER_DAY = 5000;   // 고객 한 곳이 하루에 받는 방문 신호 상한, 여러 주소로 가짜 방문을 쏟아붓지 못하게
+export const BUY_VALUE_MAX = 10_000_000;     // 결제 금액 한 건 상한 (판단에는 안 쓰고 보여 주기만, 그래도 터무니없는 값은 자름)
+const Q_KEEP_DAYS = 90;                      // 손님이 실제로 검색한 말(q)은 90일만 보관 (그 뒤엔 지움, 개인 정보가 섞일 수 있어서)
 export const KEEP_DAYS = 400;
 export const REPEAT_MIN = 3;            // 같은 주소에서 하루 광고 방문이 이만큼이면 '반복 클릭 의심' (그날 문의가 없을 때)
 const DAY = 86400000;
@@ -50,7 +50,7 @@ export function newTrackKey() {
   return "ct" + Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").slice(0, 20);
 }
 
-// 완료 페이지 주소 — 줄바꿈 · 쉼표로 여러 개. 경로만 남김 (/thanks, /order/complete)
+// 완료 페이지 주소, 줄바꿈 · 쉼표로 여러 개. 경로만 남김 (/thanks, /order/complete)
 export function cleanDone(raw) {
   const out = [];
   for (let s of String(raw || "").split(/[\n,]+/)) {
@@ -68,7 +68,7 @@ export function cleanDone(raw) {
 // 고객 홈페이지에 붙는 스크립트. 오래된 브라우저에서도 돌게 ES5 로 씁니다.
 export function trackerJs(key, origin, done = []) {
   const cfg = JSON.stringify({ k: key, e: origin + "/ct/e", d: done }).replace(/</g, "\\u003c");
-  return `/* 유어팀 문의 추적 — 이름 · 전화번호 · 입력 내용은 보내지 않습니다 */
+  return `/* 유어팀 문의 추적, 이름 · 전화번호 · 입력 내용은 보내지 않습니다 */
 (function(){
 var C=${cfg};
 if(window.__ytct)return;window.__ytct=1;
@@ -110,7 +110,7 @@ for(var j=0;j<Q.length;j++)window.ytct.apply(null,Q[j]);
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, GET, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" };
 const noContent = () => new Response(null, { status: 204, headers: { ...CORS, "cache-control": "no-store" } });
 
-// /ct/열쇠.js — 스크립트 / /ct/e — 신호 받기
+// /ct/열쇠.js, 스크립트 / /ct/e, 신호 받기
 export async function handleTrack({ env, db, url, request, ip }) {
   const path = url.pathname;
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -127,7 +127,7 @@ export async function handleTrack({ env, db, url, request, ip }) {
     let b;
     try { b = JSON.parse(raw); } catch { return noContent(); }
     await collect(db, b, ip, Date.now(), { env, origin: url.origin }).catch((e) => console.error("ct collect:", e && e.message));
-    return noContent();   // 무엇이 와도 같은 답 — 바깥에서 열쇠가 맞는지 떠볼 수 없게
+    return noContent();   // 무엇이 와도 같은 답, 바깥에서 열쇠가 맞는지 떠볼 수 없게
   }
   return new Response("Not Found", { status: 404, headers: CORS });
 }
@@ -139,7 +139,7 @@ export async function collect(db, b, ip = "?", now = Date.now(), opts = {}) {
   const c = await D.first(db, "SELECT customer_id, track_seen FROM ads_clients WHERE track_key=?", key);
   if (!c) return { ok: false, why: "key" };
   const at = new Date(now).toISOString(), day = kstDay(now);
-  // 설치 확인 신호 — 한 시간에 한 번만 기록
+  // 설치 확인 신호, 한 시간에 한 번만 기록
   if (!c.track_seen || Date.parse(c.track_seen) < now - 3600000) await D.run(db, "UPDATE ads_clients SET track_seen=? WHERE customer_id=?", at, c.customer_id);
   if (type === "ping") return { ok: true, type };
   const { takeQuota } = await import("./ads.js");
@@ -153,7 +153,7 @@ export async function collect(db, b, ip = "?", now = Date.now(), opts = {}) {
     if (!src) return { ok: false, why: "src" };
     if (!(await takeQuota(db, `ctv:${c.customer_id}`, CLIENT_VISITS_PER_DAY, day))) return { ok: false, why: "quota" };
     const kid = ID_RE.test(String(a.kid || "")) ? String(a.kid) : "", gid = ID_RE.test(String(a.gid || "")) ? String(a.gid) : "";
-    // 같은 날 다시 오면: 광고로 온 방문이 그 전 방문(자연 검색 등)을 덮음 — 마지막 광고 클릭이 그 손님의 출처
+    // 같은 날 다시 오면: 광고로 온 방문이 그 전 방문(자연 검색 등)을 덮음, 마지막 광고 클릭이 그 손님의 출처
     await D.run(db, `INSERT INTO ads_track (customer_id, day, vid, type, src, kw_id, ag_id, kw, q, value, at, dev, iph) VALUES (?,?,?,?,?,?,?,?,?,0,?,?,?)
       ON CONFLICT(customer_id, day, vid, type) DO UPDATE SET src=excluded.src, kw_id=excluded.kw_id, ag_id=excluded.ag_id, kw=excluded.kw, q=excluded.q,
         at=excluded.at, dev=excluded.dev, iph=excluded.iph WHERE excluded.src='ad' OR ads_track.src!='ad'`,
@@ -161,17 +161,17 @@ export async function collect(db, b, ip = "?", now = Date.now(), opts = {}) {
       a.dv === "m" ? "m" : a.dv === "p" ? "p" : "", iph);
   } else {
     const val = type === "buy" ? Math.max(0, Math.min(BUY_VALUE_MAX, Math.round(Number(b.val) || 0))) : 0;
-    // 한 손님의 하루 문의는 한 건 — 신청서를 내고 완료 페이지로 넘어가도 두 번 세지 않음 (결제 금액만 보탬)
+    // 한 손님의 하루 문의는 한 건, 신청서를 내고 완료 페이지로 넘어가도 두 번 세지 않음 (결제 금액만 보탬)
     const dup = await D.first(db, `SELECT rowid AS id FROM ads_track WHERE customer_id=? AND day=? AND vid=? AND type IN ${LEAD_IN} LIMIT 1`, c.customer_id, day, vid);
     if (dup) {
       if (val) await D.run(db, "UPDATE ads_track SET value=MAX(value, ?) WHERE rowid=?", val, dup.id);
       return { ok: true, type, dup: true };
     }
-    // 가짜 신호 막기 — 한 주소(IP)에서 이 고객에게 하루 문의 3건 · 고객당 하루 300건까지
+    // 가짜 신호 막기, 한 주소(IP)에서 이 고객에게 하루 문의 3건 · 고객당 하루 300건까지
     if (!(await takeQuota(db, `ctl:${c.customer_id}:${ipk}`, IP_LEADS_PER_DAY, day))) return { ok: false, why: "quota" };
     if (!(await takeQuota(db, `ctc:${c.customer_id}`, CLIENT_LEADS_PER_DAY, day))) return { ok: false, why: "quota" };
     // 어느 광고 덕분인지는 서버에 남은 방문 기록으로 (최근 30일 중 가장 마지막 방문).
-    // 같은 날 문의는 방문과 같은 주소(IP)에서 왔을 때만 그 키워드 덕분으로 침 — 남의 열쇠로 가짜 문의를 붙이기 어렵게
+    // 같은 날 문의는 방문과 같은 주소(IP)에서 왔을 때만 그 키워드 덕분으로 침, 남의 열쇠로 가짜 문의를 붙이기 어렵게
     const v0 = await D.first(db, `SELECT src, kw_id, ag_id, kw, q, dev, iph, day FROM ads_track WHERE customer_id=? AND vid=? AND type='visit' AND day>=?
       ORDER BY day DESC, at DESC LIMIT 1`, c.customer_id, vid, dayBefore(day, ATTR_DAYS));
     const v = v0 && (v0.day !== day || !v0.iph || v0.iph === iph) ? v0 : null;
@@ -187,7 +187,7 @@ export async function collect(db, b, ip = "?", now = Date.now(), opts = {}) {
   return { ok: true, type };
 }
 
-// 기간 요약 — 자동 실행(판단) · 운영사 콘솔 · 리포트가 함께 씀
+// 기간 요약, 자동 실행(판단) · 운영사 콘솔 · 리포트가 함께 씀
 export async function leadSummary(db, cid, since, until) {
   // 합계 · 키워드 · 검색어 · 날짜를 따로 묶어 셈 (한 번에 묶으면 줄이 많아져 잘릴 수 있음)
   const A = [String(cid), since, until];
@@ -223,8 +223,8 @@ export async function leadSummary(db, cid, since, until) {
   }
   const qs = new Map(qRows.map((r) => [r.q + "|" + (r.ag_id || ""), { q: r.q, adgroupId: r.ag_id || "", visits: Number(r.visits) || 0, leads: Number(r.leads) || 0 }]));
   const days = new Map(dayRows.map((r) => [r.day, { date: r.day, visits: Number(r.visits) || 0, leads: Number(r.leads) || 0, adLeads: Number(r.adLeads) || 0 }]));
-  // 시간대(KST) · 기기별 — 광고로 온 손님만. 시간대는 문의가 난 시각, 기기는 광고로 들어온 기기
-  // 반복 클릭 의심 — 같은 주소(고객별 지문)에서 하루 광고 방문 3번 이상인데 그날 문의는 0
+  // 시간대(KST) · 기기별, 광고로 온 손님만. 시간대는 문의가 난 시각, 기기는 광고로 들어온 기기
+  // 반복 클릭 의심, 같은 주소(고객별 지문)에서 하루 광고 방문 3번 이상인데 그날 문의는 0
   const [rep, repLead] = await Promise.all([
     D.all(db, `SELECT day, iph, COUNT(*) AS n FROM ads_track WHERE customer_id=? AND day>=? AND day<=? AND src='ad' AND type='visit' AND iph != ''
       GROUP BY day, iph HAVING COUNT(*) >= ? LIMIT 500`, String(cid), since, until, REPEAT_MIN),
@@ -255,7 +255,7 @@ export async function leadSummary(db, cid, since, until) {
   };
 }
 
-// 우리 랜딩페이지(조직)에 자동으로 붙일 열쇠 — 5분 기억
+// 우리 랜딩페이지(조직)에 자동으로 붙일 열쇠, 5분 기억
 const ORG_CACHE = new Map();
 export async function trackKeyForOrg(db, assocId, now = Date.now()) {
   const k = String(assocId);
@@ -274,12 +274,12 @@ export function trackStatus(c, now = Date.now()) {
   if (!c.track_key) return { key: "none", label: "아직 안 만듦" };
   if (!c.track_seen) return { key: "wait", label: "설치 신호 없음" };
   const h = (now - Date.parse(c.track_seen)) / 3600000;
-  if (h > 72) return { key: "stale", label: "3일 넘게 신호 없음 — 코드가 빠졌는지 확인" };
+  if (h > 72) return { key: "stale", label: "3일 넘게 신호 없음, 코드가 빠졌는지 확인" };
   return { key: "ok", label: "작동 중" };
 }
 
 
-// ---------- 계약 표시 — 사장님이 '이 문의는 계약됐다(얼마)' 를 남김 → 문의 1건 가치를 실제 기록으로 ----------
+// ---------- 계약 표시, 사장님이 '이 문의는 계약됐다(얼마)' 를 남김 → 문의 1건 가치를 실제 기록으로 ----------
 export const OUTCOMES = { won: "계약됨", lost: "계약 안 됨", "": "표시 안 함" };
 export const LEAD_LIST_DAYS = 45;
 export const WIN_DAYS = 90;
@@ -301,7 +301,7 @@ export async function markLead(db, cid, id, outcome, amount) {
   return { ok: true, outcome, won };
 }
 
-// 최근 90일 광고 문의 중 계약 기록 — 자동 실행이 문의 1건 가치 · 키워드별 계약률을 계산
+// 최근 90일 광고 문의 중 계약 기록, 자동 실행이 문의 1건 가치 · 키워드별 계약률을 계산
 export const WIN_FRESH_DAYS = 14;   // 최근 2주 문의는 아직 계약이 안 끝났을 수 있어 빼고 셈
 export async function winsSummary(db, cid, until) {
   const rows = await D.all(db, `SELECT kw_id, kw, COUNT(*) AS leads, SUM(CASE WHEN outcome!='' THEN 1 ELSE 0 END) AS marked,
@@ -318,11 +318,11 @@ export async function winsSummary(db, cid, until) {
     const x = out.keywords[k] || (out.keywords[k] = { leads: 0, marked: 0, won: 0, priced: 0, value: 0 });
     for (const f of Object.keys(x0)) x[f] += x0[f];
   }
-  // 표시를 하나도 안 한 계정은 '계약 0' 이 아니라 '모름' — 판단에 쓰지 않게 비움
+  // 표시를 하나도 안 한 계정은 '계약 0' 이 아니라 '모름', 판단에 쓰지 않게 비움
   return out.marked ? out : { leads: 0, marked: 0, won: 0, priced: 0, value: 0, keywords: {} };
 }
 
-// ---------- 주간 성적표 — 주마다 광고비 · 광고 문의 · 문의당 비용 · 계약 · 네이버에 바꾼 것 ----------
+// ---------- 주간 성적표, 주마다 광고비 · 광고 문의 · 문의당 비용 · 계약 · 네이버에 바꾼 것 ----------
 export async function weeklyScore(db, cid, now = Date.now(), weeks = 8) {
   const today = kstDay(now);
   const dow = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7;          // 월요일 = 0
@@ -353,7 +353,7 @@ export async function weeklyScore(db, cid, now = Date.now(), weeks = 8) {
 }
 
 
-// ---------- 새 문의 즉시 알림 — 광고로 온 손님이 전화 · 카톡 · 신청을 하면 사장님 메일로 바로 ----------
+// ---------- 새 문의 즉시 알림, 광고로 온 손님이 전화 · 카톡 · 신청을 하면 사장님 메일로 바로 ----------
 // 빨리 연락할수록 계약률이 오른다. 고객마다 켜야 보냄 · 하루 상한 · 메일 설정(RESEND)이 있을 때만.
 export const LEAD_ALERT_DAILY_MAX = 30;
 export async function leadAlert(env, db, cid, lead, origin) {
@@ -367,14 +367,14 @@ export async function leadAlert(env, db, cid, lead, origin) {
   const when = new Date(Date.parse(lead.at) + 9 * 3600000).toISOString().slice(11, 16);
   const what = LEAD_TYPES[lead.type] || "문의";
   const link = origin && c.token ? `${origin}/ads/r/${c.token}#leads` : "";
-  const html = mailShell(`광고로 새 문의가 왔습니다 — ${esc(what)}`,
+  const html = mailShell(`광고로 새 문의가 왔습니다, ${esc(what)}`,
     `<p><b>${esc(when)}</b> · ${esc(what)}</p>
      ${lead.kw ? `<p>광고 키워드: <b>${esc(lead.kw)}</b></p>` : ""}${lead.q ? `<p>손님이 검색한 말: ${esc(lead.q)}</p>` : ""}
-     <p>빨리 연락할수록 계약으로 이어질 확률이 높습니다.${lead.type === "call" ? " (전화 버튼을 누른 것까지 셉니다 — 부재중 전화가 있는지 확인해 보세요)" : ""}</p>
-     ${link ? `<p><a href="${esc(link)}">계약이 되면 리포트에서 '계약됨'을 눌러 주세요 ↗</a> — 어떤 키워드가 실제 매출을 내는지 알 수 있습니다.</p>` : ""}`,
+     <p>빨리 연락할수록 계약으로 이어질 확률이 높습니다.${lead.type === "call" ? " (전화 버튼을 누른 것까지 셉니다, 부재중 전화가 있는지 확인해 보세요)" : ""}</p>
+     ${link ? `<p><a href="${esc(link)}">계약이 되면 리포트에서 '계약됨'을 눌러 주세요 ↗</a>, 어떤 키워드가 실제 매출을 내는지 알 수 있습니다.</p>` : ""}`,
     "유어팀 광고 리포트");
   for (const to of String(c.email).split(",").map((x) => x.trim()).filter(Boolean).slice(0, 3))
-    await sendEmail(env, { to, subject: `[광고 문의] ${c.name} — ${what} ${when}`, html });
+    await sendEmail(env, { to, subject: `[광고 문의] ${c.name}, ${what} ${when}`, html });
   return { sent: true };
 }
 
@@ -387,7 +387,7 @@ export const DIRECT_KEY = "ads_direct_origin";
 let directMem = "";
 export async function rememberDirect(db, url, request) {
   if (!/\.workers\.dev$/i.test(url.hostname) || request.headers.get("cf-worker")) return;
-  // 배포 미리보기 주소(<버전>-이름.계정.workers.dev)는 곧 사라짐 — 기억하지 않음
+  // 배포 미리보기 주소(<버전>-이름.계정.workers.dev)는 곧 사라짐, 기억하지 않음
   if (/^[0-9a-f]{8}-/i.test(url.hostname)) return;
   if (directMem === url.origin) return;
   directMem = url.origin;
