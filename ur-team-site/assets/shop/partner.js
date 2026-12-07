@@ -7,7 +7,7 @@
     e.preventDefault();
     var v = function (n) { var el = f.elements[n]; return el ? String(el.value || "").trim() : ""; };
     if (!v("brand") || !v("person") || !v("phone") || !v("email") || v("summary").length < 10) return say("* 표시한 칸을 채워 주세요. 상품 소개는 10자 이상이에요.");
-    if (!f.elements.agree.checked) return say("개인정보 수집 · 이용에 동의해 주세요.");
+    if (!f.elements.agree.checked) return say("개인정보 수집과 이용에 동의해 주세요.");
     var body = { website: v("website"), brand: v("brand"), person: v("person"), phone: v("phone"), email: v("email"), web: v("web"), cat: v("cat"), summary: v("summary"), price: v("price"), agree: true };
     btn.disabled = true; say("보내는 중…", true);
     fetch("/api/shop/partner-apply", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })

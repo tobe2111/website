@@ -29,17 +29,43 @@
       var x = DATA && DATA.p[bx.getAttribute("data-buy")]; if (!x || !bx.classList.contains("bx--on")) return;
       var st = stOf(bx.getAttribute("data-buy"), c.n);
       var amt = $("[data-amt]", bx); if (amt) amt.textContent = won(x.price + (st.ok ? st.fee : 0));
-      var dy = $("[data-days]", bx); if (dy) { if (c.mto) { if (!dy.hasAttribute("data-days0")) dy.setAttribute("data-days0", dy.textContent); dy.textContent = "화석 브라운은 주문을 받고 색을 입혀 만들어요" + (DATA.cfg && DATA.cfg.mtoDays ? " · " + String(DATA.cfg.mtoDays).replace(/^재고가 없을 때는 주문을 받고 만들어요 · /, "") : " · 발송까지 조금 더 걸려요"); } else if (dy.hasAttribute("data-days0")) { dy.textContent = dy.getAttribute("data-days0"); dy.removeAttribute("data-days0"); } }
+      var dy = $("[data-days]", bx); if (dy) { if (c.mto) { if (!dy.hasAttribute("data-days0")) dy.setAttribute("data-days0", dy.textContent); dy.textContent = "화석 브라운은 주문을 받고 색을 입혀 만들어요" + (DATA.cfg && DATA.cfg.mtoDays ? ", " + (window.urNd || String)(DATA.cfg.mtoDays).replace(/^재고가 없을 때는 주문을 받고 만들어요[,.]?\s*/, "") : ", 발송까지 조금 더 걸려요"); } else if (dy.hasAttribute("data-days0")) { dy.textContent = dy.getAttribute("data-days0"); dy.removeAttribute("data-days0"); } }
       if (x.stock === 0 && !x.mto) return; // 품절 상자는 shop.js 가 정한 그대로
       $$("[data-add],[data-now]", bx).forEach(function (b) { b.disabled = !st.ok; });
       bx.classList.toggle("bx--colorwait", !st.ok);
     });
     if (DATA) $$(".axsw__o input", sw).forEach(function (r) { var s2 = stOf(vsku, r.value); var o = r.closest(".axsw__o"); o.classList.toggle("is-off", !s2.ok && /품절/.test(s2.why)); o.classList.toggle("is-wait", !s2.ok && !/품절/.test(s2.why)); });
-    if (c.photo) { var im = $(".gal__main img"); if (im) im.src = c.photo; }
+    // 3D 보기 안 견본도 같은 색으로
+    $$("[data-sw3d]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-sw3d") === c.k ? "true" : "false"); });
+    // 사진: 색 미리보기 사진이 있는 장면은 그 색으로 (기본 화이트는 원래 사진)
+    var pv = c.k !== "w9600";
+    $$(".gal__thumbs [data-cbase]").forEach(function (b) { b.setAttribute("data-src", b.getAttribute("data-cbase") + (pv ? "-c-" + c.k : "") + "-1600.webp"); });
+    var g = $("[data-gal]"), cur = g && $(".gal__thumbs [aria-current]", g), im = g && $(".gal__main img", g), note = g && $("[data-cnote]", g);
+    if (im && cur) { var ns = cur.getAttribute("data-src"); if (im.getAttribute("src") !== ns) { im.classList.add("is-swap"); var pre = new Image(); pre.onload = pre.onerror = function () { im.src = ns; im.classList.remove("is-swap"); }; pre.src = ns; } }
+    if (note) note.hidden = !(pv && cur && cur.hasAttribute("data-cbase"));
+    if (c.photo && im) im.src = c.photo;
     if (viewer) viewer.color(c.k, c.hex);
     bar();
   }
   if (sw) $$("input", sw).forEach(function (r) { r.addEventListener("change", paint); });
+  $$("[data-sw3d]").forEach(function (b) { b.addEventListener("click", function () { var r = sw && $('input[data-k="' + b.getAttribute("data-sw3d") + '"]', sw); if (r) { r.checked = true; paint(); } }); });
+  // 사진을 넘길 때도 미리보기 표시를 맞춘다 (사진 바꾸기는 shop.js)
+  $$(".gal__thumbs button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(function () { var n = $("[data-cnote]"), c = curColor(); if (n) n.hidden = !(c && c.k !== "w9600" && b.hasAttribute("data-cbase")); }, 0); }); });
+
+  // ── 움직임: 숫자 세기, 장바구니 통통, 스크롤 등장(animation-timeline 을 모르는 브라우저) ──
+  var calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!calm && "IntersectionObserver" in window) {
+    var cu = new IntersectionObserver(function (es) { es.forEach(function (e) { if (!e.isIntersecting) return; cu.unobserve(e.target); var el = e.target, to = +el.getAttribute("data-cu"), t0 = performance.now();
+      (function step(t) { var k = Math.min(1, (t - t0) / 900), v = Math.round(to * (1 - Math.pow(1 - k, 3))); el.textContent = v.toLocaleString("ko-KR"); if (k < 1) requestAnimationFrame(step); })(t0); }); }, { threshold: 0.6 });
+    $$("[data-cu]").forEach(function (el) { cu.observe(el); });
+    if (!(window.CSS && CSS.supports && CSS.supports("animation-timeline: view()"))) {
+      d.documentElement.classList.add("ax-io");
+      var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } }); }, { rootMargin: "0px 0px -8% 0px" });
+      $$(".axr, .axb").forEach(function (el) { io.observe(el); });
+    }
+  }
+  var cartN = $("[data-cart-n]"), cartA = $(".axh__cart");
+  if (cartN && cartA && "MutationObserver" in window) { var n0 = cartN.textContent; new MutationObserver(function () { if (cartN.textContent !== n0) { n0 = cartN.textContent; cartA.classList.remove("is-bump"); void cartA.offsetWidth; cartA.classList.add("is-bump"); } }).observe(cartN, { childList: true, characterData: true, subtree: true }); }
   function ready(e) { DATA = (e && e.detail) || window.urShopData || null; paint(); }
   if (window.urShopData) ready(); else d.addEventListener("urshop:ready", ready);
 
@@ -52,7 +78,13 @@
   if (axbar && buy && "IntersectionObserver" in window) {
     new IntersectionObserver(function (es) { var e = es[0]; axbar.hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe(buy);
   }
-  $$("[data-sz]").forEach(function (b) { b.addEventListener("click", function () { setTimeout(paint, 0); var L = +b.getAttribute("data-len"); if (viewer && L) viewer.len(L); }); });
+  function vszOn(v) { $$("[data-vsz]").forEach(function (x) { x.setAttribute("aria-pressed", x.getAttribute("data-vsz") === String(v) ? "true" : "false"); }); }
+  $$("[data-sz]").forEach(function (b) { b.addEventListener("click", function () { setTimeout(paint, 0); var L = +b.getAttribute("data-len"); if (viewer && L) viewer.len(L); vszOn(b.getAttribute("data-sz")); }); });
+  // 뷰어 바로 위 크기 단추: 100% 와 140% 는 구매 상자와 함께 바뀐다
+  $$("[data-vsz]").forEach(function (b) { b.addEventListener("click", function () {
+    var v = b.getAttribute("data-vsz"); if (!viewer) return;
+    if (v === "real") { viewer.real(+b.getAttribute("data-n") || 0, +b.getAttribute("data-realmm") || 0, b.getAttribute("data-lbl")); vszOn(v); return; }
+    var s = $('[data-sz="' + v + '"]'); if (s) s.click(); else { viewer.len(+b.getAttribute("data-len")); vszOn(v); } }); });
 
   // ── 쇼핑몰 첫 화면 ──
   // 배너 넘기기: 관리자 배너가 나중에 앞에 붙을 수 있어 슬라이드 목록은 그때그때 다시 센다
@@ -146,7 +178,7 @@
       if (ph) { var fg = d.createElement("figure"); fg.className = "hrv__pic"; var im = d.createElement("img"); im.src = ph; im.alt = r.ph ? "손님이 올린 사진" : ""; im.loading = "lazy"; im.decoding = "async"; fg.appendChild(im); li.appendChild(fg); }
       var st = d.createElement("p"); st.className = "hrv__s"; st.textContent = "★★★★★".slice(0, Math.round(r.s)); st.setAttribute("aria-label", "별점 " + Math.round(r.s) + "점"); li.appendChild(st);
       var tx = d.createElement("p"); tx.className = "hrv__t"; tx.textContent = r.t; li.appendChild(tx);
-      var ft = d.createElement("p"); ft.className = "hrv__by"; ft.appendChild(d.createTextNode((r.n || "구매자") + (src ? " · " : "")));
+      var ft = d.createElement("p"); ft.className = "hrv__by"; ft.appendChild(d.createTextNode((r.n || "구매자") + (src ? ", " : "")));
       if (src) { var a = d.createElement("a"), s0 = $("a", src); a.href = s0.getAttribute("href"); a.textContent = $("h3", src).textContent; ft.appendChild(a); }
       li.appendChild(ft); ul.appendChild(li); n++;
     });
@@ -223,7 +255,7 @@
   if (box && box.getAttribute("data-model")) viewer = make3d(box);
   function make3d(box) {
     var cv = $("canvas", box), gl = cv && cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: false });
-    var fb = function () { box.classList.add("is-fb"); };
+    var fb = function () { box.classList.add("is-fb"); var sec = box.closest("section"); if (sec) $$("[data-fbt]", sec).forEach(function (e) { e.textContent = e.getAttribute("data-fbt"); }); };
     if (!gl) { fb(); return null; }
     var sh = function (t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
     var prog = gl.createProgram();
@@ -231,17 +263,18 @@
       "in vec3 aP; in vec3 aN; in float aL; uniform mat4 uVP, uW; out vec3 vN; out vec3 vW; out vec3 vO; out float vL;\n" +
       "void main(){ vec4 w = uW * vec4(aP, 1.0); vN = mat3(uW) * aN; vW = w.xyz; vO = aP; vL = aL; gl_Position = uVP * w; }"));
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, "#version 300 es\nprecision highp float;\n" +
-      "in vec3 vN; in vec3 vW; in vec3 vO; in float vL; out vec4 o; uniform vec3 uBone, uEye; uniform float uAlpha; uniform int uPass, uFossil;\n" +
+      "in vec3 vN; in vec3 vW; in vec3 vO; in float vL; out vec4 o; uniform vec3 uBone, uEye; uniform float uAlpha; uniform int uPass, uFossil, uHide;\n" +
       "bool is(float a){ return abs(vL - a) < .5; }\n" +
       "float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n" +
       "float nz(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }\n" +
       "void main(){\n" +
       " if (is(20.)) { float r = length(vO.xz); if (r > 1.) discard; o = vec4(0., 0., 0., .55 * pow(1. - r, 1.6)); return; }\n" +
-      " bool bone = vL < 3.5; if (uPass == 1 && !bone) discard; if (uPass == 0 && bone && uAlpha < .99) discard;\n" +
+      " bool bone = vL < 3.5; if (uHide == 1 && !bone) discard; if (uPass == 1 && !bone) discard; if (uPass == 0 && bone && uAlpha < .99) discard;\n" +
       " vec3 n = normalize(vN); vec3 V = normalize(uEye - vW); if (dot(n, V) < 0.) n = -n;\n" +
       " vec3 base = uBone; float gloss = .22, shin = 28.;\n" +
       " if (bone && uFossil == 1) { float m = nz(vO * .09) * .6 + nz(vO * .35) * .4; base = mix(vec3(.25,.15,.08), vec3(.62,.45,.28), m); }\n" +
       " if (is(4.)) { base = vec3(.74,.76,.80); gloss = .9; shin = 60.; }\n" +
+      " else if (is(6.)) { base = vec3(.46,.48,.52); gloss = .15; }\n" +
       " else if (is(5.)) { base = vec3(.09,.09,.10); gloss = .12; }\n" +
       " else if (is(9.)) { base = vec3(.16,.16,.17); gloss = .5; shin = 40.; }\n" +
       " else if (is(10.)) { base = vec3(.02,.02,.03); gloss = 1.2; shin = 90.; }\n" +
@@ -263,7 +296,7 @@
       return v;
     }
     // 모형: 사이트의 보기 전용 모형 형식 (점 개수 · 삼각형 개수 · 최솟값 · 눈금 + uint16 좌표 · 점마다 부위 번호 · uint16 삼각형)
-    var M = null, P = null, F = null, len0 = +box.getAttribute("data-len") || 0;
+    var M = null, P = null, F = null, H = null, len0 = +box.getAttribute("data-len") || 0, RM = null, kC = 0, kT = 0;
     function build(buf) {
       var h = new DataView(buf), n = h.getUint32(0, true), m = h.getUint32(4, true), f = function (i) { return h.getFloat32(8 + i * 4, true); };
       var q = new Uint16Array(buf, 32, n * 3), lab8 = new Uint8Array(buf, 32 + n * 6, n), idx = new Uint16Array(buf, 32 + n * 7 + (n % 2), m * 3);
@@ -275,11 +308,26 @@
         var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
         [a, b, c].forEach(function (j) { nrm[j] += nx; nrm[j + 1] += ny; nrm[j + 2] += nz; }); }
       for (i = 0; i < n * 3; i += 3) { var L = Math.hypot(nrm[i], nrm[i + 1], nrm[i + 2]) || 1; nrm[i] /= L; nrm[i + 1] /= L; nrm[i + 2] /= L; }
-      var lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      var lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], blo = 1e9;
+      for (i = 0; i < n; i++) if (lab[i] < 3.5) blo = Math.min(blo, pos[i * 3 + 1]);
       for (i = 0; i < n * 3; i += 3) for (k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], pos[i + k]); hi[k] = Math.max(hi[k], pos[i + k]); }
-      M = { v: vao(pos, nrm, lab, idx), count: m * 3, lo: lo, hi: hi, native: Math.max(hi[0] - lo[0], hi[2] - lo[2]) };
+      M = { v: vao(pos, nrm, lab, idx), count: m * 3, lo: lo, hi: hi, native: Math.max(hi[0] - lo[0], hi[2] - lo[2]), blo: blo < 1e9 ? blo : lo[1] };
       F = vao(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]), new Float32Array(12), new Float32Array([20, 20, 20, 20]), new Uint16Array([0, 1, 2, 0, 2, 3]));
-      phone();
+      phone(); person();
+    }
+    // 사람 170 cm (실제 크기 볼 때 휴대폰 대신) — 둥근 기둥 몇 개로 만든 단순한 모습
+    function person() {
+      var pos = [], nrm = [], lab = [], S = 14;
+      function cyl(cx, cz, r0, r1, y0, y1) { for (var i = 0; i < S; i++) { var a = i / S * 2 * Math.PI, b = (i + 1) / S * 2 * Math.PI, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+        var q = [[cx + r0 * ca, y0, cz + r0 * sa], [cx + r0 * cb, y0, cz + r0 * sb], [cx + r1 * cb, y1, cz + r1 * sb], [cx + r1 * ca, y1, cz + r1 * sa]], na = [ca, 0, sa], nb = [cb, 0, sb];
+        [[0, 1, 2], [0, 2, 3]].forEach(function (t) { t.forEach(function (j) { pos.push.apply(pos, q[j]); nrm.push.apply(nrm, j === 0 || j === 3 ? na : nb); lab.push(6); }); });
+        [[y0, r0, -1], [y1, r1, 1]].forEach(function (c) { [[cx, c[0], cz], [cx + c[1] * ca, c[0], cz + c[1] * sa], [cx + c[1] * cb, c[0], cz + c[1] * sb]].forEach(function (v) { pos.push.apply(pos, v); nrm.push(0, c[2], 0); lab.push(6); }); }); } }
+      cyl(-70, 0, 62, 56, 0, 820); cyl(70, 0, 62, 56, 0, 820); // 다리
+      cyl(0, 0, 150, 185, 800, 1430); // 몸
+      cyl(-215, 0, 42, 48, 840, 1400); cyl(215, 0, 42, 48, 840, 1400); // 팔
+      cyl(0, 0, 50, 50, 1420, 1480); // 목
+      for (var k = 0; k < 8; k++) { var t0 = k / 8 * Math.PI, t1 = (k + 1) / 8 * Math.PI; cyl(0, 0, Math.sin(t0) * 105, Math.sin(t1) * 105, 1480 + (1 - Math.cos(t0)) * 110, 1480 + (1 - Math.cos(t1)) * 110); } // 머리
+      H = { v: vao(new Float32Array(pos), new Float32Array(nrm), new Float32Array(lab)), count: pos.length / 3 };
     }
     // 휴대폰 71.5 × 146.6 × 7.8 mm (둥근 모서리) — 모형 끝 옆에 세워 둔다. 화면이 보는 쪽(+x)을 향한다
     function phone() {
@@ -299,13 +347,19 @@
     var yaw = 1.2, pitch = 0.32, dist = 0, zoom = 1, drag = null, pts = {}, pinch = 0, idle = 0, seen = false, raf = 0, last = 0;
     var col = [0.93, 0.92, 0.9], want = col.slice(), alpha = 1, alphaW = 1, fossil = 0;
     function hex(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16) / 255; }); }
-    function scene() { // 모형 크기(mm)를 상품 길이에 맞추고, 휴대폰 자리 · 바닥 · 카메라 거리를 정한다
-      var k = len0 && M.native ? len0 / M.native : 1, lo = M.lo.map(function (v) { return v * k; }), hi = M.hi.map(function (v) { return v * k; });
+    function kOf() { // 목표 배율: 키트 크기, 또는 실제 동물 크기
+      var base = len0 && M.native ? len0 / M.native : 1;
+      if (!RM) return base; return RM.n ? base * RM.n : RM.mm && M.native ? RM.mm / M.native : base;
+    }
+    function scene() { // 모형 크기(mm)를 정하고, 휴대폰(또는 사람) 자리, 바닥, 카메라 거리를 정한다
+      var k = kC || kOf(), lo = M.lo.map(function (v) { return v * k; }), hi = M.hi.map(function (v) { return v * k; });
+      var big = !!RM; if (big) lo[1] = M.blo * k;
       var ext = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]], along = ext[2] >= ext[0] ? 2 : 0;
-      var ph = along === 2 ? [(lo[0] + hi[0]) / 2, lo[1], hi[2] + 50] : [hi[0] + 50, lo[1], (lo[2] + hi[2]) / 2];
-      var cx = (lo[0] + Math.max(hi[0], along === 0 ? ph[0] + 40 : 0)) / 2, cz = (lo[2] + Math.max(hi[2], along === 2 ? ph[2] + 40 : 0)) / 2;
-      var R = Math.max(Math.hypot(ext[0], ext[2]) / 2 + 60, ext[1], 160);
-      return { k: k, lo: lo, hi: hi, ph: ph, along: along, c: [cx, lo[1] + Math.max(ext[1], 146.6) * 0.42, cz], R: R, floor: [cx, cz, R * 0.95] };
+      var fw = big ? 260 : 40, fh = big ? 1700 : 146.6, gap = big ? Math.max(300, Math.max(ext[0], ext[2]) * 0.04) : 50;
+      var ph = along === 2 ? [(lo[0] + hi[0]) / 2, lo[1], hi[2] + gap + fw] : [hi[0] + gap + fw, lo[1], (lo[2] + hi[2]) / 2];
+      var cx = (lo[0] + Math.max(hi[0], along === 0 ? ph[0] + fw : 0)) / 2, cz = (lo[2] + Math.max(hi[2], along === 2 ? ph[2] + fw : 0)) / 2;
+      var R = Math.max(Math.hypot(ext[0], ext[2]) / 2 + fw * 1.5, ext[1], fh * 1.1);
+      return { k: k, lo: lo, hi: hi, ph: ph, along: along, big: big, fw: fw, c: [cx, lo[1] + Math.max(ext[1], fh) * 0.42, cz], R: R, floor: [cx, cz, R * 0.95] };
     }
     var SC = null;
     function mat(a, b) { var o = new Float32Array(16); for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) { var s = 0; for (var k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
@@ -317,6 +371,7 @@
     function draw(t) {
       raf = 0; if (!M) return;
       var dt = last ? Math.min(60, t - last) : 16; last = t;
+      if (kT && Math.abs(kC / kT - 1) > 0.002) { kC = reduce ? kT : Math.exp(Math.log(kC) + (Math.log(kT) - Math.log(kC)) * Math.min(1, dt / 160)); SC = scene(); if (Math.abs(kC / kT - 1) <= 0.002) { kC = kT; SC = scene(); lenTxt(); } }
       for (var i = 0; i < 3; i++) col[i] += (want[i] - col[i]) * Math.min(1, dt / 120);
       alpha += (alphaW - alpha) * Math.min(1, dt / 120);
       if (!drag && !reduce && t > idle) yaw += dt * 0.00022;
@@ -332,21 +387,28 @@
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
       gl.uniformMatrix4fv(u("uVP"), false, VP); gl.uniformMatrix4fv(u("uW"), false, new Float32Array([S.floor[2], 0, 0, 0, 0, 1, 0, 0, 0, 0, S.floor[2], 0, S.floor[0], S.lo[1] - 0.6, S.floor[1], 1]));
       gl.uniform1i(u("uPass"), 0); gl.bindVertexArray(F); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+      var fr = S.big ? 420 : 75; // 휴대폰(사람) 발밑 그림자: 같은 바닥에 서 있게 보이도록
+      gl.uniformMatrix4fv(u("uW"), false, new Float32Array([fr, 0, 0, 0, 0, 1, 0, 0, 0, 0, fr, 0, S.ph[0], S.lo[1] - 0.4, S.ph[2], 1])); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
       gl.depthMask(true); gl.disable(gl.BLEND);
       var MM = T(S.k, 0, 0, 0);
+      gl.uniform1i(u("uHide"), S.big ? 1 : 0);
       gl.uniformMatrix4fv(u("uW"), false, MM); gl.bindVertexArray(M.v); gl.drawElements(gl.TRIANGLES, M.count, gl.UNSIGNED_SHORT, 0);
       var rot = S.along === 2 ? new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, S.ph[0], S.ph[1], S.ph[2], 1]) : new Float32Array([0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, S.ph[0], S.ph[1], S.ph[2], 1]);
-      gl.uniformMatrix4fv(u("uW"), false, rot); gl.bindVertexArray(P.v); gl.drawArrays(gl.TRIANGLES, 0, P.count);
+      gl.uniform1i(u("uHide"), 0);
+      if (S.big) { gl.uniformMatrix4fv(u("uW"), false, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, S.ph[0], S.ph[1], S.ph[2], 1])); gl.bindVertexArray(H.v); gl.drawArrays(gl.TRIANGLES, 0, H.count); }
+      else { gl.uniformMatrix4fv(u("uW"), false, rot); gl.bindVertexArray(P.v); gl.drawArrays(gl.TRIANGLES, 0, P.count); }
       if (alpha < 0.99) { // 투명 레진: 뼈를 반투명으로 나중에 (안쪽 핀이 비친다)
         gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1i(u("uPass"), 1);
-        gl.uniformMatrix4fv(u("uW"), false, MM); gl.bindVertexArray(M.v); gl.drawElements(gl.TRIANGLES, M.count, gl.UNSIGNED_SHORT, 0);
-        gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1i(u("uPass"), 0);
+        gl.uniform1i(u("uHide"), S.big ? 1 : 0); gl.uniformMatrix4fv(u("uW"), false, MM); gl.bindVertexArray(M.v); gl.drawElements(gl.TRIANGLES, M.count, gl.UNSIGNED_SHORT, 0);
+        gl.uniform1i(u("uHide"), 0); gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1i(u("uPass"), 0);
       }
-      var moving = Math.abs(want[0] - col[0]) + Math.abs(alphaW - alpha) > 0.002;
+      var moving = Math.abs(want[0] - col[0]) + Math.abs(alphaW - alpha) > 0.002 || (kT && kC !== kT);
       if (seen && (moving || (!drag && !reduce))) kick();
     }
     function kick() { if (!raf) raf = requestAnimationFrame(draw); }
-    function lenTxt() { var el = $("[data-ax3dlen]", box), L = Math.round((SC.hi[SC.along] - SC.lo[SC.along])); if (el) el.textContent = "골격 길이 약 " + (L >= 1000 ? (L / 10).toFixed(0) + " cm" : Math.round(L / 10) + " cm") + " · 휴대폰 14.7 cm"; }
+    function lenTxt() { var el = $("[data-ax3dlen]", box), L = Math.round((SC.hi[SC.along] - SC.lo[SC.along])); if (!el) return;
+      el.textContent = RM ? RM.lbl : "골격 길이 약 " + Math.round(L / 10) + " cm, 휴대폰 14.7 cm"; }
+    function retarget() { if (!M) return; kT = kOf(); if (!kC) kC = kT; SC = scene(); lenTxt(); kick(); }
     // 끌기 · 두 손가락 · 휠
     cv.addEventListener("pointerdown", function (e) { pts[e.pointerId] = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); drag = true; box.classList.add("is-used"); });
     cv.addEventListener("pointermove", function (e) {
@@ -362,12 +424,13 @@
     new IntersectionObserver(function (es) {
       seen = es[0].isIntersecting; last = 0;
       if (seen && !started) { started = true;
-        fetch(box.getAttribute("data-model")).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { build(b); SC = scene(); lenTxt(); box.classList.add("is-ready"); kick(); }).catch(fb); }
+        fetch(box.getAttribute("data-model")).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { build(b); kC = kT = kOf(); SC = scene(); lenTxt(); box.classList.add("is-ready"); kick(); }).catch(fb); }
       if (seen) kick();
     }, { rootMargin: "300px 0px" }).observe(box);
     return {
       color: function (k, h) { want = hex(h || "#ECEBE6"); alphaW = k === "clear" ? 0.38 : 1; fossil = k === "fossil" ? 1 : 0; kick(); },
-      len: function (L) { len0 = L; if (M) { SC = scene(); lenTxt(); kick(); } },
+      len: function (L) { len0 = L; RM = null; box.classList.remove("is-real"); retarget(); },
+      real: function (n, mm, lbl) { RM = { n: n, mm: mm, lbl: lbl || "" }; box.classList.add("is-real"); retarget(); },
     };
   }
   if (viewer) { var c0 = curColor(); if (c0) viewer.color(c0.k, c0.hex); }
