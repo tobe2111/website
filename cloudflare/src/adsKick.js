@@ -5,7 +5,7 @@
 // 그래서 운영사 콘솔 열쇠 칸에 'GitHub 실행 시작용 키'(GITHUB_ACTIONS_TOKEN)가 있으면, 5분마다 여기서
 //   1) 콘솔에서 누른 '지금 실행' 요청을 바로 시작
 //   2) 매일 아침 07:25 이후 오늘 리포트 실행이 안 다녀갔으면 시작 (실패 시 1시간 뒤 한 번 더)
-//   3) 09~23시 매시 10분 이후 그 시간의 이상 감지를 시작
+//   3) 매시 10분 이후 그 시간의 이상 감지를 시작 (아침 분석이 도는 8시대만 쉼)
 // 겹쳐 돌아도 괜찮다 — 매일 실행은 고객별 '오늘 보냄' 기록으로 두 번 보내지 않고, 이상 감지도 같은 알림을 하루 한 번만 보낸다.
 import * as D from "./db.js";
 import { esc } from "./util.js";
@@ -18,7 +18,8 @@ const KST = 9 * 3600e3;
 const DAILY_FROM = 8 * 60;          // 08:00 KST — 매일 아침 8시에 모든 'AI 관리' 고객을 봄
 const DAILY_UNTIL = 23 * 60 + 30;   // 8시 실행이 안 왔으면 그날 안에 언제든 따라잡음 (예전엔 정오가 지나면 그날은 건너뜀)
 const DAILY_TRIES = 2;
-const WATCH_HOURS = [9, 23];        // 09~23시 KST
+const WATCH_HOURS = [0, 23];        // 하루 내내 KST — 밤사이 광고비가 터져도 다음 날 9시까지 기다리지 않게 (24시간 영업 업종)
+const WATCH_SKIP_HOUR = 8;           // 8시대는 아침 분석이 네이버를 많이 부르는 때라 겹치지 않게 쉼
 const WATCH_MINUTE = 10;
 
 const kst = (ms) => new Date(ms + KST);
@@ -146,7 +147,7 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
   }
   // 3) 1시간 이상 감지
   const h = k.getUTCHours();
-  if (h >= WATCH_HOURS[0] && h <= WATCH_HOURS[1] && k.getUTCMinutes() >= WATCH_MINUTE) {
+  if (h >= WATCH_HOURS[0] && h <= WATCH_HOURS[1] && h !== WATCH_SKIP_HOUR && k.getUTCMinutes() >= WATCH_MINUTE) {
     const slot = `${today}T${String(h).padStart(2, "0")}`;
     const tries = st.watchSlot === slot ? (st.watchTries || 0) : 0;
     if (st.watch !== slot && tries < 2) {          // 실패하면 그 시간 안에 한 번 더
