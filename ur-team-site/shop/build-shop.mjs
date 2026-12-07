@@ -76,7 +76,7 @@ export function buildShop({ ROOT, DIST, site }) {
 <meta name="theme-color" content="${ax ? "#000000" : brand === "ondeung" ? "#f3ede2" : "#15130f"}"><link rel="icon" href="/favicon.ico">
 ${ax ? "" : `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Noto+Serif+KR:wght@400;600;700&display=swap">
-`}<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/assets/shop/shop.css?v=${cssV}">${ax ? `<link rel="stylesheet" href="/assets/shop/adeuk.css?v=${axCssV}">` : ""}${ax && brand === "ondeung" ? `<link rel="stylesheet" href="/assets/shop/ondeung.css?v=${oxCssV}">` : ""}
+`}<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/assets/shop/shop.css?v=${cssV}">${ax ? `<link rel="stylesheet" href="/assets/shop/adeuk.css?v=${axCssV}">` : ""}${ax ? `<link rel="stylesheet" href="/assets/shop/ondeung.css?v=${oxCssV}">` : ""}
 <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph })}</script>${site.ga && !/\/(order|cart)\//.test(path) ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${site.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${site.ga}');</script>` : ""}
 </head><body class="t-${brand || "home"}${ax ? " ax" : ""}${ax && brand === "ondeung" ? " ox" : ""}">${ax ? axHeader(brand) : header(brand)}<main id="main">${body}</main>${ax ? axFooter(brand) : footer(brand)}<script src="/assets/shop/shop.js?v=${jsV}" defer></script>${ax ? `<script src="/assets/shop/adeuk.js?v=${axJsV}" defer></script>` : ""}</body></html>`;
     const out = join(DIST, path, "index.html");
@@ -98,8 +98,8 @@ ${ax ? "" : `<link rel="preconnect" href="https://fonts.googleapis.com"><link re
 <nav class="axh__util" aria-label="주문"><a href="/shop/order/">주문 조회</a><a class="axh__cart" href="/shop/cart/" aria-label="장바구니"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8Zm3 0V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span data-cart-n>0</span></a></nav></div></header>`;
   }
   function axFooter(brand) {
-    return `<footer class="axf"><div class="axf__in">${brand === "ondeung" ? '<img src="/assets/shop/brand/ondeung-ivory.png" alt="온등" width="60" height="40" loading="lazy">' : '<img src="/assets/shop/brand/adeuk-ivory.png" alt="아득" width="70" height="40" loading="lazy">'}
-<nav class="axf__nav" aria-label="쇼핑 안내"><a href="/shop/guide/">배송 · 교환 · 환불</a><a href="/shop/order/">주문 조회</a>${brand === "ondeung" ? '<a href="/shop/adeuk/">아득</a>' : '<a href="/shop/ondeung/">온등</a>'}<a href="https://ur-team.com/privacy/">개인정보처리방침</a><a href="https://ur-team.com/terms/">이용약관</a></nav>
+    return `<footer class="axf"><div class="axf__in">${brand === "ondeung" ? '<img src="/assets/shop/brand/ondeung-ivory.png" alt="온등" width="60" height="40" loading="lazy">' : brand === "adeuk" ? '<img src="/assets/shop/brand/adeuk-ivory.png" alt="아득" width="70" height="40" loading="lazy">' : '<span class="axf__logos"><img src="/assets/shop/brand/adeuk-ivory.png" alt="아득" width="70" height="40" loading="lazy"><img src="/assets/shop/brand/ondeung-ivory.png" alt="온등" width="60" height="40" loading="lazy"></span>'}
+<nav class="axf__nav" aria-label="쇼핑 안내"><a href="/shop/guide/">배송 · 교환 · 환불</a><a href="/shop/order/">주문 조회</a>${brand === "ondeung" ? '<a href="/shop/adeuk/">아득</a>' : brand === "adeuk" ? '<a href="/shop/ondeung/">온등</a>' : '<a href="/shop/adeuk/">아득</a><a href="/shop/ondeung/">온등</a>'}<a href="https://ur-team.com/privacy/">개인정보처리방침</a><a href="https://ur-team.com/terms/">이용약관</a></nav>
 <p class="axf__biz">상호 ${esc(org.legalName)} · 대표 ${esc(org.ceo)} · 사업자등록번호 ${esc(org.businessNumber)}${mailOrder ? ` · 통신판매업 신고 ${esc(mailOrder)}` : ""}<br>${esc(addr)} · 고객센터 ${esc(site.phone)} · ${esc(site.email)} · <a href="${esc(site.kakao)}">카카오톡 상담</a><br>
 <a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=${org.businessNumber.replace(/\D/g, "")}" rel="noopener" target="_blank">사업자 정보 확인</a> · 결제는 토스페이먼츠가 처리합니다</p></div></footer>`;
   }
@@ -112,18 +112,6 @@ ${ax ? "" : `<link rel="preconnect" href="https://fonts.googleapis.com"><link re
 
   // ── 첫 화면: 두 브랜드 ─────────────────────────────
   const tx = A.find((p) => p.slug === "t-rex") || A[0];
-  const glow = O.filter((p) => p.photo).slice(0, 1)[0];
-  page({ path: "/shop/", brand: "", title: "아득 · 온등 | 유어팀 쇼핑몰", desc: "유어팀이 직접 디자인하고 만드는 두 브랜드. 화석 골격 조립 키트 아득, 한국 무늬 조명 온등을 만나 보세요.",
-    img: tx.photos[0].f + "-1600.webp",
-    body: `<section class="split">
-<a class="split__a" href="/shop/adeuk/"><img src="${tx.photos[0].f}-1600.webp" alt="박물관 조명 아래 놓인 아득 티라노사우루스 화석 골격 키트" width="${tx.photos[0].w}" height="${tx.photos[0].h}" fetchpriority="high">
-<div class="split__txt"><small>화석 골격 조립 키트 · ${A.filter((p) => !(p.big && p.pair)).length}종</small><h2>아득</h2><p>실제 골격을 축척대로 줄여, 뼈 하나하나를 핀으로 끼워 세웁니다.</p><span class="split__go">소장품 보기</span></div></a>
-<a class="split__o" href="/shop/ondeung/"><div class="split__pic"><img src="${glow.photo}" alt="${esc(glow.name)}" width="600" height="600"></div>
-<div class="split__txt"><small>한국 무늬 조명 · ${O.length}종</small><h2>온등</h2><p>문살 · 청자 · 기와의 무늬를 격자 갓으로 빚었습니다. 불을 켜면 무늬가 벽에 번집니다.</p><span class="split__go">조명 보기</span></div></a></section>
-<p class="intro wrap">두 브랜드 모두 유어팀이 디자인하고, 주문을 받으면 서울 작업실에서 한 점씩 만들어 보냅니다.</p>
-<section class="wrap sets" id="sets" data-sets="" hidden><div class="sec-head"><h2>세트</h2></div><ul class="sets__l"></ul></section>`,
-  });
-
   // ── 아득 ─────────────────────────────────────────
   // 목록에는 공룡마다 카드 하나 — 140% 큰 판은 기본판 페이지 안에서 고른다
   const aPair = (p) => (!p.big && p.pair && A.find((x) => x.slug === p.pair)) || null;
@@ -327,6 +315,42 @@ ${reviewSec(p.sku)}
     });
   }
 
+  // ── 쇼핑몰 첫 화면 (브랜드 모음 · 아득 · 온등 화면과 같은 검정 타일 집안) ──────────
+  // 브랜드가 늘면 HB 에 한 줄만 더하면 로고 줄 · 바로가기 · 탭에 저절로 들어간다.
+  const HB = [
+    { k: "adeuk", logo: "/assets/shop/brand/adeuk-ivory.png", lw: 56, items: aSorted, card: aCard, hero: tx.photos[0].f + "-1600.webp", href: "/shop/adeuk/" },
+    { k: "ondeung", logo: "/assets/shop/brand/ondeung-ivory.png", lw: 48, items: O, card: oCard, hero: "/assets/img/p3/ondeung-scene.webp", href: "/shop/ondeung/" },
+  ];
+  const hCard = (p, b) => { const isA = b.k === "adeuk", img = isA ? `${p.photos[0].f}-640.webp` : oCardPic(p), url = isA ? `/shop${aUrl(p)}` : `/shop/ondeung/${p.slug}/`;
+    return `<li class="hc" data-sku="${p.sku}"${isA && aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}><a href="${url}"><figure class="hc__pic${isA ? " hc__pic--a" : ""}"><img src="${img}" alt="${esc(BRAND[b.k].ko)} ${esc(p.name)}" loading="lazy"></figure>
+<div class="hc__txt"><p class="hc__b">${esc(BRAND[b.k].ko)}</p><h3>${esc(p.name)}</h3><p class="hc__price" data-price="${p.sku}"${isA && aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}></p></div></a></li>`; };
+  const quick = [
+    ["화석 골격 키트", "/shop/adeuk/#collection", tx.photos[0].f + "-640.webp"],
+    ["140% 큰 판", "/shop/adeuk/#collection", (A.find((p) => p.big) || tx).photos[0].f + "-640.webp"],
+    ["온등 조명", "/shop/ondeung/#s-S", oCardPic(oBy("S28") || oS[0])],
+    ["유물 · 조각 등", "/shop/ondeung/#s-H", oCardPic(oBy("H07") || oH[0])],
+    ["청자 · 백자", "/shop/ondeung/#collection", oCardPic(oBy("H02") || oH[0])],
+    ["배송 · 교환 안내", "/shop/guide/", ""],
+  ];
+  page({ path: "/shop/", brand: "", ax: true, title: "아득 · 온등 | 유어팀 쇼핑몰", desc: "유어팀이 직접 디자인하고 만드는 브랜드 쇼핑몰. 화석 골격 조립 키트 아득, 한국 무늬 조명 온등을 한곳에서 만나 보세요.",
+    img: tx.photos[0].f + "-1600.webp",
+    body: `<section class="axw hslides" aria-roledescription="배너" aria-label="이번 소식"><div class="hslides__track" data-slides tabindex="0">
+<a class="hslide" href="/shop/adeuk/"><img src="${tx.photos[0].f}-1600.webp" alt="박물관 조명 아래 놓인 아득 티라노사우루스 화석 골격 키트" width="${tx.photos[0].w}" height="${tx.photos[0].h}" fetchpriority="high"><div class="hslide__txt"><p class="hslide__k">아득 · 화석 골격 조립 키트</p><h1>6,600만 년을 건너,<br>책상 위로.</h1><span class="axbtn">표본 둘러보기</span></div></a>
+<a class="hslide" href="/shop/ondeung/"><img src="/assets/img/p3/ondeung-scene.webp" alt="한옥 방 창가에 켜 둔 온등 조명들" width="1000" height="611" loading="lazy"><div class="hslide__txt"><p class="hslide__k">온등 · 한국 무늬 조명</p><h2>빛으로 읽는<br>우리 무늬.</h2><span class="axbtn">조명 둘러보기</span></div></a>
+<a class="hslide" href="/shop/ondeung/#masters"><img src="/assets/img/p3/ondeung-light.webp" alt="어두운 방 벽에 번진 온등 무늬 그림자" width="1000" height="625" loading="lazy"><div class="hslide__txt"><p class="hslide__k">온등 · 유물을 빛으로</p><h2>낮에는 조형,<br>밤에는 무늬.</h2><span class="axbtn">대표작 보기</span></div></a>
+</div><div class="hslides__dots" data-dots></div></section>
+<section class="axw hbrands" aria-label="브랜드"><ul>${HB.map((b) => `<li><a href="${b.href}"><span class="hbrands__logo"><img src="${b.logo}" alt="" width="${b.lw}" height="32"></span><b>${esc(BRAND[b.k].ko)}</b><small>${esc(BRAND[b.k].kind)} · ${b.k === "adeuk" ? aSorted.length : O.length}종</small></a></li>`).join("")}</ul></section>
+<section class="axw hquick" aria-label="바로가기"><ul>${quick.map(([n, u, im]) => `<li><a href="${u}"><span class="hquick__pic">${im ? `<img src="${im}" alt="" loading="lazy">` : '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="7" cy="17.5" r="1.6" fill="currentColor"/><circle cx="17" cy="17.5" r="1.6" fill="currentColor"/></svg>'}</span><span>${esc(n)}</span></a></li>`).join("")}</ul></section>
+<section class="axw hsec" data-home-sale hidden><div class="axhead"><h2>지금 구매할 수 있어요</h2><p class="axsec__sub">주문을 받으면 한 점씩 만들어 보내요.</p></div>
+<ul class="hgrid">${HB.map((b) => b.items.map((p) => hCard(p, b)).join("")).join("")}</ul></section>
+<section class="axw hsec" id="brands"><div class="axhead"><h2>브랜드별 상품</h2></div>
+<div class="htabs" role="tablist" aria-label="브랜드">${HB.map((b, i) => `<button type="button" role="tab" id="ht-${b.k}" aria-controls="hp-${b.k}" aria-selected="${i ? "false" : "true"}"${i ? ' tabindex="-1"' : ""}>${esc(BRAND[b.k].ko)}</button>`).join("")}</div>
+${HB.map((b, i) => `<div class="htab" role="tabpanel" id="hp-${b.k}" aria-labelledby="ht-${b.k}"${i ? " hidden" : ""}><p class="htab__line">${esc(BRAND[b.k].line)} — ${esc(BRAND[b.k].kind)}</p><ul class="hgrid">${(b.k === "ondeung" ? masters.concat(oS.slice(0, 4)) : b.items).slice(0, 12).map((p) => hCard(p, b)).join("")}</ul><p class="htab__more"><a class="axlink" href="${b.href}">${esc(BRAND[b.k].ko)} 전체 ${b.items.length}종 보기</a></p></div>`).join("")}</section>
+<section class="axw sets" id="sets" data-sets="" hidden><div class="axhead"><h2>세트</h2></div><ul class="sets__l"></ul></section>
+<section class="axw hsec hstory"><div class="axtile"><p class="axtile__k">유어팀이 직접 만들어요</p><h2>디자인부터 출력까지, 한 곳에서.</h2><p>두 브랜드 모두 유어팀이 디자인하고, 주문을 받으면 3D 프린팅으로 한 점씩 만들어 검수한 뒤 보내요.</p><p><a class="axlink" href="/shop/guide/">배송 · 교환 · 환불 안내</a></p></div></section>
+<div class="oxnt">${notifyBox("", "", "쇼핑몰 전체")}</div>`,
+  });
+
   function tall(ph) { // 세로로 긴 사진(일어선 브라키오사우루스)은 가로 액자에서 잘리지 않게 통째로 보인다
     return ph && ph.h > ph.w ? ' class="tall"' : "";
   }
@@ -343,7 +367,7 @@ ${brand === "adeuk" ? `<input type="hidden" data-opt value="${esc(p.color || "")
   }
   function notifyForm(brand, sku, name, lead) {
     return `<form class="nt" data-notify><p class="nt__h"><b>출시 알림 받기</b><span>${esc(lead)} 판매를 여는 날 문자로 알려 드릴게요.</span></p>
-<input type="hidden" name="message" value="[쇼핑몰 출시 알림] ${esc(BRAND[brand].ko)} ${esc(name)}${sku ? " (" + esc(sku) + ")" : ""}"><input type="hidden" name="funnel" value="shop-notify"><input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+<input type="hidden" name="message" value="[쇼핑몰 출시 알림] ${brand ? esc(BRAND[brand].ko) + " " : ""}${esc(name)}${sku ? " (" + esc(sku) + ")" : ""}"><input type="hidden" name="funnel" value="shop-notify"><input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
 <div class="nt__row"><label class="fld"><span class="sr">이름</span><input name="name" placeholder="이름" autocomplete="name" required maxlength="40"></label><label class="fld"><span class="sr">휴대폰 번호</span><input name="phone" placeholder="휴대폰 번호" autocomplete="tel" inputmode="tel" required maxlength="20"></label></div>
 <label class="agree"><input type="checkbox" required> 알림을 보내기 위해 이름 · 휴대폰 번호를 모으는 데 동의해요 (알림 뒤 1년 안에 지워요)</label>
 <button class="btn btn--main">알림 신청</button><p class="nt__msg" role="status" aria-live="polite"></p></form>`;

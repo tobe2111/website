@@ -54,6 +54,31 @@
   }
   $$("[data-sz]").forEach(function (b) { b.addEventListener("click", function () { setTimeout(paint, 0); var L = +b.getAttribute("data-len"); if (viewer && L) viewer.len(L); }); });
 
+  // ── 쇼핑몰 첫 화면: 배너 넘기기 · 브랜드 탭 · '지금 구매할 수 있어요' ──
+  var tr = $("[data-slides]");
+  if (tr) {
+    var sl = $$(".hslide", tr), dots = $("[data-dots]"), cur = 0, tm = 0;
+    var go = function (i, user) { cur = (i + sl.length) % sl.length; tr.scrollTo({ left: sl[cur].offsetLeft - tr.offsetLeft, behavior: reduce ? "auto" : "smooth" }); mark(); if (user) clearInterval(tm); };
+    var mark = function () { $$("button", dots).forEach(function (b, k) { b.setAttribute("aria-current", k === cur ? "true" : "false"); }); };
+    sl.forEach(function (s, k) { var b = d.createElement("button"); b.type = "button"; b.setAttribute("aria-label", (k + 1) + "번째 배너"); b.onclick = function () { go(k, 1); }; dots.appendChild(b); });
+    tr.addEventListener("scroll", function () { var w = tr.clientWidth || 1, k = Math.round(tr.scrollLeft / w); if (k !== cur) { cur = k; mark(); } }, { passive: true });
+    tr.addEventListener("pointerdown", function () { clearInterval(tm); });
+    mark(); if (!reduce && sl.length > 1) tm = setInterval(function () { if (!d.hidden) go(cur + 1); }, 6000);
+  }
+  var tabs = $$(".htabs [role=tab]");
+  tabs.forEach(function (t, i) {
+    var pick = function () { tabs.forEach(function (x) { var on = x === t; x.setAttribute("aria-selected", on ? "true" : "false"); x.tabIndex = on ? 0 : -1; $("#" + x.getAttribute("aria-controls")).hidden = !on; }); };
+    t.addEventListener("click", pick);
+    t.addEventListener("keydown", function (e) { var j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : -9; if (j === -9) return; var n = tabs[(j + tabs.length) % tabs.length]; n.focus(); n.click(); });
+  });
+  var hs = $("[data-home-sale]");
+  function homeSale(e) {
+    var D = (e && e.detail) || window.urShopData || {}, P = D.p || {}, ok = function (x) { return x && x.on && x.price > 0 && (x.stock == null || x.stock > 0 || !!x.mto); }, n = 0;
+    $$("li[data-sku]", hs).forEach(function (li) { var on = ok(P[li.getAttribute("data-sku")]) || ok(P[li.getAttribute("data-alt")]); li.hidden = !on; if (on) n++; });
+    hs.hidden = !n;
+  }
+  if (hs) { if (window.urShopData) homeSale(); else d.addEventListener("urshop:ready", homeSale); }
+
   // ── 3D 보기 ──
   var box = $("[data-ax3d]");
   if (box && box.getAttribute("data-model")) viewer = make3d(box);
