@@ -56,9 +56,10 @@ jobs:
             npx --yes wrangler@4 d1 execute seocho-db --remote --yes --command "$2" | tee -a $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           }
-          # 2026-12-07 가벼운 점검(3차) — 설정 몇 줄만
-          q "점검 · 예산" "SELECT key, substr(value,1,300) v FROM settings WHERE key IN ('powerlink_health','d1_budget_powerlink','powerlink_footer_last_at','powerlink_sheet_state')"
-          q "키워드 최근 실행" "SELECT MAX(last_run_at) AS 최근 FROM powerlink_keywords"
+          # 2026-12-07 키워드 오류 · 시트 상태 — 키워드 표(수백 줄)만
+          q "키워드 오류(오늘)" "SELECT substr(last_error,1,60) e, COUNT(*) n, SUM(last_count) ads FROM powerlink_keywords WHERE last_run_at >= datetime('now','-12 hours') GROUP BY 1 ORDER BY n DESC LIMIT 10"
+          q "키워드당 광고 수" "SELECT MIN(last_count) mn, AVG(last_count) av, MAX(last_count) mx, COUNT(*) n FROM powerlink_keywords WHERE last_run_at >= datetime('now','-12 hours')"
+          q "점검 · 시트" "SELECT key, substr(value,1,300) v FROM settings WHERE key IN ('powerlink_health','d1_budget_powerlink','powerlink_sheet_state')"
 
       - name: 스타일시트가 새 것인가
         run: |
