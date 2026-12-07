@@ -331,6 +331,8 @@
         say(L.off, false);
         return;
       }
+      // 방문 통계(구글 태그 관리자): 문의서를 보냈다는 신호만 남긴다(이름 · 연락처는 보내지 않음)
+      try { (window.dataLayer = window.dataLayer || []).push({ event: "lead_submit", lead_page: location.pathname }); } catch (e4) {}
       const btn = f.querySelector('button[type="submit"]');
       const label = btn?.textContent;
       if (btn) { btn.disabled = true; btn.textContent = L.sending; }
@@ -884,6 +886,7 @@
         btn.disabled = false;
         if (!r || !(r.ok || r.status === 204)) return say(T.fail);
         try { localStorage.setItem(KEY, "1"); } catch (e2) {}
+        try { (window.dataLayer = window.dataLayer || []).push({ event: "lead_brochure", lead_page: location.pathname }); } catch (e5) {}
         // 기다린 뒤에 새 창을 열면 휴대폰 브라우저가 막으므로, 손님이 직접 누르는 '열기' 단추를 보여 준다
         const done = document.createElement("div"); done.className = "bgate__done";
         const t = document.createElement("p"); t.textContent = EN ? "Thank you. Your brochure is ready." : "감사합니다. 소개서를 열어 보세요.";
@@ -1042,3 +1045,11 @@
   const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("is-paused", !e.isIntersecting)), { rootMargin: "80px" });
   els.forEach((el) => io.observe(el));
 })();
+
+// 방문 통계(구글 태그 관리자): 전화 · 카카오톡 버튼을 누른 횟수 (어느 페이지에서 눌렀는지만)
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest("a[href]"); if (!a) return;
+  const h = a.getAttribute("href") || "";
+  const ev = h.startsWith("tel:") ? "call_click" : /pf\.kakao\.com|open\.kakao\.com/.test(h) ? "kakao_click" : "";
+  if (ev) try { (window.dataLayer = window.dataLayer || []).push({ event: ev, lead_page: location.pathname }); } catch (e2) {}
+}, true);
