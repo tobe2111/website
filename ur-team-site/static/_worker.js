@@ -611,6 +611,7 @@ function quoteLimit(req, n) { // 같은 곳에서 한 시간에 n 번까지
 const jlcShipTo = (env) => ({ country: "KR", state: "Seoul", city: "Seoul", postcode: "06307", street: "14, Nambusunhwan-ro 359-gil, Gangnam-gu", companyName: "UrTeam Co., Ltd.",
   taxVat: String(env.JLC_TAX_ID || "4790902930").replace(/[^\w]/g, "") });
 // ── JLC 3D 가격 한 번 계산: 소재 · 색 · 수량 → { usd 제작비(전체), ship 배송 + 수수료 + DDP 관세, dutyIn, del 납기, express } ──
+const JLC_ODD_SHIP = /^CAUPS$/i;
 async function jlcPrice(env, id, matId, colorId, qty) {
   const fr = await jlc(env, TDP.result, { fileAccessId: id }), fd = dataOf(fr) || {};
   const mat = (fd.threeDimensionsMaterials || []).find((m) => String(m.materialAccessId) === String(matId || ""));
@@ -624,7 +625,8 @@ async function jlcPrice(env, id, matId, colorId, qty) {
   const r = await jlc(env, TDP.price, body), d = dataOf(r) || {};
   if (!okOf(r)) return { ok: false, why: jlcWhy(r) };
   const usd = +d.tdpTotalMoney || +(pick(d, /^(totalPrice|totalAmount|price|amount|orderAmount)$/i) ?? 0) || 0;
-  const ex = (d.expressDetailResults || []).filter((e) => e.support !== false && !e.prohibitFlag);
+  const ok = (d.expressDetailResults || []).filter((e) => e.support !== false && !e.prohibitFlag);
+  const real = ok.filter((e) => e.expressDate && !JLC_ODD_SHIP.test(String(e.expressName || ""))), ex = real.length ? real : ok; // 날짜 없는 특수 배송(CAUPS 등 $2)은 실제로 고를 수 없어 원가가 싸게 잡힌다 → 뺀다
   const cost = (e) => (+e.shippingMoney || 0) + (+e.serviceChargeMoney || 0) + (e.taxIncluded ? +e.taxIncludedMoney || 0 : 0) + (+e.remoteAreaShippingFee || 0);
   const best = ex.sort((a, c) => cost(a) - cost(c))[0];
   if (!(usd > 0)) return { ok: false, why: jlcWhy(r) };
