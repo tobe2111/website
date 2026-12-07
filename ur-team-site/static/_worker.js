@@ -330,7 +330,7 @@ async function admin(req, env, url) {
       const b = await req.json().catch(() => ({})), o = { ...QDEF };
       o.on = !!b.on; o.margin = Math.max(1.5, Math.min(10, +b.margin || 1.5)); o.customs = Math.max(0, Math.min(100, +b.customs || 0));
       o.ship = Math.max(0, Math.min(1000, +b.ship || 0)); o.min = Math.max(0, Math.min(1e7, Math.round(+b.min || 0))); o.fx = Math.max(0, Math.min(5000, +b.fx || 0));
-      o.days = String(b.days || QDEF.days).slice(0, 20); o.fxPad = Math.max(0, Math.min(10, +b.fxPad || 0)); o.jlcBase = Math.max(0, Math.min(1e6, +b.jlcBase || 0));
+      o.days = String(b.days || QDEF.days).slice(0, 20); o.fxPad = Math.max(0, Math.min(10, +b.fxPad || 0)); o.jlcBase = Math.max(0, Math.min(1e6, +b.jlcBase || 0)); o.jlcLow = Math.max(0, Math.min(1e5, +b.jlcLow || 50));
       await kv.put("admin:quote", JSON.stringify(o));
     }
     const cfg = await quoteCfg(env);
@@ -535,7 +535,7 @@ async function jlc(env, path, body, method = "POST") {
 // 고객에게는 JLC 이름 · 달러 원가를 보내지 않는다. 마진은 1.5배 밑으로 내려가지 않는다.
 const TDP = { upload: "/overseas/openapi/tdp/api/upload", result: "/overseas/openapi/tdp/api/file/result", price: "/overseas/openapi/tdp/api/calculate",
   orders: "/overseas/openapi/tdp/api/order/list", detail: "/overseas/openapi/tdp/api/order/detail", progress: "/overseas/openapi/tdp/api/order/process" };
-const QDEF = { on: false, margin: 1.5, customs: 18, ship: 25, min: 10000, fx: 0, days: "10~18", jlcBase: 0, fxPad: 2 };
+const QDEF = { on: false, margin: 1.5, customs: 18, ship: 25, min: 10000, fx: 0, days: "10~18", jlcBase: 0, fxPad: 2, jlcLow: 50 };
 async function quoteCfg(env) {
   const kv = store(env); let c = {};
   if (kv) { try { c = (await kv.get("admin:quote", "json")) || {}; } catch {} }
@@ -681,11 +681,22 @@ async function costAuto(env, budget = 12, now = Date.now(), only = "") {
     }
     if (!picks.length) { await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, ...s, st: "fail", at: now, tries: (s.tries || 0) + 1, msg: "이 모델로 만들 수 있는 소재의 가격을 받지 못했습니다.", mats })); out.fail++; continue; }
     picks.sort((a, b) => a.perUnit - b.perUnit);
+    const was = s.picks && s.picks[0] && s.picks[0].perUnit; // 지난번보다 10% 넘게 오르면 사장님 알림 (판매가 다시 볼 때)
+    if (was && picks[0].perUnit > was * 1.1) await ownerAlert(env, `원가 상승: ${String(v.name).slice(0, 40)} 개당 ${Math.round(was).toLocaleString("ko-KR")}원 → ${picks[0].perUnit.toLocaleString("ko-KR")}원 (+${Math.round((picks[0].perUnit / was - 1) * 100)}%, ${picks[0].name}) · 판매가를 확인해 주세요 · ur-team.com/admin/#vault`).catch(() => {});
     const size = [d.sizeX, d.sizeY, d.sizeZ].map((x) => Math.round((+x || 0) * 10) / 10);
     await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, st: "ok", at: now, fid: s.fid, qty: CA_QTY, size, picks, mats: mats.filter((m) => m.ok).sort((a, b) => a.perG - b.perG).slice(0, 40) }));
     await costAutoRow(kv, v, picks[0], now); out.done++;
   }
   return out;
+}
+// JLC 선불 잔액이 기준($, 즉시 견적 설정 jlcLow · 기본 50) 아래로 내려가는 순간 한 번 알림 (매일 정기 작업)
+async function jlcBalWatch(env) {
+  const kv = store(env); if (!kv || !jlcKeys(env)) return "off";
+  const b = await jlcBalance(env); if (!b.ok) return "error";
+  const low = (await quoteCfg(env)).jlcLow || 50, last = +(await kv.get("jlc:balLast")) || 0;
+  await kv.put("jlc:balLast", String(b.balance));
+  if (last >= low && b.balance < low) { await ownerAlert(env, `JLC 선불 잔액이 $${b.balance.toFixed(2)} 로 기준($${low}) 아래입니다. 충전이 필요하면 JLC 에서 충전해 주세요.`).catch(() => {}); return "alert"; }
+  return b.balance;
 }
 async function costAutoRow(kv, v, p, now) { // 원가표 '자동' 줄: 가장 싼 방식. 사람이 고친 판매가 · 다른 줄은 지킨다
   const key = "prod:auto-" + v.id, old = (await kv.get(key, "json")) || null;
@@ -815,6 +826,47 @@ async function leadIn(req, env) {
   }
   await ownerAlert(env, `새 문의 ${lead.name || ""} ${lead.phone || lead.email || ""} · ${String(lead.message || "").slice(0, 60)}${lead.file ? " · 첨부 " + lead.file.name : ""}${lead.fileDrop ? ` · ⚠ 첨부 ${lead.fileDrop.name}(${Math.round(lead.fileDrop.size / 1048576)}MB) 너무 커서 못 받음 — 다시 받기` : ""} · ur-team.com/admin/#inbox`).catch(() => {});
   return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } });
+}
+// ── 견적 비교에서 바로 결제: 손님이 고른 선택지로 문의 + 주문서(견적서)를 만들고 /q/<id> 카드 결제로 보낸다 ──
+// 제휴 생산(JLC) 가격은 서버가 다시 계산한다. 유어팀 직접 출력은 브라우저 계산값(최소 금액 이상)을 받고,
+// 결제 뒤 사람이 파일을 검토해 금액이 다르면 제작 전에 연락 · 원치 않으면 전액 환불(주문서 안내문에 적힘).
+const ihits = new Map();
+async function p3Instant(req, env, url) {
+  const kv = store(env); if (!kv) return J({ ok: false, message: "지금은 바로 결제를 쓸 수 없어요. 상담으로 문의해 주세요." });
+  const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (ihits.get(ip) || []).filter((x) => now - x < 3600e3);
+  if (t.length >= 8) return J({ ok: false, message: "잠시 뒤 다시 시도해 주세요." }); t.push(now); ihits.set(ip, t);
+  const f = await req.formData().catch(() => null); if (!f) return J({ ok: false, message: "입력을 읽지 못했어요." });
+  if (String(f.get("website") || "")) return J({ ok: false });
+  const S = (k, m) => String(f.get(k) || "").trim().slice(0, m);
+  const name = S("name", 40), phone = S("phone", 30), email = S("email", 80), item = S("item", 160), kind = S("kind", 8), qty = Math.min(1000, Math.max(1, Math.round(+f.get("qty") || 1)));
+  if (!name || String(phone).replace(/\D/g, "").length < 9) return J({ ok: false, message: "이름과 휴대폰 번호를 넣어 주세요." });
+  if (S("agree", 5) !== "1") return J({ ok: false, message: "안내 사항에 동의해 주세요." });
+  let krw = Math.round(+f.get("krw") || 0);
+  if (kind === "jlc") { // 제휴 생산: 서버가 다시 계산 (브라우저 값을 믿지 않음)
+    const cfg = await quoteCfg(env); if (!(cfg.on && jlcKeys(env))) return J({ ok: false, message: "제휴 생산 바로 결제는 지금 쓸 수 없어요. 상담으로 문의해 주세요." });
+    const jp = await jlcPrice(env, S("fid", 60), S("mat", 60), S("color", 60), qty);
+    if (!jp.ok) return J({ ok: false, message: "가격을 다시 확인하지 못했어요. 상담으로 문의해 주세요." });
+    const fx = await fxRate(env, cfg); krw = toKrw(jp.usd, jp.ship ?? cfg.ship, jp.dutyIn ? { ...cfg, customs: 0 } : cfg, fx.rate);
+  } else {
+    let pr = {}; try { pr = (await kv.get("admin:price", "json")) || {}; } catch {}
+    if (krw < Math.max(1000, +pr.min || 0) || krw > 5e6) return J({ ok: false, message: "이 금액은 바로 결제할 수 없어요. 상담으로 문의해 주세요." });
+  }
+  const id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
+  const lead = { status: "new", at: now, notes: "", name, phone, email, funnel: "instant-pay", page: S("page", 120) || "/3d-printing/price/",
+    message: `[바로 결제] ${item} · ${qty}개 · ${won0(krw)}원 (${kind === "jlc" ? "제휴 생산, 서버 재계산" : "유어팀 직접 출력, 자동 견적"})` };
+  const file = f.get("file");
+  if (file instanceof Blob && file.size > 0 && file.size <= (env.FILES ? vfMax(env) : 5 * 1024 * 1024)) {
+    lead.file = { name: String(file.name || "model.3mf").slice(0, 120), size: file.size, type: file.type || "" };
+    await vfPut(env, kv, "leadfile:" + id, await file.arrayBuffer(), lead.file, { expirationTtl: LEAD_TTL });
+  } else if (file instanceof Blob && file.size > 0) lead.fileDrop = { name: String(file.name || "model").slice(0, 120), size: file.size };
+  const qid = rid(20);
+  const q = { no: new Date(now + 9 * 3600e3).toISOString().slice(2, 10).replace(/-/g, "") + "-" + rid(4).toUpperCase(), at: now, customer: name, items: [{ name: (item || "3D프린팅") + ` (${qty}개)`, qty: 1, price: krw }], vatIncluded: true, validDays: 3,
+    memo: "견적 비교에서 바로 만든 주문서입니다.\n결제 뒤 파일을 검토해 출력 가능 여부와 금액을 확인합니다. 금액이 달라지면 제작 전에 먼저 연락드리고, 원치 않으시면 전액 환불해 드립니다." + (lead.fileDrop ? "\n파일이 커서 함께 받지 못했습니다. 결제 뒤 카카오톡 · 메일로 보내 주세요." : ""), lead: id, auto: 1 };
+  lead.qdoc = qid; lead.quotedAt = now; lead.amount = krw; lead.status = "quoted";
+  await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
+  await kv.put("qdoc:" + qid, JSON.stringify(q), { expirationTtl: LEAD_TTL }); await kv.put("qno:" + q.no, qid, { expirationTtl: LEAD_TTL });
+  await ownerAlert(env, `바로 결제 주문서 ${q.no} ${name} ${won0(krw)}원 · ${item.slice(0, 50)} (결제 전) · ur-team.com/admin/#inbox`).catch(() => {});
+  return J({ ok: true, url: "/q/" + qid, no: q.no });
 }
 const won0 = (n) => Math.round(n || 0).toLocaleString("ko-KR");
 const h = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -1549,7 +1601,8 @@ async function toolGate(req, env, url) {
       try { out.jlcAuto = await jlcAuto(env, now); } catch { out.jlcAuto = "error"; } // JLC 발주 준비 알림 · JLC 금액 · 진행 반영
       try { out.tax = await taxAuto(env, now); } catch { out.tax = "error"; } // 세금 마감 알림 · 토스 수수료 장부 기록 · 토스 ↔ 장부 대조
       try { out.backup = await bkAuto(env, now); } catch { out.backup = "error"; } // 매주 자동 백업
-      try { out.costAuto = await costAuto(env, 12, now); } catch { out.costAuto = "error"; } // 브랜드 원가 자동 계산 (보관함 모델 · 7일마다)
+      try { out.costAuto = await costAuto(env, 12, now); } catch { out.costAuto = "error"; }
+      try { out.jlcBal = await jlcBalWatch(env); } catch { out.jlcBal = "error"; } // JLC 잔액 부족 알림 // 브랜드 원가 자동 계산 (보관함 모델 · 7일마다)
       await cronWatch(env, out, now).catch(() => {}); // 2번 연속 실패하면 알림
       if (out.skipped) return tgJ(out);
       const kv = tgKV(env), today = tgToday(now);
@@ -2883,6 +2936,7 @@ export default {
       if (kv) { try { pr = (await kv.get("admin:price", "json")) || {}; } catch {} }
       return J(pr, "public, max-age=300");
     }
+    if (url.pathname === "/api/p3/instant" && req.method === "POST") { try { return await p3Instant(req, env, url); } catch { return J({ ok: false, message: "주문서를 만들지 못했어요. 잠시 뒤 다시 시도하거나 상담으로 문의해 주세요." }); } }
     if (url.pathname === "/api/p3/review" && req.method === "POST") { try { return await p3Review(req, env); } catch { return J({ ok: false, message: "후기를 저장하지 못했어요." }); } } // 3D 의뢰 후기 [p3-review]
     if (url.pathname === "/api/p3/reviews") { try { const kv = store(env), A = kv ? await p3RvGet(kv) : { n: 0, sum: 0, rows: [] };
       return J({ n: A.n || 0, avg: A.n ? Math.round((A.sum / A.n) * 10) / 10 : 0, rows: (A.rows || []).map((r) => ({ s: r.s, t: r.t, n: r.n, d: r.d, ph: (r.ph || []).map((p) => "/api/p3/rphoto?id=" + p) })) }, "public, max-age=300"); } catch { return J({ n: 0, avg: 0, rows: [] }); } }
