@@ -74,8 +74,15 @@
   우체국 조회: 공공데이터포털 '국내우편물 종적조회'(Secret `EPOST_KEY`, 주소 변수 `EPOST_URL`) → `epostFetch`/`epostParse`(dlvyDate · dlvyTime · nowLc · processSttus · detailDc, '배달완료' = 완료). 관리자 택배사 기본값 우체국.
   **실제 응답으로 아직 확인 못 함** — 열쇠를 넣은 뒤 첫 발송 때 조회가 되는지 본다(안 되면 응답 XML 을 보고 `epostParse` 만 고침).
 - **2026-12-07: 아득 판매가 확정(사장님 확인)** — 관리자 쇼핑몰 탭 '아득 확정 가격 한꺼번에 넣기'(`SP_FIX`, 19개 — 티렉스 포효 TR v0.9.3 · 140% 포함, 판매 켜기 · 재고는 그대로, `manual:true` 로 자동 가격에서 뺌).
+- **2026-12-07: 우체국 방문접수 도우미**(사용자 '1단계'): 관리자 쇼핑몰 탭 카드 — 보내는 사람 KV `shop:sender`(관리자 GET 에만, 공개 묶음 아님) + 주문 줄 '우체국 접수 정보'(결제 완료 · 제작 중 · 송장 없음) → 칸별 복사 창(`epPanel`). 실제 접수 · 송장 입력은 사람. 우체국 열쇠 확인 `/api/shop/epost-check`(10분 캐시, 열쇠 값 숨김).
 - **2026-12-07: 아득 140% 큰 판은 기본판 페이지에서 크기를 고른다**(`.sz` 단추, `?size=140`). `-140` 옛 주소는 남겨 두되 noindex, 목록 · 피드 링크는 기본판 `?size=140`.
 - **2026-12-07: 손님 알림은 알리고 없이도 된다**(사용자 결정: 알리고 안 씀). 출시 점검표의 '손님 문자'는 선택, 대신 필수 '사장님 알림 받을 곳'(텔레그램 `TELEGRAM_BOT_TOKEN` · `TELEGRAM_CHAT_ID` 또는 문자).
+- **2026-12-07: 손님 알림은 네이버 클라우드 SENS**(사용자: 이미 SENS 사용 중, 알림톡 방법 B). `_worker.js` `sensCall`(서명 HMAC-SHA256 `POST 경로\n시각\nAccessKey`) · `smsSend`(SENS → 알리고 순서, 사장님 문자 · 손님 문자 공용) · `shopKakao`(SENS 알림톡 먼저).
+  Secret: `NCP_ACCESS_KEY` · `NCP_SECRET_KEY` · `SENS_KAKAO_ID`(알림톡 서비스 ID) · `SENS_KAKAO_CH`(@채널) · 선택 `SENS_SMS_ID` · `SENS_FROM`. 템플릿 문구는 `SHOP_TPL` 그대로 SENS 에 등록 → 코드를 관리자 '손님 알림' 카드에. 같은 카드 '시험 보내기'(`PUT /api/admin/shop {kakaoTest}`).
+- **2026-12-07 자동화 3종**(사용자 '나머지는 다 해줘'):
+  ① 결제 뒤 JLC 견적 자동 `jlcAutoQuote`(jlcAuto 안, 한 번에 주문 1개 · 부품 10개씩, KV `jlc:q:<주문>` 20일) → 다 받으면 '약 $X — 버튼 한 번' 알림, 관리자 주문 칸에 견적이 미리 채워져 'JLC 에 주문 넣기'만 누름. 돈은 안 나감(실제 주문은 여전히 사람 + `jlc:auto.order`). 끄기 = 쇼핑몰 설정 `jlcQuote`.
+  ② 문의 답장 초안 `replyDraft`(`REPLY_RULES`, 쇼핑몰 설정 · 정해진 규칙에서만 답, 모르면 '확인 후 연락') → 관리자 문의 상세 '답장 초안'(고쳐서 복사 · 문자로 보내기 = `PUT /api/admin/leads {id, reply}` → `lead.replies`). 저절로 보내지 않음.
+  ③ 주간(월요일) · 월간(1일) 보고 `bizReport`(shopAuto, 8시 뒤, KV `rep:wk:` · `rep:mo:`) — 장부 매출 · 매입 · 남는 돈 대략 · 지난 기간 대비 · 많이 팔린 것 · 새 문의 · 답 안 한 문의. 끄기 = 쇼핑몰 설정 `weekly`.
 - IP Whitelisting 은 선택 기능이라 **켜지 않습니다**(Cloudflare 는 나가는 주소가 고정되지 않음).
 - 주의: **IP Whitelisting** 이 필수면 Cloudflare 는 나가는 주소가 고정되지 않아 고정 IP 중계가 필요할 수 있습니다.
 - 계획: 무료 3D 도구에서 연 모델로 JLC 가격을 받아 유어팀 마진을 붙인 즉시 견적을 보여 주되,

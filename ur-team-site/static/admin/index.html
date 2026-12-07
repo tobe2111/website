@@ -435,6 +435,13 @@ td{font-size:14px}
     <h3 style="margin-top:18px">손님이 어디서 왔나</h3>
     <div class="scroll"><table><thead><tr><th>들어온 곳</th><th class="n">주문</th><th class="n">매출</th></tr></thead><tbody id="rpSrc"></tbody></table></div>
   </div>
+  <div class="card" id="epCard"><h2>우체국 방문접수 도우미</h2>
+    <p class="muted">주문 줄의 <b>우체국 접수 정보</b>를 누르면 받는 분 · 보내는 분 · 내용물이 칸별로 나오고, 칸마다 '복사'를 눌러 인터넷우체국(또는 우체국 앱) 방문접수 신청 화면에 붙여 넣으면 됩니다.
+    접수가 끝나 송장 번호(13자리)가 나오면 주문 줄 송장 칸에 넣고 저장하세요 — 그 뒤 배송 조회 · 도착 알림은 저절로 됩니다. 여러 건이면 아래 '송장 한꺼번에 넣기'.</p>
+    <p style="margin:10px 0 4px"><b>보내는 사람</b> <span class="muted">(한 번만 저장 · 손님 화면에는 보이지 않음)</span></p>
+    <div class="row" id="epSender"><label>이름 · 상호<input data-k="name" style="width:140px"></label><label>연락처<input data-k="phone" style="width:130px"></label><label>우편번호<input data-k="zip" style="width:80px"></label>
+      <label style="flex:2">주소<input data-k="addr"></label><label>상세 주소<input data-k="addr2" style="width:160px"></label><button class="btn" type="button" id="epSave">저장</button><span class="muted" id="epMsg"></span></div>
+  </div>
   <div class="card"><h2>송장 한꺼번에 넣기</h2>
     <p class="muted">① <b>택배 접수 파일 내려받기</b>로 '결제 완료 · 제작 중' 주문을 엑셀(CSV)로 받아 택배사 접수 화면(예: CJ대한통운 기업택배 · 우체국 계약택배)에 올립니다. 주문 번호는 '고객 주문 번호' 칸에 들어갑니다.
     ② 택배사에서 송장이 나오면 결과 엑셀에서 <b>주문 번호와 송장 번호가 있는 줄을 통째로 복사해 아래 칸에 붙여 넣으세요</b>(주문 번호가 없으면 받는 분 휴대폰 번호로 찾습니다). ③ 미리 보기를 확인하고 '모두 발송 처리'를 누르면 송장이 들어가고 손님마다 발송 알림이 갑니다.</p>
@@ -534,9 +541,21 @@ td{font-size:14px}
   <div class="card"><h2>손님 알림 (카카오 알림톡) · 배송 조회</h2>
     <p class="note" id="ktState">불러오는 중…</p>
     <p class="muted">손님에게 자동으로 가는 알림: <b>주문 완료</b>(결제 직후) · <b>발송</b>(송장 저장 때) · <b>배송 완료</b>(택배사 기록이 '배송 완료'가 될 때) · <b>구매 후기</b>(배송 완료 7일 뒤) · <b>주문 취소</b>(전액 환불 때) · <b>판매 시작</b>(출시 알림 신청자, 상품 판매를 처음 켤 때) · <b>재입고</b>(품절 상품의 재입고 알림 신청자, 재고를 다시 채울 때) · <b>발송 지연</b>(결제 뒤 정한 날짜가 지나도 송장이 없을 때) · <b>주문 결제 안내</b>(주문서를 쓰고 결제하지 않은 손님, 3시간~하루 사이 낮에 한 번, 누르면 장바구니와 받는 분 정보가 그대로 채워짐). 알림톡 코드가 비어 있거나 알림톡이 실패하면 같은 내용이 문자로 갑니다. 같은 알림은 주문마다 한 번만 갑니다.</p>
-    <p class="muted">알림톡 준비: 알리고 → 카카오 알림톡 → 발신 프로필(카카오톡 채널) 등록 → 템플릿 등록에 아래 문구를 <b>글자 하나 바꾸지 말고</b> 그대로 넣고, 단추는 각 문구 아래 적힌 대로 '웹링크' 하나로 만듭니다. 카카오 검수가 끝나면 받은 템플릿 코드를 여기에 넣고 저장하세요.</p>
+    <details><summary><b>네이버 클라우드 SENS 로 알림톡 준비하기</b> (지금 쓰는 곳)</summary>
+      <ol class="muted" style="margin:8px 0 0;padding-left:20px;line-height:1.8">
+        <li>네이버 클라우드 콘솔 → <b>Simple & Easy Notification Service</b> → <b>Biz Message</b> → <b>Kakao Talk Channel</b> 에서 카카오톡 채널(예: @유어팀)을 연결합니다.</li>
+        <li>같은 곳 <b>Project</b> 에서 프로젝트를 고르고 <b>알림톡 서비스 ID</b>(ncp:kkobizmsg:kr:… )를 복사합니다. 문자도 SENS 로 보내려면 <b>SMS 서비스 ID</b>(ncp:sms:kr:… )와 등록한 <b>발신번호</b>도 준비합니다.</li>
+        <li><b>Biz Message → Template</b> 에서 아래 문구를 <b>글자 하나 바꾸지 말고</b> 그대로 넣고, 단추는 각 문구 아래 적힌 대로 '웹링크' 하나로 만들어 검수를 요청합니다(보통 1~3일).</li>
+        <li>네이버 클라우드 → 마이페이지 → <b>인증키 관리</b> 에서 Access Key · Secret Key 를 확인합니다.</li>
+        <li>Cloudflare(ur-team.com 계정) → Pages <b>urteam-homepage</b> → Settings → Variables and Secrets 에 <b>Secret</b> 으로 넣습니다:
+          <code>NCP_ACCESS_KEY</code> · <code>NCP_SECRET_KEY</code> · <code>SENS_KAKAO_ID</code> · <code>SENS_KAKAO_CH</code>(@ 포함) · (문자도 쓰면) <code>SENS_SMS_ID</code> · <code>SENS_FROM</code>(발신번호). 넣은 뒤 <b>다시 배포</b>해야 적용됩니다.</li>
+        <li>검수가 끝나면 받은 템플릿 코드를 아래 칸에 넣고 저장 → 아래 '시험 보내기'로 내 휴대폰에 와 보는지 확인합니다.</li>
+      </ol>
+      <p class="muted">알리고를 쓰는 경우: 알리고 → 카카오 알림톡 → 발신 프로필 등록 → 템플릿 등록(같은 문구) → Secret ALIGO_KAKAO_SENDERKEY. 둘 다 있으면 SENS 를 먼저 씁니다.</p>
+    </details>
     <div id="ktRows"></div>
     <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="ktSave">템플릿 코드 저장</button><button class="btn" type="button" id="trkNow">배송 조회 지금 하기</button><span class="muted" id="ktMsg"></span></div>
+    <div class="row" style="margin-top:8px;align-items:end"><label>시험 보내기<select id="ktTk"></select></label><label>받을 휴대폰<input id="ktTp" inputmode="tel" placeholder="010-0000-0000" style="width:150px"></label><button class="btn sm" type="button" id="ktTest">보내 보기</button><span class="muted" id="ktTmsg" role="status"></span></div>
   </div>
   <div class="card"><h2>배송비 · 발송 안내 · 자동 처리</h2>
     <div class="grid"><label>배송비 (원)<input id="scShip" type="number" min="0" step="100"></label><label>무료 배송 기준 (원, 0 이면 없음)<input id="scFree" type="number" min="0" step="1000"></label>
@@ -547,6 +566,8 @@ td{font-size:14px}
       <label>재고가 몇 개 이하로 떨어지면 사장님께 알림<input id="scLow" type="number" min="0" max="99"></label>
       <label>묶음 할인: 한 주문에 몇 개 이상이면 (0 이면 끔)<input id="scBn" type="number" min="0" max="20"></label><label>묶음 할인 율 (%)<input id="scBp" type="number" min="0" max="50"></label>
       <label><span><input type="checkbox" id="scAutoPrice"> 판매가 자동 (마진 <input id="scAutoMargin" type="number" min="1" max="300" style="width:70px">%)</span><span class="muted">판매가가 0원인 상품은 원가표 · JLC 키트 원가 + 부자재에 마진 · 부가세 · 결제 수수료를 붙여 저절로 채움(판매 켜기는 직접). 직접 바꿔 저장한 값은 다시 건드리지 않음 · 0원으로 지우면 다시 자동</span></label>
+      <label><span><input type="checkbox" id="scJq"> 결제되면 JLC 견적 저절로 받아 두기</span><span class="muted">아득 주문이 결제되면 2시간 안에 부품별 JLC 견적을 받아 두고 '약 $얼마 — 버튼 한 번' 알림. 주문 칸을 열면 'JLC 에 주문 넣기'만 누르면 됨. 견적은 돈이 들지 않음</span></label>
+      <label><span><input type="checkbox" id="scWk"> 주간 · 월간 보고</span><span class="muted">월요일 아침에 지난주, 매달 1일에 지난달 매출 · 남는 돈 · 잘 팔린 상품 · 3D 의뢰 · 답 안 한 문의를 한 장으로</span></label>
       <label><span><input type="checkbox" id="scFabPrep"> JLC 발주할 것 알림 · JLC 금액 · 진행 자동 반영</span><span class="muted">결제된 주문 중 공장 주문 번호가 없는 것을 모아 6시간에 한 번까지 알림. JLC 주문 번호를 넣으면 실제 금액 · 진행 단계가 저절로 채워지고, JLC 에서 출발하면 알림. JLC 결제는 하지 않음</span></label>
       <label><span><input type="checkbox" id="scRemind"> 주문서를 쓰고 결제하지 않은 손님께 한 번 알림</span><span class="muted">주문서를 쓴 지 3시간~하루 사이, 낮 9~21시에만. 그 뒤 같은 번호로 결제했으면 보내지 않음</span></label>
       <label>주문 제작 상품이 품절일 때 보일 발송 안내<input id="scMto" maxlength="120" placeholder="예: 재고가 없을 때는 주문을 받고 만들어요 · 결제 후 보통 10~14일 안에 발송"></label>
@@ -647,7 +668,7 @@ td{font-size:14px}
     <form id="pw" class="row"><label>지금 비밀번호<input type="password" name="current" autocomplete="current-password" required></label><label>새 비밀번호 (10자 이상)<input type="password" name="next" minlength="10" autocomplete="new-password" required></label><button class="btn pri">바꾸기</button><span class="muted" id="pwMsg" role="status"></span></form>
   </div>
   <div class="card" id="alertCard" hidden><h2>휴대폰 알림</h2>
-    <p class="muted">새 문의 · 견적서 카드 결제 · 3D 도구 구독이 생기면 사장님 휴대폰으로 바로 알립니다. 문자(알리고)나 텔레그램 중 하나만 연결하면 됩니다. 열쇠는 Cloudflare 의 Variables and Secrets 에 넣습니다.</p>
+    <p class="muted">새 문의 · 견적서 카드 결제 · 3D 도구 구독이 생기면 사장님 휴대폰으로 바로 알립니다. 문자(네이버 SENS 또는 알리고, 받을 번호 Secret ALERT_PHONE)나 텔레그램 중 하나만 연결하면 됩니다. 열쇠는 Cloudflare 의 Variables and Secrets 에 넣습니다.</p>
     <p id="alertState" class="muted">불러오는 중…</p>
     <div class="row"><button class="btn" type="button" id="alertTest">시험 알림 보내기</button><span class="muted" id="alertMsg" role="status"></span></div>
   </div>
@@ -860,7 +881,7 @@ async function inboxBadge() {
 inboxBadge(); setInterval(inboxBadge, 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) inboxBadge(); });
 async function alertState() {
   const r = await fetch("/api/admin/alert", { credentials: "same-origin" }); if (!r.ok) return; const j = await r.json(); $("#alertCard").hidden = false;
-  $("#alertState").textContent = `문자(알리고) ${j.sms ? "켜짐" : "연결 안 됨"} · 텔레그램 ${j.tg ? "켜짐" : "연결 안 됨"}`; $("#alertTest").disabled = !(j.sms || j.tg);
+  $("#alertState").textContent = `문자${j.via ? "(" + j.via + ")" : ""} ${j.sms ? "켜짐" : "연결 안 됨"} · 텔레그램 ${j.tg ? "켜짐" : "연결 안 됨"}`; $("#alertTest").disabled = !(j.sms || j.tg);
 }
 alertState().catch(() => {});
 $("#alertTest").addEventListener("click", async () => { $("#alertMsg").textContent = "보내는 중…"; const j = await (await fetch("/api/admin/alert", { method: "POST", credentials: "same-origin" })).json().catch(() => ({}));
@@ -987,7 +1008,7 @@ $("#pw").addEventListener("submit", async (e) => { e.preventDefault(); const f =
 
 // ── 문의함 · 견적서 ─────────────────────────────────────────
 const ST = { new: "신규", quoted: "견적 보냄", accepted: "주문 확정", paid: "결제 완료", making: "제작 중", shipped: "발송", done: "완료", lost: "보류 · 취소" };
-let LEADS = [], cur = null;
+let LEADS = [], cur = null, LSMS = false;
 const tKST = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
 const MESH = /\.(stl|obj|3mf|ply|off|glb|gltf|amf|step|stp|iges|igs)$/i;
 // ── 3D 의뢰 후기: 기본 숨김, 사장님이 '공개'를 누른 것만 3D 메인 페이지에 실린다 ──
@@ -1016,7 +1037,7 @@ async function inbox() {
   p3rv().catch(() => {});
   const j = await (await fetch("/api/admin/leads", { credentials: "same-origin" })).json().catch(() => ({}));
   if (!j.kv) { $("#irows").innerHTML = '<tr><td colspan="5" class="muted">서버 저장 공간이 연결되어 있지 않습니다.</td></tr>'; return; }
-  LEADS = j.rows || []; drawInbox();
+  LEADS = j.rows || []; LSMS = !!j.sms; drawInbox();
 }
 // 견적을 보내고 3일 넘게 답이 없는 손님 (서버의 staleLead 와 같은 기준). '연락했어요'를 누르면 3일 동안 빠진다
 const FOLLOW = 3 * 864e5, stale = (l, now = Date.now()) => l.status === "quoted" && now - (l.quotedAt || l.updatedAt || l.at || now) > FOLLOW && !(l.followAt && now - l.followAt < FOLLOW);
@@ -1065,6 +1086,21 @@ $("#inewf").addEventListener("submit", async (e) => {
   L.lead.qdoc = Q.id; L.lead.status = "quoted"; L.lead.amount = Q.sum.total; LEADS = [L.lead, ...LEADS]; drawInbox();
   ["name", "phone", "item", "amount", "message"].forEach((n) => { f.querySelector(`[name="${n}"]`).value = ""; });
 });
+// 답장 초안: 서버가 자주 묻는 질문에서 찾아 만든 글 → 사장님이 고쳐서 복사하거나 문자로 보낸다 (저절로 보내지 않음)
+const RH = { ship: "배송 기간", fee: "배송비", return: "교환 · 반품", gift: "선물", build: "조립", stock: "재입고 · 출시", track: "주문 조회", price3d: "3D 견적", file3d: "3D 파일" };
+function replyBox(L) {
+  const d = L.draft; if (!d || (!L.phone && !L.email)) return "";
+  const sent = (L.replies || []).map((r) => `<p class="muted" style="margin:6px 0 0">${new Date(r.at).toLocaleString("ko-KR")} 문자로 보냄 — ${esc(r.t.slice(0, 80))}${r.t.length > 80 ? "…" : ""}</p>`).join("");
+  return `<div class="note" style="margin-top:10px"><b>답장 초안</b> ${d.hit.length ? `<span class="muted">(${d.hit.map((k) => RH[k] || k).join(" · ")} 질문으로 보고 만든 글 — 확인 · 고쳐서 보내세요)</span>` : `<span class="muted">(맞는 자주 묻는 질문이 없어 인사만 만들었어요)</span>`}
+    <textarea id="rpT" rows="7" style="width:100%;margin-top:6px;font:inherit">${esc(d.t)}</textarea>
+    <div class="row" style="margin-top:6px"><button class="btn sm" type="button" id="rpCopy">복사</button>${L.phone && LSMS ? ` <button class="btn sm pri" type="button" id="rpSend">문자로 보내기</button>` : ""} <span class="muted" id="rpMsg" role="status">${L.phone && !LSMS ? "문자 열쇠(네이버 SENS 또는 알리고)를 넣으면 여기서 바로 보낼 수 있어요." : ""}</span></div>${sent}</div>`;
+}
+document.addEventListener("click", async (e) => {
+  if (e.target.id === "rpCopy") { try { await navigator.clipboard.writeText($("#rpT").value); e.target.textContent = "복사됨"; } catch { $("#rpT").select(); } return; }
+  if (e.target.id !== "rpSend" || !cur) return; const t = $("#rpT").value.trim(); if (t.length < 5) return;
+  if (!confirm(`${cur.name || "손님"}님(${cur.phone})께 이 글을 문자로 보낼까요?`)) return; e.target.disabled = true; $("#rpMsg").textContent = "보내는 중…";
+  const j = await (await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: cur.id, reply: t }) })).json().catch(() => ({}));
+  if (j.ok) { Object.assign(cur, j.lead); $("#rpMsg").textContent = "보냈습니다."; } else { e.target.disabled = false; $("#rpMsg").textContent = j.error === "nosms" ? "문자 열쇠가 없습니다." : "보내지 못했습니다. 번호 · 열쇠를 확인하세요."; } });
 function openLead(id) {
   cur = LEADS.find((l) => l.id === id); if (!cur) return;
   $("#idet").hidden = false; $("#idTitle").textContent = `${cur.name || "이름 없음"} · ${tKST(cur.at)}`;
@@ -1072,6 +1108,7 @@ function openLead(id) {
   $("#idBody").innerHTML = `<table class="calc">${[["연락처", cur.phone], ["이메일", cur.email], ["들어온 페이지", cur.page], ["예산", cur.budget], ["알게 된 경로", cur.funnel], ["광고", [cur.utm_source, cur.utm_medium, cur.utm_campaign].filter(Boolean).join(" / ")], ["이전 페이지", cur.referrer]]
     .filter(([, v]) => v).map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table><pre style="white-space:pre-wrap;background:#f4f5f7;padding:12px;margin-top:10px;font:inherit">${esc(cur.message || "")}</pre>` +
     (f ? `<p>📎 ${esc(f.name)} (${(f.size / 1048576).toFixed(2)} MB) <a class="btn sm" href="${fileUrl}">내려받기</a> ${MESH.test(f.name) ? `<a class="btn sm" target="_blank" href="/3d-viewer/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">3D 뷰어로 보기</a> <a class="btn sm" target="_blank" href="/3d-tools/stl-check/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">오류 검사</a>` : ""}</p>` : "") +
+    replyBox(cur) +
     (cur.fileDrop ? `<p class="muted">⚠ 손님이 올린 ${esc(cur.fileDrop.name)} (${(cur.fileDrop.size / 1048576).toFixed(1)} MB) 는 너무 커서 받지 못했어요 — 손님께 파일을 다시 받아 주세요.</p>` : "") +
     ((cur.asks || []).length ? `<div class="note" style="margin-top:10px"><b>견적서에서 온 추가 문의 · 수정 요청 ${cur.asks.length}건</b>${cur.asks.map((a) => `<p style="margin:6px 0 0">${new Date(a.at).toLocaleString("ko-KR")} — ${esc(a.msg || "(글 없음)")}${a.file ? ` · 📎 ${esc(a.file)}` : ""}</p>`).join("")}<p class="muted" style="margin:6px 0 0">금액이 바뀌면 견적서를 새로 만들어 보내 주세요. 이 문의에는 결제 독촉 문자가 가지 않습니다.</p></div>` : "") +
     (cur.files || []).map((x) => `<p>📎 ${esc(x.name)} (${(x.size / 1048576).toFixed(2)} MB) <a class="btn sm" href="/api/admin/lead-file?id=${encodeURIComponent(cur.id)}&n=${x.n}">내려받기</a></p>`).join("") +
@@ -1307,14 +1344,15 @@ async function shop() { if (!ME.owner) return; const r = await fetch("/api/admin
   if (!ARC) { try { const a = await (await fetch("/api/admin/archive", { credentials: "same-origin" })).json(); ARC = a.data || {}; } catch { ARC = {}; } }
   if (!JK) await jkLoad();
   if ($("#shSt").options.length < 2) $("#shSt").insertAdjacentHTML("beforeend", Object.entries(SH.st || {}).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(""));
-  const miss = [!SH.pay && "토스 결제 열쇠(TOSS_CLIENT_KEY · TOSS_SECRET_KEY)", !SH.tg && !SH.sms && "사장님 알림 받을 곳(텔레그램 TELEGRAM_BOT_TOKEN · TELEGRAM_CHAT_ID)"].filter(Boolean);
+  const miss = [!SH.pay && "토스 결제 열쇠(TOSS_CLIENT_KEY · TOSS_SECRET_KEY)", !SH.tg && !SH.osms && "사장님 알림 받을 곳(텔레그램 TELEGRAM_BOT_TOKEN · TELEGRAM_CHAT_ID)"].filter(Boolean);
   $("#shLink").className = "note" + (SH.pay ? "" : " warn");
   $("#shLink").textContent = miss.length ? "아직 없는 것: " + miss.join(", ") + ". " + (SH.pay ? "결제는 받을 수 있고, 손님 문자만 나가지 않습니다." : "결제 열쇠가 없으면 손님이 결제할 수 없습니다.") : "결제 · 손님 문자 모두 준비되어 있습니다.";
   $("#ktState").className = "note" + (SH.kakao && SH.trk ? "" : " warn");
-  $("#ktState").textContent = [SH.kakao ? "알림톡 열쇠 있음" : "알림톡 열쇠 없음(Secret ALIGO_KAKAO_SENDERKEY) — 지금은 문자로 보냅니다" + (SH.sms ? "" : "(문자 열쇠도 없어 아무것도 안 갑니다)"),
+  $("#ktState").textContent = [SH.kakao ? `알림톡 열쇠 있음 (${SH.kakaoVia})` : "알림톡 열쇠 없음(네이버 SENS: NCP_ACCESS_KEY · NCP_SECRET_KEY · SENS_KAKAO_ID · SENS_KAKAO_CH) — 지금은 " + (SH.sms ? `문자(${SH.smsVia})로 보냅니다` : "문자 열쇠도 없어 아무것도 안 갑니다"),
     SH.trk ? "배송 조회 열쇠 있음" : "배송 조회 열쇠 없음(우체국: Secret EPOST_KEY) — 손님에게는 택배사 홈페이지 링크만 보입니다"].join(" · ");
+  $("#ktTk").innerHTML = Object.entries(SH.tpl || {}).map(([k, t]) => `<option value="${k}">${esc(t.title)}</option>`).join("");
   $("#ktRows").innerHTML = Object.entries(SH.tpl || {}).map(([k, t]) => `<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><div class="row" style="align-items:end"><b style="min-width:9em">${esc(t.title)}</b><label>템플릿 코드<input class="ktc" data-k="${k}" value="${esc((SH.kakaoCodes || {})[k] || "")}" placeholder="예: TA_1234" style="width:160px"></label><button class="btn sm" type="button" data-ktcopy="${k}">문구 복사</button></div><pre style="white-space:pre-wrap;font-size:13px;margin:8px 0 0;background:var(--bg2,#f6f6f4);padding:10px">${esc(t.body)}</pre><p class="muted" style="margin:4px 0 0">단추: 웹링크 '${esc((t.btn || ["주문 조회"])[0])}' → ${esc((t.btn || [0, SH.orderUrl])[1])}</p></div>`).join("");
-  const c = SH.cfg || {}; $("#scShip").value = c.ship ?? 0; $("#scFree").value = c.free ?? 0; $("#scDaysA").value = c.days?.adeuk || ""; $("#scDaysO").value = c.days?.ondeung || ""; $("#scMake").value = c.make ?? 24; $("#scLate").value = c.late ?? 14; $("#scLow").value = c.low ?? 2; $("#scReport").checked = c.report !== false; $("#scRemind").checked = c.remind !== false; $("#scFabPrep").checked = c.fabPrep !== false; $("#scAutoPrice").checked = c.autoPrice !== false; $("#scAutoMargin").value = c.autoMargin || 35; $("#scSns").checked = c.sns !== false; snsDraw(); $("#scBn").value = c.bundle?.n || 0; $("#scBp").value = c.bundle?.pct || 0; cpDraw(); mkDraw(); mtDraw();
+  const c = SH.cfg || {}; $("#scShip").value = c.ship ?? 0; $("#scFree").value = c.free ?? 0; $("#scDaysA").value = c.days?.adeuk || ""; $("#scDaysO").value = c.days?.ondeung || ""; $("#scMake").value = c.make ?? 24; $("#scLate").value = c.late ?? 14; $("#scLow").value = c.low ?? 2; $("#scReport").checked = c.report !== false; $("#scRemind").checked = c.remind !== false; $("#scFabPrep").checked = c.fabPrep !== false; $("#scJq").checked = c.jlcQuote !== false; $("#scWk").checked = c.weekly !== false; $("#scAutoPrice").checked = c.autoPrice !== false; $("#scAutoMargin").value = c.autoMargin || 35; $("#scSns").checked = c.sns !== false; snsDraw(); $("#scBn").value = c.bundle?.n || 0; $("#scBp").value = c.bundle?.pct || 0; cpDraw(); mkDraw(); mtDraw();
   $("#scMto").value = c.mtoDays || ""; $("#scGift").checked = c.gift?.on !== false; $("#scWrap").value = c.gift?.wrap || 0; $("#scRvT").value = c.rvCpn?.type || "won"; $("#scRvV").value = c.rvCpn?.v || 0; $("#scRvD").value = c.rvCpn?.days || 60;
   drawShop(); drawShop2(); ckDraw(); rpDraw(); stDraw(); lnDraw(); cuDraw(); }
 // 상품 1개에 드는 부자재(핀 · 상자 · 포장재) 값: '부자재'에 적은 값 ÷ 묶음 양 × 쓰는 양 (서버 matPer 와 같은 식)
@@ -1334,7 +1372,10 @@ function shMake(o) {
       ${a.readme || ARC.ondeung?.guide ? ` · <button class="btn sm" type="button" data-memo="${esc(o.id)}|${k}">업체 주문 메모 복사</button>` : ""} · <a href="/admin/archive/" target="_blank">모델 아카이브</a></li>`; }).join("");
   const fabs = o.fabs || (o.fab ? [o.fab] : []), f = {};
   const fl = fabs.map((x) => `<li><b>${esc(x.v || "JLC")} ${esc(x.no)}</b>${x.dom ? " (국내)" : ""}${x.link === "auto" ? ` <span class="muted">(JLC ${esc(x.jno || "")} 자동 연결${x.share && x.share < 1 ? ` · 몫 ${Math.round(x.share * 100)}%` : ""})</span>` : ""}${x.st ? ` · <b>${esc(x.st)}</b>` : ""}${x.auto ? ` · <span class="muted">JLC 금액 자동 반영 $${((x.usd || 0) + (x.ship || 0)).toFixed(2)}</span>` : ""} · ${x.book ? `장부 매입 ${won(x.book.krw)}원${x.book.fx ? " (환율 추정)" : ""}` : "금액 없음"} <button class="btn sm" type="button" data-fabedit="${esc(o.id)}|${esc(x.no)}">고치기</button> <button class="btn sm" type="button" data-fabdel="${esc(o.id)}|${esc(x.no)}">지우기</button></li>`).join("");
-  const jk = flat(o.items).map((i) => ({ kit: jkKit(i.sku), qty: i.qty })).filter((x) => x.kit), jq = JQ[o.id];
+  const jk = flat(o.items).map((i) => ({ kit: jkKit(i.sku), qty: i.qty })).filter((x) => x.kit);
+  if (!JQ[o.id] && SH.jq && SH.jq[o.id] && SH.jq[o.id].done && !fabs.length) { const s = SH.jq[o.id]; JQ[o.id] = { kits: s.kits, opts: s.opts || [], bad: s.bad || [], sel: s.sel || "", plates: s.plates }; // 결제 뒤 저절로 받아 둔 견적
+    JQ[o.id].html = `<b>자동으로 받아 둔 견적</b> (${new Date(s.done).toLocaleString("ko-KR")}) · ` + jkSum(o.id); }
+  const jq = JQ[o.id];
   const jhtml = !jk.length ? "" : `<div class="jq" data-jq="${esc(o.id)}" style="margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><b>JLC 자동 주문</b> · ${jk.map((x) => esc(x.kit) + " × " + x.qty).join(", ")}
       <label class="chk" style="display:inline-flex;margin:0 6px"><input type="checkbox" class="jqPl"${(jq ? jq.plates : !JK || JK.cfg.plates !== false) ? " checked" : ""}> 받침판 포함</label>
       <button class="btn sm" type="button" data-jlcq="${esc(o.id)}">JLC 견적 받기</button> <button class="btn sm" type="button" data-pack="${esc(o.id)}" title="dino-kits 의 adeuk_packsheet.py 에 넣는 파일 (받는 분 이름만, 주소 · 전화 없음)">포장 지시서 자료</button>${jq && jq.usd ? ` <button class="btn sm" type="button" data-jlco="${esc(o.id)}"${JK && JK.cfg.order ? "" : " disabled title=\"JLC 자동 주문 카드에서 '실제 주문 켜기'를 체크하세요\""}>JLC 에 주문 넣기</button>` : ""}
@@ -1347,7 +1388,7 @@ function shMake(o) {
       <label>원화 (해외: 카드 청구 · 국내: 부가세 포함 결제 금액)<input class="fbKrw" type="number" min="0" value="${f.krw || ""}"></label><label>국내 증빙<select class="fbEv">${[["tax_invoice", "세금계산서"], ["card", "사업용 카드"], ["cash_receipt", "현금영수증"], ["none", "증빙 없음"]].map(([k, n]) => `<option value="${k}"${(f.ev || "tax_invoice") === k ? " selected" : ""}>${n}</option>`).join("")}</select></label><label>관세 (원)<input class="fbDuty" type="number" min="0" value="${f.duty || ""}"></label><label>수입 부가세 (원)<input class="fbCvat" type="number" min="0" value="${f.cvat || ""}"></label>
       <button class="btn sm" type="button" data-fabsave style="align-self:end">${fabs.length ? "업체 주문 더하기 · 고치기" : "장부에 매입 기록"}</button></div>
     <p class="muted fbMsg">업체(JLC 등)에 주문하고 번호 · 금액을 넣으면 장부에 매입으로 저절로 적힙니다. 같은 번호로 다시 저장하면 고쳐지고, 다른 번호면 업체 주문이 하나 더 붙습니다.</p></details>`; }
-function drawShop() {
+function drawShop() { try { epDraw(); } catch (e) {}
   const br = $("#shBrand").value, st = $("#shSt").value, os = SH.orders.filter((o) => (!br || o.brand === br) && (!st || o.status === st)).sort((a, b) => b.at - a.at), m = today().slice(0, 7);
   const inM = SH.orders.filter((o) => (!br || o.brand === br) && tKST(o.at).startsWith(m) && !["canceled", "refunded", "pending"].includes(o.status)), wait = SH.orders.filter((o) => (!br || o.brand === br) && ["paid", "making"].includes(o.status)).length;
   const low = SH.products.filter((p) => (!br || p.brand === br) && p.stock != null && p.stock <= 3 && p.active).length, sell = SH.products.filter((p) => (!br || p.brand === br) && p.active && p.price > 0).length;
@@ -1356,7 +1397,7 @@ function drawShop() {
     <td>${o.items.map((i) => esc(i.name + (i.option ? ` (${i.option})` : "") + " × " + i.qty)).join("<br>")}${o.addr ? `<br><span class="muted">${esc(o.addr)}</span>` : ""}${o.memo ? `<br><span class="muted">메모: ${esc(o.memo)}</span>` : ""}${o.gift ? `<br><b>선물${o.gift.wrap ? " · 포장" : ""}</b> → ${esc(o.to?.name || "")} ${esc(o.to?.phone || "")}${o.gift.msg ? `<br><span class="muted">메시지 카드: ${esc(o.gift.msg)}</span>` : ""}` : ""}${o.mto ? '<br><b class="bad">주문 제작 (재고 없을 때 받은 주문)</b>' : ""}${o.status === "pending" ? "" : shMake(o)}${o.ret ? `<br><b class="${o.ret.st === "req" ? "bad" : ""}">${esc({ defect: "파손 · 누락 · 다른 상품", exchange: "교환", change: "단순 변심 반품" }[o.ret.k] || "교환 · 반품")} 신청${o.ret.st === "req" ? "" : " (처리 완료)"}</b> <span class="muted">${esc(tKST(o.ret.at))}: ${esc(o.ret.why)}</span>${o.ret.st === "req" ? ` <button class="btn sm" type="button" data-retdone>처리 완료</button>` : ""}` : ""}</td><td class="n">${won(o.total)}원${o.ship ? `<br><span class="muted">배송비 ${won(o.ship)}</span>` : ""}${o.disc ? `<br><span class="muted">쿠폰 ${esc(o.coupon || "")} −${won(o.disc)}</span>` : ""}</td>
     <td><select class="shs">${Object.entries(SH.st).map(([k, v]) => `<option value="${k}"${k === o.status ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>${o.payment?.receipt ? `<br><a href="${esc(o.payment.receipt)}" target="_blank" rel="noopener">영수증</a>` : ""}</td>
     <td><select class="shc"><option value="">택배사</option>${Object.entries(SHC).map(([k, v]) => `<option value="${k}"${k === (o.carrier || "epost") ? " selected" : ""}>${v}</option>`).join("")}</select><input class="sht" value="${esc(o.track || "")}" placeholder="송장 번호" style="width:130px">${o.trkLabel ? `<br><b>${esc(o.trkLabel)}</b>` : ""}${o.shipSms ? '<br><span class="muted">발송 알림 보냄</span>' : ""}${o.nt?.done ? '<br><span class="muted">배송 완료 알림 보냄</span>' : ""}</td>
-    <td><button class="btn sm" type="button" data-save>저장</button></td>
+    <td><button class="btn sm" type="button" data-save>저장</button>${["paid", "making"].includes(o.status) && !o.track ? `<br><button class="btn sm" type="button" data-epost="${esc(o.id)}" style="margin-top:4px">우체국 접수 정보</button>` : ""}</td>
     <td>${o.status === "refunded" ? `<span class="muted">환불 완료${o.refund ? " " + won(o.refund.total) + "원" : ""}</span>` : o.status === "pending" ? "" : `<button class="btn sm" type="button" data-shrefund>환불</button>${o.refund && o.refund.total ? `<br><span class="muted">부분 환불 ${won(o.refund.total)}원</span>` : ""}`}</td></tr>`).join("") || '<tr><td colspan="9" class="muted">주문이 없습니다. (결제를 마치지 않은 주문은 \'결제 대기\'로 보였다가 이틀 뒤 저절로 지워집니다)</td></tr>';
   const only = $("#spOnly").checked;
   const kFee = +rpLS("rp-fee") || 3.3; // 결제 수수료 % (매출 보고서 칸에 넣은 값, 없으면 3.3)
@@ -1432,9 +1473,9 @@ async function ckDraw() {
     [sell.length > 0, "판매 중인 상품", sell.length ? `${sell.length}개 판매 중` : "아래 '상품 · 가격 · 재고' 표에서 판매가를 넣고 '판매'에 체크한 뒤 저장하세요.", true],
     [!!(META && META.mailOrder), "통신판매업 신고번호", META && META.mailOrder ? "쇼핑몰 아래쪽 사업자 정보에 보입니다." : "구청(정부24)에서 통신판매업 신고를 하고 번호를 알려 주시면 넣어 드립니다. 네이버 쇼핑 입점 · 구글 머천트에도 필요합니다.", true],
     [sell.length > 0 && !noCost.length, "판매 상품의 원가표", !sell.length ? "판매 중인 상품이 생기면 확인합니다." : noCost.length ? `원가표 없는 판매 상품 ${noCost.length}개: ${noCost.slice(0, 4).map((p) => p.name).join(", ")}${noCost.length > 4 ? " …" : ""} — 설정 · 백업 탭 '브랜드 제품 원가표'에서 만드세요. (없으면 매출 보고의 남는 돈이 부풀려집니다)` : "모두 있습니다.", false],
-    [!!(SH.tg || SH.sms), "사장님 알림 받을 곳 (텔레그램 또는 문자)", SH.tg ? "텔레그램으로 사장님께 주문 · 고장 · 마감 알림이 갑니다." : SH.sms ? "문자로 사장님께 알림이 갑니다." : "텔레그램 봇을 만들어 Secret TELEGRAM_BOT_TOKEN · TELEGRAM_CHAT_ID 를 넣으세요. 없으면 새 주문 · 결제 실패 · 세금 마감 알림을 받을 곳이 없습니다.", true],
-    [!!SH.sms, "손님 문자", SH.sms ? "알리고 문자 열쇠가 있습니다." : "쓰지 않으면 손님은 주문 조회 화면(주문 번호 + 휴대폰 뒷자리)으로 상태를 봅니다. 알리고를 쓰게 되면 Secret ALIGO_API_KEY · ALIGO_USER_ID · ALIGO_SENDER 를 넣으세요.", false],
-    [!!SH.kakao && codes === nT, "카카오 알림톡", !SH.kakao ? "Secret ALIGO_KAKAO_SENDERKEY 가 없어 문자로 보냅니다(선택)." : `템플릿 코드 ${codes} / ${nT}개 — 아래 '손님 알림' 카드에 승인받은 코드를 넣으세요. 없는 것은 문자로 갑니다.`, false],
+    [!!(SH.tg || SH.osms), "사장님 알림 받을 곳 (텔레그램 또는 문자)", SH.tg ? "텔레그램으로 사장님께 주문 · 고장 · 마감 알림이 갑니다." : SH.osms ? "문자로 사장님께 알림이 갑니다." : "텔레그램 봇을 만들어 Secret TELEGRAM_BOT_TOKEN · TELEGRAM_CHAT_ID 를 넣으세요. 없으면 새 주문 · 결제 실패 · 세금 마감 알림을 받을 곳이 없습니다.", true],
+    [!!SH.sms, "손님 문자", SH.sms ? `문자 열쇠가 있습니다 (${SH.smsVia}). 알림톡이 안 되면 문자로 갑니다.` : "알림톡이 실패할 때 대신 보낼 문자입니다. 네이버 SENS 면 Secret SENS_SMS_ID · SENS_FROM 을 더 넣으세요(선택).", false],
+    [!!SH.kakao && codes === nT, "카카오 알림톡", !SH.kakao ? "네이버 SENS 알림톡 열쇠(NCP_ACCESS_KEY · NCP_SECRET_KEY · SENS_KAKAO_ID · SENS_KAKAO_CH)가 없습니다. 아래 '손님 알림' 카드의 순서대로 넣으세요." : `템플릿 코드 ${codes} / ${nT}개 — 아래 '손님 알림' 카드에 승인받은 코드를 넣으세요. 없는 것은 문자로 갑니다.`, false],
     [!!SH.trk, "배송 조회 (우체국택배)", SH.trk ? "배송 상황을 자동으로 받아 옵니다." : "공공데이터포털에서 '우체국 국내우편물 종적조회'를 활용 신청해 받은 일반 인증키를 Secret EPOST_KEY 로 넣으면, 송장 번호로 배송 상황을 받아 오고 도착하면 '완료' + 알림까지 저절로 됩니다(선택).", false],
     [SH.autoAt && now - SH.autoAt < 26 * 3600e3, "자동으로 도는 일 (정기 작업)", SH.autoAt ? `마지막으로 돈 때 ${tKST(SH.autoAt)}` : "아직 돈 기록이 없습니다. GitHub → Actions 의 'tools-sub-renew' · 'shop-track' 이 켜져 있는지 확인하세요.", true],
     [!(SH.fail && SH.fail.n), "오늘 결제 실패", SH.fail && SH.fail.n ? `${SH.fail.n}번 (${Object.entries(SH.fail.c || {}).map(([a, b]) => a + " " + b + "번").join(", ")}) — 마지막 안내: ${SH.fail.m || "-"}. 하루 3번이 되면 휴대폰으로 알려 드립니다.` : "오늘은 결제 실패가 없습니다. (손님이 스스로 결제창을 닫은 것은 세지 않음)", false],
@@ -1672,6 +1713,26 @@ $("#spBulk").addEventListener("click", async () => { const m = $("#spBulkMsg");
     const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ product: { sku: p.sku, price: v, stock: p.stock ?? "", active: !!p.active, mto: !!p.mto, manual: true } }) }); // manual = 자동 가격에서 빼고 사람이 정한 값으로
     const j = await r.json().catch(() => ({})); if (j.ok) { ok++; Object.assign(p, { price: j.product.price, priceAuto: 0 }); } else bad++; }
   m.textContent = `${ok}개 저장${bad ? `, ${bad}개 실패(다시 눌러 주세요)` : ""}. 판매를 켜지 않은 상품은 '판매' 칸을 켜고 저장해야 손님에게 보입니다.`; drawShop(); });
+// ── 우체국 방문접수 도우미: 칸별 복사 ──
+function epDraw() { const S = SH.sender || {}; document.querySelectorAll("#epSender [data-k]").forEach((i) => { i.value = S[i.dataset.k] || ""; }); }
+$("#epSave").addEventListener("click", async () => { const sender = {}; document.querySelectorAll("#epSender [data-k]").forEach((i) => { sender[i.dataset.k] = i.value.trim(); });
+  const j = await (await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ sender }) })).json().catch(() => ({}));
+  $("#epMsg").textContent = j.ok ? "저장했습니다." : "저장하지 못했습니다."; if (j.ok) SH.sender = j.sender; });
+function epPanel(o) { const S = SH.sender || {}, to = o.to || o.buyer || {};
+  const ad = o.addr1 ? { zip: o.zip || "", a1: o.addr1, a2: o.addr2 || "" } : { zip: ((o.addr || "").match(/^\((\d+)\)/) || [])[1] || "", a1: (o.addr || "").replace(/^\(\d+\)\s*/, ""), a2: "" };
+  const its = flat(o.items).map((i) => `${i.name}${i.option ? ` (${i.option})` : ""} ×${i.qty}`).join(", ");
+  const F = [["받는 분", [["이름", to.name], ["휴대폰", to.phone], ["우편번호", ad.zip], ["주소", ad.a1], ["상세 주소", ad.a2]]],
+    ["보내는 분", [["이름", S.name], ["휴대폰", S.phone], ["우편번호", S.zip], ["주소", S.addr], ["상세 주소", S.addr2]]],
+    ["내용물", [["물품명", its.length > 40 ? (BRN[o.brand] || "") + " 조립 키트 " + flat(o.items).reduce((t, i) => t + i.qty, 0) + "개" : its], ["물품 가액(원)", String(o.total || "")], ["주문 번호(메모)", o.id]]]];
+  let p = document.getElementById("epPop"); if (!p) { p = document.createElement("div"); p.id = "epPop"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", "우체국 접수 정보");
+    p.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:50;width:min(420px,calc(100% - 32px));max-height:80vh;overflow:auto;background:#fff;border:1px solid #cfd5dc;box-shadow:0 8px 30px rgba(15,18,22,.18);padding:16px"; document.body.appendChild(p); }
+  p.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><b>우체국 접수 정보 · ${esc(o.id)}</b><button class="btn sm" type="button" data-epx>닫기</button></div>`
+    + F.map(([h, rows]) => `<p style="margin:12px 0 4px"><b>${h}</b></p>` + rows.map(([k, v]) => `<div class="row" style="gap:6px;align-items:center;margin:2px 0"><span class="muted" style="width:92px">${k}</span><span style="flex:1;word-break:break-all">${esc(v || "")}${v ? "" : '<span class="bad">비어 있음</span>'}</span>${v ? `<button class="btn sm" type="button" data-epc="${esc(v)}">복사</button>` : ""}</div>`).join("")).join("")
+    + `<p class="muted" style="margin-top:10px">무게 · 크기는 포장한 상자를 재서 넣으세요.${S.name ? "" : " 보내는 사람은 위 '우체국 방문접수 도우미' 카드에서 한 번 저장하세요."}</p>`;
+  p.hidden = false; }
+document.addEventListener("click", async (e) => { const a = e.target.closest("[data-epost]"); if (a) { const o = SH.orders.find((x) => x.id === a.dataset.epost); if (o) epPanel(o); return; }
+  if (e.target.closest("[data-epx]")) { $("#epPop").hidden = true; return; }
+  const c = e.target.closest("[data-epc]"); if (c) { try { await navigator.clipboard.writeText(c.dataset.epc); c.textContent = "복사됨"; } catch { c.textContent = "복사 실패"; } setTimeout(() => { c.textContent = "복사"; }, 1500); } });
 function shKit(sku) { const m = String(sku).match(/^ADEUK-([A-Z]{2})-.*?(-140)?$/); return m && SH.kitcost && SH.kitcost.rows ? SH.kitcost.rows[m[1] + (m[2] ? "_140" : "")] : null; }
 $("#spRows").addEventListener("click", (e) => { const k = e.target.closest("[data-kitset]"); if (!k) return; const tr = k.closest("tr[data-sku]");
   if (!confirm(`판매가를 ${won(+k.dataset.kitset)}원으로 바꿀까요?`)) return; tr.querySelector(".spp").value = k.dataset.kitset; tr.querySelector("[data-psave]").click(); });
@@ -1684,8 +1745,12 @@ $("#spRows").addEventListener("click", async (e) => { const b = e.target.closest
   if (j.ok) { const i = SH.products.findIndex((p) => p.sku === tr.dataset.sku); if (i >= 0) SH.products[i] = { ...SH.products[i], price: j.product.price, stock: j.product.stock, active: j.product.active, mto: !!j.product.mto }; setTimeout(drawShop, 1200); } });
 $("#ktRows").addEventListener("click", async (e) => { const b = e.target.closest("[data-ktcopy]"); if (!b) return;
   try { await navigator.clipboard.writeText(SH.tpl[b.dataset.ktcopy].body); b.textContent = "복사됨"; } catch { b.textContent = "복사 실패"; } });
+$("#ktTest").addEventListener("click", async () => { const m = $("#ktTmsg"), ph = $("#ktTp").value.trim(); if (!ph) { m.textContent = "받을 휴대폰 번호를 넣어 주세요."; return; }
+  m.textContent = "보내는 중…"; const j = await (await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ kakaoTest: { kind: $("#ktTk").value, phone: ph } }) })).json().catch(() => ({}));
+  m.textContent = j.how === "kakao" ? "알림톡으로 보냈습니다. 휴대폰 카카오톡을 확인하세요." : j.how === "sms" ? "알림톡은 안 되고(코드가 없거나 검수 전 · 문구가 다름) 문자로 보냈습니다." : j.how === "off" ? "보낼 열쇠가 없습니다. 위 순서대로 Secret 을 넣고 다시 배포하세요." : j.message || "보내지 못했습니다. 열쇠 · 템플릿 코드 · 발신번호를 확인하세요."; });
 $("#ktSave").addEventListener("click", async () => { const k = {}; document.querySelectorAll(".ktc").forEach((i) => { k[i.dataset.k] = i.value.trim(); });
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ kakao: k }) });
+  $("#ktTmsg").textContent = "";
   const j = await r.json().catch(() => ({})); $("#ktMsg").textContent = j.ok ? "저장했습니다. 다음 알림부터 알림톡으로 갑니다." : "저장하지 못했습니다."; if (j.ok) SH.kakaoCodes = j.kakao; });
 $("#trkNow").addEventListener("click", async () => { $("#ktMsg").textContent = "택배사 기록을 받는 중…";
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ track: "all" }) });
@@ -1710,7 +1775,7 @@ $("#shRows").addEventListener("click", async (e) => { const b = e.target.closest
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, retDone: true }) });
   const j = await r.json().catch(() => ({})); if (j.ok) { const i = SH.orders.findIndex((o) => o.id === id); if (i >= 0) SH.orders[i] = j.order; drawShop(); } });
 $("#scSave").addEventListener("click", async () => {
-  const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cfg: { ship: $("#scShip").value, free: $("#scFree").value, days: { adeuk: $("#scDaysA").value, ondeung: $("#scDaysO").value }, make: $("#scMake").value, late: $("#scLate").value, low: $("#scLow").value, report: $("#scReport").checked, fabPrep: $("#scFabPrep").checked, autoPrice: $("#scAutoPrice").checked, autoMargin: $("#scAutoMargin").value, sns: $("#scSns").checked, remind: $("#scRemind").checked, bundle: { n: $("#scBn").value, pct: $("#scBp").value },
+  const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cfg: { ship: $("#scShip").value, free: $("#scFree").value, days: { adeuk: $("#scDaysA").value, ondeung: $("#scDaysO").value }, make: $("#scMake").value, late: $("#scLate").value, low: $("#scLow").value, report: $("#scReport").checked, fabPrep: $("#scFabPrep").checked, jlcQuote: $("#scJq").checked, weekly: $("#scWk").checked, autoPrice: $("#scAutoPrice").checked, autoMargin: $("#scAutoMargin").value, sns: $("#scSns").checked, remind: $("#scRemind").checked, bundle: { n: $("#scBn").value, pct: $("#scBp").value },
     mtoDays: $("#scMto").value, gift: { on: $("#scGift").checked, wrap: $("#scWrap").value }, rvCpn: { type: $("#scRvT").value, v: $("#scRvV").value, days: $("#scRvD").value } } }) });
   const j = await r.json().catch(() => ({})); $("#scMsg").textContent = j.ok ? "저장했습니다. 쇼핑몰에는 30초 안에 반영됩니다." : "저장하지 못했습니다."; });
 document.querySelectorAll("[data-tab=shop]").forEach((b) => b.addEventListener("click", async () => { if (!PC.fx) await pcLoad(); shop(); })); // 외주 원가 계산에 환율 · 관부가세가 먼저 필요
