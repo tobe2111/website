@@ -265,7 +265,7 @@ td{font-size:14px}
     <h3>매출을 만든 무료 도구</h3><div class="scroll"><table><thead><tr><th>도구</th><th class="n">파일 연 수</th><th class="n">문의</th><th class="n">문의 전환율</th></tr></thead><tbody id="dTools"></tbody></table></div>
     <h3>처리할 일</h3><ul id="dTodo" class="muted" style="margin:6px 0 0;padding-left:1.2em"></ul>
   </div>
-  <div class="card"><h2>JLC 누적 주문 (3D API 재신청 기준)</h2><p class="muted">JLC 3D 연동(즉시 견적 자동화)은 JLC 누적 주문이 $400 를 넘어야 다시 신청할 수 있습니다. 문의함에서 외주 주문 번호를 넣은 건과 '즉시 견적' 설정의 이전 주문을 더합니다.</p><div id="dJlc">불러오는 중…</div></div>
+  <div class="card"><h2>JLC 누적 주문 (3D API 재신청 기준)</h2><p class="muted">JLC 3D 연동(즉시 견적 자동화)은 JLC 누적 주문이 $400 를 넘어야 다시 신청할 수 있습니다. 문의함에서 외주 주문 번호를 넣은 건과 '즉시 견적' 설정의 이전 주문을 더합니다.</p><div id="dJlc">불러오는 중…</div><p class="note" id="dJlcBal" style="margin-top:10px"></p></div>
 </section>
 
 <section data-panel="inbox" hidden>
@@ -1103,6 +1103,10 @@ async function dash() {
   if (c("paid")) todo.push(`결제 완료 · 제작 시작 전 ${c("paid")}건`);
   if (c("making")) todo.push(`제작 중 ${c("making")}건. 발송하면 택배사 · 송장 번호를 넣어 주세요.`);
   $("#dTodo").innerHTML = (todo.length ? todo : ["밀린 일이 없습니다."]).map((t) => `<li>${esc(t)}</li>`).join("");
+  if (ME.owner) fetch("/api/admin/jlc/balance", { credentials: "same-origin" }).then((r) => r.json()).then((b) => { // JLC 선불 잔액
+    const el = $("#dJlcBal"); if (!el) return;
+    el.innerHTML = b.ok ? `JLC 선불 잔액 <b class="${b.balance < 20 ? "bad" : "good"}">$${b.balance.toFixed(2)}</b>${b.frozen ? ` · 묶인 금액 $${b.frozen.toFixed(2)}` : ""}${b.active ? "" : ' · <span class="bad">JPay 계정이 아직 켜지지 않았습니다</span>'}${b.balance < 20 ? " — 잔액이 적습니다. 외주 주문 전에 충전해 주세요." : ""}` : "JLC 잔액을 불러오지 못했습니다.";
+  }).catch(() => {});
   { // JLC 누적 주문 (3D API 재신청 기준 $400): 문의함의 외주 주문 + 설정의 이전 주문
     const c = await qcfg(), base = ((c && c.jlcBase) || 0) + ((c && c.jlcShop) || 0), ex = LEADS.filter((l) => l.ext && l.ext.no && /^jlc/i.test(l.ext.v || "JLC") && !l.ext.dom), sum = base + ex.reduce((s, l) => s + (l.ext.usd || 0) + (l.ext.ship || 0), 0), pct = Math.min(100, sum / 400 * 100);
     $("#dJlc").innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>$${sum.toFixed(2)} / $400</b><span class="muted">${sum >= 400 ? "기준을 넘었습니다. JLCAPI 에서 3D 권한을 다시 신청하세요." : `남은 금액 $${(400 - sum).toFixed(2)} · 외주 주문 ${ex.length}건${base ? ` + 이전 주문 $${base.toFixed(2)}` : ""}`}</span></div><div style="background:#e9f0ff;height:12px;margin-top:8px;border-radius:6px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${sum >= 400 ? "#1b8a3f" : "#1747e6"}"></div></div>`;
