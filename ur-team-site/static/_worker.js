@@ -2057,6 +2057,7 @@ async function toolGate(req, env, url) {
         cursor = pg.list_complete ? null : pg.cursor;
       } while (cursor);
       try { out.ven = await venRenewAll(env, now); } catch { out.ven = "error"; } // 출력소 입점 월 이용료 [ven]
+      try { out.rfq = await rfqCare(env, now); } catch { out.rfq = "error"; } // 견적 0건 마감 알림 · 고른 손님 후기 부탁
       return tgJ(out);
     }
     return tgJ({ error: "not found" }, 404);
@@ -2093,6 +2094,12 @@ const venPaid = (a, now = Date.now()) => { // 이용료를 낸 기간인가 (해
 };
 const venOn = (a, now = Date.now()) => !!(a && a.ven && a.ven.status !== "off" && venPaid(a, now));
 const venPhone = (s) => String(s || "").replace(/\D/g, "");
+// 받을 소재 (출력소가 고름, 비우면 전부) — 요청 글에서 소재를 읽어 맞는 출력소에만 보낸다. 소재를 못 읽은 요청은 모두에게
+const VEN_KINDS = { fdm: "FDM 플라스틱 (PLA · PETG · ABS 등)", resin: "레진 (SLA · DLP)", nylon: "나일론 · TPU (SLS · MJF)", metal: "금속", color: "풀컬러" };
+const RFQ_KIND = [["metal", /금속|스테인리스|티타늄|알루미늄|공구강|SLM|metal/i], ["nylon", /나일론|PA ?1[12]|TPU|SLS|MJF|nylon/i], ["color", /풀컬러|full ?colou?r/i], ["resin", /레진|SLA|DLP|resin/i], ["fdm", /PLA|PETG|ABS|ASA|FDM|\bPC\b|\bPP\b|플라스틱/i]];
+const rfqKinds = (items, msg) => { const t = items.map((x) => x.item).join(" ") + " " + (msg || ""); return RFQ_KIND.filter(([, re]) => re.test(t)).map(([k]) => k); };
+const venWants = (a, kinds) => { const w = (a.ven && a.ven.kinds) || []; return !w.length || !(kinds || []).length || kinds.some((k) => w.includes(k)); };
+const venStar = (v) => (v && v.rv && v.rv.n ? { avg: Math.round((v.rv.sum / v.rv.n) * 10) / 10, n: v.rv.n } : null);
 async function venSave(env, a) {
   const kv = tgKV(env); await tgSave(env, a);
   const s = a.vsub;
@@ -2136,9 +2143,10 @@ async function rfqOpen(env, kv, leadId, L, items, msg) {
   const now = Date.now(), R = { id: rid(12), tk: rid(16), lead: leadId, at: now, due: now + VEN.DUE_H * 3600e3,
     items: items.slice(0, 10).map((x) => ({ item: String(x.item || "").slice(0, 120), qty: Math.max(0, Math.round(+x.qty || 0)) })), msg: String(msg || "").slice(0, 1000),
     files: [...(L.file ? [{ n: 1, name: L.file.name, size: L.file.size }] : []), ...(L.files || []).filter((x) => !x.ask).map((x) => ({ n: x.n, name: x.name, size: x.size }))].slice(0, 10), bids: {} };
+  R.kinds = rfqKinds(R.items, R.msg);
   await kv.put("rfq:" + R.id, JSON.stringify(R), { expirationTtl: 60 * 86400, metadata: { at: now } });
   L.rfq = { id: R.id, tk: R.tk, at: now, n: 0 };
-  const vs = (await venAll(env)).filter((a) => venOn(a, now));
+  const vs = (await venAll(env)).filter((a) => venOn(a, now) && venWants(a, R.kinds));
   const sent = vs.length ? await venSend(env, "new", vs.map((a) => ({ to: a.ven.phone, v: { 업체: a.ven.name, 요약: rfqSum(R), 마감: venDue(R.due) } }))) : { kakao: 0, sms: 0, fail: 0 };
   L.rfq.sent = vs.length;
   R.sent = { at: now, n: vs.length, ...sent }; await kv.put("rfq:" + R.id, JSON.stringify(R), { expirationTtl: 60 * 86400, metadata: { at: now } });
@@ -2196,7 +2204,7 @@ async function venGate(req, env, url) {
   if (post && !tgSameOrigin(req, url)) return tgJ({ error: "origin" }, 403);
   try {
     const a = cfg.kv ? await tgLoad(env, await tgSession(req, env)) : null;
-    if (p === "/api/ven/me") return tgJ({ price: VEN.PRICE, login: { google: cfg.google, kakao: cfg.kakao }, billing: cfg.billing, ready: cfg.secret && cfg.kv,
+    if (p === "/api/ven/me") return tgJ({ kinds: VEN_KINDS, star: a && a.ven ? venStar(a.ven) : null, price: VEN.PRICE, login: { google: cfg.google, kakao: cfg.kakao }, billing: cfg.billing, ready: cfg.secret && cfg.kv,
       user: a ? { provider: a.id[0] === "g" ? "google" : "kakao", email: a.email || "", name: a.name || "" } : null, ...venMe(a, now) });
     if (p === "/api/ven/fail") { const c = url.searchParams.get("code") || ""; return tgGo(VEN_PAGE + "?msg=" + (/CANCEL/.test(c) ? "canceled" : "cardfail") + "#app"); }
     if (!a) return p === "/api/ven/success" ? tgGo(VEN_PAGE + "?msg=login#app") : tgJ({ error: "login", message: "먼저 로그인해 주세요." }, 401);
@@ -2205,7 +2213,7 @@ async function venGate(req, env, url) {
       if (!post) return tgJ({ error: "method" }, 405);
       const b = await req.json().catch(() => ({})), S = (k, n) => String(b[k] || "").trim().slice(0, n);
       const v = { name: S("name", 40), ceo: S("ceo", 30), biz: S("biz", 20).replace(/[^0-9-]/g, ""), phone: venPhone(b.phone).slice(0, 11), email: S("email", 80), region: S("region", 40),
-        equip: S("equip", 300), mats: S("mats", 200), intro: S("intro", 600), web: S("web", 120) };
+        equip: S("equip", 300), mats: S("mats", 200), intro: S("intro", 600), web: S("web", 120), kinds: (Array.isArray(b.kinds) ? b.kinds : []).filter((k) => VEN_KINDS[k]).slice(0, 5) };
       if (v.name.length < 2) return tgJ({ error: "name", message: "출력소(상호) 이름을 적어 주세요." }, 400);
       if (!/^01\d{8,9}$/.test(v.phone)) return tgJ({ error: "phone", message: "알림을 받을 휴대폰 번호를 적어 주세요." }, 400);
       if (!v.region || !v.equip) return tgJ({ error: "equip", message: "지역과 갖춘 장비를 적어 주세요." }, 400);
@@ -2270,6 +2278,7 @@ async function venGate(req, env, url) {
         for (const R of await Promise.all(keys.slice(i, i + 20).map((k) => kv.get(k, "json").catch(() => null)))) {
           if (!R || now - R.at > VEN.KEEP_D * 86400e3) continue;
           const mine = R.bids && R.bids[a.id], won = R.pick === a.id, bs = Object.values(R.bids || {});
+          if (!mine && !won && !venWants(a, R.kinds)) continue;
           let cust = null;
           if (won) { const L = await kv.get("lead:" + R.lead, "json").catch(() => null); cust = L ? { name: L.name || "", phone: L.phone || "", email: L.email || "" } : null; }
           rows.push({ id: R.id, at: R.at, due: R.due, open: now < R.due && !R.pick, items: R.items, msg: R.msg, files: R.files, nb: bs.length, picked: !!R.pick, won, cust,
@@ -2316,11 +2325,21 @@ async function venGate(req, env, url) {
 
 // ── 손님 화면 /rfq/<번호>-<열쇠> : 출력소 견적 비교 · 한 곳 고르기 ──
 async function rfqPublic(req, env, url) {
-  const kv = store(env), m = url.pathname.match(/^\/rfq\/([A-Za-z0-9]{12})-([A-Za-z0-9]{16})(\/pick)?\/?$/);
+  const kv = store(env), m = url.pathname.match(/^\/rfq\/([A-Za-z0-9]{12})-([A-Za-z0-9]{16})(\/pick|\/review)?\/?$/);
   const NF = () => new Response("견적 요청을 찾지 못했습니다.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex" } });
   if (!kv || !m) return NF();
   const R = await kv.get("rfq:" + m[1], "json"); if (!R || !same(R.tk, m[2])) return NF();
   const base = `/rfq/${R.id}-${R.tk}`, now = Date.now();
+  if (m[3] === "/review") { // 고른 출력소 별점 · 후기 (한 번만)
+    if (req.method !== "POST" || !R.pick || R.rv) return new Response(null, { status: 303, headers: { location: base } });
+    const f = await req.formData().catch(() => null), star = Math.round(+((f && f.get("star")) || 0)), text = String((f && f.get("text")) || "").trim().slice(0, 500);
+    if (!(star >= 1 && star <= 5)) return new Response(null, { status: 303, headers: { location: base + "?rverr=1#rv" } });
+    R.rv = { at: now, star, text }; await kv.put("rfq:" + R.id, JSON.stringify(R), { expirationTtl: 60 * 86400, metadata: { at: R.at } });
+    const V = await tgLoad(env, R.pick);
+    if (V && V.ven) { V.ven.rv = { n: ((V.ven.rv && V.ven.rv.n) || 0) + 1, sum: ((V.ven.rv && V.ven.rv.sum) || 0) + star }; V.ven.rvs = [{ at: now, star, text: text.slice(0, 200) }, ...(V.ven.rvs || [])].slice(0, 5); await venSave(env, V); }
+    await ownerAlert(env, `출력소 후기 ${"★".repeat(star)} · ${(R.bids[R.pick] || {}).name || ""}${text ? " · " + text.slice(0, 100) : ""}`).catch(() => {});
+    return new Response(null, { status: 303, headers: { location: base + "?rv=1#rv" } });
+  }
   if (m[3]) {
     if (req.method !== "POST") return new Response(null, { status: 303, headers: { location: base } });
     const f = await req.formData().catch(() => null), vid = String((f && f.get("v")) || "");
@@ -2334,6 +2353,9 @@ async function rfqPublic(req, env, url) {
     return new Response(null, { status: 303, headers: { location: base + "?ok=1" } });
   }
   const bids = Object.entries(R.bids || {}).map(([vid, b]) => ({ vid, ...b })).sort((x, y) => x.price - y.price || x.days - y.days);
+  const VS = Object.fromEntries(await Promise.all(bids.map(async (b) => [b.vid, await tgLoad(env, b.vid).catch(() => null)])));
+  const starOf = (vid) => { const s = VS[vid] && venStar(VS[vid].ven); return s ? `<span class="st">★ ${s.avg} (후기 ${s.n})</span>` : `<span class="st n">후기 없음</span>`; };
+  const rvsOf = (vid) => { const r = ((VS[vid] && VS[vid].ven && VS[vid].ven.rvs) || []).filter((x) => x.text).slice(0, 3); return r.length ? `<details><summary>손님 후기 보기</summary>${r.map((x) => `<p>${"★".repeat(x.star)} ${h(x.text)}</p>`).join("")}</details>` : ""; };
   const open = now < R.due && !R.pick, d = (ms) => venDue(ms);
   let picked = "";
   if (R.pick) {
@@ -2341,8 +2363,8 @@ async function rfqPublic(req, env, url) {
     picked = `<div class="ok"><b>${h(B.name)} 견적을 고르셨어요 (${won0(B.price)}원 · ${B.days}일)</b><p>출력소에 손님 이름 · 연락처를 보냈어요. 곧 연락이 갑니다. 먼저 연락하시려면:</p>
 <p>${V && V.ven ? `전화 <a href="tel:${h(V.ven.phone)}">${h(V.ven.phone.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3"))}</a>${V.ven.email ? ` · 이메일 ${h(V.ven.email)}` : ""}${V.ven.web ? ` · <a href="${h(V.ven.web)}" target="_blank" rel="noopener nofollow">홈페이지</a>` : ""}` : "출력소 정보를 불러오지 못했어요. 유어팀에 문의해 주세요."}</p></div>`;
   }
-  const list = bids.length ? bids.map((b, i) => `<li class="b${R.pick === b.vid ? " me" : ""}"><div class="t"><b>${h(b.name)}</b><span>${h(b.region || "")}</span>${i === 0 && bids.length > 1 ? '<em>가장 낮은 금액</em>' : ""}</div>
-<p class="pr">${won0(b.price)}원 <small>부가세 포함 · 제작 ${b.days}일</small></p>${b.memo ? `<p class="mm">${h(b.memo)}</p>` : ""}<p class="eq">장비: ${h(b.equip || "-")}${b.mats ? ` · 소재: ${h(b.mats)}` : ""}</p>${b.intro ? `<details><summary>출력소 소개</summary><p>${h(b.intro)}</p></details>` : ""}
+  const list = bids.length ? bids.map((b, i) => `<li class="b${R.pick === b.vid ? " me" : ""}"><div class="t"><b>${h(b.name)}</b><span>${h(b.region || "")}</span>${starOf(b.vid)}${i === 0 && bids.length > 1 ? '<em>가장 낮은 금액</em>' : ""}</div>
+<p class="pr">${won0(b.price)}원 <small>부가세 포함 · 제작 ${b.days}일</small></p>${b.memo ? `<p class="mm">${h(b.memo)}</p>` : ""}<p class="eq">장비: ${h(b.equip || "-")}${b.mats ? ` · 소재: ${h(b.mats)}` : ""}</p>${b.intro ? `<details><summary>출력소 소개</summary><p>${h(b.intro)}</p></details>` : ""}${rvsOf(b.vid)}
 ${open ? `<form method="post" action="${base}/pick" onsubmit="return confirm('${h(b.name).replace(/'/g, "")} 견적(${won0(b.price)}원)으로 진행할까요? 이 출력소에 이름 · 연락처가 전달됩니다.')"><input type="hidden" name="v" value="${h(b.vid)}"><button>이 출력소로 진행</button></form>` : ""}</li>`).join("")
     : `<li class="none">${open ? "아직 도착한 견적이 없어요. 출력소에서 견적을 넣으면 알림톡(또는 문자)으로 알려 드려요." : "도착한 견적이 없어요."}</li>`;
   const ourQ = await (async () => { const L = await kv.get("lead:" + R.lead, "json").catch(() => null); return L && L.qdoc ? `<p class="s">유어팀 견적서도 함께 비교해 보세요: <a href="/q/${h(L.qdoc)}">유어팀 견적서 보기</a></p>` : ""; })();
@@ -2352,14 +2374,37 @@ ${open ? `<form method="post" action="${base}/pick" onsubmit="return confirm('${
 ul{list-style:none;padding:0;margin:18px 0 0}.b{border:1px solid #dfe3e8;border-radius:6px;padding:16px;margin-bottom:12px}.b.me{border-color:#11683a;background:#f3faf6}.t{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.t span{color:#646b75;font-size:13px}
 .t em{font-style:normal;font-size:12px;background:#1747e6;color:#fff;padding:1px 8px;border-radius:10px}.pr{font-size:22px;font-weight:700;margin:6px 0 0}.pr small{font-size:13px;font-weight:400;color:#646b75}.mm{margin:6px 0 0;white-space:pre-wrap}.eq{margin:6px 0 0;font-size:13px;color:#3d434b}
 details{margin-top:6px;font-size:14px}button{margin-top:12px;width:100%;min-height:48px;border:0;border-radius:4px;background:#1747e6;color:#fff;font:inherit;font-weight:700;cursor:pointer}.none{padding:20px;text-align:center;color:#646b75;border:1px dashed #c9cfd8;border-radius:6px}
-.ok{margin-top:16px;padding:16px;background:#eaf6ef;border-left:3px solid #11683a}.ok p{margin:6px 0 0}.warn{color:#a32020;font-weight:600}.note{margin-top:22px;font-size:13px;color:#646b75;border-top:1px solid #dfe3e8;padding-top:14px}</style></head>
+.ok{margin-top:16px;padding:16px;background:#eaf6ef;border-left:3px solid #11683a}.ok p{margin:6px 0 0}.warn{color:#a32020;font-weight:600}.note{margin-top:22px;font-size:13px;color:#646b75;border-top:1px solid #dfe3e8;padding-top:14px}.st{font-size:13px;color:#a35a00;font-weight:600}.st.n{color:#8a9099;font-weight:400}.rv{margin-top:16px;padding:16px;border:1px solid #dfe3e8;border-radius:6px}.rv .s{margin:2px 0 8px}.stars{display:flex;flex-wrap:wrap;gap:6px 14px;color:#a35a00}.rv textarea{width:100%;box-sizing:border-box;min-height:70px;margin-top:10px;padding:10px;border:1px solid #c9cfd8;border-radius:4px;font:inherit}</style></head>
 <body><main><h1>출력소 견적 비교</h1><p class="s">요청 ${d(R.at)} · ${open ? `견적 마감 ${d(R.due)}` : R.pick ? "출력소를 골랐어요" : "견적 마감"} · 견적 ${bids.length}건</p>
-${url.searchParams.get("err") ? '<p class="warn">고르지 못했어요. 다시 시도해 주세요.</p>' : ""}${picked}
+${url.searchParams.get("err") ? '<p class="warn">고르지 못했어요. 다시 시도해 주세요.</p>' : ""}${picked}${R.pick ? (R.rv ? `<p class="ok" id="rv">후기를 남겨 주셔서 고맙습니다 (${"★".repeat(R.rv.star)}).</p>`
+  : `<form class="rv" id="rv" method="post" action="${base}/review"><b>받아 보셨나요? 출력소 후기를 남겨 주세요</b><p class="s">다음 손님이 출력소를 고를 때 별점과 후기가 보입니다.</p>${url.searchParams.get("rverr") ? '<p class="warn">별점을 골라 주세요.</p>' : ""}
+<div class="stars">${[5, 4, 3, 2, 1].map((n) => `<label><input type="radio" name="star" value="${n}"${n === 5 ? " required" : ""}> ${"★".repeat(n)}</label>`).join("")}</div><textarea name="text" maxlength="500" placeholder="품질 · 연락 · 기간은 어땠나요? (선택)" aria-label="후기"></textarea><button>후기 남기기</button></form>`) : ""}
 <div class="req"><p><b>요청 내용</b></p>${(R.items || []).map((x) => `<p>${h(x.item)}${x.qty ? ` · ${x.qty}개` : ""}</p>`).join("")}${R.msg ? `<p>${h(R.msg)}</p>` : ""}<p class="s">모델 파일 ${(R.files || []).length}개 · 출력소에는 이름 · 연락처를 보내지 않았어요 (고른 곳에만 전달)</p></div>
 <ul>${list}</ul>${ourQ}
 <p class="note">유어팀에 입점한 출력소들이 손님 요청을 보고 직접 넣은 견적입니다. 유어팀은 손님과 출력소를 이어 드리기만 하며, 고르신 뒤의 계약 · 결제 · 제작 · 배송은 손님과 출력소가 직접 진행합니다(유어팀은 거래 당사자가 아닙니다).
 금액은 출력소가 넣은 부가세 포함 금액이며, 파일 확인 뒤 달라질 수 있습니다. 문의: ${ORG.phone} · <a href="${ORG.kakao}" target="_blank" rel="noopener">카카오톡</a></p></main></body></html>`,
     { headers: { ...HTML_HEAD, "referrer-policy": "no-referrer" } });
+}
+// 매일: 마감까지 견적이 0건인 요청은 사장님께(유어팀이 직접 연락), 출력소를 고른 지 5~30일 된 손님에게 후기 부탁 문자 1번
+async function rfqCare(env, now) {
+  const kv = store(env), out = { zero: 0, ask: 0 }; if (!kv) return out;
+  let cursor; const keys = [];
+  do { const pg = await kv.list({ prefix: "rfq:", cursor }); for (const k of pg.keys) if (!k.metadata || now - (k.metadata.at || 0) < 40 * 86400e3) keys.push(k.name); cursor = pg.list_complete ? null : pg.cursor; } while (cursor && keys.length < 500);
+  for (const k of keys) {
+    const R = await kv.get(k, "json").catch(() => null); if (!R) continue; let ch = false;
+    if (now >= R.due && !Object.keys(R.bids || {}).length && !R.zeroAt) {
+      const L = await kv.get("lead:" + R.lead, "json").catch(() => null);
+      await ownerAlert(env, `출력소 견적 0건으로 마감 · ${(L && L.name) || ""} ${(L && L.phone) || ""} · ${rfqSum(R)} — 유어팀이 직접 연락해 주세요 (관리자 > 문의함)`).catch(() => {});
+      R.zeroAt = now; ch = true; out.zero++;
+    }
+    if (R.pick && !R.rv && !R.rvAsk && now - R.pickAt > 5 * 86400e3 && now - R.pickAt < 30 * 86400e3) {
+      const L = await kv.get("lead:" + R.lead, "json").catch(() => null), B = (R.bids || {})[R.pick] || {};
+      if (L && L.phone && (await shopSms(env, L.phone, `[유어팀] ${B.name || "출력소"}에서 잘 받으셨나요? 별점 · 짧은 후기를 남겨 주시면 다음 손님께 도움이 됩니다: ur-team.com/rfq/${R.id}-${R.tk}#rv`, "출력소 후기").catch(() => false))) out.ask++;
+      R.rvAsk = now; ch = true;
+    }
+    if (ch) await kv.put(k, JSON.stringify(R), { expirationTtl: 60 * 86400, metadata: { at: R.at } });
+  }
+  return out;
 }
 // 관리자 '구독' 탭 '출력소 입점' 카드 (사장님만)
 async function venAdmin(req, env) {
@@ -2370,10 +2415,17 @@ async function venAdmin(req, env) {
     if (b.id) { const a = await tgLoad(env, String(b.id)); if (!a || !a.ven) return J({ error: "nf" }); a.ven.status = b.off ? "off" : "ok"; await venSave(env, a); }
   }
   const vs = await venAll(env), mon = tgToday(now).slice(0, 7);
+  const st = { req: 0, bids: 0, zero: 0, pick: 0, rv: 0, star: 0 }; { // 이번 달 견적 요청 현황
+    let cursor; const keys = [];
+    do { const pg = await kv.list({ prefix: "rfq:", cursor }); for (const k of pg.keys) if (k.metadata && tgToday(k.metadata.at || 0).slice(0, 7) === mon) keys.push(k.name); cursor = pg.list_complete ? null : pg.cursor; } while (cursor && keys.length < 1000);
+    for (let i = 0; i < keys.length; i += 20) for (const R of await Promise.all(keys.slice(i, i + 20).map((k) => kv.get(k, "json").catch(() => null)))) {
+      if (!R) continue; const n = Object.keys(R.bids || {}).length; st.req++; st.bids += n; if (!n && now >= R.due) st.zero++; if (R.pick) st.pick++; if (R.rv) { st.rv++; st.star += R.rv.star; }
+    }
+  }
   let rev = 0; const rows = vs.map((a) => { const s = a.vsub || {}; for (const p of s.pays || []) if (p.ok && String(p.d).startsWith(mon)) rev += p.a;
-    return { id: a.id, ...a.ven, login: a.id[0] === "g" ? "구글" : "카카오", on: venOn(a, now), sub: s.status || "", next: s.next || "", until: s.until || "", pays: (s.pays || []).filter((p) => p.ok).length, err: s.lastError || "" }; });
+    return { id: a.id, ...a.ven, star: venStar(a.ven), login: a.id[0] === "g" ? "구글" : "카카오", on: venOn(a, now), sub: s.status || "", next: s.next || "", until: s.until || "", pays: (s.pays || []).filter((p) => p.ok).length, err: s.lastError || "" }; });
   rows.sort((x, y) => (y.at || 0) - (x.at || 0));
-  return J({ rows, active: rows.filter((r) => r.on).length, rev, price: VEN.PRICE, tpl: (await kv.get("ven:kakao", "json").catch(() => null)) || {}, kakao: sensKakaoOn(env), sms: custSmsOn(env),
+  return J({ st, rows, active: rows.filter((r) => r.on).length, rev, price: VEN.PRICE, tpl: (await kv.get("ven:kakao", "json").catch(() => null)) || {}, kakao: sensKakaoOn(env), sms: custSmsOn(env),
     texts: Object.fromEntries(Object.entries(VEN_TPL).map(([k, t]) => [k, { body: t.body, btn: t.btn }])) });
 }
 // 관리자 '구독' 탭: 계정을 모두 읽어 구독 상태 · 이번 달 매출 · 결제 기록을 모은다 (관리자 로그인 뒤에만 불림)
