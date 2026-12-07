@@ -1044,7 +1044,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const riskBadges = (c) => risk.get(c.customer_id).map((r) => `<span class="badge ${RCLS[r.key] || "badge-muted"}"${r.why ? ` title="${esc(r.why.join(" · "))}"` : ""}>${esc(r.label)}</span>`).join(" ");
   const managers = [...new Set(clients.map((c) => c.manager).filter(Boolean))].sort();
   const sum = (k) => on.reduce((a, c) => a + (Number(c[k]) || 0), 0);
-  const kpi = (k, v, u = "") => `<div class="kpi"><span class="kpi-k">${esc(k)}</span><b class="kpi-v">${v}</b>${u ? `<span class="kpi-u">${esc(u)}</span>` : ""}</div>`;
+  const kpi = (k, v, u = "") => `<div class="kpi"><span class="kpi-k">${esc(k)}</span><b class="kpi-v">${v}${u ? `<small class="ads-kpi-unit">${esc(u)}</small>` : ""}</b></div>`;
   const profit = sum("last_profit");
 
   const autoOn = clients.filter((c) => A.isManaged(c) && c.autopilot);

@@ -675,3 +675,24 @@
   .adl-strip-row{justify-content:flex-start;gap:6px 18px}
 }
 @media (prefers-reduced-motion:reduce){.adl-peek{transition:none}.adl-peek:hover{transform:none}}
+
+/* ---------- 운영 콘솔 (/super/ads) 다듬기 ---------- */
+/* 숫자 카드: '3 / 곳'처럼 단위가 다음 줄로 떨어지지 않게 숫자 바로 옆에 작게 */
+.ads .kpi .ads-kpi-unit{margin-left:3px;font-size:.55em;font-weight:600;color:var(--ads-muted)}
+/* 현황판: 표시 배지가 '손해 / 중'처럼 세로로 쪼개지지 않게, 고객 이름 칸은 너무 좁아지지 않게 */
+.ads .ads-board .badge,.ads .ads-today .badge{white-space:nowrap}
+.ads .ads-board td:first-child{min-width:9.5em}
+.ads .ads-board td{vertical-align:top}
+@media (max-width:640px){
+  .ads .kpi .kpi-v{font-size:1.5rem}
+  .ads .ads-board{font-size:.9rem}
+}
+
+/* ---------- 고객 설정 · 대시보드 다듬기 ---------- */
+/* 운영 방식: 고른 칸을 파란 테두리로 (지원 안 하는 브라우저는 그대로) */
+.ads .ads-agree{transition:border-color .15s ease,background-color .15s ease}
+.ads .ads-agree:has(input:checked){border-color:var(--brand,#1f6cff);background:var(--brand-tint,#edf2ff);box-shadow:0 0 0 1px var(--brand,#1f6cff) inset}
+/* 마진율 상자의 '자동 운영도 켜기': 체크박스가 글과 떨어져 보이지 않게 */
+.ads .ads-margin-form label.ads-small{display:flex;gap:8px;align-items:flex-start}
+.ads .ads-margin-form input[type=checkbox]{width:auto;flex:none;margin:3px 0 0}
+@media (prefers-reduced-motion:reduce){.ads .ads-agree{transition:none}}

@@ -13,6 +13,21 @@ const OUT = process.argv[2];
 const env = makeEnv();
 const su = await hashPassword("x1234567");
 await D.createUser(env.DB, { email: "s@e.kr", passwordHash: su.hash, salt: su.salt, name: "s", role: "SUPERADMIN", associationId: null });
+// 예시 고객 몇 곳 — 콘솔 목록과 고객 대시보드를 채워 보기 위해 (예시 리포트 데이터 재사용)
+const A = await import("../src/ads.js");
+const { DEMO_REPORT } = await import("../src/adsDemo.js");
+await A.syncClients(env.DB, [{ id: "9001", name: "예시 생활용품점" }, { id: "9002", name: "예시 치과의원" }, { id: "9003", name: "예시 카페" }]);
+await A.saveReport(env.DB, "9001", { ...DEMO_REPORT, generatedAt: new Date().toISOString() }, "");
+const demoToken = (await A.getClient(env.DB, "9001")).token;
+async function loginCookie() {
+  const g = await worker.fetch(new Request("http://localhost:8799/login"), env);
+  const seed = (g.headers.getSetCookie?.() || []).find((c) => c.startsWith("sc_csrf_seed="))?.split(";")[0] || "";
+  const tk = (/name="_csrf" value="([^"]+)"/.exec(await g.text()) || [])[1];
+  const lr = await worker.fetch(new Request("http://localhost:8799/login", { method: "POST", headers: { cookie: seed, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: tk, email: "s@e.kr", password: "x1234567" }).toString() }), env);
+  return [seed, ...(lr.headers.getSetCookie?.() || []).map((c) => c.split(";")[0])].filter(Boolean)
+    .map((c) => { const i = c.indexOf("="); return { name: c.slice(0, i), value: c.slice(i + 1), domain: "localhost", path: "/" }; });
+}
 const types = { ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2" };
 const srv = http.createServer(async (req, res) => {
   const p = decodeURIComponent(req.url.split("?")[0]);
@@ -35,11 +50,12 @@ for (const [w, tag] of [[1366, "pc"], [390, "mo"]]) {
   const page = await ctx.newPage();
   await shot(page, "/ads", `ads-${tag}.png`);
   await shot(page, "/ads/demo", `demo-${tag}.png`);
+  await shot(page, `/ads/r/${demoToken}`, `client-${tag}.png`);
+  await shot(page, `/ads/r/${demoToken}/setup`, `setup-${tag}.png`);
   if (process.argv[3] === "only") { await ctx.close(); continue; }
-  await page.goto("http://localhost:8799/login");
-  await page.fill('input[name="email"]', "s@e.kr"); await page.fill('input[name="password"]', "x1234567");
-  await Promise.all([page.waitForNavigation().catch(() => {}), page.click('button[type="submit"]')]);
+  await ctx.addCookies(await loginCookie());
   await shot(page, "/super/ads", `console-${tag}.png`);
+  await shot(page, "/super/ads/client/9001", `console-client-${tag}.png`);
   await ctx.close();
 }
 await b.close(); srv.close();
