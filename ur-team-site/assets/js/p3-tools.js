@@ -1100,7 +1100,8 @@
         c.querySelector(".cmp-k").textContent = k; c.querySelector(".cmp-p").textContent = wonFmt(r.krw);
         c.querySelector(".cmp-m").textContent = `${r.label} · ${r.how}`; c.querySelector(".cmp-d").textContent = `${r.days}${why ? " · " + why : ""}`;
         const bt = d.createElement("button"); bt.type = "button"; bt.className = "btn " + (r === pick ? "btn--blue" : "btn--ghost"); bt.textContent = CL.ask; bt.addEventListener("click", () => { beacon("lead"); choose(r, qty); }); c.appendChild(bt);
-        if (!EN && r.krw > 0) { const pb = d.createElement("button"); pb.type = "button"; pb.className = "btn " + (r === pick ? "btn--blue" : "btn--ghost") + " cmp-pay"; pb.textContent = "바로 결제"; pb.addEventListener("click", () => { beacon("pay"); payNow(r, qty); }); c.appendChild(pb); }
+        if (!EN && r.krw > 0) { const pb = d.createElement("button"); pb.type = "button"; pb.className = "btn " + (r === pick ? "btn--blue" : "btn--ghost") + " cmp-pay"; pb.textContent = "바로 결제"; pb.addEventListener("click", () => { beacon("pay"); payNow(r, qty); }); c.appendChild(pb);
+          const qb = d.createElement("button"); qb.type = "button"; qb.className = "btn btn--ghost cmp-pay"; qb.textContent = "견적서 받기"; qb.addEventListener("click", () => { beacon("lead"); payNow(r, qty, "quote"); }); c.appendChild(qb); }
         cards.appendChild(c);
       }
       box.appendChild(cards);
@@ -1117,34 +1118,69 @@
     beacon("quote");
   }
   { const qi = $("[data-cmp-qty]"); if (qi) { let t = 0; qi.addEventListener("input", () => { clearTimeout(t); t = setTimeout(runCompare, 600); }); } }
-  // ── 바로 결제: 이름 · 휴대폰만 받고 서버가 주문서(견적서)를 만든다 → 주문서 화면의 카드 결제 ──
-  let pdlg = null;
-  function payNow(r, qty) {
+  // ── 바로 결제 · 견적서 받기 · 견적 바구니 ──
+  // 이름 · 휴대폰만 받고 서버가 주문서(견적서)를 만든다 → 주문서 화면에서 카드 결제(견적서만 받으면 결제는 나중에).
+  // 바구니: 모델을 바꿔 가며 여러 개를 담고 한 주문서로 (10개까지, 이 페이지를 떠나면 비워짐). 모델 파일은 담을 때 3MF 로 만들어 둔다.
+  let pdlg = null, cbar = null; const QCART = [];
+  const lineOf = async (r, qty) => {
+    let file = null; try { const on = chosen(); if (on.length) file = await W["3mf"](on, baseName); } catch (er) {}
+    return { r, qty, name: baseName, file, fname: safe(baseName) + ".3mf", cfid: qcache.id || "" };
+  };
+  const cartSum = (xs) => xs.reduce((t, x) => t + (x.r.krw || 0), 0);
+  function cartDraw() {
+    if (!cbar) { cbar = d.createElement("div"); cbar.className = "p3-cart"; cbar.setAttribute("role", "status"); root.appendChild(cbar); }
+    cbar.hidden = !QCART.length; if (!QCART.length) return;
+    cbar.innerHTML = `<span>견적 바구니 <b>${QCART.length}</b>개 · <b>${wonFmt(cartSum(QCART))}</b></span><button type="button" class="btn btn--blue btn--sm">주문서 만들기</button><button type="button" class="p3-cart__x" aria-label="바구니 비우기">비우기</button>`;
+    cbar.querySelector(".btn").addEventListener("click", () => payNow(null, 0, "pay"));
+    cbar.querySelector(".p3-cart__x").addEventListener("click", () => { if (confirm("바구니를 비울까요?")) { QCART.length = 0; cartDraw(); } });
+  }
+  function payNow(r, qty, mode) {
     if (!pdlg) {
       pdlg = d.createElement("dialog"); pdlg.className = "tl__pop";
-      pdlg.innerHTML = `<button type="button" class="tl__pop-x" aria-label="닫기">×</button><p class="tl__pop-k">바로 결제</p><h2 data-pt></h2>
-        <form class="cmp-payf"><label>이름<input name="name" required maxlength="40" autocomplete="name"></label><label>휴대폰<input name="phone" required inputmode="tel" maxlength="30" autocomplete="tel"></label>
+      pdlg.innerHTML = `<button type="button" class="tl__pop-x" aria-label="닫기">×</button><p class="tl__pop-k" data-pk>바로 결제</p><h2 data-pt></h2><ul class="p3-cart__list" data-pl></ul>
+        <form class="cmp-payf"><fieldset class="p3-mode"><legend class="tl__small">어떻게 할까요?</legend><label><input type="radio" name="mode" value="pay" checked> 지금 카드 결제</label><label><input type="radio" name="mode" value="quote"> 견적서만 받기 (결제는 나중에 · 회사 결재용)</label></fieldset>
+        <label>이름<input name="name" required maxlength="40" autocomplete="name"></label><label>휴대폰<input name="phone" required inputmode="tel" maxlength="30" autocomplete="tel"></label>
+        <label data-co hidden>회사 · 기관 이름 (선택, 견적서에 적힘)<input name="company" maxlength="60" autocomplete="organization"></label>
         <label>이메일 (선택)<input name="email" type="email" maxlength="80" autocomplete="email"></label><input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
-        <label class="cmp-agree"><input type="checkbox" name="agree" value="1" required> 자동 견적 금액으로 먼저 결제하고, 파일 검토 뒤 금액이 달라지면 제작 전에 연락받는 데 동의합니다. (원치 않으면 전액 환불)</label>
-        <button class="btn btn--blue" type="submit">주문서 만들고 결제하기</button><p class="tl__small" data-pm role="status"></p></form>`;
+        <label class="cmp-agree"><input type="checkbox" name="agree" value="1" required> <span data-ag></span></label>
+        <button class="btn btn--blue" type="submit"></button><button class="btn btn--ghost" type="button" data-add>다른 모델도 함께 맡기기 (바구니에 담기)</button><p class="tl__small" data-pm role="status"></p></form>`;
+      const fm = pdlg.querySelector("form");
+      const modeUI = () => { const q = fm.mode.value === "quote";
+        pdlg.querySelector("[data-pk]").textContent = q ? "견적서 받기" : "바로 결제"; pdlg.querySelector("[data-co]").hidden = !q;
+        pdlg.querySelector("[data-ag]").textContent = q ? "자동 견적 금액으로 견적서를 받고, 결제 뒤 파일 검토에서 금액이 달라지면 제작 전에 연락받는 데 동의합니다. (견적서는 7일 동안 유효)" : "자동 견적 금액으로 먼저 결제하고, 파일 검토 뒤 금액이 달라지면 제작 전에 연락받는 데 동의합니다. (원치 않으면 전액 환불)";
+        fm.querySelector("button[type=submit]").textContent = q ? "견적서 만들기" : "주문서 만들고 결제하기"; };
+      fm.querySelectorAll("[name=mode]").forEach((x) => x.addEventListener("change", modeUI)); pdlg._mode = modeUI;
       pdlg.querySelector(".tl__pop-x").addEventListener("click", () => pdlg.close());
-      pdlg.querySelector("form").addEventListener("submit", async (e) => {
-        e.preventDefault(); const fm = e.target, msg = fm.querySelector("[data-pm]"), btn = fm.querySelector("button[type=submit]"), x = pdlg._r;
-        btn.disabled = true; msg.textContent = "주문서를 만드는 중…";
+      pdlg.querySelector("[data-add]").addEventListener("click", async (e) => { // 지금 고른 줄을 바구니에 넣고, 다른 모델을 열게 한다
+        const x = pdlg._r; if (!x || !x.r) { pdlg.close(); return; }
+        if (QCART.length >= 9) { pdlg.querySelector("[data-pm]").textContent = "한 번에 10개까지 담을 수 있어요."; return; }
+        e.target.disabled = true; QCART.push(await lineOf(x.r, x.qty)); e.target.disabled = false; pdlg._r = null; pdlg.close(); cartDraw();
+        say("바구니에 담았어요. 다른 모델 파일을 열어 같은 방법으로 담은 뒤, 아래 '주문서 만들기'를 누르세요."); beacon("cart");
+      });
+      fm.addEventListener("submit", async (e) => {
+        e.preventDefault(); const msg = fm.querySelector("[data-pm]"), btn = fm.querySelector("button[type=submit]"), x = pdlg._r, q = fm.mode.value === "quote";
+        btn.disabled = true; msg.textContent = q ? "견적서를 만드는 중…" : "주문서를 만드는 중…";
         try {
-          const fd = new FormData(fm); fd.set("item", `${baseName} · ${x.r.label} (${x.r.how})`); fd.set("qty", x.qty); fd.set("krw", x.r.krw); fd.set("kind", x.r.own ? "own" : "jlc"); fd.set("page", location.pathname);
-          if (!x.r.own && x.r.o) { fd.set("fid", x.r.fid || ""); fd.set("mat", x.r.o.mat || ""); fd.set("color", x.r.o.color || ""); if (x.r.fast) fd.set("fast", "1"); }
-          else if (qcache.id) fd.set("fid", qcache.id); // 직접 출력도 자동 파일 검사(크기 · 만들 수 있는지)를 붙인다
-          try { const on = chosen(); if (on.length) fd.set("file", await W["3mf"](on, baseName), safe(baseName) + ".3mf"); } catch (er) {}
+          const all = QCART.slice(); if (x && x.r) all.push(await lineOf(x.r, x.qty));
+          if (!all.length) { msg.textContent = "담긴 모델이 없어요."; btn.disabled = false; return; }
+          const fd = new FormData(fm); fd.set("page", location.pathname);
+          fd.set("lines", JSON.stringify(all.map((l) => ({ item: `${l.name} · ${l.r.label} (${l.r.how})`, qty: l.qty, krw: l.r.krw, kind: l.r.own ? "own" : "jlc",
+            fid: l.r.own ? "" : l.r.fid || "", mat: l.r.o ? l.r.o.mat || "" : "", color: l.r.o ? l.r.o.color || "" : "", fast: !!l.r.fast, cfid: l.cfid }))));
+          all.forEach((l, k) => { if (l.file) fd.set(k ? "file" + k : "file", l.file, l.fname); });
           const j = await (await fetch("/api/p3/instant", { method: "POST", body: fd })).json();
-          if (j.ok && j.url) { window.gtag && gtag("event", "p3_pay_start", { value: x.r.krw, currency: "KRW" }); location.href = j.url; return; }
+          if (j.ok && j.url) { window.gtag && gtag("event", q ? "p3_quote_doc" : "p3_pay_start", { value: cartSum(all), currency: "KRW" }); QCART.length = 0; location.href = j.url; return; }
           msg.textContent = j.message || "주문서를 만들지 못했어요.";
         } catch (er) { msg.textContent = "연결이 끊겼어요. 다시 시도해 주세요."; }
         btn.disabled = false;
       });
       root.appendChild(pdlg);
     }
-    pdlg._r = { r, qty }; pdlg.querySelector("[data-pt]").textContent = `${r.label} · ${qty}개 · ${wonFmt(r.krw)}`; pdlg.querySelector("[data-pm]").textContent = "";
+    pdlg._r = r ? { r, qty } : null;
+    const fm = pdlg.querySelector("form"); fm.mode.value = mode === "quote" ? "quote" : "pay"; pdlg._mode();
+    const all = QCART.map((l) => [l.name, l.r, l.qty]).concat(r ? [[baseName, r, qty]] : []);
+    pdlg.querySelector("[data-pt]").textContent = all.length > 1 ? `모델 ${all.length}개 · 합계 ${wonFmt(all.reduce((t, a) => t + a[1].krw, 0))}` : r ? `${r.label} · ${qty}개 · ${wonFmt(r.krw)}` : "";
+    pdlg.querySelector("[data-pl]").innerHTML = ""; if (all.length > 1) all.forEach(([n, rr, qq]) => { const li = d.createElement("li"); li.textContent = `${n} · ${rr.label} · ${qq}개 · ${wonFmt(rr.krw)}`; pdlg.querySelector("[data-pl]").appendChild(li); });
+    pdlg.querySelector("[data-add]").hidden = !r; pdlg.querySelector("[data-pm]").textContent = "";
     if (!pdlg.open) pdlg.showModal();
   }
   function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); fillQuote(); beacon("quote"); }
