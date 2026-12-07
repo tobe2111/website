@@ -4466,3 +4466,14 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 .cmp-tier__t tbody th{font-weight:600}
 .cmp-tier__t .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .p3x-from{margin:14px 0 0;font-size:14px;color:var(--muted);max-width:52ch}
+
+/* 견적 바구니 · 견적서 받기 */
+.p3-cart{position:fixed;left:16px;bottom:16px;z-index:61;display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 32px);padding:10px 12px;background:#0f1216;color:#fff;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:14px}
+.p3-cart[hidden]{display:none}
+.p3-cart .btn{min-height:44px}
+.p3-cart__x{min-height:44px;padding:0 10px;border:0;background:none;color:#cfd5dd;text-decoration:underline;cursor:pointer;font:inherit}
+.p3-cart__list{margin:0 0 8px;padding-left:18px;font-size:14px;color:#4a515b}
+.p3-mode{border:0;margin:0;padding:0;display:grid;gap:6px}
+.p3-mode label{display:flex!important;gap:8px;align-items:center;font-size:14px}
+.p3-mode input{width:auto;min-height:0}
+.cmp-payf [data-add]{margin-top:-2px}
