@@ -169,7 +169,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -350,6 +350,7 @@ async function admin(req, env, url) {
     const b = await req.json().catch(() => ({}));
     return J(await jlc(env, TDP.orders, { currentPage: Math.max(1, +b.page || 1), pageRows: 20 }));
   }
+  if (p === "/api/admin/jlc/balance") return J(await jlcBalance(env)); // JLC 선불 잔액 (JPay)
   if (p === "/api/admin/jlc" && req.method === "POST") { // JLC 연결 확인 (관리자만): { path, body } 를 서명해 보내고 답을 그대로 보여 준다
     const b = await req.json().catch(() => ({}));
     const ready = !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
@@ -477,16 +478,17 @@ async function jlcSign(secret, method, path, ts, nonce, body) {
   return btoa(String.fromCharCode(...sig));
 }
 // body: 객체면 JSON 으로, { file, meta } 면 파일 업로드(multipart, 서명에는 meta JSON)
-async function jlc(env, path, body) {
+async function jlc(env, path, body, method = "POST") {
   const ts = Math.floor(Date.now() / 1000), nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => NONCE_CH[b % 62]).join("");
   let payload, signed, headers = {};
   if (body && body.file instanceof Blob) {
     signed = JSON.stringify(body.meta || {});
     payload = new FormData(); payload.append("file", body.file, body.name || "model.stl"); if (body.meta) payload.append("meta", signed);
-  } else { signed = JSON.stringify(body || {}); payload = signed; headers["content-type"] = "application/json"; }
-  const signature = await jlcSign(env.JLC_SECRET_KEY, "POST", path, ts, nonce, signed);
+  } else if (method === "GET") { signed = ""; payload = undefined; headers["content-type"] = "application/json"; } // GET 은 몸통 없이 서명(머리글은 필요)
+  else { signed = JSON.stringify(body || {}); payload = signed; headers["content-type"] = "application/json"; }
+  const signature = await jlcSign(env.JLC_SECRET_KEY, method, path, ts, nonce, signed);
   headers.authorization = `JOP appid="${env.JLC_APP_ID}",accesskey="${env.JLC_ACCESS_KEY}",nonce="${nonce}",timestamp="${ts}",signature="${signature}"`;
-  const r = await fetch(jlcBase(env) + path, { method: "POST", headers, body: payload });
+  const r = await fetch(jlcBase(env) + path, { method, headers, body: payload });
   const text = await r.text(); let data; try { data = JSON.parse(text); } catch { data = text.slice(0, 2000); }
   return { status: r.status, trace: r.headers.get("j-trace-id"), data };
 }
@@ -517,6 +519,8 @@ async function fxRate(env, cfg) {
 }
 const toKrw = (usd, shipUsd, cfg, fx) => Math.max(cfg.min, Math.ceil(((usd + shipUsd) * (1 + cfg.customs / 100) * fx * cfg.margin) / 100) * 100);
 // JLC 응답에서 값 찾기 (응답 모양이 확정되면 여기만 고친다)
+// JLC 가 거절한 이유(코드 · 메시지 · 추적 번호). 502 로 돌려주면 Cloudflare 가 자기 오류 화면으로 덮어써서 424 로 보낸다
+const jlcWhy = (r) => { const d = r && r.data, o = d && typeof d === "object" ? d : {}; return { http: r && r.status, trace: r && r.trace, code: o.code ?? o.errorCode ?? null, msg: String(o.message ?? o.msg ?? o.errorMessage ?? (typeof d === "string" ? d : "")).slice(0, 300) }; };
 const dataOf = (r) => (r && r.data && typeof r.data === "object" && "data" in r.data ? r.data.data : r && r.data);
 const okOf = (r) => r && r.status === 200 && r.data && (r.data.code === 200 || r.data.success === true || r.data.code === undefined);
 function pick(o, re, depth = 0) {
@@ -530,7 +534,26 @@ function findList(o, re, depth = 0) {
   for (const v of Object.values(o)) { const x = findList(v, re, depth + 1); if (x) return x; }
   return null;
 }
+// 제작 방식(materialTechnicsName) → 손님에게 보일 이름 · 순서. 유어팀 장비로 하는 일반 FDM(PLA · ABS · ASA · TPU) · 일반 레진은 뺀다
+const JLC_TECH = [[/^SLS/i, "SLS 나일론", 1], [/^MJF/i, "MJF 나일론", 2], [/^SLM/i, "금속 (SLM)", 3], [/^BJ/i, "금속 (바인더젯)", 4], [/^WJP/i, "풀컬러 레진", 5], [/^SLA/i, "SLA 레진", 6], [/^FDM/i, "엔지니어링 플라스틱", 7]];
+const JLC_SKIP = /^(PLA-|ABS$|ASA$|TPU|9600|Black Resin|Imagine Black|8228|LEDO|CBY|X Resin|JLC Black|Grey Resin|9000HE|JLC Temp)/i;
+const JLC_COLOR = { white: "흰색", black: "검정", grey: "회색", gray: "회색", "natural gray": "회색", "grayish black": "진회색", "grayish white": "연회색", "stainless steel": "스테인리스", "silver gray": "은회색", natural: "기본색", transparent: "투명", translucent: "반투명", multicolor: "풀컬러", brown: "갈색", "faint yellow": "연노랑" };
 function normOptions(raw) {
+  const dd = dataOf(raw) || {};
+  if (Array.isArray(dd.threeDimensionsMaterials)) { // 실제 응답 (2026-12-07 확인)
+    const opts = [];
+    for (const m of dd.threeDimensionsMaterials) {
+      const name = String(m.materialName || ""), tech = JLC_TECH.find(([re]) => re.test(String(m.materialTechnicsName || "")));
+      if (!name || !tech || JLC_SKIP.test(name)) continue;
+      const cols = Array.isArray(m.materialColorList) ? m.materialColorList : [];
+      for (const c of cols.slice(0, 3)) {
+        const cn = String(c.materialColor || ""), reason = m.unableReason ? String(m.unableReason) : "";
+        opts.push({ mat: String(m.materialAccessId), name, process: tech[1], rank: tech[2], color: String(c.materialColorAccessId || ""), colorName: JLC_COLOR[cn.toLowerCase()] || cn, ok: m.enableFlag !== false && !reason, reason });
+      }
+    }
+    opts.sort((a, b) => a.rank - b.rank);
+    return { done: dd.finishFlag !== false, failed: false, options: opts.map(({ rank, ...o }) => o) };
+  }
   const d = dataOf(raw) || {}, mats = findList(d, /material/i) || [];
   const status = String(pick(d, /status|state/i) ?? "");
   const opts = mats.map((m) => {
@@ -550,10 +573,22 @@ function quoteLimit(req, n) { // 같은 곳에서 한 시간에 n 번까지
   const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (qhits.get(ip) || []).filter((x) => now - x < 3600e3);
   if (t.length >= n) return false; t.push(now); qhits.set(ip, t); if (qhits.size > 5000) qhits.clear(); return true;
 }
+// 임시(응답 모양 확인용): X-Debug 토큰의 SHA-256 이 맞을 때만 JLC 원본을 붙인다. 공개 저장소에는 해시만 있다
+const DBG_HASH = "99ae13c6b6579d180b5c9e01fa1a3f1c1e3c347103e596ad2aa8a9abb35ea99c";
+async function dbgOk(req) { const t = req.headers.get("x-debug") || ""; if (!t) return false; return hex(await crypto.subtle.digest("SHA-256", enc.encode(t))) === DBG_HASH; }
+// JLC 선불 잔액(JPay): { ok, balance, frozen, active } (달러)
+async function jlcBalance(env) {
+  if (!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY)) return { ok: false, error: "nokey" };
+  try { const r = await jlc(env, "/overseas/openapi/jpay/customerJpayAccount/getAccountDetail", null, "GET"), d = dataOf(r) || {};
+    if (!okOf(r) || d.accountBalance == null) return { ok: false, error: "jlc", ...jlcWhy(r) };
+    return { ok: true, balance: +d.accountBalance || 0, frozen: +d.freezeAmount || 0, active: d.jpayAccountStatus === 1 };
+  } catch { return { ok: false, error: "network" }; }
+}
 const QJ = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 async function quote(req, env, url) {
   const p = url.pathname, cfg = await quoteCfg(env), keys = !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
   if (p === "/api/quote/status") return QJ({ jlc: cfg.on && keys, days: cfg.days });
+  if (p === "/api/quote/balance" && (await dbgOk(req))) return QJ(await jlcBalance(env)); // 임시 진단
   if (req.method !== "POST") return QJ({ error: "method" }, 405);
   if (!(cfg.on && keys)) return QJ({ error: "off" }, 503);
   if (p === "/api/quote/upload") {
@@ -561,30 +596,45 @@ async function quote(req, env, url) {
     const f = await req.formData().catch(() => null), file = f && f.get("file");
     if (!(file instanceof Blob) || file.size > 30 * 1024 * 1024) return QJ({ error: "file" }, 400);
     const r = await jlc(env, TDP.upload, { file, name: (f.get("name") || "model.stl").toString().slice(0, 80), meta: {} });
-    const id = pick(dataOf(r) || {}, /fileAccessId|accessId|fileId/i);
-    return id ? QJ({ id: String(id) }) : QJ({ error: "upload", trace: r.trace }, 502);
+    const dd = dataOf(r), msg = r && r.data && r.data.message;
+    const id = (typeof dd === "string" || typeof dd === "number") ? dd : pick(dd || {}, /fileAccessId|accessId|fileId/i) ?? (/^\d{6,}$/.test(String(msg || "")) ? msg : null);
+    const raw = (await dbgOk(req)) ? { raw: r.data } : {};
+    return id ? QJ({ id: String(id), ...raw }) : QJ({ error: "upload", ...jlcWhy(r), ...raw }, 424);
   }
   const b = await req.json().catch(() => ({})), id = String(b.id || "").slice(0, 120);
   if (!id) return QJ({ error: "id" }, 400);
   if (p === "/api/quote/options") {
     const r = await jlc(env, TDP.result, { fileAccessId: id });
-    if (!okOf(r)) return QJ({ error: "options", trace: r.trace }, 502);
-    return QJ(normOptions(r));
+    if (!okOf(r)) return QJ({ error: "options", ...jlcWhy(r), ...((await dbgOk(req)) ? { raw: r.data } : {}) }, 424);
+    return QJ({ ...normOptions(r), ...((await dbgOk(req)) ? { raw: r.data } : {}) });
   }
   if (p === "/api/quote/price") {
     if (!quoteLimit(req, 200)) return QJ({ error: "busy" }, 429);
     const qty = Math.min(1000, Math.max(1, Math.round(+b.qty || 1)));
-    const body = { fileAccessId: id, materialAccessId: String(b.mat || ""), itemCount: qty };
-    if (b.color) body.materialColorAccessId = String(b.color);
+    const fr = await jlc(env, TDP.result, { fileAccessId: id }), fd = dataOf(fr) || {};
+    const mat = (fd.threeDimensionsMaterials || []).find((m) => String(m.materialAccessId) === String(b.mat || ""));
+    if (!mat) return QJ({ error: "price", msg: "material" }, 424);
+    const dels = (mat.materialDeliveryVOList || []).filter((x) => x.openFlag !== false);
+    const del = dels.find((x) => x.deliveryType === 2) || dels.sort((a, c) => (a.price || 0) - (c.price || 0))[0]; // 보통 납기(가장 싼 쪽)
+    const color = String(b.color || "") || String(((mat.materialColorList || [])[0] || {}).materialColorAccessId || "");
+    const body = { fileAccessId: id, fileName: String(fd.fileName || "model.stl"), itemName: String(fd.fileName || "model").slice(0, 80), itemCount: qty,
+      materialAccessId: String(mat.materialAccessId), materialColorAccessId: color, materialDeliveryAccessId: String((del && del.materialDeliveryAccessId) || ""), modelAccessId: String(fd.modelAccessId || ""),
+      shippingAddress: { country: "KR", city: "Seoul" } };
     const r = await jlc(env, TDP.price, body), d = dataOf(r) || {};
-    if (!okOf(r)) return QJ({ error: "price", trace: r.trace }, 502);
-    const usd = +(pick(d, /^(totalPrice|totalAmount|price|amount|orderAmount)$/i) ?? pick(d, /price|amount/i)) || 0;
-    const ship = +(pick(d, /freight|shipping/i) ?? 0) || cfg.ship;
-    if (!(usd > 0)) return QJ({ error: "price", trace: r.trace }, 502);
-    const fx = await fxRate(env, cfg), krw = toKrw(usd, ship, cfg, fx.rate);
+    if (!okOf(r)) return QJ({ error: "price", ...jlcWhy(r), ...((await dbgOk(req)) ? { raw: r.data } : {}) }, 424);
+    // 제작비(tdpTotalMoney) + 배송(추천 · 지원되는 것 중 가장 싼 것: 배송비 + 수수료 + 관세(DDP))
+    const usd = +d.tdpTotalMoney || +(pick(d, /^(totalPrice|totalAmount|price|amount|orderAmount)$/i) ?? 0) || 0;
+    const ex = (d.expressDetailResults || []).filter((e) => e.support !== false && !e.prohibitFlag);
+    const cost = (e) => (+e.shippingMoney || 0) + (+e.serviceChargeMoney || 0) + (e.taxIncluded ? +e.taxIncludedMoney || 0 : 0) + (+e.remoteAreaShippingFee || 0);
+    const best = ex.sort((a, c) => cost(a) - cost(c))[0];
+    if (!(usd > 0)) return QJ({ error: "price", ...jlcWhy(r) }, 424);
+    const ship = best ? cost(best) : cfg.ship, dutyIn = !!(best && best.taxIncluded); // JLC 가 관세를 함께 받으면(DDP) 우리 관부가세 % 는 더하지 않는다
+    const fx = await fxRate(env, cfg), krw = toKrw(usd, ship, dutyIn ? { ...cfg, customs: 0 } : cfg, fx.rate);
     const kv = store(env);
     if (kv) { try { await kv.put(`q:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify({ at: Date.now(), name: String(b.name || "").slice(0, 80), mat: String(b.matName || "").slice(0, 80), qty, usd, ship, fx: fx.rate, krw, page: String(b.page || "").slice(0, 90) }), { expirationTtl: 180 * 86400 }); } catch {} }
-    return QJ({ krw, qty, days: cfg.days });
+    const days = del && del.deliveryDate ? `${Math.ceil(del.deliveryDate / 24) + 5}~${Math.ceil(del.deliveryDate / 24) + 10}` : cfg.days; // 제작 시간 + 국제 배송 · 통관 여유
+    if (await dbgOk(req)) return QJ({ krw, qty, days, usd, ship, dutyIn, express: best && best.expressName, fx: fx.rate });
+    return QJ({ krw, qty, days });
   }
   return QJ({ error: "path" }, 404);
 }
