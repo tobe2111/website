@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>원고 목록 | 네이버 올리기 도우미</title>
+<style>:root{--bg:#f3f5f9;--card:#fff;--ink:#0f1216;--ink2:#353b44;--muted:#5d6570;--line:#e4e8ef;--line2:#cfd5df;--accent:#1747e6;--accent-bg:#eef2ff;--green:#03a94d;--green-dk:#027a38;--good:#11683a;--good-bg:#e7f6ee;--warn:#8a4b00;--warn-bg:#fff4e2}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere}
+a{color:var(--accent)}[hidden]{display:none!important}
+.top{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#0f1216;color:#fff;flex-wrap:wrap}
+.top b{font-size:16px}.top a{color:#c3c9d2;font-size:14px;text-decoration:none}.top a:first-of-type{margin-left:auto}
+main{max-width:860px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:24px;line-height:1.35;letter-spacing:-.03em;margin:0 0 6px}
+h2{font-size:18px;margin:0 0 10px;letter-spacing:-.02em}
+.lead,.muted{color:var(--muted);font-size:14px}.lead{margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.btns{display:grid;gap:10px;grid-template-columns:1fr}
+@media(min-width:720px){.btns{grid-template-columns:1fr 1fr}}
+.big{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:60px;padding:10px 16px;border:0;border-radius:12px;background:var(--green);color:#fff;font:inherit;font-size:19px;font-weight:800;letter-spacing:-.02em;cursor:pointer;text-align:center;text-decoration:none}
+.big:hover{background:var(--green-dk)}.big.done{background:var(--good)}
+.big:focus-visible,.sm:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sub{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.sm{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line2);border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0f1216;color:#fff;padding:12px 18px;border-radius:10px;font-weight:700;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:9;max-width:calc(100% - 32px);text-align:center}
+.steps{margin:0;padding-left:22px}.steps li{margin:4px 0}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{flex:1;min-height:44px;border:1px solid var(--line2);border-radius:9px;background:#fff;font:inherit;font-weight:700;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.title-box{font-size:18px;font-weight:700;background:var(--bg);border-radius:10px;padding:12px}
+.tagline{background:var(--bg);border-radius:10px;padding:12px;font-size:15px}
+.pics{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.pic{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.pic img{display:block;width:100%;height:auto;background:#eee}.pic div{padding:10px}.pic p{margin:0 0 8px;font-size:13px;color:var(--ink2)}
+.check{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;cursor:pointer}
+.check input{width:26px;height:26px;accent-color:var(--good)}
+.posted{background:var(--good-bg);border-color:#bfe6cf}
+.warn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:14px}
+/* 미리보기 — 네이버 블로그 본문과 비슷하게 */
+.preview{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 18px;font-family:"Nanum Gothic","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:16px;line-height:1.8;color:#333}
+.preview p{margin:0}.preview img{max-width:100%;height:auto}.preview blockquote{margin:0;padding:6px 14px;border-left:4px solid #ccc;color:#555}
+.preview .ptitle{font-size:26px;font-weight:700;line-height:1.4;margin:0 0 18px;padding-bottom:14px;border-bottom:1px solid #eee;color:#111}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.list li{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.list li.on{background:var(--good-bg);border-color:#bfe6cf}
+.list a{font-weight:700;color:var(--ink);text-decoration:none;font-size:16px;line-height:1.4}.list a:hover{text-decoration:underline}
+.list .d{display:block;color:var(--muted);font-size:13px;font-weight:500;margin-top:2px}
+.list input{width:24px;height:24px;flex:none;accent-color:var(--good)}</style>
+</head>
+<body>
+<div class="top"><b>네이버 올리기 도우미</b><a href="/admin/naver/">원고 목록</a><a href="/admin/">관리자</a></div>
+<main>
+<h1>네이버 블로그 원고</h1>
+<p class="lead">원고를 누르면 제목 · 본문 · 사진 · 태그를 단추로 복사할 수 있어요. 최신 원고가 위에 있어요. <b id="left"></b></p>
+<ul class="list">
+<li data-id="2026-12-06-naver-ads-ai-automation-safeguards"><input type="checkbox" aria-label="네이버 광고 자동화, AI에 맡기기 전에 꼭 정할 안전장치 5가지 — 올렸어요"><a href="/admin/naver/2026-12-06-naver-ads-ai-automation-safeguards/">네이버 광고 자동화, AI에 맡기기 전에 꼭 정할 안전장치 5가지<span class="d">2026-12-06 · 사진 2장 · 태그 10개</span></a></li>
+<li data-id="2026-12-06-3d-printing-cost-weight-vs-time"><input type="checkbox" aria-label="3D프린팅 비용 계산, 견적이 무게로 나오는 이유와 금액 줄이는 4가지 — 올렸어요"><a href="/admin/naver/2026-12-06-3d-printing-cost-weight-vs-time/">3D프린팅 비용 계산, 견적이 무게로 나오는 이유와 금액 줄이는 4가지<span class="d">2026-12-06 · 사진 3장 · 태그 10개</span></a></li>
+<li data-id="2026-12-05-sme-work-automation-how-to"><input type="checkbox" aria-label="중소기업 업무 자동화 방법, 프로그램보다 반복 업무 찾기가 먼저예요 — 올렸어요"><a href="/admin/naver/2026-12-05-sme-work-automation-how-to/">중소기업 업무 자동화 방법, 프로그램보다 반복 업무 찾기가 먼저예요<span class="d">2026-12-05 · 사진 2장 · 태그 10개</span></a></li>
+<li data-id="2026-12-05-sme-ai-adoption-order-cost"><input type="checkbox" aria-label="중소기업 AI 도입 순서와 비용, 구독보다 업무 고르기가 먼저예요 — 올렸어요"><a href="/admin/naver/2026-12-05-sme-ai-adoption-order-cost/">중소기업 AI 도입 순서와 비용, 구독보다 업무 고르기가 먼저예요<span class="d">2026-12-05 · 사진 2장 · 태그 10개</span></a></li>
+<li data-id="2026-12-05-quote-payment-ledger-automation"><input type="checkbox" aria-label="견적서 자동화, 결제 링크와 장부 기록까지 한 번에 잇는 방법 — 올렸어요"><a href="/admin/naver/2026-12-05-quote-payment-ledger-automation/">견적서 자동화, 결제 링크와 장부 기록까지 한 번에 잇는 방법<span class="d">2026-12-05 · 사진 2장 · 태그 10개</span></a></li>
+<li data-id="2026-12-05-marketing-agency-contract-checklist"><input type="checkbox" aria-label="마케팅 대행사 계약서, 서명 전에 꼭 확인할 다섯 줄 — 올렸어요"><a href="/admin/naver/2026-12-05-marketing-agency-contract-checklist/">마케팅 대행사 계약서, 서명 전에 꼭 확인할 다섯 줄<span class="d">2026-12-05 · 사진 2장 · 태그 10개</span></a></li>
+<li data-id="2026-12-05-3d-printing-ironing-top-surface"><input type="checkbox" aria-label="3D프린팅 윗면 매끈하게 만드는 법, 아이언싱 설정 정리 (FDM 출력 팁) — 올렸어요"><a href="/admin/naver/2026-12-05-3d-printing-ironing-top-surface/">3D프린팅 윗면 매끈하게 만드는 법, 아이언싱 설정 정리 (FDM 출력 팁)<span class="d">2026-12-05 · 사진 3장 · 태그 10개</span></a></li>
+<li data-id="2026-12-05-3d-printing-company-comparison-sheet"><input type="checkbox" aria-label="3D프린팅 업체 비교, 견적 금액 말고 8칸 비교표로 골라 보세요 — 올렸어요"><a href="/admin/naver/2026-12-05-3d-printing-company-comparison-sheet/">3D프린팅 업체 비교, 견적 금액 말고 8칸 비교표로 골라 보세요<span class="d">2026-12-05 · 사진 2장 · 태그 10개</span></a></li>
+</ul>
+<p class="muted" style="margin-top:16px">체크(올렸어요)는 이 기기에만 기억돼요.</p>
+</main>
+<script>(function(){document.querySelectorAll("[data-id]").forEach(function(li){var k="naverkit:posted:"+li.getAttribute("data-id"),cb=li.querySelector("input");
+try{cb.checked=localStorage.getItem(k)==="1"}catch(e){}li.classList.toggle("on",cb.checked);
+cb.addEventListener("change",function(){try{cb.checked?localStorage.setItem(k,"1"):localStorage.removeItem(k)}catch(e){}li.classList.toggle("on",cb.checked);count()})});
+function count(){var n=document.querySelectorAll("[data-id] input:not(:checked)").length;document.getElementById("left").textContent=n?"아직 안 올린 원고 "+n+"개":"모두 올렸어요"}count()})();</script>
+</body>
+</html>

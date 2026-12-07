@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>3D프린팅 윗면 매끈하게 만드는 법, 아이언싱 설정 정리 (FDM 출력 팁) | 네이버 올리기 도우미</title>
+<style>:root{--bg:#f3f5f9;--card:#fff;--ink:#0f1216;--ink2:#353b44;--muted:#5d6570;--line:#e4e8ef;--line2:#cfd5df;--accent:#1747e6;--accent-bg:#eef2ff;--green:#03a94d;--green-dk:#027a38;--good:#11683a;--good-bg:#e7f6ee;--warn:#8a4b00;--warn-bg:#fff4e2}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere}
+a{color:var(--accent)}[hidden]{display:none!important}
+.top{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#0f1216;color:#fff;flex-wrap:wrap}
+.top b{font-size:16px}.top a{color:#c3c9d2;font-size:14px;text-decoration:none}.top a:first-of-type{margin-left:auto}
+main{max-width:860px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:24px;line-height:1.35;letter-spacing:-.03em;margin:0 0 6px}
+h2{font-size:18px;margin:0 0 10px;letter-spacing:-.02em}
+.lead,.muted{color:var(--muted);font-size:14px}.lead{margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.btns{display:grid;gap:10px;grid-template-columns:1fr}
+@media(min-width:720px){.btns{grid-template-columns:1fr 1fr}}
+.big{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:60px;padding:10px 16px;border:0;border-radius:12px;background:var(--green);color:#fff;font:inherit;font-size:19px;font-weight:800;letter-spacing:-.02em;cursor:pointer;text-align:center;text-decoration:none}
+.big:hover{background:var(--green-dk)}.big.done{background:var(--good)}
+.big:focus-visible,.sm:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sub{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.sm{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line2);border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0f1216;color:#fff;padding:12px 18px;border-radius:10px;font-weight:700;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:9;max-width:calc(100% - 32px);text-align:center}
+.steps{margin:0;padding-left:22px}.steps li{margin:4px 0}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{flex:1;min-height:44px;border:1px solid var(--line2);border-radius:9px;background:#fff;font:inherit;font-weight:700;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.title-box{font-size:18px;font-weight:700;background:var(--bg);border-radius:10px;padding:12px}
+.tagline{background:var(--bg);border-radius:10px;padding:12px;font-size:15px}
+.pics{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.pic{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.pic img{display:block;width:100%;height:auto;background:#eee}.pic div{padding:10px}.pic p{margin:0 0 8px;font-size:13px;color:var(--ink2)}
+.check{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;cursor:pointer}
+.check input{width:26px;height:26px;accent-color:var(--good)}
+.posted{background:var(--good-bg);border-color:#bfe6cf}
+.warn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:14px}
+/* 미리보기 — 네이버 블로그 본문과 비슷하게 */
+.preview{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 18px;font-family:"Nanum Gothic","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:16px;line-height:1.8;color:#333}
+.preview p{margin:0}.preview img{max-width:100%;height:auto}.preview blockquote{margin:0;padding:6px 14px;border-left:4px solid #ccc;color:#555}
+.preview .ptitle{font-size:26px;font-weight:700;line-height:1.4;margin:0 0 18px;padding-bottom:14px;border-bottom:1px solid #eee;color:#111}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.list li{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.list li.on{background:var(--good-bg);border-color:#bfe6cf}
+.list a{font-weight:700;color:var(--ink);text-decoration:none;font-size:16px;line-height:1.4}.list a:hover{text-decoration:underline}
+.list .d{display:block;color:var(--muted);font-size:13px;font-weight:500;margin-top:2px}
+.list input{width:24px;height:24px;flex:none;accent-color:var(--good)}</style>
+</head>
+<body>
+<div class="top"><b>네이버 올리기 도우미</b><a href="/admin/naver/">원고 목록</a><a href="/admin/">관리자</a></div>
+<main>
+<p class="muted">2026-12-05 원고 · 사진 3장 · 태그 10개 · 본문 약 1,607자 · <a href="https://ur-team.com/blog/2026-12-04-3d-printing-ironing-top-surface/" target="_blank" rel="noopener">홈페이지 원문 보기</a></p>
+<h1>3D프린팅 윗면 매끈하게 만드는 법, 아이언싱 설정 정리 (FDM 출력 팁)</h1>
+<p class="lead">아래 초록 단추를 ①부터 차례로 누르고, 네이버 블로그 글쓰기 화면에 붙여 넣으면 끝이에요. 처음이면 <a href="#guide">올리는 순서</a>를 먼저 보세요.</p>
+
+<section class="card" aria-labelledby="h-copy">
+<h2 id="h-copy">복사 단추</h2>
+<div class="btns">
+<div><button type="button" class="big" data-act="title" data-label="① 제목 복사">① 제목 복사</button>
+<p class="title-box" style="margin:8px 0 0">3D프린팅 윗면 매끈하게 만드는 법, 아이언싱 설정 정리 (FDM 출력 팁)</p></div>
+<div><button type="button" class="big" data-act="body" data-label="② 본문 전체 복사">② 본문 전체 복사</button>
+<div class="sub"><button type="button" class="sm" data-act="plain" data-label="글자만 복사 (서식 없이)">글자만 복사 (서식 없이)</button></div>
+<p class="muted" style="margin:6px 0 0">사진 · 소제목 · 링크(꼬리표 포함)가 함께 복사돼요. 휴대폰 앱에서 모양이 깨지면 '글자만 복사'를 쓰세요.</p></div>
+<div><a class="big" href="#pics">③ 사진 한꺼번에 받기</a>
+<p class="muted" style="margin:6px 0 0">아래 사진 칸으로 내려가요. 묶음(zip) 또는 한 장씩 받을 수 있어요.</p></div>
+<div><button type="button" class="big" data-act="tags" data-label="④ 태그 복사">④ 태그 복사</button>
+<div class="sub"><button type="button" class="sm" data-act="tags-comma" data-label="쉼표로 나눠 복사">쉼표로 나눠 복사</button></div>
+<p class="tagline" style="margin:8px 0 0">#3D프린팅 #3D프린터 #3D출력 #출력대행 #아이언싱 #FDM #슬라이서 #뱀부랩 #시제품제작 #유어팀</p>
+<p class="muted" style="margin:6px 0 0">네이버 태그 칸에 '#태그 #태그' 꼴 그대로 붙여 넣으세요. 하나씩 나뉘지 않고 한 덩어리로 들어가면 지우고 '쉼표로 나눠 복사'로 다시 해 보세요. 태그는 30개까지, 띄어쓰기 없이 써야 해요.</p></div>
+</div>
+</section>
+
+<section class="card" id="guide" aria-labelledby="h-guide">
+<h2 id="h-guide">올리는 순서</h2>
+<div class="tabs" role="tablist"><button type="button" role="tab" data-tab="pc">컴퓨터로 올릴 때</button><button type="button" role="tab" data-tab="phone">휴대폰 앱으로 올릴 때</button></div>
+<ol class="steps" id="g-pc">
+<li>네이버 블로그에서 <b>글쓰기</b>를 엽니다.</li>
+<li><b>① 제목 복사</b> → 제목 칸을 누르고 붙여넣기(Ctrl+V).</li>
+<li><b>② 본문 전체 복사</b> → 본문 칸을 누르고 붙여넣기(Ctrl+V). 사진 · 굵은 소제목 · 링크가 함께 들어가요.</li>
+<li>사진이 빈칸이나 회색 상자로 보이면 그 사진을 지우고, <b>③ 사진 받기</b>로 받은 사진을 에디터의 <b>사진</b> 단추로 같은 자리에 넣어 주세요(자리는 아래 미리보기 참고).</li>
+<li>오른쪽 위 <b>발행</b>을 누르면 태그 칸이 나와요. <b>④ 태그 복사</b> → 태그 칸에 붙여넣기 → <b>발행</b>.</li>
+<li>다 올렸으면 맨 아래 <b>네이버에 올렸어요</b>에 체크해 두세요.</li>
+</ol>
+<ol class="steps" id="g-phone" hidden>
+<li>먼저 <b>③ 사진 받기</b>에서 사진을 한 장씩 받아 둡니다(사진을 길게 눌러 <b>사진 앱에 저장</b>해도 돼요).</li>
+<li>네이버 블로그 앱 → 아래 <b>글쓰기(연필)</b>.</li>
+<li>이 화면으로 돌아와 <b>① 제목 복사</b> → 앱의 제목 칸을 길게 눌러 <b>붙여넣기</b>.</li>
+<li><b>② 본문 전체 복사</b> → 앱의 본문 칸을 길게 눌러 <b>붙여넣기</b>. 글이 이상하게 들어가면 지우고 <b>글자만 복사</b>로 다시 붙여 넣으세요.</li>
+<li>본문의 <b>[사진: …]</b> 자리나 미리보기에서 사진이 있던 자리에, 앱의 <b>사진</b> 단추로 받아 둔 사진을 넣고 [사진: …] 글자는 지웁니다.</li>
+<li><b>등록(발행)</b> 화면의 태그 칸에 <b>④ 태그 복사</b>한 것을 붙여 넣고 등록.</li>
+<li>다 올렸으면 맨 아래 <b>네이버에 올렸어요</b>에 체크.</li>
+</ol>
+</section>
+
+<section class="card" id="pics" aria-labelledby="h-pics">
+<h2 id="h-pics">③ 사진 3장</h2>
+<div class="btns" style="margin-bottom:12px"><button type="button" class="big" data-act="zip">사진 3장 한 번에 받기 (zip)</button></div>
+<p class="muted" style="margin:0 0 10px">휴대폰에서는 zip 보다 <b>한 장씩 받기</b>가 편해요. 사진을 길게 눌러 '사진 앱에 저장'해도 됩니다. 받은 사진 이름 앞 숫자가 본문에 들어가는 순서예요.</p>
+<div class="pics">
+<figure class="pic" style="margin:0"><img src="/assets/img/blog/3d-printing-ironing-top-surface-cover.webp" alt="3D프린팅 윗면 아이언싱" loading="lazy"><div><p><b>1번</b> 3D프린팅 윗면 아이언싱</p><div class="sub"><button type="button" class="sm" data-act="jpg" data-i="0">한 장 받기 (JPG)</button><a class="sm" href="/assets/img/blog/3d-printing-ironing-top-surface-cover.webp" download>원본 받기</a></div></div></figure>
+<figure class="pic" style="margin:0"><img src="/assets/img/blog/3d-printing-ironing-top-surface-fig1.webp" alt="일반 윗면과 아이언싱 뒤 윗면을 옆에서 본 그림" loading="lazy"><div><p><b>2번</b> 맨 위 평평한 면을 노즐로 한 번 더 지나가며 줄 사이 홈을 메우는 아이언싱이에요.</p><div class="sub"><button type="button" class="sm" data-act="jpg" data-i="1">한 장 받기 (JPG)</button><a class="sm" href="/assets/img/blog/3d-printing-ironing-top-surface-fig1.webp" download>원본 받기</a></div></div></figure>
+<figure class="pic" style="margin:0"><img src="/assets/img/p3/workshop-machine.webp" alt="유어팀 작업실의 FDM 장비" loading="lazy"><div><p><b>3번</b> 유어팀 작업실의 FDM 장비예요.</p><div class="sub"><button type="button" class="sm" data-act="jpg" data-i="2">한 장 받기 (JPG)</button><a class="sm" href="/assets/img/p3/workshop-machine.webp" download>원본 받기</a></div></div></figure>
+</div>
+</section>
+
+<section class="card" id="posted-card">
+<label class="check"><input type="checkbox" id="posted"> 네이버에 올렸어요</label>
+<p class="muted" style="margin:6px 0 0">체크는 이 기기(브라우저)에만 기억돼요. 다른 기기에서는 따로 체크해 주세요.</p>
+</section>
+
+<section aria-labelledby="h-prev" id="preview">
+<h2 id="h-prev" style="margin:22px 0 10px">미리보기 — 붙여 넣으면 이렇게 보여요</h2>
+<div class="preview"><p class="ptitle">3D프린팅 윗면 매끈하게 만드는 법, 아이언싱 설정 정리 (FDM 출력 팁)</p><div id="clip"><p><img src="https://ur-team.com/assets/img/blog/3d-printing-ironing-top-surface-cover.webp" alt="3D프린팅 윗면 아이언싱" style="max-width:100%"></p><p><br></p><p>3D프린터로 뽑은 물건 윗면을 보면 결이 줄무늬처럼 보일 때가 있죠.</p><p><br></p><p>뚜껑이나 명판처럼 눈에 잘 띄는 면이라면 더 신경 쓰이실 텐데요.</p><p><br></p><p>이럴 때 쓰는 설정이 바로 '아이언싱(ironing)'입니다. 우리말로 하면 '다림질'이에요.</p><p><br></p><p>오늘은 3D프린팅 아이언싱이 무엇인지, 어떤 면에 효과가 있고 무엇을 감수해야 하는지 정리해 보겠습니다.</p><p><br></p><p><img src="https://ur-team.com/assets/img/blog/3d-printing-ironing-top-surface-fig1.webp" alt="일반 윗면과 아이언싱 뒤 윗면을 옆에서 본 그림" style="max-width:100%"></p><p><span style="font-size:13px;color:#777777">맨 위 평평한 면을 노즐로 한 번 더 지나가며 줄 사이 홈을 메우는 아이언싱이에요.</span></p><p><br></p><p><span style="font-size:19px"><b>한 줄 요약</b></span></p><p><br></p><p>· 아이언싱은 맨 위 평평한 면을 노즐로 한 번 더 지나가며 줄 사이 홈을 메우는 설정입니다.</p><p>· 위를 향한 넓고 평평한 면에만 효과가 있습니다. 옆면·곡면의 층 결은 그대로예요.</p><p>· 대신 출력 시간이 늘어납니다.</p><p><br></p><p><span style="font-size:19px"><b>원리는 다림질과 같습니다</b></span></p><p><br></p><p>FDM 3D프린터는 녹인 플라스틱 선을 나란히 깔아 한 층을 만들고, 그 층을 위로 쌓습니다.</p><p><br></p><p>그래서 맨 위 층을 가까이 보면 선과 선 사이에 얕은 홈이 있어요. 빛을 비스듬히 받으면 이게 줄무늬로 보입니다.</p><p><br></p><p>아이언싱을 켜면, 마지막 층을 다 깐 뒤 뜨거운 노즐이 같은 높이에서 아주 적은 재료만 내보내며 그 면을 다시 지나갑니다.</p><p><br></p><p>노즐 끝이 표면을 누르고, 조금씩 나오는 재료가 홈을 메워 줍니다. 다리미로 천을 펴는 것과 비슷하죠.</p><p><br></p><p><span style="font-size:19px"><b>효과가 있는 면, 없는 면</b></span></p><p><br></p><p><b>효과가 큰 곳:</b> 상자 뚜껑 윗면, 명판 바탕, 받침대 윗면처럼 위를 향한 넓고 평평한 면</p><p><br></p><p><b>효과가 적은 곳:</b> 경사면·곡면(계단처럼 쌓인 결이 남음), 옆면, 아주 좁은 글자 윗면</p><p><br></p><p>옆면 줄무늬가 고민이라면 적층 높이와 출력 방향을 먼저 보는 게 맞습니다.</p><p><br></p><p><span style="font-size:19px"><b>슬라이서에서 정하는 것 (Bambu Studio 기준)</b></span></p><p><br></p><p>· 종류: 모든 윗면 / 가장 위 윗면만 / 속이 찬 모든 층 (기본값: 사용 안 함)</p><p>· 유량: 다듬을 때 내보내는 재료 양 (기본 10%)</p><p>· 선 간격: 0.1mm</p><p>· 속도: 20mm/s</p><p>· 무늬: 직선 왕복</p><p><br></p><p>※ 슬라이서와 버전마다 이름과 기본값이 다를 수 있어요. 유량이 너무 높으면 오히려 울퉁불퉁해집니다. 중요한 면이라면 작은 시험 조각으로 먼저 확인하세요.</p><p><br></p><p><span style="font-size:19px"><b>켜기 전에 알아둘 세 가지</b></span></p><p><br></p><p>1) 시간이 늘어납니다. 윗면이 넓을수록 더요.</p><p>2) 윗면 층 수가 충분해야 합니다. 속 채움 무늬가 비칠 만큼 얇으면 다듬어도 자국이 남아요.</p><p>3) 전체 표면을 매끈하게 해 주는 기능은 아닙니다. 전체가 고르게 매끈해야 하면 레진을 빛으로 굳히는 SLA 방식이 더 맞을 수 있어요.</p><p><br></p><p><b>▶ <a href="https://ur-team.com/3d-printing/?utm_source=naver_blog&amp;utm_medium=blog&amp;utm_campaign=2026-12-04-3d-printing-ironing-top-surface" target="_blank">우리 파일은 어떤 방식이 맞을지 궁금하시면</a></b></p><p><a href="https://ur-team.com/3d-printing/?utm_source=naver_blog&amp;utm_medium=blog&amp;utm_campaign=2026-12-04-3d-printing-ironing-top-surface" target="_blank">ur-team.com/3d-printing/</a></p><p><br></p><p><span style="font-size:19px"><b>맡기기 전 점검표</b></span></p><p><br></p><p>· ☐ 매끈해야 할 면이 어디인지 정하기 (그 면이 위를 향하게 눕힐 수 있는지)</p><p>· ☐ 그 면이 정말 평평한지 3D 뷰어로 돌려 보기</p><p>· ☐ 매끈함과 납기 중 무엇이 먼저인지 정하기</p><p><br></p><p><img src="https://ur-team.com/assets/img/p3/workshop-machine.webp" alt="유어팀 작업실의 FDM 장비" style="max-width:100%"></p><p><span style="font-size:13px;color:#777777">유어팀 작업실의 FDM 장비예요.</span></p><p><br></p><p><span style="font-size:19px"><b>유어팀은 이렇게 합니다</b></span></p><p><br></p><p>유어팀은 FDM·SLA 장비 62대로 3D 모델링부터 출력까지 맡고 있어요.</p><p><br></p><p>형상과 쓰임새를 보고 출력 방향과 아이언싱 여부를 정합니다. 특정 면이 매끈해야 하면 접수할 때 알려 주세요.</p><p><br></p><p>견적은 출력 시간이 아니라 사용한 재료 무게(g)로 산정하고, 출고 전에 완성품 사진으로 먼저 확인하실 수 있습니다.</p><p><br></p><p>(연마·도색 같은 후가공은 하지 않습니다.)</p><p><br></p><p><b>▶ <a href="https://ur-team.com/contact/?utm_source=naver_blog&amp;utm_medium=blog&amp;utm_campaign=2026-12-04-3d-printing-ironing-top-surface" target="_blank">파일 보내고 견적 받기 (상담 신청)</a></b></p><p><a href="https://ur-team.com/contact/?utm_source=naver_blog&amp;utm_medium=blog&amp;utm_campaign=2026-12-04-3d-printing-ironing-top-surface" target="_blank">ur-team.com/contact/</a></p><p><br></p><p><span style="font-size:13px;color:#777777">원문: <a href="https://ur-team.com/blog/2026-12-04-3d-printing-ironing-top-surface/?utm_source=naver_blog&amp;utm_medium=blog&amp;utm_campaign=2026-12-04-3d-printing-ironing-top-surface" target="_blank">ur-team.com/blog/2026-12-04-3d-printing-ironing-top-surface/</a></span></p></div></div>
+<p class="muted">파란 글자 링크에는 utm 꼬리표(utm_source=naver_blog · utm_campaign=2026-12-04-3d-printing-ironing-top-surface)가 붙어 있어, 이 글을 보고 문의하면 관리자 문의함에 '네이버 블로그'로 보여요.</p>
+</section>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script type="application/json" id="kit-data">{"id":"2026-12-05-3d-printing-ironing-top-surface","title":"3D프린팅 윗면 매끈하게 만드는 법, 아이언싱 설정 정리 (FDM 출력 팁)","tags":["3D프린팅","3D프린터","3D출력","출력대행","아이언싱","FDM","슬라이서","뱀부랩","시제품제작","유어팀"],"text":"[사진: 3D프린팅 윗면 아이언싱]\n\n3D프린터로 뽑은 물건 윗면을 보면 결이 줄무늬처럼 보일 때가 있죠.\n\n뚜껑이나 명판처럼 눈에 잘 띄는 면이라면 더 신경 쓰이실 텐데요.\n\n이럴 때 쓰는 설정이 바로 '아이언싱(ironing)'입니다. 우리말로 하면 '다림질'이에요.\n\n오늘은 3D프린팅 아이언싱이 무엇인지, 어떤 면에 효과가 있고 무엇을 감수해야 하는지 정리해 보겠습니다.\n\n[사진: 맨 위 평평한 면을 노즐로 한 번 더 지나가며 줄 사이 홈을 메우는 아이언싱이에요.]\n\n■ 한 줄 요약\n\n· 아이언싱은 맨 위 평평한 면을 노즐로 한 번 더 지나가며 줄 사이 홈을 메우는 설정입니다.\n· 위를 향한 넓고 평평한 면에만 효과가 있습니다. 옆면·곡면의 층 결은 그대로예요.\n· 대신 출력 시간이 늘어납니다.\n\n■ 원리는 다림질과 같습니다\n\nFDM 3D프린터는 녹인 플라스틱 선을 나란히 깔아 한 층을 만들고, 그 층을 위로 쌓습니다.\n\n그래서 맨 위 층을 가까이 보면 선과 선 사이에 얕은 홈이 있어요. 빛을 비스듬히 받으면 이게 줄무늬로 보입니다.\n\n아이언싱을 켜면, 마지막 층을 다 깐 뒤 뜨거운 노즐이 같은 높이에서 아주 적은 재료만 내보내며 그 면을 다시 지나갑니다.\n\n노즐 끝이 표면을 누르고, 조금씩 나오는 재료가 홈을 메워 줍니다. 다리미로 천을 펴는 것과 비슷하죠.\n\n■ 효과가 있는 면, 없는 면\n\n효과가 큰 곳: 상자 뚜껑 윗면, 명판 바탕, 받침대 윗면처럼 위를 향한 넓고 평평한 면\n\n효과가 적은 곳: 경사면·곡면(계단처럼 쌓인 결이 남음), 옆면, 아주 좁은 글자 윗면\n\n옆면 줄무늬가 고민이라면 적층 높이와 출력 방향을 먼저 보는 게 맞습니다.\n\n■ 슬라이서에서 정하는 것 (Bambu Studio 기준)\n\n· 종류: 모든 윗면 / 가장 위 윗면만 / 속이 찬 모든 층 (기본값: 사용 안 함)\n· 유량: 다듬을 때 내보내는 재료 양 (기본 10%)\n· 선 간격: 0.1mm\n· 속도: 20mm/s\n· 무늬: 직선 왕복\n\n※ 슬라이서와 버전마다 이름과 기본값이 다를 수 있어요. 유량이 너무 높으면 오히려 울퉁불퉁해집니다. 중요한 면이라면 작은 시험 조각으로 먼저 확인하세요.\n\n■ 켜기 전에 알아둘 세 가지\n\n1) 시간이 늘어납니다. 윗면이 넓을수록 더요.\n2) 윗면 층 수가 충분해야 합니다. 속 채움 무늬가 비칠 만큼 얇으면 다듬어도 자국이 남아요.\n3) 전체 표면을 매끈하게 해 주는 기능은 아닙니다. 전체가 고르게 매끈해야 하면 레진을 빛으로 굳히는 SLA 방식이 더 맞을 수 있어요.\n\n▶ 우리 파일은 어떤 방식이 맞을지 궁금하시면\nhttps://ur-team.com/3d-printing/?utm_source=naver_blog&utm_medium=blog&utm_campaign=2026-12-04-3d-printing-ironing-top-surface\n\n■ 맡기기 전 점검표\n\n· ☐ 매끈해야 할 면이 어디인지 정하기 (그 면이 위를 향하게 눕힐 수 있는지)\n· ☐ 그 면이 정말 평평한지 3D 뷰어로 돌려 보기\n· ☐ 매끈함과 납기 중 무엇이 먼저인지 정하기\n\n[사진: 유어팀 작업실의 FDM 장비예요.]\n\n■ 유어팀은 이렇게 합니다\n\n유어팀은 FDM·SLA 장비 62대로 3D 모델링부터 출력까지 맡고 있어요.\n\n형상과 쓰임새를 보고 출력 방향과 아이언싱 여부를 정합니다. 특정 면이 매끈해야 하면 접수할 때 알려 주세요.\n\n견적은 출력 시간이 아니라 사용한 재료 무게(g)로 산정하고, 출고 전에 완성품 사진으로 먼저 확인하실 수 있습니다.\n\n(연마·도색 같은 후가공은 하지 않습니다.)\n\n▶ 파일 보내고 견적 받기 (상담 신청)\nhttps://ur-team.com/contact/?utm_source=naver_blog&utm_medium=blog&utm_campaign=2026-12-04-3d-printing-ironing-top-surface\n\n원문: https://ur-team.com/blog/2026-12-04-3d-printing-ironing-top-surface/?utm_source=naver_blog&utm_medium=blog&utm_campaign=2026-12-04-3d-printing-ironing-top-surface","images":[{"local":"/assets/img/blog/3d-printing-ironing-top-surface-cover.webp","name":"01-3d-printing-ironing-top-surface-cover.jpg"},{"local":"/assets/img/blog/3d-printing-ironing-top-surface-fig1.webp","name":"02-3d-printing-ironing-top-surface-fig1.jpg"},{"local":"/assets/img/p3/workshop-machine.webp","name":"03-workshop-machine.jpg"}]}</script>
+<script>(function(){
+var D=JSON.parse(document.getElementById("kit-data").textContent);
+var KEY="naverkit:posted:"+D.id;
+function toast(m){var t=document.getElementById("toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){t.hidden=true},2600)}
+function mark(b){b.classList.add("done");var o=b.getAttribute("data-label");b.textContent="✓ 복사했어요";setTimeout(function(){b.textContent=o;b.classList.remove("done")},2200)}
+// 예전 방식: 화면의 글을 골라 잡고 복사 명령. 서식(굵게 · 링크 · 사진)도 같이 간다
+function selectCopy(el){
+  try{var s=window.getSelection(),r=document.createRange();r.selectNodeContents(el);s.removeAllRanges();s.addRange(r);var ok=document.execCommand("copy");s.removeAllRanges();return ok}catch(e){return false}
+}
+function textCopy(t){
+  var a=document.createElement("textarea");a.value=t;a.setAttribute("readonly","");a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();
+  var ok=false;try{ok=document.execCommand("copy")}catch(e){}document.body.removeChild(a);return ok;
+}
+function copyText(t,b,msg){
+  var done=function(){mark(b);toast(msg)},fail=function(){if(textCopy(t))done();else toast("복사가 안 됐어요. 글자를 길게 눌러 직접 복사해 주세요")};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,fail);else fail();
+}
+function copyRich(b){
+  var html=document.getElementById("clip").innerHTML,text=D.text;
+  var done=function(){mark(b);toast("본문을 복사했어요. 네이버 글쓰기 본문 칸에 붙여 넣으세요")};
+  var fallback=function(){if(selectCopy(document.getElementById("clip")))done();else{toast("자동 복사가 막혔어요. 아래 미리보기를 길게 눌러 '전체 선택 → 복사' 해 주세요");document.getElementById("preview").scrollIntoView({behavior:"smooth"})}};
+  try{
+    if(navigator.clipboard&&window.ClipboardItem&&navigator.clipboard.write){
+      var item=new ClipboardItem({"text/html":new Blob([html],{type:"text/html"}),"text/plain":new Blob([text],{type:"text/plain"})});
+      navigator.clipboard.write([item]).then(done,fallback);return;
+    }
+  }catch(e){}
+  fallback();
+}
+document.addEventListener("click",function(e){
+  var b=e.target.closest("[data-act]");if(!b)return;var a=b.getAttribute("data-act");
+  if(a==="title")copyText(D.title,b,"제목을 복사했어요. 제목 칸에 붙여 넣으세요");
+  else if(a==="body")copyRich(b);
+  else if(a==="plain")copyText(D.text,b,"서식 없이 글자만 복사했어요");
+  else if(a==="tags")copyText(D.tags.map(function(t){return"#"+t}).join(" "),b,"태그를 복사했어요. 발행 창의 태그 칸에 붙여 넣으세요");
+  else if(a==="tags-comma")copyText(D.tags.join(", "),b,"쉼표로 나눈 태그를 복사했어요");
+  else if(a==="jpg")saveJpg(Number(b.getAttribute("data-i")),b);
+  else if(a==="zip")saveZip(b);
+});
+// 사진: 웹 사진(webp)을 어디서나 올라가는 JPG 로 바꿔 받는다
+function toJpg(src){
+  return fetch(src).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(bl){
+    return new Promise(function(ok,no){var im=new Image(),u=URL.createObjectURL(bl);im.onload=function(){
+      var c=document.createElement("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);URL.revokeObjectURL(u);
+      c.toBlob(function(j){j?ok(j):no()},"image/jpeg",0.92)};im.onerror=no;im.src=u});
+  });
+}
+function give(blob,name){var u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000)}
+function saveJpg(i,b){var p=D.images[i];b.disabled=true;toJpg(p.local).then(function(j){give(j,p.name);toast(p.name+" 받았어요")},function(){toast("사진을 바꾸지 못했어요. '원본 받기'를 눌러 주세요")}).then(function(){b.disabled=false})}
+// 묶음 파일(zip) — 라이브러리 없이 '압축 안 한 zip' 을 직접 만든다
+var CRC=(function(){var t=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){var c=0xFFFFFFFF;for(var i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zip(files){
+  var enc=new TextEncoder(),parts=[],cen=[],off=0;
+  files.forEach(function(f){
+    var nm=enc.encode(f.name),d=f.data,crc=crc32(d),h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint32(10,0x210000,true);
+    h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+    parts.push(h,nm,d);
+    var c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint32(12,0x210000,true);
+    c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cen.push(c,nm);off+=30+nm.length+d.length;
+  });
+  var size=cen.reduce(function(s,x){return s+x.byteLength},0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,size,true);e.setUint32(16,off,true);
+  return new Blob(parts.concat(cen,[e]),{type:"application/zip"});
+}
+function saveZip(b){
+  b.disabled=true;var o=b.textContent;b.textContent="사진 묶는 중…";
+  Promise.all(D.images.map(function(p){return toJpg(p.local).then(function(j){return j.arrayBuffer()}).then(function(a){return{name:p.name,data:new Uint8Array(a)}})}))
+  .then(function(fs){give(zip(fs),D.id+"-photos.zip");toast("사진 "+fs.length+"장을 묶어 받았어요")},function(){toast("묶음 받기가 안 됐어요. 아래에서 한 장씩 받아 주세요")})
+  .then(function(){b.disabled=false;b.textContent=o});
+}
+// 올렸어요 표시 — 이 기기에만 기억
+var cb=document.getElementById("posted");
+function paint(){document.getElementById("posted-card").classList.toggle("posted",cb.checked)}
+try{cb.checked=localStorage.getItem(KEY)==="1"}catch(e){}paint();
+cb.addEventListener("change",function(){try{cb.checked?localStorage.setItem(KEY,"1"):localStorage.removeItem(KEY)}catch(e){}paint();toast(cb.checked?"올린 글로 표시했어요":"표시를 지웠어요")});
+// 안내 탭(컴퓨터 / 휴대폰)
+var tabs=document.querySelectorAll("[data-tab]");
+function show(k){tabs.forEach(function(t){var on=t.getAttribute("data-tab")===k;t.setAttribute("aria-selected",on);document.getElementById("g-"+t.getAttribute("data-tab")).hidden=!on})}
+tabs.forEach(function(t){t.addEventListener("click",function(){show(t.getAttribute("data-tab"))})});
+show(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)?"phone":"pc");
+})();</script>
+</body>
+</html>

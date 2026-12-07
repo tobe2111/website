@@ -331,6 +331,8 @@
         say(L.off, false);
         return;
       }
+      // 방문 통계(구글 애널리틱스): 문의서 보냈다는 신호만 남긴다(이름 · 연락처는 보내지 않음)
+      try { window.gtag && gtag("event", "lead_submit", { lead_page: location.pathname }); } catch (e4) {}
       const btn = f.querySelector('button[type="submit"]');
       const label = btn?.textContent;
       if (btn) { btn.disabled = true; btn.textContent = L.sending; }
@@ -586,7 +588,10 @@
     const up = () => { drag = null; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
     addEventListener("resize", kick);
     new IntersectionObserver((es) => { seen = es[0].isIntersecting; last = 0; if (seen) kick(); }).observe(box);
-    setMode("fdm", true); fetchScene("fdm").then(() => fetchScene("sla")).catch(() => {});
+    // 모형 파일(약 330KB)은 그림이 화면 가까이 왔을 때 받는다 (위쪽만 보고 나가는 휴대폰 손님의 데이터 절약)
+    const start = () => { setMode("fdm", true); fetchScene("fdm").then(() => fetchScene("sla")).catch(() => {}); };
+    const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { near.disconnect(); start(); } }, { rootMargin: "200px 0px" });
+    near.observe(box);
   });
   // ── 3D프린팅: 온등 실조명 미리보기. 노즐이 지나가는 길(선분)을 직접 계산해 그린다
   //    형상 계산은 '온등 실조명 공방'의 것을 옮겼다: 다각형 고리 3층 + 그 사이를 지그재그로 건너는 실 3층을 한 단으로 쌓고, 단마다 조금씩 돌린다
@@ -884,6 +889,7 @@
         btn.disabled = false;
         if (!r || !(r.ok || r.status === 204)) return say(T.fail);
         try { localStorage.setItem(KEY, "1"); } catch (e2) {}
+        try { window.gtag && gtag("event", "lead_brochure", { lead_page: location.pathname }); } catch (e5) {}
         // 기다린 뒤에 새 창을 열면 휴대폰 브라우저가 막으므로, 손님이 직접 누르는 '열기' 단추를 보여 준다
         const done = document.createElement("div"); done.className = "bgate__done";
         const t = document.createElement("p"); t.textContent = EN ? "Thank you. Your brochure is ready." : "감사합니다. 소개서를 열어 보세요.";
@@ -1037,8 +1043,16 @@
 
 // ── 3D프린팅 용도별 · 특수 소재 페이지(p3x): 출력 그림은 화면 밖에 있으면 멈춘다 (CSS 움직임만 쓰고, 여기서는 멈춤 · 재개만)
 (() => {
-  const els = document.querySelectorAll(".p3x-stage, .p3x-proc");
+  const els = document.querySelectorAll(".p3x-stage, .p3x-proc, [data-rf-anim]"); // rf: 마케팅 AI 점검 · 페이백 그림도 같이
   if (!els.length || !("IntersectionObserver" in window)) return;
   const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("is-paused", !e.isIntersecting)), { rootMargin: "80px" });
   els.forEach((el) => io.observe(el));
 })();
+
+// 방문 통계(구글 애널리틱스): 전화 · 카카오톡 버튼을 누른 횟수 (어느 페이지에서 눌렀는지만)
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest("a[href]"); if (!a) return;
+  const h = a.getAttribute("href") || "";
+  const ev = h.startsWith("tel:") ? "call_click" : /pf\.kakao\.com|open\.kakao\.com/.test(h) ? "kakao_click" : "";
+  if (ev) try { window.gtag && gtag("event", ev, { lead_page: location.pathname }); } catch (e2) {}
+}, true);

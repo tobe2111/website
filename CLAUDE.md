@@ -54,10 +54,14 @@
 - **2026-11-30: 3D · Parts · SMT Stencil 권한 거절**(사유: JLC 누적 주문 $400 이상이 되면 다시 신청). 승인된 것은 JLC Balance 뿐.
   API 없이 쓰는 준비(2026-11-30): 손님 즉시 견적 창에 특수 소재(나일론 SLS · MJF · 316L · 알루미늄 · 투명 레진) '견적 요청' 줄, 문의함 '외주 생산 (JLC)' 계산기(서버와 같은 공식) · JLC 주문 번호 기록(`lead.ext`), 한눈에 'JLC 누적 주문 $/400' 막대(+ 즉시 견적 설정 `jlcBase`).
   2026-11-30 추가: 특수 소재 페이지 `/3d-printing/nylon · metal · clear-resin/`(한/영, `data-prefill` 단추가 견적 문의서를 채움), 견적 후속 알림(견적 보내고 3일 무응답 → 한눈에 · 문의함 '답 없는 견적' · 매일 정기 작업 `/api/sub/renew` 가 휴대폰 알림, '연락했어요'로 3일 미룸), 외주 주문 해외 단계 · 국제 송장(`lead.ext.stage · carrier · track · eta`, 주문 조회 6단계).
+  2026-12-07: **투명 레진은 유어팀 SLA 직접 출력**(보통 3~7일)으로 바뀜(사용자 확인). 제휴 생산은 나일론 · 금속 · 고정밀 특수 레진만. 즉시 견적 창의 투명 레진 줄은 '유어팀 직접 출력 · 견적 요청'.
   즉시 견적의 JLC 줄은 관리자 '즉시 견적'에서 꺼 둔 상태(`/api/quote/status` → jlc:false)라 손님 화면에는 유어팀 장비 가격만 나온다. 코드는 그대로 두고 재신청 · 승인 뒤 켠다.
-- **2026-12-07: 3D · JLC Balance 권한 Active**(PCB · Parts · SMT Stencil 은 심사 중). 즉시 견적의 JLC 응답 읽기를 실제 모양에 맞춤:
-  올리기 = `message` 가 파일 ID, `/file/result` = `finishFlag` · `threeDimensionsMaterials[{materialName, materialAccessId, enableFlag, materialColorList, materialDeliveryVOList}]`,
-  `/calculate` 는 모델 · 재질 · 색 · 납기 ID · fileName · shippingAddress 가 다 있어야 하고 답은 `tdpTotalMoney` · `expressDetailResults`(이름이 CA 로 시작하는 택배 = 내 계정 사용, 뺌). 켜고 끄기는 관리자 '즉시 견적'.
+- **2026-12-07: 3D 권한 승인**(같은 앱 `urteam`, 열쇠 그대로) · 관리자 '즉시 견적' 켬 → 손님 즉시 견적에 JLC 가격이 실제로 나온다.
+  실제 응답: 업로드 `{code:200, message:"<fileAccessId>", data:null}`(번호가 message 에 옴) · 분석 `data.threeDimensionsMaterials[]`(materialTechnicsName = SLS/MJF/SLM/BJ/WJP/SLA/FDM, materialColorList, materialDeliveryVOList, enableFlag · unableReason, modelAccessId, fileName).
+  가격 계산은 설명서대로 fileAccessId · fileName · itemName · itemCount · material/color/delivery/model id · **shippingAddress(한국은 taxVat 필수 → 사업자등록번호, Pages 변수 JLC_TAX_ID 로 바꿀 수 있음)**.
+  응답 `tdpTotalMoney` + `expressDetailResults` 중 가장 싼 배송(배송비 + 수수료 + DDP 관세) → DDP 면 우리 관부가세 % 생략. 손님 목록은 방식별 몇 개(나일론 · 금속 · 풀컬러 · 투명 레진 · 엔지니어링), 못 만드는 소재 · 일반 FDM · 일반 레진 제외.
+  잔액: `GET /overseas/openapi/jpay/customerJpayAccount/getAccountDetail`(GET 도 content-type 필요) → 관리자 한눈에 'JLC 선불 잔액'. 주문 만들기는 사장님 허락 전에는 만들지 않는다(설명서 PDF 는 사용자가 줌).
+- 2026-12-07: 사용자가 JLC Access · Secret Key 를 새로 바꿈 → Pages Secret 을 바꾼 뒤에는 **다시 배포해야** 적용된다(그 전까지 401 "signature verify failed"). 확인은 `/api/quote/upload` 에 작은 STL 을 올려 id 가 오는지.
 - **2026-12-07: 쇼핑몰은 하나** — shop.ur-team.com 은 이 저장소(`_worker.js` [shop] 구역)만. 아득 JLC 세션이 만든 `tobe2111/ur-shop` 은 배포하지 않는다.
 - **2026-12-07: JLC 자동 주문 (아득)** — 관리자 쇼핑몰 탭 'JLC 자동 주문' 카드 + 주문의 '공장 주문 준비' → 'JLC 견적 받기' → 'JLC 에 주문 넣기'(`/api/admin/jlcorder`, 사장님만).
   키트 부품 파일 ID 는 **비공개 dino-kits** `make_archive.py` 가 `견적/JLC_*.json` 에서 `jlc` 로 묶어 모델 아카이브 자동 갱신으로 보내고, `archiveSave` 가 KV `jlc:kits` 로 떼어 둔다(이 공개 저장소에는 없음).
@@ -92,7 +96,11 @@
   모델 파일은 공개 저장소에 절대 넣지 않는다.
 - 2026-11-30: **브랜드 제품 원가표**(관리자 → 모델 보관함 탭, `tobe2111` 만, KV `prod:`) — 자체 출력(g × 원/g) · 외주 JLC(USD → 관부가세 · 환율, 마진 없음) · 부품 줄로 개당 원가.
   '마진 계산기에서 보기'는 별도 저장소 `tobe2111/margin-calculator`(margin.ur-team.com, 공개 · 로그인 없음)로 `?n=제품명&p=원가` 만 넘긴다 — 원가 내역은 공개 쪽에 저장하지 않는다.
-  계획: JLC 3D API 승인 뒤 외주 줄의 USD 원가를 보관함 모델 파일로 자동 조회(`/api/quote/*` 재사용).
+  2026-12-07 완료: 외주 줄 '모델로 자동 계산' — 보관함(`vaultf:`) 또는 내 컴퓨터 파일 → `POST /api/admin/jlc/model` → `/api/admin/jlc/materials`(소재 전부 · 그램당 $ · 최소 금액 · 제작 시간 단가표) → `/api/admin/jlc/cost`(한 번에 맡길 수량의 실제 원가, 마진 없음, 손님 견적과 같은 `jlcPrice`).
+  JLC 가 관세까지 받으면(DDP) 줄에 `nd:1` → 관부가세 % 를 다시 더하지 않음. 줄 `src` = 어떤 파일 · 소재 · 수량 기준인지. 새 브랜드: KV `admin:brands`(`/api/admin/brands`, '+ 새 브랜드'), 서버는 `brandOk`(영문 소문자 2~20자).
+  즉시 견적 설정 화면: 마진 · 최소 금액만 앞에, 나머지는 '자세히', 예시 계산(원가 $10 + 배송 $5 → 손님 가격 · 남는 돈), `fxPad`(카드 해외결제 수수료 몫 %, 비우거나 0 이면 2%).
+  2026-12-07 **자동 원가(사람 손 없이)**: `costAuto` — 모델 보관함 파일마다 JLC 업로드 → 분석 → 방식(레진 · 나일론 · 금속 · 풀컬러)별 그램당 가장 싼 소재로 10개(`CA_QTY`) 실제 원가 → KV `ca:<보관함 번호>` + 원가표 `prod:auto-<번호>`(`auto:1`, 가장 싼 방식 한 줄, 사람이 넣은 판매가 · 다른 줄은 지킴).
+  돌리는 때: 보관함 저장(관리자 · VAULT_KEY 자동 보관) 직후 업로드, 원가표 열 때 4번, `/api/shop/track`(2시간) · `/api/sub/renew`(매일) 12번. 7일마다 다시 계산, 3번 실패하면 30일 쉼. 보관함에서 지우면 판매가 없는 자동 줄도 지움.
 - 2026-12-02: **모델 아카이브**(`/admin/archive/`, `tobe2111` 만) — 온등 106종 · 아득 JLC 24판을 사진 · 드라이브 폴더 · 업체 주문 메모(영 · 중)로 한 화면에.
   3D 파일은 구글 드라이브에 그대로 두고, 목록은 **비공개** `tobe2111/dino-kits` 의 `공통/모델아카이브/make_archive.py` 가 만든 `archive-data.json` 을
   페이지의 '목록 파일 올리기'로 KV `archive:data` 에 넣는다(`/api/admin/archive` GET · PUT). **이 저장소는 공개라 목록 · 사진 · 드라이브 주소를 여기 넣지 않는다.**
@@ -179,6 +187,16 @@
     사진 후기: 손님 브라우저가 1280px JPEG 로 줄여 3장까지 → KV `shop:rp:<주문번호>-<n>`(그림 그대로, 가린 후기 사진은 404) · `/api/shop/rphoto?id=`.
     업체 여러 곳: 쇼핑몰 주문 `o.fabs[]`(옛 `o.fab` 은 저절로 옮김, 10개까지, 같은 번호 = 고치기, `del` = 지우기 → 장부 줄 · JLC 누적도 뺌). jlc:usd 열쇠는 `shop:<주문>` 또는 `shop:<주문>:<업체 번호>`.
   - 2단계(JLC 3D API 승인 뒤): `shopPaid` 의 공장 주문 자리에서 견적 → 주문을 이어 붙인다. 실제 돈이 나가므로 관리자 설정으로 켜고 끄게 만든다.
+- 2026-12-07 **가격 기준 + 견적 비교를 한 장으로 합침**(사용자 요청): `/3d-printing/price/` = 맨 위 견적 비교 도구(`data-compare`, `app:true`) → 가격 기준 설명(`#calc`) → 비교 설명 → FAQ 12개. `/3d-printing/price-compare/`(한/영)는 site.json redirects 로 301. 영문은 `/en/3d-printing/price/`.
+  아래 줄의 price-compare 설명은 지금 price 페이지 이야기다.
+- 2026-12-07 **3D프린팅 외주 견적 비교** `/3d-printing/price-compare/`(한/영, `_routes.json` 제외 목록에 추가): 파일을 올리면 '견적 비교 중…' 단계(실제로 하는 일: 모델 분석 → 유어팀 장비 가격 → 제휴 공장 소재 → 배송 · 관부가세 비교 → 고르기) 뒤
+  추천(+최저가) · 최저가 · 가장 빠름 · 나일론 · 금속 최저가 카드와 전체 표 → '이 견적으로 상담 신청'(문의서 채움). 코드는 `p3-tools.js` 의 `runCompare`(`[data-compare]` 페이지에서만).
+  **비교 대상은 유어팀의 선택지(직접 출력 · 제휴 생산 · 배송)뿐 — 다른 업체 가격을 지어내지 않는다**(사용자와 합의, 표시광고법). 실제 다른 업체 견적은 나중에 사람이 확인한 공개 정보로만 넣는다.
+  검색어 방향: '3D프린팅 외주 · 외주 견적 · 출력 의뢰 · 업체 추천 · 출력소' + '가격을 숨기지 않는 즉시 견적'(차별점). '가격 · 비용'은 `/3d-printing/price/` 몫(겹치지 않게).
+  글: `2026-12-07-3d-printing-price-compare`(가격 비교 · 실제 예시 숫자), `2026-12-07-3d-printing-outsourcing-guide`(외주 맡기는 5단계). 장비 수는 62대(다른 세션이 바꿈), 투명 레진은 직접 출력이라 JLC 목록에서 8001 제외.
+- 2026-12-06 **3D 의뢰 후기**: 발송 · 완료 3D 주문(문의함 lead)에 손님이 주문 조회(`/order/`, 견적 번호 + 연락처 뒷자리)에서 별점 · 글 · 사진 3장 · 공개 동의 → KV `p3:r:<번호>`(기본 숨김).
+  사장님(`tobe2111`)만 관리자 문의함 '3D 의뢰 후기' 카드에서 공개 · 숨김 · 지우기, 공개분만 묶음 → `GET /api/p3/reviews` · 워커가 `/3d-printing/` HTML 의 FAQ 앞에 '실제 의뢰 후기' 를 끼움(0개면 구역 없음, 검색엔진 별점 JSON-LD 는 일부러 안 넣음: 자기 평가 정책).
+  매일 정기 작업이 발송 · 완료 5~30일 주문에 후기 부탁 문자 1번(알리고 열쇠 있을 때). 그래서 `_routes.json` 은 `/3d-printing/` 메인만 워커를 거치고 하위 페이지는 하나씩 제외 — 새 하위 페이지를 만들면 제외 목록에 한 줄 추가.
 - 2026-11-30: 관리자 계정(`tobe2111` · 추가 계정 `mechanic` 등 모두) 3D 도구 무제한 — 관리자 로그인 때 1년짜리 `ut_owner` 쿠키(Domain=ur-team.com, 서명 열쇠 = 관리자 비밀번호에서 나온 값)를 남기고 `/api/tools/use` · `/api/me` 가 통과시킨다.
   관리자 → 설정 · 백업 → '3D 도구 무제한' 카드에서 기기별로 켜고 끈다. 비밀번호를 바꾸면 모든 기기에서 풀린다.
 - 2026-11-30: GitHub Secret `TOOLS_CRON_KEY` 확인 — 수동 실행 응답 200(키 일치). 정기 작업은 **기본 갈래**(seocho)에 있어야 돌아서 `tools-sub-renew.yml` 을 그 갈래에도 넣음.

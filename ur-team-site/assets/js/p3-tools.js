@@ -20,7 +20,7 @@
   const IN = ["stl", "obj", "ply", "off", "3mf", "glb", "gltf", "amf", "step", "stp", "iges", "igs", "brep"];
   const say = (t, bad) => { const m = $("[data-msg]"); m.textContent = t; m.classList.toggle("is-bad", !!bad); };
 
-  // ── zip 읽기 · 쓰기 (3MF 는 zip 이다) ─────────────────────────────
+  // ── zip 읽기 · 쓰기 (3MF는 zip 이다) ─────────────────────────────
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   const crc32 = (u8) => { let c = ~0; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
   const inflate = async (u8) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
@@ -55,7 +55,7 @@
   }
 
   // ── 읽기: 모두 부품 목록 [{ name, pos: Float32Array(xyz…), idx: Uint32Array(삼각형 3개씩) }] 로 ─────
-  // 한 파일에 물체가 여럿 든 경우(3MF 의 여러 물체, OBJ 의 o/g 묶음, glTF 의 여러 노드, 문자 STL 의 여러 solid)를 부품으로 나눠 둔다
+  // 한 파일에 물체가 여럿 든 경우(3MF의 여러 물체, OBJ의 o/g 묶음, glTF 의 여러 노드, 문자 STL의 여러 solid)를 부품으로 나눠 둔다
   const mesh = (pos, idx) => ({ pos: pos instanceof Float32Array ? pos : new Float32Array(pos), idx: idx instanceof Uint32Array ? idx : new Uint32Array(idx) });
   const part = (name, m) => Object.assign(m, { name: String(name || "").trim() });
   // ── 부품 색: 파일에 든 색 > 이름에 적힌 색(검정 · 투명 …) > 구분 색. 사람이 고르면 그 색 ──────────
@@ -96,7 +96,7 @@
   const rgbKey = (r, g, b, a = 1) => "#" + hx2(r) + hx2(g) + hx2(b) + (a < 1 ? hx2(a) : "");
   const qKey = (r, g, b) => rgbKey(Math.round(r * 31) / 31, Math.round(g * 31) / 31, Math.round(b * 31) / 31); // 비슷한 색은 한 묶음
   const lin2s = (v) => Math.pow(Math.max(0, v), 1 / 2.2), s2lin = (v) => Math.pow(Math.max(0, v), 2.2);
-  function weld(pos) { // 같은 자리의 꼭짓점을 하나로 (STL 은 삼각형마다 꼭짓점을 따로 적는다)
+  function weld(pos) { // 같은 자리의 꼭짓점을 하나로 (STL은 삼각형마다 꼭짓점을 따로 적는다)
     const n = pos.length / 3, map = new Map(), out = [], idx = new Uint32Array(n);
     for (let i = 0; i < n; i++) {
       const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], k = Math.round(x * 1e4) + "," + Math.round(y * 1e4) + "," + Math.round(z * 1e4);
@@ -208,7 +208,7 @@
     return byColor("", mesh(pos, idx), keys);
   }
   const xmlDoc = (t) => new DOMParser().parseFromString(t, "application/xml");
-  // 3MF 의 3×4 변환(행 벡터): a 를 먼저, b 를 나중에
+  // 3MF의 3×4 변환(행 벡터): a 를 먼저, b 를 나중에
   const T3 = (a, b) => [
     a[0] * b[0] + a[1] * b[3] + a[2] * b[6], a[0] * b[1] + a[1] * b[4] + a[2] * b[7], a[0] * b[2] + a[1] * b[5] + a[2] * b[8],
     a[3] * b[0] + a[4] * b[3] + a[5] * b[6], a[3] * b[1] + a[4] * b[4] + a[5] * b[7], a[3] * b[2] + a[4] * b[5] + a[5] * b[8],
@@ -241,7 +241,7 @@
     // 칠한 면(paint_color · mmu_segmentation): 나뉘지 않은 면이면 필라멘트 번호를 읽는다
     const paintN = (h) => { if (!h) return 0; const c = parseInt(h[h.length - 1], 16); if (c & 3) return 0; let st = c >> 2; if (st === 3 && h.length > 1) st = 3 + parseInt(h[h.length - 2], 16); return st; };
     let unit = 1;
-    for (const n of names) { // 프로젝트 3MF 는 물체를 다른 .model 파일에 나눠 두기도 한다
+    for (const n of names) { // 프로젝트 3MF는 물체를 다른 .model 파일에 나눠 두기도 한다
       const doc = xmlDoc(new TextDecoder().decode(await files[n])), mats = {};
       for (const g of doc.getElementsByTagName("*")) {
         const t = g.localName;
@@ -433,7 +433,7 @@
     return { mn, mx, size: mx.map((v, k) => v - mn[k]), vol, signed, area, open, tris: I.length / 3, verts: P.length / 3, solid, est };
   }
 
-  // ── 쓰기: 부품 목록을 받는다. 3MF · OBJ · GLB · 문자 STL 은 부품을 따로 담고, 나머지는 하나로 합친다 ─────
+  // ── 쓰기: 부품 목록을 받는다. 3MF · OBJ · GLB · 문자 STL은 부품을 따로 담고, 나머지는 하나로 합친다 ─────
   const enc = new TextEncoder(), f6 = (v) => +v.toFixed(5);
   const xmlEsc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const label = (p, i) => (p.name || `part ${i + 1}`).replace(/[\r\n]+/g, " ");
@@ -617,7 +617,7 @@
     await paint();
     try {
       const list = [], mtl = {};
-      for (const f of files) if (/\.mtl$/i.test(f.name)) readMTL(await f.text(), mtl); // OBJ 와 같이 고른 재질 파일(색)
+      for (const f of files) if (/\.mtl$/i.test(f.name)) readMTL(await f.text(), mtl); // OBJ와 같이 고른 재질 파일(색)
       files = files.filter((f) => !/\.mtl$/i.test(f.name)); if (!files.length) throw new Error(EN ? "Please choose the .obj together with the .mtl file." : ".mtl 은 색 정보 파일입니다. .obj 파일과 함께 골라 주세요.");
       for (const f of files) {
         const ext = f.name.split(".").pop().toLowerCase(), stem = f.name.replace(/\.[^.]+$/, "");
@@ -638,13 +638,14 @@
       if (loose) $("[data-islands]").textContent = L.splitN(loose + parts.length);
       say(parts.length > 1 ? L.manyParts(parts.length) : L.done);
       busy(false);
-      setTimeout(() => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); }, 350);
+      if (!root.hasAttribute("data-compare")) setTimeout(() => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); }, 350);
     } catch (e) { busy(false); say(L.fail + (e.message || e), true); }
   }
   function use(list, name, quiet) { // 읽은 부품(또는 만든 모델)을 화면에 올린다
     parts = list; parts.forEach((p) => { p.on = true; if (!p.col) p.autoCol = p.fileCol || nameColor(p.name) || null; }); scaleNow = 1; if ($("[data-resize]")) $("[data-resize]").value = 100;
     baseName = name; upload(); refresh(); root.classList.add("is-ready"); offer(false);
     if (!quiet) beacon("open");
+    if (root.hasAttribute("data-compare")) setTimeout(runCompare, 250); // 견적 비교 페이지: 파일을 열면 바로 비교
   }
   // 키링 · 리토판 만들기(p3-gen.js)가 만든 모델을 받는다
   root.addEventListener("p3:mesh", (e) => { const m = e.detail; paid = false; use([part(m.name, mesh(m.pos, m.idx))], m.file || m.name, true); say(m.msg || L.done); });
@@ -868,9 +869,11 @@
     try {
       const k = "p3-b:" + ev + ":" + location.pathname; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1");
       navigator.sendBeacon?.(`/api/t?e=${ev}&p=${encodeURIComponent(location.pathname)}`);
+      // 구글 애널리틱스: 파일 열기 · 내려받기 · 견적 보기 · 견적 상담 누름 (같은 페이지에서 한 번만)
+      window.gtag && gtag("event", "p3_" + ev, { lead_page: location.pathname });
     } catch (e) {}
   }
-  // ── 견적 문의로 넘어갈 때 지금 보는 모델을 3MF 로 묶어 문의서에 붙인다 (브라우저 안 저장소 IndexedDB 를 거친다) ──
+  // ── 견적 문의로 넘어갈 때 지금 보는 모델을 3MF로 묶어 문의서에 붙인다 (브라우저 안 저장소 IndexedDB 를 거친다) ──
   const idb = () => new Promise((ok, no) => { const r = indexedDB.open("ut-p3", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   async function handoff() {
     const on = chosen(); if (!on.length) return;
@@ -895,9 +898,9 @@
     own: "유어팀 직접 출력", partner: "제휴 생산", na: "이 모델로는 불가", wait: "다른 소재 가격을 확인하는 중…", none: "아직 계산할 수 있는 소재가 없습니다. 파일을 보내 주시면 바로 견적해 드립니다.",
     note: "배송비 · 관부가세 포함 금액입니다. 자동 계산한 참고 금액이며, 파일 검토 후 확정해 드립니다. 상세한 견적은 문의 부탁드립니다.", won: "원", d1: "3~7일" };
   // 장비에 없는 소재: 연결 전에는 가격 대신 '견적 요청'으로 보여 주고, 고르면 그 소재로 문의서를 채운다
-  const SPECIAL = EN ? [["Nylon PA12 · SLS", "Strong, slightly flexible functional parts"], ["Nylon PA12 · MJF", "Fine detail, dense surface"], ["Stainless steel 316L · metal", "Metal parts, high strength"], ["Aluminium AlSi10Mg · metal", "Light metal parts"], ["Clear / high-detail resin", "Transparent or very fine models"]]
-    : [["나일론 PA12 · SLS", "튼튼하고 약간 휘는 기능 부품"], ["나일론 PA12 · MJF", "정밀하고 표면이 매끈함"], ["스테인리스 316L · 금속", "금속 부품, 높은 강도"], ["알루미늄 AlSi10Mg · 금속", "가벼운 금속 부품"], ["투명 · 고정밀 레진", "투명하거나 아주 섬세한 모델"]];
-  const specialRows = () => SPECIAL.map(([label, why]) => ({ label, how: `${QL.partner} · ${why}`, days: (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, ask: true }));
+  const SPECIAL = EN ? [["Nylon PA12 · SLS", "Strong, slightly flexible functional parts"], ["Nylon PA12 · MJF", "Fine detail, dense surface"], ["Stainless steel 316L · metal", "Metal parts, high strength"], ["Aluminium AlSi10Mg · metal", "Light metal parts"], ["Clear resin · SLA", "See-through parts, printed in-house", 1], ["High-detail specialty resin", "Very fine models"]]
+    : [["나일론 PA12 · SLS", "튼튼하고 약간 휘는 기능 부품"], ["나일론 PA12 · MJF", "정밀하고 표면이 매끈함"], ["스테인리스 316L · 금속", "금속 부품, 높은 강도"], ["알루미늄 AlSi10Mg · 금속", "가벼운 금속 부품"], ["투명 레진 · SLA", "속이 비치는 부품, 유어팀 직접 출력", 1], ["고정밀 특수 레진", "아주 섬세한 모델"]];
+  const specialRows = () => SPECIAL.map(([label, why, own]) => ({ label, how: own ? why : `${QL.partner} · ${why}`, days: own ? QL.d1 : (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, ask: true }));
   const OWN = [["pla", "FDM · PLA"], ["petg", "FDM · PETG"], ["abs", "FDM · ABS"], ["asa", "FDM · ASA"], ["tpu", "FDM · TPU"], ["resin", EN ? "SLA · Resin" : "SLA · 레진"]];
   let qdlg = null, qrun = 0, qcache = { key: "", id: "", opts: null };
   function qbtn() {
@@ -977,9 +980,88 @@
       draw(false);
     } catch (e) { if (run === qrun) { body.textContent = ""; body.appendChild(qtable(rows, false)); } }
   }
+  // ── 견적 비교 (/3d-printing/price/): 실제로 하는 일을 단계별로 보여 주고, 가장 싼 · 빠른 · 추천 선택을 고른다 ──
+  // 비교 대상은 다른 업체가 아니라 유어팀의 선택지(직접 출력 장비 · 제휴 공장 소재 · 배송 경로)다 — 화면 문구도 그대로 말한다
+  const CMP = $("[data-compare-out]");
+  const CL = EN ? { steps: ["Reading your model (size, volume, surface)", "Pricing on our 62 in-house FDM · SLA printers (incl. clear resin)", "Checking partner-factory materials (nylon, metal, full colour, specialty resin)", "Comparing partner prices with shipping and duties", "Picking the cheapest, the fastest and our pick"],
+      cheap: "Lowest price", fast: "Fastest", pick: "Our pick", pickWhy: "Made in-house, checked before printing", ask: "Talk to us about this quote", kakao: "Chat on KakaoTalk", all: "All options", qty: "Quantity", none: "Prices are not set yet — send the file and we will quote it.", days: "days", note: "Estimates including shipping and duties. We confirm the final price after reviewing your file." }
+    : { steps: ["모델 분석 (크기 · 부피 · 겉넓이)", "유어팀 장비 62대(FDM · SLA · 투명 레진) 가격 계산", "제휴 공장 소재 확인 (나일론 · 금속 · 풀컬러 · 특수 레진)", "제휴 생산 가격 · 배송 · 관부가세 비교", "가장 저렴 · 가장 빠름 · 추천 고르기"],
+      cheap: "가장 저렴", fast: "가장 빠름", pick: "유어팀 추천", pickWhy: "직접 출력 · 출력 전 파일 검토", ask: "이 견적으로 상담 신청", kakao: "카카오톡 상담", all: "모든 선택지", qty: "수량", none: "아직 계산할 수 있는 가격이 없습니다. 파일을 보내 주시면 바로 견적해 드립니다.", days: "일", note: "배송비 · 관부가세 포함 예상 금액입니다. 파일 검토 후 확정 금액을 드립니다." };
+  const firstDay = (t) => +((String(t).match(/\d+/) || [99])[0]);
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function runCompare() {
+    if (!CMP || !parts.length || !info) return;
+    const run = ++qrun, qty = Math.max(1, Math.min(1000, Math.round(+($("[data-cmp-qty]") || {}).value || 1)));
+    CMP.hidden = false; CMP.textContent = "";
+    const stt = d.createElement("p"); stt.className = "cmp-status is-run"; stt.setAttribute("role", "status"); stt.innerHTML = '<i class="tl__spin" aria-hidden="true"></i><span></span>';
+    stt.querySelector("span").textContent = EN ? "Comparing quotes…" : "견적 비교 중…"; CMP.appendChild(stt);
+    $("[data-cmp-empty]") && ($("[data-cmp-empty]").hidden = true);
+    const ol = d.createElement("ol"); ol.className = "cmp-steps"; CMP.appendChild(ol);
+    const li = CL.steps.map((t) => { const x = d.createElement("li"); x.textContent = t; ol.appendChild(x); return x; });
+    const step = async (i, note) => { li.forEach((x, k) => x.classList.toggle("is-on", k === i)); if (i > 0) { li[i - 1].classList.add("is-done"); } if (note != null && i > 0) li[i - 1].dataset.note = note; await pause(450); return run === qrun; };
+    CMP.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!(await step(0))) return;
+    await priceReady;
+    const own = ownRows(qty).map((r) => ({ ...r, own: true, days: r.days }));
+    if (!(await step(1, `${fmt(info.vol / 1000, 1)} cm³`))) return;
+    if (!(await step(2, own.length ? (EN ? `${own.length} options` : `${own.length}가지`) : ""))) return;
+    let partner = [];
+    if (QS.jlc) {
+      try {
+        const q = await partnerOpts(); if (run !== qrun) return;
+        const opts = (q.opts || []).filter((o) => o.ok).slice(0, 10);
+        if (!(await step(3, EN ? `${opts.length} materials` : `소재 ${opts.length}가지`))) return;
+        partner = opts.map((o) => ({ label: o.name + (o.colorName ? ` · ${o.colorName}` : ""), how: QL.partner + (o.process ? ` · ${o.process}` : ""), days: (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, o }));
+        for (let i = 0; i < partner.length; i += 3) {
+          await Promise.all(partner.slice(i, i + 3).map(async (r) => {
+            try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; if (pr.days) r.days = pr.days + (EN ? " days" : "일"); } catch (e) { r.krw = 0; }
+          }));
+          if (run !== qrun) return;
+        }
+        partner = partner.filter((r) => r.krw > 0);
+      } catch (e) { partner = []; }
+    } else if (!(await step(3, ""))) return;
+    if (!(await step(4, partner.length ? (EN ? `${partner.length} prices` : `가격 ${partner.length}개`) : ""))) return;
+    li[4].classList.add("is-done"); li[4].classList.remove("is-on");
+    const all = own.concat(partner).filter((r) => r.krw > 0);
+    stt.classList.remove("is-run"); stt.querySelector("i").remove();
+    stt.querySelector("span").textContent = EN ? `Comparison done · ${all.length} options` : `비교 완료 · ${all.length}가지 선택지`;
+    const box = d.createElement("div"); box.className = "cmp-res"; CMP.appendChild(box);
+    if (!all.length) { const p = d.createElement("p"); p.textContent = CL.none; box.appendChild(p); }
+    else {
+      const cheap = all.reduce((a, b) => (b.krw < a.krw ? b : a)), fast = all.reduce((a, b) => (firstDay(b.days) < firstDay(a.days) || (firstDay(b.days) === firstDay(a.days) && b.krw < a.krw) ? b : a));
+      const pick = own.length ? own.reduce((a, b) => (b.krw < a.krw ? b : a)) : cheap;
+      const low = (re) => partner.filter((r) => re.test(r.how)).reduce((a, b) => (!a || b.krw < a.krw ? b : a), null);
+      // 카드는 서로 다른 선택지만: 추천(+최저가면 함께 표시) · 최저가 · 가장 빠름 · 나일론 · 금속 최저가
+      const list = [[pick === cheap ? `${CL.pick} · ${CL.cheap}` : CL.pick, pick, CL.pickWhy]];
+      if (cheap !== pick) list.push([CL.cheap, cheap, ""]);
+      if (fast !== pick && fast !== cheap) list.push([CL.fast, fast, ""]);
+      const ny = low(/나일론|nylon/i), mt = low(/금속|metal/i);
+      if (ny) list.push([EN ? "Nylon, lowest" : "나일론 최저가", ny, EN ? "Tough functional parts" : "튼튼한 기능 부품"]);
+      if (mt && list.length < 4) list.push([EN ? "Metal, lowest" : "금속 최저가", mt, EN ? "Metal strength" : "금속 강도"]);
+      const cards = d.createElement("div"); cards.className = "cmp-cards";
+      for (const [k, r, why] of list.slice(0, 4)) {
+        const c = d.createElement("article"); c.className = "cmp-card" + (r === pick ? " is-pick" : "");
+        c.innerHTML = `<p class="cmp-k"></p><b class="cmp-p"></b><p class="cmp-m"></p><p class="cmp-d"></p>`;
+        c.querySelector(".cmp-k").textContent = k; c.querySelector(".cmp-p").textContent = wonFmt(r.krw);
+        c.querySelector(".cmp-m").textContent = `${r.label} · ${r.how}`; c.querySelector(".cmp-d").textContent = `${r.days}${why ? " · " + why : ""}`;
+        const bt = d.createElement("button"); bt.type = "button"; bt.className = "btn " + (r === pick ? "btn--blue" : "btn--ghost"); bt.textContent = CL.ask; bt.addEventListener("click", () => { beacon("lead"); choose(r, qty); }); c.appendChild(bt);
+        cards.appendChild(c);
+      }
+      box.appendChild(cards);
+      const h = d.createElement("h3"); h.className = "cmp-h"; h.textContent = CL.all; box.appendChild(h);
+      box.appendChild(qtable(all.sort((a, b) => a.krw - b.krw), false));
+      const tb = box.querySelector(".tl__qt"); if (tb) tb.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => beacon("lead")));
+    }
+    const ft = d.createElement("div"); ft.className = "cmp-foot";
+    ft.innerHTML = `<p class="tl__small"></p><a class="btn btn--ghost" target="_blank" rel="noopener" href="https://pf.kakao.com/_AITdn/chat"></a>`;
+    ft.querySelector("p").textContent = CL.note; ft.querySelector("a").textContent = CL.kakao; box.appendChild(ft);
+    beacon("quote");
+  }
+  { const qi = $("[data-cmp-qty]"); if (qi) { let t = 0; qi.addEventListener("input", () => { clearTimeout(t); t = setTimeout(runCompare, 600); }); } }
   function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); fillQuote(); beacon("quote"); }
-  function choose(r) {
-    const qty = Math.max(1, Math.round(+qdlg.querySelector("input").value || 1));
+  function choose(r, q) {
+    const qty = q || Math.max(1, Math.round(+(qdlg ? qdlg.querySelector("input").value : 1) || 1));
     try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = `${baseName} · ${r.label} (${r.how}) ${qty}${EN ? " pcs" : "개"} · ` + (r.ask ? (EN ? "special material, please quote" : "특수 소재 견적 요청") : `${EN ? "instant quote" : "즉시 견적"} ${wonFmt(r.krw)}`); sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
     const go = () => { location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; };
     Promise.race([handoff(), new Promise((res) => setTimeout(res, 4000))]).catch(() => {}).finally(go);

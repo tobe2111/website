@@ -1,7 +1,8 @@
 {
   "name": "유어팀",
-  "fullTitle": "유어팀 UrTeam | AX 컨설팅 · 마케팅 · 유통 · 수출 파트너",
-  "description": "AI · 자동화로 일하는 방식을 바꾸는 AX 컨설팅과, 그 자동화로 운영하는 마케팅 · 국내 유통 · 해외 수출까지 한 팀이 맡습니다. 고객사의 순수익을 목표로 일하는 유어팀입니다.",
+  "ga": "G-H6GE4BJ57P",
+  "fullTitle": "유어팀 UrTeam | 네이버 광고 AI 자동화 · 마케팅 대행 파트너",
+  "description": "유어팀은 네이버 · 구글 · 메타 광고와 병원 마케팅을 맡는 마케팅 대행 파트너입니다. 네이버 검색광고는 AI가 매일 자동으로 운영하고 대행비는 0원, 쓴 광고비 일부는 페이백합니다. 국내 유통 · 해외 수출 · 3D프린팅도 함께 운영합니다.",
   "url": "https://ur-team.com",
   "ogImage": "/assets/img/og.jpg",
   "phone": "0503-7151-4726",
@@ -22,6 +23,8 @@
     "ceo": "정지원",
     "ceoEn": "Jiwon Jung",
     "businessNumber": "479-09-02930",
+    "foundingDate": "2024",
+    "numberOfEmployees": 8,
     "logo": {
       "url": "/assets/img/urteam_black.png",
       "width": 760,
@@ -70,6 +73,8 @@
     "retentionDays": 365
   },
   "redirects": {
+    "/3d-printing/price-compare": "/3d-printing/price/",
+    "/en/3d-printing/price-compare": "/en/3d-printing/price/",
     "/marketing/ad-report": "/marketing/ai-marketing/",
     "/home": "/",
     "/kr/distribution": "/distribution/",
@@ -162,8 +167,8 @@
     },
     "en": {
       "name": "UrTeam",
-      "fullTitle": "UrTeam | Distribution, Export and Marketing Partner",
-      "description": "One team designs your domestic distribution, global export and marketing. UrTeam works toward your net profit, not just revenue.",
+      "fullTitle": "UrTeam | Marketing, 3D Printing, Distribution and Export in Korea",
+      "description": "UrTeam is a Korean company running AI-operated Naver ad marketing, 3D printing with 62 FDM and SLA printers, and distribution and export, each with its own team.",
       "formOffText": "Online submissions are not open yet. Please reach us by KakaoTalk or phone (+82 503-7151-4726).",
       "blogEmpty": "Our English articles are on the way. Please check back soon.",
       "blogDefaultCategory": "News"

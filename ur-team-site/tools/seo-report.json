@@ -1,0 +1,317 @@
+{
+ "date": "2026-12-07",
+ "score": 100,
+ "pages": 560,
+ "counts": {},
+ "hubs": [
+  {
+   "kw": "3D프린팅",
+   "url": "/3d-printing/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 186,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "3D프린팅 견적",
+   "url": "/3d-printing/",
+   "inTitle": false,
+   "inH1": false,
+   "faq": true,
+   "inbound": 186,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "3D프린팅 가격",
+   "url": "/3d-printing/price/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 145,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "3D 모델링 대행",
+   "url": "/3d-printing/",
+   "inTitle": false,
+   "inH1": false,
+   "faq": true,
+   "inbound": 186,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "3D프린팅 시제품",
+   "url": "/3d-printing/prototype/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 6,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "3D프린팅 소량 생산",
+   "url": "/3d-printing/small-batch/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 6,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "3D프린팅 출력 대행",
+   "url": "/3d-printing/",
+   "inTitle": false,
+   "inH1": false,
+   "faq": true,
+   "inbound": 186,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "시제품 3D프린팅 대행",
+   "url": "/3d-printing/prototype/",
+   "inTitle": false,
+   "inH1": false,
+   "faq": true,
+   "inbound": 6,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "네이버 마케팅",
+   "url": "/marketing/naver-marketing/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 167,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "네이버 검색광고",
+   "url": "/marketing/naver/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 51,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "AI 마케팅",
+   "url": "/marketing/ai-marketing/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 165,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "마케팅 대행",
+   "url": "/marketing/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 47,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "네이버 광고 대행",
+   "url": "/marketing/naver-marketing/",
+   "inTitle": false,
+   "inH1": false,
+   "faq": true,
+   "inbound": 167,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "검색광고 대행",
+   "url": "/marketing/naver/",
+   "inTitle": true,
+   "inH1": false,
+   "faq": true,
+   "inbound": 51,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "블로그 마케팅 대행",
+   "url": "/marketing/blog-marketing/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 30,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "구글 광고 대행",
+   "url": "/marketing/google/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 40,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "인스타그램 광고 대행",
+   "url": "/marketing/meta/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 21,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "병원 마케팅 대행",
+   "url": "/marketing/hospital/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 47,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "당근마켓 광고 대행",
+   "url": "/marketing/daangn/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 20,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "체험단 마케팅 대행",
+   "url": "/marketing/experience/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 13,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "플레이스 마케팅 대행",
+   "url": "/marketing/place/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 34,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  },
+  {
+   "kw": "기사 송출 대행",
+   "url": "/marketing/press/",
+   "inTitle": true,
+   "inH1": false,
+   "faq": true,
+   "inbound": 8,
+   "inLlms": true,
+   "rivals": [],
+   "missing": [],
+   "alsoMissing": []
+  }
+ ],
+ "stale": 313,
+ "staleSample": [
+  {
+   "url": "/blog/2026-08-06-transparent-3d-printing/",
+   "lastmod": "2026-08-06"
+  },
+  {
+   "url": "/blog/2026-08-04-momcafe-daangn-local-marketing/",
+   "lastmod": "2026-08-04"
+  },
+  {
+   "url": "/blog/2026-08-03-non-covered-fee-notice/",
+   "lastmod": "2026-08-03"
+  },
+  {
+   "url": "/blog/2026-07-31-3d-printing-pin-socket-joint/",
+   "lastmod": "2026-07-31"
+  },
+  {
+   "url": "/blog/2026-07-30-naver-search-ads-report-reading/",
+   "lastmod": "2026-07-30"
+  },
+  {
+   "url": "/blog/2026-07-24-3d-printing-reorder-records/",
+   "lastmod": "2026-07-24"
+  },
+  {
+   "url": "/blog/2026-07-23-render-image-vs-printable-3d-model/",
+   "lastmod": "2026-07-23"
+  },
+  {
+   "url": "/blog/2026-07-21-brand-identity-one-sentence/",
+   "lastmod": "2026-07-21"
+  },
+  {
+   "url": "/blog/2026-07-20-send-large-3d-files/",
+   "lastmod": "2026-07-20"
+  },
+  {
+   "url": "/blog/2026-07-13-overseas-buyer-first-email/",
+   "lastmod": "2026-07-13"
+  }
+ ],
+ "todo": [],
+ "all": []
+}

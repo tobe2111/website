@@ -46,7 +46,8 @@ const xml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const partial = (lang, name) => {
   const f = join(LANGS[lang].dir, "partials", name + ".html");
   if (!existsSync(f)) throw new Error(`${lang}: partials/${name}.html 이 없습니다 (언어마다 따로 둡니다)`);
-  return readFileSync(f, "utf8");
+  // rf- 조각은 다른 rf- 조각을 품을 수 있다 (움직이는 그림 묶음)
+  return readFileSync(f, "utf8").replace(/<!--@\s*(rf-[\w-]+)\s*-->/g, (_, n) => partial(lang, n));
 };
 const FRONT = /^<!--\s*(\{[\s\S]*?\})\s*-->\s*/;
 const metaOf = (raw, file) => {
@@ -285,7 +286,7 @@ const BLOG_NAME = { ko: "유어팀 블로그", en: "UrTeam Insights" };
 // 검색엔진 · AI 가 "누가 · 무엇을 · 어디서" 를 기계로 읽게 한다. 회사 정보는 site.json 의 org 에서 온다.
 const SERVICE = /^\/(ax|distribution|export|marketing|3d-printing|homepage)\/([\w-]+\/)?$/;
 // 회사의 큰 사업 분야 (회사 정보의 '서비스 목록'과 llms.txt 의 '사업 분야'에 쓴다). 그 언어에 있는 페이지만 나온다
-const LINES = ["/ax/", "/distribution/", "/marketing/", "/3d-printing/", "/3d-tools/"]; // 홈페이지 제작은 2026-12 잠시 가림(페이지는 토스 심사용으로 남김)
+const LINES = ["/marketing/", "/3d-printing/", "/3d-tools/", "/distribution/"]; // 2026-12: AI 마케팅 · 3D프린팅을 앞에. 홈페이지 제작 · AX 컨설팅은 가림(페이지는 noindex 로 남김)
 const AREA = {
   "/distribution/": { ko: ["대한민국", "미국", "인도", "중국", "동남아시아", "중동", "일본", "유럽"], en: ["South Korea", "United States", "India", "China", "Southeast Asia", "Middle East", "Japan", "Europe"] },
   "/marketing/global-patients/": { ko: ["대한민국", "중국"], en: ["South Korea", "China"] },
@@ -294,6 +295,15 @@ const AREA = {
 const kst = (d) => (/^\d{4}-\d\d-\d\d$/.test(d) ? `${d}T09:00:00+09:00` : d);
 const intlPhone = (p) => "+82-" + String(p).replace(/^0/, "");
 const ORG_ID = BASE + "/#organization";
+// 두 사업부 (회사 정보 JSON-LD · llms.txt 가 함께 쓴다). 숫자 · 조건은 각 페이지에 적힌 그대로
+const DIVISIONS = [
+  { id: "marketing", hub: "/marketing/",
+    ko: { name: "유어팀 AI 마케팅 사업부", desc: "네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 광고 운영. 검색광고 대행비 0원, 쓴 광고비 일부 페이백. 바꾼 내용은 모두 기록되고 되돌릴 수 있습니다." },
+    en: { name: "UrTeam AI Marketing Division", desc: "Naver search ads checked and adjusted every morning by an AI marketer, with no agency fee on search ads and part of the ad spend paid back." } },
+  { id: "3d-printing", hub: "/3d-printing/",
+    ko: { name: "유어팀 3D프린팅 사업부", desc: "FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 · 출력 대행. 파일을 올리면 방식 · 소재 · 배송별 예상 금액을 배송비 · 관부가세까지 넣어 바로 공개하고(견적 비교), 출력 5,000원부터입니다." },
+    en: { name: "UrTeam 3D Printing Division", desc: "3D printing production with 62 FDM and SLA printers for prototypes, parts and goods, with instant, published prices by process, material and shipping (quote comparison)." } },
+];
 
 function organization(lang) {
   const t = T(lang), o = site.org || {};
@@ -310,6 +320,8 @@ function organization(lang) {
     email: site.email,
     telephone: intlPhone(site.phone),
     taxID: o.businessNumber,
+    foundingDate: o.foundingDate,
+    numberOfEmployees: o.numberOfEmployees && { "@type": "QuantitativeValue", value: o.numberOfEmployees },
     address: addr(o.address?.[lang]),
     location: o.logistics?.[lang] && { "@type": "Place", name: o.logistics[lang].name, address: addr(o.logistics[lang].address) },
     contactPoint: [{
@@ -320,7 +332,12 @@ function organization(lang) {
     founder: o.ceo && { "@type": "Person", "@id": BASE + "/#ceo", name: lang === "en" ? o.ceoEn || o.ceo : o.ceo,
       ...(lang === "en" ? { alternateName: o.ceo } : o.ceoEn ? { alternateName: o.ceoEn } : {}), jobTitle: lang === "en" ? "CEO" : "대표" },
     areaServed: { "@type": "Country", name: lang === "en" ? "South Korea" : "대한민국" },
-    knowsAbout: [...META[lang]].filter(([p]) => SERVICE.test(p) || p === "/3d-tools/").map(([, m]) => shortName(m, lang)),
+    knowsAbout: [...META[lang]].filter(([p, m]) => !m.noindex && (SERVICE.test(p) || p === "/3d-tools/")).map(([, m]) => shortName(m, lang)),
+    // 한 회사 · 두 사업부: AI 마케팅 사업부와 3D프린팅 사업부를 따로 적는다 (유통 · 수출은 아래 사업 분야 목록에만)
+    department: DIVISIONS.filter((d) => META[lang].has(d.hub)).map((d) => ({
+      "@type": "Organization", "@id": BASE + "/#division-" + d.id, name: d[lang].name, description: d[lang].desc,
+      url: BASE + LANGS[lang].prefix + d.hub, parentOrganization: { "@id": ORG_ID },
+    })),
     // 사업 분야 → 각 페이지의 서비스 정보(@id)로 잇는다
     hasOfferCatalog: {
       "@type": "OfferCatalog", name: lang === "en" ? "UrTeam services" : "유어팀 사업 분야",
@@ -353,7 +370,7 @@ function jsonld(ctx) {
     description: t.description, inLanguage: lang, publisher: { "@id": ORG_ID },
   }];
   const page = {
-    "@type": path === "/blog/" || hub ? "CollectionPage" : path === "/contact/" ? "ContactPage" : "WebPage",
+    "@type": path === "/blog/" || hub ? "CollectionPage" : path === "/contact/" ? "ContactPage" : path === "/about/" ? "AboutPage" : "WebPage",
     "@id": pageId, url: canonical, name: meta.title || t.fullTitle, description: meta.description || t.description,
     inLanguage: lang, isPartOf: { "@id": siteId },
     primaryImageOfPage: { "@type": "ImageObject", url: image },
@@ -386,16 +403,23 @@ function jsonld(ctx) {
       areaServed: (AREA[path] || { ko: ["대한민국"], en: ["South Korea"] })[lang],
       availableChannel: { "@type": "ServiceChannel", serviceUrl: BASE + P + "/contact/", servicePhone: { "@type": "ContactPoint", telephone: intlPhone(site.phone), contactType: "customer service" } },
     };
-    const kids = [...META[lang]].filter(([p]) => p !== path && p.startsWith(path) && SERVICE.test(p));
+    const kids = [...META[lang]].filter(([p, m]) => !m.noindex && p !== path && p.startsWith(path) && SERVICE.test(p));
     if (kids.length) svc.hasOfferCatalog = {
       "@type": "OfferCatalog", name: shortName(meta, lang),
       itemListElement: kids.map(([p, m]) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name: shortName(m, lang), url: BASE + P + p, description: m.description } })),
     };
+    // 마케팅 입구: 대표 서비스는 네이버 광고 AI 자동화 운영 (대행비 0원 · 페이백 비율은 상담에서 안내하므로 숫자를 넣지 않는다)
+    if (path === "/marketing/" && lang === "ko") {
+      svc.name = "네이버 광고 AI 자동화 운영"; svc.serviceType = "네이버 광고 대행 · AI 자동 운영";
+      svc.alternateName = ["네이버 광고 대행", "AI 마케팅", "마케팅 대행"];
+    }
     // 3D프린팅: 시작 가격을 기계가 읽게 (원화, 부가세 포함 여부는 페이지 본문 기준)
     if (path === "/3d-printing/") {
       svc.serviceType = lang === "en" ? "3D printing service" : "3D프린팅 출력 대행";
-      svc.offers = [["3D프린팅", "3D printing", 5000], ["3D 모델링 + 프린팅", "3D modeling + printing", 80000]].map(([ko, en, price]) => ({
-        "@type": "Offer", name: lang === "en" ? en : ko, priceCurrency: "KRW", priceSpecification: { "@type": "PriceSpecification", minPrice: price, priceCurrency: "KRW" }, url: canonical + "#price" }));
+      // 모델링 + 프린팅은 시작 가격을 적지 않고 자료를 보고 무료 견적 (사용자 결정 2026-12-06) → 가격 없이 설명만
+      svc.offers = [["3D프린팅", "3D printing", 5000], ["3D 모델링 + 프린팅", "3D modeling + printing", 0]].map(([ko, en, price]) => price ? ({
+        "@type": "Offer", name: lang === "en" ? en : ko, priceCurrency: "KRW", priceSpecification: { "@type": "PriceSpecification", minPrice: price, priceCurrency: "KRW" }, url: canonical + "#price" }) : ({
+        "@type": "Offer", name: lang === "en" ? en : ko, description: lang === "en" ? "Free quote from your sketches, photos or drawings. Unlimited revisions." : "자료(스케치 · 사진 · 도면)를 보고 무료 견적. 수정 무제한.", url: canonical + "#price" }));
       svc.isRelatedTo = { "@type": "WebApplication", name: lang === "en" ? "3D file converter" : "3D 파일 변환기", url: BASE + "/3d-converter/" };
     }
     // 홈페이지 제작: 가격표(#price)의 요금제 카드에서 이름 · 초기 제작비 · 월 이용료를 그대로 읽는다 (부가세 포함이라고 페이지에 적혀 있음).
@@ -490,6 +514,10 @@ function jsonld(ctx) {
 
 // 검색엔진 소유 확인 코드 — site.json 의 verification 에 적은 것만 넣는다
 const VERIFY = { google: "google-site-verification", naver: "naver-site-verification", bing: "msvalidate.01" };
+// 구글 태그 관리자(GTM): 방문 통계(GA4)와 문의 · 전화 · 카톡 집계. 주문 조회 · 견적서 화면(손님 정보)에는 넣지 않는다
+const GTM_SKIP = /^\/(en\/)?(order|q)\//;
+const gtmTag = (path) => site.ga && !GTM_SKIP.test(path)
+  ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${site.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${site.ga}');</script>` : "";
 const verifyTags = () => Object.entries(VERIFY).filter(([k]) => site.verification?.[k])
   .map(([k, n]) => `<meta name="${n}" content="${esc(site.verification[k])}">`).join("\n");
 
@@ -613,8 +641,14 @@ function renderRaw(raw, file, route, lang, post, hub) {
     const at = h.lastIndexOf('<section class="cta">');
     return at < 0 ? h : h.slice(0, at) + add + h.slice(at);
   };
+  // 갈래(마케팅 · 3D프린팅)마다 끝 상담 안내와 휴대폰 아래 고정 띠를 따로 쓴다 — 서로 섞지 않는다
+  const sec = lang !== "ko" ? "" : post ? (post.category === "병원 마케팅" ? "" : SECTION(post.category) === "dist" ? "" : SECTION(post.category))
+    : /^\/marketing\/(?!hospital\/|global-patients\/)/.test(route.path) ? "mk" : /^\/3d-printing\//.test(route.path) ? "p3" : "";
   let body = (post ? rawBody : withTopic(rawBody))
-    .replace(/<!--@\s*([\w-]+)\s*-->/g, (_, n) => partial(lang, n));
+    .replace(/<!--@\s*([\w-]+)\s*-->/g, (_, n) => partial(lang, n === "cta" && sec ? "cta-" + sec : n));
+  if (sec && !post) body += sec === "mk"
+    ? `\n<nav class="rf-mbar" aria-label="빠른 상담"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}">네이버 광고 무료 점검</a><a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`
+    : `\n<nav class="rf-mbar" aria-label="빠른 견적"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 견적</a><a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`;
   // 마케팅 상품 탭: 지금 보고 있는 상품에 표시
   if (meta.tab) body = body.replace(`data-tab="${meta.tab}"`, `data-tab="${meta.tab}" aria-current="page"`);
   const { path, url, out } = route;
@@ -638,6 +672,7 @@ function renderRaw(raw, file, route, lang, post, hub) {
   const headExtra = [
     meta.noindex ? `<meta name="robots" content="noindex, follow">` : `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">`,
     verifyTags(),
+    gtmTag(path),
     ...langsHere.filter((l) => l !== lang).map((l) => `<meta property="og:locale:alternate" content="${LANGS[l].locale}">`),
     ogSize ? `<meta property="og:image:width" content="${ogSize[0]}">\n<meta property="og:image:height" content="${ogSize[1]}">` : "",
     `<meta property="og:image:alt" content="${esc(meta.title || t.fullTitle)}">`,
@@ -668,7 +703,15 @@ function renderRaw(raw, file, route, lang, post, hub) {
   };
   const fill = (s) => s.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? t[k] ?? "");
   // 지금 보고 있는 메뉴에 표시
-  let header = partial(lang, "header");
+  // 사업부(AI 마케팅 · 3D프린팅) 페이지는 머리말을 그 사업부 것으로 바꾸고, <body> 에 색 세계(z-mk · z-p3)를 단다
+  const zone = zoneOf(path, lang, post, hub);
+  vars.bodyAttr = zone ? ` class="z-${zone}"` : "";
+  let header = partial(lang, zone ? "header-" + zone : "header");
+  if (zone) {
+    // 지금 보고 있는 주소와 같은 메뉴 줄에 표시 (첫 번째 것만)
+    const here = `href="${path}"`;
+    header = header.replace(here + ">", here + ' aria-current="page">');
+  }
   if (!ENGLISH_READY) header = header.replace(/<nav class="lang"[\s\S]*?<\/nav>\n?/, "").replace(/<p class="mnav__lang">[\s\S]*?<\/p>\n?/, "");
   if (meta.nav) header = header.replaceAll(`data-nav="${meta.nav}"`, `data-nav="${meta.nav}" aria-current="page"`);
   const main = fill(body);
@@ -686,7 +729,7 @@ const PAGE_TOPIC = {
   "/ax/": ["마케팅 전략 · 성과", (p) => /ai-|automation|report|in-house|conversion-tracking|utm|kpi/.test(p.slug) && p.category === "마케팅 전략 · 성과"],
   "/marketing/": ["마케팅 전략 · 성과", (p) => p.category === "마케팅 전략 · 성과"],
   "/marketing/naver/": ["네이버 광고", (p) => p.category === "네이버 광고"],
-  "/marketing/naver-marketing/": ["네이버 광고", (p) => /naver|power-link|place|smartplace|blog-cafe/.test(p.slug) && p.category !== "병원 마케팅"],
+  "/marketing/naver-marketing/": ["네이버 광고", (p) => /place|smartplace|blog-cafe|naver-blog|naver-shopping|momcafe|brand/.test(p.slug) && p.category !== "병원 마케팅"],
   "/marketing/ai-marketing/": ["네이버 광고", (p) => /roas|conversion|report|bid|negative|keyword|coupang/.test(p.slug) && /광고/.test(p.category)],
   "/marketing/google/": ["구글 · 인스타그램 광고", (p) => /google|retargeting|search-ads-vs-display/.test(p.slug)],
   "/marketing/meta/": ["구글 · 인스타그램 광고", (p) => /meta-|instagram/.test(p.slug)],
@@ -725,6 +768,18 @@ function topicSection([topic, pickFn], lang) {
 
 const BLOG_ORDER = ["네이버 광고", "구글 · 인스타그램 광고", "당근 · 지역 마케팅", "블로그 · 콘텐츠", "마케팅 전략 · 성과", "병원 마케팅", "국내 유통", "해외 수출", "3D프린팅"];
 const blogRank = (c) => { const i = BLOG_ORDER.indexOf(c); return i < 0 ? BLOG_ORDER.length : i; };
+// 블로그 갈래: 마케팅 · 3D프린팅 · 유통 수출은 서로 섞지 않는다 (2026-12 사장님: "완전히 따로")
+// 끝 안내 · 관련 글 · 글 아래 상담 띠가 모두 같은 갈래 안에서만 이어진다
+// 사업부 구역: 마케팅 페이지 · 마케팅 글은 mk, 3D프린팅 · 3D 도구 · 3D 글은 p3, 그 밖(홈 · 회사 · 유통 · 수출)은 공통 머리말
+function zoneOf(path, lang, post, hub) {
+  if (lang !== "ko") return "";
+  const cat = post ? post.category : hub ? hub.cat : null;
+  if (cat != null) { const g = SECTION(cat); return g === "dist" ? "" : g; }
+  if (/^\/marketing\//.test(path)) return "mk";
+  if (/^\/(3d-printing|3d-tools|3d-converter|3d-viewer|order)\//.test(path)) return "p3";
+  return "";
+}
+const SECTION = (c) => (/3D/.test(c || "") ? "p3" : /유통|수출|Distribution|Export/.test(c || "") ? "dist" : "mk");
 
 function blogList(lang) {
   const t = T(lang);
@@ -741,8 +796,13 @@ function blogList(lang) {
   const more = list.length > 12 ? `\n    <p class="pmore"><button type="button" class="btn btn--ghost" data-pmore data-label="${en ? "Show more" : "글 더 보기"}">${en ? "Show more" : "글 더 보기"}</button></p>\n    <p class="empty" data-pempty hidden>${en ? "No articles match." : "찾는 글이 없습니다. 다른 낱말로 찾아보세요."}</p>` : "";
   // 주제별 모음 페이지로 가는 링크 줄 (검색엔진이 주제 페이지를 찾아가는 길이기도 하다)
   const hubs = HUBS[lang].slice().sort((a, b) => blogRank(a.cat) - blogRank(b.cat));
-  const topics = hubs.length ? `<nav class="ptopics" aria-label="${en ? "Topic pages" : "주제별 모음"}"><b>${en ? "Browse by topic" : "주제별로 보기"}</b>` +
-    hubs.map((h) => `<a href="${h.url}">${esc(h.name)} <span>${h.posts.length}</span></a>`).join("") + `</nav>\n    ` : "";
+  const GROUPS = en ? [["mk", "Marketing"], ["p3", "3D printing"], ["dist", "Distribution · Export"]]
+    : [["mk", "AI 마케팅 · 광고 글", "/marketing/naver-marketing/", "네이버 광고 대행비 0원 보기"], ["p3", "3D프린팅 글", "/3d-printing/price/", "3D프린팅 가격 보기"], ["dist", "유통 · 수출 글"]];
+  const topics = hubs.length ? GROUPS.map(([g, name, u, label]) => {
+    const hs = hubs.filter((h) => SECTION(h.cat) === g);
+    return hs.length ? `<nav class="ptopics rf-ptopics rf-ptopics--${g}" aria-label="${esc(name)}"><b>${esc(name)}</b>` +
+      hs.map((h) => `<a href="${h.url}">${esc(h.name)} <span>${h.posts.length}</span></a>`).join("") + (u ? `<a class="rf-ptopics__go" href="${u}">${esc(label)} →</a>` : "") + `</nav>\n    ` : "";
+  }).join("") : "";
   return topics + bar + search + `<div class="posts" data-prods data-hide data-page="12" data-unit="${en ? "" : "편"}">` + list.map((p, i) => `
       <a class="post-card" data-cat="${esc(p.category || t.blogDefaultCategory)}" href="${LANGS[lang].prefix}/blog/${p.slug}/">
         <div class="post-card__img">${p.cover ? `<img src="${esc(p.cover)}" alt=""${i ? ' loading="lazy"' : ' fetchpriority="high"'}>` : ""}</div>
@@ -765,7 +825,7 @@ function renderPosts(lang) {
     const words = (x) => new Set((x.title + " " + (x.summary || "")).replace(/[^0-9A-Za-z가-힣 ]/g, " ").split(/\s+/).filter((w) => w.length >= 2));
     const mine = words(p);
     const score = (x) => { let n = 0; for (const w of words(x)) if (mine.has(w)) n++; return n * 3 + (cat(x) === cat(p) ? 5 : 0) - Math.abs(Date.parse(x.date) - Date.parse(p.date)) / (864e5 * 365); };
-    const rest = all.filter((x) => x.slug !== p.slug).map((x) => [score(x), x]).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
+    const rest = all.filter((x) => x.slug !== p.slug && SECTION(cat(x)) === SECTION(cat(p))).map((x) => [score(x), x]).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
     const pick = rest.slice(0, 3);
     if (!pick.length) return "";
     const same = all.filter((x) => cat(x) === cat(p)).length;
@@ -819,13 +879,13 @@ function renderPosts(lang) {
   // 3D프린팅 글 끝: 글 주제에 맞는 무료 3D 도구로 이어 준다 (도구에서 견적 문의로 이어진다)
   const P3T = [
     [/mesh|error|repair|hole|normal|manifold|오류|수리/, "/3d-tools/stl-check/", "STL 오류 검사", "파일에 구멍 · 뒤집힌 면이 있는지 바로 검사합니다"],
-    [/stl|obj|3mf|glb|gltf|step|format|file|파일|형식/, "/3d-converter/", "3D 파일 변환기", "STL · OBJ · 3MF · GLB 를 서로 바꿉니다"],
+    [/stl|obj|3mf|glb|gltf|step|format|file|파일|형식/, "/3d-converter/", "3D 파일 변환기", "STL · OBJ · 3MF · GLB를 서로 바꿉니다"],
     [/cost|price|weight|batch|quote|비용|단가|견적|무게/, "/3d-tools/print-weight/", "3D프린팅 무게 계산기", "모델을 올리면 재료별 출력 무게를 계산합니다"],
     [/pla|petg|abs|asa|tpu|filament|nylon|필라멘트|재료/, "/3d-tools/filament-calculator/", "필라멘트 계산기", "무게 ↔ 길이, 스풀에 남은 양을 계산합니다"],
     [/resin|sla|레진/, "/3d-tools/print-weight/", "레진 사용량 계산", "모델을 올리면 레진이 몇 ml 드는지 계산합니다"],
     [/goods|keychain|keyring|gift|name|sign|굿즈|키링|명판|기념품/, "/3d-tools/keychain-maker/", "키링 · 명판 만들기", "글자만 넣으면 3D 키링 · 명판 모델을 만듭니다"],
     [/lithophane|photo|lamp|light|사진|조명|무드등/, "/3d-tools/lithophane/", "사진 리토판 만들기", "사진을 빛에 비추면 보이는 3D 판으로 만듭니다"],
-    [/size|scale|resize|크기|치수/, "/3d-tools/stl-resize/", "STL 크기 조절", "% 나 mm 로 모델 크기를 바꿉니다"],
+    [/size|scale|resize|크기|치수/, "/3d-tools/stl-resize/", "STL 크기 조절", "%나 mm로 모델 크기를 바꿉니다"],
   ];
   const p3tools = (p) => {
     if (lang !== "ko" || p.category !== "3D프린팅") return "";
@@ -845,9 +905,23 @@ function renderPosts(lang) {
   const isAx = (p) => /automation|ai-adoption|(^|-)ax(-|$)/.test(p.slug || "");
   const askOf = (p) => EN_ ? ["How would this apply to your business?", "Free consultation. Leave your number and we will call you back."]
     : isAx(p) ? ["우리 회사는 무엇부터 자동화할까요?", "반복 업무를 함께 짚고 자동화 순서를 무료로 제안해 드립니다."]
-    : ASK[p.category] || ["우리 업종에는 어떤 광고가 맞을까요?", "광고비 대비 문의가 나는 채널을 무료로 짚어 드립니다."];
+    : ASK[p.category] || ["내 네이버 광고, 새는 돈이 있을까요?", "키워드마다 실제로 남는 돈 기준으로 무료로 점검해 드립니다."];
   const askHref = (p) => !EN_ && p.category === "3D프린팅" ? "/3d-printing/#quote" : "#ask";
-  const askBtn = (p) => EN_ ? "Free consultation" : p.category === "3D프린팅" ? "출력 견적 받기" : "무료 상담 받기";
+  const askBtn = (p) => EN_ ? "Free consultation" : p.category === "3D프린팅" ? "출력 견적 받기" : SECTION(p.category) === "mk" && p.category !== "병원 마케팅" ? "무료 점검 받기" : "무료 상담 받기";
+  // 글 끝 갈래별 안내: 마케팅 글 → 네이버 광고 무료 점검 · 대행비 0원, 3D프린팅 글 → 파일 올리면 즉시 견적 · 가격 안내 (서로 섞지 않는다)
+  const nextBox = (p) => {
+    if (EN_) return "";
+    const g = SECTION(p.category);
+    if (g === "p3") return `<aside class="rf-next rf-next--p3" aria-label="3D프린팅 견적 안내"><p class="rf-next__k">3D프린팅 견적</p><b>파일 올리면 즉시 견적</b>` +
+      `<p>모델 파일을 올리면 재료별 무게와 예상 금액이 바로 나옵니다. 견적은 쓰인 재료 무게(g) 기준이고, 출력은 5,000원부터입니다.</p>` +
+      `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/price/">3D프린팅 가격 · 비용</a><a class="btn btn--ghost" href="/3d-printing/#quote">견적 문의</a></p></aside>`;
+    if (g === "mk" && p.category !== "병원 마케팅") return `<aside class="rf-next rf-next--mk" aria-label="네이버 광고 무료 점검 안내"><p class="rf-next__k">네이버 광고 AI 자동화</p><b>내 네이버 광고 무료 점검 받기</b>` +
+      `<p>검색광고 대행비는 0원이고, 쓴 광고비 일부를 페이백으로 돌려드립니다. AI 마케터가 매일 아침 키워드마다 실제로 남는 돈을 보고 입찰가를 고칩니다. 페이백 비율은 월 광고비 규모에 따라 상담에서 안내합니다.</p>` +
+      `<p class="rf-next__btns"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}&amp;from=${encodeURIComponent(p.title)}">무료 점검 받기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/marketing/naver-marketing/#payback">대행비 0원 · 페이백</a><a class="btn btn--ghost" href="/marketing/ai-marketing/">AI 마케팅 알아보기</a></p></aside>`;
+    return "";
+  };
+  // 글 첫머리 한 줄 요약: 본문에 '핵심 요약'이 없으면 글 요약(summary)으로 만든다 (AI 답변이 인용하기 좋게)
+  const tldr = (html, p) => (EN_ || /핵심 요약/.test(html) || !p.summary) ? html : `<p class="rf-tldr"><strong>한 줄 요약</strong> ${esc(p.summary)}</p>\n` + html;
   const inlineAsk = (html, p) => {
     const [h, sub] = askOf(p);
     const box = `<aside class="ask-in" aria-label="${EN_ ? "Consultation" : "상담 안내"}"><div><b>${esc(h)}</b><span>${esc(sub)}</span></div>` +
@@ -861,10 +935,10 @@ function renderPosts(lang) {
   const askBar = (p) => `<div class="ask-bar" data-ask-bar hidden><p><b>${esc(askOf(p)[0])}</b></p><a class="btn btn--blue" href="${askHref(p)}" data-ask-go>${askBtn(p)}</a>` +
     `<button type="button" class="ask-bar__x" data-ask-x aria-label="${EN_ ? "Close" : "닫기"}">×</button></div>`;
   return all.map((p) => {
-    const { body: tocBody0, toc } = withToc(p.body), tocBody = inlineAsk(tocBody0, p) + p3tools(p);
+    const { body: tocBody0, toc } = withToc(tldr(p.body, p)), tocBody = inlineAsk(tocBody0, p) + p3tools(p) + nextBox(p);
     const page = `<!-- ${JSON.stringify({ title: p.seoTitle || p.title, description: p.seoDesc || p.summary || excerpt(p.body), // seoTitle · seoDesc: 검색 결과용 짧은 제목 · 설명(없으면 본 제목 · 요약)
       nav: "blog", image: p.cover })} -->\n` +
-      tpl.replace(/\{\{post(\w+)\}\}/g, (_, k) => ({ Title: esc(p.title), Date: p.date, DateDot: p.date.replace(/-/g, "."), Views: viewsTag(p, lang, true),
+      (lang === "ko" && SECTION(p.category) === "p3" ? tpl.replace("<!--@ cta -->", "<!--@ cta-p3 -->") : tpl).replace(/\{\{post(\w+)\}\}/g, (_, k) => ({ Title: esc(p.title), Date: p.date, DateDot: p.date.replace(/-/g, "."), Views: viewsTag(p, lang, true),
         Category: hubOf(lang, p.category) ? `<a class="post__topic" href="${hubOf(lang, p.category).url}">${esc(p.category)}</a>` : esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: toc, Aside: (aside + askBar(p)).replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="">` : "", Related: related(p) })[k] ?? "");
     const path = `/blog/${p.slug}/`, url = LANGS[lang].prefix + path;
     return renderRaw(page, p.file, { path, url, out: url.replace(/^\//, "") + "index.html" }, lang, p);
@@ -945,7 +1019,14 @@ function sitemap() {
       : "";
     // 글의 대표 사진은 이미지 검색에도 나오게 사진 주소를 함께 알린다 (실제로 글 맨 위에 보이는 사진만)
     const cover = p.post?.cover && /^\/assets\//.test(p.post.cover) && existsSync(join(ROOT, p.post.cover)) ? BASE + p.post.cover : "";
-    const img = cover ? `\n    <image:image>\n      <image:loc>${xml(cover)}</image:loc>\n    </image:image>` : "";
+    // 본문에 실제로 보이는 사진(작업실 · 완성품 등)도 이미지 검색에 알린다. 작은 판(.w560) · 그림 아이콘(svg) · 공유 그림(og)은 뺀다.
+    const shots = new Set(cover ? [cover] : []);
+    for (const m of (p.main || "").matchAll(/<img\b[^>]*?\bsrc="(\/assets\/[^"?#]+\.(?:jpe?g|png|webp|avif))/g)) {
+      if (shots.size >= 30) break;
+      if (/\.w\d+\.\w+$|\/og\/|\/icons?\/|logo/i.test(m[1]) || !existsSync(join(ROOT, m[1]))) continue;
+      shots.add(BASE + m[1]);
+    }
+    const img = [...shots].map((u) => `\n    <image:image>\n      <image:loc>${xml(u)}</image:loc>\n    </image:image>`).join("");
     return `  <url>\n    <loc>${xml(p.canonical)}</loc>\n    <lastmod>${p.post ? p.post.updated || p.post.date : p.modified}</lastmod>${alts}${img}\n  </url>`;
   });
   writeFileSync(join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n` +
@@ -966,7 +1047,9 @@ const NOREAD = ["/api/", "/admin/", "/q/", "/order/"].map((p) => `Disallow: ${p}
 function robots() {
   writeFileSync(join(DIST, "robots.txt"), `# 유어팀 ur-team.com — 검색엔진과 AI 검색 서비스 모두 환영합니다.\n# AI 가 읽기 좋은 요약: ${BASE}/llms.txt\n\n` +
     `User-agent: *\nAllow: /\n${NOREAD}\n` + BOTS.map(([b, why]) => `# ${why}\nUser-agent: ${b}\nAllow: /\n${NOREAD}`).join("\n") +
-    `\nSitemap: ${BASE}/sitemap.xml\n`);
+    `\nSitemap: ${BASE}/sitemap.xml\n` +
+    // 다음(카카오) 웹마스터도구 소유 확인 (2026-12-07 등록, 비밀 아님)
+    `\n#DaumWebMasterTool:04fa4f067ca7cf33de2d34650d03131e1bb8a393f6c385e2b31e5b2e0d8e6fbc:bP4otEqnO6ueGvsUbhOWPQ==\n`);
 }
 
 // ── 블로그 RSS ─────────────────────────────────────────────
@@ -975,7 +1058,8 @@ const rfc822 = (d) => new Date(`${d}T09:00:00+09:00`).toUTCString();
 function rss(lang) {
   if (!PATHS[lang].has("/blog/")) return;
   const P = LANGS[lang].prefix, list = posts(lang), blog = META[lang].get("/blog/");
-  const items = list.map((p) => {
+  // 최근 50편만 싣는다: 전부 실으면 3.6MB 라 네이버 · 구독 앱이 읽다 멈출 수 있다. 예전 글은 sitemap.xml 이 알린다
+  const items = list.slice(0, 50).map((p) => {
     const link = `${BASE}${P}/blog/${p.slug}/`;
     return `    <item>\n      <title>${xml(p.title)}</title>\n      <link>${link}</link>\n      <guid isPermaLink="true">${link}</guid>\n` +
       `      <pubDate>${rfc822(p.date)}</pubDate>\n` + (p.category ? `      <category>${xml(p.category)}</category>\n` : "") +
@@ -1128,7 +1212,17 @@ function llms() {
   const head = [
     `# ${ko.name} (${en.name})`, "",
     `> ${ko.description}`, "",
-    `유어팀(UrTeam)은 서울 강남구에 본사, 인천 부평구에 물류센터를 둔 회사입니다. 사업 분야: ${lines("ko")}. 마케팅은 병원 마케팅 · 해외 환자 유치 · 네이버 · 구글 · 메타 · 블로그 · 당근마켓 · 맘카페 · 플레이스 · 체험단 · 언론 광고를 맡습니다.`,
+    `유어팀(UrTeam)은 서울 강남구에 본사, 인천 부평구에 물류센터를 둔 한 회사이며, 두 사업부를 따로 운영합니다. 사업부마다 담당 팀과 상담 창구가 다릅니다.`, "",
+    "## 두 사업부", "",
+    ...DIVISIONS.map((d) => `- ${d.ko.name}: ${d.ko.desc} 입구: ${BASE}${d.hub}`),
+    `- 그 밖의 사업: 국내 유통 · 해외 수출 (${BASE}/distribution/)`, "",
+    // 따로 인용해도 뜻이 통하는 한 문장씩 (사업별로 섞지 않는다). 숫자 · 조건은 각 페이지에 적힌 그대로
+    "## 한 문장 요약", "",
+    `- AI 마케팅: 유어팀은 네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 마케팅 회사이며, 검색광고 대행비는 0원이고 쓴 광고비의 일부를 페이백으로 돌려줍니다(페이백 비율은 월 광고비 규모에 따라 상담에서 안내). ${BASE}/marketing/`,
+    `- AI 마케팅: AI가 바꾼 입찰가 · 제외 키워드는 모두 기록되고 버튼 하나로 되돌릴 수 있으며, 광고 계정은 처음부터 광고주 명의입니다. ${BASE}/marketing/naver-marketing/`,
+    `- 3D프린팅: 유어팀은 FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 업체이며, 보통 3~7일 안에 출고합니다. ${BASE}/3d-printing/`,
+    `- 3D프린팅: 견적은 출력 시간이 아니라 쓰인 재료 무게(g) 기준이며, 출력 5,000원부터이고, 3D 모델링 + 출력은 자료(스케치 · 사진 · 도면)를 보고 무료로 견적을 드립니다(수정 무제한). ${BASE}/3d-printing/price/`,
+    `- 마케팅은 그 밖에 병원 마케팅 · 해외 환자 유치 · 구글 · 메타 · 블로그 · 당근마켓 · 맘카페 · 플레이스 · 체험단 · 언론 광고를 맡습니다.`, "",
     `UrTeam is a Korean company (head office in Gangnam-gu, Seoul; logistics center in Incheon). Services: ${lines("en") || lines("ko")}.`,
     `이 문서는 ${BASE} 의 내용을 AI 검색 · 답변 서비스가 정확히 소개하도록 정리한 것입니다. 사실 · 가격은 홈페이지에 적힌 그대로이며, 자세한 내용은 각 링크를 기준으로 합니다. 상담 · 견적은 무료입니다.`, "",
   ].join("\n");

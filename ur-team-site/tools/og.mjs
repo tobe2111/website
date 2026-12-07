@@ -61,6 +61,9 @@ const card = ({ url, en, title }) => {
   .tag{font-weight:600;margin-top:40px;font-size:23px;color:rgba(255,255,255,.62)}
   </style><div class="in"><img src="${logo}" alt="">${sec && sec !== head ? `<p class="sec">${sec}</p>` : ""}<h1>${main}</h1>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}<p class="tag">${tag} · ur-team.com</p></div></html>`;
 };
+// --only /a/,/b/ : 그 페이지만 다시 그린다 (매일 개선 루틴이 제목을 바꾼 페이지만)
+const oi = process.argv.indexOf("--only");
+if (oi > 0) { const want = new Set(process.argv[oi + 1].split(",").map((u) => u.replace(/\/?$/, "/").replace(/^\/?/, "/"))); pages.splice(0, pages.length, ...pages.filter((p) => want.has(p.url.replace(/\/?$/, "/")))); }
 mkdirSync(OUT, { recursive: true });
 const b = await chromium.launch();
 const pg = await b.newPage({ viewport: { width: 1200, height: 630 } });
