@@ -302,6 +302,8 @@ p { text-wrap: pretty; }
 .co__form h2 { font-size: 20px; }
 .addr { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .fld > input + input { margin-top: 2px; }
+.cartlead { margin: 10px 0 0; font-size: 14px; color: var(--mut); }
+.cartlead[hidden] { display: none; }
 .sum { display: grid; gap: 6px; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 15px; }
 .sum div { display: flex; justify-content: space-between; }
 .sum .tot { font-weight: 700; font-size: 19px; padding-top: 6px; }

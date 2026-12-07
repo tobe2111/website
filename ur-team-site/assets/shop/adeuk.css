@@ -163,6 +163,38 @@
 .axreal__kit b { color: var(--ink); font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) { .axreal__g { grid-template-columns: repeat(2, minmax(0, 1fr)); } .axreal__g li:first-child { grid-column: 1 / -1; } }
 @media (max-width: 520px) { .axreal__time { padding: 20px 16px 16px; } .axreal__time li:nth-child(4) { display: none; } }
+/* 맨 아래 NOTICE · 고객 안내 */
+.cs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 40px; padding-top: clamp(48px, 7vw, 96px); align-items: start; }
+.cs h2 { font-size: clamp(22px, 2.4vw, 28px); letter-spacing: .02em; margin: 0 0 12px; }
+.cs h2 small { margin-left: 10px; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--mut); }
+.cs__b { border-top: 1px solid rgba(255, 255, 255, .12); }
+.cs__b summary { cursor: pointer; list-style: none; padding: 16px 0; font-weight: 700; display: flex; justify-content: space-between; }
+.cs__b summary::-webkit-details-marker { display: none; }
+.cs__b summary::after { content: "+"; color: var(--mut); font-weight: 400; transition: transform .2s ease; }
+.cs__b[open] summary::after { transform: rotate(45deg); }
+.cs__b ul { margin: 0 0 18px; padding-left: 18px; color: var(--mut); font-size: 15px; line-height: 1.7; }
+.cs__b li + li { margin-top: 6px; }
+.cs__b a { color: var(--link); }
+.cs__more { margin: 12px 0 0; font-size: 14px; } .cs__more a { color: var(--link); }
+@media (max-width: 760px) { .cs { grid-template-columns: 1fr; } }
+/* 받침판 */
+.axplate { padding-top: clamp(48px, 7vw, 96px); }
+.axplate__in { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+.axplate__pic { margin: 0; border-radius: 22px; overflow: hidden; aspect-ratio: 16 / 9; background: var(--sf); }
+.axplate__pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 88%; transform: scale(1.35); transform-origin: 50% 88%; }
+.axplate h2 { font-size: clamp(28px, 3.4vw, 40px); margin: 6px 0 10px; }
+.axplate__dl { margin: 18px 0 0; display: grid; gap: 0; }
+.axplate__dl div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, .1); font-size: 15px; }
+.axplate__dl dt { color: var(--mut); } .axplate__dl dd { margin: 0; }
+@media (max-width: 900px) { .axplate__in { grid-template-columns: 1fr; gap: 20px; } }
+.axt__sci i { font-style: italic; }
+.axt__140 { margin: 0; font-size: 13px; color: var(--acc); }
+/* 3D 보기 크기 단추 */
+.ax3dsz { display: flex; justify-content: center; gap: 8px; margin: 0 0 14px; }
+.ax3dsz button { min-width: 76px; padding: 9px 16px; border-radius: 980px; border: 1px solid rgba(255, 255, 255, .18); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .2s ease, color .2s ease, border-color .2s ease; }
+.ax3dsz button:hover { border-color: rgba(255, 255, 255, .4); }
+.ax3dsz button[aria-pressed="true"] { background: var(--ink); color: #000; border-color: var(--ink); }
+.ax3dsz button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 /* 3D 보기 안 색 고르기 */
 .ax3dsw { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
 .ax3dsw button { padding: 3px; border: 0; border-radius: 50%; background: none; cursor: pointer; }

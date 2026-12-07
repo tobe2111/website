@@ -2591,7 +2591,7 @@ async function shopBrandsLoad(env) { // 새 브랜드를 관리자 화면에서 
   if (list.length) SHOP_BRAND.etc = list.slice().sort((a, b) => order(a) - order(b)).map((b) => b.name).join(" · ");
 }
 // make: 결제 뒤 몇 시간이 지나면 저절로 '제작 중'(그 전까지 손님이 직접 취소 가능) · late: 며칠 안에 송장이 없으면 손님께 지연 안내 · low: 재고 부족 알림 기준 · report: 사장님 아침 보고
-const SHOP_CFG0 = { ship: 3000, free: 50000, days: { adeuk: "결제 후 보통 7~14일 안에 발송해요 (주문을 받고 만드는 상품이에요)", ondeung: "" }, make: 24, late: 14, low: 2, report: true, bundle: { n: 0, pct: 0 }, remind: true,
+const SHOP_CFG0 = { ship: 0, free: 0, days: { adeuk: "주문 제작, 결제 후 약 2주 뒤 도착해요 (주말, 공휴일 빼고)", ondeung: "" }, make: 24, late: 14, low: 2, report: true, bundle: { n: 0, pct: 0 }, remind: true,
   mtoDays: "재고가 없을 때는 주문을 받고 만들어요. 결제 후 보통 10~14일 안에 발송", gift: { on: true, wrap: 0 }, rvCpn: { type: "won", v: 0, days: 60 } };
 // mtoDays: '주문 제작'을 켠 상품이 품절일 때 보일 발송 안내 · gift: 선물 주문(보내는 분 · 메시지 카드 · 포장비 wrap 원) · rvCpn: 후기 감사 쿠폰(v 0 이면 끔, days 쓸 수 있는 날)
 // bundle: 한 주문에 n개 이상이면 상품 금액의 pct% 할인(0 이면 끔) · remind: 주문서를 쓰고 결제하지 않은 손님께 몇 시간 뒤 한 번 알림
@@ -2874,6 +2874,7 @@ async function shopOrderNew(req, env, url) {
   const s = (v, m) => String(v ?? "").trim().slice(0, m);
   const name = s(b.buyer?.name, 40), phone = s(b.buyer?.phone, 20).replace(/[^\d-]/g, ""), email = s(b.buyer?.email, 80), zip = s(b.zip, 10), addr1 = s(b.addr1, 150), addr2 = s(b.addr2, 80);
   if (!b.agree) return no("주문 내용 확인과 개인정보 수집에 동의해 주세요.");
+  if (b.mtoOk === false) return no("주문 제작 상품 안내를 확인하고 체크해 주세요."); // 옛 화면(값 없음)은 막지 않는다
   if (!name) return no("받는 분 이름을 넣어 주세요.");
   if (!/^01\d{8,9}$/.test(phone.replace(/\D/g, ""))) return no("휴대폰 번호를 다시 확인해 주세요.");
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return no("이메일 주소를 다시 확인해 주세요.");
@@ -2922,7 +2923,7 @@ async function shopOrderNew(req, env, url) {
   if (total < 100) return no("결제 금액이 너무 적어요.");
   const id = shopId(), now = Date.now(), t = rid(20), oid = "SHOP-" + id + "-" + rid(4);
   const ref = String(b.ref || "").toLowerCase().replace(/[^\w.-]/g, "").slice(0, 30); // 손님이 어디서 왔나 (인스타 · 네이버 · 상자 QR …)
-  const order = { brand: brands.size === 1 ? [...brands][0] : "etc", ...(ref ? { ref } : {}), ...(b.mkt ? { mkt: Date.now() } : {}), at: now, status: "pending", buyer: gift ? { name: gift.from, phone: gift.phone, email } : { name, phone, email }, addr: `(${zip}) ${addr1} ${addr2}`.trim(), memo: s(b.memo, 200),
+  const order = { brand: brands.size === 1 ? [...brands][0] : "etc", ...(ref ? { ref } : {}), ...(b.mkt ? { mkt: Date.now() } : {}), ...(b.mtoOk ? { mtoOk: now } : {}), at: now, status: "pending", buyer: gift ? { name: gift.from, phone: gift.phone, email } : { name, phone, email }, addr: `(${zip}) ${addr1} ${addr2}`.trim(), memo: s(b.memo, 200),
     items, total, ship, ...(disc ? { coupon, disc, bdisc } : {}), ...(gift ? { to: { name, phone }, gift: { msg: gift.msg, wrap: gift.wrap }, wrapFee } : {}), ...(items.some((i) => i.mto) ? { mto: 1 } : {}),
     zip, addr1, addr2, pay: "", carrier: "", track: "", tok: t, oid, src: "shop" };
   await kv.put("shop:o:" + id, JSON.stringify(order), { expirationTtl: 2 * 86400, metadata: { at: now, adminAt: 0 } });
