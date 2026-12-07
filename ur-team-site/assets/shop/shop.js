@@ -86,6 +86,20 @@
     $("[data-now]", bx).onclick = function () { add(true); };
   }
 
+  // ── 아득 크기 고르기 (기본 · 140% 큰 판이 한 페이지에) ──
+  $$(".sz").forEach(function (sz) {
+    var bs = $$("[data-sz]", sz);
+    function pick(b, push) {
+      var v = b.getAttribute("data-sz");
+      bs.forEach(function (x) { x.setAttribute("aria-checked", x === b ? "true" : "false"); });
+      $$("[data-szbox]").forEach(function (x) { x.hidden = x.getAttribute("data-szbox") !== v; });
+      if (push && history.replaceState) { var u = new URL(location.href); if (v === "140") u.searchParams.set("size", "140"); else u.searchParams["delete"]("size"); history.replaceState(null, "", u); }
+    }
+    bs.forEach(function (b) { b.onclick = function () { pick(b, true); }; });
+    var want = new URLSearchParams(location.search).get("size");
+    bs.forEach(function (b) { if (want && b.getAttribute("data-sz") === want) pick(b, false); });
+  });
+
   // ── 사진 바꾸기 ──
   $$("[data-gal]").forEach(function (g) {
     var img = $(".gal__main img", g), cap = $(".gal__main figcaption", g);
