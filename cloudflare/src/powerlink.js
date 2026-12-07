@@ -359,7 +359,9 @@ export async function collectKeyword(db, keyword, { today = kstToday(), fetcher 
   const note = [ads.length ? "" : "광고가 하나도 없었습니다 — 광고 없는 키워드이거나 네이버 화면이 바뀌었을 수 있습니다.",
     shop.error ? `쇼핑검색광고는 못 읽음(${shop.error})` : ""].filter(Boolean).join(" · ");
   stmts.push(db.prepare("UPDATE powerlink_keywords SET last_run_at=datetime('now'), last_count=?, last_error=? WHERE keyword=?").bind(ads.length, note, keyword));
-  for (const st of stmts) await st.run(); // 코드베이스 다른 곳처럼 한 줄씩 (키워드당 최대 50여 줄)
+  // 한 번에 묶어 보냅니다 — 한 줄씩 보내면 키워드당 50여 번이 되어, 무료 요금제의
+  // "한 번 실행에 DB 질의 50번" 한도에 걸려 뒤 단계(시트·푸터)가 통째로 멈춥니다.
+  await db.batch(stmts);
   return { keyword, count: ads.length, shop: (shop.ads || []).length, fresh };
 }
 

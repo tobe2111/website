@@ -32,6 +32,19 @@ export function makeD1(bare = false) {
       const noArgs = wrap(stmt, []);
       return { bind: (...args) => wrap(stmt, args), ...noArgs };
     },
+    // 진짜 D1 처럼 한 묶음을 한 트랜잭션으로 — 중간에 실패하면 전부 되돌린다
+    async batch(stmts) {
+      db.exec("BEGIN");
+      try {
+        const out = [];
+        for (const s of stmts) {
+          const r = await s.run();
+          out.push({ results: [], ...r });
+        }
+        db.exec("COMMIT");
+        return out;
+      } catch (e) { db.exec("ROLLBACK"); throw e; }
+    },
   };
 }
 

@@ -855,8 +855,11 @@ function instrumentDb(db, acc) {
     first: async (...a) => { const t0 = Date.now(); try { return await stmt.first(...a); } finally { acc.n++; acc.ms += Date.now() - t0; } },
     all: async (...a) => { const t0 = Date.now(); try { return await stmt.all(...a); } finally { acc.n++; acc.ms += Date.now() - t0; } },
     run: async (...a) => { const t0 = Date.now(); try { return await stmt.run(...a); } finally { acc.n++; acc.ms += Date.now() - t0; } },
+    __raw: stmt,
   });
-  return { prepare: (sql) => wrapStmt(db.prepare(sql)) };
+  // batch 도 넘겨 준다 — 없으면 묶음 쓰기(키워드 모으기 등)가 관리자 화면에서 500 으로 죽는다
+  const batch = async (stmts) => { const t0 = Date.now(); try { return await db.batch(stmts.map((s) => (s && s.__raw) || s)); } finally { acc.n++; acc.ms += Date.now() - t0; } };
+  return { prepare: (sql) => wrapStmt(db.prepare(sql)), batch };
 }
 
 async function finalize(res, setCookies, env, timing, canonical = "", assoc = null) {
