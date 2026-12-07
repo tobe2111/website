@@ -192,6 +192,12 @@
 .ax3d.is-fb canvas, .ax3d.is-fb .ax3d__hint, .ax3d.is-fb .ax3d__len { display: none; }
 .ax3d.is-fb .ax3d__fb { display: block; }
 .ax3d__fb img { width: 100%; }
+.axscale { margin: 0; padding: clamp(20px, 4vw, 40px) clamp(20px, 4vw, 48px) 18px; }
+.axscale svg { display: block; width: 100%; max-height: 300px; }
+.axscale__ph { fill: #1d1d1f; stroke: #6e6e73; stroke-width: 1.2; }
+.axscale__scr { fill: #2c2c2e; }
+.axscale__k { fill: rgba(245, 166, 80, .06); stroke: var(--acc); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.axscale figcaption { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 13px; color: var(--mut); }
 .axb--mini { margin: 0; border-radius: 0; }
 @media (max-width: 640px) { .ax3d { height: 300px; border-radius: 18px; } }
 
