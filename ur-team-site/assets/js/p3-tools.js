@@ -581,7 +581,27 @@
   // ── 화면: 파일 받기 · 부품 목록 · 정보 표시 · 내려받기 ──────────────────
   const fmt = (n, k = 1) => n.toLocaleString(EN ? "en-US" : "ko-KR", { maximumFractionDigits: k });
   const chosen = () => parts.filter((p) => p.on);
-  let baseName = "model";
+  let baseName = "model", srcFile = null;
+  // ── 견적 근거: 올린 파일 정보 (파일 이름 · 크기 · 부피 · 겉넓이 · 예상 무게 · 수량). 견적 창과 비교 결과에 함께 보인다 ──
+  function basisBox(qty, compact) {
+    if (!info) return d.createDocumentFragment();
+    const box = d.createElement("details"); box.className = "tl__basis" + (compact ? " is-compact" : ""); if (!compact) box.open = true;
+    const sm = d.createElement("summary"); sm.textContent = EN ? "Quote based on your file" : "견적 근거 · 올린 파일"; box.appendChild(sm);
+    const s = info.size, rows = [
+      [EN ? "File" : "파일", srcFile ? `${srcFile.name} (${srcFile.mb < 1 ? fmt(Math.max(1, srcFile.mb * 1024), 0) + " KB" : fmt(srcFile.mb, 1) + " MB"})` : baseName],
+      [EN ? "Size" : "크기 (가로 × 세로 × 높이)", `${fmt(s[0], 1)} × ${fmt(s[1], 1)} × ${fmt(s[2], 1)} mm`],
+      [EN ? "Volume" : "부피", `${fmt(info.vol / 1000, 2)} cm³`],
+      [EN ? "Surface" : "겉넓이", `${fmt(info.area / 100, 1)} cm²`],
+      [EN ? "Est. weight" : "예상 무게", `${EN ? "about " : "약 "}${fmt(info.est, 1)} g`],
+      [EN ? "Quantity" : "수량", `${qty}${EN ? " pcs" : "개"}`],
+    ];
+    if (parts.length > 1) rows.splice(1, 0, [EN ? "Parts" : "부품", `${chosen().length} / ${parts.length}${EN ? "" : "개"}`]);
+    if (info.open) rows.push([EN ? "Check" : "확인 필요", EN ? `${fmt(info.open, 0)} open edges — we check before printing` : `열린 면 ${fmt(info.open, 0)}곳 · 출력 전에 확인해 드립니다`]);
+    const dl = d.createElement("dl"); for (const [a, b] of rows) { const r = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a; dd.textContent = b; r.append(dt, dd); dl.appendChild(r); }
+    box.appendChild(dl);
+    const p = d.createElement("p"); p.textContent = EN ? "Prices are calculated from this size, volume and quantity, with shipping and duties included." : "이 크기 · 부피 · 수량으로 소재별 가격을 계산했고, 배송비 · 관부가세를 넣었습니다."; box.appendChild(p);
+    return box;
+  }
   // [tools-sub] 무료 이용 횟수: 모델을 열 때 1번(만들기 도구는 처음 내려받을 때 1번). 막히면 tool-gate.js 가 구독 안내를 띄운다
   let paid = false; const gate = (o) => (window.UTGate ? window.UTGate.use(o) : Promise.resolve(true));
   // ── 읽는 중 표시: 3D 화면 가운데에 크게 (큰 파일은 몇 초 멈춘 것처럼 보이므로) ──────────
@@ -612,6 +632,7 @@
     files = [...files].filter(Boolean); if (!files.length) return;
     say(L.reading); root.classList.remove("is-ready", "is-done"); offer(false);
     const mb = files.reduce((n, f) => n + f.size, 0) / 1048576;
+    srcFile = { name: files.filter((f) => !/\.mtl$/i.test(f.name)).map((f) => f.name).join(", ") || files[0].name, mb };
     busy(true, files.length > 1 ? (EN ? `Reading ${files.length} files…` : `파일 ${files.length}개를 읽는 중…`) : (EN ? `Reading ${files[0].name}…` : `${files[0].name} 읽는 중…`),
       (EN ? `${fmt(mb, 1)} MB · ` : `${fmt(mb, 1)} MB · `) + (mb > 20 ? (EN ? "large files can take 10–30 seconds" : "큰 파일은 10~30초 걸릴 수 있습니다") : (EN ? "just a moment" : "잠시만 기다려 주세요")));
     await paint();
@@ -984,7 +1005,7 @@
     if (qdlg) return qdlg;
     qdlg = d.createElement("dialog"); qdlg.className = "tl__pop tl__pop--wide";
     qdlg.innerHTML = `<button type="button" class="tl__pop-x" aria-label="${EN ? "Close" : "닫기"}">×</button><p class="tl__pop-k">${QL.k}</p><h2>${QL.h}</h2>
-      <label class="tl__qqty">${QL.qty}<input type="number" min="1" max="1000" value="1" inputmode="numeric"></label><div class="tl__pop-body"></div><p class="tl__small">${QL.note}</p>`;
+      <label class="tl__qqty">${QL.qty}<input type="number" min="1" max="1000" value="1" inputmode="numeric"></label><div class="tl__pop-basis"></div><div class="tl__pop-body"></div><p class="tl__small">${QL.note}</p>`;
     qdlg.querySelector(".tl__pop-x").addEventListener("click", () => qdlg.close());
     qdlg.addEventListener("click", (e) => { if (e.target === qdlg) qdlg.close(); });
     let t = 0; qdlg.querySelector("input").addEventListener("input", () => { clearTimeout(t); t = setTimeout(fillQuote, 500); });
@@ -1012,6 +1033,7 @@
   async function fillQuote() {
     qwaitAt = Date.now();
     const run = ++qrun, body = qdlg.querySelector(".tl__pop-body"), qty = Math.max(1, Math.min(1000, Math.round(+qdlg.querySelector("input").value || 1)));
+    const bs = qdlg.querySelector(".tl__pop-basis"); bs.textContent = ""; bs.appendChild(basisBox(qty, true));
     let rows = ownRows(qty); body.textContent = ""; body.appendChild(qtable(QS.jlc ? rows : rows.concat(specialRows()), QS.jlc));
     if (QS.jlc) qdlg.querySelector(".tl__pop-body").closest("dialog").classList.add("is-wait");
     if (!QS.jlc) return;
@@ -1112,6 +1134,7 @@
     stt.classList.remove("is-run"); stt.querySelector("i").remove();
     stt.querySelector("span").textContent = EN ? `Comparison done · ${all.length} options` : `비교 완료 · ${all.length}가지 선택지`;
     const box = d.createElement("div"); box.className = "cmp-res"; CMP.appendChild(box);
+    box.appendChild(basisBox(qty, false));
     if (!all.length) { const p = d.createElement("p"); p.textContent = CL.none; box.appendChild(p); }
     else {
       const cheap = all.reduce((a, b) => (b.krw < a.krw ? b : a)), fast = all.reduce((a, b) => (firstDay(b.days) < firstDay(a.days) || (firstDay(b.days) === firstDay(a.days) && b.krw < a.krw) ? b : a));
