@@ -430,30 +430,30 @@ td{font-size:14px}
     <p class="muted">팔기 전에 갖춰야 할 것을 서버가 직접 확인합니다. ✗ 줄의 안내대로 하고 이 탭을 다시 열면 ✓ 로 바뀝니다.</p>
     <ul id="ckRows" class="ck"></ul>
   </div>
-  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">쇼핑몰 주문 (온등 · 아득)</h2>
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">쇼핑몰 주문 (온등, 아득)</h2>
     <div class="row"><a class="btn" href="https://shop.ur-team.com/" target="_blank" rel="noopener">쇼핑몰 열기 ↗</a><label>브랜드<select id="shBrand"><option value="">전체</option><option value="ondeung">온등</option><option value="adeuk">아득</option></select></label><label>상태<select id="shSt"><option value="">전체</option></select></label><button class="btn" type="button" id="shLoad">새로 고침</button></div></div>
     <p class="note" id="shLink" style="margin-top:10px">불러오는 중…</p>
     <div class="sum" id="shSum" style="margin-top:10px"></div>
-    <p class="muted" style="margin-top:10px">결제가 끝난 주문은 '결제 완료'로 들어옵니다. <b>공장 주문 준비</b>를 열면 모델 아카이브에서 찾은 업체용 파일 · 드라이브 폴더 · 영어/중국어 주문 메모가 나옵니다. 업체에 주문한 뒤 '제작 중'으로 바꾸고, 물건을 보낼 때 <b>택배사 · 송장 번호만 넣고 저장</b>하면 저절로 '발송'이 되고 손님에게 발송 알림이 갑니다. 그 뒤에는 배송 조회 열쇠가 있으면 택배사 기록을 몇 시간마다 받아 와 손님 주문 조회 화면에 보여 주고, 도착하면 '완료'로 바꾸고 배송 완료 알림까지 보냅니다.</p>
+    <p class="muted" style="margin-top:10px">결제가 끝난 주문은 '결제 완료'로 들어옵니다. <b>공장 주문 준비</b>를 열면 모델 아카이브에서 찾은 업체용 파일, 드라이브 폴더, 영어/중국어 주문 메모가 나옵니다. 업체에 주문한 뒤 '제작 중'으로 바꾸고, 물건을 보낼 때 <b>택배사, 송장 번호만 넣고 저장</b>하면 저절로 '발송'이 되고 손님에게 발송 알림이 갑니다. 그 뒤에는 배송 조회 열쇠가 있으면 택배사 기록을 몇 시간마다 받아 와 손님 주문 조회 화면에 보여 주고, 도착하면 '완료'로 바꾸고 배송 완료 알림까지 보냅니다.</p>
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th>주문일</th><th>브랜드</th><th>주문자</th><th>상품</th><th class="n">금액</th><th>상태</th><th>송장</th><th></th><th>환불</th></tr></thead><tbody id="shRows"></tbody></table></div>
   </div>
-  <div class="card" id="rpCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">매출 · 마진 보고</h2>
+  <div class="card" id="rpCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">매출, 마진 보고</h2>
     <div class="row"><label>달<input type="month" id="rpM"></label><label title="토스 계약서의 카드 수수료율 (모르면 상점관리자 → 정산에서 확인)">결제 수수료 %<input id="rpFee" type="number" min="0" max="10" step="0.1" style="width:80px"></label><label title="택배 계약 단가 (1건당)">택배비 1건<input id="rpParcel" type="number" min="0" step="100" style="width:100px"></label><button class="btn sm" type="button" id="rpCsv">엑셀로 받기</button></div></div>
-    <p class="muted">그 달에 결제된 주문으로 계산합니다. 원가는 '브랜드 제품 원가표', 부자재는 '부자재'의 포장 단가(값 ÷ 묶음 양)로 셉니다. 원가표가 없는 상품은 원가 0으로 계산되니 표에 '원가표 없음'이 보이면 채워 주세요. 결제 수수료 · 택배비는 이 브라우저에 기억합니다.</p>
+    <p class="muted">그 달에 결제된 주문으로 계산합니다. 원가는 '브랜드 제품 원가표', 부자재는 '부자재'의 포장 단가(값 ÷ 묶음 양)로 셉니다. 원가표가 없는 상품은 원가 0으로 계산되니 표에 '원가표 없음'이 보이면 채워 주세요. 결제 수수료, 택배비는 이 브라우저에 기억합니다.</p>
     <div class="sum" id="rpSum" style="margin-top:10px"></div>
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th>상품</th><th class="n">수량</th><th class="n">매출</th><th class="n">할인 몫</th><th class="n">원가</th><th class="n">남는 돈</th><th class="n">남는 비율</th></tr></thead><tbody id="rpRows"></tbody></table></div>
     <h3 style="margin-top:18px">손님이 어디서 왔나</h3>
     <div class="scroll"><table><thead><tr><th>들어온 곳</th><th class="n">주문</th><th class="n">매출</th></tr></thead><tbody id="rpSrc"></tbody></table></div>
   </div>
   <div class="card" id="epCard"><h2>우체국 방문접수 도우미</h2>
-    <p class="muted">주문 줄의 <b>우체국 접수 정보</b>를 누르면 받는 분 · 보내는 분 · 내용물이 칸별로 나오고, 칸마다 '복사'를 눌러 인터넷우체국(또는 우체국 앱) 방문접수 신청 화면에 붙여 넣으면 됩니다.
-    접수가 끝나 송장 번호(13자리)가 나오면 주문 줄 송장 칸에 넣고 저장하세요 — 그 뒤 배송 조회 · 도착 알림은 저절로 됩니다. 여러 건이면 아래 '송장 한꺼번에 넣기'.</p>
-    <p style="margin:10px 0 4px"><b>보내는 사람</b> <span class="muted">(한 번만 저장 · 손님 화면에는 보이지 않음)</span></p>
-    <div class="row" id="epSender"><label>이름 · 상호<input data-k="name" style="width:140px"></label><label>연락처<input data-k="phone" style="width:130px"></label><label>우편번호<input data-k="zip" style="width:80px"></label>
+    <p class="muted">주문 줄의 <b>우체국 접수 정보</b>를 누르면 받는 분, 보내는 분, 내용물이 칸별로 나오고, 칸마다 '복사'를 눌러 인터넷우체국(또는 우체국 앱) 방문접수 신청 화면에 붙여 넣으면 됩니다.
+    접수가 끝나 송장 번호(13자리)가 나오면 주문 줄 송장 칸에 넣고 저장하세요 — 그 뒤 배송 조회, 도착 알림은 저절로 됩니다. 여러 건이면 아래 '송장 한꺼번에 넣기'.</p>
+    <p style="margin:10px 0 4px"><b>보내는 사람</b> <span class="muted">(한 번만 저장, 손님 화면에는 보이지 않음)</span></p>
+    <div class="row" id="epSender"><label>이름, 상호<input data-k="name" style="width:140px"></label><label>연락처<input data-k="phone" style="width:130px"></label><label>우편번호<input data-k="zip" style="width:80px"></label>
       <label style="flex:2">주소<input data-k="addr"></label><label>상세 주소<input data-k="addr2" style="width:160px"></label><button class="btn" type="button" id="epSave">저장</button><span class="muted" id="epMsg"></span></div>
   </div>
   <div class="card"><h2>송장 한꺼번에 넣기</h2>
-    <p class="muted">① <b>택배 접수 파일 내려받기</b>로 '결제 완료 · 제작 중' 주문을 엑셀(CSV)로 받아 택배사 접수 화면(예: CJ대한통운 기업택배 · 우체국 계약택배)에 올립니다. 주문 번호는 '고객 주문 번호' 칸에 들어갑니다.
+    <p class="muted">① <b>택배 접수 파일 내려받기</b>로 '결제 완료, 제작 중' 주문을 엑셀(CSV)로 받아 택배사 접수 화면(예: CJ대한통운 기업택배, 우체국 계약택배)에 올립니다. 주문 번호는 '고객 주문 번호' 칸에 들어갑니다.
     ② 택배사에서 송장이 나오면 결과 엑셀에서 <b>주문 번호와 송장 번호가 있는 줄을 통째로 복사해 아래 칸에 붙여 넣으세요</b>(주문 번호가 없으면 받는 분 휴대폰 번호로 찾습니다). ③ 미리 보기를 확인하고 '모두 발송 처리'를 누르면 송장이 들어가고 손님마다 발송 알림이 갑니다.</p>
     <div class="row"><button class="btn" type="button" id="bkCsv">택배 접수 파일 내려받기</button><label>택배사<select id="bkCar"></select></label></div>
     <textarea id="bkTxt" rows="5" style="width:100%;margin-top:10px" placeholder="엑셀에서 복사한 줄을 여기에 붙여 넣기 (예: 261205-K7QM  홍길동  010-1234-5678  …  123456789012)"></textarea>
@@ -461,25 +461,28 @@ td{font-size:14px}
     <div class="scroll" id="bkOut" style="margin-top:8px"></div>
   </div>
   <div class="card"><h2>구매 후기</h2>
-    <p class="muted">배송 완료 7일 뒤 손님에게 후기 부탁 알림이 가고, 손님은 주문 조회 화면에서 별점 · 후기를 남깁니다(실제 주문한 사람만). 후기는 바로 상품 페이지에 보이고, 구글 검색 결과에 별점으로 나올 수 있습니다. 욕설 · 개인정보가 있으면 '가리기'를 누르세요.</p>
+    <p class="muted">배송 완료 7일 뒤 손님에게 후기 부탁 알림이 가고, 손님은 주문 조회 화면에서 별점, 후기를 남깁니다(실제 주문한 사람만). 후기는 바로 상품 페이지에 보이고, 구글 검색 결과에 별점으로 나올 수 있습니다. 욕설, 개인정보가 있으면 '가리기'를 누르세요.</p>
     <div class="scroll"><table><thead><tr><th>날짜</th><th>상품</th><th>별점</th><th>후기</th><th></th></tr></thead><tbody id="rvRows"></tbody></table></div>
   </div>
-  <div class="card" id="snsCard"><h2>SNS 올리기 (인스타그램 · 스레드)</h2>
-    <p class="muted">새 상품 판매 시작 · 별 5개 후기 · 매주 월요일 상품 소개 글을 저절로 써 둡니다. <b>저절로 올리지는 않아요</b> — 글을 고친 뒤 '올리기'를 눌러야 올라갑니다. 사진은 상품 대표 사진(JPG)이 붙어요.</p>
-    <label style="display:block;margin:6px 0"><input type="checkbox" id="scSns"> 글 초안 만들기 켬 (끄면 새 초안을 만들지 않음 · 아래 '설정 저장'으로 저장)</label>
+  <div class="card" id="snsCard"><h2>SNS 올리기 (인스타그램, 스레드)</h2>
+    <p class="muted">새 상품 판매 시작, 별 5개 후기, 매주 월요일 상품 소개 글을 저절로 써 둡니다. <b>저절로 올리지는 않아요</b> — 글을 고친 뒤 '올리기'를 눌러야 올라갑니다. 사진은 상품 대표 사진(JPG)이 붙어요.</p>
+    <label style="display:block;margin:6px 0"><input type="checkbox" id="scSns"> 글 초안 만들기 켬 (끄면 새 초안을 만들지 않음, 아래 '설정 저장'으로 저장)</label>
     <p class="note" id="snsTok"></p>
     <div id="snsRows"></div>
   </div>
   <div class="card"><h2>구글 쇼핑 (무료 노출)</h2>
-    <p class="muted">판매 중인 상품의 이름 · 사진 · 가격 · 재고 · 배송비가 담긴 상품 목록 주소입니다. 가격 · 재고를 바꾸면 10분 안에 따라 바뀝니다. 상품 페이지에도 검색엔진이 읽는 가격 · 재고 · 반품 정책 · 별점 정보가 자동으로 들어갑니다.</p>
+    <p class="muted">판매 중인 상품의 이름, 사진, 가격, 재고, 배송비가 담긴 상품 목록 주소입니다. 가격, 재고를 바꾸면 10분 안에 따라 바뀝니다. 상품 페이지에도 검색엔진이 읽는 가격, 재고, 반품 정책, 별점 정보가 자동으로 들어갑니다.</p>
     <p><code id="gfUrl">https://shop.ur-team.com/feed.xml</code> <button class="btn sm" type="button" id="gfCopy">주소 복사</button> <a class="btn sm" href="https://shop.ur-team.com/feed.xml" target="_blank" rel="noopener">열어 보기 ↗</a> <span class="muted" id="gfCnt"></span></p>
-    <ol class="muted" style="margin:8px 0 0;padding-left:18px"><li>구글 머천트 센터(merchants.google.com)에 가입하고 사이트 주소 <b>shop.ur-team.com</b>을 확인합니다.</li><li>제품 → 피드 추가 → '예약된 가져오기'에 위 주소를 넣고 매일 가져오게 합니다.</li><li>배송(대한민국, 배송비 · 기간)과 반품 정책(받은 날부터 7일)을 같은 내용으로 적습니다. 그러면 구글 '쇼핑' 탭에 무료로 나옵니다.</li></ol>
+    <ol class="muted" style="margin:8px 0 0;padding-left:18px"><li>구글 머천트 센터(merchants.google.com)에 가입하고 사이트 주소 <b>shop.ur-team.com</b>을 확인합니다.</li><li>제품 → 피드 추가 → '예약된 가져오기'에 위 주소를 넣고 매일 가져오게 합니다.</li><li>배송(대한민국, 배송비, 기간)과 반품 정책(받은 날부터 7일)을 같은 내용으로 적습니다. 그러면 구글 '쇼핑' 탭에 무료로 나옵니다.</li></ol>
   </div>
   <div class="card"><h2>네이버 쇼핑 (가격 비교 노출)</h2>
-    <p class="muted">네이버 쇼핑 검색 · 가격 비교에 상품을 올리는 상품 목록(EP 3.0) 주소입니다. 판매 중이고 품절이 아닌 상품만 들어가며, 가격 · 재고를 바꾸면 10분 안에 따라 바뀝니다.</p>
+    <p class="muted">네이버 쇼핑 검색, 가격 비교에 상품을 올리는 상품 목록(EP 3.0) 주소입니다. 판매 중이고 품절이 아닌 상품만 들어가며, 가격, 재고를 바꾸면 10분 안에 따라 바뀝니다.</p>
     <p><code id="nvUrl">https://shop.ur-team.com/naver.tsv</code> <button class="btn sm" type="button" id="nvCopy">주소 복사</button> <a class="btn sm" href="https://shop.ur-team.com/naver.tsv" target="_blank" rel="noopener">열어 보기 ↗</a></p>
-    <ol class="muted" style="margin:8px 0 0;padding-left:18px"><li>네이버 쇼핑파트너센터(center.shopping.naver.com)에서 <b>쇼핑몰 입점 신청</b>(사업자 · 통신판매업 신고번호 필요)을 합니다.</li><li>상품 관리 → 상품 정보 수신 현황 → <b>EP 주소</b>에 위 주소를 넣고, EP 버전은 3.0으로 고릅니다.</li><li>검수가 끝나면 네이버 쇼핑 검색에 뜹니다. 광고비는 클릭당(CPC) 나가며, 쇼핑파트너센터에서 하루 한도를 정할 수 있습니다.</li></ol>
+    <ol class="muted" style="margin:8px 0 0;padding-left:18px"><li>네이버 쇼핑파트너센터(center.shopping.naver.com)에서 <b>쇼핑몰 입점 신청</b>(사업자, 통신판매업 신고번호 필요)을 합니다.</li><li>상품 관리 → 상품 정보 수신 현황 → <b>EP 주소</b>에 위 주소를 넣고, EP 버전은 3.0으로 고릅니다.</li><li>검수가 끝나면 네이버 쇼핑 검색에 뜹니다. 광고비는 클릭당(CPC) 나가며, 쇼핑파트너센터에서 하루 한도를 정할 수 있습니다.</li></ol>
   </div>
+  <div class="card" id="nlCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">알림 신청한 손님</h2><span class="row" style="gap:6px"><select id="nlF" aria-label="보기"><option value="wait">아직 안 보낸 분</option><option value="all">모두</option></select><button class="btn sm" type="button" id="nlCsv">CSV 내려받기</button></span></div>
+    <p class="muted" style="margin:6px 0 10px">상품 페이지의 '출시 알림 받기', '재입고 알림 받기'로 신청한 분이에요. 모두 신청서에서 알림 동의를 했어요. 판매를 켜거나 재고를 채우면 저절로 한 번 알려 드려요. 알림 말고 다른 광고에는 쓰지 않아요.</p>
+    <div style="overflow:auto;max-height:360px"><table class="tbl"><thead><tr><th>신청한 날</th><th>상품</th><th>종류</th><th>이름</th><th>휴대폰</th><th>보냄</th></tr></thead><tbody id="nlRows"></tbody></table></div></div>
   <div class="card" id="acCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">아득 색상 7가지</h2><button class="btn sm" type="button" id="acChk">JLC 에서 지금 확인</button></div>
     <p class="muted">손님은 아래 7색에서 고릅니다. <b>추가 금액 칸을 비워 두면 '준비 중'</b>으로 보이고 그 색은 주문할 수 없습니다(0을 넣으면 추가 금액 없이 판매). 9600 화이트는 기본 색이라 항상 판매됩니다.
       서버가 매일 작은 시험 조각을 JLC 에 올려 색마다 지금 되는지 확인하고, 안 되는 색은 손님 화면에 '일시 품절'로 바꾸고 알림을 보냅니다. JLC 값이 바뀌어도 알림만 하고 판매가는 절대 저절로 바꾸지 않습니다.</p>
@@ -496,79 +499,79 @@ td{font-size:14px}
     <div class="row" style="align-items:end;gap:12px"><label class="chk"><input type="checkbox" id="jkOn"> 실제 주문 켜기</label>
       <label>재질<select id="jkMat"><option value="9600">9600 레진 흰색 (기본)</option><option value="LEDO">LEDO 6060 내추럴 화이트</option></select></label>
       <label class="chk"><input type="checkbox" id="jkPl" checked> 받침판도 JLC 에서 (PLA-P 검정, 기본)</label>
-      <label class="chk"><input type="checkbox" id="jkP3"> 3D 의뢰 자동 주문 — 손님이 제휴 생산을 카드 결제하면 같은 소재 · 수량으로 JLC 주문(결제 대기)을 저절로 만듦</label></div>
+      <label class="chk"><input type="checkbox" id="jkP3"> 3D 의뢰 자동 주문 — 손님이 제휴 생산을 카드 결제하면 같은 소재, 수량으로 JLC 주문(결제 대기)을 저절로 만듦</label></div>
     <p style="margin:12px 0 4px"><b>JLC 가 보낼 곳 (받는 분)</b> — 영어로 적어 주세요. 세금 번호는 세관 신고에 씁니다(비우면 사업자등록번호, 개인으로 받으면 개인통관고유부호 P…).</p>
     <div id="jkShip" style="display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
-      <label>나라<input data-k="country" placeholder="KR"></label><label>시 · 도<input data-k="state" placeholder="Busan"></label><label>시 · 군 · 구<input data-k="city" placeholder="Busan"></label><label>우편번호<input data-k="postcode"></label>
+      <label>나라<input data-k="country" placeholder="KR"></label><label>시, 도<input data-k="state" placeholder="Busan"></label><label>시, 군, 구<input data-k="city" placeholder="Busan"></label><label>우편번호<input data-k="postcode"></label>
       <label>주소 1<input data-k="street"></label><label>주소 2 (선택)<input data-k="street2"></label><label>이름 (First)<input data-k="firstName"></label><label>성 (Last)<input data-k="lastName"></label>
       <label>전화<input data-k="phone"></label><label>세금 번호 (선택)<input data-k="taxVat" placeholder="비우면 사업자번호"></label><label>회사 이름 (선택)<input data-k="companyName" placeholder="UR TEAM"></label></div>
     <div class="row" style="margin-top:8px"><button class="btn" type="button" id="jkSave">저장</button><span class="muted" id="jkMsg"></span></div>
-    <details style="margin-top:10px"><summary>JLC 에 올려 둔 키트 부품 목록</summary><div class="scroll"><table><thead><tr><th>키트</th><th class="n">레진 부품 · 받침판</th><th class="n">세트당 약 (9600)</th><th>상자 안쪽 (임시)</th><th>견적 만든 날</th></tr></thead><tbody id="jkKits"></tbody></table></div>
+    <details style="margin-top:10px"><summary>JLC 에 올려 둔 키트 부품 목록</summary><div class="scroll"><table><thead><tr><th>키트</th><th class="n">레진 부품, 받침판</th><th class="n">세트당 약 (9600)</th><th>상자 안쪽 (임시)</th><th>견적 만든 날</th></tr></thead><tbody id="jkKits"></tbody></table></div>
       <p class="muted">비공개 저장소(dino-kits)의 견적 결과가 모델 아카이브 자동 갱신 때 같이 들어옵니다. JLC 가 '파일 만료'라고 하면 그곳에서 견적을 다시 만들면 됩니다.</p></details></div>
   <div class="card" id="mkCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">오늘 만들 것 (제작 목록)</h2><button class="btn" type="button" id="mkPrint">인쇄</button></div>
-    <p class="muted">'결제 완료 · 제작 중'이고 송장이 아직 없는 주문을 상품 · 색상별로 묶었습니다. 오래 기다린 주문이 위에 옵니다. 인쇄해서 작업대에 두고 쓰세요.</p>
-    <div class="scroll"><table><thead><tr><th>상품 · 색상</th><th class="n">수량</th><th>주문 (결제한 지)</th></tr></thead><tbody id="mkRows"></tbody></table></div>
+    <p class="muted">'결제 완료, 제작 중'이고 송장이 아직 없는 주문을 상품, 색상별로 묶었습니다. 오래 기다린 주문이 위에 옵니다. 인쇄해서 작업대에 두고 쓰세요.</p>
+    <div class="scroll"><table><thead><tr><th>상품, 색상</th><th class="n">수량</th><th>주문 (결제한 지)</th></tr></thead><tbody id="mkRows"></tbody></table></div>
     <h3>출력 계획</h3>
-    <p class="muted">상품 1개를 뽑는 데 걸리는 시간을 한 번 적어 두면, 오늘 뽑을 양의 총 시간 · 필라멘트(원가표의 '자체 출력' g) · 끝나는 때를 계산합니다. 프린터 수는 이 기기에 기억합니다.</p>
+    <p class="muted">상품 1개를 뽑는 데 걸리는 시간을 한 번 적어 두면, 오늘 뽑을 양의 총 시간, 필라멘트(원가표의 '자체 출력' g), 끝나는 때를 계산합니다. 프린터 수는 이 기기에 기억합니다.</p>
     <div class="row"><label>프린터 수<input type="number" id="ppN" min="1" max="50" value="1" style="width:90px"></label><button class="btn sm" type="button" id="ppSave">출력 시간 저장</button><span class="muted" id="ppMsg" role="status"></span></div>
     <div class="scroll"><table style="margin-top:8px"><thead><tr><th>상품</th><th class="n">수량</th><th class="n">1개 출력 (시간)</th><th class="n">총 시간</th><th class="n">필라멘트</th></tr></thead><tbody id="ppRows"></tbody></table></div>
     <p id="ppSum"></p>
   </div>
   <div class="card" id="stCard"><h2>세트 상품</h2>
-    <p class="muted">여러 상품을 하나로 묶어 한 가격에 팝니다(예: 육식공룡 3종 세트). 손님 화면에는 쇼핑몰 첫 화면 · 브랜드 목록의 '세트' 칸에 '따로 살 때보다 얼마 아껴요'와 함께 보입니다.
-      결제되면 구성품마다 재고 · 부자재가 빠지고, 제작 목록 · 공장 주문 준비에도 구성품으로 나옵니다. 세트 가격은 직접 정해 주세요(0이면 팔지 않음).</p>
-    <div class="scroll"><table><thead><tr><th>세트</th><th>구성</th><th class="n">세트 가격</th><th class="n">따로 사면</th><th class="n">원가 · 남는 돈</th><th>판매</th><th></th></tr></thead><tbody id="stRows"></tbody></table></div>
+    <p class="muted">여러 상품을 하나로 묶어 한 가격에 팝니다(예: 육식공룡 3종 세트). 손님 화면에는 쇼핑몰 첫 화면, 브랜드 목록의 '세트' 칸에 '따로 살 때보다 얼마 아껴요'와 함께 보입니다.
+      결제되면 구성품마다 재고, 부자재가 빠지고, 제작 목록, 공장 주문 준비에도 구성품으로 나옵니다. 세트 가격은 직접 정해 주세요(0이면 팔지 않음).</p>
+    <div class="scroll"><table><thead><tr><th>세트</th><th>구성</th><th class="n">세트 가격</th><th class="n">따로 사면</th><th class="n">원가, 남는 돈</th><th>판매</th><th></th></tr></thead><tbody id="stRows"></tbody></table></div>
     <h3 style="margin-top:16px" id="stH">새 세트 만들기</h3>
     <div class="row"><label>이름<input id="stN" maxlength="60" placeholder="예: 육식공룡 3종 세트" style="width:220px"></label><label>세트 가격 (원)<input id="stP" type="number" min="0" step="100" style="width:120px"></label><label class="chk"><input type="checkbox" id="stOn"> 판매</label></div>
-    <label style="display:block;margin-top:8px">한 줄 설명 <small>(선택)</small><input id="stD" maxlength="200" style="width:100%" placeholder="예: 쥐라기 · 백악기의 대표 육식공룡을 한 번에"></label>
+    <label style="display:block;margin-top:8px">한 줄 설명 <small>(선택)</small><input id="stD" maxlength="200" style="width:100%" placeholder="예: 쥐라기, 백악기의 대표 육식공룡을 한 번에"></label>
     <div class="row" style="margin-top:8px"><label>구성품<select id="stPick" style="max-width:320px"></select></label><label>수량<input id="stQ" type="number" min="1" max="10" value="1" style="width:70px"></label><button class="btn sm" type="button" id="stAdd">넣기</button></div>
     <ul id="stItems" style="margin:8px 0 0;padding-left:18px"></ul>
     <div class="row" style="margin-top:8px"><button class="btn pri" type="button" id="stSave">세트 저장</button><button class="btn" type="button" id="stNew" hidden>새로 만들기</button><span class="muted" id="stMsg"></span></div>
   </div>
-  <div class="card" id="lnCard"><h2>공유 링크 만들기 · 상자 속 QR 카드</h2>
-    <p class="muted">인스타 · 블로그 · 카톡에 올릴 주소를 여기서 만들면, 그 주소로 들어와 30일 안에 산 주문이 '매출 · 마진 보고'의 <b>손님이 어디서 왔나</b>에 그 이름으로 잡힙니다.
-      링크 없이 들어와도 네이버 · 구글 · 인스타 등에서 온 것은 저절로 구분하고, 상자 속 QR 카드로 들어온 주문은 '상자 QR'로 잡힙니다.</p>
-    <div class="row"><label>올릴 곳<select id="lnCh"><option value="instagram">인스타그램</option><option value="blog">블로그</option><option value="kakao">카카오톡 · 채널</option><option value="youtube">유튜브</option><option value="threads">스레드</option><option value="sms">문자 (단골 손님)</option><option value="event">행사 · 전시</option></select></label>
+  <div class="card" id="lnCard"><h2>공유 링크 만들기, 상자 속 QR 카드</h2>
+    <p class="muted">인스타, 블로그, 카톡에 올릴 주소를 여기서 만들면, 그 주소로 들어와 30일 안에 산 주문이 '매출, 마진 보고'의 <b>손님이 어디서 왔나</b>에 그 이름으로 잡힙니다.
+      링크 없이 들어와도 네이버, 구글, 인스타 등에서 온 것은 저절로 구분하고, 상자 속 QR 카드로 들어온 주문은 '상자 QR'로 잡힙니다.</p>
+    <div class="row"><label>올릴 곳<select id="lnCh"><option value="instagram">인스타그램</option><option value="blog">블로그</option><option value="kakao">카카오톡, 채널</option><option value="youtube">유튜브</option><option value="threads">스레드</option><option value="sms">문자 (단골 손님)</option><option value="event">행사, 전시</option></select></label>
       <label>페이지<select id="lnP" style="max-width:320px"></select></label></div>
     <p style="margin-top:8px"><code id="lnOut"></code> <button class="btn sm" type="button" id="lnCopy">주소 복사</button></p>
-    <p style="margin-top:14px"><b>상자 속 QR 카드</b> — 상품마다 QR 이 있는 작은 카드를 인쇄해 상자에 넣으면, 손님이 휴대폰으로 비췄을 때 그 상품의 조립 그림 · 후기 남기기 · 교환 신청 화면이 열립니다(후기 감사 쿠폰을 켜 두면 그 안내도 나옵니다).
+    <p style="margin-top:14px"><b>상자 속 QR 카드</b> — 상품마다 QR 이 있는 작은 카드를 인쇄해 상자에 넣으면, 손님이 휴대폰으로 비췄을 때 그 상품의 조립 그림, 후기 남기기, 교환 신청 화면이 열립니다(후기 감사 쿠폰을 켜 두면 그 안내도 나옵니다).
       <a class="btn sm" href="https://shop.ur-team.com/card/adeuk/" target="_blank" rel="noopener">아득 카드 인쇄 ↗</a> <a class="btn sm" href="https://shop.ur-team.com/card/ondeung/" target="_blank" rel="noopener">온등 카드 인쇄 ↗</a></p>
   </div>
   <div class="card" id="cuCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">단골 손님</h2>
     <div class="row"><label class="chk"><input type="checkbox" id="cuTwo" checked> 두 번 이상 산 손님만</label><button class="btn sm" type="button" id="cuCopy">소식 받기 동의한 번호 복사</button></div></div>
-    <p class="muted">결제한 주문을 주문하신 분 휴대폰 번호로 묶었습니다. 주문서의 '새 상품 · 할인 소식을 문자로 받을래요'에 체크한 손님만 '동의'로 보이고, 광고 문자는 <b>동의한 번호에만</b> 보낼 수 있습니다.
-      광고 문자는 맨 앞에 <b>(광고)</b>, 끝에 상호 · 연락처와 <b>무료 수신 거부 방법</b>을 넣어야 하고, 밤 9시 ~ 아침 8시에는 보내면 안 됩니다. 동의는 2년마다 다시 확인해야 합니다(정보통신망법).</p>
+    <p class="muted">결제한 주문을 주문하신 분 휴대폰 번호로 묶었습니다. 주문서의 '새 상품, 할인 소식을 문자로 받을래요'에 체크한 손님만 '동의'로 보이고, 광고 문자는 <b>동의한 번호에만</b> 보낼 수 있습니다.
+      광고 문자는 맨 앞에 <b>(광고)</b>, 끝에 상호, 연락처와 <b>무료 수신 거부 방법</b>을 넣어야 하고, 밤 9시 ~ 아침 8시에는 보내면 안 됩니다. 동의는 2년마다 다시 확인해야 합니다(정보통신망법).</p>
     <div class="sum" id="cuSum" style="margin-top:10px"></div>
     <div class="scroll" style="margin-top:10px"><table><thead><tr><th>손님</th><th class="n">주문</th><th class="n">합계</th><th>마지막 주문</th><th>산 것</th><th>소식</th></tr></thead><tbody id="cuRows"></tbody></table></div>
   </div>
-  <div class="card" id="mtCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">부자재 · 다시 주문</h2><button class="btn" type="button" id="mtCopy">주문할 것 목록 복사</button></div>
-    <p class="muted">상자 · 완충재 · 핀 · 필라멘트 · 레진 · LED처럼 만들 때 드는 것을 적어 두면, <b>결제될 때마다 주문에 맞춰 저절로 줄어듭니다</b>(제작 전에 취소되면 되돌림). 최근 쓴 양으로 며칠치 남았는지 계산해서, 알림 기준 아래로 떨어지거나 '주문하면 걸리는 날 + 3일' 안에 바닥날 것 같으면 사장님 휴대폰으로 한 번 알리고 아침 보고에도 넣습니다. 물건이 도착하면 <b>들어옴</b>을 누르세요(원하면 장부에 매입으로 남김). 판매처에서 실제로 사고 결제하는 일은 직접 하셔야 합니다.</p>
+  <div class="card" id="mtCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">부자재, 다시 주문</h2><button class="btn" type="button" id="mtCopy">주문할 것 목록 복사</button></div>
+    <p class="muted">상자, 완충재, 핀, 필라멘트, 레진, LED처럼 만들 때 드는 것을 적어 두면, <b>결제될 때마다 주문에 맞춰 저절로 줄어듭니다</b>(제작 전에 취소되면 되돌림). 최근 쓴 양으로 며칠치 남았는지 계산해서, 알림 기준 아래로 떨어지거나 '주문하면 걸리는 날 + 3일' 안에 바닥날 것 같으면 사장님 휴대폰으로 한 번 알리고 아침 보고에도 넣습니다. 물건이 도착하면 <b>들어옴</b>을 누르세요(원하면 장부에 매입으로 남김). 판매처에서 실제로 사고 결제하는 일은 직접 하셔야 합니다.</p>
     <div class="scroll"><table><thead><tr><th>부자재</th><th class="n">남은 양</th><th class="n">하루 평균</th><th class="n">며칠치</th><th>상태</th><th></th></tr></thead><tbody id="mtRows"></tbody></table></div>
     <details id="mtForm" style="margin-top:12px"><summary><b id="mtFormH">+ 부자재 추가</b></summary>
-      <div class="grid" style="margin-top:10px"><label>이름<input id="mtName" maxlength="60" placeholder="예: 택배 상자 3호"></label><label>단위<input id="mtUnit" maxlength="8" placeholder="개 · g · ml · m"></label>
+      <div class="grid" style="margin-top:10px"><label>이름<input id="mtName" maxlength="60" placeholder="예: 택배 상자 3호"></label><label>단위<input id="mtUnit" maxlength="8" placeholder="개, g, ml, m"></label>
         <label>지금 남은 양<input id="mtStock" type="number" min="0" step="any"></label><label>이만큼 이하면 알림<input id="mtLow" type="number" min="0" step="any"></label>
-        <label>주문하면 며칠 걸리나<input id="mtLead" type="number" min="0" max="90"></label><label>판매처<input id="mtVendor" maxlength="40" placeholder="예: 쿠팡 · 알리 · 박스몰"></label>
+        <label>주문하면 며칠 걸리나<input id="mtLead" type="number" min="0" max="90"></label><label>판매처<input id="mtVendor" maxlength="40" placeholder="예: 쿠팡, 알리, 박스몰"></label>
         <label>주문 주소 (https://…)<input id="mtUrl" maxlength="400"></label><label>한 번 살 때 양<input id="mtPack" type="number" min="0" step="any" placeholder="예: 50"></label>
         <label>그때 가격 (원)<input id="mtPrice" type="number" min="0"></label><label>메모<input id="mtMemo" maxlength="200"></label></div>
       <p class="muted" style="margin-top:12px"><b>쓰는 양</b> — 주문 하나에 얼마나 드는지 적습니다. 해당 없는 칸은 비워 두세요. 여러 칸을 채우면 모두 더합니다.</p>
-      <div class="grid"><label>주문 1건마다 (상자 · 안내문 · 테이프)<input id="mtPO" type="number" min="0" step="any"></label><label>상품 1개마다 (모든 상품)<input id="mtPI" type="number" min="0" step="any"></label>
+      <div class="grid"><label>주문 1건마다 (상자, 안내문, 테이프)<input id="mtPO" type="number" min="0" step="any"></label><label>상품 1개마다 (모든 상품)<input id="mtPI" type="number" min="0" step="any"></label>
         <label>아득 상품 1개마다<input id="mtPA" type="number" min="0" step="any"></label><label>온등 상품 1개마다<input id="mtPD" type="number" min="0" step="any"></label></div>
       <label style="display:block;margin-top:8px">상품마다 다르면 — 한 줄에 '상품 코드 양' (예: ADEUK-TX-rev6-7 14)<textarea id="mtPS" rows="4" style="width:100%"></textarea></label>
       <div class="row" style="margin-top:6px"><span class="muted">아득 상품표로 채우기:</span><button class="btn sm" type="button" data-mtfill="pin">스테인리스 핀 개수</button><button class="btn sm" type="button" data-mtfill="rod">받침봉 개수</button><button class="btn sm" type="button" data-mtfill="pg">받침판 무게 (g)</button></div>
       <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="mtSave">저장</button><button class="btn" type="button" id="mtNew">새로 쓰기</button><span class="muted" id="mtMsg"></span></div>
     </details>
   </div>
-  <div class="card"><h2>손님 알림 (카카오 알림톡) · 배송 조회</h2>
+  <div class="card"><h2>손님 알림 (카카오 알림톡), 배송 조회</h2>
     <p class="note" id="ktState">불러오는 중…</p>
-    <p class="muted">손님에게 자동으로 가는 알림: <b>주문 완료</b>(결제 직후) · <b>발송</b>(송장 저장 때) · <b>배송 완료</b>(택배사 기록이 '배송 완료'가 될 때) · <b>구매 후기</b>(배송 완료 7일 뒤) · <b>주문 취소</b>(전액 환불 때) · <b>판매 시작</b>(출시 알림 신청자, 상품 판매를 처음 켤 때) · <b>재입고</b>(품절 상품의 재입고 알림 신청자, 재고를 다시 채울 때) · <b>발송 지연</b>(결제 뒤 정한 날짜가 지나도 송장이 없을 때) · <b>주문 결제 안내</b>(주문서를 쓰고 결제하지 않은 손님, 3시간~하루 사이 낮에 한 번, 누르면 장바구니와 받는 분 정보가 그대로 채워짐). 알림톡 코드가 비어 있거나 알림톡이 실패하면 같은 내용이 문자로 갑니다. 같은 알림은 주문마다 한 번만 갑니다.</p>
+    <p class="muted">손님에게 자동으로 가는 알림: <b>주문 완료</b>(결제 직후), <b>발송</b>(송장 저장 때), <b>배송 완료</b>(택배사 기록이 '배송 완료'가 될 때), <b>구매 후기</b>(배송 완료 7일 뒤), <b>주문 취소</b>(전액 환불 때), <b>판매 시작</b>(출시 알림 신청자, 상품 판매를 처음 켤 때), <b>재입고</b>(품절 상품의 재입고 알림 신청자, 재고를 다시 채울 때), <b>발송 지연</b>(결제 뒤 정한 날짜가 지나도 송장이 없을 때), <b>주문 결제 안내</b>(주문서를 쓰고 결제하지 않은 손님, 3시간~하루 사이 낮에 한 번, 누르면 장바구니와 받는 분 정보가 그대로 채워짐). 알림톡 코드가 비어 있거나 알림톡이 실패하면 같은 내용이 문자로 갑니다. 같은 알림은 주문마다 한 번만 갑니다.</p>
     <details><summary><b>네이버 클라우드 SENS 로 알림톡 준비하기</b> (지금 쓰는 곳)</summary>
       <ol class="muted" style="margin:8px 0 0;padding-left:20px;line-height:1.8">
         <li>네이버 클라우드 콘솔 → <b>Simple & Easy Notification Service</b> → <b>Biz Message</b> → <b>Kakao Talk Channel</b> 에서 카카오톡 채널(예: @유어팀)을 연결합니다.</li>
         <li>같은 곳 <b>Project</b> 에서 프로젝트를 고르고 <b>알림톡 서비스 ID</b>(ncp:kkobizmsg:kr:… )를 복사합니다. 문자도 SENS 로 보내려면 <b>SMS 서비스 ID</b>(ncp:sms:kr:… )와 등록한 <b>발신번호</b>도 준비합니다.</li>
         <li><b>Biz Message → Template</b> 에서 아래 문구를 <b>글자 하나 바꾸지 말고</b> 그대로 넣고, 단추는 각 문구 아래 적힌 대로 '웹링크' 하나로 만들어 검수를 요청합니다(보통 1~3일).</li>
-        <li>네이버 클라우드 → 마이페이지 → <b>인증키 관리</b> 에서 Access Key · Secret Key 를 확인합니다.</li>
+        <li>네이버 클라우드 → 마이페이지 → <b>인증키 관리</b> 에서 Access Key, Secret Key 를 확인합니다.</li>
         <li>Cloudflare(ur-team.com 계정) → Pages <b>urteam-homepage</b> → Settings → Variables and Secrets 에 <b>Secret</b> 으로 넣습니다:
-          <code>NCP_ACCESS_KEY</code> · <code>NCP_SECRET_KEY</code> · <code>SENS_KAKAO_ID</code> · <code>SENS_KAKAO_CH</code>(@ 포함) · (문자도 쓰면) <code>SENS_SMS_ID</code> · <code>SENS_FROM</code>(발신번호). 넣은 뒤 <b>다시 배포</b>해야 적용됩니다.</li>
+          <code>NCP_ACCESS_KEY</code>, <code>NCP_SECRET_KEY</code>, <code>SENS_KAKAO_ID</code>, <code>SENS_KAKAO_CH</code>(@ 포함), (문자도 쓰면) <code>SENS_SMS_ID</code>, <code>SENS_FROM</code>(발신번호). 넣은 뒤 <b>다시 배포</b>해야 적용됩니다.</li>
         <li>검수가 끝나면 받은 템플릿 코드를 아래 칸에 넣고 저장 → 아래 '시험 보내기'로 내 휴대폰에 와 보는지 확인합니다.</li>
       </ol>
       <p class="muted">알리고를 쓰는 경우: 알리고 → 카카오 알림톡 → 발신 프로필 등록 → 템플릿 등록(같은 문구) → Secret ALIGO_KAKAO_SENDERKEY. 둘 다 있으면 SENS 를 먼저 씁니다.</p>
@@ -577,40 +580,40 @@ td{font-size:14px}
     <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="ktSave">템플릿 코드 저장</button><button class="btn" type="button" id="trkNow">배송 조회 지금 하기</button><span class="muted" id="ktMsg"></span></div>
     <div class="row" style="margin-top:8px;align-items:end"><label>시험 보내기<select id="ktTk"></select></label><label>받을 휴대폰<input id="ktTp" inputmode="tel" placeholder="010-0000-0000" style="width:150px"></label><button class="btn sm" type="button" id="ktTest">보내 보기</button><span class="muted" id="ktTmsg" role="status"></span></div>
   </div>
-  <div class="card"><h2>배송비 · 발송 안내 · 자동 처리</h2>
+  <div class="card"><h2>배송비, 발송 안내, 자동 처리</h2>
     <div class="grid"><label>배송비 (원)<input id="scShip" type="number" min="0" step="100"></label><label>무료 배송 기준 (원, 0 이면 없음)<input id="scFree" type="number" min="0" step="1000"></label>
-      <label>아득 발송 안내 (상품 · 주문 화면에 그대로 보임)<input id="scDaysA" maxlength="120"></label><label>온등 발송 안내<input id="scDaysO" maxlength="120"></label></div>
-    <p class="muted" style="margin-top:14px">아래는 사람이 손대지 않아도 저절로 돌아가는 일입니다(2시간마다 · 매일 정기 작업). 0을 넣으면 그 일은 하지 않습니다.</p>
+      <label>아득 발송 안내 (상품, 주문 화면에 그대로 보임)<input id="scDaysA" maxlength="120"></label><label>온등 발송 안내<input id="scDaysO" maxlength="120"></label></div>
+    <p class="muted" style="margin-top:14px">아래는 사람이 손대지 않아도 저절로 돌아가는 일입니다(2시간마다, 매일 정기 작업). 0을 넣으면 그 일은 하지 않습니다.</p>
     <div class="grid"><label>결제 뒤 몇 시간이 지나면 '제작 중'으로 (그때까지만 손님이 직접 취소)<input id="scMake" type="number" min="0" max="240"></label>
       <label>결제 뒤 며칠 안에 송장이 없으면 손님께 '발송 지연 안내' + 사장님 알림<input id="scLate" type="number" min="0" max="90"></label>
       <label>재고가 몇 개 이하로 떨어지면 사장님께 알림<input id="scLow" type="number" min="0" max="99"></label>
       <label>묶음 할인: 한 주문에 몇 개 이상이면 (0 이면 끔)<input id="scBn" type="number" min="0" max="20"></label><label>묶음 할인 율 (%)<input id="scBp" type="number" min="0" max="50"></label>
-      <label><span><input type="checkbox" id="scAutoPrice"> 판매가 자동 (마진 <input id="scAutoMargin" type="number" min="1" max="300" style="width:70px">%)</span><span class="muted">판매가가 0원인 상품은 원가표 · JLC 키트 원가 + 부자재에 마진 · 부가세 · 결제 수수료를 붙여 저절로 채움(판매 켜기는 직접). 직접 바꿔 저장한 값은 다시 건드리지 않음 · 0원으로 지우면 다시 자동</span></label>
+      <label><span><input type="checkbox" id="scAutoPrice"> 판매가 자동 (마진 <input id="scAutoMargin" type="number" min="1" max="300" style="width:70px">%)</span><span class="muted">판매가가 0원인 상품은 원가표, JLC 키트 원가 + 부자재에 마진, 부가세, 결제 수수료를 붙여 저절로 채움(판매 켜기는 직접). 직접 바꿔 저장한 값은 다시 건드리지 않음, 0원으로 지우면 다시 자동</span></label>
       <label><span><input type="checkbox" id="scJq"> 결제되면 JLC 견적 저절로 받아 두기</span><span class="muted">아득 주문이 결제되면 2시간 안에 부품별 JLC 견적을 받아 두고 '약 $얼마 — 버튼 한 번' 알림. 주문 칸을 열면 'JLC 에 주문 넣기'만 누르면 됨. 견적은 돈이 들지 않음</span></label>
-      <label><span><input type="checkbox" id="scWk"> 주간 · 월간 보고</span><span class="muted">월요일 아침에 지난주, 매달 1일에 지난달 매출 · 남는 돈 · 잘 팔린 상품 · 3D 의뢰 · 답 안 한 문의를 한 장으로</span></label>
-      <label><span><input type="checkbox" id="scFabPrep"> JLC 발주할 것 알림 · JLC 금액 · 진행 자동 반영</span><span class="muted">결제된 주문 중 공장 주문 번호가 없는 것을 모아 6시간에 한 번까지 알림. JLC 주문 번호를 넣으면 실제 금액 · 진행 단계가 저절로 채워지고, JLC 에서 출발하면 알림. JLC 결제는 하지 않음</span></label>
+      <label><span><input type="checkbox" id="scWk"> 주간, 월간 보고</span><span class="muted">월요일 아침에 지난주, 매달 1일에 지난달 매출, 남는 돈, 잘 팔린 상품, 3D 의뢰, 답 안 한 문의를 한 장으로</span></label>
+      <label><span><input type="checkbox" id="scFabPrep"> JLC 발주할 것 알림, JLC 금액, 진행 자동 반영</span><span class="muted">결제된 주문 중 공장 주문 번호가 없는 것을 모아 6시간에 한 번까지 알림. JLC 주문 번호를 넣으면 실제 금액, 진행 단계가 저절로 채워지고, JLC 에서 출발하면 알림. JLC 결제는 하지 않음</span></label>
       <label><span><input type="checkbox" id="scRemind"> 주문서를 쓰고 결제하지 않은 손님께 한 번 알림</span><span class="muted">주문서를 쓴 지 3시간~하루 사이, 낮 9~21시에만. 그 뒤 같은 번호로 결제했으면 보내지 않음</span></label>
-      <label>주문 제작 상품이 품절일 때 보일 발송 안내<input id="scMto" maxlength="120" placeholder="예: 재고가 없을 때는 주문을 받고 만들어요 · 결제 후 보통 10~14일 안에 발송"></label>
-      <label><span><input type="checkbox" id="scGift"> 선물 주문 받기 (보내는 분 · 메시지 카드)</span></label><label>선물 포장비 (원, 0 이면 무료)<input id="scWrap" type="number" min="0" step="500"></label>
+      <label>주문 제작 상품이 품절일 때 보일 발송 안내<input id="scMto" maxlength="120" placeholder="예: 재고가 없을 때는 주문을 받고 만들어요, 결제 후 보통 10~14일 안에 발송"></label>
+      <label><span><input type="checkbox" id="scGift"> 선물 주문 받기 (보내는 분, 메시지 카드)</span></label><label>선물 포장비 (원, 0 이면 무료)<input id="scWrap" type="number" min="0" step="500"></label>
       <label>후기 감사 쿠폰 방식<select id="scRvT"><option value="won">금액 (원)</option><option value="pct">퍼센트 (%)</option></select></label><label>후기 감사 쿠폰 값 (0 이면 안 줌)<input id="scRvV" type="number" min="0"></label><label>쿠폰 쓸 수 있는 날 수<input id="scRvD" type="number" min="7" max="365"></label>
-      <label><span><input type="checkbox" id="scReport"> 매일 아침 8시쯤 사장님 휴대폰으로 보고</span><span class="muted">어제 주문 · 매출, 발송 기다리는 주문, 교환 · 반품 신청, 재고 부족, 부자재 주문할 것, 새 후기 (할 일이 하나도 없으면 보내지 않음)</span></label></div>
+      <label><span><input type="checkbox" id="scReport"> 매일 아침 8시쯤 사장님 휴대폰으로 보고</span><span class="muted">어제 주문, 매출, 발송 기다리는 주문, 교환, 반품 신청, 재고 부족, 부자재 주문할 것, 새 후기 (할 일이 하나도 없으면 보내지 않음)</span></label></div>
     <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="scSave">저장</button><span class="muted" id="scMsg"></span></div>
   </div>
   <div class="card"><h2>할인 쿠폰</h2>
     <p class="muted">손님이 장바구니의 '할인 쿠폰' 칸에 코드를 넣으면 할인됩니다. 서버가 결제 금액을 다시 계산하니 화면을 고쳐 더 깎을 수는 없습니다. 사용 횟수는 결제가 끝날 때 늘어납니다. 같은 코드로 다시 저장하면 내용만 바뀌고 사용 횟수는 그대로입니다.</p>
-    <div class="grid"><label>코드 (영문 · 숫자)<input id="cpCode" maxlength="20" placeholder="예: WELCOME10" style="text-transform:uppercase"></label>
+    <div class="grid"><label>코드 (영문, 숫자)<input id="cpCode" maxlength="20" placeholder="예: WELCOME10" style="text-transform:uppercase"></label>
       <label>할인 방식<select id="cpType"><option value="pct">퍼센트 (%)</option><option value="won">금액 (원)</option></select></label><label>할인 값<input id="cpV" type="number" min="1" placeholder="예: 10"></label>
       <label>최소 상품 금액 (원, 0 이면 없음)<input id="cpMin" type="number" min="0" step="1000"></label><label>마지막 날 (비우면 계속)<input id="cpUntil" type="date"></label><label>최대 사용 횟수 (0 이면 무제한)<input id="cpMax" type="number" min="0"></label>
       <label>메모 (손님에게 안 보임)<input id="cpMemo" maxlength="60" placeholder="예: 인스타 첫 구매 이벤트"></label></div>
     <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="cpSave">쿠폰 저장</button><span class="muted" id="cpMsg"></span></div>
     <p class="muted" id="cpAuto" style="margin-top:10px"></p><div class="scroll" style="margin-top:12px"><table><thead><tr><th>코드</th><th>할인</th><th>조건</th><th class="n">사용</th><th>상태</th><th></th></tr></thead><tbody id="cpRows"></tbody></table></div>
   </div>
-  <div class="card"><h2>상품 · 가격 · 재고</h2>
+  <div class="card"><h2>상품, 가격, 재고</h2>
     <p class="muted">판매가를 넣고 '판매'에 체크해 저장하면 쇼핑몰에 바로 '구매' 단추가 생깁니다(배포 필요 없음). 판매가가 0이거나 체크를 끄면 '출시 알림 받기'가 보입니다. 재고를 비워 두면 수량 제한 없이 팔고, 숫자를 넣으면 결제될 때마다 줄어듭니다(0이면 품절). <b>주문 제작</b>에 체크하면 재고가 떨어져도 '주문 제작'으로 계속 팔고, 발송 안내는 설정의 '주문 제작 발송 안내'가 보입니다. '브랜드 제품 원가표'(모델 보관함 탭)에 같은 이름이나 상품 코드로 원가를 적어 두면 개당 남는 돈이 함께 보입니다.</p>
     <div class="row" style="margin-bottom:8px"><label><input type="checkbox" id="spOnly"> 판매 중인 것만</label>
-      <button class="btn sm" type="button" id="spBulk" title="2026-12-07 사장님이 확인한 아득 제안가 (1세트 주문 기준 · 속 비운 받침판 반영)">아득 확정 가격 한꺼번에 넣기</button> <span class="muted" id="spBulkMsg"></span></div>
+      <button class="btn sm" type="button" id="spBulk" title="2026-12-07 사장님이 확인한 아득 제안가 (1세트 주문 기준, 속 비운 받침판 반영)">아득 확정 가격 한꺼번에 넣기</button> <span class="muted" id="spBulkMsg"></span></div>
     <p class="muted" id="spKit"></p>
-    <div class="scroll"><table><thead><tr><th>브랜드</th><th>상품</th><th class="n">판매가 (원)</th><th class="n">재고</th><th>판매</th><th class="n">개당 원가</th><th class="n">남는 돈 (마진율)</th><th class="n" title="JLC 실측 단가 · 그날 환율로 매주 다시 계산 (dino-kits kit-cost.yml)">JLC 원가 → 제안가</th><th></th></tr></thead><tbody id="spRows"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>브랜드</th><th>상품</th><th class="n">판매가 (원)</th><th class="n">재고</th><th>판매</th><th class="n">개당 원가</th><th class="n">남는 돈 (마진율)</th><th class="n" title="JLC 실측 단가, 그날 환율로 매주 다시 계산 (dino-kits kit-cost.yml)">JLC 원가 → 제안가</th><th></th></tr></thead><tbody id="spRows"></tbody></table></div>
   </div>
 </section>
 
@@ -1384,10 +1387,25 @@ $("#jkSave").addEventListener("click", async () => {
   const r = await fetch("/api/admin/jlcorder", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cfg: { order: $("#jkOn").checked, mat: $("#jkMat").value, plates: $("#jkPl").checked, p3: $("#jkP3").checked }, ship }) });
   $("#jkMsg").textContent = r.ok ? "저장했습니다." : "저장하지 못했습니다."; jkLoad(); });
 const SHC = { cj: "CJ대한통운", epost: "우체국택배", hanjin: "한진택배", lotte: "롯데택배", logen: "로젠택배", dhl: "DHL", fedex: "FedEx", ups: "UPS", ems: "EMS" };
+// 사장님 규칙: 쇼핑몰(관리자 쇼핑몰 탭 포함)에는 가운뎃점(·)을 쓰지 않는다. 나중에 그려지는 글자까지 쉼표로 바꾼다.
+(function () { const P = document.querySelector('[data-panel="shop"]'); if (!P) return; const nd = (t) => t.replace(/\s*·\s*/g, ", "), skip = /^(SCRIPT|STYLE|TEXTAREA)$/;
+  const fixT = (n) => { if (n.nodeValue.includes("·") && !(n.parentNode && skip.test(n.parentNode.nodeName))) n.nodeValue = nd(n.nodeValue); };
+  const fix = (r) => { if (r.nodeType === 3) return fixT(r); if (r.nodeType !== 1) return; for (const e of [r, ...r.querySelectorAll("[placeholder],[title],[aria-label]")]) for (const a of ["placeholder", "title", "aria-label"]) { const v = e.getAttribute && e.getAttribute(a); if (v && v.includes("·")) e.setAttribute(a, nd(v)); }
+    const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) fixT(n); };
+  fix(P); new MutationObserver((ms) => { for (const m of ms) { if (m.type === "characterData") fixT(m.target); else m.addedNodes.forEach(fix); } }).observe(P, { childList: true, subtree: true, characterData: true }); })();
+// 알림 신청 목록 (출시 · 재입고)
+function nlRows() { const all = (SH && SH.notifyList) || [], f = $("#nlF").value; return all.filter((x) => f === "all" || !x.sent); }
+function nlName(sku) { const p = ((SH && SH.products) || []).find((q) => q.sku === sku); return p ? p.name : sku; }
+function nlDraw() { const rows = nlRows(), d = (t) => t ? new Date(t + 9 * 3600e3).toISOString().slice(0, 10) : "";
+  $("#nlRows").innerHTML = rows.length ? rows.map((x) => `<tr><td>${d(x.at)}</td><td>${esc(nlName(x.sku))}<br><span class="muted">${esc(x.sku)}</span></td><td>${esc(x.kind)}</td><td>${esc(x.name)}</td><td>${esc(x.phone)}</td><td>${x.sent ? d(x.sent) : "아직"}</td></tr>`).join("") : `<tr><td colspan="6" class="muted">아직 신청한 분이 없어요.</td></tr>`; }
+$("#nlF").addEventListener("change", nlDraw);
+$("#nlCsv").addEventListener("click", () => { const rows = nlRows(), q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`, d = (t) => t ? new Date(t + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : "";
+  const csv = "\ufeff" + [["신청한 때", "상품", "SKU", "종류", "이름", "휴대폰", "보낸 때"], ...rows.map((x) => [d(x.at), nlName(x.sku), x.sku, x.kind, x.name, x.phone, d(x.sent)])].map((r) => r.map(q).join(",")).join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "알림신청-" + new Date().toISOString().slice(0, 10) + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
 async function shop() { if (!ME.owner) return; const r = await fetch("/api/admin/shop", { credentials: "same-origin" }); if (!r.ok) return; SH = await r.json();
   if (!ARC) { try { const a = await (await fetch("/api/admin/archive", { credentials: "same-origin" })).json(); ARC = a.data || {}; } catch { ARC = {}; } }
   if (!JK) await jkLoad();
-  acDraw();
+  acDraw(); nlDraw();
   if ($("#shSt").options.length < 2) $("#shSt").insertAdjacentHTML("beforeend", Object.entries(SH.st || {}).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(""));
   const miss = [!SH.pay && "토스 결제 열쇠(TOSS_CLIENT_KEY · TOSS_SECRET_KEY)", !SH.tg && !SH.osms && "사장님 알림 받을 곳(텔레그램 TELEGRAM_BOT_TOKEN · TELEGRAM_CHAT_ID)"].filter(Boolean);
   $("#shLink").className = "note" + (SH.pay ? "" : " warn");
@@ -1687,14 +1705,14 @@ $("#shRows").addEventListener("click", async (e) => { const rb = e.target.closes
   if (j.order) { const i = SH.orders.findIndex((x) => x.id === id); if (i >= 0) SH.orders[i] = j.order; }
   alert(j.ok ? `${won(j.amount)}원 ${j.full ? "전액" : "부분"} 환불을 마쳤습니다. 쇼핑몰 주문 내역에도 반영됩니다.` : j.message || "환불하지 못했습니다."); drawShop(); });
 // 아득 색상: 이름 → JLC 소재 키 (서버 ADEUK_COLORS 와 같음)
-const ACOLK = { "9600 화이트": "w9600", "내추럴 화이트": "natural", "상아 옐로": "ivory", "스톤 그레이": "grey", "블랙": "black", "투명": "clear", "화석 브라운": "fossil", "화이트": "w9600" };
+const ACOLK = { "화이트": "w9600", "9600 화이트": "w9600", "내추럴 화이트": "natural", "상아 옐로": "ivory", "스톤 그레이": "grey", "블랙": "black", "투명": "clear", "화석 브라운": "fossil" };
 // 사장님 확정(2026-12-07, 허브 세션): 9600 화이트 대비 키트별 추가 금액(원). '채우기'는 칸만 채우고, 저장은 사장님이 누른다.
 const AC_FIX = { TX: [20000, 30000, 35000, 40000, 80000, 690000], TR: [35000, 45000, 60000, 70000, 135000, 1025000], "TR-140": [90000, 120000, 150000, 180000, 355000, 2740000],
   TC: [20000, 25000, 30000, 35000, 70000, 530000], "TC-140": [50000, 65000, 80000, 100000, 190000, 1455000], AK: [10000, 10000, 15000, 15000, 30000, 200000], "AK-140": [20000, 25000, 30000, 40000, 75000, 550000],
   CA: [10000, 10000, 15000, 15000, 25000, 190000], "CA-140": [20000, 25000, 30000, 35000, 70000, 535000], GG: [20000, 25000, 30000, 35000, 65000, 505000], "GG-140": [45000, 60000, 75000, 90000, 170000, 1310000],
   QZ: [5000, 10000, 10000, 10000, 20000, 155000], "QZ-140": [20000, 25000, 30000, 35000, 65000, 490000], MM: [10000, 10000, 10000, 15000, 25000, 160000], "MM-140": [20000, 25000, 30000, 35000, 65000, 500000],
   DP: [15000, 20000, 25000, 30000, 60000, 460000], "DP-140": [45000, 60000, 70000, 85000, 170000, 1280000], DN: [5000, 5000, 5000, 5000, 10000, 70000], "DN-140": [10000, 10000, 10000, 15000, 25000, 175000],
-  ST: [10000, 15000, 20000, 20000, 40000, 290000], BQ: [25000, 35000, 40000, 50000, 95000, 720000], "BQ-140": [70000, 95000, 115000, 140000, 275000, 2090000], BR: [25000, 30000, 40000, 45000, 90000, 675000], SP: [15000, 20000, 25000, 30000, 55000, 400000], VR: [5000, 5000, 5000, 5000, 5000, 25000] };
+  ST: [10000, 15000, 20000, 20000, 40000, 290000], BQ: [25000, 35000, 40000, 50000, 95000, 720000], "BQ-140": [70000, 95000, 115000, 140000, 275000, 2090000], BR: [25000, 30000, 40000, 45000, 90000, 675000], "BR-140": [65000, 85000, 110000, 130000, 255000, 1950000], SP: [15000, 20000, 25000, 30000, 55000, 400000], VR: [5000, 5000, 5000, 5000, 5000, 25000] };
 const AC_FIX_K = ["natural", "ivory", "grey", "clear", "black", "fossil"];
 const acKits = () => { const s = new Set(SH.products.filter((p) => p.brand === "adeuk").map((p) => jkKit(p.sku)).filter(Boolean)); Object.keys((SH.cfee || {}).kit || {}).forEach((k) => s.add(k)); return [...s].sort(); };
 function ackDraw() { const C = (SH.colors || []).filter((c) => c.k !== "w9600"), K = (SH.cfee || {}).kit || {}, nm = (kit) => { const p = SH.products.find((x) => x.brand === "adeuk" && jkKit(x.sku) === kit); return p ? p.name : ""; };

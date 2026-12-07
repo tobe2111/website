@@ -6,9 +6,10 @@
 //   /shop/… 파일을 보여 주고, 페이지 안 링크의 /shop 머리를 떼어 준다(그래서 여기서는 링크를 /shop/… 으로 쓴다).
 //   ur-team.com/shop/… 으로도 같은 화면이 뜬다(도메인 연결 전 미리 보기). 정식 주소(canonical)는 shop 주소.
 // 가격 · 재고 · 판매 여부는 페이지에 박지 않는다 — 화면이 /api/shop/catalog 에서 받아 온다(관리자에서 바꾸면 바로 반영).
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { createHash } from "node:crypto";
+import { REAL, NAME_FIX } from "./adeuk-real.mjs";
 
 export const SHOP = "https://shop.ur-team.com";
 
@@ -23,7 +24,7 @@ const cm = (mm) => (mm ? `${Math.round(mm / 10)} cm` : "");
 // 아득 색상 7가지 — _worker.js 의 ADEUK_COLORS 와 이름 · 순서가 같아야 한다 (주문 option = 이름).
 // hex = 화면 견본 · 3D 보기 색. note = 고를 때 보이는 한 줄. 추가 금액은 관리자에서 정한다(정하기 전에는 '준비 중').
 export const ADEUK_COLORS = [
-  { k: "w9600", n: "9600 화이트", hex: "#ECEBE6", note: "갓 발굴한 뼈처럼 맑은 흰색." },
+  { k: "w9600", n: "화이트", hex: "#ECEBE6", note: "갓 발굴한 뼈처럼 맑은 흰색." },
   { k: "natural", n: "내추럴 화이트", hex: "#E6DDCB", note: "은은하게 따뜻한 상아빛." },
   { k: "ivory", n: "상아 옐로", hex: "#E7D6A4", note: "세월이 내려앉은 오래된 뼈의 빛깔." },
   { k: "grey", n: "스톤 그레이", hex: "#8C8D8A", note: "돌이 된 화석, 차분한 회색." },
@@ -32,13 +33,22 @@ export const ADEUK_COLORS = [
   { k: "fossil", n: "화석 브라운", hex: "#6E4B2F", note: "박물관 화석 그대로의 깊은 갈색.", mto: 1 },
 ];
 // 3D 보기 모형 (사이트에 이미 있는 보기 전용 모형: 뼈 · 받침봉 · 받침판, 인쇄할 수 없는 낮은 정밀도). 없는 키트는 사진 + 크기 막대로 대신한다.
-const A_MODEL = { AK: "ankylo", BQ: "brachiot", BR: "brachiotrear", CA: "carno", DN: "deino", DP: "diplo", GG: "gg", MM: "mammoth", SP: "spinosn", ST: "stego", TC: "trice", TR: "tr", TX: "trex", VR: "raptor" };
+const A_MODEL = { QZ: "quetzal", AK: "ankylo", BQ: "brachiot", BR: "brachiotrear", CA: "carno", DN: "deino", DP: "diplo", GG: "gg", MM: "mammoth", SP: "spinosn", ST: "stego", TC: "trice", TR: "tr", TX: "trex", VR: "raptor" };
 const PHONE_MM = 147; // 크기 비교용 휴대폰 (71.5 × 146.6 × 7.8 mm)
 
 export function buildShop({ ROOT, DIST, site }) {
   const cat = JSON.parse(readFileSync(join(ROOT, "shop", "catalog.json"), "utf8"));
   const A = cat.adeuk, O = cat.ondeung;
   for (const p of A) { p.colors = ADEUK_COLORS.map((c) => c.n); p.color = ADEUK_COLORS[0].n; } // 아득은 모든 키트가 같은 7색
+  for (const p of A) { // 사장님이 고른 새 이름 · 실제 동물 자료 · 검색엔진용 제목
+    if (NAME_FIX[p.code]) p.name = NAME_FIX[p.code] + (p.big ? " (140%)" : "");
+    const R = REAL[p.code]; if (R) { p.real = R; if (!p.sci) p.sci = R.sci; }
+    p.base = p.name.replace(/ \(140%\)$/, "");
+    p.title = `${p.base} 화석 골격 조립 키트${p.big ? " 140% 큰 판" : ""}`;
+  }
+  const kday = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  // 색 미리보기 사진 목록 (tools 가 만든 assets/shop/adeuk/colors.json: { slug: ["01", …] }) — 실제 색 사진이 생기기 전까지 쓴다
+  const CPH = existsSync(join(ROOT, "assets/shop/adeuk/colors.json")) ? JSON.parse(readFileSync(join(ROOT, "assets/shop/adeuk/colors.json"), "utf8")) : {};
   const ver = (f) => createHash("sha1").update(readFileSync(join(ROOT, f))).digest("hex").slice(0, 8);
   const cssV = ver("assets/shop/shop.css"), jsV = ver("assets/shop/shop.js"), axCssV = ver("assets/shop/adeuk.css"), axJsV = ver("assets/shop/adeuk.js");
   const org = site.org, addr = `${org.address.ko.addressRegion} ${org.address.ko.addressLocality} ${org.address.ko.streetAddress}`;
@@ -63,9 +73,13 @@ export function buildShop({ ROOT, DIST, site }) {
 
   const orgLd = { "@type": "Organization", "@id": site.url + "/#org", name: org.legalName, url: site.url, logo: site.url + org.logo.url, telephone: site.phone, email: site.email };
 
+  // 사장님 규칙: 쇼핑몰 모든 페이지에 가운뎃점(·)을 쓰지 않는다. 만든 HTML 에서 한 번 더 걸러 빠진 곳이 없게 한다.
+  const DOT_PH = [["배송 · 교환 · 환불", "배송, 교환, 환불"], ["교환 · 반품", "교환과 반품"], ["교환 · 환불", "교환과 환불"], ["이름 · 휴대폰 번호", "이름과 휴대폰 번호"], ["주문 · 금액", "주문과 금액"],
+    ["핀·끼움", "핀과 끼움"], ["아득 · 온등", "아득과 온등"], ["끌어서 돌리기 · 당겨서 확대", "끌어서 돌리고 당겨서 확대"], ["가로 · 높이", "가로와 높이"], ["후기 · 교환 안내", "후기와 교환 안내"], ["권장 연령 · 난이도", "권장 연령과 난이도"]];
+  const nodot = (h) => { for (const [a, b] of DOT_PH) h = h.split(a).join(b); return h.replace(/\s*·\s*/g, ", "); };
   function page({ path, title, desc, brand, body, img, noindex, ld = [], crumbs, ax }) {
     const url = SHOP + path.replace(/^\/shop/, "");
-    const graph = [orgLd, { "@type": "WebSite", "@id": SHOP + "/#site", name: "유어팀 쇼핑몰 (아득 · 온등)", url: SHOP + "/", publisher: { "@id": site.url + "/#org" } }, ...ld];
+    const graph = [orgLd, { "@type": "WebSite", "@id": SHOP + "/#site", name: "유어팀 쇼핑몰 (아득과 온등)", url: SHOP + "/", publisher: { "@id": site.url + "/#org" } }, ...ld];
     if (crumbs) graph.push({ "@type": "BreadcrumbList", itemListElement: crumbs.map(([n, u], i) => ({ "@type": "ListItem", position: i + 1, name: n, item: SHOP + u.replace(/^\/shop/, "") })) });
     const jpg = img ? img.replace(/^\/assets\/shop\/(adeuk|ondeung)\/(.+?)(\/\d+)?(-1600)?\.webp$/, (_, b, s) => `/assets/shop/og/${b}-${s}.jpg`) : "/assets/shop/og/adeuk-t-rex.jpg";
     const ogJ = existsSync(join(ROOT, jpg)), og = ogJ ? SHOP + jpg : img ? SHOP + img : SHOP + "/assets/shop/adeuk/t-rex/01-1600.webp"; // 카톡 · 블로그용 JPG 가 있으면 그것
@@ -81,7 +95,7 @@ ${ax ? "" : `<link rel="preconnect" href="https://fonts.googleapis.com"><link re
 </head><body class="t-${brand || "home"}${ax ? " ax" : ""}">${ax ? axHeader() : header(brand)}<main id="main">${body}</main>${ax ? axFooter() : footer(brand)}<script src="/assets/shop/shop.js?v=${jsV}" defer></script>${ax ? `<script src="/assets/shop/adeuk.js?v=${axJsV}" defer></script>` : ""}</body></html>`;
     const out = join(DIST, path, "index.html");
     mkdirSync(dirname(out), { recursive: true });
-    writeFileSync(out, html);
+    writeFileSync(out, nodot(html));
     if (!noindex) urls.push(url);
   }
 
@@ -130,14 +144,14 @@ ${ax ? "" : `<link rel="preconnect" href="https://fonts.googleapis.com"><link re
   const aCard = (p, i) => `<li class="axt" data-big="${aPair(p) ? 1 : 0}"><a href="/shop${aUrl(p)}">
 <figure class="axt__pic"><img${tall(p.photos[0])} src="${p.photos[0].f}-640.webp" alt="${esc(p.name)} 화석 골격 키트" width="640" height="${Math.round((p.photos[0].h * 640) / p.photos[0].w)}" loading="${i < 3 ? "eager" : "lazy"}"></figure>
 <div class="axt__txt">${p.sci ? `<p class="axt__sci">${esc(p.sci)}</p>` : ""}<h3>${esc(p.name)}${p.big && !aBase(p).pair ? " <small>140%</small>" : ""}</h3>
-<p class="axt__meta">${esc([sizeShort(p), p.parts && `부품 ${p.parts}개`].filter(Boolean).join(" · "))}${aPair(p) ? " · 140% 큰 판도 있어요" : ""}</p>
+${p.real ? `<p class="axt__real">${esc(p.real.kind ? p.real.kind.replace(/이에요$|예요$/, "") : `${p.real.when.replace(/^약 /, "")}, ${p.real.where}`)}</p>` : ""}<p class="axt__meta">${esc([sizeShort(p), p.parts && `부품 ${p.parts}개`].filter(Boolean).join(", "))}${aPair(p) ? " · 140% 큰 판도 있어요" : ""}</p>
 ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}></p>` : '<p class="axt__price axt__soon">준비 중</p>'}<span class="axt__go" aria-hidden="true">자세히 보기</span></div></a></li>`;
   const aSorted = [...A].filter((p) => aBase(p) === p).sort((a, b) => (b.ready - a.ready) || (a.big - b.big) || a.name.localeCompare(b.name, "ko"));
   // 크기 막대: 휴대폰(147 mm) 옆에 키트 길이를 같은 비율로
   const sized = aSorted.filter((p) => p.dims && p.dims[0]).sort((a, b) => b.dims[0] - a.dims[0]), maxL = Math.max(...sized.map((p) => p.dims[0]));
   const bar = (n, mm, cls, href) => `<li class="${cls || ""}"><span class="axb__n">${href ? `<a href="${href}">${esc(n)}</a>` : esc(n)}</span><span class="axb__bar"><i style="--w:${((mm / maxL) * 100).toFixed(1)}%"></i></span><span class="axb__v">${mm >= 1000 ? (mm / 10).toFixed(0) + " cm" : mm < 200 ? Math.round(mm) + " mm" : cm(mm)}</span></li>`;
   const txParts = tx.parts || A.find((p) => p.code === "TR").parts;
-  page({ path: "/shop/adeuk/", brand: "adeuk", ax: true, title: "아득 | 화석 골격 조립 키트 · 공룡 뼈 모형", desc: "번호 새긴 뼈를 핀으로 이어 세우는 공룡 골격 키트, 아득. 실제 골격 비율 그대로, 접착제 없이 조립해요. 티라노사우루스 · 트리케라톱스 · 매머드 등.",
+  page({ path: "/shop/adeuk/", brand: "adeuk", ax: true, title: "아득 (Adeuk) 공룡 화석 골격 조립 키트 | 공룡 뼈 모형", desc: "번호 새긴 뼈를 핀으로 이어 세우는 공룡 화석 골격 조립 키트, 아득 (Adeuk). 티라노사우루스, 트리케라톱스, 스테고사우루스부터 털매머드까지 실제 골격 비율 그대로, 접착제 없이 조립해요.",
     img: tx.photos[0].f + "-1600.webp", crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"]],
     ld: [{ "@type": "ItemList", name: "아득 화석 골격 조립 키트", itemListElement: aSorted.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${SHOP}/adeuk/${p.slug}/`, name: p.title })) }],
     body: `<nav class="axs" aria-label="아득 메뉴"><div class="axs__in"><b class="axs__t">화석 골격 키트</b><div class="axs__l"><a href="#size">크기</a><a href="#collection">전체 표본</a><a href="/shop/guide/">배송 안내</a><a class="axs__buy" href="#collection">구매하기</a></div></div></nav>
@@ -197,11 +211,25 @@ ${kAfter}</ol>
     const len = (x) => (x.dims && x.dims[0]) || 0;
     const facts = (x) => `<ul class="axfacts">${[sizeShort(x), x.parts && `부품 ${x.parts}개`, x.glue && x.glue.startsWith("필요 없음") && "접착제 없음", x.age].filter(Boolean).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
     // 색 견본: 모든 구매 상자의 data-opt 를 함께 바꾼다 (adeuk.js). 사진은 색별 사진이 있으면 바꿔 끼운다: assets/shop/adeuk/<slug>/color-<키>-1600.webp
+    const cbase = (x) => { const b = x.f.split("/").pop(); return (CPH[p.slug] || []).includes(b) ? ` data-cbase="${x.f}"` : ""; };
     const cphoto = (k) => { const f = `/assets/shop/adeuk/${p.slug}/color-${k}-1600.webp`; return existsSync(join(ROOT, f)) ? f : ""; };
     const swatches = `<div class="axswh"><p class="axswh__t">같은 뼈, 일곱 가지 빛깔.</p><p class="axswh__s">좋아하는 색으로 골라 보세요. 화면의 색은 실제와 조금 다르게 보일 수 있어요.</p></div>
 <fieldset class="axsw" data-swatches><legend>색상 <b data-swname>${esc(ADEUK_COLORS[0].n)}</b> <span class="axsw__mto" data-swmto hidden>주문 제작</span> <span class="axsw__st" data-swst></span></legend>
 <div class="axsw__l">${ADEUK_COLORS.map((c, i) => `<label class="axsw__o" title="${esc(c.n)}"><input type="radio" name="axc" value="${esc(c.n)}" data-k="${c.k}" data-hex="${c.hex}" data-note="${esc(c.note)}"${c.mto ? ' data-mto="1"' : ""}${cphoto(c.k) ? ` data-photo="${cphoto(c.k)}"` : ""}${i ? "" : " checked"}><span class="axsw__dot axsw__dot--${c.k}" style="--c:${c.hex}"></span><span class="sr">${esc(c.n)}${c.mto ? " (주문 제작)" : ""}</span>${c.mto ? '<span class="axsw__tag" aria-hidden="true">주문 제작</span>' : ""}</label>`).join("")}</div>
 <p class="axsw__note" data-swnote>${esc(ADEUK_COLORS[0].note)}</p><p class="axsw__fine">색상 레진은 제작처 사정으로 바뀔 수 있어요. 안 되면 바로 연락드려요.</p></fieldset>`;
+    const sw3d = `<div class="ax3dsw" role="group" aria-label="3D 보기 색 고르기">${ADEUK_COLORS.map((c, i) => `<button type="button" data-sw3d="${c.k}" aria-pressed="${i ? "false" : "true"}" title="${esc(c.n)}"><span style="--c:${c.hex}" class="axsw__dot axsw__dot--${c.k}"></span><span class="sr">${esc(c.n)}</span></button>`).join("")}</div>`;
+    // 실제 동물 이야기 '진짜 ○○는요'
+    const R = p.real, josa = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 ? "은" : "는"; };
+    const kitN = (() => { const m = String(p.scale || "").match(/^1\s*:\s*([\d.]+)/); if (m) return Math.round(+m[1]); if (!R || !R.lenM || R.pose || !len(p)) return 0; return Math.round((R.lenM * 1000) / len(p)); })();
+    const T0 = 252, tpos = (ma) => { const P = [[252, 0], [201, 22], [145, 46], [66, 82], [0, 100]]; for (let i = 1; i < P.length; i++) if (ma >= P[i][0]) { const [a, x] = P[i - 1], [b, y] = P[i]; return x + ((a - ma) / (a - b)) * (y - x); } return 100; };
+    const amM = R ? R.lenM || (p.code === "MM" ? 3 : p.code === "QZ" ? 10.5 : 0) : 0;
+    const realSec = R ? `<section class="axw axreal" id="real"><h2 class="axr">진짜 ${esc(R.ko)}${josa(R.ko)}요</h2>${R.kind ? `<p class="axreal__kind axr">${esc(R.kind)}</p>` : ""}
+<ul class="axreal__g">${[["살던 때", R.when], ["살던 곳", R.where], [p.code === "QZ" ? "날개 편 길이" : p.code === "MM" ? "어깨 높이" : "몸길이", R.len.replace(/^(날개 편 길이|어깨 높이) /, "")], ["몸무게", R.wt], ["먹이", R.food]].map(([k, v]) => `<li class="axtile axr"><p class="axtile__k">${k}</p><p class="axreal__v">${esc(v)}</p></li>`).join("")}</ul>
+<p class="axreal__fun axr">${esc(R.fun)}</p>${R.pose ? `<p class="axreal__note axr">${esc(R.pose)}</p>` : ""}
+<div class="axreal__time axr" aria-label="살던 때: ${esc(R.when)}"><div class="axreal__bar"><span style="--a:${tpos(R.ma[0]).toFixed(1)}%;--b:${Math.max(tpos(R.ma[1]), tpos(R.ma[0]) + 1.2).toFixed(1)}%"></span></div>
+<ol><li style="--x:0%">트라이아스기</li><li style="--x:22%">쥐라기</li><li style="--x:46%">백악기</li><li style="--x:82%">그 뒤</li><li style="--x:100%">지금</li></ol></div>
+${amM ? `<div class="axreal__size axr"><p class="axtile__k">사람과 견주면</p><ol class="axb"><li class="axb__phone"><span class="axb__n">사람</span><span class="axb__bar"><i style="--w:${((1.7 / Math.max(amM, 1.7)) * 100).toFixed(1)}%"></i></span><span class="axb__v">약 1.7 m</span></li><li><span class="axb__n">${esc(R.ko)}</span><span class="axb__bar"><i style="--w:100%"></i></span><span class="axb__v">${esc(R.len.replace(/^(날개 편 길이|어깨 높이) /, ""))}</span></li></ol></div>` : ""}
+${kitN ? `<p class="axreal__kit axr">이 키트는 실제의 <b>약 1/<span data-cu="${kitN}">${kitN}</span></b> 크기예요.</p>` : ""}</section>` : "";
     const buyArea = !two ? facts(p) + swatches + buyBox(p, "adeuk") : `<div class="sz" role="radiogroup" aria-label="크기 고르기">${two.map((x) => `<button type="button" role="radio" aria-checked="${x === p}" data-sz="${x.big ? 140 : 100}" data-len="${len(x)}"><b>${x.big ? "140% 큰 판" : "기본 크기"}</b><span>${esc(sizeShort(x) || (x.big ? "1.4배" : ""))}</span></button>`).join("")}</div>
 ${swatches}
 ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidden"}>${facts(x)}${buyBox(x, "adeuk")}</div>`).join("\n")}`;
@@ -212,23 +240,33 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const age = (x) => (String(x.era || "").match(/^[^,]+/) || [""])[0], idx = A.indexOf(p), rest = A.filter((x) => x.slug !== p.slug && x.code !== p.code && !x.big);
     const same = age(p) ? rest.filter((x) => age(x) === age(p)) : [], rot = rest.slice(idx % Math.max(1, rest.length)).concat(rest.slice(0, idx % Math.max(1, rest.length)));
     const others = [...new Set([...same, ...rot.sort((a, b) => b.ready - a.ready)])].slice(0, 3); // 같은 시대 먼저, 나머지는 페이지마다 다르게
-    const ld = { "@type": "Product", name: p.title, description: p.desc, sku: p.sku, brand: { "@type": "Brand", name: "아득" }, image: ph.slice(0, 4).map((x) => SHOP + x.f + "-1600.webp"), category: "화석 골격 조립 키트" };
+    const R0 = p.real, mdesc = R0 ? `${p.base} 화석 골격 조립 키트, 아득. ${R0.intro.split(". ")[0].replace(/\.$/, "")}. 번호 새긴 뼈를 핀으로 끼워 세워요.` : p.desc;
+    const ld = { "@type": "Product", name: p.title, ...(p.sci ? { alternateName: p.sci } : {}), description: mdesc, sku: p.sku, brand: { "@type": "Brand", name: "아득 (Adeuk)" }, image: ph.slice(0, 4).map((x) => SHOP + x.f + "-1600.webp"), category: "화석 골격 조립 키트",
+      ...(R0 ? { about: { "@type": "Thing", name: R0.ko, alternateName: R0.sci, sameAs: [`https://ko.wikipedia.org/wiki/${encodeURIComponent(R0.wiki[0])}`, `https://en.wikipedia.org/wiki/${encodeURIComponent(R0.wiki[1].replace(/ /g, "_"))}`] } } : {}) };
     const mdl = A_MODEL[p.code] && existsSync(join(ROOT, `assets/models/${A_MODEL[p.code]}.bin`)) ? `/assets/models/${A_MODEL[p.code]}.bin` : "";
     const L0 = len(two ? two[0] : p), wide = ph.slice(1).find((x) => x.w >= x.h) || main;
-    // 3D 보기가 안 될 때(모형 없음 · WebGL 없음): 사진 + 휴대폰과 길이 막대
-    const fb = `<div class="ax3d__fb"><img src="${wide.f}-1600.webp" alt="${esc(p.name)} ${esc(wide.cap || "")}" width="${wide.w}" height="${wide.h}" loading="lazy">${L0 ? `<ol class="axb axb--mini"><li class="axb__phone"><span class="axb__n">휴대폰</span><span class="axb__bar"><i style="--w:${((PHONE_MM / Math.max(L0, PHONE_MM)) * 100).toFixed(1)}%"></i></span><span class="axb__v">147 mm</span></li><li><span class="axb__n">${esc(p.name.replace(/ \(140%\)$/, ""))}</span><span class="axb__bar"><i style="--w:${((L0 / Math.max(L0, PHONE_MM)) * 100).toFixed(1)}%"></i></span><span class="axb__v">${cm(L0)}</span></li></ol>` : ""}</div>`;
-    page({ path: `/shop/adeuk/${p.slug}/`, noindex: aBase(p) !== p, brand: "adeuk", ax: true, title: `${p.title} | 아득`, desc: p.desc.slice(0, 155), img: main.f + "-1600.webp", ld: [ld],
+    // 3D 보기가 안 될 때(모형 없음 · WebGL 없음): 사진 + 휴대폰과 같은 비율의 크기 그림 (단위 mm, 휴대폰 71.5 × 146.6)
+    const H0 = (two ? two[0] : p).dims?.[2] || 0;
+    const scl = L0 ? (() => { const g = 30, W = 71.5 + g + L0, Hh = Math.max(146.6, H0 || 0), bh = H0 || 18, sx = 71.5 + g;
+      return `<figure class="axscale"><svg viewBox="-2 -2 ${(W + 4).toFixed(1)} ${(Hh + 4).toFixed(1)}" role="img" aria-label="휴대폰(높이 14.7 cm)과 ${esc(p.name)}(가로 ${cm(L0)}${H0 ? `, 높이 ${cm(H0)}` : ""}) 실제 크기 비율 그림">
+<rect class="axscale__ph" x="0" y="${(Hh - 146.6).toFixed(1)}" width="71.5" height="146.6" rx="10"/><rect class="axscale__scr" x="4" y="${(Hh - 142.6).toFixed(1)}" width="63.5" height="138.6" rx="7"/>
+<rect class="axscale__k" x="${sx}" y="${(Hh - bh).toFixed(1)}" width="${L0}" height="${bh}" rx="3"/></svg>
+<figcaption><span>휴대폰 14.7 cm</span><span>${esc(p.name.replace(/ \(140%\)$/, ""))} 가로 ${cm(L0)}${H0 ? ` · 높이 ${cm(H0)}` : ""}</span></figcaption></figure>`; })() : "";
+    const fb = `<div class="ax3d__fb">${scl}<img src="${wide.f}-1600.webp" alt="${esc(p.name)} ${esc(wide.cap || "")}" width="${wide.w}" height="${wide.h}" loading="lazy"></div>`;
+    page({ path: `/shop/adeuk/${p.slug}/`, noindex: aBase(p) !== p, brand: "adeuk", ax: true, title: `${p.title} | 아득`, desc: mdesc.slice(0, 155), img: main.f + "-1600.webp", ld: [ld],
       crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"], [p.name, `/shop/adeuk/${p.slug}/`]],
       body: `<nav class="axs" aria-label="${esc(p.name)} 메뉴"><div class="axs__in"><b class="axs__t">${esc(p.name.replace(/ \(140%\)$/, ""))}</b><div class="axs__l"><a href="#view">3D로 보기</a><a href="#spec">사양</a><a href="#faq">질문</a><a class="axs__buy" href="#buy">구매하기</a></div></div></nav>
 <nav class="crumb axw" aria-label="현재 위치"><a href="/shop/adeuk/">아득</a> <span>/</span> ${esc(p.name)}</nav>
-<section class="axpd axw"><div class="axpd__gal gal" data-gal><figure class="gal__main"><img${tall(main)} src="${main.f}-1600.webp" alt="${esc(p.name)} — ${esc(main.cap || "전체 모습")}" width="${main.w}" height="${main.h}" fetchpriority="high"><figcaption>${esc(main.cap)}</figcaption></figure>
-<div class="gal__thumbs">${ph.map((x, i) => `<button type="button" data-src="${x.f}-1600.webp" data-cap="${esc(x.cap)}"${x.h > x.w ? " data-tall" : ""} aria-label="${esc(x.cap || "사진 " + (i + 1))}"${i ? "" : ' aria-current="true"'}><img${tall(x)} src="${x.f}-640.webp" alt="" width="120" height="${Math.round((x.h * 120) / x.w)}" loading="lazy"></button>`).join("")}</div></div>
-<div class="axpd__buy" id="buy"><p class="axpd__no">표본 ${esc(p.code)}${p.big && !pair ? " · 140% 큰 판" : ""}${p.sci ? ` · <i>${esc(p.sci)}</i>` : ""}</p><h1>${esc(p.name)}</h1>${p.era ? `<p class="axpd__era">${esc(p.era)}</p>` : ""}
-<p class="axpd__desc">${esc(p.desc)}</p>
+<section class="axpd axw"><div class="axpd__l"><div class="axpd__gal gal" data-gal><figure class="gal__main"><img${tall(main)} src="${main.f}-1600.webp" alt="${esc(p.name)} ${esc(main.cap || "전체 모습")}" width="${main.w}" height="${main.h}" fetchpriority="high"${cbase(main)}><figcaption>${esc(main.cap)}</figcaption><span class="gal__cnote" data-cnote hidden>색상 미리보기 이미지</span></figure>
+<div class="gal__thumbs">${ph.map((x, i) => `<button type="button" data-src="${x.f}-1600.webp" data-cap="${esc(x.cap)}"${x.h > x.w ? " data-tall" : ""}${cbase(x)} aria-label="${esc(x.cap || "사진 " + (i + 1))}"${i ? "" : ' aria-current="true"'}><img${tall(x)} src="${x.f}-640.webp" alt="" width="120" height="${Math.round((x.h * 120) / x.w)}" loading="lazy"></button>`).join("")}</div></div>
+<div class="axbox"><h2>상자 안에 든 것</h2><ul>${box.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>뼈는 레진으로, 받침판은 검정 PLA 로 3D 프린팅해요.</p></div></div>
+<div class="axpd__buy" id="buy"><p class="axpd__no">아득 표본 ${esc(p.code)}${p.big && !pair ? ", 140% 큰 판" : ""}</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="axpd__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
+<p class="axpd__desc">${esc(R ? R.intro : p.desc)}</p>${R && R.kind ? `<p class="axpd__kind">${esc(R.kind)}</p>` : ""}
 ${buyArea}
-<div class="axbox"><h2>상자 안에 든 것</h2><ul>${box.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>뼈는 레진으로, 받침판은 검정 PLA 로 3D 프린팅해요.</p></div></div></section>
-<section class="axw ax3dsec" id="view"><h2 class="axr">돌려 보고, 크기를 재 보세요.</h2><p class="axsec__sub axr">끌어서 돌리고, 두 손가락이나 휠로 당겨 볼 수 있어요. 옆의 휴대폰은 71.5 × 146.6 mm 실제 크기 비율이에요.</p>
-<div class="ax3d${mdl ? "" : " is-fb"}" data-ax3d${mdl ? ` data-model="${mdl}"` : ""} data-len="${L0}">${mdl ? `<canvas aria-label="${esc(p.name)} 3D 보기 — 끌어서 돌릴 수 있어요" role="img"></canvas><p class="ax3d__hint" aria-hidden="true">끌어서 돌리기 · 당겨서 확대</p><p class="ax3d__len" data-ax3dlen></p>` : ""}${fb}</div></section>
+<p class="axpd__upd">업데이트 <time datetime="${kday}">${kday}</time></p></div></section>
+${realSec}
+<section class="axw ax3dsec" id="view">${mdl ? `<h2 class="axr" data-fbt="실제 크기 비교">돌려 보고, 크기를 재 보세요.</h2><p class="axsec__sub axr" data-fbt="옆의 휴대폰(14.7 cm)과 같은 비율로 그렸어요.">끌어서 돌리고, 두 손가락이나 휠로 당겨 볼 수 있어요. 옆의 휴대폰은 71.5 × 146.6 mm 실제 크기 비율이에요.</p>` : `<h2 class="axr">실제 크기 비교</h2><p class="axsec__sub axr">옆의 휴대폰(14.7 cm)과 같은 비율로 그렸어요. 3D 보기는 준비 중이에요.</p>`}
+<div class="ax3d${mdl ? "" : " is-fb"}" data-ax3d${mdl ? ` data-model="${mdl}"` : ""} data-len="${L0}">${mdl ? `<canvas aria-label="${esc(p.name)} 3D 보기 — 끌어서 돌릴 수 있어요" role="img"></canvas><p class="ax3d__hint" aria-hidden="true">끌어서 돌리기 · 당겨서 확대</p><p class="ax3d__len" data-ax3dlen></p>` : ""}${fb}</div>${mdl ? sw3d : ""}</section>
 <section class="axw axsteps"><h2 class="axr">세 단계면 완성.</h2><ol class="axsteps__l">
 <li class="axtile axr"><span>1</span><h3>부품 확인</h3><p>상자를 열고 번호가 새겨진 뼈 ${p.parts ? p.parts + "개" : ""}와 핀을 확인해요.</p></li>
 <li class="axtile axr"><span>2</span><h3>번호대로 끼우기</h3><p>배치 그림의 번호 순서대로 핀을 꽂아 뼈를 이어요. 접착제는 쓰지 않아요.</p></li>
@@ -373,7 +411,39 @@ ${brand === "adeuk" ? `<input type="hidden" data-opt value="${esc(p.color || "")
   // shop 주소의 sitemap — robots.txt(_worker.js 가 shop 주소에서 따로 답함)가 가리킨다
   const today = new Date().toISOString().slice(0, 10);
   writeFileSync(join(DIST, "shop", "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${u}</loc><lastmod>${today}</lastmod></url>`).join("\n")}\n</urlset>\n`);
+  // AI 검색(챗GPT, 퍼플렉시티, 클로드 등)이 읽는 요약 — shop 주소의 /llms.txt (가격 · 재고는 바뀌므로 넣지 않는다)
+  const big = (p) => A.find((q) => q.code === p.code && q.big && q !== p);
+  writeFileSync(join(DIST, "shop", "llms.txt"), [
+    "# 아득 (Adeuk) 공룡 화석 골격 조립 키트, 유어팀 쇼핑몰",
+    "",
+    "> 아득은 공룡과 고생물의 화석 골격을 3D 프린팅 레진 부품으로 만든 조립 키트예요. 번호를 새긴 뼈를 스테인리스 핀으로 끼워 세우고, 학명 이름표가 새겨진 받침판에 올려요. 접착제는 필요 없어요. 뼈 색은 일곱 가지 중에서 고를 수 있어요. 만드는 곳은 대한민국의 유어팀이에요.",
+    "",
+    "- 쇼핑몰: " + SHOP + "/",
+    "- 아득 전체 목록: " + SHOP + "/adeuk/",
+    "- 배송과 교환 안내: " + SHOP + "/guide/",
+    "- 사이트맵: " + SHOP + "/shop/sitemap.xml",
+    "",
+    "## 키트",
+    "",
+    ...A.filter((p) => !p.big || !A.some((q) => q.code === p.code && !q.big)).map((p) => {
+      const R = p.real, b = big(p);
+      return `- [${p.base} 화석 골격 조립 키트](${SHOP}/adeuk/${p.slug}/): ${[p.sci && `학명 ${p.sci}`, sizeShort(p) && `완성 크기 ${sizeShort(p)}`, p.parts && `레진 부품 ${p.parts}개`, R && R.when && `실제 동물은 ${R.when.replace(/^약 /, "")}, ${R.where}`, R && R.kind, b && "140% 큰 판도 있어요"].filter(Boolean).join(". ")}.`;
+    }),
+    "",
+    "## 자주 묻는 것",
+    "",
+    "- 실제 화석이 아니라 연구 자료를 바탕으로 만든 레진 복원 모형이에요.",
+    "- 가격과 판매 여부는 상품 페이지에서 확인해 주세요. 아직 판매 전인 키트는 '출시 알림 받기'를 신청할 수 있어요.",
+    "- 문의: " + SHOP + "/guide/",
+    "",
+    "업데이트: " + kday,
+    "",
+  ].join("\n").replace(/\s*·\s*/g, ", "));
   // 없는 주소 (Pages 는 가장 가까운 404.html 을 쓴다)
-  writeFileSync(join(DIST, "shop", "404.html"), `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>페이지를 찾을 수 없어요 | 아득 · 온등</title><link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/assets/shop/shop.css?v=${cssV}"></head><body class="t-home">${header("")}<main class="wrap doc"><h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 판매를 마친 상품일 수 있어요.</p><p><a href="/shop/adeuk/">아득 둘러보기</a> · <a href="/shop/ondeung/">온등 둘러보기</a></p></main>${footer("")}</body></html>`);
+  writeFileSync(join(DIST, "shop", "404.html"), nodot(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>페이지를 찾을 수 없어요 | 아득과 온등</title><link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/assets/shop/shop.css?v=${cssV}"></head><body class="t-home">${header("")}<main class="wrap doc"><h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 판매를 마친 상품일 수 있어요.</p><p><a href="/shop/adeuk/">아득 둘러보기</a>, <a href="/shop/ondeung/">온등 둘러보기</a></p></main>${footer("")}</body></html>`));
+  // 사장님 규칙 검사: 쇼핑몰 화면(HTML · llms.txt)에 가운뎃점이 남아 있으면 빌드를 멈춘다
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : /\.(html|txt)$/.test(e.name) ? [join(d, e.name)] : []);
+  const dotted = walk(join(DIST, "shop")).filter((f) => readFileSync(f, "utf8").includes("·"));
+  if (dotted.length) throw new Error("쇼핑몰 화면에 가운뎃점(·)이 남아 있어요: " + dotted.slice(0, 5).join(", "));
   return urls;
 }
