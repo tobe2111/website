@@ -56,11 +56,9 @@ jobs:
             npx --yes wrangler@4 d1 execute seocho-db --remote --yes --command "$2" | tee -a $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           }
-          # 2026-12-07 하단 읽기 속도 — 갯수만
-          q "하단 읽은 시각(한국시간 · 최근 2일)" "SELECT substr(datetime(footer_at,'+9 hours'),1,13) h, COUNT(*) n FROM powerlink_ads WHERE footer_at >= datetime('now','-2 day') GROUP BY 1 ORDER BY 1"
-          q "남은 곳 — 마지막으로 본 날" "SELECT last_seen, COUNT(*) n FROM powerlink_ads WHERE footer_at='' GROUP BY 1 ORDER BY 1 DESC LIMIT 15"
-          q "새로 생긴 광고주(날짜별)" "SELECT first_seen, COUNT(*) n FROM powerlink_ads GROUP BY 1 ORDER BY 1 DESC LIMIT 8"
-          q "하단 설정" "SELECT key, substr(value,1,200) v FROM settings WHERE key IN ('powerlink_footer_retry_at','powerlink_footer_last_at','powerlink_footer_mode','d1_budget_powerlink','powerlink_health')"
+          # 2026-12-07 가벼운 점검(3차) — 설정 몇 줄만
+          q "점검 · 예산" "SELECT key, substr(value,1,300) v FROM settings WHERE key IN ('powerlink_health','d1_budget_powerlink','powerlink_footer_last_at','powerlink_sheet_state')"
+          q "키워드 최근 실행" "SELECT MAX(last_run_at) AS 최근 FROM powerlink_keywords"
 
       - name: 스타일시트가 새 것인가
         run: |
