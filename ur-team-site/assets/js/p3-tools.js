@@ -638,13 +638,14 @@
       if (loose) $("[data-islands]").textContent = L.splitN(loose + parts.length);
       say(parts.length > 1 ? L.manyParts(parts.length) : L.done);
       busy(false);
-      setTimeout(() => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); }, 350);
+      if (!root.hasAttribute("data-compare")) setTimeout(() => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); }, 350);
     } catch (e) { busy(false); say(L.fail + (e.message || e), true); }
   }
   function use(list, name, quiet) { // 읽은 부품(또는 만든 모델)을 화면에 올린다
     parts = list; parts.forEach((p) => { p.on = true; if (!p.col) p.autoCol = p.fileCol || nameColor(p.name) || null; }); scaleNow = 1; if ($("[data-resize]")) $("[data-resize]").value = 100;
     baseName = name; upload(); refresh(); root.classList.add("is-ready"); offer(false);
     if (!quiet) beacon("open");
+    if (root.hasAttribute("data-compare")) setTimeout(runCompare, 250); // 견적 비교 페이지: 파일을 열면 바로 비교
   }
   // 키링 · 리토판 만들기(p3-gen.js)가 만든 모델을 받는다
   root.addEventListener("p3:mesh", (e) => { const m = e.detail; paid = false; use([part(m.name, mesh(m.pos, m.idx))], m.file || m.name, true); say(m.msg || L.done); });
@@ -977,9 +978,88 @@
       draw(false);
     } catch (e) { if (run === qrun) { body.textContent = ""; body.appendChild(qtable(rows, false)); } }
   }
+  // ── 견적 비교 (/3d-printing/price-compare/): 실제로 하는 일을 단계별로 보여 주고, 가장 싼 · 빠른 · 추천 선택을 고른다 ──
+  // 비교 대상은 다른 업체가 아니라 유어팀의 선택지(직접 출력 장비 · 제휴 공장 소재 · 배송 경로)다 — 화면 문구도 그대로 말한다
+  const CMP = $("[data-compare-out]");
+  const CL = EN ? { steps: ["Reading your model (size, volume, surface)", "Pricing on our 62 in-house FDM · SLA printers (incl. clear resin)", "Checking partner-factory materials (nylon, metal, full colour, specialty resin)", "Comparing partner prices with shipping and duties", "Picking the cheapest, the fastest and our pick"],
+      cheap: "Lowest price", fast: "Fastest", pick: "Our pick", pickWhy: "Made in-house, checked before printing", ask: "Talk to us about this quote", kakao: "Chat on KakaoTalk", all: "All options", qty: "Quantity", none: "Prices are not set yet — send the file and we will quote it.", days: "days", note: "Estimates including shipping and duties. We confirm the final price after reviewing your file." }
+    : { steps: ["모델 분석 (크기 · 부피 · 겉넓이)", "유어팀 장비 62대(FDM · SLA · 투명 레진) 가격 계산", "제휴 공장 소재 확인 (나일론 · 금속 · 풀컬러 · 특수 레진)", "제휴 생산 가격 · 배송 · 관부가세 비교", "가장 저렴 · 가장 빠름 · 추천 고르기"],
+      cheap: "가장 저렴", fast: "가장 빠름", pick: "유어팀 추천", pickWhy: "직접 출력 · 출력 전 파일 검토", ask: "이 견적으로 상담 신청", kakao: "카카오톡 상담", all: "모든 선택지", qty: "수량", none: "아직 계산할 수 있는 가격이 없습니다. 파일을 보내 주시면 바로 견적해 드립니다.", days: "일", note: "배송비 · 관부가세 포함 예상 금액입니다. 파일 검토 후 확정 금액을 드립니다." };
+  const firstDay = (t) => +((String(t).match(/\d+/) || [99])[0]);
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function runCompare() {
+    if (!CMP || !parts.length || !info) return;
+    const run = ++qrun, qty = Math.max(1, Math.min(1000, Math.round(+($("[data-cmp-qty]") || {}).value || 1)));
+    CMP.hidden = false; CMP.textContent = "";
+    const stt = d.createElement("p"); stt.className = "cmp-status is-run"; stt.setAttribute("role", "status"); stt.innerHTML = '<i class="tl__spin" aria-hidden="true"></i><span></span>';
+    stt.querySelector("span").textContent = EN ? "Comparing quotes…" : "견적 비교 중…"; CMP.appendChild(stt);
+    $("[data-cmp-empty]") && ($("[data-cmp-empty]").hidden = true);
+    const ol = d.createElement("ol"); ol.className = "cmp-steps"; CMP.appendChild(ol);
+    const li = CL.steps.map((t) => { const x = d.createElement("li"); x.textContent = t; ol.appendChild(x); return x; });
+    const step = async (i, note) => { li.forEach((x, k) => x.classList.toggle("is-on", k === i)); if (i > 0) { li[i - 1].classList.add("is-done"); } if (note != null && i > 0) li[i - 1].dataset.note = note; await pause(450); return run === qrun; };
+    CMP.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!(await step(0))) return;
+    await priceReady;
+    const own = ownRows(qty).map((r) => ({ ...r, own: true, days: r.days }));
+    if (!(await step(1, `${fmt(info.vol / 1000, 1)} cm³`))) return;
+    if (!(await step(2, own.length ? (EN ? `${own.length} options` : `${own.length}가지`) : ""))) return;
+    let partner = [];
+    if (QS.jlc) {
+      try {
+        const q = await partnerOpts(); if (run !== qrun) return;
+        const opts = (q.opts || []).filter((o) => o.ok).slice(0, 10);
+        if (!(await step(3, EN ? `${opts.length} materials` : `소재 ${opts.length}가지`))) return;
+        partner = opts.map((o) => ({ label: o.name + (o.colorName ? ` · ${o.colorName}` : ""), how: QL.partner + (o.process ? ` · ${o.process}` : ""), days: (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, o }));
+        for (let i = 0; i < partner.length; i += 3) {
+          await Promise.all(partner.slice(i, i + 3).map(async (r) => {
+            try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; if (pr.days) r.days = pr.days + (EN ? " days" : "일"); } catch (e) { r.krw = 0; }
+          }));
+          if (run !== qrun) return;
+        }
+        partner = partner.filter((r) => r.krw > 0);
+      } catch (e) { partner = []; }
+    } else if (!(await step(3, ""))) return;
+    if (!(await step(4, partner.length ? (EN ? `${partner.length} prices` : `가격 ${partner.length}개`) : ""))) return;
+    li[4].classList.add("is-done"); li[4].classList.remove("is-on");
+    const all = own.concat(partner).filter((r) => r.krw > 0);
+    stt.classList.remove("is-run"); stt.querySelector("i").remove();
+    stt.querySelector("span").textContent = EN ? `Comparison done · ${all.length} options` : `비교 완료 · ${all.length}가지 선택지`;
+    const box = d.createElement("div"); box.className = "cmp-res"; CMP.appendChild(box);
+    if (!all.length) { const p = d.createElement("p"); p.textContent = CL.none; box.appendChild(p); }
+    else {
+      const cheap = all.reduce((a, b) => (b.krw < a.krw ? b : a)), fast = all.reduce((a, b) => (firstDay(b.days) < firstDay(a.days) || (firstDay(b.days) === firstDay(a.days) && b.krw < a.krw) ? b : a));
+      const pick = own.length ? own.reduce((a, b) => (b.krw < a.krw ? b : a)) : cheap;
+      const low = (re) => partner.filter((r) => re.test(r.how)).reduce((a, b) => (!a || b.krw < a.krw ? b : a), null);
+      // 카드는 서로 다른 선택지만: 추천(+최저가면 함께 표시) · 최저가 · 가장 빠름 · 나일론 · 금속 최저가
+      const list = [[pick === cheap ? `${CL.pick} · ${CL.cheap}` : CL.pick, pick, CL.pickWhy]];
+      if (cheap !== pick) list.push([CL.cheap, cheap, ""]);
+      if (fast !== pick && fast !== cheap) list.push([CL.fast, fast, ""]);
+      const ny = low(/나일론|nylon/i), mt = low(/금속|metal/i);
+      if (ny) list.push([EN ? "Nylon, lowest" : "나일론 최저가", ny, EN ? "Tough functional parts" : "튼튼한 기능 부품"]);
+      if (mt && list.length < 4) list.push([EN ? "Metal, lowest" : "금속 최저가", mt, EN ? "Metal strength" : "금속 강도"]);
+      const cards = d.createElement("div"); cards.className = "cmp-cards";
+      for (const [k, r, why] of list.slice(0, 4)) {
+        const c = d.createElement("article"); c.className = "cmp-card" + (r === pick ? " is-pick" : "");
+        c.innerHTML = `<p class="cmp-k"></p><b class="cmp-p"></b><p class="cmp-m"></p><p class="cmp-d"></p>`;
+        c.querySelector(".cmp-k").textContent = k; c.querySelector(".cmp-p").textContent = wonFmt(r.krw);
+        c.querySelector(".cmp-m").textContent = `${r.label} · ${r.how}`; c.querySelector(".cmp-d").textContent = `${r.days}${why ? " · " + why : ""}`;
+        const bt = d.createElement("button"); bt.type = "button"; bt.className = "btn " + (r === pick ? "btn--blue" : "btn--ghost"); bt.textContent = CL.ask; bt.addEventListener("click", () => { beacon("lead"); choose(r, qty); }); c.appendChild(bt);
+        cards.appendChild(c);
+      }
+      box.appendChild(cards);
+      const h = d.createElement("h3"); h.className = "cmp-h"; h.textContent = CL.all; box.appendChild(h);
+      box.appendChild(qtable(all.sort((a, b) => a.krw - b.krw), false));
+      const tb = box.querySelector(".tl__qt"); if (tb) tb.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => beacon("lead")));
+    }
+    const ft = d.createElement("div"); ft.className = "cmp-foot";
+    ft.innerHTML = `<p class="tl__small"></p><a class="btn btn--ghost" target="_blank" rel="noopener" href="https://pf.kakao.com/_AITdn/chat"></a>`;
+    ft.querySelector("p").textContent = CL.note; ft.querySelector("a").textContent = CL.kakao; box.appendChild(ft);
+    beacon("quote");
+  }
+  { const qi = $("[data-cmp-qty]"); if (qi) { let t = 0; qi.addEventListener("input", () => { clearTimeout(t); t = setTimeout(runCompare, 600); }); } }
   function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); fillQuote(); beacon("quote"); }
-  function choose(r) {
-    const qty = Math.max(1, Math.round(+qdlg.querySelector("input").value || 1));
+  function choose(r, q) {
+    const qty = q || Math.max(1, Math.round(+(qdlg ? qdlg.querySelector("input").value : 1) || 1));
     try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = `${baseName} · ${r.label} (${r.how}) ${qty}${EN ? " pcs" : "개"} · ` + (r.ask ? (EN ? "special material, please quote" : "특수 소재 견적 요청") : `${EN ? "instant quote" : "즉시 견적"} ${wonFmt(r.krw)}`); sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
     const go = () => { location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; };
     Promise.race([handoff(), new Promise((res) => setTimeout(res, 4000))]).catch(() => {}).finally(go);
