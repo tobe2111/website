@@ -588,7 +588,10 @@
     const up = () => { drag = null; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
     addEventListener("resize", kick);
     new IntersectionObserver((es) => { seen = es[0].isIntersecting; last = 0; if (seen) kick(); }).observe(box);
-    setMode("fdm", true); fetchScene("fdm").then(() => fetchScene("sla")).catch(() => {});
+    // 모형 파일(약 330KB)은 그림이 화면 가까이 왔을 때 받는다 (위쪽만 보고 나가는 휴대폰 손님의 데이터 절약)
+    const start = () => { setMode("fdm", true); fetchScene("fdm").then(() => fetchScene("sla")).catch(() => {}); };
+    const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { near.disconnect(); start(); } }, { rootMargin: "200px 0px" });
+    near.observe(box);
   });
   // ── 3D프린팅: 온등 실조명 미리보기. 노즐이 지나가는 길(선분)을 직접 계산해 그린다
   //    형상 계산은 '온등 실조명 공방'의 것을 옮겼다: 다각형 고리 3층 + 그 사이를 지그재그로 건너는 실 3층을 한 단으로 쌓고, 단마다 조금씩 돌린다
