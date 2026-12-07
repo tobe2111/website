@@ -965,6 +965,54 @@
       return { label, how: QL.own + (ship ? (EN ? " · shipping incl." : " · 택배비 포함") : ""), days: QL.d1, krw: krw + ship, prod: krw, ship, ok: true, own: true };
     });
   }
+  // ── 소재 설명 (카드의 '소재 설명' 단추로 펼침): 특징 · 잘 맞는 곳 · 알아 둘 점. 이름(손님용 일반 이름)으로 찾는다 ──
+  const MATINFO = EN ? [] : [
+    [/스테인리스/, "녹이 잘 슬지 않는 단단한 금속입니다.", "기계 부품, 공구, 물에 닿는 부품, 금속 소품", "표면이 살짝 거칠어 매끈하게 하려면 연마가 필요합니다. 무겁고 플라스틱보다 비쌉니다."],
+    [/티타늄/, "가볍고 아주 튼튼하며 녹슬지 않는 금속입니다.", "가벼우면서 강해야 하는 부품, 고급 시제품", "금속 중에서도 가격이 높은 편입니다."],
+    [/알루미늄/, "가벼운 금속이고 열을 잘 전달합니다.", "방열 부품, 가벼운 금속 부품, 브래킷", "스테인리스보다 무르고, 표면이 살짝 거칩니다."],
+    [/공구강/, "아주 단단한 금속입니다.", "금형, 공구, 많이 닳는 부품", "가격이 높고 다른 금속보다 받는 데 오래 걸릴 수 있습니다."],
+    [/탄소섬유/, "플라스틱에 탄소섬유를 섞어 가볍고 단단합니다.", "지그, 브래킷, 잘 휘면 안 되는 부품", "겉이 무광에 살짝 거칩니다."],
+    [/유리섬유/, "나일론에 유리섬유를 섞어 덜 휘고 더 단단합니다.", "케이스, 구조 부품, 힘을 받는 부품", "일반 나일론보다 덜 낭창거려 끼우는 부분은 여유를 두는 게 좋습니다."],
+    [/나일론/, "튼튼하고 살짝 탄성이 있어 잘 깨지지 않습니다. 가루를 굳혀 만들어 받침 자국이 없습니다.", "자주 쓰는 기능 부품, 끼워 맞추는 부품, 경첩, 복잡한 모양", "겉이 고운 모래처럼 살짝 거칩니다. 흰색 외의 색은 염색이라 아주 진하지는 않을 수 있습니다."],
+    [/TPU/, "고무처럼 말랑하고 잘 휘었다 돌아옵니다.", "패킹, 손잡이, 미끄럼 방지, 보호 케이스", "아주 가는 모양은 출력이 어렵고, 단단한 소재보다 정밀도가 낮습니다."],
+    [/PETG/, "질기고 물과 약품에 강한 플라스틱입니다.", "생활용품, 물에 닿는 소품, 야외 소품", "PLA 보다 표면에 실 자국이 조금 더 남을 수 있습니다."],
+    [/PLA/, "가장 흔하고 저렴한 플라스틱으로 출력 품질이 좋습니다.", "모형, 형태 확인용 시제품, 소품", "열에 약해 여름 차 안처럼 뜨거운 곳에서는 휘어질 수 있습니다."],
+    [/ASA/, "ABS 와 비슷하게 튼튼하고 햇빛(자외선)에 강합니다.", "야외에 두는 부품, 차량용 소품", "녹인 실을 쌓아 만들어 층 결이 보입니다."],
+    [/ABS/, "PLA 보다 열과 충격에 강한 플라스틱입니다.", "케이스, 기능 부품, 조금 뜨거운 곳에 쓰는 부품", "녹인 실을 쌓아 만들어 층 결이 보입니다."],
+    [/폴리카보네이트|^PC/, "아주 튼튼하고 열에 강한 플라스틱입니다.", "충격을 받는 부품, 열이 나는 곳의 부품", "출력이 까다로워 다른 플라스틱보다 비쌉니다."],
+    [/^PP/, "가볍고 약품에 강하며 잘 휘었다 돌아옵니다.", "경첩, 뚜껑, 약품이 닿는 용기", "접착이 잘 안 되는 소재입니다."],
+    [/투명 레진/, "빛이 비치는 맑은 레진입니다.", "조명 커버, 렌즈 모형, 속이 보여야 하는 부품", "그대로는 살짝 뿌연 느낌이며, 사포질과 코팅으로 더 맑게 만들 수 있습니다."],
+    [/내열 레진/, "높은 온도를 견디는 레진입니다.", "뜨거운 곳에 쓰는 부품, 열 시험용 시제품", "일반 레진보다 조금 잘 깨질 수 있습니다."],
+    [/고강도 레진/, "일반 레진보다 덜 깨지고 ABS 와 비슷한 느낌입니다.", "끼워 맞추는 부품, 기능 시제품", "일반 레진보다 세밀함은 조금 덜할 수 있습니다."],
+    [/풀컬러/, "여러 색을 한 번에 출력합니다.", "색이 있는 모형, 캐릭터, 전시용 모형", "색 파일(OBJ+MTL, 3MF 등)이 있어야 색이 나옵니다. 충격에는 약한 편입니다."],
+    [/레진/, "빛으로 굳혀 만들어 표면이 매끈하고 아주 세밀합니다.", "피규어, 정밀 모형, 디자인 확인용 시제품", "충격에 약해 얇은 부분은 부러질 수 있고, 햇빛에 오래 두면 누렇게 변할 수 있습니다."],
+    [/금속/, "금속 가루를 녹이거나 굳혀 만든 금속 부품입니다.", "강도가 필요한 부품, 금속 시제품", "표면이 살짝 거칠고 가격이 높습니다."],
+  ];
+  const HOWINFO = [[/SLS|MJF/, "가루를 레이저나 열로 한 층씩 굳혀 만듭니다. 받침이 필요 없어 복잡한 모양도 됩니다."], [/SLA/, "액체 레진을 빛으로 한 층씩 굳혀 만듭니다."], [/FDM/, "녹인 플라스틱 실을 한 층씩 쌓아 만듭니다."], [/SLM|바인더/, "금속 가루를 레이저로 녹이거나 굳혀 만듭니다."], [/풀컬러/, "색이 있는 레진을 잉크처럼 뿌려 굳혀 만듭니다."]];
+  // ── 색 견본: 손님이 어느 색인지 한눈에 보게 동그라미로 (연 · 진 은 밝게 · 어둡게) ──
+  const CHEX = { 흰색: "#f6f6f3", 검정: "#1d1d1f", 회색: "#8a8d91", 진회색: "#4a4d52", 연회색: "#c9ccd0", 은회색: "#a9adb2", 스테인리스: "#b8bcc2", 기본색: "#e8dfcc", 갈색: "#7b5134", 연노랑: "#f3e6a6",
+    초록: "#2f9e44", 빨강: "#d63a2f", 파랑: "#2b5fd9", 노랑: "#f2c230", 주황: "#f08a24", 분홍: "#f29bb8", 보라: "#7d4cc2", 베이지: "#d9c7a3", 아이보리: "#f3eedd", 금색: "#c9a227", 은색: "#b0b4b9",
+    카키: "#8a8a5c", 하늘색: "#7cc3ef", 남색: "#233a7a", 살구색: "#f3c4a2", 나무색: "#a7774a", 청동색: "#8c6a3d", 구리색: "#b86b3d", 청록: "#1b9a96" };
+  const mix = (h, t, a) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(h.slice(i, i + 2), 16) * (1 - a) + t * a).toString(16).padStart(2, "0")).join("");
+  function colorCss(n) { n = String(n || "").trim();
+    if (/풀컬러|multi/i.test(n)) return "conic-gradient(#e63946, #f4a261, #e9c46a, #2a9d8f, #457b9d, #9b5de5, #e63946)";
+    if (/투명|transparent|clear/i.test(n)) return "linear-gradient(135deg, rgba(220,235,245,.9), rgba(255,255,255,.4) 50%, rgba(200,220,235,.9))";
+    if (/반투명|translucent/i.test(n)) return "linear-gradient(135deg, rgba(230,230,225,.95), rgba(255,255,255,.6))";
+    if (CHEX[n]) return CHEX[n];
+    const m = n.match(/^([연진])(.+)$/); if (m && CHEX[m[2]]) return m[1] === "연" ? mix(CHEX[m[2]], 255, .5) : mix(CHEX[m[2]], 0, .35);
+    return ""; }
+  function matDetails(r) {
+    if (EN) return null;
+    const name = (r.o && r.o.name) || r.label || "", hit = MATINFO.find(([re]) => re.test(name)), how = HOWINFO.find(([re]) => re.test(r.how || ""));
+    if (!hit && !how) return null;
+    const dt = d.createElement("details"); dt.className = "tl__mat";
+    const sm = d.createElement("summary"); sm.textContent = "소재 설명"; dt.appendChild(sm);
+    const dl = d.createElement("dl");
+    const add = (k, v) => { if (!v) return; const w = d.createElement("div"), a = d.createElement("dt"), b = d.createElement("dd"); a.textContent = k; b.textContent = v; w.append(a, b); dl.appendChild(w); };
+    if (hit) { add("특징", hit[1]); add("잘 맞는 곳", hit[2]); add("알아 둘 점", hit[3]); }
+    if (how) add("만드는 방식", how[1]);
+    dt.appendChild(dl); return dt;
+  }
   function qtable(rows, pending) {
     const wrap = d.createElement("div"); wrap.className = "tl__qt";
     const t = d.createElement("table");
@@ -973,12 +1021,16 @@
     for (const r of rows) {
       const tr = d.createElement("tr"); if (!r.ok) tr.className = "is-na";
       const c1 = d.createElement("td"), c2 = d.createElement("td"), c3 = d.createElement("td"), c4 = d.createElement("td"); c3.className = "n";
-      const b = d.createElement("b"); b.textContent = r.label; const sm = d.createElement("small"); sm.textContent = r.how; c1.append(b, sm);
+      const b = d.createElement("b"), cn = r.o && r.o.colorName, cc = cn && colorCss(cn);
+      if (cc) { b.append((r.o.name || "") + " · "); const sw = d.createElement("i"); sw.className = "tl__sw-c"; sw.style.background = cc; sw.setAttribute("aria-hidden", "true"); b.append(sw, cn); } else b.textContent = r.label;
+      const sm = d.createElement("small"); sm.textContent = r.how; c1.append(b, sm);
       c2.textContent = r.ok ? r.days : "-"; c2.dataset.k = QL.days; c2.className = "d";
       c3.textContent = r.ask ? (EN ? "Quote on request" : "견적 요청") : r.ok ? (r.krw ? wonFmt(r.krw) : "…") : (r.reason ? `${QL.na}: ${r.reason}` : QL.na);
       if (r.ok && (r.krw || r.ask)) { const a = d.createElement("button"); a.type = "button"; a.className = "btn btn--ghost"; a.textContent = QL.pick; a.addEventListener("click", () => { if (!EN && r.krw > 0 && !r.ask && (r.own || r.fid)) { beacon("lead"); payNow(r, Math.max(1, Math.round(+((qdlg && qdlg.open && qdlg.querySelector("input")) || $("[data-cmp-qty]") || {}).value || 1)), "quote"); } else choose(r); }); c4.appendChild(a);
         if (!EN && r.krw > 0 && !r.ask && (r.own || r.fid)) { const pb = d.createElement("button"); pb.type = "button"; pb.className = "btn btn--blue cmp-pay"; pb.textContent = "바로 결제"; pb.addEventListener("click", () => { beacon("pay"); payNow(r, Math.max(1, Math.round(+((qdlg && qdlg.open && qdlg.querySelector("input").value) || ($("[data-cmp-qty]") || {}).value || 1)))); }); c4.appendChild(pb); } }
-      tr.append(c1, c2, c3, c4); tb.appendChild(tr);
+      tr.append(c1, c2, c3, c4);
+      const md = r.ok && matDetails(r); if (md) { const c5 = d.createElement("td"); c5.className = "m"; c5.appendChild(md); tr.appendChild(c5); }
+      tb.appendChild(tr);
     }
     t.appendChild(tb);
     if (pending) wrap.appendChild(qloader(rows.length)); // 기다리는 동안: 움직이는 표시 + '잠시만 기다려 주세요' + 지금 하는 일
