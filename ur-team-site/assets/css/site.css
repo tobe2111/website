@@ -4457,3 +4457,12 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 .p3-nudge__b{display:flex;gap:8px;flex-wrap:wrap}.p3-nudge__b .btn{min-height:44px}
 .p3-nudge__x{position:absolute;top:6px;right:6px;width:36px;height:36px;border:0;background:none;font-size:22px;color:#646b75;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.p3-nudge{transition:none}}
+
+/* 견적 비교 · 수량별 개당 가격 */
+.cmp-tier{margin-top:18px;overflow-x:auto}
+.cmp-tier__t{width:100%;border-collapse:collapse;font-size:14px;min-width:420px}
+.cmp-tier__t th,.cmp-tier__t td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+.cmp-tier__t thead th{font-size:13px;color:var(--muted);font-weight:600}
+.cmp-tier__t tbody th{font-weight:600}
+.cmp-tier__t .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.p3x-from{margin:14px 0 0;font-size:14px;color:var(--muted);max-width:52ch}

@@ -312,7 +312,7 @@ td{font-size:14px}
       <label>배송비 (USD)<input id="xShip" type="number" step="0.01" min="0" inputmode="decimal"></label>
       <label>생산 업체<input id="xV" list="fabV" maxlength="40" placeholder="JLC"></label>
       <label class="chk" style="align-self:end"><input type="checkbox" id="xDom"> 국내 업체 (원화 · 부가세 있음)</label>
-      <label>업체 주문 번호 (주문했으면)<input id="xNo" maxlength="40"></label>
+      <label>업체 주문 번호 (주문했으면)<input id="xNo" maxlength="40"><small id="xJst" class="muted"></small></label>
       <label><span class="xK1">카드 청구 원화 (선택 · 카드 명세서 금액)</span><input id="xKrw" type="number" min="0" step="1" inputmode="numeric" placeholder="비우면 환율로 계산"></label>
       <label class="xDomOnly" hidden>증빙<select id="xEv"><option value="tax_invoice">세금계산서</option><option value="card">사업용 카드</option><option value="cash_receipt">현금영수증</option><option value="none">증빙 없음</option></select></label>
       <label class="xAbr">관세 (원, 냈으면)<input id="xDuty" type="number" min="0" step="1" inputmode="numeric"></label>
@@ -1062,7 +1062,7 @@ function openLead(id) {
     (cur.qdoc ? `<p>견적서: <a target="_blank" href="${"/q/" + esc(cur.qdoc)}">/q/${esc(cur.qdoc)}</a></p>` : "");
   $("#idStatus").value = cur.status || "new"; $("#idAmount").value = cur.amount || ""; $("#idCarrier").value = (cur.ship && cur.ship.carrier) || ""; $("#idShipNo").value = (cur.ship && cur.ship.no) || ""; $("#idNotes").value = cur.notes || ""; $("#idMsg").textContent = ""; $("#qLink").textContent = ""; $("#qMsg").textContent = "";
   $("#qItems").innerHTML = ""; qRow({ name: (cur.message || "").match(/\[만들 물건\] ([^\n]+)/)?.[1]?.slice(0, 80) || "3D프린팅 출력", qty: 1 });
-  const x = cur.ext || {}; $("#xUsd").value = x.usd || ""; $("#xShip").value = x.ship || ""; $("#xNo").value = x.no || ""; $("#xKrw").value = x.krw || ""; $("#xV").value = x.v || ""; $("#xDom").checked = !!x.dom; $("#xEv").value = x.ev || "tax_invoice"; xDomUI(); $("#xDuty").value = x.duty || ""; $("#xCvat").value = x.cvat || ""; $("#xStage").value = x.stage || ""; $("#xCarrier").value = x.carrier || ""; $("#xTrack").value = x.track || ""; $("#xEta").value = x.eta || ""; xCalc();
+  const x = cur.ext || {}; $("#xUsd").value = x.usd || ""; $("#xShip").value = x.ship || ""; $("#xNo").value = x.no || ""; $("#xKrw").value = x.krw || ""; $("#xV").value = x.v || ""; $("#xDom").checked = !!x.dom; $("#xEv").value = x.ev || "tax_invoice"; xDomUI(); $("#xDuty").value = x.duty || ""; $("#xCvat").value = x.cvat || ""; $("#xStage").value = x.stage || ""; $("#xCarrier").value = x.carrier || ""; $("#xTrack").value = x.track || ""; $("#xEta").value = x.eta || ""; $("#xJst").textContent = x.jst ? `자동 추적: ${x.jst}${x.jstAt ? " · " + new Date(x.jstAt).toLocaleDateString("ko-KR") : ""}${x.auto ? " · 금액은 JLC 실제 값" : ""}` : (x.no ? "JLC 번호를 넣으면 몇 시간 안에 금액 · 진행 · 국제 송장이 저절로 채워져요" : ""); xCalc();
   { const q = cur.status === "quoted", days = Math.floor((Date.now() - (cur.quotedAt || cur.updatedAt || cur.at)) / 864e5);
     $("#idFollow").hidden = !q;
     if (q) $("#idBody").insertAdjacentHTML("afterbegin", `<p class="note${stale(cur) ? " warn" : ""}">견적을 보낸 지 ${days}일${cur.followAt ? ` · 마지막 연락 ${tKST(cur.followAt).slice(0, 10)}` : ""}${stale(cur) ? ". 답이 없어요. 전화나 문자로 한 번 연락해 보세요." : ""}</p>`); }
