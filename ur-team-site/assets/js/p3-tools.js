@@ -1197,7 +1197,6 @@
         <label data-co hidden>궁금한 점 · 바꾸고 싶은 점 (선택)<textarea name="msg" maxlength="1000" rows="3" placeholder="예) 구멍을 조금 키우고 싶어요 / 20개면 얼마인가요?"></textarea></label>
         <label data-co hidden>회사 · 기관 이름 (선택, 견적서에 적힘)<input name="company" maxlength="60" autocomplete="organization"></label>
         <label>이메일 (선택)<input name="email" type="email" maxlength="80" autocomplete="email"></label><input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
-        <label class="cmp-agree p3-rfq"><input type="checkbox" name="rfq" value="1"> <span><b>다른 출력소 견적도 함께 받아보기 (무료)</b><small>입점 출력소들이 48시간 안에 견적을 보내고, 한 화면에서 비교해 고를 수 있어요. 모델 파일과 요청 내용이 출력소들에 공유되며, 이름 · 연락처는 고른 곳에만 전달돼요.</small></span></label>
         <label class="cmp-agree"><input type="checkbox" name="agree" value="1" required> <span data-ag></span></label>
         <p class="tl__small">모델을 고치거나 수량 · 소재를 바꿀 수도 있다면 <b>견적서 받고 문의하기</b>를 고르세요. 견적서 화면에서 질문 · 고친 파일을 보낼 수 있고, 결제는 확정된 뒤에 하면 됩니다.</p><button class="btn btn--blue" type="submit"></button><button class="btn btn--ghost" type="button" data-add>다른 모델도 함께 맡기기 (바구니에 담기)</button><p class="tl__small" data-pm role="status"></p></form>`;
       const fm = pdlg.querySelector("form");
