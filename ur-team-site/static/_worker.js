@@ -545,14 +545,14 @@ function normOptions(raw) {
     for (const m of dd.threeDimensionsMaterials) {
       const name = String(m.materialName || ""), tech = JLC_TECH.find(([re]) => re.test(String(m.materialTechnicsName || "")));
       if (!name || !tech || JLC_SKIP.test(name)) continue;
-      const cols = Array.isArray(m.materialColorList) ? m.materialColorList : [];
-      for (const c of cols.slice(0, 3)) {
-        const cn = String(c.materialColor || ""), reason = m.unableReason ? String(m.unableReason) : "";
-        opts.push({ mat: String(m.materialAccessId), name, process: tech[1], rank: tech[2], color: String(c.materialColorAccessId || ""), colorName: JLC_COLOR[cn.toLowerCase()] || cn, ok: m.enableFlag !== false && !reason, reason });
-      }
+      if (m.enableFlag === false || m.unableReason) continue; // 지금 못 만드는 소재(생산량 초과 · 모델 크기 등)는 손님에게 보이지 않는다
+      const c = (Array.isArray(m.materialColorList) ? m.materialColorList : [])[0] || {}, cn = String(c.materialColor || "");
+      opts.push({ mat: String(m.materialAccessId), name, process: tech[1], rank: tech[2], color: String(c.materialColorAccessId || ""), colorName: JLC_COLOR[cn.toLowerCase()] || cn, ok: true, reason: "" });
     }
-    opts.sort((a, b) => a.rank - b.rank);
-    return { done: dd.finishFlag !== false, failed: false, options: opts.map(({ rank, ...o }) => o) };
+    // 제작 방식마다 몇 개씩만 — 나일론만 줄줄이 나오지 않게 (금속 · 풀컬러 · 투명 레진까지 한 화면에)
+    const CAP = { 1: 2, 2: 2, 3: 3, 4: 1, 5: 1, 6: 2, 7: 2 }, seen = {};
+    const picked = opts.sort((a, b) => a.rank - b.rank).filter((o) => (seen[o.rank] = (seen[o.rank] || 0) + 1) <= (CAP[o.rank] || 2));
+    return { done: dd.finishFlag !== false, failed: false, options: picked.map(({ rank, ...o }) => o) };
   }
   const d = dataOf(raw) || {}, mats = findList(d, /material/i) || [];
   const status = String(pick(d, /status|state/i) ?? "");
@@ -573,9 +573,9 @@ function quoteLimit(req, n) { // 같은 곳에서 한 시간에 n 번까지
   const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (qhits.get(ip) || []).filter((x) => now - x < 3600e3);
   if (t.length >= n) return false; t.push(now); qhits.set(ip, t); if (qhits.size > 5000) qhits.clear(); return true;
 }
-// 임시(응답 모양 확인용): X-Debug 토큰의 SHA-256 이 맞을 때만 JLC 원본을 붙인다. 공개 저장소에는 해시만 있다
-const DBG_HASH = "99ae13c6b6579d180b5c9e01fa1a3f1c1e3c347103e596ad2aa8a9abb35ea99c";
-async function dbgOk(req) { const t = req.headers.get("x-debug") || ""; if (!t) return false; return hex(await crypto.subtle.digest("SHA-256", enc.encode(t))) === DBG_HASH; }
+// JLC 받는 곳: 한국은 세금 번호(taxVat)가 꼭 필요 — 회사로 받으므로 사업자등록번호(공개 정보). 바꾸려면 Pages 변수 JLC_TAX_ID
+const jlcShipTo = (env) => ({ country: "KR", state: "Seoul", city: "Seoul", postcode: "06307", street: "14, Nambusunhwan-ro 359-gil, Gangnam-gu", companyName: "UrTeam Co., Ltd.",
+  taxVat: String(env.JLC_TAX_ID || "4790902930").replace(/[^\w]/g, "") });
 // JLC 선불 잔액(JPay): { ok, balance, frozen, active } (달러)
 async function jlcBalance(env) {
   if (!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY)) return { ok: false, error: "nokey" };
@@ -588,7 +588,6 @@ const QJ = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers:
 async function quote(req, env, url) {
   const p = url.pathname, cfg = await quoteCfg(env), keys = !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
   if (p === "/api/quote/status") return QJ({ jlc: cfg.on && keys, days: cfg.days });
-  if (p === "/api/quote/balance" && (await dbgOk(req))) return QJ(await jlcBalance(env)); // 임시 진단
   if (req.method !== "POST") return QJ({ error: "method" }, 405);
   if (!(cfg.on && keys)) return QJ({ error: "off" }, 503);
   if (p === "/api/quote/upload") {
@@ -598,15 +597,14 @@ async function quote(req, env, url) {
     const r = await jlc(env, TDP.upload, { file, name: (f.get("name") || "model.stl").toString().slice(0, 80), meta: {} });
     const dd = dataOf(r), msg = r && r.data && r.data.message;
     const id = (typeof dd === "string" || typeof dd === "number") ? dd : pick(dd || {}, /fileAccessId|accessId|fileId/i) ?? (/^\d{6,}$/.test(String(msg || "")) ? msg : null);
-    const raw = (await dbgOk(req)) ? { raw: r.data } : {};
-    return id ? QJ({ id: String(id), ...raw }) : QJ({ error: "upload", ...jlcWhy(r), ...raw }, 424);
+    return id ? QJ({ id: String(id) }) : QJ({ error: "upload", ...jlcWhy(r) }, 424);
   }
   const b = await req.json().catch(() => ({})), id = String(b.id || "").slice(0, 120);
   if (!id) return QJ({ error: "id" }, 400);
   if (p === "/api/quote/options") {
     const r = await jlc(env, TDP.result, { fileAccessId: id });
-    if (!okOf(r)) return QJ({ error: "options", ...jlcWhy(r), ...((await dbgOk(req)) ? { raw: r.data } : {}) }, 424);
-    return QJ({ ...normOptions(r), ...((await dbgOk(req)) ? { raw: r.data } : {}) });
+    if (!okOf(r)) return QJ({ error: "options", ...jlcWhy(r) }, 424);
+    return QJ(normOptions(r));
   }
   if (p === "/api/quote/price") {
     if (!quoteLimit(req, 200)) return QJ({ error: "busy" }, 429);
@@ -619,9 +617,9 @@ async function quote(req, env, url) {
     const color = String(b.color || "") || String(((mat.materialColorList || [])[0] || {}).materialColorAccessId || "");
     const body = { fileAccessId: id, fileName: String(fd.fileName || "model.stl"), itemName: String(fd.fileName || "model").slice(0, 80), itemCount: qty,
       materialAccessId: String(mat.materialAccessId), materialColorAccessId: color, materialDeliveryAccessId: String((del && del.materialDeliveryAccessId) || ""), modelAccessId: String(fd.modelAccessId || ""),
-      shippingAddress: { country: "KR", city: "Seoul" } };
+      shippingAddress: jlcShipTo(env) };
     const r = await jlc(env, TDP.price, body), d = dataOf(r) || {};
-    if (!okOf(r)) return QJ({ error: "price", ...jlcWhy(r), ...((await dbgOk(req)) ? { raw: r.data } : {}) }, 424);
+    if (!okOf(r)) return QJ({ error: "price", ...jlcWhy(r) }, 424);
     // 제작비(tdpTotalMoney) + 배송(추천 · 지원되는 것 중 가장 싼 것: 배송비 + 수수료 + 관세(DDP))
     const usd = +d.tdpTotalMoney || +(pick(d, /^(totalPrice|totalAmount|price|amount|orderAmount)$/i) ?? 0) || 0;
     const ex = (d.expressDetailResults || []).filter((e) => e.support !== false && !e.prohibitFlag);
@@ -633,7 +631,6 @@ async function quote(req, env, url) {
     const kv = store(env);
     if (kv) { try { await kv.put(`q:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify({ at: Date.now(), name: String(b.name || "").slice(0, 80), mat: String(b.matName || "").slice(0, 80), qty, usd, ship, fx: fx.rate, krw, page: String(b.page || "").slice(0, 90) }), { expirationTtl: 180 * 86400 }); } catch {} }
     const days = del && del.deliveryDate ? `${Math.ceil(del.deliveryDate / 24) + 5}~${Math.ceil(del.deliveryDate / 24) + 10}` : cfg.days; // 제작 시간 + 국제 배송 · 통관 여유
-    if (await dbgOk(req)) return QJ({ krw, qty, days, usd, ship, dutyIn, express: best && best.expressName, fx: fx.rate });
     return QJ({ krw, qty, days });
   }
   return QJ({ error: "path" }, 404);
