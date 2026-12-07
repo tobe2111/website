@@ -574,10 +574,18 @@
       '<h1 class="ads-hero2-h">' + esc(line1) + (line2 ? "<br>" + line2 : "") + "</h1>" + (lead2 ? '<p class="ads-hero2-sub">' + esc(lead2) + "</p>" : "") +
       '<p class="ads-hero2-meta">' + (BL && NOMARGIN ? "이전 성과 기준 (시작 전 ROAS " + esc(Math.round(n(BL.roas))) + "%)" : NOMARGIN ? "마진율 입력 전" : "마진 " + esc(st.margin != null ? st.margin : "-") + "% 기준") + (Number(st.refund) > 0 ? " · 반품·취소 " + esc(st.refund) + "% 반영" : "") +
       " · 업데이트 " + esc(String(R.generatedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>" + gauge + "</div>", "ads-heropanel");
-    return hero + kpis + (todoPanel ? '<div class="ads-split">' + todoPanel + comment + "</div>" : comment) + memo + effNote + track + weekly + leadsPanel + proof + store + charts +
+    // 휴대폰에서 화면이 길어 원하는 칸까지 한참 내려야 함: 맨 위에 '바로 가기' 줄 (있는 칸만)
+    var A = function (id) { return '<a class="ads-anchor" id="' + id + '" aria-hidden="true"></a>'; };
+    var jumps = [[todoPanel, "rp-todo", "할 일"], [charts, "rp-charts", "그래프"], [weekly, "rp-weekly", "주간 성적표"], [leadsPanel, "rp-leads", "문의"],
+      [nItems, "rp-recs", "키워드 추천"], [true, "rp-setup", "세팅 점검"], [negN || arr(R.adCopy).length, "rp-search", "검색어 · 문구"]]
+      .filter(function (j) { return j[0]; });
+    var jumpNav = jumps.length >= 3 ? '<nav class="ads-jump ads-noprint" aria-label="리포트 바로 가기">' +
+      jumps.map(function (j) { return '<a href="#' + j[1] + '">' + esc(j[2]) + "</a>"; }).join("") + "</nav>" : "";
+    return hero + jumpNav + kpis + A("rp-todo") + (todoPanel ? '<div class="ads-split">' + todoPanel + comment + "</div>" : comment) + memo + effNote + track +
+      A("rp-weekly") + weekly + A("rp-leads") + leadsPanel + proof + store + A("rp-charts") + charts + A("rp-recs") +
       fold("키워드 · 캠페인별 추천", nItems ? "키워드 " + cnt(nItems) + "개 · 끄기 · 낮추기 · 올리기" : "", actions + shopping + campTable) +
-      fold("세팅 점검 · 더 아낄 수 있는 곳", (R.setupPlan ? R.setupPlan.score + " / " + R.setupPlan.total + " 잘 됨" : "") + (arr(R.insights).length ? " · 제안 " + arr(R.insights).length + "개" : ""), setup + insights + budget + breakdown + draft) +
-      fold("검색어 · 광고 문구", (negN ? "제외 후보 " + negN + "개" : "") + (arr(R.adCopy).length ? (negN ? " · " : "") + "문구 제안" : ""), neg + posKw + adTests + adCopy + extIdeas + lowQ + sug) +
+A("rp-setup") + fold("세팅 점검 · 더 아낄 수 있는 곳", (R.setupPlan ? R.setupPlan.score + " / " + R.setupPlan.total + " 잘 됨" : "") + (arr(R.insights).length ? " · 제안 " + arr(R.insights).length + "개" : ""), setup + insights + budget + breakdown + draft) +
+A("rp-search") + fold("검색어 · 광고 문구", (negN ? "제외 후보 " + negN + "개" : "") + (arr(R.adCopy).length ? (negN ? " · " : "") + "문구 제안" : ""), neg + posKw + adTests + adCopy + extIdeas + lowQ + sug) +
       fold("검증 · 학습 기록", "", expLine + btLine) +
       '<p class="ads-muted ads-small ads-center">' + (AUTOPILOT ? "자동 운영이 켜져 있어 입찰가 · 끄기 · 제외 키워드 등은 정해진 한도 안에서 알아서 바뀝니다. 바뀐 것은 모두 조치 기록에 남고 되돌릴 수 있습니다."
         : "자동 운영이 꺼져 있어 광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.") + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
