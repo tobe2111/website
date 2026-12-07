@@ -23,13 +23,13 @@ const cm = (mm) => (mm ? `${Math.round(mm / 10)} cm` : "");
 // 아득 색상 7가지 — _worker.js 의 ADEUK_COLORS 와 이름 · 순서가 같아야 한다 (주문 option = 이름).
 // hex = 화면 견본 · 3D 보기 색. note = 고를 때 보이는 한 줄. 추가 금액은 관리자에서 정한다(정하기 전에는 '준비 중').
 export const ADEUK_COLORS = [
-  { k: "w9600", n: "9600 화이트", hex: "#ECEBE6", note: "기본 색이에요. 뼈의 결이 가장 또렷하게 보여요." },
-  { k: "natural", n: "내추럴 화이트", hex: "#E6DDCB", note: "조금 따뜻한 흰색이에요." },
-  { k: "ivory", n: "상아 옐로", hex: "#E7D6A4", note: "오래된 표본처럼 은은한 상아색이에요." },
-  { k: "grey", n: "스톤 그레이", hex: "#8C8D8A", note: "돌에서 막 꺼낸 화석 같은 회색이에요." },
-  { k: "black", n: "블랙", hex: "#2A2A2B", note: "검정 받침판과 한 덩어리처럼 보여요." },
-  { k: "clear", n: "투명", hex: "#D8E4EA", note: "안쪽 금속 핀이 비쳐 보여요." },
-  { k: "fossil", n: "화석 브라운", hex: "#6E4B2F", note: "주문 제작 · 제작 기간이 더 길어요. 색을 입힌 레진이라 값이 많이 올라가요." },
+  { k: "w9600", n: "9600 화이트", hex: "#ECEBE6", note: "갓 발굴한 뼈처럼 맑은 흰색." },
+  { k: "natural", n: "내추럴 화이트", hex: "#E6DDCB", note: "은은하게 따뜻한 상아빛." },
+  { k: "ivory", n: "상아 옐로", hex: "#E7D6A4", note: "세월이 내려앉은 오래된 뼈의 빛깔." },
+  { k: "grey", n: "스톤 그레이", hex: "#8C8D8A", note: "돌이 된 화석, 차분한 회색." },
+  { k: "black", n: "블랙", hex: "#2A2A2B", note: "흑요석처럼 깊은 검정. 진열장의 주인공." },
+  { k: "clear", n: "투명", hex: "#D8E4EA", note: "빛이 통과하는 유리 같은 뼈. 안쪽 금속 핀이 은은하게 비쳐요." },
+  { k: "fossil", n: "화석 브라운", hex: "#6E4B2F", note: "박물관 화석 그대로의 깊은 갈색.", mto: 1 },
 ];
 // 3D 보기 모형 (사이트에 이미 있는 보기 전용 모형: 뼈 · 받침봉 · 받침판, 인쇄할 수 없는 낮은 정밀도). 없는 키트는 사진 + 크기 막대로 대신한다.
 const A_MODEL = { AK: "ankylo", BQ: "brachiot", BR: "brachiotrear", CA: "carno", DN: "deino", DP: "diplo", GG: "gg", MM: "mammoth", SP: "spinosn", ST: "stego", TC: "trice", TR: "tr", TX: "trex", VR: "raptor" };
@@ -198,8 +198,9 @@ ${kAfter}</ol>
     const facts = (x) => `<ul class="axfacts">${[sizeShort(x), x.parts && `부품 ${x.parts}개`, x.glue && x.glue.startsWith("필요 없음") && "접착제 없음", x.age].filter(Boolean).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
     // 색 견본: 모든 구매 상자의 data-opt 를 함께 바꾼다 (adeuk.js). 사진은 색별 사진이 있으면 바꿔 끼운다: assets/shop/adeuk/<slug>/color-<키>-1600.webp
     const cphoto = (k) => { const f = `/assets/shop/adeuk/${p.slug}/color-${k}-1600.webp`; return existsSync(join(ROOT, f)) ? f : ""; };
-    const swatches = `<fieldset class="axsw" data-swatches><legend>색상 <b data-swname>${esc(ADEUK_COLORS[0].n)}</b> <span class="axsw__st" data-swst></span></legend>
-<div class="axsw__l">${ADEUK_COLORS.map((c, i) => `<label class="axsw__o" title="${esc(c.n)}"><input type="radio" name="axc" value="${esc(c.n)}" data-k="${c.k}" data-hex="${c.hex}" data-note="${esc(c.note)}"${cphoto(c.k) ? ` data-photo="${cphoto(c.k)}"` : ""}${i ? "" : " checked"}><span class="axsw__dot axsw__dot--${c.k}" style="--c:${c.hex}"></span><span class="sr">${esc(c.n)}</span></label>`).join("")}</div>
+    const swatches = `<div class="axswh"><p class="axswh__t">같은 뼈, 일곱 가지 빛깔.</p><p class="axswh__s">좋아하는 색으로 골라 보세요. 화면의 색은 실제와 조금 다르게 보일 수 있어요.</p></div>
+<fieldset class="axsw" data-swatches><legend>색상 <b data-swname>${esc(ADEUK_COLORS[0].n)}</b> <span class="axsw__mto" data-swmto hidden>주문 제작</span> <span class="axsw__st" data-swst></span></legend>
+<div class="axsw__l">${ADEUK_COLORS.map((c, i) => `<label class="axsw__o" title="${esc(c.n)}"><input type="radio" name="axc" value="${esc(c.n)}" data-k="${c.k}" data-hex="${c.hex}" data-note="${esc(c.note)}"${c.mto ? ' data-mto="1"' : ""}${cphoto(c.k) ? ` data-photo="${cphoto(c.k)}"` : ""}${i ? "" : " checked"}><span class="axsw__dot axsw__dot--${c.k}" style="--c:${c.hex}"></span><span class="sr">${esc(c.n)}${c.mto ? " (주문 제작)" : ""}</span>${c.mto ? '<span class="axsw__tag" aria-hidden="true">주문 제작</span>' : ""}</label>`).join("")}</div>
 <p class="axsw__note" data-swnote>${esc(ADEUK_COLORS[0].note)}</p><p class="axsw__fine">색상 레진은 제작처 사정으로 바뀔 수 있어요. 안 되면 바로 연락드려요.</p></fieldset>`;
     const buyArea = !two ? facts(p) + swatches + buyBox(p, "adeuk") : `<div class="sz" role="radiogroup" aria-label="크기 고르기">${two.map((x) => `<button type="button" role="radio" aria-checked="${x === p}" data-sz="${x.big ? 140 : 100}" data-len="${len(x)}"><b>${x.big ? "140% 큰 판" : "기본 크기"}</b><span>${esc(sizeShort(x) || (x.big ? "1.4배" : ""))}</span></button>`).join("")}</div>
 ${swatches}

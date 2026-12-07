@@ -10,13 +10,14 @@
 
   // ── 색 견본 ──
   var sw = $("[data-swatches]"), DATA = null, viewer = null;
-  function curColor() { var r = sw && $("input:checked", sw); return r ? { n: r.value, k: r.getAttribute("data-k"), hex: r.getAttribute("data-hex"), note: r.getAttribute("data-note"), photo: r.getAttribute("data-photo") } : null; }
+  function curColor() { var r = sw && $("input:checked", sw); return r ? { n: r.value, k: r.getAttribute("data-k"), hex: r.getAttribute("data-hex"), note: r.getAttribute("data-note"), mto: r.getAttribute("data-mto") === "1", photo: r.getAttribute("data-photo") } : null; }
   function visBox() { return $$("[data-buy]").filter(function (b) { return !b.closest("[hidden]"); })[0]; }
   function paint() {
     if (!sw) return;
     var c = curColor(); if (!c) return;
     $$("[data-opt]").forEach(function (o) { o.value = c.n; });
     $("[data-swname]", sw).textContent = c.n;
+    var mt = $("[data-swmto]", sw); if (mt) mt.hidden = !c.mto;
     var st = DATA && window.urShopCol ? window.urShopCol(DATA, "adeuk", c.n) : { ok: true, fee: 0 };
     var stEl = $("[data-swst]", sw);
     stEl.textContent = !DATA ? "" : st.ok ? (st.fee ? "+" + won(st.fee) : "") : /품절/.test(st.why) ? "일시 품절" : "준비 중";
@@ -25,6 +26,7 @@
     $$("[data-buy]").forEach(function (bx) {
       var x = DATA && DATA.p[bx.getAttribute("data-buy")]; if (!x || !bx.classList.contains("bx--on")) return;
       var amt = $("[data-amt]", bx); if (amt) amt.textContent = won(x.price + (st.ok ? st.fee : 0));
+      var dy = $("[data-days]", bx); if (dy) { if (c.mto) { if (!dy.hasAttribute("data-days0")) dy.setAttribute("data-days0", dy.textContent); dy.textContent = "화석 브라운은 주문을 받고 색을 입혀 만들어요" + (DATA.cfg && DATA.cfg.mtoDays ? " · " + String(DATA.cfg.mtoDays).replace(/^재고가 없을 때는 주문을 받고 만들어요 · /, "") : " · 발송까지 조금 더 걸려요"); } else if (dy.hasAttribute("data-days0")) { dy.textContent = dy.getAttribute("data-days0"); dy.removeAttribute("data-days0"); } }
       if (x.stock === 0 && !x.mto) return; // 품절 상자는 shop.js 가 정한 그대로
       $$("[data-add],[data-now]", bx).forEach(function (b) { b.disabled = !st.ok; });
       bx.classList.toggle("bx--colorwait", !st.ok);
