@@ -484,7 +484,7 @@ async function jlc(env, path, body, method = "POST") {
   if (body && body.file instanceof Blob) {
     signed = JSON.stringify(body.meta || {});
     payload = new FormData(); payload.append("file", body.file, body.name || "model.stl"); if (body.meta) payload.append("meta", signed);
-  } else if (method === "GET") { signed = ""; payload = undefined; } // GET 은 몸통 없이 서명
+  } else if (method === "GET") { signed = ""; payload = undefined; headers["content-type"] = "application/json"; } // GET 은 몸통 없이 서명(머리글은 필요)
   else { signed = JSON.stringify(body || {}); payload = signed; headers["content-type"] = "application/json"; }
   const signature = await jlcSign(env.JLC_SECRET_KEY, method, path, ts, nonce, signed);
   headers.authorization = `JOP appid="${env.JLC_APP_ID}",accesskey="${env.JLC_ACCESS_KEY}",nonce="${nonce}",timestamp="${ts}",signature="${signature}"`;
@@ -534,7 +534,26 @@ function findList(o, re, depth = 0) {
   for (const v of Object.values(o)) { const x = findList(v, re, depth + 1); if (x) return x; }
   return null;
 }
+// 제작 방식(materialTechnicsName) → 손님에게 보일 이름 · 순서. 유어팀 장비로 하는 일반 FDM(PLA · ABS · ASA · TPU) · 일반 레진은 뺀다
+const JLC_TECH = [[/^SLS/i, "SLS 나일론", 1], [/^MJF/i, "MJF 나일론", 2], [/^SLM/i, "금속 (SLM)", 3], [/^BJ/i, "금속 (바인더젯)", 4], [/^WJP/i, "풀컬러 레진", 5], [/^SLA/i, "SLA 레진", 6], [/^FDM/i, "엔지니어링 플라스틱", 7]];
+const JLC_SKIP = /^(PLA-|ABS$|ASA$|TPU|9600|Black Resin|Imagine Black|8228|LEDO|CBY|X Resin|JLC Black|Grey Resin|9000HE|JLC Temp)/i;
+const JLC_COLOR = { white: "흰색", black: "검정", grey: "회색", gray: "회색", "natural gray": "회색", "grayish black": "진회색", "grayish white": "연회색", "stainless steel": "스테인리스", "silver gray": "은회색", natural: "기본색", transparent: "투명", translucent: "반투명", multicolor: "풀컬러", brown: "갈색", "faint yellow": "연노랑" };
 function normOptions(raw) {
+  const dd = dataOf(raw) || {};
+  if (Array.isArray(dd.threeDimensionsMaterials)) { // 실제 응답 (2026-12-07 확인)
+    const opts = [];
+    for (const m of dd.threeDimensionsMaterials) {
+      const name = String(m.materialName || ""), tech = JLC_TECH.find(([re]) => re.test(String(m.materialTechnicsName || "")));
+      if (!name || !tech || JLC_SKIP.test(name)) continue;
+      const cols = Array.isArray(m.materialColorList) ? m.materialColorList : [];
+      for (const c of cols.slice(0, 3)) {
+        const cn = String(c.materialColor || ""), reason = m.unableReason ? String(m.unableReason) : "";
+        opts.push({ mat: String(m.materialAccessId), name, process: tech[1], rank: tech[2], color: String(c.materialColorAccessId || ""), colorName: JLC_COLOR[cn.toLowerCase()] || cn, ok: m.enableFlag !== false && !reason, reason });
+      }
+    }
+    opts.sort((a, b) => a.rank - b.rank);
+    return { done: dd.finishFlag !== false, failed: false, options: opts.map(({ rank, ...o }) => o) };
+  }
   const d = dataOf(raw) || {}, mats = findList(d, /material/i) || [];
   const status = String(pick(d, /status|state/i) ?? "");
   const opts = mats.map((m) => {
@@ -592,18 +611,30 @@ async function quote(req, env, url) {
   if (p === "/api/quote/price") {
     if (!quoteLimit(req, 200)) return QJ({ error: "busy" }, 429);
     const qty = Math.min(1000, Math.max(1, Math.round(+b.qty || 1)));
-    const body = { fileAccessId: id, materialAccessId: String(b.mat || ""), itemCount: qty };
-    if (b.color) body.materialColorAccessId = String(b.color);
+    const fr = await jlc(env, TDP.result, { fileAccessId: id }), fd = dataOf(fr) || {};
+    const mat = (fd.threeDimensionsMaterials || []).find((m) => String(m.materialAccessId) === String(b.mat || ""));
+    if (!mat) return QJ({ error: "price", msg: "material" }, 424);
+    const dels = (mat.materialDeliveryVOList || []).filter((x) => x.openFlag !== false);
+    const del = dels.find((x) => x.deliveryType === 2) || dels.sort((a, c) => (a.price || 0) - (c.price || 0))[0]; // 보통 납기(가장 싼 쪽)
+    const color = String(b.color || "") || String(((mat.materialColorList || [])[0] || {}).materialColorAccessId || "");
+    const body = { fileAccessId: id, fileName: String(fd.fileName || "model.stl"), itemName: String(fd.fileName || "model").slice(0, 80), itemCount: qty,
+      materialAccessId: String(mat.materialAccessId), materialColorAccessId: color, materialDeliveryAccessId: String((del && del.materialDeliveryAccessId) || ""), modelAccessId: String(fd.modelAccessId || ""),
+      shippingAddress: { country: "KR", city: "Seoul" } };
     const r = await jlc(env, TDP.price, body), d = dataOf(r) || {};
     if (!okOf(r)) return QJ({ error: "price", ...jlcWhy(r), ...((await dbgOk(req)) ? { raw: r.data } : {}) }, 424);
-    if (await dbgOk(req)) return QJ({ raw: r.data, usdGuess: +(pick(d, /^(totalPrice|totalAmount|price|amount|orderAmount)$/i) ?? pick(d, /price|amount/i)) || 0 });
-    const usd = +(pick(d, /^(totalPrice|totalAmount|price|amount|orderAmount)$/i) ?? pick(d, /price|amount/i)) || 0;
-    const ship = +(pick(d, /freight|shipping/i) ?? 0) || cfg.ship;
+    // 제작비(tdpTotalMoney) + 배송(추천 · 지원되는 것 중 가장 싼 것: 배송비 + 수수료 + 관세(DDP))
+    const usd = +d.tdpTotalMoney || +(pick(d, /^(totalPrice|totalAmount|price|amount|orderAmount)$/i) ?? 0) || 0;
+    const ex = (d.expressDetailResults || []).filter((e) => e.support !== false && !e.prohibitFlag);
+    const cost = (e) => (+e.shippingMoney || 0) + (+e.serviceChargeMoney || 0) + (e.taxIncluded ? +e.taxIncludedMoney || 0 : 0) + (+e.remoteAreaShippingFee || 0);
+    const best = ex.sort((a, c) => cost(a) - cost(c))[0];
     if (!(usd > 0)) return QJ({ error: "price", ...jlcWhy(r) }, 424);
-    const fx = await fxRate(env, cfg), krw = toKrw(usd, ship, cfg, fx.rate);
+    const ship = best ? cost(best) : cfg.ship, dutyIn = !!(best && best.taxIncluded); // JLC 가 관세를 함께 받으면(DDP) 우리 관부가세 % 는 더하지 않는다
+    const fx = await fxRate(env, cfg), krw = toKrw(usd, ship, dutyIn ? { ...cfg, customs: 0 } : cfg, fx.rate);
     const kv = store(env);
     if (kv) { try { await kv.put(`q:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify({ at: Date.now(), name: String(b.name || "").slice(0, 80), mat: String(b.matName || "").slice(0, 80), qty, usd, ship, fx: fx.rate, krw, page: String(b.page || "").slice(0, 90) }), { expirationTtl: 180 * 86400 }); } catch {} }
-    return QJ({ krw, qty, days: cfg.days });
+    const days = del && del.deliveryDate ? `${Math.ceil(del.deliveryDate / 24) + 5}~${Math.ceil(del.deliveryDate / 24) + 10}` : cfg.days; // 제작 시간 + 국제 배송 · 통관 여유
+    if (await dbgOk(req)) return QJ({ krw, qty, days, usd, ship, dutyIn, express: best && best.expressName, fx: fx.rate });
+    return QJ({ krw, qty, days });
   }
   return QJ({ error: "path" }, 404);
 }
