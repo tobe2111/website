@@ -9,13 +9,7 @@
   const tm = (ms) => { const x = new Date(ms); return `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}`; };
   const MSG = { ok: "입점 결제가 끝났습니다. 이제 새 견적 요청을 받습니다.", canceled: "카드 등록을 취소하셨습니다.", cardfail: "카드를 등록하지 못했습니다. 다른 카드로 다시 시도해 주세요.",
     payfail: "첫 달 결제에 실패했습니다. 한도 · 카드 상태를 확인해 주세요.", unknown: "결제 결과를 확인하지 못했습니다. 잠시 뒤 새로고침해 주세요.", mismatch: "결제 정보가 맞지 않습니다. 다시 시도해 주세요.", off: "결제 준비 중입니다.", login: "먼저 로그인해 주세요." };
-  const css = `.vn-box{border:1px solid #dfe3e8;border-radius:8px;padding:18px;margin:14px 0;background:#fff}.vn-box h3{margin:0 0 8px;font-size:18px}.vn-f{display:grid;gap:10px;grid-template-columns:1fr 1fr}.vn-f label{display:flex;flex-direction:column;gap:4px;font-size:14px}
-.vn-f .w{grid-column:1/-1}.vn-f input,.vn-f textarea{font:inherit;padding:9px 10px;border:1px solid #c9cfd8;border-radius:4px;min-width:0}.vn-f textarea{min-height:72px}@media(max-width:640px){.vn-f{grid-template-columns:1fr}}
-.vn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}.vn-m{font-size:14px;color:#646b75}.vn-bad{color:#a32020;font-weight:600}.vn-ok{background:#eaf6ef;border-left:3px solid #11683a;padding:10px 12px}
-.vn-r{border:1px solid #dfe3e8;border-radius:8px;padding:16px;margin:12px 0}.vn-r.won{border-color:#11683a;background:#f3faf6}.vn-r.closed{opacity:.75}.vn-r h4{margin:0;font-size:16px}.vn-r .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:#eef1f5;margin-left:6px}
-.vn-r .tag.on{background:#1747e6;color:#fff}.vn-r .tag.win{background:#11683a;color:#fff}.vn-r p{margin:6px 0 0}.vn-bid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.vn-bid label{display:flex;flex-direction:column;font-size:13px;gap:3px}.vn-bid .w{grid-column:1/-1}
-.vn-bid input,.vn-bid textarea{font:inherit;padding:8px;border:1px solid #c9cfd8;border-radius:4px;min-width:0}`;
-  d.head.appendChild(el("style", { text: css }));
+  // 모양은 site.css 의 .vn-* (출력소 입점 구역)
   const api = async (path, body) => { const r = await fetch(path, body ? { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { credentials: "same-origin" }); return r.json().catch(() => ({})); };
   const sdk = () => typeof window.TossPayments === "function" ? Promise.resolve() : new Promise((ok, no) => { const sc = el("script", { src: "https://js.tosspayments.com/v2/standard" }); sc.onload = ok; sc.onerror = () => no(new Error("결제 창을 불러오지 못했습니다. 새로고침해 주세요.")); d.head.appendChild(sc); });
   const q = new URLSearchParams(location.search).get("msg");
@@ -25,6 +19,8 @@
     root.innerHTML = "";
     if (q && MSG[q]) root.append(el("p", { class: q === "ok" ? "vn-ok" : "vn-bad", text: MSG[q] }));
     if (!me.ready) { root.append(el("p", { text: "입점 준비 중입니다. 잠시 뒤 다시 열어 주세요." })); return; }
+    const stage = !me.user ? 0 : !me.ven ? 1 : !me.paid ? 2 : 3; // 진행 표시
+    root.append(el("ol", { class: "vn-steps", "aria-label": "입점 단계" }, ["로그인", "입점 신청", "카드 등록", "요청 받기"].map((t, i) => el("li", { class: i < stage ? "done" : i === stage ? "now" : "", ...(i === stage ? { "aria-current": "step" } : {}), text: t }))));
     if (!me.user) { // 1. 로그인
       const box = el("div", { class: "vn-box" }, [el("h3", { text: "1. 로그인" }), el("p", { class: "vn-m", text: "입점 정보와 결제는 로그인한 계정에 묶입니다. 3D 도구 구독과 같은 계정을 써도 됩니다." })]);
       const row = el("div", { class: "vn-row" });
@@ -33,11 +29,14 @@
       if (!me.login.kakao && !me.login.google) row.append(el("p", { class: "vn-m", text: "로그인 준비 중입니다." }));
       box.append(row); root.append(box); return;
     }
-    root.append(el("p", { class: "vn-m", text: `${me.user.name || me.user.email || "로그인됨"} (${me.user.provider === "google" ? "구글" : "카카오"})` }, []));
-    root.lastChild.append(" · ", el("a", { href: "/api/auth/logout?next=/partners/", text: "로그아웃" }));
+    root.append(el("div", { class: "vn-who" }, [el("span", { text: `${me.user.name || me.user.email || "로그인됨"} · ${me.user.provider === "google" ? "구글" : "카카오"} 로그인` }), el("a", { href: "/api/auth/logout?next=/partners/", text: "로그아웃" })]));
+    if (me.on) { // 이용 중: 받은 요청을 먼저, 정보 · 결제는 접어서
+      await reqs(root);
+      const more = el("details", { class: "vn-box vn-more" }, [el("summary", { text: "출력소 정보 · 이용료 관리" })]); more.append(applyBox(me), payBox(me)); root.append(more);
+      return;
+    }
     root.append(applyBox(me));
     if (me.ven) root.append(payBox(me));
-    if (me.on) await reqs(root);
   }
 
   function applyBox(me) { // 2. 입점 신청서 (고치기)
@@ -51,7 +50,7 @@
       F("equip", "갖춘 장비 *", { req: 1, w: 1, ta: 1, max: 300, ph: "예) Bambu X1C 4대, Formlabs Form 3 2대" }), F("mats", "다루는 소재", { w: 1, max: 200, ph: "예) PLA, PETG, ABS, 레진" }),
       F("intro", "출력소 소개", { w: 1, ta: 1, max: 600, ph: "손님 화면에 보입니다. 잘하는 일 · 후가공 여부 · 영수증 발행 등을 적어 주세요." }), F("web", "홈페이지 · 포트폴리오 (선택)", { w: 1, max: 120 }));
     for (const [k, val] of Object.entries(v)) if (f.elements[k] && typeof val === "string") f.elements[k].value = val;
-    if (!me.ven) f.append(el("label", { class: "w", style: "flex-direction:row;gap:8px;align-items:flex-start" }, [el("input", { type: "checkbox", name: "agree", required: "" }), el("span", { text: "아래 '지켜 주셔야 할 것(입점 약관 요약)'과 요금 · 해지 · 환불 안내를 읽고 동의합니다." })]));
+    if (!me.ven) f.append(el("label", { class: "w vn-chk" }, [el("input", { type: "checkbox", name: "agree", required: "" }), el("span", { text: "이 페이지 아래 '요금 · 약관 · 정직한 한계'를 읽고 동의합니다." })]));
     const m = el("p", { class: "vn-m w" }), btn = el("button", { class: "btn btn--blue", type: "submit", text: me.ven ? "정보 저장" : "입점 신청하기" });
     f.append(el("div", { class: "vn-row w" }, [btn]), m);
     f.addEventListener("submit", async (e) => { e.preventDefault(); btn.disabled = true; m.textContent = "저장하는 중…";
@@ -62,7 +61,7 @@
   }
 
   function payBox(me) { // 3. 월 10,000원
-    const s = me.vsub, box = el("div", { class: "vn-box" }, [el("h3", { text: "입점 이용료 · 월 " + won(me.price) })]);
+    const s = me.vsub, box = el("div", { class: "vn-box" }, [el("h3", { text: me.paid ? "입점 이용료" : "3. 카드 등록" }), el("div", { class: "vn-price" }, [el("b", { text: "월 " + won(me.price) }), el("span", { class: "vn-m", text: "부가세 포함 · 중개 수수료 0원 · 언제든 해지" })])]);
     if (me.err) box.append(el("p", { class: "vn-bad", text: me.err }));
     const paid = me.paid && s;
     if (paid) {
