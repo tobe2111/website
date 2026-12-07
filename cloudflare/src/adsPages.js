@@ -220,6 +220,7 @@ export async function adsTool(ctx) {
         </div>
       </div>
       <label class="ads-drop" id="dropZone" for="fileInput">
+        <span class="adt-drop-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         <b id="dropText">광고 보고서 파일을 선택하거나 여기로 끌어다 놓으세요</b>
         <span id="dropHint" class="ads-muted"></span>
         <span class="ads-muted">파일은 이 브라우저 안에서만 계산되고 어디에도 전송되지 않습니다. 엑셀(.xlsx) · CSV 파일을 열 수 있습니다.</span>
@@ -289,6 +290,19 @@ export async function adsTool(ctx) {
       <p class="ads-noprint ads-center"><button type="button" class="btn btn-ghost btn-sm" data-print>진단 결과 인쇄 · PDF로 저장</button></p>
       <p class="ads-muted ads-center">이 계산은 참고용입니다. 광고 설정은 직접 확인하고 바꿔 주세요. · <a href="/ads">매일 자동으로 받아 보기 →</a></p>
     </div>
+    <section class="adt-intro" aria-label="이용 방법">
+      <ol class="adt-steps">
+        <li><b>보고서 받기</b><span>쿠팡 광고센터 → 보고서, 또는 네이버 광고 → 보고서에서 최근 2~4주 캠페인 · 키워드 보고서를 엑셀로 받습니다.</span></li>
+        <li><b>여기에 올리기</b><span>위 칸에 끌어다 놓으면 끝. 파일은 이 컴퓨터 밖으로 나가지 않습니다.</span></li>
+        <li><b>결과 보기</b><span>마진율만 넣으면 키워드마다 실제로 남는 돈과 할 일이 바로 나옵니다.</span></li>
+      </ol>
+      <div class="adt-gets">
+        <div><b>진짜 이익</b><p>광고 화면의 ROAS 대신, 원가 · 수수료를 뺀 실제로 남는 돈</p></div>
+        <div><b>끌 광고 · 줄일 광고</b><p>돈만 쓰고 남는 게 없는 키워드와 그 금액</p></div>
+        <div><b>키울 광고</b><p>남는 돈이 큰데 광고비를 아끼고 있는 키워드</p></div>
+      </div>
+      <p class="ads-center"><a class="btn btn-ghost btn-sm" href="/ads/demo">결과가 어떻게 나오는지 예시 보기</a></p>
+    </section>
   </div>
 </div>`;
   return html(layout({ title: "광고 실마진 분석 (무료)", user: ctx.user, body: flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok") + body, csrf: ctx.csrf, product: PRODUCT, head: CSS(),

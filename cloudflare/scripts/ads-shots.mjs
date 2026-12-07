@@ -50,6 +50,8 @@ for (const [w, tag] of [[1366, "pc"], [390, "mo"]]) {
   const page = await ctx.newPage();
   await shot(page, "/ads", `ads-${tag}.png`);
   await shot(page, "/ads/demo", `demo-${tag}.png`);
+  await shot(page, "/ads/tool", `tool-${tag}.png`);
+  await shot(page, "/ads/guide/tracking", `guide-${tag}.png`);
   await shot(page, `/ads/r/${demoToken}`, `client-${tag}.png`);
   await shot(page, `/ads/r/${demoToken}/setup`, `setup-${tag}.png`);
   if (process.argv[3] === "only") { await ctx.close(); continue; }
