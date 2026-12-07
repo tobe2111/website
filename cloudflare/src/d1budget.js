@@ -48,6 +48,15 @@ export async function budgetState(db, now = Date.now()) {
   return s.day === today(now) ? { day: s.day, rows: Number(s.rows) || 0, runs: Number(s.runs) || 0 } : { day: today(now), rows: 0, runs: 0 };
 }
 
+// 쓴 줄을 **한 문장으로** 더한다(읽고-더해-쓰기를 따로 하면, 5분 크론과 하단 크론이 겹쳐 돌 때 한쪽 몫이 사라진다 —
+// 12-07 실측: 35분 동안 14번 돌았는데 8번만 남았다). 날짜가 바뀌었으면 새로 시작.
+export function addUsage(db, day, rows) {
+  return D.run(db, `INSERT INTO settings (key, value) VALUES (?, json_object('day', ?, 'rows', ?, 'runs', 1))
+    ON CONFLICT(key) DO UPDATE SET value = CASE WHEN json_valid(settings.value) AND json_extract(settings.value, '$.day') = ?
+      THEN json_object('day', ?, 'rows', COALESCE(json_extract(settings.value, '$.rows'), 0) + ?, 'runs', COALESCE(json_extract(settings.value, '$.runs'), 0) + 1)
+      ELSE excluded.value END`, KEY, day, rows, day, day, rows);
+}
+
 // 예산 안이면 fn(meteredEnv) 를 실행하고 읽은 줄을 더해 저장. 넘었으면 실행하지 않고 { skipped } .
 export async function withPowerlinkBudget(env, now, fn, limit = PL_DAILY_ROWS) {
   const st = await budgetState(env.DB, now).catch(() => ({ day: today(now), rows: 0, runs: 0 }));
@@ -56,6 +65,6 @@ export async function withPowerlinkBudget(env, now, fn, limit = PL_DAILY_ROWS) {
   try {
     return await fn({ ...env, DB: m.db });
   } finally {
-    await D.setSetting(env.DB, KEY, JSON.stringify({ day: st.day, rows: st.rows + m.rows(), runs: st.runs + 1 })).catch(() => {});
+    await addUsage(env.DB, st.day, m.rows()).catch(() => {});
   }
 }

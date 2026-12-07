@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { meteredDb, withPowerlinkBudget, budgetState } from "../src/d1budget.js";
+import { makeEnv } from "./shim.js";
+import { ensureSchema } from "../src/schema.js";
+import * as D from "../src/db.js";
 
 // 진짜 D1 처럼 meta.rows_read 를 주는 가짜 DB (설정 표만)
 function fakeDb() {
@@ -13,7 +16,13 @@ function fakeDb() {
       return { results: [], meta: { rows_read: 0 } };
     },
     async first(col) { const r = (await this.all()).results[0] ?? null; return r && col ? r[col] : r; },
-    async run() { if (/INSERT INTO settings/.test(sql)) kv.set(args[0], args[1]); return { meta: { rows_read: 0, rows_written: 1 } }; },
+    async run() {
+      if (/json_object\('day'/.test(sql)) {   // addUsage — 같은 날이면 더하고, 아니면 새로
+        const [key, day, rows] = args; let cur = {}; try { cur = JSON.parse(kv.get(key) || "{}"); } catch {}
+        kv.set(key, JSON.stringify(cur.day === day ? { day, rows: (cur.rows || 0) + rows, runs: (cur.runs || 0) + 1 } : { day, rows, runs: 1 }));
+      } else if (/INSERT INTO settings/.test(sql)) kv.set(args[0], args[1]);
+      return { meta: { rows_read: 0, rows_written: 1 } };
+    },
   });
   return { prepare: (sql) => stmt(sql), batch: async (ss) => Promise.all(ss.map((s) => s.all())) };
 }
@@ -39,4 +48,15 @@ test("D1 예산: 하루 몫을 넘으면 파워링크 수집만 쉬고, 다음 �
   assert.match(r.skipped, /예산/);
   assert.equal(ran, 3);
   assert.equal(await withPowerlinkBudget(env, now + 24 * 3600e3, job, 2500), "ok");   // 다음 날
+});
+
+test("쓴 줄은 한 문장으로 더한다 — 겹쳐 돈 두 작업의 몫이 모두 남는다", async () => {
+  const env = makeEnv(); const db = env.DB; await ensureSchema(db);   // 진짜 SQLite — 실제 SQL(json 함수)을 그대로 돌린다
+  const now = Date.UTC(2026, 11, 7, 1);
+  const slow = (n) => async (e) => { await e.DB.prepare("SELECT 1").all(); await new Promise((r) => setTimeout(r, 5)); return n; };
+  await Promise.all([withPowerlinkBudget(env, now, slow(1)), withPowerlinkBudget(env, now, slow(2))]);
+  assert.equal((await budgetState(db, now)).runs, 2, "둘 다 남는다");
+  await D.setSetting(db, "d1_budget_powerlink", JSON.stringify({ day: "2026-12-06", rows: 999, runs: 9 }));
+  await withPowerlinkBudget(env, now, slow(3));
+  assert.deepEqual(await budgetState(db, now), { day: "2026-12-07", rows: (await budgetState(db, now)).rows, runs: 1 }, "날짜가 바뀌면 새로");
 });
