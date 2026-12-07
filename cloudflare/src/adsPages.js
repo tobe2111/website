@@ -779,7 +779,11 @@ function svgDaily(rows, eff) {
   const y = (v) => T + ph - ((v - lo) / (hi - lo || 1)) * ph, band = pw / rows.length, x = (i) => L + band * i + band / 2;
   const short = (v) => (Math.abs(v) >= 10000 ? `${Math.round(v / 1000) / 10}만` : String(Math.round(v)));
   const out = [];
-  for (const t of [lo, (lo + hi) / 2, hi]) out.push(`<line x1="${L}" x2="${W - R}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" stroke="#e3e8e4"/><text x="${L - 4}" y="${(y(t) + 4).toFixed(1)}" text-anchor="end">${esc(short(t))}</text>`);
+  // 눈금은 보기 좋은 값으로 (예: 5025 → 5천, 1.9만 → 2만) — 칸 안에 들어오는 1 · 2 · 5 단위
+  const step = (() => { const raw = (hi - lo) / 4 || 1, p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 5, 10].map((m) => m * p).find((v) => v >= raw * 0.6) || raw; })();
+  const ticks = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(v);
+  const shortK = (v) => (Math.abs(v) >= 10000 ? `${Math.round(v / 1000) / 10}만` : Math.abs(v) >= 1000 ? `${Math.round(v / 100) / 10}천` : String(Math.round(v)));
+  for (const t of (ticks.length >= 2 && ticks.length <= 6 ? ticks : [lo, (lo + hi) / 2, hi])) out.push(`<line x1="${L}" x2="${W - R}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" stroke="#e3e8e4"/><text x="${L - 4}" y="${(y(t) + 4).toFixed(1)}" text-anchor="end">${esc(shortK(t))}</text>`);
   out.push(`<line x1="${L}" x2="${W - R}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" stroke="#9aa39c"/>`);
   const every = Math.max(1, Math.ceil(rows.length / 10));
   rows.forEach((r, i) => {
@@ -792,12 +796,13 @@ function svgDaily(rows, eff) {
     <ul class="ads-legend"><li><i style="background:#cbd5e1"></i>광고비</li>${eff ? "" : '<li><i style="background:#059669"></i>실제 이익</li>'}</ul>`;
 }
 const num0 = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
-function delta(cur, prev) {
+// neutral: 광고비처럼 늘고 줄어드는 게 좋고 나쁨이 아닌 숫자는 색 없이 (광고비 ▼ 가 빨간 '나쁨'으로 보이지 않게)
+function delta(cur, prev, neutral = false) {
   if (!prev) return "";
   const d = (cur - prev) / Math.abs(prev);
   if (!Number.isFinite(d)) return "";
   const p = Math.round(d * 100);
-  return p === 0 ? `<span class="ads-muted">지난달과 같음</span>` : `<span class="${p > 0 ? "ads-delta-up" : "ads-delta-down"}">${p > 0 ? "▲" : "▼"} ${Math.abs(p)}%</span>`;
+  return p === 0 ? `<span class="ads-muted">지난달과 같음</span>` : `<span class="${neutral ? "ads-delta-flat" : p > 0 ? "ads-delta-up" : "ads-delta-down"}">${p > 0 ? "▲" : "▼"} ${Math.abs(p)}%</span>`;
 }
 export async function adsMonthly(ctx) {
   const c = await clientFromToken(ctx);
@@ -832,7 +837,7 @@ export async function adsMonthly(ctx) {
   // 두 달 일수가 다르면(2월 28일 vs 1월 31일) 합계가 아니라 하루 평균으로 견줌 — 같은 하루 광고비가 '▼10%'로 보이지 않게
   const dThis = Number((m.period || {}).days) || 0, dPrev = Number(pv.days) || 0;
   const pd = (v, n) => (dThis && dPrev && dThis !== dPrev ? num0(v) / n : num0(v));
-  const dl = (k) => delta(pd(t[k], dThis), pd(pv[k], dPrev));
+  const dl = (k) => delta(pd(t[k], dThis), pd(pv[k], dPrev), k === "cost");
   const leadsMode = m.mode === "leads";
   const kpis = `<div class="ads-kpis">
     ${kpi("광고비", won(t.cost), dl("cost"))}
@@ -845,7 +850,7 @@ export async function adsMonthly(ctx) {
   </div>${leadKpis}${pv.month ? `<p class="ads-muted ads-small">▲▼ 는 지난달(${esc(pv.month)})과 견준 변화입니다${dThis && dPrev && dThis !== dPrev ? ` (두 달 일수가 달라 하루 평균으로 견줌: ${dThis}일 · ${dPrev}일)` : ""}.</p>` : ""}`;
   const rowsOf = (list) => (Array.isArray(list) ? list : []);
   const campRows = rowsOf(m.campaigns).slice(0, 30).map((x) => `<tr><td class="ads-name">${esc(x.name)}</td><td>${won(x.cost)}</td><td>${Math.round(num0(x.clk)).toLocaleString("ko-KR")}</td>
-    ${eff ? "" : `<td>${pct(x.realRoas)}</td><td class="${num0(x.profit) >= 0 ? "ads-up" : "ads-down"}">${won(x.profit)}</td>`}<td class="ads-l">${esc(x.verdict || "")}</td></tr>`).join("");
+    ${eff ? "" : `<td>${pct(x.realRoas)}</td><td class="${num0(x.profit) >= 0 ? "ads-up" : "ads-down"}">${won(x.profit)}</td>`}<td class="ads-l">${x.verdict ? `<span class="badge ${{ 증액: "badge-ok", 감액: "badge-wait", "중단 검토": "badge-no" }[x.verdict] || "badge-muted"}">${esc(x.verdict)}</span>` : ""}</td></tr>`).join("");
   const top = (v) => rowsOf(m.items).filter((i) => i.verdict === v).sort((a, b) => num0(b.cost) - num0(a.cost)).slice(0, 5);
   const topBlock = ["증액", "감액", "중단 검토"].map((v) => {
     const list = top(v);
@@ -898,7 +903,8 @@ export async function adsMonthly(ctx) {
     ${actRows ? `<section class="ads-print-sec"><h2 class="ads-h3">이번 달 실행한 조치와 효과</h2><table class="ads-table ads-left"><thead><tr><th>날짜</th><th>항목</th><th>조치</th><th class="ads-l">효과</th></tr></thead><tbody>${actRows}</tbody></table></section>` : ""}
     ${cpInMonth ? `<section class="ads-print-sec"><h2 class="ads-h3">쿠팡 광고 (올린 보고서 ${esc(coupang.period.since)} ~ ${esc(coupang.period.until)})</h2>
       <div class="ads-kpis">${kpi("광고비", won(ct.cost), "")}${kpi("쿠팡 표시 ROAS", pct(ct.roas), "")}${kpi("실제 ROAS", pct(ct.realRoas), "", `허수 ${pct(ct.fakeRatio)}`)}${kpi("실제 남은 돈", won(ct.profit), "")}</div></section>` : ""}
-    <p class="ads-print-foot">유어팀 · 광고 설정은 자동으로 바뀌지 않습니다. 추천은 담당자와 상의한 뒤 반영됩니다.${eff ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비"}</p>
+    <p class="ads-print-foot">유어팀 · ${c.autopilot ? "자동 운영이 켜져 있어 입찰가 · 끄기 · 제외 키워드 등은 정해진 한도 안에서 알아서 바뀝니다. 바뀐 것은 모두 대시보드 조치 기록에 남고 되돌릴 수 있습니다."
+      : "자동 운영이 꺼져 있어 광고 설정은 자동으로 바뀌지 않습니다. 추천은 담당자와 상의한 뒤 반영됩니다."}${eff ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비"}</p>
   </div></div>`;
   return html(layout({ title: `${yy}년 ${Number(mo)}월 광고 결산`, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
     scripts: js("/js/ads-print.js") }), 200, PRIVATE_HEADERS);
