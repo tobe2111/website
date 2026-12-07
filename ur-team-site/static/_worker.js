@@ -1306,6 +1306,118 @@ async function priceAuto(env, origin, now = Date.now()) {
     await ownerAlert(env, `판매가를 원가에 맞춰 저절로 정했어요 (마진 ${margin}%): ${out.slice(0, 8).join(", ")}${out.length > 8 ? ` 외 ${out.length - 8}개` : ""} — 판매는 켜지 않았어요. 값을 바꾸고 싶으면 관리자 > 쇼핑몰 > 상품에서 고쳐 저장하세요 · ur-team.com/admin/#shop`).catch(() => {}); }
   return { n: out.length };
 }
+// ── SNS 자동 올리기 (인스타그램 · 스레드) [sns] ──
+// 정기 작업이 글 초안을 만든다: 새 상품 판매 시작 · 좋은 후기(별 5개 · 15자 이상) · 매주 월요일 상품 하나 소개.
+// 저절로 올리지는 않는다 — 사장님 휴대폰에 알림이 가고, 관리자 > 쇼핑몰 > 'SNS 올리기'에서 글을 고쳐 '올리기'를 눌러야 올라간다.
+// 토큰: 워커 비밀 값 IG_TOKEN_ADEUK · TH_TOKEN_ADEUK · IG_TOKEN_ONDEUNG · TH_TOKEN_ONDEUNG (브랜드별 계정). 하나로 다 쓰려면 IG_TOKEN · TH_TOKEN.
+// 토큰은 60일이면 끝나므로 20일마다 새로 받아 KV(sns:tok:*)에 둔다. 비밀 값을 새로 넣으면 그 값이 다시 우선.
+const SNS_BR = { adeuk: "ADEUK", ondeung: "ONDEUNG" };
+const SNS_TAG = { adeuk: "#아득 #공룡 #공룡화석 #화석키트 #공룡골격 #조립키트 #공룡덕후", ondeung: "#온등 #무드등 #조명 #수면등 #인테리어조명 #집꾸미기" };
+const SNS_KIND = { new: "새 상품", review: "좋은 후기", week: "이번 주 소개" };
+const SNS_API = { ig: "https://graph.instagram.com/v21.0", th: "https://graph.threads.net/v1.0" };
+const snsEnvTok = (env, plat, brand) => { const P = plat === "ig" ? "IG_TOKEN" : "TH_TOKEN"; return String(env[`${P}_${SNS_BR[brand] || String(brand).toUpperCase()}`] || env[P] || "").trim(); };
+async function snsTok(env, kv, plat, brand) {
+  const e = snsEnvTok(env, plat, brand); if (!e) return "";
+  const s = await kv.get(`sns:tok:${plat}:${brand}`, "json").catch(() => null);
+  return s && s.t && s.from === e.slice(-8) ? s.t : e; // 비밀 값이 바뀌었으면 새 값
+}
+async function snsRefresh(env, kv, now = Date.now()) { // 토큰 기한 늘리기 (20일마다)
+  const out = {};
+  for (const brand of Object.keys(SNS_BR)) for (const plat of ["ig", "th"]) {
+    const e = snsEnvTok(env, plat, brand); if (!e) continue;
+    const k = `sns:tok:${plat}:${brand}`, s = await kv.get(k, "json").catch(() => null);
+    if (s && s.from === e.slice(-8) && now - s.at < 20 * 864e5) continue;
+    const t = s && s.from === e.slice(-8) ? s.t : e;
+    const u = plat === "ig" ? `https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(t)}` : `https://graph.threads.net/refresh_access_token?grant_type=th_refresh_token&access_token=${encodeURIComponent(t)}`;
+    const j = await fetch(u, { signal: AbortSignal.timeout(10000) }).then((r) => r.json()).catch(() => ({}));
+    if (j.access_token) { await kv.put(k, JSON.stringify({ t: j.access_token, from: e.slice(-8), at: now })); out[k] = "ok"; } else out[k] = "fail";
+  }
+  return out;
+}
+const snsCut = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); if (s.length <= n) return s; const c = s.slice(0, n), i = Math.max(c.lastIndexOf(". "), c.lastIndexOf("요. "), c.lastIndexOf("다. ")); return (i > n * 0.5 ? c.slice(0, i + 1) : c.slice(0, n - 1) + "…"); };
+function snsText(kind, p, f, r) { // p: 상품(KV) · f: 빌드 상품 자료 · r: 후기
+  const name = (p && p.name) || (f && f.t) || "", url = `https://${SHOP_HOST}${(f && f.u) || "/"}`, tags = SNS_TAG[(p && p.brand) || (f && f.b)] || "";
+  const price = p && p.price > 0 ? `${won0(p.price)}원 · ` : "";
+  if (kind === "review") return `"${snsCut(r.t, 220)}"\n— ${r.n || "구매하신 분"} 님의 ${name} 후기 ★★★★★\n\n직접 만들어 보신 이야기라 더 고마워요.\n\n${price}${url}\n\n${tags}`;
+  const head = kind === "new" ? `${name} 판매를 시작했어요.` : `이번 주에 소개할 키트: ${name}`;
+  return `${head}\n\n${snsCut(f && f.d, 260)}\n\n${price}주문은 프로필 링크 또는 ${url}\n\n${tags}`;
+}
+const snsImg = (f) => { const im = f && f.im && f.im[0]; if (!im) return ""; const m = im.match(/^\/assets\/shop\/(adeuk|ondeung)\/(.+?)(\/\d+)?(-1600)?\.webp$/); return "https://ur-team.com" + (m ? `/assets/shop/og/${m[1]}-${m[2]}.jpg` : im); }; // 인스타그램은 JPG 만 받는다
+const snsWeek = (now) => { const d = new Date(now + 9 * 3600e3), y = d.getUTCFullYear(), j = Math.floor((d - Date.UTC(y, 0, 1)) / 864e5); return `${y}-${Math.floor((j + new Date(Date.UTC(y, 0, 1)).getUTCDay()) / 7)}`; };
+async function snsAuto(env, origin, now = Date.now()) {
+  const kv = store(env); if (!kv) return "off";
+  const cfg = (await shopPubGet(kv)).cfg || {}; if (cfg.sns === false) return "off";
+  const F = await shopProducts(env, origin); if (!Object.keys(F).length) return "nocat";
+  const P = (await listJson(kv, "shop:p:", 2000)).map((p) => ({ ...p, sku: p.sku || p.id })), on = P.filter((p) => p.active && p.price > 0 && F[p.sku]);
+  const R = (await listJson(kv, "shop:r:", 300)).filter((r) => !r.hide && r.s >= 5 && String(r.t || "").trim().length >= 15);
+  const seen = await kv.get("sns:seen", "json"), first = !seen, S = seen || { new: {}, rv: {}, feat: {}, wk: "" };
+  const mk = [], add = async (kind, p, r) => { const f = F[p.sku], img = snsImg(f); if (!img) return;
+    const id = `${now}-${Math.random().toString(36).slice(2, 6)}`, d = { id, kind, brand: p.brand || f.b, sku: p.sku, name: p.name || f.t, text: snsText(kind, p, f, r), img, at: now, st: "wait" };
+    await kv.put("sns:d:" + id, JSON.stringify(d), { expirationTtl: 60 * 86400 }); mk.push(`${SNS_KIND[kind]} ${d.name}`); };
+  for (const p of on) if (!S.new[p.sku]) { S.new[p.sku] = now; if (!first) await add("new", p); }
+  for (const r of R) if (!S.rv[r.id]) { S.rv[r.id] = now; const p = on.find((x) => x.sku === r.id.split(":")[0]); if (!first && p) await add("review", p, r); }
+  const kst = new Date(now + 9 * 3600e3), wk = snsWeek(now);
+  if (kst.getUTCDay() === 1 && kst.getUTCHours() >= 10 && S.wk !== wk && on.length) { S.wk = wk;
+    const p = on.slice().sort((a, b) => (S.feat[a.sku] || 0) - (S.feat[b.sku] || 0) || (S.new[a.sku] || 0) - (S.new[b.sku] || 0))[0]; S.feat[p.sku] = now; await add("week", p); }
+  await kv.put("sns:seen", JSON.stringify(S));
+  if (mk.length) await ownerAlert(env, `SNS 에 올릴 글 초안 ${mk.length}개: ${mk.slice(0, 4).join(", ")}${mk.length > 4 ? " 외" : ""} — 관리자 > 쇼핑몰 > 'SNS 올리기'에서 글을 보고 '올리기'를 누르면 인스타그램 · 스레드에 올라가요 · ur-team.com/admin/#shop`).catch(() => {});
+  let tok = "skip"; try { tok = await snsRefresh(env, kv, now); } catch { tok = "error"; }
+  return { n: mk.length, first, tok };
+}
+// 재고 미리 만들기 추천: 매주 월요일 한 번, 지난 30일 2개 넘게 팔린 상품 중 재고가 2주치보다 적은 것 → 사장님 알림 (주문은 하지 않음)
+async function stockSuggest(env, now = Date.now()) {
+  const kv = store(env); if (!kv) return "off";
+  const kst = new Date(now + 9 * 3600e3), wk = snsWeek(now); if (kst.getUTCDay() !== 1 || kst.getUTCHours() < 10 || (await kv.get("shop:stkSug")) === wk) return "skip";
+  await kv.put("shop:stkSug", wk);
+  const sold = {}, names = {};
+  for (const o of await listJson(kv, "shop:o:", 1000)) { if (o.src !== "shop" || !o.paidAt || now - o.paidAt > 30 * 864e5 || ["canceled", "refunded"].includes(o.status)) continue;
+    for (const it of shopFlat(o.items || [])) { sold[it.sku] = (sold[it.sku] || 0) + (+it.qty || 0); names[it.sku] = names[it.sku] || it.name; } }
+  const kc = await kv.get("shop:kitcost", "json"), out = [];
+  for (const [sku, n] of Object.entries(sold).sort((a, b) => b[1] - a[1])) { if (n < 2) continue;
+    const P = (await kv.get("shop:p:" + sku, "json")) || {}, have = P.stock == null ? 0 : +P.stock || 0, want = Math.ceil(n / 2) - have; if (want <= 0) continue;
+    const k = kitKey(sku), r = k && kc && kc.rows && kc.rows[k], c = r && r.cost && (r.cost["1"] || 0);
+    out.push(`${P.name || names[sku] || sku} ${want}개 (30일 ${n}개 팔림 · 재고 ${P.stock == null ? "관리 안 함" : have + "개"}${c ? ` · 약 ${won0(c * want)}원` : ""})`); }
+  if (out.length) await ownerAlert(env, `재고 미리 만들기 추천 (2주치): ${out.slice(0, 6).join(", ")} — 미리 만들어 두면 손님이 기다리지 않아요. 만들면 관리자 > 쇼핑몰 > 상품에서 재고 수를 넣어 주세요 · ur-team.com/admin/#shop`).catch(() => {});
+  return { n: out.length };
+}
+async function snsWait(fetchJson, url, ok, n = 10, ms = 3000) { for (let i = 0; i < n; i++) { const j = await fetchJson(url); if (ok(j)) return j; if (j && /ERROR|EXPIRED/.test(j.status_code || j.status || "")) return j; await new Promise((r) => setTimeout(r, ms)); } return null; }
+async function snsPost(env, kv, d, to) { // 사장님이 '올리기'를 눌렀을 때만 부른다
+  const res = {}, why = (j) => String((j && j.error && (j.error.error_user_msg || j.error.message)) || "응답 없음").slice(0, 160);
+  const post = (u, b) => fetch(u, { method: "POST", body: new URLSearchParams(b), signal: AbortSignal.timeout(20000) }).then((r) => r.json()).catch(() => ({}));
+  const get = (u) => fetch(u, { signal: AbortSignal.timeout(10000) }).then((r) => r.json()).catch(() => ({}));
+  if (to.ig) { const t = await snsTok(env, kv, "ig", d.brand);
+    if (!t) res.ig = { error: "인스타그램 토큰이 없어요" };
+    else { const c = await post(`${SNS_API.ig}/me/media`, { image_url: d.img, caption: d.text.slice(0, 2200), access_token: t });
+      if (!c.id) res.ig = { error: why(c) };
+      else { await snsWait(get, `${SNS_API.ig}/${c.id}?fields=status_code&access_token=${encodeURIComponent(t)}`, (j) => j && j.status_code === "FINISHED", 8, 2000);
+        const p = await post(`${SNS_API.ig}/me/media_publish`, { creation_id: c.id, access_token: t });
+        res.ig = p.id ? { id: p.id, link: (await get(`${SNS_API.ig}/${p.id}?fields=permalink&access_token=${encodeURIComponent(t)}`)).permalink || "" } : { error: why(p) }; } } }
+  if (to.th) { const t = await snsTok(env, kv, "th", d.brand);
+    if (!t) res.th = { error: "스레드 토큰이 없어요" };
+    else { const c = await post(`${SNS_API.th}/me/threads`, { media_type: "IMAGE", image_url: d.img, text: ((x) => (x.length > 500 ? x.slice(0, 499) + "…" : x))(d.text.replace(/\n\n(#\S+)(?: #\S+)*\s*$/, "\n\n$1")), access_token: t });
+      if (!c.id) res.th = { error: why(c) };
+      else { await snsWait(get, `${SNS_API.th}/${c.id}?fields=status&access_token=${encodeURIComponent(t)}`, (j) => j && j.status === "FINISHED", 10, 3000);
+        const p = await post(`${SNS_API.th}/me/threads_publish`, { creation_id: c.id, access_token: t });
+        res.th = p.id ? { id: p.id, link: (await get(`${SNS_API.th}/${p.id}?fields=permalink&access_token=${encodeURIComponent(t)}`)).permalink || "" } : { error: why(p) }; } } }
+  return res;
+}
+async function snsAdmin(env, kv, b) { // PUT { sns: { id, act: "post" | "skip" | "save", text, ig, th } }
+  const id = String(b.id || ""); if (!/^\d{13}-[a-z0-9]{1,6}$/.test(id)) return { error: "none" };
+  const d = await kv.get("sns:d:" + id, "json"); if (!d) return { error: "none" };
+  if (typeof b.text === "string" && b.text.trim()) d.text = b.text.slice(0, 2200);
+  if (b.act === "skip") d.st = "skip";
+  if (b.act === "post") { if (d.st === "posted") return { error: "done" };
+    const r = await snsPost(env, kv, d, { ig: b.ig !== false, th: b.th !== false }); d.res = { ...(d.res || {}), ...r }; d.postAt = Date.now();
+    if (Object.values(r).some((x) => x.id)) d.st = "posted"; }
+  await kv.put("sns:d:" + id, JSON.stringify(d), { expirationTtl: 60 * 86400 });
+  return { ok: true, d };
+}
+async function snsList(env, kv) {
+  const rows = (await listJson(kv, "sns:d:", 60)).map(({ id, ...d }) => ({ ...d, id: d.id || id }));
+  const tok = {}; for (const b of Object.keys(SNS_BR)) tok[b] = { ig: !!snsEnvTok(env, "ig", b), th: !!snsEnvTok(env, "th", b) };
+  return { rows, tok };
+}
+// ── [sns 끝] ──
 async function kitMarginCheck(env, kv, doc) { // 판매 중 · 값이 있는 아득 상품 중 남는 돈이 KIT_MIN_MARGIN% 밑인 것 → 바뀌었을 때만 알림
   doc = doc || (await kv.get("shop:kitcost", "json")); if (!doc) return [];
   const low = [], M = await matGet(kv);
@@ -2315,7 +2427,7 @@ async function jlcBook(env, kv, key, x, label, now = Date.now()) {
 //    장부 매입 · JLC 누적을 그 금액으로 고친다. 인쇄가 시작되면 주문을 '제작 중'으로, JLC 에서 출발하면 사장님께 알린다.
 // ── 정기 작업 지킴이: 같은 작업이 2번 연속 실패하면 사장님께 한 번 알리고, 다시 되면 '복구' 알림 ──
 const CRON_NAME = { followup: "견적 후속 알림", shopTrack: "쇼핑몰 배송 조회", track: "쇼핑몰 배송 조회", shopReview: "후기 부탁", review: "후기 부탁", p3Review: "3D 후기 부탁", shopAuto: "쇼핑몰 자동 처리", auto: "쇼핑몰 자동 처리",
-  jlcAuto: "JLC 발주 · 자동 반영", jlc: "JLC 발주 · 자동 반영", priceAuto: "판매가 자동", tax: "세금 자동화", backup: "자동 백업", costAuto: "원가 자동 계산" };
+  jlcAuto: "JLC 발주 · 자동 반영", jlc: "JLC 발주 · 자동 반영", priceAuto: "판매가 자동", sns: "SNS 글 초안", stock: "재고 추천", tax: "세금 자동화", backup: "자동 백업", costAuto: "원가 자동 계산" };
 async function cronWatch(env, res, now = Date.now()) {
   const kv = store(env); if (!kv || !res || typeof res !== "object") return;
   const F = (await kv.get("cron:fail", "json")) || {}, bad = [], back = []; let ch = false;
@@ -2901,7 +3013,7 @@ async function shopAdmin(req, env, kv, url) {
     if (b.cfg) { const c = b.cfg, n = (v, d, hi) => (v === "" || v == null ? d : Math.max(0, Math.min(hi, Math.round(+v || 0))));
       const cfg = { ship: Math.max(0, Math.round(+c.ship || 0)), free: Math.max(0, Math.round(+c.free || 0)), days: { adeuk: String(c.days?.adeuk || "").slice(0, 120), ondeung: String(c.days?.ondeung || "").slice(0, 120) },
         make: n(c.make, SHOP_CFG0.make, 240), late: n(c.late, SHOP_CFG0.late, 90), low: n(c.low, SHOP_CFG0.low, 99), report: c.report !== false,
-        bundle: { n: n(c.bundle?.n, 0, 20), pct: n(c.bundle?.pct, 0, 50) }, remind: c.remind !== false, fabPrep: c.fabPrep !== false, autoPrice: c.autoPrice !== false, autoMargin: n(c.autoMargin, 35, 300) || 35,
+        bundle: { n: n(c.bundle?.n, 0, 20), pct: n(c.bundle?.pct, 0, 50) }, remind: c.remind !== false, fabPrep: c.fabPrep !== false, autoPrice: c.autoPrice !== false, autoMargin: n(c.autoMargin, 35, 300) || 35, sns: c.sns !== false,
         mtoDays: String(c.mtoDays ?? SHOP_CFG0.mtoDays).slice(0, 120), gift: { on: c.gift?.on !== false, wrap: n(c.gift?.wrap, 0, 20000) },
         rvCpn: { type: c.rvCpn?.type === "pct" ? "pct" : "won", v: n(c.rvCpn?.v, 0, c.rvCpn?.type === "pct" ? 50 : 100000), days: n(c.rvCpn?.days, 60, 365) || 60 } };
       await kv.put("shop:cfg", JSON.stringify(cfg)); return J({ ok: true, cfg: (await shopPub(kv)).cfg }); }
@@ -2911,6 +3023,7 @@ async function shopAdmin(req, env, kv, url) {
         res.push({ id: x.id, ok: !!r.ok, sms: r.sms || "", order: r.order }); }
       return J({ ok: true, res });
     }
+    if (b.sns) return J(await snsAdmin(env, kv, b.sns)); // SNS 글 초안 올리기 · 건너뛰기 [sns]
     if (b.review) { // 후기 가리기 · 보이기
       const k = String(b.review.key || ""); if (!/^shop:r:[\w-]+:\d{6}-[A-Z2-9]{4}$/.test(k)) return J({ error: "none" });
       const r = await kv.get(k, "json"); if (!r) return J({ error: "none" });
@@ -2943,7 +3056,7 @@ async function shopAdmin(req, env, kv, url) {
   const orders = (await listJson(kv, "shop:o:", 500)).map(({ tok, ...o }) => ({ ...o, trkLabel: o.trk ? TRK_ST[o.trk.code] || (o.trk.ev.length ? "" : "아직 택배사 기록 없음") : "" })); // 손님용 열쇠(tok)는 관리자 화면에도 내보내지 않는다
   const reviews = (await listJson(kv, "shop:r:", 300)).map((r) => ({ key: "shop:r:" + r.id, sku: r.id.split(":")[0], order: r.id.split(":")[1], s: r.s, t: r.t, n: r.n, at: r.at, hide: !!r.hide, ph: r.ph || [] })).sort((a, b) => b.at - a.at);
   const wait = {}; for (const l of await listJson(kv, "lead:", 800)) { if (l.funnel !== "shop-notify" || l.launchedAt) continue; const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/); const k = (String(l.message || "").startsWith(SHOP_RE) ? "re:" : "") + (m ? m[1] : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체"); wait[k] = (wait[k] || 0) + 1; }
-  return J({ kv: true, linked: true, reviews, notifyWait: wait, coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), sms: alertCfg(env).sms, tg: alertCfg(env).tg, kakao: kakaoOn(env), trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, kitcost: await kv.get("shop:kitcost", "json"), costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)),
+  return J({ kv: true, linked: true, reviews, notifyWait: wait, coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), sms: alertCfg(env).sms, tg: alertCfg(env).tg, kakao: kakaoOn(env), trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, sns: await snsList(env, kv).catch(() => ({ rows: [], tok: {} })), kitcost: await kv.get("shop:kitcost", "json"), costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)),
     sets: (await kv.get("shop:set", "json")) || {}, seenAt: +((await kv.get("shop:seen")) || 0), autoAt: +((await kv.get("shop:autoAt")) || 0), ptime: (await kv.get("shop:ptime", "json")) || {}, fail: (await kv.get("shop:fail:" + kday(Date.now()), "json")) || null });
 }
 // ── [shop 끝] ──
@@ -3104,7 +3217,7 @@ export default {
       const R = (o, status) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
       if (!env.CRON_KEY) return R({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
       if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return R({ error: "key" }, 401);
-      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.payRemind = await p3PayRemind(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
+      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.payRemind = await p3PayRemind(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); t.stock = await stockSuggest(env).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
     if (url.pathname === "/api/shop/resume") { try { return await shopResume(req, env, url); } catch { return J({ ok: false }); } }
     if (url.pathname === "/api/shop/naver.tsv") { try { return await shopNaver(env, url); } catch { return new Response("feed error", { status: 500 }); } }
     if (url.pathname === "/api/shop/coupon") { try { return await shopCoupon(req, env, url); } catch { return J({ ok: false, message: "쿠폰을 확인하지 못했어요." }); } }
