@@ -121,6 +121,7 @@ p { text-wrap: pretty; }
 .spec i { display: block; margin-top: 2px; font: italic 400 16px/1.3 var(--latin); color: var(--mut); }
 .spec__meta { margin: 8px 0 0; color: var(--mut); font-size: 13px; }
 .spec__price { margin: 0; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.spec__soon { font-size: 13px; color: var(--mut); }
 @media (max-width: 1000px) { .specs, .specs--4 { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 560px) { .specs, .specs--4 { grid-template-columns: 1fr; } }
 

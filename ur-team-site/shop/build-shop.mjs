@@ -91,7 +91,7 @@ export function buildShop({ ROOT, DIST, site }) {
     img: tx.photos[0].f + "-1600.webp",
     body: `<section class="split">
 <a class="split__a" href="/shop/adeuk/"><img src="${tx.photos[0].f}-1600.webp" alt="박물관 조명 아래 놓인 아득 티라노사우루스 화석 골격 키트" width="${tx.photos[0].w}" height="${tx.photos[0].h}" fetchpriority="high">
-<div class="split__txt"><small>화석 골격 조립 키트 · ${A.length}종</small><h2>아득</h2><p>실제 골격을 축척대로 줄여, 뼈 하나하나를 핀으로 끼워 세웁니다.</p><span class="split__go">소장품 보기</span></div></a>
+<div class="split__txt"><small>화석 골격 조립 키트 · ${A.filter((p) => !(p.big && p.pair)).length}종</small><h2>아득</h2><p>실제 골격을 축척대로 줄여, 뼈 하나하나를 핀으로 끼워 세웁니다.</p><span class="split__go">소장품 보기</span></div></a>
 <a class="split__o" href="/shop/ondeung/"><div class="split__pic"><img src="${glow.photo}" alt="${esc(glow.name)}" width="600" height="600"></div>
 <div class="split__txt"><small>한국 무늬 조명 · ${O.length}종</small><h2>온등</h2><p>문살 · 청자 · 기와의 무늬를 격자 갓으로 빚었습니다. 불을 켜면 무늬가 벽에 번집니다.</p><span class="split__go">조명 보기</span></div></a></section>
 <p class="intro wrap">두 브랜드 모두 유어팀이 디자인하고, 주문을 받으면 서울 작업실에서 한 점씩 만들어 보냅니다.</p>
@@ -99,22 +99,24 @@ export function buildShop({ ROOT, DIST, site }) {
   });
 
   // ── 아득 ─────────────────────────────────────────
-  const aCard = (p, i) => `<li class="spec" data-big="${p.big ? 1 : 0}"><a href="/shop${aUrl(p)}">
+  // 목록에는 공룡마다 카드 하나 — 140% 큰 판은 기본판 페이지 안에서 고른다
+  const aPair = (p) => (!p.big && p.pair && A.find((x) => x.slug === p.pair)) || null;
+  const aCard = (p, i) => `<li class="spec" data-big="${aPair(p) ? 1 : 0}"><a href="/shop${aUrl(p)}">
 <figure><img${tall(p.photos[0])} src="${p.photos[0].f}-640.webp" alt="${esc(p.name)} 화석 골격 키트" width="640" height="${Math.round((p.photos[0].h * 640) / p.photos[0].w)}" loading="${i < 4 ? "eager" : "lazy"}"></figure>
-<div class="spec__lab"><span class="spec__no">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(p.name)}${p.big ? " <small>140%</small>" : ""}</h3>${p.sci ? `<i>${esc(p.sci)}</i>` : ""}
-<p class="spec__meta">${esc([sizeShort(p), p.parts && `부품 ${p.parts}개`].filter(Boolean).join(" · "))}${p.ready ? "" : " · 새 판 준비 중"}</p></div><p class="spec__price" data-price="${p.sku}"></p></div></a></li>`;
-  const aSorted = [...A].sort((a, b) => (b.ready - a.ready) || (a.big - b.big) || a.name.localeCompare(b.name, "ko"));
+<div class="spec__lab"><span class="spec__no">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(p.name)}${p.big && !aBase(p).pair ? " <small>140%</small>" : ""}</h3>${p.sci ? `<i>${esc(p.sci)}</i>` : ""}
+<p class="spec__meta">${esc([sizeShort(p), p.parts && `부품 ${p.parts}개`].filter(Boolean).join(" · "))}${aPair(p) ? " · 140% 큰 판도 있어요" : ""}</p></div>${p.ready ? `<p class="spec__price" data-price="${p.sku}"${aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}></p>` : '<p class="spec__price spec__soon">준비 중</p>'}</div></a></li>`;
+  const aSorted = [...A].filter((p) => aBase(p) === p).sort((a, b) => (b.ready - a.ready) || (a.big - b.big) || a.name.localeCompare(b.name, "ko"));
   page({ path: "/shop/adeuk/", brand: "adeuk", title: "아득 | 화석 골격 조립 키트 · 공룡 뼈 모형", desc: "실제 공룡 골격을 축척대로 줄인 아득 화석 조립 키트. 레진 뼈를 스테인리스 핀으로 끼워 세우고, 접착제는 쓰지 않아요. 티라노사우루스 · 트리케라톱스 · 매머드 등.",
     img: tx.photos[0].f + "-1600.webp", crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"]],
     ld: [{ "@type": "ItemList", name: "아득 화석 골격 조립 키트", itemListElement: aSorted.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${SHOP}/adeuk/${p.slug}/`, name: p.title })) }],
     body: `<section class="a-hero"><img src="${tx.photos[0].f}-1600.webp" alt="" width="${tx.photos[0].w}" height="${tx.photos[0].h}" fetchpriority="high">
 <div class="a-hero__txt"><h1>아득한 시간을<br>책상 위에</h1>
-<p>실제 골격을 축척대로 줄여 뼈 하나하나를 만들었어요. 레진 뼈를 스테인리스 핀으로 끼워 세우는 화석 조립 키트예요.</p><a class="tlink" href="#collection">소장품 ${A.length}종 보기</a></div></section>
+<p>실제 골격을 축척대로 줄여 뼈 하나하나를 만들었어요. 레진 뼈를 스테인리스 핀으로 끼워 세우는 화석 조립 키트예요.</p><a class="tlink" href="#collection">소장품 ${aSorted.length}종 보기</a></div></section>
 <section class="a-facts wrap"><h2>만드는 방식</h2><dl><div><dt>접착제 없이</dt><dd>모든 뼈를 스테인리스 핀과 끼움 방식으로 맞춥니다. 풀이 마르기를 기다릴 필요가 없습니다.</dd></div>
 <div><dt>실제 골격의 비율</dt><dd>표본의 비율을 따라 1:20 · 1:10 등으로 줄이고, 작은 뼈까지 나눠 만들었습니다.</dd></div>
 <div><dt>이름표가 있는 받침판</dt><dd>검정 무광 받침판에 학명과 살았던 시대를 새겼습니다.</dd></div></dl></section>
-<section class="wrap" id="collection"><div class="sec-head"><h2>소장품 <span class="cnt">${A.length}</span></h2>
-<div class="chips" role="group" aria-label="크기로 거르기"><button type="button" class="chip" aria-pressed="true" data-filter="">전체</button><button type="button" class="chip" aria-pressed="false" data-filter="0">기본 크기</button><button type="button" class="chip" aria-pressed="false" data-filter="1">140% 큰 판</button></div></div>
+<section class="wrap" id="collection"><div class="sec-head"><h2>소장품 <span class="cnt">${aSorted.length}</span></h2>
+<div class="chips" role="group" aria-label="크기로 거르기"><button type="button" class="chip" aria-pressed="true" data-filter="">전체</button><button type="button" class="chip" aria-pressed="false" data-filter="1">140% 큰 판도 있는 것</button></div></div>
 <ul class="specs" data-filter-list>${aSorted.map(aCard).join("")}</ul></section>
 <section class="wrap sets" id="sets" data-sets="adeuk" hidden><div class="sec-head"><h2>세트</h2></div><ul class="sets__l"></ul></section>
 ${tx.manual ? `<section class="a-how wrap"><div><h2>뼈 하나씩, 핀 하나씩</h2><p>번호가 새겨진 부품을 순서대로 끼우면 완성돼요. 큰 뼈는 굵은 핀, 작은 뼈는 가는 핀을 쓰고, 여분 핀도 함께 넣어 드려요. 권장 연령은 만 14세 이상이에요.</p></div>

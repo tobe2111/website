@@ -49,7 +49,9 @@
   if ($("[data-price]") || $("[data-buy]")) load().then(function (d) {
     $$("[data-price]").forEach(function (el) {
       var x = d.p[el.getAttribute("data-price")];
-      if (onSale(x)) { el.textContent = won(x.price); el.classList.add("on"); }
+      var alt = el.getAttribute("data-alt"), y = alt && d.p[alt]; // 140% 큰 판이 함께 있는 카드 → '100% 85,900원~'
+      if (onSale(x)) { el.textContent = (alt ? "100% " : "") + won(x.price) + (alt && onSale(y) ? "~" : ""); el.classList.add("on"); }
+      else if (alt && onSale(y)) { el.textContent = "140% " + won(y.price); el.classList.add("on"); }
       else if (x && x.on && x.price > 0) el.textContent = "품절";
     });
     $$("[data-buy]").forEach(function (bx) { buyBox(bx, d); });
