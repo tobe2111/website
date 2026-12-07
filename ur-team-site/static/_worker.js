@@ -1877,6 +1877,19 @@ function shopLdFix(pub, rv) {
         out = JSON.stringify(j).replace(/</g, "\\u003c"); } } catch {}
     t.replace(out, { html: true }); } };
 }
+// 2026-12-07 사장님이 확인한 아득 판매가를 한 번만 넣는다 (관리자 '확정 가격 한꺼번에 넣기'와 같은 값 · 사장님 요청으로 서버가 대신 누름).
+// 판매 켜기 · 재고는 그대로, 사람이 정한 값(자동 가격에서 뺌). 한 번 넣으면 KV 표시로 다시 하지 않는다 — 그 뒤 관리자에서 바꾼 값은 지킨다.
+const SHOP_FIX_20261207 = { "ADEUK-DN-v3-3": 52400, "ADEUK-MM-v5-1": 74200, "ADEUK-CA-v1-6": 71500, "ADEUK-CA-v1-6-140": 152600, "ADEUK-AK-v1-5": 85900, "ADEUK-AK-v1-5-140": 150800,
+  "ADEUK-ST-v12": 84600, "ADEUK-QZ-v1-5": 90700, "ADEUK-QZ-v1-5-140": 175800, "ADEUK-DP-v4-4": 155100, "ADEUK-TC-v2-4": 158900, "ADEUK-TC-v2-4-140": 354400,
+  "ADEUK-GG-v1-6": 162700, "ADEUK-GG-v1-6-140": 311600, "ADEUK-TX-rev6-7": 168500, "ADEUK-BQ-v12": 196000, "ADEUK-BR-v12": 251300, "ADEUK-TR-v0-9-3": 261400, "ADEUK-TR-v0-9-3-140": 574500 };
+async function shopFixOnce(env, kv, origin) {
+  if (await kv.get("shop:fix:20261207")) return 0;
+  const L = await shopLite(env, origin); if (!Object.keys(L).length) return 0; let n = 0;
+  for (const [sku, price] of Object.entries(SHOP_FIX_20261207)) { const l = L[sku], old = (await kv.get("shop:p:" + sku, "json")) || {}; if (!l && !old.name) continue;
+    const P = { stock: null, active: false, mto: false, ...old, brand: l ? l.b : old.brand, name: l ? l.n : old.name, sku, price, at: Date.now() }; delete P.priceAuto; delete P.priceCost;
+    await kv.put("shop:p:" + sku, JSON.stringify(P)); n++; }
+  await shopPub(kv); await kv.put("shop:fix:20261207", JSON.stringify({ at: Date.now(), n })); return n;
+}
 async function shopPub(kv) { // 손님 화면용 묶음: { cfg, p: { sku: { price, stock, on } } } — 상품 · 설정을 바꿀 때마다 다시 만든다
   const cfg = (await kv.get("shop:cfg", "json")) || {}, p = {};
   for (const r of await listJson(kv, "shop:p:", 2000)) p[r.id] = { price: r.price || 0, stock: r.stock ?? null, on: !!r.active, ...(r.mto ? { mto: 1 } : {}) };
@@ -2997,7 +3010,8 @@ export default {
     if (url.pathname === "/api/t") return track(req, env, url);
     if (url.pathname === "/api/archive/kitcost") { try { return await kitCostIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/archive/ingest") { try { return await archiveIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
-    if (url.pathname === "/api/shop/catalog") { const kv = store(env), pub = kv ? await shopPubGet(kv) : { cfg: SHOP_CFG0, p: {} }; return J({ cfg: pub.cfg, p: pub.p, sets: pub.sets || {}, pay: payable(env) }, "public, max-age=30"); }
+    if (url.pathname === "/api/shop/catalog") { const kv0 = store(env); if (kv0) await shopFixOnce(env, kv0, url.origin).catch(() => 0);
+      const kv = kv0, pub = kv ? await shopPubGet(kv) : { cfg: SHOP_CFG0, p: {} }; return J({ cfg: pub.cfg, p: pub.p, sets: pub.sets || {}, pay: payable(env) }, "public, max-age=30"); }
     if (url.pathname === "/api/shop/order" && req.method === "POST") { try { return await shopOrderNew(req, env, url); } catch { return J({ ok: false, message: "주문서를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요." }); } }
     if (url.pathname === "/api/shop/paid") { try { return await shopPaid(req, env, url); } catch { return new Response("결제를 확인하지 못했습니다. 이 페이지를 새로 고치거나 연락 주세요.", { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } }); } }
     if (url.pathname === "/api/shop/track" && req.method === "POST") { // GitHub Actions(shop-track.yml)가 몇 시간마다 부른다 (머리글 X-Cron-Key = CRON_KEY)
