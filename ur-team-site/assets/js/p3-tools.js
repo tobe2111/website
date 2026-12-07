@@ -869,6 +869,8 @@
     try {
       const k = "p3-b:" + ev + ":" + location.pathname; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1");
       navigator.sendBeacon?.(`/api/t?e=${ev}&p=${encodeURIComponent(location.pathname)}`);
+      // 구글 애널리틱스: 파일 열기 · 내려받기 · 견적 보기 · 견적 상담 누름 (같은 페이지에서 한 번만)
+      window.gtag && gtag("event", "p3_" + ev, { lead_page: location.pathname });
     } catch (e) {}
   }
   // ── 견적 문의로 넘어갈 때 지금 보는 모델을 3MF로 묶어 문의서에 붙인다 (브라우저 안 저장소 IndexedDB 를 거친다) ──

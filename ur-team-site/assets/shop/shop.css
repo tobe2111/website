@@ -6,7 +6,7 @@
   --bg: #f6f4f0; --sf: #fff; --ink: #1b1915; --mut: #6d665c; --line: #e2ddd4; --acc: #8a5a2b; --acc-ink: #fff;
   --serif: "Noto Serif KR", "AppleMyungjo", "Nanum Myeongjo", "Batang", serif;
   --latin: "Cormorant Garamond", "Times New Roman", serif;
-  --sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --sans: "Pretendard Variable", Pretendard, "Pretendard Fallback", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --r: 2px; --w: 1240px;
 }
 .t-adeuk { --bg: #14120f; --sf: #1c1915; --sf2: #24201b; --ink: #ede6d9; --mut: #a39a8b; --line: rgba(237, 230, 217, .13); --acc: #c9a46a; --acc-ink: #17140f; --bone: #e6dcc8; }
