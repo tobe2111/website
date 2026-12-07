@@ -576,6 +576,9 @@ function quoteLimit(req, n) { // 같은 곳에서 한 시간에 n 번까지
 // 임시(응답 모양 확인용): X-Debug 토큰의 SHA-256 이 맞을 때만 JLC 원본을 붙인다. 공개 저장소에는 해시만 있다
 const DBG_HASH = "99ae13c6b6579d180b5c9e01fa1a3f1c1e3c347103e596ad2aa8a9abb35ea99c";
 async function dbgOk(req) { const t = req.headers.get("x-debug") || ""; if (!t) return false; return hex(await crypto.subtle.digest("SHA-256", enc.encode(t))) === DBG_HASH; }
+// JLC 받는 곳: 한국은 세금 번호(taxVat)가 꼭 필요 — 회사로 받으므로 사업자등록번호(공개 정보). 바꾸려면 Pages 변수 JLC_TAX_ID
+const jlcShipTo = (env) => ({ country: "KR", state: "Seoul", city: "Seoul", postcode: "06307", street: "14, Nambusunhwan-ro 359-gil, Gangnam-gu", companyName: "UrTeam Co., Ltd.",
+  taxVat: String(env.JLC_TAX_ID || "4790902930").replace(/[^\w]/g, "") });
 // JLC 선불 잔액(JPay): { ok, balance, frozen, active } (달러)
 async function jlcBalance(env) {
   if (!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY)) return { ok: false, error: "nokey" };
@@ -619,7 +622,7 @@ async function quote(req, env, url) {
     const color = String(b.color || "") || String(((mat.materialColorList || [])[0] || {}).materialColorAccessId || "");
     const body = { fileAccessId: id, fileName: String(fd.fileName || "model.stl"), itemName: String(fd.fileName || "model").slice(0, 80), itemCount: qty,
       materialAccessId: String(mat.materialAccessId), materialColorAccessId: color, materialDeliveryAccessId: String((del && del.materialDeliveryAccessId) || ""), modelAccessId: String(fd.modelAccessId || ""),
-      shippingAddress: { country: "KR", city: "Seoul" } };
+      shippingAddress: jlcShipTo(env) };
     const r = await jlc(env, TDP.price, body), d = dataOf(r) || {};
     if (!okOf(r)) return QJ({ error: "price", ...jlcWhy(r), ...((await dbgOk(req)) ? { raw: r.data } : {}) }, 424);
     // 제작비(tdpTotalMoney) + 배송(추천 · 지원되는 것 중 가장 싼 것: 배송비 + 수수료 + 관세(DDP))
