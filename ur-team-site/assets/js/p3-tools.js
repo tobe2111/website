@@ -1011,7 +1011,7 @@
         const q = await partnerOpts(); if (run !== qrun) return;
         const opts = (q.opts || []).filter((o) => o.ok).slice(0, 10);
         if (!(await step(3, EN ? `${opts.length} materials` : `소재 ${opts.length}가지`))) return;
-        partner = opts.map((o) => ({ label: o.name + (o.colorName ? ` · ${o.colorName}` : ""), how: QL.partner + (o.process ? ` · ${o.process}` : ""), days: (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, o }));
+        partner = opts.map((o) => ({ label: o.name + (o.colorName ? ` · ${o.colorName}` : ""), how: QL.partner + (o.process ? ` · ${o.process}` : ""), days: (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, o, fid: q.id }));
         for (let i = 0; i < partner.length; i += 3) {
           await Promise.all(partner.slice(i, i + 3).map(async (r) => {
             try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; if (pr.days) r.days = pr.days + (EN ? " days" : "일"); } catch (e) { r.krw = 0; }
@@ -1046,6 +1046,7 @@
         c.querySelector(".cmp-k").textContent = k; c.querySelector(".cmp-p").textContent = wonFmt(r.krw);
         c.querySelector(".cmp-m").textContent = `${r.label} · ${r.how}`; c.querySelector(".cmp-d").textContent = `${r.days}${why ? " · " + why : ""}`;
         const bt = d.createElement("button"); bt.type = "button"; bt.className = "btn " + (r === pick ? "btn--blue" : "btn--ghost"); bt.textContent = CL.ask; bt.addEventListener("click", () => { beacon("lead"); choose(r, qty); }); c.appendChild(bt);
+        if (!EN && r.krw > 0) { const pb = d.createElement("button"); pb.type = "button"; pb.className = "btn " + (r === pick ? "btn--blue" : "btn--ghost") + " cmp-pay"; pb.textContent = "바로 결제"; pb.addEventListener("click", () => { beacon("pay"); payNow(r, qty); }); c.appendChild(pb); }
         cards.appendChild(c);
       }
       box.appendChild(cards);
@@ -1059,6 +1060,35 @@
     beacon("quote");
   }
   { const qi = $("[data-cmp-qty]"); if (qi) { let t = 0; qi.addEventListener("input", () => { clearTimeout(t); t = setTimeout(runCompare, 600); }); } }
+  // ── 바로 결제: 이름 · 휴대폰만 받고 서버가 주문서(견적서)를 만든다 → 주문서 화면의 카드 결제 ──
+  let pdlg = null;
+  function payNow(r, qty) {
+    if (!pdlg) {
+      pdlg = d.createElement("dialog"); pdlg.className = "tl__pop";
+      pdlg.innerHTML = `<button type="button" class="tl__pop-x" aria-label="닫기">×</button><p class="tl__pop-k">바로 결제</p><h2 data-pt></h2>
+        <form class="cmp-payf"><label>이름<input name="name" required maxlength="40" autocomplete="name"></label><label>휴대폰<input name="phone" required inputmode="tel" maxlength="30" autocomplete="tel"></label>
+        <label>이메일 (선택)<input name="email" type="email" maxlength="80" autocomplete="email"></label><input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+        <label class="cmp-agree"><input type="checkbox" name="agree" value="1" required> 자동 견적 금액으로 먼저 결제하고, 파일 검토 뒤 금액이 달라지면 제작 전에 연락받는 데 동의합니다. (원치 않으면 전액 환불)</label>
+        <button class="btn btn--blue" type="submit">주문서 만들고 결제하기</button><p class="tl__small" data-pm role="status"></p></form>`;
+      pdlg.querySelector(".tl__pop-x").addEventListener("click", () => pdlg.close());
+      pdlg.querySelector("form").addEventListener("submit", async (e) => {
+        e.preventDefault(); const fm = e.target, msg = fm.querySelector("[data-pm]"), btn = fm.querySelector("button[type=submit]"), x = pdlg._r;
+        btn.disabled = true; msg.textContent = "주문서를 만드는 중…";
+        try {
+          const fd = new FormData(fm); fd.set("item", `${baseName} · ${x.r.label} (${x.r.how})`); fd.set("qty", x.qty); fd.set("krw", x.r.krw); fd.set("kind", x.r.own ? "own" : "jlc"); fd.set("page", location.pathname);
+          if (!x.r.own && x.r.o) { fd.set("fid", x.r.fid || ""); fd.set("mat", x.r.o.mat || ""); fd.set("color", x.r.o.color || ""); }
+          try { const on = chosen(); if (on.length) fd.set("file", await W["3mf"](on, baseName), safe(baseName) + ".3mf"); } catch (er) {}
+          const j = await (await fetch("/api/p3/instant", { method: "POST", body: fd })).json();
+          if (j.ok && j.url) { window.gtag && gtag("event", "p3_pay_start", { value: x.r.krw, currency: "KRW" }); location.href = j.url; return; }
+          msg.textContent = j.message || "주문서를 만들지 못했어요.";
+        } catch (er) { msg.textContent = "연결이 끊겼어요. 다시 시도해 주세요."; }
+        btn.disabled = false;
+      });
+      root.appendChild(pdlg);
+    }
+    pdlg._r = { r, qty }; pdlg.querySelector("[data-pt]").textContent = `${r.label} · ${qty}개 · ${wonFmt(r.krw)}`; pdlg.querySelector("[data-pm]").textContent = "";
+    if (!pdlg.open) pdlg.showModal();
+  }
   function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); fillQuote(); beacon("quote"); }
   function choose(r, q) {
     const qty = q || Math.max(1, Math.round(+(qdlg ? qdlg.querySelector("input").value : 1) || 1));
