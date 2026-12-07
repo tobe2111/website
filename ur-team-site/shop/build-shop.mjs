@@ -139,7 +139,7 @@ ${head}<script type="application/ld+json">${JSON.stringify({ "@context": "https:
   const ERAS = ["트라이아스기", "쥐라기", "백악기", "빙하기"];
   const eraOf = (p) => { const m = p.real && p.real.ma && p.real.ma[0]; return !m ? "" : m >= 201 ? "트라이아스기" : m >= 145 ? "쥐라기" : m >= 66 ? "백악기" : "빙하기"; };
   const aCard = (p, i) => `<li class="axt" data-tags="${[aPair(p) ? "big" : "", eraOf(p)].filter(Boolean).join(" ")}"><a href="/shop${aUrl(p)}">
-<figure class="axt__pic"><img${tall(p.photos[0])} src="${p.photos[0].f}-640.webp" alt="${esc(p.name)} 화석 골격 키트" width="640" height="${Math.round((p.photos[0].h * 640) / p.photos[0].w)}" loading="${i < 3 ? "eager" : "lazy"}"></figure>
+<figure class="axt__pic"${p.photos[0].h > p.photos[0].w ? ` style="--bg:url(${p.photos[0].f}-640.webp)"` : ""}><img${tall(p.photos[0])} src="${p.photos[0].f}-640.webp" alt="${esc(p.name)} 화석 골격 키트" width="640" height="${Math.round((p.photos[0].h * 640) / p.photos[0].w)}" loading="${i < 3 ? "eager" : "lazy"}"></figure>
 <div class="axt__txt">${p.sci ? `<p class="axt__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}<h3>${esc(p.name)}${p.big && !aBase(p).pair ? " <small>140%</small>" : ""}</h3>
 ${p.real ? `<p class="axt__real">${esc(p.real.kind ? p.real.kind.replace(/이에요$|예요$/, "") : `${p.real.when.replace(/^약 /, "")}, ${p.real.where}`)}</p>` : ""}<p class="axt__meta">${esc([sizeShort(p), p.parts && `부품 ${p.parts}개`].filter(Boolean).join(", "))}</p>${aPair(p) ? '<p class="axt__140">140% 큰 판도 있어요</p>' : ""}
 ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}></p>` : '<p class="axt__price axt__soon">준비 중</p>'}<span class="axt__go" aria-hidden="true">자세히 보기</span></div></a></li>`;
