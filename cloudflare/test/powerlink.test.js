@@ -710,7 +710,7 @@ test("자동 선정 — 상품 키워드는 따로 목표를 두고(auto=2) 업�
 
 test("5분 크론이 키워드 비어 있음 확인을 부른다", async () => {
   const src = (await import("node:fs")).readFileSync(new URL("../src/scheduled.js", import.meta.url), "utf8");
-  assert.match(src, /ensureKeywords\(await \(await import\("\.\/keys\.js"\)\)\.withStoredKeys\(env, env\.DB, null\), \{ nowMs: now \}\)/);
+  assert.match(src, /ensureKeywords\(await \(await import\("\.\/keys\.js"\)\)\.withStoredKeys\((?:env|e), (?:env|e)\.DB, null\), \{ nowMs: now \}\)/);
 });
 
 
@@ -1368,7 +1368,7 @@ test("하단 읽기 — Cloudflare 호출 한도('Too many subrequests')에 걸�
   } finally { globalThis.fetch = real; }
   assert.ok(P.FOOTER_SHARED_TICK_FETCHES < P.FOOTER_TICK_FETCHES, "웹훅 차례는 하단 몫을 줄인다");
   const src = (await import("node:fs")).readFileSync(new URL("../src/scheduled.js", import.meta.url), "utf8");
-  assert.match(src, /runFooterFill\(env, \{ fetchBudget: \(await import\("\.\/powerlink\.js"\)\)\.FOOTER_SHARED_TICK_FETCHES \}\)/);
+  assert.match(src, /runFooterFill\((?:env|e), \{ fetchBudget: \(await import\("\.\/powerlink\.js"\)\)\.FOOTER_SHARED_TICK_FETCHES \}\)/);
 });
 
 test("키워드 영구 증가 — 목표가 다 찬 날마다 다음 목표가 +50(업종 30 · 상품 20), 하루 한 번만, 못 채운 날은 그대로, 천장까지", async () => {
