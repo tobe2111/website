@@ -1033,7 +1033,7 @@ async function p3Instant(req, env, url) {
     const x = { item: String(r.item || "3D프린팅").replace(/[<>]/g, "").slice(0, 160), qty: Math.min(1000, Math.max(1, Math.round(+r.qty || 1))), kind: r.kind === "jlc" ? "jlc" : "own",
       fid: String(r.fid || "").slice(0, 60), mat: String(r.mat || "").slice(0, 60), color: String(r.color || "").slice(0, 60), fast: !!r.fast && r.fast !== "0", krw: Math.round(+r.krw || 0) };
     if (x.kind === "jlc") { // 제휴 생산: 서버가 다시 계산 (브라우저 값을 믿지 않음)
-      if (!(cfg.on && jlcKeys(env))) return J({ ok: false, message: "제휴 생산 주문은 지금 쓸 수 없어요. 상담으로 문의해 주세요." });
+      if (!(cfg.on && jlcKeys(env))) return J({ ok: false, message: "공장 생산 주문은 지금 쓸 수 없어요. 상담으로 문의해 주세요." });
       const jp = await jlcPrice(env, x.fid, x.mat, x.color, x.qty, x.fast);
       if (!jp.ok) return J({ ok: false, message: `'${x.item.slice(0, 30)}' 가격을 다시 확인하지 못했어요. 상담으로 문의해 주세요.` });
       x.krw = custKrw(cfg, jp, fx.rate);
@@ -1044,7 +1044,7 @@ async function p3Instant(req, env, url) {
   const krw = lines.reduce((s2, x) => s2 + x.krw, 0) + shipW;
   if (krw > 2e7) return J({ ok: false, message: "금액이 커서 상담으로 진행해 주세요." });
   const id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6), tag = quote ? "[견적서 요청]" : "[바로 결제]";
-  const desc = (x) => `${x.item} · ${x.qty}개 · ${won0(x.krw)}원 (${x.kind === "jlc" ? "제휴 생산, 서버 재계산" : "유어팀 직접 출력, 자동 견적"}${x.fast ? " · 빠른 제작" : ""})`;
+  const desc = (x) => `${x.item} · ${x.qty}개 · ${won0(x.krw)}원 (${x.kind === "jlc" ? "공장 생산, 서버 재계산" : "유어팀 직접 출력, 자동 견적"}${x.fast ? " · 빠른 제작" : ""})`;
   const lead = { status: "new", at: now, notes: "", name, phone, email, funnel: quote ? "instant-quote" : "instant-pay", page: S("page", 120) || "/3d-printing/price/",
     message: `${tag}${company ? ` ${company}` : ""}\n` + lines.map((x, k) => (lines.length > 1 ? `${k + 1}. ` : "") + desc(x)).join("\n") + (shipW ? `\n국내 택배비 ${won0(shipW)}원` : "") + (lines.length > 1 || shipW ? `\n합계 ${won0(krw)}원` : "") + (ask ? `\n\n[손님 질문]\n${ask}` : "") };
   if (ask) { lead.asks = [{ at: now, msg: ask }]; lead.askAt = now; } // 질문이 있으면 결제 독촉 문자를 보내지 않는다
