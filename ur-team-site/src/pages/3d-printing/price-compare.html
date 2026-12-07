@@ -1,0 +1,137 @@
+<!-- {"title": "3D프린팅 견적 비교 · 3D프린팅 가격 한 번에 계산 (나일론 · 금속 · 레진)", "name": "3D프린팅 견적 비교", "description": "3D 파일 하나로 3D프린팅 견적을 비교하세요. FDM · SLA 직접 출력과 나일론(SLS · MJF) · 금속 · 풀컬러 · 투명 레진 제휴 생산 가격을 배송비 · 관부가세까지 넣어 한 화면에서 비교하고, 가장 저렴 · 가장 빠른 선택을 바로 상담합니다.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["3D프린팅 견적 비교", "3D프린팅 가격", "3D프린팅 비용", "3D프린팅 견적", "3D프린팅 업체 추천", "3D프린팅 출력 대행 가격", "나일론 3D프린팅 가격", "금속 3D프린팅 가격", "3D프린팅 비용 계산"]} -->
+<section class="tl-top">
+  <div class="wrap">
+    <p class="crumb"><a href="/">홈</a><span aria-hidden="true">/</span><a href="/3d-printing/">3D프린팅 제작</a><span aria-hidden="true">/</span><span>견적 비교</span></p>
+    <h1 class="h1">3D프린팅 견적 비교</h1>
+    <p class="lead">3D 파일 하나로 출력 방식 · 소재 · 배송 경로별 가격을 한 번에 비교합니다. 유어팀 직접 출력(FDM · SLA 41대)과 제휴 공장의 나일론 · 금속 · 풀컬러 · 투명 레진까지, 배송비와 관부가세를 넣은 금액으로 보여 드리고 가장 저렴한 · 가장 빠른 선택을 바로 상담할 수 있습니다.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl" data-compare id="compare">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.amf,.step,.stp,.iges,.igs">
+          <b>3D 파일을 여기에 끌어 놓거나 눌러서 고르세요</b>
+          <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF. 파일 여러 개, 부품이 여럿 든 파일도 한 번에 엽니다.</span>
+        </label>
+
+        <div class="tl__view"><canvas data-view aria-label="3D 모델 보기. 끌어서 돌리고, 휠로 확대합니다" role="img"></canvas><p class="tl__hint">끌어서 돌리기 · 휠로 확대</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">파일은 서버로 올라가지 않고, 이 브라우저 안에서만 처리됩니다.</p>
+        <div class="cmp-box">
+          <div class="cmp-bar"><b>견적 비교</b><label>수량 <input type="number" data-cmp-qty value="1" min="1" max="1000" inputmode="numeric"></label></div>
+          <p class="cmp-empty" data-cmp-empty>위에 3D 파일을 올리면 유어팀 장비와 제휴 공장 소재로 가격을 계산해, 가장 저렴한 · 가장 빠른 · 추천 선택을 보여 드립니다.</p>
+          <div data-compare-out hidden></div>
+        </div>
+        <dialog class="tl__pop" data-offer aria-labelledby="tl-pop-h">
+          <button type="button" class="tl__pop-x" data-offer-close aria-label="닫기">×</button>
+          <p class="tl__pop-k">변환이 끝났습니다</p>
+          <h2 id="tl-pop-h">3D 프린팅은 유어팀에서 합리적이고 전문적으로 진행하세요</h2>
+          <p>보내 주신 모델 파일을 출력 전에 먼저 검토합니다. 구멍 난 곳, 너무 얇은 벽, 받침이 필요한 곳 같은 문제점을 짚어 피드백을 드리고, 바로잡은 모델로 출력까지 진행합니다.</p>
+          <ul>
+            <li>모델 파일 문제점 검토 · 피드백 (출력 전에)</li>
+            <li>고칠 곳이 많으면 3D 모델링 수정 · 제작까지 (자료를 보고 무료 견적 · 수정 무제한)</li>
+            <li>FDM · SLA 장비 62대, 보통 3~7일 안에 출고</li>
+            <li>견적은 실제로 쓰인 재료 무게로 산정</li>
+          </ul>
+          <div class="tl__pop-btns"><a class="btn btn--blue" href="/3d-printing/#quote" autofocus>파일 검토 · 출력 견적 받기</a><button type="button" class="btn btn--ghost" data-offer-close>다음에 할게요</button></div>
+        </dialog>
+        <dialog class="tl__pop" data-result aria-labelledby="tl-res-h">
+          <button type="button" class="tl__pop-x" data-result-close aria-label="닫기">×</button>
+          <p class="tl__pop-k" data-result-k></p>
+          <h2 id="tl-res-h" data-result-h></h2>
+          <div class="tl__pop-body" data-result-body></div>
+          <p data-result-p></p>
+          <div class="tl__pop-btns"><a class="btn btn--blue" href="/3d-printing/#quote" autofocus data-result-cta>출력 견적 받기</a><button type="button" class="btn btn--ghost" data-result-close>닫기</button></div>
+        </dialog>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">부품 <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>모두 보기</button><button type="button" data-none>모두 끄기</button><button type="button" class="is-key" data-islands hidden>떨어진 조각으로 나누기</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <details class="cmp-more"><summary>모델 정보 · 무게 계산 · 내려받기</summary>
+        <h2 class="tl__h">무게 · 재료 계산</h2>
+        <div class="tl__form" data-calc>
+          <label>재료<select data-mat><option value="pla">PLA (1.24 g/cm³)</option><option value="petg">PETG (1.27 g/cm³)</option><option value="abs">ABS (1.04 g/cm³)</option><option value="asa">ASA (1.07 g/cm³)</option><option value="tpu">TPU (1.21 g/cm³)</option><option value="resin">레진 · SLA (1.12 g/cm³)</option></select></label>
+          <div class="tl__two"><label>채움 (인필)<select data-fill><option value="10">10%</option><option value="15" selected>15% (일반)</option><option value="20">20%</option><option value="30">30% (튼튼하게)</option><option value="50">50%</option><option value="100">100% (꽉 채움)</option></select></label><label data-walls-wrap>외벽<select data-walls><option value="2">2줄</option><option value="3" selected>3줄 (일반)</option><option value="4">4줄</option></select></label></div>
+          <div class="tl__two"><label>필라멘트 지름<select data-dia><option value="1.75">1.75 mm</option><option value="2.85">2.85 mm</option></select></label><label>수량<input type="number" data-qty value="1" min="1" step="1" inputmode="numeric"></label></div>
+          <dl class="tl__info" data-calc-out><div><dt>무게</dt><dd>모델을 열면 계산됩니다</dd></div></dl>
+          <button type="button" class="btn btn--blue" data-calc-go>계산 결과 보기</button>
+        </div>
+        <h2 class="tl__h">모델 정보</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>크기</dt><dd>파일을 열면 표시됩니다</dd></div></dl>
+        <h2 class="tl__h">내려받기</h2>
+        <div class="tl__form">
+          <label>바꿀 형식<select data-to><option value="stl" selected>STL (이진, 3D프린팅 표준)</option><option value="stla">STL (문자)</option><option value="obj">OBJ</option><option value="3mf">3MF (3D프린팅용, 압축됨)</option><option value="glb">GLB (웹 · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>부품<select data-each><option value="one">한 파일에 모두 담기</option><option value="each">부품마다 따로 (ZIP 하나로 묶음)</option></select></label>
+          <label>원본 단위<select data-scale><option value="1">mm (대부분의 STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>크기 (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>가장 긴 변 (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="파일을 열면 표시"></label></div>
+          <label>압축<select data-pack><option value="none">압축 안 함</option><option value="zip">ZIP으로 압축</option></select></label>
+          <label>분할 <small>(큰 파일을 나눠 받기)</small><select data-split><option value="0">나누지 않음</option><option value="10">10 MB 씩</option><option value="25">25 MB 씩</option><option value="50">50 MB 씩</option><option value="100">100 MB 씩</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>변환해서 내려받기</button>
+          <button type="button" class="btn btn--ghost" data-png>화면을 PNG로 저장</button>
+        </div>
+        <p class="tl__small">3MF · OBJ · GLB · 문자 STL은 부품을 나눈 채로 한 파일에 담깁니다. 분할한 파일은 반디집 · 7-Zip 에서 첫 파일(.001)을 열면 하나로 합쳐집니다.</p>
+        </details>
+        <div class="tl__next">
+          <b>3D 프린팅은 유어팀에서 합리적이고 전문적으로 진행하세요</b>
+          <p>출력 전에 모델 파일의 문제점을 검토해 피드백을 드리고, 바로잡은 모델로 출력까지 진행합니다. 크기와 부피는 견적 문의서에 미리 채워 드립니다.</p>
+          <a class="btn btn--blue" href="/3d-printing/#quote">파일 검토 · 출력 견적 받기</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">무엇을 비교하나요?</h2>
+    <p class="lead">같은 모델이라도 만드는 방법에 따라 가격과 기간이 크게 달라집니다. 유어팀은 직접 운영하는 장비와 제휴 공장의 선택지를 모두 계산해 한 화면에 나란히 놓습니다.</p>
+    <div class="tl__fmt"><table><thead><tr><th scope="col">선택지</th><th scope="col">어떤 경우</th><th scope="col">받는 기간</th></tr></thead><tbody>
+<tr><th scope="row">유어팀 FDM (PLA · PETG · ABS · ASA · TPU)</th><td>시제품 · 지그 · 굿즈 · 큰 부품, 가장 경제적</td><td>보통 3~7일</td></tr>
+<tr><th scope="row">유어팀 SLA 레진</th><td>매끈하고 섬세한 모델, 피규어</td><td>보통 3~7일</td></tr>
+<tr><th scope="row">제휴 생산: 나일론 (SLS · MJF)</th><td>튼튼한 기능 부품 · 스냅 결합</td><td>보통 10~18일</td></tr>
+<tr><th scope="row">제휴 생산: 금속 (316L · 티타늄 · 알루미늄)</th><td>금속 시제품 · 강도가 필요한 부품</td><td>보통 10~18일</td></tr>
+<tr><th scope="row">제휴 생산: 풀컬러 · 투명 레진</th><td>색이 있는 모형 · 속이 비치는 부품</td><td>보통 10~18일</td></tr>
+</tbody></table></div>
+    <h3 class="tl__h3">이렇게 계산합니다</h3>
+    <ol class="tl__steps">
+      <li>파일을 브라우저에서 열어 크기 · 부피 · 겉넓이를 잽니다.</li>
+      <li>유어팀 장비 가격은 실제로 쓰이는 재료 무게(그램)로 계산합니다.</li>
+      <li>제휴 생산 가격은 공장의 실시간 가격에 국제 배송비 · 관부가세를 더한 금액입니다.</li>
+      <li>가장 저렴한 · 가장 빠른 · 유어팀 추천 선택을 골라 드립니다. 최종 금액은 파일 검토 후 확정합니다.</li>
+    </ol>
+    <p class="tl__small" style="margin-top:12px">이 비교는 유어팀이 만들 수 있는 방법들끼리의 비교입니다. 다른 업체의 가격을 가져오지 않습니다.</p>
+  </div>
+</section>
+<section class="sec sec--soft" id="why">
+  <div class="wrap">
+    <h2 class="h2">견적 비교 후 유어팀에 맡기면</h2>
+    <ul class="sp-uses">
+      <li><b>출력 전 파일 검토</b><span>구멍 · 얇은 벽 · 받침이 필요한 곳을 먼저 짚어 실패 비용을 줄입니다.</span></li>
+      <li><b>한곳에서 모든 방식</b><span>FDM · SLA부터 나일론 · 금속까지 견적 · 결제 · 배송 조회를 한 번에.</span></li>
+      <li><b>빠른 출고</b><span>직접 운영하는 장비 41대로 보통 3~7일 안에 출고합니다.</span></li>
+      <li><b>투명한 가격</b><span>배송비 · 관부가세까지 넣은 금액을 먼저 보여 드립니다.</span></li>
+    </ul>
+  </div>
+</section>
+<section class="sec" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>3D프린팅 가격은 어떻게 정해지나요?</summary><div class="acc__body"><p>직접 출력은 실제로 쓰이는 재료 무게(그램)와 소재로 정해지고, 제휴 생산은 공장 가격에 국제 배송비 · 관부가세가 더해집니다. 같은 모델이라도 방식과 소재에 따라 몇 배까지 차이 나므로 위 견적 비교로 한 번에 확인해 보세요.</p></div></details>
+      <details><summary><span class="l">Q2</span>견적 비교 결과가 최종 금액인가요?</summary><div class="acc__body"><p>자동 계산한 예상 금액입니다. 파일을 검토해 출력 가능 여부와 후가공을 확인한 뒤 확정 금액이 적힌 견적서를 보내 드립니다.</p></div></details>
+      <details><summary><span class="l">Q3</span>가장 싼 선택과 추천이 다른 이유는?</summary><div class="acc__body"><p>유어팀 추천은 직접 출력해 품질을 확인할 수 있고 기간이 짧은 선택입니다. 강도 · 소재 조건이 있으면 상담에서 함께 정합니다.</p></div></details>
+      <details><summary><span class="l">Q4</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>모델 분석과 직접 출력 가격은 브라우저 안에서 계산합니다. 제휴 생산 가격을 계산할 때만 공장 가격 조회를 위해 모델이 전송됩니다.</p></div></details>
+      <details><summary><span class="l">Q5</span>3D 파일이 없어도 되나요?</summary><div class="acc__body"><p>사진 · 스케치 · 치수만 보내 주셔도 3D 모델링부터 견적해 드립니다.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec sec--tight" id="more">
+  <div class="wrap">
+    <p class="muted">함께 보기: <a href="/3d-printing/">3D프린팅 제작</a> · <a href="/3d-printing/nylon/">나일론 3D프린팅</a> · <a href="/3d-printing/metal/">금속 3D프린팅</a> · <a href="/3d-printing/clear-resin/">투명 · 고정밀 레진</a> · <a href="/3d-tools/print-weight/">무게 계산기</a></p>
+  </div>
+</section>
