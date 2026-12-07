@@ -1,4 +1,4 @@
-// 홈페이지 제작 서비스 사이트(/service) — 움직임 · 메뉴. 유어팀 사이트(ur-team-site/assets/js/site.js)에서 가져왔다.
+// 홈페이지 제작 서비스 사이트(/service), 움직임 · 메뉴. 유어팀 사이트(ur-team-site/assets/js/site.js)에서 가져왔다.
 // 블로그용 공유 · 주소 복사는 이 사이트에 없어 뺐다. 라이브러리 없이 동작한다.
 (() => {
   const d = document, root = d.documentElement;
@@ -233,7 +233,7 @@
     syncMore();
     if (q.get("sent")) say(q.get("sent"), true);
     if (q.get("err")) say(q.get("err"), false);
-    // 어디서 왔는지(광고 링크의 utm, 들어오기 전 페이지) — 어떤 광고가 상담을 만들었는지 보려고
+    // 어디서 왔는지(광고 링크의 utm, 들어오기 전 페이지), 어떤 광고가 상담을 만들었는지 보려고
     for (const k of ["utm_source", "utm_medium", "utm_campaign"]) {
       const v = q.get(k) || sessionStorageGet(k);
       if (v) { sessionStorageSet(k, v); const el = f.querySelector(`[name="${k}"]`); if (el) el.value = v; }
@@ -316,7 +316,7 @@
         im.classList.toggle("is-on", on);
       });
       if (url) url.textContent = tabs[i].dataset.url || "";
-      // 화면이 바뀌고 조금 뒤 "새 신청" 알림이 뜬다 — 문의가 쌓이는 홈페이지라는 뜻
+      // 화면이 바뀌고 조금 뒤 "새 신청" 알림이 뜬다, 문의가 쌓이는 홈페이지라는 뜻
       if (toast) {
         toast.classList.remove("is-show"); clearTimeout(toastT);
         toastT = setTimeout(() => {

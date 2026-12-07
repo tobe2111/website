@@ -1,4 +1,4 @@
-// 프랜차이즈 가맹점 모집 랜딩페이지 — 섹션 카탈로그 · 기본값 · 렌더러
+// 프랜차이즈 가맹점 모집 랜딩페이지, 섹션 카탈로그 · 기본값 · 렌더러
 //
 // 상인회 홈(homeLayout.js)과 목적이 다르다. 상인회 홈은 "이미 온 사람에게 정보를 준다",
 // 이 화면은 "처음 온 사람의 연락처를 받는다"(DB 수집)가 유일한 목표다.
@@ -20,7 +20,7 @@ export function splitLines(v, cols = 3) {
     });
 }
 
-// 이미지 주소는 관리자가 직접 붙여 넣는다 — https 외부 주소와 우리 경로만 허용.
+// 이미지 주소는 관리자가 직접 붙여 넣는다, https 외부 주소와 우리 경로만 허용.
 // javascript: · data: 를 그대로 background-image 에 넣으면 그게 곧 주입 통로가 된다.
 export function safeSrc(v) {
   const s = String(v || "").trim();
@@ -32,7 +32,7 @@ export function safeSrc(v) {
 
 const nl2br = (v) => esc(v).replace(/\n/g, "<br />");
 
-// 섹션 카탈로그 — 관리자 편집 화면이 이 정의만 보고 자동으로 만들어진다.
+// 섹션 카탈로그, 관리자 편집 화면이 이 정의만 보고 자동으로 만들어진다.
 // type: text | textarea | lines | bool | image (주소 입력 + 파일 업로드)
 export const LANDING_CATALOG = {
   hero: {
@@ -49,7 +49,7 @@ export const LANDING_CATALOG = {
   },
   ticker: {
     label: "흐르는 띠 (핵심 숫자)",
-    fields: [{ key: "items", label: "문구 — 한 줄에 하나", type: "lines", cols: 1, placeholder: "가맹점 240호점 돌파\n창업비용 4,900만원부터\n본사 직영 물류" }],
+    fields: [{ key: "items", label: "문구, 한 줄에 하나", type: "lines", cols: 1, placeholder: "가맹점 240호점 돌파\n창업비용 4,900만원부터\n본사 직영 물류" }],
   },
   why: {
     label: "브랜드 소개 (왜 우리인가)",
@@ -65,7 +65,7 @@ export const LANDING_CATALOG = {
     fields: [
       { key: "title", label: "제목", type: "text" },
       { key: "lead", label: "설명", type: "textarea" },
-      { key: "items", label: "강점 — 한 줄에 하나 · 제목 | 설명", type: "lines", cols: 2, placeholder: "검증된 레시피 | 3일 교육으로 누구나 동일한 맛을 냅니다\n본사 직배송 | 원가를 고정해 마진이 흔들리지 않습니다" },
+      { key: "items", label: "강점, 한 줄에 하나 · 제목 | 설명", type: "lines", cols: 2, placeholder: "검증된 레시피 | 3일 교육으로 누구나 동일한 맛을 냅니다\n본사 직배송 | 원가를 고정해 마진이 흔들리지 않습니다" },
     ],
   },
   reviews: {
@@ -73,7 +73,7 @@ export const LANDING_CATALOG = {
     fields: [
       { key: "title", label: "제목", type: "text" },
       { key: "lead", label: "설명", type: "textarea" },
-      { key: "items", label: "후기 — 한 줄에 하나 · 내용 | 작성자", type: "lines", cols: 2, placeholder: "혼자서도 돌아가는 매장이라 처음 창업인데도 버틸 수 있었습니다 | 수원 영통점 김○○ 점주" },
+      { key: "items", label: "후기, 한 줄에 하나 · 내용 | 작성자", type: "lines", cols: 2, placeholder: "혼자서도 돌아가는 매장이라 처음 창업인데도 버틸 수 있었습니다 | 수원 영통점 김○○ 점주" },
     ],
   },
   menu: {
@@ -81,7 +81,7 @@ export const LANDING_CATALOG = {
     fields: [
       { key: "title", label: "제목", type: "text" },
       { key: "lead", label: "설명", type: "textarea" },
-      { key: "items", label: "메뉴 — 한 줄에 하나 · 이름 | 가격 | 사진주소", type: "lines", cols: 3, placeholder: "대표 삼겹살 | 12,000원 | https://…/photo.jpg" },
+      { key: "items", label: "메뉴, 한 줄에 하나 · 이름 | 가격 | 사진주소", type: "lines", cols: 3, placeholder: "대표 삼겹살 | 12,000원 | https://…/photo.jpg" },
     ],
   },
   process: {
@@ -89,14 +89,14 @@ export const LANDING_CATALOG = {
     fields: [
       { key: "title", label: "제목", type: "text" },
       { key: "lead", label: "설명", type: "textarea" },
-      { key: "items", label: "단계 — 한 줄에 하나 · 제목 | 설명", type: "lines", cols: 2, placeholder: "가맹 상담 | 전화·방문 상담으로 조건을 확인합니다\n상권 분석 | 후보 자리의 유동인구·경쟁 현황을 봅니다" },
+      { key: "items", label: "단계, 한 줄에 하나 · 제목 | 설명", type: "lines", cols: 2, placeholder: "가맹 상담 | 전화·방문 상담으로 조건을 확인합니다\n상권 분석 | 후보 자리의 유동인구·경쟁 현황을 봅니다" },
     ],
   },
   cost: {
     label: "비용 표",
     fields: [
       { key: "title", label: "제목", type: "text" },
-      { key: "items", label: "항목 — 한 줄에 하나 · 항목 | 금액 | 비고", type: "lines", cols: 3, placeholder: "가맹비 | 1,000만원 | 부가세 별도\n교육비 | 300만원 | 2인 기준" },
+      { key: "items", label: "항목, 한 줄에 하나 · 항목 | 금액 | 비고", type: "lines", cols: 3, placeholder: "가맹비 | 1,000만원 | 부가세 별도\n교육비 | 300만원 | 2인 기준" },
       { key: "note", label: "표 아래 안내", type: "text" },
       { key: "locked", label: "상담 신청 전에는 흐리게 가리기", type: "bool" },
     ],
@@ -109,10 +109,10 @@ export const LANDING_CATALOG = {
       { key: "buttonLabel", label: "버튼 문구", type: "text" },
       { key: "regionLabel", label: "지역 칸 이름", type: "text" },
       { key: "budgetLabel", label: "예산·구분 칸 이름", type: "text" },
-      { key: "budgets", label: "예산·구분 선택지 — 한 줄에 하나", type: "lines", cols: 1, placeholder: "5천만원 이하\n5천~1억\n1억 이상" },
-      { key: "extras", label: "추가 질문 — 한 줄에 하나 · 질문 | 종류(글·선택·연락처) | 선택지(;로 구분)", type: "lines", cols: 3,
+      { key: "budgets", label: "예산·구분 선택지, 한 줄에 하나", type: "lines", cols: 1, placeholder: "5천만원 이하\n5천~1억\n1억 이상" },
+      { key: "extras", label: "추가 질문, 한 줄에 하나 · 질문 | 종류(글·선택·연락처) | 선택지(;로 구분)", type: "lines", cols: 3,
         placeholder: "희망 오픈 시기 | 선택 | 3개월 내;6개월 내;미정\n보유 점포 유무 | 글 |" },
-      { key: "funnels", label: "유입 경로 선택지 — 한 줄에 하나", type: "lines", cols: 1, placeholder: "네이버 검색\n인스타그램\n지인 소개" },
+      { key: "funnels", label: "유입 경로 선택지, 한 줄에 하나", type: "lines", cols: 1, placeholder: "네이버 검색\n인스타그램\n지인 소개" },
     ],
   },
   stores: {
@@ -126,7 +126,7 @@ export const LANDING_CATALOG = {
     label: "자주 묻는 질문",
     fields: [
       { key: "title", label: "제목", type: "text" },
-      { key: "items", label: "문답 — 한 줄에 하나 · 질문 | 답변", type: "lines", cols: 2, placeholder: "외식업 경험이 없어도 되나요? | 점주의 70%가 첫 창업입니다. 3일 교육과 오픈 동행으로 시작합니다." },
+      { key: "items", label: "문답, 한 줄에 하나 · 질문 | 답변", type: "lines", cols: 2, placeholder: "외식업 경험이 없어도 되나요? | 점주의 70%가 첫 창업입니다. 3일 교육과 오픈 동행으로 시작합니다." },
     ],
   },
   notices: {
@@ -145,9 +145,9 @@ export const LANDING_CATALOG = {
 
 export const LANDING_TYPES = Object.keys(LANDING_CATALOG);
 
-// 기본 구성 — 관리자가 아무것도 손대지 않아도 팔리는 한 장이 나와야 한다.
+// 기본 구성, 관리자가 아무것도 손대지 않아도 팔리는 한 장이 나와야 한다.
 // 문구는 업종 프리셋(kinds.js PRESETS)에서 가져온다. 업종을 늘릴 때 이 함수는 손대지 않는다.
-// 숫자는 넣지 않는다 — 확인하지 않은 숫자가 기본값으로 박제되면 거짓말이 된다.
+// 숫자는 넣지 않는다, 확인하지 않은 숫자가 기본값으로 박제되면 거짓말이 된다.
 // 흐르는 띠만 문자열 한 덩어리라 presetText 의 "구역.키" 경로에 맞지 않는다
 const tickerOf = (preset, n) => {
   const raw = (PRESETS[preset] && PRESETS[preset].ticker) || PRESETS[DEFAULT_PRESET].ticker || "";
@@ -157,7 +157,7 @@ export function defaultLandingLayout(brandName = "우리 브랜드", preset = DE
   const n = brandName || "우리 브랜드";
   const t = (path, fb = "") => String(presetText(preset, path, fb)).replace(/\{name\}/g, n);
   const T = termsOf(preset);
-  // 업종이 기본으로 꺼 두는 칸 — 병원의 '후기'처럼 그 업종에서는 써서는 안 되는 칸이 있다
+  // 업종이 기본으로 꺼 두는 칸, 병원의 '후기'처럼 그 업종에서는 써서는 안 되는 칸이 있다
   const off = new Set((PRESETS[preset] && PRESETS[preset].off) || []);
   return [
     { type: "hero", enabled: true, eyebrow: t("hero.eyebrow"), title: t("hero.title"), highlight: t("hero.highlight"),
@@ -187,7 +187,7 @@ export function parseLandingLayout(json, brandName, preset = DEFAULT_PRESET) {
     if (!Array.isArray(arr) || arr.length === 0) return defaultLandingLayout(brandName, preset);
     const out = arr.filter((s) => s && LANDING_CATALOG[s.type]);
     if (!out.length) return defaultLandingLayout(brandName, preset);
-    // 나중에 추가된 섹션은 기본값에서 가져와 뒤에 붙인다 — 저장해 둔 구성이 옛 버전이라고 화면이 비면 안 된다
+    // 나중에 추가된 섹션은 기본값에서 가져와 뒤에 붙인다, 저장해 둔 구성이 옛 버전이라고 화면이 비면 안 된다
     const have = new Set(out.map((s) => s.type));
     for (const sec of defaultLandingLayout(brandName, preset)) if (!have.has(sec.type)) out.push(sec);
     return preset && preset !== DEFAULT_PRESET ? replaceBorrowedCopy(out, brandName, preset) : out;
@@ -197,8 +197,8 @@ export function parseLandingLayout(json, brandName, preset = DEFAULT_PRESET) {
 }
 
 // 예전에는 업종 문구가 빈 칸을 프랜차이즈 문구로 메웠다. 그때 저장된 병원·헬스장 랜딩에는
-// "창업의 벽을 낮추는 네 가지" 같은 남의 업종 문장이 그대로 들어 있다. 관리자가 손대지 않은 칸 —
-// 프랜차이즈 기본값과 글자 하나까지 같은 칸 — 만 그 업종의 문구로 바꾼다. 고친 칸은 건드리지 않는다.
+// "창업의 벽을 낮추는 네 가지" 같은 남의 업종 문장이 그대로 들어 있다. 관리자가 손대지 않은 칸,
+// 프랜차이즈 기본값과 글자 하나까지 같은 칸, 만 그 업종의 문구로 바꾼다. 고친 칸은 건드리지 않는다.
 function replaceBorrowedCopy(layout, brandName, preset) {
   const franchise = new Map(defaultLandingLayout(brandName, DEFAULT_PRESET).map((s) => [s.type, s]));
   const own = new Map(defaultLandingLayout(brandName, preset).map((s) => [s.type, s]));
@@ -216,7 +216,7 @@ export const serializeLandingLayout = (arr) => JSON.stringify(arr);
 
 // ----- 렌더링 -----
 // deps: { assoc, base, storesHtml, storeCount, noticesHtml, turnstile, flash, utm, variant }
-// 고정 하단 바는 여기서 만들지 않는다 — 랜딩뿐 아니라 매장·공지 같은 하위 페이지에도 있어야 해서
+// 고정 하단 바는 여기서 만들지 않는다, 랜딩뿐 아니라 매장·공지 같은 하위 페이지에도 있어야 해서
 // render.js 의 layout() 이 프랜차이즈 조직의 모든 화면에 붙인다.
 export function renderLanding(layout, deps) {
   const on = layout.filter((s) => s.enabled);
@@ -347,7 +347,7 @@ function processSection(s) {
 function costSection(s, deps) {
   const items = splitLines(s.items, 3);
   if (!items.length) return "";
-  // 가린 표에도 진짜 금액을 심어 두면 소스만 열어도 다 보인다 — 가릴 때는 값 자체를 보내지 않는다.
+  // 가린 표에도 진짜 금액을 심어 두면 소스만 열어도 다 보인다, 가릴 때는 값 자체를 보내지 않는다.
   const locked = !!s.locked;
   const rows = items.map(([label, amount, memo]) => `<tr>
     <th scope="row">${esc(label)}</th>
@@ -366,12 +366,12 @@ function costSection(s, deps) {
 }
 
 // 업종별 추가 질문. 고정 칸(성함·연락처·지역·예산)에 없는 것을 관리자가 직접 정의한다.
-// 이름은 q1·q2… 로 보내고 라벨은 서버가 정의에서 다시 읽는다 — 폼에서 온 라벨을 그대로 믿으면
+// 이름은 q1·q2… 로 보내고 라벨은 서버가 정의에서 다시 읽는다, 폼에서 온 라벨을 그대로 믿으면
 // 아무 문자열이나 상담 DB 의 열 이름이 된다.
 export function extraDefs(sec) {
   return splitLines(sec && sec.extras, 3)
     .filter(([label]) => label)
-    .slice(0, 8) // 상한 — 폼이 길어질수록 신청률은 떨어진다
+    .slice(0, 8) // 상한, 폼이 길어질수록 신청률은 떨어진다
     .map(([label, type, opts], i) => ({
       name: `q${i + 1}`, label,
       type: /선택/.test(type) ? "select" : /연락|전화|번호/.test(type) ? "tel" : "text",

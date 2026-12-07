@@ -1,8 +1,8 @@
-// 네이버 검색광고 API — 운영사가 '승인'한 추천 한 건을 실제 광고에 반영한다(입찰가 · 끄기 · 제외 키워드).
+// 네이버 검색광고 API, 운영사가 '승인'한 추천 한 건을 실제 광고에 반영한다(입찰가 · 끄기 · 제외 키워드).
 //
 // 자동으로 바꾸지 않는다. 운영사가 화면에서 바뀔 값(전 → 후)을 보고 확인을 누를 때만 부른다(ads.js applyAction).
 // 호출 모양은 네이버 공식 예제(naver/searchad-apidoc · python-sample/examples/ad_management_sample.py)를 따른다:
-//   서명 = base64(HMAC-SHA256(비밀키, `${밀리초}.${METHOD}.${경로}`)) — 경로에 물음표 뒤(쿼리)는 넣지 않는다.
+//   서명 = base64(HMAC-SHA256(비밀키, `${밀리초}.${METHOD}.${경로}`)), 경로에 물음표 뒤(쿼리)는 넣지 않는다.
 //   키워드는 GET 으로 받은 객체를 고쳐 PUT /ncc/keywords?fields=… 에 [객체] 배열로 보낸다.
 //   광고그룹 · 광고는 GET 객체를 고쳐 PUT /ncc/adgroups/{id}?fields=… · /ncc/ads/{id}?fields=… 에 객체 그대로.
 // 열쇠: NAVER_ADS_API_KEY · NAVER_ADS_SECRET · NAVER_ADS_CUSTOMER_ID (워커 Secret 또는 운영사 콘솔 열쇠 칸, keys.js)
@@ -18,8 +18,8 @@ export const naverAdsReady = (env, creds) =>
 // ---------- 광고 계정별 키 잠금 ----------
 // 잠금 열쇠는 ADS_CREDS_SECRET → SESSION_SECRET 에서 파생 (billing.js 와 같은 방식, 다른 이름표).
 // ⚠️ SESSION_SECRET 이 워커 Secret 이 아니라 D1 에 자동 생성된 값이면 열쇠도 같은 DB 에 있으므로,
-//    DB 사본이 새면 키도 열 수 있다 — 콘솔이 이 경우 경고한다 (워커 Secret 으로 옮기면 안전).
-// 잠근 값은 그 광고주 번호에 묶인다(AES-GCM 추가 데이터) — 다른 고객 줄로 옮겨 붙이면 열리지 않음.
+//    DB 사본이 새면 키도 열 수 있다, 콘솔이 이 경우 경고한다 (워커 Secret 으로 옮기면 안전).
+// 잠근 값은 그 광고주 번호에 묶인다(AES-GCM 추가 데이터), 다른 고객 줄로 옮겨 붙이면 열리지 않음.
 async function credsKey(env) {
   const secret = String((env && (env.ADS_CREDS_SECRET || env.SESSION_SECRET)) || "");
   if (!secret) throw new Error("잠금 열쇠가 없습니다(SESSION_SECRET).");
@@ -36,7 +36,7 @@ export async function sealCreds(env, { apiKey, secret }, customerId) {
 }
 export async function openCreds(env, sealed, customerId) {
   const s = String(sealed || "");
-  if (!s.startsWith("v2.")) return null;                       // v1(광고주 번호에 안 묶인 것)은 열지 않음 — 다시 넣어야 함
+  if (!s.startsWith("v2.")) return null;                       // v1(광고주 번호에 안 묶인 것)은 열지 않음, 다시 넣어야 함
   try {
     const buf = bytesFromB64u(s.slice(3));
     const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12), additionalData: aad(customerId) }, await credsKey(env), buf.slice(12));
@@ -48,7 +48,7 @@ export async function openCreds(env, sealed, customerId) {
 export async function signNaver(secret, ts, method, path) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", key, enc.encode(`${ts}.${method}.${path}`));
-  // 표준 base64 (네이버 예제와 같다) — base64url 을 되돌린다
+  // 표준 base64 (네이버 예제와 같다), base64url 을 되돌린다
   const u = b64uFromBytes(sig).replace(/-/g, "+").replace(/_/g, "/");
   return u + "===".slice((u.length + 3) % 4);
 }
@@ -113,19 +113,19 @@ export function putObject(env, cid, level, obj, field, opts = {}) {
   return naverCall(env, cid, "PUT", `${PATHS[level]}/${id}`, { ...opts, query: `fields=${field}`, body: obj });
 }
 
-// 새 키워드 등록 — 공식 예제와 같은 모양: POST /ncc/keywords?nccAdgroupId=… 에 [{keyword}] (서명 경로는 /ncc/keywords)
+// 새 키워드 등록, 공식 예제와 같은 모양: POST /ncc/keywords?nccAdgroupId=… 에 [{keyword}] (서명 경로는 /ncc/keywords)
 export const createKeyword = (env, cid, adgroupId, keyword, opts = {}) =>
   naverCall(env, cid, "POST", "/ncc/keywords", { ...opts, query: `nccAdgroupId=${encodeURIComponent(adgroupId)}`, body: [{ keyword }] });
 
-// 새 광고 문구 — 같은 광고그룹의 기존 광고 객체를 본떠(type · 연결 URL 등 그대로) 제목 · 설명만 바꿔 만든다.
+// 새 광고 문구, 같은 광고그룹의 기존 광고 객체를 본떠(type · 연결 URL 등 그대로) 제목 · 설명만 바꿔 만든다.
 // ⚠️ 실제 계정으로 확인 전. 거절되면 '직접 등록' 안내.
 export function createAdLike(env, cid, base, headline, description, opts = {}) {
   const ad = { ...(base.ad || {}), headline, description };
   return naverCall(env, cid, "POST", "/ncc/ads", { ...opts, body: { type: base.type, nccAdgroupId: base.nccAdgroupId, ad } });
 }
 
-// 확장소재 — 광고그룹에 붙은 것 읽기 · 홍보문구 새로 달기. 모양은 실제 계정의 응답에서 확인한 것
-// (PROMOTION adExtension={basicText, additionalText}). ⚠️ 등록 호출은 실제 계정으로 확인 전 — 거절되면 '직접 등록' 안내
+// 확장소재, 광고그룹에 붙은 것 읽기 · 홍보문구 새로 달기. 모양은 실제 계정의 응답에서 확인한 것
+// (PROMOTION adExtension={basicText, additionalText}). ⚠️ 등록 호출은 실제 계정으로 확인 전, 거절되면 '직접 등록' 안내
 export const listExtensions = (env, cid, adgroupId, opts = {}) => (!NAVER_ID.test(String(adgroupId || "")) ? Promise.resolve(badId(adgroupId))
   : naverCall(env, cid, "GET", "/ncc/ad-extensions", { ...opts, query: `ownerId=${encodeURIComponent(adgroupId)}` }));
 export const createPromotion = (env, cid, adgroupId, basicText, additionalText, opts = {}) =>
@@ -133,12 +133,12 @@ export const createPromotion = (env, cid, adgroupId, basicText, additionalText, 
   naverCall(env, cid, "POST", "/ncc/ad-extensions", { ...opts, body: { customerId: Number(cid), ownerId: adgroupId, type: "PROMOTION",
     adExtension: { basicText, ...(additionalText ? { additionalText } : {}) } } });
 
-// 제외 키워드 지우기 (되돌리기) — ⚠️ 등록과 같은 엔드포인트의 GET · DELETE (확인 안 됨). 실패하면 화면이 '직접 지우기' 안내를 보인다.
+// 제외 키워드 지우기 (되돌리기), ⚠️ 등록과 같은 엔드포인트의 GET · DELETE (확인 안 됨). 실패하면 화면이 '직접 지우기' 안내를 보인다.
 export const listRestrictedKeywords = (env, cid, adgroupId, opts = {}) =>
   naverCall(env, cid, "GET", `/ncc/adgroups/${adgroupId}/restricted-keywords`, { ...opts, query: "type=KEYWORD_PLUS_RESTRICT" });
 export const deleteRestrictedKeywords = (env, cid, adgroupId, ids, opts = {}) =>
   naverCall(env, cid, "DELETE", `/ncc/adgroups/${adgroupId}/restricted-keywords`, { ...opts, query: `ids=${ids.map(encodeURIComponent).join(",")}` });
-// 제외 키워드 — ⚠️ 공식 예제에 없는 엔드포인트다(확인 안 됨). 거절되면 화면이 '직접 등록' 안내와 복사할 목록을 보인다.
+// 제외 키워드, ⚠️ 공식 예제에 없는 엔드포인트다(확인 안 됨). 거절되면 화면이 '직접 등록' 안내와 복사할 목록을 보인다.
 export const addRestrictedKeyword = (env, cid, adgroupId, keyword, opts = {}) =>
   naverCall(env, cid, "POST", `/ncc/adgroups/${adgroupId}/restricted-keywords`,
     { ...opts, body: [{ nccAdgroupId: adgroupId, keyword, type: "KEYWORD_PLUS_RESTRICT" }] });

@@ -1,4 +1,4 @@
-// 물품 지급대장 — 한 사람에 한 장씩 받고, 관리자가 대장으로 모아 찍는다.
+// 물품 지급대장, 한 사람에 한 장씩 받고, 관리자가 대장으로 모아 찍는다.
 //
 // 이 검사가 지키는 것은 하나다: **양식이 바뀌지 않는 것**.
 // 재단이 내려준 종이의 문구·칸 이름이 한 글자라도 달라지면 제출본이 반려되고,
@@ -22,7 +22,7 @@ async function post(env, j, u, f, csrfFrom) {
   absorb(j, r); return r;
 }
 
-// 재단 양식에서 그대로 옮겨 온 문구 — 이 목록이 곧 계약이다.
+// 재단 양식에서 그대로 옮겨 온 문구, 이 목록이 곧 계약이다.
 const 원문 = [
   "물품(쿠폰, 경품, 기념품) 지급대장",
   "개인정보 수집·이용·제공동의서",
@@ -38,7 +38,7 @@ const 원문 = [
   "사업지원종료 후 5년간",
 ];
 
-test("지급 동의서 서식 — 재단 문구가 한 글자도 바뀌지 않았다", () => {
+test("지급 동의서 서식, 재단 문구가 한 글자도 바뀌지 않았다", () => {
   const t = BUILTIN.find((x) => x.id === "b-payout");
   assert.ok(t, "b-payout 서식이 있어야 한다");
   assert.equal(t.only, "merchant", "상인회에서만 보인다");
@@ -48,7 +48,7 @@ test("지급 동의서 서식 — 재단 문구가 한 글자도 바뀌지 않�
   assert.ok(t.body.includes("지급받으실 수 없습니다."), "거부 시 결과 안내");
   // 사람마다 달라지는 값
   assert.deepEqual(extractVars(t.body), ["상권명", "사업명", "품목", "지급일", "성명", "연락처", "생년월일", "수량"]);
-  // 동의는 두 갈래를 따로 받아야 한다 — 하나로 묶으면 제3자 제공까지 한 번에 동의시킨 것이 된다
+  // 동의는 두 갈래를 따로 받아야 한다, 하나로 묶으면 제3자 제공까지 한 번에 동의시킨 것이 된다
   const checks = t.fields.filter((f) => f.kind === "check");
   assert.equal(checks.length, 2, "수집·이용 / 제3자 제공 각각");
   assert.ok(checks.every((c) => c.required === 1));
@@ -62,7 +62,7 @@ test("대장: 서명한 사람만 연번 순으로, 여덟 줄마다 장을 넘�
   await D.createUser(env.DB, { email: "office@m.kr", passwordHash: ad.hash, salt: ad.salt, name: "총무", role: "ADMIN", associationId: a.id });
   const tpl = BUILTIN.find((x) => x.id === "b-payout");
 
-  // 아홉 사람 — 여덟 줄이 한 장이므로 두 장이 나와야 한다. 그중 한 명은 아직 서명 전.
+  // 아홉 사람, 여덟 줄이 한 장이므로 두 장이 나와야 한다. 그중 한 명은 아직 서명 전.
   const people = Array.from({ length: 9 }, (_, i) => ({
     name: `수령자${i + 1}`, phone: `0101000${String(1000 + i)}`, birth: `9001${String(10 + i)}`, qty: "1",
   }));
@@ -71,7 +71,7 @@ test("대장: 서명한 사람만 연번 순으로, 여덟 줄마다 장을 넘�
   for (const p of people) {
     seq++;
     const vars = { 상권명: "방배카페골목", 사업명: "2026 상권활성화 사업", 품목: "온누리상품권", 지급일: "`26.09.01", 성명: p.name, 연락처: "010-1000-" + String(1000 + seq), 생년월일: p.birth, 수량: p.qty };
-    const doc = await D.createDocument(env.DB, { associationId: a.id, title: `물품 지급 동의서 — ${p.name}`,
+    const doc = await D.createDocument(env.DB, { associationId: a.id, title: `물품 지급 동의서, ${p.name}`,
       body: fillVars(tpl.body, vars), contentHash: await contentHash(fillVars(tpl.body, vars)), createdBy: null, draft: 0 });
     await D.addBatchRow(env.DB, batch.id, { seq, name: p.name, phone: p.phone, email: "", org: "", vars, status: "sent", note: "" });
     const rows = await D.listBatchRows(env.DB, batch.id);
@@ -85,7 +85,7 @@ test("대장: 서명한 사람만 연번 순으로, 여덟 줄마다 장을 넘�
     ]);
     const fs = await D.listFields(env.DB, doc.id);
     for (const f of fs) {
-      // 세 번째 사람은 제3자 제공에 동의하지 않았다 — 대장에 그대로 나와야 한다
+      // 세 번째 사람은 제3자 제공에 동의하지 않았다, 대장에 그대로 나와야 한다
       if (f.kind === "check" && /제3자/.test(f.label) && seq === 3) continue;
       await D.setFieldValue(env.DB, { fieldId: f.id, documentId: doc.id, userId: 0,
         value: f.kind === "sign" ? "" : "1", image: f.kind === "sign" ? `sign-${seq}.png` : "", imageHash: "" });
@@ -111,9 +111,9 @@ test("대장: 서명한 사람만 연번 순으로, 여덟 줄마다 장을 넘�
 
   // ③ 동의 여부가 사람마다 따로 찍힌다
   assert.ok(h.includes("☑동  의"), "동의한 칸");
-  assert.ok(h.includes("☑미동의"), "동의하지 않은 칸 — 세 번째 사람의 제3자 제공");
+  assert.ok(h.includes("☑미동의"), "동의하지 않은 칸, 세 번째 사람의 제3자 제공");
 
-  // ④ 여덟 줄이 한 장 — 여덟 명이면 한 장이다
+  // ④ 여덟 줄이 한 장, 여덟 명이면 한 장이다
   assert.equal((h.match(/class="paper lg-paper"/g) || []).length, 1, "여덟 명은 한 장");
   assert.match(h, /1장/);
 });
@@ -139,7 +139,7 @@ test("대장: 아홉 명이 서명하면 두 장이 되고, 두 장 모두 머�
   await post(env, j, "http://localhost/t/market/login", { email: "office@m.kr", password: "admin1234" }, "http://localhost/t/market/login");
   const h = await (await get(env, j, `http://localhost/t/market/admin/bulk/${batch.id}/ledger`)).text();
   assert.equal((h.match(/class="paper lg-paper"/g) || []).length, 2, "아홉 명이면 두 장");
-  // 장마다 머리를 다시 얹는다 — 장이 흩어져도 각 장이 그대로 완결되어야 한다
+  // 장마다 머리를 다시 얹는다, 장이 흩어져도 각 장이 그대로 완결되어야 한다
   assert.equal((h.match(/물품\(쿠폰, 경품, 기념품\) 지급대장/g) || []).length, 2);
   assert.equal((h.match(/◆개인정보의 제3자 제공에 관한 사항/g) || []).length, 2);
   assert.match(h, /9곳 · 2장/);

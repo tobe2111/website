@@ -29,7 +29,7 @@ async function post(env, j, p, f, from) {
 }
 const MAP = "/t/bb/admin/members/map";
 
-// 카카오 로컬을 가로챈다 — 실제 지도에 붙지 않고 우리가 정한 답을 준다.
+// 카카오 로컬을 가로챈다, 실제 지도에 붙지 않고 우리가 정한 답을 준다.
 function stubKakao(docs) {
   const real = globalThis.fetch;
   globalThis.fetch = async (req, init) => {
@@ -187,7 +187,7 @@ test("확실한 가게는 붙고, 애매한 가게는 그대로 남는다", asyn
     assert.ok(after1.lat && after1.lng, "지도 핀이 찍힐 좌표가 안 들어갔다");
     const after2 = await D.getBusinessById(env.DB, vague.id);
     assert.equal(after2.map_url || "", "", "확신도 없이 붙였다");
-    // 가게는 못 특정했어도 주소가 있으면 지도 핀은 찍는다 — 특정하는 것과 지도에
+    // 가게는 못 특정했어도 주소가 있으면 지도 핀은 찍는다, 특정하는 것과 지도에
     // 보이는 것은 다른 일이다. 사진 가져오기는 여전히 안 된다(장소 페이지가 없으므로).
     assert.ok(html.includes("지도 핀만 찍었습니다") || html.includes("직접 고르세요"),
       "애매한 가게를 어떻게 했는지 화면이 말해 주지 않는다");
@@ -205,7 +205,7 @@ test("회장님이 채워 둔 값을 지도가 덮어쓰지 않는다", async ()
     await post(env, j, MAP, { after: "0" }, MAP);
     const after = await D.getBusinessById(env.DB, b.id);
     assert.equal(after.phone, "02-000-0000", "회장님이 적은 전화번호가 지워졌다");
-    assert.equal(after.hours, "09:00-21:00", "영업시간이 날아갔다 — 사장님이 보내 주신 값이다");
+    assert.equal(after.hours, "09:00-21:00", "영업시간이 날아갔다, 사장님이 보내 주신 값이다");
     assert.equal(after.map_url, "http://place.map.kakao.com/11", "연결은 돼야 한다");
   } finally { un(); }
 });
@@ -234,7 +234,7 @@ test("이미 붙은 가게는 다시 묻지 않는다", async () => {
   try {
     const j = await login(env);
     await post(env, j, MAP, { after: "0" }, MAP);
-    assert.equal(asked, 0, "이미 연결된 가게를 또 물었다 — 114곳이면 그만큼 낭비다");
+    assert.equal(asked, 0, "이미 연결된 가게를 또 물었다, 114곳이면 그만큼 낭비다");
     assert.equal((await D.getBusinessById(env.DB, b.id)).map_url, "http://place.map.kakao.com/99");
   } finally { un(); }
 });
@@ -321,7 +321,7 @@ test("로그인하지 않으면 열 수 없다", async () => {
 //
 // 실제로 난 사고입니다. 우리 골목이 어디인지 모른 채 이름만 보고 붙여서, 방배동 가게들이
 // 부천·광명·성수 지점에 연결됐습니다. 규칙은 고쳤지만 **이미 붙어 버린 것은 스스로 안
-// 풀립니다** — 지도 주소가 멀쩡히 들어 있어 '연결됨' 으로 세어지기 때문입니다.
+// 풀립니다**, 지도 주소가 멀쩡히 들어 있어 '연결됨' 으로 세어지기 때문입니다.
 async function withFar(env, a) {
   const p = await hashPassword("owner1234");
   const mk = async (name, lat, lng, phone) => {
@@ -356,7 +356,7 @@ test("골목에서 멀리 찍힌 가게를 화면이 먼저 짚어 준다", asyn
   } finally { stop(); }
 });
 
-test("연결 풀기는 먼 것만 푼다 — 골목 안 가게는 그대로 둔다", async () => {
+test("연결 풀기는 먼 것만 푼다, 골목 안 가게는 그대로 둔다", async () => {
   const env = makeEnv({ KAKAO_REST_KEY: "k" });
   const a = await seed(env);
   const ids = await withFar(env, a);
@@ -425,7 +425,7 @@ test("몇 줄 안 되면 동네를 짐작하지 않는다", () => {
 });
 
 test("손대지 않은 기본 지도중심은 우리 골목으로 쓰지 않는다", async () => {
-  // 이게 이 파일에서 가장 비싼 시험이다 — 이 한 줄 때문에 69곳이 안 붙었다.
+  // 이게 이 파일에서 가장 비싼 시험이다, 이 한 줄 때문에 69곳이 안 붙었다.
   const env = makeEnv();                       // 지도 열쇠 없음 → 주소로 좌표를 못 구한다
   const a = await D.createAssociation(env.DB, { slug: "zz", name: "주소없는상인회", kind: "merchant" });
   const c = await streetCenter(env, env.DB, a);
@@ -477,7 +477,7 @@ test("기준점을 찾았으면 어디를 기준으로 삼았는지 적어 준�
 // ── 카카오와 네이버가 여는 문이 다르다 ─────────────────────────────────
 //
 // 실제로 난 일: 지도 연결이 35곳쯤에서 더 안 늘었다. 화면은 "열쇠 있음" 으로만 보였다.
-// 그런데 **지도 주소(장소 페이지)를 주는 곳은 카카오뿐**이다 — 네이버 지역검색의 link 는
+// 그런데 **지도 주소(장소 페이지)를 주는 곳은 카카오뿐**이다, 네이버 지역검색의 link 는
 // 그 가게 홈페이지지 지도 페이지가 아니다. 주소를 좌표로 바꾸는 창구도 카카오에만 있다.
 // 카카오 없이 네이버만 있으면 검색은 되는데 연결도 사진도 거의 안 되는데, 화면이
 // 그 말을 안 하면 회장님 눈에는 그냥 "안 늘어나네" 로만 보인다.
@@ -488,7 +488,7 @@ test("어떤 열쇠가 무엇을 여는지 가른다", () => {
     { kakao: true, naver: false, ncp: false, any: true, canLink: true, canGeocode: true });
   const naverOnly = mapKeys({ NAVER_SEARCH_ID: "i", NAVER_SEARCH_SECRET: "s" });
   assert.equal(naverOnly.any, true, "검색은 된다");
-  assert.equal(naverOnly.canLink, false, "그런데 지도 주소는 못 얻는다 — 사진이 여기 걸려 있다");
+  assert.equal(naverOnly.canLink, false, "그런데 지도 주소는 못 얻는다, 사진이 여기 걸려 있다");
   assert.equal(mapKeys({}).any, false);
 });
 
@@ -591,7 +591,7 @@ test("이미 좌표가 있는 가게는 주소로 다시 찍지 않는다", asyn
 //
 // 네이버 지역검색은 한 번에 5건뿐이고 말투에 민감하다. 한 번 묻고 빈손이면 그 가게는
 // 네이버에 있어도 못 찾는다. 그리고 주소→좌표 창구는 검색 API 가 아니라 네이버 클라우드
-// 지도 쪽에 따로 있다 — 지도 화면 키와 짝인 비밀키가 있으면 카카오 없이도 핀이 찍힌다.
+// 지도 쪽에 따로 있다, 지도 화면 키와 짝인 비밀키가 있으면 카카오 없이도 핀이 찍힌다.
 import { geocode, geocodeNaver, searchPlaces } from "../src/api.js";
 
 test("네이버는 첫 말이 빈손이면 말을 바꿔 다시 묻는다", async () => {
@@ -603,7 +603,7 @@ test("네이버는 첫 말이 빈손이면 말을 바꿔 다시 묻는다", asyn
     if (u.includes("openapi.naver.com")) {
       const q = decodeURIComponent(new URL(u).searchParams.get("query") || "");
       asked.push(q);
-      // "방배동 버들카페" 로 물었을 때만 나온다 — 실제 네이버가 이런 식이다
+      // "방배동 버들카페" 로 물었을 때만 나온다, 실제 네이버가 이런 식이다
       const items = q === "방배동 버들카페"
         ? [{ title: "<b>버들카페</b>", address: "서울 서초구 방배동 2233", roadAddress: "", telephone: "",
              category: "카페", mapx: "1269938000", mapy: "374816000", link: "" }] : [];
@@ -668,7 +668,7 @@ test("상호에서 업종 낱말을 떼면 '가게 이름' 이 남는다", () =>
   assert.equal(coreName("태국마사지"), "태국");
 });
 
-test("같은 번지에 '가게 이름' 이 든 후보 하나면 붙인다 — 박사부동산 ↔ 박사공인중개사사무소", () => {
+test("같은 번지에 '가게 이름' 이 든 후보 하나면 붙인다, 박사부동산 ↔ 박사공인중개사사무소", () => {
   const center = { lat: 37.4893, lng: 126.9878 };
   const r = pickPlace({ name: "박사부동산", address: "서울 서초구 방배동 2233", phone: "" },
     [{ name: "박사공인중개사사무소", address: "서울 서초구 방배중앙로21길 55", addressJibun: "서울 서초구 방배동 2233", phone: "", url: "u", lat: 37.492, lng: 126.99 }], { center });
@@ -676,7 +676,7 @@ test("같은 번지에 '가게 이름' 이 든 후보 하나면 붙인다 — �
   assert.match(r.why, /가게 이름\(박사\)/);
 });
 
-test("번지는 달라도 골목 800m 안 후보 하나에만 가게 이름이 들어 있으면 붙인다 — 첼로카페 ↔ 첼로", () => {
+test("번지는 달라도 골목 800m 안 후보 하나에만 가게 이름이 들어 있으면 붙인다, 첼로카페 ↔ 첼로", () => {
   const center = { lat: 37.4893, lng: 126.9878 };
   const r = pickPlace({ name: "첼로카페", address: "서울 서초구 방배동 760-2", phone: "" },
     [{ name: "첼로", address: "서울 서초구 방배중앙로 196", phone: "", url: "u", lat: 37.491, lng: 126.989 },
@@ -685,7 +685,7 @@ test("번지는 달라도 골목 800m 안 후보 하나에만 가게 이름이 �
   assert.match(r.why, /첼로/);
 });
 
-test("가게 이름이 골목 안 후보 둘에 들어 있으면 사람에게 넘긴다 — 제일부동산 ↔ 제일공인중개사 ×2", () => {
+test("가게 이름이 골목 안 후보 둘에 들어 있으면 사람에게 넘긴다, 제일부동산 ↔ 제일공인중개사 ×2", () => {
   const center = { lat: 37.4893, lng: 126.9878 };
   const r = pickPlace({ name: "제일부동산", address: "서울 서초구 방배동 763-17", phone: "" },
     [{ name: "제일공인중개사사무소", address: "서울 서초구 방배중앙로27길 26", phone: "", url: "u", lat: 37.49, lng: 126.988 },
@@ -693,7 +693,7 @@ test("가게 이름이 골목 안 후보 둘에 들어 있으면 사람에게 �
   assert.notEqual(r.confidence, "high");
 });
 
-test("정확히 같은 상호가 골목 밖에 따로 있으면 비슷한 이름에 붙이지 않는다 — 씨티부동산", () => {
+test("정확히 같은 상호가 골목 밖에 따로 있으면 비슷한 이름에 붙이지 않는다, 씨티부동산", () => {
   const center = { lat: 37.4893, lng: 126.9878 };
   const r = pickPlace({ name: "씨티부동산", address: "", phone: "" },
     [{ name: "씨티공인중개사사무소", address: "서울 서초구 방배중앙로 149", phone: "", url: "u", lat: 37.49, lng: 126.988 },
@@ -702,7 +702,7 @@ test("정확히 같은 상호가 골목 밖에 따로 있으면 비슷한 이름
   assert.notEqual(r.place && r.place.url, "u");
 });
 
-test("골목 안이라도 구가 다르면 비슷한 이름에 붙이지 않는다 — 한우정육식당 ↔ 동작구 우리집한우정육식당", () => {
+test("골목 안이라도 구가 다르면 비슷한 이름에 붙이지 않는다, 한우정육식당 ↔ 동작구 우리집한우정육식당", () => {
   const center = { lat: 37.4893, lng: 126.9878 };
   const r = pickPlace({ name: "한우정육식당", address: "서울 서초구 방배동 769-9", phone: "" },
     [{ name: "방배정육식당", address: "서울 서초구 방배중앙로 188", phone: "", url: "u", lat: 37.49, lng: 126.988 },
@@ -711,7 +711,7 @@ test("골목 안이라도 구가 다르면 비슷한 이름에 붙이지 않는�
 });
 
 
-// ── 동이 빠진 주소 ("서울 서초구 2233") — 명부 앞말을 짧게 적으면 이렇게 들어온다
+// ── 동이 빠진 주소 ("서울 서초구 2233"), 명부 앞말을 짧게 적으면 이렇게 들어온다
 import { repairAddress } from "../src/placeMatch.js";
 test("동이 빠진 주소에 골목의 동을 넣어 준다", () => {
   assert.equal(repairAddress("서울 서초구 2233", "방배동"), "서울 서초구 방배동 2233");

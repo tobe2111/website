@@ -1,6 +1,6 @@
 // 주간 정기 작업 (Cron Trigger): ① 전체 데이터 암호화 백업 → R2 ② 상인회별 운영 리포트 메일
 // - 백업은 SESSION_SECRET 파생 키로 AES-GCM 암호화한다. MEDIA 버킷은 r2.dev 로 공개 서빙될 수
-//   있으므로(사진 공개용) 평문 백업을 두면 이메일·해시가 노출된다 — 반드시 암호화 상태로만 저장.
+//   있으므로(사진 공개용) 평문 백업을 두면 이메일·해시가 노출된다, 반드시 암호화 상태로만 저장.
 // - 복호화: node cloudflare/scripts/decrypt-backup.mjs <파일> <SESSION_SECRET>
 import { sendEmail, emailEnabled, mailShell } from "./email.js";
 import * as D from "./db.js";
@@ -9,16 +9,16 @@ import { sealAnchor } from "./esign.js";
 import { remindExternals, originFor } from "./extsign.js";
 import { kindOf, assocTerms } from "./kinds.js";
 
-// 크론 표현식 — wrangler.toml [triggers].crons 와 '글자 하나까지' 같아야 한다.
+// 크론 표현식, wrangler.toml [triggers].crons 와 '글자 하나까지' 같아야 한다.
 // scheduled() 가 이 문자열로 어떤 작업인지 가른다. 한쪽만 고치면 조용히 엉뚱한 작업이 돈다.
-// ⚠️ 요일 자리에 0 을 쓰면 안 된다 — Cloudflare 는 요일을 1-7(SUN-SAT)로만 받고,
+// ⚠️ 요일 자리에 0 을 쓰면 안 된다, Cloudflare 는 요일을 1-7(SUN-SAT)로만 받고,
 //    0 이 들어가면 크론 등록 API 가 통째로 실패한다(code 10100). 그러면 세 개 다 등록되지 않아
 //    백업·리마인더·웹훅이 전부 멈춘다. 실제로 그 상태였다. 헷갈리지 않게 이름(SUN)으로 쓴다.
 export const CRON = {
-  weekly: "0 18 * * SUN", // 일 18:00 UTC = 월 03:00 KST — 백업 + 주간 리포트
-  daily: "0 0 * * *",     // 매일 09:00 KST — 서명 기한 리마인더
-  webhooks: "*/5 * * * *", // 5분마다 — 웹훅 재전송 큐
-  // 5분 작업 사이(2 · 7 · 12 … 분)에 홈페이지 하단만 한 번 더 읽는다 — 크론 한 번마다 밖으로 부르는 횟수 한도가 따로라
+  weekly: "0 18 * * SUN", // 일 18:00 UTC = 월 03:00 KST, 백업 + 주간 리포트
+  daily: "0 0 * * *",     // 매일 09:00 KST, 서명 기한 리마인더
+  webhooks: "*/5 * * * *", // 5분마다, 웹훅 재전송 큐
+  // 5분 작업 사이(2 · 7 · 12 … 분)에 홈페이지 하단만 한 번 더 읽는다, 크론 한 번마다 밖으로 부르는 횟수 한도가 따로라
   // 같은 한도 안에서 하단 읽기가 두 배가 된다(2026-12-06 실측: 새 광고주 하루 2,800곳 > 하단 읽기 속도).
   // '*/5' 와 겹치지 않게 분을 하나씩 적는다(범위 · 간격 문법보다 확실히 받아들여지는 형식).
   footer: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *",
@@ -32,22 +32,22 @@ const KEEP = 8; // 주 1회 × 8주 보존
 export const TABLES = [
   "associations", "users", "businesses", "media", "products", "coupons",
   "updates", "polls", "poll_votes", "event_rsvps", "dues",
-  // 안건 투표 본인확인. 인증번호 자체는 5분이면 죽지만 '통과했다' 는 기록은 남는 값이다 —
+  // 안건 투표 본인확인. 인증번호 자체는 5분이면 죽지만 '통과했다' 는 기록은 남는 값이다,
   // 이걸 날리면 마감 전에 표를 바꾸려는 사람마다 22원을 다시 써야 한다. 그래서 백업한다.
   "poll_otp",
-  // 비밀투표의 표. 사람도 시각도 없는 줄이라 작지만, 날리면 찬반 숫자가 통째로 사라진다 —
+  // 비밀투표의 표. 사람도 시각도 없는 줄이라 작지만, 날리면 찬반 숫자가 통째로 사라진다,
   // poll_votes 에는 '넣으셨다' 만 있고 무엇을 고르셨는지는 여기에만 있다.
   "poll_ballots",
   "notices", "events", "posts", "comments", "post_images",
   // popups: 홈 안내창. 노출 기간까지 함께 살아나야 복원 뒤에 지난 팝업이 다시 뜨지 않는다.
   "popups",
-  // press: 언론 보도. 회장님이 '홈에 올린다/치운다' 를 하나씩 눌러 둔 판단이 여기 있다 —
+  // press: 언론 보도. 회장님이 '홈에 올린다/치운다' 를 하나씩 눌러 둔 판단이 여기 있다,
   // 날리면 치운 기사가 다음 수집에 전부 다시 올라와, 그 판단을 처음부터 다시 해야 한다.
   "press",
   "documents", "signatures", "signature_requests",
-  // 전자계약 — 필드 배치·채운 값·서식·감사 추적·외부 서명자까지 있어야 계약이 복원된다.
+  // 전자계약, 필드 배치·채운 값·서식·감사 추적·외부 서명자까지 있어야 계약이 복원된다.
   // (서명 봉인만 남고 '무엇을 어디에 채웠는지'가 없으면 계약서를 다시 그릴 수 없다)
-  // doc_pages: 올린 양식(PDF)을 구운 쪽 그림의 R2 키. 이게 없으면 복원 후 지면이 통째로 빈다 —
+  // doc_pages: 올린 양식(PDF)을 구운 쪽 그림의 R2 키. 이게 없으면 복원 후 지면이 통째로 빈다,
   // 원본 PDF 는 첨부로 남아 있어도, 서명 자리가 놓인 '그 지면' 은 다시 못 그린다.
   // doc_parties: 당사자 자리의 이름(임대인·임차인). 없으면 복원 후 지면이 다시 "1번째 당사자" 가 된다.
   // doc_batches/rows: 대량 발송 명단. 복원 후 이게 없으면 '누구에게 이미 보냈는지' 를 잃어
@@ -58,37 +58,37 @@ export const TABLES = [
   "teams",
   "notify_wallet", "credit_ledger", "credit_orders", "message_log", "chain_anchor", "api_keys",
   "notifications", "applications", "application_notes", "audit_log", "settings",
-  // 옛 주소 — 빠뜨리면 복원 후 이미 나간 링크(알림톡 버튼·명함·검색결과)가 전부 죽는다
+  // 옛 주소, 빠뜨리면 복원 후 이미 나간 링크(알림톡 버튼·명함·검색결과)가 전부 죽는다
   "slug_aliases",
-  // 모집형 — 상담 신청(leads)은 이 제품에서 가장 잃으면 안 되는 자산이다.
+  // 모집형, 상담 신청(leads)은 이 제품에서 가장 잃으면 안 되는 자산이다.
   // 랜딩 구성·사본·사진 목록·방문 통계까지 있어야 사고 후에 화면과 성과를 함께 되살릴 수 있다.
   "leads", "landing_variants", "landing_views", "landing_assets",
-  // 가게별 열람 수 — 상인회가 총회에서 보여 주는 숫자다. 사고로 날리면 다시 만들 수 없다
+  // 가게별 열람 수, 상인회가 총회에서 보여 주는 숫자다. 사고로 날리면 다시 만들 수 없다
   // (지난 방문은 되돌아오지 않는다).
   "business_views",
-  // 쿠폰 사용 수 — 상인회가 "쿠폰 몇 장 썼습니까" 에 답하는 유일한 근거다.
+  // 쿠폰 사용 수, 상인회가 "쿠폰 몇 장 썼습니까" 에 답하는 유일한 근거다.
   "coupon_uses",
-  // 간편동의서 — 개인정보 동의 기록이다. 사고로 날리면 "동의를 받았다" 를 증명할 수 없다.
+  // 간편동의서, 개인정보 동의 기록이다. 사고로 날리면 "동의를 받았다" 를 증명할 수 없다.
   "consent_forms", "consents",
-  // 월 구독 — 누가 얼마를 언제 냈는지. 날리면 다음 결제일을 몰라 결제가 통째로 멈추거나 두 번 빠진다.
+  // 월 구독, 누가 얼마를 언제 냈는지. 날리면 다음 결제일을 몰라 결제가 통째로 멈추거나 두 번 빠진다.
   // 빌링키는 잠긴 채로 들어가고, 백업 파일 자체도 한 번 더 잠긴다.
   "subscriptions", "billing_payments",
-  // 광고 리포트 — 고객별 마진율 · 받을 메일 · 발송 여부 · 전용 링크. 날리면 운영사가 고객마다 다시 정해야 하고
+  // 광고 리포트, 고객별 마진율 · 받을 메일 · 발송 여부 · 전용 링크. 날리면 운영사가 고객마다 다시 정해야 하고
   // 이미 나간 대시보드 링크가 전부 죽는다. 리포트는 다음 날 아침 다시 만들어지지만 함께 둔다(복원 직후 빈 화면이 되지 않게).
   "ads_clients", "ads_reports", "ads_coupang_reports", "ads_actions", "ads_shadow", "ads_monthly", "ads_history", "ads_experiments",
-  // 문의 추적 — 고객 홈페이지에서 센 광고 방문 · 문의. 날리면 다시 셀 수 없다
+  // 문의 추적, 고객 홈페이지에서 센 광고 방문 · 문의. 날리면 다시 셀 수 없다
   "ads_track",
-  // 상담 챗봇 — 방문자가 남긴 문의 · 연락처와 담당자 답. 날리면 답하지 못한 문의를 아무도 모른다
+  // 상담 챗봇, 방문자가 남긴 문의 · 연락처와 담당자 답. 날리면 답하지 못한 문의를 아무도 모른다
   "chat_threads", "chat_messages",
-  // 파워링크 광고주 — 운영사가 등록한 키워드와 매일 쌓은 광고주 · 처음 본 날. 지난 순위는 다시 읽을 수 없다
+  // 파워링크 광고주, 운영사가 등록한 키워드와 매일 쌓은 광고주 · 처음 본 날. 지난 순위는 다시 읽을 수 없다
   "powerlink_keywords", "powerlink_ads", "powerlink_hits", "powerlink_consent",
 ];
 
-// 일부러 백업하지 않는 표 — 몇 분이면 사라지는 값이라 복원 대상이 아니다.
+// 일부러 백업하지 않는 표, 몇 분이면 사라지는 값이라 복원 대상이 아니다.
 // (인증번호는 되살리면 오히려 위험하고, 웹훅 대기열은 되살리면 지난 이벤트를 다시 쏜다)
 // poll_tries: 명부 대조를 몇 번 틀렸는지. 한 시간이면 저절로 풀리는 값이라 되살릴 것이 없다
 // (되살리면 오히려 멀쩡한 분이 잠긴 채로 복원된다).
-// ads_limits: 광고 리포트의 하루 횟수 제한 — 하루가 지나면 의미가 없는 값이다.
+// ads_limits: 광고 리포트의 하루 횟수 제한, 하루가 지나면 의미가 없는 값이다.
 export const BACKUP_SKIP = ["sign_otp", "ext_otp", "webhook_queue", "poll_tries", "ads_limits"];
 
 async function aesKey(secret) {
@@ -117,7 +117,7 @@ async function dumpAll(db) {
         dump.tables[t] = (await db.prepare("SELECT * FROM settings").all()).results || [];
         continue;
       }
-      // 키셋 청크 — 한 번에 다 읽으면 D1 결과셋 한도·워커 메모리를 칠 수 있음 (특히 media·audit_log)
+      // 키셋 청크, 한 번에 다 읽으면 D1 결과셋 한도·워커 메모리를 칠 수 있음 (특히 media·audit_log)
       const rows = [];
       let last = 0;
       for (;;) {
@@ -141,7 +141,7 @@ export async function runBackup(env) {
   const enc = await encryptBackup(env.SESSION_SECRET, json);
   const key = `${BACKUP_PREFIX}backup-${new Date().toISOString().slice(0, 10)}.json.enc`;
   await env.MEDIA.put(key, enc, { httpMetadata: { contentType: "application/octet-stream" } });
-  // 보존 개수 관리 (manifest 방식 — R2 list 권한/호출 불필요)
+  // 보존 개수 관리 (manifest 방식, R2 list 권한/호출 불필요)
   let keys = [];
   try {
     const m = await env.MEDIA.get(MANIFEST_KEY);
@@ -154,7 +154,7 @@ export async function runBackup(env) {
 }
 
 // 모집형(랜딩) 조직의 주간 리포트.
-// 상인회 리포트(가입·승인 대기)는 본사에게 남의 숫자다. 여기서 볼 것은 하나뿐이다 —
+// 상인회 리포트(가입·승인 대기)는 본사에게 남의 숫자다. 여기서 볼 것은 하나뿐이다,
 // "지난주에 몇 명이 연락처를 남겼고, 그게 어디서 왔는가".
 // 이 메일이 매주 가야 담당자가 화면을 다시 연다. 안 열면 상담 DB 는 그냥 쌓이기만 한다.
 async function landingWeeklyReport(env, db, a, since) {
@@ -166,7 +166,7 @@ async function landingWeeklyReport(env, db, a, since) {
     one("SELECT COUNT(*) AS n FROM leads WHERE association_id=?1 AND status='contract' AND created_at >= ?2", a.id, since),
     one("SELECT COALESCE(SUM(views),0) AS n FROM landing_views WHERE association_id=?1 AND day >= date(?2)", a.id, since),
   ]);
-  // 조용한 주는 메일도 조용히. 다만 '미처리가 쌓여 있으면' 신청이 없어도 알린다 — 그게 진짜 위험 신호다.
+  // 조용한 주는 메일도 조용히. 다만 '미처리가 쌓여 있으면' 신청이 없어도 알린다, 그게 진짜 위험 신호다.
   if (!leads7 && !views7 && !fresh) return false;
   const srcRows = (await db.prepare(`SELECT CASE WHEN utm_source='' THEN '직접·기타' ELSE utm_source END AS s,
       COUNT(*) AS n FROM leads WHERE association_id=?1 AND created_at >= ?2 GROUP BY 1 ORDER BY n DESC LIMIT 5`)
@@ -199,7 +199,7 @@ async function landingWeeklyReport(env, db, a, since) {
   return true;
 }
 
-// 조직별 주간 리포트 — 이메일 설정(RESEND) + 조직 이메일이 있을 때만
+// 조직별 주간 리포트, 이메일 설정(RESEND) + 조직 이메일이 있을 때만
 export async function runWeeklyReports(env) {
   if (!emailEnabled(env)) return { skipped: "이메일 미설정" };
   const db = env.DB;
@@ -207,7 +207,7 @@ export async function runWeeklyReports(env) {
   const since = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString().slice(0, 19).replace("T", " ");
   let sent = 0;
   for (const a of assocs) {
-    // 제품마다 볼 숫자가 다르다 — 모집형에는 모집형 리포트를 보낸다
+    // 제품마다 볼 숫자가 다르다, 모집형에는 모집형 리포트를 보낸다
     if (kindOf(a).usesLanding) {
       if (await landingWeeklyReport(env, db, a, since).catch(() => false)) sent++;
       continue;
@@ -237,7 +237,7 @@ export async function runWeeklyReports(env) {
 // 매일: 서명 기한이 임박(D-2 이내)한 문서의 미서명자에게 자동 리마인더.
 // 알림톡이 되면 알림톡으로, 안 되면(키 미설정·잔액 부족) 이메일로 보낸다.
 // ⚠️ 예전에는 잔액이 단가보다 적으면 문서를 통째로 건너뛰었다. 그래서 알리고를 아직 붙이지
-//    않았거나 크레딧이 0인 조직은 — 돈이 안 드는 이메일 리마인더까지 함께 죽어 있었다.
+//    않았거나 크레딧이 0인 조직은, 돈이 안 드는 이메일 리마인더까지 함께 죽어 있었다.
 //    개통 직후가 정확히 그 상태다.
 export async function runSignReminders(env) {
   const db = env.DB;
@@ -252,11 +252,11 @@ export async function runSignReminders(env) {
     const price = await priceOf(db, "alimtalk");
     const canAlimtalk = canAutoSend(env, assoc) && (await D.getBalance(db, assoc.id)) >= price;
     const canEmail = emailEnabled(env);
-    if (!canAlimtalk && !canEmail) { skipped++; continue; } // 보낼 수단이 아예 없다 — 다음날 다시
-    // 크론에는 요청이 없다 — 개별 도메인 → PUBLIC_ORIGIN → 학습해 둔 주소 순으로 찾는다
+    if (!canAlimtalk && !canEmail) { skipped++; continue; } // 보낼 수단이 아예 없다, 다음날 다시
+    // 크론에는 요청이 없다, 개별 도메인 → PUBLIC_ORIGIN → 학습해 둔 주소 순으로 찾는다
     const origin = await originFor(env, db, assoc);
     if (!origin) { skipped++; continue; } // 주소를 모르면 깨진 링크를 보내느니 다음날로 미룬다
-    // 회원 — 공용 서명 목록 주소로
+    // 회원, 공용 서명 목록 주소로
     const unsigned = await D.listUnsigned(db, d.id);
     const targets = canAlimtalk ? unsigned.filter((t) => t.phone) : [];
     if (targets.length) {
@@ -276,7 +276,7 @@ export async function runSignReminders(env) {
       // 알림톡을 못 쓰는 동안에도 회원은 안내를 받아야 한다
       for (const m of unsigned.filter((t) => t.email)) {
         const r = await sendEmailFor(env, db, assoc, { kind: "sign_remind", to: m.email,
-          subject: `[${assoc.name}] 전자서명 미완료 안내 — ${d.title}`,
+          subject: `[${assoc.name}] 전자서명 미완료 안내, ${d.title}`,
           html: mailShell(`${esc(assoc.name)} 전자서명`,
             `<p>${esc(m.name)}님, 아직 서명하지 않은 계약서가 있습니다.</p>
              <p><b>${esc(d.title)}</b>${d.due_date ? ` (기한: ${esc(d.due_date)})` : ""}</p>
@@ -284,7 +284,7 @@ export async function runSignReminders(env) {
         if (r && r.sent) sent++;
       }
     }
-    // 외부 서명자 — 각자 자기 토큰 링크로 (공용 주소로는 들어올 수 없다)
+    // 외부 서명자, 각자 자기 토큰 링크로 (공용 주소로는 들어올 수 없다)
     const ext = await remindExternals(env, db, { assoc, doc: d, origin });
     sent += ext.sent;
     if (!targets.length && !ext.total) { await D.markReminded(db, d.id); continue; }
@@ -306,7 +306,7 @@ export async function runChainAnchor(env) {
   const sigCount = await D.countSignatures(db);
   const anchoredAt = new Date().toISOString();
   const seal = await sealAnchor(env, { headHash, sigCount, anchoredAt });
-  // 외부 TSA (선택) — RFC3161 서버가 있으면 사슬 머리를 제출해 제3자 시점 증거를 받는다
+  // 외부 TSA (선택), RFC3161 서버가 있으면 사슬 머리를 제출해 제3자 시점 증거를 받는다
   let external = "";
   if (env.TSA_URL) {
     try {
@@ -322,7 +322,7 @@ export async function runChainAnchor(env) {
   return { anchored: a.id, sigCount, external: !!external };
 }
 
-// 웹훅 전송 — 서명 이벤트를 고객사 서버로 밀어 넣는다. 상대 서버가 느려도 우리 응답이
+// 웹훅 전송, 서명 이벤트를 고객사 서버로 밀어 넣는다. 상대 서버가 느려도 우리 응답이
 // 같이 느려지면 안 되므로, 서명 시점에는 큐에만 넣고 실제 전송은 여기서 한다.
 export async function runWebhooks(env) {
   const { deliverWebhooks } = await import("./apiv1.js");
@@ -333,7 +333,7 @@ export async function runWebhooks(env) {
 //
 // 기한이 지나면 서명은 이미 막혀 있다. 그런데 상태는 '진행 중' 으로 남아, 아무도 손대지 않는
 // 계약이 목록에 계속 쌓인다. 그러면 목록을 아무도 안 보게 되고, 목록을 안 보면 제품이 죽는다.
-// 닫으면서 관리자에게 한 번 알린다 — 조용히 사라지면 "왜 안 왔지" 가 된다.
+// 닫으면서 관리자에게 한 번 알린다, 조용히 사라지면 "왜 안 왔지" 가 된다.
 export async function runExpireOverdue(env) {
   const db = env.DB;
   const docs = await D.listExpiredOpen(db);
@@ -343,10 +343,10 @@ export async function runExpireOverdue(env) {
     const got = (await D.requestCounts(db, d.id)) || { signed: 0, total: 0 };
     await D.logDocEvent(db, { documentId: d.id, kind: "expired", actorName: "시스템",
       detail: `기한(${d.due_date}) 경과로 마감 · 서명 ${got.signed}/${got.total}` });
-    // 관리자 알림함에 한 줄. 여기서 알림톡·메일을 또 쏘지는 않는다 —
+    // 관리자 알림함에 한 줄. 여기서 알림톡·메일을 또 쏘지는 않는다,
     // 기한 전에 리마인더를 이미 보냈고, 지난 뒤에 다시 보내면 받는 사람이 할 수 있는 게 없다.
     await D.createNotification(db, { associationId: d.association_id, kind: "doc_expired",
-      message: `기한이 지나 마감했습니다 — ${d.title} (기한 ${d.due_date} · 서명 ${got.signed}/${got.total})`,
+      message: `기한이 지나 마감했습니다, ${d.title} (기한 ${d.due_date} · 서명 ${got.signed}/${got.total})`,
       link: `/t/${d.assoc_slug}/admin/documents/${d.id}` }).catch(() => {});
     closed++;
   }
@@ -354,8 +354,8 @@ export async function runExpireOverdue(env) {
 }
 
 export async function runDaily(env) {
-  // 언론 보도 수집 — 켜 둔 상인회만. 새 크론을 더하지 않고 일일 작업에 얹는다
-  // (크론 등록은 한 글자만 어긋나도 셋 다 조용히 멈춘다 — 위 CRON 주석 참고).
+  // 언론 보도 수집, 켜 둔 상인회만. 새 크론을 더하지 않고 일일 작업에 얹는다
+  // (크론 등록은 한 글자만 어긋나도 셋 다 조용히 멈춘다, 위 CRON 주석 참고).
   const press = await (async () => {
     const { runPressCollect } = await import("./press.js");
     return runPressCollect(env);
@@ -366,10 +366,10 @@ export async function runDaily(env) {
   const hooks = await runWebhooks(env).catch((e) => ({ error: String(e) }));
   const leads = await runLeadPurge(env).catch((e) => ({ error: String(e) }));
   const billing = await runMonthlyBilling(env).catch((e) => ({ error: String(e) }));
-  // 상담 챗봇 대화 — 마지막 활동 뒤 1년 지난 것과 빈 대화방을 지운다 (chat.js)
+  // 상담 챗봇 대화, 마지막 활동 뒤 1년 지난 것과 빈 대화방을 지운다 (chat.js)
   const chat = await (await import("./chat.js")).purge(env.DB).catch((e) => ({ error: String(e) }));
-  // 파워링크 광고주 — 수집은 5분 크론이 나눠서 하고, 여기서는 오래된 순위 원본만 지운다 (powerlink.js)
-  // 자동 키워드는 일주일에 한 번 정리 · 채운다(켜 둔 경우만) — 09시 수집이 시작되기 바로 전이라 새 키워드가 그날부터 읽힌다
+  // 파워링크 광고주, 수집은 5분 크론이 나눠서 하고, 여기서는 오래된 순위 원본만 지운다 (powerlink.js)
+  // 자동 키워드는 일주일에 한 번 정리 · 채운다(켜 둔 경우만), 09시 수집이 시작되기 바로 전이라 새 키워드가 그날부터 읽힌다
   const powerlink = await (async () => {
     const PL = await import("./powerlink.js");
     // 운영사 콘솔에 붙여넣은 열쇠(네이버 검색광고 · 유어딜 조회)는 요청 때만 env 에 채워지므로 여기서 채운다
@@ -381,7 +381,7 @@ export async function runDaily(env) {
   return { expired, reminders, anchor, hooks, leads, press, billing, chat, powerlink };
 }
 
-// 월 구독 결제 — 오늘이 결제일인 조직의 카드에서 이용료를 받는다(billing.js).
+// 월 구독 결제, 오늘이 결제일인 조직의 카드에서 이용료를 받는다(billing.js).
 // 매일 09시(KST) 일일 작업에 얹는다. 크론을 하나 더 만들지 않는 이유는 위 CRON 주석과 같다.
 // 운영사가 콘솔에 붙여넣은 토스 열쇠는 요청 때만 env 에 채워지므로 여기서 직접 채운다.
 export async function runMonthlyBilling(env, now = Date.now()) {
@@ -396,7 +396,7 @@ export async function runMonthlyBilling(env, now = Date.now()) {
       await D.createNotification(db, { associationId: aid, kind: "billing", message,
         link: a ? `/t/${a.slug}/admin/billing` : "" });
     },
-    // 영수증을 받을 사람 — 그 조직의 첫 관리자
+    // 영수증을 받을 사람, 그 조직의 첫 관리자
     payerOf: async (aid) => {
       const [u] = await D.listUsersByAssociation(db, aid, "ADMIN");
       return u ? { email: u.email, name: u.name } : null;
@@ -443,22 +443,22 @@ export async function runCron(cron, env, now = Date.now()) {
     result = job === "weekly" ? await runWeekly(env) : job === "webhooks" ? await runWebhooks(env)
       : job === "footer" ? await (await import("./d1budget.js")).withPowerlinkBudget(env, now, async (e) => (await import("./powerlink.js")).runFooterFill(e))
       : await runDaily(env);
-    if (job === "webhooks") {      // 5분마다 — 광고 자동 실행 깨우기 (실패해도 웹훅 기록을 망치지 않게 따로)
+    if (job === "webhooks") {      // 5분마다, 광고 자동 실행 깨우기 (실패해도 웹훅 기록을 망치지 않게 따로)
       const { kickAds } = await import("./adsKick.js");
       await kickAds(env, now).catch((e) => console.log("ads kick error", String((e && e.message) || e).slice(0, 200)));
       const { watchReports } = await import("./adsKick.js");
       await watchReports(env, now).catch((e) => console.log("ads report watch error", String((e && e.message) || e).slice(0, 200)));
       const { watchToken } = await import("./adsKick.js");
       await watchToken(env, now).catch((e) => console.log("ads token watch error", String((e && e.message) || e).slice(0, 200)));
-      // D1 하루 예산 안에서만 (d1budget.js) — 수집이 무료 한도를 다 써서 홈페이지 · 광고 AI 까지 멈춘 일이 있었음
+      // D1 하루 예산 안에서만 (d1budget.js), 수집이 무료 한도를 다 써서 홈페이지 · 광고 AI 까지 멈춘 일이 있었음
       const plb = await (await import("./d1budget.js")).withPowerlinkBudget(env, now, async (e) => {
-        // 파워링크 광고주 — 키워드 2개 · 홈페이지 하단 6곳씩 나눠 읽는다 (powerlink.js · 이메일은 모으지 않음).
+        // 파워링크 광고주, 키워드 2개 · 홈페이지 하단 6곳씩 나눠 읽는다 (powerlink.js · 이메일은 모으지 않음).
         // 한꺼번에 몰아 읽지 않으니 네이버 · 상대 서버 · 우리 서버 모두 한 번에 잠깐만 일한다.
         const { runFooterFill, runKeywordTick, ensureKeywords } = await import("./powerlink.js");
         const { syncIfDue } = await import("./powerlinkSheet.js");
         const logErr = (what) => (e) => console.log(`powerlink ${what} error`, String((e && e.message) || e).slice(0, 200));
-        // 자기 점검 — '돌았나' 가 아니라 '결과가 나오나' 를 본다. 새 문제는 운영사에게 문자 · 메일로(같은 문제는 하루 한 번)
-        // 30분에 한 번만. **맨 앞에서** 돈다 — 뒤의 네이버 · 홈페이지 읽기가 시간 · 호출 한도를 다 쓰면 뒤에 둔 점검이 잘렸다
+        // 자기 점검, '돌았나' 가 아니라 '결과가 나오나' 를 본다. 새 문제는 운영사에게 문자 · 메일로(같은 문제는 하루 한 번)
+        // 30분에 한 번만. **맨 앞에서** 돈다, 뒤의 네이버 · 홈페이지 읽기가 시간 · 호출 한도를 다 쓰면 뒤에 둔 점검이 잘렸다
         // (12-07: 마지막 점검 기록이 01시에서 멈춘 채 9시 30분 차례에도 안 남았다). 점검 자체는 몇 줄만 읽는다.
         if (new Date(now).getUTCMinutes() % 30 < 5) await (await import("./powerlinkHealth.js")).runHealth(e, { nowMs: now, alert: async (problems) => {
           const full = await (await import("./keys.js")).withStoredKeys(e, e.DB, null).catch(() => e);
@@ -466,7 +466,7 @@ export async function runCron(cron, env, now = Date.now()) {
           const s = await chatSettings(e.DB);
           const lines = problems.map((p) => `· ${p.msg}`).join("\n");
           const { sendSms, smsReady } = await import("./notify.js");
-          if (s.alertPhones && smsReady(full)) await sendSms(full, { to: s.alertPhones, text: `[유어팀] 파워링크 수집 점검 — ${problems.map((p) => p.msg).join(" / ")}`.slice(0, 300) }).catch(() => {});
+          if (s.alertPhones && smsReady(full)) await sendSms(full, { to: s.alertPhones, text: `[유어팀] 파워링크 수집 점검, ${problems.map((p) => p.msg).join(" / ")}`.slice(0, 300) }).catch(() => {});
           const { sendEmail, emailEnabled, mailShell } = await import("./email.js");
           if (s.notify && emailEnabled(full)) await sendEmail(full, { to: s.notify, subject: `[파워링크] 수집 점검에서 문제 ${problems.length}건`,
             html: mailShell("파워링크 수집 점검", `<p style="white-space:pre-wrap">${lines.replace(/</g, "&lt;")}</p><p>운영사 화면 /super/powerlink 맨 위에서도 볼 수 있습니다.</p>`, "유어팀") }).catch(() => {});
@@ -474,10 +474,10 @@ export async function runCron(cron, env, now = Date.now()) {
         // 키워드가 0개면 09시를 기다리지 않고 지금 자동으로 채운다(열쇠는 운영사 콘솔 저장분을 채워서)
         await (async () => ensureKeywords(await (await import("./keys.js")).withStoredKeys(e, e.DB, null), { nowMs: now }))().catch(logErr("ensure-keywords"));
         await runKeywordTick(e, { nowMs: now }).catch(logErr("keyword"));
-        // 구글 시트로 보내는 차례(1시간에 한 번)에는 하단 읽기를 쉰다 — 한 번에 밖으로 부르는 횟수를 50 아래로
+        // 구글 시트로 보내는 차례(1시간에 한 번)에는 하단 읽기를 쉰다, 한 번에 밖으로 부르는 횟수를 50 아래로
         const sheet = await syncIfDue(e, { nowMs: now }).catch((e) => (logErr("sheet")(e), { error: String(e) }));
         if (sheet && sheet.skipped) await runFooterFill(e, { fetchBudget: (await import("./powerlink.js")).FOOTER_SHARED_TICK_FETCHES }).catch(logErr("footer"));
-        // 이메일(공공 원부 · 확인용)은 하루 한 번이 아니라 수시로 — 사업자번호를 새로 읽으면 다음 5분 안에 묻는다.
+        // 이메일(공공 원부 · 확인용)은 하루 한 번이 아니라 수시로, 사업자번호를 새로 읽으면 다음 5분 안에 묻는다.
         // 물을 번호가 있을 때만 콘솔 열쇠를 읽고 유어딜을 부른다(한 번에 1회 호출).
         const PLm = await import("./powerlink.js");
         if (await PLm.emailLookupDue(e.DB, now).catch(() => 0)) {

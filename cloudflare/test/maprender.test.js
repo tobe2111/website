@@ -6,10 +6,10 @@
 // 원인은 둘이었다.
 //
 //   ① 지도 자리를 빈 <div> 로 내보냈다. 네이버 지도 스크립트가 안 실리면 그 자리가
-//      그냥 흰 네모로 남는다 — 손님에게는 '고장' 으로 읽힌다. 안내도, 대안도 없었다.
+//      그냥 흰 네모로 남는다, 손님에게는 '고장' 으로 읽힌다. 안내도, 대안도 없었다.
 //
 //   ② 그 스크립트만 defer 없이 동기로 실려 있었다. 남의 서버 스크립트 하나가 느리면
-//      **우리 페이지의 자바스크립트 전부**가 그 뒤로 밀린다 — 메뉴 단추도, 사진 보기도,
+//      **우리 페이지의 자바스크립트 전부**가 그 뒤로 밀린다, 메뉴 단추도, 사진 보기도,
 //      전화번호 자동 정리도 그때까지 죽어 있다. 6초 늦은 스크립트로 재 보면 6,055ms 였다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -40,7 +40,7 @@ test("지도 자리를 빈 채로 내보내지 않는다", async () => {
   assert.ok(i > 0, "지도 자리가 없다");
   const el = html.slice(i, html.indexOf("</div>", i));
   assert.ok(!/data-base="[^"]*"><\/div>/.test(html.slice(i, i + 400)),
-    "지도 자리가 빈 <div> 다 — 스크립트가 안 실리면 흰 상자만 남는다");
+    "지도 자리가 빈 <div> 다, 스크립트가 안 실리면 흰 상자만 남는다");
   assert.ok(el.includes("<svg"), "골목 그림이 안 깔려 있다");
   assert.ok(el.includes("지도를 불러오는 중입니다"), "기다리는 동안 아무 말도 안 한다");
   assert.ok(el.includes("지도를 불러오지 못했습니다"), "못 불러왔을 때 할 말이 없다");
@@ -63,7 +63,7 @@ test("남의 서버 스크립트가 우리 화면 자바스크립트를 붙잡�
     const html = await (await get(env, p)).text();
     const tags = html.match(/<script[^>]*oapi\.map\.naver\.com[^>]*>/g) || [];
     assert.ok(tags.length, `${p}: 지도 스크립트가 없다`);
-    for (const t of tags) assert.ok(/\sdefer\b/.test(t), `${p}: 동기 스크립트다 — ${t}`);
+    for (const t of tags) assert.ok(/\sdefer\b/.test(t), `${p}: 동기 스크립트다, ${t}`);
   }
 });
 

@@ -8,7 +8,7 @@
 //
 // ── 왜 회비를 따로 빼는가 ───────────────────────────────────────────────
 // 회비 장부는 '회원 관리' 가 아니라 돈 세는 일입니다. 같은 탭에 두었더니 회원 표 아래로
-// 또 한 벌의 긴 표가 붙어, 가게 125곳에서 그 탭 하나가 14,299px — 다른 탭의 열 배였습니다.
+// 또 한 벌의 긴 표가 붙어, 가게 125곳에서 그 탭 하나가 14,299px, 다른 탭의 열 배였습니다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
@@ -53,11 +53,11 @@ const countOf = (html, label) => {
   return m ? Number(m[1]) : 0;
 };
 
-test("서명할 계약서가 있으면 차림표에 건수가 붙는다 — 문자가 안 나가도 화면이 알린다", async () => {
+test("서명할 계약서가 있으면 차림표에 건수가 붙는다, 문자가 안 나가도 화면이 알린다", async () => {
   const env = makeEnv();
   const { a, admin, owner } = await seed(env);
   const j = await login(env, "ow-market@x.kr");
-  // 아직 아무것도 없을 때는 숫자가 없다 — '내 서명 0' 은 할 일이 있는 것처럼 읽힌다
+  // 아직 아무것도 없을 때는 숫자가 없다, '내 서명 0' 은 할 일이 있는 것처럼 읽힌다
   let html = await (await get(env, j, "/t/market/")).text();
   assert.ok(html.includes("내 서명"), "메뉴 자체는 있어야 한다");
   assert.equal(countOf(html, "내 서명"), 0, "할 일이 없으면 숫자를 붙이지 않는다");
@@ -86,7 +86,7 @@ test("아직 안 넣은 안건이 숫자로 뜨고, 넣으면 줄어든다", asy
   assert.equal(countOf(html, "투표"), 1, "하나 넣었으면 하나로 줄어야 한다");
 });
 
-test("마감된 안건은 세지 않는다 — 할 수 없는 일을 할 일로 띄우면 안 된다", async () => {
+test("마감된 안건은 세지 않는다, 할 수 없는 일을 할 일로 띄우면 안 된다", async () => {
   const env = makeEnv();
   const { a, admin } = await seed(env);
   const p = await D.createPoll(env.DB, { associationId: a.id, title: "지난 안건", createdBy: admin.id });
@@ -116,7 +116,7 @@ test("로그인하지 않은 손님 화면에는 숫자도 메뉴도 없다", as
   assert.ok(!html.includes("내 서명"), "손님 화면에 서명 메뉴가 떴다");
 });
 
-test("회비 장부는 제 탭에 선다 — 회원 표와 같은 자리에 쌓지 않는다", async () => {
+test("회비 장부는 제 탭에 선다, 회원 표와 같은 자리에 쌓지 않는다", async () => {
   const env = makeEnv();
   await seed(env);
   const aj = await login(env, "ad-market@x.kr");
@@ -131,7 +131,7 @@ test("회비 장부는 제 탭에 선다 — 회원 표와 같은 자리에 쌓�
   assert.ok(/data-tab="dues"/.test(html), "옆 차림표에 회비 칸이 서야 한다");
 });
 
-test("회비를 걷지 않는 상인회에는 회비 탭이 아예 없다 — 안 쓰는 칸은 찾는 데 방해다", async () => {
+test("회비를 걷지 않는 상인회에는 회비 탭이 아예 없다, 안 쓰는 칸은 찾는 데 방해다", async () => {
   const env = makeEnv();
   const { a } = await seed(env);
   await env.DB.prepare("UPDATE associations SET uses_dues=0 WHERE id=?").bind(a.id).run();

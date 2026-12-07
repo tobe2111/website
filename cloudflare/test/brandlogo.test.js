@@ -1,7 +1,7 @@
 // 그 상인회의 간판은 그 상인회의 모든 화면에 나온다.
 //
 // 로그인 화면이 회색 상자 아이콘을 띄운 채 비밀번호를 받고 있었다. 머리말·바닥글은
-// 연합회 로고인데 인증 카드만 아니었다 — 사장님 눈에는 "여기가 우리 상인회 맞나" 다.
+// 연합회 로고인데 인증 카드만 아니었다, 사장님 눈에는 "여기가 우리 상인회 맞나" 다.
 // 원인은 authHead() 가 아이콘을 하드코딩한 것이었고, 그런 자리는 한 번 생기면
 // 새 화면을 만들 때마다 다시 생긴다. 그래서 규칙을 한 곳(brandLogo)에 두고,
 // 인증 화면 전부를 여기서 훑는다.
@@ -41,7 +41,7 @@ async function seed(env, name = BUNDLED_NAME, logo = "") {
   return a;
 }
 
-// 인증 카드가 있는 공개 화면들 — 손님·사장님이 로그인 전에 만나는 자리
+// 인증 카드가 있는 공개 화면들, 손님·사장님이 로그인 전에 만나는 자리
 const AUTH_PAGES = [
   ["/t/bb/login", "로그인"],
   ["/t/bb/register", "가입"],
@@ -70,7 +70,7 @@ test("관리자가 직접 올린 로고가 꾸러미보다 앞선다", async () 
   assert.ok(!/bangbae-cafe/.test(head), "올린 로고가 있는데 꾸러미가 이겼다");
 });
 
-test("바닥글도 올린 로고를 쓴다 — 예전엔 꾸러미만 봤다", async () => {
+test("바닥글도 올린 로고를 쓴다, 예전엔 꾸러미만 봤다", async () => {
   const env = makeEnv({}); await seed(env, BUNDLED_NAME, "uploaded-logo.png");
   const body = await (await get(env, jar(), "/t/bb/login")).text();
   const foot = body.slice(body.indexOf("foot-bottom"));
@@ -119,10 +119,10 @@ test("화면에 쓰는 주황은 흰 글자가 읽히는 색이다", () => {
       return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
     return 1.05 / (lum(hex) + 0.05);
   };
-  assert.ok(cr(b.logoInk) < 4.5, "로고 주황이 이미 통과한다면 어둡게 할 이유가 없다 — 전제가 바뀌었다");
+  assert.ok(cr(b.logoInk) < 4.5, "로고 주황이 이미 통과한다면 어둡게 할 이유가 없다, 전제가 바뀌었다");
   assert.ok(cr(b.brand) >= 4.5, `화면 주황 위 흰 글자가 안 읽힌다 (${cr(b.brand).toFixed(2)}:1)`);
   assert.equal(onBrandInk(b.brand), "#fff", "흰 글자가 읽히는데 먹 글자를 골랐다");
-  // 같은 색으로 보여야 한다 — 로고 옆에 다른 주황이 놓이면 그게 더 이상하다
+  // 같은 색으로 보여야 한다, 로고 옆에 다른 주황이 놓이면 그게 더 이상하다
   const hue = (h) => { const [r, g, bb] = [0, 2, 4].map((i) => parseInt(h.slice(1 + i, 3 + i), 16));
     return Math.round(Math.atan2(Math.sqrt(3) * (g - bb), 2 * r - g - bb) * 180 / Math.PI); };
   assert.ok(Math.abs(hue(b.brand) - hue(b.logoInk)) <= 6, "어둡게 하다가 색상 자체가 달라졌다");
@@ -156,7 +156,7 @@ test("머리말·바닥글·인증카드·파비콘이 모두 새 주황 로고�
 });
 
 test("로고 꾸러미가 가리키는 파일이 실제로 있다", async () => {
-  // 경로 오타는 배포 뒤 '깨진 이미지' 로만 드러난다 — 그때는 이미 손님이 본 뒤다.
+  // 경로 오타는 배포 뒤 '깨진 이미지' 로만 드러난다, 그때는 이미 손님이 본 뒤다.
   const { readFileSync } = await import("node:fs");
   const b = bundledBrand({ name: BUNDLED_NAME });
   for (const k of ["mark", "icon", "wide", "tall", "og"]) {
@@ -170,5 +170,5 @@ test("가로형 로고에 흰 바탕이 깔려 있지 않다", async () => {
   const { readFileSync } = await import("node:fs");
   const svg = readFileSync(new URL("../public/img/brand/bangbae-cafe.svg", import.meta.url), "utf8");
   assert.ok(!/fill="#?(fff|ffffff)"/i.test(svg), "로고에 흰 배경이 남아 있다");
-  assert.ok(/#ea5615|#EA5615/i.test(svg), "로고 주황이 없다 — 엉뚱한 파일이다");
+  assert.ok(/#ea5615|#EA5615/i.test(svg), "로고 주황이 없다, 엉뚱한 파일이다");
 });

@@ -52,7 +52,7 @@ test("회원 추가 화면에 지도 주소를 실어 보낼 칸이 있다", asy
   const html = await (await get(env, j, "/t/bb/admin")).text();
   // 이 칸이 없으면 place.js 가 채운 값이 갈 데가 없어 조용히 사라진다
   assert.ok(/name="map_url"[^>]*data-place="map_url"|data-place="map_url"[^>]*name="map_url"/.test(html),
-    "회원 추가 폼에 map_url 칸이 없다 — 지도에서 골라도 연결이 안 남는다");
+    "회원 추가 폼에 map_url 칸이 없다, 지도에서 골라도 연결이 안 남는다");
 });
 
 test("지도에서 골라 등록하면 그 장소 주소가 저장된다", async () => {
@@ -131,7 +131,7 @@ test("관리자로 로그인하면 그 자리에서 고치러 갈 수 있다", a
   const html = await (await get(env, j, `/t/bb/business/${biz.slug}`)).text();
   assert.ok(html.includes("이 가게 정보 고치기"), "관리자인데 고치러 갈 길이 없다");
   assert.ok(html.includes(`${"/t/bb"}/admin/business/${biz.id}`), "고치기 주소가 없다");
-  // 무엇이 비어 있는지도 그 자리에서 말해 준다 — 안 그러면 뭘 고쳐야 하는지 모른다
+  // 무엇이 비어 있는지도 그 자리에서 말해 준다, 안 그러면 뭘 고쳐야 하는지 모른다
   assert.ok(/사진|소개|주소/.test(html), "무엇이 비었는지 알려 주지 않는다");
 });
 
@@ -166,7 +166,7 @@ test("남의 가게에는 사장님에게도 고치기가 안 뜬다", async () 
 // map_url 칸이 빠져 있으면 place.js 가 채운 값이 갈 데가 없어 **조용히 사라진다.**
 // 오류도, 경고도 없다. 저장은 성공하고, 다만 연결만 안 남는다.
 //
-// 회원 추가에서 한 번 났고, 고친 뒤 점포 상세에서 또 났다 —
+// 회원 추가에서 한 번 났고, 고친 뒤 점포 상세에서 또 났다,
 // "저장했는데 계속 지도와 연결 안 됐다고 뜬다". 그래서 사람이 기억하는 대신
 // **지도 검색칸이 있는 모든 화면**을 여기서 훑는다.
 const SCREENS = [
@@ -186,14 +186,14 @@ test("지도 검색칸이 있는 화면에는 반드시 map_url 칸이 함께 �
     const html = await (await get(env, j, path)).text();
     assert.ok(html.includes("data-place-find"), `${label}: 지도 검색칸이 없다 (시험 전제가 깨졌다)`);
     assert.ok(/data-place="map_url"/.test(html),
-      `${label}: 지도 검색칸은 있는데 map_url 을 받을 칸이 없다 — 골라도 연결이 조용히 사라진다`);
+      `${label}: 지도 검색칸은 있는데 map_url 을 받을 칸이 없다, 골라도 연결이 조용히 사라진다`);
     // place.js 는 검색칸이 든 <section> 안에서만 채울 칸을 찾는다.
     // 다른 구역에 있으면 있으나 마나다.
     const sections = html.split("<section");
     const withBox = sections.filter((x) => x.includes("data-place-find"));
     assert.ok(withBox.length >= 1, `${label}: 구역을 못 찾았다`);
     assert.ok(withBox.some((x) => /data-place="map_url"/.test(x)),
-      `${label}: map_url 칸이 지도 검색칸과 다른 구역에 있다 — place.js 가 못 찾는다`);
+      `${label}: map_url 칸이 지도 검색칸과 다른 구역에 있다, place.js 가 못 찾는다`);
   }
 });
 

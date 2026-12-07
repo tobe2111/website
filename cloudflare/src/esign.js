@@ -9,7 +9,7 @@ export const SEP = encNL;
 export const contentHash = (body) => sha256Hex(String(body ?? ""));
 
 // 봉인 문자열 버전
-//  v1: [문서, 사용자, 서명자명, 문서해시, 시각, IP]            (구버전 — 기존 서명 검증용으로 유지)
+//  v1: [문서, 사용자, 서명자명, 문서해시, 시각, IP]            (구버전, 기존 서명 검증용으로 유지)
 //  v2: v1 + 직전 서명의 봉인값(prevHash)  → 서명들이 사슬로 엮여
 //      중간 기록을 지우거나 순서를 바꾸면 사슬이 끊겨 탐지된다(부인방지 강화).
 //  v3: v2 + 필드값 해시(fieldsHash) → 서명자가 계약서의 '어느 자리에 무엇을 채웠는지'까지 봉인.
@@ -21,9 +21,9 @@ export function canonicalString({ documentId, userId, signerName, contentHash: c
   if (Number(ver) >= 3) base.push(fieldsHash || "");
   return base.join(SEP);
 }
-// 서명자 식별자 — 회원은 숫자 id, 외부 서명자는 "x{id}".
+// 서명자 식별자, 회원은 숫자 id, 외부 서명자는 "x{id}".
 // 서로 다른 이름공간을 써야 "회원 7번"과 "외부 서명자 7번"의 봉인이 겹치지 않는다.
-// 필드 담당자 참조 — 회원은 양수 id, 외부 서명자는 음수(-id). doc_fields.assignee 와 같은 규칙.
+// 필드 담당자 참조, 회원은 양수 id, 외부 서명자는 음수(-id). doc_fields.assignee 와 같은 규칙.
 export const signerRef = (s) => (s.external_id ? -s.external_id : s.user_id || 0);
 export const signerKey = (s) =>
   s.external_id ? `x${s.external_id}` : String(s.user_id == null ? "" : s.user_id);
@@ -34,7 +34,7 @@ export function canonicalFromSig(s) {
     prevHash: s.prev_hash || "", fieldsHash: s.fields_hash || "", ver: s.seal_ver || 1,
   });
 }
-// 필드값 봉인 해시 — 채워진 값 + 좌표를 정규 문자열로 만들어 SHA-256.
+// 필드값 봉인 해시, 채워진 값 + 좌표를 정규 문자열로 만들어 SHA-256.
 // 아무것도 채우지 않았으면 빈 문자열(구조상 v2 와 동일한 효력).
 export async function fieldsHashOf(rows) {
   const canon = fieldsCanonical(rows);
@@ -70,7 +70,7 @@ export async function sealRecord(env, rec) {
   const sig = await crypto.subtle.sign({ name: "Ed25519" }, priv, te.encode(canonicalString(rec)));
   return b64uFromBytes(sig);
 }
-// 문서의 진짜 해시 — 첨부가 있으면 R2 의 실제 파일 바이트를 다시 해싱해 합친다.
+// 문서의 진짜 해시, 첨부가 있으면 R2 의 실제 파일 바이트를 다시 해싱해 합친다.
 // 파일이 바꿔치기되면 해시가 달라져 검증에서 걸린다. R2 를 못 읽으면 저장된 해시로 폴백(약한 검증).
 export async function documentHash(env, doc) {
   if (!doc) return { hash: "", attachmentChecked: false };
@@ -115,17 +115,17 @@ export async function verifySignature(env, sig, doc) {
 export async function publicKeyJwk(env) {
   return (await keys(env)).pubJwk;
 }
-// 개인키가 어디에 있는지 — Secret(안전) vs D1 자동생성(위험).
+// 개인키가 어디에 있는지, Secret(안전) vs D1 자동생성(위험).
 // D1 에 있으면 DB 를 읽을 수 있는 사람이 과거 봉인을 위조할 수 있으므로 Secret 이전을 권고한다.
 export const keyStorage = (env) => (env.SIGN_PRIVATE_KEY ? "secret" : "database");
-// 공개키 지문 — 키가 바뀌었는지 한눈에 확인(운영자가 기록해 두면 무단 교체를 탐지)
+// 공개키 지문, 키가 바뀌었는지 한눈에 확인(운영자가 기록해 두면 무단 교체를 탐지)
 export async function publicKeyFingerprint(env) {
   const { pubJwk } = await keys(env);
   const h = await sha256Hex(JSON.stringify(pubJwk));
   return h.slice(0, 32).replace(/(.{4})(?=.)/g, "$1-");
 }
 
-// 서명 사슬 무결성 검사 — 각 기록의 prev_hash 가 실제 직전 기록의 봉인값과 맞는지 확인.
+// 서명 사슬 무결성 검사, 각 기록의 prev_hash 가 실제 직전 기록의 봉인값과 맞는지 확인.
 // 중간 서명을 지우거나 순서를 바꾸면 여기서 끊긴 지점이 드러난다. (v1 구서명은 사슬 대상 제외)
 export function verifyChain(rows) {
   // 두 사람이 같은 순간에 서명하면 둘 다 같은 '직전 봉인값'을 읽어 갈 수 있다(D1 에는
@@ -152,7 +152,7 @@ export function verifyChain(rows) {
   return { ok: true, length: rows.length, forks };
 }
 
-// 사슬 앵커 봉인 문자열 — 앵커 자체도 Ed25519 로 봉인해 사후 조작을 막는다
+// 사슬 앵커 봉인 문자열, 앵커 자체도 Ed25519 로 봉인해 사후 조작을 막는다
 export const anchorCanonical = ({ headHash, sigCount, anchoredAt }) => ["ANCHOR", headHash, sigCount, anchoredAt].join(SEP);
 export async function sealAnchor(env, rec) {
   const { priv } = await keys(env);

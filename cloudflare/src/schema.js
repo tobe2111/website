@@ -1,6 +1,6 @@
 // 자동 마이그레이션용 스키마 (canonical). schema.sql 은 이 파일에서 생성된 사본.
 // Workers 는 파일을 못 읽으므로 DDL 을 인라인으로 보관하고 첫 실행 때 적용.
-export const SCHEMA_SQL = `-- Cloudflare D1 스키마 (SQLite 호환) — 멀티테넌트 상인회 플랫폼
+export const SCHEMA_SQL = `-- Cloudflare D1 스키마 (SQLite 호환), 멀티테넌트 상인회 플랫폼
 -- 적용: wrangler d1 execute <DB> --file=schema.sql  (원격은 --remote)
 
 CREATE TABLE IF NOT EXISTS associations (
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS associations (
   map_zoom    INTEGER NOT NULL DEFAULT 14,
   active      INTEGER NOT NULL DEFAULT 1,
   home_layout TEXT,
-  landing_layout TEXT,                        -- 프랜차이즈 랜딩페이지 구성(JSON). home_layout 과 따로 둔다 —
+  landing_layout TEXT,                        -- 프랜차이즈 랜딩페이지 구성(JSON). home_layout 과 따로 둔다,
                                               -- 유형을 바꿔 가며 써도 서로의 편집 내용이 지워지지 않아야 한다.
   landing_draft  TEXT,                        -- 편집 중인 초안. 발행 전까지 손님에게는 보이지 않는다
                                               -- (저장이 곧 발행이면 문구를 고치는 동안 공사판을 보여주게 된다).
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS associations (
   naver_verification TEXT NOT NULL DEFAULT '',  -- 네이버 서치어드바이저 소유 확인 코드
   google_verification TEXT NOT NULL DEFAULT '', -- 구글 서치콘솔 소유 확인 코드
   ga_measurement_id TEXT NOT NULL DEFAULT '',  -- 구글 애널리틱스(GA4) 측정 ID 'G-XXXXXXX'
-  -- 상인회 자체의 SNS. 가게별 계정(businesses.sns_*)과 다릅니다 — 이건 골목 전체의 계정이라
+  -- 상인회 자체의 SNS. 가게별 계정(businesses.sns_*)과 다릅니다, 이건 골목 전체의 계정이라
   -- 바닥글에 붙어 모든 화면에서 보입니다. 비우면 그 아이콘이 나오지 않습니다.
   sns_instagram TEXT NOT NULL DEFAULT '',
   sns_youtube   TEXT NOT NULL DEFAULT '',
@@ -98,16 +98,16 @@ CREATE TABLE IF NOT EXISTS users (
   totp_secret     TEXT NOT NULL DEFAULT '',    -- 2FA base32 시크릿(빈 값=미설정)
   totp_enabled    INTEGER NOT NULL DEFAULT 0,  -- 2FA 활성화 여부
   team_id         INTEGER NOT NULL DEFAULT 0,  -- 소속 부서 (0 = 부서 없음). 담당자에게만 의미가 있다
-  -- 상인회 임원인가. 게시판의 '임원 전용' 글을 볼 수 있는지만 정한다 —
+  -- 상인회 임원인가. 게시판의 '임원 전용' 글을 볼 수 있는지만 정한다,
   -- 회원 승인·설정 변경 같은 관리 권한은 role 이 정하고 이 값과 무관하다.
   officer         INTEGER NOT NULL DEFAULT 0,
   -- 카카오 로그인으로 이어 둔 계정 (카카오 회원번호 · 빈 값 = 연결 안 함).
-  -- 토큰은 담지 않는다 — 우리는 카카오로 무엇을 보내지 않으므로 들고 있을 이유가 없다.
+  -- 토큰은 담지 않는다, 우리는 카카오로 무엇을 보내지 않으므로 들고 있을 이유가 없다.
   kakao_id        TEXT NOT NULL DEFAULT '',
   -- 본인확인 표시. "이 계정 뒤에 있는 사람이 명부의 그 사람임을 한 번 확인했다"는 기록이다.
-  --   verified_how = kakao (카카오를 이어 붙였다 — 카카오 계정은 만들 때 통신사 인증을 거친다)
+  --   verified_how = kakao (카카오를 이어 붙였다, 카카오 계정은 만들 때 통신사 인증을 거친다)
   --                | otp   (전자서명 본인확인 인증번호를 통과한 적이 있다)
-  --                | admin (관리자가 얼굴을 보고 확인했다 — 총회 접수대에서)
+  --                | admin (관리자가 얼굴을 보고 확인했다, 총회 접수대에서)
   -- 법이 정한 본인확인기관(PASS 등)의 인증이 아니다. 화면에도 그렇게 적는다.
   verified_at     TEXT NOT NULL DEFAULT '',
   verified_how    TEXT NOT NULL DEFAULT '',
@@ -140,20 +140,20 @@ CREATE TABLE IF NOT EXISTS businesses (
   phone          TEXT NOT NULL DEFAULT '',
   address        TEXT NOT NULL DEFAULT '',
   hours          TEXT NOT NULL DEFAULT '',
-  day_off_date   TEXT NOT NULL DEFAULT '',    -- 오늘 임시휴무 (KST 날짜 저장 — 지나면 자동 무효)
+  day_off_date   TEXT NOT NULL DEFAULT '',    -- 오늘 임시휴무 (KST 날짜 저장, 지나면 자동 무효)
   lat            REAL,
   lng            REAL,
   status         TEXT NOT NULL DEFAULT 'pending',
   sns_naver      TEXT NOT NULL DEFAULT '',    -- 네이버 플레이스(스마트플레이스) URL
   -- 장소 찾기에서 고른 지도 상세 주소 (카카오맵 place_url 등).
-  -- 카카오는 장소 정보를 "place_url 로 연결해서만" 쓰라고 못 박았다 — 그래서 이 주소를
+  -- 카카오는 장소 정보를 "place_url 로 연결해서만" 쓰라고 못 박았다, 그래서 이 주소를
   -- 버리지 않고 남긴다. 그 페이지의 대표 사진(og:image)을 가져올 때도 쓴다.
   map_url        TEXT NOT NULL DEFAULT '',
   sns_instagram  TEXT NOT NULL DEFAULT '',
   sns_youtube    TEXT NOT NULL DEFAULT '',
   sns_blog       TEXT NOT NULL DEFAULT '',
   sns_kakao      TEXT NOT NULL DEFAULT '',
-  source         TEXT NOT NULL DEFAULT 'self',   -- 'self'(사장님 직접) | 'proxy'(관리자 대행) — 핵심 가설 계측
+  source         TEXT NOT NULL DEFAULT 'self',   -- 'self'(사장님 직접) | 'proxy'(관리자 대행), 핵심 가설 계측
   urdeal_seller_id INTEGER NOT NULL DEFAULT 0,   -- 유어딜 가게 번호 (0=안 씀). 이 가게의 이용권을 홈에 건다
   created_at     TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at     TEXT,                            -- 콘텐츠 갱신 시각(살아있는 홈 판정)
@@ -179,7 +179,7 @@ CREATE TABLE IF NOT EXISTS media (
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 점포 제품/메뉴 진열 (전시 전용 — 결제·주문·장바구니 없음)
+-- 점포 제품/메뉴 진열 (전시 전용, 결제·주문·장바구니 없음)
 CREATE TABLE IF NOT EXISTS products (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
   business_id    INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
@@ -192,7 +192,7 @@ CREATE TABLE IF NOT EXISTS products (
   hidden         INTEGER NOT NULL DEFAULT 0,  -- 상인회 관리자 숨김/정리
   sort_order     INTEGER NOT NULL DEFAULT 0,  -- 노출 순서
   external_link  TEXT,                        -- nullable, 현재 미노출 · 향후 외부 판매 링크용
-  source         TEXT NOT NULL DEFAULT 'self',-- 등록 주체(self/proxy) — 계측 합산
+  source         TEXT NOT NULL DEFAULT 'self',-- 등록 주체(self/proxy), 계측 합산
   created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_products_biz ON products(business_id, hidden, sort_order);
@@ -203,7 +203,7 @@ CREATE TABLE IF NOT EXISTS coupons (
   association_id INTEGER NOT NULL REFERENCES associations(id) ON DELETE CASCADE,  -- 테넌트 격리
   title          TEXT NOT NULL,               -- 예: "어묵 1개 서비스"
   terms          TEXT NOT NULL DEFAULT '',    -- 조건 (예: "2만원 이상 주문 시")
-  valid_until    TEXT NOT NULL DEFAULT '',    -- YYYY-MM-DD, 비우면 무기한 — 지나면 자동 숨김
+  valid_until    TEXT NOT NULL DEFAULT '',    -- YYYY-MM-DD, 비우면 무기한, 지나면 자동 숨김
   created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_coupons_biz ON coupons(business_id);
@@ -211,7 +211,7 @@ CREATE INDEX IF NOT EXISTS idx_coupons_biz ON coupons(business_id);
 -- 쿠폰 사용 (하루 한 줄로 접는다).
 -- 쿠폰을 걸어 두기만 하면 "몇 명이나 썼어요?" 에 답할 수가 없고, 그 질문에 답하지 못하면
 -- 상인회는 다음 해에 홈페이지 예산을 못 지킨다. 손님이 매장에서 화면을 보여 주면
--- 가게(또는 총무)가 한 번 눌러 숫자를 올린다 — 결제가 아니라 세는 장부다.
+-- 가게(또는 총무)가 한 번 눌러 숫자를 올린다, 결제가 아니라 세는 장부다.
 -- 방문 한 건씩 남기지 않는 이유는 business_views 와 같다: 표가 금세 못 쓰게 커진다.
 CREATE TABLE IF NOT EXISTS coupon_uses (
   coupon_id      INTEGER NOT NULL REFERENCES coupons(id) ON DELETE CASCADE,
@@ -229,7 +229,7 @@ CREATE INDEX IF NOT EXISTS idx_couponuse_assoc ON coupon_uses(association_id, da
 -- 동의를 받으려면 누구에게 보낼지 명단이 먼저 있어야 한다.
 --
 -- 전자계약(documents)은 이 일을 못 한다. 받는 사람을 **한 명씩 미리 등록**해야 링크가 나오기
--- 때문이다. 그래서 반대로 만든다 — 링크(또는 QR) 하나를 단톡방에 뿌리면, 사장님이 열어서
+-- 때문이다. 그래서 반대로 만든다, 링크(또는 QR) 하나를 단톡방에 뿌리면, 사장님이 열어서
 -- 자기 상호·이름·연락처를 적고 동의·서명한다. 사전 등록도 비밀번호도 없다.
 CREATE TABLE IF NOT EXISTS consent_forms (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -256,7 +256,7 @@ CREATE TABLE IF NOT EXISTS consents (
   biz_name       TEXT NOT NULL,               -- 상호
   name           TEXT NOT NULL,               -- 사장님 성함
   phone          TEXT NOT NULL,
-  email          TEXT NOT NULL DEFAULT '',    -- 선택 — 이메일 없는 사장님이 많다
+  email          TEXT NOT NULL DEFAULT '',    -- 선택, 이메일 없는 사장님이 많다
   address        TEXT NOT NULL DEFAULT '',
   category       TEXT NOT NULL DEFAULT '',
   signature      TEXT NOT NULL DEFAULT '',    -- 손가락 서명 그림 (R2 키)
@@ -300,7 +300,7 @@ CREATE TABLE IF NOT EXISTS polls (
   secret         INTEGER NOT NULL DEFAULT 0,
   -- 고를 것들. 비어 있으면 찬성·반대·기권(안건 표결), 줄마다 하나씩 적혀 있으면 그 줄들이
   -- 후보다(회장 선거처럼 여럿 중 하나 고르기). 표에는 줄 번호(o0·o1…)가 적히므로,
-  -- 표가 하나라도 들어온 뒤에는 이 줄들을 바꾸지 않는다 — 바꾸면 이미 들어온 표가
+  -- 표가 하나라도 들어온 뒤에는 이 줄들을 바꾸지 않는다, 바꾸면 이미 들어온 표가
   -- 다른 사람의 표가 된다.
   options        TEXT NOT NULL DEFAULT '',
   created_by     INTEGER,
@@ -312,7 +312,7 @@ CREATE TABLE IF NOT EXISTS poll_votes (
   user_id    INTEGER NOT NULL,
   choice     TEXT NOT NULL,                   -- yes | no | abstain
   -- 이 표를 넣을 때 무엇으로 확인했는가 (kakao | otp | admin | 빈 값=확인 없음).
-  -- 계정의 확인 표시를 나중에 풀어도, 그때 무엇으로 확인했는지는 표에 남아 있어야 한다 —
+  -- 계정의 확인 표시를 나중에 풀어도, 그때 무엇으로 확인했는지는 표에 남아 있어야 한다,
   -- 의사록에 "누가 어떻게 확인된 상태로 찬성했다"를 적으려면 표 쪽에 있어야 하기 때문이다.
   verify     TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -331,11 +331,11 @@ CREATE TABLE IF NOT EXISTS poll_otp (
   created_at  TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (poll_id, user_id)
 );
--- 비밀투표의 표 — 사람도, 시각도, 들어온 차례도 없다.
+-- 비밀투표의 표, 사람도, 시각도, 들어온 차례도 없다.
 --
 -- 왜 표를 따로 두는가. 같은 줄에 '누구' 와 '무엇' 이 함께 적혀 있으면, 화면에서 가려도
 -- 가린 것일 뿐이다. 총무가 콘솔을 열면 보이고, 보이면 비밀투표가 아니다.
--- 그래서 비밀 안건은 **두 군데에 따로** 적는다 —
+-- 그래서 비밀 안건은 **두 군데에 따로** 적는다,
 --   poll_votes  : "이분은 표를 넣으셨다" (choice 는 빈 칸)  ← 1인 1표와 미투표자 명단용
 --   poll_ballots: "찬성 한 표가 들어왔다" (누구인지 없음)    ← 집계용
 -- seq 는 무작위 수다. 자동 번호나 시각을 두면 넣은 차례가 남아, poll_votes 의 차례와
@@ -397,12 +397,12 @@ CREATE TABLE IF NOT EXISTS notices (
   created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 행사. 날짜만으로는 안내가 안 되는 것들이 있어 선택 칸을 넷 둡니다 —
+-- 행사. 날짜만으로는 안내가 안 되는 것들이 있어 선택 칸을 넷 둡니다,
 -- 포스터에 반드시 적히는데 event_date 에는 담기지 않는 것들입니다:
---   time_text  '15:00 ~ 20:00 (개회식 18:00)'  — 몇 시에 가면 되나
---   signup     '9월 23일(수)까지 · 방배본동 주민센터 1층' — 신청을 받는 행사인가
---   host       '주최 ○○ · 주관 △△ · 후원 □□'  — 누가 여는가
---   contact    '010-0000-0000'                  — 상인회 대표번호와 다른 전화
+--   time_text  '15:00 ~ 20:00 (개회식 18:00)' , 몇 시에 가면 되나
+--   signup     '9월 23일(수)까지 · 방배본동 주민센터 1층', 신청을 받는 행사인가
+--   host       '주최 ○○ · 주관 △△ · 후원 □□' , 누가 여는가
+--   contact    '010-0000-0000'                 , 상인회 대표번호와 다른 전화
 -- 넷 다 비워 두면 화면에 그 줄이 아예 나오지 않습니다(예전과 똑같이 보입니다).
 CREATE TABLE IF NOT EXISTS events (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -418,20 +418,20 @@ CREATE TABLE IF NOT EXISTS events (
   image          TEXT NOT NULL DEFAULT '',
   -- 참가 신청을 받는 행사인가. 1 = 회원이 신청 단추를 누를 수 있다(지금까지의 동작).
   -- 0 = 그냥 와서 즐기는 행사. 동네 축제에 '참가 신청은 회원만 할 수 있습니다' 가 뜨면
-  --     손님은 "회원이라야 갈 수 있나 보다" 로 읽는다 — 안내가 아니라 문을 닫는 말이 된다.
+  --     손님은 "회원이라야 갈 수 있나 보다" 로 읽는다, 안내가 아니라 문을 닫는 말이 된다.
   rsvp           INTEGER NOT NULL DEFAULT 1,
   -- 홈 대문에 이 행사를 세우는가. 한 조직에 하나만 1 이 된다(켜면 나머지가 꺼진다).
-  -- 날짜가 지나면 대문이 **스스로 사라진다** — 사람이 내리는 일을 아예 두지 않았다.
+  -- 날짜가 지나면 대문이 **스스로 사라진다**, 사람이 내리는 일을 아예 두지 않았다.
   -- 끝난 축제가 첫 화면에 남아 있는 것은 "관리 안 하는 상인회" 로 읽히는데,
   -- 그걸 막는 유일한 확실한 방법은 '내려야 한다는 것을 기억할 필요가 없게' 만드는 것이다.
   cover          INTEGER NOT NULL DEFAULT 0,
   created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 언론 속 우리 골목 —— 포털에서 긁어 온 기사·글의 '대기 줄'.
+-- 언론 속 우리 골목 -- 포털에서 긁어 온 기사·글의 '대기 줄'.
 -- 여기 들어왔다는 것만으로는 홈에 아무것도 안 뜬다. status 를 관리자가 'live' 로 바꾼 것만 나간다.
 --   status  'new' 대기 · 'live' 홈에 게시 · 'hidden' 치움(다시 안 걸리게 남겨 둔다)
---   snippet 검색 API 가 준 한 줄 요약. **관리자 화면에서만** 쓴다 —
+--   snippet 검색 API 가 준 한 줄 요약. **관리자 화면에서만** 쓴다,
 --           손님 화면에 내보내는 것은 제목·매체·날짜·원문 링크 넷뿐이다(전문 전재 금지).
 -- UNIQUE(association_id, url): 같은 기사가 네이버·구글 양쪽에서 들어와도 한 줄이다.
 CREATE TABLE IF NOT EXISTS press (
@@ -450,7 +450,7 @@ CREATE TABLE IF NOT EXISTS press (
 );
 CREATE INDEX IF NOT EXISTS idx_press_assoc ON press(association_id, status, published_at);
 
--- 홈 팝업 —— 관리자가 홈 첫 화면에 띄우는 안내창.
+-- 홈 팝업 -- 관리자가 홈 첫 화면에 띄우는 안내창.
 -- 손님 화면을 가로막는 유일한 것이라 반드시 스스로 사라질 수 있어야 합니다:
 -- 노출 기간(start_date~end_date)이 지나면 자동으로 내려가고, 방문자는 '오늘 하루 보지 않기'로 닫습니다.
 CREATE TABLE IF NOT EXISTS popups (
@@ -520,13 +520,13 @@ CREATE TABLE IF NOT EXISTS documents (
   ordered        INTEGER NOT NULL DEFAULT 0,
   due_date       TEXT NOT NULL DEFAULT '',
   closed         INTEGER NOT NULL DEFAULT 0,
-  -- 작성 중(초안)인가. 초안은 서명 요청도, 과금도, 발송도 없다 —
+  -- 작성 중(초안)인가. 초안은 서명 요청도, 과금도, 발송도 없다,
   -- 쓰다 만 계약서를 저장해 두고 다음 날 이어 쓰기 위한 상태다.
   draft          INTEGER NOT NULL DEFAULT 0,
   attachment      TEXT NOT NULL DEFAULT '',  -- 계약서 PDF(R2 키). 있으면 본문 대신 이 파일이 계약 원문
   attachment_name TEXT NOT NULL DEFAULT '',  -- 원본 파일명(표시용)
   attachment_hash TEXT NOT NULL DEFAULT '',  -- 첨부 파일 SHA-256 (검증 시 실제 파일과 대조)
-  last_remind_at  TEXT NOT NULL DEFAULT '',  -- 마지막 리마인더 발송 — 연타 방지
+  last_remind_at  TEXT NOT NULL DEFAULT '',  -- 마지막 리마인더 발송, 연타 방지
   -- 이 계약을 맡은 부서. 0 = 부서 없음 = 조직 전체가 본다.
   -- 만든 사람의 부서를 그대로 받는다(만든 뒤에 사람의 부서가 바뀌어도 계약은 따라가지 않는다).
   team_id        INTEGER NOT NULL DEFAULT 0,
@@ -551,7 +551,7 @@ CREATE TABLE IF NOT EXISTS signatures (
   verify_code     TEXT NOT NULL UNIQUE,
   record_hash     TEXT NOT NULL,
   verify_level    TEXT NOT NULL DEFAULT 'password', -- 본인확인 수준: password|otp|identity
-  prev_hash       TEXT NOT NULL DEFAULT '',  -- 직전 서명의 봉인값 — 서명 사슬(체인)
+  prev_hash       TEXT NOT NULL DEFAULT '',  -- 직전 서명의 봉인값, 서명 사슬(체인)
   seal_ver        INTEGER NOT NULL DEFAULT 3,-- 봉인 문자열 버전 (1=구버전, 2=체인, 3=필드값 포함)
   fields_hash     TEXT NOT NULL DEFAULT '',   -- 이 서명자가 채운 필드값·좌표의 해시 (v3 봉인 대상)
   signed_at       TEXT NOT NULL DEFAULT (datetime('now'))
@@ -564,7 +564,7 @@ CREATE TABLE IF NOT EXISTS signature_requests (
   document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
   user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   sign_order  INTEGER NOT NULL DEFAULT 0,
-  declined_at   TEXT NOT NULL DEFAULT '',   -- 거절(반려) 시각 — 비어 있으면 미거절
+  declined_at   TEXT NOT NULL DEFAULT '',   -- 거절(반려) 시각, 비어 있으면 미거절
   decline_reason TEXT NOT NULL DEFAULT '',  -- 거절 사유
   created_at  TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (document_id, user_id)
@@ -577,7 +577,7 @@ CREATE INDEX IF NOT EXISTS idx_doc_assoc ON documents(association_id);
 CREATE INDEX IF NOT EXISTS idx_sig_doc ON signatures(document_id);
 CREATE INDEX IF NOT EXISTS idx_sigreq_doc ON signature_requests(document_id);
 
--- 계약서 필드 배치 — "여기에 서명, 여기에 도장, 여기에 날짜" 를 지면 좌표로 저장한다.
+-- 계약서 필드 배치, "여기에 서명, 여기에 도장, 여기에 날짜" 를 지면 좌표로 저장한다.
 -- 좌표는 페이지 대비 0~1 비율이라 화면 크기·인쇄 배율과 무관하게 같은 자리를 가리킨다.
 CREATE TABLE IF NOT EXISTS doc_fields (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -598,7 +598,7 @@ CREATE TABLE IF NOT EXISTS doc_fields (
 );
 CREATE INDEX IF NOT EXISTS idx_docfield_doc ON doc_fields(document_id, page, sort);
 
--- 당사자 자리의 이름. '1번째 당사자' 는 자리를 놓는 사람에게 아무것도 말해 주지 않는다 —
+-- 당사자 자리의 이름. '1번째 당사자' 는 자리를 놓는 사람에게 아무것도 말해 주지 않는다,
 -- 계약서는 임대인·임차인·갑·을 로 말한다. 지면 위 이름표도 그 말이어야 읽힌다.
 CREATE TABLE IF NOT EXISTS doc_parties (
   document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
@@ -641,7 +641,7 @@ CREATE INDEX IF NOT EXISTS idx_docfieldval_doc ON doc_field_values(document_id);
 -- 부서(팀). 한 조직 안에서 인사팀과 영업팀이 같은 콘솔을 쓰면, 인사팀의 근로계약서가
 -- 영업팀 화면에 그대로 뜬다. 부서를 두면 그 경계가 생긴다.
 --
--- ⚠️ 부서를 만들었다고 저절로 나뉘지는 않는다. associations.team_scope 를 켜야 한다 —
+-- ⚠️ 부서를 만들었다고 저절로 나뉘지는 않는다. associations.team_scope 를 켜야 한다,
 --    쓰던 조직의 화면이 어느 날 갑자기 비어 보이면 그건 기능이 아니라 사고다.
 CREATE TABLE IF NOT EXISTS teams (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -651,7 +651,7 @@ CREATE TABLE IF NOT EXISTS teams (
 );
 CREATE INDEX IF NOT EXISTS idx_team_assoc ON teams(association_id, name);
 
--- 대량 발송 — 같은 계약서를 여러 사람에게 각각 한 부씩.
+-- 대량 발송, 같은 계약서를 여러 사람에게 각각 한 부씩.
 --
 -- 왜 표로 남기는가: 100명에게 보내는 일은 한 번의 요청으로 끝나지 않는다(워커의 시간·요청 한도).
 -- 그래서 받는 사람을 먼저 여기 적어 두고 조금씩 나눠 보낸다. 브라우저를 닫아도 남은 사람이
@@ -687,7 +687,7 @@ CREATE TABLE IF NOT EXISTS doc_batch_rows (
 );
 CREATE INDEX IF NOT EXISTS idx_docbatchrow ON doc_batch_rows(batch_id, status, seq);
 
--- 계약서 서식 — 본문 + 필드 배치를 한 벌로 저장해 재사용한다.
+-- 계약서 서식, 본문 + 필드 배치를 한 벌로 저장해 재사용한다.
 -- 본문의 {{변수}} 는 문서를 만들 때 값만 채운다. association_id=0 이면 플랫폼 공용.
 CREATE TABLE IF NOT EXISTS doc_templates (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -703,7 +703,7 @@ CREATE TABLE IF NOT EXISTS doc_templates (
 );
 CREATE INDEX IF NOT EXISTS idx_doctpl_assoc ON doc_templates(association_id, title);
 
--- 문서 감사 추적 — 누가 언제 열람했고, 인증했고, 서명했는지. "받은 적 없다·읽은 적 없다"는
+-- 문서 감사 추적, 누가 언제 열람했고, 인증했고, 서명했는지. "받은 적 없다·읽은 적 없다"는
 -- 항변을 막는 증거이며 증적 패키지의 핵심 구성물이다.
 CREATE TABLE IF NOT EXISTS doc_events (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -718,7 +718,7 @@ CREATE TABLE IF NOT EXISTS doc_events (
 );
 CREATE INDEX IF NOT EXISTS idx_docev_doc ON doc_events(document_id, created_at);
 
--- 외부(비회원) 서명자 — 우리 서비스에 가입하지 않은 계약 상대방.
+-- 외부(비회원) 서명자, 우리 서비스에 가입하지 않은 계약 상대방.
 -- 가입·로그인 없이 링크 하나로 서명한다. 링크는 HMAC 토큰이라 위조·추측이 불가능하고,
 -- 본인확인(OTP)은 여기 적힌 연락처로만 보내진다.
 CREATE TABLE IF NOT EXISTS external_signers (
@@ -736,7 +736,7 @@ CREATE TABLE IF NOT EXISTS external_signers (
 );
 CREATE INDEX IF NOT EXISTS idx_extsigner_doc ON external_signers(document_id, sign_order);
 
--- 공개 API 키 — 고객사 시스템이 계약을 자동으로 만들고 발송한다.
+-- 공개 API 키, 고객사 시스템이 계약을 자동으로 만들고 발송한다.
 -- 평문 키는 발급 순간에만 보여주고 저장하지 않는다(해시만 보관).
 CREATE TABLE IF NOT EXISTS api_keys (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -810,7 +810,7 @@ CREATE TABLE IF NOT EXISTS chain_anchor (
   sig_count   INTEGER NOT NULL DEFAULT 0,
   anchored_at TEXT NOT NULL,
   seal        TEXT NOT NULL DEFAULT '', -- 위 내용을 Ed25519 로 봉인
-  external    TEXT NOT NULL DEFAULT '', -- 외부 TSA 응답(연동 시) — 없으면 자체 앵커
+  external    TEXT NOT NULL DEFAULT '', -- 외부 TSA 응답(연동 시), 없으면 자체 앵커
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -828,7 +828,7 @@ CREATE TABLE IF NOT EXISTS notify_wallet (
   updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 크레딧 원장(감사 추적) — 충전·차감·환불·수동조정이 모두 남는다
+-- 크레딧 원장(감사 추적), 충전·차감·환불·수동조정이 모두 남는다
 CREATE TABLE IF NOT EXISTS credit_ledger (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
   association_id INTEGER NOT NULL REFERENCES associations(id) ON DELETE CASCADE,
@@ -851,7 +851,7 @@ CREATE TABLE IF NOT EXISTS credit_orders (
 );
 CREATE INDEX IF NOT EXISTS idx_corder_status ON credit_orders(status, created_at);
 
--- 발송 로그 (수신번호는 마스킹 저장 — 개인정보 최소화)
+-- 발송 로그 (수신번호는 마스킹 저장, 개인정보 최소화)
 CREATE TABLE IF NOT EXISTS message_log (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
   association_id INTEGER NOT NULL REFERENCES associations(id) ON DELETE CASCADE,
@@ -861,7 +861,7 @@ CREATE TABLE IF NOT EXISTS message_log (
   status         TEXT NOT NULL DEFAULT 'sent',      -- sent|failed
   cost           INTEGER NOT NULL DEFAULT 0,        -- 상인회에게 받은 판매가(원)
   cost_base      INTEGER NOT NULL DEFAULT 0,        -- 원가 스냅샷 (전 단위 = 0.01원. 알림톡 6.5원 → 650)
-  ref            TEXT NOT NULL DEFAULT '',          -- 대사(對査)용 참조 — 이 플랫폼 발송임을 식별
+  ref            TEXT NOT NULL DEFAULT '',          -- 대사(對査)용 참조, 이 플랫폼 발송임을 식별
   detail         TEXT NOT NULL DEFAULT '',
   created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -877,7 +877,7 @@ CREATE TABLE IF NOT EXISTS slug_aliases (
 CREATE INDEX IF NOT EXISTS idx_slug_alias_assoc ON slug_aliases(association_id);
 
 -- 가맹 상담 신청(랜딩페이지 DB). 프랜차이즈 랜딩의 존재 이유이자 유일한 성과 지표다.
--- 개인정보라 보관 최소화 원칙으로 다룬다 — 수집 항목을 늘리지 말고, 처리가 끝나면 지운다.
+-- 개인정보라 보관 최소화 원칙으로 다룬다, 수집 항목을 늘리지 말고, 처리가 끝나면 지운다.
 CREATE TABLE IF NOT EXISTS leads (
   id              INTEGER PRIMARY KEY AUTOINCREMENT,
   association_id  INTEGER NOT NULL REFERENCES associations(id) ON DELETE CASCADE,
@@ -925,9 +925,9 @@ CREATE TABLE IF NOT EXISTS landing_views (
   views          INTEGER NOT NULL DEFAULT 0,
   calls          INTEGER NOT NULL DEFAULT 0,  -- 전화 버튼 클릭. 모바일에서는 이게 상담 폼만큼 큰 전환 경로다
   -- 상인회 홈의 성과 (모집 랜딩의 '상담 신청' 에 해당하는 것이 상인회에는 셋이다)
-  signups        INTEGER NOT NULL DEFAULT 0,  -- 입점 신청 제출 — 상인회가 원하는 최종 결과
-  bizviews       INTEGER NOT NULL DEFAULT 0,  -- 가게 상세 열람 — 홈이 '가게를 보게 만드는가'
-  finds          INTEGER NOT NULL DEFAULT 0,  -- 검색·지도 사용 — 홈이 '찾기' 를 돕는가
+  signups        INTEGER NOT NULL DEFAULT 0,  -- 입점 신청 제출, 상인회가 원하는 최종 결과
+  bizviews       INTEGER NOT NULL DEFAULT 0,  -- 가게 상세 열람, 홈이 '가게를 보게 만드는가'
+  finds          INTEGER NOT NULL DEFAULT 0,  -- 검색·지도 사용, 홈이 '찾기' 를 돕는가
   PRIMARY KEY (association_id, variant, day)
 );
 
@@ -961,7 +961,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   setup_amount   INTEGER NOT NULL DEFAULT 0,       -- 초기 제작비(한 번). 0 = 없음 / 따로 받음
   setup_paid_at  TEXT NOT NULL DEFAULT '',
   status         TEXT NOT NULL DEFAULT 'offered',  -- offered|active|past_due|canceled|ended
-  customer_key   TEXT NOT NULL UNIQUE,             -- 토스에 보내는 고객 번호(무작위 — 이메일·전화 금지)
+  customer_key   TEXT NOT NULL UNIQUE,             -- 토스에 보내는 고객 번호(무작위, 이메일·전화 금지)
   billing_key    TEXT NOT NULL DEFAULT '',         -- 잠근 빌링키(billing.js sealBillingKey)
   card_label     TEXT NOT NULL DEFAULT '',
   billing_day    INTEGER NOT NULL DEFAULT 0,
@@ -1132,7 +1132,7 @@ CREATE TABLE IF NOT EXISTS ads_experiments (
   snapshot_json TEXT NOT NULL DEFAULT '{}',
   status        TEXT NOT NULL DEFAULT 'running'
 );
--- 문의 추적 (adsTrack.js) — 광고로 온 방문 · 그 뒤의 전화 · 카톡 · 신청. 방문자는 무작위 번호(vid)뿐, 개인정보 없음
+-- 문의 추적 (adsTrack.js), 광고로 온 방문 · 그 뒤의 전화 · 카톡 · 신청. 방문자는 무작위 번호(vid)뿐, 개인정보 없음
 CREATE TABLE IF NOT EXISTS ads_track (
   customer_id TEXT NOT NULL,
   day   TEXT NOT NULL,
@@ -1161,7 +1161,7 @@ CREATE TABLE IF NOT EXISTS ads_monthly (
   updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (customer_id, month)
 );
--- 상담 챗봇 (chat.js) — 대화방 하나 = 방문자 브라우저 하나. 열쇠(id)는 그 브라우저만 안다. IP 는 남기지 않는다
+-- 상담 챗봇 (chat.js), 대화방 하나 = 방문자 브라우저 하나. 열쇠(id)는 그 브라우저만 안다. IP 는 남기지 않는다
 CREATE TABLE IF NOT EXISTS chat_threads (
   id            TEXT PRIMARY KEY,
   page          TEXT NOT NULL DEFAULT '',
@@ -1190,7 +1190,7 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id);
--- 파워링크 광고주 (powerlink.js) — 운영사 영업용. 네이버 광고 목록에 보이는 것만 담는다(연락처 없음)
+-- 파워링크 광고주 (powerlink.js), 운영사 영업용. 네이버 광고 목록에 보이는 것만 담는다(연락처 없음)
 CREATE TABLE IF NOT EXISTS powerlink_keywords (
   keyword     TEXT PRIMARY KEY,
   created_at  TEXT NOT NULL,
@@ -1250,7 +1250,7 @@ CREATE INDEX IF NOT EXISTS idx_powerlink_ads_emailq2 ON powerlink_ads(email_chec
 `;
 
 // 표가 없으면 DDL 을 적용 (idempotent). 이미 있으면 새 컬럼만 경량 마이그레이션.
-// 마이그레이션 세대 — migrateColumns 에 단계를 추가할 때마다 +1
+// 마이그레이션 세대, migrateColumns 에 단계를 추가할 때마다 +1
 // 36 = 두 갈래(트렁크 33 · 모집형 35)를 합친 세대. 양쪽 DB 모두 다시 한 번 마이그레이션을 타게 한다.
 export const SCHEMA_VERSION = "59";
 
@@ -1349,7 +1349,7 @@ async function migrateColumns(db) {
       await db.prepare("ALTER TABLE users ADD COLUMN kakao_id TEXT NOT NULL DEFAULT ''").run();
       await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_kakao ON users(kakao_id) WHERE kakao_id != ''").run();
     }
-    // 본인확인 표시 (투표 자격). 기존 계정은 '확인 안 됨' 으로 시작한다 —
+    // 본인확인 표시 (투표 자격). 기존 계정은 '확인 안 됨' 으로 시작한다,
     // 없는 확인을 있다고 적어 두면 그 표가 근거로 쓰일 때 거짓이 된다.
     if (!ucols.some((c) => c.name === "verified_at")) {
       await db.prepare("ALTER TABLE users ADD COLUMN verified_at TEXT NOT NULL DEFAULT ''").run();
@@ -1405,7 +1405,7 @@ async function migrateColumns(db) {
     await db.prepare(`CREATE TABLE popups (id INTEGER PRIMARY KEY AUTOINCREMENT, association_id INTEGER NOT NULL REFERENCES associations(id) ON DELETE CASCADE, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', link_url TEXT NOT NULL DEFAULT '', link_label TEXT NOT NULL DEFAULT '', start_date TEXT NOT NULL DEFAULT '', end_date TEXT NOT NULL DEFAULT '', enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_popups_assoc ON popups(association_id, enabled)").run();
   }
-  // v41: 언론 속 우리 골목 — 수집 대기 줄. 표가 없으면 화면이 "열쇠가 없다" 가 아니라
+  // v41: 언론 속 우리 골목, 수집 대기 줄. 표가 없으면 화면이 "열쇠가 없다" 가 아니라
   // 통째로 500 이 된다. 옛 배포에도 만들어 준다.
   const prTbl = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='press'").first();
   if (!prTbl) {
@@ -1416,7 +1416,7 @@ async function migrateColumns(db) {
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_rsvp_assoc ON event_rsvps(association_id)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_dues_period ON dues(association_id, period)").run();
   // v14: 브랜드색 기본값을 임시 민트(#2bb3a3)에서 서초구 정체성 녹색(#0b8a46)으로 교체.
-  //      옛 임시 기본값을 그대로 둔 테넌트만 갱신 — 직접 색을 고른 테넌트는 건드리지 않음.
+  //      옛 임시 기본값을 그대로 둔 테넌트만 갱신, 직접 색을 고른 테넌트는 건드리지 않음.
   if (cols.some((c) => c.name === "brand_color")) {
     await db.prepare("UPDATE associations SET brand_color='#0b8a46' WHERE brand_color='#2bb3a3'").run();
   }
@@ -1424,23 +1424,23 @@ async function migrateColumns(db) {
   if (!cols.some((c) => c.name === "hero_image")) {
     await db.prepare("ALTER TABLE associations ADD COLUMN hero_image TEXT NOT NULL DEFAULT ''").run();
   }
-  // v39: 홈 히어로 배경 영상 (선택). 사진은 poster 로 함께 쓰인다 —
+  // v39: 홈 히어로 배경 영상 (선택). 사진은 poster 로 함께 쓰인다,
   // 영상이 뜨기 전과, 움직임을 꺼 둔 방문자에게 보이는 화면이 그 사진이다.
   if (!cols.some((c) => c.name === "hero_video")) {
     await db.prepare("ALTER TABLE associations ADD COLUMN hero_video TEXT NOT NULL DEFAULT ''").run();
   }
-  // v40: 알림 자동화 스위치. 기본은 꺼짐 — 켜기 전까지 자동 발송이 한 통도 나가지 않는다.
+  // v40: 알림 자동화 스위치. 기본은 꺼짐, 켜기 전까지 자동 발송이 한 통도 나가지 않는다.
   // 기존 조직도 0 으로 들어온다. 알림톡을 실제로 쓰던 곳이면 관리 화면에서 한 번 켜 주면 된다.
   // (모르는 새 자동 발송이 시작돼 남의 크레딧이 줄어드는 쪽이 더 나쁘다)
   if (!cols.some((c) => c.name === "notify_auto")) {
     await db.prepare("ALTER TABLE associations ADD COLUMN notify_auto INTEGER NOT NULL DEFAULT 0").run();
   }
-  // v17: 알림톡 — 회원 휴대폰 + 선불 크레딧/원장/충전신청/발송로그
+  // v17: 알림톡, 회원 휴대폰 + 선불 크레딧/원장/충전신청/발송로그
   const ucols = (await db.prepare("PRAGMA table_info(users)").all()).results || [];
   if (ucols.length && !ucols.some((c) => c.name === "phone")) {
     await db.prepare("ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT ''").run();
   }
-  // 표 존재 여부를 한 번에 조회 — 콜드스타트 왕복 절감 (표마다 조회하면 4회 → 1회)
+  // 표 존재 여부를 한 번에 조회, 콜드스타트 왕복 절감 (표마다 조회하면 4회 → 1회)
   const have = new Set(((await db.prepare(
     "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('notify_wallet','credit_ledger','credit_orders','message_log')"
   ).all()).results || []).map((r) => r.name));
@@ -1453,7 +1453,7 @@ async function migrateColumns(db) {
     ["message_log", `CREATE TABLE message_log (id INTEGER PRIMARY KEY AUTOINCREMENT, association_id INTEGER NOT NULL REFERENCES associations(id) ON DELETE CASCADE, channel TEXT NOT NULL DEFAULT 'alimtalk', kind TEXT NOT NULL DEFAULT '', recipient TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'sent', cost INTEGER NOT NULL DEFAULT 0, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
       ["CREATE INDEX IF NOT EXISTS idx_msglog_assoc ON message_log(association_id, created_at)"]],
   ];
-  // v25: 마진 계산 — 발송 시점의 원가 스냅샷 + 대사용 참조
+  // v25: 마진 계산, 발송 시점의 원가 스냅샷 + 대사용 참조
   const mcols = (await db.prepare("PRAGMA table_info(message_log)").all()).results || [];
   if (mcols.length && !mcols.some((c) => c.name === "cost_base")) {
     await db.prepare("ALTER TABLE message_log ADD COLUMN cost_base INTEGER NOT NULL DEFAULT 0").run();
@@ -1479,7 +1479,7 @@ async function migrateColumns(db) {
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_extsigner_doc ON external_signers(document_id, sign_order)").run();
     await db.prepare(`CREATE TABLE ext_otp (id INTEGER PRIMARY KEY AUTOINCREMENT, external_id INTEGER NOT NULL REFERENCES external_signers(id) ON DELETE CASCADE, code_hash TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', attempts INTEGER NOT NULL DEFAULT 0, verified_at TEXT NOT NULL DEFAULT '', expires_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE (external_id))`).run();
   }
-  // signatures 에 external_id 를 더하고 user_id 를 비울 수 있게 — 컬럼 제약을 바꾸는 것이라
+  // signatures 에 external_id 를 더하고 user_id 를 비울 수 있게, 컬럼 제약을 바꾸는 것이라
   // SQLite 에선 표를 다시 만드는 수밖에 없다. 기존 행은 그대로 옮긴다(무손실).
   const sg2 = (await db.prepare("PRAGMA table_info(signatures)").all()).results || [];
   if (sg2.length && !sg2.some((c) => c.name === "external_id")) {
@@ -1518,7 +1518,7 @@ async function migrateColumns(db) {
     await db.prepare(`CREATE TABLE doc_templates (id INTEGER PRIMARY KEY AUTOINCREMENT, association_id INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL, summary TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, fields TEXT NOT NULL DEFAULT '[]', parties TEXT NOT NULL DEFAULT '[]', ordered INTEGER NOT NULL DEFAULT 0, created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_doctpl_assoc ON doc_templates(association_id, title)").run();
   }
-  // v26: 봉인 v3 — 필드값 해시 컬럼 (기존 서명은 빈 값 + seal_ver 그대로라 검증이 깨지지 않는다)
+  // v26: 봉인 v3, 필드값 해시 컬럼 (기존 서명은 빈 값 + seal_ver 그대로라 검증이 깨지지 않는다)
   const sgc = (await db.prepare("PRAGMA table_info(signatures)").all()).results || [];
   if (sgc.length && !sgc.some((c) => c.name === "fields_hash")) {
     await db.prepare("ALTER TABLE signatures ADD COLUMN fields_hash TEXT NOT NULL DEFAULT ''").run();
@@ -1554,7 +1554,7 @@ async function migrateColumns(db) {
       await db.prepare("ALTER TABLE poll_votes ADD COLUMN verify TEXT NOT NULL DEFAULT ''").run();
     }
   }
-  // v55: 단톡방에 링크 하나 — 명부 대조로 자격을 가리고, 비밀/공개를 안건마다 고른다.
+  // v55: 단톡방에 링크 하나, 명부 대조로 자격을 가리고, 비밀/공개를 안건마다 고른다.
   //
   // 지금까지는 사람마다 다른 링크를 1:1 로 보내야 했다(화면이 "단톡방에 올리지 마세요" 라고
   // 경고한다). 회원이 125곳이면 회장님이 문자를 125번 보내야 하고, 실제로는 그래서
@@ -1593,7 +1593,7 @@ async function migrateColumns(db) {
   if (!otpTbl) {
     await db.prepare(`CREATE TABLE sign_otp (id INTEGER PRIMARY KEY AUTOINCREMENT, document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, code_hash TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', attempts INTEGER NOT NULL DEFAULT 0, verified_at TEXT NOT NULL DEFAULT '', expires_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE (document_id, user_id))`).run();
   }
-  // v19: 서명 사슬 — 직전 봉인값·봉인 버전 (기존 서명은 seal_ver=1 로 남아 그대로 검증됨)
+  // v19: 서명 사슬, 직전 봉인값·봉인 버전 (기존 서명은 seal_ver=1 로 남아 그대로 검증됨)
   const scols = (await db.prepare("PRAGMA table_info(signatures)").all()).results || [];
   if (scols.length && !scols.some((c) => c.name === "prev_hash")) {
     await db.prepare("ALTER TABLE signatures ADD COLUMN prev_hash TEXT NOT NULL DEFAULT ''").run();
@@ -1601,7 +1601,7 @@ async function migrateColumns(db) {
     await db.prepare("ALTER TABLE signatures ADD COLUMN seal_ver INTEGER NOT NULL DEFAULT 1").run();
     await db.prepare("ALTER TABLE signatures ADD COLUMN verify_level TEXT NOT NULL DEFAULT 'password'").run();
   }
-  // v18: 전자계약 — 서명 거절 사유, 계약서 PDF 첨부, 리마인더 발송 시각
+  // v18: 전자계약, 서명 거절 사유, 계약서 PDF 첨부, 리마인더 발송 시각
   const rcols = (await db.prepare("PRAGMA table_info(signature_requests)").all()).results || [];
   if (rcols.length && !rcols.some((c) => c.name === "declined_at")) {
     await db.prepare("ALTER TABLE signature_requests ADD COLUMN declined_at TEXT NOT NULL DEFAULT ''").run();
@@ -1616,7 +1616,7 @@ async function migrateColumns(db) {
   if (dcols.length && !dcols.some((c) => c.name === "last_remind_at")) {
     await db.prepare("ALTER TABLE documents ADD COLUMN last_remind_at TEXT NOT NULL DEFAULT ''").run();
   }
-  // 작성 중(초안). 옛 문서는 전부 0 — 이미 발송된 계약이므로 초안일 수 없다.
+  // 작성 중(초안). 옛 문서는 전부 0, 이미 발송된 계약이므로 초안일 수 없다.
   if (dcols.length && !dcols.some((c) => c.name === "draft")) {
     await db.prepare("ALTER TABLE documents ADD COLUMN draft INTEGER NOT NULL DEFAULT 0").run();
   }
@@ -1626,7 +1626,7 @@ async function migrateColumns(db) {
   if (fcols.length && !fcols.some((c) => c.name === "slot")) {
     await db.prepare("ALTER TABLE doc_fields ADD COLUMN slot INTEGER NOT NULL DEFAULT 0").run();
   }
-  // 사람이 아니라 우리가 채우는 자리 ('seal' = 조직 직인). 회사는 계약마다 서명하지 않는다 —
+  // 사람이 아니라 우리가 채우는 자리 ('seal' = 조직 직인). 회사는 계약마다 서명하지 않는다,
   // 직인이 이미 찍힌 계약서를 보낸다.
   if (fcols.length && !fcols.some((c) => c.name === "auto")) {
     await db.prepare("ALTER TABLE doc_fields ADD COLUMN auto TEXT NOT NULL DEFAULT ''").run();
@@ -1655,7 +1655,7 @@ async function migrateColumns(db) {
     created_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_docbatchrow ON doc_batch_rows(batch_id, status, seq)").run();
   // v47: 부서(팀). 인사팀의 근로계약서가 영업팀 화면에 뜨지 않게 하는 경계.
-  // 기본은 꺼짐 — 켜지 않으면 지금까지와 똑같이 담당자가 조직의 계약을 모두 본다.
+  // 기본은 꺼짐, 켜지 않으면 지금까지와 똑같이 담당자가 조직의 계약을 모두 본다.
   await db.prepare(`CREATE TABLE IF NOT EXISTS teams (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     association_id INTEGER NOT NULL REFERENCES associations(id) ON DELETE CASCADE,
@@ -1664,7 +1664,7 @@ async function migrateColumns(db) {
   const ucols2 = (await db.prepare("PRAGMA table_info(users)").all()).results || [];
   if (ucols2.length && !ucols2.some((c) => c.name === "team_id"))
     await db.prepare("ALTER TABLE users ADD COLUMN team_id INTEGER NOT NULL DEFAULT 0").run();
-  // 옛 계약은 team_id=0 으로 남는다 — 0 은 '부서 없음 = 전체 공개' 라, 부서를 켜도
+  // 옛 계약은 team_id=0 으로 남는다, 0 은 '부서 없음 = 전체 공개' 라, 부서를 켜도
   // 지난 계약이 갑자기 사라지지 않는다. 이게 이 기능에서 가장 중요한 기본값이다.
   if (dcols.length && !dcols.some((c) => c.name === "team_id")) {
     await db.prepare("ALTER TABLE documents ADD COLUMN team_id INTEGER NOT NULL DEFAULT 0").run();
@@ -1675,7 +1675,7 @@ async function migrateColumns(db) {
     await db.prepare("ALTER TABLE doc_batches ADD COLUMN team_id INTEGER NOT NULL DEFAULT 0").run();
   // v50: 회비를 금액으로 적는다. 예전에는 '냈다/안 냈다' 체크뿐이라 얼마가 걷혔는지
   // 알 수 없었고, 임원이 결국 엑셀을 따로 썼다. 그러면 두 장부가 어긋난다.
-  // amount 0 은 '금액 없이 체크만 한 옛 기록' 이다 — 지우지 않는다.
+  // amount 0 은 '금액 없이 체크만 한 옛 기록' 이다, 지우지 않는다.
   {
     const dc = (await db.prepare("PRAGMA table_info(dues)").all()).results || [];
     if (dc.length && !dc.some((c) => c.name === "amount"))
@@ -1686,7 +1686,7 @@ async function migrateColumns(db) {
 
   // v49: 가게별 열람 수. 상인회가 재계약할 때 실제로 묻는 것은 "우리 골목에서 어느 가게가
   // 잘 보였나" 인데, 지금까지는 상인회 전체 합계만 있고 가게별 숫자가 없었다.
-  // 하루 한 줄로 접어 둔다 — 방문 한 건씩 남기면 표가 금세 못 쓰게 커진다.
+  // 하루 한 줄로 접어 둔다, 방문 한 건씩 남기면 표가 금세 못 쓰게 커진다.
   await db.prepare(`CREATE TABLE IF NOT EXISTS business_views (
     business_id    INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
     association_id INTEGER NOT NULL REFERENCES associations(id) ON DELETE CASCADE,
@@ -1712,7 +1712,7 @@ async function migrateColumns(db) {
     await db.prepare("ALTER TABLE associations ADD COLUMN dues_account TEXT NOT NULL DEFAULT ''").run();
 
   // v54: 간편동의서. 새 상인회를 열 때 점포 명단을 만들려면 개인정보 동의가 필요한데,
-  // 동의를 받으려면 보낼 명단이 먼저 있어야 한다 — 그 고리를 끊는다.
+  // 동의를 받으려면 보낼 명단이 먼저 있어야 한다, 그 고리를 끊는다.
   // 링크 하나를 뿌리면 사장님이 직접 열고 적고 서명한다.
   await db.prepare(`CREATE TABLE IF NOT EXISTS consent_forms (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1754,7 +1754,7 @@ async function migrateColumns(db) {
   if (!cols.some((c) => c.name === "team_scope"))
     await db.prepare("ALTER TABLE associations ADD COLUMN team_scope INTEGER NOT NULL DEFAULT 0").run();
 
-  // v49: 회비를 안 걷는 상인회는 장부를 감춘다. 기본 1(켜짐) — 이미 쓰던 곳은 그대로다.
+  // v49: 회비를 안 걷는 상인회는 장부를 감춘다. 기본 1(켜짐), 이미 쓰던 곳은 그대로다.
   if (cols.length && !cols.some((c) => c.name === "uses_dues"))
     await db.prepare("ALTER TABLE associations ADD COLUMN uses_dues INTEGER NOT NULL DEFAULT 1").run();
   for (const [name, ddl, idx] of v17) {
@@ -1804,7 +1804,7 @@ async function migrateColumns(db) {
     created_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_slug_alias_assoc ON slug_aliases(association_id)").run();
 
-  // v33[모집형]: 가맹점·회원 모집 랜딩페이지 — 랜딩 구성 + 상담 신청 DB
+  // v33[모집형]: 가맹점·회원 모집 랜딩페이지, 랜딩 구성 + 상담 신청 DB
   if (acol.length && !acol.some((c) => c.name === "landing_layout")) {
     await db.prepare("ALTER TABLE associations ADD COLUMN landing_layout TEXT").run();
   }
@@ -1843,13 +1843,13 @@ async function migrateColumns(db) {
     created_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_landing_asset_assoc ON landing_assets(association_id, created_at)").run();
 
-  // v38: 전화 클릭 — 전환율에서 통째로 빠져 있던 경로
+  // v38: 전화 클릭, 전환율에서 통째로 빠져 있던 경로
   const vcol = (await db.prepare("PRAGMA table_info(landing_views)").all()).results || [];
   if (vcol.length && !vcol.some((c) => c.name === "calls")) {
     await db.prepare("ALTER TABLE landing_views ADD COLUMN calls INTEGER NOT NULL DEFAULT 0").run();
   }
 
-  // v41: 상인회 홈 A/B — 성과 셋을 따로 센다. 모집 랜딩은 '상담 신청' 하나였지만
+  // v41: 상인회 홈 A/B, 성과 셋을 따로 센다. 모집 랜딩은 '상담 신청' 하나였지만
   //      상인회 홈은 무엇이 성공인지가 하나가 아니다(입점 신청·가게 열람·찾기).
   for (const c of ["signups", "bizviews", "finds"]) {
     const cols = (await db.prepare("PRAGMA table_info(landing_views)").all()).results || [];
@@ -1885,14 +1885,14 @@ async function migrateColumns(db) {
   // v43: 공지에 사진 여러 장.
   //
   // 지금까지 공지는 대표 이미지 한 장이었다. 그런데 상인회가 올리고 싶은 것은 '한 장' 이 아니라
-  // **그날 하루**다 — 수여식 한 장, 간담회 두 장, 단체사진 한 장. 한 장만 되니 회장님은
+  // **그날 하루**다, 수여식 한 장, 간담회 두 장, 단체사진 한 장. 한 장만 되니 회장님은
   // 같은 일을 공지 넷으로 쪼개 올리게 되고, 그러면 공지 목록이 사진첩이 되어 정작 읽을
   // 공지가 밀려난다. 실제로 제7호 지정식 사진 다섯 장을 올릴 자리가 없었다.
   //
-  // 줄바꿈으로 이어 붙인다. 표를 하나 더 만들지 않는 이유는 **순서가 곧 뜻**이기 때문이다 —
+  // 줄바꿈으로 이어 붙인다. 표를 하나 더 만들지 않는 이유는 **순서가 곧 뜻**이기 때문이다,
   // 첫 줄이 대표 사진이고, 목록·사진판에 나가는 것도 그 한 장이다. 표로 떼면 순서를 지키려고
   // 정렬 칸을 또 두어야 하고, 그 칸이 비는 순간 사진 차례가 뒤섞인다.
-  // 기존 image 칸은 그대로 둔다 — 이미 올라간 공지가 한 글자도 안 바뀐다.
+  // 기존 image 칸은 그대로 둔다, 이미 올라간 공지가 한 글자도 안 바뀐다.
   {
     const nc = (await db.prepare("PRAGMA table_info(notices)").all()).results || [];
     if (nc.length && !nc.some((c) => c.name === "images")) {
@@ -1943,7 +1943,7 @@ async function migrateColumns(db) {
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_sub_due ON subscriptions(status, next_charge_on)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_billpay_assoc ON billing_payments(association_id, id)").run();
 
-  // v58: 네이버 광고 리포트 — 광고주 목록과 고객사별 최신 리포트 (ads.js)
+  // v58: 네이버 광고 리포트, 광고주 목록과 고객사별 최신 리포트 (ads.js)
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_clients (
   customer_id TEXT PRIMARY KEY,
   name        TEXT NOT NULL DEFAULT '',
@@ -2097,14 +2097,14 @@ async function migrateColumns(db) {
     for (const [col, def] of add) if (!have.has(col)) await db.prepare(`ALTER TABLE ads_clients ADD COLUMN ${col} ${def}`).run();
     // 마진 확인 표시를 새로 만들 때: 이미 기본값(25)이 아닌 마진을 넣어 둔 고객은 확인한 것으로 봄
     if (!have.has("margin_confirmed")) await db.prepare("UPDATE ads_clients SET margin_confirmed=1 WHERE margin != 25").run();
-    // 자동 운영 켠 날을 새로 기록하기 시작할 때: 이미 켜져 있던 고객은 '오늘 켬'으로 — 2주 추천만 기간을 보수적으로 다시 시작
+    // 자동 운영 켠 날을 새로 기록하기 시작할 때: 이미 켜져 있던 고객은 '오늘 켬'으로, 2주 추천만 기간을 보수적으로 다시 시작
     if (!have.has("autopilot_on_at")) await db.prepare("UPDATE ads_clients SET autopilot_on_at=date('now') WHERE autopilot=1").run();
     const haveA = new Set(((await db.prepare("PRAGMA table_info(ads_actions)").all()).results || []).map((c) => c.name));
     for (const [col, def] of [["op", "TEXT NOT NULL DEFAULT ''"], ["applied", "INTEGER NOT NULL DEFAULT 0"], ["apply_json", "TEXT NOT NULL DEFAULT ''"], ["undone_at", "TEXT NOT NULL DEFAULT ''"]])
       if (!haveA.has(col)) await db.prepare(`ALTER TABLE ads_actions ADD COLUMN ${col} ${def}`).run();
   }
 
-  // 상담 챗봇 (chat.js) — 표가 없던 DB 에 더한다
+  // 상담 챗봇 (chat.js), 표가 없던 DB 에 더한다
   await db.prepare(`CREATE TABLE IF NOT EXISTS chat_threads (
   id            TEXT PRIMARY KEY,
   page          TEXT NOT NULL DEFAULT '',
@@ -2134,7 +2134,7 @@ async function migrateColumns(db) {
 )`).run();
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id)`).run();
 
-  // 파워링크 광고주 (powerlink.js) — 표가 없던 DB 에 더한다
+  // 파워링크 광고주 (powerlink.js), 표가 없던 DB 에 더한다
   await db.prepare(`CREATE TABLE IF NOT EXISTS powerlink_keywords (
   keyword     TEXT PRIMARY KEY,
   created_at  TEXT NOT NULL,
@@ -2154,22 +2154,22 @@ async function migrateColumns(db) {
   days       INTEGER NOT NULL DEFAULT 1
 )`).run();
   {
-    // 홈페이지 하단 사업자 정보 칸 — 표가 먼저 만들어진 DB 에 나중에 더한다(이메일 칸은 일부러 없다)
-    // 자동으로 고른 키워드인지 — 자동 정리는 이 표시가 있는 것만 뺀다(사람이 넣은 키워드는 건드리지 않음)
+    // 홈페이지 하단 사업자 정보 칸, 표가 먼저 만들어진 DB 에 나중에 더한다(이메일 칸은 일부러 없다)
+    // 자동으로 고른 키워드인지, 자동 정리는 이 표시가 있는 것만 뺀다(사람이 넣은 키워드는 건드리지 않음)
     const haveK = new Set(((await db.prepare("PRAGMA table_info(powerlink_keywords)").all()).results || []).map((c) => c.name));
     if (!haveK.has("auto")) await db.prepare("ALTER TABLE powerlink_keywords ADD COLUMN auto INTEGER NOT NULL DEFAULT 0").run();
     const haveP = new Set(((await db.prepare("PRAGMA table_info(powerlink_ads)").all()).results || []).map((c) => c.name));
     for (const col of ["biz_name", "ceo", "biz_no", "address", "phone", "mail_order_no", "inquiry_url", "footer_at", "footer_error"])
       if (!haveP.has(col)) await db.prepare(`ALTER TABLE powerlink_ads ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`).run();
-    // 공공 원부(통신판매업 신고 등)에서 사업자등록번호로 찾은 이메일 — 확인용. 영업 메일 발송 금지(정보통신망법 제50조).
-    // 홈페이지에서 긁은 이메일은 여기에 들어오지 않는다(제50조의2) — 유어딜 통로가 공공 원부 출처만 돌려준다.
+    // 공공 원부(통신판매업 신고 등)에서 사업자등록번호로 찾은 이메일, 확인용. 영업 메일 발송 금지(정보통신망법 제50조).
+    // 홈페이지에서 긁은 이메일은 여기에 들어오지 않는다(제50조의2), 유어딜 통로가 공공 원부 출처만 돌려준다.
     for (const col of ["email", "email_source", "email_checked_at"])
       if (!haveP.has(col)) await db.prepare(`ALTER TABLE powerlink_ads ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`).run();
     if (!haveP.has("email_tries")) await db.prepare("ALTER TABLE powerlink_ads ADD COLUMN email_tries INTEGER NOT NULL DEFAULT 0").run();
-    // 국세청 영업 상태(계속 · 휴업 · 폐업)와 '원부에 이메일은 있지만 가려짐' 표시 — 유어딜 조회가 함께 돌려준다
+    // 국세청 영업 상태(계속 · 휴업 · 폐업)와 '원부에 이메일은 있지만 가려짐' 표시, 유어딜 조회가 함께 돌려준다
     if (!haveP.has("biz_status")) await db.prepare("ALTER TABLE powerlink_ads ADD COLUMN biz_status TEXT NOT NULL DEFAULT ''").run();
     if (!haveP.has("email_masked")) await db.prepare("ALTER TABLE powerlink_ads ADD COLUMN email_masked INTEGER NOT NULL DEFAULT 0").run();
-    // 하단에 이메일이 '있는지' 만 — 주소는 저장하지 않는다(2026-12-05 대표: 동의받을 곳을 먼저 고르려고). 동의받은 곳만 주소를 읽는다
+    // 하단에 이메일이 '있는지' 만, 주소는 저장하지 않는다(2026-12-05 대표: 동의받을 곳을 먼저 고르려고). 동의받은 곳만 주소를 읽는다
     if (!haveP.has("footer_has_email")) await db.prepare("ALTER TABLE powerlink_ads ADD COLUMN footer_has_email INTEGER NOT NULL DEFAULT 0").run();
     // 광고 종류('파워링크', '쇼핑', 둘 다면 '파워링크,쇼핑'). 이 칸이 생기기 전에 모은 것은 모두 파워링크였다
     if (!haveP.has("ad_types")) {
@@ -2178,7 +2178,7 @@ async function migrateColumns(db) {
     }
   }
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_ads_seen ON powerlink_ads(last_seen, first_seen)`).run();
-  // 홈페이지 하단 이메일 수집에 동의한 광고주 — 시트 '수집 동의' 탭에서 읽는다(powerlinkSheet.js). 이 표에 있는 곳만 하단 이메일 주소를 읽는다
+  // 홈페이지 하단 이메일 수집에 동의한 광고주, 시트 '수집 동의' 탭에서 읽는다(powerlinkSheet.js). 이 표에 있는 곳만 하단 이메일 주소를 읽는다
   await db.prepare(`CREATE TABLE IF NOT EXISTS powerlink_consent (
   host         TEXT NOT NULL DEFAULT '',
   biz_no       TEXT NOT NULL DEFAULT '',
@@ -2194,10 +2194,10 @@ async function migrateColumns(db) {
   PRIMARY KEY (day, keyword, rank)
 )`).run();
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_hits_key ON powerlink_hits(key, day)`).run();
-  // D1 무료 한도(하루 읽은 줄 500만) — 5분마다 표 전체를 훑지 않게 부분 색인(조건에 맞는 줄만 담는다)
+  // D1 무료 한도(하루 읽은 줄 500만), 5분마다 표 전체를 훑지 않게 부분 색인(조건에 맞는 줄만 담는다)
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_kw_run ON powerlink_keywords(last_run_at, created_at)`).run();
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_ads_pending ON powerlink_ads(last_seen) WHERE footer_at = ''`).run();
-  // 이메일 재시도 7 → 2 회 — 색인 조건도 함께 바꾼다(옛 색인은 지운다: 쓰기마다 갱신 비용만 든다)
+  // 이메일 재시도 7 → 2 회, 색인 조건도 함께 바꾼다(옛 색인은 지운다: 쓰기마다 갱신 비용만 든다)
   await db.prepare(`DROP INDEX IF EXISTS idx_powerlink_ads_emailq`).run();
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_ads_emailq2 ON powerlink_ads(email_checked_at) WHERE biz_no <> '' AND email = '' AND email_tries < 2`).run();
 
@@ -2206,10 +2206,10 @@ async function migrateColumns(db) {
   // v33[대비]: 기본 브랜드색을 접근성 기준에 맞춘다.
   // 옛 기본값 #0b8a46 은 흰 글자를 얹었을 때 4.43:1 로 WCAG AA(4.5:1)에 아슬하게 못 미쳤다.
   // 기본 버튼·배지가 전부 그 조합이라 저시력 사용자에게는 제품 전체가 걸린다.
-  // v14 때와 같은 원칙 — 기본값을 그대로 둔 곳만 옮기고, 직접 색을 고른 곳은 건드리지 않는다.
+  // v14 때와 같은 원칙, 기본값을 그대로 둔 곳만 옮기고, 직접 색을 고른 곳은 건드리지 않는다.
   if (cols.some((c) => c.name === "brand_color")) {
     await db.prepare("UPDATE associations SET brand_color='#0a7d40' WHERE brand_color='#0b8a46'").run();
-    // v3: 기본색이 초록에서 블루로. 옛 기본값(#0a7d40)을 그대로 지닌 조직은 색을 '고른' 적이 없다 —
+    // v3: 기본색이 초록에서 블루로. 옛 기본값(#0a7d40)을 그대로 지닌 조직은 색을 '고른' 적이 없다,
     // 만들 때 자동으로 채워진 값이다. 그 조직만 새 기본으로 옮기고, 직접 고른 색은 한 톨도 건드리지 않는다.
     await db.prepare("UPDATE associations SET brand_color='#1F6CFF' WHERE brand_color='#0a7d40'").run();
   }

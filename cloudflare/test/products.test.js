@@ -1,4 +1,4 @@
-// 점포 제품 진열 (전시 전용) — 사장님 CRUD · 공개 노출 · 관리자 숨김 · 테넌트 격리
+// 점포 제품 진열 (전시 전용), 사장님 CRUD · 공개 노출 · 관리자 숨김 · 테넌트 격리
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";

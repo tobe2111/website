@@ -3,22 +3,22 @@ import { esc } from "./util.js";
 import { bundledBrand, bundledBrandColor } from "./brandAssets.js";
 import { kindById, termsOf } from "./kinds.js";
 
-// 디자인 시스템 v2 — 브랜드 매장 아이콘(스토어프론트)
+// 디자인 시스템 v2, 브랜드 매장 아이콘(스토어프론트)
 export const STOREFRONT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9l1.2-4.2A1 1 0 0 1 6.2 4h11.6a1 1 0 0 1 1 .8L20 9"/><path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"/></svg>';
 
-// 전자계약 제품 아이콘 — 문서와 서명선. 상점 아이콘(STOREFRONT)을 쓰면 상인회 서비스로 읽힌다.
+// 전자계약 제품 아이콘, 문서와 서명선. 상점 아이콘(STOREFRONT)을 쓰면 상인회 서비스로 읽힌다.
 export const ESIGN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 16.5c1.2-2.4 2-2.4 2.6-1.2.5 1 1.2 1.2 2 .4"/></svg>';
 
 // product: 상인회에 속하지 않은 '독립 제품' 화면(전자계약 랜딩·가입·검증)에서 쓰는 껍데기.
-//   { name, nav } — 이걸 주면 브랜드 이름·아이콘·상단 메뉴가 전부 그 제품 것으로 바뀐다.
+//   { name, nav }, 이걸 주면 브랜드 이름·아이콘·상단 메뉴가 전부 그 제품 것으로 바뀐다.
 // 주지 않으면 종전과 같다(상인회 테넌트 화면 또는 플랫폼 공용 화면).
 // 브랜드 색 위에 얹을 글자색을 고른다.
 //
-// 관리자는 자기 브랜드 색을 고른다 — 노랑·하늘색·연두일 수 있다. 그 위에 흰 글자를
+// 관리자는 자기 브랜드 색을 고른다, 노랑·하늘색·연두일 수 있다. 그 위에 흰 글자를
 // 고정으로 얹으면 대비가 2:1 아래로 떨어져 버튼 글씨가 사실상 안 보인다(실측 1.92:1).
 // 이 화면의 이용자는 40~60대 예비 창업자다. 안 읽히는 버튼은 안 눌린다.
 //
-// 색을 바꾸지는 않는다 — 브랜드가 노랑이면 버튼도 노랑이어야 한다. 글자만 바꾼다.
+// 색을 바꾸지는 않는다, 브랜드가 노랑이면 버튼도 노랑이어야 한다. 글자만 바꾼다.
 // 흰색과 먹색 중 그 배경에서 대비가 더 나오는 쪽을 쓴다.
 const BRAND_INK = "#121417";
 export function onBrandInk(hex) {
@@ -38,7 +38,7 @@ export function onBrandInk(hex) {
 // 브랜드 색을 '글자색'으로 쓸 때 쓸 값.
 //
 // 배경으로 쓸 때와 글자로 쓸 때는 요구 조건이 다르다. 노란 배경은 예쁘지만
-// 흰 바탕 위의 노란 글자는 1.9:1 이라 사실상 안 보인다 — 강조하려고 준 색이
+// 흰 바탕 위의 노란 글자는 1.9:1 이라 사실상 안 보인다, 강조하려고 준 색이
 // 오히려 안 읽히는 색이 된다.
 //
 // 색상(hue)은 지키고 밝기만 낮춰 4.5:1 을 넘길 때까지 어둡게 한다.
@@ -82,10 +82,10 @@ export function layout({ title, assoc, base = "", user = null, body, activeNav =
   //
   // 예전에는 관리자 화면 맨 위에 공개 홈 메뉴(소개·가입 점포·점포 지도·게시판·투표)가,
   // 맨 아래에 마케팅 푸터(개인정보처리방침·이용약관·저작권)가 그대로 붙어 있었다.
-  // 그러면 화면이 '관리 도구' 가 아니라 '관리자로 로그인한 홈페이지' 로 읽힌다 —
+  // 그러면 화면이 '관리 도구' 가 아니라 '관리자로 로그인한 홈페이지' 로 읽힌다,
   // 업무용 콘솔에 회사 소개 푸터를 다는 서비스는 없다.
   const workScreen = isConsole(body);
-  // 운영사 콘솔은 이미 자기 머리글을 갖고 있다 — 거기까지 바꾸지 않는다.
+  // 운영사 콘솔은 이미 자기 머리글을 갖고 있다, 거기까지 바꾸지 않는다.
   const nav = consoleKind === "super" ? superNav()
     : workScreen ? consoleNav(assoc, base, user)
     : assoc ? navHtml(base, user, activeNav, assoc.kind, assoc.preset)
@@ -98,7 +98,7 @@ export function layout({ title, assoc, base = "", user = null, body, activeNav =
   // 카카오톡·SNS 공유 미리보기 (og:image 는 절대 URL 필수)
   // ogImage: R2 키 또는 URL. 미지정 시 상인회 로고 사용.
   const bundled = bundledBrand(assoc);
-  // 공유 미리보기는 정사각 마크보다 가로형 로고(1200×630)가 낫다 — 꾸러미가 있으면 그것을 쓴다
+  // 공유 미리보기는 정사각 마크보다 가로형 로고(1200×630)가 낫다, 꾸러미가 있으면 그것을 쓴다
   const ogRaw = ogImage || (bundled ? bundled.og : "") || (assoc && assoc.logo) || ""; // 제품 화면은 assoc 가 없으므로 상인회 로고가 붙지 않는다
   const ogUrl = ogRaw ? mediaUrl(ogRaw) : "";
   const ogImgAbs = ogUrl ? (/^https?:\/\//.test(ogUrl) ? ogUrl : ORIGIN + ogUrl) : "";
@@ -115,34 +115,34 @@ ${ogImgAbs ? `<meta property="og:image" content="${esc(ogImgAbs)}" />` : ""}
   // 테넌트 대표색 하나로 사이트 전체 테마 전환 (900~50 스케일 자동 파생). CSS 주입 방지를 위해 HEX 만 허용.
   // 기본 브랜드색은 app.css 의 --brand 와 같아야 한다 (디자인 시스템 v3 · 앱 컨셉 블루).
   // 상인회가 고른 색이 언제나 먼저다. 아직 안 골랐고 우리가 그 상인회의 로고를 갖고 있으면
-  // **로고에서 뽑은 색**을 쓴다 — 로고는 주황인데 단추만 파란 화면이 되지 않게.
+  // **로고에서 뽑은 색**을 쓴다, 로고는 주황인데 단추만 파란 화면이 되지 않게.
   const brandColor = bundledBrandColor(assoc)
     || (/^#[0-9a-fA-F]{3,8}$/.test((assoc && assoc.brand_color) || "") ? assoc.brand_color : "#1F6CFF");
   const onBrand = onBrandInk(brandColor);
   const brandText = brandTextInk(brandColor);
-  // 구글 애널리틱스(GA4) 측정 ID — 관리자가 넣은 값이 <script src> 의 쿼리로 나가므로
+  // 구글 애널리틱스(GA4) 측정 ID, 관리자가 넣은 값이 <script src> 의 쿼리로 나가므로
   // 규격('G-' + 영숫자)에 맞는 것만 통과시킵니다. 저장할 때도 거르지만, 나가는 자리에서 한 번 더 봅니다.
   const gaId = /^G-[A-Z0-9]{4,20}$/i.test((assoc && assoc.ga_measurement_id) || "") ? assoc.ga_measurement_id : "";
-  // 하단 탭 — 휴대폰에서 손님이 쓰는 공개 화면에만. 업무 콘솔은 표를 가리고, 랜딩형은 이미 고정 바가 있다.
+  // 하단 탭, 휴대폰에서 손님이 쓰는 공개 화면에만. 업무 콘솔은 표를 가리고, 랜딩형은 이미 고정 바가 있다.
   const isDone = /<section class="done-screen"/.test(String(body));
-  // 완료 화면·외부 서명자(로그인 없음) 화면에는 하단 탭을 그리지 않는다 — 그 사람은 이 조직의 손님이 아니다
+  // 완료 화면·외부 서명자(로그인 없음) 화면에는 하단 탭을 그리지 않는다, 그 사람은 이 조직의 손님이 아니다
   const bnav = assoc && !isConsole(body) && !isDone && !kindById(assoc.kind).usesLanding ? bottomNav(base, activeNav, assoc.kind, user) : "";
   // 고정 하단 바를 그리는가. 예전에는 CSS `body:has(.fr-sticky)` 로 알아냈는데,
   // `:has()` 는 파이어폭스 ESR(관공서·학교 PC 에 남아 있다)에서 안 돌아 **바가 페이지 끝을
   // 가렸다.** 서버는 자기가 바를 그렸는지 이미 알고 있으니, 그냥 여기서 표시한다.
   const sticky = !!(assoc && kindById(assoc.kind).usesLanding && !isConsole(body));
-  // 어두운 '완료' 화면이면 머리·바닥도 같은 어둠으로 — 흰 띠가 남으면 화면이 둘로 갈린다
+  // 어두운 '완료' 화면이면 머리·바닥도 같은 어둠으로, 흰 띠가 남으면 화면이 둘로 갈린다
   // 로그인·가입 같은 인증 화면은 배경을 화면 끝까지 은은하게 깐다. 그 배경을 .container
   // 안쪽에 그리면 컨테이너 폭에서 잘려 띠처럼 보이고, 100vw 로 늘리면 스크롤바만큼
   // 가로로 밀린다. 그래서 몸통에 표시를 달아 배경을 몸통이 그리게 한다.
-  // (`:has()` 를 쓰지 않는 이유는 위 sticky 와 같다 — 파이어폭스 ESR 에서 안 돈다.)
+  // (`:has()` 를 쓰지 않는 이유는 위 sticky 와 같다, 파이어폭스 ESR 에서 안 돈다.)
   const isAuth = /<div class="auth-card"/.test(String(body));
   const bodyClass = [bnav ? "has-bnav" : "", isDone ? "is-done" : "", workScreen ? "is-console" : "",
     sticky ? "has-sticky" : "", isAuth ? "is-auth" : ""].filter(Boolean).join(" ");
-  // 모든 POST 폼에 CSRF 히든 필드 주입 — 본문뿐 아니라 **머리말·바닥글까지** 포함한 문서 전체에.
+  // 모든 POST 폼에 CSRF 히든 필드 주입, 본문뿐 아니라 **머리말·바닥글까지** 포함한 문서 전체에.
   // 예전에는 본문(body)에만 넣었는데, 로그아웃 단추는 머리말 안에서 따로 만들어지는 폼이라
   // 토큰이 붙지 않았다. 그래서 로그아웃을 누르면 어느 화면에서든 '403 잘못된 요청(CSRF)' 이 떴다.
-  // 화면마다 손으로 붙이는 방식은 새 폼을 만들 때 반드시 또 빠뜨린다 — 조립이 끝난 뒤 한 번에 넣는다.
+  // 화면마다 손으로 붙이는 방식은 새 폼을 만들 때 반드시 또 빠뜨린다, 조립이 끝난 뒤 한 번에 넣는다.
   const page = `<!doctype html><html lang="ko" data-theme="light"><head>
 <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${esc(title ? title + " · " : "")}${brand}</title>${meta}${og}${ldScript}
@@ -150,13 +150,13 @@ ${noIndex ? '<meta name="robots" content="noindex, nofollow" />' : ""}
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" id="fontCss" media="print" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" />
 <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" /></noscript>
-<!-- 표제는 명조로 받는데, 웹폰트를 내려받지 않는다. 한국어 명조 한 벌은 700 굵기만도 562KB —
+<!-- 표제는 명조로 받는데, 웹폰트를 내려받지 않는다. 한국어 명조 한 벌은 700 굵기만도 562KB,
      40~60대 소상공인이 휴대폰으로 여는 화면에 제목 글꼴 하나로 그 무게를 지울 수 없다.
      기기에 이미 깔린 명조(AppleMyungjo·바탕·Noto Serif CJK)를 쓴다. app.css 의 --font-display 참조. -->
 <link rel="stylesheet" href="${assetUrl("/css/app.css")}" />
 ${preloadImage ? `<link rel="preload" as="image" fetchpriority="high" href="${esc(preloadImage)}" />` : ""}
 <style>:root{--brand:${brandColor};--on-brand:${onBrand};--brand-text:${brandText}}</style>
-${head /* 화면 전용 스타일시트 등 — 부르는 쪽이 만든 고정 문자열만 넘긴다 */}
+${head /* 화면 전용 스타일시트 등, 부르는 쪽이 만든 고정 문자열만 넘긴다 */}
 ${assoc && assoc.naver_verification ? `<meta name="naver-site-verification" content="${esc(assoc.naver_verification)}" />` : ""}
 ${assoc && assoc.google_verification ? `<meta name="google-site-verification" content="${esc(assoc.google_verification)}" />` : ""}
 ${gaId ? `<link rel="preconnect" href="https://www.googletagmanager.com" crossorigin />
@@ -201,7 +201,7 @@ ${workScreen ? "" : `<footer class="site-footer"><div class="container">
   </div>
 </div></footer>`}
 <script src="${assetUrl("/js/app.js")}" defer></script>${
-  // 전화번호 칸이 있는 화면에서만 싣는다 — 없는 화면에 받게 하지 않는다.
+  // 전화번호 칸이 있는 화면에서만 싣는다, 없는 화면에 받게 하지 않는다.
   // 칸이 열다섯 군데에 흩어져 있어 화면마다 손으로 붙이면 반드시 빠뜨린다.
   /type="tel"/.test(body) ? `<script src="${assetUrl("/js/phone.js")}" defer></script>` : ""
 }${scripts}
@@ -214,10 +214,10 @@ ${workScreen ? "" : `<footer class="site-footer"><div class="container">
 // 관리자·점주가 일하는 화면인가. 이 프로젝트의 콘솔 화면은 예외 없이 <section class="dash"> 로 시작한다.
 // 손님용 고정 바를 업무 화면에 띄우면 표를 가리는 방해물일 뿐이라, 화면 종류로 갈라 준다.
 // (페이지마다 플래그를 넘기는 방식은 새 콘솔 화면을 만들 때 빠뜨리기 쉬워 쓰지 않는다.)
-// 껍데기 클래스(dash-shell 등)가 붙어도 콘솔이다 — 따옴표 하나에 매달리면 공개용 메뉴·고정 바가 콘솔에 새어 들어온다
+// 껍데기 클래스(dash-shell 등)가 붙어도 콘솔이다, 따옴표 하나에 매달리면 공개용 메뉴·고정 바가 콘솔에 새어 들어온다
 const isConsole = (body) => /<section class="dash[" ]/.test(String(body));
 
-// 업무 화면의 상단 줄 — 손님용 메뉴 대신 '지금 어느 조직에서 일하는가' 와 나가는 길만.
+// 업무 화면의 상단 줄, 손님용 메뉴 대신 '지금 어느 조직에서 일하는가' 와 나가는 길만.
 // 화면 이동은 왼쪽 사이드바가 맡으므로 여기에 메뉴를 또 늘어놓지 않는다.
 function consoleNav(assoc, base, user) {
   const out = [];
@@ -228,7 +228,7 @@ function consoleNav(assoc, base, user) {
   // 운영사 콘솔로 가는 문은 여기 두지 않는다. 이 화면은 그 상인회의 관리 화면이고,
   // 상인회 임원이 옆에서 함께 보는 화면이기도 하다. 거기에 플랫폼 쪽 메뉴가 섞이면
   // "이 홈페이지는 우리 것이 아니라 남의 시스템"으로 읽힌다. 운영자는 계정 설정에
-  // 있는 입구로 간다 (pages.js 의 account 참고) — 같은 이유로 그 자리에 둔 것이다.
+  // 있는 입구로 간다 (pages.js 의 account 참고), 같은 이유로 그 자리에 둔 것이다.
   if (user) {
     // 계정 설정으로 가는 길은 **그 상인회 사람에게만** 둔다.
     //
@@ -241,7 +241,7 @@ function consoleNav(assoc, base, user) {
   return out.join("");
 }
 
-// 프랜차이즈 고정 하단 바 — 스크롤 어디에 있든 전화·신청이 한 번에 닿는다.
+// 프랜차이즈 고정 하단 바, 스크롤 어디에 있든 전화·신청이 한 번에 닿는다.
 // 랜딩뿐 아니라 매장 안내·공지 같은 하위 페이지에도 붙인다: 거기서 마음먹은 사람이
 // 갈 곳이 없으면 그대로 나간다. 신청 폼은 랜딩에만 있으므로 늘 랜딩의 #apply 로 보낸다.
 function stickyBar(assoc, base) {
@@ -253,10 +253,10 @@ function stickyBar(assoc, base) {
   </div>`;
 }
 
-// 독립 제품 상단 메뉴 — 상인회 메뉴(점포·지도·게시판)는 한 줄도 들어가지 않는다.
+// 독립 제품 상단 메뉴, 상인회 메뉴(점포·지도·게시판)는 한 줄도 들어가지 않는다.
 // product.links / product.cta 를 주면 그 제품의 메뉴가 되고, 없으면 전자계약 메뉴(기본)를 쓴다.
 // 운영사 콘솔 헤더 오른쪽.
-// 간판(로고)은 콘솔 안에서 '홈으로'여야 한다 — 예전엔 여기가 고객용 랜딩(/)으로 빠져서,
+// 간판(로고)은 콘솔 안에서 '홈으로'여야 한다, 예전엔 여기가 고객용 랜딩(/)으로 빠져서,
 // 일하다 로고를 누르면 콘솔 밖으로 튕겨 나갔다. 랜딩은 따로 버튼을 준다.
 function superNav() {
   // 계정 설정은 여기에 둔다. 고객사 콘솔에서 뺐기 때문에(그 화면은 그 상인회의 것이다)
@@ -290,7 +290,7 @@ function productNav(user, active, product = null) {
   return items.join("");
 }
 
-// 휴대폰 하단 탭 — 레퍼런스(코레일톡)의 다섯 칸. 상인회는 홈·점포·지도·공지·전체메뉴,
+// 휴대폰 하단 탭, 레퍼런스(코레일톡)의 다섯 칸. 상인회는 홈·점포·지도·공지·전체메뉴,
 // 전자계약 조직은 홈·공지·내 서명·전체메뉴. '전체메뉴' 는 상단 햄버거 메뉴를 그대로 연다.
 const BNAV_ICON = {
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>',
@@ -300,7 +300,7 @@ const BNAV_ICON = {
   sign: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 16.5c1.2-2.4 2-2.4 2.6-1.2.5 1 1.2 1.2 2 .4"/></svg>',
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/></svg>',
 };
-// 이 홈페이지를 누가 돌리고 있는지 — 상인회 사이트 맨 아래 한 줄.
+// 이 홈페이지를 누가 돌리고 있는지, 상인회 사이트 맨 아래 한 줄.
 //
 // 상인회 홈페이지는 그 상인회의 이름으로 떠 있어서, 손님도 사장님도 "이걸 누가 만들고
 // 누가 고쳐 주나" 를 알 길이 없었습니다. 문제가 생겼을 때 연락할 곳이 화면에 없으면
@@ -317,7 +317,7 @@ const hostLine = (assoc) => assoc && kindById(assoc.kind).id === "merchant"
   ? `<p class="foot-host">호스트사 : ${HOST_NAME} · <a href="mailto:${HOST_EMAIL}">${HOST_EMAIL}</a></p>`
   : "";
 
-// 폰 아래 차림표에도 같은 숫자를 붙인다 — 사장님은 대부분 폰으로 들어오신다.
+// 폰 아래 차림표에도 같은 숫자를 붙인다, 사장님은 대부분 폰으로 들어오신다.
 const bnavBadge = (user, key) => {
   const n = ((user && user.navCounts) || {})[key] || 0;
   return n ? ` <em class="nav-count">${n}</em>` : "";
@@ -336,9 +336,9 @@ function navHtml(base, user, active, kind = "merchant", preset = "") {
   const link = (href, label) => `<a href="${href}"${active === href ? ' class="active" aria-current="page"' : ""}>${label}</a>`;
   const K = kindById(kind);
   const T = termsOf(preset);
-  // 전자계약 전용 조직에는 점포·지도·게시판이 없다 — 쓰지 않을 메뉴를 띄우면 제품이 흐려진다.
+  // 전자계약 전용 조직에는 점포·지도·게시판이 없다, 쓰지 않을 메뉴를 띄우면 제품이 흐려진다.
   const esign = K.nav === "esign";
-  // 랜딩형은 한 장짜리다. 메뉴를 여러 페이지로 흩뿌리면 신청 폼에서 멀어진다 —
+  // 랜딩형은 한 장짜리다. 메뉴를 여러 페이지로 흩뿌리면 신청 폼에서 멀어진다,
   // 같은 페이지 안의 앵커로 보내고, 마지막 칸은 늘 '상담 신청' 버튼으로 둔다.
   const franchise = K.nav === "landing";
   let items = franchise
@@ -352,31 +352,31 @@ function navHtml(base, user, active, kind = "merchant", preset = "") {
       link(`${base}/notices`, "공지·소식"),
     ];
   if (user) {
-    // 숫자는 0 일 때 아예 붙이지 않는다 — '내 서명 0' 은 할 일이 있는 것처럼 읽힌다.
+    // 숫자는 0 일 때 아예 붙이지 않는다, '내 서명 0' 은 할 일이 있는 것처럼 읽힌다.
     const nc = (user && user.navCounts) || {};
     const badge = (n) => (n ? ` <em class="nav-count">${n}</em>` : "");
     if (!esign && !franchise) {
       items.push(link(`${base}/board`, "회원 게시판"));
       items.push(link(`${base}/polls`, `투표${badge(nc.polls)}`));
     }
-    // 서명은 역할과 무관하다 — 계약을 만든 사람도 서명해야 한다.
+    // 서명은 역할과 무관하다, 계약을 만든 사람도 서명해야 한다.
     // 다만 상인회 메뉴는 건드리지 않는다(점포주만 보던 항목을 관리자에게 새로 띄우지 않음).
     if (user.role === "MERCHANT" || esign) items.push(link(`${base}/sign`, `내 서명${badge(nc.sign)}`));
     // 운영 메뉴는 손님용 메뉴와 섞지 않고 오른쪽에 따로 묶습니다.
-    // '슈퍼'(플랫폼 콘솔)는 이 상인회의 메뉴가 아니므로 여기 두지 않습니다 —
+    // '슈퍼'(플랫폼 콘솔)는 이 상인회의 메뉴가 아니므로 여기 두지 않습니다,
     // 상인회 홈페이지 위에 플랫폼 운영 도구가 얹혀 있는 것처럼 보입니다. 계정 화면에서 들어갑니다.
     const ops = [];
     if (user.role === "MERCHANT" && !esign) ops.push(link(`${base}/dashboard`, "내 업체"));
     if (franchise && (user.role === "ADMIN" || user.role === "SUPERADMIN")) ops.push(link(`${base}/admin/leads`, "상담 DB"));
     if (user.role === "ADMIN" || user.role === "SUPERADMIN") ops.push(link(`${base}/admin`, "관리자"));
-    // 담당자는 /admin 이 403 이다 — 갈 수 있는 곳(계약서 목록)으로 보낸다
+    // 담당자는 /admin 이 403 이다, 갈 수 있는 곳(계약서 목록)으로 보낸다
     else if (user.role === "STAFF") ops.push(link(`${base}/admin/documents`, "계약서"));
     if (ops.length) items.push(`<span class="nav-ops">${ops.join("")}</span>`);
     items.push(`<form method="post" action="${base || ""}/logout" class="nav-logout"><button class="btn btn-ghost btn-sm">로그아웃</button></form>`);
   } else {
     items.push(link(`${base}/login`, "로그인"));
     if (franchise) items.push(`<a href="${base}/#apply" class="btn btn-primary btn-sm">${esc(T.consult)}</a>`);
-    // "가입" 만으로는 회원가입인지 입점인지 알 수 없다. 이 버튼이 하는 일을 그대로 적는다 —
+    // "가입" 만으로는 회원가입인지 입점인지 알 수 없다. 이 버튼이 하는 일을 그대로 적는다,
     // 상인회 홈이 이루려는 첫째 목표라, 어느 화면에서든 머리말에 늘 보여야 한다.
     else if (!esign) items.push(`<a href="${base}/register" class="btn btn-primary btn-sm">우리 가게 등록</a>`);
   }
@@ -403,15 +403,15 @@ export function pager(urlFor, page, pages) {
 // 미디어 공개 URL (index 에서 실제 base 를 주입; 기본은 /media/ 경유)
 export let MEDIA_BASE = "";
 export function setMediaBase(b) { MEDIA_BASE = b || ""; }
-// 요청 오리진 (og:image 등 절대 URL 조립용 — index 에서 요청마다 주입)
+// 요청 오리진 (og:image 등 절대 URL 조립용, index 에서 요청마다 주입)
 export let ORIGIN = "";
 export function setOrigin(o) { ORIGIN = o || ""; }
 // 정적 자산 버전 (배포마다 자동 변경 → 브라우저·CDN 의 옛 CSS/JS 캐시 무력화)
 export let ASSET_VER = "dev";
 export function setAssetVer(v) { if (v) ASSET_VER = String(v).slice(0, 12); }
 export const assetUrl = (path) => `${path}?v=${ASSET_VER}`;
-// 상인회 자체의 SNS — 바닥글에 뜬다. 가게별 계정(businesses.sns_*)과 다른,
-// 골목 전체의 계정이다. 적어 둔 것만 나온다 — 눌러도 아무 데도 안 가는 아이콘을
+// 상인회 자체의 SNS, 바닥글에 뜬다. 가게별 계정(businesses.sns_*)과 다른,
+// 골목 전체의 계정이다. 적어 둔 것만 나온다, 눌러도 아무 데도 안 가는 아이콘을
 // 손님에게 보이지 않기 위해서다. 하나도 없으면 줄 자체가 사라진다.
 const FOOT_SNS = [
   ["sns_instagram", "인스타그램", '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg>'],
@@ -432,6 +432,6 @@ function footSns(assoc) {
 export function mediaUrl(key) {
   if (!key) return "";
   if (/^https?:\/\//.test(key)) return key;
-  if (key.startsWith("/")) return key; // 워커에 함께 배포된 정적 이미지(/img/...) — R2 경유 없음
+  if (key.startsWith("/")) return key; // 워커에 함께 배포된 정적 이미지(/img/...), R2 경유 없음
   return MEDIA_BASE ? `${MEDIA_BASE}/${key}` : `/media/${key}`;
 }

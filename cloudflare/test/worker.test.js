@@ -1,4 +1,4 @@
-// Cloudflare 워커 로직 검증 (D1/R2/ASSETS 에뮬레이터 사용) — node:test
+// Cloudflare 워커 로직 검증 (D1/R2/ASSETS 에뮬레이터 사용), node:test
 // 실행: node --experimental-sqlite --test cloudflare/test/*.test.js
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
@@ -45,14 +45,14 @@ test("테넌트 홈 200 + 히어로", async () => {
   assert.match(h, /hero-pro/);
 });
 
-test("표준 URL(canonical) — 쿼리 제외하고 경로만", async () => {
+test("표준 URL(canonical), 쿼리 제외하고 경로만", async () => {
   const r = await req("GET", "/t/seocho?err=1&page=2");
   const h = await r.text();
   assert.match(h, /<link rel="canonical" href="http:\/\/localhost\/t\/seocho"/);
   assert.doesNotMatch(h, /rel="canonical"[^>]*err=1/);
 });
 
-test("구조화 데이터(JSON-LD) — 홈 WebSite/SearchAction · 목록 ItemList", async () => {
+test("구조화 데이터(JSON-LD), 홈 WebSite/SearchAction · 목록 ItemList", async () => {
   const home = await (await req("GET", "/t/seocho")).text();
   assert.match(home, /"@type":"WebSite"/);
   assert.match(home, /SearchAction/);
@@ -61,7 +61,7 @@ test("구조화 데이터(JSON-LD) — 홈 WebSite/SearchAction · 목록 ItemLi
   assert.match(list, /"@type":"BreadcrumbList"/);
 });
 
-test("robots.txt — 사이트맵 + 테넌트 관리경로 차단", async () => {
+test("robots.txt, 사이트맵 + 테넌트 관리경로 차단", async () => {
   const t = await (await req("GET", "/robots.txt")).text();
   assert.match(t, /Sitemap: /);
   assert.match(t, /Disallow: \/\*\/admin/);

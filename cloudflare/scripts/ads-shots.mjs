@@ -1,4 +1,4 @@
-// 광고 화면 스크린샷 — /ads · /ads/demo · /super/ads 를 PC(1366) · 휴대폰(390)으로 찍어 확인.
+// 광고 화면 스크린샷, /ads · /ads/demo · /super/ads 를 PC(1366) · 휴대폰(390)으로 찍어 확인.
 //   NODE_PATH=$(npm root -g) node --experimental-sqlite scripts/ads-shots.mjs <저장 폴더> [only]   (only = 로그인 화면 빼고)
 import http from "node:http";
 import fs from "node:fs";
@@ -13,7 +13,7 @@ const OUT = process.argv[2];
 const env = makeEnv();
 const su = await hashPassword("x1234567");
 await D.createUser(env.DB, { email: "s@e.kr", passwordHash: su.hash, salt: su.salt, name: "s", role: "SUPERADMIN", associationId: null });
-// 예시 고객 몇 곳 — 콘솔 목록과 고객 대시보드를 채워 보기 위해 (예시 리포트 데이터 재사용)
+// 예시 고객 몇 곳, 콘솔 목록과 고객 대시보드를 채워 보기 위해 (예시 리포트 데이터 재사용)
 const A = await import("../src/ads.js");
 const { DEMO_REPORT } = await import("../src/adsDemo.js");
 await A.syncClients(env.DB, [{ id: "9001", name: "예시 생활용품점" }, { id: "9002", name: "예시 치과의원" }, { id: "9003", name: "예시 카페" }]);
@@ -23,7 +23,7 @@ const demoToken = (await A.getClient(env.DB, "9001")).token;
   const daily = Array.from({ length: 30 }, (_, i) => { const cost = 12000 + ((i * 37) % 9) * 900; return { date: `2026-11-${String(i + 1).padStart(2, "0")}`, cost, profit: Math.round(cost * (((i * 13) % 7) - 2.5) / 5) }; });
   const M = { kind: "monthly", month: "2026-11", period: { since: "2026-11-01", until: "2026-11-30", days: 30 }, settings: { margin: 30 }, mode: "profit",
     totals: { cost: 421500, sales: 1300000, clk: 903, conv: 41, profit: -31500, roas: 3.08 }, prevMonth: { month: "2026-10", cost: 455000, sales: 1180000, clk: 870, conv: 36, profit: -78000 },
-    daily, summary: ["광고비는 전달보다 7% 줄었고, 실제 이익은 4만 6천 원 좋아졌습니다.", "'텀블러' 키워드가 여전히 가장 큰 손해입니다 — 끄면 한 달 약 21만 원이 남습니다."],
+    daily, summary: ["광고비는 전달보다 7% 줄었고, 실제 이익은 4만 6천 원 좋아졌습니다.", "'텀블러' 키워드가 여전히 가장 큰 손해입니다, 끄면 한 달 약 21만 원이 남습니다."],
     campaigns: [{ name: "파워링크_일반", cost: 280000, clk: 610, realRoas: 2.6, profit: -62000, verdict: "감액" }, { name: "브랜드", cost: 91500, clk: 240, realRoas: 6.1, profit: 75000, verdict: "증액" }, { name: "쇼핑검색", cost: 50000, clk: 53, realRoas: 1.2, profit: -44500, verdict: "중단 검토" }],
     items: [{ name: "유어팀 텀블러", campaign: "브랜드", cost: 61000, verdict: "증액", action: "입찰가 +20% 올리기" }, { name: "텀블러", campaign: "파워링크_일반", cost: 200000, verdict: "중단 검토", action: "광고 끄기" }, { name: "보온병 추천", campaign: "파워링크_일반", cost: 48000, verdict: "감액", action: "입찰가 −20% 낮추기" }] };
   await D.run(env.DB, "INSERT INTO ads_monthly (customer_id, month, json, updated_at) VALUES (?,?,?,datetime('now'))", "9001", "2026-11", JSON.stringify(M));

@@ -1,4 +1,4 @@
-// 파워링크 광고주 (src/powerlink.js · src/powerlinkPages.js) — 운영사 영업용.
+// 파워링크 광고주 (src/powerlink.js · src/powerlinkPages.js), 운영사 영업용.
 //
 // 지키는 것:
 //   · 네이버 광고 목록에서 업체 · 주소 · 문구 · 기간 · 순위를 읽고, 지도 · 블로그처럼 주소를 나눠 쓰는 업체를 합치지 않는다.
@@ -41,7 +41,7 @@ test("네이버 지도 · 블로그처럼 여러 업체가 나눠 쓰는 주소�
 async function env0() { const env = makeEnv(); await ensureSchema(env.DB); return env; }
 const fake = (map) => async (kw) => (map[kw] instanceof Error ? { error: map[kw].message } : { ads: P.parseAds(page(...map[kw])) });
 
-test("모으기 — 처음 본 곳만 신규, 같은 날 다시 돌려도 본 날 수가 늘지 않고, 다음 날엔 는다", async () => {
+test("모으기, 처음 본 곳만 신규, 같은 날 다시 돌려도 본 날 수가 늘지 않고, 다음 날엔 는다", async () => {
   const env = await env0(); const db = env.DB;
   await P.addKeyword(db, "  임플란트 ");
   await P.addKeyword(db, "이혼 변호사");
@@ -58,7 +58,7 @@ test("모으기 — 처음 본 곳만 신규, 같은 날 다시 돌려도 본 �
   assert.equal(by["b.kr"].days, 2);
   assert.equal(by["a.kr"].days, 1);
   assert.equal(by["b.kr"].ranks, "임플란트(1위)");
-  assert.equal(by["a.kr"].ranks, "임플란트(1위)", "마지막으로 본 날의 순위 — 같은 키워드 두 칸이면 좋은 순위 하나만");
+  assert.equal(by["a.kr"].ranks, "임플란트(1위)", "마지막으로 본 날의 순위, 같은 키워드 두 칸이면 좋은 순위 하나만");
   assert.deepEqual(await P.counts(db, "2026-12-02"), { total: 4, today: 2, fresh: 1 });
   assert.deepEqual((await P.listAds(db, { onlyNew: true, today: "2026-12-02" })).map((r) => r.key), ["d.kr"]);
   assert.deepEqual((await P.listAds(db, { keyword: "이혼 변호사" })).map((r) => r.key), ["law.kr"]);
@@ -82,7 +82,7 @@ test("홈페이지 하단에서 사업자 정보를 읽고, 이메일은 남기�
   assert.equal(i.phone, "02-1234-5678");
   assert.equal(i.mail_order_no, "2024-서울서초-0001");
   assert.equal(i.inquiry_url, "https://barun.kr/partner", "mailto 링크가 아니라 문의 페이지");
-  const { emails, has_email, ...stored } = i; // emails 는 동의한 곳에서만 저장된다(runFooterFill) — 저장되는 칸에는 없다
+  const { emails, has_email, ...stored } = i; // emails 는 동의한 곳에서만 저장된다(runFooterFill), 저장되는 칸에는 없다
   assert.ok(!JSON.stringify(stored).includes("@"), "저장되는 어떤 칸에도 이메일이 없다");
   assert.equal(has_email, true, "하단에 이메일이 있다는 사실만 남긴다");
   assert.ok(Array.isArray(emails));
@@ -100,7 +100,7 @@ test("내부망 · IP · 지도/블로그 주소는 열지 않는다", () => {
 });
 
 test("플레이스 · 지도는 업체 홈페이지 링크를 찾아 그리로 넘어간다 (블로그 · 카페 · SNS 는 제외)", () => {
-  // 플레이스/지도만 대상으로 삼는다 — 블로그 · 카페 · 예약 · 외부 홈페이지는 placeTarget 이 아니다
+  // 플레이스/지도만 대상으로 삼는다, 블로그 · 카페 · 예약 · 외부 홈페이지는 placeTarget 이 아니다
   assert.equal(P.placeTarget("https://map.naver.com/p/entry/place/123")?.hostname, "map.naver.com");
   assert.equal(P.placeTarget("https://m.place.naver.com/place/456/home")?.hostname, "m.place.naver.com");
   for (const no of ["https://blog.naver.com/x", "https://cafe.naver.com/y", "https://booking.naver.com/z", "https://www.shop.co.kr/", "https://instagram.com/a"])
@@ -114,12 +114,12 @@ test("플레이스 · 지도는 업체 홈페이지 링크를 찾아 그리로 �
   assert.equal(P.placeHomepage(`<a href="https://blog.naver.com/me">홈페이지</a><a href="https://instagram.com/me">웹사이트</a>`), "");
   assert.equal(P.placeHomepage(`{"homePage":"https://smartstore.naver.com/abc"}`), "");
   assert.equal(P.placeHomepage(`{"homePage":"https://coupang.com/x"}`), "");
-  // 아무 외부 주소나 줍지 않는다 — 이름표 없는 링크는 무시
+  // 아무 외부 주소나 줍지 않는다, 이름표 없는 링크는 무시
   assert.equal(P.placeHomepage(`<a href="https://ad-tracker.io/x">쿠폰받기</a>`), "");
   assert.equal(P.placeHomepage(`<div>홈페이지 링크 없는 플레이스</div>`), "");
 });
 
-test("5분 작업 — 몇 곳씩 하단 정보를 채우고, 블로그 · 카페 광고는 열지 않고 표시만 한다", async () => {
+test("5분 작업, 몇 곳씩 하단 정보를 채우고, 블로그 · 카페 광고는 열지 않고 표시만 한다", async () => {
   // 플레이스/지도는 이제 업체 홈페이지 링크를 따라가 열지만(fetchFooter 안에서), 블로그·카페는 번호가 없어 그대로 건너뛴다.
   const env = await env0(); const db = env.DB;
   await P.addKeyword(db, "임플란트");
@@ -139,7 +139,7 @@ test("5분 작업 — 몇 곳씩 하단 정보를 채우고, 블로그 · 카페
   assert.deepEqual([again.opened, again.found], [0, 0], "한 번 읽은 곳은 30일 동안 다시 열지 않는다");
 });
 
-test("필터 안 거치고 저장된 가짜 이메일을 버전 올림 때 소급 정리한다 (모든 출처 — 하단·공공원부)", async () => {
+test("필터 안 거치고 저장된 가짜 이메일을 버전 올림 때 소급 정리한다 (모든 출처, 하단·공공원부)", async () => {
   const env = await env0(); const db = env.DB;
   await P.addKeyword(db, "렌탈");
   await P.runPowerlinkCollect(env, { fetcher: fake({ "렌탈": [
@@ -148,7 +148,7 @@ test("필터 안 거치고 저장된 가짜 이메일을 버전 올림 때 소�
   await D.run(db, "UPDATE powerlink_ads SET biz_no='214-86-12341', email='help@imweb.me', email_source='footer_consent', footer_at=datetime('now') WHERE key='fake.kr'");
   await D.run(db, "UPDATE powerlink_ads SET biz_no='214-86-12341', email='boss@real.kr', email_source='footer_consent', footer_at=datetime('now') WHERE key='real.kr'");
   await D.run(db, "UPDATE powerlink_ads SET biz_no='214-86-12341', email='fraud@netlify.com', email_source='public', footer_at=datetime('now') WHERE key='pub.kr'");
-  await D.setSetting(db, "powerlink_footer_v", "1"); // 옛 버전 — 버전 게이트(소급 정리)가 돌게
+  await D.setSetting(db, "powerlink_footer_v", "1"); // 옛 버전, 버전 게이트(소급 정리)가 돌게
   await P.runFooterFill(env, { fetcher: async () => ({ info: P.parseFooter("") }), limit: 8 }); // 다시 읽어도 새 이메일 없음
   const rows = Object.fromEntries((await D.all(db, "SELECT key, email, email_source FROM powerlink_ads")).map((x) => [x.key, x]));
   assert.equal(rows["fake.kr"].email, "", "하단 출처(footer_consent)의 플랫폼 가짜 이메일은 지워진다");
@@ -156,7 +156,7 @@ test("필터 안 거치고 저장된 가짜 이메일을 버전 올림 때 소�
   assert.equal(rows["pub.kr"].email, "", "공공원부(public) 출처의 플랫폼 가짜도 v6부터 소급 정리된다");
 });
 
-test("엑셀(CSV) — 수식으로 읽히지 않고, 하단 정보 칸이 붙는다", () => {
+test("엑셀(CSV), 수식으로 읽히지 않고, 하단 정보 칸이 붙는다", () => {
   const csv = P.toCsv([{ name: "=HYPERLINK(\"x\")", url: "https://a.kr", ranks: "임플란트(1위)", days: 1, biz_no: "214-86-12341", inquiry_url: "https://a.kr/p" }]);
   assert.ok(csv.startsWith("﻿업체명,"));
   assert.match(csv, /사업자등록번호/);
@@ -180,7 +180,7 @@ async function superLogin(env) {
   };
 }
 
-test("운영사 화면 — 운영사만 보고, 키워드를 넣으면 바로 모아 표에 뜨며, 엑셀로 받는다", async () => {
+test("운영사 화면, 운영사만 보고, 키워드를 넣으면 바로 모아 표에 뜨며, 엑셀로 받는다", async () => {
   const env = makeEnv();
   const anon = await worker.fetch(new Request(B + "/super/powerlink"), env);
   assert.notEqual(anon.status, 200, "로그인 안 하면 못 본다");
@@ -207,7 +207,7 @@ test("운영사 화면 — 운영사만 보고, 키워드를 넣으면 바로 �
   } finally { globalThis.fetch = real; }
 });
 
-test("5분 작업 — 키워드를 몇 개씩만, 오늘 안 읽은 것만, 09시부터 읽는다 · '모두 다시' 는 목록에만 올린다", async () => {
+test("5분 작업, 키워드를 몇 개씩만, 오늘 안 읽은 것만, 09시부터 읽는다 · '모두 다시' 는 목록에만 올린다", async () => {
   const env = await env0(); const db = env.DB;
   for (const k of ["a", "b", "c"]) await P.addKeyword(db, k);
   const seen = [];
@@ -217,7 +217,7 @@ test("5분 작업 — 키워드를 몇 개씩만, 오늘 안 읽은 것만, 09�
   assert.equal((await P.runKeywordTick(env, { fetcher, nowMs: at(7), limit: 2 })).keywords, 2);
   assert.equal((await P.runKeywordTick(env, { fetcher, nowMs: at(7), limit: 2 })).keywords, 1);
   assert.equal((await P.runKeywordTick(env, { fetcher, nowMs: at(8), limit: 2 })).keywords, 0, "이미 읽은 것은 09시 전에 다시 읽지 않는다");
-  // 다음 날 09시부터 다시 — 한 번에 2개씩
+  // 다음 날 09시부터 다시, 한 번에 2개씩
   await D.run(db, "UPDATE powerlink_keywords SET last_run_at='2026-12-02 01:00:00'");
   assert.equal((await P.runKeywordTick(env, { fetcher, nowMs: at(8), limit: 2 })).keywords, 0, "09시 전엔 쉰다");
   assert.equal((await P.runKeywordTick(env, { fetcher, nowMs: at(9), limit: 2 })).keywords, 2);
@@ -228,7 +228,7 @@ test("5분 작업 — 키워드를 몇 개씩만, 오늘 안 읽은 것만, 09�
   assert.equal(seen.length, 9);
 });
 
-test("구글 시트 연결 — 주소 속 열쇠가 맞을 때만 표를 주고, 새로 만들면 옛 주소는 끊긴다", async () => {
+test("구글 시트 연결, 주소 속 열쇠가 맞을 때만 표를 주고, 새로 만들면 옛 주소는 끊긴다", async () => {
   const env = makeEnv();
   const s = await superLogin(env);
   await ensureSchema(env.DB);
@@ -253,7 +253,7 @@ test("구글 시트 연결 — 주소 속 열쇠가 맞을 때만 표를 주고,
 });
 
 // ---------- 키워드 추천 ----------
-test("키워드 추천 — 경쟁 '높음' 이고 광고가 많이 붙는 것만, 광고 많은 순으로", async () => {
+test("키워드 추천, 경쟁 '높음' 이고 광고가 많이 붙는 것만, 광고 많은 순으로", async () => {
   const list = [
     { relKeyword: "임플란트", monthlyPcQcCnt: 10000, monthlyMobileQcCnt: 50000, compIdx: "높음", plAvgDepth: 15 },
     { relKeyword: "임플란트가격", monthlyPcQcCnt: "< 10", monthlyMobileQcCnt: 300, compIdx: "높음", plAvgDepth: 15 },
@@ -274,7 +274,7 @@ test("키워드 추천 — 경쟁 '높음' 이고 광고가 많이 붙는 것만
   assert.equal(r.list.length, 3);
 });
 
-test("키워드 여러 개 한 번에 — 겹친 것 · 상한 넘는 것은 건너뛰고, 5분 작업이 차례로 읽는다", async () => {
+test("키워드 여러 개 한 번에, 겹친 것 · 상한 넘는 것은 건너뛰고, 5분 작업이 차례로 읽는다", async () => {
   const env = await env0(); const db = env.DB;
   await P.addKeyword(db, "a");
   const r = await P.addKeywords(db, "a, b\nc,, b ");
@@ -293,7 +293,7 @@ async function serviceAccount() {
 }
 const SHEET = "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit#gid=0";
 
-test("시트 설정 — 주소 · 열쇠를 검사하고, 비밀키는 잠가서 저장한다", async () => {
+test("시트 설정, 주소 · 열쇠를 검사하고, 비밀키는 잠가서 저장한다", async () => {
   const env = await env0(); const db = env.DB;
   assert.equal(G.sheetIdOf(SHEET), "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789");
   assert.equal(G.sheetIdOf("https://example.com"), "");
@@ -308,7 +308,7 @@ test("시트 설정 — 주소 · 열쇠를 검사하고, 비밀키는 잠가서
   assert.ok((await G.saveConfig(env, db, { sheet: SHEET, json: "" })).id, "열쇠를 비워 두면 그대로 둔다");
 });
 
-test("시트에 쓰기 — 구글 로그인(서명 확인) → 2,000줄씩 → 줄이 줄면 꼬리를 지운다 · 공유 안 했으면 알려 준다 · 1시간에 한 번", async () => {
+test("시트에 쓰기, 구글 로그인(서명 확인) → 2,000줄씩 → 줄이 줄면 꼬리를 지운다 · 공유 안 했으면 알려 준다 · 1시간에 한 번", async () => {
   const env = await env0(); const db = env.DB;
   const sa = await serviceAccount();
   await G.saveConfig(env, db, { sheet: SHEET, json: sa.json });
@@ -344,21 +344,21 @@ test("시트에 쓰기 — 구글 로그인(서명 확인) → 2,000줄씩 → �
   calls.length = 0;
   assert.deepEqual(await G.pushToSheet(env, db, { fetchImpl }), { rows: 101 });
   assert.ok(calls.some((c) => c.u.endsWith("/values/A102:AZ:clear")), "지난번 2,501줄 → 101줄: 102줄부터 끝까지 지운다");
-  // 표가 시트 끝까지 꽉 차면 구글은 '지울 범위가 시트 밖' 이라고 400 을 준다 — 지울 게 없다는 뜻이지 실패가 아니다(12-06 실제로 1,130줄에서 멈춤)
+  // 표가 시트 끝까지 꽉 차면 구글은 '지울 범위가 시트 밖' 이라고 400 을 준다, 지울 게 없다는 뜻이지 실패가 아니다(12-06 실제로 1,130줄에서 멈춤)
   const full = async (u, init) => String(u).includes(":clear")
     ? new Response(JSON.stringify({ error: { message: "Range ('광고주'!A102:AZ) exceeds grid limits. Max rows: 101, max columns: 26" } }), { status: 400 })
     : fetchImpl(u, init);
   assert.deepEqual(await G.pushToSheet(env, db, { fetchImpl: full }), { rows: 101 }, "꽉 찬 시트도 멈추지 않는다");
   // 1시간 안에는 다시 보내지 않는다
   assert.deepEqual(await G.syncIfDue(env, { fetchImpl }), { skipped: "not-due" });
-  // 한 시간 뒤 — 단, 한국시간 01~08시(밤)는 쉰다. 밤에 걸리면 낮으로 민다
+  // 한 시간 뒤, 단, 한국시간 01~08시(밤)는 쉰다. 밤에 걸리면 낮으로 민다
   let later = Date.now() + 61 * 60e3;
   const kh = (ms) => new Date(ms + 9 * 3600e3).getUTCHours();
   const night = (() => { let t = later; while (kh(t) < 1 || kh(t) >= 9) t += 3600e3; return t; })();
   assert.deepEqual(await G.syncIfDue(env, { fetchImpl, nowMs: night }), { skipped: "night" }, "밤에는 시트를 쉰다(D1 읽기 절약)");
   while (kh(later) >= 1 && kh(later) < 9) later += 3600e3;
   assert.equal((await G.syncIfDue(env, { fetchImpl, nowMs: later })).rows, 101);
-  // 공유를 안 했으면 무엇을 해야 하는지 말한다 — 상태에도 남는다
+  // 공유를 안 했으면 무엇을 해야 하는지 말한다, 상태에도 남는다
   deny = true;
   const bad = await G.pushToSheet(env, db, { fetchImpl });
   assert.match(bad.error, /bot@proj\.iam\.gserviceaccount\.com 을 '편집자'로/);
@@ -366,7 +366,7 @@ test("시트에 쓰기 — 구글 로그인(서명 확인) → 2,000줄씩 → �
   assert.deepEqual(await G.syncIfDue({ DB: (await env0()).DB }, { fetchImpl }), { skipped: "not-configured" });
 });
 
-test("운영사 화면 — 추천 받아 고른 키워드를 한 번에 등록 · 시트 연결 저장하면 바로 보낸다", async () => {
+test("운영사 화면, 추천 받아 고른 키워드를 한 번에 등록 · 시트 연결 저장하면 바로 보낸다", async () => {
   const env = { ...makeEnv(), NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "123" };
   const s = await superLogin(env);
   const sa = await serviceAccount();
@@ -398,7 +398,7 @@ test("운영사 화면 — 추천 받아 고른 키워드를 한 번에 등록 �
 });
 
 // ---------- 키워드 자동 선정 ----------
-test("자동 선정 — 목표까지 채우고, 2주 지나 광고가 적은 자동 키워드만 빼며, 뺀 것은 다시 넣지 않는다 · 하루 1회", async () => {
+test("자동 선정, 목표까지 채우고, 2주 지나 광고가 적은 자동 키워드만 빼며, 뺀 것은 다시 넣지 않는다 · 하루 1회", async () => {
   const base = await env0(); const db = base.DB;
   const env = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "1" };
   const pool = { 창업: ["창업A", "창업B", "창업C"], 치과: ["치과A", "치과B"] };
@@ -431,7 +431,7 @@ test("자동 선정 — 목표까지 채우고, 2주 지나 광고가 적은 자
   assert.deepEqual((await P.listKeywords(db)).map((k) => k.keyword).sort(), ["수동", "창업A", "치과B"]);
 });
 
-test("운영사 화면 — 자동 선정을 켜면 바로 한 번 고르고, 표에 '자동' 이 붙는다", async () => {
+test("운영사 화면, 자동 선정을 켜면 바로 한 번 고르고, 표에 '자동' 이 붙는다", async () => {
   const env = { ...makeEnv(), NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "1" };
   const s = await superLogin(env);
   const real = globalThis.fetch;
@@ -451,7 +451,7 @@ test("운영사 화면 — 자동 선정을 켜면 바로 한 번 고르고, 표
 });
 
 // ---------- 이메일 붙이기 (확인용) ----------
-test("이메일 붙이기 — 사업자번호로 100개씩 묻고, 공공 원부 출처만 받으며, 못 찾은 곳은 하루 한 번씩 7일까지", async () => {
+test("이메일 붙이기, 사업자번호로 100개씩 묻고, 공공 원부 출처만 받으며, 못 찾은 곳은 하루 한 번씩 7일까지", async () => {
   const base = await env0(); const db = base.DB;
   const ins = (key, biz) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no) VALUES (?,?,?,?,?,1,?)", key, key, "https://" + key, "2026-12-01", "2026-12-01", biz);
   for (let i = 0; i < 600; i++) { const n = String(1000000000 + i); await ins(`s${i}.kr`, `${n.slice(0, 3)}-${n.slice(3, 5)}-${n.slice(5)}`); }
@@ -489,7 +489,7 @@ test("이메일 붙이기 — 사업자번호로 100개씩 묻고, 공공 원부
   assert.equal(sent.flat().length, 600);
   for (let d = 2; d < 10; d++) await P.runEmailLookup(env, { fetchImpl, nowMs: t0 + d * 86400e3 });
   assert.equal((await get("s5.kr")).email_tries, P.EMAIL_MAX_TRIES, "정해진 횟수까지만 묻는다");
-  assert.equal(P.EMAIL_MAX_TRIES, 2, "대표: 이메일 없는 곳은 과감히 포기 — 처음 + 다음 날 한 번");
+  assert.equal(P.EMAIL_MAX_TRIES, 2, "대표: 이메일 없는 곳은 과감히 포기, 처음 + 다음 날 한 번");
   // 열쇠가 틀리면 이유를 남긴다
   const bad = await P.runEmailLookup({ ...env }, { fetchImpl: async () => new Response("no", { status: 401 }), nowMs: t0 + 30 * 86400e3 });
   assert.equal(bad.asked, 0, "7번 다 물은 곳은 더 묻지 않는다");
@@ -534,7 +534,7 @@ const SHOP_PAGE = "<script>" + [
   shopItem({ mallName: "딘트", mallId: "dint", mallUrl: "https://www.dint.co.kr/", productUrl: "https://www.dint.co.kr/p/9", productName: "딘트 원피스" }),
 ].join(",") + "</script>";
 
-test("쇼핑검색광고 — 광고 표시가 붙은 것만, 스마트스토어 · 대형몰은 빼고, 몰마다 한 번", () => {
+test("쇼핑검색광고, 광고 표시가 붙은 것만, 스마트스토어 · 대형몰은 빼고, 몰마다 한 번", () => {
   const ads = P.parseShoppingAds(SHOP_PAGE);
   assert.deepEqual(ads.map((a) => [a.rank, a.name, a.url, a.key]), [
     [101, "교복몰", "https://gyobokmall.co.kr/", "gyobokmall.co.kr"],
@@ -549,7 +549,7 @@ test("쇼핑검색광고 — 광고 표시가 붙은 것만, 스마트스토어 
   assert.equal(P.rankLabel("원피스", 102), "원피스(쇼핑 2위)");
 });
 
-test("파워링크 + 쇼핑 함께 — 대형몰은 파워링크에서도 빼고, 둘 다 하는 업체는 '파워링크,쇼핑' · 광고 문구를 덮지 않는다", async () => {
+test("파워링크 + 쇼핑 함께, 대형몰은 파워링크에서도 빼고, 둘 다 하는 업체는 '파워링크,쇼핑' · 광고 문구를 덮지 않는다", async () => {
   const env = await env0(); const db = env.DB;
   await P.addKeyword(db, "원피스");
   const fetcher = fake({ "원피스": [item("https://www.dint.co.kr", "딘트", "딘트 공식몰"), item("https://www.coupang.com/np/search", "쿠팡", "쿠팡 원피스"), item("https://sicline.co.kr", "시크라인", "t")] });
@@ -572,7 +572,7 @@ test("파워링크 + 쇼핑 함께 — 대형몰은 파워링크에서도 빼고
 });
 
 // ---------- 열쇠를 찾는 길 · 열쇠가 없을 때 ----------
-test("키워드 도구 열쇠 — 대행사 고객번호가 비어도 광고 리포트 고객 계정으로 부른다", async () => {
+test("키워드 도구 열쇠, 대행사 고객번호가 비어도 광고 리포트 고객 계정으로 부른다", async () => {
   const env0_ = await env0(); const db = env0_.DB;
   const env = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" }; // 대행사 고객번호(NAVER_ADS_CUSTOMER_ID) 없음
   assert.equal(await P.keywordToolAccess(env, db), null, "광고 고객도 없으면 못 부른다");
@@ -585,11 +585,11 @@ test("키워드 도구 열쇠 — 대행사 고객번호가 비어도 광고 리
   assert.equal(customer, "777");
 });
 
-test("자동 선정 — 열쇠가 아예 없으면 업종 단어 자체를 키워드로 넣고, 실패해 멈춰 있던 것도 바로 다시 한다", async () => {
+test("자동 선정, 열쇠가 아예 없으면 업종 단어 자체를 키워드로 넣고, 실패해 멈춰 있던 것도 바로 다시 한다", async () => {
   const base = await env0(); const db = base.DB;
   const env = { DB: db };
   await P.saveAutoSettings(db, { on: true, seeds: "임플란트, 변호사", target: 10, shopTarget: 0 });
-  // 예전 판처럼 '열쇠 없음' 으로 실패한 채 멈춰 있던 상태 — 일주일이 안 지났어도 다시 한다
+  // 예전 판처럼 '열쇠 없음' 으로 실패한 채 멈춰 있던 상태, 일주일이 안 지났어도 다시 한다
   await D.setSetting(db, P.AUTO_KEY, JSON.stringify({ ...(await P.autoSettings(db)), last: new Date(Date.UTC(2026, 11, 2)).toISOString(), lastAdded: 0, lastError: "열쇠 없음" }));
   const r = await P.runAutoKeywords(env, { nowMs: Date.UTC(2026, 11, 5) });
   assert.deepEqual(r.added, ["임플란트", "변호사"], "업종 단어를 키워드로");
@@ -599,7 +599,7 @@ test("자동 선정 — 열쇠가 아예 없으면 업종 단어 자체를 키�
   assert.deepEqual(await P.runAutoKeywords(env, { nowMs: Date.UTC(2026, 11, 5, 5) }), { skipped: "not-due" }, "넣는 데 성공했으면 다음 날 다시");
 });
 
-test("자동 선정 — 광고비가 큰 순(클릭 × 광고 수)으로 고르고, 목표가 차면 약한 것을 날마다 갈아 끼우며, 잘 붙는 키워드를 씨앗으로 넓혀 간다", async () => {
+test("자동 선정, 광고비가 큰 순(클릭 × 광고 수)으로 고르고, 목표가 차면 약한 것을 날마다 갈아 끼우며, 잘 붙는 키워드를 씨앗으로 넓혀 간다", async () => {
   // 광고 수는 같아도 클릭이 많은 쪽이 먼저
   const ranked = P.rankSuggestions([
     { relKeyword: "적게", compIdx: "높음", plAvgDepth: 15, monthlyAvePcClkCnt: 10, monthlyAveMobileClkCnt: 10 },
@@ -633,7 +633,7 @@ test("자동 선정 — 광고비가 큰 순(클릭 × 광고 수)으로 고르�
   assert.ok(asked.includes("잘붙음"), "잘 붙는 키워드를 씨앗으로도 묻는다");
 });
 
-test("자동 선정 — 광고는 많아도 연락처(사업자번호)가 안 나오는 키워드를 먼저 빼고, 연락처가 잘 나오는 키워드를 씨앗으로 넓힌다", async () => {
+test("자동 선정, 광고는 많아도 연락처(사업자번호)가 안 나오는 키워드를 먼저 빼고, 연락처가 잘 나오는 키워드를 씨앗으로 넓힌다", async () => {
   const base = await env0(); const db = base.DB;
   const env = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "1" };
   const asked = [];
@@ -660,7 +660,7 @@ test("자동 선정 — 광고는 많아도 연락처(사업자번호)가 안 �
   assert.equal(asked[asked.indexOf("치과") + 1], "인테리어", "연락처가 가장 많이 나온 키워드가 첫 씨앗");
 });
 
-test("자동 선정 — 기본이 켜짐이고, 키워드가 0개면 5분 크론이 09시를 기다리지 않고 바로 채운다 · 네이버 오류여도 업종 단어로 시작한다", async () => {
+test("자동 선정, 기본이 켜짐이고, 키워드가 0개면 5분 크론이 09시를 기다리지 않고 바로 채운다 · 네이버 오류여도 업종 단어로 시작한다", async () => {
   assert.equal(P.AUTO_DEFAULT.on, true, "2026-12-05 대표 지시: 키워드도 자동으로");
   const base = await env0(); const db = base.DB;
   const env = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "1" };
@@ -670,7 +670,7 @@ test("자동 선정 — 기본이 켜짐이고, 키워드가 0개면 5분 크론
   assert.deepEqual(r.added.slice(0, P.AUTO_DEFAULT.seeds.length), P.AUTO_DEFAULT.seeds, "업종 단어 먼저");
   assert.deepEqual(r.added.slice(P.AUTO_DEFAULT.seeds.length), P.AUTO_DEFAULT.shopSeeds, "상품 단어도 함께");
   assert.deepEqual(await P.ensureKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 5, 16) }), { skipped: "has-keywords" }, "키워드가 있고 방금 채웠으면 아무것도 안 한다");
-  // 목표(220 · 180)보다 모자라면 6시간 뒤에 다시 채우러 간다 — 다음 날 09시까지 기다리지 않는다
+  // 목표(220 · 180)보다 모자라면 6시간 뒤에 다시 채우러 간다, 다음 날 09시까지 기다리지 않는다
   const again = await P.ensureKeywords(env, { fetchImpl, nowMs: Date.UTC(2026, 11, 5, 15) + P.AUTO_REFILL_HOURS * 3600e3 });
   assert.ok(!again.skipped, "모자라면 다시 채운다");
   const db2 = (await env0()).DB;
@@ -678,7 +678,7 @@ test("자동 선정 — 기본이 켜짐이고, 키워드가 0개면 5분 크론
   assert.deepEqual(await P.ensureKeywords({ DB: db2 }, { fetchImpl }), { skipped: "off" }, "운영사가 끄면 채우지 않는다");
 });
 
-test("자동 선정 — 상품 키워드는 따로 목표를 두고(auto=2) 업종 자리를 뺏지 않으며, 대형몰 이름이 든 키워드는 넣지 않는다 · 처음 켜면 바로 채운다", async () => {
+test("자동 선정, 상품 키워드는 따로 목표를 두고(auto=2) 업종 자리를 뺏지 않으며, 대형몰 이름이 든 키워드는 넣지 않는다 · 처음 켜면 바로 채운다", async () => {
   const base = await env0(); const db = base.DB;
   const env = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", NAVER_ADS_CUSTOMER_ID: "1" };
   const fetchImpl = async (u) => {
@@ -715,20 +715,20 @@ test("5분 크론이 키워드 비어 있음 확인을 부른다", async () => {
 
 
 // ---------- 사업자번호를 더 잘 찾기 ----------
-test("사업자번호 — 공정위 링크 · 여러 표기 · 스크립트 데이터에서 찾고, 검산이 안 맞는 숫자는 버린다", () => {
+test("사업자번호, 공정위 링크 · 여러 표기 · 스크립트 데이터에서 찾고, 검산이 안 맞는 숫자는 버린다", () => {
   assert.equal(P.validBizNo("1208147521"), "120-81-47521");
   assert.equal(P.validBizNo("120-81-47520"), "", "마지막 자리가 틀리면 버린다");
   assert.equal(P.validBizNo("010-1234-5678"), "", "전화번호는 사업자번호가 아니다");
   // ① 하단 글자에는 없고 '사업자정보확인' 링크에만 있는 경우
   assert.equal(P.parseFooter(`<footer>상호 : 가게 <a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=1208147521&amp;x=1">사업자정보확인</a></footer>`).biz_no, "120-81-47521");
-  // ② 여러 표기 — 점 · 띄어쓰기 · 붙여 쓰기 · 전각 숫자 · 영어 이름표
+  // ② 여러 표기, 점 · 띄어쓰기 · 붙여 쓰기 · 전각 숫자 · 영어 이름표
   for (const t of ["사업자등록번호 120.81.47521", "사업자 등록 번호 : 120 81 47521", "사업자번호1208147521", "사업자 등록 번호 : １２０．８１．４７５２１", "Business License No. 120-81-47521", "등록번호) 120－81－47521"])
     assert.equal(P.parseFooter(`<footer><p>${t}</p></footer>`).biz_no, "120-81-47521", t);
   // ③ 화면을 스크립트로 그려 하단 글자가 HTML 에 없는 사이트
   assert.equal(P.parseFooter(`<div id="app"></div><script>window.__DATA__={"shop":{"bizNo":"120-81-47521","name":"x"}}</script>`).biz_no, "120-81-47521");
   // 검산이 안 맞는 이름표 없는 숫자는 줍지 않는다
   assert.equal(P.parseFooter(`<footer>주문문의 123-45-67890</footer>`).biz_no, "");
-  // 못 찾았을 때 '왜'인지 진단할 하단 본문 표본을 남긴다 — 단, 이메일은 지운다(정보통신망법).
+  // 못 찾았을 때 '왜'인지 진단할 하단 본문 표본을 남긴다, 단, 이메일은 지운다(정보통신망법).
   const miss = P.parseFooter(`<footer>고객센터 1588-0000 · 메일 hi@shop.kr · 평일 10-18시</footer>`);
   assert.equal(miss.biz_no, "");
   assert.ok(miss.foot_sample.includes("고객센터") && miss.foot_sample.includes("평일"), "하단 본문이 표본에 담긴다");
@@ -736,7 +736,7 @@ test("사업자번호 — 공정위 링크 · 여러 표기 · 스크립트 데�
   assert.equal(P.parseFooter("").foot_sample, "", "읽을 게 없으면 표본도 비어 기존 메모가 그대로 쓰인다");
 });
 
-test("첫 화면에 없으면 같은 사이트의 한 페이지를 더 본다 — 프레임 · 회사소개 · 상위 도메인 순, 다른 사이트로는 안 간다", () => {
+test("첫 화면에 없으면 같은 사이트의 한 페이지를 더 본다, 프레임 · 회사소개 · 상위 도메인 순, 다른 사이트로는 안 간다", () => {
   const n = (h, u = "https://shop.kr/") => P.nextPageFor(h, u)?.toString() || "";
   assert.equal(n(`<frameset><frame src="/main.html"></frameset>`), "https://shop.kr/main.html");
   assert.equal(n(`<meta http-equiv="refresh" content="0; url=/home">`), "https://shop.kr/home");
@@ -746,7 +746,7 @@ test("첫 화면에 없으면 같은 사이트의 한 페이지를 더 본다 �
   assert.equal(n(``, "https://www.shop.kr/"), "");
 });
 
-test("홈페이지 읽기 — 첫 화면에 번호가 없으면 회사소개를 더 열어 빈 칸만 채운다 · 한 곳에 4번까지만", async () => {
+test("홈페이지 읽기, 첫 화면에 번호가 없으면 회사소개를 더 열어 빈 칸만 채운다 · 한 곳에 4번까지만", async () => {
   const real = globalThis.fetch; const opened = [];
   globalThis.fetch = async (u) => {
     u = String(u); opened.push(u);
@@ -779,7 +779,7 @@ test("읽는 방식이 바뀌면 사업자번호를 못 찾았던 곳만 한 번
   assert.deepEqual(opened, [], "한 번만");
 });
 
-test("이메일 조회는 5분 작업에서 수시로 — 새 사업자번호가 있을 때만 콘솔 열쇠로 유어딜을 부른다", async () => {
+test("이메일 조회는 5분 작업에서 수시로, 새 사업자번호가 있을 때만 콘솔 열쇠로 유어딜을 부른다", async () => {
   const env = makeEnv(); await ensureSchema(env.DB);
   const { storeKey } = await import("../src/keys.js");
   await storeKey(env.DB, "URDEAL_LOOKUP_KEY", "y".repeat(24));
@@ -792,7 +792,7 @@ test("이메일 조회는 5분 작업에서 수시로 — 새 사업자번호가
   };
   try {
     const { runCron, CRON } = await import("../src/scheduled.js");
-    const at = Date.UTC(2026, 11, 5, 16, 0); // 새벽 1시(KST) — 키워드 수집은 쉬는 시간
+    const at = Date.UTC(2026, 11, 5, 16, 0); // 새벽 1시(KST), 키워드 수집은 쉬는 시간
     await runCron(CRON.webhooks, env, at);
     assert.equal(calls.length, 0, "물을 번호가 없으면 부르지 않는다");
     await D.run(env.DB, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,footer_at) VALUES ('a.kr','a','https://a.kr','2026-12-05','2026-12-05',1,'120-81-47521','2026-12-05 15:00:00')");
@@ -804,7 +804,7 @@ test("이메일 조회는 5분 작업에서 수시로 — 새 사업자번호가
   } finally { globalThis.fetch = real; }
 });
 
-test("이메일 조회 응답 — 영업 상태(폐업 등)를 남기고, 가려진 곳은 그만 묻고, 유어딜이 못 물은 곳은 횟수에 안 센다 · 100개씩", async () => {
+test("이메일 조회 응답, 영업 상태(폐업 등)를 남기고, 가려진 곳은 그만 묻고, 유어딜이 못 물은 곳은 횟수에 안 센다 · 100개씩", async () => {
   const base = await env0(); const db = base.DB;
   const ins = (k, biz) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no) VALUES (?,?,?,?,?,1,?)", k, k, "https://" + k, "2026-12-05", "2026-12-05", biz);
   for (let i = 0; i < 150; i++) { const n = String(2000000000 + i); await ins(`z${i}.kr`, `${n.slice(0, 3)}-${n.slice(3, 5)}-${n.slice(5)}`); }
@@ -829,7 +829,7 @@ test("이메일 조회 응답 — 영업 상태(폐업 등)를 남기고, 가려
 });
 
 
-test("이메일 있는 업체만 · 업체 DB(사업자번호 기준 회사당 한 줄) — 화면 · 엑셀 · 시트 탭", async () => {
+test("이메일 있는 업체만 · 업체 DB(사업자번호 기준 회사당 한 줄), 화면 · 엑셀 · 시트 탭", async () => {
   const base = await env0(); const db = base.DB;
   const ins = (k, name, biz, email, kw) => D.run(db, `INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,biz_name,email,email_source,biz_status,ad_types)
     VALUES (?,?,?,?,?,1,?,?,?,?,?,'파워링크')`, k, name, "https://" + k, "2026-12-05", "2026-12-05", biz, biz ? "(주)바른" : "", email, email ? "commerce" : "", biz ? "계속" : "");
@@ -847,7 +847,7 @@ test("이메일 있는 업체만 · 업체 DB(사업자번호 기준 회사당 �
   assert.equal(barun.email, "help@barun.kr");
   assert.deepEqual(barun.keywords.split(", ").sort(), ["임플란트", "치아교정"]);
   assert.deepEqual((await P.listCompanies(db, { hasEmail: true })).map((c) => c.biz_no), ["120-81-47521"]);
-  // 연락 가능 업체 탭은 '연락처 확보순'(하단을 최근에 읽은 곳이 위) — 광고 노출이 뜸해도 바닥에 묻히지 않는다.
+  // 연락 가능 업체 탭은 '연락처 확보순'(하단을 최근에 읽은 곳이 위), 광고 노출이 뜸해도 바닥에 묻히지 않는다.
   await D.run(db, `INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,biz_name,email,email_source,footer_at)
     VALUES ('old.kr','오래전','https://old.kr','2026-11-01','2026-11-01',1,'111-11-11111','(주)올드','a@old.kr','commerce','2026-11-01 00:00:00'),
            ('new.kr','최근','https://new.kr','2026-12-06','2026-12-06',1,'222-22-22222','(주)뉴','b@new.kr','commerce','2026-12-06 00:00:00')`);
@@ -856,7 +856,7 @@ test("이메일 있는 업체만 · 업체 DB(사업자번호 기준 회사당 �
   const csv = P.companyCsv(cos);
   assert.match(csv.split("\r\n")[0], /^\uFEFF사업자등록번호,상호,대표자/);
 
-  // 구조 정리(2026-12-06 대표 지시): 탭 둘 — '광고주'(원본 전체) + '연락 가능 업체'(이메일 있는 곳만 추린 뷰).
+  // 구조 정리(2026-12-06 대표 지시): 탭 둘, '광고주'(원본 전체) + '연락 가능 업체'(이메일 있는 곳만 추린 뷰).
   // 계약 모드 꺼짐 기본: 연락 가능 업체 + 동의 요청 대상 + 수집 동의(사람 입력 장치)를 없는 탭으로 만든다.
   const sa = await serviceAccount();
   await G.saveConfig(base, db, { sheet: SHEET, json: sa.json });
@@ -886,7 +886,7 @@ test("이메일 있는 업체만 · 업체 DB(사업자번호 기준 회사당 �
   assert.ok(put2("연락 가능 업체"), "계약 모드에서도 연락 가능 업체에 쓴다");
 });
 
-test("하단 이메일 품질 — 플랫폼·발신전용·전화번호·엔티티 가짜는 거르고 진짜 업체 주소만", () => {
+test("하단 이메일 품질, 플랫폼·발신전용·전화번호·엔티티 가짜는 거르고 진짜 업체 주소만", () => {
   const html = `<footer>
     문의 <a href="mailto:boss@shop.co.kr">메일</a>
     <a href="mailto:1800-8440">전화</a>
@@ -894,12 +894,12 @@ test("하단 이메일 품질 — 플랫폼·발신전용·전화번호·엔티�
     fraud@netlify.com help@imweb.me godo@godo.co.kr no-reply@shop.co.kr accessibility.info@goldengoose.com
     logo@2x.png ab***@x.kr
   </footer>`;
-  assert.deepEqual(P.footerEmails(html).sort(), ["boss@shop.co.kr", "thenew@shop.kr"], "진짜만 — 플랫폼·발신전용·전화·그림·가려짐 제외");
+  assert.deepEqual(P.footerEmails(html).sort(), ["boss@shop.co.kr", "thenew@shop.kr"], "진짜만, 플랫폼·발신전용·전화·그림·가려짐 제외");
   assert.deepEqual(P.footerEmails("<footer>cs@realbiz.kr</footer>"), ["cs@realbiz.kr"]);
 });
 
 // ---------- 수집 동의 (2026-12-05 대표: 동의받은 곳만 하단 이메일 수집 · 이메일 있는 곳부터 동의받기) ----------
-test("하단 이메일 — 동의 안 한 곳은 '있음' 표시만, 동의한 곳만 주소를 저장한다 · 공공 원부 이메일은 덮지 않는다", async () => {
+test("하단 이메일, 동의 안 한 곳은 '있음' 표시만, 동의한 곳만 주소를 저장한다 · 공공 원부 이메일은 덮지 않는다", async () => {
   const env = await env0(); const db = env.DB;
   const ins = (key, url) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES (?,?,?,?,?,1)", key, key, url, "2026-12-05", "2026-12-05");
   await ins("a", "https://www.agree.kr/"); await ins("b", "https://nope.kr/"); await ins("c", "https://pub.kr/");
@@ -921,7 +921,7 @@ test("하단 이메일 — 동의 안 한 곳은 '있음' 표시만, 동의한 �
   assert.equal(csv.find((r) => r[1] === "https://nope.kr/")[col], "있음 · 수집 동의 필요");
 });
 
-test("수집 건강 상태 — 멈춤·열쇠 없음·오류를 잡고, 정상이면 숫자만 (영구 운영 감시)", async () => {
+test("수집 건강 상태, 멈춤·열쇠 없음·오류를 잡고, 정상이면 숫자만 (영구 운영 감시)", async () => {
   const env0_ = await env0(); const db = env0_.DB;
   // 키워드 0 · 열쇠 없음 → 문제 2개(수집 멈춤 err + 열쇠 warn), ok=false
   let h = await P.collectionHealth(db, {});
@@ -940,7 +940,7 @@ test("수집 건강 상태 — 멈춤·열쇠 없음·오류를 잡고, 정상�
   assert.ok(h.problems.some((p) => /거절/.test(p.msg)), "조회 오류 노출");
 });
 
-test("계약 동의 모드 — 켜면 하단 이메일 전부, 끄면 동의한 곳만 · 켠 근거·날짜 기록 · 발송금지 표시", async () => {
+test("계약 동의 모드, 켜면 하단 이메일 전부, 끄면 동의한 곳만 · 켠 근거·날짜 기록 · 발송금지 표시", async () => {
   const env = await env0(); const db = env.DB;
   const ins = (key, url) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES (?,?,?,?,?,1)", key, key, url, "2026-12-05", "2026-12-05");
   await ins("a", "https://one.kr/"); await ins("b", "https://two.kr/");
@@ -962,9 +962,9 @@ test("계약 동의 모드 — 켜면 하단 이메일 전부, 끄면 동의한 
   assert.equal((await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_ads WHERE email<>''")).n, 2, "끈 뒤에도 이미 모은 건 남음");
 });
 
-test("동의 칸 범위 표시 — 수백 개를 한 번에 처리하고, 표시한 줄은 하단을 다시 읽어 수집 대상이 된다", async () => {
+test("동의 칸 범위 표시, 수백 개를 한 번에 처리하고, 표시한 줄은 하단을 다시 읽어 수집 대상이 된다", async () => {
   const env = await env0(); const db = env.DB;
-  // 하단에 이메일이 있지만 주소가 없는(동의 전) 광고주 250곳 — 이미 하단을 읽어 footer_at 이 차 있다
+  // 하단에 이메일이 있지만 주소가 없는(동의 전) 광고주 250곳, 이미 하단을 읽어 footer_at 이 차 있다
   for (let i = 0; i < 250; i++) {
     const n = String(1000000000 + i);
     await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,footer_at,footer_has_email,biz_no) VALUES (?,?,?,?,?,1,?,1,?)",
@@ -1001,7 +1001,7 @@ test("새로 동의한 곳은 이미 읽었어도 하단을 다시 읽는다", a
 });
 
 
-test("하단 칸 다듬기 — 이름표 찌꺼기 · 꼬리 기호 · 직함 · 안내문은 버리고, 쓸 만한 값만 남긴다(실측 사례)", () => {
+test("하단 칸 다듬기, 이름표 찌꺼기 · 꼬리 기호 · 직함 · 안내문은 버리고, 쓸 만한 값만 남긴다(실측 사례)", () => {
   const t = (o) => P.tidyFooter({ biz_name: "", ceo: "", address: "", mail_order_no: "", ...o });
   assert.equal(t({ biz_name: "(상호)" }).biz_name, "");
   assert.equal(t({ biz_name: "(상호) : 주식회사 알엔씨 오토모빌" }).biz_name, "주식회사 알엔씨 오토모빌");
@@ -1016,7 +1016,7 @@ test("하단 칸 다듬기 — 이름표 찌꺼기 · 꼬리 기호 · 직함 ·
   assert.equal(t({ mail_order_no: "제 2023-서울강남-06642호 [사업자정보확인]" }).mail_order_no, "제 2023-서울강남-06642호");
 });
 
-test("읽는 방식 3판 — 이미 읽어 둔 칸도 DB 안에서 한 번 다듬는다(다시 열지 않음)", async () => {
+test("읽는 방식 3판, 이미 읽어 둔 칸도 DB 안에서 한 번 다듬는다(다시 열지 않음)", async () => {
   const env = await env0(); const db = env.DB;
   await D.setSetting(db, "powerlink_footer_v", "2");
   await D.run(db, `INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,biz_name,ceo,mail_order_no,footer_at)
@@ -1030,12 +1030,12 @@ test("읽는 방식 3판 — 이미 읽어 둔 칸도 DB 안에서 한 번 다�
 
 // ---------- 자기 점검 ----------
 import * as H from "../src/powerlinkHealth.js";
-test("자기 점검 — 키워드 0 · 수집 멈춤 · 네이버 차단/화면 변경 · 하단 멈춤 · 이메일/시트 오류를 잡고, 같은 문제는 하루 한 번만 알린다", async () => {
+test("자기 점검, 키워드 0 · 수집 멈춤 · 네이버 차단/화면 변경 · 하단 멈춤 · 이메일/시트 오류를 잡고, 같은 문제는 하루 한 번만 알린다", async () => {
   const env = await env0(); const db = env.DB;
   const at = (h, d = 6) => Date.UTC(2026, 11, d, h - 9);           // 12/d h시(KST)
   const codes = async (ms) => (await H.checkHealth(db, ms)).map((p) => p.code).sort();
   assert.deepEqual(await codes(at(10)), ["no_keywords"]);
-  // 키워드 10개 — 오후 4시인데 오늘 3개만 읽음
+  // 키워드 10개, 오후 4시인데 오늘 3개만 읽음
   for (let i = 0; i < 10; i++) await P.addKeyword(db, "k" + i);
   await D.run(db, "UPDATE powerlink_keywords SET last_run_at='2026-12-06 01:00:00', last_count=20 WHERE keyword IN ('k0','k1','k2')");
   assert.deepEqual(await codes(at(15)), [], "오후 4시 전에는 밀린 것으로 보지 않는다");
@@ -1070,7 +1070,7 @@ test("자기 점검 — 키워드 0 · 수집 멈춤 · 네이버 차단/화면 
   assert.equal((await H.healthState(db)).problems.length, 2);
 });
 
-test("콘솔 배너 — 자기 점검이 잡은 문제(시트 멈춤 등)도 건강 배너에 함께 뜬다", async () => {
+test("콘솔 배너, 자기 점검이 잡은 문제(시트 멈춤 등)도 건강 배너에 함께 뜬다", async () => {
   const env = makeEnv(); const s = await superLogin(env);
   await ensureSchema(env.DB);
   await P.addKeyword(env.DB, "임플란트");
@@ -1083,7 +1083,7 @@ test("콘솔 배너 — 자기 점검이 잡은 문제(시트 멈춤 등)도 건
 });
 
 // ---- 카카오(다음) 수집 (2026-12-06) ----
-test("다음 광고 파싱 — 리다이렉트 링크에서 진짜 주소를 꺼내고, 스마트스토어·대형몰은 뺀다", () => {
+test("다음 광고 파싱, 리다이렉트 링크에서 진짜 주소를 꺼내고, 스마트스토어·대형몰은 뺀다", () => {
   const html = `<div class="ad_area">
     <a href="https://rc.search.daum.net/r?url=https%3A%2F%2Fwww.shop-a.co.kr%2F&q=x">가게A 광고</a>
     <a href="https://rc.search.daum.net/r?url=https%3A%2F%2Fsmartstore.naver.com%2Fxyz">스토어 광고</a>
@@ -1096,11 +1096,11 @@ test("다음 광고 파싱 — 리다이렉트 링크에서 진짜 주소를 꺼
   assert.ok(ads.every((a) => a.rank >= 1), "순위가 붙는다");
 });
 
-test("다음 수집 — 기본 꺼짐(대표: 네이버만), 콘솔에서 'off' 저장하면 '다음' 광고를 쌓지 않는다", async () => {
+test("다음 수집, 기본 꺼짐(대표: 네이버만), 콘솔에서 'off' 저장하면 '다음' 광고를 쌓지 않는다", async () => {
   const env = makeEnv(); await ensureSchema(env.DB);
   // 사용자 지정 fetcher 는 real fetchAds 가 아니라(collectKeyword 의 daum 가지는 fetcher===fetchAds 일 때만 돈다),
   // daumEnabled 자체의 기본값을 직접 검증한다.
-  assert.equal(await P.daumEnabled(env.DB), false, "설정이 없으면 기본 꺼짐 — 대표: 네이버만");
+  assert.equal(await P.daumEnabled(env.DB), false, "설정이 없으면 기본 꺼짐, 대표: 네이버만");
   await D.setSetting(env.DB, "powerlink_daum", "on");
   assert.equal(await P.daumEnabled(env.DB), false, "예전 열쇠에 남은 '켜짐' 은 무시");
   await D.setSetting(env.DB, P.DAUM_KEY, "off");
@@ -1109,7 +1109,7 @@ test("다음 수집 — 기본 꺼짐(대표: 네이버만), 콘솔에서 'off' 
   assert.equal(await P.daumEnabled(env.DB), true, "'on' 저장하면 켜짐");
 });
 
-test("큰 페이지(아임웹 2~3MB) — 하단이 맨 끝에 있어도 사업자번호를 읽는다 · 스크립트 데이터의 제각각 이름도", async () => {
+test("큰 페이지(아임웹 2~3MB), 하단이 맨 끝에 있어도 사업자번호를 읽는다 · 스크립트 데이터의 제각각 이름도", async () => {
   const real = globalThis.fetch;
   const big = "<html><head><meta charset='utf-8'></head><body>" + "<div>메뉴</div>".repeat(250_000) + "<footer>상호 바른가게 | 사업자등록번호 : 120-81-47521</footer></body></html>";
   assert.ok(new TextEncoder().encode(big).length > 2_500_000);
@@ -1127,7 +1127,7 @@ test("큰 페이지(아임웹 2~3MB) — 하단이 맨 끝에 있어도 사업�
   assert.equal(P.findBizNo(`<link href="/css/site/bootstrap.css?1208147521"><a href="https://apps.apple.com/kr/app/id1208147521">`), "", "CSS 버전 · 앱 번호 같은 숫자는 받지 않는다");
 });
 
-test("하단 읽기 — 잠깐 안 열렸던 곳(시간 초과 · 5xx · 429 · 403 · 넘겨 주기)은 3일 뒤 다시 읽고, 못 찾음은 30일을 기다린다", async () => {
+test("하단 읽기, 잠깐 안 열렸던 곳(시간 초과 · 5xx · 429 · 403 · 넘겨 주기)은 3일 뒤 다시 읽고, 못 찾음은 30일을 기다린다", async () => {
   const env = await env0(); const db = env.DB;
   await D.setSetting(db, "powerlink_footer_v", P.FOOTER_VERSION);
   const ins = (k, err, ago) => D.run(db, `INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,footer_at,footer_error)
@@ -1144,15 +1144,15 @@ test("하단 읽기 — 잠깐 안 열렸던 곳(시간 초과 · 5xx · 429 · 
   assert.deepEqual(opened.sort(), ["busy.kr", "down.kr", "forbid.kr", "loop.kr", "timeout.kr"]);
 });
 
-test("하단 읽기 — 5분마다 여는 횟수(32번)를 여러 곳이 나눠 쓴다: 한 번에 끝나는 곳이 많으면 더 많은 곳을 읽고, 한 곳은 여전히 최대 4번", async () => {
+test("하단 읽기, 5분마다 여는 횟수(32번)를 여러 곳이 나눠 쓴다: 한 번에 끝나는 곳이 많으면 더 많은 곳을 읽고, 한 곳은 여전히 최대 4번", async () => {
   const env = await env0(); const db = env.DB;
   await D.setSetting(db, "powerlink_footer_v", P.FOOTER_VERSION);
   for (let i = 0; i < 40; i++) await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES (?,?,?,'2026-12-06','2026-12-06',1)", `s${i}.kr`, `s${i}`, `https://s${i}.kr/`);
-  // 첫 화면에서 바로 찾는 곳 — 한 번씩만 쓴다 → 예전 8곳이 아니라 상한 24곳까지
+  // 첫 화면에서 바로 찾는 곳, 한 번씩만 쓴다 → 예전 8곳이 아니라 상한 24곳까지
   const one = async (u, { budget }) => { budget.left -= 1; return { info: P.parseFooter("") }; };
   const a = await P.runFooterFill(env, { fetcher: one });
   assert.deepEqual([a.opened, a.fetches], [P.FOOTER_MAX_SITES, P.FOOTER_MAX_SITES]);
-  // 매번 4번씩 다 쓰는 곳뿐이면 예전처럼 8곳(32번)에서 멈춘다 — 밖으로 여는 횟수는 늘지 않는다
+  // 매번 4번씩 다 쓰는 곳뿐이면 예전처럼 8곳(32번)에서 멈춘다, 밖으로 여는 횟수는 늘지 않는다
   await D.run(db, "UPDATE powerlink_ads SET footer_at=''");
   const four = async (u, { budget }) => { budget.left -= 4; return { info: P.parseFooter("") }; };
   const b = await P.runFooterFill(env, { fetcher: four });
@@ -1169,7 +1169,7 @@ test("하단 읽기 — 5분마다 여는 횟수(32번)를 여러 곳이 나눠 
 });
 
 // ---- 이메일 수율: 번호는 있고 이메일만 없을 때 개인정보처리방침을 본다 (2026-12-06) ----
-test("다음 페이지 고르기 — 이메일을 찾을 땐 개인정보처리방침을 회사소개보다 먼저 연다", () => {
+test("다음 페이지 고르기, 이메일을 찾을 땐 개인정보처리방침을 회사소개보다 먼저 연다", () => {
   const html = `<a href="/about">회사소개</a> <a href="/privacy">개인정보처리방침</a> <a href="/terms">이용약관</a>`;
   const forEmail = P.nextPageFor(html, "https://shop.example.kr/", { wantEmail: true });
   assert.ok(forEmail && forEmail.pathname === "/privacy", "이메일을 찾을 땐 개인정보처리방침 먼저");
@@ -1177,7 +1177,7 @@ test("다음 페이지 고르기 — 이메일을 찾을 땐 개인정보처리�
   assert.ok(forBiz && forBiz.pathname === "/about", "번호를 찾을 땐 회사소개/약관 먼저");
 });
 
-test("하단 읽기 — 첫 화면에 번호만 있고 이메일이 없으면 개인정보처리방침에서 이메일을 가져온다", async () => {
+test("하단 읽기, 첫 화면에 번호만 있고 이메일이 없으면 개인정보처리방침에서 이메일을 가져온다", async () => {
   const real = globalThis.fetch;
   const first = `<html><body><footer>상호 바른치과 | 사업자등록번호 120-81-47521</footer><a href="/privacy">개인정보처리방침</a></body></html>`;
   const privacy = `<html><body>개인정보보호책임자 홍길동 (<a href="mailto:privacy@barun.co.kr">privacy@barun.co.kr</a>)</body></html>`;
@@ -1193,7 +1193,7 @@ test("하단 읽기 — 첫 화면에 번호만 있고 이메일이 없으면 �
   } finally { globalThis.fetch = real; }
 });
 
-test("시트 — 표가 시트 칸 수보다 길면 쓰기 전에 줄 · 열을 늘린다(2,001번째 줄부터 보내는 묶음이 거절되지 않게)", async () => {
+test("시트, 표가 시트 칸 수보다 길면 쓰기 전에 줄 · 열을 늘린다(2,001번째 줄부터 보내는 묶음이 거절되지 않게)", async () => {
   const env = await env0(); const db = env.DB;
   const sa = await serviceAccount();
   await G.saveConfig(env, db, { sheet: SHEET, json: sa.json });
@@ -1220,7 +1220,7 @@ test("시트 — 표가 시트 칸 수보다 길면 쓰기 전에 줄 · 열을 
   assert.equal(sent[0].requests[0].appendDimension.sheetId, 7, "맨 왼쪽 탭의 줄을 늘린다");
 });
 
-test("하단 전용 크론 — 하단만 읽고 실행 기록을 남긴다(관리 화면 정기 작업 표에 뜬다)", async () => {
+test("하단 전용 크론, 하단만 읽고 실행 기록을 남긴다(관리 화면 정기 작업 표에 뜬다)", async () => {
   const { runCron, CRON, cronRunKey, CRON_JOBS } = await import("../src/scheduled.js");
   const env = await env0(); const db = env.DB;
   await D.setSetting(db, "powerlink_footer_v", P.FOOTER_VERSION);
@@ -1234,7 +1234,7 @@ test("하단 전용 크론 — 하단만 읽고 실행 기록을 남긴다(관�
   assert.ok(CRON_JOBS.footer);
 });
 
-test("같은 업체 한 줄로 — 사업자번호가 같으면 합치고, 이메일 있는 줄이 대표 · 빈 칸은 채우고 · 나머지 주소는 끝 열에", () => {
+test("같은 업체 한 줄로, 사업자번호가 같으면 합치고, 이메일 있는 줄이 대표 · 빈 칸은 채우고 · 나머지 주소는 끝 열에", () => {
   const rows = [
     { key: "a", name: "가", url: "https://a.kr/", biz_no: "123-45-67890", email: "", ceo: "", phone: "02-1", ad_types: "파워링크", ranks: "학원(1)", first_seen: "2026-12-05", last_seen: "2026-12-06", days: 2 },
     { key: "x", name: "다른", url: "https://x.kr/", biz_no: "", email: "" },
@@ -1243,7 +1243,7 @@ test("같은 업체 한 줄로 — 사업자번호가 같으면 합치고, 이�
   ];
   const m = P.mergeSameBiz(rows);
   assert.equal(m.length, 2, "사업자번호 없는 줄은 그대로, 같은 번호 3줄은 1줄");
-  assert.equal(m[0].key, "b", "이메일 있는 줄이 대표 — 자리는 그 업체가 처음 나온 자리");
+  assert.equal(m[0].key, "b", "이메일 있는 줄이 대표, 자리는 그 업체가 처음 나온 자리");
   assert.deepEqual([m[0].email, m[0].ceo, m[0].phone], ["hi@b.kr", "김", "02-1"], "빈 칸은 같은 업체 다른 줄에서 채운다");
   assert.equal(m[0].ad_types, "파워링크,쇼핑");
   assert.equal(m[0].ranks, "학원(1), 과외(3)");
@@ -1257,7 +1257,7 @@ test("같은 업체 한 줄로 — 사업자번호가 같으면 합치고, 이�
   assert.deepEqual([n.length, n[0].url, n[0].email, n[0].email_source], [1, "u1", "", undefined]);
 });
 
-test("하단 읽기 — 이번 차례 횟수가 바닥나 못 따라간 곳은 '넘겨 주기가 너무 많음' 으로 굳히지 않고 다음 차례로", async () => {
+test("하단 읽기, 이번 차례 횟수가 바닥나 못 따라간 곳은 '넘겨 주기가 너무 많음' 으로 굳히지 않고 다음 차례로", async () => {
   const real = globalThis.fetch;
   globalThis.fetch = async (u) => new Response("", { status: 301, headers: { location: String(u).replace("http://", "https://") } });
   try {
@@ -1271,10 +1271,10 @@ test("하단 읽기 — 이번 차례 횟수가 바닥나 못 따라간 곳은 '
   for (const k of ["p.kr", "q.kr"]) await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES (?,?,?,'2026-12-06','2026-12-06',1)", k, k, `https://${k}/`);
   await P.runFooterFill(env, { fetcher: async () => ({ later: true }) });
   const r = await D.all(db, "SELECT footer_at FROM powerlink_ads WHERE footer_at<>''");
-  assert.equal(r.length, 0, "기록하지 않았다 — 다음 차례에 다시");
+  assert.equal(r.length, 0, "기록하지 않았다, 다음 차례에 다시");
 });
 
-test("하단 읽기 — 넘겨 줄 때 심은 쿠키를 돌려줘서 '쿠키 심고 같은 주소로' 넘기는 사이트도 열린다", async () => {
+test("하단 읽기, 넘겨 줄 때 심은 쿠키를 돌려줘서 '쿠키 심고 같은 주소로' 넘기는 사이트도 열린다", async () => {
   const real = globalThis.fetch; const seen = [];
   globalThis.fetch = async (u, opt) => {
     const c = (opt && opt.headers && opt.headers.cookie) || "";
@@ -1289,7 +1289,7 @@ test("하단 읽기 — 넘겨 줄 때 심은 쿠키를 돌려줘서 '쿠키 심
   } finally { globalThis.fetch = real; }
 });
 
-test("하단 읽기 — 본문을 읽다 시간 초과가 나도 그 곳만 '접속 실패' 로 적고 다음 곳으로 간다(차례 전체가 멈추지 않는다)", async () => {
+test("하단 읽기, 본문을 읽다 시간 초과가 나도 그 곳만 '접속 실패' 로 적고 다음 곳으로 간다(차례 전체가 멈추지 않는다)", async () => {
   const real = globalThis.fetch;
   globalThis.fetch = async (u) => {
     if (String(u).includes("slow.kr")) {
@@ -1313,14 +1313,14 @@ test("하단 읽기 — 본문을 읽다 시간 초과가 나도 그 곳만 '접
   } finally { globalThis.fetch = real; }
 });
 
-test("자동 선정 — 운영사가 직접 고치지 않은 목표는 코드 기본값(220 · 180)을 따르고, 자동 선정이 옛 기본값을 굳혀 저장하지 않는다", async () => {
+test("자동 선정, 운영사가 직접 고치지 않은 목표는 코드 기본값(220 · 180)을 따르고, 자동 선정이 옛 기본값을 굳혀 저장하지 않는다", async () => {
   const db = (await env0()).DB;
-  // 12-06 라이브에 저장돼 있던 모양 — 자동 선정이 그때 기본값(150 · 100)을 통째로 저장해 둔 것
+  // 12-06 라이브에 저장돼 있던 모양, 자동 선정이 그때 기본값(150 · 100)을 통째로 저장해 둔 것
   await D.setSetting(db, P.AUTO_KEY, JSON.stringify({ on: true, seeds: ["창업"], target: 150, shopSeeds: ["화장품"], shopTarget: 100, last: "2026-12-06T01:40:06.737Z", shopStarted: true }));
   const c = await P.autoSettings(db);
   assert.deepEqual([c.target, c.shopTarget], [P.AUTO_DEFAULT.target, P.AUTO_DEFAULT.shopTarget]);
   assert.equal(c.target + c.shopTarget, 400, "업종 220 + 상품 180 에서 출발");
-  assert.ok(P.MAX_KEYWORDS > 400, "천장은 그보다 높다 — 날마다 늘어난다");
+  assert.ok(P.MAX_KEYWORDS > 400, "천장은 그보다 높다, 날마다 늘어난다");
   assert.equal(c.shopStarted, true, "다른 기록은 그대로");
   // 자동 선정이 돌아도 목표 · 씨앗을 저장하지 않는다
   await P.runAutoKeywords({ DB: db }, { force: true, fetchImpl: async () => new Response("x", { status: 500 }), nowMs: Date.UTC(2026, 11, 7, 0) });
@@ -1335,7 +1335,7 @@ test("자동 선정 — 운영사가 직접 고치지 않은 목표는 코드 �
   assert.equal(P.AUTO_ROTATE_PER_DAY, 20, "약한 키워드를 하루 20개씩(갈래마다) 갈아 끼운다");
 });
 
-test("다음 광고 — 클릭 과금 주소(ader)는 열지도 저장하지도 않고, 같은 칸의 진짜 주소 · 보이는 주소로 홈페이지를 잡는다 · 포털 링크는 버린다", async () => {
+test("다음 광고, 클릭 과금 주소(ader)는 열지도 저장하지도 않고, 같은 칸의 진짜 주소 · 보이는 주소로 홈페이지를 잡는다 · 포털 링크는 버린다", async () => {
   // 2026-12-06 라이브 다음 화면 구조(줄임)
   const ader = "https://ader.naver.com/v1/hf7xipKGUH2ds0GsV1mew?c=daum.ch1&amp;t=0";
   const html = `<c-header-collection data-title="파워링크"><a href="https://saedu.naver.com/help/faq" onclick="smartLog(this, 'dc=0NL&pg=1&at=link&e=14&d=saedu.naver.com', event)">도움말</a>
@@ -1350,7 +1350,7 @@ test("다음 광고 — 클릭 과금 주소(ader)는 열지도 저장하지도 
   assert.equal(ads[0].title, "월렌트 에이스렌터카");
   assert.equal(ads[0].desc, "레이 월 60만원부터");
   assert.ok(ads.every((a) => !/ader\.naver|daum\.net|naver\.com/.test(a.url)), "클릭 과금 주소 · 포털 링크는 없다");
-  // 예전 파서가 쌓은 줄 정리 — ader · 포털 줄만 지우고, 진짜 홈페이지 줄은 그대로. 한 번만 돈다.
+  // 예전 파서가 쌓은 줄 정리, ader · 포털 줄만 지우고, 진짜 홈페이지 줄은 그대로. 한 번만 돈다.
   const env = makeEnv(); await ensureSchema(env.DB); const db = env.DB;
   const ins = (key, url, t) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,ad_types) VALUES (?,?,?,'2026-12-06','2026-12-06',1,?)", key, key, url, t);
   await ins("ader.naver.com/v1/abc", "https://ader.naver.com/v1/abc", "다음");
@@ -1365,7 +1365,7 @@ test("다음 광고 — 클릭 과금 주소(ader)는 열지도 저장하지도 
   assert.equal(await P.cleanDaumJunk(db), 0, "한 번만");
 });
 
-test("하단 읽기 — Cloudflare 호출 한도('Too many subrequests')에 걸리면 그 곳 잘못으로 적지 않고 다음 차례로 미룬다", async () => {
+test("하단 읽기, Cloudflare 호출 한도('Too many subrequests')에 걸리면 그 곳 잘못으로 적지 않고 다음 차례로 미룬다", async () => {
   const real = globalThis.fetch;
   globalThis.fetch = async () => { throw new Error("Too many subrequests by single Worker invocation."); };
   try {
@@ -1376,7 +1376,7 @@ test("하단 읽기 — Cloudflare 호출 한도('Too many subrequests')에 걸�
   assert.match(src, /runFooterFill\((?:env|e), \{ fetchBudget: \(await import\("\.\/powerlink\.js"\)\)\.FOOTER_SHARED_TICK_FETCHES \}\)/);
 });
 
-test("키워드 영구 증가 — 목표가 다 찬 날마다 다음 목표가 +50(업종 30 · 상품 20), 하루 한 번만, 못 채운 날은 그대로, 천장까지", async () => {
+test("키워드 영구 증가, 목표가 다 찬 날마다 다음 목표가 +50(업종 30 · 상품 20), 하루 한 번만, 못 채운 날은 그대로, 천장까지", async () => {
   const db = (await env0()).DB; const env = { DB: db };
   const fetchImpl = async () => new Response("x", { status: 500 });
   await P.saveAutoSettings(db, { on: true, seeds: "가", target: 2, shopSeeds: "나", shopTarget: 1 });
@@ -1399,16 +1399,16 @@ test("키워드 영구 증가 — 목표가 다 찬 날마다 다음 목표가 +
   assert.equal(P.keywordCycleDays(P.MAX_KEYWORDS), Math.ceil(P.MAX_KEYWORDS / P.KEYWORD_DAILY_CAP));
 });
 
-test("키워드가 하루 능력보다 많으면 며칠에 나눠 돌아가며 읽는다 — 오래 안 읽은 것부터", async () => {
+test("키워드가 하루 능력보다 많으면 며칠에 나눠 돌아가며 읽는다, 오래 안 읽은 것부터", async () => {
   const db = (await env0()).DB; const env = { DB: db };
   const n = P.KEYWORD_DAILY_CAP + 10;   // 이틀 주기
   for (let i = 0; i < n; i++) await D.run(db, "INSERT INTO powerlink_keywords (keyword, created_at, last_run_at) VALUES (?, '2026-12-01 00:00:00', ?)", `k${i}`, i < 5 ? "2026-12-04 01:00:00" : "2026-12-05 01:00:00");
   const read = [];
   await P.runKeywordTick(env, { nowMs: Date.UTC(2026, 11, 6, 3), limit: 10, fetcher: async (kw) => { read.push(kw); return { ads: [] }; } });
-  assert.deepEqual(read.sort(), ["k0", "k1", "k2", "k3", "k4"], "이틀 주기 — 어제(12-05) 읽은 것은 아직, 그제(12-04) 읽은 것만");
+  assert.deepEqual(read.sort(), ["k0", "k1", "k2", "k3", "k4"], "이틀 주기, 어제(12-05) 읽은 것은 아직, 그제(12-04) 읽은 것만");
 });
 
-test("부를 이름 — 하단 상호를 먼저(법인 표시는 뗀다), 없으면 이름 같은 광고 업체명만, 광고 문구면 빈칸('담당자님')", () => {
+test("부를 이름, 하단 상호를 먼저(법인 표시는 뗀다), 없으면 이름 같은 광고 업체명만, 광고 문구면 빈칸('담당자님')", () => {
   assert.equal(P.callName({ name: "가장맛있는치킨창업", biz_name: "(주)치킨마루" }), "치킨마루");
   assert.equal(P.callName({ name: "x", biz_name: "주식회사 유어팀" }), "유어팀");
   for (const n of ["100만구독설비", "1천만원 지원, b;eat", "가장맛있는치킨창업", "BNK캐피탈공식지점", "가슴성형은 미다스의원", "24시법률 서울경기인천상담"])
@@ -1418,10 +1418,10 @@ test("부를 이름 — 하단 상호를 먼저(법인 표시는 뗀다), 없으
   assert.match(rows[0][1], /부를 이름/);
   assert.equal(rows[1][1], "", "빈칸이면 '담당자님' 으로 부른다");
   const csv = P.toCsvRows([{ name: "감동국밥", url: "https://b.kr/" }]);
-  assert.equal(csv[1][csv[0].length - 1], "감동국밥", "광고주 탭은 맨 끝 칸에 — 기존 칸 순서는 그대로");
+  assert.equal(csv[1][csv[0].length - 1], "감동국밥", "광고주 탭은 맨 끝 칸에, 기존 칸 순서는 그대로");
 });
 
-test("쇼핑광고 화면 — 광고를 본 뒤 한참 더 나오지 않으면 끝까지 받지 않는다(CPU 절약) · 조각 경계에 걸친 표시도 놓치지 않는다", async () => {
+test("쇼핑광고 화면, 광고를 본 뒤 한참 더 나오지 않으면 끝까지 받지 않는다(CPU 절약) · 조각 경계에 걸친 표시도 놓치지 않는다", async () => {
   const mark = '"sourceType":"AD","sasType":"SHOPPING"';
   const ad = (i) => `${mark},"mallUrl":{"pcUrl":"https://shop${i}.kr/"},"productUrl":{"pcUrl":"https://shop${i}.kr/p/1"},"mallId":"m${i}","mallName":"가게${i}","productName":"상품","slotType":"x"`;
   const page = "x".repeat(300_000) + ad(1) + "y".repeat(5_000) + ad(2) + "z".repeat(1_500_000);
@@ -1437,7 +1437,7 @@ test("쇼핑광고 화면 — 광고를 본 뒤 한참 더 나오지 않으면 �
   assert.ok(none.length <= P.SHOP_MAX + 70_000);
 });
 
-test("연락 목록 — 같은 키워드는 가장 좋은 순위만 · 같은 이메일은 한 줄(다른 업체는 맨 끝 칸)", () => {
+test("연락 목록, 같은 키워드는 가장 좋은 순위만 · 같은 이메일은 한 줄(다른 업체는 맨 끝 칸)", () => {
   assert.deepEqual(P.bestRanks(["정수기추천(7위)", "LG얼음정수기(2위)", "정수기추천(16위)", "정수기추천(쇼핑 3위)", "정수기추천(쇼핑 1위)"]),
     ["정수기추천(7위)", "LG얼음정수기(2위)", "정수기추천(쇼핑 1위)"]);
   assert.deepEqual(P.bestRanks(["a(9위)", "a(2위)"]), ["a(2위)"], "나중에 나온 더 좋은 순위로 바꾼다(자리는 처음 그대로)");
@@ -1458,7 +1458,7 @@ test("연락 목록 — 같은 키워드는 가장 좋은 순위만 · 같은 �
   assert.equal(sheet[2].at(-1), "");
 });
 
-test("제휴 문의 페이지 — 상품 후기 제목 · 상품 상세 링크는 창구로 치지 않는다", () => {
+test("제휴 문의 페이지, 상품 후기 제목 · 상품 상세 링크는 창구로 치지 않는다", () => {
   const html = (a) => `<html><body>${a}<footer>상호명 : 가 | 사업자등록번호 : 214-86-12341</footer></body></html>`;
   assert.equal(P.parseFooter(html(`<a href="/product-review/1i8/x">파워J 프로 검색러의 30일 검색 결론 렌트리가 답이다 파트너</a><a href="/btob">제휴문의</a>`), "https://r.kr/").inquiry_url, "https://r.kr/btob");
   assert.equal(P.parseFooter(html(`<a href="/shop/shopdetail.html?branduid=1">입점 기념 특가</a>`), "https://b.kr/").inquiry_url, "");
@@ -1483,7 +1483,7 @@ test("예전에 잘못 저장된 제휴 문의 주소(카드 혜택 · 이벤트
   assert.equal(rows[1][6], "");
 });
 
-test("하단 이메일 고르기 — 홈페이지 도메인 → 무료 메일 → 그 밖, 남의 큰 회사 주소는 뺀다", () => {
+test("하단 이메일 고르기, 홈페이지 도메인 → 무료 메일 → 그 밖, 남의 큰 회사 주소는 뺀다", () => {
   assert.equal(P.emailFitsSite("privacy@anthropic.com", "https://algocare.me"), false);
   assert.equal(P.emailFitsSite("privacy@anthropic.com", "https://www.anthropic.com/"), true, "그 회사 자기 홈페이지면 괜찮다");
   assert.equal(P.emailFitsSite("a@naver.com", "https://x.kr"), true);
@@ -1491,7 +1491,7 @@ test("하단 이메일 고르기 — 홈페이지 도메인 → 무료 메일 �
     ["cs@shop.co.kr", "me@gmail.com", "x@other.co.kr"]);
 });
 
-test("광고주를 많이 내보낼 때 순위는 한 번에 묻는다 — 무료 요금제 '한 번 실행에 D1 질의 50번' 한도", async () => {
+test("광고주를 많이 내보낼 때 순위는 한 번에 묻는다, 무료 요금제 '한 번 실행에 D1 질의 50번' 한도", async () => {
   const env = await env0(); const db = env.DB;
   for (let i = 0; i < 1000; i++) {
     await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES (?,?,?,?,?,1)", `q${i}.kr`, `업체${i}`, `https://q${i}.kr`, "2026-12-07", "2026-12-07");
@@ -1505,7 +1505,7 @@ test("광고주를 많이 내보낼 때 순위는 한 번에 묻는다 — 무�
   assert.equal(rows.find((r) => r.key === "q8.kr").ranks, "kw1(2위)");
 });
 
-test("모으기 — 광고 40개짜리 키워드도 DB 질의는 몇 번뿐 (무료 요금제 '한 번 실행에 50번' 한도)", async () => {
+test("모으기, 광고 40개짜리 키워드도 DB 질의는 몇 번뿐 (무료 요금제 '한 번 실행에 50번' 한도)", async () => {
   const env = await env0(); const raw = env.DB;
   await P.addKeyword(raw, "임플란트");
   let n = 0;
@@ -1515,6 +1515,6 @@ test("모으기 — 광고 40개짜리 키워드도 DB 질의는 몇 번뿐 (무
   const ads = Array.from({ length: 40 }, (_, i) => item(`https://s${i}.kr`, `업체${i}`, "t"));
   const r = await P.runPowerlinkCollect({ ...env, DB: db }, { fetcher: fake({ "임플란트": ads }), today: "2026-12-01" });
   assert.equal(r.fresh, 40);
-  assert.ok(n <= 8, `질의 ${n}번 — 광고마다 한 번씩 보내면 한도를 넘는다`);
+  assert.ok(n <= 8, `질의 ${n}번, 광고마다 한 번씩 보내면 한도를 넘는다`);
   assert.equal((await raw.prepare("SELECT COUNT(*) c FROM powerlink_hits").first()).c, 40, "묶어 보내도 40개 모두 저장");
 });

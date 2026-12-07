@@ -14,11 +14,11 @@ import * as D from "./db.js";
 // 화면(개통 체크리스트)의 진단과 실제 판정이 어긋나지 않는다.
 export const ALIGO_VARS = ["ALIGO_API_KEY", "ALIGO_USER_ID", "ALIGO_SENDER_KEY", "ALIGO_SENDER"];
 // 대시보드에 값을 붙여넣을 때 줄바꿈·공백이 딸려 들어가는 일이 흔하다. 그대로 보내면
-// 알리고가 "인증 실패"만 돌려줘 원인을 찾기 어렵다 — 읽는 지점에서 한 번 다듬는다.
+// 알리고가 "인증 실패"만 돌려줘 원인을 찾기 어렵다, 읽는 지점에서 한 번 다듬는다.
 const cfg = (env, key) => String(env[key] == null ? "" : env[key]).trim();
 // 화면(개통 체크리스트)이 판정과 똑같은 잣대로 표시하도록 같은 함수를 쓴다.
 export const hasCfg = (env, key) => !!cfg(env, key);
-// 넷 중 하나라도 비면 발송 경로 전체가 꺼진다 — 부분 동작은 없다.
+// 넷 중 하나라도 비면 발송 경로 전체가 꺼진다, 부분 동작은 없다.
 export const notifyEnabled = (env) => ALIGO_VARS.every((k) => !!cfg(env, k));
 
 const DEFAULT_PRICE = { alimtalk: 22, sms: 33 }; // 판매가 기본값 (원/건, 정수)
@@ -36,7 +36,7 @@ export async function costJeonOf(db, channel) {
 }
 // 화면 표시용 (원)
 export const costOf = async (db, channel) => jeonToWon(await costJeonOf(db, channel));
-// 대사(對査) 참조 — CPaaS 계정을 다른 서비스와 공유할 때, 이 플랫폼 발송을 식별하는 표식.
+// 대사(對査) 참조, CPaaS 계정을 다른 서비스와 공유할 때, 이 플랫폼 발송을 식별하는 표식.
 // 알리고 대시보드는 '템플릿 코드'로 필터할 수 있으므로 그 코드를 함께 남겨 대조 기준으로 삼는다.
 export const REF_PREFIX = "SCM"; // Seocho/Sangin Commerce Messaging
 // 단가 결정 순서: ① 상인회 전용 단가 → ② 플랫폼 기본가 → ③ 코드 기본값
@@ -56,7 +56,7 @@ export async function priceOf(db, channel, assocId = null) {
 //    여기 한 곳에 두고, 발송할 때 변수만 갈아 끼운다. 아래 body 를 그대로 복사해
 //    카카오 비즈니스 채널에 등록하고, 받은 템플릿 코드를 슈퍼 콘솔에 입력하면 된다.
 //
-// 용도가 다르면 템플릿도 달라야 한다 — 인증번호를 '서명 요청' 템플릿으로 보내면
+// 용도가 다르면 템플릿도 달라야 한다, 인증번호를 '서명 요청' 템플릿으로 보내면
 // 문구가 달라 발송이 거절된다(과거 이 문제로 OTP·완료 안내가 모두 실패했다).
 export const TEMPLATES = {
   sign_request: {
@@ -76,7 +76,7 @@ export const TEMPLATES = {
   // ⚠️ 카카오 반려 이력 (2026-08-26 · 08-31)
   //   "'전자서명' 은 광범위한 말머리" → 무엇에 대한 서명인지가 **고정값**으로 드러나야 한다.
   //   심사자가 직접 준 수정 예시가 '전자계약서 서명 미완료' 였다. 그 말을 그대로 쓴다.
-  //   그리고 말머리를 #{상호} 뒤에 두면 심사자는 변수 뒤의 글자만 제목으로 읽는다 —
+  //   그리고 말머리를 #{상호} 뒤에 두면 심사자는 변수 뒤의 글자만 제목으로 읽는다,
   //   그래서 고정 제목을 **맨 앞**에 두고 상호는 본문 안으로 넣었다.
   sign_remind: {
     key: "tpl_sign_remind", label: "전자계약서 서명 미완료 안내", button: "전자계약서 서명하기",
@@ -143,16 +143,16 @@ export const TEMPLATES = {
 문의: #{상호}`,
   },
   // ⚠️ 아직 제품에서 **한 번도 발송되지 않는** 문구다. 공지를 알림톡으로 보내는 기능이 없다.
-  //   카카오도 2026-08-31 에 반려했다 — "'공지사항' 은 광범위한 타이틀", "내용이 변수뿐이라
+  //   카카오도 2026-08-31 에 반려했다, "'공지사항' 은 광범위한 타이틀", "내용이 변수뿐이라
   //   발송 목적을 판단할 수 없음", "목적별로 템플릿을 나눠 등록하라".
   //   맞는 지적이다. 회비 안내·총회 안내·투표 안내는 서로 다른 메시지이고, 그 기능을 만들 때
-  //   목적마다 따로 등록해야 한다. **그때까지는 카카오에 올리지 않는다** —
+  //   목적마다 따로 등록해야 한다. **그때까지는 카카오에 올리지 않는다**,
   //   없는 기능의 심사를 반복해서 받을 이유가 없다.
   // 회비 독촉. 위 notice 반려 사유("'공지사항' 은 광범위한 타이틀 · 목적별로 나눠 등록하라")를
   // 그대로 반영해 **목적이 제목에 고정값으로 드러나는** 별도 템플릿으로 만든다.
   // 금액·계좌를 본문에 넣어야 받는 사람이 총무에게 되묻지 않는다.
   //
-  // ⚠️ pending — 아직 카카오에 올리지 않았다. 코드는 완성돼 있고 템플릿 코드가 등록되는 순간
+  // ⚠️ pending, 아직 카카오에 올리지 않았다. 코드는 완성돼 있고 템플릿 코드가 등록되는 순간
   //   동작한다. 등록 전에는 발송이 시도되지 않고 화면이 그 사실을 그대로 말한다.
   dues_remind: {
     key: "tpl_dues_remind", label: "회비 납부 안내", button: "회비 내역 확인하기", pending: true,
@@ -172,9 +172,9 @@ export const TEMPLATES = {
   },
   // 사장님께 사진·영업시간 부탁. 회장님이 123명에게 카톡을 손으로 붙여 보내는 것을 대신한다.
   // 목적이 제목에 고정값으로 드러나고(반려 사유 반영), 링크는 사람마다 다르므로 버튼이 아니라
-  // 본문 변수로 싣는다 — 알림톡 버튼 주소는 템플릿에 고정돼야 해서 사람마다 바꿀 수 없다.
+  // 본문 변수로 싣는다, 알림톡 버튼 주소는 템플릿에 고정돼야 해서 사람마다 바꿀 수 없다.
   //
-  // ⚠️ pending — 아직 카카오에 올리지 않았다. 템플릿 코드가 등록되는 순간 동작한다.
+  // ⚠️ pending, 아직 카카오에 올리지 않았다. 템플릿 코드가 등록되는 순간 동작한다.
   photo_ask: {
     key: "tpl_photo_ask", label: "가게 사진·영업시간 요청", button: "", pending: true,
     vars: ["상호", "이름", "가게", "링크"],
@@ -189,12 +189,12 @@ export const TEMPLATES = {
 위 링크를 누르시면 로그인 없이 휴대폰에서 바로 올리실 수 있습니다. (2주 안에 열어 주세요)
 본 안내는 #{상호} 회원 중 사진 또는 영업시간이 아직 없는 가게에만 발송됩니다.`,
   },
-  // 총회 안건 표결의 본인확인. 서명용(sign_otp)을 재활용하지 않는 이유는 문구가 다르기 때문이다 —
+  // 총회 안건 표결의 본인확인. 서명용(sign_otp)을 재활용하지 않는 이유는 문구가 다르기 때문이다,
   // 알림톡은 심사받은 문구와 글자 하나까지 같아야 나간다. '전자서명 본인확인' 문구로 투표 인증을
   // 보내면 발송 자체가 거절되고, 총회 당일 아무도 투표할 수 없게 된다.
   // 반려 사유("목적별로 나눠 등록하라")를 반영해 목적을 제목의 고정값으로 앞세웠다.
   //
-  // ⚠️ pending — 아직 카카오에 올리지 않았다. 코드는 완성돼 있고, 템플릿 코드가 등록되는 순간
+  // ⚠️ pending, 아직 카카오에 올리지 않았다. 코드는 완성돼 있고, 템플릿 코드가 등록되는 순간
   //   동작한다. 등록 전에는 이 등급을 고른 안건의 화면이 "아직 보낼 수 없다"고 그대로 말한다.
   poll_otp: {
     key: "tpl_poll_otp", label: "안건 투표 본인확인", button: "", pending: true,
@@ -230,7 +230,7 @@ export const TEMPLATES = {
 export const TEMPLATE_KEYS = Object.fromEntries(Object.entries(TEMPLATES).map(([k, t]) => [k, t.key]));
 export const templateCodeFor = (db, kind) => D.getSetting(db, (TEMPLATES[kind] || {}).key || "");
 
-// 심사받은 문구에 값만 끼워 넣는다. 빈 값은 "-" 로 채운다 —
+// 심사받은 문구에 값만 끼워 넣는다. 빈 값은 "-" 로 채운다,
 // 카카오는 변수 자리가 비면 반려하는 경우가 있어 줄 구조를 무너뜨리지 않는 편이 안전하다.
 export function renderTemplate(kind, vars = {}) {
   const t = TEMPLATES[kind];
@@ -257,8 +257,8 @@ async function aligoToken(env) {
 }
 
 // 한 건 발송. 성공 시 {ok:true}, 실패 시 {ok:false, error}
-// smsFallback: 알림톡 수신 불가(미가입·차단) 시 문자로 대체 발송 — 알리고 failover 사용
-// 광고 리포트 알림톡(ads.js)도 이 길로 보낸다 — 그쪽은 조직(상인회) 지갑이 아니라 운영사 비용이라 sendOne 을 거치지 않는다.
+// smsFallback: 알림톡 수신 불가(미가입·차단) 시 문자로 대체 발송, 알리고 failover 사용
+// 광고 리포트 알림톡(ads.js)도 이 길로 보낸다, 그쪽은 조직(상인회) 지갑이 아니라 운영사 비용이라 sendOne 을 거치지 않는다.
 export async function sendVia(env, { to, templateCode, text, smsFallback = true, buttonName = "", buttonUrl = "" }) {
   const token = await aligoToken(env);
   const body = new URLSearchParams({
@@ -283,8 +283,8 @@ export async function sendVia(env, { to, templateCode, text, smsFallback = true,
   return { ok: true, id: j.info && j.info.mid ? String(j.info.mid) : "" };
 }
 
-// 문자 한 건(템플릿 심사 없이) — 운영사 담당자에게 '새 문의' 를 알리는 데만 쓴다(상담 챗봇 · chat.js).
-// 손님에게 보내는 안내는 알림톡(sendVia)으로 — 문자 광고 규정을 피하고, 알림톡이 막히면 그쪽이 문자로 대신 보낸다.
+// 문자 한 건(템플릿 심사 없이), 운영사 담당자에게 '새 문의' 를 알리는 데만 쓴다(상담 챗봇 · chat.js).
+// 손님에게 보내는 안내는 알림톡(sendVia)으로, 문자 광고 규정을 피하고, 알림톡이 막히면 그쪽이 문자로 대신 보낸다.
 export const smsReady = (env) => ["ALIGO_API_KEY", "ALIGO_USER_ID", "ALIGO_SENDER"].every((k) => !!cfg(env, k));
 export async function sendSms(env, { to, text }) {
   const receiver = String(to || "").split(",").map((x) => x.replace(/\D/g, "")).filter(Boolean).join(",");
@@ -303,10 +303,10 @@ export async function sendSms(env, { to, text }) {
 
 // ---------- 템플릿 코드 자동 채우기 ----------
 // 심사가 끝나면 템플릿마다 코드가 나온다. 그걸 사람이 일곱 칸에 손으로 옮겨 적으면
-// 오타 하나로 그 종류만 조용히 발송에 실패한다 — 계약 도중에야 알게 되는 실패다.
+// 오타 하나로 그 종류만 조용히 발송에 실패한다, 계약 도중에야 알게 되는 실패다.
 // 제공사에 등록된 목록을 그대로 받아와 문구로 대조해 채운다.
 const squash = (t) => String(t || "").replace(/\s+/g, " ").trim();
-// 응답 키 이름은 제공사 문서와 실제가 어긋나는 일이 잦다 — 있을 법한 이름을 모두 훑는다.
+// 응답 키 이름은 제공사 문서와 실제가 어긋나는 일이 잦다, 있을 법한 이름을 모두 훑는다.
 const pick = (row, names) => { for (const n of names) if (row && row[n] != null && row[n] !== "") return String(row[n]); return ""; };
 export function normalizeProviderTemplate(row) {
   return {
@@ -341,7 +341,7 @@ export async function listProviderTemplates(env) {
 // 우리 문구와 제공사에 등록된 문구를 맞춰 본다.
 // ① 문구가 그대로 같으면 확실하다(알림톡은 글자까지 같아야 발송되므로 이게 가장 강한 근거).
 // ② 아니면 템플릿 이름이 우리 이름을 담고 있는지 본다.
-// 어느 쪽도 아니면 채우지 않는다 — 엉뚱한 코드를 넣으면 그 종류가 통째로 실패한다.
+// 어느 쪽도 아니면 채우지 않는다, 엉뚱한 코드를 넣으면 그 종류가 통째로 실패한다.
 export function matchTemplates(list) {
   const matched = {}, unmatched = [];
   for (const [kind, t] of Object.entries(TEMPLATES)) {
@@ -354,10 +354,10 @@ export function matchTemplates(list) {
   return { matched, unmatched };
 }
 
-// 계약 1건 요금(계약당 과금일 때). 알림톡 단가와 따로 둔다 — 알림톡을 올리면 공지 문자값까지 오르기 때문.
+// 계약 1건 요금(계약당 과금일 때). 알림톡 단가와 따로 둔다, 알림톡을 올리면 공지 문자값까지 오르기 때문.
 // 기본 100원: 2인 계약의 발송 원가(요청 · 인증 · 완료 6통 ≈ 39원)를 넣고도 남는다. 운영 화면에서 바꾼다(price_contract).
 export const DEFAULT_CONTRACT_PRICE = 100;
-// 전자계약 셀프 가입 체험 크레딧(원) — 계약 1건(100원). 그다음은 1,000원에 10건씩 충전한다.
+// 전자계약 셀프 가입 체험 크레딧(원), 계약 1건(100원). 그다음은 1,000원에 10건씩 충전한다.
 // 운영 화면의 esign_trial_credit 이 있으면 그 값.
 export const ESIGN_TRIAL_DEFAULT = 100;
 export async function contractPriceOf(db) {
@@ -373,7 +373,7 @@ export async function contractPriceOf(db) {
 // 공지(notice)는 계약과 무관하므로 어느 모드에서든 발송당 과금이다.
 export const BILLING_MODES = { per_send: "발송당", per_doc: "계약당" };
 // 계약당으로 바뀌기 전에 가입한 전자계약 조직은 잔액이 0원이라, 바뀌는 날 바로 계약서를 못 만들게 된다.
-// 새로 가입하는 조직과 똑같이 체험 크레딧(계약 1건)을 한 번만 넣어 준다 — 표시를 남겨 두 번 주지 않는다.
+// 새로 가입하는 조직과 똑같이 체험 크레딧(계약 1건)을 한 번만 넣어 준다, 표시를 남겨 두 번 주지 않는다.
 async function transitionCredit(db, assoc) {
   const key = "esign_transition_" + assoc.id;
   if (await D.getSetting(db, key)) return;
@@ -382,17 +382,17 @@ async function transitionCredit(db, assoc) {
   if (trial > 0 && (await D.getBalance(db, assoc.id)) < (await contractPriceOf(db)))
     await D.addCredit(db, assoc.id, trial, { kind: "charge", memo: "계약당 요금 전환 체험 크레딧" });
 }
-// 전자계약 조직(kind=esign)은 운영 설정과 상관없이 늘 계약당이다 — 2026-12 결정: 전자계약 고객은 계약 1건 100원.
+// 전자계약 조직(kind=esign)은 운영 설정과 상관없이 늘 계약당이다, 2026-12 결정: 전자계약 고객은 계약 1건 100원.
 // 상인회 · 모집 랜딩 같은 다른 조직은 운영 화면의 설정(기본 발송당)을 그대로 따른다. assoc 를 안 주면 플랫폼 설정만 본다.
 export async function billingMode(db, assoc = null) {
   if (assoc && assoc.kind === "esign") { await transitionCredit(db, assoc); return "per_doc"; }
   return (await D.getSetting(db, "billing_mode")) === "per_doc" ? "per_doc" : "per_send";
 }
-// 계약 요금에 포함되는 발송 종류 — 이 종류들은 per_doc 모드에서 건별로 차감하지 않는다
+// 계약 요금에 포함되는 발송 종류, 이 종류들은 per_doc 모드에서 건별로 차감하지 않는다
 const CONTRACT_KINDS = new Set(["sign_request", "sign_remind", "sign_done", "sign_otp"]);
 export const isContractKind = (kind) => CONTRACT_KINDS.has(kind);
 
-// 계약 1건 요금 청구 — per_doc 모드에서 문서를 만들 때 한 번 부른다.
+// 계약 1건 요금 청구, per_doc 모드에서 문서를 만들 때 한 번 부른다.
 // 매출을 message_log 에 'contract' 행으로 남겨야 기존 정산(매출=cost 합계)이 그대로 맞는다.
 export async function chargeContract(db, assoc, { documentId, title }) {
   const price = await contractPriceOf(db);
@@ -407,9 +407,9 @@ export async function chargeContract(db, assoc, { documentId, title }) {
 
 // ---------- 과금 게이트 ----------
 // 발송 1건 = 잔액 확인 → 선차감 → 발송 → 실패 시 환불. 순서를 이렇게 두면 중복 차감이 없다.
-// 운영자용 테스트 발송 — 템플릿 코드가 실제로 통하는지 지금 확인한다.
+// 운영자용 테스트 발송, 템플릿 코드가 실제로 통하는지 지금 확인한다.
 // 코드가 틀리면 실계약 도중에야 알게 되는데, 그때는 상대방이 이미 기다리고 있다.
-// 제공사 오류 원문을 그대로 돌려준다 — "발송 실패" 다섯 글자로는 무엇을 고칠지 알 수 없다.
+// 제공사 오류 원문을 그대로 돌려준다, "발송 실패" 다섯 글자로는 무엇을 고칠지 알 수 없다.
 // 크레딧을 차감하지 않고 정산에도 넣지 않는다(운영사 자신의 점검이다). 원가는 실제로 발생한다.
 export async function sendTest(env, db, { kind, to }) {
   const phone = D.normalizePhone(to);
@@ -421,7 +421,7 @@ export async function sendTest(env, db, { kind, to }) {
   const tpl = await templateCodeFor(db, kind);
   if (!tpl) return { ok: false, error: "이 종류의 템플릿 코드가 비어 있습니다" };
   const t = TEMPLATES[kind];
-  // 심사받은 문구 그대로에 예시 값만 끼운다 — 문구가 다르면 카카오가 거절하므로 이게 진짜 시험이다
+  // 심사받은 문구 그대로에 예시 값만 끼운다, 문구가 다르면 카카오가 거절하므로 이게 진짜 시험이다
   const vars = {};
   for (const v of t.vars) vars[v] = { 상호: "테스트", 이름: "홍길동", 문서명: "테스트 계약서", 기한: "12월 31일",
     검증코드: "TEST1234", 인증번호: "123456", 유효시간: String(D.OTP_TTL_MIN), 연락처: "010-0000-0000",
@@ -437,19 +437,19 @@ export async function sendTest(env, db, { kind, to }) {
 }
 
 // ---------- 알림 자동화 스위치 ----------
-// 조직마다 켜고 끈다. 꺼져 있으면 이 조직 이름으로는 한 통도 자동으로 나가지 않는다 —
+// 조직마다 켜고 끈다. 꺼져 있으면 이 조직 이름으로는 한 통도 자동으로 나가지 않는다,
 // 관리자가 서명 링크를 카톡·문자로 직접 보내는 방식으로 계약이 진행된다.
 //
 // 왜 켜는 걸 기본으로 두지 않는가:
 //   ① 알림톡은 건당 돈이 나간다. 모르는 새 시작되면 남의 크레딧이 줄어든다.
 //   ② 심사가 끝나지 않은 템플릿으로 보내면 실패만 쌓이고 그 이유는 관리자에게 보이지 않는다.
-//   ③ 손으로 보내도 계약은 똑같이 끝난다 — 자동은 편의지 필수가 아니다.
+//   ③ 손으로 보내도 계약은 똑같이 끝난다, 자동은 편의지 필수가 아니다.
 // 그래서 관리 화면에서 명시적으로 한 번 켠 조직에만 자동 발송이 붙는다.
 export const autoNotifyOn = (assoc) => !!(assoc && assoc.notify_auto);
-// 이 조직이 지금 실제로 자동 발송을 할 수 있는가 — 운영사 설정(키)과 조직 스위치가 모두 켜져야 한다.
+// 이 조직이 지금 실제로 자동 발송을 할 수 있는가, 운영사 설정(키)과 조직 스위치가 모두 켜져야 한다.
 // 화면에서 '자동으로 나갑니다' 라고 쓰기 전에는 반드시 이걸 본다.
 export const canAutoSend = (env, assoc) => notifyEnabled(env) && autoNotifyOn(assoc);
-// 자동 발송을 건너뛴 것은 '실패'가 아니다 — 발송 내역에 실패로 남기면
+// 자동 발송을 건너뛴 것은 '실패'가 아니다, 발송 내역에 실패로 남기면
 // 관리자가 고칠 것이 없는 붉은 줄을 매일 보게 된다. 조용히 건너뛰고 그렇게 알린다.
 const SKIPPED = { ok: false, skipped: true, error: "알림 자동화가 꺼져 있습니다" };
 
@@ -470,9 +470,9 @@ export async function sendOne(env, db, { assoc, kind, to, text, buttonName, butt
     await D.logMessage(db, { associationId: assoc.id, kind, recipient: masked, status: "failed", cost: 0, detail: "템플릿 코드 미설정" });
     return { ok: false, error: "템플릿 코드가 설정되지 않았습니다" };
   }
-  const baseJeon = await costJeonOf(db, "alimtalk"); // 전 단위 — 반올림 손실 없음
+  const baseJeon = await costJeonOf(db, "alimtalk"); // 전 단위, 반올림 손실 없음
   const ref = `${REF_PREFIX}-${assoc.id}-${tpl}`; // 대사용: 어느 플랫폼·상인회·템플릿인지
-  // 계약당 과금이면 서명 관련 발송은 이미 계약 요금에 포함되어 있다 — 여기서 또 받으면 이중 과금이다.
+  // 계약당 과금이면 서명 관련 발송은 이미 계약 요금에 포함되어 있다, 여기서 또 받으면 이중 과금이다.
   const perDoc = (await billingMode(db, assoc)) === "per_doc" && isContractKind(kind);
   const price = perDoc ? 0 : await priceOf(db, "alimtalk", assoc.id);
   if (!perDoc) {

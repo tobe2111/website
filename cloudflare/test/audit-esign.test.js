@@ -1,7 +1,7 @@
 // 전수 점검에서 나온 결함들에 대한 회귀 테스트
-//  ① 알림톡 템플릿 — 용도별로 다른 코드로 나가는가 (문구 불일치 = 발송 거절)
-//  ② 외부 서명자 재알림 — 회원만 챙기고 빠뜨리지 않는가
-//  ③ 외부 서명자의 완성본·증적 접근 — 로그인 없이 자기 계약을 받을 수 있는가
+//  ① 알림톡 템플릿, 용도별로 다른 코드로 나가는가 (문구 불일치 = 발송 거절)
+//  ② 외부 서명자 재알림, 회원만 챙기고 빠뜨리지 않는가
+//  ③ 외부 서명자의 완성본·증적 접근, 로그인 없이 자기 계약을 받을 수 있는가
 //  ④ 증적 패키지가 외부 서명자를 온전히 담는가
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
@@ -17,7 +17,7 @@ import { makeExtToken, remindExternals } from "../src/extsign.js";
 const orgSending = async (db, opts) => {
   const a = await D.createAssociation(db, opts);
   await D.setNotifyAuto(db, a.id, 1);
-  return D.getAssociationById(db, a.id); // 켠 뒤의 행을 돌려줘야 한다 — 옛 사본에는 꺼짐이 박혀 있다
+  return D.getAssociationById(db, a.id); // 켠 뒤의 행을 돌려줘야 한다, 옛 사본에는 꺼짐이 박혀 있다
 };
 
 let env, db, a, admin, doc, ext1, ext2, token1;

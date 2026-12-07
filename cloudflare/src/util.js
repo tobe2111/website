@@ -18,7 +18,7 @@ export function slugify(name) {
   const core = coreName(name);
   const full = romanize(core).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   if (full.length <= SLUG_MAX) return full || "biz";
-  // 길면 낱말 경계에서 자른다 — 한가운데서 자르면 뜻 없는 조각이 남는다("…-seochog")
+  // 길면 낱말 경계에서 자른다, 한가운데서 자르면 뜻 없는 조각이 남는다("…-seochog")
   let out = "";
   for (const w of full.split("-")) {
     if (!out) { out = w.slice(0, SLUG_MAX); continue; }
@@ -200,7 +200,7 @@ export function openBadge(hours) {
   return st ? '<span class="badge badge-open">영업중</span>' : '<span class="badge badge-muted">영업종료</span>';
 }
 
-// 카드에 적을 한 줄. "영업중"만으로는 손님이 지금 나가도 되는지 알 수 없다 —
+// 카드에 적을 한 줄. "영업중"만으로는 손님이 지금 나가도 되는지 알 수 없다,
 // 열려 있으면 몇 시에 닫는지, 닫혀 있으면 몇 시에 여는지가 실제로 필요한 정보다.
 export function hoursLine(hours, nowMs = Date.now()) {
   const s = String(hours || "");
@@ -241,7 +241,7 @@ export function composeHours({ open, close, off } = {}) {
   return days.length ? `${a}-${b} · ${days.join("·")}요일 휴무` : `${a}-${b}`;
 }
 // 위가 만든 모양이면 되돌려 준다(고치러 다시 들어온 사장님께 고른 값을 그대로 보여주려고).
-// 모양이 다르면 null — 사람이 자유롭게 적은 줄이므로 칸에 억지로 끼워 넣지 않는다.
+// 모양이 다르면 null, 사람이 자유롭게 적은 줄이므로 칸에 억지로 끼워 넣지 않는다.
 export function decomposeHours(s) {
   const m = /^(\d{2}:\d{2})-(\d{2}:\d{2})(?: · ([월화수목금토일]+(?:·[월화수목금토일])*)요일 휴무)?$/.exec(String(s || "").trim());
   if (!m) return null;
@@ -252,14 +252,14 @@ export function decomposeHours(s) {
 //
 // 회장님이 영업시간을 한꺼번에 적을 때 "10시~22시 일요일휴무", "10-22", "오전 11시 - 오후 9시"
 // 처럼 제각각 적는다. 그대로 저장하면 저장은 되는데 openNow() 가 "HH:MM-HH:MM" 만 읽어서
-// '지금 문 연 곳' 에서만 조용히 빠진다 — 오류도 경고도 없다. 그래서 여기서 규격으로 고치고,
+// '지금 문 연 곳' 에서만 조용히 빠진다, 오류도 경고도 없다. 그래서 여기서 규격으로 고치고,
 // 여는 시각·닫는 시각 둘을 못 찾으면 "" 를 돌려줘 화면이 "못 읽었다" 고 말하게 한다.
 export function normalizeHours(text) {
   const s = String(text || "").trim();
   if (!s) return "";
   const okClock = (t) => +t.slice(0, 2) < 24 && +t.slice(3) < 60;
   const d = decomposeHours(s);
-  if (d) return okClock(d.open) && okClock(d.close) ? s : "";   // 이미 규격이면 그대로 — 25:00 같은 건 빼고
+  if (d) return okClock(d.open) && okClock(d.close) ? s : "";   // 이미 규격이면 그대로, 25:00 같은 건 빼고
   const T = "(오전|오후|am|pm|낮|밤|새벽)?\\s*(\\d{1,2})(?::(\\d{2})|시\\s*(?:(\\d{1,2})\\s*분)?)?\\s*(오전|오후|am|pm)?";
   const m = new RegExp(`${T}\\s*(?:[-~–—]|부터|에서|to)\\s*${T}`, "i").exec(s);
   if (!m) return "";
@@ -272,7 +272,7 @@ export function normalizeHours(text) {
   };
   const a = clock(m[1], m[2], m[3], m[4], m[5]);
   const b = clock(m[6], m[7], m[8], m[9], m[10]);
-  // "10-10" · "11-2" 처럼 오후를 안 적은 닫는 시각 — 여는 시각보다 앞이면 오후로 본다.
+  // "10-10" · "11-2" 처럼 오후를 안 적은 닫는 시각, 여는 시각보다 앞이면 오후로 본다.
   // "18-2" 는 그래도 앞이니(새벽 2시) 그대로 둔다: 자정 넘김은 openNow 가 안다.
   if (!m[6] && !m[10] && b.hour <= a.hour && b.hour + 12 > a.hour && b.hour + 12 < 24) b.hour += 12;
   if (a.hour > 23 || b.hour > 23 || a.min > 59 || b.min > 59) return "";
@@ -291,9 +291,9 @@ export function normalizeHours(text) {
 }
 
 // 주소에서 동네 이름만. 카드에 전체 주소를 넣으면 한가운데서 잘려
-// 정보도 장식도 아닌 것이 남는다 — 손님이 카드에서 알고 싶은 건 "어느 동네냐" 하나다.
+// 정보도 장식도 아닌 것이 남는다, 손님이 카드에서 알고 싶은 건 "어느 동네냐" 하나다.
 // 전체 주소는 가게 상세에서 그대로 보여준다.
-// 카드에 보여 줄 짧은 주소 —— 도로명·동에 **번지까지** 붙인다.
+// 카드에 보여 줄 짧은 주소 -- 도로명·동에 **번지까지** 붙인다.
 //
 // 예전에는 길 이름만 남겼다. 그런데 한 골목 상권은 도로 하나를 끼고 모여 있어서,
 // 스물아홉 곳이 전부 "방배중앙로" 로 찍혔다. 어느 가게가 어디인지 알려주지 못하면
@@ -305,7 +305,7 @@ export function shortAddr(address) {
   s = s.replace(/^(서울특별시|서울|부산광역시|부산|대구광역시|대구|인천광역시|인천|광주광역시|광주|대전광역시|대전|울산광역시|울산|세종특별자치시|세종|경기도|경기|강원특별자치도|강원도|강원|충청북도|충북|충청남도|충남|전북특별자치도|전라북도|전북|전라남도|전남|경상북도|경북|경상남도|경남|제주특별자치도|제주도|제주)\s+/, "");
   s = s.replace(/^[가-힣]+(?:시|군)\s+(?=[가-힣]+구\s)/, "");     // "성남시 분당구" → "분당구"
   s = s.replace(/^[가-힣]+(?:시|군|구)\s+/, "");
-  // 건물 이름·층·호는 뺀다 — 카드 한 줄에 들어가야 한다
+  // 건물 이름·층·호는 뺀다, 카드 한 줄에 들어가야 한다
   s = s.replace(/\s+(?:지하\s*\d*층|\d+층|[A-Za-z0-9-]+호)(?=\s|$).*$/, "").trim();
   const parts = s.split(" ").filter(Boolean).slice(0, 3);
   const out = parts.join(" ");
@@ -315,7 +315,7 @@ export function shortAddr(address) {
   return g.length ? g[g.length - 1][1] : "";
 }
 
-// 이메일 마스킹 — 로그·화면에 원문을 남기지 않는다
+// 이메일 마스킹, 로그·화면에 원문을 남기지 않는다
 export function maskEmail(e) {
   const [a, b] = String(e || "").split("@");
   if (!b) return "";
@@ -323,7 +323,7 @@ export function maskEmail(e) {
 }
 
 // 로그인 뒤 돌아갈 자리로 쓸 수 있는 값인가.
-// 같은 사이트 안의 경로 하나만 허용한다 — `//evil.example` 같은 값을 그대로 넘기면
+// 같은 사이트 안의 경로 하나만 허용한다, `//evil.example` 같은 값을 그대로 넘기면
 // "로그인하세요" 를 미끼로 남의 사이트로 보내는 열린 리다이렉트가 된다.
 export const safeNext = (p) => {
   const s = String(p || "");
@@ -341,10 +341,10 @@ export function orgShortName(name) {
   return base.length >= 2 ? base : String(name || "").trim();
 }
 
-// 매체마다 제 색 — 신문 가판대처럼 보이게 하는 유일한 장치입니다.
+// 매체마다 제 색, 신문 가판대처럼 보이게 하는 유일한 장치입니다.
 //
 // 사진을 안 쓰기로 했으므로(남의 사진입니다) 기사 카드에 색을 주는 것은 매체 이름뿐입니다.
-// 이름을 숫자로 접어 여덟 색 중 하나를 고릅니다 — **같은 매체는 늘 같은 색**이라
+// 이름을 숫자로 접어 여덟 색 중 하나를 고릅니다, **같은 매체는 늘 같은 색**이라
 // 연합뉴스가 어제도 오늘도 같은 색이고, 그래서 색이 장식이 아니라 표시가 됩니다.
 // 색 값은 CSS 에 둡니다(.src-0 ~ .src-7). 여덟 색 모두 흰 글자로 6.7:1 이상입니다.
 // 한글 이름은 코드값이 한 덩어리에 몰려 있어, 흔한 `h*31 + 글자` 를 8 로 나누면

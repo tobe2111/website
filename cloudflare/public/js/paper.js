@@ -1,4 +1,4 @@
-// 계약서 지면 — 필드 배치(관리자)와 필드 채우기(서명자)를 한 파일에서 처리.
+// 계약서 지면, 필드 배치(관리자)와 필드 채우기(서명자)를 한 파일에서 처리.
 // 외부 라이브러리 없음. 좌표는 지면 대비 0~1 비율로만 다루므로 화면·인쇄 배율과 무관하다.
 (function () {
   "use strict";
@@ -26,7 +26,7 @@
     }
   }
 
-  // 지면은 리플로우할 수 없다 — 줄이 다시 나뉘면 그 위에 놓인 서명 자리가 어긋난다.
+  // 지면은 리플로우할 수 없다, 줄이 다시 나뉘면 그 위에 놓인 서명 자리가 어긋난다.
   // 그래서 작게 만드는 대신 **통째로 크게 보고 가로로 미는** 길을 연다.
   var zoomBtn = null;
   (function () {
@@ -44,7 +44,7 @@
   })();
 
   // 배치 화면은 좁은 화면에서 **처음부터 크게** 시작한다.
-  // 0.42 배로 줄어든 지면에서는 서명 칸이 16px, 크기 손잡이가 5px 다 — 손가락으로는 못 잡는다.
+  // 0.42 배로 줄어든 지면에서는 서명 칸이 16px, 크기 손잡이가 5px 다, 손가락으로는 못 잡는다.
   // 가로로 미는 대신 실제 크기로 놓는 편이 낫다.
   if (MODE === "edit" && window.matchMedia && window.matchMedia("(max-width:820px)").matches) zoomed = true;
 
@@ -66,7 +66,7 @@
     var KINDS = JSON.parse(document.getElementById("fieldKinds").textContent);
     var out = document.getElementById("fieldsData");
     var form = document.getElementById("fieldsForm");
-    // 당사자 자리의 이름 — { "1": "임대인", … }. 계약서는 '1번째 당사자' 라고 말하지 않는다.
+    // 당사자 자리의 이름, { "1": "임대인", … }. 계약서는 '1번째 당사자' 라고 말하지 않는다.
     var partyOut = document.getElementById("partiesData");
     var partyWrap = document.getElementById("fpPartyWrap");
     var partyName = document.getElementById("fpPartyName");
@@ -74,7 +74,7 @@
     var PARTIES = partyEl ? JSON.parse(partyEl.textContent || "{}") : {};
     var slotOf = function (v) { var m = /^slot(\d+)$/.exec(String(v || "")); return m ? m[1] : ""; };
     function partyLabel(slot) { return PARTIES[slot] || (slot + "번째 당사자"); }
-    // 이름이 바뀌면 그 자리를 쓰는 칸의 이름표와 선택지가 모두 따라 바뀌어야 한다 —
+    // 이름이 바뀌면 그 자리를 쓰는 칸의 이름표와 선택지가 모두 따라 바뀌어야 한다,
     // 한 군데만 고치면 화면 안에서 같은 자리를 두 이름으로 부르게 된다.
     function refreshParty(slot) {
       var label = partyLabel(slot);
@@ -113,14 +113,14 @@
       syncSeal(el);
       syncPartyBox(el.dataset.assignee);
     }
-    // 당사자 자리를 고른 칸에서만 이름 칸을 편다 — 사람이 정해진 칸에는 물을 것이 없다.
+    // 당사자 자리를 고른 칸에서만 이름 칸을 편다, 사람이 정해진 칸에는 물을 것이 없다.
     function syncPartyBox(v) {
       if (!partyWrap) return;
       var slot = slotOf(v);
       partyWrap.hidden = !slot;
       if (slot) partyName.value = PARTIES[slot] || "";
     }
-    // 직인 자리는 사람이 채우지 않는다 — 담당자 선택을 잠가 둔다.
+    // 직인 자리는 사람이 채우지 않는다, 담당자 선택을 잠가 둔다.
     function syncSeal(el) {
       var isSeal = el && el.dataset.auto === "seal";
       var as = document.getElementById("fpAssignee");
@@ -226,7 +226,7 @@
     stack.addEventListener("pointerup", function () { drag = null; });
     stack.addEventListener("pointercancel", function () { drag = null; });
 
-    // 저장 — 모든 필드를 JSON 한 덩어리로
+    // 저장, 모든 필드를 JSON 한 덩어리로
     form.addEventListener("submit", function () {
       var list = [];
       stack.querySelectorAll(".paper").forEach(function (p) {
@@ -236,7 +236,7 @@
             kind: el.dataset.kind, label: el.dataset.label || "", page: pg,
             x: round4(parseFloat(el.style.left) / 100), y: round4(parseFloat(el.style.top) / 100),
             w: round4(parseFloat(el.style.width) / 100), h: round4(parseFloat(el.style.height) / 100),
-            // 문자열 그대로 보낸다 — 보내기 전 초안에서는 "slot1"(첫 번째 당사자)처럼
+            // 문자열 그대로 보낸다, 보내기 전 초안에서는 "slot1"(첫 번째 당사자)처럼
             // 사람이 아니라 자리를 가리킨다. 숫자로 바꿔 버리면 그 자리가 통째로 사라진다.
             assignee: String(el.dataset.assignee || "0"), auto: el.dataset.auto || "",
             required: el.dataset.req === "1" ? 1 : 0,
@@ -292,7 +292,7 @@
     close();
   });
 
-  // 파일 첨부 — 폼 안에 이미 있는 진짜 <input type=file> 을 대신 연다.
+  // 파일 첨부, 폼 안에 이미 있는 진짜 <input type=file> 을 대신 연다.
   // base64 로 실어 보내지 않는 이유: 10MB 가 13MB 로 부풀고, 휴대폰에서 그대로 멈춘다.
   function filePicker(host, el) {
     var real = document.getElementById("ff-" + el.dataset.id);
@@ -356,11 +356,11 @@
   function progress() {
     var need = stack.querySelectorAll('.pf-mine[data-req="1"]').length;
     var left = pending().length;
-    // "2개 / 2개" 는 분수처럼 읽혀 다 채운 것으로 오해된다 — 몇 개 중 몇 개를 했는지로 쓴다
+    // "2개 / 2개" 는 분수처럼 읽혀 다 채운 것으로 오해된다, 몇 개 중 몇 개를 했는지로 쓴다
     if (counter) counter.textContent = left ? "필수 항목 " + need + "개 중 " + (need - left) + "개 완료 · " + left + "개 남았습니다" : "필수 항목을 모두 채웠습니다";
     if (counter) counter.className = left ? "field-progress" : "field-progress done";
     if (jump) jump.hidden = left === 0;
-    // 제출이 왜 안 눌리는지 말해 준다 — 회색 버튼만 보이면 사람은 페이지를 닫는다.
+    // 제출이 왜 안 눌리는지 말해 준다, 회색 버튼만 보이면 사람은 페이지를 닫는다.
     var consent = document.getElementById("signConsent");
     var why = document.getElementById("signWhy");
     var blocked = left > 0 || (consent && !consent.checked);
@@ -373,7 +373,7 @@
       why.className = blocked ? "sign-why" : "sign-why is-ready";
     }
   }
-  // 휴대폰에서는 A4 지면이 40% 남짓으로 줄어 서명칸이 13px 안팎이 된다 — 손가락으로 정확히
+  // 휴대폰에서는 A4 지면이 40% 남짓으로 줄어 서명칸이 13px 안팎이 된다, 손가락으로 정확히
   // 누르기 어렵다. 그래서 이 버튼이 '이동'에서 끝나지 않고 그 자리를 바로 열어 준다.
   // 폭 전체를 쓰는 버튼만 반복해서 누르면 순서대로 다 채워진다(작은 칸을 건드릴 필요가 없다).
   if (jump) jump.addEventListener("click", function () {
@@ -479,7 +479,7 @@
     var ctx = cv.getContext("2d"), shape = "circle", uploaded = null;
     var RED = "#c0272d";
 
-    // 올린 도장 사진: 비율을 지켜 가운데 놓고(찌그러지지 않게), 흰 · 밝은 바탕은 투명하게 뺀다 —
+    // 올린 도장 사진: 비율을 지켜 가운데 놓고(찌그러지지 않게), 흰 · 밝은 바탕은 투명하게 뺀다,
     // 계약서 글자 위에 하얀 네모가 덮이지 않고 진짜 도장처럼 찍히게.
     function placeUploaded() {
       var w = uploaded.naturalWidth || uploaded.width, h = uploaded.naturalHeight || uploaded.height;
@@ -495,7 +495,7 @@
         ctx.putImageData(px, 0, 0);
       } catch (e) { /* 그림을 읽을 수 없는 브라우저면 바탕을 그대로 둔다 */ }
     }
-    // 이 기기에 지난번 도장을 기억한다(이 브라우저에만 남는다 — 서버로 보내지 않는다)
+    // 이 기기에 지난번 도장을 기억한다(이 브라우저에만 남는다, 서버로 보내지 않는다)
     var KEY = "esign_last_stamp";
     function remember(dataUrl) { try { localStorage.setItem(KEY, dataUrl); } catch (e) {} }
     var lastBtn = wrap.querySelector(".fd-last"), last = null;
@@ -519,7 +519,7 @@
       if (shape === "circle") { ctx.beginPath(); ctx.arc(140, 140, 128, 0, Math.PI * 2); ctx.stroke(); }
       else { ctx.strokeRect(12, 12, 256, 256); }
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      // 2자=가로, 3자=세로, 4자=2×2 — 전통 인장 배치를 따른다
+      // 2자=가로, 3자=세로, 4자=2×2, 전통 인장 배치를 따른다
       var chars = Array.from(name).slice(0, 4);
       var f = "'Nanum Myeongjo', serif";
       if (chars.length <= 2) {

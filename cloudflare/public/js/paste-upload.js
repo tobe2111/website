@@ -3,7 +3,7 @@
 // 회장님은 사장님이 카톡으로 보낸 사진을 PC 카톡에서 복사해 둔다. 그걸 파일로 저장했다가
 // '사진 선택' 으로 다시 찾아 고르는 것이 한 장당 네댓 번의 클릭이다. 붙여넣기면 한 번이다.
 // 클립보드에 사진이 있으면(여러 장이면 여러 장) 화면의 사진 칸에 넣고, 몇 장 들어왔는지
-// 그 자리에 적는다. 올리기는 여전히 단추를 눌러야 한다 — 실수로 붙인 것이 바로 올라가면 안 된다.
+// 그 자리에 적는다. 올리기는 여전히 단추를 눌러야 한다, 실수로 붙인 것이 바로 올라가면 안 된다.
 // 파일을 끌어다 놓아도 같은 길로 들어온다. 자바스크립트가 없어도 '사진 선택' 은 그대로다.
 (function () {
   "use strict";
@@ -24,7 +24,7 @@
   function note(input, n) {
     var label = input.closest("label");
     var t = label && label.querySelector(".file-drop-text");
-    if (t) t.textContent = n + "장 붙여넣었습니다 — 아래 '사진 올리기' 를 누르세요";
+    if (t) t.textContent = n + "장 붙여넣었습니다, 아래 '사진 올리기' 를 누르세요";
     var d = input.closest("details");
     if (d && !d.open) d.open = true;
     (label || input).scrollIntoView({ block: "center", behavior: "smooth" });
@@ -38,7 +38,7 @@
     var n = 0;
     files.forEach(function (f, i) {
       if (!/^image\//.test(f.type)) return;
-      // 클립보드 사진은 이름이 'image.png' 뿐이라 겹친다 — 순번을 붙인다
+      // 클립보드 사진은 이름이 'image.png' 뿐이라 겹친다, 순번을 붙인다
       dt.items.add(new File([f], "붙여넣기-" + Date.now() + "-" + (i + 1) + "." + (f.type.split("/")[1] || "png").replace("jpeg", "jpg"), { type: f.type }));
       n++;
     });
@@ -59,7 +59,7 @@
     add(input, Array.prototype.slice.call(items));
   });
 
-  // 끌어다 놓기 — 점선 칸 위에서
+  // 끌어다 놓기, 점선 칸 위에서
   Array.prototype.forEach.call(document.querySelectorAll(".file-drop"), function (drop) {
     var input = drop.querySelector('input[type=file]');
     if (!input) return;

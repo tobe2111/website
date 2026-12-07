@@ -3,7 +3,7 @@
 // 명부에는 상호와 주소가 있고 지도에는 후보가 여럿 옵니다. 그중 하나를 골라야 하는데,
 // **틀리게 고르는 것이 안 고르는 것보다 훨씬 나쁩니다.** 엉뚱한 가게에 연결되면
 // 손님이 그 핀을 보고 다른 가게로 걸어가고, 대표사진도 남의 가게 것이 걸립니다.
-// 그리고 그건 아무도 눈치채지 못합니다 — 화면에는 멀쩡한 가게 하나가 보이니까요.
+// 그리고 그건 아무도 눈치채지 못합니다, 화면에는 멀쩡한 가게 하나가 보이니까요.
 //
 // 그래서 규칙은 하나입니다: **확실할 때만 붙이고, 애매하면 사람에게 넘긴다.**
 //
@@ -42,7 +42,7 @@ const sameRoad = (a, b) => !!(a && b && a.road === b.road && a.no === b.no);
 // 핀이 서울 전역에 흩어져 있었습니다.
 //
 // 그래서 **거리를 마지막 관문으로 둡니다.** 우리 골목 한가운데에서 이만큼 넘게 떨어진
-// 후보는 아무리 이름이 같아도 자동으로 붙이지 않습니다 — 사람에게 넘깁니다.
+// 후보는 아무리 이름이 같아도 자동으로 붙이지 않습니다, 사람에게 넘깁니다.
 export const NEAR_KM = 3;
 export function kmApart(a, b) {
   if (!a || !b) return null;
@@ -53,11 +53,11 @@ export function kmApart(a, b) {
   return Math.sqrt(dy * dy + dx * dx);
 }
 
-// 우리 골목 '안' — 상가연합회 한 골목은 길어야 몇백 미터입니다. ④ 규칙은 이 안에서만 씁니다.
+// 우리 골목 '안', 상가연합회 한 골목은 길어야 몇백 미터입니다. ④ 규칙은 이 안에서만 씁니다.
 export const STREET_KM = 0.8;
 
 // 상호에서 업종 낱말과 회사 꼬리를 떼고 남는 '가게 이름'. "박사부동산" → "박사", "㈜아인종합기획" → "아인".
-// 두 글자 미만이면 없는 것으로 봅니다 — "S헤어" 의 "s" 는 아무 데나 들어갑니다.
+// 두 글자 미만이면 없는 것으로 봅니다, "S헤어" 의 "s" 는 아무 데나 들어갑니다.
 const TRADE_WORDS = ["공인중개사사무소", "공인중개사", "부동산", "세무사", "회계사", "법무사", "종합기획", "인테리어", "골프연습장", "골프",
   "미용실", "헤어샵", "헤어", "네일", "안경원", "안경", "정육식당", "식당", "초밥", "카페", "커피", "김밥", "샌드위치", "칼국수", "아구찜",
   "숯불갈비", "갈비", "노래빠", "노래방", "마사지", "약국", "의원", "한의원", "치과", "학원", "꽃집", "플라워", "베이커리", "제과점",
@@ -72,7 +72,7 @@ export function coreName(name) {
   return k.length >= 2 ? k : "";
 }
 
-// 이름이 얼마나 같은가 — 3(똑같다) · 2(한쪽이 다른 쪽을 품는다) · 0(남남)
+// 이름이 얼마나 같은가, 3(똑같다) · 2(한쪽이 다른 쪽을 품는다) · 0(남남)
 function nameHit(a, b) {
   const x = key(a), y = key(b);
   if (!x || !y) return 0;
@@ -83,13 +83,13 @@ function nameHit(a, b) {
   return 0;
 }
 
-// 전화번호가 같으면 그 자리에서 끝입니다 — 같은 번호를 쓰는 다른 가게는 없습니다.
+// 전화번호가 같으면 그 자리에서 끝입니다, 같은 번호를 쓰는 다른 가게는 없습니다.
 const digits = (s) => String(s || "").replace(/\D/g, "");
 
 /**
  * 후보 중 하나를 고릅니다.
  * @returns {{place, confidence:"high"|"low"|null, why:string}}
- *   high — 저장해도 됩니다.  low — 후보는 있지만 사람이 골라야 합니다.  null — 후보가 없습니다.
+ *   high, 저장해도 됩니다.  low, 후보는 있지만 사람이 골라야 합니다.  null, 후보가 없습니다.
  */
 export function pickPlace(shop, places, { center = null } = {}) {
   const list = Array.isArray(places) ? places.filter((p) => p && p.name) : [];
@@ -100,7 +100,7 @@ export function pickPlace(shop, places, { center = null } = {}) {
 
   const scored = list.map((p) => {
     // 명부에는 지번("방배동 769-10"), 지도에는 도로명("방배중앙로 174") 인 경우가 대부분입니다.
-    // 둘 다 견줘야 이 흔한 짝이 맞습니다 — 한쪽만 보면 주소 규칙이 아예 안 걸리고,
+    // 둘 다 견줘야 이 흔한 짝이 맞습니다, 한쪽만 보면 주소 규칙이 아예 안 걸리고,
     // 그러면 이름만 보고 고르는 아래 ③ 으로 떨어져 엉뚱한 지점에 붙습니다.
     const addrHit = sameRoad(mine, roadKey(p.address)) || sameRoad(mine, roadKey(p.addressJibun));
     const nHit = nameHit(shop.name, p.name);
@@ -112,12 +112,12 @@ export function pickPlace(shop, places, { center = null } = {}) {
   // 우리 골목에서 너무 먼 곳은 어떤 규칙으로도 자동으로 붙이지 않습니다.
   const near = (s2) => !s2.far;
 
-  // ① 전화번호가 같다 — 더 볼 것이 없습니다. 같은 번호를 쓰는 다른 가게는 없으므로
+  // ① 전화번호가 같다, 더 볼 것이 없습니다. 같은 번호를 쓰는 다른 가게는 없으므로
   //    이것만은 거리를 따지지 않습니다(가게가 이사했을 수도 있습니다).
   const byTel = scored.find((s) => s.telHit);
   if (byTel) return { place: byTel.p, confidence: "high", why: "전화번호가 같습니다" };
 
-  // 상호에서 업종 낱말을 뗀 '가게 이름' — ②·④ 가 함께 쓴다.
+  // 상호에서 업종 낱말을 뗀 '가게 이름', ②·④ 가 함께 쓴다.
   const core = coreName(shop.name);
 
   // ② 도로명·번지가 같다. 같은 번지에 여러 가게가 있을 수 있으므로(상가 건물),
@@ -131,7 +131,7 @@ export function pickPlace(shop, places, { center = null } = {}) {
       return { place: named[0].p, confidence: "low", why: `주소·상호는 맞는데 골목에서 ${Math.round(named[0].km)}km 떨어져 있습니다` };
     // 번지가 같고 **가게 이름**(업종 낱말을 뗀 것)이 그 후보에 들어 있으면 그 가게입니다.
     // "박사부동산" 과 "박사공인중개사사무소" 가 같은 번지에 있는데 남남일 리 없습니다.
-    // 실제 명부에서 가장 흔한 실패가 이것이었습니다 — 간판과 등록상호가 다른 가게.
+    // 실제 명부에서 가장 흔한 실패가 이것이었습니다, 간판과 등록상호가 다른 가게.
     const cored = core ? byAddr.filter((s) => key(s.p.name).includes(core)) : [];
     if (named.length === 0 && cored.length === 1 && near(cored[0]))
       return { place: cored[0].p, confidence: "high", why: `주소가 같고 가게 이름(${core})이 들어 있습니다` };
@@ -141,7 +141,7 @@ export function pickPlace(shop, places, { center = null } = {}) {
     return { place: byAddr[0].p, confidence: "low", why: "같은 번지에 가게가 여럿입니다" };
   }
 
-  // ③ 주소가 안 맞을 때 — 이름이 정확히 같고 그런 후보가 하나뿐이어야 붙입니다.
+  // ③ 주소가 안 맞을 때, 이름이 정확히 같고 그런 후보가 하나뿐이어야 붙입니다.
   //    명부 주소가 비었거나("?"), 지도가 도로명 대신 지번을 준 가게가 여기로 옵니다.
   //
   //    여기가 가장 위험한 자리입니다. "노브랜드버거" 처럼 전국 어디에나 있는 상호는
@@ -158,7 +158,7 @@ export function pickPlace(shop, places, { center = null } = {}) {
   if (exactNear.length > 1) return { place: exactNear[0].p, confidence: "low", why: "같은 상호가 여럿입니다" };
   if (exact.length > 1) return { place: exact[0].p, confidence: "low", why: "같은 상호가 여럿입니다" };
 
-  // ④ 간판 이름과 등록 이름이 다른 가게 — 실제 명부에서 가장 흔한 실패였습니다.
+  // ④ 간판 이름과 등록 이름이 다른 가게, 실제 명부에서 가장 흔한 실패였습니다.
   //    "박사부동산" 은 지도에 "박사공인중개사사무소", "첼로카페" 는 "첼로", "글라시코안경" 은
   //    "글라시코옵티컬" 로 올라 있습니다. 업종 낱말(부동산·카페·안경…)만 다르고 **가게 이름
   //    자체(박사·첼로·글라시코)는 같습니다.** 그 이름이 우리 골목 안(800m) 후보 **하나에만**
@@ -179,7 +179,7 @@ export function pickPlace(shop, places, { center = null } = {}) {
   return { place: list[0], confidence: "low", why: "확실한 것이 없습니다" };
 }
 
-// 동(洞)이 빠진 주소를 고친다 — "서울 서초구 2233" → "서울 서초구 방배동 2233".
+// 동(洞)이 빠진 주소를 고친다, "서울 서초구 2233" → "서울 서초구 방배동 2233".
 //
 // 명부를 넣을 때 주소 앞말을 "서울 서초구" 까지만 적으면 번지만 남은 주소가 이렇게 된다.
 // 이 모양은 지도가 못 읽는다: 좌표도 안 나오고(핀이 안 찍힌다) 번지 비교도 안 된다(가게를
@@ -194,7 +194,7 @@ export function repairAddress(address, dong) {
 }
 
 // 지도에 물어볼 말. 상호만 던지면 전국에서 같은 이름이 쏟아지므로 동네를 함께 붙입니다.
-// 번지까지 붙이면 오히려 못 찾습니다 — 지도는 '이름 + 지역' 으로 찾는 창구입니다.
+// 번지까지 붙이면 오히려 못 찾습니다, 지도는 '이름 + 지역' 으로 찾는 창구입니다.
 export function placeQuery(shop) {
   const area = String(shop.address || "").trim().split(/\s+/).filter(Boolean);
   // "서울 서초구 방배중앙로 174" → "서초구 방배중앙로" (구 + 도로명)

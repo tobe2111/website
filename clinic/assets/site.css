@@ -3,7 +3,7 @@
  * 병원마다 바뀌는 건 색 다섯 개(--bg --surface --ink --muted --line)와 강조색(--accent)뿐이고,
  * 빌드가 페이지마다 <style>:root{…}</style> 로 넣는다. 이 파일은 모든 병원이 같이 쓴다.
  *
- * 정형외과 환자는 중장년이 많다 — 본문 17px, 줄간격 넉넉히, 누르는 곳은 44px 이상.
+ * 정형외과 환자는 중장년이 많다, 본문 17px, 줄간격 넉넉히, 누르는 곳은 44px 이상.
  * 흔한 '템플릿 티'(둥근 알약 버튼, 그라데이션, 아이콘 카드 나열, 그림자 범벅)는 쓰지 않는다.
  */
 :root {
@@ -72,7 +72,7 @@ p { margin: 0 0 1em; }
 .sec-hd.row { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 72px; align-items: start; }
 
-/* 사진 자리 — 사진이 오기 전까지 규격을 적어 둔다 */
+/* 사진 자리, 사진이 오기 전까지 규격을 적어 둔다 */
 .fig { display: block; width: 100%; overflow: hidden; border-radius: var(--r); background: var(--line); }
 .fig img { width: 100%; height: 100%; object-fit: cover; }
 .ph { display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 14px; font-weight: 500;
@@ -284,7 +284,7 @@ p { margin: 0 0 1em; }
 .col-tx:hover i { transform: translate(4px, -50%); }
 
 /* ── 영어 페이지 · 언어 바꾸기 ── */
-/* 언어 바꾸기 — 머리의 작은 펼침 */
+/* 언어 바꾸기, 머리의 작은 펼침 */
 .lng { position: relative; }
 .lng summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 8px;
   font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
@@ -311,7 +311,7 @@ p { margin: 0 0 1em; }
 .en-cat li span { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
 .en-ins { font-size: 15px; color: var(--muted); }
 
-/* ── 카카오톡 상담 — 카카오 공식 노랑(#FEE500)·글자색(#191919)을 그대로 써야 한눈에 알아본다 ── */
+/* ── 카카오톡 상담, 카카오 공식 노랑(#FEE500)·글자색(#191919)을 그대로 써야 한눈에 알아본다 ── */
 .btn-kk { background: #FEE500; border-color: #FEE500; color: #191919; }
 .btn-kk:hover { background: #F2DA00; border-color: #F2DA00; }
 .kk-resv { margin: -8px 0 8px; }
@@ -335,7 +335,7 @@ p { margin: 0 0 1em; }
 /* ══════════════ 첫 화면(전체 화면형) ══════════════
  * 사진·영상이 화면을 꽉 채우고 글자는 왼쪽 아래에 앉는다. 머리는 그 위에 투명하게 떠 있다가
  * 스크롤하면 단색이 된다. 사진이 아직 없으면 병원 색으로 칠한 면에 가는 세로줄만 둔다
- * (흔한 '빛 번짐' 그라데이션은 쓰지 않는다 — 그게 AI 티의 대표다).
+ * (흔한 '빛 번짐' 그라데이션은 쓰지 않는다, 그게 AI 티의 대표다).
  */
 .hd-over { position: fixed; left: 0; right: 0; top: 0; }
 .hd-over:not(.scrolled) { background: transparent; border-color: transparent; backdrop-filter: none; color: #fff; }
@@ -415,7 +415,7 @@ html.lock .hd .mnav summary span { background: var(--ink) !important; }
 .tbar-tel:hover b { text-decoration: underline; text-underline-offset: 4px; }
 .tbar-sec { padding: 8px 0 0; }
 
-/* 한눈에 보는 사실 — 증상 구역 왼쪽, 숫자는 화면에 들어오면 0부터 올라간다 */
+/* 한눈에 보는 사실, 증상 구역 왼쪽, 숫자는 화면에 들어오면 0부터 올라간다 */
 .facts { margin: 40px 0 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
 .facts div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--line); }
 .facts dt { display: flex; align-items: baseline; gap: 3px; }
@@ -448,7 +448,7 @@ html.lock .hd .mnav summary span { background: var(--ink) !important; }
 .today-pill { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; margin-bottom: 28px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; font-size: 15px; }
 .today-pill small { color: var(--muted); }
 
-/* 진료 과목 칸 — 올리면 병원 색이 아래에서 차오른다 */
+/* 진료 과목 칸, 올리면 병원 색이 아래에서 차오른다 */
 .cats a { position: relative; overflow: hidden; isolation: isolate; }
 .cats a::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--accent); transform: translateY(101%); transition: transform .5s cubic-bezier(.2,.7,.1,1); }
 .cats a > * { transition: color .3s; }
@@ -459,20 +459,20 @@ html.lock .hd .mnav summary span { background: var(--ink) !important; }
 .cats a:hover .cat-go { transform: translateX(4px); }
 .cats .cat-list { padding-right: 28px; }
 
-/* 진료 원칙 — 칸 위의 선이 왼쪽부터 그어진다 */
+/* 진료 원칙, 칸 위의 선이 왼쪽부터 그어진다 */
 .steps li { position: relative; }
 .steps li::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left;
   transition: transform 1.1s cubic-bezier(.2,.7,.1,1) var(--d, 0ms); }
 .steps li.in::before, html:not(.motion) .steps li::before { transform: scaleX(1); }
 
-/* 진료 상세 — 읽은 만큼 차오르는 막대, 지금 읽는 목차 */
+/* 진료 상세, 읽은 만큼 차오르는 막대, 지금 읽는 목차 */
 .progress { position: fixed; left: 0; right: 0; top: 0; height: 3px; z-index: 70; pointer-events: none; }
 .progress span { display: block; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); }
 .toc a.on { color: var(--ink); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
 .fig img { transition: transform 1.2s cubic-bezier(.2,.7,.1,1); }
 a:hover .fig img { transform: scale(1.03); }
 
-/* 자주 묻는 질문 — 부드럽게 열린다 (지원하는 브라우저에서만) */
+/* 자주 묻는 질문, 부드럽게 열린다 (지원하는 브라우저에서만) */
 :root { interpolate-size: allow-keywords; }
 .faq details::details-content { block-size: 0; overflow: hidden; transition: block-size .35s cubic-bezier(.2,.7,.1,1), content-visibility .35s allow-discrete; }
 .faq details[open]::details-content { block-size: auto; }
@@ -510,7 +510,7 @@ a:hover .fig img { transform: scale(1.03); }
 .L-b .steps .num { font-size: 56px; line-height: 1; font-weight: 300; margin-bottom: 20px; letter-spacing: -0.04em; }
 .L-b.t-serif .steps .num { font-family: "Noto Serif KR", serif; font-weight: 500; }
 
-/* 진료 과목: 칸 대신 큰 목록 — 올리면 병원 색이 왼쪽부터 번진다 */
+/* 진료 과목: 칸 대신 큰 목록, 올리면 병원 색이 왼쪽부터 번진다 */
 .L-b .cats { grid-template-columns: 1fr; border-left: 0; }
 .L-b .cats li { border-right: 0; }
 .L-b .cats a { display: grid; grid-template-columns: 72px minmax(160px, 1.1fr) 1.4fr 1.6fr 40px; align-items: center; gap: 24px; min-height: 0; padding: 30px 8px; }
@@ -530,11 +530,11 @@ a:hover .fig img { transform: scale(1.03); }
  */
 .ill { display: block; color: var(--accent); overflow: visible; }
 /* 선 굵기는 그림 크기마다 따로 준다 (그림 좌표 120칸 기준). 화면 굵기를 고정하는 vector-effect 를 쓰면
- * '선이 그어지는' 움직임(pathLength 기준 점선)이 화면 픽셀 기준으로 바뀌어 점선으로 끊겨 보였다 — 그래서 쓰지 않는다. */
+ * '선이 그어지는' 움직임(pathLength 기준 점선)이 화면 픽셀 기준으로 바뀌어 점선으로 끊겨 보였다, 그래서 쓰지 않는다. */
 .ill { --sw: 1.6; }
 .ill :is(path, rect, circle, ellipse, line) { stroke-width: var(--sw); }
 .ill .acc { stroke-width: calc(var(--sw) * 1.4); }
-.ill-sm { --sw: 4.2; }      /* 40~44px — 화면에서 약 1.5px */
+.ill-sm { --sw: 4.2; }      /* 40~44px, 화면에서 약 1.5px */
 .cat-ill { --sw: 2.8; }     /* 64px */
 .ill-md, .sym-ill { --sw: 2.6; }
 .ill-lg { --sw: 1.3; }      /* 220px */
@@ -629,7 +629,7 @@ a:hover .fig img { transform: scale(1.03); }
 .motion .hl .ln > span { display: inline-block; transform: translateY(108%); transition: transform 1s cubic-bezier(.2,.7,.1,1) calc(.08s + var(--i) * .11s); }
 .motion .hl.in .ln > span, .motion .in .hl .ln > span { transform: none; }
 /* 사진: 바탕색 막이 위로 걷히듯 열린다.
- * (사진 자체를 clip-path 로 가리면 브라우저가 '화면에 안 보인다'고 판단해 열림 신호가 오지 않는다 — 실제로 그랬다.
+ * (사진 자체를 clip-path 로 가리면 브라우저가 '화면에 안 보인다'고 판단해 열림 신호가 오지 않는다, 실제로 그랬다.
  *  그래서 사진은 그대로 두고, 그 위에 덮은 막을 걷는다.) */
 .motion .rv-img { position: relative; }
 .motion .rv-img::after { content: ""; position: absolute; inset: 0; z-index: 2; background: var(--curtain, var(--bg));
@@ -670,7 +670,7 @@ a:hover .fig img { transform: scale(1.03); }
   .mnav[open] summary span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
   .mnav[open] summary span:nth-child(2) { opacity: 0; }
   .mnav[open] summary span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
-  /* 휴대폰 메뉴는 화면 전체를 덮는 한 장 — 큰 글자로, 엄지가 닿는 곳에 예약 단추 */
+  /* 휴대폰 메뉴는 화면 전체를 덮는 한 장, 큰 글자로, 엄지가 닿는 곳에 예약 단추 */
   .mnav nav { position: fixed; left: 0; right: 0; top: var(--hd-h); bottom: 0; display: flex; flex-direction: column; padding: 16px var(--gut) 32px;
     background: var(--bg); overflow-y: auto; border-top: 1px solid var(--line); }
   .mnav nav a { padding: 18px 2px; text-decoration: none; font-size: 26px; font-weight: 700; letter-spacing: -0.03em; border-bottom: 1px solid var(--line); color: var(--ink); }

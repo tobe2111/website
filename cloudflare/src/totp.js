@@ -1,4 +1,4 @@
-// TOTP (RFC 6238) — 2단계 인증. Web Crypto HMAC-SHA1 + base32.
+// TOTP (RFC 6238), 2단계 인증. Web Crypto HMAC-SHA1 + base32.
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 export function base32Encode(bytes) {

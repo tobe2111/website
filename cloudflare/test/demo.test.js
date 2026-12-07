@@ -1,4 +1,4 @@
-// 데모 콘텐츠 채우기 검증 — 슈퍼 콘솔 버튼 → 공개 페이지에 실제로 반영되는지.
+// 데모 콘텐츠 채우기 검증, 슈퍼 콘솔 버튼 → 공개 페이지에 실제로 반영되는지.
 // 실행: node --experimental-sqlite --test cloudflare/test/*.test.js
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
@@ -282,8 +282,8 @@ test("영업시간 줄에 적힌 정기휴무 요일을 반영한다", () => {
   assert.equal(openNow(h, MON), true, "월요일에는 영업중");
 
   assert.equal(openNow("10:00-20:00 · 월요일 휴무", MON), false);
-  assert.equal(openNow("10:00-20:00 · 주말 휴무", SAT), false, "주말 휴무 — 토요일");
-  assert.equal(openNow("10:00-20:00 · 주말 휴무", SUN), false, "주말 휴무 — 일요일");
+  assert.equal(openNow("10:00-20:00 · 주말 휴무", SAT), false, "주말 휴무, 토요일");
+  assert.equal(openNow("10:00-20:00 · 주말 휴무", SUN), false, "주말 휴무, 일요일");
   assert.equal(openNow("10:00-20:00 · 주말 휴무", MON), true);
   assert.equal(openNow("10:00-20:00 · 토·일 휴무", SAT), false, "요일 나열");
 });

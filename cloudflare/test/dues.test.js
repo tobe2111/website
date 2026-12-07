@@ -2,7 +2,7 @@
 //
 // 예전에는 '냈다/안 냈다' 체크뿐이었다. 그러면 임원이 총회에서 읽어야 할 두 줄
 // (얼마 걷혔나 · 누가 안 냈나)을 만들 수 없어서, 결국 엑셀을 따로 쓴다.
-// 장부가 둘이면 반드시 어긋난다 — 그게 이 기능의 이유다.
+// 장부가 둘이면 반드시 어긋난다, 그게 이 기능의 이유다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
@@ -61,7 +61,7 @@ test("사람마다 다른 금액을 그 자리에서 적는다", async () => {
   assert.equal(sum.expected, 90000, "받을 것 = 기본 회비 × 회원 수");
 });
 
-test("금액을 다시 적으면 고쳐진다 — 지웠다 다시 넣게 하지 않는다", async () => {
+test("금액을 다시 적으면 고쳐진다, 지웠다 다시 넣게 하지 않는다", async () => {
   const env = makeEnv(); const { a, u1 } = await seed(env);
   const j = await login(env);
   await post(env, j, "/t/seocho/admin/dues", { period: PERIOD, user_id: String(u1.id), on: "1", amount: "30000" }, "/t/seocho/admin");
@@ -83,7 +83,7 @@ test("숫자가 아닌 금액은 거절하고 원래 값을 지킨다", async ()
   assert.equal((await D.getAssociationBySlug(env.DB, "seocho")).dues_amount, 0);
 });
 
-test("미납 명단을 엑셀로 뽑는다 — 이 명단으로 전화를 돈다", async () => {
+test("미납 명단을 엑셀로 뽑는다, 이 명단으로 전화를 돈다", async () => {
   const env = makeEnv(); const { a, u1 } = await seed(env);
   const j = await login(env);
   await D.setDuePaid(env.DB, a.id, u1.id, PERIOD, 30000);
@@ -118,7 +118,7 @@ test("옛 기록(금액 없이 체크만)은 '냈다'로는 세되 금액에 더
   await D.setDuePaid(env.DB, a.id, u1.id, PERIOD, 0);        // 옛 방식
   await D.setDuePaid(env.DB, a.id, u2.id, PERIOD, 30000);
   const sum = await D.duesSummary(env.DB, a.id, PERIOD, 30000);
-  assert.equal(sum.paid, 2, "옛 기록도 납부로는 세야 한다 — 지우면 안 된다");
+  assert.equal(sum.paid, 2, "옛 기록도 납부로는 세야 한다, 지우면 안 된다");
   assert.equal(sum.collected, 30000, "금액을 안 적은 것을 지어내지 않는다");
   const j = await login(env);
   const html = await (await get(env, j, `/t/seocho/admin?due_period=${PERIOD}`)).text();

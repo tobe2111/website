@@ -1,7 +1,7 @@
 // 들어온 문으로 들어간다.
 //
 // 방배카페골목 로그인 화면에서 비밀번호를 넣었는데 리스터코퍼레이션 운영사 콘솔이
-// 열리면, 로그인한 사람 눈에는 남의 회사로 튕긴 것이다. 실패했을 때도 마찬가지 —
+// 열리면, 로그인한 사람 눈에는 남의 회사로 튕긴 것이다. 실패했을 때도 마찬가지,
 // 비밀번호를 한 번 틀렸더니 갑자기 남의 회사 로그인 화면이 뜨면 안 된다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -32,7 +32,7 @@ async function seed(env) {
   await D.createBusiness(env.DB, { associationId: a.id, ownerId: o.id, name: "너나들이", category: "음식점" });
   return a;
 }
-// 로그인 화면(from)에서 폼을 채워 보낸다 — 그 화면의 CSRF 토큰을 그대로 쓴다.
+// 로그인 화면(from)에서 폼을 채워 보낸다, 그 화면의 CSRF 토큰을 그대로 쓴다.
 async function tryLogin(env, from, login, password) {
   const j = jar();
   const t = (/name="_csrf" value="([^"]+)"/.exec(await (await get(env, j, from)).text()) || [])[1];
@@ -77,7 +77,7 @@ test("상인회 콘솔 머리말에 운영사 계정의 자리는 아예 없다"
   assert.ok(head.length > 0);
   assert.ok(!head.includes("플랫폼 운영자"), "머리말에 운영사 이름표가 있다");
   assert.ok(!/href="\/account"/.test(head), "머리말에 운영사 계정 단추가 있다");
-  // 나가는 길은 남아 있어야 한다 — 없으면 갇힌다
+  // 나가는 길은 남아 있어야 한다, 없으면 갇힌다
   assert.ok(head.includes("로그아웃"));
 });
 
@@ -127,7 +127,7 @@ test("누가 이 상인회의 관리자인지, 그 아이디가 무엇인지 늘
   const html = await (await get(env, j, "/t/bb/admin")).text();
   assert.ok(html.includes("지금 이 상인회의 관리자"), "현재 관리자 명단이 없다");
   assert.ok(html.includes("회장"), "관리자 이름이 없다");
-  // 이름만으로는 "그 계정이 정확히 뭐냐" 에 답이 안 된다 — 로그인에 쓰는 아이디가 보여야 한다
+  // 이름만으로는 "그 계정이 정확히 뭐냐" 에 답이 안 된다, 로그인에 쓰는 아이디가 보여야 한다
   assert.ok(html.includes("a@bb.kr"), "로그인 아이디(이메일)가 없다");
 });
 
@@ -146,11 +146,11 @@ test("발급하면 관리자 권한 계정이 실제로 생긴다", async () => 
   // 임시 비밀번호를 화면에 돌려줘야 전달할 수 있다
   const loc = decodeURIComponent(r.headers.get("location") || "");
   assert.ok(/임시 비밀번호 \w+/.test(loc), `임시 비밀번호를 알려 주지 않는다: ${loc}`);
-  // 만든 자리(회원·점포)로 돌아가야 한다 — 첫 탭으로 떨어지면 "아무 반응이 없다" 로 보인다
+  // 만든 자리(회원·점포)로 돌아가야 한다, 첫 탭으로 떨어지면 "아무 반응이 없다" 로 보인다
   assert.ok(loc.endsWith("#s-people"), `만든 자리로 돌아가지 않는다: ${loc}`);
 });
 
-test("비밀번호를 직접 정할 수 있다 — 스쳐 가는 임시 비번을 놓치지 않게", async () => {
+test("비밀번호를 직접 정할 수 있다, 스쳐 가는 임시 비번을 놓치지 않게", async () => {
   const env = makeEnv({}); await seed(env);
   const { jar: j } = await tryLogin(env, "/t/bb/login", "a@bb.kr", "admin1234");
   const t = (/name="_csrf" value="([^"]+)"/.exec(await (await get(env, j, "/t/bb/admin")).text()) || [])[1];

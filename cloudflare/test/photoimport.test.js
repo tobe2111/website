@@ -2,7 +2,7 @@
 //
 // 여기서 재는 것은 "사진이 담긴다" 가 아니라 **우리가 아무 주소나 찌르는 창구가 되지 않는가** 입니다.
 // 고를 주소를 화면에서 받아 그대로 가져오면, 그 칸이 곧 내부망을 두드리는 통로가 됩니다(SSRF).
-// 그리고 남의 사진이므로 **출처가 함께 남는가**도 잽니다 — 안 남기면 내려 달라는 요청이 왔을 때
+// 그리고 남의 사진이므로 **출처가 함께 남는가**도 잽니다, 안 남기면 내려 달라는 요청이 왔을 때
 // 어느 사진인지 찾을 수조차 없습니다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -24,10 +24,10 @@ async function post(env, j, p, pairs, from) {
   absorb(j, r); return r;
 }
 
-// 1x1 PNG (진짜 이미지 바이트 — sniffImage 가 헤더로 판정한다)
+// 1x1 PNG (진짜 이미지 바이트, sniffImage 가 헤더로 판정한다)
 const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
 
-// 카카오 이미지 검색과 사진 내려받기를 가로챈다 — 검사가 남의 서버에 기대면 남의 사정으로 빨개진다
+// 카카오 이미지 검색과 사진 내려받기를 가로챈다, 검사가 남의 서버에 기대면 남의 사정으로 빨개진다
 function intercept(env, { docs, onFetch } = {}) {
   const real = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
@@ -88,7 +88,7 @@ test("고른 사진을 담으면 출처가 함께 저장된다", async () => {
   } finally { stop(); }
 });
 
-test("검색 결과에 없던 주소는 통째로 버린다 — 화면이 아니라 손으로 넣은 것이다", async () => {
+test("검색 결과에 없던 주소는 통째로 버린다, 화면이 아니라 손으로 넣은 것이다", async () => {
   const env = makeEnv({ KAKAO_REST_KEY: "k" });
   const { biz, j } = await seed(env);
   let touched = [];
@@ -122,7 +122,7 @@ test("다섯 장을 넘겨 보내도 다섯 장만 담는다", async () => {
   } finally { stop(); }
 });
 
-test("이미지가 아닌 것은 담지 않는다 — 확장자가 아니라 실제 바이트로 본다", async () => {
+test("이미지가 아닌 것은 담지 않는다, 확장자가 아니라 실제 바이트로 본다", async () => {
   const env = makeEnv({ KAKAO_REST_KEY: "k" });
   const { biz, j } = await seed(env);
   const stop = intercept(env, { docs: [OK_DOC],
@@ -150,7 +150,7 @@ test("남의 조직 가게에는 담지 못한다", async () => {
   } finally { stop(); }
 });
 
-test("로그인하지 않은 사람은 이미지 검색을 쓸 수 없다 — 우리 한도로 남이 검색하게 두지 않는다", async () => {
+test("로그인하지 않은 사람은 이미지 검색을 쓸 수 없다, 우리 한도로 남이 검색하게 두지 않는다", async () => {
   const env = makeEnv({ KAKAO_REST_KEY: "k" });
   await seed(env);
   const r = await get(env, jar(), "/t/bb/admin/image-search?q=버들카페");
@@ -178,7 +178,7 @@ test("바깥에서 온 사이트 이름·주소는 글자로만 나간다", asyn
   } finally { stop(); }
 });
 
-// 열쇠가 없으면 이 칸은 화면에 아예 없어야 합니다 — 눌러도 안 되는 단추를 두면
+// 열쇠가 없으면 이 칸은 화면에 아예 없어야 합니다, 눌러도 안 되는 단추를 두면
 // 관리자는 자기가 뭘 잘못한 줄 압니다.
 test("열쇠가 없으면 사진 찾기 칸도, 스크립트도 싣지 않는다", async () => {
   const env = makeEnv();

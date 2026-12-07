@@ -1,4 +1,4 @@
-// 손님 찜(즐겨찾기) — 로그인 없이 localStorage. 가입 점포 목록에서 하트로 저장/필터.
+// 손님 찜(즐겨찾기), 로그인 없이 localStorage. 가입 점포 목록에서 하트로 저장/필터.
 (function () {
   "use strict";
   var KEY = "favs:" + (document.querySelector(".market-card[data-slug]") ? location.pathname.split("/businesses")[0] : location.pathname);
@@ -27,7 +27,7 @@
     });
   });
 
-  // "찜한 가게" 필터 칩 — 찜이 하나라도 있으면 노출
+  // "찜한 가게" 필터 칩, 찜이 하나라도 있으면 노출
   var chip = document.getElementById("favFilter");
   var grid = document.getElementById("bizGrid");
   var filtering = false;

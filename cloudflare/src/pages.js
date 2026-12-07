@@ -5,7 +5,7 @@ import { parseMemberRoster, markExisting, guessPrefix, describeColumns, IMPORT_M
 import { STORED_KEYS, storedKeyHint } from "./keys.js";
 import { layout, flash, statusBadge, pager, mediaUrl, STOREFRONT_SVG, ORIGIN, assetUrl, brandLogo } from "./render.js";
 import { kakaoReady } from "./kakao.js";
-// 카카오 말풍선 —— 공식 로고 파일을 재배포하지 않고 같은 모양의 도형만 그린다.
+// 카카오 말풍선 -- 공식 로고 파일을 재배포하지 않고 같은 모양의 도형만 그린다.
 const KAKAO_MARK = `<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 3C6.9 3 2.8 6.2 2.8 10.2c0 2.6 1.7 4.8 4.3 6.1l-1 3.6c-.1.3.2.6.5.4l4.3-2.8c.4 0 .7.1 1.1.1 5.1 0 9.2-3.2 9.2-7.4S17.1 3 12 3z"/></svg>`;
 import { verifyInviteToken, verifyPhotoToken, verifyVoteToken, makeVoteToken, makeRosterVoteToken, verifyRosterVoteToken, SALES_STAGES, otpRequired, selfSignupOn, MAX_SLOTS, BULK_MAX, BULK_CHUNK, docOf, isPlaceholderEmail, importMemberRows, autoLinkChunk, farFromStreet, unlinkFar, photoChunk, makePhotoToken, mapKeys, MAP_CHUNK, PHOTO_CHUNK } from "./api.js"; // 초대 링크 검증 (api ↔ pages 순환 없음: api 는 pages 를 임포트하지 않음)
 import { html, notFoundResponse, back, redirect } from "./http.js";
@@ -38,7 +38,7 @@ import { emailEnabled as emailOn } from "./email.js";
 import { CRON, CRON_JOBS, cronRunKey } from "./scheduled.js";
 
 const DOC_EVENT_LABEL = { created: "문서 생성", viewed: "계약서 열람", otp_sent: "인증번호 발송", otp_ok: "휴대폰 본인확인", signed: "전자서명 완료", declined: "서명 거절", reminded: "재알림 발송", notified: "알림 발송", edited: "문서 수정", sealed: "직인 날인 (보내는 쪽)", expired: "기한 경과로 마감" };
-// 콘솔 v6 아이콘 — 레퍼런스의 '자동 입력' 반짝임, '직접 입력' 사람, 완성도 사람들, 확인, 화살표
+// 콘솔 v6 아이콘, 레퍼런스의 '자동 입력' 반짝임, '직접 입력' 사람, 완성도 사람들, 확인, 화살표
 const SPARK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></svg>';
 const PERSON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>';
 const PEOPLE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="3"/><path d="M15.5 14.2c3.3.3 6 2.6 6 5.8"/></svg>';
@@ -51,11 +51,11 @@ const CATEGORIES = ["음식점", "카페·디저트", "생활·서비스", "패�
 // 같은 업종은 언제 어느 화면에서 봐도 같은 색이라, 손님이 두 번째 방문부터는
 // 색만 보고 "저건 카페" 를 안다. 무작위면 색은 그냥 소음이다.
 //
-// 일곱 색 모두 흰 글자를 얹어 WCAG AA(4.5:1)를 넘는지 재 뒀다 — scripts/a11y.mjs 가 매번 다시 잰다.
+// 일곱 색 모두 흰 글자를 얹어 WCAG AA(4.5:1)를 넘는지 재 뒀다, scripts/a11y.mjs 가 매번 다시 잰다.
 const NOTICE_CATEGORIES = ["안내", "공지", "소식", "행사", "혜택", "긴급"];
 const qs = (o) => { const p = new URLSearchParams(); for (const [k, v] of Object.entries(o)) if (v != null && v !== "" && !(k === "page" && v === 1)) p.set(k, v); const s = p.toString(); return s ? "?" + s : ""; };
 const canModerate = (user, assoc) => user && (user.role === "SUPERADMIN" || (user.role === "ADMIN" && user.association_id === assoc.id));
-// 쪽 번호 — 앞뒤 1·2쪽과 현재 주변만 내고 나머지는 '…' 로 접는다.
+// 쪽 번호, 앞뒤 1·2쪽과 현재 주변만 내고 나머지는 '…' 로 접는다.
 // 쪽이 서른 개인데 서른 개를 다 그리면 그 줄을 읽는 데 또 시간이 든다.
 function pageLinks(cur, total) {
   const out = [];
@@ -109,7 +109,7 @@ function bizStatusBadge(b) {
 // 카드 아래 두 줄. 한 줄에 주소와 영업시간을 이어 붙이면 좁은 칸에서 한가운데가 잘린다.
 // 첫 줄은 "지금 갈 수 있나"(닫는 시각 / 여는 시각), 둘째 줄은 "어느 동네냐".
 function bizLines(b) {
-  // 오늘 임시휴무면 좌상단 배지가 이미 "오늘 휴무" 라고 말한다 — 바로 아래 같은 말을 또 쓰지 않는다.
+  // 오늘 임시휴무면 좌상단 배지가 이미 "오늘 휴무" 라고 말한다, 바로 아래 같은 말을 또 쓰지 않는다.
   const dayOff = D.isDayOff(b);
   const h = dayOff ? { state: "", label: "" } : hoursLine(b.hours);
   return { h, dong: shortAddr(b.address), dayOff };
@@ -135,9 +135,9 @@ function businessCard(base, b, cover) {
     </div></article>`;
 }
 
-// 한 줄 목록 (시안 B — 사진 없이 한 화면에 더 많이). 같은 데이터를 카드 대신 행으로 그린다.
+// 한 줄 목록 (시안 B, 사진 없이 한 화면에 더 많이). 같은 데이터를 카드 대신 행으로 그린다.
 function businessRow(base, b) {
-  // 카드와 달리 이 줄에는 배지가 없다 — 휴무도 여기서 말해야 한다.
+  // 카드와 달리 이 줄에는 배지가 없다, 휴무도 여기서 말해야 한다.
   const { h, dong, dayOff } = bizLines(b);
   const when = dayOff ? { state: "shut", label: "오늘 휴무" } : h;
   const sub = [b.category, dong].filter(Boolean).join(" · ");
@@ -156,7 +156,7 @@ function dDayLabel(dateStr) {
   if (isNaN(diff) || diff < 0) return "";
   return diff === 0 ? "D-DAY" : "D-" + diff;
 }
-// '10월 17일 토요일' — 대문에 적는 날짜.
+// '10월 17일 토요일', 대문에 적는 날짜.
 //
 // 숫자만("2026-10-17") 적으면 손님이 그게 무슨 요일인지 세어 봐야 한다. 동네 축제에서
 // 사람이 실제로 묻는 것은 "그게 토요일이야?" 다. 날짜 문자열은 이미 KST 달력 날짜라
@@ -170,7 +170,7 @@ function festWhen(dateStr) {
 }
 // 행사 카드 (시안: 이미지 16:10 + 오버레이 + 날짜 칩 / 이미지 없으면 날짜 사각형형)
 //
-// 카드 전체가 행사 상세로 가는 링크다. 예전에는 카드를 눌러도 아무 데도 안 갔다 —
+// 카드 전체가 행사 상세로 가는 링크다. 예전에는 카드를 눌러도 아무 데도 안 갔다,
 // 손님은 사진과 제목을 보고 당연히 누르는데 아무 일이 없으면 "고장" 으로 읽는다.
 //
 // '캘린더에 추가' 도 상세로 보낸다. 예전에는 여기서 바로 .ics 파일이 떨어졌는데,
@@ -185,7 +185,7 @@ function eventCard(base, e) {
   // (링크 안에 링크를 넣을 수 없기도 하지만, 그보다 여기서 바로 파일이 떨어지면 안 된다.)
   const calHint = `<span class="event-cal">${CAL_SVG} 캘린더에 넣기</span>`;
   // 제목은 **사진 아래**에 둔다. 예전에는 사진 위에 얹었는데, 올라오는 사진이
-  // 풍경이 아니라 **포스터**인 경우가 많다 — 포스터는 그 자체가 글자와 네온으로 가득 차
+  // 풍경이 아니라 **포스터**인 경우가 많다, 포스터는 그 자체가 글자와 네온으로 가득 차
   // 있어서, 그 위에 흰 글자를 얹으면 어느 쪽도 안 읽힌다. 검은 막을 덧씌워 글자를 살리면
   // 이번엔 포스터가 안 보인다. 포스터를 보여주려고 올린 것인데 말이다.
   // 날짜 칩만 사진 위에 남긴다(자기 배경이 있어 어떤 사진에서도 읽힌다).
@@ -213,8 +213,8 @@ function eventCard(base, e) {
 // 그게 뭔지도 모른 채 지운다. 그러면 캘린더에 아무것도 안 들어간다.
 //
 // 그래서 **무엇이 열릴지 고른 다음** 누르게 한다:
-//   · 구글 캘린더  — 새 창에서 구글이 열린다. 안드로이드·컴퓨터 이용자 대부분이 여기다.
-//   · 아이폰 캘린더 — .ics 를 inline 으로 준다. 아이폰 사파리는 이걸 캘린더 앱으로 넘긴다.
+//   · 구글 캘린더 , 새 창에서 구글이 열린다. 안드로이드·컴퓨터 이용자 대부분이 여기다.
+//   · 아이폰 캘린더, .ics 를 inline 으로 준다. 아이폰 사파리는 이걸 캘린더 앱으로 넘긴다.
 //   · 그리고 **날짜를 큰 글씨로 그냥 적어 둔다.** 종이 달력에 옮겨 적는 분이 제일 많다.
 function googleCalUrl(assoc, e) {
   const day = String(e.event_date || "").slice(0, 10).replace(/-/g, "");
@@ -222,7 +222,7 @@ function googleCalUrl(assoc, e) {
   next.setUTCDate(next.getUTCDate() + 1);
   const p = new URLSearchParams({
     action: "TEMPLATE",
-    text: `${e.title} — ${assoc.name}`,
+    text: `${e.title}, ${assoc.name}`,
     dates: `${day}/${next.toISOString().slice(0, 10).replace(/-/g, "")}`,
   });
   if (e.place) p.set("location", e.place);
@@ -235,7 +235,7 @@ const CAL_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" str
 // 캘린더에 들어갈 설명문. 시간·접수·주최를 설명 맨 앞에 붙인다.
 //
 // 일정 자체는 **종일**로 넣는다. time_text 는 '15:00 ~ 20:00 (개회식 18:00)' 처럼
-// 사람이 읽는 문장이라 시각으로 바꾸려면 추측이 들어간다 — 포스터에 없는 시각을
+// 사람이 읽는 문장이라 시각으로 바꾸려면 추측이 들어간다, 포스터에 없는 시각을
 // 캘린더에 적어 놓으면 그 시각에 맞춰 온 분이 헛걸음한다. 그래서 글자 그대로 옮긴다.
 const calDetails = (e) => [
   e.time_text ? `시간: ${e.time_text}` : "",
@@ -258,12 +258,12 @@ export async function eventIcs(ctx) {
     `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
     `DTSTART;VALUE=DATE:${day.replace(/-/g, "")}`,
     `DTEND;VALUE=DATE:${next.toISOString().slice(0, 10).replace(/-/g, "")}`,
-    `SUMMARY:${icsEsc(e.title)} — ${icsEsc(assoc.name)}`,
+    `SUMMARY:${icsEsc(e.title)}, ${icsEsc(assoc.name)}`,
     e.place ? `LOCATION:${icsEsc(e.place)}` : "",
     (() => { const d = calDetails(e); return d ? `DESCRIPTION:${icsEsc(d)}` : ""; })(),
     "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
   // inline 으로 준다. attachment 를 붙이면 아이폰 사파리도 '파일'로 받아 버려
-  // 캘린더 앱이 안 열린다 — 정체 모를 파일 하나가 생기고 행사는 캘린더에 안 들어간다.
+  // 캘린더 앱이 안 열린다, 정체 모를 파일 하나가 생기고 행사는 캘린더에 안 들어간다.
   // inline 이면 아이폰은 이걸 캘린더로 넘겨 "추가하시겠습니까" 를 띄운다.
   return new Response(ics, { headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": `inline; filename="event-${e.id}.ics"`, "cache-control": "public, max-age=600" } });
 }
@@ -271,7 +271,7 @@ export async function eventIcs(ctx) {
 // ================= 행사 상세 =================
 //
 // 손님은 홈에서 사진과 제목을 보고 카드를 누른다. 예전에는 눌러도 아무 데도 가지 않았다.
-// 공지는 상세가 있는데 행사만 없었다 — 정작 "언제 어디로 가면 되나" 를 알아야 하는 쪽이다.
+// 공지는 상세가 있는데 행사만 없었다, 정작 "언제 어디로 가면 되나" 를 알아야 하는 쪽이다.
 export async function eventDetail(ctx) {
   const { db, assoc, base, user, params, csrf, query } = ctx;
   const e = await D.getEvent(db, Number(params.id));
@@ -286,7 +286,7 @@ export async function eventDetail(ctx) {
   const day = String(e.event_date || "").slice(0, 10);
 
   const rsvpBlock = !D.eventTakesRsvp(e)
-    ? (past ? `<p class="panel-hint">이미 지난 행사입니다.</p>` : "")   // 그냥 와서 즐기는 행사 — 신청 자리를 두지 않는다
+    ? (past ? `<p class="panel-hint">이미 지난 행사입니다.</p>` : "")   // 그냥 와서 즐기는 행사, 신청 자리를 두지 않는다
     : past
     ? `<p class="panel-hint">이미 지난 행사입니다.</p>`
     : `<div class="ed-rsvp">
@@ -332,7 +332,7 @@ export async function eventDetail(ctx) {
     </section>`}
 
     <div class="article-actions">
-      <button type="button" class="btn btn-share" data-share data-share-title="${esc(e.title)} — ${esc(assoc.name)}">${SHARE_SVG} 행사 공유하기</button>
+      <button type="button" class="btn btn-share" data-share data-share-title="${esc(e.title)}, ${esc(assoc.name)}">${SHARE_SVG} 행사 공유하기</button>
     </div>
     ${flashOf(query)}
   </div></section>`;
@@ -371,7 +371,7 @@ export async function home(ctx, opts = {}) {
   // "어느 홈이 실제로 입점 신청을 만들었나" 를 영원히 알 수 없다.
   // 개인을 식별하는 값이 아니라 사본 이름 한 조각이고, 30분 뒤 스스로 사라진다.
   if (ctx.addCookie) ctx.addCookie(homeVariantCookie(variant, base, ctx.isProd));
-  // 독립 쿼리는 병렬로 — D1 은 쿼리마다 네트워크 왕복이라 직렬 대기가 TTFB 로 직결됨
+  // 독립 쿼리는 병렬로, D1 은 쿼리마다 네트워크 왕복이라 직렬 대기가 TTFB 로 직결됨
   // 한 줄 목록 구성은 한 화면에 12곳을 담는다. 12곳을 받아 두고 사진 카드 구성에서만 8곳으로 자른다
   // (4열 그리드는 8이라야 마지막 줄이 꽉 찬다).
   const [{ items }, notices, events, stats, cats, names, recentUpdates, hourRows] = await Promise.all([
@@ -386,16 +386,16 @@ export async function home(ctx, opts = {}) {
     D.listAssocUpdates(db, assoc.id, 6),
     D.listBusinessHours(db, assoc.id),
   ]);
-  // 홈 팝업 — 관리자가 띄운 안내창. 기간이 지난 것은 질의에서 이미 빠집니다.
+  // 홈 팝업, 관리자가 띄운 안내창. 기간이 지난 것은 질의에서 이미 빠집니다.
   const popups = await D.listActivePopups(db, assoc.id, 3).catch(() => []);
-  // 대문 행사 — 관리자가 체크한 한 건. **날짜가 지난 것은 질의가 주지 않아** 구역이 스스로 사라진다.
+  // 대문 행사, 관리자가 체크한 한 건. **날짜가 지난 것은 질의가 주지 않아** 구역이 스스로 사라진다.
   // 구역을 껐으면 묻지도 않는다(질의 한 번을 아낀다).
   const coverOn = lay.some((x) => x.type === "festcover" && x.enabled !== false);
   const coverEv = coverOn ? await D.coverEvent(db, assoc.id).catch(() => null) : null;
   const coverAlso = coverEv ? await D.sameDayEvents(db, assoc.id, coverEv.event_date, coverEv.id).catch(() => []) : [];
-  // 언론 속 우리 골목 — **관리자가 고른 것(live)만** 가져온다. 구역을 껐으면 묻지도 않는다.
+  // 언론 속 우리 골목, **관리자가 고른 것(live)만** 가져온다. 구역을 껐으면 묻지도 않는다.
   const pressOn = lay.some((x) => x.type === "press" && x.enabled !== false);
-  // 7건을 가져온다 — 6건을 보여주고, 일곱 번째가 있으면 '전체보기' 를 띄운다.
+  // 7건을 가져온다, 6건을 보여주고, 일곱 번째가 있으면 '전체보기' 를 띄운다.
   // 홈이 거는 열 건 + 한 건. 한 건 더 받아 와야 '전체보기' 를 띄울지 말지를 알 수 있다
   // (열 건 이하인데 링크가 있으면 눌러도 더 없는 링크가 된다).
   const pressRows = pressOn ? await D.listPressLive(db, assoc.id, 11).catch(() => []) : [];
@@ -403,9 +403,9 @@ export async function home(ctx, opts = {}) {
   const covers = await D.coverImagesFor(db, cardItems.map((b) => b.id));
   const businessesHtml = cardItems.map((b) => businessCard(base, b, covers.get(b.id))).join("");
   const businessRowsHtml = items.map((b) => businessRow(base, b)).join("");
-  // "지금 문 연 곳 24곳" — 영업시간은 자유 입력 문자열이라 SQL 로는 못 세고 여기서 센다.
+  // "지금 문 연 곳 24곳", 영업시간은 자유 입력 문자열이라 SQL 로는 못 세고 여기서 센다.
   const openCount = hourRows.filter((r) => openNow(r.hours) === true && !D.isDayOff(r)).length;
-  // 업종 줄 — 아이콘 아홉 개가 붙으면 도구모음처럼 보인다. 여기는 사실상 이 사이트의 주 메뉴이므로
+  // 업종 줄, 아이콘 아홉 개가 붙으면 도구모음처럼 보인다. 여기는 사실상 이 사이트의 주 메뉴이므로
   // 글자만 남기고, 맨 앞에 손님이 가장 자주 쓸 "지금 문 연 곳"을 둔다.
   const catTiles = cats.length ? `<nav class="cat-tabs" aria-label="업종별 보기">
     ${openCount > 0 ? `<a class="cat-tab cat-tab-open" href="${base}/businesses?open=1">지금 문 연 곳 ${openCount}</a>` : ""}
@@ -413,20 +413,20 @@ export async function home(ctx, opts = {}) {
     <a class="cat-tab cat-tab-all" href="${base}/businesses">전체 ${Number(stats.businesses) || 0}곳</a>
   </nav>` : "";
   const eventsHtml = events.map((e) => eventCard(base, e)).join("");
-  // ── 활동사진 —— 사진이 붙은 공지를 사진판으로 보여준다.
+  // ── 활동사진 -- 사진이 붙은 공지를 사진판으로 보여준다.
   // 상인회가 실제로 무엇을 하는 곳인지는 문장보다 사진이 빨리 말한다.
-  // 다만 같은 공지를 사진판과 공지 목록에 두 번 늘어놓지는 않는다 — 사진판이 켜져 있으면
+  // 다만 같은 공지를 사진판과 공지 목록에 두 번 늘어놓지는 않는다, 사진판이 켜져 있으면
   // 그 공지는 사진판 몫이고, 아래 공지 목록에는 사진 없는 것만 남는다.
   const photoOn = lay.some((s) => s.type === "photos" && s.enabled !== false);
   // 같은 사진을 한 페이지에 두 번 깔지 않는다.
   //
   // 축제 포스터를 행사에도 올리고 공지에도 붙이면(그게 맞는 운영이다) 바로 위 '다가오는 행사'
   // 카드와 활동사진이 **똑같은 그림 세 장**이 된다. 길이만 늘고 알려 주는 것은 하나도 안 는다.
-  // 행사 카드가 이미 보여 준 사진은 사진판에서 뺀다 — 그래서 남는 게 없으면 구역이 통째로
+  // 행사 카드가 이미 보여 준 사진은 사진판에서 뺀다, 그래서 남는 게 없으면 구역이 통째로
   // 사라지고, 다른 활동 사진을 올리는 순간 다시 켜진다.
   const shownImages = new Set(events.filter((e) => e.image).map((e) => e.image));
   // 공지 한 건에 사진이 여러 장이면 그 장들도 사진판에 선다. 다만 **한 건이 판을 독차지하지
-  // 않게** 건당 셋까지만 올린다 — 지정식 다섯 장으로 여섯 칸이 다 차면 다른 활동이 안 보인다.
+  // 않게** 건당 셋까지만 올린다, 지정식 다섯 장으로 여섯 칸이 다 차면 다른 활동이 안 보인다.
   const withPhoto = photoOn
     ? notices.flatMap((n) => D.noticeImages(n).filter((k) => !shownImages.has(k)).slice(0, 3).map((k) => ({ n, k })))
     : [];
@@ -438,7 +438,7 @@ export async function home(ctx, opts = {}) {
   // 행사 카드와 겹친다는 이유로 활동사진에서도 빠져 **어디에도 안 보였다.**
   // 실제 라이브에서 공지 여덟 건 중 홈에 두 줄만 뜨고 있었다.
   //
-  // 셋까지만 카드로 세운다 — 넷을 세우면 한 줄에 안 들어가고, 둘이면 격자가 어색하다.
+  // 셋까지만 카드로 세운다, 넷을 세우면 한 줄에 안 들어가고, 둘이면 격자가 어색하다.
   // 나머지는 전부 아래 한 줄 목록으로 간다. **어느 공지도 사라지지 않는다.**
   const cardNotices = photoOn ? [] : textNotices.filter((n) => D.noticeImages(n).length).slice(0, 3);
   const cardIds = new Set(cardNotices.map((n) => n.id));
@@ -448,9 +448,9 @@ export async function home(ctx, opts = {}) {
       <span class="pb-view" aria-hidden="true">view <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></span>
     <time>${esc(kstDate(n.created_at))}</time>
     <strong>${esc(n.title)}</strong></a>`).join("");
-  // ── 우리 골목 이용권 (유어딜) —— 유어딜 가게 번호를 넣어 둔 점포의 이용권을 가져온다.
+  // ── 우리 골목 이용권 (유어딜) -- 유어딜 가게 번호를 넣어 둔 점포의 이용권을 가져온다.
   //
-  // 남의 서비스라 죽거나 느려질 수 있다. 실패하면 빈 목록으로 두고 넘어간다 —
+  // 남의 서비스라 죽거나 느려질 수 있다. 실패하면 빈 목록으로 두고 넘어간다,
   // 유어딜이 안 된다고 상인회 홈이 같이 죽으면 안 된다. (섹션은 사장님을 부르는 칸으로 남는다.)
   const dealsOn = lay.some((x) => x.type === "deals" && x.enabled !== false);
   const dealRows = dealsOn
@@ -461,12 +461,12 @@ export async function home(ctx, opts = {}) {
   const body = renderHome(lay, {
     assoc, base, stats, businessesHtml, businessRowsHtml, openCount, catTiles, eventsHtml, loggedIn: !!user,
     deals: dealCards,
-    // 홈의 '이용권 만들러 가기' 는 유어딜 판매자 가입으로 곧장 간다 — 목표는 유어딜 유입이다.
+    // 홈의 '이용권 만들러 가기' 는 유어딜 판매자 가입으로 곧장 간다, 목표는 유어딜 유입이다.
     urdealSignup: urdealSignupUrl(ctx.env, assoc.slug),
     heroImage: assoc.hero_image ? mediaUrl(assoc.hero_image) : "",
-    // 맨 아래 '연락처·오시는 길' 의 오른쪽 기둥 — 간판·SNS 는 이미 가진 값이다.
+    // 맨 아래 '연락처·오시는 길' 의 오른쪽 기둥, 간판·SNS 는 이미 가진 값이다.
     // 관리자가 올린 로고가 언제나 이긴다. 없을 때만 꾸러미의 **조직 표장**(상가연합회 로고)이
-    // 그 자리를 채운다 — 머리말의 거리 간판과는 다른 것이라 둘이 겹치지 않는다.
+    // 그 자리를 채운다, 머리말의 거리 간판과는 다른 것이라 둘이 겹치지 않는다.
     logoUrl: assoc.logo ? mediaUrl(assoc.logo) : ((bundledBrand(assoc) || {}).union || ""),
     assocSns: D.assocSnsLinks(assoc),
     heroVideo: assoc.hero_video ? mediaUrl(assoc.hero_video) : "",
@@ -474,7 +474,7 @@ export async function home(ctx, opts = {}) {
     coverEvent: coverEv,
     coverAlso,
     coverImage: coverEv && coverEv.image ? mediaUrl(coverEv.image) : "",
-    // 'D-11' · '오늘' — 숫자를 화면에서 다시 세지 않게 여기서 한 번 만든다
+    // 'D-11' · '오늘', 숫자를 화면에서 다시 세지 않게 여기서 한 번 만든다
     coverDday: coverEv ? dDayLabel(coverEv.event_date) : "",
     coverWhen: coverEv ? festWhen(coverEv.event_date) : "",
     press: pressRows,
@@ -483,7 +483,7 @@ export async function home(ctx, opts = {}) {
     counts: { businesses: items.length, notices: notices.length, events: events.length },
     // 사진 카드 구성은 8곳, 한 줄 목록 구성은 12곳을 보여준다
     suggestNames: names.map((r) => r.name),
-    // 소식 카드 —— 가게 이름을 작은 알약으로 먼저 보여주고, 소식 문장을 제목처럼 크게 두고,
+    // 소식 카드 -- 가게 이름을 작은 알약으로 먼저 보여주고, 소식 문장을 제목처럼 크게 두고,
     // 사진은 **맨 아래**에 깝니다. 사진을 위에 두면 사진 없는 소식(대부분입니다)이
     // 회색 빈 칸으로 시작해 버립니다. 글이 먼저면 사진이 있든 없든 카드가 성립합니다.
     updatesHtml: recentUpdates.map((u) => `<a class="update-card" href="${base}/business/${esc(u.biz_slug)}">
@@ -521,7 +521,7 @@ export async function home(ctx, opts = {}) {
 // 홈 팝업 마크업.
 //
 // 처음에는 아무것도 보이지 않게 두고(hidden), 자바스크립트가 '오늘 안 봤다'를 확인한 뒤에만 엽니다.
-// 그래서 자바스크립트가 꺼진 브라우저에서는 팝업이 아예 뜨지 않습니다 — 화면을 가로막아 놓고
+// 그래서 자바스크립트가 꺼진 브라우저에서는 팝업이 아예 뜨지 않습니다, 화면을 가로막아 놓고
 // 닫을 수단이 없는 상태가 되는 것보다, 안 뜨는 편이 낫습니다.
 // 읽어 주는 프로그램(스크린리더)에는 창으로 알려야 하므로 role="dialog" + aria-modal 을 답니다.
 function popupLayer(popups) {
@@ -541,7 +541,7 @@ function popupLayer(popups) {
   return `<div class="popup-layer" id="popupLayer" hidden><div class="popup-dim" data-popup-close></div>${cards}</div>`;
 }
 
-// 섹션 편집기 — 상인회 홈(SECTION_CATALOG)과 프랜차이즈 랜딩(LANDING_CATALOG)이 같은 편집기를 쓴다.
+// 섹션 편집기, 상인회 홈(SECTION_CATALOG)과 프랜차이즈 랜딩(LANDING_CATALOG)이 같은 편집기를 쓴다.
 // 카탈로그 정의만 보고 입력칸을 만들므로, 섹션을 늘려도 이 함수는 그대로다.
 function layoutEditor(base, layoutArr, opts = {}) {
   const catalog = opts.catalog || SECTION_CATALOG;
@@ -572,7 +572,7 @@ function layoutEditor(base, layoutArr, opts = {}) {
     // 화면이 8,000px 이 넘었고, 무엇을 고치는 중인지 알 수 없었다.
     // 켜고 끄기와 순서는 줄에서 바로, 문구는 그 줄을 열어야 나온다.
     const cur = String(sec.title || sec.eyebrow || "").trim();
-    // 꺼 둔 구역은 처음부터 흐리게 찍는다 — 스위치를 누르면 layout-editor.js 가 바꾼다
+    // 꺼 둔 구역은 처음부터 흐리게 찍는다, 스위치를 누르면 layout-editor.js 가 바꾼다
     return `<details class="layout-row${sec.enabled ? "" : " is-off"}" data-index="${i}"><summary class="layout-row-head">
       <label class="switch" title="${sec.enabled ? "지금 켜져 있습니다" : "지금 꺼져 있습니다"}"><input type="checkbox" name="en_${i}" value="1"${sec.enabled ? " checked" : ""} aria-label="${esc(cat.label)} 켜고 끄기" /><span class="track"></span></label>
       <span class="lname"><strong>${esc(cat.label)}</strong>${cur ? `<small>${esc(cur)}</small>` : ""}</span>
@@ -592,7 +592,7 @@ function layoutEditor(base, layoutArr, opts = {}) {
 }
 
 // ================= 프랜차이즈 가맹점 모집 랜딩 =================
-// 방문자가 이 화면에서 할 일은 하나다 — 연락처를 남기는 것. 나머지 섹션은 그 결심을 돕는 근거다.
+// 방문자가 이 화면에서 할 일은 하나다, 연락처를 남기는 것. 나머지 섹션은 그 결심을 돕는 근거다.
 
 // 광고 주소에 붙어 오는 값. 신청자 자기신고(유입 경로)와 달리 거짓말을 하지 않는다.
 const utmOf = (query) => ({
@@ -612,7 +612,7 @@ async function renderFranchisePage(ctx, { layoutJson, variant = "", preview = fa
     D.stats(db, assoc.id),
   ]);
   const covers = await D.coverImagesFor(db, items.map((b) => b.id));
-  // 방문 수 — 신청 수만 알면 "많이 왔는데 안 남긴 건지"를 영원히 구분할 수 없다.
+  // 방문 수, 신청 수만 알면 "많이 왔는데 안 남긴 건지"를 영원히 구분할 수 없다.
   // 미리보기는 관리자 자신의 조회라 세지 않는다.
   if (countView && countable(ctx, variant, "view")) await D.bumpLandingView(db, assoc.id, variant).catch(() => {});
   const heroImage = assoc.hero_image ? mediaUrl(assoc.hero_image) : "";
@@ -642,14 +642,14 @@ async function renderFranchisePage(ctx, { layoutJson, variant = "", preview = fa
   const heroSec = lay.find((s) => s.type === "hero" && s.enabled);
   const ogImage = (heroSec && safeSrc(heroSec.image)) || heroImage || "";
   const banner = preview
-    ? `<div class="preview-bar">미리보기 — 아직 발행되지 않은 초안입니다. 손님에게는 보이지 않습니다.
+    ? `<div class="preview-bar">미리보기, 아직 발행되지 않은 초안입니다. 손님에게는 보이지 않습니다.
         <a href="${base}/admin/landing${variant ? `?v=${encodeURIComponent(variant)}` : ""}">편집으로 돌아가기</a></div>`
     : "";
   // 히어로 사진은 CSS background-image 라 브라우저의 preload 스캐너가 발견하지 못한다.
   // CSS 파싱과 레이아웃을 기다린 뒤에야 받기 시작하는데, 광고로 들어온 사람에게는 그 지연이
   // 곧 이탈이다. 이 사진이 첫 화면의 가장 큰 그림(LCP)이라 HTML 과 동시에 받게 한다.
   return html(layout({ title: "", assoc, base, user, body: banner + body, activeNav: `${base}/`, csrf, jsonLd: orgLd, ogImage, preloadImage: ogImage,
-    description: assoc.tagline || `${assoc.name} — ${assocTerms(assoc).process} 안내와 ${assocTerms(assoc).consult} 신청.`,
+    description: assoc.tagline || `${assoc.name}, ${assocTerms(assoc).process} 안내와 ${assocTerms(assoc).consult} 신청.`,
     scripts: `${turnstileScript(env)}<script src="${assetUrl("/js/lead-track.js")}" defer></script>` }));
 }
 
@@ -657,8 +657,8 @@ async function franchiseHome(ctx) {
   return renderFranchisePage(ctx, { layoutJson: ctx.assoc.landing_layout });
 }
 
-// 캠페인 사본 — /l/:slug. 인스타용·검색광고용 문구를 따로 두고 전환율을 비교한다.
-// 사본 주소 — 같은 조직의 다른 구성. 모집 랜딩과 상인회 홈이 같은 표(landing_variants)를 쓴다.
+// 캠페인 사본, /l/:slug. 인스타용·검색광고용 문구를 따로 두고 전환율을 비교한다.
+// 사본 주소, 같은 조직의 다른 구성. 모집 랜딩과 상인회 홈이 같은 표(landing_variants)를 쓴다.
 // 무엇을 사본으로 두느냐만 다르다: 모집형은 랜딩 구성, 상인회는 홈 구성.
 export async function tenantVariant(ctx) {
   const { db, assoc, params } = ctx;
@@ -666,13 +666,13 @@ export async function tenantVariant(ctx) {
   if (!v) return notFoundResponse(ctx);
   if (assoc.kind === "franchise")
     return renderFranchisePage(ctx, { layoutJson: v.layout || assoc.landing_layout, variant: v.slug });
-  // 상인회 홈 — 전자계약 조직은 홈에 비교할 구성이 없으므로 사본을 두지 않는다
+  // 상인회 홈, 전자계약 조직은 홈에 비교할 구성이 없으므로 사본을 두지 않는다
   if (kindOf(assoc).home !== "merchant") return notFoundResponse(ctx);
   return home(ctx, { layoutJson: v.layout || assoc.home_layout, variant: v.slug });
 }
 export const franchiseVariant = tenantVariant; // 예전 이름 (라우트 표에서 참조)
 
-// 발행 전 초안 미리보기 — 관리자만.
+// 발행 전 초안 미리보기, 관리자만.
 export async function adminLandingPreview(ctx) {
   const { db, assoc, query } = ctx;
   const slug = cap(query.get("v") || "", 40);
@@ -684,7 +684,7 @@ export async function adminLandingPreview(ctx) {
   return renderFranchisePage(ctx, { layoutJson: assoc.landing_draft || assoc.landing_layout, preview: true, countView: false });
 }
 
-// 랜딩 편집 화면 — 관리자가 문구·순서·표시 여부를 직접 바꾼다.
+// 랜딩 편집 화면, 관리자가 문구·순서·표시 여부를 직접 바꾼다.
 // 상인회 관리자 콘솔(/admin)에 끼워 넣지 않고 따로 둔다: 프랜차이즈 관리자에게 회비·투표는 남의 화면이다.
 export async function adminLanding(ctx) {
   const { db, assoc, base, user, csrf, query } = ctx;
@@ -701,7 +701,7 @@ export async function adminLanding(ctx) {
   const hasDraft = cur ? !!cur.draft : !!assoc.landing_draft;
   const lay = parseLandingLayout(source, assoc.name, assoc.preset);
   const qv = cur ? `?v=${encodeURIComponent(cur.slug)}` : "";
-  // 바깥 홈페이지(병원 사이트 등)에서 상담 받기 — 등록된 주소에서 온 신청만 받는다 (api.externalLead)
+  // 바깥 홈페이지(병원 사이트 등)에서 상담 받기, 등록된 주소에서 온 신청만 받는다 (api.externalLead)
   const leadOriginsRaw = (await D.getSetting(db, `lead_origins:${assoc.id}`)) || "";
   const leadInUrl = `${ctx.url ? ctx.url.origin : ""}/lead-in/${assoc.slug}`;
   const publicUrl = cur ? `${base}/l/${encodeURIComponent(cur.slug)}` : `${base}/`;
@@ -758,7 +758,7 @@ export async function adminLanding(ctx) {
       <div class="panel-head"><h2 class="panel-title">섹션 구성 ${cur ? `<span class="badge badge-info">${esc(cur.name || cur.slug)}</span>` : ""}</h2>
         <span class="pill-row"><a class="btn btn-xs btn-ghost" href="${base}/admin/landing/preview${qv}" target="_blank">미리보기</a></span></div>
       <p class="panel-hint">스위치로 켜고 끄고, ▲▼ 로 순서를 바꾸고, 문구를 직접 고칩니다.
-        <b>한 줄에 하나</b>라고 적힌 칸은 줄바꿈으로 항목을 나누고 <code>|</code> 로 칸을 나눕니다 — 예: <code>가맹비 | 1,000만원 | 부가세 별도</code>.</p>
+        <b>한 줄에 하나</b>라고 적힌 칸은 줄바꿈으로 항목을 나누고 <code>|</code> 로 칸을 나눕니다, 예: <code>가맹비 | 1,000만원 | 부가세 별도</code>.</p>
       <p class="panel-hint"><b>저장</b>은 초안에만 반영됩니다. 손님에게 보이려면 <b>발행</b>을 눌러야 합니다.</p>
       ${layoutEditor(base, lay, { catalog: LANDING_CATALOG, action: `${base}/admin/landing${qv}`,
         resetAction: `${base}/admin/landing/reset${qv}`, submitLabel: "초안 저장", upload: true,
@@ -779,7 +779,7 @@ export async function adminLanding(ctx) {
     scripts: `<script src="${assetUrl("/js/layout-editor.js")}" defer></script><script src="${assetUrl("/js/upload-resize.js")}" defer></script>` }));
 }
 
-// 업종별 추가 질문의 답 — 조직마다 항목이 달라 고정 열로 둘 수 없다. 이름 칸 아래에 함께 보여준다.
+// 업종별 추가 질문의 답, 조직마다 항목이 달라 고정 열로 둘 수 없다. 이름 칸 아래에 함께 보여준다.
 function parseExtra(l) {
   try { const o = JSON.parse(l.extra || ""); return o && typeof o === "object" ? o : {}; } catch { return {}; }
 }
@@ -792,7 +792,7 @@ function extraSummary(l) {
 const LEAD_BADGE = { new: "badge-wait", contacted: "badge-info", visit: "badge-brand", contract: "badge-ok", drop: "badge-neutral" };
 const LEAD_PER_PAGE = 50;
 
-// 상담 신청 DB — 이 제품이 파는 것의 실체. 목록·상태·메모·내보내기가 전부 여기 있다.
+// 상담 신청 DB, 이 제품이 파는 것의 실체. 목록·상태·메모·내보내기가 전부 여기 있다.
 export async function adminLeads(ctx) {
   const { db, assoc, base, user, csrf, query } = ctx;
   const status = D.LEAD_STATUSES.includes(query.get("status")) ? query.get("status") : "";
@@ -846,7 +846,7 @@ export async function adminLeads(ctx) {
   const utmRows = utms.length
     ? utms.map((u) => `<li><span>${esc(u.source)}${u.campaign ? ` · ${esc(u.campaign)}` : ""}</span><b>${u.n}건</b></li>`).join("")
     : `<li class="empty">아직 광고 주소로 들어온 신청이 없습니다.</li>`;
-  // 사본별 전환율 — 어느 문구가 실제로 신청을 만들었는지
+  // 사본별 전환율, 어느 문구가 실제로 신청을 만들었는지
   const leadByV = new Map(byVariant.map((r) => [r.variant, r.n]));
   const viewByV = new Map(viewsByVariant.map((r) => [r.variant, r.n]));
   const callByV = new Map(viewsByVariant.map((r) => [r.variant, r.calls || 0]));
@@ -875,7 +875,7 @@ export async function adminLeads(ctx) {
         <th>신청 시각</th><th>성함</th><th>연락처</th><th>지역 · 예산</th><th>유입</th><th>상태</th><th>메모 · 처리</th></tr></thead>
         <tbody>${rows}</tbody></table></div>
       ${pager((p) => `${base}/admin/leads${qs({ status, page: p })}`, page, pages)}
-      <p class="panel-hint">연락처는 개인정보입니다. 상담이 끝난 건은 보관 기간이 지나면 자동으로 지워집니다 —
+      <p class="panel-hint">연락처는 개인정보입니다. 상담이 끝난 건은 보관 기간이 지나면 자동으로 지워집니다,
         기간은 <a href="${base}/admin/landing">랜딩 편집</a> 화면에서 바꿉니다.</p></section>
     <div class="dash-grid">
       <section class="panel"><h2 class="panel-title">광고 출처 <small>(최근 30일)</small></h2>
@@ -898,7 +898,7 @@ export async function adminLeads(ctx) {
 export async function adminLeadsCsv(ctx) {
   const { db, assoc } = ctx;
   const leads = await D.listLeads(db, assoc.id, { limit: 5000 });
-  // 추가 질문은 조직마다 다르다 — 실제로 답이 들어온 질문만 열로 편다
+  // 추가 질문은 조직마다 다르다, 실제로 답이 들어온 질문만 열로 편다
   const extraKeys = [...new Set(leads.flatMap((l) => Object.keys(parseExtra(l))))].slice(0, 12);
   const LL = leadLabels(assoc);
   const rows = [["신청시각", "성함", "연락처", "이메일", LL.region, LL.budget, ...extraKeys, "유입경로", "광고출처", "매체", "캠페인", "유입페이지", "랜딩", "문의내용", "상태", "메모", "마케팅수신"],
@@ -914,9 +914,9 @@ export async function businesses(ctx) {
   const cat = query.get("category"), q = (query.get("q") || "").trim().slice(0, 60);
   const openOnly = query.get("open") === "1";
   const page = parseInt(query.get("page") || "1", 10) || 1;
-  // A/B — 손님이 실제로 '찾는' 행동을 했을 때만 센다. 목록을 그냥 연 것은 찾기가 아니다.
+  // A/B, 손님이 실제로 '찾는' 행동을 했을 때만 센다. 목록을 그냥 연 것은 찾기가 아니다.
   if (q || cat || openOnly) await countHomeGoal(ctx, "find");
-  // "지금 영업중" 필터: 영업시간 문자열 기반이라 서버에서 계산 — 페이지네이션 대신 넉넉히 가져와 거른다
+  // "지금 영업중" 필터: 영업시간 문자열 기반이라 서버에서 계산, 페이지네이션 대신 넉넉히 가져와 거른다
   let { items, total, page: cur, pages } = await D.listBusinessesPaged(db, assoc.id, { category: cat, q, page: openOnly ? 1 : page, perPage: openOnly ? 1000 : 12 }); // open 필터는 서버 계산이라 넉넉히 (1000곳 초과 상권은 현실적으로 없음)
   if (openOnly) { items = items.filter((b) => openNow(b.hours) === true && !D.isDayOff(b)); total = items.length; cur = 1; pages = 1; }
   const cats = await D.distinctCategories(db, assoc.id);
@@ -952,16 +952,16 @@ export async function businesses(ctx) {
       { "@type": "ListItem", position: 2, name: "가입 점포", item: `${ORIGIN}${base}/businesses` },
     ],
   };
-  const desc = `${assoc.name} 가입 점포 ${total}곳${cat ? ` · ${cat}` : ""} — 우리 동네 상권을 업종별로 한눈에.`;
+  const desc = `${assoc.name} 가입 점포 ${total}곳${cat ? ` · ${cat}` : ""}, 우리 동네 상권을 업종별로 한눈에.`;
   return html(layout({ title: cat ? `가입 점포 · ${cat}` : "가입 점포", assoc, base, user, body, activeNav: `${base}/businesses`, csrf, description: desc, jsonLd: [listLd, crumbLd], scripts: `<script src="${assetUrl("/js/fav.js")}" defer></script>` }));
 }
 
 export async function businessDetail(ctx) {
   const { db, env, assoc, base, user, params, csrf } = ctx;
-  // A/B — 이 방문이 어느 홈 사본에서 시작됐는지 세어 둔다. "그 홈이 가게를 보게 만드는가".
+  // A/B, 이 방문이 어느 홈 사본에서 시작됐는지 세어 둔다. "그 홈이 가게를 보게 만드는가".
   await countHomeGoal(ctx, "bizview");
   const b = await D.getBusinessBySlug(db, assoc.id, params.slug);
-  // 이 가게가 몇 번 보였는지도 따로 센다 — 상인회가 사장님께 보여 줄 숫자다.
+  // 이 가게가 몇 번 보였는지도 따로 센다, 상인회가 사장님께 보여 줄 숫자다.
   // 봇·연타를 거르는 잣대는 위 홈 성과와 같은 것을 써야 숫자끼리 비교가 된다.
   if (b && b.status === "approved" && countable(ctx, "biz:" + b.id, "bizview"))
     await D.bumpBusinessView(db, b.id, assoc.id).catch(() => {});
@@ -1005,14 +1005,14 @@ export async function businessDetail(ctx) {
   const wayToCome = b.lat != null && b.lng != null ? `<h2 class="biz-section-title">오시는 길</h2>
     ${hasGeo ? `<div id="bizMap" class="biz-map" data-lat="${b.lat}" data-lng="${b.lng}" data-name="${esc(b.name)}">${mapSkeleton(1)}</div>` : ""}
     <p class="biz-way">${b.address ? `${PIN_SVG} ${esc(b.address)} · ` : ""}<a href="${esc(naverLink)}" target="_blank" rel="noopener">네이버 지도에서 길찾기 →</a></p>` : "";
-  // 대표 사진 — 맨 앞 사진 한 장을 이름 위에 크게. 없으면 이 자리가 아예 없다.
+  // 대표 사진, 맨 앞 사진 한 장을 이름 위에 크게. 없으면 이 자리가 아예 없다.
   // 회색 상자를 남기면 '아직 아무것도 없는 가게' 라고 먼저 말하는 셈이다.
   const coverShot = images[0]
     ? `<span class="biz-cover"><img src="${esc(mediaUrl(images[0].filename))}" alt="${esc(b.name)} 대표 사진" /></span>`
     : "";
   // 손님 화면을 보다가 빈 데를 발견했을 때, 관리 화면을 다시 찾아 들어가야 하면 아무도 안 고친다.
   // 그래서 **로그인한 관리자·그 가게 사장님에게만** 고치러 가는 줄을 여기 붙인다.
-  // 손님에게는 이 줄이 아예 그려지지 않는다 — 권한은 화면이 아니라 여기서 정한다.
+  // 손님에게는 이 줄이 아예 그려지지 않는다, 권한은 화면이 아니라 여기서 정한다.
   const isOwnerOfBiz = !!(user && b.owner_id && user.id === b.owner_id);
   const canEditBiz = !!(user && (user.role === "ADMIN" || user.role === "SUPERADMIN" || isOwnerOfBiz));
   const missingHere = canEditBiz ? [
@@ -1026,7 +1026,7 @@ export async function businessDetail(ctx) {
       <span class="chip chip-light">${esc(b.category)}</span>${bizStatusBadge(b)}<h1>${esc(b.name)}</h1>
       <p class="biz-desc">${esc(b.description || "소개가 곧 등록됩니다.")}</p>
       <div class="biz-actions">
-        <button type="button" class="btn btn-share" data-share data-share-title="${esc(b.name)} — ${esc(assoc.name)}">${SHARE_SVG} 가게 공유하기</button>
+        <button type="button" class="btn btn-share" data-share data-share-title="${esc(b.name)}, ${esc(assoc.name)}">${SHARE_SVG} 가게 공유하기</button>
         ${snsButtons(b)}
       </div>
       ${canEditBiz ? `<p class="owner-edit"><a class="btn btn-outline btn-sm" href="${base}/admin/business/${b.id}">${
@@ -1068,7 +1068,7 @@ export async function businessDetail(ctx) {
     ...(b.lat != null && b.lng != null ? { geo: { "@type": "GeoCoordinates", latitude: b.lat, longitude: b.lng } } : {}),
     ...(b.hours ? { openingHours: b.hours } : {}),
     ...(coverUrl ? { image: /^https?:\/\//.test(coverUrl) ? coverUrl : ORIGIN + coverUrl } : {}),
-    // sameAs: 네이버 플레이스·SNS — 검색엔진이 동일 가게임을 인식 (지역 검색 신뢰도)
+    // sameAs: 네이버 플레이스·SNS, 검색엔진이 동일 가게임을 인식 (지역 검색 신뢰도)
     ...((() => { const s = [b.sns_naver, b.sns_instagram, b.sns_youtube, b.sns_blog, b.sns_kakao].filter(Boolean); return s.length ? { sameAs: s } : {}; })()),
     parentOrganization: { "@type": "Organization", name: assoc.name, url: `${ORIGIN}${base}/` },
   }, {
@@ -1087,7 +1087,7 @@ export async function businessDetail(ctx) {
 }
 
 export function loginForm(ctx) {
-  // 카카오 로그인은 열쇠가 등록된 때에만 보인다 — 없는데 단추만 있으면 눌러도 막다른 길이다.
+  // 카카오 로그인은 열쇠가 등록된 때에만 보인다, 없는데 단추만 있으면 눌러도 막다른 길이다.
   const kakaoOn = kakaoReady(ctx.env);
   const nextQ = safeNext(ctx.query && ctx.query.get ? ctx.query.get("next") : "") ? `?next=${encodeURIComponent(ctx.query.get("next"))}` : "";
   const { env, query, csrf, assoc, base = "" } = ctx;
@@ -1123,7 +1123,7 @@ export function loginForm(ctx) {
 }
 
 const flashOf = (q) => flash(q.get("msg") || "", q.get("err") ? "err" : "ok");
-// '2026.09.21 (월)' — 티켓 카드 머리띠의 날짜 표기 (레퍼런스와 같은 꼴)
+// '2026.09.21 (월)', 티켓 카드 머리띠의 날짜 표기 (레퍼런스와 같은 꼴)
 const DOW = "일월화수목금토";
 export function ymdDow(ymd) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ""));
@@ -1131,15 +1131,15 @@ export function ymdDow(ymd) {
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
   return `${m[1]}.${m[2]}.${m[3]} (${DOW[d.getUTCDay()]})`;
 }
-// 'N일 남음' · '오늘까지' · 'N일 지남' — 기한을 오늘과 견줘 사람 말로
+// 'N일 남음' · '오늘까지' · 'N일 지남', 기한을 오늘과 견줘 사람 말로
 export function daysLeftText(due, today) {
   const a = Date.parse(String(due).slice(0, 10) + "T00:00:00Z"), b = Date.parse(String(today).slice(0, 10) + "T00:00:00Z");
   if (!(a >= 0) || !(b >= 0)) return "";
   const n = Math.round((a - b) / 86400000);
   return n > 0 ? `${n}일 남음` : n === 0 ? "오늘까지" : `${-n}일 지남`;
-} // get() 이 이미 디코드 — 이중 디코드는 %25 등에서 URIError
+} // get() 이 이미 디코드, 이중 디코드는 %25 등에서 URIError
 // 디자인 v2: 인증 카드 브랜드 아이콘 헤더
-// 로그인·가입·비밀번호 찾기 카드의 머리. 상인회 화면이면 그 상인회의 간판을 쓴다 —
+// 로그인·가입·비밀번호 찾기 카드의 머리. 상인회 화면이면 그 상인회의 간판을 쓴다,
 // 여기만 회색 상자 아이콘이면, 사장님은 "여기가 우리 상인회 맞나" 하는 화면에서
 // 비밀번호를 넣게 된다. 간판이 없는 플랫폼 화면에서만 기본 아이콘으로 돌아간다.
 const authHead = (title, sub, assoc = null) => {
@@ -1152,7 +1152,7 @@ const authHead = (title, sub, assoc = null) => {
 
 // 목록과 지도는 **같은 것을 다르게 보는 것**이지 다른 화면이 아니다.
 // 그래서 두 화면 위에 같은 자리, 같은 모양의 전환 단추를 둔다. 지금 고른 업종과 검색어를
-// 그대로 들고 넘어간다 — 넘어갈 때마다 조건이 풀리면 손님은 두 번째부터는 안 누른다.
+// 그대로 들고 넘어간다, 넘어갈 때마다 조건이 풀리면 손님은 두 번째부터는 안 누른다.
 //
 // 지도 쪽에는 찍히는 가게 수를 함께 적는다. 좌표가 아직 없는 가게는 지도에 못 나오는데,
 // 그걸 말 안 하고 빈 지도를 보여 주면 손님은 '고장' 으로 읽는다.
@@ -1190,12 +1190,12 @@ export async function mapPage(ctx) {
       ${m.address ? `<span class="map-store-addr">${PIN_SVG} ${esc(m.address)}</span>` : ""}
       <a class="map-store-link" href="${esc(m.sns_naver || `https://map.naver.com/p/search/${encodeURIComponent(m.address || m.name)}`)}" target="_blank" rel="noopener">네이버 지도에서 열기 →</a></li>`).join("")
     : `<li class="empty">지도에 표시할 좌표가 등록된 점포가 없습니다.</li>`;
-  // 키가 없을 때의 자리는 아래 mapCanvas 가 맡는다 — 여기서는 실제 지도만 만든다.
+  // 키가 없을 때의 자리는 아래 mapCanvas 가 맡는다, 여기서는 실제 지도만 만든다.
   // (예전에는 이 삼항의 else 쪽에도 안내 상자가 있었는데, mapArea 가 갈라지면서
   //  영영 그려지지 않는 죽은 가지가 됐다. 죽은 가지를 남겨 두면 다음 사람이 그걸 고친다.)
   //
   // 자리를 **빈 채로 두지 않는다.** 네이버 지도 스크립트가 안 실리면 높이 60vh 짜리
-  // 흰 네모가 휴대폰 화면을 거의 다 덮는다 — 손님에게는 '고장' 으로 읽힌다.
+  // 흰 네모가 휴대폰 화면을 거의 다 덮는다, 손님에게는 '고장' 으로 읽힌다.
   // 지도가 그려지면 map.js 가 이 안을 비운다.
   const mapEl = `<div id="storeMap" class="store-map" data-center-lat="${assoc.map_lat}" data-center-lng="${assoc.map_lng}" data-zoom="${assoc.map_zoom}" data-base="${esc(base)}">${mapSkeleton(markers.length)}</div>`;
   // defer 를 빼면 남의 서버 스크립트 하나가 우리 화면의 자바스크립트를 **전부** 붙잡는다
@@ -1203,7 +1203,7 @@ export async function mapPage(ctx) {
   const loader = naver ? `<script defer src="https://oapi.map.naver.com/openapi/v3/maps.js?${esc(env.NAVER_MAP_PARAM || "ncpClientId")}=${esc(naver)}"></script><script src="${assetUrl("/js/map.js")}" defer></script>` : "";
   const markerData = markers.map((m) => ({ name: m.name, slug: m.slug, category: m.category, lat: m.lat, lng: m.lng, address: m.address || "", phone: m.phone || "" }));
   // 지도 키가 없으면 예전에는 안내 줄 하나와 카드 목록뿐이라, 지도 화면인데 지도가 없었다.
-  // 골목과 위치를 그린 자리를 두어 '여기가 지도' 임을 보이게 한다 — 키를 넣으면 그 자리에 실제 지도가 들어온다.
+  // 골목과 위치를 그린 자리를 두어 '여기가 지도' 임을 보이게 한다, 키를 넣으면 그 자리에 실제 지도가 들어온다.
   const mapArea = naver ? mapEl : mapCanvas(markers.length);
   const body = `<section class="section pubpage"><div class="container">
     <div class="pg-head"><div><h1 class="pg-title">가입 점포 지도</h1>
@@ -1223,12 +1223,12 @@ const BELL_SVG = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" st
 const SEND_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>';
 const DOC_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>';
 const noticeIco = (n) => n.pinned ? BELL_SVG : (/모집|참여|이벤트/.test(n.tag) ? SEND_SVG : DOC_SVG);
-// pick 을 주면 각 줄 앞에 고르기 칸이 붙는다 — 관리자가 목록을 보다가 그 자리에서
+// pick 을 주면 각 줄 앞에 고르기 칸이 붙는다, 관리자가 목록을 보다가 그 자리에서
 // 지우거나 고정할 수 있게. 손님에게는 이 칸이 아예 그려지지 않는다.
-// 사진이 붙은 공지 — 카드로 선다. 포스터는 **자르지 않고 가운데를 맞춰** 담는다.
+// 사진이 붙은 공지, 카드로 선다. 포스터는 **자르지 않고 가운데를 맞춰** 담는다.
 //
 // 상인회가 올리는 사진은 대부분 포스터다. 4:3 으로 깎으면 날짜와 장소가 날아가는데,
-// 그걸 보여주려고 올린 것이다. 그래서 사진 칸은 비율만 잡아 두고 contain 으로 넣는다 —
+// 그걸 보여주려고 올린 것이다. 그래서 사진 칸은 비율만 잡아 두고 contain 으로 넣는다,
 // 가로 사진은 좌우가, 세로 포스터는 위아래가 바탕색으로 남는다. 잘리는 것보다 낫다.
 function noticeCards(base, list) {
   return list.map((n) => {
@@ -1243,16 +1243,16 @@ function noticeCards(base, list) {
       </span></a>`;
   }).join("");
 }
-// 분류마다 색 한 쌍. 분류는 상인회가 직접 적는 자유 글자라 무엇이 올지 모른다 —
+// 분류마다 색 한 쌍. 분류는 상인회가 직접 적는 자유 글자라 무엇이 올지 모른다,
 // 자주 쓰는 넷만 알아보고, 나머지는 기본색(소식)으로 둔다. 색을 못 찾아도 화면은 선다.
 const tagTone = (t) => /행사|축제|장터/.test(t) ? "t-ev"
   : /안내|모집|참여|이벤트/.test(t) ? "t-in"
   : /교육|강좌|설명회/.test(t) ? "t-ed" : "t-nw";
-// 공지 목록 화면(/notices)의 한 줄 — 홈의 줄보다 크게 본다.
+// 공지 목록 화면(/notices)의 한 줄, 홈의 줄보다 크게 본다.
 //
 // 홈은 "그런 공지가 있다"만 알리면 되지만, 이 화면은 손님이 **무엇을 열어 볼지 고르는**
 // 자리다. 그런데 여덟 건 중 넷은 회색 서류 아이콘이라 눌러 보기 전엔 무슨 글인지 알 수
-// 없었고, 사진이 붙은 넷도 썸네일이 92px 이라 포스터 글씨가 안 읽혔다. 그래서 셋을 고친다 —
+// 없었고, 사진이 붙은 넷도 썸네일이 92px 이라 포스터 글씨가 안 읽혔다. 그래서 셋을 고친다,
 // 사진을 136px 로 키우고(세로 포스터도 contain 이라 안 잘린다), 사진이 없는 공지는
 // 분류 색 타일로 세우고, 제목 아래에 본문 첫 줄을 한 줄 붙인다.
 function noticeRowsBig(base, list, pick = false) {
@@ -1287,7 +1287,7 @@ function noticeRows(base, list, pick = false) {
     <span class="notice-chev">${CHEV_SVG}</span></a></li>`).join("")
     : `<li class="empty">등록된 공지가 없습니다.</li>`;
 }
-// 공지 RSS 피드 — 구독기·네이버 수집용 (layout 의 rel=alternate 로 자동 발견)
+// 공지 RSS 피드, 구독기·네이버 수집용 (layout 의 rel=alternate 로 자동 발견)
 export async function noticesFeed(ctx) {
   const { db, assoc, base } = ctx;
   const items = await D.listNotices(db, assoc.id, 20);
@@ -1306,7 +1306,7 @@ ${items.map((n) => `<item><title>${x(n.title)}</title><link>${x(`${link}/notices
 }
 export async function notices(ctx) {
   const { db, assoc, base, user, query, csrf } = ctx;
-  // 공지를 올리는 자리는 관리 화면이다 — 관리자에게만 그 길을 보여 준다
+  // 공지를 올리는 자리는 관리 화면이다, 관리자에게만 그 길을 보여 준다
   const canAdmin = !!user && (user.role === "ADMIN" || user.role === "SUPERADMIN");
   const page = parseInt(query.get("page") || "1", 10) || 1;
   const q = (query.get("q") || "").trim().slice(0, 60), tag = (query.get("tag") || "").trim().slice(0, 20);
@@ -1338,15 +1338,15 @@ export async function notices(ctx) {
       <button name="act" value="pin" class="btn btn-xs btn-ghost">상단 고정</button>
       <button name="act" value="unpin" class="btn btn-xs btn-ghost">고정 해제</button>
       <button name="act" value="delete" class="btn btn-xs btn-danger"
-        data-confirm="고른 공지를 지울까요?&#10;이미 돌린 링크가 죽습니다 — 되돌릴 수 없습니다.">선택 삭제</button>
+        data-confirm="고른 공지를 지울까요?&#10;이미 돌린 링크가 죽습니다, 되돌릴 수 없습니다.">선택 삭제</button>
     </form>` : ""}
     <div class="grow">${items.length
       ? `<ul class="notice-list nl-big${canAdmin ? " list-pick" : ""}">${noticeRowsBig(base, items, canAdmin)}</ul>${pager((i) => `${base}/notices${qs({ q, tag, page: i })}`, cur, pages)}`
       : emptyNote}</div>
   </div></section>`;
   return html(layout({ title: "공지사항", assoc, base, user, body, activeNav: `${base}/notices`, csrf,
-    description: `${assoc.name} 공지사항 — 안내·행사·혜택 등 우리 동네 상권 소식 ${total}건.`,
-    // 고른 건수를 세는 것은 관리자에게만 필요하다 — 손님 화면에 스크립트를 하나 더 얹지 않는다
+    description: `${assoc.name} 공지사항, 안내·행사·혜택 등 우리 동네 상권 소식 ${total}건.`,
+    // 고른 건수를 세는 것은 관리자에게만 필요하다, 손님 화면에 스크립트를 하나 더 얹지 않는다
     scripts: canAdmin ? `<script src="${assetUrl("/js/bulk-select.js")}" defer></script>` : "" }));
 }
 export async function noticeDetail(ctx) {
@@ -1358,7 +1358,7 @@ export async function noticeDetail(ctx) {
     <div class="article-head"><span class="notice-tag${n.pinned ? " tag-important" : ""}">${esc(n.tag)}</span><time>${esc(kstDate(n.created_at, "."))}</time></div>
     <h1 class="article-title">${esc(n.title)}</h1>
     ${(() => {
-      // 사진이 한 장이면 예전 그대로 한 장. 여러 장이면 아래로 이어 붙인다 —
+      // 사진이 한 장이면 예전 그대로 한 장. 여러 장이면 아래로 이어 붙인다,
       // 격자로 쪼개면 단체사진 속 얼굴이 작아져 누가 누군지 안 보인다.
       const imgs = D.noticeImages(n);
       if (!imgs.length) return "";
@@ -1367,8 +1367,8 @@ export async function noticeDetail(ctx) {
         `<img class="article-image" src="${esc(mediaUrl(k))}" alt="${esc(n.title)} 사진 ${i + 1}"${i ? ' loading="lazy"' : ""} />`).join("")}</div>`;
     })()}
     <div class="article-body">${esc(n.body).replace(/\n/g, "<br />")}</div>
-    <div class="article-actions"><button type="button" class="btn btn-share" data-share data-share-title="${esc(n.title)} — ${esc(assoc.name)}">${SHARE_SVG} 공지 공유하기</button></div></div></section>`;
-  // 구조화 데이터: Article — 공지/소식 리치 결과(제목·발행일·발행처)
+    <div class="article-actions"><button type="button" class="btn btn-share" data-share data-share-title="${esc(n.title)}, ${esc(assoc.name)}">${SHARE_SVG} 공지 공유하기</button></div></div></section>`;
+  // 구조화 데이터: Article, 공지/소식 리치 결과(제목·발행일·발행처)
   const artLd = {
     "@context": "https://schema.org", "@type": "Article",
     headline: clip(n.title, 110) || n.title, datePublished: n.created_at.slice(0, 10),
@@ -1406,7 +1406,7 @@ export async function events(ctx) {
     ${flashOf(query)}
     <h2 class="a11y-only">행사 목록</h2>
     <div class="event-grid">${cards.join("") || `<p class="empty">예정된 행사가 없습니다.</p>`}</div></div></section>`;
-  // 구조화 데이터: Event — 구글/네이버 행사 리치 결과(날짜·장소·주최)
+  // 구조화 데이터: Event, 구글/네이버 행사 리치 결과(날짜·장소·주최)
   const eventLd = list.map((e) => ({
     "@context": "https://schema.org", "@type": "Event",
     name: e.title, startDate: e.event_date,
@@ -1418,7 +1418,7 @@ export async function events(ctx) {
     organizer: { "@type": "Organization", name: assoc.name, url: `${ORIGIN}${base}/` },
   }));
   return html(layout({ title: "행사", assoc, base, user, body, activeNav: `${base}/notices`, csrf,
-    description: `${assoc.name} 행사·이벤트 안내 — 골목축제·정기총회 등 우리 동네 소식.`,
+    description: `${assoc.name} 행사·이벤트 안내, 골목축제·정기총회 등 우리 동네 소식.`,
     jsonLd: eventLd.length ? eventLd : null }));
 }
 
@@ -1426,33 +1426,33 @@ export async function events(ctx) {
 // 안건마다 "표를 넣으려면 어디까지 확인해야 하나" 를 고르는 칸.
 // 회식 날짜를 묻는 일에까지 확인을 걸면 아무도 투표하지 않는다. 그래서 기본은 '확인 없음' 이고,
 // 총회 안건처럼 표가 근거로 남아야 하는 건만 관리자가 올려 둔다.
-// 단톡방에 링크 하나를 뿌릴지, 그리고 비밀투표로 할지 — 안건을 올릴 때 정하는 둘.
+// 단톡방에 링크 하나를 뿌릴지, 그리고 비밀투표로 할지, 안건을 올릴 때 정하는 둘.
 //
 // 체크상자로 두는 이유: 기본값이 '끔' 이어야 지금까지 쓰시던 분들의 화면이 한 글자도
-// 안 바뀐다. 그리고 비밀은 표가 들어온 뒤에는 잠근다 — 그때는 상자를 잠그고 왜인지 적는다.
+// 안 바뀐다. 그리고 비밀은 표가 들어온 뒤에는 잠근다, 그때는 상자를 잠그고 왜인지 적는다.
 const pollExtraPick = (p, cast = 0) => {
   const roster = p ? D.pollRosterLink(p) : false;
   const secret = p ? D.pollIsSecret(p) : false;
   const opts = p ? D.pollOptionLines(p).join("\n") : "";
-  return `<label>고를 것 — 한 줄에 하나 (비워 두면 찬성·반대·기권)
+  return `<label>고를 것, 한 줄에 하나 (비워 두면 찬성·반대·기권)
     <textarea name="options" rows="3" maxlength="800"${cast ? " readonly" : ""}
       placeholder="기호 1번 김정숙&#10;기호 2번 이영수">${esc(opts)}</textarea></label>
   <p class="panel-hint">회장 선출처럼 <b>여럿 중 하나</b>를 고르는 투표는 여기에 후보를 적으세요
     (최대 ${D.POLL_MAX_OPTIONS}명). 안건 찬반이면 비워 두시면 됩니다.${
-      cast ? ` <b>이미 ${cast}명이 투표하셔서 지금은 고칠 수 없습니다</b> — 줄을 바꾸면 들어온 표가
+      cast ? ` <b>이미 ${cast}명이 투표하셔서 지금은 고칠 수 없습니다</b>, 줄을 바꾸면 들어온 표가
       다른 후보의 표가 됩니다. 바꾸시려면 새 안건을 올려 주세요.` : ""}</p>
   <label class="check-line"><input type="checkbox" name="roster_link" value="1"${roster ? " checked" : ""} />
-    <span><b>단톡방에 링크 하나로 받기</b> — 받으신 분이 상호·대표자 성함·전화번호 뒷 네 자리를
+    <span><b>단톡방에 링크 하나로 받기</b>, 받으신 분이 상호·대표자 성함·전화번호 뒷 네 자리를
       넣으면 명부와 맞춰 보고 투표하게 합니다. 가입도 비밀번호도 필요 없습니다.</span></label>
   <label class="check-line"><input type="checkbox" name="secret" value="1"${secret ? " checked" : ""}${cast ? " disabled" : ""} />
-    <span><b>비밀투표</b> — 누가 무엇을 골랐는지 어디에도 적지 않습니다. 참여하신 분 명단은
+    <span><b>비밀투표</b>, 누가 무엇을 골랐는지 어디에도 적지 않습니다. 참여하신 분 명단은
       남아 미투표자께 연락하실 수 있지만, <b>한 번 넣으면 바꿀 수 없습니다.</b>${
-        cast ? ` (이미 ${cast}명이 투표하셔서 지금은 바꿀 수 없습니다 — 바꾸시려면 새 안건을 올려 주세요)` : ""}</span></label>`;
+        cast ? ` (이미 ${cast}명이 투표하셔서 지금은 바꿀 수 없습니다, 바꾸시려면 새 안건을 올려 주세요)` : ""}</span></label>`;
 };
 
 const verifyPick = (cur) => `<label>투표 자격
   <select name="verify">
-    ${[[0, "확인 없음 — 로그인한 회원 누구나"],
+    ${[[0, "확인 없음, 로그인한 회원 누구나"],
        [1, "본인확인을 마친 분만 (추가 비용 없음)"],
        [2, "투표할 때마다 휴대폰 인증번호 (건당 발송비)"]].map(([v, l]) =>
       `<option value="${v}"${Number(cur) === v ? " selected" : ""}>${l}</option>`).join("")}
@@ -1461,7 +1461,7 @@ const verifyPick = (cur) => `<label>투표 자격
 export async function polls(ctx) {
   const { db, assoc, base, user, query, csrf } = ctx;
   // 회원에게 보낼 안내문. 화면이 만들어 주지 않으면 회장님이 매번 손으로 쓰는데,
-  // 그러면 링크를 빼먹거나 마감일을 잘못 적는다 — 둘 다 표가 안 들어오는 결과로 끝난다.
+  // 그러면 링크를 빼먹거나 마감일을 잘못 적는다, 둘 다 표가 안 들어오는 결과로 끝난다.
   const tellText = (p) => `[${assoc.name}] 안건 투표 안내\n\n`
     + `'${p.title}' 안건에 대한 의견을 받습니다.\n`
     + `▶ 마감: ${p.closes_at || "마감일 없음 (마감 안내 시까지)"}\n`
@@ -1488,17 +1488,17 @@ export async function polls(ctx) {
     const r = resultsMap.get(p.id) || { yes: 0, no: 0, abstain: 0, total: 0 };
     const mine = votesMap.get(p.id) || null;
     // 비밀 안건에서는 내 표도 빈 칸으로 적힌다(무엇을 골랐는지는 어디에도 없다).
-    // 그래서 '넣었나' 는 값이 아니라 줄이 있는지로 본다 — 없으면 이미 넣으신 분께
+    // 그래서 '넣었나' 는 값이 아니라 줄이 있는지로 본다, 없으면 이미 넣으신 분께
     // 투표 단추가 다시 보이고, 눌러 보면 "이미 투표하셨습니다" 만 뜬다.
     const didVote = votesMap.has(p.id);
     const isSecret = D.pollIsSecret(p);
     const pct = (n) => (r.total ? Math.round((n / r.total) * 100) : 0);
-    // 고를 것들은 안건마다 다르다 — 후보를 적어 둔 안건이면 그 줄들이, 아니면 찬성·반대·기권.
+    // 고를 것들은 안건마다 다르다, 후보를 적어 둔 안건이면 그 줄들이, 아니면 찬성·반대·기권.
     const choices = D.pollChoices(p);
     const nOf = (k) => Number(r[k]) || 0;
     const bar = (label, key, cls) => `<div class="poll-bar"><span class="pb-label">${esc(label)} <b>${nOf(key)}표</b></span>
       <span class="pb-track"><span class="pb-fill ${cls}" style="width:${pct(nOf(key))}%"></span></span><span class="pb-pct">${pct(nOf(key))}%</span></div>`;
-    // 이 안건이 요구하는 확인을 내가 통과했는가. 통과하지 못했으면 버튼을 아예 만들지 않는다 —
+    // 이 안건이 요구하는 확인을 내가 통과했는가. 통과하지 못했으면 버튼을 아예 만들지 않는다,
     // 눌러 놓고 거절당하는 것보다, 무엇을 해야 열리는지를 그 자리에서 보여 주는 편이 낫다.
     const lv = D.pollVerifyLevel(p);
     const passed = lv === 0 || (lv === 1 ? meVerified : otpDone.has(p.id));
@@ -1525,7 +1525,7 @@ export async function polls(ctx) {
         : `<form method="post" action="${base}/polls/${p.id}/vote" class="poll-actions">
         ${choices.map((c) =>
           `<button name="choice" value="${c.key}" class="btn btn-sm ${mine === c.key ? "btn-primary" : "btn-ghost"}">${esc(c.label)}${mine === c.key ? " ✓" : ""}</button>`).join("")}
-      </form>${mine ? `<p class="panel-hint">내 투표: <b>${esc(D.pollChoiceLabel(p, mine))}</b> — 마감 전까지 변경할 수 있습니다.</p>`
+      </form>${mine ? `<p class="panel-hint">내 투표: <b>${esc(D.pollChoiceLabel(p, mine))}</b>, 마감 전까지 변경할 수 있습니다.</p>`
         : isSecret ? `<p class="panel-hint"><b>비밀투표입니다.</b> 한 번 누르면 바꾸실 수 없으니 천천히 고르세요.</p>` : ""}`)
       : "";
     cards.push(`<section class="panel poll-card${open ? "" : " is-closed"}">
@@ -1537,7 +1537,7 @@ export async function polls(ctx) {
         <span class="badge ${open ? "badge-open" : "badge-muted"}">${open ? (p.closes_at ? `~${esc(p.closes_at)}` : "진행 중") : "마감"}</span></div>
       ${p.body ? `<p class="poll-body">${esc(p.body).replace(/\n/g, "<br />")}</p>` : ""}
       ${lv && passed && open ? `<p class="poll-ok">본인확인을 마치셨습니다${
-        lv === 1 && user.verified_how ? ` (${esc(D.verifyHowLabel(user.verified_how))})` : ""} — 투표하실 수 있습니다.</p>` : ""}
+        lv === 1 && user.verified_how ? ` (${esc(D.verifyHowLabel(user.verified_how))})` : ""}, 투표하실 수 있습니다.</p>` : ""}
       ${gate}
       ${voteBtns}
       <div class="poll-results">${choices.map((c) => bar(c.label, c.key, c.cls)).join("")}
@@ -1547,11 +1547,11 @@ export async function polls(ctx) {
         <a class="btn btn-outline btn-sm" href="${base}/admin/polls/${p.id}/minutes">표결 결과 · 의사록</a>
       </span>
       <details class="mini-edit poll-tell"><summary>
-        <span class="mini-edit-hint">회원에게 알리기 — 카톡·문자로 (0원)</span></summary>
-        ${D.pollRosterLink(p) ? `<p class="panel-hint">이 안건은 <b>단톡방에 링크 하나로</b> 받습니다 —
+        <span class="mini-edit-hint">회원에게 알리기, 카톡·문자로 (0원)</span></summary>
+        ${D.pollRosterLink(p) ? `<p class="panel-hint">이 안건은 <b>단톡방에 링크 하나로</b> 받습니다,
           그 링크와 함께 붙일 글은 <a href="${base}/admin/polls/${p.id}/links">투표 링크 보내기</a>
           화면에 있습니다. 아래 글은 <b>로그인해서 투표하실 분</b>께 보내는 글입니다.</p>`
-        : `<p class="panel-hint">아래 글은 <b>단톡방에 통째로</b> 붙이는 글입니다 — 받으신 분은 로그인을 거쳐
+        : `<p class="panel-hint">아래 글은 <b>단톡방에 통째로</b> 붙이는 글입니다, 받으신 분은 로그인을 거쳐
           투표하십니다. 로그인이 어려우신 분들껜 <b>투표 링크 보내기</b>로 한 분씩 보내시면
           비밀번호 없이 바로 투표하십니다. 둘 다 문자 요금 말고는 돈이 들지 않습니다.</p>`}
         <div class="stack-form"><label>보낼 글
@@ -1575,7 +1575,7 @@ export async function polls(ctx) {
           ${pollExtraPick(p, r.total)}
           <button class="btn btn-primary btn-sm">고친 내용 저장</button></form>
           ${r.total && lv ? `<p class="panel-hint">확인 등급을 올리면 <b>이미 들어온 표는 그대로 남습니다.</b>
-            다만 그 표들은 새 등급을 통과하고 들어온 표가 아닙니다 — 등급은 안건을 올릴 때 정하는 편이 맞습니다.</p>` : ""}
+            다만 그 표들은 새 등급을 통과하고 들어온 표가 아닙니다, 등급은 안건을 올릴 때 정하는 편이 맞습니다.</p>` : ""}
         <span class="pill-row">
           ${open ? `<form method="post" action="${base}/admin/polls/${p.id}/close" data-confirm="이 투표를 마감할까요?&#10;마감해도 다시 열 수 있습니다."><input type="hidden" name="_csrf" value="${csrf}" /><button class="btn btn-ghost btn-sm">투표 마감</button></form>`
             : `<form method="post" action="${base}/admin/polls/${p.id}/reopen"><input type="hidden" name="_csrf" value="${csrf}" /><button class="btn btn-ghost btn-sm">다시 열기</button></form>`}
@@ -1593,15 +1593,15 @@ export async function polls(ctx) {
       ${verifyPick(0)}
       ${pollExtraPick(null, 0)}
       <button class="btn btn-primary btn-sm">투표 시작</button></form></div></details>
-    <p class="panel-hint"><a href="${base}/admin/polls/verify">투표 자격 대장 보기</a> —
+    <p class="panel-hint"><a href="${base}/admin/polls/verify">투표 자격 대장 보기</a>,
       지금 ${vTotal}명 중 <b>${vDone}명</b>이 본인확인을 마쳤습니다.</p>` : "";
-  // 목록이 먼저, 글쓰기는 접어 둔다 — 예전에는 '새 안건 올리기' 폼이 화면을 다 먹고
+  // 목록이 먼저, 글쓰기는 접어 둔다, 예전에는 '새 안건 올리기' 폼이 화면을 다 먹고
   // 정작 안건 목록은 그 아래 회색 한 줄이었다.
   const pollList = cards.join("") || emptyCard("poll", "진행 중인 안건이 없습니다",
     isAdmin ? "회비 인상, 축제 참가처럼 회원 뜻을 물어야 하는 일을 안건으로 올리면 결과가 숫자로 남습니다."
       : "상인회에서 물어볼 일이 생기면 여기에 올라옵니다. 올라오면 알림으로 알려 드립니다.");
   const inner = `${flashOf(query)}${createForm}<div class="grow">${pollList}</div>`;
-  // 관리자는 콘솔 차림표를 달고 온다 — 콘솔에서 건너온 화면이라 길이 끊기면 안 된다.
+  // 관리자는 콘솔 차림표를 달고 온다, 콘솔에서 건너온 화면이라 길이 끊기면 안 된다.
   const body = isAdmin
     ? await consoleShell(ctx, { title: "안건 투표",
         sub: "총회에 못 오셔도 폰에서 의견을 남길 수 있습니다. 1인 1표, 마감 전 변경 가능.",
@@ -1611,17 +1611,17 @@ export async function polls(ctx) {
           <p class="pg-sub">총회에 못 오셔도 폰에서 의견을 남길 수 있습니다. 1인 1표, 마감 전 변경 가능.</p></div></div>
         ${inner}</div></section>`;
   return html(layout({ title: "안건 투표", assoc, base, user, body, activeNav: `${base}/polls`, csrf,
-    // '이 글 복사' 는 이 스크립트가 붙어야 동작한다 — 없으면 눌려도 아무 일이 없다.
+    // '이 글 복사' 는 이 스크립트가 붙어야 동작한다, 없으면 눌려도 아무 일이 없다.
     scripts: isAdmin ? `<script src="${assetUrl("/js/super-tabs.js")}" defer></script>` : "" }));
 }
 
 // ================= 투표 자격 대장 =================
 //
-// 총회 안건을 표결에 올릴 때 가장 먼저 나오는 걱정은 하나다 — "그 표를 그 사람이 넣었나".
+// 총회 안건을 표결에 올릴 때 가장 먼저 나오는 걱정은 하나다, "그 표를 그 사람이 넣었나".
 // 본인확인기관(PASS 등)에 붙이면 건당 수십 원에 사업자 심사까지 필요하다. 그래서 여기서는
 // 돈과 심사가 들지 않는 길 셋을 두고, 어느 길로 확인됐는지를 이 대장에 그대로 적는다.
 //
-// ⚠️ 이것은 법이 정한 본인확인이 아니다. 화면에 그렇게 적는다 —
+// ⚠️ 이것은 법이 정한 본인확인이 아니다. 화면에 그렇게 적는다,
 //    관리자가 이걸 "법적 본인인증" 으로 알고 총회 결의의 근거로 삼으면 나중에 다투게 된다.
 export async function adminPollVerify(ctx) {
   const { db, assoc, base, user, csrf, query } = ctx;
@@ -1665,17 +1665,17 @@ export async function adminPollVerify(ctx) {
     <section class="panel">
       <h2 class="panel-title">확인이 붙는 세 가지 길</h2>
       <ol class="vf-ways">
-        <li><b>카카오 계정 연결</b> — 회원이 직접 연결합니다. 카카오 계정은 만들 때 통신사 휴대폰
+        <li><b>카카오 계정 연결</b>, 회원이 직접 연결합니다. 카카오 계정은 만들 때 통신사 휴대폰
           인증을 거치므로, 그 번호가 명부의 번호와 같으면 확인으로 인정됩니다.
           <span class="muted">돈이 들지 않고, 관리자가 할 일도 없습니다.</span></li>
-        <li><b>휴대폰 인증번호</b> — 전자계약 서명이나 인증번호 등급 안건에서 여섯 자리 번호를
+        <li><b>휴대폰 인증번호</b>, 전자계약 서명이나 인증번호 등급 안건에서 여섯 자리 번호를
           입력해 통과한 분은 자동으로 확인됩니다. <span class="muted">보낼 때만 건당 발송비가 듭니다.</span></li>
-        <li><b>관리자 확인</b> — 총회 접수대에서 얼굴을 보고 확인하신 뒤 아래에서 눌러 주시면 됩니다.
+        <li><b>관리자 확인</b>, 총회 접수대에서 얼굴을 보고 확인하신 뒤 아래에서 눌러 주시면 됩니다.
           <span class="muted">누가 언제 확인했는지 기록에 남습니다.</span></li>
       </ol>
       <p class="honest-line">이 확인은 법이 정한 본인확인기관(PASS·아이핀 등)의 인증이 아닙니다.
         총회 결의의 근거로 쓰실 때는 서면 위임장·참석 명부를 함께 갖추시는 편이 안전합니다.</p>
-      <p class="panel-hint"><b>단톡방 링크로 받는 안건</b>은 이 확인과 별개입니다 — 그 길은
+      <p class="panel-hint"><b>단톡방 링크로 받는 안건</b>은 이 확인과 별개입니다, 그 길은
         아래 표의 <b>가게 상호 · 회원 성함 · 번호 뒷 네 자리</b> 셋이 맞는지만 봅니다.
         "명부와 맞지 않는다" 는 연락을 받으시면 그분 줄의 상호와 성함이 간판과 같은지 보세요.</p>
     </section>
@@ -1698,7 +1698,7 @@ export async function adminPollVerify(ctx) {
 // 카톡으로 보내고, 잃어버리셨다고 다시 요청이 오고, 그러는 사이 마감이 지난다.
 // 회원이 100곳이면 그 왕복이 100번이라 결국 아무도 투표하지 않는다.
 //
-// 그래서 사진 요청 링크와 같은 방식을 쓴다 — **그 사람의 그 안건 한 표만** 여는 서명된 링크.
+// 그래서 사진 요청 링크와 같은 방식을 쓴다, **그 사람의 그 안건 한 표만** 여는 서명된 링크.
 // 카카오 설정도, 알림톡 심사도, 비밀번호도 필요 없다. 문자 한 통이면 끝난다.
 // ── 단톡방 링크 하나: 먼저 명부와 맞는지 본다 ────────────────────────────
 //
@@ -1710,7 +1710,7 @@ export async function adminPollVerify(ctx) {
 // 여기서 상호 · 대표자 성함 · 전화번호 뒷 네 자리를 상인회 명부와 맞춰 보고, 셋이 다 맞는
 // 분께만 그 자리에서 **두 시간짜리** 표 링크를 드린다.
 //
-// 정직한 한계 — 이것은 법이 정한 본인확인이 아니다. 간판을 보고 상호와 성함을 알아낸 사람이
+// 정직한 한계, 이것은 법이 정한 본인확인이 아니다. 간판을 보고 상호와 성함을 알아낸 사람이
 // 번호 뒷자리를 맞히면 들어올 수 있다(그래서 틀린 횟수를 세어 여덟 번에서 잠근다).
 // 다툴 안건이면 종이 투표와 참석 명부를 함께 갖추셔야 한다. 화면에 그대로 적는다.
 export async function rosterVotePage(ctx) {
@@ -1768,7 +1768,7 @@ export async function rosterVotePage(ctx) {
     ${lv >= 1 ? "" : `<p class="auth-note">가입하거나 비밀번호를 만드실 필요가 없습니다.
       아래 세 칸이 상인회 명부와 맞으면 바로 투표 화면이 열립니다.</p>`}
     ${form}
-    <p class="honest-line">이것은 <b>법이 정한 본인확인이 아닙니다.</b> 상인회 명부와 맞는지만 봅니다 —
+    <p class="honest-line">이것은 <b>법이 정한 본인확인이 아닙니다.</b> 상인회 명부와 맞는지만 봅니다,
       다투게 될 안건이라면 종이 투표와 참석 명부를 함께 갖추셔야 합니다.
       명부와 다르면 상인회에 연락해 등록된 상호·성함·번호를 확인해 주세요.</p>`,
     `${p.title} · 안건 투표`);
@@ -1791,11 +1791,11 @@ export async function votePage(ctx) {
   const mine = await D.userVote(db, p.id, u.id);
   const here = `${base}/vote/${encodeURIComponent(token)}`;
   const lv = D.pollVerifyLevel(p);
-  // 비밀 안건은 '무엇' 이 아니라 '넣으셨나' 만 안다 — 그 줄의 choice 는 빈 칸이다.
+  // 비밀 안건은 '무엇' 이 아니라 '넣으셨나' 만 안다, 그 줄의 choice 는 빈 칸이다.
   const secret = D.pollIsSecret(p);
   const didVote = secret ? await D.userHasVoted(db, p.id, u.id) : !!mine;
 
-  // 인증번호 등급은 이 길로 열지 않는다. 단추를 만들지 않고, 왜 안 되는지를 적는다 —
+  // 인증번호 등급은 이 길로 열지 않는다. 단추를 만들지 않고, 왜 안 되는지를 적는다,
   // 없는 단추는 고장으로 보이고, 고장으로 보이면 그분은 전화를 건다.
   const body = lv === 2
     ? `<p class="auth-note">이 안건은 <b>휴대폰 인증번호로 본인확인</b>을 하셔야 투표하실 수 있습니다.
@@ -1812,7 +1812,7 @@ export async function votePage(ctx) {
           ${D.pollChoices(p).map((c) =>
             `<button name="choice" value="${c.key}" class="btn ${mine === c.key ? "btn-primary" : "btn-outline"}">${esc(c.label)}${mine === c.key ? " ✓" : ""}</button>`).join("")}
         </form>
-        ${mine ? `<p class="auth-note">지금 <b>${esc(D.pollChoiceLabel(p, mine))}</b> 로 되어 있습니다 — 마감 전까지 다시 눌러 바꾸실 수 있습니다.</p>`
+        ${mine ? `<p class="auth-note">지금 <b>${esc(D.pollChoiceLabel(p, mine))}</b> 로 되어 있습니다, 마감 전까지 다시 눌러 바꾸실 수 있습니다.</p>`
           : secret ? `<p class="auth-note"><b>비밀투표입니다.</b> 하나를 누르시면 그 자리에서 기록되고,
               누가 무엇을 골랐는지는 어디에도 남지 않습니다. 대신 <b>바꾸실 수 없으니</b> 천천히 고르세요.</p>`
           : `<p class="auth-note">하나를 눌러 주시면 그 자리에서 기록됩니다. 마감 전까지 바꾸실 수 있습니다.</p>`}`;
@@ -1831,7 +1831,7 @@ export async function votePage(ctx) {
 
 // ── 관리자: 사람마다 링크를 만들어 문자로 보낸다 ──────────────────────────
 //
-// 한 곳당 한 줄. 휴대폰에서 열면 '문자로 보내기' 가 문자 앱을 글과 링크가 채워진 채로 연다 —
+// 한 곳당 한 줄. 휴대폰에서 열면 '문자로 보내기' 가 문자 앱을 글과 링크가 채워진 채로 연다,
 // 복사도 심사도 필요 없고, 문자 요금만 회장님 휴대폰으로 나간다.
 // 여기에 '모두 복사' 를 두지 않는 이유가 있다: 링크는 사람마다 다르고, 한 덩어리로 복사하면
 // 단톡방에 통째로 붙이게 된다. 그러면 아무나 남의 표를 누를 수 있다.
@@ -1866,7 +1866,7 @@ export async function adminPollLinks(ctx) {
         : '<span class="badge badge-wait">아직</span>'}</td>
     </tr>`).join("")}</tbody></table></div>` : `<p class="panel-hint">아직 회원이 없습니다.</p>`;
 
-  // 단톡방에 뿌리는 링크 하나. 안건에 그 길을 켜 두셨을 때만 보인다 —
+  // 단톡방에 뿌리는 링크 하나. 안건에 그 길을 켜 두셨을 때만 보인다,
   // 안 켠 안건에 링크를 보여 주면 올리시고, 올린 링크는 "명부 대조로 투표하지 않습니다" 만 띄운다.
   const rosterOn = D.pollRosterLink(p);
   const groupUrl = rosterOn
@@ -1894,14 +1894,14 @@ export async function adminPollLinks(ctx) {
         이 안건은 '${esc(D.POLL_VERIFY[lv].label)}' 로 올리셨는데, 명부 대조는 본인확인이 아니라
         그 등급을 대신할 수 없습니다. 단톡방 링크로 받으시려면 <a href="${base}/polls">안건 고치기</a>에서
         투표 자격을 '확인 없음' 으로 내리셔야 합니다.</p>` : ""}
-      <p class="honest-line">명부와 맞는지만 봅니다 — <b>법이 정한 본인확인이 아닙니다.</b>
+      <p class="honest-line">명부와 맞는지만 봅니다, <b>법이 정한 본인확인이 아닙니다.</b>
         간판을 보고 상호와 성함을 아는 사람이 번호 뒷자리를 맞히면 들어올 수 있어, 여덟 번 틀리면
         한 시간 잠깁니다. 다툴 안건이면 종이 투표와 참석 명부를 함께 갖추셔야 합니다.</p>
-      <p class="panel-hint">명부에 상호나 성함이 간판과 다르게 적혀 있으면 그분은 못 들어오십니다 —
+      <p class="panel-hint">명부에 상호나 성함이 간판과 다르게 적혀 있으면 그분은 못 들어오십니다,
         <a href="${base}/admin/polls/verify">투표 자격 대장</a>에서 지금 적혀 있는 상호·성함·번호를
         보실 수 있습니다.</p>
     </section>` : `<section class="panel">
-      <h2 class="panel-title">단톡방에 링크 하나로 받기 — 꺼져 있습니다</h2>
+      <h2 class="panel-title">단톡방에 링크 하나로 받기, 꺼져 있습니다</h2>
       <p class="panel-hint">지금은 사람마다 다른 링크를 1:1 로 보내셔야 합니다.
         <a href="${base}/polls">안건 투표</a> 화면의 '안건 고치기' 에서
         <b>단톡방에 링크 하나로 받기</b>를 켜시면 여기에 올릴 링크가 생깁니다.</p>
@@ -1913,15 +1913,15 @@ export async function adminPollLinks(ctx) {
       <div class="panel-head"><h2 class="panel-title">${made.length}명 중 ${done}명 투표함</h2>
         <span class="badge ${done >= made.length ? "badge-ok" : "badge-muted"}">${made.length ? Math.round((done / made.length) * 100) : 0}%</span></div>
       <p class="panel-hint">아래 표의 링크는 <b>사람마다 다릅니다</b>${rosterOn
-        ? " — 위의 단톡방 링크와 다른 것입니다." : "."} 그 링크를 누른 분은 로그인 없이 바로
-        투표하십니다 — 비밀번호를 만들어 드리거나 카카오를 설정할 필요가 없습니다.
+        ? ", 위의 단톡방 링크와 다른 것입니다." : "."} 그 링크를 누른 분은 로그인 없이 바로
+        투표하십니다, 비밀번호를 만들어 드리거나 카카오를 설정할 필요가 없습니다.
         <b>문자 요금 말고는 돈이 들지 않습니다.</b></p>
       <p class="honest-line"><b>아래 링크들은 단톡방에 올리지 마세요.</b> 하나가 한 사람의 표라서,
         여럿이 보는 곳에 올리면 아무나 남의 표를 누를 수 있습니다. 1:1 카톡이나 문자로
         한 분씩 보내 주세요. 링크는 30일 뒤에 스스로 닫힙니다.${rosterOn
         ? " (단톡방에 올리실 것은 <b>위의 링크 하나</b>입니다)" : ""}</p>
       ${lv === 2 ? `<p class="honest-line">이 안건은 <b>인증번호 등급</b>이라 링크로는 투표되지 않습니다.
-        링크를 누르면 로그인하라는 안내가 뜹니다 — 등급을 내리시거나 이 화면을 쓰지 마세요.</p>` : ""}
+        링크를 누르면 로그인하라는 안내가 뜹니다, 등급을 내리시거나 이 화면을 쓰지 마세요.</p>` : ""}
     </section>
     <section class="panel"><h2 class="panel-title">회원 ${made.length}명</h2>
       <p class="panel-hint">아직 안 넣으신 분이 위로 올라옵니다.</p>${table}</section>`;
@@ -1938,15 +1938,15 @@ export async function adminPollLinks(ctx) {
 
 // ================= 투표 결의서 · 명세 (의사록에 붙이는 종이) =================
 //
-// 왜 필요한가 —— 화면에는 합계만 있었다. "찬성 12표 · 반대 3표 · 총 15명".
+// 왜 필요한가 -- 화면에는 합계만 있었다. "찬성 12표 · 반대 3표 · 총 15명".
 // 그런데 총회 의사록에 붙는 것은 합계가 아니라 **명세**다. 누가, 무엇에, 어떻게 확인된
 // 상태로 표를 넣었는지가 줄로 적혀 있어야 나중에 "그 표결은 유효했나" 에 답할 수 있다.
 // 데이터는 처음부터 갖고 있었는데 꺼내 놓지 않아서, 총무가 쓸 수 없는 상태였다.
 //
-// 장 구성 —— 세 덩어리를 각각 완결된 A4 로 찍는다. 흩어져도 장마다 안건 이름이 붙는다.
-//   ① 결의서 한 장 — 숫자와 과반 계산, 확인 내역, 고지, 서명란
-//   ② 투표 명세 — 사람마다 한 줄
-//   ③ 미투표자 명단 — 총무가 전화를 돌릴 종이 (전화번호 포함)
+// 장 구성 -- 세 덩어리를 각각 완결된 A4 로 찍는다. 흩어져도 장마다 안건 이름이 붙는다.
+//   ① 결의서 한 장, 숫자와 과반 계산, 확인 내역, 고지, 서명란
+//   ② 투표 명세, 사람마다 한 줄
+//   ③ 미투표자 명단, 총무가 전화를 돌릴 종이 (전화번호 포함)
 const MN_VOTE_ROWS = 18;      // 명세 한 장에 들어가는 줄
 const MN_LEFT_ROWS = 24;      // 미투표자 한 장에 들어가는 줄 (칸이 적어 더 들어간다)
 
@@ -1968,7 +1968,7 @@ export async function adminPollMinutes(ctx) {
     D.pollVerifyBreakdown(db, p.id),
   ]);
   const eligible = votes.length + left.length;          // 투표권자 = 넣은 사람 + 안 넣은 사람
-  // 비밀 안건은 사람 줄에 선택이 없다 — 숫자는 이름 없는 표에서 센다.
+  // 비밀 안건은 사람 줄에 선택이 없다, 숫자는 이름 없는 표에서 센다.
   // (그래서 이 종이에는 합계만 적히고, 누가 무엇을 골랐는지 적을 줄이 아예 없다)
   const secret = D.pollIsSecret(p);
   const r = await D.pollResults(db, p.id, p);
@@ -1979,7 +1979,7 @@ export async function adminPollMinutes(ctx) {
   const tally = { yes: r.yes, no: r.no, abstain: r.abstain };
   const cast = votes.length;
   const pctOf = (n, d) => (d ? Math.round((n / d) * 1000) / 10 : 0);
-  // 과반은 '넘는 것' 이다 — 10명 중 5표는 과반이 아니다. 여기서 반올림하면 부결이 가결이 된다.
+  // 과반은 '넘는 것' 이다, 10명 중 5표는 과반이 아니다. 여기서 반올림하면 부결이 가결이 된다.
   const majorityOf = (n, d) => d > 0 && n * 2 > d;
 
   const lv = D.pollVerifyLevel(p);
@@ -1999,27 +1999,27 @@ export async function adminPollMinutes(ctx) {
       ${numRow("미투표", `${left.length}명`, left.length ? "명단은 뒤 장에 있습니다" : "")}
     </table>
     ${isElection ? (() => {
-      // 최다 득표. 같은 표가 둘 이상이면 **고르지 않는다** — 종이가 한 사람을 적으면
+      // 최다 득표. 같은 표가 둘 이상이면 **고르지 않는다**, 종이가 한 사람을 적으면
       // 그게 곧 결정으로 읽히는데, 동점은 정관이 정한 방법으로 가려야 하는 일이다.
       const top = Math.max(0, ...choices.map((c) => Number(r[c.key]) || 0));
       const tops = choices.filter((c) => (Number(r[c.key]) || 0) === top && top > 0);
       return `<table class="mn-tbl mn-maj">
       <tr><th>최다 득표</th><td>${tops.length === 1
         ? `<b>${esc(tops[0].label)}</b> ${top}표 / 참여 ${cast}명`
-        : tops.length > 1 ? `<b>동점</b> — ${esc(tops.map((c) => c.label).join(" · "))} 각 ${top}표`
+        : tops.length > 1 ? `<b>동점</b>, ${esc(tops.map((c) => c.label).join(" · "))} 각 ${top}표`
         : "들어온 표가 없습니다"}</td></tr>
       <tr><th>참여자 과반</th><td>${tops.length === 1
-        ? `${esc(tops[0].label)} ${top}표 / 참여 ${cast}명 — <b>${majorityOf(top, cast) ? "넘었습니다" : "넘지 못했습니다"}</b>`
+        ? `${esc(tops[0].label)} ${top}표 / 참여 ${cast}명, <b>${majorityOf(top, cast) ? "넘었습니다" : "넘지 못했습니다"}</b>`
         : "최다 득표가 가려지지 않아 판단하지 않습니다"}</td></tr>
     </table>`;
     })() : `<table class="mn-tbl mn-maj">
-      <tr><th>참여자 과반</th><td>찬성 ${tally.yes}표 / 참여 ${cast}명 —
+      <tr><th>참여자 과반</th><td>찬성 ${tally.yes}표 / 참여 ${cast}명,
         <b>${majorityOf(tally.yes, cast) ? "넘었습니다" : "넘지 못했습니다"}</b></td></tr>
-      <tr><th>투표권자 과반</th><td>찬성 ${tally.yes}표 / 투표권자 ${eligible}명 —
+      <tr><th>투표권자 과반</th><td>찬성 ${tally.yes}표 / 투표권자 ${eligible}명,
         <b>${majorityOf(tally.yes, eligible) ? "넘었습니다" : "넘지 못했습니다"}</b></td></tr>
     </table>`}
     <p class="mn-line">${isElection ? "당선·낙선" : "가결·부결"}은 <b>상인회 정관이 정한 기준</b>으로 판단해 주세요.
-      이 종이는 숫자와 과반 여부만 적습니다 — 어느 기준을 쓰는지는 정관에 있습니다.</p>
+      이 종이는 숫자와 과반 여부만 적습니다, 어느 기준을 쓰는지는 정관에 있습니다.</p>
     <table class="mn-tbl mn-vf">
       <thead><tr><th>표를 받을 때의 본인확인</th><th>표 수</th></tr></thead>
       <tbody>
@@ -2033,10 +2033,10 @@ export async function adminPollMinutes(ctx) {
     </table>
     <p class="mn-line mn-warn">이 확인은 <b>법이 정한 본인확인기관(PASS·아이핀 등)의 인증이 아닙니다.</b>
       카카오 계정의 번호가 명부와 맞는지, 휴대폰으로 보낸 번호를 실제로 받았는지, 관리자가
-      얼굴을 보고 확인했는지 — 셋뿐입니다.${breakdown.link ? ` 그중 <b>문자 링크로 들어온 ${breakdown.link}표</b>는
+      얼굴을 보고 확인했는지, 셋뿐입니다.${breakdown.link ? ` 그중 <b>문자 링크로 들어온 ${breakdown.link}표</b>는
       가장 약합니다: 링크를 받은 번호는 그분의 번호이지만, 링크 자체는 남에게 넘길 수 있습니다.` : ""}${
       breakdown.roster ? ` <b>명부 대조로 들어온 ${breakdown.roster}표</b>는 상호·대표자 성함·전화번호 뒷
-      네 자리가 명부와 맞은 표입니다 — 간판을 보고 상호와 성함을 아는 사람이 뒷자리를 맞히면
+      네 자리가 명부와 맞은 표입니다, 간판을 보고 상호와 성함을 아는 사람이 뒷자리를 맞히면
       통과할 수 있으니, 이것도 본인확인이 아닙니다.` : ""}
       결의의 근거로 쓰실 때는 서면 위임장·참석 명부를 함께 갖추시는 편이 안전합니다.</p>
     <table class="mn-tbl mn-meta">
@@ -2045,11 +2045,11 @@ export async function adminPollMinutes(ctx) {
       <tr><th>투표 자격</th><td>${esc(D.POLL_VERIFY[lv].label)}${
         D.pollRosterLink(p) ? " · 단톡방 링크 + 명부 대조" : ""}</td></tr>
       <tr><th>표결 방식</th><td>${secret
-        ? "<b>비밀투표</b> — 누가 무엇을 골랐는지는 기록에 없습니다. 참여하신 분 명단만 남습니다."
-        : "공개투표 — 누가 무엇을 골랐는지 뒤 장의 명세에 적혀 있습니다."}</td></tr>
+        ? "<b>비밀투표</b>, 누가 무엇을 골랐는지는 기록에 없습니다. 참여하신 분 명단만 남습니다."
+        : "공개투표, 누가 무엇을 골랐는지 뒤 장의 명세에 적혀 있습니다."}</td></tr>
       <tr><th>뽑은 시각</th><td>${esc(kstStamp(new Date().toISOString()))}</td></tr>
     </table>
-    ${open ? `<p class="mn-line mn-warn">아직 <b>마감하지 않은</b> 안건입니다 — 지금 뽑은 숫자는 바뀔 수 있습니다.</p>` : ""}
+    ${open ? `<p class="mn-line mn-warn">아직 <b>마감하지 않은</b> 안건입니다, 지금 뽑은 숫자는 바뀔 수 있습니다.</p>` : ""}
     ${secret ? `<p class="mn-line mn-warn"><b>비밀에도 한계가 있습니다.</b> 참여하신 분이 한두 분일 때에는
       숫자만으로 그분의 선택이 드러나고, 마감 전에 이 화면을 자꾸 열어 숫자가 늘어나는 것을
       지켜보면 누가 무엇을 넣었는지 짐작할 수 있습니다. <b>마감한 뒤에 한 번만 뽑으시고</b>,
@@ -2072,7 +2072,7 @@ export async function adminPollMinutes(ctx) {
     const cols = secret ? 5 : 6;
     voteSheets.push(`<div class="paper mn-paper" style="width:794px;height:1123px">
       ${mnHead(assoc, p, secret ? "투표 참여자 명단" : "투표 명세", i + 1, votePages)}
-      ${secret ? `<p class="mn-line"><b>비밀투표입니다.</b> 누가 무엇을 골랐는지는 적지 않습니다 —
+      ${secret ? `<p class="mn-line"><b>비밀투표입니다.</b> 누가 무엇을 골랐는지는 적지 않습니다,
         이 장은 <b>누가 참여했는지</b>만 남기는 종이입니다. 찬반 숫자는 앞 장에 있습니다.</p>` : ""}
       <table class="mn-tbl mn-list"><thead><tr>
         <th>연번</th><th>성명</th><th>가게</th>${secret ? "" : "<th>선택</th>"}<th>본인확인</th><th>투표 시각</th>
@@ -2122,7 +2122,7 @@ export async function adminPollMinutes(ctx) {
     + `<style>@media print{@page{size:A4;margin:0}body{background:#fff}}</style>`);
 }
 
-// 엑셀에서 정리하실 분을 위해 — 명세와 미투표자를 한 파일에 담는다.
+// 엑셀에서 정리하실 분을 위해, 명세와 미투표자를 한 파일에 담는다.
 // 두 파일로 나누면 둘 중 하나를 잃어버린 채로 정리하게 된다.
 export async function adminPollMinutesCsv(ctx) {
   const { db, assoc } = ctx;
@@ -2131,7 +2131,7 @@ export async function adminPollMinutesCsv(ctx) {
   const [votes, left] = await Promise.all([
     D.listPollVotes(db, p.id), D.listPollNonVoters(db, p.id, assoc.id),
   ]);
-  // 비밀 안건이면 '선택' 칸을 빈 칸으로 둔다 — 칸을 지우면 엑셀에서 열이 밀려 미투표자
+  // 비밀 안건이면 '선택' 칸을 빈 칸으로 둔다, 칸을 지우면 엑셀에서 열이 밀려 미투표자
   // 줄과 어긋나고, 채우면 비밀이 아니다. 머리글에 왜 비었는지를 적는다.
   const secret = D.pollIsSecret(p);
   const lines = [
@@ -2144,7 +2144,7 @@ export async function adminPollMinutesCsv(ctx) {
       m.phone ? D.formatPhone(m.phone) : ""]),
   ];
   const csv = "﻿" + lines.map((r) => r.map(csvCell).join(",")).join("\r\n");
-  // 파일 이름에 안건 제목을 넣지 않는다 — 한글 파일명은 브라우저마다 처리가 갈려 깨진다.
+  // 파일 이름에 안건 제목을 넣지 않는다, 한글 파일명은 브라우저마다 처리가 갈려 깨진다.
   return text(csv, 200, { "content-type": "text/csv; charset=utf-8",
     "content-disposition": `attachment; filename="poll_${assoc.slug}_${p.id}.csv"`,
     "cache-control": "no-store" });
@@ -2155,7 +2155,7 @@ export async function board(ctx) {
   const { db, assoc, base, user, query, csrf } = ctx;
   const page = parseInt(query.get("page") || "1", 10) || 1;
   const q = (query.get("q") || "").trim().slice(0, 60);
-  // 임원인가 — 회장은 표시가 없어도 늘 임원으로 본다
+  // 임원인가, 회장은 표시가 없어도 늘 임원으로 본다
   const officer = D.canSeeOfficer(user);
   const { items, total, page: cur, pages } = await D.listPostsPaged(db, assoc.id, { page, q: q || null, officer });
   const rows = items.length ? items.map((p) => {
@@ -2166,7 +2166,7 @@ export async function board(ctx) {
       <a href="${base}/board/${p.id}" class="board-title">${p.audience === "officer" ? `<span class="board-only">임원</span> ` : ""}${esc(p.title)}${cnt ? ` <span class="board-clip">사진 ${cnt}</span>` : ""}</a>
       <span class="board-meta">${esc(p.author_name || "(탈퇴)")} · ${esc(kstDate(p.created_at, "."))}${p.comment_count ? ` · 댓글 ${p.comment_count}` : ""}</span></li>`;
   }).join("") : `<li class="empty">${q ? "검색 결과가 없습니다." : "아직 게시글이 없습니다."}</li>`;
-  // 목록이 먼저, 글쓰기는 접어 둔다 — 예전에는 폼이 화면을 다 먹고 목록은 그 아래 한 줄이었다.
+  // 목록이 먼저, 글쓰기는 접어 둔다, 예전에는 폼이 화면을 다 먹고 목록은 그 아래 한 줄이었다.
   const body = `<section class="section pubpage"><div class="container">
     <div class="pg-head"><div><h1 class="pg-title">회원 게시판</h1>
       <p class="pg-sub">상인회 회원끼리 쓰는 공간입니다. 글 ${total}개${officer ? " · <b>임원 전용 글까지 보고 있습니다</b>" : ""}</p></div></div>
@@ -2200,7 +2200,7 @@ export async function postDetail(ctx) {
   const { db, assoc, base, user, params, query, csrf } = ctx;
   const p = await D.getPost(db, Number(params.id));
   if (!p || p.association_id !== assoc.id) return notFoundResponse(ctx);
-  // 목록에서 걸러 냈어도 주소를 직접 치면 열린다 — 여기서 한 번 더 막는다.
+  // 목록에서 걸러 냈어도 주소를 직접 치면 열린다, 여기서 한 번 더 막는다.
   // 없는 글처럼 답한다: "임원 전용입니다" 라고 알려 주면 '무슨 글이 있다' 는 사실이 새어 나간다.
   if (p.audience === "officer" && !D.canSeeOfficer(user)) return notFoundResponse(ctx);
   const comments = await D.listComments(db, p.id);
@@ -2217,7 +2217,7 @@ export async function postDetail(ctx) {
   const body = `<section class="section page-top"><div class="container narrow">
     <a href="${base}/board" class="back-link">← 게시판</a>
     <div class="article-head">${p.pinned ? `<span class="notice-tag tag-important">고정</span>` : ""}<time>${esc(kstStamp(p.created_at))}</time></div>
-    ${p.audience === "officer" ? `<p class="post-only">임원만 볼 수 있는 글입니다 — 일반 회원에게는 목록에도 안 보입니다.</p>` : ""}
+    ${p.audience === "officer" ? `<p class="post-only">임원만 볼 수 있는 글입니다, 일반 회원에게는 목록에도 안 보입니다.</p>` : ""}
     <h1 class="article-title">${esc(p.title)}</h1>
     <p class="post-author">작성자: ${esc(p.author_name || "(탈퇴)")}${p.updated_at ? ` · <span class="post-edited">수정됨</span>` : ""}</p>
     <div class="article-body">${esc(p.body).replace(/\n/g, "<br />")}</div>
@@ -2264,7 +2264,7 @@ export async function editPost(ctx) {
 // 뿌릴 링크·QR 에 쓸 **절대** 주소.
 //
 // 상대 주소("/t/…")를 QR 에 넣으면 카메라로 비춰도 아무 데도 가지 않는다. 그런데 화면에는
-// 멀쩡한 QR 이 그려지므로 아무도 눈치채지 못한다 — 종이를 다 인쇄해 붙인 뒤에야 안다.
+// 멀쩡한 QR 이 그려지므로 아무도 눈치채지 못한다, 종이를 다 인쇄해 붙인 뒤에야 안다.
 // 그래서 모르면 비워 두지 않고, 지금 들어온 요청의 주소를 쓴다. 그건 언제나 맞는 값이다.
 //   ① 상인회 개별 도메인 → ② 운영사가 정해 둔 PUBLIC_ORIGIN → ③ 지금 이 요청의 주소
 function consentOrigin(ctx) {
@@ -2279,14 +2279,14 @@ function consentOrigin(ctx) {
 // 로그인도 사전 등록도 없다. 링크(또는 QR)를 받은 사장님이 그 자리에서 적고 서명한다.
 //
 // 이 화면을 여는 사람은 가게에서 일하다 단톡방 링크를 누른 40~60대 사장님이다.
-// 그래서 한 화면에 한 가지만 묻고, 설명을 길게 쓰지 않는다 — 길면 그 자리에서 닫는다.
+// 그래서 한 화면에 한 가지만 묻고, 설명을 길게 쓰지 않는다, 길면 그 자리에서 닫는다.
 export async function consentForm(ctx) {
   const { db, env, assoc, base, params, query, csrf } = ctx;
   const f = await D.getConsentFormByToken(db, params.token, assoc.id);
   if (!f) return notFoundResponse(ctx);
   const opts = CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
 
-  // 닫아 둔 링크. 404 로 보내지 않는다 — 사장님은 자기가 잘못 눌렀다고 생각하게 된다.
+  // 닫아 둔 링크. 404 로 보내지 않는다, 사장님은 자기가 잘못 눌렀다고 생각하게 된다.
   if (!f.enabled) {
     const shut = `<section class="section page-top"><div class="container narrow">
       <div class="empty-card"><b>지금은 동의서를 받지 않습니다</b>
@@ -2365,7 +2365,7 @@ export function registerForm(ctx) {
 
 // ================= 명부 붙여넣기로 회원 한 번에 등록 =================
 //
-// GET 과 POST 를 **둘 다 여기서** 받습니다. 이 화면의 본체가 '미리보기' 이기 때문입니다 —
+// GET 과 POST 를 **둘 다 여기서** 받습니다. 이 화면의 본체가 '미리보기' 이기 때문입니다,
 // 붙여넣은 명부를 어떻게 읽었는지(전화번호를 어떻게 고쳤는지, 업종을 어디로 묶었는지)를
 // 표로 보여 준 다음에 넣습니다. 미리보기는 아무것도 바꾸지 않으므로 화면 쪽 일이고,
 // 실제로 쓰는 일(importMemberRows)만 api.js 가 합니다. 두 파일의 방향은 그대로입니다.
@@ -2384,11 +2384,11 @@ export async function adminMembersImport(ctx) {
     const parsed = parseMemberRoster(text, { prefix });
     if (parsed.error) err = parsed.error;
     else {
-      // 머리글 없이 붙여넣어 칸을 내용으로 알아낸 경우 — 표 위에 적어 줍니다.
+      // 머리글 없이 붙여넣어 칸을 내용으로 알아낸 경우, 표 위에 적어 줍니다.
       guessed = parsed.inferred ? describeColumns(parsed.inferred) : null;
       rows = markExisting(parsed.rows, (await D.listAllBusinesses(db, assoc.id)).map((b) => b.name));
       // 미리보기에서 본 것과 넣는 것이 같은 줄이어야 합니다. 그래서 넣을 때도 같은 글자를
-      // 다시 읽습니다 — 화면이 보낸 '이미 해석된 값' 을 믿지 않습니다.
+      // 다시 읽습니다, 화면이 보낸 '이미 해석된 값' 을 믿지 않습니다.
       if (confirm) done = await importMemberRows(ctx, rows);
     }
   }
@@ -2416,17 +2416,17 @@ export async function adminMembersImport(ctx) {
 
   const inner = `
     ${done ? `<div class="flash flash-ok"><b>${done.made}곳을 등록했습니다.</b>
-      ${done.skipped ? `이미 있던 ${done.skipped}곳은 건너뛰었습니다. ` : ""}${done.failed ? `${done.failed}곳은 넣지 못했습니다 — 아래 표에서 확인해 주세요. 그대로 다시 붙여넣으면 그 줄부터 들어갑니다. ` : ""}이제 모두 <b>${haveN}곳</b>입니다.</div>
+      ${done.skipped ? `이미 있던 ${done.skipped}곳은 건너뛰었습니다. ` : ""}${done.failed ? `${done.failed}곳은 넣지 못했습니다, 아래 표에서 확인해 주세요. 그대로 다시 붙여넣으면 그 줄부터 들어갑니다. ` : ""}이제 모두 <b>${haveN}곳</b>입니다.</div>
       <p class="panel-hint"><b>다음은 지도 연결입니다.</b> 한 번 붙여 두면 지도 위 핀·가게 대표번호·도로명주소·
         대표사진 가져오기가 함께 열립니다. <a class="btn btn-sm btn-cta" href="${base}/admin/members/map">지도에 한꺼번에 연결 →</a></p>
-      <p class="panel-hint">그다음은 사진과 영업시간입니다 — 사장님께 요청 링크를 보내면 로그인 없이 폰에서 직접 올려 주십니다.</p>` : ""}
+      <p class="panel-hint">그다음은 사진과 영업시간입니다, 사장님께 요청 링크를 보내면 로그인 없이 폰에서 직접 올려 주십니다.</p>` : ""}
 
     <section class="panel">
       <h2 class="panel-title">엑셀 명부를 그대로 붙여넣기</h2>
       <p class="panel-hint">엑셀에서 칸을 통째로 복사(Ctrl+C)한 뒤 아래에 붙여넣으세요(Ctrl+V).
-        <b>머리글 줄은 없어도 됩니다</b> — 없으면 칸의 내용을 보고 무슨 칸인지 알아내고, 어떻게 읽었는지
+        <b>머리글 줄은 없어도 됩니다</b>, 없으면 칸의 내용을 보고 무슨 칸인지 알아내고, 어떻게 읽었는지
         미리보기 위에 적어 드립니다. 머리글을 넣으면 <b>상호 · 대표자 · 전화번호 · 주소 · 업종</b> 순서가
-        아니어도 되고, 없는 칸이 있어도 됩니다 — <b>상호</b> 한 칸만 있으면 넣을 수 있습니다.
+        아니어도 되고, 없는 칸이 있어도 됩니다, <b>상호</b> 한 칸만 있으면 넣을 수 있습니다.
         한 번에 ${IMPORT_MAX}줄까지.</p>
       ${err ? `<div class="flash flash-err">${esc(err)}</div>` : ""}
       <form method="post" action="${base}/admin/members/import" class="stack-form" data-once>
@@ -2448,7 +2448,7 @@ export async function adminMembersImport(ctx) {
         ${dupN ? `<span class="badge badge-muted">${dupN}곳 이미 있음</span>` : ""}
         ${badN ? `<span class="badge badge-wait">${badN}곳 확인 필요</span>` : ""}</h2>
       <ul class="roster-notes">
-        ${guessed ? `<li><b>머리글이 없어서 칸의 내용을 보고 읽었습니다 — ${esc(guessed.join(" · "))}.</b>
+        ${guessed ? `<li><b>머리글이 없어서 칸의 내용을 보고 읽었습니다, ${esc(guessed.join(" · "))}.</b>
           맞는지 아래 표를 한 번만 훑어 주세요. 틀렸으면 명부 맨 위에
           <code>상호&#9;대표자&#9;전화번호&#9;주소&#9;업종</code> 한 줄을 넣고 다시 붙여넣으면 그대로 읽습니다.</li>` : ""}
         ${fixedN ? `<li><b>전화번호 ${fixedN}개의 맨 앞 0 을 되살렸습니다.</b>
@@ -2456,10 +2456,10 @@ export async function adminMembersImport(ctx) {
           그대로 두면 저장은 되는데 <b>손님이 걸었을 때만 안 걸립니다</b>.</li>` : ""}
         <li><b>휴대폰은 사장님 계정에만 넣고, 가게 페이지에는 안 띄웁니다.</b>
           명부의 번호는 대표자 개인 번호입니다. 손님 화면에 그대로 걸면 개인 번호를 인터넷에 올리는 것이 됩니다.
-          손님이 볼 가게 대표번호는 나중에 <b>지도에서 찾아</b> 채웁니다 — 그건 원래 공개된 번호입니다.</li>
+          손님이 볼 가게 대표번호는 나중에 <b>지도에서 찾아</b> 채웁니다, 그건 원래 공개된 번호입니다.</li>
         <li><b>업종은 손님 화면의 일곱 분류로 묶었습니다.</b> 위 표의 <code>원래 업종 → 분류</code> 를 봐 주세요.
           다르게 하고 싶은 곳은 등록한 뒤 그 가게 화면에서 고치면 됩니다.</li>
-        <li><b>같은 명부를 다시 넣어도 중복이 안 생깁니다.</b> 이미 있는 상호는 건너뜁니다 —
+        <li><b>같은 명부를 다시 넣어도 중복이 안 생깁니다.</b> 이미 있는 상호는 건너뜁니다,
           중간에 끊겨도 그대로 다시 붙여넣으면 못 들어간 것만 들어갑니다.</li>
         <li><b>임시 비밀번호는 만들지 않습니다.</b> ${rows.length}개를 화면에 쏟아 봐야 옮겨 적을 수 없습니다.
           사장님이 직접 로그인해야 할 때만 회원 목록에서 비밀번호를 정해 주세요.
@@ -2498,7 +2498,7 @@ export async function adminMembersLinks(ctx) {
   ]);
   const pages = Math.max(1, Math.ceil(total / ASK_PER));
   // 알림톡 단추는 세 가지가 다 있어야 열린다: 발송 열쇠 · 조직 스위치 · 심사 통과한 문구.
-  // 하나라도 없으면 단추 대신 **왜 안 되는지** 를 적는다 — 없는 단추는 고장으로 보인다.
+  // 하나라도 없으면 단추 대신 **왜 안 되는지** 를 적는다, 없는 단추는 고장으로 보인다.
   const talkTpl = await templateCodeFor(db, "photo_ask").catch(() => "");
   const talkReady = canAutoSend(env, assoc) && !!talkTpl;
   const talkWhy = !notifyEnabled(env) ? "발송 열쇠가 없어 아직 안 됩니다 (운영사 설정)"
@@ -2530,7 +2530,7 @@ export async function adminMembersLinks(ctx) {
     <section class="panel">
       <h2 class="panel-title">사진 요청 링크
         <span class="badge ${total ? "badge-wait" : "badge-ok"}">${total}곳에 부탁드릴 것이 있습니다</span></h2>
-      <p class="panel-hint">지도가 못 주는 것이 둘 있습니다 — <b>영업시간</b>과 <b>사장님이 직접 찍은 사진</b>.
+      <p class="panel-hint">지도가 못 주는 것이 둘 있습니다, <b>영업시간</b>과 <b>사장님이 직접 찍은 사진</b>.
         아래 글을 복사해 카톡으로 보내시면, 사장님은 <b>로그인 없이</b> 휴대폰에서 바로 올리십니다.</p>
       <ul class="roster-notes">
         <li><b>링크는 2주 동안만 열립니다.</b> 지나면 이 화면에서 다시 뽑으시면 됩니다.</li>
@@ -2618,7 +2618,7 @@ export async function adminMembersPhotos(ctx) {
           담을 때 <b>어디서 왔는지를 함께 저장</b>합니다. 내려 달라는 요청이 오면 어느 사진인지 찾을 수 있어야 하기 때문입니다.
           <b>사장님이 보내 주신 사진이 들어오면 그걸로 바꾸는 것이 가장 좋습니다.</b></li>
         <li><b>이미 사진이 있는 가게는 건너뜁니다.</b> 남의 후기 사진이 사장님 사진 옆에 쌓이지 않게 합니다.</li>
-        <li><b>지도에 사진이 없는 가게도 많습니다.</b> 그건 실패가 아니라 그 가게 지도에 아직 사진이 없는 것입니다 —
+        <li><b>지도에 사진이 없는 가게도 많습니다.</b> 그건 실패가 아니라 그 가게 지도에 아직 사진이 없는 것입니다,
           그런 곳은 사장님께 요청 링크를 보내는 쪽이 빠릅니다.</li>
         <li><b>${PHOTO_CHUNK}곳씩 끊어 돌립니다.</b> 중간에 멈춰도 눌렀던 자리부터 이어지고, 담은 곳은 다시 묻지 않습니다.</li>
       </ul>
@@ -2650,7 +2650,7 @@ export async function adminMembersPhotos(ctx) {
 //
 // 네 숫자(등록·지도·사진·영업시간) 가운데 영업시간만 지도가 못 준다. 사장님께 여쭤보는
 // 링크는 있지만 답은 며칠 뒤에 오고 반은 안 온다. 회장님은 골목 가게가 몇 시에 여닫는지
-// 대개 안다 — 한 화면에서 쭉 적게 한다. 비슷한 가게가 많으니 "빈 칸 모두 채우기" 와
+// 대개 안다, 한 화면에서 쭉 적게 한다. 비슷한 가게가 많으니 "빈 칸 모두 채우기" 와
 // "위와 같게" 두 단추로 대부분은 두세 번 눌러 끝난다.
 export async function adminMembersHours(ctx) {
   const { db, assoc, base, user, csrf } = ctx;
@@ -2664,10 +2664,10 @@ export async function adminMembersHours(ctx) {
         가장 정확하지만(<a href="${base}/admin/members/links">요청 링크</a>), 회장님이 아시는 곳은 여기서 한 번에 적으시면 됩니다.
         사장님이 나중에 보내시면 그 값으로 바뀝니다.</p>
       <ul class="roster-notes">
-        <li><b>적는 법</b> — <code>10:00-22:00</code>, <code>10시~22시 일요일 휴무</code>, <code>오전 11시 - 오후 9시 · 월 휴무</code>
+        <li><b>적는 법</b>-<code>10:00-22:00</code>, <code>10시~22시 일요일 휴무</code>, <code>오전 11시 - 오후 9시 · 월 휴무</code>
           처럼 적으면 알아서 정리합니다. 여는 시각과 닫는 시각 둘이 있어야 합니다.</li>
         <li><b>골목 가게는 시간이 비슷합니다.</b> 맨 위 칸에 한 번 적고 <b>빈 칸 모두 채우기</b> 를 누른 뒤, 다른 곳만 고치세요.
-          모르는 가게는 비워 두면 됩니다 — 빈 칸은 저장하지 않습니다.</li>
+          모르는 가게는 비워 두면 됩니다, 빈 칸은 저장하지 않습니다.</li>
       </ul>
       ${rows.length ? `<form method="post" action="${base}/admin/members/hours" class="stack-form" data-once>
         <input type="hidden" name="_csrf" value="${esc(csrf)}" />
@@ -2716,13 +2716,13 @@ export async function adminMembersMap(ctx) {
   if (form && form.get("unlink") === "1") unlinked = await unlinkFar(ctx);
   else if (form && kakaoOn) run = await autoLinkChunk(ctx, { after: Number(form.get("after")) || 0 });
 
-  // 골목에서 멀리 찍힌 가게. 잘못 붙은 것을 화면이 먼저 말해 줘야 회장님이 알 수 있습니다 —
+  // 골목에서 멀리 찍힌 가게. 잘못 붙은 것을 화면이 먼저 말해 줘야 회장님이 알 수 있습니다,
   // 지도를 열어 핀이 흩어진 것을 눈으로 보고서야 아는 것은 너무 늦습니다.
   const far = kakaoOn ? await farFromStreet(ctx).catch(() => ({ rows: [], center: null })) : { rows: [], center: null };
 
   // **목표가 둘입니다. 예전에는 하나로만 셌습니다.**
-  //   ① 지도에 보이는가 (좌표) — 손님이 핀을 보고 찾아온다
-  //   ② 가게를 특정했는가 (지도 주소) — 사진·대표번호가 여기에 딸려 온다
+  //   ① 지도에 보이는가 (좌표), 손님이 핀을 보고 찾아온다
+  //   ② 가게를 특정했는가 (지도 주소), 사진·대표번호가 여기에 딸려 온다
   // ②만 세면, 네이버로만 찾아지는 상인회에서는 ①이 아무리 늘어도 숫자가 안 움직입니다.
   // 실제로 "35곳에서 더 안 늘어난다" 가 그 뜻이었습니다.
   const [total, left, pinnedN] = await Promise.all([
@@ -2746,8 +2746,8 @@ export async function adminMembersMap(ctx) {
     <thead><tr><th>우리 명부</th><th>지도에서 찾은 곳</th><th>주소</th><th>결과</th></tr></thead>
     <tbody>${run.rows.map((r) => `<tr class="rs-${r.status === "choose" ? "bad" : r.status === "none" ? "dup" : "ok"}">
       <td><b>${esc(r.name)}</b></td>
-      <td>${esc(r.found) || '<span class="muted">—</span>'}</td>
-      <td class="rs-addr">${esc(r.address) || '<span class="muted">—</span>'}</td>
+      <td>${esc(r.found) || '<span class="muted">-</span>'}</td>
+      <td class="rs-addr">${esc(r.address) || '<span class="muted">-</span>'}</td>
       <td><span class="badge ${mark[r.status][0]}">${mark[r.status][1]}</span><br /><small>${esc(r.why)}</small>
         ${r.status === "choose" ? ` <a href="${base}/admin/business/${r.id}#p-info">고르러 가기 →</a>` : ""}</td>
     </tr>`).join("")}</tbody></table></div>` : "";
@@ -2766,18 +2766,18 @@ export async function adminMembersMap(ctx) {
       <div class="done-bar${pct < 60 ? " is-low" : ""}"><i style="width:${pct}%"></i></div>
       <p class="panel-hint">상호와 주소로 카카오맵·네이버지도에 물어 그 가게를 찾아 붙입니다.
         <b>여기서 하는 일은 둘입니다.</b>
-        <b>①</b> 지도에 보이게 하기 — 주소만 있으면 됩니다. 손님이 핀을 보고 찾아옵니다.
-        <b>②</b> 가게를 특정하기 — 그 가게의 지도 페이지를 찾는 것입니다.
+        <b>①</b> 지도에 보이게 하기, 주소만 있으면 됩니다. 손님이 핀을 보고 찾아옵니다.
+        <b>②</b> 가게를 특정하기, 그 가게의 지도 페이지를 찾는 것입니다.
         여기에 <b>사진 가져오기·대표번호·도로명주소</b>가 딸려 옵니다.
-        ①은 거의 다 되지만 ②는 지도에 그 가게가 없으면 안 됩니다 — 두 숫자가 다른 것이 정상입니다.</p>
+        ①은 거의 다 되지만 ②는 지도에 그 가게가 없으면 안 됩니다, 두 숫자가 다른 것이 정상입니다.</p>
       <!-- 카카오와 네이버가 여는 문이 다르다. 예전에는 둘 중 하나만 있어도 '열쇠 있음' 으로
            쳐서, 네이버만 있는 조직은 아무것도 안 붙는데 화면이 아무 말도 하지 않았다. -->
       ${keys.any ? "" : `<div class="flash flash-warn">지도 검색 열쇠가 아직 등록되지 않았습니다. 운영사에 문의해 주세요.</div>`}
       ${keys.any && !keys.kakao ? `<div class="flash flash-warn"><b>지금은 네이버로만 찾고 있습니다.</b>
-        <b>지도에 보이게 하는 것(①)은 됩니다</b> — 네이버 검색이 좌표를 주므로 핀은 찍힙니다.
+        <b>지도에 보이게 하는 것(①)은 됩니다</b>, 네이버 검색이 좌표를 주므로 핀은 찍힙니다.
         그런데 <b>가게를 특정하는 것(②)은 거의 안 됩니다.</b> 네이버 검색이 주는 링크는 그 가게
         <b>홈페이지</b>지 지도 페이지가 아니라서, 사진을 가져올 자리가 없습니다.
-        <b>지도 사진은 카카오 열쇠가 있어야 됩니다</b> — 운영사에 카카오 REST 열쇠를 요청해 주세요.
+        <b>지도 사진은 카카오 열쇠가 있어야 됩니다</b>, 운영사에 카카오 REST 열쇠를 요청해 주세요.
         그때까지 사진은 <a href="${base}/admin/members/links">사장님께 요청 링크</a>로 받는 쪽이 빠릅니다.</div>` : ""}
       <p class="panel-hint">지도 열쇠: 카카오 <b>${keys.kakao ? "있음" : "없음"}</b> ·
         네이버 검색 <b>${keys.naver ? "있음" : "없음"}</b> ·
@@ -2787,12 +2787,12 @@ export async function adminMembersMap(ctx) {
           짝인 비밀키 <code>NAVER_MAP_CLIENT_SECRET</code> 을 운영사에 넣어 달라고 하세요.</small>` : ""}</p>
       ${run && run.error ? `<div class="flash flash-err">${esc(run.error)}</div>` : ""}
       <!-- 기준점이 틀리면 멀쩡한 우리 가게가 전부 거부된다(실제로 45곳에서 멈췄다).
-           그런데 그건 화면에 오류로 안 뜬다 — "그냥 더 안 늘어나네" 로만 보인다.
+           그런데 그건 화면에 오류로 안 뜬다, "그냥 더 안 늘어나네" 로만 보인다.
            그래서 무엇을 기준으로 삼았는지를 반드시 적어 보여 준다. -->
       ${kakaoOn ? (far.center
         ? `<p class="panel-hint"><b>우리 골목 기준점:</b> ${esc(far.center.how)}
             <small>(${far.center.lat.toFixed(4)}, ${far.center.lng.toFixed(4)})</small>
-            — 여기서 ${NEAR_KM}km 안에 있는 곳만 자동으로 붙입니다.
+           , 여기서 ${NEAR_KM}km 안에 있는 곳만 자동으로 붙입니다.
             엉뚱한 자리면 <a href="${base}/admin#s-settings">설정</a>에서 상인회 주소를 고쳐 주세요.</p>`
         : `<div class="flash flash-warn"><b>우리 골목이 어디인지 몰라 상당수가 안 붙습니다.</b>
             상호가 같기만 한 곳은 다른 동네 지점일 수 있어 자동으로 붙이지 않는데, 기준점이 없으면
@@ -2801,22 +2801,22 @@ export async function adminMembersMap(ctx) {
       <ul class="roster-notes">
         <li><b>우리 골목 안에서만 찾습니다.</b> 상가연합회는 한 골목이라, 상호가 똑같아도
           골목에서 ${NEAR_KM}km 넘게 떨어진 곳은 자동으로 붙이지 않습니다. 우리 골목이 어디인지는
-          <b>상인회 주소</b>로 정합니다 — 설정에 주소를 적어 두셔야 이 판정이 됩니다.</li>
+          <b>상인회 주소</b>로 정합니다, 설정에 주소를 적어 두셔야 이 판정이 됩니다.</li>
         <li><b>확실할 때만 붙입니다.</b> 전화번호가 같거나, 도로명·번지가 맞거나, 상호가 정확히 같고 골목 안일 때입니다.
-          애매한 곳은 그대로 두고 아래 목록에 남깁니다 — <b>틀리게 붙는 것이 안 붙는 것보다 훨씬 나쁩니다.</b>
+          애매한 곳은 그대로 두고 아래 목록에 남깁니다, <b>틀리게 붙는 것이 안 붙는 것보다 훨씬 나쁩니다.</b>
           엉뚱한 가게에 연결되면 손님이 그 핀을 보고 다른 가게로 걸어가는데, 화면에는 멀쩡해 보여 아무도 모릅니다.</li>
         <li><b>회장님이 채워 둔 값은 안 건드립니다.</b> 빈 칸만 지도가 메웁니다.
           가게 대표번호는 지도에 올라와 있는 <b>공개된 번호</b>라 손님 화면에 띄워도 됩니다.</li>
         <li><b>가게를 못 특정해도 주소가 있으면 지도 핀은 찍습니다.</b>
           가게를 특정하는 것(사진·대표번호가 딸려 옵니다)과 지도에 보이는 것은 다른 일입니다.
-          핀만 찍힌 곳은 손님 지도에는 나오지만 <b>사진 가져오기는 안 됩니다</b> — 그건 장소 페이지가 있어야 합니다.</li>
+          핀만 찍힌 곳은 손님 지도에는 나오지만 <b>사진 가져오기는 안 됩니다</b>, 그건 장소 페이지가 있어야 합니다.</li>
         <li><b>${MAP_CHUNK}곳씩 끊어 돌립니다.</b> 중간에 멈춰도 눌렀던 자리부터 이어지고, 이미 붙은 곳은 건너뜁니다.</li>
       </ul>
       ${pinnedN >= total && total > 0 && left > 0
         ? `<p class="panel-hint"><b>${total}곳이 모두 지도에 보입니다.</b> 아직 가게를 특정하지 못한 ${left}곳은
-            사진을 가져올 수 없습니다 — <a href="${base}/admin/members/links">사장님께 요청 링크</a>로 받으시면 됩니다.</p>` : ""}
+            사진을 가져올 수 없습니다, <a href="${base}/admin/members/links">사장님께 요청 링크</a>로 받으시면 됩니다.</p>` : ""}
       ${left === 0 && total > 0
-        ? `<p class="panel-hint"><b>${total}곳이 모두 지도에 연결됐습니다.</b> 다음은 사진입니다 —
+        ? `<p class="panel-hint"><b>${total}곳이 모두 지도에 연결됐습니다.</b> 다음은 사진입니다,
               한 곳씩 누르지 마시고 한 번에 가져오세요.
               <a class="btn btn-sm btn-cta" href="${base}/admin/members/photos">지도 사진 한꺼번에 가져오기 →</a></p>`
         : total === 0
@@ -2833,12 +2833,12 @@ export async function adminMembersMap(ctx) {
       <p class="panel-hint"><b>상호가 같은 다른 동네 지점에 붙은 것입니다.</b>
         "노브랜드버거" 처럼 전국에 같은 이름이 있는 가게에서 일어납니다. 지도를 열면 핀이
         엉뚱한 동네에 찍히고, 손님이 그 핀을 보고 다른 가게로 걸어갑니다.
-        연결을 풀면 좌표·지도주소와 <b>그 지점에서 딸려 온 대표번호</b>도 함께 지웁니다 —
+        연결을 풀면 좌표·지도주소와 <b>그 지점에서 딸려 온 대표번호</b>도 함께 지웁니다,
         남의 가게 번호를 우리 화면에 걸어 두는 것이 가장 나쁩니다. 명부에서 온 주소는 그대로 둡니다.</p>
       <div class="table-scroll"><table class="admin-table roster-table">
         <thead><tr><th>상호</th><th>지금 찍힌 주소</th><th>골목에서</th></tr></thead>
         <tbody>${far.rows.slice(0, 60).map((r) => `<tr class="rs-bad">
-          <td><b>${esc(r.name)}</b></td><td class="rs-addr">${esc(r.address) || '<span class="muted">—</span>'}</td>
+          <td><b>${esc(r.name)}</b></td><td class="rs-addr">${esc(r.address) || '<span class="muted">-</span>'}</td>
           <td>${Math.round(r.km)}km</td></tr>`).join("")}</tbody></table></div>
       ${far.rows.length > 60 ? `<p class="panel-hint">외 ${far.rows.length - 60}곳</p>` : ""}
       <form method="post" action="${base}/admin/members/map" class="inline-form" data-once>
@@ -2867,7 +2867,7 @@ export async function adminMembersMap(ctx) {
 
     ${rest.length ? `<section class="panel"><h2 class="panel-title">아직 지도에 없는 가게
       <span class="badge badge-wait">${left}곳</span></h2>
-      <p class="panel-hint">자동으로는 확신이 서지 않은 가게들입니다. 이름을 눌러 그 화면에서 직접 고르시면 됩니다 —
+      <p class="panel-hint">자동으로는 확신이 서지 않은 가게들입니다. 이름을 눌러 그 화면에서 직접 고르시면 됩니다,
         지도 검색칸에 상호가 미리 적혀 있습니다.</p>
       <ul class="pill-list">${rest.map((b) => `<li><a href="${base}/admin/business/${b.id}#p-info">${esc(b.name)}</a></li>`).join("")}</ul>
       ${left > rest.length ? `<p class="panel-hint">외 ${left - rest.length}곳</p>` : ""}</section>` : ""}`;
@@ -2886,7 +2886,7 @@ export async function adminMembersMap(ctx) {
 //
 // 이 화면을 여는 사람은 카톡으로 링크를 받은 40~60대 사장님이고, 폰으로 한 손에 들고 봅니다.
 // 그래서 **한 화면에 단추 하나**입니다. 설명을 길게 쓰면 그 자리에서 닫습니다.
-// 로그인도, 앱 설치도, 회원가입도 없습니다 — 사진을 모으는 데 그 셋이 전부 걸림돌이었습니다.
+// 로그인도, 앱 설치도, 회원가입도 없습니다, 사진을 모으는 데 그 셋이 전부 걸림돌이었습니다.
 export async function ownerPhotoPage(ctx) {
   const { db, env, assoc, base, query, csrf } = ctx;
   const token = String(ctx.params.token || "");
@@ -2908,7 +2908,7 @@ export async function ownerPhotoPage(ctx) {
   // 가게 수만큼 누군가 손으로 적어야 하는 유일한 값이고, 홈페이지의 '지금 문 연 곳' 이
   // 여기에 걸려 있어 비어 있으면 그 가게는 그 목록에서 계속 빠집니다.
   //
-  // 그래서 사진을 부탁하는 이 자리에서 함께 여쭙습니다 — 사장님은 자기 가게 시간을
+  // 그래서 사진을 부탁하는 이 자리에서 함께 여쭙습니다, 사장님은 자기 가게 시간을
   // 이미 알고 계시니 회장님이 130번 물어보고 다니는 것보다 압도적으로 쌉니다.
   //
   // 글로 적어 달라고 하지 않습니다. 폰 자판으로 "09:00-21:30" 을 정확히 치는 일이고,
@@ -2927,7 +2927,7 @@ export async function ownerPhotoPage(ctx) {
       <fieldset class="day-off"><legend>쉬는 날 <small>(없으면 그냥 두세요)</small></legend>
         <div class="day-pick">${days}</div></fieldset>
       <button class="btn btn-primary btn-block">${btn}</button></form>
-    <details class="ask-alt"><summary>요일마다 달라요 — 제가 직접 적을게요</summary>
+    <details class="ask-alt"><summary>요일마다 달라요, 제가 직접 적을게요</summary>
       <form method="post" action="${base}/photos/hours" class="stack-form compact">
         <input type="hidden" name="token" value="${esc(token)}" />
         <label>영업시간<input type="text" name="raw" maxlength="120" required
@@ -2944,11 +2944,11 @@ export async function ownerPhotoPage(ctx) {
 
   const done = Number(query.get("done") || 0);
   // 사진을 막 보내신 참이다. 이미 한 번 손을 대셨으니 지금이 영업시간을 여쭙기
-  // 가장 좋은 순간이다 — 처음부터 두 가지를 나란히 놓으면 둘 다 안 하고 닫으신다.
+  // 가장 좋은 순간이다, 처음부터 두 가지를 나란히 놓으면 둘 다 안 하고 닫으신다.
   if (done > 0) return shell(`${authHead("보냈습니다. 감사합니다!", `사진 ${done}장이 ${esc(assoc.name)}에 전달됐습니다.`, assoc)}
     <p class="auth-note">가게 페이지에 올라가면 손님이 보게 됩니다. 더 보내실 사진이 있으면 아래에서 이어서 보내셔도 됩니다.</p>
     ${b.hours ? "" : `<div class="ask-hours">
-      <p class="ask-title">한 가지만 더 — 영업시간</p>
+      <p class="ask-title">한 가지만 더, 영업시간</p>
       <p class="auth-note">이것만 있으면 손님이 첫 화면의 <b>'지금 문 연 곳'</b> 에서 우리 가게를 찾습니다.
         비어 있으면 그 목록에 안 뜹니다. 10초면 됩니다.</p>
       ${hoursForm("영업시간 보내기")}</div>`}
@@ -2960,7 +2960,7 @@ export async function ownerPhotoPage(ctx) {
   const room = Math.max(0, plan.maxPhotos - have);
 
   return shell(`${authHead(`${esc(b.name)} 사장님`, `${esc(assoc.name)} 홈페이지에 올릴 가게 사진을 보내 주세요.`, assoc)}${flashOf(query)}
-    <p class="auth-note">가게 바깥 모습, 안쪽 자리, 대표 메뉴 — <b>세 장만 있어도 충분합니다.</b>
+    <p class="auth-note">가게 바깥 모습, 안쪽 자리, 대표 메뉴, <b>세 장만 있어도 충분합니다.</b>
       폰에 있는 사진을 그대로 고르시면 됩니다. ${have ? `지금까지 ${have}장 올라가 있습니다.` : ""}</p>
     ${room === 0
       ? `<p class="auth-note"><b>사진이 가득 찼습니다.</b> ${esc(assoc.name)}에 문의해 주세요.</p>`
@@ -3009,7 +3009,7 @@ export async function invitePage(ctx) {
 // ================= 유어딜 연동 안내 =================
 export function urdealPage(ctx) {
   const { assoc, base, user, csrf, env } = ctx;
-  // 사장님이 여기 오는 이유는 하나 — '이용권 만들러 가기' 를 눌렀다. 그러면 첫 단추가 **판매자 가입**이어야
+  // 사장님이 여기 오는 이유는 하나, '이용권 만들러 가기' 를 눌렀다. 그러면 첫 단추가 **판매자 가입**이어야
   // 한다. 예전에는 "운영사에 문의하세요" 였는데, 그러면 아무도 안 한다. 유어딜은 판매자 가입을 스스로
   // 받으므로(urdeal.kr/seller/signup) 그리로 보내고, 가입 뒤에 우리 홈과 잇는 데 필요한 것(가게 번호
   // 하나)을 여기서 설명한다.
@@ -3021,19 +3021,19 @@ export function urdealPage(ctx) {
     ["2", "가게 번호를 여기 알려주기", `가입하면 유어딜의 내 가게 화면 주소가 <code>urdeal.kr/seller/<b>번호</b></code> 모양입니다. 그 번호를
       ${isOwner ? `<a href="${base}/dashboard#d-urdeal">내 가게 관리 → 유어딜 가게 번호</a>` : "<b>내 가게 관리 → 유어딜 가게 번호</b>"} 칸에 넣으세요.
       회장님께 번호를 알려 주셔도 됩니다.`],
-    ["3", "유어딜에서 이용권 만들기", "예: '2만원 식사권을 1만 8천원에' — 손님은 할인가로 사고, 가게는 선결제 매출이 생깁니다. 결제·정산은 유어딜이 합니다."],
-    ["4", "상인회 홈에 자동으로 걸림", "번호가 연결된 가게의 이용권은 상인회 홈 '우리 골목 이용권' 자리에 자동으로 올라옵니다. 손님이 폰으로 이용권을 보여주면 확인 후 사용 처리 — 끝."],
+    ["3", "유어딜에서 이용권 만들기", "예: '2만원 식사권을 1만 8천원에', 손님은 할인가로 사고, 가게는 선결제 매출이 생깁니다. 결제·정산은 유어딜이 합니다."],
+    ["4", "상인회 홈에 자동으로 걸림", "번호가 연결된 가게의 이용권은 상인회 홈 '우리 골목 이용권' 자리에 자동으로 올라옵니다. 손님이 폰으로 이용권을 보여주면 확인 후 사용 처리, 끝."],
   ];
   const body = `<section class="section page-top"><div class="container narrow">
     <div class="section-head"><h1 class="section-title">유어딜로 매출 만들기</h1>
       <p class="section-lead">이 홈페이지는 우리 가게를 <b>알리는 곳</b>, 유어딜은 <b>파는 곳</b>입니다. 판매자 가입은 유어딜에서 직접 하고, 가게 번호 하나만 여기 적으면 이어집니다.</p></div>
     <div class="urdeal-hero">
       <span class="fb-badge">FAMILY SERVICE</span>
-      <h3>유어딜 — 돈버는 쇼핑</h3>
+      <h3>유어딜, 돈버는 쇼핑</h3>
       <p>할인가로 사서 매장에서 바로 쓰는 <b>이용권</b>, 기프티콘 <b>교환권</b>, 내 주변 <b>동네딜</b>. 결제·정산은 유어딜이 처리하니 가게는 쿠폰 확인만 하면 됩니다.</p>
       <p class="pill-row" style="justify-content:center">
         <a class="btn btn-primary" href="${signup}" target="_blank" rel="noopener">유어딜 판매자 가입하기 ↗</a>
-        <a class="btn btn-ghost" href="${login}" target="_blank" rel="noopener">이미 판매자예요 — 로그인 ↗</a></p>
+        <a class="btn btn-ghost" href="${login}" target="_blank" rel="noopener">이미 판매자예요, 로그인 ↗</a></p>
     </div>
     <div class="urdeal-steps">${steps.map(([n, t, d]) => `<div class="us-step"><span class="us-num">${n}</span><div><strong>${t}</strong><p>${d}</p></div></div>`).join("")}</div>
     <div class="urdeal-vs">
@@ -3042,7 +3042,7 @@ export function urdealPage(ctx) {
     </div>
     <p class="panel-hint">가입이 막히거나 번호를 모르겠으면 <a href="${base}/contact">상인회에 문의</a>하세요. <a href="${urdealBase(env)}/" target="_blank" rel="noopener">유어딜 구경하기 ↗</a></p>
   </div></section>`;
-  return html(layout({ title: "유어딜 연동", assoc, base, user, body, csrf, description: "이용권·교환권·동네딜 — 유어딜로 우리 가게 매출 만들기" }));
+  return html(layout({ title: "유어딜 연동", assoc, base, user, body, csrf, description: "이용권·교환권·동네딜, 유어딜로 우리 가게 매출 만들기" }));
 }
 
 // ================= 방문자 문의 =================
@@ -3065,7 +3065,7 @@ export function contactForm(ctx) {
 // ================= 대시보드 (내 업체) =================
 export async function dashboard(ctx) {
   const { db, env, assoc, base, user, query, csrf } = ctx;
-  // 전자계약 전용 조직에는 '내 업체'가 없다 — 빈 화면 대신 할 일이 있는 곳으로 보낸다
+  // 전자계약 전용 조직에는 '내 업체'가 없다, 빈 화면 대신 할 일이 있는 곳으로 보낸다
   if (assoc.kind === "esign") return redirect(`${base}/sign`);
   const b = await D.getBusinessByOwner(db, user.id);
   if (!b || b.association_id !== assoc.id) return html(layout({ title: "대시보드", assoc, base, user, body: `<section class="section page-top"><div class="container"><p class="empty">연결된 업체가 없습니다.</p></div></section>`, csrf }));
@@ -3115,7 +3115,7 @@ export async function dashboard(ctx) {
         <form method="post" action="${base}/dashboard/updates/${u.id}/delete" data-confirm="이 소식을 삭제할까요?"><button class="link-danger">삭제</button></form></li>`).join("")}</ul>` : ""}</section>`;
   const couponPanel = `<section class="panel" id="d-coupons"><h2 class="panel-title">쿠폰·혜택 <span class="badge badge-muted">${coupons.length}/5</span></h2>
       <p class="panel-hint">손님이 매장에서 <strong>이 화면을 보여주면</strong> 제공하는 혜택입니다. 결제·발급 기능이 없어 부담 없이 운영할 수 있어요. 기한이 지나면 자동으로 내려갑니다.
-        손님이 쓰실 때마다 <strong>사용 처리</strong>를 눌러 주세요 — 몇 번 쓰였는지가 상인회 성과 숫자로 잡힙니다.</p>
+        손님이 쓰실 때마다 <strong>사용 처리</strong>를 눌러 주세요, 몇 번 쓰였는지가 상인회 성과 숫자로 잡힙니다.</p>
       ${coupons.length ? `<ul class="coupon-admin-list">${coupons.map((c) => {
         const expired = c.valid_until && c.valid_until < new Date().toISOString().slice(0, 10);
         const u = couponUses.get(c.id) || { total: 0, today: 0 };
@@ -3140,7 +3140,7 @@ export async function dashboard(ctx) {
         <label>유어딜 가게 번호 <small>(가입 뒤 내 가게 화면 주소 끝의 숫자 · 예: urdeal.kr/seller/<b>128</b> → 128)</small>
           <input type="text" name="urdeal_seller_id" inputmode="numeric" maxlength="120" value="${b.urdeal_seller_id ? esc(String(b.urdeal_seller_id)) : ""}" placeholder="예: 128 (주소를 통째로 붙여도 됩니다)" /></label>
         <button class="btn btn-primary btn-sm">${b.urdeal_seller_id ? "번호 바꾸기" : "연결하기"}</button>
-        ${b.urdeal_seller_id ? `<span class="panel-hint">연결됨 — 유어딜에 올린 이용권이 상인회 홈에 걸립니다. 비우고 누르면 풉니다.</span>` : ""}</form></section>`;
+        ${b.urdeal_seller_id ? `<span class="panel-hint">연결됨, 유어딜에 올린 이용권이 상인회 홈에 걸립니다. 비우고 누르면 풉니다.</span>` : ""}</form></section>`;
   const qrPanel = `<section class="panel"><h2 class="panel-title">가게 QR 코드</h2>
       <p class="panel-hint">인쇄해서 계산대·출입문에 붙여보세요. 손님이 스캔하면 우리 가게 페이지가 열립니다.</p>
       <div id="qrWidget" class="qr-widget" data-url="${base}/business/${esc(b.slug)}" data-name="${esc(b.name)}">
@@ -3150,10 +3150,10 @@ export async function dashboard(ctx) {
           <button type="button" class="btn btn-ghost btn-sm" data-qr-copy>링크 복사</button>
         </div>
       </div></section>`;
-  // 사장님 온보딩 체크리스트 (콘텐츠 채움 유도 — 셀프 등록률 핵심 장치)
+  // 사장님 온보딩 체크리스트 (콘텐츠 채움 유도, 셀프 등록률 핵심 장치)
   const imgCount = media.filter((m) => m.kind === "image").length;
   // 영업 시간이 맨 앞이다. 상인회 홈 첫 화면이 "지금 문 연 곳"으로 가게를 고르는데,
-  // 영업 시간이 비어 있으면 우리 가게는 그 목록에 아예 뜨지 않는다 —
+  // 영업 시간이 비어 있으면 우리 가게는 그 목록에 아예 뜨지 않는다,
   // 사진을 아무리 올려도 손님이 도달하지 못한다. 그래서 무엇을 잃는지까지 적는다.
   const mSteps = [
     { done: !!(b.hours || "").trim(), label: "영업 시간 적기", why: "비어 있으면 홈의 '지금 문 연 곳'에 우리 가게가 안 뜹니다", href: "#d-info" },
@@ -3192,7 +3192,7 @@ export async function dashboard(ctx) {
         <label>유튜브<input type="url" name="sns_youtube" value="${esc(b.sns_youtube || "")}" placeholder="youtube.com/@채널" /></label></div>
       <div class="form-two"><label>네이버 블로그<input type="url" name="sns_blog" value="${esc(b.sns_blog || "")}" placeholder="blog.naver.com/아이디" /></label>
         <label>카카오톡 채널<input type="url" name="sns_kakao" value="${esc(b.sns_kakao || "")}" placeholder="pf.kakao.com/_채널" /></label></div>
-      <label>네이버 플레이스 <small>(내 가게 네이버 지도 페이지 — 리뷰·길찾기 연결)</small><input type="url" name="sns_naver" value="${esc(b.sns_naver || "")}" placeholder="naver.me/… 또는 map.naver.com/p/entry/place/…" /></label>
+      <label>네이버 플레이스 <small>(내 가게 네이버 지도 페이지, 리뷰·길찾기 연결)</small><input type="url" name="sns_naver" value="${esc(b.sns_naver || "")}" placeholder="naver.me/… 또는 map.naver.com/p/entry/place/…" /></label>
       <input type="hidden" name="map_url" data-place="map_url" value="${esc(b.map_url || "")}" />
       <div class="form-divider">지도 위치</div>
       ${naver ? `<div class="geo-search"><input type="text" id="geoQuery" value="${esc(b.address)}" placeholder="도로명 주소 (예: 서초대로 123)" aria-label="주소로 좌표 찾기" /><button type="button" class="btn btn-ghost btn-sm" id="geoBtn">주소로 찾기</button></div>
@@ -3206,7 +3206,7 @@ export async function dashboard(ctx) {
       <input type="text" name="caption" placeholder="설명 (선택)" class="caption-input" />
       <button class="btn btn-primary btn-block">업로드</button></form>
     <h3 class="panel-subtitle">영상 링크 추가</h3>
-    <p class="panel-hint">유튜브·쇼츠·인스타 릴스·네이버TV 주소를 붙여넣으세요. <small>단축 주소(naver.me/…)는 안 됩니다 — 영상을 열어 주소창의 원래 주소를 복사해 주세요.</small></p>
+    <p class="panel-hint">유튜브·쇼츠·인스타 릴스·네이버TV 주소를 붙여넣으세요. <small>단축 주소(naver.me/…)는 안 됩니다, 영상을 열어 주소창의 원래 주소를 복사해 주세요.</small></p>
     <form method="post" action="${base}/dashboard/media/embed" class="stack-form compact">
       <input type="url" name="url" placeholder="영상 주소(링크)" required /><input type="text" name="caption" placeholder="설명 (선택)" maxlength="200" />
       <button class="btn btn-primary btn-sm">영상 링크 추가</button></form>
@@ -3238,9 +3238,9 @@ export async function dashboard(ctx) {
 const docBody = (b) => esc(b).replace(/\n/g, "<br />");
 // 휴대폰에서는 A4 지면이 화면 폭에 맞춰 절반 이하로 줄어들어 본문 글자가 6px 남짓이 된다.
 // 임대차계약서를 읽지 못하는 채로 서명하게 두는 것은, 그 기능이 없는 것과 같다.
-// 지면은 서명 자리를 누르는 데 쓰고, 읽기는 이 블록에서 한다 — 글자 하나까지 같은 본문이다.
+// 지면은 서명 자리를 누르는 데 쓰고, 읽기는 이 블록에서 한다, 글자 하나까지 같은 본문이다.
 // 좁은 화면에서는 스크립트가 이 블록을 펴 둔 채로 시작한다(paper.js). 그래서 제목은
-// 접혀 있을 때만 말이 되는 문장("글씨가 작으면 —")이 아니라, 펴져 있어도 읽히는 이름이어야 한다.
+// 접혀 있을 때만 말이 되는 문장("글씨가 작으면, ")이 아니라, 펴져 있어도 읽히는 이름이어야 한다.
 const plainRead = (body) => `<details class="read-plain">
   <summary>계약서 본문 크게 읽기</summary>
   <p class="rp-note">아래 계약서 지면과 <b>글자 하나까지 같은 내용</b>입니다. 서명·날인 자리는 지면에서 눌러 주세요.</p>
@@ -3261,18 +3261,18 @@ const EMPTY_ICO = {
   board: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h7"/></svg>',
   notice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg>',
   poll: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20V12M12 20V5M18 20v-6"/></svg>',
-  // '아무것도 없다' 가 아니라 '다 처리했다' 는 뜻의 빈 자리 — 체크 표시를 쓴다
+  // '아무것도 없다' 가 아니라 '다 처리했다' 는 뜻의 빈 자리, 체크 표시를 쓴다
   ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-4.9"/></svg>',
 };
 const emptyCard = (ico, title, note, action = "") =>
   `<div class="empty-card"><div class="ec-ico">${EMPTY_ICO[ico]}</div>
     <b>${esc(title)}</b><p>${note}</p>${action}</div>`;
 
-// 지도 자리 — 지도 키가 없어도 '지도 화면' 으로 읽히도록 골목과 위치를 그린다.
+// 지도 자리, 지도 키가 없어도 '지도 화면' 으로 읽히도록 골목과 위치를 그린다.
 // 예전에는 안내 줄 하나와 카드 목록뿐이라, 지도 페이지인데 지도가 어디에도 없었다.
-// 지도 자리에 깔아 두는 그림. 두 곳에서 쓴다 —
+// 지도 자리에 깔아 두는 그림. 두 곳에서 쓴다,
 //   ① 지도 키가 아예 없을 때 (mapCanvas)
-//   ② 키는 있지만 아직 지도가 안 그려졌을 때 (mapSkeleton) — 네이버 스크립트가 느리거나 막혀도
+//   ② 키는 있지만 아직 지도가 안 그려졌을 때 (mapSkeleton), 네이버 스크립트가 느리거나 막혀도
 //      **빈 흰 상자**가 남지 않게. 실제로 라이브에서 이 상자가 화면을 가득 채운 채 흰색으로 떴다.
 const mapArt = (n) => `<svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <rect width="800" height="400" fill="var(--bg-alt)"/>
@@ -3288,14 +3288,14 @@ const mapCanvas = (n) => `<div class="mapbox">${mapArt(n)}
     <span>지금은 위치만 표시한 그림입니다 · 아래 목록에서 각 가게의 지도를 열 수 있습니다</span></div>
 </div>`;
 // 지도가 들어올 자리를 미리 채워 둔다. 네이버 지도가 그려지면 map.js 가 이 안을 비운다.
-// 안 그려지면 이 그림이 그대로 남는다 — 손님이 흰 상자를 보고 "고장 났나" 하지 않게.
+// 안 그려지면 이 그림이 그대로 남는다, 손님이 흰 상자를 보고 "고장 났나" 하지 않게.
 const mapSkeleton = (n) => `${mapArt(n)}<p class="map-skel-note">
   <b class="ms-load">지도를 불러오는 중입니다…</b><b class="ms-fail">지도를 불러오지 못했습니다</b>
   <span>아래 목록에서 각 가게의 네이버 지도를 열 수 있습니다.</span></p>`;
 
 // ── 콘솔 왼쪽 차림표 ──────────────────────────────────────────────────────────
 // 관리 화면(/admin)과 그 곁가지(투표·계약서·서식·API·상담 DB)가 같은 차림표를 쓴다.
-// 곁가지에서 차림표가 사라지면 다른 탭으로 가려고 브라우저 뒤로 가기를 눌러야 한다 —
+// 곁가지에서 차림표가 사라지면 다른 탭으로 가려고 브라우저 뒤로 가기를 눌러야 한다,
 // 하루에 수십 번 오가는 화면에서 그건 길이 끊긴 것과 같다.
 const CI = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const TAB_ICO = {
@@ -3305,17 +3305,17 @@ const TAB_ICO = {
   inbox: CI('<path d="M3 13l2.5-8h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 13h5l1.5 3h5L16 13h5"/>'),
   stats: CI('<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>'),
   notify: CI('<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21a2 2 0 0 0 4 0"/>'),
-  // 회비 장부 — 지갑. 돈을 세는 자리라는 뜻이 한눈에 와야 한다.
+  // 회비 장부, 지갑. 돈을 세는 자리라는 뜻이 한눈에 와야 한다.
   dues: CI('<rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19"/><circle cx="17" cy="14.5" r="1.4"/>'),
   settings: CI('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
 };
 
-// 이용료 결제 칸은 운영사가 결제 안내를 연 조직에만 선다 — 지자체 예산으로 쓰는 상인회처럼
+// 이용료 결제 칸은 운영사가 결제 안내를 연 조직에만 선다, 지자체 예산으로 쓰는 상인회처럼
 // 카드로 낼 일이 없는 곳에 결제 메뉴가 있으면 "돈을 내야 하나" 하고 운영사에 전화가 온다.
 // 결제가 밀렸으면 빨간 배지 1 을 단다.
 const billingCounts = (sub) => (sub ? { billing: 1, billingAlert: sub.status === "past_due" ? 1 : 0 } : {});
 
-// 탭 목록 — 제품 유형마다 있는 탭이 다르다. counts 는 배지(승인 대기·안 읽은 문의 등).
+// 탭 목록, 제품 유형마다 있는 탭이 다르다. counts 는 배지(승인 대기·안 읽은 문의 등).
 function consoleTabs(kind, counts = {}) {
   const isEsign = kind === "esign", isFranchise = kind === "franchise";
   return [
@@ -3323,7 +3323,7 @@ function consoleTabs(kind, counts = {}) {
     ["people", isEsign ? "담당자" : "회원·점포", TAB_ICO.people, isEsign ? 0 : (counts.pending || 0)],
     // 회비 장부는 '회원 관리' 가 아니라 **돈 세는 일**이다. 같은 탭에 두면 회원 표 아래로
     // 또 한 벌의 긴 표가 붙어, 가게 125곳에서 이 탭 하나가 다른 탭의 열 배가 된다(실측 14,299px).
-    // 회비를 걷지 않는 상인회에는 탭 자체를 세우지 않는다 — 안 쓰는 칸은 찾는 데 방해만 된다.
+    // 회비를 걷지 않는 상인회에는 탭 자체를 세우지 않는다, 안 쓰는 칸은 찾는 데 방해만 된다.
     ...(counts.dues ? [["dues", "회비", TAB_ICO.dues, 0]] : []),
     ...(isEsign ? [] : [["content", isFranchise ? `${counts.unit || "가맹점"}·콘텐츠` : "콘텐츠", TAB_ICO.content, 0]]),
     ...(isEsign || isFranchise ? [] : [["inbox", "문의", TAB_ICO.inbox, counts.inbox || 0]]),
@@ -3357,7 +3357,7 @@ function consoleSide({ base, kind, counts = {}, active = "", inPage = false }) {
 // 곁가지 화면을 콘솔 껍데기(제목줄 + 왼쪽 차림표 + 본문)에 담는다.
 //
 // 관리자가 들어가는 화면은 **하나도 빠짐없이** 이 껍데기를 쓴다. 한 화면만 차림표가
-// 없으면 회장님은 거기서 길을 잃는다 — 뒤로 가기를 눌러야 다른 메뉴로 갈 수 있고,
+// 없으면 회장님은 거기서 길을 잃는다, 뒤로 가기를 눌러야 다른 메뉴로 갈 수 있고,
 // 그 화면만 다른 사이트처럼 보인다. 실제로 "여기도 또 왼쪽 카테고리가 안 보이네" 라는
 // 말을 여러 번 들었다. 새 관리자 화면을 만들 때는 `<section class="dash">` 를 직접
 // 쓰지 말고 이 함수를 부른다.
@@ -3367,7 +3367,7 @@ function consoleSide({ base, kind, counts = {}, active = "", inPage = false }) {
 async function consoleShell(ctx, { title, titleHtml = "", eyebrow = "", sub = "", actions = "", active = "", body }) {
   const { db, assoc, base, query } = ctx;
   const kind = assoc.kind;
-  // 배지는 두 번의 조회로 끝난다 — 없으면 다른 탭으로 옮길 때 숫자가 사라져 보인다
+  // 배지는 두 번의 조회로 끝난다, 없으면 다른 탭으로 옮길 때 숫자가 사라져 보인다
   const [s, unread, press, subscription] = await Promise.all([
     D.stats(db, assoc.id).catch(() => ({})),
     D.unreadCount(db, assoc.id).catch(() => 0),
@@ -3375,7 +3375,7 @@ async function consoleShell(ctx, { title, titleHtml = "", eyebrow = "", sub = ""
     kind !== "esign" && kind !== "franchise" ? D.countPressPending(db, assoc.id).catch(() => 0) : 0,
     B.getSubscription(db, assoc.id).catch(() => null),
   ]);
-  // 회비 탭은 회비를 걷는 상인회에만 선다 — 곁가지 화면에서도 차림표가 같아야,
+  // 회비 탭은 회비를 걷는 상인회에만 선다, 곁가지 화면에서도 차림표가 같아야,
   // 계약서 화면에 갔다 왔더니 탭 하나가 사라져 보이는 일이 없다.
   const counts = { pending: s.pending || 0, unread: unread || 0, press: press || 0, dues: D.usesDues(assoc) ? 1 : 0, unit: assocTerms(assoc).unit, ...billingCounts(subscription) };
   return `<section class="dash dash-shell"><div class="container">
@@ -3389,7 +3389,7 @@ async function consoleShell(ctx, { title, titleHtml = "", eyebrow = "", sub = ""
 
 export async function admin(ctx) {
   const { db, env, assoc, base, user, query, csrf } = ctx;
-  // 독립 쿼리 병렬화 — D1 은 쿼리마다 왕복이라 직렬 대기가 관리자 TTFB 의 주범이었음
+  // 독립 쿼리 병렬화, D1 은 쿼리마다 왕복이라 직렬 대기가 관리자 TTFB 의 주범이었음
   const duePeriod0 = /^\d{4}-\d{2}$/.test(query.get("due_period") || "") ? query.get("due_period") : D.kstToday().slice(0, 7);
   // 점포 목록은 찾기·거르개·쪽수로 끊어 가져온다. 전부 뽑아 한 화면에 늘어놓으면
   // 300곳짜리 상인회에서 화면이 8만 픽셀이 된다.
@@ -3430,11 +3430,11 @@ export async function admin(ctx) {
   ]);
   const visits = { cur: Number(visitsRaw && visitsRaw.cur) || 0, prev: Number(visitsRaw && visitsRaw.prev) || 0 };
   const lay = parseLayout(assoc.home_layout, assoc.name);
-  // 언론 보도 — 고를 기사가 쌓여 있는지. 배지가 없으면 회장님이 그 화면을 다시 안 여신다.
+  // 언론 보도, 고를 기사가 쌓여 있는지. 배지가 없으면 회장님이 그 화면을 다시 안 여신다.
   const pressPending = kindOf(assoc).id === "merchant" ? await D.countPressPending(db, assoc.id).catch(() => 0) : 0;
 
-  // ── 홈 A/B — 같은 상인회의 다른 홈 구성을 나란히 놓고 무엇이 실제로 통했는지 본다.
-  // 성공을 하나로 합치지 않는다. 상인회에는 목적이 둘이다 —
+  // ── 홈 A/B, 같은 상인회의 다른 홈 구성을 나란히 놓고 무엇이 실제로 통했는지 본다.
+  // 성공을 하나로 합치지 않는다. 상인회에는 목적이 둘이다,
   // 점주를 늘리는 것(입점 신청)과 손님을 가게로 보내는 것(가게 열람·찾기).
   // 하나의 '전환율' 로 뭉개면 어느 쪽이 좋아졌는지 알 수 없다.
   const isMerchant = kindOf(assoc).home === "merchant";
@@ -3454,7 +3454,7 @@ export async function admin(ctx) {
   // ── 점포·회원 표 ────────────────────────────────────────────────
   //
   // 예전에는 같은 사람이 '회원 목록' 과 '업체 관리' 에 두 번 나왔다. 상인회에서 회원과
-  // 점포는 같은 것이므로 표도 하나다 — 두 벌이면 화면만 두 배로 길어지고, 어느 쪽에서
+  // 점포는 같은 것이므로 표도 하나다, 두 벌이면 화면만 두 배로 길어지고, 어느 쪽에서
   // 손대야 하는지도 헷갈린다.
   const bizLink = (extra) => `${base}/admin${qs({ bq: bizQ, bs: bizStatus, bp: 1, ...extra })}#s-people`;
   const bizChips = [["", "전체", bizCounts.all], ["pending", "승인 대기", bizCounts.pending],
@@ -3508,17 +3508,17 @@ export async function admin(ctx) {
     <tbody>${bizRows}</tbody></table>${bizPageData.rows.length ? "" : `<div class="dt-empty">
       <b>${bizQ || bizStatus ? "찾는 조건에 맞는 가게가 없습니다" : "아직 등록된 가게가 없습니다"}</b>
       ${bizQ || bizStatus ? `<a href="${base}/admin#s-people">조건 지우기</a>` : "아래 <b>회원 추가</b>에서 상호만 치면 주소·전화가 자동으로 채워집니다."}</div>`}</div>${bizPager}`;
-  // 전자계약 조직은 '담당자'(관리자·담당자)를 관리한다 — 목록·권한회수·비번 재발급이 필요하다.
+  // 전자계약 조직은 '담당자'(관리자·담당자)를 관리한다, 목록·권한회수·비번 재발급이 필요하다.
   // 한 번 발급한 계정을 회수할 방법이 없으면 퇴사자가 계약을 계속 만들 수 있다.
   const staffList = [...admins, ...(await D.listUsersByAssociation(db, assoc.id, "STAFF"))];
   const roleLabel = (r) => (r === "ADMIN" ? '<span class="badge badge-brand">관리자</span>' : '<span class="badge badge-info">담당자</span>');
-  // 부서 — 만들어 두면 담당자 표에 배정 칸이 생긴다. 하나도 없으면 칸 자체를 그리지 않는다.
+  // 부서, 만들어 두면 담당자 표에 배정 칸이 생긴다. 하나도 없으면 칸 자체를 그리지 않는다.
   const teams = await D.listTeams(db, assoc.id);
   const teamOf = (id) => (teams.find((t) => t.id === id) || {}).name || "";
   const teamCell = (m) => !teams.length ? "" : `<td class="team-cell">${m.role === "ADMIN"
     ? '<small class="txt-muted">전부 봅니다</small>'
     : `<form method="post" action="${base}/admin/user/${m.id}/team" class="inline-form"><select name="team">
-        <option value="0"${m.team_id ? "" : " selected"}>— 부서 없음 —</option>
+        <option value="0"${m.team_id ? "" : " selected"}>, 부서 없음, </option>
         ${teams.map((t) => `<option value="${t.id}"${m.team_id === t.id ? " selected" : ""}>${esc(t.name)}</option>`).join("")}
       </select><button class="btn btn-xs btn-ghost">저장</button></form>`}</td>`;
   const staffRows = staffList.length ? staffList.map((m) => `<tr><td>${esc(m.name)}<br /><small>${esc(m.email)}</small></td>
@@ -3552,7 +3552,7 @@ export async function admin(ctx) {
       <button class="btn btn-primary btn-sm">부서 추가</button></form>
     <div class="form-divider">부서별로 나눠 보기</div>
     <p class="panel-hint">켜면 담당자는 <b>자기 부서의 계약</b>과 <b>자기가 만든 계약</b>만 봅니다.
-      관리자는 늘 전부 봅니다. <b>부서를 정하지 않은 계약(지난 계약 포함)은 그대로 모두가 봅니다</b> —
+      관리자는 늘 전부 봅니다. <b>부서를 정하지 않은 계약(지난 계약 포함)은 그대로 모두가 봅니다</b>,
       켠다고 지난 계약이 사라지지 않습니다.</p>
     ${assoc.team_scope && unassigned ? `<div class="flash flash-warn">부서를 정하지 않은 담당자가 ${unassigned}명 있습니다.
       이분들은 자기가 만든 계약만 보게 됩니다.</div>` : ""}
@@ -3562,20 +3562,20 @@ export async function admin(ctx) {
         ${assoc.team_scope ? 'data-confirm="부서 경계를 끌까요?&#10;담당자가 조직의 계약을 다시 모두 보게 됩니다."' : ""}>${assoc.team_scope ? "끄기" : "켜기"}</button>
       ${teams.length ? "" : `<small class="txt-muted">부서를 먼저 하나 만들어 주세요.</small>`}</form></section>`;
 
-  // (회원 목록은 위 점포 표 하나로 합쳤다 — 상인회에서 회원과 점포는 같은 것이다.
+  // (회원 목록은 위 점포 표 하나로 합쳤다, 상인회에서 회원과 점포는 같은 것이다.
   //  비밀번호 발급처럼 한 사람에 대한 일은 그 가게 화면의 [사장님 로그인] 에 모여 있다.)
-  // ── 회원 추가 —— 예전에는 접힌 상자 안 맨 아래에 있어 아무도 못 찾았다.
+  // ── 회원 추가 -- 예전에는 접힌 상자 안 맨 아래에 있어 아무도 못 찾았다.
   // 상인회장이 명단을 먼저 넣는 것이 실제 시작 방식이므로, 이건 눈에 보이는 자리에 있어야 한다.
-  // 가게 찾기는 카카오·네이버 **둘 중 하나만** 있어도 된다 — 소상공인은 네이버에만
+  // 가게 찾기는 카카오·네이버 **둘 중 하나만** 있어도 된다, 소상공인은 네이버에만
   // 등록한 경우가 흔해, 카카오만 보면 "우리 가게가 없다" 가 된다.
   const kakaoReady = !!(String(env.KAKAO_REST_KEY || "").trim()
     || (String(env.NAVER_SEARCH_ID || "").trim() && String(env.NAVER_SEARCH_SECRET || "").trim()));
   const addMemberPanel = `<section class="panel panel-accent" id="p-addmember">
     <h2 class="panel-title">회원 추가</h2>
     ${kakaoReady ? `<p class="panel-hint"><b>지도에서 가게를 고르는 것으로 시작합니다.</b>
-      한 번 고르면 업체명·업종·주소·전화·지도 위치가 다 들어오고, <b>지도 연결</b>까지 함께 남습니다 —
+      한 번 고르면 업체명·업종·주소·전화·지도 위치가 다 들어오고, <b>지도 연결</b>까지 함께 남습니다,
       그래야 나중에 <b>지도의 사진 가져오기</b>·지도 노출·검색 노출이 그대로 열립니다.
-      <b>사장님 성함·휴대폰은 몰라도 됩니다</b> — 비워 두고 등록한 뒤 나중에 채우면 그때 로그인이 열립니다.
+      <b>사장님 성함·휴대폰은 몰라도 됩니다</b>, 비워 두고 등록한 뒤 나중에 채우면 그때 로그인이 열립니다.
       <b>이메일도 없어도 되고</b>, 성함·휴대폰을 함께 적으시면 임시 비밀번호가 바로 나옵니다.</p>
     <p class="col-head">${SPARK_SVG} <b>1.</b> 지도에서 가게 찾기 <span class="ai">자동</span></p>
     <div class="auto-box" data-place-find>
@@ -3588,8 +3588,8 @@ export async function admin(ctx) {
     </div>
     <p class="col-head funnel-step2">${PERSON_SVG} <b>2.</b> 사장님 연락처 <span class="tag opt">나중에 채워도 됨</span></p>`
       // 키가 없다고 이 자리를 통째로 지우면, 이런 기능이 있다는 것 자체를 관리자가 알 수 없다.
-      // 꺼져 있다는 사실과 켜는 방법을 한 줄로 남긴다 — 없는 것과 꺼진 것은 다르다.
-      : `<p class="panel-hint">가게 이름만으로 주소·전화·업종·지도 위치를 채워 넣는 <b>지도에서 찾기</b>는 지금 꺼져 있습니다 —
+      // 꺼져 있다는 사실과 켜는 방법을 한 줄로 남긴다, 없는 것과 꺼진 것은 다르다.
+      : `<p class="panel-hint">가게 이름만으로 주소·전화·업종·지도 위치를 채워 넣는 <b>지도에서 찾기</b>는 지금 꺼져 있습니다,
       운영사가 카카오 또는 네이버 지도 키를 등록하면 이 자리에 검색 칸이 생깁니다. 그때까지는 아래에 직접 적어 주세요.
       <b>이메일은 없어도 되고</b>, 등록을 마치면 임시 비밀번호가 바로 나옵니다.</p>`}
     <form method="post" action="${base}/admin/members/add" class="stack-form${kakaoReady ? " is-funnel" : ""}">
@@ -3599,7 +3599,7 @@ export async function admin(ctx) {
         <input type="tel" name="phone" maxlength="13" inputmode="numeric" placeholder="010-0000-0000"
           autocomplete="tel" data-phone-help="id" aria-describedby="addMemberPhoneHelp" />
         <span class="field-help" id="addMemberPhoneHelp" aria-live="polite">숫자만 눌러도 자동으로 끊어집니다. 모르면 비워 두고 나중에 채우셔도 됩니다.</span></label>
-      <details class="more-fields"><summary>${kakaoReady ? "지도에 없는 가게예요 — 직접 적을게요" : "업종·주소·이메일을 지금 적기"}</summary>
+      <details class="more-fields"><summary>${kakaoReady ? "지도에 없는 가게예요, 직접 적을게요" : "업종·주소·이메일을 지금 적기"}</summary>
         <div class="more-body">
           <div class="form-two"><label>업종 <em class="tag opt">선택</em><select name="category" data-place="category">${CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label>
             <label>가게 전화 <em class="tag opt">선택</em><input type="tel" name="biz_phone" data-place="phone" maxlength="40" /></label></div>
@@ -3612,7 +3612,7 @@ export async function admin(ctx) {
       <input type="hidden" name="map_url" data-place="map_url" />
       <button class="btn btn-primary">회원 추가</button></form>
     <p class="panel-hint">${kakaoReady ? `지도에 없는 가게는 위 <b>[지도에 없는 가게예요]</b> 를 펼쳐 직접 적으시면 됩니다.
-      다만 그렇게 넣은 가게는 <b>지도 사진 가져오기가 안 열립니다</b> — 나중에 [정보 채우기] 에서
+      다만 그렇게 넣은 가게는 <b>지도 사진 가져오기가 안 열립니다</b>, 나중에 [정보 채우기] 에서
       지도로 한 번 찾아 주시면 그때 열립니다. ` : ""}등록을 마치면 임시 비밀번호가 바로 나옵니다.
       사장님이 직접 채우시게 하려면 아래 <b>초대 링크</b>를 카톡으로 보내세요.</p></section>`;
   // 고치기는 그 줄 안에서 펼쳐진다.
@@ -3624,9 +3624,9 @@ export async function admin(ctx) {
       <input type="file" name="image" accept="image/*"${multi ? " multiple" : ""} /></label>
     ${cur ? `<label class="check"><input type="checkbox" name="drop_image" value="1" /> 지금 사진 지우기</label>` : ""}
     <p class="panel-hint">${multi
-      ? "새로 고른 사진은 <b>뒤에 더해집니다</b> — 이미 올린 사진은 그대로 남습니다. 전부 지우려면 위를 체크하세요."
+      ? "새로 고른 사진은 <b>뒤에 더해집니다</b>, 이미 올린 사진은 그대로 남습니다. 전부 지우려면 위를 체크하세요."
       : "사진을 새로 고르지 않으면 지금 사진이 그대로 남습니다."}</p>`;
-  // 표 한 장으로 — 체크해서 여러 건을 한 번에 지우거나 상단에 고정한다.
+  // 표 한 장으로, 체크해서 여러 건을 한 번에 지우거나 상단에 고정한다.
   // 예전에는 한 건씩 펼쳐 삭제를 눌러야 해서, 지난 안내가 계속 쌓이기만 했다.
   const noticeRows2 = notices.map((n) => `<tr>
     <td class="nc"><label class="rowpick"><input type="checkbox" name="ids" value="${n.id}" form="noticeBulk" aria-label="${esc(n.title)} 고르기" /></label></td>
@@ -3650,7 +3650,7 @@ export async function admin(ctx) {
   let eventRows = "";
   for (const e of events) {
     const rsvps = rsvpsByEvent.get(e.id) || [];
-    // 참가 신청은 숫자만 보여 주면 쓸모가 없다 — 회장님이 필요한 건 누가 오는지와 연락처다.
+    // 참가 신청은 숫자만 보여 주면 쓸모가 없다, 회장님이 필요한 건 누가 오는지와 연락처다.
     // (자리·다과·상품권을 그 명단으로 준비한다.)
     const rsvpBlock = !rsvps.length ? `<p class="panel-hint">아직 참가 신청이 없습니다.</p>`
       : `<div class="dtable-wrap"><table class="dtable"><thead><tr><th>가게</th><th>사장님</th><th>연락처</th></tr></thead><tbody>${
@@ -3684,10 +3684,10 @@ export async function admin(ctx) {
           ${rsvpBlock}
         </details></td>
       <td class="nd">${esc(String(e.event_date || "").slice(0, 10))}</td>
-      <td class="nd">${rsvps.length ? `${rsvps.length}곳` : "—"}</td></tr>`;
+      <td class="nd">${rsvps.length ? `${rsvps.length}곳` : "-"}</td></tr>`;
   }
   const eventCount = events.length;
-  // ── 홈 팝업 —— 목록에는 "지금 뜨는가"를 상태로 적습니다.
+  // ── 홈 팝업 -- 목록에는 "지금 뜨는가"를 상태로 적습니다.
   // 켜 두고 기간이 지난 것과, 아예 내려 둔 것은 다릅니다. 둘을 같은 회색으로 그리면
   // 왜 안 뜨는지 관리자가 화면만 보고는 알 수 없습니다.
   const todayKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
@@ -3706,7 +3706,7 @@ export async function admin(ctx) {
   }).join("") : `<li class="empty">팝업이 없습니다.</li>`;
   const popupPanel = `<section class="panel" id="p-popup"><h2 class="panel-title">홈 팝업 <span class="badge badge-muted">${popupList.filter((p) => p.enabled).length}개 켜짐</span></h2>
       <p class="panel-hint">홈 첫 화면에 안내창을 띄웁니다. 손님이 보는 화면을 가로막는 유일한 기능이라,
-        <b>노출 기간을 정해 두면 그날이 지나 자동으로 내려갑니다</b> — 내리는 것을 잊어 지난 행사 안내가 몇 달씩 뜨는 일이 없습니다.
+        <b>노출 기간을 정해 두면 그날이 지나 자동으로 내려갑니다</b>, 내리는 것을 잊어 지난 행사 안내가 몇 달씩 뜨는 일이 없습니다.
         방문자는 <b>오늘 하루 보지 않기</b>로 닫을 수 있고, 그 선택은 그 사람 휴대폰에만 남습니다.</p>
       <form method="post" action="${base}/admin/popup" enctype="multipart/form-data" class="stack-form compact">
         <input type="text" name="title" placeholder="팝업 제목 (예: 여름 골목 야시장 안내)" aria-label="팝업 제목" maxlength="100" required />
@@ -3737,7 +3737,7 @@ export async function admin(ctx) {
             value="${assoc.dues_amount ? won(assoc.dues_amount) : ""}" placeholder="금액" maxlength="11" />`}
         <button class="btn btn-xs ${on ? "btn-ghost" : "btn-primary"}">${on ? "납부 취소" : "납부 체크"}</button></form></td></tr>`;
   }).join("") || `<tr><td colspan="4" class="empty">회원이 없습니다.</td></tr>`;
-  // 회비 요약 — 임원이 총회에서 읽는 것은 두 줄이다: 얼마 걷혔나 / 누가 안 냈나.
+  // 회비 요약, 임원이 총회에서 읽는 것은 두 줄이다: 얼마 걷혔나 / 누가 안 냈나.
   // 예전에는 '냈다/안 냈다' 체크뿐이라 그 두 줄을 만들 수 없었고, 결국 엑셀을 따로 썼다.
   // 장부가 둘이면 반드시 어긋난다.
   const collected = dueRowsRaw.reduce((n, r) => n + (Number(r.amount) || 0), 0);
@@ -3745,7 +3745,7 @@ export async function admin(ctx) {
   const unpaidN = Math.max(0, members.length - paidSet.size);
   // ── 미납 독촉 ────────────────────────────────────────────────────
   // 명단만 뽑히고 사람이 하나씩 보내야 하면, 총무는 결국 단톡방에 "회비 내세요" 한 줄을
-  // 던지고 만다 — 그러면 이미 낸 사람도 같이 읽는다. 그게 상인회에서 실제로 감정이 상하는 자리다.
+  // 던지고 만다, 그러면 이미 낸 사람도 같이 읽는다. 그게 상인회에서 실제로 감정이 상하는 자리다.
   //
   // 다만 **보낼 수 없는 상태를 숨기지 않는다.** 조용히 "보냈습니다" 라고 하면 총무는
   // 회원들이 받은 줄 알고 기다린다. 그게 가장 나쁜 실패다.
@@ -3762,7 +3762,7 @@ export async function admin(ctx) {
     if (!mailReady) blockers.push("이메일 발송이 연결되지 않았습니다");
     const canSend = talkReady || mailReady;
     // 몇 명에게 실제로 닿는지를 미리 센다. "20명에게 보냈습니다" 라고 해 놓고 12명만 받는 것이
-    // 이 화면에서 가장 나쁜 실패다 — 총무는 나머지 8명이 읽고도 안 낸 줄 안다.
+    // 이 화면에서 가장 나쁜 실패다, 총무는 나머지 8명이 읽고도 안 낸 줄 안다.
     const unpaidList = members.filter((m) => !paidSet.has(m.id));
     const reach = unpaidList.filter((m) => (talkReady && m.phone) || (mailReady && m.email)).length;
     const miss = unpaidList.length - reach;
@@ -3777,15 +3777,15 @@ export async function admin(ctx) {
       <p class="panel-hint">${canSend
         ? `${talkReady ? "휴대폰 번호가 있는 분께는 알림톡" : ""}${talkReady && mailReady ? ", " : ""}${mailReady ? `${talkReady ? "나머지는 " : ""}이메일` : ""}로 나갑니다.
            금액과 계좌는 위에 적어 두신 값이 그대로 들어갑니다.
-           ${miss ? `<br /><b>${miss}명은 연락처가 없어 닿지 않습니다</b> — ${csvLink}로 받아 직접 연락해 주세요.` : ""}`
-        : `지금은 보낼 수 있는 길이 없습니다 — ${csvLink}를 받아 직접 연락해 주세요.
+           ${miss ? `<br /><b>${miss}명은 연락처가 없어 닿지 않습니다</b>, ${csvLink}로 받아 직접 연락해 주세요.` : ""}`
+        : `지금은 보낼 수 있는 길이 없습니다, ${csvLink}를 받아 직접 연락해 주세요.
            <br /><span class="txt-muted">막고 있는 것: ${blockers.map(esc).join(" · ")}</span>`}</p>
     </div>`;
   })();
   // ── 간편동의서 ────────────────────────────────────────────────────────
   //
   // 새 상인회를 열면 점포 명단을 만들어야 하는데, 명단을 만들려면 개인정보 동의가 필요하고,
-  // 동의를 받으려면 누구에게 보낼지 명단이 먼저 있어야 한다 — 닭과 달걀이다.
+  // 동의를 받으려면 누구에게 보낼지 명단이 먼저 있어야 한다, 닭과 달걀이다.
   //
   // 전자계약으로는 이 고리를 못 끊는다. 받는 사람을 한 명씩 등록해야 링크가 나오기 때문이다.
   // 그래서 반대로 간다: 링크 하나를 단톡방에 뿌리면 사장님이 자기 손으로 적는다.
@@ -3826,7 +3826,7 @@ export async function admin(ctx) {
             <button class="btn btn-ghost btn-sm">${f.enabled ? "링크 닫기" : "링크 다시 열기"}</button></form>
         </span>
         <form method="post" action="${base}/admin/consent-form/${f.id}/delete" class="mini-del"
-          data-confirm="'${esc(f.title)}' 동의서를 지울까요?&#10;받아 둔 동의가 있으면 지워지지 않습니다 — 그때는 [링크 닫기] 를 쓰세요."><input type="hidden" name="_csrf" value="${csrf}" />
+          data-confirm="'${esc(f.title)}' 동의서를 지울까요?&#10;받아 둔 동의가 있으면 지워지지 않습니다, 그때는 [링크 닫기] 를 쓰세요."><input type="hidden" name="_csrf" value="${csrf}" />
           <button class="link-danger">이 동의서 지우기</button></form>
       </details></li>`;
     }).join("");
@@ -3875,7 +3875,7 @@ export async function admin(ctx) {
   const duesPanel = `<section class="panel" id="p-dues"><div class="panel-head">
       <h2 class="panel-title">회비 장부 <span class="badge badge-muted">${paidSet.size}/${members.length} 납부</span></h2>
       <form method="get" action="${base}/admin" class="inline-form"><input type="month" name="due_period" value="${esc(duePeriod)}" aria-label="회비를 볼 월" data-autosubmit /><button class="btn btn-xs btn-ghost">이동</button></form></div>
-    <p class="panel-hint">납부 <b>기록</b>만 남기는 장부입니다(결제 아님 — 돈은 계좌로 받으시고 여기에 적으세요).
+    <p class="panel-hint">납부 <b>기록</b>만 남기는 장부입니다(결제 아님, 돈은 계좌로 받으시고 여기에 적으세요).
       월을 바꿔 지난 달 현황도 볼 수 있습니다.</p>
 
     <ul class="st-acts due-sum">
@@ -3910,7 +3910,7 @@ export async function admin(ctx) {
     <form method="post" action="${base}/admin/dues/enabled" class="panel-foot-act"
       data-confirm="회비 장부를 감출까요?&#10;적어 두신 기록은 지워지지 않고, 설정에서 언제든 다시 켤 수 있습니다.">
       <input type="hidden" name="on" value="0" />
-      <button class="btn-linkish">우리 상인회는 회비를 걷지 않습니다 — 이 표 감추기</button>
+      <button class="btn-linkish">우리 상인회는 회비를 걷지 않습니다, 이 표 감추기</button>
     </form></section>`;
   // ----- 알림톡: 잔액·충전 신청·발송 이력 -----
   const [balance, msgStats, msgs, orders, unitPrice] = await Promise.all([
@@ -3935,26 +3935,26 @@ export async function admin(ctx) {
         <span><b>알림 자동화 ${autoOn ? "켜짐" : "꺼짐"}</b>
           <small style="color:var(--muted)">${autoOn
             ? "서명 요청 · 미서명 재알림 · 완료 안내가 카카오톡으로 자동 발송됩니다"
-            : "지금은 한 통도 자동으로 나가지 않습니다 — 서명 링크를 직접 보내 계약을 진행합니다"}</small></span></div>
+            : "지금은 한 통도 자동으로 나가지 않습니다, 서명 링크를 직접 보내 계약을 진행합니다"}</small></span></div>
       <button class="btn ${autoOn ? "btn-ghost" : "btn-primary"} btn-sm"${!autoOn && !platformReady ? " disabled" : ""}>${autoOn ? "자동화 끄기" : "자동화 켜기"}</button>
       ${!autoOn && !platformReady ? `<p class="panel-hint">아직 운영사 쪽 발송 준비(알림톡 심사)가 끝나지 않아 켤 수 없습니다. 끝나면 이 버튼이 열립니다.</p>` : ""}
-      ${autoOn && otpOn ? "" : otpOn ? `<p class="panel-hint"><b>본인확인(휴대폰 인증)이 켜져 있습니다.</b> 자동화가 꺼져 있으면 인증번호를 보낼 수 없어 서명이 완료되지 않습니다 — 운영사에 본인확인 해제를 요청하거나 자동화를 켜 주세요.</p>` : ""}
+      ${autoOn && otpOn ? "" : otpOn ? `<p class="panel-hint"><b>본인확인(휴대폰 인증)이 켜져 있습니다.</b> 자동화가 꺼져 있으면 인증번호를 보낼 수 없어 서명이 완료되지 않습니다, 운영사에 본인확인 해제를 요청하거나 자동화를 켜 주세요.</p>` : ""}
     </form>`;
   const notifyPanel = `<${notifyOpen ? "section" : "details"} class="panel${notifyOpen ? "" : " panel-fold"}${autoOn ? "" : " panel-accent"}" id="p-notify">
       <${notifyOpen ? "h2" : "summary"} class="panel-title">알림 자동화 <span class="badge ${autoOn ? "badge-ok" : "badge-muted"}">${autoOn ? "켜짐" : "꺼짐"}</span>${
         autoOn ? ` <span class="badge ${balance > 0 ? "badge-ok" : "badge-wait"}">잔액 ${balance.toLocaleString()}원</span>` : ""}</${notifyOpen ? "h2" : "summary"}>
     ${autoSwitch}
     <div class="form-divider">알림톡 요금</div>
-    <p class="panel-hint">서명 요청·리마인더를 카카오톡으로 보냅니다. 건당 <b>${unitPrice.toLocaleString()}원</b> — 지금 잔액으로 <b>약 ${sendable.toLocaleString()}건</b> 보낼 수 있습니다.
+    <p class="panel-hint">서명 요청·리마인더를 카카오톡으로 보냅니다. 건당 <b>${unitPrice.toLocaleString()}원</b>, 지금 잔액으로 <b>약 ${sendable.toLocaleString()}건</b> 보낼 수 있습니다.
       알림 받을 회원은 <b>${withPhone}명</b>(휴대폰 등록 기준 · 전체 ${members.length}명)입니다.</p>
     ${autoOn && balance < unitPrice ? `<div class="flash flash-warn"><b>잔액이 부족해 알림톡이 발송되지 않습니다.</b> 아래에서 충전을 신청해 주세요.<br />
-      그동안에도 계약은 진행할 수 있습니다 — 문서 화면의 <b>[보내기 · 복사]</b> 로 서명 링크를 카톡·문자로 직접 보내시면 됩니다.</div>` : ""}
+      그동안에도 계약은 진행할 수 있습니다, 문서 화면의 <b>[보내기 · 복사]</b> 로 서명 링크를 카톡·문자로 직접 보내시면 됩니다.</div>` : ""}
     <div class="form-two">
       <form method="post" action="${base}/admin/credit/order" class="stack-form compact">
         <label>충전 금액 <small>(1만원 이상 · 1,000원 단위)</small>
           <input type="number" name="amount" value="50000" min="10000" max="5000000" step="1000" required list="chargePresets" />
           <datalist id="chargePresets"><option value="30000"></option><option value="50000"></option><option value="100000"></option><option value="300000"></option></datalist></label>
-        <p class="panel-hint">건당 ${unitPrice.toLocaleString()}원 기준 — 5만원이면 약 ${Math.floor(50000 / unitPrice).toLocaleString()}건입니다.</p>
+        <p class="panel-hint">건당 ${unitPrice.toLocaleString()}원 기준, 5만원이면 약 ${Math.floor(50000 / unitPrice).toLocaleString()}건입니다.</p>
         <label>입금자명<input type="text" name="depositor" maxlength="40" placeholder="${esc(assoc.name)}" autocomplete="name" /></label>
         <button class="btn btn-primary btn-sm">충전 신청</button></form>
       <div>${orderRows ? `<p class="mini-label">최근 충전 신청</p><ul class="admin-mini-list">${orderRows}</ul>` : `<p class="panel-hint">충전을 신청하면 운영사가 입금을 확인한 뒤 잔액에 반영합니다.</p>`}</div>
@@ -3975,7 +3975,7 @@ export async function admin(ctx) {
   const isEsign = K.id === "esign";
   const isFranchise = C.landing;
   const docs = await D.listDocuments(db, assoc.id);
-  // 최근 활동 — 알림함이 비어도 "요즘 무슨 일이 있었나" 는 보여야 한다.
+  // 최근 활동, 알림함이 비어도 "요즘 무슨 일이 있었나" 는 보여야 한다.
   // 알림(사람이 한 일에 대한 통지)에 가입·공지·행사·계약 기록을 시간순으로 섞는다. 알림이 하나도 없는
   // 새 상인회에서 "알림이 없습니다" 한 줄만 뜨면 화면 반이 비고, 회장님은 홈페이지가 죽은 줄 안다.
   const feed = [
@@ -3991,7 +3991,7 @@ export async function admin(ctx) {
   const notifRows = feed.length ? feed.map((n) => `<li class="${n.unread ? "unread" : ""}"><span class="notif-dot"></span><a href="${esc(n.link)}" class="notif-msg">${esc(n.msg)}</a><time>${esc(kstStamp(n.t, { year: false }))}</time></li>`).join("") : `<li class="empty">알림이 없습니다.</li>`;
   const docCount = docs.length;
   const leads = isFranchise ? await D.leadStats(db, assoc.id) : null;
-  // 아직 연락하지 않은 상담 — 현황 화면에서 이름·연락처까지 보여야 그 자리에서 전화를 건다
+  // 아직 연락하지 않은 상담, 현황 화면에서 이름·연락처까지 보여야 그 자리에서 전화를 건다
   const freshLeads = isFranchise && leads.fresh ? await D.listLeads(db, assoc.id, { status: "new", limit: 6 }) : [];
 
   // 한 화면에 열두 덩어리가 쏟아지던 것을 하는 일별로 묶는다.
@@ -3999,7 +3999,7 @@ export async function admin(ctx) {
   // ── 손님 문의함 ─────────────────────────────────────────────────
   //
   // 예전에는 문의가 알림함에 한 줄로만 남았다. 회장님이 그 줄을 한 번 읽고 지나가면
-  // 그 문의는 사실상 사라졌다 — 누가 물었는지, 답을 했는지, 언제 왔는지를 나중에 알
+  // 그 문의는 사실상 사라졌다, 누가 물었는지, 답을 했는지, 언제 왔는지를 나중에 알
   // 방법이 없었다. 홈페이지에 문의 칸을 두고 답을 못 하면 안 두느니만 못하다.
   const INBOX_LABEL = { new: "안 읽음", contacted: "답변함", visit: "만나기로", contract: "해결", drop: "보류·종결" };
   const inboxLink = (v) => `${base}/admin${qs({ is: v })}#s-inbox`;
@@ -4018,7 +4018,7 @@ export async function admin(ctx) {
           <noscript><button class="btn btn-ghost btn-sm">상태 저장</button></noscript></form>
         <form method="post" action="${base}/admin/leads/${l.id}/memo" class="stack-form compact">
           <label class="mini-label">우리 메모 <small>(손님에게는 안 보입니다)</small>
-            <input type="text" name="memo" value="${esc(l.memo || "")}" maxlength="500" placeholder="예: 3/5 전화 드림 — 주차 안내" /></label>
+            <input type="text" name="memo" value="${esc(l.memo || "")}" maxlength="500" placeholder="예: 3/5 전화 드림, 주차 안내" /></label>
           <button class="btn btn-ghost btn-sm">메모 저장</button></form>
       </div>
       ${l.phone ? `<span class="pill-row"><a class="btn btn-primary btn-sm" href="tel:${esc(D.normalizePhone(l.phone))}">전화 걸기</a></span>` : ""}
@@ -4038,7 +4038,7 @@ export async function admin(ctx) {
   // ── 성과 화면 ───────────────────────────────────────────────────
   //
   // 상인회가 재계약할 때 실제로 묻는 것은 "그래서 우리한테 뭐가 좋았냐" 다.
-  // 지금까지는 그 답이 화면 어디에도 없었다 — 회장님이 총회에서 보여 줄 것이 없으면
+  // 지금까지는 그 답이 화면 어디에도 없었다, 회장님이 총회에서 보여 줄 것이 없으면
   // 홈페이지는 '작년에 만든 것' 이 되고, 다음 해 예산에서 빠진다.
   //
   // 숫자를 늘어놓지 않는다. 세 가지만 답한다:
@@ -4052,7 +4052,7 @@ export async function admin(ctx) {
   //
   // 결제가 아니라 **세는 장부**입니다. 손님이 매장에서 화면을 보여 주면 한 번 누릅니다.
   // 가게 사장님이 로그인을 안 쓰는 곳이 많아, 총무가 대신 누르는 길을 여기 둡니다.
-  // 손이 미끄러졌을 때를 대비해 '되돌리기' 가 반드시 함께 있어야 합니다 —
+  // 손이 미끄러졌을 때를 대비해 '되돌리기' 가 반드시 함께 있어야 합니다,
   // 고칠 수 없는 숫자는 아무도 믿지 않고, 못 믿는 숫자는 총회에서 못 씁니다.
 
   const statsPanel = (() => {
@@ -4064,7 +4064,7 @@ export async function admin(ctx) {
       : delta === 0 ? '<span class="st-flat">지난주와 같음</span>'
       : `<span class="${delta > 0 ? "st-up" : "st-down"}">지난주보다 ${delta > 0 ? "+" : ""}${delta}%</span>`;
 
-    // 막대 — 빈 날도 자리를 차지해야 '며칠 쉬었는지' 가 보인다
+    // 막대, 빈 날도 자리를 차지해야 '며칠 쉬었는지' 가 보인다
     const days = 30;
     const byDayMap = new Map(byDay.map((r) => [r.day, Number(r.views) || 0]));
     const bars = [];
@@ -4073,11 +4073,11 @@ export async function admin(ctx) {
       bars.push([d, byDayMap.get(d) || 0]);
     }
     const peak = Math.max(1, ...bars.map(([, v]) => v));
-    const chart = `<div class="spark" role="img" aria-label="최근 30일 방문 — 하루 최대 ${peak}회">
+    const chart = `<div class="spark" role="img" aria-label="최근 30일 방문, 하루 최대 ${peak}회">
       ${bars.map(([d, v]) => `<span class="spark-bar" style="height:${Math.max(2, Math.round((v / peak) * 100))}%" title="${esc(d)} · ${n(v)}회"></span>`).join("")}
     </div><div class="spark-axis"><span>30일 전</span><span>오늘</span></div>`;
 
-    // 손님이 한 일 — '몇 %' 로 뭉개지 않는다. 홈을 연 사람 중 몇 명이 그걸 했는지로 적는다.
+    // 손님이 한 일, '몇 %' 로 뭉개지 않는다. 홈을 연 사람 중 몇 명이 그걸 했는지로 적는다.
     const rate = (v) => (outcomes.views > 0 ? `홈을 연 ${Math.round((v / outcomes.views) * 100)}%` : "");
     const acts = [
       ["가게를 열어 봤다", outcomes.bizviews, "홈이 가게를 보게 만들었는가"],
@@ -4104,7 +4104,7 @@ export async function admin(ctx) {
       </div>
 
       <div class="form-divider">손님이 무엇을 했나</div>
-      ${thin ? `<p class="panel-hint">아직 방문이 ${n(outcomes.views)}회라 비율은 우연일 수 있습니다 — 숫자만 보세요.</p>` : ""}
+      ${thin ? `<p class="panel-hint">아직 방문이 ${n(outcomes.views)}회라 비율은 우연일 수 있습니다, 숫자만 보세요.</p>` : ""}
       <ul class="st-acts">${acts.map(([label, v, why]) => `<li>
         <b>${n(v)}</b><span class="st-act-l">${label}</span>
         <span class="st-act-w">${esc(why)}${thin || !v ? "" : " · " + rate(v)}</span></li>`).join("")}</ul>
@@ -4127,10 +4127,10 @@ export async function admin(ctx) {
     </section>`;
   })();
 
-  // 왼쪽 메뉴 아이콘 — 글자만 일곱 줄이면 눈이 훑을 자리가 없다. 16px 선 아이콘 하나씩.
+  // 왼쪽 메뉴 아이콘, 글자만 일곱 줄이면 눈이 훑을 자리가 없다. 16px 선 아이콘 하나씩.
   const ADMIN_TABS = consoleTabs(assoc.kind, { unread: unread || 0, pending: s.pending || 0, inbox: inboxCounts.new || 0, dues: D.usesDues(assoc) ? 1 : 0, unit: assocTerms(assoc).unit });
 
-  // ── 며칠 기다렸는지 —— "승인 대기 3" 을 보고도 오늘 온 것인지 일주일 묵은 것인지
+  // ── 며칠 기다렸는지 -- "승인 대기 3" 을 보고도 오늘 온 것인지 일주일 묵은 것인지
   // 알 수 없으면, 그 숫자는 아무 결정도 만들지 못한다.
   const daysSince = (v) => {
     const t = Date.parse(String(v || "").replace(" ", "T") + "Z");
@@ -4138,21 +4138,21 @@ export async function admin(ctx) {
   };
   const pendingBiz = all.filter((b) => b.status === "pending");
   // 25 라는 숫자만으로는 좋은지 나쁜지 알 수 없다. 늘고 있는지가 실제로 궁금한 것이다.
-  // 다만 없는 변화를 지어내지 않는다 — 0 이면 아예 표시하지 않는다.
+  // 다만 없는 변화를 지어내지 않는다, 0 이면 아예 표시하지 않는다.
   const newBiz30 = all.filter((b) => b.status === "approved" && daysSince(b.created_at) <= 30).length;
   const openDocs = docs.filter((d) => !d.closed);
   const lateDocs = openDocs.filter((d) => isOverdue(d));
-  // ── 숫자 줄 —— 숫자는 "결정을 만드는 것" 만 남긴다.
+  // ── 숫자 줄 -- 숫자는 "결정을 만드는 것" 만 남긴다.
   // 예전에는 승인업체·승인대기·공지·행사·미디어 다섯 개였는데,
   //   · 승인 대기는 바로 위 할 일 상자가 이미 말하고 있었고 (같은 말 두 번),
   //   · 공지 6 · 행사 3 · 미디어 25 는 세어 봐야 아무것도 달라지지 않는 숫자였다.
-  // 대신 상인회장이 실제로 궁금해하던 것을 넣는다 — 사람이 오고 있나.
+  // 대신 상인회장이 실제로 궁금해하던 것을 넣는다, 사람이 오고 있나.
   const visitPct = visits.prev > 0 ? Math.round(((visits.cur - visits.prev) / visits.prev) * 100) : null;
-  // ── 참고 숫자 —— 매일 볼 필요 없는 것들. 예전에는 이 넷이 카드로 화면 맨 위를 차지했는데,
+  // ── 참고 숫자 -- 매일 볼 필요 없는 것들. 예전에는 이 넷이 카드로 화면 맨 위를 차지했는데,
   // 넷이 같은 크기라 그중 손이 필요한 하나가 묻혔다. 알약 한 줄로 맨 아래로 내린다.
   const fact = (label, num, up = "") =>
     `<div class="kpi"><span class="kpi-l">${esc(label)}</span><b class="kpi-v">${num}</b>${up ? `<u class="kpi-d">${esc(up)}</u>` : ""}</div>`;
-  // 제품마다 궁금한 숫자가 다르다 — 모집 랜딩에 '가입 점포' 를 보여 줘도 쓸모가 없다
+  // 제품마다 궁금한 숫자가 다르다, 모집 랜딩에 '가입 점포' 를 보여 줘도 쓸모가 없다
   const factRow = `<div class="kpi-sec" id="p-stats"><p class="quiet-h">이번 주</p><div class="kpi-grid">${isEsign
     ? fact("진행 중", `${openDocs.length}건`) + fact("체결 완료", `${docCount - openDocs.length}건`)
       + fact("기한 지남", `${lateDocs.length}건`) + fact("담당자", `${staffList.length}명`)
@@ -4169,17 +4169,17 @@ export async function admin(ctx) {
   // ── 왼쪽 칸 = 처리할 것 · 오른쪽 칸 = 지나간 것.
   //
   // 예전에는 맨 위에 "오늘 처리할 일" 상자가 따로 있었는데, 그 상자와 가입 신청 표와
-  // 알림함이 **같은 사건을 세 번** 말하고 있었다 — "입점 신청 2건" · "모둠분식(표)" ·
-  // "모둠분식 — 입점 신청이 들어왔습니다(알림)". 세 번 말하면 한눈에 안 들어온다.
+  // 알림함이 **같은 사건을 세 번** 말하고 있었다, "입점 신청 2건" · "모둠분식(표)" ·
+  // "모둠분식, 입점 신청이 들어왔습니다(알림)". 세 번 말하면 한눈에 안 들어온다.
   //
   // 그래서 축을 하나로 했다. 처리해야 하는 것은 전부 왼쪽 한 칸에 모으고, 거기서 바로 처리한다.
-  // 예전에는 "검토하기 →" 를 눌러 회원·점포 탭으로 넘어가야 승인 단추가 나왔다 —
+  // 예전에는 "검토하기 →" 를 눌러 회원·점포 탭으로 넘어가야 승인 단추가 나왔다,
   // 매일 하는 일이 두 번 클릭이면, 그 화면은 매일 쓰라고 만든 화면이 아니다.
   // ── 손이 필요한 것은 '면' 으로 가른다.
   //
   // 예전에는 급한 것도 흰 패널, 안 급한 것도 흰 패널이라 화면에서 구별이 되지 않았다.
   // 연한 배경색(#EDF2FF)으로 칠해 봤자 흰 바탕과 명도 차가 3% 라 눈에는 같은 흰색이다.
-  // 대비를 만드는 것은 셋뿐이다 — ① 면을 채우고 ② 숫자를 키우고 ③ 나머지를 죽인다.
+  // 대비를 만드는 것은 셋뿐이다, ① 면을 채우고 ② 숫자를 키우고 ③ 나머지를 죽인다.
   //
   // 그래서 처리할 것이 있을 때만 브랜드색 블록이 뜬다. 없으면 블록 자체가 사라지므로
   // **파란 덩어리가 보이는 것 자체가 신호**가 된다. 0 이라는 숫자를 읽을 필요가 없다.
@@ -4194,7 +4194,7 @@ export async function admin(ctx) {
     <div class="hot-acts">${acts}</div></div>`;
 
   // '서명을 기다리는 중' 은 **보낸 뒤에만** 참이다. 받는 분을 아직 아무도 넣지 않은 계약서는
-  // 기다리는 게 아니라 **안 보낸 것**이다. 개설 직후 화면에서 이 구분이 특히 중요하다 —
+  // 기다리는 게 아니라 **안 보낸 것**이다. 개설 직후 화면에서 이 구분이 특히 중요하다,
   // 시작 세트가 넣어 주는 가입 동의서는 일부러 서명 요청을 걸지 않는데(누구에게 돌릴지는
   // 상인회가 정할 일이라서), 그걸 "상대방이 아직 서명하지 않았습니다" 로 적으면
   // 아무에게도 보낸 적 없는 문서를 두고 상대방을 탓하는 셈이 된다.
@@ -4205,11 +4205,11 @@ export async function admin(ctx) {
     note: lateDocs.length ? `${lateDocs.length}건은 기한이 지났습니다`
       : waiting.length ? "상대방이 아직 서명하지 않았습니다" : "받는 분을 넣어야 서명 요청이 나갑니다",
     href: `${base}/admin/documents`, hrefLabel: "계약서 전체",
-    // 기한 지난 것이 위로 — 오늘 손이 갈 곳이 맨 앞에 있어야 한다
+    // 기한 지난 것이 위로, 오늘 손이 갈 곳이 맨 앞에 있어야 한다
     rows: [...openDocs].sort((a, b) => (isOverdue(b) ? 1 : 0) - (isOverdue(a) ? 1 : 0)).slice(0, 5).map((d) => {
       const late = isOverdue(d);
       if (!sentOut(d)) {
-        return hotRow(d.title, "받는 분을 아직 넣지 않았습니다 — 넣으면 서명 요청이 나갑니다",
+        return hotRow(d.title, "받는 분을 아직 넣지 않았습니다, 넣으면 서명 요청이 나갑니다",
           `<a class="btn btn-sm" href="${base}/admin/documents/${d.id}">받는 분 넣기</a>`);
       }
       return hotRow(d.title,
@@ -4219,11 +4219,11 @@ export async function admin(ctx) {
     more: openDocs.length > 5 ? `진행 중인 계약 ${openDocs.length}건 전체 보기` : "",
   }) : "";
 
-  // 가입 신청은 이 자리에서 바로 승인한다 — 매일 하는 일이 '탭 옮겨 가서 누르기' 면 안 된다.
+  // 가입 신청은 이 자리에서 바로 승인한다, 매일 하는 일이 '탭 옮겨 가서 누르기' 면 안 된다.
   const applyHot = pendingBiz.length ? hotBlock({
     n: pendingBiz.length, title: "가입 신청", note: "승인하면 그 자리에서 가게 페이지가 열립니다",
     href: `${base}/admin#s-people`, hrefLabel: "회원·점포",
-    // 오래 기다린 순 — 3일째 묵은 신청이 오늘 것 아래에 있으면 그 사장님만 계속 밀린다
+    // 오래 기다린 순, 3일째 묵은 신청이 오늘 것 아래에 있으면 그 사장님만 계속 밀린다
     rows: [...pendingBiz].sort((a, b) => daysSince(b.created_at) - daysSince(a.created_at)).slice(0, 5).map((b) => {
       const d = daysSince(b.created_at);
       return hotRow(`${b.name} · ${b.owner_name}`,
@@ -4234,7 +4234,7 @@ export async function admin(ctx) {
     more: pendingBiz.length > 5 ? `가입 신청 ${pendingBiz.length}건 전체 보기` : "",
   }) : "";
 
-  // 모집 랜딩은 '상담 신청' 이 곧 할 일이다 — 오늘 전화해야 하는 사람.
+  // 모집 랜딩은 '상담 신청' 이 곧 할 일이다, 오늘 전화해야 하는 사람.
   const leadHot = isFranchise && leads && leads.fresh ? hotBlock({
     n: leads.fresh, title: "새 상담 신청", note: "아직 연락하지 않은 건입니다",
     href: `${base}/admin/leads`, hrefLabel: "상담 DB",
@@ -4246,16 +4246,16 @@ export async function admin(ctx) {
 
   // 상인회 홈페이지가 아직 안 채워졌으면 그것도 '처리할 것' 이다. 가게 123곳을 넣어 놓고
   // 지도에 45곳만 보이면, 손님이 지도를 열었을 때 골목의 절반이 없다. 화면 넷을 따로 열어야
-  // 알던 것을 첫 화면에 세운다 — 다 채워지면 이 블록은 사라진다.
+  // 알던 것을 첫 화면에 세운다, 다 채워지면 이 블록은 사라진다.
   const nameChips = (rows, total, href) => rows.length
     ? `<span class="hot-names">${rows.map((r) => `<a href="${base}/admin/business/${r.id}">${esc(r.name)}</a>`).join("")}${
         total > rows.length ? `<a class="hot-names-more" href="${href}">외 ${total - rows.length}곳 →</a>` : ""}</span>` : "";
   const gaps = !isEsign && !isFranchise && setup.total > 0 ? [
     setup.pinned < setup.total && { title: "지도에 안 보이는 가게", n: setup.total - setup.pinned,
-      sub: "손님 지도에 핀이 없습니다 — 상호로 찾아 한꺼번에 붙입니다", href: `${base}/admin/members/map`, label: "지도에 한꺼번에 연결",
+      sub: "손님 지도에 핀이 없습니다, 상호로 찾아 한꺼번에 붙입니다", href: `${base}/admin/members/map`, label: "지도에 한꺼번에 연결",
       names: nameChips(setup.noPin, setup.total - setup.pinned, `${base}/admin/members/map#no-pin`) },
     setup.photo < setup.total && { title: "사진 없는 가게", n: setup.total - setup.photo,
-      sub: "목록에서 회색 상자로 보입니다 — 지도 사진을 담거나 사장님께 부탁합니다", href: `${base}/admin/members/photos`, label: "지도 사진 한꺼번에",
+      sub: "목록에서 회색 상자로 보입니다, 지도 사진을 담거나 사장님께 부탁합니다", href: `${base}/admin/members/photos`, label: "지도 사진 한꺼번에",
       href2: `${base}/admin/members/links`, label2: "사장님께 부탁",
       names: nameChips(setup.noImage, setup.total - setup.photo, `${base}/admin/members/links`) },
   ].filter(Boolean) : [];
@@ -4265,14 +4265,14 @@ export async function admin(ctx) {
     rows: gaps.map((g) => hotRow(`${g.title} · ${g.n}곳`, g.sub,
       `<a class="btn btn-sm" href="${g.href}">${esc(g.label)}</a>${g.href2 ? `<a class="btn btn-sm is-ghost" href="${g.href2}">${esc(g.label2)}</a>` : ""}`) + (g.names || "")),
   }) : "";
-  // 들어온 간편동의서 — 사장님이 적어 보낸 것이 쌓여 있는데 첫 화면이 조용하면,
+  // 들어온 간편동의서, 사장님이 적어 보낸 것이 쌓여 있는데 첫 화면이 조용하면,
   // 총무는 그게 와 있는 줄도 모른다. [점포로 등록] 한 번이면 가게가 열리는 일이므로
   // 오늘 손이 갈 곳 중 가장 값이 싸고 효과가 크다.
-  // 승인 버튼은 여기 두지 않는다 — 서명 그림과 적어 보낸 내용을 보고 눌러야 하는 일이라,
+  // 승인 버튼은 여기 두지 않는다, 서명 그림과 적어 보낸 내용을 보고 눌러야 하는 일이라,
   // 첫 화면에서 눈 감고 누르게 만들면 안 된다. 그 화면으로 보내 준다.
   const freshConsents = (consents || []).filter((c) => c.status === "new");
   const consentHot = !isEsign && !isFranchise && freshConsents.length ? hotBlock({
-    n: freshConsents.length, title: "들어온 간편동의서", note: "사장님이 직접 적어 보낸 것입니다 — 확인하고 점포로 등록하면 됩니다",
+    n: freshConsents.length, title: "들어온 간편동의서", note: "사장님이 직접 적어 보낸 것입니다, 확인하고 점포로 등록하면 됩니다",
     href: `${base}/admin#p-consent`, hrefLabel: "간편동의서",
     rows: freshConsents.slice(0, 5).map((c) => hotRow(c.biz_name,
       `${c.name}${c.phone ? ` · ${D.formatPhone(c.phone)}` : ""} · ${daysSince(c.created_at) === 0 ? "오늘 접수" : `${daysSince(c.created_at)}일 전 접수`}`,
@@ -4280,14 +4280,14 @@ export async function admin(ctx) {
     more: freshConsents.length > 5 ? `들어온 동의 ${freshConsents.length}건 전체 보기` : "",
   }) : "";
 
-  // 문을 막 연 상인회 — 점포가 한 곳도 없다.
+  // 문을 막 연 상인회, 점포가 한 곳도 없다.
   // 이때 "지금 처리할 일이 없습니다" 가 뜨는 것이 이 화면의 가장 큰 거짓말이었다.
   // 할 일이 없는 게 아니라 **가장 중요한 일이 아직 시작도 안 된** 상태다.
   // 첫 단추는 점포 명단이고, 그 명단을 만드는 가장 빠른 길이 간편동의서 링크다.
   const openForm = (consentForms || []).find((f) => f.enabled);
   const firstStepHot = !isEsign && !isFranchise && setup.total === 0 && !freshConsents.length
     ? hotBlock({
-      n: 1, title: "첫 단추 — 점포 명단 만들기", note: "아직 등록된 가게가 없습니다",
+      n: 1, title: "첫 단추, 점포 명단 만들기", note: "아직 등록된 가게가 없습니다",
       href: `${base}/admin#p-consent`, hrefLabel: "간편동의서",
       rows: [openForm
         ? hotRow("링크 하나를 단톡방에 올리세요",
@@ -4295,16 +4295,16 @@ export async function admin(ctx) {
           `<a class="btn btn-sm" href="${base}/admin#p-consent">링크·QR 보기</a>`)
           + `<span class="hot-names hot-link"><a href="${consentOrigin(ctx)}${base}/consent/${esc(openForm.token)}" target="_blank" rel="noopener">${esc(consentOrigin(ctx) + base + "/consent/" + openForm.token)}</a></span>`
         : hotRow("간편동의서를 먼저 만드세요",
-          "링크를 하나 만들어 두면 사장님들이 직접 적어 보냅니다 — 명단을 손으로 칠 일이 없습니다.",
+          "링크를 하나 만들어 두면 사장님들이 직접 적어 보냅니다, 명단을 손으로 칠 일이 없습니다.",
           `<a class="btn btn-sm" href="${base}/admin#p-consent">간편동의서 만들기</a>`),
-        hotRow("아는 가게는 직접 넣어도 됩니다", "지도에서 상호로 찾아 바로 등록합니다 — 사장님 연락 없이도 됩니다",
+        hotRow("아는 가게는 직접 넣어도 됩니다", "지도에서 상호로 찾아 바로 등록합니다, 사장님 연락 없이도 됩니다",
           `<a class="btn btn-sm is-ghost" href="${base}/admin#p-addmember">점포 직접 추가</a>`)],
     }) : "";
 
   const hotPanels = [applyHot, leadHot, signHot, consentHot, firstStepHot, setupHot].filter(Boolean).join("");
   const queuePanel = hotPanels || `<p class="all-clear">지금 처리할 일이 없습니다</p>`;
 
-  // 바로 가기 — 매일 하는 일 네댓 개. 탭을 뒤지지 않고 첫 화면에서 바로 간다.
+  // 바로 가기, 매일 하는 일 네댓 개. 탭을 뒤지지 않고 첫 화면에서 바로 간다.
   const quick = (href, label, sub) => `<li><a href="${href}"><b>${esc(label)}</b><small>${esc(sub)}</small></a></li>`;
   const quickLinks = (isEsign
     ? [quick(`${base}/admin/documents`, "계약서 만들기", "서식을 골라 바로 보냅니다"),
@@ -4354,14 +4354,14 @@ export async function admin(ctx) {
         <a href="${base}/admin/members/import">등록 <em>${setup.total}</em></a>
         <a href="${base}/admin/members/map">지도 <em>${setup.pinned}</em></a>
         <a href="${base}/admin/members/photos">사진 <em>${setup.photo}</em></a>
-        <small>— 숫자를 누르면 그 일을 하는 화면으로 갑니다. 왼쪽부터 차례로 채우면 됩니다.
+        <small>, 숫자를 누르면 그 일을 하는 화면으로 갑니다. 왼쪽부터 차례로 채우면 됩니다.
           지도 열쇠: 카카오 <b>${mk.kakao ? "있음" : "없음"}</b> · 네이버 검색 <b>${mk.naver ? "있음" : "없음"}</b></small></p>
       ${setup.guessable ? `<form method="post" action="${base}/admin/members/guess-categories" class="setup-guess" data-once>
         <input type="hidden" name="_csrf" value="${esc(csrf)}" />
-        <span>업종이 '기타' 인 가게 ${setup.other}곳 중 <b>${setup.guessable}곳</b>은 상호로 업종을 짐작할 수 있습니다 — '기타' 는 손님 화면의 분류 단추에서 빠집니다.</span>
+        <span>업종이 '기타' 인 가게 ${setup.other}곳 중 <b>${setup.guessable}곳</b>은 상호로 업종을 짐작할 수 있습니다, '기타' 는 손님 화면의 분류 단추에서 빠집니다.</span>
         <button class="btn btn-xs btn-outline">상호로 짐작해 채우기</button></form>` : ""}`}
       ${isEsign ? `<p class="panel-hint">계약서를 만들고 보내는 사람들입니다. <b>담당자</b>는 계약 업무만 하고 설정·API 키·과금은 볼 수 없습니다.
-        권한을 회수해도 계정과 서명 이력은 남습니다 — 지우면 증거가 사라지기 때문입니다.</p>
+        권한을 회수해도 계정과 서명 이력은 남습니다, 지우면 증거가 사라지기 때문입니다.</p>
       <div class="table-scroll"><table class="admin-table"><thead><tr><th>이름</th><th>권한</th>${teams.length ? "<th>부서</th>" : ""}<th>관리</th></tr></thead><tbody>${staffRows}</tbody></table></div>
       ${members.length ? `<div class="form-divider">내부 서명자 <span class="badge badge-muted">${members.length}명</span></div>
         <p class="panel-hint">사내에서 로그인해 서명하는 분들입니다(계약을 만들지는 않습니다).</p>
@@ -4374,24 +4374,24 @@ export async function admin(ctx) {
         <span class="pill-row"><button type="button" class="btn btn-sm btn-primary" data-share data-share-url="${esc(`${ORIGIN}${base}/invite?t=${encodeURIComponent(query.get("invite"))}`)}" data-share-title="${esc(assoc.name)} 입점 초대">카톡으로 보내기 / 복사</button></span>
         <p class="panel-hint">사장님이 링크를 열어 이메일·비밀번호만 정하면 가게가 <b>승인 절차 없이 바로 공개</b>됩니다.</p></div>` : ""}
       ${isEsign ? "" : `<details class="help-box" style="margin-top:14px"${query.get("invite") || s.businesses ? "" : " open"}><summary>사장님 초대 링크 만들기 (가장 쉬운 온보딩)</summary>
-        <div class="help-body"><p class="help-lead">가게 이름만 입력해 링크를 만들고 카톡으로 보내세요. 사장님은 이메일·비밀번호만 정하면 끝 — 가게가 바로 공개됩니다.</p>
+        <div class="help-body"><p class="help-lead">가게 이름만 입력해 링크를 만들고 카톡으로 보내세요. 사장님은 이메일·비밀번호만 정하면 끝, 가게가 바로 공개됩니다.</p>
         <form method="post" action="${base}/admin/invite" class="stack-form compact">
           <div class="form-two"><label>가게 이름<input type="text" name="biz_name" required maxlength="100" /></label><label>업종<select name="category">${CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label></div>
           <button class="btn btn-primary btn-sm">초대 링크 만들기</button></form></div></details>`}
       ${isEsign ? `<details class="help-box" style="margin-top:14px" open><summary>담당자 추가</summary>
         <div class="help-body"><p class="help-lead">계약서를 만들고 보낼 사람에게 계정을 발급합니다.
-          <b>담당자</b>는 계약 업무만 하고 설정·API 키·과금은 볼 수 없습니다. <b>관리자</b>는 이 콘솔 전부를 함께 씁니다 — 믿을 수 있는 분에게만 주세요.</p>
+          <b>담당자</b>는 계약 업무만 하고 설정·API 키·과금은 볼 수 없습니다. <b>관리자</b>는 이 콘솔 전부를 함께 씁니다, 믿을 수 있는 분에게만 주세요.</p>
         <form method="post" action="${base}/admin/admins/add" class="stack-form compact">
           <div class="form-two"><label>성함<input type="text" name="name" required maxlength="60" autocomplete="name" /></label><label>이메일<input type="email" name="email" required maxlength="120" autocomplete="email" /></label></div>
           <div class="form-two"><label>휴대폰 <small>(선택 · 본인확인용)</small><input type="tel" name="phone" maxlength="13" inputmode="numeric" placeholder="010-1234-5678" autocomplete="tel" /></label>
             <label>권한<select name="role">
-              <option value="STAFF">담당자 — 계약서 작성·발송만</option>
-              <option value="ADMIN">관리자 — 설정·API·과금 포함</option></select></label></div>
+              <option value="STAFF">담당자, 계약서 작성·발송만</option>
+              <option value="ADMIN">관리자, 설정·API·과금 포함</option></select></label></div>
           <button class="btn btn-primary btn-sm">계정 발급 + 임시 비번</button></form></div></details>`
       // '부관리자' 는 우리끼리 쓰는 말이다. 회장님이 찾는 것은 "관리자 계정 하나 더" 이고,
-      // 그 말로 적혀 있지 않으면 못 찾는다 — 실제로 "그런 계정 만드는 건 어디서 하냐" 는
+      // 그 말로 적혀 있지 않으면 못 찾는다, 실제로 "그런 계정 만드는 건 어디서 하냐" 는
       // 질문을 받았다. 이름을 사람 말로 바꾸고, 관리자가 아직 한 명뿐이면 펼쳐 둔다.
-      // 누가 이 홈페이지를 관리하는지는 늘 보여 준다 — 한 명일 때가 더 알아야 할 때다.
+      // 누가 이 홈페이지를 관리하는지는 늘 보여 준다, 한 명일 때가 더 알아야 할 때다.
       : `<details class="help-box" style="margin-top:14px"${admins.length > 1 ? "" : " open"}><summary>관리자 계정 만들기 <span class="panel-sub">회장·총무가 함께 쓰려면</span>
         <span class="fold-cue"><span class="fold-open">펼치기</span><span class="fold-close">접기</span></span></summary>
         <div class="help-body"><p class="help-lead">이 상인회를 함께 관리할 계정을 발급합니다. 승인·공지·브랜딩 등
@@ -4405,7 +4405,7 @@ export async function admin(ctx) {
         <div class="table-scroll"><table class="admin-table"><thead><tr>
           <th>성함</th><th>아이디 (이메일)</th><th>비밀번호 바꾸기</th></tr></thead><tbody>
           ${admins.map((u) => `<tr>
-            <td>${esc(u.name || "—")}${u.id === user.id ? ' <span class="badge badge-ok">나</span>' : ""}</td>
+            <td>${esc(u.name || "-")}${u.id === user.id ? ' <span class="badge badge-ok">나</span>' : ""}</td>
             <td><code class="id-cell">${esc(u.email)}</code></td>
             <td class="actions-cell">${u.id === user.id
               ? `<a class="btn btn-xs btn-ghost" href="/account">내 계정에서 변경</a>`
@@ -4456,7 +4456,7 @@ ${isFranchise ? `    <section class="panel panel-accent" id="p-home"><h2 class="
             <button name="act" value="pin" class="btn btn-xs btn-ghost">상단 고정</button>
             <button name="act" value="unpin" class="btn btn-xs btn-ghost">고정 해제</button>
             <button name="act" value="delete" class="btn btn-xs btn-danger"
-              data-confirm="고른 공지를 지울까요?&#10;이미 돌린 링크가 죽습니다 — 되돌릴 수 없습니다.">선택 삭제</button>
+              data-confirm="고른 공지를 지울까요?&#10;이미 돌린 링크가 죽습니다, 되돌릴 수 없습니다.">선택 삭제</button>
           </form>
           <div class="table-scroll"><table class="notice-table">
             <thead><tr><th class="nc"></th><th>제목</th><th>분류</th><th class="nd">올린 날</th></tr></thead>
@@ -4475,7 +4475,7 @@ ${isFranchise ? `    <section class="panel panel-accent" id="p-home"><h2 class="
               <input type="text" name="contact" placeholder="문의 전화 (비우면 상인회 대표번호)" aria-label="문의 전화" maxlength="60" />
             </div></details>
             <label class="check"><input type="checkbox" name="rsvp" value="1" checked /> 회원 참가 신청을 받습니다
-              <small>(끄면 신청 단추가 사라집니다 — 그냥 오시면 되는 동네 축제라면 꺼 두세요)</small></label>
+              <small>(끄면 신청 단추가 사라집니다, 그냥 오시면 되는 동네 축제라면 꺼 두세요)</small></label>
             <label class="check"><input type="checkbox" name="cover" value="1" /> 홈 첫 화면을 이 행사로
               <small>(포스터와 함께 대문이 됩니다 · 한 번에 한 행사만 · <b>날짜가 지나면 스스로 내려갑니다</b>)</small></label>
             <label class="mini-label">대표 이미지 <small>(선택 · 홈에 포스터형 카드로 표시)</small><input type="file" name="image" accept="image/*" /></label>
@@ -4485,7 +4485,7 @@ ${isFranchise ? `    <section class="panel panel-accent" id="p-home"><h2 class="
             <label class="pick-all"><input type="checkbox" data-bulk-all aria-label="전체 고르기" /><span>전체</span></label>
             <span class="pick-count" data-bulk-count>고른 것 없음</span>
             <button name="act" value="delete" class="btn btn-xs btn-danger"
-              data-confirm="고른 행사를 지울까요?&#10;참가 신청도 함께 사라집니다 — 되돌릴 수 없습니다.">선택 삭제</button>
+              data-confirm="고른 행사를 지울까요?&#10;참가 신청도 함께 사라집니다, 되돌릴 수 없습니다.">선택 삭제</button>
           </form>
           <div class="table-scroll"><table class="notice-table">
             <thead><tr><th class="nc"></th><th>행사</th><th class="nd">날짜</th><th class="nd">참가</th></tr></thead>
@@ -4506,7 +4506,7 @@ ${isFranchise ? `    <section class="panel panel-accent" id="p-home"><h2 class="
         ${isEsign ? "" : `<fieldset class="theme-pick"><legend>우리 상권에 어울리는 색 <small>(눌러서 위 색상에 적용)</small></legend>
           <div class="theme-swatches">${[
             // 우리가 그 상인회의 로고를 갖고 있으면 **로고에서 뽑은 색**을 맨 앞에 둔다.
-            // 회장님이 색을 눈으로 맞춰 고를 이유가 없다 — 간판 색이 정답이다.
+            // 회장님이 색을 눈으로 맞춰 고를 이유가 없다, 간판 색이 정답이다.
             ...(bundledBrand(assoc) && bundledBrand(assoc).brand
               ? [{ color: bundledBrand(assoc).brand, label: "우리 로고 색",
                    hint: "우리 로고에서 뽑은 색입니다. 흰 글자가 읽히도록 로고보다 아주 조금 어둡습니다." }] : []),
@@ -4524,7 +4524,7 @@ ${isFranchise ? `    <section class="panel panel-accent" id="p-home"><h2 class="
             <label>유튜브<input type="url" name="sns_youtube" value="${esc(assoc.sns_youtube || "")}" placeholder="youtube.com/@채널" /></label></div>
           <div class="form-two"><label>블로그<input type="url" name="sns_blog" value="${esc(assoc.sns_blog || "")}" placeholder="blog.naver.com/계정" /></label>
             <label>네이버 플레이스<input type="url" name="sns_naver" value="${esc(assoc.sns_naver || "")}" placeholder="naver.me/… 또는 map.naver.com/…" /></label></div>
-          <p class="panel-hint">가게마다 따로 적는 SNS 와는 다릅니다 — 여기는 <b>골목 전체의 계정</b>입니다.
+          <p class="panel-hint">가게마다 따로 적는 SNS 와는 다릅니다, 여기는 <b>골목 전체의 계정</b>입니다.
             비워 두면 그 아이콘은 나오지 않습니다.</p>
         </fieldset>
         <label class="mini-label">로고 <small>(선택·이미지)</small><input type="file" name="logo" accept="image/*" /></label>
@@ -4532,11 +4532,11 @@ ${isFranchise ? `    <section class="panel panel-accent" id="p-home"><h2 class="
         <label class="mini-label">홈 히어로 배경 영상 <small>(선택·MP4 또는 WebM·8MB 이하)</small><input type="file" name="hero_video" accept="video/mp4,video/webm" /></label>
         <p class="panel-hint"><b>영상을 넣으실 거면 배경 사진도 함께 올려 주세요.</b> 그 사진이 영상이 뜨기 전 화면이 되고,
           데이터를 아끼거나 움직임을 꺼 둔 방문자에게는 사진만 보입니다. 소리는 나가지 않습니다(무음 자동재생).
-          10~15초짜리 짧은 반복 영상이 가장 잘 어울립니다 — 길고 무거운 영상은 첫 화면이 늦게 뜹니다.</p>
+          10~15초짜리 짧은 반복 영상이 가장 잘 어울립니다, 길고 무거운 영상은 첫 화면이 늦게 뜹니다.</p>
         ${assoc.hero_video ? `<div class="hero-img-cur"><video src="${esc(mediaUrl(assoc.hero_video))}" muted playsinline preload="metadata" style="max-width:220px;border-radius:8px"></video>
           <label class="check"><input type="checkbox" name="hero_video_clear" value="1" /> 현재 영상 제거</label></div>` : ""}
         ${assoc.hero_image ? `<div class="hero-img-cur"><img src="${esc(mediaUrl(assoc.hero_image))}" alt="현재 히어로 배경" loading="lazy" /><label class="check"><input type="checkbox" name="hero_image_clear" value="1" /> 현재 사진 제거하고 그라데이션으로</label></div>` : ""}
-        <div class="form-divider">검색 노출 (선택) — 네이버·구글에 사이트를 등록할 때 발급받는 소유 확인 코드</div>
+        <div class="form-divider">검색 노출 (선택), 네이버·구글에 사이트를 등록할 때 발급받는 소유 확인 코드</div>
         <div class="form-two"><label>네이버 서치어드바이저 코드<input type="text" name="naver_verification" value="${esc(assoc.naver_verification || "")}" placeholder="content=&quot;…&quot; 안의 값만" /></label>
           <label>구글 서치콘솔 코드<input type="text" name="google_verification" value="${esc(assoc.google_verification || "")}" placeholder="content=&quot;…&quot; 안의 값만" /></label></div>
         <label>구글 애널리틱스 측정 ID <small>(선택 · 방문자 통계)</small><input type="text" name="ga_measurement_id" value="${esc(assoc.ga_measurement_id || "")}" placeholder="G-XXXXXXXXXX" maxlength="30" /></label>
@@ -4546,7 +4546,7 @@ ${isFranchise ? `    <section class="panel panel-accent" id="p-home"><h2 class="
         <p class="panel-hint">입력하면 모든 페이지에 확인 메타 태그가 자동 삽입됩니다. 등록 후 사이트맵 <code>/sitemap.xml</code> 과 RSS <code>${esc(prettyPath(base))}/feed.xml</code> 을 제출하세요.</p>
         <button class="btn btn-primary btn-sm">브랜딩 저장</button></form></section>
     ${isEsign || isFranchise || D.usesDues(assoc) ? "" : `<section class="panel" id="p-off"><h2 class="panel-title">쓰지 않기로 한 것</h2>
-      <p class="panel-hint">감춰 둔 화면입니다. 적어 두신 기록은 지워지지 않았습니다 — 다시 켜면 있던 그대로 보입니다.</p>
+      <p class="panel-hint">감춰 둔 화면입니다. 적어 두신 기록은 지워지지 않았습니다, 다시 켜면 있던 그대로 보입니다.</p>
       <ul class="wire-list"><li><div><b>회비 장부</b><p>납부 기록·기본 회비·입금 계좌</p></div>
         <form method="post" action="${base}/admin/dues/enabled" class="inline-form">
           <input type="hidden" name="on" value="1" />
@@ -4558,10 +4558,10 @@ ${isFranchise ? `    <section class="panel panel-accent" id="p-home"><h2 class="
     scripts: `<script src="${assetUrl("/js/layout-editor.js")}" defer></script><script src="${assetUrl("/js/upload-resize.js")}" defer></script><script src="${assetUrl("/js/paste-upload.js")}" defer></script><script src="${assetUrl("/js/file-preview.js")}" defer></script><script src="${assetUrl("/js/share.js")}" defer></script><script src="${assetUrl("/js/super-tabs.js")}" defer></script><script src="${assetUrl("/js/bulk-select.js")}" defer></script>${kakaoReady ? `<script src="${assetUrl("/js/place.js")}" defer></script>` : ""}` }));
 }
 
-// 카드로 바로 충전 — 계좌이체(운영사 승인)를 기다리지 않고 그 자리에서 잔액이 늘어난다.
+// 카드로 바로 충전, 계좌이체(운영사 승인)를 기다리지 않고 그 자리에서 잔액이 늘어난다.
 // 단추마다 주문번호를 새로 만든다('ec-{조직}-{임의}'). 결제창 · 승인은 public/js/credit-card.js → /admin/credit/card/success.
 // 금액을 고정 묶음으로 두는 이유: 결제 1번마다 카드 수수료가 붙으므로 1건씩 긁지 않고 묶어서 충전한다.
-export const CARD_PACKS = [1000, 5000, 10000, 30000]; // 1,000원 = 10건부터(계약 1건 100원 기준) — 처음 쓰는 손님이 부담 없이 시작하게
+export const CARD_PACKS = [1000, 5000, 10000, 30000]; // 1,000원 = 10건부터(계약 1건 100원 기준), 처음 쓰는 손님이 부담 없이 시작하게
 function cardChargeBox(env, assoc, base, user, unitPrice) {
   const keys = B.tossKeys(env);
   if (!keys.ready) return "";
@@ -4576,7 +4576,7 @@ function cardChargeBox(env, assoc, base, user, unitPrice) {
     <div class="inline-form" style="flex-wrap:wrap;gap:8px">${CARD_PACKS.map(btn).join("")}</div>`;
 }
 
-// 카드 충전 화면 — 결제창(토스)은 결제하는 화면에서만 연다(관리자 첫 화면의 보안 정책은 그대로).
+// 카드 충전 화면, 결제창(토스)은 결제하는 화면에서만 연다(관리자 첫 화면의 보안 정책은 그대로).
 export async function adminCreditPage(ctx) {
   const { db, env, assoc, base, user, csrf } = ctx;
   const perDoc = (await billingMode(db, assoc)) === "per_doc";
@@ -4586,7 +4586,7 @@ export async function adminCreditPage(ctx) {
   const recent = orders.length ? `<ul class="admin-mini-list">${orders.map((o) => `<li>${o.amount.toLocaleString()}원 · ${esc(kstStamp(o.created_at, { year: false }))}
     ${String(o.depositor || "").startsWith("card:") ? '<span class="badge badge-ok">카드 충전</span>' : o.status === "approved" ? '<span class="badge badge-ok">충전 완료</span>' : o.status === "rejected" ? '<span class="badge badge-no">반려</span>' : '<span class="badge badge-wait">입금 확인 중</span>'}</li>`).join("")}</ul>` : "";
   const inner = `<section class="panel panel-accent"><h2 class="panel-title">잔액 <span class="badge badge-ok">${balance.toLocaleString()}원</span></h2>
-      <p class="panel-hint">${perDoc ? `전자계약 <b>1건에 ${price.toLocaleString()}원</b>씩 빠집니다(서명 요청 · 인증 · 완료 알림 포함)` : `알림톡 <b>1건에 ${price.toLocaleString()}원</b>씩 빠집니다`} — 지금 잔액으로 약 <b>${Math.floor(balance / Math.max(1, price)).toLocaleString()}건</b>입니다.</p>
+      <p class="panel-hint">${perDoc ? `전자계약 <b>1건에 ${price.toLocaleString()}원</b>씩 빠집니다(서명 요청 · 인증 · 완료 알림 포함)` : `알림톡 <b>1건에 ${price.toLocaleString()}원</b>씩 빠집니다`}, 지금 잔액으로 약 <b>${Math.floor(balance / Math.max(1, price)).toLocaleString()}건</b>입니다.</p>
       ${keys.ready ? cardChargeBox(env, assoc, base, user, price) : `<p class="panel-hint">카드 결제는 운영사가 연결을 마무리하는 중입니다. 그동안은 <a href="${base}/admin#s-notify">계좌이체 충전 신청</a>을 써 주세요.</p>`}
       <p class="panel-hint">계좌이체로 충전하려면 <a href="${base}/admin#s-notify">관리자 화면 → 알림 · 충전</a>에서 신청하세요(입금 확인 뒤 반영).</p>
       ${recent ? `<p class="mini-label">최근 충전</p>${recent}` : ""}</section>`;
@@ -4597,13 +4597,13 @@ export async function adminCreditPage(ctx) {
   return res;
 }
 
-// 기한이 지났는가 — due_date 는 'YYYY-MM-DD' 이고 그날 자정까지로 본다(KST 기준).
+// 기한이 지났는가, due_date 는 'YYYY-MM-DD' 이고 그날 자정까지로 본다(KST 기준).
 export function isOverdue(d, now = Date.now()) {
   if (d.closed || !d.due_date) return false;
   return d.due_date < D.kstToday(now);
 }
 
-// 진행 중인 계약 — 전자계약 조직 관리자가 매일 확인하는 유일한 것.
+// 진행 중인 계약, 전자계약 조직 관리자가 매일 확인하는 유일한 것.
 // 예전엔 이걸 보려면 계약서 화면으로 따로 들어가야 했고, 대시보드 첫 화면은
 // 알림함·담당자·브랜딩이 차지하고 있었다. 매일 하는 일이 맨 앞에 와야 한다.
 function inFlightPanel(base, docs) {
@@ -4613,7 +4613,7 @@ function inFlightPanel(base, docs) {
       <p class="panel-hint">${docs.length ? "서명을 기다리는 계약이 없습니다. 모두 체결됐습니다." : "아직 만든 계약이 없습니다."}
         <a href="${base}/admin/documents">계약서 만들기 →</a></p></section>`;
   }
-  // 급한 것이 위로 — 기한 지난 것, 그다음 기한 가까운 것, 기한 없는 것은 뒤로
+  // 급한 것이 위로, 기한 지난 것, 그다음 기한 가까운 것, 기한 없는 것은 뒤로
   const sorted = [...open].sort((a, b) => {
     const A = a.due_date || "9999-99-99", B = b.due_date || "9999-99-99";
     return A < B ? -1 : A > B ? 1 : 0;
@@ -4671,7 +4671,7 @@ export async function adminExportMembers(ctx) {
   return text(csv, 200, { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="members_${assoc.slug}.csv"`, "cache-control": "no-store" });
 }
 
-// 미납 명단 — 임원이 실제로 하는 일은 이 명단을 들고 전화를 도는 것이다.
+// 미납 명단, 임원이 실제로 하는 일은 이 명단을 들고 전화를 도는 것이다.
 // 화면에서 세는 것만으로는 그 일을 못 한다.
 export async function adminExportUnpaid(ctx) {
   const { db, assoc, query } = ctx;
@@ -4685,7 +4685,7 @@ export async function adminExportUnpaid(ctx) {
 }
 
 // 들어온 간편동의 명단. 화면에도 표로 보이지만, 총무가 실제로 하는 일은 이걸 엑셀로 열어
-// 전화를 돌리며 표시하는 것이다. 동의 시각과 문구 지문을 함께 내보낸다 — 나중에
+// 전화를 돌리며 표시하는 것이다. 동의 시각과 문구 지문을 함께 내보낸다, 나중에
 // "언제 무엇에 동의했나" 를 묻는 사람에게 이 파일 하나로 답할 수 있어야 한다.
 export async function adminExportConsents(ctx) {
   const { db, assoc } = ctx;
@@ -4700,7 +4700,7 @@ export async function adminExportConsents(ctx) {
     "content-disposition": `attachment; filename="consents_${assoc.slug}.csv"`, "cache-control": "no-store" });
 }
 
-// 동의서 QR — 가게 문에 붙이거나 총회 자료에 넣는 종이 한 장.
+// 동의서 QR, 가게 문에 붙이거나 총회 자료에 넣는 종이 한 장.
 // 단톡방에 안 들어오신 사장님이 실제로 있고, 그분들께 닿는 길은 종이뿐이다.
 export async function adminConsentQr(ctx) {
   const { db, assoc, base, params, csrf, user } = ctx;
@@ -4720,7 +4720,7 @@ export async function adminConsentQr(ctx) {
         </div>
       </div>
       <p class="qr-sheet-note">휴대폰 카메라로 비추시면 동의서가 열립니다.<br />
-        상호·성함·연락처를 적고 서명하시면 끝납니다 — 가입이나 비밀번호는 필요 없습니다.</p>
+        상호·성함·연락처를 적고 서명하시면 끝납니다, 가입이나 비밀번호는 필요 없습니다.</p>
       ${assoc.phone ? `<p class="qr-sheet-call">문의 ${esc(assoc.phone)}</p>` : ""}
     </div>
     <p class="panel-hint no-print">이 화면을 그대로 인쇄하시거나, [PNG 저장] 으로 그림만 받아
@@ -4730,7 +4730,7 @@ export async function adminConsentQr(ctx) {
     scripts: `<script src="${assetUrl("/js/qr.js")}" defer></script><script src="${assetUrl("/js/qr-widget.js")}" defer></script>` }));
 }
 
-// 행사 참가자 명단 — 자리·다과·상품권을 이 명단으로 준비한다.
+// 행사 참가자 명단, 자리·다과·상품권을 이 명단으로 준비한다.
 // 화면의 표로도 보이지만, 총무가 실제로 하는 일은 이걸 엑셀로 열어 표시해 가며 부르는 것이다.
 export async function adminExportRsvps(ctx) {
   const { db, assoc, params } = ctx;
@@ -4740,7 +4740,7 @@ export async function adminExportRsvps(ctx) {
   const lines = [["가게", "사장님", "연락처", "신청일시"],
     ...rsvps.map((r) => [r.biz_name || "", r.user_name || "", D.formatPhone(r.phone), kstStamp(r.created_at)])];
   const csv = "﻿" + lines.map((r) => r.map(csvCell).join(",")).join("\r\n");
-  // 파일 이름에 행사명을 넣지 않는다 — 한글 파일명은 브라우저마다 처리가 갈려 깨진다.
+  // 파일 이름에 행사명을 넣지 않는다, 한글 파일명은 브라우저마다 처리가 갈려 깨진다.
   return text(csv, 200, { "content-type": "text/csv; charset=utf-8",
     "content-disposition": `attachment; filename="rsvps_${assoc.slug}_${String(e.event_date || "").slice(0, 10)}.csv"`,
     "cache-control": "no-store" });
@@ -4777,7 +4777,7 @@ export async function signForm(ctx) {
       <div class="flash flash-warn">순차 서명 문서입니다. 앞 순번의 서명이 완료되면 서명하실 수 있습니다.</div></div></section>`;
     return html(layout({ title: d.title, assoc, base, user, body: wb, csrf }));
   }
-  // 본인확인(OTP) — 켜져 있으면 인증 전에는 서명 폼을 내주지 않는다
+  // 본인확인(OTP), 켜져 있으면 인증 전에는 서명 폼을 내주지 않는다
   const needOtp = await otpRequired(db);
   const otpDone = needOtp ? await D.otpVerifiedRecently(db, d.id, user.id) : true;
   const hasPhone = D.isValidPhone(user.phone || "");
@@ -4792,7 +4792,7 @@ export async function signForm(ctx) {
                <button class="btn btn-primary btn-sm">확인</button></form></div>`
         : `<div class="flash flash-warn">본인확인용 휴대폰이 등록되어 있지 않습니다. <a href="/account">계정 설정</a>에서 번호를 등록한 뒤 다시 시도해 주세요.</div>`}
     </section>`;
-  // 열람 기록 — "못 봤다"는 항변을 막는 증거. 연타로 기록이 폭주하지 않게 10분에 한 번만 남긴다.
+  // 열람 기록, "못 봤다"는 항변을 막는 증거. 연타로 기록이 폭주하지 않게 10분에 한 번만 남긴다.
   await D.logDocEvent(db, { documentId: d.id, userId: user.id, actorName: user.name, kind: "viewed",
     ip: ctx.ip || "", userAgent: ctx.request.headers.get("user-agent") || "", dedupeMin: 10 });
   // 지면에 배치된 필드가 있으면 "계약서 위에서 직접 채우는" 방식으로, 없으면 종래의 단일 서명란으로.
@@ -4821,11 +4821,11 @@ export async function signForm(ctx) {
     ${fillBar}
     ${fields.length ? plainRead(d.body) : ""}
     ${docView}
-    ${d.attachment ? `<p class="doc-attach">계약서 원문: <a href="${esc(mediaUrl(d.attachment))}" target="_blank" rel="noopener">${esc(d.attachment_name || "계약서.pdf")}</a> <small>— 이 파일의 내용도 해시에 포함되어 봉인됩니다</small></p>` : ""}
+    ${d.attachment ? `<p class="doc-attach">계약서 원문: <a href="${esc(mediaUrl(d.attachment))}" target="_blank" rel="noopener">${esc(d.attachment_name || "계약서.pdf")}</a> <small>, 이 파일의 내용도 해시에 포함되어 봉인됩니다</small></p>` : ""}
     <details class="doc-hash"><summary>문서 지문 <code>${esc(String(d.content_hash).slice(0, 8))}…${esc(String(d.content_hash).slice(-8))}</code></summary>
       <p>이 계약서 내용으로 계산한 값입니다. 글자 하나만 바뀌어도 값이 달라지므로, 나중에 문서가 바뀌지 않았는지 이 값으로 확인할 수 있습니다.</p>
       <code>${esc(d.content_hash)}</code></details>
-    ${otpDone ? `${needOtp ? '<p class="otp-ok">휴대폰 본인확인 완료 — 이 서명에는 본인확인 기록이 함께 남습니다.</p>' : ""}
+    ${otpDone ? `${needOtp ? '<p class="otp-ok">휴대폰 본인확인 완료, 이 서명에는 본인확인 기록이 함께 남습니다.</p>' : ""}
     <form method="post" action="${base}/sign/${d.id}" class="stack-form sign-form" id="signForm" enctype="multipart/form-data">
       ${padBlock}
       <input type="hidden" name="signature" id="signatureData" />
@@ -4849,7 +4849,7 @@ export async function signForm(ctx) {
 
 export async function adminDocuments(ctx) {
   const { db, assoc, base, user, query, csrf } = ctx;
-  // 담당자(STAFF)는 /admin·/admin/api 가 403 이다 — 못 가는 곳으로 가는 링크를 그리면 안 된다
+  // 담당자(STAFF)는 /admin·/admin/api 가 403 이다, 못 가는 곳으로 가는 링크를 그리면 안 된다
   const canAdmin = user.role === "ADMIN" || user.role === "SUPERADMIN";
   const today = D.kstToday();   // UTC 로 세면 한국 0~9시에 '오늘까지' 가 '1일 남음' 으로 보인다
 
@@ -4875,11 +4875,11 @@ export async function adminDocuments(ctx) {
   const chip = (key, label, n) => `<a class="doc-chip${stat === key ? " on" : ""}${n && (key === "overdue" || key === "declined") ? " is-alert" : ""}" href="${qs({ stat: key, p: 1 })}">${esc(label)} <b>${n}</b></a>`;
   const chips = `<div class="doc-chips">${chip("", "전체", counts.all)}${D.DOC_STATUSES.map((k) => chip(k, D.DOC_STATUS_LABEL[k], counts[k])).join("")}</div>`;
 
-  // '전체 회원' 으로 보낸 계약은 서명 요청 줄을 만들지 않는다 — 그래서 목록에서 늘
-  // "전체 —" 로 나왔다. 몇 명 앞으로 간 것인지는 지금 회원 수가 답이므로 미리 세어 둔다.
+  // '전체 회원' 으로 보낸 계약은 서명 요청 줄을 만들지 않는다, 그래서 목록에서 늘
+  // "전체, " 로 나왔다. 몇 명 앞으로 간 것인지는 지금 회원 수가 답이므로 미리 세어 둔다.
   const members = await D.listSignerCandidates(db, assoc.id, assoc.kind);
   const memberCount = members.length;
-  // 받는 사람 한 줄. 이름이 많으면 앞 셋만 쓰고 "외 N명" 으로 접는다 —
+  // 받는 사람 한 줄. 이름이 많으면 앞 셋만 쓰고 "외 N명" 으로 접는다,
 // 스무 명을 다 늘어놓으면 카드가 이름표가 되어 정작 제목이 안 읽힌다.
 // 아무도 지정하지 않은 계약은 '전체 회원' 이다: 그때는 몇 명 앞으로 열려 있는지를 말한다.
 function signerLine(d, memberCount) {
@@ -4905,7 +4905,7 @@ function signerLine(d, memberCount) {
         <div class="tk-route">
           <div class="tk-pt"><small>서명함</small><b>${d.signed}</b></div>
           <div class="tk-arrow" aria-hidden="true"><svg viewBox="0 0 26 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h20"/><path d="M17 2l5 5-5 5"/></svg></div>
-          <div class="tk-pt"><small>전체</small><b>${d.total || memberCount || "—"}</b></div>
+          <div class="tk-pt"><small>전체</small><b>${d.total || memberCount || "-"}</b></div>
         </div>
       </div>
       <div class="tk-actions"><a class="btn btn-outline" href="${base}/admin/documents/${d.id}">계약서 확인</a></div>
@@ -4918,7 +4918,7 @@ function signerLine(d, memberCount) {
     ${page < pages ? `<a class="btn btn-ghost btn-sm" href="${qs({ p: page + 1 })}">다음 →</a>` : ""}</div>` : "";
 
   const checks = members.length ? members.map((m) => `<label class="check member-check"><input type="checkbox" name="members" value="${m.id}" /> ${esc(m.name)} <small>${esc(m.email)}</small></label>`).join("") : `<p class="empty">회원이 없습니다.</p>`;
-  // 작성 중(초안) — 아직 계약이 아니다. 보내는 순간 비로소 계약이 된다.
+  // 작성 중(초안), 아직 계약이 아니다. 보내는 순간 비로소 계약이 된다.
   const drafts = await D.listDrafts(db, assoc.id, { assoc, user });
   const draftRows = drafts.length ? `<ul class="queue-list">${drafts.map((d) => `<li class="queue-item">
       <a class="q-main" href="${base}/admin/documents/write?doc=${d.id}"><b>${esc(d.title)}</b>
@@ -4931,7 +4931,7 @@ function signerLine(d, memberCount) {
     <span class="tpl-meta">${t.vars.length ? `빈칸 ${t.vars.length}` : "빈칸 없음"} · 자리 ${t.fields.length}개${t.ordered ? " · 순차" : ""}</span></a>`;
   const tplCards = builtinsFor(assoc.kind).map(normalizeTemplate).map(card).join("");
   const myCards = myTpls.map(card).join("");
-  // 관리자는 콘솔에서 이 화면으로 건너온다 — 왼쪽 차림표가 사라지면 길이 끊긴다.
+  // 관리자는 콘솔에서 이 화면으로 건너온다, 왼쪽 차림표가 사라지면 길이 끊긴다.
   // 담당자(STAFF)는 /admin 에 못 들어가므로 차림표를 주면 눌러도 403 이다. 그분들께는 지금 그대로.
   const inner = `    <section class="panel panel-accent"><h2 class="panel-title">서식으로 만들기</h2>
       <p class="panel-hint">표준 서식을 고르면 본문과 <b>서명·도장 자리까지</b> 그대로 들어옵니다. 빈칸만 채우면 끝입니다.</p>
@@ -4941,7 +4941,7 @@ function signerLine(d, memberCount) {
     <section class="panel panel-accent"><div class="panel-head"><h2 class="panel-title">계약서 쓰기</h2>
       <a class="btn btn-primary btn-sm" href="${base}/admin/documents/write">새로 쓰기</a></div>
       <p class="panel-hint">조·항·호를 버튼으로 넣고 오른쪽에서 <b>실제 지면</b>을 보며 씁니다.
-        쓰다 말면 <b>임시저장</b>해 두고 다음에 이어 쓰면 됩니다 — 보내기 전에는 서명 요청도 과금도 없습니다.</p>
+        쓰다 말면 <b>임시저장</b>해 두고 다음에 이어 쓰면 됩니다, 보내기 전에는 서명 요청도 과금도 없습니다.</p>
       ${draftRows}</section>
     <details class="panel" id="pdfPanel"><summary class="panel-title">받은 PDF 양식으로 만들기<span class="panel-sub">상대방이 보낸 PDF 를 옮겨 적지 않고 그대로 쓰고, 그 위에 서명 자리만 놓습니다</span><span class="fold-cue"><span class="fold-open">펼치기</span><span class="fold-close">접기</span></span></summary>
       <p class="panel-hint">상대방이 보낸 <b>표준근로계약서·정부 서식·회사 양식</b>을 옮겨 적지 않고 그대로 씁니다.
@@ -4963,7 +4963,7 @@ function signerLine(d, memberCount) {
         <div class="member-picker">${checks}</div>
         <p class="panel-hint">만든 뒤 <b>서명 자리 배치</b> 화면에서 서명·도장 자리를 놓습니다. 놓기 전에는 아무도 서명할 수 없습니다.</p>
         <button class="btn btn-primary" id="pdfSubmit" disabled>이 양식으로 계약서 만들기</button></form></details>
-    <details class="panel"><summary class="panel-title">직접 입력해서 만들기<span class="panel-sub">본문을 붙여넣거나 직접 씁니다 — 제N조·①·1. 로 시작하는 줄은 자동으로 조판됩니다</span><span class="fold-cue"><span class="fold-open">펼치기</span><span class="fold-close">접기</span></span></summary>
+    <details class="panel"><summary class="panel-title">직접 입력해서 만들기<span class="panel-sub">본문을 붙여넣거나 직접 씁니다, 제N조·①·1. 로 시작하는 줄은 자동으로 조판됩니다</span><span class="fold-cue"><span class="fold-open">펼치기</span><span class="fold-close">접기</span></span></summary>
       <p class="panel-hint">본문을 붙여넣거나 직접 씁니다. <b>제N조</b>·<b>①</b>·<b>1.</b> 로 시작하는 줄은 계약서 조판으로 자동 정리되고,
         그 규칙을 안 따르는 글은 그대로 문단으로 나옵니다.</p>
       <form method="post" action="${base}/admin/documents" class="stack-form" enctype="multipart/form-data">
@@ -4988,9 +4988,9 @@ function signerLine(d, memberCount) {
       ${rows}
       ${pager}</section>
     ${canAdmin ? `<details class="panel"${assoc.seal_media ? "" : " open"}><summary class="panel-title">우리 직인 ${assoc.seal_media ? "<span class=\"badge badge-ok\">등록됨</span>" : "<span class=\"badge badge-wait\">없음</span>"}<span class="panel-sub">계약마다 서명하는 대신, 도장 자리에 자동으로 찍히는 우리 쪽 표시</span><span class="fold-cue"><span class="fold-open">펼치기</span><span class="fold-close">접기</span></span></summary>
-      <p class="panel-hint">회사는 계약마다 서명하지 않습니다 — <b>직인이 이미 찍힌 계약서</b>를 보내고 상대방만 서명합니다.
+      <p class="panel-hint">회사는 계약마다 서명하지 않습니다, <b>직인이 이미 찍힌 계약서</b>를 보내고 상대방만 서명합니다.
         여기에 한 번 올려 두면, 도장 자리를 <b>우리 직인</b>으로 지정할 때마다 자동으로 찍힙니다.
-        직인은 서명이 아니라 <b>보내는 쪽이 미리 찍는 표시</b>입니다 — 상대방의 전자서명과 같은 것으로 취급하지 않습니다.</p>
+        직인은 서명이 아니라 <b>보내는 쪽이 미리 찍는 표시</b>입니다, 상대방의 전자서명과 같은 것으로 취급하지 않습니다.</p>
       ${assoc.seal_media ? `<div class="seal-now"><img src="${esc(mediaUrl(assoc.seal_media))}" alt="등록된 직인" />
         <form method="post" action="${base}/admin/seal/delete" data-confirm="직인을 지울까요? 이미 보낸 계약서의 도장은 그대로 남습니다.">
           <button class="btn btn-ghost btn-sm">직인 지우기</button></form></div>` : ""}
@@ -5033,7 +5033,7 @@ export async function adminDocumentDetail(ctx) {
   const extToken = query && query.get ? query.get("extlink") : "";
   // 링크는 언제든 다시 꺼내 볼 수 있어야 한다.
   // 예전에는 발급 직후 한 번만 보여 주고 사라져서, 창을 닫으면 같은 사람을 또 등록하는 수밖에 없었다.
-  // 토큰은 서명값(HMAC)이라 같은 서명자·같은 문서면 늘 같은 값이 나온다 — 다시 계산하면 그만이다.
+  // 토큰은 서명값(HMAC)이라 같은 서명자·같은 문서면 늘 같은 값이 나온다, 다시 계산하면 그만이다.
   const linkOrigin = assoc.custom_domain ? `https://${assoc.custom_domain}` : ORIGIN;
   const extTokens = await Promise.all(exts.map((e) => makeExtToken(env.SESSION_SECRET, e.id, d.id)));
   const canTalk = canAutoSend(env, assoc);
@@ -5057,7 +5057,7 @@ export async function adminDocumentDetail(ctx) {
     <p class="panel-hint">회원이 아닌 계약 상대방(임차인·거래처 등)에게 <b>가입 없이 서명할 수 있는 링크</b>를 보냅니다.
       링크는 위조할 수 없는 서명값이 붙어 있어 다른 사람이 열 수 없습니다.
       ${canTalk ? "연락처를 넣으면 알림톡으로 자동 발송되고, 아래 링크로 직접 보내셔도 됩니다."
-        : "<b>지금은 자동 발송이 꺼져 있습니다 — 아래 링크를 복사해 카톡·문자로 직접 보내세요.</b> 링크만으로 서명까지 다 됩니다."}</p>
+        : "<b>지금은 자동 발송이 꺼져 있습니다, 아래 링크를 복사해 카톡·문자로 직접 보내세요.</b> 링크만으로 서명까지 다 됩니다."}</p>
     ${extRows ? `<ul class="req-list">${extRows}</ul>` : ""}
     ${d.closed ? "" : `<form method="post" action="${base}/admin/documents/${d.id}/external" class="stack-form compact">
       <div class="form-two"><label>이름<input type="text" name="name" required maxlength="60" placeholder="예: 홍길동" value="${esc(lead ? lead.name : "")}" autocomplete="name" /></label>
@@ -5065,7 +5065,7 @@ export async function adminDocumentDetail(ctx) {
       <div class="form-two"><label>이메일 ${otpOn ? "" : "<small>(선택)</small>"}<input type="email" name="email" maxlength="120" placeholder="link@example.com" value="${esc(lead ? lead.email : "")}" autocomplete="email" /></label>
         <label>휴대폰 ${otpOn ? "" : "<small>(선택)</small>"}<input type="tel" name="phone" maxlength="13" inputmode="numeric" placeholder="010-1234-5678" value="${esc(lead ? lead.phone : "")}" autocomplete="tel" /></label></div>
       <p class="panel-hint">${otpOn
-        ? "본인확인(휴대폰 인증)이 켜져 있어 <b>연락처가 반드시 필요합니다</b> — 그 번호로 인증번호가 갑니다."
+        ? "본인확인(휴대폰 인증)이 켜져 있어 <b>연락처가 반드시 필요합니다</b>, 그 번호로 인증번호가 갑니다."
         : "연락처는 <b>비워 두셔도 됩니다.</b> 넣으면 알림톡으로 자동 발송되고, 비우면 발급된 링크를 직접 전달하시면 됩니다."}</p>
       <button class="btn btn-primary btn-sm">서명 링크 발급</button></form>`}</section>`;
   const reqPanel = rc.total ? `<section class="panel"><h2 class="panel-title">서명 현황 <span class="badge ${rc.signed === rc.total ? "badge-ok" : "badge-wait"}">${rc.signed}/${rc.total} (${pct}%)</span>${d.ordered ? ' <span class="badge badge-info">순차</span>' : ""}</h2>
@@ -5073,7 +5073,7 @@ export async function adminDocumentDetail(ctx) {
     <ul class="req-list">${reqStatus.map((u) => `<li>${d.ordered ? `<span class="req-order">${u.sign_order}</span>` : ""}<span class="req-name">${esc(u.name)}</span> <small>${esc(u.email)}</small> ${u.signed ? '<span class="badge badge-ok">완료</span>' : u.declined_at ? `<span class="badge badge-no">거절</span><br /><small class="decline-why">사유: ${esc(u.decline_reason || "")}</small>` : (d.ordered ? (nextTurn && nextTurn.id === u.id ? '<span class="badge badge-wait">서명 차례</span>' : '<span class="badge badge-muted">대기</span>') : '<span class="badge badge-wait">미서명</span>')}</li>`).join("")}</ul>
     ${d.ordered && nextTurn ? `<p class="panel-hint">현재 <b>${esc(nextTurn.name)}</b>님 차례입니다.</p>` : ""}
     ${rc.signed === rc.total ? "" : `<div class="form-divider">회원에게 보낼 링크</div>
-      <p class="panel-hint">회원(가입한 사람)은 이 주소에서 서명합니다 — <b>로그인이 필요합니다.</b>
+      <p class="panel-hint">회원(가입한 사람)은 이 주소에서 서명합니다, <b>로그인이 필요합니다.</b>
         ${canTalk ? "" : "지금은 자동 발송이 꺼져 있으니 이 링크를 카톡·문자로 직접 보내 주세요."}</p>
       ${linkRow(`${linkOrigin}${base}/sign/${d.id}`, "")}`}</section>` : `<section class="panel"><p class="panel-hint">전체 공개 문서(누구나 서명 가능).</p></section>`;
   const body = await consoleShell(ctx, { title: d.title, active: "documents",
@@ -5105,14 +5105,14 @@ export async function adminDocumentDetail(ctx) {
     <section class="panel"><h2 class="panel-title">감사 추적 <span class="badge badge-muted">${events.length}건</span></h2>
       <p class="panel-hint">누가 언제 열람하고 인증하고 서명했는지의 기록입니다. "받은 적 없다·읽은 적 없다"는 항변에 대한 증거이며, 증적 패키지에 함께 담깁니다.</p>
       <ul class="audit-list">${events.length ? events.slice(-40).reverse().map((e) => `<li><span class="audit-action">${esc(DOC_EVENT_LABEL[e.kind] || e.kind)}</span>
-        <span class="audit-detail">${esc(e.actor_name || "")}${e.detail ? ` — ${esc(e.detail)}` : ""}</span>
+        <span class="audit-detail">${esc(e.actor_name || "")}${e.detail ? `, ${esc(e.detail)}` : ""}</span>
         <span class="audit-meta">${esc(kstStamp(e.created_at, { year: false }))}${e.ip ? ` · ${esc(e.ip)}` : ""}</span></li>`).join("") : `<li class="empty">아직 기록이 없습니다.</li>`}</ul></section>` });
   // share.js 가 없으면 '보내기 · 복사' 버튼이 눌러도 아무 일도 안 하는 죽은 버튼이 된다.
   return html(layout({ title: d.title, assoc, base, user, body, csrf,
     scripts: `<script src="${assetUrl("/js/share.js")}" defer></script>` }));
 }
 
-// 서식에서 문서 만들기 — 빈칸({{변수}})과 당사자만 채우면 본문·배치가 완성된다.
+// 서식에서 문서 만들기, 빈칸({{변수}})과 당사자만 채우면 본문·배치가 완성된다.
 export async function adminDocumentNew(ctx) {
   const { db, assoc, base, user, query, csrf, env } = ctx;
   const lead = Number(query.get("lead")) ? await D.getLead(db, Number(query.get("lead")), assoc.id) : null;
@@ -5129,15 +5129,15 @@ export async function adminDocumentNew(ctx) {
   const varInputs = t.vars.length
     ? t.vars.map((v) => `<label>${esc(v)}<input type="text" name="var_${esc(v)}" maxlength="200" placeholder="${esc(v)}" /></label>`).join("")
     : `<p class="panel-hint">이 서식에는 채울 빈칸이 없습니다.</p>`;
-  // 서식의 필드는 '당사자 1·2' 로 되어 있다 — 실제 회원을 여기에 연결한다
+  // 서식의 필드는 '당사자 1·2' 로 되어 있다, 실제 회원을 여기에 연결한다
   // 전자계약의 기본은 '가입하지 않은 상대방'과 맺는 계약이다. 예전에는 여기서 사내 회원만
   // 고를 수 있어서, 계약서를 일단 만들고 상세 화면에 다시 들어가 외부 서명자를 붙여야 했다.
   // 회원이 하나도 없으면 버튼이 아예 잠겨서 계약을 시작조차 못 했다.
   const partyRows = (t.parties.length ? t.parties : ["서명자"]).map((p, i) =>
     `<div class="party-row">
       <label>${esc(p)}<select name="party_${i}" class="party-pick" data-party="${i}" required>
-        <option value="">— 선택 —</option>${memberOpts}
-        <option value="ext">외부 상대방 — 가입하지 않은 사람</option>
+        <option value="">, 선택, </option>${memberOpts}
+        <option value="ext">외부 상대방, 가입하지 않은 사람</option>
       </select></label>
       <div class="party-ext" data-party="${i}" hidden>
         <div class="form-two"><label>이름<input type="text" name="ext_name_${i}" maxlength="60" placeholder="예: 홍길동" autocomplete="name" /></label>
@@ -5150,17 +5150,17 @@ export async function adminDocumentNew(ctx) {
     </div>`).join("");
   const preview = renderPaper(applyVars(t.body, {}), { fieldsFor: () => "" });
   // 서식은 출발점이지 최종본이 아니다. 표준 서식이든 우리 서식이든 조항 한 줄은
-  // 계약마다 달라진다 — 예전에는 여기서 고칠 수 없어, 만든 뒤 상세 화면에 다시 들어가
+  // 계약마다 달라진다, 예전에는 여기서 고칠 수 없어, 만든 뒤 상세 화면에 다시 들어가
   // 본문을 고쳐야 했다(그 사이 계약은 이미 상대방에게 나가 있었다).
   // 고친 본문은 이 계약서에만 적용된다. 우리 서식이면 원한다고 표시했을 때만 서식에도 저장한다.
   const canEditTpl = !t.builtin && src.association_id === assoc.id;
   const bodyEditor = `<details class="panel-fold tpl-edit"><summary class="tpl-edit-sum">본문 고치기</summary>
-    <p class="panel-hint">고친 내용은 <b>이 계약서에만</b> 적용됩니다${canEditTpl ? " (아래를 체크하면 서식에도 저장됩니다)" : " — 표준 서식은 그대로 남습니다"}.
+    <p class="panel-hint">고친 내용은 <b>이 계약서에만</b> 적용됩니다${canEditTpl ? " (아래를 체크하면 서식에도 저장됩니다)" : ", 표준 서식은 그대로 남습니다"}.
       본문을 고치면 <b>서명 자리도 문단을 따라 함께 옮겨집니다.</b>
       <code>{{보증금}}</code> 처럼 중괄호로 감싸면 계약마다 채우는 빈칸이 되는데,
-      지금 새로 만든 빈칸은 이번 계약서에서는 밑줄로 남습니다 — ${canEditTpl ? "서식에 저장하고 다시 열면" : "서식으로 저장한 뒤 그 서식으로 만들면"} 채우는 칸이 생깁니다.</p>
+      지금 새로 만든 빈칸은 이번 계약서에서는 밑줄로 남습니다, ${canEditTpl ? "서식에 저장하고 다시 열면" : "서식으로 저장한 뒤 그 서식으로 만들면"} 채우는 칸이 생깁니다.</p>
     <textarea name="body" id="tplBody" rows="16" maxlength="20000" spellcheck="false" aria-label="계약서 본문">${esc(t.body)}</textarea>
-    ${canEditTpl ? `<label class="check"><input type="checkbox" name="save_tpl" value="1" /> 고친 내용을 <b>이 서식에도 저장</b> — 다음부터 이 내용으로 시작합니다</label>` : ""}
+    ${canEditTpl ? `<label class="check"><input type="checkbox" name="save_tpl" value="1" /> 고친 내용을 <b>이 서식에도 저장</b>, 다음부터 이 내용으로 시작합니다</label>` : ""}
   </details>`;
   const body = await consoleShell(ctx, { title: t.title, active: "documents",
     eyebrow: "전자계약 · 서식",
@@ -5171,21 +5171,21 @@ export async function adminDocumentNew(ctx) {
         <form method="post" action="${base}/admin/documents" class="stack-form">
           <input type="hidden" name="template" value="${esc(String(t.id))}" />
           ${lead ? `<input type="hidden" name="lead_id" value="${lead.id}" />
-          <p class="flash flash-ok">계약 상대방: <b>${esc(lead.name)}</b> (${esc(lead.phone)}) — 문서를 만들면 바로 서명 링크를 발급합니다.</p>` : ""}
+          <p class="flash flash-ok">계약 상대방: <b>${esc(lead.name)}</b> (${esc(lead.phone)}), 문서를 만들면 바로 서명 링크를 발급합니다.</p>` : ""}
           <label>문서 제목<input type="text" name="title" required maxlength="200" value="${esc(t.title)}" /></label>
           ${t.vars.length ? `<div class="form-divider">빈칸 채우기</div><div class="tpl-vars">${varInputs}</div>` : ""}
           <div class="form-divider">본문</div>
           ${bodyEditor}
           <div class="form-divider">당사자 지정</div>
           ${partyRows}
-          ${members.length ? "" : `<p class="panel-hint">사내에 등록된 서명자가 없습니다 — <b>외부 상대방</b>으로 진행하시면 됩니다.</p>`}
+          ${members.length ? "" : `<p class="panel-hint">사내에 등록된 서명자가 없습니다, <b>외부 상대방</b>으로 진행하시면 됩니다.</p>`}
           <div class="form-two"><label>서명 기한 (선택)<input type="date" name="due_date" /></label>
             <label class="check check-inline"><input type="checkbox" name="ordered" value="1"${t.ordered ? " checked" : ""} /> 순차 서명</label></div>
           <button class="btn btn-primary btn-block">문서 만들고 서명 요청</button>
           <p class="panel-hint">만든 뒤에도 <b>필드 배치</b> 화면에서 서명 자리를 옮길 수 있습니다 (서명 시작 전까지).</p>
         </form>
       </section>
-      <div class="tpl-preview"><p class="tpl-preview-cap">미리보기 — 빈칸은 밑줄로 표시됩니다. 본문을 고치면 여기도 함께 바뀝니다.</p>
+      <div class="tpl-preview"><p class="tpl-preview-cap">미리보기, 빈칸은 밑줄로 표시됩니다. 본문을 고치면 여기도 함께 바뀝니다.</p>
         <div class="paper-wrap" id="tplPreview">${preview}</div></div>
     </div>` });
   return html(layout({ title: t.title, assoc, base, user, body, csrf,
@@ -5194,10 +5194,10 @@ export async function adminDocumentNew(ctx) {
 
 // 관리자가 점포 정보를 대신 채우는 화면.
 //
-// 상인회장은 명단을 미리 넣어 두고 사장님을 부른다 — 그게 실제 시작 방식이다.
+// 상인회장은 명단을 미리 넣어 두고 사장님을 부른다, 그게 실제 시작 방식이다.
 // 그런데 예전에는 주소·전화를 점주 본인만 고칠 수 있어, 대행 등록한 점포는
 // 이름과 업종만 있는 빈껍데기로 남았다(지도에 안 뜨고 목록에서도 비어 보인다).
-// 여기서 채워 두면 사장님이 나중에 로그인해 이어서 고친다 — 같은 레코드다.
+// 여기서 채워 두면 사장님이 나중에 로그인해 이어서 고친다, 같은 레코드다.
 export async function adminBusinessEdit(ctx) {
   const { db, assoc, base, user, query, csrf, env } = ctx;
   const b = await D.getBusinessById(db, Number(ctx.params.id) || 0);
@@ -5210,20 +5210,20 @@ export async function adminBusinessEdit(ctx) {
   const owner = b.owner_id ? await D.getUserById(db, b.owner_id) : null;
   const kakaoOn = !!(String(env.KAKAO_REST_KEY || "").trim()
     || (String(env.NAVER_SEARCH_ID || "").trim() && String(env.NAVER_SEARCH_SECRET || "").trim()));
-  // 사진 찾기는 카카오 이미지 검색 전용이다 — 네이버만 넣은 조직에 되지도 않는 칸을 띄우지 않는다.
+  // 사진 찾기는 카카오 이미지 검색 전용이다, 네이버만 넣은 조직에 되지도 않는 칸을 띄우지 않는다.
   const imageSearchOn = !!String(env.KAKAO_REST_KEY || "").trim();
-  // 무엇이 비어 있어서 손님에게 어떻게 보이는지 — 숫자가 아니라 결과로 말한다
+  // 무엇이 비어 있어서 손님에게 어떻게 보이는지, 숫자가 아니라 결과로 말한다
   const gaps = [
     !b.address && "주소가 없어 <b>지도에 뜨지 않습니다</b>",
     !b.phone && "전화번호가 없어 손님이 <b>전화를 걸 수 없습니다</b>",
     (b.lat == null || b.lng == null) && "좌표가 없어 <b>지도 위 핀이 찍히지 않습니다</b>",
   ].filter(Boolean);
-  // ── 완성도 — 레퍼런스의 '프로필 완성도 100%'.
+  // ── 완성도, 레퍼런스의 '프로필 완성도 100%'.
   // 숫자 하나가 "뭐가 비었지" 를 대신 말한다. 100 이 아니면 무엇을 채워야 하는지 한 줄로 잇는다.
   // 사진은 이 폼 밖(아래 패널)에서 올리지만 손님 화면에는 가장 크게 보이므로 완성도에 넣는다.
   const photoCount = (await D.listMedia(db, b.id)).filter((m) => m.kind === "image").length;
   const fields = [
-    // 영업시간은 이 화면에서 뺐다(사장님 요청 링크·한꺼번에 적기가 채운다). 완성도에서도 뺀다 —
+    // 영업시간은 이 화면에서 뺐다(사장님 요청 링크·한꺼번에 적기가 채운다). 완성도에서도 뺀다,
     // 여기서 채울 수 없는 것을 '남은 일' 로 보여 주면 회장님이 이 화면에서 헤맨다.
     ["업체명", !!b.name], ["업종", !!b.category], ["전화", !!b.phone],
     ["주소", !!b.address], ["소개", !!b.description], ["지도 위치", b.lat != null && b.lng != null],
@@ -5265,7 +5265,7 @@ export async function adminBusinessEdit(ctx) {
       ${nextBiz ? `<button class="btn btn-outline" name="next" value="${nextBiz.id}">저장하고 다음 가게 ${ARROW_SVG}</button>` : ""}
     </span>
   </div>`;
-  // ── 사진·영상 —— 사장님이 카톡으로 보내 온 것을 관리자가 대신 올린다.
+  // ── 사진·영상 -- 사장님이 카톡으로 보내 온 것을 관리자가 대신 올린다.
   // 지도에서 긁어 오지 않는다: 그 사진들은 사장님·손님·플랫폼이 각각 찍은 남의 저작물이라,
   // 우리 서버에 복사해 우리 페이지에 거는 순간 재배포가 된다. 링크(네이버 플레이스)는 괜찮다.
   const media = await D.listMedia(db, b.id);
@@ -5274,7 +5274,7 @@ export async function adminBusinessEdit(ctx) {
   const plan = planOf(assoc);
   const delForm = (m) => `<form method="post" action="${base}/admin/business/${b.id}/media/${m.id}/delete" class="inline-form"
       data-confirm="이 ${m.kind === "image" ? "사진" : "영상"}을 지울까요?"><button class="btn btn-xs btn-ghost">지우기</button></form>`;
-  // 사장님께 링크 하나 보내면 폰에서 직접 올린다 — 사진을 모으는 가장 깨끗한 길.
+  // 사장님께 링크 하나 보내면 폰에서 직접 올린다, 사진을 모으는 가장 깨끗한 길.
   // 회장님이 남의 가게 사진을 대신 구할 방법은 사실상 이것뿐이다.
   const photoLink = query.get("photolink");
   const photoLinkBox = photoLink ? `<div class="invite-box">
@@ -5286,20 +5286,20 @@ export async function adminBusinessEdit(ctx) {
     <p class="panel-hint">사장님이 이 링크를 열면 <b>로그인 없이</b> 폰에서 바로 사진을 올립니다. 올라오면 알림으로 알려 드립니다.</p></div>` : "";
   // 지도에서 이 가게 보기.
   //
-  // 카카오맵·네이버지도에 올라온 사진을 프로그램으로 가져올 수는 없다 — 카카오는
+  // 카카오맵·네이버지도에 올라온 사진을 프로그램으로 가져올 수는 없다, 카카오는
   // "해당 정보는 외부에서 임의로 활용할 수 없고 place_url 로 연결해서만 쓸 수 있다"고
   // 못 박았고, 네이버 지역 검색도 사진을 주지 않는다. 게다가 그 사진들은 손님이 찍어
   // 올린 후기 사진이라 소유권이 그 사람들에게 있다.
-  // 그래서 '가져오기' 대신 '열어 보기' 를 준다 — 회장님이 그 화면을 보고 사장님께
+  // 그래서 '가져오기' 대신 '열어 보기' 를 준다, 회장님이 그 화면을 보고 사장님께
   // "이 사진 주세요" 라고 짚어 줄 수 있으면 목적은 달성된다.
   const mapQ = encodeURIComponent([b.name, b.address ? b.address.split(" ").slice(0, 2).join(" ") : ""].filter(Boolean).join(" "));
-  // 지도의 대표 사진 한 장은 가져올 수 있다 — 그 장소 페이지가 og:image 로 스스로 밝힌 값이다.
+  // 지도의 대표 사진 한 장은 가져올 수 있다, 그 장소 페이지가 og:image 로 스스로 밝힌 값이다.
   // 갤러리 전체는 못 가져온다(카카오가 "place_url 로 연결해서만" 쓰라고 못 박았다).
   const canPlacePhoto = !!placeSourceOf(b);
   // 지도와 연결돼 있으면 **행동**을 준다. 연결이 안 돼 있으면 연결하는 길을 준다.
   //
   // 예전에는 어느 쪽이든 "네이버 지도 ↗ · 카카오맵 ↗" 링크 두 개가 전부였다. 그건
-  // 새 탭을 여는 것이지 이 화면에서 할 수 있는 일이 아니다 — "그냥 페이지 이동 수준"
+  // 새 탭을 여는 것이지 이 화면에서 할 수 있는 일이 아니다, "그냥 페이지 이동 수준"
   // 이라는 말을 들었고, 맞는 말이다. 링크는 눈으로 확인할 때만 쓰는 곁가지로 내린다.
   const placeStep = canPlacePhoto
     ? `<form method="post" action="${base}/admin/business/${b.id}/photos/place" class="ask-place">
@@ -5317,15 +5317,15 @@ export async function adminBusinessEdit(ctx) {
       target="_blank" rel="noopener">네이버 지도 <span aria-hidden="true">↗</span></a>
     <a href="https://map.kakao.com/?q=${mapQ}" target="_blank" rel="noopener">카카오맵 <span aria-hidden="true">↗</span></a></p>`;
 
-  // 유어딜에 올린 사진 — 이 가게가 유어딜 판매자면 거기 사진은 그 가게가 직접 올린 것이다.
+  // 유어딜에 올린 사진, 이 가게가 유어딜 판매자면 거기 사진은 그 가게가 직접 올린 것이다.
   // 지도 사진과 달리 가져와도 되는 유일한 바깥 사진이라 맨 앞에 둔다.
-  // 평소 페이지를 열 때마다 유어딜을 부르면 이 화면이 남의 서버 속도에 묶인다 —
+  // 평소 페이지를 열 때마다 유어딜을 부르면 이 화면이 남의 서버 속도에 묶인다,
   // 관리자가 '가져오기' 를 눌렀을 때(?urdeal=1)만 부른다.
   const urdealNo = Number(b.urdeal_seller_id) || 0;
   const wantUrdeal = urdealNo > 0 && query.get("urdeal") === "1";
   const urdealPics = wantUrdeal ? await sellerPhotos(env, urdealNo, 24) : [];
   const urdealStep = !urdealNo ? "" : `<details class="fold-step"${wantUrdeal ? " open" : ""}><summary>유어딜에 올린 사진 담기
-      <span class="panel-sub">이 가게가 직접 올린 사진입니다 — 가장 확실합니다</span>
+      <span class="panel-sub">이 가게가 직접 올린 사진입니다, 가장 확실합니다</span>
       <span class="fold-cue"><span class="fold-open">펼치기</span><span class="fold-close">접기</span></span></summary>
     ${!wantUrdeal
       ? `<p class="panel-hint">유어딜 가게 번호 <b>${urdealNo}</b> 로 등록돼 있습니다. 거기 올린 상품 사진을 그대로 담을 수 있습니다.</p>
@@ -5351,7 +5351,7 @@ export async function adminBusinessEdit(ctx) {
       <p class="ask-title">사장님께 부탁하기 <span class="badge badge-ok">가장 좋은 방법</span></p>
       <p class="panel-hint">링크 하나 보내면 사장님이 <b>로그인 없이</b> 폰에서 직접 올립니다.
         본인이 찍은 사진이라 저작권 문제가 없고, 네이버에 올려 둔 사진을 그대로 주시는 경우가 많습니다.
-        같은 화면에서 <b>영업시간</b>도 골라 보내십니다 — 지도가 주지 않아 손으로 적어야 하는 유일한 값입니다.</p>
+        같은 화면에서 <b>영업시간</b>도 골라 보내십니다, 지도가 주지 않아 손으로 적어야 하는 유일한 값입니다.</p>
       ${photoLinkBox}
       <form method="post" action="${base}/admin/business/${b.id}/photo-link" class="inline-form">
         <button class="btn btn-primary btn-block">📷 사진 요청 링크 만들기</button></form>
@@ -5370,7 +5370,7 @@ export async function adminBusinessEdit(ctx) {
         <button class="btn btn-primary btn-block">사진 올리기</button></form></details>
 
     ${imageSearchOn ? `<details class="fold-step"><summary>웹에서 찾아 담기
-      <span class="panel-sub">그 가게 사진이 아닐 수 있습니다 — 마지막 수단</span>
+      <span class="panel-sub">그 가게 사진이 아닐 수 있습니다, 마지막 수단</span>
       <span class="fold-cue"><span class="fold-open">펼치기</span><span class="fold-close">접기</span></span></summary>
       <p class="panel-hint"><b>여기 뜨는 것은 그 가게의 공식 사진이 아니라, 웹에서 그 이름으로 검색된 사진입니다.</b>
         다른 지점이나 상관없는 사진이 섞여 나오니 <b>눈으로 확인하고</b> 골라 주세요.
@@ -5393,10 +5393,10 @@ export async function adminBusinessEdit(ctx) {
       <figcaption>${esc(m.caption || "")}${m.source_name ? `<small class="shot-src">출처 ${m.source_url
         ? `<a href="${esc(m.source_url)}" target="_blank" rel="noopener nofollow">${esc(m.source_name)}</a>`
         : esc(m.source_name)}</small>` : ""}${delForm(m)}</figcaption></figure>`).join("")}</div>`
-      : `<p class="panel-hint">아직 올린 사진이 없습니다 — 사진이 없으면 목록에서 회색 상자로 보입니다.</p>`}
+      : `<p class="panel-hint">아직 올린 사진이 없습니다, 사진이 없으면 목록에서 회색 상자로 보입니다.</p>`}
     <div class="form-divider">영상·릴스·쇼츠</div>
     <p class="panel-hint">유튜브·유튜브 쇼츠·인스타그램 릴스·네이버TV 주소를 붙여넣으세요. 세로 영상은 세로로 열립니다.
-      <small>단축 주소(naver.me/…)는 안 됩니다 — 영상을 열어 주소창의 원래 주소를 복사해 주세요.</small></p>
+      <small>단축 주소(naver.me/…)는 안 됩니다, 영상을 열어 주소창의 원래 주소를 복사해 주세요.</small></p>
     <form method="post" action="${base}/admin/business/${b.id}/embed" class="stack-form compact">
       <input type="url" name="url" placeholder="예: instagram.com/reel/…  ·  youtube.com/shorts/…" required />
       <input type="text" name="caption" placeholder="설명 (선택)" maxlength="200" />
@@ -5405,9 +5405,9 @@ export async function adminBusinessEdit(ctx) {
       <b>${esc(providerLabel(m.provider) || "영상")}</b> <span class="muted">${esc(m.caption || m.embed_id || "")}</span>${delForm(m)}</li>`).join("")}</ul>` : ""}
   </section>`;
   // ── 사장님이 무엇으로 들어오는가.
-  // 이메일 없이 등록한 계정은 휴대폰 번호가 곧 아이디다. 그래서 번호를 여기서 고칠 수 있어야 한다 —
+  // 이메일 없이 등록한 계정은 휴대폰 번호가 곧 아이디다. 그래서 번호를 여기서 고칠 수 있어야 한다,
   // 번호를 잘못 받아 적으면 사장님은 영영 못 들어오고, 그걸 고칠 화면이 어디에도 없었다.
-  // 한 사장님에 대한 일은 여기 한 군데에 모은다 — 아이디가 무엇인지, 비밀번호를 어떻게 주는지.
+  // 한 사장님에 대한 일은 여기 한 군데에 모은다, 아이디가 무엇인지, 비밀번호를 어떻게 주는지.
   // 예전에는 비밀번호 발급이 목록에, 이메일 지정이 이 화면에 흩어져 있었다.
   const noLogin = owner && isPlaceholderEmail(owner.email);
   const ownerLoginPanel = !owner ? "" :
@@ -5420,7 +5420,7 @@ export async function adminBusinessEdit(ctx) {
 </p>
       <div class="owner-grid">
         <div class="owner-cell">
-          <p class="cell-head">아이디 — 사장님 휴대폰${noLogin ? "" : " <small>(알림톡 수신)</small>"}</p>
+          <p class="cell-head">아이디, 사장님 휴대폰${noLogin ? "" : " <small>(알림톡 수신)</small>"}</p>
           <form method="post" action="${base}/admin/business/${b.id}/owner-phone" class="pw-set">
             <input type="tel" name="phone" maxlength="20" inputmode="numeric" autocomplete="tel" aria-label="사장님 휴대폰"
               placeholder="010-1234-5678" value="${esc(owner.phone ? D.formatPhone(owner.phone) : "")}" />
@@ -5434,7 +5434,7 @@ export async function adminBusinessEdit(ctx) {
             <input type="password" name="password" minlength="8" autocomplete="new-password"
               placeholder="새 비밀번호" aria-label="사장님의 새 비밀번호" />
             <button class="btn btn-primary btn-sm"${
-            noLogin && !owner.phone ? " disabled title=\"아이디가 없어 바꿔도 들어올 수 없습니다 — 먼저 휴대폰이나 이메일을 넣어 주세요\"" : ""
+            noLogin && !owner.phone ? " disabled title=\"아이디가 없어 바꿔도 들어올 수 없습니다, 먼저 휴대폰이나 이메일을 넣어 주세요\"" : ""
           }>바꾸기</button></form>
         </div>
       </div>
@@ -5486,7 +5486,7 @@ export async function adminBusinessEdit(ctx) {
           <label class="full">주소 <em class="tag opt">선택</em> <small>지도에 뜨려면 필요합니다</small><input type="text" name="address" data-place="address" value="${esc(b.address || "")}" maxlength="200" autocomplete="street-address" /></label>
           <p class="full pin-note" data-pin-note>${b.lat != null && b.lng != null
             ? `${CHECK_SVG} 지도 핀이 찍혀 있습니다. 위치가 틀리면 위에서 다시 찾아 고르세요.`
-            : "지도 핀이 아직 없습니다 — 위 <b>지도에서 찾아 자동 입력</b>으로 고르면 함께 찍힙니다."}</p>
+            : "지도 핀이 아직 없습니다, 위 <b>지도에서 찾아 자동 입력</b>으로 고르면 함께 찍힙니다."}</p>
           <label class="full">어떤 가게인가요? <em class="tag opt">선택</em><textarea name="description" rows="3" maxlength="2000" placeholder="대표 메뉴, 자랑거리, 손님께 한마디">${esc(b.description || "")}</textarea></label>
         </div>
         <details class="fold-step biz-fold"${b.urdeal_seller_id ? " open" : ""}><summary>유어딜 (이용권 판매) <span class="panel-sub">파는 가게만</span>
@@ -5510,10 +5510,10 @@ export async function adminBusinessEdit(ctx) {
       imageSearchOn ? `<script src="${assetUrl("/js/photo-pick.js")}" defer></script>` : ""}` }));
 }
 
-// 우리 상인회 서식 관리 — 만든 문서를 서식으로 저장해 다음부터 재사용
+// 우리 상인회 서식 관리, 만든 문서를 서식으로 저장해 다음부터 재사용
 export async function adminTemplates(ctx) {
   const { db, assoc, base, user, query, csrf, env } = ctx;
-  // 상담 DB 에서 "계약서 만들기"로 넘어온 경우 — 그 신청자를 계약 상대방으로 끌고 간다
+  // 상담 DB 에서 "계약서 만들기"로 넘어온 경우, 그 신청자를 계약 상대방으로 끌고 간다
   const lead = Number(query.get("lead")) ? await D.getLead(db, Number(query.get("lead")), assoc.id) : null;
   const leadQ = lead ? `&lead=${lead.id}` : "";
   const mine = (await D.listTemplates(db, assoc.id)).filter((t) => t.association_id === assoc.id);
@@ -5531,7 +5531,7 @@ export async function adminTemplates(ctx) {
       <p class="panel-hint">이미 만든 문서를 서식으로 저장하면 <b>배치된 서명 자리까지</b> 함께 보관됩니다.
         본문에서 매번 달라지는 부분은 <code>{{보증금}}</code> 처럼 바꿔 두면 다음부터 그 칸만 채우면 됩니다.</p>
       <form method="post" action="${base}/admin/templates" class="stack-form">
-        <div class="form-two"><label>원본 문서<select name="document" required><option value="">— 선택 —</option>${docOpts}</select></label>
+        <div class="form-two"><label>원본 문서<select name="document" required><option value="">, 선택, </option>${docOpts}</select></label>
           <label>서식 이름<input type="text" name="title" required maxlength="200" placeholder="예: 우리 상가 표준 임대차" /></label></div>
         <label>한 줄 설명<input type="text" name="summary" maxlength="120" placeholder="언제 쓰는 서식인지" /></label>
         <button class="btn btn-primary">서식으로 저장</button></form></section>
@@ -5550,7 +5550,7 @@ export async function adminTemplates(ctx) {
   return html(layout({ title: "계약서 서식", assoc, base, user, body, csrf, scripts: `<script src="${assetUrl("/js/forms-picker.js")}" defer></script>` }));
 }
 
-// 계약서 양식 477종 (formsLib.js) — 분류별로 접어 두고, 이름으로 찾는다. 고르면 바로 작성 화면.
+// 계약서 양식 477종 (formsLib.js), 분류별로 접어 두고, 이름으로 찾는다. 고르면 바로 작성 화면.
 // 스타일은 이 칸에만 쓰므로 app.css(6천 줄, 합칠 때 사고가 잦은 파일)를 건드리지 않고 여기 둔다.
 async function libSection(env, origin, base, leadQ) {
   const items = await libIndex(env, origin);
@@ -5566,13 +5566,13 @@ async function libSection(env, origin, base, leadQ) {
 .lib-list a:hover{border-color:var(--accent,#1747e6)}.lib-list small{color:var(--muted,#6b7280);white-space:nowrap}</style>
     <section class="panel" id="lib"><h2 class="panel-title">계약서 양식 <span class="badge badge-muted">${items.length}종</span></h2>
       <p class="panel-hint">근로 · 임대차 · 용역 · 동업 · 가맹 등 사업에 쓰는 계약서 양식입니다. 고르면 빈칸만 채워 바로 서명 요청을 보낼 수 있습니다.
-        자동으로 옮긴 양식이라 빈칸 이름이 어색하거나 문장이 어긋난 곳이 있을 수 있어요 — 작성 화면에서 본문을 고칠 수 있습니다.</p>
+        자동으로 옮긴 양식이라 빈칸 이름이 어색하거나 문장이 어긋난 곳이 있을 수 있어요, 작성 화면에서 본문을 고칠 수 있습니다.</p>
       <div class="lib-find"><input type="search" placeholder="양식 이름으로 찾기 (예: 근로, 임대차, 비밀)" data-lib-q aria-label="양식 이름으로 찾기" /><small data-lib-n></small></div>
       ${[...groups].map(([c, rows]) => `<details class="lib-cat" data-lib-cat><summary>${esc(c)} <small>${rows.length}종</small></summary><ul class="lib-list">${rows.map(li).join("")}</ul></details>`).join("")}
     </section>`;
 }
 
-// API 연동 콘솔 — 키 발급·웹훅 설정·최근 전송 결과
+// API 연동 콘솔, 키 발급·웹훅 설정·최근 전송 결과
 export async function adminApi(ctx) {
   const { db, assoc, base, user, query, csrf } = ctx;
   const keys = await D.listApiKeys(db, assoc.id);
@@ -5590,10 +5590,10 @@ export async function adminApi(ctx) {
       <td class="actions-cell">${k.revoked_at ? "" : `<form method="post" action="${base}/admin/api/${k.id}/revoke" data-confirm="이 키를 폐기하면 즉시 호출이 막힙니다. 계속할까요?"><button class="btn btn-xs btn-ghost">폐기</button></form>`}</td></tr>`).join("")
     : `<tr><td colspan="4" class="empty">발급한 키가 없습니다.</td></tr>`;
   const whRows = recent.length ? recent.map((w) => `<li><span class="audit-action">${esc(w.event)}</span>
-      <span class="audit-detail">${w.delivered_at ? "전송 완료" : w.attempts >= 6 ? `포기 — ${esc(w.last_error)}` : `대기/재시도 ${w.attempts}회${w.last_error ? ` — ${esc(w.last_error)}` : ""}`}</span>
+      <span class="audit-detail">${w.delivered_at ? "전송 완료" : w.attempts >= 6 ? `포기, ${esc(w.last_error)}` : `대기/재시도 ${w.attempts}회${w.last_error ? `, ${esc(w.last_error)}` : ""}`}</span>
       <span class="audit-meta">${esc(kstStamp(w.created_at, { year: false }))}</span></li>`).join("")
     : `<li class="empty">전송 이력이 없습니다.</li>`;
-  const inner = `    ${fresh ? `<div class="invite-box"><p class="invite-box-title">새 API 키 — <b>지금만 보입니다</b></p>
+  const inner = `    ${fresh ? `<div class="invite-box"><p class="invite-box-title">새 API 키, <b>지금만 보입니다</b></p>
       <input type="text" class="invite-url" value="${esc(fresh)}" readonly data-select-all />
       <p class="panel-hint">이 값은 저장하지 않으므로 다시 볼 수 없습니다. 안전한 곳에 옮겨 두세요.
         잃어버리면 새 키를 발급하고 이 키를 폐기하면 됩니다.</p></div>` : ""}
@@ -5633,7 +5633,7 @@ export async function adminApi(ctx) {
   return html(layout({ title: "API 연동", assoc, base, user, body, csrf }));
 }
 
-// 전자계약 셀프 가입 — 영업을 거치지 않고 바로 시작한다.
+// 전자계약 셀프 가입, 영업을 거치지 않고 바로 시작한다.
 // 전자계약 독립 제품 화면의 브랜드. 상인회 껍데기(상점 아이콘·"상인회 플랫폼")를 쓰지 않는다.
 export const esignProduct = async (db) => ({
   name: (await D.getSetting(db, "esign_brand")) || "전자계약",
@@ -5642,7 +5642,7 @@ export const esignProduct = async (db) => ({
 
 // ur-team.com/forms 의 '전자계약으로 보내기' 가 여기로 온다: /esign/start?form=f-…
 // 로그인한 전자계약 관리자 → 그 양식으로 바로 계약서 작성 화면. 아니면 → 가입(이미 계정이 있으면 로그인)한 뒤 같은 자리로.
-// 양식 아이디 모양만 통과시킨다 — 다른 값은 그냥 서식 목록으로(열린 리다이렉트 없음).
+// 양식 아이디 모양만 통과시킨다, 다른 값은 그냥 서식 목록으로(열린 리다이렉트 없음).
 async function libTitle(env, origin, id) {
   const it = (await libIndex(env, origin)).find((x) => x.id === id);
   return it ? it.title : "계약서";
@@ -5688,7 +5688,7 @@ export async function esignSignupForm(ctx) {
         <button class="btn btn-primary btn-block">무료로 시작하기</button>
       </form>
       <p class="auth-note">시작하면 표준 서식(임대차·용역·비밀유지·동의서)이 준비된 상태로 바로 계약서를 만들 수 있습니다.
-        ${trial > 0 ? `<b>첫 계약 ${Math.floor(trial / Math.max(1, await contractPriceOf(db))).toLocaleString()}건은 무료</b>입니다. 그다음은 계약 1건 ${(await contractPriceOf(db)).toLocaleString()}원 — 1,000원(10건)부터 카드로 충전합니다.` : `계약 1건 ${(await contractPriceOf(db)).toLocaleString()}원 — 1,000원(10건)부터 카드로 충전합니다.`}</p>
+        ${trial > 0 ? `<b>첫 계약 ${Math.floor(trial / Math.max(1, await contractPriceOf(db))).toLocaleString()}건은 무료</b>입니다. 그다음은 계약 1건 ${(await contractPriceOf(db)).toLocaleString()}원, 1,000원(10건)부터 카드로 충전합니다.` : `계약 1건 ${(await contractPriceOf(db)).toLocaleString()}원, 1,000원(10건)부터 카드로 충전합니다.`}</p>
       <p class="auth-note">이미 계정이 있으신가요? <a href="/login">로그인</a></p>
     </div></div></section>`
     : `<section class="section page-top"><div class="container narrow">
@@ -5701,15 +5701,15 @@ export async function esignSignupForm(ctx) {
     scripts: turnstileScript(env) }));
 }
 
-// 전자계약 제품 소개 (플랫폼 공개 페이지) — 상인회가 아닌 고객이 처음 만나는 화면.
+// 전자계약 제품 소개 (플랫폼 공개 페이지), 상인회가 아닌 고객이 처음 만나는 화면.
 // 상인회 랜딩과 섞으면 "우리는 상인회가 아닌데" 하고 나가 버린다. 따로 둔다.
 export async function esignLanding(ctx) {
   const { db, csrf, query, url } = ctx;
-  // site_name 은 상인회 플랫폼 이름이다 — 전자계약 랜딩에 쓰면 상인회 간판이 그대로 걸린다
+  // site_name 은 상인회 플랫폼 이름이다, 전자계약 랜딩에 쓰면 상인회 간판이 그대로 걸린다
   const siteName = (await D.getSetting(db, "esign_brand")) || "전자계약";
   const origin = url.origin;
   const step = (n, t, d) => `<div class="es-step"><span class="es-n">${n}</span><div><h3>${esc(t)}</h3><p>${esc(d)}</p></div></div>`;
-  // 요금은 운영사 콘솔에 넣은 값만 보여 준다. 안 정했으면 아예 안 띄운다 —
+  // 요금은 운영사 콘솔에 넣은 값만 보여 준다. 안 정했으면 아예 안 띄운다,
   // 화면에는 있는데 실제로는 안 받는 금액이 제일 나쁘다.
   const prices = await planPrices(D.getSetting, db);
   const sendPrice = await priceOf(db, "alimtalk");
@@ -5723,20 +5723,20 @@ export async function esignLanding(ctx) {
       <p class="price-note">${prices[k] === 0 ? "계약서 만들기·서명받기·증적 모두 포함" : "부가세 별도"}</p>
     </div>`).join("")}</div>
     <p class="landing-lead">계약서를 만들고 서명받는 것 자체는 요금제에 포함됩니다.
-      <b>알림톡 발송만 건당 ${sendPrice.toLocaleString()}원</b>으로 따로 계산합니다 — 미리 충전해 두고 쓴 만큼 차감됩니다.
+      <b>알림톡 발송만 건당 ${sendPrice.toLocaleString()}원</b>으로 따로 계산합니다, 미리 충전해 두고 쓴 만큼 차감됩니다.
       계약 한 건에 서명자 1인당 3통(요청·본인확인·완료)이 나갑니다.</p>
     <p class="panel-hint">API 호출·증적 다운로드·위변조 검증에는 추가 요금이 없습니다.</p>
   </div></section>`;
   const body = `
   <section class="landing-hero es-hero"><div class="container">
-    <p class="hero-eyebrow">가입 없이 링크 하나로 — 전자계약</p>
+    <p class="hero-eyebrow">가입 없이 링크 하나로, 전자계약</p>
     <h1 class="landing-title">계약서를 보내면,<br /><span>그 자리에서 서명</span>됩니다</h1>
     <p class="landing-lead">서명·도장 자리를 계약서 위에 놓고 링크를 보내면 끝입니다.
       상대방은 <b>가입도 앱 설치도 없이</b> 문자로 받은 링크에서 서명하고, 완료되면 양쪽 모두 증적을 받습니다.</p>
     <div class="hero-actions"><a href="/esign/signup" class="btn btn-primary btn-lg">무료로 시작하기</a>
       <a href="/api/v1/docs" class="btn btn-ghost btn-lg" target="_blank">API 문서 보기</a></div>
     <p class="hero-note">이미 쓰고 계신가요? <a href="/login">로그인</a></p>
-    <p class="hero-note">계약을 받으신 분이라면 — 문자·메일의 링크를 그대로 열어 주세요. 이 화면에서 로그인할 필요가 없습니다.</p>
+    <p class="hero-note">계약을 받으신 분이라면, 문자·메일의 링크를 그대로 열어 주세요. 이 화면에서 로그인할 필요가 없습니다.</p>
   </div></section>
 
   <section class="section"><div class="container">
@@ -5794,7 +5794,7 @@ export async function esignLanding(ctx) {
     <p class="landing-lead">유효합니다. 「전자문서 및 전자거래 기본법」 제4조는 전자문서가 종이 문서와 같은 효력을 가진다고 정하고,
       「전자서명법」 제3조는 <b>전자서명이라는 이유만으로 효력을 부인할 수 없다</b>고 정합니다.
       2020년 개정으로 공인인증서 독점이 폐지되어, 지금은 <b>본인 확인과 위변조 방지가 되는 방식</b>이면 됩니다.</p>
-    <p class="landing-lead">그래서 이 서비스는 다툼이 생겼을 때 필요한 것을 남깁니다 —
+    <p class="landing-lead">그래서 이 서비스는 다툼이 생겼을 때 필요한 것을 남깁니다,
       <b>누가</b>(휴대폰 본인확인) <b>언제</b>(시점 앵커) <b>무엇에</b>(본문·입력값·좌표 해시) 서명했는지,
       그리고 <b>그 뒤로 바뀌지 않았다는 것</b>(Ed25519 봉인·서명 사슬)까지 한 벌로 묶어 드립니다.</p>
     <div class="honest-box">
@@ -5803,7 +5803,7 @@ export async function esignLanding(ctx) {
         <li><b>법으로 종이·공증을 요구하는 계약</b>은 대상이 아닙니다. 유언, 일부 가족관계 서류 등이 그렇습니다.</li>
         <li><b>인감증명서를 대신하지 않습니다.</b> 상대가 인감을 요구하면 별도로 받으셔야 합니다.</li>
         <li><b>국토부 부동산거래 전자계약시스템과는 다른 서비스</b>입니다. 그쪽이 필요한 거래는 그쪽을 쓰셔야 합니다.</li>
-        <li>본인확인은 <b>휴대폰 번호 기준</b>입니다. 명의도용까지 막지는 못합니다 —
+        <li>본인확인은 <b>휴대폰 번호 기준</b>입니다. 명의도용까지 막지는 못합니다,
           중요한 계약은 신분증 사본을 첨부로 함께 받으시길 권합니다.</li>
       </ul>
       <p>업종에 따라 요구되는 요건이 다를 수 있으니, 큰 금액의 계약은 법률 자문을 함께 받으시길 권합니다.</p>
@@ -5839,7 +5839,7 @@ export async function homepageLanding(ctx) {
   const { db, csrf, user } = ctx;
   const product = await homepageProduct(db);
   const step = (n, t, d) => `<div class="es-step"><span class="es-n">${n}</span><div><h3>${esc(t)}</h3><p>${esc(d)}</p></div></div>`;
-  // 요금은 운영사 콘솔에 넣은 값만 보여 준다. 안 정했으면 아예 안 띄운다 —
+  // 요금은 운영사 콘솔에 넣은 값만 보여 준다. 안 정했으면 아예 안 띄운다,
   // 화면에는 있는데 실제로는 안 받는 금액이 제일 나쁘다.
   const prices = await planPrices(D.getSetting, db);
   const sendPrice = await priceOf(db, "alimtalk");
@@ -5853,7 +5853,7 @@ export async function homepageLanding(ctx) {
       <p class="price-note">${prices[k] === 0 ? "계약서 만들기·서명받기·증적 모두 포함" : "부가세 별도"}</p>
     </div>`).join("")}</div>
     <p class="landing-lead">계약서를 만들고 서명받는 것 자체는 요금제에 포함됩니다.
-      <b>알림톡 발송만 건당 ${sendPrice.toLocaleString()}원</b>으로 따로 계산합니다 — 미리 충전해 두고 쓴 만큼 차감됩니다.
+      <b>알림톡 발송만 건당 ${sendPrice.toLocaleString()}원</b>으로 따로 계산합니다, 미리 충전해 두고 쓴 만큼 차감됩니다.
       계약 한 건에 서명자 1인당 3통(요청·본인확인·완료)이 나갑니다.</p>
     <p class="panel-hint">API 호출·증적 다운로드·위변조 검증에는 추가 요금이 없습니다.</p>
   </div></section>`;
@@ -5881,7 +5881,7 @@ export async function homepageLanding(ctx) {
          ["메뉴·상품", "대표 상품을 사진·가격과 함께"],
          ["가맹 절차", "상담부터 오픈까지의 단계"],
          ["가맹 비용", "표로 정리 · 상담 전에는 가려 두기 가능"],
-         ["상담 신청 폼", "이 페이지의 목적 — 연락처 수집", true],
+         ["상담 신청 폼", "이 페이지의 목적, 연락처 수집", true],
          ["매장 안내", "운영 중인 가맹점 목록과 지도"],
          ["자주 묻는 질문", "망설임을 미리 걷어내기"],
          ["고정 하단 바", "모든 페이지에서 전화·신청이 한 번에"],
@@ -5895,11 +5895,11 @@ export async function homepageLanding(ctx) {
       ${step(1, "방문자가 폼을 채웁니다", "성함·연락처·희망 지역·창업 예산·유입 경로. 필요 없는 칸은 뺄 수 있습니다.")}
       ${step(2, "즉시 알림이 갑니다", "담당자에게 카카오 알림톡과 메일이 바로 갑니다. 신청자에게도 접수 확인 문자가 나갑니다.")}
       ${step(3, "DB로 저장됩니다", "신청 순서대로 목록에 쌓입니다. 같은 번호로 연달아 눌린 중복 신청은 걸러집니다.")}
-      ${step(4, "연락 상태를 남깁니다", "신규 · 연락 완료 · 상담/방문 · 계약 · 보류 — 어디까지 진행됐는지 한눈에 보입니다.")}
+      ${step(4, "연락 상태를 남깁니다", "신규 · 연락 완료 · 상담/방문 · 계약 · 보류, 어디까지 진행됐는지 한눈에 보입니다.")}
       ${step(5, "계약으로 잇습니다", "상담 건에서 바로 가맹계약서를 만들어 서명 링크를 보냅니다. 이름·번호를 다시 옮겨 적지 않습니다.")}
       ${step(6, "엑셀로 내려받습니다", "CSV 한 번이면 영업팀 시트로 그대로 옮겨집니다.")}
     </div>
-    <p class="panel-hint" style="margin-top:18px">방문 수 대비 <b>전환율</b>과 <b>광고 출처별</b> 집계가 함께 나옵니다 —
+    <p class="panel-hint" style="margin-top:18px">방문 수 대비 <b>전환율</b>과 <b>광고 출처별</b> 집계가 함께 나옵니다,
       어느 광고가 실제로 신청을 만들었는지 보고 예산을 옮기세요.
       인스타용·검색광고용 <b>문구를 따로 둔 랜딩</b>을 여러 벌 만들어 어느 쪽이 더 신청을 만드는지 나란히 비교할 수 있습니다.</p>
   </div></section>
@@ -5943,14 +5943,14 @@ export async function homepageLanding(ctx) {
     description: "프랜차이즈 가맹점 모집 랜딩페이지 제작. 브랜드 소개·가맹 절차·창업 비용·상담 신청을 한 장에 담고, 들어온 상담 신청은 DB로 관리합니다." }));
 }
 
-// 전자계약 전용 조직의 홈 — 손님(계약 상대방)과 담당자 둘 다 여기로 들어온다.
+// 전자계약 전용 조직의 홈, 손님(계약 상대방)과 담당자 둘 다 여기로 들어온다.
 async function esignHome(ctx) {
   const { db, assoc, base, user, csrf, query } = ctx;
   const notices = await D.listNotices(db, assoc.id, 3);
   const noticeHtml = notices.length ? `<section class="section section-alt"><div class="container">
     <h2 class="biz-section-title">공지</h2><ul class="notice-list">${notices.map((n) => `<li><a href="${base}/notices/${n.id}">
       <span class="notice-title">${esc(n.title)}</span><time>${esc(kstDate(n.created_at, "."))}</time></a></li>`).join("")}</ul></div></section>` : "";
-  // 계약을 만드는 사람과 서명하는 사람이 같을 수 있다 — 해당하는 입구를 모두 보여 준다
+  // 계약을 만드는 사람과 서명하는 사람이 같을 수 있다, 해당하는 입구를 모두 보여 준다
   const canManage = user && (user.role === "ADMIN" || user.role === "STAFF");
   const mine = !user
     ? `<a href="/login" class="btn btn-primary btn-lg">로그인</a>`
@@ -5962,7 +5962,7 @@ async function esignHome(ctx) {
       <p class="landing-lead">${esc(assoc.tagline || "종이 없이, 만나지 않고, 법적 효력 있는 계약을 체결합니다.")}</p>
       <div class="hero-actions">${mine}</div>
       <p class="hero-note">계약 상대방은 <b>가입 없이</b> 카카오톡·문자로 받은 링크로 바로 서명합니다.
-        서명하실 분은 받으신 링크를 열어 주세요 — 이 화면에서 로그인할 필요가 없습니다.</p>
+        서명하실 분은 받으신 링크를 열어 주세요, 이 화면에서 로그인할 필요가 없습니다.</p>
     </div></section>
     <section class="section"><div class="container">
       <div class="section-head"><h2 class="section-title">계약이 끝나는 과정</h2></div>
@@ -5984,7 +5984,7 @@ async function esignHome(ctx) {
     </div></section>
     ${noticeHtml}`;
   return html(layout({ title: assoc.name, assoc, base, user, body, csrf, activeNav: `${base}/`,
-    description: `${assoc.name} 전자계약 — 가입 없이 링크로 서명하고, 서명한 계약은 누구나 검증할 수 있습니다.` }));
+    description: `${assoc.name} 전자계약, 가입 없이 링크로 서명하고, 서명한 계약은 누구나 검증할 수 있습니다.` }));
 }
 
 // ================= 외부(비회원) 서명 =================
@@ -6013,7 +6013,7 @@ export async function extSignForm(ctx) {
 
   if (await D.hasSignedExt(db, d.id, signer.id)) {
     // 어두운 '완료' 화면 (디자인 시스템 v3 · 레퍼런스 '결제가 완료되었어요').
-    // 서명 직후에도, 나중에 링크를 다시 열어도 같은 화면이다 — 완료는 완료다.
+    // 서명 직후에도, 나중에 링크를 다시 열어도 같은 화면이다, 완료는 완료다.
     const rc = await D.requestCounts(db, d.id);
     const mine = (await D.listSignatures(db, d.id)).find((x) => x.external_id === signer.id);
     const tokenQ = encodeURIComponent(params.token);
@@ -6053,7 +6053,7 @@ export async function extSignForm(ctx) {
     return shellPage(`<div class="flash flash-warn">순차 서명 문서입니다. 앞 순번의 서명이 끝나면 다시 이 링크로 들어와 주세요.</div>
       <div class="paper-wrap">${renderPaper(d.body, { scans, mediaUrl, fieldsFor: () => "" })}</div>`, d.title);
 
-  // 본인확인 — 연락처가 있으면 그쪽으로만 보낸다(링크가 유출돼도 서명은 완성되지 않는다)
+  // 본인확인, 연락처가 있으면 그쪽으로만 보낸다(링크가 유출돼도 서명은 완성되지 않는다)
   const needOtp = await otpRequired(db);
   const otpDone = needOtp ? await D.extOtpVerifiedRecently(db, signer.id) : true;
   const canReach = D.isValidPhone(signer.phone || "") || !!signer.email;
@@ -6117,7 +6117,7 @@ export async function extSignForm(ctx) {
       ${inner}</div></section>` }));
 }
 // 외부 서명자가 자기 계약의 완성본·증적을 받는 경로.
-// 회원용 /documents/:id/* 는 로그인이 필요하므로 링크가 통하지 않는다 — 토큰으로 여는 짝을 둔다.
+// 회원용 /documents/:id/* 는 로그인이 필요하므로 링크가 통하지 않는다, 토큰으로 여는 짝을 둔다.
 async function extDocContext(ctx) {
   const signer = await resolveExtToken(ctx.db, ctx.env.SESSION_SECRET, ctx.params.token || "");
   if (!signer) return null;
@@ -6150,7 +6150,7 @@ export async function extPaper(ctx) {
     <div class="paper-wrap">${renderPaper(d.body, { scans, mediaUrl,
       fieldsFor: fieldsRenderer(fields, { mode: "view", nameOf, parties }), watermark: done ? "" : "미완성" })}</div></div></section>
     <style>@media print{@page{size:A4;margin:0}body{background:#fff}}</style>`;
-  return html(layout({ title: `${d.title} — 완성본`, assoc, base: "", user: null, body, csrf: ctx.csrf,
+  return html(layout({ title: `${d.title}, 완성본`, assoc, base: "", user: null, body, csrf: ctx.csrf,
     scripts: `<script src="${assetUrl("/js/paper.js")}" defer></script>` }));
 }
 
@@ -6165,14 +6165,14 @@ export async function extEvidence(ctx) {
 
 const maskEmail = (e) => { const [a, b] = String(e || "").split("@"); return b ? `${a.slice(0, 2)}${"*".repeat(Math.max(1, a.length - 2))}@${b}` : ""; };
 
-// 증적 패키지 — 소송·분쟁에 그대로 낼 수 있는 한 벌(ZIP). 서명자도 자기 계약 것은 받을 수 있다.
+// 증적 패키지, 소송·분쟁에 그대로 낼 수 있는 한 벌(ZIP). 서명자도 자기 계약 것은 받을 수 있다.
 export async function documentEvidence(ctx) {
   const { db, env, assoc, user, params } = ctx;
   const d = await D.getDocument(db, Number(params.id));
   if (!d || d.association_id !== assoc.id) return notFoundResponse(ctx);
-  // 역할 목록에 값을 하나 더했다고 권한이 조용히 늘어나면 안 된다 — 허용 역할을 명시한다.
+  // 역할 목록에 값을 하나 더했다고 권한이 조용히 늘어나면 안 된다, 허용 역할을 명시한다.
   // 부서를 켠 조직에서는 '담당자라서 본다' 가 자기 부서 안에서만 성립한다.
-  // 서명자는 그대로다 — 남의 부서 계약이어도 자기가 서명할 계약은 봐야 한다.
+  // 서명자는 그대로다, 남의 부서 계약이어도 자기가 서명할 계약은 봐야 한다.
   const isAdmin = (user.role === "ADMIN" || user.role === "STAFF" || user.role === "SUPERADMIN")
     && D.canSeeDoc(assoc, user, d);
   if (!isAdmin && !(await D.canReceiveSign(db, d.id, user.id, user.role))) return notFoundResponse(ctx);
@@ -6186,7 +6186,7 @@ export async function documentEvidence(ctx) {
 
 // 지면에 놓인 필드를 페이지별로 뿌리는 헬퍼. fields 는 값(value/image)이 붙어 있을 수 있다.
 // 계약서에 발신자 직인이 찍혀 있으면 그 사실을 종이에도 적는다.
-// 이 문서를 받은 제3자는 도장 두 개를 보고 "둘 다 서명했다" 로 읽는다 — 한쪽은 서명이 아니다.
+// 이 문서를 받은 제3자는 도장 두 개를 보고 "둘 다 서명했다" 로 읽는다, 한쪽은 서명이 아니다.
 // 첨부 자리는 폼 안에 진짜 <input type=file> 을 하나씩 둔다.
 // 파일을 JSON 에 base64 로 실으면 10MB 가 13MB 로 부풀고, 휴대폰에서 그대로 멈춘다.
 // 화면에는 안 보이고, 지면의 그 칸을 누르면 이 입력을 대신 연다(paper.js).
@@ -6204,7 +6204,7 @@ export const sealNote = (fields, orgName = "") => {
 function fieldsRenderer(fields, { mode, myId = 0, nameOf = () => "", parties = {} }) {
   return (page) => fields.filter((f) => f.page === page).map((f) => {
     const val = f.value || f.image ? { value: f.value || "", imageUrl: f.image ? mediaUrl(f.image) : "" } : null;
-    // 아직 사람이 정해지지 않은 자리는 그 자리의 이름으로 보여 준다 — 빈칸으로 두면
+    // 아직 사람이 정해지지 않은 자리는 그 자리의 이름으로 보여 준다, 빈칸으로 두면
     // 배치해 놓고도 누구 몫인지 알 수 없다.
     const who = f.auto === "seal" ? "우리 직인"
       : f.assignee ? nameOf(f.assignee) : f.slot > 0 ? D.partyLabel(parties, f.slot) : "";
@@ -6212,7 +6212,7 @@ function fieldsRenderer(fields, { mode, myId = 0, nameOf = () => "", parties = {
   }).join("");
 }
 
-// 필드 배치 편집기 — "여기에 서명, 여기에 도장" 을 관리자가 직접 지면 위에 놓는다.
+// 필드 배치 편집기, "여기에 서명, 여기에 도장" 을 관리자가 직접 지면 위에 놓는다.
 export async function adminDocFields(ctx) {
   const { db, assoc, base, user, params, query, csrf } = ctx;
   const d = await docOf(ctx, params.id);
@@ -6222,17 +6222,17 @@ export async function adminDocFields(ctx) {
   const scans = await D.listDocPages(db, d.id);   // 올린 양식이면 이 그림들이 지면이다
   const reqs = await D.listRequestStatus(db, d.id);
   const parties = await D.listDocParties(db, d.id);   // { 1: "임대인", … }
-  // 값까지 함께 읽는다 — 우리 직인은 놓는 즉시 찍히므로, 값을 안 읽으면 배치 화면에서
+  // 값까지 함께 읽는다, 우리 직인은 놓는 즉시 찍히므로, 값을 안 읽으면 배치 화면에서
   // 도장이 안 보여 "안 찍혔나" 싶어진다.
   const fields = await D.listFieldsWithValues(db, d.id);
   const extForName = await D.listExternalSigners(db, d.id);
   const nameOf = (ref) => { if (ref < 0) { const e = extForName.find((x) => x.id === -ref); return e ? e.name : ""; }
     const u = reqs.find((r) => r.id === ref); return u ? u.name : ""; };
   const paper = renderPaper(d.body, { scans, mediaUrl, mode: "edit", fieldsFor: fieldsRenderer(fields, { mode: "edit", nameOf, parties }) });
-  // 이미 서명이 시작된 문서는 지면을 바꿀 수 없다 — 서명자가 본 화면과 달라지면 봉인의 의미가 사라진다
+  // 이미 서명이 시작된 문서는 지면을 바꿀 수 없다, 서명자가 본 화면과 달라지면 봉인의 의미가 사라진다
   if (signedAny) {
     const b = `<section class="dash"><div class="container">
-      <div class="dash-head"><div><h1 class="dash-title">필드 배치 — ${esc(d.title)}</h1></div></div>
+      <div class="dash-head"><div><h1 class="dash-title">필드 배치, ${esc(d.title)}</h1></div></div>
       <div class="flash flash-warn">이미 서명이 시작된 문서입니다. 서명자가 확인한 지면이 바뀌면 안 되므로 배치를 수정할 수 없습니다.</div>
       <p><a href="${base}/admin/documents/${d.id}" class="btn btn-ghost btn-sm">← 문서로</a></p>
       <div class="paper-wrap">${renderPaper(d.body, { scans, mediaUrl, fieldsFor: fieldsRenderer(fields, { mode: "view", nameOf, parties }) })}</div></div></section>`;
@@ -6240,9 +6240,9 @@ export async function adminDocFields(ctx) {
   }
   const palette = Object.entries(FIELD_KINDS).map(([k, v], i) =>
     `<button type="button" class="fp-item${i === 0 ? " on" : ""}" data-kind="${esc(k)}">${esc(v.label)}</button>`).join("");
-  // 외부 서명자는 음수(-id)로 구분한다 — 회원 id 와 겹치지 않는 이름공간
+  // 외부 서명자는 음수(-id)로 구분한다, 회원 id 와 겹치지 않는 이름공간
   const extList = await D.listExternalSigners(db, d.id);
-  // 보내기 전 초안에는 서명자가 아직 없다. 그래서 사람이 아니라 **자리**로 놓는다 —
+  // 보내기 전 초안에는 서명자가 아직 없다. 그래서 사람이 아니라 **자리**로 놓는다,
   // '첫 번째 당사자의 서명', '두 번째 당사자의 도장'. 누가 그 자리인지는 보내기 화면에서 정한다.
   const assigneeOpts = d.draft
     ? `<option value="0" data-name="">누구나(먼저 서명하는 사람)</option>` +
@@ -6261,9 +6261,9 @@ export async function adminDocFields(ctx) {
     body: `
     <p class="fp-hint">놓을 종류를 고른 뒤 <b>계약서 위를 누르면</b> 그 자리에 필드가 생깁니다. 끌어서 옮기고, 오른쪽 아래 손잡이로 크기를 조절하세요.
       ${d.draft
-        ? "아직 보내기 전이라 서명자가 정해지지 않았습니다. 그래서 사람 대신 <b>몇 번째 당사자</b>로 놓아 둡니다 — 누가 그 자리인지는 보내기 화면에서 정합니다."
+        ? "아직 보내기 전이라 서명자가 정해지지 않았습니다. 그래서 사람 대신 <b>몇 번째 당사자</b>로 놓아 둡니다, 누가 그 자리인지는 보내기 화면에서 정합니다."
         : "각 필드는 <b>누가 채울지</b> 지정할 수 있습니다."}
-      도장 자리는 <b>우리 직인</b>으로 지정하면 ${assoc.seal_media ? "저장할 때 바로 찍힙니다" : "자동으로 찍힙니다 — 다만 아직 등록된 직인이 없습니다"}.</p>
+      도장 자리는 <b>우리 직인</b>으로 지정하면 ${assoc.seal_media ? "저장할 때 바로 찍힙니다" : "자동으로 찍힙니다, 다만 아직 등록된 직인이 없습니다"}.</p>
     <!-- 계약서가 세 화면 넘게 길다. 도구와 저장 단추가 맨 위에 고정돼 있지 않으면,
          두 번째 장에 필드를 놓은 뒤 저장하려고 다시 맨 위까지 올라가야 한다. -->
     <div class="fp-dock">
@@ -6273,11 +6273,11 @@ export async function adminDocFields(ctx) {
         <label>이름표<input type="text" id="fpLabel" maxlength="20" placeholder="예: 임차인 서명" /></label>
         <label>${d.draft ? "누구 자리" : "담당 서명자"}<select id="fpAssignee">${assigneeOpts}</select></label>
         <!-- 자리를 고른 순간 그 자리를 뭐라고 부를지 바로 묻는다. '1번째 당사자' 는 배치하는
-             사람에게 아무것도 말해 주지 않는다 — 계약서는 임대인·임차인으로 말한다. -->
+             사람에게 아무것도 말해 주지 않는다, 계약서는 임대인·임차인으로 말한다. -->
         <label class="fp-partyname" id="fpPartyWrap" hidden>이 자리의 이름
           <input type="text" id="fpPartyName" maxlength="20" placeholder="예: 임대인" autocomplete="off" /></label>
         <label class="check-inline"><input type="checkbox" id="fpReq" checked /> 필수</label>
-        <!-- 도장 자리에만 뜬다. 회사는 계약마다 서명하지 않는다 — 직인이 이미 찍힌 계약서를 보낸다. -->
+        <!-- 도장 자리에만 뜬다. 회사는 계약마다 서명하지 않는다, 직인이 이미 찍힌 계약서를 보낸다. -->
         <label class="check-inline fp-seal" id="fpSealWrap" hidden><input type="checkbox" id="fpSeal" /> 우리 직인</label>
         <button type="button" class="btn btn-ghost btn-sm" id="fpDel">삭제</button>
       </div>
@@ -6292,14 +6292,14 @@ export async function adminDocFields(ctx) {
   return html(layout({ title: "필드 배치", assoc, base, user, body, csrf, scripts: `<script src="${assetUrl("/js/paper.js")}" defer></script>` }));
 }
 
-// 완성본 — 채워진 값이 모두 박힌 계약서. 브라우저 인쇄(PDF로 저장)로 그대로 받을 수 있다.
+// 완성본, 채워진 값이 모두 박힌 계약서. 브라우저 인쇄(PDF로 저장)로 그대로 받을 수 있다.
 export async function documentPaper(ctx) {
   const { db, assoc, base, user, params, csrf } = ctx;
   const d = await D.getDocument(db, Number(params.id));
   if (!d || d.association_id !== assoc.id) return notFoundResponse(ctx);
-  // 역할 목록에 값을 하나 더했다고 권한이 조용히 늘어나면 안 된다 — 허용 역할을 명시한다.
+  // 역할 목록에 값을 하나 더했다고 권한이 조용히 늘어나면 안 된다, 허용 역할을 명시한다.
   // 부서를 켠 조직에서는 '담당자라서 본다' 가 자기 부서 안에서만 성립한다.
-  // 서명자는 그대로다 — 남의 부서 계약이어도 자기가 서명할 계약은 봐야 한다.
+  // 서명자는 그대로다, 남의 부서 계약이어도 자기가 서명할 계약은 봐야 한다.
   const isAdmin = (user.role === "ADMIN" || user.role === "STAFF" || user.role === "SUPERADMIN")
     && D.canSeeDoc(assoc, user, d);
   if (!isAdmin && !(await D.canReceiveSign(db, d.id, user.id, user.role))) return notFoundResponse(ctx);
@@ -6324,10 +6324,10 @@ export async function documentPaper(ctx) {
     ${sealNote(fields, assoc.name)}
     <div class="paper-wrap">${paper}</div></div></section>
     <style>@media print{@page{size:A4;margin:0}body{background:#fff}}</style>`;
-  return html(layout({ title: `${d.title} — 완성본`, assoc, base, user, body, csrf, scripts: `<script src="${assetUrl("/js/paper.js")}" defer></script>` }));
+  return html(layout({ title: `${d.title}, 완성본`, assoc, base, user, body, csrf, scripts: `<script src="${assetUrl("/js/paper.js")}" defer></script>` }));
 }
 
-// 전자서명 확인서 — 분쟁 시 제출용. 검증 코드만 있으면 누구나 열람·인쇄할 수 있다(제3자 확인 목적).
+// 전자서명 확인서, 분쟁 시 제출용. 검증 코드만 있으면 누구나 열람·인쇄할 수 있다(제3자 확인 목적).
 export async function certificatePage(ctx) {
   const { db, env, params, csrf } = ctx;
   const sig = await D.getSignatureByCode(db, params.code || "");
@@ -6335,7 +6335,7 @@ export async function certificatePage(ctx) {
   const doc = await D.getDocument(db, sig.document_id);
   const assoc = doc ? await D.getAssociationById(db, doc.association_id) : null;
   const v = await verifySignature(env, sig, doc);
-  // 계약서에 발신자 직인이 함께 찍혀 있는가 — 있으면 그것이 서명이 아님을 확인서에도 적는다
+  // 계약서에 발신자 직인이 함께 찍혀 있는가, 있으면 그것이 서명이 아님을 확인서에도 적는다
   const sealed = doc ? (await D.listFieldsWithValues(db, doc.id)).some((f) => f.auto === "seal" && f.image) : false;
   const verifyUrl = `${ORIGIN}/verify/${encodeURIComponent(sig.verify_code)}`;
   const row = (k, val) => `<tr><th>${esc(k)}</th><td>${val}</td></tr>`;
@@ -6344,8 +6344,8 @@ export async function certificatePage(ctx) {
       <h1 class="article-title">전자서명 확인서</h1>
       <p class="cert-issuer">${esc(assoc ? assoc.name : "")}</p>
       <p class="cert-verdict">${v.valid
-        ? '<span class="badge badge-ok">유효 — 봉인·본문 모두 무결</span>'
-        : '<span class="badge badge-no">위변조 의심 — 아래 항목을 확인하세요</span>'}</p>
+        ? '<span class="badge badge-ok">유효, 봉인·본문 모두 무결</span>'
+        : '<span class="badge badge-no">위변조 의심, 아래 항목을 확인하세요</span>'}</p>
     </div>
     <table class="verify-table cert-table">
       ${row("문서 제목", esc(doc ? doc.title : "(삭제됨)"))}
@@ -6384,7 +6384,7 @@ export async function certificatePage(ctx) {
     scripts: `<script src="${assetUrl("/js/qr.js")}" defer></script><script src="${assetUrl("/js/cert-qr.js")}" defer></script>` }));
 }
 
-// 서명 공개키 공개 — 제3자가 우리 서버를 믿지 않고도 봉인을 독립 검증할 수 있게 한다.
+// 서명 공개키 공개, 제3자가 우리 서버를 믿지 않고도 봉인을 독립 검증할 수 있게 한다.
 // (개인키는 절대 나가지 않는다. 공개키만 노출되며, 이는 공개되어야 정상이다.)
 export async function esignPublicKey(ctx) {
   const { env } = ctx;
@@ -6395,7 +6395,7 @@ export async function esignPublicKey(ctx) {
     200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=3600" });
 }
 
-// 사슬 앵커 공개 — 제3자가 "언제 시점에 어떤 서명들이 존재했는지"를 확인할 수 있다.
+// 사슬 앵커 공개, 제3자가 "언제 시점에 어떤 서명들이 존재했는지"를 확인할 수 있다.
 export async function esignAnchors(ctx) {
   const { db, env } = ctx;
   const rows = await D.listAnchors(db, 60);
@@ -6434,20 +6434,20 @@ export async function verifyPage(ctx) {
 
 // ================= 슈퍼관리자 =================
 // ================= 조직 한 곳만 모아 보기 =================
-// 조직 하나에 대한 일이 여섯 탭에 흩어져 있었다 — 주소는 조직 탭, 크레딧은 정산 탭,
+// 조직 하나에 대한 일이 여섯 탭에 흩어져 있었다, 주소는 조직 탭, 크레딧은 정산 탭,
 // 사용량은 또 다른 탭. 고객사 한 곳을 손보려면 화면을 세 번 갈아타야 했다.
 // 여기서는 그 조직에 대한 모든 것을 한 화면에 모은다. 고쳐도 이 화면에 남는다.
-// 운영사 콘솔 왼쪽 차림표. 고객사 목록과 고객사 상세가 같은 것을 써야 한다 —
+// 운영사 콘솔 왼쪽 차림표. 고객사 목록과 고객사 상세가 같은 것을 써야 한다,
 // 상세로 들어갔을 때만 차림표가 사라지면 거기서 다른 메뉴로 갈 길이 없다.
 function superSide(tabs, { linkBase = "" } = {}) {
   return `<aside class="console-side"><nav id="superNav">${tabs.map(([id, label, badge]) =>
     `<a href="${linkBase}#s-${id}"${linkBase ? "" : ` data-tab="${id}"`}>${esc(label)}${badge ? `<span class="side-badge">${badge}</span>` : ""}</a>`).join("")}</nav></aside>`;
 }
 
-// 개설·복제 양쪽에서 쓰는 연락처 칸. 셋 다 선택 입력이지만 **개설 화면에서 받아 두는 것**이 중요하다 —
+// 개설·복제 양쪽에서 쓰는 연락처 칸. 셋 다 선택 입력이지만 **개설 화면에서 받아 두는 것**이 중요하다,
 // 시작 공지의 "사무실(02-...)로 연락 주세요" 문장이 이 번호를 그대로 인용하고, 바닥글·지도·동의서
 // 안내문도 여기서 값을 가져간다. 나중에 설정 화면에서 채우면 이미 게시된 공지에는 번호가 없는 채로 남는다.
-const CONTACT_FIELDS = `<div class="form-divider">연락처 <small>(선택 — 지금 넣으면 시작 공지에 번호가 함께 박혀 나갑니다)</small></div>
+const CONTACT_FIELDS = `<div class="form-divider">연락처 <small>(선택, 지금 넣으면 시작 공지에 번호가 함께 박혀 나갑니다)</small></div>
         <div class="form-two"><label>대표 전화<input type="text" name="phone" maxlength="40" placeholder="예: 02-586-1234" autocomplete="tel" /></label>
           <label>대표 이메일<input type="email" name="org_email" maxlength="120" placeholder="예: office@example.com" /></label></div>
         <label>주소 <small>(바닥글과 찾아오는 길에 나옵니다)</small>
@@ -6513,7 +6513,7 @@ export async function superOrg(ctx) {
           <input type="text" name="slug" value="${esc(a.slug)}" pattern="[a-z0-9\-]+" maxlength="40" required /></span></label>
         <button class="btn btn-ghost btn-sm">주소 바꾸기</button></form>
       ${myAliases.length ? `<p class="panel-hint">옛 주소 ${myAliases.map((x) => `<code>${esc(prettyPath("/t/" + x))}</code>`).join(" · ")} 로 들어와도 자동으로 넘어옵니다.</p>`
-        : `<p class="panel-hint">주소를 바꿔도 옛 주소로 들어온 사람은 새 주소로 자동 이동합니다 — 이미 나간 링크가 죽지 않습니다.</p>`}
+        : `<p class="panel-hint">주소를 바꿔도 옛 주소로 들어온 사람은 새 주소로 자동 이동합니다, 이미 나간 링크가 죽지 않습니다.</p>`}
       <div class="form-divider">개별 도메인</div>
       <form method="post" action="/super/association/${a.id}/domain" class="stack-form compact">${ret}
         <label class="mini-label">이 조직만 쓰는 도메인 <small>(Cloudflare 에 Custom Domain 먼저 연결 · 한글 도메인 가능)</small>
@@ -6540,7 +6540,7 @@ export async function superOrg(ctx) {
     ${await superBillingPanel(db, a, ret)}
 
     <section class="panel"><h2 class="panel-title">알림톡 <span class="badge ${autoNotifyOn(a) ? "badge-ok" : "badge-muted"}">자동화 ${autoNotifyOn(a) ? "켜짐" : "꺼짐"}</span> <span class="badge ${balance > 0 ? "badge-ok" : "badge-no"}">잔액 ${balance.toLocaleString()}원</span></h2>
-      ${autoNotifyOn(a) ? "" : `<p class="panel-hint"><b>이 조직은 자동 발송을 쓰지 않습니다.</b> 관리자가 서명 링크를 카톡·문자로 직접 보내 계약을 진행합니다 —
+      ${autoNotifyOn(a) ? "" : `<p class="panel-hint"><b>이 조직은 자동 발송을 쓰지 않습니다.</b> 관리자가 서명 링크를 카톡·문자로 직접 보내 계약을 진행합니다,
         정상 상태이며, 켜고 끄는 것은 그 조직 관리자가 자기 관리 화면에서 정합니다(운영사가 대신 켜지 않습니다).</p>`}
       <p class="panel-hint">${balance > 0
         ? `현재 단가로 약 <b>${Math.floor(balance / Math.max(1, ownPrice || basePrice)).toLocaleString()}건</b> 보낼 수 있습니다.`
@@ -6560,7 +6560,7 @@ export async function superOrg(ctx) {
     </section>
 
     ${K.usesLanding || (a.kind || "merchant") === "merchant" ? `<section class="panel"><h2 class="panel-title">내용 채우기</h2>
-      <p class="panel-hint"><b>시작 세트</b>는 실전용입니다 — 비어 있는 항목만 채우고 있는 것은 건드리지 않습니다.
+      <p class="panel-hint"><b>시작 세트</b>는 실전용입니다, 비어 있는 항목만 채우고 있는 것은 건드리지 않습니다.
         <b>데모</b>는 영업 소개용 가짜 데이터라 <b>기존 내용을 지우고</b> 덮어씁니다.</p>
       <span class="pill-row">
         <form method="post" action="/super/association/${a.id}/starter" class="inline-form"
@@ -6583,7 +6583,7 @@ export async function superOrg(ctx) {
       <form method="post" action="/super/association/${a.id}/toggle" class="inline-form"
         data-confirm="${a.active ? `'${esc(a.name)}' 을(를) 비활성화하면 고객이 보는 화면이 닫힙니다. 계속할까요?` : `'${esc(a.name)}' 을(를) 다시 열까요?`}">${ret}
         <button class="btn btn-ghost btn-sm">${a.active ? "비활성화 (화면 닫기)" : "다시 활성화"}</button></form>
-      <p class="panel-hint">비활성화는 되돌릴 수 있습니다 — 데이터는 그대로 두고 화면만 닫습니다.</p>
+      <p class="panel-hint">비활성화는 되돌릴 수 있습니다, 데이터는 그대로 두고 화면만 닫습니다.</p>
       <details class="danger-del"><summary class="btn btn-ghost btn-sm">영구 삭제</summary>
         <form method="post" action="/super/association/${a.id}/delete"
           data-confirm="정말 '${esc(a.name)}' 을(를) 삭제할까요?&#10;&#10;점포·회원 계정·공지·게시글·서명 기록이 모두 사라지며 되돌릴 수 없습니다.">
@@ -6619,7 +6619,7 @@ export async function superConsole(ctx) {
   const operator = (await D.getSetting(db, "operator")) || "";
   const contactEmail = (await D.getSetting(db, "contact_email")) || "";
   const contactPhone = (await D.getSetting(db, "contact_phone")) || "";
-  // 있으면 좋은 것 — 꺼져 있어도 서비스는 돈다. 값 자체는 보여 주지 않는다(시크릿).
+  // 있으면 좋은 것, 꺼져 있어도 서비스는 돈다. 값 자체는 보여 주지 않는다(시크릿).
   const wired = [
     ["봇 차단(캡차)", !!(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET), "TURNSTILE_SITE_KEY · TURNSTILE_SECRET", "셀프 가입·문의 폼에 Cloudflare Turnstile 이 붙습니다. 없어도 폼은 정상 동작합니다."],
     ["네이버 지도", !!env.NAVER_MAP_CLIENT_ID, "NAVER_MAP_CLIENT_ID", "상인회 홈의 점포 지도. 지도가 안 뜨면 Maps 콘솔의 Web 서비스 URL 에 이 사이트 도메인이 등록됐는지 확인하세요."],
@@ -6636,7 +6636,7 @@ export async function superConsole(ctx) {
   const supers = await soft("슈퍼 계정 목록", () => D.listSuperAdmins(db), []);
   const superPanel = `<section class="panel"><h2 class="panel-title">이 콘솔에 접근 가능한 계정 <span class="badge ${supers.length > 1 ? "badge-wait" : "badge-ok"}">${supers.length}개</span></h2>
     <p class="panel-hint">운영사 계정만 이 화면과 조직 생성·삭제를 쓸 수 있습니다. 고객사 관리자·사장님 계정으로는 주소를 직접 입력해도 들어올 수 없습니다.
-      ${supers.length > 1 ? " <b>계정이 둘 이상입니다 — 모르는 계정이 있으면 즉시 확인하세요.</b>" : ""}</p>
+      ${supers.length > 1 ? " <b>계정이 둘 이상입니다, 모르는 계정이 있으면 즉시 확인하세요.</b>" : ""}</p>
     <ul class="wire-list">${supers.map((u) => `<li class="is-on"><span class="wire-dot" aria-hidden="true"></span>
       <div><b>${esc(u.email)}</b> <span class="badge ${u.totp_enabled ? "badge-ok" : "badge-muted"}">${u.totp_enabled ? "2단계 인증 사용" : "2단계 인증 없음"}</span>
         <p>${esc(u.name || "")} · 생성 ${esc(kstDate(u.created_at))}</p></div></li>`).join("")}</ul>
@@ -6667,7 +6667,7 @@ export async function superConsole(ctx) {
   const [pendCredits, notifyUsage, unitPrice] = await Promise.all([
     D.listPendingCreditOrders(db), D.platformMessageUsage(db), priceOf(db, "alimtalk"),
   ]);
-  // 알림톡은 심사받은 문구와 정확히 일치해야 발송된다 — 등록할 원문을 그대로 보여 주고,
+  // 알림톡은 심사받은 문구와 정확히 일치해야 발송된다, 등록할 원문을 그대로 보여 주고,
   // 받은 코드를 여기 적게 한다. 문구를 화면에서 바로 복사할 수 있어야 등록이 어긋나지 않는다.
   // pending 문구는 아직 제품이 보내지 않는다. 진행도에서 빼야 '다 됐다' 가 사실이 된다.
   const tplEntries = Object.entries(TEMPLATES);
@@ -6678,9 +6678,9 @@ export async function superConsole(ctx) {
       ? ' <span class="badge badge-muted">아직 제품에 없음</span>'
       : tplVals[i] ? ' <span class="badge badge-ok">등록됨</span>' : ' <span class="badge badge-wait">미등록</span>'}
       <input type="text" name="${esc(t.key)}" value="${esc(tplVals[i] || "")}" maxlength="60" placeholder="${t.pending ? "등록하지 않아도 됩니다" : "카카오 심사 통과 코드"}" /></label>`).join("");
-  const tplGuide = tplEntries.map(([kind, t]) => `<details class="tpl-reg"><summary>${esc(t.label)} <code>${esc(t.key)}</code>${tplVals[tplEntries.findIndex(([k]) => k === kind)] ? "" : " — 미등록"}</summary>
+  const tplGuide = tplEntries.map(([kind, t]) => `<details class="tpl-reg"><summary>${esc(t.label)} <code>${esc(t.key)}</code>${tplVals[tplEntries.findIndex(([k]) => k === kind)] ? "" : ", 미등록"}</summary>
       ${t.pending
-        ? `<p class="flash flash-warn">이 문구는 <b>아직 제품에서 발송되지 않습니다.</b> 카카오에 올리지 마세요 —
+        ? `<p class="flash flash-warn">이 문구는 <b>아직 제품에서 발송되지 않습니다.</b> 카카오에 올리지 마세요,
             공지를 알림톡으로 보내는 기능을 만들 때, 카카오 요구대로 <b>목적별(회비·총회·투표…)로 나눠</b> 다시 등록해야 합니다.</p>`
         : `<p class="panel-hint">아래 문구를 <b>그대로</b> 카카오 비즈니스 채널에 등록하세요. 한 글자라도 다르면 발송이 거절됩니다.</p>`}
       <pre class="code-block" data-select-all>${esc(t.body)}</pre>
@@ -6710,7 +6710,7 @@ export async function superConsole(ctx) {
   // ----- 개통 상태 -----
   // 예전에는 이 값들로 '개통 체크리스트'를 그렸지만, 항목마다 제 집이 생기면서
   // (알림톡 화면·정기 작업 패널·시크릿 옮기기 패널) 같은 말을 두 번 하는 목록이 됐다.
-  // 크론이 실제로 돌고 있는가 — 등록이 안 되면 아무 일도 안 일어나는데 화면엔 표시가 없었다.
+  // 크론이 실제로 돌고 있는가, 등록이 안 되면 아무 일도 안 일어나는데 화면엔 표시가 없었다.
   // 5분짜리 웹훅 작업이 가장 빠른 신호다. 20분 넘게 소식이 없으면 등록이 안 된 것으로 본다.
   const cronRuns = {};
   for (const job of Object.keys(CRON_JOBS)) {
@@ -6719,7 +6719,7 @@ export async function superConsole(ctx) {
   const CRON_STALE_MS = 20 * 60 * 1000;
   const lastTick = cronRuns.webhooks && Date.parse(cronRuns.webhooks.at);
   const cronAlive = !!(lastTick && Date.now() - lastTick < CRON_STALE_MS);
-  // 정기 작업 상태 — 개통이 끝난 뒤에도 크론이 조용히 죽는 일은 계속 생길 수 있다.
+  // 정기 작업 상태, 개통이 끝난 뒤에도 크론이 조용히 죽는 일은 계속 생길 수 있다.
   // "언제 마지막으로 돌았나"를 늘 보이게 두는 것이 유일한 방어다.
   const agoText = (iso) => {
     const ms = Date.now() - Date.parse(iso);
@@ -6731,11 +6731,11 @@ export async function superConsole(ctx) {
     return h < 48 ? `${h}시간 전` : `${Math.floor(h / 24)}일 전`;
   };
   // 얼마에 팔지는 코드가 정할 일이 아니다. 여기 넣은 값만 제품 소개에 나오고,
-  // 비워 두면 요금 안내 자체가 나오지 않는다 — 안 받는 값이 화면에 뜨는 것보다 낫다.
+  // 비워 두면 요금 안내 자체가 나오지 않는다, 안 받는 값이 화면에 뜨는 것보다 낫다.
   const prices = await planPrices(D.getSetting, db);
   const pricePanel = `<section class="panel"><h2 class="panel-title">요금제 <span class="badge ${Object.keys(prices).length ? "badge-ok" : "badge-muted"}">${Object.keys(prices).length ? "공개 중" : "비공개"}</span></h2>
     <p class="panel-hint">여기 넣은 금액이 <a href="/esign" target="_blank">제품 소개 화면</a>의 요금 안내에 그대로 나갑니다.
-      <b>비워 두면 요금 안내가 나오지 않습니다</b> — 아직 안 정하셨으면 비워 두세요. 부가세 별도 표기로 나갑니다.</p>
+      <b>비워 두면 요금 안내가 나오지 않습니다</b>, 아직 안 정하셨으면 비워 두세요. 부가세 별도 표기로 나갑니다.</p>
     <form method="post" action="/super/plan-prices" class="stack-form compact">
       <div class="form-two">${PLAN_KEYS.map((k) =>
         `<label class="mini-label">${esc(PLANS[k].label)} <small>(원/월)</small>
@@ -6766,7 +6766,7 @@ export async function superConsole(ctx) {
   // 가장 위험한 수작업이다. 새 값을 만들면 로그인이 전부 풀리고 이미 받은 서명이 검증에 실패한다.
   // 그래서 "현행 값을 그대로 옮기는" 길만 열어 두고, 값은 화면에 그리지 않고 복사만 시킨다
   // (운영자가 이 화면을 캡처해 보내는 일이 실제로 있다).
-  // 사본 삭제 버튼은 워커 Secret 이 실제로 들어온 것이 확인된 뒤에만 나타난다 — 그 시점엔
+  // 사본 삭제 버튼은 워커 Secret 이 실제로 들어온 것이 확인된 뒤에만 나타난다, 그 시점엔
   // 워커 값이 이미 우선하므로 D1 사본은 아무도 쓰지 않는 상태라 지워도 안전하다.
   const signKeyInDb = await D.getSetting(db, "sign_key");
   const sessionValue = await D.getSetting(db, "session_secret");
@@ -6775,22 +6775,22 @@ export async function superConsole(ctx) {
       shape: "96자짜리 긴 문자열 하나 (예: <code>3f8a2c91e04b…</code>)",
       onWorker: !!env.SESSION_SECRET_IS_WORKER, inDb: !!sessionValue, value: sessionValue || "",
       risk: "새로 만들면 <b>로그인이 전부 풀리고</b> 이미 보낸 서명 링크가 무효가 됩니다. 주간 백업도 이 값으로 암호화되므로, 값이 바뀌면 <b>예전 백업을 열 수 없습니다.</b>",
-      why: "이 값이 D1 안에 있는 동안은, 백업을 여는 열쇠가 백업 안에 함께 들어 있는 셈입니다 — D1 을 잃으면 R2 의 백업도 못 엽니다." },
+      why: "이 값이 D1 안에 있는 동안은, 백업을 여는 열쇠가 백업 안에 함께 들어 있는 셈입니다, D1 을 잃으면 R2 의 백업도 못 엽니다." },
     { key: "sign_key", name: "SIGN_PRIVATE_KEY", label: "전자서명 개인키",
-      shape: "중괄호로 시작하는 JSON 한 줄 (<code>{\"kty\":\"OKP\",…}</code>) — <b>{ 부터 } 까지 전부</b>",
+      shape: "중괄호로 시작하는 JSON 한 줄 (<code>{\"kty\":\"OKP\",…}</code>), <b>{ 부터 } 까지 전부</b>",
       onWorker: keyMode === "secret", inDb: !!signKeyInDb, value: signKeyInDb || "",
       risk: "새로 만들면 <b>이미 받은 서명이 전부 검증에 실패합니다.</b> 반드시 현행 키를 그대로 옮기세요.",
       why: "D1 을 읽을 수 있는 사람이 과거 서명을 위조할 수 있습니다.",
-      blockDrop: !chain.ok, blockWhy: "서명 사슬 검증이 통과해야 사본을 지울 수 있습니다 — 지금 워커 키로 기존 서명이 확인되지 않습니다." },
+      blockDrop: !chain.ok, blockWhy: "서명 사슬 검증이 통과해야 사본을 지울 수 있습니다, 지금 워커 키로 기존 서명이 확인되지 않습니다." },
   ];
   const migrateDone = migrate.every((m) => m.onWorker && !m.inDb);
   const deployLine = `<p class="panel-hint">지금 돌고 있는 배포:
     <code>${esc((env.CF_VERSION_METADATA && env.CF_VERSION_METADATA.id ? String(env.CF_VERSION_METADATA.id) : "").slice(0, 8) || "확인 불가")}</code>
-    — 대시보드 <b>Deployments</b> 맨 위 버전과 같으면 최신입니다. 다르면 아직 반영 전이니 잠시 뒤 새로고침하세요.</p>`;
+   , 대시보드 <b>Deployments</b> 맨 위 버전과 같으면 최신입니다. 다르면 아직 반영 전이니 잠시 뒤 새로고침하세요.</p>`;
   const migratePanel = migrateDone ? "" : `<section class="panel panel-warn" id="s-secret"><h2 class="panel-title">시크릿 옮기기
       <span class="badge badge-no">${migrate.filter((m) => !(m.onWorker && !m.inDb)).length}건 남음</span></h2>
     <p class="panel-hint">두 값을 데이터베이스에서 <b>워커 Secret</b> 으로 옮깁니다.
-      <b>새로 만들지 말고 지금 값을 그대로 옮기세요</b> — 아래 복사 버튼이 현행 값을 클립보드에 넣어 줍니다.
+      <b>새로 만들지 말고 지금 값을 그대로 옮기세요</b>, 아래 복사 버튼이 현행 값을 클립보드에 넣어 줍니다.
       값은 화면에 그리지 않습니다(캡처해도 찍히지 않습니다).</p>
     ${migrate.map((m) => {
       const done = m.onWorker && !m.inDb;
@@ -6823,7 +6823,7 @@ export async function superConsole(ctx) {
                  <input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="key" value="${esc(m.key)}" />
                  <button class="btn btn-primary btn-sm">DB 사본 지우기</button></form>`)
           : m.inDb ? `<p class="muted"><b>DB 사본 지우기 버튼이 아직 없습니다.</b> 위 줄이 <code>워커 Secret 없음</code> 이면,
-              이 워커가 <code>${esc(m.name)}</code> 라는 이름을 못 받고 있다는 뜻입니다 —
+              이 워커가 <code>${esc(m.name)}</code> 라는 이름을 못 받고 있다는 뜻입니다,
               ① 이름 철자·앞뒤 공백, ② <b>Deploy</b> 를 안 누름, ③ Preview 환경에 넣음,
               ④ Text 로 넣어서 배포 때 지워짐(반드시 <b>Secret</b>) 중 하나입니다.</p>` : ""}`}
       </div>`;
@@ -6838,17 +6838,17 @@ export async function superConsole(ctx) {
       ? '<p class="panel-hint">서명 개인키가 Cloudflare Secret 에 있습니다. DB 가 유출되어도 봉인을 위조할 수 없습니다.</p>'
       : `<div class="flash flash-warn"><b>서명 개인키가 데이터베이스에 저장되어 있습니다.</b>
           D1 을 읽을 수 있는 사람은 과거 서명을 위조할 수 있습니다.
-          <b>이 화면 맨 위 <a href="#s-secret">시크릿 옮기기</a></b> 에서 복사 버튼으로 현행 값을 그대로 옮기세요 —
+          <b>이 화면 맨 위 <a href="#s-secret">시크릿 옮기기</a></b> 에서 복사 버튼으로 현행 값을 그대로 옮기세요,
           거기에 값 복사·등록·사본 삭제까지 순서대로 있습니다.
           ${chain.length ? `<br /><b>지금 받아 둔 서명이 ${chain.length}건 있습니다.</b> 키를 새로 만들면 이 ${chain.length}건이 전부 검증에 실패합니다.`
             : "<br />받아 둔 서명이 아직 없어 지금은 키를 새로 만들어도 잃을 것이 없지만, 옮기는 편이 더 간단합니다."}</div>`}
     <table class="verify-table"><tr><th>공개키 지문</th><td><code>${esc(keyFp)}</code></td></tr>
-      <tr><th>공개키 배포</th><td><a href="/.well-known/esign-public-key" target="_blank"><code>/.well-known/esign-public-key</code></a> — 제3자 독립 검증용</td></tr>
-      <tr><th>서명 사슬</th><td>${chain.ok ? `연결 정상 (${chain.length}건)` : `<b class="txt-warn">id ${esc(String(chain.brokenAt))} 지점에서 끊김 — 기록이 삭제·변조되었을 수 있습니다</b>`}</td></tr>
+      <tr><th>공개키 배포</th><td><a href="/.well-known/esign-public-key" target="_blank"><code>/.well-known/esign-public-key</code></a>, 제3자 독립 검증용</td></tr>
+      <tr><th>서명 사슬</th><td>${chain.ok ? `연결 정상 (${chain.length}건)` : `<b class="txt-warn">id ${esc(String(chain.brokenAt))} 지점에서 끊김, 기록이 삭제·변조되었을 수 있습니다</b>`}</td></tr>
       <tr><th>시점 앵커</th><td>${anchor
         ? `${esc(kstStamp(anchor.anchored_at))} · 서명 ${anchor.sig_count}건 ${anchor.external ? '<span class="badge badge-ok">외부 TSA</span>' : '<span class="badge badge-muted">자체 봉인</span>'}
            · <a href="/.well-known/esign-anchors" target="_blank">공개 목록</a>`
-        : '아직 없음 — 서명이 생기면 매일 자동으로 남습니다'}</td></tr></table>
+        : '아직 없음, 서명이 생기면 매일 자동으로 남습니다'}</td></tr></table>
     <form method="post" action="/super/esign-settings" class="stack-form compact otp-toggle">
       <label class="check"><input type="checkbox" name="esign_otp" value="1"${otpOn ? " checked" : ""} data-autosubmit /> 서명 시 <b>휴대폰 본인확인(인증번호)</b> 요구</label>
       <p class="panel-hint">켜면 서명 직전 회원 휴대폰으로 6자리 인증번호를 보내고, 확인해야 서명이 완료됩니다.
@@ -6896,19 +6896,19 @@ export async function superConsole(ctx) {
     <table class="verify-table"><tr><th>이 플랫폼 템플릿</th><td>${
       (await Promise.all(Object.values(TEMPLATE_KEYS).map((k) => D.getSetting(db, k)))).filter(Boolean).map((c) => `<code>${esc(c)}</code>`).join(" · ") || "<span class=\"muted\">아직 등록되지 않음</span>"
     }</td></tr>
-    <tr><th>발송 참조 코드</th><td><code>SCM-{조직id}-{템플릿}</code> — 발송 로그에 함께 기록됩니다</td></tr></table></section>`;
+    <tr><th>발송 참조 코드</th><td><code>SCM-{조직id}-{템플릿}</code>, 발송 로그에 함께 기록됩니다</td></tr></table></section>`;
 
   const notifySuperPanel = `<section class="panel panel-accent"><h2 class="panel-title">알림톡 판매 <span class="badge badge-brand">건당 ${unitPrice.toLocaleString()}원</span>${pendCredits.length ? ` <span class="badge badge-wait">충전 대기 ${pendCredits.length}</span>` : ""}</h2>
     <p class="panel-hint">고객사가 선불로 충전하고 발송할 때마다 차감됩니다. <b>판매단가 − 원가 = 마진</b>이며, 발송 실패는 자동 환불되어 매출로 잡히지 않습니다.
       ${notifyEnabled(env) ? "" : '<b class="txt-warn">아직 알리고 키가 설정되지 않아 실제 발송은 되지 않습니다.</b>'}</p>
     ${notifyEnabled(env) ? "" : `<div class="flash flash-warn">
-      <b>넷이 모두 있어야 발송이 켜집니다 — 하나라도 비면 한 통도 안 나갑니다.</b>
+      <b>넷이 모두 있어야 발송이 켜집니다, 하나라도 비면 한 통도 안 나갑니다.</b>
       <p>다만 <b>서비스가 멈추지는 않습니다.</b> 고객사 관리자는 문서 화면의 [보내기 · 복사] 로
-        서명 링크를 카톡·문자로 직접 보내 계약을 끝까지 진행할 수 있습니다 — 심사가 끝날 때까지 이렇게 씁니다.</p>
+        서명 링크를 카톡·문자로 직접 보내 계약을 끝까지 진행할 수 있습니다, 심사가 끝날 때까지 이렇게 씁니다.</p>
       <div class="envcheck">${ALIGO_VARS.map((k) => `<span class="${hasCfg(env, k) ? "is-on" : ""}"><b>${hasCfg(env, k) ? "있음" : "없음"}</b> <code>${k}</code></span>`).join("")}</div>
       <p><b>없음</b> 은 이 워커가 그 이름을 못 받고 있다는 뜻입니다. 대시보드에 보이는데 여기가 없음이라면
         ① 이름 철자·앞뒤 공백, ② <b>Deploy</b> 를 안 누름, ③ Preview 환경에 넣음,
-        ④ <b>Text 로 넣어서 배포 때 지워짐</b>(<code>wrangler.toml</code> 의 <code>[vars]</code> 가 평문 변수를 덮어씁니다 — 반드시 <b>Secret</b>) 중 하나입니다.</p>
+        ④ <b>Text 로 넣어서 배포 때 지워짐</b>(<code>wrangler.toml</code> 의 <code>[vars]</code> 가 평문 변수를 덮어씁니다, 반드시 <b>Secret</b>) 중 하나입니다.</p>
       <p>넣는 곳: Workers &amp; Pages → <b>website</b> → Settings → Variables and Secrets → ＋ Add → Type <b>Secret</b> → Deploy</p></div>`}
     <div class="stat-cards">
       <div class="stat-card left"><div class="stat-top"><span class="stat-label">누적 발송</span></div><span class="stat-num">${totalSent.toLocaleString()}</span><div class="stat-delta mut">건</div></div>
@@ -6937,7 +6937,7 @@ export async function superConsole(ctx) {
       ${notifyEnabled(env) ? "" : "<b>알리고 키가 있어야 쓸 수 있습니다.</b>"}</p>
     <div class="form-divider">시험 발송 <span class="badge badge-muted">크레딧 차감 없음</span></div>
     <p class="panel-hint">코드가 틀렸는지는 <b>보내 봐야</b> 알 수 있습니다. 실제 계약 중에 알게 되면 상대방이 기다리는 상태가 됩니다.
-      본인 번호로 한 종류씩 보내 보세요 — 실패하면 <b>카카오·알리고가 준 오류 문구를 그대로</b> 보여 줍니다.</p>
+      본인 번호로 한 종류씩 보내 보세요, 실패하면 <b>카카오·알리고가 준 오류 문구를 그대로</b> 보여 줍니다.</p>
     <form method="post" action="/super/notify-test" class="stack-form compact">
       <div class="form-two">
         <label class="mini-label">보낼 종류<select name="kind">${tplEntries.map(([kind, t]) =>
@@ -6949,22 +6949,22 @@ export async function superConsole(ctx) {
       문자 대체발송은 꺼 두어, <b>알림톡 자체가 통했는지</b>만 확인합니다.</p>
     <div class="form-divider">카카오에 등록할 문구 <span class="badge ${tplDone === tplLive.length ? "badge-ok" : "badge-wait"}">${tplDone}/${tplLive.length} 등록</span></div>
     <p class="panel-hint">알림톡은 심사받은 문구와 <b>글자 하나까지</b> 같아야 발송됩니다. 아래 문구를 그대로 복사해 등록하고, 받은 코드를 위 칸에 넣으세요.
-      용도별로 템플릿이 따로 필요합니다 — 인증번호를 '서명 요청' 템플릿으로 보내면 문구가 달라 거절됩니다.</p>
+      용도별로 템플릿이 따로 필요합니다, 인증번호를 '서명 요청' 템플릿으로 보내면 문구가 달라 거절됩니다.</p>
     ${tplGuide}
     <div class="form-divider">전자계약 셀프 가입</div>
     <form method="post" action="/super/signup-settings" class="stack-form compact">
       <div class="row-toggle"><label class="switch"><input type="checkbox" name="self_signup" value="1"${selfSignup ? " checked" : ""} /><span class="track"></span></label>
         <span><b>/esign/signup</b> 에서 스스로 가입해 바로 시작하게 허용 <small style="color:var(--muted)">(끄면 도입 문의만 받음)</small></span></div>
-      <label class="mini-label">가입 체험 크레딧 (원) <small>(0이면 없음 — 이메일은 되고 알림톡은 충전 후)</small>
+      <label class="mini-label">가입 체험 크레딧 (원) <small>(0이면 없음, 이메일은 되고 알림톡은 충전 후)</small>
         <input type="number" name="trial_credit" value="${trialCredit}" min="0" max="100000" step="1000" /></label>
       <button class="btn btn-ghost btn-sm">가입 설정 저장</button></form>
-    <p class="panel-hint">가입만으로는 비용이 나가지 않습니다 — 알림톡 발송은 크레딧 충전 승인을 거칩니다.
+    <p class="panel-hint">가입만으로는 비용이 나가지 않습니다, 알림톡 발송은 크레딧 충전 승인을 거칩니다.
       하루 ${SIGNUP_DAILY_MAX_UI}개까지만 만들어지고, 캡차(Turnstile)를 설정하면 봇도 막습니다.
       셀프 가입한 조직은 아래 목록에 <b>전자계약</b> 유형으로 나타납니다.</p>
     <div class="form-divider">과금 방식</div>
     <form method="post" action="/super/billing-mode" class="stack-form compact">
       <div class="row-toggle"><label class="switch"><input type="checkbox" name="billing_mode" value="per_doc"${mode === "per_doc" ? " checked" : ""} /><span class="track"></span></label>
-        <span><b>계약당 과금</b>으로 받기 <small style="color:var(--muted)">(끄면 발송당 과금 — 지금은 <b>${esc(BILLING_MODES[mode])}</b>)</small></span></div>
+        <span><b>계약당 과금</b>으로 받기 <small style="color:var(--muted)">(끄면 발송당 과금, 지금은 <b>${esc(BILLING_MODES[mode])}</b>)</small></span></div>
       <button class="btn btn-ghost btn-sm">과금 방식 저장</button></form>
     <p class="panel-hint">${mode === "per_doc"
       ? `계약을 만들 때 <b>${unitPrice.toLocaleString()}원</b>을 한 번 받고, 그 계약의 서명 요청·본인확인·완료 안내·재알림은 모두 무료입니다. 공지 발송은 이 요금과 별개로 건당 과금됩니다.`
@@ -6983,7 +6983,7 @@ export async function superConsole(ctx) {
     <p class="panel-hint">서명자 1인당 <b>3통</b>(요청·본인확인·완료). 본인확인을 끄면 2통.
       ${emailOn(env)
         ? "이메일만 등록된 서명자는 메일로 나가 비용이 들지 않습니다."
-        : "<b>번호가 없는 서명자에게는 아무 안내도 나가지 않습니다</b> — 서명 링크를 문서 화면에서 복사해 직접 보내야 합니다."}</p>
+        : "<b>번호가 없는 서명자에게는 아무 안내도 나가지 않습니다</b>, 서명 링크를 문서 화면에서 복사해 직접 보내야 합니다."}</p>
     <div class="form-divider">서명자 수별 손익 <small>(본인확인 켠 기준 · 원가 ${(await costOf(db, "alimtalk")).toLocaleString()}원)</small></div>
     <div class="table-scroll"><table class="admin-table tpl-count">
       <thead><tr><th>서명자</th><th>발송</th><th>원가</th><th>매출</th><th>마진</th></tr></thead><tbody>
@@ -7004,7 +7004,7 @@ export async function superConsole(ctx) {
 
   const usagePanel = `<details class="panel panel-fold"><summary class="panel-title">저장용량 <span class="badge badge-muted">R2 총 ${fmtBytes(ps.storage)}</span></summary>
     <p class="panel-hint">무료 한도 10GB 기준입니다. 조직별 사용량은 그 조직 화면에서 봅니다.</p></details>`;
-  // 영업 파이프라인 — 신청/발굴 건을 단계별로 굴리고, 연락 기록을 그 자리에 남깁니다.
+  // 영업 파이프라인, 신청/발굴 건을 단계별로 굴리고, 연락 기록을 그 자리에 남깁니다.
   const noteMap = new Map();
   for (const n of appNotes) { if (!noteMap.has(n.application_id)) noteMap.set(n.application_id, []); noteMap.get(n.application_id).push(n); }
   const todayStr = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
@@ -7046,19 +7046,19 @@ export async function superConsole(ctx) {
           <label>연락처 (선택)<input type="text" name="contact_phone" maxlength="40" autocomplete="tel" /></label></div>
         <label>메모<textarea name="message" rows="2" maxlength="2000" placeholder="어디서 알게 됐는지, 규모, 관심사 등"></textarea></label>
         <button class="btn btn-primary btn-sm">영업 목록에 추가</button></form></details></section>`;
-  // 첫 화면에 고객사를 올린다 — 매일 여는 것이 이것인데 탭 안쪽에 묻혀 있었다.
+  // 첫 화면에 고객사를 올린다, 매일 여는 것이 이것인데 탭 안쪽에 묻혀 있었다.
   // 여기서는 고르기만 한다. 손보는 일은 조직 화면(/super/org/:id) 한 곳에 모여 있다.
   const balByAssoc = new Map(notifyUsage.map((u) => [u.id, u.balance || 0]));
-  // 손이 가야 하는 곳이 위로 온다 — 만든 순서는 운영자에게 아무 뜻이 없다.
+  // 손이 가야 하는 곳이 위로 온다, 만든 순서는 운영자에게 아무 뜻이 없다.
   // 순서: 비활성 → 잔액 없음 → 오래 조용함 → 나머지는 최근 활동순.
   const asMs = (t) => (t ? Date.parse(t.includes("T") ? t : t.replace(" ", "T") + "Z") : NaN);
   const orgAttention = (a) => {
-    // 갓 만든 곳은 아직 아무 활동이 없는 게 당연하다 — 개설일을 바닥으로 삼지 않으면
+    // 갓 만든 곳은 아직 아무 활동이 없는 게 당연하다, 개설일을 바닥으로 삼지 않으면
     // 새 고객사가 만들자마자 "한 달째 조용함"으로 뜬다.
-    // Math.max 는 NaN 하나만 섞여도 NaN 이 된다 — 있는 값만 모아서 고른다
+    // Math.max 는 NaN 하나만 섞여도 NaN 이 된다, 있는 값만 모아서 고른다
     const stamps = [asMs(lastAct.get(a.id)), asMs(a.created_at)].filter(Number.isFinite);
     const d = stamps.length ? Math.floor((Date.now() - Math.max(...stamps)) / 86400000) : null;
-    if (!a.active) return { rank: 0, why: "비활성 — 고객이 보는 화면이 닫혀 있습니다", d };
+    if (!a.active) return { rank: 0, why: "비활성, 고객이 보는 화면이 닫혀 있습니다", d };
     if (!(balByAssoc.get(a.id) > 0)) return { rank: 1, why: "알림톡 잔액이 없어 안내가 나가지 않습니다", d };
     if (d === null || d >= 30) return { rank: 2, why: "한 달 넘게 아무 움직임이 없습니다", d };
     return { rank: 3, why: "", d };
@@ -7082,7 +7082,7 @@ export async function superConsole(ctx) {
       needAttention ? `<span class="badge badge-no">손볼 곳 ${needAttention}</span>` : ""}</h2>
       </div>
     ${list.length ? `<p class="panel-hint">${needAttention
-        ? "<b>손볼 곳이 위에 옵니다</b> — 화면이 닫힌 곳, 잔액이 없어 안내가 못 나가는 곳, 한 달 넘게 조용한 곳 순입니다."
+        ? "<b>손볼 곳이 위에 옵니다</b>, 화면이 닫힌 곳, 잔액이 없어 안내가 못 나가는 곳, 한 달 넘게 조용한 곳 순입니다."
         : "모두 정상입니다. 최근 움직인 순서로 보여 드립니다."} 한 곳을 누르면 주소·유형·요금제·알림톡·관리자 계정이 <b>한 화면에</b> 모여 있습니다.</p>
       <div class="org-grid">${orgCards}</div>`
       : `<p class="panel-hint">아직 고객사가 없습니다. <a href="#new-assoc">첫 조직 만들기 →</a></p>`}
@@ -7095,7 +7095,7 @@ export async function superConsole(ctx) {
     dueSoon ? { n: dueSoon, label: "오늘 연락할 영업", tab: "sales" } : null,
   ].filter(Boolean);
   // 할 일이 없을 때 문장 하나만 회색 바탕에 덩그러니 놓으면 화면이 고장 난 것처럼 보인다
-  // ("404 같다" 는 말을 실제로 들었다). 상인회 콘솔과 같은 안내 카드로 맞춘다 —
+  // ("404 같다" 는 말을 실제로 들었다). 상인회 콘솔과 같은 안내 카드로 맞춘다,
   // 무엇이 없는지, 그래서 지금 무엇을 하면 되는지까지 한 자리에.
   const todoBar = todo.length
     ? `<div class="super-todo">${todo.map((t) => `<a href="#s-${t.tab}" class="super-todo-item"><b>${t.n}</b><span>${esc(t.label)}</span></a>`).join("")}</div>`
@@ -7131,17 +7131,17 @@ export async function superConsole(ctx) {
         ${cronAlive ? "" : cronPanel}
         ${orgPanel}
     <details class="panel panel-accent panel-fold" id="new-assoc"><summary class="panel-title">새 조직 만들기</summary>
-      <p class="panel-hint"><b>고객사 한 곳</b>을 새로 여는 작업입니다 — 서초구 상인회, ○○법무법인처럼
+      <p class="panel-hint"><b>고객사 한 곳</b>을 새로 여는 작업입니다, 서초구 상인회, ○○법무법인처럼
         <b>실제로 돈을 내고 쓰는 조직 하나</b>. 서식이나 견본을 만드는 게 아닙니다.
         만들면 그 조직만의 주소(<code>/t/이름</code>)와 관리자 계정이 함께 생깁니다.</p>
       <form method="post" action="/super/association" class="stack-form" id="new-assoc-form">
-        <div class="form-two"><label>조직 이름 <small>(고객사 실제 이름 — 화면 곳곳에 그대로 나옵니다)</small>
+        <div class="form-two"><label>조직 이름 <small>(고객사 실제 이름, 화면 곳곳에 그대로 나옵니다)</small>
           <input type="text" name="name" required placeholder="예: 서초구 상인회" autocomplete="organization" /></label>
           <label>대표 색상 <small>(그 조직 화면의 버튼·강조색)</small><input type="color" name="brand_color" value="#0b6e4f" /></label></div>
-        <label>유형 <small>(무엇을 파는지 — 이걸로 화면과 메뉴가 통째로 달라집니다)</small><select name="kind" id="new-kind">
-          ${KIND_KEYS.map((k) => `<option value="${k}"${KINDS[k].usesLanding ? ' data-landing="1"' : ""}>${esc(KINDS[k].createLabel || KINDS[k].label)} — ${esc(KINDS[k].createHint)}</option>`).join("")}
+        <label>유형 <small>(무엇을 파는지, 이걸로 화면과 메뉴가 통째로 달라집니다)</small><select name="kind" id="new-kind">
+          ${KIND_KEYS.map((k) => `<option value="${k}"${KINDS[k].usesLanding ? ' data-landing="1"' : ""}>${esc(KINDS[k].createLabel || KINDS[k].label)}, ${esc(KINDS[k].createHint)}</option>`).join("")}
         </select></label>
-        <label class="only-landing">업종 문구 <small>(가맹점 모집 랜딩에만 씁니다 — 상인회·전자계약은 골라도 무시됩니다)</small>
+        <label class="only-landing">업종 문구 <small>(가맹점 모집 랜딩에만 씁니다, 상인회·전자계약은 골라도 무시됩니다)</small>
           <select name="preset">${PRESET_KEYS.map((k) => `<option value="${k}">${esc(PRESETS[k].label)}</option>`).join("")}</select></label>
         <label>한 줄 소개 <small>(고객사 홈 첫 화면의 큰 문구 · 검색결과 설명 · 카톡 공유 미리보기에 나옵니다. 비우면 유형에 맞는 기본 문구가 들어갑니다)</small>
           <input type="text" name="tagline" maxlength="200" placeholder="예: 함께 성장하는 우리 동네 상권" /></label>
@@ -7153,10 +7153,10 @@ export async function superConsole(ctx) {
     <details class="panel panel-fold" id="clone-assoc"><summary class="panel-title">기존 사이트 복제해서 만들기</summary>
       <p class="panel-hint">잘 만들어 둔 사이트를 본으로 새 고객사를 찍어 냅니다. 프랜차이즈든 상인회든 같습니다.
         <b>복사되는 것</b>: 유형·업종 문구·대표색·홈/랜딩 화면 구성·캠페인 사본·계약 서식·간편동의서 양식(주소는 새로 뽑습니다).
-        <b>복사되지 않는 것</b>: 회원·점포·상담 신청·계약·받아 둔 동의 — 남의 실제 데이터는 절대 따라오지 않습니다.
+        <b>복사되지 않는 것</b>: 회원·점포·상담 신청·계약·받아 둔 동의, 남의 실제 데이터는 절대 따라오지 않습니다.
         지도 중심은 원본과 같은 자리로 복사되니, 다른 동네라면 개설 뒤 설정에서 옮겨 주세요.</p>
       <form method="post" action="/super/association/clone" class="stack-form">
-        <label>본으로 삼을 사이트<select name="source_id" required><option value="">— 선택 —</option>
+        <label>본으로 삼을 사이트<select name="source_id" required><option value="">, 선택, </option>
           ${list.map((a) => `<option value="${a.id}">${esc(a.name)} (${esc(kindById(a.kind).label)}${kindById(a.kind).usesLanding ? " · " + esc((PRESETS[a.preset] || {}).label || "") : ""})</option>`).join("")}
         </select></label>
         <div class="form-two"><label>새 조직 이름<input type="text" name="name" required maxlength="100" autocomplete="organization" /></label>
@@ -7201,19 +7201,19 @@ export async function superConsole(ctx) {
       <p class="panel-hint">공개 신청: <a href="/apply" target="_blank">/apply</a> · 약관: <a href="/terms" target="_blank">/terms</a> · 개인정보처리방침: <a href="/privacy" target="_blank">/privacy</a></p>    ${deployLine}
   </section>
         ${superPanel}
-    <p class="section-eyebrow group-div">시스템 — 평소엔 열어 볼 일이 없습니다</p>
+    <p class="section-eyebrow group-div">시스템, 평소엔 열어 볼 일이 없습니다</p>
         ${cronAlive ? cronPanel : ""}
         ${wiredPanel}
         ${usagePanel}
-    <details class="panel ops-guide"><summary class="panel-title">운영 가이드 — 도메인·지도 설정 위치</summary>
+    <details class="panel ops-guide"><summary class="panel-title">운영 가이드, 도메인·지도 설정 위치</summary>
       <div class="ops-body">
       <h3>네이버 지도 (도메인 바뀔 때마다!)</h3>
       <ol>
         <li><a href="https://console.ncloud.com" target="_blank" rel="noopener">네이버 클라우드 콘솔</a> → Maps → Application 목록 → 해당 앱 <b>[변경]</b></li>
         <li><b>Web 서비스 URL</b> 에 지도가 표시될 도메인을 <b>추가</b> (예: <code>https://website.tobe211167.workers.dev</code>, 개별 도메인 연결 시 그 도메인도)</li>
-        <li>기존 주소는 지우지 말 것 — 미등록 도메인에선 지도가 "인증 실패" 회색 화면이 됩니다</li>
-        <li>URL 은 앱당 <b>최대 10개</b> — 초과 시 Maps 앱을 하나 더 만들고, 아래 조직 목록의 <b>지도 키</b> 칸에 새 앱의 Client ID 를 넣으면 그 조직만 새 앱을 사용합니다</li>
-        <li>사장님 대시보드의 <b>"주소로 찾기"</b>(주소→좌표 자동 변환)를 쓰려면 같은 Maps 앱에서 <b>Geocoding</b> 서비스도 체크해 주세요 — 미활성이어도 지도 클릭 방식은 그대로 동작합니다</li>
+        <li>기존 주소는 지우지 말 것, 미등록 도메인에선 지도가 "인증 실패" 회색 화면이 됩니다</li>
+        <li>URL 은 앱당 <b>최대 10개</b>, 초과 시 Maps 앱을 하나 더 만들고, 아래 조직 목록의 <b>지도 키</b> 칸에 새 앱의 Client ID 를 넣으면 그 조직만 새 앱을 사용합니다</li>
+        <li>사장님 대시보드의 <b>"주소로 찾기"</b>(주소→좌표 자동 변환)를 쓰려면 같은 Maps 앱에서 <b>Geocoding</b> 서비스도 체크해 주세요, 미활성이어도 지도 클릭 방식은 그대로 동작합니다</li>
       </ol>
       <h3>카카오 로그인 ${kakaoReady(env) ? `<span class="badge badge-ok">열쇠 있음</span>` : `<span class="badge badge-muted">열쇠 없음</span>`}</h3>
       <p>사장님이 비밀번호 없이 들어옵니다. 지도와 <b>같은 앱의 REST 키</b>를 그대로 씁니다.</p>
@@ -7221,9 +7221,9 @@ export async function superConsole(ctx) {
         <li><a href="https://developers.kakao.com" target="_blank" rel="noopener">developers.kakao.com</a> → 내 애플리케이션 → <b>카카오 로그인</b> → <b>활성화 ON</b></li>
         <li><b>Redirect URI</b> 에 아래 주소를 그대로 등록 (도메인마다 한 줄씩 · 최대 10개)
           <br /><code>${esc(ORIGIN || "https://우리도메인")}/auth/kakao/callback</code>
-          <br />개별 도메인을 붙인 상인회는 <code>https://그도메인/auth/kakao/callback</code> 도 함께 넣습니다 —
+          <br />개별 도메인을 붙인 상인회는 <code>https://그도메인/auth/kakao/callback</code> 도 함께 넣습니다,
           한글 도메인은 <b>영문 변환형</b>(xn--…)으로 적어야 합니다</li>
-        <li><b>동의항목</b> → <b>닉네임</b>을 필수로 켭니다. 여기까지만 해도 로그인은 됩니다 —
+        <li><b>동의항목</b> → <b>닉네임</b>을 필수로 켭니다. 여기까지만 해도 로그인은 됩니다,
           다만 회원이 <b>먼저 휴대폰 번호와 비밀번호로 들어온 뒤</b> 계정 설정에서 연결해야 합니다</li>
         <li><b>비즈니스 앱 전환</b>(사업자등록증 제출 · 무료) 뒤 동의항목의 <b>카카오계정(전화번호)</b>을 켜면,
           카카오 번호와 상인회 명부의 번호가 같은 회원은 <b>첫 로그인부터</b> 카카오로 바로 들어옵니다.
@@ -7235,10 +7235,10 @@ export async function superConsole(ctx) {
       <h3>개별 도메인 연결 (조직 1곳당)</h3>
       <ol>
         <li>도메인을 이 Cloudflare 계정에 추가 (Domains → Add) → 산 곳(가비아 등)에서 네임서버를 Cloudflare 가 알려 주는 두 개로 바꿈</li>
-        <li>Workers &amp; Pages → 이 워커 → Settings → <b>Domains &amp; Routes → Add → Custom Domain</b> — 알맹이 도메인과 <code>www.</code> 붙은 것 둘 다</li>
+        <li>Workers &amp; Pages → 이 워커 → Settings → <b>Domains &amp; Routes → Add → Custom Domain</b>, 알맹이 도메인과 <code>www.</code> 붙은 것 둘 다</li>
         <li>아래 조직 목록의 <b>개별 도메인</b> 칸에 같은 도메인 입력·저장 (www 없이)</li>
         <li>네이버 지도 사용 시 → 위의 Web 서비스 URL 에도 추가</li>
-        <li><b>한글 도메인</b>(예: 방배카페골목.kr)은 Cloudflare·네이버 콘솔에 <b>영문 변환형</b>(<code>xn--…</code>)으로 넣습니다 — 저장하면 아래 칸에 변환형이 함께 보입니다</li>
+        <li><b>한글 도메인</b>(예: 방배카페골목.kr)은 Cloudflare·네이버 콘솔에 <b>영문 변환형</b>(<code>xn--…</code>)으로 넣습니다, 저장하면 아래 칸에 변환형이 함께 보입니다</li>
       </ol>
       <h3>사진 직접 서빙 (설정 완료)</h3>
       <p>R2 버킷 공개 도메인(r2.dev) → 워커 변수 <code>MEDIA_PUBLIC_BASE</code>. 트래픽 커지면 커스텀 도메인으로 값만 교체.</p>
@@ -7274,7 +7274,7 @@ export function account(ctx) {
     twofa = `<p class="panel-hint">인증 앱으로 로그인을 한 단계 더 보호합니다. (관리자 계정 권장)</p>
       <form method="post" action="/account/2fa/setup"><button class="btn btn-primary btn-sm">2단계 인증 설정 시작</button></form>`;
   }
-  // 운영사 콘솔 입구는 여기 둡니다 — 고객사 사이트 메뉴에 두면 그 조직의 기능처럼 보입니다.
+  // 운영사 콘솔 입구는 여기 둡니다, 고객사 사이트 메뉴에 두면 그 조직의 기능처럼 보입니다.
   const superLink = user.role === "SUPERADMIN"
     ? `<section class="panel panel-accent"><h2 class="panel-title">운영사 콘솔</h2>
         <p class="panel-hint">조직 개설·영업 관리·사용량은 운영사 콘솔에서 봅니다. 고객사 화면과는 별개입니다.</p>
@@ -7286,7 +7286,7 @@ export function account(ctx) {
     <section class="panel"><h2 class="panel-title">알림 받을 휴대폰</h2>
       <p class="panel-hint">계약서 서명 요청·본인확인 번호를 카카오 알림톡으로 받습니다. ${emailOn(env)
         ? "비워 두면 이메일로만 안내됩니다."
-        : "<b>비워 두면 어떤 안내도 받지 못합니다</b> — 이 조직은 이메일 발송을 쓰지 않습니다."}</p>
+        : "<b>비워 두면 어떤 안내도 받지 못합니다</b>, 이 조직은 이메일 발송을 쓰지 않습니다."}</p>
       <form method="post" action="/account/phone" class="stack-form compact">
         <label>휴대폰<input type="tel" name="phone" value="${esc(user.phone ? user.phone.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3") : "")}" maxlength="13" inputmode="numeric" placeholder="010-1234-5678" autocomplete="tel" /></label>
         <button class="btn btn-primary btn-sm">저장</button></form></section>
@@ -7376,7 +7376,7 @@ export async function platformLanding(ctx) {
   <section class="landing-hero"><div class="container">
     <p class="hero-eyebrow">상인회·번영회·소상공인 모임을 위한</p>
     <h1 class="landing-title">우리 상권 홈페이지,<br /><span>5분 만에</span> 만드세요</h1>
-    <p class="landing-lead">가입 점포 안내·지도, 공지·소식, 회원 게시판, 전자 동의서까지 — 상인회에 꼭 필요한 기능만 담았습니다. 서버·개발 없이 바로 시작하세요.</p>
+    <p class="landing-lead">가입 점포 안내·지도, 공지·소식, 회원 게시판, 전자 동의서까지, 상인회에 꼭 필요한 기능만 담았습니다. 서버·개발 없이 바로 시작하세요.</p>
     <div class="hero-actions"><a href="/apply" class="btn btn-primary btn-lg">무료로 신청하기</a>
       <a href="#features" class="btn btn-ghost btn-lg">기능 둘러보기</a></div>
     <p class="hero-note">상인회가 아니신가요? <a href="/esign">전자계약만 따로 쓰실 수 있습니다 →</a></p>
@@ -7398,7 +7398,7 @@ export async function platformLanding(ctx) {
   <section class="section"><div class="container">
     <a class="family-banner" href="https://urdeal.kr/" target="_blank" rel="noopener">
       <span class="fb-badge">FAMILY SERVICE</span>
-      <span class="fb-text"><strong>유어딜 — 돈버는 쇼핑</strong><em>할인 이용권·기프티콘 교환권·동네딜. 우리 상권 가게의 매출 채널이 되어드립니다.</em></span>
+      <span class="fb-text"><strong>유어딜, 돈버는 쇼핑</strong><em>할인 이용권·기프티콘 교환권·동네딜. 우리 상권 가게의 매출 채널이 되어드립니다.</em></span>
       <span class="fb-chev" aria-hidden="true">→</span></a></div></section>
   <section class="section section-dark"><div class="container cta-inner">
     <h2 class="section-title">지금 우리 상권도 시작해보세요</h2>
@@ -7504,7 +7504,7 @@ export async function sitemap(ctx) {
     await emitAssoc(own, "");
   } else {
     add(o + "/");
-    // 제품 소개 페이지 — 검색으로 들어오는 입구다. 테넌트 개별 도메인에서는 넣지 않는다(남의 간판이 된다).
+    // 제품 소개 페이지, 검색으로 들어오는 입구다. 테넌트 개별 도메인에서는 넣지 않는다(남의 간판이 된다).
     add(o + "/esign");
     add(o + "/homepage");
     for (const a of await D.listActiveAssociations(db)) {
@@ -7531,12 +7531,12 @@ export function robots(ctx) {
 
 // ================= 계약서 작성기 =================
 //
-// "직접 입력" 은 지금도 됐다 — 빈 textarea 에 붙여넣는 것이었다.
+// "직접 입력" 은 지금도 됐다, 빈 textarea 에 붙여넣는 것이었다.
 // 그런데 계약서에는 규칙이 있다(조·항·호·목적물 표시·말미 문구). 그 규칙을 아는 사람만
 // 제대로 된 계약서를 쓸 수 있었고, 모르는 사람은 줄글을 넣고 줄글을 받았다.
 //
 // 여기서는 그 규칙을 **버튼이 대신 써 준다**. 저장되는 건 여전히 평문이라
-// 해시·봉인·좌표계·증적이 전부 그대로다 — 자유 편집기(굵게·표·글꼴)를 넣지 않은 이유가 이것이다.
+// 해시·봉인·좌표계·증적이 전부 그대로다, 자유 편집기(굵게·표·글꼴)를 넣지 않은 이유가 이것이다.
 // 지면 줄바꿈이 흔들리면 그 위에 놓은 서명 자리가 어긋난다.
 export async function adminDocumentWrite(ctx) {
   const { db, assoc, base, user, query, csrf } = ctx;
@@ -7549,11 +7549,11 @@ export async function adminDocumentWrite(ctx) {
     ? members.map((m) => `<label class="check member-check"><input type="checkbox" name="members" value="${m.id}" /> ${esc(m.name)} <small>${esc(m.email)}</small></label>`).join("")
     : `<p class="empty">사내 회원이 없습니다. 아래에서 <b>외부 상대방</b>으로 보내 주세요.</p>`;
 
-  // 아직 채우지 않은 빈칸. 서명 자리를 놓기 **전에** 채워야 한다 — 글자 수가 달라지면
+  // 아직 채우지 않은 빈칸. 서명 자리를 놓기 **전에** 채워야 한다, 글자 수가 달라지면
   // 지면 줄바꿈이 달라지고, 그 위에 놓은 서명 자리가 어긋난다.
   const blanks = doc ? extractVars(doc.body) : [];
   const blankPanel = blanks.length ? `<section class="panel wt-blanks"><h2 class="panel-title">빈칸 채우기 <span class="badge badge-wait">${blanks.length}개</span></h2>
-      <p class="panel-hint">계약마다 달라지는 값입니다. <b>서명 자리를 놓기 전에</b> 채워 주세요 —
+      <p class="panel-hint">계약마다 달라지는 값입니다. <b>서명 자리를 놓기 전에</b> 채워 주세요,
         글자 수가 달라지면 지면의 줄이 밀리고, 그 위에 놓아 둔 서명 자리가 어긋납니다.
         빈칸이 남아 있으면 계약서를 보낼 수 없습니다.</p>
       <form method="post" action="${base}/admin/documents/${doc.id}/fill" class="blank-grid">
@@ -7569,7 +7569,7 @@ export async function adminDocumentWrite(ctx) {
     ? Array.from({ length: Math.max(...slots) }, (_, i) => `<div class="wt-party">
         <div class="wt-party-no">${esc(D.partyLabel(partyNames, i + 1))}</div>
         <select name="party_${i}" data-party="${i}" required>
-          <option value="">— 고르세요 —</option>${memberOpts}
+          <option value="">, 고르세요, </option>${memberOpts}
           <option value="ext">외부 상대방 (회원이 아닌 사람)</option></select>
         <div class="wt-ext" data-ext="${i}" hidden>
           <input type="text" name="ext_name_${i}" maxlength="60" placeholder="이름" autocomplete="off" />
@@ -7616,8 +7616,8 @@ export async function adminDocumentWrite(ctx) {
       <div class="write-right">
         <div class="wt-previewhead"><b>지면 미리보기</b><span id="wtPages"></span></div>
         <div class="paper-wrap" id="wtPreview"></div>
-        <p class="wt-hint">실제 계약서와 <b>같은 자리에서 줄이 끊깁니다</b> — 서명 자리는 이 지면 위에 놓입니다.</p>
-        <!-- 링크는 늘 있고, 저장 전에만 숨긴다. 처음 저장한 순간 스크립트가 켠다 —
+        <p class="wt-hint">실제 계약서와 <b>같은 자리에서 줄이 끊깁니다</b>, 서명 자리는 이 지면 위에 놓입니다.</p>
+        <!-- 링크는 늘 있고, 저장 전에만 숨긴다. 처음 저장한 순간 스크립트가 켠다,
              화면을 새로 고쳐야만 나타나면 아무도 못 찾는다. -->
         <a class="btn btn-ghost btn-sm wt-fields" id="wtFields"
            href="${doc ? `${base}/admin/documents/${doc.id}/fields` : "#"}"${doc ? "" : " hidden"}>서명 자리 놓기${fieldN ? ` (${fieldN}칸)` : ""} →</a>
@@ -7629,7 +7629,7 @@ export async function adminDocumentWrite(ctx) {
     ${blankPanel}
     <form method="post" action="${base}/admin/documents/${doc ? doc.id : 0}/publish" class="panel wt-send" id="wtSendForm">
       <h2 class="panel-title">보내기</h2>
-      <p class="panel-hint">보내면 계약이 됩니다 — 서명 요청이 나가고, 계약당 과금이면 이때 한 번 청구됩니다.
+      <p class="panel-hint">보내면 계약이 됩니다, 서명 요청이 나가고, 계약당 과금이면 이때 한 번 청구됩니다.
         <b>보내기 전에는 몇 번을 고쳐도 아무 일도 일어나지 않습니다.</b></p>
       <div class="form-two"><label>서명 기한 (선택)<input type="date" name="due_date" /></label>
         <label class="check check-inline"><input type="checkbox" name="ordered" value="1" /> 순차 서명</label></div>
@@ -7651,7 +7651,7 @@ export async function adminDocumentWrite(ctx) {
 }
 
 // ---------- 대량 발송 ----------
-// 같은 계약서를 명단대로 각각 한 부씩. 여기서는 **아직 아무것도 나가지 않는다** —
+// 같은 계약서를 명단대로 각각 한 부씩. 여기서는 **아직 아무것도 나가지 않는다**,
 // 명단을 읽고, 틀린 줄을 보여 주고, 누가 어느 자리에 앉는지만 정한다.
 export async function adminDocBulk(ctx) {
   const { db, assoc, base, user, params, query, csrf } = ctx;
@@ -7674,7 +7674,7 @@ export async function adminDocBulk(ctx) {
           <div class="wt-party-no">${esc(D.partyLabel(partyNames, n))}</div>
           <label class="check check-inline"><input type="radio" name="to_slot" value="${n}"${n === need ? " checked" : ""} /> 명단의 사람</label>
           <select name="party_${n}" data-fixed="${n}">
-            <option value="">— 우리 쪽 사람 —</option>${memberOpts}
+            <option value="">, 우리 쪽 사람, </option>${memberOpts}
           </select></div>`;
       }).join("")
     : "";
@@ -7682,7 +7682,7 @@ export async function adminDocBulk(ctx) {
   const blankList = blanks.length
     ? `<p class="panel-hint">이 계약서의 빈칸은 <b>${blanks.map((b) => esc(b)).join("</b> · <b>")}</b> 입니다.
        명단 머리글에 이 이름을 그대로 쓰면 사람마다 다른 값이 들어갑니다.</p>`
-    : `<p class="panel-hint">이 계약서에는 사람마다 달라지는 빈칸이 없습니다 — 모두 같은 내용으로 나갑니다.</p>`;
+    : `<p class="panel-hint">이 계약서에는 사람마다 달라지는 빈칸이 없습니다, 모두 같은 내용으로 나갑니다.</p>`;
 
   const batches = (await D.listBatches(db, assoc.id, 10, { assoc, user })).filter((b) => b.source_id === d.id);
   const history = batches.length
@@ -7703,11 +7703,11 @@ export async function adminDocBulk(ctx) {
     <form method="post" action="${base}/admin/documents/${d.id}/bulk" enctype="multipart/form-data" class="panel bulk-form">
       <h2 class="panel-title">1. 명단</h2>
       ${blankList}
-      <p class="panel-hint">첫 줄은 머리글입니다 — <b>이름 · 휴대폰 · 이메일 · 상호</b>${blanks.length ? ` · <b>${blanks.map((b) => esc(b)).join("</b> · <b>")}</b>` : ""}.
+      <p class="panel-hint">첫 줄은 머리글입니다, <b>이름 · 휴대폰 · 이메일 · 상호</b>${blanks.length ? ` · <b>${blanks.map((b) => esc(b)).join("</b> · <b>")}</b>` : ""}.
         휴대폰과 이메일은 <b>둘 중 하나만 있어도</b> 됩니다. 한 번에 ${BULK_MAX}명까지.</p>
       <p><a class="btn btn-ghost btn-sm" href="${base}/admin/documents/${d.id}/bulk/sample">명단 양식 내려받기 (CSV)</a></p>
       <label class="bulk-file">명단 파일 (CSV)<input type="file" name="roster" accept=".csv,text/csv,text/plain" /></label>
-      <p class="panel-hint">엑셀의 기본 '.csv' 는 한글이 깨집니다 — <b>[다른 이름으로 저장 → CSV UTF-8]</b> 로 저장하시거나,
+      <p class="panel-hint">엑셀의 기본 '.csv' 는 한글이 깨집니다, <b>[다른 이름으로 저장 → CSV UTF-8]</b> 로 저장하시거나,
         엑셀에서 칸을 <b>복사해 아래에 붙여넣기</b> 하세요. 붙여넣기가 가장 확실합니다.</p>
       <label>붙여넣기<textarea name="paste" rows="8" spellcheck="false" placeholder="이름&#9;휴대폰&#9;이메일${blanks.length ? `&#9;${blanks.join("&#9;")}` : ""}&#10;홍길동&#9;010-1234-5678&#9;hong@example.com"></textarea></label>
 
@@ -7715,14 +7715,14 @@ export async function adminDocBulk(ctx) {
       ${need ? `<p class="panel-hint">서명 자리를 <b>${need}명 몫</b>으로 놓아 두었습니다.
           명단의 사람이 앉을 자리 하나를 고르고, 나머지 자리는 <b>모든 계약서에서 같은 사람</b>이 맡습니다.</p>
         <div class="wt-parties">${partyRows}</div>`
-        : `<p class="panel-hint">당사자 자리를 나누지 않았습니다 — 명단의 사람이 그대로 서명자가 됩니다.</p>`}
+        : `<p class="panel-hint">당사자 자리를 나누지 않았습니다, 명단의 사람이 그대로 서명자가 됩니다.</p>`}
 
       <h2 class="panel-title">3. 보내기 조건</h2>
       <div class="form-two">
         <label>계약서 제목<input type="text" name="title" maxlength="200" value="${esc(d.title)}" autocomplete="off" /></label>
         <label>서명 기한 (선택)<input type="date" name="due_date" /></label>
       </div>
-      <p class="panel-hint">제목에 <b>{{이름}}</b> 또는 <b>{{상호}}</b> 를 쓰면 받는 사람마다 채워집니다 — 목록에서 구분하기 쉬워집니다.</p>
+      <p class="panel-hint">제목에 <b>{{이름}}</b> 또는 <b>{{상호}}</b> 를 쓰면 받는 사람마다 채워집니다, 목록에서 구분하기 쉬워집니다.</p>
       ${need > 1 ? `<label class="check check-inline"><input type="checkbox" name="ordered" value="1" /> 순차 서명 (앞 사람이 서명해야 다음 사람 차례)</label>` : ""}
       <button class="btn btn-primary">명단 확인하기</button>
       <p class="panel-hint">여기서는 아직 아무것도 나가지 않습니다. 다음 화면에서 명단을 보고 보내기를 누릅니다.</p>
@@ -7740,7 +7740,7 @@ const phoneText = (v) => String(v || "").replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$
 const titleWithSlots = (t) =>
   esc(String(t || "")).replace(/\{\{([^}]+)\}\}/g, (_, n) => `<i class="bulk-slot">${n}</i>`);
 
-// 명단 한 장 — 여기서 실제로 보낸다. 몇 명씩 나눠 보내므로 진행률이 함께 움직인다.
+// 명단 한 장, 여기서 실제로 보낸다. 몇 명씩 나눠 보내므로 진행률이 함께 움직인다.
 export async function adminBulkView(ctx) {
   const { db, assoc, base, user, params, query, csrf } = ctx;
   const b = await D.getBatch(db, Number(params.bid));
@@ -7752,7 +7752,7 @@ export async function adminBulkView(ctx) {
   const done = c.sent + c.failed;
   const pct = c.total ? Math.round((done / c.total) * 100) : 0;
   const started = done > 0;
-  // 지급대장 양식으로 보낸 명단인가 —— 이 명단만 '대장으로 모아 찍기' 가 뜻이 있다.
+  // 지급대장 양식으로 보낸 명단인가 -- 이 명단만 '대장으로 모아 찍기' 가 뜻이 있다.
   // 서식 id 는 계약서에 남지 않으므로(서식은 본문을 복사해 갈 뿐이다) 본문의 표제로 알아본다.
   const isPayout = !!src && /개인정보 수집·이용·제공동의서/.test(src.body || "");
 
@@ -7762,7 +7762,7 @@ export async function adminBulkView(ctx) {
     return `<tr data-row="${r.id}" class="bulk-row is-${esc(r.status)}">
       <td class="bulk-seq">${r.seq}</td>
       <td>${esc(r.name)}${r.org ? `<br /><small>${esc(r.org)}</small>` : ""}</td>
-      <td class="bulk-to"><small>${esc(phoneText(r.phone) || r.email || "—")}</small></td>
+      <td class="bulk-to"><small>${esc(phoneText(r.phone) || r.email || "-")}</small></td>
       <td><small>${esc(varTxt)}</small></td>
       <td class="bulk-stat"><span class="badge badge-${r.status === "sent" ? "ok" : r.status === "failed" ? "no" : "wait"}">${BULK_ROW_LABEL[r.status] || r.status}</span></td>
       <td class="bulk-note"><small>${esc(r.note)}</small>${r.document_id ? `<a href="${base}/admin/documents/${r.document_id}">계약서 열기 →</a>` : ""}</td>
@@ -7781,7 +7781,7 @@ export async function adminBulkView(ctx) {
       <p class="bulk-count" id="bulkCount" aria-live="polite">
         보냄 <b>${c.sent}</b> · 실패 <b>${c.failed}</b> · 남음 <b>${c.pending}</b> / 전체 ${c.total}</p>
       ${c.pending && src ? `<button class="btn btn-primary" id="bulkGo">${started ? "이어서 보내기" : `${c.pending}명에게 보내기`}</button>
-        <p class="panel-hint">한 번에 ${BULK_CHUNK}명씩 보냅니다 — 창을 열어 두시면 끝까지 이어집니다.
+        <p class="panel-hint">한 번에 ${BULK_CHUNK}명씩 보냅니다, 창을 열어 두시면 끝까지 이어집니다.
           중간에 닫아도 <b>보낸 사람에게 다시 가지 않습니다.</b> 다시 들어와 이어서 보내세요.</p>`
         : c.pending ? "" : `<p class="panel-hint">이 명단은 다 보냈습니다.</p>`}
       <p class="bulk-msg" id="bulkMsg" role="status"></p>
@@ -7799,20 +7799,20 @@ export async function adminBulkView(ctx) {
         <button class="btn btn-ghost btn-sm" data-confirm="이 명단을 목록에서 지울까요? 이미 보낸 계약서는 그대로 남습니다.">명단 지우기</button>
       </form>
     </span>` });
-  // 브라우저 탭 제목에는 {{ }} 를 벗겨서 — 탭 이름에 괄호가 박히면 무엇인지 알 수 없다
+  // 브라우저 탭 제목에는 {{ }} 를 벗겨서, 탭 이름에 괄호가 박히면 무엇인지 알 수 없다
   return html(layout({ title: b.title.replace(/\{\{([^}]+)\}\}/g, "$1"), assoc, base, user, body, csrf,
     scripts: `<script src="${assetUrl("/js/bulk.js")}" defer></script>` }));
 }
 
 // ---------- 지급대장 (제출본) ----------
 //
-// 왜 따로 찍는가 —— 받는 사람에게는 **한 사람에 한 장**을 보낸다. 그래야 옆 가게 사장님의
+// 왜 따로 찍는가 -- 받는 사람에게는 **한 사람에 한 장**을 보낸다. 그래야 옆 가게 사장님의
 // 성명·연락처·생년월일이 서로에게 보이지 않는다. 그런데 재단에 내는 것은 여러 사람이
 // 한 장에 들어간 **대장** 이고, 그 양식은 한 칸도 바뀌면 안 된다.
-// 그래서 서명이 모이면 여기서 원래 표 그대로 다시 짠다 — 받는 화면과 내는 종이가 다른 것이다.
+// 그래서 서명이 모이면 여기서 원래 표 그대로 다시 짠다, 받는 화면과 내는 종이가 다른 것이다.
 //
 // 인원은 유동적이다. 원본 대장이 한 장에 8줄이므로 8줄씩 끊어 장을 넘기고,
-// 장마다 머리(사업명·동의 안내·두 표)를 다시 얹는다 — 장이 흩어져도 각 장이 그대로 완결된다.
+// 장마다 머리(사업명·동의 안내·두 표)를 다시 얹는다, 장이 흩어져도 각 장이 그대로 완결된다.
 const LEDGER_ROWS_PER_PAGE = 8;
 const ledgerHead = (v) => `
   <h1 class="lg-title">물품(쿠폰, 경품, 기념품) 지급대장</h1>
@@ -7847,7 +7847,7 @@ export async function adminBulkLedger(ctx) {
   if (!D.canSeeBatch(assoc, user, b)) return notFoundResponse(ctx);
   const rows = await D.listBatchRows(db, b.id);
 
-  // 서명을 마친 줄만 대장에 올린다 — 아직 안 한 사람을 빈칸으로 올리면 그 줄이 곧 거짓이 된다.
+  // 서명을 마친 줄만 대장에 올린다, 아직 안 한 사람을 빈칸으로 올리면 그 줄이 곧 거짓이 된다.
   const done = [];
   for (const r of rows) {
     if (r.status !== "sent" || !r.document_id) continue;
@@ -7871,7 +7871,7 @@ export async function adminBulkLedger(ctx) {
     });
   }
 
-  // 머리에 쓸 사업명·품목·상권명은 줄마다 같은 값이다 — 첫 줄에서 읽는다.
+  // 머리에 쓸 사업명·품목·상권명은 줄마다 같은 값이다, 첫 줄에서 읽는다.
   let head = {};
   for (const r of rows) { try { head = JSON.parse(r.vars || "{}"); break; } catch { /* 다음 줄 */ } }
 
@@ -7913,7 +7913,7 @@ export async function adminBulkLedger(ctx) {
     </div>
     ${done.length ? "" : `<p class="panel-hint">아직 서명을 마친 분이 없습니다. 한 분이라도 서명하면 이 자리에 대장이 만들어집니다.</p>`}
     <div class="paper-wrap"><div class="paper-stack">${sheets.join("")}</div></div>` });
-  // paper.js 가 화면 폭에 맞춰 A4 를 축소한다 — 없으면 좁은 화면에서 오른쪽(수량·서명)이 잘려 보인다.
+  // paper.js 가 화면 폭에 맞춰 A4 를 축소한다, 없으면 좁은 화면에서 오른쪽(수량·서명)이 잘려 보인다.
   // 인쇄에는 영향이 없다(print 에서 transform 을 되돌린다).
   return html(layout({ title: "지급대장", assoc, base, user, body, csrf,
     scripts: `<script src="${assetUrl("/js/paper.js")}" defer></script>` })
@@ -7928,7 +7928,7 @@ export async function adminBulkLedger(ctx) {
 // 화면에서 지키는 것 둘
 //   ① 홈에 나가는 것은 제목·매체·날짜·원문 링크 넷뿐이라고 **화면에 적어 둔다.**
 //      안 적어 두면 "요약도 같이 나가나" 를 물어볼 사람이 없어, 어느 날 저작권 문제로 돌아온다.
-//   ② 치운 기사는 지우지 않고 'hidden' 으로 남긴다 — 지우면 내일 또 올라와 또 치워야 한다.
+//   ② 치운 기사는 지우지 않고 'hidden' 으로 남긴다, 지우면 내일 또 올라와 또 치워야 한다.
 export async function adminPress(ctx) {
   const { db, env, assoc, base, user, csrf } = ctx;
   if (assoc.kind === "esign" || assoc.kind === "franchise") return notFoundResponse(ctx);
@@ -7947,7 +7947,7 @@ export async function adminPress(ctx) {
   let ran = "";
   try { const j = JSON.parse(lastRun || "null"); if (j && j.at) ran = kstDate(j.at) + " 아침"; } catch { /* 없으면 안 적는다 */ }
 
-  // 한 줄. 제목은 원문으로 가는 링크다 — 회장님이 올리기 전에 **읽어 보고** 고르셔야 한다.
+  // 한 줄. 제목은 원문으로 가는 링크다, 회장님이 올리기 전에 **읽어 보고** 고르셔야 한다.
   const row = (p, formId) => `<li class="press-pick">
     <label class="press-chk"><input type="checkbox" name="ids" value="${p.id}" form="${formId}"
       aria-label="${esc(p.title)} 고르기" /></label>
@@ -7968,7 +7968,7 @@ export async function adminPress(ctx) {
       <h2 class="panel-title">검색어
         <span class="badge ${on ? "badge-ok" : "badge-muted"}">${on ? "매일 아침 모읍니다" : "꺼져 있습니다"}</span></h2>
       <p class="panel-hint">네이버와 구글에서 <b>이 낱말이 들어간 기사·블로그 글</b>을 하루 한 번 찾아 아래에 쌓아 둡니다.
-        <b>쌓이기만 하고 홈에는 아무것도 안 뜹니다</b> — 회장님이 고른 것만 올라갑니다.</p>
+        <b>쌓이기만 하고 홈에는 아무것도 안 뜹니다</b>, 회장님이 고른 것만 올라갑니다.</p>
       <form method="post" action="${base}/admin/press/settings" class="stack-form compact">
         <input type="hidden" name="_csrf" value="${esc(csrf)}" />
         <label class="check"><input type="checkbox" name="press_on" value="1"${on ? " checked" : ""} /> 매일 아침 찾아보기</label>
@@ -7980,17 +7980,17 @@ export async function adminPress(ctx) {
         <button class="btn btn-primary btn-sm">저장</button>
       </form>
       <ul class="roster-notes">
-        <li><b>홈에 나가는 것은 넷뿐입니다</b> — 제목 · 매체 이름 · 날짜 · 원문 링크.
+        <li><b>홈에 나가는 것은 넷뿐입니다</b>, 제목 · 매체 이름 · 날짜 · 원문 링크.
           기사 본문은 가져오지 않습니다(남의 글입니다). 아래 회색 글의 한 줄 요약은
           <b>이 화면에서만</b> 보이며, 회장님이 "우리 얘긴가"를 가리는 데만 씁니다.</li>
-        <li><b>찾는 곳</b>: ${naver ? "네이버 뉴스·블로그 + 구글 뉴스" : "구글 뉴스만 (네이버 검색 열쇠가 없어 지금은 구글만 봅니다 — 운영사 설정)"}.
+        <li><b>찾는 곳</b>: ${naver ? "네이버 뉴스·블로그 + 구글 뉴스" : "구글 뉴스만 (네이버 검색 열쇠가 없어 지금은 구글만 봅니다, 운영사 설정)"}.
           돈은 들지 않습니다.</li>
         <li><b>공지로도 올릴 수 있습니다.</b> 홈 구역은 손님이 지나며 보는 자리이고,
           <b>공지 목록은 회원이 찾아보는 자리</b>입니다. 단톡방에 "공지 보세요" 로 돌리는 쪽이 공지 목록이라,
-          회원에게 알리실 기사는 [공지로도 올리기]를 누르시면 됩니다 — 홈에도 함께 걸립니다.
+          회원에게 알리실 기사는 [공지로도 올리기]를 누르시면 됩니다, 홈에도 함께 걸립니다.
           공지에 담기는 것도 제목·매체·날짜·원문 링크뿐입니다(본문은 안 퍼옵니다).
           같은 기사를 두 번 눌러도 공지가 두 건이 되지는 않습니다.</li>
-        <li><b>엉뚱한 기사가 섞입니다.</b> "방배"만 걸려도 들어오기 때문입니다. 그래서 자동으로 올리지 않습니다 —
+        <li><b>엉뚱한 기사가 섞입니다.</b> "방배"만 걸려도 들어오기 때문입니다. 그래서 자동으로 올리지 않습니다,
           버리는 낱말(<b>-부동산</b> 처럼)을 적어 두시면 다음부터 덜 들어옵니다.</li>
         ${ran ? `<li>마지막으로 찾아본 때: <b>${esc(ran)}</b></li>` : ""}
       </ul>
@@ -8017,12 +8017,12 @@ export async function adminPress(ctx) {
       ${live.length ? `<p class="panel-hint">홈의 '언론 속의 ${esc(orgShortName(assoc.name))}' 구역에 최신 6건까지 보입니다.</p>
         ${bar("pressLive", `<button name="act" value="hidden" class="btn btn-xs btn-ghost">홈에서 내리기</button>`)}
         <ul class="press-list">${live.map((p) => row(p, "pressLive")).join("")}</ul>`
-        : `<p class="dt-empty"><b>아직 홈에 올린 기사가 없습니다</b>올린 기사가 하나도 없으면 홈에 그 구역 자체가 안 나옵니다 — 빈 칸은 안 생깁니다.</p>`}
+        : `<p class="dt-empty"><b>아직 홈에 올린 기사가 없습니다</b>올린 기사가 하나도 없으면 홈에 그 구역 자체가 안 나옵니다, 빈 칸은 안 생깁니다.</p>`}
     </section>
 
     ${hidden.length ? `<details class="panel panel-fold"><summary class="panel-title">치운 기사 ${hidden.length}건</summary>
       <div class="fold-body">
-        <p class="panel-hint">지우지 않고 남겨 둡니다 — 지우면 다음에 또 올라와 또 치우셔야 합니다.</p>
+        <p class="panel-hint">지우지 않고 남겨 둡니다, 지우면 다음에 또 올라와 또 치우셔야 합니다.</p>
         ${bar("pressHidden", `<button name="act" value="live" class="btn btn-xs btn-primary">홈에 올리기</button>
           <button name="act" value="new" class="btn btn-xs btn-ghost">다시 대기로</button>
           <button name="act" value="delete" class="btn btn-xs btn-danger" data-confirm="고른 기사를 지울까요?&#10;다음 수집에서 다시 올라올 수 있습니다.">지우기</button>`)}
@@ -8039,9 +8039,9 @@ export async function adminPress(ctx) {
     scripts: `<script src="${assetUrl("/js/bulk-select.js")}" defer></script>` }));
 }
 
-// ================= 언론 속의 우리 골목 — 전체 목록 (손님 화면) =================
+// ================= 언론 속의 우리 골목, 전체 목록 (손님 화면) =================
 //
-// 홈 구역은 여섯 건까지다. 그런데 올린 기사가 열다섯 건이면 아홉 건은 **아무도 못 본다** —
+// 홈 구역은 여섯 건까지다. 그런데 올린 기사가 열다섯 건이면 아홉 건은 **아무도 못 본다**,
 // 올려 둔 것이 보이지 않는 자리는 올린 사람에게도 거짓말이 된다. 전체를 보는 화면을 둔다.
 //
 // 여기서도 사진은 없고 본문도 없다. 제목·매체·날짜·원문 링크 넷뿐이다.
@@ -8061,13 +8061,13 @@ export async function pressList(ctx) {
   </div></section>`;
   return html(layout({ title: `언론 속의 ${who}`, assoc, base, user, body, csrf,
     activeNav: `${base}/press`,
-    description: `${assoc.name} — 언론에 실린 ${who} 기사 ${items.length}건.` }));
+    description: `${assoc.name}, 언론에 실린 ${who} 기사 ${items.length}건.` }));
 }
 
 // ================= 이용료 결제 (월 구독 · 토스 자동결제) =================
 //
 // 이 화면의 사장님은 "얼마가, 언제, 어디서 빠지나" 셋만 궁금하다. 그 셋을 맨 위에 두고,
-// 카드 등록 단추 바로 위에 **자동결제 안내**(금액·결제일·해지 방법)를 적는다 — 결제대행사 심사가
+// 카드 등록 단추 바로 위에 **자동결제 안내**(금액·결제일·해지 방법)를 적는다, 결제대행사 심사가
 // 이 문구를 보고, 나중에 "이렇게 빠질 줄 몰랐다" 는 다툼도 여기서 끝난다.
 const won = (n) => `${Number(n || 0).toLocaleString()}원`;
 const ymd = (s) => { const t = String(s || "").slice(0, 10); return t ? `${Number(t.slice(0, 4))}년 ${Number(t.slice(5, 7))}월 ${Number(t.slice(8, 10))}일` : ""; };
@@ -8107,7 +8107,7 @@ export async function adminBilling(ctx) {
     ${sub.card_label && sub.status !== "ended" ? row("결제 카드", esc(sub.card_label)) : ""}
   </tbody></table></div>`;
 
-  // 카드 등록 단추 — 토스 SDK 가 이 data- 값으로 카드 등록창을 연다(public/js/billing.js).
+  // 카드 등록 단추, 토스 SDK 가 이 data- 값으로 카드 등록창을 연다(public/js/billing.js).
   const cardBtn = (label, { agree = false, primary = true } = {}) => keys.ready
     ? `<button type="button" class="btn ${primary ? "btn-primary" : "btn-ghost"}" data-toss-billing
         data-ck="${esc(keys.ck)}" data-customer="${esc(sub.customer_key)}"
@@ -8123,7 +8123,7 @@ export async function adminBilling(ctx) {
       <div class="honest-box">
         <h3>자동결제 안내</h3>
         <ul>
-          <li>지금 <b>${won(firstAmount)}</b>이 결제됩니다${setupDue ? ` — 초기 제작비 ${won(sub.setup_amount)} + 첫 달 이용료 ${won(sub.monthly_amount)}` : ""}.</li>
+          <li>지금 <b>${won(firstAmount)}</b>이 결제됩니다${setupDue ? `, 초기 제작비 ${won(sub.setup_amount)} + 첫 달 이용료 ${won(sub.monthly_amount)}` : ""}.</li>
           <li>그 뒤로 <b>매달 ${day}일</b>에 <b>${won(sub.monthly_amount)}</b>이 같은 카드에서 자동으로 결제됩니다${day > 28 ? ` (그 날짜가 없는 달은 말일)` : ""}.</li>
           <li><b>언제든 이 화면에서 해지</b>할 수 있습니다. 해지하면 다음 결제일부터 결제되지 않고, 이미 낸 기간은 끝까지 쓰십니다.</li>
           <li>결제가 실패하면 ${B.RETRY_DAYS}일 간격으로 ${B.MAX_TRIES}번까지 다시 시도하고, 그래도 안 되면 자동결제가 멈춥니다.</li>
@@ -8161,7 +8161,7 @@ export async function adminBilling(ctx) {
   }).join("") : `<tr><td colspan="5" class="empty">아직 결제 내역이 없습니다.</td></tr>`;
 
   const inner = `
-    ${keys.test ? `<div class="flash flash-warn"><b>테스트 모드</b> — 지금은 시험 결제라 실제 카드에서 돈이 빠지지 않습니다.</div>` : ""}
+    ${keys.test ? `<div class="flash flash-warn"><b>테스트 모드</b>, 지금은 시험 결제라 실제 카드에서 돈이 빠지지 않습니다.</div>` : ""}
     <section class="panel"><h2 class="panel-title">지금 상태 <span class="badge ${stBadge}">${esc(stLabel)}</span></h2>${facts}</section>
     ${action}
     <section class="panel"><h2 class="panel-title">결제 내역</h2>
@@ -8175,7 +8175,7 @@ export async function adminBilling(ctx) {
   return res;
 }
 
-// 운영사 콘솔 — 고객사 상세의 '월 구독' 칸.
+// 운영사 콘솔, 고객사 상세의 '월 구독' 칸.
 export async function superBillingPanel(db, a, ret) {
   const sub = await B.getSubscription(db, a.id);
   const payments = sub ? await B.listPayments(db, a.id, 6) : [];
@@ -8185,13 +8185,13 @@ export async function superBillingPanel(db, a, ret) {
   return `<section class="panel" id="p-billing"><h2 class="panel-title">월 구독 (카드 자동결제) <span class="badge ${stBadge}">${esc(stLabel)}</span></h2>
     ${sub ? `<p class="panel-hint">월 ${won(sub.monthly_amount)}${sub.setup_amount ? ` · 제작비 ${won(sub.setup_amount)}${sub.setup_paid_at ? " (받음)" : " (첫 결제 때)"}` : ""}
       ${sub.card_label ? ` · ${esc(sub.card_label)}` : ""}${sub.next_charge_on ? ` · 다음 결제 ${esc(sub.next_charge_on)}` : ""}
-      ${sub.status === "past_due" ? `<br /><b>실패 ${sub.fail_count}회 — ${esc(sub.last_error)}</b> (다시 시도 ${esc(sub.retry_on)})` : ""}</p>`
+      ${sub.status === "past_due" ? `<br /><b>실패 ${sub.fail_count}회, ${esc(sub.last_error)}</b> (다시 시도 ${esc(sub.retry_on)})` : ""}</p>`
       : `<p class="panel-hint">금액을 정해 저장하면 이 고객의 관리 화면에 <b>[이용료 결제]</b> 가 열립니다. 고객이 카드를 등록하는 순간 첫 결제가 됩니다.</p>`}
     <form method="post" action="/super/association/${a.id}/billing" class="stack-form compact">${ret}
       <div class="form-two">
         <label class="mini-label">요금제<select name="plan">${planOpts}</select></label>
         <label class="mini-label">월 이용료 (원, 부가세 포함)<input type="text" inputmode="numeric" name="monthly" value="${sub ? sub.monthly_amount : ""}" placeholder="예: 55000" required /></label></div>
-      <label class="mini-label">초기 제작비 (원, 한 번) <small>— 계좌이체 등으로 따로 받으셨으면 0</small>
+      <label class="mini-label">초기 제작비 (원, 한 번) <small>, 계좌이체 등으로 따로 받으셨으면 0</small>
         <input type="text" inputmode="numeric" name="setup" value="${sub ? sub.setup_amount : ""}" placeholder="예: 330000"${sub && sub.setup_paid_at ? " disabled" : ""} /></label>
       ${sub && sub.setup_paid_at ? `<input type="hidden" name="setup" value="${sub.setup_amount}" />` : ""}
       <button class="btn btn-ghost btn-sm">${sub ? "금액 저장" : "결제 안내 열기"}</button>
@@ -8200,12 +8200,12 @@ export async function superBillingPanel(db, a, ret) {
     ${payments.length ? `<ul class="admin-mini-list">${payments.map((p) => `<li>${esc(kstStamp(p.created_at, { year: false }))} · ${won(p.amount)}
       <span class="badge ${(PAY_BADGE[p.status] || [])[1] || "badge-muted"}">${esc((PAY_BADGE[p.status] || [p.status])[0])}</span></li>`).join("")}</ul>` : ""}
     ${live ? `<form method="post" action="/super/association/${a.id}/billing/end" class="inline-form"
-      data-confirm="'${esc(a.name)}' 의 자동결제를 지금 끝낼까요?&#10;&#10;더는 결제되지 않고 등록된 카드 정보도 지웁니다. 요금제는 무료로 바뀝니다.&#10;(고객이 직접 해지하면 이미 낸 달 끝까지 쓰게 됩니다 — 보통은 그쪽이 맞습니다.)">${ret}
+      data-confirm="'${esc(a.name)}' 의 자동결제를 지금 끝낼까요?&#10;&#10;더는 결제되지 않고 등록된 카드 정보도 지웁니다. 요금제는 무료로 바뀝니다.&#10;(고객이 직접 해지하면 이미 낸 달 끝까지 쓰게 됩니다, 보통은 그쪽이 맞습니다.)">${ret}
       <button class="btn btn-ghost btn-xs">자동결제 지금 끝내기</button></form>` : ""}
   </section>`;
 }
 
-// 운영사 콘솔 — 알림톡·정산 탭의 '월 구독' 한눈에 보기.
+// 운영사 콘솔, 알림톡·정산 탭의 '월 구독' 한눈에 보기.
 export async function superBillingList(db, env) {
   const subs = await B.listSubscriptions(db).catch(() => []);
   const keys = B.tossKeys(env);

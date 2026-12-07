@@ -1,4 +1,4 @@
-// 문의 추적 — 고객 홈페이지 코드 · 신호 받기 · 키워드별 문의 요약 · 우리 랜딩페이지 자동 탑재
+// 문의 추적, 고객 홈페이지 코드 · 신호 받기 · 키워드별 문의 요약 · 우리 랜딩페이지 자동 탑재
 // 실행: node --experimental-sqlite --test cloudflare/test/adstrack.test.js
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
@@ -75,7 +75,7 @@ test("광고 방문 뒤의 전화 · 신청은 그 키워드 덕분으로 센다
   await beacon({ k: key, v: "other999", t: "kakao" });   // 광고로 온 기록이 없는 손님 → 기타
   await beacon({ k: key, v: "naver777", t: "visit", a: { s: "naver" } });
   await beacon({ k: key, v: "naver777", t: "buy", val: 45000 });
-  await beacon({ k: "ctwrongkey12345", v: vid, t: "call" });   // 틀린 열쇠 — 똑같이 204, 기록 없음
+  await beacon({ k: "ctwrongkey12345", v: vid, t: "call" });   // 틀린 열쇠, 똑같이 204, 기록 없음
   const day = A.kstToday();
   const s = await T.leadSummary(env.DB, "555", day, day);
   assert.equal(s.total.adVisits, 1);
@@ -112,7 +112,7 @@ test("자동 실행은 연동 키로 키워드별 문의 요약을 받는다", a
   assert.equal((await f(`/ads/api/leads/555?since=x&until=${day}`, { headers: { authorization: `Bearer ${syncToken}` } })).status, 400);
 });
 
-test("고객 홈페이지에서 코드가 하는 일 — 광고 꼬리표를 읽고, 전화 · 신청서를 알아봄 (개인정보는 안 보냄)", async () => {
+test("고객 홈페이지에서 코드가 하는 일, 광고 꼬리표를 읽고, 전화 · 신청서를 알아봄 (개인정보는 안 보냄)", async () => {
   const sent = [];
   const listeners = {};
   const store = {};
@@ -187,7 +187,7 @@ test("사장님이 문의에 '계약됨(금액)'을 표시하면 자동 실행�
   const page = await (await f(`/ads/r/${c.token}`)).text();
   assert.match(page, /"leadTracking":true/);
   const csrf = (/"csrf":"([^"]+)"/.exec(page) || [])[1];
-  const jar = ""; // 고객 링크는 로그인 없이 — CSRF 씨앗 쿠키만
+  const jar = ""; // 고객 링크는 로그인 없이, CSRF 씨앗 쿠키만
   const g = await f(`/ads/r/${c.token}`); const seed = (g.headers.getSetCookie?.() || []).map((x) => x.split(";")[0]).join("; ");
   const token = (/"csrf":"([^"]+)"/.exec(await g.text()) || [])[1] || csrf;
   const mark = (id, outcome, amount = "") => f(`/ads/r/${c.token}/leads/${id}`, { method: "POST", headers: { cookie: seed || jar, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
@@ -214,7 +214,7 @@ test("사장님이 문의에 '계약됨(금액)'을 표시하면 자동 실행�
   assert.equal((await T.winsSummary(env.DB, "555", day)).leads, 0);
 });
 
-test("주간 성적표 — 주마다 광고비 · 광고 문의 · 문의당 비용 · 계약", async () => {
+test("주간 성적표, 주마다 광고비 · 광고 문의 · 문의당 비용 · 계약", async () => {
   const day = A.kstToday();
   await D.run(env.DB, "INSERT INTO ads_history (customer_id, date, cost, profit) VALUES ('777', ?, 90000, 0)", day);
   const lastWeek = new Date(Date.parse(day + "T00:00:00Z") - 7 * 86400000).toISOString().slice(0, 10);
@@ -253,7 +253,7 @@ test("새 문의가 오면 사장님 메일로 바로 알림 (켠 고객만 · �
   } finally { globalThis.fetch = realFetch; }
 });
 
-test("리포트 누락 경보 — 12:30 이 지나도 오늘 받아야 할 고객이 못 받았으면 운영사에게 하루 한 번", async () => {
+test("리포트 누락 경보, 12:30 이 지나도 오늘 받아야 할 고객이 못 받았으면 운영사에게 하루 한 번", async () => {
   const { watchReports, MISSING_KEY } = await import("../src/adsKick.js");
   await D.run(env.DB, "UPDATE ads_clients SET enabled=1, frequency='daily', sent_on='', last_at='' WHERE 1");
   await D.run(env.DB, "UPDATE ads_clients SET last_at='2026-11-30T00:00:00Z' WHERE customer_id IN ('555','777')");   // 리포트를 받아 본 고객만 셈
@@ -292,7 +292,7 @@ test("시간대 · 기기별 문의, 계약 표시 안 한 문의 수가 자동 
   assert.equal(s.byHour[21], 1);
   assert.deepEqual(s.byDevice, { m: { visits: 1, leads: 1 }, p: { visits: 1, leads: 1 } });
   assert.equal(s.unmarked, 2);
-  // 월간 보고서 화면 — 그 달 광고 문의 · 문의당 비용
+  // 월간 보고서 화면, 그 달 광고 문의 · 문의당 비용
   const ym = day.slice(0, 7);
   await D.run(env.DB, "INSERT INTO ads_monthly (customer_id, month, json) VALUES ('888', ?, ?)", ym,
     JSON.stringify({ month: ym, mode: "leads", totals: { cost: 50000, clk: 100 }, client: { name: "치과" }, period: { since: ym + "-01", until: day }, settings: { margin: 25 } }));
@@ -302,7 +302,7 @@ test("시간대 · 기기별 문의, 계약 표시 안 한 문의 수가 자동 
   assert.doesNotMatch(page, /광고로 실제 남은 돈/);
 });
 
-test("검토 반영 — 가짜 문의 막기 · 같은 날 광고 방문이 출처 · 다른 주소에서 온 같은 날 문의는 키워드에 안 붙임", async () => {
+test("검토 반영, 가짜 문의 막기 · 같은 날 광고 방문이 출처 · 다른 주소에서 온 같은 날 문의는 키워드에 안 붙임", async () => {
   await A.syncClients(env.DB, [{ id: "999", name: "학원" }]);
   await postForm("/super/ads/client/999/track", { lead_value: "0" });
   const k = (await A.getClient(env.DB, "999")).track_key;
@@ -337,7 +337,7 @@ test("ads. 로 시작하는 주소(ads.ur-team.com)의 첫 화면은 광고 리�
   assert.notEqual(other.headers.get("location"), "/ads");
 });
 
-test("추적 코드는 이 서비스에 바로 닿는 주소(workers.dev)로 — 회사 사이트를 거치는 주소로 콘솔을 열어도", async () => {
+test("추적 코드는 이 서비스에 바로 닿는 주소(workers.dev)로, 회사 사이트를 거치는 주소로 콘솔을 열어도", async () => {
   await worker.fetch(new Request("https://website.example.workers.dev/ads"), env, { waitUntil() {}, passThroughOnException() {} });
   assert.equal(await T.trackOrigin(env.DB, "x"), "https://website.example.workers.dev");
   // 다른 워커(회사 사이트)를 거쳐 온 workers.dev 요청은 기억하지 않음
@@ -381,7 +381,7 @@ test("사장님이 고객 링크의 설정 화면에서 추적 코드를 직접 
   assert.equal((await A.getClient(env.DB, "1212")).track_key, key);
 });
 
-test("빠른 시작 — 여러 고객의 받을 메일 · 마진 · 발송을 한 번에 (메일 없는 곳은 켜지 않음)", async () => {
+test("빠른 시작, 여러 고객의 받을 메일 · 마진 · 발송을 한 번에 (메일 없는 곳은 켜지 않음)", async () => {
   await A.syncClients(env.DB, [{ id: "3001", name: "큰가게" }, { id: "3002", name: "작은가게" }]);
   for (const [id, cost] of [["3001", 900000], ["3002", 100000]])
     await D.run(env.DB, "UPDATE ads_clients SET enabled=0, last_at='2026-11-30T00:00:00Z', last_cost=?, email='' WHERE customer_id=?", cost, id);
@@ -399,7 +399,7 @@ test("빠른 시작 — 여러 고객의 받을 메일 · 마진 · 발송을 �
   assert.deepEqual([small.enabled, small.margin, small.margin_confirmed], [0, 20, 0]);
 });
 
-test("반복 클릭 의심 — 같은 주소에서 하루 광고 방문 3번 이상 · 그날 문의 0", async () => {
+test("반복 클릭 의심, 같은 주소에서 하루 광고 방문 3번 이상 · 그날 문의 0", async () => {
   await A.syncClients(env.DB, [{ id: "4040", name: "치킨집" }]);
   await postForm("/super/ads/client/4040/track", { lead_value: "0" });
   const k = (await A.getClient(env.DB, "4040")).track_key;
@@ -411,7 +411,7 @@ test("반복 클릭 의심 — 같은 주소에서 하루 광고 방문 3번 이
   assert.deepEqual([s.repeat.visits, s.repeat.sources, s.repeat.days], [4, 1, [day]]);
 });
 
-test("검토 반영 — 빠른 시작 '확인함'은 손댄 줄만 · 미리보기 주소는 기억 안 함 · 고객이 문의 가치를 바꾸면 자동 운영 쉼", async () => {
+test("검토 반영, 빠른 시작 '확인함'은 손댄 줄만 · 미리보기 주소는 기억 안 함 · 고객이 문의 가치를 바꾸면 자동 운영 쉼", async () => {
   await A.syncClients(env.DB, [{ id: "5001", name: "가" }, { id: "5002", name: "나" }]);
   await D.run(env.DB, "UPDATE ads_clients SET enabled=0, margin=25, margin_confirmed=0, last_at='2026-11-30T00:00:00Z' WHERE customer_id IN ('5001','5002')");
   await postForm("/super/ads/quick-start", { id: "5001", email_5001: "a@a.kr", margin_5001: "25", on_5001: "1", confirmed: "1",
@@ -436,7 +436,7 @@ test("검토 반영 — 빠른 시작 '확인함'은 손댄 줄만 · 미리보�
   assert.equal((await A.getClient(env.DB, "1212")).margin_confirmed, 0);
 });
 
-test("운영 콘솔 '오늘 손볼 곳' — 고객마다 가장 급한 한 가지", async () => {
+test("운영 콘솔 '오늘 손볼 곳', 고객마다 가장 급한 한 가지", async () => {
   await A.syncClients(env.DB, [{ id: "6001", name: "손볼가게" }]);
   const rep = { generatedAt: "2026-12-01T07:00", totals: { cost: 500000 }, mode: "profit", alerts: [],
     items: [{ id: "nkw-1", name: "비싼키워드", verdict: "중단 검토", cost: 300000 }, { id: "nkw-2", name: "좋은키워드", verdict: "증액", cost: 100000, profit: 90000 }] };

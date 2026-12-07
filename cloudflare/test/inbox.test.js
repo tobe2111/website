@@ -1,7 +1,7 @@
 // 손님 문의함.
 //
 // 예전에는 문의가 알림함에 한 줄로만 남았다. 회장님이 그 줄을 한 번 읽고 지나가면
-// 그 문의는 사실상 사라졌다 — 누가 물었는지, 답을 했는지를 나중에 알 방법이 없었다.
+// 그 문의는 사실상 사라졌다, 누가 물었는지, 답을 했는지를 나중에 알 방법이 없었다.
 // 홈페이지에 문의 칸을 두고 답을 못 하면 안 두느니만 못하다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -49,7 +49,7 @@ test("손님이 보낸 문의가 문의함에 남는다 (알림 한 줄로 사�
   const html = await (await get(env, j, "/t/seocho/admin")).text();
   assert.match(html, /id="s-inbox"/, "문의 탭이 있어야");
   assert.match(html, /박상철/);
-  assert.match(html, /주차가 되나요/, "내용까지 보여야 — 목록만 있으면 다시 물어봐야 한다");
+  assert.match(html, /주차가 되나요/, "내용까지 보여야, 목록만 있으면 다시 물어봐야 한다");
   assert.match(html, /안 읽음/);
 });
 
@@ -62,7 +62,7 @@ test("이메일로 남긴 연락처는 이메일 칸에 들어간다", async () 
   assert.equal(l.phone, "");
 });
 
-test("답을 하면 상태를 바꾸고 메모를 남긴다 — 문의함으로 돌아온다", async () => {
+test("답을 하면 상태를 바꾸고 메모를 남긴다, 문의함으로 돌아온다", async () => {
   const env = makeEnv(); const { a } = await seed(env);
   const l = await D.createLead(env.DB, { associationId: a.id, name: "정민", phone: "01033332222", message: "주차 관련", source: "contact" });
   const j = await login(env);
@@ -71,9 +71,9 @@ test("답을 하면 상태를 바꾸고 메모를 남긴다 — 문의함으로 
   assert.match(r1.headers.get("location") || "", /#s-inbox/, "상담 DB 가 아니라 문의함으로 돌아와야");
   assert.equal((await D.getLead(env.DB, l.id, a.id)).status, "contacted");
 
-  const r2 = await post(env, j, `/t/seocho/admin/leads/${l.id}/memo`, { memo: "3/5 전화 드림 — 주차 안내" }, "/t/seocho/admin");
+  const r2 = await post(env, j, `/t/seocho/admin/leads/${l.id}/memo`, { memo: "3/5 전화 드림, 주차 안내" }, "/t/seocho/admin");
   assert.match(r2.headers.get("location") || "", /#s-inbox/);
-  assert.equal((await D.getLead(env.DB, l.id, a.id)).memo, "3/5 전화 드림 — 주차 안내");
+  assert.equal((await D.getLead(env.DB, l.id, a.id)).memo, "3/5 전화 드림, 주차 안내");
 
   const html = await (await get(env, j, "/t/seocho/admin")).text();
   assert.match(html, /답변함/);

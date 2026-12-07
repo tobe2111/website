@@ -16,7 +16,7 @@ const src = readFileSync(new URL("../public/js/phone.js", import.meta.url), "utf
 const body = src.slice(src.indexOf("function format("), src.indexOf("// 글자를 가운데 고쳐도"));
 const format = new Function(body + "; return format;")();
 
-test("치는 대로 끊어 준다 — 휴대폰", () => {
+test("치는 대로 끊어 준다, 휴대폰", () => {
   assert.equal(format(""), "");
   assert.equal(format("0"), "0");
   assert.equal(format("010"), "010");
@@ -37,7 +37,7 @@ test("서울(02)과 대표번호(1588)는 끊는 자리가 다르다", () => {
   assert.equal(format("07012345678"), "070-1234-5678");
 });
 
-test("국제번호는 손대지 않는다 — 우리가 아는 규칙이 아니다", () => {
+test("국제번호는 손대지 않는다, 우리가 아는 규칙이 아니다", () => {
   const wired = src.slice(src.indexOf("function apply("), src.indexOf("// ── 옆에 한 줄로"));
   assert.match(wired, /indexOf\("\+"\)\s*>=\s*0\)\s*return/, "+ 로 시작하는 값은 그대로 둔다");
 });
@@ -69,8 +69,8 @@ test("하이픈이 든 채로 보내도 서버는 숫자만 저장한다", async
   const rows = await D.listAllBusinesses(env.DB, a.id);
   assert.equal(rows.length, 1, "가게가 등록돼야 한다");
   const users = await D.listUsersByPhone(env.DB, "01012345678");
-  assert.equal(users.length, 1, "하이픈을 뺀 숫자로 찾을 수 있어야 한다 — 이 번호가 곧 아이디다");
-  assert.equal(users[0].phone, "01012345678", "저장은 숫자만 — 하이픈이 섞여 들어가면 안 된다");
+  assert.equal(users.length, 1, "하이픈을 뺀 숫자로 찾을 수 있어야 한다, 이 번호가 곧 아이디다");
+  assert.equal(users[0].phone, "01012345678", "저장은 숫자만, 하이픈이 섞여 들어가면 안 된다");
 });
 
 test("전화 칸이 있는 화면에만 스크립트를 싣는다", async () => {

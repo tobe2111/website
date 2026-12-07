@@ -1,8 +1,8 @@
-// 웹에서 사진 찾기 — 빈손으로 돌아오지 않게 검색어를 넓힌다.
+// 웹에서 사진 찾기, 빈손으로 돌아오지 않게 검색어를 넓힌다.
 //
 // 화면은 상호에 지역을 붙여("너나들이 서울 서초구") 보낸다. 다른 지점이 안 섞이게 하려는
 // 것인데, 동네 식당은 그 긴 말로는 웹에 아무것도 안 걸린다. 그러면 "찾지 못했습니다" 만
-// 뜨고 회장님은 기능이 고장 난 줄 안다 — 실제로 그 말을 들었다.
+// 뜨고 회장님은 기능이 고장 난 줄 안다, 실제로 그 말을 들었다.
 //
 // 그래서 좁은 것부터 물어보고 빈손이면 한 마디씩 줄여 간다. 그리고 **실제로 쓴 검색어**를
 // 화면에 돌려준다. 담을 때 서버가 같은 말로 다시 검색해 대조하기 때문에, 이게 어긋나면
@@ -39,7 +39,7 @@ const login = async (env) => {
     body: new URLSearchParams({ _csrf: t, login: "a@bb.kr", password: "admin1234" }).toString() }), env).then((r) => absorb(j, r));
   return j;
 };
-// 진짜 PNG 1×1 — 담기 쪽은 확장자가 아니라 **실제 바이트**로 그림인지 판정한다.
+// 진짜 PNG 1×1, 담기 쪽은 확장자가 아니라 **실제 바이트**로 그림인지 판정한다.
 const PNG1 = Uint8Array.from(atob(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 ), (c) => c.charCodeAt(0));
@@ -65,7 +65,7 @@ function stubKakao(hits) {
 }
 const ENV = { KAKAO_REST_KEY: "test-key" };
 
-test("긴 말로 걸리면 거기서 멈춘다 — 넓히지 않는다", async () => {
+test("긴 말로 걸리면 거기서 멈춘다, 넓히지 않는다", async () => {
   const env = makeEnv(ENV); await seed(env);
   const j = await login(env);
   const k = stubKakao({ "너나들이 서울 서초구": 5 });
@@ -91,13 +91,13 @@ test("긴 말로 빈손이면 뒤에서부터 한 마디씩 줄여 간다", asyn
   } finally { k.restore(); }
 });
 
-test("중간 길이에서 걸리면 거기서 멈춘다 — 더 넓히지 않는다", async () => {
+test("중간 길이에서 걸리면 거기서 멈춘다, 더 넓히지 않는다", async () => {
   const env = makeEnv(ENV); await seed(env);
   const j = await login(env);
   const k = stubKakao({ "너나들이 서울": 3, "너나들이": 99 });
   try {
     const d = await (await get(env, j, "/t/bb/admin/image-search?q=" + encodeURIComponent("너나들이 서울 서초구"))).json();
-    assert.equal(d.images.length, 3, "더 넓은 말로 넘어가 버렸다 — 엉뚱한 가게가 섞인다");
+    assert.equal(d.images.length, 3, "더 넓은 말로 넘어가 버렸다, 엉뚱한 가게가 섞인다");
     assert.equal(d.used, "너나들이 서울");
   } finally { k.restore(); }
 });

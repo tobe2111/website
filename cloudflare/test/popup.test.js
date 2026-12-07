@@ -1,4 +1,4 @@
-// 홈 팝업 — 관리자가 띄우는 안내창.
+// 홈 팝업, 관리자가 띄우는 안내창.
 //
 // 손님 화면을 가로막는 유일한 기능이라, 여기서 재는 것은 "뜬다" 가 아니라
 // **스스로 내려간다**·**남의 팝업이 우리 홈에 안 뜬다**·**javascript: 주소가 버튼이 되지 않는다** 입니다.
@@ -46,14 +46,14 @@ test("팝업 등록 → 홈에 실리고, 관리자 목록에 '노출 중' 으�
   assert.match(home, /role="dialog" aria-modal="true"/, "읽어 주는 프로그램에 창으로 알린다");
   assert.match(home, /오늘 하루 보지 않기/);
   assert.match(home, /js\/popup\.js/, "여는 스크립트가 함께 실린다");
-  assert.match(home, /data-popup="\d+" hidden/, "서버는 닫힌 채로 그린다 — JS 가 꺼져 있으면 화면을 가로막지 않는다");
+  assert.match(home, /data-popup="\d+" hidden/, "서버는 닫힌 채로 그린다, JS 가 꺼져 있으면 화면을 가로막지 않는다");
 
   const admin = await (await get(env, j, "/t/seocho/admin")).text();
   assert.match(admin, /홈 팝업/);
   assert.match(admin, /노출 중/);
 });
 
-test("팝업이 없으면 홈에 아무것도 싣지 않는다 — 빈 판도, 스크립트도", async () => {
+test("팝업이 없으면 홈에 아무것도 싣지 않는다, 빈 판도, 스크립트도", async () => {
   const env = makeEnv();
   await seed(env);
   const home = await (await get(env, jar(), "/t/seocho/")).text();
@@ -61,7 +61,7 @@ test("팝업이 없으면 홈에 아무것도 싣지 않는다 — 빈 판도, �
   assert.ok(!home.includes("js/popup.js"), "쓰지 않을 스크립트를 받게 하지 않는다");
 });
 
-test("노출 기간이 지나면 스스로 내려간다 — 관리자가 잊어도", async () => {
+test("노출 기간이 지나면 스스로 내려간다, 관리자가 잊어도", async () => {
   const env = makeEnv();
   const a = await seed(env);
   const j = jar();
@@ -75,7 +75,7 @@ test("노출 기간이 지나면 스스로 내려간다 — 관리자가 잊어�
   assert.ok(!home.includes("지난 행사"), "끝난 팝업은 켜져 있어도 뜨지 않는다");
   assert.ok(!home.includes("다음 주 행사"), "아직 시작 안 한 팝업도 뜨지 않는다");
 
-  // 관리자 화면에서는 왜 안 뜨는지 구분해 보여야 한다 — 셋을 같은 회색으로 그리면 원인을 알 수 없다
+  // 관리자 화면에서는 왜 안 뜨는지 구분해 보여야 한다, 셋을 같은 회색으로 그리면 원인을 알 수 없다
   const admin = await (await get(env, j, "/t/seocho/admin")).text();
   assert.match(admin, /기간 끝/);
   assert.match(admin, /대기/);
@@ -100,7 +100,7 @@ test("내리기 → 다시 띄우기 · 삭제", async () => {
   assert.equal((await D.listPopups(env.DB, a.id)).length, 0);
 });
 
-test("링크는 http(s) 와 같은 사이트 경로만 — javascript: 는 버튼이 되지 않는다", async () => {
+test("링크는 http(s) 와 같은 사이트 경로만, javascript: 는 버튼이 되지 않는다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   const j = jar();

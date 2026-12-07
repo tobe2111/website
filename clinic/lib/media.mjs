@@ -1,10 +1,10 @@
-// 사진 자동 압축 — 병원이 보낸 원본(JPG·PNG)을 휴대폰·태블릿·PC 크기의 WebP 로 줄인다.
+// 사진 자동 압축, 병원이 보낸 원본(JPG·PNG)을 휴대폰·태블릿·PC 크기의 WebP 로 줄인다.
 //
 // 휴대폰으로 들어온 사람이 2560px 원본을 받으면 첫 화면이 몇 초씩 비어 있다. 같은 사진을
 // 여러 폭으로 만들어 두면 브라우저가 화면에 맞는 것 하나만 받는다.
 //
 // 변환은 ffmpeg 로 한다. npm 패키지를 하나도 들이지 않으려는 것이다(저장소 원칙: 외부 의존성 0).
-// ffmpeg 가 없는 컴퓨터에서는 원본을 그대로 쓰고 경고만 남긴다 — 빌드는 멈추지 않는다.
+// ffmpeg 가 없는 컴퓨터에서는 원본을 그대로 쓰고 경고만 남긴다, 빌드는 멈추지 않는다.
 // 이미 만든 파일은 원본보다 새것이면 다시 만들지 않는다(사진이 많아도 두 번째 빌드부터 빠르다).
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync, copyFileSync } from "node:fs";

@@ -1,8 +1,8 @@
-// 네이버 파워링크 광고주 모으기 — 운영사 영업용 (화면: powerlinkPages.js · /super/powerlink).
+// 네이버 파워링크 광고주 모으기, 운영사 영업용 (화면: powerlinkPages.js · /super/powerlink).
 //
 // 운영사가 등록한 키워드마다 네이버 파워링크 1~25위 광고를 읽어 "누가 광고비를 쓰고 있나"를 쌓는다.
 // 매일 09시(KST) 일일 작업(scheduled.js runDaily)에 얹혀 돌고, 키워드를 넣을 때 한 번 바로 돈다.
-// Claude · 외부 유료 API 를 쓰지 않는다 — 네이버 검색 결과 화면 한 장을 키워드당 한 번 읽을 뿐이다.
+// Claude · 외부 유료 API 를 쓰지 않는다, 네이버 검색 결과 화면 한 장을 키워드당 한 번 읽을 뿐이다.
 //
 // 남기는 것: 업체명 · 홈페이지 · 광고 제목/문구 · 광고 집행 기간 · 키워드별 순위 · 처음/마지막으로 본 날.
 // 남기지 않는 것: 이메일 등 연락처. 홈페이지에서 이메일을 자동 수집하는 것은 정보통신망법 제50조의2
@@ -10,21 +10,21 @@
 
 import * as D from "./db.js";
 
-// 키워드는 한꺼번에 읽지 않는다 — 5분 크론마다 몇 개씩, 그날 아직 안 읽은 것만 읽는다.
+// 키워드는 한꺼번에 읽지 않는다, 5분 크론마다 몇 개씩, 그날 아직 안 읽은 것만 읽는다.
 // 네이버에는 1분에 한 번 남짓만 가고, 서버도 한 번에 잠깐만 일한다. 400개면 09시 → 17시 무렵에 다 돈다.
 //
 // 5분 크론 한 번이 밖으로 부르는 횟수(Cloudflare 무료 요금제 한도 50)를 넘지 않게 나눈다:
 //   키워드 4 × 2번(파워링크 · 쇼핑) + 홈페이지 하단 8곳 × 최대 3번(넘겨 주기 포함) = 32. 시트로 보내는 시간에는 하단 읽기를 쉰다.
-// 2026-12-06 대표 "키워드도 계속 늘려야 할 것 같아 영구적으로" — 목표가 매일 저절로 늘어난다(AUTO_GROW_PER_DAY).
+// 2026-12-06 대표 "키워드도 계속 늘려야 할 것 같아 영구적으로", 목표가 매일 저절로 늘어난다(AUTO_GROW_PER_DAY).
 // 하루에 다 못 읽을 만큼 많아지면 며칠에 걸쳐 돌아가며 읽는다(keywordCycleDays). 이 값은 바닥 없는 증가를 막는 천장이다.
 export const MAX_KEYWORDS = 3000;
-export const MAX_KEYWORDS_OLD_NOTE = 400;  // 2026-12-06 대표 "2000에서 안 늘어나" — 포화를 밀어 올리려 300→400(업종 220 + 상품 180). 하루 수집 능력(1,152) 안.
-// 5분마다 읽는 키워드 수. 2026-12-06 다음 수집을 끄면서(키워드 하나에 접속 3번 → 2번) 4 → 5 로 올렸다 — 접속 수는 오히려 12 → 10 으로 준다.
+export const MAX_KEYWORDS_OLD_NOTE = 400;  // 2026-12-06 대표 "2000에서 안 늘어나", 포화를 밀어 올리려 300→400(업종 220 + 상품 180). 하루 수집 능력(1,152) 안.
+// 5분마다 읽는 키워드 수. 2026-12-06 다음 수집을 끄면서(키워드 하나에 접속 3번 → 2번) 4 → 5 로 올렸다, 접속 수는 오히려 12 → 10 으로 준다.
 export const KEYWORDS_PER_TICK = 5;
 export const START_HOUR_KST = 9;     // 매일 이 시각부터 그날 수집을 시작한다
 // 하루에 읽을 수 있는 키워드 수(09시~자정, 5분마다 KEYWORDS_PER_TICK 개). 이보다 많으면 며칠에 나눠 돌아가며 읽는다.
 export const KEYWORD_DAILY_CAP = KEYWORDS_PER_TICK * 12 * (24 - START_HOUR_KST);
-/** 키워드 n개를 한 바퀴 다 읽는 데 걸리는 날 수 — 하루 능력 안이면 1(매일), 넘으면 2·3·…일에 한 번 */
+/** 키워드 n개를 한 바퀴 다 읽는 데 걸리는 날 수, 하루 능력 안이면 1(매일), 넘으면 2·3·…일에 한 번 */
 export const keywordCycleDays = (n) => Math.max(1, Math.ceil((n | 0) / KEYWORD_DAILY_CAP));
 // 날짜별 순위 원본 보관 기간. 90 → 30일(2026-12-06): 쓰는 곳은 최근 30일까지뿐이고, 줄이 쌓일수록 시트 · 자동 선정이 읽는 줄(D1 무료 한도)이 커진다.
 export const KEEP_HITS_DAYS = 30;
@@ -64,19 +64,19 @@ export function excludedHost(url) {
   return /(^|\.)smartstore\.naver\.com$|(^|\.)shopping\.naver\.com$|(^|\.)brand\.naver\.com$/.test(h) || BIG_RE.test(h);
 }
 
-// 쇼핑검색광고 순위는 파워링크와 같은 표(powerlink_hits)에 SHOP_RANK + 순위 로 둔다 — 키워드마다 두 줄을 구분하려는 것.
+// 쇼핑검색광고 순위는 파워링크와 같은 표(powerlink_hits)에 SHOP_RANK + 순위 로 둔다, 키워드마다 두 줄을 구분하려는 것.
 export const SHOP_RANK = 100;
 export const DAUM_RANK = 200; // 다음(카카오) 검색광고 순위는 powerlink_hits 에 DAUM_RANK + 순위 로 둔다(네이버 쇼핑이 100대인 것과 같은 방식)
 // 운영사 콘솔 토글. 2026-12-06 대표 "네이버가 우선이야. 네이버만 해." → 기본 꺼짐.
 // 열쇠 이름을 바꿔(powerlink_daum → powerlink_daum_on) 예전에 저장된 '켜짐' 이 되살아나지 않게 한다. 다시 켜려면 콘솔에서 켠다.
 export const DAUM_KEY = "powerlink_daum_on";
 export const DAUM_DIAG_KEY = "powerlink_daum_diag";
-// 기본 꺼짐 — 콘솔에서 'on' 을 저장해야 켜진다. 이미 모은 다음 광고주는 지우지 않는다(시트에도 그대로 남는다).
+// 기본 꺼짐, 콘솔에서 'on' 을 저장해야 켜진다. 이미 모은 다음 광고주는 지우지 않는다(시트에도 그대로 남는다).
 export async function daumEnabled(db) { return (await D.getSetting(db, DAUM_KEY)) === "on"; }
 export const AD_TYPE = { pl: "파워링크", shop: "쇼핑", daum: "다음" };
 export const rankLabel = (kw, rank) => (rank > SHOP_RANK ? `${kw}(쇼핑 ${rank - SHOP_RANK}위)` : `${kw}(${rank}위)`);
 /** 순위 꼬리표 목록에서 같은 키워드(파워링크 · 쇼핑 따로)는 **가장 좋은 순위 하나만** 남긴다.
- *  한 업체가 같은 키워드에 광고를 두 칸 내거나(같은 날 7위 · 16위), 같은 업체 여러 주소를 합칠 때 겹친다 —
+ *  한 업체가 같은 키워드에 광고를 두 칸 내거나(같은 날 7위 · 16위), 같은 업체 여러 주소를 합칠 때 겹친다,
  *  시트에 '정수기추천(7위), 정수기추천(16위)' 처럼 보여 읽기 어려웠다(12-06 시트). 처음 나온 자리 순서는 그대로. */
 export function bestRanks(labels) {
   const best = new Map();
@@ -90,7 +90,7 @@ export function bestRanks(labels) {
 }
 
 /** 통합검색 HTML 속 쇼핑 묶음 → 쇼핑검색광고(광고 표시가 붙은 상품)만, 스마트스토어 · 대형몰은 뺀다.
- *  화면은 상품마다 JSON 한 덩어리를 품고 있다 — 통째로 해석하지 않고(1.7MB) 광고 표시 주변만 읽는다. */
+ *  화면은 상품마다 JSON 한 덩어리를 품고 있다, 통째로 해석하지 않고(1.7MB) 광고 표시 주변만 읽는다. */
 export function parseShoppingAds(html) {
   const s = String(html);
   const MARK = '"sourceType":"AD","sasType":"SHOPPING"';
@@ -105,7 +105,7 @@ export function parseShoppingAds(html) {
     const mallId = pick(chunk, /"mallId":"([^"]*)"/);
     const url = /^https?:\/\//i.test(productUrl) ? productUrl : mallUrl;
     if (!/^https?:\/\//i.test(url) || mallId.startsWith("ncp_") || excludedHost(mallUrl) || excludedHost(productUrl)) continue;
-    // 업체 홈페이지는 상품 주소의 첫 화면 — 하단 정보도 여기서 읽는다
+    // 업체 홈페이지는 상품 주소의 첫 화면, 하단 정보도 여기서 읽는다
     const home = url.match(/^https?:\/\/[^/?#]+/i)[0] + "/";
     const key = adKey(home);
     if (seen.has(key)) continue;
@@ -119,7 +119,7 @@ export function parseShoppingAds(html) {
 }
 
 // 통합검색 화면은 키워드 하나에 1.8MB 안팎인데, 쇼핑광고는 중간(실측 12-06 '누수탐지': 0.81MB 언저리)에 몰려 있다.
-// 끝까지 받지 않고, 쇼핑광고를 본 뒤 SHOP_TAIL 만큼 더 나오지 않으면 멈춘다(CPU · 시간 절약 — 무료 요금제는 한 번에 CPU 10ms).
+// 끝까지 받지 않고, 쇼핑광고를 본 뒤 SHOP_TAIL 만큼 더 나오지 않으면 멈춘다(CPU · 시간 절약, 무료 요금제는 한 번에 CPU 10ms).
 export const SHOP_TAIL = 200_000;
 export const SHOP_MAX = 1_400_000;
 const SHOP_MARK = '"sourceType":"AD","sasType":"SHOPPING"';
@@ -184,7 +184,7 @@ export async function fetchAds(keyword) {
     const res = await fetch(u, { headers: { "user-agent": UA, "accept-language": "ko-KR,ko;q=0.9" } });
     if (!res.ok) return { error: `네이버 응답 ${res.status}` };
     const ads = parseAds(await res.text());
-    // 광고가 아예 없는 키워드도 있지만, 화면 구조가 바뀌어 못 읽은 것일 수도 있다 — 둘을 구분해 알린다
+    // 광고가 아예 없는 키워드도 있지만, 화면 구조가 바뀌어 못 읽은 것일 수도 있다, 둘을 구분해 알린다
     return { ads };
   } catch (e) {
     return { error: `접속 실패: ${String(e && e.message || e).slice(0, 80)}` };
@@ -193,7 +193,7 @@ export async function fetchAds(keyword) {
 
 // ---- 카카오(다음) 검색광고 ----
 // 다음 통합검색의 광고(프리미엄링크/비즈사이트)를 읽는다. 네이버와 **따로** 수집한다(광고 종류 '다음').
-// ⚠️ 다음 광고 HTML 구조는 이 환경에서 볼 수 없어 **라이브에서 확인**해야 한다 — 그래서 기본 꺼짐이고,
+// ⚠️ 다음 광고 HTML 구조는 이 환경에서 볼 수 없어 **라이브에서 확인**해야 한다, 그래서 기본 꺼짐이고,
 //   돌 때마다 진단(ads 수 · '광고' 표시 수 · 광고영역 샘플)을 powerlink_daum_diag 에 남긴다. 운영사 콘솔에서 보고 맞춘 뒤 켠다.
 const DAUM_UA = UA;
 // 다음 광고 링크는 보통 리다이렉트(rc/rd.search.daum.net)로 감싸이고 진짜 주소가 쿼리(&q=|&url=|&rurl=)에 담긴다.
@@ -207,7 +207,7 @@ function daumRealUrl(href) {
     return /^https?:$/.test(u.protocol) ? u.toString() : "";
   } catch { return ""; }
 }
-// 다음 화면에 함께 걸리는 포털 자체 링크(도움말 · 신청하기 · 다음 루프 · 사전 등) — 광고주가 아니다
+// 다음 화면에 함께 걸리는 포털 자체 링크(도움말 · 신청하기 · 다음 루프 · 사전 등), 광고주가 아니다
 const PORTAL_HOST = /(^|\.)(daum\.net|daumcdn\.net|kakao\.com|naver\.com|nate\.com)$/i;
 const daumHost = (url) => (String(url).match(/^(?:https?:\/\/)?([^/?#]+)/i)?.[1] || "").toLowerCase();
 /** 다음 광고 목록 HTML → 광고주. 다음의 파워링크 칸은 네이버 광고를 받아 싣는데, 링크가 네이버 **클릭 과금 주소(ader.naver.com)** 다.
@@ -239,7 +239,7 @@ export function parseDaumAds(html) {
       decode(chunk.match(/class="conts-desc">([\s\S]*?)<\/p>/)?.[1] || ""));
   }
   if (items.length) return ads;
-  // 예전 구조(광고 칸 표시가 없을 때) — 리다이렉트 안의 진짜 주소만. 클릭 과금 주소 · 포털 링크는 버린다.
+  // 예전 구조(광고 칸 표시가 없을 때), 리다이렉트 안의 진짜 주소만. 클릭 과금 주소 · 포털 링크는 버린다.
   const blocks = [...src.matchAll(/<(?:div|ul|section)[^>]*(?:class|id)="[^"]*(?:ad|biz|prem|sponsor)[^"]*"[\s\S]*?<\/(?:div|ul|section)>/gi)].map((m) => m[0]);
   const area = blocks.join("\n") || src;
   for (const m of area.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
@@ -250,7 +250,7 @@ export function parseDaumAds(html) {
   return ads;
 }
 
-/** 한 번만 — 예전 파서가 쌓은 '다음' 줄 가운데 클릭 과금 주소(ader) · 포털 링크인 것을 지운다.
+/** 한 번만, 예전 파서가 쌓은 '다음' 줄 가운데 클릭 과금 주소(ader) · 포털 링크인 것을 지운다.
  *  같은 광고주는 다음 수집 때 진짜 홈페이지 주소로 다시 들어온다. */
 export const DAUM_FIX_KEY = "powerlink_daum_v";
 export async function cleanDaumJunk(db) {
@@ -298,7 +298,7 @@ export async function addKeyword(db, raw, { auto = false } = {}) {
   return { keyword: kw };
 }
 
-/** 여러 개 한 번에 — 쉼표 · 줄바꿈으로 나눈다. 바로 읽지 않고 5분 크론이 나눠 읽는다(넣자마자 차례가 온다). */
+/** 여러 개 한 번에, 쉼표 · 줄바꿈으로 나눈다. 바로 읽지 않고 5분 크론이 나눠 읽는다(넣자마자 차례가 온다). */
 export async function addKeywords(db, raw) {
   const list = [...new Set(String(raw || "").split(/[,\n]/).map(cleanKeyword).filter(Boolean))];
   const added = [], skipped = [];
@@ -311,7 +311,7 @@ export const removeKeyword = (db, kw) => D.run(db, "DELETE FROM powerlink_keywor
 // ---- 수집 ----
 /** 키워드 하나를 읽어 쌓는다. 같은 날 다시 돌리면 그날 순위를 새 결과로 바꾼다. */
 export async function collectKeyword(db, keyword, { today = kstToday(), fetcher = fetchAds, shopFetcher } = {}) {
-  // 시험에서 파워링크만 갈아 끼우면 쇼핑은 진짜 네이버로 가지 않게 — 기본 읽기일 때만 쇼핑도 기본으로 읽는다
+  // 시험에서 파워링크만 갈아 끼우면 쇼핑은 진짜 네이버로 가지 않게, 기본 읽기일 때만 쇼핑도 기본으로 읽는다
   if (shopFetcher === undefined) shopFetcher = fetcher === fetchAds ? fetchShoppingAds : null;
   const r = await fetcher(keyword);
   if (r.error) {
@@ -319,7 +319,7 @@ export async function collectKeyword(db, keyword, { today = kstToday(), fetcher 
     return { keyword, error: r.error };
   }
   const shop = shopFetcher ? await shopFetcher(keyword) : { ads: [] };
-  // 🟡 카카오(다음) — 켜 둔 경우만, 네이버와 따로. 진단은 매번 남긴다(라이브 구조 확인용).
+  // 🟡 카카오(다음), 켜 둔 경우만, 네이버와 따로. 진단은 매번 남긴다(라이브 구조 확인용).
   let daum = { ads: [] };
   if (fetcher === fetchAds && await daumEnabled(db)) {
     daum = await fetchDaumAds(keyword);
@@ -339,7 +339,7 @@ export async function collectKeyword(db, keyword, { today = kstToday(), fetcher 
   const addType = `ad_types = CASE WHEN instr(',' || ad_types || ',', ',' || excluded.ad_types || ',') > 0 THEN ad_types
       WHEN ad_types = '' THEN excluded.ad_types ELSE ad_types || ',' || excluded.ad_types END`;
   const seenDay = `days = days + (CASE WHEN last_seen = excluded.last_seen THEN 0 ELSE 1 END), last_seen=excluded.last_seen`;
-  // D1 무료 한도(하루 쓴 줄 10만) — 오늘 이미 다른 키워드에서 본 업체(같은 광고 종류)는 다시 쓰지 않는다.
+  // D1 무료 한도(하루 쓴 줄 10만), 오늘 이미 다른 키워드에서 본 업체(같은 광고 종류)는 다시 쓰지 않는다.
   // 한 업체가 키워드 수십 개에 함께 뜨므로, 이것만으로 광고주 표 쓰기가 크게 준다.
   const onlyNew = `WHERE powerlink_ads.last_seen <> excluded.last_seen OR instr(',' || powerlink_ads.ad_types || ',', ',' || excluded.ad_types || ',') = 0`;
   for (const a of ads) {
@@ -356,17 +356,17 @@ export async function collectKeyword(db, keyword, { today = kstToday(), fetcher 
         .bind(a.key, a.name, a.url, a.title, a.desc, a.period, today, today, AD_TYPE.pl));
     stmts.push(db.prepare("INSERT OR REPLACE INTO powerlink_hits (day, keyword, rank, key) VALUES (?,?,?,?)").bind(today, keyword, a.rank, a.key));
   }
-  const note = [ads.length ? "" : "광고가 하나도 없었습니다 — 광고 없는 키워드이거나 네이버 화면이 바뀌었을 수 있습니다.",
+  const note = [ads.length ? "" : "광고가 하나도 없었습니다, 광고 없는 키워드이거나 네이버 화면이 바뀌었을 수 있습니다.",
     shop.error ? `쇼핑검색광고는 못 읽음(${shop.error})` : ""].filter(Boolean).join(" · ");
   stmts.push(db.prepare("UPDATE powerlink_keywords SET last_run_at=datetime('now'), last_count=?, last_error=? WHERE keyword=?").bind(ads.length, note, keyword));
-  // 한 번에 묶어 보냅니다 — 한 줄씩 보내면 키워드당 50여 번이 되어, 무료 요금제의
+  // 한 번에 묶어 보냅니다, 한 줄씩 보내면 키워드당 50여 번이 되어, 무료 요금제의
   // "한 번 실행에 DB 질의 50번" 한도에 걸려 뒤 단계(시트·푸터)가 통째로 멈춥니다.
   await db.batch(stmts);
   return { keyword, count: ads.length, shop: (shop.ads || []).length, fresh };
 }
 
-/** 일일 작업 — 등록된 키워드 전부 (scheduled.js runDaily) */
-/** 등록된 키워드를 지금 전부 읽는다 — '모든 키워드 지금 다시 수집' 버튼 · 시험용 */
+/** 일일 작업, 등록된 키워드 전부 (scheduled.js runDaily) */
+/** 등록된 키워드를 지금 전부 읽는다, '모든 키워드 지금 다시 수집' 버튼 · 시험용 */
 export async function runPowerlinkCollect(env, { fetcher, today = kstToday() } = {}) {
   const db = env.DB;
   const kws = (await listKeywords(db)).slice(0, MAX_KEYWORDS);
@@ -378,17 +378,17 @@ export async function runPowerlinkCollect(env, { fetcher, today = kstToday() } =
   return { keywords: kws.length, ok: out.filter((o) => !o.error).length, fresh: out.reduce((s, o) => s + (o.fresh || 0), 0) };
 }
 
-/** 5분 크론 — 오늘(KST) 아직 안 읽은 키워드를 몇 개씩 읽는다. 09시 전에는 쉰다. */
+/** 5분 크론, 오늘(KST) 아직 안 읽은 키워드를 몇 개씩 읽는다. 09시 전에는 쉰다. */
 export async function runKeywordTick(env, { fetcher, nowMs = Date.now(), limit = KEYWORDS_PER_TICK } = {}) {
   const db = env.DB;
   await cleanDaumJunk(db).catch(() => 0);
   const today = kstToday(nowMs);
   // 09시 전에는 '지금 다시 모으기' 로 비워 둔 것(last_run_at='')만 읽는다
   const early = new Date(nowMs + 9 * 3600e3).getUTCHours() < START_HOUR_KST;
-  // last_run_at 은 UTC 로 적힌다 — 9시간 더해 한국 날짜로 비교한다
+  // last_run_at 은 UTC 로 적힌다, 9시간 더해 한국 날짜로 비교한다
   // 키워드가 하루 능력보다 많으면 '오늘 안 읽은 것' 이 아니라 '한 바퀴(cycle 일) 동안 안 읽은 것' 을 오래된 순으로 읽는다
   // D1 읽기를 아끼려고: 키워드 수(주기 계산용)는 한 시간에 한 번만 세고, 읽을 차례는 색인(last_run_at)에서 앞의 몇 줄만 본다.
-  // '한국 날짜 ≤ 오늘 − 주기' 는 'UTC 시각 < (오늘 − 주기 + 1)일 한국 0시' 와 같다 — 함수를 씌우지 않아야 색인을 탄다.
+  // '한국 날짜 ≤ 오늘 − 주기' 는 'UTC 시각 < (오늘 − 주기 + 1)일 한국 0시' 와 같다, 함수를 씌우지 않아야 색인을 탄다.
   const CYC = "powerlink_kw_cycle";
   let cyc = {}; try { cyc = JSON.parse((await D.getSetting(db, CYC)) || "{}") || {}; } catch {}
   if (!cyc.at || nowMs - Date.parse(cyc.at) >= 3600e3) {
@@ -404,10 +404,10 @@ export async function runKeywordTick(env, { fetcher, nowMs = Date.now(), limit =
   return { keywords: due.length, ok: out.filter((o) => !o.error).length, fresh: out.reduce((s, o) => s + (o.fresh || 0), 0) };
 }
 
-/** '모든 키워드 지금 다시 수집' — 한꺼번에 읽지 않고, 5분 크론이 다시 집어 가도록 표시만 한다 */
+/** '모든 키워드 지금 다시 수집', 한꺼번에 읽지 않고, 5분 크론이 다시 집어 가도록 표시만 한다 */
 export const requeueAll = (db) => D.run(db, "UPDATE powerlink_keywords SET last_run_at=''");
 
-/** 일일 작업 — 오래된 순위 원본만 지운다(수집은 5분 크론이 나눠서 한다) */
+/** 일일 작업, 오래된 순위 원본만 지운다(수집은 5분 크론이 나눠서 한다) */
 export const purgeHits = (env, today = kstToday()) =>
   D.run(env.DB, "DELETE FROM powerlink_hits WHERE day < date(?, ?)", today, `-${KEEP_HITS_DAYS} days`);
 
@@ -425,10 +425,10 @@ export async function listAds(db, { keyword = "", onlyNew = false, inquiry = fal
   const rows = await D.all(db, `SELECT a.* FROM powerlink_ads a ${where.length ? "WHERE " + where.join(" AND ") : ""}
     ORDER BY a.last_seen DESC, a.days DESC, a.name LIMIT ?`, ...args, limit);
   if (!rows.length) return rows;
-  // 가장 최근에 본 날의 키워드별 순위를 붙인다 — 보여 줄 업체 것만, 90개씩 나눠 묻는다
+  // 가장 최근에 본 날의 키워드별 순위를 붙인다, 보여 줄 업체 것만, 90개씩 나눠 묻는다
   // (쌓인 순위 전체를 읽지 않는다. D1 은 한 질의에 값을 100개까지만 받는다)
   const by = new Map();
-  // 많이 보여 줄 때(시트 · 내보내기)는 한 번에 묻는다 — 90개씩 나누면 4천 곳에 45번이 되어, 무료 요금제의
+  // 많이 보여 줄 때(시트 · 내보내기)는 한 번에 묻는다, 90개씩 나누면 4천 곳에 45번이 되어, 무료 요금제의
   // '한 번 실행에 D1 질의 50번' 한도를 이것만으로 넘겼다(12-07: 시트가 00:11 뒤로 멈춤). 읽는 줄 수는 같다(광고주 표 + 그날 순위).
   if (rows.length > 900) {
     const want = new Set(rows.map((r) => r.key));
@@ -455,7 +455,7 @@ export async function counts(db, today = kstToday()) {
 }
 
 // ---- 같은 업체 한 줄로 ----
-/** 사업자등록번호가 같은 줄을 한 줄로 합친다 — 한 회사가 홈페이지 주소를 여러 개 쓰며 광고하는 경우
+/** 사업자등록번호가 같은 줄을 한 줄로 합친다, 한 회사가 홈페이지 주소를 여러 개 쓰며 광고하는 경우
  *  (실측 12-06: 사업자번호 797줄 중 서로 다른 번호 738개 · 최대 8개 주소). 영업이 같은 곳에 두 번 연락하지 않게.
  *  대표 줄은 이메일이 있는 줄 → 먼저 온 줄(최근에 본 순). 빈 칸은 같은 업체 다른 줄에서 채우고,
  *  나머지 주소는 sameBizUrls 에 모은다. 사업자번호가 없는 줄은 그대로 둔다. 순서는 대표 줄 자리 그대로. */
@@ -498,21 +498,21 @@ export function toCsvRows(rows, { safe = false } = {}) {
   const fix = (v) => { const t = String(v ?? ""); return safe && /^[=+\-@\t]/.test(t) ? "'" + t : t; };
   return [head, ...body].map((r) => r.map(fix));
 }
-// '동의 요청 대상' 탭 — 맨 앞에 '동의' 칸을 둔다. 이 칸에 아무 표시나 하면(범위 드래그 가능) 그 줄을 수집 동의로 처리한다.
+// '동의 요청 대상' 탭, 맨 앞에 '동의' 칸을 둔다. 이 칸에 아무 표시나 하면(범위 드래그 가능) 그 줄을 수집 동의로 처리한다.
 // 우리가 1시간마다 다시 쓰되, 다시 쓰기 **전에** 표시한 줄을 먼저 읽어 처리한다(powerlinkSheet.js). 처리된 표시는 지워진다.
 export const NEED_CONSENT_HEAD = ["동의 (이 칸에 O 등 아무 표시 · 여러 줄 드래그 가능)", "업체명", "홈페이지", "사업자등록번호", "하단 읽은 날"];
 export function needConsentRows(rows) {
   const fix = (v) => { const t = String(v ?? ""); return /^[=+\-@\t]/.test(t) ? "'" + t : t; };
   return [NEED_CONSENT_HEAD, ...rows.map((r) => ["", r.name, r.url, r.biz_no, String(r.footer_at || "").slice(0, 10)].map(fix))];
 }
-// '연락 가능 업체' 탭 — 깔끔한 연락 목록(이메일 있는 곳만). 영업에 바로 쓰는 한 장.
+// '연락 가능 업체' 탭, 깔끔한 연락 목록(이메일 있는 곳만). 영업에 바로 쓰는 한 장.
 // ---- 부를 이름(메일 · 전화 호칭) ----
 // 광고에 쓴 업체명은 광고 문구인 경우가 많다('100만구독설비', '1천만원 지원, b;eat', '가장맛있는치킨창업').
 // 그래서 ① 홈페이지 하단의 상호(법에 따라 공개하는 진짜 이름)를 먼저, ② 없으면 광고 업체명이 이름처럼 보일 때만,
-// ③ 둘 다 아니면 빈칸 — 빈칸이면 '담당자님' 으로 부른다.
+// ③ 둘 다 아니면 빈칸, 빈칸이면 '담당자님' 으로 부른다.
 const CORP = /\(\s*(주|유|사|재|합|의)\s*\)|㈜|주식회사|유한회사|유한책임회사|합자회사|합명회사|사단법인|재단법인|농업회사법인|영농조합법인|협동조합/g;
 const AD_COPY = /(\d|%|!|\?|,|;|·|\||\/|~|창업|지원|무료|할인|최저|최대|1위|이벤트|특가|상담|가맹|모집|문의|전문|추천|가격|비용|견적|싼곳|잘하는|맛있는|빠른|저렴|당일|무이자|무사고|공식|본사|직영)/;
-/** 제휴 문의 칸에 내보내도 되는 주소인가 — 카드 혜택 · 이벤트 · 상품 · 후기 · 뉴스 화면은 창구가 아니다.
+/** 제휴 문의 칸에 내보내도 되는 주소인가, 카드 혜택 · 이벤트 · 상품 · 후기 · 뉴스 화면은 창구가 아니다.
  *  예전에 잘못 저장된 값(30일 뒤에야 다시 읽는다)도 시트에 나가기 전에 여기서 거른다. */
 const BAD_INQUIRY = /(card|event|product[-_]?review|product_view|shopdetail|goods_view|newsroom|\/news\/|\/review|\/industry\/\d{4}\/)/i;
 export const inquiryOk = (u) => !!u && !BAD_INQUIRY.test(String(u));
@@ -527,7 +527,7 @@ export function callName(r) {
 }
 export const contactHead = () => ["업체명", "부를 이름(빈칸이면 '담당자님')", "홈페이지", `이메일 (${EMAIL_WARN})`, "이메일 출처", "대표 전화", "제휴·가맹 문의 페이지", "영업 상태(국세청)", "최근 노출 키워드(순위)", "같은 이메일의 다른 업체"];
 /** 연락 목록은 **이메일 한 개 = 한 줄**. 한 사람이 업체 이름 · 홈페이지를 여러 개 돌리며 광고하는 경우가 있다
- *  (12-06 시트: 꽃배달 4곳이 같은 메일 — 사업자번호가 다르거나 없어 mergeSameBiz 로는 안 묶였다).
+ *  (12-06 시트: 꽃배달 4곳이 같은 메일, 사업자번호가 다르거나 없어 mergeSameBiz 로는 안 묶였다).
  *  그대로 두면 영업이 같은 사람에게 네 번 연락한다. 대표 줄은 먼저 온 줄(최근에 본 순), 나머지는 '이름 주소' 로 맨 끝 칸에.
  *  전화 · 영업 상태 등은 대표 줄 것만 쓴다(다른 사업자 것이 섞이지 않게). 이메일 없는 줄은 그대로 둔다. */
 export function mergeSameEmail(rows) {
@@ -559,22 +559,22 @@ export function toCsv(rows, { bom = true } = {}) {
 // ---- 홈페이지 하단(푸터) 사업자 정보 ----
 // 광고주 홈페이지 첫 화면 하나를 열어, 법에 따라 하단에 공개하게 돼 있는 사업자 정보만 뽑는다
 // (상호 · 대표자 · 사업자등록번호 · 주소 · 대표 전화 · 통신판매업 신고번호 · 제휴/가맹 문의 페이지).
-// 이메일: 동의하지 않은 곳은 주소를 저장하지 않는다 — 정보통신망법 제50조의2(운영자 사전 동의 없는 이메일 자동 수집 금지).
-//   대신 하단에 이메일이 '있는지' 만 표시한다(footer_has_email) — 동의를 먼저 받을 곳을 고르는 데 쓴다(2026-12-05 대표).
-//   **수집 동의를 받은 곳**(powerlink_consent — 시트 '수집 동의' 탭)만 하단 이메일 주소를 읽어 email_source='footer_consent' 로 저장한다.
+// 이메일: 동의하지 않은 곳은 주소를 저장하지 않는다, 정보통신망법 제50조의2(운영자 사전 동의 없는 이메일 자동 수집 금지).
+//   대신 하단에 이메일이 '있는지' 만 표시한다(footer_has_email), 동의를 먼저 받을 곳을 고르는 데 쓴다(2026-12-05 대표).
+//   **수집 동의를 받은 곳**(powerlink_consent, 시트 '수집 동의' 탭)만 하단 이메일 주소를 읽어 email_source='footer_consent' 로 저장한다.
 // 다른 칸에 @ 가 섞여 들어오면 지운다.
 // 네이버를 부르는 일일 작업과 겹치지 않게 5분 크론에서 몇 곳씩 나눠 연다(하위 요청 한도 · 상대 서버 부담).
-export const FOOTER_PER_TICK = 8;     // (예전 방식) 5분마다 여는 홈페이지 수 — 테스트 · 수동 호출에서 limit 로 쓴다
+export const FOOTER_PER_TICK = 8;     // (예전 방식) 5분마다 여는 홈페이지 수, 테스트 · 수동 호출에서 limit 로 쓴다
 // 5분마다 밖으로 여는 횟수(페이지 수)의 상한. 예전에는 '8곳 × 한 곳에 4번' 을 미리 떼어 두었는데 대부분 1~2번이면 끝나
-// 남는 몫이 버려졌다. 이제 32번을 여러 곳이 나눠 쓴다 — 같은 부담으로 더 많은 곳을 읽는다(한 곳은 여전히 최대 4번).
+// 남는 몫이 버려졌다. 이제 32번을 여러 곳이 나눠 쓴다, 같은 부담으로 더 많은 곳을 읽는다(한 곳은 여전히 최대 4번).
 export const FOOTER_TICK_FETCHES = 32;
-// 5분 웹훅 차례는 키워드(네이버 · 쇼핑 · 다음 = 키워드당 3번 × 4) · 이메일 조회도 같은 50번 안에서 쓴다 — 하단 읽기 몫을 줄인다.
+// 5분 웹훅 차례는 키워드(네이버 · 쇼핑 · 다음 = 키워드당 3번 × 4) · 이메일 조회도 같은 50번 안에서 쓴다, 하단 읽기 몫을 줄인다.
 // (하단만 읽는 차례는 32번 그대로)
 export const FOOTER_SHARED_TICK_FETCHES = 20;
 export const FOOTER_MAX_SITES = 24;   // 한 차례에 여는 곳 수의 상한(시간이 너무 길어지지 않게)
 export const FOOTER_LAST_KEY = "powerlink_footer_last_at";
 export const FOOTER_REFRESH_DAYS = 30; // 한 번 읽은 곳은 30일 뒤에 다시 본다
-export const FOOTER_RETRY_DAYS = 3;    // 잠깐 안 열렸던 곳(시간 초과 · 서버 오류 · 요청 몰림)은 3일 뒤에 다시 — 실측 12-06: 약 50곳
+export const FOOTER_RETRY_DAYS = 3;    // 잠깐 안 열렸던 곳(시간 초과 · 서버 오류 · 요청 몰림)은 3일 뒤에 다시, 실측 12-06: 약 50곳
 const FOOTER_MAX_BYTES = 1_500_000;
 
 const BLOCKED = /^(localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[|::1|metadata\.|.*\.local$|.*\.internal$)/i;
@@ -592,15 +592,15 @@ export function publicWebUrl(raw) {
 const NOT_HOMEPAGE = /(^|\.)(naver\.com|naver\.me|kakao\.com|instagram\.com)$/;
 export const footerTarget = (url) => { const u = publicWebUrl(url); return u && !NOT_HOMEPAGE.test(u.hostname.toLowerCase()) ? u : null; };
 
-// 네이버 플레이스 · 지도 — 업체 홈페이지가 아니라 '안내 페이지' 다. 여기엔 사업자번호가 없지만, 많은 업체가
+// 네이버 플레이스 · 지도, 업체 홈페이지가 아니라 '안내 페이지' 다. 여기엔 사업자번호가 없지만, 많은 업체가
 // '홈페이지' 링크를 달아 둔다. 그 링크(업체의 진짜 홈페이지)로 넘어가 거기 하단을 읽는다.
-// 블로그 · 카페 · 예약은 제외 — 사업자번호가 없어 네이버 호출만 버려진다.
+// 블로그 · 카페 · 예약은 제외, 사업자번호가 없어 네이버 호출만 버려진다.
 const PLACE_HOST = /(^|\.)(place\.naver\.com|map\.naver\.com)$/;
 export const placeTarget = (url) => {
   try { const u = new URL(/^https?:/i.test(String(url)) ? String(url) : "https://" + String(url)); return PLACE_HOST.test(u.hostname.toLowerCase()) ? u : null; } catch { return null; }
 };
 // 플레이스 페이지 HTML 에서 업체의 '진짜 홈페이지' 외부 주소만 고른다. 네이버/SNS/스마트스토어·대형몰은 뺀다.
-// 이름이 분명한 자리만 믿는다(homePage · website 같은 데이터 키 · '홈페이지'라고 쓰인 링크) — 아무 외부 주소나
+// 이름이 분명한 자리만 믿는다(homePage · website 같은 데이터 키 · '홈페이지'라고 쓰인 링크), 아무 외부 주소나
 // 줍지 않는다. 엉뚱한 주소를 따라가면 남의 사업자번호를 가져오기 때문이다(검산이 거르지만 1차 방어를 둔다).
 const PLACE_SKIP_HOST = /(^|\.)(naver\.com|naver\.me|kakao\.com|instagram\.com|facebook\.com|youtube\.com|youtu\.be|blog\.me|band\.us|tiktok\.com|twitter\.com|x\.com|threads\.net)$/;
 export function placeHomepage(html) {
@@ -628,29 +628,29 @@ export function placeHomepage(html) {
 const EMAILISH = /[^\s|,;:<>()]*@[^\s|,;:<>()]*/g;
 const noEmail = (s) => String(s || "").replace(EMAILISH, "").replace(/\s+/g, " ").replace(/^[\s|·,:：/-]+|[\s|·,:：/-]+$/g, "").trim();
 
-// 하단 이메일 — 업체 것이 아닌 가짜는 거른다: 그림 파일명(logo@2x.png)·사이트 제작/플랫폼 주소·발신전용 주소.
+// 하단 이메일, 업체 것이 아닌 가짜는 거른다: 그림 파일명(logo@2x.png)·사이트 제작/플랫폼 주소·발신전용 주소.
 const FOOT_EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 const NOT_EMAIL = /\.(png|jpe?g|gif|svg|webp|css|js)$|@\d+x\./i;
-// 사이트 제작 도구 · 호스팅 · 결제대행 등 '업체 연락처가 아닌' 도메인 — 2026-12-06 실측(fraud@netlify.com, help@imweb.me, godo@godo.co.kr …)
+// 사이트 제작 도구 · 호스팅 · 결제대행 등 '업체 연락처가 아닌' 도메인, 2026-12-06 실측(fraud@netlify.com, help@imweb.me, godo@godo.co.kr …)
 const PLATFORM_DOMAIN = /(^|\.)(netlify\.com|imweb\.me|imweb\.com|godo\.co\.kr|cafe24\.com|cafe24corp\.com|makeshop\.co\.kr|sixshop\.com|readdy\.ai|wix\.com|wixpress\.com|shopify\.com|squarespace\.com|weebly\.com|modoo\.at|creatorlink\.net|aboutcookies\.org|sentry\.io|google\.com|gmail-noreply)$/i;
 // 발신전용 · 자동 주소(업체 연락 대상이 아님)
 const GENERIC_LOCAL = /^(no-?reply|noreply|donotreply|mailer-daemon|postmaster|abuse|fraud|hostmaster|accessibility(\.info)?)@/i;
 function isRealContactEmail(e) {
   return FOOT_EMAIL.test(e) && !NOT_EMAIL.test(e) && !e.includes("*") && !PLATFORM_DOMAIN.test(e.split("@")[1] || "") && !GENERIC_LOCAL.test(e);
 }
-// 남의 큰 회사 주소 — 하단에 붙여 넣은 약관 · 위젯 문구에 섞여 들어온다(12-06 시트: 한 건강기기 업체 줄에 AI 회사의 개인정보 담당 주소).
+// 남의 큰 회사 주소, 하단에 붙여 넣은 약관 · 위젯 문구에 섞여 들어온다(12-06 시트: 한 건강기기 업체 줄에 AI 회사의 개인정보 담당 주소).
 // 그 회사 자기 홈페이지가 아니면 업체 연락처가 아니다.
 const FOREIGN_CORP = /(^|\.)(anthropic\.com|openai\.com|apple\.com|microsoft\.com|facebook\.com|meta\.com|amazon\.com|kakaocorp\.com|navercorp\.com|samsung\.com|youtube\.com|instagram\.com|tiktok\.com|twitter\.com|x\.com)$/i;
 const FREE_MAIL = /(^|\.)(naver\.com|gmail\.com|daum\.net|hanmail\.net|nate\.com|kakao\.com|hotmail\.com|outlook\.com|icloud\.com)$/i;
 const baseDomain = (h) => { const p = String(h || "").toLowerCase().split(".").filter(Boolean); const n = /^(co|or|ne|go|ac|re|pe|com|net|org)$/.test(p[p.length - 2] || "") && (p[p.length - 1] || "").length === 2 ? 3 : 2; return p.slice(-n).join("."); };
-/** 이 홈페이지의 연락처로 볼 수 있는 주소인가 — 남의 큰 회사 주소(그 회사 홈페이지가 아닐 때)는 아니다 */
+/** 이 홈페이지의 연락처로 볼 수 있는 주소인가, 남의 큰 회사 주소(그 회사 홈페이지가 아닐 때)는 아니다 */
 export function emailFitsSite(email, siteUrl) {
   const d = String(email || "").split("@")[1] || "";
   if (!d) return false;
   if (!FOREIGN_CORP.test(d)) return true;
   try { return baseDomain(new URL(siteUrl).hostname) === baseDomain(d); } catch { return false; }
 }
-/** 하단 이메일이 여러 개면 — 홈페이지와 같은 도메인 → 무료 메일(naver · gmail …) → 그 밖 순으로. 남의 큰 회사 주소는 뺀다 */
+/** 하단 이메일이 여러 개면, 홈페이지와 같은 도메인 → 무료 메일(naver · gmail …) → 그 밖 순으로. 남의 큰 회사 주소는 뺀다 */
 export function rankEmails(emails, siteUrl) {
   let site = ""; try { site = baseDomain(new URL(siteUrl).hostname); } catch {}
   const score = (e) => { const d = e.split("@")[1] || ""; return site && baseDomain(d) === site ? 0 : FREE_MAIL.test(d) ? 1 : 2; };
@@ -659,7 +659,7 @@ export function rankEmails(emails, siteUrl) {
 export function footerEmails(html) {
   const src = String(html || "").replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ");
   const foot = [...src.matchAll(/<footer[\s\S]*?<\/footer>/gi)].map((m) => m[0]).join(" ") || src.slice(-Math.min(src.length, 20000));
-  const deEnt = (t) => String(t).replace(/&#64;|&#x40;?|\[at\]|\(at\)/gi, "@"); // 기호 변환(@)까지 — '…&#x40;gmail.com' 같은 잔재 방지
+  const deEnt = (t) => String(t).replace(/&#64;|&#x40;?|\[at\]|\(at\)/gi, "@"); // 기호 변환(@)까지, '…&#x40;gmail.com' 같은 잔재 방지
   const text = deEnt(foot).replace(/<[^>]+>/g, " ").replace(/mailto:/gi, " ");
   const hrefs = [...foot.matchAll(/mailto:([^"'?\s>]+)/gi)].map((m) => deEnt(m[1])); // mailto 안의 엔티티도 디코드
   const cand = [...hrefs, ...(text.match(/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}/g) || [])].map((e) => e.trim().toLowerCase());
@@ -669,11 +669,11 @@ export function footerEmails(html) {
 /** HTML → 하단 사업자 정보. 찾지 못한 칸은 빈 문자열. */
 // ---- 사업자등록번호 찾기 ----
 // 하단 글자만 보면 놓치는 곳이 많다(실측: 하단을 읽은 55곳 중 23곳만 찾음). 그래서 여러 군데를 차례로 본다:
-//   ① 공정위 '사업자정보확인' 링크(…bizCommPop.do?wrkr_no=1234567890) — 한국 쇼핑몰 하단에 거의 다 있다
+//   ① 공정위 '사업자정보확인' 링크(…bizCommPop.do?wrkr_no=1234567890), 한국 쇼핑몰 하단에 거의 다 있다
 //   ② '사업자등록번호 / 사업자번호 / 등록번호 / Business License' 글자 뒤의 번호(하이픈 · 점 · 띄어쓰기 · 붙여 쓰기 · 전각 숫자 모두)
-//   ③ 화면을 스크립트로 그리는 사이트의 데이터(bizNo · businessNumber 같은 이름) — 하단 글자가 HTML 에 없는 경우
+//   ③ 화면을 스크립트로 그리는 사이트의 데이터(bizNo · businessNumber 같은 이름), 하단 글자가 HTML 에 없는 경우
 //   ④ 하단의 이름표 없는 123-45-67890
-// 어느 길로 찾았든 국세청 검산식(마지막 자리 검증)을 통과한 번호만 받는다 — 전화번호 · 주문번호 같은 엉뚱한 10자리를 거른다.
+// 어느 길로 찾았든 국세청 검산식(마지막 자리 검증)을 통과한 번호만 받는다, 전화번호 · 주문번호 같은 엉뚱한 10자리를 거른다.
 export function validBizNo(raw) {
   const d = String(raw || "").replace(/\D/g, "");
   if (d.length !== 10 || /^0{3}/.test(d)) return "";
@@ -695,11 +695,11 @@ export function findBizNo(rawHtml, footText = "") {
   for (const src of [text, raw.replace(/<[^>]+>/g, " ")])
     for (const m of src.matchAll(new RegExp(`${label}\\s*[:：.)\\]]?\\s*${NO}`, "gi"))) tries.push(m[1]);                       // ②
   for (const m of raw.matchAll(/["'](?:bizNo|bizno|biz_no|businessNo|businessNumber|business_number|bizRegNo|bizRegNum|bsnNo|corpBizNo|registrationNumber)["']\s*:\s*["']([\d\s.-]{10,14})["']/gi)) tries.push(m[1]); // ③
-  // ③-2 이름이 제각각인 스크립트 데이터(Next.js · 아임웹 · 윅스) — 'biz · business · 사업자(\uc0ac\uc5c5\uc790)' 가 든 이름 바로 뒤 40자 안의 번호만
+  // ③-2 이름이 제각각인 스크립트 데이터(Next.js · 아임웹 · 윅스), 'biz · business · 사업자(\uc0ac\uc5c5\uc790)' 가 든 이름 바로 뒤 40자 안의 번호만
   for (const m of raw.matchAll(/(?:biz|business|brn|corp_?reg|co_?regist|tax_?id|vat_?id|사업자|\\u?c0ac\\u?c5c5\\u?c790)(?:\\u[0-9a-f]{4}|[^<>\d]){0,40}?(?<!\d)(\d{3}[-.]?\d{2}[-.]?\d{5})(?!\d)/gi)) tries.push(m[1]);
   for (const m of text.matchAll(/(?<!\d)(\d{3}-\d{2}-\d{5})(?!\d)/g)) tries.push(m[1]);                                        // ④ 하단
   for (const t of tries) { const v = validBizNo(t); if (v) return v; }
-  // ⑤ 하단에서 못 찾으면 **페이지 전체**에서 '3-2-5' 를 찾는다 — 검산(validBizNo)이 가짜를 거르므로 오탐이 낮다(2026-12-06 읽기율 개선)
+  // ⑤ 하단에서 못 찾으면 **페이지 전체**에서 '3-2-5' 를 찾는다, 검산(validBizNo)이 가짜를 거르므로 오탐이 낮다(2026-12-06 읽기율 개선)
   const whole = raw.replace(/<[^>]+>/g, " ");
   for (const m of whole.matchAll(/(?<!\d)(\d{3}-\d{2}-\d{5})(?!\d)/g)) { const v = validBizNo(m[1]); if (v) return v; }
   return "";
@@ -713,7 +713,7 @@ const NOT_NAME = /[:：]|^(?:대표\s*)?(?:전화|번호|TEL|Tel|팩스|FAX|주�
 const JUNK_NAME = /^(명|상호|상호명|회사명|법인명|업체명|대표|대표자|대표이사|이사|성명|번호|주소|자|님|사업자|사업자명|정보|확인|-)$/;
 const strip = (v) => String(v || "")
   .replace(/\[?사업자\s*정보\s*확인\]?/g, " ")
-  // 괄호로 감싼 이름표('(상호)')나 맨 앞 이름표('상호 :')만 떼어 낸다 — '(주)바른' 의 괄호는 남긴다
+  // 괄호로 감싼 이름표('(상호)')나 맨 앞 이름표('상호 :')만 떼어 낸다, '(주)바른' 의 괄호는 남긴다
   .replace(/^\s*[(（\[]\s*(?:상호|상호명|회사명|법인명|업체명|대표자|대표|성명)\s*[)）\]]\s*[:：.]?\s*/, "")
   .replace(/^\s*(?:상호명|상호|회사명|법인명|업체명|대표자|성명)\s*[:：]\s*/, "")
   .replace(/^\s*[:：]\s*/, "")
@@ -737,7 +737,7 @@ export function tidyFooter(info) {
 export function parseFooter(html, pageUrl = "") {
   const rawHtml = String(html || "");
   const src = rawHtml.replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ");
-  // <footer> 가 있으면 그 안만, 없으면 문서 끝 쪽(하단)만 본다 — 본문의 엉뚱한 숫자를 줍지 않게
+  // <footer> 가 있으면 그 안만, 없으면 문서 끝 쪽(하단)만 본다, 본문의 엉뚱한 숫자를 줍지 않게
   const foot = [...src.matchAll(/<footer[\s\S]*?<\/footer>/gi)].map((m) => m[0]).join(" | ")
     || src.slice(-Math.min(src.length, 20000));
   const text = foot
@@ -753,14 +753,14 @@ export function parseFooter(html, pageUrl = "") {
   };
   const bizNo = findBizNo(rawHtml, text);
   const phone = (text.match(/(?:대표\s*(?:전화|번호)|고객\s*센터|전화(?:번호)?|TEL|Tel|T)\s*[:：.]?\s*((?:0\d{1,2}|1[5-9]\d{2})[-.)\s]?\d{3,4}(?:[-.\s]?\d{4})?)/) || [])[1] || "";
-  // 제휴 · 가맹 · 입점 문의 페이지 — 업체가 스스로 제안을 받겠다고 연 창구
+  // 제휴 · 가맹 · 입점 문의 페이지, 업체가 스스로 제안을 받겠다고 연 창구
   let inquiry = "";
   for (const m of src.matchAll(/<a\b[^>]*href\s*=\s*["']([^"'#][^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
     const label = m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
     if (!/(제휴|가맹|창업\s*문의|입점|파트너|협력|B2B|광고\s*문의)/i.test(label) || /^mailto:|^tel:|^javascript:/i.test(m[1])) continue;
-    // 메뉴 이름은 짧다 — 긴 글자(상품명 · 후기 제목에 '파트너' 가 섞인 것)와 상품 · 후기 페이지는 창구가 아니다
+    // 메뉴 이름은 짧다, 긴 글자(상품명 · 후기 제목에 '파트너' 가 섞인 것)와 상품 · 후기 페이지는 창구가 아니다
     // (12-06 시트: 상품 후기 글 · 상품 상세 화면이 '제휴 문의 페이지' 로 들어가 있었다)
-    // '제휴카드 · 제휴 혜택 · 이벤트' 는 고객용 할인 안내다 — 업체가 제안을 받는 창구가 아니다(12-06 시트: 카드 혜택 화면이 많이 들어와 있었다)
+    // '제휴카드 · 제휴 혜택 · 이벤트' 는 고객용 할인 안내다, 업체가 제안을 받는 창구가 아니다(12-06 시트: 카드 혜택 화면이 많이 들어와 있었다)
     if (/(카드|혜택|이벤트|할인|프로모션|쿠폰)/.test(label)) continue;
     if (label.length > 15 || !inquiryOk(m[1]) || /(product\/detail|\/product\/[^/]+\/\d)/i.test(m[1])) continue;
     try { const u = publicWebUrl(new URL(m[1].replace(/&amp;/g, "&"), pageUrl || undefined)); if (u) { inquiry = u.toString().slice(0, 300); break; } } catch {}
@@ -768,7 +768,7 @@ export function parseFooter(html, pageUrl = "") {
   const emails = footerEmails(rawHtml);
   return tidyFooter({
     has_email: emails.length > 0,
-    emails, // 호출부가 동의한 곳에서만 쓴다 — 그 외에는 저장하지 않는다
+    emails, // 호출부가 동의한 곳에서만 쓴다, 그 외에는 저장하지 않는다
     biz_name: grab("상호|회사명|법인명|업체명|사업자명", "[^|]{2,40}?", 40),
     ceo: grab("대표자|대표이사|대표", "[가-힣A-Za-z]{1,10}(?:\\s?[,·/]\\s?[가-힣A-Za-z]{1,10})?", 30),
     biz_no: bizNo,
@@ -776,13 +776,13 @@ export function parseFooter(html, pageUrl = "") {
     phone: noEmail(phone).replace(/\s/g, "-").slice(0, 20),
     mail_order_no: grab("통신판매업\\s*신고(?:번호)?|통신판매\\s*신고(?:번호)?", "[^|]{4,40}?", 40),
     inquiry_url: inquiry,
-    // 번호를 못 찾았을 때 '왜'인지 진단하려고 남기는 하단 본문 표본 — 이메일은 지운다(noEmail, 정보통신망법).
+    // 번호를 못 찾았을 때 '왜'인지 진단하려고 남기는 하단 본문 표본, 이메일은 지운다(noEmail, 정보통신망법).
     // 저장은 호출부(runFooterFill)가 '아무것도 못 찾았을 때'만 한다. 이메일이 지워지므로 저장되는 칸에 @ 가 없다.
     foot_sample: noEmail(text).slice(0, 200),
   });
 }
 
-// 앞 HEAD_BYTES 와 끝 TAIL_BYTES 만 남긴다 — 하단(사업자 정보)은 맨 끝에 있다.
+// 앞 HEAD_BYTES 와 끝 TAIL_BYTES 만 남긴다, 하단(사업자 정보)은 맨 끝에 있다.
 // 실측(12-06): 아임웹 등으로 만든 사이트는 한 페이지가 2~3MB 라, 앞 1.5MB 만 읽으면 하단이 잘려 사업자번호를 못 찾았다.
 const FOOTER_HEAD_BYTES = 300_000, FOOTER_TAIL_BYTES = 1_200_000, FOOTER_READ_LIMIT = 8_000_000;
 const joinBytes = (chunks, n) => { const buf = new Uint8Array(n); let o = 0; for (const c of chunks) { buf.set(c, o); o += c.byteLength; } return buf; };
@@ -811,14 +811,14 @@ async function readCapped(res) {
   return total <= headN + tailN ? dec(joinBytes([h, t], headN + tailN)) : dec(h) + "\n" + dec(t);
 }
 
-/** 홈페이지 하나를 연다 — 다른 곳으로 넘기는 경우(리다이렉트)도 한 단계씩 같은 검사를 거친다. */
-// 한 홈페이지에 여는 횟수(넘겨 주기 포함) — 5분 한 번에 밖으로 부르는 횟수를 무료 한도(50) 아래로 두려는 것
+/** 홈페이지 하나를 연다, 다른 곳으로 넘기는 경우(리다이렉트)도 한 단계씩 같은 검사를 거친다. */
+// 한 홈페이지에 여는 횟수(넘겨 주기 포함), 5분 한 번에 밖으로 부르는 횟수를 무료 한도(50) 아래로 두려는 것
 export const FOOTER_FETCH_BUDGET = 4;
 
-// 보통 브라우저가 보내는 머리말 — 머리말이 빈약하면 403 으로 막는 홈페이지가 있다(실측 12-06: 27곳)
+// 보통 브라우저가 보내는 머리말, 머리말이 빈약하면 403 으로 막는 홈페이지가 있다(실측 12-06: 27곳)
 const PAGE_HEADERS = { "user-agent": UA, "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
   "accept-language": "ko-KR,ko;q=0.9,en;q=0.8", "upgrade-insecure-requests": "1" };
-// 넘겨 줄 때 받은 쿠키를 다음 요청에 돌려준다 — "쿠키를 심고 같은 주소로 다시" 넘기는 사이트가
+// 넘겨 줄 때 받은 쿠키를 다음 요청에 돌려준다, "쿠키를 심고 같은 주소로 다시" 넘기는 사이트가
 // 쿠키 없이는 끝없이 넘기기만 한다(실측 12-06 '넘겨 주기가 너무 많음' 12곳의 흔한 원인).
 function keepCookies(jar, res) {
   const list = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [res.headers.get("set-cookie") || ""];
@@ -840,7 +840,7 @@ async function fetchPage(u, budget) {
       res = await fetch(u.toString(), { redirect: "manual", signal: AbortSignal.timeout(8000), headers });
     } catch (e) {
       const msg = String(e && e.message || e);
-      // Cloudflare 한 번 실행에 밖으로 부르는 횟수(무료 50번)를 다 쓴 것 — 그 홈페이지 잘못이 아니다(실측 12-06: 5곳이 이걸로 '접속 실패')
+      // Cloudflare 한 번 실행에 밖으로 부르는 횟수(무료 50번)를 다 쓴 것, 그 홈페이지 잘못이 아니다(실측 12-06: 5곳이 이걸로 '접속 실패')
       if (/too many subrequests/i.test(msg)) return { error: "넘겨 주기가 너무 많음", outOfBudget: true, platformLimit: true };
       return { error: `접속 실패: ${msg.slice(0, 60)}` };
     }
@@ -852,7 +852,7 @@ async function fetchPage(u, budget) {
     }
     if (!res.ok) return { error: `응답 ${res.status}` };
     if (!/html/i.test(res.headers.get("content-type") || "text/html")) return { error: "웹페이지가 아님" };
-    // 본문을 읽는 도중에도 시간 초과가 난다(같은 8초 타이머) — 여기서 잡지 않으면 하단 읽기 한 차례 전체가 멈추고,
+    // 본문을 읽는 도중에도 시간 초과가 난다(같은 8초 타이머), 여기서 잡지 않으면 하단 읽기 한 차례 전체가 멈추고,
     // 그 곳이 기록되지 않아 다음 차례에 또 맨 앞에서 같은 일이 되풀이된다(실측 12-06 실시간 기록: "aborted due to timeout").
     try { return { html: await readCapped(res), url: u }; }
     catch (e) { return { error: `접속 실패: 읽는 중 ${String(e && e.message || e).slice(0, 50)}` }; }
@@ -861,12 +861,12 @@ async function fetchPage(u, budget) {
 
 /** 첫 화면에 사업자번호(또는 이메일)가 없을 때 한 번 더 열어 볼 같은 사이트의 페이지.
  *   프레임 · 자동 이동 → (이메일이 없으면) 개인정보처리방침 · 고객센터 · 문의 → 회사소개 · 약관 · 사업자정보 → 상위 도메인 순.
- *   wantEmail=true 면 **개인정보처리방침**을 먼저 노린다 — 한국 사이트는 개인정보보호책임자 이메일을 거기 거의 다 싣는다. */
+ *   wantEmail=true 면 **개인정보처리방침**을 먼저 노린다, 한국 사이트는 개인정보보호책임자 이메일을 거기 거의 다 싣는다. */
 export function nextPageFor(html, pageUrl, { wantEmail = false } = {}) {
   const base = new URL(pageUrl);
   const same = (href) => { try { const u = publicWebUrl(new URL(String(href).replace(/&amp;/g, "&"), base).toString()); return u && u.hostname.replace(/^www\./, "") === base.hostname.replace(/^www\./, "") && u.toString() !== base.toString() ? u : null; } catch { return null; } };
   const h = String(html || "");
-  // 옛날식 프레임 사이트 · <meta refresh> — 첫 화면이 껍데기뿐인 경우
+  // 옛날식 프레임 사이트 · <meta refresh>, 첫 화면이 껍데기뿐인 경우
   for (const m of h.matchAll(/<(?:frame|iframe)\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)) { const u = same(m[1]); if (u) return u; }
   const refresh = h.match(/<meta[^>]+http-equiv\s*=\s*["']?refresh["']?[^>]*content\s*=\s*["'][^"']*url\s*=\s*([^"'>\s]+)/i);
   if (refresh) { const u = same(refresh[1]); if (u) return u; }
@@ -878,14 +878,14 @@ export function nextPageFor(html, pageUrl, { wantEmail = false } = {}) {
     .map((m) => ({ href: m[1], label: m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, "") }))
     .filter((x) => !/^javascript:|^mailto:|^tel:/i.test(x.href));
   for (const re of order) for (const x of links) if (re.test(x.label)) { const u = same(x.href); if (u) return u; }
-  // landing.브랜드.co.kr 처럼 하위 주소의 광고 페이지 — 본 사이트 첫 화면
+  // landing.브랜드.co.kr 처럼 하위 주소의 광고 페이지, 본 사이트 첫 화면
   const parts = base.hostname.split(".");
   const root = parts.length > 2 && !/^www$/.test(parts[0]) ? parts.slice(/\.(co|or|go|ne|re|pe)\.kr$/.test(base.hostname) ? -3 : -2).join(".") : "";
   if (root && root !== base.hostname) { const u = publicWebUrl(`https://${root}/`); if (u) return u; }
   return null;
 }
 
-/** 홈페이지 하나를 연다 — 넘겨 주기(리다이렉트)도 한 단계씩 같은 검사. 사업자번호가 없으면 같은 사이트의 한 페이지를 더 본다. */
+/** 홈페이지 하나를 연다, 넘겨 주기(리다이렉트)도 한 단계씩 같은 검사. 사업자번호가 없으면 같은 사이트의 한 페이지를 더 본다. */
 export async function fetchFooter(url, { budget: shared } = {}) {
   let u = footerTarget(url);
   const place = u ? null : placeTarget(url);               // 플레이스/지도면 업체 홈페이지를 먼저 찾아 그리로 넘어간다
@@ -897,7 +897,7 @@ export async function fetchFooter(url, { budget: shared } = {}) {
       const pg = await fetchPage(place, budget);
       if (pg.error) return { error: pg.error, outOfBudget: !!pg.outOfBudget };
       const hp = placeHomepage(pg.html);
-      if (!hp) {   // 홈페이지 링크를 못 찾음 — 왜인지 진단 표본만 남긴다(이메일 지움, 정보통신망법 제50조의2)
+      if (!hp) {   // 홈페이지 링크를 못 찾음, 왜인지 진단 표본만 남긴다(이메일 지움, 정보통신망법 제50조의2)
         const sample = noEmail(String(pg.html).replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ")).slice(0, 150);
         return { error: ("플레이스: 업체 홈페이지 링크 없음" + (sample ? " · 표본: " + sample : "")).slice(0, 200) };
       }
@@ -905,7 +905,7 @@ export async function fetchFooter(url, { budget: shared } = {}) {
       if (!u) return { error: "플레이스 홈페이지가 공개 주소가 아님" };
     }
     const got = await readFooterPages(u, budget);
-    // 이번 차례에 남은 횟수가 모자라 끝까지 못 따라간 것 — 그 홈페이지 잘못이 아니다. 기록하지 않고 다음 차례로 미룬다.
+    // 이번 차례에 남은 횟수가 모자라 끝까지 못 따라간 것, 그 홈페이지 잘못이 아니다. 기록하지 않고 다음 차례로 미룬다.
     // (전에는 끝자락에 걸린 곳이 http→https 한 번만 넘겨도 '넘겨 주기가 너무 많음' 으로 굳었다)
     if (got.outOfBudget && (start < FOOTER_FETCH_BUDGET || got.platformLimit)) return { later: true };
     return got;
@@ -915,7 +915,7 @@ async function readFooterPages(u, budget) {
   const first = await fetchPage(u, budget);
   if (first.error) return { error: first.error, outOfBudget: !!first.outOfBudget, platformLimit: !!first.platformLimit };
   const info = parseFooter(first.html, first.url.toString());
-  // 2페이지째를 보는 조건: 사업자번호가 없거나 **이메일이 없을 때**(번호는 있고 이메일만 없는 곳이 많다 — 개인정보처리방침에 담당자 이메일이 있다).
+  // 2페이지째를 보는 조건: 사업자번호가 없거나 **이메일이 없을 때**(번호는 있고 이메일만 없는 곳이 많다, 개인정보처리방침에 담당자 이메일이 있다).
   if ((!info.biz_no || !info.emails.length) && budget.left > 0) {
     const next = nextPageFor(first.html, first.url.toString(), { wantEmail: !!info.biz_no && !info.emails.length });
     if (next) {
@@ -930,18 +930,18 @@ async function readFooterPages(u, budget) {
   return { info };
 }
 
-/** 5분 크론 — 하단 정보를 아직 안 읽었거나 오래된 광고주 몇 곳을 읽는다 (scheduled.js runCron) */
-export const FOOTER_VERSION = "7"; // 읽는 방식을 고치면 올린다 — 사업자번호를 못 찾았던 곳을 새 방식으로 한 번 더 읽는다 (5: 필터 생기기 전 저장된 가짜 이메일 소급 정리 / 6: 공공원부 포함 모든 출처로 확대 — support@imweb.me 류 / 7: 네이버 플레이스·지도는 업체 홈페이지 링크를 따라가 읽는다)
+/** 5분 크론, 하단 정보를 아직 안 읽었거나 오래된 광고주 몇 곳을 읽는다 (scheduled.js runCron) */
+export const FOOTER_VERSION = "7"; // 읽는 방식을 고치면 올린다, 사업자번호를 못 찾았던 곳을 새 방식으로 한 번 더 읽는다 (5: 필터 생기기 전 저장된 가짜 이메일 소급 정리 / 6: 공공원부 포함 모든 출처로 확대, support@imweb.me 류 / 7: 네이버 플레이스·지도는 업체 홈페이지 링크를 따라가 읽는다)
 export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fetchBudget = FOOTER_TICK_FETCHES } = {}) {
   const db = env.DB;
   if ((await D.getSetting(db, "powerlink_footer_v")) !== FOOTER_VERSION) {
     await D.run(db, `UPDATE powerlink_ads SET footer_at='' WHERE biz_no='' AND footer_at<>'' AND footer_error NOT LIKE '업체 홈페이지가 아님%'`);
-    // v7: 플레이스/지도는 이제 '업체 홈페이지 링크'를 따라가 읽는다 — 전에 '홈페이지 아님'으로 건너뛴 place/map 행만 다시 큐에 올린다.
+    // v7: 플레이스/지도는 이제 '업체 홈페이지 링크'를 따라가 읽는다, 전에 '홈페이지 아님'으로 건너뛴 place/map 행만 다시 큐에 올린다.
     // 블로그·카페·예약은 번호가 없으니 그대로 둔다(url 로 가려 네이버 호출을 아낀다).
     await D.run(db, `UPDATE powerlink_ads SET footer_at='', footer_error='' WHERE footer_error LIKE '업체 홈페이지가 아님%' AND (url LIKE '%place.naver.com%' OR url LIKE '%map.naver.com%')`);
-    // 가짜 이메일 소급 정리 — 필터(isRealContactEmail)를 안 거치고 저장된 플랫폼/발신전용/엔티티·전화번호 주소를
+    // 가짜 이메일 소급 정리, 필터(isRealContactEmail)를 안 거치고 저장된 플랫폼/발신전용/엔티티·전화번호 주소를
     // 지운다. write 경로는 email='' 만 채워서 한 번 들어온 가짜는 저절로 안 빠진다. 지우면서 footer_at 도 비워 다시 읽게 한다
-    // (그때 deEnt 가 '…&#x40;gmail.com' 같은 잔재도 복원). 2026-12-06(v6): 하단 수집뿐 아니라 '모든 출처'로 확대 —
+    // (그때 deEnt 가 '…&#x40;gmail.com' 같은 잔재도 복원). 2026-12-06(v6): 하단 수집뿐 아니라 '모든 출처'로 확대,
     // 공공원부(partner_email) 경로도 isRealContactEmail 을 안 거쳐서 support@imweb.me 같은 플랫폼 주소가 남아 있었다.
     // isRealContactEmail 은 플랫폼 도메인·발신전용(no-reply·abuse 등)·이미지·전화번호만 거르고 info@·support@ 같은
     // 정상 업체 주소는 통과시키므로 공공원부 정상 이메일은 지워지지 않는다. 지운 공공원부 건은 runEmailLookup 이 다시 묻고
@@ -958,7 +958,7 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fet
     }
     await D.setSetting(db, "powerlink_footer_v", FOOTER_VERSION);
   }
-  // D1 무료 한도(하루 읽은 줄 500만) — 5분마다 두 번 도는 곳이라 표 전체를 훑지 않는다.
+  // D1 무료 한도(하루 읽은 줄 500만), 5분마다 두 번 도는 곳이라 표 전체를 훑지 않는다.
   // ① 아직 안 읽은 곳은 부분 색인(idx_powerlink_ads_pending)에서 필요한 만큼만.
   // ② 다시 볼 곳(30일 지남 · 잠깐 안 열렸던 곳)은 표 전체를 봐야 하므로, ①이 모자랄 때만 · 한 시간에 한 번만.
   const want = (limit || FOOTER_MAX_SITES) * 3;
@@ -972,19 +972,19 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fet
       ORDER BY last_seen DESC LIMIT ?`, `-${FOOTER_REFRESH_DAYS} days`, `-${FOOTER_RETRY_DAYS} days`, want - rows.length));
   }
   const budget = { left: fetchBudget };
-  const mode = await footerMode(db); // 'contract' 면 계약으로 수집 동의 확보 — 하단 이메일을 전부 수집(운영사가 콘솔에서 켠다)
+  const mode = await footerMode(db); // 'contract' 면 계약으로 수집 동의 확보, 하단 이메일을 전부 수집(운영사가 콘솔에서 켠다)
   const consent = mode.on ? null : await consentSet(db);
   let done = 0, found = 0;
   for (const r of rows) {
     if (limit ? done >= limit : done >= FOOTER_MAX_SITES || budget.left < 1) break;
-    if (!footerTarget(r.url) && !placeTarget(r.url)) { // 블로그 · 카페 · 예약 등 — 열지 않고 표시만(번호 없음). 플레이스/지도는 fetchFooter 가 홈페이지를 찾아 읽는다
+    if (!footerTarget(r.url) && !placeTarget(r.url)) { // 블로그 · 카페 · 예약 등, 열지 않고 표시만(번호 없음). 플레이스/지도는 fetchFooter 가 홈페이지를 찾아 읽는다
       await D.run(db, "UPDATE powerlink_ads SET footer_at=datetime('now'), footer_error=? WHERE key=?", "업체 홈페이지가 아님(지도 · 블로그 등)", r.key);
       continue;
     }
     done++;
-    // 한 곳에서 무슨 일이 나도 그 곳만 기록하고 다음으로 — 차례 전체가 멈추면 같은 곳이 영원히 맨 앞에 남는다
+    // 한 곳에서 무슨 일이 나도 그 곳만 기록하고 다음으로, 차례 전체가 멈추면 같은 곳이 영원히 맨 앞에 남는다
     const got = await fetcher(r.url, { budget }).catch((e) => ({ error: `읽기 실패: ${String(e && e.message || e).slice(0, 60)}` }));
-    if (got.later) break;   // 이번 차례 횟수가 바닥 — 이 곳은 다음 차례에 처음부터
+    if (got.later) break;   // 이번 차례 횟수가 바닥, 이 곳은 다음 차례에 처음부터
     if (got.error) {
       await D.run(db, "UPDATE powerlink_ads SET footer_at=datetime('now'), footer_error=? WHERE key=?", got.error.slice(0, 80), r.key);
       continue;
@@ -1002,7 +1002,7 @@ export async function runFooterFill(env, { fetcher = fetchFooter, limit = 0, fet
       await D.run(db, "UPDATE powerlink_ads SET email=?, email_source=? WHERE key=? AND email=''", best.slice(0, 254), mode.on ? "footer_contract" : "footer_consent", r.key);
     }
   }
-  // 마지막으로 하단을 읽은 때 — 자기 점검(powerlinkHealth)이 광고주 표 전체를 훑지 않고 이 한 줄만 본다
+  // 마지막으로 하단을 읽은 때, 자기 점검(powerlinkHealth)이 광고주 표 전체를 훑지 않고 이 한 줄만 본다
   if (done) await D.setSetting(db, FOOTER_LAST_KEY, new Date().toISOString()).catch(() => {});
   return { opened: done, found, fetches: fetchBudget - budget.left };
 }
@@ -1074,41 +1074,41 @@ export async function suggestKeywords(env, seedsRaw, { fetchImpl, db } = {}) {
 
 // ---- 키워드 자동 선정 ----
 // 운영사가 업종 단어(씨앗)만 정해 두면, 매주 한 번 서버가 스스로:
-//   ① 빼기 — 자동으로 넣은 키워드 가운데 2주가 지났는데 광고가 거의 안 붙는 것(평균 5개 미만)이나 계속 실패하는 것
-//   ② 채우기 — 씨앗마다 네이버 키워드 도구에 물어 '경쟁 높음 · 광고 많이 붙는' 키워드를 목표 개수까지 넣는다
-// 사람이 직접 넣은 키워드는 절대 빼지 않는다. Claude 를 쓰지 않는다 — 판단 잣대는 아래 숫자다.
+//   ① 빼기, 자동으로 넣은 키워드 가운데 2주가 지났는데 광고가 거의 안 붙는 것(평균 5개 미만)이나 계속 실패하는 것
+//   ② 채우기, 씨앗마다 네이버 키워드 도구에 물어 '경쟁 높음 · 광고 많이 붙는' 키워드를 목표 개수까지 넣는다
+// 사람이 직접 넣은 키워드는 절대 빼지 않는다. Claude 를 쓰지 않는다, 판단 잣대는 아래 숫자다.
 export const AUTO_KEY = "powerlink_auto";
 export const AUTO_DEFAULT = {
-  // 2026-12-05 대표 "키워드도 매번 자동화로 알아서 넣어줘" — 기본이 켜짐이다(끄려면 운영사 화면에서 끈다)
+  // 2026-12-05 대표 "키워드도 매번 자동화로 알아서 넣어줘", 기본이 켜짐이다(끄려면 운영사 화면에서 끈다)
   on: true,
-  // 유어팀 제품을 살 업체가 광고하는 업종 — 모집 랜딩(프랜차이즈 본사) · 광고 대행(광고비 큰 지역 업체) · 전자계약(계약 많은 업종)
+  // 유어팀 제품을 살 업체가 광고하는 업종, 모집 랜딩(프랜차이즈 본사) · 광고 대행(광고비 큰 지역 업체) · 전자계약(계약 많은 업종)
   seeds: ["창업", "가맹", "프랜차이즈", "임플란트", "치아교정", "변호사", "인테리어", "이사", "렌탈", "학원",
     "성형외과", "탈모", "세무사", "중고차", "대출", "보험", "산후조리원", "상조", "결혼정보",
-    // 2026-12-06 대표 "병원 등 광고비 많이 쓸 업종 더 넣어줘" — 광고비(파워링크 CPC)가 큰 의료·법률 업종.
+    // 2026-12-06 대표 "병원 등 광고비 많이 쓸 업종 더 넣어줘", 광고비(파워링크 CPC)가 큰 의료·법률 업종.
     "피부과", "한의원", "요양병원", "정형외과", "라식", "모발이식", "교통사고", "이혼", "개인회생"],
   target: 220,
-  // 2026-12-06 대표 "상품 키워드도 넣어줘" — 스마트스토어가 아닌 자사 쇼핑몰이 파워링크 · 쇼핑검색광고를 많이 하는 상품군.
+  // 2026-12-06 대표 "상품 키워드도 넣어줘", 스마트스토어가 아닌 자사 쇼핑몰이 파워링크 · 쇼핑검색광고를 많이 하는 상품군.
   // 업종 키워드와 자리를 다투지 않게 따로 목표를 둔다(auto=2 로 표시).
   shopSeeds: ["화장품", "스킨케어", "건강기능식품", "영양제", "다이어트", "여성의류", "남성의류", "가방", "신발", "안경",
     "가구", "매트리스", "조명", "반려동물용품", "캠핑용품", "골프용품", "유아용품", "주방용품", "커피", "꽃배달",
     "홍삼", "유산균", "비타민", "등산복", "자전거", "침구"],
   shopTarget: 180,
 };
-export const AUTO_TRACK = { biz: 1, shop: 2 }; // powerlink_keywords.auto — 1 업종 · 2 상품
+export const AUTO_TRACK = { biz: 1, shop: 2 }; // powerlink_keywords.auto, 1 업종 · 2 상품
 // 대형몰 · 플랫폼 이름이 든 키워드(쿠팡 원피스 · 무신사 세일)는 그 몰 광고만 잔뜩 붙어 자사몰 광고주가 안 모인다
 const BIG_MALL_WORDS = /(쿠팡|무신사|지마켓|G마켓|11번가|옥션|위메프|티몬|올리브영|마켓컬리|컬리|에이블리|지그재그|29cm|오늘의집|네이버|스마트스토어|알리|테무|이마트|SSG|롯데온|하이마트|다이소)/i;
 export const excludedKeyword = (kw) => BIG_MALL_WORDS.test(String(kw || ""));
 export const AUTO_MIN_ADS = 5;        // 자동 키워드가 살아남는 평균 광고 수
 export const AUTO_GRACE_DAYS = 7;     // 넣고 이만큼은 지켜본 뒤 판단
 export const AUTO_EVERY_DAYS = 1;     // 매일 09시 일일 작업에서
-// 목표가 꽉 찼을 때 하루에 갈아 끼우는 약한 키워드 수(갈래마다). 2026-12-06 대표 "키워드도 계속 바꿔가면서" — 5 → 20.
+// 목표가 꽉 찼을 때 하루에 갈아 끼우는 약한 키워드 수(갈래마다). 2026-12-06 대표 "키워드도 계속 바꿔가면서", 5 → 20.
 // 같은 키워드만 매일 다시 읽으면 이미 본 광고주만 나온다. 약한 키워드를 빨리 비워야 새 광고주가 들어온다.
 export const AUTO_ROTATE_PER_DAY = 20;
 export const AUTO_REFILL_HOURS = 6;
-// 목표가 다 찼으면 다음 날 목표를 이만큼 늘린다(갈래마다) — 천장(MAX_KEYWORDS)까지 하루 50개씩 영구히.
+// 목표가 다 찼으면 다음 날 목표를 이만큼 늘린다(갈래마다), 천장(MAX_KEYWORDS)까지 하루 50개씩 영구히.
 export const AUTO_GROW_PER_DAY = { biz: 30, shop: 20 };   // 목표보다 키워드가 모자라면 다음 날 09시를 기다리지 않고 이 간격으로 다시 채운다
-// 연락처가 안 나오는 키워드 — 광고주 홈페이지를 충분히(CONTACT_MIN_READ 곳 이상) 읽었는데 사업자번호 비율이 이보다 낮다.
-// 2026-12-06 실측: 법무사 1/19 · 근처헬스장 2/24 · 헬스장 1/14 — 광고는 많아도 지도 · 예약 · 플랫폼 광고라 연락처가 안 나온다.
+// 연락처가 안 나오는 키워드, 광고주 홈페이지를 충분히(CONTACT_MIN_READ 곳 이상) 읽었는데 사업자번호 비율이 이보다 낮다.
+// 2026-12-06 실측: 법무사 1/19 · 근처헬스장 2/24 · 헬스장 1/14, 광고는 많아도 지도 · 예약 · 플랫폼 광고라 연락처가 안 나온다.
 export const CONTACT_MIN_READ = 8;
 export const CONTACT_MIN_RATE = 0.25;
 export const contactPoor = (k) => (k.read | 0) >= CONTACT_MIN_READ && (k.contact | 0) / (k.read | 0) < CONTACT_MIN_RATE;
@@ -1136,7 +1136,7 @@ export async function saveAutoSettings(db, { on, seeds, target, shopSeeds, shopT
   // 상품 목표는 0 도 된다(상품 키워드를 안 쓰려면 0). 두 갈래 합이 등록 상한을 넘지 않게
   const st0 = shopTarget === undefined || shopTarget === null || shopTarget === "" ? cur.shopTarget : Math.floor(Number(shopTarget));
   const st = Math.max(0, Math.min(MAX_KEYWORDS - t, Number.isFinite(st0) ? st0 : cur.shopTarget));
-  // 운영사가 적은 숫자가 새 출발점 — 그동안 늘어난 몫(grown)은 그 숫자에 이미 들어 있으니 0 으로
+  // 운영사가 적은 숫자가 새 출발점, 그동안 늘어난 몫(grown)은 그 숫자에 이미 들어 있으니 0 으로
   const { baseTarget: _b, baseShopTarget: _bs, ...curRaw } = cur;
   const next = { ...curRaw, on: !!on, seeds: words(seeds, cur.seeds), target: t, shopSeeds: words(shopSeeds, cur.shopSeeds), shopTarget: st, custom: true, grown: 0 };
   await D.setSetting(db, AUTO_KEY, JSON.stringify(next));
@@ -1152,9 +1152,9 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
   const failedLast = cfg.lastError && !cfg.lastAdded;
   if (!force && !failedLast && cfg.last && nowMs - Date.parse(cfg.last) < (AUTO_EVERY_DAYS - 0.5) * 86400e3) return { skipped: "not-due" };
   const today = kstToday(nowMs);
-  // ⓪ 늘리기 — 어제까지 두 갈래 목표가 다 찼으면 오늘 목표를 늘린다(천장까지 영구히). 못 채운 날은 그대로 둔다.
+  // ⓪ 늘리기, 어제까지 두 갈래 목표가 다 찼으면 오늘 목표를 늘린다(천장까지 영구히). 못 채운 날은 그대로 둔다.
   let grown = Math.max(0, (await rawAuto(db)).grown | 0);
-  const before = { [AUTO_TRACK.biz]: cfg.target, [AUTO_TRACK.shop]: cfg.shopTarget | 0 };   // 늘리기 전 목표 — 갈아 끼우기는 이 기준으로
+  const before = { [AUTO_TRACK.biz]: cfg.target, [AUTO_TRACK.shop]: cfg.shopTarget | 0 };   // 늘리기 전 목표, 갈아 끼우기는 이 기준으로
   if (!force || cfg.last) {
     const by = Object.fromEntries((await D.all(db, "SELECT auto, COUNT(*) AS n FROM powerlink_keywords GROUP BY auto")).map((r) => [r.auto, r.n]));
     const full = (by[AUTO_TRACK.biz] || 0) >= cfg.target && (by[AUTO_TRACK.shop] || 0) >= (cfg.shopTarget | 0);
@@ -1165,8 +1165,8 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
       Object.assign(cfg, await autoSettings(db));
     }
   }
-  // ① 빼기 — 지켜본 기간이 지난 자동 키워드 가운데, 최근 2주 하루 평균 광고 수가 적은 것
-  // 연락처 수율 — 그 키워드에 붙은 광고주 중 홈페이지를 읽은 곳(read) · 사업자번호를 얻은 곳(contact)
+  // ① 빼기, 지켜본 기간이 지난 자동 키워드 가운데, 최근 2주 하루 평균 광고 수가 적은 것
+  // 연락처 수율, 그 키워드에 붙은 광고주 중 홈페이지를 읽은 곳(read) · 사업자번호를 얻은 곳(contact)
   //   키워드마다 따로 묻지 않고(키워드 400개 × 순위 전체 = 하루 수천만 줄) 순위 표를 한 번만 훑어 묶는다.
   const stat = new Map((await D.all(db, `SELECT h.keyword,
       SUM(h.day >= date(?, ?)) * 1.0 / MAX(1, COUNT(DISTINCT CASE WHEN h.day >= date(?, ?) THEN h.day END)) AS avg_ads,
@@ -1184,7 +1184,7 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
       await removeKeyword(db, k.keyword); removed.push(k.keyword);
     }
   }
-  // 두 갈래(업종 · 상품)를 따로 채운다 — 상품 키워드는 클릭이 커서 한데 섞으면 업종 키워드 자리를 다 가져간다
+  // 두 갈래(업종 · 상품)를 따로 채운다, 상품 키워드는 클릭이 커서 한데 섞으면 업종 키워드 자리를 다 가져간다
   const tracks = [
     { auto: AUTO_TRACK.biz, seeds: cfg.seeds, target: cfg.target },
     { auto: AUTO_TRACK.shop, seeds: cfg.shopSeeds || [], target: cfg.shopTarget | 0 },
@@ -1193,7 +1193,7 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
   const added = [];
   let error = "";
   for (const tr of tracks) {
-    // ①-2 갈아 끼우기 — 목표가 이미 꽉 찼으면, 지켜본 기간이 지난 자동 키워드 중 광고가 가장 적게 붙는 몇 개를 비운다
+    // ①-2 갈아 끼우기, 목표가 이미 꽉 찼으면, 지켜본 기간이 지난 자동 키워드 중 광고가 가장 적게 붙는 몇 개를 비운다
     //      (그 자리에 더 큰 후보가 들어온다. 그래서 날마다 조금씩 광고비가 큰 쪽으로 옮겨 간다)
     const autoNow = (await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_keywords WHERE auto = ?", tr.auto)).n;
     if (tr.target > 0 && autoNow >= Math.min(tr.target, before[tr.auto] || tr.target)) {
@@ -1203,8 +1203,8 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
       for (const k of weak) { await removeKeyword(db, k.keyword); removed.push(k.keyword); dropped.add(k.keyword); }
     }
     if (!tr.target || !tr.seeds.length) continue;
-    // ② 채우기 — 씨앗: 운영사가 정한 단어 + 이 갈래에서 지금까지 광고가 가장 많이 붙은 키워드(눈덩이처럼 새 키워드를 찾아 나간다)
-    //      씨앗은 '광고가 많은' 키워드가 아니라 '연락처(사업자번호)를 얻은 광고주가 많은' 키워드 — 비슷한 업종으로 번져 나가게
+    // ② 채우기, 씨앗: 운영사가 정한 단어 + 이 갈래에서 지금까지 광고가 가장 많이 붙은 키워드(눈덩이처럼 새 키워드를 찾아 나간다)
+    //      씨앗은 '광고가 많은' 키워드가 아니라 '연락처(사업자번호)를 얻은 광고주가 많은' 키워드, 비슷한 업종으로 번져 나가게
     const strong = (await D.all(db, `SELECT h.keyword, COUNT(DISTINCT CASE WHEN a.biz_no <> '' THEN a.key END) AS c, COUNT(*) AS n FROM powerlink_hits h
         JOIN powerlink_keywords k ON k.keyword = h.keyword LEFT JOIN powerlink_ads a ON a.key = h.key
         WHERE h.day >= date(?, '-7 days') AND (k.auto = ? OR (? = 1 AND k.auto = 0)) GROUP BY h.keyword ORDER BY c DESC, n DESC LIMIT 10`, today, tr.auto, tr.auto)).map((r) => r.keyword.replace(/\s+/g, ""));
@@ -1219,7 +1219,7 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
       if (r.error) { error = r.error; break; }
       for (const k of r.list) if (!pool.has(k.keyword) || pool.get(k.keyword).spend < k.spend) pool.set(k.keyword, k);
     }
-    // 추천을 하나도 못 받았으면(열쇠 없음 · 네이버 오류 · 빈 응답) 단어 자체를 키워드로 넣는다 — 추천은 못 해도 수집은 시작되게
+    // 추천을 하나도 못 받았으면(열쇠 없음 · 네이버 오류 · 빈 응답) 단어 자체를 키워드로 넣는다, 추천은 못 해도 수집은 시작되게
     if (!pool.size) for (const seed of tr.seeds) pool.set(seed, { keyword: seed, depth: AUTO_MIN_ADS * 2, searches: 0, spend: 0 });
     // 광고비가 큰 순(클릭 × 광고 수) → 광고 수 → 검색 수. 한 번 빠진 키워드는 다시 넣지 않는다
     for (const k of [...pool.values()].sort((a, b) => (b.spend || 0) - (a.spend || 0) || b.depth - a.depth || b.searches - a.searches)) {
@@ -1229,7 +1229,7 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
       if (!r.error) { added.push(k.keyword); have.add(k.keyword); room--; }
     }
   }
-  // 저장은 원래 저장돼 있던 값 위에만 — 계산된 목표(늘어난 몫 포함)를 저장하면 다음 날 또 얹혀 두 번 늘어난다
+  // 저장은 원래 저장돼 있던 값 위에만, 계산된 목표(늘어난 몫 포함)를 저장하면 다음 날 또 얹혀 두 번 늘어난다
   const raw0 = await rawAuto(db);
   if (!raw0.custom) { delete raw0.target; delete raw0.shopTarget; delete raw0.seeds; delete raw0.shopSeeds; }   // 운영사가 정하지 않은 목표 · 씨앗은 저장하지 않는다
   const next = { ...raw0, last: new Date(nowMs).toISOString(), lastAdded: added.length, lastRemoved: removed.length, lastError: error, shopStarted: true,
@@ -1239,17 +1239,17 @@ export async function runAutoKeywords(env, { force = false, fetchImpl, nowMs = D
 }
 
 /**
- * 키워드가 하나도 없으면 하루를 기다리지 않고 지금 채운다 — 5분 크론이 부른다.
+ * 키워드가 하나도 없으면 하루를 기다리지 않고 지금 채운다, 5분 크론이 부른다.
  * 왜: 자동 선정은 09시 일일 작업에서만 돌아서, 처음 켜거나 키워드가 모두 빠지면 다음 날 09시까지 수집이 0 이었다
  * (2026-12-02~05 실측: 키워드 0 · 광고주 0 이 사흘). 확인은 1문장이고 키워드가 있으면 아무것도 안 한다.
  */
 export async function ensureKeywords(env, { fetchImpl, nowMs = Date.now() } = {}) {
-  // 5분마다 도는 곳 — 키워드를 세지 않고 '하나라도 있나' 만 본다(D1 읽기: 키워드 수 → 1줄)
+  // 5분마다 도는 곳, 키워드를 세지 않고 '하나라도 있나' 만 본다(D1 읽기: 키워드 수 → 1줄)
   const n = (await D.first(env.DB, "SELECT 1 AS n FROM powerlink_keywords LIMIT 1")) ? 1 : 0;
   const cfg = await autoSettings(env.DB);
   // 상품 갈래를 새로 켰으면(아직 한 번도 안 채움) 다음 날 09시를 기다리지 않고 지금 한 번 채운다
   const shopFirst = cfg.on && (cfg.shopTarget | 0) > 0 && !cfg.shopStarted;
-  // 목표보다 모자라면(목표를 올렸거나, 약한 키워드를 많이 뺐는데 그날 다 못 채웠으면) 6시간마다 다시 채운다 — 다음 날 09시까지 기다리지 않게
+  // 목표보다 모자라면(목표를 올렸거나, 약한 키워드를 많이 뺐는데 그날 다 못 채웠으면) 6시간마다 다시 채운다, 다음 날 09시까지 기다리지 않게
   let short = false;
   if (n > 0 && !shopFirst && cfg.on && (!cfg.last || nowMs - Date.parse(cfg.last) >= AUTO_REFILL_HOURS * 3600e3)) {
     const by = Object.fromEntries((await D.all(env.DB, "SELECT auto, COUNT(*) AS n FROM powerlink_keywords GROUP BY auto")).map((r) => [r.auto, r.n]));
@@ -1269,7 +1269,7 @@ export async function ensureKeywords(env, { fetchImpl, nowMs = Date.now() } = {}
 // - 못 찾은 번호는 유어딜이 원부에서 천천히 찾아 두므로, 하루 한 번씩 최대 7일 다시 묻는다.
 export const EMAIL_LOOKUP_URL = "https://live.ur-team.com/api/partner-email-lookup";
 export const EMAIL_BATCH = 100;      // 유어딜이 한 묶음에서 원부에 바로 묻는 수(그 이상은 대기열로 감)
-export const EMAIL_PER_DAY = 1000;   // 09시 일일 작업 — 묶음 10번
+export const EMAIL_PER_DAY = 1000;   // 09시 일일 작업, 묶음 10번
 // 7 → 2 (2026-12-06 대표 "이메일 없는 곳은 과감히 포기"). 실측: 두 번째 이후로 물어 찾은 곳이 거의 없다(최근 3시간 2회차 32곳 중 0곳).
 // 처음 묻고, 유어딜이 원부에서 늦게 찾아 둘 수 있으니 다음 날 한 번만 더 묻는다. 부분 색인 조건(email_tries < 2)과 같아야 한다.
 export const EMAIL_MAX_TRIES = 2;
@@ -1279,12 +1279,12 @@ export const EMAIL_WARN = "확인용 · 영업 메일 발송 금지";
 const EMAIL_OK = /^[^\s@<>"',;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 export const EMAIL_STATE = "powerlink_email_state";
 
-export const EMAIL_PER_TICK = 100;  // 5분마다 — 유어딜에 한 번(새로 읽은 사업자번호는 보통 몇 개)
+export const EMAIL_PER_TICK = 100;  // 5분마다, 유어딜에 한 번(새로 읽은 사업자번호는 보통 몇 개)
 
-/** 지금 물어볼 사업자번호가 있나 — 5분 크론이 열쇠를 읽기 전에 가볍게 본다 */
+/** 지금 물어볼 사업자번호가 있나, 5분 크론이 열쇠를 읽기 전에 가볍게 본다 */
 export async function emailLookupDue(db, nowMs = Date.now()) {
   const now = new Date(nowMs).toISOString().slice(0, 19).replace("T", " ");
-  // 조건을 부분 색인(idx_powerlink_ads_emailq)과 똑같이 적어야 색인만 읽는다 — 횟수는 값으로 넘기지 않고 글자로 박는다
+  // 조건을 부분 색인(idx_powerlink_ads_emailq)과 똑같이 적어야 색인만 읽는다, 횟수는 값으로 넘기지 않고 글자로 박는다
   const r = await D.first(db, `SELECT COUNT(*) AS n FROM powerlink_ads WHERE biz_no <> '' AND email = '' AND email_tries < ${EMAIL_MAX_TRIES | 0}
     AND (email_checked_at = '' OR email_checked_at < datetime(?, '-20 hours'))`, now);
   return (r && r.n) | 0;
@@ -1331,13 +1331,13 @@ export async function runEmailLookup(env, { fetchImpl = fetch, nowMs = Date.now(
     for (const m of (data && data.matches) || []) {
       const no = String(m.business_no || "").replace(/\D/g, "");
       const email = String(m.email || "").trim().slice(0, 254).toLowerCase();
-      // 공공원부 이메일도 하단 수집과 같은 필터를 거친다 — 플랫폼 주소(support@imweb.me)·발신전용·전화번호는 안 받는다.
+      // 공공원부 이메일도 하단 수집과 같은 필터를 거친다, 플랫폼 주소(support@imweb.me)·발신전용·전화번호는 안 받는다.
       // isRealContactEmail 은 info@·support@ 같은 정상 업체 주소는 통과시킨다(GENERIC_LOCAL 은 no-reply·abuse 류만).
       if (!byNo.has(no) || !EMAIL_OK.test(email) || !EMAIL_SOURCES.has(m.source) || !isRealContactEmail(email)) continue;
       for (const k of byNo.get(no)) await D.run(db, "UPDATE powerlink_ads SET email=?, email_source=? WHERE key=?", email, m.source, k);
       matched++;
     }
-    // 이번에 물은 것은 모두 '물어봄' 표시 — 못 찾았으면 내일 다시.
+    // 이번에 물은 것은 모두 '물어봄' 표시, 못 찾았으면 내일 다시.
     // 가려진 주소만 있는 곳은 다시 물어도 같으니 그만 묻는다. 유어딜이 이번에 못 물은 곳(queued)은 횟수에 세지 않는다.
     for (const no of part) for (const k of byNo.get(no)) {
       if (masked.has(no)) await D.run(db, "UPDATE powerlink_ads SET email_checked_at=?, email_masked=1, email_tries=? WHERE key=?", now, EMAIL_MAX_TRIES, k);
@@ -1350,11 +1350,11 @@ export async function runEmailLookup(env, { fetchImpl = fetch, nowMs = Date.now(
   return st;
 }
 
-// ---- 업체 DB — 사업자번호 기준으로 회사당 한 줄 ----
+// ---- 업체 DB, 사업자번호 기준으로 회사당 한 줄 ----
 // 광고주 표는 광고(홈페이지) 단위라, 한 회사가 홈페이지 여러 개로 광고하면 여러 줄이 된다.
 // 여기서는 사업자등록번호로 묶어 회사당 한 줄로 만든다(번호를 못 읽은 광고는 들어오지 않는다).
 export async function listCompanies(db, { hasEmail = false, limit = 20000 } = {}) {
-  // 연락 가능 업체(이메일 있는 곳)는 '연락처 확보순' — 하단을 가장 최근에 읽어 연락처가 잡힌 곳이 맨 위.
+  // 연락 가능 업체(이메일 있는 곳)는 '연락처 확보순', 하단을 가장 최근에 읽어 연락처가 잡힌 곳이 맨 위.
   //   (옛 '최근 본 날짜순' 은 광고 노출이 뜸한 업체가 계속 바닥에 깔려, 새로 잡힌 리드가 묻혔다.)
   // 업체 DB(이메일 유무 무관)는 종전처럼 최근 본 날짜순.
   const orderBy = hasEmail
@@ -1367,7 +1367,7 @@ export async function listCompanies(db, { hasEmail = false, limit = 20000 } = {}
       GROUP_CONCAT(ad_types, ',') AS types, MIN(first_seen) AS first_seen, MAX(last_seen) AS last_seen
     FROM powerlink_ads WHERE biz_no != '' ${hasEmail ? "AND email != ''" : ""}
     GROUP BY biz_no ORDER BY ${orderBy} LIMIT ?`, limit);
-  // 회사가 광고에 걸린 키워드 — 최근 30일, 회사마다 묻지 않고 한 번에
+  // 회사가 광고에 걸린 키워드, 최근 30일, 회사마다 묻지 않고 한 번에
   const kw = await D.all(db, `SELECT a.biz_no, h.keyword FROM powerlink_hits h JOIN powerlink_ads a ON a.key = h.key
     WHERE a.biz_no != '' AND h.day >= date('now', '-30 days') GROUP BY a.biz_no, h.keyword`);
   const by = new Map();
@@ -1402,8 +1402,8 @@ export function consented(set, url, bizNo) {
 }
 /**
  * '동의 요청 대상' 탭에서 **표시된 줄**(범위 드래그)을 한 번에 동의 처리한다. 수백~수천 개도 묶음으로 처리.
- * @param marked [{ url, biz_no }] — 동의 칸이 비어 있지 않은 줄
- * @param note 동의 근거(선택) — 이번에 들어온 전부에 같이 적는다
+ * @param marked [{ url, biz_no }], 동의 칸이 비어 있지 않은 줄
+ * @param note 동의 근거(선택), 이번에 들어온 전부에 같이 적는다
  * @returns 새로 동의로 들어온 수
  */
 export async function applyConsentMarks(db, marked, { note = "", today = kstToday() } = {}) {
@@ -1426,13 +1426,13 @@ export async function applyConsentMarks(db, marked, { note = "", today = kstToda
     const res = await D.run(db, `INSERT OR IGNORE INTO powerlink_consent (host, biz_no, consented_at, note) VALUES ${ph}`, ...args);
     added += (res && res.meta && res.meta.changes) || 0;
   }
-  // 새로 동의한 곳은 하단을 다시 읽어 이메일 주소를 가져오게 한다(이미 읽어 둔 곳도) — 표시한 줄의 정확한 주소로 묶음 예약
+  // 새로 동의한 곳은 하단을 다시 읽어 이메일 주소를 가져오게 한다(이미 읽어 둔 곳도), 표시한 줄의 정확한 주소로 묶음 예약
   const urls = [...new Set(rows.map((r) => r.url).filter(Boolean))];
   for (let i = 0; i < urls.length; i += 90) {
     const part = urls.slice(i, i + 90);
     await D.run(db, `UPDATE powerlink_ads SET footer_at='' WHERE email='' AND url IN (${part.map(() => "?").join(",")})`, ...part);
   }
-  // 사업자번호로도 한 번 더(주소가 조금 달라도 맞게) — 한 문장, 바인딩 없음
+  // 사업자번호로도 한 번 더(주소가 조금 달라도 맞게), 한 문장, 바인딩 없음
   await D.run(db, "UPDATE powerlink_ads SET footer_at='' WHERE email='' AND footer_has_email=1 AND biz_no<>'' AND replace(replace(biz_no,'-',''),' ','') IN (SELECT biz_no FROM powerlink_consent WHERE biz_no<>'')");
   return added;
 }
@@ -1477,7 +1477,7 @@ export async function collectionHealth(db, env) {
 // 운영사(대표)가 네이버 · 구글 공식 에이전시와 'DB 수집 시 수집 동의 확보' 계약을 맺은 경우에만 켠다.
 // 켜면 하단 이메일을 전부 수집한다(출처 footer_contract). 켠 사람 · 켠 날 · 계약 근거를 함께 기록해 둔다(책임 소재).
 // 끄면 다시 '수집 동의' 목록에 있는 곳만 모은다. 이미 모은 주소는 지우지 않는다(끌 때 지우려면 운영사가 따로).
-// ⚠️ 이 이메일로도 동의 없이 광고 메일을 보내는 것은 별개로 정보통신망법 제50조(수신 동의) 위반이다 — '확인용 · 발송 금지' 표시는 유지.
+// ⚠️ 이 이메일로도 동의 없이 광고 메일을 보내는 것은 별개로 정보통신망법 제50조(수신 동의) 위반이다, '확인용 · 발송 금지' 표시는 유지.
 export const FOOTER_MODE_KEY = "powerlink_footer_mode";
 export async function footerMode(db) {
   let v = {}; try { v = JSON.parse((await D.getSetting(db, FOOTER_MODE_KEY)) || "{}"); } catch {}

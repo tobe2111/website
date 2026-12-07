@@ -1,4 +1,4 @@
-// 공지 여러 건을 한 번에 — 지우기·상단 고정.
+// 공지 여러 건을 한 번에, 지우기·상단 고정.
 //
 // 예전에는 공지를 지우려면 한 건씩 펼쳐 삭제 단추를 눌러야 했다. 지난 행사 안내 열 건을
 // 치우는 데 열 번을 눌러야 하니 결국 아무도 안 치우고, 손님이 보는 공지 목록에는
@@ -101,7 +101,7 @@ test("콘솔에 표와 도구줄이 있고, 새 공지 폼은 접혀 있다", as
 
 // ── 행사도 같은 방식 ──
 // 공지만 표로 바꾸고 바로 옆 행사는 옛 방식으로 두면, 한 화면에 두 가지 조작법이 섞인다.
-test("행사도 고른 것만 한 번에 지운다 — 참가 신청도 함께", async () => {
+test("행사도 고른 것만 한 번에 지운다, 참가 신청도 함께", async () => {
   const env = makeEnv(); const { a } = await seed(env);
   const e1 = await D.createEvent(env.DB, { associationId: a.id, title: "가을 축제", event_date: "2026-10-01", place: "골목 광장" });
   const e2 = await D.createEvent(env.DB, { associationId: a.id, title: "대청소", event_date: "2026-10-08", place: "입구" });
@@ -121,14 +121,14 @@ test("남의 상인회 행사는 번호를 보내도 지워지지 않는다", as
   assert.equal((await D.listEvents(env.DB, other.id)).length, 1, "남의 상인회 행사가 지워지면 안 된다");
 });
 
-test("공지와 행사가 같은 조작법을 쓴다 — 한 화면에 두 방식이 섞이지 않게", async () => {
+test("공지와 행사가 같은 조작법을 쓴다, 한 화면에 두 방식이 섞이지 않게", async () => {
   const env = makeEnv(); const { a } = await seed(env);
   await D.createEvent(env.DB, { associationId: a.id, title: "가을 축제", event_date: "2026-10-01" });
   const j = await login(env);
   const html = await (await get(env, j, "/t/bb/admin")).text();
   assert.match(html, /form="noticeBulk"/, "공지 표");
   assert.match(html, /form="eventBulk"/, "행사도 같은 표");
-  // 콘텐츠 탭 안(공지·행사)만 본다 — 팝업·문의함은 아직 옛 목록을 쓰고, 그건 이번 범위가 아니다
+  // 콘텐츠 탭 안(공지·행사)만 본다, 팝업·문의함은 아직 옛 목록을 쓰고, 그건 이번 범위가 아니다
   const tab = html.slice(html.indexOf('id="p-content"'), html.indexOf('id="p-popup-wrap"'));
   assert.doesNotMatch(tab, /class="admin-mini-list"/, "공지·행사에 옛 목록이 남아 있으면 안 된다");
 });

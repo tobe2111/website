@@ -55,7 +55,7 @@ test("사장님을 몰라도 지도에서 골라 가게만 먼저 등록된다",
   assert.equal(r.status, 303);
   assert.ok(!/err=1/.test(r.headers.get("location") || ""), decodeURIComponent(r.headers.get("location") || ""));
   const [biz] = await D.listAllBusinesses(env.DB, a.id);
-  assert.ok(biz, "가게가 안 만들어졌다 — 130곳은 여기서 막힌다");
+  assert.ok(biz, "가게가 안 만들어졌다, 130곳은 여기서 막힌다");
   assert.equal(biz.name, "너나들이");
   assert.equal(biz.map_url, KAKAO(1), "지도 연결도 함께 남아야 한다");
 });
@@ -82,7 +82,7 @@ test("성함·휴대폰을 넣었으면 예전처럼 임시 비밀번호가 나�
 
 test("성함만 있고 연락처가 없으면 예전처럼 막는다", async () => {
   // 이름을 적었다는 것은 '아는 사람' 이라는 뜻이다. 그런데 연락할 방법이 없으면
-  // 로그인도 알림톡도 못 한다 — 그건 실수일 확률이 높으니 그대로 막는다.
+  // 로그인도 알림톡도 못 한다, 그건 실수일 확률이 높으니 그대로 막는다.
   const env = makeEnv({}); await seed(env);
   const j = await login(env);
   const t = await csrfOf(env, j, "/t/bb/admin");
@@ -109,7 +109,7 @@ test("나중에 성함·휴대폰을 넣으면 그 계정이 그대로 사장님
   const t2 = await csrfOf(env, j, `/t/bb/admin/business/${biz.id}`);
   await post(env, j, `/t/bb/admin/business/${biz.id}/owner-phone`, { _csrf: t2, phone: "010-1234-5678" });
   const after = await D.getBusinessById(env.DB, biz.id);
-  assert.equal(after.owner_id, before, "계정이 갈아 끼워졌다 — 채워 둔 것이 사라질 수 있다");
+  assert.equal(after.owner_id, before, "계정이 갈아 끼워졌다, 채워 둔 것이 사라질 수 있다");
   const u = await D.getUserById(env.DB, after.owner_id);
   assert.equal(D.normalizePhone(u.phone), "01012345678");
 });
@@ -125,7 +125,7 @@ test("가게 화면이 '남은 일' 과 '다음 가게' 를 맨 위에서 쥐어
   assert.ok(html.includes("이 가게에 남은 일"), "무엇이 남았는지가 위에 없다");
   assert.ok(/아직 손이 덜 간 가게가 <b>\d+곳<\/b> 남았습니다/.test(html), "얼마나 남았는지를 안 알려 준다");
   assert.ok(html.includes("저장하고 다음 가게"), "다음 가게로 가는 길이 없다");
-  // '남은 일' 은 폼보다 위에 있어야 한다 — 다 지나쳐 내려가야 알면 소용이 없다
+  // '남은 일' 은 폼보다 위에 있어야 한다, 다 지나쳐 내려가야 알면 소용이 없다
   assert.ok(html.indexOf("이 가게에 남은 일") < html.indexOf("가게 정보"), "남은 일이 폼 아래에 있다");
 });
 
@@ -168,6 +168,6 @@ test("다 채운 가게만 남으면 '다음 가게' 를 권하지 않는다", a
   await post(env, j, "/t/bb/admin/members/add", { _csrf: t, business_name: "너나들이" });
   const [only] = await D.listAllBusinesses(env.DB, a.id);
   const html = await (await get(env, j, `/t/bb/admin/business/${only.id}`)).text();
-  // 자기 자신은 '다음' 이 될 수 없다 — 같은 화면을 다시 열면 끝없이 돈다
+  // 자기 자신은 '다음' 이 될 수 없다, 같은 화면을 다시 열면 끝없이 돈다
   assert.ok(!html.includes("저장하고 다음 가게"), "갈 데가 없는데 다음 가게를 권한다");
 });

@@ -1,4 +1,4 @@
-// 역할·서명 대상 판정 — "누가 무엇을 할 수 있는가"
+// 역할·서명 대상 판정, "누가 무엇을 할 수 있는가"
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
@@ -82,7 +82,7 @@ const csrfFrom = async (cookie, path) => (/name="_csrf" value="([^"]+)"/.exec(aw
 
 test("[준비] 전자계약 조직과 상인회에 역할별 계정을 만든다", async () => {
   org = await D.createAssociation(db, { slug: "law", name: "법무법인", kind: "esign" });
-  await D.addCredit(db, org.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
+  await D.addCredit(db, org.id, 100000, { memo: "시험용 잔액, 전자계약은 계약 1건 100원" });
   mart = await D.createAssociation(db, { slug: "mt", name: "상인회" });
   const h = await hashPassword("password1234");
   const mk = (e, n, role, aid) => D.createUser(db, { email: e, passwordHash: h.hash, salt: h.salt, name: n, role, associationId: aid });
@@ -225,7 +225,7 @@ test("마지막 관리자의 권한은 회수할 수 없다", async () => {
   const co = await D.getUserByEmail(db, "co@law.kr");
   await req("POST", `/t/law/admin/user/${co.id}/revoke`, { cookie: adminJar, body: { _csrf: csrf } });
   assert.equal((await D.getUserByEmail(db, "co@law.kr")).role, "MERCHANT", "둘 중 하나는 회수 가능");
-  // 이제 관리자는 대표 한 명뿐 — 본인은 애초에 회수 불가이므로 다른 관리자를 만들어 시도
+  // 이제 관리자는 대표 한 명뿐, 본인은 애초에 회수 불가이므로 다른 관리자를 만들어 시도
   const admin = await D.getUserByEmail(db, "ad@law.kr");
   const r = await req("POST", `/t/law/admin/user/${admin.id}/revoke`, { cookie: adminJar, body: { _csrf: csrf } });
   assert.match(r.headers.get("location") || "", /err=1/, "본인 권한 회수는 거부");
@@ -260,7 +260,7 @@ test("문서 목록에 만든 사람이 나온다 (담당자가 여러 명일 �
   const row = (await D.listDocuments(db, org.id)).find((x) => x.id === d.id);
   assert.equal(row.author_name, "담당자");
   const h = await (await req("GET", "/t/law/admin/documents", { cookie: adminJar })).text();
-  // 표 머리글이 아니라 '그 줄에 이름이 있는가' 를 본다 — 열 이름은 화면 사정에 따라 바뀐다
+  // 표 머리글이 아니라 '그 줄에 이름이 있는가' 를 본다, 열 이름은 화면 사정에 따라 바뀐다
   assert.match(h, /작성자 표시[\s\S]{0,400}담당자/);
 });
 
@@ -298,7 +298,7 @@ test("전자계약 조직의 내부 서명자 등록은 업체를 만들지 않�
   assert.equal(await D.getBusinessByOwner(db, u.id), null, "업체 레코드가 생기면 안 됨");
 });
 
-// 전자계약 조직 콘솔에 남아 있던 상인회 전용 요소들 — 담당자가 못 가는 링크·엉뚱한 서식
+// 전자계약 조직 콘솔에 남아 있던 상인회 전용 요소들, 담당자가 못 가는 링크·엉뚱한 서식
 test("전자계약 조직에는 '상인회 가입 동의서' 서식이 보이지 않는다", async () => {
   const { builtinsFor, BUILTIN } = await import("../src/templates.js");
   const es = builtinsFor("esign").map((t) => t.id);
@@ -443,7 +443,7 @@ test("관리자 화면은 로그인·소속·권한 세 가지를 모두 본다"
   const anon = await (await f("/t/seocho/")).text();
   assert.match(anon, /href="[^"]*\/login"/, "비로그인 화면에 로그인 링크가 있어야");
   const inside = await (await f("/t/seocho/", { headers: { cookie: adminJar } })).text();
-  // 로그아웃도 그 상인회 주소로 — 눌렀을 때 플랫폼 첫 화면으로 튕기면 안 된다
+  // 로그아웃도 그 상인회 주소로, 눌렀을 때 플랫폼 첫 화면으로 튕기면 안 된다
   assert.match(inside, /action="\/t\/seocho\/logout"/, "로그인한 화면에 그 상인회의 로그아웃이 있어야");
   assert.match(inside, /\/t\/seocho\/admin/, "관리자에게 관리 화면 입구가 보여야");
 });

@@ -16,7 +16,7 @@ const out = process.argv[2] || "public/__franchise.html";
 const which = process.argv[3] || "landing";
 const preset = process.argv[4] || "franchise";
 const env = makeEnv();
-// 계정이 하나도 없으면 워커가 설치 마법사(/setup)로 보냅니다 — 미리보기용 계정을 둡니다.
+// 계정이 하나도 없으면 워커가 설치 마법사(/setup)로 보냅니다, 미리보기용 계정을 둡니다.
 const su = await hashPassword("preview1234");
 await D.createUser(env.DB, { email: "preview@example.kr", passwordHash: su.hash, salt: su.salt, name: "미리보기", role: "SUPERADMIN", associationId: null });
 const NAMES = { franchise: "다뽕고", academy: "한빛학원", fitness: "바디랩", clinic: "연세늘봄의원", realestate: "센트럴파크" };

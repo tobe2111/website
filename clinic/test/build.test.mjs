@@ -1,4 +1,4 @@
-// 병원 홈페이지 빌더 검사 — 브라우저 없이 돈다.
+// 병원 홈페이지 빌더 검사, 브라우저 없이 돈다.
 //   node --test clinic/test/*.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -26,7 +26,7 @@ test("모든 페이지에 검색용 제목·설명·대표 주소·h1 하나가 
     const h = htmlOf(p);
     const title = (/<title>([^<]+)<\/title>/.exec(h) || [])[1];
     assert.ok(title, `${p}: 제목`);
-    assert.ok(!titles.has(title), `${p}: 제목이 다른 페이지와 겹친다 — ${title}`);
+    assert.ok(!titles.has(title), `${p}: 제목이 다른 페이지와 겹친다, ${title}`);
     titles.add(title);
     const desc = (/<meta name="description" content="([^"]*)"/.exec(h) || [])[1] || "";
     assert.ok(desc.length >= 20 && desc.length <= 160, `${p}: 설명 길이 ${desc.length}`);
@@ -113,7 +113,7 @@ test("두 번째 모양(견본 B)은 같은 원고로 다른 배치·글꼴을 �
   const out = mkdtempSync(path.join(tmpdir(), "clinic-b-"));
   try {
     const r = build("sample-b", { outDir: out });
-    // 영어 원고(site.en)는 병원마다 따로 쓰므로 빌려 오지 않는다 — 견본 B 는 영어 페이지만 없다
+    // 영어 원고(site.en)는 병원마다 따로 쓰므로 빌려 오지 않는다, 견본 B 는 영어 페이지만 없다
     assert.deepEqual(r.pages, pages.filter((p) => !["/en/", "/zh-tw/", "/zh-cn/"].includes(p)), "원고를 빌려 와도 외국어 말고는 같은 페이지가 선다");
     const h = readFileSync(path.join(out, "index.html"), "utf8");
     assert.match(h, /<body class="t-serif L-b">/);
@@ -167,7 +167,7 @@ test("사진을 넣으면 휴대폰·PC 크기의 WebP 를 만들고, 화면이 
   }
 });
 
-// 숫자 띠는 의료광고에 걸리지 않는 사실만 — 원고에서 바로 세는 수와 진료 시간.
+// 숫자 띠는 의료광고에 걸리지 않는 사실만, 원고에서 바로 세는 수와 진료 시간.
 // 환자 수·치료 건수·만족도·재방문율 같은 숫자는 심의 대상이라 자동으로 만들면 안 된다.
 test("한눈에 보는 사실은 원고에서 센 것만 보여준다", () => {
   const h = htmlOf("/");
@@ -177,7 +177,7 @@ test("한눈에 보는 사실은 원고에서 센 것만 보여준다", () => {
   assert.match(band, new RegExp(`data-count="${treatments.length}"`), "진료 안내 수 = 원고의 진료 수");
   assert.doesNotMatch(band, /환자|만족|재방문|건수|치료 성공|%/, "효과·실적 숫자를 만들지 않는다");
   assert.match(h, /class="tbar tbar-dark" data-today data-tbar/, "첫 화면에 오늘 진료 시간 막대");
-  // 빌드 때는 평일 기준으로 칠해 둔다 — 평일 09:00~18:30, 점심 13:00~14:00 이면 구간이 둘
+  // 빌드 때는 평일 기준으로 칠해 둔다, 평일 09:00~18:30, 점심 13:00~14:00 이면 구간이 둘
   assert.equal((h.match(/class="seg"/g) || []).length, 2, "점심시간은 빈칸으로 나뉜다");
 });
 

@@ -1,4 +1,4 @@
-// 조직 개설 — "버튼 한 번으로 바로 쓸 수 있는 사이트가 나오는가"
+// 조직 개설, "버튼 한 번으로 바로 쓸 수 있는 사이트가 나오는가"
 //
 // 개설 화면에서 받은 것이 **그 자리에서 쓰이는지**를 본다.
 // 연락처를 받아 놓고 시작 공지에 안 넣으면, 손님이 보는 첫 공지에 전화번호가 없다.
@@ -47,7 +47,7 @@ test("개설: 입력한 대표 전화가 시작 공지 안에 들어간다", asy
   assert.equal(made.phone, "02-586-1234");
   assert.equal(made.email, "office@seocho.kr");
   assert.equal(made.address, "서울 서초구 방배로 11");
-  // 그리고 **시작 공지 본문에 그 번호가 박혀 있어야** 한다 — 이게 이 기능의 전부다
+  // 그리고 **시작 공지 본문에 그 번호가 박혀 있어야** 한다, 이게 이 기능의 전부다
   const ns = await noticesOf(env, made.id);
   assert.ok(ns.length >= 1, "시작 공지가 들어가야");
   assert.ok(ns.some((n) => n.body.includes("02-586-1234")), "공지에 대표 전화가 인용되어야");
@@ -166,7 +166,7 @@ test("첫 화면: 점포가 0곳이면 '할 일 없음' 대신 첫 단추를 띄
   assert.doesNotMatch(html, /지금 처리할 일이 없습니다/, "문을 막 연 상인회에 '할 일 없음'은 거짓이다");
   assert.match(html, /첫 단추/);
   assert.match(html, /점포 명단/);
-  // 개설 때 함께 만들어진 동의서 주소가 첫 화면에 그대로 보여야 한다 — 복사해서 바로 뿌릴 수 있게
+  // 개설 때 함께 만들어진 동의서 주소가 첫 화면에 그대로 보여야 한다, 복사해서 바로 뿌릴 수 있게
   const forms = await D.listConsentForms(env.DB, a.id);
   assert.equal(forms.length, 1);
   assert.ok(html.includes(`/consent/${forms[0].token}`), "첫 화면에 동의서 주소가 보여야");
@@ -193,7 +193,7 @@ test("첫 화면: 들어온 간편동의서가 오늘 할 일로 올라온다", 
   assert.match(html, /들어온 간편동의서/);
   assert.match(html, /방배김밥/, "어느 가게가 보냈는지가 첫 화면에 보여야");
   assert.match(html, /010-1234-5678/, "전화번호는 걸 수 있는 모양으로");
-  // 첫 화면에서 눈 감고 승인하게 만들면 안 된다 — 승인은 서명을 본 뒤에 하는 일이다
+  // 첫 화면에서 눈 감고 승인하게 만들면 안 된다, 승인은 서명을 본 뒤에 하는 일이다
   assert.doesNotMatch(html.split("들어온 간편동의서")[1].slice(0, 1500), /consent\/\d+\/approve/,
     "첫 화면에 승인 버튼을 두면 서명을 안 보고 누른다");
   // 동의가 들어와 있으면 '첫 단추' 는 양보한다 (같은 말 두 번 하지 않는다)

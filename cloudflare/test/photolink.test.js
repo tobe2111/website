@@ -1,4 +1,4 @@
-// 사장님 사진 요청 링크 — 로그인 없이 링크 하나로 사진을 올린다.
+// 사장님 사진 요청 링크, 로그인 없이 링크 하나로 사진을 올린다.
 //
 // 로그인을 없앴으므로 **토큰이 곧 권한**입니다. 그래서 여기서 재는 것은 "올라간다" 가 아니라
 // **그 링크로 할 수 있는 일이 딱 그것뿐인가** 입니다. 링크는 카톡으로 돌아다니므로
@@ -21,7 +21,7 @@ async function post(env, j, p, f, from) {
   const r = await worker.fetch(new Request(B + p, { method: "POST", headers: { cookie: ch(j), "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ _csrf: t, ...f }).toString() }), env);
   absorb(j, r); return r;
 }
-// 1x1 PNG — 실제 이미지 바이트 (sniffImage 가 헤더로 판정한다)
+// 1x1 PNG, 실제 이미지 바이트 (sniffImage 가 헤더로 판정한다)
 const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
 async function upload(env, j, token, n = 1, bytes = PNG) {
   const fd = new FormData();
@@ -50,7 +50,7 @@ test("링크를 열면 로그인 없이 사진을 보낼 수 있고, 보내면 �
   assert.match(page, /너나들이 사장님/, "누구에게 온 요청인지 이름으로 말한다");
   assert.match(page, /사진 고르기/);
   // "로그인" 이라는 낱말은 머리말 공통 링크에도 있다. 재야 하는 것은 낱말이 아니라
-  // **로그인 없이 실제로 올라가는가** 다 — 아래 upload() 가 그것을 증명한다.
+  // **로그인 없이 실제로 올라가는가** 다, 아래 upload() 가 그것을 증명한다.
   assert.ok(!/type="password"/.test(page), "비밀번호를 묻지 않는다");
   assert.ok(!/name="email"/.test(page), "아이디를 묻지 않는다");
 
@@ -73,7 +73,7 @@ test("보내고 나면 고맙다고 말하고, 회장님에게 알림이 간다"
     "회장님이 '왔다' 를 알아야 다음 가게로 넘어간다");
 });
 
-test("만료된 링크로는 못 올린다 — 2주가 지나면 닫힌다", async () => {
+test("만료된 링크로는 못 올린다, 2주가 지나면 닫힌다", async () => {
   const env = makeEnv();
   const { a, b } = await seed(env);
   const token = await makePhotoToken(env.SESSION_SECRET, a.id, b.id);
@@ -103,7 +103,7 @@ test("서명을 고치거나 남의 조직 토큰을 가져오면 통하지 않�
   assert.equal((await D.listMedia(env.DB, other.b.id)).length, 0, "남의 가게에도 안 들어가야 한다");
 });
 
-test("초대 링크 토큰을 사진 링크로 돌려 쓸 수 없다 — 서명 문맥이 다르다", async () => {
+test("초대 링크 토큰을 사진 링크로 돌려 쓸 수 없다, 서명 문맥이 다르다", async () => {
   const env = makeEnv();
   const { a, b } = await seed(env);
   const { makeInviteToken } = await import("../src/api.js");
@@ -112,7 +112,7 @@ test("초대 링크 토큰을 사진 링크로 돌려 쓸 수 없다 — 서명 
   assert.equal((await D.listMedia(env.DB, b.id)).length, 0);
 });
 
-test("이미지가 아닌 것은 올라가지 않는다 — 파일 이름이 아니라 실제 바이트로 본다", async () => {
+test("이미지가 아닌 것은 올라가지 않는다, 파일 이름이 아니라 실제 바이트로 본다", async () => {
   const env = makeEnv();
   const { a, b } = await seed(env);
   const token = await makePhotoToken(env.SESSION_SECRET, a.id, b.id);
@@ -162,7 +162,7 @@ test("관리자가 단추 하나로 링크를 만든다", async () => {
   const page = await (await get(env, j, loc.replace("http://localhost", ""))).text();
   assert.match(page, /사진 요청 링크가 만들어졌습니다/);
   assert.match(page, /카톡으로 보내기/);
-  // 영업시간 안내는 회장님 화면에서 뺐다(회장님 결정) — 사장님 화면이 여쭙는 것과는 별개다.
+  // 영업시간 안내는 회장님 화면에서 뺐다(회장님 결정), 사장님 화면이 여쭙는 것과는 별개다.
   assert.doesNotMatch(page, /<b>영업시간<\/b>도 같은 자리에서/);
 });
 

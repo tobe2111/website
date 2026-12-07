@@ -1,4 +1,4 @@
-// 대량 발송 — 한 계약서를 명단대로 각각 한 부씩.
+// 대량 발송, 한 계약서를 명단대로 각각 한 부씩.
 //
 // 여기서 지켜야 하는 것은 세 가지다.
 //   1. 사람마다 빈칸 값이 다르면 **글자 수가 달라져 지면의 줄이 밀린다.** 그 위에 놓아 둔
@@ -31,7 +31,7 @@ const msgOf = (r) => decodeURIComponent((/[?&]msg=([^&]*)/.exec(r.headers.get("l
 async function seed() {
   const env = makeEnv();
   const a = await D.createAssociation(env.DB, { slug: "law", name: "한빛법무법인", kind: "esign" });
-  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
+  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액, 전자계약은 계약 1건 100원" });
   const pw = await hashPassword("pass1234");
   const admin = await D.createUser(env.DB, { email: "ad@law.kr", passwordHash: pw.hash, salt: pw.salt, name: "담당", role: "ADMIN", associationId: a.id });
   const j = jar();
@@ -39,7 +39,7 @@ async function seed() {
   return { env, a, admin, j };
 }
 
-// 본문이 두 쪽을 넘도록 길게 — 줄이 밀리면 쪽까지 넘어가는지 보려면 짧은 본문으로는 안 된다.
+// 본문이 두 쪽을 넘도록 길게, 줄이 밀리면 쪽까지 넘어가는지 보려면 짧은 본문으로는 안 된다.
 const LONG = Array.from({ length: 40 }, (_, i) => `제${i + 1}조 (조항) 이 조항의 내용은 다음과 같다.`).join("\n");
 const BODY = `용역 계약서\n${LONG}\n대금은 {{대금}} 으로 한다.\n본 계약을 증명하기 위하여 2부를 작성한다.`;
 
@@ -145,8 +145,8 @@ test(`명단: ${BULK_MAX}명을 넘으면 받지 않는다 (한 번에 다 보�
 // ── 줄 밀림 보정 ────────────────────────────────────────
 test("줄 밀림: 빈칸을 길게 채워 줄이 밀려도 서명 자리가 같은 문단을 따라간다", () => {
   const from = "머리말\n대금은 {{대금}} 으로 한다.\n" + "가".repeat(500) + "\n끝.";
-  const to = from.replace("{{대금}}", "일금 삼백만원정 (₩3,000,000) — 부가가치세 별도, 계약일로부터 30일 이내");
-  // '끝.' 문단이 몇 번째 줄인지 — 채우기 전과 후
+  const to = from.replace("{{대금}}", "일금 삼백만원정 (₩3,000,000), 부가가치세 별도, 계약일로부터 30일 이내");
+  // '끝.' 문단이 몇 번째 줄인지, 채우기 전과 후
   const lineOf = (body, text) => {
     let n = 0;
     for (const p of body.split("\n")) { if (p === text) return n; n += paginate(p).flat().length; }
@@ -253,7 +253,7 @@ test("대량 발송: 받는 사람이 당사자 자리에 앉고, 서명 자리�
 test("대량 발송: 서명 자리가 사람마다 다른 쪽·다른 높이로 따라 옮겨진다", async () => {
   const { env, a, admin, j } = await seed();
   const d = await draftWithFields(env, a, admin);
-  // 대금 길이를 크게 다르게 — 짧은 사람과 아주 긴 사람
+  // 대금 길이를 크게 다르게, 짧은 사람과 아주 긴 사람
   const roster = ["이름\t휴대폰\t대금", "짧은이\t010-1111-2222\t백만원",
     `긴이\t010-3333-4444\t${"금".repeat(900)}`].join("\n");
   const r = await post(env, j, `/t/law/admin/documents/${d.id}/bulk`, { paste: roster, to_slot: "1" }, `/t/law/admin/documents/${d.id}/bulk`);
@@ -320,7 +320,7 @@ test("대량 발송: 이미 보낸 계약서에서는 시작할 수 없다 (서�
 test("대량 발송: 다른 조직의 초안으로는 명단을 만들 수 없다", async () => {
   const { env, admin, j } = await seed();
   const other = await D.createAssociation(env.DB, { slug: "other", name: "남의회사", kind: "esign" });
-  await D.addCredit(env.DB, other.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
+  await D.addCredit(env.DB, other.id, 100000, { memo: "시험용 잔액, 전자계약은 계약 1건 100원" });
   const body = "남의 계약서";
   const d = await D.createDocument(env.DB, { associationId: other.id, title: "남의 초안", body, contentHash: await contentHash(body), createdBy: admin.id, draft: 1 });
   const r = await post(env, j, `/t/law/admin/documents/${d.id}/bulk`, { paste: ROSTER }, "/t/law/admin/documents");
@@ -331,7 +331,7 @@ test("대량 발송: 다른 조직의 초안으로는 명단을 만들 수 없�
 test("대량 발송: 다른 조직의 명단은 열지도 돌리지도 못한다", async () => {
   const { env, a, admin, j } = await seed();
   const other = await D.createAssociation(env.DB, { slug: "other", name: "남의회사", kind: "esign" });
-  await D.addCredit(env.DB, other.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
+  await D.addCredit(env.DB, other.id, 100000, { memo: "시험용 잔액, 전자계약은 계약 1건 100원" });
   const b = await D.createBatch(env.DB, { associationId: other.id, sourceId: 1, title: "남의 명단", createdBy: admin.id });
   assert.equal((await get(env, j, `/t/law/admin/bulk/${b.id}`)).status, 404);
   const run = await post(env, j, `/t/law/admin/bulk/${b.id}/run`, {}, "/t/law/admin/documents");
@@ -370,7 +370,7 @@ test("명단 양식 내려받기: 머리글이 이 계약서의 빈칸과 정확
 });
 
 test("명단 양식: 엑셀이 수식으로 실행할 칸은 앞에 따옴표를 붙인다", () => {
-  // 빈칸 이름은 계약서에 사람이 써 넣은 글자다 — 그게 그대로 머리글이 되어 엑셀에서 열린다
+  // 빈칸 이름은 계약서에 사람이 써 넣은 글자다, 그게 그대로 머리글이 되어 엑셀에서 열린다
   const csv = toCsv([["=cmd|' /C calc'!A1", "정상"], ["+1+1", "@SUM(1)"]]);
   assert.doesNotMatch(csv, /(^|[,\n])=cmd/, "'=' 로 시작하는 칸이 그대로 나가면 안 된다");
   assert.match(csv, /'=cmd/);

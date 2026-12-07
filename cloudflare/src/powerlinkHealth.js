@@ -1,7 +1,7 @@
-// 파워링크 수집기 자기 점검 — 사람이 들여다보지 않아도 멈추면 스스로 알아채 알린다 (scheduled.js 5분 크론).
+// 파워링크 수집기 자기 점검, 사람이 들여다보지 않아도 멈추면 스스로 알아채 알린다 (scheduled.js 5분 크론).
 //
 // 왜: 12-02 키워드 자동 선정이 '열쇠 없음' 으로 실패한 뒤 키워드 0개로 사흘을 멈춰 있었는데 아무도 몰랐다.
-// 크론은 '오류 없이' 돌았기 때문이다 — 할 일이 없었을 뿐. 그래서 '돌았나' 가 아니라 '결과가 나오나' 를 본다.
+// 크론은 '오류 없이' 돌았기 때문이다, 할 일이 없었을 뿐. 그래서 '돌았나' 가 아니라 '결과가 나오나' 를 본다.
 //
 // 문제가 새로 생기면 운영사에게 문자 · 메일(챗봇 설정의 알림 번호 · 알림 메일)로 알리고, 같은 문제는 하루 한 번만 다시 알린다.
 // 화면(/super/powerlink) 맨 위에도 띄운다. 고쳐지면 저절로 사라진다.
@@ -13,7 +13,7 @@ const REALERT_MS = 24 * 3600e3;
 const parse = (v) => { try { return JSON.parse(v || "{}") || {}; } catch { return {}; } };
 const kstHour = (ms) => new Date(ms + 9 * 3600e3).getUTCHours();
 
-/** 지금 문제 목록 — [{code, msg}] */
+/** 지금 문제 목록, [{code, msg}] */
 export async function checkHealth(db, nowMs = Date.now()) {
   const problems = [];
   const today = kstToday(nowMs);
@@ -24,7 +24,7 @@ export async function checkHealth(db, nowMs = Date.now()) {
     FROM powerlink_keywords`, today, today, today);
   const n = k.n | 0, done = k.today | 0;
   if (n === 0) problems.push({ code: "no_keywords", msg: "등록된 키워드가 0개라 아무것도 모으지 못하고 있습니다. 키워드 자동 선정 상태를 확인하세요." });
-  // 300개도 15시면 다 돈다 — 그 뒤에도 절반이 안 읽혔으면 멈춘 것이다
+  // 300개도 15시면 다 돈다, 그 뒤에도 절반이 안 읽혔으면 멈춘 것이다
   // 키워드가 하루 능력보다 많으면 며칠에 나눠 읽으니, 하루 몫(능력)의 절반을 기준으로 본다
   if (n > 0 && kstHour(nowMs) >= 16 && done < Math.min(n, KEYWORD_DAILY_CAP) / 2)
     problems.push({ code: "keywords_stalled", msg: `오늘 읽은 키워드가 ${done}/${n}개뿐입니다. 5분 크론이 멈췄거나 네이버 접속이 막혔을 수 있습니다.` });
@@ -33,7 +33,7 @@ export async function checkHealth(db, nowMs = Date.now()) {
   if (done >= 5 && (k.zero | 0) >= done * 0.5)
     problems.push({ code: "naver_layout", msg: `오늘 읽은 키워드 ${done}개 중 ${k.zero | 0}개에서 광고를 0개 읽었습니다. 네이버 화면 구조가 바뀌었을 수 있습니다.` });
 
-  // 남은 곳은 부분 색인(아직 안 읽은 곳만 담음)으로 세고, 마지막으로 읽은 때는 설정 한 줄로 본다 —
+  // 남은 곳은 부분 색인(아직 안 읽은 곳만 담음)으로 세고, 마지막으로 읽은 때는 설정 한 줄로 본다,
   // 예전엔 30분마다 광고주 표 전체를 훑었다(하루 48번 × 수천 줄, D1 무료 한도)
   const f = await D.first(db, `SELECT COUNT(*) AS pending FROM powerlink_ads WHERE footer_at = ''`);
   if ((f.pending | 0) > 0) {
@@ -58,7 +58,7 @@ export async function checkHealth(db, nowMs = Date.now()) {
   return problems;
 }
 
-/** 5분 크론 — 점검해 상태를 남기고, 새 문제(또는 하루 지난 문제)만 알린다. alert 는 (text) => Promise */
+/** 5분 크론, 점검해 상태를 남기고, 새 문제(또는 하루 지난 문제)만 알린다. alert 는 (text) => Promise */
 export async function runHealth(env, { nowMs = Date.now(), alert } = {}) {
   const db = env.DB;
   const prev = parse(await D.getSetting(db, HEALTH_KEY));

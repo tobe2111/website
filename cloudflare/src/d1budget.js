@@ -1,4 +1,4 @@
-// D1 하루 읽기 예산 — 파워링크 수집이 무료 한도(하루 읽은 줄 500만)를 다 써서
+// D1 하루 읽기 예산, 파워링크 수집이 무료 한도(하루 읽은 줄 500만)를 다 써서
 // 홈페이지 · 광고 AI 까지 통째로 멈춘 일이 있었다(2026-12-06 밤 ~ 12-07 09시, 한도가 풀리는 09시에 회복).
 // 수집 작업이 쓰는 D1 을 '읽은 줄 수'로 재고, 하루 몫을 넘으면 그날(UTC 하루 = 한국 09시~)은 수집만 쉰다.
 // 나머지 절반은 돈 받는 서비스(홈페이지 · 전자계약 · 광고 AI) 몫으로 남는다.
@@ -40,7 +40,7 @@ export function meteredDb(db) {
   return { db: proxy, rows: () => rows };
 }
 
-const today = (now) => new Date(now).toISOString().slice(0, 10);   // UTC 날짜 — D1 한도가 풀리는 때와 같음
+const today = (now) => new Date(now).toISOString().slice(0, 10);   // UTC 날짜, D1 한도가 풀리는 때와 같음
 
 export async function budgetState(db, now = Date.now()) {
   let s = {};
@@ -48,7 +48,7 @@ export async function budgetState(db, now = Date.now()) {
   return s.day === today(now) ? { day: s.day, rows: Number(s.rows) || 0, runs: Number(s.runs) || 0 } : { day: today(now), rows: 0, runs: 0 };
 }
 
-// 쓴 줄을 **한 문장으로** 더한다(읽고-더해-쓰기를 따로 하면, 5분 크론과 하단 크론이 겹쳐 돌 때 한쪽 몫이 사라진다 —
+// 쓴 줄을 **한 문장으로** 더한다(읽고-더해-쓰기를 따로 하면, 5분 크론과 하단 크론이 겹쳐 돌 때 한쪽 몫이 사라진다,
 // 12-07 실측: 35분 동안 14번 돌았는데 8번만 남았다). 날짜가 바뀌었으면 새로 시작.
 export function addUsage(db, day, rows) {
   return D.run(db, `INSERT INTO settings (key, value) VALUES (?, json_object('day', ?, 'rows', ?, 'runs', 1))
@@ -60,7 +60,7 @@ export function addUsage(db, day, rows) {
 // 예산 안이면 fn(meteredEnv) 를 실행하고 읽은 줄을 더해 저장. 넘었으면 실행하지 않고 { skipped } .
 export async function withPowerlinkBudget(env, now, fn, limit = PL_DAILY_ROWS) {
   const st = await budgetState(env.DB, now).catch(() => ({ day: today(now), rows: 0, runs: 0 }));
-  if (st.rows >= limit) return { skipped: `D1 하루 예산(${limit.toLocaleString("en-US")}줄) 다 씀 — 한국 09시에 다시` };
+  if (st.rows >= limit) return { skipped: `D1 하루 예산(${limit.toLocaleString("en-US")}줄) 다 씀, 한국 09시에 다시` };
   const m = meteredDb(env.DB);
   try {
     return await fn({ ...env, DB: m.db });

@@ -1,4 +1,4 @@
-// 초기 데이터(SQL) 생성기 — 슈퍼관리자 + 기본 상인회(서초) + 관리자.
+// 초기 데이터(SQL) 생성기, 슈퍼관리자 + 기본 상인회(서초) + 관리자.
 // 비밀번호는 PBKDF2 로 해시해 INSERT 문으로 출력합니다(평문 미포함).
 // 사용:
 //   SUPER_EMAIL=... SUPER_PASSWORD=... ADMIN_EMAIL=... ADMIN_PASSWORD=... \
