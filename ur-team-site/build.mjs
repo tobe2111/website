@@ -1012,7 +1012,14 @@ function sitemap() {
       : "";
     // 글의 대표 사진은 이미지 검색에도 나오게 사진 주소를 함께 알린다 (실제로 글 맨 위에 보이는 사진만)
     const cover = p.post?.cover && /^\/assets\//.test(p.post.cover) && existsSync(join(ROOT, p.post.cover)) ? BASE + p.post.cover : "";
-    const img = cover ? `\n    <image:image>\n      <image:loc>${xml(cover)}</image:loc>\n    </image:image>` : "";
+    // 본문에 실제로 보이는 사진(작업실 · 완성품 등)도 이미지 검색에 알린다. 작은 판(.w560) · 그림 아이콘(svg) · 공유 그림(og)은 뺀다.
+    const shots = new Set(cover ? [cover] : []);
+    for (const m of (p.main || "").matchAll(/<img\b[^>]*?\bsrc="(\/assets\/[^"?#]+\.(?:jpe?g|png|webp|avif))/g)) {
+      if (shots.size >= 30) break;
+      if (/\.w\d+\.\w+$|\/og\/|\/icons?\/|logo/i.test(m[1]) || !existsSync(join(ROOT, m[1]))) continue;
+      shots.add(BASE + m[1]);
+    }
+    const img = [...shots].map((u) => `\n    <image:image>\n      <image:loc>${xml(u)}</image:loc>\n    </image:image>`).join("");
     return `  <url>\n    <loc>${xml(p.canonical)}</loc>\n    <lastmod>${p.post ? p.post.updated || p.post.date : p.modified}</lastmod>${alts}${img}\n  </url>`;
   });
   writeFileSync(join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n` +
