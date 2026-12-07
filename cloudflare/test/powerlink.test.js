@@ -1490,3 +1490,17 @@ test("하단 이메일 고르기 — 홈페이지 도메인 → 무료 메일 �
   assert.deepEqual(P.rankEmails(["privacy@anthropic.com", "x@other.co.kr", "me@gmail.com", "cs@shop.co.kr"], "https://www.shop.co.kr/"),
     ["cs@shop.co.kr", "me@gmail.com", "x@other.co.kr"]);
 });
+
+test("광고주를 많이 내보낼 때 순위는 한 번에 묻는다 — 무료 요금제 '한 번 실행에 D1 질의 50번' 한도", async () => {
+  const env = await env0(); const db = env.DB;
+  for (let i = 0; i < 1000; i++) {
+    await D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days) VALUES (?,?,?,?,?,1)", `q${i}.kr`, `업체${i}`, `https://q${i}.kr`, "2026-12-07", "2026-12-07");
+    await D.run(db, "INSERT INTO powerlink_hits (day,keyword,rank,key) VALUES (?,?,?,?)", "2026-12-07", "kw" + (i % 7), Math.floor(i / 7) + 1, `q${i}.kr`);
+  }
+  let n = 0;
+  const counted = { prepare: (sql) => { n++; return db.prepare(sql); }, batch: (s) => db.batch(s) };
+  const rows = await P.listAds(counted, { limit: 10000 });
+  assert.equal(rows.length, 1000);
+  assert.ok(n <= 3, `질의 ${n}번`);
+  assert.equal(rows.find((r) => r.key === "q8.kr").ranks, "kw1(2위)");
+});
