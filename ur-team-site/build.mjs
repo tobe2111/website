@@ -1054,7 +1054,8 @@ const rfc822 = (d) => new Date(`${d}T09:00:00+09:00`).toUTCString();
 function rss(lang) {
   if (!PATHS[lang].has("/blog/")) return;
   const P = LANGS[lang].prefix, list = posts(lang), blog = META[lang].get("/blog/");
-  const items = list.map((p) => {
+  // 최근 50편만 싣는다: 전부 실으면 3.6MB 라 네이버 · 구독 앱이 읽다 멈출 수 있다. 예전 글은 sitemap.xml 이 알린다
+  const items = list.slice(0, 50).map((p) => {
     const link = `${BASE}${P}/blog/${p.slug}/`;
     return `    <item>\n      <title>${xml(p.title)}</title>\n      <link>${link}</link>\n      <guid isPermaLink="true">${link}</guid>\n` +
       `      <pubDate>${rfc822(p.date)}</pubDate>\n` + (p.category ? `      <category>${xml(p.category)}</category>\n` : "") +
