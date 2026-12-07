@@ -56,10 +56,12 @@ jobs:
             npx --yes wrangler@4 d1 execute seocho-db --remote --yes --command "$2" | tee -a $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           }
-          # 2026-12-07 가벼운 점검(2차) — 몇 줄만 읽는다(D1 무료 한도)
-          q "수집기 색인" "SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_powerlink%' ORDER BY name"
-          q "키워드 최근 실행" "SELECT MAX(last_run_at) AS 최근 FROM powerlink_keywords"
-          q "수집기 건강" "SELECT key, substr(value,1,600) AS v FROM settings WHERE key IN ('powerlink_health','powerlink_sheet_state','d1_budget_powerlink')"
+          # 2026-12-07 수율 보기 — 광고주 표(수천 줄)를 몇 번 훑는다. 갯수만 센다(개인정보 없음)
+          q "수율" "SELECT COUNT(*) AS 전체, SUM(footer_at<>'') AS 하단읽음, SUM(footer_error<>'') AS 하단실패, SUM(biz_no<>'') AS 사업자번호, SUM(email<>'') AS 이메일, SUM(footer_has_email=1) AS 하단에이메일있음, SUM(biz_no<>'' AND email='' AND email_tries>=2) AS 이메일포기, SUM(biz_no<>'' AND email='' AND email_tries<2) AS 이메일대기 FROM powerlink_ads"
+          q "이메일 출처" "SELECT email_source, COUNT(*) n FROM powerlink_ads WHERE email<>'' GROUP BY 1"
+          q "하단 실패 이유" "SELECT substr(footer_error,1,30) e, COUNT(*) n FROM powerlink_ads WHERE footer_error<>'' GROUP BY 1 ORDER BY n DESC LIMIT 12"
+          q "사업자번호 없는 곳의 하단 상태" "SELECT CASE WHEN footer_at='' THEN '아직' WHEN footer_error<>'' THEN '실패' ELSE '읽었는데없음' END s, COUNT(*) n FROM powerlink_ads WHERE biz_no='' GROUP BY 1"
+          q "광고 종류" "SELECT ad_types, COUNT(*) n, SUM(email<>'') e FROM powerlink_ads GROUP BY 1 ORDER BY n DESC LIMIT 6"
 
       - name: 스타일시트가 새 것인가
         run: |
