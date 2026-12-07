@@ -2,7 +2,7 @@
    app.css · hp.css 어느 쪽 화면에도 얹히므로 모든 이름을 .ytc 로 시작하고, 글꼴 외에는 바깥 스타일을 기대지 않는다.
    app.css 6천 줄에 넣지 않은 이유: 여러 갈래가 그 파일을 동시에 고치다 괄호가 사라진 사고가 두 번 났다(CLAUDE.md).
 
-   짜임은 채널톡과 같다 — 홈(회사 · 운영시간 · 문의하기) / 대화(오른쪽에 쌓이는 선택 버튼) / 카카오 채널 카드(창 전체).
+   짜임은 채널톡과 같다, 홈(회사 · 운영시간 · 문의하기) / 대화(오른쪽에 쌓이는 선택 버튼) / 카카오 채널 카드(창 전체).
    움직임: 여는 단추가 튀어 오르고 → 창이 단추 자리에서 부풀어 열리고 → 홈 카드가 차례로 떠오르고 →
    대화는 옆으로 밀려 들어오고 → 말풍선 · 선택 버튼이 하나씩 미끄러져 들어온다. 움직임 줄이기 설정이면 전부 끈다. */
 .ytc { --ytc-ink: #1d1d1f; --ytc-muted: #5f5f66; --ytc-line: #dcdce1; --ytc-soft: #f4f4f6; --ytc-bg: #f6f6f8;
@@ -38,7 +38,7 @@
 .ytc-dot { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #e5262e; color: #fff;
   font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; border: 2px solid #fff; }
 
-/* 판매 · 회사 사이트의 단추 묶음 안에 들어간 상담 단추('전화 상담' 자리) — 묶음의 크기 · 모양은 그 사이트 CSS(.float__btn)를 따른다 */
+/* 판매 · 회사 사이트의 단추 묶음 안에 들어간 상담 단추('전화 상담' 자리), 묶음의 크기 · 모양은 그 사이트 CSS(.float__btn)를 따른다 */
 .ytc-float-chat { position: relative; border: 0; cursor: pointer; font: inherit; background: #1d1d1f; color: #fff; }
 .ytc-float-chat .ytc-launch-ic svg { transition: transform .35s cubic-bezier(.34, 1.56, .64, 1), opacity .2s; }
 .ytc-float-chat.is-open .ytc-ic-chat { opacity: 0; transform: rotate(90deg) scale(.4); }
@@ -68,7 +68,7 @@
 @keyframes ytc-in-fwd { from { opacity: 0; transform: translateX(44px); } }
 @keyframes ytc-in-back { from { opacity: 0; transform: translateX(-44px); } }
 
-/* 차례로 떠오르기 — 순번은 --i (홈 카드 · 문의 칸 · 채널 카드 글자) */
+/* 차례로 떠오르기, 순번은 --i (홈 카드 · 문의 칸 · 채널 카드 글자) */
 .ytc-rise { animation: ytc-rise .55s calc(.08s + var(--i, 0) * .07s) var(--ytc-ease) both; }
 @keyframes ytc-rise { from { opacity: 0; transform: translateY(18px); } }
 .ytc-pop { animation: ytc-pop .45s var(--ytc-spring) both; }
@@ -103,7 +103,7 @@
 .ytc-live { width: 8px; height: 8px; border-radius: 50%; background: #b8b8bf; }
 .ytc-live.is-open { background: #19b45a; animation: ytc-live 1.8s ease-out infinite; }
 @keyframes ytc-live { 0% { box-shadow: 0 0 0 0 rgba(25, 180, 90, .55); } 100% { box-shadow: 0 0 0 9px rgba(25, 180, 90, 0); } }
-/* 다른 방법으로 문의 — 카톡 · 전화 바로 가기 */
+/* 다른 방법으로 문의, 카톡 · 전화 바로 가기 */
 .ytc-other { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 12px 12px 12px 18px; border-radius: 18px; background: #fff; }
 .ytc-other > span { font-size: 14px; font-weight: 600; color: var(--ytc-muted); }
 .ytc-other-ways { display: flex; gap: 8px; }
@@ -142,7 +142,7 @@
 .ytc-btn:disabled { opacity: .55; cursor: default; transform: none; }
 .ytc-btn.is-loading::before { content: ""; width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: ytc-spin .7s linear infinite; }
 @keyframes ytc-spin { to { transform: rotate(360deg); } }
-/* 반짝 — 큰 단추 위를 빛줄기가 지나간다 */
+/* 반짝, 큰 단추 위를 빛줄기가 지나간다 */
 .ytc-shine::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent); transform: skewX(-18deg); animation: ytc-shine 3.4s 1s ease-in-out infinite; }
 @keyframes ytc-shine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
@@ -187,7 +187,7 @@
 .ytc-opt--main { background: var(--ytc-ink); border-color: var(--ytc-ink); color: #fff; font-weight: 700; }
 .ytc-opts-nav { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .ytc-opt--nav { min-height: 44px; padding: 9px 16px; font-size: 14px; color: var(--ytc-muted); background: var(--ytc-soft); border-color: transparent; }
-/* 고른 뒤 — 고른 것만 남고 나머지는 접혀 사라진다 */
+/* 고른 뒤, 고른 것만 남고 나머지는 접혀 사라진다 */
 .ytc-opts.is-done .ytc-opt { cursor: default; transform: none; box-shadow: none; }
 .ytc-opts.is-done .ytc-opt:not(.is-picked) { opacity: 0; max-height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; margin: -4px 0; border-width: 0; overflow: hidden;
   transition: opacity .2s, max-height .35s var(--ytc-ease), padding .35s, margin .35s; }
@@ -198,7 +198,7 @@
 .ytc-typing i:nth-child(2) { animation-delay: .15s; } .ytc-typing i:nth-child(3) { animation-delay: .3s; }
 @keyframes ytc-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-6px); opacity: 1; } }
 
-/* ── 카카오톡 채널 카드 (1번 참고 그림 — 창 전체를 덮는 한 장) ── */
+/* ── 카카오톡 채널 카드 (1번 참고 그림, 창 전체를 덮는 한 장) ── */
 .ytc-gate { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; padding: 30px 22px calc(18px + env(safe-area-inset-bottom));
   text-align: center; overflow-y: auto;
   background: radial-gradient(120% 60% at 0% 0%, #e6efff 0%, rgba(230, 239, 255, 0) 60%), radial-gradient(90% 50% at 100% 30%, #fff9cc 0%, rgba(255, 249, 204, 0) 60%), #fff;

@@ -2,7 +2,7 @@
 //
 // 지도 열쇠(카카오 REST · 네이버 검색 · 네이버 클라우드 비밀키)는 원래 워커 Secret 으로만
 // 들어갔다. 그러려면 Cloudflare 대시보드에 들어가 Settings → Variables 를 찾아야 하는데,
-// 운영사가 개발자가 아니면 거기서 막힌다 — 실제로 열쇠를 받아 놓고도 며칠을 못 넣었다.
+// 운영사가 개발자가 아니면 거기서 막힌다, 실제로 열쇠를 받아 놓고도 며칠을 못 넣었다.
 // 그래서 운영사 콘솔에 붙여넣는 칸을 두고, 워커 Secret 이 비어 있을 때만 그 값을 쓴다.
 // Secret 이 있으면 Secret 이 이긴다(운영 인프라가 정한 값을 화면이 덮어쓰지 않는다).
 //
@@ -13,14 +13,14 @@ export const STORED_KEYS = [
   ["KAKAO_REST_KEY", "카카오 REST API 키", /^[0-9a-f]{32}$/i, "developers.kakao.com → 내 애플리케이션 → 앱 키 → REST API 키 (영문·숫자 32자)"],
   ["NAVER_SEARCH_ID", "네이버 검색 Client ID", /^[\w-]{4,128}$/, "developers.naver.com → 검색 API 애플리케이션"],
   ["NAVER_SEARCH_SECRET", "네이버 검색 Client Secret", /^[\w-]{4,128}$/, "위 애플리케이션의 Client Secret"],
-  ["NAVER_MAP_CLIENT_SECRET", "네이버 클라우드 지도 비밀키", /^[\w-]{4,128}$/, "네이버 클라우드 Maps 의 Client Secret — 지도 화면 키(NAVER_MAP_CLIENT_ID)와 짝. 주소→좌표에 쓴다"],
+  ["NAVER_MAP_CLIENT_SECRET", "네이버 클라우드 지도 비밀키", /^[\w-]{4,128}$/, "네이버 클라우드 Maps 의 Client Secret, 지도 화면 키(NAVER_MAP_CLIENT_ID)와 짝. 주소→좌표에 쓴다"],
   // 카카오 로그인은 지도와 **같은 앱의 REST 키**를 쓴다(위 KAKAO_REST_KEY).
-  // 보안 강화를 켠 앱만 아래 시크릿이 필요하다 — 안 켰으면 비워 두면 된다.
+  // 보안 강화를 켠 앱만 아래 시크릿이 필요하다, 안 켰으면 비워 두면 된다.
   ["KAKAO_CLIENT_SECRET", "카카오 로그인 Client Secret", /^[\w-]{4,128}$/, "developers.kakao.com → 카카오 로그인 → 보안 → Client Secret (코드를 발급하지 않았으면 비워 두세요)"],
-  // 월 구독 정기결제(billing.js). 자동결제는 'API 개별 연동 키' 로만 된다 — 결제위젯 키(gck/gsk)는 받지 않는다.
+  // 월 구독 정기결제(billing.js). 자동결제는 'API 개별 연동 키' 로만 된다, 결제위젯 키(gck/gsk)는 받지 않는다.
   // test_ 로 시작하면 테스트 결제(실제 돈이 안 빠짐), live_ 로 시작하면 실제 결제다.
   ["TOSS_CLIENT_KEY", "토스페이먼츠 클라이언트 키", /^(test|live)_ck_[\w]{8,100}$/, "토스페이먼츠 개발자센터 → API 키 → API 개별 연동 키의 클라이언트 키 (test_ck_… 또는 live_ck_…)"],
-  // 광고 리포트의 '승인형 적용'(naverAds.js) — 대행사 계정의 네이버 검색광고 API 라이선스
+  // 광고 리포트의 '승인형 적용'(naverAds.js), 대행사 계정의 네이버 검색광고 API 라이선스
   ["NAVER_ADS_API_KEY", "네이버 검색광고 API 키(액세스 라이선스)", /^[\w+/=-]{8,300}$/, "searchad.naver.com → 도구 → API 사용 관리 (대행사 계정). 광고 리포트에서 '적용' 을 누를 때 씁니다"],
   ["NAVER_ADS_SECRET", "네이버 검색광고 API 비밀키", /^[\w+/=-]{8,300}$/, "위 화면의 비밀키"],
   ["NAVER_ADS_CUSTOMER_ID", "네이버 검색광고 대행사 고객번호", /^\d{3,20}$/, "위 화면의 CUSTOMER_ID (숫자)"],
@@ -70,7 +70,7 @@ export const storedKeyHint = async (db, name) => {
   return v ? `${String(v).slice(0, 4)}…` : "";
 };
 
-// 카카오 열쇠가 진짜인지 — 저장하기 전에 한 번 물어본다. 틀린 열쇠를 저장해 두면
+// 카카오 열쇠가 진짜인지, 저장하기 전에 한 번 물어본다. 틀린 열쇠를 저장해 두면
 // "지도에서 못 찾는다" 로만 보여서 며칠을 헤맨다. 답이 없으면(망) 모름으로 둔다.
 export async function checkKakaoKey(key) {
   const ac = new AbortController();

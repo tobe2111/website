@@ -1,4 +1,4 @@
-// 바깥 홈페이지(병원 사이트 등)에서 오는 상담 신청 — /lead-in/:slug
+// 바깥 홈페이지(병원 사이트 등)에서 오는 상담 신청, /lead-in/:slug
 //
 // 우리 화면의 폼이 아니라 CSRF 토큰이 없다. 그래서 '등록된 주소에서 온 것만' 받는 문이 유일한 문턱이고,
 // 그 문이 열려 있으면 아무 사이트나 우리 고객의 상담 DB 에 글을 쏟아부을 수 있다. 문이 닫혀 있는지를 본다.
@@ -11,7 +11,7 @@ import { normalizeOrigin } from "../src/api.js";
 
 const B = "http://localhost";
 let ipSeq = 0;
-// 계정이 하나도 없으면 엔진이 모든 요청을 설치 화면(/setup)으로 보낸다 — 운영 중인 상태를 흉내 낸다
+// 계정이 하나도 없으면 엔진이 모든 요청을 설치 화면(/setup)으로 보낸다, 운영 중인 상태를 흉내 낸다
 async function makeLiveEnv() {
   const env = makeEnv();
   await D.createUser(env.DB, { email: "s@p.kr", passwordHash: "x", salt: "x", name: "운영", role: "SUPERADMIN", associationId: null });
@@ -51,7 +51,7 @@ test("등록하지 않은 주소에서 온 신청은 받지 않는다", async ()
   assert.equal((await D.listLeads(env.DB, a.id, { limit: 10 })).length, 0);
 });
 
-test("돌아갈 화면은 등록된 주소 안의 경로만 — 남의 사이트로 튕기지 않는다", async () => {
+test("돌아갈 화면은 등록된 주소 안의 경로만, 남의 사이트로 튕기지 않는다", async () => {
   const { env } = await setup();
   for (const ret of ["//evil.example/x", "https://evil.example/", "javascript:alert(1)"]) {
     const loc = (await send(env, "cheonsaem", { ...OK, phone: `010-55${ipSeq}-0000`, return: ret })).headers.get("location");

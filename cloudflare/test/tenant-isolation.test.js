@@ -1,4 +1,4 @@
-// 테넌트 격리 점검 — A 상인회 계정으로 B 상인회의 데이터를 id 로 직접 건드릴 수 있는가.
+// 테넌트 격리 점검, A 상인회 계정으로 B 상인회의 데이터를 id 로 직접 건드릴 수 있는가.
 // 화면에 링크가 없어도 주소·id 만 알면 요청은 보낼 수 있으므로, 서버가 막아야 합니다.
 // 실행: node --experimental-sqlite --test cloudflare/test/*.test.js
 import { test, before } from "node:test";

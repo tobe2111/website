@@ -1,4 +1,4 @@
-// 실전용 시작 세트 — 새로 개설한 '진짜 고객사' 사이트를 빈 화면으로 넘기지 않기 위한 것.
+// 실전용 시작 세트, 새로 개설한 '진짜 고객사' 사이트를 빈 화면으로 넘기지 않기 위한 것.
 //
 // 데모 채우기(demoContent.js)와는 목적이 반대입니다.
 //   데모   : 영업 시연용. 가짜 점포·회원을 만들고 기존 내용을 지운 뒤 갈아 끼웁니다.
@@ -12,7 +12,7 @@ import { randomHex } from "./crypto.js";
 import { kindOf, assocTerms } from "./kinds.js";
 import { defaultLandingLayout, serializeLandingLayout } from "./franchise.js";
 
-// 모집형(랜딩) 조직의 시작 공지 — 상인회 공지(입점·회비)는 여기서 남의 이야기다.
+// 모집형(랜딩) 조직의 시작 공지, 상인회 공지(입점·회비)는 여기서 남의 이야기다.
 const landingNotices = (assoc) => {
   const T = assocTerms(assoc);
   const call = assoc.phone ? `${assoc.phone} 로 연락 주세요.` : "본사로 연락 주세요.";
@@ -130,7 +130,7 @@ export async function seedStarter(env, db, assoc, { createdBy = null } = {}) {
     added.documents++;
   }
 
-  // 간편동의서 — 새 상인회가 가장 먼저 해야 하는 일이 점포 명단 만들기이고,
+  // 간편동의서, 새 상인회가 가장 먼저 해야 하는 일이 점포 명단 만들기이고,
   // 그 명단을 만들려면 개인정보 동의가 먼저다. 링크를 열어 둔 채로 넘겨 준다.
   // (전자계약 조직에는 점포가 없으므로 만들지 않는다.)
   if (!kindOf(assoc).usesLanding && assoc.kind !== "esign") {

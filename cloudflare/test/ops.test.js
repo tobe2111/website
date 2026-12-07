@@ -49,7 +49,7 @@ test("행사 ics: 캘린더 파일 + 카드에서 상세로 간다", async () =>
   const env = makeEnv();
   const { ev } = await seed(env);
   const page = await (await get(env, jar(), "/t/seocho/events")).text();
-  // 카드에서 바로 .ics 를 내려받게 하지 않는다 — 폰에 정체 모를 파일이 하나 생길 뿐이다.
+  // 카드에서 바로 .ics 를 내려받게 하지 않는다, 폰에 정체 모를 파일이 하나 생길 뿐이다.
   // 카드는 상세로 보내고, 어느 캘린더에 넣을지는 거기서 고른다.
   assert.doesNotMatch(page, /calendar\.ics/, "목록에서 바로 파일을 떨어뜨리면 안 된다");
   assert.match(page, new RegExp(`/t/seocho/events/${ev.id}"`), "카드가 상세로 가야 한다");
@@ -103,7 +103,7 @@ test("서명 문서 생성: 이메일 미설정이어도 정상 동작(발송 �
   assert.equal(r.status, 303);
   const loc = decodeURIComponent(r.headers.get("location"));
   assert.match(loc, /문서를 만들었습니다/);
-  // 목록이 아니라 그 문서로 보내야 한다 — 서명 링크가 거기 있다
+  // 목록이 아니라 그 문서로 보내야 한다, 서명 링크가 거기 있다
   assert.match(loc, /\/t\/seocho\/admin\/documents\/\d+\?/);
   assert.match(loc, /보내기 · 복사/, "발송 수단이 없으면 어떻게 전달하는지 알려줘야");
 });
@@ -117,7 +117,7 @@ test("백업 목록이 스키마의 모든 표를 덮는다", async () => {
     "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
   ).all().map((r) => r.name);
   const missing = all.filter((t) => !TABLES.includes(t) && !BACKUP_SKIP.includes(t));
-  assert.deepEqual(missing, [], `백업에서 빠진 표: ${missing.join(", ")} — TABLES 에 넣거나 BACKUP_SKIP 에 사유와 함께 적으세요`);
+  assert.deepEqual(missing, [], `백업에서 빠진 표: ${missing.join(", ")}, TABLES 에 넣거나 BACKUP_SKIP 에 사유와 함께 적으세요`);
   const ghost = TABLES.filter((t) => !all.includes(t));
   assert.deepEqual(ghost, [], `스키마에 없는 표가 백업 목록에 있음: ${ghost.join(", ")}`);
   // 돈·계약·주소는 반드시 백업된다

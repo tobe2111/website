@@ -1486,7 +1486,7 @@ export function holidayTail(today = kstToday()) {
 }
 // 업체명(브랜드) 키워드, 자동으로 끄지 않는다. 전환이 다른 경로로 잡혀 손해처럼 보이기 쉬운데, 끄면 그 자리를 경쟁사가 가져감.
 // 업체명 키워드, 운영사가 '업체명 키워드'를 직접 적었으면 그것만 ('없음' = 보호 안 함).
-// 안 적었으면 상호 전체(붙여 쓴 꼴)와 지점명을 뗀 꼴만. 상호를 띄어쓰기로 쪼갠 조각('인테리어' · '서초')은 쓰지 않음 —
+// 안 적었으면 상호 전체(붙여 쓴 꼴)와 지점명을 뗀 꼴만. 상호를 띄어쓰기로 쪼갠 조각('인테리어' · '서초')은 쓰지 않음,
 // 일반 단어가 업체명으로 보호돼 손해 키워드가 꺼지지 않던 문제 (첫 고객 점검)
 export const BRAND_NONE = /^(없음|none|-)$/i;
 export function brandTerms(client) {
@@ -1680,7 +1680,7 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   // 입찰가는 하루 여러 번(15개씩 이어서) 부르므로 BIDS_CALLS_PER_DAY 까지.
   if (!opts.noDailyLimit && !(await takeQuota(db, `autoday:${task}:${client.customer_id}`, task === "bids" ? BIDS_CALLS_PER_DAY : 1, today)))
     return { ok: true, skipped: "오늘 이미 했음", done: [] };
-  // 같은 고객의 자동 운영이 동시에 두 번 돌면(재시도 · 시간 초과 뒤 다시 부름) 각자 주간 광고비 한도를 다 써서 한도의 2배까지 늘 수 있음 —
+  // 같은 고객의 자동 운영이 동시에 두 번 돌면(재시도 · 시간 초과 뒤 다시 부름) 각자 주간 광고비 한도를 다 써서 한도의 2배까지 늘 수 있음,
   // 고객마다 한 번에 하나만 (15분 넘게 남은 잠금은 멈춘 것으로 보고 풀림)
   const runKey = `autorun:${client.customer_id}`;
   const nowIso = new Date().toISOString(), stale = new Date(Date.now() - 15 * 60 * 1000).toISOString();

@@ -7,7 +7,7 @@
 // 그동안 백업은 만들기만 하고 되돌리는 수단이 없었다. 복원해 본 적 없는 백업은 백업이 아니다.
 //
 // 설계:
-//  · 빈 DB 에 붓는 것을 전제로 한다. 표를 먼저 비우고(DELETE) 넣는다 — 반쯤 복원된 상태로
+//  · 빈 DB 에 붓는 것을 전제로 한다. 표를 먼저 비우고(DELETE) 넣는다, 반쯤 복원된 상태로
 //    끝나면 무엇이 원본인지 알 수 없게 된다.
 //  · 외래키 순서 때문에 부모 표부터 넣는다. 그래도 어긋날 수 있으므로 PRAGMA 로 잠시 끈다.
 //  · 값은 전부 리터럴로 이스케이프해 넣는다(파라미터 바인딩이 없는 파일 실행이라).
@@ -59,7 +59,7 @@ for (const t of ordered) {
   if (!rows.length) { out.push(`-- ${t}: 0행`); continue; }
   const cols = Object.keys(rows[0]);
   out.push(`-- ${t}: ${rows.length}행`);
-  // 한 문장에 너무 많이 넣으면 D1 이 거부한다 — 200행씩 끊는다
+  // 한 문장에 너무 많이 넣으면 D1 이 거부한다, 200행씩 끊는다
   for (let i = 0; i < rows.length; i += 200) {
     const chunk = rows.slice(i, i + 200);
     const values = chunk.map((r) => `(${cols.map((c) => lit(r[c])).join(",")})`).join(",\n  ");

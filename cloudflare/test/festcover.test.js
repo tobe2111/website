@@ -1,4 +1,4 @@
-// 대문 행사 — 축제가 홈 첫 화면이 된다 (회장님이 고른 C안).
+// 대문 행사, 축제가 홈 첫 화면이 된다 (회장님이 고른 C안).
 //
 // 이 기능의 위험은 "안 뜬다" 가 아니라 **"끝났는데 안 내려간다"** 입니다.
 // 끝난 축제가 첫 화면에 남아 있으면 그 홈페이지는 '관리 안 하는 상인회' 로 읽히고,
@@ -37,7 +37,7 @@ async function seed(env, { slug = "bangbae", name = "방배카페골목상인회
 }
 const login = (env, j, email) => post(env, j, "/login", { email, password: "admin1234" });
 const mkEvent = (env, a, over = {}) => D.createEvent(env.DB, {
-  associationId: a.id, title: "제5회 방배페스티벌 — 골목이 카페다", event_date: day(11),
+  associationId: a.id, title: "제5회 방배페스티벌, 골목이 카페다", event_date: day(11),
   time_text: "오후 3시 ~ 저녁 8시", place: "방배카페골목 일대", description: "",
   signup: "", host: "", contact: "", image: "/img/festival/x.webp", rsvp: 0, ...over,
 });
@@ -52,11 +52,11 @@ test("대문으로 고른 행사가 홈 첫 화면에 포스터와 함께 선다
   assert.match(home, /class="fest-cover"/, "대문 구역이 그려진다");
   assert.match(home, /제5회 방배페스티벌/);
   assert.match(home, /D-11/, "며칠 남았는지가 보인다");
-  assert.match(home, /10월|월 \d+일 .요일/, "요일까지 적는다 — 손님이 묻는 것은 '토요일이야?' 다");
+  assert.match(home, /10월|월 \d+일 .요일/, "요일까지 적는다, 손님이 묻는 것은 '토요일이야?' 다");
   assert.match(home, /오후 3시 ~ 저녁 8시/);
   assert.match(home, /방배카페골목 일대/);
   assert.match(home, /class="fc-poster"/, "포스터가 오른쪽에 선다");
-  assert.match(home, /alt="제5회 방배페스티벌 — 골목이 카페다 포스터"/, "읽어 주는 프로그램에 포스터라고 알린다");
+  assert.match(home, /alt="제5회 방배페스티벌, 골목이 카페다 포스터"/, "읽어 주는 프로그램에 포스터라고 알린다");
 
   // 대문이 히어로보다 **먼저** 나와야 대문이다
   assert.ok(home.indexOf('class="fest-cover"') < home.indexOf("hero"), "대문이 원래 첫 화면보다 위에 있다");
@@ -71,7 +71,7 @@ test("원래 대문(검색)은 없어지지 않고 아래로 밀린다", async (
   assert.match(home, /type="search"|name="q"/, "가게 찾는 검색창이 홈에 그대로 있다");
 });
 
-test("날짜가 지나면 대문이 스스로 사라진다 — 사람이 내리지 않아도 된다", async () => {
+test("날짜가 지나면 대문이 스스로 사라진다, 사람이 내리지 않아도 된다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   const e = await mkEvent(env, a, { event_date: day(-1) }); // 어제 끝난 축제
@@ -94,15 +94,15 @@ test("오늘 열리는 축제는 아직 대문이다 (새벽에 사라지지 않
   assert.match(home, /D-DAY/);
 });
 
-test("고른 행사가 없으면 홈은 예전과 똑같다 — 빈 대문이 생기지 않는다", async () => {
+test("고른 행사가 없으면 홈은 예전과 똑같다, 빈 대문이 생기지 않는다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   await mkEvent(env, a); // 행사는 있지만 대문으로 고르지 않았다
   const home = await (await get(env, jar(), "/t/bangbae/")).text();
-  assert.ok(!home.includes("fest-cover"), "기본은 꺼짐이다 — 켜기 전까지 화면이 안 바뀐다");
+  assert.ok(!home.includes("fest-cover"), "기본은 꺼짐이다, 켜기 전까지 화면이 안 바뀐다");
 });
 
-test("대문은 한 번에 하나다 — 새로 고르면 앞의 것이 꺼진다", async () => {
+test("대문은 한 번에 하나다, 새로 고르면 앞의 것이 꺼진다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   const e1 = await mkEvent(env, a, { title: "축제 하나" });
@@ -119,9 +119,9 @@ test("대문은 한 번에 하나다 — 새로 고르면 앞의 것이 꺼진�
 //
 // 큰 대문이 둘이면 둘 다 안 읽힌다. 축제가 한 화면을 쓰는데 사진 대문이 또 한 화면을 쓰면
 // 손님은 두 번을 쓸어내려야 가게에 닿고, 머리줄 로고가 이미 말한 상인회 이름을 사진 대문이
-// 한 번 더 외친다. 그래서 축제가 서 있는 동안만 눕히되 **지우지는 않는다** —
+// 한 번 더 외친다. 그래서 축제가 서 있는 동안만 눕히되 **지우지는 않는다**,
 // 검색은 손님이 가장 많이 쓰는 것이고, 회원 신청은 상인회가 이 홈으로 이루려는 첫째 목표다.
-test("축제가 대문에 서면 사진 대문은 '찾기 띠' 로 눕는다 — 지워지지는 않는다", async () => {
+test("축제가 대문에 서면 사진 대문은 '찾기 띠' 로 눕는다, 지워지지는 않는다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   const e = await mkEvent(env, a);
@@ -129,14 +129,14 @@ test("축제가 대문에 서면 사진 대문은 '찾기 띠' 로 눕는다 —
   const home = await (await get(env, jar(), "/t/bangbae/")).text();
 
   assert.match(home, /class="hero-bar"/, "찾기 띠가 선다");
-  assert.ok(!home.includes('class="hero-pro'), "큰 사진 대문은 서지 않는다 — 대문이 둘이면 둘 다 안 읽힌다");
-  assert.match(home, /name="q"/, "검색은 남는다 — 손님이 가장 많이 쓰는 것이다");
+  assert.ok(!home.includes('class="hero-pro'), "큰 사진 대문은 서지 않는다, 대문이 둘이면 둘 다 안 읽힌다");
+  assert.match(home, /name="q"/, "검색은 남는다, 손님이 가장 많이 쓰는 것이다");
   assert.match(home, /\/t\/bangbae\/register/, "회원 신청하기도 남는다");
   // 상인회 이름이 사진 대문의 큰 제목으로 또 나오지 않는다 (머리줄 로고가 이미 말한다)
   assert.ok(!/class="hp-title"/.test(home), "이름을 두 번 외치지 않는다");
 });
 
-test("축제가 끝나면 사진 대문이 저절로 돌아온다 — 사람이 기억하지 않는다", async () => {
+test("축제가 끝나면 사진 대문이 저절로 돌아온다, 사람이 기억하지 않는다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   const e = await mkEvent(env, a, { event_date: day(-1) }); // 어제 끝난 축제
@@ -147,11 +147,11 @@ test("축제가 끝나면 사진 대문이 저절로 돌아온다 — 사람이 
   assert.match(home, /class="hero-pro/, "원래 사진 대문이 돌아온다");
 });
 
-test("같은 날 함께 열리는 행사가 대문에 함께 적힌다 — 손으로 또 안 적는다", async () => {
+test("같은 날 함께 열리는 행사가 대문에 함께 적힌다, 손으로 또 안 적는다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   const main = await mkEvent(env, a);
-  await mkEvent(env, a, { title: "미식로드 — 골목 맛집 22곳", event_date: main.event_date });
+  await mkEvent(env, a, { title: "미식로드, 골목 맛집 22곳", event_date: main.event_date });
   await mkEvent(env, a, { title: "주민 노래자랑 본선", event_date: main.event_date });
   await mkEvent(env, a, { title: "상관없는 다른 날 행사", event_date: day(20) });
   await D.setEventCover(env.DB, main.id, a.id);
@@ -164,7 +164,7 @@ test("같은 날 함께 열리는 행사가 대문에 함께 적힌다 — 손�
   assert.ok(!cover.includes("상관없는 다른 날 행사"), "다른 날 행사는 안 적는다");
 });
 
-test("밝은 브랜드색에서도 글자가 읽힌다 — 흰 글자를 박아 두지 않았다", async () => {
+test("밝은 브랜드색에서도 글자가 읽힌다, 흰 글자를 박아 두지 않았다", async () => {
   const env = makeEnv();
   // #50edc5 는 라이브에 들어가 있던 형광 민트다. 흰 글자를 얹으면 1.47:1 (기준 4.5:1).
   const a = await seed(env, { brand: "#50edc5" });
@@ -179,7 +179,7 @@ test("밝은 브랜드색에서도 글자가 읽힌다 — 흰 글자를 박아 
   assert.ok(!/color:#fff/.test(block), "흰 글자를 박아 두면 민트 배경에서 안 읽힌다");
 });
 
-test("관리 화면 체크로 켜고 끈다 — 그리고 스스로 내려간다고 적어 둔다", async () => {
+test("관리 화면 체크로 켜고 끈다, 그리고 스스로 내려간다고 적어 둔다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   const e = await mkEvent(env, a);

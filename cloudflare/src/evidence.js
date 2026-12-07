@@ -1,4 +1,4 @@
-// 증적 패키지 — 분쟁·소송에서 그대로 제출할 수 있는 한 벌의 증거 묶음(ZIP).
+// 증적 패키지, 분쟁·소송에서 그대로 제출할 수 있는 한 벌의 증거 묶음(ZIP).
 //
 // 왜 링크가 아니라 파일인가:
 //   법원·상대방은 우리 서버에 접속하지 않는다. 인터넷이 끊긴 자리에서도 열리고,
@@ -22,7 +22,7 @@ const EVENT_LABEL = {
 };
 const LEVEL_LABEL = { password: "로그인(비밀번호)", otp: "휴대폰 본인확인(OTP)", identity: "신원확인" };
 
-// R2 객체를 data: URI 로 — 오프라인에서도 서명 그림·도장이 보이게
+// R2 객체를 data: URI 로, 오프라인에서도 서명 그림·도장이 보이게
 async function dataUri(env, key) {
   if (!key || !env || !env.MEDIA) return "";
   try {
@@ -80,14 +80,14 @@ export async function buildEvidence(env, db, doc, assoc) {
   // 필드 이미지를 미리 data: URI 로 바꿔 둔다 (완성본 HTML 이 혼자 열리도록)
   const uriOf = new Map();
   for (const f of fields) if (f.image) uriOf.set(f.image, await dataUri(env, f.image));
-  // 올린 양식이 지면인 계약서는 쪽 그림도 함께 심는다 — 안 그러면 증적의 완성본이
+  // 올린 양식이 지면인 계약서는 쪽 그림도 함께 심는다, 안 그러면 증적의 완성본이
   // 빈 종이에 서명만 떠 있는 문서가 된다. (법적 원문인 원본 PDF 는 ⑦ 첨부에 따로 담긴다)
   const scans = await D.listDocPages(db, doc.id);
   const scanUri = new Map();
   for (const p of scans) scanUri.set(p.media, await dataUri(env, p.media));
 
   // ① 계약서 완성본
-  // 필드 담당자는 회원(양수)·외부 서명자(음수) 두 갈래다 — 한쪽만 보면 이름이 비어 나온다
+  // 필드 담당자는 회원(양수)·외부 서명자(음수) 두 갈래다, 한쪽만 보면 이름이 비어 나온다
   const nameOf = (ref) => {
     if (ref < 0) { const e = exts.find((x) => x.id === -ref); return e ? e.name : ""; }
     const u = reqs.find((r) => r.id === ref); return u ? u.name : "";
@@ -100,7 +100,7 @@ export async function buildEvidence(env, db, doc, assoc) {
       fieldBox(f, { mode: "view", assigneeName: nameOf(f.assignee),
         val: f.value || f.image ? { value: f.value || "", imageUrl: uriOf.get(f.image) || "" } : null })).join(""),
   });
-  files.push({ name: "1_계약서_완성본.html", data: shell(`${doc.title} — 완성본`,
+  files.push({ name: "1_계약서_완성본.html", data: shell(`${doc.title}, 완성본`,
     `<h1>${esc(doc.title)}</h1><p class="sub">${esc(assoc ? assoc.name : "")} · 서명 ${counts.signed}/${counts.total}명${done ? " · 체결 완료" : " · 진행 중"}
      · 브라우저 인쇄로 PDF 저장 가능</p>${paper}`) });
 
@@ -109,10 +109,10 @@ export async function buildEvidence(env, db, doc, assoc) {
     const v = verds[i];
     const row = (k, val) => `<tr><th>${esc(k)}</th><td>${val}</td></tr>`;
     files.push({ name: `2_확인서/${String(i + 1).padStart(2, "0")}_${safeName(s.signer_name)}_${s.verify_code}.html`,
-      data: shell(`전자서명 확인서 — ${s.signer_name}`, `<h1>전자서명 확인서</h1>
+      data: shell(`전자서명 확인서, ${s.signer_name}`, `<h1>전자서명 확인서</h1>
         <p class="sub">${esc(assoc ? assoc.name : "")} · 검증코드 ${esc(s.verify_code)}</p>
         <table>
-        ${row("판정", v.valid ? '<span class="ok">유효 — 봉인·본문·입력값 모두 무결</span>' : '<span class="no">불일치 — 아래 항목 확인</span>')}
+        ${row("판정", v.valid ? '<span class="ok">유효, 봉인·본문·입력값 모두 무결</span>' : '<span class="no">불일치, 아래 항목 확인</span>')}
         ${row("세부", `봉인 ${v.sealOk ? "무결" : "<b class=no>손상</b>"} · 본문 ${v.contentOk ? "일치" : "<b class=no>변경됨</b>"}`
           + ` · 입력값 ${v.fieldsChecked ? (v.fieldsOk ? "일치" : "<b class=no>변경됨</b>") : "해당 없음"}`)}
         ${row("문서", esc(doc.title))}
@@ -133,7 +133,7 @@ export async function buildEvidence(env, db, doc, assoc) {
         검증 방법은 같은 폴더의 <b>4_검증방법.txt</b> 를 참고하세요.</p>`) });
   });
 
-  // ③ 감사 추적 (CSV — 엑셀에서 바로 열림)
+  // ③ 감사 추적 (CSV, 엑셀에서 바로 열림)
   const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const csv = "﻿" + [["시각(KST)", "행위", "행위자", "상세", "IP", "기기"].join(",")]
     .concat(events.map((e) => [kstStamp(e.created_at), EVENT_LABEL[e.kind] || e.kind, e.actor_name, e.detail, e.ip, e.user_agent].map(csvCell).join(",")))
@@ -178,7 +178,7 @@ export async function buildEvidence(env, db, doc, assoc) {
 
   // ⑥ 서명·도장 이미지 원본 (해시 대조용)
   // 워커 메모리 한도(128MB) 안에서 만들어야 하므로 총량에 상한을 둔다.
-  // 잘렸으면 안내문에 그 사실을 남긴다 — 조용히 빠지면 증거가 없어진 줄 모른다.
+  // 잘렸으면 안내문에 그 사실을 남긴다, 조용히 빠지면 증거가 없어진 줄 모른다.
   const MAX_IMAGE_BYTES = 24 * 1024 * 1024;
   let imgBytes = 0, imgSkipped = 0;
   let n = 0;
@@ -191,7 +191,7 @@ export async function buildEvidence(env, db, doc, assoc) {
     if (imgBytes + bytes.length > MAX_IMAGE_BYTES) { imgSkipped++; continue; }
     imgBytes += bytes.length;
     n++;
-    // 첨부(사업자등록증 등)는 PDF 로도 온다 — 전부 .png 로 저장하면 열리지 않는다.
+    // 첨부(사업자등록증 등)는 PDF 로도 온다, 전부 .png 로 저장하면 열리지 않는다.
     // 확장자는 데이터 URI 의 실제 타입에서 가져온다.
     const ext = { "application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": ".png",
       "image/webp": ".webp", "image/gif": ".gif" }[m[1]] || ".bin";
@@ -215,7 +215,7 @@ export async function buildEvidence(env, db, doc, assoc) {
   }
 
   const zip = await makeZip(files, { at });
-  // files 까지 돌려준다 — 압축된 zip 을 다시 풀지 않고도 "무엇이 담겼는지" 를 검사할 수 있다.
+  // files 까지 돌려준다, 압축된 zip 을 다시 풀지 않고도 "무엇이 담겼는지" 를 검사할 수 있다.
   return { zip, filename: `증적_${safeName(doc.title)}_${stamp}.zip`, count: files.length, files };
 }
 
@@ -224,7 +224,7 @@ const safeName = (s) => String(s || "문서").replace(/[\\/:*?"<>|\x00-\x1f]/g, 
 function verifyGuide({ doc, assoc, sigs, verds, chain, jwk, fp, env, at }) {
   const lines = [];
   const P = (s = "") => lines.push(s);
-  P("전자서명 증적 패키지 — 검증 방법");
+  P("전자서명 증적 패키지, 검증 방법");
   P("=".repeat(50));
   P("");
   P(`문서       ${doc.title}`);
@@ -291,7 +291,7 @@ function verifyGuide({ doc, assoc, sigs, verds, chain, jwk, fp, env, at }) {
     const v = verds[i];
     P(`  ${sigs[i].signer_name}${sigs[i].signer_kind === "external" ? "(외부)" : ""}  봉인 ${v.sealOk ? "OK" : "실패"} / 본문 ${v.contentOk ? "OK" : "불일치"} / 입력값 ${v.fieldsChecked ? (v.fieldsOk ? "OK" : "불일치") : "해당없음"} → ${v.valid ? "유효" : "확인 필요"}`);
   }
-  P(`  서명 사슬  ${chain.ok ? `정상 (${chain.length}건)` : `끊김 — 서명 #${chain.brokenAt}`}`);
+  P(`  서명 사슬  ${chain.ok ? `정상 (${chain.length}건)` : `끊김, 서명 #${chain.brokenAt}`}`);
   if (keyStorage(env) !== "secret") {
     P("");
     P("  ⚠ 주의: 이 발행처는 서명 개인키를 데이터베이스에 보관하고 있습니다.");

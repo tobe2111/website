@@ -1,8 +1,8 @@
-// 이메일 발송 (Resend API) — RESEND_API_KEY 미설정 시 조용히 건너뜀(폴백 동작 유지)
+// 이메일 발송 (Resend API), RESEND_API_KEY 미설정 시 조용히 건너뜀(폴백 동작 유지)
 // 설정: wrangler.toml 또는 대시보드에 RESEND_API_KEY, MAIL_FROM("상인회 플랫폼 <no-reply@도메인>")
 export const emailEnabled = (env) => !!(env.RESEND_API_KEY && env.MAIL_FROM);
 
-// 조직 단위 하루 발송 상한. 자체 가입을 열면 "누구나 우리 메일 계정으로 대량 발송"이 된다 —
+// 조직 단위 하루 발송 상한. 자체 가입을 열면 "누구나 우리 메일 계정으로 대량 발송"이 된다,
 // 도메인 평판이 망가지면 정작 계약 안내 메일이 스팸함으로 간다. 그래서 조직마다 상한을 둔다.
 // 상한을 넘으면 조용히 버리지 않고 실패로 기록해 관리자가 발송 내역에서 이유를 볼 수 있게 한다.
 export const DEFAULT_DAILY_EMAIL_MAX = 200;
@@ -49,7 +49,7 @@ export async function sendEmail(env, { to, subject, html }) {
   }
 }
 
-// 공용 이메일 레이아웃 (인라인 스타일 — 메일 클라이언트 호환)
+// 공용 이메일 레이아웃 (인라인 스타일, 메일 클라이언트 호환)
 export function mailShell(title, inner, siteName = "상인회 플랫폼") {
   return `<div style="margin:0;padding:24px;background:#f5f5f7;font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif">
   <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:32px;border:1px solid #e8e8ed">

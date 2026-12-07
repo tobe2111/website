@@ -1,4 +1,4 @@
-// 병원 홈페이지 빌더 — 원고(JSON) 몇 개를 받아 완성된 정적 사이트 한 벌을 만든다.
+// 병원 홈페이지 빌더, 원고(JSON) 몇 개를 받아 완성된 정적 사이트 한 벌을 만든다.
 //
 //   node clinic/build.mjs cheonsaem          → clinic/dist/cheonsaem/
 //
@@ -24,9 +24,9 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const br = (s) => esc(s).replace(/\n/g, "<br />");
 const paras = (s) => String(s || "").split(/\n{2,}/).map((p) => `<p>${br(p.trim())}</p>`).join("");
-// 제목을 줄마다 감싼다 — 화면에 들어올 때 한 줄씩 아래에서 올라온다(동작 줄이기면 그냥 보인다)
+// 제목을 줄마다 감싼다, 화면에 들어올 때 한 줄씩 아래에서 올라온다(동작 줄이기면 그냥 보인다)
 const lns = (t) => String(t).split("\n").map((l, i) => `<span class="ln" style="--i:${i}"><span>${esc(l)}</span></span>`).join("");
-// 카카오톡 채널 상담 — 병원 채널 주소(pf.kakao.com/…)가 원고에 있을 때만 단추가 선다. 다른 주소는 받지 않는다
+// 카카오톡 채널 상담, 병원 채널 주소(pf.kakao.com/…)가 원고에 있을 때만 단추가 선다. 다른 주소는 받지 않는다
 // (남의 사이트로 보내는 링크가 '카톡 상담'이라는 이름으로 박히면 안 된다).
 const kakaoUrl = (site) => (/^https?:\/\/pf\.kakao\.com\/[A-Za-z0-9_]+(\/chat)?\/?$/.test(site.kakaoChannel || "") ? site.kakaoChannel.replace(/^http:/, "https:") : "");
 const telHref = (p) => "tel:" + String(p || "").replace(/[^0-9+]/g, "");
@@ -35,7 +35,7 @@ const DAY = { Mo: "Monday", Tu: "Tuesday", We: "Wednesday", Th: "Thursday", Fr: 
 
 // 빌드 중 변환된 사진 목록 ("/media/a.jpg" → 폭별 WebP). build() 가 채운다.
 let MEDIA = new Map();
-// <img> 하나 — 변환본이 있으면 폭별 WebP 를 함께 내서 브라우저가 화면에 맞는 것만 받게 한다
+// <img> 하나, 변환본이 있으면 폭별 WebP 를 함께 내서 브라우저가 화면에 맞는 것만 받게 한다
 function img(src, alt, { eager = false, sizes = "(max-width: 720px) 100vw, 760px", mobile = "" } = {}) {
   const m = MEDIA.get(src), mm = mobile ? MEDIA.get(mobile) : null;
   const set = (x) => x.webp.map(([w, u]) => `${u} ${w}w`).join(", ");
@@ -45,7 +45,7 @@ function img(src, alt, { eager = false, sizes = "(max-width: 720px) 100vw, 760px
   return `<picture>${mob}${web}<img src="${esc(src)}" alt="${esc(alt)}"${wh} ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" /></picture>`;
 }
 
-// 사진 자리. 사진이 있으면 그림을, 없으면 규격을 적은 빈 칸을 그린다 —
+// 사진 자리. 사진이 있으면 그림을, 없으면 규격을 적은 빈 칸을 그린다,
 // 시안을 본 병원이 "여기엔 이 크기 사진이 들어간다"를 바로 알게.
 function figure(pic, { ratio = "3/2", className = "", eager = false, mobile = null, sizes } = {}) {
   const alt = esc(pic?.alt || "");
@@ -63,7 +63,7 @@ export function loadSite(id) {
   const readFrom = (f, fb) => (existsSync(path.join(dir, f)) ? read(f, fb) : existsSync(path.join(from, f)) ? JSON.parse(readFileSync(path.join(from, f), "utf8")) : fb);
   const treatments = readFrom("treatments.json", []);
   const notices = readFrom("notices.json", []).sort((a, b) => b.date.localeCompare(a.date));
-  // 건강 칼럼 — columns/*.md 한 편이 한 페이지. 파일 이름이 주소가 된다(herniated-disc-surgery.md → /column/herniated-disc-surgery/)
+  // 건강 칼럼, columns/*.md 한 편이 한 페이지. 파일 이름이 주소가 된다(herniated-disc-surgery.md → /column/herniated-disc-surgery/)
   const colDir = existsSync(path.join(dir, "columns")) ? path.join(dir, "columns") : path.join(from, "columns");
   const columns = existsSync(colDir) ? readdirSync(colDir).filter((f) => f.endsWith(".md")).map((f) => {
     const { meta, body } = parseFrontMatter(readFileSync(path.join(colDir, f), "utf8"));
@@ -111,7 +111,7 @@ function layout(ctx, { path: p, title, description, body, jsonLd = [], ogImage =
   const og = ogImage || (ctx.og ? `/og/${ogKey}.png` : "") || site.ogImage || "";
   const cur = (href) => (p.startsWith(href) ? ' aria-current="page"' : "");
   const navHtml = NAV.map(([href, label]) => `<a href="${href}"${cur(href)}>${label}</a>`).join("");
-  // PC 상단 메뉴의 '진료 과목'은 올리면 과목별 진료가 펼쳐진다 — 병원 홈페이지에서 가장 많이 찾는 길이라 한 번에 닿게
+  // PC 상단 메뉴의 '진료 과목'은 올리면 과목별 진료가 펼쳐진다, 병원 홈페이지에서 가장 많이 찾는 길이라 한 번에 닿게
   const mega = `<div class="mega"><div class="wrap mega-in">${site.categories.map((c) => {
     const list = ctx.treatments.filter((t) => t.category === c.id);
     return list.length ? `<div class="mega-col">${illust(c.id, "ill-sm")}<a class="mega-cat" href="/treatments/#${c.id}">${esc(c.name)}</a><ul>${list.map((t) => `<li><a href="/treatments/${t.slug}/">${esc(t.name)}</a></li>`).join("")}</ul></div>` : "";
@@ -256,7 +256,7 @@ function doctorLd(site, d) {
 }
 
 // ───────────────────────── 홈 전용 조각 ─────────────────────────
-// 오늘 진료 시간 막대 — 아침 8시부터 밤 9시까지를 한 줄로 놓고, 진료하는 구간을 칠한다.
+// 오늘 진료 시간 막대, 아침 8시부터 밤 9시까지를 한 줄로 놓고, 진료하는 구간을 칠한다.
 // 점심시간은 비워 두고, 지금 시각에 바늘을 꽂는다. "지금 가면 진료하나?"를 글보다 먼저 눈으로 답한다.
 // 빌드할 때는 평일 기준으로 그려 두고(스크립트가 꺼져도 보이게), 브라우저가 오늘 요일로 다시 그린다.
 const T0 = 8 * 60, T1 = 21 * 60;
@@ -279,7 +279,7 @@ function todayBar(site, dark = false) {
     <a class="tbar-tel" href="${telHref(site.phone)}"><span>전화 예약</span><b>${esc(site.phone)}</b></a>
   </div>`;
 }
-// 한눈에 보는 사실 — 확인한 것만 쓴다. 원고에서 바로 세는 것(진료 안내 수, 전문의 수)과 진료 시간뿐.
+// 한눈에 보는 사실, 확인한 것만 쓴다. 원고에서 바로 세는 것(진료 안내 수, 전문의 수)과 진료 시간뿐.
 // 환자 수·치료 건수·만족도 같은 숫자는 의료광고 심의 대상이라 자동으로 만들지 않는다.
 function facts(site, treatments) {
   const items = [[treatments.length, "개", "진료별 안내"]];
@@ -290,7 +290,7 @@ function facts(site, treatments) {
   return `<dl class="facts">${items.map(([v, u, l]) =>
     `<div><dt>${typeof v === "number" ? `<b data-count="${v}">${v}</b>` : `<b>${esc(v)}</b>`}${u ? `<span>${esc(u)}</span>` : ""}</dt><dd>${esc(l)}</dd></div>`).join("")}</dl>`;
 }
-// 증상으로 찾기 — 환자가 쓰는 말(증상)에서 진료 페이지로 바로 잇는다. 과목마다 대표 진료 하나씩.
+// 증상으로 찾기, 환자가 쓰는 말(증상)에서 진료 페이지로 바로 잇는다. 과목마다 대표 진료 하나씩.
 function symptomFinder(site, treatments) {
   const picks = site.categories.map((c) => treatments.find((t) => t.category === c.id && c.id !== "nonsurgical")).filter(Boolean).slice(0, 4);
   if (!picks.length) return "";
@@ -320,7 +320,7 @@ function home(ctx) {
       : "";
     const photo = h.image?.src ? img(h.image.src, h.image.alt || "", { eager: true, sizes: "100vw", mobile: h.imageMobile?.src }) : "";
     const ph = !v && !photo ? `<span class="hero-spec">${esc(h.image?.spec || "메인 배너")}${h.video ? ` · ${esc(h.video.spec || "메인 영상 1920×1080")}` : ""}</span>` : "";
-    // 사진·영상이 없을 때 오른쪽은 진료 과목 선 그림이 차지한다 — 이 사이트의 얼굴.
+    // 사진·영상이 없을 때 오른쪽은 진료 과목 선 그림이 차지한다, 이 사이트의 얼굴.
     const art = !v && !photo && site.categories[0] ? `<div class="hero-art" aria-hidden="true">${illust(site.categories[0].id, "ill-hero")}</div>` : "";
     hero = `<section class="hero hero-full">
     <div class="hero-media${!v && !photo ? " is-ph" : ""}">${v || photo}${ph}</div>
@@ -345,7 +345,7 @@ function home(ctx) {
   </div>
   <div class="ed-media">${h.image?.src
     ? figure(h.image, { ratio: "2/1", className: "hero-fig", eager: true, mobile: h.imageMobile, sizes: "100vw" })
-    // 사진이 오기 전에는 병원 색 면에 진료 과목 도해를 크게 — 빈 줄무늬 상자보다 '이 병원의 얼굴'이 먼저 보이게
+    // 사진이 오기 전에는 병원 색 면에 진료 과목 도해를 크게, 빈 줄무늬 상자보다 '이 병원의 얼굴'이 먼저 보이게
     : `<div class="fig hero-fig ed-art" style="aspect-ratio:2/1" role="img" aria-label="${esc(h.image?.alt || "사진 자리")}">${site.categories[0] ? illust(site.categories[0].id, "ill-hero") : ""}<span class="hero-spec">${esc(h.image?.spec || "메인 배너")}</span></div>`}</div></section>`;
   } else {
     const heroImg = figure(h.image, { ratio: "1/1", className: "hero-fig", eager: true, mobile: h.imageMobile });
@@ -412,7 +412,7 @@ function about(ctx) {
     ${site.gallery?.length ? `<section class="sec"><div class="wrap"><div class="sec-hd"><p class="eyebrow">둘러보기</p><h2 class="hl">${lns("병원 공간")}</h2></div>
       <div class="gallery">${site.gallery.map((g) => `<figure>${figure(g, { ratio: "3/2" })}<figcaption>${esc(g.alt)}</figcaption></figure>`).join("")}</div></div></section>` : ""}
     ${cta(site)}`;
-  return layout(ctx, { path: "/about/", title: "병원 소개", description: `${site.name} 소개 — ${site.tagline}`, body,
+  return layout(ctx, { path: "/about/", title: "병원 소개", description: `${site.name} 소개, ${site.tagline}`, body,
     jsonLd: [clinicLd(ctx), crumbLd(site, [["/about/", "병원 소개"]])] });
 }
 
@@ -425,7 +425,7 @@ function doctors(ctx) {
         ${d.focus?.length ? `<p class="tags">${d.focus.map((f) => `<span>${esc(f)}</span>`).join("")}</p>` : ""}
         <h3>약력</h3><ul class="career">${d.career.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>
     </article>`).join("")}</div></section>${cta(site)}`;
-  return layout(ctx, { path: "/doctors/", title: "의료진", description: `${site.name} 의료진 — ${site.doctors.map((d) => `${d.name} ${d.role}(${d.title})`).join(", ")}`, body,
+  return layout(ctx, { path: "/doctors/", title: "의료진", description: `${site.name} 의료진, ${site.doctors.map((d) => `${d.name} ${d.role}(${d.title})`).join(", ")}`, body,
     jsonLd: [{ "@context": "https://schema.org", "@graph": site.doctors.map((d) => doctorLd(site, d)) }, crumbLd(site, [["/doctors/", "의료진"]])] });
 }
 
@@ -439,7 +439,7 @@ function treatmentIndex(ctx) {
       return `<div class="tgroup" id="${c.id}"><div class="tgroup-hd">${illust(c.id, "ill-md")}<h2>${esc(c.name)}</h2><p>${esc(c.lead)}</p></div>
         <ul class="tlist">${list.map((t) => `<li><a href="/treatments/${t.slug}/"><h3>${esc(t.name)}${t.also ? `<small>${esc(t.also)}</small>` : ""}</h3><p>${esc(t.summary)}</p><span class="arrow" aria-hidden="true">→</span></a></li>`).join("")}</ul></div>`;
     }).join("")}</div></section>${cta(site)}`;
-  return layout(ctx, { path: "/treatments/", title: "진료 과목", description: `${site.name} 진료 과목 — ${treatments.map((t) => t.name).join(", ")}`, body,
+  return layout(ctx, { path: "/treatments/", title: "진료 과목", description: `${site.name} 진료 과목, ${treatments.map((t) => t.name).join(", ")}`, body,
     jsonLd: [crumbLd(site, [["/treatments/", "진료 과목"]])] });
 }
 
@@ -485,7 +485,7 @@ function treatmentPage(ctx, t) {
     body, jsonLd: [page, faq, crumbLd(site, [["/treatments/", "진료 과목"], [p, t.name]])] });
 }
 
-// 이용 안내(첫 방문) — 처음 오는 환자가 가장 많이 묻는 것: 무엇을 가져가나, 가면 무엇을 하나.
+// 이용 안내(첫 방문), 처음 오는 환자가 가장 많이 묻는 것: 무엇을 가져가나, 가면 무엇을 하나.
 // 원고에 guide 가 없으면 어느 정형외과에나 맞는 기본 안내를 쓴다. 병원마다 다른 것(접수 마감 등)은 【확인 필요】로 둔다.
 const DEFAULT_GUIDE = {
   steps: [
@@ -522,7 +522,7 @@ function guide(ctx) {
         <ul class="notes">${G.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
         <h3 class="mini-h">진료 시간</h3>${hoursTable(site)}</div>
     </div></section>${cta(site)}`;
-  return layout(ctx, { path: "/guide/", title: "이용 안내", description: `${site.name} 이용 안내 — 처음 오시는 분을 위한 진료 순서와 준비물(신분증 등)을 안내합니다.`, body,
+  return layout(ctx, { path: "/guide/", title: "이용 안내", description: `${site.name} 이용 안내, 처음 오시는 분을 위한 진료 순서와 준비물(신분증 등)을 안내합니다.`, body,
     jsonLd: [crumbLd(site, [["/guide/", "이용 안내"]])] });
 }
 
@@ -541,7 +541,7 @@ function columnIndex(ctx) {
   const { site, columns } = ctx;
   const body = pageHead({ eyebrow: "건강 칼럼", title: "진료실에서\n자주 하는 이야기", lead: "원장이 진료 중에 자주 설명드리는 내용을 글로 정리했습니다. 모든 글은 원장이 직접 감수합니다.", crumbs: [[null, "건강 칼럼"]] }) +
     `<section class="sec"><div class="wrap">${columns.length ? columnCards(ctx, columns) : "<p>준비 중입니다.</p>"}</div></section>${cta(site)}`;
-  return layout(ctx, { path: "/column/", title: "건강 칼럼", description: `${site.name} 건강 칼럼 — ${columns.slice(0, 3).map((c) => c.title).join(", ")}`.slice(0, 155), body,
+  return layout(ctx, { path: "/column/", title: "건강 칼럼", description: `${site.name} 건강 칼럼, ${columns.slice(0, 3).map((c) => c.title).join(", ")}`.slice(0, 155), body,
     jsonLd: [crumbLd(site, [["/column/", "건강 칼럼"]])] });
 }
 function columnPage(ctx, c) {
@@ -585,7 +585,7 @@ function location(ctx) {
       </div>
       ${site.exterior ? figure(site.exterior, { ratio: "3/2" }) : ""}
     </div></section>`;
-  return layout(ctx, { path: "/location/", title: "오시는 길", description: `${site.name} 오시는 길 — ${site.address.full}. ${site.transit.map(([k, v]) => `${k}: ${v}`).join(" / ")}`.slice(0, 155),
+  return layout(ctx, { path: "/location/", title: "오시는 길", description: `${site.name} 오시는 길, ${site.address.full}. ${site.transit.map(([k, v]) => `${k}: ${v}`).join(" / ")}`.slice(0, 155),
     body, jsonLd: [clinicLd(ctx), crumbLd(site, [["/location/", "오시는 길"]])] });
 }
 
@@ -593,7 +593,7 @@ function noticeIndex(ctx) {
   const { site, notices } = ctx;
   const body = pageHead({ eyebrow: "공지사항", title: "병원 소식", crumbs: [[null, "공지사항"]] }) +
     `<section class="sec"><div class="wrap narrow"><ul class="notices">${notices.map((n) => `<li><a href="/notice/${n.slug}/"><time datetime="${n.date}">${n.date.replace(/-/g, ".")}</time><span>${esc(n.title)}</span></a></li>`).join("") || "<li>등록된 공지가 없습니다.</li>"}</ul></div></section>`;
-  return layout(ctx, { path: "/notice/", title: "공지사항", description: `${site.name} 공지사항 — 진료 일정과 병원 소식`, body, jsonLd: [crumbLd(site, [["/notice/", "공지사항"]])] });
+  return layout(ctx, { path: "/notice/", title: "공지사항", description: `${site.name} 공지사항, 진료 일정과 병원 소식`, body, jsonLd: [crumbLd(site, [["/notice/", "공지사항"]])] });
 }
 function noticePage(ctx, n) {
   const { site } = ctx;
@@ -630,11 +630,11 @@ function reservation(ctx) {
       </form>
     </div></section>`;
   const ts = ep && site.form?.turnstileSiteKey ? `<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>` : "";
-  return layout(ctx, { path: "/reservation/", title: "상담 예약", extraHead: ts, description: `${site.name} 상담 예약 — 전화 ${site.phone} 또는 온라인으로 상담을 신청하세요.`, body,
+  return layout(ctx, { path: "/reservation/", title: "상담 예약", extraHead: ts, description: `${site.name} 상담 예약, 전화 ${site.phone} 또는 온라인으로 상담을 신청하세요.`, body,
     jsonLd: [crumbLd(site, [["/reservation/", "상담 예약"]])] });
 }
 
-// 비급여 진료비 안내 — 의료기관은 비급여 항목과 가격을 환자가 쉽게 볼 수 있게 알려야 하고,
+// 비급여 진료비 안내, 의료기관은 비급여 항목과 가격을 환자가 쉽게 볼 수 있게 알려야 하고,
 // 홈페이지가 있으면 홈페이지에도 올려야 한다(의료법 제45조, 같은 법 시행규칙). 금액은 병원 내 게시와 같아야 한다.
 function fees(ctx) {
   const { site } = ctx;
@@ -653,7 +653,7 @@ function fees(ctx) {
       </ul>
       ${F.updated ? `<p class="meta">게시일: ${esc(F.updated)}</p>` : ""}
     </div></section>${cta(site)}`;
-  return layout(ctx, { path: "/fees/", title: "비급여 진료비 안내", description: `${site.name} 비급여 진료비 안내 — 건강보험이 적용되지 않는 진료 항목과 비용을 안내합니다.`, body,
+  return layout(ctx, { path: "/fees/", title: "비급여 진료비 안내", description: `${site.name} 비급여 진료비 안내, 건강보험이 적용되지 않는 진료 항목과 비용을 안내합니다.`, body,
     jsonLd: [crumbLd(site, [["/fees/", "비급여 진료비"]])] });
 }
 
@@ -669,7 +669,7 @@ function privacy(ctx) {
       <h2>5. 개인정보 보호책임자</h2><p>${esc(site.privacyOfficer || "【확인 필요】 성명 · 직책 · 연락처")}</p>
       <p class="meta">시행일: ${esc(site.privacyDate || "【확인 필요】")}</p>
     </div></section>`;
-  return layout(ctx, { path: "/privacy/", title: "개인정보처리방침", description: `${site.name} 개인정보처리방침 — 상담 예약 시 수집하는 정보와 보관 기간, 이용자의 권리를 안내합니다.`, body });
+  return layout(ctx, { path: "/privacy/", title: "개인정보처리방침", description: `${site.name} 개인정보처리방침, 상담 예약 시 수집하는 정보와 보관 기간, 이용자의 권리를 안내합니다.`, body });
 }
 
 function notFound(ctx) {
@@ -681,7 +681,7 @@ function notFound(ctx) {
 // ───────────────────────── 외국어 페이지 (해외 환자용) ─────────────────────────
 // 언어마다 한 장: 소개·진료 원칙·진료 과목·진료 목록·의사·진료 시간·오시는 길·연락.
 // 병원 원고(site.i18n[언어])에 그 언어 한 벌을 쓰면 페이지가 선다. 화면 틀의 문구는 아래 표가 맡는다.
-// 그 언어로 상담이 되는지는 병원마다 다르므로 "된다"고 쓰지 않는다 — 미리 전화로 확인하라고 안내한다.
+// 그 언어로 상담이 되는지는 병원마다 다르므로 "된다"고 쓰지 않는다, 미리 전화로 확인하라고 안내한다.
 export const LANGS = {
   en: { path: "/en/", html: "en", og: "en_US", label: "English", short: "EN",
     ui: { skip: "Skip to content", nav: ["Departments", "Doctor", "Hours & location", "Contact"], call: "Call us",
@@ -710,7 +710,7 @@ export const siteLangs = (site) => {
 };
 const tName = (t, code) => (t.i18n && t.i18n[code]) || (code === "en" && t.en) || t.name;
 const intlTel = (p) => "+82-" + String(p || "").replace(/^0/, "");
-// 언어 바꾸기 — 머리에 작은 펼침 하나. 지금 언어를 빼고 나머지(한국어 포함)를 보여준다.
+// 언어 바꾸기, 머리에 작은 펼침 하나. 지금 언어를 빼고 나머지(한국어 포함)를 보여준다.
 function langMenu(site, current = "ko") {
   const langs = siteLangs(site);
   if (!langs.length) return "";
@@ -842,7 +842,7 @@ export function build(id, { outDir, og = false } = {}) {
   const problems = lintTree({ site: data.site, treatments: data.treatments, notices: data.notices,
     columns: data.columns.map((c) => ({ slug: c.slug, title: c.title, summary: c.summary, body: plainText(c.body) })) });
   if (problems.length) {
-    const msg = problems.map((p) => `  · ${p.where}\n    "${p.word}" — ${p.why}\n    ${p.text}`).join("\n");
+    const msg = problems.map((p) => `  · ${p.where}\n    "${p.word}", ${p.why}\n    ${p.text}`).join("\n");
     throw new Error(`의료광고 금지 표현이 ${problems.length}건 있습니다. 고친 뒤 다시 빌드하세요.\n${msg}`);
   }
   const out = outDir || path.join(ROOT, "dist", id);
@@ -880,7 +880,7 @@ export function build(id, { outDir, og = false } = {}) {
   write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexable.map((p) => `  <url><loc>${data.site.siteUrl}${p}</loc><lastmod>${data.site.contentUpdated || today}</lastmod></url>`).join("\n")}\n</urlset>\n`);
   write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${data.site.siteUrl}/sitemap.xml\n`);
   write("llms.txt", llmsTxt(data));
-  // 정적 호스팅(Cloudflare Pages)용 캐시 규칙 — CSS 는 주소에 해시가 붙으니 오래 두고, HTML 은 늘 새로
+  // 정적 호스팅(Cloudflare Pages)용 캐시 규칙, CSS 는 주소에 해시가 붙으니 오래 두고, HTML 은 늘 새로
   write("_headers", `/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n`);
   const initial = esc((data.site.shortName || data.site.name).slice(0, 1));
   write("favicon.svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${data.site.theme?.accent || "#2B5F6B"}"/><text x="32" y="44" font-family="sans-serif" font-size="34" font-weight="700" text-anchor="middle" fill="#fff">${initial}</text></svg>`);
@@ -897,7 +897,7 @@ export function pendingItems(id) {
     else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) if (!k.startsWith("_")) walk(x, p ? `${p}.${k}` : k);
   };
   walk(site, "site"); walk(treatments, "treatments"); walk(notices, "notices");
-  for (const [code, E] of siteLangs(site)) if (E.reviewed !== true) out.push(`site.i18n.${code}: ${LANGS[code].label} 번역 — 원어민 검수 후 "reviewed": true`);
+  for (const [code, E] of siteLangs(site)) if (E.reviewed !== true) out.push(`site.i18n.${code}: ${LANGS[code].label} 번역, 원어민 검수 후 "reviewed": true`);
   if (/\.example$/.test(site.siteUrl)) out.push(`site.siteUrl: 실제 도메인으로 바꿔야 합니다 (${site.siteUrl})`);
   return out;
 }
@@ -908,7 +908,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const { out, pages } = build(id);
     console.log(`✓ ${pages.length}개 페이지를 만들었습니다 → ${path.relative(process.cwd(), out)}`);
-    // 공개 전에 채워야 할 자리(【확인 필요】)가 남아 있으면 알려준다 — 시안은 괜찮지만 공개하면 안 된다
+    // 공개 전에 채워야 할 자리(【확인 필요】)가 남아 있으면 알려준다, 시안은 괜찮지만 공개하면 안 된다
     const todo = pendingItems(id);
     if (todo.length) console.log(`! 공개 전에 채울 자리 ${todo.length}곳:\n${todo.map((t) => "  · " + t).join("\n")}`);
   } catch (e) { console.error(e.message); process.exit(1); }

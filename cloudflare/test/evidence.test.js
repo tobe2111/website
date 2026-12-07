@@ -1,4 +1,4 @@
-// 증적 패키지 — 진짜 ZIP 인가, 필요한 게 다 들었는가, 오프라인에서 열리는가
+// 증적 패키지, 진짜 ZIP 인가, 필요한 게 다 들었는가, 오프라인에서 열리는가
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

@@ -1,4 +1,4 @@
-// 데모용 서명 이미지 생성기 — public/img/demo/sign/*.png
+// 데모용 서명 이미지 생성기, public/img/demo/sign/*.png
 //
 // 실제 서명 화면은 캔버스에 손으로 그린 획을 PNG 로 저장합니다. 데모 데이터에도
 // 같은 형태의 이미지가 있어야 관리자 화면의 '서명' 칸이 비지 않습니다.
@@ -28,7 +28,7 @@ window.draw = (name) => {
   const ink = pick(["#16233d", "#1b1b2b", "#101a33", "#232323"]);
   g.strokeStyle = ink; g.lineCap = "round"; g.lineJoin = "round";
 
-  // 기울기 — 사람마다 필기 각도가 다릅니다
+  // 기울기, 사람마다 필기 각도가 다릅니다
   const slant = -0.16 + r() * 0.22;
   g.setTransform(1, 0, Math.tan(slant) * -1, 1, 60 + r() * 20, 0);
 
@@ -59,7 +59,7 @@ window.draw = (name) => {
     x += cw * (0.72 + r() * 0.2);
   }
 
-  // 마무리 획 — 이름 아래를 길게 긋거나(밑줄형), 크게 한 바퀴 돌리는(고리형) 두 가지
+  // 마무리 획, 이름 아래를 길게 긋거나(밑줄형), 크게 한 바퀴 돌리는(고리형) 두 가지
   const [ex, ey] = ends[ends.length - 1];
   g.lineWidth = 2.2 + r() * 1.2;
   g.beginPath(); g.moveTo(ex, ey);
@@ -73,7 +73,7 @@ window.draw = (name) => {
   g.stroke();
   g.setTransform(1, 0, 0, 1, 0, 0);
 
-  // 잉크가 닿은 영역만 돌려줍니다 — 여백째로 저장하면 목록의 서명 썸네일이 점처럼 작아집니다.
+  // 잉크가 닿은 영역만 돌려줍니다, 여백째로 저장하면 목록의 서명 썸네일이 점처럼 작아집니다.
   const d = g.getImageData(0, 0, 600, 200).data;
   let x0 = 600, y0 = 200, x1 = 0, y1 = 0;
   for (let y = 0; y < 200; y++) for (let px2 = 0; px2 < 600; px2++)

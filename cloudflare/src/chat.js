@@ -1,13 +1,13 @@
-// 상담 챗봇 — 회사 사이트(/service · /homepage · /esign · /) 오른쪽 아래의 대화창.
+// 상담 챗봇, 회사 사이트(/service · /homepage · /esign · /) 오른쪽 아래의 대화창.
 //
-// 왜 만드나 ——
+// 왜 만드나 --
 //   방문자는 궁금한 게 하나 생기면 전화나 카톡을 찾다가 그냥 나간다. 대화창이 그 자리에서
-//   답하면 한 번 더 묻고, 관련 화면을 한 번 더 누른다 — 그만큼 오래 머문다.
+//   답하면 한 번 더 묻고, 관련 화면을 한 번 더 누른다, 그만큼 오래 머문다.
 //   목표는 "AI 답변에서 끝내는 것"이다. 사람이 필요한 문의만 운영사 상담함으로 넘긴다.
 //
-// 흐름 ——
-//   ① 선택지 나무(자주 묻는 질문) — 답은 아래 TREE 에 미리 써 둔다. AI 를 부르지 않아 빠르고 공짜다.
-//   ② 직접 쓴 질문 — AI 가 아래 '알고 있는 것' 안에서만 답한다. 답마다 이어 물을 버튼을 2~3개 붙인다.
+// 흐름 --
+//   ① 선택지 나무(자주 묻는 질문), 답은 아래 TREE 에 미리 써 둔다. AI 를 부르지 않아 빠르고 공짜다.
+//   ② 직접 쓴 질문, AI 가 아래 '알고 있는 것' 안에서만 답한다. 답마다 이어 물을 버튼을 2~3개 붙인다.
 //   ③ 견적 · 계약 · 우리 사정에 맞춘 상담처럼 사람이 답해야 하는 건 → '문의 남기기' 로 돌린다.
 //   ④ 상담원 연결 직전에 '채널을 추가하면 답변 알림을 카톡으로 받는다' 고 한 번 권한다(강제하지 않는다).
 //   ⑤ 문의는 운영사 콘솔 /super/chat 에 쌓이고, 담당자가 답하면 방문자에게 메일로 가고
@@ -16,7 +16,7 @@
 // ── 지키는 것 ─────────────────────────────────────────────────────────
 // · 대화방 열쇠(tid)는 방문자 브라우저만 안다. 그 열쇠 없이는 남의 대화를 못 읽는다.
 // · IP 는 저장하지 않는다. 하루 질문 수를 세는 데만 잠깐 쓴다.
-// · AI 비용 상한 — 대화방 하나 하루 20번, 한 접속지 하루 60번, 사이트 전체 하루 상한(설정값).
+// · AI 비용 상한, 대화방 하나 하루 20번, 한 접속지 하루 60번, 사이트 전체 하루 상한(설정값).
 // · 대화 기록은 마지막 활동 뒤 1년이 지나면 일일 작업이 지운다.
 // ────────────────────────────────────────────────────────────────────
 import * as D from "./db.js";
@@ -50,9 +50,9 @@ export const SETTING = {
   siteMax: "chat_daily_max",
   alimTpl: "chat_alim_template",   // 손님 '카톡으로 상담하기' 알림톡의 승인된 템플릿 코드
   alertPhones: "chat_alert_phones", // 새 문의를 문자로 받을 담당자 휴대폰(쉼표로 여럿)
-  alimMax: "chat_alim_daily_max",  // 하루 알림톡 상한 — 남이 아무 번호나 넣어 발송비를 쓰게 하지 못하게
+  alimMax: "chat_alim_daily_max",  // 하루 알림톡 상한, 남이 아무 번호나 넣어 발송비를 쓰게 하지 못하게
 };
-// 운영시간 — 홈 화면의 "지금 운영 중 / 오전 10:00부터 운영해요" 와 AI 지식에 쓴다. 공휴일은 따지지 않는다.
+// 운영시간, 홈 화면의 "지금 운영 중 / 오전 10:00부터 운영해요" 와 AI 지식에 쓴다. 공휴일은 따지지 않는다.
 export const DEFAULT_HOURS = { open: "10:00", close: "18:00", lunch: "12:00-13:00", weekend: false };
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 export function parseHours(v) {
@@ -84,7 +84,7 @@ export async function chatSettings(db) {
 }
 const channelUrl = (ch) => (ch ? `https://pf.kakao.com/${ch}` : "");
 export const aiReady = (env) => !!String((env && env.ANTHROPIC_API_KEY) || "").trim();
-// 상담원 연결 앞에서 채널 추가를 권할 것인가 — 권하기만 하고 막지 않는다("soft")
+// 상담원 연결 앞에서 채널 추가를 권할 것인가, 권하기만 하고 막지 않는다("soft")
 export const gateMode = (env, s) => (s.channel ? "soft" : "none");
 
 // ---------- 선택지 나무 ----------
@@ -103,7 +103,7 @@ export const TREE = {
   price: { say: "홈페이지 제작은 업종과 상관없이 같아요.\n· 초기 제작비 990,000원 (한 번)\n· 월 이용료 15,000원 (매달 카드 자동결제)\n부가세 포함이고, 표에 적힌 금액 외에 따로 받는 비용은 없어요.",
     go: ["/service#price", "가격표 보기"], opts: [["매달 내는 돈은 뭐예요?", "monthly"], ["결제는 어떻게 하나요?", "pay"], ["카드 결제가 실패하면요?", "payfail"],
       ["전자계약 요금은요?", "esignprice"], ["AI 마케팅 서비스 비용은요?", "adsprice"], ["바로 신청할래요", "order"]] },
-  monthly: { say: "홈페이지가 계속 떠 있게 하는 서버 · 보안 연결(https) · 매주 백업 · 관리 화면, 그리고 운영 중 수정 요청을 맡는 비용이에요. 서버비 · 관리비를 따로 받지 않아요.\n도메인(주소)은 고객님 명의로 직접 사 두시길 권해요 — 나중에 옮기셔도 주소가 고객님 것으로 남아요.",
+  monthly: { say: "홈페이지가 계속 떠 있게 하는 서버 · 보안 연결(https) · 매주 백업 · 관리 화면, 그리고 운영 중 수정 요청을 맡는 비용이에요. 서버비 · 관리비를 따로 받지 않아요.\n도메인(주소)은 고객님 명의로 직접 사 두시길 권해요, 나중에 옮기셔도 주소가 고객님 것으로 남아요.",
     go: ["/service#faq", "자주 묻는 질문 보기"], opts: [["결제는 어떻게 하나요?", "pay"], ["해지하면 어떻게 돼요?", "howcancel"]] },
   pay: { say: "먼저 결제한 뒤 제작을 시작해요. 신청할 때 카드를 등록하면 초기 제작비와 첫 달 이용료가 한 번에 결제되고, 그 뒤로는 매달 같은 날 월 이용료가 자동 결제돼요(토스페이먼츠).",
     go: ["/service/order", "신청 · 결제 화면 보기"], opts: [["카드 결제가 실패하면요?", "payfail"], ["바로 신청할래요", "order"]] },
@@ -117,9 +117,9 @@ export const TREE = {
     go: ["/service#what", "업종별 화면 보기"], opts: [["상인회 · 골목 상권", "merchant"], ["가맹점 모집(프랜차이즈)", "franchise"], ["병원 · 의원", "clinic"],
       ["오픈한 뒤 제가 직접 고칠 수 있나요?", "edit"], ["지금 홈페이지를 옮길 수 있나요?", "move"]] },
 
-  merchant: { say: "우리 골목 가게를 한 곳에서 찾게 하는 홈페이지예요.\n· 가입 점포 목록 · 지도 · 지금 영업 중 표시\n· 공지 · 행사 · 회원 게시판\n· 회원 명부 · 회비 장부 · 안건 투표\n· 전자 동의서 — 링크로 보내고 그 자리에서 서명\n· 우리 골목 할인 이용권(유어딜) 연결",
+  merchant: { say: "우리 골목 가게를 한 곳에서 찾게 하는 홈페이지예요.\n· 가입 점포 목록 · 지도 · 지금 영업 중 표시\n· 공지 · 행사 · 회원 게시판\n· 회원 명부 · 회비 장부 · 안건 투표\n· 전자 동의서, 링크로 보내고 그 자리에서 서명\n· 우리 골목 할인 이용권(유어딜) 연결",
     go: ["/service#what", "예시 화면 보기"], opts: [["직접 만들어 쓸 수도 있나요?", "mfree"], ["유어딜이 뭐예요?", "urdeal"], ["점포 사진 · 영상도 올라가요?", "mmedia"], ["가격이 궁금해요", "price"]] },
-  mfree: { say: "두 가지 길이 있어요.\n· 직접 만들어 쓰기 — 상인회 플랫폼에 무료로 신청하시면 검토 후 관리자 계정을 드려요. 서버 · 개발 없이 바로 시작해요.\n· 맡기기 — 저희가 만들어 드리고 매달 운영까지 맡아요(초기 제작비 990,000원 · 월 15,000원).\n어느 쪽이 맞을지는 상담원이 상권 규모를 듣고 같이 정해 드려요.",
+  mfree: { say: "두 가지 길이 있어요.\n· 직접 만들어 쓰기, 상인회 플랫폼에 무료로 신청하시면 검토 후 관리자 계정을 드려요. 서버 · 개발 없이 바로 시작해요.\n· 맡기기, 저희가 만들어 드리고 매달 운영까지 맡아요(초기 제작비 990,000원 · 월 15,000원).\n어느 쪽이 맞을지는 상담원이 상권 규모를 듣고 같이 정해 드려요.",
     go: ["/apply", "무료 신청 화면 보기"], opts: [["맡기는 쪽 가격이 궁금해요", "price"]] },
   urdeal: { say: "유어딜은 '돈버는 쇼핑' 이라는 저희 가족 서비스예요. 할인 이용권 · 기프티콘 교환권 · 동네딜로 우리 상권 가게의 매출 채널이 되어 드려요. 상인회 홈페이지에 바로 이어 붙일 수 있어요.",
     opts: [["상인회 홈페이지 다시 보기", "merchant"]] },
@@ -131,11 +131,11 @@ export const TREE = {
       ["기본으로 들어가는 것", "frbasic"], ["가격이 궁금해요", "price"]] },
   frsec: { say: "위에서 아래로 이 순서예요. 필요 없는 줄은 끄고, 순서는 끌어서 바꿔요.\n첫 화면 한 문장 → 핵심 숫자 띠 → 브랜드 소개 → 창업 강점 → 점주 후기 → 메뉴 · 상품 → 가맹 절차 → 가맹 비용(상담 전에는 가려 두기 가능) → 상담 신청 폼 → 매장 안내 · 지도 → 자주 묻는 질문 → 화면 아래 고정 전화 · 신청 버튼",
     go: ["/homepage", "구성 보기"], opts: [["상담 신청은 어떻게 쌓여요?", "frlead"]] },
-  frlead: { say: "① 방문자가 폼을 채워요(성함 · 연락처 · 희망 지역 · 창업 예산 · 유입 경로 — 필요 없는 칸은 빼요)\n② 담당자에게 카카오 알림톡 · 메일이 바로 가고, 신청자에게도 접수 확인 문자가 가요\n③ 신청 순서대로 명단에 쌓이고, 같은 번호로 연달아 누른 중복은 걸러져요\n④ 신규 · 연락 완료 · 상담/방문 · 계약 · 보류로 진행 상태를 남겨요\n⑤ 상담 건에서 바로 가맹계약서를 만들어 서명 링크를 보내요\n⑥ 엑셀(CSV)로 내려받아요",
+  frlead: { say: "① 방문자가 폼을 채워요(성함 · 연락처 · 희망 지역 · 창업 예산 · 유입 경로, 필요 없는 칸은 빼요)\n② 담당자에게 카카오 알림톡 · 메일이 바로 가고, 신청자에게도 접수 확인 문자가 가요\n③ 신청 순서대로 명단에 쌓이고, 같은 번호로 연달아 누른 중복은 걸러져요\n④ 신규 · 연락 완료 · 상담/방문 · 계약 · 보류로 진행 상태를 남겨요\n⑤ 상담 건에서 바로 가맹계약서를 만들어 서명 링크를 보내요\n⑥ 엑셀(CSV)로 내려받아요",
     opts: [["어느 광고가 효과 있는지 보여요?", "frads"]] },
   frads: { say: "네. 방문 수 대비 신청 비율과 광고 출처별 신청 수가 함께 나와요. 인스타용 · 검색광고용 문구를 따로 둔 페이지를 여러 벌 만들어, 어느 쪽이 신청을 더 만드는지 나란히 비교할 수도 있어요.",
     opts: [["기본으로 들어가는 것", "frbasic"]] },
-  frbasic: { say: "따로 말씀하지 않아도 기본으로 들어가요.\n· 휴대폰 우선 — 어느 화면에서든 아래 고정 전화 · 신청 버튼\n· 브랜드 도메인 연결 · 검색 노출 설정\n· 개인정보 자동 파기 — 처리 끝난 건은 정한 기간이 지나면 매일 자동 삭제\n· 스팸 차단 — 봇 방지 · 중복 제출 차단",
+  frbasic: { say: "따로 말씀하지 않아도 기본으로 들어가요.\n· 휴대폰 우선, 어느 화면에서든 아래 고정 전화 · 신청 버튼\n· 브랜드 도메인 연결 · 검색 노출 설정\n· 개인정보 자동 파기, 처리 끝난 건은 정한 기간이 지나면 매일 자동 삭제\n· 스팸 차단, 봇 방지 · 중복 제출 차단",
     opts: [["가격이 궁금해요", "price"]] },
 
   clinic: { say: "\"지금 진료하나요?\"에 첫 화면이 답하게 만들어요.\n· 오늘 진료 시간 막대 · 점심시간 · 휴진일\n· 진료 과목 · 의료진 · 건강 칼럼 페이지\n· 영어 · 중국어(번체 · 간체) 페이지\n· 휴대폰 하단 전화 · 상담 예약 버튼",
@@ -150,13 +150,13 @@ export const TREE = {
   esign: { say: "가입 없이 링크 하나로 서명받는 전자계약이에요. 서명 · 도장 자리를 계약서 위에 놓고 링크를 보내면, 상대방은 가입도 앱 설치도 없이 문자로 받은 링크에서 서명하고 끝나면 양쪽 모두 증빙을 받아요.",
     go: ["/esign", "전자계약 소개 보기"], opts: [["어떻게 쓰나요?", "esteps"], ["법적으로 효력이 있나요?", "eslaw"], ["안 되는 계약도 있나요?", "eslimit"],
       ["위조 · 변조는 어떻게 막아요?", "esseal"], ["받은 계약서가 진짜인지 확인", "esverify"], ["우리 시스템에 붙일 수 있나요?", "esapi"], ["요금은요?", "esignprice"]] },
-  esteps: { say: "① 계약서 만들기 — 표준 서식(임대차 · 용역 · 비밀유지 · 동의서)을 고르고 빈칸만 채워요. 쓰던 서식도 저장해 다시 써요\n② 서명 자리 놓기 — 서명 · 도장 · 날짜 · 체크 자리를 누가 채울지 사람별로 정해요\n③ 링크 보내기 — 이름과 연락처만 넣으면 카카오 알림톡(안 되면 문자)으로 각자 링크가 가요. 순서대로 받게 할 수도 있어요\n④ 본인확인 후 서명 — 휴대폰 인증번호로 확인하고 계약서 위에서 서명 · 도장\n⑤ 증빙 — 완성본 · 확인서 · 기록이 한 묶음(ZIP)으로 남아 소송에도 그대로 낼 수 있어요",
+  esteps: { say: "① 계약서 만들기, 표준 서식(임대차 · 용역 · 비밀유지 · 동의서)을 고르고 빈칸만 채워요. 쓰던 서식도 저장해 다시 써요\n② 서명 자리 놓기, 서명 · 도장 · 날짜 · 체크 자리를 누가 채울지 사람별로 정해요\n③ 링크 보내기, 이름과 연락처만 넣으면 카카오 알림톡(안 되면 문자)으로 각자 링크가 가요. 순서대로 받게 할 수도 있어요\n④ 본인확인 후 서명, 휴대폰 인증번호로 확인하고 계약서 위에서 서명 · 도장\n⑤ 증빙, 완성본 · 확인서 · 기록이 한 묶음(ZIP)으로 남아 소송에도 그대로 낼 수 있어요",
     go: ["/esign/signup", "무료로 시작하기"], opts: [["법적으로 효력이 있나요?", "eslaw"], ["요금은요?", "esignprice"]] },
   eslaw: { say: "있어요. 「전자문서 및 전자거래 기본법」은 전자문서도 종이 문서와 같은 효력을 갖는다고 정하고, 「전자서명법」은 전자서명이라는 이유만으로 효력을 부인할 수 없다고 정해요. 2020년부터 공인인증서가 아니어도 본인 확인과 위변조 방지가 되는 방식이면 돼요.\n다만 큰 금액의 계약은 법률 자문을 함께 받으시길 권해요.",
     opts: [["안 되는 계약도 있나요?", "eslimit"]] },
-  eslimit: { say: "이런 건 안 돼요.\n· 법으로 종이 · 공증을 요구하는 계약(유언, 일부 가족관계 서류 등)\n· 인감증명서를 대신하지 않아요 — 상대가 인감을 요구하면 따로 받으셔야 해요\n· 국토부 부동산거래 전자계약시스템과는 다른 서비스예요\n· 본인확인은 휴대폰 번호 기준이라 명의도용까지 막지는 못해요 — 중요한 계약은 신분증 사본을 첨부로 함께 받으세요",
+  eslimit: { say: "이런 건 안 돼요.\n· 법으로 종이 · 공증을 요구하는 계약(유언, 일부 가족관계 서류 등)\n· 인감증명서를 대신하지 않아요, 상대가 인감을 요구하면 따로 받으셔야 해요\n· 국토부 부동산거래 전자계약시스템과는 다른 서비스예요\n· 본인확인은 휴대폰 번호 기준이라 명의도용까지 막지는 못해요, 중요한 계약은 신분증 사본을 첨부로 함께 받으세요",
     opts: [["위조 · 변조는 어떻게 막아요?", "esseal"]] },
-  esseal: { say: "다툼이 생겼을 때 필요한 걸 한 묶음으로 남겨요 — 누가(휴대폰 본인확인), 언제, 무엇에 서명했는지, 그리고 그 뒤로 바뀌지 않았다는 것까지요.\n· 계약서가 한 글자만 바뀌어도 드러나게 지문을 남기고\n· 서명한 사람 · 시각 · 기기를 잠그고, 채운 값과 '어느 자리에 채웠는지'까지 잠가요\n· 매일 기록 묶음을 봉인해 '그날 이미 있었다'를 증명하고, 누구나 직접 검증할 수 있게 공개해요",
+  esseal: { say: "다툼이 생겼을 때 필요한 걸 한 묶음으로 남겨요, 누가(휴대폰 본인확인), 언제, 무엇에 서명했는지, 그리고 그 뒤로 바뀌지 않았다는 것까지요.\n· 계약서가 한 글자만 바뀌어도 드러나게 지문을 남기고\n· 서명한 사람 · 시각 · 기기를 잠그고, 채운 값과 '어느 자리에 채웠는지'까지 잠가요\n· 매일 기록 묶음을 봉인해 '그날 이미 있었다'를 증명하고, 누구나 직접 검증할 수 있게 공개해요",
     opts: [["받은 계약서가 진짜인지 확인", "esverify"]] },
   esverify: { say: "확인서에 적힌 검증 코드를 넣으면 누구나 위조 · 변조 여부를 확인할 수 있어요. 로그인은 필요 없어요.",
     go: ["/verify", "진위 확인하러 가기"], opts: [] },
@@ -165,17 +165,17 @@ export const TREE = {
   esignprice: { say: "전자계약은 1분이면 시작하고, 시작할 때 신용카드도 설치도 필요 없어요. 계약서를 만들고 서명받는 건 요금제에 들어 있고, 알림톡 발송만 건당 따로 계산해 미리 충전한 금액에서 빠져요(계약 한 건에 서명자 1명당 요청 · 본인확인 · 완료 3통). 요금제 금액은 전자계약 소개 화면에 적힌 그대로예요.",
     go: ["/esign", "전자계약 요금 보기"], opts: [["어떻게 쓰나요?", "esteps"]] },
 
-  // ── AI 마케팅 서비스 — 네이버 · 쿠팡 · 메타 (/ads) ──
-  ads: { say: "AI 마케터가 매일 아침 광고를 들여다보고, 광고 화면의 ROAS(광고비 대비 매출)가 아니라 원가 · 수수료를 뺀 실제로 남는 돈을 기준으로 올릴 광고 · 내릴 광고 · 끌 광고를 골라요.\n· 네이버 검색광고 — AI 자동 운영 무료(대행비 0원) + 광고비 일부 페이백\n· 쿠팡 — 보고서로 진짜 이익 분석\n· 메타(인스타그램 · 페이스북) — 서비스 준비 중",
+  // ── AI 마케팅 서비스, 네이버 · 쿠팡 · 메타 (/ads) ──
+  ads: { say: "AI 마케터가 매일 아침 광고를 들여다보고, 광고 화면의 ROAS(광고비 대비 매출)가 아니라 원가 · 수수료를 뺀 실제로 남는 돈을 기준으로 올릴 광고 · 내릴 광고 · 끌 광고를 골라요.\n· 네이버 검색광고, AI 자동 운영 무료(대행비 0원) + 광고비 일부 페이백\n· 쿠팡, 보고서로 진짜 이익 분석\n· 메타(인스타그램 · 페이스북), 서비스 준비 중",
     go: ["/ads", "AI 마케팅 서비스 소개 보기"], opts: [["대행비 0원 + 페이백?", "adsprice"], ["왜 ROAS만 보면 안 돼요?", "adsroas"], ["무엇을 받나요?", "adsget"], ["광고를 마음대로 바꾸진 않아요?", "adsauto"],
       ["쿠팡 · 메타도 되나요?", "adscoupang"], ["무료로 분석해 볼래요", "adsfree"]] },
-  adsroas: { say: "광고 화면의 매출에는 허수가 섞여요.\n· 광고로 들어와 다른 상품을 사도 광고 매출로 잡혀요\n· 쿠팡은 광고를 본 뒤 14일 안의 구매까지 광고 매출에 넣어요\n· 원가 · 수수료 · 배송비가 빠져 있어요 — 마진율이 25%면 ROAS 300%도 손해예요(본전은 400%)\n· 광고가 없어도 샀을 손님도 섞여 있어요",
+  adsroas: { say: "광고 화면의 매출에는 허수가 섞여요.\n· 광고로 들어와 다른 상품을 사도 광고 매출로 잡혀요\n· 쿠팡은 광고를 본 뒤 14일 안의 구매까지 광고 매출에 넣어요\n· 원가 · 수수료 · 배송비가 빠져 있어요, 마진율이 25%면 ROAS 300%도 손해예요(본전은 400%)\n· 광고가 없어도 샀을 손님도 섞여 있어요",
     opts: [["무엇을 받나요?", "adsget"]] },
-  adsget: { say: "· 매일 아침 메일 — 어제와 최근 4주 성과를 쉬운 말로 정리한 코멘트\n· 우리 가게 전용 화면 — 로그인 없이 링크 하나로 광고비 · 실제 이익 · 일별 흐름 · 캠페인별 성과\n· 키워드별 추천 — 올리기 · 유지 · 내리기 · 끄기 검토(데이터가 적으면 섣불리 판단하지 않고 보류)\n· 새 키워드 추천 — 잘 되는 키워드와 연관된, 아직 안 쓰는 키워드를 검색수 순으로",
+  adsget: { say: "· 매일 아침 메일, 어제와 최근 4주 성과를 쉬운 말로 정리한 코멘트\n· 우리 가게 전용 화면, 로그인 없이 링크 하나로 광고비 · 실제 이익 · 일별 흐름 · 캠페인별 성과\n· 키워드별 추천, 올리기 · 유지 · 내리기 · 끄기 검토(데이터가 적으면 섣불리 판단하지 않고 보류)\n· 새 키워드 추천, 잘 되는 키워드와 연관된, 아직 안 쓰는 키워드를 검색수 순으로",
     go: ["/ads/demo", "예시 리포트 보기"], opts: [["광고를 자동으로 바꿔요?", "adsauto"]] },
   adsauto: { say: "한 주에 늘릴 수 있는 광고비 폭을 사장님이 정하고(기본 +15%), 넘는 조치는 하지 않고 '확인 필요'로 남겨요. 처음 1주(매출 추적이 없으면 2주)는 손해 나는 광고를 줄이는 일만 해요. 바꾼 것은 모두 이유와 함께 기록되고 버튼 하나로 되돌릴 수 있어요. 추천만 받는 방식도 돼요.",
     opts: [["쿠팡 · 메타도 되나요?", "adscoupang"]] },
-  adscoupang: { say: "· 네이버 검색광고 — 매일 자동으로 모아 AI가 운영해요\n· 쿠팡 — 광고 데이터를 자동으로 가져오는 공개 방법이 없어서, 쿠팡 광고센터에서 받은 엑셀 보고서를 올려 진짜 이익을 분석해요\n· 메타(인스타그램 · 페이스북) — 서비스 준비 중이에요\n어느 쪽이든 마진율은 사장님이 알려 주셔야 정확해요.",
+  adscoupang: { say: "· 네이버 검색광고, 매일 자동으로 모아 AI가 운영해요\n· 쿠팡, 광고 데이터를 자동으로 가져오는 공개 방법이 없어서, 쿠팡 광고센터에서 받은 엑셀 보고서를 올려 진짜 이익을 분석해요\n· 메타(인스타그램 · 페이스북), 서비스 준비 중이에요\n어느 쪽이든 마진율은 사장님이 알려 주셔야 정확해요.",
     opts: [["무료로 분석해 볼래요", "adsfree"]] },
   adsfree: { say: "무료 분석 도구는 회원가입 없이 바로 쓰세요. 올린 파일은 내 컴퓨터 안에서만 계산되고 어디에도 전송되지 않아요.",
     go: ["/ads/tool", "무료로 내 광고 분석하기"], opts: [["비용은요?", "adsprice"]] },
@@ -208,7 +208,7 @@ export const TREE = {
     ["전자계약 링크를 받았어요", "esreceived"], ["받은 계약서가 진짜인지 확인", "esverify"], ["수정 · 새 페이지를 맡기고 싶어요", "@inquiry"]] },
   card: { say: "관리 화면 → 이용료 결제에서 카드를 바꾸실 수 있어요. 결제가 실패한 상태였다면 바꾸는 즉시 다시 결제돼요.",
     go: ["/login", "관리 화면 로그인"], opts: [["관리 화면에 못 들어가요", "@inquiry"]] },
-  login: { say: "로그인 화면의 '비밀번호 찾기'로 새 비밀번호를 받으실 수 있어요. 그래도 안 되면 상담원에게 말씀해 주세요 — 확인 후 들어가실 수 있게 해 드려요.",
+  login: { say: "로그인 화면의 '비밀번호 찾기'로 새 비밀번호를 받으실 수 있어요. 그래도 안 되면 상담원에게 말씀해 주세요, 확인 후 들어가실 수 있게 해 드려요.",
     go: ["/login", "로그인 화면 열기"], opts: [["상담원과 이야기할래요", "@inquiry"]] },
   esreceived: { say: "계약을 받으셨다면 문자 · 메일로 온 링크를 그대로 열어 주세요. 로그인할 필요가 없어요. 휴대폰 인증번호로 본인확인을 한 뒤 계약서 위에서 서명하시면 돼요.",
     opts: [["링크가 안 열려요", "@inquiry"]] },
@@ -226,7 +226,7 @@ const SITE_LINKS = new Set(["/service", "/service#what", "/service#price", "/ser
 // ---------- 사이트별 선택지 ----------
 // 같은 상담창을 다른 사이트에도 띄운다. ur-team.com(회사 사이트)은 마케팅 · 유통 · 수출 · 3D프린팅까지 다루므로
 // 질문 나무 · 링크 · AI 지식을 따로 쓴다(chatUrteam.js). 그 사이트는 자기 서버가 /chat/* 를 이 엔진으로 넘겨 준다.
-// 두 사이트가 서로의 갈래를 빌려 쓴다 — 어느 사이트에서 열어도 회사의 모든 서비스(마케팅 · 유통 · 수출 · 3D프린팅 ·
+// 두 사이트가 서로의 갈래를 빌려 쓴다, 어느 사이트에서 열어도 회사의 모든 서비스(마케팅 · 유통 · 수출 · 3D프린팅 ·
 // 홈페이지 · 전자계약)를 버튼으로 찾을 수 있게. 빌려 온 갈래는 이름 앞에 꼬리표를 붙이고, 그 사이트의 상대 주소 링크는
 // 원래 사이트의 전체 주소로 바꾼다(회사 사이트의 /marketing/ 은 이 엔진에는 없다).
 const absLink = (href, base) => (/^https:\/\//.test(href) ? href : base + href);
@@ -254,7 +254,7 @@ const URTEAM_TREE = {
     ...URTEAM.TREE.root.opts.filter(([, t]) => t !== "other"),
     ["AI 마케팅 서비스 (네이버 · 쿠팡 · 메타)", "adr"], ["전자계약", "e_esign"], ["이미 쓰고 있어요(고객)", "e_customer"], ["원하는 답이 없어요", "other"]] },
 };
-// 페이지마다 첫 질문 · 말 걸기 풍선 — 판매 사이트(엔진) 쪽. 회사 사이트 쪽은 chatUrteam.js 의 PAGES.
+// 페이지마다 첫 질문 · 말 걸기 풍선, 판매 사이트(엔진) 쪽. 회사 사이트 쪽은 chatUrteam.js 의 PAGES.
 export const ENGINE_PAGES = [
   ["/service", "hpmenu", "가격 · 제작 기간이 궁금하세요?", "홈페이지 제작, 버튼만 누르면 바로 알려 드려요"],
   ["/homepage", "franchise", "가맹점 모집 홈페이지가 궁금하세요?", "구성 · 상담 신청이 쌓이는 방식을 알려 드려요"],
@@ -286,16 +286,16 @@ export async function knowledge(db, site = "engine") {
     `상호 ${BIZ.name} · 대표 ${BIZ.ceo} · 전화 ${BIZ.phone} · 이메일 ${BIZ.email} · 상담 운영시간: ${hoursText(s.hours)}`,
     "",
     "## 제품",
-    "1) 홈페이지 제작 · 운영 (상인회 · 가맹점 모집 · 병원) — 아래 '판매 페이지' 내용.",
-    "2) 전자계약(/esign) — 계약서를 올리고 링크를 보내면 상대방이 휴대폰에서 서명. 서명 뒤 위변조 확인 증빙. 요금은 /esign 화면에 적힌 금액. 알림톡 발송은 건당 따로.",
-    "3) 상인회 홈페이지 플랫폼(/) — 상인회 · 번영회용. 직접 만들어 쓰려면 /apply 에서 무료 신청(검토 후 계정 발급). 맡기면 판매 페이지의 제작 서비스.",
-    "4) 가맹점 모집 홈페이지(/homepage) — 프랜차이즈 본사용 모집 랜딩 + 상담 신청 명단 관리.",
-    "5) AI 마케팅 서비스(/ads) — 네이버 검색광고 AI 자동 운영 무료(대행비 0원 + 광고비 일부 페이백, 비율은 상담), 쿠팡은 엑셀 보고서로 진짜 이익 분석, 메타는 서비스 준비 중.",
-    "6) 마케팅 대행 · 병원 마케팅 · 국내 유통 · 해외 수출 · 3D프린팅 — 회사 사이트(https://ur-team.com) 서비스. 아래 '유어팀 회사 전체' 참고.",
+    "1) 홈페이지 제작 · 운영 (상인회 · 가맹점 모집 · 병원), 아래 '판매 페이지' 내용.",
+    "2) 전자계약(/esign), 계약서를 올리고 링크를 보내면 상대방이 휴대폰에서 서명. 서명 뒤 위변조 확인 증빙. 요금은 /esign 화면에 적힌 금액. 알림톡 발송은 건당 따로.",
+    "3) 상인회 홈페이지 플랫폼(/), 상인회 · 번영회용. 직접 만들어 쓰려면 /apply 에서 무료 신청(검토 후 계정 발급). 맡기면 판매 페이지의 제작 서비스.",
+    "4) 가맹점 모집 홈페이지(/homepage), 프랜차이즈 본사용 모집 랜딩 + 상담 신청 명단 관리.",
+    "5) AI 마케팅 서비스(/ads), 네이버 검색광고 AI 자동 운영 무료(대행비 0원 + 광고비 일부 페이백, 비율은 상담), 쿠팡은 엑셀 보고서로 진짜 이익 분석, 메타는 서비스 준비 중.",
+    "6) 마케팅 대행 · 병원 마케팅 · 국내 유통 · 해외 수출 · 3D프린팅, 회사 사이트(https://ur-team.com) 서비스. 아래 '유어팀 회사 전체' 참고.",
     "",
     S.intro,
     "",
-    "## 자주 묻는 질문과 답 (상담창 선택지 — 각 제품 소개 페이지에서 옮긴 것)",
+    "## 자주 묻는 질문과 답 (상담창 선택지, 각 제품 소개 페이지에서 옮긴 것)",
     ...Object.values(S.tree).filter((n) => n.say && n.opts).map((n) => `- ${n.say.replace(/\n/g, " ")}`),
     "",
     "## 판매 페이지 (/service) 본문",
@@ -328,7 +328,7 @@ const SCHEMA = {
   },
 };
 
-// history: [{role:"user"|"assistant", content}] — 마지막은 이번 질문(user)
+// history: [{role:"user"|"assistant", content}], 마지막은 이번 질문(user)
 export async function askAi(env, kb, history, { fetchImpl = fetch, timeoutMs = 45000, site = "engine" } = {}) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
@@ -340,7 +340,7 @@ export async function askAi(env, kb, history, { fetchImpl = fetch, timeoutMs = 4
       body: JSON.stringify({
         model: MODEL, max_tokens: 4000, fallbacks: "default",
         output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-        // 지시문 + 알고 있는 것은 매번 같다 — 캐시해 두면 두 번째 질문부터 입력 비용이 크게 준다
+        // 지시문 + 알고 있는 것은 매번 같다, 캐시해 두면 두 번째 질문부터 입력 비용이 크게 준다
         system: [{ type: "text", text: `${SYSTEM}\n\n# 알고 있는 것\n${kb}`, cache_control: { type: "ephemeral" } }],
         messages: history,
       }),
@@ -378,7 +378,7 @@ const AI_FAIL = {
 
 // ---------- 대화방 ----------
 const TID_RE = /^[a-f0-9]{32}$/;
-// SQLite datetime('now') 와 같은 꼴로 쓴다 — 그래야 "1년 지난 것" 같은 비교가 글자 순서로 맞는다
+// SQLite datetime('now') 와 같은 꼴로 쓴다, 그래야 "1년 지난 것" 같은 비교가 글자 순서로 맞는다
 const now = () => new Date().toISOString().replace("T", " ").slice(0, 19);
 async function getThread(db, tid) {
   return TID_RE.test(String(tid || "")) ? D.first(db, "SELECT * FROM chat_threads WHERE id=?", tid) : null;
@@ -395,7 +395,7 @@ async function addMsg(db, tid, role, body, extra = "") {
 const listMsgs = (db, tid, limit = 200) =>
   D.all(db, "SELECT id, role, body, extra, created_at FROM chat_messages WHERE thread_id=? ORDER BY id LIMIT ?", tid, limit);
 
-// AI 에 보낼 앞선 대화 — 최근 6마디. user/assistant 가 번갈아야 하므로 같은 쪽이 겹치면 합친다.
+// AI 에 보낼 앞선 대화, 최근 6마디. user/assistant 가 번갈아야 하므로 같은 쪽이 겹치면 합친다.
 export function historyFor(rows, q) {
   const turns = [];
   for (const r of rows.slice(-6)) {
@@ -412,7 +412,7 @@ export function historyFor(rows, q) {
   return turns;
 }
 
-// 방문자에게 돌려주는 대화 — 운영사 메모(note)는 빼고 보낸다
+// 방문자에게 돌려주는 대화, 운영사 메모(note)는 빼고 보낸다
 const publicMsgs = (rows) => rows.filter((r) => r.role !== "note").map((r) => {
   let x = {};
   try { x = r.extra ? JSON.parse(r.extra) : {}; } catch {}
@@ -493,7 +493,7 @@ async function ask(env, db, b, ip) {
   if (!t) t = await newThread(db, String(b.page || ""));
   const prior = await listMsgs(db, t.id);
   await addMsg(db, t.id, "user", q);
-  // 이미 문의를 남긴 방이면 담당자에게 이어 붙이는 말이다 — AI 가 끼어들지 않는다
+  // 이미 문의를 남긴 방이면 담당자에게 이어 붙이는 말이다, AI 가 끼어들지 않는다
   if (t.status === "open" || t.status === "answered") {
     await D.run(db, "UPDATE chat_threads SET status='open', visitor_unread=visitor_unread+1 WHERE id=?", t.id);
     const reply = { role: "system", body: "담당자에게 전달했어요. 답이 오면 이 창과 메일로 알려 드릴게요." };
@@ -526,7 +526,7 @@ async function ask(env, db, b, ip) {
   return json({ tid: t.id, reply: { role: "bot", body: r.answer, ...extra } }, 200, NOSTORE);
 }
 
-// 카카오 열쇠가 없을 때의 약한 확인 — '채널 추가' 버튼을 실제로 눌렀다는 것만 기록한다
+// 카카오 열쇠가 없을 때의 약한 확인, '채널 추가' 버튼을 실제로 눌렀다는 것만 기록한다
 async function friendClick(db, b) {
   let t = await getThread(db, b.tid);
   if (!t) t = await newThread(db, String(b.page || ""));
@@ -535,7 +535,7 @@ async function friendClick(db, b) {
 }
 
 // ---------- 상담원 연결 = 카카오톡 채널 1:1 채팅 ----------
-// 상담은 카톡에서 한다 — 손님은 카톡 알림으로 답을 받고, 직원은 채널 관리자 앱으로 휴대폰에서 답한다.
+// 상담은 카톡에서 한다, 손님은 카톡 알림으로 답을 받고, 직원은 채널 관리자 앱으로 휴대폰에서 답한다.
 // 우리는 '어느 갈래를 보다가 넘어갔는지' 만 남긴다(상담함 숫자 · 어떤 질문이 사람을 부르는지).
 // 대화 내용은 카톡으로 넘길 길이 없어, 화면이 요약을 복사해 손님이 붙여넣게 한다.
 async function handoff(env, db, b, s, ip, gate) {
@@ -553,7 +553,7 @@ async function handoff(env, db, b, s, ip, gate) {
 // ---------- 문의가 들어오면: 손님은 카톡으로, 담당자는 문자로 ----------
 // 답은 카카오톡 채널 채팅방 한 곳에서 한다(관리자 앱). 그런데 채널은 손님이 먼저 말을 걸기 전에는 우리가 방을 열 수 없다.
 // 그래서 손님에게 알림톡으로 '카톡으로 상담하기' 버튼을 보내 손님이 방을 열게 한다. 알림톡이 안 되는 번호면 알리고가 문자로 대신 보낸다.
-// 알림톡 문구 · 버튼은 카카오 심사를 받은 그대로여야 나간다 — 운영사 콘솔에 이 원문을 그대로 등록하게 보여 준다.
+// 알림톡 문구 · 버튼은 카카오 심사를 받은 그대로여야 나간다, 운영사 콘솔에 이 원문을 그대로 등록하게 보여 준다.
 export const ALIM_TEMPLATE = "[유어팀] #{이름}님, 문의가 접수되었습니다.\n\n아래 '카톡으로 상담하기' 버튼을 누르시면 카카오톡으로 상담원과 바로 이어집니다.\n\n상담 운영시간: #{운영시간}";
 export const ALIM_BUTTON = { name: "카톡으로 상담하기", url: "https://ur-team.com/chat/go" };
 export const alimText = (name, hours) => ALIM_TEMPLATE.replace("#{이름}", cap(String(name || "고객"), 20)).replace("#{운영시간}", hoursText(hours));
@@ -566,14 +566,14 @@ export async function kakaoInvite(env, db, s, t, { name, phone, by = "auto" }) {
   let r;
   try { r = await sendVia(env, { to: phone, templateCode: s.alimTpl, text: alimText(name, s.hours), smsFallback: true, buttonName: ALIM_BUTTON.name, buttonUrl: ALIM_BUTTON.url }); }
   catch (e) { r = { ok: false, error: String((e && e.message) || e).slice(0, 120) }; }
-  await addMsg(db, t.id, "note", r.ok ? `카톡 상담 안내(알림톡)를 보냈어요${by === "staff" ? " — 담당자가 다시 보냄" : ""}.` : `카톡 상담 안내를 보내지 못했어요: ${cap(String(r.error || ""), 120)}`, JSON.stringify({ alim: !!r.ok }));
+  await addMsg(db, t.id, "note", r.ok ? `카톡 상담 안내(알림톡)를 보냈어요${by === "staff" ? ", 담당자가 다시 보냄" : ""}.` : `카톡 상담 안내를 보내지 못했어요: ${cap(String(r.error || ""), 120)}`, JSON.stringify({ alim: !!r.ok }));
   return r.ok ? { ok: true } : { ok: false, reason: "send_failed", error: r.error };
 }
 async function staffAlert(env, s, text) {
   if (!s.alertPhones || !smsReady(env)) return { ok: false };
   return sendSms(env, { to: s.alertPhones, text: cap(`[유어팀] ${String(text).replace(/\s+/g, " ")}`, 300) }).catch(() => ({ ok: false }));
 }
-// 카톡 채널 채팅방으로 — 알림톡 버튼이 가리키는 고정 주소(심사받은 주소가 바뀌지 않게, 실제 채널은 설정에서)
+// 카톡 채널 채팅방으로, 알림톡 버튼이 가리키는 고정 주소(심사받은 주소가 바뀌지 않게, 실제 채널은 설정에서)
 async function kakaoGoTo(db) {
   const s = await chatSettings(db);
   return redirect(s.channel ? `${channelUrl(s.channel)}/chat` : "/", 302);
@@ -616,17 +616,17 @@ async function inquiry(env, db, b, s, url, ip, gate) {
   await addMsg(db, t.id, "user", text, JSON.stringify({ inquiry: true }));
   const invited = await kakaoInvite(env, db, s, t, { name, phone });
   await addMsg(db, t.id, "system", invited.ok
-    ? `문의를 받았어요. ${D.maskPhone(phone)} 로 '카톡으로 상담하기' 안내를 보내 드렸어요 — 누르시면 카카오톡으로 상담원과 바로 이어져요(운영시간 ${hoursText(s.hours)}).`
+    ? `문의를 받았어요. ${D.maskPhone(phone)} 로 '카톡으로 상담하기' 안내를 보내 드렸어요, 누르시면 카카오톡으로 상담원과 바로 이어져요(운영시간 ${hoursText(s.hours)}).`
     : `문의를 받았어요. 담당자가 확인하는 대로 ${D.maskPhone(phone)} 로 연락드려요(운영시간 ${hoursText(s.hours)}). 아래 버튼으로 지금 바로 카톡 상담을 시작하셔도 돼요.`);
   await staffAlert(env, s, `새 챗봇 문의 ${name || ""} ${D.formatPhone(phone)} · ${cap(text, 60)} · 상담함 ${url.origin}/super/chat/${t.id}`);
-  // 운영사에게 알림 메일 — 실패해도 문의는 이미 저장됐다
+  // 운영사에게 알림 메일, 실패해도 문의는 이미 저장됐다
   if (emailEnabled(env)) {
     const link = `${url.origin}/super/chat/${t.id}`;
     const inner = `<p><b>${esc(name || "(이름 없음)")}</b> · ${esc(D.formatPhone(phone))}${email ? ` · ${esc(email)}` : ""}</p>
       <p style="white-space:pre-wrap">${esc(text)}</p>
       <p style="font-size:13px;color:#86868b">카카오톡 채널: ${esc(FRIEND_LABEL[how] || "확인 안 함")} · AI 답변 ${t.ai_count | 0}번 뒤 남긴 문의</p>
       <p><a href="${esc(link)}" style="display:inline-block;background:#1F6CFF;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:700">상담함에서 답하기</a></p>`;
-    await sendEmail(env, { to: s.notify, subject: `[챗봇 문의] ${name || D.formatPhone(phone)} — ${cap(text.replace(/\s+/g, " "), 40)}`, html: mailShell("새 문의가 들어왔습니다", inner, BIZ.name) }).catch(() => {});
+    await sendEmail(env, { to: s.notify, subject: `[챗봇 문의] ${name || D.formatPhone(phone)}, ${cap(text.replace(/\s+/g, " "), 40)}`, html: mailShell("새 문의가 들어왔습니다", inner, BIZ.name) }).catch(() => {});
   }
   return json(threadState(await getThread(db, t.id), publicMsgs(await listMsgs(db, t.id))), 200, NOSTORE);
 }
@@ -663,7 +663,7 @@ export async function staffReply(env, db, tid, text, { staffName = "", origin = 
   await D.run(db, "UPDATE chat_threads SET status='answered', staff_unread=staff_unread+1, visitor_unread=0, updated_at=? WHERE id=?", now(), t.id);
   let mailed = false;
   if (t.email && emailEnabled(env)) {
-    // 다른 사이트(ur-team.com)에서 시작한 대화는 그 사이트 주소 전체가 남아 있다 — 그리로 돌려보낸다
+    // 다른 사이트(ur-team.com)에서 시작한 대화는 그 사이트 주소 전체가 남아 있다, 그리로 돌려보낸다
     const fromSite = /^https:\/\/(www\.)?ur-team\.com\/[^\s"<>]*$/.test(t.page || "") ? t.page : "";
     const page = fromSite || safeNext(t.page) || "/service";
     if (fromSite) origin = "";
@@ -687,7 +687,7 @@ export async function setStatus(db, tid, status) {
   return true;
 }
 
-// 일일 작업 — 마지막 활동 뒤 1년 지난 대화와, 질문 한 번 없이 끝난 빈 방(하루 지난 것)을 지운다
+// 일일 작업, 마지막 활동 뒤 1년 지난 대화와, 질문 한 번 없이 끝난 빈 방(하루 지난 것)을 지운다
 export async function purge(db) {
   const old = await D.all(db, "SELECT id FROM chat_threads WHERE updated_at < datetime('now', ?) LIMIT 500", `-${KEEP_DAYS} days`);
   const empty = await D.all(db, `SELECT id FROM chat_threads t WHERE created_at < datetime('now','-1 day')

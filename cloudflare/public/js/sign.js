@@ -1,4 +1,4 @@
-// 전자서명 캔버스 — 마우스/터치로 서명 입력, 제출 시 PNG dataURL 을 hidden 필드에 담음
+// 전자서명 캔버스, 마우스/터치로 서명 입력, 제출 시 PNG dataURL 을 hidden 필드에 담음
 (function () {
   "use strict";
   var canvas = document.getElementById("signPad");

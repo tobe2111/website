@@ -1,7 +1,7 @@
-// 운영사 상담함 — 챗봇에서 넘어온 문의를 읽고 답한다 (chat.js).
+// 운영사 상담함, 챗봇에서 넘어온 문의를 읽고 답한다 (chat.js).
 //
 // 앱 공용 스타일(app.css)의 기존 부품(panel · btn · stack-form · badge)만 쓴다.
-// 대화 말풍선만 css/chat.css 의 .ytc-admin 아래에 따로 둔다 — app.css 6천 줄에 손대지 않으려는 것이다.
+// 대화 말풍선만 css/chat.css 의 .ytc-admin 아래에 따로 둔다, app.css 6천 줄에 손대지 않으려는 것이다.
 import * as C from "./chat.js";
 import * as D from "./db.js";
 import { esc, cap, EMAIL_RE } from "./util.js";
@@ -35,7 +35,7 @@ export async function superChat(ctx) {
   const gate = gateMode(env, s);
   const warn = [
     !alimReady(env, s) ? `<b>문의한 손님에게 '카톡으로 상담하기' 알림톡이 아직 나가지 않습니다.</b> ${!notifyEnabled(env) ? "알리고 열쇠(ALIGO_*)가 없습니다. " : ""}${!s.alimTpl ? "아래 설정에 승인된 알림톡 템플릿 코드를 넣어 주세요(원문은 설정 안에 있습니다)." : ""}` : "",
-    !s.alertPhones ? "새 문의를 문자로 받을 담당자 휴대폰이 비어 있습니다 — 아래 설정에 넣으면 문의가 올 때마다 문자로 알려 드립니다." : !smsReady(env) ? "알리고 열쇠가 없어 담당자 문자 알림이 나가지 않습니다." : "",
+    !s.alertPhones ? "새 문의를 문자로 받을 담당자 휴대폰이 비어 있습니다, 아래 설정에 넣으면 문의가 올 때마다 문자로 알려 드립니다." : !smsReady(env) ? "알리고 열쇠가 없어 담당자 문자 알림이 나가지 않습니다." : "",
     !aiReady(env) ? "AI 열쇠(Anthropic API 키)가 없어 직접 쓴 질문에는 답하지 못하고 문의로 돌립니다. <a href=\"/super#keys\">운영사 콘솔 → 열쇠</a>에서 넣으세요." : "",
     gate === "none" ? "카카오톡 채널 ID 가 비어 있어 채널 추가 안내와 카톡 상담 연결을 건너뜁니다." : "",
     !emailEnabled(env) ? "메일 발송(RESEND_API_KEY · MAIL_FROM)이 설정되지 않아 새 문의 알림과 답변 메일이 나가지 않습니다. 답변은 방문자가 상담창을 다시 열어야 보입니다." : "",
@@ -50,25 +50,25 @@ export async function superChat(ctx) {
           <small>pf.kakao.com/<b>_AITdn</b> 의 굵은 부분. 상담원 연결 때 이 채널 추가를 권하고(강제하지 않음), 이 채널의 1:1 채팅으로 이어 줍니다.</small></label>
         <label>새 문의 알림 받을 메일<input type="email" name="notify" value="${esc(s.notify)}" maxlength="120" /></label>
       </div>
-      <fieldset class="form-two"><legend>상담 운영시간 — 홈 화면의 "지금 운영 중 / 오전 10:00부터 운영해요" 에 씁니다</legend>
+      <fieldset class="form-two"><legend>상담 운영시간, 홈 화면의 "지금 운영 중 / 오전 10:00부터 운영해요" 에 씁니다</legend>
         <label>시작<input type="time" name="open" value="${esc(s.hours.open)}" required /></label>
         <label>끝<input type="time" name="close" value="${esc(s.hours.close)}" required /></label>
         <label>점심(비우면 없음)<input type="text" name="lunch" value="${esc(s.hours.lunch)}" maxlength="11" placeholder="12:00-13:00" /></label>
         <label class="check"><input type="checkbox" name="weekend" value="1"${s.hours.weekend ? " checked" : ""} /> 주말에도 운영</label>
         <small>공휴일은 따로 따지지 않습니다(평일 공휴일에도 '운영 중' 으로 보입니다).</small>
       </fieldset>
-      <fieldset><legend>카톡으로 답하기 — 문의가 오면 손님에게 '카톡으로 상담하기' 알림톡, 담당자에게 문자</legend>
+      <fieldset><legend>카톡으로 답하기, 문의가 오면 손님에게 '카톡으로 상담하기' 알림톡, 담당자에게 문자</legend>
         <div class="form-two">
           <label>승인된 알림톡 템플릿 코드<input type="text" name="alim_tpl" value="${esc(s.alimTpl)}" maxlength="60" placeholder="카카오 심사 통과 코드" /></label>
           <label>새 문의 문자 받을 휴대폰 (쉼표로 여럿)<input type="text" name="alert_phones" value="${esc(s.alertPhones)}" maxlength="120" placeholder="010-1234-5678" inputmode="tel" /></label>
         </div>
         <label>하루 알림톡 상한<input type="number" name="alim_max" value="${esc(s.alimMax)}" min="1" max="5000" />
           <small>남이 아무 번호나 넣어 발송비를 쓰게 하지 못하게 둔 상한입니다.</small></label>
-        <p class="panel-hint">알리고(또는 카카오 비즈니스)에 아래 원문을 <b>글자 그대로</b> 알림톡 템플릿으로 등록하세요. 버튼은 웹링크 하나 — 이름 <b>${esc(ALIM_BUTTON.name)}</b>, 주소 <b>${esc(ALIM_BUTTON.url)}</b>(모바일 · PC 같게).
+        <p class="panel-hint">알리고(또는 카카오 비즈니스)에 아래 원문을 <b>글자 그대로</b> 알림톡 템플릿으로 등록하세요. 버튼은 웹링크 하나, 이름 <b>${esc(ALIM_BUTTON.name)}</b>, 주소 <b>${esc(ALIM_BUTTON.url)}</b>(모바일 · PC 같게).
           승인되면 나온 템플릿 코드를 위 칸에 넣으면 됩니다. 알림톡을 못 받는 번호에는 문자로 대신 갑니다.</p>
         <pre class="code-block" data-select-all>${esc(ALIM_TEMPLATE)}</pre>
       </fieldset>
-      <label>AI 에게 더 알려 줄 것 (선택)<textarea name="extra" rows="5" maxlength="4000" placeholder="예) 12월 31일까지 신청하면 첫 달 이용료 무료 — 사이트에 없는 안내만 적으세요">${esc(s.extra)}</textarea>
+      <label>AI 에게 더 알려 줄 것 (선택)<textarea name="extra" rows="5" maxlength="4000" placeholder="예) 12월 31일까지 신청하면 첫 달 이용료 무료, 사이트에 없는 안내만 적으세요">${esc(s.extra)}</textarea>
         <small>AI 는 판매 페이지 · 환불 정책 본문과 여기 적은 것만 근거로 답합니다. 적지 않은 금액 · 약속은 말하지 않습니다.</small></label>
       <label>하루 AI 답변 상한 (사이트 전체)<input type="number" name="site_max" value="${esc(s.siteMax)}" min="10" max="100000" />
         <small>한 번 답에 약 20~40원 정도 듭니다(질문 길이에 따라 다름). 넘으면 그날은 문의 남기기로만 안내합니다.</small></label>
@@ -131,7 +131,7 @@ export async function superChatThread(ctx) {
       </form>
       <form method="post" action="${HERE}/${esc(t.id)}/note" class="stack-form compact" style="margin-top:16px">
         <input type="hidden" name="_csrf" value="${esc(csrf)}" />
-        <label>내부 메모 (방문자에게 안 보임)<input type="text" name="body" maxlength="2000" placeholder="예) 12/3 전화 통화함 — 다음 주 견적 회신" /></label>
+        <label>내부 메모 (방문자에게 안 보임)<input type="text" name="body" maxlength="2000" placeholder="예) 12/3 전화 통화함, 다음 주 견적 회신" /></label>
         <button class="btn btn-ghost btn-sm">메모 남기기</button>
       </form>
       <form method="post" action="${HERE}/${esc(t.id)}/status" style="margin-top:16px">
@@ -149,7 +149,7 @@ export async function superChatReply(ctx) {
   const { db, env, params, form, user, url } = ctx;
   const r = await C.staffReply(env, db, params.id, form.get("body"), { staffName: (user && user.name) || "", origin: url.origin });
   if (!r.ok) return back(`${HERE}/${params.id}`, r.error, true);
-  return back(`${HERE}/${params.id}`, r.mailed ? "답변을 보냈습니다 — 메일로도 갔습니다." : "답변을 남겼습니다. 방문자가 상담창을 다시 열면 보입니다.");
+  return back(`${HERE}/${params.id}`, r.mailed ? "답변을 보냈습니다, 메일로도 갔습니다." : "답변을 남겼습니다. 방문자가 상담창을 다시 열면 보입니다.");
 }
 export async function superChatNote(ctx) {
   const { db, params, form } = ctx;

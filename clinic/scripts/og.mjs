@@ -1,4 +1,4 @@
-// 공유 썸네일 만들기 — 카톡·문자·SNS 로 링크를 보낼 때 뜨는 미리보기 그림(1200×630)을 페이지마다 만든다.
+// 공유 썸네일 만들기, 카톡·문자·SNS 로 링크를 보낼 때 뜨는 미리보기 그림(1200×630)을 페이지마다 만든다.
 //
 //   node clinic/scripts/og.mjs cheonsaem      → clinic/dist/cheonsaem/og/*.png (+ 각 페이지가 그 그림을 가리키게 다시 빌드)
 //
@@ -54,7 +54,7 @@ export async function makeOg(id) {
   const br = await chromium.launch();
   const page = await br.newPage({ viewport: { width: 1200, height: 630 } });
   for (const p of ogPlan) {
-    // 글꼴 CDN 이 늦어도 멈추지 않는다 — 15초 안에 못 받으면 컴퓨터에 깔린 한글 글꼴로 그린다
+    // 글꼴 CDN 이 늦어도 멈추지 않는다, 15초 안에 못 받으면 컴퓨터에 깔린 한글 글꼴로 그린다
     await page.setContent(ogCard(site, p.title), { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
     await page.evaluate(() => Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 3000))]));

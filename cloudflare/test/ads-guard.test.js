@@ -1,4 +1,4 @@
-// 광고 '적용' 안전장치 — 독립 검토에서 확인된 세 가지가 다시 생기지 않게
+// 광고 '적용' 안전장치, 독립 검토에서 확인된 세 가지가 다시 생기지 않게
 // 실행: node --experimental-sqlite --test cloudflare/test/ads-guard.test.js
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
@@ -76,7 +76,7 @@ test("진 문구 끄기도 같은 광고그룹에 대조군이 있으면 하지 
   assert.equal(store["nad-l1"].userLock, false);
 });
 
-test("조치 뒤 이익이 줄면 '역효과 — 되돌리기 권함', 효과를 잰 뒤에도 되돌릴 시간이 남는다", () => {
+test("조치 뒤 이익이 줄면 '역효과, 되돌리기 권함', 효과를 잰 뒤에도 되돌릴 시간이 남는다", () => {
   const done = new Date(Date.now() - 40 * 86400000).toISOString();
   const row = () => ({ id: 1, platform: "naver", item_id: "nkw-a1", item_name: "A", campaign: "c", action: "입찰가 낮춤", op: "bid_down",
     done_at: done, by_who: "operator", applied: 1, undone_at: "", apply_json: JSON.stringify({ field: "bidAmt", beforeValue: 1000, afterValue: 800 }),
@@ -166,7 +166,7 @@ test("자동 운영: 꺼져 있으면 안 함 · 이상 신호 날은 쉼 · 입
   await A.saveReport(env.DB, "5003", hot, JSON.stringify(hot));
   assert.match((await runAP(envKeys, env.DB, c, "abtest", o)).skipped, /이상 신호/);
   await A.saveReport(env.DB, "5003", rep, JSON.stringify(rep));
-  // 입찰가: 요일과 상관없이 매일 15개씩 — 한 번 바꾼 키워드는 7일 동안 다시 안 바꿈
+  // 입찰가: 요일과 상관없이 매일 15개씩, 한 번 바꾼 키워드는 7일 동안 다시 안 바꿈
   const bids = await runAP(envKeys, env.DB, c, "bids", o, "2026-12-01");
   assert.equal(bids.done.length, 1);
   assert.equal((await runAP(envKeys, env.DB, c, "bids", o, "2026-12-02")).done.length, 0);
@@ -296,7 +296,7 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
   const effDown = { ...quiet, mode: "efficiency", items: [{ ...quiet.items[0], verdict: "감액" }] };
   await A.saveReport(env.DB, "5004", effDown, JSON.stringify(effDown));
   assert.equal((await runAP(envKeys, env.DB, c, "expand", o)).done.filter((d) => d.op === "trial_off").length, 1);
-  // 리포트 표에 아예 없으면(노출 · 광고비가 거의 없음) 시험 기간의 두 배(42일)가 지난 뒤 끔 — 그 전엔 그대로
+  // 리포트 표에 아예 없으면(노출 · 광고비가 거의 없음) 시험 기간의 두 배(42일)가 지난 뒤 끔, 그 전엔 그대로
   store[objId].userLock = false;
   await D.run(env.DB, "UPDATE ads_actions SET undone_at='' WHERE id=?", trial.id);
   const gone = { ...quiet, items: [] };
@@ -477,7 +477,7 @@ test("광고비 안전 한도: 자동 운영은 계정 하루 광고비를 한 �
   const r3 = await runAP(envKeys, env.DB, c, "bids", o, "2026-12-01");
   assert.equal(r3.done.length, 0, JSON.stringify(r3));
   assert.ok(r3.skipped.some((s) => /상한/.test(s.reason)));
-  // 줄이는 쪽은 주간 한도 없음: 손해 키워드는 한 주에 다 끔 (월요일) — 감소 한도가 손해를 붙잡아 이익을 날리던 것
+  // 줄이는 쪽은 주간 한도 없음: 손해 키워드는 한 주에 다 끔 (월요일), 감소 한도가 손해를 붙잡아 이익을 날리던 것
   await env.DB.prepare("DELETE FROM ads_actions").run();
   await D.run(env.DB, "UPDATE ads_clients SET spend_guard=10, max_daily_cost=0 WHERE customer_id='5030'");
   c = await A.getClient(env.DB, "5030");
@@ -506,7 +506,7 @@ test("자동 운영이 쉬는 때: 마진 확인 전 · 시작 2주(손해 줄�
   await A.saveReport(env.DB, "5040", rep, JSON.stringify(rep));
   let c = await A.getClient(env.DB, "5040");
   assert.match((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped, /마진율 확인 전/);
-  // 자동 운영을 켠 지 2주 안에는 '손해 줄이기만' — 입찰가 · 되돌리기는 돌고, 새 키워드 · 새 문구는 쉼 (켠 날부터 셈)
+  // 자동 운영을 켠 지 2주 안에는 '손해 줄이기만', 입찰가 · 되돌리기는 돌고, 새 키워드 · 새 문구는 쉼 (켠 날부터 셈)
   await D.run(env.DB, "UPDATE ads_clients SET margin_confirmed=1, autopilot_plus=1, started_at='2026-01-01', autopilot_on_at='2026-11-25' WHERE customer_id='5040'");
   c = await A.getClient(env.DB, "5040");
   assert.doesNotMatch(String((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped || ""), /손해 줄이기만/);
@@ -615,7 +615,7 @@ test("2차 독립 검토 반영: 새 키워드 하루 광고비 · 광고비 모
   const r0 = { generatedAt: new Date().toISOString(), totals: {}, alerts: [], items: [], period: { since: "2026-09-01", until: "2026-09-24", days: 24 } };
   await A.saveReport(env.DB, "5070", r0, JSON.stringify(r0));
   assert.match((await runAP(envKeys, env.DB, await A.getClient(env.DB, "5070"), "undo", {}, "2026-09-25")).skipped, /추석/);
-  // 명절표는 내년까지 덮고 있어야 함 — 이 검사가 실패하면 HOLIDAY_TABLE 에 다음 해 설날 · 추석을 넣을 때
+  // 명절표는 내년까지 덮고 있어야 함, 이 검사가 실패하면 HOLIDAY_TABLE 에 다음 해 설날 · 추석을 넣을 때
   assert.ok(A.HOLIDAY_TABLE_LAST_YEAR >= new Date().getFullYear() + 1, "설날 · 추석 날짜표에 내년 날짜를 넣어 주세요");
   // 마진 숫자를 바꾸면 '확인함'이 체크돼 있어도 다시 받아야 함
   const prev = { margin: 25, margin_confirmed: 1 };
@@ -698,10 +698,10 @@ test("기기 입찰 가중치: 계획표에 실린 광고그룹만 · 낮추기�
   const rep80 = { ...rep, plan: [{ id: "x", apply: [{ op: "device_weight", id: "dev:grp-w1|PC|80" }] }] };
   assert.match((await A.applyAction(envKeys, env.DB, c, { itemId: "dev:grp-w1|PC|80", op: "device_weight", preview: true }, rep80, o)).error, /7일|28일/);
   const eff = A.actionEffect({ ...a, done_at: new Date(Date.now() - 60 * 86400000).toISOString() }, { period: { since: new Date().toISOString().slice(0, 10), days: 28 } });
-  assert.equal(eff.unmeasured, true);                                  // '리포트에 없음 — 꺼진 것으로 봄'이 아님
+  assert.equal(eff.unmeasured, true);                                  // '리포트에 없음, 꺼진 것으로 봄'이 아님
   assert.equal((await A.undoAction(envKeys, env.DB, c, a.id, o)).ok, true);
   assert.equal(store["grp-w1"].pcNetworkBidWeight, 100);
-  // 목표 가중치 — 이미 목표 이하면 바꾸지 않음
+  // 목표 가중치, 이미 목표 이하면 바꾸지 않음
   await env.DB.prepare("DELETE FROM ads_actions").run();
   store["grp-w1"].pcNetworkBidWeight = 60;
   assert.match((await A.applyAction(envKeys, env.DB, c, { itemId: "dev:grp-w1|PC|70", op: "device_weight", preview: true }, rep, o)).error, /목표\(70%\) 이하/);
@@ -761,7 +761,7 @@ test("같은 고객의 자동 운영은 동시에 하나만 · 하루 상한은 
   await D.run(env.DB, "INSERT INTO ads_limits (k, day, n) VALUES ('autorun:5040', ?, 1)", new Date().toISOString());
   assert.match((await runAP(envKeys, env.DB, c, "bids", o, "2026-12-01")).skipped, /지금 돌고 있음/);
   await D.run(env.DB, "DELETE FROM ads_limits WHERE k='autorun:5040'");
-  // ② 리포트 평균은 100,000원/일(+3,000원이면 103,000원 — 상한 안)이지만 최근 7일 실제가 107,000원 → 상한 109,000원을 넘음
+  // ② 리포트 평균은 100,000원/일(+3,000원이면 103,000원, 상한 안)이지만 최근 7일 실제가 107,000원 → 상한 109,000원을 넘음
   for (let i = 0; i < 7; i++) await D.run(env.DB, "INSERT INTO ads_history (customer_id, date, cost, profit) VALUES ('5040', ?, 107000, 0) ON CONFLICT(customer_id, date) DO UPDATE SET cost=excluded.cost",
     new Date(Date.now() - i * day).toISOString().slice(0, 10));
   await D.run(env.DB, "UPDATE ads_clients SET max_daily_cost=109000 WHERE customer_id='5040'");
@@ -806,7 +806,7 @@ test("전수 점검: 아낀 광고비 합계는 되돌린 조치 빼고 · 같�
     { platform: "naver", itemId: "nkw-1", doneAt: "2026-10-01", effect: eff(210000), undoneAt: "2026-10-10" },   // 되돌림
     { platform: "naver", itemId: "nkw-1", doneAt: "2026-10-12", effect: eff(210000) },                           // 같은 항목 다음 조치
     { platform: "naver", itemId: "nkw-2", doneAt: "2026-10-01", effect: eff(100000) },
-    { platform: "naver", itemId: "nkw-2", doneAt: "2026-10-09", effect: eff(100000) },                           // 같은 항목 두 번째 — 세지 않음
+    { platform: "naver", itemId: "nkw-2", doneAt: "2026-10-09", effect: eff(100000) },                           // 같은 항목 두 번째, 세지 않음
   ];
   assert.equal(A.totalSaved(list), 310000);
   const a = { op: "bid_down", platform: "naver", item_id: "nkw-gone", done_at: new Date(Date.now() - 40 * 86400000).toISOString(),
@@ -839,7 +839,7 @@ test("마진율을 몰라요: 기준선(시작 전 성과)이 잡히면 자동 �
   assert.equal(b.roas, 300); assert.equal(b.cpa, 20000); assert.equal(b.cpc, 500); assert.equal(b.ctr, 2); assert.equal(b.cvr, 2.5);
   assert.equal(A.clientOut(c).baselineRoas, 300);
   assert.equal(A.clientOut(c).marginUnknown, true);
-  // 기준선이 막 잡힌 날의 리포트는 기본 마진으로 판단한 것 — 그 리포트로는 움직이지 않음
+  // 기준선이 막 잡힌 날의 리포트는 기본 마진으로 판단한 것, 그 리포트로는 움직이지 않음
   assert.match(String((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped || ""), /기준선\(시작 전 성과\)으로 판단한 리포트가 아직 없음/);
   // 다음 실행이 기준선으로 판단한 리포트를 올리면 시작
   const repB = { ...rep, settings: { baselineRoas: 300, marginConfirmed: false } };
@@ -940,7 +940,7 @@ test("실제 계정 확인: 운영사가 버튼으로 한 번 적용하면 그�
   await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'ads_verified_%'").run();
   assert.deepEqual(await A.verifiedOf(env.DB), { neg: false, shop: false });
   const rep = { shoppingProducts: [{ id: "nad-shop1", name: "상품" }] };
-  await A.markVerified(env.DB, "off", "nad-textad", rep);              // 문구 광고 — 쇼핑 아님
+  await A.markVerified(env.DB, "off", "nad-textad", rep);              // 문구 광고, 쇼핑 아님
   assert.equal((await A.verifiedOf(env.DB)).shop, false);
   await A.markVerified(env.DB, "bid_down", "nad-shop1", rep);
   assert.equal((await A.verifiedOf(env.DB)).shop, true);
@@ -1029,7 +1029,7 @@ test("돈 새는 키워드: 오늘 평소 하루치 3배 넘게 쓰고 전환 0�
   assert.deepEqual(A.runawayWatchItems({ ...c, autopilot: 0 }, rep), []);
 });
 
-test("예산 옮기기(매일 · 총액 그대로): 손해 캠페인 예산을 줄인 만큼 잘 되는 캠페인에 — 켠 뒤 2주에도 · 줄이기 실패면 안 올림", async () => {
+test("예산 옮기기(매일 · 총액 그대로): 손해 캠페인 예산을 줄인 만큼 잘 되는 캠페인에, 켠 뒤 2주에도 · 줄이기 실패면 안 올림", async () => {
   await A.syncClients(env.DB, [{ id: "5202", name: "예산옮김" }]);
   await D.run(env.DB, "UPDATE ads_clients SET enabled=0, autopilot=1, margin_confirmed=1, autopilot_on_at=? WHERE customer_id='5202'", new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10));
   const c = await A.getClient(env.DB, "5202");
@@ -1114,7 +1114,7 @@ test("검토 반영: 예산 옮기기는 두 쪽을 같은 금액으로 · 돈 �
   assert.equal(st["nkw-x1"].bidAmt, 1000);
   const pv = await A.applyAction(envKeys, env.DB, c, { itemId: "nkw-x1", op: "bid_down", preview: true }, rr, { ...fx, by: "auto" });
   assert.equal(pv.preview, true, JSON.stringify(pv));
-  // 3) 되돌리기는 '되돌리기' 단계 맨 앞 — 이상 신호로 다른 일이 쉬는 날에도
+  // 3) 되돌리기는 '되돌리기' 단계 맨 앞, 이상 신호로 다른 일이 쉬는 날에도
   await D.run(env.DB, "DELETE FROM ads_actions WHERE customer_id='5205'");
   await A.runawayRun(envKeys, env.DB, c, [{ id: "nkw-x2", today: 12000, conv: 0 }], today, fx);
   await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE customer_id='5205'", new Date(Date.now() - 86400000).toISOString());

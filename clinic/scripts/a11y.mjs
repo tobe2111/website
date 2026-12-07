@@ -1,11 +1,11 @@
-// 접근성 실측 — 정형외과 환자는 중장년이 많다. 글자가 흐리면 안 읽히고, 단추가 작으면 안 눌린다.
+// 접근성 실측, 정형외과 환자는 중장년이 많다. 글자가 흐리면 안 읽히고, 단추가 작으면 안 눌린다.
 //
 //   node clinic/scripts/a11y.mjs cheonsaem         (여러 개: node clinic/scripts/a11y.mjs cheonsaem sample-b)
 //
 // 모든 페이지를 휴대폰(390px)과 PC(1440px)로 실제로 띄워 잰다. 기준은 국제 웹 접근성 기준(WCAG 2.2 AA):
-//   · 글자 대비 — 보통 글자 4.5:1, 큰 글자(24px 이상, 굵으면 18.7px 이상) 3:1
-//   · 누르는 곳 — 휴대폰에서 44×44px 이상 (문장 속 글자 링크는 예외)
-//   · 사진 설명(alt) · 제목(h1) 하나 · 화면이 옆으로 넘치지 않음(320px — 글자 200% 확대와 같은 폭)
+//   · 글자 대비, 보통 글자 4.5:1, 큰 글자(24px 이상, 굵으면 18.7px 이상) 3:1
+//   · 누르는 곳, 휴대폰에서 44×44px 이상 (문장 속 글자 링크는 예외)
+//   · 사진 설명(alt) · 제목(h1) 하나 · 화면이 옆으로 넘치지 않음(320px, 글자 200% 확대와 같은 폭)
 // 하나라도 걸리면 어느 페이지 어느 요소인지 적고 실패(종료 코드 1)로 끝난다.
 import http from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
@@ -67,7 +67,7 @@ function measure(mobile) {
     return bg;
   };
   const label = (el) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).join(".") : ""} "${(el.innerText || el.getAttribute("aria-label") || "").trim().slice(0, 24)}"`;
-  // 닫힌 <details>(휴대폰 메뉴·자주 묻는 질문) 안쪽은 화면에 없다 — 여닫는 손잡이(summary)만 센다
+  // 닫힌 <details>(휴대폰 메뉴·자주 묻는 질문) 안쪽은 화면에 없다, 여닫는 손잡이(summary)만 센다
   const hidden = (el) => { const d = el.closest("details:not([open])"); return d && !el.closest("summary"); };
   const vis = (el) => { if (hidden(el)) return false; const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && +cs.opacity > 0.05; };
   const out = [];
@@ -87,7 +87,7 @@ function measure(mobile) {
     const size = parseFloat(cs.fontSize), bold = +cs.fontWeight >= 700;
     const need = size >= 24 || (bold && size >= 18.66) ? 3 : 4.5;
     const key = `${cs.color}|${bg}|${need}`;
-    if (ratio < need && !seen.has(key)) { seen.add(key); out.push(`글자 대비 ${ratio.toFixed(2)} < ${need} — ${label(el)}`); }
+    if (ratio < need && !seen.has(key)) { seen.add(key); out.push(`글자 대비 ${ratio.toFixed(2)} < ${need}, ${label(el)}`); }
   }
   // 2) 누르는 곳 크기 (휴대폰만)
   if (mobile) {
@@ -97,11 +97,11 @@ function measure(mobile) {
       if (cs.display === "inline" && el.closest("p, li, td, dd, small, label")) continue; // 문장 속 글자 링크는 예외
       const r = el.getBoundingClientRect();
       const tgt = el.type === "checkbox" ? 22 : 44;
-      if (r.height < tgt - 0.5 || r.width < tgt - 0.5) out.push(`누르는 곳 ${Math.round(r.width)}×${Math.round(r.height)} < ${tgt} — ${label(el)}`);
+      if (r.height < tgt - 0.5 || r.width < tgt - 0.5) out.push(`누르는 곳 ${Math.round(r.width)}×${Math.round(r.height)} < ${tgt}, ${label(el)}`);
     }
   }
   // 3) 사진 설명 · 제목 · 옆으로 넘침
-  for (const img of document.querySelectorAll("img")) if (!img.hasAttribute("alt")) out.push(`사진 설명(alt) 없음 — ${img.src}`);
+  for (const img of document.querySelectorAll("img")) if (!img.hasAttribute("alt")) out.push(`사진 설명(alt) 없음, ${img.src}`);
   const h1 = document.querySelectorAll("h1").length;
   if (h1 !== 1) out.push(`h1 이 ${h1}개`);
   if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`화면이 옆으로 ${document.documentElement.scrollWidth - innerWidth}px 넘침`);
@@ -116,11 +116,11 @@ for (const id of ids) {
   const srv = await serve(out);
   const base = `http://localhost:${srv.address().port}`;
   for (const [name, vp, mobile] of [["휴대폰", { width: 390, height: 844 }, true], ["PC", { width: 1440, height: 900 }, false], ["확대200%", { width: 320, height: 640 }, true]]) {
-    // 움직임을 끈 상태로 잰다 — 떠오르기 전의 투명한 글자를 '흐리다'고 오판하지 않게
+    // 움직임을 끈 상태로 잰다, 떠오르기 전의 투명한 글자를 '흐리다'고 오판하지 않게
     const ctx = await br.newContext({ viewport: vp, isMobile: mobile, hasTouch: mobile, reducedMotion: "reduce" });
     const page = await ctx.newPage();
     // 바깥 서버(글꼴 CDN 등)는 막고 사이트 자체 파일로만 잰다. GitHub 검사 컴퓨터에서 CDN 이 늦으면
-    // 'load' 를 30초씩 기다리다 검사가 통째로 죽었다 — 측정이 남의 서버 상태에 흔들리면 안 된다.
+    // 'load' 를 30초씩 기다리다 검사가 통째로 죽었다, 측정이 남의 서버 상태에 흔들리면 안 된다.
     // 글꼴은 검사 컴퓨터에 깔린 한글 글꼴(워크플로에서 설치)로 대신 그려진다.
     await page.route((u) => !u.href.startsWith(base), (r) => r.abort());
     for (const p of pages) {
@@ -134,5 +134,5 @@ for (const id of ids) {
   srv.close();
 }
 await br.close();
-console.log(fails ? `\n접근성 문제 ${fails}건 (화면 ${checked}개 검사)` : `✓ 접근성 문제 없음 — 화면 ${checked}개 검사 (휴대폰·PC·200% 확대)`);
+console.log(fails ? `\n접근성 문제 ${fails}건 (화면 ${checked}개 검사)` : `✓ 접근성 문제 없음, 화면 ${checked}개 검사 (휴대폰·PC·200% 확대)`);
 process.exit(fails ? 1 : 0);

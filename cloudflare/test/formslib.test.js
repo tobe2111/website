@@ -1,4 +1,4 @@
-// 계약서 양식 라이브러리 (formsLib.js · public/js/esign-forms/) — 파일 정합성과 '양식으로 계약 만들기'
+// 계약서 양식 라이브러리 (formsLib.js · public/js/esign-forms/), 파일 정합성과 '양식으로 계약 만들기'
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -19,7 +19,7 @@ let env, db, key;
 before(async () => {
   env = makeEnv(); db = env.DB;
   const a = await D.createAssociation(db, { slug: "e", name: "전자계약 고객", kind: "esign" });
-  await D.addCredit(db, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
+  await D.addCredit(db, a.id, 100000, { memo: "시험용 잔액, 전자계약은 계약 1건 100원" });
   const h = await hashPassword("admin1234"); // 계정이 하나도 없으면 첫 설정 화면(/setup)으로 보낸다
   await D.createUser(db, { email: "ad@x.kr", passwordHash: h.hash, salt: h.salt, name: "관리자", role: "ADMIN", associationId: a.id });
   key = newApiKey();
@@ -35,7 +35,7 @@ test("목록과 양식 파일이 하나도 빠짐없이 짝이 맞는다", () =>
   for (const it of INDEX.items) assert.ok(files.includes(it.id + ".json"), it.title);
 });
 
-test("아이디는 양식 이름에서 나온다 — 다시 변환해도 ur-team.com 의 링크가 맞는다", () => {
+test("아이디는 양식 이름에서 나온다, 다시 변환해도 ur-team.com 의 링크가 맞는다", () => {
   for (const it of INDEX.items) {
     assert.ok(isLibId(it.id), it.id);
     assert.equal(it.id, "f-" + createHash("sha1").update(it.title).digest("hex").slice(0, 10), it.title);

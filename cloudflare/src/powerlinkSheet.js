@@ -14,11 +14,11 @@ import { listAds, toCsvRows, mergeSameBiz, contactRows, saveConsents, applyConse
 export const SHEET_ROWS = 10000;     // 시트로 보내는 최대 줄 수 (최근에 본 순)
 export const CHUNK = 2000;           // 한 번에 보내는 줄 수 (요청 크기를 작게)
 export const SYNC_EVERY_MIN = 60;
-// 맨 왼쪽 탭(광고주) 말고 함께 쓰는 탭 — 없으면 만든다. 이 탭들도 매번 통째로 다시 쓰니 메모는 다른 탭에.
+// 맨 왼쪽 탭(광고주) 말고 함께 쓰는 탭, 없으면 만든다. 이 탭들도 매번 통째로 다시 쓰니 메모는 다른 탭에.
 // 2026-12-06 대표 "페이지만 늘어나 복잡해" → 탭 최소화. 연락 목록 한 장 + (계약 모드 꺼졌을 때만) 동의 탭.
 export const CONTACT_TAB = "연락 가능 업체";
 export const EXTRA_TABS = { needConsent: "동의 요청 대상" };
-// 사람이 쓰는 탭 — 우리는 읽기만 하고(머리줄은 처음 한 번만 쓴다) 지우지 않는다.
+// 사람이 쓰는 탭, 우리는 읽기만 하고(머리줄은 처음 한 번만 쓴다) 지우지 않는다.
 // 홈페이지 하단 이메일 수집에 동의한 업체를 한 줄씩 적는다. 여기 있는 곳만 하단 이메일 주소를 읽는다(powerlink.js saveConsents).
 export const CONSENT_TAB = "수집 동의";
 export const CONSENT_HEAD = ["홈페이지", "사업자등록번호", "동의일", "동의 근거(메모)"];
@@ -111,7 +111,7 @@ function googleError(status, data, email) {
   if (status === 403 || status === 404)
     return `구글 시트가 서비스 계정을 받아 주지 않았습니다. 시트 오른쪽 위 [공유] 에서 ${email} 을 '편집자'로 추가했는지 확인하세요.${msg ? ` (${msg})` : ""}`;
   if (status === 400 && !/invalid_grant|invalid_client|jwt|signature|token/i.test(msg)) return `구글이 요청을 거절했습니다${msg ? `: ${msg}` : ""}`;
-  if (status === 400 || status === 401) return `구글 로그인이 거절됐습니다 — 열쇠가 지워졌거나 틀렸을 수 있습니다.${msg ? ` (${msg})` : ""}`;
+  if (status === 400 || status === 401) return `구글 로그인이 거절됐습니다, 열쇠가 지워졌거나 틀렸을 수 있습니다.${msg ? ` (${msg})` : ""}`;
   if (status === 429) return "구글 요청이 잠시 몰렸습니다. 다음 차례에 다시 보냅니다.";
   return `구글 응답 ${status}${msg ? `: ${msg}` : ""}`;
 }
@@ -136,9 +136,9 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
   const fail = async (error) => { await setState(db, { ...st, at: new Date().toISOString(), error }); return { error }; };
   if (tok.error) return fail(tok.error);
   const auth = { authorization: `Bearer ${tok.data && tok.data.access_token}`, "content-type": "application/json" };
-  // 탭 하나를 통째로 다시 쓴다 — 2,000줄씩 보내고, 쓴 줄 아래는 끝까지 지운다(처음 연결한 시트에 원래 있던 줄이 남지 않게).
+  // 탭 하나를 통째로 다시 쓴다, 2,000줄씩 보내고, 쓴 줄 아래는 끝까지 지운다(처음 연결한 시트에 원래 있던 줄이 남지 않게).
   // tab 이 없으면 맨 왼쪽 탭.
-  // 쓰기 전에 탭의 칸(줄 · 열) 수를 늘려 둔다 — 구글은 '시트 밖에서 시작하는 범위' 에는 쓰지 못한다.
+  // 쓰기 전에 탭의 칸(줄 · 열) 수를 늘려 둔다, 구글은 '시트 밖에서 시작하는 범위' 에는 쓰지 못한다.
   // (2026-12-06 실측: 광고주가 2,000곳을 넘자 2,001번째 줄부터 보내는 두 번째 묶음이 'exceeds grid limits' 로 거절돼 시트가 다시 멈춤)
   const ensureGrid = async (tab, rows, cols) => {
     const meta = await call(fetchImpl, `${SHEETS}/${cfg.id}?fields=sheets.properties(sheetId,title,index,gridProperties)`, { headers: auth }, cfg.email);
@@ -164,18 +164,18 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
       if (r.error) return r.error;
     }
     const r = await call(fetchImpl, `${SHEETS}/${cfg.id}/values/${pre}A${values.length + 1}:AZ:clear`, { method: "POST", headers: auth, body: "{}" }, cfg.email);
-    // 표가 시트 끝까지 꽉 찼으면 아래에 지울 줄이 없다 — 구글은 이걸 '범위가 시트 밖' 오류로 돌려준다(2026-12-06 시트가 1,130줄에서 멈춘 원인)
+    // 표가 시트 끝까지 꽉 찼으면 아래에 지울 줄이 없다, 구글은 이걸 '범위가 시트 밖' 오류로 돌려준다(2026-12-06 시트가 1,130줄에서 멈춘 원인)
     if (r.error && /exceeds grid limits/i.test(r.error)) return "";
     return r.error || "";
   };
-  // 같은 사업자번호(한 회사의 여러 홈페이지)는 한 줄로 — 맨 끝 열에 나머지 주소를 적는다
-  // 광고주 표는 **한 번만** 읽고, 다른 탭(이메일 있는 곳 · 동의 요청 대상)은 여기서 걸러 쓴다 — 예전엔 세 번 통째로 읽었다(D1 무료 한도)
+  // 같은 사업자번호(한 회사의 여러 홈페이지)는 한 줄로, 맨 끝 열에 나머지 주소를 적는다
+  // 광고주 표는 **한 번만** 읽고, 다른 탭(이메일 있는 곳 · 동의 요청 대상)은 여기서 걸러 쓴다, 예전엔 세 번 통째로 읽었다(D1 무료 한도)
   const raw = await listAds(db, { limit: SHEET_ROWS });
   const allRows = mergeSameBiz(raw);
   const values = toCsvRows(allRows);
   const err = await writeTab(null, values);
   if (err) return fail(err);
-  // 함께 쓰는 탭 — 없으면 만든다
+  // 함께 쓰는 탭, 없으면 만든다
   const meta = await call(fetchImpl, `${SHEETS}/${cfg.id}?fields=sheets.properties.title`, { headers: auth }, cfg.email);
   if (meta.error) return fail(meta.error);
   const have = new Set(((meta.data && meta.data.sheets) || []).map((x) => x.properties && x.properties.title));
@@ -191,7 +191,7 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
   }
   let consents = 0, marks = 0;
   if (wantConsentTabs) {
-    // '수집 동의' 탭 — 사람이 올린 동의 목록을 읽어 반영(사람이 쓴 줄은 안 지운다)
+    // '수집 동의' 탭, 사람이 올린 동의 목록을 읽어 반영(사람이 쓴 줄은 안 지운다)
     const cpre = `${encodeURIComponent(`'${CONSENT_TAB}'`)}!`;
     if (missing.includes(CONSENT_TAB)) {
       await call(fetchImpl, `${SHEETS}/${cfg.id}/values/${cpre}A1?valueInputOption=RAW`, { method: "PUT", headers: auth, body: JSON.stringify({ values: [CONSENT_HEAD] }) }, cfg.email);
@@ -199,7 +199,7 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
       const got = await call(fetchImpl, `${SHEETS}/${cfg.id}/values/${cpre}A2:D5000`, { headers: auth }, cfg.email);
       if (!got.error) consents = await saveConsents(db, ((got.data && got.data.values) || []).map((r) => ({ url: r[0], biz_no: r[1], date: r[2], note: r[3] })));
     }
-    // '동의 요청 대상' 탭 — 다시 쓰기 전에 A열 표시(범위 드래그)를 읽어 한 번에 처리
+    // '동의 요청 대상' 탭, 다시 쓰기 전에 A열 표시(범위 드래그)를 읽어 한 번에 처리
     const npre = `${encodeURIComponent(`'${EXTRA_TABS.needConsent}'`)}!`;
     if (!missing.includes(EXTRA_TABS.needConsent)) {
       const got = await call(fetchImpl, `${SHEETS}/${cfg.id}/values/${npre}A2:D${SHEET_ROWS + 1}`, { headers: auth }, cfg.email);
@@ -208,19 +208,19 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
         if (picked.length) marks = await applyConsentMarks(db, picked, { note: "시트 동의 표시" });
       }
     }
-    // listAds({needConsent}) 와 같은 조건 — 하단에 이메일은 있는데 주소가 없고, 사업자번호로 아직 동의 처리 안 된 곳(위에서 방금 반영한 동의까지)
+    // listAds({needConsent}) 와 같은 조건, 하단에 이메일은 있는데 주소가 없고, 사업자번호로 아직 동의 처리 안 된 곳(위에서 방금 반영한 동의까지)
     const agreed = (await consentSet(db)).biz;
     const needRows = needConsentRows(raw.filter((r) => Number(r.footer_has_email) === 1 && !r.email
       && (!r.biz_no || !agreed.has(String(r.biz_no).replace(/[-\s]/g, "")))));
     const e = await writeTab(EXTRA_TABS.needConsent, needRows);
     if (e) return fail(e);
   }
-  // 2026-12-06 — 구조 정리(대표 지시): 탭 둘로 고정한다.
-  //   ① '광고주'(맨 왼쪽) = 원본 전체 — 모든 광고주·모든 열.
+  // 2026-12-06, 구조 정리(대표 지시): 탭 둘로 고정한다.
+  //   ① '광고주'(맨 왼쪽) = 원본 전체, 모든 광고주·모든 열.
   //   ② '연락 가능 업체' = ①에서 **이메일이 실제로 있는 곳만** 추린 좁은 뷰(영업에 바로 쓰는 한 장).
   // 처음(2026-12-06 오전)엔 ②가 ①의 이메일 열을 통째로 복사하는 중복이라 껐었는데, 대표가 '이메일 있는 곳만
-  // 모인 한 장'을 원해 **걸러낸 뷰**로 되살린다(중복 아님 — hasEmail 로 줄 수가 줄고 열도 영업용으로 좁다).
-  // 매시간 통째로 다시 쓰므로 ①과 늘 맞는다. (동의 탭은 사람이 입력하는 장치라 footer 모드 off 일 때만 — 위 블록.)
+  // 모인 한 장'을 원해 **걸러낸 뷰**로 되살린다(중복 아님, hasEmail 로 줄 수가 줄고 열도 영업용으로 좁다).
+  // 매시간 통째로 다시 쓰므로 ①과 늘 맞는다. (동의 탭은 사람이 입력하는 장치라 footer 모드 off 일 때만, 위 블록.)
   // 예전에 잘못 저장된 남의 큰 회사 주소(emailFitsSite)는 연락 목록에 올리지 않는다
   const contacts = mergeSameEmail(mergeSameBiz(raw.filter((r) => String(r.email || "") !== "" && emailFitsSite(r.email, r.url))));   // 같은 회사 · 같은 메일은 한 줄로
   const ce = await writeTab(CONTACT_TAB, contactRows(contacts));
@@ -230,13 +230,13 @@ export async function pushToSheet(env, db, { fetchImpl = fetch, nowSec } = {}) {
   return { rows: values.length };
 }
 
-/** 5분 크론 — 연결돼 있고 지난번 뒤로 1시간이 지났으면 보낸다. 보냈으면 true(그 차례엔 다른 바깥 요청을 줄인다). */
+/** 5분 크론, 연결돼 있고 지난번 뒤로 1시간이 지났으면 보낸다. 보냈으면 true(그 차례엔 다른 바깥 요청을 줄인다). */
 export async function syncIfDue(env, { fetchImpl, nowMs = Date.now() } = {}) {
   const db = env.DB;
   if (!(await D.getSetting(db, K.cfg))) return { skipped: "not-configured" };
   const st = await getState(db);
   if (st.at && nowMs - Date.parse(st.at) < SYNC_EVERY_MIN * 60e3) return { skipped: "not-due" };
-  // 한국시간 01~08시는 키워드 수집이 쉬어 바뀌는 게 적다 — 한 번 보낼 때 광고주 표를 통째로 읽으므로 밤에는 쉰다(D1 무료 한도)
+  // 한국시간 01~08시는 키워드 수집이 쉬어 바뀌는 게 적다, 한 번 보낼 때 광고주 표를 통째로 읽으므로 밤에는 쉰다(D1 무료 한도)
   const h = new Date(nowMs + 9 * 3600e3).getUTCHours();
   if (st.at && h >= 1 && h < 9) return { skipped: "night" };
   return pushToSheet(env, db, { fetchImpl });

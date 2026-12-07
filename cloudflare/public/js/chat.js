@@ -1,4 +1,4 @@
-// 상담 챗봇 대화창 — 회사 사이트 오른쪽 아래 (서버: src/chat.js)
+// 상담 챗봇 대화창, 회사 사이트 오른쪽 아래 (서버: src/chat.js)
 //
 // 채널톡과 같은 짜임:
 //   홈(회사 · 운영시간 · 인사 · 문의하기) → 대화(골라 내려가는 선택지 나무 · 이전 단계 · 처음으로)
@@ -12,7 +12,7 @@
   if (window.__ytc) return;
   window.__ytc = 1;
   var me = document.currentScript;
-  // 어느 사이트의 질문 나무를 쓸지 — ur-team.com 은 data-site="urteam" 으로 불러 쓴다
+  // 어느 사이트의 질문 나무를 쓸지, ur-team.com 은 data-site="urteam" 으로 불러 쓴다
   var SITE = (me && me.getAttribute("data-site")) || "";
   var KEY = "ytc_tid", NUDGE = "ytc_nudge", OPENED = "ytc_opened", GATED = "ytc_gated";
   var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -47,7 +47,7 @@
     p.setAttribute("d", path); s.appendChild(p);
     return s;
   }
-  // 애니메이션을 처음부터 다시 틀기 — 클래스를 뗐다 붙인다
+  // 애니메이션을 처음부터 다시 틀기, 클래스를 뗐다 붙인다
   function replay(node, cls) {
     if (calm || !node) return;
     node.classList.remove(cls);
@@ -68,7 +68,7 @@
     });
   }
   function setTid(t) { if (t && t !== tid) { tid = t; store.set(KEY, t); } }
-  // 새 답이 길면 맨 아래(버튼)까지 내려가 버려 답의 첫 줄이 화면 위로 사라진다 — 답의 첫 줄에서 멈춘다.
+  // 새 답이 길면 맨 아래(버튼)까지 내려가 버려 답의 첫 줄이 화면 위로 사라진다, 답의 첫 줄에서 멈춘다.
   // 답과 버튼이 한 화면에 다 들어오면 맨 아래까지 내려간 것과 같다.
   function reveal(node) {
     if (!node) return;
@@ -78,7 +78,7 @@
     if (body.scrollTo) body.scrollTo({ top: to, behavior: calm ? "auto" : "smooth" }); else body.scrollTop = to;
   }
   function scroll() { body.scrollTo ? body.scrollTo({ top: body.scrollHeight, behavior: calm ? "auto" : "smooth" }) : (body.scrollTop = body.scrollHeight); }
-  // 대화가 시작된 화면 — 다른 사이트에서는 주소 전체를 남겨, 담당자 답 메일의 '상담창 열기' 가 그 사이트로 돌아가게 한다
+  // 대화가 시작된 화면, 다른 사이트에서는 주소 전체를 남겨, 담당자 답 메일의 '상담창 열기' 가 그 사이트로 돌아가게 한다
   function here() { return SITE ? location.origin + location.pathname : location.pathname; }
   function avatar(cls) { return el("span", "ytc-av" + (cls ? " " + cls : ""), (cfg.brand || "?").slice(0, 1)); }
 
@@ -91,7 +91,7 @@
     });
     return best;
   }
-  // 대화를 이 페이지의 갈래로 시작한다 — '이전 단계 · 처음으로' 로 전체 목록에 갈 수 있게 처음 화면을 밑에 깔아 둔다
+  // 대화를 이 페이지의 갈래로 시작한다, '이전 단계 · 처음으로' 로 전체 목록에 갈 수 있게 처음 화면을 밑에 깔아 둔다
   function startNode() {
     var t = pageTopic();
     if (!t || t.node === cfg.root) return node(cfg.root);
@@ -171,7 +171,7 @@
     card.appendChild(line);
     home.appendChild(card);
 
-    // 다른 방법으로 문의 — 버튼 나무를 거치지 않고 바로 카톡 채팅방 · 전화로
+    // 다른 방법으로 문의, 버튼 나무를 거치지 않고 바로 카톡 채팅방 · 전화로
     if (cfg.chatUrl || cfg.phone) {
       var other = el("div", "ytc-other ytc-rise");
       other.style.setProperty("--i", "2");
@@ -290,7 +290,7 @@
     scroll();
     return m;
   }
-  // 오른쪽에 쌓이는 선택 버튼 — 하나씩 차례로 미끄러져 들어온다. 누르면 고른 것만 남고 나머지는 흐려진다
+  // 오른쪽에 쌓이는 선택 버튼, 하나씩 차례로 미끄러져 들어온다. 누르면 고른 것만 남고 나머지는 흐려진다
   function options(list, nav) {
     var box = el("div", "ytc-opts");
     var i = 0;
@@ -347,7 +347,7 @@
       t.remove();
       var said = bubble("bot", back ? "다시 골라 주세요." : n.say, !back && n.go ? { link: { href: n.go[0], label: n.go[1] } } : {});
       var list = (n.opts || []).map(function (o) { return { label: o[0], main: o[1] === "@inquiry", run: function () { target(o[1], o[0]); } }; });
-      // 답 갈래 끝마다 '담당자에게 문의하기' 를 둔다 — 이미 같은 목적의 버튼이 있으면 겹치지 않게
+      // 답 갈래 끝마다 '담당자에게 문의하기' 를 둔다, 이미 같은 목적의 버튼이 있으면 겹치지 않게
       if (id !== cfg.root && id !== "other" && !(n.opts || []).some(function (o) { return o[1] === "@inquiry"; }))
         list.push({ label: "상담원 연결", run: function () { target("@inquiry", "상담원 연결"); } });
       options(list, navFor());
@@ -393,7 +393,7 @@
     if (tid) return Promise.resolve(tid);
     return api("POST", "/chat/friend-click", { page: here() }).then(function (j) { setTid(j.tid); return tid; });
   }
-  // '상담원 연결' — 카톡 채팅 직전에 채널 추가를 한 번 권한다(처음부터가 아니라 이 순간에만, 막지 않는다)
+  // '상담원 연결', 카톡 채팅 직전에 채널 추가를 한 번 권한다(처음부터가 아니라 이 순간에만, 막지 않는다)
   function startInquiry() {
     if (cfg.gate === "none" || !cfg.chatUrl || store.get(GATED, true)) return handoffCard();
     showGate();
@@ -439,7 +439,7 @@
     go.appendChild(el("span", "", "카톡으로 상담하기"));
     var done = el("p", "ytc-hand-done"); done.hidden = true; done.setAttribute("role", "status");
     go.addEventListener("click", function () {
-      // 새 창(카톡)이 열리는 같은 순간에 복사한다 — 브라우저는 '누른 순간' 의 복사만 허락한다
+      // 새 창(카톡)이 열리는 같은 순간에 복사한다, 브라우저는 '누른 순간' 의 복사만 허락한다
       copy(text).then(function (ok) {
         done.textContent = ok ? "복사했어요! 카톡 채팅창에 붙여넣어 주세요." : "카톡 채팅창에 위 내용을 그대로 적어 주세요.";
         done.hidden = false; replay(done, "ytc-pop");
@@ -453,7 +453,7 @@
     body.appendChild(c); scroll();
   }
   function bubblesArt() {
-    // 1번 참고 그림의 동전 더미 자리 — 겹쳐 쌓인 말풍선(카톡 노랑 · 하늘색)이 둥실 떠 있다. 바깥 그림 파일 없음
+    // 1번 참고 그림의 동전 더미 자리, 겹쳐 쌓인 말풍선(카톡 노랑 · 하늘색)이 둥실 떠 있다. 바깥 그림 파일 없음
     var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     s.setAttribute("viewBox", "0 0 170 160"); s.setAttribute("aria-hidden", "true"); s.setAttribute("class", "ytc-gate-art");
     s.innerHTML =
@@ -470,7 +470,7 @@
       '<g class="ytc-art-spark"><path d="M150 18l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fee500"/><path d="M22 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#9dbcff"/></g>';
     return s;
   }
-  // 상담원 연결 직전 한 번 — '채널을 추가하면 답변 알림을 카톡으로 받는다' 를 권한다. 막지 않는다.
+  // 상담원 연결 직전 한 번, '채널을 추가하면 답변 알림을 카톡으로 받는다' 를 권한다. 막지 않는다.
   function showGate() {
     if (gate) gate.remove();
     gate = el("section", "ytc-gate");
@@ -572,7 +572,7 @@
             var done = bubble("system", last ? last.body : "문의를 받았어요.");
             done.classList.add("ytc-msg--done");
             markRendered(j);
-            // 기다리지 않고 지금 바로 카톡 상담을 시작할 수 있게 — 답은 카톡에서 한다
+            // 기다리지 않고 지금 바로 카톡 상담을 시작할 수 있게, 답은 카톡에서 한다
             handoffCard(true);
             startPoll();
           }, calm ? 0 : 320);
@@ -690,11 +690,11 @@
   }
 
   // ---------- 말 걸기 ----------
-  // 20초 머문 사람에게 한 번 — 하루에 한 번만, 창을 이미 열어 본 사람에게는 띄우지 않는다
+  // 20초 머문 사람에게 한 번, 하루에 한 번만, 창을 이미 열어 본 사람에게는 띄우지 않는다
   function showNudge() {
     var today = new Date().toISOString().slice(0, 10);
     if (store.get(NUDGE) === today || store.get(OPENED, true) || !panel.hidden) return;
-    // 판매 · 회사 사이트는 화면 맨 위에서 단추 묶음을 숨긴다 — 단추가 안 보이는 동안에는 말을 걸지 않고 기다린다
+    // 판매 · 회사 사이트는 화면 맨 위에서 단추 묶음을 숨긴다, 단추가 안 보이는 동안에는 말을 걸지 않고 기다린다
     if (floatEl && floatEl.classList.contains("is-off")) { setTimeout(showNudge, 4000); return; }
     nudge = el("div", "ytc-nudge");
     nudge.setAttribute("role", "button"); nudge.tabIndex = 0;

@@ -1,4 +1,4 @@
-// 어디서도 쓰이지 않는 CSS 클래스 찾기 — 6천 줄에서 아무도 못 지우는 줄을 걷어낸다.
+// 어디서도 쓰이지 않는 CSS 클래스 찾기, 6천 줄에서 아무도 못 지우는 줄을 걷어낸다.
 //
 //   node scripts/css-unused.mjs            # 후보만 보여 준다 (아무것도 고치지 않는다)
 //   node scripts/css-unused.mjs --names    # 이름만 한 줄로 (지울 때 쓰기 편하게)
@@ -6,7 +6,7 @@
 // 왜 필요한가.
 // app.css 는 한 파일 6천 줄이다. 화면을 갈아엎을 때마다 옛 클래스가 CSS 에만 남는데,
 // 지우려고 보면 "혹시 어디서 쓰나" 를 확인할 방법이 없어 아무도 손대지 않는다.
-// 그렇게 남은 줄이 다음 사람의 판단을 흐린다 — 안 쓰는 규칙이 쓰는 규칙처럼 보이고,
+// 그렇게 남은 줄이 다음 사람의 판단을 흐린다, 안 쓰는 규칙이 쓰는 규칙처럼 보이고,
 // 충돌을 풀 때 어느 쪽이 살아 있는 쪽인지 알 수 없다.
 //
 // ── 이 검사가 틀리는 방향 ──────────────────────────────────────────────
@@ -15,7 +15,7 @@
 //   · `class="badge badge-ok"` 처럼 통째로 쓴 것            → 찾는다
 //   · `"badge badge-" + kind` 처럼 이어 붙인 것             → 'badge-' 조각이 있으면 살린다
 //   · 자바스크립트가 classList.add("is-on") 하는 것          → 찾는다
-// 반대로 진짜 죽었는데 이름이 우연히 다른 곳(주석·문구)에 있으면 놓친다. 그 편이 낫다 —
+// 반대로 진짜 죽었는데 이름이 우연히 다른 곳(주석·문구)에 있으면 놓친다. 그 편이 낫다,
 // 놓친 줄은 그대로 남을 뿐이고, 잘못 지운 줄은 화면을 깨뜨린다.
 //
 // 그래서 이 스크립트의 결과는 **지울 목록이 아니라 볼 목록**이다. 눈으로 한 번 보고 지운다.
@@ -49,7 +49,7 @@ function gather() {
 }
 
 const css = read(CSS);
-// 주석을 지운다 — 주석 안의 예시 선택자를 진짜 규칙으로 세면 안 된다.
+// 주석을 지운다, 주석 안의 예시 선택자를 진짜 규칙으로 세면 안 된다.
 const body = css.replace(/\/\*[\s\S]*?\*\//g, " ");
 
 // 선택자에 쓰인 클래스 이름을 모은다. 값(content:".x") 안의 점은 세지 않도록
@@ -81,7 +81,7 @@ for (const name of [...used].sort()) {
   else if (hit !== "그대로") maybe.push([name, hit]);
 }
 
-// 이름이 나오는 줄 번호 — 지울 때 어디를 볼지 바로 알 수 있게.
+// 이름이 나오는 줄 번호, 지울 때 어디를 볼지 바로 알 수 있게.
 function linesOf(name) {
   const re = new RegExp("\\." + name.replace(/[-]/g, "\\-") + "(?![\\w-])");
   const out = [];
@@ -94,11 +94,11 @@ if (process.argv.includes("--names")) {
   process.exit(0);
 }
 
-console.log(`\n■ ${path.relative(ROOT, CSS)} — 선택자에 쓰인 클래스 ${used.size}개\n`);
+console.log(`\n■ ${path.relative(ROOT, CSS)}, 선택자에 쓰인 클래스 ${used.size}개\n`);
 if (!dead.length) {
   console.log("✓ 어디서도 안 쓰이는 클래스 없음");
 } else {
-  console.log(`쓰이는 곳을 못 찾은 클래스 ${dead.length}개 — 지우기 전에 눈으로 한 번 보세요:\n`);
+  console.log(`쓰이는 곳을 못 찾은 클래스 ${dead.length}개, 지우기 전에 눈으로 한 번 보세요:\n`);
   for (const name of dead) {
     const ls = linesOf(name);
     console.log(`  .${name}`.padEnd(34) + `${ls.length}곳  ${ls.slice(0, 6).join(", ")}${ls.length > 6 ? " …" : ""}`);

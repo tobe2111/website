@@ -1,4 +1,4 @@
-// Cloudflare Worker 진입점 — 라우팅 · 테넌트 해석 · 인증 · CSRF · 보안헤더
+// Cloudflare Worker 진입점, 라우팅 · 테넌트 해석 · 인증 · CSRF · 보안헤더
 import { parseCookies, esc, safeNext } from "./util.js";
 import { SESSION_COOKIE, CSRF_COOKIE, ensureCsrfSeed, csrfToken, csrfValid, userFromToken, ROLES } from "./auth.js";
 import * as D from "./db.js";
@@ -36,12 +36,12 @@ const _usersConfirmed = new WeakSet(); // DB 별 "계정 존재" 확인 캐시
 // 인증이 빠진 곳이 없는지 본다. 라우트가 200줄 가까이 되면, 새 줄에 auth 를 빠뜨리는 것이
 // 가장 흔한 사고인데 그건 사람 눈으로는 안 잡힌다.
 export const GLOBAL = [
-  // 전자계약 제품 · 셀프 가입 — 아래 /esign/:token 과 자리 수가 같으므로 반드시 먼저 와야 한다
+  // 전자계약 제품 · 셀프 가입, 아래 /esign/:token 과 자리 수가 같으므로 반드시 먼저 와야 한다
   // (배열 순서대로 매칭되므로 뒤에 두면 "signup" 이 서명 토큰으로 잡힌다)
   ["GET",  "/esign/start", pages.esignStart],
   ["GET",  "/esign/signup", pages.esignSignupForm],
   ["POST", "/esign/signup", api.esignSignup],
-  // 외부(비회원) 서명 — 로그인 없이 HMAC 토큰만으로 접근. 권한 검사는 핸들러 안에서 토큰으로 한다.
+  // 외부(비회원) 서명, 로그인 없이 HMAC 토큰만으로 접근. 권한 검사는 핸들러 안에서 토큰으로 한다.
   ["GET",  "/esign/:token", pages.extSignForm],
   ["GET",  "/esign/:token/paper", pages.extPaper],
   ["GET",  "/esign/:token/evidence", pages.extEvidence],
@@ -52,7 +52,7 @@ export const GLOBAL = [
   ["GET", "/esign", pages.esignLanding],
   // 홈페이지 제작(프랜차이즈 가맹점 모집 랜딩) 제품 소개
   ["GET", "/homepage", pages.homepageLanding],
-  // 홈페이지 제작 서비스의 판매 사이트(유어팀). 결제대행사 심사용으로 마케팅과 분리된 사이트 — homepageSite.js
+  // 홈페이지 제작 서비스의 판매 사이트(유어팀). 결제대행사 심사용으로 마케팅과 분리된 사이트, homepageSite.js
   ["GET", "/service", service.serviceLanding],
   ["GET", "/service/terms", service.serviceTerms],
   ["GET", "/service/refund", service.serviceRefund],
@@ -63,7 +63,7 @@ export const GLOBAL = [
   ["GET", "/login", pages.loginForm],
   ["POST", "/login", api.login],
   ["POST", "/logout", api.logout, "USER"],
-  // 카카오 로그인 — 시작(GET)·되돌아오기(GET)·연결 해제(POST).
+  // 카카오 로그인, 시작(GET)·되돌아오기(GET)·연결 해제(POST).
   // 되돌아오는 주소는 카카오 콘솔에 도메인마다 한 줄씩 등록해 둔다: https://<도메인>/auth/kakao/callback
   ["GET",  "/auth/kakao", api.kakaoStart],
   ["GET",  "/auth/kakao/callback", api.kakaoCallback],
@@ -102,7 +102,7 @@ export const GLOBAL = [
   ["POST", "/super/association/:id/slug", api.superSetSlug, "SUPERADMIN"],
   ["POST", "/super/association/:id/domain", api.superSetDomain, "SUPERADMIN"],
   ["POST", "/super/association/:id/plan", api.superSetPlan, "SUPERADMIN"],
-  // 월 구독 정기결제 — 금액을 정해 결제 안내를 열고, 필요하면 운영사가 끝낸다 (billing.js)
+  // 월 구독 정기결제, 금액을 정해 결제 안내를 열고, 필요하면 운영사가 끝낸다 (billing.js)
   ["POST", "/super/association/:id/billing", api.superBillingOffer, "SUPERADMIN"],
   ["POST", "/super/association/:id/billing/end", api.superBillingEnd, "SUPERADMIN"],
   ["POST", "/super/association/:id/mapkey", api.superSetMapKey, "SUPERADMIN"],
@@ -129,7 +129,7 @@ export const GLOBAL = [
   ["POST", "/super/platform-mode", api.superSetPlatformMode, "SUPERADMIN"],
   ["POST", "/super/platform-info", api.superSetPlatformInfo, "SUPERADMIN"],
   ["POST", "/super/keys", api.superSetKeys, "SUPERADMIN"],
-  // 네이버 광고 리포트 (ads.js · adsPages.js) — 서비스 소개 · 무료 분석 도구 · 고객사 전용 대시보드(링크가 곧 열쇠)
+  // 네이버 광고 리포트 (ads.js · adsPages.js), 서비스 소개 · 무료 분석 도구 · 고객사 전용 대시보드(링크가 곧 열쇠)
   // 자동 실행이 부르는 연동 API(/ads/api/*)는 이 표가 아니라 아래 handle() 에서 폼 · CSRF 처리보다 먼저 갈라진다.
   ["GET", "/ads", adsPages.adsLanding],
   ["GET", "/ads/tool", adsPages.adsTool],
@@ -139,7 +139,7 @@ export const GLOBAL = [
   ["GET", "/ads/r/:token/m/:ym", adsPages.adsMonthly],
   ["GET", "/ads/r/:token/setup", adsPages.adsSetupPage],
   ["POST", "/ads/r/:token/setup", adsPages.adsSetupSave],
-  // 조치함 — 고객(링크) · 운영사(로그인) 모두 같은 화면에서. 권한은 핸들러가 토큰 · 세션으로 본다
+  // 조치함, 고객(링크) · 운영사(로그인) 모두 같은 화면에서. 권한은 핸들러가 토큰 · 세션으로 본다
   ["POST", "/ads/r/:token/actions", adsPages.adsMarkAction],
   ["POST", "/ads/r/:token/margin", adsPages.adsClientMargin],
   ["POST", "/ads/r/:token/actions/:aid/delete", adsPages.adsDeleteAction],
@@ -150,7 +150,7 @@ export const GLOBAL = [
   // 무료 진단 → 상담 신청 (운영사 영업 파이프라인으로)
   ["POST", "/ads/lead", adsPages.adsLead],
   ["POST", "/super/ads/alimtalk", ads.superAdsAlimtalk, "SUPERADMIN"],
-  // 승인형 적용 — 운영사가 '전 → 후' 를 확인한 한 건만 네이버 광고에 반영 · 30일 안 되돌리기 (naverAds.js)
+  // 승인형 적용, 운영사가 '전 → 후' 를 확인한 한 건만 네이버 광고에 반영 · 30일 안 되돌리기 (naverAds.js)
   ["POST", "/super/ads/client/:id/apply", adsPages.adsApply, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/apply/:aid/undo", adsPages.adsUndo, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/apply-week", adsPages.adsApplyWeek, "SUPERADMIN"],
@@ -166,7 +166,7 @@ export const GLOBAL = [
   ["POST", "/super/ads/client/:id/brief", ads.superAdsBrief, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/track", ads.superAdsTrack, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/experiment/reset", ads.superAdsExperimentReset, "SUPERADMIN"],
-  // 챗봇 상담함 — 회사 사이트 상담창에서 넘어온 문의 (chat.js · chatPages.js)
+  // 챗봇 상담함, 회사 사이트 상담창에서 넘어온 문의 (chat.js · chatPages.js)
   ["GET", "/super/chat", chatPages.superChat, "SUPERADMIN"],
   ["POST", "/super/chat/settings", chatPages.superChatSettings, "SUPERADMIN"],
   ["GET", "/super/chat/:id", chatPages.superChatThread, "SUPERADMIN"],
@@ -174,7 +174,7 @@ export const GLOBAL = [
   ["POST", "/super/chat/:id/note", chatPages.superChatNote, "SUPERADMIN"],
   ["POST", "/super/chat/:id/status", chatPages.superChatStatus, "SUPERADMIN"],
   ["POST", "/super/chat/:id/kakao", chatPages.superChatKakao, "SUPERADMIN"],
-  // 파워링크 광고주 — 운영사 영업용. 키워드별 네이버 광고주를 매일 모은다 (powerlink.js · powerlinkPages.js)
+  // 파워링크 광고주, 운영사 영업용. 키워드별 네이버 광고주를 매일 모은다 (powerlink.js · powerlinkPages.js)
   ["GET", "/super/powerlink", powerlinkPages.superPowerlink, "SUPERADMIN"],
   ["GET", "/super/powerlink/export", powerlinkPages.superPowerlinkExport, "SUPERADMIN"],
   ["POST", "/super/powerlink/keyword", powerlinkPages.superPowerlinkAdd, "SUPERADMIN"],
@@ -190,7 +190,7 @@ export const GLOBAL = [
   ["POST", "/super/powerlink/sheet", powerlinkPages.superPowerlinkSheetSave, "SUPERADMIN"],
   ["POST", "/super/powerlink/sheet/push", powerlinkPages.superPowerlinkSheetPush, "SUPERADMIN"],
   ["POST", "/super/powerlink/sheet/clear", powerlinkPages.superPowerlinkSheetClear, "SUPERADMIN"],
-  // 구글 시트(=IMPORTDATA)가 부르는 표 — 로그인 대신 주소 속 열쇠로 연다
+  // 구글 시트(=IMPORTDATA)가 부르는 표, 로그인 대신 주소 속 열쇠로 연다
   ["GET", "/powerlink/feed/:token", powerlinkPages.powerlinkFeed],
   ["GET", "/api/powerlink/daum-diag", powerlinkPages.powerlinkDaumDiag],
   ["GET", "/super/sso", adsPages.adsSso],
@@ -220,8 +220,8 @@ export const TENANT = [
   ["POST", "/polls/:id/vote", api.pollVote, "MEMBER"],
   ["POST", "/polls/:id/otp", api.pollOtpSend, "MEMBER"],
   ["POST", "/polls/:id/otp/verify", api.pollOtpVerify, "MEMBER"],
-  // 로그인 없이 한 표 — 토큰이 곧 권한이다(사진 요청 링크와 같은 방식)
-  // 단톡방에 뿌리는 링크 하나 — 사람이 아니라 안건만 든 토큰이라, 누르면 투표가 아니라
+  // 로그인 없이 한 표, 토큰이 곧 권한이다(사진 요청 링크와 같은 방식)
+  // 단톡방에 뿌리는 링크 하나, 사람이 아니라 안건만 든 토큰이라, 누르면 투표가 아니라
   // 명부 대조가 먼저 뜬다. (토막 수가 달라 /vote/:token 과 섞이지 않는다)
   ["GET", "/vote/g/:token", pages.rosterVotePage],
   ["POST", "/vote/g/:token", api.rosterVoteMatch],
@@ -235,12 +235,12 @@ export const TENANT = [
   ["GET", "/invite", pages.invitePage],
   ["POST", "/invite", api.acceptInvite],
   ["GET", "/contact", pages.contactForm],
-  // 간편동의서 — 로그인 없이 링크만으로 연다. 토큰이 곧 주소다.
+  // 간편동의서, 로그인 없이 링크만으로 연다. 토큰이 곧 주소다.
   ["GET", "/consent/:token", pages.consentForm],
   ["POST", "/consent/:token", api.consentSubmit],
-  // 가맹 상담 신청 — 프랜차이즈 랜딩의 목적. 로그인 없이 누구나 보내는 공개 경로다.
+  // 가맹 상담 신청, 프랜차이즈 랜딩의 목적. 로그인 없이 누구나 보내는 공개 경로다.
   ["POST", "/lead", api.leadSubmit],
-  // 사본 주소 — 모집 랜딩은 광고 소재별 문구, 상인회는 홈 구성 A/B (성과를 나란히 비교한다)
+  // 사본 주소, 모집 랜딩은 광고 소재별 문구, 상인회는 홈 구성 A/B (성과를 나란히 비교한다)
   ["GET", "/l/:slug", pages.tenantVariant],
   ["GET", "/urdeal", pages.urdealPage],
   ["POST", "/contact", api.contactSubmit],
@@ -307,7 +307,7 @@ export const TENANT = [
   // 손님이 보는 '언론 속의 우리 골목' 전체 목록. 홈 구역은 여섯 건까지라
   // 올린 기사가 더 많으면 나머지를 볼 자리가 없었다.
   ["GET", "/press", pages.pressList],
-  // 언론 속 우리 골목 — 수집은 크론이, 게시 판단은 이 화면이 한다
+  // 언론 속 우리 골목, 수집은 크론이, 게시 판단은 이 화면이 한다
   ["GET", "/admin/press", pages.adminPress, "ADMIN"],
   ["POST", "/admin/press/settings", api.adminPressSettings, "ADMIN"],
   ["POST", "/admin/press/bulk", api.adminPressBulk, "ADMIN"],
@@ -318,7 +318,7 @@ export const TENANT = [
   ["POST", "/admin/settings", api.adminSettings, "ADMIN"],
   ["POST", "/admin/layout", api.adminSaveLayout, "ADMIN"],
   ["POST", "/admin/layout/reset", api.adminResetLayout, "ADMIN"],
-  // 상인회 홈 A/B — 사본 만들기·지우기
+  // 상인회 홈 A/B, 사본 만들기·지우기
   ["POST", "/admin/notifications/read", api.adminReadNotifications, "ADMIN"],
   ["POST", "/admin/user/:id/reset-password", api.adminResetUserPassword, "ADMIN"],
   ["POST", "/admin/members/add", api.adminAddMember, "ADMIN"],
@@ -339,7 +339,7 @@ export const TENANT = [
   ["POST", "/admin/invite", api.adminCreateInvite, "ADMIN"],
   ["POST", "/admin/admins/add", api.adminAddAdmin, "ADMIN"],
   ["POST", "/admin/user/:id/revoke", api.adminRevokeRole, "ADMIN"],
-  // 부서 — 인사팀의 근로계약서가 영업팀 화면에 뜨지 않게 하는 경계. 조직의 주인만 손댄다.
+  // 부서, 인사팀의 근로계약서가 영업팀 화면에 뜨지 않게 하는 경계. 조직의 주인만 손댄다.
   ["POST", "/admin/teams/add", api.adminAddTeam, "ADMIN"],
   ["POST", "/admin/teams/:id/rename", api.adminRenameTeam, "ADMIN"],
   ["POST", "/admin/teams/:id/delete", api.adminDeleteTeam, "ADMIN"],
@@ -395,7 +395,7 @@ export const TENANT = [
   ["GET",  "/admin/credit", pages.adminCreditPage, "ADMIN"],
   ["GET",  "/admin/credit/card/success", api.adminCreditCardSuccess, "ADMIN"],
   ["GET",  "/admin/credit/card/fail", api.adminCreditCardFail, "ADMIN"],
-  // 월 구독 정기결제 — 카드 등록창(토스)에서 돌아오는 두 자리는 토스가 주소를 붙여 보내므로 GET 이다
+  // 월 구독 정기결제, 카드 등록창(토스)에서 돌아오는 두 자리는 토스가 주소를 붙여 보내므로 GET 이다
   ["GET",  "/admin/billing", pages.adminBilling, "ADMIN"],
   ["GET",  "/admin/billing/success", api.adminBillingSuccess, "ADMIN"],
   ["GET",  "/admin/billing/fail", api.adminBillingFail, "ADMIN"],
@@ -404,7 +404,7 @@ export const TENANT = [
   ["POST", "/admin/notify-auto", api.adminNotifyAuto, "ADMIN"],
   ["POST", "/admin/documents", api.adminCreateDocument, "STAFF"],
   ["GET",  "/admin/documents/new", pages.adminDocumentNew, "STAFF"],
-  // 계약서 작성기 — 조·항·호를 눌러 넣고 오른쪽에서 실제 지면을 보며 쓴다.
+  // 계약서 작성기, 조·항·호를 눌러 넣고 오른쪽에서 실제 지면을 보며 쓴다.
   // 미리보기는 서버가 그린다: 지면 줄바꿈은 서버가 확정하므로, 화면에서 따로 그리면
   // 미리보기와 실제 계약서가 다른 자리에서 끊긴다.
   ["GET",  "/admin/documents/write", pages.adminDocumentWrite, "STAFF"],
@@ -413,7 +413,7 @@ export const TENANT = [
   ["POST", "/admin/documents/:id/fill", api.adminFillBlanks, "STAFF"],
   ["POST", "/admin/documents/:id/publish", api.adminPublishDraft, "STAFF"],
   ["POST", "/admin/documents/:id/draft-delete", api.adminDeleteDraft, "STAFF"],
-  // 대량 발송 — 명단 한 장으로 사람마다 한 부씩. 실제 발송은 /admin/bulk/:bid 에서 나눠 돈다.
+  // 대량 발송, 명단 한 장으로 사람마다 한 부씩. 실제 발송은 /admin/bulk/:bid 에서 나눠 돈다.
   ["GET",  "/admin/documents/:id/bulk", pages.adminDocBulk, "STAFF"],
   ["POST", "/admin/documents/:id/bulk", api.adminBulkPrepare, "STAFF"],
   ["GET",  "/admin/documents/:id/bulk/sample", api.adminBulkSample, "STAFF"],
@@ -434,7 +434,7 @@ export const TENANT = [
   ["POST", "/admin/templates/:id/delete", api.adminDeleteTemplate, "STAFF"],
   ["GET",  "/admin/documents/:id/fields", pages.adminDocFields, "STAFF"],
   ["POST", "/admin/documents/:id/fields", api.adminSaveFields, "STAFF"],
-  // 우리 직인(법인 인감) — 회사 도장이라 담당자가 아니라 관리자만 올리고 지운다
+  // 우리 직인(법인 인감), 회사 도장이라 담당자가 아니라 관리자만 올리고 지운다
   ["POST", "/admin/seal", api.adminSaveSeal, "ADMIN"],
   ["POST", "/admin/seal/delete", api.adminDeleteSeal, "ADMIN"],
   ["POST", "/admin/documents/:id/external", api.adminAddExternalSigner, "STAFF"],
@@ -479,7 +479,7 @@ function securityHeaders(env, opts = {}) {
   const naver = " https://oapi.map.naver.com https://*.pstatic.net";
   const naverImg = " https://*.pstatic.net https://*.map.naver.com";
   const ts = env.TURNSTILE_SITE_KEY ? " https://challenges.cloudflare.com" : "";
-  // Cloudflare 웹 분석 — 토큰을 우리가 넣지 않아도, 도메인을 Cloudflare 에 붙이면
+  // Cloudflare 웹 분석, 토큰을 우리가 넣지 않아도, 도메인을 Cloudflare 에 붙이면
   // 엣지가 beacon.min.js 를 응답에 **자동으로 끼워 넣는다**(대시보드의 자동 설정).
   // 그래서 토큰이 있을 때만 열어 두면, 개별 도메인을 연결한 그날부터 콘솔이
   // "beacon.min.js 가 CSP 에 막혔다" 로 뒤덮인다. 우리가 넣지 않은 스크립트가
@@ -487,18 +487,18 @@ function securityHeaders(env, opts = {}) {
   // Cloudflare 자체 도메인 하나만 여는 것이므로 열어 둔다.
   const cfa = " https://static.cloudflareinsights.com";
   const cfaConn = " https://cloudflareinsights.com";
-  // 구글 애널리틱스 — 측정 ID 를 넣어 둔 조직의 화면에서만 문을 엽니다.
+  // 구글 애널리틱스, 측정 ID 를 넣어 둔 조직의 화면에서만 문을 엽니다.
   // 정책을 전 조직에 한 번에 열어 두면, 애널리틱스를 안 쓰는 상인회까지 구글 도메인에서
   // 스크립트를 받을 수 있는 상태가 됩니다. 쓰는 곳에서만, 쓰는 만큼만 엽니다.
   const ga = opts.ga ? " https://www.googletagmanager.com" : "";
   const gaConn = opts.ga ? " https://www.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com" : "";
-  // 토스페이먼츠 카드 등록창 — 이용료 결제 화면에서만 연다(그 화면이 응답에 표시를 남긴다).
+  // 토스페이먼츠 카드 등록창, 이용료 결제 화면에서만 연다(그 화면이 응답에 표시를 남긴다).
   // 결제 SDK 는 js.tosspayments.com 에서 받고, 카드 입력창은 토스 도메인의 틀(iframe)로 뜬다.
   const tossAny = opts.toss ? " https://*.tosspayments.com" : "";
   const csp = [
     "default-src 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'self'", "form-action 'self'",
     `script-src 'self'${naver}${ts}${cfa}${ga}${tossAny}`, "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
-    // blob: — PDF 양식을 쪽 그림으로 굽는 화면에서 미리보기를 그린다(우리 스크립트가 만든 같은 출처 값).
+    // blob:, PDF 양식을 쪽 그림으로 굽는 화면에서 미리보기를 그린다(우리 스크립트가 만든 같은 출처 값).
     "img-src 'self' data: blob: https:", "media-src 'self' https:",
     `frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.instagram.com https://tv.naver.com${ts}${tossAny}`,
     `connect-src 'self'${naver}${naverImg}${ts}${cfaConn}${gaConn}${tossAny}`, "font-src 'self' https://cdn.jsdelivr.net",
@@ -515,7 +515,7 @@ function securityHeaders(env, opts = {}) {
 
 // wantPath: 로그인 뒤 돌아갈 자리. 관리자가 카톡으로 보낸 서명 링크를 회원이 눌렀을 때,
 // 로그인 화면에서 끝나 버리면 정작 서명해야 할 문서를 스스로 찾아 들어가야 한다.
-// GET 만 넘긴다 — POST 를 로그인 뒤에 다시 실행하면 안 된다.
+// GET 만 넘긴다, POST 를 로그인 뒤에 다시 실행하면 안 된다.
 function authorize(user, auth, assoc, wantPath = "") {
   if (!auth) return true;
   // 상인회 안에서 막혔으면 그 상인회의 로그인으로 보낸다. 공용 로그인으로 보내면
@@ -525,15 +525,15 @@ function authorize(user, auth, assoc, wantPath = "") {
   if (auth === "USER") return true;
   if (auth === "SUPERADMIN") return user.role === ROLES.SUPERADMIN;
   const own = assoc && user.association_id === assoc.id; // 이 조직 소속인가
-  // ADMIN — 설정·API 키·과금·담당자 관리. 조직의 주인만.
+  // ADMIN, 설정·API 키·과금·담당자 관리. 조직의 주인만.
   if (auth === "ADMIN") return user.role === ROLES.SUPERADMIN || (user.role === ROLES.ADMIN && own);
-  // STAFF — 계약 업무(문서·서식·외부 서명자). 관리자는 담당자가 하는 것을 당연히 할 수 있다.
+  // STAFF, 계약 업무(문서·서식·외부 서명자). 관리자는 담당자가 하는 것을 당연히 할 수 있다.
   if (auth === "STAFF") return user.role === ROLES.SUPERADMIN || ((user.role === ROLES.ADMIN || user.role === ROLES.STAFF) && own);
-  // SIGNER — 서명. 이 조직 소속이면 역할과 무관하게 들어올 수 있다(계약을 만든 사람도 서명해야 한다).
+  // SIGNER, 서명. 이 조직 소속이면 역할과 무관하게 들어올 수 있다(계약을 만든 사람도 서명해야 한다).
   //   실제로 그 문서의 대상인지는 canReceiveSign 이 판정한다.
-  //   SUPERADMIN 은 일부러 제외한다 — 남의 조직 계약에 플랫폼 운영자의 서명이 남으면 안 된다.
+  //   SUPERADMIN 은 일부러 제외한다, 남의 조직 계약에 플랫폼 운영자의 서명이 남으면 안 된다.
   if (auth === "SIGNER") return !!own;
-  // MERCHANT — 업체 관리(상인회 전용). 점포주 본인만.
+  // MERCHANT, 업체 관리(상인회 전용). 점포주 본인만.
   if (auth === "MERCHANT") return user.role === ROLES.MERCHANT && own;
   if (auth === "MEMBER") return user.role === ROLES.SUPERADMIN || own;
   return false;
@@ -570,23 +570,23 @@ export default {
         <p><a href="/" style="color:#0b6e4f;font-weight:700">홈으로</a></p>${detail}</section>`, 500);
     }
   },
-  // 주간 정기 작업 (wrangler.toml [triggers].crons) — 암호화 백업 + 운영 리포트 메일
+  // 주간 정기 작업 (wrangler.toml [triggers].crons), 암호화 백업 + 운영 리포트 메일
   async scheduled(event, env, ctx) {
     await ensureSchema(env.DB);
     const full = { ...env, SESSION_SECRET: await resolveSessionSecret(env) };
-    // 분기와 실행 기록은 runCron 안에 있다 — 크론이 돌았다는 사실 자체를 남겨야
+    // 분기와 실행 기록은 runCron 안에 있다, 크론이 돌았다는 사실 자체를 남겨야
     // 등록이 안 됐을 때 화면에서 알아챌 수 있다(예전엔 몇 달을 몰랐다).
     ctx.waitUntil(runCron(event.cron, full));
   },
 };
 
-// 차림표 옆의 숫자 — '내 서명 ①' · '투표 ②'.
+// 차림표 옆의 숫자, '내 서명 ①' · '투표 ②'.
 //
 // 서명 요청과 새 안건은 문자나 이메일이 설정돼 있어야만 알림이 나간다. 설정이 없으면
 // (지금 대부분이 그렇다) 사장님은 **아무 신호도 받지 못하고**, 우연히 그 메뉴를 눌러 봐야
 // 알게 된다. 보내 놓고 아무도 모르는 계약서는 안 보낸 것과 같다.
 //
-// 그래서 화면 자체가 신호가 되게 한다. 다만 값이 싸지 않으므로(조회 두 번) 꼭 필요할 때만 센다 —
+// 그래서 화면 자체가 신호가 되게 한다. 다만 값이 싸지 않으므로(조회 두 번) 꼭 필요할 때만 센다,
 // 화면을 그리는 GET 일 때, 로그인한 사람일 때, 그리고 그 메뉴가 실제로 보이는 역할일 때만.
 async function attachNavCounts(db, user, assoc, method) {
   if (!user || !assoc || method !== "GET") return;
@@ -599,14 +599,14 @@ async function attachNavCounts(db, user, assoc, method) {
     wantSign ? D.countDocumentsToSign(db, assoc.id, user.id, user.role).catch(() => 0) : 0,
     wantPolls ? D.countOpenPollsToVote(db, assoc.id, user.id).catch(() => 0) : 0,
   ]);
-  // user 는 이 요청 동안만 사는 객체다 — 화면(render.js)이 같은 객체를 받으므로 여기 얹어 둔다.
+  // user 는 이 요청 동안만 사는 객체다, 화면(render.js)이 같은 객체를 받으므로 여기 얹어 둔다.
   user.navCounts = { sign, polls };
 }
 
 async function handle(request, env) {
   const url = new URL(request.url);
   const { pathname } = url;
-  const canon = url.origin + url.pathname; // 표준 URL(쿼리 제외) — finalize 에서 <link rel=canonical> 주입
+  const canon = url.origin + url.pathname; // 표준 URL(쿼리 제외), finalize 에서 <link rel=canonical> 주입
   const timing = { t0: Date.now(), db: { n: 0, ms: 0 } };
   const rawDb = env.DB;
   const db = instrumentDb(rawDb, timing.db);
@@ -630,7 +630,7 @@ async function handle(request, env) {
       // 두 번 안 내지만, 그걸 휴대폰까지 내려보낼 이유는 없다. 실측: 전송량 81.9KB → 42.9KB.
       // 느린 회선에서 이 파일은 렌더를 막는 유일한 자원이라 그만큼이 그대로 첫 화면 시간이다.
       //
-      // 소스는 손대지 않는다 — 나가는 길에서만 뗀다. 그래서 주석과 배포가 어긋날 수 없다.
+      // 소스는 손대지 않는다, 나가는 길에서만 뗀다. 그래서 주석과 배포가 어긋날 수 없다.
       if (pathname.endsWith(".css") && res.status === 200) {
         const key = pathname;
         let css = CSS_LEAN.get(key);
@@ -649,11 +649,11 @@ async function handle(request, env) {
   // R2 미디어 서빙 (퍼블릭 base 미설정 시 워커 경유)
   if (pathname.startsWith("/media/")) return serveMedia(env, pathname.slice("/media/".length));
 
-  // Speculation Rules — 지원 브라우저(크롬 계열)가 링크에 마우스를 올리면 다음 페이지를 미리 받아
+  // Speculation Rules, 지원 브라우저(크롬 계열)가 링크에 마우스를 올리면 다음 페이지를 미리 받아
   // 클릭 시 즉시 표시. 전용 MIME 이 필수라 정적 자산이 아닌 여기서 직접 서빙.
   if (pathname === "/speculationrules.json") {
     return new Response(JSON.stringify({
-      // 인증·개인·대용량 경로는 선로딩 제외 — 호버마다 D1 무거운 렌더가 낭비되고 개인 페이지 프리페치는 부적절
+      // 인증·개인·대용량 경로는 선로딩 제외, 호버마다 D1 무거운 렌더가 낭비되고 개인 페이지 프리페치는 부적절
       prefetch: [{ where: { and: [{ href_matches: "/*" }, { not: { href_matches: ["/logout", "/*/admin*", "/*/dashboard*", "/*/polls*", "/*/board*", "/*/sign*", "/*/invite*", "/admin*", "/dashboard*", "/super*", "/account*", "/*.csv", "/*.json", "/*.ics", "/*.xml"] } }] }, eagerness: "moderate" }],
     }), { headers: { "content-type": "application/speculationrules+json", "cache-control": "public, max-age=86400" } });
   }
@@ -664,7 +664,7 @@ async function handle(request, env) {
   // (아래부터는 항상 채워진 상태라 핸들러에서는 출처를 알 수 없다.) 값이 아니라 사실만 넘긴다.
   const secretFromWorker = !!(env.SESSION_SECRET && env.SESSION_SECRET !== "");
   env = { ...env, SESSION_SECRET: await resolveSessionSecret(env), SESSION_SECRET_IS_WORKER: secretFromWorker };
-  // 운영사가 콘솔에서 붙여넣은 지도 열쇠 — 워커 Secret 이 빈 것만 채운다 (keys.js)
+  // 운영사가 콘솔에서 붙여넣은 지도 열쇠, 워커 Secret 이 빈 것만 채운다 (keys.js)
   env = await withStoredKeys(env, db, rawDb);
 
   // 설치 마법사 게이트: 계정이 하나도 없으면 /setup 으로 유도
@@ -674,7 +674,7 @@ async function handle(request, env) {
   }
 
   await adsTrack.rememberDirect(db, url, request).catch(() => {});
-  // 문의 추적 — 고객 홈페이지(바깥 사이트)가 부르는 스크립트 · 신호. 개별 도메인에서도 같은 주소로 (adsTrack.js)
+  // 문의 추적, 고객 홈페이지(바깥 사이트)가 부르는 스크립트 · 신호. 개별 도메인에서도 같은 주소로 (adsTrack.js)
   // 쿠키 · 세션보다 먼저: 남의 사이트에서 불리는 길이라 우리 쿠키를 심지 않는다.
   if (pathname.startsWith("/ct/")) {
     const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "?";
@@ -691,17 +691,17 @@ async function handle(request, env) {
   if (user && user.scope === "ads" && !/^\/super\/ads(\/|$)/.test(pathname)) user = null;
   const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "?";
 
-  // 공개 API — 폼·CSRF·세션 체계 밖이다. 인증은 Bearer 키로만 하고 본문은 JSON 이므로
+  // 공개 API, 폼·CSRF·세션 체계 밖이다. 인증은 Bearer 키로만 하고 본문은 JSON 이므로
   // 아래의 formData() 파싱·CSRF 검사보다 먼저 갈라져야 한다.
-  // 바깥 홈페이지(병원 사이트 등)의 상담 폼 — 우리 화면이 아니라 CSRF 토큰이 없다. 등록된 주소만 받는다 (api.externalLead)
+  // 바깥 홈페이지(병원 사이트 등)의 상담 폼, 우리 화면이 아니라 CSRF 토큰이 없다. 등록된 주소만 받는다 (api.externalLead)
   if (pathname.startsWith("/lead-in/")) {
     const res = await api.externalLead({ env, db, url, request, ip });
     return finalize(res, setCookies, env, timing);
   }
-  // 상담 챗봇(회사 사이트의 대화창) — JSON 으로 오가는 길이라 폼 · CSRF 보다 먼저 갈라진다.
+  // 상담 챗봇(회사 사이트의 대화창), JSON 으로 오가는 길이라 폼 · CSRF 보다 먼저 갈라진다.
   // 문턱은 '같은 사이트에서 온 요청인가(Origin)' 와 하루 횟수 상한이다 (chat.js)
   if (pathname.startsWith("/chat/")) {
-    // ur-team.com 은 자기 서버(다리)를 거쳐 오므로, 그 다리가 실어 보낸 방문자 주소로 센다(하루 질문 수 상한용일 뿐 — 권한에는 쓰지 않는다)
+    // ur-team.com 은 자기 서버(다리)를 거쳐 오므로, 그 다리가 실어 보낸 방문자 주소로 센다(하루 질문 수 상한용일 뿐, 권한에는 쓰지 않는다)
     const visitor = (request.headers.get("x-chat-visitor") || "").trim();
     const res = await chat.handle({ env, db, url, request, ip: /^[0-9a-f:.]{3,45}$/i.test(visitor) ? visitor : ip });
     return finalize(res, setCookies, env, timing);
@@ -710,7 +710,7 @@ async function handle(request, env) {
     const res = await apiv1.handle({ env, db, url, request, ip });
     return finalize(res, setCookies, env, timing);
   }
-  // 네이버 광고 리포트 자동 실행(GitHub Actions)의 연동 API — /api/v1 과 같은 이유로 폼 · CSRF 보다 먼저.
+  // 네이버 광고 리포트 자동 실행(GitHub Actions)의 연동 API, /api/v1 과 같은 이유로 폼 · CSRF 보다 먼저.
   // 인증은 운영사 콘솔에서 발급한 연동 키(Bearer)로만 한다 (ads.js).
   if (pathname === "/ads/api" || pathname.startsWith("/ads/api/")) {
     const res = await ads.handleApi({ env, db, url, request });
@@ -734,7 +734,7 @@ async function handle(request, env) {
     return finalize(await h({ ...baseCtx, params: {} }), setCookies, env, timing, url.origin + pathname);
   }
 
-  // 광고 리포트 전용 주소(ads.ur-team.com 처럼 'ads.' 로 시작하는 도메인) — 첫 화면을 광고 리포트 소개로.
+  // 광고 리포트 전용 주소(ads.ur-team.com 처럼 'ads.' 로 시작하는 도메인), 첫 화면을 광고 리포트 소개로.
   // 나머지 주소(/ads/r/…, /super/ads, /ct/…)는 원래 길 그대로라 고객 링크 · 추적 코드가 어느 주소로든 열린다.
   if (/^ads\./i.test(url.hostname) && request.method === "GET" && adsPublicMem !== url.origin) {   // 공개 광고 주소를 기억 (콘솔 링크용)
     adsPublicMem = url.origin;
@@ -743,13 +743,13 @@ async function handle(request, env) {
   if (pathname === "/" && request.method === "GET" && /^ads\./i.test(url.hostname))
     return finalize(redirect("/ads", 302), setCookies, env, timing);
 
-  // 테넌트 라우트 — ① BASE_DOMAIN 서브도메인/경로(/t/:slug) ② 상인회별 개별 도메인(custom_domain)
+  // 테넌트 라우트, ① BASE_DOMAIN 서브도메인/경로(/t/:slug) ② 상인회별 개별 도메인(custom_domain)
   let t = resolveTenant(env, url.hostname, pathname);
   let assocPre = null;
   if (!t) {
     assocPre = await D.getAssociationByDomain(db, url.hostname);
     if (assocPre) t = { slug: assocPre.slug, subpath: pathname || "/", base: "" };
-    // www.도메인 으로 들어오면 알맹이 도메인으로 영구 이동 — 명함에 www 를 붙여 적어도 죽지 않는다.
+    // www.도메인 으로 들어오면 알맹이 도메인으로 영구 이동, 명함에 www 를 붙여 적어도 죽지 않는다.
     // (개별 도메인은 조직당 하나만 저장하므로 www 를 따로 등록할 자리가 없다.)
     if (!assocPre && url.hostname.startsWith("www.")) {
       const bare = await D.getAssociationByDomain(db, url.hostname.slice(4));
@@ -760,7 +760,7 @@ async function handle(request, env) {
   if (t) {
     const assoc = assocPre || (await D.getAssociationBySlug(db, t.slug));
     if (!assoc) {
-      // 옛 주소로 들어왔으면 새 주소로 영구 이동 — 이미 나간 알림톡 버튼·명함 링크가 죽지 않는다
+      // 옛 주소로 들어왔으면 새 주소로 영구 이동, 이미 나간 알림톡 버튼·명함 링크가 죽지 않는다
       const moved = await D.getAssociationByAlias(db, t.slug);
       if (moved && (moved.active || (user && user.role === ROLES.SUPERADMIN)))
         return finalize(redirect(`/t/${moved.slug}${t.subpath === "/" ? "" : t.subpath}${url.search}`, 301),
@@ -857,7 +857,7 @@ function instrumentDb(db, acc) {
     run: async (...a) => { const t0 = Date.now(); try { return await stmt.run(...a); } finally { acc.n++; acc.ms += Date.now() - t0; } },
     __raw: stmt,
   });
-  // batch 도 넘겨 준다 — 없으면 묶음 쓰기(키워드 모으기 등)가 관리자 화면에서 500 으로 죽는다
+  // batch 도 넘겨 준다, 없으면 묶음 쓰기(키워드 모으기 등)가 관리자 화면에서 500 으로 죽는다
   const batch = async (stmts) => { const t0 = Date.now(); try { return await db.batch(stmts.map((s) => (s && s.__raw) || s)); } finally { acc.n++; acc.ms += Date.now() - t0; } };
   return { prepare: (sql) => wrapStmt(db.prepare(sql)), batch };
 }
@@ -868,13 +868,13 @@ async function finalize(res, setCookies, env, timing, canonical = "", assoc = nu
   const toss = headers.get("x-allow-toss") === "1";
   headers.delete("x-allow-toss");
   // 링크가 곧 열쇠인 화면(광고 리포트 대시보드)은 주소가 다른 사이트로 따라가지 않게 no-referrer 를 스스로 단다.
-  // 공통 정책이 그것을 더 느슨한 값으로 덮지 않게 — 더 엄격한 값일 때만 지킨다.
+  // 공통 정책이 그것을 더 느슨한 값으로 덮지 않게, 더 엄격한 값일 때만 지킨다.
   const noRef = (headers.get("referrer-policy") || "").toLowerCase() === "no-referrer";
   const sec = securityHeaders(env, { ga: !!(assoc && assoc.ga_measurement_id), toss });
   for (const [k, v] of Object.entries(sec)) headers.set(k, v);
   if (noRef) headers.set("Referrer-Policy", "no-referrer");
   const isHtml = (headers.get("content-type") || "").includes("text/html");
-  // 호버 시 다음 페이지 선(先)로딩 — 지원 브라우저만 반응, 나머지는 무시
+  // 호버 시 다음 페이지 선(先)로딩, 지원 브라우저만 반응, 나머지는 무시
   if (isHtml) headers.set("Speculation-Rules", '"/speculationrules.json"');
   if (timing) headers.set("Server-Timing",
     `db;dur=${timing.db.ms};desc="D1 ${timing.db.n} queries", app;dur=${Date.now() - timing.t0};desc="worker total"`);
@@ -884,7 +884,7 @@ async function finalize(res, setCookies, env, timing, canonical = "", assoc = nu
   // canonical = 오리진+경로(쿼리 제외) → ?err=·?page=·?category= 같은 중복 URL 을 하나로 정규화.
   const needCanon = canonical && isHtml;
   // 고객 대시보드 주소(/ads/r/비밀링크)는 그 자체가 비밀이라 방문 통계(전체 주소를 보냄)를 붙이지 않음
-  // — 그런 화면은 no-referrer 를 달고 나오므로 그것으로 가름
+  //, 그런 화면은 no-referrer 를 달고 나오므로 그것으로 가름
   const needBeacon = env.CF_ANALYTICS_TOKEN && isHtml && (res.headers.get("referrer-policy") || "") !== "no-referrer";
   if (needCanon || needBeacon) {
     let t = await res.text();

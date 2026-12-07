@@ -1,4 +1,4 @@
-// 칼럼 원고(.md) 읽기 — 꼭 필요한 문법만 직접 처리한다(외부 의존성 0).
+// 칼럼 원고(.md) 읽기, 꼭 필요한 문법만 직접 처리한다(외부 의존성 0).
 //
 //   ---                     ← 머리말: 제목·날짜·과목·관련 진료
 //   title: 허리디스크, 수술이 꼭 필요할까요?
@@ -64,5 +64,5 @@ export function renderMarkdown(body) {
   return { html: out.join("\n"), toc };
 }
 
-// 본문을 평문으로 — 검색 설명·글자 수·의료광고 검사용
+// 본문을 평문으로, 검색 설명·글자 수·의료광고 검사용
 export const plainText = (body) => String(body).replace(/^#{2,3}\s+/gm, "").replace(/^[>\-*]\s?|^\d+\.\s+/gm, "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();

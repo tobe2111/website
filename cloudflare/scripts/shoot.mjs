@@ -1,4 +1,4 @@
-// 실제 화면 사진 찍기 — 목업이 아니라 워커를 메모리 DB 위에서 돌려 진짜 HTML 을 뽑고,
+// 실제 화면 사진 찍기, 목업이 아니라 워커를 메모리 DB 위에서 돌려 진짜 HTML 을 뽑고,
 // 그것을 진짜 Chromium 으로 렌더해 PNG 로 저장한다.
 //
 //   node --experimental-sqlite scripts/shoot.mjs <출력폴더>

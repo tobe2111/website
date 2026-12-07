@@ -1,9 +1,9 @@
-// "너가 할 것들 먼저 다 해주고" — 회장님 손이 남아 있던 세 군데를 단추 하나로.
+// "너가 할 것들 먼저 다 해주고", 회장님 손이 남아 있던 세 군데를 단추 하나로.
 //
-//  1) 사진·영업시간 부탁을 **알림톡으로 한 번에** — 문구가 카카오 심사를 통과해야만 열린다.
+//  1) 사진·영업시간 부탁을 **알림톡으로 한 번에**, 문구가 카카오 심사를 통과해야만 열린다.
 //     그전에는 단추 대신 왜 안 되는지가 적힌다. 없는 단추는 고장으로 보이기 때문이다.
-//  2) 네이버 플레이스 주소를 **여러 개 붙여넣기** — 카카오 열쇠 없이 사진을 받는 유일한 길.
-//  3) 회원·점포 머리에 **지금 어디까지 왔나** 한 줄 — 등록·지도·사진·영업시간 숫자 넷.
+//  2) 네이버 플레이스 주소를 **여러 개 붙여넣기**, 카카오 열쇠 없이 사진을 받는 유일한 길.
+//  3) 회원·점포 머리에 **지금 어디까지 왔나** 한 줄, 등록·지도·사진·영업시간 숫자 넷.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
@@ -28,7 +28,7 @@ const LINKS = "/t/bb/admin/members/links";
 const MAP = "/t/bb/admin/members/map";
 const ALIGO = { ALIGO_API_KEY: "K", ALIGO_USER_ID: "U", ALIGO_SENDER_KEY: "S", ALIGO_SENDER: "0212345678" };
 
-// 알리고로 나갈 요청을 통째로 붙잡는다 — 진짜 발송은 없다.
+// 알리고로 나갈 요청을 통째로 붙잡는다, 진짜 발송은 없다.
 function intercept() {
   const sent = [];
   const real = globalThis.fetch;
@@ -172,12 +172,12 @@ test("빈 칸으로 누르면 아무것도 바꾸지 않고 알린다", async ()
 });
 
 // ── 3) 지금 어디까지 왔나 ───────────────────────────────────────────────
-test("회원·점포 머리에 등록·지도·사진 숫자 셋이 뜬다 — 영업시간은 뺐다", async () => {
+test("회원·점포 머리에 등록·지도·사진 숫자 셋이 뜬다, 영업시간은 뺐다", async () => {
   const env = makeEnv(); const a = await seed(env);
   await biz(env, a, { name: "버들카페", lat: 37.48, lng: 126.99, hours: "10-22" });
   await biz(env, a, { name: "너나들이", lat: 37.48, lng: 126.99 });
   await biz(env, a, { name: "셋째집" });
-  // 지도 숫자는 손님 지도에 **실제로 보이는** 곳 — 승인된 가게만 센다
+  // 지도 숫자는 손님 지도에 **실제로 보이는** 곳, 승인된 가게만 센다
   await env.DB.prepare("UPDATE businesses SET status='approved' WHERE association_id=?").bind(a.id).run();
   const html = await (await get(env, await login(env), "/t/bb/admin")).text();
   const strip = /class="setup-strip"[\s\S]*?<\/p>/.exec(html);

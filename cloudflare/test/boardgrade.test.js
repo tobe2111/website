@@ -1,4 +1,4 @@
-// 게시판 등급제 — 일반 상인회원 vs 상인회 임원.
+// 게시판 등급제, 일반 상인회원 vs 상인회 임원.
 //
 // 여기서 재는 것은 "안 보인다" 가 아니라 **어느 길로도 못 본다** 입니다.
 // 목록에서만 숨기면 주소를 직접 치는 순간 보이고, 그러면 안 숨긴 것과 같습니다.
@@ -48,10 +48,10 @@ test("임원 글은 일반 회원의 목록에도, 총 건수에도 들어가지
   const html = await (await get(env, kim.j, "/t/bb/board")).text();
   assert.match(html, /정기총회 안내/);
   assert.ok(!html.includes("회비 미납 명단"), "임원 글이 목록에 보이면 안 된다");
-  assert.match(html, /글 1개/, "총 건수도 1개여야 한다 — 2개라 적히면 '하나가 사라졌다' 가 된다");
+  assert.match(html, /글 1개/, "총 건수도 1개여야 한다, 2개라 적히면 '하나가 사라졌다' 가 된다");
 });
 
-test("주소를 직접 쳐도 못 본다 — 없는 글처럼 답한다", async () => {
+test("주소를 직접 쳐도 못 본다, 없는 글처럼 답한다", async () => {
   const env = makeEnv();
   const { a, aj } = await seed(env);
   const kim = await member(env, a, "kim@bb.kr", "김일반");
@@ -69,7 +69,7 @@ test("주소를 직접 쳐도 못 본다 — 없는 글처럼 답한다", async 
   assert.equal((await D.getPost(env.DB, p.id)).title, "회비 미납 명단", "못 보는 글을 고칠 수는 없어야 한다");
 });
 
-test("임원으로 지정하면 그때부터 보인다 — 내리면 다시 안 보인다", async () => {
+test("임원으로 지정하면 그때부터 보인다, 내리면 다시 안 보인다", async () => {
   const env = makeEnv();
   const { a, aj } = await seed(env);
   const lee = await member(env, a, "lee@bb.kr", "이임원");
@@ -82,14 +82,14 @@ test("임원으로 지정하면 그때부터 보인다 — 내리면 다시 안 
   assert.ok(!(await (await get(env, lee.j, "/t/bb/board")).text()).includes("임대료 협상"), "내리면 다시 안 보여야 한다");
 });
 
-test("일반 회원은 임원 전용으로 글을 쓸 수 없다 — 폼을 고쳐 보내도", async () => {
+test("일반 회원은 임원 전용으로 글을 쓸 수 없다, 폼을 고쳐 보내도", async () => {
   const env = makeEnv();
   const { a } = await seed(env);
   const kim = await member(env, a, "kim@bb.kr", "김일반");
   const html = await (await get(env, kim.j, "/t/bb/board")).text();
   assert.ok(!html.includes('name="audience"'), "고를 칸 자체가 안 보여야 한다");
 
-  // 화면에 칸이 없는 것은 안내이지 방어가 아니다 — 직접 보내 본다
+  // 화면에 칸이 없는 것은 안내이지 방어가 아니다, 직접 보내 본다
   await post(env, kim.j, "/t/bb/board", { title: "몰래 임원글", body: "x", audience: "officer" }, "/t/bb/board");
   const p = (await D.listPostsPaged(env.DB, a.id, { officer: true })).items.find((x) => x.title === "몰래 임원글");
   assert.equal(p.audience, "all", "일반 회원이 보낸 officer 는 무시해야 한다");
@@ -104,7 +104,7 @@ test("일반 회원이 자기 글을 고쳐도 임원 여부가 뒤집히지 않
   const p = (await D.listPostsPaged(env.DB, a.id, { officer: true })).items[0];
   assert.equal(p.audience, "officer");
 
-  // 임원에서 내린 뒤 본인이 글을 고친다 — audience 를 안 보내면 'all' 로 떨어져 조용히 공개될 수 있다
+  // 임원에서 내린 뒤 본인이 글을 고친다, audience 를 안 보내면 'all' 로 떨어져 조용히 공개될 수 있다
   await post(env, aj, `/t/bb/admin/user/${lee.u.id}/officer`, { on: "0" }, `/t/bb/admin/business/${lee.b.id}`);
   await post(env, lee.j, `/t/bb/board/${p.id}/edit`, { title: "임원 메모", body: "고침" }, "/t/bb/board");
   assert.equal((await D.getPost(env.DB, p.id)).audience, "officer",
@@ -134,7 +134,7 @@ test("남의 상인회 임원은 우리 임원 글을 못 본다", async () => {
   assert.ok((await get(env, sj, `/t/bb/board/${post1.id}`)).status !== 200, "남의 조직 임원에게 열리면 안 된다");
 });
 
-test("임원 표시는 읽기 범위만 바꾼다 — 관리 권한은 그대로다", async () => {
+test("임원 표시는 읽기 범위만 바꾼다, 관리 권한은 그대로다", async () => {
   const env = makeEnv();
   const { a, aj } = await seed(env);
   const lee = await member(env, a, "lee@bb.kr", "이임원");

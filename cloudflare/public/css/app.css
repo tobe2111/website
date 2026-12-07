@@ -1,14 +1,14 @@
 /* =========================================================
-   상인회 플랫폼 — 디자인 시스템 v2 (Apple 컨셉 · Pretendard)
+   상인회 플랫폼, 디자인 시스템 v2 (Apple 컨셉 · Pretendard)
    테넌트가 --brand HEX 하나만 지정하면 900~50 스케일이 자동 파생됩니다.
    ========================================================= */
 :root {
-  /* 브랜드 — 테넌트별 --brand 를 render.js 가 주입, 스케일은 자동 파생.
+  /* 브랜드, 테넌트별 --brand 를 render.js 가 주입, 스케일은 자동 파생.
      각 토큰은 정적 폴백(기본 딥그린) → color-mix 순으로 선언:
      color-mix 미지원 구형 브라우저는 폴백을 유지(사이트 정상), 지원 브라우저는 테넌트 색으로 파생. */
-  /* 기본 브랜드색 — 흰 글자를 얹었을 때 WCAG AA(4.5:1)를 넘겨야 한다.
+  /* 기본 브랜드색, 흰 글자를 얹었을 때 WCAG AA(4.5:1)를 넘겨야 한다.
      옛 값 #0b8a46 은 4.43:1 로 아슬하게 미달이라, 눈에 띄지 않을 만큼만 어둡게 했다(5.22:1). */
-  /* 디자인 시스템 v3 기본색 — 앱 컨셉 블루. schema.js 컬럼 기본값 · db.js · render.js 폴백과 같아야 한다. */
+  /* 디자인 시스템 v3 기본색, 앱 컨셉 블루. schema.js 컬럼 기본값 · db.js · render.js 폴백과 같아야 한다. */
   --brand:#1F6CFF;
   --brand-900:#0D2E73; --brand-900:color-mix(in oklab, var(--brand), #04100a 50%);
   --brand-800:#144DB8; --brand-800:color-mix(in oklab, var(--brand), #04100a 28%);
@@ -39,13 +39,13 @@
   --info:#2563eb; --info-bg:#e7eefe; --info-fg:#1b3f96;
   --new:#7c3aed; --new-bg:#f0e9fe; --new-fg:#4c1d95;
   --neutral:#6b7280; --neutral-bg:#f1f2f4; --neutral-fg:#3f434a;
-  /* 라운드·그림자 — 과한 둥글기는 장난감처럼 보여 한 단계씩 조였습니다 */
+  /* 라운드·그림자, 과한 둥글기는 장난감처럼 보여 한 단계씩 조였습니다 */
   --r-sm:4px; --r-md:6px;  --r-lg:10px; --r-xl:14px; --r-pill:999px;
   --sh-1:0 1px 2px rgba(0,0,0,.035);
   --sh-2:0 2px 8px rgba(0,0,0,.055);
   --sh-3:0 6px 20px rgba(0,0,0,.085);
   --font:'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Malgun Gothic',system-ui,-apple-system,sans-serif;
-  /* 표제는 명조로 받는다 — 상인회 간판과 계약서가 실제로 쓰는 글씨이고,
+  /* 표제는 명조로 받는다, 상인회 간판과 계약서가 실제로 쓰는 글씨이고,
      본문 고딕과 나란히 놓이면 화면이 '어느 서비스나 쓰는 굵은 고딕' 에서 벗어난다.
      웹폰트를 받지 않는다: 한국 사용자 기기에 이미 깔린 명조를 순서대로 찾고,
      없으면 본문 글꼴로 조용히 돌아간다(글자가 깨지지 않는다). */
@@ -61,7 +61,7 @@
 *{margin:0;padding:0;box-sizing:border-box}
 /* hidden 속성은 언제나 이긴다.
    display:flex/grid/inline-flex 를 준 요소에 hidden 을 걸면 브라우저 기본값(display:none)이
-   덮여 **그대로 보인다**. 이 프로젝트에서만 다섯 번 같은 버그가 났다 — 빈칸 이름 입력줄,
+   덮여 **그대로 보인다**. 이 프로젝트에서만 다섯 번 같은 버그가 났다, 빈칸 이름 입력줄,
    외부 상대방 연락처 칸, 배치 화면 속성 막대, 지면 확대 단추… 여기서 한 번에 끝낸다.
    (요소마다 따로 두던 `.xxx[hidden]{display:none}` 들은 이 줄로 대체해 지웠다) */
 [hidden]{display:none!important}
@@ -72,7 +72,7 @@ body{
   font-family:var(--font);
   color:var(--ink);background:var(--bg);line-height:1.65;letter-spacing:-.011em;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden;
-  /* 한글은 어절 단위로 줄바꿈해야 읽힙니다 — 기본값은 '만들어 갑/니다' 처럼 단어를 잘라 아마추어처럼 보입니다 */
+  /* 한글은 어절 단위로 줄바꿈해야 읽힙니다, 기본값은 '만들어 갑/니다' 처럼 단어를 잘라 아마추어처럼 보입니다 */
   word-break:keep-all;overflow-wrap:break-word;
 }
 a{color:inherit;text-decoration:none}
@@ -93,7 +93,7 @@ img,video{max-width:100%;display:block}
 .btn-sm{min-height:40px;padding:0 18px;font-size:15px}
 .btn-xs{min-height:32px;padding:0 14px;font-size:13px}
 .btn-block{width:100%}
-/* 단색 브랜드 — 그라디언트 + 컬러 글로우는 값싸 보여 걷어냈습니다 */
+/* 단색 브랜드, 그라디언트 + 컬러 글로우는 값싸 보여 걷어냈습니다 */
 .btn-primary{background:var(--brand-700);color:var(--on-brand);box-shadow:0 1px 2px rgba(16,24,20,.16)}
 .btn-primary:hover{background:var(--brand-800);box-shadow:0 4px 14px rgba(16,24,20,.16)}
 .btn-primary:active{box-shadow:0 1px 2px rgba(16,24,20,.16)}
@@ -122,7 +122,7 @@ img,video{max-width:100%;display:block}
 .main-nav a.btn-primary,.main-nav a.btn-primary:hover{color:var(--on-brand)} /* 내비 링크색이 버튼 글자색을 덮지 않도록 */
 .is-busy{opacity:.65;cursor:wait}
 .nav-logout{display:inline-flex;margin-left:2px}
-/* 운영 메뉴(내 업체·관리자)는 손님용 메뉴와 구분 — 상인회 홈이 관리 도구처럼 보이지 않게 */
+/* 운영 메뉴(내 업체·관리자)는 손님용 메뉴와 구분, 상인회 홈이 관리 도구처럼 보이지 않게 */
 .nav-ops{display:inline-flex;align-items:center;gap:2px;margin-left:10px;padding-left:10px;border-left:1px solid var(--line)}
 .nav-ops a{font-size:12.5px;color:var(--muted)}
 .nav-toggle{display:none;flex-direction:column;gap:5px;width:44px;height:44px;border:none;background:transparent;cursor:pointer;padding:10px;border-radius:10px}
@@ -151,17 +151,17 @@ img,video{max-width:100%;display:block}
 .hero-stats dd span{color:var(--brand-text);font-size:.6em;margin-left:2px}
 
 /* ---------- Sections ---------- */
-/* 섹션 간격 — 안내 섹션이 늘어난 만큼 조여서 밀도를 유지합니다 (기존 80px 은 너무 헐거움) */
+/* 섹션 간격, 안내 섹션이 늘어난 만큼 조여서 밀도를 유지합니다 (기존 80px 은 너무 헐거움) */
 .section{padding:clamp(40px,5vw,60px) 0}
 .section.page-top{padding-top:clamp(40px,6vw,64px)}
 .section-alt{background:var(--bg-alt)}
-/* 구역 리듬 — 예전에는 일곱 구역이 모두 같은 무게였습니다. 화면이 아무것도 강조하지 못합니다.
+/* 구역 리듬, 예전에는 일곱 구역이 모두 같은 무게였습니다. 화면이 아무것도 강조하지 못합니다.
    가게(주인공) › 소식·행사(부차) › 상인회 안내(각주) 순으로 글자와 여백을 실제로 다르게 줍니다. */
 .section-sub{padding-block:clamp(30px,4vw,44px)}
 .section-sub .section-title{font-size:clamp(1.1rem,1.9vw,1.32rem)}
 .section-note{padding-block:clamp(24px,3vw,34px)}
 .section-note .section-title{font-size:1.02rem;color:var(--ink-soft);font-weight:600;letter-spacing:-.02em}
-/* 접어 두는 안내 — 가게를 찾으러 온 손님에게는 필요 없고, 가입을 재는 사장님에게만 필요합니다.
+/* 접어 두는 안내, 가게를 찾으러 온 손님에게는 필요 없고, 가입을 재는 사장님에게만 필요합니다.
    늘 펼쳐 두면 홈이 그만큼 길어집니다. */
 .fold>summary{cursor:pointer;display:inline-block;font-size:.9rem;font-weight:600;color:var(--brand-text);padding:7px 13px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);list-style:none}
 .fold>summary::-webkit-details-marker{display:none}
@@ -170,12 +170,12 @@ img,video{max-width:100%;display:block}
 .fold>summary:hover{border-color:var(--brand-500);background:var(--brand-tint)}
 .fold[open]>summary{margin-bottom:16px}
 .section-dark{background:var(--ink-deep);color:#fff}
-/* 페이지 헤더 — 홈의 섹션 헤더와 같은 규칙(좌측 정렬 + 밑줄)으로 통일.
+/* 페이지 헤더, 홈의 섹션 헤더와 같은 규칙(좌측 정렬 + 밑줄)으로 통일.
    가운데 정렬 + 초록 eyebrow + 900 굵기 조합은 홈만 고치고 나니 혼자 튀었습니다. */
 .section-head{max-width:none;margin:0 0 clamp(22px,3vw,30px);padding-bottom:14px;border-bottom:1px solid var(--line-soft);text-align:left}
 .section-eyebrow{font-weight:600;font-size:.74rem;letter-spacing:.1em;color:var(--muted)}
 .section-dark .section-eyebrow{color:rgba(255,255,255,.5)}
-/* 콘솔 안에서 성격이 다른 패널 묶음을 가르는 줄 — 여기부터는 평소에 안 여는 것들이다 */
+/* 콘솔 안에서 성격이 다른 패널 묶음을 가르는 줄, 여기부터는 평소에 안 여는 것들이다 */
 .group-div{display:flex;align-items:center;gap:10px;margin:26px 0 12px;text-transform:none}
 .group-div::after{content:"";flex:1;height:1px;background:var(--line)}
 .section-title{text-wrap:balance;font-size:clamp(1.35rem,2.4vw,1.8rem);font-weight:700;letter-spacing:-.03em;margin-top:6px}
@@ -241,15 +241,15 @@ img,video{max-width:100%;display:block}
   object-fit:contain;background:var(--bg-alt)}
 @media (max-width:560px){.notice-thumb-img{width:72px;height:50px}}
 .notice-main{flex:1;min-width:0;display:grid;gap:2px}
-/* 제목은 줄어들고 날짜는 그대로 —— flex 칸은 기본이 '줄어들지 않음' 이라, 이 두 줄이
+/* 제목은 줄어들고 날짜는 그대로 -- flex 칸은 기본이 '줄어들지 않음' 이라, 이 두 줄이
    없으면 긴 제목이 날짜 밑으로 파고들어 "하반기 공동 판촉 ㅇ" 처럼 글자가 잘린다. */
-/* ⚠️ display:flex 로 두면 안 된다 —— flex 상자에는 text-overflow 가 듣지 않아서, 긴 제목이
+/* ⚠️ display:flex 로 두면 안 된다 -- flex 상자에는 text-overflow 가 듣지 않아서, 긴 제목이
    말줄임(…) 없이 날짜 밑으로 파고들어 "하반기 공동 판촉 ㅇ" 처럼 글자가 반쯤 잘렸다.
    블록으로 두고 배지를 인라인으로 흘려야 제목이 제 폭만큼만 쓰고 나머지는 … 로 접힌다. */
 .notice-title{display:block;flex:1 1 auto;min-width:0;font-size:.98rem;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .notice-title > .badge,.notice-title > .pin-mini,.notice-title > em{margin-left:7px;vertical-align:middle}
 .notice-list a > time,.notice-list a > .notice-date{flex:none}
-/* 차림표 옆 숫자 — '내 서명 ①' · '투표 ②'.
+/* 차림표 옆 숫자, '내 서명 ①' · '투표 ②'.
    알림이 문자·이메일로만 나가던 자리를 화면이 대신 알립니다. 0 이면 붙지 않습니다. */
 .nav-count{display:inline-block;min-width:18px;padding:1px 5px;margin-left:4px;border-radius:9px;
   font-style:normal;font-size:.7rem;font-weight:800;line-height:1.5;text-align:center;
@@ -267,7 +267,7 @@ img,video{max-width:100%;display:block}
 .event-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 16px;align-items:start;background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-lg);padding:20px;box-shadow:none;overflow:hidden;transition:border-color .2s,box-shadow .25s}
 .event-card .event-rsvp{grid-column:1/-1;margin:16px -20px -20px;padding:11px 20px}
 .event-card:hover{border-color:var(--line);box-shadow:var(--sh-2)}
-/* 카드 전체가 상세로 가는 링크다 — 손님은 사진과 제목을 보고 당연히 카드를 누른다.
+/* 카드 전체가 상세로 가는 링크다, 손님은 사진과 제목을 보고 당연히 카드를 누른다.
    격자를 링크 쪽으로 물려 준다(카드 자체의 두 칸 구성을 그대로 쓴다). */
 .event-card .event-link{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 16px;align-items:start;color:inherit;text-decoration:none}
 .event-photo-card .epc-link{display:flex;flex-direction:column;color:inherit;text-decoration:none}
@@ -280,12 +280,12 @@ img,video{max-width:100%;display:block}
 .map-store-addr svg{vertical-align:-2px;margin-right:2px;color:var(--brand-text)}
 
 /* ---------- Business detail ---------- */
-/* 점포 상세 히어로 — 홈과 같은 잉크 톤으로 통일 (초록 그라디언트 + 형광 광원 제거) */
+/* 점포 상세 히어로, 홈과 같은 잉크 톤으로 통일 (초록 그라디언트 + 형광 광원 제거) */
 .biz-hero{position:relative;overflow:hidden;isolation:isolate;background:var(--ink-deep);color:#fff;padding:clamp(44px,7vw,72px) 0 clamp(36px,5vw,56px)}
 .biz-hero>*{position:relative;z-index:1}
 .biz-hero h1{font-size:clamp(1.7rem,4vw,2.5rem);font-weight:700;letter-spacing:-.035em;margin:6px 0 14px}
 .biz-desc{font-size:1.05rem;line-height:1.75;max-width:680px;color:rgba(255,255,255,.68)}
-/* 점포 상세 히어로 — 홈과 같은 좌우 2단. 손님이 가장 먼저 찾는 전화·길찾기를 첫 화면에 올립니다 */
+/* 점포 상세 히어로, 홈과 같은 좌우 2단. 손님이 가장 먼저 찾는 전화·길찾기를 첫 화면에 올립니다 */
 .biz-hero-inner{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:clamp(28px,4vw,56px);align-items:center}
 .biz-hero-lead{min-width:0}
 .biz-panel{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.13);border-radius:var(--r-lg);padding:8px 22px 20px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
@@ -301,10 +301,10 @@ a.bc-val:hover{text-decoration:underline}
 .biz-panel .btn-ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.28)}
 .biz-panel .btn-ghost:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.5)}
 @media (max-width:940px){
-  .biz-hero-inner{gap:26px}  /* 열 접기는 v3 재정의 바로 뒤에서 — 여기 두면 덮입니다 */
+  .biz-hero-inner{gap:26px}  /* 열 접기는 v3 재정의 바로 뒤에서, 여기 두면 덮입니다 */
   .biz-panel{max-width:460px}
 }
-/* 점포 상세의 소제목 — 홈 섹션 헤더와 같은 결(밑줄 + 700)로 통일 */
+/* 점포 상세의 소제목, 홈 섹션 헤더와 같은 결(밑줄 + 700)로 통일 */
 .biz-section-title{font-size:1.15rem;font-weight:700;letter-spacing:-.025em;margin:38px 0 18px;padding-bottom:12px;border-bottom:1px solid var(--line-soft)}
 .biz-section-title:first-child{margin-top:0}
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:40px}
@@ -312,7 +312,7 @@ a.bc-val:hover{text-decoration:underline}
 .gallery-item:hover{box-shadow:var(--shadow-lg);border-color:var(--line)}
 .gallery-item img,.gallery-item video{width:100%;aspect-ratio:1/1;object-fit:cover;background:#111;display:block}
 .gallery-item figcaption{background:var(--surface);color:var(--ink-soft);font-size:.86rem;padding:8px 12px;text-align:left}
-/* 게시판 첨부는 사진만 오지 않습니다 — 배치도·견적서 같은 자료가 정사각형으로 잘리면
+/* 게시판 첨부는 사진만 오지 않습니다, 배치도·견적서 같은 자료가 정사각형으로 잘리면
    내용을 못 읽습니다. 잘라내지 않고 전체가 보이게 둡니다. */
 .post-gallery{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 .post-gallery .gallery-item{background:var(--bg-alt)}
@@ -368,7 +368,7 @@ a.bc-val:hover{text-decoration:underline}
 /* 시간은 날짜 바로 아래 한 단 작게. 같은 줄에 붙이면 '10월 17일 15:00~20:00 (개회식 18:00)'
    처럼 길어져 폰에서 두 줄로 접히고, 어디까지가 날짜인지 읽히지 않는다. */
 .ed-facts .ed-time{display:block;margin-top:2px;font-size:.92rem;font-weight:600;color:var(--muted)}
-/* 주최·주관·후원은 길고, 손님이 행동할 거리가 없다. 맨 아래에 한 단 작고 옅게 둔다 —
+/* 주최·주관·후원은 길고, 손님이 행동할 거리가 없다. 맨 아래에 한 단 작고 옅게 둔다,
    언제·어디서와 같은 굵기로 적으면 그 줄들을 밀어내고 먼저 읽힌다. */
 .ed-facts .ed-host dd{font-size:.88rem;font-weight:500;color:var(--muted);line-height:1.5}
 .ed-map{display:inline-flex;align-items:center;min-height:24px;margin-left:8px;font-size:.86rem;font-weight:700;color:var(--brand-text)}
@@ -379,7 +379,7 @@ a.bc-val:hover{text-decoration:underline}
 }
 .ed-rsvp{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:26px}
 
-/* 캘린더에 넣기 — 무엇이 열릴지 고른 다음 누르게 합니다.
+/* 캘린더에 넣기, 무엇이 열릴지 고른 다음 누르게 합니다.
    단추 하나로 곧바로 파일을 내려받게 하면, 안드로이드·컴퓨터에서는
    '다운로드 폴더에 파일 하나' 로 끝나고 캘린더에는 아무것도 안 들어갑니다. */
 .ed-cal{margin-top:28px;padding:20px;border:1px solid var(--line-soft);border-radius:var(--r-lg);background:var(--surface)}
@@ -409,13 +409,13 @@ a.bc-val:hover{text-decoration:underline}
 .stack-form input:focus,.stack-form select:focus,.stack-form textarea:focus,.caption-input:focus{outline:none;border-color:var(--brand-600);box-shadow:0 0 0 3px var(--brand-ring)}
 .stack-form textarea{resize:vertical}
 .form-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-/* 동의 체크박스 — `.stack-form label` (클래스+요소) 이 `.check` 보다 우선순위가 높아
+/* 동의 체크박스, `.stack-form label` (클래스+요소) 이 `.check` 보다 우선순위가 높아
    display:grid 와 min-height:46px 가 그대로 적용되고 있었습니다. 그 결과 가입 폼에서
    체크박스가 46px 사각형으로 커지고 "개인정보 수집·이용 / 에 동의합니다." 가 세로로 쪼개졌습니다. */
 .check,.stack-form label.check{display:flex;align-items:center;gap:8px;font-weight:500;font-size:.92rem}
 .check input,.stack-form label.check input{width:auto;min-height:0;height:auto;flex:none;margin:0;accent-color:var(--brand-700)}
 .check a{text-decoration:underline;text-underline-offset:2px}
-/* 설명이 두세 줄 붙는 체크상자 — `.check` 는 한 줄짜리라 align-items:center 다.
+/* 설명이 두세 줄 붙는 체크상자, `.check` 는 한 줄짜리라 align-items:center 다.
    여기에 그대로 쓰면 상자가 글 덩어리 한가운데에 떠서 어느 줄에 붙은 것인지 안 보인다.
    손가락으로 누를 자리는 상자가 아니라 **줄 전체**다(라벨이 상자를 품고 있다). */
 .check-line,.stack-form label.check-line{display:flex;align-items:flex-start;gap:10px;
@@ -444,7 +444,7 @@ a.bc-val:hover{text-decoration:underline}
 
 /* ---------- Upload ---------- */
 .upload-form{display:grid;gap:14px}
-/* 사진 올리는 자리 — 초록 점선 + 초록 배경은 튀기만 하고 눌러야 할 곳으로 안 읽힙니다 */
+/* 사진 올리는 자리, 초록 점선 + 초록 배경은 튀기만 하고 눌러야 할 곳으로 안 읽힙니다 */
 .file-drop{border:1.5px dashed var(--line);border-radius:var(--r-md);padding:26px 20px;text-align:center;cursor:pointer;background:var(--bg-alt);transition:background .2s,border-color .2s;display:block}
 .file-drop:hover,.file-drop.drag{background:var(--brand-tint);border-color:var(--brand-500)}
 .file-drop input{display:none}
@@ -463,7 +463,7 @@ a.bc-val:hover{text-decoration:underline}
 .stat-card.stat-alert{border-color:var(--wait);background:var(--wait-bg)}
 .stat-num{font-variant-numeric:tabular-nums;display:block;font-size:1.9rem;font-weight:800;color:var(--ink);line-height:1;letter-spacing:-.02em}
 .stat-alert .stat-num{color:var(--wait-fg)}
-/* 29 라는 숫자만으로는 좋은지 나쁜지 알 수 없습니다 — 늘고 있는지가 실제로 궁금한 것입니다 */
+/* 29 라는 숫자만으로는 좋은지 나쁜지 알 수 없습니다, 늘고 있는지가 실제로 궁금한 것입니다 */
 .stat-delta{text-decoration:none;font-size:.5em;font-weight:700;color:var(--ok-fg);margin-left:5px;letter-spacing:0}
 
 /* ---------- 오늘 처리할 일 ----------
@@ -498,7 +498,7 @@ a.bc-val:hover{text-decoration:underline}
 .demo-stamp{display:block;margin-bottom:3px;font-size:.74rem;color:var(--brand-text);white-space:nowrap}
 .demo-stamp.is-none{color:var(--muted)}
 
-/* 상인회 목록 — 관리자 계정 / 마지막 활동 / 삭제 */
+/* 상인회 목록, 관리자 계정 / 마지막 활동 / 삭제 */
 .admin-mini{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px}
 .admin-mini li{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--muted)}
 .admin-mini span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
@@ -523,13 +523,13 @@ a.bc-val:hover{text-decoration:underline}
 .wire-list code{font-size:.76rem;color:var(--muted);background:var(--bg-alt);padding:2px 6px;border-radius:4px}
 .wire-dot{flex:none;width:9px;height:9px;margin-top:7px;border-radius:50%;background:var(--line)}
 .wire-list li.is-on .wire-dot{background:var(--green-600)}
-/* 변수 이름별 도달 여부 — "넣었는데 왜 안 되지"를 화면에서 바로 가르는 줄. 값은 절대 넣지 않는다. */
+/* 변수 이름별 도달 여부, "넣었는데 왜 안 되지"를 화면에서 바로 가르는 줄. 값은 절대 넣지 않는다. */
 .envcheck{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
 .envcheck span{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;
   background:var(--bg-alt);border:1px solid var(--line);font-size:.76rem;color:var(--no-fg)}
 .envcheck span.is-on{color:var(--green-700);border-color:var(--green-600)}
 .envcheck b{font-size:.8rem}
-/* 시크릿 이전 — 항목마다 상태가 다르므로 카드로 끊어 준다 */
+/* 시크릿 이전, 항목마다 상태가 다르므로 카드로 끊어 준다 */
 .mig-item{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0;background:var(--bg-alt)}
 .mig-item.is-on{border-color:var(--green-600);background:transparent}
 .mig-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
@@ -538,14 +538,14 @@ a.bc-val:hover{text-decoration:underline}
 .mig-map{margin:8px 0!important;font-size:.85rem;line-height:1.8}
 .mig-map code{font-size:.8rem}
 
-/* 끝난 패널은 접어 둔다 — 접힌 상태에서도 무엇이 끝났는지는 제목줄로 읽힌다 */
+/* 끝난 패널은 접어 둔다, 접힌 상태에서도 무엇이 끝났는지는 제목줄로 읽힌다 */
 .panel-fold>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .panel-fold>summary::-webkit-details-marker{display:none}
 .panel-fold>summary::after{content:"펴기";margin-left:auto;font-size:.75rem;font-weight:700;color:var(--muted)}
 .panel-fold[open]>summary::after{content:"접기"}
 .panel-fold>summary:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:4px}
 
-/* 고객사 카드 — 매일 여는 화면이라 첫 화면에 둔다. 여기서는 고르기만 한다. */
+/* 고객사 카드, 매일 여는 화면이라 첫 화면에 둔다. 여기서는 고르기만 한다. */
 .org-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:4px}
 .org-card{display:flex;flex-direction:column;gap:5px;padding:12px 14px;border:1px solid var(--line);
   border-radius:10px;background:var(--bg-alt);text-decoration:none;color:inherit;
@@ -557,45 +557,45 @@ a.bc-val:hover{text-decoration:underline}
 .org-top b{font-size:.95rem;font-weight:750}
 .org-meta code{font-size:.74rem;color:var(--muted);background:none;padding:0}
 .org-foot{font-size:.76rem;color:var(--muted)}
-/* 손이 가야 하는 곳은 카드가 스스로 이유를 말한다 — 목록을 훑다 놓치지 않게 */
+/* 손이 가야 하는 곳은 카드가 스스로 이유를 말한다, 목록을 훑다 놓치지 않게 */
 .org-card.needs{border-color:var(--no);background:var(--no-bg)}
 .org-why{font-size:.78rem;font-weight:600;color:var(--no-fg);line-height:1.45}
 
-/* 히어로 배경 영상 — 사진(poster) 위에 얹는다. 영상이 못 뜨면 사진이 그대로 남는다. */
+/* 히어로 배경 영상, 사진(poster) 위에 얹는다. 영상이 못 뜨면 사진이 그대로 남는다. */
 .hp-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
-.hero-pro.has-video .hp-photo{z-index:-1} /* 영상이 뜨면 사진은 뒤로 — poster 로만 쓰인다 */
+.hero-pro.has-video .hp-photo{z-index:-1} /* 영상이 뜨면 사진은 뒤로, poster 로만 쓰인다 */
 /* 움직임을 꺼 둔 방문자에게는 영상을 감춘다. 사진(또는 그라데이션)이 그대로 보인다. */
 @media (prefers-reduced-motion:reduce){
   .hp-video{display:none}
   .hero-pro.has-video .hp-photo{z-index:0}
 }
 
-/* 저장 알림 — 길어진 화면에서 맨 위 안내문은 안 보인다. 떠올랐다 사라진다. */
+/* 저장 알림, 길어진 화면에서 맨 위 안내문은 안 보인다. 떠올랐다 사라진다. */
 .toast-save{position:fixed;left:50%;bottom:24px;transform:translate(-50%,14px);z-index:300;
   max-width:min(92vw,460px);padding:13px 20px;border-radius:6px;
   background:var(--ink,#17211c);color:#fff;font-size:.92rem;font-weight:600;line-height:1.5;
   box-shadow:0 10px 30px rgba(0,0,0,.22);opacity:0;transition:opacity .22s ease,transform .22s ease;
   text-align:center;pointer-events:none}
 .toast-save.on{opacity:1;transform:translate(-50%,0)}
-/* 고른 파일 미리보기 — 저장 전이라는 걸 분명히 적는다 */
+/* 고른 파일 미리보기, 저장 전이라는 걸 분명히 적는다 */
 .pv-note{font-size:.8rem;color:var(--brand-text);font-weight:600;margin:0 0 8px}
 .hero-img-cur video{display:block;margin:2px 0 8px}
 @media (prefers-reduced-motion:reduce){ .toast-save{transition:opacity .01s} }
 
-/* 당사자 지정 — '외부 상대방'을 고르면 연락처 칸이 그 자리에서 열린다 */
+/* 당사자 지정, '외부 상대방'을 고르면 연락처 칸이 그 자리에서 열린다 */
 .party-row{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
 .party-ext{border-left:3px solid var(--brand);background:var(--bg-alt);border-radius:0 8px 8px 0;
   padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .party-ext .panel-hint{margin:0}
 
-/* 서명 화면 — 필수 동의는 손가락으로 누르는 자리다(실측 13px 였다) */
+/* 서명 화면, 필수 동의는 손가락으로 누르는 자리다(실측 13px 였다) */
 .check-tap{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 2px;cursor:pointer;line-height:1.5}
-/* 330행의 .stack-form label.check input 이 폭을 auto 로 돌려놓는다 — 같은 무게로 이긴다 */
+/* 330행의 .stack-form label.check input 이 폭을 auto 로 돌려놓는다, 같은 무게로 이긴다 */
 .check-tap input[type=checkbox],.stack-form label.check-tap input[type=checkbox]{
   width:22px;height:22px;min-height:22px;flex:none;accent-color:var(--brand)}
 .sign-why{font-size:.82rem;color:var(--muted);margin-top:8px;text-align:center}
 .sign-why.is-ready{color:var(--brand-text);font-weight:600}
-/* 문서 지문 — 서명자에게 64자는 뜻이 없다. 접어 두고 대조할 사람만 편다. */
+/* 문서 지문, 서명자에게 64자는 뜻이 없다. 접어 두고 대조할 사람만 편다. */
 details.doc-hash{margin:14px 0;font-size:.8rem;color:var(--muted)}
 details.doc-hash>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px}
 /* 서명 화면의 펼침 항목은 전부 손가락 자리다 */
@@ -603,11 +603,11 @@ details.doc-hash>summary{cursor:pointer;min-height:44px;display:flex;align-items
 details.doc-hash p{margin:6px 0;line-height:1.6}
 details.doc-hash code{word-break:break-all;font-size:.74rem}
 
-/* 조직 화면의 주소 입력 — /t/ 와 칸이 한 줄로 붙어야 무엇을 고치는지 보인다 */
+/* 조직 화면의 주소 입력, /t/ 와 칸이 한 줄로 붙어야 무엇을 고치는지 보인다 */
 .slug-row{display:flex;align-items:center;gap:0}
 .slug-row input{flex:1;min-width:0}
 
-/* 제품 소개 — 요금 */
+/* 제품 소개, 요금 */
 .price-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:6px 0 20px}
 .price-card{border:1px solid var(--line);border-radius:12px;padding:20px 18px;text-align:center;background:var(--bg)}
 .price-card.is-pick{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset}
@@ -616,14 +616,14 @@ details.doc-hash code{word-break:break-all;font-size:.74rem}
 .price-num small{font-size:.85rem;font-weight:600;color:var(--muted);margin-left:3px;letter-spacing:0}
 .price-note{font-size:.82rem;color:var(--muted)}
 
-/* 제품 소개 — 정직한 한계. 팔 때 숨기면 도입 후에 사고가 난다. */
+/* 제품 소개, 정직한 한계. 팔 때 숨기면 도입 후에 사고가 난다. */
 .honest-box{border:1px solid var(--line);border-left:3px solid var(--no);border-radius:0 10px 10px 0;
   padding:16px 18px;margin-top:22px;background:var(--bg-alt)}
 .honest-box h3{font-size:1rem;font-weight:750;margin-bottom:8px}
 .honest-box ul{margin:0 0 10px;padding-left:18px;display:grid;gap:7px}
 .honest-box li{font-size:.9rem;line-height:1.65;color:var(--text)}
 .honest-box p{font-size:.85rem;color:var(--muted);margin:0}
-/* 기한 지난 계약은 줄 자체가 눈에 띄어야 한다 — 배지 하나로는 훑을 때 넘어간다 */
+/* 기한 지난 계약은 줄 자체가 눈에 띄어야 한다, 배지 하나로는 훑을 때 넘어간다 */
 .row-late td{background:var(--no-bg)}
 .row-late td:first-child a{font-weight:700;color:var(--no-fg)}
 
@@ -642,17 +642,17 @@ body[data-console="super"]{
 .console-strip b+span{color:#95a4c4}
 .console-strip span b{color:#e8eefb;font-weight:700}
 @media (max-width:560px){
-  /* 좁은 화면에서는 설명을 접고 이름만 남긴다 — 띠가 두 줄을 먹으면
+  /* 좁은 화면에서는 설명을 접고 이름만 남긴다, 띠가 두 줄을 먹으면
      정작 봐야 할 고객사 목록이 접힌 화면 밖으로 밀린다 */
   .console-strip b+span{display:none}
 }
-/* 운영사 화면의 머리글도 같은 계열로 — 배지 하나가 아니라 화면 전체가 달라 보여야 한다 */
+/* 운영사 화면의 머리글도 같은 계열로, 배지 하나가 아니라 화면 전체가 달라 보여야 한다 */
 body[data-console="super"] .site-header{background:#1e2a44;border-bottom-color:#2b3a5c}
 body[data-console="super"] .site-header .brand,
 body[data-console="super"] .site-header .main-nav a{color:#e8eefb}
 body[data-console="super"] .site-header .main-nav a:hover{color:#fff}
 body[data-console="super"] .brand-mark{color:#8fa6d8}
-/* 콘솔 밖(고객이 보는 화면)으로 나가는 링크는 일부러 콘솔 색과 다르게 — 실수로 눌러 나가는 일을 줄인다 */
+/* 콘솔 밖(고객이 보는 화면)으로 나가는 링크는 일부러 콘솔 색과 다르게, 실수로 눌러 나가는 일을 줄인다 */
 body[data-console="super"] .site-header .nav-out{padding:6px 12px;border:1px solid #3d4f78;border-radius:6px;font-size:.86rem;font-weight:600;white-space:nowrap}
 body[data-console="super"] .site-header .nav-out:hover{background:#2b3a5c;color:#fff}
 body[data-console="super"] .site-header .nav-logout .btn{color:#c9d3e8;border-color:transparent}
@@ -662,7 +662,7 @@ body[data-console="super"] .site-header .nav-logout .btn:hover{color:#fff;backgr
 .stage-strip{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
 .stage-chip{padding:5px 11px;border-radius:4px;background:var(--bg-alt);border:1px solid var(--line);font-size:.82rem;color:var(--muted)}
 .stage-chip b{color:var(--ink)}
-/* align-items:start — 카드 높이를 줄에 맞춰 늘리면 짧은 카드 아래가 텅 비어 보입니다 */
+/* align-items:start, 카드 높이를 줄에 맞춰 늘리면 짧은 카드 아래가 텅 비어 보입니다 */
 .lead-grid{display:grid;gap:14px;align-items:start;grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
 .lead-card{border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;background:var(--bg)}
 .lead-card.is-due{border-color:#e0b48a;background:#fffaf3}
@@ -707,7 +707,7 @@ body[data-console="super"] .site-header .nav-logout .btn:hover{color:#fff;backgr
    포스터·증서·세로 사진은 글자가 위아래에 들어 있어, 16:9 로 잘라 맞추면 제목이나
    날짜가 그대로 날아갑니다(세로 포스터의 위가 잘려 나간 사고가 실제로 났습니다).
    목록의 카드(.market-thumb 등)는 높이를 맞춰야 하니 자르는 게 맞지만, 상세에는
-   맞출 높이가 없습니다 — 사진 자체가 그 화면의 내용입니다.
+   맞출 높이가 없습니다, 사진 자체가 그 화면의 내용입니다.
    그래서 `aspect-ratio: auto 16/9` 를 씁니다. 두 값을 같이 쓰면 **사진이 오기 전에는**
    16:9 만큼 자리를 미리 잡아 두고(본문이 아래로 밀려 읽던 줄을 놓치지 않게),
    **사진이 오면** 그 사진의 실제 비율을 씁니다. 그래서 잘리지도, 튀지도 않습니다.
@@ -715,10 +715,10 @@ body[data-console="super"] .site-header .nav-logout .btn:hover{color:#fff;backgr
    좌우에 바탕색 띠가 생깁니다. */
 .article-image{display:block;width:100%;height:auto;aspect-ratio:auto 16/9;max-height:88vh;object-fit:contain;background:var(--bg-alt);border-radius:var(--radius);margin:6px 0 22px;box-shadow:var(--shadow)}
 
-/* ---------- 홈 공지 — 사진 있는 공지는 카드로 ----------
+/* ---------- 홈 공지, 사진 있는 공지는 카드로 ----------
    예전에는 사진 있는 공지가 '활동사진' 몫이라 이 구역에 글만 두 줄 남았습니다.
    이제 사진이 붙은 공지 셋이 카드로 서고, 나머지는 그 아래 한 줄 목록입니다.
-   사진 칸은 비율만 잡고 contain 으로 넣습니다 — 포스터를 깎으면 날짜와 장소가
+   사진 칸은 비율만 잡고 contain 으로 넣습니다, 포스터를 깎으면 날짜와 장소가
    날아가는데, 그걸 보여주려고 올린 것이기 때문입니다. */
 .nc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-bottom:26px}
 .nc-card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line-soft);
@@ -731,7 +731,7 @@ body[data-console="super"] .site-header .nav-logout .btn:hover{color:#fff;backgr
 .nc-title{font-size:1.03rem;font-weight:700;line-height:1.4;color:var(--ink)}
 .nc-lead{font-size:.85rem;line-height:1.6;color:var(--muted);
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-/* 카드 아래에 붙는 한 줄 목록은 상자가 아니라 가는 줄이다 — 카드와 같은 무게로 두면
+/* 카드 아래에 붙는 한 줄 목록은 상자가 아니라 가는 줄이다, 카드와 같은 무게로 두면
    무엇이 중요한지 화면이 말하지 못한다. */
 /* `.sec-v5 .notice-list` 가 아래쪽에서 다시 흰 상자를 깔기 때문에(두 군데),
    같은 무게로는 못 이깁니다. 섹션 이름을 함께 적어 한 칸 더 센 규칙으로 둡니다. */
@@ -747,18 +747,18 @@ body[data-console="super"] .site-header .nav-logout .btn:hover{color:#fff;backgr
 .nl-big a{align-items:flex-start;gap:18px;padding:18px 20px}
 .nl-th{flex:none;width:136px;height:96px;border-radius:11px;overflow:hidden;background:var(--bg-alt)}
 .nl-th img{width:100%;height:100%;object-fit:contain;display:block}
-/* 사진이 없는 공지 — 회색 서류 아이콘 대신 분류 색 타일. 여덟 건 중 넷이 같은 회색
+/* 사진이 없는 공지, 회색 서류 아이콘 대신 분류 색 타일. 여덟 건 중 넷이 같은 회색
    아이콘이라 목록이 관리자 표처럼 보였습니다. */
 .nl-flat{display:flex;align-items:center;justify-content:center;background:var(--tone-bg);color:var(--tone-fg)}
 .nl-flat b{font-size:1.02rem;font-weight:800;letter-spacing:1.5px}
 .nl-big .notice-main{gap:7px}
 .nl-head{display:flex;align-items:center;gap:10px;font-size:.8rem;color:var(--muted)}
-/* 알약(999px)이 아니라 네모 모서리다 — 이 저장소는 배지를 알약으로 두지 않는다
+/* 알약(999px)이 아니라 네모 모서리다, 이 저장소는 배지를 알약으로 두지 않는다
    (plain.test.js 가 지킨다). 화면마다 알약이 열 개씩 뜨면 장식으로 읽히기 때문이다. */
 .nl-chip{flex:none;padding:3px 9px;border-radius:6px;font-size:.74rem;font-weight:700;
   background:var(--tone-bg);color:var(--tone-fg)}
-/* 제목은 두 줄까지 눕습니다 — .notice-title 기본값인 한 줄 말줄임으로는 "서초구 골목형
-   상점가 상인회 연합회 창립 — 우리…" 에서 끊겨 무슨 일인지 읽히지 않습니다. */
+/* 제목은 두 줄까지 눕습니다, .notice-title 기본값인 한 줄 말줄임으로는 "서초구 골목형
+   상점가 상인회 연합회 창립, 우리…" 에서 끊겨 무슨 일인지 읽히지 않습니다. */
 .nl-big .notice-title{white-space:normal;overflow:visible;font-size:1.06rem;font-weight:700;line-height:1.45}
 .nl-sum{font-size:.87rem;line-height:1.6;color:var(--muted);
   display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
@@ -834,7 +834,7 @@ body[data-console="super"] .site-header .nav-logout .btn:hover{color:#fff;backgr
 .req-name{font-weight:600}
 .req-list small{color:var(--muted)}
 .req-list .badge:last-child{margin-left:auto}
-/* 서명 링크 한 줄 — 주소칸과 [보내기·복사] 가 한 몸으로 붙어 있어야 '이게 그 링크'로 읽힌다.
+/* 서명 링크 한 줄, 주소칸과 [보내기·복사] 가 한 몸으로 붙어 있어야 '이게 그 링크'로 읽힌다.
    좁은 화면에서는 버튼이 아래로 내려가되 손가락으로 누를 만큼(44px) 남는다. */
 .link-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%;flex-basis:100%;margin-top:4px}
 .link-row .invite-url{flex:1 1 240px;width:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem}
@@ -845,7 +845,7 @@ body[data-console="super"] .site-header .nav-logout .btn:hover{color:#fff;backgr
 .check-inline{align-self:end}
 
 /* ---------- 게시판 첨부·검색 ---------- */
-/* 검색줄 —— 폭 제한이 없어 1140px 본문에서 입력칸이 1,020px 까지 늘어났습니다.
+/* 검색줄 -- 폭 제한이 없어 1140px 본문에서 입력칸이 1,020px 까지 늘어났습니다.
    한 줄짜리 검색어를 받는 칸이 화면을 가로지르면 폼이 아니라 빈 띠로 읽히고,
    홈의 검색창(560px)과도 따로 놉니다. 같은 자로 맞춥니다. */
 .board-search{display:flex;gap:8px;margin:0 0 18px;max-width:560px}
@@ -857,7 +857,7 @@ body[data-console="super"] .site-header .nav-logout .btn:hover{color:#fff;backgr
 /* 숨긴 파일 입력은 어느 화면에서도 숨어 있어야 한다.
    아래쪽 `.dash .stack-form label > input{width:100%}` 이 특정도로 이겨 이 칸을 되살려 놓는
    바람에, 폰에서 문서가 427px 로 넓어져 페이지 전체가 옆으로 밀렸다(사장님 화면).
-   머리말의 fixed 메뉴까지 그 폭을 따라가 함께 삐져나갔다 — 원인은 이 한 칸이었다.
+   머리말의 fixed 메뉴까지 그 폭을 따라가 함께 삐져나갔다, 원인은 이 한 칸이었다.
    그래서 같은 자리에서 특정도를 올려 둔다. */
 .file-inline input,
 .dash .stack-form label.file-inline > input{position:absolute;width:1px;height:1px;min-height:0;
@@ -942,7 +942,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
      max-height:0 은 border-box 라도 패딩을 줄이지 못하므로, 패딩 자체를 열릴 때만 줍니다. */
   .main-nav{position:fixed;inset:var(--header-h) 0 auto 0;flex-direction:column;align-items:stretch;gap:0;padding:0 16px;background:var(--surface);border-bottom:1px solid transparent;box-shadow:none;max-height:0;overflow:hidden;transition:max-height .35s var(--ease),padding .35s var(--ease)}
   .main-nav.open{max-height:420px;padding:8px 16px 16px;border-bottom-color:var(--line);box-shadow:0 20px 30px rgba(0,0,0,.08)}
-  /* .main-nav a 의 좁은 화면 값은 파일 뒤(머리말 v3 블록 다음)에서 정합니다 — 여기 두면 덮입니다 */
+  /* .main-nav a 의 좁은 화면 값은 파일 뒤(머리말 v3 블록 다음)에서 정합니다, 여기 두면 덮입니다 */
   .main-nav .btn{margin-top:10px;justify-content:center}
   .nav-logout{margin-left:0}
   /* 모바일에선 세로 목록이라 왼쪽 구분선 대신 위쪽 구분선으로 */
@@ -955,17 +955,17 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
   .hero-actions{flex-direction:column}
   .hero-actions .btn{width:100%}
   .notice-list a{padding:13px 14px;gap:11px}
-  /* 공지 목록 화면의 큰 줄 — 폰에서는 사진을 줄이고 요약·화살표를 접어 제목에 폭을 줍니다 */
+  /* 공지 목록 화면의 큰 줄, 폰에서는 사진을 줄이고 요약·화살표를 접어 제목에 폭을 줍니다 */
   .nl-big a{gap:13px;padding:14px}
   .nl-th{width:96px;height:72px}
-  /* 관리자 화면에는 줄 앞에 44px 고르기 칸이 하나 더 붙는다 — 그만큼 사진을 줄여
+  /* 관리자 화면에는 줄 앞에 44px 고르기 칸이 하나 더 붙는다, 그만큼 사진을 줄여
      제목에 폭을 돌려준다. 손님 화면(고르기 칸 없음)은 그대로 96px 이다. */
   .nl-big.list-pick .nl-th{width:84px;height:62px}
   .nl-big .notice-title{font-size:.98rem}
   .nl-sum{display:none}
   .nl-big .notice-chev{display:none}
   .dash-head{align-items:flex-start}
-  /* 점포 카드 2열 — 1열일 때 카드 한 장이 화면을 통째로 먹던 문제 해결 */
+  /* 점포 카드 2열, 1열일 때 카드 한 장이 화면을 통째로 먹던 문제 해결 */
   .market-grid{grid-template-columns:1fr 1fr;gap:10px}
   .market-body{padding:11px 12px 13px}
   .market-body h3{font-size:.95rem}
@@ -983,10 +983,10 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .audit-action{font-weight:700;color:var(--brand-text)}
 .audit-detail{color:var(--ink-soft)}
 .audit-meta{margin-left:auto;color:var(--muted);font-size:.82rem}
-/* 시각 옆 표준시 표기 — 서명 기록은 몇 시에 했는지가 증빙이라 기준을 밝혀 둡니다 */
+/* 시각 옆 표준시 표기, 서명 기록은 몇 시에 했는지가 증빙이라 기준을 밝혀 둡니다 */
 .tz{color:var(--muted);font-size:.78em;letter-spacing:.04em}
 .map-cluster{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:var(--green-700);color:#fff;font-weight:800;border:3px solid rgba(255,255,255,.85);box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:.9rem}
-/* 지도 핀 — 브랜드색 스토어프론트 (디자인 시스템 v2) */
+/* 지도 핀, 브랜드색 스토어프론트 (디자인 시스템 v2) */
 .map-pin{width:34px;height:43px;filter:drop-shadow(0 3px 5px rgba(0,0,0,.35));transition:transform .15s ease;transform-origin:50% 100%;cursor:pointer;animation:pin-drop .3s ease-out}
 .map-pin:hover{transform:scale(1.12)}
 .map-pin.is-active{transform:scale(1.22);filter:drop-shadow(0 5px 9px rgba(0,0,0,.4))}
@@ -1000,7 +1000,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .geo-search{display:flex;gap:8px;margin-bottom:8px}
 .geo-search input{flex:1;min-width:0}
 .geo-search .btn{flex:none;white-space:nowrap}
-/* 쿠폰 — 매장 제시형. 초록 점선 + 잘린 펀치홀은 조악해 보여, 왼쪽 브랜드 띠 + 실선 카드로 정돈 */
+/* 쿠폰, 매장 제시형. 초록 점선 + 잘린 펀치홀은 조악해 보여, 왼쪽 브랜드 띠 + 실선 카드로 정돈 */
 .coupon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-bottom:34px}
 .coupon-card{position:relative;display:grid;gap:5px;padding:18px 20px 16px 24px;background:var(--surface);border:1px solid var(--line-soft);border-left:3px solid var(--brand-700);border-radius:var(--r-md);overflow:hidden}
 .coupon-punch{display:none}
@@ -1013,7 +1013,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .coupon-admin .ca-text{display:grid;gap:2px}
 .coupon-admin .ca-text small{color:var(--muted)}
 .coupon-admin.is-expired{opacity:.55}
-/* 사용 처리 · 되돌리기 · 삭제 — 좁은 화면에서는 아래로 흘러 내린다 */
+/* 사용 처리 · 되돌리기 · 삭제, 좁은 화면에서는 아래로 흘러 내린다 */
 .coupon-admin .ca-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:560px){ .coupon-admin{flex-direction:column;align-items:stretch}
   .coupon-admin .ca-acts{justify-content:flex-start} }
@@ -1031,7 +1031,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .biz-map{width:100%;height:clamp(220px,36vh,320px);border-radius:var(--radius);border:1px solid var(--line);overflow:hidden;background:var(--bg-alt);margin-bottom:12px}
 .biz-way{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--ink-soft);margin-bottom:34px}
 .biz-way a{font-weight:700;color:var(--brand-text)}
-/* 행사 카드의 '캘린더에 넣기' — 링크가 아니라 **표시**입니다.
+/* 행사 카드의 '캘린더에 넣기', 링크가 아니라 **표시**입니다.
    카드를 누르면 행사 상세로 가고, 어느 캘린더에 넣을지는 거기서 고릅니다.
    예전에는 이 자리가 바로 .ics 를 내려받는 링크였는데, 이 화면을 여는 사람은
    동네 손님과 40~60대 사장님입니다. 폰에 정체 모를 파일이 하나 생기면
@@ -1076,13 +1076,13 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .update-body time{font-size:.78rem;color:var(--muted)}
 .update-feed.compact{margin-top:14px;margin-bottom:0}
 /* 홈: 동네 새소식 카드 */
-/* 소식 격자 —— auto-fit + justify-content:center 였습니다. 카드가 340px 에서 멈추고
+/* 소식 격자 -- auto-fit + justify-content:center 였습니다. 카드가 340px 에서 멈추고
    남는 폭만큼 가운데로 모이는 바람에, 이 구역만 제목보다 안쪽에서 시작하고
    마지막 줄은 가운데에 떠 있었습니다. 페이지의 다른 모든 구역은 본문 폭 왼쪽에
    맞춰져 있으니 여기만 어긋난 셈입니다. 3열 균등 격자로 왼쪽선을 되찾습니다. */
 .update-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 /* 태블릿은 2열, 휴대폰은 1열. 파일 앞쪽(640px 구간)에 이미 1열 규칙이 있지만
-   여기가 뒤라서 순서로 이겨 버립니다 — 그러면 390px 에서 카드가 반 폭이 되어
+   여기가 뒤라서 순서로 이겨 버립니다, 그러면 390px 에서 카드가 반 폭이 되어
    "오늘 김치를 새로 담갔습니다. 아삭…" 처럼 한 줄이 잘립니다. 여기서 함께 끝냅니다. */
 @media (max-width:900px){.update-grid{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:640px){.update-grid{grid-template-columns:1fr}}
@@ -1109,7 +1109,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .poll-card.is-closed{opacity:.85}
 .poll-body{color:var(--ink-soft);margin-bottom:12px}
 .poll-actions{display:flex;gap:8px;margin-bottom:14px}
-/* 결과 막대 — 이름·막대·% 세 칸이 **모든 줄에서 같은 자리**에 서야 눈이 세로로 따라갑니다.
+/* 결과 막대, 이름·막대·% 세 칸이 **모든 줄에서 같은 자리**에 서야 눈이 세로로 따라갑니다.
    줄마다 따로 grid 를 두면(예전 모양) 칸 너비가 줄마다 달라져, 후보 이름이 길고 짧은
    선거에서 막대 시작점이 들쭉날쭉해집니다. 그래서 바깥이 칸을 잡고 줄은 칸을 빌려 씁니다.
    이름 칸은 가장 긴 이름에 맞춰 늘되(max-content), 너무 길면 막대가 사라지므로 잘라 둡니다. */
@@ -1124,7 +1124,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .pb-fill.is-no{background:#d65745}
 .pb-fill.is-abs{background:#b9c2bc}
 /* 후보가 여럿인 투표(회장 선출 등)의 막대 색. 옆 칸과 구별되기만 하면 되는 자리라
-   글자가 올라가지 않습니다 — 그래서 대비 기준이 아니라 '서로 달라 보이는가' 로 골랐습니다. */
+   글자가 올라가지 않습니다, 그래서 대비 기준이 아니라 '서로 달라 보이는가' 로 골랐습니다. */
 .pb-fill.is-o0{background:var(--brand)}
 .pb-fill.is-o1{background:#3f7fb8}
 .pb-fill.is-o2{background:#c2743f}
@@ -1132,7 +1132,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .pb-fill.is-o4{background:#4f9b6a}
 .pb-fill.is-o5{background:#b8556f}
 .pb-pct{font-size:.82rem;color:var(--muted);text-align:right}
-/* 투표 본인확인 —— 아직 못 하는 이유와, 무엇을 하면 열리는지를 그 자리에 둔다.
+/* 투표 본인확인 -- 아직 못 하는 이유와, 무엇을 하면 열리는지를 그 자리에 둔다.
    버튼만 감추면 사장님은 "고장났다" 고 읽는다. 한 문장이라도 옆에 있어야 다음 걸음을 뗀다. */
 .badge-lock{background:var(--wait-bg);color:var(--wait-fg)}
 .poll-ok{margin-bottom:12px;font-size:.88rem;font-weight:600;color:var(--ok-fg)}
@@ -1149,21 +1149,21 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .vf-ways .muted{display:block;font-size:.86em}
 .vf-table .vf-none td{background:var(--wait-bg)}
 .vf-table small{color:var(--muted)}
-/* 투표 링크 — 로그인 없이 여는 한 표 */
+/* 투표 링크, 로그인 없이 여는 한 표 */
 .vl-who{margin:0 0 10px;font-size:.94rem}
 .vl-body{margin:0 0 14px;color:var(--ink-soft);line-height:1.6}
 .vl-pick{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 10px}
 .vl-pick .btn{flex:1 1 92px;justify-content:center;font-size:1.02rem;padding:14px 10px}
 .vl-table .vl-todo td{background:var(--wait-bg)}
 .vl-table small{color:var(--muted)}
-/* 회원에게 알리기 — 안건 카드 안의 두 단추 줄 */
+/* 회원에게 알리기, 안건 카드 안의 두 단추 줄 */
 .poll-admin-row{margin-bottom:10px}
 .poll-tell textarea{font-size:.86rem;line-height:1.55}
 
 /* ── 표결 결의서·명세 (의사록에 붙이는 A4) ──────────────────────────────
    흑백 프린터로 찍어 총회 자리에 돌린다. 그래서 색으로만 구분하지 않고
-   테두리와 굵기로 읽히게 한다 — 복사기를 한 번 더 타면 연한 색은 사라진다. */
-/* 세로로 쌓고 서명란만 바닥으로 민다 — 서명은 종이 아래에 있어야 결재 서류로 읽힌다.
+   테두리와 굵기로 읽히게 한다, 복사기를 한 번 더 타면 연한 색은 사라진다. */
+/* 세로로 쌓고 서명란만 바닥으로 민다, 서명은 종이 아래에 있어야 결재 서류로 읽힌다.
    명세·미투표자 장에는 서명란이 없어 표가 그대로 위에 붙는다. */
 .mn-paper{padding:44px 46px;font-size:12px;line-height:1.5;color:#000;background:#fff;display:flex;flex-direction:column}
 .mn-head{border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:16px}
@@ -1197,15 +1197,15 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .rsvp-names{font-size:.82rem}
 .rsvp-names summary{cursor:pointer;color:var(--brand-text);font-weight:600}
 .rsvp-names p{margin:4px 0 0;color:var(--ink-soft)}
-/* 페이지 전환 애니메이션 — 지원 브라우저(크롬·사파리 최신)에서 페이드 전환, 미지원은 무시 */
+/* 페이지 전환 애니메이션, 지원 브라우저(크롬·사파리 최신)에서 페이드 전환, 미지원은 무시 */
 @view-transition{navigation:auto}
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
-/* 핀 클릭 팝업 — 지도 타일은 항상 밝으므로 다크 모드에서도 밝은 배경 유지 */
+/* 핀 클릭 팝업, 지도 타일은 항상 밝으므로 다크 모드에서도 밝은 배경 유지 */
 .map-iw{padding:12px 14px;min-width:180px;max-width:240px;background:#fff;border-radius:12px;font-family:inherit}
 .map-iw-name{font-weight:700;font-size:15px;color:#1c2320;margin-bottom:4px}
 .map-iw-cat{display:inline-block;font-size:12px;font-weight:700;color:var(--brand,#0b6e4f);margin-bottom:6px}
 .map-iw-addr{font-size:12px;color:#5c6660;margin-bottom:8px}
-/* 같은 자리 가게 묶음 — 핀 대신 목록으로 연다 */
+/* 같은 자리 가게 묶음, 핀 대신 목록으로 연다 */
 .map-iw-list{max-height:240px;overflow-y:auto}
 .map-iw-row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;padding:4px 0;border-top:1px solid #eef0ee;color:#1c2320;text-decoration:none}
 .map-iw-row:first-of-type{border-top:0}
@@ -1247,7 +1247,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 @media (max-width:720px){.feature-grid{grid-template-columns:1fr}}
 
 /* =========================================================
-   디자인 시스템 v2 보강 — 공통 컴포넌트
+   디자인 시스템 v2 보강, 공통 컴포넌트
    ========================================================= */
 /* 세그먼트 토글(탭 pill) */
 /* 상태 pill 줄(헤더 등) */
@@ -1285,7 +1285,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.product-card:hover .product-photo img{transform:none}}
 .product-sold{position:absolute;top:10px;left:10px;padding:4px 10px;border-radius:4px;background:rgba(0,0,0,.6);background:color-mix(in oklab,#000,transparent 35%);color:#fff;font-size:.72rem;font-weight:700;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .product-card figcaption{padding:12px 14px 14px}
-.product-caption-top{display:flex;flex-direction:column;align-items:flex-start;gap:2px} /* 가격은 항상 이름 아래 — 카드마다 배치가 달라지지 않게 */
+.product-caption-top{display:flex;flex-direction:column;align-items:flex-start;gap:2px} /* 가격은 항상 이름 아래, 카드마다 배치가 달라지지 않게 */
 .product-name{font-size:.98rem;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
 .product-price{font-size:.92rem;font-weight:600;color:var(--ink);white-space:nowrap}
 .product-desc{margin-top:5px;font-size:.85rem;color:var(--muted);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -1314,7 +1314,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .hero-search input[type="search"]:focus{outline:none;border-color:var(--brand-600);box-shadow:0 0 0 4px var(--brand-ring)}
 .hero-search .btn-primary{background:var(--brand-700);color:var(--on-brand);min-height:54px}
 .hero-search .btn-primary:hover{background:var(--brand-600)}
-/* 업종 줄 — 아이콘 아홉 개가 붙은 칩 줄은 '설정 버튼'처럼 읽혔습니다.
+/* 업종 줄, 아이콘 아홉 개가 붙은 칩 줄은 '설정 버튼'처럼 읽혔습니다.
    여기는 사실상 이 사이트의 주 메뉴라, 글자만 남겨 무엇을 고르는 자리인지 분명히 합니다. */
 .cat-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;margin-bottom:20px;padding-bottom:2px;border-bottom:1px solid var(--line-soft)}
 .cat-tab{padding:0 0 10px;font-size:.92rem;font-weight:500;color:var(--muted);white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px}
@@ -1322,7 +1322,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .cat-tab-open{font-weight:700;color:var(--ink);border-bottom-color:var(--brand-700)}
 .cat-tab-all{margin-left:auto;font-variant-numeric:tabular-nums}
 @media (max-width:640px){
-  /* .cat-tabs 의 좁은 화면 동작은 홈 v5 블록(파일 끝)에서 정합니다 — 여기 두면 특정도에 눌립니다 */
+  /* .cat-tabs 의 좁은 화면 동작은 홈 v5 블록(파일 끝)에서 정합니다, 여기 두면 특정도에 눌립니다 */
   .cat-tabs{-webkit-overflow-scrolling:touch}
 }
 .row-toggle{display:flex;align-items:center;gap:10px}
@@ -1335,7 +1335,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .nf-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 /* 온보딩 체크리스트 */
 .onboard{border:1px solid var(--line);background:var(--surface)}
-/* 남은 것만 적습니다 — 끝난 항목에 취소선을 긋고 초록 동그라미를 다는 목록은
+/* 남은 것만 적습니다, 끝난 항목에 취소선을 긋고 초록 동그라미를 다는 목록은
    '다 지워졌다' 로 읽혀, 정작 남은 하나가 묻힙니다. */
 .onboard-list{display:grid;gap:0;list-style:none;margin:0;padding:0;border-top:1px solid var(--line-soft)}
 .onboard-list li{padding:11px 4px;border-bottom:1px solid var(--line-soft)}
@@ -1425,7 +1425,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .head-row .section-lead{margin-top:6px;font-size:.92rem}
 .section-more-link{flex:none;font-size:.92rem;font-weight:600;color:var(--brand-text);white-space:nowrap;padding-bottom:2px}
 .section-more-link:hover{text-decoration:underline}
-/* 지도 배너 — 형광 초록 그라디언트 배너 대신 차분한 카드. 초록은 아이콘에만 남깁니다 */
+/* 지도 배너, 형광 초록 그라디언트 배너 대신 차분한 카드. 초록은 아이콘에만 남깁니다 */
 .map-banner{position:relative;overflow:hidden;display:flex;align-items:center;gap:18px;padding:clamp(18px,2.6vw,24px);border-radius:var(--r-lg);color:var(--ink);background:var(--surface);border:1px solid var(--line-soft);box-shadow:var(--sh-1);transition:border-color .2s,box-shadow .25s}
 .map-banner:hover{border-color:var(--line);box-shadow:var(--sh-2)}
 .mb-glow{display:none}
@@ -1436,9 +1436,9 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .mb-text em{font-style:normal;font-size:.88rem;color:var(--muted)}
 .mb-chev{flex:none;display:grid;place-items:center;width:32px;height:32px;color:var(--muted);transition:transform .2s var(--ease),color .2s}
 .map-banner:hover .mb-chev{color:var(--brand-text);transform:translateX(3px)}
-/* 가입 CTA — 웜 패널 유지, 장식 글로우 제거 */
-/* 가입 CTA —— 문구 아래 버튼을 세로로 쌓아 두니 띠가 길어지고, 정작 눌러야 할 버튼이
-   왼쪽 아래 구석에 작게 앉아 있었습니다. 좌우로 갈라 글은 왼쪽, 버튼은 오른쪽 끝에 둡니다 —
+/* 가입 CTA, 웜 패널 유지, 장식 글로우 제거 */
+/* 가입 CTA -- 문구 아래 버튼을 세로로 쌓아 두니 띠가 길어지고, 정작 눌러야 할 버튼이
+   왼쪽 아래 구석에 작게 앉아 있었습니다. 좌우로 갈라 글은 왼쪽, 버튼은 오른쪽 끝에 둡니다,
    띠가 짧아지고 버튼이 제 자리(시선이 끝나는 곳)를 갖습니다. 좁은 화면에서는 다시 쌓입니다. */
 .join-cta{position:relative;overflow:hidden;text-align:left;display:grid;grid-template-columns:1fr auto;
   align-items:center;gap:clamp(20px,3vw,36px);padding:clamp(28px,3.6vw,40px) clamp(22px,3vw,34px);
@@ -1458,14 +1458,14 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 /* 행사 이미지 카드 (시안: 16:10 사진 + 오버레이 + 날짜 칩) */
 .event-photo-card{position:relative;display:flex;flex-direction:column;border:1px solid var(--line-soft);border-radius:var(--r-lg);overflow:hidden;background:var(--surface);box-shadow:var(--sh-1);transition:box-shadow .25s}
 .event-photo-card:hover{box-shadow:var(--sh-2);border-color:var(--line)}
-/* 사진 칸. 포스터는 세로로 길어 16:10 으로 자르면 가운데만 남는다 — 그래도 자른다.
+/* 사진 칸. 포스터는 세로로 길어 16:10 으로 자르면 가운데만 남는다, 그래도 자른다.
    목록은 카드 높이가 같아야 읽히고, 포스터 전체는 카드를 눌러 들어간 상세에서 보여 준다. */
 .epc-photo{position:relative;display:block;aspect-ratio:16/10;background:var(--bg-alt);overflow:hidden}
 .event-photo-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 /* 사진 위에 남는 것은 날짜 칩과 D-day 뿐이다. 둘 다 위쪽에 있어 위에서만 살짝 어둡게 한다. */
 .epc-overlay{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.34) 0%,rgba(0,0,0,.12) 26%,transparent 52%)}
 /* 날짜 칩은 글자만큼만 넓어야 한다. .epc-body 가 grid 라 align-self(세로축)로는
-   가로 폭이 안 줄어, '9.29' 하나가 카드를 가로지르는 띠가 돼 있었다 — justify-self 가 맞다. */
+   가로 폭이 안 줄어, '9.29' 하나가 카드를 가로지르는 띠가 돼 있었다, justify-self 가 맞다. */
 .epc-date{position:absolute;top:12px;left:12px;padding:5px 11px;border-radius:8px;background:rgba(0,0,0,.62);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font-size:.8rem;font-weight:700;letter-spacing:.02em}
 /* 제목 칸은 사진 **아래**, 흰 바탕 위다. 어떤 포스터가 올라와도 제목이 읽힌다. */
 .epc-body{display:grid;gap:5px;padding:14px 16px 16px;color:var(--ink)}
@@ -1494,16 +1494,16 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .market-body p.mc-meta{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:.82rem;color:var(--muted);overflow:hidden;-webkit-line-clamp:none;line-clamp:none}
 .mc-meta svg{flex:none;color:var(--muted)}
 .mc-meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-/* 카드 첫 줄 — "영업중"만으로는 지금 나가도 되는지 알 수 없습니다.
+/* 카드 첫 줄, "영업중"만으로는 지금 나가도 되는지 알 수 없습니다.
    열려 있으면 몇 시에 닫는지, 닫혀 있으면 몇 시에 여는지를 적습니다. */
 .market-body p.mc-when{margin-top:7px;font-size:.82rem;font-weight:500;-webkit-line-clamp:none;line-clamp:none;font-variant-numeric:tabular-nums}
 .mc-open{color:var(--ok-fg)}
 .mc-shut{color:var(--muted);font-weight:500}
 
-/* 한 줄 목록 — 사진 없이 한 화면에 12곳 (A/B 사본 B) */
+/* 한 줄 목록, 사진 없이 한 화면에 12곳 (A/B 사본 B) */
 .biz-rows{margin:0;padding:0;list-style:none;border-top:1px solid var(--line-soft)}
 .biz-row{border-bottom:1px solid var(--line-soft)}
-/* 행 높이가 이 구성의 전부다 — 여기서 한 줄이 두꺼워지면 "한 화면에 12곳" 이 거짓말이 된다 */
+/* 행 높이가 이 구성의 전부다, 여기서 한 줄이 두꺼워지면 "한 화면에 12곳" 이 거짓말이 된다 */
 .biz-row>a{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:9px 6px;color:inherit}
 .biz-row>a:hover{background:var(--surface-2);text-decoration:none}
 .br-main{min-width:0}
@@ -1516,7 +1516,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 /* 멀티행 푸터 (시안) */
 .site-footer{padding:0}
 .foot-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:18px 0;border-bottom:1px solid rgba(255,255,255,.14)}
-/* 상인회 SNS — 바닥글 오른쪽. 글자 없이 아이콘만이라 누르는 자리를 44px 로 잡는다
+/* 상인회 SNS, 바닥글 오른쪽. 글자 없이 아이콘만이라 누르는 자리를 44px 로 잡는다
    (아이콘은 18px 이지만, 손가락이 닿는 넓이는 그것과 따로다). */
 .foot-sns{display:flex;align-items:center;gap:4px}
 .foot-sns a{display:grid;place-items:center;width:44px;height:44px;border-radius:999px;color:rgba(255,255,255,.82)}
@@ -1551,7 +1551,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .feat-search input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-ring)}
 .feat-search .btn{border-radius:var(--r-pill);padding-inline:16px;display:inline-flex;align-items:center}
 .feat-more{border-radius:6px}
-/* 바로가기 카드 — 민트/베이지/포레스트 3색 조합을 버리고 한 가지 표면으로 통일.
+/* 바로가기 카드, 민트/베이지/포레스트 3색 조합을 버리고 한 가지 표면으로 통일.
    서로 다른 색 카드 세 장이 나란한 배치가 아마추어 느낌의 큰 원인이었습니다. */
 .feat-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .feat-card{position:relative;overflow:hidden;display:flex;align-items:center;gap:14px;padding:18px 20px;border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--line-soft);box-shadow:var(--sh-2);transition:border-color .2s,box-shadow .25s}
@@ -1572,7 +1572,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 @media (max-width:560px){.hero-illus{aspect-ratio:1/1}}
 @media (max-width:520px){.feat-cards{grid-template-columns:1fr}}
 
-/* 쇼케이스 밴드 — 상호를 거대하게 반복하던 '야경 밴드'를 걷어내고,
+/* 쇼케이스 밴드, 상호를 거대하게 반복하던 '야경 밴드'를 걷어내고,
    한 줄 문장 + 실제 숫자(점포·소식·행사)를 보여주는 조용한 잉크 밴드로 교체 */
 .showcase{position:relative;overflow:hidden;background:var(--ink-deep);color:#fff;padding:clamp(52px,7vw,80px) 0;text-align:left;margin:8px 0}
 .sc-sky{display:none} /* 사각형 스카이라인 폐기 */
@@ -1588,12 +1588,12 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
   --sh-3:0 6px 20px rgba(20,30,28,.09);
   /* 따뜻한 오프화이트 (순백 대비 고급감) */
   --bg:#fcfbf9; --bg-alt:#f3f2ee; --surface-2:#f4f3ef;
-  /* 잉크 톤 — 히어로·쇼케이스·푸터의 공통 어두운 면. 초록이 아니라 중성 먹색이 기준입니다. */
+  /* 잉크 톤, 히어로·쇼케이스·푸터의 공통 어두운 면. 초록이 아니라 중성 먹색이 기준입니다. */
   --ink-deep:#12100e; --ink-deep-2:#1c1a17;
   --line:#e2e0da; --line-soft:#edebe5;
 }
 /* 스크롤 리빌 */
-/* 프리미엄 타이포 — Pretendard, 큰 디스플레이 + 조밀한 자간 */
+/* 프리미엄 타이포, Pretendard, 큰 디스플레이 + 조밀한 자간 */
 .sc-big{letter-spacing:-.03em;font-weight:800}
 .section-title{letter-spacing:-.03em}
 .feat-intro h2{letter-spacing:-.03em;font-weight:800}
@@ -1611,7 +1611,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .ev-head h3{margin-bottom:0}
 .dday-corner{position:absolute;top:12px;right:12px;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:var(--sh-1);z-index:1}
 .dday-corner.is-today{background:var(--brand);color:#fff}
-/* 카드 키보드 포커스 — overflow:hidden 로 잘리는 아웃라인 대신 카드 전체에 브랜드 링 */
+/* 카드 키보드 포커스, overflow:hidden 로 잘리는 아웃라인 대신 카드 전체에 브랜드 링 */
 .market-card:focus-within,.update-card:focus-within,.event-card:focus-within,.event-photo-card:focus-within{box-shadow:0 0 0 3px var(--brand-ring),var(--sh-2);border-color:transparent}
 .market-card a:focus-visible,.update-card a:focus-visible,.event-photo-card a:focus-visible{outline:none}
 /* 사진 있는 카드: 호버 시 미세 확대 (그림 없는 카드엔 영향 없음) */
@@ -1622,14 +1622,14 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 @media (prefers-reduced-motion:reduce){
   .market-card:hover .market-thumb.has-img img,.event-photo-card:hover img{transform:none}
 }
-/* ===================== 프리미엄 폴리시 (v4) — 고퀄리티 디테일 ===================== */
-/* 섹션 헤더 — 초록 킥 라인(모든 섹션 위에 붙던 초록 대시)을 빼고 타이포만으로 위계를 잡습니다 */
+/* ===================== 프리미엄 폴리시 (v4), 고퀄리티 디테일 ===================== */
+/* 섹션 헤더, 초록 킥 라인(모든 섹션 위에 붙던 초록 대시)을 빼고 타이포만으로 위계를 잡습니다 */
 .head-row{align-items:baseline;padding-bottom:14px;border-bottom:1px solid var(--line-soft)}
 .head-row .section-title{position:relative;padding-top:0;font-size:clamp(1.2rem,2vw,1.5rem);letter-spacing:-.03em;font-weight:700}
 .head-row .section-title::before{content:none}
 /* 구역 리듬은 head-row 안에서도 지켜져야 합니다.
    바로 위 `.head-row .section-title` 이 파일 앞쪽의 `.section-sub`·`.section-note` 규칙과
-   특정도가 같아 순서로 이겨 버렸고, 그 결과 홈의 다섯 제목이 모두 24px 로 나왔습니다 —
+   특정도가 같아 순서로 이겨 버렸고, 그 결과 홈의 다섯 제목이 모두 24px 로 나왔습니다,
    가게(주인공)와 연락처(각주)가 같은 목소리로 말하고 있었습니다.
    특정도를 한 단 올려 24 · 20 · 16px 세 층이 실제로 그려지게 합니다. */
 .section-sub .head-row .section-title{font-size:clamp(1.06rem,1.7vw,1.24rem)}
@@ -1653,19 +1653,19 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .hero-pro{position:relative;overflow:hidden;isolation:isolate;color:#fff;background:var(--ink-deep)}
 .hero-pro-bg{position:absolute;inset:0;z-index:0}
 .hp-skyline{display:none} /* 스카이라인 실루엣 폐기 */
-/* 한 단 — 문구·검색·숫자 한 줄·가입 버튼.
+/* 한 단, 문구·검색·숫자 한 줄·가입 버튼.
    예전에는 오른쪽에 주소·전화·이메일·가입점포·오늘신청·처리대기를 한 표에 담은 안내 카드가 있었습니다.
    여섯 줄이 모두 같은 크기라 정작 중요한 '가입 점포 29곳'이 전화번호와 구분되지 않았고,
    '오늘 신청 6건'은 손님이 아니라 회장님이 볼 숫자였습니다. 연락처는 페이지 끝으로,
    운영 숫자는 관리자 화면으로 옮기고 첫 화면에는 손님에게 쓸모 있는 두 숫자만 남겼습니다.
    ※ padding 단축 표기는 .container 의 좌우 여백을 0 으로 덮어쓰므로 padding-block 을 씁니다. */
-/* 폭 —— 예전에는 이 덩어리 전체가 720px 에 갇혀 있었습니다. 1440px 화면에서 재 보면
+/* 폭 -- 예전에는 이 덩어리 전체가 720px 에 갇혀 있었습니다. 1440px 화면에서 재 보면
    글이 끝나는 지점부터 오른쪽 끝까지 660px, 본문 폭의 60% 가 빈 회색이었습니다.
-   없는 내용을 지어 채우지는 않습니다 — 바로가기 카드를 껐던 이유(머리말 메뉴와 겹침)가 그대로 살아 있습니다.
+   없는 내용을 지어 채우지는 않습니다, 바로가기 카드를 껐던 이유(머리말 메뉴와 겹침)가 그대로 살아 있습니다.
    대신 표제를 키우고 검색창을 넓혀 왼쪽 덩어리가 제 몫의 폭을 차지하게 하고,
    위아래 여백을 조여 빈 회색 띠가 아니라 짧고 단단한 대문이 되게 했습니다. */
 .hp-inner{position:relative;z-index:2;display:block;text-align:left;padding-block:clamp(40px,4.6vw,60px) clamp(32px,3.6vw,46px)}
-/* 사진이 있는 대문은 글·검색·숫자를 가운데로 모은다 — 왼쪽에 몰아 두면 넓은 화면에서 오른쪽 절반이
+/* 사진이 있는 대문은 글·검색·숫자를 가운데로 모은다, 왼쪽에 몰아 두면 넓은 화면에서 오른쪽 절반이
    사진만 남아 산만했다(회장님이 고른 시안). 사진이 없는 대문은 예전처럼 왼쪽 정렬이다. */
 .hero-pro.has-photo{min-height:440px;display:flex;align-items:center}
 .hero-pro.has-photo .hp-inner{text-align:center;width:100%;padding-block:clamp(56px,6vw,72px) clamp(44px,5vw,60px)}
@@ -1715,7 +1715,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 @media (max-width:640px){.hf-quick a.btn{margin-left:0;width:100%;text-align:center}}
 
 /* ---------- 찾기 띠 (축제가 대문에 서 있는 동안) ----------
-   대문이 둘이면 둘 다 안 읽힙니다. 축제 대문이 한 화면을 쓰는 동안 이 구역은 한 줄로 눕습니다 —
+   대문이 둘이면 둘 다 안 읽힙니다. 축제 대문이 한 화면을 쓰는 동안 이 구역은 한 줄로 눕습니다,
    큰 제목·배경 사진·부제만 걷고, 검색창과 '회원 신청하기' 는 남깁니다(손님이 가장 많이 쓰는 것,
    그리고 상인회가 이 홈으로 이루려는 첫째 목표). 축제가 끝나면 사진 대문이 저절로 돌아옵니다. */
 .hero-bar{background:var(--surface-2);border-bottom:1px solid var(--line-soft);padding:clamp(18px,2.2vw,26px) 0}
@@ -1733,7 +1733,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .hb-facts a:hover{color:var(--brand-text);text-decoration:underline}
 .hb-join{flex:0 0 auto;color:var(--ink);border-color:var(--line);background:var(--surface);font-weight:700}
 .hb-join:hover{background:var(--surface);border-color:var(--ink)}
-/* 좁은 화면에서는 한 줄이 두 줄이 됩니다 — 검색창이 폭을 다 쓰고, 숫자와 단추가 그 아래 한 줄.
+/* 좁은 화면에서는 한 줄이 두 줄이 됩니다, 검색창이 폭을 다 쓰고, 숫자와 단추가 그 아래 한 줄.
    단추는 손가락 기준(44px)을 지켜야 하므로 폭을 채웁니다. */
 @media (max-width:640px){
   .hero-bar{padding:16px 0}
@@ -1760,7 +1760,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .feat-cards-row .feat-mint{grid-row:auto}
 .feat-cards-row .feat-card{min-height:0}
 @media (max-width:820px){.feat-cards-row{grid-template-columns:1fr}}
-/* 히어로 배경 사진 모드 — 사진 위 어두운 베일로 흰 타이포 가독성 확보 */
+/* 히어로 배경 사진 모드, 사진 위 어두운 베일로 흰 타이포 가독성 확보 */
 .hero-pro.has-photo{background:var(--brand-900)}
 .hp-photo{position:absolute;inset:0;background-size:cover;background-position:center;z-index:0}
 .hp-photo-veil{position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(0,0,0,.38) 0%,rgba(0,0,0,.5) 55%,rgba(0,0,0,.74) 100%)}
@@ -1768,7 +1768,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .hero-img-cur img{width:100%;max-width:360px;aspect-ratio:16 / 6;object-fit:cover;border-radius:var(--r-md);border:1px solid var(--line-soft);display:block;margin:2px 0 8px}
 /* ===================== 관리자 프리미엄 정돈 (v6) ===================== */
 .dash-title{letter-spacing:-.03em;font-weight:800}
-/* 패널 제목 — 초록 킥 바를 빼고 공개 페이지의 섹션 헤더와 같은 규칙(밑줄)으로 */
+/* 패널 제목, 초록 킥 바를 빼고 공개 페이지의 섹션 헤더와 같은 규칙(밑줄)으로 */
 .panel-title{position:relative;padding:0 0 12px;margin-bottom:16px;border-bottom:1px solid var(--line-soft);font-size:1.05rem;font-weight:700;letter-spacing:-.025em}
 .panel-title::before{content:none}
 /* 통계 카드: 프리미엄 대시보드 톤 */
@@ -1776,11 +1776,11 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 .stat-card:hover{box-shadow:var(--sh-2);border-color:var(--line)}
 .stat-num{color:var(--ink);letter-spacing:-.03em;font-weight:700} /* 숫자는 정보지 브랜드 강조 대상이 아닙니다 */
 .stat-card.stat-alert .stat-num{color:var(--wait-fg)}
-/* 인증 화면 프리미엄 — 카드 뒤 은은한 브랜드 글로우 + 리치 섀도우 */
+/* 인증 화면 프리미엄, 카드 뒤 은은한 브랜드 글로우 + 리치 섀도우 */
 .auth-wrap{position:relative}
 .auth-card{position:relative;z-index:1;box-shadow:0 18px 48px rgba(20,30,28,.09),0 3px 10px rgba(20,30,28,.05)}
 .auth-mark{background:var(--brand-700);color:#fff} /* 그라디언트 → 단색 (버튼·마크 규칙 통일) */
-/* 로그인·가입 카드의 간판. 가로형 로고는 글자까지 들어 있어 정사각 마크보다 크게 놓는다 —
+/* 로그인·가입 카드의 간판. 가로형 로고는 글자까지 들어 있어 정사각 마크보다 크게 놓는다,
    "여기가 어디인가" 에 답하는 것이 이 자리의 유일한 일이다. */
 .auth-brand{display:block;margin:0 auto 18px;text-align:center}
 .auth-logo{display:block;margin:0 auto;height:52px;width:auto;max-width:min(260px,80%);object-fit:contain}
@@ -1801,7 +1801,7 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 
 /* 입점 혜택 6칸 */
 
-/* 자주 묻는 질문 — 2열 아코디언 */
+/* 자주 묻는 질문, 2열 아코디언 */
 .faq-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;align-content:start}
 .faq-item{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-md);padding:0 16px;height:max-content}
 .faq-item summary{display:flex;align-items:center;gap:10px;padding:14px 0;font-size:.94rem;font-weight:600;letter-spacing:-.01em;cursor:pointer;list-style:none}
@@ -1837,7 +1837,7 @@ a.cc-val:hover{color:var(--brand-text)}
 .decline-why{color:var(--no-fg);opacity:.85}
 .doc-attach{margin:10px 0;padding:11px 14px;background:var(--brand-50);border-radius:var(--r-md);font-size:.92rem}
 .doc-attach a{font-weight:700;color:var(--brand-text)}
-/* 확인서 — 인쇄 시 한 장에 떨어지도록 여백·색 최소화 */
+/* 확인서, 인쇄 시 한 장에 떨어지도록 여백·색 최소화 */
 .cert-sheet{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:clamp(24px,4vw,40px);box-shadow:var(--sh-1)}
 .cert-head{text-align:center;border-bottom:2px solid var(--brand-700);padding-bottom:16px;margin-bottom:20px}
 .cert-issuer{color:var(--ink-soft);font-weight:700;margin-top:4px}
@@ -1871,19 +1871,19 @@ a.cc-val:hover{color:var(--brand-text)}
 /* ===== 계약서 지면 · 필드 배치 ===== */
 .paper-wrap{position:relative;background:var(--line-soft);border-radius:var(--r-md);padding:16px 0;overflow:hidden}
 .paper-stack{--ps:1;transform:scale(var(--ps));transform-origin:top left}
-/* 지면 크게 보기 — 축소를 풀고 가로로 민다 */
+/* 지면 크게 보기, 축소를 풀고 가로로 민다 */
 .paper-zoom{display:flex;justify-content:flex-end;margin:0 0 8px}
 .paper-wrap.is-zoom{overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 /* 눌리는 영역을 손가락 크기(44px)로 넓혀 보려 했지만 **넣지 않았다**.
    계약서의 서명·날인 자리는 서로 20~30px 안에 붙어 있다(임대인/임차인 서명·도장·성명·날짜가
-   한 덩어리로 온다). 각 칸을 44px 로 넓히면 이웃끼리 겹쳐, 한가운데를 눌러도 옆 칸이 잡힌다 —
+   한 덩어리로 온다). 각 칸을 44px 로 넓히면 이웃끼리 겹쳐, 한가운데를 눌러도 옆 칸이 잡힌다,
    작아서 못 누르는 것보다 **엉뚱한 칸이 열리는 쪽이 훨씬 나쁘다**.
    작은 칸 문제는 두 가지로 답한다: [다음 항목으로 이동] 단추(칸을 누를 필요가 없다)와
    [지면 크게 보기](배율 1.0 에서는 서명 칸이 175×56px 다). */
 .paper{position:relative;margin:0 auto 24px;background:#fff;box-shadow:0 2px 14px rgba(15,23,42,.14);overflow:hidden;flex:none}
 .paper-text{position:absolute;inset:0;white-space:pre;overflow:hidden;color:#16181d;
   font-family:var(--font-display);letter-spacing:-.01em}
-/* 계약서는 줄글이 아닙니다 — 표제가 있고, 조(條) 아래 항(項)이 있고,
+/* 계약서는 줄글이 아닙니다, 표제가 있고, 조(條) 아래 항(項)이 있고,
    목적물 표시는 표에 가깝고, 맨 끝에 말미 문구가 옵니다.
    줄 수는 서버가 이미 확정했으므로(필드 좌표가 거기 물려 있습니다) 보이는 방식만 달리합니다. */
 .pl{display:block}
@@ -1891,7 +1891,7 @@ a.cc-val:hover{color:var(--brand-text)}
 .pl-article{font-weight:700;letter-spacing:0}
 .pl-closing{font-weight:500}
 .pl-clause,.pl-item{letter-spacing:-.005em}
-/* 이름표+값 줄 — 공백으로 맞춘 칸은 비례 글꼴에서 어긋나 표로 읽히지 않습니다 */
+/* 이름표+값 줄, 공백으로 맞춘 칸은 비례 글꼴에서 어긋나 표로 읽히지 않습니다 */
 .pl-label{display:flex;align-items:baseline}
 .pl-ind{white-space:pre}
 .pl-k{flex:none;min-width:92px;font-weight:700}
@@ -1910,13 +1910,13 @@ a.cc-val:hover{color:var(--brand-text)}
 .pf-tag{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
 .pf-who{position:absolute;right:3px;bottom:1px;font-size:9px;color:#64748b;background:rgba(255,255,255,.8);padding:0 2px;border-radius:2px}
 .pf-empty{border:1.5px dashed #94a3b8;background:rgba(148,163,184,.10);color:#64748b}
-/* 내가 채워야 할 자리 — 눈에 확실히 띄어야 한다 */
+/* 내가 채워야 할 자리, 눈에 확실히 띄어야 한다 */
 .pf-mine.pf-empty{border:2px solid var(--brand);background:rgba(11,138,70,.10);color:var(--brand-text);cursor:pointer;
   box-shadow:0 0 0 3px rgba(11,138,70,.12)}
 .pf-mine.pf-empty:hover{background:rgba(11,138,70,.18)}
-/* 손가락 조준 여유 — 휴대폰에서는 A4 지면이 40% 남짓으로 줄어 서명칸이 13px 안팎이 된다.
+/* 손가락 조준 여유, 휴대폰에서는 A4 지면이 40% 남짓으로 줄어 서명칸이 13px 안팎이 된다.
    보이는 칸 크기는 그대로 두고 '눌리는 범위'만 사방으로 넓힌다. 옆 칸과의 간격이 지면 기준
-   32px 이므로 그 절반인 12px 을 넘기지 않는다 — 더 넓히면 옆 칸이 눌린다.
+   32px 이므로 그 절반인 12px 을 넘기지 않는다, 더 넓히면 옆 칸이 눌린다.
    (빈 칸만 대상. 채워진 칸은 그림을 잘라야 해서 overflow 를 열 수 없다) */
 @media (hover:none){
   .pf-mine.pf-empty{overflow:visible}
@@ -1929,19 +1929,19 @@ a.cc-val:hover{color:var(--brand-text)}
 /* 배치 모드 */
 .pf-edit{cursor:move;border:1.5px solid #2563eb;background:rgba(37,99,235,.10);color:#1d4ed8;user-select:none;touch-action:none}
 .pf-edit.pf-sel{border-color:#dc2626;background:rgba(220,38,38,.12);color:#b91c1c;z-index:5}
-/* 우리 직인 자리는 사람이 채우는 자리와 눈으로 구분돼야 한다 — 한 화면에 섞여 있으면
+/* 우리 직인 자리는 사람이 채우는 자리와 눈으로 구분돼야 한다, 한 화면에 섞여 있으면
    "이 도장도 상대방이 찍는 것" 으로 읽힌다. 인주 색으로 표시한다. */
 .pf-edit.pf-seal{border-color:#c0272d;border-style:dashed;background:rgba(192,39,45,.08);color:#a11f24}
 .pf-edit.pf-seal .pf-who{color:#a11f24;font-weight:700}
 /* 배치 화면에서 이미 찍힌 그림은 뒤에 옅게 깔고, 손잡이·이름표가 그 위에 온다 */
 .pf-edit .pf-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:.5;pointer-events:none}
-/* 오른쪽 아래 손잡이가 이름표를 덮어 "1번째 당사…" 로 잘렸다 — 손잡이만큼 비켜 준다 */
+/* 오른쪽 아래 손잡이가 이름표를 덮어 "1번째 당사…" 로 잘렸다, 손잡이만큼 비켜 준다 */
 .pf-edit .pf-who{right:15px}
-/* 직인 자리는 '도장' 이라고 또 쓰지 않는다 — 찍힌 인장 위에 파란 글자가 겹쳐 둘 다 안 읽힌다.
+/* 직인 자리는 '도장' 이라고 또 쓰지 않는다, 찍힌 인장 위에 파란 글자가 겹쳐 둘 다 안 읽힌다.
    아래 '우리 직인' 한 줄이면 무엇인지 충분하다. */
 .pf-edit.pf-seal .pf-tag{display:none}
 /* 등록된 직인 미리보기 */
-/* 발신자 직인 안내 — 계약서를 받은 제3자가 도장 둘을 다 서명으로 읽지 않게. 인쇄에도 남는다. */
+/* 발신자 직인 안내, 계약서를 받은 제3자가 도장 둘을 다 서명으로 읽지 않게. 인쇄에도 남는다. */
 .seal-note{margin:0 0 14px;padding:11px 14px;border-left:3px solid #c0272d;background:#fdf5f5;
   border-radius:0 var(--r-sm) var(--r-sm) 0;font-size:.86rem;line-height:1.7;color:var(--ink-soft)}
 .seal-note b{color:var(--ink)}
@@ -1972,7 +1972,7 @@ a.cc-val:hover{color:var(--brand-text)}
   padding:10px 14px;background:var(--wait-bg);color:var(--wait-fg);border-radius:var(--r-md);font-weight:700;font-size:.9rem;margin-bottom:12px}
 .field-progress.done{background:var(--ok-bg);color:var(--ok-fg)}
 .field-jump{margin-left:auto}
-/* 휴대폰에서는 이 버튼이 주된 입력 경로다 — 지면이 축소돼 작아진 칸을 직접 누르는 대신
+/* 휴대폰에서는 이 버튼이 주된 입력 경로다, 지면이 축소돼 작아진 칸을 직접 누르는 대신
    이 버튼을 반복해 누르면 순서대로 채워진다. 그래서 손가락 크기(44px)를 확보한다. */
 @media (max-width:560px){
   .field-progress{flex-wrap:wrap}
@@ -1992,7 +1992,7 @@ a.cc-val:hover{color:var(--brand-text)}
 .fd-tab.on,.fd-font.on,.fd-shape.on{border-color:var(--brand);background:var(--brand-050);color:var(--brand-text)}
 .fd-type{margin:10px 0;display:flex;flex-direction:column;gap:8px}
 .fd-stamp{display:flex;flex-direction:column;gap:10px}
-/* 첨부 자리 — 지면 위에서는 클립과 파일 이름 한 줄 */
+/* 첨부 자리, 지면 위에서는 클립과 파일 이름 한 줄 */
 .pf-file{font-size:11px;font-weight:600;color:#1d4ed8;text-decoration:none;padding:0 4px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .paper .pf-file{color:#16181d}
@@ -2003,7 +2003,7 @@ a.cc-val:hover{color:var(--brand-text)}
 
 @media print{
   .paper-wrap{background:none;padding:0;overflow:visible}
-  /* 화면에서만 쓰는 것들 — 종이에 나가면 쪽이 하나 더 늘어난다 */
+  /* 화면에서만 쓰는 것들, 종이에 나가면 쪽이 하나 더 늘어난다 */
   .paper-zoom,.read-plain{display:none!important}
   .paper-stack{transform:none!important;height:auto!important}
   .paper{box-shadow:none;margin:0;break-after:page;page-break-after:always}
@@ -2013,7 +2013,7 @@ a.cc-val:hover{color:var(--brand-text)}
 }
 
 /* ===== 슈퍼 콘솔 탭 ===== */
-/* JS 가 붙었을 때만 숨긴다 — 스크립트가 없으면 예전처럼 전부 보이는 문서 */
+/* JS 가 붙었을 때만 숨긴다, 스크립트가 없으면 예전처럼 전부 보이는 문서 */
 .has-supertabs .sgroup{display:none}
 .has-supertabs .sgroup.on{display:block}
 .console-side a.on{background:var(--brand-050);color:var(--brand-text);box-shadow:inset 0 0 0 1px var(--brand-200)}
@@ -2038,16 +2038,16 @@ a.cc-val:hover{color:var(--brand-text)}
 .tpl-vars label{font-size:.84rem;font-weight:600;display:flex;flex-direction:column;gap:4px}
 .tpl-preview-cap{font-size:.8rem;color:var(--muted);margin-bottom:8px}
 .tpl-var{background:var(--brand-050);color:var(--brand-text);padding:1px 6px;border-radius:4px;font-size:.78rem}
-/* 본문 고치기 — 접힌 줄이 '눌러야 하는 것' 으로 보여야 아무도 못 찾는 기능이 되지 않는다 */
+/* 본문 고치기, 접힌 줄이 '눌러야 하는 것' 으로 보여야 아무도 못 찾는 기능이 되지 않는다 */
 .tpl-edit>summary{cursor:pointer;font-weight:700;padding:10px 0;list-style:none;color:var(--brand-text)}
 .tpl-edit>summary::-webkit-details-marker{display:none}
 .tpl-edit>summary::before{content:"▸ ";font-size:.9em}
 .tpl-edit[open]>summary::before{content:"▾ "}
-/* 계약서는 줄바꿈이 곧 지면이다 — 고정폭 글꼴로, 줄을 임의로 접지 않는다(작성기와 같은 규칙) */
+/* 계약서는 줄바꿈이 곧 지면이다, 고정폭 글꼴로, 줄을 임의로 접지 않는다(작성기와 같은 규칙) */
 .tpl-edit textarea{width:100%;min-height:300px;font-family:var(--mono);font-size:13px;line-height:1.8;tab-size:4;
   white-space:pre;overflow-x:auto;resize:vertical}
 .tpl-edit .check{margin-top:10px}
-/* 고치는 동안에는 왼쪽 칸을 넓혀 준다 — 420px 안에서 계약서 한 줄을 가로로 밀며 쓸 수는 없다.
+/* 고치는 동안에는 왼쪽 칸을 넓혀 준다, 420px 안에서 계약서 한 줄을 가로로 밀며 쓸 수는 없다.
    `:has()` 대신 app.js 가 펼침에 맞춰 `is-wide` 를 붙인다(파이어폭스 ESR 대응). */
 .tpl-layout.is-wide{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 @media (max-width:980px){.tpl-layout{grid-template-columns:1fr}}
@@ -2077,7 +2077,7 @@ tr.is-loss td{background:var(--no-bg);color:var(--no-fg)}
 .es-step p{color:var(--ink-soft);line-height:1.65;font-size:.92rem}
 .field-note{display:block;margin-top:4px;color:var(--muted);font-size:.78rem;font-weight:400}
 
-/* ── 차례 목록 — 완성된 페이지를 위에서 아래로 훑는 형태.
+/* ── 차례 목록, 완성된 페이지를 위에서 아래로 훑는 형태.
    열두 칸을 카드로 흩으면 순서가 사라진다. 왼쪽 세로선 하나가 '한 장' 임을 말해 준다. */
 .page-outline{max-width:760px;margin:0;padding:0 0 0 22px;list-style:none;counter-reset:po;border-left:2px solid var(--line)}
 .page-outline li{counter-increment:po;position:relative;display:grid;grid-template-columns:minmax(130px,170px) minmax(0,1fr);
@@ -2096,13 +2096,13 @@ tr.is-loss td{background:var(--no-bg);color:var(--no-fg)}
   .page-outline li::before{left:-30px;top:11px}
 }
 
-/* ── 요지 둘 — 나머지와 같은 크기로 늘어놓으면 무엇이 이 절의 요지인지 알 수 없다 */
+/* ── 요지 둘, 나머지와 같은 크기로 늘어놓으면 무엇이 이 절의 요지인지 알 수 없다 */
 .lede-pair{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(24px,4vw,48px);max-width:900px}
 .lede h3{font-size:clamp(1.1rem,1.9vw,1.35rem);font-weight:700;letter-spacing:-.03em;margin-bottom:8px}
 .lede p{color:var(--ink-soft);line-height:1.72;font-size:.97rem}
 @media (max-width:720px){.lede-pair{grid-template-columns:1fr;gap:22px}}
 
-/* ── 당연히 되는 것들 — 카드가 아니라 줄로. 읽는 데 드는 품이 실제 중요도에 맞는다 */
+/* ── 당연히 되는 것들, 카드가 아니라 줄로. 읽는 데 드는 품이 실제 중요도에 맞는다 */
 .plain-list{max-width:820px;margin:0;padding:0;list-style:none}
 .plain-list:first-child li:first-child{border-top:0}
 .plain-list li{display:grid;grid-template-columns:minmax(150px,190px) minmax(0,1fr);gap:4px 18px;align-items:baseline;
@@ -2113,7 +2113,7 @@ tr.is-loss td{background:var(--no-bg);color:var(--no-fg)}
 
 /* =========================================================
    프랜차이즈 가맹점 모집 랜딩 (kind=franchise)
-   상인회 홈보다 대비를 크게 준다 — 광고를 타고 들어온 사람은 3초 안에 판단한다.
+   상인회 홈보다 대비를 크게 준다, 광고를 타고 들어온 사람은 3초 안에 판단한다.
    색은 테넌트 --brand 에서 파생되므로 브랜드마다 다른 얼굴이 나온다.
    ========================================================= */
 .fr-eyebrow{display:inline-block;font-size:.8rem;font-weight:700;letter-spacing:0;
@@ -2167,7 +2167,7 @@ tr.is-loss td{background:var(--no-bg);color:var(--no-fg)}
 .fr-strength strong{display:block;font-size:1.08rem;font-weight:800;line-height:1.4}
 .fr-strength p{margin-top:8px;color:var(--ink-soft);font-size:.92rem;line-height:1.7}
 
-/* 점주 후기 — 노란 밴드로 화면 흐름을 한 번 끊는다 */
+/* 점주 후기, 노란 밴드로 화면 흐름을 한 번 끊는다 */
 .fr-reviews{background:var(--accent);background:color-mix(in oklab,var(--accent),white 26%)}
 .fr-reviews .fr-h2,.fr-reviews .fr-lead{color:var(--ink)}
 .fr-review-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
@@ -2178,7 +2178,7 @@ tr.is-loss td{background:var(--no-bg);color:var(--no-fg)}
 .fr-review cite{display:block;margin-top:14px;font-style:normal;font-size:.84rem;font-weight:700;color:var(--muted)}
 
 /* 메뉴 라인업 */
-/* 모바일에서도 두 칸이 들어가게 — 한 칸짜리 메뉴판은 끝없이 스크롤만 하게 만든다 */
+/* 모바일에서도 두 칸이 들어가게, 한 칸짜리 메뉴판은 끝없이 스크롤만 하게 만든다 */
 .fr-menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
 .fr-menu-card{text-align:center}
 .fr-menu-thumb{display:block;aspect-ratio:1/1;border-radius:var(--r-md);overflow:hidden;background:var(--surface-2)}
@@ -2214,7 +2214,7 @@ tr.is-loss td{background:var(--no-bg);color:var(--no-fg)}
 .fr-cost-veil p{font-size:1rem;color:var(--ink)}
 .fr-cost-note{margin-top:14px;font-size:.85rem;color:var(--muted);text-align:center}
 
-/* 상담 신청 폼 — 이 화면의 목적 */
+/* 상담 신청 폼, 이 화면의 목적 */
 .fr-apply{background:var(--brand-900)}
 .fr-apply .fr-h2,.fr-apply .fr-lead{color:#fff}
 .fr-apply .fr-lead{color:rgba(255,255,255,.82)}
@@ -2222,7 +2222,7 @@ tr.is-loss td{background:var(--no-bg);color:var(--no-fg)}
 .fr-form .req{color:var(--no)}
 .fr-form .check{font-size:.88rem;line-height:1.6}
 .fr-form .check small{color:var(--muted)}
-/* 허니팟 — 사람에게는 보이지 않고 스크린리더도 읽지 않는다. display:none 은 일부 봇이 걸러내 쓰지 않는다. */
+/* 허니팟, 사람에게는 보이지 않고 스크린리더도 읽지 않는다. display:none 은 일부 봇이 걸러내 쓰지 않는다. */
 .hp-field{position:absolute!important;left:-9999px!important;width:1px;height:1px;opacity:0;pointer-events:none}
 
 /* 매장 안내 · FAQ · 공지 */
@@ -2239,7 +2239,7 @@ tr.is-loss td{background:var(--no-bg);color:var(--no-fg)}
 .fr-cta h2{font-size:clamp(1.5rem,3.6vw,2.2rem);font-weight:900;letter-spacing:-.03em}
 .fr-cta p{margin:14px auto 26px;max-width:560px;color:rgba(255,255,255,.78);line-height:1.75}
 
-/* 고정 하단 바 — 스크롤 어디에 있어도 전화·신청이 손끝에 있다 */
+/* 고정 하단 바, 스크롤 어디에 있어도 전화·신청이 손끝에 있다 */
 .fr-sticky{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;
   border-top:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.96);backdrop-filter:saturate(180%) blur(12px);
   padding-bottom:env(safe-area-inset-bottom)}
@@ -2271,7 +2271,7 @@ body.has-sticky{padding-bottom:68px}
 .funnel-list li b{color:var(--brand-text);font-weight:800}
 .lines-input{font-family:var(--mono);font-size:.82rem;line-height:1.7;white-space:pre}
 
-/* 랜딩 편집기 — 사진 보관함 · 이미지 칸 · 초안 미리보기 */
+/* 랜딩 편집기, 사진 보관함 · 이미지 칸 · 초안 미리보기 */
 .asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px}
 .asset-card{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-md);padding:8px;
   display:flex;flex-direction:column;gap:6px}
@@ -2294,14 +2294,14 @@ body.has-sticky{padding-bottom:68px}
 /* 작은 글씨 링크와 좁은 입력칸도 최소 크기를 지킨다 (WCAG 2.2 AA 24px).
    이미 그보다 큰 것들은 아무 영향을 받지 않는다. */
 .site-footer a{display:inline-block;padding-block:3px}
-label.check{padding-block:2px}   /* 체크 한 줄도 24px 은 되게 — 누르는 넓이는 label 전체다 */
-/* type 을 생략한 <input> 도 글자 입력칸이다 — [type=text] 만으로는 걸리지 않는다 */
+label.check{padding-block:2px}   /* 체크 한 줄도 24px 은 되게, 누르는 넓이는 label 전체다 */
+/* type 을 생략한 <input> 도 글자 입력칸이다, [type=text] 만으로는 걸리지 않는다 */
 input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input[type="url"],input[type="password"],input[type="number"]{min-height:26px}
 
 /* ===== 손가락으로 누르는 화면: 목표 크기 44px =====
    실측에서 첫 화면의 '상담 신청' 버튼이 40px 이었다. 이 화면에서 가장 중요한 버튼이고,
    이용자는 40~60대다. 빗나가는 탭 한 번이 그대로 신청 한 건이다.
-   마우스 화면은 건드리지 않는다 — 거기서는 40px 도 충분히 크고, 키우면 촘촘함만 잃는다. */
+   마우스 화면은 건드리지 않는다, 거기서는 40px 도 충분히 크고, 키우면 촘촘함만 잃는다. */
 @media (pointer:coarse){
   .btn{min-height:44px}
   .site-footer a{display:inline-block;padding-block:11px}
@@ -2315,7 +2315,7 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
 .totp-login[open]>summary::before{content:"− "}
 .totp-login>summary:hover{color:var(--brand-text)}
 /* ==========================================================================
-   일하는 화면 — 종이 한 장과 괘선
+   일하는 화면, 종이 한 장과 괘선
    --------------------------------------------------------------------------
    콘솔이 회색 바닥 위에 흰 라운드 카드를 쌓아 올린 모양이었습니다.
    카드 안에 카드가 들어가고(패널 > 고객사 카드 > 배지), 그림자가 세 겹 겹치면
@@ -2323,10 +2323,10 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
    한 화면에 알약 배지가 열 개씩 떠 있던 것도 같은 이유였습니다.
 
    그래서 상자를 걷었습니다. 콘솔은 서류 한 장이고, 구역은 괘선으로 나눕니다.
-   테두리를 두르는 것은 **화면에서 딱 하나** — 지금 손대야 하는 일(할 일 상자)뿐입니다.
+   테두리를 두르는 것은 **화면에서 딱 하나**, 지금 손대야 하는 일(할 일 상자)뿐입니다.
    그것 하나만 상자면, 상자라는 사실 자체가 "여기부터 보세요" 라는 뜻이 됩니다.
 
-   공개 화면(홈·가게 페이지)에는 손대지 않습니다 — .dash 안에서만 바뀝니다.
+   공개 화면(홈·가게 페이지)에는 손대지 않습니다, .dash 안에서만 바뀝니다.
    ========================================================================== */
 .dash{background:var(--surface)}
 
@@ -2337,21 +2337,21 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
   padding:20px 0 0;margin:0 0 30px;border-top:1px solid var(--line);
 }
 /* 예전(괘선) 디자인에서는 묶음의 첫 칸만 위 선·위 여백을 뺐다. 지금은 카드라서 그러면
-   제목이 카드 천장에 붙는다. 이 예외는 아래 카드 규칙보다 선택자가 구체적이라 조용히 이겼다 —
+   제목이 카드 천장에 붙는다. 이 예외는 아래 카드 규칙보다 선택자가 구체적이라 조용히 이겼다,
    각 탭의 첫 카드만 여백 0 이 되어 있었다. 예외를 지우고 카드 여백(20px)을 그대로 쓴다. */
-/* 구역을 나누는 선은 제목 위 하나면 됩니다 — 위아래로 두 줄이면 제목이 상자에 갇힙니다 */
+/* 구역을 나누는 선은 제목 위 하나면 됩니다, 위아래로 두 줄이면 제목이 상자에 갇힙니다 */
 .dash .panel-title{font-size:1.02rem;font-weight:700;letter-spacing:-.02em;margin-bottom:14px;padding-bottom:0;border-bottom:0}
 .dash .panel-head{margin-bottom:14px}
 .dash .panel-head .panel-title{margin-bottom:0}
 .dash .panel-hint{margin-top:0;margin-bottom:16px;max-width:78ch}
-/* 접힌 구역도 카드가 아니라 한 줄입니다 — 펴기 전에는 제목 줄만 차지합니다 */
+/* 접힌 구역도 카드가 아니라 한 줄입니다, 펴기 전에는 제목 줄만 차지합니다 */
 .dash details.panel:not([open]){margin-bottom:0;padding-bottom:16px}
 .dash details.panel:not([open]) + details.panel{border-top:1px solid var(--line-soft)}
 .dash .panel-fold>summary{padding:2px 0}
 
 /* 왼쪽 차림표: 떠 있는 카드 → 괘선 한 줄 옆의 목록.
-   고른 항목은 알약 배경이 아니라 먹빛 세로 막대로 표시합니다 — 종이에 자를 대는 방식입니다. */
-/* 세로 괘선은 차림표가 아니라 본문 쪽에 붙입니다 — 차림표에 붙이면 항목이 끝나는 자리에서
+   고른 항목은 알약 배경이 아니라 먹빛 세로 막대로 표시합니다, 종이에 자를 대는 방식입니다. */
+/* 세로 괘선은 차림표가 아니라 본문 쪽에 붙입니다, 차림표에 붙이면 항목이 끝나는 자리에서
    선이 뚝 끊겨, 아래로 이어지는 본문 옆에 짧은 막대 하나가 떠 있는 모양이 됩니다. */
 .dash .console-grid{grid-template-columns:184px minmax(0,1fr);gap:0}
 .dash .console-main{border-left:1px solid var(--line-soft);padding-left:clamp(24px,3vw,40px)}
@@ -2375,7 +2375,7 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
   background:none;color:var(--wait-fg);font-weight:700;font-variant-numeric:tabular-nums;padding:0;
 }
 /* 좁은 화면에서는 왼쪽 세로 메뉴가 가로 탭줄이 된다.
-   ⚠️ 예전에는 이 규칙이 두 벌로 나뉘어 있었다 — 앞 벌이 준 가로 여백을 뒤 벌이 지워
+   ⚠️ 예전에는 이 규칙이 두 벌로 나뉘어 있었다, 앞 벌이 준 가로 여백을 뒤 벌이 지워
    메뉴 한 칸이 29px 까지 줄었다. 손가락으로 누르는 화면에서 44px 에 한참 못 미친다.
    같은 화면 폭을 두 곳에서 손보지 않도록 한 덩어리로 합쳐 둔다. */
 @media (max-width:860px){
@@ -2403,10 +2403,10 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
 .dash .stat-card.stat-alert{background:none}
 .dash .stat-num{font-size:1.6rem;font-weight:800}
 .dash .stat-label{font-size:.8rem;color:var(--muted)}
-/* 손대야 하는 숫자는 색으로만 말합니다 — 칸 전체를 노랗게 칠하면 옆 칸이 안 보입니다 */
+/* 손대야 하는 숫자는 색으로만 말합니다, 칸 전체를 노랗게 칠하면 옆 칸이 안 보입니다 */
 .dash .stat-alert .stat-num{color:var(--wait-fg)}
 .dash .stat-alert .stat-label{color:var(--wait-fg)}
-/* 좁은 화면에서 flex 줄바꿈에 맡기면 칸이 들쭉날쭉 어긋납니다 — 두 칸 격자로 못 박습니다 */
+/* 좁은 화면에서 flex 줄바꿈에 맡기면 칸이 들쭉날쭉 어긋납니다, 두 칸 격자로 못 박습니다 */
 @media (max-width:620px){
   .dash .stat-cards{display:grid;grid-template-columns:1fr 1fr}
   .dash .stat-card{padding:12px 14px 12px 0;margin-right:0;border-left:0}
@@ -2424,7 +2424,7 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
   border-radius:0;background:none;
 }
 /* 칸을 이름으로 못 박습니다. 자동 배치에 맡기면 '손볼 이유' 가 있는 행만 칸이 밀려
-   같은 값이 행마다 다른 자리에 놓입니다 — 표는 그 순간 표가 아니게 됩니다. */
+   같은 값이 행마다 다른 자리에 놓입니다, 표는 그 순간 표가 아니게 됩니다. */
 .dash .org-top{grid-area:1/1}
 .dash .org-meta{grid-area:1/2}
 .dash .org-foot{grid-area:1/3;text-align:right;white-space:nowrap}
@@ -2440,7 +2440,7 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
   .dash .org-why{grid-area:auto}
 }
 
-/* 할 일 상자 — 화면에서 유일하게 테두리를 두르는 것.
+/* 할 일 상자, 화면에서 유일하게 테두리를 두르는 것.
    나머지가 전부 평평하므로, 상자라는 것 자체가 "여기부터" 라는 표시가 됩니다. */
 .dash .todo-box{border-color:var(--ink);border-radius:var(--r-md);box-shadow:none;margin-bottom:30px}
 .dash .todo-head{background:none;color:var(--ink);border-bottom:1px solid var(--line);font-size:.82rem;letter-spacing:.02em}
@@ -2463,27 +2463,27 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
 .dash .panel-title .badge-ok{color:var(--ok-fg)}
 .dash .panel-title .badge-wait{color:var(--wait-fg)}
 .dash .panel-title .badge-no{color:var(--no-fg)}
-/* 손대야 하는 구역은 칸을 칠하는 대신 왼쪽에 자국을 냅니다 —
+/* 손대야 하는 구역은 칸을 칠하는 대신 왼쪽에 자국을 냅니다,
    면을 칠하면 그 구역의 글자가 읽기 어려워지고, 옆 구역까지 덩달아 죽습니다. */
 .dash .panel-warn{border-left:3px solid var(--wait);padding-left:16px;background:none}
 .dash .panel-accent{border-left:3px solid var(--brand);padding-left:16px;background:none}
 
-/* 알림함 — 줄마다 초록 알약을 깔면 여섯 줄이 전부 "잘 됐습니다" 로 읽힙니다.
+/* 알림함, 줄마다 초록 알약을 깔면 여섯 줄이 전부 "잘 됐습니다" 로 읽힙니다.
    안 읽었다는 사실은 왼쪽 점 하나로 충분하고, 나머지는 다른 목록과 같은 괘선입니다. */
 .dash .notif-list{gap:0;margin-top:4px;border-top:1px solid var(--line-soft)}
 .dash .notif-list li{border-radius:0;padding:11px 4px;border-bottom:1px solid var(--line-soft);background:none}
 .dash .notif-list li.unread{background:none}
 .dash .notif-list li:hover{background:var(--surface-2)}
 
-/* 첫 화면을 두 칸으로 —— 세로로만 쌓으면 "한눈에" 가 성립하지 않습니다.
+/* 첫 화면을 두 칸으로 -- 세로로만 쌓으면 "한눈에" 가 성립하지 않습니다.
    왼쪽은 지금 처리할 것(승인 단추가 그 자리에 있습니다), 오른쪽은 지나간 기록입니다.
    왼쪽이 넓은 이유는 거기서 일을 하기 때문이고, 오른쪽은 훑기만 하면 됩니다. */
 .dash-split{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(22px,3vw,38px);align-items:start}
 /* 좁은 화면에서 두 칸이 한 줄로 쌓인다. 예전에는 여기서 칸 사이에 가로줄을 넣었지만,
-   카드끼리는 흰 상자와 사이 여백으로 이미 갈린다 — 줄을 더 그으면 카드 위에 선이 얹힌다. */
+   카드끼리는 흰 상자와 사이 여백으로 이미 갈린다, 줄을 더 그으면 카드 위에 선이 얹힌다. */
 @media (max-width:900px){.dash-split{grid-template-columns:minmax(0,1fr);gap:0}}
 
-/* 처리 대기 목록 — 표로 만들 만큼 칸이 여럿이지는 않고, 줄마다 '무엇을 · 어디로' 두 가지만 있습니다 */
+/* 처리 대기 목록, 표로 만들 만큼 칸이 여럿이지는 않고, 줄마다 '무엇을 · 어디로' 두 가지만 있습니다 */
 .queue-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line-soft)}
 .queue-item{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
   padding:11px 4px;border-bottom:1px solid var(--line-soft)}
@@ -2495,7 +2495,7 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
 .q-go{flex:none;font-size:.86rem;font-weight:600;color:var(--brand-text);white-space:nowrap}
 .q-go:hover{text-decoration:underline}
 
-/* 필드 배치 도구 — 계약서가 세 화면 넘게 길어서, 도구가 맨 위에만 있으면
+/* 필드 배치 도구, 계약서가 세 화면 넘게 길어서, 도구가 맨 위에만 있으면
    두 번째 장에 필드를 놓은 뒤 저장하려고 다시 맨 위까지 올라가야 했습니다. */
 .fp-dock{position:sticky;top:var(--header-h);z-index:20;background:var(--surface);
   border-bottom:1px solid var(--line);padding:12px 0;margin-bottom:18px;
@@ -2509,11 +2509,11 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
   .fp-save .btn{width:100%}
 }
 
-/* ===== 계약 목록 — 찾을 수 있어야 목록이다 ===== */
+/* ===== 계약 목록, 찾을 수 있어야 목록이다 ===== */
 .doc-search{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .doc-search input[type=search]{min-width:200px;padding:7px 11px;font-size:.9rem}
 .doc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
-/* 알약 모양은 이 프로젝트에서 일부러 걷어낸 것이다 — 화면마다 떠 있으면 장식으로 읽힌다.
+/* 알약 모양은 이 프로젝트에서 일부러 걷어낸 것이다, 화면마다 떠 있으면 장식으로 읽힌다.
    상태 칩도 예외가 아니다. 네모난 단추로 둔다. */
 .doc-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:var(--r-sm);
   border:1px solid var(--line);background:var(--surface);color:var(--ink-soft);
@@ -2525,7 +2525,7 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
 /* 손이 필요한 자리(기한 지남·반려)는 0건이 아닐 때만 눈에 띈다 */
 .doc-chip.is-alert:not(.on){border-color:var(--no);color:var(--no-fg)}
 .doc-chip.is-alert:not(.on) b{color:var(--no-fg)}
-/* 서명 진행 — 숫자만 보면 3/5 가 많은 건지 적은 건지 모른다. 밑줄이 그만큼 찬다. */
+/* 서명 진행, 숫자만 보면 3/5 가 많은 건지 적은 건지 모른다. 밑줄이 그만큼 찬다. */
 .doc-prog{position:relative;display:inline-block;padding-bottom:5px;font-variant-numeric:tabular-nums;color:var(--muted)}
 .doc-prog b{color:var(--ink)}
 .doc-prog::before,.doc-prog::after{content:"";position:absolute;left:0;bottom:0;height:3px;border-radius:2px}
@@ -2534,14 +2534,14 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
 .doc-pager{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px;
   font-size:.86rem;color:var(--muted);font-variant-numeric:tabular-nums}
 
-/* 빈 목록 — 테두리 두른 큰 상자 한가운데 회색 글씨는 "여기 뭔가 고장났나" 로 읽힙니다.
+/* 빈 목록, 테두리 두른 큰 상자 한가운데 회색 글씨는 "여기 뭔가 고장났나" 로 읽힙니다.
    아무것도 없다는 말은 조용한 한 줄이면 충분합니다. */
 .notice-list li.empty,.admin-table td.empty,ul li.empty{
   border:0;background:none;box-shadow:none;padding:14px 2px;text-align:left;
   font-size:.92rem;line-height:1.6;
 }
 
-/* 본문 크게 읽기 — 휴대폰에서 A4 지면은 절반 이하로 줄어 글자가 6px 남짓이 됩니다.
+/* 본문 크게 읽기, 휴대폰에서 A4 지면은 절반 이하로 줄어 글자가 6px 남짓이 됩니다.
    읽지 못하는 계약서에 서명하게 두지 않기 위한 자리입니다. */
 .read-plain{border:1px solid var(--line);border-radius:var(--r-md);margin:0 0 14px;background:var(--surface)}
 .read-plain>summary{cursor:pointer;list-style:none;padding:12px 16px;font-size:.94rem;font-weight:600;color:var(--brand-text)}
@@ -2554,10 +2554,10 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
   color:var(--ink);max-height:60vh;overflow-y:auto;overscroll-behavior:contain;word-break:keep-all}
 
 /* ==========================================================================
-   글자 —— 굵은 고딕 하나로 모든 제목을 처리하던 것을 나눕니다.
+   글자 -- 굵은 고딕 하나로 모든 제목을 처리하던 것을 나눕니다.
    --------------------------------------------------------------------------
    "AI 가 만든 것 같다" 의 가장 큰 지분은 글자에 있었습니다.
-   900 굵기 큰 제목 + 그 위 작은 회색 눈썹글씨 + 자간 -0.03em — 이 조합은
+   900 굵기 큰 제목 + 그 위 작은 회색 눈썹글씨 + 자간 -0.03em, 이 조합은
    생성된 화면이 거의 예외 없이 쓰는 모양입니다. 굵기가 400·500·600·700·800·900
    여섯 단계로 흩어져 있어 어느 것도 특별해 보이지 않았습니다.
 
@@ -2571,35 +2571,35 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
 .landing-hero h1,.biz-hero h1,.auth-card h1,.brand>span,.sc-big,.first-invite h3{
   font-family:var(--font-display);
   font-weight:700;
-  letter-spacing:-.005em;   /* 명조는 조이면 획이 붙습니다 — 고딕만큼 좁히지 않습니다 */
+  letter-spacing:-.005em;   /* 명조는 조이면 획이 붙습니다, 고딕만큼 좁히지 않습니다 */
   word-break:keep-all;
 }
-/* 명조는 같은 크기에서 고딕보다 작아 보입니다 — 제목만 한 급 올립니다 */
+/* 명조는 같은 크기에서 고딕보다 작아 보입니다, 제목만 한 급 올립니다 */
 .dash-title{font-size:clamp(1.55rem,3.4vw,1.95rem);font-weight:700}
 .hp-title{font-weight:700;letter-spacing:-.01em}
 .hf-title{font-weight:700;letter-spacing:-.01em}
 .section-title{font-weight:700}
 .article-title{font-weight:700}
 .brand>span{font-size:16px;font-weight:700;letter-spacing:0}
-/* 콘솔 구역 제목은 표제가 아니라 이름표입니다 — 여기는 고딕을 지킵니다 */
+/* 콘솔 구역 제목은 표제가 아니라 이름표입니다, 여기는 고딕을 지킵니다 */
 .dash .panel-title,.panel-title,.panel-subtitle,.biz-section-title{font-family:var(--font)}
 
-/* 눈썹글씨 —— 제목 위에 작은 회색 대문자를 얹는 버릇을 걷습니다.
+/* 눈썹글씨 -- 제목 위에 작은 회색 대문자를 얹는 버릇을 걷습니다.
    남길 곳에서는 대문자·넓은 자간을 빼고, 그냥 앞줄로 씁니다. */
 .section-eyebrow{font-weight:500;font-size:.82rem;letter-spacing:0;color:var(--muted)}
 
-/* 굵기 정리 — 900·800 을 700 으로, 600 은 자리에 따라 500·700 으로 */
+/* 굵기 정리, 900·800 을 700 으로, 600 은 자리에 따라 500·700 으로 */
 .dash-sub,.section-lead,.hp-sub{font-weight:400}
 
 /* ==========================================================================
-   머리말·꼬리말 —— 어느 서비스에나 붙어 있던 모양을 걷습니다.
+   머리말·꼬리말 -- 어느 서비스에나 붙어 있던 모양을 걷습니다.
    --------------------------------------------------------------------------
    머리말: 흐림 효과(backdrop-filter)를 건 반투명 바 + 둥근 로고 사각형 +
    메뉴 링크가 알약 배경으로 물드는 hover. 셋 다 생성된 화면의 기본값입니다.
    불투명한 종이 + 상호 + 밑줄로 표시하는 현재 위치로 바꿉니다.
 
    꼬리말: 먹빛 띠 + 둥근 마크 + "COPYRIGHT © 2026 X. ALL RIGHTS RESERVED."
-   — 한국어 사이트에 영어 대문자 저작권 줄이 붙는 것은 템플릿을 그대로 쓴 표시입니다.
+  , 한국어 사이트에 영어 대문자 저작권 줄이 붙는 것은 템플릿을 그대로 쓴 표시입니다.
    ========================================================================== */
 .site-header{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none;
   border-bottom:1px solid var(--line)}
@@ -2630,18 +2630,18 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
 .foot-sns a{color:var(--muted)}
 .foot-sns a:hover,.foot-sns a:focus-visible{color:var(--ink);background:var(--bg-alt)}
 .foot-bottom{padding:14px 0 0;border-top:1px solid var(--line-soft)}
-.foot-mark{display:none}      /* 상호 옆에 마크를 또 붙일 이유가 없습니다 — 머리말에 이미 있습니다 */
+.foot-mark{display:none}      /* 상호 옆에 마크를 또 붙일 이유가 없습니다, 머리말에 이미 있습니다 */
 .foot-info strong{color:var(--ink);font-family:var(--font-display);font-weight:700;font-size:1rem}
 .foot-info p{color:var(--muted);font-size:.86rem}
 .foot-copy{font-size:.82rem;color:var(--muted)}
-/* 호스트사 한 줄 — 저작권 줄보다 한 단계 작게. 이 화면은 상인회의 것이고
+/* 호스트사 한 줄, 저작권 줄보다 한 단계 작게. 이 화면은 상인회의 것이고
    우리는 뒤에 서 있는 쪽이라, 우리 이름이 상인회 이름보다 커지면 안 됩니다. */
 .foot-host{font-size:.76rem;color:var(--muted)}
 .foot-host a{color:inherit;text-decoration:underline}
 
-/* 서명란이 서명란으로 보이게 —— 계약서 끝장의 서명·성명·날짜 자리는
+/* 서명란이 서명란으로 보이게 -- 계약서 끝장의 서명·성명·날짜 자리는
    빈 네모가 떠 있는 곳이 아니라 '줄 그어진 빈칸' 입니다. 도장 자리는 (인) 이고요.
-   채워지고 나면 줄만 남아 실제 계약서처럼 읽힙니다. (배치 모드는 제외 — 거기서는 상자여야 옮깁니다) */
+   채워지고 나면 줄만 남아 실제 계약서처럼 읽힙니다. (배치 모드는 제외, 거기서는 상자여야 옮깁니다) */
 .paper .pf-sign:not(.pf-edit),
 .paper .pf-name:not(.pf-edit),
 .paper .pf-date:not(.pf-edit),
@@ -2710,7 +2710,7 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
 .wt-saved.is-err{color:var(--no-fg);font-weight:600}
 .wt-send{max-width:640px}
 .wt-fields{margin-top:12px}
-/* 빈칸은 한 화면에서 다 보이고 다 채워져야 한다 — 한 줄에 하나씩 세우면 스무 개짜리 계약서에서
+/* 빈칸은 한 화면에서 다 보이고 다 채워져야 한다, 한 줄에 하나씩 세우면 스무 개짜리 계약서에서
    아래로 두 화면이 되고, 그러면 아무도 끝까지 안 채운다. */
 .wt-blanks{max-width:840px}
 .blank-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px 16px;align-items:end}
@@ -2730,7 +2730,7 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
 
 /* ── 대량 발송 ── */
 .bulk-form > label,.bulk-form .form-two label{display:grid;gap:7px;font-weight:600;font-size:.92rem;margin:10px 0}
-/* 체크박스 줄은 격자가 아니다 — 격자로 두면 네모와 글자가 위아래로 갈라진다 */
+/* 체크박스 줄은 격자가 아니다, 격자로 두면 네모와 글자가 위아래로 갈라진다 */
 .bulk-form > label.check,.bulk-form .form-two label.check{display:flex;align-items:center;gap:8px;font-weight:500}
 .bulk-form textarea{font-family:var(--mono);font-size:13px;line-height:1.7;white-space:pre;overflow-x:auto}
 .bulk-form .panel-title+.panel-hint{margin-top:0}
@@ -2738,7 +2738,7 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
 /* 명단의 사람이 앉는 자리와 우리 쪽 사람을 한 줄에서 고른다 */
 .bulk-party{grid-template-columns:104px auto minmax(0,1fr)}
 .bulk-party select:disabled{opacity:.45}
-/* 진행률 — 숫자만으로는 100건 중 어디쯤인지 몸으로 안 읽힌다 */
+/* 진행률, 숫자만으로는 100건 중 어디쯤인지 몸으로 안 읽힌다 */
 .bulk-bar{height:8px;border-radius:4px;background:var(--neutral-bg);overflow:hidden;margin:2px 0 10px}
 .bulk-bar i{display:block;height:100%;background:var(--brand);transition:width .25s ease}
 .bulk-count{margin:0 0 12px;font-size:.9rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
@@ -2752,22 +2752,22 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
 @media (max-width:560px){
   .bulk-party{grid-template-columns:minmax(0,1fr)}
 }
-/* 제목 안의 '사람마다 채워지는 자리' — {{상호}} 를 날것으로 두면 고장으로 읽힌다 */
+/* 제목 안의 '사람마다 채워지는 자리', {{상호}} 를 날것으로 두면 고장으로 읽힌다 */
 .bulk-slot{font-style:normal;padding:1px 7px;border-radius:var(--r-sm);background:var(--brand-tint);color:var(--brand-text);font-size:.82em}
 .bulk-to{white-space:nowrap}
 /* 비고와 링크가 한 줄에 붙으면 "…전달해 주세요 계약서 →" 로 한 문장처럼 읽힌다 */
 .bulk-note a{display:block;margin-top:4px;font-size:.86rem;white-space:nowrap}
 
 /* =========================================================
-   디자인 시스템 v3 — 앱 컨셉 (레퍼런스: 코레일톡 '결제 완료' · '나의 티켓' 화면)
+   디자인 시스템 v3, 앱 컨셉 (레퍼런스: 코레일톡 '결제 완료' · '나의 티켓' 화면)
    ---------------------------------------------------------
    원칙: 회색 바탕 위에 흰 카드, 카드 머리에 브랜드색 띠, 굵은 숫자, 알약 필터 칩, 둥근 모서리(12/20px).
    토큰만 덮어써서 기존 화면이 한 번에 갈아입고, 이 컨셉이 요구하는 새 부품(티켓 카드·완료 화면·
    하단 탭)은 아래에 새로 정의한다. 앞선 v2 규칙보다 뒤에 있어 캐스케이드로 이긴다.
-   색은 스크린샷에서 눈으로 잡은 근사치다(픽셀 추출이 불가능한 환경) — 대비는 전부 실측해 AA 를 넘긴다.
+   색은 스크린샷에서 눈으로 잡은 근사치다(픽셀 추출이 불가능한 환경), 대비는 전부 실측해 AA 를 넘긴다.
    ========================================================= */
 :root{
-  --brand:#1F6CFF;                      /* 흰 글자 4.52:1 · 흰 바탕 위 글자 4.52:1 (AA) — render.js 기본값과 같다 */
+  --brand:#1F6CFF;                      /* 흰 글자 4.52:1 · 흰 바탕 위 글자 4.52:1 (AA), render.js 기본값과 같다 */
   --ink:#111318; --ink-soft:#3C4048;
   --muted:#5F6672;                      /* 연회색 바탕(#F4F5F7) 위 4.9:1 */
   --line:#DDE1E7; --line-soft:#ECEEF2;
@@ -2777,7 +2777,7 @@ input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input
   /* 어두운 '완료' 화면 전용 */
   --dk-bg:#10141C; --dk-surface:#1A1F29; --dk-surface-2:#222836; --dk-line:#2B3140;
   --dk-ink:#FFFFFF; --dk-muted:#A2A8B4; --dk-brand:#4C8DFF;   /* 다크 카드 위 5.2:1 */
-  /* UI 표제는 굵은 고딕 — 레퍼런스 전체가 고딕이다. 명조는 여기서 물러난다. */
+  /* UI 표제는 굵은 고딕, 레퍼런스 전체가 고딕이다. 명조는 여기서 물러난다. */
   --font-display:var(--font);
 }
 body{background:var(--bg)}
@@ -2793,14 +2793,14 @@ body{background:var(--bg)}
 .dash .panel-accent{border-left:0;padding-left:20px;box-shadow:inset 4px 0 0 var(--brand)}
 .dash .console-main{border-left:0}
 .dash-title{font-size:26px;font-weight:700;letter-spacing:-.02em}
-/* 단추: 12px 라운드, 굵은 글자. 큰 단추는 56px — 레퍼런스의 '승차권 확인' 높이 */
+/* 단추: 12px 라운드, 굵은 글자. 큰 단추는 56px, 레퍼런스의 '승차권 확인' 높이 */
 .btn{border-radius:var(--r-md);font-weight:700}
 .btn-primary{background:var(--brand);box-shadow:none}
 .btn-primary:hover{background:var(--brand-800)}
 .btn-lg{min-height:56px;font-size:18px}
 .btn-outline{background:transparent;border:1.5px solid var(--line);color:var(--brand-text);min-height:56px;font-size:18px;font-weight:700;width:100%}
 /* 위 규칙은 손님 화면의 큰 단추용이다. 관리자 화면의 작은 단추(btn-xs·btn-sm)에 outline 을 섞으면
-   화면 끝까지 늘어난 56px 막대가 됐다 — 회원·점포 머리의 '지도에 한꺼번에 연결' 이 그랬다. */
+   화면 끝까지 늘어난 56px 막대가 됐다, 회원·점포 머리의 '지도에 한꺼번에 연결' 이 그랬다. */
 .btn-outline.btn-xs{width:auto;min-height:32px;font-size:13px;font-weight:600}
 .btn-outline.btn-sm{width:auto;min-height:40px;font-size:15px;font-weight:600}
 .btn-outline:hover{border-color:var(--brand)}
@@ -2823,7 +2823,7 @@ body{background:var(--bg)}
 .tk-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:16px;font-weight:700;padding-bottom:12px;border-bottom:1px solid var(--line-soft)}
 .tk-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tk-row small{flex:none;font-size:16px;font-weight:500;color:var(--ink-soft)}
-/* 받는 사람 — 관리자가 목록에서 가장 먼저 찾는 것이다. 제목 바로 아래에 둔다. */
+/* 받는 사람, 관리자가 목록에서 가장 먼저 찾는 것이다. 제목 바로 아래에 둔다. */
 .tk-who{display:flex;align-items:baseline;gap:8px;margin:10px 0 0;font-size:14px;
   font-weight:600;color:var(--ink);min-width:0}
 .tk-who-k{flex:none;font-size:12px;font-weight:700;color:var(--muted)}
@@ -2859,7 +2859,7 @@ body{background:var(--bg)}
 .done-next .btn-outline{display:inline-flex;width:auto;min-height:52px;padding:0 24px;border-radius:999px;font-size:17px}
 .done-next .btn-outline b{color:var(--dk-brand);margin-right:4px}
 .done-next .btn-outline span{color:var(--dk-ink)}
-/* 완료 화면 안의 상단 헤더는 어둡게 — 흰 띠가 남으면 화면이 둘로 갈린다 */
+/* 완료 화면 안의 상단 헤더는 어둡게, 흰 띠가 남으면 화면이 둘로 갈린다 */
 body.is-done .site-header{background:var(--dk-bg);border-bottom-color:var(--dk-line)}
 body.is-done .site-header .brand,body.is-done .main-nav a{color:var(--dk-ink)}
 body.is-done .nav-toggle span{background:var(--dk-ink)}
@@ -2867,7 +2867,7 @@ body.is-done{background:var(--dk-bg)}
 body.is-done .site-footer{background:var(--dk-bg);color:var(--dk-muted);border-top-color:var(--dk-line)}
 body.is-done .site-footer a,body.is-done .foot-info strong{color:var(--dk-ink)}
 
-/* ── 하단 탭 (휴대폰 · 손님 화면) — 레퍼런스: 홈 · 이동편의 · 여행 · 나의 티켓 · 전체메뉴 ── */
+/* ── 하단 탭 (휴대폰 · 손님 화면), 레퍼런스: 홈 · 이동편의 · 여행 · 나의 티켓 · 전체메뉴 ── */
 .bnav{display:none}
 @media (max-width:860px){
   .bnav{position:fixed;left:0;right:0;bottom:0;z-index:70;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;
@@ -2881,14 +2881,14 @@ body.is-done .site-footer a,body.is-done .foot-info strong{color:var(--dk-ink)}
 }
 .tk-pt .tk-of{font-size:18px;font-weight:600;color:var(--muted);letter-spacing:0}
 .done-screen .tk-pt .tk-of{color:var(--dk-muted)}
-/* 상태별 머리띠 색 — 기한 지남·반려는 붉게, 체결 완료는 초록으로 (한눈에 손 갈 곳이 보이게) */
+/* 상태별 머리띠 색, 기한 지남·반려는 붉게, 체결 완료는 초록으로 (한눈에 손 갈 곳이 보이게) */
 .tk-card.is-alert .tk-band{background:var(--no);color:#fff}
 .tk-card.is-done .tk-band{background:var(--ok);color:#fff}
-/* 완료 화면의 왼쪽 큰 글자는 사람 이름 — 숫자보다 작게, 넘치면 말줄임 */
+/* 완료 화면의 왼쪽 큰 글자는 사람 이름, 숫자보다 작게, 넘치면 말줄임 */
 .tk-pt.is-text b{font-size:24px;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-/* 어두운 화면 바닥글의 저작권 줄 — 밝은 바탕용 회색(3.2:1)이 그대로 남으면 안 읽힌다 */
+/* 어두운 화면 바닥글의 저작권 줄, 밝은 바탕용 회색(3.2:1)이 그대로 남으면 안 읽힌다 */
 body.is-done .foot-copy,body.is-done .site-footer p{color:var(--dk-muted)}
-/* 인쇄: 하단 탭과 그 여백은 종이에 없다 — 남으면 완성본이 한 쪽 늘어난다 */
+/* 인쇄: 하단 탭과 그 여백은 종이에 없다, 남으면 완성본이 한 쪽 늘어난다 */
 @media print{.bnav{display:none!important}body.has-bnav{padding-bottom:0}}
 
 @media (min-width:861px){
@@ -2896,10 +2896,10 @@ body.is-done .foot-copy,body.is-done .site-footer p{color:var(--dk-muted)}
 }
 
 /* =========================================================
-   관리자 현황 — 손이 필요한 것은 '면' 으로 가른다
+   관리자 현황, 손이 필요한 것은 '면' 으로 가른다
    ---------------------------------------------------------
    흰 패널 위에 흰 패널을 얹으면 무엇이 급한지 보이지 않는다. 연한 색으로 칠해도
-   흰 바탕과 명도 차가 3% 라 눈에는 같은 흰색이다. 그래서 셋을 함께 한다 —
+   흰 바탕과 명도 차가 3% 라 눈에는 같은 흰색이다. 그래서 셋을 함께 한다,
    ① 급한 것은 브랜드색을 통째로 채우고 ② 숫자를 40px 로 키우고
    ③ 나머지(최근 활동·이번 주 숫자)는 12.5px 회색으로 낮춘다.
    ③ 이 없으면 무엇을 키워도 구별되지 않는다.
@@ -2910,7 +2910,7 @@ body.is-done .foot-copy,body.is-done .site-footer p{color:var(--dk-muted)}
 .hot-h{display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.28)}
 .hot-n{font-size:40px;font-weight:800;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .hot-h h2{font-size:17px;font-weight:700;margin:0;letter-spacing:-.02em}
-/* 브랜드색 띠 위의 보조 글자 — 82% 흰색은 짙은 색에서만 읽혔다. 주황·파랑 같은 중간 밝기
+/* 브랜드색 띠 위의 보조 글자, 82% 흰색은 짙은 색에서만 읽혔다. 주황·파랑 같은 중간 밝기
    브랜드색에서 대비 3.8 로 미끄러져(실측) 알파를 올린다. 색이 무엇이든 읽혀야 한다. */
 .hot-h h2 small{display:block;font-size:13px;font-weight:500;color:rgba(255,255,255,.94);margin-top:3px}
 /* 누르는 칸은 24px 아래로 내려가지 않는다 (WCAG 2.5.8). 글자만 작게 두고 칸은 키운다. */
@@ -2923,12 +2923,12 @@ body.is-done .foot-copy,body.is-done .site-footer p{color:var(--dk-muted)}
 .hot-m b{display:block;font-size:15.5px;font-weight:700;letter-spacing:-.015em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hot-m small{font-size:13px;color:rgba(255,255,255,.94)}
 .hot-acts{flex:none;display:flex;gap:7px}
-/* 처리할 것 줄 아래 — 어느 가게인지 이름을 든다. 숫자만 보면 무엇을 눌러야 할지 모른다. */
+/* 처리할 것 줄 아래, 어느 가게인지 이름을 든다. 숫자만 보면 무엇을 눌러야 할지 모른다. */
 .hot-names{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .hot-names a{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;font-size:12.5px;text-decoration:none}
 .hot-names a:hover{background:rgba(255,255,255,.26)}
 .hot-names .hot-names-more{background:transparent;border:1px solid rgba(255,255,255,.4);font-weight:700}
-/* 주소 한 줄을 칩으로 띄울 때 — 상호 칩과 달리 길이가 55자를 넘는다. 칩은 내용보다
+/* 주소 한 줄을 칩으로 띄울 때, 상호 칩과 달리 길이가 55자를 넘는다. 칩은 내용보다
    좁아지지 않으므로 그냥 두면 360px 화면에서 가로로 삐져나간다. 이 칩만 끊어 준다. */
 .hot-names.hot-link a{max-width:100%;word-break:break-all;font-family:var(--mono);font-size:12px}
 .hot-row{flex-wrap:wrap}
@@ -2938,10 +2938,10 @@ body.is-done .foot-copy,body.is-done .site-footer p{color:var(--dk-muted)}
 .hot-acts .btn.is-ghost:hover{background:rgba(255,255,255,.14);border-color:#fff}
 .hot-more{display:block;padding:12px 0 6px;font-size:13.5px;font-weight:700;color:#fff;opacity:.88}
 .hot-more:hover{opacity:1;text-decoration:underline}
-/* 할 일이 0건이면 파란 덩어리가 통째로 사라진다 — 그래서 '보이는 것' 자체가 신호다 */
+/* 할 일이 0건이면 파란 덩어리가 통째로 사라진다, 그래서 '보이는 것' 자체가 신호다 */
 .all-clear{display:flex;align-items:center;gap:9px;background:var(--ok-bg);color:var(--ok-fg);
   border-radius:var(--r-lg);padding:16px 20px;font-size:15px;font-weight:700;margin:0}
-/* 참고 구역 — 작고 회색. 여기가 조용해야 위가 크게 들린다 */
+/* 참고 구역, 작고 회색. 여기가 조용해야 위가 크게 들린다 */
 .quiet-sec{margin-top:22px}
 .quiet-h{display:flex;align-items:baseline;gap:8px;font-size:12.5px;font-weight:700;color:var(--muted);
   letter-spacing:.02em;padding-bottom:7px;border-bottom:1px solid var(--line-soft);margin:0 0 2px}
@@ -2955,13 +2955,13 @@ body.is-done .foot-copy,body.is-done .site-footer p{color:var(--dk-muted)}
 .home-sheet .notif-list li:hover{background:transparent}
 .home-sheet .notif-msg{font-size:14px}
 .home-sheet .notif-list li.empty{color:var(--muted);font-size:13px;justify-content:flex-start}
-/* 참고 숫자 — 배지로 만들지 않는다. 알약이 넷 뜨면 장식으로 읽히고,
+/* 참고 숫자, 배지로 만들지 않는다. 알약이 넷 뜨면 장식으로 읽히고,
    장식이 늘면 정작 위의 파란 덩어리가 '또 하나의 장식' 이 된다. */
 .facts{display:flex;flex-wrap:wrap;gap:4px 22px;padding:11px 0 0;margin:0}
 .facts span{display:inline-flex;align-items:baseline;gap:6px;font-size:13px;color:var(--muted);font-weight:500}
 .facts b{font-size:16px;font-weight:700;color:var(--ink-soft);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .facts u{text-decoration:none;color:var(--ok-fg);font-weight:700;font-size:12px}
-/* ── 활동사진 —— 사진이 붙은 공지를 사진판으로. 상인회가 무엇을 하는 곳인지는
+/* ── 활동사진 -- 사진이 붙은 공지를 사진판으로. 상인회가 무엇을 하는 곳인지는
    문장보다 사진이 빨리 말한다. 사진 위 'view' 딱지는 누를 수 있다는 표시다. ── */
 .photo-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px}
 .pb-card{display:block;background:var(--surface);border-radius:var(--r-lg);overflow:hidden;color:inherit;text-decoration:none}
@@ -2974,7 +2974,7 @@ body.is-done .foot-copy,body.is-done .site-footer p{color:var(--dk-muted)}
 .pb-card strong{display:block;padding:6px 16px 18px;font-size:16px;font-weight:700;line-height:1.45;letter-spacing:-.015em;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pb-card:hover strong{color:var(--brand-text)}
-/* 영상 — 주소를 안 넣으면 이 자리가 아예 없다(빈 검은 네모를 남기지 않는다) */
+/* 영상, 주소를 안 넣으면 이 자리가 아예 없다(빈 검은 네모를 남기지 않는다) */
 .home-video{max-width:900px;margin:0 auto;aspect-ratio:16/9;border-radius:var(--r-lg);overflow:hidden;background:var(--ink-deep)}
 .home-video iframe{width:100%;height:100%;border:0;display:block}
 @media (max-width:560px){.photo-board{grid-template-columns:1fr;gap:16px}}
@@ -3008,7 +3008,7 @@ body.is-done .foot-copy,body.is-done .site-footer p{color:var(--dk-muted)}
 .biz-hero .btn-share:hover{border-color:var(--brand);color:var(--brand-text)}
 .biz-hero .sns-btn{background:var(--surface);color:var(--ink-soft);border:1px solid var(--line)}
 .biz-hero .sns-btn:hover{border-color:var(--brand);color:var(--brand-text)}
-/* 대표 사진 — 있으면 이름 위에 한 장 크게. 없으면 이 자리가 아예 없다(회색 상자를 남기지 않는다) */
+/* 대표 사진, 있으면 이름 위에 한 장 크게. 없으면 이 자리가 아예 없다(회색 상자를 남기지 않는다) */
 .biz-cover{display:block;border-radius:var(--r-lg);overflow:hidden;margin-bottom:18px;background:var(--bg-alt);aspect-ratio:21/9}
 .biz-cover img{width:100%;height:100%;object-fit:cover;display:block}
 @media (max-width:940px){.biz-cover{aspect-ratio:16/9}}
@@ -3023,7 +3023,7 @@ body.is-done .foot-copy,body.is-done .site-footer p{color:var(--dk-muted)}
 .admin-clips li{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line-soft);font-size:14px}
 .admin-clips li .inline-form{margin-left:auto}
 
-/* 관리자가 대신 채우는 점포 화면 — 지도에서 찾기 */
+/* 관리자가 대신 채우는 점포 화면, 지도에서 찾기 */
 .place-find{display:flex;gap:8px;align-items:center}
 .place-find input{flex:1;min-width:0}
 .place-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
@@ -3042,8 +3042,8 @@ body.is-done .foot-copy,body.is-done .site-footer p{color:var(--dk-muted)}
   .hot-acts .btn{width:100%}
 }
 
-/* ── 상인회 홈 첫 화면 — 밝게. 레퍼런스(나의 티켓)는 연회색 바탕 위 흰 부품이다.
-   먹빛 바탕은 사진·영상을 깐 조직에서만 남는다 — 사진 위에서는 어두운 베일 + 흰 글자가 읽히는 유일한 길이다. ── */
+/* ── 상인회 홈 첫 화면, 밝게. 레퍼런스(나의 티켓)는 연회색 바탕 위 흰 부품이다.
+   먹빛 바탕은 사진·영상을 깐 조직에서만 남는다, 사진 위에서는 어두운 베일 + 흰 글자가 읽히는 유일한 길이다. ── */
 .hero-pro:not(.has-photo){background:var(--bg);color:var(--ink)}
 .hero-pro:not(.has-photo) .hp-eyebrow{color:var(--brand-800)}          /* #144DB8 · 연회색 위 6.9:1 */
 .hero-pro:not(.has-photo) .hp-title{color:var(--ink)}
@@ -3058,14 +3058,14 @@ body.is-done .foot-copy,body.is-done .site-footer p{color:var(--dk-muted)}
 .hero-pro:not(.has-photo) .hp-facts-line a:hover{color:var(--ink)}
 .hero-pro:not(.has-photo) .hp-join{background:var(--surface);color:var(--ink);border:1.5px solid var(--line)}
 .hero-pro:not(.has-photo) .hp-join:hover{background:var(--surface);color:var(--brand-text);border-color:var(--brand)}
-/* 사진 모드: 베일이 초록빛(옛 브랜드색 잔재)이었다 — 중립 먹빛으로, 바탕도 다크 토큰으로 */
+/* 사진 모드: 베일이 초록빛(옛 브랜드색 잔재)이었다, 중립 먹빛으로, 바탕도 다크 토큰으로 */
 .hero-pro.has-photo{background:var(--dk-bg)}
 .hp-photo-veil{background:linear-gradient(180deg,rgba(12,16,26,.45) 0%,rgba(12,16,26,.58) 55%,rgba(10,13,22,.78) 100%)}
 
 /* ---------- 홈 팝업 ----------
    손님 화면을 가로막는 유일한 요소입니다. 그래서 크기를 재고 만듭니다:
    화면 높이의 80%를 넘지 않고(넘으면 창 안에서 스크롤), 닫기 단추는 손가락이 닿는 44px 이며,
-   '오늘 하루 보지 않기'는 닫기 옆에 나란히 둡니다 — 구석에 작게 두면 매일 다시 뜹니다. */
+   '오늘 하루 보지 않기'는 닫기 옆에 나란히 둡니다, 구석에 작게 두면 매일 다시 뜹니다. */
 .popup-layer{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:20px}
 .popup-dim{position:absolute;inset:0;background:rgba(12,16,26,.52);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 body.popup-open{overflow:hidden}
@@ -3085,7 +3085,7 @@ body.popup-open{overflow:hidden}
   .popup-card{width:100%;max-height:86vh;border-radius:var(--r-xl) var(--r-xl) 0 0}
   .popup-card+.popup-card{margin-left:0}
 }
-/* 팝업이 여럿이면 가로로 늘어놓지 않고 한 번에 하나만 — 좁은 화면에서 서로를 밀어냅니다 */
+/* 팝업이 여럿이면 가로로 늘어놓지 않고 한 번에 하나만, 좁은 화면에서 서로를 밀어냅니다 */
 @media (max-width:900px){.popup-card~.popup-card{display:none}}
 
 /* ---------- 상권 색 견본 (관리자 브랜딩) ---------- */
@@ -3099,11 +3099,11 @@ body.popup-open{overflow:hidden}
 .theme-dot{width:18px;height:18px;border-radius:50%;background:var(--sw);border:1px solid rgba(0,0,0,.12);flex:none}
 
 /* ---------- 손가락이 닿는 크기 (WCAG 2.5.8) ----------
-   실측(scripts/a11y.mjs)에서 상인회 홈의 작은 링크들이 걸렸습니다 —
+   실측(scripts/a11y.mjs)에서 상인회 홈의 작은 링크들이 걸렸습니다,
    업종 탭 36px, '더보기' 25px, 히어로의 숫자 링크 24px, '캘린더에 추가' 21px.
    이 화면을 휴대폰으로 여는 사람은 40~60대 손님과 점주입니다. 몇 px 모자란 링크는
    "안 눌린다" 가 아니라 **옆 것이 눌린다** 로 나타나고, 그건 그대로 이탈이 됩니다.
-   글자 크기는 그대로 두고 눌리는 넓이만 키웁니다 — 화면 모양은 바뀌지 않습니다. */
+   글자 크기는 그대로 두고 눌리는 넓이만 키웁니다, 화면 모양은 바뀌지 않습니다. */
 .hp-facts-line a,.hp-facts-line span{display:inline-flex;align-items:center;min-height:24px}
 .cat-tab{display:inline-flex;align-items:center;min-height:24px}
 .section-more-link{min-height:24px}
@@ -3111,27 +3111,27 @@ body.popup-open{overflow:hidden}
 a.cc-val{display:inline-flex;align-items:center;min-height:24px}
 .popup-today{display:inline-flex;align-items:center;min-height:24px}
 @media (hover:none),(pointer:coarse){
-  /* 손가락 화면에서만 44px 로 — 마우스 화면까지 키우면 줄 간격이 헐거워집니다 */
+  /* 손가락 화면에서만 44px 로, 마우스 화면까지 키우면 줄 간격이 헐거워집니다 */
   .hp-facts-line a,.hp-facts-line span{min-height:44px}
   .hp-facts-line{gap:0 20px}
-  /* 업종 탭은 '기타'처럼 두 글자짜리가 있어 세로만 키워선 모자랍니다 — 좌우로도 넓힙니다 */
+  /* 업종 탭은 '기타'처럼 두 글자짜리가 있어 세로만 키워선 모자랍니다, 좌우로도 넓힙니다 */
   .cat-tab{min-height:44px;min-width:44px;justify-content:center;padding:0 8px 10px;margin-inline:-8px}
   .section-more-link{min-height:44px}
   .event-cal{min-height:44px;margin-top:2px}
   a.cc-val{min-height:44px}
   .popup-today{min-height:44px}
 }
-/* 업종 칩(점포 목록) — 42px 이라 손가락 기준 44px 에 두 픽셀 모자랐습니다 */
+/* 업종 칩(점포 목록), 42px 이라 손가락 기준 44px 에 두 픽셀 모자랐습니다 */
 @media (hover:none),(pointer:coarse){
   .chip-filter{display:inline-flex;align-items:center;min-height:44px;min-width:44px;justify-content:center}
 }
 /* 화면에는 안 보이되 읽어 주는 프로그램에는 읽히는 글 (display:none 은 아예 안 읽힙니다) */
 .a11y-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
-/* 찜 단추 — 카드 모서리의 34px 원. 손가락 화면에서는 44px 로 넓힙니다 */
+/* 찜 단추, 카드 모서리의 34px 원. 손가락 화면에서는 44px 로 넓힙니다 */
 @media (hover:none),(pointer:coarse){.fav-btn{width:44px;height:44px}}
-/* 쪽 번호 — 세로 46px 인데 가로가 40px 이라 손가락 기준에 모자랐습니다 */
+/* 쪽 번호, 세로 46px 인데 가로가 40px 이라 손가락 기준에 모자랐습니다 */
 @media (hover:none),(pointer:coarse){.pager .pg{min-width:44px}}
-/* 손가락 크기 — 가게 페이지·점포 지도에서도 (실측 scripts/a11y.mjs) */
+/* 손가락 크기, 가게 페이지·점포 지도에서도 (실측 scripts/a11y.mjs) */
 a.bc-val,.map-store-name,.map-store-link{display:inline-flex;align-items:center;min-height:24px}
 @media (hover:none),(pointer:coarse){
   a.bc-val,.map-store-name,.map-store-link{min-height:44px}
@@ -3140,45 +3140,45 @@ a.bc-val,.map-store-name,.map-store-link{display:inline-flex;align-items:center;
 }
 
 /* =========================================================================
-   홈 v5 —— 여백과 타이포로 잡는 결
+   홈 v5 -- 여백과 타이포로 잡는 결
    -------------------------------------------------------------------------
    레퍼런스로 받은 화면(카카오임팩트)에서 가져온 것은 장식이 아니라 **규칙** 넷입니다.
 
-     ① 제목을 두 줄로 크게 — 밑줄도 눈썹글씨도 없이 타이포만으로 구역을 가른다
-     ② 면은 납작하게 — 그림자를 걷고, 라운드를 키우고, 색은 한 덩어리로 칠한다
-     ③ 소식 카드는 뒤집는다 — 태그·글이 먼저, 사진은 맨 아래
-     ④ 여백을 크게 — 구역 사이가 넉넉해야 각 구역이 하나의 이야기로 읽힌다
+     ① 제목을 두 줄로 크게, 밑줄도 눈썹글씨도 없이 타이포만으로 구역을 가른다
+     ② 면은 납작하게, 그림자를 걷고, 라운드를 키우고, 색은 한 덩어리로 칠한다
+     ③ 소식 카드는 뒤집는다, 태그·글이 먼저, 사진은 맨 아래
+     ④ 여백을 크게, 구역 사이가 넉넉해야 각 구역이 하나의 이야기로 읽힌다
 
    `.sec-v5` 는 홈에서 만들어지는 구역에만 붙습니다(homeLayout.js). 다른 화면은 그대로입니다.
    ========================================================================= */
 
-/* ① 두 줄 제목 —— 밑줄을 걷고 크기로 말한다 */
+/* ① 두 줄 제목 -- 밑줄을 걷고 크기로 말한다 */
 .sec-v5 .section-head.head-row{border-bottom:0;padding-bottom:0;align-items:flex-end;
   margin-bottom:clamp(18px,2.6vw,26px);gap:16px}
 .sec-v5 .head-row .section-title{font-size:clamp(1.5rem,3.2vw,2.05rem);line-height:1.3;
   letter-spacing:-.035em;font-weight:700}
 .sec-v5 .head-row .section-lead{margin-top:10px;font-size:.95rem}
-/* 각주 구역(연락처)은 그대로 작게 — 모든 제목이 같은 크기면 다시 아무것도 강조하지 못한다 */
+/* 각주 구역(연락처)은 그대로 작게, 모든 제목이 같은 크기면 다시 아무것도 강조하지 못한다 */
 .sec-v5.section-note .head-row .section-title{font-size:clamp(1.02rem,1.6vw,1.15rem)}
 .sec-v5 .section-more-link{font-size:.9rem;color:var(--ink-soft)}
 
-/* ④ 구역 사이 여백 —— 큰 제목에는 그만한 숨이 필요하다 */
+/* ④ 구역 사이 여백 -- 큰 제목에는 그만한 숨이 필요하다 */
 .sec-v5{padding-block:clamp(44px,6vw,84px)}
 .sec-v5.section-sub{padding-block:clamp(38px,5vw,72px)}
 .sec-v5.section-note{padding-block:clamp(30px,4vw,52px)}
 
-/* ② 납작한 면 —— 그림자를 걷고 라운드를 키운다 */
+/* ② 납작한 면 -- 그림자를 걷고 라운드를 키운다 */
 .sec-v5 .market-card,.sec-v5 .update-card,.sec-v5 .event-card,
 .sec-v5 .notice-list,.sec-v5 .contact-card,.sec-v5 .map-banner{box-shadow:none}
 .sec-v5 .market-card{border-radius:16px;overflow:hidden;border:1px solid var(--line-soft)}
 .sec-v5 .event-card,.sec-v5 .contact-card{border-radius:16px}
 .sec-v5 .notice-list{border-radius:16px;overflow:hidden}
 
-/* ③ 소식 카드 —— 태그·글이 먼저, 사진은 맨 아래 */
+/* ③ 소식 카드 -- 태그·글이 먼저, 사진은 맨 아래 */
 .sec-v5 .update-card{display:flex;flex-direction:column;gap:0;align-items:stretch;padding:0;
   border-radius:16px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line-soft);
   transition:border-color .2s,transform .2s var(--ease)}
-/* 마우스를 올려도 카드를 들어올리지 않습니다 — 이 저장소가 일부러 뺀 연출입니다(plain.test.js).
+/* 마우스를 올려도 카드를 들어올리지 않습니다, 이 저장소가 일부러 뺀 연출입니다(plain.test.js).
    반응은 테두리로만 남깁니다. */
 .sec-v5 .update-card:hover{border-color:var(--ink-soft)}
 .sec-v5 .uc-body{display:flex;flex-direction:column;gap:12px;padding:20px 20px 22px;min-height:132px}
@@ -3190,7 +3190,7 @@ a.bc-val,.map-store-name,.map-store-link{display:inline-flex;align-items:center;
 .sec-v5 .uc-shot{display:block;aspect-ratio:16/10;background:var(--bg-alt)}
 .sec-v5 .uc-shot img{width:100%;height:100%;object-fit:cover;display:block}
 
-/* 업종 줄 —— 선택된 것은 검정 알약. 밑줄 탭보다 손가락에 잘 보인다 */
+/* 업종 줄 -- 선택된 것은 검정 알약. 밑줄 탭보다 손가락에 잘 보인다 */
 .sec-v5 .cat-tabs{border-bottom:0;gap:8px;padding-bottom:0;margin-bottom:clamp(16px,2.4vw,22px)}
 .sec-v5 .cat-tab{border:1px solid var(--line);border-radius:var(--r-pill);padding:9px 16px;
   min-height:40px;font-size:.9rem;font-weight:500;color:var(--ink-soft);background:var(--surface);
@@ -3217,7 +3217,7 @@ a.bc-val,.map-store-name,.map-store-link{display:inline-flex;align-items:center;
   .sec-v5 .section-more-link{align-self:flex-end;margin-top:-30px}
   .sec-v5 .uc-body{padding:16px 16px 18px;min-height:0;gap:10px}
   .sec-v5 .uc-text{font-size:1rem}
-  /* 업종 줄은 접히지 않고 옆으로 밀린다 — 여덟 개가 세 줄로 접히면 가게가 화면 밖으로 밀린다 */
+  /* 업종 줄은 접히지 않고 옆으로 밀린다, 여덟 개가 세 줄로 접히면 가게가 화면 밖으로 밀린다 */
   .sec-v5 .cat-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
     margin-inline:-20px;padding-inline:20px;scroll-snap-type:x proximity}
   .sec-v5 .cat-tabs::-webkit-scrollbar{display:none}
@@ -3225,7 +3225,7 @@ a.bc-val,.map-store-name,.map-store-link{display:inline-flex;align-items:center;
   .sec-v5 .cat-tab-all{margin-left:0}
 }
 
-/* 맺음 카드 —— 브랜드색 한 장으로 페이지를 닫는다 (레퍼런스의 오른쪽 큰 카드) */
+/* 맺음 카드 -- 브랜드색 한 장으로 페이지를 닫는다 (레퍼런스의 오른쪽 큰 카드) */
 .sec-v5 .join-cta{background:var(--brand-700);border:0;border-radius:22px;color:var(--on-brand);
   padding:clamp(30px,4vw,52px) clamp(24px,3.4vw,44px);align-items:end}
 .sec-v5 .join-cta h2{color:var(--on-brand);font-size:clamp(1.3rem,2.8vw,1.85rem);line-height:1.34;
@@ -3242,16 +3242,16 @@ a.bc-val,.map-store-name,.map-store-link{display:inline-flex;align-items:center;
     background:rgba(255,255,255,.16);min-height:56px}
 }
 /* ==========================================================================
-   업무 콘솔 (.is-console) — 손님 화면이 아니라 '일하는 화면'
+   업무 콘솔 (.is-console), 손님 화면이 아니라 '일하는 화면'
 
    관리자 화면이 홈페이지처럼 보이던 이유는 색이 아니라 뼈대였습니다.
    위에는 손님용 메뉴, 아래에는 회사 소개 푸터, 가운데 1140px 만 쓰고 좌우는 비어 있고,
    회원 34명이 세로 9,948px 로 끝없이 이어졌습니다. 표에 머리도 검색도 쪽수도 없었습니다.
 
    여기서 고치는 것 셋:
-     ① 껍데기를 벗긴다 — 손님 메뉴·마케팅 푸터는 render.js 에서 이미 빠졌고, 여기서는 폭을 넓힙니다
-     ② 차림표를 붙잡는다 — 표를 아래로 훑는 동안 왼쪽 차림표가 따라옵니다
-     ③ 목록을 표로 바꾼다 — 고정된 머리 · 검색 · 거르개 · 쪽수
+     ① 껍데기를 벗긴다, 손님 메뉴·마케팅 푸터는 render.js 에서 이미 빠졌고, 여기서는 폭을 넓힙니다
+     ② 차림표를 붙잡는다, 표를 아래로 훑는 동안 왼쪽 차림표가 따라옵니다
+     ③ 목록을 표로 바꾼다, 고정된 머리 · 검색 · 거르개 · 쪽수
    ========================================================================== */
 body.is-console{--container:1560px}
 body.is-console .container{padding-inline:clamp(20px,3vw,36px)}
@@ -3259,7 +3259,7 @@ body.is-console .site-header{position:sticky;top:0;z-index:60;background:var(--s
 body.is-console .main-nav{gap:18px;align-items:center;font-size:13.5px}
 body.is-console .main-nav a{color:var(--muted);font-weight:600}
 body.is-console .main-nav a:hover{color:var(--ink)}
-/* 좁은 화면에서는 콘솔에서도 서랍 메뉴다 — 위 줄이 파일 앞쪽(860px)의 세로 배치를 덮지 않게 */
+/* 좁은 화면에서는 콘솔에서도 서랍 메뉴다, 위 줄이 파일 앞쪽(860px)의 세로 배치를 덮지 않게 */
 @media (max-width:860px){
   body.is-console .main-nav{flex-direction:column;align-items:stretch;gap:0;font-size:1.05rem}
 }
@@ -3268,7 +3268,7 @@ body.is-console .main-nav a:hover{color:var(--ink)}
 .dash{padding-top:clamp(20px,2.4vw,30px)}
 .dash .dash-head{margin-bottom:18px}
 .dash .dash-title{font-size:clamp(1.25rem,2.2vw,1.55rem);font-weight:800}
-/* 차림표가 표를 따라 내려옵니다 — 40번째 줄에서 다른 탭으로 가려고 맨 위까지 올라가지 않게 */
+/* 차림표가 표를 따라 내려옵니다, 40번째 줄에서 다른 탭으로 가려고 맨 위까지 올라가지 않게 */
 @media (min-width:861px){
   .dash .console-side nav{position:sticky;top:calc(var(--header-h) + 18px)}
 }
@@ -3292,7 +3292,7 @@ body.is-console .main-nav a:hover{color:var(--ink)}
 /* ── 데이터 표 ────────────────────────────────────────────────────
    머리가 스크롤에 붙어 있어야 40번째 줄에서도 어느 칸이 무엇인지 압니다.
    줄 높이를 낮춰 한 화면에 더 담고, 누르는 자리는 줄 전체로 넓힙니다. */
-/* 겉상자에 overflow 를 주면 안 됩니다 — 그 순간 표 머리의 '붙어 있기' 가
+/* 겉상자에 overflow 를 주면 안 됩니다, 그 순간 표 머리의 '붙어 있기' 가
    화면이 아니라 그 상자에 묶여, 아래로 훑으면 머리가 같이 사라집니다.
    둥근 모서리는 상자를 자르는 대신 표 머리·바닥 칸에 직접 줍니다. */
 .dtable-wrap{border:1px solid var(--line);border-radius:12px;background:var(--surface)}
@@ -3311,12 +3311,12 @@ table.dtable tbody td{padding:11px 14px;border-bottom:1px solid var(--line-soft)
 table.dtable tbody tr:last-child td{border-bottom:0}
 table.dtable tbody tr:hover td{background:var(--bg)}
 table.dtable .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;width:1%}
-/* 순위·열람처럼 짧은 숫자 칸이 폭을 나눠 갖지 않게 — 순위 칸이 300px 로 늘어나 가게 이름이 가운데로 밀렸다 */
+/* 순위·열람처럼 짧은 숫자 칸이 폭을 나눠 갖지 않게, 순위 칸이 300px 로 늘어나 가게 이름이 가운데로 밀렸다 */
 table.dtable .rank{width:56px;text-align:center;padding-inline:8px}
 table.dtable .act{text-align:right;white-space:nowrap;width:1%}
 table.dtable .act form{display:inline-flex}
 table.dtable .act > * + *{margin-left:6px}
-/* 첫 칸은 그 줄이 무엇인지 — 굵게, 그리고 상세로 가는 길 */
+/* 첫 칸은 그 줄이 무엇인지, 굵게, 그리고 상세로 가는 길 */
 .dt-main{display:flex;align-items:center;min-height:24px;font-weight:700;color:var(--ink)}
 a.dt-main:hover{color:var(--brand-text);text-decoration:underline}
 .dt-sub{display:block;margin-top:2px;font-size:12.5px;color:var(--muted)}
@@ -3338,7 +3338,7 @@ a.dt-main:hover{color:var(--brand-text);text-decoration:underline}
 .pager .gap{border:0;background:none;min-width:16px;padding:0}
 
 @media (min-width:721px) and (max-width:900px){
-  .dtable-wrap{overflow-x:auto}   /* 이 구간에서만 — 여기서는 머리가 안 붙어도 줄이 몇 개 안 보인다 */
+  .dtable-wrap{overflow-x:auto}   /* 이 구간에서만, 여기서는 머리가 안 붙어도 줄이 몇 개 안 보인다 */
 }
 @media (max-width:720px){
   .tbar-count{margin-left:0;width:100%}
@@ -3352,11 +3352,11 @@ a.dt-main:hover{color:var(--brand-text);text-decoration:underline}
   table.dtable td[data-th]::before{content:attr(data-th) " ";color:var(--muted);font-size:12.5px}
 }
 
-/* ── 콘솔 안의 입력칸 —— 손님 화면과 같은 크기를 쓰면 안 됩니다 ─────────
+/* ── 콘솔 안의 입력칸 -- 손님 화면과 같은 크기를 쓰면 안 됩니다 ─────────
    손님용 폼은 휴대폰에서 엄지로 누르는 것이라 칸이 큽니다. 관리자는 데스크톱에서
    마우스와 탭키로 하루에 수십 번 칩니다. 같은 크기를 쓰면 '회원 추가' 폼 하나가
    화면 1,400px 을 먹고, 그 아래에 뭐가 있는지 보이지 않습니다.
-   휴대폰 폭에서는 원래 크기로 되돌립니다 — 거기서는 엄지로 누르는 게 맞습니다. */
+   휴대폰 폭에서는 원래 크기로 되돌립니다, 거기서는 엄지로 누르는 게 맞습니다. */
 @media (min-width:861px){
   .dash .stack-form{gap:12px}
   .dash .stack-form > label,
@@ -3367,7 +3367,7 @@ a.dt-main:hover{color:var(--brand-text);text-decoration:underline}
   .dash .form-two select{min-height:38px;height:38px;padding:0 11px;font-size:14px}
   .dash .stack-form textarea{font-size:14px;padding:9px 11px}
   .dash .form-two{gap:12px 16px}
-  /* 콘솔의 제출 단추는 폭을 다 먹지 않습니다 — 폼이 끝났다는 표시면 충분합니다 */
+  /* 콘솔의 제출 단추는 폭을 다 먹지 않습니다, 폼이 끝났다는 표시면 충분합니다 */
   .dash .stack-form .btn-block{display:inline-flex;width:auto;min-width:180px;align-self:flex-start}
   .dash .panel-hint{font-size:13px;line-height:1.55}
 }
@@ -3382,7 +3382,7 @@ a.dt-main:hover{color:var(--brand-text);text-decoration:underline}
   .tbar-search input{height:44px}
   .tbar-chip{height:44px;padding:0 14px}
   .dtable a.dt-main{min-height:44px}
-  /* input[type=text] 를 잡는 일반 규칙(26px)보다 좁아야 이긴다 — 태그까지 적는다 */
+  /* input[type=text] 를 잡는 일반 규칙(26px)보다 좁아야 이긴다, 태그까지 적는다 */
   input.due-amt{min-height:44px}
   .dash .inline-form input[type=month]{min-height:44px}
   .hot-all,.btn-linkish{min-height:44px}
@@ -3402,9 +3402,9 @@ a.dt-main:hover{color:var(--brand-text);text-decoration:underline}
 /* 데스크톱에서 '급한 일' 덩어리를 조인다.
    파랗게 키운 것은 눈에 띄게 하려던 것인데, 다섯 줄이 화면의 절반을 먹으면
    '급한 일' 이 아니라 '화면 전부' 가 됩니다. 크게 만드는 것과 눈에 띄는 것은 다릅니다.
-   휴대폰에서는 원래 크기를 씁니다 — 거기서는 한 번에 한 덩어리만 보입니다. */
+   휴대폰에서는 원래 크기를 씁니다, 거기서는 한 번에 한 덩어리만 보입니다. */
 @media (min-width:861px){
-  .home-sheet{background:none;padding:0}       /* 흰 카드 안의 파란 카드 — 겹상자를 하나 걷습니다 */
+  .home-sheet{background:none;padding:0}       /* 흰 카드 안의 파란 카드, 겹상자를 하나 걷습니다 */
   .hot{padding:16px 18px 6px}
   .hot-n{font-size:30px}
   .hot-h{padding-bottom:10px}
@@ -3436,12 +3436,12 @@ a.dt-main:hover{color:var(--brand-text);text-decoration:underline}
 .mini-edit > .mini-del{padding:12px 0 14px;border-top:1px solid var(--line-soft);margin-top:14px}
 .mini-edit .dtable-wrap{margin-bottom:10px}
 .mini-edit .dtable thead th{position:static}   /* 펼친 상자 안에서는 붙어 있을 필요가 없습니다 */
-/* 투표 카드 안의 고치기 서랍 — 카드 바닥에 붙습니다 (제목 줄이 따로 없어 여백만 맞춥니다) */
+/* 투표 카드 안의 고치기 서랍, 카드 바닥에 붙습니다 (제목 줄이 따로 없어 여백만 맞춥니다) */
 .poll-edit{margin-top:14px}
 .poll-edit > summary{padding:10px 14px}
 .poll-edit > summary .mini-edit-hint{margin-left:0}
 
-/* 문의함 — 안 읽은 것은 거르개에서도 눈에 띄어야 합니다 */
+/* 문의함, 안 읽은 것은 거르개에서도 눈에 띄어야 합니다 */
 .tbar-chip.is-alert{border-color:var(--wait-fg);color:var(--wait-fg)}
 .tbar-chip.is-alert.on{background:var(--wait-fg);border-color:var(--wait-fg);color:#fff}
 .inbox-msg{margin:14px 14px 4px;padding:12px 14px;background:var(--surface);border-radius:10px;
@@ -3449,7 +3449,7 @@ a.dt-main:hover{color:var(--brand-text);text-decoration:underline}
 .mini-edit > .form-two{margin:10px 14px 0}
 
 /* =========================================================================
-   홈 v5-b —— 색으로 채운 카드와 가로로 미는 줄
+   홈 v5-b -- 색으로 채운 카드와 가로로 미는 줄
    레퍼런스의 첫 구역이 하는 일은 셋이다: 사진 위·색 아래, 옆으로 걸침, 화살표.
    ========================================================================= */
 
@@ -3467,7 +3467,7 @@ a.dt-main:hover{color:var(--brand-text);text-decoration:underline}
 .rail-btn:hover:not(:disabled){border-color:var(--ink);color:var(--ink)}
 .rail-btn:disabled{opacity:.35;cursor:default}
 
-/* 흰 카드 —— 업종은 색이 아니라 작은 글자로 구분한다.
+/* 흰 카드 -- 업종은 색이 아니라 작은 글자로 구분한다.
    업종마다 색을 주면 한 화면에 색이 일곱 개가 되고, 정작 **상인회 브랜드색이 묻힌다.**
    상인회마다 자기 색을 고르는 서비스에서 그건 앞뒤가 안 맞는다.
    가게를 구분하는 것은 색이 아니라 사진과 이름이다. */
@@ -3488,18 +3488,18 @@ a.dt-main:hover{color:var(--brand-text);text-decoration:underline}
   .rail-nav{display:none}   /* 손가락으로 미는 화면에서는 화살표가 자리만 먹는다 */
 }
 @media (max-width:600px){
-  /* 앞쪽 600px 구간이 정해 둔 좁은 화면 값 — 위의 레일 규칙이 특정도로 덮으므로 여기서 다시 */
+  /* 앞쪽 600px 구간이 정해 둔 좁은 화면 값, 위의 레일 규칙이 특정도로 덮으므로 여기서 다시 */
   .sec-v5 .market-rail .market-body{padding:14px 14px 16px;min-height:104px}
   .sec-v5 .market-rail .market-thumb{aspect-ratio:1/1}
   .sec-v5 .market-rail .market-body h3 a{font-size:1.02rem}
 }
 
-/* 콘솔 머리말의 '홈페이지 보기' — 관리자가 가장 자주 누르는 것이라 글자 링크가 아니라 단추로 */
+/* 콘솔 머리말의 '홈페이지 보기', 관리자가 가장 자주 누르는 것이라 글자 링크가 아니라 단추로 */
 body.is-console .main-nav a.cnav-out{display:inline-flex;align-items:center;gap:6px;min-height:44px;
   padding:0 14px;border-radius:var(--r-pill);border:1px solid var(--line);
   background:var(--surface);color:var(--ink)!important;font-weight:600}
 body.is-console .main-nav a.cnav-out:hover{border-color:var(--ink);background:var(--surface-2)}
-/* 쪽 번호 — 세로가 34px 이라 손가락 기준(44px)에 못 미쳤다 (다른 세션이 패딩을 줄인 뒤 다시 걸렸다).
+/* 쪽 번호, 세로가 34px 이라 손가락 기준(44px)에 못 미쳤다 (다른 세션이 패딩을 줄인 뒤 다시 걸렸다).
    쪽 번호 마크업이 두 벌이다: 손님 화면은 .pg, 콘솔 표는 그냥 a/span. 둘 다 손가락으로 누른다. */
 @media (hover:none),(pointer:coarse){
   .pager .pg,.pager a,.pager span{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
@@ -3509,14 +3509,14 @@ body.is-console .main-nav a.cnav-out:hover{border-color:var(--ink);background:va
    우리 골목 이용권 (유어딜)
 
    유어딜은 우리 서비스가 아니라 나란히 선 다른 서비스입니다. 그래서 색을 상인회
-   브랜드색과 일부러 다르게 씁니다 — 상인회 색으로 칠하면 손님이 '상인회가 파는 것' 으로
+   브랜드색과 일부러 다르게 씁니다, 상인회 색으로 칠하면 손님이 '상인회가 파는 것' 으로
    읽고, 결제 사고가 났을 때 누구에게 말해야 하는지 헷갈립니다.
 
    그리고 이 섹션은 이용권이 하나도 없어도 비지 않습니다. 마지막 칸(사장님을 부르는 칸)이
    늘 있고, 0개면 그 칸 하나가 섹션 전체가 됩니다.
    ========================================================================== */
 /* --deal 은 테두리·강조선용입니다. 그 위에 흰 글씨를 얹으면 대비가 3.1:1 밖에 안 나와
-   본문 기준(4.5:1)에 못 미칩니다 — 글자가 올라가는 버튼은 --deal-btn(5.0:1) 을 씁니다. */
+   본문 기준(4.5:1)에 못 미칩니다, 글자가 올라가는 버튼은 --deal-btn(5.0:1) 을 씁니다. */
 :root{--deal:#FF5A3C; --deal-btn:#CC3A1D; --deal-ink:#B02D14; --deal-tint:#FFF1ED; --deal-line:#F6C9BC}
 .btn-deal{background:var(--deal-btn);color:#fff;border:0;font-weight:700}
 .btn-deal:hover{background:var(--deal-ink);color:#fff}
@@ -3528,7 +3528,7 @@ body.is-console .main-nav a.cnav-out:hover{border-color:var(--ink);background:va
 
 .deal-card{display:block;background:var(--surface);border:1px solid var(--line);
   border-radius:var(--r-lg);overflow:hidden;color:inherit}
-/* 떠오르지 않습니다 — 이 디자인 시스템의 카드는 마우스에 반응해 들리지 않습니다.
+/* 떠오르지 않습니다, 이 디자인 시스템의 카드는 마우스에 반응해 들리지 않습니다.
    테두리 색만 바뀝니다(눌리는 것이라는 신호는 그것으로 충분합니다). */
 a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .deal-thumb{display:block;width:100%;height:150px;object-fit:cover;background:var(--bg-alt)}
@@ -3542,9 +3542,9 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .deal-price b{color:var(--ink);font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
 .deal-price em{font-style:normal;font-size:13px;font-weight:800;color:var(--deal-ink)}
 
-/* 사장님을 부르는 칸 — 점선 테두리로 '아직 빈 자리' 임을 말합니다 */
+/* 사장님을 부르는 칸, 점선 테두리로 '아직 빈 자리' 임을 말합니다 */
 .deal-card.is-join{border:1.5px dashed var(--deal);background:var(--deal-tint)}
-/* 이용권이 아직 없을 때 — 지도 배너와 '사장님께' 카드를 나란히 한 띠로 (빈 상자 둘이 세로로 서지 않게) */
+/* 이용권이 아직 없을 때, 지도 배너와 '사장님께' 카드를 나란히 한 띠로 (빈 상자 둘이 세로로 서지 않게) */
 .deal-band{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:stretch}
 .section-deals .deal-band .map-banner{margin:0;height:100%;padding:28px;background:var(--brand-tint);border-color:transparent;box-shadow:none}
 .deal-band .mb-text strong{font-size:clamp(1.1rem,2vw,1.3rem)}
@@ -3569,7 +3569,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 
 /* ── 성과 화면 ────────────────────────────────────────────────────
    상인회가 총회에서 보여 주는 숫자입니다. 그래서 화면의 목적이 '분석' 이 아니라
-   '보여 주기' 입니다 — 큰 숫자 하나, 추이 한 줄, 사장님께 그대로 읽어 줄 표 하나. */
+   '보여 주기' 입니다, 큰 숫자 하나, 추이 한 줄, 사장님께 그대로 읽어 줄 표 하나. */
 .st-head{display:flex;align-items:flex-end;gap:clamp(20px,4vw,44px);flex-wrap:wrap;margin-bottom:26px}
 .st-big{flex:none}
 .st-big b{display:block;font-size:clamp(2.2rem,5vw,3rem);font-weight:800;letter-spacing:-.04em;
@@ -3580,14 +3580,14 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .st-down{color:var(--no-fg)}
 .st-flat,.st-new{color:var(--muted)}
 
-/* 추이 — 눈금도 범례도 없습니다. 여기서 읽을 것은 '늘고 있나' 하나뿐입니다 */
+/* 추이, 눈금도 범례도 없습니다. 여기서 읽을 것은 '늘고 있나' 하나뿐입니다 */
 .spark{flex:1 1 320px;min-width:0;display:flex;align-items:flex-end;gap:2px;height:72px}
 .spark-bar{flex:1;min-width:0;background:var(--brand);border-radius:2px 2px 0 0;opacity:.85}
 .spark-bar:hover{opacity:1}
 .spark-axis{flex-basis:100%;display:flex;justify-content:space-between;
   font-size:12px;color:var(--muted);margin-top:6px}
 
-/* 손님이 한 일 — 숫자가 먼저, 그 숫자가 무슨 뜻인지가 뒤 */
+/* 손님이 한 일, 숫자가 먼저, 그 숫자가 무슨 뜻인지가 뒤 */
 .st-acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 4px;padding:0;list-style:none}
 .st-acts li{display:flex;flex-direction:column;gap:3px;padding:14px 16px;
   background:var(--bg-alt);border-radius:var(--r-md)}
@@ -3601,7 +3601,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
   .spark{height:56px}
 }
 
-/* 회비 — 요약 두 칸과 기본 금액 한 줄. 표는 데이터 표(.dtable)를 그대로 씁니다. */
+/* 회비, 요약 두 칸과 기본 금액 한 줄. 표는 데이터 표(.dtable)를 그대로 씁니다. */
 .due-sum{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px}
 .due-set{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:16px}
 .due-set .mini-label{flex:0 0 auto}
@@ -3609,22 +3609,22 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .due-set .panel-hint{flex:1 1 260px;margin:0 0 4px}
 .due-form{display:inline-flex;align-items:center;gap:6px}
 .due-amt{width:104px;text-align:right}
-/* 독촉 보내기 — 장부 위에 붙는 한 덩어리. 못 보내는 이유까지 같은 상자 안에서 읽힌다 */
+/* 독촉 보내기, 장부 위에 붙는 한 덩어리. 못 보내는 이유까지 같은 상자 안에서 읽힌다 */
 .due-remind{margin:14px 0 4px;padding:14px;background:var(--bg-alt);border-radius:10px}
 .due-remind .panel-hint{margin:8px 0 0}
 .due-remind button[disabled]{opacity:.5;cursor:not-allowed}
 @media (max-width:520px){ .due-sum{grid-template-columns:minmax(0,1fr)} }
 
-/* 입력칸 밑 한 줄 안내 —— "몇 자리를 넣어야 하는지" 를 다 치기 전에 알려 준다.
+/* 입력칸 밑 한 줄 안내 -- "몇 자리를 넣어야 하는지" 를 다 치기 전에 알려 준다.
    처음 쓰는 분이 막히는 자리는 규칙을 모르는 곳이지, 규칙을 어긴 곳이 아니다.
    그래서 틀렸다고 빨갛게 막지 않고, 무엇이 남았는지·이 번호가 무엇에 쓰이는지를 말한다.
-   ⚠️ 색만으로 뜻을 전하지 않는다 — 글로 이미 다 말하고 색은 거들기만 한다(색맹·흑백 화면). */
+   ⚠️ 색만으로 뜻을 전하지 않는다, 글로 이미 다 말하고 색은 거들기만 한다(색맹·흑백 화면). */
 .field-help{display:block;margin-top:6px;font-size:.86rem;line-height:1.5;color:var(--muted)}
 .field-help-ok{color:var(--ok-fg)}
 .field-help-warn{color:var(--wait-fg)}
 
-/* 웹에서 찾은 사진 고르기 —— 격자로 늘어놓고 눌러서 고른다.
-   고른 것은 테두리로 표시한다. 색만으로 표시하면 색을 못 보는 분에게는 아무 표시도 없는 것과 같다 —
+/* 웹에서 찾은 사진 고르기 -- 격자로 늘어놓고 눌러서 고른다.
+   고른 것은 테두리로 표시한다. 색만으로 표시하면 색을 못 보는 분에게는 아무 표시도 없는 것과 같다,
    그래서 두께가 함께 바뀐다. */
 .pick-grid{list-style:none;margin:14px 0 0;padding:0;display:grid;
   grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:10px}
@@ -3633,11 +3633,11 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .pick-item img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
 .pick-item small{display:block;padding:5px 7px;font-size:.72rem;color:var(--muted);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* 네모 칸은 왼쪽 위에 얹는다 — 사진을 가리지 않으면서 눌린 것이 보여야 한다 */
+/* 네모 칸은 왼쪽 위에 얹는다, 사진을 가리지 않으면서 눌린 것이 보여야 한다 */
 .pick-item input{position:absolute;top:7px;left:7px;width:20px;height:20px;margin:0;cursor:pointer;accent-color:var(--brand)}
 /* 테두리는 라벨이 아니라 사진 위에 얹은 `.pick-ring` 이 그린다.
    예전에는 `.pick-item:has(input:checked)` 로 라벨에 직접 그렸는데, `:has()` 가 없는
-   파이어폭스 ESR(관공서·학교 PC 에 남아 있다)에서는 **체크해도 테두리가 안 생겼다** —
+   파이어폭스 ESR(관공서·학교 PC 에 남아 있다)에서는 **체크해도 테두리가 안 생겼다**,
    고른 사진이 눈에 안 보이니 같은 사진을 두 번 누르게 된다.
    체크박스 바로 뒤 형제로 두면 어느 브라우저에서나 걸린다(.day-pick 과 같은 방식). */
 .pick-ring{position:absolute;inset:0;border:2px solid var(--line-soft);border-radius:10px;
@@ -3645,30 +3645,30 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .pick-item:hover .pick-ring{border-color:var(--line)}
 .pick-item input:checked ~ .pick-ring{border-color:var(--brand)}
 .pick-item input:focus-visible ~ .pick-ring{outline:2px solid var(--brand);outline-offset:2px}
-/* 다섯 장을 다 고르면 나머지 칸이 잠긴다 — 잠긴 것은 흐리게 */
+/* 다섯 장을 다 고르면 나머지 칸이 잠긴다, 잠긴 것은 흐리게 */
 .pick-item input:disabled ~ *{opacity:.45}
 .pick-item input:disabled{cursor:default}
 .photo-pick .btn-block{margin-top:12px}
-/* 담은 사진 밑의 출처 한 줄 — 남의 사진임을 화면에서도 숨기지 않는다 */
+/* 담은 사진 밑의 출처 한 줄, 남의 사진임을 화면에서도 숨기지 않는다 */
 .shot-src{display:block;font-size:.72rem;color:var(--muted);margin-top:2px}
 .shot-src a{text-decoration:underline}
-/* 후보가 어느 지도에서 왔는지 — 카카오에 없는 가게가 흔해, 네이버에서 온 것을 구분해 보여 준다 */
+/* 후보가 어느 지도에서 왔는지, 카카오에 없는 가게가 흔해, 네이버에서 온 것을 구분해 보여 준다 */
 .place-src{display:inline-block;margin-top:3px;font-style:normal;font-size:.7rem;font-weight:600;
   color:var(--muted);background:var(--surface-2,#f1f2f4);border-radius:4px;padding:1px 6px}
 
-/* 사장님 사진 보내기 —— 폰으로 한 손에 들고 보는 화면. 단추가 크고 하나여야 한다.
+/* 사장님 사진 보내기 -- 폰으로 한 손에 들고 보는 화면. 단추가 크고 하나여야 한다.
    여기서 막히면 사진이 영영 안 모인다. 설명은 짧게, 누를 곳은 크게. */
 .file-drop-lg{padding:44px 20px;border-width:2px}
 .file-drop-lg .file-drop-text{font-size:1.15rem;font-weight:700;color:var(--ink)}
 .file-drop-lg .file-drop-text small{display:block;margin-top:8px;font-size:.88rem;font-weight:400;color:var(--muted)}
 
-/* 임원 전용 글 —— 지금 보는 글이 **회원들에게는 안 보인다**는 것을 쓰는 사람이 알아야 한다.
+/* 임원 전용 글 -- 지금 보는 글이 **회원들에게는 안 보인다**는 것을 쓰는 사람이 알아야 한다.
    모르면 공지를 임원 게시판에 써 놓고 "왜 아무도 안 보냐" 가 된다. */
 .board-only{display:inline-block;font-size:.72rem;font-weight:700;vertical-align:1px;
   color:var(--wait-fg);background:var(--wait-bg);border-radius:4px;padding:1px 6px;margin-right:2px}
 .post-only{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:9px 13px;border-radius:var(--r-sm,8px);
   font-size:.88rem;font-weight:600;color:var(--wait-fg);background:var(--wait-bg)}
-/* 공개 범위 고르기 — 라디오를 글자와 함께 큰 덩어리로 눌리게 (엄지로 누르는 화면) */
+/* 공개 범위 고르기, 라디오를 글자와 함께 큰 덩어리로 눌리게 (엄지로 누르는 화면) */
 .aud-pick{border:1px solid var(--line-soft);border-radius:var(--r-md);padding:12px 14px 6px;margin:0}
 .aud-pick legend{font-size:.86rem;font-weight:700;padding:0 4px}
 .aud-opt{display:flex;align-items:flex-start;gap:10px;padding:9px 2px;cursor:pointer;min-height:44px}
@@ -3677,11 +3677,11 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .aud-opt small{display:block;margin-top:2px;font-size:.82rem;color:var(--muted);line-height:1.5}
 
 /* =========================================================
-   디자인 시스템 v6 — 업무 콘솔 (레퍼런스: '회사를 소개해주세요' 입력 화면)
+   디자인 시스템 v6, 업무 콘솔 (레퍼런스: '회사를 소개해주세요' 입력 화면)
    ---------------------------------------------------------
    왼쪽에 '자동 입력', 오른쪽에 '또는 직접 입력'. 라벨은 14px 굵게에 필수/선택 칩.
    입력칸은 흰 바탕에 얇은 테두리 46px. 맨 아래에 '완성도' 카드와 큰 단추가 나란히.
-   크기·간격은 레퍼런스를 그대로 옮겼고, 색만 상인회 브랜드색을 쓴다 —
+   크기·간격은 레퍼런스를 그대로 옮겼고, 색만 상인회 브랜드색을 쓴다,
    상인회마다 자기 색을 고르는 서비스에서 콘솔만 남의 파랑이면 앞뒤가 안 맞는다.
    앞선 v3 규칙보다 뒤에 있어 캐스케이드로 이긴다. 공개 화면(.dash 밖)은 건드리지 않는다.
    ========================================================= */
@@ -3703,7 +3703,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .dash .col-head .ai{font-size:11px;font-weight:700;color:var(--brand-text);background:var(--brand-tint);border-radius:6px;padding:2px 7px;margin-left:2px}
 .dash .col-sub{font-size:13px;color:var(--muted);margin:0 0 16px;line-height:1.55}
 
-/* 자동 입력 상자 — 레퍼런스의 '소개서 업로드' 카드. 브랜드 옅은 바탕에 얇은 브랜드 테두리 */
+/* 자동 입력 상자, 레퍼런스의 '소개서 업로드' 카드. 브랜드 옅은 바탕에 얇은 브랜드 테두리 */
 .dash .auto-box{background:var(--brand-tint);border:1px solid var(--brand-100);border-radius:8px;padding:14px 16px}
 .dash .auto-box .place-find{display:flex;gap:8px;align-items:center}
 .dash .auto-box .place-find input{flex:1;min-width:0;background:var(--surface)}
@@ -3733,7 +3733,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
    같은 화면 폭에서 두 벌이 싸우지 않게 여기서 한 번만 정한다. */
 .dash .stack-form input[type="text"],.dash .stack-form input[type="tel"],.dash .stack-form input[type="email"],.dash .stack-form input[type="url"]{min-height:46px}
 
-/* 초록 확인 상자 — 레퍼런스의 '충분한 정보!' */
+/* 초록 확인 상자, 레퍼런스의 '충분한 정보!' */
 .dash .hint-ok{display:flex;align-items:center;gap:8px;background:var(--ok-bg);color:var(--ok-fg);border-radius:8px;padding:12px 14px;font-size:13px;font-weight:600;margin-top:12px}
 .dash .field-help{font-size:12px}
 
@@ -3754,7 +3754,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .dash .btn-cta:hover{background:var(--brand-800)}
 .dash .btn-cta svg{width:18px;height:18px}
 
-/* 가게 편집 화면 — 넓은 모니터에서 입력칸이 화면 끝까지 늘어나면 눈이 왕복해야 해서 읽기 힘들다.
+/* 가게 편집 화면, 넓은 모니터에서 입력칸이 화면 끝까지 늘어나면 눈이 왕복해야 해서 읽기 힘들다.
    읽는 폭(860px)으로 묶고, 짧은 값은 두 칸, 긴 값은 한 칸에 둔다. */
 .dash .biz-edit{max-width:860px}
 .dash .biz-form .biz-find{margin-bottom:6px}
@@ -3784,7 +3784,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .dash .done-gaps li{display:flex;gap:6px;align-items:flex-start}
 .dash .done-gaps li::before{content:"·";color:var(--wait);font-weight:700}
 .dash .done-gaps b{color:var(--ink-soft);font-weight:600}
-/* 라벨은 grid 라 자식마다 줄이 갈린다 — 칩이 제 줄을 통째로 먹어 막대가 됐다.
+/* 라벨은 grid 라 자식마다 줄이 갈린다, 칩이 제 줄을 통째로 먹어 막대가 됐다.
    콘솔에서는 라벨을 블록으로 두고 글자·칩은 한 줄, 입력칸은 그 밑에 온다 (레퍼런스와 같다). */
 .dash .stack-form label{display:block}
 .dash .stack-form label > input,.dash .stack-form label > select,.dash .stack-form label > textarea{display:block;width:100%;margin-top:8px}
@@ -3793,46 +3793,46 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .dash .stack-form label > .field-help{margin-top:6px}
 
 /* 비밀번호를 그 자리에서 정하는 한 줄 폼 (표 칸 안에 들어간다).
-   임시 비밀번호는 화면에 딱 한 번 뜨고, 그 줄을 놓치면 다시 발급해야 한다 —
+   임시 비밀번호는 화면에 딱 한 번 뜨고, 그 줄을 놓치면 다시 발급해야 한다,
    회장님이 전화로 불러 줄 값을 미리 정하는 편이 실제로 훨씬 덜 꼬인다. */
 /* `.actions-cell>form{display:inline-block}`(0,2,0) 이 더 무거워 그냥 `.pw-set` 으로는
-   안 먹는다 — 표 칸 안쪽을 같은 무게로 한 번 더 짚는다. 이 파일에서 세 번째 겪는 일이라
+   안 먹는다, 표 칸 안쪽을 같은 무게로 한 번 더 짚는다. 이 파일에서 세 번째 겪는 일이라
    측정으로 확인하고 적는다(브라우저가 고른 display 를 직접 읽어 봤다). */
 .pw-set,
 .actions-cell>form.pw-set{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0}
 .pw-set input[type=password]{flex:1 1 220px;min-width:0;width:auto}
 .pw-set .btn{flex:none}
-/* 아이디(이메일)는 전화로 불러 주는 값이다 — 붙어 보이면 잘못 읽는다 */
+/* 아이디(이메일)는 전화로 불러 주는 값이다, 붙어 보이면 잘못 읽는다 */
 .id-cell{font-size:13px;letter-spacing:.01em;word-break:break-all;user-select:all}
 
-/* 패널 맨 아래의 조용한 스위치 — "이 화면은 우리한테 필요 없다" 를 그 자리에서 말한다.
+/* 패널 맨 아래의 조용한 스위치, "이 화면은 우리한테 필요 없다" 를 그 자리에서 말한다.
    눈에 띄면 실수로 눌리고, 너무 숨으면 못 찾는다. 그래서 표 아래 한 줄이다. */
 .panel-foot-act{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);text-align:right}
 
-/* 손님 화면 위의 '고치러 가기' — 관리자·사장님에게만 그려진다.
+/* 손님 화면 위의 '고치러 가기', 관리자·사장님에게만 그려진다.
    손님 눈에는 이 줄이 서버에서부터 없다. 그러니 여기서는 조용하기만 하면 된다. */
 .owner-edit{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:14px 0 0}
 /* 히어로 안의 단추는 폭을 꽉 채우게 돼 있다(.biz-actions 기준). 이 줄은 안내에 가까우니
-   글자 크기만큼만 차지한다 — 안 그러면 '고치기' 가 화면에서 제일 큰 단추가 된다. */
+   글자 크기만큼만 차지한다, 안 그러면 '고치기' 가 화면에서 제일 큰 단추가 된다. */
 .owner-edit > .btn{flex:none;width:auto}
 .owner-edit-why{font-size:13px;color:var(--muted)}
 
-/* 지도와 아직 연결되지 않은 가게 — 사진을 가져올 수 없으니 '연결하러 가는 길' 을 준다 */
+/* 지도와 아직 연결되지 않은 가게, 사진을 가져올 수 없으니 '연결하러 가는 길' 을 준다 */
 .ask-place.is-off{padding:12px 0 0;border-top:1px dashed var(--line);margin-top:10px}
 
 /* 회원 추가는 '지도에서 고르기' 로 시작한다.
    한 번 고르면 업체명·업종·주소·전화·좌표에 더해 **지도 연결**까지 함께 남고,
    그래야 나중에 지도 사진 가져오기·지도 노출이 전부 열린다. 그래서 그것을 1단계로 둔다.
-   고르기 전에는 2단계(연락처)를 흐리게 두어 순서를 눈으로 알린다 — 막지는 않는다.
+   고르기 전에는 2단계(연락처)를 흐리게 두어 순서를 눈으로 알린다, 막지는 않는다.
    자바스크립트가 죽었거나 지도에 없는 가게일 때 길이 끊기면 안 되기 때문이다. */
 .is-funnel{opacity:.55;transition:opacity .18s}
 .auto-box[data-place-done] ~ .is-funnel,
 .is-funnel:focus-within{opacity:1}
-/* `:has()` 는 쓰지 않는다 — 파이어폭스 ESR(관공서·학교 PC 에 남아 있다)에서 안 돈다.
+/* `:has()` 는 쓰지 않는다, 파이어폭스 ESR(관공서·학교 PC 에 남아 있다)에서 안 돈다.
    직접 적기로 들어간 사람은 칸을 누르는 순간 :focus-within 으로 또렷해진다. */
 .funnel-step2{margin-top:20px}
 
-/* 130곳을 채워 넣는 화면이다. '무엇이 남았나' 가 맨 위에 있어야 한다 —
+/* 130곳을 채워 넣는 화면이다. '무엇이 남았나' 가 맨 위에 있어야 한다,
    예전에는 같은 내용이 폼 맨 아래에만 있어, 알려면 다 지나쳐 내려가야 했다. */
 .biz-todo{border-left:3px solid var(--brand)}
 .biz-todo.is-done{border-left-color:var(--ok-fg)}
@@ -3842,11 +3842,11 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .todo-list li::before{content:"";position:absolute;left:2px;top:.5em;width:7px;height:7px;
   border-radius:50%;background:var(--brand);opacity:.5}
 .biz-left{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-/* 저장과 '저장하고 다음 가게' 를 나란히 — 좁은 화면에서는 아래로 접힌다 */
+/* 저장과 '저장하고 다음 가게' 를 나란히, 좁은 화면에서는 아래로 접힌다 */
 .finish-acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 
 /* ==========================================================================
-   v7 콘솔 — 대기업 관리 화면의 밀도
+   v7 콘솔, 대기업 관리 화면의 밀도
    v6(레퍼런스 폼)까지는 "한 화면 = 한 폼" 이라 여백을 넉넉히 뒀는데, 실제 콘솔은
    가운데 정렬 컨테이너 때문에 1366px 화면의 절반이 회색으로 비고, 입력칸 한 줄이
    46px, 단추가 전체 폭이라 스크롤을 두 번 넘겨야 다음 구역이 보였다.
@@ -3866,7 +3866,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
     min-height:calc(100vh - 64px)}
   .dash-shell .console-grid{display:contents}
   .dash-shell > .container > *,.dash-shell .console-main{grid-column:2;min-width:0}
-  /* 머리말도 sticky 라 top:0 이면 첫 항목이 머리말 밑에 숨는다 — 머리말 높이만큼 내려 붙인다 */
+  /* 머리말도 sticky 라 top:0 이면 첫 항목이 머리말 밑에 숨는다, 머리말 높이만큼 내려 붙인다 */
   .dash-shell .console-side{grid-column:1;grid-row:1/span 8;position:sticky;top:var(--header-h);align-self:start;max-height:calc(100dvh - var(--header-h));overflow:auto;
     background:none;border:0;padding:14px 12px 24px}
   .dash-shell > .container > .dash-head{margin:0;padding:12px 28px;background:var(--surface);border-bottom:1px solid var(--line-soft);align-items:center;min-height:56px}
@@ -3888,7 +3888,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
   .dash-shell .console-side .side-ext{font-size:13px;color:var(--muted)}
 }
 
-/* 구역 카드 — 모든 콘솔 화면 */
+/* 구역 카드, 모든 콘솔 화면 */
 .dash .panel,.dash details.panel{background:var(--surface);border:1px solid var(--line-soft);border-radius:8px;padding:16px 20px 18px;margin:0 0 12px;box-shadow:none}
 @media (max-width:900px){ .dash .panel,.dash details.panel{padding:16px} }
 .dash .panel-title{font-size:15px;font-weight:700;letter-spacing:-.01em;margin-bottom:4px}
@@ -3896,17 +3896,17 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .dash .panel-head .panel-title{margin-bottom:0}
 .dash .panel-hint{font-size:12.5px;line-height:1.55;color:var(--muted);margin:0 0 12px;max-width:none}
 /* 접힌 판이 위아래 여백 0 이라 글자 한 줄짜리 띠로 눌려 있었다. 그러면 "이걸 눌러야
-   하나, 그냥 제목인가" 가 구분되지 않는다 — 실제로 그 질문을 받았다.
+   하나, 그냥 제목인가" 가 구분되지 않는다, 실제로 그 질문을 받았다.
    접혔든 펼쳐졌든 같은 카드로 보이게 하고, 오른쪽에 펼침 표시를 둔다. */
 .dash details.panel:not([open]){padding:14px 20px;margin-bottom:12px}
 .dash details.panel:not([open]) + details.panel{border-top:1px solid var(--line-soft)}
 .dash details.panel > summary.panel-title{display:flex;align-items:center;gap:10px;cursor:pointer;
   list-style:none;margin:0;padding:2px 0}
 .dash details.panel > summary.panel-title::-webkit-details-marker{display:none}
-/* 무엇이 들어 있는지 접힌 채로도 한 줄 읽히게 — 열어 봐야 아는 제목은 안 여는 제목이 된다 */
+/* 무엇이 들어 있는지 접힌 채로도 한 줄 읽히게, 열어 봐야 아는 제목은 안 여는 제목이 된다 */
 .dash .panel-sub{flex:1;min-width:0;font-size:12.5px;font-weight:500;color:var(--muted);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* 펼침 표시는 접힌 판(계약서 화면)과 접히는 걸음(사진 모으기)이 함께 쓴다 —
+/* 펼침 표시는 접힌 판(계약서 화면)과 접히는 걸음(사진 모으기)이 함께 쓴다,
    한쪽에만 걸어 두면 다른 쪽에서 "펼치기접기" 가 나란히 나온다(실제로 그랬다). */
 .dash details.panel > summary.panel-title .fold-cue,
 .dash .fold-step > summary .fold-cue{flex:none;display:inline-flex;align-items:center;gap:4px;
@@ -3925,7 +3925,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .dash .dash-grid{gap:12px}
 .dash .badge{font-size:11.5px;padding:2px 7px;border-radius:4px}
 
-/* 현황 탭 — 할 일 상자의 밀도는 마우스 화면에서만 조인다 (휴대폰은 640px 구간의 엄지 기준) */
+/* 현황 탭, 할 일 상자의 밀도는 마우스 화면에서만 조인다 (휴대폰은 640px 구간의 엄지 기준) */
 .dash .home-sheet{background:none}
 @media (min-width:641px){
   .dash .home-sheet{padding:0;border-radius:0}
@@ -3973,7 +3973,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 }
 .dash .table-scroll{margin:0}
 
-/* 단추·입력 — 마우스 화면 */
+/* 단추·입력, 마우스 화면 */
 @media (min-width:861px){
   .dash .btn{min-height:34px;font-size:13px;padding:0 12px;border-radius:6px}
   .dash .btn-sm{min-height:30px;font-size:12.5px;padding:0 10px}
@@ -4009,11 +4009,11 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
   .dash .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .dash .home-grid{grid-template-columns:minmax(0,1fr)}
 }
-/* 폼은 grid 라 직계 단추가 전체 폭으로 늘어난다 — 마우스 화면에서는 폼 끝의 표시면 된다 */
+/* 폼은 grid 라 직계 단추가 전체 폭으로 늘어난다, 마우스 화면에서는 폼 끝의 표시면 된다 */
 @media (min-width:861px){
   .dash .stack-form > .btn,.dash .stack-form > form > .btn{justify-self:start;min-width:160px}
 }
-/* 왼쪽 메뉴 아이콘 크기는 화면 폭과 무관하다 — 휴대폰 가로 탭줄에서 24px 로 커져 글자가 줄바꿈됐다 */
+/* 왼쪽 메뉴 아이콘 크기는 화면 폭과 무관하다, 휴대폰 가로 탭줄에서 24px 로 커져 글자가 줄바꿈됐다 */
 .dash .console-side a svg{width:16px;height:16px;flex:none}
 .dash .console-side a{white-space:nowrap}
 @media (max-width:860px){
@@ -4022,11 +4022,11 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 }
 
 /* ==========================================================================
-   홈 v6 — 공개 홈을 콘솔과 같은 언어로
+   홈 v6, 공개 홈을 콘솔과 같은 언어로
    회색 바탕 위 흰 카드(1px 테두리 · 12px 라운드), 굵은 제목 + 회색 부제,
    칩은 알약이 아니라 6px 태그, 입력칸 46px 흰 바탕, 큰 단추 10px 라운드.
-   색은 상인회 브랜드색(토큰)을 그대로 쓴다 — 프리셋을 바꾸면 여기도 따라간다.
-   히어로에 사진·영상을 올린 상인회(.has-photo)는 사진 히어로를 그대로 둔다 —
+   색은 상인회 브랜드색(토큰)을 그대로 쓴다, 프리셋을 바꾸면 여기도 따라간다.
+   히어로에 사진·영상을 올린 상인회(.has-photo)는 사진 히어로를 그대로 둔다,
    카드 히어로는 사진이 없을 때의 모양이다.
    ========================================================================== */
 .hero-pro:not(.has-photo){background:transparent;padding:28px 0 8px}
@@ -4046,7 +4046,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 /* 구역 머리: 굵은 제목 + 회색 부제, 아래 선 없음 */
 .sec-v5 .section-head.head-row{border-bottom:0;padding-bottom:0;margin-bottom:16px}
 .sec-v5 .head-row .section-title{font-weight:700;letter-spacing:-.02em;color:var(--ink)}
-/* 크기·간격은 마우스 화면에서만 — 휴대폰 값은 앞의 640px 구간이 정한다 */
+/* 크기·간격은 마우스 화면에서만, 휴대폰 값은 앞의 640px 구간이 정한다 */
 @media (min-width:641px){
   .sec-v5{padding-block:26px}
   .sec-v5.section-sub,.sec-v5.section-note{padding-block:22px}
@@ -4078,7 +4078,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 }
 .sec-v5 .uc-body time{font-size:12px;color:var(--muted)}
 .sec-v5 .rail-btn{border-radius:8px;border:1px solid var(--line);background:var(--surface)}
-/* 마무리(가입) 카드는 브랜드색 카드 그대로 둔다 — 흰 카드로 바꾸면 흰 글자가 사라진다(실측 대비 1:1) */
+/* 마무리(가입) 카드는 브랜드색 카드 그대로 둔다, 흰 카드로 바꾸면 흰 글자가 사라진다(실측 대비 1:1) */
 .sec-v5 .notice-list li{font-size:15px}
 @media (min-width:601px){ .sec-v5 .contact-card{padding:20px 22px} }
 @media (max-width:640px){
@@ -4116,17 +4116,17 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .foot-logo{flex:none;display:inline-flex;align-items:center;background:#fff;border-radius:8px;padding:8px 12px}
 .foot-logo img{display:block;width:auto;height:44px;max-width:240px}
 @media (max-width:640px){ .foot-logo img{height:36px} }
-/* 가로형 로고를 머리말 왼쪽 위에 그대로 — 글자(금색)가 읽히려면 36px 은 되어야 한다 */
+/* 가로형 로고를 머리말 왼쪽 위에 그대로, 글자(금색)가 읽히려면 36px 은 되어야 한다 */
 .brand-logo-wide{display:block;height:44px;width:auto;max-width:min(60vw,280px);object-fit:contain}
 @media (max-width:640px){ .brand-logo-wide{height:34px} }
 
 /* ==========================================================================
-   공개 목록 화면 (게시판·공지·투표·지도) — A안 「정돈」
+   공개 목록 화면 (게시판·공지·투표·지도), A안 「정돈」
    지금까지 이 네 화면은 글쓰기 폼이 목록보다 먼저 나와 화면을 다 먹었고,
    빈 상태는 회색 글씨 한 줄이라 "무엇을 어떻게 올리는지" 를 아무도 알 수 없었다.
    내용이 짧으면 바닥글이 화면 한가운데로 떠올라 페이지가 덜 만들어진 것처럼 보였다.
    · 글쓰기는 접어 두고 단추 하나로 (목록이 먼저)
-   · 빈 자리는 제 몫을 하는 안내 카드 — 무엇을 올리면 되는지까지 적는다
+   · 빈 자리는 제 몫을 하는 안내 카드, 무엇을 올리면 되는지까지 적는다
    · 본문이 짧아도 화면을 채운다
    ========================================================================== */
 .pubpage{padding-block:32px 56px;min-height:calc(100dvh - var(--header-h) - 260px)}
@@ -4139,7 +4139,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .pg-tools .srch input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:8px;
   padding:0 14px;font-size:14px;background:var(--surface);color:var(--ink)}
 
-/* 접히는 글쓰기 — 열기 전에는 한 줄 */
+/* 접히는 글쓰기, 열기 전에는 한 줄 */
 .fold-write{border:1px solid var(--line-soft);border-radius:12px;background:var(--surface);margin-bottom:16px}
 .fold-write > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;
   padding:14px 18px;font-size:14px;font-weight:700;color:var(--brand-text);min-height:48px}
@@ -4149,7 +4149,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .fold-write[open] > summary::before{content:"−"}
 .fold-write .fold-body{padding:18px}
 
-/* 빈 상태 — 회색 한 줄 대신 안내 카드 */
+/* 빈 상태, 회색 한 줄 대신 안내 카드 */
 .empty-card{border:1px dashed var(--line);border-radius:12px;background:var(--surface);
   padding:44px 24px;text-align:center;margin:0}
 .empty-card .ec-ico{width:48px;height:48px;margin:0 auto 14px;display:grid;place-items:center;
@@ -4159,7 +4159,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .empty-card p{font-size:14px;color:var(--muted);line-height:1.65;margin:0 auto 18px;max-width:44ch}
 .pubpage .grow{flex:1 1 auto}
 
-/* 지도 — 키가 없어도 '지도 화면' 으로 읽히게 골목과 위치를 그려 둔다 */
+/* 지도, 키가 없어도 '지도 화면' 으로 읽히게 골목과 위치를 그려 둔다 */
 .mapbox{position:relative;border:1px solid var(--line-soft);border-radius:12px;overflow:hidden;
   margin:0 0 16px;background:var(--bg-alt);height:clamp(260px,42vh,400px)}
 .mapbox svg{width:100%;height:100%;display:block}
@@ -4179,7 +4179,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
   .pg-title{font-size:22px}
   .empty-card{padding:32px 18px}
 }
-/* 접히는 '더 적기' — 꼭 필요한 칸만 보이고 나머지는 눌러야 나온다 */
+/* 접히는 '더 적기', 꼭 필요한 칸만 보이고 나머지는 눌러야 나온다 */
 .dash .more-fields{border-top:1px solid var(--line-soft);padding-top:12px}
 .dash .more-fields > summary{list-style:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--brand-text);min-height:32px;display:flex;align-items:center}
 .dash .more-fields > summary::-webkit-details-marker{display:none}
@@ -4188,7 +4188,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .dash .more-fields .more-body{display:grid;gap:12px;margin-top:12px}
 
 /* ==========================================================================
-   홈페이지 구성 편집 — 한 구역이 한 줄
+   홈페이지 구성 편집, 한 구역이 한 줄
    예전에는 열여섯 구역의 입력칸이 한꺼번에 펼쳐져 화면이 8,000px 을 넘었다.
    무엇을 고치는 중인지 알 수 없고, 순서 단추는 오른쪽 끝에서 겹쳐 보였다.
    켜고 끄기와 순서는 줄에서 바로, 문구는 그 줄을 열어야 나온다.
@@ -4214,9 +4214,9 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
   border-radius:6px;color:var(--muted);font-size:10px;line-height:1;cursor:pointer;padding:0}
 .dash .layout-move .move-btn:hover{border-color:var(--line);color:var(--ink)}
 .dash .layout-row .layout-fields{margin:0;padding:14px 16px 16px;gap:12px}
-/* 꺼진 구역은 한눈에 — 목록에서 켜진 것만 훑을 수 있어야 한다 */
+/* 꺼진 구역은 한눈에, 목록에서 켜진 것만 훑을 수 있어야 한다 */
 /* 꺼 둔 구역은 한눈에 흐려 보여야 한다. `:has()` 로 스위치 상태를 거슬러 읽던 것을
-   줄 자체의 `is-off` 로 바꿨다 — 파이어폭스 ESR 에서는 `:has()` 가 없어 꺼 둔 줄과
+   줄 자체의 `is-off` 로 바꿨다, 파이어폭스 ESR 에서는 `:has()` 가 없어 꺼 둔 줄과
    켜 둔 줄이 똑같아 보였다. 서버가 저장된 상태로 처음 찍고, 스위치를 누르면
    layout-editor.js 가 '켜짐/꺼짐' 글자와 함께 이 클래스도 바꾼다. */
 .dash .layout-row.is-off > .layout-row-head{background:var(--bg-alt)}
@@ -4229,15 +4229,15 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
   .dash .layout-move .move-btn{width:36px;height:36px}
 }
 
-/* 여러 줄 고르기 — 표 위 도구줄 */
-/* 이 도구줄은 콘솔 안에서만 쓰지 않는다 — 공개 공지 화면에서 관리자가
+/* 여러 줄 고르기, 표 위 도구줄 */
+/* 이 도구줄은 콘솔 안에서만 쓰지 않는다, 공개 공지 화면에서 관리자가
    그 자리에서 바로 고르고 지운다. 그래서 .dash 울타리를 두지 않는다. */
 .pick-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin:0 0 10px;
   background:var(--bg-alt);border:1px solid var(--line-soft);border-radius:8px}
 .pick-bar.has-sel{background:var(--brand-tint);border-color:var(--brand-100)}
 .pick-all{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink)}
 /* 이름을 .bulk-count 로 두면 발송 진행 표시(.bulk-count)의 아래 여백 12px 을 물려받아
-   가운데 정렬에서 6px 위로 떠오른다 — .bulk-bar 때와 같은 이름 충돌이라 이름을 갈랐다.
+   가운데 정렬에서 6px 위로 떠오른다, .bulk-bar 때와 같은 이름 충돌이라 이름을 갈랐다.
    margin 을 0 으로 못 박아, 뒤에 또 겹치는 규칙이 생겨도 줄이 어긋나지 않게 한다. */
 .pick-count{margin:0 auto 0 0;font-size:12.5px;font-weight:700;color:var(--muted)}
 .pick-bar.has-sel .pick-count{color:var(--brand-text)}
@@ -4259,9 +4259,9 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dash .notice-table .mini-edit-hint{flex:none;font-size:12px;color:var(--brand-text);font-weight:600}
 .dash .notice-table .mini-edit[open]{padding-bottom:8px}
-/* 손가락·마우스 과녁 24px (WCAG 2.5.8) — 표에서 여러 줄 고르는 체크 상자와 켜고 끄기 스위치 */
+/* 손가락·마우스 과녁 24px (WCAG 2.5.8), 표에서 여러 줄 고르는 체크 상자와 켜고 끄기 스위치 */
 /* 고르기 네모칸은 감싼 이름표가 아니라 네모 자체도 보여야 누를 곳으로 읽힌다.
-   공개 공지 목록에는 .notice-table 이 없으므로 .rowpick 으로도 잡는다 — 안 그러면
+   공개 공지 목록에는 .notice-table 이 없으므로 .rowpick 으로도 잡는다, 안 그러면
    브라우저 기본 13px 로 남아, 과녁은 넉넉해도 눈에는 점처럼 보인다. */
 .dash .notice-table input[type=checkbox],
 .rowpick input[type=checkbox],
@@ -4272,7 +4272,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
    네모칸보다 작으면 오히려 과녁이 줄어드니 최소 높이를 함께 준다. */
 .rowpick{display:flex;align-items:center;justify-content:center;min-height:24px;cursor:pointer}
 
-/* 공개 공지 목록에서 관리자가 고를 때 — 줄 앞에 고르기 칸이 하나 붙는다.
+/* 공개 공지 목록에서 관리자가 고를 때, 줄 앞에 고르기 칸이 하나 붙는다.
    손님 화면에는 이 칸 자체가 그려지지 않으므로 목록 모양은 지금 그대로다. */
 .notice-list .has-pick{display:flex;align-items:stretch;gap:2px}
 .notice-list .has-pick > .rowpick{flex:none;width:44px;border-bottom:1px solid var(--line-soft)}
@@ -4280,23 +4280,23 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .notice-list.list-pick{padding-left:0}
 .dash .layout-row-head .switch{min-width:44px;min-height:26px;display:inline-flex;align-items:center}
 .dash .layout-row-head .switch .track{width:34px;height:20px}
-/* 200% 확대에서 표가 가로로 밀지 않게 — 좁아지면 표만 스스로 스크롤한다 */
+/* 200% 확대에서 표가 가로로 밀지 않게, 좁아지면 표만 스스로 스크롤한다 */
 .dash .table-scroll{overflow-x:auto;max-width:100%}
 .dash .notice-table{min-width:0}
 @media (min-width:861px){ .dash .notice-table{min-width:480px} }
 /* 두 기둥 격자는 칸이 스스로 줄어들 수 있어야 한다.
-   `1fr` 은 `minmax(auto,1fr)` 이라 안쪽 내용의 최소 너비가 바닥이 된다 — 글자를 200% 로
+   `1fr` 은 `minmax(auto,1fr)` 이라 안쪽 내용의 최소 너비가 바닥이 된다, 글자를 200% 로
    키우면 그 바닥이 화면보다 넓어져 페이지 전체가 가로로 밀린다(저시력 이용자의 기본 설정). */
 .dash .dash-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .dash .dash-grid > *{min-width:0}
-/* 위 795줄의 `@media (max-width:960px)` 가 정한 한 기둥과 같은 폭을 쓴다 —
+/* 위 795줄의 `@media (max-width:960px)` 가 정한 한 기둥과 같은 폭을 쓴다,
    여기서 폭을 달리 잡으면 901~960px 구간만 두 기둥이 되어 의도가 갈린다. */
 @media (max-width:960px){ .dash .dash-grid{grid-template-columns:minmax(0,1fr)} }
 
 /* ── 손가락으로 누르는 화면의 과녁 ─────────────────────────────────────────
    손님과 40~60대 사장님이 휴대폰으로 여는 화면이다. 마우스 기준(24px)으로는
    눌리기는 해도 자주 빗나간다. 자주 누르는 조작칸을 44px 로 올린다.
-   글 안에 섞인 링크(개인정보처리방침 등)는 그대로 둔다 — 문장 속 링크를 키우면
+   글 안에 섞인 링크(개인정보처리방침 등)는 그대로 둔다, 문장 속 링크를 키우면
    줄 간격이 무너지고, 기준에서도 예외다. */
 @media (max-width:860px),(hover:none),(pointer:coarse){
   .chip-filter,.cat-tab{min-height:44px;display:inline-flex;align-items:center}
@@ -4306,7 +4306,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
   .fold-write > summary{min-height:52px}
   .pg-tools .srch input,.pg-tools .srch .btn{min-height:48px}
   .pg-head .btn{min-height:44px}
-  /* 폼을 마무리하는 단추가 40px 이었다 — 등록·투표 시작·저장처럼 한 번에 되어야 하는 조작이다.
+  /* 폼을 마무리하는 단추가 40px 이었다, 등록·투표 시작·저장처럼 한 번에 되어야 하는 조작이다.
      좁은 화면에서는 btn-sm 도 44px 로 올린다(넓은 화면의 촘촘함은 그대로 둔다). */
   .btn,.btn-sm,.btn-outline.btn-xs,.btn-outline.btn-sm,.hot-names a{min-height:44px}
   details > summary.panel-title,.mini-edit > summary,.poll-edit > summary,.totp-login > summary{min-height:44px;display:flex;align-items:center}
@@ -4318,12 +4318,12 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
   .dash .stack-form select,.dash .stack-form textarea,
   .dash .form-two input:not([type=checkbox]):not([type=radio]),
   .dash .form-two select{min-height:44px}
-  /* 홈 구성 편집의 문구 칸은 .stack-form 이 아니라 .layout-fields 안에 있다 —
+  /* 홈 구성 편집의 문구 칸은 .stack-form 이 아니라 .layout-fields 안에 있다,
      선택 상자가 19px 이라 휴대폰에서 거의 눌리지 않았다 */
   .dash .layout-fields input:not([type=checkbox]):not([type=radio]):not([type=file]),
   .dash .layout-fields select,.dash .layout-fields textarea{min-height:44px}
   .dash .notice-table input[type=checkbox],.rowpick input[type=checkbox],.pick-all input[type=checkbox]{width:26px;height:26px}
-  /* 네모칸 자체는 26px 로 둔다 — 표 안에서 44px 네모는 줄을 밀어낸다. 대신 감싼 이름표를
+  /* 네모칸 자체는 26px 로 둔다, 표 안에서 44px 네모는 줄을 밀어낸다. 대신 감싼 이름표를
      44px 로 키워, 글자든 네모든 어디를 눌러도 켜지게 한다. */
   .dash label.check,label.pick-all,label.rowpick{min-height:44px}
   /* 표의 고르기 칸은 세로뿐 아니라 가로도 44px 이 되게 칸 여백을 줄이고 이름표를 채운다 */
@@ -4336,7 +4336,7 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
   /* 로그인·가입 안내문 속 링크는 이 화면의 목적지다(가게 등록·비밀번호 찾기).
      문장 속 장식 링크와 달리 여기서는 실제로 누르는 곳이라 과녁을 키운다. */
   .auth-note a{display:inline-flex;align-items:center;min-height:44px}
-  /* 가게 이름 링크 — 여백을 안쪽으로 넣고 같은 값을 바깥에서 빼, 보이는 줄 간격은
+  /* 가게 이름 링크, 여백을 안쪽으로 넣고 같은 값을 바깥에서 빼, 보이는 줄 간격은
      그대로 두면서 누를 수 있는 넓이만 44px 로 넓힌다. */
   .market-body h3 a,.map-store-name{display:block;padding:13px 0;margin:-13px 0}
   .board-title{display:flex;align-items:center;min-height:44px}
@@ -4344,20 +4344,20 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 
 
 /* ══════════════════════════════════════════════════════════════════════
-   인증 화면 v8 — 카드를 걷는다 (C안)
+   인증 화면 v8, 카드를 걷는다 (C안)
    ──────────────────────────────────────────────────────────────────────
    로그인 화면이 흰 카드 안에 갇혀 있고, 그 안에 회색 상자가 두 장(비밀번호 찾기·
    가게 등록) 더 쌓여 있었다. 상자 안의 상자 안의 상자다.
-   카드를 걷고 은은한 바탕만 남긴다 — 이 화면에 있는 것은 칸 두 개와 단추 하나뿐이고,
+   카드를 걷고 은은한 바탕만 남긴다, 이 화면에 있는 것은 칸 두 개와 단추 하나뿐이고,
    그 사실이 그대로 보이는 편이 낫다.
-   로그인·가입·비밀번호 찾기·초대·문의·사진 보내기 — 인증 카드를 쓰는 화면 전부에 걸린다.
+   로그인·가입·비밀번호 찾기·초대·문의·사진 보내기, 인증 카드를 쓰는 화면 전부에 걸린다.
    ══════════════════════════════════════════════════════════════════════ */
 /* 바탕은 그라데이션이 아니라 한 색이다. 이 저장소에는 "브랜드색 그라데이션을 두지
-   않는다" 는 규칙이 있고(test/plain.test.js), 그 규칙이 옳다 — 사선 그라데이션은
+   않는다" 는 규칙이 있고(test/plain.test.js), 그 규칙이 옳다, 사선 그라데이션은
    '예쁘게' 라는 주문에 기계가 내놓는 기본값이지 이 화면이 필요로 하는 것이 아니다.
    카드를 걷어낸 자리를 채우는 데는 옅은 한 색이면 충분하다. */
 body.is-auth{background:var(--brand-50)}
-/* .auth-wrap 은 .container 이기도 하다 — padding 을 통째로 0 으로 두면 좌우 여백까지
+/* .auth-wrap 은 .container 이기도 하다, padding 을 통째로 0 으로 두면 좌우 여백까지
    사라져 휴대폰에서 글자가 화면 끝에 붙는다(실제로 그렇게 났다). 세로만 걷는다. */
 .is-auth .auth-wrap{padding-block:0}
 .is-auth .section.page-top{padding-top:clamp(20px,5vw,56px);padding-bottom:clamp(28px,6vw,72px)}
@@ -4367,7 +4367,7 @@ body.is-auth{background:var(--brand-50)}
 .is-auth .auth-logo{height:64px}
 .is-auth .auth-title{font-size:clamp(1.3rem,3.4vw,1.45rem);letter-spacing:-.02em}
 .is-auth .auth-sub{margin-top:6px;font-size:.9rem;line-height:1.6}
-/* 이름표는 작고 조용하게 — 입력칸과 굵기로 다투지 않게 한다 */
+/* 이름표는 작고 조용하게, 입력칸과 굵기로 다투지 않게 한다 */
 .is-auth .auth-card .stack-form > label{font-size:.85rem;font-weight:700;color:var(--ink-soft);gap:7px}
 /* 칸은 바탕에서 한 겹 떠 있게. 카드가 없어진 자리를 이 그림자가 대신한다. */
 .is-auth .auth-card .stack-form input:not([type=checkbox]):not([type=radio]):not([type=file]),
@@ -4384,10 +4384,10 @@ body.is-auth{background:var(--brand-50)}
 .is-auth .totp-login > summary{font-size:.85rem;color:var(--muted);font-weight:600}
 .is-auth .auth-card .btn-block{min-height:56px;font-size:1.04rem;border-radius:14px;margin-top:8px;
   /* color-mix() 는 사파리 16.2 부터다. 우리 기준은 15.6 이라, 앞 줄에 평범한 값을
-     한 번 더 둔다 — 안 그러면 구형에서 이 선언이 통째로 버려져 그림자가 사라진다. */
+     한 번 더 둔다, 안 그러면 구형에서 이 선언이 통째로 버려져 그림자가 사라진다. */
   box-shadow:0 6px 16px rgba(20,30,28,.18);
   box-shadow:0 6px 16px color-mix(in srgb,var(--brand) 26%,transparent)}
-/* 회색 상자에 갇혀 있던 안내 줄들 — 상자를 벗기고 글자만 남긴다 */
+/* 회색 상자에 갇혀 있던 안내 줄들, 상자를 벗기고 글자만 남긴다 */
 .is-auth .auth-note{background:none;padding:0;margin-top:18px;text-align:center;font-size:.88rem}
 .is-auth .auth-note + .auth-note{margin-top:10px}
 
@@ -4395,7 +4395,7 @@ body.is-auth{background:var(--brand-50)}
 /* ── 사진 모으기, 세 걸음 ────────────────────────────────────────────────
    예전에는 요청 링크·직접 올리기·웹 검색이 한꺼번에 펼쳐져 벽처럼 보였다.
    가장 좋은 길(사장님께 부탁 / 유어딜에서 가져오기)을 눈에 띄게 두고,
-   나머지는 접는다 — 순서 자체가 "무엇을 먼저 해야 하나" 의 답이 되게. */
+   나머지는 접는다, 순서 자체가 "무엇을 먼저 해야 하나" 의 답이 되게. */
 .dash .ask-owner{background:var(--brand-tint);border:1px solid var(--brand-100);
   border-radius:10px;padding:14px 16px;margin:0 0 12px}
 .dash .ask-title{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;
@@ -4408,7 +4408,7 @@ body.is-auth{background:var(--brand-50)}
   margin:12px 0 0;padding-top:12px;border-top:1px solid var(--brand-100);font-size:12.5px}
 .dash .ask-maps-k{font-weight:700;color:var(--muted)}
 .dash .ask-maps a{font-weight:700;color:var(--brand-text)}
-/* 접히는 걸음. 계약서 화면의 접힌 판과 같은 규칙을 쓴다 — 눌러야 하는 줄로 보이게. */
+/* 접히는 걸음. 계약서 화면의 접힌 판과 같은 규칙을 쓴다, 눌러야 하는 줄로 보이게. */
 .dash .fold-step{border:1px solid var(--line-soft);border-radius:10px;
   background:var(--surface);margin:0 0 10px}
 .dash .fold-step > summary{display:flex;align-items:center;gap:10px;cursor:pointer;
@@ -4421,12 +4421,12 @@ body.is-auth{background:var(--brand-50)}
 
 
 /* ══════════════════════════════════════════════════════════════════════
-   운영사 콘솔 — 머리글이 흰 바탕에 흰 글자였다
+   운영사 콘솔, 머리글이 흰 바탕에 흰 글자였다
    ──────────────────────────────────────────────────────────────────────
    머리글을 남색으로 칠하는 규칙(`body[data-console="super"] .site-header`)이
    있었는데, 뒤에 온 `body.is-console .site-header{background:var(--surface)}` 가
    **같은 우선순위**라 순서로 이겨 배경만 흰색이 됐다. 글자색 규칙은 선택자가 달라
-   그대로 살아남아, 흰 바탕에 밝은 회색 글자가 남았다 — 사실상 안 보인다.
+   그대로 살아남아, 흰 바탕에 밝은 회색 글자가 남았다, 사실상 안 보인다.
    두 조건을 함께 걸어 우선순위를 올린다. 다음에 누가 콘솔 규칙을 하나 더 붙여도
    이 줄은 밀리지 않는다.
    ══════════════════════════════════════════════════════════════════════ */
@@ -4445,7 +4445,7 @@ body.is-console[data-console="super"] .site-header .nav-logout .btn:hover{backgr
 body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b3a5c}
 
 /* '다 처리했다' 는 한 줄이면 된다.
-   가운데 정렬한 큰 빈 카드로 그리면 그것대로 404 화면처럼 보인다 — 실제로 그 말을 들었다.
+   가운데 정렬한 큰 빈 카드로 그리면 그것대로 404 화면처럼 보인다, 실제로 그 말을 들었다.
    할 일이 있을 때(.super-todo)와 없을 때가 같은 높이를 차지하게 두어, 목록이 비었다고
    화면이 통째로 달라 보이지 않게 한다. */
 .dash .all-done{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
@@ -4456,7 +4456,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 .dash .all-done b{font-weight:700}
 .dash .all-done > span:last-child{color:var(--ok-fg);opacity:.82}
 
-/* 접히는 안내 상자(help-box)도 계약서 판·사진 걸음과 같은 펼침 표시를 쓴다 —
+/* 접히는 안내 상자(help-box)도 계약서 판·사진 걸음과 같은 펼침 표시를 쓴다,
    한 화면 안에서 접히는 것들이 서로 다르게 생기면 어느 것이 눌리는지 매번 다시 배운다 */
 .dash .help-box > summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .dash .help-box > summary .panel-sub{flex:1;min-width:0;font-weight:500}
@@ -4469,7 +4469,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 
 /* 나란히 놓은 두 칸의 입력창 높이를 맞춘다.
    이름표 길이가 다르면(한쪽에만 '(이 주소가 아이디가 됩니다)' 같은 설명이 붙으면)
-   그만큼 입력창이 아래로 밀려 좌우가 어긋난다 — 실제로 그렇게 났다.
+   그만큼 입력창이 아래로 밀려 좌우가 어긋난다, 실제로 그렇게 났다.
 
    ⚠️ 라벨 자체를 flex/grid 로 만들어 풀지 않는다. 그러면 라벨 **안의 모든 것**이
    제 줄을 차지해, '선택' 칩이 폭을 통째로 먹고 회색 막대가 된다.
@@ -4482,7 +4482,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 
 /* ---------- 사장님께 영업시간 여쭙기 (사진 요청 링크 화면) ----------
    이 화면을 여는 사람은 카톡으로 링크를 받은 사장님이고, 폰을 한 손에 들고 봅니다.
-   그래서 영업시간을 **글로 적게 하지 않습니다** — 시각은 폰 시계로 고르고,
+   그래서 영업시간을 **글로 적게 하지 않습니다**, 시각은 폰 시계로 고르고,
    쉬는 날은 요일 일곱 칸을 눌러 고릅니다. 한 줄짜리 문자열은 서버가 만듭니다. */
 .ask-hours{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
 .ask-hours .ask-title{display:flex;flex-wrap:wrap;align-items:center;gap:8px;
@@ -4496,18 +4496,18 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 /* `.stack-form label` 이 display:grid 와 46px 를 걸어 두므로 여기서 되돌립니다.
    되돌리지 않으면 요일 칸이 세로로 늘어나 일곱 개가 한 화면에서 밀려납니다
    (동의 체크박스에서 한 번, 전화·영업시간 칸에서 또 한 번 났던 그 사고입니다).
-   클래스를 하나 더 얹어 무게로 이깁니다 — 순서에만 기대지 않습니다. */
+   클래스를 하나 더 얹어 무게로 이깁니다, 순서에만 기대지 않습니다. */
 .day-pick label,.stack-form .day-pick label{display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:5px;min-height:56px;padding:7px 0;
   border:1px solid var(--line);border-radius:10px;background:var(--bg);
   font-weight:600;font-size:.9rem;cursor:pointer}
 .day-pick input,.stack-form .day-pick input{width:auto;min-height:0;height:20px;
   margin:0;padding:0;flex:none;accent-color:var(--brand-700)}
-/* 고른 요일이 눈에 남아야 합니다. `:has()` 는 못 씁니다(파이어폭스 ESR) —
+/* 고른 요일이 눈에 남아야 합니다. `:has()` 는 못 씁니다(파이어폭스 ESR),
    체크박스 바로 뒤 글자만 물들입니다. */
 .day-pick input:checked + span{color:var(--brand-700)}
 /* 요일마다 시간이 다른 가게. `.fold-step` 은 관리자 콘솔(.dash) 안에서만 꾸며지므로
-   손님·사장님 화면에서는 그 클래스를 쓰지 않습니다 — 썼더니 '펼치기' 와 '접기' 가
+   손님·사장님 화면에서는 그 클래스를 쓰지 않습니다, 썼더니 '펼치기' 와 '접기' 가
    한 줄에 나란히 찍혔습니다. 여기서는 브라우저가 그리는 삼각형을 그대로 둡니다. */
 .ask-alt{margin-top:12px}
 .ask-alt > summary{cursor:pointer;font-size:.92rem;color:var(--ink-soft);padding:6px 0}
@@ -4532,7 +4532,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 .dash .stack-form textarea[name="roster"]{font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);
   font-size:13px;line-height:1.5;white-space:pre;overflow-x:auto}
 
-/* 아직 지도에 못 붙인 가게 목록 — 이름만 죽 늘어놓고 누르면 그 화면으로 갑니다.
+/* 아직 지도에 못 붙인 가게 목록, 이름만 죽 늘어놓고 누르면 그 화면으로 갑니다.
    표로 만들 만한 정보가 없고(이름뿐), 60개가 세로로 서면 화면이 그것만으로 찹니다. */
 .pill-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:7px}
 .pill-list > li{margin:0}
@@ -4541,7 +4541,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
   text-decoration:none;transition:border-color .15s,color .15s}
 .pill-list a:hover{border-color:var(--brand-600);color:var(--brand-700)}
 
-/* 지도가 들어올 자리 — 비어 있는 동안에도 흰 상자가 아니다.
+/* 지도가 들어올 자리, 비어 있는 동안에도 흰 상자가 아니다.
    네이버 지도 스크립트가 느리거나 막히면(회사·학교망에서 흔하다) 예전에는 화면을 가득 채운
    흰 네모만 남았다. 손님에게는 그게 '고장' 으로 읽힌다. 그래서 골목 그림을 미리 깔고,
    지도가 그려지면 map.js 가 이 안을 비운다. */
@@ -4555,11 +4555,11 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 [data-map-failed] .map-skel-note .ms-load{display:none}
 [data-map-failed] .map-skel-note .ms-fail{display:block}
 
-/* 보내는 중인 단추 — 눌린 것이 보여야 사람이 한 번 더 누르지 않는다.
+/* 보내는 중인 단추, 눌린 것이 보여야 사람이 한 번 더 누르지 않는다.
    disabled 를 쓰지 않는 이유는 submit-once.js 에 적어 두었다(name/value 가 안 넘어간다). */
 .btn.is-busy { opacity: .6; pointer-events: none; cursor: default; }
 
-/* 목록 ↔ 지도 전환 — 같은 것을 다르게 보는 것이지 다른 화면이 아니라는 뜻이 보이게,
+/* 목록 ↔ 지도 전환, 같은 것을 다르게 보는 것이지 다른 화면이 아니라는 뜻이 보이게,
    업종 거르개(chip-filter) 와 다른 모양으로 둔다. 두 화면에서 같은 자리에 선다. */
 .pg-switch{display:flex;margin:0 0 12px}
 .view-switch{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);
@@ -4573,7 +4573,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
   padding:1px 6px;border-radius:var(--r-pill);background:var(--line-soft)}
 .view-tab.active em{background:var(--surface-2)}
 @media (max-width:640px){
-  /* 손가락 기준 크기는 좁은 화면에서도 지킨다 — 여기서 줄이면 옆 칸이 눌린다 */
+  /* 손가락 기준 크기는 좁은 화면에서도 지킨다, 여기서 줄이면 옆 칸이 눌린다 */
   .view-switch{width:100%}
   .view-tab{flex:1;justify-content:center;min-height:44px;padding:0 10px}
 }
@@ -4590,7 +4590,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 /* ── 차림표는 한 줄로 두고 옆으로 민다 ───────────────────────────────
    열한 칸을 접으면 회장님은 아침마다 차림표를 지나가는 데 화면 하나를 씁니다.
    한 줄로 두면 48px 입니다. 지금 어느 칸에 있는지는 super-tabs.js 가 그 칸을
-   가로로 끌어다 보여 줍니다 — 자바스크립트가 없으면 그냥 손으로 밀면 됩니다. */
+   가로로 끌어다 보여 줍니다, 자바스크립트가 없으면 그냥 손으로 밀면 됩니다. */
 @media (max-width:640px){
   .dash .console-side nav{
     flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
@@ -4609,7 +4609,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
    그래서 이름표를 걷고, 상태와 날짜만 오른쪽 위로 보냅니다. */
 @media (max-width:720px){
   /* 표·묶음까지 블록으로 내려야 합니다. `tr` 만 격자로 바꾸면 표가 만드는 익명 칸이
-     그 격자를 감싸 폭이 3px 로 찌그러집니다 — 실측해 보고서야 알았습니다. */
+     그 격자를 감싸 폭이 3px 로 찌그러집니다, 실측해 보고서야 알았습니다. */
   table.dtable,table.dtable tbody{display:block;width:100%}
   table.dtable tbody tr{
     display:grid;grid-template-columns:minmax(0,1fr) auto;
@@ -4629,12 +4629,12 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
        단추가 한 줄에 하나씩 떨어져 회장님은 두 배로 스크롤하게 됩니다. */
     width:auto;white-space:normal;
   }
-  /* 관리자도 여기서는 엄지로 누릅니다 — 데스크톱용 btn-xs 를 그대로 두면 안 눌립니다. */
+  /* 관리자도 여기서는 엄지로 누릅니다, 데스크톱용 btn-xs 를 그대로 두면 안 눌립니다. */
   /* 단추 하나하나가 제 폼 안에 있습니다. 그 폼을 display:contents 로 없애 단추를 바로
      flex 항목으로 만들려고 했는데, 크로미움에서 칸 폭이 3px 로 찌그러졌습니다(실측).
      폼 자체를 flex 항목으로 두는 쪽이 단순하고 확실합니다. */
   .dash table.dtable tbody td.act form{display:inline-flex;flex:0 0 auto}
-  /* 44px 아래로 내리지 않습니다. 여기서는 관리자도 엄지로 누릅니다 —
+  /* 44px 아래로 내리지 않습니다. 여기서는 관리자도 엄지로 누릅니다,
      40px 로 줄였다가 접근성 실측에서 83건이 났습니다(승인·반려·정보 채우기 …). */
   .dash table.dtable tbody td.act .btn{min-height:44px;padding:0 16px;font-size:14px}
 }
@@ -4669,7 +4669,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
   .form-two.form-two-tight{grid-template-columns:1fr 1fr;gap:10px}
 }
 
-/* 회원·점포 머리의 "지금 어디까지 왔나" — 등록·지도·사진·영업시간 숫자 넷.
+/* 회원·점포 머리의 "지금 어디까지 왔나", 등록·지도·사진·영업시간 숫자 넷.
    화면 넷을 따로 열어야 알던 것을 한 줄로. 좁은 화면에서는 줄바꿈으로 버틴다(추가 @media 없음). */
 .setup-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg-soft,var(--bg));font-size:.92rem}
 .setup-strip b{color:var(--ink)}
@@ -4678,29 +4678,29 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 .setup-strip a:hover em{text-decoration:underline}
 .setup-strip small{flex-basis:100%;color:var(--muted);font-weight:400}
 
-/* 영업시간 한꺼번에 적기 — 표 안의 입력칸. 손가락 기준(44px)을 지킨다. */
+/* 영업시간 한꺼번에 적기, 표 안의 입력칸. 손가락 기준(44px)을 지킨다. */
 .hours-fill{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .hours-fill label{flex:1 1 260px;display:grid;gap:7px;font-weight:600;font-size:.92rem}
 .hours-fill input{width:100%;font:inherit;min-height:46px;padding:11px 14px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg);color:var(--ink)}
 .hours-table td:nth-child(2){min-width:220px}
 .hours-table input{width:100%;font:inherit;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg);color:var(--ink)}
 .hours-table input:focus,.hours-fill input:focus{outline:none;border-color:var(--brand-600);box-shadow:0 0 0 3px var(--brand-ring)}
-/* 회원·점포 진행 한 줄 아래 — '기타' 업종 짐작 */
+/* 회원·점포 진행 한 줄 아래, '기타' 업종 짐작 */
 .setup-guess{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:-6px 0 14px;font-size:.9rem;color:var(--muted)}
-/* 요청 링크 표 — 문자·복사 두 단추가 한 칸에 */
+/* 요청 링크 표, 문자·복사 두 단추가 한 칸에 */
 .roster-table .act-two{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .hours-table .hours-cell{display:grid;gap:6px;justify-items:start}
 .hours-table .hours-cell input{justify-self:stretch}
-/* 운영사 콘솔 — 지도 열쇠 붙여넣기 칸 */
+/* 운영사 콘솔, 지도 열쇠 붙여넣기 칸 */
 .key-form label small{display:block;color:var(--muted);font-weight:400}
 .key-form .key-clear{display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--ink);cursor:pointer;min-height:44px}
-/* 사진 붙여넣기 — 칸 안의 안내 두 줄, 붙여넣은 뒤 올리기 단추가 눈에 띈다 */
+/* 사진 붙여넣기, 칸 안의 안내 두 줄, 붙여넣은 뒤 올리기 단추가 눈에 띈다 */
 .file-drop-text small{display:block;margin-top:4px}
 .btn.is-armed{box-shadow:0 0 0 3px var(--brand-ring)}
 
 /* ── 지급대장 (제출본) ────────────────────────────────────────────────
    재단이 내려준 종이 양식을 그대로 다시 짠 것입니다. 색·선 굵기·칸 너비를 원본에서
-   그대로 잰 값이라, 보기 좋게 고치지 마세요 — 제출본이 원본과 달라 보이면 반려됩니다.
+   그대로 잰 값이라, 보기 좋게 고치지 마세요, 제출본이 원본과 달라 보이면 반려됩니다.
    (원본: 표머리·절제목 #DFE6F7, 사업명·품목 칸 #FAF3DB) */
 .lg-paper{padding:34px 30px;font-size:11px;line-height:1.35;color:#000;background:#fff}
 .lg-title{font-size:19px;font-weight:800;text-align:center;letter-spacing:-.02em;margin:0 0 10px}
@@ -4714,14 +4714,14 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 .lg-intro{line-height:1.5;padding:6px 8px}
 .lg-top,.lg-info{margin-bottom:4px}
 .lg-main{margin-top:2px}
-/* 머리글은 낱말 단위로 접는다 — break-all 로 두면 "동의여/부" 처럼 글자 가운데가 끊긴다 */
+/* 머리글은 낱말 단위로 접는다, break-all 로 두면 "동의여/부" 처럼 글자 가운데가 끊긴다 */
 .lg-main th{height:38px;font-size:9.5px;word-break:keep-all;line-height:1.3}
 /* 8줄이 종이 아래까지 내려가야 원본과 같은 비율이 된다 (원본: 표가 지면의 약 52%) */
 .lg-main td{height:68px;text-align:center}
 .lg-main col{}
 .lg-ck{white-space:nowrap;font-size:10px}
 .lg-sign img{max-width:100%;max-height:42px;object-fit:contain}
-/* 칸 너비 — 원본 비율 그대로 */
+/* 칸 너비, 원본 비율 그대로 */
 .lg-main th:nth-child(1),.lg-main td:nth-child(1){width:6%}
 .lg-main th:nth-child(2),.lg-main td:nth-child(2){width:11%}
 .lg-main th:nth-child(3),.lg-main td:nth-child(3){width:11%}
@@ -4746,9 +4746,9 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 .btn-kakao-sm{width:auto;min-height:44px;font-size:14.5px;padding:0 16px}
 .kko-note{font-size:.85rem;color:var(--muted);line-height:1.55;text-align:center}
 /* 로그인 화면에서 비밀번호 폼과 카카오 사이에 '또는' 선 */
-/* 배경을 칠하지 않는다 —— 로그인 화면은 상인회 색으로 물들어 있어, 흰 배경을 깔면 네모가 뜬다 */
+/* 배경을 칠하지 않는다 -- 로그인 화면은 상인회 색으로 물들어 있어, 흰 배경을 깔면 네모가 뜬다 */
 .kko-wrap::before{content:"또는";display:block;text-align:center;font-size:.8rem;color:var(--muted);margin:0 0 -2px}
-/* 운영 가이드의 '정직한 한 줄' — 할 수 있는 것 옆에 못 하는 것을 같은 크기로 적는다 */
+/* 운영 가이드의 '정직한 한 줄', 할 수 있는 것 옆에 못 하는 것을 같은 크기로 적는다 */
 .honest-line{margin-top:8px;padding:8px 12px;border-left:3px solid var(--no);background:var(--bg-alt);
   font-size:.88rem;line-height:1.6;color:var(--ink-soft)}
 
@@ -4757,7 +4757,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 
    이 화면을 여는 사람은 가게에서 일하다 단톡방 링크를 누른 40~60대 사장님입니다.
    그래서 글을 먼저 크게 보여 주고, 적을 칸은 그 아래에 한 줄씩 둡니다.
-   계약서처럼 보이면 그 자리에서 닫습니다 — 무겁지 않게, 다만 읽히게.
+   계약서처럼 보이면 그 자리에서 닫습니다, 무겁지 않게, 다만 읽히게.
    ========================================================================== */
 .consent-doc{background:var(--bg-alt);border:1px solid var(--line-soft);border-radius:var(--r-lg);
   padding:20px 22px;margin-bottom:24px;max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
@@ -4765,7 +4765,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 .consent-step{font-size:.95rem;font-weight:700;color:var(--ink);margin:0 0 4px}
 .consent-form .sign-pad-wrap{margin-top:10px}
 
-/* 관리 화면: 링크 한 줄 — 총무가 실제로 하는 일은 이 주소를 복사해 단톡방에 붙이는 것입니다 */
+/* 관리 화면: 링크 한 줄, 총무가 실제로 하는 일은 이 주소를 복사해 단톡방에 붙이는 것입니다 */
 .consent-link{margin:14px;padding:14px 16px;background:var(--brand-050);border:1px solid var(--brand-200);
   border-radius:10px;display:grid;gap:8px}
 .consent-link b{font-size:.92rem;color:var(--brand-text)}
@@ -4773,7 +4773,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 .notice-tag.tag-off{background:var(--bg-alt);color:var(--muted)}
 .consent-new > summary .notice-title{color:var(--brand-text);font-weight:700}
 
-/* QR 한 장 — 가게 문에 붙이거나 총회 자료에 넣는 종이입니다.
+/* QR 한 장, 가게 문에 붙이거나 총회 자료에 넣는 종이입니다.
    단톡방에 안 들어오신 사장님께 닿는 길은 종이뿐입니다. */
 .qr-sheet{text-align:center;padding:30px 24px;border:1px solid var(--line);border-radius:var(--r-lg);
   background:var(--surface)}
@@ -4787,11 +4787,11 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 /* ==========================================================================
    언론 속 우리 골목
 
-   홈에 내보내는 것은 넷뿐입니다 — 제목·매체·날짜·원문 링크. 그래서 카드에 사진이 없습니다.
+   홈에 내보내는 것은 넷뿐입니다, 제목·매체·날짜·원문 링크. 그래서 카드에 사진이 없습니다.
    사진 없는 카드가 여섯 장 서면 회색 네모 여섯 개로 보이기 쉬워서, 매체 이름을 브랜드색으로
-   먼저 세우고 제목을 본문보다 크게 둡니다 — 읽히는 것이 제목이어야 합니다.
+   먼저 세우고 제목을 본문보다 크게 둡니다, 읽히는 것이 제목이어야 합니다.
    ========================================================================== */
-/* 신문 가판대 — 맨 위 한 건을 크게, 나머지는 줄로.
+/* 신문 가판대, 맨 위 한 건을 크게, 나머지는 줄로.
    여섯 장이 같은 크기로 서면 눈이 쉴 데가 없어서, 글자만 있는 구역이 더 허전해 보입니다.
    사진은 쓰지 않습니다(남의 사진입니다). 그래서 색을 주는 것은 매체 이름뿐이고,
    매체마다 늘 같은 색이 붙습니다. 여덟 색 모두 흰 글자로 6.7:1 이상입니다. */
@@ -4811,7 +4811,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 .press-src::before{content:"";position:absolute;left:0;top:50%;width:8px;height:8px;border-radius:50%;
   background:var(--src,var(--brand));transform:translateY(-50%)}
 
-/* 머리기사 — 제목을 먼저, 매체·날짜를 아래로. 상자도 그림자도 없이 굵은 밑줄 하나로 받칩니다. */
+/* 머리기사, 제목을 먼저, 매체·날짜를 아래로. 상자도 그림자도 없이 굵은 밑줄 하나로 받칩니다. */
 .press-lead{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:0;
   padding:0 0 18px;border-bottom:2px solid var(--ink);
   color:inherit;text-decoration:none;transition:color .2s}
@@ -4821,7 +4821,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
   font-weight:800;line-height:1.3;letter-spacing:-.025em}
 .press-lead:hover .pl-title{color:var(--brand-text)}
 
-/* 나머지는 한 단 색인 — 왼쪽에 매체·날짜, 오른쪽에 제목. 신문 뒷면의 기사 색인 모양입니다.
+/* 나머지는 한 단 색인, 왼쪽에 매체·날짜, 오른쪽에 제목. 신문 뒷면의 기사 색인 모양입니다.
    두 단으로 쪼개면 제목이 두 줄로 접히고, 접힌 제목은 훑어지지 않습니다. */
 .press-rest{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:0}
 .press-rest li{border-top:1px solid var(--line-soft)}
@@ -4834,33 +4834,33 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
   letter-spacing:-.015em;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .pr-row:hover .pr-title{color:var(--brand-text)}
 
-/* 전체 목록 화면 맨 아래 한 줄 — 어디까지가 우리 것인지를 적어 둡니다 */
+/* 전체 목록 화면 맨 아래 한 줄, 어디까지가 우리 것인지를 적어 둡니다 */
 .press-note{margin:22px 0 0;font-size:13px;color:var(--muted)}
 @media (max-width:860px){
-  /* 좁은 화면에서는 색인도 두 줄로 — 190px 짜리 매체 칸을 두면 제목에 남는 폭이 없습니다. */
+  /* 좁은 화면에서는 색인도 두 줄로, 190px 짜리 매체 칸을 두면 제목에 남는 폭이 없습니다. */
   .pr-row{flex-direction:column;gap:6px;padding:13px 2px}
   .pr-top{flex:none}
   .pr-title{-webkit-line-clamp:2}
   .press-lead{padding:0 0 15px;gap:8px}
   .pl-title{min-width:0}
 }
-/* 공지에 붙은 사진 여러 장 — 아래로 이어 붙입니다.
+/* 공지에 붙은 사진 여러 장, 아래로 이어 붙입니다.
    격자로 쪼개면 단체사진 속 얼굴이 작아져 누가 누군지 안 보입니다. 행사 사진의 쓸모는
    "그날 누가 거기 있었나" 이므로, 폭을 다 쓰는 쪽이 맞습니다. */
 .article-shots{display:grid;gap:14px;margin:0 0 22px}
 .article-shots .article-image{margin:0}
 
-/* 관리 화면: 고를 목록. 제목이 원문으로 가는 링크입니다 — 올리기 전에 읽어 보셔야 합니다. */
+/* 관리 화면: 고를 목록. 제목이 원문으로 가는 링크입니다, 올리기 전에 읽어 보셔야 합니다. */
 .press-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .press-pick{display:flex;align-items:flex-start;gap:10px;padding:2px 4px;
   border-top:1px solid var(--line-soft)}
 .press-pick:first-child{border-top:0}
-/* 체크 상자는 손가락으로 누릅니다 — 네모만 20px 이고 누르는 자리는 44px 입니다 */
+/* 체크 상자는 손가락으로 누릅니다, 네모만 20px 이고 누르는 자리는 44px 입니다 */
 .press-chk{flex:none;display:flex;align-items:center;justify-content:center;
   min-width:44px;min-height:44px;margin:0;cursor:pointer}
 .press-chk input{width:20px;height:20px;margin:0}
 .press-b{min-width:0;flex:1}
-/* 제목이 원문으로 가는 링크입니다. 글자 높이는 23px 이라 그대로 두면 손가락으로 못 누릅니다 —
+/* 제목이 원문으로 가는 링크입니다. 글자 높이는 23px 이라 그대로 두면 손가락으로 못 누릅니다,
    위아래 여백으로 누르는 자리를 44px 로 넓힙니다(글 모양은 그대로). */
 .press-t{display:block;padding:11px 0;font-size:15px;font-weight:700;line-height:1.5;
   color:var(--ink);text-decoration:none}
@@ -4874,10 +4874,10 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 }
 
 /* ==========================================================================
-   대문 행사 — 축제가 첫 화면이 된다
+   대문 행사, 축제가 첫 화면이 된다
 
    글자색을 #fff 로 박지 않습니다. 브랜드색이 밝으면(민트·노랑) 흰 글자가 1.5:1 까지
-   떨어져 사실상 안 보입니다 — render.js 가 흰색과 먹색 중 그 배경에서 읽히는 쪽을
+   떨어져 사실상 안 보입니다, render.js 가 흰색과 먹색 중 그 배경에서 읽히는 쪽을
    골라 --on-brand 로 넣어 주므로, 이 구역의 모든 글자는 그 값을 씁니다.
    반투명 알약도 같은 이유로 색을 섞어 만듭니다(color-mix 를 못 읽는 구형엔 흰 폴백).
 
@@ -4898,11 +4898,11 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 .fc-prog li{font-size:13px;font-weight:600;padding:6px 12px;border-radius:var(--r-md);
   background:rgba(255,255,255,.16);background:color-mix(in srgb, var(--on-brand) 16%, transparent)}
 .fc-prog .fc-prog-h{background:none;padding:0;font-weight:800;letter-spacing:.02em;opacity:.85}
-/* 손가락으로 누르는 단추입니다 — 44px 를 글자 높이가 아니라 여백으로 만듭니다 */
+/* 손가락으로 누르는 단추입니다, 44px 를 글자 높이가 아니라 여백으로 만듭니다 */
 .fc-go{align-self:flex-start;margin-top:8px;display:inline-flex;align-items:center;gap:7px;
   min-height:44px;padding:12px 20px;border-radius:var(--r-pill);font-weight:700;text-decoration:none;
   background:var(--surface);color:var(--brand-text);box-shadow:var(--sh-2)}
-/* 들어올리지 않습니다 — 떠오르는 카드는 이 저장소가 일부러 걷어낸 템플릿 문법입니다
+/* 들어올리지 않습니다, 떠오르는 카드는 이 저장소가 일부러 걷어낸 템플릿 문법입니다
    (plain.test.js 가 지킵니다). 반응은 테두리와 글자색으로만 줍니다. */
 .fc-go:hover{color:var(--brand-900)}
 .fc-poster{flex:none;width:260px;max-width:100%;border-radius:var(--r-xl);overflow:hidden;display:block;
@@ -4915,7 +4915,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
 }
 
 /* ==========================================================================
-   홈 아래쪽 두 구역 — 비어 보이던 자리
+   홈 아래쪽 두 구역, 비어 보이던 자리
 
    ① 이용권이 하나도 없을 때: 큰 카드 둘 대신 한 줄 띠.
       아직 아무도 안 만든 것을 큰 구역으로 벌려 두면 '텅 빈 매대' 로 보입니다.
@@ -4940,7 +4940,7 @@ body.is-console[data-console="super"] .console-strip{border-bottom:1px solid #2b
   padding:22px 24px;background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-lg)}
 /* 조직 표장은 가로로 긴 것이 많습니다(글자가 로고 안에 들어 있는 형태).
    160px 로 묶으면 5:1 짜리 로고는 높이가 29px 이 되어 **그 안의 한글이 안 읽힙니다.**
-   가로를 260px 까지 열어 두고 높이로 묶습니다 — 정사각 로고는 여전히 높이에서 걸립니다. */
+   가로를 260px 까지 열어 두고 높이로 묶습니다, 정사각 로고는 여전히 높이에서 걸립니다. */
 .org-logo{max-width:260px;max-height:52px;object-fit:contain;display:block;margin-bottom:2px}
 .org-name{font-size:1.05rem;font-weight:800;letter-spacing:-.015em}
 .org-tag{margin:0;font-size:.93rem;line-height:1.6;color:var(--ink-soft)}

@@ -1,4 +1,4 @@
-// 데모 콘텐츠 — 상인회 한 곳을 "실제로 운영 중인 상권"처럼 채웁니다.
+// 데모 콘텐츠, 상인회 한 곳을 "실제로 운영 중인 상권"처럼 채웁니다.
 // 영업 소개용 샘플 사이트를 만들 때 슈퍼 관리자가 버튼 하나로 실행합니다.
 // 문구는 실제 상인회가 쓸 법한 내용으로 작성 (자리표시자·로렘입숨 없음).
 import { hashPassword } from "./crypto.js";
@@ -6,11 +6,11 @@ import { slugify } from "./util.js";
 import * as D from "./db.js";
 import { contentHash, sealRecord, newVerifyCode } from "./esign.js";
 
-// 날짜는 실행 시점 기준 상대값 — 언제 돌려도 행사가 '다가오는' 상태로 보입니다.
+// 날짜는 실행 시점 기준 상대값, 언제 돌려도 행사가 '다가오는' 상태로 보입니다.
 const DAY = 86400000;
 const ymd = (o) => new Date(Date.now() + o * DAY).toISOString().slice(0, 10);
 const at = (o) => new Date(Date.now() + o * DAY).toISOString().slice(0, 19).replace("T", " ");
-// 서명 시각 — 저장은 UTC 지만 사람이 보는 건 KST 입니다. 새벽 3시에 줄줄이 서명한 기록이
+// 서명 시각, 저장은 UTC 지만 사람이 보는 건 KST 입니다. 새벽 3시에 줄줄이 서명한 기록이
 // 남아 있으면 만들어 낸 티가 나므로, 낮 시간대(KST 09~20시)로 흩뜨립니다.
 const signedAtIso = (dayOffset, k) => {
   const d = new Date(Date.now() + dayOffset * DAY);
@@ -259,7 +259,7 @@ const BIZ = [
     coupons: [], updates: [] },
 ];
 
-// 한국식 날짜 표기 (요일 포함) — 공지 본문이 실제 달력과 어긋나지 않게
+// 한국식 날짜 표기 (요일 포함), 공지 본문이 실제 달력과 어긋나지 않게
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 const kdate = (o) => { const d = new Date(Date.now() + o * DAY); return `${d.getMonth() + 1}월 ${d.getDate()}일(${WD[d.getDay()]})`; };
 
@@ -307,7 +307,7 @@ const POSTS = [
 ];
 
 // 투표는 결과가 있어야 기능으로 보입니다. yes/no/abstain 은 BIZ 인덱스.
-// 진행 중인 안건에서 0번(데모 계정)은 빼 뒀습니다 — 시연 중에 직접 한 표 넣어 보시라고.
+// 진행 중인 안건에서 0번(데모 계정)은 빼 뒀습니다, 시연 중에 직접 한 표 넣어 보시라고.
 const POLLS = [
   { t: "야시장 부스 배치 방식", closed: 0, close: 6,
     b: "여름 골목 야시장 부스 자리를 어떤 방식으로 정할까요? 게시판 의견을 모아 안건으로 올립니다.",
@@ -324,7 +324,7 @@ const RSVPS = [
   [2, 4, 6, 8, 10, 12, 14, 16],
 ];
 
-// 회비 장부 — [몇 달 전, 납부한 회원 수]. 이번 달은 일부러 걷히는 중인 상태로 둡니다.
+// 회비 장부, [몇 달 전, 납부한 회원 수]. 이번 달은 일부러 걷히는 중인 상태로 둡니다.
 const DUES = [[0, 19], [1, 25], [2, 24]];
 
 // 승인 대기·반려 점포. 관리자 화면의 승인 흐름을 시연하려면 대기 건이 있어야 합니다.
@@ -341,14 +341,14 @@ const APPLICANTS = [
     addr: "서울 강남구 테헤란로 152", tel: "02-9410-0001", hours: "09:00-18:00" },
 ];
 
-// 감사 로그 — 사무국이 실제로 하는 일들. [며칠 전, 행위, 상세]
+// 감사 로그, 사무국이 실제로 하는 일들. [며칠 전, 행위, 상세]
 const AUDIT = [
   [1, "공지등록", "하반기 정기총회 안내"],
   [2, "업체승인", "초록채소 승인"],
   [4, "회비체크", "8월분 납부 19건 기록"],
   [5, "서명문서생성", "여름 골목 야시장 공동 운영 동의서"],
   [6, "행사등록", "여름 골목 야시장"],
-  [9, "업체반려", "(주)에스씨마케팅 — 상권 내 점포가 아님"],
+  [9, "업체반려", "(주)에스씨마케팅, 상권 내 점포가 아님"],
   [12, "임시비밀번호", "박순자님 임시 비밀번호 발급"],
   [16, "브랜딩변경", "대표색·로고 교체"],
 ];
@@ -394,7 +394,7 @@ const DOCS = [
 감사에서 증빙이 빠진 건은 없었습니다. 세부 내역은 사무실에서 열람하실 수 있습니다.` },
 ];
 
-// 서명 기록에 남는 접속 정보. IP 는 문서용으로 예약된 203.0.113.0/24(TEST-NET-3)만 씁니다 —
+// 서명 기록에 남는 접속 정보. IP 는 문서용으로 예약된 203.0.113.0/24(TEST-NET-3)만 씁니다,
 // 실제로 쓰이는 주소를 데모에 박아 두면 엉뚱한 가입자의 주소가 화면에 남습니다.
 const SIGN_IP = (i) => "203.0.113." + (20 + i);
 const SIGN_UA = [
@@ -405,7 +405,7 @@ const SIGN_UA = [
 
 /**
  * 대상 상인회를 데모 콘텐츠로 채웁니다.
- * 기존 콘텐츠(점포·공지·행사·게시글·투표)와 데모 사장님 계정은 먼저 지웁니다 —
+ * 기존 콘텐츠(점포·공지·행사·게시글·투표)와 데모 사장님 계정은 먼저 지웁니다,
  * 삭제 범위는 이 상인회로 한정되며 다른 상인회는 건드리지 않습니다.
  * 상인회 관리자(ADMIN)와 슈퍼 관리자 계정은 지우지 않습니다.
  */
@@ -437,7 +437,7 @@ export async function seedDemo(env, db, assoc, { emailDomain = "demo.kr" } = {})
   await run(`UPDATE associations SET tagline=?, phone=?, email=?, address=?, map_lat=?, map_lng=?, map_zoom=? WHERE id=?`,
     "골목마다 사람이 있고, 가게마다 이야기가 있습니다", "02-9410-1004", "office@demo.kr",
     "서울 서초구 서초대로 78길 22, 2층", 37.4903, 127.0176, 16, aid);
-  // 히어로 배경은 비워 둡니다 — 커버 이미지를 배경으로 늘리면 건물 윤곽이 거대하게 잡혀 어색합니다.
+  // 히어로 배경은 비워 둡니다, 커버 이미지를 배경으로 늘리면 건물 윤곽이 거대하게 잡혀 어색합니다.
   await run(`UPDATE associations SET hero_image='', logo=? WHERE id=?`, "/img/demo/logo.svg", aid);
 
   // ---- 점포 + 사장님 계정 ----
@@ -453,17 +453,17 @@ export async function seedDemo(env, db, assoc, { emailDomain = "demo.kr" } = {})
 
     // source: 사장님이 직접 등록했는지(self) 사무국이 대신 넣었는지(proxy).
     // 관리자 화면의 '셀프 등록률' 이 재는 값이라 전부 self 로 두면 100% 가 찍혀 계측이 무의미해집니다.
-    // updated_at 도 흩뿌립니다 — 25곳이 모두 최근 갱신이면 '최근 30일 갱신률' 도 늘 100% 입니다.
+    // updated_at 도 흩뿌립니다, 25곳이 모두 최근 갱신이면 '최근 30일 갱신률' 도 늘 100% 입니다.
     await run(`INSERT INTO businesses (association_id, owner_id, name, slug, category, description, phone, address, hours, lat, lng, status, sns_instagram, source, created_at, updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?, 'approved', ?, ?, ?, ?)`,
       aid, uid, b.name, b.slug || slugify(b.name), b.cat, b.desc, b.tel, b.addr, b.hours,
       b.lat, b.lng, b.insta || "", i % 3 === 2 ? "proxy" : "self", at(-60 + i * 3), at(-Math.round(i * 2.4)));
-    if (i === 4 || i === 17) await run(`UPDATE businesses SET day_off_date=? WHERE association_id=? AND slug=?`, ymd(0), aid, b.slug); // 두 곳은 '오늘 휴무' — 전부 영업중이면 오히려 가짜처럼 보임
+    if (i === 4 || i === 17) await run(`UPDATE businesses SET day_off_date=? WHERE association_id=? AND slug=?`, ymd(0), aid, b.slug); // 두 곳은 '오늘 휴무', 전부 영업중이면 오히려 가짜처럼 보임
     const bid = await firstId(`SELECT id FROM businesses WHERE association_id=? AND slug=?`, aid, b.slug);
-    // 대표 이미지 — 워커에 함께 배포된 정적 커버(/img/demo/*.svg). 외부 호스트 의존 없음.
+    // 대표 이미지, 워커에 함께 배포된 정적 커버(/img/demo/*.svg). 외부 호스트 의존 없음.
     // 예전에는 가게마다 다른 파스텔 그라데이션이었다. 열다섯 장이 저마다 다른 색이면
     // 색이 정보가 아니라 소음이 되고, 화면 전체가 '기계가 채운 자리' 로 읽힌다.
-    // 지금은 한 계열의 중성색 세 가지만 돌려 쓴다 — 진짜 사진이 들어오면 그대로 대체된다.
+    // 지금은 한 계열의 중성색 세 가지만 돌려 쓴다, 진짜 사진이 들어오면 그대로 대체된다.
     if (b.cover) await run(`INSERT INTO media (business_id, kind, filename, thumb, caption) VALUES (?,'image',?,?,?)`,
       bid, `/img/demo/${b.cover}.svg`, `/img/demo/${b.cover}.svg`, `${b.name} 대표 이미지`);
 
@@ -534,7 +534,7 @@ export async function seedDemo(env, db, assoc, { emailDomain = "demo.kr" } = {})
       contentHash: await contentHash(spec.body), createdBy: adminId,
       ordered: spec.ordered, dueDate: spec.due == null ? "" : ymd(spec.due),
     });
-    // 생성 시각도 낮 시간대로 — 세 문서가 모두 같은 분(데모를 채운 그 순간)에 만들어져 있으면 티가 납니다.
+    // 생성 시각도 낮 시간대로, 세 문서가 모두 같은 분(데모를 채운 그 순간)에 만들어져 있으면 티가 납니다.
     await run(`UPDATE documents SET created_at=? WHERE id=?`,
       signedAtIso(spec.created, di * 3).slice(0, 19).replace("T", " "), doc.id);
     await D.createSignatureRequests(db, doc.id, spec.to.map((i) => ownerIds[i]));
@@ -557,7 +557,7 @@ export async function seedDemo(env, db, assoc, { emailDomain = "demo.kr" } = {})
     }
     if (spec.closed) await D.closeDocument(db, doc.id);
   }
-  // 알림함은 최근 서명 몇 건만 — 열일곱 건이 한꺼번에 쌓여 있으면 오히려 방치된 화면처럼 보입니다.
+  // 알림함은 최근 서명 몇 건만, 열일곱 건이 한꺼번에 쌓여 있으면 오히려 방치된 화면처럼 보입니다.
   for (const [ts, msg, link] of notis.sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 4))
     await run(`INSERT INTO notifications (association_id, kind, message, link, created_at) VALUES (?,'signed',?,?,?)`,
       aid, msg, link, ts.slice(0, 19).replace("T", " "));
@@ -575,12 +575,12 @@ export async function seedDemo(env, db, assoc, { emailDomain = "demo.kr" } = {})
       aid, uid, a.name, a.slug, a.cat, a.desc, a.tel, a.addr, a.hours, a.status, at(-a.days), at(-a.days));
     if (a.status === "pending")
       await run(`INSERT INTO notifications (association_id, kind, message, link, created_at) VALUES (?,'business',?,?,?)`,
-        aid, `${a.name} — 입점 신청이 들어왔습니다.`, `${tbase}/admin#p-biz`, at(-a.days));
+        aid, `${a.name}, 입점 신청이 들어왔습니다.`, `${tbase}/admin#p-biz`, at(-a.days));
   }
 
   // ---- 회비 장부 ----
   // '이번 달' 을 **한국 달력으로** 센다. 워커는 UTC 로 돌기 때문에 한국시간 1일 0~9시에는
-  // UTC 가 아직 지난달이다 — 그때 UTC 기준으로 심으면 화면(한국 기준)이 이번 달을 빈 칸으로
+  // UTC 가 아직 지난달이다, 그때 UTC 기준으로 심으면 화면(한국 기준)이 이번 달을 빈 칸으로
   // 보여 준다. 데모가 "회비가 하나도 안 걷힌 상인회" 로 보이는 사고가 실제로 났다.
   const [ky, km] = D.kstToday().split("-").map(Number);
   for (const [back, paid] of DUES) {

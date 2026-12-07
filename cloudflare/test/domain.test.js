@@ -99,7 +99,7 @@ test("한글 도메인: 한글로 적어도 퓨니코드로 저장 → 브라우
   assert.notEqual(r.status, 301);
 });
 
-test("normalizeDomain / prettyDomain — 퓨니코드 왕복", async () => {
+test("normalizeDomain / prettyDomain, 퓨니코드 왕복", async () => {
   const { normalizeDomain, prettyDomain } = await import("../src/util.js");
   assert.equal(normalizeDomain("방배카페골목.kr"), "xn--bb0bw4x46a2a173sv7g.kr");
   assert.equal(normalizeDomain("Seocho-Market.KR."), "seocho-market.kr");

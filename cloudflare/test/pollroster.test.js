@@ -1,11 +1,11 @@
-// 단톡방에 링크 하나 — 명부 대조로 자격을 가리고, 비밀/공개를 안건마다 고른다.
+// 단톡방에 링크 하나, 명부 대조로 자격을 가리고, 비밀/공개를 안건마다 고른다.
 //
 // 지금까지 투표 링크는 사람마다 달랐다. 125곳이면 회장님이 문자를 125번 보내야 했고,
 // 실제로는 그래서 안 보내셨다. 그렇다고 단톡방에 하나 올리면 그 링크가 곧 한 사람의 표라
-// 아무나 남의 표를 누를 수 있었다 — 화면이 "단톡방에 올리지 마세요" 라고 경고하던 이유다.
+// 아무나 남의 표를 누를 수 있었다, 화면이 "단톡방에 올리지 마세요" 라고 경고하던 이유다.
 //
 // 그래서 링크에서 사람을 뺐다. 이 검사가 지키는 것은 셋이다.
-//   ① 단톡방 링크로는 **곧바로 투표되지 않는다** — 명부 대조를 통과해야 표가 열린다
+//   ① 단톡방 링크로는 **곧바로 투표되지 않는다**, 명부 대조를 통과해야 표가 열린다
 //   ② 명부와 맞지 않으면 **무엇이 틀렸는지 알려 주지 않는다** (번호를 찍는 길잡이가 된다)
 //   ③ 비밀투표에서는 누가 무엇을 골랐는지가 **데이터에도, 종이에도** 남지 않는다
 import { test } from "node:test";
@@ -18,7 +18,7 @@ import { makeRosterVoteToken, makeVoteToken } from "../src/api.js";
 
 // 접속 주소를 검사마다 달리 준다. 틀린 횟수를 세는 자리는 **주소별**이고 그 셈은 워커
 // 안의 메모리에 있어, 한 검사에서 일부러 열 번 틀리면 다음 검사의 로그인까지 잠긴다.
-// (실제 운영에서도 같은 성질이다 — 한 사무실에서 여럿이 틀리면 함께 잠긴다)
+// (실제 운영에서도 같은 성질이다, 한 사무실에서 여럿이 틀리면 함께 잠긴다)
 let ipN = 0;
 const jar = () => ({ c: {}, ip: `10.0.0.${++ipN}` });
 const ch = (j) => Object.entries(j.c).map(([k, v]) => `${k}=${v}`).join("; ");
@@ -62,7 +62,7 @@ test("켜지 않은 안건은 단톡방 링크로 열어도 투표되지 않는�
   const url = await linkOf(env, a, p);
   const h = await (await get(env, jar(), url)).text();
   assert.match(h, /명부 대조로 투표하지 않습니다/);
-  // 화면만이 아니라 처리 쪽에서도 막힌다 — 주소로 직접 보낸 요청이 진짜 막는 자리다
+  // 화면만이 아니라 처리 쪽에서도 막힌다, 주소로 직접 보낸 요청이 진짜 막는 자리다
   const j = jar();
   await post(env, j, url, { shop: "버들카페", name: "김방배", last4: "5678" }, url);
   assert.equal(await D.userHasVoted(env.DB, p.id, member.id), false);
@@ -79,7 +79,7 @@ test("상호·성함·뒷 네 자리가 맞으면 그분의 표가 열린다", a
   const to = r.headers.get("location");
   assert.match(to, /\/vote\//, "표 링크로 가야");
   assert.ok(!/\/vote\/g\//.test(to), "다시 대조 화면으로 돌려보내면 안 된다");
-  // 띄어쓰기가 달라도 같은 가게다 — '버들 카페' 로 막으면 그분은 다시 안 들어오신다
+  // 띄어쓰기가 달라도 같은 가게다, '버들 카페' 로 막으면 그분은 다시 안 들어오신다
   const h = await (await get(env, j, "http://localhost" + to)).text();
   assert.match(h, /김방배/);
   assert.match(h, /name="choice"/, "이제는 찬반 단추가 떠야");
@@ -107,7 +107,7 @@ test("하나라도 틀리면 무엇이 틀렸는지 알려 주지 않는다", as
   assert.equal(await D.userHasVoted(env.DB, p.id, member.id), false);
 });
 
-test("틀린 횟수를 세어 잠근다 — 뒷 네 자리는 만 가지뿐이다", async () => {
+test("틀린 횟수를 세어 잠근다, 뒷 네 자리는 만 가지뿐이다", async () => {
   const { env, a } = await setup();
   const p = await D.createPoll(env.DB, { associationId: a.id, title: "회비 인상", rosterLink: 1, createdBy: null });
   const url = await linkOf(env, a, p);
@@ -118,10 +118,10 @@ test("틀린 횟수를 세어 잠근다 — 뒷 네 자리는 만 가지뿐이�
     last = decodeURIComponent(r.headers.get("location") || "");
   }
   assert.match(last, /잠겼습니다|잠시 후/, `계속 받아 주면 끝까지 찍어 볼 수 있다: ${last}`);
-  // 메모리의 셈만으로는 부족하다 — 워커가 내려갔다 떠도 남아 있어야 실제로 막은 것이다.
+  // 메모리의 셈만으로는 부족하다, 워커가 내려갔다 떠도 남아 있어야 실제로 막은 것이다.
   const who = (await sha256Hex(`${env.SESSION_SECRET}|${j.ip}`)).slice(0, 32);
   assert.equal(await D.pollTriesLeft(env.DB, p.id, who), 0, "표에 적힌 횟수도 바닥나 있어야");
-  // 맞는 값으로 들어오신 분은 그 셈이 지워진다 — 다음에 또 들어오셔야 하기 때문이다
+  // 맞는 값으로 들어오신 분은 그 셈이 지워진다, 다음에 또 들어오셔야 하기 때문이다
   await D.clearPollTries(env.DB, p.id, who);
   assert.ok(await D.pollTriesLeft(env.DB, p.id, who) > 0);
 });
@@ -131,7 +131,7 @@ test("마감된 안건은 명부가 맞아도 열리지 않는다", async () => 
   const p = await D.createPoll(env.DB, { associationId: a.id, title: "회비 인상", rosterLink: 1, createdBy: null });
   await D.closePoll(env.DB, p.id);
   const url = await linkOf(env, a, p);
-  // 마감하면 화면에서 칸이 사라진다 — 토큰은 다른 화면에서 받아 '주소로 직접' 보낸다.
+  // 마감하면 화면에서 칸이 사라진다, 토큰은 다른 화면에서 받아 '주소로 직접' 보낸다.
   // 화면이 아니라 처리 쪽에서 막히는지를 보는 검사이기 때문이다.
   const r = await post(env, jar(), url, { shop: "버들카페", name: "김방배", last4: "5678" }, `${B}/login`);
   assert.match(decodeURIComponent(r.headers.get("location") || ""), /마감/);
@@ -140,16 +140,16 @@ test("마감된 안건은 명부가 맞아도 열리지 않는다", async () => 
 
 // 확인 등급을 올려 둔 안건은 이 길로 열면 안 된다. 간판을 보면 아는 상호·성함과
 // 번호 뒷자리로 통과시키면, 켜 둔 등급이 코드에만 있고 실제로는 없는 것이 된다.
-test("확인 등급이 걸린 안건은 명부 대조로 열리지 않는다 — 명부 대조는 본인확인이 아니다", async () => {
+test("확인 등급이 걸린 안건은 명부 대조로 열리지 않는다, 명부 대조는 본인확인이 아니다", async () => {
   for (const [lv, word] of [[1, /본인확인을 마친/], [2, /인증번호/]]) {
     const { env, a, member } = await setup();
     const p = await D.createPoll(env.DB, { associationId: a.id, title: "임원 선출", verify: lv, rosterLink: 1, createdBy: null });
     const url = await linkOf(env, a, p);
-    // 화면에 칸을 만들지 않는다 — 채우게 해 놓고 마지막에 막으면 그분은 전화를 거신다
+    // 화면에 칸을 만들지 않는다, 채우게 해 놓고 마지막에 막으면 그분은 전화를 거신다
     const h = await (await get(env, jar(), url)).text();
     assert.ok(!/name="last4"/.test(h), `등급 ${lv}: 칸을 만들면 안 된다`);
     assert.match(h, word);
-    // 주소로 직접 보낸 요청도 막힌다 — 이쪽이 진짜 막는 자리다
+    // 주소로 직접 보낸 요청도 막힌다, 이쪽이 진짜 막는 자리다
     const r = await post(env, jar(), url, { shop: "버들카페", name: "김방배", last4: "5678" }, `${B}/login`);
     assert.match(decodeURIComponent(r.headers.get("location") || ""), word);
     assert.equal(await D.userHasVoted(env.DB, p.id, member.id), false);
@@ -176,7 +176,7 @@ test("명부 대조 링크를 사람 표 링크로 돌려 쓸 수 없다 (서명
   const group = await makeRosterVoteToken(env.SESSION_SECRET, a.id, p.id);
   const h = await (await get(env, jar(), `${B}/vote/${encodeURIComponent(group)}`)).text();
   assert.match(h, /링크가 만료되었습니다/);
-  // 반대 방향도 마찬가지 — 사람 표 링크를 대조 화면에 넣어도 안 열린다
+  // 반대 방향도 마찬가지, 사람 표 링크를 대조 화면에 넣어도 안 열린다
   const mine = await makeVoteToken(env.SESSION_SECRET, a.id, p.id, member.id);
   const h2 = await (await get(env, jar(), `${B}/vote/g/${encodeURIComponent(mine)}`)).text();
   assert.match(h2, /링크가 만료되었습니다/);
@@ -200,7 +200,7 @@ test("비밀투표는 누가 무엇을 골랐는지 데이터에 남지 않는�
   assert.deepEqual({ yes: r.yes, no: r.no, abstain: r.abstain, total: r.total }, { yes: 0, no: 1, abstain: 0, total: 1 });
 });
 
-test("비밀투표는 한 번 넣으면 바꿀 수 없다 — 바꾸려면 지난 표를 찾아야 하기 때문이다", async () => {
+test("비밀투표는 한 번 넣으면 바꿀 수 없다, 바꾸려면 지난 표를 찾아야 하기 때문이다", async () => {
   const { env, a } = await setup();
   const p = await D.createPoll(env.DB, { associationId: a.id, title: "임원 신임", secret: 1, createdBy: null });
   const j = jar();
@@ -239,7 +239,7 @@ test("표가 들어온 뒤에는 비밀/공개를 바꿀 수 없다", async () =
   await post(env, j, `${B}/polls/${p.id}/vote`, { choice: "yes" }, `${B}/polls`);
   const aj = jar();
   await post(env, aj, `${B}/login`, { email: "office@m.kr", password: "admin1234" }, `${B}/login`);
-  // 공개로 되돌리려 해도 — 이미 이름 없이 적힌 표에 이름을 붙일 길이 없다
+  // 공개로 되돌리려 해도, 이미 이름 없이 적힌 표에 이름을 붙일 길이 없다
   const r = await post(env, aj, `${B}/admin/polls/${p.id}`, { title: "임원 신임" }, `${B}/polls`);
   assert.match(decodeURIComponent(r.headers.get("location") || ""), /비밀\/공개는 그대로/);
   assert.equal(D.pollIsSecret(await D.getPoll(env.DB, p.id)), true);
@@ -265,7 +265,7 @@ test("비밀 안건에서도 누가 넣으셨는지는 보인다 (무엇을 골�
   assert.ok(!/badge-ok">찬성/.test(h), "표 칸에 선택이 뜨면 비밀투표가 아니다");
 });
 
-test("공개투표는 예전 그대로다 — 바꿀 수 있고, 명세에 이름과 선택이 함께 적힌다", async () => {
+test("공개투표는 예전 그대로다, 바꿀 수 있고, 명세에 이름과 선택이 함께 적힌다", async () => {
   const { env, a, member } = await setup();
   const p = await D.createPoll(env.DB, { associationId: a.id, title: "회식 날짜", createdBy: null });
   assert.equal(D.pollIsSecret(p), false, "기본값은 공개투표");

@@ -1,4 +1,4 @@
-// 다양한 브라우저·OS 에서 도는가 — 최신 문법이 폴백 없이 쓰인 곳 찾기.
+// 다양한 브라우저·OS 에서 도는가, 최신 문법이 폴백 없이 쓰인 곳 찾기.
 //
 //   node scripts/browser-support.mjs
 //
@@ -59,7 +59,7 @@ const CSS_OTHER = [    // ← 없으면 '멋이 덜한' 정도. 경고로만.
 ];
 const JS_RISKS = [
   { re: /\(\?<[=!]/, name: "정규식 lookbehind", since: { "사파리(iOS 포함)": 16.4, "파이어폭스 ESR": 78, "크롬/엣지": 62 },
-    why: "구형 사파리는 **문법 오류로 파일 전체를 버립니다** — 그 스크립트가 통째로 안 돕니다" },
+    why: "구형 사파리는 **문법 오류로 파일 전체를 버립니다**, 그 스크립트가 통째로 안 돕니다" },
   { re: /Object\.groupBy|Map\.groupBy/, name: "Object.groupBy", since: { "사파리(iOS 포함)": 17.4, "파이어폭스 ESR": 119, "크롬/엣지": 117 }, why: "함수가 없어 그 자리에서 멈춥니다" },
   { re: /Promise\.withResolvers/, name: "Promise.withResolvers", since: { "사파리(iOS 포함)": 17.4, "파이어폭스 ESR": 121, "크롬/엣지": 119 }, why: "함수가 없어 그 자리에서 멈춥니다" },
   { re: /\.checkVisibility\s*\(/, name: "checkVisibility()", since: { "사파리(iOS 포함)": 17.4, "파이어폭스 ESR": 125, "크롬/엣지": 105 }, why: "함수가 없어 그 자리에서 멈춥니다" },
@@ -78,7 +78,7 @@ const cssRaw = fs.readFileSync(cssPath, "utf8");
 const css = cssRaw.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
 const lineAt = (i) => css.slice(0, i).split("\n").length;
 
-// 규칙 덩어리를 모은다 — 같은 덩어리 안에 폴백이 있는지 봐야 하기 때문
+// 규칙 덩어리를 모은다, 같은 덩어리 안에 폴백이 있는지 봐야 하기 때문
 const blocks = [];
 {
   let depth = 0, start = -1;
@@ -138,15 +138,15 @@ console.log(`\n받치기로 한 최소 브라우저: ${base}\n`);
 const uniq = (a) => [...new Map(a.map((x) => [x.name + (x.line || "") + (x.file || ""), x])).values()];
 const softs = uniq(warn.filter((w) => w.soft));
 if (softs.length) {
-  console.log(`△ 구형에서 '멋이 덜해지는' 문법 ${softs.length}건 — 없으면 기본 모양으로 보일 뿐, 못 쓰게 되지는 않습니다\n`);
+  console.log(`△ 구형에서 '멋이 덜해지는' 문법 ${softs.length}건, 없으면 기본 모양으로 보일 뿐, 못 쓰게 되지는 않습니다\n`);
   const byName = new Map();
   for (const w of softs) { if (!byName.has(w.name)) byName.set(w.name, { ...w, n: 0, lines: [] }); const e = byName.get(w.name); e.n++; if (e.lines.length < 6) e.lines.push(w.line); }
   for (const [, w] of byName)
-    console.log(`  ${w.name} (${w.kind}) — ${w.n}곳 · ${w.lines.join(", ")}줄${w.n > w.lines.length ? " …" : ""}\n    ${w.need.join(" / ")}\n`);
+    console.log(`  ${w.name} (${w.kind}), ${w.n}곳 · ${w.lines.join(", ")}줄${w.n > w.lines.length ? " …" : ""}\n    ${w.need.join(" / ")}\n`);
 }
 const okFallback = uniq(warn.filter((w) => !w.soft));
 if (okFallback.length) {
-  console.log(`✓ 폴백이 붙어 있는 최신 값 ${okFallback.length}건 — 구형에서도 값이 정해집니다`);
+  console.log(`✓ 폴백이 붙어 있는 최신 값 ${okFallback.length}건, 구형에서도 값이 정해집니다`);
   for (const w of okFallback) console.log(`  ${w.line}줄  ${w.prop}: … ${w.name}`);
   console.log("");
 }
@@ -159,7 +159,7 @@ if (!dead.length && !jsHits.length) {
   console.log(`  (${blocks.length}개 규칙 덩어리 · ${fs.readdirSync(jsDir).filter((f) => f.endsWith(".js")).length}개 스크립트 검사)\n`);
   process.exit(0);
 }
-console.log(`\n✗ 폴백 없이 쓴 최신 값 ${dead.length}건 — 구형에서 이 선언이 통째로 버려집니다\n`);
+console.log(`\n✗ 폴백 없이 쓴 최신 값 ${dead.length}건, 구형에서 이 선언이 통째로 버려집니다\n`);
 for (const d of uniq(dead))
   console.log(`  ${d.line}줄  ${d.prop}\n    ${d.text}\n    ${d.need.join(" / ")}\n    고치는 법: 바로 앞 줄에 평범한 값으로 같은 속성을 한 번 더 쓰세요\n`);
 process.exit(1);

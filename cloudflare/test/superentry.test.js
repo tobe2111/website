@@ -4,7 +4,7 @@
 // 거기 상단에 "운영사 콘솔" 이 떠 있으면 "이 홈페이지는 우리 것이 아니라 남의 시스템"
 // 으로 읽힌다. 운영자는 계정 설정에 있는 입구로 간다.
 //
-// 문을 옮긴 것이지 없앤 것이 아니므로, 계정 설정에는 반드시 남아 있어야 한다 —
+// 문을 옮긴 것이지 없앤 것이 아니므로, 계정 설정에는 반드시 남아 있어야 한다,
 // 그러지 않으면 운영자가 자기 콘솔로 돌아갈 길이 사라진다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -54,7 +54,7 @@ test("운영사 계정이 상인회 콘솔을 봐도 상단에 '운영사 콘솔
   await seed(env);
   const j = await login(env, "s@x.kr", "super1234");
   const head = headerOf(await (await get(env, j, "/t/bb/admin")).text());
-  assert.ok(head.length > 0, "머리글을 찾지 못했다 — 검사가 헛돌고 있다");
+  assert.ok(head.length > 0, "머리글을 찾지 못했다, 검사가 헛돌고 있다");
   assert.ok(!/href="\/super"/.test(head), "상인회 콘솔 상단에 운영사 콘솔 링크가 있다");
   assert.ok(!head.includes("운영사 콘솔"), "상인회 콘솔 상단에 '운영사 콘솔' 글자가 있다");
   assert.ok(head.includes("홈페이지 보기"), "'홈페이지 보기' 는 그대로 있어야 한다");

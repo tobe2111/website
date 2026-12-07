@@ -1,12 +1,12 @@
 // 유어딜에 올린 사진을 가져오는 길.
 //
-// 카카오맵·네이버지도 사진은 가져올 수 없다 — 카카오가 "place_url 로 연결해서만 쓸 수
+// 카카오맵·네이버지도 사진은 가져올 수 없다, 카카오가 "place_url 로 연결해서만 쓸 수
 // 있다"고 못 박았고, 지도의 사진은 손님이 찍어 올린 것이라 소유권도 남에게 있다.
 // 유어딜은 우리가 만든 서비스이고 거기 사진은 그 가게가 직접 올린 것이라 사정이 다르다.
 //
 // 다만 '우리 서비스' 라고 해서 화면이 보낸 주소를 그대로 받아 오면, 그 칸이 곧
 // 우리 서버로 아무 주소나 찌르는 창구가 된다. 그래서 서버가 그 가게 번호로 다시 물어
-// 그 목록에 있는 주소만 통과시킨다 — 그 규칙을 여기서 못 박는다.
+// 그 목록에 있는 주소만 통과시킨다, 그 규칙을 여기서 못 박는다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sellerPhotos, belongsToSeller } from "../src/urdeal.js";
@@ -44,7 +44,7 @@ test("가게 번호가 비어 있는 줄은 버린다 (플랫폼 상품)", async
   } finally { restore(); }
 });
 
-test("http 사진은 담지 않는다 — https 만", async () => {
+test("http 사진은 담지 않는다, https 만", async () => {
   stubFetch({ data: [
     { id: 4, name: "가", seller_id: 14, image_url: "http://cdn.example/plain.jpg" },
     { id: 5, name: "나", seller_id: 14, image_url: "https://cdn.example/ok.jpg" },
@@ -84,7 +84,7 @@ test("유어딜이 죽어 있어도 빈 목록일 뿐 화면이 죽지 않는다
   } finally { restore(); }
 });
 
-test("belongsToSeller — 번호가 다르거나 비면 남의 것", () => {
+test("belongsToSeller, 번호가 다르거나 비면 남의 것", () => {
   assert.equal(belongsToSeller({ seller_id: 14 }, 14), true);
   assert.equal(belongsToSeller({ seller_id: 99 }, 14), false);
   assert.equal(belongsToSeller({}, 14), false);

@@ -1,4 +1,4 @@
-// 공개 API (/api/v1) — 인증·조직 격리·문서 생성·웹훅 서명
+// 공개 API (/api/v1), 인증·조직 격리·문서 생성·웹훅 서명
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";

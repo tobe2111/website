@@ -17,7 +17,7 @@ function fakeDb() {
     },
     async first(col) { const r = (await this.all()).results[0] ?? null; return r && col ? r[col] : r; },
     async run() {
-      if (/json_object\('day'/.test(sql)) {   // addUsage — 같은 날이면 더하고, 아니면 새로
+      if (/json_object\('day'/.test(sql)) {   // addUsage, 같은 날이면 더하고, 아니면 새로
         const [key, day, rows] = args; let cur = {}; try { cur = JSON.parse(kv.get(key) || "{}"); } catch {}
         kv.set(key, JSON.stringify(cur.day === day ? { day, rows: (cur.rows || 0) + rows, runs: (cur.runs || 0) + 1 } : { day, rows, runs: 1 }));
       } else if (/INSERT INTO settings/.test(sql)) kv.set(args[0], args[1]);
@@ -50,8 +50,8 @@ test("D1 예산: 하루 몫을 넘으면 파워링크 수집만 쉬고, 다음 �
   assert.equal(await withPowerlinkBudget(env, now + 24 * 3600e3, job, 2500), "ok");   // 다음 날
 });
 
-test("쓴 줄은 한 문장으로 더한다 — 겹쳐 돈 두 작업의 몫이 모두 남는다", async () => {
-  const env = makeEnv(); const db = env.DB; await ensureSchema(db);   // 진짜 SQLite — 실제 SQL(json 함수)을 그대로 돌린다
+test("쓴 줄은 한 문장으로 더한다, 겹쳐 돈 두 작업의 몫이 모두 남는다", async () => {
+  const env = makeEnv(); const db = env.DB; await ensureSchema(db);   // 진짜 SQLite, 실제 SQL(json 함수)을 그대로 돌린다
   const now = Date.UTC(2026, 11, 7, 1);
   const slow = (n) => async (e) => { await e.DB.prepare("SELECT 1").all(); await new Promise((r) => setTimeout(r, 5)); return n; };
   await Promise.all([withPowerlinkBudget(env, now, slow(1)), withPowerlinkBudget(env, now, slow(2))]);
