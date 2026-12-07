@@ -608,7 +608,7 @@ function quoteLimit(req, n) { // 같은 곳에서 한 시간에 n 번까지
   if (t.length >= n) return false; t.push(now); qhits.set(ip, t); if (qhits.size > 5000) qhits.clear(); return true;
 }
 // JLC 받는 곳: 한국은 세금 번호(taxVat)가 꼭 필요 — 회사로 받으므로 사업자등록번호(공개 정보). 바꾸려면 Pages 변수 JLC_TAX_ID
-const jlcShipTo = (env) => ({ country: "KR", state: "Seoul", city: "Seoul", postcode: "06307", street: "14, Nambusunhwan-ro 359-gil, Gangnam-gu", companyName: "UrTeam Co., Ltd.",
+const jlcShipTo = (env) => ({ country: "KR", state: "Seoul", city: "Seoul", postcode: "06307", street: "14, Nambusunhwan-ro 359-gil, Gangnam-gu", companyName: "UrTeam",
   taxVat: String(env.JLC_TAX_ID || "4790902930").replace(/[^\w]/g, "") });
 // ── JLC 3D 가격 한 번 계산: 소재 · 색 · 수량 → { usd 제작비(전체), ship 배송 + 수수료 + DDP 관세, dutyIn, del 납기, express } ──
 async function jlcPrice(env, id, matId, colorId, qty) {
