@@ -512,6 +512,10 @@ function jsonld(ctx) {
 
 // 검색엔진 소유 확인 코드 — site.json 의 verification 에 적은 것만 넣는다
 const VERIFY = { google: "google-site-verification", naver: "naver-site-verification", bing: "msvalidate.01" };
+// 구글 태그 관리자(GTM): 방문 통계(GA4)와 문의 · 전화 · 카톡 집계. 주문 조회 · 견적서 화면(손님 정보)에는 넣지 않는다
+const GTM_SKIP = /^\/(en\/)?(order|q)\//;
+const gtmTag = (path) => site.gtm && !GTM_SKIP.test(path)
+  ? `<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s);j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${site.gtm}');</script>` : "";
 const verifyTags = () => Object.entries(VERIFY).filter(([k]) => site.verification?.[k])
   .map(([k, n]) => `<meta name="${n}" content="${esc(site.verification[k])}">`).join("\n");
 
@@ -666,6 +670,7 @@ function renderRaw(raw, file, route, lang, post, hub) {
   const headExtra = [
     meta.noindex ? `<meta name="robots" content="noindex, follow">` : `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">`,
     verifyTags(),
+    gtmTag(path),
     ...langsHere.filter((l) => l !== lang).map((l) => `<meta property="og:locale:alternate" content="${LANGS[l].locale}">`),
     ogSize ? `<meta property="og:image:width" content="${ogSize[0]}">\n<meta property="og:image:height" content="${ogSize[1]}">` : "",
     `<meta property="og:image:alt" content="${esc(meta.title || t.fullTitle)}">`,
