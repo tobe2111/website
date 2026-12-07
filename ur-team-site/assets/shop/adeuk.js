@@ -29,17 +29,43 @@
       var x = DATA && DATA.p[bx.getAttribute("data-buy")]; if (!x || !bx.classList.contains("bx--on")) return;
       var st = stOf(bx.getAttribute("data-buy"), c.n);
       var amt = $("[data-amt]", bx); if (amt) amt.textContent = won(x.price + (st.ok ? st.fee : 0));
-      var dy = $("[data-days]", bx); if (dy) { if (c.mto) { if (!dy.hasAttribute("data-days0")) dy.setAttribute("data-days0", dy.textContent); dy.textContent = "화석 브라운은 주문을 받고 색을 입혀 만들어요" + (DATA.cfg && DATA.cfg.mtoDays ? " · " + String(DATA.cfg.mtoDays).replace(/^재고가 없을 때는 주문을 받고 만들어요 · /, "") : " · 발송까지 조금 더 걸려요"); } else if (dy.hasAttribute("data-days0")) { dy.textContent = dy.getAttribute("data-days0"); dy.removeAttribute("data-days0"); } }
+      var dy = $("[data-days]", bx); if (dy) { if (c.mto) { if (!dy.hasAttribute("data-days0")) dy.setAttribute("data-days0", dy.textContent); dy.textContent = "화석 브라운은 주문을 받고 색을 입혀 만들어요" + (DATA.cfg && DATA.cfg.mtoDays ? ", " + (window.urNd || String)(DATA.cfg.mtoDays).replace(/^재고가 없을 때는 주문을 받고 만들어요[,.]?\s*/, "") : ", 발송까지 조금 더 걸려요"); } else if (dy.hasAttribute("data-days0")) { dy.textContent = dy.getAttribute("data-days0"); dy.removeAttribute("data-days0"); } }
       if (x.stock === 0 && !x.mto) return; // 품절 상자는 shop.js 가 정한 그대로
       $$("[data-add],[data-now]", bx).forEach(function (b) { b.disabled = !st.ok; });
       bx.classList.toggle("bx--colorwait", !st.ok);
     });
     if (DATA) $$(".axsw__o input", sw).forEach(function (r) { var s2 = stOf(vsku, r.value); var o = r.closest(".axsw__o"); o.classList.toggle("is-off", !s2.ok && /품절/.test(s2.why)); o.classList.toggle("is-wait", !s2.ok && !/품절/.test(s2.why)); });
-    if (c.photo) { var im = $(".gal__main img"); if (im) im.src = c.photo; }
+    // 3D 보기 안 견본도 같은 색으로
+    $$("[data-sw3d]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-sw3d") === c.k ? "true" : "false"); });
+    // 사진: 색 미리보기 사진이 있는 장면은 그 색으로 (기본 화이트는 원래 사진)
+    var pv = c.k !== "w9600";
+    $$(".gal__thumbs [data-cbase]").forEach(function (b) { b.setAttribute("data-src", b.getAttribute("data-cbase") + (pv ? "-c-" + c.k : "") + "-1600.webp"); });
+    var g = $("[data-gal]"), cur = g && $(".gal__thumbs [aria-current]", g), im = g && $(".gal__main img", g), note = g && $("[data-cnote]", g);
+    if (im && cur) { var ns = cur.getAttribute("data-src"); if (im.getAttribute("src") !== ns) { im.classList.add("is-swap"); var pre = new Image(); pre.onload = pre.onerror = function () { im.src = ns; im.classList.remove("is-swap"); }; pre.src = ns; } }
+    if (note) note.hidden = !(pv && cur && cur.hasAttribute("data-cbase"));
+    if (c.photo && im) im.src = c.photo;
     if (viewer) viewer.color(c.k, c.hex);
     bar();
   }
   if (sw) $$("input", sw).forEach(function (r) { r.addEventListener("change", paint); });
+  $$("[data-sw3d]").forEach(function (b) { b.addEventListener("click", function () { var r = sw && $('input[data-k="' + b.getAttribute("data-sw3d") + '"]', sw); if (r) { r.checked = true; paint(); } }); });
+  // 사진을 넘길 때도 미리보기 표시를 맞춘다 (사진 바꾸기는 shop.js)
+  $$(".gal__thumbs button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(function () { var n = $("[data-cnote]"), c = curColor(); if (n) n.hidden = !(c && c.k !== "w9600" && b.hasAttribute("data-cbase")); }, 0); }); });
+
+  // ── 움직임: 숫자 세기, 장바구니 통통, 스크롤 등장(animation-timeline 을 모르는 브라우저) ──
+  var calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!calm && "IntersectionObserver" in window) {
+    var cu = new IntersectionObserver(function (es) { es.forEach(function (e) { if (!e.isIntersecting) return; cu.unobserve(e.target); var el = e.target, to = +el.getAttribute("data-cu"), t0 = performance.now();
+      (function step(t) { var k = Math.min(1, (t - t0) / 900), v = Math.round(to * (1 - Math.pow(1 - k, 3))); el.textContent = v.toLocaleString("ko-KR"); if (k < 1) requestAnimationFrame(step); })(t0); }); }, { threshold: 0.6 });
+    $$("[data-cu]").forEach(function (el) { cu.observe(el); });
+    if (!(window.CSS && CSS.supports && CSS.supports("animation-timeline: view()"))) {
+      d.documentElement.classList.add("ax-io");
+      var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } }); }, { rootMargin: "0px 0px -8% 0px" });
+      $$(".axr, .axb").forEach(function (el) { io.observe(el); });
+    }
+  }
+  var cartN = $("[data-cart-n]"), cartA = $(".axh__cart");
+  if (cartN && cartA && "MutationObserver" in window) { var n0 = cartN.textContent; new MutationObserver(function () { if (cartN.textContent !== n0) { n0 = cartN.textContent; cartA.classList.remove("is-bump"); void cartA.offsetWidth; cartA.classList.add("is-bump"); } }).observe(cartN, { childList: true, characterData: true, subtree: true }); }
   function ready(e) { DATA = (e && e.detail) || window.urShopData || null; paint(); }
   if (window.urShopData) ready(); else d.addEventListener("urshop:ready", ready);
 
@@ -182,7 +208,7 @@
       if (seen && (moving || (!drag && !reduce))) kick();
     }
     function kick() { if (!raf) raf = requestAnimationFrame(draw); }
-    function lenTxt() { var el = $("[data-ax3dlen]", box), L = Math.round((SC.hi[SC.along] - SC.lo[SC.along])); if (el) el.textContent = "골격 길이 약 " + (L >= 1000 ? (L / 10).toFixed(0) + " cm" : Math.round(L / 10) + " cm") + " · 휴대폰 14.7 cm"; }
+    function lenTxt() { var el = $("[data-ax3dlen]", box), L = Math.round((SC.hi[SC.along] - SC.lo[SC.along])); if (el) el.textContent = "골격 길이 약 " + (L >= 1000 ? (L / 10).toFixed(0) + " cm" : Math.round(L / 10) + " cm") + ", 휴대폰 14.7 cm"; }
     // 끌기 · 두 손가락 · 휠
     cv.addEventListener("pointerdown", function (e) { pts[e.pointerId] = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); drag = true; box.classList.add("is-used"); });
     cv.addEventListener("pointermove", function (e) {
