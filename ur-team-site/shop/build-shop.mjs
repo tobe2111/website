@@ -215,8 +215,14 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const ld = { "@type": "Product", name: p.title, description: p.desc, sku: p.sku, brand: { "@type": "Brand", name: "아득" }, image: ph.slice(0, 4).map((x) => SHOP + x.f + "-1600.webp"), category: "화석 골격 조립 키트" };
     const mdl = A_MODEL[p.code] && existsSync(join(ROOT, `assets/models/${A_MODEL[p.code]}.bin`)) ? `/assets/models/${A_MODEL[p.code]}.bin` : "";
     const L0 = len(two ? two[0] : p), wide = ph.slice(1).find((x) => x.w >= x.h) || main;
-    // 3D 보기가 안 될 때(모형 없음 · WebGL 없음): 사진 + 휴대폰과 길이 막대
-    const fb = `<div class="ax3d__fb"><img src="${wide.f}-1600.webp" alt="${esc(p.name)} ${esc(wide.cap || "")}" width="${wide.w}" height="${wide.h}" loading="lazy">${L0 ? `<ol class="axb axb--mini"><li class="axb__phone"><span class="axb__n">휴대폰</span><span class="axb__bar"><i style="--w:${((PHONE_MM / Math.max(L0, PHONE_MM)) * 100).toFixed(1)}%"></i></span><span class="axb__v">147 mm</span></li><li><span class="axb__n">${esc(p.name.replace(/ \(140%\)$/, ""))}</span><span class="axb__bar"><i style="--w:${((L0 / Math.max(L0, PHONE_MM)) * 100).toFixed(1)}%"></i></span><span class="axb__v">${cm(L0)}</span></li></ol>` : ""}</div>`;
+    // 3D 보기가 안 될 때(모형 없음 · WebGL 없음): 사진 + 휴대폰과 같은 비율의 크기 그림 (단위 mm, 휴대폰 71.5 × 146.6)
+    const H0 = (two ? two[0] : p).dims?.[2] || 0;
+    const scl = L0 ? (() => { const g = 30, W = 71.5 + g + L0, Hh = Math.max(146.6, H0 || 0), bh = H0 || 18, sx = 71.5 + g;
+      return `<figure class="axscale"><svg viewBox="-2 -2 ${(W + 4).toFixed(1)} ${(Hh + 4).toFixed(1)}" role="img" aria-label="휴대폰(높이 14.7 cm)과 ${esc(p.name)}(가로 ${cm(L0)}${H0 ? `, 높이 ${cm(H0)}` : ""}) 실제 크기 비율 그림">
+<rect class="axscale__ph" x="0" y="${(Hh - 146.6).toFixed(1)}" width="71.5" height="146.6" rx="10"/><rect class="axscale__scr" x="4" y="${(Hh - 142.6).toFixed(1)}" width="63.5" height="138.6" rx="7"/>
+<rect class="axscale__k" x="${sx}" y="${(Hh - bh).toFixed(1)}" width="${L0}" height="${bh}" rx="3"/></svg>
+<figcaption><span>휴대폰 14.7 cm</span><span>${esc(p.name.replace(/ \(140%\)$/, ""))} 가로 ${cm(L0)}${H0 ? ` · 높이 ${cm(H0)}` : ""}</span></figcaption></figure>`; })() : "";
+    const fb = `<div class="ax3d__fb">${scl}<img src="${wide.f}-1600.webp" alt="${esc(p.name)} ${esc(wide.cap || "")}" width="${wide.w}" height="${wide.h}" loading="lazy"></div>`;
     page({ path: `/shop/adeuk/${p.slug}/`, noindex: aBase(p) !== p, brand: "adeuk", ax: true, title: `${p.title} | 아득`, desc: p.desc.slice(0, 155), img: main.f + "-1600.webp", ld: [ld],
       crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"], [p.name, `/shop/adeuk/${p.slug}/`]],
       body: `<nav class="axs" aria-label="${esc(p.name)} 메뉴"><div class="axs__in"><b class="axs__t">${esc(p.name.replace(/ \(140%\)$/, ""))}</b><div class="axs__l"><a href="#view">3D로 보기</a><a href="#spec">사양</a><a href="#faq">질문</a><a class="axs__buy" href="#buy">구매하기</a></div></div></nav>
@@ -227,7 +233,7 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
 <p class="axpd__desc">${esc(p.desc)}</p>
 ${buyArea}
 <div class="axbox"><h2>상자 안에 든 것</h2><ul>${box.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>뼈는 레진으로, 받침판은 검정 PLA 로 3D 프린팅해요.</p></div></div></section>
-<section class="axw ax3dsec" id="view"><h2 class="axr">돌려 보고, 크기를 재 보세요.</h2><p class="axsec__sub axr">끌어서 돌리고, 두 손가락이나 휠로 당겨 볼 수 있어요. 옆의 휴대폰은 71.5 × 146.6 mm 실제 크기 비율이에요.</p>
+<section class="axw ax3dsec" id="view">${mdl ? `<h2 class="axr" data-fbt="실제 크기 비교">돌려 보고, 크기를 재 보세요.</h2><p class="axsec__sub axr" data-fbt="옆의 휴대폰(14.7 cm)과 같은 비율로 그렸어요.">끌어서 돌리고, 두 손가락이나 휠로 당겨 볼 수 있어요. 옆의 휴대폰은 71.5 × 146.6 mm 실제 크기 비율이에요.</p>` : `<h2 class="axr">실제 크기 비교</h2><p class="axsec__sub axr">옆의 휴대폰(14.7 cm)과 같은 비율로 그렸어요. 3D 보기는 준비 중이에요.</p>`}
 <div class="ax3d${mdl ? "" : " is-fb"}" data-ax3d${mdl ? ` data-model="${mdl}"` : ""} data-len="${L0}">${mdl ? `<canvas aria-label="${esc(p.name)} 3D 보기 — 끌어서 돌릴 수 있어요" role="img"></canvas><p class="ax3d__hint" aria-hidden="true">끌어서 돌리기 · 당겨서 확대</p><p class="ax3d__len" data-ax3dlen></p>` : ""}${fb}</div></section>
 <section class="axw axsteps"><h2 class="axr">세 단계면 완성.</h2><ol class="axsteps__l">
 <li class="axtile axr"><span>1</span><h3>부품 확인</h3><p>상자를 열고 번호가 새겨진 뼈 ${p.parts ? p.parts + "개" : ""}와 핀을 확인해요.</p></li>

@@ -59,7 +59,7 @@
   if (box && box.getAttribute("data-model")) viewer = make3d(box);
   function make3d(box) {
     var cv = $("canvas", box), gl = cv && cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: false });
-    var fb = function () { box.classList.add("is-fb"); };
+    var fb = function () { box.classList.add("is-fb"); var sec = box.closest("section"); if (sec) $$("[data-fbt]", sec).forEach(function (e) { e.textContent = e.getAttribute("data-fbt"); }); };
     if (!gl) { fb(); return null; }
     var sh = function (t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
     var prog = gl.createProgram();
