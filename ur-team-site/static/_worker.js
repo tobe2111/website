@@ -281,7 +281,7 @@ async function admin(req, env, url) {
     if (L.status !== was && L.status === "shipped" && !L.shipAt) L.shipAt = Date.now(); // 3D 의뢰 후기 부탁 문자의 기준 (발송 · 완료 5일 뒤)
     if (L.status !== was && L.status === "done" && !(+L.doneAt > 0)) L.doneAt = Date.now();
     if ("followAt" in b) L.followAt = Math.min(Date.now(), Math.max(0, +b.followAt || 0)) || null;
-    if (b.ext && typeof b.ext === "object") { // 외주 생산(JLC) 주문: 원가 · 배송비(USD) · 주문 번호 — 누적 주문액(API 재신청 기준 $400)에 쓴다
+    if (b.ext && typeof b.ext === "object") { // 외주 생산(JLC) 주문: 원가 · 배송비(USD) · 주문 번호 — 장부 매입 · JLC 외주 합계에 쓴다
       const n = (v) => Math.max(0, Math.min(100000, Math.round((+v || 0) * 100) / 100)), e = { usd: n(b.ext.usd), ship: n(b.ext.ship), no: String(b.ext.no || "").replace(/[^\w-]/g, "").slice(0, 40),
         stage: EXT_STAGE[b.ext.stage] ? b.ext.stage : "", carrier: INTL[b.ext.carrier] ? b.ext.carrier : "", track: String(b.ext.track || "").replace(/[^\w-]/g, "").slice(0, 40), eta: /^\d{4}-\d{2}-\d{2}$/.test(b.ext.eta || "") ? b.ext.eta : "" };
       const j = jlcClean(b.ext); if (j.krw) e.krw = j.krw; if (j.duty) e.duty = j.duty; if (j.cvat) e.cvat = j.cvat; e.v = j.v; if (j.dom) { e.dom = 1; e.ev = j.ev; }
@@ -335,7 +335,7 @@ async function admin(req, env, url) {
       await kv.put("admin:quote", JSON.stringify(o));
     }
     const cfg = await quoteCfg(env);
-    const U = (await kv.get("jlc:usd", "json")) || {}; cfg.jlcShop = Object.entries(U).filter(([k]) => k.startsWith("shop:")).reduce((t, [, v]) => t + v, 0); // 한눈에 $400 막대: 쇼핑몰 공장 주문분
+    const U = (await kv.get("jlc:usd", "json")) || {}; cfg.jlcShop = Object.entries(U).filter(([k]) => k.startsWith("shop:")).reduce((t, [, v]) => t + v, 0); // 한눈에 JLC 외주 합계: 쇼핑몰 공장 주문분
     return J({ kv: true, cfg, fx: await fxRate(env, cfg), keys: !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY) });
   }
   if (p === "/api/admin/quotes") { // 즉시 견적 기록 (최근 순)
@@ -2176,7 +2176,7 @@ const kday = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
 //     관세 · 수입 부가세(세관 수입세금계산서)를 넣으면 한 줄 더(auto "fabv:<번호>").
 //   국내(dom): 원화 합계(부가세 포함)를 공급가액 + 부가세로 나누고 고른 증빙(세금계산서 · 카드 · 현금영수증)으로 → 매입세액 공제. 증빙 없음이면 부가세 0.
 // 같은 번호로 다시 저장하면 그 줄을 고친다(날짜는 처음 그대로).
-// JLC 만: 누적 주문액이 $400 을 넘으면 사장님 알림 1번 (2026-11-30 JLC 가 3D API 권한을 거절하며 '누적 $400 이상이면 다시 신청'이라고 함).
+// JLC 만: 외주 주문 합계(jlc:usd). 2026-12-07 3D API 승인으로 $400 재신청 알림은 없앰.
 const FAB_EV = { tax_invoice: 1, card: 1, cash_receipt: 1, none: 1 };
 const jlcClean = (x) => { const n = (v, hi = 1e5) => Math.max(0, Math.min(hi, Math.round((+v || 0) * 100) / 100));
   return { v: String(x.v || "JLC").replace(/[<>"]/g, "").trim().slice(0, 40) || "JLC", dom: !!x.dom, ev: FAB_EV[x.ev] ? x.ev : "tax_invoice",
@@ -2203,8 +2203,8 @@ async function jlcBook(env, kv, key, x, label, now = Date.now()) {
     memo: "관세는 경비, 수입 부가세는 수입세금계산서(사업자 통관)가 있으면 매입세액 공제" } : null);
   const prev = await kv.get("admin:ledger"); if (prev) await kv.put("admin:ledger:prev", prev); await kv.put("admin:ledger", JSON.stringify(L));
   const U = (await kv.get("jlc:usd", "json")) || {}; if (isJlc(x.v) && !x.dom) U[key] = x.usd + x.ship; else delete U[key]; await kv.put("jlc:usd", JSON.stringify(U)); // JLC 누적 주문액
-  const sum = (await quoteCfg(env)).jlcBase + Object.values(U).reduce((t, v) => t + v, 0);
-  if (sum >= 400 && !(await kv.get("jlc:alert400"))) { await kv.put("jlc:alert400", String(now)); await ownerAlert(env, `JLC 누적 주문이 $${sum.toFixed(2)} 로 $400 을 넘었어요. api.jlcpcb.com 에서 3D 권한을 다시 신청하세요.`).catch(() => {}); }
+  const sum = Object.values(U).reduce((t, v) => t + v, 0); // JLC 외주 주문 합계 (한눈에 표시용)
+
   return { krw, fx: Math.round(fx), sum: Math.round(sum * 100) / 100 };
 }
 
@@ -2349,7 +2349,7 @@ async function jlcAuto(env, now = Date.now()) {
   return out;
 }
 // ⑤ 3D 의뢰(문의함) 외주 주문 자동 추적: 사장님이 문의의 '외주 생산 (JLC)'에 JLC 주문 번호(D… 또는 W…)만 넣으면
-//    실제 금액 → 장부 매입 · $400 누적, 진행 단계 → 손님 주문 조회 '해외 공장 제작 중', JLC 출발 → 국제 송장 · 도착 예정일 '국제 배송 중',
+//    실제 금액 → 장부 매입 · JLC 주문 합계, 진행 단계 → 손님 주문 조회 '해외 공장 제작 중', JLC 출발 → 국제 송장 · 도착 예정일 '국제 배송 중',
 //    JLC 가 약속한 제작 시간보다 2일 넘게 늦으면 사장님께 한 번 알린다. 돈이 나가는 일은 하지 않는다(읽기만).
 const INTL_OF = (s) => (/dhl/i.test(s) ? "dhl" : /fedex/i.test(s) ? "fedex" : /ups/i.test(s) ? "ups" : /ems|post/i.test(s) ? "ems" : s ? "other" : "");
 async function jlcLeadSync(env, kv, leads, map, now = Date.now(), calls = 0) {
