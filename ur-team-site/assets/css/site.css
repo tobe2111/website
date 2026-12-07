@@ -4642,3 +4642,6 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 .tl__mat dt { font-size: 12.5px; font-weight: 700; color: var(--muted); }
 .tl__mat dd { margin: 1px 0 0; font-size: 14px; line-height: 1.55; color: var(--ink); }
 .tl__sw-c { display: inline-block; width: 14px; height: 14px; margin: 0 5px 0 1px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .18); vertical-align: -1px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
+:is(.tl__pop, .cmp-res) .tl__qt tr.is-calc td.n { font-size: 13px; font-weight: 600; color: var(--muted); animation: tlcalc 1.2s ease-in-out infinite; }
+@keyframes tlcalc { 50% { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { :is(.tl__pop, .cmp-res) .tl__qt tr.is-calc td.n { animation: none; } }
