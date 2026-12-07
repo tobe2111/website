@@ -320,6 +320,8 @@ function organization(lang) {
     email: site.email,
     telephone: intlPhone(site.phone),
     taxID: o.businessNumber,
+    foundingDate: o.foundingDate,
+    numberOfEmployees: o.numberOfEmployees && { "@type": "QuantitativeValue", value: o.numberOfEmployees },
     address: addr(o.address?.[lang]),
     location: o.logistics?.[lang] && { "@type": "Place", name: o.logistics[lang].name, address: addr(o.logistics[lang].address) },
     contactPoint: [{
@@ -368,7 +370,7 @@ function jsonld(ctx) {
     description: t.description, inLanguage: lang, publisher: { "@id": ORG_ID },
   }];
   const page = {
-    "@type": path === "/blog/" || hub ? "CollectionPage" : path === "/contact/" ? "ContactPage" : "WebPage",
+    "@type": path === "/blog/" || hub ? "CollectionPage" : path === "/contact/" ? "ContactPage" : path === "/about/" ? "AboutPage" : "WebPage",
     "@id": pageId, url: canonical, name: meta.title || t.fullTitle, description: meta.description || t.description,
     inLanguage: lang, isPartOf: { "@id": siteId },
     primaryImageOfPage: { "@type": "ImageObject", url: image },
