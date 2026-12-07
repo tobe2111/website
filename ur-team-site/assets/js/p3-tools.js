@@ -1143,7 +1143,7 @@
         <label data-co hidden>회사 · 기관 이름 (선택, 견적서에 적힘)<input name="company" maxlength="60" autocomplete="organization"></label>
         <label>이메일 (선택)<input name="email" type="email" maxlength="80" autocomplete="email"></label><input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
         <label class="cmp-agree"><input type="checkbox" name="agree" value="1" required> <span data-ag></span></label>
-        <button class="btn btn--blue" type="submit"></button><button class="btn btn--ghost" type="button" data-add>다른 모델도 함께 맡기기 (바구니에 담기)</button><p class="tl__small" data-pm role="status"></p></form>`;
+        <p class="tl__small">모델을 고치거나 수량 · 소재를 바꿀 수도 있다면 <b>견적서만 받기</b>를 고르세요. 견적서 화면에서 질문 · 고친 파일을 보낼 수 있고, 결제는 확정된 뒤에 하면 됩니다.</p><button class="btn btn--blue" type="submit"></button><button class="btn btn--ghost" type="button" data-add>다른 모델도 함께 맡기기 (바구니에 담기)</button><p class="tl__small" data-pm role="status"></p></form>`;
       const fm = pdlg.querySelector("form");
       const modeUI = () => { const q = fm.mode.value === "quote";
         pdlg.querySelector("[data-pk]").textContent = q ? "견적서 받기" : "바로 결제"; pdlg.querySelector("[data-co]").hidden = !q;
