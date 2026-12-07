@@ -3832,6 +3832,24 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
   .p3v-ex *, .p3v-pc *, .p3v-five * { animation: none !important; transition: none !important; }
   .p3v-sy, .p3v-shine { display: none; }
 }
+/* 직접 출력하는 작업실 (#workshop): 실사진 바둑판. 칸 높이를 grid 로 먼저 정해 사진이 떠도 자리가 밀리지 않는다 */
+.p3ws { margin: clamp(28px, 3vw, 44px) 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: clamp(170px, 17vw, 250px); grid-auto-flow: dense; gap: 10px; }
+.p3ws--four { margin-top: 16px; grid-auto-rows: clamp(200px, 21vw, 300px); }
+.p3ws-t { position: relative; margin: 0; min-width: 0; overflow: hidden; border-radius: var(--r); background: #2f2f2f; }
+.p3ws-t img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.p3ws-t--hero { grid-column: span 2; grid-row: span 2; }
+.p3ws-t--wide { grid-column: span 2; }
+.p3ws-t--tall { grid-row: span 2; }
+.p3ws-t figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 12px 10px; font-size: 13.5px; font-weight: 500; line-height: 1.4; color: #fff; background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, .74)); }
+.p3ws-t--hero figcaption { padding: 48px 18px 16px; font-size: 16px; }
+.p3ws-h { margin-top: clamp(40px, 4.5vw, 60px); }
+.p3ws-note { margin: 12px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
+@media (max-width: 760px) {
+  .p3ws { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 46vw; gap: 8px; }
+  .p3ws--four { grid-auto-rows: 52vw; }
+  .p3ws-t figcaption { padding: 24px 10px 8px; font-size: 12.5px; }
+  .p3ws-t--hero figcaption { padding: 36px 12px 12px; font-size: 14px; }
+}
 /* p3v 추가 끝 */
 
 /* ── mkv: 마케팅 페이지 그림 ── (2026-12, /marketing/ 허브 · 네이버 마케팅 · 병원 마케팅)
