@@ -1019,13 +1019,14 @@
     t.innerHTML = `<thead><tr><th scope="col">${QL.mat}</th><th scope="col">${QL.days}</th><th scope="col" class="n">${QL.price}</th><th></th></tr></thead>`;
     const tb = d.createElement("tbody");
     for (const r of rows) {
-      const tr = d.createElement("tr"); if (!r.ok) tr.className = "is-na";
+      if (pending && !r.ok) continue; // 아직 계산 중일 때는 '불가' 줄을 보이지 않는다 (가격이 안 나온 소재는 끝나면 목록에서 빠짐)
+      const tr = d.createElement("tr"); if (!r.ok) tr.className = "is-na"; else if (!r.krw && !r.ask) tr.className = "is-calc";
       const c1 = d.createElement("td"), c2 = d.createElement("td"), c3 = d.createElement("td"), c4 = d.createElement("td"); c3.className = "n";
       const b = d.createElement("b"), cn = r.o && r.o.colorName, cc = cn && colorCss(cn);
       if (cc) { b.append((r.o.name || "") + " · "); const sw = d.createElement("i"); sw.className = "tl__sw-c"; sw.style.background = cc; sw.setAttribute("aria-hidden", "true"); b.append(sw, cn); } else b.textContent = r.label;
       const sm = d.createElement("small"); sm.textContent = r.how; c1.append(b, sm);
       c2.textContent = r.ok ? r.days : "-"; c2.dataset.k = QL.days; c2.className = "d";
-      c3.textContent = r.ask ? (EN ? "Quote on request" : "견적 요청") : r.ok ? (r.krw ? wonFmt(r.krw) : "…") : (r.reason ? `${QL.na}: ${r.reason}` : QL.na);
+      c3.textContent = r.ask ? (EN ? "Quote on request" : "견적 요청") : r.ok ? (r.krw ? wonFmt(r.krw) : (EN ? "Calculating…" : "계산 중…")) : (r.reason ? `${QL.na}: ${r.reason}` : QL.na);
       if (r.ok && (r.krw || r.ask)) { const a = d.createElement("button"); a.type = "button"; a.className = "btn btn--ghost"; a.textContent = QL.pick; a.addEventListener("click", () => { if (!EN && r.krw > 0 && !r.ask && (r.own || r.fid)) { beacon("lead"); payNow(r, Math.max(1, Math.round(+((qdlg && qdlg.open && qdlg.querySelector("input")) || $("[data-cmp-qty]") || {}).value || 1)), "quote"); } else choose(r); }); c4.appendChild(a);
         if (!EN && r.krw > 0 && !r.ask && (r.own || r.fid)) { const pb = d.createElement("button"); pb.type = "button"; pb.className = "btn btn--blue cmp-pay"; pb.textContent = "바로 결제"; pb.addEventListener("click", () => { beacon("pay"); payNow(r, Math.max(1, Math.round(+((qdlg && qdlg.open && qdlg.querySelector("input").value) || ($("[data-cmp-qty]") || {}).value || 1)))); }); c4.appendChild(pb); } }
       tr.append(c1, c2, c3, c4);
@@ -1033,9 +1034,10 @@
       tb.appendChild(tr);
     }
     t.appendChild(tb);
-    if (pending) wrap.appendChild(qloader(rows.length)); // 기다리는 동안: 움직이는 표시 + '잠시만 기다려 주세요' + 지금 하는 일
+    const shown = tb.children.length; // 화면에 실제로 그린 줄 수 (계산 중에는 '불가' 줄을 숨기므로)
+    if (pending) wrap.appendChild(qloader(shown)); // 기다리는 동안: 움직이는 표시 + '잠시만 기다려 주세요' + 지금 하는 일
     if (!pending && rows.length > 1) { const f = tb.querySelector("tr:not(.is-na)"); if (f) f.classList.add("is-best"); }
-    if (rows.length) wrap.appendChild(t);
+    if (shown) wrap.appendChild(t);
     if (!rows.length && !pending) { const p = d.createElement("p"); p.textContent = QL.none; wrap.appendChild(p); }
     return wrap;
   }
