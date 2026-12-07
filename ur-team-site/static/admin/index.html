@@ -450,17 +450,18 @@ td{font-size:14px}
     <ol class="muted" style="margin:8px 0 0;padding-left:18px"><li>네이버 쇼핑파트너센터(center.shopping.naver.com)에서 <b>쇼핑몰 입점 신청</b>(사업자 · 통신판매업 신고번호 필요)을 합니다.</li><li>상품 관리 → 상품 정보 수신 현황 → <b>EP 주소</b>에 위 주소를 넣고, EP 버전은 3.0으로 고릅니다.</li><li>검수가 끝나면 네이버 쇼핑 검색에 뜹니다. 광고비는 클릭당(CPC) 나가며, 쇼핑파트너센터에서 하루 한도를 정할 수 있습니다.</li></ol>
   </div>
   <div class="card" id="jkCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">JLC 자동 주문 (아득)</h2><b id="jkSum"></b></div>
-    <p class="muted">결제된 아득 주문의 <b>공장 주문 준비</b>에서 'JLC 견적 받기' → 'JLC 에 주문 넣기'를 누르면, 키트 부품을 JLC 에 한 묶음으로 주문합니다. 받침판은 따로 만들기 때문에 넣지 않습니다.
+    <p class="muted">결제된 아득 주문의 <b>공장 주문 준비</b>에서 'JLC 견적 받기' → 'JLC 에 주문 넣기'를 누르면, 키트 부품을 JLC 에 한 묶음으로 주문합니다. 받침판은 '받침판도 JLC 에서'가 켜져 있으면 같이 넣고(주문마다 끌 수 있음), 견적에 받침판 값을 따로 보여 드립니다.
       JLC 에는 <b>결제 대기</b>로 만들어지고, 실제 결제는 JLC 사이트(주문 목록)에서 합니다. 돈이 걸린 일이라 아래 '실제 주문 켜기'를 체크해야만 주문 단추가 움직입니다.</p>
     <div class="row" style="align-items:end;gap:12px"><label class="chk"><input type="checkbox" id="jkOn"> 실제 주문 켜기</label>
-      <label>재질<select id="jkMat"><option value="9600">9600 레진 흰색 (기본)</option><option value="LEDO">LEDO 6060 내추럴 화이트</option></select></label></div>
+      <label>재질<select id="jkMat"><option value="9600">9600 레진 흰색 (기본)</option><option value="LEDO">LEDO 6060 내추럴 화이트</option></select></label>
+      <label class="chk"><input type="checkbox" id="jkPl" checked> 받침판도 JLC 에서 (PLA-P 검정, 기본)</label></div>
     <p style="margin:12px 0 4px"><b>JLC 가 보낼 곳 (받는 분)</b> — 영어로 적어 주세요. 세금 번호는 세관 신고에 씁니다(비우면 사업자등록번호, 개인으로 받으면 개인통관고유부호 P…).</p>
     <div id="jkShip" style="display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       <label>나라<input data-k="country" placeholder="KR"></label><label>시 · 도<input data-k="state" placeholder="Busan"></label><label>시 · 군 · 구<input data-k="city" placeholder="Busan"></label><label>우편번호<input data-k="postcode"></label>
       <label>주소 1<input data-k="street"></label><label>주소 2 (선택)<input data-k="street2"></label><label>이름 (First)<input data-k="firstName"></label><label>성 (Last)<input data-k="lastName"></label>
       <label>전화<input data-k="phone"></label><label>세금 번호 (선택)<input data-k="taxVat" placeholder="비우면 사업자번호"></label><label>회사 이름 (선택)<input data-k="companyName" placeholder="UR TEAM"></label></div>
     <div class="row" style="margin-top:8px"><button class="btn" type="button" id="jkSave">저장</button><span class="muted" id="jkMsg"></span></div>
-    <details style="margin-top:10px"><summary>JLC 에 올려 둔 키트 부품 목록</summary><div class="scroll"><table><thead><tr><th>키트</th><th class="n">레진 부품</th><th class="n">세트당 약 (9600)</th><th>상자 안쪽 (임시)</th><th>견적 만든 날</th></tr></thead><tbody id="jkKits"></tbody></table></div>
+    <details style="margin-top:10px"><summary>JLC 에 올려 둔 키트 부품 목록</summary><div class="scroll"><table><thead><tr><th>키트</th><th class="n">레진 부품 · 받침판</th><th class="n">세트당 약 (9600)</th><th>상자 안쪽 (임시)</th><th>견적 만든 날</th></tr></thead><tbody id="jkKits"></tbody></table></div>
       <p class="muted">비공개 저장소(dino-kits)의 견적 결과가 모델 아카이브 자동 갱신 때 같이 들어옵니다. JLC 가 '파일 만료'라고 하면 그곳에서 견적을 다시 만들면 됩니다.</p></details></div>
   <div class="card" id="mkCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">오늘 만들 것 (제작 목록)</h2><button class="btn" type="button" id="mkPrint">인쇄</button></div>
     <p class="muted">'결제 완료 · 제작 중'이고 송장이 아직 없는 주문을 상품 · 색상별로 묶었습니다. 오래 기다린 주문이 위에 옵니다. 인쇄해서 작업대에 두고 쓰세요.</p>
@@ -1259,15 +1260,15 @@ const JQ = {}; // 주문별 JLC 견적 { kits:[{kit, lines}], usd, opts, sel }
 const jkKit = (sku) => { const m = String(sku).match(/^ADEUK-([A-Z]{2})-.*?(-140)?$/); return m ? m[1] + (m[2] || "") : null; };
 async function jkLoad() { try { JK = await (await fetch("/api/admin/jlcorder", { credentials: "same-origin" })).json(); } catch { JK = null; } jkDraw(); }
 function jkDraw() { if (!JK || JK.error) return;
-  $("#jkOn").checked = !!JK.cfg.order; $("#jkMat").value = JK.cfg.mat || "9600";
+  $("#jkOn").checked = !!JK.cfg.order; $("#jkMat").value = JK.cfg.mat || "9600"; $("#jkPl").checked = JK.cfg.plates !== false;
   document.querySelectorAll("#jkShip [data-k]").forEach((i) => { i.value = (JK.ship || {})[i.dataset.k] || ""; });
   const ks = Object.entries(JK.kits || {});
   $("#jkSum").textContent = !JK.keys ? "JLC 열쇠 없음" : !ks.length ? "부품 목록 없음" : JK.cfg.order ? "실제 주문 켜짐" : "견적만 (주문 꺼짐)"; $("#jkSum").className = JK.cfg.order && JK.shipOk ? "good" : "";
-  $("#jkKits").innerHTML = ks.map(([k, v]) => `<tr><td><b>${esc(k)}</b> ${esc(v.name)} ${esc(v.ver)}</td><td class="n">${v.n}</td><td class="n">$${v.usd}</td><td>${esc(v.box || "-")}</td><td>${esc(v.made)}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">아직 없습니다. dino-kits 의 '모델 아카이브 자동 갱신'이 한 번 돌면 채워집니다.</td></tr>`; }
+  $("#jkKits").innerHTML = ks.map(([k, v]) => `<tr><td><b>${esc(k)}</b> ${esc(v.name)} ${esc(v.ver)}</td><td class="n">${v.n} · ${v.plates}</td><td class="n">$${v.usd}</td><td>${esc(v.box || "-")}</td><td>${esc(v.made)}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">아직 없습니다. dino-kits 의 '모델 아카이브 자동 갱신'이 한 번 돌면 채워집니다.</td></tr>`; }
 $("#jkSave").addEventListener("click", async () => {
   const ship = {}; document.querySelectorAll("#jkShip [data-k]").forEach((i) => { ship[i.dataset.k] = i.value.trim(); });
   if ($("#jkOn").checked && !JK?.cfg?.order && !confirm("실제 주문을 켭니다. 이제 'JLC 에 주문 넣기'를 누르면 JLC 에 진짜 주문(결제 대기)이 만들어집니다. 켤까요?")) return;
-  const r = await fetch("/api/admin/jlcorder", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cfg: { order: $("#jkOn").checked, mat: $("#jkMat").value }, ship }) });
+  const r = await fetch("/api/admin/jlcorder", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cfg: { order: $("#jkOn").checked, mat: $("#jkMat").value, plates: $("#jkPl").checked }, ship }) });
   $("#jkMsg").textContent = r.ok ? "저장했습니다." : "저장하지 못했습니다."; jkLoad(); });
 const SHC = { cj: "CJ대한통운", epost: "우체국택배", hanjin: "한진택배", lotte: "롯데택배", logen: "로젠택배", dhl: "DHL", fedex: "FedEx", ups: "UPS", ems: "EMS" };
 async function shop() { if (!ME.owner) return; const r = await fetch("/api/admin/shop", { credentials: "same-origin" }); if (!r.ok) return; SH = await r.json();
@@ -1279,7 +1280,7 @@ async function shop() { if (!ME.owner) return; const r = await fetch("/api/admin
   $("#shLink").textContent = miss.length ? "아직 없는 것: " + miss.join(", ") + ". " + (SH.pay ? "결제는 받을 수 있고, 손님 문자만 나가지 않습니다." : "결제 열쇠가 없으면 손님이 결제할 수 없습니다.") : "결제 · 손님 문자 모두 준비되어 있습니다.";
   $("#ktState").className = "note" + (SH.kakao && SH.trk ? "" : " warn");
   $("#ktState").textContent = [SH.kakao ? "알림톡 열쇠 있음" : "알림톡 열쇠 없음(Secret ALIGO_KAKAO_SENDERKEY) — 지금은 문자로 보냅니다" + (SH.sms ? "" : "(문자 열쇠도 없어 아무것도 안 갑니다)"),
-    SH.trk ? "배송 조회 열쇠 있음" : "배송 조회 열쇠 없음(Secret TRACKER_CLIENT_ID · TRACKER_CLIENT_SECRET) — 손님에게는 택배사 홈페이지 링크만 보입니다"].join(" · ");
+    SH.trk ? "배송 조회 열쇠 있음" : "배송 조회 열쇠 없음(우체국: Secret EPOST_KEY) — 손님에게는 택배사 홈페이지 링크만 보입니다"].join(" · ");
   $("#ktRows").innerHTML = Object.entries(SH.tpl || {}).map(([k, t]) => `<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><div class="row" style="align-items:end"><b style="min-width:9em">${esc(t.title)}</b><label>템플릿 코드<input class="ktc" data-k="${k}" value="${esc((SH.kakaoCodes || {})[k] || "")}" placeholder="예: TA_1234" style="width:160px"></label><button class="btn sm" type="button" data-ktcopy="${k}">문구 복사</button></div><pre style="white-space:pre-wrap;font-size:13px;margin:8px 0 0;background:var(--bg2,#f6f6f4);padding:10px">${esc(t.body)}</pre><p class="muted" style="margin:4px 0 0">단추: 웹링크 '${esc((t.btn || ["주문 조회"])[0])}' → ${esc((t.btn || [0, SH.orderUrl])[1])}</p></div>`).join("");
   const c = SH.cfg || {}; $("#scShip").value = c.ship ?? 0; $("#scFree").value = c.free ?? 0; $("#scDaysA").value = c.days?.adeuk || ""; $("#scDaysO").value = c.days?.ondeung || ""; $("#scMake").value = c.make ?? 24; $("#scLate").value = c.late ?? 14; $("#scLow").value = c.low ?? 2; $("#scReport").checked = c.report !== false; $("#scRemind").checked = c.remind !== false; $("#scFabPrep").checked = c.fabPrep !== false; $("#scBn").value = c.bundle?.n || 0; $("#scBp").value = c.bundle?.pct || 0; cpDraw(); mkDraw(); mtDraw();
   $("#scMto").value = c.mtoDays || ""; $("#scGift").checked = c.gift?.on !== false; $("#scWrap").value = c.gift?.wrap || 0; $("#scRvT").value = c.rvCpn?.type || "won"; $("#scRvV").value = c.rvCpn?.v || 0; $("#scRvD").value = c.rvCpn?.days || 60;
@@ -1299,7 +1300,8 @@ function shMake(o) {
   const fl = fabs.map((x) => `<li><b>${esc(x.v || "JLC")} ${esc(x.no)}</b>${x.dom ? " (국내)" : ""}${x.link === "auto" ? ` <span class="muted">(JLC ${esc(x.jno || "")} 자동 연결${x.share && x.share < 1 ? ` · 몫 ${Math.round(x.share * 100)}%` : ""})</span>` : ""}${x.st ? ` · <b>${esc(x.st)}</b>` : ""}${x.auto ? ` · <span class="muted">JLC 금액 자동 반영 $${((x.usd || 0) + (x.ship || 0)).toFixed(2)}</span>` : ""} · ${x.book ? `장부 매입 ${won(x.book.krw)}원${x.book.fx ? " (환율 추정)" : ""}` : "금액 없음"} <button class="btn sm" type="button" data-fabedit="${esc(o.id)}|${esc(x.no)}">고치기</button> <button class="btn sm" type="button" data-fabdel="${esc(o.id)}|${esc(x.no)}">지우기</button></li>`).join("");
   const jk = flat(o.items).map((i) => ({ kit: jkKit(i.sku), qty: i.qty })).filter((x) => x.kit), jq = JQ[o.id];
   const jhtml = !jk.length ? "" : `<div class="jq" data-jq="${esc(o.id)}" style="margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><b>JLC 자동 주문</b> · ${jk.map((x) => esc(x.kit) + " × " + x.qty).join(", ")}
-      <button class="btn sm" type="button" data-jlcq="${esc(o.id)}">JLC 견적 받기</button>${jq && jq.usd ? ` <button class="btn sm" type="button" data-jlco="${esc(o.id)}"${JK && JK.cfg.order ? "" : " disabled title=\"JLC 자동 주문 카드에서 '실제 주문 켜기'를 체크하세요\""}>JLC 에 주문 넣기</button>` : ""}
+      <label class="chk" style="display:inline-flex;margin:0 6px"><input type="checkbox" class="jqPl"${(jq ? jq.plates : !JK || JK.cfg.plates !== false) ? " checked" : ""}> 받침판 포함</label>
+      <button class="btn sm" type="button" data-jlcq="${esc(o.id)}">JLC 견적 받기</button> <button class="btn sm" type="button" data-pack="${esc(o.id)}" title="dino-kits 의 adeuk_packsheet.py 에 넣는 파일 (받는 분 이름만, 주소 · 전화 없음)">포장 지시서 자료</button>${jq && jq.usd ? ` <button class="btn sm" type="button" data-jlco="${esc(o.id)}"${JK && JK.cfg.order ? "" : " disabled title=\"JLC 자동 주문 카드에서 '실제 주문 켜기'를 체크하세요\""}>JLC 에 주문 넣기</button>` : ""}
       <div class="jqMsg muted" style="margin-top:4px">${jq ? jq.html || "" : "부품마다 JLC 가격을 받아 합계와 배송비를 보여 줍니다. 견적만 받는 것은 돈이 들지 않습니다."}</div></div>`;
   return `<details style="margin-top:6px"${jq ? " open" : ""}><summary>공장 주문 준비${fabs.length ? ` · ${fabs.map((x) => esc(x.v || "JLC") + " " + esc(x.no)).join(", ")}` : ""}</summary><ul style="margin:6px 0 0;padding-left:18px">${rows}</ul>${jhtml}
     ${fl ? `<p style="margin:8px 0 0"><b>맡긴 업체 주문</b> (업체 여러 곳에 나눠 맡겨도 됩니다)</p><ul style="margin:4px 0 0;padding-left:18px">${fl}</ul>` : ""}
@@ -1317,7 +1319,7 @@ function drawShop() {
   $("#shRows").innerHTML = os.map((o) => `<tr data-shid="${esc(o.id)}"><td>${esc(tKST(o.at))}<br><span class="muted">${esc(o.id)}</span></td><td>${esc(BRN[o.brand] || "아득 · 온등")}</td><td><b>${esc(o.buyer?.name || "")}</b><br><span class="muted">${esc(o.buyer?.phone || "")}</span></td>
     <td>${o.items.map((i) => esc(i.name + (i.option ? ` (${i.option})` : "") + " × " + i.qty)).join("<br>")}${o.addr ? `<br><span class="muted">${esc(o.addr)}</span>` : ""}${o.memo ? `<br><span class="muted">메모: ${esc(o.memo)}</span>` : ""}${o.gift ? `<br><b>선물${o.gift.wrap ? " · 포장" : ""}</b> → ${esc(o.to?.name || "")} ${esc(o.to?.phone || "")}${o.gift.msg ? `<br><span class="muted">메시지 카드: ${esc(o.gift.msg)}</span>` : ""}` : ""}${o.mto ? '<br><b class="bad">주문 제작 (재고 없을 때 받은 주문)</b>' : ""}${o.status === "pending" ? "" : shMake(o)}${o.ret ? `<br><b class="${o.ret.st === "req" ? "bad" : ""}">${esc({ defect: "파손 · 누락 · 다른 상품", exchange: "교환", change: "단순 변심 반품" }[o.ret.k] || "교환 · 반품")} 신청${o.ret.st === "req" ? "" : " (처리 완료)"}</b> <span class="muted">${esc(tKST(o.ret.at))}: ${esc(o.ret.why)}</span>${o.ret.st === "req" ? ` <button class="btn sm" type="button" data-retdone>처리 완료</button>` : ""}` : ""}</td><td class="n">${won(o.total)}원${o.ship ? `<br><span class="muted">배송비 ${won(o.ship)}</span>` : ""}${o.disc ? `<br><span class="muted">쿠폰 ${esc(o.coupon || "")} −${won(o.disc)}</span>` : ""}</td>
     <td><select class="shs">${Object.entries(SH.st).map(([k, v]) => `<option value="${k}"${k === o.status ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>${o.payment?.receipt ? `<br><a href="${esc(o.payment.receipt)}" target="_blank" rel="noopener">영수증</a>` : ""}</td>
-    <td><select class="shc"><option value="">택배사</option>${Object.entries(SHC).map(([k, v]) => `<option value="${k}"${k === o.carrier ? " selected" : ""}>${v}</option>`).join("")}</select><input class="sht" value="${esc(o.track || "")}" placeholder="송장 번호" style="width:130px">${o.trkLabel ? `<br><b>${esc(o.trkLabel)}</b>` : ""}${o.shipSms ? '<br><span class="muted">발송 알림 보냄</span>' : ""}${o.nt?.done ? '<br><span class="muted">배송 완료 알림 보냄</span>' : ""}</td>
+    <td><select class="shc"><option value="">택배사</option>${Object.entries(SHC).map(([k, v]) => `<option value="${k}"${k === (o.carrier || "epost") ? " selected" : ""}>${v}</option>`).join("")}</select><input class="sht" value="${esc(o.track || "")}" placeholder="송장 번호" style="width:130px">${o.trkLabel ? `<br><b>${esc(o.trkLabel)}</b>` : ""}${o.shipSms ? '<br><span class="muted">발송 알림 보냄</span>' : ""}${o.nt?.done ? '<br><span class="muted">배송 완료 알림 보냄</span>' : ""}</td>
     <td><button class="btn sm" type="button" data-save>저장</button></td>
     <td>${o.status === "refunded" ? `<span class="muted">환불 완료${o.refund ? " " + won(o.refund.total) + "원" : ""}</span>` : o.status === "pending" ? "" : `<button class="btn sm" type="button" data-shrefund>환불</button>${o.refund && o.refund.total ? `<br><span class="muted">부분 환불 ${won(o.refund.total)}원</span>` : ""}`}</td></tr>`).join("") || '<tr><td colspan="9" class="muted">주문이 없습니다. (결제를 마치지 않은 주문은 \'결제 대기\'로 보였다가 이틀 뒤 저절로 지워집니다)</td></tr>';
   const only = $("#spOnly").checked;
@@ -1379,7 +1381,7 @@ async function ckDraw() {
     [!!(SH.tg || SH.sms), "사장님 알림 받을 곳 (텔레그램 또는 문자)", SH.tg ? "텔레그램으로 사장님께 주문 · 고장 · 마감 알림이 갑니다." : SH.sms ? "문자로 사장님께 알림이 갑니다." : "텔레그램 봇을 만들어 Secret TELEGRAM_BOT_TOKEN · TELEGRAM_CHAT_ID 를 넣으세요. 없으면 새 주문 · 결제 실패 · 세금 마감 알림을 받을 곳이 없습니다.", true],
     [!!SH.sms, "손님 문자", SH.sms ? "알리고 문자 열쇠가 있습니다." : "쓰지 않으면 손님은 주문 조회 화면(주문 번호 + 휴대폰 뒷자리)으로 상태를 봅니다. 알리고를 쓰게 되면 Secret ALIGO_API_KEY · ALIGO_USER_ID · ALIGO_SENDER 를 넣으세요.", false],
     [!!SH.kakao && codes === nT, "카카오 알림톡", !SH.kakao ? "Secret ALIGO_KAKAO_SENDERKEY 가 없어 문자로 보냅니다(선택)." : `템플릿 코드 ${codes} / ${nT}개 — 아래 '손님 알림' 카드에 승인받은 코드를 넣으세요. 없는 것은 문자로 갑니다.`, false],
-    [!!SH.trk, "배송 조회", SH.trk ? "배송 상황을 자동으로 받아 옵니다." : "Secret TRACKER_CLIENT_ID · TRACKER_CLIENT_SECRET 가 없으면 손님에게 택배사 링크만 보입니다(선택).", false],
+    [!!SH.trk, "배송 조회 (우체국택배)", SH.trk ? "배송 상황을 자동으로 받아 옵니다." : "공공데이터포털에서 '우체국 국내우편물 종적조회'를 활용 신청해 받은 일반 인증키를 Secret EPOST_KEY 로 넣으면, 송장 번호로 배송 상황을 받아 오고 도착하면 '완료' + 알림까지 저절로 됩니다(선택).", false],
     [SH.autoAt && now - SH.autoAt < 26 * 3600e3, "자동으로 도는 일 (정기 작업)", SH.autoAt ? `마지막으로 돈 때 ${tKST(SH.autoAt)}` : "아직 돈 기록이 없습니다. GitHub → Actions 의 'tools-sub-renew' · 'shop-track' 이 켜져 있는지 확인하세요.", true],
     [!(SH.fail && SH.fail.n), "오늘 결제 실패", SH.fail && SH.fail.n ? `${SH.fail.n}번 (${Object.entries(SH.fail.c || {}).map(([a, b]) => a + " " + b + "번").join(", ")}) — 마지막 안내: ${SH.fail.m || "-"}. 하루 3번이 되면 휴대폰으로 알려 드립니다.` : "오늘은 결제 실패가 없습니다. (손님이 스스로 결제창을 닫은 것은 세지 않음)", false],
     [(SH.mats || []).length > 0, "부자재 등록", (SH.mats || []).length ? `${SH.mats.length}종 — 결제마다 저절로 빠집니다.` : "포장 상자 · 핀 등을 아래 '부자재 · 다시 주문'에 넣으면 떨어지기 전에 알려 드립니다(선택).", false],
@@ -1546,9 +1548,9 @@ $("#shRows").addEventListener("click", async (e) => { const rb = e.target.closes
   alert(j.ok ? `${won(j.amount)}원 ${j.full ? "전액" : "부분"} 환불을 마쳤습니다. 쇼핑몰 주문 내역에도 반영됩니다.` : j.message || "환불하지 못했습니다."); drawShop(); });
 async function jkPost(b) { return (await fetch("/api/admin/jlcorder", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).json().catch(() => ({ error: "응답을 읽지 못했습니다." })); }
 const jkMsg = (id, h) => { if (JQ[id]) JQ[id].html = h; const d = $(`[data-jq="${CSS.escape(id)}"] .jqMsg`); if (d) d.innerHTML = h; };
-function jkSum(id) { const q = JQ[id], sh = q.opts.find((x) => x.name === q.sel) || q.opts[0], parts = q.kits.reduce((s, k) => s + k.lines.reduce((a, l) => a + l.usd, 0), 0);
+function jkSum(id) { const q = JQ[id], sh = q.opts.find((x) => x.name === q.sel) || q.opts[0], parts = q.kits.reduce((s, k) => s + k.lines.reduce((a, l) => a + l.usd, 0), 0), plate = q.kits.reduce((s, k) => s + k.lines.reduce((a, l) => a + (l.p ? l.usd : 0), 0), 0);
   q.usd = Math.round((parts + (sh ? sh.usd : 0)) * 100) / 100; q.ship = sh;
-  return `부품 ${q.kits.reduce((s, k) => s + k.lines.length, 0)}줄 <b>$${parts.toFixed(2)}</b> + 배송 ${sh ? `${esc(sh.name)} 약 $${sh.usd} (${esc(sh.days)})` : "?"} = <b>약 $${q.usd}</b>
+  return `부품 ${q.kits.reduce((s, k) => s + k.lines.length, 0)}줄 <b>$${parts.toFixed(2)}</b>${plate ? ` (그중 받침판 $${plate.toFixed(2)})` : q.plates ? "" : " (받침판 빼고)"} + 배송 ${sh ? `${esc(sh.name)} 약 $${sh.usd} (${esc(sh.days)})` : "?"} = <b>약 $${q.usd}</b>
     ${q.bad.length ? `<br><span class="bad">빠진 부품 ${q.bad.length}개: ${q.bad.slice(0, 5).map((b) => esc(b.n) + (b.err === "expired" ? " (JLC 파일 만료 → dino-kits 에서 견적 다시 만들기)" : b.err === "mat" ? " (이 재질 불가)" : " (가격 실패 " + esc(b.msg || "") + ")")).join(", ")}</span>` : ""}
     ${q.opts.length > 1 ? `<br>택배 <select class="jqShip" data-jqs="${esc(id)}">${q.opts.map((o) => `<option value="${esc(o.name)}"${o.name === (sh && sh.name) ? " selected" : ""}>${esc(o.name)} $${o.usd} · ${esc(o.days)}</option>`).join("")}</select>` : ""}
     <br><small>배송비는 마지막 부품 기준의 대략값이고, 실제는 JLC 가 무게를 합쳐 정합니다.</small>`; }
@@ -1556,12 +1558,18 @@ document.addEventListener("change", (e) => { const s = e.target.closest("[data-j
 $("#shRows").addEventListener("click", async (e) => {
   const jb = e.target.closest("[data-jlcq]");
   if (jb) { const id = jb.dataset.jlcq, o = SH.orders.find((x) => x.id === id); if (!o) return; jb.disabled = true;
-    const kits = flat(o.items).map((i) => ({ kit: jkKit(i.sku), qty: i.qty })).filter((x) => x.kit), q = { kits: [], opts: [], bad: [], sel: "" }; JQ[id] = q;
+    const pl = !!jb.closest("[data-jq]").querySelector(".jqPl")?.checked;
+    const kits = flat(o.items).map((i) => ({ kit: jkKit(i.sku), qty: i.qty })).filter((x) => x.kit), q = { kits: [], opts: [], bad: [], sel: "", plates: pl }; JQ[id] = q;
     for (const k of kits) { const one = { kit: k.kit, qty: k.qty, lines: [] }; q.kits.push(one); let from = 0;
-      do { jkMsg(id, `${esc(k.kit)} 부품 견적 받는 중… (${from}개 끝)`); const j = await jkPost({ op: "calc", kit: k.kit, qty: k.qty, mat: JK?.cfg?.mat, from });
+      do { jkMsg(id, `${esc(k.kit)} 부품 견적 받는 중… (${from}개 끝)`); const j = await jkPost({ op: "calc", kit: k.kit, qty: k.qty, mat: JK?.cfg?.mat, plates: pl, from });
         if (j.error) { delete JQ[id]; jb.disabled = false; jkMsg(id, `<span class="bad">${esc(j.error)}</span>`); return; }
         one.lines.push(...j.lines); q.bad.push(...j.bad); if (j.opts) q.opts = j.opts; from = j.next; } while (from); }
     jkMsg(id, jkSum(id)); drawShop(); return; }
+  const pk = e.target.closest("[data-pack]");
+  if (pk) { const o = SH.orders.find((x) => x.id === pk.dataset.pack); if (!o) return;
+    const items = flat(o.items).map((i) => ({ kit: jkKit(i.sku), qty: i.qty, ...(i.option ? { color: i.option } : {}) })).filter((x) => x.kit);
+    const data = { order: o.id, customer: (o.to && o.to.name) || (o.buyer && o.buyer.name) || "", items }; // 개인정보는 이름만
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" })); a.download = `포장_${o.id}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return; }
   const jo = e.target.closest("[data-jlco]");
   if (jo) { const id = jo.dataset.jlco, q = JQ[id]; if (!q || !q.ship) return alert("먼저 견적을 받아 주세요.");
     if (q.bad.length && !confirm(`빠진 부품이 ${q.bad.length}개 있습니다. 빠진 채로 주문할까요?`)) return;

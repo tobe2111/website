@@ -982,7 +982,8 @@ async function archiveSave(kv, t, by) {
 // 키트 부품 파일 ID 는 비공개 dino-kits 의 견적 결과가 모델 아카이브 자동 갱신으로 들어온다(KV jlc:kits). 이 공개 저장소에는 없다.
 // 관리자 '공장 주문 준비' → 'JLC 견적 받기'(calc, 부품 8개씩) → 'JLC 에 주문 넣기'(create, 10개씩 같은 batch 로 이어 붙임).
 // 실제 주문은 돈이 나가므로 jlc:auto.order 가 켜져 있을 때만(기본 꺼짐). JLC 에서는 '결제 대기'로 만들어지고 결제는 JLC 화면에서 한다.
-const JLC_MATS = { "9600": ["WR9", "White"], LEDO: ["LC6", "Natural White"] };
+const JLC_MATS = { "9600": ["WR9", "White"], LEDO: ["LC6", "Natural White"], PLATE: ["PLAP", "Black"] }; // PLATE = 받침판 PLA-P 검정 (dino-kits jlc_order.py --with-plates 와 같음)
+const JLC_RESIN = (m) => (m === "LEDO" ? "LEDO" : "9600");
 const JLC_TDP = "/overseas/openapi/tdp/api";
 const JLC_SHIPK = ["country", "state", "city", "postcode", "street", "street2", "firstName", "lastName", "phone", "taxVat", "companyName"];
 const jlcOk = (env) => !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
@@ -999,14 +1000,14 @@ async function jlcLine(env, fid, name, qty, mat, addr) { // 부품 하나 → �
 }
 async function jlcOrderApi(req, env, kv) {
   if (!kv) return J({ error: "kv" });
-  const cfg = { order: false, mat: "9600", ...((await kv.get("jlc:auto", "json")) || {}) }, ship = (await kv.get("jlc:ship", "json")) || {}, K = (await kv.get("jlc:kits", "json")) || { kits: {} };
+  const cfg = { order: false, mat: "9600", plates: true, ...((await kv.get("jlc:auto", "json")) || {}) }, ship = (await kv.get("jlc:ship", "json")) || {}, K = (await kv.get("jlc:kits", "json")) || { kits: {} };
   const shipOk = ["country", "state", "city", "postcode", "street", "firstName", "lastName", "phone"].every((k) => ship[k]);
   const shipTo = { ...ship, taxVat: ship.taxVat || jlcShipTo(env).taxVat }; // 한국은 세금 번호가 꼭 필요 — 비우면 사업자등록번호
   if (req.method === "GET") return J({ keys: jlcOk(env), cfg, ship, shipOk, at: K.at || 0, made: K.made || "",
-    kits: Object.fromEntries(Object.entries(K.kits || {}).map(([k, v]) => [k, { name: v.name, ver: v.ver, n: (v.parts || []).length, plates: v.plates || 0, usd: v.usd9600 || 0, box: v.box || "", made: v.made || "" }])) });
+    kits: Object.fromEntries(Object.entries(K.kits || {}).map(([k, v]) => [k, { name: v.name, ver: v.ver, n: (v.parts || []).length, plates: (v.plate || []).length, usd: v.usd9600 || 0, box: v.box || "", made: v.made || "" }])) });
   const b = await req.json().catch(() => ({}));
   if (req.method === "PUT") {
-    if (b.cfg) await kv.put("jlc:auto", JSON.stringify({ order: b.cfg.order === true, mat: JLC_MATS[b.cfg.mat] ? b.cfg.mat : "9600" }));
+    if (b.cfg) await kv.put("jlc:auto", JSON.stringify({ order: b.cfg.order === true, mat: JLC_RESIN(b.cfg.mat), plates: b.cfg.plates !== false }));
     if (b.ship) await kv.put("jlc:ship", JSON.stringify(Object.fromEntries(JLC_SHIPK.map((k) => [k, String(b.ship[k] || "").trim().slice(0, 120)]))));
     return J({ ok: true });
   }
@@ -1014,25 +1015,27 @@ async function jlcOrderApi(req, env, kv) {
   const kit = (K.kits || {})[String(b.kit || "")];
   if (b.op === "calc") { // 부품 8개씩: 줄 만들기 + 가격
     if (!kit) return J({ error: `키트 ${b.kit} 의 JLC 부품 목록이 없습니다. dino-kits 에서 견적(jlc_kitquote.py)을 만들고 모델 아카이브를 다시 보내 주세요.` });
-    const qty = Math.max(1, Math.min(50, Math.round(+b.qty || 1))), mat = JLC_MATS[b.mat] ? b.mat : cfg.mat, from = Math.max(0, +b.from || 0), parts = (kit.parts || []).slice(from, from + 8);
+    // 받침판 포함이면 레진 부품 뒤에 받침판(PLA-P 검정)을 붙인다
+    const all = (kit.parts || []).concat(b.plates ? (kit.plate || []).map((x) => ({ ...x, p: 1 })) : []);
+    const qty = Math.max(1, Math.min(50, Math.round(+b.qty || 1))), mat = JLC_RESIN(b.mat || cfg.mat), from = Math.max(0, +b.from || 0), parts = all.slice(from, from + 8);
     const lines = [], bad = []; let opts = null;
     for (const pt of parts) {
-      const L = await jlcLine(env, pt.f, pt.n, qty, mat, shipOk ? shipTo : jlcShipTo(env)); if (L.err) { bad.push({ n: pt.n, err: L.err }); continue; }
+      const L = await jlcLine(env, pt.f, pt.n, qty, pt.p ? "PLATE" : mat, shipOk ? shipTo : jlcShipTo(env)); if (L.err) { bad.push({ n: pt.n, err: L.err }); continue; }
       const r = await jlc(env, JLC_TDP + "/calculate", L.body), dd = (r.data && r.data.data) || {};
       if (!r.data || r.data.code !== 200 || dd.tdpTotalMoney == null) { bad.push({ n: pt.n, err: "price", msg: String((r.data && r.data.message) || dd.errorMessage || "").slice(0, 120) }); continue; }
-      lines.push({ n: pt.n, usd: +dd.tdpTotalMoney, g: +dd.tdpTotalWeight || 0, body: L.body });
+      lines.push({ n: pt.n, usd: +dd.tdpTotalMoney, g: +dd.tdpTotalWeight || 0, p: pt.p ? 1 : 0, body: L.body });
       const o = (dd.expressDetailResults || []).filter((e) => e.support && !e.prohibitFlag && e.shippingMoney != null && e.expressDate && !String(e.expressName || "").startsWith("CA"))
         .map((e) => ({ name: e.expressName, usd: +e.shippingMoney, days: e.expressDate, trade: e.typeOfTrade || 1 })).sort((a, b) => a.usd - b.usd);
       if (o.length) opts = o.slice(0, 6);
     }
-    return J({ ok: true, total: (kit.parts || []).length, next: from + parts.length < (kit.parts || []).length ? from + parts.length : 0, lines, bad, opts });
+    return J({ ok: true, total: all.length, next: from + parts.length < all.length ? from + parts.length : 0, lines, bad, opts });
   }
   if (b.op === "create") { // 10줄씩 실제 주문 (같은 batch 로)
     if (!cfg.order) return J({ error: "JLC 자동 주문이 꺼져 있습니다. 쇼핑몰 탭 'JLC 자동 주문' 카드에서 켜 주세요." });
     if (!shipOk) return J({ error: "JLC 배송지(받는 곳)가 비어 있습니다. 'JLC 자동 주문' 카드에서 넣어 주세요." });
     const id = String(b.id || "").slice(0, 40), sh = b.ship || {}, lines = Array.isArray(b.lines) ? b.lines.slice(0, 10) : [];
     if (!id || !sh.name || !lines.length) return J({ error: "주문 내용이 비어 있습니다." });
-    const known = new Set(Object.values(K.kits || {}).flatMap((k) => (k.parts || []).map((x) => x.f)));
+    const known = new Set(Object.values(K.kits || {}).flatMap((k) => (k.parts || []).concat(k.plate || []).map((x) => x.f)));
     if (lines.some((l) => !l || !known.has(String(l.fileAccessId)))) return J({ error: "모르는 부품 파일이 섞여 있습니다. 견적을 다시 받아 주세요." });
     const mk = "jlc:ord:" + id, prev = await kv.get(mk, "json");
     if (prev && prev.batch && b.batch !== prev.batch && !b.again) return J({ error: "dup", prev });
@@ -1845,9 +1848,32 @@ async function shopRefund(env, kv, id, o, amount, reason, opt = {}) {
 // '배송 완료'가 되면 주문을 '완료'로 바꾸고 손님에게 배송 완료 알림을 보낸다. 열쇠가 없으면 택배사 조회 링크만 보인다.
 const TRK_ID = { cj: "kr.cjlogistics", epost: "kr.epost", hanjin: "kr.hanjin", lotte: "kr.lotte", logen: "kr.logen" };
 const TRK_ST = { INFORMATION_RECEIVED: "송장 접수", AT_PICKUP: "택배사가 받음", IN_TRANSIT: "이동 중", OUT_FOR_DELIVERY: "배송 출발", ATTEMPT_FAIL: "배달 못 함", DELIVERED: "배송 완료", AVAILABLE_FOR_PICKUP: "찾아가실 곳에 보관 중", EXCEPTION: "확인 필요", UNKNOWN: "" };
-const trkOn = (env) => !!(String(env.TRACKER_CLIENT_ID || "").trim() && String(env.TRACKER_CLIENT_SECRET || "").trim());
+const trkDT = (env) => !!(String(env.TRACKER_CLIENT_ID || "").trim() && String(env.TRACKER_CLIENT_SECRET || "").trim());
+const epostOn = (env) => !!String(env.EPOST_KEY || "").trim();
+const trkOn = (env) => trkDT(env) || epostOn(env);
+// 우체국택배: 공공데이터포털 '국내우편물 종적조회'(무료, Secret EPOST_KEY = 일반 인증키). 주소는 Pages 변수 EPOST_URL 로 바꿀 수 있다.
+// 응답 XML 에서 날짜(dlvyDate) · 시간(dlvyTime) · 현재 위치(nowLc) · 처리 현황(processSttus) · 상세(detailDc) 를 읽는다.
+const EPOST_URL = "http://openapi.epost.go.kr/trace/retrieveLongitudinalService/retrieveLongitudinalService/getLongitudinalDomesticList";
+function epostCode(s) { s = String(s || ""); return /배달완료|배달 완료/.test(s) ? "DELIVERED" : /미배달|반송/.test(s) ? "ATTEMPT_FAIL" : /배달준비|배달 준비|배달중/.test(s) ? "OUT_FOR_DELIVERY" : /접수/.test(s) ? "AT_PICKUP" : s ? "IN_TRANSIT" : ""; }
+function epostParse(xml) { // 시험에서도 쓴다
+  const tag = (b, t) => ((b.match(new RegExp(`<${t}>([^<]*)</${t}>`)) || [])[1] || "").trim();
+  const err = tag(xml, "returnAuthMsg") || tag(xml, "errMsg") || tag(xml, "cmmMsgHeader");
+  const blocks = xml.split(/<\/?longitudinalDomesticList>/).filter((b) => /<dlvyDate>/.test(b));
+  const ev = blocks.map((b) => { const d = tag(b, "dlvyDate").replace(/\./g, "-"), tm = tag(b, "dlvyTime"), st = tag(b, "processSttus");
+    return { t: (d + (tm ? "T" + tm + (tm.length === 5 ? ":00" : "") + "+09:00" : "")), c: epostCode(st), d: (st + (tag(b, "detailDc") ? " · " + tag(b, "detailDc") : "")).slice(0, 120), l: tag(b, "nowLc").slice(0, 40) }; })
+    .sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)).slice(-30);
+  const top = tag(xml, "dlvySttus");
+  if (!ev.length && !top) return err && !/정상|NORMAL/i.test(err) ? null : { code: "", ev: [] };
+  return { code: /배달완료/.test(top) ? "DELIVERED" : ev.length ? ev[ev.length - 1].c : epostCode(top), ev };
+}
+async function epostFetch(env, no) {
+  const k = String(env.EPOST_KEY).trim(), key = /%/.test(k) ? k : encodeURIComponent(k);
+  try { const r = await fetch(`${env.EPOST_URL || EPOST_URL}?ServiceKey=${key}&rgist=${encodeURIComponent(String(no).replace(/\D/g, ""))}`, { signal: AbortSignal.timeout(8000) });
+    return r.ok ? epostParse(await r.text()) : null; } catch { return null; }
+}
 async function trackFetch(env, carrier, no) { // null = 확인 못 함(열쇠 · 네트워크), { code:"", ev:[] } = 아직 택배사 기록 없음
-  const cid = TRK_ID[carrier]; if (!cid || !no || !trkOn(env)) return null;
+  if (carrier === "epost" && no && epostOn(env)) return epostFetch(env, no);
+  const cid = TRK_ID[carrier]; if (!cid || !no || !trkDT(env)) return null;
   const query = "query T($c: ID!, $n: String!) { track(carrierId: $c, trackingNumber: $n) { lastEvent { time status { code } } events(last: 30) { edges { node { time status { code name } description location { name } } } } } }";
   try {
     const r = await fetch("https://apis.tracker.delivery/graphql", { method: "POST", signal: AbortSignal.timeout(8000),

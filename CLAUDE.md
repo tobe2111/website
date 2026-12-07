@@ -68,6 +68,11 @@
   견적은 부품 8개씩(`op calc`, 받침판 제외), 주문은 10줄씩 같은 batch(`op create`, goodsCustomsType 80, 받는 곳 KV `jlc:ship`). **실제 주문은 `jlc:auto.order` 가 켜져야만**(기본 꺼짐, 사장님이 켬).
   같은 쇼핑몰 주문을 두 번 넣으면 막고 묻는다(KV `jlc:ord:<주문>`). 끝나면 업체 주문(o.fabs, 번호 = batch)으로 장부 매입. JLC 에는 결제 대기로 생기고 결제는 JLC 사이트에서 사람이 한다.
   JLC 가 '파일 만료'라 하면 dino-kits 에서 `jlc_kitquote.py` 로 견적을 다시 만들어 푸시.
+- **2026-12-07 (사용자 확인): 받침판도 JLC 에서 · 국내 배송은 우체국택배 · 포장 지시서 자료**.
+  받침판: dino-kits `jlc.<키트>.plate`(받침판 파일 ID) → '받침판 포함'(카드 기본값 `jlc:auto.plates`, 기본 켜짐, 주문마다 끌 수 있음)이면 PLA-P 검정(`JLC_MATS.PLATE`)으로 같은 묶음에. 견적에 받침판 값 따로.
+  포장 지시서: '공장 주문 준비'의 '포장 지시서 자료' → `{order, customer(이름만), items:[{kit, qty, color}]}` JSON → dino-kits `adeuk_packsheet.py`.
+  우체국 조회: 공공데이터포털 '국내우편물 종적조회'(Secret `EPOST_KEY`, 주소 변수 `EPOST_URL`) → `epostFetch`/`epostParse`(dlvyDate · dlvyTime · nowLc · processSttus · detailDc, '배달완료' = 완료). 관리자 택배사 기본값 우체국.
+  **실제 응답으로 아직 확인 못 함** — 열쇠를 넣은 뒤 첫 발송 때 조회가 되는지 본다(안 되면 응답 XML 을 보고 `epostParse` 만 고침).
 - **2026-12-07: 아득 140% 큰 판은 기본판 페이지에서 크기를 고른다**(`.sz` 단추, `?size=140`). `-140` 옛 주소는 남겨 두되 noindex, 목록 · 피드 링크는 기본판 `?size=140`.
 - **2026-12-07: 손님 알림은 알리고 없이도 된다**(사용자 결정: 알리고 안 씀). 출시 점검표의 '손님 문자'는 선택, 대신 필수 '사장님 알림 받을 곳'(텔레그램 `TELEGRAM_BOT_TOKEN` · `TELEGRAM_CHAT_ID` 또는 문자).
 - IP Whitelisting 은 선택 기능이라 **켜지 않습니다**(Cloudflare 는 나가는 주소가 고정되지 않음).
