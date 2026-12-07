@@ -56,7 +56,7 @@ jobs:
             npx --yes wrangler@4 d1 execute seocho-db --remote --yes --command "$2" | tee -a $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           }
-          # 2026-12-07 가벼운 점검 — 몇 줄만 읽는다(D1 무료 한도)
+          # 2026-12-07 가벼운 점검(2차) — 몇 줄만 읽는다(D1 무료 한도)
           q "수집기 색인" "SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_powerlink%' ORDER BY name"
           q "키워드 최근 실행" "SELECT MAX(last_run_at) AS 최근 FROM powerlink_keywords"
           q "수집기 건강" "SELECT key, substr(value,1,600) AS v FROM settings WHERE key IN ('powerlink_health','powerlink_sheet_state','d1_budget_powerlink')"
