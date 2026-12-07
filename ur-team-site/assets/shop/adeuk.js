@@ -18,20 +18,23 @@
     $$("[data-opt]").forEach(function (o) { o.value = c.n; });
     $("[data-swname]", sw).textContent = c.n;
     var mt = $("[data-swmto]", sw); if (mt) mt.hidden = !c.mto;
-    var st = DATA && window.urShopCol ? window.urShopCol(DATA, "adeuk", c.n) : { ok: true, fee: 0 };
+    var vb = visBox(), vsku = vb && vb.getAttribute("data-buy");
+    var stOf = function (sku, n) { return DATA && window.urShopCol ? window.urShopCol(DATA, "adeuk", n, sku) : { ok: true, fee: 0 }; };
+    var st = stOf(vsku, c.n);
     var stEl = $("[data-swst]", sw);
     stEl.textContent = !DATA ? "" : st.ok ? (st.fee ? "+" + won(st.fee) : "") : /품절/.test(st.why) ? "일시 품절" : "준비 중";
     stEl.className = "axsw__st" + (DATA && !st.ok ? " is-off" : "");
     $("[data-swnote]", sw).textContent = c.note + (DATA && !st.ok ? (/품절/.test(st.why) ? " 지금은 제작처 사정으로 잠시 고를 수 없어요." : " 이 색은 가격을 정하는 중이라 아직 주문할 수 없어요.") : "");
     $$("[data-buy]").forEach(function (bx) {
       var x = DATA && DATA.p[bx.getAttribute("data-buy")]; if (!x || !bx.classList.contains("bx--on")) return;
+      var st = stOf(bx.getAttribute("data-buy"), c.n);
       var amt = $("[data-amt]", bx); if (amt) amt.textContent = won(x.price + (st.ok ? st.fee : 0));
       var dy = $("[data-days]", bx); if (dy) { if (c.mto) { if (!dy.hasAttribute("data-days0")) dy.setAttribute("data-days0", dy.textContent); dy.textContent = "화석 브라운은 주문을 받고 색을 입혀 만들어요" + (DATA.cfg && DATA.cfg.mtoDays ? " · " + String(DATA.cfg.mtoDays).replace(/^재고가 없을 때는 주문을 받고 만들어요 · /, "") : " · 발송까지 조금 더 걸려요"); } else if (dy.hasAttribute("data-days0")) { dy.textContent = dy.getAttribute("data-days0"); dy.removeAttribute("data-days0"); } }
       if (x.stock === 0 && !x.mto) return; // 품절 상자는 shop.js 가 정한 그대로
       $$("[data-add],[data-now]", bx).forEach(function (b) { b.disabled = !st.ok; });
       bx.classList.toggle("bx--colorwait", !st.ok);
     });
-    if (DATA) $$(".axsw__o input", sw).forEach(function (r) { var s2 = window.urShopCol(DATA, "adeuk", r.value); var o = r.closest(".axsw__o"); o.classList.toggle("is-off", !s2.ok && /품절/.test(s2.why)); o.classList.toggle("is-wait", !s2.ok && !/품절/.test(s2.why)); });
+    if (DATA) $$(".axsw__o input", sw).forEach(function (r) { var s2 = stOf(vsku, r.value); var o = r.closest(".axsw__o"); o.classList.toggle("is-off", !s2.ok && /품절/.test(s2.why)); o.classList.toggle("is-wait", !s2.ok && !/품절/.test(s2.why)); });
     if (c.photo) { var im = $(".gal__main img"); if (im) im.src = c.photo; }
     if (viewer) viewer.color(c.k, c.hex);
     bar();

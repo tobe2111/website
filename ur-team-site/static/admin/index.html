@@ -474,7 +474,11 @@ td{font-size:14px}
     <p class="muted">손님은 아래 7색에서 고릅니다. <b>추가 금액 칸을 비워 두면 '준비 중'</b>으로 보이고 그 색은 주문할 수 없습니다(0을 넣으면 추가 금액 없이 판매). 9600 화이트는 기본 색이라 항상 판매됩니다.
       서버가 매일 작은 시험 조각을 JLC 에 올려 색마다 지금 되는지 확인하고, 안 되는 색은 손님 화면에 '일시 품절'로 바꾸고 알림을 보냅니다. JLC 값이 바뀌어도 알림만 하고 판매가는 절대 저절로 바꾸지 않습니다.</p>
     <table class="tbl"><thead><tr><th>색</th><th>JLC 확인</th><th class="n">시험 조각 값</th><th>추가 금액(원)</th></tr></thead><tbody id="acRows"></tbody></table>
-    <div class="row" style="gap:10px;align-items:center;margin-top:10px"><button class="btn" type="button" id="acSave">추가 금액 저장</button><span class="muted" id="acMsg"></span></div>
+    <h3 style="margin:18px 0 4px">키트별 추가 금액</h3>
+    <p class="muted">키트마다 부품 양이 달라 색 값도 다릅니다. 여기 칸에 값이 있으면 <b>위의 색 공통 값보다 먼저</b> 씁니다(비우면 위 공통 값, 둘 다 비면 '준비 중').
+      판매를 켜는 것과는 따로입니다 — 금액을 넣어도 판매가 꺼진 키트는 손님이 살 수 없습니다. JLC 값이 바뀌어도 여기 금액은 저절로 바뀌지 않습니다.</p>
+    <div style="overflow:auto"><table class="tbl"><thead id="ackHead"></thead><tbody id="ackRows"></tbody></table></div>
+    <div class="row" style="gap:10px;align-items:center;margin-top:10px"><button class="btn" type="button" id="acSave">추가 금액 저장</button><button class="btn sm" type="button" id="acFix">2026-12-07 확정 금액 채우기</button><span class="muted" id="acMsg"></span></div>
   </div>
   <div class="card" id="jkCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">JLC 자동 주문 (아득)</h2><b id="jkSum"></b></div>
     <p class="muted">결제된 아득 주문의 <b>공장 주문 준비</b>에서 'JLC 견적 받기' → 'JLC 에 주문 넣기'를 누르면, 키트 부품을 JLC 에 한 묶음으로 주문합니다. 받침판은 '받침판도 JLC 에서'가 켜져 있으면 같이 넣고(주문마다 끌 수 있음), 견적에 받침판 값을 따로 보여 드립니다.
@@ -1650,11 +1654,26 @@ $("#shRows").addEventListener("click", async (e) => { const rb = e.target.closes
   alert(j.ok ? `${won(j.amount)}원 ${j.full ? "전액" : "부분"} 환불을 마쳤습니다. 쇼핑몰 주문 내역에도 반영됩니다.` : j.message || "환불하지 못했습니다."); drawShop(); });
 // 아득 색상: 이름 → JLC 소재 키 (서버 ADEUK_COLORS 와 같음)
 const ACOLK = { "9600 화이트": "w9600", "내추럴 화이트": "natural", "상아 옐로": "ivory", "스톤 그레이": "grey", "블랙": "black", "투명": "clear", "화석 브라운": "fossil", "화이트": "w9600" };
-function acDraw() { const C = SH.colors || [], st = (SH.colorst || {}).c || {}, F = SH.cfee || {}; if (!$("#acRows")) return;
+// 사장님 확정(2026-12-07, 허브 세션): 9600 화이트 대비 키트별 추가 금액(원). '채우기'는 칸만 채우고, 저장은 사장님이 누른다.
+const AC_FIX = { TX: [20000, 30000, 35000, 40000, 80000, 690000], TR: [35000, 45000, 60000, 70000, 135000, 1025000], "TR-140": [90000, 120000, 150000, 180000, 355000, 2740000],
+  TC: [20000, 25000, 30000, 35000, 70000, 530000], "TC-140": [50000, 65000, 80000, 100000, 190000, 1455000], AK: [10000, 10000, 15000, 15000, 30000, 200000], "AK-140": [20000, 25000, 30000, 40000, 75000, 550000],
+  CA: [10000, 10000, 15000, 15000, 25000, 190000], "CA-140": [20000, 25000, 30000, 35000, 70000, 535000], GG: [20000, 25000, 30000, 35000, 65000, 505000], "GG-140": [45000, 60000, 75000, 90000, 170000, 1310000],
+  QZ: [5000, 10000, 10000, 10000, 20000, 155000], "QZ-140": [20000, 25000, 30000, 35000, 65000, 490000], MM: [10000, 10000, 10000, 15000, 25000, 160000], "MM-140": [20000, 25000, 30000, 35000, 65000, 500000],
+  DP: [15000, 20000, 25000, 30000, 60000, 460000], "DP-140": [45000, 60000, 70000, 85000, 170000, 1280000], DN: [5000, 5000, 5000, 5000, 10000, 70000], "DN-140": [10000, 10000, 10000, 15000, 25000, 175000],
+  ST: [10000, 15000, 20000, 20000, 40000, 290000], BQ: [25000, 35000, 40000, 50000, 95000, 720000], BR: [25000, 30000, 40000, 45000, 90000, 675000], SP: [15000, 20000, 25000, 30000, 55000, 400000], VR: [5000, 5000, 5000, 5000, 5000, 25000] };
+const AC_FIX_K = ["natural", "ivory", "grey", "clear", "black", "fossil"];
+const acKits = () => { const s = new Set(SH.products.filter((p) => p.brand === "adeuk").map((p) => jkKit(p.sku)).filter(Boolean)); Object.keys((SH.cfee || {}).kit || {}).forEach((k) => s.add(k)); return [...s].sort(); };
+function ackDraw() { const C = (SH.colors || []).filter((c) => c.k !== "w9600"), K = (SH.cfee || {}).kit || {}, nm = (kit) => { const p = SH.products.find((x) => x.brand === "adeuk" && jkKit(x.sku) === kit); return p ? p.name : ""; };
+  $("#ackHead").innerHTML = `<tr><th>키트</th>${C.map((c) => `<th class="n">${esc(c.n)}</th>`).join("")}</tr>`;
+  $("#ackRows").innerHTML = acKits().map((kit) => `<tr><td><b>${esc(kit)}</b> <span class="muted">${esc(nm(kit))}</span></td>${C.map((c) => `<td><input type="number" min="0" step="5000" data-ack="${esc(kit)}" data-acc="${c.k}" value="${(K[kit] || {})[c.k] ?? ""}" style="width:7.5em"></td>`).join("")}</tr>`).join(""); }
+$("#acFix").addEventListener("click", () => { let n = 0; for (const [kit, v] of Object.entries(AC_FIX)) AC_FIX_K.forEach((k, i) => { const el = document.querySelector(`[data-ack="${kit}"][data-acc="${k}"]`); if (el && String(el.value) !== String(v[i])) { el.value = v[i]; n++; } });
+  $("#acMsg").textContent = n ? `${n}칸을 채웠습니다. 확인하고 '추가 금액 저장'을 눌러야 손님 화면에 반영됩니다.` : "이미 확정 금액과 같습니다."; });
+function acDraw() { ackDraw(); const C = SH.colors || [], st = (SH.colorst || {}).c || {}, F = SH.cfee || {}; if (!$("#acRows")) return;
   $("#acRows").innerHTML = C.map((c) => { const s = st[c.k]; return `<tr><td><b>${esc(c.n)}</b></td><td>${!s ? '<span class="muted">아직 확인 전</span>' : s.ok ? '<span class="good">됨</span>' : `<span class="bad">안 됨 · ${esc(s.why || "")}</span>`}</td><td class="n">${s && s.usd ? "$" + s.usd : "-"}</td>
     <td>${c.k === "w9600" ? '<span class="muted">기본 (0)</span>' : `<input type="number" min="0" step="1000" data-acf="${c.k}" value="${F[c.k] ?? ""}" placeholder="비우면 준비 중" style="width:9em">`}</td></tr>`; }).join("");
   $("#acMsg").textContent = (SH.colorst || {}).at ? "마지막 확인 " + new Date(SH.colorst.at).toLocaleString("ko-KR") : "JLC 확인 기록 없음"; }
-$("#acSave").addEventListener("click", async () => { const F = {}; document.querySelectorAll("[data-acf]").forEach((i) => { F[i.dataset.acf] = i.value; });
+$("#acSave").addEventListener("click", async () => { const F = {}, KT = {}; document.querySelectorAll("[data-acf]").forEach((i) => { F[i.dataset.acf] = i.value; });
+  document.querySelectorAll("[data-ack]").forEach((i) => { (KT[i.dataset.ack] = KT[i.dataset.ack] || {})[i.dataset.acc] = i.value; }); F.kit = KT;
   const j = await (await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cfee: F }) })).json().catch(() => ({}));
   if (j.ok) { SH.cfee = j.cfee; acDraw(); $("#acMsg").textContent = "저장했습니다. 손님 화면에 30초 안에 반영됩니다."; } else $("#acMsg").textContent = "저장하지 못했습니다."; });
 $("#acChk").addEventListener("click", async (e) => { e.target.disabled = true; $("#acMsg").textContent = "JLC 에 시험 조각을 올려 확인하는 중… (1분 정도)";
