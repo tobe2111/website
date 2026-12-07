@@ -1,8 +1,8 @@
-// 광고 리포트용 작은 차트 — 외부 라이브러리 없이 SVG 로 그린다.
+// 광고 리포트용 작은 차트, 외부 라이브러리 없이 SVG 로 그린다.
 //
 // 왜 직접 그리나: 사이트 보안 정책(CSP)은 우리 도메인의 스크립트만 허락한다. 차트 하나 때문에
 // 바깥 CDN 을 열면 모든 화면이 그 서버를 믿게 된다. 우리가 그리는 건 막대 · 선 · 도넛 셋뿐이라 충분하다.
-// 마우스를 올리면 그 날의 숫자가 뜬다(SVG <title> — 브라우저 기본 말풍선).
+// 마우스를 올리면 그 날의 숫자가 뜬다(SVG <title>, 브라우저 기본 말풍선).
 (function (root) {
   "use strict";
   var NS = "http://www.w3.org/2000/svg";
@@ -62,7 +62,7 @@
       out.push('<polyline fill="none" stroke="' + s.color + '" stroke-width="2.2" stroke-linejoin="round" points="' + pts.join(" ") + '"/>');
       rows.forEach(function (r, i) { out.push('<circle cx="' + x(i).toFixed(1) + '" cy="' + y(Number(r[s.key]) || 0).toFixed(1) + '" r="2.6" fill="' + s.color + '"/>'); });
     });
-    // 날짜마다 보이지 않는 띠 — 마우스를 올리면 그날 숫자를 말풍선으로
+    // 날짜마다 보이지 않는 띠, 마우스를 올리면 그날 숫자를 말풍선으로
     rows.forEach(function (r, i) {
       var tip = r.label + (r.partial ? " (집계 중)" : "") + "\n" + series.map(function (s) { return s.label + ": " + won(r[s.key]); }).join("\n") + (opt.extra ? "\n" + opt.extra(r) : "");
       out.push('<rect x="' + (L + band * i).toFixed(1) + '" y="' + T + '" width="' + band.toFixed(1) + '" height="' + ph + '" fill="transparent"><title>' + esc(tip) + "</title></rect>");
