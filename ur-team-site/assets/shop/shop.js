@@ -38,6 +38,12 @@
   function load() { return DATA ? Promise.resolve(DATA) : fetch("/api/shop/catalog").then(function (r) { return r.json(); }).catch(function () { return { p: {}, cfg: {} }; }).then(function (d) { DATA = d; return d; }); }
   function lite() { return LITE ? Promise.resolve(LITE) : fetch("/shop/catalog.json").then(function (r) { return r.json(); }).then(function (d) { LITE = d; return d; }); }
   var onSale = function (x) { return x && x.on && x.price > 0 && (x.stock == null || x.stock > 0 || !!x.mto); }; // mto: 품절이어도 주문을 받고 만드는 상품
+  // 아득 색상: 추가 금액 · 지금 되는지 (서버 /api/shop/catalog 의 col). 옛 장바구니 색(화이트 · 베이지 · 다크브라운)은 다시 골라야 한다
+  var ACOL = { "9600 화이트": "w9600", "내추럴 화이트": "natural", "상아 옐로": "ivory", "스톤 그레이": "grey", "블랙": "black", "투명": "clear", "화석 브라운": "fossil" };
+  function colOf(d, b, o) { if (b !== "adeuk" || !o) return { ok: true, fee: 0 }; var k = ACOL[o], c = k && (d.col || {})[k];
+    if (!c) return { ok: false, why: "색상을 다시 골라 주세요" }; if (c.off) return { ok: false, why: "이 색은 잠시 품절이에요" }; if (c.fee == null) return { ok: false, why: "이 색은 가격을 정하는 중이에요" };
+    return { ok: true, fee: +c.fee || 0 }; }
+  window.urShopCol = colOf;
   function shipOf(cfg, sub) { var s = cfg.ship || 0; return cfg.free && sub >= cfg.free ? 0 : s; }
 
   function toast(html) {
@@ -55,6 +61,7 @@
       else if (x && x.on && x.price > 0) el.textContent = "품절";
     });
     $$("[data-buy]").forEach(function (bx) { buyBox(bx, d); });
+    window.urShopData = d; try { document.dispatchEvent(new CustomEvent("urshop:ready", { detail: d })); } catch (e) {} // 아득 색 견본(adeuk.js)이 금액을 고친다
   });
   function restockForm(bx) { // 품절 상품: '출시 알림' 칸을 '재입고 알림'으로 바꿔 보인다 (재고를 채우면 서버가 저절로 알린다)
     var f = $("[data-notify]", bx); if (!f) return;
@@ -73,7 +80,7 @@
     var BD = cfg.bundle || {}; if (BD.n > 1 && BD.pct > 0) $("[data-ship]", bx).textContent += " · " + BD.n + "개 이상 사면 " + BD.pct + "% 할인";
     var st = $("[data-stock]", bx), q = $("[data-qty]", bx);
     if (x.stock === 0 && x.mto) { st.textContent = "주문 제작"; st.className = "bx__stock"; if (cfg.mtoDays) $("[data-days]", bx).textContent = cfg.mtoDays; }
-    else if (x.stock === 0) { st.textContent = "지금은 품절이에요"; $$("[data-add],[data-now]", bx).forEach(function (b) { b.disabled = true; }); $(".bx__btns", bx).hidden = true; $(".fld--qty", bx).hidden = true; var op = $("[data-opt]", bx); if (op) op.closest(".fld").hidden = true; restockForm(bx); }
+    else if (x.stock === 0) { st.textContent = "지금은 품절이에요"; $$("[data-add],[data-now]", bx).forEach(function (b) { b.disabled = true; }); $(".bx__btns", bx).hidden = true; $(".fld--qty", bx).hidden = true; var op = $("[data-opt]", bx), of = op && op.closest(".fld"); if (of) of.hidden = true; restockForm(bx); }
     else if (x.stock != null && x.stock <= 3) { st.textContent = "남은 수량 " + x.stock + "개" + (x.mto ? " · 더 필요하면 주문 제작" : ""); st.className = "bx__stock low"; if (!x.mto) q.max = x.stock; }
     $$("[data-q]", bx).forEach(function (b) { b.onclick = function () { q.value = Math.max(1, Math.min(+q.max || 20, (+q.value || 1) + +b.getAttribute("data-q"))); }; });
     function add(go) {
@@ -180,11 +187,12 @@
     if (!c.length) { cartEl.innerHTML = '<li class="empty">장바구니가 비어 있어요. <a href="' + B + '/adeuk/">아득</a> · <a href="' + B + '/ondeung/">온등</a> 둘러보기</li>'; form.hidden = true; return; }
     cartEl.innerHTML = c.map(function (i, k) {
       var l = L[i.sku], S = (d.sets || {})[i.sku], x = d.p[i.sku], st = S && setState(d, S, i.q);
-      var can = S ? st.ok : onSale(x) && (x.stock == null || x.stock >= i.q || !!x.mto), made = S ? can && st.mto : can && x.stock != null && x.stock < i.q, price = S ? S.price : x && x.price;
+      var cc0 = S ? { ok: true, fee: 0 } : colOf(d, l.b, i.o);
+      var can = S ? st.ok : onSale(x) && cc0.ok && (x.stock == null || x.stock >= i.q || !!x.mto), made = S ? can && st.mto : can && x.stock != null && x.stock < i.q, price = S ? S.price : x && x.price + cc0.fee;
       if (can) sub += price * i.q; else ok = false;
       var href = S ? B + (S.b === "etc" ? "/" : "/" + S.b + "/") + "#sets" : B + "/" + l.b + "/" + l.s + "/", img = S ? (S.items[0] || {}).i || "" : l.i;
       return '<li><a href="' + href + '"><img src="' + esc(img) + '" alt=""></a><div><a href="' + href + '"><b>' + (S ? "세트 · " + esc(S.n) : (l.b === "adeuk" ? "아득 " : "온등 ") + esc(l.n)) + "</b></a>" + (S ? '<span class="opt">' + S.items.map(function (p) { return esc(p.n) + (p.q > 1 ? " × " + p.q : ""); }).join(" · ") + "</span>" : "") +
-        (i.o ? '<span class="opt">색상 ' + esc(i.o) + "</span>" : "") + (made ? '<span class="opt opt--mto">' + (S ? "일부 구성품은 " : x.stock ? x.stock + "개는 바로, 나머지는 " : "") + "주문 제작이라 발송이 조금 늦어요</span>" : "") + (can ? "" : '<span class="bad">' + (!S && x && x.on && x.price > 0 ? "재고가 부족해요" : "지금은 살 수 없어요") + "</span>") +
+        (i.o ? '<span class="opt">색상 ' + esc(i.o) + "</span>" : "") + (made ? '<span class="opt opt--mto">' + (S ? "일부 구성품은 " : x.stock ? x.stock + "개는 바로, 나머지는 " : "") + "주문 제작이라 발송이 조금 늦어요</span>" : "") + (can ? "" : '<span class="bad">' + (!S && !cc0.ok ? cc0.why + " — 상품 페이지에서 다른 색으로 담아 주세요" : !S && x && x.on && x.price > 0 ? "재고가 부족해요" : "지금은 살 수 없어요") + "</span>") +
         '<span class="qty"><button type="button" data-k="' + k + '" data-d="-1" aria-label="하나 빼기">−</button><input value="' + i.q + '" readonly aria-label="수량"><button type="button" data-k="' + k + '" data-d="1" aria-label="하나 더하기">+</button></span>' +
         '<br><button type="button" class="rm" data-rm="' + k + '">빼기</button></div><span class="amt">' + (can ? won(price * i.q) : "") + "</span></li>";
     }).join("");

@@ -470,6 +470,12 @@ td{font-size:14px}
     <p><code id="nvUrl">https://shop.ur-team.com/naver.tsv</code> <button class="btn sm" type="button" id="nvCopy">주소 복사</button> <a class="btn sm" href="https://shop.ur-team.com/naver.tsv" target="_blank" rel="noopener">열어 보기 ↗</a></p>
     <ol class="muted" style="margin:8px 0 0;padding-left:18px"><li>네이버 쇼핑파트너센터(center.shopping.naver.com)에서 <b>쇼핑몰 입점 신청</b>(사업자 · 통신판매업 신고번호 필요)을 합니다.</li><li>상품 관리 → 상품 정보 수신 현황 → <b>EP 주소</b>에 위 주소를 넣고, EP 버전은 3.0으로 고릅니다.</li><li>검수가 끝나면 네이버 쇼핑 검색에 뜹니다. 광고비는 클릭당(CPC) 나가며, 쇼핑파트너센터에서 하루 한도를 정할 수 있습니다.</li></ol>
   </div>
+  <div class="card" id="acCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">아득 색상 7가지</h2><button class="btn sm" type="button" id="acChk">JLC 에서 지금 확인</button></div>
+    <p class="muted">손님은 아래 7색에서 고릅니다. <b>추가 금액 칸을 비워 두면 '준비 중'</b>으로 보이고 그 색은 주문할 수 없습니다(0을 넣으면 추가 금액 없이 판매). 9600 화이트는 기본 색이라 항상 판매됩니다.
+      서버가 매일 작은 시험 조각을 JLC 에 올려 색마다 지금 되는지 확인하고, 안 되는 색은 손님 화면에 '일시 품절'로 바꾸고 알림을 보냅니다. JLC 값이 바뀌어도 알림만 하고 판매가는 절대 저절로 바꾸지 않습니다.</p>
+    <table class="tbl"><thead><tr><th>색</th><th>JLC 확인</th><th class="n">시험 조각 값</th><th>추가 금액(원)</th></tr></thead><tbody id="acRows"></tbody></table>
+    <div class="row" style="gap:10px;align-items:center;margin-top:10px"><button class="btn" type="button" id="acSave">추가 금액 저장</button><span class="muted" id="acMsg"></span></div>
+  </div>
   <div class="card" id="jkCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">JLC 자동 주문 (아득)</h2><b id="jkSum"></b></div>
     <p class="muted">결제된 아득 주문의 <b>공장 주문 준비</b>에서 'JLC 견적 받기' → 'JLC 에 주문 넣기'를 누르면, 키트 부품을 JLC 에 한 묶음으로 주문합니다. 받침판은 '받침판도 JLC 에서'가 켜져 있으면 같이 넣고(주문마다 끌 수 있음), 견적에 받침판 값을 따로 보여 드립니다.
       JLC 에는 <b>결제 대기</b>로 만들어지고, 실제 결제는 JLC 사이트(주문 목록)에서 합니다. 돈이 걸린 일이라 아래 '실제 주문 켜기'를 체크해야만 주문 단추가 움직입니다.</p>
@@ -1343,6 +1349,7 @@ const SHC = { cj: "CJ대한통운", epost: "우체국택배", hanjin: "한진택
 async function shop() { if (!ME.owner) return; const r = await fetch("/api/admin/shop", { credentials: "same-origin" }); if (!r.ok) return; SH = await r.json();
   if (!ARC) { try { const a = await (await fetch("/api/admin/archive", { credentials: "same-origin" })).json(); ARC = a.data || {}; } catch { ARC = {}; } }
   if (!JK) await jkLoad();
+  acDraw();
   if ($("#shSt").options.length < 2) $("#shSt").insertAdjacentHTML("beforeend", Object.entries(SH.st || {}).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(""));
   const miss = [!SH.pay && "토스 결제 열쇠(TOSS_CLIENT_KEY · TOSS_SECRET_KEY)", !SH.tg && !SH.osms && "사장님 알림 받을 곳(텔레그램 TELEGRAM_BOT_TOKEN · TELEGRAM_CHAT_ID)"].filter(Boolean);
   $("#shLink").className = "note" + (SH.pay ? "" : " warn");
@@ -1641,6 +1648,19 @@ $("#shRows").addEventListener("click", async (e) => { const rb = e.target.closes
   const r = await fetch("/api/admin/shop/refund", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, amount: n, reason: String(reason).trim() || "고객 요청 환불" }) }), j = await r.json().catch(() => ({}));
   if (j.order) { const i = SH.orders.findIndex((x) => x.id === id); if (i >= 0) SH.orders[i] = j.order; }
   alert(j.ok ? `${won(j.amount)}원 ${j.full ? "전액" : "부분"} 환불을 마쳤습니다. 쇼핑몰 주문 내역에도 반영됩니다.` : j.message || "환불하지 못했습니다."); drawShop(); });
+// 아득 색상: 이름 → JLC 소재 키 (서버 ADEUK_COLORS 와 같음)
+const ACOLK = { "9600 화이트": "w9600", "내추럴 화이트": "natural", "상아 옐로": "ivory", "스톤 그레이": "grey", "블랙": "black", "투명": "clear", "화석 브라운": "fossil", "화이트": "w9600" };
+function acDraw() { const C = SH.colors || [], st = (SH.colorst || {}).c || {}, F = SH.cfee || {}; if (!$("#acRows")) return;
+  $("#acRows").innerHTML = C.map((c) => { const s = st[c.k]; return `<tr><td><b>${esc(c.n)}</b></td><td>${!s ? '<span class="muted">아직 확인 전</span>' : s.ok ? '<span class="good">됨</span>' : `<span class="bad">안 됨 · ${esc(s.why || "")}</span>`}</td><td class="n">${s && s.usd ? "$" + s.usd : "-"}</td>
+    <td>${c.k === "w9600" ? '<span class="muted">기본 (0)</span>' : `<input type="number" min="0" step="1000" data-acf="${c.k}" value="${F[c.k] ?? ""}" placeholder="비우면 준비 중" style="width:9em">`}</td></tr>`; }).join("");
+  $("#acMsg").textContent = (SH.colorst || {}).at ? "마지막 확인 " + new Date(SH.colorst.at).toLocaleString("ko-KR") : "JLC 확인 기록 없음"; }
+$("#acSave").addEventListener("click", async () => { const F = {}; document.querySelectorAll("[data-acf]").forEach((i) => { F[i.dataset.acf] = i.value; });
+  const j = await (await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cfee: F }) })).json().catch(() => ({}));
+  if (j.ok) { SH.cfee = j.cfee; acDraw(); $("#acMsg").textContent = "저장했습니다. 손님 화면에 30초 안에 반영됩니다."; } else $("#acMsg").textContent = "저장하지 못했습니다."; });
+$("#acChk").addEventListener("click", async (e) => { e.target.disabled = true; $("#acMsg").textContent = "JLC 에 시험 조각을 올려 확인하는 중… (1분 정도)";
+  const j = await (await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ colorCheck: 1 }) })).json().catch(() => ({}));
+  e.target.disabled = false; if (j.colorst) SH.colorst = j.colorst; acDraw();
+  if (j.r === "wait") $("#acMsg").textContent = "JLC 가 아직 분석 중이에요. 1~2분 뒤 다시 눌러 주세요."; else if (j.r === "off") $("#acMsg").textContent = "JLC 열쇠가 없어 확인할 수 없습니다."; else if (j.r && j.r.error) $("#acMsg").textContent = "확인 실패: " + j.r.error; });
 async function jkPost(b) { return (await fetch("/api/admin/jlcorder", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).json().catch(() => ({ error: "응답을 읽지 못했습니다." })); }
 const jkMsg = (id, h) => { if (JQ[id]) JQ[id].html = h; const d = $(`[data-jq="${CSS.escape(id)}"] .jqMsg`); if (d) d.innerHTML = h; };
 function jkSum(id) { const q = JQ[id], sh = q.opts.find((x) => x.name === q.sel) || q.opts[0], parts = q.kits.reduce((s, k) => s + k.lines.reduce((a, l) => a + l.usd, 0), 0), plate = q.kits.reduce((s, k) => s + k.lines.reduce((a, l) => a + (l.p ? l.usd : 0), 0), 0);
@@ -1654,9 +1674,9 @@ $("#shRows").addEventListener("click", async (e) => {
   const jb = e.target.closest("[data-jlcq]");
   if (jb) { const id = jb.dataset.jlcq, o = SH.orders.find((x) => x.id === id); if (!o) return; jb.disabled = true;
     const pl = !!jb.closest("[data-jq]").querySelector(".jqPl")?.checked;
-    const kits = flat(o.items).map((i) => ({ kit: jkKit(i.sku), qty: i.qty })).filter((x) => x.kit), q = { kits: [], opts: [], bad: [], sel: "", plates: pl }; JQ[id] = q;
+    const kits = flat(o.items).map((i) => ({ kit: jkKit(i.sku), qty: i.qty, mat: ACOLK[i.option] && ACOLK[i.option] !== "w9600" ? ACOLK[i.option] : "" })).filter((x) => x.kit), q = { kits: [], opts: [], bad: [], sel: "", plates: pl }; JQ[id] = q;
     for (const k of kits) { const one = { kit: k.kit, qty: k.qty, lines: [] }; q.kits.push(one); let from = 0;
-      do { jkMsg(id, `${esc(k.kit)} 부품 견적 받는 중… (${from}개 끝)`); const j = await jkPost({ op: "calc", kit: k.kit, qty: k.qty, mat: JK?.cfg?.mat, plates: pl, from });
+      do { jkMsg(id, `${esc(k.kit)} 부품 견적 받는 중… (${from}개 끝)`); const j = await jkPost({ op: "calc", kit: k.kit, qty: k.qty, mat: k.mat || JK?.cfg?.mat, plates: pl, from });
         if (j.error) { delete JQ[id]; jb.disabled = false; jkMsg(id, `<span class="bad">${esc(j.error)}</span>`); return; }
         one.lines.push(...j.lines); q.bad.push(...j.bad); if (j.opts) q.opts = j.opts; from = j.next; } while (from); }
     jkMsg(id, jkSum(id)); drawShop(); return; }
@@ -1669,9 +1689,10 @@ $("#shRows").addEventListener("click", async (e) => {
   if (jo) { const id = jo.dataset.jlco, q = JQ[id]; if (!q || !q.ship) return alert("먼저 견적을 받아 주세요.");
     if (q.bad.length && !confirm(`빠진 부품이 ${q.bad.length}개 있습니다. 빠진 채로 주문할까요?`)) return;
     if (!confirm(`JLC 에 실제 주문을 넣습니다 (약 $${q.usd}, 택배 ${q.ship.name}).\nJLC 에서는 '결제 대기'로 만들어지고, 결제는 JLC 사이트에서 합니다. 진행할까요?`)) return;
-    jo.disabled = true; let batch = null, n = 0, again = false; const all = q.kits.flatMap((k) => k.lines.map((l) => ({ kit: k.kit, body: l.body }))), tot = all.length;
+    jo.disabled = true; let batch = null, n = 0, again = false, colorOk = false; const all = q.kits.flatMap((k) => k.lines.map((l) => ({ kit: k.kit, body: l.body }))), tot = all.length;
     for (let i = 0; i < tot; i += 10) { jkMsg(id, `JLC 에 주문 넣는 중… ${i} / ${tot}`);
-      const ch = all.slice(i, i + 10); let j = await jkPost({ op: "create", id, kit: [...new Set(ch.map((c) => c.kit))].join("+"), lines: ch.map((c) => c.body), ship: { name: q.ship.name, trade: q.ship.trade }, batch, again });
+      const ch = all.slice(i, i + 10); let j = await jkPost({ op: "create", id, kit: [...new Set(ch.map((c) => c.kit))].join("+"), lines: ch.map((c) => c.body), ship: { name: q.ship.name, trade: q.ship.trade }, batch, again, colorOk });
+      if (j.error === "color") { if (!confirm(`JLC 넣기 전 색 재확인: ${j.message}\n\n[확인] = 색 확인 없이 넣기 · [취소] = 그만두고 손님께 연락`)) { jo.disabled = false; jkMsg(id, `<span class="bad">${esc(j.message)}</span>`); return; } colorOk = true; i -= 10; continue; }
       if (j.error === "dup") { if (!confirm(`이 주문은 이미 JLC 묶음 ${j.prev.batch} 로 주문한 적이 있습니다 (${j.prev.n}줄). 한 번 더 주문할까요?`)) { jkMsg(id, "그만두었습니다."); return; } again = true; i -= 10; continue; }
       batch = j.batch || batch; n += j.done || 0; if (!j.ok) { jkMsg(id, `<span class="bad">${n}/${tot}줄까지 주문하고 멈췄습니다: ${esc(j.error || "")}</span>${batch ? ` — 묶음 번호 ${esc(batch)}. JLC 주문 목록에서 확인해 주세요.` : ""}`); break; } }
     if (batch) { const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, fab: { v: "JLC", dom: false, no: String(batch), usd: n === tot ? q.usd : 0 } }) }), k = await r.json().catch(() => ({}));

@@ -1,0 +1,205 @@
+// 아득 새 화면 스크립트 — 색 견본 · 모바일 아래 구매 막대 · 3D 보기 (WebGL2, 라이브러리 없음)
+// 가격 · 재고 · 장바구니는 shop.js 가 한다. 이 파일은 shop.js 가 다 그린 뒤(urshop:ready) 색에 따른 금액 · 버튼만 고친다.
+(function () {
+  "use strict";
+  var d = document, $ = function (s, r) { return (r || d).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var won = function (n) { return Math.round(n || 0).toLocaleString("ko-KR") + "원"; };
+
+  // ── 스크롤 등장: animation-timeline 을 못 쓰는 브라우저는 그냥 보인다(CSS 기본값) ──
+
+  // ── 색 견본 ──
+  var sw = $("[data-swatches]"), DATA = null, viewer = null;
+  function curColor() { var r = sw && $("input:checked", sw); return r ? { n: r.value, k: r.getAttribute("data-k"), hex: r.getAttribute("data-hex"), note: r.getAttribute("data-note"), photo: r.getAttribute("data-photo") } : null; }
+  function visBox() { return $$("[data-buy]").filter(function (b) { return !b.closest("[hidden]"); })[0]; }
+  function paint() {
+    if (!sw) return;
+    var c = curColor(); if (!c) return;
+    $$("[data-opt]").forEach(function (o) { o.value = c.n; });
+    $("[data-swname]", sw).textContent = c.n;
+    var st = DATA && window.urShopCol ? window.urShopCol(DATA, "adeuk", c.n) : { ok: true, fee: 0 };
+    var stEl = $("[data-swst]", sw);
+    stEl.textContent = !DATA ? "" : st.ok ? (st.fee ? "+" + won(st.fee) : "") : /품절/.test(st.why) ? "일시 품절" : "준비 중";
+    stEl.className = "axsw__st" + (DATA && !st.ok ? " is-off" : "");
+    $("[data-swnote]", sw).textContent = c.note + (DATA && !st.ok ? (/품절/.test(st.why) ? " 지금은 제작처 사정으로 잠시 고를 수 없어요." : " 이 색은 가격을 정하는 중이라 아직 주문할 수 없어요.") : "");
+    $$("[data-buy]").forEach(function (bx) {
+      var x = DATA && DATA.p[bx.getAttribute("data-buy")]; if (!x || !bx.classList.contains("bx--on")) return;
+      var amt = $("[data-amt]", bx); if (amt) amt.textContent = won(x.price + (st.ok ? st.fee : 0));
+      if (x.stock === 0 && !x.mto) return; // 품절 상자는 shop.js 가 정한 그대로
+      $$("[data-add],[data-now]", bx).forEach(function (b) { b.disabled = !st.ok; });
+      bx.classList.toggle("bx--colorwait", !st.ok);
+    });
+    if (DATA) $$(".axsw__o input", sw).forEach(function (r) { var s2 = window.urShopCol(DATA, "adeuk", r.value); var o = r.closest(".axsw__o"); o.classList.toggle("is-off", !s2.ok && /품절/.test(s2.why)); o.classList.toggle("is-wait", !s2.ok && !/품절/.test(s2.why)); });
+    if (c.photo) { var im = $(".gal__main img"); if (im) im.src = c.photo; }
+    if (viewer) viewer.color(c.k, c.hex);
+    bar();
+  }
+  if (sw) $$("input", sw).forEach(function (r) { r.addEventListener("change", paint); });
+  function ready(e) { DATA = (e && e.detail) || window.urShopData || null; paint(); }
+  if (window.urShopData) ready(); else d.addEventListener("urshop:ready", ready);
+
+  // ── 모바일: 구매 상자가 화면 밖이면 아래에 막대 ──
+  var axbar = $("[data-axbar]"), buy = $("#buy");
+  function bar() {
+    if (!axbar) return; var bx = visBox(), p = $("[data-axbar-p]", axbar), a = bx && $("[data-amt]", bx);
+    p.textContent = a && a.textContent ? a.textContent : "";
+  }
+  if (axbar && buy && "IntersectionObserver" in window) {
+    new IntersectionObserver(function (es) { var e = es[0]; axbar.hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe(buy);
+  }
+  $$("[data-sz]").forEach(function (b) { b.addEventListener("click", function () { setTimeout(paint, 0); var L = +b.getAttribute("data-len"); if (viewer && L) viewer.len(L); }); });
+
+  // ── 3D 보기 ──
+  var box = $("[data-ax3d]");
+  if (box && box.getAttribute("data-model")) viewer = make3d(box);
+  function make3d(box) {
+    var cv = $("canvas", box), gl = cv && cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: false });
+    var fb = function () { box.classList.add("is-fb"); };
+    if (!gl) { fb(); return null; }
+    var sh = function (t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+    var prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, "#version 300 es\n" +
+      "in vec3 aP; in vec3 aN; in float aL; uniform mat4 uVP, uW; out vec3 vN; out vec3 vW; out vec3 vO; out float vL;\n" +
+      "void main(){ vec4 w = uW * vec4(aP, 1.0); vN = mat3(uW) * aN; vW = w.xyz; vO = aP; vL = aL; gl_Position = uVP * w; }"));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, "#version 300 es\nprecision highp float;\n" +
+      "in vec3 vN; in vec3 vW; in vec3 vO; in float vL; out vec4 o; uniform vec3 uBone, uEye; uniform float uAlpha; uniform int uPass, uFossil;\n" +
+      "bool is(float a){ return abs(vL - a) < .5; }\n" +
+      "float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n" +
+      "float nz(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }\n" +
+      "void main(){\n" +
+      " if (is(20.)) { float r = length(vO.xz); if (r > 1.) discard; o = vec4(0., 0., 0., .55 * pow(1. - r, 1.6)); return; }\n" +
+      " bool bone = vL < 3.5; if (uPass == 1 && !bone) discard; if (uPass == 0 && bone && uAlpha < .99) discard;\n" +
+      " vec3 n = normalize(vN); vec3 V = normalize(uEye - vW); if (dot(n, V) < 0.) n = -n;\n" +
+      " vec3 base = uBone; float gloss = .22, shin = 28.;\n" +
+      " if (bone && uFossil == 1) { float m = nz(vO * .09) * .6 + nz(vO * .35) * .4; base = mix(vec3(.25,.15,.08), vec3(.62,.45,.28), m); }\n" +
+      " if (is(4.)) { base = vec3(.74,.76,.80); gloss = .9; shin = 60.; }\n" +
+      " else if (is(5.)) { base = vec3(.09,.09,.10); gloss = .12; }\n" +
+      " else if (is(9.)) { base = vec3(.16,.16,.17); gloss = .5; shin = 40.; }\n" +
+      " else if (is(10.)) { base = vec3(.02,.02,.03); gloss = 1.2; shin = 90.; }\n" +
+      " vec3 L1 = normalize(vec3(.45, .8, .55)), L2 = normalize(vec3(-.6, .3, -.4));\n" +
+      " float df = max(dot(n, L1), 0.), fl = max(dot(n, L2), 0.), hemi = .5 + .5 * n.y;\n" +
+      " float sp = pow(max(dot(n, normalize(L1 + V)), 0.), shin) * gloss, rim = pow(1. - max(dot(n, V), 0.), 3.) * .25;\n" +
+      " vec3 c = base * (.20 + .18 * hemi + .70 * df + .18 * fl) + sp + rim * vec3(.9,.92,1.);\n" +
+      " if (bone && uPass == 1) { o = vec4(c + .08, uAlpha + rim * .6); return; }\n" +
+      " o = vec4(c, 1.); }"));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { fb(); return null; }
+    gl.useProgram(prog); gl.clearColor(0, 0, 0, 0);
+    var U = {}, u = function (n) { return U[n] || (U[n] = gl.getUniformLocation(prog, n)); };
+    var aP = gl.getAttribLocation(prog, "aP"), aN = gl.getAttribLocation(prog, "aN"), aL = gl.getAttribLocation(prog, "aL");
+    function vao(pos, nrm, lab, idx) {
+      var v = gl.createVertexArray(); gl.bindVertexArray(v);
+      [[aP, pos, 3], [aN, nrm, 3], [aL, lab, 1]].forEach(function (a) { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, a[1], gl.STATIC_DRAW); gl.enableVertexAttribArray(a[0]); gl.vertexAttribPointer(a[0], a[2], gl.FLOAT, false, 0, 0); });
+      if (idx) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW); }
+      return v;
+    }
+    // 모형: 사이트의 보기 전용 모형 형식 (점 개수 · 삼각형 개수 · 최솟값 · 눈금 + uint16 좌표 · 점마다 부위 번호 · uint16 삼각형)
+    var M = null, P = null, F = null, len0 = +box.getAttribute("data-len") || 0;
+    function build(buf) {
+      var h = new DataView(buf), n = h.getUint32(0, true), m = h.getUint32(4, true), f = function (i) { return h.getFloat32(8 + i * 4, true); };
+      var q = new Uint16Array(buf, 32, n * 3), lab8 = new Uint8Array(buf, 32 + n * 6, n), idx = new Uint16Array(buf, 32 + n * 7 + (n % 2), m * 3);
+      var mn = [f(0), f(1), f(2)], sc = [f(3), f(4), f(5)], pos = new Float32Array(n * 3), lab = new Float32Array(n);
+      for (var i = 0; i < n; i++) { for (var k = 0; k < 3; k++) pos[i * 3 + k] = (q[i * 3 + k] * sc[k] + mn[k]) * 10; lab[i] = lab8[i]; }
+      var nrm = new Float32Array(n * 3);
+      for (i = 0; i < m; i++) { var a = idx[i * 3] * 3, b = idx[i * 3 + 1] * 3, c = idx[i * 3 + 2] * 3;
+        var ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+        var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        [a, b, c].forEach(function (j) { nrm[j] += nx; nrm[j + 1] += ny; nrm[j + 2] += nz; }); }
+      for (i = 0; i < n * 3; i += 3) { var L = Math.hypot(nrm[i], nrm[i + 1], nrm[i + 2]) || 1; nrm[i] /= L; nrm[i + 1] /= L; nrm[i + 2] /= L; }
+      var lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (i = 0; i < n * 3; i += 3) for (k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], pos[i + k]); hi[k] = Math.max(hi[k], pos[i + k]); }
+      M = { v: vao(pos, nrm, lab, idx), count: m * 3, lo: lo, hi: hi, native: Math.max(hi[0] - lo[0], hi[2] - lo[2]) };
+      F = vao(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]), new Float32Array(12), new Float32Array([20, 20, 20, 20]), new Uint16Array([0, 1, 2, 0, 2, 3]));
+      phone();
+    }
+    // 휴대폰 71.5 × 146.6 × 7.8 mm (둥근 모서리) — 모형 끝 옆에 세워 둔다. 화면이 보는 쪽(+x)을 향한다
+    function phone() {
+      var W = 71.5, H = 146.6, T = 7.8, R = 10, S = 6, ring = [];
+      [[W / 2 - R, H - R, 0], [-W / 2 + R, H - R, 90], [-W / 2 + R, R, 180], [W / 2 - R, R, 270]].forEach(function (c) { for (var i = 0; i <= S; i++) { var t = (c[2] + 90 * i / S) * Math.PI / 180; ring.push([c[0] + R * Math.cos(t), c[1] + R * Math.sin(t)]); } });
+      var pos = [], nrm = [], lab = [];
+      function tri(p, nn, l) { p.forEach(function (v) { pos.push(v[0], v[1], v[2]); nrm.push(nn[0], nn[1], nn[2]); lab.push(l); }); }
+      var N = ring.length, x1 = T / 2, x0 = -T / 2;
+      for (var i = 0; i < N; i++) { var a = ring[i], b = ring[(i + 1) % N], nz = [0, (a[1] + b[1]) / 2 - H / 2, (a[0] + b[0]) / 2], L = Math.hypot(nz[1], nz[2]) || 1, sn = [0, nz[1] / L, nz[2] / L];
+        tri([[x1, H / 2, 0], [x1, a[1], a[0]], [x1, b[1], b[0]]], [1, 0, 0], 9); tri([[x0, H / 2, 0], [x0, b[1], b[0]], [x0, a[1], a[0]]], [-1, 0, 0], 9);
+        tri([[x0, a[1], a[0]], [x1, a[1], a[0]], [x1, b[1], b[0]]], sn, 9); tri([[x0, a[1], a[0]], [x1, b[1], b[0]], [x0, b[1], b[0]]], sn, 9);
+        var k = 0.9, ia = [a[0] * k, H / 2 + (a[1] - H / 2) * 0.95], ib = [b[0] * k, H / 2 + (b[1] - H / 2) * 0.95]; // 화면
+        tri([[x1 + .05, H / 2, 0], [x1 + .05, ia[1], ia[0]], [x1 + .05, ib[1], ib[0]]], [1, 0, 0], 10); }
+      P = { v: vao(new Float32Array(pos), new Float32Array(nrm), new Float32Array(lab)), count: pos.length / 3 };
+    }
+    // 카메라
+    var yaw = 1.2, pitch = 0.32, dist = 0, zoom = 1, drag = null, pts = {}, pinch = 0, idle = 0, seen = false, raf = 0, last = 0;
+    var col = [0.93, 0.92, 0.9], want = col.slice(), alpha = 1, alphaW = 1, fossil = 0;
+    function hex(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16) / 255; }); }
+    function scene() { // 모형 크기(mm)를 상품 길이에 맞추고, 휴대폰 자리 · 바닥 · 카메라 거리를 정한다
+      var k = len0 && M.native ? len0 / M.native : 1, lo = M.lo.map(function (v) { return v * k; }), hi = M.hi.map(function (v) { return v * k; });
+      var ext = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]], along = ext[2] >= ext[0] ? 2 : 0;
+      var ph = along === 2 ? [(lo[0] + hi[0]) / 2, lo[1], hi[2] + 50] : [hi[0] + 50, lo[1], (lo[2] + hi[2]) / 2];
+      var cx = (lo[0] + Math.max(hi[0], along === 0 ? ph[0] + 40 : 0)) / 2, cz = (lo[2] + Math.max(hi[2], along === 2 ? ph[2] + 40 : 0)) / 2;
+      var R = Math.max(Math.hypot(ext[0], ext[2]) / 2 + 60, ext[1], 160);
+      return { k: k, lo: lo, hi: hi, ph: ph, along: along, c: [cx, lo[1] + Math.max(ext[1], 146.6) * 0.42, cz], R: R, floor: [cx, cz, R * 0.95] };
+    }
+    var SC = null;
+    function mat(a, b) { var o = new Float32Array(16); for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) { var s = 0; for (var k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
+    function persp(fy, as, n, f) { var t = 1 / Math.tan(fy / 2); return new Float32Array([t / as, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]); }
+    function look(e, c) { var z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]], L = Math.hypot.apply(0, z); z = z.map(function (v) { return v / L; });
+      var x = [z[2], 0, -z[0]], Lx = Math.hypot.apply(0, x) || 1; x = x.map(function (v) { return v / Lx; }); var y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+      return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1]); }
+    function T(sx, tx, ty, tz) { return new Float32Array([sx, 0, 0, 0, 0, sx, 0, 0, 0, 0, sx, 0, tx, ty, tz, 1]); }
+    function draw(t) {
+      raf = 0; if (!M) return;
+      var dt = last ? Math.min(60, t - last) : 16; last = t;
+      for (var i = 0; i < 3; i++) col[i] += (want[i] - col[i]) * Math.min(1, dt / 120);
+      alpha += (alphaW - alpha) * Math.min(1, dt / 120);
+      if (!drag && !reduce && t > idle) yaw += dt * 0.00022;
+      var r = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      var S = SC, as = w / h, fov = 0.62, base = S.R / Math.sin(fov / 2) * (as < 1 ? 1.15 / as : 0.92), D = base * zoom;
+      var eye = [S.c[0] + D * Math.cos(pitch) * Math.sin(yaw), S.c[1] + D * Math.sin(pitch), S.c[2] + D * Math.cos(pitch) * Math.cos(yaw)];
+      var VP = mat(persp(fov, as, D * 0.05, D * 4), look(eye, S.c));
+      gl.uniform3fv(u("uEye"), eye); gl.uniform3fv(u("uBone"), col); gl.uniform1f(u("uAlpha"), alpha); gl.uniform1i(u("uFossil"), fossil);
+      gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+      // 바닥 그림자
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      gl.uniformMatrix4fv(u("uVP"), false, VP); gl.uniformMatrix4fv(u("uW"), false, new Float32Array([S.floor[2], 0, 0, 0, 0, 1, 0, 0, 0, 0, S.floor[2], 0, S.floor[0], S.lo[1] - 0.6, S.floor[1], 1]));
+      gl.uniform1i(u("uPass"), 0); gl.bindVertexArray(F); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+      gl.depthMask(true); gl.disable(gl.BLEND);
+      var MM = T(S.k, 0, 0, 0);
+      gl.uniformMatrix4fv(u("uW"), false, MM); gl.bindVertexArray(M.v); gl.drawElements(gl.TRIANGLES, M.count, gl.UNSIGNED_SHORT, 0);
+      var rot = S.along === 2 ? new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, S.ph[0], S.ph[1], S.ph[2], 1]) : new Float32Array([0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, S.ph[0], S.ph[1], S.ph[2], 1]);
+      gl.uniformMatrix4fv(u("uW"), false, rot); gl.bindVertexArray(P.v); gl.drawArrays(gl.TRIANGLES, 0, P.count);
+      if (alpha < 0.99) { // 투명 레진: 뼈를 반투명으로 나중에 (안쪽 핀이 비친다)
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1i(u("uPass"), 1);
+        gl.uniformMatrix4fv(u("uW"), false, MM); gl.bindVertexArray(M.v); gl.drawElements(gl.TRIANGLES, M.count, gl.UNSIGNED_SHORT, 0);
+        gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1i(u("uPass"), 0);
+      }
+      var moving = Math.abs(want[0] - col[0]) + Math.abs(alphaW - alpha) > 0.002;
+      if (seen && (moving || (!drag && !reduce))) kick();
+    }
+    function kick() { if (!raf) raf = requestAnimationFrame(draw); }
+    function lenTxt() { var el = $("[data-ax3dlen]", box), L = Math.round((SC.hi[SC.along] - SC.lo[SC.along])); if (el) el.textContent = "골격 길이 약 " + (L >= 1000 ? (L / 10).toFixed(0) + " cm" : Math.round(L / 10) + " cm") + " · 휴대폰 14.7 cm"; }
+    // 끌기 · 두 손가락 · 휠
+    cv.addEventListener("pointerdown", function (e) { pts[e.pointerId] = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); drag = true; box.classList.add("is-used"); });
+    cv.addEventListener("pointermove", function (e) {
+      var p0 = pts[e.pointerId]; if (!p0) return; var ids = Object.keys(pts);
+      if (ids.length === 2) { pts[e.pointerId] = [e.clientX, e.clientY]; var a = pts[ids[0]], b = pts[ids[1]], dd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom = Math.max(0.45, Math.min(1.8, zoom * pinch / dd)); pinch = dd; }
+      else { yaw -= (e.clientX - p0[0]) * 0.008; pitch = Math.max(-0.1, Math.min(1.25, pitch + (e.clientY - p0[1]) * 0.006)); pts[e.pointerId] = [e.clientX, e.clientY]; }
+      kick(); });
+    var up = function (e) { delete pts[e.pointerId]; pinch = 0; if (!Object.keys(pts).length) { drag = null; idle = performance.now() + 2500; kick(); } };
+    cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+    cv.addEventListener("wheel", function (e) { e.preventDefault(); zoom = Math.max(0.45, Math.min(1.8, zoom * Math.exp(e.deltaY * 0.0012))); idle = performance.now() + 2500; kick(); }, { passive: false });
+    addEventListener("resize", kick);
+    var started = false;
+    new IntersectionObserver(function (es) {
+      seen = es[0].isIntersecting; last = 0;
+      if (seen && !started) { started = true;
+        fetch(box.getAttribute("data-model")).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { build(b); SC = scene(); lenTxt(); box.classList.add("is-ready"); kick(); }).catch(fb); }
+      if (seen) kick();
+    }, { rootMargin: "300px 0px" }).observe(box);
+    return {
+      color: function (k, h) { want = hex(h || "#ECEBE6"); alphaW = k === "clear" ? 0.38 : 1; fossil = k === "fossil" ? 1 : 0; kick(); },
+      len: function (L) { len0 = L; if (M) { SC = scene(); lenTxt(); kick(); } },
+    };
+  }
+  if (viewer) { var c0 = curColor(); if (c0) viewer.color(c0.k, c0.hex); }
+})();
