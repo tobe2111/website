@@ -552,6 +552,9 @@ function quoteLimit(req, n) { // 같은 곳에서 한 시간에 n 번까지
   const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (qhits.get(ip) || []).filter((x) => now - x < 3600e3);
   if (t.length >= n) return false; t.push(now); qhits.set(ip, t); if (qhits.size > 5000) qhits.clear(); return true;
 }
+// 임시(응답 모양 확인용): X-Debug 토큰의 SHA-256 이 맞을 때만 JLC 원본을 붙인다. 공개 저장소에는 해시만 있다
+const DBG_HASH = "99ae13c6b6579d180b5c9e01fa1a3f1c1e3c347103e596ad2aa8a9abb35ea99c";
+async function dbgOk(req) { const t = req.headers.get("x-debug") || ""; if (!t) return false; return hex(await crypto.subtle.digest("SHA-256", enc.encode(t))) === DBG_HASH; }
 const QJ = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 async function quote(req, env, url) {
   const p = url.pathname, cfg = await quoteCfg(env), keys = !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
@@ -563,15 +566,17 @@ async function quote(req, env, url) {
     const f = await req.formData().catch(() => null), file = f && f.get("file");
     if (!(file instanceof Blob) || file.size > 30 * 1024 * 1024) return QJ({ error: "file" }, 400);
     const r = await jlc(env, TDP.upload, { file, name: (f.get("name") || "model.stl").toString().slice(0, 80), meta: {} });
-    const id = pick(dataOf(r) || {}, /fileAccessId|accessId|fileId/i);
-    return id ? QJ({ id: String(id) }) : QJ({ error: "upload", ...jlcWhy(r) }, 424);
+    const dd = dataOf(r), msg = r && r.data && r.data.message;
+    const id = (typeof dd === "string" || typeof dd === "number") ? dd : pick(dd || {}, /fileAccessId|accessId|fileId/i) ?? (/^\d{6,}$/.test(String(msg || "")) ? msg : null);
+    const raw = (await dbgOk(req)) ? { raw: r.data } : {};
+    return id ? QJ({ id: String(id), ...raw }) : QJ({ error: "upload", ...jlcWhy(r), ...raw }, 424);
   }
   const b = await req.json().catch(() => ({})), id = String(b.id || "").slice(0, 120);
   if (!id) return QJ({ error: "id" }, 400);
   if (p === "/api/quote/options") {
     const r = await jlc(env, TDP.result, { fileAccessId: id });
-    if (!okOf(r)) return QJ({ error: "options", ...jlcWhy(r) }, 424);
-    return QJ(normOptions(r));
+    if (!okOf(r)) return QJ({ error: "options", ...jlcWhy(r), ...((await dbgOk(req)) ? { raw: r.data } : {}) }, 424);
+    return QJ({ ...normOptions(r), ...((await dbgOk(req)) ? { raw: r.data } : {}) });
   }
   if (p === "/api/quote/price") {
     if (!quoteLimit(req, 200)) return QJ({ error: "busy" }, 429);
@@ -579,7 +584,8 @@ async function quote(req, env, url) {
     const body = { fileAccessId: id, materialAccessId: String(b.mat || ""), itemCount: qty };
     if (b.color) body.materialColorAccessId = String(b.color);
     const r = await jlc(env, TDP.price, body), d = dataOf(r) || {};
-    if (!okOf(r)) return QJ({ error: "price", ...jlcWhy(r) }, 424);
+    if (!okOf(r)) return QJ({ error: "price", ...jlcWhy(r), ...((await dbgOk(req)) ? { raw: r.data } : {}) }, 424);
+    if (await dbgOk(req)) return QJ({ raw: r.data, usdGuess: +(pick(d, /^(totalPrice|totalAmount|price|amount|orderAmount)$/i) ?? pick(d, /price|amount/i)) || 0 });
     const usd = +(pick(d, /^(totalPrice|totalAmount|price|amount|orderAmount)$/i) ?? pick(d, /price|amount/i)) || 0;
     const ship = +(pick(d, /freight|shipping/i) ?? 0) || cfg.ship;
     if (!(usd > 0)) return QJ({ error: "price", ...jlcWhy(r) }, 424);
