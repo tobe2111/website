@@ -358,7 +358,7 @@ td{font-size:14px}
       <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">자세히 (보통은 손대지 않아도 됩니다)</summary>
         <div class="grid" style="margin-top:10px">
           <label>관부가세 (%) — JLC 가 세금을 따로 안 받을 때만 더함<input name="customs" type="number" step="0.5" min="0" max="100"></label>
-          <label>환율 여유 (%) — 카드 해외결제 수수료 몫<input name="fxPad" type="number" step="0.1" min="0" max="10" placeholder="0"></label>
+          <label>환율 여유 (%) — 카드 해외결제 수수료 몫<input name="fxPad" type="number" step="0.1" min="0" max="10" placeholder="비워 두면 2%"></label>
           <label>환율 직접 지정 (원/달러, 비우면 자동)<input name="fx" type="number" step="1" min="0"></label>
           <label>예비 배송비 (달러, JLC 가 배송비를 못 줄 때만)<input name="ship" type="number" step="1" min="0"></label>
           <label>받는 기간 표시 (일, JLC 일정이 없을 때)<input name="days" maxlength="20" placeholder="10~18"></label>
@@ -556,6 +556,7 @@ td{font-size:14px}
     <label style="margin-top:10px">메모<input id="pcMemo" maxlength="500"></label>
     <p class="note" id="pcSum" style="margin-top:10px">줄을 넣으면 원가가 계산됩니다.</p>
     <div class="row" style="margin-top:8px"><button class="btn pri" type="button" id="pcSave">저장</button><button class="btn" type="button" id="pcNew">새 제품</button><a class="btn" id="pcMargin" target="_blank" rel="noopener" href="https://margin.ur-team.com/">마진 계산기에서 보기 ↗</a><span class="muted" id="pcMsg" role="status"></span></div>
+    <div id="caBox" style="margin-top:14px"></div>
     <div class="scroll" style="margin-top:14px"><table><thead><tr><th>브랜드</th><th>제품</th><th class="n">개당 원가</th><th class="n">판매가</th><th class="n">남는 돈 (마진율)</th><th>고친 날</th><th></th></tr></thead><tbody id="pcRows"></tbody></table></div>
   </div>
   <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">모델 아카이브 (업체 주문용)</h2><p class="muted" style="margin:4px 0 0">온등 106종 · 아득 공룡 키트를 한 화면에서 찾고, 드라이브 폴더 열기와 중국 업체용 주문 메모 복사를 합니다.</p></div><a class="btn pri" href="/admin/archive/">모델 아카이브 열기 →</a></div></div>
@@ -1632,9 +1633,18 @@ document.querySelectorAll("[data-pcadd]").forEach((b) => b.addEventListener("cli
 function pcOpen(r) { pcId = r ? r.id : ""; $("#pcBrand").value = r ? r.brand : "ondeung"; $("#pcName").value = r ? r.name : ""; $("#pcBatch").value = r ? r.batch : 1; $("#pcMemo").value = r ? r.memo || "" : ""; $("#pcPrice").value = r && r.price ? r.price : ""; $("#pcFee").value = r && r.fee ? r.fee : ""; $("#pcShip").value = r && r.shipCost ? r.shipCost : "";
   $("#pcLines").innerHTML = ""; (r ? r.lines : []).forEach(pcLine); if (!r) pcLine({ kind: "print" }); pcCalc(); $("#pcMsg").textContent = r ? `'${r.name}' 을(를) 불러왔습니다.` : ""; }
 function pcDraw() { $("#pcRows").innerHTML = PC.rows.map((r) => { const u = pcUnit(r), m = pcMarginOf(u, r.price || 0, r.fee || 0, r.shipCost || 0);
-  return `<tr><td>${esc(BRN[r.brand] || "기타")}</td><td><a href="#vault" data-pcopen="${esc(r.id)}">${esc(r.name)}</a></td><td class="n">${won(u)}원</td><td class="n">${r.price ? won(r.price) + "원" : "-"}</td><td class="n">${m ? `<b class="${m.left < 0 ? "bad" : ""}">${won(m.left)}원</b> (${m.rate.toFixed(1)}%)` : "-"}</td><td>${esc(tKST(r.at || 0).slice(0, 10))}</td><td><button class="btn sm" data-pcdel="${esc(r.id)}">지우기</button></td></tr>`; }).join("") || '<tr><td colspan="7" class="muted">저장한 제품이 없습니다.</td></tr>'; }
+  return `<tr><td>${esc(BRN[r.brand] || "기타")}</td><td><a href="#vault" data-pcopen="${esc(r.id)}">${esc(r.name)}</a>${r.auto ? ' <span style="font-size:11px;padding:1px 6px;border-radius:9px;background:#e8f1ff;color:#1f4fbf" title="모델 보관함 파일로 JLC 원가를 7일마다 저절로 다시 계산합니다">자동</span>' : ""}</td><td class="n">${won(u)}원</td><td class="n">${r.price ? won(r.price) + "원" : "-"}</td><td class="n">${m ? `<b class="${m.left < 0 ? "bad" : ""}">${won(m.left)}원</b> (${m.rate.toFixed(1)}%)` : "-"}</td><td>${esc(tKST(r.at || 0).slice(0, 10))}</td><td><button class="btn sm" data-pcdel="${esc(r.id)}">지우기</button></td></tr>`; }).join("") || '<tr><td colspan="7" class="muted">저장한 제품이 없습니다.</td></tr>'; }
+// 자동 원가: 모델 보관함 파일마다 서버가 JLC 로 방식별(레진 · 나일론 · 금속 · 풀컬러) 실제 원가를 저절로 계산 (7일마다 새로)
+function caDraw() { const L = Object.values(PC.ca || {}).sort((a, b) => (b.at || b.upAt || 0) - (a.at || a.upAt || 0)), box = $("#caBox"); if (!box) return;
+  if (!L.length) { box.innerHTML = '<p class="note">모델 보관함에 STL · STEP · 3MF 파일을 넣으면 원가가 <b>저절로</b> 계산되어 아래 표에 \'자동\' 제품으로 들어옵니다. 따로 누를 것은 없습니다.</p>'; return; }
+  const day = (t) => t ? tKST(t).slice(5, 10) : "";
+  box.innerHTML = `<h3 style="margin:0 0 6px">자동 원가 (모델 보관함 · JLC, ${L[0].qty || 10}개 한 번에 맡길 때 개당, 마진 없음)</h3><div class="scroll"><table><thead><tr><th>브랜드</th><th>모델</th><th>상태</th><th class="n">레진</th><th class="n">나일론</th><th class="n">금속</th><th class="n">풀컬러</th><th>가장 싼 것</th></tr></thead><tbody>` +
+    L.map((c) => { const g = (k) => { const p = (c.picks || []).find((x) => x.group === k); return p ? `<span title="${esc(p.name)} · 제작 $${p.usd.toFixed(2)} + 배송 · 관세 $${(+p.ship || 0).toFixed(2)} · 약 ${Math.ceil((p.hours || 0) / 24) || "?"}일">${won(p.perUnit)}원</span>` : '<span class="muted">-</span>'; };
+      const st = c.st === "ok" ? `완료 ${day(c.at)}` : c.st === "up" ? "JLC 분석 중…" : `<span class="bad" title="${esc(c.msg || "")}">못 함</span>`, b = (c.picks || [])[0];
+      return `<tr><td>${esc(BRN[c.brand] || "기타")}</td><td>${esc(String(c.name || "").slice(0, 40))}</td><td>${st}</td><td class="n">${g("레진")}</td><td class="n">${g("나일론")}</td><td class="n">${g("금속")}</td><td class="n">${g("풀컬러")}</td><td>${b ? esc(b.name) : ""}</td></tr>`; }).join("") +
+    `</tbody></table></div><p class="muted" style="margin:6px 0 0">새 파일은 넣는 즉시 JLC 에 올라가고, 분석이 끝나면(보통 몇 분) 원가표를 열거나 2시간마다 도는 정기 작업 때 채워집니다. 판매가 · 수수료만 넣으면 남는 돈까지 나옵니다. 칸에 마우스를 올리면 자세한 내역이 보입니다.</p>`; }
 async function pcLoad(method, body, q) { if (!ME.owner) return; const r = await fetch("/api/admin/products" + (q || ""), { method: method || "GET", credentials: "same-origin", headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
-  if (!r.ok) return; const j = await r.json(); PC = { rows: j.rows || [], fx: j.fx || 0, customs: j.customs || 0, ship: j.ship || 0 }; if (j.brands) brandsFill(j.brands); pcDraw(); if (!document.querySelector("#pcLines .pc-line")) pcOpen(null); else pcCalc(); return j; }
+  if (!r.ok) return; const j = await r.json(); PC = { rows: j.rows || [], fx: j.fx || 0, customs: j.customs || 0, ship: j.ship || 0, ca: j.ca || {} }; if (j.brands) brandsFill(j.brands); pcDraw(); caDraw(); if (!document.querySelector("#pcLines .pc-line")) pcOpen(null); else pcCalc(); return j; }
 $("#pcSave").addEventListener("click", async () => { const j = await pcLoad("POST", { id: pcId, brand: $("#pcBrand").value, name: $("#pcName").value, batch: +$("#pcBatch").value, memo: $("#pcMemo").value, lines: pcLines(), price: +$("#pcPrice").value || 0, fee: +$("#pcFee").value || 0, shipCost: +$("#pcShip").value || 0, sku: (PC.rows.find((r) => r.id === pcId) || {}).sku || "" });
   if (j) { pcId = j.saved || pcId; $("#pcMsg").textContent = "저장했습니다."; } });
 $("#pcNew").addEventListener("click", () => pcOpen(null));
