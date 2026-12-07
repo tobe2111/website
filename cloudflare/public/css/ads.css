@@ -727,3 +727,19 @@
   .ads .ads-ready{grid-template-columns:auto 1fr}
   .ads .ads-ready-txt{grid-column:1 / -1}
 }
+
+/* ---------- 무료 분석 도구 (/ads/tool) 첫 화면 안내 — 결과가 나오면 숨김 ---------- */
+.ads .ads-drop{padding:40px 18px}
+.adt-drop-ico{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--brand-tint,#edf2ff);color:var(--brand-text,#1f6cff);margin-bottom:6px}
+.adt-intro{display:grid;gap:18px;margin:6px 0 24px}
+#resultArea:not(.ads-hide) ~ .adt-intro{display:none}
+.adt-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;counter-reset:adt}
+.adt-steps li{position:relative;display:grid;gap:4px;padding:18px 18px 18px 60px;border-radius:14px;background:var(--surface,#fff);border:1px solid var(--ads-line);counter-increment:adt}
+.adt-steps li::before{content:counter(adt);position:absolute;left:16px;top:18px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--brand,#1f6cff)}
+.adt-steps b{color:var(--ink,#161a17)}
+.adt-steps span{font-size:.92rem;line-height:1.6;color:var(--ink-soft,#4a524c)}
+.adt-gets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.adt-gets>div{padding:16px 18px;border-radius:14px;background:var(--brand-tint,#edf2ff)}
+.adt-gets b{display:block;margin-bottom:4px;color:var(--ink,#161a17)}
+.adt-gets p{margin:0;font-size:.92rem;line-height:1.6;color:var(--ink-soft,#4a524c)}
+@media (max-width:760px){.adt-steps,.adt-gets{grid-template-columns:1fr}}
