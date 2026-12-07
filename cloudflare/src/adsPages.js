@@ -1147,9 +1147,10 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const row = (c) => {
     const link = `${origin}/ads/r/${c.token}`;
     const last = c.last_at
-      ? `<span>최근 28일 광고비 <b>${won(c.last_cost)}</b></span>
-         <span>실제 이익 <b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b></span>
-         <span>전환매출 ${won(c.last_sales)}</span>${c.last_alerts ? `<span class="badge badge-no">경고 ${Number(c.last_alerts)}건</span>` : ""}<span class="ads-muted">${esc(String(c.last_at).replace("T", " ").slice(0, 16))} 기준</span>`
+      ? `<div class="ads-cm"><span>최근 28일 광고비</span><b>${won(c.last_cost)}</b></div>
+         <div class="ads-cm"><span>실제 이익</span><b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b></div>
+         <div class="ads-cm"><span>전환매출</span><b>${won(c.last_sales)}</b></div>
+         <div class="ads-cm-at">${c.last_alerts ? `<span class="badge badge-no">경고 ${Number(c.last_alerts)}건</span> ` : ""}<span class="ads-muted">${esc(String(c.last_at).replace("T", " ").slice(0, 16))} 기준</span></div>`
       : `<span class="ads-muted">아직 리포트 없음</span>`;
     const search = `${c.name} ${c.naver_name} ${c.login_id} ${c.customer_id} ${c.manager || ""}`.toLowerCase();
     let diag = [];
@@ -1157,28 +1158,30 @@ export async function superAds(ctx, { issued = "" } = {}) {
     const rk = risk.get(c.customer_id);
     return `<article class="ads-client${c.enabled ? " is-on" : ""}" id="c-${esc(c.customer_id)}" data-search="${esc(search)}" data-manager="${esc(c.manager || "")}">
       <div class="ads-client-head">
-        <div><b class="ads-client-name">${esc(c.name)}</b>
-          <span class="badge ${A.isManaged(c) ? "badge-ok" : "badge-muted"}">${A.isManaged(c) ? "AI 관리 켜짐" : "AI 관리 꺼짐"}</span>
-          <span class="badge ${c.enabled ? "badge-ok" : "badge-muted"}">${c.enabled ? "발송 켜짐" : "발송 꺼짐"}</span>${c.autopilot ? ' <span class="badge badge-ok">자동 운영</span>' : ""}
-          <form method="post" action="/super/ads/client/${esc(c.customer_id)}/managed" class="inline-form ads-managed"
-            title="켜면 매일 아침 8시에 이 고객 광고를 분석하고, 자동 운영이 켜져 있으면 광고를 손봅니다. 끄면 아침 실행에서 빠집니다 (메일 발송 설정과 따로)">
-            <input type="hidden" name="on" value="${A.isManaged(c) ? "0" : "1"}" />
-            <button class="btn btn-ghost btn-xs" aria-pressed="${A.isManaged(c) ? "true" : "false"}">${A.isManaged(c) ? "AI 관리 끄기" : "AI 관리 켜기"}</button></form>
+        <div class="ads-client-id"><b class="ads-client-name">${esc(c.name)}</b>
+          <span class="ads-client-tags"><span class="badge ${A.isManaged(c) ? "badge-ok" : "badge-muted"}">${A.isManaged(c) ? "AI 관리 켜짐" : "AI 관리 꺼짐"}</span>
+          <span class="badge ${c.enabled ? "badge-ok" : "badge-muted"}">${c.enabled ? "발송 켜짐" : "발송 꺼짐"}</span>${c.autopilot ? ' <span class="badge badge-ok">자동 운영</span>' : ""}${rk.length ? ` ${riskBadges(c)}` : ""}</span>
           <div class="ads-muted ads-small">네이버 ${esc(c.naver_name)}${c.login_id ? ` · ${esc(c.login_id)}` : ""} · 고객번호 ${esc(c.customer_id)}</div></div>
-        <div class="ads-client-last">${last}</div>
+        <form method="post" action="/super/ads/client/${esc(c.customer_id)}/managed" class="inline-form ads-managed"
+          title="켜면 매일 아침 8시에 이 고객 광고를 분석하고, 자동 운영이 켜져 있으면 광고를 손봅니다. 끄면 아침 실행에서 빠집니다 (메일 발송 설정과 따로)">
+          <input type="hidden" name="on" value="${A.isManaged(c) ? "0" : "1"}" />
+          <button class="btn btn-ghost btn-xs" aria-pressed="${A.isManaged(c) ? "true" : "false"}">${A.isManaged(c) ? "AI 관리 끄기" : "AI 관리 켜기"}</button></form>
       </div>
+      <div class="ads-client-last">${last}</div>
       ${(() => { const r = A.readinessOf(c, naverAdsReady(ctx.env)); const next = r.steps.find((x) => !x.ok);
         const all = r.steps.map((x) => `${x.ok ? "✓" : "○"} ${x.label}`).join(" · ");
-        return `<div class="ads-small ads-ready" title="${esc(all)}"><span class="badge ${next ? "badge-muted" : "badge-ok"}">준비 ${r.done}/${r.total}</span>
-          ${next ? `다음 할 일: <b>${esc(next.label)}</b> <span class="ads-muted">— ${esc(next.how || "")}</span>` : '<span class="ads-muted">모두 준비됨</span>'}</div>`; })()}
+        const pct = r.total ? Math.round((r.done / r.total) * 100) : 0;
+        return `<div class="ads-small ads-ready${next ? "" : " is-done"}" title="${esc(all)}"><span class="badge ${next ? "badge-muted" : "badge-ok"}">준비 ${r.done}/${r.total}</span>
+          <span class="ads-ready-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
+          <span class="ads-ready-txt">${next ? `다음 할 일: <b>${esc(next.label)}</b> <span class="ads-muted">— ${esc(next.how || "")}</span>` : '<span class="ads-muted">모두 준비됨</span>'}</span></div>`; })()}
       ${(() => { const reg = A.regulatedOf(c); const v = Number(c.regulated ?? -1);
-        return `<form method="post" action="/super/ads/client/${esc(c.customer_id)}/regulated" class="inline-form ads-small" title="심의 업종이면 AI 가 새 광고 문구 · 새 키워드를 자동 등록하지 않습니다 (입찰가 · 끄기 · 제외 키워드는 계속)">
-          ${reg ? `<span class="badge badge-wait">${esc(reg)}</span>` : '<span class="ads-muted">심의 업종 아님</span>'}
+        return `<form method="post" action="/super/ads/client/${esc(c.customer_id)}/regulated" class="inline-form ads-small ads-reg" title="심의 업종이면 AI 가 새 광고 문구 · 새 키워드를 자동 등록하지 않습니다 (입찰가 · 끄기 · 제외 키워드는 계속)">
+          <span class="ads-reg-k">심의 업종</span>${reg ? `<span class="badge badge-wait">${esc(reg)}</span>` : '<span class="ads-muted">심의 업종 아님</span>'}
           <select name="v" aria-label="심의 업종"><option value="-1"${v === -1 ? " selected" : ""}>자동 판단</option><option value="1"${v === 1 ? " selected" : ""}>심의 업종</option><option value="0"${v === 0 ? " selected" : ""}>아님</option></select>
           <button class="btn btn-ghost btn-xs">바꾸기</button></form>`; })()}
       ${scores.get(c.customer_id) ? `<div class="ads-small"><b>${esc(A.scorecardLine(scores.get(c.customer_id)))}</b></div>` : ""}
       ${!c.autopilot && shadow.by.get(c.customer_id) ? `<div class="ads-small ads-muted">${esc(A.shadowLine(shadow.by.get(c.customer_id)))}</div>` : ""}
-      ${rk.length ? `<div class="ads-risks">${riskBadges(c)}${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
+      ${rk.some((r) => r.why) ? `<div class="ads-risks">${rk.filter((r) => r.why).map((r) => `<span class="ads-small ads-muted">${esc(r.label)}: ${esc(r.why.join(" · "))}</span>`).join("")}</div>` : ""}
       <div class="ads-client-quick">
         <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs" title="운영사로 로그인한 채 열면 추천마다 '적용' 단추가 보입니다">대시보드 열기 · 적용 ↗</a>
         <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(link)}">고객 링크 복사</button>

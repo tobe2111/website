@@ -696,3 +696,34 @@
 .ads .ads-margin-form label.ads-small{display:flex;gap:8px;align-items:flex-start}
 .ads .ads-margin-form input[type=checkbox]{width:auto;flex:none;margin:3px 0 0}
 @media (prefers-reduced-motion:reduce){.ads .ads-agree{transition:none}}
+
+/* ---------- 운영 콘솔 고객 카드 (한눈에) ---------- */
+.ads .ads-client{padding:16px 18px;border-radius:14px}
+.ads .ads-client-head{align-items:flex-start;margin-bottom:12px}
+.ads .ads-client-id{min-width:0}
+.ads .ads-client-name{font-size:1.08rem;letter-spacing:-.01em}
+.ads .ads-client-tags{display:inline-flex;flex-wrap:wrap;gap:4px;vertical-align:middle}
+.ads .ads-client-tags .badge{white-space:nowrap}
+.ads .ads-client-head .ads-managed{margin-left:auto}
+.ads .ads-client-last{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:stretch;margin:0 0 12px}
+.ads .ads-client-last>.ads-muted{grid-column:1 / -1}
+.ads .ads-cm{display:grid;gap:2px;padding:9px 12px;border-radius:10px;background:var(--bg-alt,#f3f6f3);font-size:.8rem;color:var(--ads-muted)}
+.ads .ads-client.is-on .ads-cm{background:var(--bg-alt,#f3f6f3)}
+.ads .ads-cm b{font-size:1.02rem;color:var(--ink,#161a17);font-variant-numeric:tabular-nums}
+.ads .ads-cm b.ads-up{color:var(--ads-up)}.ads .ads-cm b.ads-down{color:var(--ads-down)}
+.ads .ads-cm-at{display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:4px;font-size:.8rem;white-space:nowrap}
+.ads .ads-ready{display:grid;grid-template-columns:auto 90px 1fr;align-items:center;gap:6px 10px;padding:8px 12px;border-radius:10px;background:var(--brand-tint,#edf2ff)}
+.ads .ads-ready.is-done{background:#ecfdf3}
+.ads .ads-ready-bar{height:6px;border-radius:999px;background:rgba(31,108,255,.15);overflow:hidden}
+.ads .ads-ready-bar i{display:block;height:100%;background:var(--brand,#1f6cff);border-radius:inherit}
+.ads .ads-ready.is-done .ads-ready-bar i{background:var(--ads-up)}
+.ads .ads-reg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.ads .ads-reg-k{font-weight:700;color:var(--ink-soft,#4a524c)}
+.ads .ads-reg .ads-muted{display:none}
+.ads .ads-risks{display:grid;gap:2px;margin-top:6px}
+@media (max-width:640px){
+  .ads .ads-client-last{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ads .ads-cm-at{grid-column:1 / -1;flex-direction:row;justify-content:flex-start}
+  .ads .ads-ready{grid-template-columns:auto 1fr}
+  .ads .ads-ready-txt{grid-column:1 / -1}
+}
