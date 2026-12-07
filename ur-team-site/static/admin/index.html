@@ -537,7 +537,8 @@ td{font-size:14px}
   <div class="card"><h2>상품 · 가격 · 재고</h2>
     <p class="muted">판매가를 넣고 '판매'에 체크해 저장하면 쇼핑몰에 바로 '구매' 단추가 생깁니다(배포 필요 없음). 판매가가 0이거나 체크를 끄면 '출시 알림 받기'가 보입니다. 재고를 비워 두면 수량 제한 없이 팔고, 숫자를 넣으면 결제될 때마다 줄어듭니다(0이면 품절). <b>주문 제작</b>에 체크하면 재고가 떨어져도 '주문 제작'으로 계속 팔고, 발송 안내는 설정의 '주문 제작 발송 안내'가 보입니다. '브랜드 제품 원가표'(모델 보관함 탭)에 같은 이름이나 상품 코드로 원가를 적어 두면 개당 남는 돈이 함께 보입니다.</p>
     <div class="row" style="margin-bottom:8px"><label><input type="checkbox" id="spOnly"> 판매 중인 것만</label></div>
-    <div class="scroll"><table><thead><tr><th>브랜드</th><th>상품</th><th class="n">판매가 (원)</th><th class="n">재고</th><th>판매</th><th class="n">개당 원가</th><th class="n">남는 돈 (마진율)</th><th></th></tr></thead><tbody id="spRows"></tbody></table></div>
+    <p class="muted" id="spKit"></p>
+    <div class="scroll"><table><thead><tr><th>브랜드</th><th>상품</th><th class="n">판매가 (원)</th><th class="n">재고</th><th>판매</th><th class="n">개당 원가</th><th class="n">남는 돈 (마진율)</th><th class="n" title="JLC 실측 단가 · 그날 환율로 매주 다시 계산 (dino-kits kit-cost.yml)">JLC 원가 → 제안가</th><th></th></tr></thead><tbody id="spRows"></tbody></table></div>
   </div>
 </section>
 
@@ -1267,7 +1268,7 @@ function shMake(o) {
       <br>${a.folder ? `<a href="${esc(a.folder)}" target="_blank" rel="noopener">드라이브 폴더</a>` : ""}${a.pieces ? ` · <a href="${esc(a.pieces)}" target="_blank" rel="noopener">조각 폴더(합치기)</a>` : ""}
       ${a.readme || ARC.ondeung?.guide ? ` · <button class="btn sm" type="button" data-memo="${esc(o.id)}|${k}">업체 주문 메모 복사</button>` : ""} · <a href="/admin/archive/" target="_blank">모델 아카이브</a></li>`; }).join("");
   const fabs = o.fabs || (o.fab ? [o.fab] : []), f = {};
-  const fl = fabs.map((x) => `<li><b>${esc(x.v || "JLC")} ${esc(x.no)}</b>${x.dom ? " (국내)" : ""}${x.st ? ` · <b>${esc(x.st)}</b>` : ""}${x.auto ? ` · <span class="muted">JLC 금액 자동 반영 $${((x.usd || 0) + (x.ship || 0)).toFixed(2)}</span>` : ""} · ${x.book ? `장부 매입 ${won(x.book.krw)}원${x.book.fx ? " (환율 추정)" : ""}` : "금액 없음"} <button class="btn sm" type="button" data-fabedit="${esc(o.id)}|${esc(x.no)}">고치기</button> <button class="btn sm" type="button" data-fabdel="${esc(o.id)}|${esc(x.no)}">지우기</button></li>`).join("");
+  const fl = fabs.map((x) => `<li><b>${esc(x.v || "JLC")} ${esc(x.no)}</b>${x.dom ? " (국내)" : ""}${x.link === "auto" ? ` <span class="muted">(JLC ${esc(x.jno || "")} 자동 연결${x.share && x.share < 1 ? ` · 몫 ${Math.round(x.share * 100)}%` : ""})</span>` : ""}${x.st ? ` · <b>${esc(x.st)}</b>` : ""}${x.auto ? ` · <span class="muted">JLC 금액 자동 반영 $${((x.usd || 0) + (x.ship || 0)).toFixed(2)}</span>` : ""} · ${x.book ? `장부 매입 ${won(x.book.krw)}원${x.book.fx ? " (환율 추정)" : ""}` : "금액 없음"} <button class="btn sm" type="button" data-fabedit="${esc(o.id)}|${esc(x.no)}">고치기</button> <button class="btn sm" type="button" data-fabdel="${esc(o.id)}|${esc(x.no)}">지우기</button></li>`).join("");
   return `<details style="margin-top:6px"><summary>공장 주문 준비${fabs.length ? ` · ${fabs.map((x) => esc(x.v || "JLC") + " " + esc(x.no)).join(", ")}` : ""}</summary><ul style="margin:6px 0 0;padding-left:18px">${rows}</ul>
     ${fl ? `<p style="margin:8px 0 0"><b>맡긴 업체 주문</b> (업체 여러 곳에 나눠 맡겨도 됩니다)</p><ul style="margin:4px 0 0;padding-left:18px">${fl}</ul>` : ""}
     <div class="fab" data-fab="${esc(o.id)}" style="margin-top:8px;display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
@@ -1289,10 +1290,13 @@ function drawShop() {
     <td>${o.status === "refunded" ? `<span class="muted">환불 완료${o.refund ? " " + won(o.refund.total) + "원" : ""}</span>` : o.status === "pending" ? "" : `<button class="btn sm" type="button" data-shrefund>환불</button>${o.refund && o.refund.total ? `<br><span class="muted">부분 환불 ${won(o.refund.total)}원</span>` : ""}`}</td></tr>`).join("") || '<tr><td colspan="9" class="muted">주문이 없습니다. (결제를 마치지 않은 주문은 \'결제 대기\'로 보였다가 이틀 뒤 저절로 지워집니다)</td></tr>';
   const only = $("#spOnly").checked;
   $("#spRows").innerHTML = SH.products.filter((p) => (!br || p.brand === br) && (!only || p.active)).map((p) => { const c = shCost(p), u = c ? pcUnit(c) : 0, mg = c && p.price ? pcMarginOf(u, p.price, c.fee || 0, c.shipCost || 0) : null;
+    const kq = (SH.kitcost && SH.kitcost.qtys) || ["1"], kr = shKit(p.sku), kQ = kq.includes("5") ? "5" : kq[kq.length - 1];
+    const kc = kr ? `<span title="1세트씩 주문하면 원가 ${won(kr.cost["1"])}원 · ${kQ}세트씩 모아 주문하면 1세트 ${won(kr.cost[kQ])}원 · 받침판 $${kr.plate} / 제작 $${kr.usd1}">${won(kr.cost["1"])}원<br>→ <b>${won(kr.sale[kQ])}원</b></span>${kr.note ? `<br><span class="muted">${esc(kr.note)}</span>` : ""}${p.price && p.price < kr.cost["1"] * 1.15 ? '<br><b class="bad">마진 15% 미만</b>' : ""}<br><button class="btn sm" type="button" data-kitset="${kr.sale[kQ]}">제안가로 저장</button>` : '<span class="muted">-</span>';
     return `<tr data-sku="${esc(p.sku)}"><td>${esc(BRN[p.brand] || "기타")}</td><td>${p.slug ? `<a href="https://shop.ur-team.com/${esc(p.brand)}/${esc(p.slug)}/" target="_blank" rel="noopener">${esc(p.name)}</a>` : esc(p.name)}<br><span class="muted">${esc(p.sku)}${p.options ? " · " + esc(p.options) : ""}</span>${(SH.notifyWait || {})[p.sku] ? `<br><b>출시 알림 ${SH.notifyWait[p.sku]}명 기다림</b>` : ""}${(SH.notifyWait || {})["re:" + p.sku] ? `<br><b>재입고 알림 ${SH.notifyWait["re:" + p.sku]}명 기다림</b> <span class="muted">(재고를 채우면 저절로 알림)</span>` : ""}</td>
       <td class="n"><input class="spp" type="number" min="0" step="100" value="${p.price || ""}" placeholder="0" style="width:110px"></td><td class="n"><input class="sps${p.stock != null && p.stock <= 3 ? " bad" : ""}" type="number" min="0" value="${p.stock ?? ""}" placeholder="제한 없음" style="width:90px"></td>
       <td><label><input type="checkbox" class="spa"${p.active ? " checked" : ""}> 판매</label><br><label title="재고가 0이어도 주문을 받고 만들어 보냅니다"><input type="checkbox" class="spm"${p.mto ? " checked" : ""}> 주문 제작</label></td>
-      <td class="n">${c ? won(u) + "원" : '<span class="muted">원가표 없음</span>'}</td><td class="n">${mg ? `<b class="${mg.left < 0 ? "bad" : ""}">${won(mg.left)}원</b> (${mg.rate.toFixed(1)}%)` : "-"}</td><td><button class="btn sm" type="button" data-psave>저장</button></td></tr>`; }).join("") || '<tr><td colspan="8" class="muted">상품이 없습니다.</td></tr>';
+      <td class="n">${c ? won(u) + "원" : '<span class="muted">원가표 없음</span>'}</td><td class="n">${mg ? `<b class="${mg.left < 0 ? "bad" : ""}">${won(mg.left)}원</b> (${mg.rate.toFixed(1)}%)` : "-"}</td><td class="n">${kc}</td><td><button class="btn sm" type="button" data-psave>저장</button></td></tr>`; }).join("") || '<tr><td colspan="9" class="muted">상품이 없습니다.</td></tr>';
+  if (SH.kitcost) $("#spKit").textContent = `JLC 제안가: ${SH.kitcost.made || ""} · 환율 ${won(SH.kitcost.fx)}원 · 마진 ${SH.kitcost.margin}% · 모아 주문(5세트) 기준. '제안가로 저장'을 누르면 판매가가 바로 바뀌어요.`;
 }
 function drawShop2() {
   $("#rvRows").innerHTML = (SH.reviews || []).map((r) => { const p = SH.products.find((x) => x.sku === r.sku);
@@ -1529,6 +1533,9 @@ $("#shRows").addEventListener("click", async (e) => {
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: tr.dataset.shid, status: tr.querySelector(".shs").value, carrier: tr.querySelector(".shc").value, track: tr.querySelector(".sht").value }) });
   const j = await r.json().catch(() => ({})); b.textContent = !j.ok ? "실패" : j.sms === "sent" ? "저장 · 알림 보냄" : j.sms === "fail" ? "저장 (알림 실패)" : "저장됨";
   if (j.ok) { const i = SH.orders.findIndex((o) => o.id === j.order.id); if (i >= 0) SH.orders[i] = j.order; setTimeout(drawShop, 1400); } });
+function shKit(sku) { const m = String(sku).match(/^ADEUK-([A-Z]{2})-.*?(-140)?$/); return m && SH.kitcost && SH.kitcost.rows ? SH.kitcost.rows[m[1] + (m[2] ? "_140" : "")] : null; }
+$("#spRows").addEventListener("click", (e) => { const k = e.target.closest("[data-kitset]"); if (!k) return; const tr = k.closest("tr[data-sku]");
+  if (!confirm(`판매가를 ${won(+k.dataset.kitset)}원으로 바꿀까요?`)) return; tr.querySelector(".spp").value = k.dataset.kitset; tr.querySelector("[data-psave]").click(); });
 $("#spRows").addEventListener("click", async (e) => { const b = e.target.closest("[data-psave]"); if (!b) return; const tr = b.closest("tr[data-sku]");
   const price = +tr.querySelector(".spp").value || 0, act = tr.querySelector(".spa").checked;
   if (act && !price) { b.textContent = "판매가를 넣으세요"; return; }
