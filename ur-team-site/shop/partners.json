@@ -1,0 +1,5 @@
+{
+  "_설명": "입점 브랜드(위탁판매) 자리. rate = 입점 안내 페이지에 보일 기본 판매 수수료 %(결제 수수료 포함, _worker.js 의 PARTNER_RATE0 과 같게). brands 에 {k, name, line, kind, logo, items:[{sku, slug, name, desc, photo, colors?}]} 를 넣으면 첫 화면 브랜드 목록 · 탭에 들어가고 /shop/<k>/ 목록과 상품 페이지가 만들어진다. k 는 영문 소문자 · 숫자 2~20자(아득 adeuk · 온등 ondeung 과 쇼핑몰 주소 cart · order · guide · k · card · partners 는 못 씀). sku 는 관리자 '입점 브랜드'의 SKU 목록(또는 앞머리*)과 맞춰야 정산 · 주문 알림이 그 브랜드로 잡힌다. photo 는 /assets/shop/partners/<k>/… 처럼 저장소에 넣은 사진. 가짜 브랜드는 넣지 않는다.",
+  "rate": 10,
+  "brands": []
+}
