@@ -1763,3 +1763,15 @@ test("전환 추적 없는 계정(효율 모드): 늘리는 조치는 이번 주
   assert.equal(up.ok, true, JSON.stringify(up));
   assert.equal(A.weeklyPlan(rep)[0].itemId, "nkw-dn");                                   // 줄이기를 먼저 해야 늘릴 여유가 생김
 });
+
+test("밤사이 이상 감지: 새벽에도 매시 시작 · 아침 분석이 도는 8시대만 쉼", async () => {
+  const { kickAds } = await import("../src/adsKick.js");
+  const db = makeEnv().DB;
+  const fx = async () => ({ ok: true, status: 204 });
+  const at = (kstIso) => Date.parse(kstIso + "+09:00");
+  const env2 = { DB: db, GITHUB_ACTIONS_TOKEN: "github_pat_" + "a".repeat(40) };
+  assert.ok((await kickAds(env2, at("2026-12-02T02:15:00"), fx)).done.includes("watch"));
+  assert.ok(!(await kickAds(env2, at("2026-12-02T02:40:00"), fx)).done.includes("watch"));     // 같은 시간엔 한 번
+  assert.ok(!(await kickAds(env2, at("2026-12-02T08:30:00"), fx)).done.includes("watch"));     // 8시대는 쉼
+  assert.ok((await kickAds(env2, at("2026-12-02T23:15:00"), fx)).done.includes("watch"));
+});
