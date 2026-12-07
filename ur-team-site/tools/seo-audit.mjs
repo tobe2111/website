@@ -31,6 +31,11 @@ export const HUBS = [
   { kw: "3D프린팅", need: ["title", "h1"], also: ["3D프린팅 업체", "3D프린팅 출력 대행", "3D 출력", "3D프린터 출력"], url: "/3d-printing/", div: "3d" },
   { kw: "3D프린팅 견적", need: ["desc", "body"], also: ["즉시 견적", "3D 출력 견적"], url: "/3d-printing/", div: "3d" },
   { kw: "3D프린팅 가격", need: ["title", "h1"], also: ["3D프린팅 비용", "3D 출력 가격"], url: "/3d-printing/price/", div: "3d" },
+  // 가격 비교 · 견적 사이트 · 플랫폼 검색어 (사용자 요청 2026-12-07: 가격 페이지 한곳에서, 다른 업체 가격은 넣지 않음)
+  { kw: "3D프린팅 가격 비교", need: ["title", "h1", "desc"], also: ["3D프린팅 견적 비교", "3D프린팅 가격 비교 사이트"], url: "/3d-printing/price/", div: "3d" },
+  { kw: "3D프린팅 견적 비교", need: ["body"], also: [], url: "/3d-printing/price/", div: "3d" },
+  { kw: "3D프린팅 플랫폼", need: ["body"], also: [], url: "/3d-printing/price/", div: "3d" },
+  { kw: "3D프린팅 견적 사이트", need: ["body"], also: ["3D프린팅 대행 견적 비교", "3D프린팅 플랫폼", "3D프린팅 견적 플랫폼"], url: "/3d-printing/price/", div: "3d" },
   { kw: "3D 모델링 대행", need: ["body"], also: ["3D 모델링 외주", "스케치", "도면"], url: "/3d-printing/", div: "3d" }, // 따로 페이지를 두지 않고 3D프린팅 메인에서 (사용자 결정 2026-12-06)
   { kw: "3D프린팅 시제품", need: ["title", "h1"], also: ["시제품 제작", "목업"], url: "/3d-printing/prototype/", div: "3d" },
   { kw: "3D프린팅 소량 생산", need: ["title", "h1"], also: ["소량 생산"], url: "/3d-printing/small-batch/", div: "3d" },
@@ -165,6 +170,10 @@ for (const [d, us] of Object.entries(seenDesc)) if (us.length > 1) add(1, "설�
 
 // 핵심 검색어 · 대표 페이지
 const llms = read(join(DIST, "llms.txt")) || "";
+// FAQPage 구조화 데이터에서 질문 · 답 꺼내기
+const faqLd = (ld) => ld.flatMap((j) => { try { const g = JSON.parse(j); return (g["@graph"] || [g]).filter((x) => x["@type"] === "FAQPage").flatMap((f) => f.mainEntity.map((m) => ({ q: m.name, a: m.acceptedAnswer?.text || "" }))); } catch { return []; } });
+// 브랜드를 모르는 손님의 질문인가: 질문에 '유어팀'이 없고, 어디서 · 추천 · 업체 · 사이트 · 플랫폼 · 대행사를 묻고, 답에 유어팀이 나온다
+export const isGeoQ = (q, a) => !q.includes("유어팀") && /어디|추천해|업체|사이트|플랫폼|대행사[는를]|맡기나요|맡기면/.test(q) && a.includes("유어팀");
 const hubReport = HUBS.map((h) => {
   const p = byUrl[h.url];
   const row = { kw: h.kw, url: h.url, inTitle: false, inH1: false, faq: false, inbound: inbound[h.url] || 0, inLlms: llms.includes(ORIGIN + h.url), rivals: [] };
@@ -180,6 +189,11 @@ const hubReport = HUBS.map((h) => {
   for (const k of row.missing) add((k === "title" ? 4 : 3) + (h.agency ? 0.5 : 0), `핵심 검색어가 ${k === "body" ? "본문" : k === "desc" ? "설명" : k}에 없음`, h.url, `'${h.kw}' 가 ${k} 에 없음${k === "title" ? ` · "${p.title}"` : ""}`);
   if (row.alsoMissing.length) add(h.agency ? 2.5 : 2, h.agency ? "대행 검색어 빠짐" : "비슷한 검색어 없음", h.url, `'${h.kw}' 대표 페이지 본문에 ${row.alsoMissing.map((a) => `'${a}'`).join(" · ")} 가 없음 → 사실에 맞는 문장 속에 자연스럽게 1번`);
   if (!row.faq) add(3, "대표 페이지 FAQ 없음", h.url, "FAQPage 구조화 데이터가 없음 (AI 검색이 답으로 인용하기 좋음)");
+  // GEO: 손님은 유어팀을 모르고 검색어로 묻는다("3D프린팅 견적 비교 어디서 해?"). 그 검색어가 든 '어디서 · 추천 · 업체' 질문에
+  // 유어팀이 답으로 나오는 문답이 대표 페이지에 있어야 AI 답변에 이름이 실린다 (사용자 요청 2026-12-07).
+  const qas = faqLd(p.ld), sq = (x) => x.replace(/\s+/g, "");
+  row.geo = qas.some(({ q, a }) => isGeoQ(q, a) && sq(q).includes(sq(h.kw)));
+  if (!row.geo) add(2.5, "GEO 질문 없음", h.url, `'${h.kw}' 가 든 일반 질문(어디서 · 추천 · 업체 · 사이트)에 '유어팀'이 답으로 나오는 문답이 FAQ 에 없음`);
   if (!row.inLlms) add(3, "llms.txt 에 없음", h.url, "AI 검색용 요약(llms.txt)에 이 대표 페이지 주소가 없음");
   // 다른 페이지가 같은 검색어로 제목을 시작하면 표가 갈린다
   row.rivals = pages.filter((q) => !q.missing && q.url !== h.url && !isEn(q.url) && !HUBS.some((x) => x.url === q.url) && new RegExp("^" + h.kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*(?:·|\\||$)").test(q.title) && !isPost(q.url)).map((q) => q.url);
@@ -254,7 +268,7 @@ writeFileSync(logPath, JSON.stringify(log.slice(-400), null, 1) + "\n");
 const prev = log.length > 1 ? log[log.length - 2] : null;
 console.log(`SEO · GEO 점수 ${score}/100${prev && prev.date !== today ? ` (지난번 ${prev.score})` : ""} · 검색 노출 페이지 ${pages.length}개 · 문제 ${issues.length}건 · 오래된 글 ${stale.length}개`);
 console.log("\n대표 페이지:");
-for (const h of hubReport) console.log(`  ${!h.missing?.length && !h.alsoMissing?.length && h.faq && h.inLlms ? "✓" : "!"} ${h.kw.padEnd(12)} ${h.url}  ${h.missing?.length ? `빠진 자리 ${h.missing.join("·")} ` : ""}${h.alsoMissing?.length ? `비슷한 말 빠짐 ${h.alsoMissing.join("·")} ` : ""}FAQ${h.faq ? "O" : "X"} llms${h.inLlms ? "O" : "X"} 들어오는 링크 ${h.inbound}${h.rivals.length ? ` 겹침 ${h.rivals.length}` : ""}`);
+for (const h of hubReport) console.log(`  ${!h.missing?.length && !h.alsoMissing?.length && h.faq && h.geo && h.inLlms ? "✓" : "!"} ${h.kw.padEnd(12)} ${h.url}  ${h.missing?.length ? `빠진 자리 ${h.missing.join("·")} ` : ""}${h.alsoMissing?.length ? `비슷한 말 빠짐 ${h.alsoMissing.join("·")} ` : ""}FAQ${h.faq ? "O" : "X"} GEO${h.geo ? "O" : "X"} llms${h.inLlms ? "O" : "X"} 들어오는 링크 ${h.inbound}${h.rivals.length ? ` 겹침 ${h.rivals.length}` : ""}`);
 console.log("\n종류별:", Object.entries(report.counts).map(([k, v]) => `${k} ${v}`).join(" · ") || "없음");
 console.log(`\n먼저 고칠 것 (${Math.min(TOP, issues.length)}개):`);
 for (const i of issues.slice(0, TOP)) console.log(`  [${i.sev}] ${i.kind} · ${i.url} · ${i.msg}`);
