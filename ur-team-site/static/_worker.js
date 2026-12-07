@@ -2217,7 +2217,7 @@ function epostParse(xml) { // 시험에서도 쓴다
     return { t: (d + (tm ? "T" + tm + (tm.length === 5 ? ":00" : "") + "+09:00" : "")), c: epostCode(st), d: (st + (tag(b, "detailDc") ? " · " + tag(b, "detailDc") : "")).slice(0, 120), l: tag(b, "nowLc").slice(0, 40) }; })
     .sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)).slice(-30);
   const top = tag(xml, "dlvySttus");
-  if (!ev.length && !top) return err && !/정상|NORMAL/i.test(err) ? null : { code: "", ev: [] };
+  if (!ev.length && !top) return err && !/정상|NORMAL|조회결과가 없/i.test(err) ? null : { code: "", ev: [] }; // '조회결과가 없습니다' = 아직 우체국 기록 없음 (열쇠는 정상)
   return { code: /배달완료/.test(top) ? "DELIVERED" : ev.length ? ev[ev.length - 1].c : epostCode(top), ev };
 }
 async function epostFetch(env, no) {
