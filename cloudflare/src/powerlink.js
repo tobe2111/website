@@ -426,7 +426,14 @@ export async function listAds(db, { keyword = "", onlyNew = false, inquiry = fal
   // 가장 최근에 본 날의 키워드별 순위를 붙인다 — 보여 줄 업체 것만, 90개씩 나눠 묻는다
   // (쌓인 순위 전체를 읽지 않는다. D1 은 한 질의에 값을 100개까지만 받는다)
   const by = new Map();
-  for (let i = 0; i < rows.length; i += 90) {
+  // 많이 보여 줄 때(시트 · 내보내기)는 한 번에 묻는다 — 90개씩 나누면 4천 곳에 45번이 되어, 무료 요금제의
+  // '한 번 실행에 D1 질의 50번' 한도를 이것만으로 넘겼다(12-07: 시트가 00:11 뒤로 멈춤). 읽는 줄 수는 같다(광고주 표 + 그날 순위).
+  if (rows.length > 900) {
+    const want = new Set(rows.map((r) => r.key));
+    const hits = await D.all(db, `SELECT h.key, h.keyword, h.rank FROM powerlink_ads a
+      JOIN powerlink_hits h ON h.key = a.key AND h.day = a.last_seen ORDER BY h.keyword, h.rank`);
+    for (const h of hits) { if (!want.has(h.key)) continue; if (!by.has(h.key)) by.set(h.key, []); by.get(h.key).push(rankLabel(h.keyword, h.rank)); }
+  } else for (let i = 0; i < rows.length; i += 90) {
     const part = rows.slice(i, i + 90);
     // 광고주(기본키) → 그 날의 순위(색인 key, day)로 찾아가야 그 날 줄만 읽는다(예전 순서는 업체의 모든 날 순위를 다 읽었다)
     const hits = await D.all(db, `SELECT h.key, h.keyword, h.rank FROM powerlink_ads a
