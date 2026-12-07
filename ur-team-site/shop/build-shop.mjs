@@ -514,7 +514,7 @@ ${brand === "adeuk" ? `<input type="hidden" data-opt value="${esc(p.color || "")
       ["환불이 생기면 어떻게 되나요?", "유어팀이 손님에게 환불하고, 그 금액은 환불한 달의 정산에서 빼요. 판매 수수료도 환불된 금액만큼 줄어요."],
       ["상품 페이지는 누가 만드나요?", "상품 사진 · 설명 · 가격을 보내 주시면 유어팀이 쇼핑몰 틀에 맞춰 페이지를 만들어요. 가격은 함께 정해요."],
     ];
-    page({ path: "/shop/partners/", brand: "partners", ax: true, title: "입점 안내 · 신청 | 유어팀 쇼핑몰 (위탁판매)", desc: `핸드메이드 · 디자인 소품 브랜드의 유어팀 쇼핑몰 입점 안내. 판매 · 결제 · CS 는 유어팀이, 브랜드는 상품과 배송만. 판매 수수료 ${PRATE}%(결제 수수료 포함, 협의 가능), 매달 정산.`,
+    page({ path: "/shop/partners/", brand: "partners", ax: true, title: "입점 안내 · 신청 | 유어팀 쇼핑몰 (위탁판매)", desc: `핸드메이드 · 디자인 소품 브랜드의 유어팀 쇼핑몰 입점 안내. 판매 · 결제 · CS 는 유어팀이, 브랜드는 상품과 배송만. 판매 수수료 ${PRATE}%(입점 초기 조건, 결제 수수료 포함, 협의 가능), 매달 정산.`,
       head: `<link rel="stylesheet" href="/assets/shop/partner.css?v=${ver("assets/shop/partner.css")}"><script src="/assets/shop/partner.js?v=${ver("assets/shop/partner.js")}" defer></script>`,
       crumbs: [["쇼핑몰", "/shop/"], ["입점 안내", "/shop/partners/"]],
       ld: [{ "@type": "FAQPage", mainEntity: faqs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }],
@@ -532,7 +532,7 @@ ${brand === "adeuk" ? `<input type="hidden" data-opt value="${esc(p.color || "")
 <div class="axtile"><p class="axtile__k">브랜드가 해요</p><ul class="pt-list"><li>상품 사진 · 설명 · 가격 정보</li><li>배송: <b>직접 발송</b> 또는 <b>유어팀 창고 입고</b> 중 선택</li><li>송장 번호 알려 주기(직접 발송일 때)</li><li>상품 품질 · 불량 교환 대응</li></ul></div></div>
 <ol class="pt-steps"><li><b>1</b><span>입점 신청</span><small>아래 신청서</small></li><li><b>2</b><span>검토 · 연락</span><small>상품 · 조건 협의</small></li><li><b>3</b><span>상품 등록</span><small>유어팀이 페이지 제작</small></li><li><b>4</b><span>판매 시작</span><small>주문 알림 → 배송</small></li><li><b>5</b><span>매달 정산</span><small>판매 − 환불 − 수수료</small></li></ol></section>
 <section class="axw pt-sec" id="fee" aria-labelledby="pt-fee"><h2 id="pt-fee">수수료</h2><div class="pt-two">
-<div class="axtile pt-rate"><p class="axtile__k">기본 판매 수수료</p><p class="axtile__num">${PRATE}<small>%</small></p><p><b>판매 수수료 ${PRATE}% (결제 수수료 포함)</b> — 상품 · 물량 · 배송 방식에 따라 <b>협의 가능</b>해요.</p></div>
+<div class="axtile pt-rate"><p class="axtile__k">기본 판매 수수료</p><p class="axtile__num">${PRATE}<small>%</small></p><p><b>판매 수수료 ${PRATE}% (결제 수수료 포함)</b> — <b>입점 초기 조건</b>이에요. 상품 · 물량 · 배송 방식에 따라 <b>협의 가능</b>해요.</p></div>
 <div class="axtile"><p class="axtile__k">이렇게 계산해요 (예시)</p><dl class="pt-calc"><div><dt>이달 판매액</dt><dd>${ex.toLocaleString("ko-KR")}원</dd></div><div><dt>환불</dt><dd>− 0원</dd></div><div><dt>판매 수수료 ${PRATE}%</dt><dd>− ${fee.toLocaleString("ko-KR")}원</dd></div><div class="pt-calc__sum"><dt>브랜드에 보내는 돈</dt><dd>${(ex - fee).toLocaleString("ko-KR")}원</dd></div></dl>
 <p class="pt-note">판매액은 상품 값(가격 × 수량)이에요. 손님이 낸 배송비는 기본으로 유어팀 몫이고, 브랜드가 직접 보내면 협의해서 정해요. 쇼핑몰 쿠폰 · 묶음 할인은 유어팀이 부담해요.</p></div></div></section>
 <section class="axw pt-sec" aria-labelledby="pt-cal"><h2 id="pt-cal">매달 정산</h2><ol class="pt-time">
