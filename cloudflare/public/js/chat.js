@@ -56,6 +56,7 @@
   var ICON_CHAT = "M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.7c-.1.4.3.7.6.5l4.4-2.9c.4 0 .9.1 1.3.1 5.5 0 10-3.6 10-8S17.5 3 12 3z";
   var ICON_SEND = "M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z";
   var ICON_HOME = "M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z";
+  var ICON_PHONE = "M6.6 10.8a15.5 15.5 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z";
   var ICON_CLOCK = "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.8-13h-1.6v6l5.2 3.1.8-1.3-4.4-2.6z";
   var ICON_X = "M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z";
   function api(method, path, data) {
@@ -152,8 +153,35 @@
     card.appendChild(line);
     home.appendChild(card);
 
+    // 다른 방법으로 문의 — 버튼 나무를 거치지 않고 바로 카톡 채팅방 · 전화로
+    if (cfg.chatUrl || cfg.phone) {
+      var other = el("div", "ytc-other ytc-rise");
+      other.style.setProperty("--i", "2");
+      other.appendChild(el("span", "", "다른 방법으로 문의"));
+      var ways = el("div", "ytc-other-ways");
+      if (cfg.chatUrl) {
+        var kk = el("a", "ytc-way ytc-way--kakao");
+        kk.href = cfg.chatUrl; kk.target = "_blank"; kk.rel = "noopener";
+        kk.setAttribute("aria-label", "카카오톡으로 문의");
+        kk.appendChild(svg(ICON_CHAT));
+        kk.addEventListener("click", function () {
+          ensureTid().then(function () { return api("POST", "/chat/handoff", { tid: tid, trail: ["홈 · 카카오톡 버튼"], page: here() }); }).catch(function () {});
+        });
+        ways.appendChild(kk);
+      }
+      if (cfg.phone) {
+        var tel = el("a", "ytc-way ytc-way--call");
+        tel.href = "tel:" + String(cfg.phone).replace(/[^\d+]/g, "");
+        tel.setAttribute("aria-label", "전화로 문의 " + cfg.phone);
+        tel.appendChild(svg(ICON_PHONE));
+        ways.appendChild(tel);
+      }
+      other.appendChild(ways);
+      home.appendChild(other);
+    }
+
     recent = el("div", "ytc-rise");
-    recent.style.setProperty("--i", "2");
+    recent.style.setProperty("--i", "3");
     home.appendChild(recent);
     panel.appendChild(home);
   }

@@ -96,6 +96,16 @@
 .ytc-live { width: 8px; height: 8px; border-radius: 50%; background: #b8b8bf; }
 .ytc-live.is-open { background: #19b45a; animation: ytc-live 1.8s ease-out infinite; }
 @keyframes ytc-live { 0% { box-shadow: 0 0 0 0 rgba(25, 180, 90, .55); } 100% { box-shadow: 0 0 0 9px rgba(25, 180, 90, 0); } }
+/* 다른 방법으로 문의 — 카톡 · 전화 바로 가기 */
+.ytc-other { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 12px 12px 12px 18px; border-radius: 18px; background: #fff; }
+.ytc-other > span { font-size: 14px; font-weight: 600; color: var(--ytc-muted); }
+.ytc-other-ways { display: flex; gap: 8px; }
+.ytc-way { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; transition: transform .25s var(--ytc-spring), box-shadow .2s; }
+.ytc-way svg { width: 24px; height: 24px; fill: currentColor; }
+.ytc-way:hover { transform: translateY(-2px) scale(1.06); box-shadow: 0 10px 20px -12px rgba(15, 18, 22, .5); }
+.ytc-way:active { transform: scale(.94); }
+.ytc-way--kakao { background: var(--ytc-kakao); color: #3c1e1e; }
+.ytc-way--call { background: #e8f1ff; color: var(--ytc-blue-ink); }
 .ytc-recent { position: relative; display: grid; gap: 2px; width: 100%; margin-top: 12px; padding: 14px 16px; border: 0; border-radius: 18px; background: #fff;
   text-align: left; font: inherit; color: inherit; cursor: pointer; transition: transform .2s var(--ytc-ease), box-shadow .2s; }
 .ytc-recent:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -16px rgba(15, 18, 22, .4); }
