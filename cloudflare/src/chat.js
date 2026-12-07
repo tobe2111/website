@@ -254,9 +254,16 @@ const URTEAM_TREE = {
     ...URTEAM.TREE.root.opts.filter(([, t]) => t !== "other"),
     ["AI 마케팅 서비스 (네이버 · 쿠팡 · 메타)", "adr"], ["전자계약", "e_esign"], ["이미 쓰고 있어요(고객)", "e_customer"], ["원하는 답이 없어요", "other"]] },
 };
+// 페이지마다 첫 질문 · 말 걸기 풍선 — 판매 사이트(엔진) 쪽. 회사 사이트 쪽은 chatUrteam.js 의 PAGES.
+export const ENGINE_PAGES = [
+  ["/service", "hpmenu", "가격 · 제작 기간이 궁금하세요?", "홈페이지 제작, 버튼만 누르면 바로 알려 드려요"],
+  ["/homepage", "franchise", "가맹점 모집 홈페이지가 궁금하세요?", "구성 · 상담 신청이 쌓이는 방식을 알려 드려요"],
+  ["/esign", "esign", "전자계약, 어떻게 쓰는지 궁금하세요?", "법적 효력 · 요금까지 바로 알려 드려요"],
+  ["/ads", "ads", "내 광고, 정말 남고 있을까요?", "네이버 광고 대행비 0원 + 페이백부터 알려 드려요"],
+];
 export const SITES = {
-  engine: { tree: ENGINE_TREE, root: TREE_ROOT, links: linksOf(ENGINE_TREE, SITE_LINKS), intro: URTEAM.KNOWLEDGE },
-  urteam: { tree: URTEAM_TREE, root: URTEAM.ROOT, links: linksOf(URTEAM_TREE, URTEAM.LINKS), intro: URTEAM.KNOWLEDGE },
+  engine: { tree: ENGINE_TREE, root: TREE_ROOT, links: linksOf(ENGINE_TREE, SITE_LINKS), intro: URTEAM.KNOWLEDGE, pages: ENGINE_PAGES },
+  urteam: { tree: URTEAM_TREE, root: URTEAM.ROOT, links: linksOf(URTEAM_TREE, URTEAM.LINKS), intro: URTEAM.KNOWLEDGE, pages: URTEAM.PAGES },
 };
 export const siteOf = (name) => SITES[String(name || "")] || SITES.engine;
 export const siteKey = (name) => (SITES[String(name || "")] ? String(name) : "engine");
@@ -457,6 +464,7 @@ export function publicConfig(env, s, site) {
     enabled: s.enabled, brand: BIZ.name, hours: s.hours, hoursText: hoursText(s.hours), ai: aiReady(env),
     gate: gateMode(env, s), channelUrl: channelUrl(s.channel), chatUrl: s.channel ? `${channelUrl(s.channel)}/chat` : "", phone: BIZ.phone,
     tree: S.tree, root: S.root, site: siteKey(site), email: emailEnabled(env),
+    pages: S.pages.filter((p) => S.tree[p[1]]).map(([prefix, node, title, sub]) => ({ prefix, node, title, sub })),
   };
 }
 
