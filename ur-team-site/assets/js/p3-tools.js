@@ -660,8 +660,8 @@
         nudgeEl = d.createElement("aside"); nudgeEl.className = "p3-nudge"; nudgeEl.setAttribute("role", "dialog"); nudgeEl.setAttribute("aria-label", EN ? "Printing quote" : "3D 프린팅 예상 견적");
         nudgeEl.innerHTML = `<button type="button" class="p3-nudge__x" aria-label="${EN ? "Close" : "닫기"}">×</button><p class="p3-nudge__k"></p><p class="p3-nudge__h"></p><p class="p3-nudge__s"></p><div class="p3-nudge__b"><button type="button" class="btn btn--blue"></button><button type="button" class="btn btn--ghost"></button></div>`;
         nudgeEl.querySelector(".p3-nudge__h").textContent = EN ? "Want a 3D printing estimate for this model?" : "이 모델, 3D 프린팅 예상 견적 받아보시겠어요?";
-        nudgeEl.querySelector(".p3-nudge__k").textContent = EN ? "Aiming for the lowest print price" : "출력 비용, 최저가에 도전합니다";
-        nudgeEl.querySelector(".p3-nudge__s").textContent = EN ? "We are confident in our prices. See prices by material right away — free, no sign-up. Got a cheaper quote elsewhere? Show us and we will review ours." : "가격에 자신 있습니다. 소재별 예상 금액을 바로 보여 드려요(무료 · 가입 없이). 다른 곳 견적서가 있으면 보여 주세요. 다시 검토해 드립니다.";
+        nudgeEl.querySelector(".p3-nudge__k").textContent = EN ? "Challenging the lowest print price in Korea" : "국내 최저가 출력 비용에 도전합니다";
+        nudgeEl.querySelector(".p3-nudge__s").textContent = EN ? "Confident in our prices. See prices by material right away — free, no sign-up. Got a cheaper quote elsewhere? Show us and we will review ours." : "출력 비용, 자신 있습니다. 소재별 예상 금액을 바로 보여 드려요(무료 · 가입 없이). 다른 곳 견적서가 있으면 보여 주세요. 다시 검토해 드립니다.";
         const [yes, no] = nudgeEl.querySelectorAll(".p3-nudge__b button"); yes.textContent = EN ? "See estimate" : "예상 견적 받아보기"; no.textContent = EN ? "Not now" : "괜찮아요";
         const close = () => nudgeEl.classList.remove("is-on");
         yes.addEventListener("click", () => { close(); window.gtag && gtag("event", "p3_nudge_yes", { lead_page: location.pathname }); openQuote(); });
