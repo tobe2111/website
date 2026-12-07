@@ -55,7 +55,6 @@ for (const [w, tag] of [[1366, "pc"], [390, "mo"]]) {
   if (process.argv[3] === "only") { await ctx.close(); continue; }
   await ctx.addCookies(await loginCookie());
   await shot(page, "/super/ads", `console-${tag}.png`);
-  await shot(page, "/super/ads/client/9001", `console-client-${tag}.png`);
   await ctx.close();
 }
 await b.close(); srv.close();
