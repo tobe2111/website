@@ -56,45 +56,11 @@ jobs:
             npx --yes wrangler@4 d1 execute seocho-db --remote --yes --command "$2" | tee -a $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           }
-          q "조직" "SELECT id, slug, name, brand_color, CASE WHEN hero_image='' THEN '없음' ELSE '있음' END AS 대문사진, CASE WHEN logo='' THEN '없음' ELSE '있음' END AS 로고, CASE WHEN tagline='' THEN '없음' ELSE tagline END AS 한줄소개, sns_instagram FROM associations"
-          q "가게 — 얼마나 채워졌나" "SELECT association_id AS 조직, COUNT(*) AS 전체, SUM(status='approved') AS 공개, SUM(lat IS NOT NULL AND lat<>0) AS 지도, SUM(description<>'') AS 소개글, SUM(hours<>'') AS 영업시간, SUM(phone<>'') AS 전화 FROM businesses GROUP BY association_id"
-          q "가게 사진·영상" "SELECT b.association_id AS 조직, m.kind AS 종류, COUNT(DISTINCT b.id) AS 가게수, COUNT(m.id) AS 장수 FROM businesses b JOIN media m ON m.business_id=b.id GROUP BY b.association_id, m.kind"
-          q "홈 대문에 선 행사 (지나면 스스로 사라진다)" "SELECT id, association_id AS 조직, event_date AS 날짜, title FROM events WHERE cover=1"
-          q "홈에 올라간 것" "SELECT a.id AS 조직, a.name, (SELECT COUNT(*) FROM notices n WHERE n.association_id=a.id) AS 공지, (SELECT COUNT(*) FROM events e WHERE e.association_id=a.id) AS 행사, (SELECT COUNT(*) FROM popups p WHERE p.association_id=a.id AND p.enabled=1) AS 팝업 FROM associations a"
-          # 표가 있는지 먼저 묻는다 — 없을 때 그냥 질의하면 사람이 읽기 어려운 API 오류가 찍힌다
-          q "언론 보도 — 표가 생겼나" "SELECT name FROM sqlite_master WHERE type='table' AND name='press'"
-          q "언론 보도 — 수집이 도는가" "SELECT association_id AS 조직, status AS 상태, COUNT(*) AS 건수, MAX(published_at) AS 최신기사 FROM press GROUP BY association_id, status"
-          q "언론 보도 — 켜져 있는가" "SELECT key, value FROM settings WHERE key LIKE 'press\_%' ESCAPE '\' OR key='press_run'"
-          q "홈 구성" "SELECT id, name, CASE WHEN home_layout IS NULL THEN '기본값 그대로' ELSE '직접 고침' END AS 구성 FROM associations"
-          # 새 표가 실제로 생겼나. 표·칸이 늘어난 배포는 **첫 요청**에서 올라오므로,
-          # 배포가 초록이라는 것과 표가 생겼다는 것은 다른 말이다. 위에서 사이트를 깨워 뒀다.
-          q "투표 — 새 표가 생겼나" "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('poll_ballots','poll_tries')"
-          # 후보를 여럿 두는 투표(회장 선거)용 칸이 실제로 생겼나. 칸이 늘어난 배포는 **첫 요청**에서
-          # 올라오므로, 배포가 초록이라는 것과 칸이 생겼다는 것은 다른 말이다.
-          q "투표 — 후보 칸이 생겼나" "SELECT COUNT(*) AS 후보칸 FROM pragma_table_info('polls') WHERE name='options'"
-          q "투표 — 안건마다 어떻게 받나" "SELECT id, association_id AS 조직, CASE WHEN roster_link=1 THEN '단톡방 링크' ELSE '개인 링크만' END AS 받는길, CASE WHEN secret=1 THEN '비밀' ELSE '공개' END AS 표결, CASE WHEN options='' THEN '찬반' ELSE '후보 중 하나' END AS 고를것, closed AS 마감, title FROM polls"
-          # 파워링크 광고주 수집이 도는가 — 갯수 · 시각 · 오류 문구만(업체 이름 · 연락처 · 열쇠는 꺼내지 않는다)
-          q "파워링크 — 표가 생겼나" "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'powerlink%'"
-          q "파워링크 — 키워드" "SELECT COUNT(*) AS 키워드, SUM(auto) AS 자동, SUM(last_run_at<>'') AS 읽은적있음, MAX(last_run_at) AS 마지막수집_UTC, SUM(last_count) AS 광고합 FROM powerlink_keywords"
-          q "파워링크 — 키워드 상태 문구" "SELECT CASE WHEN last_error='' THEN '(정상)' ELSE substr(last_error,1,60) END AS 상태, COUNT(*) AS 키워드수 FROM powerlink_keywords GROUP BY 1"
-          q "파워링크 — 광고주" "SELECT COUNT(*) AS 광고주, SUM(footer_at<>'') AS 하단읽음, SUM(biz_no<>'') AS 사업자번호, SUM(email<>'') AS 이메일, SUM(email_tries>0) AS 이메일물어봄, MAX(last_seen) AS 마지막본날 FROM powerlink_ads"
-          q "파워링크 — 하단 읽기 결과" "SELECT CASE WHEN footer_at='' THEN '(아직)' WHEN footer_error='' THEN '(정상)' ELSE substr(footer_error,1,40) END AS 결과, COUNT(*) AS 곳 FROM powerlink_ads GROUP BY 1 ORDER BY 2 DESC LIMIT 12"
-          q "파워링크 — 광고 종류" "SELECT ad_types, COUNT(*) FROM powerlink_ads GROUP BY 1"
-          q "파워링크 — 이메일 · 영업 상태" "SELECT SUM(email<>'') AS 이메일, SUM(email_masked=1) AS 가려짐, SUM(email_tries>0) AS 물어봄, SUM(biz_status='계속') AS 계속, SUM(biz_status='휴업') AS 휴업, SUM(biz_status='폐업') AS 폐업, COUNT(DISTINCT CASE WHEN biz_no<>'' THEN biz_no END) AS 업체수_사업자번호기준 FROM powerlink_ads"
-          q "파워링크 — 날짜별로 본 광고주 · 키워드 (최근 7일)" "SELECT day AS 날짜, COUNT(DISTINCT key) AS 광고주, COUNT(DISTINCT keyword) AS 키워드, SUM(rank>100) AS 쇼핑광고 FROM powerlink_hits WHERE day >= date('now','-7 days') GROUP BY day ORDER BY day DESC"
-          q "파워링크 — 하단 읽은 곳 중 사업자번호 비율" "SELECT SUM(footer_at<>'' AND footer_error NOT LIKE '업체 홈페이지가 아님%') AS 홈페이지읽음, SUM(biz_no<>'') AS 사업자번호, ROUND(100.0*SUM(biz_no<>'')/MAX(1,SUM(footer_at<>'' AND footer_error NOT LIKE '업체 홈페이지가 아님%')),1) AS 비율 FROM powerlink_ads"
-          q "파워링크 — 이메일 조회 · 시트 · 자동 선정 상태" "SELECT key, substr(value,1,300) AS value FROM settings WHERE key IN ('powerlink_email_state','powerlink_sheet_state','powerlink_auto')"
-          q "파워링크 — 시트 연결 방식" "SELECT (SELECT COUNT(*) FROM settings WHERE key='powerlink_sheet_cfg') AS 직접쓰기연결, (SELECT COUNT(*) FROM settings WHERE key='powerlink_feed_token') AS 수식주소있음, (SELECT COUNT(*) FROM settings WHERE key='key_URDEAL_LOOKUP_KEY' AND value<>'') AS 유어딜열쇠"
-          q "파워링크 — 자기 점검" "SELECT substr(value,1,600) AS value FROM settings WHERE key='powerlink_health'"
-          q "파워링크 — 날짜별 읽은 키워드(한국시간)" "SELECT date(last_run_at,'+9 hours') AS 날짜, COUNT(*) AS 키워드, SUM(last_count) AS 광고 FROM powerlink_keywords GROUP BY 1 ORDER BY 1 DESC LIMIT 5"
-          q "파워링크 — 날짜별 새 광고주" "SELECT first_seen AS 날짜, COUNT(*) AS 새광고주 FROM powerlink_ads GROUP BY 1 ORDER BY 1 DESC LIMIT 7"
-          q "파워링크 — 키워드 갈래(0 직접 · 1 업종 · 2 상품)" "SELECT auto AS 갈래, COUNT(*) AS 키워드, SUM(last_run_at<>'') AS 읽음, SUM(last_count) AS 광고 FROM powerlink_keywords GROUP BY auto"
-          q "파워링크 — 하단 읽기 방식 판" "SELECT key, value FROM settings WHERE key='powerlink_footer_v'"
-          q "파워링크 — 키워드 갈래별 광고 종류" "SELECT k.auto AS 갈래, COUNT(DISTINCT h.key) AS 광고주, SUM(h.rank>100) AS 쇼핑광고칸, COUNT(DISTINCT CASE WHEN h.rank>100 THEN h.key END) AS 쇼핑광고주 FROM powerlink_hits h JOIN powerlink_keywords k ON k.keyword=h.keyword WHERE h.day=date('now','+9 hours') GROUP BY k.auto"
-          q "파워링크 — 상품 키워드 상위" "SELECT keyword, last_count FROM powerlink_keywords WHERE auto=2 AND last_run_at<>'' ORDER BY last_count DESC LIMIT 12"
-          q "파워링크 — 상품 키워드 광고 0개 수" "SELECT SUM(last_count=0) AS 광고0, SUM(last_count>0) AS 광고있음 FROM powerlink_keywords WHERE auto=2 AND last_run_at<>''"
-          q "크론 — 마지막으로 돈 때" "SELECT key, substr(value,1,200) AS value FROM settings WHERE key LIKE 'cron_run:%'"
-      # 스타일시트 확인도 같은 이유로 뒤에 둔다 — 앞에 두면 숫자 더미에 밀려 안 읽힌다.
+          # 2026-12-07 가벼운 점검 — 몇 줄만 읽는다(D1 무료 한도)
+          q "수집기 색인" "SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_powerlink%' ORDER BY name"
+          q "키워드 최근 실행" "SELECT MAX(last_run_at) AS 최근 FROM powerlink_keywords"
+          q "수집기 건강" "SELECT key, substr(value,1,600) AS v FROM settings WHERE key IN ('powerlink_health','powerlink_sheet_state')"
+
       - name: 스타일시트가 새 것인가
         run: |
           site=https://xn--bb0bw4x46a2a173sv7g.kr
