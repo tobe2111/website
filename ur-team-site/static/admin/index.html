@@ -599,6 +599,12 @@ td{font-size:14px}
       <label><span><input type="checkbox" id="scReport"> 매일 아침 8시쯤 사장님 휴대폰으로 보고</span><span class="muted">어제 주문, 매출, 발송 기다리는 주문, 교환, 반품 신청, 재고 부족, 부자재 주문할 것, 새 후기 (할 일이 하나도 없으면 보내지 않음)</span></label></div>
     <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="scSave">저장</button><span class="muted" id="scMsg"></span></div>
   </div>
+  <div class="card"><h2>첫 화면 배너</h2>
+    <p class="muted">쇼핑몰 첫 화면 맨 위에서 넘어가는 큰 배너입니다. '보이기'에 체크한 배너가 기본 배너(아득 · 온등) <b>앞에</b> 붙고, 하나도 없으면 기본 배너만 나옵니다. 저장하면 바로 바뀝니다(배포 필요 없음).
+      그림 주소와 '누르면 갈 곳'은 <b>/로 시작하는 사이트 안 주소</b>(예: <code>/shop/adeuk/</code>, <code>/assets/shop/adeuk/t-rex/01-1600.webp</code>)나 <b>https://</b> 주소만 됩니다. 그림이 없으면 어두운 바탕에 글자만 나옵니다. 8개까지.</p>
+    <div id="bnRows"></div>
+    <div class="row" style="margin-top:12px"><button class="btn" type="button" id="bnAdd">+ 배너 더하기</button> <button class="btn pri" type="button" id="bnSave">배너 저장</button> <span class="muted" id="bnMsg" role="status"></span></div>
+  </div>
   <div class="card"><h2>할인 쿠폰</h2>
     <p class="muted">손님이 장바구니의 '할인 쿠폰' 칸에 코드를 넣으면 할인됩니다. 서버가 결제 금액을 다시 계산하니 화면을 고쳐 더 깎을 수는 없습니다. 사용 횟수는 결제가 끝날 때 늘어납니다. 같은 코드로 다시 저장하면 내용만 바뀌고 사용 횟수는 그대로입니다.</p>
     <div class="grid"><label>코드 (영문, 숫자)<input id="cpCode" maxlength="20" placeholder="예: WELCOME10" style="text-transform:uppercase"></label>
@@ -614,6 +620,31 @@ td{font-size:14px}
       <button class="btn sm" type="button" id="spBulk" title="2026-12-07 사장님이 확인한 아득 제안가 (1세트 주문 기준, 속 비운 받침판 반영)">아득 확정 가격 한꺼번에 넣기</button> <span class="muted" id="spBulkMsg"></span></div>
     <p class="muted" id="spKit"></p>
     <div class="scroll"><table><thead><tr><th>브랜드</th><th>상품</th><th class="n">판매가 (원)</th><th class="n">재고</th><th>판매</th><th class="n">개당 원가</th><th class="n">남는 돈 (마진율)</th><th class="n" title="JLC 실측 단가, 그날 환율로 매주 다시 계산 (dino-kits kit-cost.yml)">JLC 원가 → 제안가</th><th></th></tr></thead><tbody id="spRows"></tbody></table></div>
+  </div>
+  <div class="card" id="pbCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">입점 브랜드 (위탁판매)</h2>
+    <div class="row"><a class="btn sm" href="https://shop.ur-team.com/partners/" target="_blank" rel="noopener">입점 안내 페이지 ↗</a><button class="btn sm" type="button" id="pbLoad">새로 고침</button></div></div>
+    <p class="muted">다른 브랜드 상품을 <b>유어팀이 판매자로</b> 팝니다(결제 · 환불은 지금 그대로). 매달 브랜드에 <b>판매액 − 환불 − 수수료</b>를 보냅니다. 아득 · 온등은 유어팀 브랜드라 여기에 넣지 않습니다.
+      상품이 어느 브랜드 것인지는 아래 브랜드의 <b>SKU 목록</b>으로 정합니다(정확한 SKU, 또는 끝에 * 를 붙인 앞머리 — 예: <code>MOOD-*</code>). 쇼핑몰 페이지는 저장소 <code>ur-team-site/shop/partners.json</code> 에 상품을 넣어야 생깁니다.</p>
+    <h3 style="margin:16px 0 6px">입점 신청서 <span class="muted" id="paN"></span></h3>
+    <div class="scroll"><table><thead><tr><th>신청일</th><th>브랜드 · 분류</th><th>담당자</th><th>상품 소개</th><th>상태</th><th>메모</th><th></th></tr></thead><tbody id="paRows"></tbody></table></div>
+    <h3 style="margin:18px 0 6px">입점 브랜드</h3>
+    <div class="scroll"><table><thead><tr><th>열쇠</th><th>이름</th><th class="n">수수료</th><th>판매</th><th>배송</th><th>SKU</th><th>알림 받을 번호</th><th></th></tr></thead><tbody id="pbRows"></tbody></table></div>
+    <details id="pbForm" style="margin-top:10px"><summary><b id="pbFormH">+ 입점 브랜드 추가</b></summary>
+      <div class="grid" style="margin-top:10px"><label>열쇠 (영문 소문자 · 숫자, 주소에 쓰임)<input id="pbKey" maxlength="20" placeholder="예: mood"></label><label>브랜드 이름<input id="pbName" maxlength="40"></label>
+        <label>한 줄 소개<input id="pbLine" maxlength="80"></label><label>로고 주소 (/assets/… 또는 https://…)<input id="pbLogo" maxlength="200"></label>
+        <label>판매 수수료 % (결제 수수료 포함)<input id="pbRate" type="number" min="0" max="100" step="0.1"></label><label>판매<select id="pbSt"><option value="on">켜짐</option><option value="off">멈춤 (알림 안 보냄)</option></select></label>
+        <label>담당자<input id="pbContact" maxlength="40"></label><label>휴대폰 (주문 알림 문자)<input id="pbPhone" maxlength="20" inputmode="tel"></label><label>이메일<input id="pbEmail" maxlength="100"></label>
+        <label>지급 계좌 (은행 · 번호 · 예금주)<input id="pbBank" maxlength="120"></label></div>
+      <label style="display:block;margin-top:8px">SKU 목록 — 띄어쓰기 · 쉼표 · 줄바꿈으로 나눔, 앞머리는 끝에 *<textarea id="pbSkus" rows="2" style="width:100%"></textarea></label>
+      <div class="row" style="margin-top:6px"><label class="chk"><input type="checkbox" id="pbShips"> 브랜드가 직접 보냄 (결제 알림에 받는 분 이름 · 연락처 · 주소를 넣음)</label><label class="chk"><input type="checkbox" id="pbShipFee"> 손님이 낸 배송비도 브랜드 몫</label></div>
+      <label style="display:block;margin-top:8px">메모 (계약 조건 · 지급일 등)<textarea id="pbMemo" rows="2" style="width:100%" maxlength="500"></textarea></label>
+      <div class="row" style="margin-top:10px"><button class="btn pri" type="button" id="pbSave">저장</button><button class="btn" type="button" id="pbNew">새로 쓰기</button><button class="btn" type="button" id="pbDel" hidden>이 브랜드 지우기</button><span class="muted" id="pbMsg"></span></div>
+    </details>
+    <h3 style="margin:18px 0 6px">월 정산</h3>
+    <p class="muted">그 달(한국 시간)에 <b>결제된</b> 주문의 브랜드 상품 금액(판매가 × 수량)이 판매액, 그 달에 <b>돌려준</b> 환불의 브랜드 몫이 환불입니다(지난달 주문의 환불도 이번 달에서 뺌). 수수료 = (판매액 − 환불) × 수수료율. 쿠폰 · 묶음 할인은 유어팀 부담이라 빼지 않습니다. 배송비는 '배송비도 브랜드 몫'을 켠 브랜드만 더합니다.</p>
+    <div class="row"><label>정산할 달<input type="month" id="seM"></label><button class="btn" type="button" id="seGo">계산</button><a class="btn" id="seCsv" href="#" download>엑셀(CSV) 내려받기</a><span class="muted" id="seMsg"></span></div>
+    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>브랜드</th><th class="n">주문</th><th class="n">판매액</th><th class="n">환불</th><th class="n">배송비 몫</th><th class="n">수수료</th><th class="n">지급액</th><th>지급 계좌</th><th>정산</th></tr></thead><tbody id="seRows"></tbody></table></div>
+    <div id="seDetail"></div>
   </div>
 </section>
 
@@ -1415,7 +1446,7 @@ async function shop() { if (!ME.owner) return; const r = await fetch("/api/admin
     SH.trk ? "배송 조회 열쇠 있음" : "배송 조회 열쇠 없음(우체국: Secret EPOST_KEY) — 손님에게는 택배사 홈페이지 링크만 보입니다"].join(" · ");
   $("#ktTk").innerHTML = Object.entries(SH.tpl || {}).map(([k, t]) => `<option value="${k}">${esc(t.title)}</option>`).join("");
   $("#ktRows").innerHTML = Object.entries(SH.tpl || {}).map(([k, t]) => `<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><div class="row" style="align-items:end"><b style="min-width:9em">${esc(t.title)}</b><label>템플릿 코드<input class="ktc" data-k="${k}" value="${esc((SH.kakaoCodes || {})[k] || "")}" placeholder="예: TA_1234" style="width:160px"></label><button class="btn sm" type="button" data-ktcopy="${k}">문구 복사</button></div><pre style="white-space:pre-wrap;font-size:13px;margin:8px 0 0;background:var(--bg2,#f6f6f4);padding:10px">${esc(t.body)}</pre><p class="muted" style="margin:4px 0 0">단추: 웹링크 '${esc((t.btn || ["주문 조회"])[0])}' → ${esc((t.btn || [0, SH.orderUrl])[1])}</p></div>`).join("");
-  const c = SH.cfg || {}; $("#scShip").value = c.ship ?? 0; $("#scFree").value = c.free ?? 0; $("#scDaysA").value = c.days?.adeuk || ""; $("#scDaysO").value = c.days?.ondeung || ""; $("#scMake").value = c.make ?? 24; $("#scLate").value = c.late ?? 14; $("#scLow").value = c.low ?? 2; $("#scReport").checked = c.report !== false; $("#scRemind").checked = c.remind !== false; $("#scFabPrep").checked = c.fabPrep !== false; $("#scJq").checked = c.jlcQuote !== false; $("#scWk").checked = c.weekly !== false; $("#scAutoPrice").checked = c.autoPrice !== false; $("#scAutoMargin").value = c.autoMargin || 35; $("#scSns").checked = c.sns !== false; snsDraw(); $("#scBn").value = c.bundle?.n || 0; $("#scBp").value = c.bundle?.pct || 0; cpDraw(); mkDraw(); mtDraw();
+  const c = SH.cfg || {}; $("#scShip").value = c.ship ?? 0; $("#scFree").value = c.free ?? 0; $("#scDaysA").value = c.days?.adeuk || ""; $("#scDaysO").value = c.days?.ondeung || ""; $("#scMake").value = c.make ?? 24; $("#scLate").value = c.late ?? 14; $("#scLow").value = c.low ?? 2; $("#scReport").checked = c.report !== false; $("#scRemind").checked = c.remind !== false; $("#scFabPrep").checked = c.fabPrep !== false; $("#scJq").checked = c.jlcQuote !== false; $("#scWk").checked = c.weekly !== false; $("#scAutoPrice").checked = c.autoPrice !== false; $("#scAutoMargin").value = c.autoMargin || 35; $("#scSns").checked = c.sns !== false; snsDraw(); $("#scBn").value = c.bundle?.n || 0; $("#scBp").value = c.bundle?.pct || 0; cpDraw(); BN = null; bnDraw(); mkDraw(); mtDraw();
   $("#scMto").value = c.mtoDays || ""; $("#scGift").checked = c.gift?.on !== false; $("#scWrap").value = c.gift?.wrap || 0; $("#scRvT").value = c.rvCpn?.type || "won"; $("#scRvV").value = c.rvCpn?.v || 0; $("#scRvD").value = c.rvCpn?.days || 60;
   drawShop(); drawShop2(); ckDraw(); rpDraw(); stDraw(); lnDraw(); cuDraw(); }
 // 상품 1개에 드는 부자재(핀 · 상자 · 포장재) 값: '부자재'에 적은 값 ÷ 묶음 양 × 쓰는 양 (서버 matPer 와 같은 식)
@@ -1847,6 +1878,29 @@ $("#ktSave").addEventListener("click", async () => { const k = {}; document.quer
 $("#trkNow").addEventListener("click", async () => { $("#ktMsg").textContent = "택배사 기록을 받는 중…";
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ track: "all" }) });
   const j = await r.json().catch(() => ({})), t = j.track || {}; $("#ktMsg").textContent = !j.ok ? "실패했습니다." : !t.on ? "배송 조회 열쇠가 없어 건너뛰었습니다." : `발송 주문 ${t.checked}건을 확인했고, ${t.done}건이 배송 완료되었습니다.`; if (j.ok && t.on) shop(); });
+// 첫 화면 배너 (shop:banner) — 순서 바꾸기 · 켜고 끄기 · 지우기는 '배너 저장'을 눌러야 손님 화면에 나간다
+let BN = null;
+const bnOk = (u) => !u || /^\/(?!\/)[^\s"'<>\\]*$/.test(u) || /^https:\/\/[^\s"'<>\\]+$/.test(u);
+function bnRead() { BN = $$("#bnRows [data-bn]").map((r) => ({ t: r.querySelector(".bnT").value.trim(), s: r.querySelector(".bnS").value.trim(), img: r.querySelector(".bnI").value.trim(), href: r.querySelector(".bnH").value.trim(), on: r.querySelector(".bnOn").checked })); }
+function bnDraw() { if (!BN) BN = (SH.banners || []).map((b) => ({ ...b }));
+  $("#bnRows").innerHTML = BN.map((b, i) => `<div data-bn="${i}" style="display:grid;grid-template-columns:96px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line,#ddd)">
+    <div style="width:96px;height:54px;border-radius:8px;background:#111 center/cover no-repeat${b.img && bnOk(b.img) ? `;background-image:url('${esc(b.img).replace(/'/g, "%27")}')` : ""}" aria-hidden="true"></div>
+    <div><div class="grid"><label>제목 (40자)<input class="bnT" maxlength="40" value="${esc(b.t || "")}" placeholder="예: 겨울 선물 기획전"></label><label>한 줄 설명 (80자, 선택)<input class="bnS" maxlength="80" value="${esc(b.s || "")}" placeholder="예: 12월 24일까지 무료 선물 포장"></label>
+      <label>그림 주소 (선택)<input class="bnI" maxlength="500" value="${esc(b.img || "")}" placeholder="/assets/shop/... 또는 https://..."></label><label>누르면 갈 곳<input class="bnH" maxlength="500" value="${esc(b.href || "")}" placeholder="/shop/adeuk/"></label></div>
+    <div class="row" style="margin-top:6px"><label><input type="checkbox" class="bnOn"${b.on !== false ? " checked" : ""}> 보이기</label>
+      <button class="btn sm" type="button" data-bnup="${i}"${i ? "" : " disabled"} aria-label="${i + 1}번째 배너 위로">위로</button> <button class="btn sm" type="button" data-bndn="${i}"${i < BN.length - 1 ? "" : " disabled"} aria-label="${i + 1}번째 배너 아래로">아래로</button> <button class="btn sm" type="button" data-bndel="${i}">지우기</button></div></div></div>`).join("")
+    || '<p class="muted">만든 배너가 없습니다. 기본 배너만 나옵니다.</p>'; }
+$("#bnAdd").addEventListener("click", () => { bnRead(); if (BN.length >= 8) { $("#bnMsg").textContent = "배너는 8개까지입니다."; return; } BN.push({ t: "", s: "", img: "", href: "/shop/", on: true }); bnDraw(); $$("#bnRows .bnT").pop().focus(); });
+$("#bnRows").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; bnRead(); const d = b.dataset;
+  if (d.bnup) { const i = +d.bnup; [BN[i - 1], BN[i]] = [BN[i], BN[i - 1]]; }
+  if (d.bndn) { const i = +d.bndn; [BN[i + 1], BN[i]] = [BN[i], BN[i + 1]]; }
+  if (d.bndel && confirm(`'${BN[+d.bndel].t || "제목 없는 배너"}' 배너를 지울까요? ('배너 저장'을 눌러야 손님 화면에서도 빠집니다)`)) BN.splice(+d.bndel, 1);
+  bnDraw(); $("#bnMsg").textContent = "바꾼 내용은 '배너 저장'을 눌러야 나갑니다."; });
+$("#bnSave").addEventListener("click", async () => { bnRead();
+  const bad = BN.findIndex((b) => !b.t || !bnOk(b.img) || !bnOk(b.href)); if (bad >= 0) { $("#bnMsg").textContent = `${bad + 1}번째 배너: 제목을 넣고, 주소는 /로 시작하거나 https:// 로 시작해야 합니다.`; return; }
+  $("#bnMsg").textContent = "저장하는 중…";
+  const j = await (await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ banners: BN }) })).json().catch(() => ({}));
+  if (j.ok) { SH.banners = j.banners; BN = null; bnDraw(); $("#bnMsg").textContent = `저장했습니다. 손님 화면에 ${j.banners.filter((b) => b.on).length}개가 보입니다 (1분쯤 걸릴 수 있음).`; } else $("#bnMsg").textContent = j.message || "저장하지 못했습니다."; });
 // 할인 쿠폰
 function cpDraw() { const C0 = SH.coupons || {}, t = today(), auto = Object.values(C0).filter((c) => c.auto), C = Object.fromEntries(Object.entries(C0).filter(([, c]) => !c.auto));
   $("#cpAuto").textContent = auto.length ? `후기 감사 쿠폰(한 사람 한 번, 자동): ${auto.length}장 나감 · ${auto.filter((c) => c.used).length}장 쓰임` : "";
@@ -1871,6 +1925,47 @@ $("#scSave").addEventListener("click", async () => {
     mtoDays: $("#scMto").value, gift: { on: $("#scGift").checked, wrap: $("#scWrap").value }, rvCpn: { type: $("#scRvT").value, v: $("#scRvV").value, days: $("#scRvD").value } } }) });
   const j = await r.json().catch(() => ({})); $("#scMsg").textContent = j.ok ? "저장했습니다. 쇼핑몰에는 30초 안에 반영됩니다." : "저장하지 못했습니다."; });
 document.querySelectorAll("[data-tab=shop]").forEach((b) => b.addEventListener("click", async () => { if (!PC.fx) await pcLoad(); shop(); })); // 외주 원가 계산에 환율 · 관부가세가 먼저 필요
+// ── 입점 브랜드 (위탁판매): 신청서 · 브랜드 · 월 정산 — 서버 /api/admin/shop/partners · /api/admin/shop/settle (사장님만) ──
+let PB = { apps: [], brands: {}, st: {}, rate0: 10 }, pbKeyEd = "";
+const pbPut = async (body) => (await fetch("/api/admin/shop/partners", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json().catch(() => ({}));
+async function pbLoad() { if (!ME.owner) return; const r = await fetch("/api/admin/shop/partners", { credentials: "same-origin" }); if (!r.ok) return; PB = await r.json(); pbDraw(); if (!$("#seM").value) { const d = new Date(Date.now() + 9 * 3600e3 - 15 * 864e5); $("#seM").value = d.toISOString().slice(0, 7); } seLoad(); }
+function pbDraw() {
+  const st = PB.st || {}, apps = PB.apps || []; $("#paN").textContent = `· ${apps.length}건 · 신규 ${apps.filter((a) => a.st === "new").length}건`;
+  $("#paRows").innerHTML = apps.map((a) => `<tr data-pa="${esc(a.id)}"><td>${esc(tKST(a.at))}</td><td><b>${esc(a.brand)}</b><br><span class="muted">${esc(a.cat || "")}${a.price ? " · " + esc(a.price) : ""}</span>${a.web ? `<br><span class="muted">${esc(a.web)}</span>` : ""}</td>
+    <td>${esc(a.person)}<br><a href="tel:${esc(a.phone)}">${esc(a.phone)}</a><br><a href="mailto:${esc(a.email)}">${esc(a.email)}</a></td><td style="max-width:320px;white-space:pre-wrap">${esc(a.summary)}</td>
+    <td><select class="paSt">${Object.entries(st).map(([k, n]) => `<option value="${k}"${a.st === k ? " selected" : ""}>${n}</option>`).join("")}</select></td><td><input class="paMemo" value="${esc(a.memo || "")}" maxlength="1000"></td>
+    <td><button class="btn sm" type="button" data-pasave>저장</button> <button class="btn sm" type="button" data-padel>지우기</button></td></tr>`).join("") || '<tr><td colspan="7" class="muted">아직 신청서가 없습니다.</td></tr>';
+  const B = PB.brands || {};
+  $("#pbRows").innerHTML = Object.entries(B).map(([k, b]) => `<tr><td><code>${esc(k)}</code></td><td>${esc(b.name)}</td><td class="n">${b.rate}%</td><td>${b.status === "off" ? "멈춤" : "켜짐"}</td><td>${b.ships ? "브랜드 직접" : "유어팀 창고"}${b.shipFee ? " · 배송비 브랜드" : ""}</td>
+    <td style="max-width:240px">${esc((b.skus || []).join(" "))}</td><td>${esc(b.phone || "")}${b.phone && !PB.sms ? '<br><span class="muted">문자 열쇠 없음 — 기록만</span>' : ""}</td><td><button class="btn sm" type="button" data-pbed="${esc(k)}">고치기</button></td></tr>`).join("") || '<tr><td colspan="8" class="muted">아직 입점 브랜드가 없습니다. 아래 \'+ 입점 브랜드 추가\'로 넣습니다.</td></tr>';
+}
+function pbFill(k) { const b = (PB.brands || {})[k] || {}; pbKeyEd = k || "";
+  $("#pbKey").value = k || ""; $("#pbKey").disabled = !!k; $("#pbName").value = b.name || ""; $("#pbLine").value = b.line || ""; $("#pbLogo").value = b.logo || ""; $("#pbRate").value = b.rate ?? PB.rate0 ?? 10;
+  $("#pbSt").value = b.status || "on"; $("#pbContact").value = b.contact || ""; $("#pbPhone").value = b.phone || ""; $("#pbEmail").value = b.email || ""; $("#pbBank").value = b.bank || "";
+  $("#pbSkus").value = (b.skus || []).join(" "); $("#pbShips").checked = !!b.ships; $("#pbShipFee").checked = !!b.shipFee; $("#pbMemo").value = b.memo || "";
+  $("#pbFormH").textContent = k ? `고치기: ${b.name || k}` : "+ 입점 브랜드 추가"; $("#pbDel").hidden = !k; $("#pbMsg").textContent = ""; }
+$("#paRows").addEventListener("click", async (e) => { const tr = e.target.closest("tr[data-pa]"); if (!tr) return;
+  if (e.target.closest("[data-padel]")) { if (!confirm("이 신청서를 지울까요?")) return; await pbPut({ app: { id: tr.dataset.pa, del: true } }); return pbLoad(); }
+  if (e.target.closest("[data-pasave]")) { const j = await pbPut({ app: { id: tr.dataset.pa, st: tr.querySelector(".paSt").value, memo: tr.querySelector(".paMemo").value } }); e.target.textContent = j.ok ? "저장됨" : "실패"; } });
+$("#pbRows").addEventListener("click", (e) => { const b = e.target.closest("[data-pbed]"); if (!b) return; pbFill(b.dataset.pbed); $("#pbForm").open = true; $("#pbForm").scrollIntoView({ block: "nearest" }); });
+$("#pbNew").addEventListener("click", () => pbFill(""));
+$("#pbSave").addEventListener("click", async () => { const key = (pbKeyEd || $("#pbKey").value).trim().toLowerCase();
+  const j = await pbPut({ brand: { key, name: $("#pbName").value, line: $("#pbLine").value, logo: $("#pbLogo").value, rate: $("#pbRate").value, status: $("#pbSt").value, contact: $("#pbContact").value, phone: $("#pbPhone").value,
+    email: $("#pbEmail").value, bank: $("#pbBank").value, skus: $("#pbSkus").value, ships: $("#pbShips").checked, shipFee: $("#pbShipFee").checked, memo: $("#pbMemo").value } });
+  if (!j.ok) { $("#pbMsg").textContent = j.message || "저장하지 못했습니다."; return; } PB.brands = j.brands; pbDraw(); pbFill(key); $("#pbMsg").textContent = "저장했습니다."; seLoad(); });
+$("#pbDel").addEventListener("click", async () => { if (!pbKeyEd || !confirm("이 브랜드를 지울까요? 지난 정산 기록(정산 완료 표시)은 남지만, 이 브랜드 상품은 더는 정산에 잡히지 않습니다.")) return;
+  const j = await pbPut({ brand: { key: pbKeyEd, del: true } }); if (j.ok) { PB.brands = j.brands; pbFill(""); pbDraw(); seLoad(); } });
+async function seLoad() { const m = $("#seM").value; if (!/^\d{4}-\d{2}$/.test(m)) return; $("#seCsv").href = "/api/admin/shop/settle?csv=1&m=" + m; $("#seCsv").setAttribute("download", `입점정산-${m}.csv`);
+  $("#seMsg").textContent = "계산 중…"; const r = await fetch("/api/admin/shop/settle?m=" + m, { credentials: "same-origin" }); const j = r.ok ? await r.json() : {}; if (!j.res) { $("#seMsg").textContent = "불러오지 못했습니다."; return; }
+  $("#seMsg").textContent = j.many ? "주문이 3,000건이 넘어 오래된 주문은 빠졌을 수 있습니다." : ""; const R = Object.values(j.res), D = j.done || {}, B = PB.brands || {};
+  $("#seRows").innerHTML = R.map((x) => { const d = D[x.key] || {}; return `<tr data-se="${esc(x.key)}" data-pay="${x.payout}"><td><b>${esc(x.name)}</b> <span class="muted">${x.rate}%</span></td><td class="n">${x.orders}</td><td class="n">${won(x.sales)}</td><td class="n">${x.refund ? "−" + won(x.refund) : 0}</td><td class="n">${won(x.ship)}</td><td class="n">${x.commission < 0 ? "+" + won(-x.commission) : "−" + won(x.commission)}</td><td class="n"><b>${won(x.payout)}</b></td>
+    <td>${esc((B[x.key] || {}).bank || "")}</td><td>${d.done ? `<span class="tag">정산 완료 ${esc(tKST(d.at).slice(0, 10))}</span> <button class="btn sm" type="button" data-sedone="0">되돌리기</button>` : `<button class="btn sm pri" type="button" data-sedone="1">정산 완료로 표시</button>`}${d.done && d.payout !== x.payout ? `<br><span class="muted">표시 때 지급액 ${won(d.payout)}원 — 그 뒤 바뀜</span>` : ""}</td></tr>`; }).join("") || '<tr><td colspan="9" class="muted">입점 브랜드가 없습니다.</td></tr>';
+  $("#seDetail").innerHTML = R.filter((x) => x.rows.length).map((x) => `<details style="margin-top:8px"><summary>${esc(x.name)} 주문 ${x.rows.length}줄</summary><div class="scroll"><table><thead><tr><th>주문</th><th>결제일</th><th>상품</th><th class="n">수량</th><th class="n">판매액</th><th class="n">환불</th><th>상태</th></tr></thead><tbody>${x.rows.map((r) => `<tr><td>${esc(r.id)}${r.late ? ' <span class="muted">(지난 주문 환불)</span>' : ""}</td><td>${esc(tKST(r.paidAt).slice(0, 10))}</td><td>${esc(r.items)}${r.mixed ? ' <span class="muted">· 섞인 세트(수량 비율로 나눔)</span>' : ""}</td><td class="n">${r.qty}</td><td class="n">${won(r.sales)}</td><td class="n">${won(r.refund)}</td><td>${esc(r.status)}</td></tr>`).join("")}</tbody></table></div></details>`).join(""); }
+$("#seRows").addEventListener("click", async (e) => { const b = e.target.closest("[data-sedone]"), tr = e.target.closest("tr[data-se]"); if (!b || !tr) return;
+  const r = await fetch("/api/admin/shop/settle", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ m: $("#seM").value, key: tr.dataset.se, done: b.dataset.sedone === "1", payout: +tr.dataset.pay }) });
+  if ((await r.json().catch(() => ({}))).ok) seLoad(); });
+$("#seGo").addEventListener("click", seLoad); $("#seM").addEventListener("change", seLoad); $("#pbLoad").addEventListener("click", pbLoad);
+document.querySelectorAll("[data-tab=shop]").forEach((b) => b.addEventListener("click", () => pbLoad()));
 // ── 브랜드 제품 원가표 ─────────────────────────────────────
 let PC = { rows: [], fx: 0, customs: 0, ship: 0 }, pcId = "";
 const PCK = { print: ["자체 출력", "무게 (g)", "원/g"], jlc: ["외주 (JLC)", "원가 (USD)", "배송비 (USD)"], item: ["부품 · 포장 · 인건비", "단가 (원)", ""] };

@@ -123,6 +123,20 @@ def adeuk():
     return rows
 
 
+def ondeung_big(src, out, slug):
+    """S(1200x1500 사양 카드): 번호 · 이름 · 위에서 본 모양 · 아래 글씨 표(내부 파일 이름)를 바탕색으로 덮고 가운데 조명만 4:5 로.
+    H(640x800 불 켠 렌더): 그대로. 결과 <slug>-l.webp(880 폭) · <slug>-m.webp(480 폭) — build-shop.mjs 가 있으면 쓴다."""
+    from PIL import Image, ImageDraw
+    im = Image.open(src).convert("RGB")
+    if im.size == (1200, 1500):
+        bg = im.getpixel((20, 700)); dr = ImageDraw.Draw(im)
+        dr.rectangle((0, 0, 1200, 175), fill=bg); dr.rectangle((880, 770, 1200, 1100), fill=bg); dr.rectangle((0, 1065, 1200, 1500), fill=bg)
+        im = im.crop((210, 110, 990, 1085))
+    for suf, w in (("l", 880), ("m", 480)):
+        x = im.copy(); x.thumbnail((w, w * 5 // 4))
+        x.save(os.path.join(out, f"{slug}-{suf}.webp"), "WEBP", quality=82, method=6)
+
+
 def ondeung():
     d = os.path.join(KITS, "공통/모델아카이브")
     L = list(csv.DictReader(open(os.path.join(d, "ondeung_ledger.csv"), encoding="utf-8-sig")))
@@ -136,6 +150,9 @@ def ondeung():
         if os.path.exists(src):
             save(src, os.path.join(OUT_IMG, "ondeung", code.lower()), (600,))
             photo = f"/assets/shop/ondeung/{code.lower()}.webp"
+        big = os.path.join(d, "사진_온등_원본", code + ".jpg")  # 드라이브 제품 폴더의 원본 그림 → 4:5 큰 그림 · 카드 그림
+        if os.path.exists(big):
+            ondeung_big(big, os.path.join(OUT_IMG, "ondeung"), code.lower())
         rows.append({
             "brand": "ondeung", "sku": "ONDEUNG-" + code, "slug": code.lower(), "code": code,
             "series": x["계열"][0], "cat": x["분류"], "name": x["이름"], "desc": x["설명"],

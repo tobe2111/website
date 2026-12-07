@@ -25,6 +25,10 @@
 .axh__util a:hover { color: var(--ink); }
 .axh__cart { display: inline-flex; align-items: center; gap: 4px; color: var(--ink) !important; font-variant-numeric: tabular-nums; min-height: 44px; }
 .axh__cart span { font-size: 12px; }
+/* 오른쪽 위 '입점 신청' — 작은 테 두른 단추, 휴대폰에서도 보인다 (입점 안내 /partners/) */
+.axh__apply { display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 980px; color: var(--ink) !important; font-size: 12.5px; white-space: nowrap; }
+.axh__apply:hover, .axh__apply[aria-current] { border-color: var(--ink); }
+@media (max-width: 420px) { .axh__in { padding: 0 16px; } .axh__brands { gap: 14px; } .axh__util { gap: 12px; } .axh__apply { padding: 0 10px; } }
 
 /* 고정 부메뉴 (흐린 유리) */
 .axs { position: sticky; top: 48px; z-index: 25; background: rgba(22, 22, 23, .72); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--line); }
