@@ -1504,6 +1504,182 @@
   },
   {
    "brand": "adeuk",
+   "sku": "ADEUK-TR-v0-9-3",
+   "slug": "t-rex-roaring",
+   "code": "TR",
+   "ver": "v0.9.3",
+   "big": false,
+   "name": "티라노사우루스 · 포효",
+   "en": "T-rex Roaring",
+   "title": "아득 티라노사우루스 포효 화석 조립 키트 (61 cm)",
+   "sci": "Tyrannosaurus rex",
+   "scale": "",
+   "dims": [
+    610.0,
+    300.0,
+    308.0
+   ],
+   "sizeNote": "길이 610 × 폭 300 × 높이 308 mm (받침판 제외)",
+   "parts": 17,
+   "plate": "224 × 278 × 19",
+   "plateNote": "FDM 검정 무광 PLA, 약 375 g",
+   "pieces": 18,
+   "weight": "약 1064",
+   "pins": 36,
+   "pinsDetail": "A핀 Ø3×20 19개(17+2), B핀 Ø2×10 14개(12+2), C봉 Ø2×50 3개(2+1)",
+   "rods": 2,
+   "rodsDetail": "받침봉 Ø4×200 1개 + Ø4×139 1개",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "Late Cretaceous, 68–66 MA",
+   "desc": "길이 61 cm, 높이 약 31 cm의 포효하는 티라노사우루스 화석 골격 조립 키트예요. 레진 뼈 17개를 스테인리스 핀과 받침봉 2개로 끼워 큰 받침판(224 × 278 mm)에 세우며, 접착제는 필요 없어요. 다리부터 머리까지 봉투 순서대로 차근차근 완성해요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "/assets/shop/adeuk/t-rex-roaring/manual.webp",
+   "pair": "t-rex-roaring-140"
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-TR-v0-9-3-140",
+   "slug": "t-rex-roaring-140",
+   "code": "TR",
+   "ver": "v0.9.3_140",
+   "big": true,
+   "name": "티라노사우루스 · 포효 (140%)",
+   "en": "T-rex Roaring (140%)",
+   "title": "아득 티라노사우루스 포효 화석 조립 키트 140% (85 cm)",
+   "sci": "Tyrannosaurus rex",
+   "scale": "기본판의 140%",
+   "dims": [
+    854.0,
+    420.0,
+    431.0
+   ],
+   "sizeNote": "길이 854 × 폭 420 × 높이 431 mm (받침판 제외)",
+   "parts": 17,
+   "plate": "297 × 386 × 19 (298×145 + 298×241 두 조각)",
+   "plateNote": "FDM 검정 무광 PLA, 약 679 g",
+   "pieces": 19,
+   "weight": "약 2383",
+   "pins": 38,
+   "pinsDetail": "A핀 Ø4×30 19개(17+2), B핀 Ø3×16 16개(14+2), C봉 Ø3×70 3개(2+1)",
+   "rods": 2,
+   "rodsDetail": "받침봉 Ø8×273 1개 + Ø8×187 1개",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "Late Cretaceous, 68–66 MA",
+   "desc": "기본판을 140%로 키운 길이 85 cm, 높이 약 43 cm의 포효하는 티라노사우루스 화석 골격 조립 키트예요. 크기에 맞춘 굵은 스테인리스 핀과 Ø8 받침봉 2개로 레진 뼈 17개를 두 조각 받침판에 세우며, 접착제는 필요 없어요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring-140/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring-140/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring-140/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring-140/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring-140/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring-140/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring-140/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "/assets/shop/adeuk/t-rex-roaring-140/manual.webp",
+   "pair": "t-rex-roaring"
+  },
+  {
+   "brand": "adeuk",
    "sku": "ADEUK-TX-rev6-7",
    "slug": "t-rex",
    "code": "TX",
