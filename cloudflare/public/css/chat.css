@@ -38,6 +38,13 @@
 .ytc-dot { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #e5262e; color: #fff;
   font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; border: 2px solid #fff; }
 
+/* 판매 · 회사 사이트의 단추 묶음 안에 들어간 상담 단추('전화 상담' 자리) — 묶음의 크기 · 모양은 그 사이트 CSS(.float__btn)를 따른다 */
+.ytc-float-chat { position: relative; border: 0; cursor: pointer; font: inherit; background: #1d1d1f; color: #fff; }
+.ytc-float-chat .ytc-launch-ic svg { transition: transform .35s cubic-bezier(.34, 1.56, .64, 1), opacity .2s; }
+.ytc-float-chat.is-open .ytc-ic-chat { opacity: 0; transform: rotate(90deg) scale(.4); }
+.ytc-float-chat.is-open .ytc-ic-x { opacity: 1; transform: none; }
+.ytc-float-chat:focus-visible { outline: 3px solid #1F6CFF; outline-offset: 2px; }
+
 /* 말 걸기 풍선 */
 .ytc-nudge { position: relative; max-width: 270px; padding: 14px 44px 14px 16px; border-radius: 18px 18px 4px 18px; background: #fff; color: var(--ytc-ink);
   box-shadow: 0 16px 40px -12px rgba(15, 18, 22, .35); border: 1px solid #ececf0; font-size: 14px; font-weight: 700; cursor: pointer; text-align: left;

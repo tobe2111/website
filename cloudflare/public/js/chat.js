@@ -23,6 +23,7 @@
   };
   var cfg = null, tree = {}, tid = store.get(KEY), thread = null;
   var dock, launch, dot, panel, home, chat, body, foot, input, sendBtn, gate, nudge, recent;
+  var floatEl = null;
   var pollT = 0, lastQ = "", busy = false, stack = [], chatStarted = false, closeT = 0, trail = [];
 
   // ---------- 작은 도우미 ----------
@@ -80,6 +81,23 @@
   // 대화가 시작된 화면 — 다른 사이트에서는 주소 전체를 남겨, 담당자 답 메일의 '상담창 열기' 가 그 사이트로 돌아가게 한다
   function here() { return SITE ? location.origin + location.pathname : location.pathname; }
   function avatar(cls) { return el("span", "ytc-av" + (cls ? " " + cls : ""), (cfg.brand || "?").slice(0, 1)); }
+
+  // ---------- 이 페이지의 첫 질문 ----------
+  // 서버가 준 [주소 앞부분 → 갈래 · 풍선 문구] 에서 가장 길게 맞는 것. 마케팅 페이지에 '가격 · 제작 기간' 을 묻지 않게.
+  function pageTopic() {
+    var path = location.pathname, best = null;
+    (cfg.pages || []).forEach(function (p) {
+      if (path.indexOf(p.prefix) === 0 && tree[p.node] && (!best || p.prefix.length > best.prefix.length)) best = p;
+    });
+    return best;
+  }
+  // 대화를 이 페이지의 갈래로 시작한다 — '이전 단계 · 처음으로' 로 전체 목록에 갈 수 있게 처음 화면을 밑에 깔아 둔다
+  function startNode() {
+    var t = pageTopic();
+    if (!t || t.node === cfg.root) return node(cfg.root);
+    stack = [cfg.root];
+    node(t.node);
+  }
 
   // ---------- 운영시간 (한국 시각) ----------
   function mins(hhmm) { var p = String(hhmm || "").split(":"); return (+p[0]) * 60 + (+p[1] || 0); }
@@ -643,9 +661,9 @@
           openInput("담당자에게 이어서 적기");
         }
         if (thread.unread) markSeen();
-        if (fresh || !thread.inquiry || thread.status === "done") node(cfg.root);
-      } else node(cfg.root);
-    } else if (fresh && !stack.length) node(cfg.root);
+        if (fresh || !thread.inquiry || thread.status === "done") startNode();
+      } else startNode();
+    } else if (fresh && !stack.length) startNode();
     startPoll();
   }
   function open(after) {
@@ -676,10 +694,13 @@
   function showNudge() {
     var today = new Date().toISOString().slice(0, 10);
     if (store.get(NUDGE) === today || store.get(OPENED, true) || !panel.hidden) return;
+    // 판매 · 회사 사이트는 화면 맨 위에서 단추 묶음을 숨긴다 — 단추가 안 보이는 동안에는 말을 걸지 않고 기다린다
+    if (floatEl && floatEl.classList.contains("is-off")) { setTimeout(showNudge, 4000); return; }
     nudge = el("div", "ytc-nudge");
     nudge.setAttribute("role", "button"); nudge.tabIndex = 0;
-    nudge.appendChild(document.createTextNode("가격 · 제작 기간이 궁금하세요?"));
-    nudge.appendChild(el("small", "", "버튼만 누르면 바로 알려 드려요"));
+    var tp = pageTopic();
+    nudge.appendChild(document.createTextNode(tp ? tp.title : "궁금한 게 있으세요?"));
+    nudge.appendChild(el("small", "", tp ? tp.sub : "버튼만 누르면 바로 알려 드려요"));
     var x = btn("ytc-nudge-x", "×", function (e) { e.stopPropagation(); hideNudge(true); });
     x.setAttribute("aria-label", "말풍선 닫기");
     nudge.appendChild(x);
@@ -747,15 +768,22 @@
 
     // 판매 사이트에는 이미 오른쪽 아래 '맨 위로 · 카톡 · 전화' 단추 묶음이 있다(스크롤하면 나타남).
     // 카톡 단추 자리는 상담창이 대신하고, 상담 단추는 그 묶음이 보일 때만 그 위로 올라선다.
+    // 판매 · 회사 사이트에는 오른쪽 아래 '맨 위로 · 카톡 상담 · 전화 상담' 단추 묶음이 있다.
+    // 상담 단추를 따로 띄우지 않고 그 묶음의 '전화 상담' 자리에 넣는다(전화는 상담창 홈의 '다른 방법으로 문의' 에 있다).
     var float = document.querySelector("aside.float");
+    floatEl = float;
     if (float) {
-      var k = float.querySelector(".float__btn--kakao");
-      if (k) k.hidden = true;
+      var call = float.querySelector(".float__btn--call");
+      launch.className = "float__btn ytc-float-chat";
+      launch.querySelector(".ytc-launch-t").className = "ytc-float-chat-t";
+      if (call) { float.insertBefore(launch, call); call.style.display = "none"; } else float.appendChild(launch);
+      // 말 걸기 풍선은 묶음 위에 뜬다
       var lift = function () {
         var b = float.classList.contains("is-off") ? 20 : 20 + float.offsetHeight + 10;
         dock.style.bottom = "calc(" + b + "px + env(safe-area-inset-bottom))";
-        panel.style.bottom = "calc(" + (b + 66) + "px + env(safe-area-inset-bottom))";
-        panel.style.height = "min(680px, calc(100vh - " + (b + 66 + 24) + "px))";
+        panel.style.bottom = "calc(" + (b + 4) + "px + env(safe-area-inset-bottom))";
+        panel.style.height = "min(680px, calc(100vh - " + (b + 28) + "px))";
+        if (float.classList.contains("is-off")) hideNudge(false);
       };
       setTimeout(lift, 0);
       if (window.MutationObserver) new MutationObserver(lift).observe(float, { attributes: true, attributeFilter: ["class"] });
