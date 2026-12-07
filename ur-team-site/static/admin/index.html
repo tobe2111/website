@@ -350,7 +350,8 @@ td{font-size:14px}
     <p class="muted">손님이 3D 도구에 파일을 올리면 나오는 가격을 정하는 곳입니다. 유어팀 장비(FDM · SLA)는 '설정 · 백업'의 그램당 단가로, 장비에 없는 나일론 · 금속 등은 JLC 원가에 아래 마진을 붙여 계산합니다. 손님 화면에는 JLC 이름 · 달러 원가가 나오지 않습니다.</p>
     <form id="qf">
       <div class="grid">
-        <label class="chk" style="align-self:center"><input type="checkbox" name="on"> 나일론 · 금속 등 제휴 생산 가격도 보여 주기</label>
+        <label class="chk" style="align-self:center"><input type="checkbox" name="on"> JLC 가격으로 손님 즉시 견적 보여 주기</label>
+        <label class="chk" style="align-self:center"><input type="checkbox" name="own"> 유어팀 직접 출력 가격도 함께 보이기 (끄면 모든 소재를 JLC 가격으로)</label>
         <label>마진 (원가의 몇 배로 팔지, 최소 1.5)<input name="margin" type="number" step="0.05" min="1.5" max="10"></label>
         <label>최소 금액 (원, 이보다 싸게는 안 받음)<input name="min" type="number" step="1000" min="0"></label>
       </div>
@@ -370,7 +371,7 @@ td{font-size:14px}
           <label>금속 (SLM · 바인더젯)<input name="mg_metal" type="number" step="0.05" min="1.5" max="10" placeholder="기본"></label>
           <label>풀컬러 레진<input name="mg_color" type="number" step="0.05" min="1.5" max="10" placeholder="기본"></label>
           <label>SLA 레진<input name="mg_resin" type="number" step="0.05" min="1.5" max="10" placeholder="기본"></label>
-          <label>엔지니어링 플라스틱 (FDM)<input name="mg_eng" type="number" step="0.05" min="1.5" max="10" placeholder="기본"></label>
+          <label>FDM 플라스틱 (PLA · ABS · 엔지니어링)<input name="mg_eng" type="number" step="0.05" min="1.5" max="10" placeholder="기본"></label>
         </div>
       </details>
       <div class="row" style="margin-top:12px"><button class="btn pri">저장</button><span class="muted" id="qfMsg" role="status"></span></div>
@@ -412,6 +413,15 @@ td{font-size:14px}
     <div class="scroll"><table><thead><tr><th>사람</th><th>로그인</th><th>상태</th><th>시작일</th><th>다음 결제일</th><th>카드</th><th class="n">결제 횟수</th><th class="n">무료 사용</th></tr></thead><tbody id="subRows"></tbody></table></div>
     <h3 style="margin:20px 0 8px">최근 결제</h3>
     <div class="scroll"><table><thead><tr><th>날짜</th><th>사람</th><th class="n">금액</th><th>결과</th></tr></thead><tbody id="payRows"></tbody></table></div>
+  </div>
+  <div class="card" id="venCard">
+    <h2>출력소 입점 (월 10,000원)</h2>
+    <p class="muted">출력소들이 <a href="/partners/" target="_blank">/partners/</a> 에서 로그인 · 신청 · 카드 등록을 하면 바로 손님 견적 요청을 받습니다. 손님이 '다른 출력소 견적도 받기'에 동의하거나, 문의함에서 '출력소들에 견적 요청 보내기'를 누르면 이용 중인 모든 출력소에 알림이 갑니다. 문제가 있는 출력소는 '멈추기'.</p>
+    <div class="sum" id="venSum"></div>
+    <div class="scroll"><table><thead><tr><th>출력소</th><th>지역 · 장비</th><th>연락</th><th>상태</th><th>다음 결제</th><th class="n">결제 횟수</th><th></th></tr></thead><tbody id="venRows"></tbody></table></div>
+    <h3 style="margin:20px 0 8px">알림톡 템플릿 코드 (네이버 SENS)</h3>
+    <p class="muted" id="venTplNote">아래 문구를 SENS 알림톡 템플릿으로 그대로 등록하고, 검수가 끝나면 템플릿 코드를 넣어 저장하세요. 코드가 없거나 알림톡이 실패하면 문자로 보냅니다.</p>
+    <form id="venTpl"></form>
   </div>
 </section>
 
@@ -658,7 +668,8 @@ td{font-size:14px}
       <label>PLA (원/g)<input name="pla" inputmode="numeric"></label><label>PETG (원/g)<input name="petg" inputmode="numeric"></label><label>ABS (원/g)<input name="abs" inputmode="numeric"></label>
       <label>ASA (원/g)<input name="asa" inputmode="numeric"></label><label>TPU (원/g)<input name="tpu" inputmode="numeric"></label><label>레진 (원/g)<input name="resin" inputmode="numeric"></label>
       <label>최소 금액 (원)<input name="min" inputmode="numeric" placeholder="예: 5000"></label>
-    </div><div class="row" style="margin-top:12px"><button class="btn pri">단가 저장</button><span class="muted" id="pfMsg" role="status"></span></div></form>
+      <label>국내 택배비 (원, 0 = 무료 · 비우면 3,500)<input name="ship" inputmode="numeric" placeholder="3500"></label>
+    </div><p class="muted" style="margin-top:8px">손님 즉시 견적 · 견적 비교의 '유어팀 직접 출력' 금액에 택배비가 한 번 더해지고, 견적서에는 '국내 배송비' 줄로 따로 적힙니다.</p><div class="row" style="margin-top:12px"><button class="btn pri">단가 저장</button><span class="muted" id="pfMsg" role="status"></span></div></form>
   </div>
   <div class="card" id="bkCard"><h2>백업</h2>
     <p class="muted">장부 전체를 파일 하나로 받아 두고, 다른 기기에서 불러올 수 있습니다.</p>
@@ -1123,9 +1134,17 @@ function openLead(id) {
     ((cur.asks || []).length ? `<div class="note" style="margin-top:10px"><b>견적서에서 온 추가 문의 · 수정 요청 ${cur.asks.length}건</b>${cur.asks.map((a) => `<p style="margin:6px 0 0">${new Date(a.at).toLocaleString("ko-KR")} — ${esc(a.msg || "(글 없음)")}${a.file ? ` · 📎 ${esc(a.file)}` : ""}</p>`).join("")}<p class="muted" style="margin:6px 0 0">금액이 바뀌면 견적서를 새로 만들어 보내 주세요. 이 문의에는 결제 독촉 문자가 가지 않습니다.</p></div>` : "") +
     (cur.files || []).map((x) => `<p>📎 ${esc(x.name)} (${(x.size / 1048576).toFixed(2)} MB) <a class="btn sm" href="/api/admin/lead-file?id=${encodeURIComponent(cur.id)}&n=${x.n}">내려받기</a></p>`).join("") +
     (cur.qdoc ? `<p>견적서: <a target="_blank" href="${"/q/" + esc(cur.qdoc)}">/q/${esc(cur.qdoc)}</a></p>` : "") +
+    (cur.rfq && cur.rfq.id ? `<div class="note" style="margin-top:10px"><b>입점 출력소 견적</b> — 출력소 ${cur.rfq.sent ?? "?"}곳에 보냄 · 도착 ${cur.rfq.n || 0}건${cur.rfq.min ? ` · 최저 ${won(cur.rfq.min)}원` : ""}${cur.rfq.pick ? ` · <b>손님이 ${esc(cur.rfq.pick.name || "")} (${won(cur.rfq.pick.price)}원) 를 골랐어요</b>` : ""}<br><a target="_blank" href="${"/rfq/" + esc(cur.rfq.id) + "-" + esc(cur.rfq.tk)}">손님 비교 화면 보기</a></div>`
+      : (cur.file || (cur.files || []).length) ? `<div class="note" style="margin-top:10px"><b>입점 출력소들에 견적 요청 보내기</b> <span class="muted">— 손님이 파일 공유에 동의한 문의만. 손님 연락처는 손님이 고른 출력소에만 갑니다.</span><br><input id="rfqText" maxlength="300" style="width:100%;margin-top:6px" placeholder="출력소에 보여 줄 요청 (예: 피규어 10cm, 레진, 2개) — 연락처는 넣지 마세요"> <button type="button" class="btn sm" id="rfqGo" style="margin-top:6px">출력소들에 보내기</button> <span id="rfqMsg" class="muted"></span></div>` : "") +
     (cur.jlc && cur.jlc.length ? `<div class="note" style="margin-top:10px"><b>제휴 생산 (JLC) ${cur.jlc.length}줄</b> — ${cur.jlc.map((x) => esc(x.item) + " ×" + x.qty + (x.fast ? " (빠른 제작)" : "")).join(", ")}<br>${cur.jlcOrd && cur.jlcOrd.batch
       ? `JLC 주문 <b>${esc(cur.jlcOrd.batch)}</b> 만듦 (${cur.jlcOrd.done || 0}/${cur.jlcOrd.of || cur.jlc.length}줄) — JLC 사이트에서 결제해 주세요. 금액 · 진행은 저절로 채워집니다.${cur.jlcOrd.err ? `<br><span class="bad">${esc(cur.jlcOrd.err)}</span>` : ""}`
       : `${cur.jlcOrd && cur.jlcOrd.err ? `<span class="bad">지난번 실패: ${esc(cur.jlcOrd.err)}</span><br>` : ""}<button type="button" class="btn sm" id="idJlc">JLC 에 주문 넣기 (결제 대기로 만들어짐)</button> <span id="idJlcMsg" class="muted"></span>`}</div>` : "");
+  $("#rfqGo")?.addEventListener("click", async (e) => {
+    const text = $("#rfqText").value.trim(); if (!text) { $("#rfqMsg").textContent = "요청 내용을 적어 주세요."; return; }
+    if (!confirm("손님에게 파일 공유 동의를 받았나요? 이용 중인 모든 입점 출력소에 이 문의의 모델 파일과 요청 내용이 보내집니다 (손님에게도 안내 문자가 갑니다).")) return;
+    e.target.disabled = true; $("#rfqMsg").textContent = "보내는 중…";
+    const j = await (await fetch("/api/admin/rfq", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ lead: cur.id, text }) })).json().catch(() => ({ error: "응답을 읽지 못했습니다." }));
+    $("#rfqMsg").innerHTML = j.ok ? `출력소 ${j.sent}곳에 보냈어요 · <a target="_blank" href="${esc(j.url)}">손님 비교 화면</a>` : esc(j.error || "실패"); if (!j.ok) e.target.disabled = false; });
   $("#idJlc")?.addEventListener("click", async (e) => {
     if (cur.status !== "paid" && !confirm("아직 결제 완료가 아닌 문의입니다. 그래도 JLC 에 주문(결제 대기)을 만들까요?")) return;
     if (!confirm("JLC 에 진짜 주문(결제 대기)을 만듭니다. 결제는 JLC 사이트에서 직접 해야 합니다. 진행할까요?")) return;
@@ -1223,11 +1242,11 @@ const qf = $("#qf");
 async function qload(method, body) {
   const r = await fetch("/api/admin/quote", { method: method || "GET", credentials: "same-origin", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({})); if (!j.cfg) { $("#qfMsg").textContent = "서버 저장 공간이 연결되어 있지 않습니다."; return; } QC = { ...j.cfg, fxNow: j.fx && j.fx.rate };
-  for (const k of ["margin", "customs", "ship", "min", "days"]) qf[k].value = j.cfg[k]; qf.fx.value = j.cfg.fx || ""; qf.fxPad.value = j.cfg.fxPad || ""; qf.jlcLow.value = j.cfg.jlcLow || ""; for (const k of ["nylon", "metal", "color", "resin", "eng"]) qf["mg_" + k].value = (j.cfg.mg || {})[k] || ""; qf.on.checked = !!j.cfg.on; qfExample();
+  for (const k of ["margin", "customs", "ship", "min", "days"]) qf[k].value = j.cfg[k]; qf.fx.value = j.cfg.fx || ""; qf.fxPad.value = j.cfg.fxPad || ""; qf.jlcLow.value = j.cfg.jlcLow || ""; for (const k of ["nylon", "metal", "color", "resin", "eng"]) qf["mg_" + k].value = (j.cfg.mg || {})[k] || ""; qf.on.checked = !!j.cfg.on; qf.own.checked = !!j.cfg.own; qfExample();
   $("#qfFx").textContent = `지금 쓰는 환율: 1달러 = ${won(j.fx.rate)}원 (${j.fx.src === "manual" ? "직접 지정" : j.fx.src === "auto" ? "자동, 하루 두 번 갱신" : "예비값"})` + (j.keys ? "" : " · JLC 열쇠가 없어 제휴 생산 견적은 나오지 않습니다.");
   if (method === "PUT") $("#qfMsg").textContent = "저장했습니다. 바로 반영됩니다.";
 }
-qf.addEventListener("submit", (e) => { e.preventDefault(); qload("PUT", { on: qf.on.checked, margin: qf.margin.value, customs: qf.customs.value, ship: qf.ship.value, min: qf.min.value, fx: qf.fx.value, fxPad: qf.fxPad.value, days: qf.days.value, jlcLow: qf.jlcLow.value, mg: Object.fromEntries(["nylon", "metal", "color", "resin", "eng"].map((k) => [k, qf["mg_" + k].value])) }); });
+qf.addEventListener("submit", (e) => { e.preventDefault(); qload("PUT", { on: qf.on.checked, own: qf.own.checked, margin: qf.margin.value, customs: qf.customs.value, ship: qf.ship.value, min: qf.min.value, fx: qf.fx.value, fxPad: qf.fxPad.value, days: qf.days.value, jlcLow: qf.jlcLow.value, mg: Object.fromEntries(["nylon", "metal", "color", "resin", "eng"].map((k) => [k, qf["mg_" + k].value])) }); });
 // 지금 칸에 적힌 값으로 예시 계산 (서버 공식과 같음): 원가 10달러 + 배송 5달러, 관세는 JLC 가 따로 안 받는 경우
 function qfExample() {
   const fx0 = (QC && QC.fxNow) || 0, m = Math.max(1.5, +qf.margin.value || 1.5), cu = +qf.customs.value || 0, pad = +qf.fxPad.value || 0, min = +qf.min.value || 0;
@@ -1279,7 +1298,22 @@ $("#sload").addEventListener("click", stats);
 document.querySelectorAll("[data-tab=stats]").forEach((b) => b.addEventListener("click", stats));
 // ── 3D 도구 구독 ─────────────────────────────────────────
 const SUBN = { active: ["자동결제 이용 중", "good"], past_due: ["결제 재시도 중", "bad"], pass: ["30일 이용권", "good"], canceled: ["해지", ""], expired: ["만료", ""], never: ["구독 안 함", ""] };
-async function subs() {
+async function vens(put) { // 출력소 입점 (사장님 계정만)
+  const r = await fetch("/api/admin/vendors", put ? { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(put) } : { credentials: "same-origin" });
+  if (r.status === 403) { $("#venCard").hidden = true; return; }
+  const j = await r.json().catch(() => ({})); if (!j.rows) return;
+  $("#venSum").innerHTML = `<div><b>${j.active}</b><span>이용 중 출력소</span></div><div><b>${j.rows.length}</b><span>신청한 출력소</span></div><div><b>${won(j.rev)}원</b><span>이번 달 이용료</span></div><div><b>${j.kakao ? "켜짐" : "꺼짐"}</b><span>SENS 알림톡 열쇠</span></div><div><b>${j.sms ? "켜짐" : "꺼짐"}</b><span>문자 열쇠</span></div>`;
+  const ST = { active: "이용 중", past_due: "결제 재시도 중", canceled: "해지함", expired: "결제 실패로 끝남", "": "결제 전" };
+  $("#venRows").innerHTML = j.rows.map((v) => `<tr><td><b>${esc(v.name)}</b><br><span class="muted">${esc(v.ceo || "")} ${esc(v.biz || "")} · ${esc(v.login)}</span></td><td>${esc(v.region || "")}<br><span class="muted">${esc((v.equip || "").slice(0, 80))}</span></td>
+    <td>${esc(v.phone || "")}<br><span class="muted">${esc(v.email || "")}</span></td><td>${v.status === "off" ? '<b class="bad">멈춤</b>' : v.on ? "받는 중" : "꺼짐"} · ${ST[v.sub] || esc(v.sub)}${v.until ? ` (${esc(v.until)} 전날까지)` : ""}${v.err ? `<br><span class="bad">${esc(v.err)}</span>` : ""}</td>
+    <td>${esc(v.next || "-")}</td><td class="n">${v.pays}</td><td><button type="button" class="btn sm" data-ven="${esc(v.id)}" data-off="${v.status === "off" ? "" : "1"}">${v.status === "off" ? "다시 켜기" : "멈추기"}</button></td></tr>`).join("") || `<tr><td colspan="7" class="muted">아직 입점 신청한 출력소가 없습니다.</td></tr>`;
+  $("#venRows").querySelectorAll("[data-ven]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.off && !confirm("이 출력소의 이용을 멈출까요? 새 견적 요청을 받지 못합니다 (결제는 그대로 — 필요하면 토스에서 환불).")) return; vens({ id: b.dataset.ven, off: !!b.dataset.off }); }));
+  const NM = { new: "출력소에게: 새 견적 요청", bid: "손님에게: 출력소 견적 도착", pick: "출력소에게: 손님이 견적을 고름" };
+  $("#venTpl").innerHTML = Object.entries(j.texts).map(([k, t]) => `<div class="note" style="margin-top:10px"><b>${NM[k]}</b><pre style="white-space:pre-wrap;font:inherit;margin:6px 0">${esc(t.body)}</pre><p class="muted" style="margin:0">단추: ${esc(t.btn[0])} · 웹링크 ${esc(t.btn[1])}</p>
+    <label>템플릿 코드<input name="${k}" value="${esc(j.tpl[k] || "")}" maxlength="60"></label></div>`).join("") + `<div class="row" style="margin-top:12px"><button class="btn pri">코드 저장</button></div>`;
+  $("#venTpl").onsubmit = (e) => { e.preventDefault(); vens({ tpl: Object.fromEntries(new FormData($("#venTpl"))) }); };
+}
+async function subs() { vens().catch(() => {});
   const r = await fetch("/api/admin/subs", { credentials: "same-origin" }), j = await r.json().catch(() => ({}));
   if (!j.kv) { $("#subSum").innerHTML = ""; $("#subReady").textContent = "로그인 · 구독 정보를 담을 저장 공간(KV)이 아직 연결되어 있지 않습니다."; $("#subRows").innerHTML = $("#payRows").innerHTML = ""; return; }
   const rd = j.ready || {}, ok = (b) => (b ? "켜짐" : "준비 중");
