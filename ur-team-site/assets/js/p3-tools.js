@@ -998,12 +998,40 @@
       const todo = prow.filter((r) => r.ok);
       for (let i = 0; i < todo.length; i += 3) {
         await Promise.all(todo.slice(i, i + 3).map(async (r) => {
-          try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; if (!r.krw) r.ok = false; } catch (e) { r.ok = false; r.reason = ""; }
+          try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; r.fastOk = !!pr.fastOk; if (pr.days) r.days = pr.days + (EN ? " days" : "일"); if (!r.krw) r.ok = false; } catch (e) { r.ok = false; r.reason = ""; }
         }));
         draw(i + 3 < todo.length);
       }
+      const fr = await fastRows(prow.filter((r) => r.ok && r.krw > 0), q, qty); if (run !== qrun) return;
+      for (const f of fr) prow.splice(prow.indexOf(f.base) + 1, 0, f);
       draw(false);
     } catch (e) { if (run === qrun) { body.textContent = ""; body.appendChild(qtable(rows, false)); } }
+  }
+  // ── 빠른 제작(급행): 제휴 생산 중 싼 소재 3개까지 급행 가격을 한 줄씩 더 보여 준다 (보통보다 며칠 빨리 받는 대신 조금 더) ──
+  async function fastRows(list, q, qty) {
+    const top = list.filter((r) => r.fastOk && !r.fast).sort((a, b) => a.krw - b.krw).slice(0, 3), out = [];
+    await Promise.all(top.map(async (r) => {
+      try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, fast: 1, name: baseName, matName: r.label + " (fast)", page: location.pathname });
+        if (pr.krw > 0 && pr.days && firstDay(pr.days) < firstDay(r.days)) out.push({ ...r, base: r, fast: true, krw: pr.krw, how: r.how + (EN ? " · express" : " · 빠른 제작"), days: pr.days + (EN ? " days" : "일") }); } catch (e) {}
+    }));
+    return out;
+  }
+  // ── 수량별 개당 가격: 많이 맡길수록 개당 얼마인지 (유어팀 직접 출력은 브라우저 계산, 제휴 생산은 서버가 JLC 로 계산) ──
+  const TIERS = [1, 10, 50];
+  async function tierBox(own, partner, q) {
+    const wrap = d.createElement("div"); wrap.className = "cmp-tier";
+    const h = d.createElement("h3"); h.className = "cmp-h"; h.textContent = EN ? "Price per piece by quantity" : "수량을 늘리면 개당 얼마?"; wrap.appendChild(h);
+    const t = d.createElement("table"); t.className = "cmp-tier__t";
+    t.innerHTML = `<thead><tr><th scope="col">${EN ? "Option" : "선택지"}</th>${TIERS.map((n) => `<th scope="col" class="n">${n}${EN ? " pcs" : "개"}</th>`).join("")}</tr></thead><tbody></tbody>`;
+    const tb = t.querySelector("tbody"), line = (label, cells) => { const tr = d.createElement("tr"), th = d.createElement("th"); th.scope = "row"; th.textContent = label; tr.appendChild(th);
+      for (const c of cells) { const td = d.createElement("td"); td.className = "n"; td.textContent = c ? wonFmt(c) : "—"; tr.appendChild(td); } tb.appendChild(tr); return tr; };
+    if (own) line(`${own.label} · ${QL.own}`, TIERS.map((n) => { const r = ownRows(n).find((x) => x.label === own.label); return r ? Math.round(r.krw / n / 10) * 10 : 0; }));
+    const pr = partner ? line(`${partner.label} · ${partner.how}`, TIERS.map(() => 0)) : null;
+    wrap.appendChild(t);
+    const p = d.createElement("p"); p.className = "tl__small"; p.textContent = EN ? "Per-piece price incl. shipping and duties. Bigger batches share the shipping." : "개당 가격 (배송 · 관부가세 포함). 많이 맡기면 배송비를 나눠 개당 값이 내려갑니다."; wrap.appendChild(p);
+    if (pr && q) post("/api/quote/price", { id: q, mat: partner.o.mat, color: partner.o.color, tiers: TIERS, name: baseName, matName: partner.label + " (tiers)", page: location.pathname }).then((j) => {
+      (j.tiers || []).forEach((x) => { const i = TIERS.indexOf(x.qty); if (i >= 0) pr.children[i + 1].textContent = wonFmt(Math.round(x.unit / 10) * 10); }); }).catch(() => {});
+    return wrap;
   }
   // ── 견적 비교 (/3d-printing/price/): 실제로 하는 일을 단계별로 보여 주고, 가장 싼 · 빠른 · 추천 선택을 고른다 ──
   // 비교 대상은 다른 업체가 아니라 유어팀의 선택지(직접 출력 장비 · 제휴 공장 소재 · 배송 경로)다 — 화면 문구도 그대로 말한다
@@ -1039,11 +1067,12 @@
         partner = opts.map((o) => ({ label: o.name + (o.colorName ? ` · ${o.colorName}` : ""), how: QL.partner + (o.process ? ` · ${o.process}` : ""), days: (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, o, fid: q.id }));
         for (let i = 0; i < partner.length; i += 3) {
           await Promise.all(partner.slice(i, i + 3).map(async (r) => {
-            try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; if (pr.days) r.days = pr.days + (EN ? " days" : "일"); } catch (e) { r.krw = 0; }
+            try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; r.fastOk = !!pr.fastOk; if (pr.days) r.days = pr.days + (EN ? " days" : "일"); } catch (e) { r.krw = 0; }
           }));
           if (run !== qrun) return;
         }
         partner = partner.filter((r) => r.krw > 0);
+        partner = partner.concat(await fastRows(partner, q, qty)); if (run !== qrun) return;
       } catch (e) { partner = []; }
     } else if (!(await step(3, ""))) return;
     if (!(await step(4, partner.length ? (EN ? `${partner.length} prices` : `가격 ${partner.length}개`) : ""))) return;
@@ -1075,6 +1104,9 @@
         cards.appendChild(c);
       }
       box.appendChild(cards);
+      const cheapP = partner.filter((r) => !r.fast).reduce((a, b) => (!a || b.krw < a.krw ? b : a), null);
+      if (own.length || cheapP) box.appendChild(await tierBox(own.length ? pick : null, cheapP, cheapP && cheapP.fid));
+      if (run !== qrun) return;
       const h = d.createElement("h3"); h.className = "cmp-h"; h.textContent = CL.all; box.appendChild(h);
       box.appendChild(qtable(all.sort((a, b) => a.krw - b.krw), false));
       const tb = box.querySelector(".tl__qt"); if (tb) tb.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => beacon("lead")));
@@ -1101,7 +1133,8 @@
         btn.disabled = true; msg.textContent = "주문서를 만드는 중…";
         try {
           const fd = new FormData(fm); fd.set("item", `${baseName} · ${x.r.label} (${x.r.how})`); fd.set("qty", x.qty); fd.set("krw", x.r.krw); fd.set("kind", x.r.own ? "own" : "jlc"); fd.set("page", location.pathname);
-          if (!x.r.own && x.r.o) { fd.set("fid", x.r.fid || ""); fd.set("mat", x.r.o.mat || ""); fd.set("color", x.r.o.color || ""); }
+          if (!x.r.own && x.r.o) { fd.set("fid", x.r.fid || ""); fd.set("mat", x.r.o.mat || ""); fd.set("color", x.r.o.color || ""); if (x.r.fast) fd.set("fast", "1"); }
+          else if (qcache.id) fd.set("fid", qcache.id); // 직접 출력도 자동 파일 검사(크기 · 만들 수 있는지)를 붙인다
           try { const on = chosen(); if (on.length) fd.set("file", await W["3mf"](on, baseName), safe(baseName) + ".3mf"); } catch (er) {}
           const j = await (await fetch("/api/p3/instant", { method: "POST", body: fd })).json();
           if (j.ok && j.url) { window.gtag && gtag("event", "p3_pay_start", { value: x.r.krw, currency: "KRW" }); location.href = j.url; return; }

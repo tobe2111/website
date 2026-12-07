@@ -285,6 +285,7 @@ async function admin(req, env, url) {
       const n = (v) => Math.max(0, Math.min(100000, Math.round((+v || 0) * 100) / 100)), e = { usd: n(b.ext.usd), ship: n(b.ext.ship), no: String(b.ext.no || "").replace(/[^\w-]/g, "").slice(0, 40),
         stage: EXT_STAGE[b.ext.stage] ? b.ext.stage : "", carrier: INTL[b.ext.carrier] ? b.ext.carrier : "", track: String(b.ext.track || "").replace(/[^\w-]/g, "").slice(0, 40), eta: /^\d{4}-\d{2}-\d{2}$/.test(b.ext.eta || "") ? b.ext.eta : "" };
       const j = jlcClean(b.ext); if (j.krw) e.krw = j.krw; if (j.duty) e.duty = j.duty; if (j.cvat) e.cvat = j.cvat; e.v = j.v; if (j.dom) { e.dom = 1; e.ev = j.ev; }
+      const o = L.ext || {}; if (o.no && o.no === e.no) for (const k of ["jst", "jstAt", "sent", "sent2", "lateTold", "gone", "auto"]) if (o[k]) e[k] = o[k]; // 자동 추적이 적은 값은 지키기
       L.ext = e.usd || e.ship || e.no || e.stage || e.track ? e : null;
       if (L.ext && e.no) L.book = await jlcBook(env, kv, "lead:" + id, { ...j, no: e.no }, { biz: "3D프린팅", what: "문의 " + (L.name || "") }).catch(() => null) || L.book; // 장부 매입 자동 기록
     }
@@ -613,12 +614,15 @@ const jlcShipTo = (env) => ({ country: "KR", state: "Seoul", city: "Seoul", post
   taxVat: String(env.JLC_TAX_ID || "4790902930").replace(/[^\w]/g, "") });
 // ── JLC 3D 가격 한 번 계산: 소재 · 색 · 수량 → { usd 제작비(전체), ship 배송 + 수수료 + DDP 관세, dutyIn, del 납기, express } ──
 const JLC_ODD_SHIP = /^CAUPS$/i;
-async function jlcPrice(env, id, matId, colorId, qty) {
+async function jlcPrice(env, id, matId, colorId, qty, fast = false) {
   const fr = await jlc(env, TDP.result, { fileAccessId: id }), fd = dataOf(fr) || {};
   const mat = (fd.threeDimensionsMaterials || []).find((m) => String(m.materialAccessId) === String(matId || ""));
   if (!mat) return { ok: false, msg: "material" };
   const dels = (mat.materialDeliveryVOList || []).filter((x) => x.openFlag !== false);
-  const del = dels.find((x) => x.deliveryType === 2) || dels.sort((a, c) => (a.price || 0) - (c.price || 0))[0]; // 보통 납기(가장 싼 쪽)
+  const norm = dels.find((x) => x.deliveryType === 2) || [...dels].sort((a, c) => (a.price || 0) - (c.price || 0))[0]; // 보통 납기(가장 싼 쪽)
+  const quick = [...dels].filter((x) => +x.deliveryDate > 0 && norm && +x.deliveryDate < +norm.deliveryDate).sort((a, c) => a.deliveryDate - c.deliveryDate)[0]; // 빠른 제작(급행)
+  if (fast && !quick) return { ok: false, msg: "fast" };
+  const del = fast ? quick : norm;
   const color = String(colorId || "") || String(((mat.materialColorList || [])[0] || {}).materialColorAccessId || "");
   const body = { fileAccessId: id, fileName: String(fd.fileName || "model.stl"), itemName: String(fd.fileName || "model").slice(0, 80), itemCount: qty,
     materialAccessId: String(mat.materialAccessId), materialColorAccessId: color, materialDeliveryAccessId: String((del && del.materialDeliveryAccessId) || ""), modelAccessId: String(fd.modelAccessId || ""),
@@ -631,7 +635,7 @@ async function jlcPrice(env, id, matId, colorId, qty) {
   const cost = (e) => (+e.shippingMoney || 0) + (+e.serviceChargeMoney || 0) + (e.taxIncluded ? +e.taxIncludedMoney || 0 : 0) + (+e.remoteAreaShippingFee || 0);
   const best = ex.sort((a, c) => cost(a) - cost(c))[0];
   if (!(usd > 0)) return { ok: false, why: jlcWhy(r) };
-  return { ok: true, usd, ship: best ? cost(best) : null, dutyIn: !!(best && best.taxIncluded), del, express: best ? `${best.expressFullName || best.expressName || ""} ${best.expressDate || ""}`.trim() : "", weight: +d.tdpTotalWeight || 0, name: mat.materialName };
+  return { ok: true, usd, ship: best ? cost(best) : null, dutyIn: !!(best && best.taxIncluded), del, fastOk: !!quick, express: best ? `${best.expressFullName || best.expressName || ""} ${best.expressDate || ""}`.trim() : "", weight: +d.tdpTotalWeight || 0, name: mat.materialName };
 }
 // 실제 원가(마진 없음) 원화로: 관리자 '원가 받기' · 자동 원가 계산 공용
 async function jlcCostKrw(env, jp, qty) {
@@ -689,6 +693,38 @@ async function costAuto(env, budget = 12, now = Date.now(), only = "") {
   }
   return out;
 }
+// ── 소재 페이지 '예상 가격 예시' 자동 갱신 (매주): 30mm 정육면체 1개를 JLC 에 올려 나일론 · 금속의 손님 가격(마진 · 배송 · 관부가세 포함)을 받는다 ──
+// 투명 레진은 유어팀 직접 출력이라 관리자 그램당 단가로 같은 정육면체를 계산. 결과 KV p3:from → GET /api/p3/from → 페이지의 [data-from] 칸.
+const FROM_MM = 30, FROM_AGE = 7 * 864e5, FROM_TECH = { nylon: /^(SLS|MJF)/i, metal: /^SLM/i };
+function cubeStl(a) { // 정육면체 바이너리 STL (삼각형 12개)
+  const v = [[0,0,0],[a,0,0],[a,a,0],[0,a,0],[0,0,a],[a,0,a],[a,a,a],[0,a,a]], f = [[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]];
+  const buf = new ArrayBuffer(84 + f.length * 50), dv = new DataView(buf); dv.setUint32(80, f.length, true);
+  f.forEach((t, i) => { let o = 84 + i * 50 + 12; for (const k of t) for (const c of v[k]) { dv.setFloat32(o, c, true); o += 4; } });
+  return buf;
+}
+async function p3FromAuto(env, now = Date.now()) {
+  const kv = store(env); if (!kv || !jlcKeys(env)) return "off";
+  const s = (await kv.get("p3:from", "json")) || {};
+  if (s.st === "ok" && now - (s.at || 0) < FROM_AGE) return "fresh";
+  if (s.st !== "up" || now - (s.upAt || 0) > 864e5) {
+    const r = await jlc(env, TDP.upload, { file: new Blob([cubeStl(FROM_MM)]), name: `cube-${FROM_MM}mm.stl`, meta: {} }), dd = dataOf(r), msg = r && r.data && r.data.message;
+    const id = (typeof dd === "string" || typeof dd === "number") ? dd : pick(dd || {}, /fileAccessId|accessId|fileId/i) ?? (/^\d{6,}$/.test(String(msg || "")) ? msg : null);
+    if (!id) return { error: "upload " + (jlcWhy(r).msg || "") };
+    await kv.put("p3:from", JSON.stringify({ ...s, st: "up", fid: String(id), upAt: now })); return "up";
+  }
+  const r = await jlc(env, TDP.result, { fileAccessId: s.fid }), d = dataOf(r) || {};
+  if (!okOf(r)) return { error: "result " + (jlcWhy(r).msg || "") };
+  if (d.finishFlag === false || !Array.isArray(d.threeDimensionsMaterials)) return "wait";
+  const cfg = await quoteCfg(env), fx = await fxRate(env, cfg), out = { st: "ok", at: now, fid: s.fid, mm: FROM_MM };
+  for (const [g, re] of Object.entries(FROM_TECH)) {
+    const ms = d.threeDimensionsMaterials.filter((m) => re.test(String(m.materialTechnicsName || "")) && m.enableFlag !== false && !m.unableReason && !JLC_SKIP.test(String(m.materialName || "")));
+    let best = null;
+    for (const m of ms.slice(0, 6)) { const jp = await jlcPrice(env, s.fid, m.materialAccessId, "", 1).catch(() => ({ ok: false })); if (!jp.ok) continue;
+      const krw = toKrw(jp.usd, jp.ship ?? cfg.ship, jp.dutyIn ? { ...cfg, customs: 0 } : cfg, fx.rate); if (!best || krw < best.krw) best = { krw, name: m.materialName }; }
+    if (best) out[g] = best; else if (s[g]) out[g] = s[g];
+  }
+  await kv.put("p3:from", JSON.stringify(out)); return { nylon: out.nylon && out.nylon.krw, metal: out.metal && out.metal.krw };
+}
 // JLC 선불 잔액이 기준($, 즉시 견적 설정 jlcLow · 기본 50) 아래로 내려가는 순간 한 번 알림 (매일 정기 작업)
 async function jlcBalWatch(env) {
   const kv = store(env); if (!kv || !jlcKeys(env)) return "off";
@@ -739,15 +775,20 @@ async function quote(req, env, url) {
   }
   if (p === "/api/quote/price") {
     if (!quoteLimit(req, 200)) return QJ({ error: "busy" }, 429);
-    const qty = Math.min(1000, Math.max(1, Math.round(+b.qty || 1)));
-    const jp = await jlcPrice(env, id, b.mat, b.color, qty);
+    const qty = Math.min(1000, Math.max(1, Math.round(+b.qty || 1))), fast = !!b.fast, fx = await fxRate(env, cfg);
+    const won = (jp) => toKrw(jp.usd, jp.ship ?? cfg.ship, jp.dutyIn ? { ...cfg, customs: 0 } : cfg, fx.rate);
+    if (Array.isArray(b.tiers)) { // 수량별 개당 가격 (1 · 10 · 50 등, 최대 4개) — 같은 소재로 수량만 바꿔 계산
+      const qs = [...new Set(b.tiers.map((n) => Math.min(1000, Math.max(1, Math.round(+n || 1)))))].slice(0, 4);
+      const out = await Promise.all(qs.map(async (n) => { const jp = await jlcPrice(env, id, b.mat, b.color, n, fast).catch(() => ({ ok: false })); if (!jp.ok) return null; const k = won(jp); return { qty: n, krw: k, unit: Math.round(k / n) }; }));
+      return QJ({ tiers: out.filter(Boolean) });
+    }
+    const jp = await jlcPrice(env, id, b.mat, b.color, qty, fast);
     if (!jp.ok) return QJ({ error: "price", ...(jp.why || { msg: jp.msg }) }, 424);
-    const { usd, dutyIn, del } = jp, ship = jp.ship ?? cfg.ship;
-    const fx = await fxRate(env, cfg), krw = toKrw(usd, ship, dutyIn ? { ...cfg, customs: 0 } : cfg, fx.rate);
+    const { usd, dutyIn, del } = jp, ship = jp.ship ?? cfg.ship, krw = won(jp);
     const kv = store(env);
     if (kv) { try { await kv.put(`q:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify({ at: Date.now(), name: String(b.name || "").slice(0, 80), mat: String(b.matName || "").slice(0, 80), qty, usd, ship, fx: fx.rate, krw, page: String(b.page || "").slice(0, 90) }), { expirationTtl: 180 * 86400 }); } catch {} }
     const days = del && del.deliveryDate ? `${Math.ceil(del.deliveryDate / 24) + 5}~${Math.ceil(del.deliveryDate / 24) + 10}` : cfg.days; // 제작 시간 + 국제 배송 · 통관 여유
-    return QJ({ krw, qty, days });
+    return QJ({ krw, qty, days, fast, fastOk: jp.fastOk });
   }
   return QJ({ error: "path" }, 404);
 }
@@ -844,7 +885,7 @@ async function p3Instant(req, env, url) {
   let krw = Math.round(+f.get("krw") || 0);
   if (kind === "jlc") { // 제휴 생산: 서버가 다시 계산 (브라우저 값을 믿지 않음)
     const cfg = await quoteCfg(env); if (!(cfg.on && jlcKeys(env))) return J({ ok: false, message: "제휴 생산 바로 결제는 지금 쓸 수 없어요. 상담으로 문의해 주세요." });
-    const jp = await jlcPrice(env, S("fid", 60), S("mat", 60), S("color", 60), qty);
+    const jp = await jlcPrice(env, S("fid", 60), S("mat", 60), S("color", 60), qty, S("fast", 2) === "1");
     if (!jp.ok) return J({ ok: false, message: "가격을 다시 확인하지 못했어요. 상담으로 문의해 주세요." });
     const fx = await fxRate(env, cfg); krw = toKrw(jp.usd, jp.ship ?? cfg.ship, jp.dutyIn ? { ...cfg, customs: 0 } : cfg, fx.rate);
   } else {
@@ -854,6 +895,9 @@ async function p3Instant(req, env, url) {
   const id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
   const lead = { status: "new", at: now, notes: "", name, phone, email, funnel: "instant-pay", page: S("page", 120) || "/3d-printing/price/",
     message: `[바로 결제] ${item} · ${qty}개 · ${won0(krw)}원 (${kind === "jlc" ? "제휴 생산, 서버 재계산" : "유어팀 직접 출력, 자동 견적"})` };
+  if (S("fast", 2) === "1") lead.message += " · 빠른 제작";
+  const chk = await jlcFileCheck(env, S("fid", 60), S("mat", 60)).catch(() => null); // 자동 파일 검사 (JLC 분석 결과)
+  if (chk) { lead.check = chk; lead.notes = `[자동 파일 검사] ${chk.text}`; }
   const file = f.get("file");
   if (file instanceof Blob && file.size > 0 && file.size <= (env.FILES ? vfMax(env) : 5 * 1024 * 1024)) {
     lead.file = { name: String(file.name || "model.3mf").slice(0, 120), size: file.size, type: file.type || "" };
@@ -865,8 +909,20 @@ async function p3Instant(req, env, url) {
   lead.qdoc = qid; lead.quotedAt = now; lead.amount = krw; lead.status = "quoted";
   await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
   await kv.put("qdoc:" + qid, JSON.stringify(q), { expirationTtl: LEAD_TTL }); await kv.put("qno:" + q.no, qid, { expirationTtl: LEAD_TTL });
-  await ownerAlert(env, `바로 결제 주문서 ${q.no} ${name} ${won0(krw)}원 · ${item.slice(0, 50)} (결제 전) · ur-team.com/admin/#inbox`).catch(() => {});
+  await ownerAlert(env, `바로 결제 주문서 ${q.no} ${name} ${won0(krw)}원 · ${item.slice(0, 50)} (결제 전)${chk ? ` · 파일 ${chk.ok ? "이상 없음" : "확인 필요"}${chk.size ? " " + chk.size : ""}` : ""} · ur-team.com/admin/#inbox`).catch(() => {});
   return J({ ok: true, url: "/q/" + qid, no: q.no });
+}
+// 바로 결제 주문에 붙이는 자동 파일 검사: 견적 때 JLC 에 올린 모델의 분석 결과(크기 · 만들 수 있는 소재 수 · 고른 소재가 안 되는 이유)
+// 결제 뒤 사장님이 파일을 열기 전에 '그대로 만들 수 있는지'를 먼저 본다. 읽기만 한다(돈이 나가지 않음).
+async function jlcFileCheck(env, fid, matId) {
+  if (!fid || !jlcKeys(env)) return null;
+  const r = await jlc(env, TDP.result, { fileAccessId: fid }), d = dataOf(r) || {}; if (!okOf(r) || !Array.isArray(d.threeDimensionsMaterials)) return null;
+  const ms = d.threeDimensionsMaterials, ok = ms.filter((m) => m.enableFlag !== false && !m.unableReason), mine = matId ? ms.find((m) => String(m.materialAccessId) === String(matId)) : null;
+  const mm = (v) => Math.round((+v || 0) * 10) / 10, size = d.sizeX ? `${mm(d.sizeX)}×${mm(d.sizeY)}×${mm(d.sizeZ)}mm` : "";
+  const why = mine && (mine.enableFlag === false || mine.unableReason) ? String(mine.unableReason || "만들 수 없음").slice(0, 120) : "";
+  const fine = mine ? !why : ok.length > 0;
+  return { ok: fine, size, mats: ok.length, of: ms.length, why, file: String(d.fileName || "").slice(0, 80),
+    text: `${fine ? "이상 없음" : "확인 필요"}${size ? ` · 크기 ${size}` : ""} · 만들 수 있는 소재 ${ok.length}/${ms.length}가지${mine ? ` · 고른 소재 ${mine.materialName}${why ? ` 안 됨(${why})` : " 가능"}` : ""}` };
 }
 const won0 = (n) => Math.round(n || 0).toLocaleString("ko-KR");
 const h = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -1601,7 +1657,7 @@ async function toolGate(req, env, url) {
       try { out.jlcAuto = await jlcAuto(env, now); } catch { out.jlcAuto = "error"; } // JLC 발주 준비 알림 · JLC 금액 · 진행 반영
       try { out.tax = await taxAuto(env, now); } catch { out.tax = "error"; } // 세금 마감 알림 · 토스 수수료 장부 기록 · 토스 ↔ 장부 대조
       try { out.backup = await bkAuto(env, now); } catch { out.backup = "error"; } // 매주 자동 백업
-      try { out.costAuto = await costAuto(env, 12, now); } catch { out.costAuto = "error"; }
+      try { out.costAuto = await costAuto(env, 12, now); } catch { out.costAuto = "error"; } try { out.p3From = await p3FromAuto(env, now); } catch { out.p3From = "error"; } // 소재 페이지 예상 가격 예시 (매주)
       try { out.jlcBal = await jlcBalWatch(env); } catch { out.jlcBal = "error"; } // JLC 잔액 부족 알림 // 브랜드 원가 자동 계산 (보관함 모델 · 7일마다)
       await cronWatch(env, out, now).catch(() => {}); // 2번 연속 실패하면 알림
       if (out.skipped) return tgJ(out);
@@ -2225,7 +2281,8 @@ async function jlcAuto(env, now = Date.now()) {
   if (!env.JLC_APP_ID || !env.JLC_SECRET_KEY) return out;
   const want = []; for (const o of orders) for (const f of o.fabs || []) if (isJlc(f.v) && !f.dom && f.no && !f.gone) want.push([o, f]);
   const waiting = orders.filter((o) => o.src === "shop" && o.paidAt && ["paid", "making"].includes(o.status) && !(o.fabs && o.fabs.length) && !o.fab && !o.track);
-  if (!want.length && !waiting.length) return out;
+  const leads = (await listJson(kv, "lead:", 500)).filter((l) => l.ext && l.ext.no && isJlc(l.ext.v) && !l.ext.dom && !l.ext.gone && !l.ext.sent2 && !["done", "lost", "canceled"].includes(l.status));
+  if (!want.length && !waiting.length && !leads.length) return out;
   const map = {}, batches = []; // JLC 주문 번호 · 묶음 번호 → 주문들
   for (let pg = 1; pg <= 5; pg++) {
     const r = await jlc(env, TDP.orders, { currentPage: pg, pageRows: 20 }), d = dataOf(r) || {};
@@ -2288,6 +2345,48 @@ async function jlcAuto(env, now = Date.now()) {
     if (ch) touched.set(o.id, o);
   }
   for (const [id, o] of touched) { const { id: _, ...v } = o; await shopSave(kv, id, v); }
+  if (leads.length) out.leads = await jlcLeadSync(env, kv, leads, map, now, calls).catch(() => "error");
+  return out;
+}
+// ⑤ 3D 의뢰(문의함) 외주 주문 자동 추적: 사장님이 문의의 '외주 생산 (JLC)'에 JLC 주문 번호(D… 또는 W…)만 넣으면
+//    실제 금액 → 장부 매입 · $400 누적, 진행 단계 → 손님 주문 조회 '해외 공장 제작 중', JLC 출발 → 국제 송장 · 도착 예정일 '국제 배송 중',
+//    JLC 가 약속한 제작 시간보다 2일 넘게 늦으면 사장님께 한 번 알린다. 돈이 나가는 일은 하지 않는다(읽기만).
+const INTL_OF = (s) => (/dhl/i.test(s) ? "dhl" : /fedex/i.test(s) ? "fedex" : /ups/i.test(s) ? "ups" : /ems|post/i.test(s) ? "ems" : s ? "other" : "");
+async function jlcLeadSync(env, kv, leads, map, now = Date.now(), calls = 0) {
+  const out = { n: 0, synced: 0, sent: 0, late: 0 };
+  for (const L of leads) {
+    const x = L.ext, rows = map[x.no]; if (!rows || !rows.length) continue; out.n++;
+    let ch = false; const r2 = (v) => Math.round(v * 100) / 100;
+    const usd = r2(rows.reduce((t, r) => t + (+r.productFee || 0), 0)), ship = r2(rows.reduce((t, r) => t + (+r.shippingCharge || 0) + (+r.tariffChargesMoney || 0), 0));
+    if (usd > 0 && (Math.abs((x.usd || 0) - usd) > 0.009 || Math.abs((x.ship || 0) - ship) > 0.009)) {
+      x.usd = usd; x.ship = ship; x.auto = now; ch = true; out.synced++;
+      L.book = await jlcBook(env, kv, "lead:" + L.id, { ...jlcClean(x), no: x.no }, { biz: "3D프린팅", what: "문의 " + (L.name || "") }).catch(() => null) || L.book; }
+    if (rows.some((r) => r.payStatus && r.payStatus !== "paySuccess" || r.closeReason)) { x.jst = "JLC 취소 · 환불 확인 필요"; x.gone = 1; ch = true; }
+    else if (!x.sent && calls < 30) {
+      let low = 99, name = "";
+      for (const r of rows) { const pr = await jlc(env, TDP.progress, { orderNo: r.orderNo }), steps = dataOf(pr); calls++;
+        const last = Array.isArray(steps) && steps.length ? steps.reduce((a, b) => (+b.progress > +a.progress ? b : a)) : null;
+        const p = last ? +last.progress : -1; if (p < low) { low = p; name = last ? last.progressName : ""; } }
+      const jst = low >= JLC_GO ? "JLC 출발" : name ? "JLC " + name : "JLC 접수";
+      if (jst !== x.jst) { x.jst = jst; x.jstAt = now; ch = true; }
+      if (low < JLC_GO && x.stage !== "factory" && !x.stage) { x.stage = "factory"; ch = true; }
+      if (["quoted", "paid"].includes(L.status) && low >= 0) { L.status = "making"; ch = true; }
+      if (low >= JLC_GO) { // 출발: 국제 송장 · 배송사 · 도착 예정일
+        x.sent = now; x.stage = "intl"; ch = true; out.sent++;
+        const bn = rows[0].batchNum, dr = bn ? await jlc(env, TDP.detail, { batchNum: bn }) : null, d = dataOf(dr) || {}; calls++;
+        const t = (d.tdpOrderDetail || []).find((r) => r.expressNo) || (d.tdpOrderDetail || [])[0] || {};
+        if (t.expressNo && !x.track) x.track = String(t.expressNo).replace(/[^\w-]/g, "").slice(0, 40);
+        if (!x.carrier) x.carrier = INTL_OF(t.freightModeName || "");
+        if (!x.eta) x.eta = kday(now + 6 * 864e5); // JLC → 한국 보통 4~7일
+        await ownerAlert(env, `JLC ${x.no} 출발했어요 (3D 의뢰 · ${L.name || ""})${x.track ? ` 국제 송장 ${x.track}` : ""} — 손님 주문 조회에 '국제 배송 중'으로 저절로 보여요`).catch(() => {});
+      }
+      const due = Math.max(...rows.map((r) => +r.deliveryTime || 0)); // JLC 가 약속한 출발 시각
+      if (low < JLC_GO && due > 0 && now > due + 2 * 864e5 && !x.lateTold) { x.lateTold = now; ch = true; out.late++;
+        await ownerAlert(env, `JLC ${x.no} 이(가) 약속보다 2일 넘게 늦어요 (3D 의뢰 · ${L.name || ""}, 지금 '${name || "접수"}') — 손님께 미리 연락하면 좋아요`).catch(() => {}); }
+    }
+    if (x.sent && !x.sent2 && L.ship && L.ship.no) { x.sent2 = now; ch = true; } // 국내 송장까지 들어가면 추적 끝
+    if (ch) { L.ext = x; L.updatedAt = now; const { id, ...v } = L; await kv.put("lead:" + id, JSON.stringify(v), { expirationTtl: LEAD_TTL }); }
+  }
   return out;
 }
 
@@ -2905,7 +3004,7 @@ export default {
       const R = (o, status) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
       if (!env.CRON_KEY) return R({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
       if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return R({ error: "key" }, 401);
-      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
+      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
     if (url.pathname === "/api/shop/resume") { try { return await shopResume(req, env, url); } catch { return J({ ok: false }); } }
     if (url.pathname === "/api/shop/naver.tsv") { try { return await shopNaver(env, url); } catch { return new Response("feed error", { status: 500 }); } }
     if (url.pathname === "/api/shop/coupon") { try { return await shopCoupon(req, env, url); } catch { return J({ ok: false, message: "쿠폰을 확인하지 못했어요." }); } }
@@ -2935,6 +3034,13 @@ export default {
       const kv = store(env); let pr = {};
       if (kv) { try { pr = (await kv.get("admin:price", "json")) || {}; } catch {} }
       return J(pr, "public, max-age=300");
+    }
+    if (url.pathname === "/api/p3/from") { // 소재 페이지 예상 가격 예시 (30mm 정육면체 1개, 매주 자동 갱신)
+      const kv = store(env); let F = {}, pr = {}; const cfg = await quoteCfg(env);
+      if (kv) { try { F = (await kv.get("p3:from", "json")) || {}; pr = (await kv.get("admin:price", "json")) || {}; } catch {} }
+      const a = FROM_MM, shell = Math.min(a ** 3, 6 * a * a * 2) / 1000, rp = +pr.resin || 0; // 레진: 겉 2mm 껍데기 무게 × 관리자 단가 (견적 계산기와 같은 식)
+      const resin = rp > 0 ? Math.max(+pr.min || 0, Math.round((shell * 1.12 * rp) / 100) * 100) : 0, on = cfg.on && jlcKeys(env);
+      return J({ mm: a, at: F.at || 0, nylon: on && F.nylon ? F.nylon.krw : 0, metal: on && F.metal ? F.metal.krw : 0, resin }, "public, max-age=600");
     }
     if (url.pathname === "/api/p3/instant" && req.method === "POST") { try { return await p3Instant(req, env, url); } catch { return J({ ok: false, message: "주문서를 만들지 못했어요. 잠시 뒤 다시 시도하거나 상담으로 문의해 주세요." }); } }
     if (url.pathname === "/api/p3/review" && req.method === "POST") { try { return await p3Review(req, env); } catch { return J({ ok: false, message: "후기를 저장하지 못했어요." }); } } // 3D 의뢰 후기 [p3-review]

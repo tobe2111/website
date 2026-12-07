@@ -922,6 +922,17 @@
     document.readyState === "complete" ? go() : addEventListener("load", go, { once: true });
   })();
 
+  // 특수 소재 페이지: 예상 가격 예시 (30mm 정육면체 1개, 서버가 매주 자동 갱신) — 값이 없으면 칸을 숨긴 채 둔다
+  d.querySelectorAll("[data-from]").forEach((el) => {
+    fetch("/api/p3/from").then((r) => r.ok ? r.json() : {}).then((j) => {
+      const v = +j[el.dataset.from] || 0; if (!v) return; const en = d.documentElement.lang === "en", mm = j.mm || 30;
+      const own = el.dataset.from === "resin", t = j.at ? new Date(j.at) : null, day = t && !own ? `${t.getMonth() + 1}/${t.getDate()}` : "";
+      const inc = own ? (en ? "printed in-house" : "유어팀 직접 출력 기준") : (en ? `shipping and duties included${day ? ", updated " + day : ""}` : `배송 · 관부가세 포함${day ? ` · ${day} 자동 갱신` : ""}`);
+      el.textContent = en ? `Example: one ${mm} mm cube ≈ ₩${v.toLocaleString("en-US")} (${inc}). Use the price check for your own file.`
+        : `예상 가격 예시: ${mm}mm 정육면체 1개 약 ${v.toLocaleString("ko-KR")}원 (${inc}). 내 파일 가격은 '가격 비교하기'에서 바로 나옵니다.`;
+      el.hidden = false;
+    }).catch(() => {});
+  });
   // 특수 소재 페이지 등: data-prefill 단추를 누르면 견적 문의서의 '만들 물건' 칸을 미리 채운다
   d.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("[data-prefill]"); if (!a) return;
     try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = a.dataset.prefill; sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (er) {} });
