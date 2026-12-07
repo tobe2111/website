@@ -169,7 +169,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"] };
+      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"] };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -350,6 +350,7 @@ async function admin(req, env, url) {
     if (!/^\/[\w\/.?=&-]{1,200}$/.test(b.path)) return J({ error: "주소 형식이 맞지 않습니다." });
     try { return J(await jlc(env, b.path, b.body ?? {})); } catch (e) { return J({ error: String(e && e.message || e) }); }
   }
+  if (p === "/api/admin/jlcorder") return jlcOrderApi(req, env, store(env));
   if (p === "/api/admin/alert") { // 휴대폰 알림 설정 상태 · 시험 발송 (사장님 계정만)
     if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
     const c = alertCfg(env);
@@ -516,27 +517,6 @@ function pick(o, re, depth = 0) {
   for (const [k, v] of Object.entries(o)) if (re.test(k) && (typeof v === "string" || typeof v === "number")) return v;
   for (const v of Object.values(o)) { const x = pick(v, re, depth + 1); if (x !== undefined) return x; }
 }
-function findList(o, re, depth = 0) {
-  if (!o || typeof o !== "object" || depth > 5) return null;
-  if (Array.isArray(o) && o.length && typeof o[0] === "object" && Object.keys(o[0]).some((k) => re.test(k))) return o;
-  for (const v of Object.values(o)) { const x = findList(v, re, depth + 1); if (x) return x; }
-  return null;
-}
-function normOptions(raw) {
-  const d = dataOf(raw) || {}, mats = findList(d, /material/i) || [];
-  const status = String(pick(d, /status|state/i) ?? "");
-  const opts = mats.map((m) => {
-    const colors = findList(m, /color/i) || [];
-    const c0 = colors[0] || {};
-    const reason = m.reason || m.unavailableReason || m.disableReason || m.notSupportReason || "";
-    const usable = m.available ?? m.usable ?? m.enable ?? m.isAvailable ?? !reason;
-    return { mat: String(m.materialAccessId ?? m.accessId ?? m.materialId ?? m.id ?? ""), name: String(m.materialName ?? m.name ?? m.material ?? ""),
-      process: String(m.processName ?? m.process ?? m.craft ?? ""), color: String(c0.materialColorAccessId ?? c0.colorAccessId ?? c0.accessId ?? c0.id ?? ""),
-      colorName: String(c0.colorName ?? c0.name ?? ""), ok: !!usable, reason: String(reason || "") };
-  }).filter((o) => o.mat && o.name);
-  const done = opts.length > 0 || /fail|error|success|finish|done|complete/i.test(status);
-  return { done, failed: /fail|error/i.test(status) && !opts.length, options: opts };
-}
 const qhits = new Map();
 function quoteLimit(req, n) { // 같은 곳에서 한 시간에 n 번까지
   const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (qhits.get(ip) || []).filter((x) => now - x < 3600e3);
@@ -552,8 +532,10 @@ async function quote(req, env, url) {
     if (!quoteLimit(req, 30)) return QJ({ error: "busy" }, 429);
     const f = await req.formData().catch(() => null), file = f && f.get("file");
     if (!(file instanceof Blob) || file.size > 30 * 1024 * 1024) return QJ({ error: "file" }, 400);
-    const r = await jlc(env, TDP.upload, { file, name: (f.get("name") || "model.stl").toString().slice(0, 80), meta: {} });
-    const id = pick(dataOf(r) || {}, /fileAccessId|accessId|fileId/i);
+    const name = ((f.get("name") || "model.stl").toString().replace(/[^\w.-]/g, "_").slice(-80)) || "model.stl";
+    const r = await jlc(env, TDP.upload, { file, name, meta: { fileName: name } });
+    // 올리기 성공이면 message 에 파일 ID 가 온다 (실제 응답으로 확인 — dino-kits jlc_kitquote · kit_cost)
+    const id = r.data && (r.data.success || r.data.code === 200) && typeof r.data.message === "string" && /^\w{6,}$/.test(r.data.message) ? r.data.message : pick(dataOf(r) || {}, /fileAccessId/i);
     return id ? QJ({ id: String(id) }) : QJ({ error: "upload", trace: r.trace }, 502);
   }
   const b = await req.json().catch(() => ({})), id = String(b.id || "").slice(0, 120);
@@ -561,17 +543,31 @@ async function quote(req, env, url) {
   if (p === "/api/quote/options") {
     const r = await jlc(env, TDP.result, { fileAccessId: id });
     if (!okOf(r)) return QJ({ error: "options", trace: r.trace }, 502);
-    return QJ(normOptions(r));
+    const d = dataOf(r) || {};
+    if (!d.finishFlag) return QJ({ done: false, options: [] }); // 모델 분석 중
+    return QJ({ done: true, options: (d.threeDimensionsMaterials || []).filter((m) => m.materialAccessId && m.materialName).map((m) => {
+      const c0 = (m.materialColorList || [])[0] || {};
+      return { mat: String(m.materialAccessId), name: String(m.materialName), process: "", color: String(c0.materialColorAccessId || ""), colorName: String(c0.materialColor || ""), ok: m.enableFlag !== false, reason: "" };
+    }) });
   }
   if (p === "/api/quote/price") {
     if (!quoteLimit(req, 200)) return QJ({ error: "busy" }, 429);
     const qty = Math.min(1000, Math.max(1, Math.round(+b.qty || 1)));
-    const body = { fileAccessId: id, materialAccessId: String(b.mat || ""), itemCount: qty };
-    if (b.color) body.materialColorAccessId = String(b.color);
+    // 가격 계산에는 모델 · 재질 · 색 · 납기 ID 가 다 필요하다 → 분석 결과를 다시 받아 줄을 만든다
+    const fr = await jlc(env, TDP.result, { fileAccessId: id }), fd = dataOf(fr) || {};
+    const m = (fd.threeDimensionsMaterials || []).find((x) => String(x.materialAccessId) === String(b.mat || ""));
+    if (!fd.finishFlag || !m) return QJ({ error: "price", trace: fr.trace }, 502);
+    const cols = m.materialColorList || [], c = cols.find((x) => String(x.materialColorAccessId) === String(b.color || "")) || cols[0] || {};
+    const dls = (m.materialDeliveryVOList || []).filter((x) => x.openFlag !== false), dl = dls.find((x) => x.deliveryType === 2) || dls.slice().sort((a, b2) => (a.price ?? 9e9) - (b2.price ?? 9e9))[0];
+    if (!dl) return QJ({ error: "price", trace: fr.trace }, 502);
+    const body = { fileAccessId: id, fileName: fd.fileName || "model.stl", itemName: String(fd.fileName || "part").slice(0, 80), itemCount: qty, materialAccessId: m.materialAccessId,
+      materialColorAccessId: c.materialColorAccessId || "", materialDeliveryAccessId: dl.materialDeliveryAccessId, modelAccessId: fd.modelAccessId || "", shippingAddress: { country: "KR", city: "Seoul", companyName: "" } };
     const r = await jlc(env, TDP.price, body), d = dataOf(r) || {};
     if (!okOf(r)) return QJ({ error: "price", trace: r.trace }, 502);
-    const usd = +(pick(d, /^(totalPrice|totalAmount|price|amount|orderAmount)$/i) ?? pick(d, /price|amount/i)) || 0;
-    const ship = +(pick(d, /freight|shipping/i) ?? 0) || cfg.ship;
+    const usd = +d.tdpTotalMoney || 0;
+    const ex = (d.expressDetailResults || []).filter((e) => e.support !== false && !e.prohibitFlag && e.expressDate && e.shippingMoney != null && !String(e.expressName || "").startsWith("CA"))
+      .map((e) => (+e.shippingMoney || 0) + (+e.serviceChargeMoney || 0) + (+e.remoteAreaShippingFee || 0) + (e.taxIncluded ? +e.taxIncludedMoney || 0 : 0));
+    const ship = ex.length ? Math.min(...ex) : cfg.ship;
     if (!(usd > 0)) return QJ({ error: "price", trace: r.trace }, 502);
     const fx = await fxRate(env, cfg), krw = toKrw(usd, ship, cfg, fx.rate);
     const kv = store(env);
@@ -797,8 +793,84 @@ async function archiveSave(kv, t, by) {
   if (t.length > 8e6) return bad("big", 413);
   let d; try { d = JSON.parse(t); } catch { d = null; }
   if (!d || d.v !== 1 || !d.ondeung || !Array.isArray(d.ondeung.items) || !d.adeuk || !Array.isArray(d.adeuk.items)) return bad("shape", 400);
+  if (d.jlc && typeof d.jlc === "object") { // JLC 자동 주문용 키트 부품 목록 → 따로 (사장님만 쓰는 주문 기능이 읽는다)
+    await kv.put("jlc:kits", JSON.stringify({ at: Date.now(), made: String(d.made || "").slice(0, 10), kits: d.jlc })); delete d.jlc; t = JSON.stringify(d);
+  }
   await kv.put("archive:data", t, { metadata: { at: Date.now(), by, made: String(d.made || "").slice(0, 10), n: d.ondeung.items.length + d.adeuk.items.length } });
   return J({ ok: true, n: d.ondeung.items.length + d.adeuk.items.length });
+}
+// ── JLC 3D 자동 주문 (아득 키트, 사장님만) ──────────────────────────
+// 키트 부품 파일 ID 는 비공개 dino-kits 의 견적 결과가 모델 아카이브 자동 갱신으로 들어온다(KV jlc:kits). 이 공개 저장소에는 없다.
+// 관리자 '공장 주문 준비' → 'JLC 견적 받기'(calc, 부품 8개씩) → 'JLC 에 주문 넣기'(create, 10개씩 같은 batch 로 이어 붙임).
+// 실제 주문은 돈이 나가므로 jlc:auto.order 가 켜져 있을 때만(기본 꺼짐). JLC 에서는 '결제 대기'로 만들어지고 결제는 JLC 화면에서 한다.
+const JLC_MATS = { "9600": ["WR9", "White"], LEDO: ["LC6", "Natural White"] };
+const JLC_TDP = "/overseas/openapi/tdp/api";
+const JLC_SHIPK = ["country", "state", "city", "postcode", "street", "street2", "firstName", "lastName", "phone", "taxVat", "companyName"];
+const jlcOk = (env) => !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
+async function jlcLine(env, fid, name, qty, mat, addr) { // 부품 하나 → 주문 줄 (재질 · 색 · 납기 ID 는 매번 새로 받는다)
+  const r = await jlc(env, JLC_TDP + "/file/result", { fileAccessId: fid }), d = (r.data && r.data.data) || {};
+  if (!d.finishFlag || !d.modelAccessId) return { err: "expired" };
+  const [code, color] = JLC_MATS[mat] || JLC_MATS["9600"], m = (d.threeDimensionsMaterials || []).find((x) => x.materialCode === code);
+  if (!m) return { err: "mat" };
+  const cols = m.materialColorList || [], c = cols.find((x) => x.materialColor === color) || cols[0];
+  const dl = (m.materialDeliveryVOList || []).slice().sort((a, b) => ((a.deliveryType !== 2) - (b.deliveryType !== 2)) || ((a.price ?? 9) - (b.price ?? 9)))[0];
+  if (!c || !dl) return { err: "mat" };
+  return { body: { fileAccessId: fid, fileName: d.fileName || name, itemCount: qty, itemName: String(name).slice(0, 60), materialAccessId: m.materialAccessId, materialColorAccessId: c.materialColorAccessId,
+    materialDeliveryAccessId: dl.materialDeliveryAccessId, modelAccessId: d.modelAccessId, shippingAddress: { country: addr.country || "KR", city: addr.city || "Seoul", companyName: addr.companyName || "" } } };
+}
+async function jlcOrderApi(req, env, kv) {
+  if (!kv) return J({ error: "kv" });
+  const cfg = { order: false, mat: "9600", ...((await kv.get("jlc:auto", "json")) || {}) }, ship = (await kv.get("jlc:ship", "json")) || {}, K = (await kv.get("jlc:kits", "json")) || { kits: {} };
+  const shipOk = ["country", "state", "city", "postcode", "street", "firstName", "lastName", "phone"].every((k) => ship[k]);
+  if (req.method === "GET") return J({ keys: jlcOk(env), cfg, ship, shipOk, at: K.at || 0, made: K.made || "",
+    kits: Object.fromEntries(Object.entries(K.kits || {}).map(([k, v]) => [k, { name: v.name, ver: v.ver, n: (v.parts || []).length, plates: v.plates || 0, usd: v.usd9600 || 0, box: v.box || "", made: v.made || "" }])) });
+  const b = await req.json().catch(() => ({}));
+  if (req.method === "PUT") {
+    if (b.cfg) await kv.put("jlc:auto", JSON.stringify({ order: b.cfg.order === true, mat: JLC_MATS[b.cfg.mat] ? b.cfg.mat : "9600" }));
+    if (b.ship) await kv.put("jlc:ship", JSON.stringify(Object.fromEntries(JLC_SHIPK.map((k) => [k, String(b.ship[k] || "").trim().slice(0, 120)]))));
+    return J({ ok: true });
+  }
+  if (!jlcOk(env)) return J({ error: "Cloudflare 에 JLC 열쇠(JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY)가 없습니다." });
+  const kit = (K.kits || {})[String(b.kit || "")];
+  if (b.op === "calc") { // 부품 8개씩: 줄 만들기 + 가격
+    if (!kit) return J({ error: `키트 ${b.kit} 의 JLC 부품 목록이 없습니다. dino-kits 에서 견적(jlc_kitquote.py)을 만들고 모델 아카이브를 다시 보내 주세요.` });
+    const qty = Math.max(1, Math.min(50, Math.round(+b.qty || 1))), mat = JLC_MATS[b.mat] ? b.mat : cfg.mat, from = Math.max(0, +b.from || 0), parts = (kit.parts || []).slice(from, from + 8);
+    const lines = [], bad = []; let opts = null;
+    for (const pt of parts) {
+      const L = await jlcLine(env, pt.f, pt.n, qty, mat, ship); if (L.err) { bad.push({ n: pt.n, err: L.err }); continue; }
+      const r = await jlc(env, JLC_TDP + "/calculate", L.body), dd = (r.data && r.data.data) || {};
+      if (!r.data || r.data.code !== 200 || dd.tdpTotalMoney == null) { bad.push({ n: pt.n, err: "price", msg: String((r.data && r.data.message) || dd.errorMessage || "").slice(0, 120) }); continue; }
+      lines.push({ n: pt.n, usd: +dd.tdpTotalMoney, g: +dd.tdpTotalWeight || 0, body: L.body });
+      const o = (dd.expressDetailResults || []).filter((e) => e.support && !e.prohibitFlag && e.shippingMoney != null && e.expressDate && !String(e.expressName || "").startsWith("CA"))
+        .map((e) => ({ name: e.expressName, usd: +e.shippingMoney, days: e.expressDate, trade: e.typeOfTrade || 1 })).sort((a, b) => a.usd - b.usd);
+      if (o.length) opts = o.slice(0, 6);
+    }
+    return J({ ok: true, total: (kit.parts || []).length, next: from + parts.length < (kit.parts || []).length ? from + parts.length : 0, lines, bad, opts });
+  }
+  if (b.op === "create") { // 10줄씩 실제 주문 (같은 batch 로)
+    if (!cfg.order) return J({ error: "JLC 자동 주문이 꺼져 있습니다. 쇼핑몰 탭 'JLC 자동 주문' 카드에서 켜 주세요." });
+    if (!shipOk) return J({ error: "JLC 배송지(받는 곳)가 비어 있습니다. 'JLC 자동 주문' 카드에서 넣어 주세요." });
+    const id = String(b.id || "").slice(0, 40), sh = b.ship || {}, lines = Array.isArray(b.lines) ? b.lines.slice(0, 10) : [];
+    if (!id || !sh.name || !lines.length) return J({ error: "주문 내용이 비어 있습니다." });
+    const known = new Set(Object.values(K.kits || {}).flatMap((k) => (k.parts || []).map((x) => x.f)));
+    if (lines.some((l) => !l || !known.has(String(l.fileAccessId)))) return J({ error: "모르는 부품 파일이 섞여 있습니다. 견적을 다시 받아 주세요." });
+    const mk = "jlc:ord:" + id, prev = await kv.get(mk, "json");
+    if (prev && prev.batch && b.batch !== prev.batch && !b.again) return J({ error: "dup", prev });
+    let batch = b.batch || null, done = 0, err = "";
+    for (const l of lines) {
+      const body = { fileAccessId: String(l.fileAccessId), fileName: String(l.fileName || "").slice(0, 120), itemCount: Math.max(1, Math.min(50, Math.round(+l.itemCount || 1))), itemName: String(l.itemName || "").slice(0, 60),
+        materialAccessId: String(l.materialAccessId || ""), materialColorAccessId: String(l.materialColorAccessId || ""), materialDeliveryAccessId: String(l.materialDeliveryAccessId || ""), modelAccessId: String(l.modelAccessId || ""),
+        customerRemarks: `ADEUK ${String(b.kit || "").slice(0, 10)} · UR ${id} · same batch, keep part numbers`, goodsCustomsType: 80, freightMode: String(sh.name).slice(0, 40), typeOfTrade: +sh.trade || 1,
+        shippingAddress: ship, billingUseShippingAddressFlag: true };
+      if (batch) body.batchNum = batch;
+      const r = await jlc(env, JLC_TDP + "/order/create", body);
+      if (!r.data || r.data.code !== 200) { err = String((r.data && r.data.message) || r.status).slice(0, 200); break; }
+      batch = batch || r.data.data; done++;
+    }
+    if (batch) await kv.put(mk, JSON.stringify({ batch, at: Date.now(), n: (prev && prev.batch === batch ? prev.n : 0) + done }));
+    return J({ ok: !err, batch, done, error: err || undefined });
+  }
+  return J({ error: "op" });
 }
 // 자동 갱신: 비공개 dino-kits 의 GitHub Actions 가 목록을 새로 만들어 PUT /api/archive/ingest (Authorization: Bearer = Secret ARCHIVE_KEY).
 // 열쇠가 없으면 꺼짐(503). 이 열쇠로는 목록만 바꿀 수 있고, 다른 관리자 기능은 못 쓴다.
@@ -2192,7 +2264,7 @@ async function shopAdmin(req, env, kv, url) {
   const orders = (await listJson(kv, "shop:o:", 500)).map(({ tok, ...o }) => ({ ...o, trkLabel: o.trk ? TRK_ST[o.trk.code] || (o.trk.ev.length ? "" : "아직 택배사 기록 없음") : "" })); // 손님용 열쇠(tok)는 관리자 화면에도 내보내지 않는다
   const reviews = (await listJson(kv, "shop:r:", 300)).map((r) => ({ key: "shop:r:" + r.id, sku: r.id.split(":")[0], order: r.id.split(":")[1], s: r.s, t: r.t, n: r.n, at: r.at, hide: !!r.hide, ph: r.ph || [] })).sort((a, b) => b.at - a.at);
   const wait = {}; for (const l of await listJson(kv, "lead:", 800)) { if (l.funnel !== "shop-notify" || l.launchedAt) continue; const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/); const k = (String(l.message || "").startsWith(SHOP_RE) ? "re:" : "") + (m ? m[1] : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체"); wait[k] = (wait[k] || 0) + 1; }
-  return J({ kv: true, linked: true, reviews, notifyWait: wait, coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), sms: alertCfg(env).sms, kakao: kakaoOn(env), trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)),
+  return J({ kv: true, linked: true, reviews, notifyWait: wait, coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), sms: alertCfg(env).sms, tg: alertCfg(env).tg, kakao: kakaoOn(env), trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)),
     sets: (await kv.get("shop:set", "json")) || {}, seenAt: +((await kv.get("shop:seen")) || 0), autoAt: +((await kv.get("shop:autoAt")) || 0), ptime: (await kv.get("shop:ptime", "json")) || {}, fail: (await kv.get("shop:fail:" + kday(Date.now()), "json")) || null });
 }
 // ── [shop 끝] ──

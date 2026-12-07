@@ -29,6 +29,9 @@ export function buildShop({ ROOT, DIST, site }) {
   const org = site.org, addr = `${org.address.ko.addressRegion} ${org.address.ko.addressLocality} ${org.address.ko.streetAddress}`;
   const mailOrder = (site.shop && site.shop.mailOrderNo) || "";
   const urls = [];
+  // 아득 140% 큰 판은 기본판 페이지 한 곳에서 크기를 골라 산다 (옛 주소는 남겨 두고 검색엔진에는 기본판을 대표로 알림)
+  const aBase = (p) => (p.big && p.pair && A.find((x) => x.slug === p.pair)) || p;
+  const aUrl = (p) => `/adeuk/${aBase(p).slug}/${aBase(p) !== p ? "?size=140" : ""}`;
 
   // 화면 스크립트용 가벼운 목록 (장바구니 · 주문서에서 이름 · 사진을 찾는다)
   const lite = {};
@@ -38,7 +41,7 @@ export function buildShop({ ROOT, DIST, site }) {
   writeFileSync(join(DIST, "shop", "catalog.json"), JSON.stringify(lite));
   // 서버용 상품 자료 (구글 쇼핑 피드 · 검색엔진용 가격 정보): 손님 화면 스크립트는 읽지 않는다
   const feed = {};
-  for (const p of A) feed[p.sku] = { b: "adeuk", t: p.title, d: p.desc.slice(0, 1000), u: `/adeuk/${p.slug}/`, im: p.photos.slice(0, 6).map((x) => x.f + "-1600.webp"), cat: "화석 골격 조립 키트", c: p.colors,
+  for (const p of A) feed[p.sku] = { b: "adeuk", t: p.title, d: p.desc.slice(0, 1000), u: aUrl(p), im: p.photos.slice(0, 6).map((x) => x.f + "-1600.webp"), cat: "화석 골격 조립 키트", c: p.colors,
     pin: p.pins || 0, rod: p.rods || 0, pg: +((String(p.plateNote || "").match(/약\s*([\d.]+)\s*g/) || [])[1] || 0) }; // pin · rod · pg: 관리자 부자재 '상품표로 채우기'가 쓴다
   for (const p of O) feed[p.sku] = { b: "ondeung", t: `온등 ${p.name} — ${p.cat} 무늬 조명`, d: p.desc.slice(0, 1000), u: `/ondeung/${p.slug}/`, im: p.photo ? [p.photo] : [], cat: "조명", c: [] };
   writeFileSync(join(DIST, "shop", "products.json"), JSON.stringify(feed));
@@ -96,7 +99,7 @@ export function buildShop({ ROOT, DIST, site }) {
   });
 
   // ── 아득 ─────────────────────────────────────────
-  const aCard = (p, i) => `<li class="spec" data-big="${p.big ? 1 : 0}"><a href="/shop/adeuk/${p.slug}/">
+  const aCard = (p, i) => `<li class="spec" data-big="${p.big ? 1 : 0}"><a href="/shop${aUrl(p)}">
 <figure><img${tall(p.photos[0])} src="${p.photos[0].f}-640.webp" alt="${esc(p.name)} 화석 골격 키트" width="640" height="${Math.round((p.photos[0].h * 640) / p.photos[0].w)}" loading="${i < 4 ? "eager" : "lazy"}"></figure>
 <div class="spec__lab"><span class="spec__no">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(p.name)}${p.big ? " <small>140%</small>" : ""}</h3>${p.sci ? `<i>${esc(p.sci)}</i>` : ""}
 <p class="spec__meta">${esc([sizeShort(p), p.parts && `부품 ${p.parts}개`].filter(Boolean).join(" · "))}${p.ready ? "" : " · 새 판 준비 중"}</p></div><p class="spec__price" data-price="${p.sku}"></p></div></a></li>`;
@@ -152,6 +155,10 @@ ${kAfter}</ol>
   }
   function adeukPage(p) {
     const ph = p.photos, main = ph[0], wide = ph.slice(1).find((x) => x.w >= x.h), pair = A.find((x) => x.slug === p.pair);
+    const facts = (x) => `<ul class="buy__facts">${[sizeShort(x), x.parts && `부품 ${x.parts}개`, x.glue && x.glue.startsWith("필요 없음") && "접착제 없음", x.age].filter(Boolean).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
+    const two = pair ? [p.big ? pair : p, p.big ? p : pair] : null; // [기본, 140%]
+    const buyArea = !two ? facts(p) + buyBox(p, "adeuk") : `<div class="sz" role="radiogroup" aria-label="크기 고르기">${two.map((x) => `<button type="button" role="radio" aria-checked="${x === p}" data-sz="${x.big ? 140 : 100}"><b>${x.big ? "140% 큰 판" : "기본 크기"}</b><span>${esc(sizeShort(x) || (x.big ? "1.4배" : ""))}</span></button>`).join("")}</div>
+${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidden"}>${facts(x)}${buyBox(x, "adeuk")}</div>`).join("\n")}`;
     const rows = [["완성 크기", p.sizeNote], ["축척", p.scale], ["레진 부품", p.parts && `${p.parts}개`], ["받침판", [p.plate && p.plate + " mm", p.plateNote].filter(Boolean).join(" · ")],
       ["스테인리스 핀", p.pins && `${p.pins}개 — ${p.pinsDetail}`], ["받침봉", p.rods ? `${p.rods}개 — ${p.rodsDetail}` : ""], ["완성 무게", p.weight && `${p.weight.replace(/^약 /, "약 ")} g`.replace(/g g$/, "g").replace(/\(핀 제외\) g/, "g (핀 제외)")],
       ["접착제", p.glue], ["권장 연령 · 난이도", p.age], ["조립 시간", p.time], ["실제 크기", p.realLen], ["살았던 시대", p.era], ["색상", p.colors.join(" · ") + ` (기본 ${p.color})`]].filter(([, v]) => v);
@@ -160,16 +167,14 @@ ${kAfter}</ol>
     const same = age(p) ? rest.filter((x) => age(x) === age(p)) : [], rot = rest.slice(idx % Math.max(1, rest.length)).concat(rest.slice(0, idx % Math.max(1, rest.length)));
     const others = [...new Set([...same, ...rot.sort((a, b) => b.ready - a.ready)])].slice(0, 4); // 같은 시대 먼저, 나머지는 페이지마다 다르게
     const ld = { "@type": "Product", name: p.title, description: p.desc, sku: p.sku, brand: { "@type": "Brand", name: "아득" }, image: ph.slice(0, 4).map((x) => SHOP + x.f + "-1600.webp"), category: "화석 골격 조립 키트" };
-    page({ path: `/shop/adeuk/${p.slug}/`, brand: "adeuk", title: `${p.title} | 아득`, desc: p.desc.slice(0, 155), img: main.f + "-1600.webp", ld: [ld],
+    page({ path: `/shop/adeuk/${p.slug}/`, noindex: aBase(p) !== p, brand: "adeuk", title: `${p.title} | 아득`, desc: p.desc.slice(0, 155), img: main.f + "-1600.webp", ld: [ld],
       crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"], [p.name, `/shop/adeuk/${p.slug}/`]],
       body: `<nav class="crumb wrap" aria-label="현재 위치"><a href="/shop/adeuk/">아득</a> <span>/</span> ${esc(p.name)}</nav>
 <section class="pd wrap"><div class="gal" data-gal><figure class="gal__main"><img${tall(main)} src="${main.f}-1600.webp" alt="${esc(p.name)} — ${esc(main.cap || "전체 모습")}" width="${main.w}" height="${main.h}" fetchpriority="high"><figcaption>${esc(main.cap)}</figcaption></figure>
 <div class="gal__thumbs">${ph.map((x, i) => `<button type="button" data-src="${x.f}-1600.webp" data-cap="${esc(x.cap)}"${x.h > x.w ? " data-tall" : ""} aria-label="${esc(x.cap || "사진 " + (i + 1))}"${i ? "" : ' aria-current="true"'}><img${tall(x)} src="${x.f}-640.webp" alt="" width="120" height="${Math.round((x.h * 120) / x.w)}" loading="lazy"></button>`).join("")}</div></div>
-<div class="buy"><p class="buy__no">표본 ${esc(p.code)}${p.big ? " · 140% 큰 판" : ""}</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="buy__sci">${esc(p.sci)}</p>` : ""}${p.era ? `<p class="buy__era">${esc(p.era)}</p>` : ""}
+<div class="buy"><p class="buy__no">표본 ${esc(p.code)}${p.big && !pair ? " · 140% 큰 판" : ""}</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="buy__sci">${esc(p.sci)}</p>` : ""}${p.era ? `<p class="buy__era">${esc(p.era)}</p>` : ""}
 <p class="buy__desc">${esc(p.desc)}</p>
-<ul class="buy__facts">${[sizeShort(p), p.parts && `부품 ${p.parts}개`, p.glue && p.glue.startsWith("필요 없음") && "접착제 없음", p.age].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-${pair ? `<p class="buy__pair">${p.big ? `기본 크기가 필요하면 <a href="/shop/adeuk/${pair.slug}/">기본판 보기</a>` : `더 크게 두고 싶다면 <a href="/shop/adeuk/${pair.slug}/">140% 큰 판 보기</a>`}</p>` : ""}
-${buyBox(p, "adeuk")}</div></section>
+${buyArea}</div></section>
 ${wide ? `<section class="story wrap"><figure class="story__wide"><img src="${wide.f}-1600.webp" alt="${esc(p.name)} ${esc(wide.cap)}" width="${wide.w}" height="${wide.h}" loading="lazy">
 <figcaption>${esc(wide.cap || p.name)}${p.realLen ? ` · 실제 크기 ${esc(p.realLen)}` : ""}</figcaption></figure></section>` : ""}
 <section class="wrap label-sec"><div class="label"><p class="label__h">아득 소장품 <span>${esc(p.code)}</span></p><h2>${esc(p.name)}</h2>${p.sci ? `<i>${esc(p.sci)}</i>` : ""}

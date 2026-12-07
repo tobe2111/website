@@ -55,6 +55,17 @@
   API 없이 쓰는 준비(2026-11-30): 손님 즉시 견적 창에 특수 소재(나일론 SLS · MJF · 316L · 알루미늄 · 투명 레진) '견적 요청' 줄, 문의함 '외주 생산 (JLC)' 계산기(서버와 같은 공식) · JLC 주문 번호 기록(`lead.ext`), 한눈에 'JLC 누적 주문 $/400' 막대(+ 즉시 견적 설정 `jlcBase`).
   2026-11-30 추가: 특수 소재 페이지 `/3d-printing/nylon · metal · clear-resin/`(한/영, `data-prefill` 단추가 견적 문의서를 채움), 견적 후속 알림(견적 보내고 3일 무응답 → 한눈에 · 문의함 '답 없는 견적' · 매일 정기 작업 `/api/sub/renew` 가 휴대폰 알림, '연락했어요'로 3일 미룸), 외주 주문 해외 단계 · 국제 송장(`lead.ext.stage · carrier · track · eta`, 주문 조회 6단계).
   즉시 견적의 JLC 줄은 관리자 '즉시 견적'에서 꺼 둔 상태(`/api/quote/status` → jlc:false)라 손님 화면에는 유어팀 장비 가격만 나온다. 코드는 그대로 두고 재신청 · 승인 뒤 켠다.
+- **2026-12-07: 3D · JLC Balance 권한 Active**(PCB · Parts · SMT Stencil 은 심사 중). 즉시 견적의 JLC 응답 읽기를 실제 모양에 맞춤:
+  올리기 = `message` 가 파일 ID, `/file/result` = `finishFlag` · `threeDimensionsMaterials[{materialName, materialAccessId, enableFlag, materialColorList, materialDeliveryVOList}]`,
+  `/calculate` 는 모델 · 재질 · 색 · 납기 ID · fileName · shippingAddress 가 다 있어야 하고 답은 `tdpTotalMoney` · `expressDetailResults`(이름이 CA 로 시작하는 택배 = 내 계정 사용, 뺌). 켜고 끄기는 관리자 '즉시 견적'.
+- **2026-12-07: 쇼핑몰은 하나** — shop.ur-team.com 은 이 저장소(`_worker.js` [shop] 구역)만. 아득 JLC 세션이 만든 `tobe2111/ur-shop` 은 배포하지 않는다.
+- **2026-12-07: JLC 자동 주문 (아득)** — 관리자 쇼핑몰 탭 'JLC 자동 주문' 카드 + 주문의 '공장 주문 준비' → 'JLC 견적 받기' → 'JLC 에 주문 넣기'(`/api/admin/jlcorder`, 사장님만).
+  키트 부품 파일 ID 는 **비공개 dino-kits** `make_archive.py` 가 `견적/JLC_*.json` 에서 `jlc` 로 묶어 모델 아카이브 자동 갱신으로 보내고, `archiveSave` 가 KV `jlc:kits` 로 떼어 둔다(이 공개 저장소에는 없음).
+  견적은 부품 8개씩(`op calc`, 받침판 제외), 주문은 10줄씩 같은 batch(`op create`, goodsCustomsType 80, 받는 곳 KV `jlc:ship`). **실제 주문은 `jlc:auto.order` 가 켜져야만**(기본 꺼짐, 사장님이 켬).
+  같은 쇼핑몰 주문을 두 번 넣으면 막고 묻는다(KV `jlc:ord:<주문>`). 끝나면 업체 주문(o.fabs, 번호 = batch)으로 장부 매입. JLC 에는 결제 대기로 생기고 결제는 JLC 사이트에서 사람이 한다.
+  JLC 가 '파일 만료'라 하면 dino-kits 에서 `jlc_kitquote.py` 로 견적을 다시 만들어 푸시.
+- **2026-12-07: 아득 140% 큰 판은 기본판 페이지에서 크기를 고른다**(`.sz` 단추, `?size=140`). `-140` 옛 주소는 남겨 두되 noindex, 목록 · 피드 링크는 기본판 `?size=140`.
+- **2026-12-07: 손님 알림은 알리고 없이도 된다**(사용자 결정: 알리고 안 씀). 출시 점검표의 '손님 문자'는 선택, 대신 필수 '사장님 알림 받을 곳'(텔레그램 `TELEGRAM_BOT_TOKEN` · `TELEGRAM_CHAT_ID` 또는 문자).
 - IP Whitelisting 은 선택 기능이라 **켜지 않습니다**(Cloudflare 는 나가는 주소가 고정되지 않음).
 - 주의: **IP Whitelisting** 이 필수면 Cloudflare 는 나가는 주소가 고정되지 않아 고정 IP 중계가 필요할 수 있습니다.
 - 계획: 무료 3D 도구에서 연 모델로 JLC 가격을 받아 유어팀 마진을 붙인 즉시 견적을 보여 주되,
