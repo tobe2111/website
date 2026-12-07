@@ -32,7 +32,7 @@ export const ADEUK_COLORS = [
   { k: "fossil", n: "화석 브라운", hex: "#6E4B2F", note: "박물관 화석 그대로의 깊은 갈색.", mto: 1 },
 ];
 // 3D 보기 모형 (사이트에 이미 있는 보기 전용 모형: 뼈 · 받침봉 · 받침판, 인쇄할 수 없는 낮은 정밀도). 없는 키트는 사진 + 크기 막대로 대신한다.
-const A_MODEL = { AK: "ankylo", BQ: "brachiot", BR: "brachiotrear", CA: "carno", DN: "deino", DP: "diplo", GG: "gg", MM: "mammoth", SP: "spinosn", ST: "stego", TC: "trice", TR: "tr", TX: "trex", VR: "raptor" };
+const A_MODEL = { QZ: "quetzal", AK: "ankylo", BQ: "brachiot", BR: "brachiotrear", CA: "carno", DN: "deino", DP: "diplo", GG: "gg", MM: "mammoth", SP: "spinosn", ST: "stego", TC: "trice", TR: "tr", TX: "trex", VR: "raptor" };
 const PHONE_MM = 147; // 크기 비교용 휴대폰 (71.5 × 146.6 × 7.8 mm)
 
 export function buildShop({ ROOT, DIST, site }) {
