@@ -19,6 +19,15 @@ const { DEMO_REPORT } = await import("../src/adsDemo.js");
 await A.syncClients(env.DB, [{ id: "9001", name: "예시 생활용품점" }, { id: "9002", name: "예시 치과의원" }, { id: "9003", name: "예시 카페" }]);
 await A.saveReport(env.DB, "9001", { ...DEMO_REPORT, generatedAt: new Date().toISOString() }, "");
 const demoToken = (await A.getClient(env.DB, "9001")).token;
+{ // 예시 월말 보고서 (2026-11)
+  const daily = Array.from({ length: 30 }, (_, i) => { const cost = 12000 + ((i * 37) % 9) * 900; return { date: `2026-11-${String(i + 1).padStart(2, "0")}`, cost, profit: Math.round(cost * (((i * 13) % 7) - 2.5) / 5) }; });
+  const M = { kind: "monthly", month: "2026-11", period: { since: "2026-11-01", until: "2026-11-30", days: 30 }, settings: { margin: 30 }, mode: "profit",
+    totals: { cost: 421500, sales: 1300000, clk: 903, conv: 41, profit: -31500, roas: 3.08 }, prevMonth: { month: "2026-10", cost: 455000, sales: 1180000, clk: 870, conv: 36, profit: -78000 },
+    daily, summary: ["광고비는 전달보다 7% 줄었고, 실제 이익은 4만 6천 원 좋아졌습니다.", "'텀블러' 키워드가 여전히 가장 큰 손해입니다 — 끄면 한 달 약 21만 원이 남습니다."],
+    campaigns: [{ name: "파워링크_일반", cost: 280000, clk: 610, realRoas: 2.6, profit: -62000, verdict: "감액" }, { name: "브랜드", cost: 91500, clk: 240, realRoas: 6.1, profit: 75000, verdict: "증액" }, { name: "쇼핑검색", cost: 50000, clk: 53, realRoas: 1.2, profit: -44500, verdict: "중단 검토" }],
+    items: [{ name: "유어팀 텀블러", campaign: "브랜드", cost: 61000, verdict: "증액", action: "입찰가 +20% 올리기" }, { name: "텀블러", campaign: "파워링크_일반", cost: 200000, verdict: "중단 검토", action: "광고 끄기" }, { name: "보온병 추천", campaign: "파워링크_일반", cost: 48000, verdict: "감액", action: "입찰가 −20% 낮추기" }] };
+  await D.run(env.DB, "INSERT INTO ads_monthly (customer_id, month, json, updated_at) VALUES (?,?,?,datetime('now'))", "9001", "2026-11", JSON.stringify(M));
+}
 async function loginCookie() {
   const g = await worker.fetch(new Request("http://localhost:8799/login"), env);
   const seed = (g.headers.getSetCookie?.() || []).find((c) => c.startsWith("sc_csrf_seed="))?.split(";")[0] || "";
@@ -54,6 +63,7 @@ for (const [w, tag] of [[1366, "pc"], [390, "mo"]]) {
   await shot(page, "/ads/guide/tracking", `guide-${tag}.png`);
   await shot(page, `/ads/r/${demoToken}`, `client-${tag}.png`);
   await shot(page, `/ads/r/${demoToken}/setup`, `setup-${tag}.png`);
+  await shot(page, `/ads/r/${demoToken}/m/2026-11`, `month-${tag}.png`);
   if (process.argv[3] === "only") { await ctx.close(); continue; }
   await ctx.addCookies(await loginCookie());
   await shot(page, "/super/ads", `console-${tag}.png`);

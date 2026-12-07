@@ -743,3 +743,6 @@
 .adt-gets b{display:block;margin-bottom:4px;color:var(--ink,#161a17)}
 .adt-gets p{margin:0;font-size:.92rem;line-height:1.6;color:var(--ink-soft,#4a524c)}
 @media (max-width:760px){.adt-steps,.adt-gets{grid-template-columns:1fr}}
+
+/* 월말 보고서: 좋고 나쁨이 아닌 변화(광고비)는 색 없이 */
+.ads .ads-delta-flat{color:var(--ink-soft,#4a524c);font-weight:700}
