@@ -985,7 +985,7 @@ async function p3JlcOrder(env, kv, leadId, manual) {
 async function p3PayRemind(env, now = Date.now()) {
   const kv = store(env); if (!kv) return "off";
   const hr = new Date(now + 9 * 3600e3).getUTCHours(); if (hr < 9 || hr >= 21) return "night";
-  const rows = (await listJson(kv, "lead:", 500)).filter((l) => /^instant-/.test(l.funnel || "") && l.status === "quoted" && l.qdoc && !l.payAsk && now - (l.quotedAt || l.at) > 20 * 3600e3 && now - (l.quotedAt || l.at) < 70 * 3600e3);
+  const rows = (await listJson(kv, "lead:", 500)).filter((l) => /^instant-/.test(l.funnel || "") && l.status === "quoted" && l.qdoc && !l.payAsk && !l.askAt && now - (l.quotedAt || l.at) > 20 * 3600e3 && now - (l.quotedAt || l.at) < 70 * 3600e3);
   let sms = 0; const call = [];
   for (const L of rows) {
     const q = await kv.get("qdoc:" + L.qdoc, "json"); if (!q || q.paidAt) continue;
@@ -1019,7 +1019,7 @@ const SHIP = { cj: ["CJ대한통운", "https://trace.cjlogistics.com/next/tracki
   hanjin: ["한진택배", "https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillResult.do?mCode=MN038&schLang=KR&wblnumText2="], lotte: ["롯데택배", "https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo="],
   logen: ["로젠택배", "https://www.ilogen.com/web/personal/trace/"], quick: ["퀵 · 직접 전달", ""] };
 const payable = (env) => !!(String(env.TOSS_CLIENT_KEY || "").trim() && String(env.TOSS_SECRET_KEY || "").trim());
-function qdocPage(q, id, bank, msg, env) {
+function qdocPage(q, id, bank, msg, env, asked) {
   const sm = qdocSum(q), exp = q.at + (q.validDays || 14) * 86400e3, expired = Date.now() > exp && !q.acceptedAt, d = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
   const rows = (q.items || []).map((it) => `<tr><td>${h(it.name)}</td><td class="n">${won0(it.qty)}</td><td class="n">${won0(it.price)}</td><td class="n">${won0(it.qty * it.price)}</td></tr>`).join("");
   const track = `<p class="s">진행 상황은 <a href="/order/?no=${encodeURIComponent(q.no)}">주문 조회</a>에서 견적 번호와 연락처 뒷자리 4자리로 언제든 확인하실 수 있습니다.</p>`;
@@ -1043,11 +1043,25 @@ h1{font-size:24px;margin:0 0 4px}.m{color:#646b75;font-size:14px}table{width:100
 <div class="g"><div><b>받는 분</b>${h(q.customer || "")}</div><div><b>공급자</b>${ORG.name} (대표 ${ORG.ceo}) · 사업자등록번호 ${ORG.biz}<br>${ORG.addr}<br>${ORG.phone} · ${ORG.email}</div></div>
 <table><thead><tr><th>품목</th><th class="n">수량</th><th class="n">단가</th><th class="n">금액</th></tr></thead><tbody>${rows}
 <tr><td colspan="3">공급가액</td><td class="n">${won0(sm.supply)}원</td></tr><tr><td colspan="3">부가세 (10%)</td><td class="n">${won0(sm.vat)}원</td></tr><tr class="tot"><td colspan="3">합계</td><td class="n">${won0(sm.total)}원</td></tr></tbody></table>
-${q.memo ? `<div class="memo">${h(q.memo)}</div>` : ""}${done}${act}${!q.acceptedAt && !q.paidAt ? "" : ""}<button type="button" class="p" onclick="print()">인쇄 · PDF 로 저장</button></main></body></html>`,
+${q.memo ? `<div class="memo">${h(q.memo)}</div>` : ""}${done}${!q.paidAt && !expired ? qdocAskBox(id, q, asked) : ""}${act}${!q.acceptedAt && !q.paidAt ? "" : ""}<button type="button" class="p" onclick="print()">인쇄 · PDF 로 저장</button></main></body></html>`,
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" } });
 }
+// 견적서 아래 '추가 문의 · 모델 수정 요청' 상자 (결제 전). 바로 결제보다 먼저 보이게 둔다.
+function qdocAskBox(id, q, asked) {
+  const sent = asked || q.askAt;
+  return `<style>.ask{margin-top:22px;padding:18px;border:1px solid #1747e6;border-radius:6px;background:#f5f8ff}.ask h2{font-size:17px;margin:0 0 4px}.ask textarea{width:100%;box-sizing:border-box;min-height:96px;margin-top:10px;padding:10px;border:1px solid #c9cfd8;border-radius:4px;font:inherit}
+.ask label{display:block;margin-top:10px;font-size:14px}.ask input[type=file]{display:block;margin-top:6px;font:inherit;font-size:14px;max-width:100%}.ask .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.ask .row a{flex:1 1 150px;display:flex;align-items:center;justify-content:center;min-height:46px;border:1px solid #c9cfd8;border-radius:4px;background:#fff;color:#0f1216;text-decoration:none;font-weight:600;font-size:15px}
+.ask button{margin-top:12px}.ask .done{margin-top:10px;padding:10px 12px;background:#eaf6ef;border-left:3px solid #11683a;font-size:14px}.hp{position:absolute;left:-9999px}@media print{.ask,.ask+.s{display:none}}</style>
+<section class="ask" id="ask"><h2>결제 전에 물어보거나 고치고 싶은 게 있나요?</h2><p class="s" style="margin:0">모델 파일을 고치고 싶거나, 크기 · 소재 · 수량 · 일정을 바꾸고 싶다면 먼저 알려 주세요. 확인한 뒤 연락드리고, 금액이 바뀌면 새 견적서를 보내 드립니다. 그동안 결제는 하지 않으셔도 됩니다.</p>
+${sent ? `<p class="done"><b>문의를 받았습니다.</b> 확인한 뒤 연락드릴게요. 더 보낼 내용이 있으면 아래로 한 번 더 보내 주세요.</p>` : ""}
+<form method="post" action="/q/${h(id)}/ask" enctype="multipart/form-data"><textarea name="msg" maxlength="2000" placeholder="예) 구멍 지름을 5mm 로 늘린 파일로 바꾸고 싶어요 / 수량을 20개로 늘리면 얼마인가요?" aria-label="문의 내용"></textarea>
+<label>고친 모델 파일 (선택 · STL · 3MF · OBJ · STEP)<input type="file" name="file" accept=".stl,.3mf,.obj,.step,.stp,.igs,.iges,.zip"></label><input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button type="submit" class="alt">추가 문의 · 수정 요청 보내기</button></form>
+<div class="row"><a href="${ORG.kakao}" target="_blank" rel="noopener">카카오톡으로 묻기</a><a href="tel:${ORG.phone.replace(/[^0-9]/g, "")}">전화 ${ORG.phone}</a></div></section>
+<p class="s" style="margin-top:18px">고칠 것이 없다면 아래에서 바로 진행하시면 됩니다.</p>`;
+}
 async function qdocPublic(req, env, url) {
-  const kv = store(env), m = url.pathname.match(/^\/q\/([A-Za-z0-9]{12,40})(\/accept|\/paid)?\/?$/);
+  const kv = store(env), m = url.pathname.match(/^\/q\/([A-Za-z0-9]{12,40})(\/accept|\/paid|\/ask)?\/?$/);
   if (!kv || !m) return new Response("견적서를 찾을 수 없습니다.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
   const id = m[1], q = await kv.get("qdoc:" + id, "json"), paid = url.pathname.endsWith("/paid");
   if (!q) return new Response("견적서를 찾을 수 없습니다. 주소를 다시 확인해 주세요.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
@@ -1075,6 +1089,7 @@ async function qdocPublic(req, env, url) {
       if (L.jlc && L.jlc.length) await p3JlcOrder(env, kv, q.lead, false).catch(() => {}); } } // 제휴 생산 줄: 설정이 켜져 있으면 JLC 에 주문(결제 대기)을 만든다
     return new Response(null, { status: 303, headers: { location: "/q/" + id } });
   }
+  if (m[2] === "/ask") return req.method === "POST" ? qdocAsk(req, env, kv, id, q) : new Response(null, { status: 303, headers: { location: "/q/" + id } });
   if (m[2] && req.method === "POST") {
     const exp = q.at + (q.validDays || 14) * 86400e3;
     if (!q.acceptedAt && Date.now() <= exp) {
@@ -1084,7 +1099,35 @@ async function qdocPublic(req, env, url) {
     return new Response(null, { status: 303, headers: { location: "/q/" + id } });
   }
   if (!req.headers.get("cookie")?.includes("ut_admin=")) { q.views = (q.views || 0) + 1; q.viewedAt = q.viewedAt || Date.now(); await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL }); }
-  return qdocPage(q, id, bank, url.searchParams.get("fail") ? "결제가 취소되었거나 완료되지 않았습니다. 다시 시도해 주세요." : "", env);
+  return qdocPage(q, id, bank, url.searchParams.get("fail") ? "결제가 취소되었거나 완료되지 않았습니다. 다시 시도해 주세요." : url.searchParams.get("askerr") ? "문의를 보내지 못했습니다: " + String(url.searchParams.get("askerr")).slice(0, 80) : "", env, url.searchParams.get("asked") === "1");
+}
+// ── 견적서에서 '추가 문의 · 모델 수정 요청' ─────────────────────────────────────────
+// 결제 전에 손님이 질문이나 고친 모델 파일을 보낸다 → 문의(lead)에 asks · files 로 붙고 사장님 알림. 결제 독촉 문자(p3PayRemind)는 이 문의에 더 보내지 않는다.
+// 금액이 바뀌면 사장님이 관리자에서 견적서를 새로 만들어 보낸다(이 견적서는 그대로 둠).
+async function qdocAsk(req, env, kv, id, q) {
+  const back = (p) => new Response(null, { status: 303, headers: { location: "/q/" + id + p } });
+  if (q.paidAt) return back("");
+  if (shopBusy(req, 6)) return back("?askerr=" + encodeURIComponent("잠시 뒤 다시 보내 주세요."));
+  const f = await req.formData().catch(() => null); if (!f) return back("?askerr=" + encodeURIComponent("내용을 읽지 못했습니다."));
+  if (String(f.get("website") || "")) return back("?asked=1");
+  const msg = String(f.get("msg") || "").trim().slice(0, 2000), file = f.get("file"), now = Date.now();
+  const hasFile = file instanceof Blob && file.size > 0;
+  if (!msg && !hasFile) return back("?askerr=" + encodeURIComponent("궁금한 점을 적거나 파일을 골라 주세요."));
+  if (hasFile && file.size > (env.FILES ? vfMax(env) : 5 * 1024 * 1024)) return back("?askerr=" + encodeURIComponent("파일이 너무 큽니다. 카카오톡이나 이메일로 보내 주세요."));
+  let fname = "";
+  const L = q.lead ? await kv.get("lead:" + q.lead, "json") : null;
+  if (L) {
+    if (hasFile) {
+      const n = Math.max(1, ...(L.files || []).map((x) => +x.n || 1)) + 1, meta = { name: String(file.name || "model").slice(0, 120), size: file.size, type: file.type || "" };
+      await vfPut(env, kv, "leadfile:" + q.lead + "-" + n, await file.arrayBuffer(), meta, { expirationTtl: LEAD_TTL });
+      L.files = [...(L.files || []), { n, ...meta, ask: 1 }].slice(-20); fname = meta.name;
+    }
+    L.asks = [...(L.asks || []), { at: now, msg, file: fname || undefined }].slice(-20); L.askAt = now;
+    await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL });
+  } else if (hasFile) fname = String(file.name || "model").slice(0, 120) + " (파일은 문의에 붙지 않아 저장 못 함 — 손님께 다시 받기)";
+  q.askAt = now; q.asks = (q.asks || 0) + 1; await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
+  await ownerAlert(env, `견적 ${q.no} 추가 문의 · ${q.customer || ""}${fname ? " · 새 파일 " + fname : ""}: ${msg.slice(0, 200) || "(글 없음)"} — 관리자 > 문의함에서 확인, 금액이 바뀌면 견적서를 새로 보내 주세요`).catch(() => {});
+  return back("?asked=1");
 }
 // ── 주문 조회 (/order/ 페이지가 부른다): 견적 번호 + 연락처 뒷자리 4자리 ───────────────
 const ORDER_STEPS = [["accepted", "주문 확정"], ["paid", "결제 완료"], ["making", "제작 중"], ["shipped", "발송"], ["done", "완료"]];
