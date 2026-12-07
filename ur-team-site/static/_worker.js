@@ -603,7 +603,10 @@ function findList(o, re, depth = 0) {
 // 제작 방식(materialTechnicsName) → 손님에게 보일 이름 · 순서. 유어팀 장비로 하는 일반 FDM(PLA · ABS · ASA · TPU) · 일반 레진은 뺀다
 const JLC_TECH = [[/^SLS/i, "SLS 나일론", 1], [/^MJF/i, "MJF 나일론", 2], [/^SLM/i, "금속 (SLM)", 3], [/^BJ/i, "금속 (바인더젯)", 4], [/^WJP/i, "풀컬러 레진", 5], [/^SLA/i, "SLA 레진", 6], [/^FDM/i, "FDM 플라스틱", 7]];
 const JLC_SKIP = /^(PLA-|ABS$|ASA$|TPU|9600|Black Resin|Imagine Black|8228|LEDO|CBY|X Resin|JLC Black|Grey Resin|9000HE|JLC Temp|8001)/i; // 8001 = 투명 레진 → 유어팀 SLA 직접 출력(2026-12-07)
-const JLC_COLOR = { white: "흰색", black: "검정", grey: "회색", gray: "회색", "natural gray": "회색", "grayish black": "진회색", "grayish white": "연회색", "stainless steel": "스테인리스", "silver gray": "은회색", natural: "기본색", transparent: "투명", translucent: "반투명", multicolor: "풀컬러", brown: "갈색", "faint yellow": "연노랑" };
+const JLC_COLOR = { white: "흰색", black: "검정", grey: "회색", gray: "회색", "natural gray": "회색", "grayish black": "진회색", "grayish white": "연회색", "stainless steel": "스테인리스", "silver gray": "은회색", natural: "기본색", transparent: "투명", translucent: "반투명", multicolor: "풀컬러", brown: "갈색", "faint yellow": "연노랑", green: "초록", red: "빨강", blue: "파랑", yellow: "노랑", orange: "주황", pink: "분홍", purple: "보라", violet: "보라", beige: "베이지", ivory: "아이보리", gold: "금색", silver: "은색", khaki: "카키", cyan: "하늘색", "sky blue": "하늘색", navy: "남색", skin: "살구색", wood: "나무색", bronze: "청동색", copper: "구리색", teal: "청록" };
+// 표에 없는 색 이름: "Light Green" → "연초록", "Dark Blue" → "진파랑" (손님 화면에 영어 색 이름이 그대로 나가지 않게)
+const jlcColorKo = (cn) => { const k = String(cn || "").trim().toLowerCase(); if (JLC_COLOR[k]) return JLC_COLOR[k];
+  const m = k.match(/^(light|pale|dark|deep)\s+(.+)$/); if (m && JLC_COLOR[m[2]]) { const b = JLC_COLOR[m[2]]; return /^[연진]/.test(b) ? b : (/light|pale/.test(m[1]) ? "연" : "진") + b; } return cn; };
 // 손님에게 보이는 소재 이름: 공장 상품명(공장 이름 · 고유 제품 번호)이 드러나지 않게 일반 이름으로 (사용자: 제휴 공장 이름을 드러내지 않는다)
 const PUB_MAT = [[/316L|stainless/i, "스테인리스 316L"], [/Ti6Al4V|titanium|\bTC4\b/i, "티타늄"], [/AlSi10Mg|alumin/i, "알루미늄"], [/18Ni300|maraging|mold steel|die steel/i, "공구강"],
   [/-CF\b|carbon/i, "탄소섬유 강화 플라스틱"], [/PA ?12.*(GF|glass)|glass.*PA ?12/i, "유리섬유 나일론 PA12"], [/PA ?12/i, "나일론 PA12"], [/PA ?11/i, "나일론 PA11"], [/TPU|TPE/i, "TPU (말랑한 소재)"], [/PA ?6|nylon/i, "나일론"],
@@ -627,7 +630,7 @@ function normOptions(raw, all) { // all = 유어팀 직접 출력을 안 보일 
       if (!name || !tech || (!all && JLC_SKIP.test(name))) continue;
       if (m.enableFlag === false || m.unableReason) continue; // 지금 못 만드는 소재(생산량 초과 · 모델 크기 등)는 손님에게 보이지 않는다
       const c = (Array.isArray(m.materialColorList) ? m.materialColorList : [])[0] || {}, cn = String(c.materialColor || "");
-      opts.push({ mat: String(m.materialAccessId), name: pubMatName(name, String(m.materialTechnicsName || "")), process: tech[1], rank: tech[2], color: String(c.materialColorAccessId || ""), colorName: JLC_COLOR[cn.toLowerCase()] || cn, ok: true, reason: "" });
+      opts.push({ mat: String(m.materialAccessId), name: pubMatName(name, String(m.materialTechnicsName || "")), process: tech[1], rank: tech[2], color: String(c.materialColorAccessId || ""), colorName: jlcColorKo(cn), ok: true, reason: "" });
     }
     // 제작 방식마다 몇 개씩만 — 나일론만 줄줄이 나오지 않게 (금속 · 풀컬러 · 투명 레진까지 한 화면에)
     const CAP = all ? { 1: 2, 2: 2, 3: 2, 4: 1, 5: 1, 6: 4, 7: 5 } : { 1: 2, 2: 2, 3: 3, 4: 1, 5: 1, 6: 2, 7: 2 }, seen = {};

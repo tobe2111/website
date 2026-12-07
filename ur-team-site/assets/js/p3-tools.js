@@ -953,16 +953,32 @@
       const tr = d.createElement("tr"); if (!r.ok) tr.className = "is-na";
       const c1 = d.createElement("td"), c2 = d.createElement("td"), c3 = d.createElement("td"), c4 = d.createElement("td"); c3.className = "n";
       const b = d.createElement("b"); b.textContent = r.label; const sm = d.createElement("small"); sm.textContent = r.how; c1.append(b, sm);
-      c2.textContent = r.ok ? r.days : "-";
+      c2.textContent = r.ok ? r.days : "-"; c2.dataset.k = QL.days; c2.className = "d";
       c3.textContent = r.ask ? (EN ? "Quote on request" : "견적 요청") : r.ok ? (r.krw ? wonFmt(r.krw) : "…") : (r.reason ? `${QL.na}: ${r.reason}` : QL.na);
       if (r.ok && (r.krw || r.ask)) { const a = d.createElement("button"); a.type = "button"; a.className = "btn btn--ghost"; a.textContent = QL.pick; a.addEventListener("click", () => { if (!EN && r.krw > 0 && !r.ask && (r.own || r.fid)) { beacon("lead"); payNow(r, Math.max(1, Math.round(+((qdlg && qdlg.open && qdlg.querySelector("input")) || $("[data-cmp-qty]") || {}).value || 1)), "quote"); } else choose(r); }); c4.appendChild(a);
         if (!EN && r.krw > 0 && !r.ask && (r.own || r.fid)) { const pb = d.createElement("button"); pb.type = "button"; pb.className = "btn btn--blue cmp-pay"; pb.textContent = "바로 결제"; pb.addEventListener("click", () => { beacon("pay"); payNow(r, Math.max(1, Math.round(+((qdlg && qdlg.open && qdlg.querySelector("input").value) || ($("[data-cmp-qty]") || {}).value || 1)))); }); c4.appendChild(pb); } }
       tr.append(c1, c2, c3, c4); tb.appendChild(tr);
     }
-    t.appendChild(tb); wrap.appendChild(t);
-    if (pending) { const p = d.createElement("p"); p.className = "tl__small"; p.textContent = QL.wait; wrap.appendChild(p); }
+    t.appendChild(tb);
+    if (pending) wrap.appendChild(qloader(rows.length)); // 기다리는 동안: 움직이는 표시 + '잠시만 기다려 주세요' + 지금 하는 일
+    if (!pending && rows.length > 1) { const f = tb.querySelector("tr:not(.is-na)"); if (f) f.classList.add("is-best"); }
+    if (rows.length) wrap.appendChild(t);
     if (!rows.length && !pending) { const p = d.createElement("p"); p.textContent = QL.none; wrap.appendChild(p); }
     return wrap;
+  }
+  // ── 즉시 견적 기다리는 화면: 다시 그려도 처음부터 돌지 않게 시작 시각(qwaitAt)으로 단계를 정한다 ──
+  let qwaitAt = 0;
+  const QW = EN ? { h: "Please wait a moment", s: ["Sending your model to the factory", "Checking which materials can make it", "Pricing each material with shipping and duties", "Almost done — sorting by price"], t: "Usually 10–30 seconds" }
+    : { h: "잠시만 기다려 주세요", s: ["모델 파일을 공장에 보내는 중이에요", "만들 수 있는 소재를 확인하는 중이에요", "소재별 가격 · 배송비를 계산하는 중이에요", "거의 다 됐어요 · 싼 순서로 정리 중"], t: "보통 10~30초 걸립니다" };
+  function qloader(has) {
+    const box = d.createElement("div"); box.className = "tl__qload" + (has ? " is-more" : ""); box.setAttribute("role", "status");
+    box.innerHTML = '<span class="tl__qload-ico" aria-hidden="true"><i class="tl__spin"></i></span><div class="tl__qload-tx"><b></b><span></span><i class="tl__qbar" aria-hidden="true"><i></i></i><small></small></div>';
+    box.querySelector("b").textContent = has ? (EN ? "Checking more materials…" : "다른 소재 가격도 확인하는 중…") : QW.h;
+    box.querySelector("small").textContent = QW.t;
+    const sp = box.querySelector(".tl__qload-tx > span"), tick = () => { if (!box.isConnected && sp.textContent) return clearInterval(iv); const sec = (Date.now() - (qwaitAt || Date.now())) / 1000; sp.textContent = QW.s[Math.min(QW.s.length - 1, sec < 4 ? 0 : sec < 10 ? 1 : sec < 22 ? 2 : 3)]; };
+    const iv = setInterval(tick, 1000); tick();
+    if (!has) for (let i = 0; i < 3; i++) { const sk = d.createElement("div"); sk.className = "tl__qsk"; sk.setAttribute("aria-hidden", "true"); sk.innerHTML = "<i></i><i></i><i></i>"; box.appendChild(sk); }
+    return box;
   }
   function qdialog() {
     if (qdlg) return qdlg;
@@ -994,8 +1010,10 @@
     return qcache;
   }
   async function fillQuote() {
+    qwaitAt = Date.now();
     const run = ++qrun, body = qdlg.querySelector(".tl__pop-body"), qty = Math.max(1, Math.min(1000, Math.round(+qdlg.querySelector("input").value || 1)));
     let rows = ownRows(qty); body.textContent = ""; body.appendChild(qtable(QS.jlc ? rows : rows.concat(specialRows()), QS.jlc));
+    if (QS.jlc) qdlg.querySelector(".tl__pop-body").closest("dialog").classList.add("is-wait");
     if (!QS.jlc) return;
     try {
       const q = await partnerOpts(); if (run !== qrun) return;
@@ -1014,8 +1032,8 @@
       for (const f of fr) prow.splice(prow.indexOf(f.base) + 1, 0, f);
       if (run !== qrun) return;
       const done = rows.concat(prow.filter((r) => r.ok && r.krw > 0)).sort((x, y) => x.krw - y.krw); // 가격이 안 나온 소재는 빼고, 싼 순서로
-      body.textContent = ""; body.appendChild(qtable(done.length ? done : specialRows(), false));
-    } catch (e) { if (run === qrun) { body.textContent = ""; body.appendChild(qtable(rows.length ? rows : specialRows(), false)); } }
+      body.textContent = ""; body.appendChild(qtable(done.length ? done : specialRows(), false)); qdlg.classList.remove("is-wait");
+    } catch (e) { if (run === qrun) { body.textContent = ""; body.appendChild(qtable(rows.length ? rows : specialRows(), false)); qdlg.classList.remove("is-wait"); } }
   }
   // ── 빠른 제작(급행): 제휴 생산 중 싼 소재 3개까지 급행 가격을 한 줄씩 더 보여 준다 (보통보다 며칠 빨리 받는 대신 조금 더) ──
   async function fastRows(list, q, qty) {
