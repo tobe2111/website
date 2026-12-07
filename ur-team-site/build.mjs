@@ -301,8 +301,8 @@ const DIVISIONS = [
     ko: { name: "유어팀 AI 마케팅 사업부", desc: "네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 광고 운영. 검색광고 대행비 0원, 쓴 광고비 일부 페이백. 바꾼 내용은 모두 기록되고 되돌릴 수 있습니다." },
     en: { name: "UrTeam AI Marketing Division", desc: "Naver search ads checked and adjusted every morning by an AI marketer, with no agency fee on search ads and part of the ad spend paid back." } },
   { id: "3d-printing", hub: "/3d-printing/",
-    ko: { name: "유어팀 3D프린팅 사업부", desc: "FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 · 출력 대행. 파일을 올리면 예상 금액이 바로 나오고, 출력 5,000원부터입니다." },
-    en: { name: "UrTeam 3D Printing Division", desc: "3D printing production with 62 FDM and SLA printers for prototypes, parts and goods." } },
+    ko: { name: "유어팀 3D프린팅 사업부", desc: "FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 · 출력 대행. 파일을 올리면 방식 · 소재 · 배송별 예상 금액을 배송비 · 관부가세까지 넣어 바로 공개하고(견적 비교), 출력 5,000원부터입니다." },
+    en: { name: "UrTeam 3D Printing Division", desc: "3D printing production with 62 FDM and SLA printers for prototypes, parts and goods, with instant, published prices by process, material and shipping (quote comparison)." } },
 ];
 
 function organization(lang) {

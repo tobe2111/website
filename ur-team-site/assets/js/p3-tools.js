@@ -981,9 +981,9 @@
   // ── 견적 비교 (/3d-printing/price-compare/): 실제로 하는 일을 단계별로 보여 주고, 가장 싼 · 빠른 · 추천 선택을 고른다 ──
   // 비교 대상은 다른 업체가 아니라 유어팀의 선택지(직접 출력 장비 · 제휴 공장 소재 · 배송 경로)다 — 화면 문구도 그대로 말한다
   const CMP = $("[data-compare-out]");
-  const CL = EN ? { steps: ["Reading your model (size, volume, surface)", "Pricing on our 41 in-house FDM · SLA printers", "Checking partner-factory materials (nylon, metal, full colour, clear)", "Comparing partner prices with shipping and duties", "Picking the cheapest, the fastest and our pick"],
+  const CL = EN ? { steps: ["Reading your model (size, volume, surface)", "Pricing on our 62 in-house FDM · SLA printers (incl. clear resin)", "Checking partner-factory materials (nylon, metal, full colour, specialty resin)", "Comparing partner prices with shipping and duties", "Picking the cheapest, the fastest and our pick"],
       cheap: "Lowest price", fast: "Fastest", pick: "Our pick", pickWhy: "Made in-house, checked before printing", ask: "Talk to us about this quote", kakao: "Chat on KakaoTalk", all: "All options", qty: "Quantity", none: "Prices are not set yet — send the file and we will quote it.", days: "days", note: "Estimates including shipping and duties. We confirm the final price after reviewing your file." }
-    : { steps: ["모델 분석 (크기 · 부피 · 겉넓이)", "유어팀 장비 41대(FDM · SLA) 가격 계산", "제휴 공장 소재 확인 (나일론 · 금속 · 풀컬러 · 투명 레진)", "제휴 생산 가격 · 배송 · 관부가세 비교", "가장 저렴 · 가장 빠름 · 추천 고르기"],
+    : { steps: ["모델 분석 (크기 · 부피 · 겉넓이)", "유어팀 장비 62대(FDM · SLA · 투명 레진) 가격 계산", "제휴 공장 소재 확인 (나일론 · 금속 · 풀컬러 · 특수 레진)", "제휴 생산 가격 · 배송 · 관부가세 비교", "가장 저렴 · 가장 빠름 · 추천 고르기"],
       cheap: "가장 저렴", fast: "가장 빠름", pick: "유어팀 추천", pickWhy: "직접 출력 · 출력 전 파일 검토", ask: "이 견적으로 상담 신청", kakao: "카카오톡 상담", all: "모든 선택지", qty: "수량", none: "아직 계산할 수 있는 가격이 없습니다. 파일을 보내 주시면 바로 견적해 드립니다.", days: "일", note: "배송비 · 관부가세 포함 예상 금액입니다. 파일 검토 후 확정 금액을 드립니다." };
   const firstDay = (t) => +((String(t).match(/\d+/) || [99])[0]);
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
