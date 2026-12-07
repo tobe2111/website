@@ -1,0 +1,318 @@
+// 쇼핑몰(shop.ur-team.com) 페이지 만들기 — build.mjs 가 마지막에 부른다.
+//   재료: shop/catalog.json (tools/shop_import.py 가 비공개 dino-kits 에서 만든 것), site.json 의 회사 정보
+//   결과: dist/shop/** (페이지) · dist/shop/catalog.json (화면 스크립트가 읽는 가벼운 목록)
+//
+// 주소: 손님은 shop.ur-team.com/… 으로 들어온다. 이 Pages 프로젝트의 _worker.js 가 그 주소를 받아
+//   /shop/… 파일을 보여 주고, 페이지 안 링크의 /shop 머리를 떼어 준다(그래서 여기서는 링크를 /shop/… 으로 쓴다).
+//   ur-team.com/shop/… 으로도 같은 화면이 뜬다(도메인 연결 전 미리 보기). 정식 주소(canonical)는 shop 주소.
+// 가격 · 재고 · 판매 여부는 페이지에 박지 않는다 — 화면이 /api/shop/catalog 에서 받아 온다(관리자에서 바꾸면 바로 반영).
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { createHash } from "node:crypto";
+
+export const SHOP = "https://shop.ur-team.com";
+
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const BRAND = {
+  adeuk: { ko: "아득", en: "ADEUK", line: "아득한 시간을 책상 위에", kind: "화석 골격 조립 키트" },
+  ondeung: { ko: "온등", en: "ONDEUNG", line: "빛으로 읽는 우리 무늬", kind: "한국 무늬 조명" },
+};
+const ONDEUNG_SERIES = { S: ["온등 조명", "전구를 끼워 켜는 실내 조명"], H: ["유물 · 조각 등", "우리 유물과 건축을 빛으로 옮긴 조명 조각"] };
+const ONDEUNG_CATS = ["기본", "비원통", "과감한 형태", "한국 전통", "대나무·기와", "청자·백자·전통 등", "고려청자", "분청·백자", "신라·선사", "백제", "서울·부산", "생활 전통", "투각", "문살"];
+const cm = (mm) => (mm ? `${Math.round(mm / 10)} cm` : "");
+
+export function buildShop({ ROOT, DIST, site }) {
+  const cat = JSON.parse(readFileSync(join(ROOT, "shop", "catalog.json"), "utf8"));
+  const A = cat.adeuk, O = cat.ondeung;
+  const ver = (f) => createHash("sha1").update(readFileSync(join(ROOT, f))).digest("hex").slice(0, 8);
+  const cssV = ver("assets/shop/shop.css"), jsV = ver("assets/shop/shop.js");
+  const org = site.org, addr = `${org.address.ko.addressRegion} ${org.address.ko.addressLocality} ${org.address.ko.streetAddress}`;
+  const mailOrder = (site.shop && site.shop.mailOrderNo) || "";
+  const urls = [];
+
+  // 화면 스크립트용 가벼운 목록 (장바구니 · 주문서에서 이름 · 사진을 찾는다)
+  const lite = {};
+  for (const p of A) lite[p.sku] = { b: "adeuk", n: p.name, s: p.slug, i: p.photos[0] ? p.photos[0].f + "-640.webp" : "", c: p.colors };
+  for (const p of O) lite[p.sku] = { b: "ondeung", n: p.name, s: p.slug, i: p.photo, c: [] };
+  mkdirSync(join(DIST, "shop"), { recursive: true });
+  writeFileSync(join(DIST, "shop", "catalog.json"), JSON.stringify(lite));
+  // 서버용 상품 자료 (구글 쇼핑 피드 · 검색엔진용 가격 정보): 손님 화면 스크립트는 읽지 않는다
+  const feed = {};
+  for (const p of A) feed[p.sku] = { b: "adeuk", t: p.title, d: p.desc.slice(0, 1000), u: `/adeuk/${p.slug}/`, im: p.photos.slice(0, 6).map((x) => x.f + "-1600.webp"), cat: "화석 골격 조립 키트", c: p.colors,
+    pin: p.pins || 0, rod: p.rods || 0, pg: +((String(p.plateNote || "").match(/약\s*([\d.]+)\s*g/) || [])[1] || 0) }; // pin · rod · pg: 관리자 부자재 '상품표로 채우기'가 쓴다
+  for (const p of O) feed[p.sku] = { b: "ondeung", t: `온등 ${p.name} — ${p.cat} 무늬 조명`, d: p.desc.slice(0, 1000), u: `/ondeung/${p.slug}/`, im: p.photo ? [p.photo] : [], cat: "조명", c: [] };
+  writeFileSync(join(DIST, "shop", "products.json"), JSON.stringify(feed));
+
+  const orgLd = { "@type": "Organization", "@id": site.url + "/#org", name: org.legalName, url: site.url, logo: site.url + org.logo.url, telephone: site.phone, email: site.email };
+
+  function page({ path, title, desc, brand, body, img, noindex, ld = [], crumbs }) {
+    const url = SHOP + path.replace(/^\/shop/, "");
+    const graph = [orgLd, { "@type": "WebSite", "@id": SHOP + "/#site", name: "유어팀 쇼핑몰 (아득 · 온등)", url: SHOP + "/", publisher: { "@id": site.url + "/#org" } }, ...ld];
+    if (crumbs) graph.push({ "@type": "BreadcrumbList", itemListElement: crumbs.map(([n, u], i) => ({ "@type": "ListItem", position: i + 1, name: n, item: SHOP + u.replace(/^\/shop/, "") })) });
+    const jpg = img ? img.replace(/^\/assets\/shop\/(adeuk|ondeung)\/(.+?)(\/\d+)?(-1600)?\.webp$/, (_, b, s) => `/assets/shop/og/${b}-${s}.jpg`) : "/assets/shop/og/adeuk-t-rex.jpg";
+    const ogJ = existsSync(join(ROOT, jpg)), og = ogJ ? SHOP + jpg : img ? SHOP + img : SHOP + "/assets/shop/adeuk/t-rex/01-1600.webp"; // 카톡 · 블로그용 JPG 가 있으면 그것
+    const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title><meta name="description" content="${esc(desc)}">${noindex ? '\n<meta name="robots" content="noindex,nofollow">' : ""}
+<link rel="canonical" href="${url}"><link rel="alternate" hreflang="ko" href="${url}"><link rel="alternate" hreflang="x-default" href="${url}">
+<meta property="og:type" content="${path.split("/").length > 4 ? "product" : "website"}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${og}">${ogJ ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : ""}<meta property="og:image:alt" content="${esc(title)}"><meta property="og:locale" content="ko_KR"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="${brand === "ondeung" ? "#f3ede2" : "#15130f"}"><link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Noto+Serif+KR:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/assets/shop/shop.css?v=${cssV}">
+<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph })}</script>
+</head><body class="t-${brand || "home"}">${header(brand)}<main id="main">${body}</main>${footer(brand)}<script src="/assets/shop/shop.js?v=${jsV}" defer></script></body></html>`;
+    const out = join(DIST, path, "index.html");
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, html);
+    if (!noindex) urls.push(url);
+  }
+
+  function header(brand) {
+    const b = BRAND[brand];
+    return `<a class="skip" href="#main">본문 바로가기</a><header class="hd"><div class="hd__in">
+<a class="hd__logo" href="${b ? `/shop/${brand}/` : "/shop/"}">${b ? `<b>${b.ko}</b><span>${esc(b.kind)}</span>` : `<b>아득 · 온등</b><span>유어팀이 만드는 물건</span>`}</a>
+<nav class="hd__nav" aria-label="브랜드"><a href="/shop/adeuk/"${brand === "adeuk" ? ' aria-current="page"' : ""}>아득</a><a href="/shop/ondeung/"${brand === "ondeung" ? ' aria-current="page"' : ""}>온등</a><a href="/shop/order/">주문 조회</a>
+<a class="hd__cart" href="/shop/cart/">장바구니 <span>(<span data-cart-n>0</span>)</span></a></nav></div></header>`;
+  }
+  function footer(brand) {
+    return `<footer class="ft"><div class="ft__in"><div class="ft__brand"><b>${brand && BRAND[brand] ? BRAND[brand].ko : "아득 · 온등"}</b><p>${brand && BRAND[brand] ? esc(BRAND[brand].line) : "유어팀이 직접 디자인하고 만드는 두 브랜드"}</p></div>
+<nav class="ft__nav" aria-label="쇼핑 안내"><a href="/shop/guide/">배송 · 교환 · 환불</a><a href="/shop/order/">주문 조회</a><a href="https://ur-team.com/privacy/">개인정보처리방침</a><a href="https://ur-team.com/terms/">이용약관</a></nav>
+<p class="ft__biz">상호 ${esc(org.legalName)} · 대표 ${esc(org.ceo)} · 사업자등록번호 ${esc(org.businessNumber)}${mailOrder ? ` · 통신판매업 신고 ${esc(mailOrder)}` : ""}<br>${esc(addr)} · 고객센터 ${esc(site.phone)} · ${esc(site.email)} · <a href="${esc(site.kakao)}">카카오톡 상담</a><br>
+<a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=${org.businessNumber.replace(/\D/g, "")}" rel="noopener" target="_blank">사업자 정보 확인</a> · 결제는 토스페이먼츠가 처리합니다</p></div></footer>`;
+  }
+
+  // ── 첫 화면: 두 브랜드 ─────────────────────────────
+  const tx = A.find((p) => p.slug === "t-rex") || A[0];
+  const glow = O.filter((p) => p.photo).slice(0, 1)[0];
+  page({ path: "/shop/", brand: "", title: "아득 · 온등 | 유어팀 쇼핑몰", desc: "유어팀이 직접 디자인하고 만드는 두 브랜드. 화석 골격 조립 키트 아득, 한국 무늬 조명 온등을 만나 보세요.",
+    img: tx.photos[0].f + "-1600.webp",
+    body: `<section class="split">
+<a class="split__a" href="/shop/adeuk/"><img src="${tx.photos[0].f}-1600.webp" alt="박물관 조명 아래 놓인 아득 티라노사우루스 화석 골격 키트" width="${tx.photos[0].w}" height="${tx.photos[0].h}" fetchpriority="high">
+<div class="split__txt"><small>화석 골격 조립 키트 · ${A.length}종</small><h2>아득</h2><p>실제 골격을 축척대로 줄여, 뼈 하나하나를 핀으로 끼워 세웁니다.</p><span class="split__go">소장품 보기</span></div></a>
+<a class="split__o" href="/shop/ondeung/"><div class="split__pic"><img src="${glow.photo}" alt="${esc(glow.name)}" width="600" height="600"></div>
+<div class="split__txt"><small>한국 무늬 조명 · ${O.length}종</small><h2>온등</h2><p>문살 · 청자 · 기와의 무늬를 격자 갓으로 빚었습니다. 불을 켜면 무늬가 벽에 번집니다.</p><span class="split__go">조명 보기</span></div></a></section>
+<p class="intro wrap">두 브랜드 모두 유어팀이 디자인하고, 주문을 받으면 서울 작업실에서 한 점씩 만들어 보냅니다.</p>
+<section class="wrap sets" id="sets" data-sets="" hidden><div class="sec-head"><h2>세트</h2></div><ul class="sets__l"></ul></section>`,
+  });
+
+  // ── 아득 ─────────────────────────────────────────
+  const aCard = (p, i) => `<li class="spec" data-big="${p.big ? 1 : 0}"><a href="/shop/adeuk/${p.slug}/">
+<figure><img${tall(p.photos[0])} src="${p.photos[0].f}-640.webp" alt="${esc(p.name)} 화석 골격 키트" width="640" height="${Math.round((p.photos[0].h * 640) / p.photos[0].w)}" loading="${i < 4 ? "eager" : "lazy"}"></figure>
+<div class="spec__lab"><span class="spec__no">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(p.name)}${p.big ? " <small>140%</small>" : ""}</h3>${p.sci ? `<i>${esc(p.sci)}</i>` : ""}
+<p class="spec__meta">${esc([sizeShort(p), p.parts && `부품 ${p.parts}개`].filter(Boolean).join(" · "))}${p.ready ? "" : " · 새 판 준비 중"}</p></div><p class="spec__price" data-price="${p.sku}"></p></div></a></li>`;
+  const aSorted = [...A].sort((a, b) => (b.ready - a.ready) || (a.big - b.big) || a.name.localeCompare(b.name, "ko"));
+  page({ path: "/shop/adeuk/", brand: "adeuk", title: "아득 | 화석 골격 조립 키트 · 공룡 뼈 모형", desc: "실제 공룡 골격을 축척대로 줄인 아득 화석 조립 키트. 레진 뼈를 스테인리스 핀으로 끼워 세우고, 접착제는 쓰지 않아요. 티라노사우루스 · 트리케라톱스 · 매머드 등.",
+    img: tx.photos[0].f + "-1600.webp", crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"]],
+    ld: [{ "@type": "ItemList", name: "아득 화석 골격 조립 키트", itemListElement: aSorted.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${SHOP}/adeuk/${p.slug}/`, name: p.title })) }],
+    body: `<section class="a-hero"><img src="${tx.photos[0].f}-1600.webp" alt="" width="${tx.photos[0].w}" height="${tx.photos[0].h}" fetchpriority="high">
+<div class="a-hero__txt"><h1>아득한 시간을<br>책상 위에</h1>
+<p>실제 골격을 축척대로 줄여 뼈 하나하나를 만들었어요. 레진 뼈를 스테인리스 핀으로 끼워 세우는 화석 조립 키트예요.</p><a class="tlink" href="#collection">소장품 ${A.length}종 보기</a></div></section>
+<section class="a-facts wrap"><h2>만드는 방식</h2><dl><div><dt>접착제 없이</dt><dd>모든 뼈를 스테인리스 핀과 끼움 방식으로 맞춥니다. 풀이 마르기를 기다릴 필요가 없습니다.</dd></div>
+<div><dt>실제 골격의 비율</dt><dd>표본의 비율을 따라 1:20 · 1:10 등으로 줄이고, 작은 뼈까지 나눠 만들었습니다.</dd></div>
+<div><dt>이름표가 있는 받침판</dt><dd>검정 무광 받침판에 학명과 살았던 시대를 새겼습니다.</dd></div></dl></section>
+<section class="wrap" id="collection"><div class="sec-head"><h2>소장품 <span class="cnt">${A.length}</span></h2>
+<div class="chips" role="group" aria-label="크기로 거르기"><button type="button" class="chip" aria-pressed="true" data-filter="">전체</button><button type="button" class="chip" aria-pressed="false" data-filter="0">기본 크기</button><button type="button" class="chip" aria-pressed="false" data-filter="1">140% 큰 판</button></div></div>
+<ul class="specs" data-filter-list>${aSorted.map(aCard).join("")}</ul></section>
+<section class="wrap sets" id="sets" data-sets="adeuk" hidden><div class="sec-head"><h2>세트</h2></div><ul class="sets__l"></ul></section>
+${tx.manual ? `<section class="a-how wrap"><div><h2>뼈 하나씩, 핀 하나씩</h2><p>번호가 새겨진 부품을 순서대로 끼우면 완성돼요. 큰 뼈는 굵은 핀, 작은 뼈는 가는 핀을 쓰고, 여분 핀도 함께 넣어 드려요. 권장 연령은 만 14세 이상이에요.</p></div>
+<figure><img src="${tx.manual}" alt="티라노사우루스 키트 부품 배치 그림" loading="lazy"></figure></section>` : ""}`,
+  });
+  for (const p of A) adeukPage(p);
+  // ── 상자 속 QR 카드 → 상자 안내 페이지 (검색엔진에는 안 보임) · 인쇄용 카드 ──
+  const boxList = (p) => [p.parts && `레진 부품 ${p.parts}개`, p.pins && `스테인리스 핀 ${p.pins}개 (여분 포함)`, p.rods && `받침봉 ${p.rods}개`, "학명 이름표가 새겨진 받침판 1개"].filter(Boolean);
+  const kAfter = `<li><h2>다 만들었다면</h2><p>주문 조회에서 주문 번호와 휴대폰 뒷자리를 넣고 별점과 한 줄 후기를 남겨 주세요. <b data-rvcpn></b></p><a class="kbtn" href="/shop/order/">후기 남기기</a></li>
+<li><h2>깨졌거나 모자란 부품이 있다면</h2><p>받은 날부터 3개월 안에 주문 조회의 <b>교환 · 반품 신청</b>을 눌러 사진과 함께 알려 주세요. 배송비는 저희가 내고 새로 보내 드려요.</p><a class="kbtn kbtn--line" href="/shop/order/">교환 · 반품 신청</a></li>`;
+  for (const p of A) page({ path: `/shop/k/adeuk/${p.slug}/`, brand: "adeuk", noindex: true, title: `${p.name} 상자 안내 | 아득`, desc: `${p.name} 키트의 부품 확인 · 조립 그림 · 후기 · 교환 안내`, img: p.photos[0].f + "-1600.webp",
+    body: `<section class="wrap kbox"><p class="kbox__k">상자 안내</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="kbox__sci"><i>${esc(p.sci)}</i></p>` : ""}
+<ol class="kbox__steps"><li><h2>부품부터 확인해요</h2><ul>${boxList(p).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${p.time ? `<p class="muted">조립 시간 ${esc(p.time)}${p.glue ? ` · 접착제 ${esc(p.glue)}` : ""}</p>` : ""}</li>
+<li><h2>조립 그림</h2>${p.manual ? `<p>번호가 새겨진 부품을 그림의 순서대로 끼워요. 큰 뼈는 굵은 핀, 작은 뼈는 가는 핀이에요.</p><figure><a href="${p.manual}"><img src="${p.manual}" alt="${esc(p.name)} 부품 배치 그림" loading="lazy"></a><figcaption>그림을 누르면 크게 볼 수 있어요</figcaption></figure>` : `<p>번호가 새겨진 부품을 <a href="/shop/adeuk/${p.slug}/">상품 페이지</a> 사진의 모습대로 끼워요.</p>`}</li>
+${kAfter}</ol>
+<p class="kbox__more"><a href="/shop/adeuk/${p.slug}/">상품 페이지</a> · <a href="/shop/adeuk/">다른 표본 보기</a></p></section>` });
+  for (const p of O) page({ path: `/shop/k/ondeung/${p.slug}/`, brand: "ondeung", noindex: true, title: `${p.name} 상자 안내 | 온등`, desc: `온등 ${p.name}의 후기 · 교환 안내`, img: p.photo,
+    body: `<section class="wrap kbox"><p class="kbox__k">상자 안내</p><h1>${esc(p.name)}</h1>${p.photo ? `<figure class="kbox__pic"><img src="${p.photo}" alt="${esc(p.name)}" width="600" height="600"></figure>` : ""}
+<ol class="kbox__steps">${kAfter}</ol>
+<p class="kbox__more"><a href="/shop/ondeung/${p.slug}/">상품 페이지</a> · <a href="/shop/ondeung/">다른 조명 보기</a></p></section>` });
+  for (const [b, L] of [["adeuk", A], ["ondeung", O]]) page({ path: `/shop/card/${b}/`, brand: b, noindex: true, title: `상자 속 QR 카드 인쇄 · ${BRAND[b].ko}`, desc: "상자에 넣는 QR 카드 인쇄용 페이지",
+    body: `<section class="wrap qprint"><div class="qprint__note"><h1>${BRAND[b].ko} 상자 속 QR 카드</h1><p>브라우저의 인쇄(Ctrl + P · ⌘ + P)로 A4 에 뽑으면 한 장에 8장이 나와요. 점선을 따라 잘라 상품 상자에 하나씩 넣어 주세요.
+손님이 휴대폰 카메라로 QR 을 비추면 그 상품의 ${b === "adeuk" ? "부품 확인 · 조립 그림 · " : ""}후기 · 교환 안내가 열려요. 카드로 들어온 주문은 관리자 매출 보고에 '상자 QR'로 잡혀요.</p>
+<label>상품 고르기 <input type="search" placeholder="이름으로 찾기" data-qfind></label></div>
+<div class="qcards">${L.map((p) => `<article class="qc" data-qn="${esc(p.name)}"><div class="qc__t"><b>${BRAND[b].ko}</b><h2>${esc(p.name)}</h2><p>휴대폰 카메라로 비추면<br>${b === "adeuk" ? "조립 그림 · " : ""}후기 · 교환 안내가 열려요</p><small>shop.ur-team.com</small></div>
+<img src="/assets/shop/qr/${b}-${p.slug}.svg" alt="${esc(p.name)} 상자 안내 QR" width="112" height="112"></article>`).join("")}</div></section>` });
+  writeFileSync(join(DIST, "shop", "meta.json"), JSON.stringify({ mailOrder: !!mailOrder, adeuk: A.length, ondeung: O.length })); // 관리자 출시 점검표가 읽는다
+
+
+  function sizeShort(p) { // 목록에 보일 짧은 크기: 서 있는 키트는 높이, 나머지는 길이
+    const n = p.sizeNote, stand = n.match(/^서 있는 높이 (?:약 )?(\d+)/);
+    if (stand) return `높이 ${cm(+stand[1])}`;
+    const [l, , h] = p.dims;
+    if (l && h && h > l) return `높이 ${cm(h)}`;
+    if (l) return `길이 ${cm(l)}`;
+    const m = n.match(/(?<!보이는 )길이 (?:약 )?(\d+)/) || n.match(/(?:엄니 끝~꼬리) (\d+)/);
+    return m ? `길이 ${cm(+m[1])}` : "";
+  }
+  function adeukPage(p) {
+    const ph = p.photos, main = ph[0], wide = ph.slice(1).find((x) => x.w >= x.h), pair = A.find((x) => x.slug === p.pair);
+    const rows = [["완성 크기", p.sizeNote], ["축척", p.scale], ["레진 부품", p.parts && `${p.parts}개`], ["받침판", [p.plate && p.plate + " mm", p.plateNote].filter(Boolean).join(" · ")],
+      ["스테인리스 핀", p.pins && `${p.pins}개 — ${p.pinsDetail}`], ["받침봉", p.rods ? `${p.rods}개 — ${p.rodsDetail}` : ""], ["완성 무게", p.weight && `${p.weight.replace(/^약 /, "약 ")} g`.replace(/g g$/, "g").replace(/\(핀 제외\) g/, "g (핀 제외)")],
+      ["접착제", p.glue], ["권장 연령 · 난이도", p.age], ["조립 시간", p.time], ["실제 크기", p.realLen], ["살았던 시대", p.era], ["색상", p.colors.join(" · ") + ` (기본 ${p.color})`]].filter(([, v]) => v);
+    const box = [`레진 부품 ${p.parts}개`, p.pins && `스테인리스 핀 ${p.pins}개 (여분 포함)`, p.rods && `받침봉 ${p.rods}개`, "학명 이름표가 새겨진 받침판 1개"].filter(Boolean);
+    const age = (x) => (String(x.era || "").match(/^[^,]+/) || [""])[0], idx = A.indexOf(p), rest = A.filter((x) => x.slug !== p.slug && x.code !== p.code && !x.big);
+    const same = age(p) ? rest.filter((x) => age(x) === age(p)) : [], rot = rest.slice(idx % Math.max(1, rest.length)).concat(rest.slice(0, idx % Math.max(1, rest.length)));
+    const others = [...new Set([...same, ...rot.sort((a, b) => b.ready - a.ready)])].slice(0, 4); // 같은 시대 먼저, 나머지는 페이지마다 다르게
+    const ld = { "@type": "Product", name: p.title, description: p.desc, sku: p.sku, brand: { "@type": "Brand", name: "아득" }, image: ph.slice(0, 4).map((x) => SHOP + x.f + "-1600.webp"), category: "화석 골격 조립 키트" };
+    page({ path: `/shop/adeuk/${p.slug}/`, brand: "adeuk", title: `${p.title} | 아득`, desc: p.desc.slice(0, 155), img: main.f + "-1600.webp", ld: [ld],
+      crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"], [p.name, `/shop/adeuk/${p.slug}/`]],
+      body: `<nav class="crumb wrap" aria-label="현재 위치"><a href="/shop/adeuk/">아득</a> <span>/</span> ${esc(p.name)}</nav>
+<section class="pd wrap"><div class="gal" data-gal><figure class="gal__main"><img${tall(main)} src="${main.f}-1600.webp" alt="${esc(p.name)} — ${esc(main.cap || "전체 모습")}" width="${main.w}" height="${main.h}" fetchpriority="high"><figcaption>${esc(main.cap)}</figcaption></figure>
+<div class="gal__thumbs">${ph.map((x, i) => `<button type="button" data-src="${x.f}-1600.webp" data-cap="${esc(x.cap)}"${x.h > x.w ? " data-tall" : ""} aria-label="${esc(x.cap || "사진 " + (i + 1))}"${i ? "" : ' aria-current="true"'}><img${tall(x)} src="${x.f}-640.webp" alt="" width="120" height="${Math.round((x.h * 120) / x.w)}" loading="lazy"></button>`).join("")}</div></div>
+<div class="buy"><p class="buy__no">표본 ${esc(p.code)}${p.big ? " · 140% 큰 판" : ""}</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="buy__sci">${esc(p.sci)}</p>` : ""}${p.era ? `<p class="buy__era">${esc(p.era)}</p>` : ""}
+<p class="buy__desc">${esc(p.desc)}</p>
+<ul class="buy__facts">${[sizeShort(p), p.parts && `부품 ${p.parts}개`, p.glue && p.glue.startsWith("필요 없음") && "접착제 없음", p.age].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+${pair ? `<p class="buy__pair">${p.big ? `기본 크기가 필요하면 <a href="/shop/adeuk/${pair.slug}/">기본판 보기</a>` : `더 크게 두고 싶다면 <a href="/shop/adeuk/${pair.slug}/">140% 큰 판 보기</a>`}</p>` : ""}
+${buyBox(p, "adeuk")}</div></section>
+${wide ? `<section class="story wrap"><figure class="story__wide"><img src="${wide.f}-1600.webp" alt="${esc(p.name)} ${esc(wide.cap)}" width="${wide.w}" height="${wide.h}" loading="lazy">
+<figcaption>${esc(wide.cap || p.name)}${p.realLen ? ` · 실제 크기 ${esc(p.realLen)}` : ""}</figcaption></figure></section>` : ""}
+<section class="wrap label-sec"><div class="label"><p class="label__h">아득 소장품 <span>${esc(p.code)}</span></p><h2>${esc(p.name)}</h2>${p.sci ? `<i>${esc(p.sci)}</i>` : ""}
+<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>
+<div class="box"><h2>상자 안에 든 것</h2><ol>${box.map((x) => `<li>${esc(x)}</li>`).join("")}</ol><p class="muted">뼈는 레진으로, 받침판은 검정 PLA 로 3D 프린팅해요. 색상은 화이트 · 베이지 · 다크브라운 중에서 고를 수 있어요.</p></div></section>
+<section class="wrap shots"><h2>놓인 모습</h2><div class="shots__grid">${ph.slice(2).map((x) => `<figure><img src="${x.f}-1600.webp" alt="${esc(p.name)} ${esc(x.cap)}" width="${x.w}" height="${x.h}" loading="lazy"><figcaption>${esc(x.cap)}</figcaption></figure>`).join("")}</div></section>
+${p.manual ? `<section class="wrap a-how a-how--pd"><div><h2>부품 배치</h2><p>모든 부품에는 번호가 있어요. 그림의 번호 순서대로 핀을 끼우면 완성돼요.</p></div><figure><img src="${p.manual}" alt="${esc(p.name)} 부품 배치 그림" loading="lazy"></figure></section>` : ""}
+${shipNote("adeuk")}
+${faq(p, "adeuk")}
+${reviewSec(p.sku)}
+<section class="wrap more"><h2>${same.length ? `같은 ${esc(age(p))}의 표본 · 다른 소장품` : "함께 보면 좋은 소장품"}</h2><ul class="specs specs--4">${others.map(aCard).join("")}</ul></section>`,
+    });
+  }
+
+  // ── 온등 ─────────────────────────────────────────
+  const oCard = (p, i) => `<li class="lamp" data-cat="${esc(p.cat)}"><a href="/shop/ondeung/${p.slug}/"><figure>${p.photo ? `<img src="${p.photo}" alt="${esc(p.name)}" width="600" height="600" loading="${i < 8 ? "eager" : "lazy"}">` : ""}</figure>
+<div class="lamp__cap"><h3>${esc(p.name)}</h3><span class="lamp__code">${esc(p.code)}</span></div><p>${esc(p.desc)}</p><span class="lamp__soon" data-price="${p.sku}"></span></a></li>`;
+  const cats = ONDEUNG_CATS.filter((c) => O.some((p) => p.cat === c));
+  const hero = ["S54", "H07", "S01", "S37", "H52"].map((c) => O.find((p) => p.code === c)).filter((p) => p && p.photo);
+  page({ path: "/shop/ondeung/", brand: "ondeung", title: "온등 | 한국 무늬 조명 · 문살 · 청자 · 첨성대 무드등", desc: "문살 · 청자 · 기와 · 첨성대처럼 한국의 무늬와 유물을 빛으로 옮긴 조명, 온등. 3D 프린팅으로 빚은 격자 사이로 빛이 번져요. 출시 알림을 받아 보세요.",
+    img: hero[0] && hero[0].photo, crumbs: [["쇼핑몰", "/shop/"], ["온등", "/shop/ondeung/"]],
+    ld: [{ "@type": "ItemList", name: "온등 한국 무늬 조명", itemListElement: O.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${SHOP}/ondeung/${p.slug}/`, name: p.name })) }],
+    body: `<section class="o-hero"><div class="o-hero__txt"><h1>빛으로 읽는<br>우리 무늬</h1>
+<p>문살, 청자, 기와, 첨성대. 오래 보아 온 한국의 무늬를 3D 프린팅으로 빚었습니다. 촘촘한 격자 사이로 빛이 새어 나와 무늬가 벽에 번집니다.</p>
+<p class="o-note">지금은 시험 제작 중입니다. 가격이 붙은 것부터 판매하고, 나머지는 출시 알림을 신청하시면 여는 날 알려 드립니다.</p></div>
+<div class="o-hero__lamps">${hero.slice(0, 3).map((p, i) => `<figure class="g${i}"><img src="${p.photo}" alt="${esc(p.name)}" width="600" height="600"${i ? ' loading="lazy"' : ' fetchpriority="high"'}></figure>`).join("")}</div></section>
+<nav class="o-series wrap" aria-label="시리즈">${Object.entries(ONDEUNG_SERIES).map(([k, [n, d]], i) => `<a href="#s-${k}"><span>${String(i + 1).padStart(2, "0")}</span><b>${n}</b><em>${d}</em><span>${O.filter((p) => p.series === k).length}</span></a>`).join("")}</nav>
+<section class="wrap" id="collection"><div class="chips chips--o" role="group" aria-label="무늬로 거르기"><button type="button" class="chip" aria-pressed="true" data-filter="">전체</button>${cats.map((c) => `<button type="button" class="chip" aria-pressed="false" data-filter="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+${Object.entries(ONDEUNG_SERIES).map(([k, [n, d]]) => `<div class="o-group" id="s-${k}"><div class="sec-head"><h2>${n} <span class="cnt">${O.filter((p) => p.series === k).length}</span></h2><p>${d}</p></div><ul class="lamps" data-filter-list>${O.filter((p) => p.series === k).map(oCard).join("")}</ul></div>`).join("")}</section>
+<section class="wrap sets" id="sets" data-sets="ondeung" hidden><div class="sec-head"><h2>세트</h2></div><ul class="sets__l"></ul></section>
+${notifyBox("ondeung", "", "온등 전체")}`,
+  });
+  for (const p of O) {
+    const [sn, sd] = ONDEUNG_SERIES[p.series];
+    const sib = O.filter((x) => x.cat === p.cat && x.code !== p.code).slice(0, 4);
+    page({ path: `/shop/ondeung/${p.slug}/`, brand: "ondeung", title: `${p.name} — ${p.cat} 무늬 조명 | 온등`, desc: `${p.name}: ${p.desc}. 한국의 무늬를 3D 프린팅으로 빚은 온등 ${sn}이에요. 지금 시험 제작 중이며, 출시 알림을 신청할 수 있어요.`.slice(0, 158),
+      img: p.photo, crumbs: [["쇼핑몰", "/shop/"], ["온등", "/shop/ondeung/"], [p.name, `/shop/ondeung/${p.slug}/`]],
+      ld: [{ "@type": "Product", name: `온등 ${p.name}`, description: p.desc, sku: p.sku, brand: { "@type": "Brand", name: "온등" }, image: p.photo ? [SHOP + p.photo] : undefined, category: "조명" }],
+      body: `<nav class="crumb wrap" aria-label="현재 위치"><a href="/shop/ondeung/">온등</a> <span>/</span> <a href="/shop/ondeung/#s-${p.series}">${sn}</a> <span>/</span> ${esc(p.name)}</nav>
+<section class="pd pd--o wrap"><figure class="o-stage">${p.photo ? `<img src="${p.photo}" alt="${esc(p.name)} 조명" width="600" height="600" fetchpriority="high">` : ""}</figure>
+<div class="buy"><p class="buy__no">${esc(p.code)} · ${esc(p.cat)} 무늬</p><h1>${esc(p.name)}</h1><p class="buy__desc">${esc(p.desc)}</p>
+<dl class="o-dl"><div><dt>시리즈</dt><dd>${sn} — ${sd}</dd></div>${p.size ? `<div><dt>크기</dt><dd>지름 ${esc(p.size.split("×")[0])} × 높이 ${esc(p.size.split("×")[1] || "")} mm</dd></div>` : ""}<div><dt>만드는 법</dt><dd>3D 프린팅으로 한 번에 빚은 격자 갓</dd></div></dl>
+${buyBox(p, "ondeung")}</div></section>
+${faq(p, "ondeung")}
+${reviewSec(p.sku)}
+${sib.length ? `<section class="wrap more"><h2>${esc(p.cat)} 무늬 더 보기</h2><ul class="lamps lamps--4">${sib.map(oCard).join("")}</ul></section>` : ""}`,
+    });
+  }
+
+  function tall(ph) { // 세로로 긴 사진(일어선 브라키오사우루스)은 가로 액자에서 잘리지 않게 통째로 보인다
+    return ph && ph.h > ph.w ? ' class="tall"' : "";
+  }
+  function buyBox(p, brand) {
+    // 판매 여부 · 가격은 화면 스크립트가 /api/shop/catalog 를 보고 채운다. 그 전에는 '출시 알림' 상자가 보인다.
+    return `<div class="bx" data-buy="${p.sku}" data-brand="${brand}" data-colors='${esc(JSON.stringify(p.colors || []))}' data-color="${esc(p.color || "")}">
+<div class="bx__sale" hidden><p class="bx__price"><b data-amt></b><span data-ship></span></p>
+${(p.colors || []).length ? `<label class="fld">색상<select data-opt>${p.colors.map((c) => `<option${c === p.color ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>` : ""}
+<div class="bx__row"><label class="fld fld--qty">수량<span class="qty"><button type="button" data-q="-1" aria-label="하나 빼기">−</button><input type="number" min="1" max="20" value="1" data-qty inputmode="numeric"><button type="button" data-q="1" aria-label="하나 더하기">+</button></span></label>
+<p class="bx__stock" data-stock></p></div>
+<div class="bx__btns"><button type="button" class="btn btn--ghost" data-add>장바구니 담기</button><button type="button" class="btn btn--main" data-now>바로 구매</button></div>
+<p class="bx__days" data-days></p></div>
+<div class="bx__soon">${notifyForm(brand, p.sku, p.name, p.ready === false && brand === "adeuk" ? "새 판을 다듬고 있어요." : brand === "ondeung" ? "시험 제작을 마치는 대로 판매를 열어요." : "곧 판매를 시작해요.")}</div></div>`;
+  }
+  function notifyForm(brand, sku, name, lead) {
+    return `<form class="nt" data-notify><p class="nt__h"><b>출시 알림 받기</b><span>${esc(lead)} 판매를 여는 날 문자로 알려 드릴게요.</span></p>
+<input type="hidden" name="message" value="[쇼핑몰 출시 알림] ${esc(BRAND[brand].ko)} ${esc(name)}${sku ? " (" + esc(sku) + ")" : ""}"><input type="hidden" name="funnel" value="shop-notify"><input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+<div class="nt__row"><label class="fld"><span class="sr">이름</span><input name="name" placeholder="이름" autocomplete="name" required maxlength="40"></label><label class="fld"><span class="sr">휴대폰 번호</span><input name="phone" placeholder="휴대폰 번호" autocomplete="tel" inputmode="tel" required maxlength="20"></label></div>
+<label class="agree"><input type="checkbox" required> 알림을 보내기 위해 이름 · 휴대폰 번호를 모으는 데 동의해요 (알림 뒤 1년 안에 지워요)</label>
+<button class="btn btn--main">알림 신청</button><p class="nt__msg" role="status" aria-live="polite"></p></form>`;
+  }
+  function reviewSec(sku) { // 구매 후기 — 손님 화면 스크립트가 /api/shop/reviews 로 채운다 (후기가 없으면 숨김)
+    return `<section class="wrap rv" data-reviews="${esc(sku)}" hidden><div class="sec-head"><h2>구매 후기</h2></div><div class="rv__sum"></div><ul class="rv__list"></ul></section>`;
+  }
+  function notifyBox(brand, sku, name) {
+    return `<section class="wrap nt-sec">${notifyForm(brand, sku, name, "시험 제작을 마치는 대로 판매를 열어요.")}</section>`;
+  }
+  function faq(p, brand) { // 자주 묻는 질문 — 상품표에 있는 사실과 쇼핑몰 규칙만 쓴다 (모르는 것은 적지 않음)
+    const Q = [];
+    if (brand === "adeuk") {
+      Q.push(["조립이 어렵나요?", [p.parts && `부품 ${p.parts}개에 모두 번호가 있어, 부품 배치 그림의 순서대로 핀을 끼우면 돼요.`, p.glue && `접착제: ${p.glue}.`, p.time && `조립 시간: ${p.time}.`, p.age && `권장: ${p.age}.`].filter(Boolean).join(" ")]);
+      if (p.sizeNote) Q.push(["완성하면 얼마나 큰가요?", `${p.sizeNote}${p.scale ? `, 실물의 ${p.scale}` : ""}${p.realLen ? `. 실제 ${p.name}는 ${p.realLen}예요` : ""}.`]);
+      if ((p.colors || []).length) Q.push(["색상은 어떻게 고르나요?", `구매 상자에서 ${p.colors.join(" · ")} 중에 골라요. 받침판은 모든 색상에서 검정이에요.`]);
+    } else if (p.size) Q.push(["크기가 얼마나 되나요?", `지름 ${p.size.split("×")[0]} × 높이 ${p.size.split("×")[1] || ""} mm 예요.`]);
+    Q.push(["언제 받을 수 있나요?", "주문을 받은 뒤 3D 프린팅으로 만들고 검수해서 보내요. 발송 예정 기간은 위 구매 상자에 적혀 있고, 보내는 날 택배사와 송장 번호를 문자로 알려 드려요."]);
+    Q.push(["선물로 보낼 수 있나요?", "주문서에서 '선물로 보내요'를 고르면 받는 분께는 주문 · 금액 알림이 가지 않고, 가격이 적힌 종이도 넣지 않아요. 메시지 카드와 선물 포장도 고를 수 있어요."]);
+    Q.push(["부품이 깨져서 왔다면요?", "받은 날부터 3개월 안에 주문 조회 화면의 '교환 · 반품 신청'을 눌러 주세요. 배송비는 저희가 내고 새로 보내 드려요."]);
+    return `<section class="wrap faq"><h2>자주 묻는 질문</h2><dl>${Q.map(([q, a]) => `<div><dt>${esc(q)}</dt><dd>${esc(a)}</dd></div>`).join("")}</dl></section>`;
+  }
+  function shipNote(brand) {
+    return `<section class="wrap ship"><h2>배송 · 교환 안내</h2><ul><li>결제를 마치면 주문 번호와 함께 안내 문자를 보내 드려요. 발송 예정일은 위 구매 상자에 적혀 있어요.</li>
+<li>받은 날부터 7일 안에 교환 · 반품을 신청할 수 있어요. 부품이 깨졌거나 빠졌다면 사진을 보내 주세요. 배송비는 저희가 내고 교환 · 환불해 드려요.</li>
+<li>단순 변심 반품은 왕복 배송비를 내셔야 하고, 조립을 시작해 핀을 끼운 상품은 되돌릴 수 없어요.</li></ul><a href="/shop/guide/">자세한 배송 · 교환 · 환불 안내</a></section>`;
+  }
+
+  // ── 장바구니 · 주문서 ─────────────────────────────
+  page({ path: "/shop/cart/", brand: "", noindex: true, title: "장바구니 · 주문서 | 아득 · 온등", desc: "장바구니와 주문서",
+    body: `<section class="wrap co"><h1>장바구니</h1><div class="co__grid"><div><ul class="cart" data-cart><li class="muted">불러오는 중…</li></ul></div>
+<form class="co__form" data-checkout hidden><h2>받는 분</h2>
+<label class="fld">이름<input name="name" required maxlength="40" autocomplete="name"></label>
+<label class="fld">휴대폰 번호<input name="phone" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+<label class="fld">이메일 <small>(선택 · 영수증 받을 곳)</small><input name="email" type="email" maxlength="80" autocomplete="email"></label>
+<div class="fld"><span>주소</span><div class="addr"><input name="zip" placeholder="우편번호" maxlength="10" required readonly><button type="button" class="btn btn--ghost" data-postcode>주소 찾기</button></div>
+<input name="addr1" placeholder="도로명 주소" required maxlength="150" readonly><input name="addr2" placeholder="상세 주소 (동 · 호수)" maxlength="80" autocomplete="address-line2"></div>
+<label class="fld">배송 메모 <small>(선택)</small><input name="memo" maxlength="200" placeholder="예: 문 앞에 놓아 주세요"></label>
+<fieldset class="gift" data-giftbox><label class="agree"><input type="checkbox" name="isGift" data-gift><span><b>선물로 보내요</b> — 받는 분께는 주문 · 금액 알림이 가지 않고, 가격이 적힌 종이도 넣지 않아요.</span></label>
+<div class="gift__f" data-giftf hidden><p class="muted">위 '받는 분'에는 선물 받을 분을, 아래에는 주문하시는 분을 적어 주세요. 주문 · 발송 알림과 주문 조회는 보내는 분 번호로 해요.</p>
+<label class="fld">보내는 분 이름<input name="gfrom" maxlength="40"></label><label class="fld">보내는 분 휴대폰<input name="gphone" maxlength="20" inputmode="tel" placeholder="010-0000-0000"></label>
+<label class="fld">메시지 카드 <small>(선택 · 100자)</small><textarea name="gmsg" maxlength="100" rows="2" placeholder="예: 생일 축하해! 같이 조립하자."></textarea></label>
+<label class="agree"><input type="checkbox" name="gwrap" data-gwrap><span>선물 포장 <b data-wrapfee></b></span></label></div></fieldset>
+<div class="fld"><span>할인 쿠폰 <small>(있으면)</small></span><div class="addr"><input name="coupon" maxlength="20" autocomplete="off" placeholder="쿠폰 코드" style="text-transform:uppercase"><button type="button" class="btn btn--ghost" data-cpn>적용</button></div><small class="cpn__m" role="status" aria-live="polite"></small></div>
+<div class="sum" data-sum></div>
+<fieldset class="pm"><legend>결제 수단</legend>
+<label><input type="radio" name="pm" value="CARD" checked><span>카드 · 간편결제</span></label><label><input type="radio" name="pm" value="TOSSPAY"><span>토스페이</span></label>
+<label><input type="radio" name="pm" value="KAKAOPAY"><span>카카오페이</span></label><label><input type="radio" name="pm" value="NAVERPAY"><span>네이버페이</span></label></fieldset>
+<label class="agree"><input type="checkbox" name="mkt"><span>새 상품 · 할인 소식을 문자로 받을래요 <small>(선택 · 문자 속 수신 거부로 언제든 그만 받을 수 있어요)</small></span></label>
+<label class="agree"><input type="checkbox" name="agree" required><span>주문 내용을 확인했고, <a href="/shop/guide/" target="_blank">배송 · 교환 · 환불 안내</a>와 주문 처리를 위한 개인정보(이름 · 연락처 · 주소) 수집 · 이용에 동의해요.</span></label>
+<button class="btn btn--main btn--big" data-pay>결제하기</button><p class="co__msg" role="status" aria-live="polite"></p><p class="muted">결제는 토스페이먼츠 결제창에서 진행돼요. 결제가 끝나기 전에는 주문이 확정되지 않아요.</p></form></div></section>`,
+  });
+  page({ path: "/shop/order/", brand: "", noindex: true, title: "주문 조회 | 아득 · 온등", desc: "주문 번호와 휴대폰 뒷자리로 주문 진행 상황을 확인해요.",
+    body: `<section class="wrap od"><div data-order></div><form class="od__form" data-lookup><h1>주문 조회</h1><p class="muted">결제 완료 문자에 적힌 주문 번호와 휴대폰 번호 뒷자리 4자리를 넣어 주세요.</p>
+<label class="fld">주문 번호<input name="no" required placeholder="예: 261205-K7QM" maxlength="12" autocapitalize="characters"></label><label class="fld">휴대폰 뒷자리 4자리<input name="p4" required inputmode="numeric" maxlength="4" pattern="\\d{4}"></label>
+<button class="btn btn--main">조회하기</button><p class="co__msg" role="status" aria-live="polite"></p></form></section>`,
+  });
+  page({ path: "/shop/guide/", brand: "", title: "배송 · 교환 · 환불 안내 | 아득 · 온등", desc: "아득 · 온등 쇼핑몰의 배송 기간, 교환 · 반품 · 환불 방법과 개인정보 보관 기간을 안내해요.",
+    crumbs: [["쇼핑몰", "/shop/"], ["배송 · 교환 · 환불", "/shop/guide/"]], ld: [{"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "재고가 없다고 나오면 살 수 없나요?", "acceptedAnswer": {"@type": "Answer", "text": "'주문 제작'으로 받는 상품은 품절이어도 주문할 수 있어요. 주문을 받고 만들기 때문에 발송까지 조금 더 걸리고, 그 기간은 구매 상자에 적혀 있어요. 주문 제작을 하지 않는 상품은 '재입고 알림 받기'를 신청하면 다시 들어올 때 문자로 알려 드려요."}}, {"@type": "Question", "name": "선물로 보내면 받는 분이 가격을 알게 되나요?", "acceptedAnswer": {"@type": "Answer", "text": "아니요. 주문서에서 '선물로 보내요'를 고르면 주문 · 발송 알림은 보내는 분 휴대폰으로만 가고, 상자에는 가격이 적힌 종이를 넣지 않아요. 메시지 카드(100자)를 함께 넣어 드려요."}}, {"@type": "Question", "name": "여러 개 사면 할인되나요?", "acceptedAnswer": {"@type": "Answer", "text": "묶음 할인을 하는 기간에는 상품 페이지 구매 상자와 장바구니에 할인 조건이 보이고, 조건을 채우면 장바구니에서 저절로 깎여요. 할인 쿠폰과 함께 쓸 수 있어요."}}, {"@type": "Question", "name": "후기를 쓰면 혜택이 있나요?", "acceptedAnswer": {"@type": "Answer", "text": "후기 감사 쿠폰을 드리는 기간에는 후기를 남기는 즉시 다음 주문에 한 번 쓸 수 있는 쿠폰 코드가 화면에 나오고, 주문 조회 화면에서도 다시 볼 수 있어요."}}, {"@type": "Question", "name": "결제를 끝내지 못했어요.", "acceptedAnswer": {"@type": "Answer", "text": "주문서를 쓰고 결제하지 않았다면 낮 시간에 한 번 안내 문자를 보내 드려요. 그 안의 주소를 누르면 장바구니와 받는 분 정보가 그대로 채워져 바로 결제할 수 있어요."}}, {"@type": "Question", "name": "영수증이나 지출 증빙이 필요해요.", "acceptedAnswer": {"@type": "Answer", "text": "주문 조회 화면의 '카드 영수증 보기'에서 카드 매출전표를 볼 수 있어요. 사업자 지출 증빙으로 쓸 수 있어요."}}]}],
+    body: `<article class="wrap doc"><h1>배송 · 교환 · 환불 안내</h1>
+<h2>주문과 결제</h2><p>상품 페이지에서 장바구니에 담거나 바로 구매를 눌러 주문서를 작성해요. 결제는 토스페이먼츠 결제창에서 카드 · 간편결제로 해요. 결제가 끝나면 주문 번호를 문자로 보내 드려요.</p>
+<h2>배송</h2><ul><li>상품은 주문을 받은 뒤 3D 프린팅으로 만들고 검수해서 보내요. 발송 예정 기간은 상품마다 구매 상자에 적혀 있어요.</li><li>배송비와 무료 배송 기준은 주문서에 표시돼요. 제주 · 도서산간은 추가 배송비가 생길 수 있어요(주문 뒤 따로 안내).</li><li>발송하면 택배사와 송장 번호를 문자로 보내 드려요. <a href="/shop/order/">주문 조회</a>에서도 볼 수 있어요.</li></ul>
+<h2>주문 제작 · 선물</h2><ul><li>재고가 없을 때 '주문 제작'으로 받는 상품은 주문을 받고 만들어 보내요. 발송까지 걸리는 기간은 구매 상자에 따로 적혀 있어요.</li><li>주문서에서 <b>선물로 보내요</b>를 고르면 알림은 보내는 분께만 가고, 상자에는 가격이 적힌 종이를 넣지 않아요. 메시지 카드와 선물 포장을 고를 수 있어요(포장비가 있으면 주문서에 보여요).</li></ul>
+<h2>주문 취소</h2><p>제작을 시작하기 전(결제 뒤 보통 하루 안, 주문 조회 화면에 '결제 완료'로 보일 때)에는 <a href="/shop/order/">주문 조회</a>에서 <b>주문 취소</b> 단추를 눌러 바로 전액 환불받을 수 있어요. 제작을 이미 시작했더라도 발송 전이라면 주문 조회 화면의 연락처로 말씀해 주시면 취소해 드려요.</p>
+<h2>교환 · 반품</h2><ul><li><a href="/shop/order/">주문 조회</a>에서 <b>교환 · 반품 신청</b>을 누르고 사유를 적으면 바로 접수돼요. 접수 뒤 1~2일 안에 연락드려요.</li><li>상품을 받은 날부터 7일 안에 신청할 수 있어요(전자상거래법).</li><li>부품이 깨졌거나 빠졌거나 주문과 다른 상품이 왔다면, 받은 날부터 3개월 안(그 사실을 안 날부터 30일 안)에 교환 · 환불할 수 있고 배송비는 저희가 내요.</li>
+<li>단순 변심으로 반품하면 왕복 배송비를 내셔야 해요.</li><li>조립을 시작해 핀을 끼웠거나, 쓰면서 상품 가치가 크게 줄었다면 교환 · 반품이 어려워요.</li></ul>
+<h2>환불</h2><p>반품 상품을 받은 날부터 영업일 3일 안에 결제를 취소해요. 카드사에 따라 취소가 반영되기까지 며칠 더 걸릴 수 있어요.</p>
+<h2>구매 후기</h2><p>배송이 끝나면 주문 조회 화면에서 별점과 짧은 후기를 남길 수 있어요. 실제로 주문한 분만 쓸 수 있고, 이름은 첫 글자만 보여요. 욕설 · 개인정보가 담긴 후기는 가릴 수 있어요.</p>
+<h2>개인정보</h2><p>주문할 때 받은 이름 · 휴대폰 번호 · 이메일 · 주소는 주문 처리와 배송, 교환 · 환불에만 써요. 전자상거래법에 따라 계약 · 결제 기록은 5년, 소비자 불만 · 분쟁 기록은 3년 보관한 뒤 지워요. 배송을 위해 택배사에 이름 · 연락처 · 주소를 넘겨요. 자세한 내용은 <a href="https://ur-team.com/privacy/">개인정보처리방침</a>을 봐 주세요.</p>
+<h2>자주 묻는 질문</h2><dl class="faq faq--doc"><div><dt>재고가 없다고 나오면 살 수 없나요?</dt><dd>'주문 제작'으로 받는 상품은 품절이어도 주문할 수 있어요. 주문을 받고 만들기 때문에 발송까지 조금 더 걸리고, 그 기간은 구매 상자에 적혀 있어요. 주문 제작을 하지 않는 상품은 '재입고 알림 받기'를 신청하면 다시 들어올 때 문자로 알려 드려요.</dd></div><div><dt>선물로 보내면 받는 분이 가격을 알게 되나요?</dt><dd>아니요. 주문서에서 '선물로 보내요'를 고르면 주문 · 발송 알림은 보내는 분 휴대폰으로만 가고, 상자에는 가격이 적힌 종이를 넣지 않아요. 메시지 카드(100자)를 함께 넣어 드려요.</dd></div><div><dt>여러 개 사면 할인되나요?</dt><dd>묶음 할인을 하는 기간에는 상품 페이지 구매 상자와 장바구니에 할인 조건이 보이고, 조건을 채우면 장바구니에서 저절로 깎여요. 할인 쿠폰과 함께 쓸 수 있어요.</dd></div><div><dt>후기를 쓰면 혜택이 있나요?</dt><dd>후기 감사 쿠폰을 드리는 기간에는 후기를 남기는 즉시 다음 주문에 한 번 쓸 수 있는 쿠폰 코드가 화면에 나오고, 주문 조회 화면에서도 다시 볼 수 있어요.</dd></div><div><dt>결제를 끝내지 못했어요.</dt><dd>주문서를 쓰고 결제하지 않았다면 낮 시간에 한 번 안내 문자를 보내 드려요. 그 안의 주소를 누르면 장바구니와 받는 분 정보가 그대로 채워져 바로 결제할 수 있어요.</dd></div><div><dt>영수증이나 지출 증빙이 필요해요.</dt><dd>주문 조회 화면의 '카드 영수증 보기'에서 카드 매출전표를 볼 수 있어요. 사업자 지출 증빙으로 쓸 수 있어요.</dd></div></dl>
+<h2>문의</h2><p>${esc(site.phone)} · ${esc(site.email)} · <a href="${esc(site.kakao)}">카카오톡 상담</a></p></article>`,
+  });
+
+  // shop 주소의 sitemap — robots.txt(_worker.js 가 shop 주소에서 따로 답함)가 가리킨다
+  const today = new Date().toISOString().slice(0, 10);
+  writeFileSync(join(DIST, "shop", "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${u}</loc><lastmod>${today}</lastmod></url>`).join("\n")}\n</urlset>\n`);
+  // 없는 주소 (Pages 는 가장 가까운 404.html 을 쓴다)
+  writeFileSync(join(DIST, "shop", "404.html"), `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>페이지를 찾을 수 없어요 | 아득 · 온등</title><link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/assets/shop/shop.css?v=${cssV}"></head><body class="t-home">${header("")}<main class="wrap doc"><h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 판매를 마친 상품일 수 있어요.</p><p><a href="/shop/adeuk/">아득 둘러보기</a> · <a href="/shop/ondeung/">온등 둘러보기</a></p></main>${footer("")}</body></html>`);
+  return urls;
+}

@@ -17,7 +17,7 @@
     needName: "업체명 · 담당자를 적어 주세요.", needPhone: "연락처를 적어 주세요.",
     needAgree: "개인정보 수집 · 이용에 동의해 주세요.",
     off: "지금은 온라인 접수 준비 중입니다. 카카오톡이나 전화로 문의해 주세요.", sending: "보내는 중…",
-    done: "상담 신청이 접수되었습니다. 영업일 기준 1일 안에 연락드리겠습니다.", fail: "보내지 못했습니다. 다시 한 번 눌러 주시거나 카카오톡 · 전화로 문의해 주세요.", submit: "상담 신청하기",
+    done: "상담 신청이 접수되었습니다. 영업일 기준 1일 안에 연락드리겠습니다. 기다리지 않고 지금 카카오톡으로 이어서 상담하셔도 돼요.", fail: "보내지 못했습니다. 다시 한 번 눌러 주시거나 카카오톡 · 전화로 문의해 주세요.", submit: "상담 신청하기",
     fileBig: "첨부 파일이 {n}MB 를 넘습니다. 공유 링크를 붙여 주시거나 카카오톡 · 이메일로 보내 주세요.",
   };
 
@@ -235,7 +235,11 @@
   // ── 상담 신청: 담당자 메일(FormSubmit) 또는 엔진의 상담 DB(/lead-in/<조직>)로 보낸다
   d.querySelectorAll("form[data-lead]").forEach((f) => {
     const out = f.querySelector("[data-msg]");
-    const say = (text, ok) => { if (!out) return; out.textContent = text; out.className = "msg " + (ok ? "ok" : "err"); out.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" }); };
+    // 접수가 끝나면 '카톡으로 바로 상담하기' 단추를 붙인다 — 답은 카카오톡 채널 채팅방 한 곳에서 한다
+    const kakaoUrl = d.querySelector(".float__btn--kakao")?.href || "https://pf.kakao.com/_AITdn/chat";
+    const say = (text, ok) => { if (!out) return; out.textContent = text; out.className = "msg " + (ok ? "ok" : "err");
+      if (ok && text === L.done && !EN) { const a = d.createElement("a"); a.href = kakaoUrl; a.target = "_blank"; a.rel = "noopener"; a.className = "btn btn--kakao"; a.style.cssText = "display:inline-flex;margin-top:12px;background:#fee500;color:#191600;font-weight:700;padding:12px 18px;border-radius:12px;text-decoration:none"; a.textContent = "카톡으로 바로 상담하기 →"; out.appendChild(d.createElement("br")); out.appendChild(a); }
+      out.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" }); };
     const q = new URLSearchParams(location.search);
     // ?topic=병원 마케팅 처럼 들어오면 관심 분야를 미리 체크해 둔다 (어느 페이지에서 왔는지)
     const topic = q.get("topic");
@@ -1029,4 +1033,12 @@
 
   function sessionStorageGet(k) { try { return sessionStorage.getItem("ut_" + k); } catch { return null; } }
   function sessionStorageSet(k, v) { try { sessionStorage.setItem("ut_" + k, v); } catch { /* 저장 못 해도 접수는 된다 */ } }
+})();
+
+// ── 3D프린팅 용도별 · 특수 소재 페이지(p3x): 출력 그림은 화면 밖에 있으면 멈춘다 (CSS 움직임만 쓰고, 여기서는 멈춤 · 재개만)
+(() => {
+  const els = document.querySelectorAll(".p3x-stage, .p3x-proc, [data-rf-anim]"); // rf: 마케팅 AI 점검 · 페이백 그림도 같이
+  if (!els.length || !("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("is-paused", !e.isIntersecting)), { rootMargin: "80px" });
+  els.forEach((el) => io.observe(el));
 })();

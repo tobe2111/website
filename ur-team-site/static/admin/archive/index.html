@@ -222,7 +222,7 @@ function sheetCsv(a) {
 // 아득: 드라이브의 실제 상태(adeuk_drive.json)에 따라 받는 법을 보여 준다
 function sendA(a, split) {
   if (a.drive === "missing") return `<div class="send"><div class="y" style="color:var(--bad)"><b style="background:var(--bad-bg);color:var(--bad)">파일 없음</b><span>드라이브에 이 판의 3D 파일이 없습니다. 공룡 작업 세션이 다시 만들어 올려야 주문할 수 있어요.</span></div></div>`;
-  const how = (a.zipMB || 0) > 100 ? "zip 을 풀어 안의 STL 을 10개씩 업체에 올리기 (STL 하나는 100MB 이하로 맞춰 둠)" : "zip 그대로 업체에 올리기";
+  const how = (a.zipMB || 0) > 100 ? "zip 을 풀어 안의 STL을 10개씩 업체에 올리기 (STL 하나는 100MB 이하로 맞춰 둠)" : "zip 그대로 업체에 올리기";
   if (a.drive === "pieces") return `<div class="send"><div class="y"><b>보낼 파일</b><code>${esc(a.zip)}</code><span>드라이브에는 3MB 조각 ${a.nPieces || ""}개로 나뉘어 있음</span></div><div class="n"><b>받는 법</b><span>① 오른쪽 '조각 폴더'를 통째로 내려받기 → ② 안의 <code>합치기.bat</code> 더블클릭 (윈도우) → ③ ${how}</span></div></div>`;
   return `<div class="send"><div class="y"><b>보낼 파일</b><code>${esc(a.zip)}</code><span>${how}</span></div></div>`;
 }

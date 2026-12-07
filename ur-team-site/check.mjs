@@ -10,6 +10,7 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 const DIST = join(ROOT, "dist");
 const site = JSON.parse(readFileSync(join(ROOT, "site.json"), "utf8"));
 const BASE = site.url.replace(/\/$/, "");
+const SHOP = "https://shop.ur-team.com"; // dist/shop/… 은 쇼핑몰 주소로 나간다 (_worker.js 가 /shop 머리를 뗌) — 정식 주소 · sitemap 을 따로 본다
 const indexable = new Map(); // 검색에 내보내는 주소 → { where, title, desc }
 const walk = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
 const resolve = (u) => {
@@ -53,8 +54,9 @@ function seo(where, html) {
     return;
   }
   if (canon.length !== 1) return bad.push(`${where}: 정식 주소(canonical)가 ${canon.length}개 (꼭 1개)`);
-  if (!canon[0].startsWith(BASE + "/")) bad.push(`${where}: 정식 주소가 ${BASE} 로 시작하지 않음 (${canon[0]})`);
-  const expect = BASE + where.replace(/index\.html$/, "");
+  const shop = where.startsWith("/shop/"), base = shop ? SHOP : BASE;
+  if (!canon[0].startsWith(base + "/")) bad.push(`${where}: 정식 주소가 ${base} 로 시작하지 않음 (${canon[0]})`);
+  const expect = shop ? SHOP + where.slice(5).replace(/index\.html$/, "") : BASE + where.replace(/index\.html$/, "");
   if (canon[0] !== expect) bad.push(`${where}: 정식 주소가 자기 주소가 아님 (${canon[0]} ≠ ${expect})`);
   const desc = head.match(/<meta name="description" content="([^"]*)"/)?.[1] || "";
   if (!desc.trim()) bad.push(`${where}: 설명(meta description) 없음`);
@@ -101,8 +103,17 @@ else {
   const sm = readFileSync(smPath, "utf8");
   const locs = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
   for (const u of locs) if (!indexable.has(u)) bad.push(`sitemap.xml: ${u} 는 없는 페이지이거나 noindex 페이지`);
-  for (const u of indexable.keys()) if (!locs.includes(u)) bad.push(`sitemap.xml 에 ${u} 가 빠짐`);
+  for (const u of indexable.keys()) if (u.startsWith(BASE + "/") && !locs.includes(u)) bad.push(`sitemap.xml 에 ${u} 가 빠짐`);
   if ((sm.match(/<url>/g) || []).length !== (sm.match(/<lastmod>\d{4}-\d\d-\d\d<\/lastmod>/g) || []).length) bad.push("sitemap.xml: 수정일(lastmod)이 빠진 주소가 있음");
+}
+// 쇼핑몰 sitemap (shop 주소의 robots.txt 가 가리킴) 도 쇼핑몰 페이지와 정확히 같아야 한다
+if (existsSync(join(DIST, "shop"))) {
+  const p = join(DIST, "shop", "sitemap.xml"), locs = existsSync(p) ? [...readFileSync(p, "utf8").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]) : null;
+  if (!locs) bad.push("shop/sitemap.xml 없음");
+  else {
+    for (const u of locs) if (!indexable.has(u)) bad.push(`shop/sitemap.xml: ${u} 는 없는 페이지이거나 noindex 페이지`);
+    for (const u of indexable.keys()) if (u.startsWith(SHOP + "/") && !locs.includes(u)) bad.push(`shop/sitemap.xml 에 ${u} 가 빠짐`);
+  }
 }
 for (const f of ["robots.txt", "llms.txt", "llms-full.txt", "blog/rss.xml"]) if (!existsSync(join(DIST, f))) bad.push(`${f} 없음`);
 if (existsSync(join(DIST, "robots.txt")) && !/^Sitemap: https?:\/\//m.test(readFileSync(join(DIST, "robots.txt"), "utf8"))) bad.push("robots.txt 에 Sitemap 줄이 없음");

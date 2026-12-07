@@ -19,6 +19,7 @@
     <div class="tl__order" data-order-out hidden></div>
   </div>
 </section>
+<style>.p3rvf{margin-top:28px;padding-top:22px;border-top:1px solid var(--line)}.p3rvf form{display:grid;gap:12px;max-width:560px}.p3rvf fieldset{border:1px solid var(--line-2);border-radius:var(--r);padding:10px 14px;display:grid;gap:6px}.p3rvf legend{padding:0 4px;font-weight:600}.p3rvf fieldset span{color:#b7791f;letter-spacing:1px}.p3rvf label{display:grid;gap:6px}.p3rvf .p3rvf__ok,.p3rvf fieldset label{display:flex;gap:8px;align-items:flex-start}.p3rvf textarea{width:100%}</style>
 <script>
 (() => {
   const f = document.querySelector("[data-order]"), out = document.querySelector("[data-order-out]"), msg = document.querySelector("[data-order-msg]");
@@ -47,8 +48,49 @@
     if (j.ship && j.ship.url) { const a = document.createElement("a"); a.href = j.ship.url; a.target = "_blank"; a.rel = "noopener"; a.className = "btn btn--blue"; a.textContent = "배송 조회하기"; out.appendChild(a); }
     const a2 = document.createElement("a"); a2.href = j.quote; a2.className = "btn btn--ghost"; a2.textContent = "견적서 보기"; a2.style.marginLeft = "8px"; out.appendChild(a2);
     p.textContent = (j.ext ? "해외 제휴 공장에서 만드는 주문은 보통 10~18일 걸립니다(국제 배송 · 통관 포함). " : "") + "궁금한 점은 카카오톡이나 전화로 견적 번호와 함께 알려 주세요."; out.appendChild(p);
+    if (j.rv) review(j.rv, { no: j.no, phone: f.phone.value });
     out.hidden = false;
+    if (j.rv && location.hash === "#review") { const rb = document.getElementById("review"); if (rb) rb.scrollIntoView({ behavior: "smooth" }); }
   });
+  // ── 후기 (발송 · 완료된 주문) ── 사진은 긴 변 1280px JPEG 로 줄여 보낸다. 공개는 사장님이 확인한 뒤에만.
+  function shrink(file) {
+    return new Promise((ok) => {
+      const u = URL.createObjectURL(file), im = new Image();
+      im.onload = () => { const s = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        let q = 0.82, d = c.toDataURL("image/jpeg", q); while (d.length > 540000 && q > 0.4) { q -= 0.12; d = c.toDataURL("image/jpeg", q); } ok(d.length <= 540000 ? d : ""); };
+      im.onerror = () => { URL.revokeObjectURL(u); ok(""); }; im.src = u;
+    });
+  }
+  function review(rv, who) {
+    const box = document.createElement("div"); box.className = "p3rvf"; box.id = "review";
+    const st = (r) => !r.s ? "" : r.pub ? "홈페이지에 실렸어요." : r.ok ? "유어팀이 확인한 뒤 홈페이지에 실려요." : "공개에 동의하지 않으셔서 홈페이지에는 싣지 않아요. 유어팀만 봅니다.";
+    const draw = (r) => {
+      box.innerHTML = '<h2 class="h3">후기 남기기</h2>' +
+        '<p class="tl__small" data-rv-now></p>' +
+        '<form class="tl__form" data-rvf><fieldset><legend>별점</legend>' + [5, 4, 3, 2, 1].map((n) => `<label><input type="radio" name="s" value="${n}" required> <span aria-hidden="true">${"★".repeat(n)}${"☆".repeat(5 - n)}</span> ${n}점</label>`).join("") + "</fieldset>" +
+        '<label>후기 (5자 이상 · 500자까지)<textarea name="t" rows="4" maxlength="500" minlength="5" required placeholder="예: 도면 없이 사진만 보냈는데 크기가 딱 맞게 나왔어요."></textarea></label>' +
+        '<label>사진 (선택 · 3장까지)<input type="file" name="ph" accept="image/*" multiple></label>' +
+        '<label class="p3rvf__ok"><input type="checkbox" name="ok"> 홈페이지에 공개해도 좋아요 (이름은 \'김○○\'처럼 가려서 보여요. 연락처는 보이지 않아요)</label>' +
+        '<button class="btn btn--blue"></button><p class="tl__msg" role="status" aria-live="polite"></p></form>';
+      const fm = box.querySelector("[data-rvf]"), m = fm.querySelector(".tl__msg"), bt = fm.querySelector("button");
+      box.querySelector("[data-rv-now]").textContent = r.s ? `남겨 주신 후기: ${"★".repeat(r.s)} ${st(r)}${r.ph ? ` 사진 ${r.ph}장.` : ""} 고치면 다시 확인을 거쳐 실려요.` : "제작물은 마음에 드셨나요? 별점과 짧은 후기를 남겨 주시면 큰 힘이 됩니다.";
+      bt.textContent = r.s ? "후기 고치기" : "후기 남기기";
+      if (r.s) { const x = fm.querySelector(`input[name=s][value="${r.s}"]`); if (x) x.checked = true; fm.t.value = r.t || ""; fm.ok.checked = !!r.ok; }
+      fm.addEventListener("submit", async (e) => {
+        e.preventDefault(); const s = fm.querySelector("input[name=s]:checked"), t = fm.t.value.trim();
+        if (!s) { m.textContent = "별점을 골라 주세요."; return; } if (t.length < 5) { m.textContent = "후기를 다섯 글자 넘게 적어 주세요."; return; }
+        const fs = [...(fm.ph.files || [])].filter((x) => /^image\//.test(x.type)).slice(0, 3);
+        bt.disabled = true; m.textContent = fs.length ? "사진을 줄이는 중…" : "저장하는 중…";
+        let j = {};
+        try { const photos = (await Promise.all(fs.map(shrink))).filter(Boolean); m.textContent = "저장하는 중…";
+          j = await (await fetch("/api/p3/review", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ no: who.no, phone: who.phone, stars: +s.value, text: t, agree: fm.ok.checked, photos }) })).json(); } catch (x) {}
+        if (j.ok) { draw(j.review || {}); box.querySelector("[data-rv-now]").textContent = "후기를 남겨 주셔서 고맙습니다. " + st(j.review || {}); }
+        else { m.textContent = j.message || "저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요."; bt.disabled = false; }
+      });
+    };
+    draw(rv); out.appendChild(box);
+  }
   if (f.no.value) f.phone.focus();
 })();
 </script>

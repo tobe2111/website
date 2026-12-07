@@ -169,13 +169,18 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
   if (p === "/admin/archive" || p === "/admin/archive/") { // 온등 · 아득 모델 아카이브 — 사장님 계정만. 목록은 KV archive:data (아래 /api/admin/archive)
     if (!owner) return new Response("사장님 계정만 쓸 수 있습니다.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
     const page = await env.ASSETS.fetch(new Request(new URL("/admin/archive/", url.origin), { headers: req.headers }));
+    const h = new Headers(page.headers); for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v); h.delete("content-length");
+    return new Response(page.body, { status: page.status, headers: h });
+  }
+  if (p === "/admin/naver" || p.startsWith("/admin/naver/")) { // 네이버 블로그 올리기 도우미(static/admin/naver/**, tools/naver-kit.mjs 가 만듦) — 로그인한 관리자 누구나
+    const page = await env.ASSETS.fetch(new Request(new URL(p.endsWith("/") ? p : p + "/", url.origin), { headers: req.headers }));
     const h = new Headers(page.headers); for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v); h.delete("content-length");
     return new Response(page.body, { status: page.status, headers: h });
   }
@@ -196,12 +201,38 @@ async function admin(req, env, url) {
       if (body.length > 5e6) return new Response('{"error":"big"}', { status: 413 });
       let d; try { d = JSON.parse(body); } catch { return new Response('{"error":"json"}', { status: 400 }); }
       if (!d || !Array.isArray(d.rows)) return new Response('{"error":"json"}', { status: 400 });
-      const prev = await kv.get("admin:ledger");
+      const prev = await kv.get("admin:ledger"); let added = 0;
       if (prev) await kv.put("admin:ledger:prev", prev);
-      await kv.put("admin:ledger", body);
-      return J({ ok: true });
+      if (prev && !d.replace) { // 서버가 따로 적은 줄(카드 결제 · 환불 · 토스 수수료 · JLC 매입)을 열려 있던 화면이 덮어쓰지 않게: 지운 줄(del)만 빼고 합친다
+        const have = new Set(d.rows.map((r) => r.id)), del = new Set(Array.isArray(d.del) ? d.del : []);
+        for (const r of (JSON.parse(prev).rows || [])) if (!have.has(r.id) && !del.has(r.id)) { d.rows.push(r); added++; } }
+      delete d.replace; if (Array.isArray(d.del)) d.del = d.del.slice(-2000);
+      await kv.put("admin:ledger", JSON.stringify(d));
+      return J({ ok: true, added });
     }
     return new Response("", { status: 405 });
+  }
+  if (p === "/api/admin/backup") { // 매주 자동 백업 — 목록 · 내려받기 · 장부 되살리기 · 지금 백업 (사장님 계정만)
+    if (!kv) return J({ kv: false });
+    const d = String(url.searchParams.get("d") || "");
+    if (req.method === "GET" && /^\d{4}-\d\d-\d\d$/.test(d)) { const v = await kv.get("bk:" + d); if (!v) return J({ error: "none" });
+      return new Response(v, { headers: { "content-type": "application/json; charset=utf-8", "content-disposition": `attachment; filename="ur-team-backup-${d}.json"`, "cache-control": "no-store" } }); }
+    if (req.method === "GET") { const rows = []; let cursor;
+      do { const pg = await kv.list({ prefix: "bk:", cursor }); for (const k of pg.keys) if (/^bk:\d{4}-/.test(k.name)) rows.push({ d: k.name.slice(3), ...(k.metadata || {}) }); cursor = pg.list_complete ? null : pg.cursor; } while (cursor);
+      return J({ kv: true, rows: rows.sort((a, b) => b.d.localeCompare(a.d)), last: +((await kv.get("bk:last")) || 0) }); }
+    if (req.method === "POST") { const b = await req.json().catch(() => ({}));
+      if (b.run) return J({ ok: true, ...(await bkAuto(env, Date.now(), true)) });
+      if (b.restore === "ledger" && /^\d{4}-\d\d-\d\d$/.test(String(b.d || ""))) { const S = await kv.get("bk:" + b.d, "json"), L = S && S.k && S.k["admin:ledger"];
+        if (!L || !Array.isArray(L.rows)) return J({ error: "none", message: "그 백업에 장부가 없습니다." });
+        const prev = await kv.get("admin:ledger"); if (prev) await kv.put("admin:ledger:prev", prev); await kv.put("admin:ledger", JSON.stringify(L)); return J({ ok: true, rows: L.rows.length }); }
+      return J({ error: "bad" }); }
+    return new Response("", { status: 405 });
+  }
+  if (p === "/api/admin/recon") { // 토스 정산 ↔ 장부 대조 (?ym=YYYY-MM · POST {ym, fix:true} = 장부에 빠진 결제를 매출로 채움)
+    if (!kv) return J({ kv: false });
+    const b = req.method === "POST" ? await req.json().catch(() => ({})) : {}, ym = String(b.ym || url.searchParams.get("ym") || "");
+    if (!/^\d{4}-\d\d$/.test(ym)) return J({ error: "ym" });
+    return J(await tossRecon(env, ym, req.method === "POST" && !!b.fix));
   }
   if (p === "/api/admin/stats") { // 무료 도구 사용 기록 (달별)
     if (!kv) return J({ kv: false });
@@ -224,6 +255,7 @@ async function admin(req, env, url) {
   // '문의함 · 3D프린팅 문의만' 권한(p3)만 있는 계정: 3D프린팅 문의 · 그 견적서만 보고 고칠 수 있다
   const only3d = !owner && !perms.includes("inbox") && perms.includes("p3");
   const NOPERM = () => new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  if (p === "/api/admin/p3reviews") return p3Admin(req, env, url, owner); // 3D 의뢰 후기: 보기는 문의함 권한, 공개 · 숨기기는 사장님만 [p3-review]
   if (p === "/api/admin/leads") { // 문의함
     if (!kv) return J({ kv: false });
     if (req.method === "GET") { const rows = await listJson(kv, "lead:", 500); return J({ kv: true, rows: only3d ? rows.filter(is3dLead) : rows }); }
@@ -246,11 +278,15 @@ async function admin(req, env, url) {
     const was = L.status;
     for (const k of ["status", "notes", "amount", "doneAt", "ledgerId"]) if (k in b) L[k] = typeof b[k] === "string" ? b[k].slice(0, 4000) : b[k];
     if (L.status === "quoted" && was !== "quoted" && !L.quotedAt) L.quotedAt = Date.now(); // 견적 후속 연락 알림의 기준
+    if (L.status !== was && L.status === "shipped" && !L.shipAt) L.shipAt = Date.now(); // 3D 의뢰 후기 부탁 문자의 기준 (발송 · 완료 5일 뒤)
+    if (L.status !== was && L.status === "done" && !(+L.doneAt > 0)) L.doneAt = Date.now();
     if ("followAt" in b) L.followAt = Math.min(Date.now(), Math.max(0, +b.followAt || 0)) || null;
     if (b.ext && typeof b.ext === "object") { // 외주 생산(JLC) 주문: 원가 · 배송비(USD) · 주문 번호 — 누적 주문액(API 재신청 기준 $400)에 쓴다
       const n = (v) => Math.max(0, Math.min(100000, Math.round((+v || 0) * 100) / 100)), e = { usd: n(b.ext.usd), ship: n(b.ext.ship), no: String(b.ext.no || "").replace(/[^\w-]/g, "").slice(0, 40),
         stage: EXT_STAGE[b.ext.stage] ? b.ext.stage : "", carrier: INTL[b.ext.carrier] ? b.ext.carrier : "", track: String(b.ext.track || "").replace(/[^\w-]/g, "").slice(0, 40), eta: /^\d{4}-\d{2}-\d{2}$/.test(b.ext.eta || "") ? b.ext.eta : "" };
+      const j = jlcClean(b.ext); if (j.krw) e.krw = j.krw; if (j.duty) e.duty = j.duty; if (j.cvat) e.cvat = j.cvat; e.v = j.v; if (j.dom) { e.dom = 1; e.ev = j.ev; }
       L.ext = e.usd || e.ship || e.no || e.stage || e.track ? e : null;
+      if (L.ext && e.no) L.book = await jlcBook(env, kv, "lead:" + id, { ...j, no: e.no }, { biz: "3D프린팅", what: "문의 " + (L.name || "") }).catch(() => null) || L.book; // 장부 매입 자동 기록
     }
     if (b.ship && typeof b.ship === "object") L.ship = SHIP[b.ship.carrier] && String(b.ship.no || "").trim() ? { carrier: b.ship.carrier, no: String(b.ship.no).replace(/[^\w-]/g, "").slice(0, 40) } : null;
     L.updatedAt = Date.now();
@@ -298,6 +334,7 @@ async function admin(req, env, url) {
       await kv.put("admin:quote", JSON.stringify(o));
     }
     const cfg = await quoteCfg(env);
+    const U = (await kv.get("jlc:usd", "json")) || {}; cfg.jlcShop = Object.entries(U).filter(([k]) => k.startsWith("shop:")).reduce((t, [, v]) => t + v, 0); // 한눈에 $400 막대: 쇼핑몰 공장 주문분
     return J({ kv: true, cfg, fx: await fxRate(env, cfg), keys: !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY) });
   }
   if (p === "/api/admin/quotes") { // 즉시 견적 기록 (최근 순)
@@ -363,48 +400,14 @@ async function admin(req, env, url) {
   }
   // ── 쇼핑몰(shop.ur-team.com 등) 주문 · 상품: 쇼핑몰 서버가 /api/shop/ingest 로 보낸 것을 보고, 상태 · 송장을 바꾼다 ──
   // ── 쇼핑몰 주문 환불: 토스 결제 취소 → 주문 '환불' → 쇼핑몰이 상태를 가져가 손님 주문 내역에 반영 ──
-  if (p === "/api/admin/shop/refund" && req.method === "POST") {
+  if (p === "/api/admin/shop/refund" && req.method === "POST") { // 관리자 환불 단추 — 실제 일은 [shop] 구역의 shopRefund
     if (!kv) return J({ error: "kv" });
     const b = await req.json().catch(() => ({})), id = String(b.id || "");
     const o = /^[\w-]{3,60}$/.test(id) && (await kv.get("shop:o:" + id, "json"));
     if (!o) return J({ error: "none", message: "주문을 찾지 못했습니다." });
-    const key = o.paymentKey || shopPayKey(o);
-    if (!key) return J({ error: "nokey", message: "이 주문에는 토스 결제 번호가 없어 자동 환불을 할 수 없습니다. 토스 상점관리자에서 취소해 주세요." });
-    const done = (o.refund && o.refund.total) || 0, left = Math.max(0, o.total - done);
-    if (o.status === "refunded" || left <= 0) return J({ error: "done", message: "이미 전액 환불된 주문입니다." });
-    const amt = b.amount ? Math.min(left, Math.max(1, Math.round(+b.amount))) : left, reason = String(b.reason || "고객 요청 환불").slice(0, 200);
-    const tossEnv = { TOSS_SECRET_KEY: String(env.SHOP_TOSS_SECRET_KEY || env.TOSS_SECRET_KEY || "") }; // 쇼핑몰이 다른 키 세트를 쓰면 SHOP_TOSS_SECRET_KEY
-    const body = { cancelReason: reason }; if (amt < left || done) body.cancelAmount = amt;
-    const r = await tgToss(tossEnv, "/v1/payments/" + encodeURIComponent(key) + "/cancel", body, `shop-refund-${id}-${done}-${amt}`);
-    const now = Date.now(), log = (o.refund && o.refund.log) || [];
-    if (!r.ok) {
-      log.push({ at: now, amount: amt, ok: false, code: r.code, message: r.message, unknown: !!r.unknown });
-      o.refund = { ...(o.refund || {}), total: done, log: log.slice(-20) }; await kv.put("shop:o:" + id, JSON.stringify(o), { metadata: { at: o.at, adminAt: o.adminAt || 0 } });
-      return J({ error: r.unknown ? "unknown" : "toss", code: r.code, message: r.unknown ? "토스 응답을 받지 못했습니다. 잠시 뒤 토스 상점관리자에서 취소됐는지 확인해 주세요(같은 단추를 다시 눌러도 두 번 환불되지 않습니다)." : "토스가 환불을 거절했습니다: " + r.message, order: { id, ...o } });
-    }
-    const st = r.data && r.data.status, total = done + amt;
-    log.push({ at: now, amount: amt, ok: true, reason, tossStatus: st || "" });
-    o.refund = { total, at: now, log: log.slice(-20) };
-    o.status = total >= o.total || st === "CANCELED" ? "refunded" : o.status;
-    o.adminAt = now; o.adminMemo = ((o.adminMemo || "") + ` [${new Date(now + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ")} 환불 ${total >= o.total ? "전액" : "부분"} ${amt.toLocaleString("ko-KR")}원: ${reason}]`).slice(-500);
-    await kv.put("shop:o:" + id, JSON.stringify(o), { metadata: { at: o.at, adminAt: o.adminAt } });
-    return J({ ok: true, amount: amt, full: o.status === "refunded", order: { id, ...o } });
+    return J(await shopRefund(env, kv, id, o, +b.amount || 0, String(b.reason || "고객 요청 환불").slice(0, 200)));
   }
-  if (p === "/api/admin/shop") {
-    if (!kv) return J({ kv: false });
-    if (req.method === "PUT") {
-      const b = await req.json().catch(() => ({})), id = String(b.id || "");
-      const o = /^[\w-]{3,60}$/.test(id) && (await kv.get("shop:o:" + id, "json"));
-      if (!o) return J({ error: "none" });
-      if (SHOP_ST[b.status]) o.status = b.status;
-      if ("track" in b) { o.carrier = SHIP[b.carrier] || INTL[b.carrier] ? b.carrier : ""; o.track = String(b.track || "").replace(/[^\w-]/g, "").slice(0, 40); }
-      if ("memo" in b) o.adminMemo = String(b.memo || "").slice(0, 500);
-      o.adminAt = Date.now();
-      await kv.put("shop:o:" + id, JSON.stringify(o), { metadata: { at: o.at, adminAt: o.adminAt } });
-      return J({ ok: true, order: { id, ...o } });
-    }
-    return J({ kv: true, linked: !!String(env.SHOP_KEY || "").trim(), st: SHOP_ST, orders: await listJson(kv, "shop:o:", 500), products: await listJson(kv, "shop:p:", 500), costs: await listJson(kv, "prod:", 300) });
-  }
+  if (p === "/api/admin/shop") return shopAdmin(req, env, kv, url); // 쇼핑몰 탭 — 아래 [shop] 구역
   if (p === "/api/admin/vault-file") {
     const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,60}$/.test(id)) return new Response("", { status: 404 });
     const r = await kv.getWithMetadata("vaultf:" + id, "arrayBuffer"); if (!r || !r.value) return new Response("", { status: 404 });
@@ -514,6 +517,8 @@ async function fxRate(env, cfg) {
 }
 const toKrw = (usd, shipUsd, cfg, fx) => Math.max(cfg.min, Math.ceil(((usd + shipUsd) * (1 + cfg.customs / 100) * fx * cfg.margin) / 100) * 100);
 // JLC 응답에서 값 찾기 (응답 모양이 확정되면 여기만 고친다)
+// JLC 가 거절한 이유(코드 · 메시지 · 추적 번호). 502 로 돌려주면 Cloudflare 가 자기 오류 화면으로 덮어써서 424 로 보낸다
+const jlcWhy = (r) => { const d = r && r.data, o = d && typeof d === "object" ? d : {}; return { http: r && r.status, trace: r && r.trace, code: o.code ?? o.errorCode ?? null, msg: String(o.message ?? o.msg ?? o.errorMessage ?? (typeof d === "string" ? d : "")).slice(0, 300) }; };
 const dataOf = (r) => (r && r.data && typeof r.data === "object" && "data" in r.data ? r.data.data : r && r.data);
 const okOf = (r) => r && r.status === 200 && r.data && (r.data.code === 200 || r.data.success === true || r.data.code === undefined);
 function pick(o, re, depth = 0) {
@@ -559,13 +564,13 @@ async function quote(req, env, url) {
     if (!(file instanceof Blob) || file.size > 30 * 1024 * 1024) return QJ({ error: "file" }, 400);
     const r = await jlc(env, TDP.upload, { file, name: (f.get("name") || "model.stl").toString().slice(0, 80), meta: {} });
     const id = pick(dataOf(r) || {}, /fileAccessId|accessId|fileId/i);
-    return id ? QJ({ id: String(id) }) : QJ({ error: "upload", trace: r.trace }, 502);
+    return id ? QJ({ id: String(id) }) : QJ({ error: "upload", ...jlcWhy(r) }, 424);
   }
   const b = await req.json().catch(() => ({})), id = String(b.id || "").slice(0, 120);
   if (!id) return QJ({ error: "id" }, 400);
   if (p === "/api/quote/options") {
     const r = await jlc(env, TDP.result, { fileAccessId: id });
-    if (!okOf(r)) return QJ({ error: "options", trace: r.trace }, 502);
+    if (!okOf(r)) return QJ({ error: "options", ...jlcWhy(r) }, 424);
     return QJ(normOptions(r));
   }
   if (p === "/api/quote/price") {
@@ -574,10 +579,10 @@ async function quote(req, env, url) {
     const body = { fileAccessId: id, materialAccessId: String(b.mat || ""), itemCount: qty };
     if (b.color) body.materialColorAccessId = String(b.color);
     const r = await jlc(env, TDP.price, body), d = dataOf(r) || {};
-    if (!okOf(r)) return QJ({ error: "price", trace: r.trace }, 502);
+    if (!okOf(r)) return QJ({ error: "price", ...jlcWhy(r) }, 424);
     const usd = +(pick(d, /^(totalPrice|totalAmount|price|amount|orderAmount)$/i) ?? pick(d, /price|amount/i)) || 0;
     const ship = +(pick(d, /freight|shipping/i) ?? 0) || cfg.ship;
-    if (!(usd > 0)) return QJ({ error: "price", trace: r.trace }, 502);
+    if (!(usd > 0)) return QJ({ error: "price", ...jlcWhy(r) }, 424);
     const fx = await fxRate(env, cfg), krw = toKrw(usd, ship, cfg, fx.rate);
     const kv = store(env);
     if (kv) { try { await kv.put(`q:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify({ at: Date.now(), name: String(b.name || "").slice(0, 80), mat: String(b.matName || "").slice(0, 80), qty, usd, ship, fx: fx.rate, krw, page: String(b.page || "").slice(0, 90) }), { expirationTtl: 180 * 86400 }); } catch {} }
@@ -651,6 +656,13 @@ async function leadIn(req, env) {
     await kv.put("leadfile:" + id, await file.arrayBuffer(), { expirationTtl: LEAD_TTL, metadata: lead.file });
   }
   await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
+  // 상담 챗봇 엔진에도 넘긴다 — 손님에게 '카톡으로 상담하기' 알림톡을 보내고(답은 카카오톡 채널에서 한다),
+  // 엔진 상담함에서 '카톡 안내 다시 보내기' 를 누를 수 있게. 엔진이 멈춰 있어도 여기 문의함 저장은 이미 끝났다.
+  if (lead.phone && lead.lang !== "en" && lead.funnel !== "shop-notify") { // 출시 알림 신청자에게 '카톡 상담' 안내가 가지 않게
+    await fetch(UPSTREAM + "/chat/lead", { method: "POST", signal: AbortSignal.timeout(5000),
+      headers: { "content-type": "application/json", origin: UPSTREAM, "x-chat-visitor": ip },
+      body: JSON.stringify({ name: lead.name || "", phone: lead.phone, email: lead.email || "", message: lead.message || "", page: "https://ur-team.com" + (lead.page || "/contact/"), source: "contact" }) }).catch(() => {});
+  }
   await ownerAlert(env, `새 문의 ${lead.name || ""} ${lead.phone || lead.email || ""} · ${String(lead.message || "").slice(0, 60)}${lead.file ? " · 첨부 " + lead.file.name : ""} · ur-team.com/admin/#inbox`).catch(() => {});
   return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } });
 }
@@ -756,7 +768,8 @@ async function orderStatus(req, env) {
     if (st === "making") label = EXT_STAGE[x.stage] || "해외 공장 제작 중";
     const ic = INTL[x.carrier]; if (x.track || x.eta) intl = { carrier: ic ? ic[0] : "", no: x.track || "", url: ic && ic[1] && x.track ? ic[1] + encodeURIComponent(x.track) : "", eta: x.eta || "" };
   }
-  return QJ({ no, status: st, label, step, steps, ext: !!x, intl, total: qdocSum(q).total, paid: !!q.paidAt, quote: "/q/" + qid,
+  const rv = p3CanReview(L) ? p3Mine(await kv.get("p3:r:" + no, "json")) : null; // 3D 의뢰 후기 (발송 · 완료된 3D 주문만)
+  return QJ({ no, status: st, label, step, steps, ext: !!x, intl, rv, total: qdocSum(q).total, paid: !!q.paidAt, quote: "/q/" + qid,
     ship: L.ship ? { carrier: sh ? sh[0] : L.ship.carrier, no: L.ship.no || "", url: sh && sh[1] && L.ship.no ? sh[1] + encodeURIComponent(L.ship.no) : "" } : null, updated: L.updatedAt || q.paidAt || q.acceptedAt || q.at });
 }
 async function listJson(kv, prefix, max) {
@@ -1219,6 +1232,12 @@ async function toolGate(req, env, url) {
       if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return tgJ({ error: "key" }, 401);
       const out = { charged: 0, failed: 0, expired: 0, unknown: 0, skipped: !cfg.billing, today: tgToday(now) };
       try { out.followup = await followupAlert(env, now); } catch { out.followup = "error"; } // 견적 후속 연락 알림 (하루 한 번)
+      try { out.shopTrack = await shopTrackAll(env, now); } catch { out.shopTrack = "error"; } // 쇼핑몰 배송 조회 · 배송 완료 알림
+      try { out.shopReview = await shopReviewAsk(env, now); } catch { out.shopReview = "error"; } // 배송 완료 7일 뒤 후기 부탁
+      try { out.p3Review = await p3ReviewAsk(env, now); } catch { out.p3Review = "error"; } // 3D 의뢰 발송 · 완료 5~30일 뒤 후기 부탁 문자 [p3-review]
+      try { out.shopAuto = await shopAuto(env, now); } catch { out.shopAuto = "error"; } // 제작 중 전환 · 발송 지연 안내 · 아침 보고
+      try { out.tax = await taxAuto(env, now); } catch { out.tax = "error"; } // 세금 마감 알림 · 토스 수수료 장부 기록 · 토스 ↔ 장부 대조
+      try { out.backup = await bkAuto(env, now); } catch { out.backup = "error"; } // 매주 자동 백업
       if (out.skipped) return tgJ(out);
       const kv = tgKV(env), today = tgToday(now);
       let cursor;
@@ -1335,6 +1354,970 @@ async function forms(req, env, ctx, url) {
 }
 
 
+// ══════════════════════════════════════════════════════════════════════════════
+// ── 쇼핑몰 shop.ur-team.com (아득 · 온등) ── [shop 시작]
+// 페이지: shop/build-shop.mjs 가 dist/shop/ 에 만든다. shop 주소로 오면 /shop 아래 파일을 보여 주고 링크의 /shop 머리를 뗀다.
+//   (ur-team.com/shop/… 은 _routes.json 에서 빼 두어 이 프로그램을 거치지 않고 그대로 뜬다 — 도메인 연결 전 미리 보기)
+// 가격 · 재고 · 판매 여부: KV shop:p:<sku> (관리자 → 쇼핑몰 탭에서 정함). 손님 화면은 묶음 하나(shop:pub)만 읽는다.
+// 주문: POST /api/shop/order → shop:o:<번호>(결제 대기, 2일 뒤 저절로 지워짐) → 토스 결제창 → GET /api/shop/paid 에서 금액을 맞춰 승인 →
+//   결제 완료 · 재고 차감 · 장부 매출 · 사장님 알림(공장 주문 파일 이름 포함) · 손님 문자.
+//   관리자가 송장을 넣고 '발송'으로 바꾸면 손님에게 문자(알리고 열쇠가 있을 때).
+// JLC 자동 주문(2단계)은 3D API 승인 뒤 shopPaid 의 '공장 주문' 자리에서 이어 붙인다 — 실제 돈이 나가므로 관리자 설정으로 켜고 끈다.
+const SHOP_HOST = "shop.ur-team.com";
+const SHOP_BRAND = { adeuk: "아득", ondeung: "온등", etc: "아득 · 온등" };
+// make: 결제 뒤 몇 시간이 지나면 저절로 '제작 중'(그 전까지 손님이 직접 취소 가능) · late: 며칠 안에 송장이 없으면 손님께 지연 안내 · low: 재고 부족 알림 기준 · report: 사장님 아침 보고
+const SHOP_CFG0 = { ship: 3000, free: 50000, days: { adeuk: "결제 후 보통 7~14일 안에 발송해요 (주문을 받고 만드는 상품이에요)", ondeung: "" }, make: 24, late: 14, low: 2, report: true, bundle: { n: 0, pct: 0 }, remind: true,
+  mtoDays: "재고가 없을 때는 주문을 받고 만들어요 · 결제 후 보통 10~14일 안에 발송", gift: { on: true, wrap: 0 }, rvCpn: { type: "won", v: 0, days: 60 } };
+// mtoDays: '주문 제작'을 켠 상품이 품절일 때 보일 발송 안내 · gift: 선물 주문(보내는 분 · 메시지 카드 · 포장비 wrap 원) · rvCpn: 후기 감사 쿠폰(v 0 이면 끔, days 쓸 수 있는 날)
+// bundle: 한 주문에 n개 이상이면 상품 금액의 pct% 할인(0 이면 끔) · remind: 주문서를 쓰고 결제하지 않은 손님께 몇 시간 뒤 한 번 알림
+const SHOP_NO = /^\d{6}-[A-Z2-9]{4}$/;
+const shopId = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(2, 10).replace(/-/g, "") + "-" + Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join("");
+const shopHits = new Map();
+function shopBusy(req, max) {
+  // 한 시간에 몇 번까지 — 주소(기능)마다 따로 센다 (주문 조회를 여러 번 했다고 교환 · 반품 신청이 막히지 않게)
+  const ip = (req.headers.get("cf-connecting-ip") || "0") + "|" + new URL(req.url).pathname, now = Date.now(), t = (shopHits.get(ip) || []).filter((x) => now - x < 3600e3);
+  if (t.length >= max) return true; t.push(now); shopHits.set(ip, t); if (shopHits.size > 5000) shopHits.clear(); return false;
+}
+let shopSeenAt = 0;
+async function shopHostServe(req, env, url) {
+  const p = url.pathname;
+  if (Date.now() - shopSeenAt > 3600e3) { shopSeenAt = Date.now(); const kv = store(env); if (kv) await kv.put("shop:seen", String(shopSeenAt)).catch(() => {}); } // 출시 점검표: shop 주소가 연결돼 손님이 들어오는가
+  if (p === "/robots.txt") return new Response(`User-agent: *\nAllow: /\nDisallow: /cart/\nDisallow: /order/\nDisallow: /api/\nSitemap: https://${SHOP_HOST}/shop/sitemap.xml\n`, { headers: { "content-type": "text/plain; charset=utf-8" } });
+  if (p.startsWith("/admin")) return Response.redirect("https://ur-team.com" + p + url.search, 302);
+  if (p === "/feed.xml") return shopFeed(env, url);
+  if (p === "/naver.tsv") return shopNaver(env, url);
+  const r = await env.ASSETS.fetch(new Request(url.origin + "/shop" + p + url.search, { method: req.method === "HEAD" ? "HEAD" : "GET", headers: req.headers }));
+  const h = new Headers(r.headers), loc = h.get("location");
+  if (loc) h.set("location", loc.replace(/^((?:https?:\/\/[^/]+)?)\/shop(\/|$)/, "$1/"));
+  if (!(h.get("content-type") || "").includes("text/html")) return new Response(r.body, { status: r.status, headers: h });
+  const fix = (a) => ({ element(e) { const v = e.getAttribute(a); if (v && /^\/shop(\/|$)/.test(v)) e.setAttribute(a, v.slice(5) || "/"); } });
+  h.delete("content-length");
+  let rw = new HTMLRewriter().on("a[href]", fix("href")).on("form[action]", fix("action"));
+  if (/^\/(adeuk|ondeung)\/[\w-]+\/$/.test(p)) { const kv = store(env); if (kv) { const [pub, rv] = await Promise.all([shopPubGet(kv), kv.get("shop:rv", "json")]); rw = rw.on('script[type="application/ld+json"]', shopLdFix(pub, rv || {})); } }
+  return rw.transform(new Response(r.body, { status: r.status, headers: h }));
+}
+async function shopLite(env, origin) { // 상품 이름 · 사진 · 색상 목록 (빌드가 만든 정적 파일)
+  try { const r = await env.ASSETS.fetch(new Request(origin + "/shop/catalog.json")); return r.ok ? await r.json() : {}; } catch { return {}; }
+}
+let SHOP_FEED = null, SHOP_FEED_AT = 0;
+async function shopProducts(env, origin) { // 빌드가 만든 상품 자료(이름 · 설명 · 사진 · 주소) — 10분 동안 기억
+  if (SHOP_FEED && Date.now() - SHOP_FEED_AT < 600e3) return SHOP_FEED;
+  try { const r = await env.ASSETS.fetch(new Request(origin + "/shop/products.json")); if (r.ok) { SHOP_FEED = await r.json(); SHOP_FEED_AT = Date.now(); } } catch {}
+  return SHOP_FEED || {};
+}
+const xmlEsc = (v) => String(v ?? "").replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[c]).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+// 구글 머천트 센터 상품 피드 (shop.ur-team.com/feed.xml): 판매 중(가격 있음 · 판매 켬)인 상품만. 가격 · 재고는 관리자 설정 그대로.
+async function shopFeed(env, url) {
+  const kv = store(env), P = await shopProducts(env, url.origin), pub = kv ? await shopPubGet(kv) : { cfg: SHOP_CFG0, p: {} }, base = "https://" + SHOP_HOST;
+  const items = Object.entries(P).filter(([sku]) => pub.p[sku] && pub.p[sku].on && pub.p[sku].price > 0).map(([sku, x]) => {
+    const q = pub.p[sku], ship = pub.cfg.free && q.price >= pub.cfg.free ? 0 : pub.cfg.ship || 0;
+    return `<item><g:id>${xmlEsc(sku)}</g:id><g:title>${xmlEsc(x.t.slice(0, 150))}</g:title><g:description>${xmlEsc(x.d)}</g:description><g:link>${base}${xmlEsc(x.u)}</g:link>`
+      + (x.im[0] ? `<g:image_link>${base}${xmlEsc(x.im[0])}</g:image_link>` : "") + x.im.slice(1, 10).map((i) => `<g:additional_image_link>${base}${xmlEsc(i)}</g:additional_image_link>`).join("")
+      + `<g:availability>${q.stock === 0 && !q.mto ? "out_of_stock" : "in_stock"}</g:availability><g:price>${q.price} KRW</g:price><g:brand>${xmlEsc(SHOP_BRAND[x.b] || "유어팀")}</g:brand><g:condition>new</g:condition><g:identifier_exists>no</g:identifier_exists>`
+      + `<g:product_type>${xmlEsc((SHOP_BRAND[x.b] || "") + " > " + x.cat)}</g:product_type><g:shipping><g:country>KR</g:country><g:price>${ship} KRW</g:price></g:shipping></item>`;
+  });
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>아득 · 온등 (유어팀 쇼핑몰)</title><link>${base}/</link><description>아득 화석 골격 조립 키트 · 온등 한국 무늬 조명</description>\n${items.join("\n")}\n</channel></rss>`,
+    { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=600" } });
+}
+// 네이버 쇼핑 상품 목록(EP 3.0: 첫 줄 항목 이름, 탭으로 나눈 UTF-8 글) — shop.ur-team.com/naver.tsv. 판매 중이고 품절이 아닌 것만.
+async function shopNaver(env, url) {
+  const kv = store(env), P = await shopProducts(env, url.origin), pub = kv ? await shopPubGet(kv) : { cfg: SHOP_CFG0, p: {} }, base = "https://" + SHOP_HOST;
+  const rv = kv ? (await kv.get("shop:rv", "json")) || {} : {}, c = (v) => String(v ?? "").replace(/[\t\r\n]+/g, " ").trim();
+  const head = ["id", "title", "price_pc", "price_mobile", "normal_price", "link", "mobile_link", "image_link", "add_image_link", "category_name1", "category_name2", "brand", "maker", "origin", "shipping", "review_count", "event_words"];
+  const rows = Object.entries(P).filter(([sku]) => { const q = pub.p[sku]; return q && q.on && q.price > 0 && (q.stock !== 0 || q.mto); }).map(([sku, x]) => {
+    const q = pub.p[sku], ship = pub.cfg.free && q.price >= pub.cfg.free ? 0 : pub.cfg.ship || 0, B = pub.cfg.bundle || {};
+    return [sku, x.t.slice(0, 100), q.price, q.price, q.price, base + x.u, base + x.u, x.im[0] ? base + x.im[0] : "", x.im.slice(1, 10).map((i) => base + i).join("|"),
+      x.b === "adeuk" ? "취미" : "가구/인테리어", x.b === "adeuk" ? "조립 키트" : "조명", SHOP_BRAND[x.b] || "유어팀", "유어팀", "국산", ship, (rv[sku] && rv[sku].n) || 0,
+      B.n > 1 && B.pct > 0 ? `${B.n}개 이상 ${B.pct}% 할인` : ""].map(c).join("\t");
+  });
+  return new Response([head.join("\t"), ...rows].join("\n") + "\n", { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=600" } });
+}
+// 상품 페이지의 검색엔진용 상품 정보(JSON-LD)에 지금 가격 · 재고 · 배송비 · 반품 정책 · 후기 별점을 채워 넣는다 (shop 주소로 볼 때)
+function shopLdFix(pub, rv) {
+  let buf = "";
+  return { text(t) { buf += t.text; if (!t.lastInTextNode) { t.remove(); return; }
+    let out = buf; buf = "";
+    try { const j = JSON.parse(out), g = j["@graph"] || [], pr = g.find((n) => n["@type"] === "Product");
+      if (pr && pr.sku) { const q = pub.p[pr.sku], a = rv[pr.sku];
+        if (q && q.on && q.price > 0) pr.offers = { "@type": "Offer", price: q.price, priceCurrency: "KRW", availability: "https://schema.org/" + (q.stock === 0 ? (q.mto ? "BackOrder" : "OutOfStock") : "InStock"), itemCondition: "https://schema.org/NewCondition",
+          seller: { "@id": "https://ur-team.com/#org" },
+          shippingDetails: { "@type": "OfferShippingDetails", shippingRate: { "@type": "MonetaryAmount", value: pub.cfg.free && q.price >= pub.cfg.free ? 0 : pub.cfg.ship || 0, currency: "KRW" }, shippingDestination: { "@type": "DefinedRegion", addressCountry: "KR" } },
+          hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy", applicableCountry: "KR", returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow", merchantReturnDays: 7, returnMethod: "https://schema.org/ReturnByMail", returnFees: "https://schema.org/ReturnShippingFees" } };
+        if (a && a.n) pr.aggregateRating = { "@type": "AggregateRating", ratingValue: Math.round((a.sum / a.n) * 10) / 10, reviewCount: a.n, bestRating: 5, worstRating: 1 };
+        out = JSON.stringify(j).replace(/</g, "\\u003c"); } } catch {}
+    t.replace(out, { html: true }); } };
+}
+async function shopPub(kv) { // 손님 화면용 묶음: { cfg, p: { sku: { price, stock, on } } } — 상품 · 설정을 바꿀 때마다 다시 만든다
+  const cfg = (await kv.get("shop:cfg", "json")) || {}, p = {};
+  for (const r of await listJson(kv, "shop:p:", 2000)) p[r.id] = { price: r.price || 0, stock: r.stock ?? null, on: !!r.active, ...(r.mto ? { mto: 1 } : {}) };
+  const sets = {}; for (const [id, S] of Object.entries((await kv.get("shop:set", "json")) || {})) if (S.on && S.price > 0) sets[id] = { n: S.n, d: S.d || "", price: S.price, b: S.b, c: S.c || [], items: S.items };
+  const pub = { cfg: { ...SHOP_CFG0, ...cfg, days: { ...SHOP_CFG0.days, ...(cfg.days || {}) } }, p, sets, at: Date.now() };
+  await kv.put("shop:pub", JSON.stringify(pub));
+  return pub;
+}
+const shopPubGet = async (kv) => (await kv.get("shop:pub", "json")) || shopPub(kv);
+async function shopSms(env, phone, msg) { // 손님 문자 — 알리고 열쇠(ownerAlert 와 같은 것)가 있을 때만
+  const to = String(phone || "").replace(/\D/g, "");
+  if (!alertCfg(env).sms || !/^01\d{8,9}$/.test(to)) return false;
+  const b = new URLSearchParams({ key: String(env.ALIGO_API_KEY).trim(), user_id: String(env.ALIGO_USER_ID).trim(), sender: String(env.ALIGO_SENDER).replace(/\D/g, ""), receiver: to, msg,
+    msg_type: new TextEncoder().encode(msg).length > 90 ? "LMS" : "SMS" });
+  if (b.get("msg_type") === "LMS") b.set("title", "주문 안내");
+  return fetch("https://apis.aligo.in/send/", { method: "POST", body: b, signal: AbortSignal.timeout(5000) }).then((r) => r.ok).catch(() => false);
+}
+// ── 손님 알림 (카카오 알림톡 → 안 되면 문자) ──
+// 알림톡: 알리고 열쇠(ALIGO_API_KEY · ALIGO_USER_ID · ALIGO_SENDER) + Secret ALIGO_KAKAO_SENDERKEY(카카오 채널 발신 프로필 키)
+//   + 관리자 → 쇼핑몰 탭에 카카오 검수를 마친 템플릿 코드(KV shop:kakao). 템플릿 문구는 아래 SHOP_TPL 과 글자 하나까지 같아야 한다.
+//   코드가 없거나 알림톡이 실패하면 같은 내용을 문자로 보낸다. 같은 알림은 주문마다 한 번만(o.nt).
+const SHOP_TPL = {
+  paid: { title: "주문 완료 안내", body: "[#{브랜드}] 주문 완료 안내\n\n#{이름}님, 주문해 주셔서 고맙습니다.\n\n■ 주문 번호: #{주문번호}\n■ 상품: #{상품}\n■ 결제 금액: #{금액}원\n\n#{발송안내}\n\n진행 상황은 아래 '주문 조회' 단추에서 주문 번호와 휴대폰 뒷자리 4자리로 확인하실 수 있어요.",
+    sms: "[#{브랜드}] 주문이 완료되었어요. 주문 번호 #{주문번호}, 결제 #{금액}원. 진행 상황은 #{주소} 에서 주문 번호와 휴대폰 뒷자리로 볼 수 있어요." },
+  ship: { title: "상품 발송 안내", body: "[#{브랜드}] 상품 발송 안내\n\n#{이름}님, 주문하신 상품을 보냈어요.\n\n■ 주문 번호: #{주문번호}\n■ 택배: #{택배사} #{송장번호}\n\n배송 현황은 아래 '주문 조회' 단추에서 실시간으로 보실 수 있어요.",
+    sms: "[#{브랜드}] 주문 #{주문번호} 상품을 보냈어요. #{택배사} #{송장번호}. 배송 현황: #{주소}" },
+  open: { title: "판매 시작 안내", btn: ["쇼핑몰 가기", "https://" + SHOP_HOST + "/"],
+    body: "[#{브랜드}] 판매 시작 안내\n\n#{이름}님, 출시 알림을 신청하신 #{상품} 판매를 시작했어요.\n\n■ 상품 보기: #{링크}\n\n이 안내는 출시 알림을 신청하신 분께 한 번만 보내요.",
+    sms: "[#{브랜드}] 출시 알림을 신청하신 #{상품} 판매를 시작했어요. #{링크}" },
+  cancel: { title: "주문 취소 안내",
+    body: "[#{브랜드}] 주문 취소 안내\n\n#{이름}님, 주문 #{주문번호} 취소와 환불을 마쳤어요.\n\n■ 환불 금액: #{금액}원\n\n카드사 사정에 따라 환불이 보이기까지 며칠 걸릴 수 있어요. 궁금한 점은 #{전화} 로 연락 주세요.",
+    sms: "[#{브랜드}] 주문 #{주문번호} 취소 · 환불(#{금액}원)을 마쳤어요. 카드사에 따라 반영까지 며칠 걸릴 수 있어요." },
+  review: { title: "구매 후기 안내", btn: ["후기 쓰기", "https://" + SHOP_HOST + "/order/"],
+    body: "[#{브랜드}] 구매 후기 안내\n\n#{이름}님, 주문하신 #{상품} 잘 받으셨나요?\n\n아래 '후기 쓰기' 단추를 누르고 주문 번호 #{주문번호}와 휴대폰 뒷자리 4자리를 넣으면 별점과 짧은 후기를 남길 수 있어요.",
+    sms: "[#{브랜드}] #{상품} 잘 받으셨나요? #{주소} 에서 주문 번호 #{주문번호}와 휴대폰 뒷자리로 짧은 후기를 남겨 주세요." },
+  late: { title: "발송 지연 안내",
+    body: "[#{브랜드}] 발송 지연 안내\n\n#{이름}님, 주문 #{주문번호}(#{상품})을 만드는 데 예상보다 시간이 걸리고 있어요. 기다리시게 해서 죄송합니다.\n\n보내는 날 송장 번호를 바로 알려 드릴게요. 기다리기 어려우시면 #{전화} 로 연락 주세요. 바로 취소 · 환불해 드려요.",
+    sms: "[#{브랜드}] 주문 #{주문번호} 제작이 늦어지고 있어요. 죄송합니다. 보내는 날 송장 번호를 알려 드릴게요. 취소를 원하시면 #{전화} 로 연락 주세요." },
+  remind: { title: "주문 결제 안내", btn: ["장바구니 보기", "https://" + SHOP_HOST + "/cart/"],
+    body: "[#{브랜드}] 주문 결제 안내\n\n#{이름}님, 주문서를 써 주셨는데 결제가 끝나지 않았어요.\n\n■ 상품: #{상품}\n■ 금액: #{금액}원\n\n이어서 주문하시려면 아래 주소를 눌러 주세요. 장바구니와 받는 분 정보가 그대로 채워져요.\n#{링크}\n\n이 안내는 한 번만 보내요.",
+    sms: "[#{브랜드}] 주문서를 써 주셨는데 결제가 끝나지 않았어요(#{상품}). 이어서 주문하기: #{링크}" },
+  restock: { title: "재입고 안내", btn: ["쇼핑몰 가기", "https://" + SHOP_HOST + "/"],
+    body: "[#{브랜드}] 재입고 안내\n\n#{이름}님, 재입고 알림을 신청하신 #{상품}이(가) 다시 들어왔어요.\n\n■ 상품 보기: #{링크}\n\n수량이 많지 않을 수 있어요. 이 안내는 신청하신 분께 한 번만 보내요.",
+    sms: "[#{브랜드}] 재입고 알림을 신청하신 #{상품}이(가) 다시 들어왔어요. #{링크}" },
+  done: { title: "배송 완료 안내", body: "[#{브랜드}] 배송 완료 안내\n\n#{이름}님, 주문하신 상품이 도착했어요.\n\n■ 주문 번호: #{주문번호}\n■ 상품: #{상품}\n\n받으신 상품에 문제가 있으면 #{전화} 로 연락 주세요. 고맙습니다.",
+    sms: "[#{브랜드}] 주문 #{주문번호} 상품이 도착했어요. 문제가 있으면 #{전화} 로 연락 주세요. 고맙습니다." },
+};
+const SHOP_ORDER_URL = "https://" + SHOP_HOST + "/order/";
+const kakaoOn = (env) => alertCfg(env).sms && !!String(env.ALIGO_KAKAO_SENDERKEY || "").trim();
+const tplFill = (t, v) => t.replace(/#\{([^}]+)\}/g, (_, k) => String(v[k] ?? ""));
+async function shopKakao(env, code, to, title, msg, btn = ["주문 조회", SHOP_ORDER_URL]) {
+  const b = new URLSearchParams({ apikey: String(env.ALIGO_API_KEY).trim(), userid: String(env.ALIGO_USER_ID).trim(), senderkey: String(env.ALIGO_KAKAO_SENDERKEY).trim(), tpl_code: code,
+    sender: String(env.ALIGO_SENDER).replace(/\D/g, ""), receiver_1: to, subject_1: title, message_1: msg,
+    button_1: JSON.stringify({ button: [{ name: btn[0], linkType: "WL", linkTypeName: "웹링크", linkMo: btn[1], linkPc: btn[1] }] }) });
+  try { const r = await fetch("https://kakaoapi.aligo.in/akv10/alimtalk/send/", { method: "POST", body: b, signal: AbortSignal.timeout(6000) }); const j = await r.json().catch(() => ({}));
+    return r.ok && String(j.code) === "0"; } catch { return false; }
+}
+async function shopSend(env, kv, kind, phone, v) { // 알림톡(코드 · 열쇠 있을 때) → 안 되면 문자. → "kakao" | "sms" | "fail" | "off"
+  const to = String(phone || "").replace(/\D/g, ""); if (!alertCfg(env).sms || !/^01\d{8,9}$/.test(to)) return "off";
+  const T = SHOP_TPL[kind], vv = { 전화: ORG.phone, 주소: SHOP_HOST + "/order/", ...v };
+  const codes = (kv && (await kv.get("shop:kakao", "json").catch(() => null))) || {};
+  if (kakaoOn(env) && codes[kind] && (await shopKakao(env, codes[kind], to, T.title, tplFill(T.body, vv), T.btn))) return "kakao";
+  return (await shopSms(env, to, tplFill(T.sms, vv))) ? "sms" : "fail";
+}
+async function shopNotify(env, kv, id, o, kind, extra = {}) { // 주문 알림 → "kakao" | "sms" | "fail" | "off" | "" (이미 보냄)
+  o.nt = o.nt || {}; if (kind === "ship" && o.shipSms && !o.nt.ship) o.nt.ship = o.shipSms;
+  if (o.nt[kind] || o.src !== "shop") return "";
+  const sh = SHIP[o.carrier] || INTL[o.carrier], pub = kv ? await shopPubGet(kv).catch(() => null) : null;
+  const how = await shopSend(env, kv, kind, o.buyer?.phone, { 브랜드: SHOP_BRAND[o.brand] || "아득 · 온등", 이름: o.buyer?.name || "고객", 주문번호: id, 금액: won0(o.total),
+    상품: (o.items[0]?.name || "") + (o.items.length > 1 ? ` 외 ${o.items.length - 1}건` : ""), 발송안내: (pub && pub.cfg.days[o.brand]) || "준비되는 대로 보내 드릴게요.",
+    택배사: sh ? sh[0] : "", 송장번호: o.track || "", ...extra });
+  if (how === "kakao" || how === "sms") { o.nt[kind] = Date.now(); if (kind === "ship") o.shipSms = o.nt.ship; }
+  return how;
+}
+// ── 환불 · 취소 (관리자 환불 단추와 손님 '주문 취소'가 같이 쓴다) ──
+// 토스 결제 취소(키 = SHOP_TOSS_SECRET_KEY 있으면 그것, 없으면 TOSS_SECRET_KEY · Idempotency-Key 로 두 번 환불 방지)
+// → 전액이면 상태 '환불'(손님 직접 취소는 '취소') · 재고 되돌림 · 장부에 마이너스 매출 · 손님 취소 알림
+async function shopRefund(env, kv, id, o, amount, reason, opt = {}) {
+  const key = o.paymentKey || shopPayKey(o), st0 = o.status;
+  if (!key) return { error: "nokey", message: "이 주문에는 토스 결제 번호가 없어 자동 환불을 할 수 없습니다. 토스 상점관리자에서 취소해 주세요." };
+  const done = (o.refund && o.refund.total) || 0, left = Math.max(0, o.total - done);
+  if (["refunded", "canceled"].includes(o.status) || left <= 0) return { error: "done", message: "이미 전액 환불된 주문입니다." };
+  const amt = amount ? Math.min(left, Math.max(1, Math.round(amount))) : left;
+  const tossEnv = { TOSS_SECRET_KEY: String(env.SHOP_TOSS_SECRET_KEY || env.TOSS_SECRET_KEY || "") };
+  const body = { cancelReason: reason }; if (amt < left || done) body.cancelAmount = amt;
+  const r = await tgToss(tossEnv, "/v1/payments/" + encodeURIComponent(key) + "/cancel", body, `shop-refund-${id}-${done}-${amt}`);
+  const now = Date.now(), log = (o.refund && o.refund.log) || [];
+  if (!r.ok) {
+    log.push({ at: now, amount: amt, ok: false, code: r.code, message: r.message, unknown: !!r.unknown });
+    o.refund = { ...(o.refund || {}), total: done, log: log.slice(-20) }; await shopSave(kv, id, o);
+    return { error: r.unknown ? "unknown" : "toss", code: r.code, message: r.unknown ? "토스 응답을 받지 못했습니다. 잠시 뒤 토스 상점관리자에서 취소됐는지 확인해 주세요(같은 단추를 다시 눌러도 두 번 환불되지 않습니다)." : "토스가 환불을 거절했습니다: " + r.message, order: { id, ...o } };
+  }
+  const st = r.data && r.data.status, total = done + amt, full = total >= o.total || st === "CANCELED";
+  log.push({ at: now, amount: amt, ok: true, reason, tossStatus: st || "", by: opt.by || "admin" });
+  o.refund = { total, at: now, log: log.slice(-20) };
+  if (full) { o.status = opt.status || "refunded"; if (o.ret) o.ret.st = "done"; }
+  o.adminAt = now; o.adminMemo = ((o.adminMemo || "") + ` [${new Date(now + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ")} ${opt.by === "buyer" ? "손님 직접 취소" : "환불"} ${full ? "전액" : "부분"} ${amt.toLocaleString("ko-KR")}원: ${reason}]`).slice(-500);
+  if (o.src === "shop") {
+    if (full && !o.restocked) { let ch = false; for (const it of shopFlat(o.items)) { const k = "shop:p:" + it.sku, P = await kv.get(k, "json"); if (P && P.stock != null) { P.stock += it.qty; await kv.put(k, JSON.stringify(P)); ch = true; } } o.restocked = now; if (ch) await shopPub(kv); }
+    if (full && o.mat && st0 === "paid" && !o.matBack) { await matBack(kv, o.mat).catch(() => {}); o.matBack = now; } // 제작 시작 전 취소만 부자재를 되돌린다
+    try { const Lg = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }, supply = Math.round(amt / 1.1); // 장부: 환불만큼 마이너스 매출
+      Lg.rows.push({ id: crypto.randomUUID(), date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz: "쇼핑몰 " + (SHOP_BRAND[o.brand] || "아득 · 온등"), partner: o.buyer?.name || "", item: "쇼핑몰 주문 " + id + " 환불",
+        supply: -supply, vat: -(amt - supply), evidence: "card", nodeduct: false, memo: "토스 결제 취소 " + (o.oid || ""), at: now });
+      await kv.put("admin:ledger", JSON.stringify(Lg)); } catch {}
+    if (full) await shopNotify(env, kv, id, o, "cancel", { 금액: won0(total) }).catch(() => {});
+  }
+  await shopSave(kv, id, o);
+  return { ok: true, amount: amt, full, order: { id, ...o } };
+}
+// ── 배송 조회 (Delivery Tracker · tracker.delivery) ──
+// Secret TRACKER_CLIENT_ID · TRACKER_CLIENT_SECRET 이 있으면 택배사 기록을 받아 주문 조회 화면에 보이고,
+// '배송 완료'가 되면 주문을 '완료'로 바꾸고 손님에게 배송 완료 알림을 보낸다. 열쇠가 없으면 택배사 조회 링크만 보인다.
+const TRK_ID = { cj: "kr.cjlogistics", epost: "kr.epost", hanjin: "kr.hanjin", lotte: "kr.lotte", logen: "kr.logen" };
+const TRK_ST = { INFORMATION_RECEIVED: "송장 접수", AT_PICKUP: "택배사가 받음", IN_TRANSIT: "이동 중", OUT_FOR_DELIVERY: "배송 출발", ATTEMPT_FAIL: "배달 못 함", DELIVERED: "배송 완료", AVAILABLE_FOR_PICKUP: "찾아가실 곳에 보관 중", EXCEPTION: "확인 필요", UNKNOWN: "" };
+const trkOn = (env) => !!(String(env.TRACKER_CLIENT_ID || "").trim() && String(env.TRACKER_CLIENT_SECRET || "").trim());
+async function trackFetch(env, carrier, no) { // null = 확인 못 함(열쇠 · 네트워크), { code:"", ev:[] } = 아직 택배사 기록 없음
+  const cid = TRK_ID[carrier]; if (!cid || !no || !trkOn(env)) return null;
+  const query = "query T($c: ID!, $n: String!) { track(carrierId: $c, trackingNumber: $n) { lastEvent { time status { code } } events(last: 30) { edges { node { time status { code name } description location { name } } } } } }";
+  try {
+    const r = await fetch("https://apis.tracker.delivery/graphql", { method: "POST", signal: AbortSignal.timeout(8000),
+      headers: { "content-type": "application/json", authorization: `TRACKQL-API-KEY ${String(env.TRACKER_CLIENT_ID).trim()}:${String(env.TRACKER_CLIENT_SECRET).trim()}` },
+      body: JSON.stringify({ query, variables: { c: cid, n: String(no) } }) });
+    if (!r.ok) return null; const j = await r.json(), t = j && j.data && j.data.track;
+    if (!t) return (j.errors || []).some((e) => e.extensions && e.extensions.code === "NOT_FOUND") ? { code: "", ev: [] } : null;
+    const ev = ((t.events && t.events.edges) || []).map((e) => e && e.node).filter(Boolean)
+      .map((n) => ({ t: String(n.time || ""), c: String(n.status?.code || ""), d: String(n.description || n.status?.name || "").slice(0, 120), l: String(n.location?.name || "").slice(0, 40) }))
+      .sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)).slice(-30);
+    return { code: String(t.lastEvent?.status?.code || (ev.length ? ev[ev.length - 1].c : "")), ev };
+  } catch { return null; }
+}
+const shopFlat = (items) => items.flatMap((i) => (i.parts ? i.parts.map((p) => ({ sku: p.sku, qty: p.q * i.qty, option: i.option, name: p.n || p.sku })) : [i])); // 세트 → 구성품
+const shopSave = (kv, id, o) => kv.put("shop:o:" + id, JSON.stringify(o), { metadata: { at: o.at, adminAt: o.adminAt || 0 } });
+async function shopTrackOne(env, kv, id, o, now = Date.now()) { // 송장이 있는 발송 주문 하나를 새로 조회 → 바뀐 게 있으면 저장 · 알림
+  if (!o.track || !TRK_ID[o.carrier] || !["paid", "making", "shipped"].includes(o.status)) return o;
+  const r = await trackFetch(env, o.carrier, o.track); o.trkAt = now;
+  if (r) { o.trk = r;
+    if (r.code === "DELIVERED") { o.status = "done"; o.doneAt = now; await shopNotify(env, kv, id, o, "done").catch(() => {}); }
+    else if (r.ev.length && o.status !== "shipped") { o.status = "shipped"; await shopNotify(env, kv, id, o, "ship").catch(() => {}); } }
+  await shopSave(kv, id, o); return o;
+}
+async function shopTrackAll(env, now = Date.now(), minAge = 50 * 60e3, max = 60) { // 정기 작업 · 관리자 화면이 부른다
+  const kv = store(env); if (!kv || !trkOn(env)) return { on: false };
+  const due = (await listJson(kv, "shop:o:", 500)).filter((o) => o.status === "shipped" && o.track && TRK_ID[o.carrier] && now - (o.trkAt || 0) > minAge).slice(0, max);
+  let done = 0; for (const { id, ...o } of due) { const x = await shopTrackOne(env, kv, id, o, now).catch(() => o); if (x.status === "done") done++; }
+  return { on: true, checked: due.length, done };
+}
+async function shopOrderNew(req, env, url) {
+  const kv = store(env), no = (message) => J({ ok: false, message });
+  if (!kv) return no("주문을 받을 준비가 아직 안 됐어요. 연락 주세요.");
+  if (!payable(env)) return no("결제 준비 중이에요. 잠시 뒤 다시 와 주세요.");
+  if (shopBusy(req, 20)) return no("잠시 뒤 다시 시도해 주세요.");
+  const b = await req.json().catch(() => null); if (!b) return no("주문서를 읽지 못했어요.");
+  const s = (v, m) => String(v ?? "").trim().slice(0, m);
+  const name = s(b.buyer?.name, 40), phone = s(b.buyer?.phone, 20).replace(/[^\d-]/g, ""), email = s(b.buyer?.email, 80), zip = s(b.zip, 10), addr1 = s(b.addr1, 150), addr2 = s(b.addr2, 80);
+  if (!b.agree) return no("주문 내용 확인과 개인정보 수집에 동의해 주세요.");
+  if (!name) return no("받는 분 이름을 넣어 주세요.");
+  if (!/^01\d{8,9}$/.test(phone.replace(/\D/g, ""))) return no("휴대폰 번호를 다시 확인해 주세요.");
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return no("이메일 주소를 다시 확인해 주세요.");
+  if (!addr1) return no("주소를 넣어 주세요.");
+  const pub = await shopPubGet(kv), L = await shopLite(env, url.origin), merged = new Map();
+  for (const it of (Array.isArray(b.items) ? b.items : []).slice(0, 30)) {
+    const sku = s(it.sku, 60), o = s(it.o, 30), k = sku + "|" + o, q = Math.max(1, Math.min(20, Math.round(+it.q || 1)));
+    merged.set(k, { sku, o, q: Math.min(20, (merged.get(k)?.q || 0) + q) });
+  }
+  if (!merged.size) return no("장바구니가 비어 있어요.");
+  const items = [], brands = new Set(), need = {};
+  for (const { sku, o, q } of merged.values()) {
+    if (sku.startsWith("SET-")) { // 세트: 구성품마다 재고를 본다 (주문 제작 구성품은 모자라도 받음)
+      const S = (pub.sets || {})[sku]; if (!S) return no("이 세트는 지금 살 수 없어요. 장바구니에서 빼 주세요.");
+      if (S.c.length && !S.c.includes(o)) return no(`${S.n}의 색상을 다시 골라 주세요.`);
+      let short = false;
+      for (const part of S.items) { const x = pub.p[part.sku]; need[part.sku] = (need[part.sku] || 0) + part.q * q;
+        if (!x || !x.on) return no(`${S.n}의 구성품 ${part.n}을(를) 지금 살 수 없어요.`);
+        if (x.stock != null && x.stock < need[part.sku]) { if (!x.mto) return no(`${S.n}의 구성품 ${part.n}이(가) 모자라요.`); short = true; } }
+      brands.add(S.b); items.push({ name: (SHOP_BRAND[S.b] || "아득 · 온등") + " " + S.n, option: o, sku, qty: q, price: S.price, parts: S.items.map((x) => ({ sku: x.sku, q: x.q, n: x.n })), ...(short ? { mto: 1 } : {}) });
+      continue;
+    }
+    const l = L[sku], x = pub.p[sku];
+    if (!l || !x || !x.on || !(x.price > 0)) return no(`${l ? l.n : "상품"}은(는) 지금 살 수 없어요. 장바구니에서 빼 주세요.`);
+    if ((l.c || []).length && !l.c.includes(o)) return no(`${l.n}의 색상을 다시 골라 주세요.`);
+    need[sku] = (need[sku] || 0) + q;
+    const short = x.stock != null && x.stock < need[sku]; // 재고보다 많이: '주문 제작'을 켠 상품만 받는다
+    if (short && !x.mto) return no(`${l.n}의 남은 수량이 ${x.stock}개예요.`);
+    brands.add(l.b); items.push({ name: SHOP_BRAND[l.b] + " " + l.n, option: o, sku, qty: q, price: x.price, ...(short ? { mto: 1 } : {}) });
+  }
+  const sub = items.reduce((a, i) => a + i.price * i.qty, 0), cfg = pub.cfg, ship = cfg.free && sub >= cfg.free ? 0 : Math.max(0, Math.round(cfg.ship || 0));
+  const bdisc = bundleDisc(cfg, items.reduce((a, i) => a + i.qty, 0), sub); // 묶음 할인 (n개 이상)
+  let disc = bdisc, coupon = ""; // 할인 쿠폰 (무료 배송 기준은 할인 전 상품 금액으로)
+  if (b.coupon) { coupon = cpnNorm(b.coupon); const r = cpnDisc(((await kv.get("shop:cpn", "json")) || {})[coupon], sub); if (r.error) return no(r.error); disc = Math.min(sub, bdisc + r.disc); }
+  const G = cfg.gift || {}, gift = b.gift && G.on !== false ? { msg: s(b.gift.msg, 100), wrap: !!b.gift.wrap, from: s(b.gift.from, 40), phone: s(b.gift.phone, 20).replace(/[^\d-]/g, "") } : null;
+  // 선물: 알림 · 주문 조회는 보내는 분 휴대폰으로, 배송은 받는 분에게 (받는 분에게 주문 · 금액 알림이 가지 않게)
+  if (gift && !gift.from) return no("보내는 분 이름을 넣어 주세요.");
+  if (gift && !/^01\d{8,9}$/.test(gift.phone.replace(/\D/g, ""))) return no("보내는 분 휴대폰 번호를 다시 확인해 주세요.");
+  const wrapFee = gift && gift.wrap ? Math.max(0, Math.round(G.wrap || 0)) : 0, total = sub - disc + ship + wrapFee;
+  if (total < 100) return no("결제 금액이 너무 적어요.");
+  const id = shopId(), now = Date.now(), t = rid(20), oid = "SHOP-" + id + "-" + rid(4);
+  const ref = String(b.ref || "").toLowerCase().replace(/[^\w.-]/g, "").slice(0, 30); // 손님이 어디서 왔나 (인스타 · 네이버 · 상자 QR …)
+  const order = { brand: brands.size === 1 ? [...brands][0] : "etc", ...(ref ? { ref } : {}), ...(b.mkt ? { mkt: Date.now() } : {}), at: now, status: "pending", buyer: gift ? { name: gift.from, phone: gift.phone, email } : { name, phone, email }, addr: `(${zip}) ${addr1} ${addr2}`.trim(), memo: s(b.memo, 200),
+    items, total, ship, ...(disc ? { coupon, disc, bdisc } : {}), ...(gift ? { to: { name, phone }, gift: { msg: gift.msg, wrap: gift.wrap }, wrapFee } : {}), ...(items.some((i) => i.mto) ? { mto: 1 } : {}),
+    zip, addr1, addr2, pay: "", carrier: "", track: "", tok: t, oid, src: "shop" };
+  await kv.put("shop:o:" + id, JSON.stringify(order), { expirationTtl: 2 * 86400, metadata: { at: now, adminAt: 0 } });
+  return J({ ok: true, id, t, orderId: oid, amount: total, clientKey: String(env.TOSS_CLIENT_KEY).trim(),
+    orderName: (items[0].name + (items.length > 1 ? ` 외 ${items.length - 1}건` : "")).slice(0, 90) });
+}
+async function shopPaid(req, env, url) {
+  const kv = store(env), q = url.searchParams, id = q.get("o") || "", t = q.get("t") || "", pk = q.get("paymentKey") || "", oid = q.get("orderId") || "", amt = Math.round(+q.get("amount") || 0);
+  const base = url.hostname === SHOP_HOST ? "" : "/shop", go = (to) => new Response(null, { status: 303, headers: { location: base + to, "cache-control": "no-store" } });
+  const o = kv && SHOP_NO.test(id) ? await kv.get("shop:o:" + id, "json") : null;
+  if (!o || !t || o.tok !== t) return go("/cart/?fail=1");
+  if (o.status !== "pending") return go(`/order/?o=${id}&t=${t}&paid=1`);
+  if (!pk || oid !== o.oid || amt !== o.total) return go("/cart/?fail=1");
+  const r = await tgToss(env, "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, "shop-" + oid);
+  if (!r.ok && r.unknown) return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>결제 확인 중</title><body style="font:16px/1.7 system-ui;max-width:560px;margin:60px auto;padding:0 20px"><h1>결제 결과를 아직 확인하지 못했어요</h1><p>두 번 결제되지 않으니 안심하세요. 아래 단추를 눌러 다시 확인해 주세요.</p><p><a href="${h(url.pathname + url.search)}">다시 확인하기</a></p><p>계속 이 화면이 나오면 ${ORG.phone} 으로 연락 주세요.</p></body>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  if (!r.ok) { await shopFailLog(env, r.code, r.message).catch(() => {}); return go("/cart/?fail=1"); }
+  const dt = r.data || {}, now = Date.now();
+  o.status = "paid"; o.paidAt = now; o.pay = `${dt.easyPay && dt.easyPay.provider ? dt.easyPay.provider : dt.method || "카드"} · ${pk}`.slice(0, 200); o.paymentKey = pk; // 관리자 환불 단추가 쓴다
+  o.payment = { key: pk, orderId: oid, method: String((dt.easyPay && dt.easyPay.provider) || dt.method || "카드"), approvedAt: String(dt.approvedAt || ""), receipt: String((dt.receipt && dt.receipt.url) || "") };
+  await kv.put("shop:o:" + id, JSON.stringify(o), { metadata: { at: o.at, adminAt: 0 } }); // 결제 대기 때의 자동 삭제 기한을 지운다
+  let restock = false; const lowAt = (await shopPubGet(kv)).cfg.low ?? SHOP_CFG0.low, lows = []; // 재고 차감 (재고를 적지 않은 상품은 그대로)
+  for (const it of shopFlat(o.items)) { const k = "shop:p:" + it.sku, P = await kv.get(k, "json"); if (P && P.stock != null) { const was = P.stock; P.stock = Math.max(0, P.stock - it.qty); await kv.put(k, JSON.stringify(P)); restock = true;
+    if (was > lowAt && P.stock <= lowAt) lows.push(`${P.name || it.name} ${P.stock ? P.stock + "개 남음" : "품절"}`); } }
+  if (restock) await shopPub(kv);
+  if (lows.length) await ownerAlert(env, `쇼핑몰 재고 부족: ${lows.join(", ")} — 관리자 쇼핑몰 탭에서 재고를 채우면 재입고 알림 신청자에게 저절로 알려요`).catch(() => {});
+  if (o.coupon) { try { const C = (await kv.get("shop:cpn", "json")) || {}; if (C[o.coupon]) { C[o.coupon].used = (C[o.coupon].used || 0) + 1; await kv.put("shop:cpn", JSON.stringify(C)); } } catch {} }
+  const mats = await matTake(kv, o, now).catch(() => []); if (o.mat) await shopSave(kv, id, o).catch(() => {}); // 부자재 저절로 빼기
+  if (mats.length) await ownerAlert(env, `부자재 주문할 때: ${mats.join(" / ")} — ur-team.com/admin/#shop`).catch(() => {});
+  try { const Lg = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }, supply = Math.round(o.total / 1.1); // 장부 카드 매출
+    Lg.rows.push({ id: crypto.randomUUID(), date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz: "쇼핑몰 " + SHOP_BRAND[o.brand], partner: o.buyer.name, item: "쇼핑몰 주문 " + id,
+      supply, vat: o.total - supply, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid, at: now });
+    await kv.put("admin:ledger", JSON.stringify(Lg)); } catch {}
+  const make = await shopMakeNotes(kv, o).catch(() => []); // 공장 주문 준비: 모델 아카이브에서 이 상품의 업체용 파일 이름을 찾아 알림에 붙인다
+  await ownerAlert(env, `쇼핑몰 새 주문 ${id} ${won0(o.total)}원 · ${o.items.map((i) => i.name + (i.option ? "(" + i.option + ")" : "") + "×" + i.qty).join(", ")} · ${o.buyer.name}${o.gift ? ` · 선물${o.gift.wrap ? "(포장)" : ""} → ${o.to?.name || ""}` : ""}${o.mto ? " · 주문 제작(재고 없음)" : ""}${make.length ? " · 공장 파일 " + make.join(", ") : ""} · ur-team.com/admin/#shop`).catch(() => {});
+  if (await shopNotify(env, kv, id, o, "paid").catch(() => "")) await shopSave(kv, id, o).catch(() => {}); // 손님 주문 완료 알림톡(→ 문자)
+  return go(`/order/?o=${id}&t=${t}&paid=1`);
+}
+const shopCode = (sku) => { const m = String(sku).match(/^ADEUK-([A-Z]{2})-.*?(-140)?$/) || String(sku).match(/^ONDEUNG-([SH]\d+)$/); return m ? { code: m[1], big: !!m[2], brand: sku.startsWith("ADEUK") ? "adeuk" : "ondeung" } : null; };
+async function shopMakeNotes(kv, o) {
+  const A = await kv.get("archive:data", "json"); if (!A) return [];
+  return shopFlat(o.items).map((it) => { const c = shopCode(it.sku); if (!c) return "";
+    const hit = ((A[c.brand] || {}).items || []).find((x) => x.code === c.code && (c.brand !== "adeuk" || /_140/.test(x.ver || "") === c.big));
+    return hit ? (hit.zip || hit.file || "") : ""; }).filter(Boolean);
+}
+async function shopFind(kv, b) { // 손님 확인: 결제 직후 링크(o + t) 또는 주문 번호 + 휴대폰 뒷자리 4자리
+  let id, o;
+  if (b.o && b.t) { id = String(b.o); o = SHOP_NO.test(id) ? await kv.get("shop:o:" + id, "json") : null; if (o && !same(String(o.tok || ""), String(b.t))) o = null; }
+  else { id = String(b.no || "").trim().toUpperCase(); const p4 = String(b.p4 || "").replace(/\D/g, "");
+    o = SHOP_NO.test(id) && p4.length === 4 ? await kv.get("shop:o:" + id, "json") : null; if (o && String(o.buyer?.phone || "").replace(/\D/g, "").slice(-4) !== p4) o = null; }
+  return o && o.status !== "pending" ? { id, o } : null;
+}
+const shopCanCancel = (o) => o.src === "shop" && o.status === "paid" && !o.track && !(o.refund && o.refund.total) && !!(o.paymentKey || shopPayKey(o));
+const shopCanReview = (o) => o.src === "shop" && o.status === "done" && !o.review;
+async function shopCancel(req, env) { // 손님 '주문 취소' — 제작 시작 전(결제 완료 상태)에만 전액 환불
+  const kv = store(env); if (!kv) return J({ ok: false, message: "지금은 취소할 수 없어요. 연락 주세요." });
+  if (shopBusy(req, 10)) return J({ ok: false, message: "잠시 뒤 다시 시도해 주세요." });
+  const b = await req.json().catch(() => ({})), f = await shopFind(kv, b);
+  if (!f) return J({ ok: false, message: "주문을 찾지 못했어요." });
+  if (["canceled", "refunded"].includes(f.o.status)) return J({ ok: false, message: "이미 취소 · 환불된 주문이에요." });
+  if (!shopCanCancel(f.o)) return J({ ok: false, message: `이미 제작이나 발송이 시작돼서 여기서는 취소할 수 없어요. ${ORG.phone} 로 연락 주세요.` });
+  const r = await shopRefund(env, kv, f.id, f.o, 0, "손님 직접 취소" + (b.reason ? ": " + String(b.reason).slice(0, 100) : ""), { by: "buyer", status: "canceled" });
+  if (!r.ok) return J({ ok: false, message: r.error === "unknown" ? "취소 결과를 아직 확인하지 못했어요. 두 번 환불되지 않으니 잠시 뒤 다시 확인해 주세요." : `취소하지 못했어요. ${ORG.phone} 로 연락 주세요.` });
+  await ownerAlert(env, `쇼핑몰 주문 ${f.id} 손님이 직접 취소 · 환불 ${won0(r.amount)}원 (${f.o.buyer?.name || ""})`).catch(() => {});
+  return J({ ok: true, amount: r.amount });
+}
+// ── 부자재 (상자 · 완충재 · 핀 · 필라멘트 · LED …) ──
+// KV shop:mat = { id: { name, unit, stock, low 알림 기준, lead 주문하면 며칠, vendor, url 주문 주소, pack 한 번 살 때 양, price 그 가격, memo,
+//                       per: { order 주문 1건마다, item 상품 1개마다, adeuk, ondeung 브랜드 상품 1개마다, sku: { SKU: 양 } }, u: { 날짜: 쓴 양 }, ins 들어온 기록, alertAt, at0, at } }
+// 결제될 때 주문에 맞춰 저절로 빼고(주문 o.mat 에 적음), 제작 전에 전액 취소되면 되돌린다.
+// 최근 쓴 양으로 '며칠치 남았나'를 내고, 남은 양이 알림 기준 이하이거나 '며칠치 ≤ 주문하면 걸리는 날 + 3일'이면 사장님께 한 번 알린다('들어옴'을 누르면 다시 알릴 수 있게 됨).
+const matGet = async (kv) => (await kv.get("shop:mat", "json")) || {};
+const kday = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
+// ══ 외주 생산 주문 → 장부 매입 (문의함 · 쇼핑몰 공용, JLC · 그 밖의 해외 · 국내 업체) ═══════════════
+// 주문 번호 하나에 장부 1줄(auto "fab:<번호>").
+//   해외(dom 아님): 카드 청구 원화가 있으면 그 값, 없으면 (금액 + 배송) USD × 오늘 환율(추정). 부가세 0 · 증빙 카드.
+//     관세 · 수입 부가세(세관 수입세금계산서)를 넣으면 한 줄 더(auto "fabv:<번호>").
+//   국내(dom): 원화 합계(부가세 포함)를 공급가액 + 부가세로 나누고 고른 증빙(세금계산서 · 카드 · 현금영수증)으로 → 매입세액 공제. 증빙 없음이면 부가세 0.
+// 같은 번호로 다시 저장하면 그 줄을 고친다(날짜는 처음 그대로).
+// JLC 만: 누적 주문액이 $400 을 넘으면 사장님 알림 1번 (2026-11-30 JLC 가 3D API 권한을 거절하며 '누적 $400 이상이면 다시 신청'이라고 함).
+const FAB_EV = { tax_invoice: 1, card: 1, cash_receipt: 1, none: 1 };
+const jlcClean = (x) => { const n = (v, hi = 1e5) => Math.max(0, Math.min(hi, Math.round((+v || 0) * 100) / 100));
+  return { v: String(x.v || "JLC").replace(/[<>"]/g, "").trim().slice(0, 40) || "JLC", dom: !!x.dom, ev: FAB_EV[x.ev] ? x.ev : "tax_invoice",
+    no: String(x.no || "").replace(/[^\w-]/g, "").slice(0, 40), usd: n(x.usd), ship: n(x.ship), krw: Math.round(n(x.krw, 1e9)), duty: Math.round(n(x.duty, 1e9)), cvat: Math.round(n(x.cvat, 1e9)) }; };
+const isJlc = (v) => /^jlc/i.test(String(v || "JLC"));
+async function fabUnbook(kv, key, no) { // 업체 주문 하나를 지울 때: 장부 매입 줄 · JLC 누적에서 뺀다
+  const L = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }, n0 = L.rows.length;
+  L.rows = L.rows.filter((r) => r.auto !== "fab:" + no && r.auto !== "fabv:" + no);
+  if (L.rows.length !== n0) { const prev = await kv.get("admin:ledger"); if (prev) await kv.put("admin:ledger:prev", prev); await kv.put("admin:ledger", JSON.stringify(L)); }
+  const U = (await kv.get("jlc:usd", "json")) || {}; if (key in U) { delete U[key]; await kv.put("jlc:usd", JSON.stringify(U)); }
+}
+async function jlcBook(env, kv, key, x, label, now = Date.now()) {
+  if (!kv || !x || !x.no || !(x.dom ? x.krw > 0 : x.usd + x.ship > 0 || x.krw > 0)) return null;
+  const fx = x.dom || x.krw ? 0 : (await fxRate(env, await quoteCfg(env))).rate, krw = x.krw || Math.round((x.usd + x.ship) * fx);
+  const L = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] };
+  const up = (auto, row) => { const i = L.rows.findIndex((r) => r.auto === auto);
+    if (!row) { if (i >= 0) L.rows.splice(i, 1); return; }
+    if (i >= 0) L.rows[i] = { ...L.rows[i], ...row, date: L.rows[i].date }; else L.rows.push({ id: crypto.randomUUID(), at: now, auto, date: kday(now), ...row }); };
+  const vName = isJlc(x.v) ? "JLC (JLCPCB · JLC3DP)" : x.v, vat = x.dom && x.ev !== "none" ? krw - Math.round(krw / 1.1) : 0;
+  up("fab:" + x.no, x.dom ? { kind: "buy", biz: label.biz, partner: vName, item: `외주 생산 ${x.no} · ${label.what}`, supply: krw - vat, vat, evidence: x.ev, nodeduct: false, memo: "국내 업체 · 부가세 포함 금액으로 넣음" }
+    : { kind: "buy", biz: label.biz, partner: vName, item: `외주 생산 ${x.no} · ${label.what}${x.usd + x.ship ? ` · $${(x.usd + x.ship).toFixed(2)}` : ""}${x.krw ? "" : ` × ${Math.round(fx)}원 (환율로 낸 추정)`}`,
+    supply: krw, vat: 0, evidence: "card", nodeduct: false, memo: x.krw ? "카드 청구 원화 · 해외 구매라 부가세 없음" : "카드 명세서의 원화 금액을 넣으면 그 값으로 바뀜 · 해외 구매라 부가세 없음" });
+  up("fabv:" + x.no, !x.dom && (x.duty || x.cvat) ? { kind: "buy", biz: label.biz, partner: "세관", item: `수입 관세 · 부가세 ${x.no}`, supply: x.duty, vat: x.cvat, evidence: x.cvat ? "tax_invoice" : "none", nodeduct: false,
+    memo: "관세는 경비, 수입 부가세는 수입세금계산서(사업자 통관)가 있으면 매입세액 공제" } : null);
+  const prev = await kv.get("admin:ledger"); if (prev) await kv.put("admin:ledger:prev", prev); await kv.put("admin:ledger", JSON.stringify(L));
+  const U = (await kv.get("jlc:usd", "json")) || {}; if (isJlc(x.v) && !x.dom) U[key] = x.usd + x.ship; else delete U[key]; await kv.put("jlc:usd", JSON.stringify(U)); // JLC 누적 주문액
+  const sum = (await quoteCfg(env)).jlcBase + Object.values(U).reduce((t, v) => t + v, 0);
+  if (sum >= 400 && !(await kv.get("jlc:alert400"))) { await kv.put("jlc:alert400", String(now)); await ownerAlert(env, `JLC 누적 주문이 $${sum.toFixed(2)} 로 $400 을 넘었어요. api.jlcpcb.com 에서 3D 권한을 다시 신청하세요.`).catch(() => {}); }
+  return { krw, fx: Math.round(fx), sum: Math.round(sum * 100) / 100 };
+}
+
+// ══ 세금 자동화 (매일 정기 작업) ══════════════════════════════════════════════
+// 1) 신고 · 납부 마감 14일 · 3일 전과 당일에 사장님 휴대폰 알림 (장부로 낸 대략의 금액과 함께)
+// 2) 매달 2일부터: 지난달 토스 결제 수수료(결제 금액 − 실제 입금액)를 장부 '매입'으로 한 줄 기록 (토스가 매달 수수료 세금계산서를 발행)
+// 과세 유형 · 켜고 끄기는 관리자 → 세금 계산 탭에서 정하고 장부(admin:ledger)의 tax 에 함께 저장된다.
+function taxDue(y, type) { // [마감일, 이름, 대상 기간 시작, 끝, 종류]
+  const D = [[`${y}-01-25`, type === "simple" ? `${y - 1}년 부가세 신고 · 납부 (간이과세자, 1년치)` : `${y - 1}년 2기 부가세 확정 신고 · 납부 (7~12월)`, type === "simple" ? `${y - 1}-01-01` : `${y - 1}-07-01`, `${y - 1}-12-31`, "vat"],
+    [`${y}-05-31`, `${y - 1}년 종합소득세 신고 · 납부`, `${y - 1}-01-01`, `${y - 1}-12-31`, "inc"]];
+  if (type !== "simple") D.push([`${y}-04-25`, `${y}년 1기 부가세 예정고지 납부 (세무서 고지서가 왔을 때만)`, "", "", "pre"], [`${y}-07-25`, `${y}년 1기 부가세 확정 신고 · 납부 (1~6월)`, `${y}-01-01`, `${y}-06-30`, "vat"],
+    [`${y}-10-25`, `${y}년 2기 부가세 예정고지 납부 (세무서 고지서가 왔을 때만)`, "", "", "pre"]);
+  return D.sort((a, b) => a[0].localeCompare(b[0]));
+}
+function taxEst(rows, from, to, T, kind) { // 장부만으로 낸 대략의 금액 (세무 신고서가 아님)
+  const rs = (rows || []).filter((r) => r.date >= from && r.date <= to), sum = (f, g) => rs.filter(f).reduce((t, r) => t + g(r), 0);
+  const proof = (r) => ["tax_invoice", "card", "cash_receipt"].includes(r.evidence), sale = (r) => r.kind === "sale";
+  if (kind === "inc") { const rev = sum(sale, (r) => r.supply), exp = sum((r) => !sale(r), (r) => r.supply); return `장부 기준 매출 ${won0(rev)}원 · 경비 ${won0(exp)}원 · 남은 돈 ${won0(rev - exp)}원`; }
+  if (T.type === "simple") { const all = sum(sale, (r) => r.supply + r.vat), due = Math.max(0, all * ((+T.rate || 20) / 100) * 0.1 - sum((r) => r.kind === "buy" && proof(r), (r) => r.supply + r.vat) * 0.005);
+    return `장부 기준 매출 ${won0(all)}원 · 낼 부가세 약 ${won0(due)}원${all < 48e6 ? " (연 매출 4,800만 원 미만이면 납부 면제일 수 있음)" : ""}`; }
+  const sv = sum(sale, (r) => r.vat), bv = sum((r) => r.kind === "buy" && !r.nodeduct && proof(r), (r) => r.vat), card = T.card === false ? 0 : Math.min(sum((r) => sale(r) && ["card", "cash_receipt", "platform"].includes(r.evidence), (r) => r.supply + r.vat) * 0.013, Math.max(0, sv - bv));
+  return `장부 기준 받은 부가세 ${won0(sv)}원 − 낸 부가세 ${won0(bv)}원${card ? ` − 카드 매출 공제 ${won0(card)}원` : ""} = 낼 부가세 약 ${won0(sv - bv - card)}원`;
+}
+const ymEnd = (ym) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).toISOString().slice(0, 10);
+async function tossSettle(env, from, to) { // 토스 정산 내역 (매출일 기준, 실제 키만 · 시험 키는 건너뜀) → { rows } · { none } · null(실패 → 다음에 다시)
+  const keys = [...new Set([env.SHOP_TOSS_SECRET_KEY, env.TOSS_SECRET_KEY].map((k) => String(k || "").trim()).filter((k) => k && !k.startsWith("test_")))];
+  if (!keys.length) return { none: true, rows: [] };
+  const rows = [];
+  for (const k of keys) for (let page = 1; page <= 20; page++) {
+    const r = await fetch(`${TG_TOSS}/v1/settlements?startDate=${from}&endDate=${to}&page=${page}&size=5000`, { headers: { authorization: "Basic " + btoa(k + ":") } });
+    if (!r.ok) return null;
+    const a = await r.json().catch(() => null); if (!Array.isArray(a)) return null;
+    rows.push(...a); if (a.length < 5000) break;
+  }
+  return { rows };
+}
+async function tossFees(env, ym) { // 지난달 토스 정산 — 수수료 = 결제 금액 − 입금액
+  const S = await tossSettle(env, ym + "-01", ymEnd(ym)); if (!S) return null; if (S.none) return { ym, none: true };
+  let fee = 0, n = 0, amt = 0;
+  for (const s of S.rows) { const A = +s.amount; if (!isFinite(A)) continue;
+    const f = isFinite(+s.payOutAmount) && s.payOutAmount != null ? A - +s.payOutAmount : isFinite(+s.fee) ? +s.fee : NaN; if (!isFinite(f)) continue;
+    fee += f; amt += A; n++; }
+  return { ym, fee: Math.round(fee), amt: Math.round(amt), n };
+}
+// 토스 ↔ 장부 대조: 그달 토스가 받은 결제(주문 번호별)마다 장부 카드 매출(메모 '토스 결제 <주문 번호>')이 있는지 본다.
+// 없으면 '빠진 돈'(예: 3D 도구 구독 결제처럼 장부에 저절로 안 적히던 것), 있는데 금액이 다르면 '금액 다름'. 취소 · 환불은 대조하지 않는다.
+// fix 면 빠진 것을 매출로 채운다(auto "rec:<주문 번호>", 50건 넘으면 이상한 일이라 채우지 않고 알리기만).
+const RECON_BIZ = (oid) => (/^SHOP-/.test(oid) ? "쇼핑몰 아득 · 온등" : /^Q/.test(oid) ? "3D 프린팅 견적" : "3D 도구 구독");
+async function tossRecon(env, ym, fix = false, now = Date.now()) {
+  const kv = store(env), end = ymEnd(ym); if (!kv) return { ym, error: "kv" };
+  const S = await tossSettle(env, ym + "-01", end).catch(() => null);
+  if (!S) return { ym, error: "toss", message: "토스에서 정산 내역을 받지 못했습니다. 잠시 뒤 다시 해 보세요." };
+  if (S.none) return { ym, none: true, message: "실제 토스 결제 열쇠가 없어 대조할 수 없습니다(시험 키는 건너뜁니다)." };
+  const pay = new Map(); let amt = 0;
+  for (const s of S.rows) { const A = +s.amount, o = String(s.orderId || ""); if (!o || !isFinite(A) || A <= 0) continue;
+    const g = pay.get(o) || { oid: o, amt: 0, date: String(s.approvedAt || s.soldDate || "").slice(0, 10) || end, method: String(s.method || "") }; g.amt += A; pay.set(o, g); amt += A; }
+  const L = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }, got = new Map();
+  for (const r of L.rows) { const m = r.kind === "sale" && String(r.memo || "").match(/^토스 결제 ([\w-]+)/); if (m) got.set(m[1], (got.get(m[1]) || 0) + (+r.supply || 0) + (+r.vat || 0)); }
+  const missing = [], diff = [];
+  for (const g of pay.values()) { const have = got.get(g.oid) || 0; if (!have) missing.push(g); else if (Math.abs(have - g.amt) >= 1) diff.push({ ...g, ledger: have }); }
+  let fixed = 0;
+  if (fix && missing.length && missing.length <= 50) {
+    for (const g of missing) { if (L.rows.some((r) => r.auto === "rec:" + g.oid)) continue; const supply = Math.round(g.amt / 1.1);
+      L.rows.push({ id: crypto.randomUUID(), date: /^\d{4}-\d\d-\d\d$/.test(g.date) ? g.date : end, kind: "sale", biz: RECON_BIZ(g.oid), partner: "", item: `토스 결제 ${g.oid} (장부에 빠져 있던 것)`, supply, vat: g.amt - supply,
+        evidence: "card", nodeduct: false, memo: "토스 결제 " + g.oid + " · 토스 정산 대조로 채움", at: now, auto: "rec:" + g.oid }); fixed++; }
+    if (fixed) { const prev = await kv.get("admin:ledger"); if (prev) await kv.put("admin:ledger:prev", prev); await kv.put("admin:ledger", JSON.stringify(L)); } }
+  return { ym, n: pay.size, amt: Math.round(amt), missing: missing.map((g) => ({ ...g, biz: RECON_BIZ(g.oid) })), diff, fixed, many: missing.length > 50 };
+}
+// ══ 매주 자동 백업 (정기 작업이 6.5일마다 한 번, KV bk:<날짜> 91일 보관) ══════════════════════
+// 장부 · 문의함 · 견적서 · 쇼핑몰 주문 · 상품 · 원가표 · 후기 · 설정을 JSON 하나로. 사진 · 모델 파일 같은 큰 파일은 담지 않는다.
+const BK_ONE = ["admin:ledger", "admin:bank", "admin:price", "admin:quote", "shop:cfg", "shop:cpn", "shop:set", "shop:mat", "shop:kakao", "shop:ptime", "jlc:usd"];
+const BK_PRE = ["lead:", "qdoc:", "shop:o:", "shop:p:", "prod:", "shop:r:", "p3:r:"], BK_MAX = 700;
+async function bkAuto(env, now = Date.now(), force = false) {
+  const kv = store(env); if (!kv) return { on: false };
+  if (!force && now - +((await kv.get("bk:last")) || 0) < 6.5 * 864e5) return { skip: true };
+  const S = { v: 1, at: now, k: {} }; let n = 0, partial = false;
+  for (const k of BK_ONE) { const v = await kv.get(k, "json").catch(() => null); if (v != null) { S.k[k] = v; n++; } }
+  for (const pre of BK_PRE) { const names = []; let c;
+    do { const pg = await kv.list({ prefix: pre, cursor: c }); for (const x of pg.keys) names.push(x.name); c = pg.list_complete ? null : pg.cursor; } while (c && names.length < 5000);
+    for (const nm of names.sort().reverse()) { if (n >= BK_MAX) { partial = true; break; } const v = await kv.get(nm, "json").catch(() => null); if (v != null) { S.k[nm] = v; n++; } } }
+  const body = JSON.stringify(S); if (body.length > 20e6) return { error: "big" };
+  const d = kday(now); await kv.put("bk:" + d, body, { expirationTtl: 91 * 86400, metadata: { n, size: body.length, partial } }); await kv.put("bk:last", String(now));
+  if (partial) await ownerAlert(env, `주간 백업: 자료가 많아 ${n}건까지만 담았어요. 관리자 → 설정 · 백업 → '자동 백업'에서 내려받아 따로 보관하세요.`).catch(() => {});
+  return { d, n, size: body.length, partial };
+}
+async function taxAuto(env, now = Date.now()) {
+  const kv = store(env); if (!kv) return { on: false };
+  const L = (await kv.get("admin:ledger", "json")) || null, T = (L && L.tax) || {}, type = T.type === "simple" ? "simple" : "general", today = kday(now), y = +today.slice(0, 4), out = { sent: [] };
+  if (T.remind !== false) for (const yy of [y, y + 1]) for (const [due, name, from, to, kind] of taxDue(yy, type)) {
+    const d = Math.round((Date.parse(due) - Date.parse(today)) / 864e5); if (![14, 3, 0].includes(d)) continue;
+    const k = `tax:rem:${due}:${d}`; if (await kv.get(k)) continue; await kv.put(k, "1", { expirationTtl: 40 * 86400 });
+    const est = from && L ? " · " + taxEst(L.rows, from, to, T, kind) : "";
+    await ownerAlert(env, `세금 ${d ? `마감 ${d}일 전` : "오늘 마감"} · ${name} · ${+due.slice(5, 7)}월 ${+due.slice(8)}일까지(주말 · 공휴일이면 다음 평일)${est}. 카드 · 토스 결제 매출은 홈택스에 이미 들어가 있어요. 신고 자료: ur-team.com/admin/#tax`).catch(() => {});
+    out.sent.push(k);
+  }
+  if (L && T.fee !== false && +today.slice(8) >= 2) { // 지난달 토스 수수료 → 장부 매입 1줄
+    const pm = new Date(Date.UTC(y, +today.slice(5, 7) - 2, 1)).toISOString().slice(0, 7), k = "tax:fee:" + pm;
+    if (!(await kv.get(k))) { const f = await tossFees(env, pm).catch(() => null);
+      if (f) { await kv.put(k, JSON.stringify(f), { expirationTtl: 400 * 86400 }); out.fee = f;
+        if (f.fee > 0) { const L2 = (await kv.get("admin:ledger", "json")) || L, supply = Math.round(f.fee / 1.1), last = new Date(Date.UTC(+pm.slice(0, 4), +pm.slice(5), 0)).toISOString().slice(0, 10);
+          if (!L2.rows.some((r) => r.auto === "fee:" + pm)) { L2.rows.push({ id: crypto.randomUUID(), date: last, kind: "buy", biz: "공통", partner: "토스페이먼츠", item: `${+pm.slice(5)}월 카드 · 간편결제 수수료 (${f.n}건, 결제 ${won0(f.amt)}원)`, supply, vat: f.fee - supply, evidence: "tax_invoice", nodeduct: false, memo: "정기 작업이 토스 정산 자료로 자동 기록 — 토스가 보내는 수수료 세금계산서 금액과 같은지 확인", auto: "fee:" + pm, at: now });
+            const prev = await kv.get("admin:ledger"); if (prev) await kv.put("admin:ledger:prev", prev); await kv.put("admin:ledger", JSON.stringify(L2));
+            await ownerAlert(env, `장부: ${+pm.slice(5)}월 토스 결제 수수료 ${won0(f.fee)}원(부가세 ${won0(f.fee - supply)}원 포함, ${f.n}건)을 매입으로 적었어요. 토스가 보낸 수수료 세금계산서와 금액이 같은지만 봐 주세요.`).catch(() => {}); } } } }
+  }
+  if (L && T.recon !== false && +today.slice(8) >= 3) { // 지난달 토스 ↔ 장부 대조 (한 달에 한 번)
+    const pm = new Date(Date.UTC(y, +today.slice(5, 7) - 2, 1)).toISOString().slice(0, 7), k = "tax:rec:" + pm;
+    if (!(await kv.get(k))) { const R = await tossRecon(env, pm, true, now).catch(() => null);
+      if (R && !R.error) { await kv.put(k, JSON.stringify({ n: R.n || 0, miss: (R.missing || []).length, diff: (R.diff || []).length, fixed: R.fixed || 0 }), { expirationTtl: 400 * 86400 }); out.recon = { n: R.n, miss: (R.missing || []).length, fixed: R.fixed };
+        if ((R.missing || []).length || (R.diff || []).length) await ownerAlert(env, `장부 대조 ${+pm.slice(5)}월: 토스 결제 ${R.n}건 중 장부에 없던 ${R.missing.length}건${R.fixed ? `(${R.fixed}건은 매출로 채웠어요)` : R.many ? "(너무 많아 채우지 않았어요)" : ""}${R.diff.length ? ` · 금액이 다른 ${R.diff.length}건` : ""} — 관리자 → 세금 계산 → '토스 ↔ 장부 대조'에서 확인하세요.`).catch(() => {}); } }
+  }
+  return out;
+}
+
+const r2 = (v) => Math.round(v * 100) / 100;
+function matUse(m, items) {
+  const P = m.per || {}, S = P.sku || {}; let q = +P.order || 0;
+  for (const i of shopFlat(items)) q += i.qty * ((+P.item || 0) + (+P[/^ADEUK/.test(i.sku) ? "adeuk" : /^ONDEUNG/.test(i.sku) ? "ondeung" : "-"] || 0) + (+S[i.sku] || 0));
+  return r2(q);
+}
+function matStat(m, now = Date.now()) { // → { daily 하루 평균, days 며칠치(null = 아직 모름), need 주문할 때인가, buy 권하는 양 }
+  const cut = kday(now - 30 * 864e5), used = Object.entries(m.u || {}).filter(([d]) => d > cut).reduce((t, [, q]) => t + q, 0);
+  const span = Math.min(30, Math.max(7, (now - (m.at0 || now)) / 864e5)), daily = used / span, days = daily > 0 ? Math.floor(m.stock / daily) : null;
+  const need = m.stock <= (m.low || 0) || (days != null && days <= (m.lead || 0) + 3), pack = m.pack > 0 ? m.pack : 1;
+  const want = daily * ((m.lead || 0) + 30) + (m.low || 0) - m.stock; // 주문해서 받을 때까지 + 30일 쓸 양
+  return { daily: r2(daily), days, need, buy: need ? Math.max(pack, Math.ceil(Math.max(0, want) / pack) * pack) : 0 };
+}
+const matList = (M, now = Date.now()) => Object.entries(M).map(([id, m]) => ({ id, ...m, ...matStat(m, now) })).sort((a, b) => b.need - a.need || String(a.name).localeCompare(String(b.name), "ko"));
+async function matTake(kv, o, now = Date.now()) { // 결제된 주문 하나 → 부자재를 빼고, 새로 '주문할 때'가 된 것의 알림 문구를 돌려준다
+  const M = await matGet(kv), out = [], used = {}, d = kday(now), cut = kday(now - 40 * 864e5);
+  for (const [id, m] of Object.entries(M)) {
+    const q = matUse(m, o.items); if (!(q > 0)) continue; // matUse 가 세트를 펼친다
+    m.stock = r2(Math.max(0, m.stock - q)); m.u = m.u || {}; m.u[d] = r2((m.u[d] || 0) + q); for (const k of Object.keys(m.u)) if (k < cut) delete m.u[k];
+    used[id] = q;
+    const s = matStat(m, now);
+    if (s.need && !m.alertAt) { m.alertAt = now; out.push(`${m.name} ${m.stock}${m.unit || ""} 남음${s.days != null ? ` (약 ${s.days}일치${m.lead ? `, 주문하면 ${m.lead}일` : ""})` : ""}${s.buy ? ` · ${s.buy}${m.unit || ""} 사면 한 달 넉넉` : ""}${m.url ? " " + m.url : ""}`); }
+  }
+  if (Object.keys(used).length) { await kv.put("shop:mat", JSON.stringify(M)); o.mat = used; }
+  return out;
+}
+async function matBack(kv, used) { // 제작 전 전액 취소 → 뺀 부자재를 되돌린다
+  const M = await matGet(kv), d = kday(Date.now());
+  for (const [id, q] of Object.entries(used || {})) { const m = M[id]; if (!m) continue; m.stock = r2(m.stock + q); if (m.u && m.u[d]) m.u[d] = r2(Math.max(0, m.u[d] - q)); }
+  await kv.put("shop:mat", JSON.stringify(M));
+}
+function matClean(b, old = {}) {
+  const n = (v, hi = 1e7) => r2(Math.max(0, Math.min(hi, +v || 0))), s = (v, m) => String(v ?? "").trim().slice(0, m), sku = {}, url = s(b.url, 400);
+  for (const [k, v] of Object.entries((b.per && b.per.sku) || {}).slice(0, 300)) { const kk = String(k).replace(/[^\w-]/g, "").slice(0, 60); if (kk && +v > 0) sku[kk] = n(v, 1e5); }
+  const m = { name: s(b.name, 60) || "이름 없는 부자재", unit: s(b.unit, 8) || "개", stock: n(b.stock), low: n(b.low), lead: Math.round(n(b.lead, 90)), vendor: s(b.vendor, 40), url: /^https:\/\/\S+$/.test(url) ? url : "",
+    pack: n(b.pack), price: Math.round(n(b.price, 1e8)), memo: s(b.memo, 200),
+    per: { order: n(b.per?.order, 1e4), item: n(b.per?.item, 1e4), adeuk: n(b.per?.adeuk, 1e5), ondeung: n(b.per?.ondeung, 1e5), sku }, u: old.u || {}, ins: old.ins || [], at0: old.at0 || Date.now(), at: Date.now() };
+  m.alertAt = old.alertAt && matStat(m).need ? old.alertAt : 0; // 넉넉해지면 다음에 다시 알릴 수 있게
+  return { id: /^[\w-]{4,30}$/.test(b.id || "") ? b.id : "m" + Date.now().toString(36) + rid(4).toLowerCase(), m };
+}
+// ── 후기 감사 쿠폰: 후기를 남기면 한 번 쓰는 코드를 만들어 바로 보여 준다 (설정에서 금액이 0 이면 안 만듦) ──
+const rvCpnOut = (code, c) => ({ code, until: c.until, label: c.type === "pct" ? c.v + "% 할인" : won0(c.v) + "원 할인", used: (c.used || 0) > 0 });
+async function rvCpnMake(kv, oid, now = Date.now()) {
+  const R = ((await shopPubGet(kv)).cfg || {}).rvCpn || {}; if (!(R.v > 0)) return null;
+  const C = (await kv.get("shop:cpn", "json")) || {}, cut = kday(now - 30 * 864e5);
+  for (const [k, c] of Object.entries(C)) if (c.auto && c.until && c.until < cut) delete C[k]; // 기한이 한 달 넘게 지난 자동 쿠폰은 치운다
+  let code; do code = "THX" + Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join(""); while (C[code]);
+  C[code] = { type: R.type === "pct" ? "pct" : "won", v: R.v, min: 0, until: kday(now + (R.days || 60) * 864e5), max: 1, on: true, used: 0, at: now, memo: "후기 감사 · " + oid, auto: 1 };
+  await kv.put("shop:cpn", JSON.stringify(C));
+  return rvCpnOut(code, C[code]);
+}
+// ── 할인 쿠폰: KV shop:cpn = { CODE: { type "won"|"pct", v, min 최소 주문, until 마지막 날, max 최대 사용(0=무제한), used, on } } ──
+const cpnNorm = (c) => String(c || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20);
+const bundleDisc = (cfg, qty, sub) => { const B = cfg.bundle || {}; return B.n > 1 && B.pct > 0 && qty >= B.n ? Math.floor((sub * B.pct) / 1000) * 10 : 0; };
+function cpnDisc(c, sub, now = Date.now()) { // → { disc } 또는 { error: 손님에게 보일 말 }
+  if (!c || !c.on) return { error: "쓸 수 없는 쿠폰 코드예요." };
+  if (c.until && new Date(now + 9 * 3600e3).toISOString().slice(0, 10) > c.until) return { error: "기간이 끝난 쿠폰이에요." };
+  if (c.max && (c.used || 0) >= c.max) return { error: "모두 쓰인 쿠폰이에요." };
+  if (c.min && sub < c.min) return { error: `상품 금액 ${won0(c.min)}원 이상일 때 쓸 수 있어요.` };
+  const d = c.type === "pct" ? Math.floor((sub * c.v) / 1000) * 10 : c.v; // 퍼센트 할인은 10원 단위로 내림
+  return { disc: Math.max(0, Math.min(sub, Math.round(d))) };
+}
+async function shopResume(req, env, url) { // 결제 안 한 주문 알림의 '이어서 주문하기' — 장바구니와 받는 분 정보를 돌려준다 (주문 열쇠가 맞을 때만)
+  const kv = store(env), id = url.searchParams.get("o") || "", t = url.searchParams.get("t") || "";
+  if (!kv || shopBusy(req, 20) || !SHOP_NO.test(id)) return J({ ok: false });
+  const o = await kv.get("shop:o:" + id, "json"); if (!o || o.status !== "pending" || !t || !same(String(o.tok || ""), t)) return J({ ok: false });
+  return J({ ok: true, items: o.items.map((i) => ({ sku: i.sku, o: i.option || "", q: i.qty })), buyer: o.to ? { ...o.to, email: o.buyer.email || "" } : o.buyer, gift: o.gift ? { ...o.gift, from: o.buyer.name, phone: o.buyer.phone } : null, zip: o.zip || "", addr1: o.addr1 || "", addr2: o.addr2 || "", memo: o.memo || "", coupon: o.coupon || "" });
+}
+async function shopCoupon(req, env, url) { // 장바구니 '적용' 단추 — 쿠폰 규칙만 알려 주고 할인 금액은 화면이 같은 식으로 계산한다
+  const kv = store(env); if (!kv) return J({ ok: false, message: "지금은 쿠폰을 쓸 수 없어요." });
+  if (shopBusy(req, 20)) return J({ ok: false, message: "잠시 뒤 다시 시도해 주세요." });
+  const code = cpnNorm(url.searchParams.get("code")), c = ((await kv.get("shop:cpn", "json")) || {})[code], r = cpnDisc(c, 1e9);
+  if (r.error) return J({ ok: false, message: r.error });
+  return J({ ok: true, code, type: c.type, v: c.v, min: c.min || 0 });
+}
+// ── 교환 · 반품 신청 (주문 조회 화면) — 받은 날부터: 단순 변심 7일 · 파손 · 누락 · 다른 상품 90일 ──
+const SHOP_RET = { defect: "파손 · 누락 · 다른 상품", exchange: "교환", change: "단순 변심 반품" };
+const shopCanReturn = (o, now = Date.now()) => o.src === "shop" && !o.ret && !["canceled", "refunded"].includes(o.status) && (o.status === "shipped" || (o.status === "done" && now - (o.doneAt || 0) <= 90 * 864e5));
+async function shopReturn(req, env) {
+  const kv = store(env); if (!kv) return J({ ok: false, message: "지금은 신청할 수 없어요. 연락 주세요." });
+  if (shopBusy(req, 10)) return J({ ok: false, message: "잠시 뒤 다시 시도해 주세요." });
+  const b = await req.json().catch(() => ({})), f = await shopFind(kv, b), now = Date.now();
+  if (!f) return J({ ok: false, message: "주문을 찾지 못했어요." });
+  if (f.o.ret) return J({ ok: false, message: "이미 신청을 받았어요. 곧 연락드릴게요." });
+  if (!shopCanReturn(f.o, now)) return J({ ok: false, message: `이 주문은 여기서 신청할 수 없어요. ${ORG.phone} 로 연락 주세요.` });
+  const k = SHOP_RET[b.kind] ? b.kind : "defect", why = String(b.reason || "").replace(/\s+/g, " ").trim().slice(0, 300);
+  if (k === "change" && f.o.status === "done" && now - (f.o.doneAt || 0) > 7 * 864e5) return J({ ok: false, message: "단순 변심 반품은 받은 날부터 7일 안에만 신청할 수 있어요." });
+  if (why.length < 5) return J({ ok: false, message: "사유를 다섯 글자 넘게 적어 주세요." });
+  f.o.ret = { k, why, at: now, st: "req" }; await shopSave(kv, f.id, f.o);
+  await ownerAlert(env, `쇼핑몰 ${SHOP_RET[k]} 신청 ${f.id} ${f.o.buyer?.name || ""} ${f.o.buyer?.phone || ""}: ${why.slice(0, 80)} — ur-team.com/admin/#shop`).catch(() => {});
+  return J({ ok: true });
+}
+// ── 저절로 하는 일 (2시간마다 shop-track.yml · 매일 정기 작업이 부른다) ──
+//   ① 결제 뒤 cfg.make 시간이 지난 주문 → '제작 중' (그 전까지는 손님이 직접 취소 가능)
+//   ② 결제 뒤 cfg.late 일이 지나도 송장이 없는 주문 → 손님께 발송 지연 안내 한 번 + 사장님 알림
+//   ③ 매일 아침(한국 시간 8시 뒤 첫 실행) 사장님 보고: 어제 주문 · 발송 기다리는 주문 · 교환/반품 신청 · 재고 부족 · 새 후기
+async function shopAuto(env, now = Date.now()) {
+  const kv = store(env); if (!kv) return { on: false };
+  await kv.put("shop:autoAt", String(now)).catch(() => {});
+  const cfg = (await shopPubGet(kv)).cfg, orders = await listJson(kv, "shop:o:", 500), out = { making: 0, late: 0, report: false }, lateIds = [];
+  const make = cfg.make ?? SHOP_CFG0.make, late = cfg.late ?? SHOP_CFG0.late;
+  for (const { id, ...o } of orders) {
+    if (o.src !== "shop" || !o.paidAt || o.track) continue; let ch = false;
+    if (make > 0 && o.status === "paid" && now - o.paidAt > make * 3600e3) {
+      o.status = "making"; o.makingAt = now; o.adminMemo = ((o.adminMemo || "") + ` [${new Date(now + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ")} 저절로 제작 중]`).slice(-500); ch = true; out.making++; }
+    if (late > 0 && ["paid", "making"].includes(o.status) && now - o.paidAt > late * 864e5 && !(o.nt && o.nt.late)) {
+      const how = await shopNotify(env, kv, id, o, "late").catch(() => "fail");
+      if (how === "off") { o.nt = o.nt || {}; o.nt.late = -1; }
+      if (how !== "fail") { ch = true; out.late++; lateIds.push(id); } }
+    if (ch) await shopSave(kv, id, o);
+  }
+  const H = new Date(now + 9 * 3600e3).getUTCHours(); // 결제 안 한 주문: 주문서를 쓰고 3시간 ~ 하루 사이, 낮(9~21시)에만, 같은 번호로 그 뒤에 결제한 주문이 없을 때 한 번
+  if (cfg.remind !== false && H >= 9 && H < 21) for (const { id, ...o } of orders) {
+    if (o.src !== "shop" || o.status !== "pending" || (o.nt && o.nt.remind) || now - o.at < 3 * 3600e3 || now - o.at > 22 * 3600e3) continue;
+    const ph = String(o.buyer?.phone || "").replace(/\D/g, ""); if (orders.some((x) => x.id !== id && x.at > o.at && (x.paidAt || x.status === "pending") && String(x.buyer?.phone || "").replace(/\D/g, "") === ph)) continue; // 그 뒤에 결제했거나 더 새 주문서가 있으면 (가장 새 것 하나만)
+    o.nt = o.nt || {}; const how = await shopSend(env, kv, "remind", o.buyer?.phone, { 브랜드: SHOP_BRAND[o.brand] || "아득 · 온등", 이름: o.buyer?.name || "고객", 금액: won0(o.total),
+      상품: (o.items[0]?.name || "") + (o.items.length > 1 ? ` 외 ${o.items.length - 1}건` : ""), 링크: `https://${SHOP_HOST}/cart/?re=${id}&t=${o.tok}` }).catch(() => "fail");
+    if (how === "fail") continue; o.nt.remind = how === "off" ? -1 : now; if (how !== "off") out.remind = (out.remind || 0) + 1;
+    await kv.put("shop:o:" + id, JSON.stringify(o), { expirationTtl: Math.max(120, Math.round((o.at + 2 * 864e5 - now) / 1000)), metadata: { at: o.at, adminAt: 0 } }); // 결제 대기 자동 삭제 기한은 그대로
+  }
+  const quiet = cfg.quiet ?? 7, lastPaid = orders.reduce((m, o) => (o.src === "shop" && o.paidAt > m ? o.paidAt : m), 0); // 며칠째 결제가 없으면 (사이트 · 결제 고장일 수 있어) 한 번 알림
+  if (quiet > 0 && lastPaid && now - lastPaid > quiet * 864e5 && +((await kv.get("shop:quiet")) || 0) !== lastPaid) { await kv.put("shop:quiet", String(lastPaid)); out.quiet = true;
+    await ownerAlert(env, `쇼핑몰에 ${Math.floor((now - lastPaid) / 864e5)}일째 결제가 없어요. 사이트 · 결제가 잘 되는지 한 번 확인해 보세요 (관리자 → 쇼핑몰 → 출시 점검표).`).catch(() => {}); }
+  if (lateIds.length) await ownerAlert(env, `쇼핑몰 발송 지연 ${lateIds.length}건 (${lateIds.slice(0, 5).join(", ")}) — 결제 뒤 ${late}일이 지나 손님께 지연 안내를 보냈어요`).catch(() => {});
+  const K = new Date(now + 9 * 3600e3), day = K.toISOString().slice(0, 10);
+  if (cfg.report !== false && K.getUTCHours() >= 8 && (await kv.get("shop:daily")) !== day) {
+    await kv.put("shop:daily", day, { expirationTtl: 3 * 86400 });
+    const y = new Date(now + 9 * 3600e3 - 864e5).toISOString().slice(0, 10), dOf = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10), mine = orders.filter((o) => o.src === "shop");
+    const paid = mine.filter((o) => o.paidAt && dOf(o.paidAt) === y), wait = mine.filter((o) => ["paid", "making"].includes(o.status) && !o.track), rets = mine.filter((o) => o.ret && o.ret.st === "req");
+    const old = wait.reduce((m, o) => Math.max(m, Math.floor((now - (o.paidAt || o.at)) / 864e5)), 0), lowAt = cfg.low ?? SHOP_CFG0.low;
+    const low = (await listJson(kv, "shop:p:", 2000)).filter((p) => p.active && p.stock != null && p.stock <= lowAt).map((p) => `${p.name || p.id} ${p.stock}`);
+    const rv = (await listJson(kv, "shop:r:", 500)).filter((r) => r.at && dOf(r.at) === y).length, mats = matList(await matGet(kv), now).filter((m) => m.need);
+    if (paid.length || wait.length || rets.length || low.length || rv || mats.length) {
+      await ownerAlert(env, `쇼핑몰 아침 보고 ${day.slice(5)} · 어제 주문 ${paid.length}건 ${won0(paid.reduce((t, o) => t + o.total, 0))}원 · 발송 기다림 ${wait.length}건${wait.length ? ` (가장 오래된 것 ${old}일째)` : ""}${rets.length ? ` · 교환·반품 신청 ${rets.length}건` : ""}${low.length ? ` · 재고 부족 ${low.slice(0, 4).join(", ")}` : ""}${rv ? ` · 새 후기 ${rv}개` : ""}${mats.length ? ` · 부자재 주문할 것 ${mats.slice(0, 4).map((m) => `${m.name}(${m.stock}${m.unit})`).join(", ")}` : ""} · ur-team.com/admin/#shop`).catch(() => {});
+      out.report = true; }
+  }
+  return out;
+}
+// 결제 실패 · 오류: 하루 단위로 센다(KV shop:fail:<날짜>) → 그날 3번째에 사장님 알림 1번. 손님이 스스로 결제창을 닫은 것은 세지 않는다.
+async function shopFailLog(env, code, msg) {
+  const kv = store(env); if (!kv) return; const c = String(code || "").replace(/[^\w]/g, "").slice(0, 40) || "UNKNOWN";
+  if (/^(PAY_PROCESS_CANCELED|USER_CANCEL|PAY_PROCESS_ABORTED_BY_USER)$/.test(c)) return;
+  const k = "shop:fail:" + kday(Date.now()), F = (await kv.get(k, "json")) || { n: 0, c: {} }; F.n++; F.c[c] = (F.c[c] || 0) + 1; F.m = String(msg || "").replace(/[<>]/g, "").slice(0, 120);
+  await kv.put(k, JSON.stringify(F), { expirationTtl: 8 * 86400 });
+  if (F.n === 3) await ownerAlert(env, `쇼핑몰 결제 실패가 오늘 ${F.n}번 났어요 (${Object.entries(F.c).map(([a, b]) => a + " " + b + "번").join(", ")}). 마지막 안내: ${F.m || "-"} — 토스 상점관리자와 관리자 쇼핑몰 탭 점검표를 확인하세요.`).catch(() => {});
+}
+// 후기 사진: 손님 브라우저가 줄인 JPEG · WebP(한 장 약 400KB 까지, 3장) → KV shop:rp:<주문번호>-<1~3> (그림 그대로, metadata ct · rk 후기 열쇠)
+function rvPhotos(list) {
+  const out = [];
+  for (const u of (Array.isArray(list) ? list : []).slice(0, 3)) { const m = String(u || "").match(/^data:image\/(jpeg|webp);base64,([A-Za-z0-9+/=]+)$/); if (!m || m[2].length > 560000) continue;
+    let bin; try { bin = Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0)); } catch { continue; }
+    const ok = m[1] === "jpeg" ? bin[0] === 0xff && bin[1] === 0xd8 : String.fromCharCode(...bin.slice(8, 12)) === "WEBP"; if (ok) out.push({ ct: "image/" + m[1], bin }); }
+  return out;
+}
+// 구매 후기: KV shop:r:<sku>:<주문번호> = { s 별점, t 글, n 가린 이름, opt, at, hide } · 묶음 shop:rv = { sku: { n, sum } } (검색엔진 별점 · 목록용)
+const shopMask = (n) => { const x = String(n || "").trim(); return x ? x[0] + "*".repeat(Math.max(1, Math.min(3, x.length - 1))) : "구매자"; };
+async function shopRvAgg(kv, sku) {
+  const rows = (await listJson(kv, "shop:r:" + sku + ":", 2000)).filter((r) => !r.hide), A = (await kv.get("shop:rv", "json")) || {};
+  if (rows.length) A[sku] = { n: rows.length, sum: rows.reduce((t, r) => t + r.s, 0) }; else delete A[sku];
+  await kv.put("shop:rv", JSON.stringify(A)); return A;
+}
+async function shopReview(req, env) {
+  const kv = store(env); if (!kv) return J({ ok: false, message: "지금은 후기를 받을 수 없어요." });
+  if (shopBusy(req, 10)) return J({ ok: false, message: "잠시 뒤 다시 시도해 주세요." });
+  const b = await req.json().catch(() => ({})), f = await shopFind(kv, b);
+  if (!f) return J({ ok: false, message: "주문을 찾지 못했어요." });
+  if (!shopCanReview(f.o)) return J({ ok: false, message: f.o.review ? "이미 후기를 남겨 주셨어요. 고맙습니다." : "배송이 끝난 주문에만 후기를 쓸 수 있어요." });
+  const st = Math.round(+b.stars), t = String(b.text || "").replace(/\s+/g, " ").trim().slice(0, 500);
+  if (!(st >= 1 && st <= 5)) return J({ ok: false, message: "별점을 골라 주세요." });
+  if (t.length < 5) return J({ ok: false, message: "후기를 다섯 글자 넘게 적어 주세요." });
+  const now = Date.now(), skus = [...new Set(shopFlat(f.o.items).map((i) => i.sku).filter(Boolean))], ph = [];
+  for (const [k, p] of rvPhotos(b.photos).entries()) { const pid = `${f.id}-${k + 1}`; await kv.put("shop:rp:" + pid, p.bin, { metadata: { ct: p.ct, rk: `shop:r:${skus[0]}:${f.id}` } }); ph.push(pid); }
+  for (const sku of skus) { const it = shopFlat(f.o.items).find((i) => i.sku === sku);
+    await kv.put(`shop:r:${sku}:${f.id}`, JSON.stringify({ s: st, t, n: shopMask(f.o.buyer?.name), opt: it.option || "", at: now, ...(ph.length ? { ph } : {}) })); await shopRvAgg(kv, sku); }
+  f.o.review = now; const cp = await rvCpnMake(kv, f.id, now).catch(() => null); if (cp) f.o.rvCpn = cp.code; await shopSave(kv, f.id, f.o);
+  await ownerAlert(env, `쇼핑몰 새 후기 ★${st}${ph.length ? ` · 사진 ${ph.length}장` : ""} ${f.o.items[0]?.name || ""}: ${t.slice(0, 60)}`).catch(() => {});
+  return J({ ok: true, coupon: cp });
+}
+async function shopReviews(env, url) { // 상품 페이지가 읽는다 (5분 캐시)
+  const kv = store(env), sku = String(url.searchParams.get("sku") || "").replace(/[^\w-]/g, "").slice(0, 60);
+  if (!kv || !sku) return J({ n: 0, avg: 0, rows: [] }, "public, max-age=300");
+  const rows = (await listJson(kv, "shop:r:" + sku + ":", 200)).filter((r) => !r.hide).sort((a, b) => b.at - a.at);
+  const avg = rows.length ? Math.round((rows.reduce((t, r) => t + r.s, 0) / rows.length) * 10) / 10 : 0;
+  return J({ n: rows.length, avg, rows: rows.slice(0, 50).map((r) => ({ s: r.s, t: r.t, n: r.n, opt: r.opt, ph: r.ph || [], d: new Date(r.at + 9 * 3600e3).toISOString().slice(0, 10) })) }, "public, max-age=300");
+}
+async function shopReviewAsk(env, now = Date.now()) { // 배송 완료 7일 뒤 후기 부탁 (정기 작업 · 주문마다 한 번)
+  const kv = store(env); if (!kv) return 0; let n = 0;
+  for (const { id, ...o } of await listJson(kv, "shop:o:", 500)) {
+    if (o.src !== "shop" || o.status !== "done" || o.review || (o.nt && o.nt.review) || !o.doneAt || now - o.doneAt < 7 * 864e5 || now - o.doneAt > 30 * 864e5) continue;
+    const how = await shopNotify(env, kv, id, o, "review").catch(() => "fail");
+    if (how === "kakao" || how === "sms" || how === "off") { if (how === "off") { o.nt = o.nt || {}; o.nt.review = -1; } await shopSave(kv, id, o); n++; }
+  }
+  return n;
+}
+async function shopLookup(req, env) {
+  const kv = store(env); if (!kv) return J({ ok: false, error: "off" });
+  if (shopBusy(req, 30)) return J({ ok: false, error: "busy" });
+  const b = await req.json().catch(() => ({})), f = await shopFind(kv, b);
+  if (!f) return J({ ok: false, error: "none" });
+  const { id, o } = f;
+  if (o.status === "shipped" && trkOn(env) && Date.now() - (o.trkAt || 0) > 20 * 60e3) await shopTrackOne(env, kv, id, o).catch(() => {}); // 손님이 볼 때 20분 넘었으면 새로 조회
+  const pub = await shopPubGet(kv), sh = SHIP[o.carrier] || INTL[o.carrier], tk = o.trk || null, rc = o.rvCpn ? ((await kv.get("shop:cpn", "json")) || {})[o.rvCpn] : null;
+  return J({ ok: true, no: id, fresh: !!b.t && o.status === "paid" && Date.now() - (o.paidAt || 0) < 3600e3, date: new Date((o.paidAt || o.at) + 9 * 3600e3).toISOString().slice(0, 10), status: o.status, label: SHOP_ST[o.status] || "",
+    items: o.items.map((i) => ({ name: i.name, option: i.option, qty: i.qty, price: i.price })), ship: o.ship, total: o.total, disc: o.disc || 0, bdisc: o.bdisc || 0, coupon: o.coupon || "", receipt: (o.payment && o.payment.receipt) || "",
+    gift: o.gift ? { msg: o.gift.msg, wrap: !!o.gift.wrap, to: o.to?.name || "" } : null, wrapFee: o.wrapFee || 0, mto: !!o.mto, rvCpn: rc ? rvCpnOut(o.rvCpn, rc) : null,
+    carrier: sh ? sh[0] : "", track: o.track || "", trackUrl: sh && sh[1] && o.track ? sh[1] + encodeURIComponent(o.track) : "",
+    trk: tk ? { code: tk.code, label: TRK_ST[tk.code] || "", at: o.trkAt || 0, ev: tk.ev.slice().reverse().map((e) => ({ t: e.t, s: TRK_ST[e.c] || "", d: e.d, l: e.l })) } : null, days: o.status === "paid" ? (o.mto && pub.cfg.mtoDays) || pub.cfg.days[o.brand] || "" : "", phone: ORG.phone,
+    canCancel: shopCanCancel(o), cancelBy: shopCanCancel(o) && (pub.cfg.make ?? SHOP_CFG0.make) > 0 ? (o.paidAt || o.at) + (pub.cfg.make ?? SHOP_CFG0.make) * 3600e3 : 0, canReview: shopCanReview(o), reviewed: !!o.review, refunded: (o.refund && o.refund.total) || 0,
+    canReturn: shopCanReturn(o), change7: o.status === "shipped" || Date.now() - (o.doneAt || 0) <= 7 * 864e5, ret: o.ret ? { k: o.ret.k, st: o.ret.st, d: new Date(o.ret.at + 9 * 3600e3).toISOString().slice(0, 10) } : null });
+}
+// 출시 알림: 상품 판매를 켜는 순간, '출시 알림 받기'를 신청한 손님(문의함 funnel=shop-notify)에게 한 번 알린다.
+//   상품별 신청(메시지 끝 "(SKU)")은 그 상품이 켜질 때, 브랜드 전체 신청("… 전체")은 그 브랜드 상품이 처음 켜질 때.
+//   재입고 알림(kind "restock"): 품절(재고 0) 상품 화면의 '재입고 알림 받기' 신청자에게, 관리자가 재고를 다시 채울 때 한 번.
+const SHOP_RE = "[쇼핑몰 재입고 알림]";
+async function shopLaunch(env, kv, sku, l, kind = "open") {
+  const brandKo = SHOP_BRAND[l.b] || "", out = { sent: 0, fail: 0, off: 0, kind }, now = Date.now(), re = kind === "restock";
+  for (const lead of await listJson(kv, "lead:", 3000)) {
+    if (lead.funnel !== "shop-notify" || lead.launchedAt || !lead.phone) continue;
+    const m = String(lead.message || ""); if (m.startsWith(SHOP_RE) !== re) continue;
+    const mine = m.includes(`(${sku})`), whole = !re && !/\([\w-]+\)\s*$/.test(m) && m.includes(brandKo) && m.includes("전체");
+    if (!mine && !whole) continue;
+    const how = await shopSend(env, kv, kind, lead.phone, { 브랜드: brandKo, 이름: lead.name || "고객", 상품: mine ? l.n : brandKo + " 상품", 링크: `https://${SHOP_HOST}/${l.b}/${mine ? l.s + "/" : ""}` }).catch(() => "fail");
+    if (how === "off") { out.off++; continue; }
+    if (how === "fail") { out.fail++; continue; }
+    const { id, ...rest } = lead; rest.launchedAt = now; rest.notes = ((rest.notes || "") + `\n[${new Date(now + 9 * 3600e3).toISOString().slice(0, 10)}] ${re ? "재입고" : "출시"} 알림 보냄 (${how === "kakao" ? "알림톡" : "문자"}): ${l.n}`).trim().slice(-2000);
+    await kv.put("lead:" + id, JSON.stringify(rest), { expirationTtl: LEAD_TTL }); out.sent++;
+  }
+  return out;
+}
+async function shopOrderSet(env, kv, id, b) { // 관리자가 주문 한 건의 상태 · 송장 · 메모를 바꾼다 (한 건 저장 · 한꺼번에 넣기가 같이 쓴다)
+  const o = /^[\w-]{3,60}$/.test(id) && (await kv.get("shop:o:" + id, "json"));
+  if (!o) return { error: "none" };
+  if (SHOP_ST[b.status]) o.status = b.status;
+  if ("track" in b) { o.carrier = SHIP[b.carrier] || INTL[b.carrier] ? b.carrier : ""; o.track = String(b.track || "").replace(/[^\w-]/g, "").slice(0, 40); }
+  if ("memo" in b) o.adminMemo = String(b.memo || "").slice(0, 500);
+  if (b.retDone && o.ret) o.ret.st = "done";
+  if (o.track && o.carrier && ["paid", "making"].includes(o.status)) o.status = "shipped"; // 송장만 넣어도 '발송'
+  o.adminAt = Date.now();
+  let sms = "";
+  if (o.src === "shop" && o.status === "shipped" && o.track) { const how = await shopNotify(env, kv, id, o, "ship").catch(() => "fail"); sms = how === "kakao" || how === "sms" ? "sent" : how; } // 발송 알림 (한 번만)
+  if (o.status === "done" && !o.doneAt) { o.doneAt = Date.now(); await shopNotify(env, kv, id, o, "done").catch(() => {}); } // 손으로 '완료'로 바꿔도 배송 완료 알림
+  await shopSave(kv, id, o);
+  if (o.status === "shipped" && trkOn(env) && !o.trk) await shopTrackOne(env, kv, id, o).catch(() => {});
+  const { tok, ...safe } = o;
+  return { ok: true, sms, order: { id, ...safe } };
+}
+// 관리자 → 쇼핑몰 탭 (사장님 계정만): 주문 · 상품(가격 · 재고 · 판매) · 설정
+async function shopAdmin(req, env, kv, url) {
+  if (!kv) return J({ kv: false });
+  if (req.method === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    if (b.product) { // 가격 · 재고 · 판매 켜기
+      const L = await shopLite(env, url.origin), sku = String(b.product.sku || "").replace(/[^\w-]/g, "").slice(0, 60), old = (await kv.get("shop:p:" + sku, "json")) || {}, l = L[sku];
+      if (!l && !old.name) return J({ error: "none" });
+      const stock = b.product.stock === "" || b.product.stock == null ? null : Math.max(0, Math.round(+b.product.stock || 0));
+      const P = { ...old, brand: l ? l.b : old.brand, name: l ? l.n : old.name, sku, price: Math.max(0, Math.min(1e8, Math.round(+b.product.price || 0))), stock, active: !!b.product.active && +b.product.price > 0, mto: !!b.product.mto, at: Date.now() };
+      await kv.put("shop:p:" + sku, JSON.stringify(P)); await shopPub(kv);
+      const launch = P.active && !old.active && l ? await shopLaunch(env, kv, sku, l).catch(() => null) // 처음 판매를 켜면 출시 알림 신청자에게
+        : P.active && old.active && old.stock === 0 && P.stock !== 0 && l ? await shopLaunch(env, kv, sku, l, "restock").catch(() => null) : null; // 품절 → 재고를 채우면 재입고 알림 신청자에게
+      return J({ ok: true, launch, product: { id: sku, ...P } });
+    }
+    if (b.kakao) { const k = {}; for (const x of Object.keys(SHOP_TPL)) k[x] = String(b.kakao[x] || "").replace(/[^\w-]/g, "").slice(0, 30); await kv.put("shop:kakao", JSON.stringify(k)); return J({ ok: true, kakao: k }); }
+    if (b.track === "all") return J({ ok: true, track: await shopTrackAll(env, Date.now(), 0) });
+    if (b.coupon) { // 할인 쿠폰 만들기 · 고치기
+      const c = b.coupon, code = cpnNorm(c.code), C = (await kv.get("shop:cpn", "json")) || {};
+      if (code.length < 3) return J({ error: "code", message: "쿠폰 코드는 영문 · 숫자 3자 이상으로 정해 주세요." });
+      const type = c.type === "pct" ? "pct" : "won", v = Math.round(+c.v || 0);
+      if (type === "pct" ? !(v >= 1 && v <= 90) : !(v >= 100 && v <= 1e7)) return J({ error: "v", message: type === "pct" ? "할인율은 1~90% 사이로 넣어 주세요." : "할인 금액은 100원 이상으로 넣어 주세요." });
+      C[code] = { type, v, min: Math.max(0, Math.round(+c.min || 0)), until: /^\d{4}-\d{2}-\d{2}$/.test(c.until || "") ? c.until : "", max: Math.max(0, Math.round(+c.max || 0)), on: c.on !== false, used: (C[code] && C[code].used) || 0, at: (C[code] && C[code].at) || Date.now(), memo: String(c.memo || "").slice(0, 60) };
+      await kv.put("shop:cpn", JSON.stringify(C)); return J({ ok: true, coupons: C });
+    }
+    if (b.couponDel) { const C = (await kv.get("shop:cpn", "json")) || {}; delete C[cpnNorm(b.couponDel)]; await kv.put("shop:cpn", JSON.stringify(C)); return J({ ok: true, coupons: C }); }
+    if (b.set) { // 세트 상품: 구성 { sku, q } · 세트 가격 · 판매
+      const L = await shopLite(env, url.origin), x = b.set, C = (await kv.get("shop:set", "json")) || {}, items = [];
+      for (const it of (Array.isArray(x.items) ? x.items : []).slice(0, 12)) { const sku = String(it.sku || "").replace(/[^\w-]/g, ""), l = L[sku], q = Math.max(1, Math.min(10, Math.round(+it.q || 1)));
+        if (!l) return J({ error: "sku", message: `상품 코드 ${sku} 를 찾지 못했습니다.` }); items.push({ sku, q, n: l.n, i: l.i }); }
+      if (items.length < 2 && !(items[0] && items[0].q > 1)) return J({ error: "items", message: "구성품을 두 개 이상 넣어 주세요." });
+      const brands = [...new Set(items.map((i) => L[i.sku].b))], cs = items.map((i) => L[i.sku].c || []).filter((c) => c.length);
+      const id = /^SET-[A-Z0-9]{4,12}$/.test(x.id || "") ? x.id : "SET-" + rid(6).toUpperCase().replace(/[^A-Z0-9]/g, "X");
+      C[id] = { n: String(x.n || "").trim().slice(0, 60) || "세트", d: String(x.d || "").trim().slice(0, 200), price: Math.max(0, Math.min(1e8, Math.round(+x.price || 0))), on: !!x.on && +x.price > 0, items,
+        b: brands.length === 1 ? brands[0] : "etc", c: cs.length ? cs.reduce((a, c) => a.filter((v) => c.includes(v))) : [], at: Date.now() };
+      await kv.put("shop:set", JSON.stringify(C)); await shopPub(kv); return J({ ok: true, sets: C });
+    }
+    if (b.setDel) { const C = (await kv.get("shop:set", "json")) || {}; delete C[String(b.setDel)]; await kv.put("shop:set", JSON.stringify(C)); await shopPub(kv); return J({ ok: true, sets: C }); }
+    if (b.mat) { const M = await matGet(kv), r = matClean(b.mat, M[b.mat.id] || {}); M[r.id] = r.m; await kv.put("shop:mat", JSON.stringify(M)); return J({ ok: true, mats: matList(M) }); }
+    if (b.matDel) { const M = await matGet(kv); delete M[String(b.matDel)]; await kv.put("shop:mat", JSON.stringify(M)); return J({ ok: true, mats: matList(M) }); }
+    if (b.matIn) { // 부자재가 들어옴: 남은 양에 더하고(알림 다시 켬), 원하면 장부에 매입(카드)으로 남긴다
+      const M = await matGet(kv), x = b.matIn, m = M[String(x.id || "")]; if (!m) return J({ error: "none" });
+      const q = r2(Math.max(0, Math.min(1e7, +x.qty || 0))), cost = Math.max(0, Math.min(1e8, Math.round(+x.cost || 0))), now = Date.now();
+      if (!q) return J({ error: "qty", message: "들어온 양을 넣어 주세요." });
+      m.stock = r2(m.stock + q); m.alertAt = 0; m.ins = [...(m.ins || []), { at: now, q, cost }].slice(-30); await kv.put("shop:mat", JSON.stringify(M));
+      if (cost && x.ledger) { try { const Lg = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }, supply = Math.round(cost / 1.1);
+        Lg.rows.push({ id: crypto.randomUUID(), date: kday(now), kind: "buy", biz: "쇼핑몰 아득 · 온등", partner: m.vendor || "", item: `부자재 ${m.name} ${q}${m.unit}`, supply, vat: cost - supply, evidence: "card", nodeduct: false, memo: "쇼핑몰 부자재 들어옴", at: now });
+        await kv.put("admin:ledger", JSON.stringify(Lg)); } catch {} }
+      return J({ ok: true, mats: matList(M) });
+    }
+    if (b.cfg) { const c = b.cfg, n = (v, d, hi) => (v === "" || v == null ? d : Math.max(0, Math.min(hi, Math.round(+v || 0))));
+      const cfg = { ship: Math.max(0, Math.round(+c.ship || 0)), free: Math.max(0, Math.round(+c.free || 0)), days: { adeuk: String(c.days?.adeuk || "").slice(0, 120), ondeung: String(c.days?.ondeung || "").slice(0, 120) },
+        make: n(c.make, SHOP_CFG0.make, 240), late: n(c.late, SHOP_CFG0.late, 90), low: n(c.low, SHOP_CFG0.low, 99), report: c.report !== false,
+        bundle: { n: n(c.bundle?.n, 0, 20), pct: n(c.bundle?.pct, 0, 50) }, remind: c.remind !== false,
+        mtoDays: String(c.mtoDays ?? SHOP_CFG0.mtoDays).slice(0, 120), gift: { on: c.gift?.on !== false, wrap: n(c.gift?.wrap, 0, 20000) },
+        rvCpn: { type: c.rvCpn?.type === "pct" ? "pct" : "won", v: n(c.rvCpn?.v, 0, c.rvCpn?.type === "pct" ? 50 : 100000), days: n(c.rvCpn?.days, 60, 365) || 60 } };
+      await kv.put("shop:cfg", JSON.stringify(cfg)); return J({ ok: true, cfg: (await shopPub(kv)).cfg }); }
+    if (Array.isArray(b.bulk)) { // 송장 한꺼번에 넣기: [{ id, carrier, track }]
+      const res = [];
+      for (const x of b.bulk.slice(0, 300)) { const r = await shopOrderSet(env, kv, String(x.id || ""), { carrier: x.carrier, track: x.track }).catch(() => ({ error: "server" }));
+        res.push({ id: x.id, ok: !!r.ok, sms: r.sms || "", order: r.order }); }
+      return J({ ok: true, res });
+    }
+    if (b.review) { // 후기 가리기 · 보이기
+      const k = String(b.review.key || ""); if (!/^shop:r:[\w-]+:\d{6}-[A-Z2-9]{4}$/.test(k)) return J({ error: "none" });
+      const r = await kv.get(k, "json"); if (!r) return J({ error: "none" });
+      r.hide = !!b.review.hide; await kv.put(k, JSON.stringify(r)); await shopRvAgg(kv, k.split(":")[2]); return J({ ok: true });
+    }
+    if (b.ptime && typeof b.ptime === "object") { // 상품 1개 출력 시간(시간) — '오늘 만들 것' 출력 계획이 쓴다
+      const P = {}; for (const [k, v] of Object.entries(b.ptime).slice(0, 3000)) { const h = Math.round((+v || 0) * 100) / 100; if (/^[\w-]{1,60}$/.test(k) && h > 0 && h < 1000) P[k] = h; }
+      await kv.put("shop:ptime", JSON.stringify(P)); return J({ ok: true, ptime: P });
+    }
+    if (b.fab && b.id) { // 외주 생산 주문(업체 여러 곳 가능, o.fabs) → 주문에 남기고 장부 매입 자동 기록 · del = 그 번호 지우기
+      const id = String(b.id).replace(/[^\w-]/g, ""), o = await kv.get("shop:o:" + id, "json"); if (!o) return J({ error: "none" });
+      const fabs = o.fabs || (o.fab ? [o.fab] : []);
+      if (b.fab.del) { const no = String(b.fab.del).replace(/[^\w-]/g, ""), i = fabs.findIndex((f) => f.no === no); if (i < 0) return J({ error: "none" });
+        await fabUnbook(kv, fabs[i].k || "shop:" + id, no); fabs.splice(i, 1); o.fabs = fabs; delete o.fab; await shopSave(kv, id, o); return J({ ok: true, fabs }); }
+      const x = jlcClean(b.fab); if (!x.no) return J({ error: "no", message: "업체 주문 번호를 넣어 주세요." });
+      const i = fabs.findIndex((f) => f.no === x.no); if (i < 0 && fabs.length >= 10) return J({ error: "many", message: "주문 하나에 업체 주문은 10개까지예요." });
+      x.k = i >= 0 ? fabs[i].k || "shop:" + id : fabs.length ? `shop:${id}:${x.no}` : "shop:" + id; // jlc:usd 누적의 열쇠
+      const book = await jlcBook(env, kv, x.k, x, { biz: "쇼핑몰 아득 · 온등", what: "쇼핑몰 주문 " + id }); if (book) x.book = book;
+      if (i >= 0) fabs[i] = x; else fabs.push(x); o.fabs = fabs; delete o.fab;
+      await shopSave(kv, id, o); return J({ ok: true, fabs, fab: x });
+    }
+    return J(await shopOrderSet(env, kv, String(b.id || ""), b));
+  }
+  const L = await shopLite(env, url.origin), kvp = await listJson(kv, "shop:p:", 2000), byId = new Map(kvp.map((p) => [p.id, p])), products = [];
+  for (const [sku, l] of Object.entries(L)) { const p = byId.get(sku); byId.delete(sku); products.push({ id: sku, sku, brand: l.b, name: l.n, slug: l.s, img: l.i, price: p?.price || 0, stock: p ? p.stock ?? null : null, active: !!p?.active, mto: !!p?.mto, options: (l.c || []).join(" · ") }); }
+  products.push(...byId.values()); // 쇼핑몰 목록에 없는(밖에서 들어온) 상품
+  await shopTrackAll(env, Date.now(), 30 * 60e3, 15).catch(() => {}); // 볼 때마다 30분 넘은 발송 주문을 새로 조회
+  const orders = (await listJson(kv, "shop:o:", 500)).map(({ tok, ...o }) => ({ ...o, trkLabel: o.trk ? TRK_ST[o.trk.code] || (o.trk.ev.length ? "" : "아직 택배사 기록 없음") : "" })); // 손님용 열쇠(tok)는 관리자 화면에도 내보내지 않는다
+  const reviews = (await listJson(kv, "shop:r:", 300)).map((r) => ({ key: "shop:r:" + r.id, sku: r.id.split(":")[0], order: r.id.split(":")[1], s: r.s, t: r.t, n: r.n, at: r.at, hide: !!r.hide, ph: r.ph || [] })).sort((a, b) => b.at - a.at);
+  const wait = {}; for (const l of await listJson(kv, "lead:", 800)) { if (l.funnel !== "shop-notify" || l.launchedAt) continue; const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/); const k = (String(l.message || "").startsWith(SHOP_RE) ? "re:" : "") + (m ? m[1] : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체"); wait[k] = (wait[k] || 0) + 1; }
+  return J({ kv: true, linked: true, reviews, notifyWait: wait, coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), sms: alertCfg(env).sms, kakao: kakaoOn(env), trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)),
+    sets: (await kv.get("shop:set", "json")) || {}, seenAt: +((await kv.get("shop:seen")) || 0), autoAt: +((await kv.get("shop:autoAt")) || 0), ptime: (await kv.get("shop:ptime", "json")) || {}, fail: (await kv.get("shop:fail:" + kday(Date.now()), "json")) || null });
+}
+// ── [shop 끝] ──
+
+// ── 3D프린팅 의뢰 후기 [p3-review] ──
+// 손님: 주문 조회(/order/)에서 발송 · 완료된 3D 주문에 후기(별점 · 글 · 사진 3장까지 · '홈페이지에 공개해도 좋아요' 동의).
+//   견적 번호 하나에 후기 하나. 다시 쓰면 고치고, 고친 후기는 다시 '숨김'이 된다(사장님이 다시 공개를 눌러야 실린다).
+// KV p3:r:<견적 번호> = { s 별점, t 글, n 가린 이름, ok 공개 동의, pub 공개한 때(0 = 숨김), lead, at 처음 쓴 때, ed 고친 때, wd · wn 그날 쓴 횟수, ph [사진 번호] }
+//   사진 p3:rp:<무작위 12자>(그림 그대로, metadata ct · rk 후기 열쇠) · 공개 묶음 p3:rv = { n, sum, rows } — 사장님이 공개한 것(동의한 것)만.
+//   3D 메인 페이지(워커가 FAQ 앞에 HTML 로 끼움) · GET /api/p3/reviews 는 이 묶음만 읽는다. 검색엔진용 별점(aggregateRating)은 넣지 않는다(자기 서비스 후기라 구글 정책상 표시 안 됨).
+// 후기 부탁: 매일 정기 작업(/api/sub/renew)이 발송 · 완료 뒤 5~30일 된 3D 주문에 문자 한 번(lead.p3ask). 알리고 열쇠가 없으면 보내지 않는다.
+const P3_PH = /^[A-Za-z0-9]{12}$/;
+const p3Mask = (n) => { const x = [...String(n || "").replace(/\s+/g, "")]; return x.length ? x[0] + "○".repeat(Math.max(1, Math.min(2, x.length - 1))) : "의뢰 고객"; };
+const p3CanReview = (L) => !!L && (L.status === "shipped" || L.status === "done") && is3dLead(L);
+const p3Mine = (R) => (R ? { s: R.s, t: R.t, ok: !!R.ok, pub: !!R.pub, ph: (R.ph || []).length, at: R.ed || R.at } : {});
+async function p3Find(kv, b) { // 주문 조회와 같은 확인: 견적 번호 + 연락처 뒷자리 4자리
+  const no = String(b.no || "").trim().toUpperCase(), p4 = String(b.phone || "").replace(/\D/g, "").slice(-4);
+  if (!/^\d{6}-[A-Z0-9]{4}$/.test(no) || p4.length !== 4) return null;
+  const qid = await kv.get("qno:" + no), q = qid && (await kv.get("qdoc:" + qid, "json")), L = q && q.lead ? await kv.get("lead:" + q.lead, "json") : null;
+  if (!q || !L || String(L.phone || "").replace(/\D/g, "").slice(-4) !== p4) return null;
+  return { no, q, L, lid: q.lead };
+}
+let P3RV = null, P3RV_AT = 0;
+async function p3RvGet(kv) { // 공개 묶음 (같은 서버 안에서 1분 기억)
+  if (P3RV && Date.now() - P3RV_AT < 60e3) return P3RV;
+  P3RV = (await kv.get("p3:rv", "json")) || { n: 0, sum: 0, rows: [] }; P3RV_AT = Date.now(); return P3RV;
+}
+async function p3Agg(kv) { // 공개 묶음을 다시 만든다 (공개 · 숨기기 · 손님이 공개된 후기를 고쳤을 때)
+  const rows = (await listJson(kv, "p3:r:", 2000)).filter((r) => r.pub && r.ok).sort((a, b) => b.at - a.at);
+  const A = { n: rows.length, sum: rows.reduce((t, r) => t + r.s, 0), rows: rows.slice(0, 30).map((r) => ({ s: r.s, t: r.t, n: r.n, d: kday(r.at), ph: r.ph || [] })), at: Date.now() };
+  await kv.put("p3:rv", JSON.stringify(A)); P3RV = A; P3RV_AT = Date.now(); return A;
+}
+async function p3Review(req, env) {
+  const kv = store(env); if (!kv) return J({ ok: false, message: "지금은 후기를 받을 수 없어요." });
+  if (shopBusy(req, 10)) return J({ ok: false, message: "잠시 뒤 다시 시도해 주세요." });
+  const b = await req.json().catch(() => ({})), f = await p3Find(kv, b);
+  if (!f) return J({ ok: false, message: "주문을 찾지 못했어요. 견적 번호와 연락처 뒷자리를 확인해 주세요." });
+  if (!p3CanReview(f.L)) return J({ ok: false, message: "발송이 끝난 주문에만 후기를 쓸 수 있어요." });
+  const st = Math.round(+b.stars), t = String(b.text || "").replace(/\s+/g, " ").trim().slice(0, 500);
+  if (!(st >= 1 && st <= 5)) return J({ ok: false, message: "별점을 골라 주세요." });
+  if (t.length < 5) return J({ ok: false, message: "후기를 다섯 글자 넘게 적어 주세요." });
+  const key = "p3:r:" + f.no, old = await kv.get(key, "json"), now = Date.now(), day = kday(now), wn = old && old.wd === day ? old.wn || 0 : 0;
+  if (wn >= 5) return J({ ok: false, message: "오늘은 더 고칠 수 없어요. 내일 다시 해 주세요." });
+  let ph = (old && old.ph) || [];
+  const np = rvPhotos(b.photos);
+  if (np.length || b.dropPhotos) { // 새 사진을 올리면 예전 사진은 지우고 바꾼다 (사진 없이 고치면 예전 사진 그대로)
+    for (const id of ph) await kv.delete("p3:rp:" + id).catch(() => {});
+    ph = []; for (const p of np) { const id = rid(12); await kv.put("p3:rp:" + id, p.bin, { metadata: { ct: p.ct, rk: key } }); ph.push(id); } }
+  const R = { s: st, t, n: p3Mask(f.L.name), ok: !!b.agree, pub: 0, lead: f.lid, at: (old && old.at) || now, ed: now, wd: day, wn: wn + 1, ...(ph.length ? { ph } : {}) };
+  await kv.put(key, JSON.stringify(R));
+  if (old && old.pub) await p3Agg(kv); // 공개돼 있던 후기를 고치면 다시 숨김 → 공개 묶음에서 뺀다
+  f.L.p3rv = now; await kv.put("lead:" + f.lid, JSON.stringify(f.L), { expirationTtl: LEAD_TTL });
+  await ownerAlert(env, `3D 의뢰 ${old ? "후기 수정" : "새 후기"} ★${st}${ph.length ? ` · 사진 ${ph.length}장` : ""} ${f.no}${R.ok ? "" : " (공개 동의 안 함)"}: ${t.slice(0, 60)} · 공개 여부는 ur-team.com/admin/#inbox`).catch(() => {});
+  return J({ ok: true, review: p3Mine(R) });
+}
+async function p3ReviewAsk(env, now = Date.now()) { // 발송 · 완료 5~30일 뒤 후기 부탁 문자 (정기 작업 · 주문마다 한 번)
+  const kv = store(env); if (!kv) return { on: false };
+  if (!alertCfg(env).sms) return { sms: false };
+  let sent = 0, fail = 0;
+  for (const { id, ...L } of await listJson(kv, "lead:", 500)) {
+    if (sent + fail >= 20) break;
+    if (!p3CanReview(L) || L.p3rv || L.p3ask || !L.qdoc || !/^01\d{8,9}$/.test(String(L.phone || "").replace(/\D/g, ""))) continue;
+    const base = L.doneAt || L.shipAt || L.updatedAt || 0; if (!base || now - base < 5 * 864e5 || now - base > 30 * 864e5) continue;
+    const q = await kv.get("qdoc:" + L.qdoc, "json"); if (!q || !q.no || q.lead !== id) continue;
+    if (await kv.get("p3:r:" + q.no)) { L.p3rv = L.p3rv || now; await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }); continue; }
+    const ok = await shopSms(env, L.phone, `[유어팀] 맡겨 주신 3D프린팅 작업(견적 번호 ${q.no})은 마음에 드셨나요? 별점과 짧은 후기를 남겨 주시면 큰 힘이 됩니다. 1분이면 되고 사진은 선택이에요. https://ur-team.com/order/?no=${q.no}#review (연락처 뒷자리 4자리로 들어가요)`).catch(() => false);
+    L.p3ask = now; if (!ok) L.p3askFail = 1; ok ? sent++ : fail++; // 실패해도 다시 보내지 않는다 (한 번만)
+    await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
+  }
+  return { sent, fail };
+}
+function p3Html(A) { // 3D 메인 페이지 FAQ 앞에 끼울 '실제 의뢰 후기' 구역 (공개 후기가 없으면 아무것도 넣지 않는다)
+  if (!A || !A.n || !(A.rows || []).length) return "";
+  const avg = Math.round((A.sum / A.n) * 10) / 10, star = (s) => "★".repeat(s) + "☆".repeat(5 - s), e = xmlEsc;
+  const li = A.rows.slice(0, 9).map((r) => `<li><p class="p3rv__s"><span aria-hidden="true">${star(r.s)}</span><span class="sr-only">별점 5점 만점에 ${r.s}점</span></p><p class="p3rv__t">${e(r.t)}</p>`
+    + (r.ph && r.ph.length ? `<p class="p3rv__ph">${r.ph.filter((p) => P3_PH.test(p)).map((p, i) => `<a href="/api/p3/rphoto?id=${p}" target="_blank" rel="noopener"><img src="/api/p3/rphoto?id=${p}" alt="후기 사진 ${i + 1}" width="88" height="88" loading="lazy" decoding="async"></a>`).join("")}</p>` : "")
+    + `<p class="p3rv__m">${e(r.n)} · ${e(r.d)}</p></li>`).join("");
+  return `<section class="sec" id="reviews" aria-labelledby="p3rv-h"><style>.p3rv__sum{margin:0 0 18px;font-size:17px}.p3rv__sum b{font-size:22px}.p3rv__sum .p3rv__s{color:#b7791f;margin-right:6px}`
+    + `.p3rv{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.p3rv li{display:grid;gap:8px;align-content:start;padding:20px;border:1px solid var(--line-2);border-radius:var(--r);background:#fff}`
+    + `.p3rv p{margin:0}.p3rv .p3rv__s{color:#b7791f;letter-spacing:2px}.p3rv__t{line-height:1.7;overflow-wrap:anywhere}.p3rv__m{color:var(--muted);font-size:14px}.p3rv__ph{display:flex;gap:8px;flex-wrap:wrap}.p3rv__ph img{width:88px;height:88px;object-fit:cover;border-radius:var(--r);border:1px solid var(--line)}.p3rv__note{margin-top:14px;color:var(--muted);font-size:14px}</style>`
+    + `<div class="wrap"><div class="head"><p class="eyebrow">실제 의뢰 후기</p><h2 class="h2" id="p3rv-h">맡겨 주신 분들이 남긴 후기</h2></div>`
+    + `<p class="p3rv__sum"><span class="p3rv__s" aria-hidden="true">${star(Math.round(avg))}</span>평균 <b>${avg}</b> / 5 · 후기 <b>${A.n}</b>개</p><ul class="p3rv">${li}</ul>`
+    + `<p class="p3rv__note">물건을 받은 분이 주문 조회 화면에서 직접 남기고 홈페이지 공개에 동의한 후기입니다. 이름은 가렸고, 평균 별점과 개수는 여기 실린 후기로 계산했습니다.</p></div></section>`;
+}
+async function p3Page(req, env, url) { // /3d-printing/ 을 내보낼 때 공개 후기를 HTML 로 끼운다 (검색엔진 · AI 가 읽을 수 있게)
+  const h0 = new Headers(req.headers); h0.delete("if-none-match"); h0.delete("if-modified-since"); // 후기가 바뀌어도 옛 화면(304)이 남지 않게
+  const r = await env.ASSETS.fetch(new Request(url.toString(), { method: req.method, headers: h0 }));
+  const kv = store(env); if (!kv || req.method !== "GET" || r.status !== 200 || !(r.headers.get("content-type") || "").includes("text/html")) return r;
+  let html = ""; try { html = p3Html(await p3RvGet(kv)); } catch {}
+  if (!html) return r;
+  const h = new Headers(r.headers); h.delete("content-length"); h.delete("etag");
+  return new HTMLRewriter().on("section#faq", { element(el) { el.before(html, { html: true }); } }).transform(new Response(r.body, { status: r.status, headers: h }));
+}
+async function p3Admin(req, env, url, owner) { // 관리자: 목록(GET) · 사진(GET ?photo=) · 공개 · 숨기기 · 지우기(PUT, 사장님만)
+  const kv = store(env); if (!kv) return J({ kv: false });
+  if (req.method === "GET") {
+    const pid = String(url.searchParams.get("photo") || "");
+    if (pid) { if (!P3_PH.test(pid)) return new Response("", { status: 404 }); const g = await kv.getWithMetadata("p3:rp:" + pid, "arrayBuffer"); if (!g || !g.value) return new Response("", { status: 404 });
+      return new Response(g.value, { headers: { "content-type": (g.metadata && g.metadata.ct) || "image/jpeg", "cache-control": "no-store", "x-content-type-options": "nosniff" } }); }
+    const rows = (await listJson(kv, "p3:r:", 300)).map((r) => ({ no: r.id, s: r.s, t: r.t, n: r.n, ok: !!r.ok, pub: r.pub || 0, at: r.at, ed: r.ed || r.at, ph: r.ph || [], lead: r.lead })).sort((a, b) => b.ed - a.ed);
+    return J({ kv: true, rows, owner, sms: alertCfg(env).sms });
+  }
+  if (req.method !== "PUT") return new Response("", { status: 405 });
+  if (!owner) return J({ error: "perm" });
+  const b = await req.json().catch(() => ({})), no = String(b.no || "").toUpperCase(); if (!/^\d{6}-[A-Z0-9]{4}$/.test(no)) return J({ error: "none" });
+  const key = "p3:r:" + no, R = await kv.get(key, "json"); if (!R) return J({ error: "none" });
+  if (b.del) { for (const id of R.ph || []) await kv.delete("p3:rp:" + id).catch(() => {}); await kv.delete(key); if (R.pub) await p3Agg(kv); return J({ ok: true }); }
+  if (b.pub && !R.ok) return J({ error: "agree", message: "손님이 공개에 동의하지 않은 후기는 공개할 수 없습니다." });
+  R.pub = b.pub ? Date.now() : 0; await kv.put(key, JSON.stringify(R)); const A = await p3Agg(kv);
+  return J({ ok: true, pub: R.pub, n: A.n });
+}
+// ── [p3-review 끝] ──
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -1353,6 +2336,9 @@ export default {
       }
       catch { return new Response("잠시 후 다시 시도해 주세요.", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } }); }
     }
+    if (url.hostname === SHOP_HOST && !url.pathname.startsWith("/api/")) { // 쇼핑몰 (아득 · 온등) [shop]
+      try { return await shopHostServe(req, env, url); } catch { return new Response("잠시 후 다시 시도해 주세요.", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } }); }
+    }
     if (url.hostname === BRIDGE_HOST) {
       if (ADS_PATH.test(url.pathname)) return new Response(null, { status: 308, headers: { location: "https://" + ADS_HOST + url.pathname + url.search, "cache-control": "no-store" } });
       try { return await bridge(req, url, BRIDGE_MAP); }
@@ -1369,6 +2355,31 @@ export default {
     if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) return admin(req, env, url);
     if (url.pathname === "/api/t") return track(req, env, url);
     if (url.pathname === "/api/archive/ingest") { try { return await archiveIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
+    if (url.pathname === "/api/shop/catalog") { const kv = store(env), pub = kv ? await shopPubGet(kv) : { cfg: SHOP_CFG0, p: {} }; return J({ cfg: pub.cfg, p: pub.p, sets: pub.sets || {}, pay: payable(env) }, "public, max-age=30"); }
+    if (url.pathname === "/api/shop/order" && req.method === "POST") { try { return await shopOrderNew(req, env, url); } catch { return J({ ok: false, message: "주문서를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요." }); } }
+    if (url.pathname === "/api/shop/paid") { try { return await shopPaid(req, env, url); } catch { return new Response("결제를 확인하지 못했습니다. 이 페이지를 새로 고치거나 연락 주세요.", { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } }); } }
+    if (url.pathname === "/api/shop/track" && req.method === "POST") { // GitHub Actions(shop-track.yml)가 몇 시간마다 부른다 (머리글 X-Cron-Key = CRON_KEY)
+      const R = (o, status) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+      if (!env.CRON_KEY) return R({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
+      if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return R({ error: "key" }, 401);
+      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
+    if (url.pathname === "/api/shop/resume") { try { return await shopResume(req, env, url); } catch { return J({ ok: false }); } }
+    if (url.pathname === "/api/shop/naver.tsv") { try { return await shopNaver(env, url); } catch { return new Response("feed error", { status: 500 }); } }
+    if (url.pathname === "/api/shop/coupon") { try { return await shopCoupon(req, env, url); } catch { return J({ ok: false, message: "쿠폰을 확인하지 못했어요." }); } }
+    if (url.pathname === "/api/shop/return" && req.method === "POST") { try { return await shopReturn(req, env); } catch { return J({ ok: false, message: "신청하지 못했어요. 연락 주세요." }); } }
+    if (url.pathname === "/api/shop/cancel" && req.method === "POST") { try { return await shopCancel(req, env); } catch { return J({ ok: false, message: "취소하지 못했어요. 연락 주세요." }); } }
+    if (url.pathname === "/api/shop/review" && req.method === "POST") { try { return await shopReview(req, env); } catch { return J({ ok: false, message: "후기를 저장하지 못했어요." }); } }
+    if (url.pathname === "/api/shop/fail" && req.method === "POST") { if (!shopBusy(req, 20)) { const b = await req.json().catch(() => ({})); await shopFailLog(env, b.code, b.msg).catch(() => {}); } return new Response(null, { status: 204 }); }
+    if (url.pathname === "/api/shop/rphoto") { // 후기 사진 (가린 후기의 사진은 보이지 않음)
+      const kv = store(env), id = String(url.searchParams.get("id") || ""), NF = () => new Response("", { status: 404 });
+      if (!kv || !/^\d{6}-[A-Z2-9]{4}-[1-3]$/.test(id)) return NF();
+      const g = await kv.getWithMetadata("shop:rp:" + id, "arrayBuffer"); if (!g || !g.value) return NF();
+      const rk = g.metadata && g.metadata.rk, R = rk ? await kv.get(rk, "json") : null; if (!R || R.hide) return NF();
+      return new Response(g.value, { headers: { "content-type": (g.metadata && g.metadata.ct) || "image/jpeg", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
+    }
+    if (url.pathname === "/api/shop/reviews") { try { return await shopReviews(env, url); } catch { return J({ n: 0, avg: 0, rows: [] }); } }
+    if (url.pathname === "/api/shop/feed.xml") { try { return await shopFeed(env, url); } catch { return new Response("feed error", { status: 500 }); } }
+    if (url.pathname === "/api/shop/lookup" && req.method === "POST") { try { return await shopLookup(req, env); } catch { return J({ ok: false, error: "server" }); } }
     if (url.pathname === "/api/shop/ingest") { try { return await shopIngest(req, env, url); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/vault/ingest") { try { return await vaultIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
@@ -1382,6 +2393,17 @@ export default {
       if (kv) { try { pr = (await kv.get("admin:price", "json")) || {}; } catch {} }
       return J(pr, "public, max-age=300");
     }
+    if (url.pathname === "/api/p3/review" && req.method === "POST") { try { return await p3Review(req, env); } catch { return J({ ok: false, message: "후기를 저장하지 못했어요." }); } } // 3D 의뢰 후기 [p3-review]
+    if (url.pathname === "/api/p3/reviews") { try { const kv = store(env), A = kv ? await p3RvGet(kv) : { n: 0, sum: 0, rows: [] };
+      return J({ n: A.n || 0, avg: A.n ? Math.round((A.sum / A.n) * 10) / 10 : 0, rows: (A.rows || []).map((r) => ({ s: r.s, t: r.t, n: r.n, d: r.d, ph: (r.ph || []).map((p) => "/api/p3/rphoto?id=" + p) })) }, "public, max-age=300"); } catch { return J({ n: 0, avg: 0, rows: [] }); } }
+    if (url.pathname === "/api/p3/rphoto") { // 공개된 후기의 사진만
+      const kv = store(env), id = String(url.searchParams.get("id") || ""), NF = () => new Response("", { status: 404 });
+      if (!kv || !P3_PH.test(id)) return NF();
+      const g = await kv.getWithMetadata("p3:rp:" + id, "arrayBuffer"); if (!g || !g.value) return NF();
+      const rk = g.metadata && g.metadata.rk, R = rk ? await kv.get(rk, "json") : null; if (!R || !R.pub || !R.ok || !(R.ph || []).includes(id)) return NF();
+      return new Response(g.value, { headers: { "content-type": (g.metadata && g.metadata.ct) || "image/jpeg", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
+    }
+    if (url.pathname === "/3d-printing/" && (req.method === "GET" || req.method === "HEAD")) { try { return await p3Page(req, env, url); } catch { return env.ASSETS.fetch(req); } }
     if (url.pathname !== "/api/views") return env.ASSETS.fetch(req);
     const kv = env.VIEWS || store(env), step = env.VIEWS ? 1 : 3; // 따로 연결된 VIEWS 가 없으면 3번 중 1번만 적고 3을 더한다(무료 쓰기 한도 아끼기)
     if (req.method === "POST") {

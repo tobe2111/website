@@ -1,0 +1,483 @@
+{
+ "date": "2026-12-07",
+ "score": 84,
+ "pages": 556,
+ "counts": {
+  "제목이 김": 62,
+  "설명이 김": 4,
+  "고아 페이지": 1,
+  "검색어 겹침": 1
+ },
+ "hubs": [
+  {
+   "kw": "3D프린팅",
+   "url": "/3d-printing/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 183,
+   "inLlms": true,
+   "rivals": [
+    "/3d-printing/prototype/",
+    "/3d-printing/small-batch/",
+    "/3d-tools/print-weight/",
+    "/blog/topic/3d-printing/"
+   ]
+  },
+  {
+   "kw": "3D프린팅 가격",
+   "url": "/3d-printing/price/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 140,
+   "inLlms": true,
+   "rivals": []
+  },
+  {
+   "kw": "네이버 마케팅",
+   "url": "/marketing/naver-marketing/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 167,
+   "inLlms": true,
+   "rivals": []
+  },
+  {
+   "kw": "네이버 검색광고",
+   "url": "/marketing/naver/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 53,
+   "inLlms": true,
+   "rivals": []
+  },
+  {
+   "kw": "AI 마케팅",
+   "url": "/marketing/ai-marketing/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 165,
+   "inLlms": true,
+   "rivals": []
+  },
+  {
+   "kw": "마케팅 대행",
+   "url": "/marketing/",
+   "inTitle": true,
+   "inH1": true,
+   "faq": true,
+   "inbound": 47,
+   "inLlms": true,
+   "rivals": []
+  }
+ ],
+ "stale": 321,
+ "staleSample": [
+  {
+   "url": "/blog/2026-08-06-transparent-3d-printing/",
+   "lastmod": "2026-08-06"
+  },
+  {
+   "url": "/blog/2026-08-04-momcafe-daangn-local-marketing/",
+   "lastmod": "2026-08-04"
+  },
+  {
+   "url": "/blog/2026-08-03-non-covered-fee-notice/",
+   "lastmod": "2026-08-03"
+  },
+  {
+   "url": "/blog/2026-07-31-3d-printing-pin-socket-joint/",
+   "lastmod": "2026-07-31"
+  },
+  {
+   "url": "/blog/2026-07-30-naver-search-ads-report-reading/",
+   "lastmod": "2026-07-30"
+  },
+  {
+   "url": "/blog/2026-07-24-3d-printing-reorder-records/",
+   "lastmod": "2026-07-24"
+  },
+  {
+   "url": "/blog/2026-07-23-render-image-vs-printable-3d-model/",
+   "lastmod": "2026-07-23"
+  },
+  {
+   "url": "/blog/2026-07-21-brand-identity-one-sentence/",
+   "lastmod": "2026-07-21"
+  },
+  {
+   "url": "/blog/2026-07-20-send-large-3d-files/",
+   "lastmod": "2026-07-20"
+  },
+  {
+   "url": "/blog/2026-07-13-overseas-buyer-first-email/",
+   "lastmod": "2026-07-13"
+  }
+ ],
+ "todo": [
+  {
+   "sev": 2,
+   "kind": "검색어 겹침",
+   "url": "/3d-printing/",
+   "msg": "'3D프린팅' 로 제목을 시작하는 다른 페이지: /3d-printing/prototype/, /3d-printing/small-batch/, /3d-tools/print-weight/, /blog/topic/3d-printing/ → 그쪽 제목 앞머리를 바꾸거나 이 페이지로 링크"
+  },
+  {
+   "sev": 2,
+   "kind": "고아 페이지",
+   "url": "/forms/",
+   "msg": "다른 페이지 본문에서 들어오는 링크가 0개 (메뉴 · 바닥 제외)"
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/3d-converter/",
+   "msg": "53자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"무료 3D 파일 변환기 · STL OBJ 3MF GLB 변환 · 3D 파일 분할 압축 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/3d-converter/split-zip/",
+   "msg": "50자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D 파일 분할 압축 · STL 용량 줄이기 무료 (반디집 · 7-Zip 호환) | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/3d-converter/step-to-3mf/",
+   "msg": "53자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"STEP 3MF 변환 · STEP to 3MF 무료 온라인 변환 (STP · CAD) | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/3d-converter/step-to-obj/",
+   "msg": "53자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"STEP OBJ 변환 · STEP to OBJ 무료 온라인 변환 (STP · CAD) | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/3d-converter/step-to-stl/",
+   "msg": "53자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"STEP STL 변환 · STEP to STL 무료 온라인 변환 (STP · CAD) | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/3d-printing/figure-goods/",
+   "msg": "46자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"피규어 · 굿즈 3D프린팅 제작 · 캐릭터 · 키링 · 조형물 출력 대행 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/3d-printing/metal/",
+   "msg": "49자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"금속 3D프린팅 (스테인리스 316L · 알루미늄) 출력 대행 · 금속 시제품 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/3d-printing/nylon/",
+   "msg": "54자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"나일론 3D프린팅 (PA12 SLS · MJF) 출력 대행 · 기능 부품 · 소량 생산 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/3d-tools/",
+   "msg": "56자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"무료 3D프린팅 도구 모음 · 3D 파일 변환 · STL 뷰어 · 오류 검사 · 무게 계산 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/3d-tools/filament-calculator/",
+   "msg": "56자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"필라멘트 길이 · 무게 계산기 · PLA 1kg 몇 m (1.75 mm · 2.85 mm) | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/3d-tools/stl-repair/",
+   "msg": "48자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"STL 수리 · STL 구멍 메우기 · 오류 자동 수정 (무료, 설치 없음) | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/3d-tools/stl-resize/",
+   "msg": "46자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"STL 크기 조절 · 3D 모델 크기 변경 무료 (mm · % · 인치) | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/3d-tools/subscription/",
+   "msg": "47자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D 도구 구독 · 월 5,900원 자동결제 · 30일 이용권 9,900원 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2021-07-05-google-responsive-display-ads/",
+   "msg": "46자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"구글 반응형 디스플레이 광고, 이미지 · 로고 · 문구는 어떻게 준비하나 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2022-02-14-group-buy-live-return-withdrawal-rules/",
+   "msg": "48자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"공동구매 · 라이브커머스 반품, 7일 청약철회 규칙과 브랜드가 미리 정할 것 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2022-05-30-export-channel-types-importer-distributor-agent/",
+   "msg": "48자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"수입상 · 독점 총판 · 에이전트 · 직접 판매, 수출 채널은 어떻게 고를까 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2023-08-22-cosmetics-label-and-seller-copy-check/",
+   "msg": "46자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"화장품 유통 전 확인할 것, 책임판매업자 · 포장 기재사항 · 셀러 문구 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2023-10-17-meta-lead-ads-instant-forms/",
+   "msg": "48자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"메타 잠재 고객용 광고, 인스타그램 안에서 문의 양식을 받을 때 알아 둘 것 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2024-03-04-google-ads-conversion-value-target-roas/",
+   "msg": "46자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"구글 광고 전환 가치와 타겟 ROAS, 전환 수보다 매출을 보게 하는 법 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2024-10-24-export-quote-incoterms/",
+   "msg": "47자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"수출 견적서의 기본, 인코텀즈 EXW · FOB · CIF · DDP 차이 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-03-19-fdm-3d-printing-how-it-works/",
+   "msg": "47자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"FDM 3D프린터 원리, 필라멘트가 녹아 쌓이는 과정과 결과를 바꾸는 설정 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-04-01-sketch-photo-to-3d-modeling/",
+   "msg": "46자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"스케치 · 사진으로 3D 모델링 맡기기, 도면 없이 의뢰할 때 보낼 자료 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-04-07-3d-printing-vs-cnc-machining/",
+   "msg": "46자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D프린팅 vs CNC 가공 차이, 시제품과 부품을 어느 방식으로 만들까 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-04-23-step-to-stl-conversion/",
+   "msg": "50자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"STEP 파일 STL 변환 방법, 설치 없이 STP를 3D프린팅용 파일로 바꾸기 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-04-29-discontinued-replacement-parts-3d-printing/",
+   "msg": "47자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"단종 부품 3D프린팅, 구할 수 없는 수리 부품을 복제하기 전에 확인할 것 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-05-23-sla-resin-3d-printing-how-it-works/",
+   "msg": "50자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"SLA 레진 3D프린팅 원리, 빛으로 굳혀 거꾸로 자라는 출력과 FDM과의 차이 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-07-09-stl-error-check-online/",
+   "msg": "46자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"STL 오류 검사 방법, 3D프린팅 전에 파일 문제를 무료로 확인하는 법 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-07-29-3d-printed-food-safe-heat/",
+   "msg": "49자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D프린팅 출력물 식기로 써도 되나요, 음식 · 뜨거운 곳에 쓸 때 주의할 점 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-08-01-3d-printing-types-sls-mjf/",
+   "msg": "48자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D프린팅 종류, FDM · SLA 말고 SLS · MJF는 무엇이 다른가요 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-10-14-glb-gltf-file-3d-printing/",
+   "msg": "46자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"GLB · glTF 파일 3D프린팅, 화면용 모델을 출력하려면 확인할 것 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-11-11-3d-printing-small-vs-large-batch-cost/",
+   "msg": "48자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D프린팅 소량 vs 대량 단가, 수량이 늘면 개당 금액은 어떻게 달라지나요 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-11-14-packaging-container-mockup-3d-printing/",
+   "msg": "46자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"용기 목업 3D프린팅, 화장품 · 식품 용기 디자인을 실물로 확인하는 법 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-12-03-3d-print-layer-lines/",
+   "msg": "48자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D프린팅 표면 층 결, 출력물에 줄무늬가 보이는 이유와 덜 보이게 하는 법 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-12-17-what-is-slicing-3d-printing/",
+   "msg": "48자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D프린팅 슬라이싱이란? 슬라이서가 정하는 것과 출력 전 미리보기에서 볼 것 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2025-12-24-mesh-errors-holes-normals-non-manifold/",
+   "msg": "46자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D프린팅 메쉬 오류, 구멍 · 뒤집힌 면 · 비다양체를 찾고 고치는 법 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-01-07-custom-trophy-plaque-3d-printing/",
+   "msg": "47자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"트로피 · 기념패 3D프린팅, 행사 상패를 맞춤 모양으로 만들 때 정할 것 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-01-14-carbon-fiber-glass-fiber-filament/",
+   "msg": "49자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"카본 필라멘트 · 유리섬유 강화 소재, 3D프린팅 부품이 휘지 않게 만드는 법 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-01-16-3d-modeling-revision-reprint-policy/",
+   "msg": "47자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D 모델링 수정 · 재출력 기준, 어디까지 포함되고 언제 비용이 생기나요 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-02-25-tactile-model-3d-printing/",
+   "msg": "47자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"촉각 모형 3D프린팅, 손으로 만져 이해하는 교구 · 전시물을 만드는 기준 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-03-10-logo-text-3d-modeling/",
+   "msg": "48자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"로고 3D 입체화 · 글자 3D프린팅, 평면 로고를 출력용 모델로 바꾸는 법 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-03-13-3d-printing-hinge-design/",
+   "msg": "47자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D프린팅 힌지 설계, 조립형과 한 번에 출력하는 일체형 중 무엇을 고를까 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-03-24-3d-print-weight-calculator/",
+   "msg": "47자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D프린팅 무게 계산 방법, 파일로 출력 무게와 재료 양을 미리 구하는 법 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-03-27-3d-printing-assembly-bom-order/",
+   "msg": "47자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D프린팅 조립품 주문, 부품이 여러 개일 때 부품표(BOM) 정리하는 법 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-04-15-resin-3d-print-failures/",
+   "msg": "46자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"레진 3D프린팅 출력 실패 원인, SLA 출력물이 떨어지고 갈라지는 이유 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-05-14-3d-modeling-revision-scope/",
+   "msg": "48자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D 모델링 수정 범위 정하는 법, 수정 횟수를 아끼고 추가 비용을 줄이려면 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-06-26-3d-print-strength-weak-parts/",
+   "msg": "49자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D프린팅 출력물 강도가 약한 이유, 쉽게 부러지는 부품을 튼튼하게 만드는 법 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-07-06-filament-length-weight-calculator/",
+   "msg": "49자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"필라멘트 1kg은 몇 m일까, 필라멘트 길이 · 무게 · 남은 양 계산하는 법 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-07-10-3d-printing-supports-why-needed/",
+   "msg": "50자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D프린팅 서포트가 필요한 이유, 45° 오버행 기준과 서포트 자국 줄이는 설계 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-07-23-render-image-vs-printable-3d-model/",
+   "msg": "53자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"렌더 이미지와 출력용 3D 모델 차이, 그림이 있어도 바로 3D프린팅이 안 되는 이유 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-08-06-transparent-3d-printing/",
+   "msg": "47자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"투명 3D프린팅, 유리처럼 맑게 나오지 않는 이유와 빛이 비치게 만드는 법 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-09-10-makerspace-3d-printer-guide/",
+   "msg": "52자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"메이커스페이스 3D프린터 이용법, 처음 가기 전에 준비할 것과 맡기는 게 나은 경우 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-09-15-personalized-name-3d-printing/",
+   "msg": "46자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"이름 각인 맞춤 제작 3D프린팅, 하나씩 다른 제품을 소량으로 만드는 법 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-09-17-3d-printing-print-orientation/",
+   "msg": "52자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D프린팅 출력 방향, 같은 파일도 눕히는 방향에 따라 강도와 표면이 달라지는 이유 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-10-01-stl-resize-scale-model/",
+   "msg": "49자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"STL 크기 조절 방법, 3D 모델을 % · mm로 키우고 줄일 때 확인할 것 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-10-09-3d-printing-hollow-drain-holes/",
+   "msg": "50자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"3D프린팅 속 비우기(중공)와 배수 구멍, 레진 출력에서 빠뜨리면 안 되는 이유 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/blog/2026-11-03-retail-store-display-3d-printing/",
+   "msg": "47자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"매장 디스플레이 3D프린팅, 진열 소품 · 입체 사인을 소량으로 만드는 법 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/brochures/",
+   "msg": "50자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"소개서 · 병원 마케팅 · 중국 수출 · 네이버 · 카카오 · 구글 매체 소개서 | 유어팀\""
+  },
+  {
+   "sev": 1,
+   "kind": "제목이 김",
+   "url": "/brochures/china-sns-clinic/",
+   "msg": "46자: 검색 결과에서 뒤가 잘림 (권장 45자 이하) · \"피부과 · 병의원 중국 SNS 홍보 사례 · 샤오홍슈 체험단 · 공식계정 | 유어팀\""
+  }
+ ]
+}

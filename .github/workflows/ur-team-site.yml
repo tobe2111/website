@@ -3,7 +3,8 @@
 # 무엇을 보나:
 #   1) 사이트를 실제로 빌드 (페이지 · 블로그 글 · 예전 주소 넘김 표)
 #   2) 사이트 안 링크 · 사진 · 영상 경로가 모두 실제 파일을 가리키는지, 예전 주소가 다 이어지는지
-#   3) 완성본을 '결과물'로 올려 둔다 — Actions 화면에서 내려받아 바로 열어 볼 수 있다
+#   3) 검색 노출 진단 점수가 100점인지 (아래로 내려가면 실패로 알림)
+#   4) 완성본을 '결과물'로 올려 둔다 — Actions 화면에서 내려받아 바로 열어 볼 수 있다
 #
 # 상인회 엔진(cloudflare/)과는 따로 돈다.
 
@@ -39,6 +40,11 @@ jobs:
 
       - name: 링크 · 사진 · 예전 주소 검사
         run: node ur-team-site/check.mjs
+
+      - name: 검색 노출 100점 지키기 (문제가 생기면 실패 → 메일로 알림, 사이트 배포는 막지 않음)
+        run: |
+          node ur-team-site/tools/seo-audit.mjs --top 20 | tee /tmp/seo.txt
+          grep -q "점수 100/100" /tmp/seo.txt || { echo "::error::검색 노출 점수가 100점 아래로 내려갔습니다. 위 '먼저 고칠 것'을 고치세요 (docs/SEO-GEO-매일-개선.md)"; exit 1; }
 
       - name: 완성본 올리기 (내려받아 열어 보기용)
         uses: actions/upload-artifact@v4
