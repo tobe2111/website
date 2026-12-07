@@ -5560,7 +5560,7 @@ async function libSection(env, origin, base, leadQ) {
   const nice = (t) => String(t).replace(/([가-힣A-Za-z)])(\d{1,2})$/, "$1 ($2)");
   const li = (it) => `<li data-search="${esc((it.title + " " + (it.summary || "")).replace(/\s+/g, "").toLowerCase())}"><a href="${base}/admin/documents/new?tpl=${esc(it.id)}${leadQ}"><b>${esc(nice(it.title))}</b><small>${esc((it.parties || []).join(" · "))}</small></a></li>`;
   return `<style>.lib-find{display:flex;gap:8px;align-items:center;margin:4px 0 12px}.lib-find input{flex:1;max-width:420px}
-.lib-cat{border-top:1px solid var(--line,#e3e6ea);padding:8px 0}.lib-cat>summary{cursor:pointer;font-weight:700;padding:6px 0}
+.lib-cat{border-top:1px solid var(--line,#e3e6ea);padding:8px 0}.lib-cat>summary{cursor:pointer;font-weight:700;padding:6px 0;min-height:44px;display:flex;align-items:center;gap:6px}
 .lib-list{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px 16px}
 .lib-list a{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line,#e3e6ea);border-radius:6px;text-decoration:none;color:inherit}
 .lib-list a:hover{border-color:var(--accent,#1747e6)}.lib-list small{color:var(--muted,#6b7280);white-space:nowrap}</style>
