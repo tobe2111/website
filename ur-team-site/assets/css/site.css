@@ -4568,3 +4568,9 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 .ft__join:hover { background: rgba(255, 255, 255, .08); border-color: #fff; }
 .vn-more > summary { cursor: pointer; font-weight: 600; font-size: 16px; }
 .vn-more > .vn-box { border: 0; padding: 0; margin: 18px 0 0; }
+.cmp-agree.p3-rfq { padding: 10px 12px; border: 1px solid var(--accent); border-radius: var(--r); background: #f5f8ff; }
+.cmp-agree.p3-rfq b { display: block; color: var(--accent-ink); font-weight: 600; }
+.cmp-agree.p3-rfq small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+.vn-kinds { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.vn-kinds legend { font-size: 14px; font-weight: 500; padding: 0 4px; }
+.vn-f .vn-kinds label { flex-direction: row; align-items: center; gap: 4px; font-weight: 400; }

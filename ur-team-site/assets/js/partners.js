@@ -42,6 +42,7 @@
   function applyBox(me) { // 2. 입점 신청서 (고치기)
     const v = me.ven || {}, box = el("div", { class: "vn-box" }, [el("h3", { text: me.ven ? "출력소 정보" : "2. 입점 신청" }),
       el("p", { class: "vn-m", text: "손님 견적 비교 화면에 이름 · 지역 · 장비 · 소재 · 소개가 보입니다. 휴대폰 번호는 알림을 받는 데만 쓰고, 손님이 고른 뒤에만 그 손님에게 보입니다." })]);
+    if (me.star) box.append(el("p", { class: "vn-m", text: `손님 후기 ★ ${me.star.avg} (${me.star.n}건)` }));
     if (me.ven && v.status === "off") box.append(el("p", { class: "vn-bad", text: "유어팀이 이 출력소의 이용을 멈췄습니다. 문의해 주세요." }));
     const f = el("form", { class: "vn-f" });
     const F = (n, label, o = {}) => el("label", { class: o.w ? "w" : "" }, [label, el(o.ta ? "textarea" : "input", { name: n, maxlength: o.max || 60, ...(o.req ? { required: "" } : {}), ...(o.ph ? { placeholder: o.ph } : {}), ...(o.type ? { type: o.type } : {}), ...(o.im ? { inputmode: o.im } : {}) })]);
@@ -49,12 +50,15 @@
       F("email", "이메일", { type: "email", max: 80 }), F("ceo", "대표자", { max: 30 }), F("biz", "사업자등록번호 (선택)", { max: 20, im: "numeric" }),
       F("equip", "갖춘 장비 *", { req: 1, w: 1, ta: 1, max: 300, ph: "예) Bambu X1C 4대, Formlabs Form 3 2대" }), F("mats", "다루는 소재", { w: 1, max: 200, ph: "예) PLA, PETG, ABS, 레진" }),
       F("intro", "출력소 소개", { w: 1, ta: 1, max: 600, ph: "손님 화면에 보입니다. 잘하는 일 · 후가공 여부 · 영수증 발행 등을 적어 주세요." }), F("web", "홈페이지 · 포트폴리오 (선택)", { w: 1, max: 120 }));
+    const kf = el("fieldset", { class: "w vn-kinds" }, [el("legend", { text: "받을 소재 (안 고르면 모든 요청을 받습니다)" })]);
+    for (const [k, t] of Object.entries(me.kinds || {})) { const c = el("input", { type: "checkbox", name: "kinds", value: k }); if ((v.kinds || []).includes(k)) c.checked = true; kf.append(el("label", {}, [c, " " + t])); }
+    f.append(kf);
     for (const [k, val] of Object.entries(v)) if (f.elements[k] && typeof val === "string") f.elements[k].value = val;
     if (!me.ven) f.append(el("label", { class: "w vn-chk" }, [el("input", { type: "checkbox", name: "agree", required: "" }), el("span", { text: "이 페이지 아래 '요금 · 약관 · 정직한 한계'를 읽고 동의합니다." })]));
     const m = el("p", { class: "vn-m w" }), btn = el("button", { class: "btn btn--blue", type: "submit", text: me.ven ? "정보 저장" : "입점 신청하기" });
     f.append(el("div", { class: "vn-row w" }, [btn]), m);
     f.addEventListener("submit", async (e) => { e.preventDefault(); btn.disabled = true; m.textContent = "저장하는 중…";
-      const b = Object.fromEntries(new FormData(f)); b.agree = !!(f.elements.agree && f.elements.agree.checked);
+      const fd = new FormData(f), b = Object.fromEntries(fd); b.kinds = fd.getAll("kinds"); b.agree = !!(f.elements.agree && f.elements.agree.checked);
       const j = await api("/api/ven/apply", b); btn.disabled = false;
       if (j.ok) { if (!me.ven) render(); else m.textContent = "저장했습니다."; } else m.textContent = j.message || "저장하지 못했습니다."; });
     box.append(f); return box;
