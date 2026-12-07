@@ -79,6 +79,9 @@
     $("[data-amt]", bx).textContent = won(x.price);
     $("[data-ship]", bx).textContent = cfg.ship ? "배송비 " + won(cfg.ship) + (cfg.free ? ", " + won(cfg.free) + " 이상 무료" : "") : "무료 배송";
     var brand = bx.getAttribute("data-brand"), days = (cfg.days || {})[brand];
+    var csd = $("[data-cs-days]"), css = $("[data-cs-ship]");
+    if (csd && days) csd.textContent = nd(days) + (/[.요]$/.test(days) ? "" : ".");
+    if (css) css.textContent = cfg.ship ? "배송비는 " + won(cfg.ship) + (cfg.free ? ", " + won(cfg.free) + " 이상은 무료" : "") + "예요." : "배송비는 무료예요.";
     if (days) $("[data-days]", bx).textContent = nd(days);
     var BD = cfg.bundle || {}; if (BD.n > 1 && BD.pct > 0) $("[data-ship]", bx).textContent += ", " + BD.n + "개 이상 사면 " + BD.pct + "% 할인";
     var st = $("[data-stock]", bx), q = $("[data-qty]", bx);
@@ -129,7 +132,7 @@
       b.onclick = function () {
         var f = b.getAttribute("data-filter");
         $$("[data-filter]", box).forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
-        $$("[data-filter-list] > li").forEach(function (li) { li.hidden = !!f && (li.getAttribute("data-big") || li.getAttribute("data-cat")) !== f; });
+        $$("[data-filter-list] > li").forEach(function (li) { var tg = " " + (li.getAttribute("data-tags") || li.getAttribute("data-big") || li.getAttribute("data-cat") || "") + " "; li.hidden = !!f && tg.indexOf(" " + f + " ") < 0; });
         $$(".o-group").forEach(function (g) { g.hidden = !$$("li", g).some(function (li) { return !li.hidden; }); });
       };
     });
@@ -204,6 +207,7 @@
     var ship = shipOf(d.cfg || {}, sub), BD = (d.cfg || {}).bundle || {}, qty = c.reduce(function (t, i) { return t + i.q; }, 0);
     var bdisc = ok && BD.n > 1 && BD.pct > 0 && qty >= BD.n ? Math.floor((sub * BD.pct) / 1000) * 10 : 0, cdisc = Math.min(sub - bdisc, cpnOf(sub));
     form.hidden = false; SUB = sub;
+    var lead = $("[data-cartlead]"); if (lead) { var ad = c.some(function (i) { var l = L[i.sku], S = (d.sets || {})[i.sku]; return (l && l.b === "adeuk") || (S && S.b === "adeuk"); }); lead.hidden = !ad; lead.textContent = nd(((d.cfg || {}).days || {}).adeuk || "주문 제작, 결제 후 약 2주 뒤 도착해요."); }
     var G = (d.cfg || {}).gift || {}, gb = $("[data-giftbox]"), isG = !!(form.isGift && form.isGift.checked), wrap = isG && form.gwrap.checked ? G.wrap || 0 : 0;
     if (gb) { gb.hidden = G.on === false; $("[data-wrapfee]").textContent = G.wrap ? "(+" + won(G.wrap) + ")" : "(무료)"; }
     $("[data-sum]").innerHTML = "<div><span>상품 금액</span><span>" + won(sub) + "</span></div>" +
@@ -247,7 +251,7 @@
       if (!f.zip.value || !f.addr1.value) { m.textContent = "주소 찾기로 주소를 넣어 주세요."; return; }
       btn.disabled = true; m.textContent = "주문서를 만드는 중…";
       fetch("/api/shop/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
-        items: cart(), coupon: CPN && cpnOf(SUB) ? CPN.code : "", buyer: { name: f.name.value, phone: f.phone.value, email: f.email.value }, gift: f.isGift && f.isGift.checked ? { from: f.gfrom.value, phone: f.gphone.value, msg: f.gmsg.value, wrap: f.gwrap.checked } : null, zip: f.zip.value, addr1: f.addr1.value, addr2: f.addr2.value, memo: f.memo.value, agree: f.agree.checked, mkt: !!(f.mkt && f.mkt.checked), ref: src(),
+        items: cart(), coupon: CPN && cpnOf(SUB) ? CPN.code : "", buyer: { name: f.name.value, phone: f.phone.value, email: f.email.value }, gift: f.isGift && f.isGift.checked ? { from: f.gfrom.value, phone: f.gphone.value, msg: f.gmsg.value, wrap: f.gwrap.checked } : null, zip: f.zip.value, addr1: f.addr1.value, addr2: f.addr2.value, memo: f.memo.value, agree: f.agree.checked, mtoOk: !!(f.mtoAgree && f.mtoAgree.checked), mkt: !!(f.mkt && f.mkt.checked), ref: src(),
       }) }).then(function (r) { return r.json(); }).then(function (o) {
         if (!o.ok) throw new Error(o.message || "주문서를 만들지 못했어요.");
         m.textContent = "결제 창을 여는 중…";
