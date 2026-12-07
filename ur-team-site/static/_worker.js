@@ -3018,6 +3018,9 @@ async function shopAdmin(req, env, kv, url) {
         : P.active && old.active && old.stock === 0 && P.stock !== 0 && l ? await shopLaunch(env, kv, sku, l, "restock").catch(() => null) : null; // 품절 → 재고를 채우면 재입고 알림 신청자에게
       return J({ ok: true, launch, product: { id: sku, ...P } });
     }
+    if (b.sender) { const s = (v, n) => String(v || "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, n); // 우체국 접수용 보내는 사람 (공개 묶음에 넣지 않음)
+      const S = { name: s(b.sender.name, 40), phone: s(b.sender.phone, 20).replace(/[^\d-]/g, ""), zip: s(b.sender.zip, 10).replace(/[^\d]/g, ""), addr: s(b.sender.addr, 150), addr2: s(b.sender.addr2, 80) };
+      await kv.put("shop:sender", JSON.stringify(S)); return J({ ok: true, sender: S }); }
     if (b.kakao) { const k = {}; for (const x of Object.keys(SHOP_TPL)) k[x] = String(b.kakao[x] || "").replace(/[^\w-]/g, "").slice(0, 30); await kv.put("shop:kakao", JSON.stringify(k)); return J({ ok: true, kakao: k }); }
     if (b.track === "all") return J({ ok: true, track: await shopTrackAll(env, Date.now(), 0) });
     if (b.coupon) { // 할인 쿠폰 만들기 · 고치기
@@ -3099,7 +3102,7 @@ async function shopAdmin(req, env, kv, url) {
   const orders = (await listJson(kv, "shop:o:", 500)).map(({ tok, ...o }) => ({ ...o, trkLabel: o.trk ? TRK_ST[o.trk.code] || (o.trk.ev.length ? "" : "아직 택배사 기록 없음") : "" })); // 손님용 열쇠(tok)는 관리자 화면에도 내보내지 않는다
   const reviews = (await listJson(kv, "shop:r:", 300)).map((r) => ({ key: "shop:r:" + r.id, sku: r.id.split(":")[0], order: r.id.split(":")[1], s: r.s, t: r.t, n: r.n, at: r.at, hide: !!r.hide, ph: r.ph || [] })).sort((a, b) => b.at - a.at);
   const wait = {}; for (const l of await listJson(kv, "lead:", 800)) { if (l.funnel !== "shop-notify" || l.launchedAt) continue; const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/); const k = (String(l.message || "").startsWith(SHOP_RE) ? "re:" : "") + (m ? m[1] : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체"); wait[k] = (wait[k] || 0) + 1; }
-  return J({ kv: true, linked: true, reviews, notifyWait: wait, coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), sms: alertCfg(env).sms, tg: alertCfg(env).tg, kakao: kakaoOn(env), trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, sns: await snsList(env, kv).catch(() => ({ rows: [], tok: {} })), kitcost: await kv.get("shop:kitcost", "json"), costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)),
+  return J({ kv: true, linked: true, sender: (await kv.get("shop:sender", "json")) || {}, reviews, notifyWait: wait, coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), sms: alertCfg(env).sms, tg: alertCfg(env).tg, kakao: kakaoOn(env), trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, sns: await snsList(env, kv).catch(() => ({ rows: [], tok: {} })), kitcost: await kv.get("shop:kitcost", "json"), costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)),
     sets: (await kv.get("shop:set", "json")) || {}, seenAt: +((await kv.get("shop:seen")) || 0), autoAt: +((await kv.get("shop:autoAt")) || 0), ptime: (await kv.get("shop:ptime", "json")) || {}, fail: (await kv.get("shop:fail:" + kday(Date.now()), "json")) || null });
 }
 // ── [shop 끝] ──

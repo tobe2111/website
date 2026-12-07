@@ -435,6 +435,13 @@ td{font-size:14px}
     <h3 style="margin-top:18px">손님이 어디서 왔나</h3>
     <div class="scroll"><table><thead><tr><th>들어온 곳</th><th class="n">주문</th><th class="n">매출</th></tr></thead><tbody id="rpSrc"></tbody></table></div>
   </div>
+  <div class="card" id="epCard"><h2>우체국 방문접수 도우미</h2>
+    <p class="muted">주문 줄의 <b>우체국 접수 정보</b>를 누르면 받는 분 · 보내는 분 · 내용물이 칸별로 나오고, 칸마다 '복사'를 눌러 인터넷우체국(또는 우체국 앱) 방문접수 신청 화면에 붙여 넣으면 됩니다.
+    접수가 끝나 송장 번호(13자리)가 나오면 주문 줄 송장 칸에 넣고 저장하세요 — 그 뒤 배송 조회 · 도착 알림은 저절로 됩니다. 여러 건이면 아래 '송장 한꺼번에 넣기'.</p>
+    <p style="margin:10px 0 4px"><b>보내는 사람</b> <span class="muted">(한 번만 저장 · 손님 화면에는 보이지 않음)</span></p>
+    <div class="row" id="epSender"><label>이름 · 상호<input data-k="name" style="width:140px"></label><label>연락처<input data-k="phone" style="width:130px"></label><label>우편번호<input data-k="zip" style="width:80px"></label>
+      <label style="flex:2">주소<input data-k="addr"></label><label>상세 주소<input data-k="addr2" style="width:160px"></label><button class="btn" type="button" id="epSave">저장</button><span class="muted" id="epMsg"></span></div>
+  </div>
   <div class="card"><h2>송장 한꺼번에 넣기</h2>
     <p class="muted">① <b>택배 접수 파일 내려받기</b>로 '결제 완료 · 제작 중' 주문을 엑셀(CSV)로 받아 택배사 접수 화면(예: CJ대한통운 기업택배 · 우체국 계약택배)에 올립니다. 주문 번호는 '고객 주문 번호' 칸에 들어갑니다.
     ② 택배사에서 송장이 나오면 결과 엑셀에서 <b>주문 번호와 송장 번호가 있는 줄을 통째로 복사해 아래 칸에 붙여 넣으세요</b>(주문 번호가 없으면 받는 분 휴대폰 번호로 찾습니다). ③ 미리 보기를 확인하고 '모두 발송 처리'를 누르면 송장이 들어가고 손님마다 발송 알림이 갑니다.</p>
@@ -1347,7 +1354,7 @@ function shMake(o) {
       <label>원화 (해외: 카드 청구 · 국내: 부가세 포함 결제 금액)<input class="fbKrw" type="number" min="0" value="${f.krw || ""}"></label><label>국내 증빙<select class="fbEv">${[["tax_invoice", "세금계산서"], ["card", "사업용 카드"], ["cash_receipt", "현금영수증"], ["none", "증빙 없음"]].map(([k, n]) => `<option value="${k}"${(f.ev || "tax_invoice") === k ? " selected" : ""}>${n}</option>`).join("")}</select></label><label>관세 (원)<input class="fbDuty" type="number" min="0" value="${f.duty || ""}"></label><label>수입 부가세 (원)<input class="fbCvat" type="number" min="0" value="${f.cvat || ""}"></label>
       <button class="btn sm" type="button" data-fabsave style="align-self:end">${fabs.length ? "업체 주문 더하기 · 고치기" : "장부에 매입 기록"}</button></div>
     <p class="muted fbMsg">업체(JLC 등)에 주문하고 번호 · 금액을 넣으면 장부에 매입으로 저절로 적힙니다. 같은 번호로 다시 저장하면 고쳐지고, 다른 번호면 업체 주문이 하나 더 붙습니다.</p></details>`; }
-function drawShop() {
+function drawShop() { try { epDraw(); } catch (e) {}
   const br = $("#shBrand").value, st = $("#shSt").value, os = SH.orders.filter((o) => (!br || o.brand === br) && (!st || o.status === st)).sort((a, b) => b.at - a.at), m = today().slice(0, 7);
   const inM = SH.orders.filter((o) => (!br || o.brand === br) && tKST(o.at).startsWith(m) && !["canceled", "refunded", "pending"].includes(o.status)), wait = SH.orders.filter((o) => (!br || o.brand === br) && ["paid", "making"].includes(o.status)).length;
   const low = SH.products.filter((p) => (!br || p.brand === br) && p.stock != null && p.stock <= 3 && p.active).length, sell = SH.products.filter((p) => (!br || p.brand === br) && p.active && p.price > 0).length;
@@ -1356,7 +1363,7 @@ function drawShop() {
     <td>${o.items.map((i) => esc(i.name + (i.option ? ` (${i.option})` : "") + " × " + i.qty)).join("<br>")}${o.addr ? `<br><span class="muted">${esc(o.addr)}</span>` : ""}${o.memo ? `<br><span class="muted">메모: ${esc(o.memo)}</span>` : ""}${o.gift ? `<br><b>선물${o.gift.wrap ? " · 포장" : ""}</b> → ${esc(o.to?.name || "")} ${esc(o.to?.phone || "")}${o.gift.msg ? `<br><span class="muted">메시지 카드: ${esc(o.gift.msg)}</span>` : ""}` : ""}${o.mto ? '<br><b class="bad">주문 제작 (재고 없을 때 받은 주문)</b>' : ""}${o.status === "pending" ? "" : shMake(o)}${o.ret ? `<br><b class="${o.ret.st === "req" ? "bad" : ""}">${esc({ defect: "파손 · 누락 · 다른 상품", exchange: "교환", change: "단순 변심 반품" }[o.ret.k] || "교환 · 반품")} 신청${o.ret.st === "req" ? "" : " (처리 완료)"}</b> <span class="muted">${esc(tKST(o.ret.at))}: ${esc(o.ret.why)}</span>${o.ret.st === "req" ? ` <button class="btn sm" type="button" data-retdone>처리 완료</button>` : ""}` : ""}</td><td class="n">${won(o.total)}원${o.ship ? `<br><span class="muted">배송비 ${won(o.ship)}</span>` : ""}${o.disc ? `<br><span class="muted">쿠폰 ${esc(o.coupon || "")} −${won(o.disc)}</span>` : ""}</td>
     <td><select class="shs">${Object.entries(SH.st).map(([k, v]) => `<option value="${k}"${k === o.status ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>${o.payment?.receipt ? `<br><a href="${esc(o.payment.receipt)}" target="_blank" rel="noopener">영수증</a>` : ""}</td>
     <td><select class="shc"><option value="">택배사</option>${Object.entries(SHC).map(([k, v]) => `<option value="${k}"${k === (o.carrier || "epost") ? " selected" : ""}>${v}</option>`).join("")}</select><input class="sht" value="${esc(o.track || "")}" placeholder="송장 번호" style="width:130px">${o.trkLabel ? `<br><b>${esc(o.trkLabel)}</b>` : ""}${o.shipSms ? '<br><span class="muted">발송 알림 보냄</span>' : ""}${o.nt?.done ? '<br><span class="muted">배송 완료 알림 보냄</span>' : ""}</td>
-    <td><button class="btn sm" type="button" data-save>저장</button></td>
+    <td><button class="btn sm" type="button" data-save>저장</button>${["paid", "making"].includes(o.status) && !o.track ? `<br><button class="btn sm" type="button" data-epost="${esc(o.id)}" style="margin-top:4px">우체국 접수 정보</button>` : ""}</td>
     <td>${o.status === "refunded" ? `<span class="muted">환불 완료${o.refund ? " " + won(o.refund.total) + "원" : ""}</span>` : o.status === "pending" ? "" : `<button class="btn sm" type="button" data-shrefund>환불</button>${o.refund && o.refund.total ? `<br><span class="muted">부분 환불 ${won(o.refund.total)}원</span>` : ""}`}</td></tr>`).join("") || '<tr><td colspan="9" class="muted">주문이 없습니다. (결제를 마치지 않은 주문은 \'결제 대기\'로 보였다가 이틀 뒤 저절로 지워집니다)</td></tr>';
   const only = $("#spOnly").checked;
   const kFee = +rpLS("rp-fee") || 3.3; // 결제 수수료 % (매출 보고서 칸에 넣은 값, 없으면 3.3)
@@ -1672,6 +1679,26 @@ $("#spBulk").addEventListener("click", async () => { const m = $("#spBulkMsg");
     const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ product: { sku: p.sku, price: v, stock: p.stock ?? "", active: !!p.active, mto: !!p.mto, manual: true } }) }); // manual = 자동 가격에서 빼고 사람이 정한 값으로
     const j = await r.json().catch(() => ({})); if (j.ok) { ok++; Object.assign(p, { price: j.product.price, priceAuto: 0 }); } else bad++; }
   m.textContent = `${ok}개 저장${bad ? `, ${bad}개 실패(다시 눌러 주세요)` : ""}. 판매를 켜지 않은 상품은 '판매' 칸을 켜고 저장해야 손님에게 보입니다.`; drawShop(); });
+// ── 우체국 방문접수 도우미: 칸별 복사 ──
+function epDraw() { const S = SH.sender || {}; document.querySelectorAll("#epSender [data-k]").forEach((i) => { i.value = S[i.dataset.k] || ""; }); }
+$("#epSave").addEventListener("click", async () => { const sender = {}; document.querySelectorAll("#epSender [data-k]").forEach((i) => { sender[i.dataset.k] = i.value.trim(); });
+  const j = await (await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ sender }) })).json().catch(() => ({}));
+  $("#epMsg").textContent = j.ok ? "저장했습니다." : "저장하지 못했습니다."; if (j.ok) SH.sender = j.sender; });
+function epPanel(o) { const S = SH.sender || {}, to = o.to || o.buyer || {};
+  const ad = o.addr1 ? { zip: o.zip || "", a1: o.addr1, a2: o.addr2 || "" } : { zip: ((o.addr || "").match(/^\((\d+)\)/) || [])[1] || "", a1: (o.addr || "").replace(/^\(\d+\)\s*/, ""), a2: "" };
+  const its = flat(o.items).map((i) => `${i.name}${i.option ? ` (${i.option})` : ""} ×${i.qty}`).join(", ");
+  const F = [["받는 분", [["이름", to.name], ["휴대폰", to.phone], ["우편번호", ad.zip], ["주소", ad.a1], ["상세 주소", ad.a2]]],
+    ["보내는 분", [["이름", S.name], ["휴대폰", S.phone], ["우편번호", S.zip], ["주소", S.addr], ["상세 주소", S.addr2]]],
+    ["내용물", [["물품명", its.length > 40 ? (BRN[o.brand] || "") + " 조립 키트 " + flat(o.items).reduce((t, i) => t + i.qty, 0) + "개" : its], ["물품 가액(원)", String(o.total || "")], ["주문 번호(메모)", o.id]]]];
+  let p = document.getElementById("epPop"); if (!p) { p = document.createElement("div"); p.id = "epPop"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", "우체국 접수 정보");
+    p.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:50;width:min(420px,calc(100% - 32px));max-height:80vh;overflow:auto;background:#fff;border:1px solid #cfd5dc;box-shadow:0 8px 30px rgba(15,18,22,.18);padding:16px"; document.body.appendChild(p); }
+  p.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><b>우체국 접수 정보 · ${esc(o.id)}</b><button class="btn sm" type="button" data-epx>닫기</button></div>`
+    + F.map(([h, rows]) => `<p style="margin:12px 0 4px"><b>${h}</b></p>` + rows.map(([k, v]) => `<div class="row" style="gap:6px;align-items:center;margin:2px 0"><span class="muted" style="width:92px">${k}</span><span style="flex:1;word-break:break-all">${esc(v || "")}${v ? "" : '<span class="bad">비어 있음</span>'}</span>${v ? `<button class="btn sm" type="button" data-epc="${esc(v)}">복사</button>` : ""}</div>`).join("")).join("")
+    + `<p class="muted" style="margin-top:10px">무게 · 크기는 포장한 상자를 재서 넣으세요.${S.name ? "" : " 보내는 사람은 위 '우체국 방문접수 도우미' 카드에서 한 번 저장하세요."}</p>`;
+  p.hidden = false; }
+document.addEventListener("click", async (e) => { const a = e.target.closest("[data-epost]"); if (a) { const o = SH.orders.find((x) => x.id === a.dataset.epost); if (o) epPanel(o); return; }
+  if (e.target.closest("[data-epx]")) { $("#epPop").hidden = true; return; }
+  const c = e.target.closest("[data-epc]"); if (c) { try { await navigator.clipboard.writeText(c.dataset.epc); c.textContent = "복사됨"; } catch { c.textContent = "복사 실패"; } setTimeout(() => { c.textContent = "복사"; }, 1500); } });
 function shKit(sku) { const m = String(sku).match(/^ADEUK-([A-Z]{2})-.*?(-140)?$/); return m && SH.kitcost && SH.kitcost.rows ? SH.kitcost.rows[m[1] + (m[2] ? "_140" : "")] : null; }
 $("#spRows").addEventListener("click", (e) => { const k = e.target.closest("[data-kitset]"); if (!k) return; const tr = k.closest("tr[data-sku]");
   if (!confirm(`판매가를 ${won(+k.dataset.kitset)}원으로 바꿀까요?`)) return; tr.querySelector(".spp").value = k.dataset.kitset; tr.querySelector("[data-psave]").click(); });
