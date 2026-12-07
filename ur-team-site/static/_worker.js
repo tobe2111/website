@@ -2575,7 +2575,7 @@ async function shopAdmin(req, env, kv, url) {
       if (!l && !old.name) return J({ error: "none" });
       const stock = b.product.stock === "" || b.product.stock == null ? null : Math.max(0, Math.round(+b.product.stock || 0));
       const P = { ...old, brand: l ? l.b : old.brand, name: l ? l.n : old.name, sku, price: Math.max(0, Math.min(1e8, Math.round(+b.product.price || 0))), stock, active: !!b.product.active && +b.product.price > 0, mto: !!b.product.mto, at: Date.now() };
-      if (P.price !== old.price || !P.price) { delete P.priceAuto; delete P.priceCost; } // 값을 사람이 바꾸면 자동에서 빠진다 (0원으로 지우면 다시 자동)
+      if (P.price !== old.price || !P.price || b.product.manual) { delete P.priceAuto; delete P.priceCost; } // 값을 사람이 바꾸면 자동에서 빠진다 (0원으로 지우면 다시 자동)
       await kv.put("shop:p:" + sku, JSON.stringify(P)); await shopPub(kv); await kitMarginCheck(env, kv).catch(() => {});
       const launch = P.active && !old.active && l ? await shopLaunch(env, kv, sku, l).catch(() => null) // 처음 판매를 켜면 출시 알림 신청자에게
         : P.active && old.active && old.stock === 0 && P.stock !== 0 && l ? await shopLaunch(env, kv, sku, l, "restock").catch(() => null) : null; // 품절 → 재고를 채우면 재입고 알림 신청자에게

@@ -551,7 +551,8 @@ td{font-size:14px}
   </div>
   <div class="card"><h2>상품 · 가격 · 재고</h2>
     <p class="muted">판매가를 넣고 '판매'에 체크해 저장하면 쇼핑몰에 바로 '구매' 단추가 생깁니다(배포 필요 없음). 판매가가 0이거나 체크를 끄면 '출시 알림 받기'가 보입니다. 재고를 비워 두면 수량 제한 없이 팔고, 숫자를 넣으면 결제될 때마다 줄어듭니다(0이면 품절). <b>주문 제작</b>에 체크하면 재고가 떨어져도 '주문 제작'으로 계속 팔고, 발송 안내는 설정의 '주문 제작 발송 안내'가 보입니다. '브랜드 제품 원가표'(모델 보관함 탭)에 같은 이름이나 상품 코드로 원가를 적어 두면 개당 남는 돈이 함께 보입니다.</p>
-    <div class="row" style="margin-bottom:8px"><label><input type="checkbox" id="spOnly"> 판매 중인 것만</label></div>
+    <div class="row" style="margin-bottom:8px"><label><input type="checkbox" id="spOnly"> 판매 중인 것만</label>
+      <button class="btn sm" type="button" id="spBulk" title="2026-12-07 사장님이 확인한 아득 제안가 (1세트 주문 기준 · 속 비운 받침판 반영)">아득 확정 가격 한꺼번에 넣기</button> <span class="muted" id="spBulkMsg"></span></div>
     <p class="muted" id="spKit"></p>
     <div class="scroll"><table><thead><tr><th>브랜드</th><th>상품</th><th class="n">판매가 (원)</th><th class="n">재고</th><th>판매</th><th class="n">개당 원가</th><th class="n">남는 돈 (마진율)</th><th class="n" title="JLC 실측 단가 · 그날 환율로 매주 다시 계산 (dino-kits kit-cost.yml)">JLC 원가 → 제안가</th><th></th></tr></thead><tbody id="spRows"></tbody></table></div>
   </div>
@@ -1612,6 +1613,19 @@ $("#shRows").addEventListener("click", async (e) => {
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: tr.dataset.shid, status: tr.querySelector(".shs").value, carrier: tr.querySelector(".shc").value, track: tr.querySelector(".sht").value }) });
   const j = await r.json().catch(() => ({})); b.textContent = !j.ok ? "실패" : j.sms === "sent" ? "저장 · 알림 보냄" : j.sms === "fail" ? "저장 (알림 실패)" : "저장됨";
   if (j.ok) { const i = SH.orders.findIndex((o) => o.id === j.order.id); if (i >= 0) SH.orders[i] = j.order; setTimeout(drawShop, 1400); } });
+// 2026-12-07 사장님이 확인한 아득 판매가 (원, 부가세 포함). 판매 켜기 · 재고는 그대로 둔다.
+const SP_FIX = { "ADEUK-DN-v3-3": 52400, "ADEUK-MM-v5-1": 74200, "ADEUK-CA-v1-6": 71500, "ADEUK-CA-v1-6-140": 152600, "ADEUK-AK-v1-5": 85900, "ADEUK-AK-v1-5-140": 150800,
+  "ADEUK-ST-v12": 84600, "ADEUK-QZ-v1-5": 90700, "ADEUK-QZ-v1-5-140": 175800, "ADEUK-DP-v4-4": 155100, "ADEUK-TC-v2-4": 158900, "ADEUK-TC-v2-4-140": 354400,
+  "ADEUK-GG-v1-6": 162700, "ADEUK-GG-v1-6-140": 311600, "ADEUK-TX-rev6-7": 168500, "ADEUK-BQ-v12": 196000, "ADEUK-BR-v12": 251300 };
+$("#spBulk").addEventListener("click", async () => { const m = $("#spBulkMsg");
+  const ch = Object.entries(SP_FIX).map(([sku, v]) => [SH.products.find((p) => p.sku === sku), v]).filter(([p, v]) => p && (p.price !== v || p.priceAuto));
+  if (!ch.length) { m.textContent = "이미 모두 확정 가격입니다."; return; }
+  if (!confirm("아래 판매가로 바꿀까요? (판매 켜기 · 재고는 그대로)\n\n" + ch.map(([p, v]) => `${p.name}: ${p.price ? won(p.price) : "없음"} → ${won(v)}원`).join("\n"))) return;
+  let ok = 0, bad = 0;
+  for (const [p, v] of ch) { m.textContent = `저장 중… ${ok + bad + 1}/${ch.length}`;
+    const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ product: { sku: p.sku, price: v, stock: p.stock ?? "", active: !!p.active, mto: !!p.mto, manual: true } }) }); // manual = 자동 가격에서 빼고 사람이 정한 값으로
+    const j = await r.json().catch(() => ({})); if (j.ok) { ok++; Object.assign(p, { price: j.product.price, priceAuto: 0 }); } else bad++; }
+  m.textContent = `${ok}개 저장${bad ? `, ${bad}개 실패(다시 눌러 주세요)` : ""}. 판매를 켜지 않은 상품은 '판매' 칸을 켜고 저장해야 손님에게 보입니다.`; drawShop(); });
 function shKit(sku) { const m = String(sku).match(/^ADEUK-([A-Z]{2})-.*?(-140)?$/); return m && SH.kitcost && SH.kitcost.rows ? SH.kitcost.rows[m[1] + (m[2] ? "_140" : "")] : null; }
 $("#spRows").addEventListener("click", (e) => { const k = e.target.closest("[data-kitset]"); if (!k) return; const tr = k.closest("tr[data-sku]");
   if (!confirm(`판매가를 ${won(+k.dataset.kitset)}원으로 바꿀까요?`)) return; tr.querySelector(".spp").value = k.dataset.kitset; tr.querySelector("[data-psave]").click(); });

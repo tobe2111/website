@@ -73,6 +73,7 @@
   포장 지시서: '공장 주문 준비'의 '포장 지시서 자료' → `{order, customer(이름만), items:[{kit, qty, color}]}` JSON → dino-kits `adeuk_packsheet.py`.
   우체국 조회: 공공데이터포털 '국내우편물 종적조회'(Secret `EPOST_KEY`, 주소 변수 `EPOST_URL`) → `epostFetch`/`epostParse`(dlvyDate · dlvyTime · nowLc · processSttus · detailDc, '배달완료' = 완료). 관리자 택배사 기본값 우체국.
   **실제 응답으로 아직 확인 못 함** — 열쇠를 넣은 뒤 첫 발송 때 조회가 되는지 본다(안 되면 응답 XML 을 보고 `epostParse` 만 고침).
+- **2026-12-07: 아득 판매가 확정(사장님 확인)** — 관리자 쇼핑몰 탭 '아득 확정 가격 한꺼번에 넣기'(`SP_FIX`, 17개, 판매 켜기 · 재고는 그대로, `manual:true` 로 자동 가격에서 뺌). 티렉스 포효(TR)는 쇼핑몰 상품이 아직 없어 빠짐.
 - **2026-12-07: 아득 140% 큰 판은 기본판 페이지에서 크기를 고른다**(`.sz` 단추, `?size=140`). `-140` 옛 주소는 남겨 두되 noindex, 목록 · 피드 링크는 기본판 `?size=140`.
 - **2026-12-07: 손님 알림은 알리고 없이도 된다**(사용자 결정: 알리고 안 씀). 출시 점검표의 '손님 문자'는 선택, 대신 필수 '사장님 알림 받을 곳'(텔레그램 `TELEGRAM_BOT_TOKEN` · `TELEGRAM_CHAT_ID` 또는 문자).
 - IP Whitelisting 은 선택 기능이라 **켜지 않습니다**(Cloudflare 는 나가는 주소가 고정되지 않음).
