@@ -222,7 +222,8 @@ test("소개 · 무료 도구: 로그인 없이 열리고, 파일을 받는 폼�
   const l = await f("/ads");
   assert.equal(l.status, 200);
   const lh = await l.text();
-  assert.match(lh, /광고를 자동으로 바꾸지|광고 설정을 자동으로 바꾸지 않습니다/);
+  assert.match(lh, /자동 운영은 동의하신 경우에만 켭니다/);          // 자동 운영이 생긴 뒤의 정직한 안내 (예전: 자동으로 바꾸지 않음)
+  assert.match(lh, /한 번에 30% 이내/);
   assert.match(lh, /href="\/ads\/tool"/);
   const t = await f("/ads/tool");
   assert.equal(t.status, 200);

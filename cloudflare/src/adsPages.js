@@ -51,63 +51,96 @@ export async function adsLanding(ctx) {
   const email = (await D.getSetting(db, "contact_email").catch(() => "")) || BIZ.email;
   const phone = (await D.getSetting(db, "contact_phone").catch(() => "")) || BIZ.phone;
   const tel = String(phone).replace(/[^0-9+]/g, "");
-  const body = `<div class="ads">
-  <section class="ads-hero"><div class="container">
-    <p class="ads-eyebrow">광고 실마진 리포트</p>
-    <h1 class="ads-h1">광고로 <em>실제로 남는 돈</em>을<br />매일 아침 알려 드립니다</h1>
-    <p class="ads-lead">쿠팡 · 네이버 광고 화면의 ROAS 만 보고 광고비를 늘리면, 남는 줄 알았던 광고가 손해일 때가 많습니다.
-      원가 · 수수료를 뺀 <b>진짜 이익</b>으로 다시 계산해, 올릴 광고 · 내릴 광고 · 끌 광고를 골라 드립니다.</p>
-    <div class="ads-actions">
-      <a class="btn btn-primary" href="/ads/tool">무료로 내 광고 분석해 보기</a>
-      <a class="btn btn-ghost" href="/ads/demo">예시 리포트 보기</a>
-      <a class="btn btn-ghost" href="#contact">상담 문의</a>
+  const ico = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const feat = (d, t, p) => `<div class="adl-feat"><span class="adl-ico">${ico(d)}</span><b>${t}</b><p>${p}</p></div>`;
+  const body = `<div class="ads adl">
+  <section class="adl-hero"><div class="container adl-hero-grid">
+    <div>
+      <p class="ads-eyebrow">네이버 · 쿠팡 광고 실마진 리포트</p>
+      <h1 class="ads-h1">광고로 <em>실제로 남는 돈</em>을<br />매일 아침 알려 드립니다</h1>
+      <p class="adl-intro">광고 화면의 ROAS 만 보고 광고비를 늘리면, 남는 줄 알았던 광고가 손해일 때가 많습니다.
+        원가 · 수수료를 뺀 <b>진짜 이익</b>으로 다시 계산해 올릴 광고 · 내릴 광고 · 끌 광고를 골라 드리고, 원하시면 AI 가 직접 조정합니다.</p>
+      <div class="ads-actions">
+        <a class="btn btn-primary" href="/ads/tool">무료로 내 광고 분석해 보기</a>
+        <a class="btn btn-ghost" href="/ads/demo">예시 리포트 보기</a>
+      </div>
+      <p class="ads-note">무료 분석 도구는 회원가입 없이 바로 씁니다. 올린 파일은 내 컴퓨터 안에서만 계산되고 어디에도 전송되지 않습니다.</p>
     </div>
-    <p class="ads-note">무료 분석 도구는 회원가입 없이 바로 씁니다. 올린 파일은 내 컴퓨터 안에서만 계산되고 어디에도 전송되지 않습니다.</p>
+    <a class="adl-peek" href="/ads/demo" aria-label="예시 리포트 열기">
+      <span class="adl-peek-tag">예시 리포트 · 매일 아침 8시</span>
+      <span class="adl-peek-big">광고비 42만 원으로 매출 130만 원.<br /><em>할 일 4개</em>만 하면 한 달 +45만 원</span>
+      <span class="adl-peek-row"><span>28일 광고비</span><b>421,500원</b></span>
+      <span class="adl-peek-row"><span>광고로 실제 남은 돈</span><b class="ads-down">−31,500원</b></span>
+      <span class="adl-peek-todo"><i class="adl-dot adl-dot-r"></i>'텀블러' 광고 끄기<em>한 달 +21만 원</em></span>
+      <span class="adl-peek-todo"><i class="adl-dot adl-dot-y"></i>제외 키워드 2개 등록<em>+20만 원</em></span>
+      <span class="adl-peek-todo"><i class="adl-dot adl-dot-b"></i>입찰가 700 → 490원<em>+1.9만 원</em></span>
+      <span class="adl-peek-more">전체 예시 보기 →</span>
+    </a>
   </div></section>
 
-  <section class="section"><div class="container narrow">
+  <section class="adl-strip"><div class="container adl-strip-row">
+    <span><b>매일 아침 8시</b> 28일 성과 분석</span>
+    <span><b>1시간마다</b> 광고비 급증 감시</span>
+    <span><b>버튼 하나로</b> 바꾼 것 되돌리기</span>
+  </div></section>
+
+  <section class="section"><div class="container adl-w">
     <h2 class="ads-h2">광고 화면의 ROAS 에는 허수가 섞여 있습니다</h2>
-    <ul class="ads-list">
-      <li><b>다른 상품이 팔린 것까지 광고 덕으로 칩니다.</b> 광고를 누르고 들어와 다른 상품을 사도, 광고 매출로 잡히는 경우가 많습니다.</li>
-      <li><b>며칠 뒤의 구매까지 광고 덕으로 칩니다.</b> 쿠팡은 광고를 본 뒤 14일 안의 구매까지 광고 매출에 넣습니다.</li>
-      <li><b>원가 · 수수료 · 배송비가 빠져 있습니다.</b> ROAS 300% 도 마진율이 25% 라면 손해입니다. 마진 25% 의 손익분기 ROAS 는 400% 입니다.</li>
-      <li><b>광고가 없어도 샀을 손님</b>도 광고 매출에 섞여 있습니다.</li>
-    </ul>
+    <div class="adl-why">
+      <div><b>다른 상품까지 광고 덕으로</b><p>광고를 누르고 들어와 다른 상품을 사도 광고 매출로 잡힙니다.</p></div>
+      <div><b>며칠 뒤 구매까지 광고 덕으로</b><p>쿠팡은 광고를 본 뒤 14일 안의 구매까지 광고 매출에 넣습니다.</p></div>
+      <div><b>원가 · 수수료가 빠져 있음</b><p>마진 25% 라면 ROAS 300% 도 손해입니다. 손익분기는 400% 입니다.</p></div>
+      <div><b>광고 없어도 샀을 손님</b><p>원래 찾아올 손님의 구매도 광고 매출에 섞여 있습니다.</p></div>
+    </div>
     <p class="ads-formula">실제 이익 = 인정 매출 × (1 − 자연구매 비율) × 마진율 − 광고비</p>
   </div></section>
 
-  <section class="section ads-alt"><div class="container">
+  <section class="section ads-alt"><div class="container adl-w">
     <h2 class="ads-h2">받으시는 것</h2>
-    <div class="ads-cards">
-      <div class="ads-card"><b>매일 아침 메일</b><p>어제와 최근 4주 광고 성과를 사장님 눈높이의 쉬운 말로 정리한 AI 코멘트가 메일로 옵니다.</p></div>
-      <div class="ads-card"><b>우리 가게 전용 대시보드</b><p>로그인 없이 링크 하나로 엽니다. 광고비 · 실제 이익 · 일별 흐름 · 캠페인별 성과를 한 화면에서 봅니다.</p></div>
-      <div class="ads-card"><b>키워드별 추천</b><p>키워드 · 광고그룹마다 <b>올리기 · 유지 · 내리기 · 끄기 검토</b> 를 실제 이익 기준으로 골라 드립니다. 데이터가 적은 것은 섣불리 판단하지 않고 보류합니다.</p></div>
-      <div class="ads-card"><b>새 키워드 추천</b><p>잘 되는 키워드와 연관된 키워드 중 아직 쓰지 않는 것을 월간 검색수 순으로 알려 드립니다.</p></div>
+    <div class="adl-feats">
+      ${feat("M4 6h16v12H4zM4 7l8 6 8-6", "매일 아침 메일", "어제와 최근 4주 성과를 사장님 눈높이의 쉬운 말로 정리한 AI 코멘트가 옵니다.")}
+      ${feat("M4 19V5M4 19h16M8 15l3-4 3 2 4-6", "우리 가게 전용 대시보드", "로그인 없이 링크 하나로 엽니다. 광고비 · 실제 이익 · 일별 흐름 · 할 일을 한 화면에서.")}
+      ${feat("M5 12l4 4 10-10", "키워드별 할 일", "올리기 · 유지 · 내리기 · 끄기를 실제 이익 기준으로. 데이터가 적은 것은 섣불리 판단하지 않습니다.")}
+      ${feat("M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6", "AI 자동 운영 (선택)", "동의하시면 AI 가 입찰가 조정 · 엉뚱한 검색어 제외 · 진 광고 문구 끄기를 직접 합니다.")}
+      ${feat("M12 8v4l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "1시간마다 감시", "평소의 3배 넘게 쓰는데 성과가 없는 키워드는 그날만 입찰가를 낮추고 다음 날 다시 판단합니다.")}
+      ${feat("M3 12a9 9 0 1 0 3-6.7M3 4v5h5", "바꾼 것은 모두 기록 · 되돌리기", "무엇을 왜 바꿨는지 남기고, 결과가 나쁘면 스스로 되돌립니다. 버튼 하나로 직접 되돌릴 수도 있습니다.")}
     </div>
   </div></section>
 
-  <section class="section"><div class="container narrow">
+  <section class="section"><div class="container adl-w">
+    <h2 class="ads-h2">이렇게 진행됩니다</h2>
+    <ol class="adl-steps">
+      <li><b>무료 분석</b><p>광고 보고서 파일을 올려 지금 광고가 실제로 남는지 바로 봅니다.</p></li>
+      <li><b>연결</b><p>네이버 광고 키와 마진율을 한 번 넣으면 다음 날 아침부터 리포트가 옵니다.</p></li>
+      <li><b>매일 리포트 · 자동 운영</b><p>추천만 받으셔도 되고, 동의하시면 AI 가 직접 조정합니다. 언제든 끌 수 있습니다.</p></li>
+    </ol>
+  </div></section>
+
+  <section class="section ads-alt"><div class="container adl-w">
     <h2 class="ads-h2">미리 알아 두실 점</h2>
     <ul class="ads-list ads-honest">
-      <li><b>광고 설정을 자동으로 바꾸지 않습니다.</b> 분석하고 추천만 합니다. 입찰가 · 예산 변경은 사장님(또는 담당자)이 확인한 뒤 직접 반영합니다.</li>
-      <li><b>매일 자동으로 모으는 것은 네이버 검색광고입니다.</b> 쿠팡은 광고 데이터를 자동으로 가져오는 공개 방법(API)이 없어, 쿠팡 광고센터에서 받은 엑셀 보고서를 올려 분석합니다.</li>
-      <li><b>마진율은 사장님이 알려 주셔야 정확합니다.</b> 상품마다 마진이 다르면 결과도 달라집니다.</li>
+      <li><b>자동 운영은 동의하신 경우에만 켭니다.</b> 켜지 않으면 분석과 추천만 하고, 광고 설정은 사장님(또는 담당자)이 직접 반영합니다.</li>
+      <li><b>자동 운영도 안전 한도 안에서만 움직입니다.</b> 입찰가는 한 번에 30% 이내, 한 주에 늘릴 수 있는 광고비는 정해 둔 한도(기본 +15%) 안에서만. 켠 직후에는 손해 줄이기부터 시작합니다. 업체명 키워드와 설날 · 추석 앞뒤는 건드리지 않습니다.</li>
+      <li><b>매출을 세는 '전환 추적'이 있어야 키울 광고를 고를 수 있습니다.</b> 없으면 클릭 효율로만 판단해, 광고비를 늘리기보다 아끼는 쪽으로 움직입니다. <a href="/ads/guide/tracking">설치 안내</a></li>
+      <li><b>매일 자동으로 모으는 것은 네이버 검색광고입니다.</b> 쿠팡은 자동으로 가져오는 공개 방법(API)이 없어, 쿠팡 광고센터의 엑셀 보고서를 올려 분석합니다.</li>
       <li>추천은 지난 기간의 숫자를 바탕으로 한 판단입니다. 계절 · 행사 · 재고 같은 사정은 숫자에 다 담기지 않습니다.</li>
     </ul>
   </div></section>
 
-  <section class="section ads-alt" id="contact"><div class="container narrow">
-    <h2 class="ads-h2">상담 문의</h2>
-    <p>이용 방법과 비용은 상담으로 안내해 드립니다. 먼저 <a href="/ads/tool">무료 분석 도구</a>로 지금 광고가 남는지부터 확인해 보셔도 됩니다.</p>
-    <div class="ads-actions">
-      ${tel ? `<a class="btn btn-primary" href="tel:${esc(tel)}">전화 ${esc(phone)}</a>` : ""}
-      ${email ? `<a class="btn btn-ghost" href="mailto:${esc(email)}">메일 ${esc(email)}</a>` : ""}
-      <a class="btn btn-ghost" href="${esc(BIZ.kakao)}" target="_blank" rel="noopener">카카오톡 문의</a>
+  <section class="section" id="contact"><div class="container adl-w">
+    <div class="adl-cta">
+      <div><h2 class="ads-h2">상담 문의</h2>
+        <p>이용 방법과 비용은 상담으로 안내해 드립니다. 먼저 <a href="/ads/tool">무료 분석 도구</a>로 지금 광고가 남는지부터 확인해 보셔도 됩니다.</p></div>
+      <div class="ads-actions">
+        ${tel ? `<a class="btn btn-primary" href="tel:${esc(tel)}">전화 ${esc(phone)}</a>` : ""}
+        ${email ? `<a class="btn btn-ghost" href="mailto:${esc(email)}">메일 ${esc(email)}</a>` : ""}
+        <a class="btn btn-ghost" href="${esc(BIZ.kakao)}" target="_blank" rel="noopener">카카오톡 문의</a>
+      </div>
     </div>
   </div></section>
 </div>`;
   return html(layout({ title: "광고 실마진 리포트", user, body, csrf, product: PRODUCT, head: CSS() + CHAT_TAG(),
-    description: "쿠팡 · 네이버 광고의 ROAS 허수를 걷어내고 실제로 남는 돈으로 다시 계산합니다. 매일 아침 AI 코멘트 메일과 전용 대시보드로 올릴 광고 · 내릴 광고를 알려 드립니다." }));
+    description: "쿠팡 · 네이버 광고의 ROAS 허수를 걷어내고 실제로 남는 돈으로 다시 계산합니다. 매일 아침 AI 리포트와 전용 대시보드, 원하면 안전 한도 안의 AI 자동 운영까지." }));
 }
 
 // ======================= 무료 분석 도구 (/ads/tool) =======================
