@@ -73,7 +73,8 @@
     "retentionDays": 365
   },
   "redirects": {
-    "/3d-printing/price-compare": "/3d-printing/price/",
+    "/3d-printing/price-compare": "/3d-printing/",
+    "/3d-printing/price": "/3d-printing/",
     "/en/3d-printing/price-compare": "/en/3d-printing/price/",
     "/marketing/ad-report": "/marketing/ai-marketing/",
     "/home": "/",
