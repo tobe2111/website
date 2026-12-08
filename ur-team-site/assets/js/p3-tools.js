@@ -1054,6 +1054,7 @@
     : { h: "잠시만 기다려 주세요", s: ["모델 파일을 공장에 보내는 중이에요", "만들 수 있는 소재를 확인하는 중이에요", "소재별 가격 · 배송비를 계산하는 중이에요", "거의 다 됐어요 · 싼 순서로 정리 중"], t: "보통 10~30초 걸립니다" };
   // ── 기다리는 동안 유어팀이 어떤 곳인지 한 장씩 넘겨 보여 준다 (사이트에 이미 적힌 사실만) ──
   const PRO = EN ? { k: "While you wait, about UrTeam", s: [
+      ["Challenging the lowest print price in Korea", "Confident in our prices. Got a cheaper quote elsewhere? Show us and we will review ours."],
       ["No hidden prices", "Upload a file and see the real price for each material. No sign-up needed."],
       ["A person checks your file", "Before printing we review the file by hand and tell you first if something is off."],
       ["Every material in one place", "FDM, resin, nylon, metal and full colour, compared at once."],
@@ -1061,6 +1062,7 @@
       ["62 printers of our own", "FDM and SLA machines printing prototypes, parts and goods every day."],
       ["Photos before shipping", "You see the finished part in photos before it ships."]] }
     : { k: "기다리는 동안, 유어팀은요", s: [
+      ["국내 최저가 출력 비용에 도전합니다", "출력 비용, 자신 있습니다. 다른 곳 견적서가 있으면 보여 주세요. 다시 검토해 드립니다."],
       ["가격을 숨기지 않아요", "파일만 올리면 소재별 실제 금액을 바로 보여 드려요. 가입도 필요 없어요."],
       ["사람이 한 번 더 봐요", "출력 전에 파일을 직접 검토하고, 문제가 있으면 먼저 알려 드려요."],
       ["소재를 한 곳에서 비교", "FDM, 레진, 나일론, 금속, 풀컬러까지 한 번에 견줘 볼 수 있어요."],
