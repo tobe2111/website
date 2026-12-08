@@ -4668,12 +4668,14 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 .pqh { padding: calc(var(--hd) + clamp(20px, 3.4vw, 48px)) 0 clamp(40px, 5vw, 64px); background: #fff; }
 .pqh__top { display: grid; grid-template-columns: auto 240px minmax(0, 1fr); gap: 32px; align-items: end; margin-top: 8px; }
 .pqh__h { margin: 0; font-size: clamp(40px, 5vw, 64px); line-height: 1.06; font-weight: 800; letter-spacing: -.045em; color: var(--ink); }
-.pqh__ln { display: block; animation: pqhUp .7s var(--ease) both; }
+.pqh__ln { display: block; animation: pqhRise .7s var(--ease) both; }
 .pqh__ln--b { color: var(--accent); animation-delay: .1s; }
 .pqh__ln--k { margin-bottom: 14px; font-size: 15px; font-weight: 600; letter-spacing: 0; line-height: 1.4; color: var(--muted); }
 .pqh__lead { margin: 0 0 6px; font-size: 17px; line-height: 1.65; color: var(--ink-2); text-align: end; word-break: keep-all; animation: pqhUp .7s .2s var(--ease) both; }
 .pqh__lead-k { display: block; margin-bottom: 6px; font-size: 22px; font-weight: 800; letter-spacing: -.03em; line-height: 1.4; color: var(--ink); }
 @keyframes pqhUp { from { opacity: 0; transform: translateY(14px); } }
+/* 제목은 처음부터 보이게(투명 → 불투명 없이 올라오기만): 휴대폰 첫 화면 측정(LCP)이 1.7초 늦어지던 원인 */
+@keyframes pqhRise { from { transform: translateY(14px); } }
 
 /* 움직이는 그림 (8초 반복): STL 파일이 떨어짐 → 한 층씩 출력 → '소재별 견적' 줄이 차고 ✓ */
 .pqh__mg { display: block; width: 240px; height: auto; overflow: visible; color: var(--accent); animation: pqhUp .7s .2s var(--ease) both; }
