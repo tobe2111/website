@@ -120,7 +120,7 @@
     var img = $(".gal__main img", g), cap = $(".gal__main figcaption", g);
     $$(".gal__thumbs button", g).forEach(function (b) {
       b.onclick = function () {
-        img.src = b.getAttribute("data-src"); img.classList.toggle("tall", b.hasAttribute("data-tall")); cap.textContent = b.getAttribute("data-cap") || "";
+        img.src = b.getAttribute("data-src"); if (!img.dataset.alt0) img.dataset.alt0 = img.alt; img.alt = b.getAttribute("data-alt") || img.dataset.alt0; img.classList.toggle("tall", b.hasAttribute("data-tall")); cap.textContent = b.getAttribute("data-cap") || "";
         $$(".gal__thumbs button", g).forEach(function (x) { x.removeAttribute("aria-current"); }); b.setAttribute("aria-current", "true");
       };
     });

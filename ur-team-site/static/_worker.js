@@ -3759,7 +3759,7 @@ async function shopAdmin(req, env, kv, url) {
     return J(await shopOrderSet(env, kv, String(b.id || ""), b));
   }
   const L = await shopLite(env, url.origin), kvp = await listJson(kv, "shop:p:", 2000), byId = new Map(kvp.map((p) => [p.id, p])), products = [];
-  for (const [sku, l] of Object.entries(L)) { const p = byId.get(sku); byId.delete(sku); products.push({ id: sku, sku, brand: l.b, name: l.n, slug: l.s, img: l.i, price: p?.price || 0, stock: p ? p.stock ?? null : null, active: !!p?.active, mto: !!p?.mto, options: (l.c || []).join(" · ") }); }
+  for (const [sku, l] of Object.entries(L)) { const p = byId.get(sku); byId.delete(sku); products.push({ id: sku, sku, brand: l.b, name: l.n, slug: l.s, img: l.i, sci: l.sc || "", price: p?.price || 0, stock: p ? p.stock ?? null : null, active: !!p?.active, mto: !!p?.mto, options: (l.c || []).join(" · ") }); }
   products.push(...byId.values()); // 쇼핑몰 목록에 없는(밖에서 들어온) 상품
   await shopTrackAll(env, Date.now(), 30 * 60e3, 15).catch(() => {}); // 볼 때마다 30분 넘은 발송 주문을 새로 조회
   const orders = (await listJson(kv, "shop:o:", 500)).map(({ tok, ...o }) => ({ ...o, trkLabel: o.trk ? TRK_ST[o.trk.code] || (o.trk.ev.length ? "" : "아직 택배사 기록 없음") : "" })); // 손님용 열쇠(tok)는 관리자 화면에도 내보내지 않는다

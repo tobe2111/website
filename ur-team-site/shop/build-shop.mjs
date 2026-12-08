@@ -38,6 +38,7 @@ const PHONE_MM = 147; // 크기 비교용 휴대폰 (71.5 × 146.6 × 7.8 mm)
 
 export function buildShop({ ROOT, DIST, site }) {
   const cat = JSON.parse(readFileSync(join(ROOT, "shop", "catalog.json"), "utf8"));
+  const LIFE = existsSync(join(ROOT, "shop", "lifestyle.json")) ? JSON.parse(readFileSync(join(ROOT, "shop", "lifestyle.json"), "utf8")) : {}; // 아득 생활 사진 (책상 · 선반에 둔 모습)
   const A = cat.adeuk, O = cat.ondeung;
   // 입점 브랜드(위탁판매) — shop/partners.json. 비어 있으면(기본) 아무 페이지도 늘지 않는다. 설명은 그 파일의 _설명.
   const PJ = existsSync(join(ROOT, "shop", "partners.json")) ? JSON.parse(readFileSync(join(ROOT, "shop", "partners.json"), "utf8")) : {};
@@ -65,7 +66,7 @@ export function buildShop({ ROOT, DIST, site }) {
 
   // 화면 스크립트용 가벼운 목록 (장바구니 · 주문서에서 이름 · 사진을 찾는다)
   const lite = {};
-  for (const p of A) lite[p.sku] = { b: "adeuk", n: p.name, s: p.slug, i: p.photos[0] ? p.photos[0].f + "-640.webp" : "", c: p.colors };
+  for (const p of A) lite[p.sku] = { b: "adeuk", n: p.name, s: p.slug, i: p.photos[0] ? p.photos[0].f + "-640.webp" : "", c: p.colors, ...(p.sci ? { sc: p.sci } : {}) }; // sc = 학명 (관리자 상품 표)
   for (const p of O) lite[p.sku] = { b: "ondeung", n: p.name, s: p.slug, i: p.photo, c: [] };
   for (const b of PB) for (const p of b.items) lite[p.sku] = { b: b.k, bn: b.name, n: p.name, s: p.slug, i: p.photo || "", c: p.colors }; // 입점 브랜드
   mkdirSync(join(DIST, "shop"), { recursive: true });
@@ -148,14 +149,38 @@ ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt=
   const sized = aSorted.filter((p) => p.dims && p.dims[0]).sort((a, b) => b.dims[0] - a.dims[0]), maxL = Math.max(...sized.map((p) => p.dims[0]));
   const bar = (n, mm, cls, href) => `<li class="${cls || ""}"><span class="axb__n">${href ? `<a href="${href}">${esc(n)}</a>` : esc(n)}</span><span class="axb__bar"><i style="--w:${((mm / maxL) * 100).toFixed(1)}%"></i></span><span class="axb__v">${mm >= 1000 ? (mm / 10).toFixed(0) + " cm" : mm < 200 ? Math.round(mm) + " mm" : cm(mm)}</span></li>`;
   const txParts = tx.parts || A.find((p) => p.code === "TR").parts;
+  // 아득 첫 화면 A안 (dino-kits 공통/쇼핑몰_시안/HeroA): 생활 사진 슬라이드 + 공룡별 사진 줄
+  function heroA() {
+    const L = (slug, n) => (LIFE[slug] || [])[n - 1];
+    const by = (slug) => A.find((x) => x.slug === slug);
+    const im = (x, cls, lazy = true) => x ? `<img${cls ? ` class="${cls}"` : ""} src="${x.f}-1600.webp" srcset="${x.f}-640.webp 640w, ${x.f}-1600.webp 1600w" sizes="(max-width: 700px) 80vw, 33vw" alt="${esc(x.alt)}" width="${x.w}" height="${x.h}"${lazy ? ' loading="lazy" decoding="async"' : ""}>` : "";
+    const slides = [1, 2, 4, 5, 6].map((n) => L("t-rex", n)).filter(Boolean);
+    const row = (slug, title, note, nums, cls) => { const p = by(slug), xs = nums.map((n) => L(slug, n)).filter(Boolean); if (!p || !xs.length) return "";
+      return `<section class="axa-row axw${cls ? " " + cls : ""}"><div class="axa-row__h"><h2>${esc(title)}</h2>${note ? `<p>${esc(note)}</p>` : ""}<a href="/shop${aUrl(p)}">자세히 보기 ›</a></div>
+<div class="axa-row__g" style="--n:${xs.length}">${xs.map((x) => `<a href="/shop${aUrl(p)}" class="axa-ph">${im(x)}</a>`).join("")}</div></section>`; };
+    const pop = ["t-rex-roaring", "triceratops", "stegosaurus", "giganotosaurus"].map(by).filter(Boolean);
+    const tr = by("t-rex-roaring");
+    return `<section class="axa-hero" aria-label="아득 화석 골격 키트"><div class="axa-hero__sl" aria-hidden="true">${slides.map((x, i) => `<img src="${x.f}-1600.webp" srcset="${x.f}-640.webp 640w, ${x.f}-1600.webp 1600w" sizes="100vw" alt="" width="${x.w}" height="${x.h}"${i ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'} style="--i:${i}">`).join("")}</div>
+<div class="axa-hero__in"><p class="axa-hero__k ax-rise">아득 화석 골격 키트</p><h1 class="ax-rise" style="--d:.08s">6,600만 년을 건너,<br>당신 책상 위 피규어로.</h1>
+<p class="axa-hero__sub ax-rise" style="--d:.16s">번호 새긴 뼈를 금속 핀으로 이어 세워요. 접착제 없이, 전시용 받침판까지.</p>
+<p class="axa-hero__cta ax-rise" style="--d:.24s"><a class="axbtn" href="#collection">공룡 고르기</a><a class="axa-link" href="/shop${aUrl(tx)}#view">3D로 크기 보기 ›</a></p></div>
+<ul class="axa-hero__facts"><li><b>${aSorted.length}종</b><span>공룡과 매머드</span></li><li><b>0방울</b><span>접착제 필요 없음</span></li><li><b>약 2주</b><span>주문 후 하나씩 제작</span></li><li><b>무료배송</b><span>우체국 택배</span></li></ul></section>
+<section class="axa-row axw"><div class="axa-row__h"><h2>인기 공룡</h2><a href="#collection">전체 상품 보기 ›</a></div>
+<ul class="axa-pop">${pop.map((p) => `<li><a href="/shop${aUrl(p)}"><img src="${p.photos[0].f}-640.webp" alt="${esc(p.name)} 화석 골격 키트" width="640" height="${Math.round((p.photos[0].h * 640) / p.photos[0].w)}" loading="lazy" decoding="async"><b>${esc(p.name)}</b>${p.sci ? `<i lang="la">${esc(p.sci)}</i>` : ""}</a></li>`).join("")}</ul></section>
+${tr && LIFE["t-rex-roaring"] ? `<section class="axa-row axw"><div class="axa-row__h"><h2>${esc(tr.name)}</h2><a href="/shop${aUrl(tr)}">자세히 보기 ›</a></div>
+<div class="axa-bento">${[3, 1, 2, 4, 5].map((n) => L("t-rex-roaring", n)).filter(Boolean).map((x) => `<a href="/shop${aUrl(tr)}" class="axa-ph">${im(x)}</a>`).join("")}</div></section>` : ""}
+${row("velociraptor", by("velociraptor")?.name || "벨로키랍토르", "길이 25 cm, 노트북 옆에 딱 맞는 크기", [1, 2, 3])}
+${row("quetzalcoatlus", by("quetzalcoatlus")?.name || "케찰코아틀루스", "서 있는 높이 40 cm, 하늘을 날던 가장 큰 익룡", [1, 2, 3])}
+${row("brachiosaurus-quadruped", by("brachiosaurus-quadruped")?.name || "브라키오사우루스", "높이 57 cm", [1, 2])}
+${row("spinosaurus", by("spinosaurus")?.name || "스피노사우루스", "길이 58 cm, 등에 솟은 커다란 돛", [1, 2, 3])}
+${(() => { const p = by("brachiosaurus-rearing"), xs = [1, 2, 3, 4].map((n) => L("brachiosaurus-rearing", n)).filter(Boolean); return p && xs.length ? `<section class="axa-row axw axa-row--tall"><div class="axa-row__h"><h2>어디에 두어도 어울려요</h2><p>${esc(p.name)}</p><a href="/shop${aUrl(p)}">자세히 보기 ›</a></div>
+<div class="axa-row__g" style="--n:${xs.length}">${xs.map((x) => `<a href="/shop${aUrl(p)}" class="axa-ph">${im(x)}</a>`).join("")}</div></section>` : ""; })()}`;
+  }
   page({ path: "/shop/adeuk/", brand: "adeuk", ax: true, title: "아득 (Adeuk) 공룡 화석 골격 조립 키트 | 공룡 뼈 모형", desc: "번호 새긴 뼈를 핀으로 이어 세우는 공룡 화석 골격 조립 키트, 아득 (Adeuk). 티라노사우루스, 트리케라톱스, 스테고사우루스부터 털매머드까지 실제 골격 비율 그대로, 접착제 없이 조립해요.",
     img: tx.photos[0].f + "-1600.webp", crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"]],
     ld: [{ "@type": "ItemList", name: "아득 화석 골격 조립 키트", itemListElement: aSorted.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${SHOP}/adeuk/${p.slug}/`, name: p.title })) }],
     body: `<nav class="axs" aria-label="아득 메뉴"><div class="axs__in"><b class="axs__t">화석 골격 키트</b><div class="axs__l"><a href="#collection">전체 상품</a><a href="/shop/guide/">배송 안내</a><a class="axs__buy" href="#collection">구매하기</a></div></div></nav>
-<section class="axhero"><p class="axhero__k ax-rise">티라노사우루스</p><h1 class="ax-rise" style="--d:.08s">6,600만 년을 건너,<br>당신의 책상 위로.</h1>
-<p class="axhero__sub ax-rise" style="--d:.16s">번호 새긴 뼈를 핀으로 이어 세우는 공룡 골격 키트.</p>
-<p class="axhero__cta ax-rise" style="--d:.24s"><a class="axbtn" href="/shop${aUrl(tx)}#buy">구매하기</a><a class="axlink" href="#collection">둘러보기</a></p>
-<figure class="axhero__pic"><img src="${tx.photos[0].f}-1600.webp" alt="아득 티라노사우루스 화석 골격 키트" width="${tx.photos[0].w}" height="${tx.photos[0].h}" fetchpriority="high"></figure></section>
+${heroA()}
 <section class="axw" id="collection"><div class="axhead"><h2 class="axr">전체 상품 <span class="cnt">${aSorted.length}</span></h2>
 <div class="chips" role="group" aria-label="크기와 시대로 거르기"><button type="button" class="chip" aria-pressed="true" data-filter="">전체</button><button type="button" class="chip" aria-pressed="false" data-filter="big">140% 큰 판</button>${ERAS.filter((e) => aSorted.some((p) => eraOf(p) === e)).map((e) => `<button type="button" class="chip" aria-pressed="false" data-filter="${e}">${e}</button>`).join("")}</div></div>
 <ul class="axts" data-filter-list>${aSorted.map(aCard).join("")}</ul></section>
@@ -202,6 +227,9 @@ ${kAfter}</ol>
   function adeukPage(p) {
     const ph = p.photos, main = ph[0], pair = A.find((x) => x.slug === p.pair);
     const two = pair ? [p.big ? pair : p, p.big ? p : pair] : null; // [기본, 140%]
+    // 생활 사진(shop/lifestyle.json): 사진첩 뒤에 붙인다. 140% 사진은 140% 를 골랐을 때만 (data-szbox)
+    const lifeOf = (x, sz) => (LIFE[x.slug] || []).map((y) => ({ ...y, sz }));
+    const gal = [...ph, ...(two ? [...lifeOf(two[0], 0), ...lifeOf(two[1], 140)] : lifeOf(p, 0))];
     const len = (x) => (x.dims && x.dims[0]) || 0;
     const facts = (x) => `<ul class="axfacts">${[sizeShort(x), x.parts && `부품 ${x.parts}개`, x.glue && x.glue.startsWith("필요 없음") && "접착제 없음", x.age].filter(Boolean).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
     // 색 견본: 모든 구매 상자의 data-opt 를 함께 바꾼다 (adeuk.js). 사진은 색별 사진이 있으면 바꿔 끼운다: assets/shop/adeuk/<slug>/color-<키>-1600.webp
@@ -252,16 +280,22 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const vsz = mdl ? `<div class="ax3dsz" role="group" aria-label="3D 보기 크기">${[[100, "100%", len(base0)], ...(two ? [[140, "140%", len(two[1])]] : [])].map(([v, t, l]) => `<button type="button" data-vsz="${v}" data-len="${l}" aria-pressed="${(p.big ? 140 : 100) === v}">${t}</button>`).join("")}${R && (vN || amM) ? `<button type="button" data-vsz="real" data-n="${vN ? vN.toFixed(2) : ""}" data-realmm="${amM * 1000}" data-lbl="${esc(realLbl)}" aria-pressed="false">실제 크기</button>` : ""}</div>` : "";
     // 가까이 보기 (사진 설명 그대로), 받침판
     const shots = ph.length > 1 ? `<section class="axw axshots" id="detail"><h2 class="axr">가까이 보기</h2><p class="axsec__sub axr">작은 뼈 하나까지 나눠 만들었어요.</p><div class="axshots__g">${ph.slice(1).map((x) => `<figure class="axr"><img src="${x.f}-1600.webp" alt="${esc(p.name)} ${esc(x.cap)}" width="${x.w}" height="${x.h}" loading="lazy">${x.cap ? `<figcaption>${esc(x.cap)}</figcaption>` : ""}</figure>`).join("")}</div></section>` : "";
-    const plateRows = [["크기", p.plate && `${p.plate} mm`], ["재료", "검정 PLA, 3D 프린팅(FDM)"], ["새긴 글자", p.sci ? `학명 ${p.sci}${R && R.when ? `와 살던 때` : ""}` : "학명 이름표"], ["세우는 방법", [p.rods && `받침봉 ${p.rods}개`, "발과 받침판을 핀으로 고정"].filter(Boolean).join(", ")], ["참고", p.plateNote]].filter(([, v]) => v);
-    const plateSec = `<section class="axw axplate" id="plate"><div class="axplate__in"><figure class="axplate__pic axr"><img src="${main.f}-1600.webp" alt="${esc(p.name)} 받침판" width="${main.w}" height="${main.h}" loading="lazy"></figure>
-<div class="axr"><p class="axtile__k">받침판</p><h2>이름을 새긴 받침판.</h2><p class="axsec__sub">모든 키트에 검정 받침판이 함께 와요. 골격을 세우고, 무엇인지 알려 줘요.</p><dl class="axplate__dl">${plateRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div></div></section>`;
+    // 받침판 크기: 'cm 두 자리 + 두께' 로 짧게, mm 원래 값과 덧붙임 설명은 마우스를 올리면(title)
+    const pm = String(p.plate || "").match(/^([\d.]+)\s*×\s*([\d.]+)\s*×\s*([\d.]+)/), c1 = (v) => (+v / 10).toFixed(1).replace(/\.0$/, "");
+    const pSize = pm ? `약 ${c1(pm[1])} × ${c1(pm[2])} cm, 두께 ${c1(pm[3])} cm` : p.plate ? `${p.plate} mm` : "";
+    const pTip = [p.plate && `${p.plate} mm`, /한 조각/.test(p.plateNote || "") && "한 조각"].filter(Boolean).join(", ");
+    const pWt = (String(p.plateNote || "").match(/약?\s*([\d.]+)\s*g/) || [])[1];
+    const plateImg = existsSync(join(ROOT, `assets/shop/adeuk/plate/${p.code.toLowerCase()}-1600.webp`)) ? { f: `/assets/shop/adeuk/plate/${p.code.toLowerCase()}`, w: 1600, h: 1067, alt: `${p.name} 받침판에 새긴 학명과 시대, 가까이 본 모습` } : { f: main.f, w: main.w, h: main.h, alt: `${p.name} 받침판` };
+    const plateRows = [["크기", pSize], ["무게", pWt && `약 ${Math.round(+pWt)} g`], ["재료", "검정 PLA, 3D 프린팅(FDM)"], ["새긴 글자", p.sci ? `학명 ${p.sci}${R && R.when ? `와 살던 때` : ""}` : "학명 이름표"], ["세우는 방법", [p.rods && `받침봉 ${p.rods}개`, "발과 받침판을 핀으로 고정"].filter(Boolean).join(", ")]].filter(([, v]) => v);
+    const plateSec = `<section class="axw axplate" id="plate"><div class="axplate__in"><figure class="axplate__pic axr"><img src="${plateImg.f}-1600.webp" srcset="${plateImg.f}-640.webp 640w, ${plateImg.f}-1600.webp 1600w" sizes="(max-width: 760px) 100vw, 50vw" alt="${esc(plateImg.alt)}" width="${plateImg.w}" height="${plateImg.h}" loading="lazy" decoding="async"></figure>
+<div class="axr"><p class="axtile__k">받침판</p><h2>이름을 새긴 받침판.</h2><p class="axsec__sub">모든 키트에 검정 받침판이 함께 와요. 골격을 세우고, 무엇인지 알려 줘요.</p><dl class="axplate__dl">${plateRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "크기" && pTip ? ` title="${esc(pTip)}"` : ""}>${esc(v)}</dd></div>`).join("")}</dl></div></div></section>`;
     const fb = `<div class="ax3d__fb">${scl}<img src="${wide.f}-1600.webp" alt="${esc(p.name)} ${esc(wide.cap || "")}" width="${wide.w}" height="${wide.h}" loading="lazy"></div>`;
     page({ path: `/shop/adeuk/${p.slug}/`, noindex: aBase(p) !== p, brand: "adeuk", ax: true, title: `${p.title} | 아득`, desc: mdesc.slice(0, 155), img: main.f + "-1600.webp", ld: [ld],
       crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"], [p.name, `/shop/adeuk/${p.slug}/`]],
       body: `<nav class="axs" aria-label="${esc(p.name)} 메뉴"><div class="axs__in"><b class="axs__t">${esc(p.name.replace(/ \(140%\)$/, ""))}</b><div class="axs__l"><a href="#view">3D로 보기</a><a href="#real">진짜 이야기</a><a href="#spec">사양</a><a href="#notice">안내</a><a class="axs__buy" href="#buy">구매하기</a></div></div></nav>
 <nav class="crumb axw" aria-label="현재 위치"><a href="/shop/adeuk/">아득</a> <span>/</span> ${esc(p.name)}</nav>
 <section class="axpd axw"><div class="axpd__l"><div class="axpd__gal gal" data-gal><figure class="gal__main"><img${tall(main)} src="${main.f}-1600.webp" alt="${esc(p.name)} ${esc(main.cap || "전체 모습")}" width="${main.w}" height="${main.h}" fetchpriority="high"${cbase(main)}><figcaption>${esc(main.cap)}</figcaption><span class="gal__cnote" data-cnote hidden>색상 미리보기 이미지</span></figure>
-<div class="gal__thumbs">${ph.map((x, i) => `<button type="button" data-src="${x.f}-1600.webp" data-cap="${esc(x.cap)}"${x.h > x.w ? " data-tall" : ""}${cbase(x)} aria-label="${esc(x.cap || "사진 " + (i + 1))}"${i ? "" : ' aria-current="true"'}><img${tall(x)} src="${x.f}-640.webp" alt="" width="120" height="${Math.round((x.h * 120) / x.w)}" loading="lazy"></button>`).join("")}</div></div>
+<div class="gal__thumbs">${gal.map((x, i) => `<button type="button"${x.sz ? ` data-szbox="${x.sz}"${p.big ? "" : " hidden"}` : ""} data-src="${x.f}-1600.webp" data-cap="${esc(x.cap)}"${x.alt ? ` data-alt="${esc(x.alt)}"` : ""}${x.h > x.w ? " data-tall" : ""}${cbase(x)} aria-label="${esc(x.alt || x.cap || "사진 " + (i + 1))}"${i ? "" : ' aria-current="true"'}><img${tall(x)} src="${x.f}-640.webp" alt="" width="120" height="${Math.round((x.h * 120) / x.w)}" loading="lazy"></button>`).join("")}</div></div>
 <div class="axbox"><h2>상자 안에 든 것</h2><ul>${box.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>뼈는 레진으로, 받침판은 검정 PLA 로 3D 프린팅해요.</p></div></div>
 <div class="axpd__buy" id="buy"><p class="axpd__no">아득 표본 ${esc(p.code)}${p.big && !pair ? ", 140% 큰 판" : ""}</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="axpd__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
 <p class="axpd__desc">${esc(R ? R.intro : p.desc)}</p>${R && R.kind ? `<p class="axpd__kind">${esc(R.kind)}</p>` : ""}

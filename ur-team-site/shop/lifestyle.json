@@ -1,0 +1,254 @@
+{
+ "t-rex": [
+  {
+   "f": "/assets/shop/adeuk/life/t-rex-01",
+   "w": 1264,
+   "h": 842,
+   "cap": "서재 책상에 둔 모습",
+   "alt": "서재 책상 위에 둔 걷는 티라노사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/t-rex-02",
+   "w": 1536,
+   "h": 1024,
+   "cap": "햇살 드는 책상에 둔 모습",
+   "alt": "햇살 드는 책상 위에 둔 걷는 티라노사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/t-rex-03",
+   "w": 1200,
+   "h": 896,
+   "cap": "어두운 전시대에 둔 모습",
+   "alt": "어두운 전시대 위에 둔 걷는 티라노사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/t-rex-04",
+   "w": 1200,
+   "h": 896,
+   "cap": "거실 선반에 둔 모습",
+   "alt": "거실 선반 위에 둔 걷는 티라노사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/t-rex-05",
+   "w": 1200,
+   "h": 896,
+   "cap": "작업실 책상에 둔 모습",
+   "alt": "작업실 책상 위에 둔 걷는 티라노사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/t-rex-06",
+   "w": 1200,
+   "h": 896,
+   "cap": "원목 책장에 둔 모습",
+   "alt": "원목 책장 위에 둔 걷는 티라노사우루스 화석 골격 키트",
+   "life": 1
+  }
+ ],
+ "t-rex-roaring": [
+  {
+   "f": "/assets/shop/adeuk/life/t-rex-roaring-01",
+   "w": 1200,
+   "h": 896,
+   "cap": "모니터 옆 작업 책상에 둔 모습",
+   "alt": "모니터 옆 작업 책상 위에 둔 포효하는 티라노사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/t-rex-roaring-02",
+   "w": 1200,
+   "h": 896,
+   "cap": "거실 수납장에 둔 모습",
+   "alt": "거실 수납장 위에 둔 포효하는 티라노사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/t-rex-roaring-03",
+   "w": 1200,
+   "h": 896,
+   "cap": "콘크리트 전시대에 둔 모습",
+   "alt": "콘크리트 전시대 위에 둔 포효하는 티라노사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/t-rex-roaring-04",
+   "w": 1200,
+   "h": 896,
+   "cap": "진열 선반에 둔 모습",
+   "alt": "진열 선반 위에 둔 포효하는 티라노사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/t-rex-roaring-05",
+   "w": 1200,
+   "h": 896,
+   "cap": "서재 책상에 둔 모습",
+   "alt": "서재 책상 위에 둔 포효하는 티라노사우루스 화석 골격 키트",
+   "life": 1
+  }
+ ],
+ "brachiosaurus-rearing": [
+  {
+   "f": "/assets/shop/adeuk/life/brachiosaurus-rearing-01",
+   "w": 896,
+   "h": 1200,
+   "cap": "서재 책상에 둔 모습",
+   "alt": "서재 책상 위에 둔 뒷발로 일어선 브라키오사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/brachiosaurus-rearing-02",
+   "w": 896,
+   "h": 1200,
+   "cap": "사무실 책상에 둔 모습",
+   "alt": "사무실 책상 위에 둔 뒷발로 일어선 브라키오사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/brachiosaurus-rearing-03",
+   "w": 896,
+   "h": 1200,
+   "cap": "어두운 전시대에 둔 모습",
+   "alt": "어두운 전시대 위에 둔 뒷발로 일어선 브라키오사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/brachiosaurus-rearing-04",
+   "w": 1200,
+   "h": 896,
+   "cap": "거실 콘솔에 둔 모습",
+   "alt": "거실 콘솔 위에 둔 뒷발로 일어선 브라키오사우루스 화석 골격 키트",
+   "life": 1
+  }
+ ],
+ "velociraptor": [
+  {
+   "f": "/assets/shop/adeuk/life/velociraptor-01",
+   "w": 1152,
+   "h": 864,
+   "cap": "노트북 옆 책상에 둔 모습",
+   "alt": "노트북 옆 책상 위에 둔 벨로키랍토르 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/velociraptor-02",
+   "w": 1152,
+   "h": 864,
+   "cap": "서재 책상에 둔 모습",
+   "alt": "서재 책상 위에 둔 벨로키랍토르 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/velociraptor-03",
+   "w": 1200,
+   "h": 896,
+   "cap": "어두운 전시대에 둔 모습",
+   "alt": "어두운 전시대 위에 둔 벨로키랍토르 화석 골격 키트",
+   "life": 1
+  }
+ ],
+ "brachiosaurus-quadruped": [
+  {
+   "f": "/assets/shop/adeuk/life/brachiosaurus-quadruped-01",
+   "w": 1152,
+   "h": 864,
+   "cap": "거실 수납장에 둔 모습",
+   "alt": "거실 수납장 위에 둔 네 발로 선 브라키오사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/brachiosaurus-quadruped-02",
+   "w": 1152,
+   "h": 864,
+   "cap": "노트북 옆 책상에 둔 모습",
+   "alt": "노트북 옆 책상 위에 둔 네 발로 선 브라키오사우루스 화석 골격 키트",
+   "life": 1
+  }
+ ],
+ "brachiosaurus-quadruped-140": [
+  {
+   "f": "/assets/shop/adeuk/life/brachiosaurus-quadruped-03",
+   "w": 1152,
+   "h": 864,
+   "cap": "진열장에 둔 모습",
+   "alt": "진열장 위에 둔 네 발로 선 브라키오사우루스 140% 큰 판 화석 골격 키트",
+   "life": 1
+  }
+ ],
+ "quetzalcoatlus": [
+  {
+   "f": "/assets/shop/adeuk/life/quetzalcoatlus-01",
+   "w": 1152,
+   "h": 864,
+   "cap": "노트북 옆 책상에 둔 모습",
+   "alt": "노트북 옆 책상 위에 둔 케찰코아틀루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/quetzalcoatlus-02",
+   "w": 1152,
+   "h": 864,
+   "cap": "진열장에 둔 모습",
+   "alt": "진열장 위에 둔 케찰코아틀루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/quetzalcoatlus-03",
+   "w": 1152,
+   "h": 864,
+   "cap": "서재 책상에 둔 모습",
+   "alt": "서재 책상 위에 둔 케찰코아틀루스 화석 골격 키트",
+   "life": 1
+  }
+ ],
+ "quetzalcoatlus-140": [
+  {
+   "f": "/assets/shop/adeuk/life/quetzalcoatlus-04",
+   "w": 1152,
+   "h": 864,
+   "cap": "서재 책상에 둔 모습",
+   "alt": "서재 책상 위에 둔 케찰코아틀루스 140% 큰 판 화석 골격 키트",
+   "life": 1
+  }
+ ],
+ "spinosaurus": [
+  {
+   "f": "/assets/shop/adeuk/life/spinosaurus-01",
+   "w": 1152,
+   "h": 864,
+   "cap": "서재 책상에 둔 모습",
+   "alt": "서재 책상 위에 둔 스피노사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/spinosaurus-02",
+   "w": 1152,
+   "h": 864,
+   "cap": "작업 책상에 둔 모습",
+   "alt": "작업 책상 위에 둔 스피노사우루스 화석 골격 키트",
+   "life": 1
+  },
+  {
+   "f": "/assets/shop/adeuk/life/spinosaurus-03",
+   "w": 1152,
+   "h": 864,
+   "cap": "거실 수납장에 둔 모습",
+   "alt": "거실 수납장 위에 둔 스피노사우루스 화석 골격 키트",
+   "life": 1
+  }
+ ],
+ "spinosaurus-140": [
+  {
+   "f": "/assets/shop/adeuk/life/spinosaurus-04",
+   "w": 1152,
+   "h": 864,
+   "cap": "서재 책상에 둔 모습",
+   "alt": "서재 책상 위에 둔 스피노사우루스 140% 큰 판 화석 골격 키트",
+   "life": 1
+  }
+ ]
+}
