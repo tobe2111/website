@@ -103,6 +103,8 @@
 
 ### 3D 도구 월 구독 (무료 3번 → 월 9,900원)
 
+- **2026-12-08 사용자 결정: 구독제 종료 — 모든 3D 도구 회원가입 · 결제 없이 무제한 무료.** `tool-gate.js` 의 `use()` 는 늘 true, `_worker.js` `TG_ALLFREE = true` → `/api/tools/use` 늘 허용 · `/api/sub/start` · `/api/sub/pass/start` 는 410 · 매일 정기 작업의 도구 구독 자동결제 멈춤(출력소 입점 결제는 그대로). 구독 페이지는 `/3d-tools/` 로 301. 아래 내용은 예전 기록(다시 켤 때 참고).
+
 - 2026-11-29: Pages `urteam-homepage` 에 KV 바인딩 `ACCOUNTS`(namespace `urteam-accounts`) · Secret `SESSION_SECRET` · `CRON_KEY` 를 넣음.
   `SESSION_SECRET` 은 바꾸면 모두 로그아웃되고 잠가 둔 빌링키를 못 연다 — 바꾸지 않는다. 값은 저장소 · 채팅에 남기지 않는다.
 - 2026-11-29: 요금제를 둘로 나눔 — **매달 자동결제 월 5,900원**(카드 빌링) · **30일 이용권 9,900원**(일반 결제창 `/v1/payments/confirm`, 자동결제 없음, 재구매 시 남은 기간 뒤로 30일).

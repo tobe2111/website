@@ -1863,6 +1863,8 @@ async function track(req, env, url) {
 //   매달 결제는 Pages 에 정기 작업이 없어서 GitHub Actions(tools-sub-renew.yml)가 매일 /api/sub/renew 를 부른다.
 //   주문번호(t3d-…)를 Idempotency-Key 로 함께 보내 같은 달이 두 번 빠지지 않는다.
 // ══════════════════════════════════════════════════════════════════════════════
+// 2026-12-08 사장님 결정: 3D 도구 구독제를 접고 모두 무제한 무료. 새 결제 · 매달 자동결제를 받지 않는다(코드는 남겨 둠).
+const TG_ALLFREE = true;
 const TG = { FREE: 3, PRICE: 5900, PASS: 9900, PASS_DAYS: 30, ITEM: "유어팀 3D 도구 월 구독", PASS_ITEM: "유어팀 3D 도구 30일 이용권", PREFIX: "t3d-", PPREFIX: "t3p-", MAX_TRIES: 3, RETRY_DAYS: 3, GRACE_DAYS: 10, SESSION_DAYS: 90 };
 const TG_TOSS = "https://api.tosspayments.com";
 const TG_WHY = { price: "가격이 부담돼요", pass: "30일 이용권으로 바꿀래요", rarely: "자주 안 써요", feature: "필요한 기능이 없어요", other: "다른 도구를 써요", etc: "기타" }; // 해지 이유
@@ -2050,6 +2052,7 @@ async function toolGate(req, env, url) {
 
     if (p === "/api/tools/use") {
       if (req.method !== "POST") return tgJ({ error: "method" }, 405);
+      if (TG_ALLFREE) return tgJ({ allowed: true, subscribed: true, remaining: null, needLogin: false, needSub: false }); // 모두 무제한 무료
       if (!tgSameOrigin(req, url)) return tgJ({ error: "origin" }, 403);
       if ((await ownerPass(req, env)) || (await authed(req, env))) return tgJ({ allowed: true, subscribed: true, remaining: null, needLogin: false, needSub: false }); // 관리자(사장님)는 횟수 제한 없이 — 문의함 파일 확인용
       const b = await req.json().catch(() => ({})), local = Math.min(1000, Math.max(0, parseInt(b.local, 10) || 0));
@@ -2092,6 +2095,7 @@ async function toolGate(req, env, url) {
 
     if (p === "/api/sub/start") {
       if (req.method !== "POST") return tgJ({ error: "method" }, 405);
+      if (TG_ALLFREE) return tgJ({ error: "off", message: "3D 도구는 이제 모두 무료입니다. 결제할 필요가 없습니다." }, 410);
       if (!tgSameOrigin(req, url)) return tgJ({ error: "origin" }, 403);
       if (!cfg.billing) return tgJ({ error: "off", message: "결제 준비 중입니다." }, 503);
       const a = await tgLoad(env, await tgSession(req, env));
@@ -2131,6 +2135,7 @@ async function toolGate(req, env, url) {
     // ── 30일 이용권 (자동결제 아님 · 일반 결제창: 카드 · 간편결제 등 계약된 수단) ──
     if (p === "/api/sub/pass/start") {
       if (req.method !== "POST") return tgJ({ error: "method" }, 405);
+      if (TG_ALLFREE) return tgJ({ error: "off", message: "3D 도구는 이제 모두 무료입니다. 결제할 필요가 없습니다." }, 410);
       if (!tgSameOrigin(req, url)) return tgJ({ error: "origin" }, 403);
       if (!cfg.billing) return tgJ({ error: "off", message: "결제 준비 중입니다." }, 503);
       const a = await tgLoad(env, await tgSession(req, env));
@@ -2191,7 +2196,8 @@ async function toolGate(req, env, url) {
       if (out.skipped) return tgJ(out);
       const kv = tgKV(env), today = tgToday(now);
       let cursor;
-      do {
+      if (TG_ALLFREE) out.toolsSub = "stopped"; // 3D 도구 구독 자동결제 멈춤 (모두 무료)
+      else do {
         const pg = await kv.list({ prefix: "tsub:", cursor });
         for (const k of pg.keys) {
           if (!(k.metadata && k.metadata.d && k.metadata.d <= today)) continue;
