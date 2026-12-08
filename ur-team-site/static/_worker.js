@@ -1065,7 +1065,7 @@ const REPLY_RULES = [
   ["build", /조립|만들기 어렵|난이도|설명서|부품/, () => "부품마다 번호가 있고, 상자에 든 QR 코드를 찍으면 부품 목록 · 조립 그림 페이지가 열려요. 막히는 부분은 사진을 보내 주시면 알려 드릴게요."],
   ["stock", /재입고|품절|언제 ?(나와|판매|출시)|출시/, () => "상품 페이지의 '재입고 알림 받기' · '출시 알림 받기'로 신청하시면 판매를 시작할 때 한 번 알려 드려요."],
   ["track", /주문 ?조회|송장|어디쯤|배송 ?조회/, () => `주문 조회(${SHOP_HOST}/order/)에서 주문 번호와 휴대폰 뒷자리 4자리로 배송 현황까지 보실 수 있어요.`],
-  ["price3d", /견적|가격|비용|얼마|단가/, (c, d) => (d ? "모델 파일을 ur-team.com/3d-printing/price/ 에 올리시면 소재별 가격을 바로 보실 수 있어요. 파일을 보내 주시면 저희가 확인해서 정확한 견적서를 드릴게요." : "")],
+  ["price3d", /견적|가격|비용|얼마|단가/, (c, d) => (d ? "모델 파일을 ur-team.com/3d-printing/ 에 올리시면 소재별 가격을 바로 보실 수 있어요. 파일을 보내 주시면 저희가 확인해서 정확한 견적서를 드릴게요." : "")],
   ["file3d", /파일|STL|stl|도면|모델링/, (c, d) => (d ? "3D 파일(STL 등)을 보내 주시면 출력 가능 여부 · 크기 · 소재를 확인해서 알려 드려요. 파일이 없으면 사진이나 치수만으로도 상담할 수 있어요." : "")],
 ];
 function replyDraft(L, cfg) {
@@ -1138,7 +1138,7 @@ async function p3Instant(req, env, url) {
   if (krw > 2e7) return J({ ok: false, message: "금액이 커서 상담으로 진행해 주세요." });
   const id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6), tag = quote ? "[견적서 요청]" : "[바로 결제]";
   const desc = (x) => `${x.item} · ${x.qty}개 · ${won0(x.krw)}원 (${x.kind === "jlc" ? "공장 생산, 서버 재계산" : "유어팀 직접 출력, 자동 견적"}${x.fast ? " · 빠른 제작" : ""})`;
-  const lead = { status: "new", at: now, notes: "", name, phone, email, funnel: quote ? "instant-quote" : "instant-pay", page: S("page", 120) || "/3d-printing/price/",
+  const lead = { status: "new", at: now, notes: "", name, phone, email, funnel: quote ? "instant-quote" : "instant-pay", page: S("page", 120) || "/3d-printing/",
     message: `${tag}${company ? ` ${company}` : ""}\n` + lines.map((x, k) => (lines.length > 1 ? `${k + 1}. ` : "") + desc(x)).join("\n") + (shipW ? `\n국내 택배비 ${won0(shipW)}원` : "") + (lines.length > 1 || shipW ? `\n합계 ${won0(krw)}원` : "") + (ask ? `\n\n[손님 질문]\n${ask}` : "") };
   if (ask) { lead.asks = [{ at: now, msg: ask }]; lead.askAt = now; } // 질문이 있으면 결제 독촉 문자를 보내지 않는다
   const jl = lines.filter((x) => x.kind === "jlc" && x.fid && x.mat); // 결제 뒤 JLC 주문을 만들 재료 (p3JlcOrder)
