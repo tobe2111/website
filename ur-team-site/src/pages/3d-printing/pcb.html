@@ -1,0 +1,89 @@
+<!-- {"title": "PCB 제작 · 인쇄회로기판 주문 대행 (거버 파일 견적)", "name": "PCB 제작", "description": "PCB 제작 대행: 거버 파일(zip)을 올리면 층수 · 크기 · 수량별 인쇄회로기판(PCB) 견적을 드립니다. 1 · 2 · 4 · 6층, 시제품 5장부터 소량 생산까지, 3D프린팅 케이스와 함께 맡길 수 있습니다.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "keywords": ["PCB 제작", "PCB 주문", "인쇄회로기판 제작", "PCB 시제품", "거버 파일 견적", "PCB 소량 생산"]} -->
+<section class="sec p3x-hero">
+  <div class="wrap">
+    <p class="crumb"><a href="/">홈</a><span aria-hidden="true">/</span><a href="/3d-printing/">3D프린팅 제작</a><span aria-hidden="true">/</span><span>PCB 제작</span></p>
+    <div>
+      <p class="eyebrow" data-reveal>시제품 · 전자 제품</p>
+      <h1 class="h1" data-reveal style="--i:1">PCB 제작<br>(인쇄회로기판 주문 대행)</h1>
+      <p class="lead" data-reveal style="--i:2">PCB 제작은 회로 설계 파일(거버 파일)로 전자 부품을 꽂고 납땜할 녹색 기판, 곧 인쇄회로기판을 만드는 일입니다. 인쇄회로기판 제작은 PCB 시제품 5장부터 맡길 수 있고, PCB 주문은 거버 파일 하나로 끝납니다. 거버 파일을 보내 주시면 층수 · 크기 · 수량별 금액을 알려 드리고, 3D프린팅 케이스까지 한 번에 맡길 수 있습니다.</p>
+      <div class="btns" data-reveal style="--i:3"><a class="btn btn--blue btn--lg" href="#pcbq">가격 바로 보기</a><a class="btn btn--ghost btn--lg" href="/3d-printing/#quote" data-prefill="PCB 제작 견적 요청 (층수 · 크기 · 수량을 적어 주세요)">견적 요청</a></div>
+    </div>
+    <dl class="p3x-facts" data-stagger><div><dt>층수</dt><dd>1 · 2 · 4 · 6<small>층</small></dd></div><div><dt>최소 수량</dt><dd><span data-count="5">5</span><small>장부터</small></dd></div><div><dt>보통 받는 기간</dt><dd>7~14<small>일</small></dd></div><div><dt>파일</dt><dd>거버<small>zip</small></dd></div></dl>
+  </div>
+</section>
+
+<section class="sec sec--tight" id="pcbq">
+  <div class="wrap">
+    <div class="head"><h2 class="h2" data-reveal>거버 파일로 가격 보기</h2></div>
+    <form class="tl__form tl__fc" data-pcbq>
+      <label>거버 파일 (zip, 20MB 까지)<input type="file" name="file" accept=".zip,.rar,.7z" required></label>
+      <div class="tl__two">
+        <label>층수<select name="layer"><option value="1">1층</option><option value="2" selected>2층</option><option value="4">4층</option><option value="6">6층</option></select></label>
+        <label>두께 (mm)<select name="thickness"><option>0.8</option><option>1.0</option><option>1.2</option><option selected>1.6</option><option>2.0</option></select></label>
+      </div>
+      <div class="tl__two">
+        <label>가로 (mm)<input name="width" type="number" min="5" max="600" value="100" required></label>
+        <label>세로 (mm)<input name="length" type="number" min="5" max="600" value="100" required></label>
+      </div>
+      <label>수량 (장)<input name="qty" type="number" min="5" max="10000" value="5" required></label>
+      <button class="btn btn--blue">가격 보기</button>
+      <p class="tl__msg" data-pcbq-msg role="status" aria-live="polite"></p>
+    </form>
+    <div class="tl__order" data-pcbq-out hidden></div>
+    <p class="muted" data-pcbq-off>지금은 거버 파일을 보내 주시면 확인한 뒤 견적서를 드립니다. <a href="/3d-printing/#quote" data-prefill="PCB 제작 견적 요청 (층수 · 크기 · 수량을 적어 주세요)">견적 요청하기</a></p>
+  </div>
+</section>
+
+<section class="sec sec--light" id="summary">
+  <div class="wrap">
+    <div class="head"><h2 class="h2" data-reveal>PCB 제작, 한눈에</h2></div>
+    <dl class="spec p3x-spec" data-reveal><div><dt>만드는 것</dt><dd>FR-4 인쇄회로기판(PCB) 1 · 2 · 4 · 6층</dd></div><div><dt>잘 맞는 것</dt><dd>전자 제품 시제품 · 조명 · 센서 · 아두이노 확장 보드 · 소량 생산 기판</dd></div><div><dt>필요한 파일</dt><dd>거버 파일을 zip 으로 묶어서. KiCad · EasyEDA · Altium 등에서 내보낸 파일이면 됩니다</dd></div><div><dt>받는 기간</dt><dd>보통 7~14일 (공장 생산 · 국제 배송 포함)</dd></div><div><dt>가격</dt><dd>층수 · 크기 · 수량 · 두께로 정해집니다. 배송비 · 관부가세 포함 금액으로 안내</dd></div><div><dt>함께 맡기기</dt><dd>기판을 넣을 케이스 · 브래킷은 <a href="/3d-printing/prototype/">3D프린팅 시제품</a>으로 같이 만들 수 있습니다</dd></div></dl>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <div class="head"><h2 class="h2" data-reveal>진행 순서</h2></div>
+    <ol class="p3x-steps" data-stagger style="--n:4"><li><b>거버 파일 보내기</b> 위에서 가격을 보거나, 견적 문의에 zip 파일을 첨부합니다.</li><li><b>파일 확인 · 견적</b> 층수 · 크기 · 구멍 같은 제작 조건을 확인하고 견적서를 보내 드립니다.</li><li><b>결제</b> 견적서 화면에서 카드 또는 계좌이체로 결제합니다.</li><li><b>제작 · 배송</b> 생산 공장에서 만들어 국제 배송 후 보내 드립니다.</li></ol>
+  </div>
+</section>
+
+<section class="sec sec--light" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2" data-reveal>자주 묻는 질문</h2></div>
+    <div class="acc" data-stagger><details open><summary><span class="l">Q1</span>거버 파일이 무엇인가요?</summary><div class="acc__body"><p>기판의 구리 길 · 구멍 · 글씨 위치를 층마다 담은 제작용 파일 묶음입니다. 회로 설계 프로그램에서 '거버 내보내기(Gerber export)'로 만들고, 나온 파일들을 zip 하나로 묶어 보내 주시면 됩니다.</p></div></details><details><summary><span class="l">Q2</span>몇 장부터 만들 수 있나요?</summary><div class="acc__body"><p>5장부터 만들 수 있습니다. 시제품은 보통 5~10장, 소량 생산은 수십~수천 장까지 같은 방법으로 맡길 수 있고, 장수가 늘면 한 장당 가격이 내려갑니다.</p></div></details><details><summary><span class="l">Q3</span>부품 납땜(조립)도 해 주나요?</summary><div class="acc__body"><p>지금은 빈 기판 제작이 기본입니다. 부품 실장(SMT 조립)이 필요하면 부품 목록(BOM)과 함께 견적 문의에 적어 주세요. 가능 여부와 금액을 따로 확인해 드립니다.</p></div></details><details><summary><span class="l">Q4</span>얼마나 걸리나요?</summary><div class="acc__body"><p>보통 7~14일입니다. 공장 생산과 국제 배송이 포함된 기간이며, 견적서에 예상 일정을 적어 드립니다.</p></div></details><details><summary><span class="l">Q5</span>가격에 무엇이 들어 있나요?</summary><div class="acc__body"><p>기판 제작비 · 국제 배송비 · 관부가세가 모두 포함된 금액입니다. 결제 뒤에 따로 더 내는 돈은 없습니다.</p></div></details></div>
+  </div>
+</section>
+
+<section class="sec sec--tight">
+  <div class="wrap">
+    <div class="sp-cta" data-reveal>
+      <div><h2 class="h3">만들 기판이 있나요?</h2><p>거버 파일을 보내 주시면 제작 조건을 확인하고 견적을 드립니다. 케이스까지 필요하면 3D 파일도 함께 보내 주세요.</p></div>
+      <div class="btns"><a class="btn btn--blue btn--lg" href="/3d-printing/#quote" data-prefill="PCB 제작 견적 요청 (층수 · 크기 · 수량을 적어 주세요)">견적 요청</a></div>
+    </div>
+    <p class="muted" style="margin-top:18px">함께 보기: <a href="/3d-printing/prototype/">3D프린팅 시제품</a> · <a href="/3d-printing/small-batch/">소량 생산</a> · <a href="/3d-printing/price/">3D프린팅 가격 비교</a> · <a href="/3d-printing/">3D프린팅 출력 대행 전체 안내</a></p>
+  </div>
+</section>
+<script>
+(() => {
+  const f = document.querySelector("[data-pcbq]"), out = document.querySelector("[data-pcbq-out]"), msg = document.querySelector("[data-pcbq-msg]"), off = document.querySelector("[data-pcbq-off]");
+  f.hidden = true;
+  fetch("/api/quote/status").then((r) => r.json()).then((j) => { if (j && j.pcb) { f.hidden = false; off.hidden = true; } }).catch(() => {});
+  const won = (n) => Math.round(n || 0).toLocaleString("ko-KR");
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault(); const file = f.file.files[0];
+    if (!file) { msg.textContent = "거버 파일(zip)을 골라 주세요."; return; }
+    if (file.size > 20 * 1024 * 1024) { msg.textContent = "20MB 가 넘는 파일은 견적 요청으로 보내 주세요."; return; }
+    msg.textContent = "기판을 확인하고 가격을 계산하는 중입니다. 잠시만 기다려 주세요…"; out.hidden = true; f.querySelector("button").disabled = true;
+    try {
+      const r = await fetch("/api/quote/pcb", { method: "POST", body: new FormData(f) }), j = await r.json().catch(() => ({}));
+      if (!j.ok) { msg.textContent = j.error === "busy" ? "잠시 뒤에 다시 해 주세요." : "이 파일은 자동으로 가격을 내지 못했습니다. 견적 요청으로 보내 주시면 확인해서 알려 드릴게요."; return; }
+      const spec = `${f.layer.value}층 · ${f.width.value}×${f.length.value}mm · 두께 ${f.thickness.value}mm · ${f.qty.value}장`;
+      msg.textContent = "";
+      out.innerHTML = `<p style="font-size:15px">${spec}</p><p style="font-size:28px;font-weight:800;margin:6px 0">${won(j.krw)}원</p><p class="muted">배송비 · 관부가세 포함 예상 금액 · 받는 기간 약 ${String(j.days || "7~14").replace(/[<>]/g, "")}일 · 파일을 확인한 뒤 견적서로 최종 금액을 드립니다.</p><a class="btn btn--blue" href="/3d-printing/#quote" data-prefill="PCB 제작 견적 요청: ${spec}, 예상 ${won(j.krw)}원 (거버 파일 첨부)">이 조건으로 견적서 받기</a>`;
+      out.hidden = false;
+    } catch (x) { msg.textContent = "연결이 끊겼습니다. 다시 해 주세요."; }
+    finally { f.querySelector("button").disabled = false; }
+  });
+})();
+</script>

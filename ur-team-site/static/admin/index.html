@@ -474,6 +474,7 @@ section[data-panel="shop"] .tbl input[type=number]{text-align:right}
     <form id="qf">
       <div class="grid">
         <label class="chk" style="align-self:center"><input type="checkbox" name="on"> JLC 가격으로 손님 즉시 견적 보여 주기</label>
+        <label class="chk" style="align-self:center"><input type="checkbox" name="pcb"> PCB 즉시 견적 보여 주기 (/3d-printing/pcb/ — 아래 'PCB · 부품 견적'에서 실제 가격이 맞게 나오는지 먼저 확인)</label>
         <label class="chk" style="align-self:center"><input type="checkbox" name="own"> 유어팀 직접 출력 가격도 함께 보이기 (끄면 모든 소재를 JLC 가격으로)</label>
         <label>마진 (원가의 몇 배로 팔지, 최소 1.5)<input name="margin" type="number" step="0.05" min="1.5" max="10"></label>
         <label>최소 금액 (원, 이보다 싸게는 안 받음)<input name="min" type="number" step="1000" min="0"></label>
@@ -495,6 +496,7 @@ section[data-panel="shop"] .tbl input[type=number]{text-align:right}
           <label>풀컬러 레진<input name="mg_color" type="number" step="0.05" min="1.5" max="10" placeholder="기본"></label>
           <label>SLA 레진<input name="mg_resin" type="number" step="0.05" min="1.5" max="10" placeholder="기본"></label>
           <label>FDM 플라스틱 (PLA · ABS · 엔지니어링)<input name="mg_eng" type="number" step="0.05" min="1.5" max="10" placeholder="기본"></label>
+          <label>PCB 기판<input name="mg_pcb" type="number" step="0.05" min="1.5" max="10" placeholder="기본"></label>
         </div>
       </details>
       <div class="row" style="margin-top:12px"><button class="btn pri">저장</button><span class="muted" id="qfMsg" role="status"></span></div>
@@ -504,6 +506,25 @@ section[data-panel="shop"] .tbl input[type=number]{text-align:right}
   <div class="card"><h2>즉시 견적 기록</h2><p class="muted">고객이 제휴 생산 소재 가격을 본 기록입니다(최근 200건, 180일 보관). 원가(USD)는 이 화면에서만 보입니다.</p>
     <div class="row" style="margin-bottom:10px"><button class="btn" type="button" id="qlog">불러오기</button></div>
     <div class="scroll"><table><thead><tr><th>시각</th><th>모델</th><th>소재</th><th class="n">수량</th><th class="n">원가+배송 (USD)</th><th class="n">환율</th><th class="n">견적 (원)</th><th>페이지</th></tr></thead><tbody id="qrows"></tbody></table></div>
+  </div>
+  <div class="card" id="pcbCard"><h2>PCB · 부품 견적 (JLC)</h2>
+    <p class="muted">2026-12-08 승인된 PCB · 전자 부품 · 스텐실 권한으로 실제 원가를 받아 봅니다(사장님 계정만, 주문은 만들지 않음). 처음 몇 번은 JLC 가 주는 답이 맞게 읽히는지 '받은 답 그대로'를 함께 봐 주세요. 맞으면 위 설정에서 'PCB 즉시 견적'을 켭니다.</p>
+    <form id="pcbF"><div class="grid">
+      <label style="grid-column:1/-1">거버 파일 (zip)<input type="file" name="file" accept=".zip,.rar,.7z"></label>
+      <label>층수<select name="layer"><option>1</option><option selected>2</option><option>4</option><option>6</option></select></label>
+      <label>가로 (mm)<input name="width" type="number" min="5" max="600" value="100"></label>
+      <label>세로 (mm)<input name="length" type="number" min="5" max="600" value="100"></label>
+      <label>수량<input name="qty" type="number" min="1" max="10000" value="5"></label>
+      <label>두께 (mm)<select name="thickness"><option>0.6</option><option>0.8</option><option>1.0</option><option>1.2</option><option selected>1.6</option><option>2.0</option></select></label>
+    </div>
+    <details style="margin-top:8px"><summary class="muted">고급 — JLC 에 함께 보낼 값 (JSON)</summary><textarea name="extra" rows="3" style="width:100%" placeholder='예: {"pcbParam":{"pcbColor":1},"smtStencilParam":{"stencilQty":1}}'></textarea><p class="muted">색 · 표면 처리 같은 값은 JLC 숫자 코드라 확인된 것만 넣어 주세요. 배송지는 'JLC 자동 주문' 카드의 받는 곳을 씁니다.</p></details>
+    <div class="row" style="margin-top:12px"><button class="btn pri">원가 받아 보기</button><span class="muted" id="pcbMsg" role="status"></span></div></form>
+    <div id="pcbRes" style="margin-top:10px"></div>
+    <h3 style="margin-top:22px;font-size:16px">전자 부품 단가 · 재고 (LCSC 번호)</h3>
+    <form id="ptF" class="row" style="align-items:flex-end"><label style="flex:3">부품 번호 (쉼표 · 줄바꿈으로 여러 개)<input name="codes" placeholder="예: C25804, C2286" autocomplete="off"></label><label>수량<input name="qty" type="number" min="1" value="100" style="width:90px"></label><button class="btn pri">조회</button><span class="muted" id="ptMsg" role="status"></span></form>
+    <div id="ptRes" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:18px"><button class="btn" type="button" id="stBtn">스텐실 단가표 보기</button><span class="muted" id="stMsg"></span></div>
+    <pre id="stOut" style="margin-top:8px;max-height:300px;overflow:auto;background:#f4f5f7;padding:12px;font-size:12px;white-space:pre-wrap" hidden></pre>
   </div>
   <div class="card"><h2>JLC 3D 주문 목록</h2><p class="muted">JLC 에 들어간 3D프린팅 주문입니다(읽기만). 3D 권한 심사가 끝나야 보입니다.</p>
     <div class="row" style="margin-bottom:10px"><button class="btn" type="button" id="jord">불러오기</button><span class="muted" id="jordMsg"></span></div>
@@ -820,6 +841,7 @@ section[data-panel="shop"] .tbl input[type=number]{text-align:right}
     <p class="muted">JLC 설명서에 나온 API 주소(예: /overseas/openapi/…)와 보낼 내용(JSON)을 넣고 보내면, 서명을 붙여 JLC 에 보내고 받은 답을 그대로 보여 줍니다. 주문을 만드는 주소는 실제 주문이 생기니 넣지 마세요.</p>
     <form id="jf"><div class="grid" style="grid-template-columns:1fr">
       <label>API 주소<input name="path" placeholder="/..." autocomplete="off"></label>
+      <label>방식<select name="method"><option>POST</option><option>GET</option></select></label>
       <label>보낼 내용 (JSON)<textarea name="body" rows="4">{}</textarea></label>
     </div><div class="row" style="margin-top:12px"><button class="btn pri">보내 보기</button><span class="muted" id="jfMsg" role="status"></span></div></form>
     <pre id="jOut" style="margin-top:12px;max-height:320px;overflow:auto;background:#f4f5f7;padding:12px;font-size:13px;white-space:pre-wrap" hidden></pre>
@@ -1404,11 +1426,11 @@ const qf = $("#qf");
 async function qload(method, body) {
   const r = await fetch("/api/admin/quote", { method: method || "GET", credentials: "same-origin", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({})); if (!j.cfg) { $("#qfMsg").textContent = "서버 저장 공간이 연결되어 있지 않습니다."; return; } QC = { ...j.cfg, fxNow: j.fx && j.fx.rate };
-  for (const k of ["margin", "customs", "ship", "min", "days"]) qf[k].value = j.cfg[k]; qf.fx.value = j.cfg.fx || ""; qf.fxPad.value = j.cfg.fxPad || ""; qf.jlcLow.value = j.cfg.jlcLow || ""; for (const k of ["nylon", "metal", "color", "resin", "eng"]) qf["mg_" + k].value = (j.cfg.mg || {})[k] || ""; qf.on.checked = !!j.cfg.on; qf.own.checked = !!j.cfg.own; qfExample();
+  for (const k of ["margin", "customs", "ship", "min", "days"]) qf[k].value = j.cfg[k]; qf.fx.value = j.cfg.fx || ""; qf.fxPad.value = j.cfg.fxPad || ""; qf.jlcLow.value = j.cfg.jlcLow || ""; for (const k of ["nylon", "metal", "color", "resin", "eng", "pcb"]) qf["mg_" + k].value = (j.cfg.mg || {})[k] || ""; qf.on.checked = !!j.cfg.on; qf.own.checked = !!j.cfg.own; qf.pcb.checked = !!j.cfg.pcb; qfExample();
   $("#qfFx").textContent = `지금 쓰는 환율: 1달러 = ${won(j.fx.rate)}원 (${j.fx.src === "manual" ? "직접 지정" : j.fx.src === "auto" ? "자동, 하루 두 번 갱신" : "예비값"})` + (j.keys ? "" : " · JLC 열쇠가 없어 제휴 생산 견적은 나오지 않습니다.");
   if (method === "PUT") $("#qfMsg").textContent = "저장했습니다. 바로 반영됩니다.";
 }
-qf.addEventListener("submit", (e) => { e.preventDefault(); qload("PUT", { on: qf.on.checked, own: qf.own.checked, margin: qf.margin.value, customs: qf.customs.value, ship: qf.ship.value, min: qf.min.value, fx: qf.fx.value, fxPad: qf.fxPad.value, days: qf.days.value, jlcLow: qf.jlcLow.value, mg: Object.fromEntries(["nylon", "metal", "color", "resin", "eng"].map((k) => [k, qf["mg_" + k].value])) }); });
+qf.addEventListener("submit", (e) => { e.preventDefault(); qload("PUT", { on: qf.on.checked, own: qf.own.checked, pcb: qf.pcb.checked, margin: qf.margin.value, customs: qf.customs.value, ship: qf.ship.value, min: qf.min.value, fx: qf.fx.value, fxPad: qf.fxPad.value, days: qf.days.value, jlcLow: qf.jlcLow.value, mg: Object.fromEntries(["nylon", "metal", "color", "resin", "eng", "pcb"].map((k) => [k, qf["mg_" + k].value])) }); });
 // 지금 칸에 적힌 값으로 예시 계산 (서버 공식과 같음): 원가 10달러 + 배송 5달러, 관세는 JLC 가 따로 안 받는 경우
 function qfExample() {
   const fx0 = (QC && QC.fxNow) || 0, m = Math.max(1.5, +qf.margin.value || 1.5), cu = +qf.customs.value || 0, pad = +qf.fxPad.value || 0, min = +qf.min.value || 0;
@@ -1429,12 +1451,34 @@ $("#jord").addEventListener("click", async () => {
   $("#jordOut").hidden = false; $("#jordOut").textContent = JSON.stringify(j.data ?? j, null, 2);
 });
 document.querySelectorAll("[data-tab=quote]").forEach((b) => b.addEventListener("click", () => qload()));
+// ── PCB · 부품 견적 (JLC, 사장님만) ─────────────────────────
+const rawBox = (o, t = "받은 답 그대로") => `<details style="margin-top:6px"><summary class="muted">${t}</summary><pre style="max-height:300px;overflow:auto;background:#f4f5f7;padding:10px;font-size:12px;white-space:pre-wrap">${esc(JSON.stringify(o, null, 2))}</pre></details>`;
+const jWhy = (j) => j.msg || (j.error === "keys" ? "JLC 열쇠가 없습니다." : j.http === 403 || j.code === 403 ? "JLC 권한 없음 — 앱에 이 권한이 붙었는지 확인해 주세요." : "JLC 가 거절했습니다.") + (j.trace ? ` (추적 번호 ${j.trace})` : "");
+async function pcbQuote(f, msgEl) { // 거버 올리기 → 가격. 관리자 카드 · 원가표 줄이 함께 쓴다
+  const file = f.file.files[0]; if (!file) { msgEl.textContent = "거버 zip 파일을 골라 주세요."; return null; }
+  let extra; try { extra = f.extra && f.extra.value.trim() ? JSON.parse(f.extra.value) : undefined; } catch (e) { msgEl.textContent = "고급 값이 JSON 형식이 아닙니다."; return null; }
+  msgEl.textContent = "JLC 에 올리는 중…"; const fd = new FormData(); fd.append("file", file);
+  const up = await jlcFetch("/api/admin/pcb", null, fd); if (!up.ok) { msgEl.textContent = jWhy(up); return { err: up }; }
+  msgEl.textContent = "가격 받는 중…";
+  const q = await jlcFetch("/api/admin/pcb", { op: "calc", fileKey: up.key, layer: f.layer.value, width: f.width.value, length: f.length.value, qty: f.qty.value, thickness: f.thickness.value, extra });
+  msgEl.textContent = q.ok ? (q.usd > 0 ? "받았습니다." : "답은 왔는데 가격 칸을 못 찾았습니다 — 아래 '받은 답 그대로'를 확인해 주세요.") : jWhy(q); return q;
+}
+$("#pcbF").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target, q = await pcbQuote(f, $("#pcbMsg")); if (!q) return;
+  const n = +f.qty.value || 1;
+  $("#pcbRes").innerHTML = q.ok && q.usd > 0 ? `<p>기판 ${n}장: <b>$${q.usd}</b> + 배송 ${q.ship != null ? "$" + q.ship : "(못 찾음 → 예비 배송비)"} → 관부가세 ${q.customs}% · 환율 ${won(q.rate)}원 → <b>원가 ${won(q.cost)}원</b> (장당 ${won(Math.round(q.cost / n))}원)${q.days ? ` · 제작 ${esc(q.days)}` : ""}<br>손님 가격(마진 포함): <b class="good">${won(q.cust)}원</b></p>` + rawBox(q.raw) + rawBox(q.sent, "보낸 값")
+    : rawBox(q.ok ? q.raw : q.err || q, "받은 답 그대로") + (q.sent ? rawBox(q.sent, "보낸 값") : ""); });
+function partsTable(j) { return `<div class="scroll"><table><thead><tr><th>번호</th><th>이름 · 모델</th><th class="n">재고</th><th class="n">개당 (USD, ${j.qty}개 기준)</th><th>수량별 단가</th></tr></thead><tbody>${j.rows.map((r) => `<tr><td><code>${esc(r.code)}</code></td><td>${esc(r.name)}${r.model ? `<br><span class="muted">${esc(r.brand)} ${esc(r.model)}</span>` : ""}</td><td class="n">${Number.isFinite(r.stock) ? won(r.stock) : "-"}</td><td class="n">${r.usd != null ? "$" + r.usd : "-"}</td><td class="muted">${r.tiers.slice(0, 6).map((t) => `${t.min}+ $${t.usd}`).join(" · ")}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">찾은 부품이 없습니다.</td></tr>'}</tbody></table></div>`; }
+$("#ptF").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; $("#ptMsg").textContent = "조회 중…";
+  const j = await jlcFetch("/api/admin/parts", { codes: f.codes.value, qty: f.qty.value }); $("#ptMsg").textContent = j.ok ? `${j.rows.length}개` : jWhy(j);
+  $("#ptRes").innerHTML = j.ok ? partsTable(j) + rawBox(j.raw) : ""; });
+$("#stBtn").addEventListener("click", async () => { $("#stMsg").textContent = "불러오는 중…"; const j = await jlcFetch("/api/admin/pcb", { op: "stencil" });
+  $("#stMsg").textContent = j.ok ? "" : jWhy(j); $("#stOut").hidden = false; $("#stOut").textContent = JSON.stringify(j.raw ?? j, null, 2); });
 // ── JLC 연결 확인 ──────────────────────────────────────────
 $("#jf").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; let body;
   try { body = JSON.parse(f.body.value || "{}"); } catch (x) { $("#jfMsg").textContent = "보낼 내용이 JSON 형식이 아닙니다."; return; }
   if (/create|order\/submit|pay/i.test(f.path.value) && !confirm("주문을 만드는 주소처럼 보입니다. 실제 주문이 생길 수 있습니다. 그래도 보낼까요?")) return;
   $("#jfMsg").textContent = "보내는 중…";
-  const r = await fetch("/api/admin/jlc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: f.path.value.trim(), body }) });
+  const r = await fetch("/api/admin/jlc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: f.path.value.trim(), body, method: f.method.value }) });
   const j = await r.json().catch(() => ({ error: "답을 읽지 못했습니다." }));
   $("#jfMsg").textContent = j.error ? j.error : `JLC 응답 ${j.status}` + (j.status === 401 ? " (서명 또는 열쇠가 맞지 않음)" : j.status === 403 ? " (권한 없음 · 심사 중이거나 IP 제한)" : "") + (j.trace ? ` · 추적 번호 ${j.trace}` : "");
   $("#jOut").hidden = false; $("#jOut").textContent = JSON.stringify(j.data ?? j, null, 2); });
@@ -2155,8 +2199,30 @@ function pcLine(l = {}) { const k = l.kind || "item", [t, la, lb] = PCK[k], d = 
   d.innerHTML = `<span class="tag" style="min-width:7em;text-align:center">${t}</span><label style="flex:2">항목<input class="pn" value="${esc(l.name || "")}" placeholder="${k === "print" ? "예: 본체 PLA" : k === "jlc" ? "예: 갓 나일론 MJF" : "예: LED 모듈 · 상자"}"></label><label>${la}<input class="pa" type="number" step="0.01" min="0" value="${l.a || ""}" style="width:110px"></label>${lb ? `<label>${lb}<input class="pb" type="number" step="0.01" min="0" value="${l.b || ""}" style="width:110px"></label>` : ""}<label>수량<input class="pq" type="number" min="1" value="${l.qty || 1}" style="width:70px"></label><b class="pv n" style="min-width:7em;text-align:right"></b><button class="btn sm" type="button">빼기</button>`;
   d.dataset.nd = l.nd ? 1 : ""; d.dataset.src = l.src || "";
   d.querySelector("button").addEventListener("click", () => { d.nextElementSibling?.classList.contains("jlc-pan") && d.nextElementSibling.remove(); d.remove(); pcCalc(); }); d.addEventListener("input", pcCalc); $("#pcLines").appendChild(d);
+  if (k === "item") { const b = document.createElement("button"); b.type = "button"; b.className = "btn sm"; b.textContent = "부품 번호로 단가"; b.title = "LCSC 전자 부품 번호로 JLC 단가를 불러옵니다"; b.addEventListener("click", () => partFill(d)); d.insertBefore(b, d.querySelector(".pv")); }
   if (k === "jlc") { const b = document.createElement("button"); b.type = "button"; b.className = "btn sm pri"; b.textContent = "모델로 자동 계산"; b.addEventListener("click", () => jlcPanel(d)); d.insertBefore(b, d.querySelector(".pv"));
+    const pb = document.createElement("button"); pb.type = "button"; pb.className = "btn sm"; pb.textContent = "거버로 PCB 원가"; pb.addEventListener("click", () => pcbPanel(d)); d.insertBefore(pb, d.querySelector(".pv"));
     if (l.src) { const m = document.createElement("small"); m.className = "muted jlc-src"; m.style.flexBasis = "100%"; m.textContent = "JLC 자동: " + l.src; d.appendChild(m); } } }
+// ── PCB 기판 원가: 거버 zip → JLC 가격(마진 없음) → 장당 원가 · 배송비를 줄에 채움 ──
+function pcbPanel(line) {
+  const old = line.nextElementSibling; if (old && old.classList.contains("jlc-pan")) { old.replaceWith(); return; }
+  const pan = document.createElement("form"); pan.className = "jlc-pan note"; pan.style.margin = "6px 0 10px";
+  pan.innerHTML = `<div class="row" style="align-items:flex-end;flex-wrap:wrap"><label style="flex:2">거버 파일 (zip)<input type="file" name="file" accept=".zip,.rar,.7z"></label><label>층수<select name="layer"><option>1</option><option selected>2</option><option>4</option><option>6</option></select></label><label>가로 mm<input name="width" type="number" value="100" style="width:80px"></label><label>세로 mm<input name="length" type="number" value="100" style="width:80px"></label><label>한 번에 맡길 장수<input name="qty" type="number" value="${+$("#pcBatch").value || 10}" style="width:90px"></label><label>두께<select name="thickness"><option>0.8</option><option>1.0</option><option>1.2</option><option selected>1.6</option></select></label><button class="btn pri">JLC 원가 받기</button></div><p class="muted jm" style="margin:8px 0 0">거버를 JLC 에 올려 맡길 장수만큼의 실제 원가를 받고, 장당 값을 이 줄에 넣습니다(주문은 되지 않습니다).</p>`;
+  line.after(pan);
+  pan.addEventListener("submit", async (e) => { e.preventDefault(); const msg = pan.querySelector(".jm"), q = await pcbQuote(pan, msg); if (!q || !q.ok || !(q.usd > 0)) return;
+    const n = Math.max(1, +pan.qty.value || 1), nm = line.querySelector(".pn"); if (!nm.value) nm.value = `PCB ${pan.layer.value}층 ${pan.width.value}×${pan.length.value}`;
+    line.querySelector(".pa").value = Math.round(q.usd / n * 100) / 100; const b = line.querySelector(".pb"); if (b && q.ship != null) b.value = Math.round(q.ship / n * 100) / 100;
+    line.dataset.src = `PCB 거버 · ${n}장 기준 $${q.usd}${q.ship != null ? " + 배송 $" + q.ship : ""}`; msg.textContent = `넣었습니다: 장당 $${line.querySelector(".pa").value}. 저장을 눌러 주세요.`; pcCalc(); });
+}
+// 전자 부품: LCSC 번호 → 수량 기준 개당 USD → 관부가세 · 환율을 붙인 원화를 '부품' 줄에 넣음
+async function partFill(line) {
+  const code = prompt("LCSC 부품 번호 (예: C25804)"); if (!code) return;
+  const n = Math.max(1, +prompt("한 번에 살 개수 (수량별 단가가 달라요)", String((+$("#pcBatch").value || 10) * (+line.querySelector(".pq").value || 1))) || 1);
+  const j = await jlcFetch("/api/admin/parts", { codes: code, qty: n }), r = j.ok && j.rows[0];
+  if (!r || r.usd == null) { alert(j.ok ? "부품은 찾았지만 가격을 못 읽었습니다. 즉시 견적 탭 'PCB · 부품 견적' 카드에서 받은 답을 확인해 주세요." : jWhy(j)); return; }
+  const fx = PC.fx || 1450, krw = Math.round(r.usd * (1 + (PC.customs || 0) / 100) * fx);
+  line.querySelector(".pn").value = `${r.code} ${r.name || r.model}`.slice(0, 80); line.querySelector(".pa").value = krw;
+  line.dataset.src = `LCSC ${r.code} · ${n}개 기준 $${r.usd} → 관부가세 ${PC.customs || 0}% · 환율 ${won(fx)}원${Number.isFinite(r.stock) ? " · 재고 " + won(r.stock) : ""}`; pcCalc(); }
 // ── 외주(JLC) 원가 자동 계산: 모델 파일 → JLC 소재별 단가표 → 고른 소재 · 수량의 실제 원가(마진 없음)를 줄에 채움 ──
 async function jlcFetch(u, body, form) { const r = await fetch(u, { method: "POST", credentials: "same-origin", ...(form ? { body: form } : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) }); return r.json().catch(() => ({ error: "net" })); }
 async function jlcPanel(line) {
