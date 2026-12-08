@@ -66,7 +66,7 @@ export function buildShop({ ROOT, DIST, site }) {
 
   // 화면 스크립트용 가벼운 목록 (장바구니 · 주문서에서 이름 · 사진을 찾는다)
   const lite = {};
-  for (const p of A) lite[p.sku] = { b: "adeuk", n: p.name, s: p.slug, i: p.photos[0] ? p.photos[0].f + "-640.webp" : "", c: p.colors };
+  for (const p of A) lite[p.sku] = { b: "adeuk", n: p.name, s: p.slug, i: p.photos[0] ? p.photos[0].f + "-640.webp" : "", c: p.colors, ...(p.sci ? { sc: p.sci } : {}) }; // sc = 학명 (관리자 상품 표)
   for (const p of O) lite[p.sku] = { b: "ondeung", n: p.name, s: p.slug, i: p.photo, c: [] };
   for (const b of PB) for (const p of b.items) lite[p.sku] = { b: b.k, bn: b.name, n: p.name, s: p.slug, i: p.photo || "", c: p.colors }; // 입점 브랜드
   mkdirSync(join(DIST, "shop"), { recursive: true });
