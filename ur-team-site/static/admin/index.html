@@ -1983,10 +1983,10 @@ $("#shRows").addEventListener("click", async (e) => {
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: tr.dataset.shid, status: tr.querySelector(".shs").value, carrier: tr.querySelector(".shc").value, track: tr.querySelector(".sht").value }) });
   const j = await r.json().catch(() => ({})); b.textContent = !j.ok ? "실패" : j.sms === "sent" ? "저장 · 알림 보냄" : j.sms === "fail" ? "저장 (알림 실패)" : "저장됨";
   if (j.ok) { const i = SH.orders.findIndex((o) => o.id === j.order.id); if (i >= 0) SH.orders[i] = j.order; setTimeout(drawShop, 1400); } });
-// 2026-12-07 사장님이 확인한 아득 판매가 (원, 부가세 포함). 판매 켜기 · 재고는 그대로 둔다.
+// 2026-12-07 사장님이 확인한 아득 판매가 (원, 부가세 포함). GG 140% 는 2026-12-08 394,300 으로 다시 확정. 판매 켜기 · 재고는 그대로 둔다.
 const SP_FIX = { "ADEUK-DN-v3-3": 52400, "ADEUK-MM-v5-1": 74200, "ADEUK-CA-v1-6": 71500, "ADEUK-CA-v1-6-140": 152600, "ADEUK-AK-v1-5": 85900, "ADEUK-AK-v1-5-140": 150800,
   "ADEUK-ST-v12": 84600, "ADEUK-QZ-v1-5": 90700, "ADEUK-QZ-v1-5-140": 175800, "ADEUK-DP-v4-4": 155100, "ADEUK-TC-v2-4": 158900, "ADEUK-TC-v2-4-140": 354400,
-  "ADEUK-GG-v1-6": 162700, "ADEUK-GG-v1-6-140": 311600, "ADEUK-TX-rev6-7": 168500, "ADEUK-BQ-v12": 196000, "ADEUK-BR-v12": 251300,
+  "ADEUK-GG-v1-6": 162700, "ADEUK-GG-v1-6-140": 394300, "ADEUK-TX-rev6-7": 168500, "ADEUK-BQ-v12": 196000, "ADEUK-BR-v12": 251300,
   "ADEUK-TR-v0-9-3": 261400, "ADEUK-TR-v0-9-3-140": 574500 };
 $("#spBulk").addEventListener("click", async () => { const m = $("#spBulkMsg");
   const ch = Object.entries(SP_FIX).map(([sku, v]) => [SH.products.find((p) => p.sku === sku), v]).filter(([p, v]) => p && (p.price !== v || p.priceAuto));
