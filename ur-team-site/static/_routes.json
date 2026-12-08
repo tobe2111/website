@@ -25,6 +25,7 @@
     "/3d-printing/metal/*",
     "/3d-printing/nylon/*",
     "/3d-printing/price/*",
+    "/3d-printing/pcb/*",
     "/3d-printing/price-compare/*",
     "/3d-printing/prototype/*",
     "/3d-printing/small-batch/*",

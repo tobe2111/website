@@ -169,7 +169,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -343,7 +343,7 @@ async function admin(req, env, url) {
       o.on = !!b.on; o.margin = Math.max(1.5, Math.min(10, +b.margin || 1.5)); o.customs = Math.max(0, Math.min(100, +b.customs || 0));
       o.ship = Math.max(0, Math.min(1000, +b.ship || 0)); o.min = Math.max(0, Math.min(1e7, Math.round(+b.min || 0))); o.fx = Math.max(0, Math.min(5000, +b.fx || 0));
       o.days = String(b.days || QDEF.days).slice(0, 20); o.fxPad = Math.max(0, Math.min(10, +b.fxPad || 0)); o.jlcBase = Math.max(0, Math.min(1e6, +b.jlcBase || 0)); o.jlcLow = Math.max(0, Math.min(1e5, +b.jlcLow || 50));
-      o.own = b.own === true;
+      o.own = b.own === true; o.pcb = b.pcb === true;
       o.mg = {}; for (const k of MG_KEYS) { const v = +((b.mg || {})[k]) || 0; if (v > 0) o.mg[k] = Math.max(1.5, Math.min(10, v)); }
       await kv.put("admin:quote", JSON.stringify(o));
     }
@@ -391,6 +391,10 @@ async function admin(req, env, url) {
     if (!jp.ok) return J({ error: "price", ...(jp.why || { msg: jp.msg }) });
     return J({ ok: true, ...(await jlcCostKrw(env, jp, qty)) });
   }
+  if (p === "/api/admin/pcb" && req.method === "POST") return J(await pcbAdmin(req, env)); // PCB · 스텐실: 거버 올리기 · 실제 원가(마진 없음) · 단가표 · 주문 조회
+  if (p === "/api/admin/parts" && req.method === "POST") { // 전자 부품(LCSC 번호) 단가 · 재고
+    const b = await req.json().catch(() => ({})); return J(await partsLookup(env, b.codes, b.qty));
+  }
   if (p === "/api/admin/brands") { // 브랜드 목록 (온등 · 아득 + 새 브랜드) — 원가표 · 보관함이 함께 쓴다
     if (!kv) return J({ list: BRAND_DEF });
     if (req.method === "PUT") { const b = await req.json().catch(() => ({}));
@@ -404,7 +408,7 @@ async function admin(req, env, url) {
     if (!b.path) return J({ configured: ready, base: jlcBase(env) });
     if (!ready) return J({ configured: false, error: "Cloudflare 에 JLC_APP_ID · JLC_ACCESS_KEY · JLC_SECRET_KEY 가 없습니다." });
     if (!/^\/[\w\/.?=&-]{1,200}$/.test(b.path)) return J({ error: "주소 형식이 맞지 않습니다." });
-    try { return J(await jlc(env, b.path, b.body ?? {})); } catch (e) { return J({ error: String(e && e.message || e) }); }
+    try { return J(await jlc(env, b.path, b.body ?? {}, b.method === "GET" ? "GET" : "POST")); } catch (e) { return J({ error: String(e && e.message || e) }); }
   }
   if (p === "/api/admin/jlcorder") return jlcOrderApi(req, env, store(env));
   if (p === "/api/admin/vendors") return venAdmin(req, env); // 출력소 입점 목록 · 멈추기 · 알림톡 코드 [ven]
@@ -563,10 +567,79 @@ async function jlc(env, path, body, method = "POST") {
 // 고객에게는 JLC 이름 · 달러 원가를 보내지 않는다. 마진은 1.5배 밑으로 내려가지 않는다.
 const TDP = { upload: "/overseas/openapi/tdp/api/upload", result: "/overseas/openapi/tdp/api/file/result", price: "/overseas/openapi/tdp/api/calculate",
   orders: "/overseas/openapi/tdp/api/order/list", detail: "/overseas/openapi/tdp/api/order/detail", progress: "/overseas/openapi/tdp/api/order/process", create: "/overseas/openapi/tdp/api/order/create" };
-const QDEF = { on: false, margin: 1.5, customs: 18, ship: 25, min: 10000, fx: 0, days: "10~18", jlcBase: 0, fxPad: 2, jlcLow: 50, mg: {}, own: false }; // own: 손님 견적에 유어팀 직접 출력 가격도 보이기 (2026-12-07 사용자: 끔 — 모든 견적을 JLC 가격으로)
+// ── PCB · 스텐실 · 전자 부품 (2026-12-08 권한 승인) ─────────────────────
+// 주소는 JLC Java SDK 를 분석한 공개 코드(i2cjak/jlcpcb_api) 기준. 응답 모양은 실제 답을 보고 pcbCalc · partsLookup 의 pick 만 고치면 된다.
+// 주문 만들기(/pcb/create)는 실제 돈이 나가므로 여기서 만들지 않는다(사장님 허락 전).
+const PCBAPI = { upload: "/overseas/openapi/pcb/uploadGerber", calc: "/overseas/openapi/pcb/calculate", stencil: "/overseas/openapi/pcb/getSteelPriceConfig",
+  detail: "/overseas/openapi/pcb/order/detail", wip: "/overseas/openapi/pcb/wip/get", parts: "/overseas/openapi/component/getComponentDetailByCode" };
+const numOr = (v, d, lo, hi) => { const n = +v; return Number.isFinite(n) && n > 0 ? Math.min(hi, Math.max(lo, n)) : d; };
+// 손님 · 관리자 입력 → pcbParam (층수 · 가로 · 세로 mm · 수량 · 두께 mm). 그 밖의 값은 JLC 기본값을 쓴다
+const pcbSpec = (b) => ({ layer: [1, 2, 4, 6].includes(+b.layer) ? +b.layer : 2, width: numOr(b.width, 100, 5, 600), length: numOr(b.length, 100, 5, 600),
+  qty: Math.round(numOr(b.qty, 5, 1, 10000)), thickness: [0.6, 0.8, 1.0, 1.2, 1.6, 2.0].includes(+b.thickness) ? +b.thickness : 1.6 });
+async function pcbUpload(env, file, name) {
+  const r = await jlc(env, PCBAPI.upload, { file, name: name.slice(0, 80), meta: {} }), dd = dataOf(r), msg = r && r.data && r.data.message;
+  const key = (typeof dd === "string" || typeof dd === "number") ? dd : pick(dd || {}, /fileKey|fileStoreId|key|fileId|accessId/i) ?? (/^[\w-]{8,}$/.test(String(msg || "")) && !/success/i.test(msg) ? msg : null);
+  return key && okOf(r) ? { ok: true, key: String(key) } : { ok: false, why: jlcWhy(r), raw: r && r.data };
+}
+// 가격 계산. extra = 관리자가 넣는 JSON(orderType · pcbParam 추가 값 · smtStencilParam · 배송지 등) — 값의 뜻이 확인되면 기본값으로 옮긴다
+async function pcbCalc(env, o, extra) {
+  const kv = store(env), ship = (kv && (await kv.get("jlc:ship", "json").catch(() => null))) || {};
+  const { fileKey, layer, width, length, qty, thickness } = o, ex = extra && typeof extra === "object" ? extra : {};
+  const body = { orderType: 1, fileKey, country: ship.country || "KR", postCode: ship.postcode || ship.postCode || undefined, city: ship.city || undefined, ...ex,
+    pcbParam: { layer, width, length, qty, thickness, ...(ex.pcbParam || {}) } };
+  const r = await jlc(env, PCBAPI.calc, body), d = dataOf(r);
+  if (!okOf(r) || !d) return { ok: false, why: jlcWhy(r), raw: r && r.data, body };
+  // 값 찾기: 합계 → 아니면 기판값 + 스텐실값. 배송은 가장 싼 것
+  const usd = +(pick(d, /^(totalPrice|totalMoney|totalAmount|orderAmount|orderTotalPrice|goodsTotalPrice)$/i) ?? 0) || ((+(pick(d, /^(pcbPrice|pcbTotalPrice|pcbMoney|price)$/i) ?? 0)) + (+(pick(d, /^(steelPrice|stencilPrice|smtStencilPrice)$/i) ?? 0)));
+  const sl = findList(d, /express|ship|freight|logistics/i), ships = (sl || []).map((x) => +(pick(x, /^(expressPrice|shippingPrice|freight|shipPrice|price|money|totalPrice)$/i) ?? NaN)).filter((n) => n >= 0);
+  const shipUsd = ships.length ? Math.min(...ships) : +(pick(d, /^(expressPrice|shippingPrice|freight|shipFee|shippingFee)$/i) ?? NaN);
+  const days = pick(d, /^(buildTime|achieveDate|deliveryDays|productionDays|leadTime)$/i);
+  return { ok: true, usd: Math.round(usd * 100) / 100, ship: Number.isFinite(shipUsd) ? shipUsd : undefined, days: days != null ? String(days) : "", raw: d, body };
+}
+async function pcbAdmin(req, env) {
+  if (!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY)) return { error: "keys", msg: "JLC 열쇠가 없습니다." };
+  if ((req.headers.get("content-type") || "").includes("multipart")) { // 거버 zip 올리기
+    const f = await req.formData().catch(() => null), file = f && f.get("file");
+    if (!(file instanceof Blob) || !file.size) return { error: "file", msg: "파일을 찾지 못했습니다." };
+    if (file.size > 20 * 1024 * 1024) return { error: "big", msg: "20MB 가 넘는 파일은 올릴 수 없습니다." };
+    const up = await pcbUpload(env, file, String(file.name || "gerber.zip"));
+    return up.ok ? { ok: true, key: up.key } : { error: "upload", ...up.why, raw: up.raw };
+  }
+  const b = await req.json().catch(() => ({}));
+  if (b.op === "calc") {
+    if (!b.fileKey) return { error: "file", msg: "먼저 거버 파일을 올려 주세요." };
+    const q = await pcbCalc(env, { fileKey: String(b.fileKey), ...pcbSpec(b) }, b.extra);
+    if (!q.ok) return { error: "jlc", ...(q.why || {}), raw: q.raw, sent: q.body };
+    const cfg = await quoteCfg(env), { rate } = await fxRate(env, cfg);
+    return { ok: true, usd: q.usd, ship: q.ship, days: q.days, rate, cost: q.usd > 0 ? Math.round(((q.usd + (q.ship ?? cfg.ship)) * (1 + cfg.customs / 100)) * rate) : 0,
+      cust: q.usd > 0 ? custKrw(cfg, { usd: q.usd, ship: q.ship, tech: "PCB" }, rate) : 0, customs: cfg.customs, raw: q.raw, sent: q.body };
+  }
+  if (b.op === "stencil") { const r = await jlc(env, PCBAPI.stencil, null, "GET"); return okOf(r) ? { ok: true, raw: dataOf(r) } : { error: "jlc", ...jlcWhy(r) }; }
+  if (b.op === "detail") { const r = await jlc(env, PCBAPI.detail, { batchNum: String(b.batchNum || "") }); return okOf(r) ? { ok: true, raw: dataOf(r) } : { error: "jlc", ...jlcWhy(r) }; }
+  if (b.op === "wip") { const r = await jlc(env, PCBAPI.wip, { orderUUID: String(b.orderUUID || "") }); return okOf(r) ? { ok: true, raw: dataOf(r) } : { error: "jlc", ...jlcWhy(r) }; }
+  return { error: "op" };
+}
+// LCSC 부품 번호(C1234 …) → 이름 · 재고 · 수량별 단가. qty 에 맞는 개당 값(usd)도 골라 준다
+async function partsLookup(env, codes, qty) {
+  if (!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY)) return { error: "keys", msg: "JLC 열쇠가 없습니다." };
+  const list = [...new Set((Array.isArray(codes) ? codes : String(codes || "").split(/[\s,]+/)).map((c) => String(c).trim().toUpperCase()).filter((c) => /^C\d{1,10}$/.test(c)))].slice(0, 50);
+  if (!list.length) return { error: "codes", msg: "C 로 시작하는 부품 번호(예: C25804)를 넣어 주세요." };
+  const r = await jlc(env, PCBAPI.parts, { componentCodes: list }), d = dataOf(r);
+  if (!okOf(r)) return { error: "jlc", ...jlcWhy(r) };
+  const q = Math.max(1, Math.round(+qty || 1)), arr = Array.isArray(d) ? d : findList(d, /code/i) || [];
+  const rows = arr.map((x) => {
+    const tl = findList(x, /price/i) || [], tiers = tl.map((t) => ({ min: +(pick(t, /^(startNumber|startQty|minQty|min|qty|ladder|number)$/i) ?? 1) || 1, usd: +(pick(t, /^(productPrice|unitPrice|price|usdPrice)$/i) ?? NaN) })).filter((t) => t.usd >= 0).sort((a, b) => a.min - b.min);
+    const one = tiers.filter((t) => t.min <= q).pop() || tiers[0], flat = +(pick(x, /^(price|unitPrice|productPrice)$/i) ?? NaN);
+    return { code: String(pick(x, /^(componentCode|lcscPart|lcscCode|productCode|code)$/i) ?? ""), name: String(pick(x, /^(componentName|productName|describe|description|name)$/i) ?? ""),
+      model: String(pick(x, /^(componentModel|componentModelEn|mpn|manufacturerPartNumber|model)$/i) ?? ""), brand: String(pick(x, /^(componentBrand|brandName|manufacturer|brand)$/i) ?? ""),
+      stock: +(pick(x, /^(stockCount|stock|stockNumber|inventory|qty)$/i) ?? NaN), tiers, usd: one ? one.usd : (Number.isFinite(flat) ? flat : null) };
+  });
+  return { ok: true, qty: q, rows, raw: d };
+}
+const QDEF = { on: false, margin: 1.5, customs: 18, ship: 25, min: 10000, fx: 0, days: "10~18", jlcBase: 0, fxPad: 2, jlcLow: 50, mg: {}, own: false, pcb: false }; // pcb: 손님 PCB 즉시 견적 (기본 꺼짐 — 관리자 카드로 실제 가격을 확인한 뒤 켠다) // own: 손님 견적에 유어팀 직접 출력 가격도 보이기 (2026-12-07 사용자: 끔 — 모든 견적을 JLC 가격으로)
 // 소재별 마진: 방식(materialTechnicsName) → 묶음. 비워 두면 기본 마진. 모두 최소 1.5배(사용자 결정)
-const MG_GROUP = [[/^(SLS|MJF)/i, "nylon"], [/^(SLM|BJ)/i, "metal"], [/^WJP/i, "color"], [/^SLA/i, "resin"], [/^FDM/i, "eng"]];
-const MG_KEYS = ["nylon", "metal", "color", "resin", "eng"];
+const MG_GROUP = [[/^(SLS|MJF)/i, "nylon"], [/^(SLM|BJ)/i, "metal"], [/^WJP/i, "color"], [/^SLA/i, "resin"], [/^FDM/i, "eng"], [/^PCB/i, "pcb"]];
+const MG_KEYS = ["nylon", "metal", "color", "resin", "eng", "pcb"];
 const mgOf = (cfg, tech) => { const g = (MG_GROUP.find(([re]) => re.test(String(tech || ""))) || [])[1], v = g && cfg.mg ? +cfg.mg[g] : 0; return v >= 1.5 ? v : cfg.margin; };
 const custKrw = (cfg, jp, rate) => toKrw(jp.usd, jp.ship ?? cfg.ship, { ...cfg, customs: jp.dutyIn ? 0 : cfg.customs, margin: mgOf(cfg, jp.tech) }, rate);
 async function quoteCfg(env) {
@@ -841,8 +914,20 @@ async function jlcBalance(env) {
 const QJ = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 async function quote(req, env, url) {
   const p = url.pathname, cfg = await quoteCfg(env), keys = !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
-  if (p === "/api/quote/status") return QJ({ on: cfg.on && keys, days: cfg.days, own: !!cfg.own || !(cfg.on && keys) }); // JLC 가 꺼져 있으면 유어팀 가격으로 대신
+  if (p === "/api/quote/status") return QJ({ on: cfg.on && keys, days: cfg.days, own: !!cfg.own || !(cfg.on && keys), pcb: !!(cfg.pcb && keys) }); // JLC 가 꺼져 있으면 유어팀 가격으로 대신
   if (req.method !== "POST") return QJ({ error: "method" }, 405);
+  if (p === "/api/quote/pcb") { // 손님 PCB 즉시 견적 — 관리자가 켜야만 (공장 이름 · 달러 원가는 보내지 않음)
+    if (!(cfg.pcb && keys)) return QJ({ error: "off" }, 503);
+    if (!quoteLimit(req, 12)) return QJ({ error: "busy" }, 429);
+    const f = await req.formData().catch(() => null), file = f && f.get("file");
+    if (!(file instanceof Blob) || !file.size || file.size > 20 * 1024 * 1024) return QJ({ error: "file" }, 400);
+    const up = await pcbUpload(env, file, String(file.name || "gerber.zip"));
+    if (!up.ok) { console.log("pcb upload", JSON.stringify(up.why)); return QJ({ error: "upload" }, 424); }
+    const q = await pcbCalc(env, { fileKey: up.key, ...pcbSpec(Object.fromEntries(f)) });
+    if (!q.ok || !(q.usd > 0)) { console.log("pcb calc", JSON.stringify(q.why || q.raw)); return QJ({ error: "price" }, 424); }
+    const { rate } = await fxRate(env, cfg);
+    return QJ({ ok: true, krw: custKrw(cfg, { usd: q.usd, ship: q.ship, tech: "PCB" }, rate), days: q.days || cfg.days });
+  }
   if (!(cfg.on && keys)) return QJ({ error: "off" }, 503);
   if (p === "/api/quote/upload") {
     if (!quoteLimit(req, 30)) return QJ({ error: "busy" }, 429);

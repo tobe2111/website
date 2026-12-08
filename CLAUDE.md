@@ -61,7 +61,12 @@
   가격 계산은 설명서대로 fileAccessId · fileName · itemName · itemCount · material/color/delivery/model id · **shippingAddress(한국은 taxVat 필수 → 사업자등록번호, Pages 변수 JLC_TAX_ID 로 바꿀 수 있음)**.
   응답 `tdpTotalMoney` + `expressDetailResults` 중 가장 싼 배송(배송비 + 수수료 + DDP 관세) → DDP 면 우리 관부가세 % 생략. 손님 목록은 방식별 몇 개(나일론 · 금속 · 풀컬러 · 투명 레진 · 엔지니어링), 못 만드는 소재 · 일반 FDM · 일반 레진 제외.
   잔액: `GET /overseas/openapi/jpay/customerJpayAccount/getAccountDetail`(GET 도 content-type 필요) → 관리자 한눈에 'JLC 선불 잔액'. 주문 만들기는 사장님 허락 전에는 만들지 않는다(설명서 PDF 는 사용자가 줌).
-- **2026-12-08: PCB · Parts · SMT Stencil 권한도 승인**(사용자 메일 확인) → 이제 5개 모두 승인(3D · Balance 포함). 아직 이 셋을 쓰는 기능은 없다 — 만들 때 같은 앱 열쇠를 쓰는지(앱에 권한을 붙여야 하는지) 먼저 확인하고, 주문 만들기는 3D 와 같이 사람 허락 + 기본 꺼짐 스위치.
+- **2026-12-08: PCB · Parts · SMT Stencil 권한도 승인**(사용자 메일 확인) → 5개 모두 승인. 사용자 '모두 다 해줘' → 만든 것:
+  공식 문서는 로그인 뒤에만 보여서 주소 · 칸 이름은 JLC Java SDK 를 분석한 공개 코드(i2cjak/jlcpcb_api) 기준: `PCBAPI`(uploadGerber · calculate {orderType, fileKey, pcbParam{layer, width, length, qty, thickness …}, smtStencilParam, country …} · getSteelPriceConfig(GET) · order/detail · wip/get · component/getComponentDetailByCode {componentCodes}).
+  **응답 모양은 아직 실제로 확인 못 함** — `pcbCalc` · `partsLookup` 이 여러 이름으로 값을 찾고(pick), 관리자 화면에 '받은 답 그대로'를 같이 보여 준다. 첫 실제 답을 보고 그 둘만 고친다. 색 · 표면 처리 같은 숫자 코드는 모르니 기본값(JLC 기본)만 보낸다.
+  관리자(사장님만): 즉시 견적 탭 'PCB · 부품 견적 (JLC)' 카드(`/api/admin/pcb` 거버 올리기 · op calc/stencil/detail/wip, `/api/admin/parts` LCSC 번호 → 재고 · 수량별 단가), 원가표 외주 줄 '거버로 PCB 원가'(장당 $ · 배송), 부품 줄 '부품 번호로 단가'(원화로), JLC 연결 확인에 GET 선택.
+  손님: `/3d-printing/pcb/`(한국어, `_routes.json` 제외) — 즉시 견적 설정 `cfg.pcb`(**기본 꺼짐**, 관리자 카드로 가격이 맞는지 본 뒤 켬)가 켜져야 거버로 가격(`POST /api/quote/pcb`, 1시간 12번, 마진 `mg.pcb`)이 보이고, 꺼져 있으면 견적 요청만. 주문 만들기(`/pcb/create`)는 만들지 않음.
+  온등 조명 세션("온등 스타일 조명 제작")에 알림을 보냄.
 - 2026-12-07: 사용자가 JLC Access · Secret Key 를 새로 바꿈 → Pages Secret 을 바꾼 뒤에는 **다시 배포해야** 적용된다(그 전까지 401 "signature verify failed"). 확인은 `/api/quote/upload` 에 작은 STL 을 올려 id 가 오는지.
 - **2026-12-07: 쇼핑몰은 하나** — shop.ur-team.com 은 이 저장소(`_worker.js` [shop] 구역)만. 아득 JLC 세션이 만든 `tobe2111/ur-shop` 은 배포하지 않는다.
 - **2026-12-07: JLC 자동 주문 (아득)** — 관리자 쇼핑몰 탭 'JLC 자동 주문' 카드 + 주문의 '공장 주문 준비' → 'JLC 견적 받기' → 'JLC 에 주문 넣기'(`/api/admin/jlcorder`, 사장님만).
