@@ -4666,7 +4666,7 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 /* ── 가격 비교 페이지 첫 화면 (pqh) — 2026-12-08 사장님 확정 시안 '최종 1' 그대로
    제목 | 움직이는 그림 | 소개 → 넓은 업로드 칸 → 01 · 02 · 03. 모서리 각지게, 장식 없이 */
 .pqh { padding: calc(var(--hd) + clamp(20px, 3.4vw, 48px)) 0 clamp(40px, 5vw, 64px); background: #fff; }
-.pqh__top { display: grid; grid-template-columns: auto 240px minmax(0, 1fr); gap: 32px; align-items: end; margin-top: clamp(24px, 3vw, 36px); }
+.pqh__top { display: grid; grid-template-columns: auto 240px minmax(0, 1fr); gap: 32px; align-items: end; margin-top: 8px; }
 .pqh__h { margin: 0; font-size: clamp(40px, 5vw, 64px); line-height: 1.06; font-weight: 800; letter-spacing: -.045em; color: var(--ink); }
 .pqh__ln { display: block; animation: pqhUp .7s var(--ease) both; }
 .pqh__ln--b { color: var(--accent); animation-delay: .1s; }
@@ -4742,10 +4742,19 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 }
 /* 휴대폰: 시안 '최종 1 · 휴대폰' — 제목 → 그림 → 소개 → 업로드(가운데) → 01 · 02 · 03 세로 */
 @media (max-width: 860px) {
-  .pqh__top { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  /* 휴대폰: 업로드 칸이 첫 화면에 보이게 그림은 업로드 아래로 (2026-12-08 확정 2 시안) */
+  .pqh > .wrap { display: flex; flex-direction: column; }
+  .pqh__top { display: contents; }
+  .pqh__h { order: 1; }
+  .pqh__lead { order: 2; }
+  .pqh__drop { order: 3; }
+  .pqh__note { order: 4; }
+  .pqh__mg { order: 5; }
+  .pqh__pts { order: 6; }
+  .pqh__more { order: 7; }
   .pqh__h { font-size: clamp(34px, 10.6vw, 48px); line-height: 1.1; text-align: center; }
   .pqh__ln--k { margin-bottom: 10px; font-size: 14px; }
-  .pqh__mg { width: min(280px, 100%); margin: 22px auto 0; }
+  .pqh__mg { width: min(240px, 100%); margin: 32px auto 0; }
   .pqh__lead { margin: 16px 0 0; font-size: 16px; text-align: center; }
   .pqh__lead-k { font-size: 20px; }
   .pqh__drop { flex-direction: column; align-items: stretch; gap: 12px; padding: 28px 20px 22px; text-align: center; }
