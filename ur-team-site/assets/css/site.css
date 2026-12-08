@@ -4642,6 +4642,18 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 .tl__basis > p { margin-top: 10px; font-size: 13px; color: var(--ink-2); }
 .tl__basis.is-compact { margin-top: 12px; padding: 10px 14px; }
 .tl__basis.is-compact summary { font-size: 14px; }
+/* 견적 창 안의 3D 미리보기 + 파일 정보 (페이지의 3D 화면을 창이 열려 있는 동안 옮겨 온다) */
+.tl__qmodel { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; align-items: center; margin-top: 14px; }
+.tl__qview { position: relative; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: radial-gradient(90% 80% at 50% 40%, #f6f8fb, #dfe4ea); }
+.tl__qview canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
+.tl__qhint { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, .85); white-space: nowrap; font-size: 11px; color: #4a5361; pointer-events: none; z-index: 1; }
+.tl__qside { min-width: 0; }
+.tl__qinfo { margin: 0 0 12px; display: grid; gap: 6px; }
+.tl__qinfo > div { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.tl__qinfo dt { flex: none; font-size: 12.5px; color: var(--muted); }
+.tl__qinfo dd { margin: 0; min-width: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tl__qmodel .tl__qqty { margin: 0; }
+@media (max-width: 420px) { .tl__qmodel { grid-template-columns: 118px minmax(0, 1fr); gap: 12px; } .tl__qinfo dd { font-size: 13px; } }
 @media (max-width: 560px) {
   .cmp-tier__t th, .cmp-tier__t td { padding: 8px 6px; font-size: 13px; }
   .cmp-tier__t tbody th { font-size: 12.5px; word-break: keep-all; }
