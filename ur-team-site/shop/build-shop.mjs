@@ -154,17 +154,21 @@ ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt=
     const L = (slug, n) => (LIFE[slug] || [])[n - 1];
     const by = (slug) => A.find((x) => x.slug === slug);
     const im = (x, cls, lazy = true) => x ? `<img${cls ? ` class="${cls}"` : ""} src="${x.f}-1600.webp" srcset="${x.f}-640.webp 640w, ${x.f}-1600.webp 1600w" sizes="(max-width: 700px) 80vw, 33vw" alt="${esc(x.alt)}" width="${x.w}" height="${x.h}"${lazy ? ' loading="lazy" decoding="async"' : ""}>` : "";
-    const slides = [1, 2, 4, 5, 6].map((n) => L("t-rex", n)).filter(Boolean);
     const row = (slug, title, note, nums, cls) => { const p = by(slug), xs = nums.map((n) => L(slug, n)).filter(Boolean); if (!p || !xs.length) return "";
       return `<section class="axa-row axw${cls ? " " + cls : ""}"><div class="axa-row__h"><h2>${esc(title)}</h2>${note ? `<p>${esc(note)}</p>` : ""}<a href="/shop${aUrl(p)}">자세히 보기 ›</a></div>
 <div class="axa-row__g" style="--n:${xs.length}">${xs.map((x) => `<a href="/shop${aUrl(p)}" class="axa-ph">${im(x)}</a>`).join("")}</div></section>`; };
     const pop = ["t-rex-roaring", "triceratops", "stegosaurus", "giganotosaurus"].map(by).filter(Boolean);
     const tr = by("t-rex-roaring");
-    return `<section class="axa-hero" aria-label="아득 화석 골격 키트"><div class="axa-hero__sl" aria-hidden="true">${slides.map((x, i) => `<img src="${x.f}-1600.webp" srcset="${x.f}-640.webp 640w, ${x.f}-1600.webp 1600w" sizes="100vw" alt="" width="${x.w}" height="${x.h}"${i ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'} style="--i:${i}">`).join("")}</div>
-<div class="axa-hero__in"><p class="axa-hero__k ax-rise">아득 화석 골격 키트</p><h1 class="ax-rise" style="--d:.08s">6,600만 년을 건너,<br>당신 책상 위 피규어로.</h1>
-<p class="axa-hero__sub ax-rise" style="--d:.16s">번호 새긴 뼈를 금속 핀으로 이어 세워요. 접착제 없이, 전시용 받침판까지.</p>
-<p class="axa-hero__cta ax-rise" style="--d:.24s"><a class="axbtn" href="#collection">공룡 고르기</a><a class="axa-link" href="/shop${aUrl(tx)}#view">3D로 크기 보기 ›</a></p></div>
-<ul class="axa-hero__facts"><li><b>${aSorted.length}종</b><span>공룡과 매머드</span></li><li><b>0방울</b><span>접착제 필요 없음</span></li><li><b>약 2주</b><span>주문 후 하나씩 제작</span></li><li><b>무료배송</b><span>우체국 택배</span></li></ul></section>
+    // D안 (사장님 확정 2026-12-08): 여러 공룡 6장, 사진을 자르지 않음(흐린 배경 + 통째로 보이는 사진)
+    const DS = [["t-rex", 1, "걷는 티라노사우루스", "Tyrannosaurus rex"], ["brachiosaurus-rearing", 4, "뒷발로 일어선 브라키오사우루스", "Brachiosaurus altithorax"], ["velociraptor", 3, "벨로키랍토르", "Velociraptor mongoliensis"],
+      ["quetzalcoatlus", 2, "케찰코아틀루스", "Quetzalcoatlus northropi"], ["t-rex-roaring", 3, "포효하는 티라노사우루스", "Tyrannosaurus rex"], ["spinosaurus", 1, "스피노사우루스", "Spinosaurus aegyptiacus"]]
+      .map(([slug, n, name, sci]) => ({ x: L(slug, n), name, sci })).filter((d) => d.x);
+    return `<section class="axd" aria-label="아득 화석 골격 키트"><div class="axd__ph">${DS.map((d, i) => `<figure class="axd__s" style="--i:${i}"><img class="axd__bk" src="${d.x.f}-640.webp" alt="" width="${d.x.w}" height="${d.x.h}"${i ? ' loading="lazy" decoding="async"' : ""}><img class="axd__fit" src="${d.x.f}-1600.webp" srcset="${d.x.f}-640.webp 640w, ${d.x.f}-1600.webp 1600w" sizes="(max-width: 1000px) 100vw, 76vw" alt="${esc(d.x.alt)}" width="${d.x.w}" height="${d.x.h}"${i ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'}><figcaption class="axd__cap">${esc(d.name)}<br><i lang="la">${esc(d.sci)}</i></figcaption></figure>`).join("")}
+<div class="axd__bars" aria-hidden="true">${DS.map((d, i) => `<span><i style="--i:${i}"></i></span>`).join("")}</div></div><div class="axd__shade" aria-hidden="true"></div>
+<div class="axd__txt"><h1>6,600만 년 전 공룡이,<br>당신 책상 위 피규어로.</h1>
+<p class="axd__sub">실제 화석 비율로 만든 뼈를 번호 따라 끼우면, <br>책상 위에 작은 자연사 박물관이.</p>
+<p class="axd__cta"><a class="axd__btn" href="#collection">공룡 고르기</a><a class="axd__link" href="/shop${aUrl(tx)}#view">3D로 크기 보기 &gt;</a></p>
+<ul class="axd__facts"><li><b>${aSorted.length}종</b> 공룡과 매머드</li><li><b>0방울</b> 접착제 필요 없음</li><li><b>약 2주</b> 주문 후 하나씩 제작</li><li><b>무료배송</b> 우체국 택배</li></ul></div></section>
 <section class="axa-row axw"><div class="axa-row__h"><h2>인기 공룡</h2><a href="#collection">전체 상품 보기 ›</a></div>
 <ul class="axa-pop">${pop.map((p) => `<li><a href="/shop${aUrl(p)}"><img src="${p.photos[0].f}-640.webp" alt="${esc(p.name)} 화석 골격 키트" width="640" height="${Math.round((p.photos[0].h * 640) / p.photos[0].w)}" loading="lazy" decoding="async"><b>${esc(p.name)}</b>${p.sci ? `<i lang="la">${esc(p.sci)}</i>` : ""}</a></li>`).join("")}</ul></section>
 ${tr && LIFE["t-rex-roaring"] ? `<section class="axa-row axw"><div class="axa-row__h"><h2>${esc(tr.name)}</h2><a href="/shop${aUrl(tr)}">자세히 보기 ›</a></div>
