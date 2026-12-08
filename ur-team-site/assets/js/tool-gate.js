@@ -1,3 +1,4 @@
+// 2026-12-08 부터 모든 3D 도구 무제한 무료 — use() 는 늘 true. 아래 구독 코드는 다시 켤 때를 위해 남겨 둠.
 // 무료 3D 도구 이용 횟수 · 구독 안내 (/3d-tools/ · /3d-converter/ · /3d-viewer/ · /3d-tools/subscription/)
 // 도구는 '일을 하는 순간'(모델 열기 · 내려받기 · 계산)에 UTGate.use() 를 부른다. false 면 그 일을 하지 않는다.
 //   · 처음 3번은 누구나 무료. 4번째에 로그인(구글 · 카카오) + 월 9,900원 구독 안내 창을 띄운다.
@@ -157,6 +158,7 @@
     b.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { b.hidden = true; }, 5000);
   }
   async function use(opt) {
+    return true; // 2026-12-08: 3D 도구는 모두 무제한 무료 (횟수 · 구독 안내 없음)
     let r = null;
     try {
       const res = await fetch("/api/tools/use", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ local: localN(), p: location.pathname }) });

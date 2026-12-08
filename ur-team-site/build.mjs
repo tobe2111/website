@@ -448,10 +448,10 @@ function jsonld(ctx) {
   }
 
   // 3D 파일 변환기 · 뷰어 · 도구: 웹 도구(WebApplication)로 읽게. 머리말에 "app": true 인 페이지만.
-  // 가격은 구독 안내(/3d-tools/subscription/)와 똑같이 — 처음 3번 무료 · 월 5,900원 자동결제 · 30일 이용권 9,900원 (부가세 포함).
+  // 2026-12-08: 모든 3D 도구 무료 · 무제한 (구독 판매 종료).
   // 별점(aggregateRating)은 실제 후기가 없으니 넣지 않는다 (지어내면 Google 정책 위반).
   if (meta.app) {
-    const en = lang === "en", plans = BASE + P + "/3d-tools/subscription/";
+    const en = lang === "en";
     const vat = (price, extra = {}) => ({ "@type": "UnitPriceSpecification", price, priceCurrency: "KRW", valueAddedTaxIncluded: true, ...extra });
     const app = { "@type": "WebApplication", "@id": canonical + "#app", name: meta.name || meta.title, url: canonical, description: meta.description,
       applicationCategory: /^\/3d-(viewer|converter)\//.test(path) ? "MultimediaApplication"
@@ -459,15 +459,9 @@ function jsonld(ctx) {
       operatingSystem: "Web browser",
       browserRequirements: /filament-calculator/.test(path) ? "Requires JavaScript" : "Requires JavaScript and WebGL 2",
       image,
-      offers: [
-        { "@type": "Offer", name: en ? "Free trial" : "무료 체험", price: 0, priceCurrency: "KRW", url: canonical,
-          description: en ? "First 3 uses free, no sign-up" : "처음 3번 무료 (회원가입 없음)" },
-        { "@type": "Offer", name: en ? "Monthly plan (auto-renew)" : "매달 자동결제", price: 5900, priceCurrency: "KRW", url: plans,
-          description: en ? "Unlimited use, charged every month until cancelled" : "제한 없이 이용, 해지할 때까지 매달 자동결제",
-          priceSpecification: vat(5900, { billingDuration: "P1M", unitCode: "MON", referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "MON" } }) },
-        { "@type": "Offer", name: en ? "30-day pass" : "30일 이용권", price: 9900, priceCurrency: "KRW", url: plans,
-          description: en ? "Unlimited use for 30 days, one-time payment, no auto-renew" : "30일 동안 제한 없이 이용, 한 번 결제 (자동결제 없음)",
-          eligibleDuration: { "@type": "QuantitativeValue", value: 30, unitCode: "DAY" }, priceSpecification: vat(9900) }],
+      offers: [ // 2026-12-08 부터 구독 없이 모두 무료 · 무제한
+        { "@type": "Offer", name: en ? "Free" : "무료", price: 0, priceCurrency: "KRW", url: canonical,
+          description: en ? "Free and unlimited, no sign-up" : "회원가입 없이 무료, 횟수 제한 없음" }],
       provider: { "@id": ORG_ID }, inLanguage: lang,
       ...(meta.keywords ? { keywords: meta.keywords.join(", ") } : {}) };
     graph.push(app); page.mainEntity = { "@id": app["@id"] };
@@ -1100,7 +1094,7 @@ const L = {
     family: "패밀리 사이트", familyNote: "유어딜: 우리 동네 맛집 · 카페 · 뷰티 이용권 할인", more: "더 보기",
     full: "모든 페이지 본문 (AI 용 전문)", map: "사이트맵", feed: "블로그 RSS",
     price: "가격 (페이지 원문)", faq: "자주 묻는 질문", tools: "무료 3D 도구",
-    toolsPlan: "요금: 모든 3D 도구는 처음 3번까지 회원가입 없이 무료입니다. 그 뒤로는 매달 자동결제(월 5,900원) 또는 30일 이용권(9,900원, 한 번 결제 · 자동결제 없음) 중 하나를 고릅니다. 모두 부가가치세 포함이며, 파일은 브라우저 안에서만 처리되고 서버로 올라가지 않습니다.",
+    toolsPlan: "요금: 모든 3D 도구는 회원가입 · 결제 없이 무료이며 횟수 제한이 없습니다(2026-12-08부터).",
     plans: "요금 안내", converters: "형식별 변환 페이지", viewers: "형식별 뷰어 페이지", total: (n, u) => `전체 ${n}편은 ${u} 에서 주제별로 볼 수 있습니다.`,
   },
   en: {
@@ -1110,7 +1104,7 @@ const L = {
     family: "Family site", familyNote: "UrDeal: local deals on restaurants, cafes and beauty", more: "More",
     full: "Full text of every page (for AI)", map: "Sitemap", feed: "Blog RSS",
     price: "Pricing (as written on the page)", faq: "FAQ", tools: "Free 3D tools",
-    toolsPlan: "Pricing: every 3D tool is free for the first 3 uses, no sign-up. After that, choose a monthly auto-renew plan (KRW 5,900/month) or a 30-day pass (KRW 9,900, one-time payment, no auto-renew). VAT included. Files are processed in the browser and are not uploaded to a server.",
+    toolsPlan: "Pricing: every 3D tool is free and unlimited, with no sign-up or payment (since 2026-12-08).",
     plans: "Plans", converters: "Converter pages by format", viewers: "Viewer pages by format", total: (n, u) => `All ${n} articles: ${u}`,
   },
 };

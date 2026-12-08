@@ -73,6 +73,8 @@
     "retentionDays": 365
   },
   "redirects": {
+    "/3d-tools/subscription": "/3d-tools/",
+    "/en/3d-tools/subscription": "/en/3d-tools/",
     "/3d-printing/price-compare": "/3d-printing/",
     "/3d-printing/price": "/3d-printing/",
     "/en/3d-printing/price-compare": "/en/3d-printing/price/",
