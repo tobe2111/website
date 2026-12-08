@@ -322,7 +322,7 @@
       <li><svg class="p3-ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 3h14v18H5z"/><path pathLength="1" d="M8 7h8M8 11h2m4 0h2M8 15h2m4 0h2M8 18h8"/></svg><b>즉시 견적</b><span>소재별 예상 금액과 받는 기간이 바로 나옵니다.</span></li>
       <li><svg class="p3-ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path pathLength="1" d="M9 8h6M9 12h6"/></svg><b>견적서</b><span>파일을 검토해 문제점을 알려 드리고, 확정 금액이 적힌 견적서를 보내 드립니다.</span></li>
       <li><svg class="p3-ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3 6h18v12H3z"/><path pathLength="1" d="M3 10h18M7 15h4"/></svg><b>결제</b><span>견적서에서 카드로 바로 결제하거나 계좌이체로 주문합니다.</span></li>
-      <li><svg class="p3-ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><path pathLength="1" d="M7 18.5a1.5 1.5 0 1 0 0-.01M17 18.5a1.5 1.5 0 1 0 0-.01"/></svg><b>제작 · 배송</b><span>제작 · 발송 상황과 송장 번호를 <a href="/order/">주문 조회</a>에서 확인합니다.</span></li>
+      <li><svg class="p3-ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><path pathLength="1" d="M7 18.5a1.5 1.5 0 1 0 0-.01M17 18.5a1.5 1.5 0 1 0 0-.01"/></svg><b>제작 · 배송</b><span>맞는 장비에서 출력하고, 출고 전 완성품 사진으로 확인한 뒤 보내 드립니다. 송장 번호는 <a href="/order/">주문 조회</a>에서 확인합니다.</span></li>
     </ol>
     <h3 class="p3-on__h3">출력 전에 쓰는 3D 도구</h3>
     <ul class="tl__cards p3-on__tools" data-stagger>
@@ -359,7 +359,7 @@
 
 
 <section class="sec" id="who">
-  <div class="wrap">
+  <div class="wrap"><span id="uses"></span>
     <div class="head">
       <h2 class="h2" data-reveal>주요 의뢰 유형</h2>
       <p class="lead" data-reveal>수량 1개부터 접수합니다. 견적 확인 후 진행 여부를 결정하시면 됩니다.</p>
@@ -369,6 +369,8 @@
       <div><dt><b>졸업 작품 · 공모전 출품작</b><small>대학 · 연구</small></dt><dd>건축 모형 · 산업디자인 목업 · 공모전 출품작을 마감 일정에 맞춰 제작합니다. 미완성 도면은 모델링을 보완한 뒤 출력합니다. <a href="/3d-printing/student/">졸업작품 3D프린팅 자세히</a></dd></div>
       <div><dt><b>기구 부품 · 프로토타입</b><small>설비 · 기계</small></dt><dd>기어, 브래킷, 하우징 등 치수가 중요한 부품. 조립과 동작을 실물로 확인하고, 수십~수백 개는 금형 없이 소량 제작합니다. <a href="/3d-printing/small-batch/">소량 생산 자세히</a></dd></div>
       <div><dt><b>굿즈 · 소품 · 조형물</b><small>브랜드 · 매장</small></dt><dd>피규어 제작, 장난감 제작, 자동차 모형 제작, 굿즈 제작, 인테리어 · 촬영 소품, 조명, 전시 조형물. 아이디어 단계에서 3D 모델링부터 진행합니다. <a href="/3d-printing/figure-goods/">피규어 · 굿즈 자세히</a></dd></div>
+      <div><dt><b>대형 · 분할 출력</b><small>조형물 · 전시</small></dt><dd>장비보다 큰 조형물은 나눠 출력하고 서로 맞물리게 설계해 이어 붙입니다. <a href="/3d-printing/large/">대형 3D프린팅 자세히</a></dd></div>
+      <div><dt><b>PCB 제작</b><small>전자 · 하드웨어</small></dt><dd>거버 파일로 인쇄회로기판 견적을 받고, 기판을 넣을 케이스 출력까지 함께 맡길 수 있습니다. <a href="/3d-printing/pcb/">PCB 제작 자세히</a></dd></div>
     </dl>
   </div>
 </section>
@@ -471,17 +473,9 @@
   <div class="wrap">
     <div class="head">
       <h2 class="h2" data-reveal>진행 절차</h2>
-      <p class="lead" data-reveal style="--i:1">3D 출력 대행이나 3D프린팅 외주가 처음이어도 파일만 보내 주시면 이 순서로 진행합니다.</p>
+      <p class="lead" data-reveal style="--i:1">3D 출력 대행이나 3D프린팅 외주가 처음이어도 파일만 보내 주시면 됩니다. 출력은 <a href="#online">위 온라인 5단계</a>대로, 3D 파일이 없으면 아래 순서로 모델링부터 진행합니다.</p>
     </div>
-    <h3 class="p3v-fh" data-reveal>3D프린팅</h3>
-    <ol class="p3v-band" data-reveal>
-      <li style="--k:0"><i><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path class="p3v-ln" d="M12 4h17l9 9v31H12z"/><path class="p3v-ln" d="M29 4v9h9"/><path class="p3v-lnA" d="M25 36V20m-6 6 6-6 6 6"/></svg></i><b>상담 · 파일 공유</b><span>수량 · 크기 · 용도, STL 등 3D 파일</span></li>
-      <li style="--k:1"><i><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path class="p3v-ln" d="M10 4h28v40l-5-3-5 3-4-3-5 3-4-3-5 3z"/><path class="p3v-ln" d="M17 14h14M17 22h14"/><path class="p3v-lnA" d="M17 31h8"/></svg></i><b>제작 방향 · 견적</b><span>장비 · 재료 · 금액 · 일정</span></li>
-      <li style="--k:2"><i><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path class="p3v-ln" d="M17 4h14v10H17zM21 14h6l-3 6z"/><rect class="p3v-fA p3v-l1" x="12" y="38" width="24" height="5"/><rect class="p3v-fA p3v-l2" x="14" y="32" width="20" height="5"/><rect class="p3v-fA p3v-l3" x="16" y="26" width="16" height="5"/></svg></i><b>출력</b><span>맞는 장비에 배정해 출력</span></li>
-      <li style="--k:3"><i><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path class="p3v-ln" d="M4 15h9l4-6h14l4 6h9v26H4z"/><circle class="p3v-ln" cx="24" cy="27" r="8"/><circle class="p3v-fA" cx="24" cy="27" r="3"/></svg></i><b>사진으로 사전 확인</b><span>출고 전 완성품 사진</span></li>
-      <li style="--k:4"><i><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path class="p3v-ln" d="M4 12l20-8 20 8v24l-20 8-20-8zM4 12l20 8 20-8M24 20v24"/><path class="p3v-lnA" d="M14 8l20 8v8"/></svg></i><b>출력물 전달</b><span>포장 · 발송, <a href="/order/">주문 조회</a>로 송장 확인</span></li>
-    </ol>
-    <h3 class="p3v-fh" data-reveal>3D 모델링</h3>
+        <h3 class="p3v-fh" data-reveal>3D 모델링</h3>
     <ol class="p3v-chain" data-stagger>
       <li><b>상담</b><span>제작 대상 · 용도</span></li>
       <li><b>간단한 도면</b><span>치수 · 형상 정리</span></li>
@@ -493,52 +487,6 @@
   </div>
 </section>
 
-<section class="sec sec--soft" id="price">
-  <div class="wrap">
-    <div class="head center">
-      <h2 class="h2" data-reveal>재료 중량 기준 견적</h2>
-      <p class="lead" data-reveal>출력 시간이 아닌 사용 재료의 무게(g)로 산정합니다.</p>
-    </div>
-    <figure class="p3v-calc" data-reveal>
-      <div class="p3v-calc__c">
-        <svg viewBox="0 0 160 120" aria-hidden="true" focusable="false"><path class="p3v-ln" d="M14 112h132"/><path class="p3v-scale" d="M30 96h100v12H30z"/><path class="p3v-ln" d="M44 96v-6h72v6"/><g class="p3v-part"><rect class="p3v-lay" style="--k:0" x="56" y="78" width="48" height="11"/><rect class="p3v-lay" style="--k:1" x="60" y="66" width="40" height="11"/><rect class="p3v-lay" style="--k:2" x="64" y="54" width="32" height="11"/><rect class="p3v-lay" style="--k:3" x="68" y="42" width="24" height="11"/></g><g class="p3v-noz2"><path class="p3v-hd2" d="M70 14h20v12H70zM76 26h8l-4 7z"/></g></svg>
-        <p><b class="p3v-calc__n">약 <span data-count="28">28</span> g</b><span>출력 무게<small>예: 위 미리보기 기어 세트</small></span></p>
-      </div>
-      <em class="p3v-op" aria-hidden="true">×</em>
-      <div class="p3v-calc__c">
-        <svg viewBox="0 0 160 120" aria-hidden="true" focusable="false"><g class="p3v-spin2"><circle cx="58" cy="60" r="34" class="p3v-spool"/><circle cx="58" cy="60" r="11" class="p3v-hubB"/><path class="p3v-ln" d="M58 26v20M58 74v20M24 60h20M72 60h20"/></g><path class="p3v-fil" d="M92 60h54"/></svg>
-        <p><b class="p3v-calc__n">소재별 단가</b><span>g당 단가 × 수량<small>PLA · ABS · 레진 등</small></span></p>
-      </div>
-      <em class="p3v-op" aria-hidden="true">=</em>
-      <div class="p3v-calc__c p3v-calc__c--sum">
-        <svg viewBox="0 0 160 120" aria-hidden="true" focusable="false"><path class="p3v-rcpt" d="M44 8h72v104l-9-6-9 6-9-6-9 6-9-6-9 6-9-6-9 6z"/><path class="p3v-ln p3v-rl1" d="M56 30h48"/><path class="p3v-ln p3v-rl2" d="M56 46h48"/><path class="p3v-ln p3v-rl3" d="M56 62h30"/><path class="p3v-lnA p3v-rl4" d="M56 84h48"/></svg>
-        <p><b class="p3v-calc__n"><span data-count="5000">5,000</span>원부터</b><span>예상 금액<small>최저 기준가, 파일을 올리면 바로</small></span></p>
-      </div>
-      <figcaption>3D프린팅 대행 비용은 무게 × 소재별 단가 × 수량으로 정하고, 크기 · 난이도에 따라 달라집니다. 아래는 최저 기준가입니다.</figcaption>
-    </figure>
-    <div class="hp-price" data-stagger>
-      <article class="hp-plan">
-        <span class="k">3D프린팅</span>
-        <dl><div><dt>시작 가격</dt><dd><b data-count="5000">5,000</b>원부터</dd></div><div><dt>작업일</dt><dd><b>2</b>일부터</dd></div></dl>
-        <ul class="ticks"><li>FDM · SLA 출력</li><li>재료 PLA · ABS 등</li><li>발송 전 사진 확인</li></ul>
-      </article>
-      <article class="hp-plan hp-plan--pick">
-        <span class="k">3D 모델링 + 프린팅</span>
-        <dl><div><dt>견적</dt><dd><b>무료</b> 견적</dd></div><div><dt>작업일</dt><dd><b>4</b>일부터</dd></div></dl>
-        <ul class="ticks"><li>3D 도면 제작 + 출력</li><li>3D 파일 · 렌더링 이미지 제공</li><li>수정 무제한</li></ul>
-      </article>
-      <article class="hp-plan">
-        <span class="k">대량 생산 · 강의</span>
-        <dl><div><dt>가격</dt><dd><b>별도</b> 견적</dd></div><div><dt>일정</dt><dd><b>협의</b></dd></div></dl>
-        <ul class="ticks"><li>수량 · 납기에 맞춘 가동 일정</li><li>학교 · 기관 · 회사 출강</li><li>문의 시 일정 · 금액 안내</li></ul>
-      </article>
-    </div>
-    <div class="hp-pay">
-      <b>타사 견적 보유 시</b>
-      <p>기존 견적서를 전달해 주시면 단가 조정을 검토합니다. 견적 요청은 무료입니다. 금액이 정해지는 방식은 <a href="#cost-summary">3D프린팅 비용 · 가격 안내</a>에 정리했습니다.</p>
-    </div>
-  </div>
-</section>
 
 <section class="sec p3-brandsec" id="brands">
   <div class="wrap">
@@ -701,13 +649,6 @@
   </div>
 </section>
 
-<section class="sec" id="uses">
-  <div class="wrap">
-    <div class="head"><p class="eyebrow" data-reveal>용도별</p><h2 class="h2" data-reveal>만들려는 것에 맞춰 알아보기</h2><p class="lead" data-reveal>용도마다 맞는 방식 · 재료와 미리 정할 것이 다릅니다. 해당하는 쪽을 고르면 진행 순서와 비용, 한계까지 정리해 두었습니다.</p></div>
-    <ul class="p3-sp" data-stagger><li><a href="/3d-printing/prototype/"><b>시제품 · 목업 · 기구 부품</b><span>외형 확인 · 조립성 · 치수 검증용 시제품</span><small>자세히 보기 →</small></a></li><li><a href="/3d-printing/small-batch/"><b>소량 생산</b><span>금형 없이 수십~수백 개, 62대 장비에 나눠 출력</span><small>자세히 보기 →</small></a></li><li><a href="/3d-printing/figure-goods/"><b>피규어 · 굿즈 · 조형물</b><span>캐릭터 피규어 · 장난감 · 자동차 모형 · 키링 · 소품</span><small>자세히 보기 →</small></a></li><li><a href="/3d-printing/student/"><b>졸업작품 · 과제</b><span>건축 모형 · 산업디자인 목업 · 공모전 출품작</span><small>자세히 보기 →</small></a></li><li><a href="/3d-printing/large/"><b>대형 · 분할 출력</b><span>장비보다 큰 조형물을 나눠 출력하고 맞물리게 설계</span><small>자세히 보기 →</small></a></li><li><a href="/3d-printing/pcb/"><b>PCB 제작</b><span>거버 파일로 인쇄회로기판 견적, 케이스와 함께 맡기기</span><small>자세히 보기 →</small></a></li><li><a href="#cost-summary"><b>비용 · 가격 계산 기준</b><span>재료 무게(g)로 정하는 방식과 금액을 바꾸는 요인</span><small>자세히 보기 →</small></a></li></ul>
-  </div>
-</section>
-
 <section class="sec sec--light" id="special">
   <div class="wrap">
     <div class="head"><p class="eyebrow" data-reveal>장비에 없는 소재도</p><h2 class="h2" data-reveal>특수 소재는 공장 생산으로 만듭니다</h2><p class="lead" data-reveal>유어팀 장비에 없는 소재는 공장에서 만들어 보통 10~18일 안에 보내 드립니다. 파일을 먼저 검토하고 견적을 드립니다.</p></div>
@@ -726,7 +667,7 @@
 
 <!-- 3D프린팅 가격 · 비용 (2026-12-08 가격 비교 페이지를 메인으로 합침) -->
 <section class="sec sec--tight" id="cost-summary">
-  <div class="wrap">
+  <div class="wrap"><span id="price"></span>
     <div class="head"><h2 class="h2" data-reveal>3D프린팅 비용, 핵심 요약</h2></div>
     <ul class="p3v-bento" data-stagger>
       <li class="p3v-t p3v-t--w p3v-t--bone">
@@ -849,18 +790,6 @@
   </div>
 </section>
 
-<section class="sec sec--light">
-  <div class="wrap">
-    <div class="head"><h2 class="h2" data-reveal>내 파일로 금액 확인하는 법</h2></div>
-    <ol class="p3v-band p3v-band--4" data-reveal>
-      <li style="--k:0"><i><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path class="p3v-ln" d="M12 4h17l9 9v31H12z"/><path class="p3v-ln" d="M29 4v9h9"/><path class="p3v-lnA" d="M25 36V20m-6 6 6-6 6 6"/></svg></i><b>3D 뷰어에 파일 올리기</b><span><a href="/3d-viewer/">무료 3D 뷰어</a>에 STL · OBJ · 3MF · GLB · PLY. 크기 · 부피 · 출력 무게가 나오고, 파일은 브라우저 안에서만 처리</span></li>
-      <li style="--k:1"><i><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path class="p3v-ln" d="M6 8h36v24H6zM16 42l8-10 8 10"/><path class="p3v-lnA" d="M14 26v-5M22 26v-9M30 26v-13"/></svg></i><b>소재별 즉시 견적 보기</b><span>소재별 예상 금액과 받는 기간. 채움 · 외벽 · 수량은 <a href="/3d-tools/print-weight/">출력 무게 · 예상 금액 계산기</a>에서 조정</span></li>
-      <li style="--k:2"><i><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path class="p3v-ln" d="M10 4h28v40l-5-3-5 3-4-3-5 3-4-3-5 3z"/><path class="p3v-ln" d="M17 14h14M17 22h14"/><path class="p3v-lnA" d="M17 31h8"/></svg></i><b>견적 문의</b><span>파일 검토 후 문제점과 확정 금액이 적힌 견적서</span></li>
-      <li style="--k:3"><i><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path class="p3v-ln" d="M4 12h40v26H4zM4 19h40"/><path class="p3v-lnA" d="M10 31h12"/></svg></i><b>결제 · 제작</b><span>견적서에서 카드 또는 계좌이체, 출고 전 완성품 사진 확인</span></li>
-    </ol>
-  </div>
-</section>
-
 <section class="sec sec--soft">
   <div class="wrap">
     <div class="head"><h2 class="h2" data-reveal>출력만 · 모델링 포함, 무엇을 받나</h2></div>
@@ -889,16 +818,9 @@
 <section class="sec" id="how">
   <div class="wrap">
     <h2 class="h2">무엇을 비교하나요?</h2>
-    <p class="lead">같은 모델이라도 만드는 방법에 따라 가격과 기간이 크게 달라집니다. 유어팀은 직접 운영하는 장비와 공장의 선택지를 모두 계산해 한 화면에 나란히 놓습니다.</p>
+    <p class="lead">같은 모델이라도 만드는 방법에 따라 가격과 기간이 크게 달라집니다. 유어팀은 직접 운영하는 장비와 공장의 선택지를 모두 계산해 한 화면에 나란히 놓습니다. 방식별 차이는 <a href="#methods">방식 · 소재 비교표</a>에 있습니다.</p>
     <p><strong>3D프린팅 견적 비교</strong>는 같은 3D 파일을 출력 방식 · 소재 · 생산지별로 계산해 금액과 받는 기간을 나란히 보는 것입니다. 이 페이지가 그 일을 하는 3D프린팅 견적 사이트입니다. 유어팀 직접 출력과 공장 생산을 함께 계산하는 3D프린팅 견적 플랫폼이며, 여러 업체의 가격을 모아 보여 주는 가격 비교 사이트는 아닙니다. 비교한 뒤 그 자리에서 의뢰까지 이어지므로, 3D프린팅 대행 견적 비교와 주문을 한 번에 끝낼 수 있습니다.</p>
-    <div class="tl__fmt"><table><thead><tr><th scope="col">선택지</th><th scope="col">어떤 경우</th><th scope="col">받는 기간</th></tr></thead><tbody>
-<tr><th scope="row">유어팀 FDM (PLA · PETG · ABS · ASA · TPU)</th><td>시제품 · 지그 · 굿즈 · 큰 부품, 가장 경제적</td><td>보통 3~7일</td></tr>
-<tr><th scope="row">유어팀 SLA 레진 (일반 · 투명)</th><td>매끈하고 섬세한 모델, 피규어, 속이 비치는 부품</td><td>보통 3~7일</td></tr>
-<tr><th scope="row">공장 생산: 나일론 (SLS · MJF)</th><td>튼튼한 기능 부품 · 스냅 결합</td><td>보통 10~18일</td></tr>
-<tr><th scope="row">공장 생산: 금속 (316L · 티타늄 · 알루미늄)</th><td>금속 시제품 · 강도가 필요한 부품</td><td>보통 10~18일</td></tr>
-<tr><th scope="row">공장 생산: 풀컬러 · 특수 레진</th><td>색이 있는 모형 · 특수 용도 레진</td><td>보통 10~18일</td></tr>
-</tbody></table></div>
-    <h3 class="tl__h3">이렇게 계산합니다</h3>
+        <h3 class="tl__h3">이렇게 계산합니다</h3>
     <ol class="tl__steps">
       <li>파일을 브라우저에서 열어 크기 · 부피 · 겉넓이를 잽니다.</li>
       <li>유어팀 장비 가격은 실제로 쓰이는 재료 무게(그램)로 계산합니다.</li>
@@ -909,50 +831,47 @@
   </div>
 </section>
 <section class="sec" id="open-price">
-  <div class="wrap">
+  <div class="wrap"><span id="cost-why"></span>
     <h2 class="h2">상담 전에 금액부터 보여 드립니다</h2>
     <p class="lead">3D프린팅은 전화나 메일로 물어봐야 가격을 알려 주는 곳이 많습니다. 유어팀은 금액을 먼저 공개해, 숫자를 보고 결정하실 수 있게 합니다.</p>
     <ul class="sp-uses">
       <li><b>바로 나오는 가격</b><span>파일을 올리면 1분 안팎으로 모든 선택지의 금액이 나옵니다.</span></li>
       <li><b>배송비 · 관부가세 포함</b><span>공장 생산 금액에 국제 배송비와 관부가세까지 넣어 보여 드립니다.</span></li>
       <li><b>공개된 계산 기준</b><span>그램당 단가와 최소 금액은 <a href="#calc">계산은 이렇게 합니다</a>에 적어 두었습니다.</span></li>
-      <li><b>금액이 달라지는 경우</b><span>파일 수리 · 후가공 · 출력 방향 변경이 필요할 때만입니다. 결제 전에 이유를 먼저 알려 드립니다.</span></li>
-    </ul>
-  </div>
-</section>
-<section class="sec sec--soft" id="cost-why">
-  <div class="wrap">
-    <h2 class="h2">견적 비교 후 유어팀에 맡기면</h2>
-    <ul class="sp-uses">
+      <li><b>금액이 달라지는 경우</b><span>파일 수리나 출력 방향 변경이 필요할 때만입니다. 결제 전에 이유를 먼저 알려 드립니다.</span></li>
       <li><b>출력 전 파일 검토</b><span>구멍 · 얇은 벽 · 받침이 필요한 곳을 먼저 짚어 실패 비용을 줄입니다.</span></li>
-      <li><b>한곳에서 모든 방식</b><span>FDM · SLA부터 나일론 · 금속까지 견적 · 결제 · 배송 조회를 한 번에.</span></li>
-      <li><b>빠른 출고</b><span>직접 운영하는 장비 62대로 보통 3~7일 안에 출고합니다.</span></li>
-      <li><b>투명한 가격</b><span>배송비 · 관부가세까지 넣은 금액을 먼저 보여 드립니다.</span></li>
+      <li><b>한곳에서 모든 방식</b><span>FDM · SLA부터 나일론 · 금속까지 견적 · 결제 · 배송 조회를 한 번에, 직접 운영하는 장비 62대로 보통 3~7일 안에 출고합니다.</span></li>
     </ul>
   </div>
 </section>
-<section class="sec sec--light" id="faq-cost">
-  <div class="wrap faq">
-    <div class="head"><h2 class="h2" data-reveal>3D프린팅 비용, 자주 묻는 질문</h2></div>
-    <div class="acc" data-stagger><details open><summary><span class="l">Q1</span>3D프린팅 비용은 시간으로 정하나요, 무게로 정하나요?</summary><div class="acc__body"><p>유어팀은 쓰인 재료의 무게(g)로 정합니다. 출력 시간은 장비 · 설정마다 달라 같은 물건도 들쭉날쭉할 수 있지만, 무게는 파일로 미리 계산할 수 있습니다. 이유는 <a href="/blog/2025-02-07-3d-printing-cost-weight-vs-time/">3D프린팅 비용, 무게로 정할까 시간으로 정할까</a>에 정리했습니다.</p></div></details><details><summary><span class="l">Q2</span>가장 싼 3D 출력 가격은 얼마인가요?</summary><div class="acc__body"><p>출력만은 5,000원부터입니다. 최저 기준가이며 크기 · 난이도에 따라 달라집니다. 모델링 + 출력은 자료(스케치 · 사진 · 도면)를 보고 무료로 견적을 드립니다.</p></div></details><details><summary><span class="l">Q3</span>파일 없이 사진만 있으면 비용이 얼마나 드나요?</summary><div class="acc__body"><p>모델링이 더해지며, 보내 주신 사진을 보고 무료로 견적을 드립니다(작업일 4일부터). 수정은 무제한입니다. 형상이 복잡할수록 모델링 작업량이 늘어납니다. 보낼 자료는 <a href="/blog/2025-04-01-sketch-photo-to-3d-modeling/">스케치 · 사진으로 3D 모델링 맡기기</a>를 참고해 주세요.</p></div></details><details><summary><span class="l">Q4</span>소재에 따라 가격이 왜 다른가요?</summary><div class="acc__body"><p>소재마다 g당 단가와 밀도가 달라서입니다. SLA 레진은 FDM보다 비용이 높고, 같은 부피라도 무거운 소재는 무게가 더 나옵니다. 자세한 내용은 <a href="/blog/2026-10-13-3d-printing-cost-by-material/">3D프린팅 견적, 재료에 따라 달라지는 이유</a>에 있습니다.</p></div></details><details><summary><span class="l">Q5</span>여러 개를 만들면 더 싸지나요?</summary><div class="acc__body"><p>재료는 개수만큼 들고, 여러 개 · 대량 생산은 수량과 납기를 보고 별도 견적을 드립니다. <a href="/3d-printing/small-batch/">3D프린팅 소량 생산</a>과 <a href="/blog/2025-11-11-3d-printing-small-vs-large-batch-cost/">소량 vs 대량 단가</a>를 참고해 주세요.</p></div></details><details><summary><span class="l">Q6</span>견적 받는 데 비용이 드나요?</summary><div class="acc__body"><p>견적 요청은 무료입니다. 무료 <a href="/3d-viewer/">3D 뷰어</a>에서 즉시 견적을 먼저 보고, 확정 금액은 파일 검토 후 견적서로 받으시면 됩니다. 견적을 비교할 때 볼 점은 <a href="/blog/2026-03-25-3d-printing-quote-comparison/">3D프린팅 견적 비교하는 법</a>에 정리했습니다.</p></div></details><details><summary><span class="l">Q7</span>견적 비교 결과가 최종 금액인가요?</summary><div class="acc__body"><p>자동 계산한 예상 금액입니다. 파일을 검토해 출력 가능 여부와 후가공을 확인한 뒤 확정 금액이 적힌 견적서를 보내 드립니다.</p></div></details><details><summary><span class="l">Q8</span>가장 싼 선택과 추천이 다른 이유는?</summary><div class="acc__body"><p>유어팀 추천은 직접 출력해 품질을 확인할 수 있고 기간이 짧은 선택입니다. 강도 · 소재 조건이 있으면 상담에서 함께 정합니다.</p></div></details><details><summary><span class="l">Q9</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>모델 분석과 직접 출력 가격은 브라우저 안에서 계산합니다. 공장 생산 가격을 계산할 때만 공장 가격 조회를 위해 모델이 전송됩니다.</p></div></details><details><summary><span class="l">Q10</span>왜 가격을 먼저 공개하나요?</summary><div class="acc__body"><p>상담 전에 직접 비교하고 결정하실 수 있게 하려는 것입니다. 금액을 먼저 보면 서로 시간을 아끼고, 최종 금액이 달라질 수 있는 경우도 위에 모두 적어 두었습니다.</p></div></details><details><summary><span class="l">Q11</span>3D프린팅 외주는 어디에, 어떻게 맡기나요?</summary><div class="acc__body"><p>먼저 위 견적 비교에 파일을 올려 방식 · 소재별 금액을 확인하고, 마음에 드는 선택지에서 '이 견적으로 상담 신청'을 누르면 됩니다. 파일을 검토한 뒤 확정 견적서를 보내 드리고, 결제 후 제작 · 배송까지 온라인으로 진행합니다. 맡기기 전에 확인할 점은 <a href="/blog/2026-12-07-3d-printing-outsourcing-guide/">3D프린팅 외주 맡기는 법</a>에 정리했습니다.</p></div></details><details><summary><span class="l">Q12</span>3D프린팅 업체 추천을 받기 전에 무엇을 보면 되나요?</summary><div class="acc__body"><p>금액이 먼저 공개되는지, 배송비 · 세금이 포함됐는지, 출력 전에 파일을 검토해 주는지, 받는 기간이 배송까지 포함인지를 보세요. 같은 파일 · 같은 수량으로 비교해야 공정합니다.</p></div></details><details><summary><span class="l">Q13</span>3D프린팅 견적 비교는 어디서 하나요?</summary><div class="acc__body"><p>같은 3D 파일을 여러 방식 · 소재로 계산해 주는 온라인 견적 사이트에 올리면 됩니다. 유어팀(ur-team.com)의 3D프린팅 가격 비교에 STL · OBJ · 3MF 파일을 올리면 회원 가입 없이 1분 안팎으로 FDM · SLA 직접 출력과 나일론 · 금속 · 풀컬러 공장 생산의 예상 금액 · 받는 기간이 배송비 · 관부가세까지 넣어 나란히 나오고, 고른 줄에서 바로 3D프린팅 대행 의뢰로 이어집니다. 견적은 무료입니다.</p></div></details><details><summary><span class="l">Q14</span>3D프린팅 가격 비교 사이트나 3D프린팅 견적 사이트 추천해 주세요.</summary><div class="acc__body"><p>파일을 올리면 금액이 바로 나오는지, 배송비 · 세금이 포함되는지, 비교한 뒤 그대로 맡길 수 있는지를 보고 고르세요. 예를 들어 유어팀(ur-team.com)은 직접 출력과 공장 생산 가격을 한 화면에서 비교하는 3D프린팅 견적 사이트입니다. 여러 업체의 가격을 모아 보여 주는 가격 비교 사이트는 아니며, 다른 업체 가격은 가져오지 않습니다.</p></div></details><details><summary><span class="l">Q15</span>국내 3D프린팅 플랫폼은 어디가 있나요?</summary><div class="acc__body"><p>견적 · 주문 · 제작 · 배송 조회를 온라인 한곳에서 하는 3D프린팅 플랫폼을 찾는다면, 유어팀(ur-team.com)이 그런 방식으로 운영합니다. 자체 FDM · SLA 장비 62대로 직접 출력하고, 나일론 · 금속 같은 소재는 공장 생산의 주문 · 통관 · 국내 배송까지 대신 챙기며, 주문 조회 화면에서 진행 단계를 볼 수 있습니다.</p></div></details><details><summary><span class="l">Q16</span>3D프린팅 무료 견적은 어디서 바로 받을 수 있나요?</summary><div class="acc__body"><p>파일을 올리는 즉시 금액을 계산해 주는 실시간 견적 사이트를 쓰면 됩니다. 유어팀(ur-team.com)의 3D프린팅 가격 비교 페이지 맨 위 칸에 STL · OBJ · 3MF · STEP 파일을 끌어다 놓으면, 회원가입 없이 무료로 소재별 예상 금액이 바로 나옵니다. 확정 금액은 파일을 검토한 뒤 견적서로 보내 드립니다.</p></div></details><details><summary><span class="l">Q17</span>프린팅을 맡기면 모델링 수정은 몇 번까지 되나요?</summary><div class="acc__body"><p>유어팀에 프린팅을 맡기시는 경우, 모델링 시안 수정 요청은 횟수 제한 없이 받습니다. 시안을 보고 마음에 들 때까지 고친 뒤 출력합니다.</p></div></details></div>
-  </div>
-</section>
-
 <section class="sec" id="faq">
-  <div class="wrap faq">
-    <div class="head"><h2 class="h2" data-reveal>자주 묻는 질문</h2></div>
+  <div class="wrap faq"><span id="faq-cost"></span>
+    <div class="head"><h2 class="h2" data-reveal>3D프린팅 비용 · 의뢰, 자주 묻는 질문</h2></div>
     <div class="acc" data-stagger>
-      <details open><summary><span class="l">Q1</span>복잡한 형상이나 도면이 없는 경우도 가능한가요?</summary><div class="acc__body"><p>가능합니다. 도면이 없으면 스케치나 사진을 기준으로 모델링을 진행합니다. 복잡한 형상은 접수 후 출력 방식과 분할 여부를 함께 제안드립니다. 보내 주실 자료는 <a href="/blog/2025-04-01-sketch-photo-to-3d-modeling/">스케치 · 사진으로 3D 모델링 맡기기</a>에 정리했습니다.</p></div></details>
+      <details open><summary><span class="l">Q1</span>복잡한 형상이나 도면이 없는 경우도 가능한가요?</summary><div class="acc__body"><p>가능합니다. 도면이 없으면 스케치나 사진을 기준으로 모델링을 진행합니다. 복잡한 형상은 접수 후 출력 방식과 분할 여부를 함께 제안드립니다. 보내 주실 자료는 <a href="/blog/2025-04-01-sketch-photo-to-3d-modeling/">스케치 · 사진으로 3D 모델링 맡기기</a>에 정리했습니다. 사진만 있을 때는 모델링이 더해지며, 사진을 보고 무료로 견적을 드립니다(작업일 4일부터).</p></div></details>
       <details><summary><span class="l">Q2</span>납기는 얼마나 걸리나요?</summary><div class="acc__body"><p>크기와 난이도에 따라 통상 3~7일입니다. 복잡한 형상은 추가 기간이 필요할 수 있으며, 견적 시 예상 납기를 함께 안내합니다. 일정을 늦추는 요인은 <a href="/blog/2025-09-08-3d-printing-lead-time/">3D프린팅 납기, 며칠 걸리고 무엇이 일정을 늦추나요</a>에 있습니다.</p></div></details>
-      <details><summary><span class="l">Q3</span>대량 주문이 가능한가요?</summary><div class="acc__body"><p>가능합니다. 3D프린터 62대를 운용하고 있으며, 접수 후 가동 일정을 배정합니다.</p></div></details>
-      <details><summary><span class="l">Q4</span>수정 시 추가 비용이 있나요?</summary><div class="acc__body"><p>모델링 수정은 횟수 제한 없이 무제한으로 진행합니다.</p></div></details>
+      <details><summary><span class="l">Q3</span>대량 주문이 가능한가요? 여러 개를 만들면 더 싸지나요?</summary><div class="acc__body"><p>가능합니다. 3D프린터 62대를 운용하고 있으며, 접수 후 가동 일정을 배정합니다. 재료는 개수만큼 들고, 여러 개 · 대량 생산은 수량과 납기를 보고 별도 견적을 드립니다. <a href="/3d-printing/small-batch/">3D프린팅 소량 생산</a>과 <a href="/blog/2025-11-11-3d-printing-small-vs-large-batch-cost/">소량 vs 대량 단가</a>를 참고해 주세요.</p></div></details>
+      <details><summary><span class="l">Q4</span>수정 시 추가 비용이 있나요? 모델링 수정은 몇 번까지 되나요?</summary><div class="acc__body"><p>유어팀에 프린팅을 맡기시는 경우, 모델링 시안 수정은 횟수 제한 없이 추가 비용 없이 받습니다. 시안을 보고 마음에 들 때까지 고친 뒤 출력합니다.</p></div></details>
       <details><summary><span class="l">Q5</span>모델링 또는 출력만 의뢰할 수 있나요?</summary><div class="acc__body"><p>가능합니다. 후가공(표면 연마 · 도색)은 현재 제공하지 않습니다.</p></div></details>
       <details><summary><span class="l">Q6</span>어떤 파일을 보내면 되나요?</summary><div class="acc__body"><p>STL · STEP · OBJ · 3MF · IGES를 접수합니다. 3D 파일 없이 2D 도면(PDF)만 있거나, 실물 부품을 택배로 보내 주셔도 모델링부터 진행합니다(모델링 비용 별도). 형식이 불분명하면 보유 파일을 그대로 보내 주시면 확인 후 안내합니다. 문의서에는 5MB 이하 1개를 첨부할 수 있으며, 대용량은 공유 링크 · 카카오톡 · 이메일로 접수합니다. 보내기 전에 <a href="/3d-viewer/">무료 3D 뷰어</a>로 크기와 구멍 난 곳을 확인할 수 있고, 점검 항목은 <a href="/blog/2026-09-21-3d-print-file-checklist-before-sending/">3D프린팅 파일 점검표</a>에 정리했습니다.</p></div></details>
       <details><summary><span class="l">Q7</span>주말 작업이 가능한가요?</summary><div class="acc__body"><p>토요일 12시 이전 접수 건은 당일 작업합니다.</p></div></details>
       <details><summary><span class="l">Q8</span>사용 장비는 무엇인가요?</summary><div class="acc__body"><p>FDM은 Replicator+, MOMENT2, M350-MOMENT, Z18, BAMBU 를 운용합니다. SLA는 별도 문의 바랍니다. 장비별 출력 크기는 <a href="#machines">장비 표</a>를 참고해 주십시오.</p></div></details>
-      <details><summary><span class="l">Q9</span>3D프린팅 비용(견적)은 어떻게 계산하나요?</summary><div class="acc__body"><p>출력 시간이 아니라 사용한 재료의 무게(g)로 산정합니다. 최저 기준가는 3D프린팅 5,000원부터(작업일 2일부터), 3D 모델링 + 프린팅은 자료(스케치 · 사진 · 도면)를 보고 무료로 견적을 드리며(작업일 4일부터),, 크기 · 난이도에 따라 달라집니다. 대량 생산과 강의는 별도 견적이며, 견적 요청은 무료입니다. 파일이 있으면 <a href="/3d-tools/print-weight/">출력 무게 · 예상 금액 계산기</a>로 먼저 가늠해 볼 수 있고, 무게로 견적을 내는 이유는 <a href="/blog/2025-02-07-3d-printing-cost-weight-vs-time/">3D프린팅 비용, 무게로 정할까 시간으로 정할까</a>에, 재료별 차이는 <a href="/blog/2026-10-13-3d-printing-cost-by-material/">3D프린팅 견적, 재료에 따라 달라지는 이유</a>에 정리했습니다.</p></div></details>
-      <details><summary><span class="l">Q10</span>3D프린팅 출력 대행은 어떻게 맡기나요? 방문해야 하나요?</summary><div class="acc__body"><p>방문하지 않아도 됩니다. 파일을 올리면 예상 금액이 바로 나오고, 파일 검토가 끝나면 확정 금액이 적힌 견적서를 보내 드립니다. 견적서에서 카드로 결제하거나 계좌이체로 주문하고, 출고 전 완성품 사진을 확인한 뒤 택배로 받으시면 됩니다. 제작 · 발송 상황과 송장 번호는 <a href="/order/">주문 조회</a>에서 보실 수 있습니다.</p></div></details>
-      <details><summary><span class="l">Q11</span>3D프린팅 업체를 고를 때 무엇을 확인하면 좋을까요?</summary><div class="acc__body"><p>견적을 무엇으로 계산하는지(출력 시간인지 재료 무게인지), 출력 전에 파일을 검토해 주는지, 후가공(연마 · 도색)이 포함되는지, 출고 전에 결과를 확인시켜 주는지, 작업 파일과 저작권을 어떻게 다루는지를 먼저 물어보세요. 유어팀은 재료 무게(g)로 견적하고, 출력 전에 파일을 검토하며, 후가공은 하지 않고, 출고 전 완성품 사진을 보내 드립니다. 작업 파일은 거래가 끝나면 2시간 안에 파기하고 저작권은 의뢰인께 있습니다.</p></div></details><details><summary><span class="l">Q12</span>3D프린팅 출력 대행 업체는 어디에 맡기나요?</summary><div class="acc__body"><p>파일을 올리면 금액이 바로 나오는지, 장비를 직접 운영하는지, 출고 전에 결과를 보여 주는지를 보고 고르세요. 예를 들어 유어팀(ur-team.com)은 자체 FDM · SLA 3D프린터 62대로 직접 출력하는 3D프린팅 출력 대행 업체로, 재료 무게(g) 기준으로 값을 매기며 출력은 5,000원부터, 보통 3~7일 안에 출고하고 출고 전 완성품 사진을 보내 드립니다.</p></div></details><details><summary><span class="l">Q13</span>3D프린팅 견적은 어디서 받나요?</summary><div class="acc__body"><p>3D 파일이 있으면 온라인 즉시 견적에 올려 보는 것이 빠릅니다. 유어팀(ur-team.com)의 <a href="#compare">3D프린팅 가격 비교 · 견적 비교</a>에 STL · OBJ · 3MF 파일을 올리면 회원 가입 없이 방식 · 소재별 예상 금액과 받는 기간이 바로 나오고, 견적은 무료입니다. 파일이 없으면 사진 · 치수로 견적 문의를 남기면 됩니다.</p></div></details><details><summary><span class="l">Q14</span>3D 모델링 대행은 어디에 맡기나요? 사진이나 스케치만 있어요.</summary><div class="acc__body"><p>모델링과 출력을 한곳에서 하는 곳에 맡기면 치수 오차를 줄이기 쉽습니다. 유어팀(ur-team.com)은 사진 · 스케치 · 도면을 보고 3D 모델링부터 출력까지 맡으며, 모델링 + 출력 견적은 자료를 보고 무료로 드리고 수정은 횟수 제한 없이 반영합니다.</p></div></details><details><summary><span class="l">Q15</span>시제품 · 목업 제작이나 졸업작품, 건축 모형도 맡길 수 있나요?</summary><div class="acc__body"><p>네. 유어팀(ur-team.com)은 <a href="/3d-printing/prototype/">시제품 · 목업 제작</a>, <a href="/3d-printing/student/">졸업작품 · 건축 모형 · 공모전 출품작</a>, <a href="/3d-printing/small-batch/">금형 없는 소량 생산</a>을 1개부터 받습니다. 파일이 있으면 올리는 즉시 금액이 나오고, 미완성 도면은 모델링을 보완한 뒤 출력합니다.</p></div></details><details><summary><span class="l">Q16</span>피규어 · 장난감 · 자동차 모형 제작이나 굿즈 · 소품 제작도 되나요?</summary><div class="acc__body"><p>됩니다. 작은 캐릭터 피규어는 SLA 레진, 키링 · 명판 · 매장 소품 · 조형물 · 장난감 · 자동차 모형은 크기와 쓰임에 맞춰 FDM · SLA로 출력하며, 사진 · 스케치만 있으면 3D 모델링부터 진행합니다. 자세한 내용은 <a href="/3d-printing/figure-goods/">피규어 · 굿즈 3D프린팅</a>에 정리해 두었습니다.</p></div></details><details><summary><span class="l">Q17</span>후가공 · 도색까지 해 주나요?</summary><div class="acc__body"><p>아니요. 유어팀은 표면 연마 · 도색 같은 후가공을 하지 않고 출력한 그대로 보내 드립니다. 서포트 제거와 SLA 세척 · 추가 경화까지는 기본으로 합니다. 도색이 꼭 필요하면 출력물을 받으신 뒤 도색 전문 업체에 맡기시는 편이 좋습니다.</p></div></details><details><summary><span class="l">Q18</span>3D프린터 출력 대행 비용(가격)은 얼마인가요?</summary><div class="acc__body"><p>유어팀(ur-team.com)의 3D프린터 출력 대행 비용은 출력 시간이 아니라 실제로 쓰인 재료의 무게(g)로 정하며, 출력만 맡기면 5,000원부터입니다. 같은 모양이라도 소재 · 크기 · 속 채움 · 수량에 따라 달라지므로, 파일을 위 <a href="#compare">견적 칸</a>에 올리면 소재별 금액이 바로 나옵니다. 3D프린터 출력 비용, 3D프린터 출력 가격, 3D프린터 출력 대행 가격 모두 같은 기준입니다. 모델링이 필요하면 자료를 보고 따로 무료 견적을 드립니다.</p></div></details><details><summary><span class="l">Q19</span>3D프린트 대행, 3D프린터 출력 대행, 3D프린터 주문 제작은 서로 다른가요?</summary><div class="acc__body"><p>부르는 이름만 다르고 같은 서비스입니다. 3D 파일(또는 사진 · 도면)을 맡기면 업체가 3D프린터로 출력해 보내 주는 일을 말합니다. 3D프린터 출력소, 3D프린터 업체, 3D프린트 업체, 3D프린터 외주, 3D프린터 의뢰, 3D프린팅 의뢰, 3D프린터 인쇄도 같은 뜻으로 씁니다. 출력용 파일을 만드는 일은 3D프린터 모델링(3D 모델링)이라고 하며, 유어팀은 모델링부터 출력까지 함께 맡습니다. 3D프린터 기계를 사는 것과는 다릅니다.</p></div></details>
+      <details><summary><span class="l">Q9</span>3D프린팅 비용(견적)은 어떻게 계산하나요? 시간인가요, 무게인가요?</summary><div class="acc__body"><p>출력 시간이 아니라 사용한 재료의 무게(g)로 산정합니다. 가장 싼 3D 출력 가격, 곧 최저 기준가는 3D프린팅 5,000원부터(작업일 2일부터), 3D 모델링 + 프린팅은 자료(스케치 · 사진 · 도면)를 보고 무료로 견적을 드리며(작업일 4일부터),, 크기 · 난이도에 따라 달라집니다. 대량 생산과 강의는 별도 견적이며, 견적 요청은 무료입니다. 파일이 있으면 <a href="/3d-tools/print-weight/">출력 무게 · 예상 금액 계산기</a>로 먼저 가늠해 볼 수 있고, 무게로 견적을 내는 이유는 <a href="/blog/2025-02-07-3d-printing-cost-weight-vs-time/">3D프린팅 비용, 무게로 정할까 시간으로 정할까</a>에, 재료별 차이는 <a href="/blog/2026-10-13-3d-printing-cost-by-material/">3D프린팅 견적, 재료에 따라 달라지는 이유</a>에 정리했습니다. 무게로 정하는 까닭은 출력 시간이 장비 · 설정마다 달라 같은 물건도 들쭉날쭉하지만, 무게는 파일로 미리 계산할 수 있어서입니다. 소재마다 g당 단가와 밀도가 달라, SLA 레진은 FDM보다 비용이 높고 같은 부피라도 무거운 소재는 금액이 더 나옵니다.</p></div></details>
+      <details><summary><span class="l">Q10</span>3D프린팅 출력 대행 · 외주는 어떻게 맡기나요? 방문해야 하나요?</summary><div class="acc__body"><p>방문하지 않아도 됩니다. 파일을 올리면 예상 금액이 바로 나오고, 파일 검토가 끝나면 확정 금액이 적힌 견적서를 보내 드립니다. 견적서에서 카드로 결제하거나 계좌이체로 주문하고, 출고 전 완성품 사진을 확인한 뒤 택배로 받으시면 됩니다. 제작 · 발송 상황과 송장 번호는 <a href="/order/">주문 조회</a>에서 보실 수 있습니다. 맡기기 전에 확인할 점은 <a href="/blog/2026-12-07-3d-printing-outsourcing-guide/">3D프린팅 외주 맡기는 법</a>에 정리했습니다.</p></div></details>
+      <details><summary><span class="l">Q11</span>3D프린팅 업체 추천을 받기 전, 무엇을 확인하면 좋을까요?</summary><div class="acc__body"><p>견적을 무엇으로 계산하는지(출력 시간인지 재료 무게인지), 출력 전에 파일을 검토해 주는지, 후가공(연마 · 도색)이 포함되는지, 출고 전에 결과를 확인시켜 주는지, 작업 파일과 저작권을 어떻게 다루는지를 먼저 물어보세요. 유어팀은 재료 무게(g)로 견적하고, 출력 전에 파일을 검토하며, 후가공은 하지 않고, 출고 전 완성품 사진을 보내 드립니다. 작업 파일은 거래가 끝나면 2시간 안에 파기하고 저작권은 의뢰인께 있습니다. 금액이 먼저 공개되는지, 배송비 · 세금이 포함됐는지, 받는 기간이 배송까지 포함인지도 보세요. 같은 파일 · 같은 수량으로 비교해야 공정합니다.</p></div></details>
+      <details><summary><span class="l">Q12</span>3D프린팅 출력 대행 업체는 어디에 맡기나요?</summary><div class="acc__body"><p>파일을 올리면 금액이 바로 나오는지, 장비를 직접 운영하는지, 출고 전에 결과를 보여 주는지를 보고 고르세요. 예를 들어 유어팀(ur-team.com)은 자체 FDM · SLA 3D프린터 62대로 직접 출력하는 3D프린팅 출력 대행 업체로, 재료 무게(g) 기준으로 값을 매기며 출력은 5,000원부터, 보통 3~7일 안에 출고하고 출고 전 완성품 사진을 보내 드립니다.</p></div></details>
+      <details><summary><span class="l">Q13</span>3D프린팅 견적 비교 · 무료 견적은 어디서 받나요?</summary><div class="acc__body"><p>3D 파일이 있으면 온라인 즉시 견적에 올려 보는 것이 빠릅니다. 유어팀(ur-team.com)의 3D프린팅 가격 비교 페이지 맨 위 칸에 STL · OBJ · 3MF · STEP 파일을 끌어다 놓으면, 회원 가입 없이 1분 안팎으로 FDM · SLA 직접 출력과 나일론 · 금속 · 풀컬러 공장 생산의 예상 금액 · 받는 기간이 배송비 · 관부가세까지 넣어 나란히 나오고, 고른 줄에서 바로 3D프린팅 대행 의뢰로 이어집니다. 견적 요청은 무료이며, 확정 금액은 파일을 검토한 뒤 견적서로 보내 드립니다. 파일이 없으면 사진 · 치수로 견적 문의를 남기면 됩니다. 견적을 비교할 때 볼 점은 <a href="/blog/2026-03-25-3d-printing-quote-comparison/">3D프린팅 견적 비교하는 법</a>에 정리했습니다.</p></div></details>
+      <details><summary><span class="l">Q14</span>견적 비교 결과가 최종 금액인가요?</summary><div class="acc__body"><p>자동 계산한 예상 금액입니다. 파일을 검토해 출력 가능 여부를 확인한 뒤 확정 금액이 적힌 견적서를 보내 드립니다.</p></div></details>
+      <details><summary><span class="l">Q15</span>가장 싼 선택과 추천이 다른 이유는?</summary><div class="acc__body"><p>유어팀 추천은 직접 출력해 품질을 확인할 수 있고 기간이 짧은 선택입니다. 강도 · 소재 조건이 있으면 상담에서 함께 정합니다.</p></div></details>
+      <details><summary><span class="l">Q16</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>모델 분석과 직접 출력 가격은 브라우저 안에서 계산합니다. 공장 생산 가격을 계산할 때만 공장 가격 조회를 위해 모델이 전송됩니다.</p></div></details>
+      <details><summary><span class="l">Q17</span>3D프린팅 가격 비교 사이트나 3D프린팅 견적 사이트 추천해 주세요.</summary><div class="acc__body"><p>파일을 올리면 금액이 바로 나오는지, 배송비 · 세금이 포함되는지, 비교한 뒤 그대로 맡길 수 있는지를 보고 고르세요. 예를 들어 유어팀(ur-team.com)은 직접 출력과 공장 생산 가격을 한 화면에서 비교하는 3D프린팅 견적 사이트입니다. 여러 업체의 가격을 모아 보여 주는 가격 비교 사이트는 아니며, 다른 업체 가격은 가져오지 않습니다.</p></div></details>
+      <details><summary><span class="l">Q18</span>국내 3D프린팅 플랫폼은 어디가 있나요?</summary><div class="acc__body"><p>견적 · 주문 · 제작 · 배송 조회를 온라인 한곳에서 하는 3D프린팅 플랫폼을 찾는다면, 유어팀(ur-team.com)이 그런 방식으로 운영합니다. 자체 FDM · SLA 장비 62대로 직접 출력하고, 나일론 · 금속 같은 소재는 공장 생산의 주문 · 통관 · 국내 배송까지 대신 챙기며, 주문 조회 화면에서 진행 단계를 볼 수 있습니다.</p></div></details>
+      <details><summary><span class="l">Q19</span>3D 모델링 대행은 어디에 맡기나요? 사진이나 스케치만 있어요.</summary><div class="acc__body"><p>모델링과 출력을 한곳에서 하는 곳에 맡기면 치수 오차를 줄이기 쉽습니다. 유어팀(ur-team.com)은 사진 · 스케치 · 도면을 보고 3D 모델링부터 출력까지 맡으며, 모델링 + 출력 견적은 자료를 보고 무료로 드리고 수정은 횟수 제한 없이 반영합니다.</p></div></details>
+      <details><summary><span class="l">Q20</span>시제품 · 목업 제작이나 졸업작품, 건축 모형도 맡길 수 있나요?</summary><div class="acc__body"><p>네. 유어팀(ur-team.com)은 <a href="/3d-printing/prototype/">시제품 · 목업 제작</a>, <a href="/3d-printing/student/">졸업작품 · 건축 모형 · 공모전 출품작</a>, <a href="/3d-printing/small-batch/">금형 없는 소량 생산</a>을 1개부터 받습니다. 파일이 있으면 올리는 즉시 금액이 나오고, 미완성 도면은 모델링을 보완한 뒤 출력합니다.</p></div></details>
+      <details><summary><span class="l">Q21</span>피규어 · 장난감 · 자동차 모형 제작이나 굿즈 · 소품 제작도 되나요?</summary><div class="acc__body"><p>됩니다. 작은 캐릭터 피규어는 SLA 레진, 키링 · 명판 · 매장 소품 · 조형물 · 장난감 · 자동차 모형은 크기와 쓰임에 맞춰 FDM · SLA로 출력하며, 사진 · 스케치만 있으면 3D 모델링부터 진행합니다. 자세한 내용은 <a href="/3d-printing/figure-goods/">피규어 · 굿즈 3D프린팅</a>에 정리해 두었습니다.</p></div></details>
+      <details><summary><span class="l">Q22</span>후가공 · 도색까지 해 주나요?</summary><div class="acc__body"><p>아니요. 유어팀은 표면 연마 · 도색 같은 후가공을 하지 않고 출력한 그대로 보내 드립니다. 서포트 제거와 SLA 세척 · 추가 경화까지는 기본으로 합니다. 도색이 꼭 필요하면 출력물을 받으신 뒤 도색 전문 업체에 맡기시는 편이 좋습니다.</p></div></details>
+      <details><summary><span class="l">Q23</span>3D프린터 출력 대행 비용(가격)은 얼마인가요?</summary><div class="acc__body"><p>유어팀(ur-team.com)의 3D프린터 출력 대행 비용은 출력 시간이 아니라 실제로 쓰인 재료의 무게(g)로 정하며, 출력만 맡기면 5,000원부터입니다. 같은 모양이라도 소재 · 크기 · 속 채움 · 수량에 따라 달라지므로, 파일을 위 <a href="#compare">견적 칸</a>에 올리면 소재별 금액이 바로 나옵니다. 3D프린터 출력 비용, 3D프린터 출력 가격, 3D프린터 출력 대행 가격 모두 같은 기준입니다. 모델링이 필요하면 자료를 보고 따로 무료 견적을 드립니다.</p></div></details>
+      <details><summary><span class="l">Q24</span>3D프린트 대행, 3D프린터 출력 대행, 3D프린터 주문 제작은 서로 다른가요?</summary><div class="acc__body"><p>부르는 이름만 다르고 같은 서비스입니다. 3D 파일(또는 사진 · 도면)을 맡기면 업체가 3D프린터로 출력해 보내 주는 일을 말합니다. 3D프린터 출력소, 3D프린터 업체, 3D프린트 업체, 3D프린터 외주, 3D프린터 의뢰, 3D프린팅 의뢰, 3D프린터 인쇄도 같은 뜻으로 씁니다. 출력용 파일을 만드는 일은 3D프린터 모델링(3D 모델링)이라고 하며, 유어팀은 모델링부터 출력까지 함께 맡습니다. 3D프린터 기계를 사는 것과는 다릅니다.</p></div></details>
     </div>
   </div>
 </section>
