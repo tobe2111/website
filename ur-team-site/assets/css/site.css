@@ -2031,6 +2031,7 @@ a.prod:hover b { color: var(--accent); }
 .p3-sl__foot output { display: flex; gap: 18px; font-size: 13px; color: #b9c0c9; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .p3-sl__foot output b { display: inline-block; min-width: 2.2em; text-align: right; color: #fff; font-weight: 600; }
 .p3-works { list-style: none; margin: clamp(28px, 4vw, 52px) 0 0; padding: 0; display: grid; grid-template-columns: 5fr 3fr 4fr; gap: clamp(14px, 2vw, 28px); align-items: start; }
+.p3-works--two { grid-template-columns: 1fr 1fr; }
 .p3-works a { display: block; }
 .p3-works img { width: 100%; height: clamp(180px, 22vw, 300px); object-fit: cover; display: block; background: var(--bg-3); }
 .p3-works b { display: block; margin-top: 12px; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
