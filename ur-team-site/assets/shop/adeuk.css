@@ -355,24 +355,45 @@
 }
 
 /* 아득 첫 화면 A안 — 생활 사진 슬라이드(6초씩, 조금 당겨짐) + 왼쪽 어둡게 + 아래 네 칸, 이어서 공룡별 사진 줄 */
-.axa-hero { position: relative; min-height: min(760px, 92svh); overflow: hidden; display: flex; flex-direction: column; justify-content: center; background: #0a0a0a; }
-.axa-hero__sl { position: absolute; inset: 0; }
-.axa-hero__sl img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 50%; opacity: 0; animation: axa-slide 30s linear infinite; animation-delay: calc(var(--i) * 6s); }
-.axa-hero__sl img:first-child { opacity: 1; }
-@keyframes axa-slide { 0% { opacity: 0; transform: scale(1.06); } 3% { opacity: 1; } 20% { opacity: 1; } 24% { opacity: 0; } 100% { opacity: 0; transform: scale(1); } }
-.axa-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0,0,0,.9) 0%, rgba(0,0,0,.7) 32%, rgba(0,0,0,.05) 62%), linear-gradient(0deg, rgba(0,0,0,.85) 0%, rgba(0,0,0,0) 30%); }
-.axa-hero__in { position: relative; z-index: 1; width: 100%; max-width: var(--w); margin: 0 auto; padding: 96px 22px 140px; }
-.axa-hero__k { margin: 0; color: var(--acc); font-size: 15px; font-weight: 600; }
-.axa-hero h1 { margin: 16px 0 0; font-size: clamp(38px, 6.2vw, 72px); line-height: 1.05; max-width: 13ch; text-wrap: balance; }
-.axa-hero__sub { margin: 20px 0 0; max-width: 26em; color: #c7c7cc; font-size: clamp(17px, 1.7vw, 20px); line-height: 1.5; }
-.axa-hero__cta { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; margin: 28px 0 0; }
-.axa-link { color: var(--link) !important; text-decoration: none; font-size: 17px; min-height: 44px; display: inline-flex; align-items: center; }
-.axa-link:hover { text-decoration: underline; }
-.axa-hero__facts { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; margin: 0; list-style: none; border-top: 1px solid #2a2a2c; background: rgba(0,0,0,.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 18px max(22px, calc((100% - var(--w)) / 2 + 22px)); font-size: 15px; }
-.axa-hero__facts li { display: flex; flex-direction: column; }
-.axa-hero__facts b { font-size: 22px; font-variant-numeric: tabular-nums; }
-.axa-hero__facts span { color: var(--mut); }
+/* 아득 첫 화면 D안 — 여러 공룡 6장(5초씩), 사진을 자르지 않음: 흐린 배경 + 통째로 보이는 사진(오른쪽) */
+.axd { position: relative; height: 800px; overflow: hidden; background: #0a0a0a; }
+.axd__ph { position: absolute; inset: 0; }
+.axd__s { position: absolute; inset: 0; margin: 0; opacity: 0; animation: axd-sl 30s linear infinite; animation-delay: calc(var(--i) * 5s - 1.2s); }
+@keyframes axd-sl { 0% { opacity: 0; } 4% { opacity: 1; } 17% { opacity: 1; } 21% { opacity: 0; } 100% { opacity: 0; } }
+.axd__bk { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); max-width: none; object-fit: cover; filter: blur(30px) brightness(.45); }
+.axd__fit { position: absolute; top: 0; right: 0; height: 100%; width: min(76%, calc(100% - max(24px, (100% - 1152px) / 2) - 430px)); object-fit: contain; object-position: right center; -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%); mask-image: linear-gradient(90deg, transparent 0%, #000 12%); }
+/* 사진은 글씨가 끝나는 곳 오른쪽에만: 글씨가 공룡을 가리지 않게 */
+.axd__cap { position: absolute; right: 32px; bottom: 72px; text-align: right; font-size: 13px; line-height: 1.5; color: #e5e5ea; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+.axd__cap i { color: #c7c7cc; }
+.axd__shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0,0,0,.75) 0%, rgba(0,0,0,.35) 28%, rgba(0,0,0,0) 45%); }
+.axd__bars { position: absolute; z-index: 1; left: 50%; bottom: 32px; transform: translateX(-50%); width: min(360px, 60%); display: flex; gap: 6px; }
+.axd__bars span { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.22); overflow: hidden; }
+.axd__bars i { display: block; height: 100%; background: #f5f5f7; transform: scaleX(0); transform-origin: left; animation: axd-bar 30s linear infinite; animation-delay: calc(var(--i) * 5s - .2s); }
+@keyframes axd-bar { 0% { transform: scaleX(0); } 16.7% { transform: scaleX(1); } 16.71%, 100% { transform: scaleX(0); } }
+.axd__txt { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 250px 24px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.axd h1 { margin: 0; font-size: 44px; font-weight: 500; line-height: 1.22; letter-spacing: -.025em; color: #f5f5f7; }
+.axd__sub { margin: 0; max-width: 440px; font-size: 16px; line-height: 1.6; color: #c7c7cc; }
+.axd__cta { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin: 8px 0 0; }
+.axd__btn { display: inline-flex; align-items: center; min-height: 44px; padding: 11px 22px; border-radius: 980px; background: #f5f5f7; color: #000 !important; font-size: 15px; font-weight: 600; text-decoration: none; transition: background .2s, transform .15s; }
+.axd__btn:hover { background: #fff; }
+.axd__btn:active { transform: scale(.98); }
+.axd__link { display: inline-flex; align-items: center; min-height: 44px; color: #c7c7cc !important; font-size: 15px; text-decoration: none; }
+.axd__link:hover { color: #f5f5f7 !important; text-decoration: underline; }
+.axd__facts { list-style: none; margin: 18px 0 0; padding: 0; max-width: 400px; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: #a1a1a6; }
+.axd__facts b { color: #e5e5ea; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 1000px) {
+  /* 글씨 위, 사진 아래(4:3, 가운데 통째로) */
+  .axd { height: auto; display: flex; flex-direction: column-reverse; }
+  .axd__ph { position: relative; aspect-ratio: 4 / 3; overflow: hidden; }
+  .axd__fit { width: 100%; object-position: center; -webkit-mask-image: none; mask-image: none; }
+  .axd__shade { display: none; }
+  .axd__txt { width: 100%; padding: 40px 24px 28px; }
+  .axd h1 { font-size: 32px; }
+  .axd__cap { right: 16px; bottom: 16px; }
+  .axd__bars { bottom: auto; top: 12px; }
+}
+@media (max-width: 480px) { .axd__sub br { display: none; } }
+@media (prefers-reduced-motion: reduce) { .axd__s { animation: none; } .axd__s:first-child { opacity: 1; } .axd__s:not(:first-child), .axd__bars { display: none; } }
 .axa-row { padding-top: 48px; }
 .axa-row__h { display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .axa-row__h h2 { margin: 0; font-size: clamp(22px, 2.4vw, 28px); }
@@ -395,15 +416,6 @@
 .axa-bento .axa-ph img { aspect-ratio: auto; }
 .axa-row + .axw#collection, .axa-row ~ #collection { padding-top: 56px; }
 @media (max-width: 760px) {
-  /* 휴대폰: 사진을 위에 통째로(4:3), 글은 그 아래 검정 바탕에 */
-  .axa-hero { min-height: 0; display: block; background: var(--bg); }
-  .axa-hero__sl { position: relative; aspect-ratio: 4 / 3; overflow: hidden; }
-  .axa-hero__sl::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, var(--bg) 0%, rgba(0,0,0,0) 28%); }
-  .axa-hero::after { display: none; }
-  .axa-hero__sl img { object-position: 50% 50%; }
-  .axa-hero__in { padding: 4px 20px 24px; }
-  .axa-hero__facts { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding: 14px 20px; font-size: 13px; }
-  .axa-hero__facts b { font-size: 18px; }
   /* 줄마다 옆으로 넘기기 */
   .axa-row__g, .axa-pop, .axa-bento { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; margin-inline: -22px; padding: 0 22px 6px; scrollbar-width: none; }
   .axa-row__g::-webkit-scrollbar, .axa-pop::-webkit-scrollbar, .axa-bento::-webkit-scrollbar { display: none; }
@@ -412,4 +424,3 @@
   .axa-bento .axa-ph img { aspect-ratio: 4 / 3; }
   .axa-pop > li { flex-basis: 62%; }
 }
-@media (prefers-reduced-motion: reduce) { .axa-hero__sl img { animation: none; } .axa-hero__sl img:not(:first-child) { display: none; } }
