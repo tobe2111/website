@@ -631,7 +631,7 @@
   // 결과 창(무게 계산 · 출력 검사): 모델이 아주 작게 읽혀 크기를 묻는 중이면, 손님이 크기를 정한 뒤에 띄운다
   // (그 전에 띄우면 몇 mm 짜리로 계산한 '0 g · 최소 금액'이 나와 말이 안 된다)
   let popLater = false;
-  const popResult = () => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); };
+  const popResult = () => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) { if (QS.jlc) openQuote(); else resultCalc(); } }; // 무게 계산 페이지: 즉시 견적이 켜져 있으면 공장 실제 가격 창을 바로 띄운다
   function popNow() { if (!popLater) return; popLater = false; setTimeout(popResult, 350); }
   async function load(files) {
     files = [...files].filter(Boolean); if (!files.length) return;
@@ -670,6 +670,7 @@
   function use(list, name, quiet) { // 읽은 부품(또는 만든 모델)을 화면에 올린다
     parts = list; parts.forEach((p) => { p.on = true; if (!p.col) p.autoCol = p.fileCol || nameColor(p.name) || null; }); scaleNow = 1; if ($("[data-resize]")) $("[data-resize]").value = 100;
     baseName = name; upload(); refresh(); root.classList.add("is-ready"); offer(false);
+    if (QS.jlc) setTimeout(() => partnerOpts().catch(() => {}), 50); // 모델을 열자마자 공장에 미리 올려 분석을 시작 → 견적 창을 열 때 기다림이 줄어든다
     if (!quiet) { beacon("open"); nudge(0); }
     if (root.hasAttribute("data-compare")) setTimeout(() => { priceReady.then(() => { openQuote(); runCompare(true); }); }, 250); // 견적 비교 페이지: 파일을 열면 팝업으로 바로 소재별 견적, 아래에는 비교 카드
   }
@@ -679,7 +680,7 @@
     if (root.hasAttribute("data-compare") || n > 6) return;
     const key = "p3-nudge:" + location.pathname; try { if (sessionStorage.getItem(key)) return; } catch (e) {}
     setTimeout(() => {
-      if (!parts.length) return;
+      if (!parts.length || qdlg) return; // 견적 창을 이미 본 손님에게는 다시 권하지 않는다
       if (d.querySelector("dialog[open]")) return nudge(n + 1); // 결과 · 견적 창이 떠 있으면 닫힌 뒤에
       try { sessionStorage.setItem(key, "1"); } catch (e) {}
       if (!nudgeEl) {
@@ -1051,6 +1052,38 @@
   let qwaitAt = 0;
   const QW = EN ? { h: "Please wait a moment", s: ["Sending your model to the factory", "Checking which materials can make it", "Pricing each material with shipping and duties", "Almost done — sorting by price"], t: "Usually 10–30 seconds" }
     : { h: "잠시만 기다려 주세요", s: ["모델 파일을 공장에 보내는 중이에요", "만들 수 있는 소재를 확인하는 중이에요", "소재별 가격 · 배송비를 계산하는 중이에요", "거의 다 됐어요 · 싼 순서로 정리 중"], t: "보통 10~30초 걸립니다" };
+  // ── 기다리는 동안 유어팀이 어떤 곳인지 한 장씩 넘겨 보여 준다 (사이트에 이미 적힌 사실만) ──
+  const PRO = EN ? { k: "While you wait, about UrTeam", s: [
+      ["No hidden prices", "Upload a file and see the real price for each material. No sign-up needed."],
+      ["A person checks your file", "Before printing we review the file by hand and tell you first if something is off."],
+      ["Every material in one place", "FDM, resin, nylon, metal and full colour, compared at once."],
+      ["Ask right on the quote", "Leave a question or upload a fixed model on the quote page."],
+      ["62 printers of our own", "FDM and SLA machines printing prototypes, parts and goods every day."],
+      ["Photos before shipping", "You see the finished part in photos before it ships."]] }
+    : { k: "기다리는 동안, 유어팀은요", s: [
+      ["가격을 숨기지 않아요", "파일만 올리면 소재별 실제 금액을 바로 보여 드려요. 가입도 필요 없어요."],
+      ["사람이 한 번 더 봐요", "출력 전에 파일을 직접 검토하고, 문제가 있으면 먼저 알려 드려요."],
+      ["소재를 한 곳에서 비교", "FDM, 레진, 나일론, 금속, 풀컬러까지 한 번에 견줘 볼 수 있어요."],
+      ["견적서에서 바로 물어보세요", "질문을 남기거나 고친 모델을 올리면, 금액이 바뀔 때 새 견적서를 드려요."],
+      ["자체 3D프린터 62대", "FDM, SLA 장비로 시제품, 부품, 굿즈를 직접 출력해 온 팀이에요."],
+      ["출고 전 사진으로 확인", "완성품 사진을 먼저 보내 드리고, 확인하신 뒤에 보내 드려요."],
+      ["파일이 없어도 괜찮아요", "스케치, 사진, 도면으로 3D 모델링부터 맡길 수 있어요."]] };
+  let proLast = -1;
+  function proBox(from) {
+    const n = PRO.s.length, box = d.createElement("div"); box.className = "tl__qpro"; box.setAttribute("aria-hidden", "true");
+    box.innerHTML = `<p class="tl__qpro-k"></p><div class="tl__qpro-c"><b class="tl__qpro-n"></b><div><strong></strong><span></span></div></div><i class="tl__qpro-d">${"<i></i>".repeat(n)}</i>`;
+    box.querySelector(".tl__qpro-k").textContent = PRO.k;
+    const c = box.querySelector(".tl__qpro-c"), dots = box.querySelectorAll(".tl__qpro-d > i");
+    const show = () => {
+      if (!box.isConnected && c.dataset.i) return clearInterval(iv);
+      const i = Math.floor((Date.now() - (from || Date.now())) / 3600) % n; if (c.dataset.i === String(i)) return;
+      c.dataset.i = i; c.querySelector("b").textContent = String(i + 1).padStart(2, "0");
+      c.querySelector("strong").textContent = PRO.s[i][0]; c.querySelector("span").textContent = PRO.s[i][1];
+      dots.forEach((x, k) => x.classList.toggle("is-on", k === i));
+      if (i !== proLast) { c.classList.remove("is-in"); void c.offsetWidth; c.classList.add("is-in"); proLast = i; } // 새 장으로 넘어갈 때만 움직인다 (다시 그려도 깜빡이지 않게)
+    };
+    const iv = setInterval(show, 400); show(); return box;
+  }
   function qloader(has) {
     const box = d.createElement("div"); box.className = "tl__qload" + (has ? " is-more" : ""); box.setAttribute("role", "status");
     box.innerHTML = '<span class="tl__qload-ico" aria-hidden="true"><i class="tl__spin"></i></span><div class="tl__qload-tx"><b></b><span></span><i class="tl__qbar" aria-hidden="true"><i></i></i><small></small></div>';
@@ -1058,7 +1091,7 @@
     box.querySelector("small").textContent = QW.t;
     const sp = box.querySelector(".tl__qload-tx > span"), tick = () => { if (!box.isConnected && sp.textContent) return clearInterval(iv); const sec = (Date.now() - (qwaitAt || Date.now())) / 1000; sp.textContent = QW.s[Math.min(QW.s.length - 1, sec < 4 ? 0 : sec < 10 ? 1 : sec < 22 ? 2 : 3)]; };
     const iv = setInterval(tick, 1000); tick();
-    if (!has) for (let i = 0; i < 3; i++) { const sk = d.createElement("div"); sk.className = "tl__qsk"; sk.setAttribute("aria-hidden", "true"); sk.innerHTML = "<i></i><i></i><i></i>"; box.appendChild(sk); }
+    if (!has) { box.appendChild(proBox(qwaitAt)); for (let i = 0; i < 2; i++) { const sk = d.createElement("div"); sk.className = "tl__qsk"; sk.setAttribute("aria-hidden", "true"); sk.innerHTML = "<i></i><i></i><i></i>"; box.appendChild(sk); } }
     return box;
   }
   function qdialog() {
@@ -1071,22 +1104,30 @@
     let t = 0; qdlg.querySelector("input").addEventListener("input", () => { clearTimeout(t); t = setTimeout(fillQuote, 500); });
     root.appendChild(qdlg); return qdlg;
   }
+  async function pool(list, n, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) await fn(list[i++]); })); }
   const PCACHE = new Map();
   function post(u, body) { if (u !== "/api/quote/price") return post0(u, body);
     const k = JSON.stringify([body.id, body.mat, body.color, body.qty, !!body.fast, body.tiers || 0]);
     if (!PCACHE.has(k)) { const pr = post0(u, body); PCACHE.set(k, pr); pr.catch(() => PCACHE.delete(k)); } return PCACHE.get(k); }
   async function post0(u, body) { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 20000); // 한 번에 20초까지만
     try { const r = await fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: ac.signal }); if (!r.ok) throw new Error(r.status); return r.json(); } finally { clearTimeout(t); } }
-  async function partnerOpts() { // 모델을 한 번만 올리고, 분석이 끝날 때까지 기다린다
+  let qbusy = null;
+  function partnerOpts() { // 모델을 한 번만 올리고, 분석이 끝날 때까지 기다린다 (미리 시작한 것이 있으면 그것을 같이 기다림)
     const on = chosen(), key = baseName + ":" + on.map((p) => p.idx.length).join(",") + ":" + scaleNow;
-    if (qcache.key === key && qcache.opts) return qcache;
+    if (qcache.key === key && qcache.opts) return Promise.resolve(qcache);
+    if (qbusy && qbusy.key === key) return qbusy.pr;
+    const pr = partnerOpts0(key).finally(() => { if (qbusy && qbusy.pr === pr) qbusy = null; });
+    qbusy = { key, pr }; return pr;
+  }
+  async function partnerOpts0(key) {
+    const on = chosen();
     qcache = { key, id: "", opts: null };
     const blob = await W.stl(on, baseName); if (blob.size > 30 * 1024 * 1024) return qcache;
     const fd = new FormData(); fd.append("file", blob, safe(baseName) + ".stl"); fd.append("name", safe(baseName) + ".stl");
     const up = await (await fetch("/api/quote/upload", { method: "POST", body: fd })).json(); if (!up.id) return qcache;
     qcache.id = up.id;
     const until = Date.now() + 25000; // 공장 분석이 늦거나 실패해도 끝없이 기다리지 않는다 (그때는 유어팀 가격만 보이고, 문의로 이어 감)
-    while (Date.now() < until) { const o = await post("/api/quote/options", { id: up.id }).catch(() => ({ failed: true })); if (o.done || o.failed) { qcache.opts = o.options || []; break; } await new Promise((r) => setTimeout(r, 2000)); }
+    while (Date.now() < until) { const o = await post("/api/quote/options", { id: up.id }).catch(() => ({ failed: true })); if (o.done || o.failed) { qcache.opts = o.options || []; break; } await new Promise((r) => setTimeout(r, 1200)); }
     if (!qcache.opts) qcache.opts = [];
     return qcache;
   }
@@ -1104,12 +1145,10 @@
       const draw = (pending) => { if (run !== qrun) return; body.textContent = ""; body.appendChild(qtable(rows.concat(prow), pending)); };
       draw(true);
       const todo = prow.filter((r) => r.ok);
-      for (let i = 0; i < todo.length; i += 3) {
-        await Promise.all(todo.slice(i, i + 3).map(async (r) => {
-          try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; r.fastOk = !!pr.fastOk; if (pr.days) r.days = pr.days + (EN ? " days" : "일"); if (!r.krw) r.ok = false; } catch (e) { r.ok = false; r.reason = ""; }
-        }));
+      await pool(todo, 8, async (r) => { // 여러 소재 가격을 한꺼번에 묻고, 하나 올 때마다 바로 화면에 채운다
+        try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; r.fastOk = !!pr.fastOk; if (pr.days) r.days = pr.days + (EN ? " days" : "일"); if (!r.krw) r.ok = false; } catch (e) { r.ok = false; r.reason = ""; }
         draw(true); // 마지막 정리(빠른 제작 · 싼 순서)까지 끝나야 '확인 중' 글자가 사라진다
-      }
+      });
       const fr = await fastRows(prow.filter((r) => r.ok && r.krw > 0), q, qty); if (run !== qrun) return;
       for (const f of fr) prow.splice(prow.indexOf(f.base) + 1, 0, f);
       if (run !== qrun) return;
@@ -1164,6 +1203,7 @@
     const steps = QS.jlc && !QS.own ? (EN ? ["Reading your model (size, volume, surface)", "Sending the model to the factory", "Checking which materials can make it (FDM, resin, nylon, metal, full colour)", "Pricing each material with shipping and duties", "Picking the cheapest, the fastest and our pick"]
       : ["모델 분석 (크기 · 부피 · 겉넓이)", "공장에 모델 보내기", "만들 수 있는 소재 확인 (FDM · 레진 · 나일론 · 금속 · 풀컬러)", "소재별 가격 · 배송비 · 관부가세 계산", "가장 저렴 · 가장 빠름 · 추천 고르기"]) : CL.steps;
     const li = steps.map((t) => { const x = d.createElement("li"); x.textContent = t; ol.appendChild(x); return x; });
+    const pro = proBox(Date.now()); pro.classList.add("is-cmp"); CMP.appendChild(pro);
     const step = async (i, note) => { li.forEach((x, k) => x.classList.toggle("is-on", k === i)); if (i > 0) { li[i - 1].classList.add("is-done"); } if (note != null && i > 0) li[i - 1].dataset.note = note; await pause(450); return run === crun; };
     if (!quiet) CMP.scrollIntoView({ behavior: "smooth", block: "start" });
     if (!(await step(0))) return;
@@ -1178,18 +1218,16 @@
         const opts = (q.opts || []).filter((o) => o.ok).slice(0, 10);
         if (!(await step(3, EN ? `${opts.length} materials` : `소재 ${opts.length}가지`))) return;
         partner = opts.map((o) => ({ label: o.name + (o.colorName ? ` · ${o.colorName}` : ""), how: o.process || QL.partner, days: (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, o, fid: q.id }));
-        for (let i = 0; i < partner.length; i += 3) {
-          await Promise.all(partner.slice(i, i + 3).map(async (r) => {
-            try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; r.fastOk = !!pr.fastOk; if (pr.days) r.days = pr.days + (EN ? " days" : "일"); } catch (e) { r.krw = 0; }
-          }));
-          if (run !== crun) return;
-        }
+        await pool(partner, 8, async (r) => {
+          try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; r.fastOk = !!pr.fastOk; if (pr.days) r.days = pr.days + (EN ? " days" : "일"); } catch (e) { r.krw = 0; }
+        });
+        if (run !== crun) return;
         partner = partner.filter((r) => r.krw > 0);
         partner = partner.concat(await fastRows(partner, q, qty)); if (run !== crun) return;
       } catch (e) { partner = []; }
     } else if (!(await step(3, ""))) return;
     if (!(await step(4, partner.length ? (EN ? `${partner.length} prices` : `가격 ${partner.length}개`) : ""))) return;
-    li[4].classList.add("is-done"); li[4].classList.remove("is-on");
+    li[4].classList.add("is-done"); li[4].classList.remove("is-on"); pro.remove();
     const all = own.concat(partner).filter((r) => r.krw > 0);
     stt.classList.remove("is-run"); stt.querySelector("i").remove();
     stt.querySelector("span").textContent = EN ? `Comparison done · ${all.length} options` : `비교 완료 · ${all.length}가지 선택지`;

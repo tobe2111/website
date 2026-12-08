@@ -737,8 +737,16 @@ const jlcShipTo = (env) => ({ country: "KR", state: "Seoul", city: "Seoul", post
   taxVat: String(env.JLC_TAX_ID || "4790902930").replace(/[^\w]/g, "") });
 // ── JLC 3D 가격 한 번 계산: 소재 · 색 · 수량 → { usd 제작비(전체), ship 배송 + 수수료 + DDP 관세, dutyIn, del 납기, express } ──
 const JLC_ODD_SHIP = /^CAUPS$/i;
+// 공장 분석 결과(소재 목록)는 끝나면 바뀌지 않는다 → 같은 워커 안에서 10분 기억해, 소재마다 가격을 물을 때 분석을 다시 부르지 않는다(견적이 빨라짐)
+const TDPR = new Map();
+async function tdpResult(env, id) {
+  const c = TDPR.get(id); if (c && Date.now() - c.at < 6e5) return c.r;
+  const r = await jlc(env, TDP.result, { fileAccessId: id }), d = dataOf(r) || {};
+  if (okOf(r) && d.finishFlag !== false && Array.isArray(d.threeDimensionsMaterials) && d.threeDimensionsMaterials.length) { if (TDPR.size > 300) TDPR.clear(); TDPR.set(id, { at: Date.now(), r }); }
+  return r;
+}
 async function jlcPrice(env, id, matId, colorId, qty, fast = false) {
-  const fr = await jlc(env, TDP.result, { fileAccessId: id }), fd = dataOf(fr) || {};
+  const fr = await tdpResult(env, id), fd = dataOf(fr) || {};
   const mat = (fd.threeDimensionsMaterials || []).find((m) => String(m.materialAccessId) === String(matId || ""));
   if (!mat) return { ok: false, msg: "material" };
   const dels = (mat.materialDeliveryVOList || []).filter((x) => x.openFlag !== false);
@@ -942,7 +950,7 @@ async function quote(req, env, url) {
   const b = await req.json().catch(() => ({})), id = String(b.id || "").slice(0, 120);
   if (!id) return QJ({ error: "id" }, 400);
   if (p === "/api/quote/options") {
-    const r = await jlc(env, TDP.result, { fileAccessId: id });
+    const r = await tdpResult(env, id);
     if (!okOf(r)) { console.log("quote options fail", JSON.stringify(jlcWhy(r)).slice(0, 300)); return QJ({ error: "options" }, 424); }
     return QJ(normOptions(r, !cfg.own));
   }
