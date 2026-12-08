@@ -1100,8 +1100,9 @@
     if (qdlg) return qdlg;
     qdlg = d.createElement("dialog"); qdlg.className = "tl__pop tl__pop--wide";
     qdlg.innerHTML = `<button type="button" class="tl__pop-x" aria-label="${EN ? "Close" : "닫기"}">×</button><p class="tl__pop-k">${QL.k}</p><h2>${QL.h}</h2>
-      <label class="tl__qqty">${QL.qty}<input type="number" min="1" max="1000" value="1" inputmode="numeric"></label><div class="tl__pop-basis"></div><div class="tl__pop-body"></div><p class="tl__small">${QL.note}</p>`;
+      <div class="tl__qmodel"><div class="tl__qview"><span class="tl__qhint" aria-hidden="true">${EN ? "Drag to rotate" : "끌어서 돌려 보기"}</span></div><div class="tl__qside"><dl class="tl__qinfo"></dl><label class="tl__qqty">${QL.qty}<input type="number" min="1" max="1000" value="1" inputmode="numeric"></label></div></div><div class="tl__pop-basis"></div><div class="tl__pop-body"></div><p class="tl__small">${QL.note}</p>`;
     qdlg.querySelector(".tl__pop-x").addEventListener("click", () => qdlg.close());
+    qdlg.addEventListener("close", viewHome); // 견적 창을 닫으면 3D 화면을 원래 자리로 돌려놓는다
     qdlg.addEventListener("click", (e) => { if (e.target === qdlg) qdlg.close(); });
     let t = 0; qdlg.querySelector("input").addEventListener("input", () => { clearTimeout(t); t = setTimeout(fillQuote, 500); });
     root.appendChild(qdlg); return qdlg;
@@ -1338,7 +1339,17 @@
     pdlg.querySelector("[data-add]").hidden = !r; pdlg.querySelector("[data-pm]").textContent = "";
     if (!pdlg.open) pdlg.showModal();
   }
-  function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); fillQuote(); beacon("quote"); }
+  // 견적 창 안에서도 모델을 보이게: 페이지의 3D 화면(canvas)을 창이 열려 있는 동안 창 안으로 옮긴다 (같은 화면이라 돌리기 · 확대도 그대로)
+  let viewSpot = null;
+  function viewInto(dl) { const slot = dl.querySelector(".tl__qview"); if (!cv || !slot || cv.parentNode === slot) return; viewSpot = { p: cv.parentNode, n: cv.nextSibling }; slot.prepend(cv); kick(); }
+  function viewHome() { if (!viewSpot) return; viewSpot.p.insertBefore(cv, viewSpot.n); viewSpot = null; kick(); }
+  function quickInfo() {
+    const dl = qdlg && qdlg.querySelector(".tl__qinfo"); if (!dl || !info) return; const s = info.size;
+    const rows = [[EN ? "File" : "파일", srcFile ? srcFile.name : baseName], [EN ? "Size" : "크기", `${fmt(s[0], 1)} × ${fmt(s[1], 1)} × ${fmt(s[2], 1)} mm`], [EN ? "Est. weight" : "예상 무게", `${EN ? "about " : "약 "}${fmt(info.est, 1)} g`]];
+    if (parts.length > 1) rows.push([EN ? "Parts" : "부품", `${chosen().length} / ${parts.length}${EN ? "" : "개"}`]);
+    dl.textContent = ""; for (const [a, b] of rows) { const r = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a; dd.textContent = b; r.append(dt, dd); dl.appendChild(r); }
+  }
+  function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); viewInto(dl); quickInfo(); fillQuote(); beacon("quote"); }
   function choose(r, q) {
     const qty = q || Math.max(1, Math.round(+(qdlg ? qdlg.querySelector("input").value : 1) || 1));
     try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = `${baseName} · ${r.label} (${r.how}) ${qty}${EN ? " pcs" : "개"} · ` + (r.ask ? (EN ? "special material, please quote" : "특수 소재 견적 요청") : `${EN ? "instant quote" : "즉시 견적"} ${wonFmt(r.krw)}`); sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
