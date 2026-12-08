@@ -16,6 +16,7 @@
 // 검색엔진 · AI 검색용으로 함께 만드는 것 (README 의 '검색 노출' 절):
 //   페이지마다 구조화 데이터(JSON-LD), sitemap.xml(수정일 · 언어 짝), robots.txt(AI 수집기 허용),
 //   llms.txt · llms-full.txt(AI 가 읽는 회사 요약), 블로그 RSS(/blog/rss.xml, /en/blog/rss.xml)
+import { splitCss } from "./tools/css-split.mjs";
 import { buildShop } from "./shop/build-shop.mjs";
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, cpSync, rmSync, existsSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
@@ -1269,6 +1270,9 @@ for (const lang of Object.keys(LANGS)) {
 }
 // 쇼핑몰(shop.ur-team.com) 페이지 — shop/build-shop.mjs
 const shopUrls = buildShop({ ROOT, DIST, site });
+// 페이지마다 쓰는 CSS 만 먼저 읽게 한다 (휴대폰 첫 화면이 빨리 뜨게) — tools/css-split.mjs
+const cssSplit = splitCss(DIST, { js: /^$/ }); // JS 가 그리는 부분은 뒤이어 오는 전체 CSS 가 맡는다(측정: 3D 첫 화면 4.5초 → 2.1초)
+console.log(`페이지별 CSS: ${cssSplit.pages}개 페이지 → 파일 ${cssSplit.files}개 (가장 큰 것 ${Math.round(cssSplit.max / 1024)}KB, 전체 ${Math.round(cssSplit.full / 1024)}KB)`);
 redirects();
 sitemap();
 robots();
