@@ -623,11 +623,16 @@
     el.appendChild(t);
     for (const [lab, f] of [[EN ? "cm → ×10" : "cm 였어요 (10배)", 10], [EN ? "inch → ×25.4" : "inch 였어요 (25.4배)", 25.4], [EN ? "m → ×1000" : "m 였어요 (1000배)", 1000]]) {
       const b = d.createElement("button"); b.type = "button"; b.className = "btn btn--ghost"; b.textContent = `${lab} · ${fmt(mx * f, 0)} mm`;
-      b.addEventListener("click", () => { rescale(f); el.remove(); say(EN ? `Scaled ×${f}.` : `${f}배로 키웠습니다. 크기 · 무게가 다시 계산되었습니다.`); }); el.appendChild(b);
+      b.addEventListener("click", () => { rescale(f); el.remove(); say(EN ? `Scaled ×${f}.` : `${f}배로 키웠습니다. 크기 · 무게가 다시 계산되었습니다.`); popNow(); }); el.appendChild(b);
     }
-    const no = d.createElement("button"); no.type = "button"; no.className = "tl__x"; no.textContent = EN ? "It really is this small" : "원래 이 크기가 맞아요"; no.addEventListener("click", () => el.remove()); el.appendChild(no);
+    const no = d.createElement("button"); no.type = "button"; no.className = "tl__x"; no.textContent = EN ? "It really is this small" : "원래 이 크기가 맞아요"; no.addEventListener("click", () => { el.remove(); popNow(); }); el.appendChild(no);
     const m = root.querySelector("[data-msg]"); (m || root.querySelector(".tl__view")).after(el);
   }
+  // 결과 창(무게 계산 · 출력 검사): 모델이 아주 작게 읽혀 크기를 묻는 중이면, 손님이 크기를 정한 뒤에 띄운다
+  // (그 전에 띄우면 몇 mm 짜리로 계산한 '0 g · 최소 금액'이 나와 말이 안 된다)
+  let popLater = false;
+  const popResult = () => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); };
+  function popNow() { if (!popLater) return; popLater = false; setTimeout(popResult, 350); }
   async function load(files) {
     files = [...files].filter(Boolean); if (!files.length) return;
     say(L.reading); root.classList.remove("is-ready", "is-done"); offer(false);
@@ -659,7 +664,7 @@
       if (loose) $("[data-islands]").textContent = L.splitN(loose + parts.length);
       say(parts.length > 1 ? L.manyParts(parts.length) : L.done);
       busy(false);
-      if (!root.hasAttribute("data-compare")) setTimeout(() => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); }, 350);
+      if (!root.hasAttribute("data-compare")) { if (root.querySelector(".tl__unit")) popLater = true; else { popLater = false; setTimeout(popResult, 350); } }
     } catch (e) { busy(false); say(L.fail + (e.message || e), true); }
   }
   function use(list, name, quiet) { // 읽은 부품(또는 만든 모델)을 화면에 올린다
@@ -711,7 +716,7 @@
       const sw = d.createElement("button"); sw.type = "button"; sw.className = "tl__sw" + (colOf(i).a < 1 ? " is-clear" : "");
       sw.style.setProperty("--c", `rgb(${colorOf(i).map((v) => Math.round(v * 255)).join(",")})`); sw.title = sw.ariaLabel = `${p.name} ${EN ? "color" : "색 바꾸기"}`;
       sw.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); palette(sw, i); });
-      nm.textContent = p.name; meta.textContent = `${p.st.size.map((v) => fmt(v, 0)).join("×")} mm · ${EN ? "about " : "약 "}${fmt(p.st.est, 1)} g`;
+      nm.textContent = p.name; meta.textContent = `${p.st.size.map((v) => fmt(v, 0)).join("×")} mm · ${p.st.est < 0.1 ? "" : EN ? "about " : "약 "}${gram(p.st.est)}`;
       lab.append(cb, sw, nm, meta); li.appendChild(lab);
       li.addEventListener("pointerenter", () => { if (parts.length > 1) { hi = i; kick(); } });
       li.addEventListener("pointerleave", () => { hi = -1; kick(); });
@@ -826,6 +831,7 @@
   let lastCalc = null, lastCheck = null, PRICE = {};
   const priceReady = fetch("/api/price").then((r) => r.json()).then((j) => { PRICE = j || {}; calc(); qbtn(); }).catch(() => {});
   let QS = { jlc: false }; fetch("/api/quote/status").then((r) => r.json()).then((j) => { QS = j ? { ...j, jlc: !!(j.on ?? j.jlc) } : QS; qbtn(); }).catch(() => {});
+  function gram(g) { return g > 0 && g < 0.1 ? (EN ? "under 0.1 g" : "0.1 g 미만") : `${fmt(g, 1)} g`; }
   function calc() {
     const box = $("[data-calc]"); if (!box) return;
     const out = $("[data-calc-out]");
@@ -834,12 +840,12 @@
     const resin = m === "resin", t = resin ? 2 : walls * 0.42;
     const shell = Math.min(info.vol, info.area * t), cm3 = (fill >= 1 ? info.vol : shell + (info.vol - shell) * fill) / 1000, g = cm3 * MAT[m][0];
     const r = $("[data-dia]")?.value === "2.85" ? 0.1425 : 0.0875, len = cm3 / (Math.PI * r * r) / 100;
-    const rows = [[EN ? "Material used" : "쓰이는 재료", `${fmt(cm3, 2)} cm³`], [EN ? "Weight (1 pc)" : "무게 (1개)", `${fmt(g, 1)} g`],
+    const rows = [[EN ? "Material used" : "쓰이는 재료", `${fmt(cm3, 2)} cm³`], [EN ? "Weight (1 pc)" : "무게 (1개)", gram(g)],
       resin ? [EN ? "Resin" : "레진 양", `${fmt(cm3, 1)} ml`] : [EN ? "Filament length" : "필라멘트 길이", `${fmt(len, 2)} m`]];
     if (qty > 1) rows.push([EN ? `Total for ${qty}` : `${qty}개 합계`, `${fmt(g * qty, 1)} g`]);
     const rate = +PRICE[m] || 0, price = rate ? Math.max(+PRICE.min || 0, Math.round(g * qty * rate / 100) * 100) : 0;
     if (price) rows.push([EN ? "Estimated price" : "예상 금액", `${EN ? "about ₩" : "약 "}${fmt(price, 0)}${EN ? "" : "원"}`]);
-    lastCalc = { g: g * qty, one: g, mat: MAT[m][1], qty, price };
+    lastCalc = { g: g * qty, one: g, mat: MAT[m][1], qty, price, min: price > 0 && price === (+PRICE.min || 0) };
     out.textContent = "";
     for (const [a, b] of rows) { const r2 = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a; dd.textContent = b; r2.append(dt, dd); out.appendChild(r2); }
     try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = `${pf.item || baseName} · ${MAT[m][1]} ${EN ? "about" : "약"} ${fmt(g * qty, 0)} g${qty > 1 ? ` (${qty}${EN ? " pcs" : "개"})` : ""}`; sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
@@ -893,8 +899,8 @@
   }
   function resultCalc() {
     if (!info || !lastCalc) return;
-    showResult(EN ? "Estimate" : "계산 결과", (EN ? `About ${fmt(lastCalc.g, 1)} g of ${lastCalc.mat}` : `${lastCalc.mat} 약 ${fmt(lastCalc.g, 1)} g`) + (lastCalc.price ? (EN ? ` · about ₩${fmt(lastCalc.price, 0)}` : ` · 약 ${fmt(lastCalc.price, 0)}원`) : ""), $("[data-calc-out]"),
-      EN ? "Supports and brims are not included; real prints are usually 10–30 % heavier. Send the file and we will review it and quote by the actual material weight." : (lastCalc.price ? "예상 금액은 모델 출력만 계산한 참고 값이며, 크기 · 난이도 · 후처리에 따라 달라집니다. 상세한 견적은 문의 부탁드립니다. " : "") + "받침(서포트)과 바닥판은 빠진 값이라 실제로는 보통 10~30% 더 나옵니다. 파일을 보내 주시면 출력 전에 검토해 피드백을 드리고, 실제로 쓰인 재료 무게로 정확히 견적해 드립니다.",
+    showResult(EN ? "Estimate" : "계산 결과", (EN ? `About ${gram(lastCalc.g)} of ${lastCalc.mat}` : `${lastCalc.mat} ${lastCalc.g < 0.1 ? "" : "약 "}${gram(lastCalc.g)}`) + (lastCalc.price ? (EN ? ` · about ₩${fmt(lastCalc.price, 0)}` : ` · 약 ${fmt(lastCalc.price, 0)}원`) : ""), $("[data-calc-out]"),
+      EN ? "Supports and brims are not included; real prints are usually 10–30 % heavier. Send the file and we will review it and quote by the actual material weight." : (lastCalc.min ? "아주 작은 모델이라 최소 금액이 적용되었습니다. " : "") + (lastCalc.price ? "예상 금액은 모델 출력만 계산한 참고 값이며, 크기 · 난이도 · 후처리에 따라 달라집니다. 상세한 견적은 문의 부탁드립니다. " : "") + "받침(서포트)과 바닥판은 빠진 값이라 실제로는 보통 10~30% 더 나옵니다. 파일을 보내 주시면 출력 전에 검토해 피드백을 드리고, 실제로 쓰인 재료 무게로 정확히 견적해 드립니다.",
       EN ? "Get a print quote" : "이 무게로 출력 견적 받기");
   }
   function resultCheck() {
