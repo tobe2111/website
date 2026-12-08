@@ -4672,6 +4672,7 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 .pqh__ln--b { color: var(--accent); animation-delay: .1s; }
 .pqh__ln--k { margin-bottom: 14px; font-size: 15px; font-weight: 600; letter-spacing: 0; line-height: 1.4; color: var(--muted); }
 .pqh__lead { margin: 0 0 6px; font-size: 17px; line-height: 1.65; color: var(--ink-2); text-align: end; word-break: keep-all; animation: pqhUp .7s .2s var(--ease) both; }
+.pqh__lead-k { display: block; margin-bottom: 6px; font-size: 22px; font-weight: 800; letter-spacing: -.03em; line-height: 1.4; color: var(--ink); }
 @keyframes pqhUp { from { opacity: 0; transform: translateY(14px); } }
 
 /* 움직이는 그림 (8초 반복): STL 파일이 떨어짐 → 한 층씩 출력 → '소재별 견적' 줄이 차고 ✓ */
@@ -4746,6 +4747,7 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
   .pqh__ln--k { margin-bottom: 10px; font-size: 14px; }
   .pqh__mg { width: min(280px, 100%); margin: 22px auto 0; }
   .pqh__lead { margin: 16px 0 0; font-size: 16px; text-align: start; }
+  .pqh__lead-k { font-size: 20px; }
   .pqh__drop { flex-direction: column; align-items: stretch; gap: 12px; padding: 28px 20px 22px; text-align: center; }
   .pqh__ic { width: 64px; height: 64px; margin: 0 auto; }
   .pqh__ic svg { width: 28px; height: 28px; }
