@@ -1,0 +1,85 @@
+/* 온등 목록 = 쇼핑몰 모양 (시안 B + C). /shop/ondeung/ 에만 읽는다. ondeung.css 뒤.
+   넓은 장면 · 무늬별 전시실 타일 · 왼쪽 필터(휴대폰은 아래에서 올라오는 창) · 정렬 · 고른 조건 알약 */
+.osh-h { font-size: clamp(26px, 3.4vw, 36px); margin: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 넓은 장면 */
+.osh-hero { position: relative; max-width: 1280px; margin: 12px auto 0; padding: 0 22px; }
+.osh-hero > img { width: 100%; height: min(62vh, 560px); object-fit: cover; border-radius: 28px; opacity: .78; }
+.osh-hero__t { position: absolute; left: 22px; right: 22px; bottom: 0; padding: 0 clamp(20px, 5vw, 64px) clamp(24px, 5vw, 56px); background: linear-gradient(transparent, rgba(0, 0, 0, .75)); border-radius: 0 0 28px 28px; }
+.osh-hero__k { color: var(--acc); font-weight: 600; font-size: 15px; margin: 0 0 10px; }
+.osh-hero h1 { font-size: clamp(34px, 6vw, 64px); margin: 0; }
+.osh-hero__t > p:not([class]) { color: #d2d2d7; font-size: clamp(15px, 1.6vw, 18px); margin: 14px 0 0; max-width: 560px; line-height: 1.55; }
+.osh-hero__cta { display: flex; gap: 20px; align-items: center; margin: 22px 0 0; flex-wrap: wrap; }
+
+/* 무늬별 전시실 */
+.osh-rooms { margin-top: 88px; }
+.osh-rooms__g { margin-top: 28px; }
+.osh-rooms__g h3 { font-size: 20px; margin: 0 0 14px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 4px; }
+.osh-rooms__g h3 small { flex-basis: 100%; color: var(--mut); font-size: 14px; font-weight: 500; letter-spacing: 0; margin-top: 4px; }
+.osh-rooms__l { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+.osh-rooms__l--big { grid-template-columns: repeat(4, 1fr); }
+.osh-rooms__l a { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: 20px; overflow: hidden; background: var(--sf); text-decoration: none; color: #fff; }
+.osh-rooms__l img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease); }
+.osh-rooms__l a:hover img { transform: scale(1.05); }
+.osh-rooms__l span { position: absolute; inset: auto 0 0; padding: 36px 14px 13px; background: linear-gradient(transparent, rgba(0, 0, 0, .85)); font-weight: 700; font-size: 15px; }
+.osh-rooms__l small { display: block; color: var(--mut); font-weight: 500; font-size: 12.5px; margin-top: 2px; }
+.osh-rooms__l a:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
+
+/* 전체 조명 */
+.osh, #collection.osh { margin-top: 120px; padding-top: 0; scroll-margin-top: 124px; }
+.osh__top p { color: var(--mut); margin: 6px 0 0; }
+.osh__lay { display: grid; grid-template-columns: 232px 1fr; gap: 32px; margin-top: 28px; }
+.osh__f { position: sticky; top: 116px; align-self: start; max-height: calc(100vh - 136px); overflow: auto; scrollbar-width: thin; padding-right: 4px; }
+.osh__fhd, .osh__fft .osh__done, .osh__x { display: none; }
+.osh__f fieldset { border: 0; margin: 0 0 20px; padding: 0; }
+.osh__f legend { font-size: 13px; color: var(--mut2); font-weight: 600; margin-bottom: 6px; padding: 0; }
+.osh__f label { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; font-size: 14px; color: #d2d2d7; cursor: pointer; }
+.osh__f label:hover { background: var(--sf); }
+.osh__f label:has(input:checked) { background: #1f1709; color: #fff; }
+.osh__f input { accent-color: var(--acc); width: 16px; height: 16px; margin: 0; flex: none; }
+.osh__f i { margin-left: auto; color: var(--mut2); font-style: normal; font-size: 12px; font-variant-numeric: tabular-nums; }
+.osh__reset { all: unset; cursor: pointer; color: var(--link); font-size: 14px; padding: 6px 10px; }
+.osh__bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; min-height: 38px; }
+.osh__pills { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.osh__pills button { all: unset; cursor: pointer; background: var(--sf2); border-radius: 99px; padding: 6px 12px; font-size: 13px; }
+.osh__pills button:hover { background: #2c2c2e; }
+.osh__pills button:focus-visible, .osh__reset:focus-visible { outline: 2px solid var(--acc); }
+.osh__cnt { margin: 0; color: var(--mut); font-size: 14px; white-space: nowrap; }
+.osh__sort select { background: var(--sf); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 14px; }
+.osh__grid { margin: 0; grid-template-columns: repeat(3, 1fr); }
+.osh__grid > li[hidden] { display: none; }
+.osh__empty { color: var(--mut); padding: 40px 0; text-align: center; }
+.osh__empty button { all: unset; cursor: pointer; color: var(--link); }
+.osh__mbar { display: none; }
+
+@media (max-width: 1000px) { .osh-rooms__l { grid-template-columns: repeat(3, 1fr); } .osh-rooms__l--big { grid-template-columns: repeat(4, 1fr); } .osh__grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 820px) {
+  .osh__lay { grid-template-columns: 1fr; margin-top: 0; }
+  .osh__mbar { display: flex; gap: 8px; align-items: center; position: sticky; top: 100px; z-index: 15; background: var(--bg); padding: 12px 0; margin-top: 16px; }
+  .osh__fbtn { all: unset; cursor: pointer; flex: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #48484a; border-radius: 99px; padding: 8px 13px; font-size: 13.5px; }
+  .osh__fbtn b { background: var(--acc); color: #111; border-radius: 99px; font-size: 11px; min-width: 18px; text-align: center; padding: 1px 5px; }
+  .osh__sc { position: relative; flex: 1; min-width: 0; }
+  .osh__sc::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 40px; background: linear-gradient(90deg, transparent, var(--bg)); pointer-events: none; }
+  .osh__chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-right: 34px; }
+  .osh__chips::-webkit-scrollbar { display: none; }
+  .osh__chips .chip { flex: none; white-space: nowrap; }
+  /* 필터 창: 아래에서 올라온다 */
+  .osh__f { position: fixed; inset: auto 0 0; top: auto; z-index: 60; max-height: 82vh; background: #161617; border-radius: 22px 22px 0 0; padding: 0 18px calc(16px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .35s var(--ease); box-shadow: 0 -20px 60px rgba(0, 0, 0, .6); display: flex; flex-direction: column; }
+  .osh__f form { overflow: auto; flex: 1; padding-top: 4px; }
+  .osh--open .osh__f { transform: none; }
+  .osh--open::before { content: ""; position: fixed; inset: 0; background: rgba(0, 0, 0, .55); z-index: 59; }
+  .osh__fhd { display: flex; justify-content: space-between; align-items: center; padding: 16px 0 10px; font-size: 17px; }
+  .osh__x { display: block; all: unset; cursor: pointer; font-size: 18px; padding: 4px 8px; color: var(--mut); }
+  .osh__fft { display: flex; gap: 10px; align-items: center; padding-top: 12px; border-top: 1px solid var(--line); }
+  .osh__fft .osh__done { display: inline-flex; flex: 1; justify-content: center; }
+  .osh__bar .osh__pills { display: none; }
+  .osh__bar { justify-content: space-between; }
+  .osh-rooms { margin-top: 64px; } #collection.osh { margin-top: 88px; }
+}
+@media (max-width: 520px) {
+  .osh-hero { padding: 0 12px; } .osh-hero > img { height: 72vh; border-radius: 22px; } .osh-hero__t { left: 12px; right: 12px; border-radius: 0 0 22px 22px; }
+  .osh-rooms__l, .osh-rooms__l--big { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .osh__grid { gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .osh__f, .osh-rooms__l img { transition: none; } }
