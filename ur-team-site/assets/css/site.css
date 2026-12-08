@@ -4778,3 +4778,13 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
   .pqh__part rect, .pqh__cd, .pqh__ck { animation: none; opacity: 1; transform: none; }
   .pqh__fl { animation: none; transform: none; }
 }
+
+/* 3D 메인 통합 (2026-12-08 사장님 확정 시안): 가격 비교 첫 화면 아래로 지금 메인의 특징 4칸 · 소재 띠 · 슬라이스 미리보기 */
+.p3-top--rest { padding-top: clamp(8px, 1.5vw, 16px); }
+/* 3D 보기 · 견적 비교 칸은 파일을 올린 뒤에만 (빈 칸이 먼저 보이지 않게) */
+.pq-tool:not(.is-on) { display: none; }
+
+/* 유어팀 홈페이지 글을 마우스로 끌어 고르거나 복사하지 못하게 (2026-12-08 사장님 요청). 입력 칸은 그대로 쓸 수 있게 */
+body { -webkit-user-select: none; user-select: none; }
+input, textarea, select, [contenteditable], [contenteditable] *, .can-copy { -webkit-user-select: text; user-select: text; }
+img, svg, a { -webkit-user-drag: none; }
