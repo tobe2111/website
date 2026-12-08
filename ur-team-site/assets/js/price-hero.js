@@ -4,6 +4,9 @@
   const d = document, drop = d.querySelector("[data-pqh-drop]"), pick = d.getElementById("pq-file");
   if (!drop || !pick) return;
   const tool = d.getElementById("compare"), reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // 3D 보기 · 견적 칸은 파일을 고른 뒤에만 보인다. 도구(p3-tools.js)가 파일을 그리기 전에 먼저 보이게 문서 단계에서 받는다
+  const show = () => { if (tool && !tool.classList.contains("is-on")) { tool.classList.add("is-on"); dispatchEvent(new Event("resize")); } };
+  d.addEventListener("change", (e) => { if (e.target === pick && pick.files && pick.files.length) show(); }, true);
   const go = () => { if (tool) setTimeout(() => tool.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }), 120); };
   const give = (files) => {
     if (!files || !files.length) return;

@@ -961,7 +961,6 @@ function renderHubs(lang) {
     const raw = `<!-- ${JSON.stringify({ title: h.title, name: h.name, description: h.description, nav: "blog", image: h.start[0].cover })} -->
 <section class="phero hub-hero">
   <div class="wrap">
-    <p class="crumb"><a href="${P}/">${HOME_NAME[lang]}</a><span aria-hidden="true">/</span><a href="${P}/blog/">${en ? "Insights" : "블로그"}</a><span aria-hidden="true">/</span><span>${esc(h.name)}</span></p>
     <p class="eyebrow">${en ? "Topic" : "주제별 모음"} · ${en ? `${h.posts.length} articles` : `글 ${h.posts.length}편`}</p>
     <h1 class="h1">${esc(h.h1)}</h1>
     <p class="lead">${esc(h.intro)}</p>

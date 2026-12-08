@@ -4666,12 +4666,13 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 /* ── 가격 비교 페이지 첫 화면 (pqh) — 2026-12-08 사장님 확정 시안 '최종 1' 그대로
    제목 | 움직이는 그림 | 소개 → 넓은 업로드 칸 → 01 · 02 · 03. 모서리 각지게, 장식 없이 */
 .pqh { padding: calc(var(--hd) + clamp(20px, 3.4vw, 48px)) 0 clamp(40px, 5vw, 64px); background: #fff; }
-.pqh__top { display: grid; grid-template-columns: auto 240px minmax(0, 1fr); gap: 32px; align-items: end; margin-top: clamp(24px, 3vw, 36px); }
+.pqh__top { display: grid; grid-template-columns: auto 240px minmax(0, 1fr); gap: 32px; align-items: end; margin-top: 8px; }
 .pqh__h { margin: 0; font-size: clamp(40px, 5vw, 64px); line-height: 1.06; font-weight: 800; letter-spacing: -.045em; color: var(--ink); }
 .pqh__ln { display: block; animation: pqhUp .7s var(--ease) both; }
 .pqh__ln--b { color: var(--accent); animation-delay: .1s; }
 .pqh__ln--k { margin-bottom: 14px; font-size: 15px; font-weight: 600; letter-spacing: 0; line-height: 1.4; color: var(--muted); }
 .pqh__lead { margin: 0 0 6px; font-size: 17px; line-height: 1.65; color: var(--ink-2); text-align: end; word-break: keep-all; animation: pqhUp .7s .2s var(--ease) both; }
+.pqh__lead-k { display: block; margin-bottom: 6px; font-size: 22px; font-weight: 800; letter-spacing: -.03em; line-height: 1.4; color: var(--ink); }
 @keyframes pqhUp { from { opacity: 0; transform: translateY(14px); } }
 
 /* 움직이는 그림 (8초 반복): STL 파일이 떨어짐 → 한 층씩 출력 → '소재별 견적' 줄이 차고 ✓ */
@@ -4741,11 +4742,21 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 }
 /* 휴대폰: 시안 '최종 1 · 휴대폰' — 제목 → 그림 → 소개 → 업로드(가운데) → 01 · 02 · 03 세로 */
 @media (max-width: 860px) {
-  .pqh__top { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .pqh__h { font-size: clamp(34px, 10.6vw, 48px); line-height: 1.1; }
+  /* 휴대폰: 업로드 칸이 첫 화면에 보이게 그림은 업로드 아래로 (2026-12-08 확정 2 시안) */
+  .pqh > .wrap { display: flex; flex-direction: column; }
+  .pqh__top { display: contents; }
+  .pqh__h { order: 1; }
+  .pqh__lead { order: 2; }
+  .pqh__drop { order: 3; }
+  .pqh__note { order: 4; }
+  .pqh__mg { order: 5; }
+  .pqh__pts { order: 6; }
+  .pqh__more { order: 7; }
+  .pqh__h { font-size: clamp(34px, 10.6vw, 48px); line-height: 1.1; text-align: center; }
   .pqh__ln--k { margin-bottom: 10px; font-size: 14px; }
-  .pqh__mg { width: min(280px, 100%); margin: 22px auto 0; }
-  .pqh__lead { margin: 16px 0 0; font-size: 16px; text-align: start; }
+  .pqh__mg { width: min(240px, 100%); margin: 32px auto 0; }
+  .pqh__lead { margin: 16px 0 0; font-size: 16px; text-align: center; }
+  .pqh__lead-k { font-size: 20px; }
   .pqh__drop { flex-direction: column; align-items: stretch; gap: 12px; padding: 28px 20px 22px; text-align: center; }
   .pqh__ic { width: 64px; height: 64px; margin: 0 auto; }
   .pqh__ic svg { width: 28px; height: 28px; }
@@ -4754,12 +4765,12 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
   .pqh__act { flex-direction: column-reverse; align-items: stretch; margin-top: 6px; }
   .pqh__pick { height: 54px; }
   .pqh__qty { justify-content: center; height: 50px; }
-  .pqh__note { font-size: 13px; line-height: 1.5; }
+  .pqh__note { font-size: 13px; line-height: 1.5; text-align: center; }
   .pqh__pts { grid-template-columns: minmax(0, 1fr); }
-  .pqh__pts li, .pqh__pts li:first-child, .pqh__pts li:last-child { padding: 18px 0; border-left: 0; border-bottom: 1px solid var(--line); gap: 6px; }
+  .pqh__pts li, .pqh__pts li:first-child, .pqh__pts li:last-child { padding: 18px 0; border-left: 0; border-bottom: 1px solid var(--line); gap: 6px; align-items: center; text-align: center; }
   .pqh__pts b { font-size: 18px; }
   .pqh__pts p { font-size: 14.5px; }
-  .pqh__more { margin-top: 28px; }
+  .pqh__more { margin-top: 28px; text-align: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pqh__ln, .pqh__lead, .pqh__mg, .pqh__drop, .pqh__f, .pqh__ny, .pqh__nx, .pqh__ants rect, .pqh__ic svg { animation: none; }
@@ -4767,3 +4778,13 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
   .pqh__part rect, .pqh__cd, .pqh__ck { animation: none; opacity: 1; transform: none; }
   .pqh__fl { animation: none; transform: none; }
 }
+
+/* 3D 메인 통합 (2026-12-08 사장님 확정 시안): 가격 비교 첫 화면 아래로 지금 메인의 특징 4칸 · 소재 띠 · 슬라이스 미리보기 */
+.p3-top--rest { padding-top: clamp(8px, 1.5vw, 16px); }
+/* 3D 보기 · 견적 비교 칸은 파일을 올린 뒤에만 (빈 칸이 먼저 보이지 않게) */
+.pq-tool:not(.is-on) { display: none; }
+
+/* 유어팀 홈페이지 글을 마우스로 끌어 고르거나 복사하지 못하게 (2026-12-08 사장님 요청). 입력 칸은 그대로 쓸 수 있게 */
+body { -webkit-user-select: none; user-select: none; }
+input, textarea, select, [contenteditable], [contenteditable] *, .can-copy { -webkit-user-select: text; user-select: text; }
+img, svg, a { -webkit-user-drag: none; }
