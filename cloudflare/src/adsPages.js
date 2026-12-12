@@ -1074,8 +1074,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const autoTodo = [
     plusOff.length ? `<li><b>확장 운영이 꺼진 고객 ${plusOff.length}곳</b>: ${esc(plusOff.slice(0, 5).map((c) => c.name).join(", "))}${plusOff.length > 5 ? " 외" : ""}.
       새 광고 문구 · 홍보 문구 · 새 키워드 시험은 하지 않습니다. 고객 설정에서 '확장 운영'을 체크하면 시작합니다 (전환 추적이 없는 계정은 광고비 총액이 늘지 않음).</li>` : "",
-    !verified.neg ? `<li><b>제외 키워드 자동 등록이 잠겨 있음</b>: 아무 고객 리포트의 '제외 키워드 후보'에서 확실히 쓸모없는 검색어 하나를
-      '제외 키워드 등록'으로 한 번 등록하면, 실제 계정에서 되는 것이 확인되어 다음 날부터 자동으로 등록합니다.</li>` : "",
+    !verified.neg ? `<li><b>제외 키워드 자동 등록 확인 전</b>: '살 사람이 아닌 검색어'(무료 · 알바 등) 후보가 생기면 자동 운영이 하나만 등록해 보고
+      네이버 목록에서 확인되면 스스로 풀립니다. 바로 풀려면 아무 고객 리포트의 '제외 키워드 후보'에서 하나를 '제외 키워드 등록'으로 눌러 주세요.</li>` : "",
   ].filter(Boolean).join("");
   const keyRisk = clients.some((c) => c.naver_creds) && !ctx.env.SESSION_SECRET_IS_WORKER && !ctx.env.ADS_CREDS_SECRET
     ? `<p class="flash flash-err">고객 네이버 키를 잠그는 열쇠(SESSION_SECRET)가 워커 Secret 이 아니라 데이터베이스에 있습니다. 데이터베이스 사본이 새면 키도 열릴 수 있으니,

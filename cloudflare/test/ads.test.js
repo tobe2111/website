@@ -174,7 +174,7 @@ test("콘솔: 자동 운영 중인데 꺼진 확장 운영 · 잠긴 제외 키�
   let h = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
   assert.match(h, /id="autopilot-todo"/);
   assert.match(h, /확장 운영이 꺼진 고객 1곳/);
-  assert.match(h, /제외 키워드 자동 등록이 잠겨 있음/);
+  assert.match(h, /제외 키워드 자동 등록 확인 전/);
   await env.DB.prepare("UPDATE ads_clients SET autopilot_plus=1 WHERE customer_id='1002'").run();
   await D.setSetting(env.DB, A.VERIFIED_KEYS.neg, new Date().toISOString());
   h = await (await f("/super/ads", { headers: { cookie: superJar } })).text();

@@ -178,8 +178,14 @@ test("자동 운영: 꺼져 있으면 안 함 · 이상 신호 날은 쉼 · 입
   // 진 문구 끄기 · 제외 키워드
   assert.equal((await runAP(envKeys, env.DB, c, "abtest", o)).done.length, 1);
   assert.ok(store["nad-lose"].userLock);
-  // 제외 키워드 자동 등록은 실제 계정 확인 전이라 쉼 (운영사가 버튼으로 먼저 확인)
-  assert.match(String((await runAP(envKeys, env.DB, c, "negatives", o)).skipped), /확인 전/);
+  // 제외 키워드: 실제 계정 확인 전이면 '살 사람이 아닌 검색어' 하나만 등록하고 네이버 목록을 다시 읽어 확인.
+  // 이 가짜 네이버는 목록을 못 돌려주므로 확인 실패 → 계속 잠금, 7일 안에는 다시 시도하지 않음
+  const n1 = await runAP(envKeys, env.DB, c, "negatives", o);
+  assert.equal(n1.done.length, 1);
+  assert.equal(n1.done[0].name, "침대 중고");                                   // 사람이 볼 후보(review)는 건드리지 않음
+  assert.match(JSON.stringify(n1.skipped), /보이지 않음/);
+  assert.equal((await A.verifiedOf(env.DB)).neg, false);
+  assert.match(String((await runAP(envKeys, env.DB, c, "negatives", o)).skipped), /7일 뒤/);
   const acts = await A.listActions(env.DB, "5003");
   assert.ok(acts.length >= 2 && acts.every((a) => a.by_who === "auto"));       // 기록에 '자동 운영'으로 남음
   // 역효과 스스로 되돌림: 입찰가 올린 기록을 40일 전으로 돌리고, 지금 리포트에서 이익이 줄었다고 하면
@@ -194,6 +200,39 @@ test("자동 운영: 꺼져 있으면 안 함 · 이상 신호 날은 쉼 · 입
   assert.equal(Number(store["nkw-u1"].bidAmt), 1000);                          // 올리기 전 값으로
   assert.notEqual(live, 1000);
   await env.DB.prepare("DELETE FROM ads_actions").run();
+});
+
+test("자동 운영: 제외 키워드는 하나 등록해 네이버 목록에서 보이면 스스로 확인 완료, 다음부터 평소대로", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'ads_verif%'").run();
+  await A.syncClients(env.DB, [{ id: "5009", name: "neg" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5009'");
+  const day = 86400000, neg = [];
+  const fetchImpl = async (u, init) => {
+    const path = new URL(String(u)).pathname, m = init.method;
+    const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
+    if (path.endsWith("/restricted-keywords") && m === "POST") {
+      const b = JSON.parse(init.body); for (const x of Array.isArray(b) ? b : [b]) neg.push({ nccRestrictedKeywordId: "r" + neg.length, keyword: x.keyword });
+      return j(200, neg.slice(-1));
+    }
+    if (path.endsWith("/restricted-keywords") && m === "GET") return j(200, neg);
+    return j(404, {});
+  };
+  const rep = { generatedAt: new Date().toISOString(), totals: { cost: 280000 }, settings: { step: 0.2 }, alerts: [],
+    period: { since: new Date(Date.now() - 10 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 }, items: [],
+    negativeKeywords: [{ term: "무료 침대", adgroupId: "grp-n", campaign: "c", cost: 3000, clk: 5, kind: "junk" },
+                       { term: "침대 알바", adgroupId: "grp-n", campaign: "c", cost: 3000, clk: 5, kind: "junk" }] };
+  await A.saveReport(env.DB, "5009", rep, JSON.stringify(rep));
+  const c = await A.getClient(env.DB, "5009");
+  const r1 = await runAP(envKeys, env.DB, c, "negatives", { fetchImpl });
+  assert.equal(r1.done.length, 1);                      // 확인용으로 하나만
+  assert.equal(r1.verifiedNow, true);
+  assert.equal((await A.verifiedOf(env.DB)).neg, true);
+  const r2 = await runAP(envKeys, env.DB, c, "negatives", { fetchImpl });
+  assert.equal(r2.done.length, 1);                      // 이제 평소대로 (남은 하나, 이미 등록한 것은 건너뜀)
+  assert.equal(neg.length, 2);
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'ads_verif%'").run();
 });
 
 test("자동 운영: 손해 키워드는 월요일에 끔 · 대조군·광고그룹은 제외 · 손해가 절반 넘으면(추적 고장 의심) 안 끔", async () => {
