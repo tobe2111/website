@@ -124,7 +124,8 @@
 .hc > a { display: flex; flex-direction: column; height: 100%; background: var(--sf); border-radius: 20px; overflow: hidden; text-decoration: none; transition: transform .4s var(--ease), box-shadow .4s var(--ease); }
 .hc > a:hover { transform: translateY(-5px); box-shadow: 0 20px 40px -24px rgba(244, 184, 96, .25); }
 .hc__pic { margin: 0; aspect-ratio: 4 / 5; overflow: hidden; background: #0b0b0c; }
-.hc__pic--a { aspect-ratio: 4 / 5; }
+.hc__pic--a { aspect-ratio: 3 / 2; } /* 공룡 사진은 가로 3:2 — 세로 틀이면 머리 · 꼬리가 잘린다 */
+.hc__pic--a img.tall { object-fit: contain; }
 .hc__pic img { width: 100%; height: 100%; object-fit: cover; transition: transform .7s var(--ease); }
 .hc > a:hover .hc__pic img { transform: scale(1.05); }
 .hc__txt { padding: 14px 16px 18px; display: grid; gap: 2px; }
