@@ -62,6 +62,9 @@
       if (onSale(x)) { el.textContent = (alt ? "100% " : "") + won(x.price) + (alt && onSale(y) ? "~" : ""); el.classList.add("on"); }
       else if (alt && onSale(y)) { el.textContent = "140% " + won(y.price); el.classList.add("on"); }
       else if (x && x.on && x.price > 0) el.textContent = "품절";
+      else if ((x && x.price > 0) || (y && y.price > 0)) { // 판매 전이어도 정해 둔 가격(가격대)은 보여 준다
+        var lo = x && x.price > 0 ? x.price : y.price, hi = y && y.price > 0 ? y.price : 0;
+        el.innerHTML = "<b>" + won(lo) + (hi && hi !== lo ? " ~ " + won(hi) : "") + "</b><small>출시 예정</small>"; el.classList.add("pre"); }
     });
     $$("[data-buy]").forEach(function (bx) { buyBox(bx, d); });
     window.urShopData = d; try { document.dispatchEvent(new CustomEvent("urshop:ready", { detail: d })); } catch (e) {} // 아득 색 견본(adeuk.js)이 금액을 고친다
@@ -74,6 +77,8 @@
   }
   function buyBox(bx, d) {
     var sku = bx.getAttribute("data-buy"), x = d.p[sku], cfg = d.cfg || {};
+    if (x && !x.on && x.price > 0 && !$(".bx__pre", bx)) { // 판매 전: 정해 둔 가격만 먼저 보여 준다 (주문은 출시 알림으로)
+      var pre = document.createElement("p"); pre.className = "bx__pre"; pre.innerHTML = "<span>판매가</span><b>" + won(x.price) + "</b><small>출시 예정</small>"; bx.insertBefore(pre, bx.firstChild); }
     if (!x || !x.on || !(x.price > 0)) return;
     bx.classList.add("bx--on"); $(".bx__sale", bx).hidden = false;
     $("[data-amt]", bx).textContent = won(x.price);

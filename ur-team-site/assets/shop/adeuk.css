@@ -424,3 +424,30 @@
   .axa-bento .axa-ph img { aspect-ratio: 4 / 3; }
   .axa-pop > li { flex-basis: 62%; }
 }
+
+/* 가격대 (판매 전에도 정해 둔 가격을 보여 줌) + 휴대폰 목록 2열 — 2026-12-12 */
+.pre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.pre b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.pre small { font-size: 12px; font-weight: 500; color: var(--mut2); }
+.bx__pre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 16px; }
+.bx__pre span { color: var(--mut); font-size: 14px; }
+.bx__pre b { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.bx__pre small { padding: 3px 8px; border-radius: 980px; background: var(--sf2, rgba(255,255,255,.08)); color: var(--mut); font-size: 12px; font-weight: 600; }
+
+@media (max-width: 640px) {
+  .axts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
+  .axt > a { border-radius: 18px; }
+  .axt > a:hover { transform: none; }
+  .axt__txt { padding: 12px 12px 14px; gap: 2px; }
+  .axt__sci { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .axt h3 { font-size: 15.5px; line-height: 1.3; word-break: keep-all; }
+  .axt h3 small { font-size: 11px; }
+  .axt__real { display: none; }
+  .axt__meta { font-size: 12px; }
+  .axt__140 { font-size: 11.5px; }
+  .axt__price { padding-top: 8px; font-size: 15px; }
+  .axt__price.pre { flex-direction: column; gap: 0; }
+  .axt__price.pre b { font-size: 14px; }
+  .axt__go { display: none; }
+  .bx__pre b { font-size: 23px; }
+}
