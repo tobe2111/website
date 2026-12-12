@@ -2796,13 +2796,14 @@ function shopLdFix(pub, rv) {
   let buf = "";
   return { text(t) { buf += t.text; if (!t.lastInTextNode) { t.remove(); return; }
     let out = buf; buf = "";
-    try { const j = JSON.parse(out), g = j["@graph"] || [], pr = g.find((n) => n["@type"] === "Product");
-      if (pr && pr.sku) { const q = pub.p[pr.sku], a = rv[pr.sku];
+    try { const j = JSON.parse(out), g = j["@graph"] || [], pr = g.find((n) => (n["@type"] === "Product" || n["@type"] === "Thing") && n.sku);
+      if (pr && pr.sku) { pr["@type"] = "Thing"; const q = pub.p[pr.sku], a = rv[pr.sku]; // 가격 · 별점이 붙을 때만 Product (없으면 구글 '제품 스니펫' 오류)
         if (q && q.on && q.price > 0) pr.offers = { "@type": "Offer", price: q.price, priceCurrency: "KRW", availability: "https://schema.org/" + (q.stock === 0 ? (q.mto ? "BackOrder" : "OutOfStock") : "InStock"), itemCondition: "https://schema.org/NewCondition",
           seller: { "@id": "https://ur-team.com/#org" },
           shippingDetails: { "@type": "OfferShippingDetails", shippingRate: { "@type": "MonetaryAmount", value: pub.cfg.free && q.price >= pub.cfg.free ? 0 : pub.cfg.ship || 0, currency: "KRW" }, shippingDestination: { "@type": "DefinedRegion", addressCountry: "KR" } },
           hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy", applicableCountry: "KR", returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow", merchantReturnDays: 7, returnMethod: "https://schema.org/ReturnByMail", returnFees: "https://schema.org/ReturnShippingFees" } };
         if (a && a.n) pr.aggregateRating = { "@type": "AggregateRating", ratingValue: Math.round((a.sum / a.n) * 10) / 10, reviewCount: a.n, bestRating: 5, worstRating: 1 };
+        if (pr.offers || pr.aggregateRating) pr["@type"] = "Product";
         out = JSON.stringify(j).replace(/</g, "\\u003c"); } } catch {}
     t.replace(out, { html: true }); } };
 }
