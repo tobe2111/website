@@ -201,7 +201,7 @@ ${heroA()}
   const kAfter = `<li><h2>다 만들었다면</h2><p>주문 조회에서 주문 번호와 휴대폰 뒷자리를 넣고 별점과 한 줄 후기를 남겨 주세요. <b data-rvcpn></b></p><a class="kbtn" href="/shop/order/">후기 남기기</a></li>
 <li><h2>깨졌거나 모자란 부품이 있다면</h2><p>받은 날부터 3개월 안에 주문 조회의 <b>교환 · 반품 신청</b>을 눌러 사진과 함께 알려 주세요. 배송비는 저희가 내고 새로 보내 드려요.</p><a class="kbtn kbtn--line" href="/shop/order/">교환 · 반품 신청</a></li>`;
   for (const p of A) page({ path: `/shop/k/adeuk/${p.slug}/`, brand: "adeuk", noindex: true, title: `${p.name} 상자 안내 | 아득`, desc: `${p.name} 키트의 부품 확인 · 조립 그림 · 후기 · 교환 안내`, img: p.photos[0].f + "-1600.webp",
-    body: `<section class="wrap kbox"><p class="kbox__k">상자 안내</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="kbox__sci"><i>${esc(p.sci)}</i></p>` : ""}
+    body: `<section class="wrap kbox"><p class="kbox__k">상자 안내</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="kbox__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
 <ol class="kbox__steps"><li><h2>부품부터 확인해요</h2><ul>${boxList(p).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${p.time ? `<p class="muted">조립 시간 ${esc(p.time)}${p.glue ? ` · 접착제 ${esc(p.glue)}` : ""}</p>` : ""}</li>
 <li><h2>조립 그림</h2>${p.manual ? `<p>번호가 새겨진 부품을 그림의 순서대로 끼워요. 큰 뼈는 굵은 핀, 작은 뼈는 가는 핀이에요.</p><figure><a href="${p.manual}"><img src="${p.manual}" alt="${esc(p.name)} 부품 배치 그림" loading="lazy"></a><figcaption>그림을 누르면 크게 볼 수 있어요</figcaption></figure>` : `<p>번호가 새겨진 부품을 <a href="/shop/adeuk/${p.slug}/">상품 페이지</a> 사진의 모습대로 끼워요.</p>`}</li>
 ${kAfter}</ol>
@@ -310,7 +310,7 @@ ${vsz}<div class="ax3d${mdl ? "" : " is-fb"}" data-ax3d${mdl ? ` data-model="${m
 ${realSec}
 ${shots}
 ${plateSec}
-<section class="axw axspec" id="spec"><div class="axtile"><p class="axtile__k">아득 소장품 ${esc(p.code)}</p><h2>${esc(p.name)}</h2>${p.sci ? `<p class="axspec__sci"><i>${esc(p.sci)}</i></p>` : ""}
+<section class="axw axspec" id="spec"><div class="axtile"><p class="axtile__k">아득 소장품 ${esc(p.code)}</p><h2>${esc(p.name)}</h2>${p.sci ? `<p class="axspec__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
 <dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div></section>
 <section class="axw axsteps"><h2 class="axr">세 단계면 완성.</h2><ol class="axsteps__l">
 <li class="axtile axr"><span>1</span><h3>부품 확인</h3><p>상자를 열고 번호가 새겨진 뼈 ${p.parts ? p.parts + "개" : ""}와 핀을 확인해요.</p></li>

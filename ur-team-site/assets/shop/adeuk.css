@@ -1,12 +1,18 @@
 /* 아득 새 화면 (body.ax) — 검정 바탕 · 둥근 타일 · Pretendard · 파란 단추 하나 · 호박색 강조
    shop.css 뒤에 읽는다. 아득 목록 · 상세 페이지에만 붙는다(상자 안내 · 장바구니 · 온등은 그대로). */
+@font-face { font-family: "Montserrat"; font-style: normal; font-weight: 300; font-display: swap; src: url(/assets/fonts/montserrat/montserrat-latin-300-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "Montserrat"; font-style: normal; font-weight: 400; font-display: swap; src: url(/assets/fonts/montserrat/montserrat-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "Montserrat"; font-style: normal; font-weight: 500; font-display: swap; src: url(/assets/fonts/montserrat/montserrat-latin-500-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122; }
 .ax {
   --bg: #000; --sf: #161617; --sf2: #1d1d1f; --ink: #f5f5f7; --mut: #a1a1a6; --mut2: #86868b; --line: rgba(255, 255, 255, .12);
   --acc: #f5a85c; --acc-ink: #111; --blue: #0071e3; --link: #2997ff; --bone: #f5f5f7;
-  --serif: var(--sans); --latin: var(--sans); --r: 12px; --w: 1120px; --ease: cubic-bezier(.2, .7, .2, 1);
+  --serif: var(--sans); --latin: var(--sans); --disp: "Montserrat", "Pretendard Variable", Pretendard, var(--sans); --r: 12px; --w: 1120px; --ease: cubic-bezier(.2, .7, .2, 1);
   background: var(--bg); color: var(--ink); font-size: 17px; line-height: 1.6; letter-spacing: -.012em;
 }
-.ax h1, .ax h2, .ax h3 { font-family: var(--sans); font-weight: 700; letter-spacing: -.03em; line-height: 1.12; }
+.ax h1, .ax h2, .ax h3 { font-family: var(--disp); font-weight: 400; letter-spacing: .01em; line-height: 1.22; }
+/* 글꼴 느낌(사장님 2026-12-12): 가늘고 넓은 기하 글꼴 — 영문은 Montserrat 가는 굵기, 한글은 Pretendard 가는 굵기 */
+.ax h1 { font-weight: 300; }
+.ax h3 { font-weight: 500; }
 .ax ::selection { background: #f5a85c55; }
 .ax :focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
 .ax a { color: inherit; }
@@ -68,7 +74,7 @@
 /* 타일 */
 .axtile { background: var(--sf); border-radius: 28px; padding: 36px 32px; }
 .axtile__k { margin: 0; color: var(--mut); font-size: 15px; font-weight: 600; }
-.axtile__num { margin: 6px 0 10px; font-size: clamp(56px, 7vw, 88px); font-weight: 700; letter-spacing: -.045em; line-height: 1; font-variant-numeric: tabular-nums; }
+.axtile__num { margin: 6px 0 10px; font-family: var(--disp); font-size: clamp(56px, 7vw, 88px); font-weight: 300; letter-spacing: -.01em; line-height: 1; font-variant-numeric: tabular-nums; }
 .axtile__num small { font-size: .38em; font-weight: 600; margin-left: 4px; letter-spacing: -.02em; color: var(--mut); }
 .axtile p:last-child { margin-bottom: 0; color: var(--mut); }
 .axfeat { padding-top: 96px; }
@@ -111,7 +117,7 @@
 .axt__pic img.tall { position: relative; object-fit: contain; }
 .axt__txt { padding: 22px 26px 26px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .axt__sci { margin: 0; color: var(--acc); font-size: 13px; font-style: italic; }
-.axt h3 { font-size: 24px; font-weight: 700; }
+.axt h3 { font-size: 22px; font-weight: 500; }
 .axt h3 small { font-size: 13px; color: var(--mut); font-weight: 500; }
 .axt__meta { margin: 0; color: var(--mut); font-size: 14px; }
 .axt__price { margin: auto 0 0; padding-top: 14px; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; min-height: 1.6em; }
@@ -426,9 +432,12 @@
 }
 
 /* 가격대 (판매 전에도 정해 둔 가격을 보여 줌) + 휴대폰 목록 2열 — 2026-12-12 */
-.pre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.pre b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.pre small { font-size: 12px; font-weight: 500; color: var(--mut2); }
+.pre { display: flex; flex-direction: column; gap: 3px; }
+.pre__row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pre b { font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.pre small { padding: 2px 7px; border-radius: 6px; background: rgba(255, 255, 255, .08); color: var(--mut); font-size: 11px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.pre__big { font-size: 12.5px; font-weight: 500; color: var(--mut); font-variant-numeric: tabular-nums; }
+.axt__txt:has(.pre__big) .axt__140 { display: none; } /* 가격 줄에 140% 값이 나오면 '큰 판도 있어요' 줄은 겹친다 */
 .bx__pre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 16px; }
 .bx__pre span { color: var(--mut); font-size: 14px; }
 .bx__pre b { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
@@ -446,8 +455,21 @@
   .axt__meta { font-size: 12px; }
   .axt__140 { font-size: 11.5px; }
   .axt__price { padding-top: 8px; font-size: 15px; }
-  .axt__price.pre { flex-direction: column; gap: 0; }
-  .axt__price.pre b { font-size: 14px; }
+  .axt__price.pre b { font-size: 15px; }
+  .pre__big { font-size: 11.5px; }
   .axt__go { display: none; }
   .bx__pre b { font-size: 23px; }
 }
+
+/* 상품 카드: 회색 판 없이 사진만 둥글게, 글은 검정 바탕 위에 바로 (사장님 2026-12-12) */
+.axt > a { background: none; border-radius: 0; overflow: visible; }
+.axt > a:hover { transform: none; box-shadow: none; }
+.axt__pic { border-radius: 20px; }
+.axt__txt { padding: 14px 2px 6px; }
+@media (max-width: 640px) { .axt > a { border-radius: 0; } .axt__pic { border-radius: 14px; } .axt__txt { padding: 10px 2px 4px; } }
+.axa-pop a { background: none; border-radius: 0; overflow: visible; }
+.axa-pop img { border-radius: 16px; }
+.axa-pop b { padding: 12px 2px 0; font-weight: 500; }
+.axa-pop i { padding: 2px 2px 8px; }
+/* 공룡 영어 이름(학명)은 기울이지 않는다 (사장님 2026-12-12) — 가는 기하 글꼴로 */
+.ax [lang="la"], .ax .axt__sci, .ax .axt__sci i, .ax .axpd__sci, .ax .buy__sci, .ax .spec i, .ax .label i, .ax .axa-pop i { font-style: normal; font-family: var(--disp); text-transform: uppercase; letter-spacing: .1em; font-weight: 400; }
