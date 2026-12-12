@@ -780,13 +780,31 @@ async function jlcCostKrw(env, jp, qty) {
 // 상태 KV ca:<보관함 번호>. 7일마다 다시 계산(환율 · JLC 가격 변동). 정기 작업 · 보관함 저장 · 원가표 열기 때 조금씩 진행한다.
 const CA_QTY = 10, CA_AGE = 7 * 864e5, CA_TECH = { SLA: "레진", SLS: "나일론", MJF: "나일론", SLM: "금속", WJP: "풀컬러", BJ: "풀컬러", FDM: "FDM" };
 const jlcKeys = (env) => !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY);
+// zip 안의 모델 하나 꺼내기 (온등 원본은 …_obj.zip): 가장 큰 STL · OBJ · 3MF · STEP (전구 뚜껑 cap 파일 · __MACOSX 제외)
+async function unzipModel(buf) {
+  const u = new Uint8Array(buf), dv = new DataView(buf); let e = -1;
+  for (let i = u.length - 22; i >= Math.max(0, u.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) return null;
+  const n = dv.getUint16(e + 10, true); let o = dv.getUint32(e + 16, true), best = null;
+  for (let k = 0; k < n && o + 46 <= u.length; k++) {
+    if (dv.getUint32(o, true) !== 0x02014b50) break;
+    const method = dv.getUint16(o + 10, true), csize = dv.getUint32(o + 20, true), size = dv.getUint32(o + 24, true), fl = dv.getUint16(o + 28, true), xl = dv.getUint16(o + 30, true), cl = dv.getUint16(o + 32, true), lo = dv.getUint32(o + 42, true);
+    const name = new TextDecoder().decode(u.subarray(o + 46, o + 46 + fl)); o += 46 + fl + xl + cl;
+    if (!/\.(stl|obj|3mf|step|stp)$/i.test(name) || /(^|\/)__MACOSX\/|(^|[\/_-])cap[_.-]/i.test(name) || (method !== 0 && method !== 8)) continue;
+    if (!best || size > best.size) best = { name: name.split("/").pop(), method, csize, size, lo };
+  }
+  if (!best || best.size > 30 * 1024 * 1024) return best ? { big: true, name: best.name } : null;
+  const lo = best.lo, start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u.slice(start, start + best.csize);
+  const out = best.method === 0 ? raw.buffer : await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+  return { name: best.name, buf: out };
+}
 async function costAuto(env, budget = 12, now = Date.now(), only = "") {
   const kv = store(env); if (!kv || !jlcKeys(env)) return "off";
   let calls = 0; const out = { up: 0, done: 0, wait: 0, fail: 0 };
   for (const v of await vaultList(kv)) {
     if (calls >= budget) break;
     if (only && v.id !== only) continue;
-    if (!/\.(stl|step|stp|obj|3mf|igs|iges)$/i.test(v.name || "")) continue;
+    if (!/\.(stl|step|stp|obj|3mf|igs|iges|zip)$/i.test(v.name || "")) continue;
     const k = "ca:" + v.id, s = (await kv.get(k, "json")) || {};
     if (s.st === "ok" && now - (s.at || 0) < CA_AGE) continue;
     if (s.st === "fail" && (s.tries || 0) >= 3 && now - (s.at || 0) < 30 * 864e5) continue;
@@ -794,8 +812,12 @@ async function costAuto(env, budget = 12, now = Date.now(), only = "") {
       if (s.st === "up") { await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, ...s, st: "fail", at: now, tries: (s.tries || 0) + 1, msg: "JLC 가 하루가 지나도 분석을 끝내지 못했습니다." })); out.fail++; continue; }
       const f = await vfBuf(env, kv, "vaultf:" + v.id); calls++;
       if (!f || !f.value) continue;
-      if (f.value.byteLength > 30 * 1024 * 1024) { await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, st: "fail", at: now, tries: 9, msg: "30MB 가 넘어 JLC 에 올릴 수 없습니다." })); out.fail++; continue; }
-      const r = await jlc(env, TDP.upload, { file: new Blob([f.value]), name: String(v.name).slice(0, 80), meta: {} }), dd = dataOf(r), msg = r && r.data && r.data.message;
+      let fb = f.value, fname = String(v.name);
+      if (/\.zip$/i.test(fname)) { const z = await unzipModel(fb).catch(() => null); // zip 이면 안의 모델 하나만 올린다
+        if (!z || z.big) { await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, st: "fail", at: now, tries: 9, msg: z ? `zip 안의 ${z.name} 이 30MB 가 넘습니다.` : "zip 안에서 STL · OBJ · 3MF 모델을 찾지 못했습니다." })); out.fail++; continue; }
+        fb = z.buf; fname = z.name; }
+      if (fb.byteLength > 30 * 1024 * 1024) { await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, st: "fail", at: now, tries: 9, msg: "30MB 가 넘어 JLC 에 올릴 수 없습니다." })); out.fail++; continue; }
+      const r = await jlc(env, TDP.upload, { file: new Blob([fb]), name: fname.slice(0, 80), meta: {} }), dd = dataOf(r), msg = r && r.data && r.data.message;
       const id = (typeof dd === "string" || typeof dd === "number") ? dd : pick(dd || {}, /fileAccessId|accessId|fileId/i) ?? (/^\d{6,}$/.test(String(msg || "")) ? msg : null);
       if (!id) { await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, ...s, st: "fail", at: now, tries: (s.tries || 0) + 1, msg: "올리기 실패: " + (jlcWhy(r).msg || "") })); out.fail++; continue; }
       await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, ...s, st: "up", fid: String(id), upAt: now, tries: s.tries || 0 })); out.up++; continue;
@@ -808,6 +830,8 @@ async function costAuto(env, budget = 12, now = Date.now(), only = "") {
       return { mat: String(m.materialAccessId), name: m.materialName, tech: m.materialTechnicsName || "", perG: +dv.price || 0, min: +dv.startPrice || 0, hours: +dv.deliveryDate || 0, density: +m.materialDensity || 0, ok: m.enableFlag !== false && !m.unableReason }; });
     const best = {}; // 방식(레진 · 나일론 · 금속 · 풀컬러)마다 그램당 가장 싼 소재 하나
     for (const m of mats) { const g = CA_TECH[m.tech]; if (!m.ok || !g || g === "FDM" || !(m.perG > 0)) continue; if (!best[g] || m.perG < best[g].perG) best[g] = m; }
+    if (v.brand === "ondeung") { // 온등 갓은 설계대로 SLS PA12 흰색 — 있으면 그 소재로 나일론 값을 받는다
+      const pa = mats.filter((m) => m.ok && m.perG > 0 && /^SLS/i.test(m.tech) && /PA ?12/i.test(m.name || "")).sort((a, b) => a.perG - b.perG)[0]; if (pa) best["나일론"] = pa; }
     const picks = [];
     for (const [g, m] of Object.entries(best)) {
       if (calls >= budget + 4) break;
@@ -816,6 +840,7 @@ async function costAuto(env, budget = 12, now = Date.now(), only = "") {
     }
     if (!picks.length) { await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, ...s, st: "fail", at: now, tries: (s.tries || 0) + 1, msg: "이 모델로 만들 수 있는 소재의 가격을 받지 못했습니다.", mats })); out.fail++; continue; }
     picks.sort((a, b) => a.perUnit - b.perUnit);
+    if (v.brand === "ondeung") { const i = picks.findIndex((x) => x.group === "나일론"); if (i > 0) picks.unshift(picks.splice(i, 1)[0]); } // 온등 원가 = 나일론(SLS) 줄
     const was = s.picks && s.picks[0] && s.picks[0].perUnit; // 지난번보다 10% 넘게 오르면 사장님 알림 (판매가 다시 볼 때)
     if (was && picks[0].perUnit > was * 1.1) await ownerAlert(env, `원가 상승: ${String(v.name).slice(0, 40)} 개당 ${Math.round(was).toLocaleString("ko-KR")}원 → ${picks[0].perUnit.toLocaleString("ko-KR")}원 (+${Math.round((picks[0].perUnit / was - 1) * 100)}%, ${picks[0].name}) · 판매가를 확인해 주세요 · ur-team.com/admin/#vault`).catch(() => {});
     const size = [d.sizeX, d.sizeY, d.sizeZ].map((x) => Math.round((+x || 0) * 10) / 10);
