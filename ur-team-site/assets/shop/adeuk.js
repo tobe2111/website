@@ -75,6 +75,11 @@
     if (!axbar) return; var bx = visBox(), p = $("[data-axbar-p]", axbar), a = bx && $("[data-amt]", bx);
     p.textContent = a && a.textContent ? a.textContent : "";
   }
+  // 판매 전 상품: '구매하기' 대신 '출시 알림 받기' (누르면 같은 상자의 알림 칸으로 간다)
+  document.addEventListener("urshop:ready", function () {
+    var bx = visBox(); if (!bx || bx.classList.contains("bx--on")) return;
+    $$(".axs__buy, [data-axbar] .axbtn").forEach(function (a) { a.textContent = "출시 알림 받기"; });
+  });
   if (axbar && buy && "IntersectionObserver" in window) {
     new IntersectionObserver(function (es) { var e = es[0]; axbar.hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe(buy);
   }
