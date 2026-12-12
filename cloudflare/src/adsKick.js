@@ -95,9 +95,22 @@ export async function revertAutoAll(db) {
   return (r && r.meta && r.meta.changes) || 0;
 }
 
+// 투모로우 확장 운영 켜기 (사용자 결정 2026-12-12: '켜 주세요'). 자동 운영이 켜진 투모로우에만, 한 번만.
+// 그 뒤 운영사가 콘솔에서 끄면 다시 켜지 않음.
+export const PLUS_ON_KEY = "ads_plus_tomorrow_v1";
+export async function plusOnTomorrow(db) {
+  if ((await D.getSetting(db, PLUS_ON_KEY)) === "1") return 0;
+  const r = await db.prepare(`UPDATE ads_clients SET autopilot_plus=1 WHERE autopilot=1 AND autopilot_plus=0
+      AND (name LIKE '%투모로우%' OR naver_name LIKE '%투모로우%' OR login_id LIKE '%tomorrow%')`).run().catch(() => null);
+  if (!r) return 0;                                   // 실패하면 표시를 남기지 않고 다음에 다시
+  await D.setSetting(db, PLUS_ON_KEY, "1");
+  return (r.meta && r.meta.changes) || 0;
+}
+
 export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
   const db = env.DB;
   await revertAutoAll(db).catch(() => 0);
+  await plusOnTomorrow(db).catch(() => 0);
   const keys = await withStoredKeys(env, db, db);
   const token = String(keys.GITHUB_ACTIONS_TOKEN || "").trim();
   if (!token) return { skipped: "no-token" };

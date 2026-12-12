@@ -1621,6 +1621,19 @@ test("아침 실행 결과: 묶음마다 알려 준 수를 모아 콘솔 한 줄
   assert.deepEqual(Object.keys(JSON.parse(await D.getSetting(env.DB, A.RUN_SUMMARY_KEY)).parts), ["0"]);
 });
 
+test("투모로우 확장 운영 켜기: 자동 운영이 켜진 투모로우에만 한 번 (나중에 끄면 다시 켜지 않음)", async () => {
+  const { plusOnTomorrow } = await import("../src/adsKick.js");
+  const db = makeEnv().DB;
+  await A.syncClients(db, [{ id: "78001", name: "다른업체" }, { id: "78002", name: "투모로우" }]);
+  await D.run(db, "UPDATE ads_clients SET autopilot=1 WHERE customer_id IN ('78001','78002')");
+  assert.equal(await plusOnTomorrow(db), 1);
+  assert.equal(Number((await A.getClient(db, "78001")).autopilot_plus), 0);       // 다른 업체는 그대로
+  assert.equal(Number((await A.getClient(db, "78002")).autopilot_plus), 1);
+  await D.run(db, "UPDATE ads_clients SET autopilot_plus=0 WHERE customer_id='78002'");
+  assert.equal(await plusOnTomorrow(db), 0);
+  assert.equal(Number((await A.getClient(db, "78002")).autopilot_plus), 0);
+});
+
 test("자동 운영은 투모로우만: 12-05 밤 모든 고객을 자동으로 켰던 것을 한 번 되돌림 (투모로우 · 원래 켜져 있던 고객은 그대로)", async () => {
   const { revertAutoAll } = await import("../src/adsKick.js");
   const db = makeEnv().DB;
