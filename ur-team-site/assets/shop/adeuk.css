@@ -309,7 +309,7 @@
 .axspec { padding-top: 96px; scroll-margin-top: 110px; }
 .axspec h2 { font-size: 32px; margin-top: 6px; }
 .axspec__sci { margin: 4px 0 0; color: var(--acc); }
-.axspec dl { margin: 22px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); column-gap: 40px; }
+.axspec dl { margin: 22px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); column-gap: 40px; }
 .axspec dl > div { display: grid; grid-template-columns: 8.5em 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 15px; }
 .axspec dt { color: var(--mut2); }
 .axspec dd { margin: 0; }
@@ -473,3 +473,23 @@
 .axa-pop i { padding: 2px 2px 8px; }
 /* 공룡 영어 이름(학명)은 기울이지 않는다 (사장님 2026-12-12) — 가는 기하 글꼴로 */
 .ax [lang="la"], .ax .axt__sci, .ax .axt__sci i, .ax .axpd__sci, .ax .buy__sci, .ax .spec i, .ax .label i, .ax .axa-pop i { font-style: normal; font-family: var(--disp); text-transform: uppercase; letter-spacing: .1em; font-weight: 400; }
+
+/* 상세 페이지 휴대폰 다듬기 (2026-12-12): 표 넘침 · 크기 막대 숫자 줄바꿈 · 켜는 법 카드 · 여백 */
+@media (max-width: 640px) {
+  .axspec { padding-top: 64px; }
+  .axspec .axtile { padding: 24px 20px; }
+  .axspec h2 { font-size: 26px; }
+  .axspec dl > div { grid-template-columns: 6.2em minmax(0, 1fr); gap: 10px; padding: 11px 0; font-size: 14.5px; }
+  .axspec dd { word-break: keep-all; }
+  .axb { margin-top: 24px; padding: 18px 18px; border-radius: 20px; }
+  .axb li { grid-template-columns: 3.6em minmax(0, 1fr) auto; gap: 10px; font-size: 14px; }
+  .axb__v { white-space: nowrap; }
+  .axsteps { padding-top: 64px; }
+  .axsteps__l { gap: 0; margin-top: 18px; }
+  .axsteps__l .axtile { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 14px; align-items: start; background: none; border-radius: 0; padding: 16px 0; border-top: 1px solid var(--line); }
+  .axsteps__l .axtile:last-child { border-bottom: 1px solid var(--line); }
+  .axsteps__l span { grid-row: 1 / 3; width: 28px; height: 28px; font-size: 13px; }
+  .axsteps__l h3 { font-size: 17px; margin: 2px 0 2px; }
+  .axsteps__l p { font-size: 14px; }
+  .axpd__buy .axbox { padding: 18px 20px; }
+}
