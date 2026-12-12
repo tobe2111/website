@@ -167,6 +167,22 @@ test("콘솔에서 고객 설정 저장 (CSRF 폼), 서버가 다시 잘라 낸�
   assert.equal(bad.status, 403);
 });
 
+test("콘솔: 자동 운영 중인데 꺼진 확장 운영 · 잠긴 제외 키워드를 안내", async () => {
+  await env.DB.prepare("UPDATE ads_clients SET autopilot=1, autopilot_plus=0, managed=1 WHERE customer_id='1002'").run();
+  const c = await A.getClient(env.DB, "1002");
+  assert.ok(A.isManaged(c) && c.autopilot);
+  let h = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(h, /id="autopilot-todo"/);
+  assert.match(h, /확장 운영이 꺼진 고객 1곳/);
+  assert.match(h, /제외 키워드 자동 등록이 잠겨 있음/);
+  await env.DB.prepare("UPDATE ads_clients SET autopilot_plus=1 WHERE customer_id='1002'").run();
+  await D.setSetting(env.DB, A.VERIFIED_KEYS.neg, new Date().toISOString());
+  h = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.doesNotMatch(h, /id="autopilot-todo"/);
+  await env.DB.prepare("UPDATE ads_clients SET autopilot=0, autopilot_plus=0 WHERE customer_id='1002'").run();
+  await env.DB.prepare("DELETE FROM settings WHERE key=?").bind(A.VERIFIED_KEYS.neg).run();
+});
+
 test("새 링크: 예전 링크는 바로 막힌다", async () => {
   const old = (await A.getClient(env.DB, "1001")).token;
   assert.equal((await f(`/ads/r/${old}`)).status, 200);

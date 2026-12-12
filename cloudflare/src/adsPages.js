@@ -1068,6 +1068,15 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const profit = sum("last_profit");
 
   const autoOn = clients.filter((c) => A.isManaged(c) && c.autopilot);
+  // 켜면 좋은데 꺼져 있는 것: 설정 안쪽에 묻혀 며칠씩 그대로 남던 일 (투모로우 12-07~12 확장 운영 꺼짐 · 제외 키워드 잠김)
+  const verified = autoOn.length ? await A.verifiedOf(db).catch(() => ({})) : {};
+  const plusOff = autoOn.filter((c) => !c.autopilot_plus);
+  const autoTodo = [
+    plusOff.length ? `<li><b>확장 운영이 꺼진 고객 ${plusOff.length}곳</b>: ${esc(plusOff.slice(0, 5).map((c) => c.name).join(", "))}${plusOff.length > 5 ? " 외" : ""}.
+      새 광고 문구 · 홍보 문구 · 새 키워드 시험은 하지 않습니다. 고객 설정에서 '확장 운영'을 체크하면 시작합니다 (전환 추적이 없는 계정은 광고비 총액이 늘지 않음).</li>` : "",
+    !verified.neg ? `<li><b>제외 키워드 자동 등록이 잠겨 있음</b>: 아무 고객 리포트의 '제외 키워드 후보'에서 확실히 쓸모없는 검색어 하나를
+      '제외 키워드 등록'으로 한 번 등록하면, 실제 계정에서 되는 것이 확인되어 다음 날부터 자동으로 등록합니다.</li>` : "",
+  ].filter(Boolean).join("");
   const keyRisk = clients.some((c) => c.naver_creds) && !ctx.env.SESSION_SECRET_IS_WORKER && !ctx.env.ADS_CREDS_SECRET
     ? `<p class="flash flash-err">고객 네이버 키를 잠그는 열쇠(SESSION_SECRET)가 워커 Secret 이 아니라 데이터베이스에 있습니다. 데이터베이스 사본이 새면 키도 열릴 수 있으니,
        설정 · 보안 화면 안내대로 SESSION_SECRET(또는 ADS_CREDS_SECRET)을 Cloudflare 워커 Secret 으로 옮겨 주세요, 옮긴 뒤 고객 키는 다시 넣어야 합니다.</p>` : "";
@@ -1119,6 +1128,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <p class="panel-hint">켜진 고객 ${autoOn.length}곳 (확장 운영 ${autoOn.filter((c) => c.autopilot_plus).length}곳). ${autoPaused
       ? "지금은 모든 고객의 자동 운영이 멈춰 있습니다. 리포트 · 메일은 그대로 나갑니다."
       : "네이버 정책 변경 등 이상한 일이 생기면 아래 단추로 모든 고객의 자동 운영을 한 번에 멈출 수 있습니다."}</p>
+    ${autoTodo && !autoPaused ? `<div class="flash flash-warn" id="autopilot-todo"><p><b>켜면 성과가 더 나는데 꺼져 있는 것</b></p><ul class="ads-small">${autoTodo}</ul></div>` : ""}
     <form method="post" action="/super/ads/autopilot-pause" class="inline-form"${autoPaused ? "" : ` data-confirm="모든 고객의 자동 운영을 멈출까요? 리포트 · 메일은 그대로 나갑니다."`}>
       <input type="hidden" name="pause" value="${autoPaused ? "0" : "1"}" />
       <button class="btn ${autoPaused ? "btn-primary" : "btn-ghost"} btn-sm">${autoPaused ? "자동 운영 다시 시작" : "자동 운영 전체 멈춤"}</button></form>
