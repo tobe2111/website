@@ -160,7 +160,12 @@
     "/kr/brochure": "/brochures/",
     "/en/hospital": "/en/marketing/hospital/",
     "/export": "/distribution/#export",
-    "/en/export": "/en/distribution/#export"
+    "/en/export": "/en/distribution/#export",
+    "/blog/2024-04-10-google-pmax-or-search-first": "/marketing/google/",
+    "/blog/2024-10-23-meta-ads-getting-started": "/marketing/meta/",
+    "/blog/2025-03-26-naver-search-ads-keyword-expansion": "/marketing/naver/",
+    "/blog/2025-12-29-power-link-small-budget": "/marketing/naver/",
+    "/blog/2026-12-06-naver-ads-ai-automation-safeguards": "/marketing/ai-marketing/"
   },
   "i18n": {
     "ko": {
