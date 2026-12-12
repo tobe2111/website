@@ -2211,6 +2211,7 @@ async function toolGate(req, env, url) {
       try { out.shopTrack = await shopTrackAll(env, now); } catch { out.shopTrack = "error"; } // 쇼핑몰 배송 조회 · 배송 완료 알림
       try { out.shopReview = await shopReviewAsk(env, now); } catch { out.shopReview = "error"; } // 배송 완료 7일 뒤 후기 부탁
       try { out.p3Review = await p3ReviewAsk(env, now); } catch { out.p3Review = "error"; } // 3D 의뢰 발송 · 완료 5~30일 뒤 후기 부탁 문자 [p3-review]
+      try { out.gmc = await gmcSync(env); } catch { out.gmc = "error"; } // 구글 쇼핑 자동 연동 (바뀐 상품 올리기, 상태 받기)
       try { out.shopAuto = await shopAuto(env, now); } catch { out.shopAuto = "error"; } // 제작 중 전환 · 발송 지연 안내 · 아침 보고
       try { out.jlcAuto = await jlcAuto(env, now); } catch { out.jlcAuto = "error"; } // JLC 발주 준비 알림 · JLC 금액 · 진행 반영
       try { out.tax = await taxAuto(env, now); } catch { out.tax = "error"; } // 세금 마감 알림 · 토스 수수료 장부 기록 · 토스 ↔ 장부 대조
@@ -2790,6 +2791,113 @@ async function shopNaver(env, url) {
       B.n > 1 && B.pct > 0 ? `${B.n}개 이상 ${B.pct}% 할인` : ""].map(c).join("\t");
   });
   return new Response([head.join("\t"), ...rows].join("\n") + "\n", { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=600" } });
+}
+// [gmc] 구글 머천트 API 자동 연동 — 판매 중인 상품을 구글에 직접 올리고(가격, 재고가 바뀌면 다시), 판매를 끄면 내리고, 승인 상태와 문제를 받아 온다.
+// 열쇠: Pages Secret GMC_SA(서비스 계정 JSON 통째로), 변수 GMC_ID(머천트 센터 계정 번호). 둘 중 하나라도 없으면 꺼짐. 데이터 소스는 처음 한 번 저절로 만든다(KV gmc:ds, 변수 GMC_DS 로 바꿀 수 있음).
+// 위 feed.xml 과 함께 쓰면 상품이 두 번 올라가니, 자동 연동을 켜면 머천트 센터의 피드 주소 등록은 하지 않는다. 판매가, 판매 켜기는 절대 바꾸지 않는다(읽기만).
+const GMC_API = "https://merchantapi.googleapis.com";
+let GMC_TOK = null;
+const gmcB64 = (u8) => { let s = ""; for (const c of u8) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+const gmcSa = (env) => { try { const j = JSON.parse(String(env.GMC_SA || "")); return j && j.client_email && j.private_key ? j : null; } catch { return null; } };
+const gmcId = (env) => String(env.GMC_ID || "").replace(/\D/g, "");
+const gmcOn = (env) => !!(gmcSa(env) && gmcId(env));
+async function gmcToken(env) {
+  if (GMC_TOK && GMC_TOK.exp > Date.now() + 120e3) return GMC_TOK.t;
+  const sa = gmcSa(env); if (!sa) throw new Error("GMC_SA 열쇠가 서비스 계정 JSON 이 아니에요");
+  const te = new TextEncoder(), now = Math.floor(Date.now() / 1000);
+  const head = gmcB64(te.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const body = gmcB64(te.encode(JSON.stringify({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/content", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })));
+  const der = Uint8Array.from(atob(String(sa.private_key).replace(/-----[^-]+-----/g, "").replace(/\\n|\s+/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = gmcB64(new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, te.encode(head + "." + body))));
+  const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "grant_type=" + encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer") + "&assertion=" + head + "." + body + "." + sig, signal: AbortSignal.timeout(10000) });
+  const j = await r.json().catch(() => ({}));
+  if (!j.access_token) throw new Error("구글 로그인 실패: " + String(j.error_description || j.error || r.status).slice(0, 160));
+  GMC_TOK = { t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 }; return GMC_TOK.t;
+}
+async function gmcCall(env, method, path, body) {
+  const r = await fetch(GMC_API + path, { method, headers: { authorization: "Bearer " + (await gmcToken(env)), ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000) });
+  const j = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, j, msg: r.ok ? "" : String((j.error && j.error.message) || r.status).slice(0, 200) };
+}
+async function gmcDs(env, kv) { // 상품을 넣을 'API 데이터 소스' 이름 (accounts/<계정>/dataSources/<번호>)
+  const id = gmcId(env), fix = String(env.GMC_DS || "").trim();
+  if (fix) return /^accounts\//.test(fix) ? fix : `accounts/${id}/dataSources/${fix.replace(/\D/g, "")}`;
+  const saved = await kv.get("gmc:ds"); if (saved && saved.startsWith(`accounts/${id}/`)) return saved;
+  const r = await gmcCall(env, "POST", `/datasources/v1/accounts/${id}/dataSources`, { displayName: "유어팀 쇼핑몰 자동 연동", primaryProductDataSource: { countries: ["KR"] } });
+  if (!r.ok || !r.j.name) throw new Error("데이터 소스를 만들지 못했어요: " + r.msg);
+  await kv.put("gmc:ds", r.j.name); return r.j.name;
+}
+const gmcMoney = (won) => ({ amountMicros: String(Math.round(won) * 1e6), currencyCode: "KRW" });
+function gmcBody(sku, x, q, cfg) { // 피드(feed.xml)와 같은 내용
+  const base = "https://" + SHOP_HOST, ship = cfg.free && q.price >= cfg.free ? 0 : cfg.ship || 0;
+  return { offerId: sku, contentLanguage: "ko", feedLabel: "KR", productAttributes: {
+    title: String(x.t || sku).slice(0, 150), description: String(x.d || x.t || "").slice(0, 5000), link: base + x.u,
+    ...(x.im && x.im[0] ? { imageLink: base + x.im[0], additionalImageLinks: x.im.slice(1, 10).map((i) => base + i) } : {}),
+    availability: q.stock === 0 && !q.mto ? "OUT_OF_STOCK" : "IN_STOCK", price: gmcMoney(q.price), condition: "NEW",
+    brand: SHOP_BRAND[x.b] || "유어팀", identifierExists: false, productTypes: [(SHOP_BRAND[x.b] || "") + " > " + (x.cat || "")],
+    shipping: [{ country: "KR", price: gmcMoney(ship) }] } };
+}
+async function gmcHash(o) { const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(o)))); return [...h.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join(""); }
+// opt.force: 바뀐 것이 없어도 상태를 다시 받아 옴, opt.quick: 관리자 저장 직후(올리기만, 상태는 다음 정기 작업에서)
+async function gmcSync(env, origin = "https://ur-team.com", opt = {}) {
+  if (!gmcOn(env)) return "off";
+  const kv = store(env); if (!kv) return "nokv";
+  const now = Date.now(), id = gmcId(env), st = (await kv.get("gmc:st", "json")) || { sent: {} }; st.sent = st.sent || {};
+  const done = async (o) => { Object.assign(st, o, { at: now }); await kv.put("gmc:st", JSON.stringify(st)); return o; };
+  let ds;
+  try { ds = await gmcDs(env, kv); } catch (e) { return gmcFail(env, kv, st, now, e.message, done); }
+  const P = await shopProducts(env, origin), pub = await shopPubGet(kv), want = {};
+  if (!Object.keys(P).length) return "noproducts"; // 상품 자료를 못 읽으면 아무것도 내리지 않는다
+  for (const [sku, x] of Object.entries(P)) { const q = pub.p[sku]; if (q && q.on && q.price > 0) want[sku] = gmcBody(sku, x, q, pub.cfg || {}); }
+  const max = opt.quick ? 6 : 60, err = []; let calls = 0, ins = 0, del = 0;
+  try {
+    for (const [sku, b] of Object.entries(want)) { // 바뀌었거나 20일이 지난 것만 (구글은 30일 동안 안 고친 상품을 내린다)
+      const h = await gmcHash(b), s = st.sent[sku]; if (s && s.h === h && now - s.at < 20 * 864e5) continue;
+      if (calls++ >= max) break;
+      const r = await gmcCall(env, "POST", `/products/v1/accounts/${id}/productInputs:insert?dataSource=${encodeURIComponent(ds)}`, b);
+      if (r.ok) { st.sent[sku] = { h, at: now }; ins++; } else err.push(sku + ": " + r.msg);
+    }
+    for (const sku of Object.keys(st.sent)) { if (want[sku]) continue; // 판매를 끄거나 가격을 지운 상품은 구글에서 내린다
+      if (calls++ >= max) break;
+      const r = await gmcCall(env, "DELETE", `/products/v1/accounts/${id}/productInputs/${encodeURIComponent("ko~KR~" + sku)}?dataSource=${encodeURIComponent(ds)}`);
+      if (r.ok || r.status === 404) { delete st.sent[sku]; del++; } else err.push(sku + ": " + r.msg);
+    }
+  } catch (e) { return gmcFail(env, kv, st, now, e.message, done); }
+  let stat = null;
+  if (!opt.quick && (opt.force || ins || del || !st.chkAt || now - st.chkAt > 6 * 3600e3)) stat = await gmcStatus(env, kv, st, now).catch((e) => ({ error: e.message }));
+  if (err.length && (!st.errAlert || now - st.errAlert > 864e5)) { st.errAlert = now; await ownerAlert(env, `구글 쇼핑 자동 연동: ${err.length}개 상품을 올리지 못했어요. 관리자 쇼핑몰 탭 '구글 쇼핑'에서 이유를 보세요. (${err[0]})`).catch(() => {}); }
+  return done({ ds, n: Object.keys(want).length, last: { at: now, ins, del, err: err.slice(0, 10) }, fail: null, ...(stat && stat.error ? { statErr: stat.error } : { statErr: null }) });
+}
+async function gmcFail(env, kv, st, now, msg, done) {
+  if (!st.errAlert || now - st.errAlert > 864e5) { st.errAlert = now; await ownerAlert(env, "구글 쇼핑 자동 연동이 멈췄어요: " + msg).catch(() => {}); }
+  await done({ fail: String(msg).slice(0, 300) }); return "error";
+}
+// 구글이 본 상품 상태: 승인 · 검토 중 · 거절과 이유 (6시간마다, 새로 거절된 상품이 생기면 사장님 알림 한 번)
+async function gmcStatus(env, kv, st, now) {
+  const id = gmcId(env), items = {}; let tok = "";
+  for (let i = 0; i < 5; i++) {
+    const r = await gmcCall(env, "GET", `/products/v1/accounts/${id}/products?pageSize=1000${tok ? "&pageToken=" + encodeURIComponent(tok) : ""}`);
+    if (!r.ok) throw new Error("상태를 받지 못했어요: " + r.msg);
+    for (const p of r.j.products || []) {
+      const ps = p.productStatus || {}, D = ps.destinationStatuses || [], has = (k) => D.some((d) => (d[k] || []).includes("KR"));
+      const rank = { DISAPPROVED: 0, DEMOTED: 1 }, iss = (ps.itemLevelIssues || []).slice().sort((a, b) => (rank[a.severity] ?? 2) - (rank[b.severity] ?? 2)).slice(0, 6)
+        .map((x) => ({ s: x.severity === "DISAPPROVED" ? "dis" : x.severity === "DEMOTED" ? "low" : "info", d: String(x.description || x.code || "").slice(0, 160), m: String(x.detail || "").slice(0, 240), a: x.attribute || "", u: x.documentation || "" }));
+      items[p.offerId] = { st: has("disapprovedCountries") ? "dis" : has("approvedCountries") ? "ok" : "pend", iss };
+    }
+    tok = r.j.nextPageToken; if (!tok) break;
+  }
+  const before = new Set(Object.entries((st.items) || {}).filter(([, v]) => v.st === "dis").map(([k]) => k));
+  const newDis = Object.entries(items).filter(([k, v]) => v.st === "dis" && !before.has(k)).map(([k]) => k);
+  st.items = items; st.chkAt = now;
+  if (newDis.length) await ownerAlert(env, `구글 쇼핑: ${newDis.length}개 상품이 승인되지 않았어요(${newDis.slice(0, 3).join(", ")}). 관리자 쇼핑몰 탭 '구글 쇼핑'에서 이유를 보세요.`).catch(() => {});
+  return { n: Object.keys(items).length, newDis };
+}
+async function gmcView(env, kv) { // 관리자 화면용 (열쇠 값은 보내지 않음)
+  const st = (await kv.get("gmc:st", "json")) || {}, sa = gmcSa(env);
+  return { on: gmcOn(env), hasSa: !!env.GMC_SA, saOk: !!sa, saEmail: sa ? sa.client_email : "", id: gmcId(env), ds: st.ds || (await kv.get("gmc:ds")) || "", n: st.n || 0, sent: Object.keys(st.sent || {}).length,
+    at: st.at || 0, chkAt: st.chkAt || 0, last: st.last || null, fail: st.fail || null, statErr: st.statErr || null, items: st.items || {}, reg: (await kv.get("gmc:reg", "json")) || null };
 }
 // 상품 페이지의 검색엔진용 상품 정보(JSON-LD)에 지금 가격 · 재고 · 배송비 · 반품 정책 · 후기 별점을 채워 넣는다 (shop 주소로 볼 때)
 function shopLdFix(pub, rv) {
@@ -3779,6 +3887,13 @@ async function shopAdmin(req, env, kv, url) {
   if (!kv) return J({ kv: false });
   if (req.method === "PUT") {
     const b = await req.json().catch(() => ({}));
+    if (b.gmc === "sync") { const r = await gmcSync(env, url.origin, { force: true }).catch((e) => e.message); return J({ ok: true, r, gmc: await gmcView(env, kv) }); } // 구글 쇼핑 '지금 보내기'
+    if (b.gmc === "register") { // 구글 머천트 API 개발자 등록 (처음 한 번)
+      const email = String(b.email || "").trim().slice(0, 120); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return J({ error: "email" });
+      if (!gmcOn(env)) return J({ error: "off" });
+      const r = await gmcCall(env, "POST", `/accounts/v1/accounts/${gmcId(env)}/developerRegistration:registerGcp`, { developerEmail: email }).catch((e) => ({ ok: false, msg: e.message }));
+      if (r.ok) await kv.put("gmc:reg", JSON.stringify({ at: Date.now() }));
+      return J({ ok: r.ok, message: r.msg || "", gmc: await gmcView(env, kv) }); }
     if (b.product) { // 가격 · 재고 · 판매 켜기
       const L = await shopLite(env, url.origin), sku = String(b.product.sku || "").replace(/[^\w-]/g, "").slice(0, 60), old = (await kv.get("shop:p:" + sku, "json")) || {}, l = L[sku];
       if (!l && !old.name) return J({ error: "none" });
@@ -3788,7 +3903,8 @@ async function shopAdmin(req, env, kv, url) {
       await kv.put("shop:p:" + sku, JSON.stringify(P)); await shopPub(kv); await kitMarginCheck(env, kv).catch(() => {});
       const launch = P.active && !old.active && l ? await shopLaunch(env, kv, sku, l).catch(() => null) // 처음 판매를 켜면 출시 알림 신청자에게
         : P.active && old.active && old.stock === 0 && P.stock !== 0 && l ? await shopLaunch(env, kv, sku, l, "restock").catch(() => null) : null; // 품절 → 재고를 채우면 재입고 알림 신청자에게
-      return J({ ok: true, launch, product: { id: sku, ...P } });
+      const gmc = gmcOn(env) ? await gmcSync(env, url.origin, { quick: true }).catch(() => "error") : undefined; // 구글 쇼핑에도 바로 반영
+      return J({ ok: true, launch, gmc, product: { id: sku, ...P } });
     }
     if (b.cfee && typeof b.cfee === "object") { const F = {}; // 아득 색상별 추가 금액 (비우면 '준비 중' = 손님이 못 고름, 0 = 추가 금액 없이 판매)
       for (const C of ADEUK_COLORS) { const v = b.cfee[C.k]; if (C.k !== "w9600" && v !== "" && v != null && isFinite(+v)) F[C.k] = Math.max(0, Math.min(1e7, Math.round(+v))); }
@@ -3892,7 +4008,7 @@ async function shopAdmin(req, env, kv, url) {
   const wait = {}, nlist = []; for (const l of await listJson(kv, "lead:", 800)) { if (l.funnel !== "shop-notify") continue;
     { const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/), re = String(l.message || "").startsWith(SHOP_RE); nlist.push({ id: l.id, at: l.at, name: l.name || "", phone: l.phone || "", sku: m ? m[1] : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체", kind: re ? "재입고" : "출시", sent: l.launchedAt || l.restockAt || 0 }); }
     if (l.launchedAt) continue; const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/); const k = (String(l.message || "").startsWith(SHOP_RE) ? "re:" : "") + (m ? m[1] : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체"); wait[k] = (wait[k] || 0) + 1; }
-  return J({ kv: true, linked: true, banners: (await kv.get("shop:banner", "json")) || [], colors: ADEUK_COLORS.map(({ k, n }) => ({ k, n })), colorst: (await kv.get("shop:colorst", "json")) || {}, cfee: (await kv.get("shop:cfee", "json")) || {}, sender: (await kv.get("shop:sender", "json")) || {}, reviews, notifyWait: wait, notifyList: nlist.sort((a, b) => b.at - a.at).slice(0, 500), coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), jq: Object.fromEntries((await listJson(kv, "jlc:q:", 60)).map(({ id, ...q }) => [id, q])), osms: alertCfg(env).sms, sms: custSmsOn(env), smsVia: sensSmsOn(env) ? "SENS" : aligoOn(env) ? "알리고" : "", tg: alertCfg(env).tg, kakao: kakaoOn(env), kakaoVia: sensKakaoOn(env) ? "SENS" : kakaoOn(env) ? "알리고" : "", trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, sns: await snsList(env, kv).catch(() => ({ rows: [], tok: {} })), kitcost: await kv.get("shop:kitcost", "json"), costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)),
+  return J({ kv: true, linked: true, gmc: await gmcView(env, kv).catch(() => null), banners: (await kv.get("shop:banner", "json")) || [], colors: ADEUK_COLORS.map(({ k, n }) => ({ k, n })), colorst: (await kv.get("shop:colorst", "json")) || {}, cfee: (await kv.get("shop:cfee", "json")) || {}, sender: (await kv.get("shop:sender", "json")) || {}, reviews, notifyWait: wait, notifyList: nlist.sort((a, b) => b.at - a.at).slice(0, 500), coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), jq: Object.fromEntries((await listJson(kv, "jlc:q:", 60)).map(({ id, ...q }) => [id, q])), osms: alertCfg(env).sms, sms: custSmsOn(env), smsVia: sensSmsOn(env) ? "SENS" : aligoOn(env) ? "알리고" : "", tg: alertCfg(env).tg, kakao: kakaoOn(env), kakaoVia: sensKakaoOn(env) ? "SENS" : kakaoOn(env) ? "알리고" : "", trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, sns: await snsList(env, kv).catch(() => ({ rows: [], tok: {} })), kitcost: await kv.get("shop:kitcost", "json"), costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)),
     sets: (await kv.get("shop:set", "json")) || {}, seenAt: +((await kv.get("shop:seen")) || 0), autoAt: +((await kv.get("shop:autoAt")) || 0), ptime: (await kv.get("shop:ptime", "json")) || {}, fail: (await kv.get("shop:fail:" + kday(Date.now()), "json")) || null });
 }
 // ── 입점 브랜드 (위탁판매) [shop-partner] ──────────────────────────────
@@ -4222,7 +4338,7 @@ export default {
       const R = (o, status) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
       if (!env.CRON_KEY) return R({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
       if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return R({ error: "key" }, 401);
-      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.colors = await colorCheck(env).catch(() => "error"); t.payRemind = await p3PayRemind(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); t.stock = await stockSuggest(env).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
+      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.gmc = await gmcSync(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.colors = await colorCheck(env).catch(() => "error"); t.payRemind = await p3PayRemind(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); t.stock = await stockSuggest(env).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
     if (url.pathname === "/api/shop/resume") { try { return await shopResume(req, env, url); } catch { return J({ ok: false }); } }
     if (url.pathname === "/api/shop/naver.tsv") { try { return await shopNaver(env, url); } catch { return new Response("feed error", { status: 500 }); } }
     if (url.pathname === "/api/shop/coupon") { try { return await shopCoupon(req, env, url); } catch { return J({ ok: false, message: "쿠폰을 확인하지 못했어요." }); } }
