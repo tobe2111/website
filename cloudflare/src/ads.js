@@ -1756,12 +1756,13 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const r = await applyWeek(env, db, client, report, o);
     if (r.error) return r;
     done.push(...r.applied); skipped.push(...(r.skipped || []));
-    if (!isMonday(today)) return { ok: true, done, skipped, remaining: r.remaining };
+    if (r.idle) skipped.push({ name: "입찰가", reason: r.idle });
+    if (!isMonday(today)) return { ok: true, done, skipped, remaining: r.remaining, planned: r.planned };
     const sp = holTail ? { plan: [], reason: `${holTail} 뒤 4주는 손해 키워드 끄기를 쉼 (연휴 데이터가 판단 기간에 남아 있음)` } : stopPlan(report, client, !!(opts.verified && opts.verified.shop), await learnedStrict(db));
     const anyStop = [...(report.items || []), ...(report.shoppingProducts || [])].some((i) => i && i.verdict === "중단 검토");
-    if (sp.reason && anyStop) skipped.push({ name: "손해 키워드 · 상품 끄기", reason: sp.reason });
+    if (sp.reason && (anyStop || report.mode === "efficiency")) skipped.push({ name: "손해 키워드 · 상품 끄기", reason: sp.reason });
     for (const p of sp.plan) await run(p.itemId, p.op, `${p.itemId.startsWith("nad-") ? "손해 상품" : "손해 키워드"}: ${p.name}`);
-    return { ok: true, done, skipped, remaining: r.remaining };
+    return { ok: true, done, skipped, remaining: r.remaining, planned: r.planned };
   } else if (task === "abtest") {
     for (const t of (Array.isArray(report.adTests) ? report.adTests : []).filter((t) => t && t.loserAdId).slice(0, AUTO_LIMIT.abtest))
       await run(String(t.loserAdId), "off", `진 문구: ${t.loser || ""}`);
@@ -1948,7 +1949,11 @@ export async function applyWeek(env, db, client, report, opts = {}) {
   }
   let remaining = 0;
   for (const p of plan) if (!(await recentlyApplied(db, client.customer_id, p.itemId, opts.by === "auto"))) remaining++;
-  return { ok: true, applied, skipped, remaining: Math.max(0, remaining - skipped.length) };
+  // 아무것도 안 바꾼 날, 왜 그런지 (판정이 없어서인지 · 이번 주 이미 다 바꿔서인지), 실행 기록에서 바로 보이게
+  const ups = plan.filter((p) => p.op === "bid_up").length, downs = plan.length - ups;
+  const idle = !plan.length ? "증액 · 감액 판정이 난 키워드가 없음 (모두 유지 · 판단 보류)"
+    : !applied.length && !skipped.length && !remaining ? `판정 난 키워드(올림 ${ups} · 내림 ${downs})를 이번 주에 이미 바꿈, 7일 뒤 다시` : "";
+  return { ok: true, applied, skipped, remaining: Math.max(0, remaining - skipped.length), planned: { up: ups, down: downs }, ...(idle ? { idle } : {}) };
 }
 // 이 광고그룹 · 캠페인 아래에 실험 대조군 키워드가 있으면 손대지 않는다 (그룹 입찰가 · 예산 · 키워드 추가가 대조군에도 번짐)
 function controlUnder(report, { adgroupId = "", campaignId = "" }) {

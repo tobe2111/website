@@ -140,6 +140,10 @@ test("이번 주 추천 한 번에 적용: 입찰가만 · ±30% · 15개씩 · 
   assert.equal(r2.remaining, 0);
   const r3 = await A.applyWeek(envKeys, env.DB, c, rep, o);               // 이번 주는 다 함
   assert.equal(r3.applied.length, 0);
+  assert.match(r3.idle, /이번 주에 이미 바꿈/);                            // 빈손인 이유가 기록에 남음
+  assert.deepEqual(r3.planned, { up: 10, down: 10 });
+  const none = { ...rep, items: items.map((i) => ({ ...i, verdict: "유지" })) };
+  assert.match((await A.applyWeek(envKeys, env.DB, c, none, o)).idle, /판정이 난 키워드가 없음/);
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
 
