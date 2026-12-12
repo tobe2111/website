@@ -472,4 +472,4 @@
 .axa-pop b { padding: 12px 2px 0; font-weight: 500; }
 .axa-pop i { padding: 2px 2px 8px; }
 /* 공룡 영어 이름(학명)은 기울이지 않는다 (사장님 2026-12-12) — 가는 기하 글꼴로 */
-.ax [lang="la"], .ax .axt__sci, .ax .axt__sci i, .ax .axpd__sci, .ax .buy__sci, .ax .spec i, .ax .label i, .ax .axa-pop i { font-style: normal; font-family: var(--disp); letter-spacing: .02em; }
+.ax [lang="la"], .ax .axt__sci, .ax .axt__sci i, .ax .axpd__sci, .ax .buy__sci, .ax .spec i, .ax .label i, .ax .axa-pop i { font-style: normal; font-family: var(--disp); text-transform: uppercase; letter-spacing: .1em; font-weight: 400; }
