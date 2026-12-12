@@ -64,7 +64,7 @@
       else if (x && x.on && x.price > 0) el.textContent = "품절";
       else if ((x && x.price > 0) || (y && y.price > 0)) { // 판매 전이어도 정해 둔 가격(가격대)은 보여 준다
         var lo = x && x.price > 0 ? x.price : y.price, hi = y && y.price > 0 ? y.price : 0;
-        el.innerHTML = "<b>" + won(lo) + (hi && hi !== lo ? " ~ " + won(hi) : "") + "</b><small>출시 예정</small>"; el.classList.add("pre"); }
+        el.innerHTML = "<span class=\"pre__row\"><b>" + won(lo) + (hi && hi !== lo ? "~" : "") + "</b><small>출시 예정</small></span>" + (hi && hi !== lo ? "<span class=\"pre__big\">140% 큰 판 " + won(hi) + "</span>" : ""); el.classList.add("pre"); }
     });
     $$("[data-buy]").forEach(function (bx) { buyBox(bx, d); });
     window.urShopData = d; try { document.dispatchEvent(new CustomEvent("urshop:ready", { detail: d })); } catch (e) {} // 아득 색 견본(adeuk.js)이 금액을 고친다
