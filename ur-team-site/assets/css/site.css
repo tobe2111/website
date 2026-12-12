@@ -3222,7 +3222,7 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 
 /* ═══ rf 시작: 2026-12 재구성 (AX 가림 · AI 마케팅과 3D프린팅을 따로 세운 입구 · 움직이는 그림 · 갈래별 상담 띠)
    - 홈(영어판): 사업별 바로가기(rf-idx). 한국어 홈은 아래 gw 구역
-   - 마케팅: AI 매일 점검 그림(rf-ai) · 대행비 0원 + 페이백 흐름(rf-pay · rf-paysec) · 단계 점 맥박(rf-flow)
+   - 마케팅: AI 매일 점검 그림(rf-ai) · 대행비 0원 흐름(rf-pay · rf-paysec) · 단계 점 맥박(rf-flow)
    - 3D프린팅: 첫 화면 출력 그림(p3x 재사용, rf-p3head) · 진행 절차 선(rf-tl) · 재료 카드(rf-mats)
    - 블로그 끝 갈래별 안내(rf-next) · 한 줄 요약(rf-tldr) · 주제 묶음(rf-ptopics) · 휴대폰 아래 고정 띠(rf-mbar)
    - transform · opacity 만 움직이고, 움직임 줄이기 설정이면 마지막 장면으로 멈춘다. 화면 밖이면 site.js 가 멈춘다 */
@@ -3272,7 +3272,7 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 @keyframes rf-log { 0%, 56% { opacity: 0; transform: translateY(6px); } 64%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 .mk-hero__in > .rf-ai, .phero__grid > .rf-ai { align-self: end; width: 100%; max-width: 420px; }
 
-/* 마케팅: 대행비 0원 + 페이백 흐름 */
+/* 마케팅: 대행비 0원 흐름 (아래 줄 = 유어팀이 매일 바꾼 내용 기록) */
 .rf-pay { margin: 0; }
 .rf-pay__stage { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr) minmax(0, .9fr); grid-template-rows: auto auto auto; gap: 14px 10px; align-items: center; padding: clamp(18px, 2.4vw, 28px); background: #f2f5ff; border-radius: var(--r); }
 .rf-pay__node { display: grid; gap: 2px; padding: 12px 10px; text-align: center; background: #fff; border: 1px solid var(--line); border-radius: var(--r); word-break: keep-all; }
@@ -3292,7 +3292,7 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 .rf-pay__lane--out i { animation: rf-coin-r 3s linear infinite; animation-delay: calc(var(--c) * -1s); }
 .rf-pay__lane--out i::after { right: 0; }
 .rf-pay__lane--back i { animation: rf-coin-l 3s linear infinite; animation-delay: calc(var(--c) * -1.5s); }
-.rf-pay__lane--back i::after { left: 0; width: 14px; height: 14px; }
+.rf-pay__lane--back i::after { left: 0; width: 12px; height: 12px; top: 2px; border-radius: 3px; background: var(--accent); box-shadow: none; }
 .rf-pay__fee { grid-column: 2; grid-row: 3; justify-self: center; display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 6px 16px; background: #fff; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; }
 .rf-pay__fee s { color: var(--muted); }
 .rf-pay__fee b { display: inline-block; font-size: 20px; font-weight: 700; color: var(--accent); animation: rf-pop 3s infinite; }

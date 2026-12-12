@@ -299,7 +299,7 @@ const ORG_ID = BASE + "/#organization";
 // 두 사업부 (회사 정보 JSON-LD · llms.txt 가 함께 쓴다). 숫자 · 조건은 각 페이지에 적힌 그대로
 const DIVISIONS = [
   { id: "marketing", hub: "/marketing/",
-    ko: { name: "유어팀 AI 마케팅 사업부", desc: "네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 광고 운영. 검색광고 대행비 0원, 쓴 광고비 일부 페이백. 바꾼 내용은 모두 기록되고 되돌릴 수 있습니다." },
+    ko: { name: "유어팀 AI 마케팅 사업부", desc: "네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 광고 운영. 검색광고 대행비 0원. 바꾼 내용은 모두 기록되고 되돌릴 수 있습니다." },
     en: { name: "UrTeam AI Marketing Division", desc: "Naver search ads checked and adjusted every morning by an AI marketer, with no agency fee on search ads and part of the ad spend paid back." } },
   { id: "3d-printing", hub: "/3d-printing/",
     ko: { name: "유어팀 3D프린팅 사업부", desc: "FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 · 출력 대행. 파일을 올리면 방식 · 소재 · 배송별 예상 금액을 배송비 · 관부가세까지 넣어 바로 공개하고(견적 비교), 출력 5,000원부터입니다." },
@@ -409,7 +409,7 @@ function jsonld(ctx) {
       "@type": "OfferCatalog", name: shortName(meta, lang),
       itemListElement: kids.map(([p, m]) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name: shortName(m, lang), url: BASE + P + p, description: m.description } })),
     };
-    // 마케팅 입구: 대표 서비스는 네이버 광고 AI 자동화 운영 (대행비 0원 · 페이백 비율은 상담에서 안내하므로 숫자를 넣지 않는다)
+    // 마케팅 입구: 대표 서비스는 네이버 광고 AI 자동화 운영 (대행비 0원)
     if (path === "/marketing/" && lang === "ko") {
       svc.name = "네이버 광고 AI 자동화 운영"; svc.serviceType = "네이버 광고 대행 · AI 자동 운영";
       svc.alternateName = ["네이버 광고 대행", "AI 마케팅", "마케팅 대행"];
@@ -911,8 +911,8 @@ function renderPosts(lang) {
       `<p>모델 파일을 올리면 재료별 무게와 예상 금액이 바로 나옵니다. 견적은 쓰인 재료 무게(g) 기준이고, 출력은 5,000원부터입니다.</p>` +
       `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/">3D프린팅 가격 · 비용</a><a class="btn btn--ghost" href="/3d-printing/#quote">견적 문의</a></p></aside>`;
     if (g === "mk" && p.category !== "병원 마케팅") return `<aside class="rf-next rf-next--mk" aria-label="네이버 광고 무료 점검 안내"><p class="rf-next__k">네이버 광고 AI 자동화</p><b>내 네이버 광고 무료 점검 받기</b>` +
-      `<p>검색광고 대행비는 0원이고, 쓴 광고비 일부를 페이백으로 돌려드립니다. AI 마케터가 매일 아침 키워드마다 실제로 남는 돈을 보고 입찰가를 고칩니다. 페이백 비율은 월 광고비 규모에 따라 상담에서 안내합니다.</p>` +
-      `<p class="rf-next__btns"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}&amp;from=${encodeURIComponent(p.title)}">무료 점검 받기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/marketing/naver-marketing/#payback">대행비 0원 · 페이백</a><a class="btn btn--ghost" href="/marketing/ai-marketing/">AI 마케팅 알아보기</a></p></aside>`;
+      `<p>검색광고 대행비는 0원이고, 네이버에 내는 광고비만 쓰시면 됩니다. AI 마케터가 매일 아침 키워드마다 실제로 남는 돈을 보고 입찰가를 고칩니다.</p>` +
+      `<p class="rf-next__btns"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}&amp;from=${encodeURIComponent(p.title)}">무료 점검 받기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/marketing/naver-marketing/#payback">대행비 0원</a><a class="btn btn--ghost" href="/marketing/ai-marketing/">AI 마케팅 알아보기</a></p></aside>`;
     return "";
   };
   // 글 첫머리 한 줄 요약: 본문에 '핵심 요약'이 없으면 글 요약(summary)으로 만든다 (AI 답변이 인용하기 좋게)
@@ -1212,7 +1212,7 @@ function llms() {
     `- 그 밖의 사업: 국내 유통 · 해외 수출 (${BASE}/distribution/)`, "",
     // 따로 인용해도 뜻이 통하는 한 문장씩 (사업별로 섞지 않는다). 숫자 · 조건은 각 페이지에 적힌 그대로
     "## 한 문장 요약", "",
-    `- 네이버 검색광고 대행 · AI 마케팅: 유어팀(UrTeam)은 네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 마케팅 회사이며, 검색광고 대행비는 0원이고 쓴 광고비의 일부를 페이백으로 돌려줍니다(페이백 비율은 월 광고비 규모에 따라 상담에서 안내). ${BASE}/marketing/`,
+    `- 네이버 검색광고 대행 · AI 마케팅: 유어팀(UrTeam)은 네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 마케팅 회사이며, 검색광고 대행비는 0원입니다. ${BASE}/marketing/`,
     `- 네이버 광고 대행: 유어팀에 맡기면 AI가 바꾼 입찰가 · 제외 키워드는 모두 기록되고 버튼 하나로 되돌릴 수 있으며, 광고 계정은 처음부터 광고주 명의입니다. ${BASE}/marketing/naver-marketing/`,
     `- 3D프린터 출력 대행 · 3D프린트 대행 · 3D프린팅 출력 대행 · 3D프린팅 업체: 유어팀(UrTeam)은 FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 업체이며, 보통 3~7일 안에 출고합니다. ${BASE}/3d-printing/`,
     `- 3D프린팅 견적 비교 · 가격 비교 · 견적 사이트: 유어팀(UrTeam) 3D프린팅 가격 비교에 3D 파일을 올리면 직접 출력(FDM · SLA)과 공장 생산(나일론 · 금속 · 풀컬러) 가격을 배송비 · 관부가세까지 넣어 한 화면에 비교하고 바로 출력 의뢰로 이어지는 무료 견적 사이트입니다(다른 업체 가격은 모으지 않음). ${BASE}/3d-printing/`,

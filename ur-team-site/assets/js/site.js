@@ -1054,7 +1054,7 @@
 
 // ── 3D프린팅 용도별 · 특수 소재 페이지(p3x): 출력 그림은 화면 밖에 있으면 멈춘다 (CSS 움직임만 쓰고, 여기서는 멈춤 · 재개만)
 (() => {
-  const els = document.querySelectorAll(".p3x-stage, .p3x-proc, [data-rf-anim]"); // rf: 마케팅 AI 점검 · 페이백 그림도 같이
+  const els = document.querySelectorAll(".p3x-stage, .p3x-proc, [data-rf-anim]"); // rf: 마케팅 AI 점검 · 대행비 0원 그림도 같이
   if (!els.length || !("IntersectionObserver" in window)) return;
   const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("is-paused", !e.isIntersecting)), { rootMargin: "80px" });
   els.forEach((el) => io.observe(el));
