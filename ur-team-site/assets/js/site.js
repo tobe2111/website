@@ -2,6 +2,12 @@
 (() => {
   const d = document, root = d.documentElement;
   root.classList.add("js");
+  // 우리 사이트 코드(/assets/js/)에서 난 오류만 사장님께 알린다 (페이지마다 한 번, 서버는 3시간에 한 번만 알림). 브라우저 확장 프로그램 오류는 무시
+  addEventListener("error", (e) => { try {
+    if (!/\/assets\/js\//.test(e.filename || "") || !/^\/[\w\/-]{1,90}$/.test(location.pathname)) return;
+    const k = "ut-jserr:" + location.pathname; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1");
+    navigator.sendBeacon?.(`/api/t?e=jserr&p=${encodeURIComponent(location.pathname)}&w=${encodeURIComponent(`${(e.filename || "").split("/").pop().split("?")[0]}:${e.lineno} ${e.message || ""}`.slice(0, 100))}`);
+  } catch (x) {} });
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // 화면 문구는 페이지 언어를 따른다 (한국어가 기본)
   const EN = root.lang === "en";

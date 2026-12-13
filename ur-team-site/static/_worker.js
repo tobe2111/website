@@ -882,6 +882,37 @@ async function p3FromAuto(env, now = Date.now()) {
   }
   await kv.put("p3:from", JSON.stringify(out)); return { nylon: out.nylon && out.nylon.krw, metal: out.metal && out.metal.krw };
 }
+// ── 견적 자동 점검 (2시간마다 shop-track): 손님 대신 30mm 정육면체를 공장에 올려 '가격이 실제로 나오는지 · 몇 초 걸리는지' 본다 ──
+// 손님 화면은 공장 분석을 90초까지 기다린다. 실패하거나 60초를 넘기면 사장님 알림(6시간에 한 번). 결과는 KV qprobe 에 남는다.
+async function quoteProbe(env, now = Date.now()) {
+  const kv = store(env); if (!kv || !jlcKeys(env)) return "off";
+  const t0 = Date.now(), res = { at: now, ok: false, sec: 0, why: "" };
+  try {
+    const r = await jlc(env, TDP.upload, { file: new Blob([cubeStl(30)]), name: "probe-30mm.stl", meta: {} }), dd = dataOf(r), msg = r && r.data && r.data.message;
+    const id = (typeof dd === "string" || typeof dd === "number") ? dd : pick(dd || {}, /fileAccessId|accessId|fileId/i) ?? (/^\d{6,}$/.test(String(msg || "")) ? msg : null);
+    if (!id) res.why = "공장 업로드 실패 " + (jlcWhy(r).msg || "");
+    else {
+      let d = null;
+      while (Date.now() - t0 < 85e3) { const fr = await jlc(env, TDP.result, { fileAccessId: String(id) }), fd = dataOf(fr) || {};
+        if (!okOf(fr)) { res.why = "공장 분석 오류 " + (jlcWhy(fr).msg || ""); break; }
+        if (fd.finishFlag !== false && Array.isArray(fd.threeDimensionsMaterials) && fd.threeDimensionsMaterials.length) { d = fd; break; }
+        await new Promise((ok) => setTimeout(ok, 3000)); }
+      res.sec = Math.round((Date.now() - t0) / 1000);
+      if (d) { const m = d.threeDimensionsMaterials.find((x) => x.enableFlag !== false && !x.unableReason);
+        const jp = m ? await jlcPrice(env, String(id), m.materialAccessId, "", 1).catch(() => ({ ok: false })) : { ok: false };
+        if (jp.ok) res.ok = true; else res.why = "가격 계산 실패"; }
+      else if (!res.why) res.why = `공장 분석이 ${res.sec}초 안에 안 끝남`;
+    }
+  } catch (e) { res.why = "점검 오류 " + String(e && e.message || e).slice(0, 60); }
+  res.sec = res.sec || Math.round((Date.now() - t0) / 1000);
+  await kv.put("qprobe", JSON.stringify(res)).catch(() => {});
+  const bad = !res.ok || res.sec > 60;
+  if (bad && !(await kv.get("qprobe:alert"))) {
+    await kv.put("qprobe:alert", "1", { expirationTtl: 6 * 3600 });
+    await ownerAlert(env, res.ok ? `3D 즉시 견적이 느립니다: 공장 분석 ${res.sec}초 (손님 화면은 90초까지 기다림). 계속되면 손님이 가격을 못 볼 수 있어요.` : `3D 즉시 견적 점검 실패: ${res.why}. 지금 손님 화면에 가격이 안 나오고 '견적 요청'만 보일 수 있어요.`);
+  }
+  return res.ok ? `ok ${res.sec}s` : { error: res.why, sec: res.sec };
+}
 // ── 아득 색상 확인 (매일): 작은 정육면체 STL 을 새로 올려 JLC 가 지금 받는 소재 · 색(materialColorList)을 본다 ──
 // 결과 KV shop:colorst { at, c: { 색키: { ok, why, usd } } } → 손님 화면 '일시 품절' · 주문 막기 · 관리자 'JLC 넣기 전 색 재확인'.
 // 색이 빠지거나 돌아오면 사장님 알림. 값이 10% 넘게 바뀌면 알림만 하고 판매가는 절대 저절로 바꾸지 않는다.
@@ -1856,7 +1887,16 @@ const month = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
 const seen = new Map();
 async function track(req, env, url) {
   const kv = store(env), e = url.searchParams.get("e") || "", path = url.searchParams.get("p") || "";
-  if (req.method !== "POST" || !kv || !["open", "export", "quote", "lead", "gate", "gprint"].includes(e) || !/^\/[\w\/-]{1,90}$/.test(path)) return new Response(null, { status: 204 });
+  if (req.method !== "POST" || !kv || !["open", "export", "quote", "lead", "gate", "gprint", "qfail", "jserr"].includes(e) || !/^\/[\w\/-]{1,90}$/.test(path)) return new Response(null, { status: 204 });
+  if (e === "qfail" || e === "jserr") { // 손님 화면에서 일어난 고장: 세고, 사장님께 알린다 (종류마다 3시간에 한 번)
+    const why = String(url.searchParams.get("w") || "").replace(/[^\p{L}\p{N} .:_()/-]/gu, " ").slice(0, 120);
+    try { const key = `t:${month()}:${e}|${path}`; await kv.put(key, String((parseInt(await kv.get(key), 10) || 0) + 1)); } catch {}
+    if (!(await kv.get("alert:" + e).catch(() => "1"))) {
+      await kv.put("alert:" + e, "1", { expirationTtl: 3 * 3600 }).catch(() => {});
+      await ownerAlert(env, (e === "qfail" ? "손님 화면에서 3D 견적 가격이 안 나왔습니다" : "손님 화면에서 사이트 오류가 났습니다") + ` (${path}) ${why}. 같은 알림은 3시간 동안 다시 보내지 않아요.`).catch(() => {});
+    }
+    return new Response(null, { status: 204 });
+  }
   const ip = req.headers.get("cf-connecting-ip") || "0", k = ip + e + path, now = Date.now();
   if (now - (seen.get(k) || 0) < 600e3) return new Response(null, { status: 204 });
   seen.set(k, now); if (seen.size > 5000) seen.clear();
@@ -4339,7 +4379,7 @@ export default {
       const R = (o, status) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
       if (!env.CRON_KEY) return R({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
       if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return R({ error: "key" }, 401);
-      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.gmc = await gmcSync(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.colors = await colorCheck(env).catch(() => "error"); t.payRemind = await p3PayRemind(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); t.stock = await stockSuggest(env).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
+      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.gmc = await gmcSync(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.colors = await colorCheck(env).catch(() => "error"); t.qprobe = await quoteProbe(env).catch(() => "error"); t.payRemind = await p3PayRemind(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); t.stock = await stockSuggest(env).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
     if (url.pathname === "/api/shop/resume") { try { return await shopResume(req, env, url); } catch { return J({ ok: false }); } }
     if (url.pathname === "/api/shop/naver.tsv") { try { return await shopNaver(env, url); } catch { return new Response("feed error", { status: 500 }); } }
     if (url.pathname === "/api/shop/coupon") { try { return await shopCoupon(req, env, url); } catch { return J({ ok: false, message: "쿠폰을 확인하지 못했어요." }); } }
