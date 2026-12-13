@@ -1044,7 +1044,7 @@ function is3dLead(L) {
   if (L.file && /\.(stl|step|stp|iges|igs|3mf|obj|glb|gltf|ply|amf|zip)$/i.test(L.file.name || "")) return true;
   return /\/3d-|3D ?프린팅|3D ?출력|3D ?모델링|STL|STEP|IGES|필라멘트|레진/i.test((L.page || "") + " " + (L.message || ""));
 }
-const LEAD_KEYS = ["name", "phone", "email", "message", "budget", "funnel", "utm_source", "utm_medium", "utm_campaign", "referrer", "page", "lang"];
+const LEAD_KEYS = ["name", "phone", "email", "message", "budget", "funnel", "utm_source", "utm_medium", "utm_campaign", "referrer", "page", "lang", "ab"];
 const rid = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => NONCE_CH[b % 62]).join("");
 const lhits = new Map();
 // 새 문의 · 결제가 생기면 사장님 휴대폰으로 짧게 알린다. 열쇠가 없으면 조용히 건너뛴다(사이트 동작에 영향 없음).
@@ -1195,7 +1195,7 @@ async function p3Instant(req, env, url) {
   if (krw > 2e7) return J({ ok: false, message: "금액이 커서 상담으로 진행해 주세요." });
   const id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6), tag = quote ? "[견적서 요청]" : "[바로 결제]";
   const desc = (x) => `${x.item} · ${x.qty}개 · ${won0(x.krw)}원 (${x.kind === "jlc" ? "공장 생산, 서버 재계산" : "유어팀 직접 출력, 자동 견적"}${x.fast ? " · 빠른 제작" : ""})`;
-  const lead = { status: "new", at: now, notes: "", name, phone, email, funnel: quote ? "instant-quote" : "instant-pay", page: S("page", 120) || "/3d-printing/",
+  const lead = { status: "new", at: now, notes: "", name, phone, email, funnel: quote ? "instant-quote" : "instant-pay", page: S("page", 120) || "/3d-printing/", ab: /^(open|gate)$/.test(S("ab", 5)) ? S("ab", 5) : undefined,
     message: `${tag}${company ? ` ${company}` : ""}\n` + lines.map((x, k) => (lines.length > 1 ? `${k + 1}. ` : "") + desc(x)).join("\n") + (shipW ? `\n국내 택배비 ${won0(shipW)}원` : "") + (lines.length > 1 || shipW ? `\n합계 ${won0(krw)}원` : "") + (ask ? `\n\n[손님 질문]\n${ask}` : "") };
   if (ask) { lead.asks = [{ at: now, msg: ask }]; lead.askAt = now; } // 질문이 있으면 결제 독촉 문자를 보내지 않는다
   const jl = lines.filter((x) => x.kind === "jlc" && x.fid && x.mat); // 결제 뒤 JLC 주문을 만들 재료 (p3JlcOrder)
@@ -1887,10 +1887,10 @@ const month = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
 const seen = new Map();
 async function track(req, env, url) {
   const kv = store(env), e = url.searchParams.get("e") || "", path = url.searchParams.get("p") || "";
-  if (req.method !== "POST" || !kv || !["open", "export", "quote", "lead", "gate", "gprint", "qfail", "jserr"].includes(e) || !/^\/[\w\/-]{1,90}$/.test(path)) return new Response(null, { status: 204 });
+  if (req.method !== "POST" || !kv || !["open", "export", "quote", "lead", "gate", "gprint", "qfail", "jserr", "ab"].includes(e) || !/^\/[\w\/-]{1,90}$/.test(path)) return new Response(null, { status: 204 });
   if (e === "qfail" || e === "jserr") { // 손님 화면에서 일어난 고장: 세고, 사장님께 알린다 (종류마다 3시간에 한 번)
     const why = String(url.searchParams.get("w") || "").replace(/[^\p{L}\p{N} .:_()/-]/gu, " ").slice(0, 120);
-    try { const key = `t:${month()}:${e}|${path}`; await kv.put(key, String((parseInt(await kv.get(key), 10) || 0) + 1)); } catch {}
+    try { const key = `t:${month()}:${e}|${path}`, n = (parseInt(await kv.get(key), 10) || 0) + 1; await kv.put(key, String(n), { metadata: { n } }); } catch {}
     if (!(await kv.get("alert:" + e).catch(() => "1"))) {
       await kv.put("alert:" + e, "1", { expirationTtl: 3 * 3600 }).catch(() => {});
       await ownerAlert(env, (e === "qfail" ? "손님 화면에서 3D 견적 가격이 안 나왔습니다" : "손님 화면에서 사이트 오류가 났습니다") + ` (${path}) ${why}. 같은 알림은 3시간 동안 다시 보내지 않아요.`).catch(() => {});

@@ -330,6 +330,7 @@
         const fd = new FormData();
         for (const el of f.querySelectorAll("input[name], textarea[name], select[name]")) { if (!el.name || el.disabled || el.type === "checkbox" || el.type === "radio") continue; if (el.type === "file") { if (el.files[0]) fd.append("attachment", el.files[0]); } else if (el.value) fd.append(el.name, el.value); }
         fd.append("page", location.pathname); fd.append("lang", EN ? "en" : "ko");
+        try { const ab = localStorage.getItem("ut-qab"); if (ab === "open" || ab === "gate") fd.append("ab", ab); } catch (e5) {} // 3D 견적 A/B 시험: 어느 쪽 손님의 문의인지
         return fetch("/api/lead", { method: "POST", body: fd, keepalive: !picked }).catch(() => {});
       } catch (e3) { return Promise.resolve(); } };
       if (f.getAttribute("action") === "#") {
