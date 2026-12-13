@@ -800,18 +800,19 @@ async function unzipModel(buf) {
 }
 async function costAuto(env, budget = 12, now = Date.now(), only = "") {
   const kv = store(env); if (!kv || !jlcKeys(env)) return "off";
-  let calls = 0; const out = { up: 0, done: 0, wait: 0, fail: 0 };
-  for (const v of await vaultList(kv)) {
+  let calls = 0; const out = { up: 0, done: 0, wait: 0, fail: 0, skip: { ext: 0, ok: 0, paused: 0, nofile: 0 }, n: 0, ond: 0, ex: [] }; // skip · ex: 정기 작업 기록에서 왜 건너뛰었는지 보이게 (파일 이름 · 열쇠 값은 넣지 않음)
+  const VL = await vaultList(kv); out.n = VL.length; out.ond = VL.filter((v) => v.brand === "ondeung").length;
+  for (const v of VL) {
     if (calls >= budget) break;
     if (only && v.id !== only) continue;
-    if (!/\.(stl|step|stp|obj|3mf|igs|iges|zip)$/i.test(v.name || "")) continue;
+    if (!/\.(stl|step|stp|obj|3mf|igs|iges|zip)$/i.test(v.name || "")) { out.skip.ext++; const e = (String(v.name || "").match(/\.[A-Za-z0-9]{1,5}$/) || ["(없음)"])[0]; if (!out.ex.includes(e) && out.ex.length < 6) out.ex.push(e); continue; }
     const k = "ca:" + v.id, s = (await kv.get(k, "json")) || {};
-    if (s.st === "ok" && now - (s.at || 0) < CA_AGE) continue;
-    if (s.st === "fail" && (s.tries || 0) >= 3 && now - (s.at || 0) < 30 * 864e5) continue;
+    if (s.st === "ok" && now - (s.at || 0) < CA_AGE) { out.skip.ok++; continue; }
+    if (s.st === "fail" && (s.tries || 0) >= 3 && now - (s.at || 0) < 30 * 864e5) { out.skip.paused++; continue; }
     if (s.st !== "up" || now - (s.upAt || 0) > 864e5) { // 올리기 (처음 · 다시 계산 · 하루 넘게 분석이 안 끝남)
       if (s.st === "up") { await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, ...s, st: "fail", at: now, tries: (s.tries || 0) + 1, msg: "JLC 가 하루가 지나도 분석을 끝내지 못했습니다." })); out.fail++; continue; }
       const f = await vfBuf(env, kv, "vaultf:" + v.id); calls++;
-      if (!f || !f.value) continue;
+      if (!f || !f.value) { out.skip.nofile++; await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, ...s, st: "fail", at: now, tries: (s.tries || 0) + 1, msg: "보관함에서 파일 내용을 읽지 못했습니다." })); continue; }
       let fb = f.value, fname = String(v.name);
       if (/\.zip$/i.test(fname)) { const z = await unzipModel(fb).catch(() => null); // zip 이면 안의 모델 하나만 올린다
         if (!z || z.big) { await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, st: "fail", at: now, tries: 9, msg: z ? `zip 안의 ${z.name} 이 30MB 가 넘습니다.` : "zip 안에서 STL · OBJ · 3MF 모델을 찾지 못했습니다." })); out.fail++; continue; }
