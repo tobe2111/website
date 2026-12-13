@@ -976,7 +976,8 @@
         <a class="btn btn--ghost tl__gate-kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">카카오톡으로 견적 받기</a>
         <small>연락처는 이 견적 안내와 상담에만 씁니다. 광고 문자는 보내지 않아요.</small></form></div>`;
     box.querySelector(".tl__gate-p b").textContent = `${wonFmt(min.krw)}부터`;
-    box.querySelector(".tl__gate-p span").textContent = ` · 가능한 소재 ${ok.length}가지 확인${qty > 1 ? ` · ${qty}개 기준` : ""}`;
+    const nMat = (qcache.opts || []).filter((o) => o.ok).length || new Set(ok.filter((r) => !r.fast).map((r) => r.label)).size; // 견적 창 · 비교 카드가 같은 수를 보이게 (공장이 '만들 수 있다'고 한 소재 수)
+    box.querySelector(".tl__gate-p span").textContent = ` · 가능한 소재 ${nMat}가지 확인${qty > 1 ? ` · ${qty}개 기준` : ""}`;
     const thanks = () => { const f0 = box.querySelector("form"); const t = d.createElement("div"); t.className = "tl__gate-f tl__gate-done"; t.setAttribute("role", "status");
       t.innerHTML = "<p class=\"tl__gate-h\">견적 상담 요청을 받았어요</p><p>담당자가 영업일 기준 1일 안에 직접 연락드려 소재별 전체 견적과 맞는 소재를 안내해 드립니다. 파일도 함께 받았어요.</p>";
       const k = d.createElement("a"); k.className = "btn btn--ghost"; k.href = "https://pf.kakao.com/_AITdn/chat"; k.target = "_blank"; k.rel = "noopener"; k.textContent = "기다리지 않고 카카오톡으로 이어서 상담"; t.appendChild(k); f0.replaceWith(t); };
