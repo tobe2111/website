@@ -980,7 +980,7 @@
     box.querySelector(".tl__gate-p span").textContent = ` · 가능한 소재 ${nMat}가지 확인${qty > 1 ? ` · ${qty}개 기준` : ""}`;
     const thanks = () => { const f0 = box.querySelector("form"); const t = d.createElement("div"); t.className = "tl__gate-f tl__gate-done"; t.setAttribute("role", "status");
       t.innerHTML = "<p class=\"tl__gate-h\">견적 상담 요청을 받았어요</p><p>담당자가 영업일 기준 1일 안에 직접 연락드려 소재별 전체 견적과 맞는 소재를 안내해 드립니다. 파일도 함께 받았어요.</p>";
-      const k = d.createElement("a"); k.className = "btn btn--ghost"; k.href = "https://pf.kakao.com/_AITdn/chat"; k.target = "_blank"; k.rel = "noopener"; k.textContent = "기다리지 않고 카카오톡으로 이어서 상담"; t.appendChild(k); f0.replaceWith(t); };
+      const k = d.createElement("a"); k.className = "btn btn--kakao"; k.href = "https://pf.kakao.com/_AITdn/chat"; k.target = "_blank"; k.rel = "noopener"; k.textContent = "카카오톡으로 상담하기"; t.appendChild(k); f0.replaceWith(t); };
     const ul = box.querySelector(".tl__gate-why"); for (const [h, t] of GATE_WHY) { const li = d.createElement("li"), b = d.createElement("b"), sp = d.createElement("span"); b.textContent = h; sp.textContent = t; li.append(b, sp); ul.appendChild(li); }
     box.querySelector(".tl__gate-kakao").addEventListener("click", () => { abHit("kakao"); beacon("lead"); });
     try { if (sessionStorage.getItem("ut-qsent:" + baseName)) { thanks(); return box; } } catch (e) {} // 같은 모델로 이미 요청했으면 감사 안내만
