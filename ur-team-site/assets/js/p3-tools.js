@@ -973,14 +973,14 @@
         <label class="tl__gate-ag"><input type="checkbox" name="agree"><span>견적 안내와 상담 연락을 위한 개인정보 수집, 이용에 동의합니다 (<a href="/privacy/" target="_blank">개인정보처리방침</a>)</span></label>
         <p class="tl__gate-msg" role="status" aria-live="polite"></p>
         <button type="submit" class="btn btn--blue btn--lg">견적 상담 요청</button>
-        <a class="btn btn--ghost tl__gate-kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener">카카오톡으로 견적 받기</a>
+        <a class="btn btn--ghost tl__gate-kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1.1.1 1.6.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>카카오톡으로 견적 받기</a>
         <small>연락처는 이 견적 안내와 상담에만 씁니다. 광고 문자는 보내지 않아요.</small></form></div>`;
     box.querySelector(".tl__gate-p b").textContent = `${wonFmt(min.krw)}부터`;
     const nMat = (qcache.opts || []).filter((o) => o.ok).length || new Set(ok.filter((r) => !r.fast).map((r) => r.label)).size; // 견적 창 · 비교 카드가 같은 수를 보이게 (공장이 '만들 수 있다'고 한 소재 수)
     box.querySelector(".tl__gate-p span").textContent = ` · 가능한 소재 ${nMat}가지 확인${qty > 1 ? ` · ${qty}개 기준` : ""}`;
     const thanks = () => { const f0 = box.querySelector("form"); const t = d.createElement("div"); t.className = "tl__gate-f tl__gate-done"; t.setAttribute("role", "status");
       t.innerHTML = "<p class=\"tl__gate-h\">견적 상담 요청을 받았어요</p><p>담당자가 영업일 기준 1일 안에 직접 연락드려 소재별 전체 견적과 맞는 소재를 안내해 드립니다. 파일도 함께 받았어요.</p>";
-      const k = d.createElement("a"); k.className = "btn btn--kakao"; k.href = "https://pf.kakao.com/_AITdn/chat"; k.target = "_blank"; k.rel = "noopener"; k.textContent = "카카오톡으로 상담하기"; t.appendChild(k); f0.replaceWith(t); };
+      const k = d.createElement("a"); k.className = "btn btn--kakao"; k.href = "https://pf.kakao.com/_AITdn/chat"; k.target = "_blank"; k.rel = "noopener"; k.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1.1.1 1.6.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>카카오톡으로 상담하기'; t.appendChild(k); f0.replaceWith(t); };
     const ul = box.querySelector(".tl__gate-why"); for (const [h, t] of GATE_WHY) { const li = d.createElement("li"), b = d.createElement("b"), sp = d.createElement("span"); b.textContent = h; sp.textContent = t; li.append(b, sp); ul.appendChild(li); }
     box.querySelector(".tl__gate-kakao").addEventListener("click", () => { abHit("kakao"); beacon("lead"); });
     try { if (sessionStorage.getItem("ut-qsent:" + baseName)) { thanks(); return box; } } catch (e) {} // 같은 모델로 이미 요청했으면 감사 안내만
