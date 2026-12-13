@@ -2,14 +2,27 @@
 // 둘 다 '높이 지도'(칸마다 높이)를 닫힌 메시로 바꾼다 — 구멍 없이 바로 출력할 수 있게.
 (() => {
   const d = document, root = d.querySelector("[data-p3tool]"), form = d.querySelector("[data-gen]");
-  if (!root || !form) return;
-  const EN = d.documentElement.lang === "en", kind = form.dataset.gen;
+  const EN = d.documentElement.lang === "en", kind = form?.dataset.gen;
   const send = (name, m, msg) => root.dispatchEvent(new CustomEvent("p3:mesh", { detail: { name, file: name, pos: m.pos, idx: m.idx, msg } }));
   const say = (t) => { const el = root.querySelector("[data-msg]"); if (el) el.textContent = t; };
 
   // ── 여러 높이 단계를 가진 칸 지도 → 닫힌 메시 (키링 · 명판) ───────────────
   // h: Float32Array(W*H), 칸 크기 c(mm). 옆면은 단계마다 잘라 이음매가 어긋나지 않게 한다.
   function terraced(h, W, H, c) {
+    // 대각선으로만 닿는 칸(체스판 모양)은 모서리 하나를 네 면이 나눠 써서 '열린 모서리'로 잡힌다 → 낮은 칸 하나를 올려 이어 준다
+    for (let pass = 0; pass < 8; pass++) {
+      let fix = 0;
+      for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
+        const i = y * W + x, a = h[i], b = h[i + 1], e = h[i + W], f = h[i + W + 1];
+        if (a === b && a === e && a === f) continue;
+        for (const L of [a, b, e, f]) {
+          if (!(L > 0)) continue;
+          const A = a >= L, B = b >= L, E = e >= L, F = f >= L;
+          if (A === F && B === E && A !== B) { if (A) { if (b < L) h[i + 1] = L; } else if (a < L) h[i] = L; fix++; break; }
+        }
+      }
+      if (!fix) break;
+    }
     const levels = [...new Set(h)].filter((v) => v > 0).sort((a, b) => a - b); levels.unshift(0);
     const li = new Map(levels.map((v, i) => [v, i])), NL = levels.length;
     const pos = [], idx = [], vm = new Map();
@@ -30,6 +43,9 @@
     }
     return { pos: new Float32Array(pos), idx: new Uint32Array(idx) };
   }
+
+  window.P3Terraced = terraced; // p3-more.js (QR 키링 · 로고 3D · 공차 시험 조각)도 같은 방식으로 만든다
+  if (!root || !form) return;
 
   // ── 키링 · 명판 ─────────────────────────────────────────────
   const FONT = (w) => `${w} 100px Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;

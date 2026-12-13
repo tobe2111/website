@@ -1,0 +1,113 @@
+<!-- {"title": "무료 큰 모델 나눠 자르기 · STL 분할 출력 (맞춤 핀 자동)", "name": "무료 큰 모델 나눠 자르기", "description": "무료 STL 분할 출력 · 3D 모델 나누기 도구입니다. 프린터 출력 판보다 큰 STL을 판 크기에 맞게 자동으로 나누고, 잘린 면을 메우고, 조각끼리 맞추는 핀 구멍과 핀까지 만들어 줍니다. 설치 · 가입 없이 브라우저에서 무료.", "nav": "print3d", "image": "/assets/img/p3/tools/stl-split.webp", "app": true, "keywords": ["STL 분할 출력", "STL 나누기", "3D 모델 분할", "큰 모델 나눠서 출력", "STL 자르기", "3D프린팅 분할 출력", "모델 분할 핀", "대형 3D프린팅", "무료 3D 도구"]} -->
+<section class="tl-top">
+  <div class="wrap">
+    <h1 class="h1">무료 큰 모델 나눠 자르기</h1>
+    <p class="lead">큰 모델 나눠 자르기는 프린터 출력 판보다 큰 3D 모델을 판에 들어가는 크기로 잘라 주는 무료 도구입니다(STL 분할 출력 · STL 나누기 · STL 자르기). 3D 모델 분할로 큰 모델 나눠서 출력할 때 씁니다. STL을 열고 프린터를 고르면 몇 조각으로 나눌지 자동으로 정하고, 잘린 면을 메우고, 조각끼리 정확히 맞추는 핀 구멍과 핀까지 만들어 줍니다.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl" data-more="split">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.amf,.step,.stp,.iges,.igs">
+          <b>3D 파일을 여기에 끌어 놓거나 눌러서 고르세요</b>
+          <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF. 파일은 서버로 올라가지 않습니다.</span>
+        </label>
+        <form class="tl__gen" data-more-form>
+          <label>내 프린터 (출력 판)<select name="bed"><option value="bambu" selected>뱀부랩 X1 · P1S · A1 (256 mm)</option><option value="a1mini">뱀부랩 A1 mini (180 mm)</option><option value="h2d">뱀부랩 H2D (325 mm)</option><option value="ender3">엔더 3 (220 × 220 × 250)</option><option value="k1">크리얼리티 K1 (220 mm)</option><option value="prusa">프루사 MK4 (250 × 210 × 220)</option><option value="saturn">레진: 새턴 (218 × 123 × 250)</option><option value="mars">레진: 마스 (153 × 77 × 165)</option><option value="custom">직접 입력</option></select></label>
+          <label data-custom>가로 (mm)<input name="bx" type="number" value="220" min="50" max="1000"></label>
+          <label data-custom>세로 (mm)<input name="by" type="number" value="220" min="50" max="1000"></label>
+          <label data-custom>높이 (mm)<input name="bz" type="number" value="250" min="50" max="1000"></label>
+          <label>완성 크기 (가장 긴 변 mm)<input name="long" type="number" min="10" max="5000" step="any" placeholder="비우면 원래 크기"></label>
+          <label>판 가장자리 여유 (mm)<input name="marg" type="number" value="5" min="0" max="30"></label>
+          <label>맞춤 핀<select name="pin"><option value="pin" selected>핀 구멍 + 핀 만들기</option><option value="none">넣지 않기</option></select></label>
+          <label>핀 지름 (mm)<input name="pind" type="number" value="4" min="2" max="10" step="0.5"></label>
+          <label>핀 구멍 깊이 (mm)<input name="pindep" type="number" value="6" min="3" max="20"></label>
+          <label>조각 띄워 보기 (mm)<input name="gap" type="number" value="12" min="0" max="100"></label>
+          <button class="btn btn--blue">다시 나누기</button>
+        </form>
+
+        <div class="tl__view"><canvas data-view aria-label="3D 모델 보기. 끌어서 돌리고, 휠로 확대합니다" role="img"></canvas><p class="tl__hint">끌어서 돌리기 · 휠로 확대</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">파일을 열면 바로 프린터 판에 맞게 나눠 보여 줍니다. 파일은 이 브라우저 안에서만 처리됩니다.</p>
+        <div class="tl__res" data-more-out hidden></div>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">부품 <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>모두 보기</button><button type="button" data-none>모두 끄기</button><button type="button" class="is-key" data-islands hidden>떨어진 조각으로 나누기</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">모델 정보</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>크기</dt><dd>파일을 열면 표시됩니다</dd></div></dl>
+        <h2 class="tl__h">내려받기</h2>
+        <div class="tl__form">
+          <label>바꿀 형식<select data-to><option value="stl" selected>STL (이진, 3D프린팅 표준)</option><option value="stla">STL (문자)</option><option value="obj">OBJ</option><option value="3mf">3MF (3D프린팅용, 압축됨)</option><option value="glb">GLB (웹 · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>부품<select data-each><option value="one">한 파일에 모두 담기</option><option value="each">부품마다 따로 (ZIP 하나로 묶음)</option></select></label>
+          <label>원본 단위<select data-scale><option value="1">mm (대부분의 STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>크기 (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>가장 긴 변 (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="파일을 열면 표시"></label></div>
+          <label>압축<select data-pack><option value="none">압축 안 함</option><option value="zip">ZIP으로 압축</option></select></label>
+          <label>분할 <small>(큰 파일을 나눠 받기)</small><select data-split><option value="0">나누지 않음</option><option value="10">10 MB 씩</option><option value="25">25 MB 씩</option><option value="50">50 MB 씩</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>내려받기</button>
+          <button type="button" class="btn btn--ghost" data-png>화면을 PNG로 저장</button>
+        </div>
+        <div class="tl__next">
+          <b>큰 출력물, 나누는 일부터 맡기세요</b>
+          <p>프린터가 작아도 괜찮습니다. 유어팀은 큰 모델을 나눠 여러 장비로 동시에 출력하고, 맞춤 핀까지 맞춰 보내 드립니다.</p>
+          <a class="btn btn--blue" href="/3d-printing/#quote">무료 출력 견적 받기</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-gen.js"></script>
+<script defer src="/assets/js/p3-more.js"></script><section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">큰 3D 모델 나눠서 출력하는 방법</h2>
+    <ol class="tl__steps">
+      <li>나눌 3D 파일(STL · OBJ · 3MF · STEP)을 위 칸에 끌어 놓습니다. 여는 즉시 한 번 나눠 보여 줍니다.</li>
+      <li>'내 프린터'에서 쓰는 프린터를 고릅니다. 목록에 없으면 '직접 입력'으로 출력 판 가로 · 세로 · 높이를 넣습니다.</li>
+      <li>더 크게 뽑고 싶으면 '완성 크기'에 가장 긴 변 길이를 넣습니다(예: 1000 mm). 그 크기로 키운 뒤 나눕니다.</li>
+      <li>'맞춤 핀'을 켜 두면 잘린 면 양쪽에 같은 자리로 핀 구멍을 파고, 끼울 핀도 따로 만들어 줍니다.</li>
+      <li>내려받기에서 '부품마다 따로'를 고르면 조각마다 STL이 ZIP 하나로 묶여 받아집니다. 또는 '무료 출력 견적 받기'로 그대로 맡깁니다.</li>
+    </ol>
+    <h3 class="tl__h3">잘 나누는 요령</h3>
+    <ul class="tl__notes">
+      <li>판 가장자리 여유는 5 mm 정도가 좋습니다. 판 끝까지 꽉 채우면 브림 · 받침이 들어갈 자리가 없습니다.</li>
+      <li>핀은 지름 4 mm, 구멍 깊이 6 mm가 무난합니다. 구멍은 핀보다 0.3 mm 크게 파서 FDM으로 뽑아도 끼워집니다.</li>
+      <li>얇은 곳이 잘리면 핀 자리가 없어 핀을 빼고 나눕니다. 그런 조각은 접착제로만 붙입니다.</li>
+      <li>열린 모서리(구멍)가 있는 모델은 잘린 면을 메우지 못할 수 있습니다. 먼저 <a href="/3d-tools/stl-repair/">STL 자동 수리</a>로 고친 뒤 나누세요.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>3D프린터보다 큰 모델은 어떻게 출력하나요?</summary><div class="acc__body"><p>출력 판에 들어가는 크기로 모델을 나눠 조각마다 출력한 뒤 붙입니다. 이 도구가 프린터 판 크기에 맞춰 몇 조각으로 나눌지 정하고, 잘린 면을 메워 바로 출력할 수 있는 조각 파일로 만들어 줍니다.</p></div></details>
+      <details><summary><span class="l">Q2</span>STL 나누기(분할)는 어디서 무료로 할 수 있나요?</summary><div class="acc__body"><p>유어팀(ur-team.com)의 무료 '큰 모델 나눠 자르기'에서 설치 · 회원가입 없이 바로 할 수 있습니다. 메쉬믹서 · 블렌더 같은 프로그램을 깔지 않아도 되고, 파일은 서버로 올라가지 않습니다.</p></div></details>
+      <details><summary><span class="l">Q3</span>조각끼리는 어떻게 붙이나요?</summary><div class="acc__body"><p>핀 구멍 + 핀을 켜 두면 조각 양쪽에 같은 자리로 구멍이 생기고 핀이 따로 만들어집니다. 핀을 끼워 위치를 맞춘 뒤 순간접착제나 에폭시로 붙이면 어긋나지 않습니다. 유어팀은 이음매 다듬기 · 도색은 하지 않습니다.</p></div></details>
+      <details><summary><span class="l">Q4</span>몇 조각까지 나눌 수 있나요?</summary><div class="acc__body"><p>한 번에 64조각까지입니다. 그보다 많아지면 완성 크기를 줄이거나 더 큰 프린터를 고르세요. 사람 크기 같은 대형 출력은 견적 문의로 맡기시면 유어팀이 나누고 출력까지 합니다.</p></div></details>
+      <details><summary><span class="l">Q5</span>레진(SLA) 프린터에도 쓸 수 있나요?</summary><div class="acc__body"><p>네. 목록의 새턴 · 마스처럼 레진 프린터 판 크기도 고를 수 있습니다. 레진 프린터는 판이 작아 FDM 보다 더 잘게 나뉩니다.</p></div></details>
+      <details><summary><span class="l">Q6</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 모든 처리는 지금 쓰시는 브라우저 안에서만 이루어지고, 파일은 어디에도 전송되지 않습니다. 출력 견적을 받기로 직접 고른 경우에만 그 모델이 문의서에 붙습니다.</p></div></details>
+      <details><summary><span class="l">Q7</span>정말 무료인가요? 횟수 제한은요?</summary><div class="acc__body"><p>네. 회원가입 · 결제 없이 횟수 제한 없이 무료입니다. 만든 파일은 개인 · 상업용 모두 자유롭게 쓰셔도 됩니다.</p></div></details>
+      <details><summary><span class="l">Q8</span>나눈 조각을 그대로 출력해 줄 수 있나요?</summary><div class="acc__body"><p>네. '이 결과물 그대로 무료 출력 견적 받기'를 누르면 나눈 모델이 문의서에 붙습니다. 유어팀은 FDM · SLA 장비 62대로 조각을 여러 대에 나눠 동시에 출력하고, 보통 3~7일 안에 출고합니다.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">다른 무료 3D 도구</h2>
+    <ul class="tl__links"><li><a href="/3d-tools/stl-reduce/">무료 3D 파일 용량 줄이기</a></li><li><a href="/3d-tools/logo-to-3d/">무료 로고 3D 변환 (명판 · 도장 · 쿠키 틀)</a></li><li><a href="/3d-tools/fit-tolerance/">무료 끼워맞춤 공차 계산기</a></li><li><a href="/3d-tools/qr-keychain/">무료 QR코드 키링 만들기</a></li><li><a href="/3d-tools/print-time/">무료 3D프린팅 출력 시간 계산기</a></li><li><a href="/3d-tools/stl-repair/">무료 STL 자동 수리</a></li><li><a href="/3d-tools/stl-check/">무료 STL 오류 검사</a></li><li><a href="/3d-tools/stl-resize/">무료 STL 크기 조절</a></li><li><a href="/3d-tools/print-weight/">무료 3D프린팅 무게 계산기</a></li><li><a href="/3d-tools/filament-calculator/">무료 필라멘트 계산기</a></li><li><a href="/3d-tools/keychain-maker/">무료 키링 · 명판 만들기</a></li><li><a href="/3d-tools/lithophane/">무료 사진 리토판 만들기</a></li></ul>
+    <ul class="tl__links"><li><a href="/3d-tools/">무료 3D 도구 모음</a></li><li><a href="/3d-converter/">무료 3D 파일 변환기</a></li><li><a href="/3d-viewer/">무료 3D 뷰어</a></li><li><a href="/3d-viewer/step/">STEP 뷰어</a></li><li><a href="/3d-converter/split-zip/">3D 파일 분할 압축</a></li><li><a href="/3d-printing/price/">3D프린팅 가격 · 즉시 견적</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">만든 모델, 유어팀이 그대로 출력해 드립니다</h2>
+    <p class="lead">출력 전에 모델 파일을 먼저 검토해 문제점을 알려 드리고, FDM · SLA 장비 62대로 출력합니다. 견적은 무료이고, 실제로 쓰인 재료 무게로 산정합니다.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/3d-printing/#quote">무료 출력 견적 받기</a><a class="btn btn--ghost btn--lg" href="/3d-printing/">3D프린팅 제작 보기</a></div>
+  </div>
+</section>

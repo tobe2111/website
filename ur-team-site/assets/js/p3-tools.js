@@ -664,6 +664,7 @@
       if (loose) $("[data-islands]").textContent = L.splitN(loose + parts.length);
       say(parts.length > 1 ? L.manyParts(parts.length) : L.done);
       busy(false);
+      root.dispatchEvent(new CustomEvent("p3:ready"));
       if (!root.hasAttribute("data-compare")) { if (root.querySelector(".tl__unit")) popLater = true; else { popLater = false; setTimeout(popResult, 350); } }
     } catch (e) { busy(false); say(L.fail + (e.message || e), true); }
   }
@@ -700,6 +701,13 @@
   }
   // 키링 · 리토판 만들기(p3-gen.js)가 만든 모델을 받는다
   root.addEventListener("p3:mesh", (e) => { const m = e.detail; paid = false; use([part(m.name, mesh(m.pos, m.idx))], m.file || m.name, true); say(m.msg || L.done); });
+  // 새 무료 도구(p3-more.js)가 쓰는 창구: 연 모델 읽기 · 결과 올리기 · 견적 창 열기
+  root.p3 = {
+    parts: () => parts, chosen: () => chosen(), info: () => info, name: () => baseName, merge, analyze, say,
+    mk: (name, pos, idx) => part(name, mesh(pos, idx)),
+    put(list, name, msg) { paid = false; use(list, name, true); if (msg) say(msg); },
+    quote: () => openQuote(),
+  };
   function refresh() { // 보이는 부품만으로 정보를 다시 계산한다
     const on = chosen();
     info = on.length ? analyze(on.length > 1 ? merge(on) : on[0]) : null;

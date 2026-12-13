@@ -2340,6 +2340,18 @@ a.prod:hover b { color: var(--accent); }
 .tl__next p { font-size: 14px; color: var(--muted); }
 .tl__next .btn { justify-self: start; margin-top: 4px; }
 .tl.is-done .tl__next { background: #eef3ff; }
+/* 새 무료 도구(p3-more.js) 결과 카드: 무엇이 만들어졌는지 + 출력 견적으로 */
+.tl__res { margin-top: 14px; padding: 18px; background: #eef3ff; border: 1px solid #c9d6ff; border-left: 4px solid var(--accent); display: grid; gap: 10px; }
+.tl__res-h { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+.tl__res .tl__info { margin: 0; }
+.tl__res-n { margin: 0; font-size: 14.5px; line-height: 1.6; }
+.tl__res-b { display: flex; flex-wrap: wrap; gap: 8px; }
+.tl__res-s { margin: 0; font-size: 13px; color: var(--muted); }
+.tl__gen [hidden] { display: none; }
+.tl__fit { min-width: 0; }
+.tl__fit .tl__info { margin-top: 0; background: #fff; padding: 0 12px; }
+.tl__fit .tl__small { margin: 8px 0 0; }
+@media (max-width: 600px) { .tl__res-b .btn { width: 100%; } }
 .tl__fmt { margin-top: 20px; overflow-x: auto; }
 .tl__fmt table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 15px; }
 .tl__fmt th, .tl__fmt td { padding: 12px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
