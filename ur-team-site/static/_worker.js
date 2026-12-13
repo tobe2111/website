@@ -815,6 +815,7 @@ async function costAuto(env, budget = 12, now = Date.now(), only = "") {
     if (s.st === "fail" && (s.tries || 0) >= 3 && now - (s.at || 0) < 30 * 864e5) { out.skip.paused++; continue; }
     if (s.st !== "up" || now - (s.upAt || 0) > 864e5) { // 올리기 (처음 · 다시 계산 · 하루 넘게 분석이 안 끝남)
       if (s.st === "up") { await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, ...s, st: "fail", at: now, tries: (s.tries || 0) + 1, msg: "JLC 가 하루가 지나도 분석을 끝내지 못했습니다." })); out.fail++; continue; }
+      if (/\.zip$/i.test(v.name || "") && +v.size > 36 * 1024 * 1024) { await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, st: "fail", at: now, tries: 9, msg: "zip 이 36MB 가 넘어 서버에서 풀 수 없습니다. 안의 STL 을 따로 올려 주세요." })); out.fail++; continue; } // 서버 메모리(128MB)를 넘겨 정기 작업 전체가 죽지 않게
       const f = await vfBuf(env, kv, "vaultf:" + v.id); calls++;
       if (!f || !f.value) { out.skip.nofile++; await kv.put(k, JSON.stringify({ name: v.name, brand: v.brand, ...s, st: "fail", at: now, tries: (s.tries || 0) + 1, msg: "보관함에서 파일 내용을 읽지 못했습니다." })); continue; }
       let fb = f.value, fname = String(v.name);
@@ -1547,6 +1548,41 @@ async function vaultPut(env, kv, f, by) {
     out.push({ id, ...meta });
   }
   return { ok: true, saved: out.length, rows: out, tooBig: bad };
+}
+// [gdv] 구글 드라이브 → 모델 보관함 자동 가져오기: 사장님이 드라이브의 온등 폴더를 서비스 계정 메일과 '공유'(보기)하면,
+// 정기 작업이 이름이 ondeung_ 로 시작하는 zip · stl · obj · 3mf 를 찾아 보관함에 넣는다(브랜드 온등). 한 번 가져온 파일은 KV gdv:<드라이브 번호> 로 기억, 드라이브에서 고치면 다시 가져온다.
+// 열쇠: GDRIVE_SA(없으면 구글 쇼핑용 GMC_SA 를 같이 씀). 파일은 서버 보관함에만 — 공개 저장소에는 절대 넣지 않는다.
+const gdvSa = (env) => { try { const j = JSON.parse(String(env.GDRIVE_SA || "")); if (j && j.client_email && j.private_key) return j; } catch {} return gmcSa(env); };
+async function gdvSync(env, max = 6) {
+  const sa = gdvSa(env), kv = store(env); if (!sa || !kv) return "off";
+  const tok = await gmcToken(env, "https://www.googleapis.com/auth/drive.readonly", sa), H = { authorization: "Bearer " + tok };
+  const q = "name contains 'ondeung_' and trashed = false and mimeType != 'application/vnd.google-apps.folder'", files = []; let pt = "";
+  for (let i = 0; i < 10; i++) {
+    const r = await fetch("https://www.googleapis.com/drive/v3/files?pageSize=500&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=" + encodeURIComponent("nextPageToken,files(id,name,size,modifiedTime)") + "&q=" + encodeURIComponent(q) + (pt ? "&pageToken=" + encodeURIComponent(pt) : ""), { headers: H, signal: AbortSignal.timeout(15000) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error("드라이브 목록을 읽지 못했어요: " + String((j.error && j.error.message) || r.status).slice(0, 160));
+    files.push(...(j.files || [])); pt = j.nextPageToken; if (!pt) break;
+  }
+  const want = files.filter((f) => /\.(zip|stl|obj|3mf|step|stp)$/i.test(f.name || "") && !/^ondeung_.*(manual|guide|설명)/i.test(f.name || ""));
+  const out = { seen: want.length, got: 0, skip: 0, big: 0, err: 0, left: 0 }, lim = vfMax(env);
+  for (const f of want) {
+    const k = "gdv:" + f.id, old = await kv.get(k, "json");
+    if (old && old.m === f.modifiedTime) { out.skip++; continue; }
+    if (out.got >= max) { out.left++; continue; }
+    const size = +f.size || 0; if (size > lim) { out.big++; await kv.put(k, JSON.stringify({ m: f.modifiedTime, big: size })); continue; }
+    try {
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media&supportsAllDrives=true`, { headers: H, signal: AbortSignal.timeout(60000) });
+      if (!r.ok || !r.body) { out.err++; continue; }
+      const now = Date.now(), id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(8);
+      const meta = { name: String(f.name).slice(0, 150), size, brand: "ondeung", note: "구글 드라이브에서 자동으로 가져옴", at: now, by: "drive" };
+      if (env.FILES && size) { await env.FILES.put("vaultf:" + id, r.headers.get("content-length") ? r.body : await r.arrayBuffer(), { customMetadata: { name: meta.name } }); meta.at2 = "r2"; } // R2 는 메모리에 다 올리지 않고 흘려 넣는다
+      else meta.at2 = await vfPut(env, kv, "vaultf:" + id, await r.arrayBuffer(), { name: meta.name });
+      if (old && old.v) { await kv.delete("vault:" + old.v); await vfDel(env, kv, "vaultf:" + old.v); await kv.delete("ca:" + old.v); } // 드라이브에서 고친 파일은 예전 것을 바꾼다
+      await kv.put("vault:" + id, JSON.stringify(meta), { metadata: meta });
+      await kv.put(k, JSON.stringify({ m: f.modifiedTime, v: id })); out.got++;
+    } catch { out.err++; }
+  }
+  await kv.put("gdv:st", JSON.stringify({ at: Date.now(), ...out, sa: sa.client_email }));
+  return out;
 }
 async function vaultList(kv) {
   const rows = []; let cursor;
@@ -2317,6 +2353,7 @@ async function toolGate(req, env, url) {
       try { out.jlcAuto = await jlcAuto(env, now); } catch { out.jlcAuto = "error"; } // JLC 발주 준비 알림 · JLC 금액 · 진행 반영
       try { out.tax = await taxAuto(env, now); } catch { out.tax = "error"; } // 세금 마감 알림 · 토스 수수료 장부 기록 · 토스 ↔ 장부 대조
       try { out.backup = await bkAuto(env, now); } catch { out.backup = "error"; } // 매주 자동 백업
+      try { out.gdv = await gdvSync(env); } catch (e) { out.gdv = "error: " + String(e.message || "").slice(0, 120); } // 드라이브 → 모델 보관함 (온등)
       try { out.costAuto = await costAuto(env, 12, now); } catch { out.costAuto = "error"; } try { out.p3From = await p3FromAuto(env, now); } catch { out.p3From = "error"; } try { out.payRemind = await p3PayRemind(env, now); } catch { out.payRemind = "error"; } // 소재 페이지 예상 가격 예시 (매주)
       try { out.jlcBal = await jlcBalWatch(env); } catch { out.jlcBal = "error"; } try { out.colors = await colorCheck(env, now); } catch { out.colors = "error"; } // 아득 색상 확인 // JLC 잔액 부족 알림 // 브랜드 원가 자동 계산 (보관함 모델 · 7일마다)
       await cronWatch(env, out, now).catch(() => {}); // 2번 연속 실패하면 알림
@@ -2897,17 +2934,17 @@ async function shopNaver(env, url) {
 // 열쇠: Pages Secret GMC_SA(서비스 계정 JSON 통째로), 변수 GMC_ID(머천트 센터 계정 번호). 둘 중 하나라도 없으면 꺼짐. 데이터 소스는 처음 한 번 저절로 만든다(KV gmc:ds, 변수 GMC_DS 로 바꿀 수 있음).
 // 위 feed.xml 과 함께 쓰면 상품이 두 번 올라가니, 자동 연동을 켜면 머천트 센터의 피드 주소 등록은 하지 않는다. 판매가, 판매 켜기는 절대 바꾸지 않는다(읽기만).
 const GMC_API = "https://merchantapi.googleapis.com";
-let GMC_TOK = null;
 const gmcB64 = (u8) => { let s = ""; for (const c of u8) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const gmcSa = (env) => { try { const j = JSON.parse(String(env.GMC_SA || "")); return j && j.client_email && j.private_key ? j : null; } catch { return null; } };
 const gmcId = (env) => String(env.GMC_ID || "").replace(/\D/g, "");
 const gmcOn = (env) => !!(gmcSa(env) && gmcId(env));
-async function gmcToken(env) {
-  if (GMC_TOK && GMC_TOK.exp > Date.now() + 120e3) return GMC_TOK.t;
-  const sa = gmcSa(env); if (!sa) throw new Error("GMC_SA 열쇠가 서비스 계정 JSON 이 아니에요");
+const GTOK = {};
+async function gmcToken(env, scope = "https://www.googleapis.com/auth/content", sa = gmcSa(env)) { // 구글 서비스 계정 로그인 (머천트 · 드라이브 공용)
+  const ck = scope + (sa ? sa.client_email : ""); if (GTOK[ck] && GTOK[ck].exp > Date.now() + 120e3) return GTOK[ck].t;
+  if (!sa) throw new Error("GMC_SA 열쇠가 서비스 계정 JSON 이 아니에요");
   const te = new TextEncoder(), now = Math.floor(Date.now() / 1000);
   const head = gmcB64(te.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
-  const body = gmcB64(te.encode(JSON.stringify({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/content", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })));
+  const body = gmcB64(te.encode(JSON.stringify({ iss: sa.client_email, scope, aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })));
   const der = Uint8Array.from(atob(String(sa.private_key).replace(/-----[^-]+-----/g, "").replace(/\\n|\s+/g, "")), (c) => c.charCodeAt(0));
   const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
   const sig = gmcB64(new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, te.encode(head + "." + body))));
@@ -2915,7 +2952,7 @@ async function gmcToken(env) {
     body: "grant_type=" + encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer") + "&assertion=" + head + "." + body + "." + sig, signal: AbortSignal.timeout(10000) });
   const j = await r.json().catch(() => ({}));
   if (!j.access_token) throw new Error("구글 로그인 실패: " + String(j.error_description || j.error || r.status).slice(0, 160));
-  GMC_TOK = { t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 }; return GMC_TOK.t;
+  GTOK[ck] = { t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 }; return GTOK[ck].t;
 }
 async function gmcCall(env, method, path, body) {
   const r = await fetch(GMC_API + path, { method, headers: { authorization: "Bearer " + (await gmcToken(env)), ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000) });
@@ -4439,7 +4476,7 @@ export default {
       const R = (o, status) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
       if (!env.CRON_KEY) return R({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
       if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return R({ error: "key" }, 401);
-      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.gmc = await gmcSync(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.colors = await colorCheck(env).catch(() => "error"); t.qprobe = await quoteProbe(env).catch(() => "error"); t.qdigest = await quoteDigest(env).catch(() => "error"); t.payRemind = await p3PayRemind(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); t.stock = await stockSuggest(env).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
+      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.gmc = await gmcSync(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.gdv = await gdvSync(env).catch((e) => "error: " + String(e.message || "").slice(0, 120)); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.colors = await colorCheck(env).catch(() => "error"); t.qprobe = await quoteProbe(env).catch(() => "error"); t.qdigest = await quoteDigest(env).catch(() => "error"); t.payRemind = await p3PayRemind(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); t.stock = await stockSuggest(env).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
     if (url.pathname === "/api/shop/resume") { try { return await shopResume(req, env, url); } catch { return J({ ok: false }); } }
     if (url.pathname === "/api/shop/naver.tsv") { try { return await shopNaver(env, url); } catch { return new Response("feed error", { status: 500 }); } }
     if (url.pathname === "/api/shop/coupon") { try { return await shopCoupon(req, env, url); } catch { return J({ ok: false, message: "쿠폰을 확인하지 못했어요." }); } }
