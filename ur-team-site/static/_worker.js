@@ -1155,7 +1155,7 @@ ${gs.length ? `<table style="border-collapse:collapse;width:100%;font-size:13px"
 // ── 쇼핑몰 주문 · 환불 메일 (사용자 결정 2026-12-13: "아득 메일 알림 준비해") ──
 // 결제가 끝나거나 환불이 될 때마다 사장님 메일로 한 통. 사업 통합 상황판이 이 메일 제목을 읽어 아득 매출 · 주문 수를 센다.
 // 받는 곳: Pages Secret ORDER_EMAIL(상황판이 읽는 Gmail) → 없으면 REPORT_EMAIL → jiwon@ur-team.com. 열쇠(RESEND_API_KEY)가 없으면 보내지 않는다.
-// 제목 모양을 바꾸면 상황판도 같이 고쳐야 한다: "[유어팀 쇼핑몰] 새 주문 SHOP-… · 아득 12,000원 · 합계 15,000원" / "[유어팀 쇼핑몰] 환불 SHOP-… · 아득 12,000원 · 환불 12,000원"
+// 제목 모양을 바꾸면 상황판도 같이 고쳐야 한다: "[유어팀 쇼핑몰] 새 주문 261213-AB12 · 아득 12,000원 · 합계 15,000원" / "[유어팀 쇼핑몰] 환불 261213-AB12 · 아득 12,000원 · 환불 12,000원"
 // 손님 이름 · 연락처 · 주소는 넣지 않는다.
 const orderMailTo = (env) => String(env.ORDER_EMAIL || "").trim() || mailTo(env);
 function shopBrandAmt(items) { // 주문 상품 금액(판매가 × 수량)을 브랜드별로 — 세트는 구성품 수 비율로 나눈다. 배송비 · 할인은 넣지 않는다
