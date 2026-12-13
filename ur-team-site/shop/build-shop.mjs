@@ -10,6 +10,9 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 
 import { join, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { REAL, NAME_FIX } from "./adeuk-real.mjs";
+// 상품 구조화 데이터: 가격(offers) · 별점이 없으면 구글이 'Product' 를 오류로 본다(2026-12-12 Search Console 알림).
+// 정적 페이지에는 가격이 없으니 Thing 으로 두고, 워커(shopLdFix)가 판매 중 가격이나 후기가 있을 때만 Product 로 바꾼다.
+const LD_PROD = "Thing";
 
 export const SHOP = "https://shop.ur-team.com";
 
@@ -154,17 +157,21 @@ ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt=
     const L = (slug, n) => (LIFE[slug] || [])[n - 1];
     const by = (slug) => A.find((x) => x.slug === slug);
     const im = (x, cls, lazy = true) => x ? `<img${cls ? ` class="${cls}"` : ""} src="${x.f}-1600.webp" srcset="${x.f}-640.webp 640w, ${x.f}-1600.webp 1600w" sizes="(max-width: 700px) 80vw, 33vw" alt="${esc(x.alt)}" width="${x.w}" height="${x.h}"${lazy ? ' loading="lazy" decoding="async"' : ""}>` : "";
-    const slides = [1, 2, 4, 5, 6].map((n) => L("t-rex", n)).filter(Boolean);
     const row = (slug, title, note, nums, cls) => { const p = by(slug), xs = nums.map((n) => L(slug, n)).filter(Boolean); if (!p || !xs.length) return "";
       return `<section class="axa-row axw${cls ? " " + cls : ""}"><div class="axa-row__h"><h2>${esc(title)}</h2>${note ? `<p>${esc(note)}</p>` : ""}<a href="/shop${aUrl(p)}">자세히 보기 ›</a></div>
 <div class="axa-row__g" style="--n:${xs.length}">${xs.map((x) => `<a href="/shop${aUrl(p)}" class="axa-ph">${im(x)}</a>`).join("")}</div></section>`; };
     const pop = ["t-rex-roaring", "triceratops", "stegosaurus", "giganotosaurus"].map(by).filter(Boolean);
     const tr = by("t-rex-roaring");
-    return `<section class="axa-hero" aria-label="아득 화석 골격 키트"><div class="axa-hero__sl" aria-hidden="true">${slides.map((x, i) => `<img src="${x.f}-1600.webp" srcset="${x.f}-640.webp 640w, ${x.f}-1600.webp 1600w" sizes="100vw" alt="" width="${x.w}" height="${x.h}"${i ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'} style="--i:${i}">`).join("")}</div>
-<div class="axa-hero__in"><p class="axa-hero__k ax-rise">아득 화석 골격 키트</p><h1 class="ax-rise" style="--d:.08s">6,600만 년을 건너,<br>당신 책상 위 피규어로.</h1>
-<p class="axa-hero__sub ax-rise" style="--d:.16s">번호 새긴 뼈를 금속 핀으로 이어 세워요. 접착제 없이, 전시용 받침판까지.</p>
-<p class="axa-hero__cta ax-rise" style="--d:.24s"><a class="axbtn" href="#collection">공룡 고르기</a><a class="axa-link" href="/shop${aUrl(tx)}#view">3D로 크기 보기 ›</a></p></div>
-<ul class="axa-hero__facts"><li><b>${aSorted.length}종</b><span>공룡과 매머드</span></li><li><b>0방울</b><span>접착제 필요 없음</span></li><li><b>약 2주</b><span>주문 후 하나씩 제작</span></li><li><b>무료배송</b><span>우체국 택배</span></li></ul></section>
+    // D안 (사장님 확정 2026-12-08): 여러 공룡 6장, 사진을 자르지 않음(흐린 배경 + 통째로 보이는 사진)
+    const DS = [["t-rex", 1, "걷는 티라노사우루스", "Tyrannosaurus rex"], ["brachiosaurus-rearing", 4, "뒷발로 일어선 브라키오사우루스", "Brachiosaurus altithorax"], ["velociraptor", 3, "벨로키랍토르", "Velociraptor mongoliensis"],
+      ["quetzalcoatlus", 2, "케찰코아틀루스", "Quetzalcoatlus northropi"], ["t-rex-roaring", 3, "포효하는 티라노사우루스", "Tyrannosaurus rex"], ["spinosaurus", 1, "스피노사우루스", "Spinosaurus aegyptiacus"]]
+      .map(([slug, n, name, sci]) => ({ x: L(slug, n), name, sci })).filter((d) => d.x);
+    return `<section class="axd" aria-label="아득 화석 골격 키트"><div class="axd__ph">${DS.map((d, i) => `<figure class="axd__s" style="--i:${i}"><img class="axd__bk" src="${d.x.f}-640.webp" alt="" width="${d.x.w}" height="${d.x.h}"${i ? ' loading="lazy" decoding="async"' : ""}><img class="axd__fit" src="${d.x.f}-1600.webp" srcset="${d.x.f}-640.webp 640w, ${d.x.f}-1600.webp 1600w" sizes="(max-width: 1000px) 100vw, 76vw" alt="${esc(d.x.alt)}" width="${d.x.w}" height="${d.x.h}"${i ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'}><figcaption class="axd__cap">${esc(d.name)}<br><i lang="la">${esc(d.sci)}</i></figcaption></figure>`).join("")}
+<div class="axd__bars" aria-hidden="true">${DS.map((d, i) => `<span><i style="--i:${i}"></i></span>`).join("")}</div></div><div class="axd__shade" aria-hidden="true"></div>
+<div class="axd__txt"><h1>6,600만 년 전 공룡이,<br>당신 책상 위 피규어로.</h1>
+<p class="axd__sub">실제 화석 비율로 만든 뼈를 번호 따라 끼우면, <br>책상 위에 작은 자연사 박물관이.</p>
+<p class="axd__cta"><a class="axd__btn" href="#collection">공룡 고르기</a><a class="axd__link" href="/shop${aUrl(tx)}#view">3D로 크기 보기 &gt;</a></p>
+<ul class="axd__facts"><li><b>${aSorted.length}종</b> 공룡과 매머드</li><li><b>0방울</b> 접착제 필요 없음</li><li><b>약 2주</b> 주문 후 하나씩 제작</li><li><b>무료배송</b> 우체국 택배</li></ul></div></section>
 <section class="axa-row axw"><div class="axa-row__h"><h2>인기 공룡</h2><a href="#collection">전체 상품 보기 ›</a></div>
 <ul class="axa-pop">${pop.map((p) => `<li><a href="/shop${aUrl(p)}"><img src="${p.photos[0].f}-640.webp" alt="${esc(p.name)} 화석 골격 키트" width="640" height="${Math.round((p.photos[0].h * 640) / p.photos[0].w)}" loading="lazy" decoding="async"><b>${esc(p.name)}</b>${p.sci ? `<i lang="la">${esc(p.sci)}</i>` : ""}</a></li>`).join("")}</ul></section>
 ${tr && LIFE["t-rex-roaring"] ? `<section class="axa-row axw"><div class="axa-row__h"><h2>${esc(tr.name)}</h2><a href="/shop${aUrl(tr)}">자세히 보기 ›</a></div>
@@ -197,7 +204,7 @@ ${heroA()}
   const kAfter = `<li><h2>다 만들었다면</h2><p>주문 조회에서 주문 번호와 휴대폰 뒷자리를 넣고 별점과 한 줄 후기를 남겨 주세요. <b data-rvcpn></b></p><a class="kbtn" href="/shop/order/">후기 남기기</a></li>
 <li><h2>깨졌거나 모자란 부품이 있다면</h2><p>받은 날부터 3개월 안에 주문 조회의 <b>교환 · 반품 신청</b>을 눌러 사진과 함께 알려 주세요. 배송비는 저희가 내고 새로 보내 드려요.</p><a class="kbtn kbtn--line" href="/shop/order/">교환 · 반품 신청</a></li>`;
   for (const p of A) page({ path: `/shop/k/adeuk/${p.slug}/`, brand: "adeuk", noindex: true, title: `${p.name} 상자 안내 | 아득`, desc: `${p.name} 키트의 부품 확인 · 조립 그림 · 후기 · 교환 안내`, img: p.photos[0].f + "-1600.webp",
-    body: `<section class="wrap kbox"><p class="kbox__k">상자 안내</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="kbox__sci"><i>${esc(p.sci)}</i></p>` : ""}
+    body: `<section class="wrap kbox"><p class="kbox__k">상자 안내</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="kbox__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
 <ol class="kbox__steps"><li><h2>부품부터 확인해요</h2><ul>${boxList(p).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${p.time ? `<p class="muted">조립 시간 ${esc(p.time)}${p.glue ? ` · 접착제 ${esc(p.glue)}` : ""}</p>` : ""}</li>
 <li><h2>조립 그림</h2>${p.manual ? `<p>번호가 새겨진 부품을 그림의 순서대로 끼워요. 큰 뼈는 굵은 핀, 작은 뼈는 가는 핀이에요.</p><figure><a href="${p.manual}"><img src="${p.manual}" alt="${esc(p.name)} 부품 배치 그림" loading="lazy"></a><figcaption>그림을 누르면 크게 볼 수 있어요</figcaption></figure>` : `<p>번호가 새겨진 부품을 <a href="/shop/adeuk/${p.slug}/">상품 페이지</a> 사진의 모습대로 끼워요.</p>`}</li>
 ${kAfter}</ol>
@@ -263,7 +270,7 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const same = age(p) ? rest.filter((x) => age(x) === age(p)) : [], rot = rest.slice(idx % Math.max(1, rest.length)).concat(rest.slice(0, idx % Math.max(1, rest.length)));
     const others = [...new Set([...same, ...rot.sort((a, b) => b.ready - a.ready)])].slice(0, 3); // 같은 시대 먼저, 나머지는 페이지마다 다르게
     const R0 = p.real, mdesc = R0 ? `${p.base} 화석 골격 조립 키트, 아득. ${R0.intro.split(". ")[0].replace(/\.$/, "")}. 번호 새긴 뼈를 핀으로 끼워 세워요.` : p.desc;
-    const ld = { "@type": "Product", name: p.title, ...(p.sci ? { alternateName: p.sci } : {}), description: mdesc, sku: p.sku, brand: { "@type": "Brand", name: "아득 (Adeuk)" }, image: ph.slice(0, 4).map((x) => SHOP + x.f + "-1600.webp"), category: "화석 골격 조립 키트",
+    const ld = { "@type": LD_PROD, name: p.title, ...(p.sci ? { alternateName: p.sci } : {}), description: mdesc, sku: p.sku, brand: { "@type": "Brand", name: "아득 (Adeuk)" }, image: ph.slice(0, 4).map((x) => SHOP + x.f + "-1600.webp"), category: "화석 골격 조립 키트",
       ...(R0 ? { about: { "@type": "Thing", name: R0.ko, alternateName: R0.sci, sameAs: [`https://ko.wikipedia.org/wiki/${encodeURIComponent(R0.wiki[0])}`, `https://en.wikipedia.org/wiki/${encodeURIComponent(R0.wiki[1].replace(/ /g, "_"))}`] } } : {}) };
     const mdl = A_MODEL[p.code] && existsSync(join(ROOT, `assets/models/${A_MODEL[p.code]}.bin`)) ? `/assets/models/${A_MODEL[p.code]}.bin?v=${createHash("sha1").update(readFileSync(join(ROOT, `assets/models/${A_MODEL[p.code]}.bin`))).digest("hex").slice(0, 8)}` : ""; // ?v= 파일이 바뀌면 주소도 바뀐다 (Cloudflare 7일 캐시를 건너뛰기)
     const L0 = len(two ? two[0] : p), wide = ph.slice(1).find((x) => x.w >= x.h) || main;
@@ -306,7 +313,7 @@ ${vsz}<div class="ax3d${mdl ? "" : " is-fb"}" data-ax3d${mdl ? ` data-model="${m
 ${realSec}
 ${shots}
 ${plateSec}
-<section class="axw axspec" id="spec"><div class="axtile"><p class="axtile__k">아득 소장품 ${esc(p.code)}</p><h2>${esc(p.name)}</h2>${p.sci ? `<p class="axspec__sci"><i>${esc(p.sci)}</i></p>` : ""}
+<section class="axw axspec" id="spec"><div class="axtile"><p class="axtile__k">아득 소장품 ${esc(p.code)}</p><h2>${esc(p.name)}</h2>${p.sci ? `<p class="axspec__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
 <dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div></section>
 <section class="axw axsteps"><h2 class="axr">세 단계면 완성.</h2><ol class="axsteps__l">
 <li class="axtile axr"><span>1</span><h3>부품 확인</h3><p>상자를 열고 번호가 새겨진 뼈 ${p.parts ? p.parts + "개" : ""}와 핀을 확인해요.</p></li>
@@ -378,7 +385,7 @@ ${sizedO.length ? `<section class="axw axsize" id="size"><h2 class="axr">책상 
     const rows = [["시리즈", `${sn} — ${sd}`], ["무늬", p.cat], dm && ["크기", `지름 ${dm.d} × 높이 ${dm.h} mm`], p.lid && ["전구 가림 뚜껑", `지름 ${p.lid.replace(/mm/, " mm")}`], ["만드는 법", "3D 프린팅으로 한 번에 빚은 갓"], ["상품 번호", p.code]].filter(Boolean);
     page({ path: `/shop/ondeung/${p.slug}/`, brand: "ondeung", ax: true, title: `${p.name} — ${p.cat} 무늬 조명 | 온등`, desc: `${p.name}: ${p.desc}. 한국의 무늬를 3D 프린팅으로 빚은 온등 ${sn}이에요. 지금 시험 제작 중이며, 출시 알림을 신청할 수 있어요.`.slice(0, 158),
       img: main ? main[0] : p.photo, crumbs: [["쇼핑몰", "/shop/"], ["온등", "/shop/ondeung/"], [p.name, `/shop/ondeung/${p.slug}/`]],
-      ld: [{ "@type": "Product", name: `온등 ${p.name}`, description: p.desc, sku: p.sku, brand: { "@type": "Brand", name: "온등" }, image: shots.map((x) => SHOP + x[0]), category: "조명" }],
+      ld: [{ "@type": LD_PROD, name: `온등 ${p.name}`, description: p.desc, sku: p.sku, brand: { "@type": "Brand", name: "온등" }, image: shots.map((x) => SHOP + x[0]), category: "조명" }],
       body: `<nav class="axs" aria-label="${esc(p.name)} 메뉴"><div class="axs__in"><b class="axs__t">${esc(p.name)}</b><div class="axs__l"><a href="#spec">사양</a><a href="#how">켜는 법</a><a href="#faq">질문</a><a class="axs__buy" href="#buy">구매하기</a></div></div></nav>
 <nav class="crumb axw" aria-label="현재 위치"><a href="/shop/ondeung/">온등</a> <span>/</span> <a href="/shop/ondeung/#s-${p.series}">${esc(sn)}</a> <span>/</span> ${esc(p.name)}</nav>
 <section class="axpd axw oxpd"><div class="axpd__gal gal" data-gal><figure class="gal__main">${main ? `<img src="${main[0]}" alt="온등 ${esc(p.name)} — ${esc(main[1])}" width="600" height="750" fetchpriority="high">` : ""}<figcaption>${main ? esc(main[1]) : ""}</figcaption></figure>
@@ -416,7 +423,7 @@ ${reviewSec(p.sku)}
     });
     for (const p of b.items) page({ path: `/shop/${b.k}/${p.slug}/`, brand: b.k, ax: true, title: `${p.name} | ${b.name}`, desc: `${b.name} ${p.name}: ${p.desc || ""}`.slice(0, 158), img: p.photo,
       crumbs: [["쇼핑몰", "/shop/"], [b.name, `/shop/${b.k}/`], [p.name, `/shop/${b.k}/${p.slug}/`]],
-      ld: [{ "@type": "Product", name: `${b.name} ${p.name}`, description: p.desc || "", sku: p.sku, brand: { "@type": "Brand", name: b.name }, ...(p.photo ? { image: [SHOP + p.photo] } : {}), ...(B.kind ? { category: B.kind } : {}) }],
+      ld: [{ "@type": LD_PROD, name: `${b.name} ${p.name}`, description: p.desc || "", sku: p.sku, brand: { "@type": "Brand", name: b.name }, ...(p.photo ? { image: [SHOP + p.photo] } : {}), ...(B.kind ? { category: B.kind } : {}) }],
       body: `<nav class="crumb axw" aria-label="현재 위치"><a href="/shop/${b.k}/">${esc(b.name)}</a> <span>/</span> ${esc(p.name)}</nav>
 <section class="axpd axw oxpd"><div class="axpd__gal gal"><figure class="gal__main">${p.photo ? `<img src="${p.photo}" alt="${esc(b.name)} ${esc(p.name)}" width="600" height="750" fetchpriority="high">` : ""}</figure></div>
 <div class="axpd__buy" id="buy"><p class="axpd__no">${esc(b.name)}</p><h1>${esc(p.name)}</h1><p class="axpd__desc">${esc(p.desc || "")}</p>
@@ -447,7 +454,7 @@ ${reviewSec(p.sku)}`,
     ...O.map((p) => ({ s: p.sku, k: [BRAND.ondeung.ko, BRAND.ondeung.kind, "조명", "무드등", p.cat, p.desc, ONDEUNG_SERIES[p.series][0], p.code].filter(Boolean).join(" ") }))];
   writeFileSync(join(DIST, "shop", "search.json"), JSON.stringify(sIdx));
   const hCard = (p, b) => { const isA = b.k === "adeuk", img = isA ? `${p.photos[0].f}-640.webp` : b.partner ? p.photo : oCardPic(p), url = isA ? `/shop${aUrl(p)}` : `/shop/${b.k}/${p.slug}/`, g = gOf(p, b.k);
-    return `<li class="hc" data-sku="${p.sku}"${isA && aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}${g ? ` data-g="${g}"` : ""}><a href="${url}"><figure class="hc__pic${isA ? " hc__pic--a" : ""}"><img src="${img}" alt="${esc(BRAND[b.k].ko)} ${esc(p.name)}" loading="lazy"></figure>
+    return `<li class="hc" data-sku="${p.sku}"${isA && aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}${g ? ` data-g="${g}"` : ""}><a href="${url}"><figure class="hc__pic${isA ? " hc__pic--a" : ""}"><img${isA ? tall(p.photos[0]) : ""} src="${img}" alt="${esc(BRAND[b.k].ko)} ${esc(p.name)}" loading="lazy"></figure>
 <div class="hc__txt"><p class="hc__b">${esc(BRAND[b.k].ko)}</p><h3>${esc(p.name)}</h3><p class="hc__price" data-price="${p.sku}"${isA && aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}></p></div></a></li>`; };
   const quick = [
     ["화석 골격 키트", "/shop/adeuk/#collection", tx.photos[0].f + "-640.webp"],

@@ -24,7 +24,7 @@ const APPLY = process.argv.includes("--apply");
 
 const MARKETING = new Set(["네이버 광고", "마케팅 전략 · 성과", "블로그 · 콘텐츠", "당근 · 지역 마케팅", "병원 마케팅", "구글 · 인스타그램 광고"]);
 const RULES = {
-  price: { hub: "/3d-printing/price/", terms: ["3D프린팅 비용", "3D프린팅 가격", "3D 출력 가격", "3D프린팅 견적"] },
+  price: { hub: "/3d-printing/", terms: ["3D프린팅 비용", "3D프린팅 가격", "3D 출력 가격", "3D프린팅 견적"] },
   ai: { hub: "/marketing/ai-marketing/", terms: ["AI 마케팅", "네이버 광고 자동화", "광고 자동화"] },
   naver: { hub: "/marketing/naver-marketing/", terms: ["네이버 마케팅", "네이버 광고 대행", "네이버 광고"],
     // '네이버 광고' 는 네이버의 광고 시스템 자체(도움말 · 관리 화면)를 가리킬 때가 많다. 유어팀 서비스를 말하는 문단에서만 건다.

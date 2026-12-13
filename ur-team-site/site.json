@@ -2,7 +2,7 @@
   "name": "유어팀",
   "ga": "G-H6GE4BJ57P",
   "fullTitle": "유어팀 UrTeam | 네이버 광고 AI 자동화 · 마케팅 대행 파트너",
-  "description": "유어팀은 네이버 · 구글 · 메타 광고와 병원 마케팅을 맡는 마케팅 대행 파트너입니다. 네이버 검색광고는 AI가 매일 자동으로 운영하고 대행비는 0원, 쓴 광고비 일부는 페이백합니다. 국내 유통 · 해외 수출 · 3D프린팅도 함께 운영합니다.",
+  "description": "유어팀은 네이버 · 구글 · 메타 광고와 병원 마케팅을 맡는 마케팅 대행 파트너입니다. 네이버 검색광고는 AI가 매일 자동으로 운영하고 대행비는 0원입니다. 국내 유통 · 해외 수출 · 3D프린팅도 함께 운영합니다.",
   "url": "https://ur-team.com",
   "ogImage": "/assets/img/og.jpg",
   "phone": "0503-7151-4726",
@@ -73,7 +73,10 @@
     "retentionDays": 365
   },
   "redirects": {
-    "/3d-printing/price-compare": "/3d-printing/price/",
+    "/3d-tools/subscription": "/3d-tools/",
+    "/en/3d-tools/subscription": "/en/3d-tools/",
+    "/3d-printing/price-compare": "/3d-printing/",
+    "/3d-printing/price": "/3d-printing/",
     "/en/3d-printing/price-compare": "/en/3d-printing/price/",
     "/marketing/ad-report": "/marketing/ai-marketing/",
     "/home": "/",
@@ -157,7 +160,12 @@
     "/kr/brochure": "/brochures/",
     "/en/hospital": "/en/marketing/hospital/",
     "/export": "/distribution/#export",
-    "/en/export": "/en/distribution/#export"
+    "/en/export": "/en/distribution/#export",
+    "/blog/2024-04-10-google-pmax-or-search-first": "/marketing/google/",
+    "/blog/2024-10-23-meta-ads-getting-started": "/marketing/meta/",
+    "/blog/2025-03-26-naver-search-ads-keyword-expansion": "/marketing/naver/",
+    "/blog/2025-12-29-power-link-small-budget": "/marketing/naver/",
+    "/blog/2026-12-06-naver-ads-ai-automation-safeguards": "/marketing/ai-marketing/"
   },
   "i18n": {
     "ko": {

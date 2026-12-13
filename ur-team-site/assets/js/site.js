@@ -2,6 +2,12 @@
 (() => {
   const d = document, root = d.documentElement;
   root.classList.add("js");
+  // 우리 사이트 코드(/assets/js/)에서 난 오류만 사장님께 알린다 (페이지마다 한 번, 서버는 3시간에 한 번만 알림). 브라우저 확장 프로그램 오류는 무시
+  addEventListener("error", (e) => { try {
+    if (!/\/assets\/js\//.test(e.filename || "") || !/^\/[\w\/-]{1,90}$/.test(location.pathname)) return;
+    const k = "ut-jserr:" + location.pathname; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1");
+    navigator.sendBeacon?.(`/api/t?e=jserr&p=${encodeURIComponent(location.pathname)}&w=${encodeURIComponent(`${(e.filename || "").split("/").pop().split("?")[0]}:${e.lineno} ${e.message || ""}`.slice(0, 100))}`);
+  } catch (x) {} });
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // 화면 문구는 페이지 언어를 따른다 (한국어가 기본)
   const EN = root.lang === "en";
@@ -324,6 +330,7 @@
         const fd = new FormData();
         for (const el of f.querySelectorAll("input[name], textarea[name], select[name]")) { if (!el.name || el.disabled || el.type === "checkbox" || el.type === "radio") continue; if (el.type === "file") { if (el.files[0]) fd.append("attachment", el.files[0]); } else if (el.value) fd.append(el.name, el.value); }
         fd.append("page", location.pathname); fd.append("lang", EN ? "en" : "ko");
+        try { const ab = localStorage.getItem("ut-qab"); if (ab === "open" || ab === "gate") fd.append("ab", ab); } catch (e5) {} // 3D 견적 A/B 시험: 어느 쪽 손님의 문의인지
         return fetch("/api/lead", { method: "POST", body: fd, keepalive: !picked }).catch(() => {});
       } catch (e3) { return Promise.resolve(); } };
       if (f.getAttribute("action") === "#") {
@@ -1054,7 +1061,7 @@
 
 // ── 3D프린팅 용도별 · 특수 소재 페이지(p3x): 출력 그림은 화면 밖에 있으면 멈춘다 (CSS 움직임만 쓰고, 여기서는 멈춤 · 재개만)
 (() => {
-  const els = document.querySelectorAll(".p3x-stage, .p3x-proc, [data-rf-anim]"); // rf: 마케팅 AI 점검 · 페이백 그림도 같이
+  const els = document.querySelectorAll(".p3x-stage, .p3x-proc, [data-rf-anim]"); // rf: 마케팅 AI 점검 · 대행비 0원 그림도 같이
   if (!els.length || !("IntersectionObserver" in window)) return;
   const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("is-paused", !e.isIntersecting)), { rootMargin: "80px" });
   els.forEach((el) => io.observe(el));

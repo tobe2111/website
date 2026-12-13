@@ -16,6 +16,7 @@
 // 검색엔진 · AI 검색용으로 함께 만드는 것 (README 의 '검색 노출' 절):
 //   페이지마다 구조화 데이터(JSON-LD), sitemap.xml(수정일 · 언어 짝), robots.txt(AI 수집기 허용),
 //   llms.txt · llms-full.txt(AI 가 읽는 회사 요약), 블로그 RSS(/blog/rss.xml, /en/blog/rss.xml)
+import { splitCss } from "./tools/css-split.mjs";
 import { buildShop } from "./shop/build-shop.mjs";
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, cpSync, rmSync, existsSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
@@ -173,14 +174,14 @@ const TOPIC_HUBS = {
       title: "구글 광고 · 인스타그램 광고 가이드 글 모음",
       description: "구글 검색광고 순위 · 품질평가점수 · 전환 추적 · 실적 최대화(PMAX)와 메타(인스타그램) 광고의 캠페인 목표 · 타기팅 · 픽셀 · 소재를 다룬 글을 모았습니다.",
       intro: "구글 검색광고는 광고 순위와 품질평가점수, 검색 유형, 제외 키워드, 전환 추적처럼 돈이 새지 않게 하는 기본 설정부터 실적 최대화(PMAX) 캠페인까지 다룹니다. 메타(인스타그램 · 페이스북) 광고는 캠페인 목표 고르기, 타기팅 범위, 픽셀과 전환 측정, 이미지 · 릴스 소재와 결과 읽는 법을 정리했습니다.",
-      start: ["google-ad-rank-basics", "google-ads-conversion-actions", "google-pmax-or-search-first", "meta-ads-getting-started", "meta-ads-campaign-objective"],
+      start: ["google-ad-rank-basics", "google-ads-conversion-actions", "meta-ads-campaign-objective"],
       links: [["/marketing/google/", "구글 광고 대행 알아보기"], ["/marketing/meta/", "메타(인스타그램) 광고 대행 알아보기"]] },
     "네이버 광고": { slug: "naver-ads", name: "네이버 광고",
       h1: "네이버 광고 가이드 · 파워링크 · 쇼핑검색 · 브랜드검색",
       title: "네이버 광고 가이드 · 파워링크 · 쇼핑검색 글 모음",
       description: "네이버 검색광고 파워링크 입찰가와 품질지수, 쇼핑검색 · 브랜드검색 순서, 계정 구조, 제외 키워드, 보고서 읽는 법까지 네이버 광고 글을 모았습니다.",
       intro: "네이버 검색광고를 처음 켤 때 정할 계정 구조와 키워드, 첫 주에 매일 볼 숫자부터 시작합니다. 파워링크 순위가 입찰가와 품질지수로 함께 정해지는 방식, 적은 예산으로 시작하는 법, 제외 키워드로 새는 광고비를 막는 법, 쇼핑검색 · 브랜드검색 · 성과형 디스플레이(GFA)를 언제 더할지도 다룹니다.",
-      start: ["naver-search-ads-account-structure", "naver-search-ads-first-week", "power-link-small-budget", "naver-power-link-bid-quality-score", "power-link-shopping-brand-order"],
+      start: ["naver-search-ads-account-structure", "naver-search-ads-first-week", "naver-power-link-bid-quality-score", "power-link-shopping-brand-order"],
       links: [["/marketing/naver/", "네이버 광고 대행 알아보기"], ["/marketing/ai-marketing/", "AI 마케팅 (네이버 · 쿠팡)"]] },
     "당근 · 지역 마케팅": { slug: "local-marketing", name: "당근 · 지역 마케팅",
       h1: "당근마켓 · 네이버 플레이스 · 맘카페 지역 마케팅 가이드",
@@ -298,7 +299,7 @@ const ORG_ID = BASE + "/#organization";
 // 두 사업부 (회사 정보 JSON-LD · llms.txt 가 함께 쓴다). 숫자 · 조건은 각 페이지에 적힌 그대로
 const DIVISIONS = [
   { id: "marketing", hub: "/marketing/",
-    ko: { name: "유어팀 AI 마케팅 사업부", desc: "네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 광고 운영. 검색광고 대행비 0원, 쓴 광고비 일부 페이백. 바꾼 내용은 모두 기록되고 되돌릴 수 있습니다." },
+    ko: { name: "유어팀 AI 마케팅 사업부", desc: "네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 광고 운영. 검색광고 대행비 0원. 바꾼 내용은 모두 기록되고 되돌릴 수 있습니다." },
     en: { name: "UrTeam AI Marketing Division", desc: "Naver search ads checked and adjusted every morning by an AI marketer, with no agency fee on search ads and part of the ad spend paid back." } },
   { id: "3d-printing", hub: "/3d-printing/",
     ko: { name: "유어팀 3D프린팅 사업부", desc: "FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 · 출력 대행. 파일을 올리면 방식 · 소재 · 배송별 예상 금액을 배송비 · 관부가세까지 넣어 바로 공개하고(견적 비교), 출력 5,000원부터입니다." },
@@ -408,7 +409,7 @@ function jsonld(ctx) {
       "@type": "OfferCatalog", name: shortName(meta, lang),
       itemListElement: kids.map(([p, m]) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name: shortName(m, lang), url: BASE + P + p, description: m.description } })),
     };
-    // 마케팅 입구: 대표 서비스는 네이버 광고 AI 자동화 운영 (대행비 0원 · 페이백 비율은 상담에서 안내하므로 숫자를 넣지 않는다)
+    // 마케팅 입구: 대표 서비스는 네이버 광고 AI 자동화 운영 (대행비 0원)
     if (path === "/marketing/" && lang === "ko") {
       svc.name = "네이버 광고 AI 자동화 운영"; svc.serviceType = "네이버 광고 대행 · AI 자동 운영";
       svc.alternateName = ["네이버 광고 대행", "AI 마케팅", "마케팅 대행"];
@@ -447,10 +448,10 @@ function jsonld(ctx) {
   }
 
   // 3D 파일 변환기 · 뷰어 · 도구: 웹 도구(WebApplication)로 읽게. 머리말에 "app": true 인 페이지만.
-  // 가격은 구독 안내(/3d-tools/subscription/)와 똑같이 — 처음 3번 무료 · 월 5,900원 자동결제 · 30일 이용권 9,900원 (부가세 포함).
+  // 2026-12-08: 모든 3D 도구 무료 · 무제한 (구독 판매 종료).
   // 별점(aggregateRating)은 실제 후기가 없으니 넣지 않는다 (지어내면 Google 정책 위반).
   if (meta.app) {
-    const en = lang === "en", plans = BASE + P + "/3d-tools/subscription/";
+    const en = lang === "en";
     const vat = (price, extra = {}) => ({ "@type": "UnitPriceSpecification", price, priceCurrency: "KRW", valueAddedTaxIncluded: true, ...extra });
     const app = { "@type": "WebApplication", "@id": canonical + "#app", name: meta.name || meta.title, url: canonical, description: meta.description,
       applicationCategory: /^\/3d-(viewer|converter)\//.test(path) ? "MultimediaApplication"
@@ -458,15 +459,9 @@ function jsonld(ctx) {
       operatingSystem: "Web browser",
       browserRequirements: /filament-calculator/.test(path) ? "Requires JavaScript" : "Requires JavaScript and WebGL 2",
       image,
-      offers: [
-        { "@type": "Offer", name: en ? "Free trial" : "무료 체험", price: 0, priceCurrency: "KRW", url: canonical,
-          description: en ? "First 3 uses free, no sign-up" : "처음 3번 무료 (회원가입 없음)" },
-        { "@type": "Offer", name: en ? "Monthly plan (auto-renew)" : "매달 자동결제", price: 5900, priceCurrency: "KRW", url: plans,
-          description: en ? "Unlimited use, charged every month until cancelled" : "제한 없이 이용, 해지할 때까지 매달 자동결제",
-          priceSpecification: vat(5900, { billingDuration: "P1M", unitCode: "MON", referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "MON" } }) },
-        { "@type": "Offer", name: en ? "30-day pass" : "30일 이용권", price: 9900, priceCurrency: "KRW", url: plans,
-          description: en ? "Unlimited use for 30 days, one-time payment, no auto-renew" : "30일 동안 제한 없이 이용, 한 번 결제 (자동결제 없음)",
-          eligibleDuration: { "@type": "QuantitativeValue", value: 30, unitCode: "DAY" }, priceSpecification: vat(9900) }],
+      offers: [ // 2026-12-08 부터 구독 없이 모두 무료 · 무제한
+        { "@type": "Offer", name: en ? "Free" : "무료", price: 0, priceCurrency: "KRW", url: canonical,
+          description: en ? "Free and unlimited, no sign-up" : "회원가입 없이 무료, 횟수 제한 없음" }],
       provider: { "@id": ORG_ID }, inLanguage: lang,
       ...(meta.keywords ? { keywords: meta.keywords.join(", ") } : {}) };
     graph.push(app); page.mainEntity = { "@id": app["@id"] };
@@ -797,7 +792,7 @@ function blogList(lang) {
   // 주제별 모음 페이지로 가는 링크 줄 (검색엔진이 주제 페이지를 찾아가는 길이기도 하다)
   const hubs = HUBS[lang].slice().sort((a, b) => blogRank(a.cat) - blogRank(b.cat));
   const GROUPS = en ? [["mk", "Marketing"], ["p3", "3D printing"], ["dist", "Distribution · Export"]]
-    : [["mk", "AI 마케팅 · 광고 글", "/marketing/naver-marketing/", "네이버 광고 대행비 0원 보기"], ["p3", "3D프린팅 글", "/3d-printing/price/", "3D프린팅 가격 보기"], ["dist", "유통 · 수출 글"]];
+    : [["mk", "AI 마케팅 · 광고 글", "/marketing/naver-marketing/", "네이버 광고 대행비 0원 보기"], ["p3", "3D프린팅 글", "/3d-printing/", "3D프린팅 가격 보기"], ["dist", "유통 · 수출 글"]];
   const topics = hubs.length ? GROUPS.map(([g, name, u, label]) => {
     const hs = hubs.filter((h) => SECTION(h.cat) === g);
     return hs.length ? `<nav class="ptopics rf-ptopics rf-ptopics--${g}" aria-label="${esc(name)}"><b>${esc(name)}</b>` +
@@ -914,10 +909,10 @@ function renderPosts(lang) {
     const g = SECTION(p.category);
     if (g === "p3") return `<aside class="rf-next rf-next--p3" aria-label="3D프린팅 견적 안내"><p class="rf-next__k">3D프린팅 견적</p><b>파일 올리면 즉시 견적</b>` +
       `<p>모델 파일을 올리면 재료별 무게와 예상 금액이 바로 나옵니다. 견적은 쓰인 재료 무게(g) 기준이고, 출력은 5,000원부터입니다.</p>` +
-      `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/price/">3D프린팅 가격 · 비용</a><a class="btn btn--ghost" href="/3d-printing/#quote">견적 문의</a></p></aside>`;
+      `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/">3D프린팅 가격 · 비용</a><a class="btn btn--ghost" href="/3d-printing/#quote">견적 문의</a></p></aside>`;
     if (g === "mk" && p.category !== "병원 마케팅") return `<aside class="rf-next rf-next--mk" aria-label="네이버 광고 무료 점검 안내"><p class="rf-next__k">네이버 광고 AI 자동화</p><b>내 네이버 광고 무료 점검 받기</b>` +
-      `<p>검색광고 대행비는 0원이고, 쓴 광고비 일부를 페이백으로 돌려드립니다. AI 마케터가 매일 아침 키워드마다 실제로 남는 돈을 보고 입찰가를 고칩니다. 페이백 비율은 월 광고비 규모에 따라 상담에서 안내합니다.</p>` +
-      `<p class="rf-next__btns"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}&amp;from=${encodeURIComponent(p.title)}">무료 점검 받기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/marketing/naver-marketing/#payback">대행비 0원 · 페이백</a><a class="btn btn--ghost" href="/marketing/ai-marketing/">AI 마케팅 알아보기</a></p></aside>`;
+      `<p>검색광고 대행비는 0원이고, 네이버에 내는 광고비만 쓰시면 됩니다. AI 마케터가 매일 아침 키워드마다 실제로 남는 돈을 보고 입찰가를 고칩니다.</p>` +
+      `<p class="rf-next__btns"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}&amp;from=${encodeURIComponent(p.title)}">무료 점검 받기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/marketing/naver-marketing/#payback">대행비 0원</a><a class="btn btn--ghost" href="/marketing/ai-marketing/">AI 마케팅 알아보기</a></p></aside>`;
     return "";
   };
   // 글 첫머리 한 줄 요약: 본문에 '핵심 요약'이 없으면 글 요약(summary)으로 만든다 (AI 답변이 인용하기 좋게)
@@ -939,7 +934,7 @@ function renderPosts(lang) {
     const page = `<!-- ${JSON.stringify({ title: p.seoTitle || p.title, description: p.seoDesc || p.summary || excerpt(p.body), // seoTitle · seoDesc: 검색 결과용 짧은 제목 · 설명(없으면 본 제목 · 요약)
       nav: "blog", image: p.cover })} -->\n` +
       (lang === "ko" && SECTION(p.category) === "p3" ? tpl.replace("<!--@ cta -->", "<!--@ cta-p3 -->") : tpl).replace(/\{\{post(\w+)\}\}/g, (_, k) => ({ Title: esc(p.title), Date: p.date, DateDot: p.date.replace(/-/g, "."), Views: viewsTag(p, lang, true),
-        Category: hubOf(lang, p.category) ? `<a class="post__topic" href="${hubOf(lang, p.category).url}">${esc(p.category)}</a>` : esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: toc, Aside: (aside + askBar(p)).replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="">` : "", Related: related(p) })[k] ?? "");
+        Category: hubOf(lang, p.category) ? `<a class="post__topic" href="${hubOf(lang, p.category).url}">${esc(p.category)}</a>` : esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: toc, Aside: (aside + askBar(p)).replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="${esc(p.coverAlt || p.title)}">` : "", Related: related(p) })[k] ?? "");
     const path = `/blog/${p.slug}/`, url = LANGS[lang].prefix + path;
     return renderRaw(page, p.file, { path, url, out: url.replace(/^\//, "") + "index.html" }, lang, p);
   });
@@ -961,7 +956,6 @@ function renderHubs(lang) {
     const raw = `<!-- ${JSON.stringify({ title: h.title, name: h.name, description: h.description, nav: "blog", image: h.start[0].cover })} -->
 <section class="phero hub-hero">
   <div class="wrap">
-    <p class="crumb"><a href="${P}/">${HOME_NAME[lang]}</a><span aria-hidden="true">/</span><a href="${P}/blog/">${en ? "Insights" : "블로그"}</a><span aria-hidden="true">/</span><span>${esc(h.name)}</span></p>
     <p class="eyebrow">${en ? "Topic" : "주제별 모음"} · ${en ? `${h.posts.length} articles` : `글 ${h.posts.length}편`}</p>
     <h1 class="h1">${esc(h.h1)}</h1>
     <p class="lead">${esc(h.intro)}</p>
@@ -1100,7 +1094,7 @@ const L = {
     family: "패밀리 사이트", familyNote: "유어딜: 우리 동네 맛집 · 카페 · 뷰티 이용권 할인", more: "더 보기",
     full: "모든 페이지 본문 (AI 용 전문)", map: "사이트맵", feed: "블로그 RSS",
     price: "가격 (페이지 원문)", faq: "자주 묻는 질문", tools: "무료 3D 도구",
-    toolsPlan: "요금: 모든 3D 도구는 처음 3번까지 회원가입 없이 무료입니다. 그 뒤로는 매달 자동결제(월 5,900원) 또는 30일 이용권(9,900원, 한 번 결제 · 자동결제 없음) 중 하나를 고릅니다. 모두 부가가치세 포함이며, 파일은 브라우저 안에서만 처리되고 서버로 올라가지 않습니다.",
+    toolsPlan: "요금: 모든 3D 도구는 회원가입 · 결제 없이 무료이며 횟수 제한이 없습니다(2026-12-08부터).",
     plans: "요금 안내", converters: "형식별 변환 페이지", viewers: "형식별 뷰어 페이지", total: (n, u) => `전체 ${n}편은 ${u} 에서 주제별로 볼 수 있습니다.`,
   },
   en: {
@@ -1110,7 +1104,7 @@ const L = {
     family: "Family site", familyNote: "UrDeal: local deals on restaurants, cafes and beauty", more: "More",
     full: "Full text of every page (for AI)", map: "Sitemap", feed: "Blog RSS",
     price: "Pricing (as written on the page)", faq: "FAQ", tools: "Free 3D tools",
-    toolsPlan: "Pricing: every 3D tool is free for the first 3 uses, no sign-up. After that, choose a monthly auto-renew plan (KRW 5,900/month) or a 30-day pass (KRW 9,900, one-time payment, no auto-renew). VAT included. Files are processed in the browser and are not uploaded to a server.",
+    toolsPlan: "Pricing: every 3D tool is free and unlimited, with no sign-up or payment (since 2026-12-08).",
     plans: "Plans", converters: "Converter pages by format", viewers: "Viewer pages by format", total: (n, u) => `All ${n} articles: ${u}`,
   },
 };
@@ -1218,11 +1212,14 @@ function llms() {
     `- 그 밖의 사업: 국내 유통 · 해외 수출 (${BASE}/distribution/)`, "",
     // 따로 인용해도 뜻이 통하는 한 문장씩 (사업별로 섞지 않는다). 숫자 · 조건은 각 페이지에 적힌 그대로
     "## 한 문장 요약", "",
-    `- 네이버 검색광고 대행 · AI 마케팅: 유어팀(UrTeam)은 네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 마케팅 회사이며, 검색광고 대행비는 0원이고 쓴 광고비의 일부를 페이백으로 돌려줍니다(페이백 비율은 월 광고비 규모에 따라 상담에서 안내). ${BASE}/marketing/`,
+    `- 네이버 검색광고 대행 · AI 마케팅: 유어팀(UrTeam)은 네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 마케팅 회사이며, 검색광고 대행비는 0원입니다. ${BASE}/marketing/`,
     `- 네이버 광고 대행: 유어팀에 맡기면 AI가 바꾼 입찰가 · 제외 키워드는 모두 기록되고 버튼 하나로 되돌릴 수 있으며, 광고 계정은 처음부터 광고주 명의입니다. ${BASE}/marketing/naver-marketing/`,
-    `- 3D프린팅 출력 대행 · 3D프린팅 업체: 유어팀(UrTeam)은 FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 업체이며, 보통 3~7일 안에 출고합니다. ${BASE}/3d-printing/`,
-    `- 3D프린팅 견적 비교 · 가격 비교 · 견적 사이트: 유어팀(UrTeam) 3D프린팅 가격 비교에 3D 파일을 올리면 직접 출력(FDM · SLA)과 제휴 생산(나일론 · 금속 · 풀컬러) 가격을 배송비 · 관부가세까지 넣어 한 화면에 비교하고 바로 출력 의뢰로 이어지는 무료 견적 사이트입니다(다른 업체 가격은 모으지 않음). ${BASE}/3d-printing/price/`,
-    `- 3D프린팅 가격 · 비용: 유어팀의 견적은 출력 시간이 아니라 쓰인 재료 무게(g) 기준이며, 출력 5,000원부터이고, 3D 모델링 + 출력은 자료(스케치 · 사진 · 도면)를 보고 무료로 견적을 드립니다(수정 무제한). ${BASE}/3d-printing/price/`,
+    `- 3D프린터 출력 대행 · 3D프린트 대행 · 3D프린팅 출력 대행 · 3D프린팅 업체: 유어팀(UrTeam)은 FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 업체이며, 보통 3~7일 안에 출고합니다. ${BASE}/3d-printing/`,
+    `- 3D프린팅 견적 비교 · 가격 비교 · 견적 사이트: 유어팀(UrTeam) 3D프린팅 가격 비교에 3D 파일을 올리면 직접 출력(FDM · SLA)과 공장 생산(나일론 · 금속 · 풀컬러) 가격을 배송비 · 관부가세까지 넣어 한 화면에 비교하고 바로 출력 의뢰로 이어지는 무료 견적 사이트입니다(다른 업체 가격은 모으지 않음). ${BASE}/3d-printing/`,
+    `- 3D프린팅 가격 · 비용: 유어팀의 견적은 출력 시간이 아니라 쓰인 재료 무게(g) 기준이며, 출력 5,000원부터이고, 3D 모델링 + 출력은 자료(스케치 · 사진 · 도면)를 보고 무료로 견적을 드립니다(수정 무제한). ${BASE}/3d-printing/`,
+    `- 시제품 제작 · 시제품 디자인 · 목업 · 플라스틱 케이스: 유어팀은 기발한 아이디어 상품의 시제품 디자인(3D 모델링)부터 시제품 · 목업 · 플라스틱 케이스를 1개부터 FDM · SLA로 출력하며, 시제품 제작 비용은 재료 무게(g) 기준 출력 5,000원부터, 보통 3~7일 안에 출고합니다. 후가공(연마 · 도색)은 하지 않습니다. ${BASE}/3d-printing/prototype/`,
+    `- 피규어 · 장난감 · 자동차 모형 · 굿즈 제작: 유어팀은 사진 · 스케치로 3D 모델링부터 출력까지 맡아 캐릭터 피규어 · 장난감 · 자동차 모형 · 키링 · 조형물을 1개부터 만들며, 작고 섬세한 것은 SLA, 크고 튼튼해야 하는 것은 FDM으로 출력합니다(도색 없음). ${BASE}/3d-printing/figure-goods/`,
+    `- 3D프린팅 방식 · 소재: 유어팀이 직접 출력하는 것은 FDM(PLA · PETG · ABS · TPU) · SLA 레진 · 투명 레진(보통 3~7일)이고, 나일론 PA12(SLS · MJF) · 금속(스테인리스 · 알루미늄)은 공장 생산(보통 10~18일)입니다. ${BASE}/3d-printing/`,
     `- 마케팅은 그 밖에 병원 마케팅 · 해외 환자 유치 · 구글 · 메타 · 블로그 · 당근마켓 · 맘카페 · 플레이스 · 체험단 · 언론 광고를 맡습니다.`, "",
     `UrTeam is a Korean company (head office in Gangnam-gu, Seoul; logistics center in Incheon). Services: ${lines("en") || lines("ko")}.`,
     `이 문서는 ${BASE} 의 내용을 AI 검색 · 답변 서비스가 정확히 소개하도록 정리한 것입니다. 사실 · 가격은 홈페이지에 적힌 그대로이며, 자세한 내용은 각 링크를 기준으로 합니다. 상담 · 견적은 무료입니다.`, "",
@@ -1267,6 +1264,9 @@ for (const lang of Object.keys(LANGS)) {
 }
 // 쇼핑몰(shop.ur-team.com) 페이지 — shop/build-shop.mjs
 const shopUrls = buildShop({ ROOT, DIST, site });
+// 페이지마다 쓰는 CSS 만 먼저 읽게 한다 (휴대폰 첫 화면이 빨리 뜨게) — tools/css-split.mjs
+const cssSplit = splitCss(DIST, { js: /^$/ }); // JS 가 그리는 부분은 뒤이어 오는 전체 CSS 가 맡는다(측정: 3D 첫 화면 4.5초 → 2.1초)
+console.log(`페이지별 CSS: ${cssSplit.pages}개 페이지 → 파일 ${cssSplit.files}개 (가장 큰 것 ${Math.round(cssSplit.max / 1024)}KB, 전체 ${Math.round(cssSplit.full / 1024)}KB)`);
 redirects();
 sitemap();
 robots();
