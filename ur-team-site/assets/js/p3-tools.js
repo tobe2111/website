@@ -933,6 +933,25 @@
     const db = await idb();
     await new Promise((ok) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put({ name, size: blob.size, big, blob: big ? null : blob, at: Date.now() }, "handoff"); t.oncomplete = ok; t.onerror = ok; });
     beacon("quote");
+    return { name, blob, big };
+  }
+  // 문의서가 이 페이지에 있으면(3D 메인) 다른 페이지로 가지 않고, 창을 닫고 그 자리에서 채워 보여 준다
+  // (같은 주소로 이동하면 창이 그대로 열린 채 뒤 페이지만 움직여 손님이 무슨 일이 일어났는지 모른다)
+  function formHere(item, h) {
+    const home = EN ? "/en/3d-printing/" : "/3d-printing/", f = location.pathname === home && d.querySelector("#quote form[data-lead], form#form[data-lead]");
+    if (!f) return false;
+    d.querySelectorAll("dialog[open]").forEach((x) => { try { x.close(); } catch (e) {} });
+    const it = f.querySelector(`[data-msg-part="${EN ? "Item" : "만들 물건"}"]`); if (it && item) it.value = item;
+    const sz = f.querySelector(`[data-msg-part="${EN ? "Size" : "크기"}"]`); if (sz && info && !sz.value) sz.value = info.size.map((v) => Math.round(v)).join(" × ") + " mm";
+    const fi = f.querySelector('input[type="file"][name="attachment"]');
+    if (fi && h && h.blob && !h.big && window.DataTransfer) try {
+      const dt = new DataTransfer(); dt.items.add(new File([h.blob], h.name, { type: "model/3mf" })); fi.files = dt.files;
+      fi.closest("label")?.parentNode.querySelector(".p3-attached")?.remove();
+      const note = d.createElement("p"); note.className = "p3-attached"; note.textContent = EN ? `Attached the model you were viewing: ${h.name}` : `보시던 모델을 첨부했습니다: ${h.name}`; (fi.closest("label") || fi).after(note);
+    } catch (e) {}
+    const tgt = d.getElementById("quote") || f; tgt.scrollIntoView({ behavior: "smooth", block: "start" });
+    const nm = f.querySelector('[name="name"]'); if (nm) setTimeout(() => nm.focus({ preventScroll: true }), 500);
+    return true;
   }
   d.addEventListener("click", (e) => {
     const a = e.target.closest?.('a[href^="/3d-printing/#quote"], a[href^="/en/3d-printing/#quote"]');
@@ -947,7 +966,7 @@
     own: "UrTeam (in-house)", partner: "Partner production", na: "Not possible for this model", wait: "Checking more materials…", none: "No price is available yet. Send the file and we will quote it.",
     note: "Shipping, duties and VAT included. These are automatic estimates; the final price is confirmed after we review your file. For a detailed quote, please send us an inquiry.", won: "₩", d1: "3–7 days" }
     : { btn: "소재별 즉시 견적 보기", h: "소재별 즉시 견적", k: "예상 금액", qty: "수량", mat: "소재", how: "만드는 곳", days: "받는 기간", price: "예상 금액", pick: "이 소재로 문의",
-    own: "유어팀 직접 출력", partner: "공장 생산", na: "이 모델로는 불가", wait: "공장에서 소재별 가격을 확인하는 중… (보통 10~30초)", none: "아직 계산할 수 있는 소재가 없습니다. 파일을 보내 주시면 바로 견적해 드립니다.",
+    own: "유어팀 직접 출력", partner: "공장 생산", na: "이 모델로는 불가", wait: "공장에서 소재별 가격을 확인하는 중… (보통 20~60초)", none: "아직 계산할 수 있는 소재가 없습니다. 파일을 보내 주시면 바로 견적해 드립니다.",
     note: "배송비 · 관부가세 포함 금액입니다. 자동 계산한 참고 금액이며, 파일 검토 후 확정해 드립니다. 상세한 견적은 문의 부탁드립니다.", won: "원", d1: "3~7일" };
   // 장비에 없는 소재: 연결 전에는 가격 대신 '견적 요청'으로 보여 주고, 고르면 그 소재로 문의서를 채운다
   const SPECIAL = EN ? [["Nylon PA12 · SLS", "Strong, slightly flexible functional parts"], ["Nylon PA12 · MJF", "Fine detail, dense surface"], ["Stainless steel 316L · metal", "Metal parts, high strength"], ["Aluminium AlSi10Mg · metal", "Light metal parts"], ["Clear resin · SLA", "See-through parts, printed in-house", 1], ["High-detail specialty resin", "Very fine models"]]
@@ -1043,15 +1062,15 @@
     t.appendChild(tb);
     const shown = tb.children.length; // 화면에 실제로 그린 줄 수 (계산 중에는 '불가' 줄을 숨기므로)
     if (pending) wrap.appendChild(qloader(shown)); // 기다리는 동안: 움직이는 표시 + '잠시만 기다려 주세요' + 지금 하는 일
-    if (!pending && rows.length > 1) { const f = tb.querySelector("tr:not(.is-na)"); if (f) f.classList.add("is-best"); }
+    if (!pending && rows.filter((r) => r.ok && r.krw > 0).length > 1) { const f = tb.querySelector("tr:not(.is-na):not(.is-calc)"); if (f) f.classList.add("is-best"); } // 가격이 2개 이상 나왔을 때만 '가장 저렴'
     if (shown) wrap.appendChild(t);
     if (!rows.length && !pending) { const p = d.createElement("p"); p.textContent = QL.none; wrap.appendChild(p); }
     return wrap;
   }
   // ── 즉시 견적 기다리는 화면: 다시 그려도 처음부터 돌지 않게 시작 시각(qwaitAt)으로 단계를 정한다 ──
   let qwaitAt = 0;
-  const QW = EN ? { h: "Please wait a moment", s: ["Sending your model to the factory", "Checking which materials can make it", "Pricing each material with shipping and duties", "Almost done — sorting by price"], t: "Usually 10–30 seconds" }
-    : { h: "잠시만 기다려 주세요", s: ["모델 파일을 공장에 보내는 중이에요", "만들 수 있는 소재를 확인하는 중이에요", "소재별 가격 · 배송비를 계산하는 중이에요", "거의 다 됐어요 · 싼 순서로 정리 중"], t: "보통 10~30초 걸립니다" };
+  const QW = EN ? { h: "Please wait a moment", s: ["Sending your model to the factory", "Checking which materials can make it", "Pricing each material with shipping and duties", "Almost done — sorting by price"], t: "Usually 20–60 seconds" }
+    : { h: "잠시만 기다려 주세요", s: ["모델 파일을 공장에 보내는 중이에요", "만들 수 있는 소재를 확인하는 중이에요", "소재별 가격 · 배송비를 계산하는 중이에요", "거의 다 됐어요 · 싼 순서로 정리 중"], t: "보통 20~60초 걸립니다" };
   // ── 기다리는 동안 유어팀이 어떤 곳인지 한 장씩 넘겨 보여 준다 (사이트에 이미 적힌 사실만) ──
   const PRO = EN ? { k: "While you wait, about UrTeam", s: [
       ["Challenging the lowest print price in Korea", "Confident in our prices. Got a cheaper quote elsewhere? Show us and we will review ours."],
@@ -1129,7 +1148,7 @@
     const fd = new FormData(); fd.append("file", blob, safe(baseName) + ".stl"); fd.append("name", safe(baseName) + ".stl");
     const up = await (await fetch("/api/quote/upload", { method: "POST", body: fd })).json(); if (!up.id) return qcache;
     qcache.id = up.id;
-    const until = Date.now() + 25000; // 공장 분석이 늦거나 실패해도 끝없이 기다리지 않는다 (그때는 유어팀 가격만 보이고, 문의로 이어 감)
+    const until = Date.now() + 90000; // 공장 분석은 보통 10~50초 (붐비면 더). 90초까지는 기다리고, 그래도 안 되면 '견적 요청' 줄로 문의를 받는다
     while (Date.now() < until) { const o = await post("/api/quote/options", { id: up.id }).catch(() => ({ failed: true })); if (o.done || o.failed) { qcache.opts = o.options || []; break; } await new Promise((r) => setTimeout(r, 1200)); }
     if (!qcache.opts) qcache.opts = [];
     return qcache;
@@ -1353,8 +1372,9 @@
   function choose(r, q) {
     const qty = q || Math.max(1, Math.round(+(qdlg ? qdlg.querySelector("input").value : 1) || 1));
     try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = `${baseName} · ${r.label} (${r.how}) ${qty}${EN ? " pcs" : "개"} · ` + (r.ask ? (EN ? "special material, please quote" : "특수 소재 견적 요청") : `${EN ? "instant quote" : "즉시 견적"} ${wonFmt(r.krw)}`); sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
-    const go = () => { location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; };
-    Promise.race([handoff(), new Promise((res) => setTimeout(res, 4000))]).catch(() => {}).finally(go);
+    const item = (() => { try { return JSON.parse(sessionStorage.getItem("p3-prefill") || "{}").item; } catch (e) { return ""; } })();
+    Promise.race([handoff(), new Promise((res) => setTimeout(res, 4000))]).catch(() => null)
+      .then((h) => { if (!formHere(item, h)) location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; });
   }
   // 관리자 문의함에서 '3D 뷰어로 보기'로 열면 첨부 파일을 바로 불러온다 (로그인한 관리자만 받을 수 있는 주소)
   { const qs = new URLSearchParams(location.search), src = qs.get("src");
