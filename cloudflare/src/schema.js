@@ -1161,6 +1161,45 @@ CREATE TABLE IF NOT EXISTS ads_monthly (
   updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (customer_id, month)
 );
+-- 구글 광고 (googleAds.js): 운영사가 등록한 구글 광고 계정 · 최신 리포트 · 승인해 반영한 기록
+CREATE TABLE IF NOT EXISTS gads_accounts (
+  customer_id    TEXT PRIMARY KEY,
+  name           TEXT NOT NULL DEFAULT '',
+  margin         REAL NOT NULL DEFAULT 25,
+  organic        REAL NOT NULL DEFAULT 0,
+  min_clicks     INTEGER NOT NULL DEFAULT 30,
+  vat            INTEGER NOT NULL DEFAULT 0,
+  refund_rate    REAL NOT NULL DEFAULT 0,
+  conv_basis     TEXT NOT NULL DEFAULT 'purchase',
+  brand_terms    TEXT NOT NULL DEFAULT '',
+  max_daily_cost INTEGER NOT NULL DEFAULT 0,
+  managed        INTEGER NOT NULL DEFAULT 1,
+  memo           TEXT NOT NULL DEFAULT '',
+  created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS gads_reports (
+  customer_id TEXT PRIMARY KEY,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS gads_actions (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id TEXT NOT NULL,
+  proposal_id TEXT NOT NULL DEFAULT '',
+  item_key    TEXT NOT NULL DEFAULT '',
+  op          TEXT NOT NULL,
+  name        TEXT NOT NULL DEFAULT '',
+  target      TEXT NOT NULL DEFAULT '{}',
+  before_v    TEXT NOT NULL DEFAULT '',
+  after_v     TEXT NOT NULL DEFAULT '',
+  resource    TEXT NOT NULL DEFAULT '',
+  status      TEXT NOT NULL DEFAULT 'applied',
+  by_name     TEXT NOT NULL DEFAULT '',
+  done_at     TEXT NOT NULL DEFAULT '',
+  undone_at   TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_gads_actions_c ON gads_actions(customer_id, done_at);
 -- 상담 챗봇 (chat.js), 대화방 하나 = 방문자 브라우저 하나. 열쇠(id)는 그 브라우저만 안다. IP 는 남기지 않는다
 CREATE TABLE IF NOT EXISTS chat_threads (
   id            TEXT PRIMARY KEY,
@@ -1252,7 +1291,7 @@ CREATE INDEX IF NOT EXISTS idx_powerlink_ads_emailq2 ON powerlink_ads(email_chec
 // 표가 없으면 DDL 을 적용 (idempotent). 이미 있으면 새 컬럼만 경량 마이그레이션.
 // 마이그레이션 세대, migrateColumns 에 단계를 추가할 때마다 +1
 // 36 = 두 갈래(트렁크 33 · 모집형 35)를 합친 세대. 양쪽 DB 모두 다시 한 번 마이그레이션을 타게 한다.
-export const SCHEMA_VERSION = "59";
+export const SCHEMA_VERSION = "60";
 
 // ⚠️ 이 숫자를 올리는 걸 잊으면 **마이그레이션이 통째로 안 돈다.**
 //
@@ -2054,6 +2093,45 @@ async function migrateColumns(db) {
   json        TEXT NOT NULL,
   updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (customer_id, month))`).run();
+  // v59+: 구글 광고 (googleAds.js), 계정 · 최신 리포트 · 승인해 반영한 기록
+  await db.prepare(`CREATE TABLE IF NOT EXISTS gads_accounts (
+  customer_id    TEXT PRIMARY KEY,
+  name           TEXT NOT NULL DEFAULT '',
+  margin         REAL NOT NULL DEFAULT 25,
+  organic        REAL NOT NULL DEFAULT 0,
+  min_clicks     INTEGER NOT NULL DEFAULT 30,
+  vat            INTEGER NOT NULL DEFAULT 0,
+  refund_rate    REAL NOT NULL DEFAULT 0,
+  conv_basis     TEXT NOT NULL DEFAULT 'purchase',
+  brand_terms    TEXT NOT NULL DEFAULT '',
+  max_daily_cost INTEGER NOT NULL DEFAULT 0,
+  managed        INTEGER NOT NULL DEFAULT 1,
+  memo           TEXT NOT NULL DEFAULT '',
+  created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
+)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS gads_reports (
+  customer_id TEXT PRIMARY KEY,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS gads_actions (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id TEXT NOT NULL,
+  proposal_id TEXT NOT NULL DEFAULT '',
+  item_key    TEXT NOT NULL DEFAULT '',
+  op          TEXT NOT NULL,
+  name        TEXT NOT NULL DEFAULT '',
+  target      TEXT NOT NULL DEFAULT '{}',
+  before_v    TEXT NOT NULL DEFAULT '',
+  after_v     TEXT NOT NULL DEFAULT '',
+  resource    TEXT NOT NULL DEFAULT '',
+  status      TEXT NOT NULL DEFAULT 'applied',
+  by_name     TEXT NOT NULL DEFAULT '',
+  done_at     TEXT NOT NULL DEFAULT '',
+  undone_at   TEXT NOT NULL DEFAULT ''
+)`).run();
+  await db.prepare(`CREATE INDEX IF NOT EXISTS idx_gads_actions_c ON gads_actions(customer_id, done_at)`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_track (
   customer_id TEXT NOT NULL,
   day   TEXT NOT NULL,

@@ -1,0 +1,447 @@
+// 구글 광고, 운영사가 '승인'한 제안 한 건을 실제 광고에 반영한다 (입찰가 · 키워드 끄기 · 제외 키워드 · 예산 · 목표 광고 수익률).
+//
+// 자동으로 바꾸지 않는다. 매일 아침 자동 실행(revate googleads/run.py sync)이 분석한 리포트에 '제안'이 담겨 오고,
+// 운영사가 /super/gads 화면에서 '미리보기'로 구글의 지금 값과 바뀔 값(전 → 후)을 본 뒤 확인을 누를 때만 부른다.
+//
+// 안전장치 (네이버 적용과 같은 원칙)
+//   - 적용 직전에 구글에서 지금 값을 다시 읽고, 화면이 본 값(expected)과 다시 계산한 값이 같아야 바꾼다
+//   - 입찰가 · 예산은 한 번에 ±30%, 목표 광고 수익률은 ±15% 까지
+//   - 같은 대상은 7일에 한 번 (목표 광고 수익률은 14일, 구글 학습이 끝나기 전에 또 바꾸지 않게)
+//   - 리포트가 3일보다 오래됐으면 적용하지 않음 · 가상(데모) 리포트는 적용하지 않음
+//   - 하루 광고비 상한을 정한 계정은 예산을 그 위로 올리지 않음
+//   - 바꾼 것은 모두 기록하고, 구글 값이 그 사이 다른 사람 손에 바뀌지 않았으면 한 번에 되돌림
+//
+// 호출 모양은 구글 광고 API REST 문서를 따른다:
+//   POST https://googleads.googleapis.com/{버전}/customers/{고객ID}/googleAds:search  {query}
+//   POST …/customers/{고객ID}/adGroupCriteria:mutate · campaignCriteria:mutate · campaignBudgets:mutate · campaigns:mutate
+//   머리글: Authorization: Bearer {OAuth 접근 토큰} · developer-token · login-customer-id(관리자 계정)
+// 열쇠: GOOGLE_ADS_DEVELOPER_TOKEN · GOOGLE_ADS_CLIENT_ID · GOOGLE_ADS_CLIENT_SECRET · GOOGLE_ADS_REFRESH_TOKEN ·
+//       GOOGLE_ADS_LOGIN_CUSTOMER_ID (워커 Secret 또는 운영사 콘솔 열쇠 칸, keys.js)
+import * as D from "./db.js";
+import { cap } from "./util.js";
+
+export const GADS_VERSION = "v25";
+export const GADS_BASE = "https://googleads.googleapis.com";
+export const TOKEN_URL = "https://oauth2.googleapis.com/token";
+export const GOOGLE_KEY_NAMES = ["GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN", "GOOGLE_ADS_LOGIN_CUSTOMER_ID"];
+const NEED = GOOGLE_KEY_NAMES.slice(0, 4);
+const DAY = 86400000;
+
+export const OPS = {
+  bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", pause: "키워드 끔", negative: "제외 키워드 등록",
+  budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", troas_up: "목표 광고 수익률 올림", troas_down: "목표 광고 수익률 낮춤",
+};
+export const UNIT = { bid_down: "won", bid_up: "won", budget_up: "won", budget_down: "won", troas_up: "roas", troas_down: "roas", pause: "status", negative: "text" };
+export const MAX_CHANGE = 0.3;
+export const TROAS_MAX_CHANGE = 0.15;
+export const BID_FLOOR = 10;
+export const BUDGET_FLOOR = 1000;
+export const APPLY_GAP_DAYS = 7;
+export const TROAS_GAP_DAYS = 14;
+export const REPORT_MAX_AGE_DAYS = 3;
+export const UNDO_DAYS = 60;
+export const REPORT_MAX_BYTES = 1_900_000;
+const MICROS = 1_000_000;
+
+const str = (v) => String(v ?? "").trim();
+export const digits = (v) => str(v).replace(/\D/g, "");
+export const dashed = (v) => { const d = digits(v); return d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : d; };
+export const validCid = (v) => digits(v).length === 10;
+const idOk = (v) => /^\d{1,20}$/.test(str(v));
+
+export function googleAdsReady(env) {
+  return NEED.every((k) => str(env && env[k]));
+}
+export function missingKeys(env) {
+  return NEED.filter((k) => !str(env && env[k]));
+}
+
+// 화면에 보일 값: 1,200원 · 350% · 켜짐
+export function show(unit, v) {
+  if (v === "" || v == null) return "없음";
+  if (unit === "won") return `${Math.round(Number(v)).toLocaleString("ko-KR")}원`;
+  if (unit === "roas") return `${Math.round(Number(v) * 100)}%`;
+  if (unit === "status") return { ENABLED: "켜짐", PAUSED: "꺼짐" }[v] || String(v);
+  return String(v);
+}
+
+// ---------- 구글 연결 ----------
+// 접근 토큰은 1시간짜리, 워커 한 벌 안에서 갱신 토큰마다 55분 기억한다
+const tokenCache = new Map();
+export function forgetTokens() { tokenCache.clear(); }
+
+export class GoogleAdsError extends Error {
+  constructor(status, code, message) { super(message || code); this.status = status; this.code = code; }
+}
+const HINTS = {
+  DEVELOPER_TOKEN_NOT_APPROVED: "개발자 토큰이 아직 '테스트 계정 전용'입니다. 구글 승인(기본 접근)이 나야 실제 광고 계정을 바꿀 수 있습니다.",
+  USER_PERMISSION_DENIED: "로그인한 구글 계정에 이 광고 계정 권한이 없습니다. 관리자 계정 번호(GOOGLE_ADS_LOGIN_CUSTOMER_ID)를 확인해 주세요.",
+  CUSTOMER_NOT_ENABLED: "이 광고 계정은 사용 중지 상태입니다.",
+  invalid_grant: "구글 갱신 토큰이 만료되었습니다. OAuth 동의 화면이 '테스트' 상태면 7일마다 만료됩니다. 토큰을 다시 받아 열쇠 칸에 넣어 주세요.",
+  invalid_client: "구글 OAuth 클라이언트 ID 또는 보안 비밀이 틀렸습니다.",
+  RESOURCE_EXHAUSTED: "구글 API 호출 한도를 넘었습니다. 잠시 뒤 다시 해 주세요.",
+  DUPLICATE_RESOURCE: "같은 제외 키워드가 이미 있습니다.",
+};
+export const hintOf = (e) => HINTS[e && e.code] || (e && e.message ? String(e.message).slice(0, 200) : "구글 광고 API 오류");
+
+function errorCode(body) {
+  if (!body || typeof body !== "object") return ["", ""];
+  if (typeof body.error === "string") return [body.error, body.error_description || ""];
+  const err = body.error || {};
+  for (const d of err.details || []) for (const e of d.errors || []) for (const v of Object.values(e.errorCode || {})) return [String(v), e.message || err.message || ""];
+  return [String(err.status || ""), String(err.message || "")];
+}
+
+async function send(fetchImpl, url, init) {
+  const r = await fetchImpl(url, init);
+  let body = null;
+  try { body = await r.json(); } catch { body = null; }
+  if (!r.ok) { const [code, msg] = errorCode(body); throw new GoogleAdsError(r.status, code || String(r.status), msg); }
+  return body || {};
+}
+
+export async function accessToken(env, opts = {}) {
+  const f = opts.fetchImpl || fetch;
+  const key = str(env.GOOGLE_ADS_REFRESH_TOKEN);
+  const hit = tokenCache.get(key);
+  if (hit && Date.now() < hit.until) return hit.token;
+  const body = new URLSearchParams({ grant_type: "refresh_token", client_id: str(env.GOOGLE_ADS_CLIENT_ID),
+    client_secret: str(env.GOOGLE_ADS_CLIENT_SECRET), refresh_token: key });
+  const res = await send(f, TOKEN_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: body.toString() });
+  if (!res.access_token) throw new GoogleAdsError(401, "UNAUTHENTICATED", "토큰 응답에 접근 토큰이 없습니다");
+  tokenCache.set(key, { token: res.access_token, until: Date.now() + Math.max(60, Number(res.expires_in || 3600) - 300) * 1000 });
+  return res.access_token;
+}
+
+export async function gadsCall(env, method, path, body, opts = {}) {
+  const f = opts.fetchImpl || fetch;
+  const headers = { authorization: `Bearer ${await accessToken(env, opts)}`, "developer-token": str(env.GOOGLE_ADS_DEVELOPER_TOKEN), "content-type": "application/json" };
+  const login = digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID);
+  if (login) headers["login-customer-id"] = login;
+  const ver = /^v\d{2,3}$/.test(str(env.GOOGLE_ADS_API_VERSION)) ? str(env.GOOGLE_ADS_API_VERSION) : GADS_VERSION;
+  return send(f, `${GADS_BASE}/${ver}/${path}`, { method, headers, body: body == null ? undefined : JSON.stringify(body) });
+}
+export async function gaql(env, cid, query, opts = {}) {
+  const res = await gadsCall(env, "POST", `customers/${digits(cid)}/googleAds:search`, { query: query.replace(/\s+/g, " ").trim() }, opts);
+  return res.results || [];
+}
+const mutate = (env, cid, service, operations, opts) =>
+  gadsCall(env, "POST", `customers/${digits(cid)}/${service}:mutate`, { operations }, opts);
+
+const micros = (v) => (Number(v) || 0) / MICROS;
+const toMicros = (won) => String(Math.round(Number(won) * MICROS));
+
+// ---------- 지금 값 읽기 · 바꾸기 (제안 종류마다) ----------
+const critRes = (cid, t) => `customers/${digits(cid)}/adGroupCriteria/${t.adgroupId}~${t.criterionId}`;
+const campRes = (cid, t) => `customers/${digits(cid)}/campaigns/${t.campaignId}`;
+
+function checkTarget(op, t) {
+  if (!t || typeof t !== "object") return "대상 정보가 없습니다.";
+  if (!idOk(t.campaignId)) return "캠페인 번호가 올바르지 않습니다.";
+  if (["bid_down", "bid_up", "pause"].includes(op) && !(idOk(t.adgroupId) && idOk(t.criterionId))) return "키워드 번호가 올바르지 않습니다.";
+  if (op === "negative" && !(str(t.text) && str(t.text).length <= 80)) return "제외할 검색어가 올바르지 않습니다.";
+  return "";
+}
+
+// 구글에서 지금 값을 읽는다. {value, info} 또는 {error}
+export async function readLive(env, cid, op, t, opts = {}) {
+  if (["bid_down", "bid_up", "pause"].includes(op)) {
+    const rows = await gaql(env, cid, `SELECT ad_group_criterion.status, ad_group_criterion.cpc_bid_micros,
+      ad_group_criterion.effective_cpc_bid_micros, ad_group_criterion.keyword.text, campaign.bidding_strategy_type
+      FROM ad_group_criterion WHERE ad_group_criterion.resource_name = '${critRes(cid, t)}'`, opts);
+    const r = rows[0];
+    if (!r) return { error: "구글에서 이 키워드를 찾지 못했습니다. 지워졌을 수 있습니다." };
+    const k = r.adGroupCriterion || {};
+    if (op === "pause") return { value: k.status || "", info: { text: (k.keyword || {}).text || "" } };
+    const bidding = (r.campaign || {}).biddingStrategyType || "";
+    if (!["MANUAL_CPC", "ENHANCED_CPC"].includes(bidding)) return { error: "이 캠페인은 구글 자동 입찰이라 키워드 입찰가를 바꿔도 쓰이지 않습니다." };
+    return { value: micros(k.cpcBidMicros) || micros(k.effectiveCpcBidMicros), info: { own: !!micros(k.cpcBidMicros) } };
+  }
+  if (op === "budget_up" || op === "budget_down") {
+    const rows = await gaql(env, cid, `SELECT campaign.status, campaign.campaign_budget, campaign_budget.amount_micros,
+      campaign_budget.explicitly_shared FROM campaign WHERE campaign.id = ${t.campaignId}`, opts);
+    const r = rows[0];
+    if (!r) return { error: "구글에서 이 캠페인을 찾지 못했습니다." };
+    const b = r.campaignBudget || {};
+    if (b.explicitlyShared) return { error: "여러 캠페인이 함께 쓰는 공유 예산이라 여기서 바꾸지 않습니다. 구글 광고 화면에서 바꿔 주세요." };
+    return { value: micros(b.amountMicros), info: { budget: (r.campaign || {}).campaignBudget || "" } };
+  }
+  if (op === "troas_up" || op === "troas_down") {
+    const rows = await gaql(env, cid, `SELECT campaign.status, campaign.bidding_strategy_type, campaign.bidding_strategy,
+      campaign.maximize_conversion_value.target_roas, campaign.target_roas.target_roas FROM campaign WHERE campaign.id = ${t.campaignId}`, opts);
+    const r = rows[0];
+    if (!r) return { error: "구글에서 이 캠페인을 찾지 못했습니다." };
+    const c = r.campaign || {};
+    if (c.biddingStrategy) return { error: "여러 캠페인이 함께 쓰는 입찰 전략(포트폴리오)이라 여기서 바꾸지 않습니다." };
+    const type = c.biddingStrategyType || "";
+    const v = type === "TARGET_ROAS" ? Number((c.targetRoas || {}).targetRoas) : Number((c.maximizeConversionValue || {}).targetRoas);
+    if (!(v > 0)) return { error: "이 캠페인에는 목표 광고 수익률이 설정돼 있지 않습니다." };
+    return { value: v, info: { type } };
+  }
+  if (op === "negative") {
+    const rows = await gaql(env, cid, `SELECT campaign_criterion.resource_name, campaign_criterion.keyword.text,
+      campaign_criterion.keyword.match_type FROM campaign_criterion
+      WHERE campaign.id = ${t.campaignId} AND campaign_criterion.negative = TRUE AND campaign_criterion.type = 'KEYWORD'`, opts);
+    const norm = (s) => str(s).toLowerCase().replace(/\s+/g, " ");
+    const dup = rows.find((r) => { const k = (r.campaignCriterion || {}).keyword || {}; return norm(k.text) === norm(t.text) && (k.matchType || "") === "EXACT"; });
+    if (dup) return { error: "이 검색어는 이미 제외 키워드로 등록돼 있습니다." };
+    return { value: "", info: {} };
+  }
+  return { error: "알 수 없는 제안입니다." };
+}
+
+// 구글에 쓴다. 만든 것(제외 키워드)의 주소를 돌려준다.
+export async function writeLive(env, cid, op, t, value, info = {}, opts = {}) {
+  if (op === "bid_down" || op === "bid_up")
+    return mutate(env, cid, "adGroupCriteria", [{ update: { resourceName: critRes(cid, t), cpcBidMicros: toMicros(value) }, updateMask: "cpc_bid_micros" }], opts);
+  if (op === "pause")
+    return mutate(env, cid, "adGroupCriteria", [{ update: { resourceName: critRes(cid, t), status: value }, updateMask: "status" }], opts);
+  if (op === "budget_up" || op === "budget_down")
+    return mutate(env, cid, "campaignBudgets", [{ update: { resourceName: info.budget, amountMicros: toMicros(value) }, updateMask: "amount_micros" }], opts);
+  if (op === "troas_up" || op === "troas_down") {
+    const tr = info.type === "TARGET_ROAS";
+    const update = tr ? { resourceName: campRes(cid, t), targetRoas: { targetRoas: Number(value) } }
+      : { resourceName: campRes(cid, t), maximizeConversionValue: { targetRoas: Number(value) } };
+    return mutate(env, cid, "campaigns", [{ update, updateMask: tr ? "target_roas.target_roas" : "maximize_conversion_value.target_roas" }], opts);
+  }
+  if (op === "negative")
+    return mutate(env, cid, "campaignCriteria", [{ create: { campaign: campRes(cid, t), negative: true, keyword: { text: str(t.text), matchType: "EXACT" } } }], opts);
+  throw new GoogleAdsError(400, "UNKNOWN_OP", "알 수 없는 제안입니다.");
+}
+
+// ---------- 바뀔 값 계산 (지금 값 기준으로 다시) ----------
+const roundTo = (v, unit) => Math.round(v / unit) * unit;
+export function proposeValue(op, live, suggested) {
+  const notes = [];
+  if (op === "pause") return live === "ENABLED" ? { after: "PAUSED" } : { error: live === "PAUSED" ? "이미 꺼져 있습니다." : "켜져 있는 키워드가 아닙니다." };
+  if (op === "negative") return { after: "" };
+  const dir = /_up$/.test(op) ? 1 : -1;
+  const isRoas = op.startsWith("troas");
+  const unit = isRoas ? 0.01 : op.startsWith("budget") ? 100 : 10;
+  const floor = isRoas ? 0.01 : op.startsWith("budget") ? BUDGET_FLOOR : BID_FLOOR;
+  const limit = isRoas ? TROAS_MAX_CHANGE : MAX_CHANGE;
+  if (!(live > 0)) return { error: "구글의 지금 값을 읽지 못했습니다." };
+  let t = Number(suggested) > 0 ? Number(suggested) : live * (1 + dir * 0.2);
+  if ((t - live) * dir <= 0) return { error: `제안 값(${show(isRoas ? "roas" : "won", t)})이 지금 값(${show(isRoas ? "roas" : "won", live)})과 방향이 맞지 않습니다. 그 사이 구글에서 바뀌었거나 리포트가 오래됐습니다.` };
+  const lo = Math.ceil((live * (1 - limit)) / unit - 1e-9) * unit, hi = Math.floor((live * (1 + limit)) / unit + 1e-9) * unit;
+  t = roundTo(t, unit);
+  if (t > hi) { t = hi; notes.push(`한 번에 ${Math.round(limit * 100)}% 넘게는 바꾸지 않아 줄였습니다`); }
+  if (t < lo) { t = lo; notes.push(`한 번에 ${Math.round(limit * 100)}% 넘게는 바꾸지 않아 줄였습니다`); }
+  if (t < floor) { t = floor; notes.push("최저값"); }
+  t = isRoas ? Math.round(t * 100) / 100 : Math.round(t);
+  if (t === live || (t - live) * dir <= 0) return { error: "정한 한도 때문에 이 방향으로는 더 바꿀 수 없습니다." };
+  return { after: t, note: notes.join(" · ") };
+}
+
+// ---------- 저장소 ----------
+export const listAccounts = (db) => D.all(db, "SELECT * FROM gads_accounts ORDER BY managed DESC, name, customer_id");
+export const getAccount = (db, cid) => D.first(db, "SELECT * FROM gads_accounts WHERE customer_id=?", digits(cid));
+export async function getReport(db, cid) {
+  const r = await D.first(db, "SELECT json, updated_at FROM gads_reports WHERE customer_id=?", digits(cid));
+  if (!r) return null;
+  try { return JSON.parse(r.json); } catch { return null; }
+}
+export const listActions = (db, cid) => D.all(db, "SELECT * FROM gads_actions WHERE customer_id=? ORDER BY id DESC LIMIT 200", digits(cid));
+
+const clamp = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+const on = (v) => ["1", "on", "true", true].includes(v);
+export function normalizeAccount(get, prev = {}) {
+  return {
+    name: cap(str(get("name")), 100) || prev.name || "",
+    margin: Math.round(clamp(get("margin"), 1, 100, prev.margin ?? 25) * 10) / 10,
+    organic: Math.round(clamp(get("organic"), 0, 90, prev.organic ?? 0) * 10) / 10,
+    minClicks: Math.round(clamp(get("min_clicks"), 1, 100000, prev.min_clicks ?? 30)),
+    vat: on(get("vat")),
+    refundRate: Math.round(clamp(get("refund_rate"), 0, 80, prev.refund_rate ?? 0) * 10) / 10,
+    convBasis: get("conv_basis") === "all" ? "all" : "purchase",
+    brandTerms: cap(str(get("brand_terms")).replace(/\s*,\s*/g, ", "), 300),
+    maxDailyCost: Math.round(clamp(get("max_daily_cost"), 0, 1e9, prev.max_daily_cost ?? 0) / 1000) * 1000,
+    managed: get("managed") == null ? (prev.managed ?? 1) !== 0 : on(get("managed")),
+    memo: cap(str(get("memo")), 500),
+  };
+}
+export async function saveAccount(db, cid, s) {
+  const id = digits(cid);
+  await D.run(db, `INSERT INTO gads_accounts (customer_id, name, margin, organic, min_clicks, vat, refund_rate, conv_basis, brand_terms, max_daily_cost, managed, memo, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
+    ON CONFLICT(customer_id) DO UPDATE SET name=excluded.name, margin=excluded.margin, organic=excluded.organic, min_clicks=excluded.min_clicks,
+      vat=excluded.vat, refund_rate=excluded.refund_rate, conv_basis=excluded.conv_basis, brand_terms=excluded.brand_terms,
+      max_daily_cost=excluded.max_daily_cost, managed=excluded.managed, memo=excluded.memo, updated_at=datetime('now')`,
+  id, s.name, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.refundRate, s.convBasis, s.brandTerms, s.maxDailyCost, s.managed ? 1 : 0, s.memo);
+}
+export async function deleteAccount(db, cid) {
+  const id = digits(cid);
+  await D.run(db, "DELETE FROM gads_reports WHERE customer_id=?", id);
+  await D.run(db, "DELETE FROM gads_accounts WHERE customer_id=?", id);
+}
+// 자동 실행이 분석에 쓰는 설정 (naverads Settings.from_dict 와 같은 이름)
+export function settingsOut(a) {
+  return { margin: Number(a.margin), organic: Number(a.organic), minClicks: Number(a.min_clicks), vat: !!a.vat,
+    refundRate: Number(a.refund_rate) || 0, convBasis: a.conv_basis || "purchase",
+    brandTerms: str(a.brand_terms) ? str(a.brand_terms).split(/\s*,\s*/).filter(Boolean) : [] };
+}
+
+// 리포트 검사: 자동 실행이 보낸 것만 받는다(모양 · 크기)
+export function checkReport(v) {
+  if (!v || typeof v !== "object" || v.channel !== "google") return { error: "구글 리포트가 아닙니다." };
+  if (!Array.isArray(v.proposals) || !v.totals || !v.period) return { error: "리포트 모양이 맞지 않습니다." };
+  for (const p of v.proposals) {
+    if (!p || !Object.prototype.hasOwnProperty.call(OPS, p.op) || !str(p.id) || str(p.id).length > 200) return { error: "제안 모양이 맞지 않습니다." };
+    const bad = checkTarget(p.op, p.target);
+    if (bad) return { error: bad };
+  }
+  return { value: v };
+}
+export async function saveReport(db, cid, report, text) {
+  await D.run(db, `INSERT INTO gads_reports (customer_id, json, updated_at) VALUES (?,?,datetime('now'))
+    ON CONFLICT(customer_id) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at`, digits(cid), text || JSON.stringify(report));
+}
+
+// ---------- 적용 ----------
+const itemKey = (op, t) => op.startsWith("troas") ? `troas:${t.campaignId}` : op.startsWith("budget") ? `budget:${t.campaignId}`
+  : op === "negative" ? `neg:${t.campaignId}|${str(t.text).toLowerCase()}` : `kw:${t.adgroupId}~${t.criterionId}`;
+
+async function recentlyChanged(db, cid, key, op) {
+  const days = op.startsWith("troas") ? TROAS_GAP_DAYS : APPLY_GAP_DAYS;
+  return !!(await D.first(db, "SELECT id FROM gads_actions WHERE customer_id=? AND item_key=? AND status IN ('applied','undone') AND done_at > ?",
+    digits(cid), key, new Date(Date.now() - days * DAY).toISOString()));
+}
+
+const expectedOf = (live, after) => `${live}>${after}`;
+
+// preview=true 면 구글에서 지금 값만 읽어 '전 → 후' 를 돌려준다(바꾸지 않음).
+// 실제 적용 때는 화면이 본 값(expected)과 다시 계산한 값이 같아야 한다, 그 사이 구글 값이 바뀌었으면 멈춘다.
+export async function applyProposal(env, db, account, { proposalId, expected, preview }, report, opts = {}) {
+  if (!account) return { error: "없는 계정입니다." };
+  if (!report) return { error: "최신 리포트가 없어 적용할 수 없습니다." };
+  const cid = account.customer_id;
+  const p = (Array.isArray(report.proposals) ? report.proposals : []).find((x) => x && x.id === proposalId);
+  if (!p) return { error: "이 제안이 최신 리포트에 없습니다. 화면을 새로 고쳐 주세요." };
+  const bad = checkTarget(p.op, p.target);
+  if (bad) return { error: bad };
+  const unit = UNIT[p.op];
+  const demo = !!(report.account && report.account.demo);
+  // 가상 리포트: 구글을 부르지 않고 리포트 값으로 미리보기만 (승인 화면 연습용)
+  if (demo) {
+    if (!preview) return { error: "가상(연습용) 리포트라 실제 광고에 반영하지 않습니다. 미리보기만 됩니다." };
+    return { ok: true, preview: true, demo: true, op: p.op, label: OPS[p.op], before: show(unit, p.before), after: show(unit, p.after),
+      expected: String(p.after), note: "가상 데이터: 구글을 부르지 않고 리포트 값으로 보여 줍니다" };
+  }
+  if (!googleAdsReady(env)) return { error: `구글 광고 열쇠가 없습니다 (${missingKeys(env).join(", ")}). 운영사 콘솔 → 설정 · 보안 → 열쇠 칸에 넣어 주세요.` };
+  const key = itemKey(p.op, p.target);
+  if (await recentlyChanged(db, cid, key, p.op))
+    return { error: p.op.startsWith("troas") ? "목표 광고 수익률은 14일에 한 번만 바꿉니다 (구글이 다시 배우는 기간)." : "이 대상은 최근 7일 안에 이미 바꿨습니다. 효과가 데이터에 쌓인 뒤 다시 해 주세요." };
+  const genAt = Date.parse(report.generatedAt || "");
+  if (!preview && (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY))
+    return { error: `리포트가 ${REPORT_MAX_AGE_DAYS}일보다 오래돼 적용하지 않습니다. 새 리포트가 온 뒤 다시 해 주세요.` };
+
+  let live;
+  try { live = await readLive(env, cid, p.op, p.target, opts); } catch (e) { return { error: `구글에서 지금 값을 읽지 못했습니다: ${hintOf(e)}` }; }
+  if (live.error) return { error: live.error };
+  const pv = proposeValue(p.op, live.value, p.after);
+  if (pv.error) return { error: pv.error };
+  const after = p.op === "negative" ? `[${str(p.target.text)}]` : pv.after;
+  // 하루 광고비 상한: 예산을 올리면 (최근 하루 평균 광고비 + 올린 만큼)이 상한을 넘지 않게
+  if (p.op === "budget_up" && Number(account.max_daily_cost) > 0) {
+    const days = Number(report.period && report.period.days) || 28;
+    const perDay = (Number(report.totals && report.totals.cost) || 0) / days;
+    if (perDay + (pv.after - live.value) > Number(account.max_daily_cost))
+      return { error: `이 계정의 하루 광고비 상한(${show("won", account.max_daily_cost)})을 넘게 됩니다. 상한을 고객과 다시 정한 뒤 해 주세요.` };
+  }
+  const out = { ok: true, op: p.op, label: OPS[p.op], before: p.op === "negative" ? "없음" : show(unit, live.value),
+    after: p.op === "negative" ? `${after} 정확히 일치 제외` : show(unit, after), expected: expectedOf(live.value, after), note: pv.note || "" };
+  if (preview) return { ...out, preview: true };
+  // 화면이 본 '지금 값 → 바뀔 값' 이 둘 다 같아야 (그 사이 구글에서 지금 값만 바뀌어도 멈춤)
+  if (String(expected ?? "") !== expectedOf(live.value, after)) return { error: "그 사이 구글의 값이 바뀌었습니다. 다시 미리보기를 눌러 확인해 주세요." };
+
+  // 같은 대상을 두 창에서 동시에 누르면 둘 다 7일 잠금을 통과하므로, 구글을 부르기 전에 잠금을 먼저 잡는다 (2분이면 저절로 풀림)
+  const lockKey = cap(`gadslock:${cid}:${key}`, 120);
+  const staleBefore = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+  const lk = await D.first(db, `INSERT INTO ads_limits (k, day, n) VALUES (?,?,1)
+    ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ads_limits.day > ? THEN ads_limits.n + 1 ELSE 1 END,
+      day = CASE WHEN ads_limits.day > ? THEN ads_limits.day ELSE excluded.day END
+    RETURNING n`, lockKey, new Date().toISOString(), staleBefore, staleBefore);
+  if (!lk || Number(lk.n) > 1) return { error: "같은 대상을 지금 적용하고 있습니다. 잠시 뒤 결과를 확인해 주세요." };
+  try {
+    if (await recentlyChanged(db, cid, key, p.op)) return { error: "이 대상은 최근에 이미 바꿨습니다." };
+    let res;
+    try {
+      res = await writeLive(env, cid, p.op, p.target, p.op === "negative" ? null : after, live.info, opts);
+    } catch (e) { return { error: `구글이 바꾸기를 거절했습니다: ${hintOf(e)}` }; }
+    const resource = (((res && res.results) || [])[0] || {}).resourceName || "";
+    await D.run(db, `INSERT INTO gads_actions (customer_id, proposal_id, item_key, op, name, target, before_v, after_v, resource, status, by_name, done_at)
+      VALUES (?,?,?,?,?,?,?,?,?,'applied',?,?)`, digits(cid), cap(p.id, 200), key, p.op, cap(str(p.name), 200),
+    JSON.stringify({ ...p.target, ...(live.info && live.info.budget ? { budget: live.info.budget } : {}), ...(live.info && live.info.type ? { type: live.info.type } : {}) }),
+    String(p.op === "negative" ? "" : live.value), String(after), resource, cap(str(opts.by), 60), new Date().toISOString());
+    return { ...out, applied: true };
+  } finally {
+    await D.run(db, "DELETE FROM ads_limits WHERE k=?", lockKey).catch(() => {});
+  }
+}
+
+// 되돌리기: 구글 값이 우리가 바꾼 값 그대로일 때만 원래대로 (그 사이 사람이 바꿨으면 덮어쓰지 않음)
+export async function undoAction(env, db, account, actionId, opts = {}) {
+  if (!account) return { error: "없는 계정입니다." };
+  const a = await D.first(db, "SELECT * FROM gads_actions WHERE id=? AND customer_id=?", Number(actionId) || 0, account.customer_id);
+  if (!a) return { error: "기록을 찾지 못했습니다." };
+  if (a.status !== "applied") return { error: "이미 되돌렸거나 반영되지 않은 기록입니다." };
+  if (Date.now() - Date.parse(a.done_at) > UNDO_DAYS * DAY) return { error: `${UNDO_DAYS}일이 지난 변경은 되돌리지 않습니다. 구글 광고 화면에서 직접 바꿔 주세요.` };
+  if (!googleAdsReady(env)) return { error: "구글 광고 열쇠가 없습니다." };
+  let t;
+  try { t = JSON.parse(a.target || "{}"); } catch { t = {}; }
+  const cid = account.customer_id;
+  try {
+    if (a.op === "negative") {
+      if (!/^customers\/\d+\/campaignCriteria\/\d+~\d+$/.test(a.resource)) return { error: "만든 제외 키워드의 주소가 없어 되돌릴 수 없습니다." };
+      await mutate(env, cid, "campaignCriteria", [{ remove: a.resource }], opts);
+    } else {
+      const live = await readLive(env, cid, a.op, t, opts);
+      if (live.error) return { error: live.error };
+      const same = a.op === "pause" ? live.value === a.after_v : Math.abs(Number(live.value) - Number(a.after_v)) < (a.op.startsWith("troas") ? 0.005 : 1);
+      if (!same) return { error: `그 사이 구글에서 값이 바뀌었습니다 (지금 ${show(UNIT[a.op], live.value)}). 덮어쓰지 않으니 구글 광고 화면에서 확인해 주세요.` };
+      const back = a.op === "pause" ? "ENABLED" : Number(a.before_v);
+      await writeLive(env, cid, a.op, t, back, { budget: (live.info && live.info.budget) || t.budget, type: (live.info && live.info.type) || t.type }, opts);
+    }
+  } catch (e) { return { error: `구글이 되돌리기를 거절했습니다: ${hintOf(e)}` }; }
+  await D.run(db, "UPDATE gads_actions SET status='undone', undone_at=? WHERE id=?", new Date().toISOString(), a.id);
+  return { ok: true };
+}
+
+// 이미 반영한 제안은 화면에서 '반영됨'으로 (같은 리포트를 다시 열어도 또 누르지 않게)
+export async function appliedProposalIds(db, cid, sinceIso) {
+  const rows = await D.all(db, "SELECT proposal_id, status, id FROM gads_actions WHERE customer_id=? AND done_at > ?", digits(cid), sinceIso || "");
+  return new Map(rows.map((r) => [r.proposal_id, r]));
+}
+
+// ---------- 자동 실행 연동 API (연동 키로만, ads.js handleApi 가 넘겨줌) ----------
+export async function handleGadsApi({ env, db, path, method, request, readJson, jres }) {
+  if (path === "/ads/api/gads/accounts") {
+    if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const rows = await listAccounts(db);
+    return jres({ accounts: rows.map((a) => ({ customerId: dashed(a.customer_id), name: a.name, managed: !!a.managed, settings: settingsOut(a) })) });
+  }
+  if (path === "/ads/api/gads/credentials") {
+    // 운영사 콘솔 '열쇠 칸'의 구글 열쇠, GitHub 에 또 넣지 않아도 되게. 꺼낼 때마다 기록을 남김 (값은 남기지 않음)
+    if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const { withStoredKeys } = await import("./keys.js");
+    const k = await withStoredKeys(env, db, db);
+    const out = {};
+    for (const n of GOOGLE_KEY_NAMES) if (str(k[n])) out[n] = str(k[n]);
+    await D.logAudit(db, { associationId: null, userId: null, actorName: "자동 실행(연동 키)", action: "gads.credentials",
+      detail: `구글 열쇠 ${Object.keys(out).length}개 꺼냄` }).catch(() => {});
+    return jres(out);
+  }
+  const m = path.match(/^\/ads\/api\/gads\/reports\/(\d{10})$/);
+  if (m) {
+    if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    if (!(await getAccount(db, m[1]))) return jres({ error: "운영사 콘솔에 등록되지 않은 구글 계정입니다." }, 404);
+    const body = await readJson(request, REPORT_MAX_BYTES);
+    if (body.error) return jres({ error: body.error }, body.status);
+    const r = checkReport(body.value);
+    if (r.error) return jres({ error: r.error }, 400);
+    if (!r.value.generatedAt) r.value.generatedAt = new Date().toISOString();
+    await saveReport(db, m[1], r.value);
+    return jres({ ok: true });
+  }
+  return null;
+}

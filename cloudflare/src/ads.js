@@ -493,6 +493,12 @@ export async function handleApi({ env, db, url, request }) {
   if (!(await checkSyncToken(db, request))) {
     return jres({ error: "연동 키가 맞지 않습니다. 운영사 콘솔 → 광고 리포트에서 발급한 키를 DASHBOARD_TOKEN 에 넣어 주세요." }, 401);
   }
+  // 구글 광고 (googleAds.js): 계정 목록 · 열쇠 · 리포트 올리기
+  if (path.startsWith("/ads/api/gads/")) {
+    const { handleGadsApi } = await import("./googleAds.js");
+    const res = await handleGadsApi({ env, db, path, method: m, request, readJson, jres });
+    return res || jres({ error: "없는 주소입니다." }, 404);
+  }
   if (path === "/ads/api/clients/sync") {
     if (m !== "POST") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const body = await readJson(request, 2_000_000);
