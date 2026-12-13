@@ -539,7 +539,7 @@ section[data-panel="shop"] .tbl input[type=number]{text-align:right}
     <div class="row" style="margin-bottom:12px"><label>달<input type="month" id="sm"></label><button class="btn" type="button" id="sload">불러오기</button></div>
     <div class="sum" id="sSum"></div>
     <h3 style="margin:18px 0 6px">견적 보여 주는 방식 시험 (A/B)</h3>
-    <p class="muted">방문자를 반으로 나눠, A 는 견적을 바로 다 보고 B 는 'OO원부터'만 본 뒤 연락처를 남기면 전체 견적을 봅니다. 관리자 기기는 세지 않아요. 2주쯤 모은 뒤 '연락처 남김'과 '결제 시작' 비율이 높은 쪽으로 정합니다.</p>
+    <p class="muted">방문자를 반으로 나눠, A 는 견적을 바로 다 보고 B 는 'OO원부터 · 가능한 소재 N가지'만 보고, 연락처를 남기면 사장님이 직접 연락해 안내합니다(문의함에 '즉시 견적 상담 요청'으로, 자동 견적 전체와 모델 파일이 함께 들어옴). 관리자 기기는 세지 않아요. 2주쯤 모은 뒤 '연락처 남김'과 '결제 시작' 비율이 높은 쪽으로 정합니다.</p>
     <div class="scroll"><table><thead><tr><th>방식</th><th class="n">견적 본 수</th><th class="n">연락처 남김</th><th class="n">카톡 누름</th><th class="n">결제 시작</th><th class="n">연락처 남긴 비율</th></tr></thead><tbody id="abRows"></tbody></table></div>
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th>도구 (페이지)</th><th class="n">파일 연 수</th><th class="n">내려받기</th><th class="n">견적 클릭</th><th class="n">문의</th><th class="n">문의 전환율</th></tr></thead><tbody id="srows"></tbody></table></div>
   </div>
@@ -1515,7 +1515,7 @@ async function stats() {
   const r = await fetch("/api/admin/stats?m=" + $("#sm").value, { credentials: "same-origin" }), j = await r.json().catch(() => ({}));
   if (!j.kv) { $("#srows").innerHTML = '<tr><td colspan="6" class="muted">서버 저장 공간이 연결되어 있지 않아 통계를 모을 수 없습니다.</td></tr>'; return; }
   const ab = { open: {}, gate: {} }; for (const [k, n] of Object.entries(j.stats || {})) { const m = k.match(/^ab\|\/(\w+)\/(open|gate)$/); if (m) ab[m[2]][m[1]] = n; }
-  $("#abRows").innerHTML = [["open", "A · 바로 다 보여 주기"], ["gate", "B · 연락처 남기면 전체 견적"]].map(([k, t]) => { const v = ab[k], view = v.view || 0, lead = v.lead || 0;
+  $("#abRows").innerHTML = [["open", "A · 바로 다 보여 주기"], ["gate", "B · 연락처 받고 직접 연락"]].map(([k, t]) => { const v = ab[k], view = v.view || 0, lead = v.lead || 0;
     return `<tr><td>${t}</td><td class="n">${won(view)}</td><td class="n">${won(lead)}</td><td class="n">${won(v.kakao || 0)}</td><td class="n">${won(v.pay || 0)}</td><td class="n">${view ? Math.round(lead / view * 1000) / 10 + "%" : "-"}</td></tr>`; }).join("");
   const by = {}; for (const [k, n] of Object.entries(j.stats || {})) { const [ev, path] = k.split("|"); if (!["open", "export", "quote", "lead"].includes(ev)) continue; (by[path] = by[path] || { open: 0, export: 0, quote: 0, lead: 0 })[ev] = n; }
   const rows = Object.entries(by).sort((a, b) => b[1].lead - a[1].lead || b[1].open - a[1].open);
