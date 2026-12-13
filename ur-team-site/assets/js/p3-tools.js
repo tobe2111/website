@@ -617,8 +617,17 @@
   function unitHint() {
     let el = root.querySelector(".tl__unit"); if (el) el.remove();
     if (!info || scaleNow !== 1) return;
-    const mx = Math.max(...info.size); if (!(mx > 0 && mx < 10)) return;
+    const mx = Math.max(...info.size); if (!(mx > 0 && (mx < 10 || mx > 1000))) return;
     el = d.createElement("div"); el.className = "tl__unit";
+    if (mx > 1000) { // 1 m 넘게 읽힘: 단위가 잘못 저장된 파일이 흔하다 → 한 번에 줄이는 단추
+      const t = d.createElement("p"); t.innerHTML = EN ? `This model reads as <b>${fmt(mx, 0)} mm</b> long. If the file was saved in the wrong unit, scale it down:` : `모델이 가장 긴 변 <b>${fmt(mx, 0)} mm (약 ${fmt(mx / 1000, 1)} m)</b>로 아주 크게 읽혔습니다. 파일 단위가 잘못 저장된 경우가 많아요. 실제 크기에 맞게 눌러 주세요.`; el.appendChild(t);
+      for (const [lab, f] of [[EN ? "÷10" : "1/10 로", 0.1], [EN ? "inch → mm ÷25.4" : "1/25.4 로 (inch 였어요)", 1 / 25.4], [EN ? "÷100" : "1/100 로", 0.01]]) {
+        const b = d.createElement("button"); b.type = "button"; b.className = "btn btn--ghost"; b.textContent = `${lab} · ${fmt(mx * f, 0)} mm`;
+        b.addEventListener("click", () => { rescale(f); el.remove(); say(EN ? "Scaled." : "크기를 줄였습니다. 크기 · 무게 · 견적이 다시 계산됩니다."); if (qdlg && qdlg.open) { quickInfo(); fillQuote(); } popNow(); }); el.appendChild(b);
+      }
+      const no = d.createElement("button"); no.type = "button"; no.className = "tl__x"; no.textContent = EN ? "It really is this big" : "원래 이 크기가 맞아요"; no.addEventListener("click", () => { el.remove(); popNow(); }); el.appendChild(no);
+      const m = root.querySelector("[data-msg]"); (m || root.querySelector(".tl__view")).after(el); return;
+    }
     const t = d.createElement("p"); t.innerHTML = EN ? `This model is only <b>${fmt(mx, 1)} mm</b> long. If it was made in cm, inches or metres, scale it up:` : `모델이 가장 긴 변 <b>${fmt(mx, 1)} mm</b>로 아주 작게 읽혔습니다. 원래 cm · inch · m 로 만든 파일이라면 눌러서 키워 주세요.`;
     el.appendChild(t);
     for (const [lab, f] of [[EN ? "cm → ×10" : "cm 였어요 (10배)", 10], [EN ? "inch → ×25.4" : "inch 였어요 (25.4배)", 25.4], [EN ? "m → ×1000" : "m 였어요 (1000배)", 1000]]) {
@@ -1448,6 +1457,13 @@
     const dl = qdlg && qdlg.querySelector(".tl__qinfo"); if (!dl || !info) return; const s = info.size;
     const rows = [[EN ? "File" : "파일", srcFile ? srcFile.name : baseName], [EN ? "Size" : "크기", `${fmt(s[0], 1)} × ${fmt(s[1], 1)} × ${fmt(s[2], 1)} mm`], [EN ? "Est. weight" : "예상 무게", `${EN ? "about " : "약 "}${fmt(info.est, 1)} g`]];
     if (parts.length > 1) rows.push([EN ? "Parts" : "부품", `${chosen().length} / ${parts.length}${EN ? "" : "개"}`]);
+    qdlg.querySelector(".tl__qbig")?.remove();
+    if (Math.max(...s) > 1000 && !EN) { // 1 m 넘게 읽힌 모델: 견적 창 안에서도 단위 확인 (페이지의 안내는 창에 가려진다)
+      const mx = Math.max(...s), w = d.createElement("p"); w.className = "tl__qbig"; w.textContent = `크기가 약 ${fmt(mx / 1000, 1)} m 로 아주 커요. 파일 단위가 잘못 저장됐다면 줄여서 다시 견적을 받으세요. `;
+      for (const [lab, f] of [["1/10 로", 0.1], ["1/25.4 로", 1 / 25.4]]) { const b = d.createElement("button"); b.type = "button"; b.className = "btn btn--ghost"; b.textContent = `${lab} · ${fmt(mx * f, 0)} mm`;
+        b.addEventListener("click", () => { rescale(scaleNow * f); root.querySelector(".tl__unit")?.remove(); quickInfo(); fillQuote(); }); w.appendChild(b); }
+      dl.closest(".tl__qmodel").after(w);
+    }
     dl.textContent = ""; for (const [a, b] of rows) { const r = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a; dd.textContent = b; r.append(dt, dd); dl.appendChild(r); }
   }
   function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); viewInto(dl); quickInfo(); fillQuote(); beacon("quote"); }
