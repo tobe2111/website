@@ -168,7 +168,7 @@ async function admin(req, env, url) {
   { // 주소별로 필요한 권한. "owner" 는 사장님 계정만
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
-      "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
+      "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
       "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -350,6 +350,10 @@ async function admin(req, env, url) {
     const cfg = await quoteCfg(env);
     const U = (await kv.get("jlc:usd", "json")) || {}; cfg.jlcShop = Object.entries(U).filter(([k]) => k.startsWith("shop:")).reduce((t, [, v]) => t + v, 0); // 한눈에 JLC 외주 합계: 쇼핑몰 공장 주문분
     return J({ kv: true, cfg, fx: await fxRate(env, cfg), keys: !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY) });
+  }
+  if (p === "/api/admin/qdigest") { // 즉시 견적 아침 요약 메일: GET = 설정 상태, POST = 지금 보내 보기 (어제 기록, 없으면 오늘 지금까지)
+    if (req.method !== "POST") return J({ mail: !!env.RESEND_API_KEY, to: mailTo(env) });
+    return J(await quoteDigest(env, Date.now(), true));
   }
   if (p === "/api/admin/quotes") { // 즉시 견적 기록 (최근 순)
     if (!kv) return J({ kv: false });
@@ -1024,7 +1028,7 @@ async function quote(req, env, url) {
     if (!jp.ok) { console.log("quote price fail", JSON.stringify(jp.why || { msg: jp.msg }).slice(0, 300)); return QJ({ error: "price" }, 424); }
     const { usd, dutyIn, del } = jp, ship = jp.ship ?? cfg.ship, krw = won(jp);
     const kv = store(env);
-    if (kv) { try { await kv.put(`q:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify({ at: Date.now(), name: String(b.name || "").slice(0, 80), mat: String(b.matName || "").slice(0, 80), qty, usd, ship, fx: fx.rate, krw, page: String(b.page || "").slice(0, 90) }), { expirationTtl: 180 * 86400 }); } catch {} }
+    if (kv) { try { await kv.put(`q:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify({ at: Date.now(), name: String(b.name || "").slice(0, 80), size: String(b.size || "").slice(0, 40), mat: String(b.matName || "").slice(0, 80), qty, fast, usd, ship, fx: fx.rate, krw, page: String(b.page || "").slice(0, 90) }), { expirationTtl: 180 * 86400 }); } catch {} }
     const days = del && del.deliveryDate ? `${Math.ceil(del.deliveryDate / 24) + 5}~${Math.ceil(del.deliveryDate / 24) + 10}` : cfg.days; // 제작 시간 + 국제 배송 · 통관 여유
     return QJ({ krw, qty, days, fast, fastOk: jp.fastOk });
   }
@@ -1091,6 +1095,62 @@ const alertCfg = (env) => ({
   tg: !!(String(env.TELEGRAM_BOT_TOKEN || "").trim() && String(env.TELEGRAM_CHAT_ID || "").trim()),
   via: sensSmsOn(env) ? "SENS" : aligoOn(env) ? "알리고" : "",
 });
+// ── 즉시 견적 아침 요약 메일 (사용자 결정 2026-12-13: 이메일, 받는 곳 = 문의 알림을 받는 주소) ──
+// 메일은 Resend(Pages Secret RESEND_API_KEY)로 보낸다. 열쇠가 없으면 아무것도 하지 않는다.
+// 보내는 주소는 MAIL_FROM(도메인 인증 뒤) 또는 Resend 기본 주소 — 기본 주소는 Resend 가입 메일로만 보낼 수 있다.
+const mailTo = (env) => String(env.REPORT_EMAIL || "jiwon@ur-team.com").trim();
+async function mailSend(env, subject, html) {
+  if (!env.RESEND_API_KEY) return { ok: false, why: "nokey" };
+  const r = await fetch("https://api.resend.com/emails", { method: "POST", signal: AbortSignal.timeout(10000),
+    headers: { authorization: "Bearer " + String(env.RESEND_API_KEY).trim(), "content-type": "application/json" },
+    body: JSON.stringify({ from: String(env.MAIL_FROM || "유어팀 알림 <onboarding@resend.dev>"), to: mailTo(env).split(",").map((x) => x.trim()).filter(Boolean), subject, html }) }).catch(() => null);
+  if (!r) return { ok: false, why: "network" };
+  if (!r.ok) { const t = await r.text().catch(() => ""); console.log("mail fail", r.status, t.slice(0, 300)); return { ok: false, why: "status " + r.status, msg: t.slice(0, 200) }; }
+  return { ok: true };
+}
+const hEsc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+// 기록(q:)은 소재마다 한 줄 → 같은 파일 · 수량 · 페이지를 30분 안에 본 것을 '모델 1개'로 묶는다
+function quoteGroups(rows) {
+  const out = [], open = new Map();
+  for (const r of rows.sort((a, b) => a.at - b.at)) {
+    const k = [r.name, r.qty, r.page, r.size || ""].join("|"), g = open.get(k);
+    if (g && r.at - g.last < 30 * 60e3) { g.rows.push(r); g.last = r.at; continue; }
+    const n = { at: r.at, last: r.at, name: r.name, size: r.size || "", qty: r.qty, page: r.page, rows: [r] }; open.set(k, n); out.push(n);
+  }
+  return out.map((g) => { const ok = g.rows.filter((r) => r.krw > 0).sort((a, b) => a.krw - b.krw);
+    return { ...g, mats: new Set(g.rows.map((r) => String(r.mat).replace(/ \(fast\)$/, ""))).size, min: ok[0], max: ok[ok.length - 1] }; });
+}
+async function quoteDigest(env, now = Date.now(), force = false) {
+  const kv = store(env); if (!kv) return { ok: false, why: "kv" };
+  if (!env.RESEND_API_KEY) return { ok: false, why: "nokey" };
+  const K = new Date(now + 9 * 3600e3), day = K.toISOString().slice(0, 10);
+  if (!force && (K.getUTCHours() < 8 || (await kv.get("qdig:" + day)))) return { ok: true, skip: true };
+  const dOf = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10), y = new Date(now + 9 * 3600e3 - 864e5).toISOString().slice(0, 10);
+  const keys = []; let cursor;
+  do { const pg = await kv.list({ prefix: "q:", cursor }); for (const k of pg.keys) keys.push(k.name); cursor = pg.list_complete ? null : pg.cursor; } while (cursor && keys.length < 3000);
+  const t0 = Date.parse(y + "T00:00:00+09:00"), pick = (d0) => keys.filter((k) => { const t = +k.split(":")[1]; return t >= d0 && t < d0 + 864e5; });
+  let want = pick(t0), label = "어제 (" + y.slice(5).replace("-", "/") + ")";
+  if (force && !want.length) { want = pick(Date.parse(day + "T00:00:00+09:00")); label = "오늘 지금까지 (" + day.slice(5).replace("-", "/") + ")"; }
+  if (!force) await kv.put("qdig:" + day, "1", { expirationTtl: 3 * 86400 });
+  const rows = []; for (const k of want.slice(0, 1500)) { try { const v = await kv.get(k, "json"); if (v) rows.push(v); } catch {} }
+  if (!rows.length && !force) return { ok: true, empty: true };
+  const gs = quoteGroups(rows), from = rows.length ? Math.min(...rows.map((r) => r.at)) : t0;
+  const leads = (await listJson(kv, "lead:", 500)).filter((l) => /^(quote-gate|instant-)/.test(l.funnel || "") && l.at >= from - 60e3);
+  for (const g of gs) g.lead = leads.find((l) => g.name && String(l.message || "").includes(g.name) && l.at >= g.at - 60e3 && l.at < g.at + 864e5);
+  const nLead = gs.filter((g) => g.lead).length;
+  const td = 'style="padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top"', th = 'style="padding:6px 8px;border-bottom:2px solid #333;text-align:left;font-size:12px;color:#555"';
+  const body = gs.map((g) => `<tr><td ${td}>${hEsc(new Date(g.at + 9 * 3600e3).toISOString().slice(11, 16))}</td><td ${td}><b>${hEsc(g.name || "(이름 없음)")}</b>${g.size ? `<br><span style="color:#777">${hEsc(g.size)}</span>` : ""}</td><td ${td};text-align:right">${g.qty}</td><td ${td};text-align:right">${g.mats}</td>`
+    + `<td ${td};text-align:right">${g.min ? won0(g.min.krw) + "원<br><span style=\"color:#777\">" + hEsc(g.min.mat) + "</span>" : "-"}</td><td ${td};text-align:right">${g.max && g.max !== g.min ? won0(g.max.krw) + "원" : "-"}</td>`
+    + `<td ${td}>${g.lead ? '<b style="color:#bc4210">남김</b>' : '<span style="color:#999">안 남김</span>'}</td><td ${td};color:#777">${hEsc(g.page)}</td></tr>`).join("");
+  const html = `<div style="font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:14px;color:#111;max-width:760px">
+<h2 style="font-size:18px;margin:0 0 6px">즉시 견적 요약 · ${hEsc(label)}</h2>
+<p style="margin:0 0 14px;color:#444">손님이 모델을 올려 견적을 본 것 <b>${gs.length}건</b> · 그중 연락처를 남긴 것 <b>${nLead}건</b></p>
+${gs.length ? `<table style="border-collapse:collapse;width:100%;font-size:13px"><tr><th ${th}>시각</th><th ${th}>파일 · 크기</th><th ${th}>수량</th><th ${th}>소재 수</th><th ${th}>가장 싼 견적</th><th ${th}>가장 비싼 견적</th><th ${th}>연락처</th><th ${th}>페이지</th></tr>${body}</table>` : "<p>기록이 없습니다.</p>"}
+<p style="margin:16px 0 0;font-size:12px;color:#777">연락처를 남긴 손님은 관리자 &gt; 문의함에서 보실 수 있어요(이 메일에는 연락처를 넣지 않습니다). 소재별 자세한 기록: 관리자 &gt; 즉시 견적 &gt; 즉시 견적 기록.<br>가격은 손님 화면에 계산된 금액이에요. 연락처를 안 남긴 손님은 누구인지 알 수 없습니다.</p>
+<p style="margin:8px 0 0"><a href="https://ur-team.com/admin/">관리자 열기</a></p></div>`;
+  const r = await mailSend(env, `[유어팀] 즉시 견적 ${label} ${gs.length}건 · 연락처 ${nLead}건`, html);
+  return { ...r, n: gs.length, lead: nLead, label };
+}
 async function ownerAlert(env, text, max = 300) { // max: 긴 보고(주간 · 월간)는 더 길게
   const c = alertCfg(env), msg = "[유어팀] " + String(text).replace(/[ \t]+/g, " ").replace(max > 300 ? /\n{3,}/g : /\s+/g, max > 300 ? "\n\n" : " ").slice(0, max), out = [];
   const go = (u, init) => fetch(u, { ...init, signal: AbortSignal.timeout(5000) }).then((r) => r.ok).catch(() => false);
@@ -2253,7 +2313,7 @@ async function toolGate(req, env, url) {
       try { out.shopReview = await shopReviewAsk(env, now); } catch { out.shopReview = "error"; } // 배송 완료 7일 뒤 후기 부탁
       try { out.p3Review = await p3ReviewAsk(env, now); } catch { out.p3Review = "error"; } // 3D 의뢰 발송 · 완료 5~30일 뒤 후기 부탁 문자 [p3-review]
       try { out.gmc = await gmcSync(env); } catch { out.gmc = "error"; } // 구글 쇼핑 자동 연동 (바뀐 상품 올리기, 상태 받기)
-      try { out.shopAuto = await shopAuto(env, now); } catch { out.shopAuto = "error"; } // 제작 중 전환 · 발송 지연 안내 · 아침 보고
+      try { out.shopAuto = await shopAuto(env, now); } catch { out.shopAuto = "error"; } try { out.qdigest = await quoteDigest(env, now); } catch { out.qdigest = "error"; } // 제작 중 전환 · 발송 지연 안내 · 아침 보고
       try { out.jlcAuto = await jlcAuto(env, now); } catch { out.jlcAuto = "error"; } // JLC 발주 준비 알림 · JLC 금액 · 진행 반영
       try { out.tax = await taxAuto(env, now); } catch { out.tax = "error"; } // 세금 마감 알림 · 토스 수수료 장부 기록 · 토스 ↔ 장부 대조
       try { out.backup = await bkAuto(env, now); } catch { out.backup = "error"; } // 매주 자동 백업
@@ -4379,7 +4439,7 @@ export default {
       const R = (o, status) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
       if (!env.CRON_KEY) return R({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
       if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return R({ error: "key" }, 401);
-      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.gmc = await gmcSync(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.colors = await colorCheck(env).catch(() => "error"); t.qprobe = await quoteProbe(env).catch(() => "error"); t.payRemind = await p3PayRemind(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); t.stock = await stockSuggest(env).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
+      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.gmc = await gmcSync(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.colors = await colorCheck(env).catch(() => "error"); t.qprobe = await quoteProbe(env).catch(() => "error"); t.qdigest = await quoteDigest(env).catch(() => "error"); t.payRemind = await p3PayRemind(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); t.stock = await stockSuggest(env).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
     if (url.pathname === "/api/shop/resume") { try { return await shopResume(req, env, url); } catch { return J({ ok: false }); } }
     if (url.pathname === "/api/shop/naver.tsv") { try { return await shopNaver(env, url); } catch { return new Response("feed error", { status: 500 }); } }
     if (url.pathname === "/api/shop/coupon") { try { return await shopCoupon(req, env, url); } catch { return J({ ok: false, message: "쿠폰을 확인하지 못했어요." }); } }

@@ -1259,7 +1259,7 @@
       draw(true);
       const todo = prow.filter((r) => r.ok);
       await pool(todo, 8, async (r) => { // 여러 소재 가격을 한꺼번에 묻고, 하나 올 때마다 바로 화면에 채운다
-        try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; r.fastOk = !!pr.fastOk; if (pr.days) r.days = pr.days + (EN ? " days" : "일"); if (!r.krw) r.ok = false; } catch (e) { r.ok = false; r.reason = ""; }
+        try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, size: typeof info !== "undefined" && info && info.size ? info.size.map((x) => Math.round(x)).join(" × ") + " mm" : "", matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; r.fastOk = !!pr.fastOk; if (pr.days) r.days = pr.days + (EN ? " days" : "일"); if (!r.krw) r.ok = false; } catch (e) { r.ok = false; r.reason = ""; }
         draw(true); // 마지막 정리(빠른 제작 · 싼 순서)까지 끝나야 '확인 중' 글자가 사라진다
       });
       const fr = await fastRows(prow.filter((r) => r.ok && r.krw > 0), q, qty); if (run !== qrun) return;
@@ -1277,7 +1277,7 @@
   async function fastRows(list, q, qty) {
     const top = list.filter((r) => r.fastOk && !r.fast).sort((a, b) => a.krw - b.krw).slice(0, 3), out = [];
     await Promise.all(top.map(async (r) => {
-      try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, fast: 1, name: baseName, matName: r.label + " (fast)", page: location.pathname });
+      try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, fast: 1, name: baseName, size: typeof info !== "undefined" && info && info.size ? info.size.map((x) => Math.round(x)).join(" × ") + " mm" : "", matName: r.label + " (fast)", page: location.pathname });
         if (pr.krw > 0 && pr.days && firstDay(pr.days) < firstDay(r.days)) out.push({ ...r, base: r, fast: true, krw: pr.krw, how: r.how + (EN ? " · express" : " · 빠른 제작"), days: pr.days + (EN ? " days" : "일") }); } catch (e) {}
     }));
     return out;
@@ -1295,7 +1295,7 @@
     const pr = partner ? line(`${partner.label} · ${partner.how}`, TIERS.map(() => 0)) : null;
     wrap.appendChild(t);
     const p = d.createElement("p"); p.className = "tl__small"; p.textContent = EN ? "Per-piece price incl. shipping and duties. Bigger batches share the shipping." : "개당 가격 (배송 · 관부가세 포함). 많이 맡기면 배송비를 나눠 개당 값이 내려갑니다."; wrap.appendChild(p);
-    if (pr && q) post("/api/quote/price", { id: q, mat: partner.o.mat, color: partner.o.color, tiers: TIERS, name: baseName, matName: partner.label + " (tiers)", page: location.pathname }).then((j) => {
+    if (pr && q) post("/api/quote/price", { id: q, mat: partner.o.mat, color: partner.o.color, tiers: TIERS, name: baseName, size: typeof info !== "undefined" && info && info.size ? info.size.map((x) => Math.round(x)).join(" × ") + " mm" : "", matName: partner.label + " (tiers)", page: location.pathname }).then((j) => {
       (j.tiers || []).forEach((x) => { const i = TIERS.indexOf(x.qty); if (i >= 0) pr.children[i + 1].textContent = wonFmt(Math.round(x.unit / 10) * 10); }); }).catch(() => {});
     return wrap;
   }
@@ -1336,7 +1336,7 @@
         if (!(await step(3, EN ? `${opts.length} materials` : `소재 ${opts.length}가지`))) return;
         partner = opts.map((o) => ({ label: o.name + (o.colorName ? ` · ${o.colorName}` : ""), how: o.process || QL.partner, days: (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, o, fid: q.id }));
         await pool(partner, 8, async (r) => {
-          try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; r.fastOk = !!pr.fastOk; if (pr.days) r.days = pr.days + (EN ? " days" : "일"); } catch (e) { r.krw = 0; }
+          try { const pr = await post("/api/quote/price", { id: q.id, mat: r.o.mat, color: r.o.color, qty, name: baseName, size: typeof info !== "undefined" && info && info.size ? info.size.map((x) => Math.round(x)).join(" × ") + " mm" : "", matName: r.label, page: location.pathname }); r.krw = pr.krw || 0; r.fastOk = !!pr.fastOk; if (pr.days) r.days = pr.days + (EN ? " days" : "일"); } catch (e) { r.krw = 0; }
         });
         if (run !== crun) return;
         partner = partner.filter((r) => r.krw > 0);
