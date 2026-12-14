@@ -39,7 +39,9 @@ copy_db() {
   local tabs q a b
   tabs=$(grep -oE '^CREATE TABLE (IF NOT EXISTS )?"?[A-Za-z0-9_]+' /tmp/dump.sql | sed -E 's/.* "?//' | grep -v '^_cf_' | sort -u)
   q=$(for t in $tabs; do printf "SELECT '%s' t, COUNT(*) n FROM \"%s\" UNION ALL " "$t" "$t"; done | sed 's/ UNION ALL $//')
-  a=$(old $W d1 execute "$DB" --remote --json --command "$q" | jq -c '.[0].results')
+  old $W d1 execute "$DB" --remote --json --command "$q" > /tmp/ra.json || true
+  a=$(jq -c 'if type=="array" then .[0].results else . end' /tmp/ra.json)
+  echo "$a" | jq -e 'type=="array"' >/dev/null || { echo "옛 DB 세기 실패: $(echo "$a" | cut -c1-400)"; echo "표: $tabs" | tr '\n' ' ' | cut -c1-600; exit 1; }
   b=$(new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --json --command "$q" | jq -c '.[0].results')
   say "표 $(echo "$tabs" | wc -w)개, 줄 $(echo "$a" | jq '[.[].n]|add')줄 대조: $([ "$a" = "$b" ] && echo 같음 || echo 다름)"
   [ "$a" = "$b" ] || { echo "$a" > /tmp/a.json; echo "$b" > /tmp/b.json; jq -n --slurpfile a /tmp/a.json --slurpfile b /tmp/b.json '[$a[0][] as $x | ($b[0][]|select(.t==$x.t)) as $y | select($x.n!=$y.n) | {t:$x.t, old:$x.n, new:$y.n}]'; say "줄 수가 다릅니다. 멈춥니다."; exit 1; }
