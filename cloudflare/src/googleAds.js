@@ -447,6 +447,19 @@ export async function handleGadsApi({ env, db, path, method, request, readJson, 
       detail: `구글 열쇠 ${Object.keys(out).length}개 꺼냄` }).catch(() => {});
     return jres(out);
   }
+  // 바꾼 기록 (적용 효과 계산용): 최근 60일에 반영하고 되돌리지 않은 것. 자동 실행이 바꾼 날 앞뒤 성과를 구글에서 비교한다
+  const am = path.match(/^\/ads\/api\/gads\/actions\/(\d{10})$/);
+  if (am) {
+    if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    if (!(await getAccount(db, am[1]))) return jres({ error: "운영사 콘솔에 등록되지 않은 구글 계정입니다." }, 404);
+    const since = new Date(Date.now() - UNDO_DAYS * DAY).toISOString();
+    const rows = await D.all(db, "SELECT * FROM gads_actions WHERE customer_id=? AND status='applied' AND done_at > ? ORDER BY id DESC LIMIT 100", am[1], since);
+    return jres({ actions: rows.map((x) => {
+      let target = {};
+      try { target = JSON.parse(x.target || "{}"); } catch { target = {}; }
+      return { id: x.id, proposalId: x.proposal_id, op: x.op, label: OPS[x.op] || x.op, name: x.name, target, before: x.before_v, after: x.after_v, doneAt: x.done_at };
+    }) });
+  }
   const m = path.match(/^\/ads\/api\/gads\/reports\/(\d{10})$/);
   if (m) {
     if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);

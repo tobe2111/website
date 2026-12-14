@@ -112,3 +112,25 @@ test("계정 추가는 열쇠가 없으면 초대 없이 저장만 하고 알려
   assert.ok(!/—/.test(page.replace(/<script[\s\S]*?<\/script>/g, "")));
   await post("/super/gads/account/2223334444/delete", {});
 });
+
+test("적용 효과 표 · 바꾼 기록 API(연동 키로만)", async () => {
+  await post("/super/gads/account", { customer_id: "222-333-4444", name: "효과몰", margin: "30" });
+  const rep = { ...demoReport, account: { id: "222-333-4444", name: "효과몰" },
+    effects: [{ actionId: 1, op: "bid_down", label: "입찰가 낮춤", name: "텀블러<i>", from: "700", to: "560", doneAt: "2026-12-01T01:00:00Z", days: 14,
+      before: { cost: 182000, sales: 210000, profit: -119000 }, after: { cost: 121000, sales: 205000, profit: -59500 }, verdict: "좋아짐" },
+    { actionId: 2, op: "negative", label: "제외 키워드 등록", name: "중고", from: "", to: "[중고]", doneAt: "2026-12-01T01:00:00Z", days: 14,
+      before: { cost: 41000, sales: 0, profit: -41000 }, after: { cost: 0, sales: 0, profit: 0 }, verdict: "좋아짐" }],
+    effectsSummary: { measured: 2, better: 2, worse: 0, profitGain: 59500, negSaved: 41000 } };
+  const put = await f("/ads/api/gads/reports/2223334444", { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(rep) });
+  assert.equal(put.status, 200);
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(page, /적용 효과/);
+  assert.match(page, /좋아짐 2건/);
+  assert.match(page, /\+59,500원/);
+  assert.match(page, /아낀 광고비 41,000원/);
+  assert.ok(page.includes("텀블러&lt;i&gt;"));
+  assert.equal((await f("/ads/api/gads/actions/2223334444")).status, 401);
+  const acts = await (await f("/ads/api/gads/actions/2223334444", { headers: { authorization: `Bearer ${token}` } })).json();
+  assert.deepEqual(acts.actions, []);
+  assert.equal((await f("/ads/api/gads/actions/9998887777", { headers: { authorization: `Bearer ${token}` } })).status, 404);
+});

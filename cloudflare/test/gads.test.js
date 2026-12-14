@@ -334,3 +334,18 @@ test("광고주 연결 초대: 연결 상태를 읽고, 없으면 관리자 계�
   assert.equal((await G.connectClient({}, "9998887777")).state, "SKIPPED");
   assert.match((await G.inviteClient(keys, "111-222-3333", { fetchImpl: m2.fn })).error, /올바르지/);
 });
+
+test("바꾼 기록 API: 반영한 것만 (되돌린 것 · 60일 지난 것 빼고), 대상은 객체로", async () => {
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  const ins = (op, status, done) => env.DB.prepare("INSERT INTO gads_actions (customer_id, proposal_id, op, name, target, before_v, after_v, status, done_at) VALUES (?,?,?,?,?,?,?,?,?)")
+    .bind(CID, "p", op, "텀블러", JSON.stringify({ campaignId: "1", adgroupId: "2", criterionId: "3" }), "700", "560", status, done).run();
+  await ins("bid_down", "applied", new Date().toISOString());
+  await ins("bid_up", "undone", new Date().toISOString());
+  await ins("pause", "applied", new Date(Date.now() - 70 * 86400000).toISOString());
+  const jres = (v, s = 200) => ({ v, s });
+  const r = await G.handleGadsApi({ env, db: env.DB, path: `/ads/api/gads/actions/${CID}`, method: "GET", jres });
+  assert.equal(r.v.actions.length, 1);
+  assert.equal(r.v.actions[0].op, "bid_down");
+  assert.equal(r.v.actions[0].label, "입찰가 낮춤");
+  assert.equal(r.v.actions[0].target.criterionId, "3");
+});
