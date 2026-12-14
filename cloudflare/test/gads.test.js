@@ -287,3 +287,50 @@ test("매일 아침 분석 지킴이: 09:30 전엔 쉼 · 하루 한 번 · 연�
   assert.deepEqual(r2.problems, []);
   assert.equal(mails.length, before);
 });
+
+test("광고주 연결 초대: 연결 상태를 읽고, 없으면 관리자 계정에서 초대를 보낸다 (이미 연결 · 이미 초대는 그대로)", async () => {
+  G.forgetTokens();
+  const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
+  const linkErr = (code) => j(400, { error: { status: "INVALID_ARGUMENT", details: [{ errors: [{ errorCode: { managerLinkError: code }, message: code }] }] } });
+  const mk = (rows, onMutate) => {
+    const calls = [];
+    const fn = async (u, init) => {
+      const url = String(u); calls.push({ url, body: init.body });
+      if (url.includes("oauth2")) return j(200, { access_token: "at-l", expires_in: 3600 });
+      if (url.endsWith("/customers/1112223333/googleAds:search")) return j(200, { results: rows });
+      if (url.endsWith("/customers/1112223333/customerClientLinks:mutate")) return onMutate(JSON.parse(init.body));
+      return j(404, {});
+    };
+    return { calls, fn };
+  };
+  const row = (id, status) => ({ customerClientLink: { clientCustomer: `customers/${id}`, status } });
+  // 취소 뒤 다시 연결된 계정은 '연결됨', 처음 보는 계정은 기록 없음
+  const m1 = mk([row("1234567890", "CANCELED"), row("1234567890", "ACTIVE"), row("5556667777", "PENDING")], () => j(200, {}));
+  const links = await G.clientLinks(keys, { fetchImpl: m1.fn });
+  assert.equal(links.get("1234567890"), "ACTIVE");
+  assert.equal(links.get("5556667777"), "PENDING");
+  assert.equal(G.linkBlocked(links, "555-666-7777"), true);
+  assert.equal(G.linkBlocked(links, "1234567890"), false);
+  assert.equal(G.linkBlocked(links, "9998887777"), false);      // 기록 없음 = 하위 관리자 아래일 수 있어 막지 않음
+  assert.equal((await G.connectClient(keys, "1234567890", { fetchImpl: m1.fn })).state, "ACTIVE");
+  assert.equal((await G.connectClient(keys, "5556667777", { fetchImpl: m1.fn })).state, "PENDING");
+  assert.equal(m1.calls.some((c) => c.url.endsWith(":mutate")), false, "이미 연결 · 초대된 계정엔 다시 보내지 않는다");
+
+  // 새 계정: 초대를 보낸다
+  let sent = null;
+  const m2 = mk([], (b) => { sent = b; return j(200, { result: { resourceName: "customers/1112223333/customerClientLinks/9998887777~1" } }); });
+  const r = await G.connectClient(keys, "999-888-7777", { fetchImpl: m2.fn });
+  assert.equal(r.state, "INVITED");
+  assert.match(r.text, /수락/);
+  assert.deepEqual(sent, { operation: { create: { clientCustomer: "customers/9998887777", status: "PENDING" } } });
+
+  // 구글이 거절: 이미 초대 · 이미 연결은 정상으로, 그 밖은 이유를 보여 준다
+  assert.equal((await G.connectClient(keys, "9998887777", { fetchImpl: mk([], () => linkErr("ALREADY_INVITED_BY_THIS_MANAGER")).fn })).state, "PENDING");
+  assert.equal((await G.connectClient(keys, "9998887777", { fetchImpl: mk([], () => linkErr("ALREADY_MANAGED_BY_THIS_MANAGER")).fn })).state, "ACTIVE");
+  const bad = await G.connectClient(keys, "9998887777", { fetchImpl: mk([], () => linkErr("TOO_MANY_MANAGERS")).fn });
+  assert.equal(bad.state, "FAILED");
+  assert.match(bad.text, /관리자 계정이 너무 많습니다/);
+  // 열쇠가 없으면 보내지 않고 알려 줌, 관리자 계정 번호를 광고 계정으로 넣으면 거절
+  assert.equal((await G.connectClient({}, "9998887777")).state, "SKIPPED");
+  assert.match((await G.inviteClient(keys, "111-222-3333", { fetchImpl: m2.fn })).error, /올바르지/);
+});

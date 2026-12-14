@@ -52,9 +52,26 @@ function settingsForm(a, csrf) {
     <label class="check"><input type="checkbox" name="vat" value="1"${a && a.vat ? " checked" : ""} /> 광고비에 부가세 10% 더해 계산</label>
     <label class="check"><input type="checkbox" name="managed" value="1"${!a || a.managed ? " checked" : ""} /> 매일 아침 분석 (끄면 자동 실행에서 빠짐)</label>
     <label>메모<input type="text" name="memo" value="${v("memo", "")}" maxlength="500" /></label>
-    <div class="ads-row"><button class="btn btn-primary btn-sm">${a ? "저장" : "계정 추가"}</button>
+    <div class="ads-row"><button class="btn btn-primary btn-sm">${a ? "저장" : "계정 추가 · 연결 초대"}</button>
       ${a ? `<span class="ads-small ads-muted">${esc(id)}</span>` : ""}</div>
   </form>`;
+}
+
+// 관리자 계정과의 연결 상태: 연결됐으면 배지만, 아니면 왜 분석이 안 되는지와 [연결 초대 보내기]
+function linkBadge(links, a) {
+  if (!links) return "";
+  const st = links.get(G.digits(a.customer_id)) || "NONE";
+  return ` <span class="badge ${st === "ACTIVE" ? "badge-ok" : "badge-muted"}">${esc(G.LINK_KO[st] || st)}</span>`;
+}
+function linkHelp(links, a, csrf) {
+  if (!links) return "";
+  const st = links.get(G.digits(a.customer_id)) || "NONE";
+  if (st === "ACTIVE") return "";
+  if (st === "PENDING") return `<p class="panel-hint">광고주가 연결 초대를 아직 수락하지 않았습니다. 광고주가 구글 광고 → 관리자 → 액세스 및 보안 → 관리자 탭에서 수락하면 다음 아침부터 분석합니다.</p>`;
+  const cid = esc(G.digits(a.customer_id));
+  return `<div class="ads-row"><span class="panel-hint">${st === "NONE" ? "관리자 계정에 아직 연결되지 않은 계정입니다." : `${esc(G.LINK_KO[st] || st)} 상태라 분석하지 못합니다.`}</span>
+    <form method="post" action="${HERE}/account/${cid}/invite" class="inline-form"><input type="hidden" name="_csrf" value="${esc(csrf)}" />
+    <button class="btn btn-ghost btn-xs">연결 초대 보내기</button></form></div>`;
 }
 
 function proposalRows(a, report, applied) {
@@ -124,6 +141,9 @@ export async function superGads(ctx) {
   const env = await withStoredKeys(ctx.env, db, db);
   const accounts = await G.listAccounts(db);
   const missing = G.missingKeys(env);
+  // 관리자 계정 연결 상태 (연결됨 · 광고주 수락 대기 …). 읽지 못하면 표시만 빼고 화면은 그대로 연다.
+  let links = null;
+  if (accounts.length && !missing.length) links = await G.clientLinks(env).catch(() => null);
   const blocks = [];
   for (const a of accounts) {
     const [report, actions] = await Promise.all([G.getReport(db, a.customer_id), G.listActions(db, a.customer_id)]);
@@ -131,7 +151,8 @@ export async function superGads(ctx) {
       ? new Date(Date.parse(report.generatedAt) - 86400000).toISOString() : "");
     blocks.push(`<section class="panel" id="g-${esc(G.digits(a.customer_id))}">
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || G.dashed(a.customer_id))} <span class="badge badge-muted">${esc(G.dashed(a.customer_id))}</span>
-        ${a.managed ? "" : `<span class="badge badge-muted">분석 꺼짐</span>`}</h2></div>
+        ${a.managed ? "" : `<span class="badge badge-muted">분석 꺼짐</span>`}${linkBadge(links, a)}</h2></div>
+      ${linkHelp(links, a, csrf)}
       ${reportBlock(a, report, applied)}
       ${historyRows(a, actions, csrf)}
       <details class="ads-diag"><summary>계정 설정</summary>${settingsForm(a, csrf)}
@@ -148,13 +169,13 @@ export async function superGads(ctx) {
   const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">구글 연결 <span class="badge ${missing.length ? "badge-muted" : "badge-ok"}">${missing.length ? "열쇠 없음" : "열쇠 있음"}</span></h2>
     ${missing.length ? `<p class="panel-hint">적용 버튼을 쓰려면 <a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 구글 열쇠를 넣어 주세요: ${missing.map((k) => `<code>${esc(k)}</code>`).join(" ")}.
       관리자 계정 번호(<code>GOOGLE_ADS_LOGIN_CUSTOMER_ID</code>)도 함께 넣습니다. 개발자 토큰은 구글이 없앤 값이라 비워 둡니다. 받는 방법은 revate 저장소 <code>googleads/README.md</code> 에 있습니다.</p>`
-      : `<p class="panel-hint">열쇠가 있습니다. 구글 클라우드 프로젝트가 아직 <b>테스트</b> 단계면 테스트 계정만 바뀝니다. 실제 계정은 'Explorer' 이상이 필요합니다.</p>`}
+      : `<p class="panel-hint">열쇠가 있습니다. 구글 클라우드 프로젝트가 아직 <b>테스트</b> 단계면 테스트 계정만 바뀝니다. 실제 계정은 'Explorer' 이상, 광고주 연결 초대는 'Basic' 이상이 필요합니다.</p>`}
     <div class="ads-row"><button type="button" class="btn btn-ghost btn-sm" data-gads-check>연결 확인</button>
       <span class="ads-small ads-muted">구글에 로그인해 보고, 관리자 계정에 연결된 광고주 목록을 불러옵니다. 아무것도 바꾸지 않습니다.</span></div>
     <div data-gads-check-out aria-live="polite"></div>
   </section>`;
   const addPanel = `<details class="panel panel-fold" id="gads-add"${accounts.length ? "" : " open"}><summary class="panel-title">구글 계정 추가</summary>
-    <p class="panel-hint">대행사 관리자 계정(MCC)에 연결된 광고 계정의 <b>고객 ID</b>를 넣습니다. 위 <b>연결 확인</b>을 누르면 목록에서 골라 채울 수 있습니다. 다음 아침 자동 실행부터 분석해 제안을 올립니다.</p>
+    <p class="panel-hint">광고주의 <b>고객 ID</b>(광고 계정 오른쪽 위 10자리)와 마진율만 넣으면 됩니다. 관리자 계정(MCC)에 아직 없는 계정이면 <b>연결 초대를 자동으로 보내고</b>, 광고주가 수락하면 다음 아침 자동 실행부터 분석해 제안을 올립니다. 이미 연결된 계정은 위 <b>연결 확인</b>을 눌러 목록에서 골라 채울 수 있습니다.</p>
     ${settingsForm(null, csrf)}</details>`;
   const body = `<section class="dash dash-shell ads"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">구글 광고</h1>
@@ -180,8 +201,22 @@ export async function superGadsAdd(ctx) {
   const login = G.digits((await withStoredKeys(ctx.env, db, db)).GOOGLE_ADS_LOGIN_CUSTOMER_ID);
   if (login && login === cid) return back(HERE, "이 번호는 관리자 계정(MCC)입니다. 그 아래의 광고 계정 번호를 넣어 주세요.", true);
   await G.saveAccount(db, cid, G.normalizeAccount((k) => form.get(k)));
-  await audit(ctx, "구글광고계정추가", `고객 ID ${G.dashed(cid)}`);
-  return back(`${HERE}#g-${cid}`, "추가했습니다. 다음 아침 자동 실행부터 분석합니다.");
+  const link = await G.connectClient(await withStoredKeys(ctx.env, db, db), cid)
+    .catch((e) => ({ state: "FAILED", text: `연결 초대를 보내지 못했습니다: ${G.hintOf(e)}` }));
+  await audit(ctx, "구글광고계정추가", `고객 ID ${G.dashed(cid)} · 연결 ${link.state}`);
+  return back(`${HERE}#g-${cid}`, `추가했습니다. ${link.text}`, link.state === "FAILED");
+}
+
+// [연결 초대 보내기]: 등록해 둔 계정에 관리자 계정 연결 초대를 (다시) 보낸다
+export async function superGadsInvite(ctx) {
+  const { db } = ctx;
+  const a = await G.getAccount(db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const { withStoredKeys } = await import("./keys.js");
+  const link = await G.connectClient(await withStoredKeys(ctx.env, db, db), a.customer_id)
+    .catch((e) => ({ state: "FAILED", text: `연결 초대를 보내지 못했습니다: ${G.hintOf(e)}` }));
+  await audit(ctx, "구글광고연결초대", `고객 ID ${G.dashed(a.customer_id)} · ${link.state}`);
+  return back(`${HERE}#g-${a.customer_id}`, link.text, link.state === "FAILED" || link.state === "SKIPPED");
 }
 
 export async function superGadsSave(ctx) {

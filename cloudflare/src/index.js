@@ -202,6 +202,7 @@ export const GLOBAL = [
   ["POST", "/super/gads/check", gadsPages.superGadsCheck, "SUPERADMIN"],
   ["POST", "/super/gads/account/:id", gadsPages.superGadsSave, "SUPERADMIN"],
   ["POST", "/super/gads/account/:id/delete", gadsPages.superGadsDelete, "SUPERADMIN"],
+  ["POST", "/super/gads/account/:id/invite", gadsPages.superGadsInvite, "SUPERADMIN"],
   ["POST", "/super/gads/:id/apply", gadsPages.superGadsApply, "SUPERADMIN"],
   ["POST", "/super/gads/:id/undo/:aid", gadsPages.superGadsUndo, "SUPERADMIN"],
   ["GET", "/super/ads/export", ads.superAdsExport, "SUPERADMIN"],
