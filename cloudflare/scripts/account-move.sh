@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Cloudflare 계정 이전 (옛 계정 → 새 계정). GitHub Actions 의 '계정 이전' 이 부른다.
+#   prepare : 새 계정에 DB · 사진 보관함을 만들고 지금 데이터를 복사해 시험으로 올린다(크론 끔). 사이트는 그대로.
+#   cutover : (새벽) 옛 사이트를 점검 화면으로 → 마지막 데이터를 옮기고 → 새 계정에 크론까지 켜서 올린다.
+#   finish  : 네임서버 변경이 반영된 뒤, 새 계정 워커에 도메인을 붙인다.
+# 필요한 값: OLD_TOKEN OLD_ACCOUNT NEW_TOKEN NEW_ACCOUNT (값은 로그에 찍지 않는다)
+set -euo pipefail
+STEP="${1:?prepare|cutover|finish}"
+DB=seocho-db; BUCKET=seocho-media; WORKER=website
+HOST=xn--bb0bw4x46a2a173sv7g.kr; ZONE_NAME="방배카페골목.kr"
+W="npx --yes wrangler@4"
+say() { echo "▶ $*"; echo "- $*" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; }
+api() { local tok=$1; shift; curl -sS -H "Authorization: Bearer $tok" "$@"; }
+old() { CLOUDFLARE_API_TOKEN=$OLD_TOKEN CLOUDFLARE_ACCOUNT_ID=$OLD_ACCOUNT "$@"; }
+new() { CLOUDFLARE_API_TOKEN=$NEW_TOKEN CLOUDFLARE_ACCOUNT_ID=$NEW_ACCOUNT "$@"; }
+A=https://api.cloudflare.com/client/v4
+
+if [ -z "${NEW_TOKEN:-}" ] || [ -z "${NEW_ACCOUNT:-}" ]; then
+  say "새 계정 열쇠(CF_NEW_API_TOKEN · CF_NEW_ACCOUNT_ID)가 아직 없습니다. 넣은 뒤 다시 돌려 주세요."; exit 1
+fi
+new_db_id() { api "$NEW_TOKEN" "$A/accounts/$NEW_ACCOUNT/d1/database?name=$DB" | jq -r --arg n "$DB" '[.result[]?|select(.name==$n)][0].uuid // empty'; }
+
+fresh_db() {   # 새 계정 DB 를 비우고 새로 만든다 (리허설을 몇 번 돌려도 같은 결과)
+  if [ -n "$(new_db_id)" ]; then new $W d1 delete "$DB" -y >/dev/null; fi
+  new $W d1 create "$DB" >/dev/null
+  NEW_DB=$(new_db_id); [ -n "$NEW_DB" ] || { say "새 DB 를 만들지 못했습니다"; exit 1; }
+}
+copy_db() {
+  old $W d1 export "$DB" --remote --output=/tmp/dump.sql >/dev/null
+  say "옛 DB 내보내기: $(du -h /tmp/dump.sql | cut -f1)"
+  new $W d1 execute "$DB" --remote --yes --file=/tmp/dump.sql >/dev/null
+  local a b
+  a=$(old $W d1 execute "$DB" --remote --json --command "SELECT (SELECT COUNT(*) FROM associations) a,(SELECT COUNT(*) FROM users) u,(SELECT COUNT(*) FROM powerlink_ads) p" | jq -c '.[0].results[0]')
+  b=$(new $W d1 execute "$DB" --remote --json --command "SELECT (SELECT COUNT(*) FROM associations) a,(SELECT COUNT(*) FROM users) u,(SELECT COUNT(*) FROM powerlink_ads) p" | jq -c '.[0].results[0]')
+  say "줄 수 대조 (옛 $a / 새 $b)"
+  [ "$a" = "$b" ] || { say "줄 수가 다릅니다. 멈춥니다."; exit 1; }
+}
+copy_r2() {   # 새 쪽에 없는 것만 복사 (여러 번 돌려도 된다)
+  new $W r2 bucket create "$BUCKET" >/dev/null 2>&1 || true
+  list() { local tok=$1 acc=$2 cur="" ; while :; do
+      r=$(api "$tok" "$A/accounts/$acc/r2/buckets/$BUCKET/objects?per_page=1000${cur:+&cursor=$cur}")
+      echo "$r" | jq -r '.result[]?.key'
+      cur=$(echo "$r" | jq -r '.result_info.cursor // empty'); [ -n "$cur" ] && [ "$(echo "$r" | jq -r '.result_info.is_truncated')" = true ] || break; done; }
+  list "$OLD_TOKEN" "$OLD_ACCOUNT" | sort > /tmp/old.keys
+  list "$NEW_TOKEN" "$NEW_ACCOUNT" | sort > /tmp/new.keys
+  comm -23 /tmp/old.keys /tmp/new.keys > /tmp/todo.keys
+  local n=0 fail=0
+  while IFS= read -r k; do
+    e=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe="/"))' "$k")
+    ct=$(api "$OLD_TOKEN" -o /tmp/obj -w '%{content_type}' "$A/accounts/$OLD_ACCOUNT/r2/buckets/$BUCKET/objects/$e")
+    if api "$NEW_TOKEN" -f -X PUT -H "content-type: ${ct:-application/octet-stream}" --data-binary @/tmp/obj "$A/accounts/$NEW_ACCOUNT/r2/buckets/$BUCKET/objects/$e" >/dev/null; then n=$((n+1)); else fail=$((fail+1)); fi
+  done < /tmp/todo.keys
+  say "사진 보관함: 옛 $(wc -l </tmp/old.keys)개 중 이번에 $n개 복사, 실패 $fail개"
+  [ "$fail" = 0 ] || exit 1
+}
+config() {   # $1=db id  $2=crons(on|off)  $3=maintenance(0|1)  → /tmp/w.toml
+  python3 - "$@" <<'PY'
+import re,sys
+db,crons,maint=sys.argv[1:4]
+s=open('wrangler.toml',encoding='utf-8').read()
+s=re.sub(r'database_id = "[^"]*"', f'database_id = "{db}"', s)
+if crons=='off': s=re.sub(r'^crons = \[.*$', 'crons = []', s, flags=re.M)
+s=re.sub(r'^PUBLIC_ORIGIN = .*$', 'PUBLIC_ORIGIN = "https://xn--bb0bw4x46a2a173sv7g.kr"', s, flags=re.M)
+if maint=='1': s=s.replace('[vars]\n','[vars]\nMAINTENANCE = "1"\n',1)
+s=s.replace('main = "cloudflare/src/index.js"','main = "'+__import__('os').getcwd()+'/cloudflare/src/index.js"').replace('directory = "./cloudflare/public"','directory = "'+__import__('os').getcwd()+'/cloudflare/public"')
+open('/tmp/w.toml','w',encoding='utf-8').write(s)
+PY
+}
+attach_domain() {
+  z=$(api "$NEW_TOKEN" "$A/zones?name=$HOST" | jq -r '.result[0]|"\(.id) \(.status)"')
+  set -- $z
+  [ "${2:-}" = active ] || { say "새 계정의 $ZONE_NAME 가 아직 '${2:-없음}' 상태입니다(네임서버 반영 대기). 반영되면 finish 를 돌려 주세요."; return 0; }
+  api "$NEW_TOKEN" -X PUT -H 'content-type: application/json' "$A/accounts/$NEW_ACCOUNT/workers/domains" \
+    -d "{\"hostname\":\"$HOST\",\"service\":\"$WORKER\",\"zone_id\":\"$1\",\"environment\":\"production\"}" | jq -c '{success, errors}'
+  say "새 계정 워커에 $ZONE_NAME 연결"
+}
+need_secrets() {
+  have=$(api "$NEW_TOKEN" "$A/accounts/$NEW_ACCOUNT/workers/scripts/$WORKER/secrets" | jq -r '[.result[]?.name]|join(" ")')
+  miss=""; for k in SESSION_SECRET SIGN_PRIVATE_KEY ALIGO_API_KEY ALIGO_USER_ID ALIGO_SENDER ALIGO_SENDER_KEY KAKAO_REST_KEY NAVER_SEARCH_ID NAVER_SEARCH_SECRET; do
+    case " $have " in *" $k "*) ;; *) miss="$miss $k";; esac; done
+  echo "$miss"
+}
+
+case "$STEP" in
+  prepare)
+    fresh_db; copy_db; copy_r2
+    config "$NEW_DB" off 0; new $W deploy --config /tmp/w.toml >/dev/null
+    say "새 계정에 시험으로 올렸습니다(정기 작업 꺼짐, 도메인 없음). 옛 사이트는 그대로입니다."
+    say "새 워커에 아직 없는 비밀값:$(need_secrets)" ;;
+  cutover)
+    m=$(need_secrets); [ -z "$m" ] || { say "새 워커에 비밀값이 빠져 있어 시작하지 않습니다:$m"; exit 1; }
+    OLD_DB=$(api "$OLD_TOKEN" "$A/accounts/$OLD_ACCOUNT/d1/database?name=$DB" | jq -r --arg n "$DB" '[.result[]?|select(.name==$n)][0].uuid')
+    config "$OLD_DB" off 1; old $W deploy --config /tmp/w.toml >/dev/null
+    say "옛 사이트를 점검 화면으로 바꿨습니다(정기 작업도 멈춤)."
+    sleep 60   # 돌던 작업이 끝나게
+    fresh_db; copy_db; copy_r2
+    config "$NEW_DB" on 0; new $W deploy --config /tmp/w.toml >/dev/null
+    say "새 계정에 올렸습니다(정기 작업 켜짐). 새 DB 번호: $NEW_DB"
+    attach_domain
+    say "이제 도메인 산 곳에서 네임서버를 새 계정 것으로 바꿔 주세요." ;;
+  finish) attach_domain ;;
+esac
