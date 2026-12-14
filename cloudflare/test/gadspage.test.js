@@ -97,3 +97,18 @@ test("연결 확인 버튼 · 열쇠가 없으면 그렇게 알려 줌 · 아침
   assert.ok(warn.includes("시험&lt;b&gt;"));
   assert.ok(!/—/.test(warn.replace(/<script[\s\S]*?<\/script>/g, "")));
 });
+
+test("계정 추가는 열쇠가 없으면 초대 없이 저장만 하고 알려 줌 · 연결 초대 버튼 경로", async () => {
+  const add = await post("/super/gads/account", { customer_id: "222-333-4444", name: "초대몰", margin: "30" });
+  const loc = decodeURIComponent(add.headers.get("location"));
+  assert.doesNotMatch(loc, /err=1/);
+  assert.match(loc, /연결 초대는 보내지 못했습니다/);
+  const inv = decodeURIComponent((await post("/super/gads/account/2223334444/invite", {})).headers.get("location"));
+  assert.match(inv, /err=1/);
+  assert.match(inv, /열쇠/);
+  assert.match(decodeURIComponent((await post("/super/gads/account/9999999999/invite", {})).headers.get("location")), /없는 계정/);
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(page, /계정 추가 · 연결 초대/);
+  assert.ok(!/—/.test(page.replace(/<script[\s\S]*?<\/script>/g, "")));
+  await post("/super/gads/account/2223334444/delete", {});
+});

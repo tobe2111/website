@@ -84,6 +84,14 @@ const HINTS = {
   invalid_client: "구글 OAuth 클라이언트 ID 또는 보안 비밀이 틀렸습니다.",
   RESOURCE_EXHAUSTED: "구글 API 호출 한도를 넘었습니다. 잠시 뒤 다시 해 주세요.",
   DUPLICATE_RESOURCE: "같은 제외 키워드가 이미 있습니다.",
+  ALREADY_INVITED_BY_THIS_MANAGER: "이미 연결 초대를 보냈습니다. 광고주가 수락하면 연결됩니다.",
+  ALREADY_MANAGED_BY_THIS_MANAGER: "이미 이 관리자 계정에 연결된 광고 계정입니다.",
+  ALREADY_MANAGED_IN_HIERARCHY: "이미 관리자 계정 아래(하위 관리자 계정 안)에 연결된 광고 계정입니다.",
+  TOO_MANY_MANAGERS: "이 광고 계정에 연결된 관리자 계정이 너무 많습니다. 광고주가 안 쓰는 관리자 연결을 먼저 끊어야 합니다.",
+  TOO_MANY_INVITES: "연결 초대를 너무 많이 보냈습니다. 잠시 뒤 다시 해 주세요.",
+  CLIENT_HAS_NO_ADMIN_USER: "이 광고 계정에 관리자 권한 사용자가 없어 초대를 받을 수 없습니다.",
+  CUSTOMER_NOT_FOUND: "구글에서 이 고객 ID 를 찾지 못했습니다. 숫자 10자리를 다시 확인해 주세요.",
+  INVALID_CUSTOMER_ID: "구글에서 이 고객 ID 를 찾지 못했습니다. 숫자 10자리를 다시 확인해 주세요.",
 };
 export const hintOf = (e) => HINTS[e && e.code] || (e && e.message ? String(e.message).slice(0, 200) : "구글 광고 API 오류");
 
@@ -422,7 +430,11 @@ export async function handleGadsApi({ env, db, path, method, request, readJson, 
   if (path === "/ads/api/gads/accounts") {
     if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const rows = await listAccounts(db);
-    return jres({ accounts: rows.map((a) => ({ customerId: dashed(a.customer_id), name: a.name, managed: !!a.managed, settings: settingsOut(a) })) });
+    // 연결 초대를 보냈지만 광고주가 아직 수락하지 않은 계정은 분석에서 뺀다 (구글이 권한 없음으로 거절해 매일 실패로 보이지 않게)
+    let links = null;
+    try { const { withStoredKeys } = await import("./keys.js"); links = await clientLinks(await withStoredKeys(env, db, db)); } catch { links = null; }
+    return jres({ accounts: rows.map((a) => ({ customerId: dashed(a.customer_id), name: a.name,
+      managed: !!a.managed && !linkBlocked(links, a.customer_id), link: links ? (links.get(digits(a.customer_id)) || "NONE") : "", settings: settingsOut(a) })) });
   }
   if (path === "/ads/api/gads/credentials") {
     // 운영사 콘솔 '열쇠 칸'의 구글 열쇠, GitHub 에 또 넣지 않아도 되게. 꺼낼 때마다 기록을 남김 (값은 남기지 않음)
@@ -495,6 +507,58 @@ export async function checkConnection(env, db, opts = {}) {
   return { ok: true, steps, children };
 }
 
+// ---------- 광고주 연결 (관리자 계정 → 광고 계정 '관리 요청') ----------
+// 콘솔에서 고객 ID 만 넣으면 관리자 계정이 그 광고 계정에 연결 초대를 보낸다. 광고주가 구글 광고에서 수락하면 연결된다.
+// 구글 광고 API 접근 단계가 'Explorer' 면 계정 연결이 막혀 있고 'Basic' 부터 된다.
+export const LINK_KO = { ACTIVE: "연결됨", PENDING: "광고주 수락 대기", REFUSED: "광고주가 거절함", CANCELED: "초대 취소됨", INACTIVE: "연결 끊김", NONE: "관리자 계정에 없음" };
+const LINK_RANK = { ACTIVE: 5, PENDING: 4, INACTIVE: 3, REFUSED: 2, CANCELED: 1 };
+// 관리자 계정의 연결 기록 → Map(고객 ID → 상태). 같은 계정에 기록이 여러 줄이면(취소 뒤 다시 초대 등) 가장 앞선 상태로.
+export async function clientLinks(env, opts = {}) {
+  const login = digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID);
+  if (!login || !googleAdsReady(env)) return null;
+  const rows = await gaql(env, login, "SELECT customer_client_link.client_customer, customer_client_link.status FROM customer_client_link", opts);
+  const map = new Map();
+  for (const r of rows) {
+    const l = r.customerClientLink || {};
+    const id = digits(str(l.clientCustomer).split("/").pop());
+    const st = str(l.status);
+    if (id.length !== 10 || !LINK_RANK[st]) continue;
+    if (!map.has(id) || LINK_RANK[st] > LINK_RANK[map.get(id)]) map.set(id, st);
+  }
+  return map;
+}
+// 분석에서 뺄 계정: 연결 기록이 있는데 '연결됨'이 아닌 것 (기록이 아예 없으면 하위 관리자 계정 아래일 수 있어 그대로 둠)
+export const linkBlocked = (links, cid) => !!(links && links.has(digits(cid)) && links.get(digits(cid)) !== "ACTIVE");
+
+export async function inviteClient(env, cid, opts = {}) {
+  const login = digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID);
+  if (!googleAdsReady(env)) return { error: `구글 열쇠가 없습니다 (${missingKeys(env).join(", ")}).` };
+  if (!login) return { error: "관리자 계정 번호(GOOGLE_ADS_LOGIN_CUSTOMER_ID)가 없어 초대를 보낼 수 없습니다." };
+  if (!validCid(cid) || digits(cid) === login) return { error: "광고 계정 고객 ID 가 올바르지 않습니다." };
+  try {
+    const res = await gadsCall(env, "POST", `customers/${login}/customerClientLinks:mutate`,
+      { operation: { create: { clientCustomer: `customers/${digits(cid)}`, status: "PENDING" } } }, opts);
+    return { ok: true, resource: str((res.result || {}).resourceName) };
+  } catch (e) { return { error: hintOf(e), code: e.code || "" }; }
+}
+
+// 콘솔의 [계정 추가] · [연결 초대 보내기]: 이미 연결됐으면 그대로, 아니면 초대를 보낸다.
+// 돌려주는 state: ACTIVE(이미 연결) · PENDING(이미 초대함) · INVITED(방금 보냄) · SKIPPED(열쇠 없음) · FAILED
+const ACCEPT_HOW = "광고주 쪽 구글 광고 관리자에게 메일이 가고, 광고주가 구글 광고 → 관리자 → 액세스 및 보안 → 관리자 탭에서 수락하면 연결됩니다.";
+export async function connectClient(env, cid, opts = {}) {
+  if (!googleAdsReady(env) || !digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID))
+    return { state: "SKIPPED", text: "구글 열쇠 또는 관리자 계정 번호가 없어 연결 초대는 보내지 못했습니다. 열쇠를 넣은 뒤 계정 줄의 [연결 초대 보내기]를 눌러 주세요." };
+  let st = "";
+  try { const links = await clientLinks(env, opts); st = (links && links.get(digits(cid))) || ""; } catch { st = ""; }
+  if (st === "ACTIVE") return { state: "ACTIVE", text: "이미 관리자 계정에 연결된 계정이라 다음 아침부터 분석합니다." };
+  if (st === "PENDING") return { state: "PENDING", text: `연결 초대는 이미 보냈습니다. ${ACCEPT_HOW} 수락 뒤 다음 아침부터 분석합니다.` };
+  const r = await inviteClient(env, cid, opts);
+  if (r.ok) return { state: "INVITED", text: `광고주에게 연결 초대를 보냈습니다. ${ACCEPT_HOW} 수락 뒤 다음 아침부터 분석합니다.` };
+  if (["ALREADY_MANAGED_BY_THIS_MANAGER", "ALREADY_MANAGED_IN_HIERARCHY"].includes(r.code)) return { state: "ACTIVE", text: "이미 관리자 계정에 연결된 계정이라 다음 아침부터 분석합니다." };
+  if (r.code === "ALREADY_INVITED_BY_THIS_MANAGER") return { state: "PENDING", text: `연결 초대는 이미 보냈습니다. ${ACCEPT_HOW}` };
+  return { state: "FAILED", text: `연결 초대를 보내지 못했습니다: ${r.error}` };
+}
+
 // ---------- 매일 아침 분석이 멈추면 알림 ----------
 // 갱신 토큰은 구글 비밀번호를 바꾸거나 권한을 거두면 조용히 끊긴다. 그러면 7:40 분석이 실패해도 아무도 모른다.
 // 하루 한 번(09:30 KST 뒤), 분석 대상 계정이 있을 때만: 로그인을 직접 시험하고, 오늘 리포트가 안 온 계정을 센다.
@@ -519,8 +583,11 @@ export async function watchGads(env, now = Date.now(), send = null, opts = {}) {
       try { await accessToken(env2, { ...opts, fresh: true }); }
       catch (e) { out.problems.push(`구글 연결이 끊겼습니다: ${hintOf(e)}`); }
     }
+    let links = null;
+    if (!out.problems.length) { try { links = await clientLinks(env2, opts); } catch { links = null; } }
     const stale = [];
     for (const a of accounts) {
+      if (linkBlocked(links, a.customer_id)) continue;     // 광고주 수락 전이면 리포트가 안 오는 게 정상
       const added = Date.parse(String(a.created_at || "").replace(" ", "T") + "Z");
       if (Number.isFinite(added) && now - added < STALE_HOURS * 3600 * 1000) continue;   // 어제 넣은 계정은 내일부터
       const rep = await getReport(db, a.customer_id);
