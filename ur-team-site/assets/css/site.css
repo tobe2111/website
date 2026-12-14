@@ -4722,12 +4722,13 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
    제목 | 움직이는 그림 | 소개 → 넓은 업로드 칸 → 01 · 02 · 03. 모서리 각지게, 장식 없이 */
 .pqh { padding: calc(var(--hd) + clamp(20px, 3.4vw, 48px)) 0 clamp(40px, 5vw, 64px); background: #fff; }
 .pqh__top { display: grid; grid-template-columns: auto 240px minmax(0, 1fr); gap: 32px; align-items: end; margin-top: 8px; }
-.pqh__h { margin: 0; font-size: clamp(40px, 5vw, 64px); line-height: 1.06; font-weight: 800; letter-spacing: -.045em; color: var(--ink); }
+.pqh__h { margin: 0; font-size: clamp(36px, 4.4vw, 58px); line-height: 1.12; font-weight: 700; letter-spacing: -.03em; color: var(--ink); }
 .pqh__ln { display: block; animation: pqhRise .7s var(--ease) both; }
 .pqh__ln--b { color: var(--accent); animation-delay: .1s; }
-.pqh__ln--k { margin-bottom: 14px; font-size: 15px; font-weight: 600; letter-spacing: 0; line-height: 1.4; color: var(--muted); }
-.pqh__lead { margin: 0 0 6px; font-size: 17px; line-height: 1.65; color: var(--ink-2); text-align: end; word-break: keep-all; animation: pqhUp .7s .2s var(--ease) both; }
-.pqh__lead-k { display: block; margin-bottom: 6px; font-size: 22px; font-weight: 800; letter-spacing: -.03em; line-height: 1.4; color: var(--ink); }
+.pqh__ln--k { margin-bottom: 14px; font-size: 15px; font-weight: 500; letter-spacing: 0; line-height: 1.4; color: var(--muted); }
+.pqh__lead { margin: 0 0 6px; font-size: 16px; line-height: 1.65; color: var(--muted); text-align: end; word-break: keep-all; animation: pqhUp .7s .2s var(--ease) both; }
+.pqh__lead-k { display: block; margin-bottom: 10px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; line-height: 1.4; color: var(--ink); }
+.pqh__lead em { font-style: normal; font-weight: 700; color: var(--accent); }
 @keyframes pqhUp { from { opacity: 0; transform: translateY(14px); } }
 /* 제목은 처음부터 보이게(투명 → 불투명 없이 올라오기만): 휴대폰 첫 화면 측정(LCP)이 1.7초 늦어지던 원인 */
 @keyframes pqhRise { from { transform: translateY(14px); } }
