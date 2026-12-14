@@ -128,6 +128,9 @@ case "$STEP" in
     old $W d1 execute "$DB" --remote --yes --command "DELETE FROM settings WHERE key='move_secret'" >/dev/null
     say "새 워커에 아직 없는 비밀값:$(need_secrets)" ;;
   redirect)   # 옛 계정 워커를 "새 주소로 넘기기"만 하게 바꾼다 (DB 안 씀, 정기 작업 없음)
+    code=$(curl -s -o /tmp/app.html -w '%{http_code}' --max-time 30 "$NEW_ORIGIN/")
+    say "새 주소 확인: $NEW_ORIGIN → HTTP $code, 글자 $(wc -c </tmp/app.html)"
+    { [ "$code" = 200 ] || [ "$code" = 302 ] || [ "$code" = 301 ]; } && ! grep -q "잠시 점검 중" /tmp/app.html || { say "새 주소가 아직 제대로 열리지 않아 넘기기를 하지 않습니다."; exit 1; }
     slug=$(old $W d1 execute "$DB" --remote --json --command "SELECT slug FROM associations WHERE custom_domain='$HOST'" | jq -r '.[0].results[0].slug // empty')
     [ -n "$slug" ] || { say "개별 도메인 상인회를 찾지 못했습니다"; exit 1; }
     OLD_DB=$(api "$OLD_TOKEN" "$A/accounts/$OLD_ACCOUNT/d1/database?name=$DB" | jq -r --arg n "$DB" '[.result[]?|select(.name==$n)][0].uuid')

@@ -1,2 +1,2 @@
-cutover
+redirect
 1
