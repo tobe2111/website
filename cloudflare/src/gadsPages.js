@@ -15,6 +15,7 @@ const CSS = () => `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />`
 const SIDE = `<aside class="console-side"><nav>
   <a href="/super#s-home">고객사</a><a href="/super#s-sales">영업</a><a href="/super#s-money">알림톡·정산</a><a href="/super#s-settings">설정·보안</a>
   <span class="side-sep" aria-hidden="true"></span>
+  <a href="/super/channels">모든 매체 한눈에</a>
   <a href="/super/ads">광고 리포트</a>
   <a href="/super/gads" class="on" aria-current="page">구글 광고</a>
   <a href="/ads/tool" class="side-ext" target="_blank" rel="noopener">무료 분석 도구 ↗</a></nav></aside>`;

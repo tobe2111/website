@@ -16,6 +16,7 @@ import { resolveSessionSecret } from "./secrets.js";
 import * as ads from "./ads.js";
 import * as adsPages from "./adsPages.js";
 import * as gadsPages from "./gadsPages.js";
+import * as channelsPage from "./channelsPage.js";
 import * as adsTrack from "./adsTrack.js";
 import * as chat from "./chat.js";
 import * as chatPages from "./chatPages.js";
@@ -197,6 +198,7 @@ export const GLOBAL = [
   ["GET", "/super/sso", adsPages.adsSso],
   ["GET", "/super/ads", adsPages.superAds, "SUPERADMIN"],
   // 구글 광고: AI 제안을 운영사가 미리보기 → 적용 (googleAds.js)
+  ["GET", "/super/channels", channelsPage.superChannels, "SUPERADMIN"],
   ["GET", "/super/gads", gadsPages.superGads, "SUPERADMIN"],
   ["POST", "/super/gads/account", gadsPages.superGadsAdd, "SUPERADMIN"],
   ["POST", "/super/gads/check", gadsPages.superGadsCheck, "SUPERADMIN"],
