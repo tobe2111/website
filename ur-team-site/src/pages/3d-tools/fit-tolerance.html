@@ -1,0 +1,104 @@
+<!-- {"title": "무료 3D프린팅 공차 계산기 · 끼워맞춤 간격 · 시험 조각 STL", "name": "무료 끼워맞춤 공차 계산기", "description": "무료 3D프린팅 공차 계산기입니다. FDM · SLA · SLS 방식과 꽉 끼움 · 미끄럼 · 회전 맞춤을 고르면 축과 구멍 지름을 얼마로 모델링할지 알려 주고, 내 프린터에 맞는 간격을 찾는 시험 조각 STL도 만들어 줍니다.", "nav": "print3d", "image": "/assets/img/p3/tools/fit-tolerance.webp", "app": true, "keywords": ["3D프린팅 공차", "끼워맞춤 공차", "3D프린팅 간격", "공차 계산기", "압입 공차", "3D프린팅 조립 간격", "공차 테스트 STL", "무료 3D 도구"]} -->
+<section class="tl-top">
+  <div class="wrap">
+    <h1 class="h1">무료 3D프린팅 공차 · 끼워맞춤 계산기</h1>
+    <p class="lead">끼워맞춤 공차 계산기는 3D프린팅으로 축(핀)과 구멍을 끼울 때 구멍을 얼마나 크게 모델링해야 하는지 알려 주는 무료 3D프린팅 공차 계산기입니다. 3D프린팅 간격(틈)을 조립 방식에 맞게 정하고, 꽉 끼우는 압입 공차까지 계산합니다. 출력 방식과 맞춤 종류를 고르면 권장 간격을 계산하고, 단계별 구멍이 뚫린 시험 조각 STL을 만들어 내 프린터에 꼭 맞는 값을 찾게 해 줍니다.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl" data-more="fit">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop hidden>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.amf,.step,.stp,.iges,.igs">
+          <b>3D 파일을 여기에 끌어 놓거나 눌러서 고르세요</b>
+          <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF. 파일은 서버로 올라가지 않습니다.</span>
+        </label>
+        <form class="tl__gen" data-more-form>
+          <label>출력 방식<select name="proc"><option value="fdm" selected>FDM (필라멘트)</option><option value="sla">SLA (레진)</option><option value="sls">SLS · MJF (나일론)</option></select></label>
+          <label>맞춤 종류<select name="fit"><option value="press">꽉 끼움 (압입)</option><option value="slide" selected>미끄럼 (빼고 끼우기)</option><option value="turn">돌아감 (회전 축)</option><option value="loose">헐거움 (쉽게 빠짐)</option></select></label>
+          <label>축(핀) 지름 (mm)<input name="dia" type="number" value="8" min="1" max="200" step="0.1"></label>
+          <div class="tl__gen-wide tl__fit" data-fit-out aria-live="polite"></div>
+          <button type="button" class="btn btn--blue tl__gen-wide" data-fit-make>시험 조각 만들기</button>
+        </form>
+
+        <div class="tl__view"><canvas data-view aria-label="3D 모델 보기. 끌어서 돌리고, 휠로 확대합니다" role="img"></canvas><p class="tl__hint">끌어서 돌리기 · 휠로 확대</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">출력 방식과 지름을 고르면 바로 계산됩니다. '시험 조각 만들기'를 누르면 3D 모델이 나옵니다.</p>
+        <div class="tl__res" data-more-out hidden></div>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">부품 <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>모두 보기</button><button type="button" data-none>모두 끄기</button><button type="button" class="is-key" data-islands hidden>떨어진 조각으로 나누기</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">모델 정보</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>크기</dt><dd>시험 조각을 만들면 표시됩니다</dd></div></dl>
+        <h2 class="tl__h">내려받기</h2>
+        <div class="tl__form">
+          <label>바꿀 형식<select data-to><option value="stl" selected>STL (이진, 3D프린팅 표준)</option><option value="stla">STL (문자)</option><option value="obj">OBJ</option><option value="3mf">3MF (3D프린팅용, 압축됨)</option><option value="glb">GLB (웹 · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>부품<select data-each><option value="one">한 파일에 모두 담기</option><option value="each">부품마다 따로 (ZIP 하나로 묶음)</option></select></label>
+          <label>원본 단위<select data-scale><option value="1">mm (대부분의 STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>크기 (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>가장 긴 변 (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="파일을 열면 표시"></label></div>
+          <label>압축<select data-pack><option value="none">압축 안 함</option><option value="zip">ZIP으로 압축</option></select></label>
+          <label>분할 <small>(큰 파일을 나눠 받기)</small><select data-split><option value="0">나누지 않음</option><option value="10">10 MB 씩</option><option value="25">25 MB 씩</option><option value="50">50 MB 씩</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>내려받기</button>
+          <button type="button" class="btn btn--ghost" data-png>화면을 PNG로 저장</button>
+        </div>
+        <div class="tl__next">
+          <b>조립 부품, 공차까지 검토해 드립니다</b>
+          <p>끼워지는 부품은 출력 전에 맞물리는 곳의 간격을 함께 봅니다. 시제품 · 지그 · 케이스를 맡겨 보세요.</p>
+          <a class="btn btn--blue" href="/3d-printing/#quote">무료 출력 견적 받기</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-gen.js"></script>
+<script defer src="/assets/js/p3-more.js"></script><section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">3D프린팅 공차 정하는 방법</h2>
+    <ol class="tl__steps">
+      <li>'출력 방식'과 '맞춤 종류'를 고르고, 끼울 축(핀)의 지름을 넣습니다. 구멍을 몇 mm로 모델링하면 되는지 바로 나옵니다.</li>
+      <li>처음 쓰는 프린터 · 재료라면 '시험 조각 만들기'를 누릅니다. 구멍 지름이 조금씩 커지는 판과 기준 핀이 만들어집니다.</li>
+      <li>시험 조각을 뽑아 핀을 구멍마다 끼워 보고, 원하는 느낌이 나는 구멍 지름을 고릅니다. 잘린 모서리 옆이 가장 작은 구멍입니다.</li>
+      <li>고른 간격을 실제 모델에 적용합니다. 같은 프린터 · 재료라면 다음부터는 그 값을 그대로 쓰면 됩니다.</li>
+    </ol>
+    <h3 class="tl__h3">간격 정할 때 알아 둘 점</h3>
+    <ul class="tl__notes">
+      <li>FDM은 구멍이 실제보다 작게, 축은 조금 크게 나오는 편이라 간격을 넉넉히 둡니다(미끄럼 맞춤 0.2~0.3 mm).</li>
+      <li>SLA 레진은 정밀해서 간격이 작아도 됩니다. 다만 굳으며 살짝 줄어들 수 있어 시험 조각으로 확인하세요.</li>
+      <li>세로로 세워 뽑은 구멍이 가장 둥글게 나옵니다. 눕혀 뽑은 구멍은 위쪽이 처져 더 빡빡할 수 있습니다.</li>
+      <li>베어링 · 자석처럼 정해진 부품을 넣을 때는 부품 실측 지름을 기준으로 넣으세요.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>3D프린팅 공차는 보통 얼마로 하나요?</summary><div class="acc__body"><p>흔히 쓰는 출발점은 지름 차이(구멍 − 축) 기준으로 FDM 미끄럼 맞춤 0.2~0.3 mm, 꽉 끼움 0.05~0.15 mm, 회전 0.3~0.5 mm 입니다. SLA 레진은 그 절반 정도, SLS 나일론은 FDM과 비슷합니다. 프린터 · 재료마다 달라서 시험 조각으로 한 번 확인하는 것이 가장 정확합니다.</p></div></details>
+      <details><summary><span class="l">Q2</span>공차 계산은 어디서 무료로 할 수 있나요?</summary><div class="acc__body"><p>유어팀(ur-team.com)의 무료 '끼워맞춤 공차 계산기'에서 설치 · 회원가입 없이 바로 계산하고, 시험 조각 STL 까지 받을 수 있습니다.</p></div></details>
+      <details><summary><span class="l">Q3</span>지름 차이와 한쪽 간격은 무엇이 다른가요?</summary><div class="acc__body"><p>지름 차이는 구멍 지름에서 축 지름을 뺀 값이고, 한쪽 간격은 그 절반(축 둘레 한쪽의 빈틈)입니다. CAD 에서 '오프셋'으로 넣을 때는 한쪽 간격을 씁니다. 이 계산기는 둘 다 보여 줍니다.</p></div></details>
+      <details><summary><span class="l">Q4</span>시험 조각에는 무엇이 들어 있나요?</summary><div class="acc__body"><p>구멍 지름을 조금씩 키운 판 하나(구멍 7개)와 기준 지름의 핀 하나입니다. 판의 잘린 모서리 쪽이 가장 작은 구멍이고, 오른쪽으로 갈수록 커집니다. 각 구멍 지름은 내려받은 부품 이름에도 적혀 있습니다.</p></div></details>
+      <details><summary><span class="l">Q5</span>조립되는 부품을 맡길 수 있나요?</summary><div class="acc__body"><p>네. 끼워지는 부품은 유어팀이 출력 전에 공차를 함께 검토합니다. '무료 출력 견적 받기'로 모델을 보내 주시면 맞물리는 곳을 확인하고 필요한 간격을 알려 드립니다.</p></div></details>
+      <details><summary><span class="l">Q6</span>정말 무료인가요? 횟수 제한은요?</summary><div class="acc__body"><p>네. 회원가입 · 결제 없이 횟수 제한 없이 무료입니다. 만든 파일은 개인 · 상업용 모두 자유롭게 쓰셔도 됩니다.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">다른 무료 3D 도구</h2>
+    <ul class="tl__links"><li><a href="/3d-tools/stl-split/">무료 큰 모델 나눠 자르기</a></li><li><a href="/3d-tools/stl-reduce/">무료 3D 파일 용량 줄이기</a></li><li><a href="/3d-tools/logo-to-3d/">무료 로고 3D 변환 (명판 · 도장 · 쿠키 틀)</a></li><li><a href="/3d-tools/qr-keychain/">무료 QR코드 키링 만들기</a></li><li><a href="/3d-tools/print-time/">무료 3D프린팅 출력 시간 계산기</a></li><li><a href="/3d-tools/stl-repair/">무료 STL 자동 수리</a></li><li><a href="/3d-tools/stl-check/">무료 STL 오류 검사</a></li><li><a href="/3d-tools/stl-resize/">무료 STL 크기 조절</a></li><li><a href="/3d-tools/print-weight/">무료 3D프린팅 무게 계산기</a></li><li><a href="/3d-tools/filament-calculator/">무료 필라멘트 계산기</a></li><li><a href="/3d-tools/keychain-maker/">무료 키링 · 명판 만들기</a></li><li><a href="/3d-tools/lithophane/">무료 사진 리토판 만들기</a></li></ul>
+    <ul class="tl__links"><li><a href="/3d-tools/">무료 3D 도구 모음</a></li><li><a href="/3d-converter/">무료 3D 파일 변환기</a></li><li><a href="/3d-viewer/">무료 3D 뷰어</a></li><li><a href="/3d-viewer/step/">STEP 뷰어</a></li><li><a href="/3d-converter/split-zip/">3D 파일 분할 압축</a></li><li><a href="/3d-printing/price/">3D프린팅 가격 · 즉시 견적</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">만든 모델, 유어팀이 그대로 출력해 드립니다</h2>
+    <p class="lead">출력 전에 모델 파일을 먼저 검토해 문제점을 알려 드리고, FDM · SLA 장비 62대로 출력합니다. 견적은 무료이고, 실제로 쓰인 재료 무게로 산정합니다.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/3d-printing/#quote">무료 출력 견적 받기</a><a class="btn btn--ghost btn--lg" href="/3d-printing/">3D프린팅 제작 보기</a></div>
+  </div>
+</section>

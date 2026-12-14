@@ -1,0 +1,107 @@
+<!-- {"title": "무료 QR코드 키링 만들기 · QR 3D 프린팅 STL 생성기", "name": "무료 QR코드 키링 만들기", "description": "무료 QR코드 키링 만들기 도구입니다. 주소 · 와이파이 · 연락처 · 글자를 넣으면 휴대폰으로 읽히는 QR코드 키링 · 명판 3D 모델(STL)을 바로 만들어 줍니다. 설치 · 가입 없이 무료, 2색 출력까지 맡길 수 있습니다.", "nav": "print3d", "image": "/assets/img/p3/tools/qr-keychain.webp", "app": true, "keywords": ["QR코드 키링", "QR코드 3D프린팅", "QR 키링 만들기", "QR코드 STL", "QR 명판 제작", "매장 QR 명판", "굿즈 키링 제작", "무료 3D 도구"]} -->
+<section class="tl-top">
+  <div class="wrap">
+    <h1 class="h1">무료 QR코드 키링 만들기</h1>
+    <p class="lead">QR코드 키링 만들기는 주소 · 글자를 넣으면 휴대폰 카메라로 읽히는 QR코드가 튀어나온 3D 키링 · 명판 모델(STL)을 만들어 주는 무료 도구입니다. QR코드는 국제 표준(오류 정정 M 등급) 그대로 만들고, 판 크기 · 두께 · 아래 글자를 정할 수 있습니다. QR 키링 만들기부터 QR코드 STL 내려받기, QR코드 3D프린팅 · 매장용 QR 명판 제작까지 한 곳에서 됩니다.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl" data-more="qr">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop hidden>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.amf,.step,.stp,.iges,.igs">
+          <b>3D 파일을 여기에 끌어 놓거나 눌러서 고르세요</b>
+          <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF. 파일은 서버로 올라가지 않습니다.</span>
+        </label>
+        <form class="tl__gen" data-more-form>
+          <label class="tl__gen-wide">QR에 담을 주소 · 글자<input name="text" value="https://ur-team.com" maxlength="300" autocomplete="off"></label>
+          <label>모양<select name="shape"><option value="key" selected>키링 (고리 구멍)</option><option value="plate">명판 (구멍 없음)</option></select></label>
+          <label>가로 크기 (mm)<input name="size" type="number" value="40" min="20" max="120"></label>
+          <label>아래 글자 (선택)<input name="label" value="" maxlength="20" placeholder="예: 메뉴 보기"></label>
+          <label>판 두께 (mm)<input name="base" type="number" value="2.4" min="1.2" max="6" step="0.2"></label>
+          <label>QR 두께 (mm)<input name="raise" type="number" value="1" min="0.4" max="3" step="0.2"></label>
+          <button class="btn btn--blue">만들기</button>
+        </form>
+
+        <div class="tl__view"><canvas data-view aria-label="3D 모델 보기. 끌어서 돌리고, 휠로 확대합니다" role="img"></canvas><p class="tl__hint">끌어서 돌리기 · 휠로 확대</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">주소를 넣으면 바로 QR 키링 3D 모델을 만들어 보여 줍니다.</p>
+        <div class="tl__res" data-more-out hidden></div>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">부품 <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>모두 보기</button><button type="button" data-none>모두 끄기</button><button type="button" class="is-key" data-islands hidden>떨어진 조각으로 나누기</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">모델 정보</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>크기</dt><dd>만들면 표시됩니다</dd></div></dl>
+        <h2 class="tl__h">내려받기</h2>
+        <div class="tl__form">
+          <label>바꿀 형식<select data-to><option value="stl" selected>STL (이진, 3D프린팅 표준)</option><option value="stla">STL (문자)</option><option value="obj">OBJ</option><option value="3mf">3MF (3D프린팅용, 압축됨)</option><option value="glb">GLB (웹 · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>부품<select data-each><option value="one">한 파일에 모두 담기</option><option value="each">부품마다 따로 (ZIP 하나로 묶음)</option></select></label>
+          <label>원본 단위<select data-scale><option value="1">mm (대부분의 STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>크기 (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>가장 긴 변 (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="파일을 열면 표시"></label></div>
+          <label>압축<select data-pack><option value="none">압축 안 함</option><option value="zip">ZIP으로 압축</option></select></label>
+          <label>분할 <small>(큰 파일을 나눠 받기)</small><select data-split><option value="0">나누지 않음</option><option value="10">10 MB 씩</option><option value="25">25 MB 씩</option><option value="50">50 MB 씩</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>내려받기</button>
+          <button type="button" class="btn btn--ghost" data-png>화면을 PNG로 저장</button>
+        </div>
+        <div class="tl__next">
+          <b>QR 키링 · 매장 명판, 2색으로 뽑아 드립니다</b>
+          <p>흰 판에 검은 QR 처럼 2색으로 출력해야 잘 읽힙니다. 수량이 많아도 여러 장비로 한 번에 만듭니다.</p>
+          <a class="btn btn--blue" href="/3d-printing/#quote">무료 출력 견적 받기</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-gen.js"></script>
+<script defer src="/assets/js/p3-more.js"></script><section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">QR코드 키링 만드는 방법</h2>
+    <ol class="tl__steps">
+      <li>'QR에 담을 주소 · 글자'에 가게 주소, 인스타그램, 메뉴판 링크 같은 내용을 넣습니다.</li>
+      <li>키링이면 '키링', 매장 테이블 · 계산대에 둘 것이면 '명판'을 고르고 가로 크기를 정합니다.</li>
+      <li>화면에 나온 QR을 휴대폰 카메라로 비춰 제대로 읽히는지 먼저 확인합니다.</li>
+      <li>STL · 3MF로 내려받거나 '이 결과물 그대로 무료 출력 견적 받기'로 맡깁니다.</li>
+    </ol>
+    <h3 class="tl__h3">잘 읽히는 QR 키링</h3>
+    <ul class="tl__notes">
+      <li>판과 QR 색을 다르게(예: 흰 판 + 검은 QR) 2색으로 뽑아야 카메라가 잘 읽습니다. 한 가지 색이면 잘 안 읽힙니다.</li>
+      <li>주소가 길수록 QR 칸이 촘촘해집니다. 칸 한 개가 0.8 mm 보다 작아지면 주소를 줄이거나 크기를 키우세요.</li>
+      <li>키링은 40 mm, 매장 명판은 60~80 mm가 무난합니다.</li>
+      <li>QR 주위 흰 테두리(여백)는 지우지 마세요. 테두리가 있어야 읽힙니다.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>QR코드 키링은 어떻게 만드나요?</summary><div class="acc__body"><p>이 도구에 주소나 글자를 넣으면 QR코드를 만들어 판 위에 튀어나오게 세운 3D 모델이 나옵니다. 판과 QR을 다른 색으로 출력하면 휴대폰 카메라로 읽히는 QR 키링이 됩니다.</p></div></details>
+      <details><summary><span class="l">Q2</span>QR코드 3D 모델은 어디서 무료로 만들 수 있나요?</summary><div class="acc__body"><p>유어팀(ur-team.com)의 무료 'QR코드 키링 만들기'에서 설치 · 회원가입 없이 바로 만들 수 있습니다. 키링 · 명판 모양, 크기, 아래 글자까지 정해 STL로 받습니다.</p></div></details>
+      <details><summary><span class="l">Q3</span>3D프린팅한 QR코드도 정말 읽히나요?</summary><div class="acc__body"><p>네. 판과 QR 색을 다르게 2색으로 뽑고, QR 칸 한 개가 0.8 mm 이상이면 대부분의 휴대폰 카메라가 읽습니다. 한 가지 색으로 뽑으면 그림자에 기대야 해서 잘 안 읽힙니다.</p></div></details>
+      <details><summary><span class="l">Q4</span>와이파이 · 연락처도 넣을 수 있나요?</summary><div class="acc__body"><p>네. 'WIFI:T:WPA;S:와이파이이름;P:비밀번호;;' 처럼 적으면 와이파이 QR, 'tel:01012345678' 은 전화 걸기 QR 이 됩니다. 넣을 수 있는 글자는 약 300자까지입니다.</p></div></details>
+      <details><summary><span class="l">Q5</span>매장용으로 여러 개 주문할 수 있나요?</summary><div class="acc__body"><p>네. 매장 테이블 QR 명판, 행사 굿즈 키링처럼 여러 개가 필요하면 '무료 출력 견적 받기'에 수량을 적어 주세요. 2색 출력으로 만들어 드립니다.</p></div></details>
+      <details><summary><span class="l">Q6</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 모든 처리는 지금 쓰시는 브라우저 안에서만 이루어지고, 파일은 어디에도 전송되지 않습니다. 출력 견적을 받기로 직접 고른 경우에만 그 모델이 문의서에 붙습니다.</p></div></details>
+      <details><summary><span class="l">Q7</span>정말 무료인가요? 횟수 제한은요?</summary><div class="acc__body"><p>네. 회원가입 · 결제 없이 횟수 제한 없이 무료입니다. 만든 파일은 개인 · 상업용 모두 자유롭게 쓰셔도 됩니다.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">다른 무료 3D 도구</h2>
+    <ul class="tl__links"><li><a href="/3d-tools/stl-split/">무료 큰 모델 나눠 자르기</a></li><li><a href="/3d-tools/stl-reduce/">무료 3D 파일 용량 줄이기</a></li><li><a href="/3d-tools/logo-to-3d/">무료 로고 3D 변환 (명판 · 도장 · 쿠키 틀)</a></li><li><a href="/3d-tools/fit-tolerance/">무료 끼워맞춤 공차 계산기</a></li><li><a href="/3d-tools/print-time/">무료 3D프린팅 출력 시간 계산기</a></li><li><a href="/3d-tools/stl-repair/">무료 STL 자동 수리</a></li><li><a href="/3d-tools/stl-check/">무료 STL 오류 검사</a></li><li><a href="/3d-tools/stl-resize/">무료 STL 크기 조절</a></li><li><a href="/3d-tools/print-weight/">무료 3D프린팅 무게 계산기</a></li><li><a href="/3d-tools/filament-calculator/">무료 필라멘트 계산기</a></li><li><a href="/3d-tools/keychain-maker/">무료 키링 · 명판 만들기</a></li><li><a href="/3d-tools/lithophane/">무료 사진 리토판 만들기</a></li></ul>
+    <ul class="tl__links"><li><a href="/3d-tools/">무료 3D 도구 모음</a></li><li><a href="/3d-converter/">무료 3D 파일 변환기</a></li><li><a href="/3d-viewer/">무료 3D 뷰어</a></li><li><a href="/3d-viewer/step/">STEP 뷰어</a></li><li><a href="/3d-converter/split-zip/">3D 파일 분할 압축</a></li><li><a href="/3d-printing/price/">3D프린팅 가격 · 즉시 견적</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">만든 모델, 유어팀이 그대로 출력해 드립니다</h2>
+    <p class="lead">출력 전에 모델 파일을 먼저 검토해 문제점을 알려 드리고, FDM · SLA 장비 62대로 출력합니다. 견적은 무료이고, 실제로 쓰인 재료 무게로 산정합니다.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/3d-printing/#quote">무료 출력 견적 받기</a><a class="btn btn--ghost btn--lg" href="/3d-printing/">3D프린팅 제작 보기</a></div>
+  </div>
+</section>

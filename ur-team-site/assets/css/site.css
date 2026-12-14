@@ -2340,6 +2340,18 @@ a.prod:hover b { color: var(--accent); }
 .tl__next p { font-size: 14px; color: var(--muted); }
 .tl__next .btn { justify-self: start; margin-top: 4px; }
 .tl.is-done .tl__next { background: #eef3ff; }
+/* 새 무료 도구(p3-more.js) 결과 카드: 무엇이 만들어졌는지 + 출력 견적으로 */
+.tl__res { margin-top: 14px; padding: 18px; background: #eef3ff; border: 1px solid #c9d6ff; border-left: 4px solid var(--accent); display: grid; gap: 10px; }
+.tl__res-h { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+.tl__res .tl__info { margin: 0; }
+.tl__res-n { margin: 0; font-size: 14.5px; line-height: 1.6; }
+.tl__res-b { display: flex; flex-wrap: wrap; gap: 8px; }
+.tl__res-s { margin: 0; font-size: 13px; color: var(--muted); }
+.tl__gen [hidden] { display: none; }
+.tl__fit { min-width: 0; }
+.tl__fit .tl__info { margin-top: 0; background: #fff; padding: 0 12px; }
+.tl__fit .tl__small { margin: 8px 0 0; }
+@media (max-width: 600px) { .tl__res-b .btn { width: 100%; } }
 .tl__fmt { margin-top: 20px; overflow-x: auto; }
 .tl__fmt table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 15px; }
 .tl__fmt th, .tl__fmt td { padding: 12px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
@@ -4710,12 +4722,13 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
    제목 | 움직이는 그림 | 소개 → 넓은 업로드 칸 → 01 · 02 · 03. 모서리 각지게, 장식 없이 */
 .pqh { padding: calc(var(--hd) + clamp(20px, 3.4vw, 48px)) 0 clamp(40px, 5vw, 64px); background: #fff; }
 .pqh__top { display: grid; grid-template-columns: auto 240px minmax(0, 1fr); gap: 32px; align-items: end; margin-top: 8px; }
-.pqh__h { margin: 0; font-size: clamp(40px, 5vw, 64px); line-height: 1.06; font-weight: 800; letter-spacing: -.045em; color: var(--ink); }
+.pqh__h { margin: 0; font-size: clamp(36px, 4.4vw, 58px); line-height: 1.12; font-weight: 700; letter-spacing: -.03em; color: var(--ink); }
 .pqh__ln { display: block; animation: pqhRise .7s var(--ease) both; }
 .pqh__ln--b { color: var(--accent); animation-delay: .1s; }
-.pqh__ln--k { margin-bottom: 14px; font-size: 15px; font-weight: 600; letter-spacing: 0; line-height: 1.4; color: var(--muted); }
-.pqh__lead { margin: 0 0 6px; font-size: 17px; line-height: 1.65; color: var(--ink-2); text-align: end; word-break: keep-all; animation: pqhUp .7s .2s var(--ease) both; }
-.pqh__lead-k { display: block; margin-bottom: 6px; font-size: 22px; font-weight: 800; letter-spacing: -.03em; line-height: 1.4; color: var(--ink); }
+.pqh__ln--k { margin-bottom: 14px; font-size: 15px; font-weight: 500; letter-spacing: 0; line-height: 1.4; color: var(--muted); }
+.pqh__lead { margin: 0 0 6px; font-size: 16px; line-height: 1.65; color: var(--muted); text-align: end; word-break: keep-all; animation: pqhUp .7s .2s var(--ease) both; }
+.pqh__lead-k { display: block; margin-bottom: 10px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; line-height: 1.4; color: var(--ink); }
+.pqh__lead em { font-style: normal; font-weight: 700; color: var(--accent); }
 @keyframes pqhUp { from { opacity: 0; transform: translateY(14px); } }
 /* 제목은 처음부터 보이게(투명 → 불투명 없이 올라오기만): 휴대폰 첫 화면 측정(LCP)이 1.7초 늦어지던 원인 */
 @keyframes pqhRise { from { transform: translateY(14px); } }
