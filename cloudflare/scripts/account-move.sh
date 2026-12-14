@@ -141,8 +141,8 @@ s=open('/tmp/w.toml',encoding='utf-8').read()
 s=s.replace('[vars]\n',f'[vars]\nREDIRECT_TO = "{sys.argv[1]}"\nREDIRECT_PREFIX = "{sys.argv[2]}"\n',1)
 open('/tmp/w.toml','w',encoding='utf-8').write(s)
 PY2
-    old $W deploy --config /tmp/w.toml >/dev/null
-    sleep 5
+    old $W deploy --config /tmp/w.toml | grep -E "Uploaded|Deployed|Current Version" || true
+    for i in 1 2 3 4 5 6; do sleep 15; c=$(curl -s -o /dev/null -w '%{http_code}' https://$HOST/); [ "$c" = 301 ] && break; done
     say "옛 사이트($ZONE_NAME)를 새 주소로 넘기게 바꿨습니다: $(curl -s -o /dev/null -w '%{http_code} → %{redirect_url}' https://$HOST/)" ;;
   finish) attach_domain ;;
 esac
