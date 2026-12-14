@@ -21,19 +21,38 @@ fi
 new_db_id() { api "$NEW_TOKEN" "$A/accounts/$NEW_ACCOUNT/d1/database?name=$DB" | jq -r --arg n "$DB" '[.result[]?|select(.name==$n)][0].uuid // empty'; }
 
 fresh_db() {   # 새 계정 DB 를 비우고 새로 만든다 (리허설을 몇 번 돌려도 같은 결과)
-  if [ -n "$(new_db_id)" ]; then new $W d1 delete "$DB" -y >/dev/null; fi
-  new $W d1 create "$DB" >/dev/null
+  # 새 계정 쪽은 API 로 번호를 집어 지운다. wrangler 는 저장소의 wrangler.toml(옛 DB 번호)을 읽기 때문.
+  local id; id=$(new_db_id)
+  if [ -n "$id" ]; then api "$NEW_TOKEN" -X DELETE "$A/accounts/$NEW_ACCOUNT/d1/database/$id" | jq -c '{success, errors}'; fi
+  api "$NEW_TOKEN" -X POST -H 'content-type: application/json' "$A/accounts/$NEW_ACCOUNT/d1/database" -d "{\"name\":\"$DB\"}" | jq -c '{success, errors}'
   NEW_DB=$(new_db_id); [ -n "$NEW_DB" ] || { say "새 DB 를 만들지 못했습니다"; exit 1; }
+  # 새 DB 만 가리키는 설정 (d1 execute 가 옛 번호로 가지 않게)
+  printf 'name = "%s"\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "%s"\ndatabase_id = "%s"\n' "$WORKER" "$DB" "$NEW_DB" > /tmp/new-d1.toml
 }
 copy_db() {
   old $W d1 export "$DB" --remote --output=/tmp/dump.sql >/dev/null
   say "옛 DB 내보내기: $(du -h /tmp/dump.sql | cut -f1)"
-  new $W d1 execute "$DB" --remote --yes --file=/tmp/dump.sql >/dev/null
-  local a b
-  a=$(old $W d1 execute "$DB" --remote --json --command "SELECT (SELECT COUNT(*) FROM associations) a,(SELECT COUNT(*) FROM users) u,(SELECT COUNT(*) FROM powerlink_ads) p" | jq -c '.[0].results[0]')
-  b=$(new $W d1 execute "$DB" --remote --json --command "SELECT (SELECT COUNT(*) FROM associations) a,(SELECT COUNT(*) FROM users) u,(SELECT COUNT(*) FROM powerlink_ads) p" | jq -c '.[0].results[0]')
-  say "줄 수 대조 (옛 $a / 새 $b)"
-  [ "$a" = "$b" ] || { say "줄 수가 다릅니다. 멈춥니다."; exit 1; }
+  # D1 한 문장 한도(100KB)를 넘는 줄(광고 보고서 몇 개)은 쪼개서 넣는다
+  python3 cloudflare/scripts/split-long-inserts.py /tmp/dump.sql /tmp/dump2.sql
+  new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --yes --file=/tmp/dump2.sql >/dev/null
+  # 모든 표의 줄 수를 양쪽에서 세어 대조한다
+  local tabs q a b
+  tabs=$(grep -oE '^CREATE TABLE (IF NOT EXISTS )?"?[A-Za-z0-9_]+' /tmp/dump.sql | sed -E 's/.* "?//' | grep -v '^_cf_' | sort -u)
+  # 표마다 한 칸씩, 40개씩 묶어 센다 (UNION 은 D1 에서 항 수 한도에 걸린다)
+  count_all() {   # $1 = old|new
+    local out=/tmp/cnt-$1.json; : > $out
+    echo "$tabs" | xargs -n 40 | while read -r grp; do
+      local q="SELECT "; for t in $grp; do q="$q(SELECT COUNT(*) FROM \"$t\") AS \"$t\","; done; q="${q%,}"
+      if [ "$1" = old ]; then old $W d1 execute "$DB" --remote --json --command "$q"; else new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --json --command "$q"; fi > /tmp/r.json || true
+      jq -e 'type=="array"' /tmp/r.json >/dev/null || { echo "세기 실패($1): $(cut -c1-300 /tmp/r.json)" >&2; exit 1; }
+      jq -c '.[0].results[0]' /tmp/r.json >> $out
+    done
+    jq -s -c 'add | to_entries | sort_by(.key) | map({t:.key, n:.value})' $out
+  }
+  a=$(count_all old); b=$(count_all new)
+  [ "$(echo "$a" | jq 'length')" -gt 10 ] || { say "옛 DB 를 세지 못했습니다. 멈춥니다."; exit 1; }
+  say "표 $(echo "$tabs" | wc -w)개, 줄 $(echo "$a" | jq '[.[].n]|add')줄 대조: $([ "$a" = "$b" ] && echo 같음 || echo 다름)"
+  [ "$a" = "$b" ] || { echo "$a" > /tmp/a.json; echo "$b" > /tmp/b.json; jq -n --slurpfile a /tmp/a.json --slurpfile b /tmp/b.json '[$a[0][] as $x | ($b[0][]|select(.t==$x.t)) as $y | select($x.n!=$y.n) | {t:$x.t, old:$x.n, new:$y.n}]'; say "줄 수가 다릅니다. 멈춥니다."; exit 1; }
 }
 copy_r2() {   # 새 쪽에 없는 것만 복사 (여러 번 돌려도 된다)
   new $W r2 bucket create "$BUCKET" >/dev/null 2>&1 || true
