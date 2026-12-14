@@ -117,7 +117,7 @@ case "$STEP" in
     say "새 계정에 올렸습니다(정기 작업 켜짐). 새 DB 번호: $NEW_DB"
     attach_domain
     say "이제 도메인 산 곳에서 네임서버를 새 계정 것으로 바꿔 주세요." ;;
-  secrets)   # 옛 워커가 SESSION_SECRET · SIGN_PRIVATE_KEY 를 새 워커로 직접 건넨다 (일회용, 10분)
+  secrets)   # 옛 워커가 비밀값 9개를 새 워커로 직접 건넨다 (일회용, 10분)
     code=$(openssl rand -hex 32); echo "::add-mask::$code"
     h=$(printf '%s' "$code" | sha256sum | cut -d' ' -f1)
     exp=$(( $(date +%s) * 1000 + 600000 ))

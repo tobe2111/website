@@ -1,4 +1,4 @@
-// 계정 이전: 옛 워커에게서 비밀값 두 개를 받아 새 계정 워커에 바로 넣는다.
+// 계정 이전: 옛 워커에게서 비밀값(9개)을 받아 새 계정 워커에 바로 넣는다.
 // 값은 화면 · 로그 · 파일 어디에도 쓰지 않는다(메모리에서 wrangler 의 표준입력으로만 흐른다).
 // 필요: MOVE_CODE, MOVE_URL, NEW_TOKEN, NEW_ACCOUNT
 import { spawnSync } from "node:child_process";
