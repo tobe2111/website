@@ -134,3 +134,20 @@ test("적용 효과 표 · 바꾼 기록 API(연동 키로만)", async () => {
   assert.deepEqual(acts.actions, []);
   assert.equal((await f("/ads/api/gads/actions/9998887777", { headers: { authorization: `Bearer ${token}` } })).status, 404);
 });
+
+test("주간 요약 메일: 설정 칸에 받을 이메일 · 미리보기는 운영사만 보고 보내지 않는다", async () => {
+  await post("/super/gads/account", { customer_id: "123-456-7890", name: "가상몰", margin: "35" });
+  assert.equal((await f("/super/gads/1234567890/weekly", { headers: { cookie: jar } })).status, 303);   // 리포트 전엔 안내만
+  await f("/ads/api/gads/reports/1234567890", { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(demoReport) });
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(page, /name="report_email"/);
+  assert.match(page, /\/super\/gads\/1234567890\/weekly/);
+  assert.equal((await f("/super/gads/1234567890/weekly")).status >= 300, true);       // 로그인 안 하면 못 봄
+  const pv = await f("/super/gads/1234567890/weekly", { headers: { cookie: jar } });
+  assert.equal(pv.status, 200);
+  const h = await pv.text();
+  assert.match(h, /구글 광고 주간 요약/);
+  assert.match(h, /받을 이메일을 아직 넣지 않아/);
+  assert.ok(!/—/.test(h));
+  await post("/super/gads/account/1234567890/delete", {});
+});
