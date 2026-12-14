@@ -32,9 +32,9 @@ fresh_db() {   # 새 계정 DB 를 비우고 새로 만든다 (리허설을 몇 
 copy_db() {
   old $W d1 export "$DB" --remote --output=/tmp/dump.sql >/dev/null
   say "옛 DB 내보내기: $(du -h /tmp/dump.sql | cut -f1)"
-  # 너무 긴 문장(D1 한 문장 한도 100KB)이 어느 표에 있는지: 표 이름과 길이만 찍는다
-  awk 'length($0) > 90000 { i=index($0, "VALUES"); print "긴 줄:", substr($0, 1, i+6), length($0) }' /tmp/dump.sql | head -5
-  new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --yes --file=/tmp/dump.sql >/dev/null
+  # D1 한 문장 한도(100KB)를 넘는 줄(광고 보고서 몇 개)은 쪼개서 넣는다
+  python3 cloudflare/scripts/split-long-inserts.py /tmp/dump.sql /tmp/dump2.sql
+  new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --yes --file=/tmp/dump2.sql >/dev/null
   local a b
   a=$(old $W d1 execute "$DB" --remote --json --command "SELECT (SELECT COUNT(*) FROM associations) a,(SELECT COUNT(*) FROM users) u,(SELECT COUNT(*) FROM powerlink_ads) p" | jq -c '.[0].results[0]')
   b=$(new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --json --command "SELECT (SELECT COUNT(*) FROM associations) a,(SELECT COUNT(*) FROM users) u,(SELECT COUNT(*) FROM powerlink_ads) p" | jq -c '.[0].results[0]')
