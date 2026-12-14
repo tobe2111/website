@@ -35,5 +35,5 @@ jobs:
         run: |
           step="${{ github.event.inputs.step }}"
           [ -n "$step" ] || step=$(head -1 .github/account-move.txt | tr -d ' \r')
-          case "$step" in prepare|secrets|cutover|finish) ;; *) echo "알 수 없는 단계: $step"; exit 1;; esac
+          case "$step" in prepare|secrets|cutover|redirect|finish) ;; *) echo "알 수 없는 단계: $step"; exit 1;; esac
           bash cloudflare/scripts/account-move.sh "$step"
