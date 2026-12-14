@@ -6,7 +6,7 @@ name: 계정 이전
 on:
   workflow_dispatch:
     inputs:
-      step: { description: "prepare / cutover / finish", required: true }
+      step: { description: "prepare / secrets / cutover / finish", required: true }
   push:
     paths: ['.github/account-move.txt']
 
@@ -35,5 +35,5 @@ jobs:
         run: |
           step="${{ github.event.inputs.step }}"
           [ -n "$step" ] || step=$(head -1 .github/account-move.txt | tr -d ' \r')
-          case "$step" in prepare|cutover|finish) ;; *) echo "알 수 없는 단계: $step"; exit 1;; esac
+          case "$step" in prepare|secrets|cutover|finish) ;; *) echo "알 수 없는 단계: $step"; exit 1;; esac
           bash cloudflare/scripts/account-move.sh "$step"
