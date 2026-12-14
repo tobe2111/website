@@ -24,6 +24,7 @@ function mock(st) {
       const q = body.query;
       if (q.includes("FROM ad_group WHERE")) return j({ results: st.adgroups[q.match(/ad_group\.id = (\d+)/)[1]] ? [{ adGroup: { status: "ENABLED" }, campaign: { id: st.adgroups[q.match(/ad_group\.id = (\d+)/)[1]] } }] : [] });
       if (q.includes("FROM ad_group_criterion")) return j({ results: st.kws.map((k) => ({ adGroupCriterion: { negative: !!k.neg, keyword: { text: k.text, matchType: "EXACT" } } })) });
+      if (q.includes("FROM ad_group_ad")) return j({ results: st.ads.map((x) => ({ adGroupAd: { ad: { id: x.id }, status: x.status }, campaign: { id: "102" } })) });
       if (q.includes("campaign_criterion.negative = TRUE")) return j({ results: st.negs.map((x) => ({ campaignCriterion: { resourceName: x.rn, keyword: { text: x.text, matchType: x.match } } })) });
       if (q.includes("'DEVICE'")) return j({ results: st.devs.map((x) => ({ campaignCriterion: { resourceName: x.rn, device: { type: x.type },
         ...(x.mod === undefined ? {} : { bidModifier: x.mod }) } })) });
@@ -42,6 +43,11 @@ function mock(st) {
       if (url.includes("adGroupCriteria")) {
         if (ops[0].create) { const rn = `customers/${CID}/adGroupCriteria/55~${seq++}`; st.kws.push({ text: ops[0].create.keyword.text, rn }); return j({ results: [{ resourceName: rn }] }); }
         if (ops[0].remove) { st.kws = st.kws.filter((k) => k.rn !== ops[0].remove); return j({ results: [{ resourceName: ops[0].remove }] }); }
+      }
+      if (url.includes("adGroupAds")) {
+        const o = ops[0].update;
+        st.ads.find((x) => o.resourceName.endsWith(`~${x.id}`)).status = o.status;
+        return j({ results: [{ resourceName: o.resourceName }] });
       }
       if (url.includes("campaignBudgets")) {
         for (const o of ops) Object.values(st.camps).find((c) => c.rn === o.update.resourceName).budget = Number(o.update.amountMicros) / 1e6;
@@ -66,7 +72,7 @@ function mock(st) {
   };
   return { calls, fn, mutates: () => calls.filter((c) => c.url.endsWith(":mutate")) };
 }
-const fresh = () => ({ adgroups: { 55: "102" }, kws: [{ text: "보온 텀블러" }], bidding: "MANUAL_CPC", sched: [], negs: [],
+const fresh = () => ({ adgroups: { 55: "102" }, kws: [{ text: "보온 텀블러" }], bidding: "MANUAL_CPC", sched: [], negs: [], ads: [{ id: "701", status: "ENABLED" }, { id: "702", status: "ENABLED" }],
   devs: [{ rn: `customers/${CID}/campaignCriteria/102~30001`, type: "MOBILE" }, { rn: `customers/${CID}/campaignCriteria/102~30000`, type: "DESKTOP" }],
   camps: { 103: { rn: `customers/${CID}/campaignBudgets/9103`, budget: 80000 }, 105: { rn: `customers/${CID}/campaignBudgets/9105`, budget: 50000 } } });
 const report = () => ({ channel: "google", generatedAt: new Date().toISOString(), account: { id: "123-456-7890" },
@@ -76,6 +82,7 @@ const report = () => ({ channel: "google", generatedAt: new Date().toISOString()
     { id: "move:103>105", op: "budget_move", name: "선물 → 특가", target: { campaignId: "103", toCampaignId: "105" }, before: 80000, after: 64000, moveAmount: 16000 },
     { id: "sched:102:SUNDAY", op: "schedule_down", name: "일반 · 일요일", target: { campaignId: "102", day: "SUNDAY" }, before: 1, after: 0.7 },
     { id: "negw:102|중고", op: "negative_word", name: "일반 · 중고", target: { campaignId: "102", text: "중고" }, before: "", after: "중고" },
+    { id: "ad:55~701", op: "ad_pause", name: "텀블러 · 광고 701", target: { campaignId: "102", adgroupId: "55", adId: "701" }, before: "ENABLED", after: "PAUSED" },
     { id: "dev:102:MOBILE", op: "device_down", name: "일반 · 모바일", target: { campaignId: "102", device: "MOBILE" }, before: 1, after: 0.8 },
   ] });
 const acct = () => G.getAccount(env.DB, CID);
@@ -216,4 +223,20 @@ test("제외 단어: 그 단어가 들어간 검색어를 구문 일치로 막�
   // 정확히 일치로만 막혀 있으면 단어 제외는 따로 가능
   st.negs = [{ rn: "r", text: "중고", match: "EXACT" }];
   assert.equal((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "negw:102|중고", preview: true }, report(), o)).ok, true);
+});
+
+test("광고 문구 끔: 다른 켜진 광고가 있을 때만 끄고, 되돌리면 다시 켬 · 마지막 광고는 거절", async () => {
+  const st = fresh(), g = mock(st), o = { fetchImpl: g.fn, by: "운영" };
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  const { pv } = await run(o, "ad:55~701");
+  assert.equal(pv.label, "광고 문구 끔");
+  assert.equal(st.ads[0].status, "PAUSED");
+  assert.ok(g.mutates().some((c) => c.url.includes("adGroupAds") && c.body.operations[0].update.resourceName.endsWith("/adGroupAds/55~701")));
+  const a = await lastAction();
+  assert.equal(a.item_key, "ad:55~701");
+  assert.equal((await G.undoAction(keys, env.DB, await acct(), a.id, o)).ok, true);
+  assert.equal(st.ads[0].status, "ENABLED");
+  st.ads[1].status = "PAUSED";
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "ad:55~701", preview: true }, report(), o)).error, /하나뿐/);
 });

@@ -33,10 +33,10 @@ const DAY = 86400000;
 export const OPS = {
   bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", pause: "키워드 끔", negative: "제외 키워드 등록",
   budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", troas_up: "목표 광고 수익률 올림", troas_down: "목표 광고 수익률 낮춤",
-  add_keyword: "새 키워드 등록", budget_move: "예산 옮기기", schedule_down: "요일 입찰 낮춤", device_down: "기기 입찰 낮춤", negative_word: "제외 단어 등록",
+  add_keyword: "새 키워드 등록", budget_move: "예산 옮기기", schedule_down: "요일 입찰 낮춤", device_down: "기기 입찰 낮춤", negative_word: "제외 단어 등록", ad_pause: "광고 문구 끔",
 };
 export const UNIT = { bid_down: "won", bid_up: "won", budget_up: "won", budget_down: "won", troas_up: "roas", troas_down: "roas", pause: "status", negative: "text",
-  add_keyword: "text", budget_move: "won", schedule_down: "mod", device_down: "mod", negative_word: "text" };
+  add_keyword: "text", budget_move: "won", schedule_down: "mod", device_down: "mod", negative_word: "text", ad_pause: "status" };
 export const DAYS_KO = { MONDAY: "월요일", TUESDAY: "화요일", WEDNESDAY: "수요일", THURSDAY: "목요일", FRIDAY: "금요일", SATURDAY: "토요일", SUNDAY: "일요일" };
 export const DEVICES_KO = { MOBILE: "모바일", DESKTOP: "PC", TABLET: "태블릿" };
 export const MOVE_MAX_SHARE = 0.3;      // 예산 옮기기: 주는 쪽 · 받는 쪽 모두 한 번에 30% 까지
@@ -159,6 +159,7 @@ function checkTarget(op, t) {
   if (!t || typeof t !== "object") return "대상 정보가 없습니다.";
   if (!idOk(t.campaignId)) return "캠페인 번호가 올바르지 않습니다.";
   if (["bid_down", "bid_up", "pause"].includes(op) && !(idOk(t.adgroupId) && idOk(t.criterionId))) return "키워드 번호가 올바르지 않습니다.";
+  if (op === "ad_pause" && !(idOk(t.adgroupId) && idOk(t.adId))) return "광고 번호가 올바르지 않습니다.";
   if (op === "negative" && !(str(t.text) && str(t.text).length <= 80)) return "제외할 검색어가 올바르지 않습니다.";
   if (op === "negative_word" && !(str(t.text) && str(t.text).length <= 30 && str(t.text).split(/\s+/).length <= 2)) return "제외할 단어가 올바르지 않습니다.";
   if (op === "add_keyword" && !(idOk(t.adgroupId) && str(t.text) && str(t.text).length <= 80)) return "등록할 키워드가 올바르지 않습니다.";
@@ -181,6 +182,18 @@ export async function readLive(env, cid, op, t, opts = {}) {
     const bidding = (r.campaign || {}).biddingStrategyType || "";
     if (!["MANUAL_CPC", "ENHANCED_CPC"].includes(bidding)) return { error: "이 캠페인은 구글 자동 입찰이라 키워드 입찰가를 바꿔도 쓰이지 않습니다." };
     return { value: micros(k.cpcBidMicros) || micros(k.effectiveCpcBidMicros), info: { own: !!micros(k.cpcBidMicros) } };
+  }
+  if (op === "ad_pause") {
+    const rows = await gaql(env, cid, `SELECT ad_group_ad.ad.id, ad_group_ad.status, campaign.id FROM ad_group_ad
+      WHERE ad_group.id = ${t.adgroupId} AND ad_group_ad.status != 'REMOVED'`, opts);
+    const me = rows.find((r) => str(((r.adGroupAd || {}).ad || {}).id) === str(t.adId));
+    if (!me) return { error: "구글에서 이 광고를 찾지 못했습니다. 지워졌을 수 있습니다." };
+    if (str((me.campaign || {}).id) !== str(t.campaignId)) return { error: "광고가 다른 캠페인에 있습니다. 리포트가 오래됐을 수 있습니다." };
+    const status = (me.adGroupAd || {}).status || "";
+    const others = rows.filter((r) => r !== me && (r.adGroupAd || {}).status === "ENABLED").length;
+    // 광고그룹의 마지막 켜진 광고를 끄면 그 광고그룹 전체가 멈춤. 그건 하지 않음
+    if (status === "ENABLED" && !others) return { error: "이 광고그룹에 켜진 광고가 이것 하나뿐이라 끄지 않습니다." };
+    return { value: status, info: { others } };
   }
   if (op === "budget_up" || op === "budget_down") {
     const rows = await gaql(env, cid, `SELECT campaign.status, campaign.campaign_budget, campaign_budget.amount_micros,
@@ -274,6 +287,8 @@ export async function readLive(env, cid, op, t, opts = {}) {
 export async function writeLive(env, cid, op, t, value, info = {}, opts = {}) {
   if (op === "bid_down" || op === "bid_up")
     return mutate(env, cid, "adGroupCriteria", [{ update: { resourceName: critRes(cid, t), cpcBidMicros: toMicros(value) }, updateMask: "cpc_bid_micros" }], opts);
+  if (op === "ad_pause")
+    return mutate(env, cid, "adGroupAds", [{ update: { resourceName: `customers/${digits(cid)}/adGroupAds/${t.adgroupId}~${t.adId}`, status: value }, updateMask: "status" }], opts);
   if (op === "pause")
     return mutate(env, cid, "adGroupCriteria", [{ update: { resourceName: critRes(cid, t), status: value }, updateMask: "status" }], opts);
   if (op === "budget_up" || op === "budget_down")
@@ -312,7 +327,8 @@ export async function writeLive(env, cid, op, t, value, info = {}, opts = {}) {
 const roundTo = (v, unit) => Math.round(v / unit) * unit;
 export function proposeValue(op, live, suggested) {
   const notes = [];
-  if (op === "pause") return live === "ENABLED" ? { after: "PAUSED" } : { error: live === "PAUSED" ? "이미 꺼져 있습니다." : "켜져 있는 키워드가 아닙니다." };
+  if (op === "pause" || op === "ad_pause") return live === "ENABLED" ? { after: "PAUSED" }
+    : { error: live === "PAUSED" ? "이미 꺼져 있습니다." : op === "pause" ? "켜져 있는 키워드가 아닙니다." : "켜져 있는 광고가 아닙니다." };
   if (op === "negative" || op === "negative_word" || op === "add_keyword") return { after: "" };
   if (op === "schedule_down" || op === "device_down") {
     if (!(live > 0)) return { error: "지금 입찰 비율을 읽지 못했습니다." };
@@ -423,6 +439,7 @@ export async function saveReport(db, cid, report, text) {
 // ---------- 적용 ----------
 const itemKey = (op, t) => op === "budget_move" ? `budget:${t.campaignId}|budget:${t.toCampaignId}`
   : op.startsWith("troas") ? `troas:${t.campaignId}` : op.startsWith("budget") ? `budget:${t.campaignId}`
+  : op === "ad_pause" ? `ad:${t.adgroupId}~${t.adId}`
   : op === "negative" ? `neg:${t.campaignId}|${str(t.text).toLowerCase()}`
   : op === "negative_word" ? `negw:${t.campaignId}|${str(t.text).toLowerCase()}`
   : op === "add_keyword" ? `addkw:${t.adgroupId}|${str(t.text).toLowerCase()}`
@@ -580,9 +597,9 @@ export async function undoAction(env, db, account, actionId, opts = {}) {
     } else {
       const live = await readLive(env, cid, a.op, t, opts);
       if (live.error) return { error: live.error };
-      const same = a.op === "pause" ? live.value === a.after_v : Math.abs(Number(live.value) - Number(a.after_v)) < (a.op.startsWith("troas") ? 0.005 : 1);
+      const same = a.op === "pause" || a.op === "ad_pause" ? live.value === a.after_v : Math.abs(Number(live.value) - Number(a.after_v)) < (a.op.startsWith("troas") ? 0.005 : 1);
       if (!same) return { error: `그 사이 구글에서 값이 바뀌었습니다 (지금 ${show(UNIT[a.op], live.value)}). 덮어쓰지 않으니 구글 광고 화면에서 확인해 주세요.` };
-      const back = a.op === "pause" ? "ENABLED" : Number(a.before_v);
+      const back = a.op === "pause" || a.op === "ad_pause" ? "ENABLED" : Number(a.before_v);
       await writeLive(env, cid, a.op, t, back, { budget: (live.info && live.info.budget) || t.budget, type: (live.info && live.info.type) || t.type }, opts);
     }
   } catch (e) { return { error: `구글이 되돌리기를 거절했습니다: ${hintOf(e)}` }; }
