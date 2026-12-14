@@ -754,3 +754,8 @@
 .ads .ads-jump a:hover,.ads .ads-jump a:focus-visible{border-color:var(--brand,#1f6cff);color:var(--brand-text,#1f6cff)}
 .ads .ads-anchor{display:block;position:relative;top:-64px;visibility:hidden}
 @media (min-width:900px){.ads .ads-jump{position:static}}
+
+/* ---------- 운영사 콘솔 → 구글 광고 (gadsPages.js · js/gads.js) ---------- */
+.ads .ads-err{color:#b91c1c;display:block;margin-bottom:4px}
+.ads [data-gads-state]{min-width:9rem}
+.ads [data-gads-state] .btn{margin-top:4px}

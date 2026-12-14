@@ -1,0 +1,216 @@
+// 구글 광고 '승인형 적용' (googleAds.js): 가짜 구글 서버로 미리보기 · 적용 · 되돌리기 · 안전장치를 확인
+// 실행: node --experimental-sqlite --test cloudflare/test/gads.test.js
+import { test, before, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { makeEnv } from "./shim.js";
+import { ensureSchema } from "../src/schema.js";
+import * as A from "../src/ads.js";
+import * as G from "../src/googleAds.js";
+
+let env, keys;
+const CID = "1234567890";
+const KEYS = { GOOGLE_ADS_DEVELOPER_TOKEN: "devtoken-123456", GOOGLE_ADS_CLIENT_ID: "x.apps.googleusercontent.com",
+  GOOGLE_ADS_CLIENT_SECRET: "GOCSPX-secret", GOOGLE_ADS_REFRESH_TOKEN: "1//refresh-token-abcdefghij", GOOGLE_ADS_LOGIN_CUSTOMER_ID: "111-222-3333" };
+
+// 가짜 구글: 키워드 · 캠페인 · 예산 · 제외 키워드를 기억하고, 바꾸기 요청을 그대로 반영
+function googleMock(state) {
+  const calls = [];
+  const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
+  const fn = async (u, init) => {
+    const url = String(u);
+    const body = init.body && !String(init.body).includes("grant_type") ? JSON.parse(init.body) : init.body;
+    calls.push({ url, body, headers: init.headers });
+    if (url.includes("oauth2.googleapis.com")) return j(200, { access_token: "at-1", expires_in: 3600 });
+    if (url.endsWith(":search")) {
+      const q = body.query;
+      if (q.includes("FROM ad_group_criterion")) {
+        const res = q.match(/resource_name = '([^']+)'/)[1];
+        const k = state.kw[res];
+        return j(200, { results: k ? [{ adGroupCriterion: { status: k.status, cpcBidMicros: String(k.bid * 1e6), keyword: { text: k.text } }, campaign: { biddingStrategyType: k.bidding || "MANUAL_CPC" } }] : [] });
+      }
+      if (q.includes("FROM campaign_criterion")) return j(200, { results: state.negatives.map((n) => ({ campaignCriterion: { resourceName: n.rn, keyword: { text: n.text, matchType: "EXACT" } } })) });
+      if (q.includes("FROM campaign")) {
+        const id = q.match(/campaign\.id = (\d+)/)[1];
+        const c = state.camps[id];
+        if (!c) return j(200, { results: [] });
+        return j(200, { results: [{ campaign: { status: "ENABLED", campaignBudget: c.budgetRn, biddingStrategyType: c.type, biddingStrategy: c.portfolio || undefined,
+          maximizeConversionValue: c.type === "MAXIMIZE_CONVERSION_VALUE" ? { targetRoas: c.troas } : undefined, targetRoas: c.type === "TARGET_ROAS" ? { targetRoas: c.troas } : undefined },
+        campaignBudget: { amountMicros: String(c.budget * 1e6), explicitlyShared: !!c.shared } }] });
+      }
+    }
+    if (url.endsWith(":mutate")) {
+      const op = body.operations[0];
+      if (url.includes("adGroupCriteria")) {
+        const k = state.kw[op.update.resourceName];
+        if (op.update.cpcBidMicros) k.bid = Number(op.update.cpcBidMicros) / 1e6;
+        if (op.update.status) k.status = op.update.status;
+        return j(200, { results: [{ resourceName: op.update.resourceName }] });
+      }
+      if (url.includes("campaignBudgets")) {
+        const c = Object.values(state.camps).find((x) => x.budgetRn === op.update.resourceName);
+        c.budget = Number(op.update.amountMicros) / 1e6;
+        return j(200, { results: [{ resourceName: op.update.resourceName }] });
+      }
+      if (url.includes("campaigns:")) {
+        const id = op.update.resourceName.split("/").pop();
+        const v = (op.update.maximizeConversionValue || op.update.targetRoas || {}).targetRoas;
+        state.camps[id].troas = v;
+        return j(200, { results: [{ resourceName: op.update.resourceName }] });
+      }
+      if (url.includes("campaignCriteria")) {
+        if (op.create) { const rn = `customers/${CID}/campaignCriteria/${op.create.campaign.split("/").pop()}~9${state.negatives.length}`; state.negatives.push({ rn, text: op.create.keyword.text }); return j(200, { results: [{ resourceName: rn }] }); }
+        if (op.remove) { state.negatives = state.negatives.filter((n) => n.rn !== op.remove); return j(200, { results: [{ resourceName: op.remove }] }); }
+      }
+    }
+    return j(404, { error: { status: "NOT_FOUND", message: "?" } });
+  };
+  return { calls, fn };
+}
+const kwRn = `customers/${CID}/adGroupCriteria/55~66`;
+const freshState = () => ({
+  kw: { [kwRn]: { bid: 700, status: "ENABLED", text: "보온 텀블러" } },
+  camps: { "103": { type: "TARGET_ROAS", troas: 3.5, budget: 80000, budgetRn: `customers/${CID}/campaignBudgets/9103` },
+    "105": { type: "MAXIMIZE_CONVERSION_VALUE", troas: 0, budget: 50000, budgetRn: `customers/${CID}/campaignBudgets/9105` },
+    "107": { type: "TARGET_ROAS", troas: 4, portfolio: `customers/${CID}/biddingStrategies/1`, budget: 10000, budgetRn: "b7" } },
+  negatives: [],
+});
+const report = (extra = {}) => ({
+  channel: "google", generatedAt: new Date().toISOString(), account: { id: "123-456-7890", name: "t" },
+  period: { since: "2026-11-15", until: "2026-12-12", days: 28 }, totals: { cost: 28 * 100000 },
+  proposals: [
+    { id: "kw:55~66:bid_down", op: "bid_down", unit: "won", name: "보온 텀블러", target: { campaignId: "102", adgroupId: "55", criterionId: "66" }, before: 700, after: 560 },
+    { id: "kw:55~66:pause", op: "pause", unit: "status", name: "보온 텀블러", target: { campaignId: "102", adgroupId: "55", criterionId: "66" }, before: "ENABLED", after: "PAUSED" },
+    { id: "neg:102|중고 텀블러", op: "negative", unit: "text", name: "중고 텀블러", target: { campaignId: "102", text: "중고 텀블러", match: "EXACT" }, before: "", after: "[중고 텀블러]" },
+    { id: "cmp:103:troas_up", op: "troas_up", unit: "roas", name: "선물", target: { campaignId: "103" }, before: 3.5, after: 4.5 },
+    { id: "cmp:107:troas_up", op: "troas_up", unit: "roas", name: "포트폴리오", target: { campaignId: "107" }, before: 4, after: 4.4 },
+    { id: "cmp:105:budget_up", op: "budget_up", unit: "won", name: "특가", target: { campaignId: "105", budget: "x" }, before: 50000, after: 60000 },
+  ],
+  ...extra,
+});
+const acct = () => G.getAccount(env.DB, CID);
+
+before(async () => {
+  env = makeEnv();
+  await ensureSchema(env.DB);
+  keys = { ...env, ...KEYS };
+  await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35" })[k]));
+});
+beforeEach(async () => {
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  G.forgetTokens();
+});
+
+test("바뀔 값은 지금 값 기준으로 다시 계산하고 ±30%(목표 수익률 ±15%)를 넘지 않는다", () => {
+  assert.deepEqual(G.proposeValue("bid_down", 700, 560), { after: 560, note: "" });
+  assert.equal(G.proposeValue("bid_down", 700, 300).after, 490);          // −30% 에서 멈춤
+  assert.match(G.proposeValue("bid_down", 700, 800).error, /방향/);       // 그 사이 구글에서 내려간 경우
+  assert.equal(G.proposeValue("budget_up", 50000, 90000).after, 65000);
+  assert.equal(G.proposeValue("troas_up", 3.5, 4.5).after, 4.02);
+  assert.match(G.proposeValue("pause", "PAUSED").error, /이미 꺼져/);
+});
+
+test("미리보기는 구글을 읽기만 하고, 적용은 화면이 본 값과 같을 때만 바꾼다 · 7일 안에 또 못 바꾼다 · 되돌리기", async () => {
+  const st = freshState(), g = googleMock(st), o = { fetchImpl: g.fn, by: "운영자" };
+  const a = await acct();
+  const pv = await G.applyProposal(keys, env.DB, a, { proposalId: "kw:55~66:bid_down", preview: true }, report(), o);
+  assert.equal(pv.ok, true);
+  assert.equal(pv.before, "700원");
+  assert.equal(pv.after, "560원");
+  assert.equal(g.calls.filter((c) => c.url.endsWith(":mutate")).length, 0, "미리보기는 바꾸지 않음");
+  const hdr = g.calls.find((c) => c.url.endsWith(":search")).headers;
+  assert.equal(hdr["login-customer-id"], "1112223333");
+  assert.equal(hdr["developer-token"], KEYS.GOOGLE_ADS_DEVELOPER_TOKEN);
+
+  st.kw[kwRn].bid = 650;     // 그 사이 누가 구글에서 바꿈 → 화면이 본 값과 달라 멈춤
+  assert.match((await G.applyProposal(keys, env.DB, a, { proposalId: "kw:55~66:bid_down", expected: pv.expected }, report(), o)).error, /바뀌었/);
+  st.kw[kwRn].bid = 700;
+  const r = await G.applyProposal(keys, env.DB, a, { proposalId: "kw:55~66:bid_down", expected: pv.expected }, report(), o);
+  assert.equal(r.ok, true);
+  assert.equal(st.kw[kwRn].bid, 560);
+  const mut = g.calls.find((c) => c.url.endsWith("adGroupCriteria:mutate")).body.operations[0];
+  assert.deepEqual(mut, { update: { resourceName: kwRn, cpcBidMicros: "560000000" }, updateMask: "cpc_bid_micros" });
+  assert.match((await G.applyProposal(keys, env.DB, a, { proposalId: "kw:55~66:pause", preview: true }, report(), o)).error, /7일/);
+
+  const [act] = await G.listActions(env.DB, CID);
+  assert.equal(act.by_name, "운영자");
+  assert.equal((await G.undoAction(keys, env.DB, a, act.id, o)).ok, true);
+  assert.equal(st.kw[kwRn].bid, 700);
+  assert.match((await G.undoAction(keys, env.DB, a, act.id, o)).error, /이미 되돌렸/);
+});
+
+test("되돌리기는 그 사이 사람이 구글에서 바꾼 값을 덮어쓰지 않는다", async () => {
+  const st = freshState(), o = { fetchImpl: googleMock(st).fn };
+  const a = await acct();
+  assert.equal((await G.applyProposal(keys, env.DB, a, { proposalId: "kw:55~66:pause", expected: "ENABLED>PAUSED" }, report(), o)).ok, true);
+  assert.equal(st.kw[kwRn].status, "PAUSED");
+  st.kw[kwRn].status = "ENABLED";
+  const [act] = await G.listActions(env.DB, CID);
+  assert.match((await G.undoAction(keys, env.DB, a, act.id, o)).error, /바뀌었/);
+});
+
+test("제외 키워드: 이미 있으면 막고, 만든 것은 되돌리기로 지운다", async () => {
+  const st = freshState(), o = { fetchImpl: googleMock(st).fn };
+  const a = await acct();
+  const r = await G.applyProposal(keys, env.DB, a, { proposalId: "neg:102|중고 텀블러", expected: ">[중고 텀블러]" }, report(), o);
+  assert.equal(r.ok, true);
+  assert.equal(st.negatives.length, 1);
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  assert.match((await G.applyProposal(keys, env.DB, a, { proposalId: "neg:102|중고 텀블러", preview: true }, report(), o)).error, /이미 제외/);
+  st.negatives = [];
+  await G.applyProposal(keys, env.DB, a, { proposalId: "neg:102|중고 텀블러", expected: ">[중고 텀블러]" }, report(), o);
+  const [act] = await G.listActions(env.DB, CID);
+  assert.match(act.resource, /campaignCriteria\/102~/);
+  assert.equal((await G.undoAction(keys, env.DB, a, act.id, o)).ok, true);
+  assert.equal(st.negatives.length, 0);
+});
+
+test("목표 광고 수익률: 한 번에 15%, 포트폴리오 전략은 건드리지 않음, 14일에 한 번", async () => {
+  const st = freshState(), g = googleMock(st), o = { fetchImpl: g.fn };
+  const a = await acct();
+  const pv = await G.applyProposal(keys, env.DB, a, { proposalId: "cmp:103:troas_up", preview: true }, report(), o);
+  assert.equal(pv.after, "402%");
+  assert.match(pv.note, /15%/);
+  assert.equal((await G.applyProposal(keys, env.DB, a, { proposalId: "cmp:103:troas_up", expected: pv.expected }, report(), o)).ok, true);
+  assert.equal(st.camps["103"].troas, 4.02);
+  assert.equal(g.calls.find((c) => c.url.endsWith("campaigns:mutate")).body.operations[0].updateMask, "target_roas.target_roas");
+  await env.DB.prepare("UPDATE gads_actions SET done_at=?").bind(new Date(Date.now() - 10 * 86400000).toISOString()).run();
+  assert.match((await G.applyProposal(keys, env.DB, a, { proposalId: "cmp:103:troas_up", preview: true }, report(), o)).error, /14일/);
+  assert.match((await G.applyProposal(keys, env.DB, a, { proposalId: "cmp:107:troas_up", preview: true }, report(), o)).error, /포트폴리오/);
+});
+
+test("하루 광고비 상한을 넘는 예산 올림은 막는다", async () => {
+  const st = freshState(), o = { fetchImpl: googleMock(st).fn };
+  await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35", max_daily_cost: "105000" })[k]));
+  const a = await acct();
+  assert.match((await G.applyProposal(keys, env.DB, a, { proposalId: "cmp:105:budget_up", preview: true }, report(), o)).error, /상한/);
+  await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35", max_daily_cost: "0" })[k]));
+  const ok = await G.applyProposal(keys, env.DB, await acct(), { proposalId: "cmp:105:budget_up", expected: "50000>60000" }, report(), o);
+  assert.equal(ok.ok, true);
+  assert.equal(st.camps["105"].budget, 60000);
+});
+
+test("가상 리포트는 미리보기만 · 오래된 리포트는 적용하지 않음 · 열쇠가 없으면 알려 줌", async () => {
+  const a = await acct();
+  const demo = report({ account: { demo: true } });
+  const pv = await G.applyProposal({}, env.DB, a, { proposalId: "kw:55~66:bid_down", preview: true }, demo, {});
+  assert.equal(pv.demo, true);
+  assert.match((await G.applyProposal({}, env.DB, a, { proposalId: "kw:55~66:bid_down", expected: "560" }, demo, {})).error, /가상/);
+  assert.match((await G.applyProposal({}, env.DB, a, { proposalId: "kw:55~66:bid_down", preview: true }, report(), {})).error, /열쇠/);
+  const old = report({ generatedAt: new Date(Date.now() - 4 * 86400000).toISOString() });
+  assert.match((await G.applyProposal(keys, env.DB, a, { proposalId: "kw:55~66:bid_down", expected: "700>560" }, old, { fetchImpl: googleMock(freshState()).fn })).error, /오래/);
+});
+
+test("연동 API: 계정 목록 · 리포트 올리기는 연동 키로만, 등록 안 된 계정 · 이상한 제안은 거절", async () => {
+  const token = await A.issueSyncToken(env.DB);
+  const call = (method, path, body, tok = token) => A.handleApi({ env, db: env.DB, url: new URL("https://x" + path),
+    request: new Request("https://x" + path, { method, headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined }) });
+  assert.equal((await call("GET", "/ads/api/gads/accounts", null, "wrong-token-xxxxxxxxxx")).status, 401);
+  const list = await (await call("GET", "/ads/api/gads/accounts")).json();
+  assert.equal(list.accounts[0].customerId, "123-456-7890");
+  assert.equal(list.accounts[0].settings.margin, 35);
+  assert.equal((await call("PUT", "/ads/api/gads/reports/9999999999", report())).status, 404);
+  const bad = report(); bad.proposals[0].target.criterionId = "1 OR 1=1";
+  assert.equal((await call("PUT", `/ads/api/gads/reports/${CID}`, bad)).status, 400);
+  assert.equal((await call("PUT", `/ads/api/gads/reports/${CID}`, report())).status, 200);
+  assert.equal((await G.getReport(env.DB, CID)).proposals.length, 6);
+});

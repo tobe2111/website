@@ -1,0 +1,81 @@
+// 운영사 콘솔 → 구글 광고 (/super/gads): 계정 추가 → 리포트가 오면 제안 표 → 미리보기 (가상 리포트는 적용 안 됨)
+// 실행: node --experimental-sqlite --test cloudflare/test/gadspage.test.js
+import { test, before } from "node:test";
+import assert from "node:assert/strict";
+import worker from "../src/index.js";
+import { makeEnv } from "./shim.js";
+import * as D from "../src/db.js";
+import * as A from "../src/ads.js";
+import { hashPassword } from "../src/crypto.js";
+
+const BASE = "http://localhost";
+let env, jar, token;
+const f = (p, init = {}) => worker.fetch(new Request(BASE + p, { redirect: "manual", ...init }), env, { waitUntil() {}, passThroughOnException() {} });
+const jarOf = (r) => (r.headers.getSetCookie?.() || []).map((c) => c.split(";")[0]).join("; ");
+const csrfIn = (h) => (/name="_csrf" value="([^"]+)"/.exec(h) || [])[1];
+async function post(path, body) {
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  return f(path, { method: "POST", headers: { cookie: jar, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(page) || "x", ...body }) });
+}
+const demoReport = {
+  channel: "google", generatedAt: new Date().toISOString(), mode: "profit", account: { id: "123-456-7890", name: "가상", demo: true },
+  period: { since: "2026-11-15", until: "2026-12-12", days: 28 }, breakEvenRoas: 2.857,
+  totals: { cost: 1000000, sales: 4000000, realRoas: 4, profit: 400000 },
+  campaigns: [{ name: "검색_일반", channelKo: "검색", biddingKo: "수동 입찰", cost: 500000, realRoas: 1.7, profit: -10000, verdict: "감액" }],
+  insights: [{ title: "돈만 쓰는 검색어 1개", detail: "중고 텀블러" }], comment: ["- 요약 한 줄"],
+  proposals: [{ id: "neg:102|중고 텀블러", op: "negative", label: "제외 키워드 등록", unit: "text", name: "중고 텀블러<b>",
+    campaign: "검색_일반", target: { campaignId: "102", text: "중고 텀블러", match: "EXACT" }, before: "", after: "[중고 텀블러]", reason: "구매 0건" }],
+};
+
+before(async () => {
+  env = makeEnv();
+  const pw = await hashPassword("pass1234");
+  await D.createUser(env.DB, { email: "super@p.kr", passwordHash: pw.hash, salt: pw.salt, name: "운영자", role: "SUPERADMIN", associationId: null });
+  const g = await f("/login"); const seed = jarOf(g);
+  const r = await f("/login", { method: "POST", headers: { cookie: seed, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(await g.text()), email: "super@p.kr", password: "pass1234" }) });
+  jar = [seed, jarOf(r)].filter(Boolean).join("; ");
+  token = await A.issueSyncToken(env.DB);
+});
+
+test("로그인 안 하면 못 본다 · 운영사는 빈 화면에서 계정 추가 안내를 본다", async () => {
+  assert.notEqual((await f("/super/gads")).status, 200);
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(page, /구글 계정 추가/);
+  assert.match(page, /열쇠 없음/);
+  assert.match(page, /\/js\/gads\.js/);
+  assert.ok(!/—/.test(page.replace(/<script[\s\S]*?<\/script>/g, "")), "화면에 긴 줄표를 쓰지 않는다");
+});
+
+test("계정 추가 → 리포트 올리기 → 제안 표 · 미리보기 (가상이라 적용은 거절)", async () => {
+  assert.match((await post("/super/gads/account", { customer_id: "12345", name: "x" })).headers.get("location"), /err=1/);
+  const add = await post("/super/gads/account", { customer_id: "123-456-7890", name: "가상몰", margin: "35" });
+  assert.match(add.headers.get("location"), /msg=/);
+  assert.doesNotMatch(add.headers.get("location"), /err=1/);
+  const put = await f("/ads/api/gads/reports/1234567890", { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(demoReport) });
+  assert.equal(put.status, 200);
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(page, /승인 대기 제안/);
+  assert.match(page, /data-gads-preview/);
+  assert.match(page, /가상 데이터/);
+  assert.ok(page.includes("중고 텀블러&lt;b&gt;"), "제안 이름은 이스케이프");
+  const pv = await (await post("/super/gads/1234567890/apply", { proposal_id: "neg:102|중고 텀블러", preview: "1" })).json();
+  assert.equal(pv.ok, true);
+  assert.equal(pv.demo, true);
+  const ap = await post("/super/gads/1234567890/apply", { proposal_id: "neg:102|중고 텀블러", expected: pv.expected });
+  assert.equal(ap.status, 400);
+  assert.match((await ap.json()).error, /가상/);
+  // 다른 사이트에서 보낸 요청은 막음
+  const page2 = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  const cross = await f("/super/gads/1234567890/apply", { method: "POST", headers: { cookie: jar, origin: "https://evil.example", "sec-fetch-site": "cross-site", "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(page2), proposal_id: "x", preview: "1" }) });
+  assert.notEqual(cross.status, 200);
+  // 설정 저장 · 빼기
+  assert.doesNotMatch((await post("/super/gads/account/1234567890", { name: "새이름", margin: "40", managed: "1" })).headers.get("location"), /err=1/);
+  const acc = await (await f("/ads/api/gads/accounts", { headers: { authorization: `Bearer ${token}` } })).json();
+  assert.equal(acc.accounts[0].name, "새이름");
+  assert.equal(acc.accounts[0].settings.margin, 40);
+  await post("/super/gads/account/1234567890/delete", {});
+  assert.equal((await (await f("/ads/api/gads/accounts", { headers: { authorization: `Bearer ${token}` } })).json()).accounts.length, 0);
+});

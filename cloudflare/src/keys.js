@@ -24,6 +24,12 @@ export const STORED_KEYS = [
   ["NAVER_ADS_API_KEY", "네이버 검색광고 API 키(액세스 라이선스)", /^[\w+/=-]{8,300}$/, "searchad.naver.com → 도구 → API 사용 관리 (대행사 계정). 광고 리포트에서 '적용' 을 누를 때 씁니다"],
   ["NAVER_ADS_SECRET", "네이버 검색광고 API 비밀키", /^[\w+/=-]{8,300}$/, "위 화면의 비밀키"],
   ["NAVER_ADS_CUSTOMER_ID", "네이버 검색광고 대행사 고객번호", /^\d{3,20}$/, "위 화면의 CUSTOMER_ID (숫자)"],
+  // 구글 광고의 '승인형 적용'(googleAds.js) · 매일 분석(revate googleads). 받는 법: revate googleads/README.md
+  ["GOOGLE_ADS_DEVELOPER_TOKEN", "구글 광고 개발자 토큰", /^[\w-]{10,64}$/, "구글 광고 관리자 계정(MCC) → 도구 → API 센터의 개발자 토큰"],
+  ["GOOGLE_ADS_CLIENT_ID", "구글 OAuth 클라이언트 ID", /^[\w.-]{10,200}\.apps\.googleusercontent\.com$/, "console.cloud.google.com → API 및 서비스 → 사용자 인증 정보 → OAuth 클라이언트 ID (…apps.googleusercontent.com)"],
+  ["GOOGLE_ADS_CLIENT_SECRET", "구글 OAuth 클라이언트 보안 비밀", /^[\w-]{10,100}$/, "위 OAuth 클라이언트의 보안 비밀 (GOCSPX-…)"],
+  ["GOOGLE_ADS_REFRESH_TOKEN", "구글 광고 갱신 토큰", /^[\w./-]{20,512}$/, "관리자 계정으로 한 번 로그인해 받은 갱신 토큰 (1//…). OAuth 동의 화면을 '프로덕션'으로 두어야 7일마다 만료되지 않습니다"],
+  ["GOOGLE_ADS_LOGIN_CUSTOMER_ID", "구글 광고 관리자 계정 번호", /^\d{3}-?\d{3}-?\d{4}$/, "대행사 관리자 계정(MCC) 고객 ID, 오른쪽 위 10자리 (예: 123-456-7890)"],
   // 광고 리포트 대시보드의 "궁금한 걸 물어보세요"(adsAi.js). 없으면 그 칸이 보이지 않는다.
   ["ANTHROPIC_API_KEY", "AI 질문용 Anthropic API 키", /^sk-ant-[\w-]{20,300}$/, "console.anthropic.com → API Keys 에서 만든 키 (sk-ant-…). 광고 리포트 대시보드의 '궁금한 걸 물어보세요' 에 씁니다"],
   // 광고 자동 실행(GitHub Actions)을 이 사이트가 직접 시작할 때 (adsKick.js). GitHub 예약이 늦거나 빠지는 것 대비.
