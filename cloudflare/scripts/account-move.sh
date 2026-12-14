@@ -5,7 +5,7 @@
 #   finish  : 네임서버 변경이 반영된 뒤, 새 계정 워커에 도메인을 붙인다.
 # 필요한 값: OLD_TOKEN OLD_ACCOUNT NEW_TOKEN NEW_ACCOUNT (값은 로그에 찍지 않는다)
 set -euo pipefail
-STEP="${1:?prepare|cutover|finish}"
+STEP="${1:?prepare|secrets|cutover|finish}"
 DB=seocho-db; BUCKET=seocho-media; WORKER=website
 HOST=xn--bb0bw4x46a2a173sv7g.kr; ZONE_NAME="방배카페골목.kr"
 W="npx --yes wrangler@4"
@@ -117,5 +117,14 @@ case "$STEP" in
     say "새 계정에 올렸습니다(정기 작업 켜짐). 새 DB 번호: $NEW_DB"
     attach_domain
     say "이제 도메인 산 곳에서 네임서버를 새 계정 것으로 바꿔 주세요." ;;
+  secrets)   # 옛 워커가 비밀값 9개를 새 워커로 직접 건넨다 (일회용, 10분)
+    code=$(openssl rand -hex 32); echo "::add-mask::$code"
+    h=$(printf '%s' "$code" | sha256sum | cut -d' ' -f1)
+    exp=$(( $(date +%s) * 1000 + 600000 ))
+    old $W d1 execute "$DB" --remote --yes --command "INSERT INTO settings (key, value) VALUES ('move_secret', json_object('h','$h','exp',$exp)) ON CONFLICT(key) DO UPDATE SET value=excluded.value" >/dev/null
+    MOVE_CODE="$code" MOVE_URL="https://$HOST/__move/secrets" node cloudflare/scripts/move-secrets.mjs | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+    # 혹시 남았으면 지운다 (정상이면 옛 워커가 이미 지웠다)
+    old $W d1 execute "$DB" --remote --yes --command "DELETE FROM settings WHERE key='move_secret'" >/dev/null
+    say "새 워커에 아직 없는 비밀값:$(need_secrets)" ;;
   finish) attach_domain ;;
 esac
