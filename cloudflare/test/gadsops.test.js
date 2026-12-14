@@ -1,0 +1,163 @@
+// 구글 광고 새 제안 3종: 새 키워드 등록 · 예산 옮기기 · 요일 입찰 낮춤 (미리보기 → 적용 → 되돌리기)
+import { test, before, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { makeEnv } from "./shim.js";
+import { ensureSchema } from "../src/schema.js";
+import * as G from "../src/googleAds.js";
+
+const CID = "1234567890";
+const KEYS = { GOOGLE_ADS_CLIENT_ID: "x.apps.googleusercontent.com", GOOGLE_ADS_CLIENT_SECRET: "GOCSPX-abc",
+  GOOGLE_ADS_REFRESH_TOKEN: "1//refresh-abcdefghijklmnop", GOOGLE_ADS_LOGIN_CUSTOMER_ID: "111-222-3333" };
+let env, keys;
+
+// 가짜 구글: 광고그룹 키워드 · 캠페인 예산 · 광고 일정을 기억
+function mock(st) {
+  const calls = [];
+  const j = (data, status = 200) => ({ ok: status < 300, status, json: async () => data });
+  let seq = 100;
+  const fn = async (u, init) => {
+    const url = String(u);
+    const body = init.body && !String(init.body).includes("grant_type") ? JSON.parse(init.body) : init.body;
+    calls.push({ url, body });
+    if (url.includes("oauth2")) return j({ access_token: "at", expires_in: 3600 });
+    if (url.endsWith(":search")) {
+      const q = body.query;
+      if (q.includes("FROM ad_group WHERE")) return j({ results: st.adgroups[q.match(/ad_group\.id = (\d+)/)[1]] ? [{ adGroup: { status: "ENABLED" }, campaign: { id: st.adgroups[q.match(/ad_group\.id = (\d+)/)[1]] } }] : [] });
+      if (q.includes("FROM ad_group_criterion")) return j({ results: st.kws.map((k) => ({ adGroupCriterion: { negative: !!k.neg, keyword: { text: k.text, matchType: "EXACT" } } })) });
+      if (q.includes("AD_SCHEDULE")) return j({ results: st.sched.map((x) => ({ campaignCriterion: { resourceName: x.rn, bidModifier: x.mod,
+        adSchedule: { dayOfWeek: x.day, startHour: 0, startMinute: "ZERO", endHour: x.end ?? 24, endMinute: "ZERO" } } })) });
+      if (q.includes("campaign.id IN")) {
+        const ids = q.match(/IN \(([^)]+)\)/)[1].split(",").map((x) => x.trim());
+        return j({ results: ids.filter((id) => st.camps[id]).map((id) => ({ campaign: { id, campaignBudget: st.camps[id].rn },
+          campaignBudget: { amountMicros: String(st.camps[id].budget * 1e6), explicitlyShared: !!st.camps[id].shared } })) });
+      }
+      if (q.includes("FROM campaign WHERE")) return j({ results: [{ campaign: { biddingStrategyType: st.bidding } }] });
+      return j({ results: [] });
+    }
+    if (url.endsWith(":mutate")) {
+      const ops = body.operations;
+      if (url.includes("adGroupCriteria")) {
+        if (ops[0].create) { const rn = `customers/${CID}/adGroupCriteria/55~${seq++}`; st.kws.push({ text: ops[0].create.keyword.text, rn }); return j({ results: [{ resourceName: rn }] }); }
+        if (ops[0].remove) { st.kws = st.kws.filter((k) => k.rn !== ops[0].remove); return j({ results: [{ resourceName: ops[0].remove }] }); }
+      }
+      if (url.includes("campaignBudgets")) {
+        for (const o of ops) Object.values(st.camps).find((c) => c.rn === o.update.resourceName).budget = Number(o.update.amountMicros) / 1e6;
+        return j({ results: ops.map((o) => ({ resourceName: o.update.resourceName })) });
+      }
+      if (url.includes("campaignCriteria")) {
+        const out = [];
+        for (const o of ops) {
+          if (o.create) { const rn = `customers/${CID}/campaignCriteria/102~${seq++}`; st.sched.push({ rn, day: o.create.adSchedule.dayOfWeek, mod: o.create.bidModifier }); out.push({ resourceName: rn }); }
+          if (o.update) { st.sched.find((x) => x.rn === o.update.resourceName).mod = o.update.bidModifier; out.push({ resourceName: o.update.resourceName }); }
+          if (o.remove) { st.sched = st.sched.filter((x) => x.rn !== o.remove); out.push({ resourceName: o.remove }); }
+        }
+        return j({ results: out });
+      }
+    }
+    return j({ error: { status: "NOT_FOUND" } }, 404);
+  };
+  return { calls, fn, mutates: () => calls.filter((c) => c.url.endsWith(":mutate")) };
+}
+const fresh = () => ({ adgroups: { 55: "102" }, kws: [{ text: "보온 텀블러" }], bidding: "MANUAL_CPC", sched: [],
+  camps: { 103: { rn: `customers/${CID}/campaignBudgets/9103`, budget: 80000 }, 105: { rn: `customers/${CID}/campaignBudgets/9105`, budget: 50000 } } });
+const report = () => ({ channel: "google", generatedAt: new Date().toISOString(), account: { id: "123-456-7890" },
+  period: { days: 28 }, totals: { cost: 1000000 },
+  proposals: [
+    { id: "addkw:55|보온 텀블러 500ml", op: "add_keyword", name: "보온 텀블러 500ml", target: { campaignId: "102", adgroupId: "55", text: "보온 텀블러 500ml", match: "EXACT" }, before: "", after: "[보온 텀블러 500ml]" },
+    { id: "move:103>105", op: "budget_move", name: "선물 → 특가", target: { campaignId: "103", toCampaignId: "105" }, before: 80000, after: 64000, moveAmount: 16000 },
+    { id: "sched:102:SUNDAY", op: "schedule_down", name: "일반 · 일요일", target: { campaignId: "102", day: "SUNDAY" }, before: 1, after: 0.7 },
+  ] });
+const acct = () => G.getAccount(env.DB, CID);
+const run = async (o, pid) => {
+  const a = await acct();
+  const pv = await G.applyProposal(keys, env.DB, a, { proposalId: pid, preview: true }, report(), o);
+  assert.equal(pv.ok, true, pv.error);
+  const r = await G.applyProposal(keys, env.DB, a, { proposalId: pid, expected: pv.expected }, report(), o);
+  assert.equal(r.applied, true, r.error);
+  return { pv, r };
+};
+const lastAction = async () => (await env.DB.prepare("SELECT * FROM gads_actions ORDER BY id DESC LIMIT 1").first());
+
+before(async () => {
+  env = makeEnv();
+  await ensureSchema(env.DB);
+  keys = { ...env, ...KEYS };
+  await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35" })[k]));
+});
+beforeEach(async () => { await env.DB.prepare("DELETE FROM gads_actions").run(); G.forgetTokens(); });
+
+test("새 키워드 등록: 정확히 일치로 만들고, 이미 있으면 막고, 되돌리면 지운다", async () => {
+  const st = fresh(), g = mock(st), o = { fetchImpl: g.fn, by: "운영" };
+  const { pv } = await run(o, "addkw:55|보온 텀블러 500ml");
+  assert.match(pv.after, /\[보온 텀블러 500ml\] 정확히 일치 등록/);
+  assert.match(pv.note, /광고그룹 기본값/);
+  const create = g.mutates()[0].body.operations[0].create;
+  assert.equal(create.keyword.matchType, "EXACT");
+  assert.equal(create.adGroup, `customers/${CID}/adGroups/55`);
+  assert.equal(create.cpcBidMicros, undefined);           // 입찰가는 따로 정하지 않음
+  // 같은 말이 이미 있으면 미리보기에서 멈춤
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "addkw:55|보온 텀블러 500ml", preview: true }, report(), o)).error, /이미 등록/);
+  st.kws = st.kws.filter((k) => k.text !== "보온 텀블러 500ml");
+  const r2 = await run(o, "addkw:55|보온 텀블러 500ml");
+  assert.ok(r2);
+  const a = await lastAction();
+  assert.equal((await G.undoAction(keys, env.DB, await acct(), a.id, o)).ok, true);
+  assert.ok(!st.kws.some((k) => k.text === "보온 텀블러 500ml"));
+  // 광고그룹이 다른 캠페인으로 옮겨졌으면 멈춤
+  await env.DB.prepare("DELETE FROM gads_actions").run();     // 되돌린 것도 7일 잠금이라 기록을 비우고 봄
+  st.adgroups[55] = "999";
+  assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "addkw:55|보온 텀블러 500ml", preview: true }, report(), o)).error, /다른 캠페인/);
+});
+
+test("예산 옮기기: 두 예산을 한 요청에 · 30% 한도 · 두 캠페인 모두 7일 잠금 · 되돌리기", async () => {
+  const st = fresh(), g = mock(st), o = { fetchImpl: g.fn, by: "운영" };
+  const { pv } = await run(o, "move:103>105");
+  assert.match(pv.before, /주는 쪽 80,000원 · 받는 쪽 50,000원/);
+  assert.match(pv.after, /주는 쪽 65,000원 · 받는 쪽 65,000원 \(15,000원 옮김\)/);   // 받는 쪽 50,000 의 30% 로 줄임
+  assert.equal(g.mutates().length, 1);
+  assert.equal(g.mutates()[0].body.operations.length, 2);
+  assert.equal(st.camps[103].budget + st.camps[105].budget, 130000);              // 전체 광고비는 그대로
+  // 받는 쪽 캠페인 하루 예산 올리기도 7일 동안 막힘
+  const rep = report();
+  rep.proposals.push({ id: "cmp:105:budget_up", op: "budget_up", name: "특가", target: { campaignId: "105" }, before: 65000, after: 80000 });
+  assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "cmp:105:budget_up", preview: true }, rep, o)).error, /최근 7일/);
+  const a = await lastAction();
+  st.camps[105].budget = 70000;                                                    // 그 사이 사람이 바꿈 → 덮어쓰지 않음
+  assert.match((await G.undoAction(keys, env.DB, await acct(), a.id, o)).error, /바뀌었/);
+  st.camps[105].budget = 65000;
+  assert.equal((await G.undoAction(keys, env.DB, await acct(), a.id, o)).ok, true);
+  assert.equal(st.camps[103].budget, 80000);
+  assert.equal(st.camps[105].budget, 50000);
+  st.camps[105].shared = true;
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "move:103>105", preview: true }, report(), o)).error, /공유 예산/);
+});
+
+test("요일 입찰 낮춤: 일정이 없으면 7일 모두 만들고 그날만 낮춤 · 되돌리면 모두 지움 · 자동 입찰은 거절", async () => {
+  const st = fresh(), g = mock(st), o = { fetchImpl: g.fn, by: "운영" };
+  const { pv } = await run(o, "sched:102:SUNDAY");
+  assert.equal(pv.before, "입찰 100%");
+  assert.equal(pv.after, "입찰 70%");
+  assert.match(pv.note, /7일 모두 하루 종일/);
+  assert.equal(st.sched.length, 7);
+  assert.deepEqual(st.sched.filter((x) => x.mod).map((x) => [x.day, x.mod]), [["SUNDAY", 0.7]]);
+  const a = await lastAction();
+  assert.equal(JSON.parse(a.resource).length, 7);
+  assert.equal((await G.undoAction(keys, env.DB, await acct(), a.id, o)).ok, true);
+  assert.equal(st.sched.length, 0);                                                // 일정이 없던 처음 상태로
+  // 이미 하루 종일 일정이 있으면 그 줄만 고침
+  st.sched = [{ rn: `customers/${CID}/campaignCriteria/102~1`, day: "SUNDAY", mod: 0.9 }];
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  const r2 = await run(o, "sched:102:SUNDAY");
+  assert.equal(r2.pv.before, "입찰 90%");
+  assert.equal(st.sched[0].mod, 0.7);
+  // 시간대가 쪼개진 일정이 있으면 손대지 않음
+  st.sched = [{ rn: "r", day: "SUNDAY", mod: 1, end: 12 }];
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "sched:102:SUNDAY", preview: true }, report(), o)).error, /시간대별/);
+  st.sched = [];
+  st.bidding = "TARGET_ROAS";
+  assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "sched:102:SUNDAY", preview: true }, report(), o)).error, /자동 입찰/);
+  assert.equal(G.proposeValue("schedule_down", 0.6, 0.3).after, 0.5);             // 절반 아래로는 안 내림
+});

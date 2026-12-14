@@ -111,6 +111,7 @@ function proposalRows(a, report, applied) {
       입찰가 · 예산은 한 번에 30%, 목표 광고 수익률은 15% 까지만 바꾸고, 같은 대상은 7일(목표 광고 수익률은 14일)에 한 번만 바꿉니다.</p>`;
 }
 
+const moveTo = (x) => { let t = {}; try { t = JSON.parse(x.target || "{}"); } catch {} return `${G.show("won", t.toBefore)} → ${G.show("won", t.toAfter)}`; };
 function historyRows(a, actions, csrf) {
   if (!actions.length) return "";
   const cid = esc(G.digits(a.customer_id));
@@ -118,7 +119,8 @@ function historyRows(a, actions, csrf) {
     const unit = G.UNIT[x.op];
     const canUndo = x.status === "applied" && Date.now() - Date.parse(x.done_at) < G.UNDO_DAYS * 86400000;
     return `<tr><td>${esc(stamp(x.done_at))}</td><td class="ads-l"><b>${esc(G.OPS[x.op] || x.op)}</b> ${esc(x.name)}</td>
-      <td>${x.op === "negative" ? `${esc(x.after_v)} 제외` : `${esc(G.show(unit, x.before_v))} → ${esc(G.show(unit, x.after_v))}`}</td>
+      <td>${x.op === "negative" ? `${esc(x.after_v)} 제외` : x.op === "add_keyword" ? `${esc(x.after_v)} 등록`
+        : `${esc(G.show(unit, x.before_v))} → ${esc(G.show(unit, x.after_v))}${x.op === "budget_move" ? `<span class="ads-sub2">받는 쪽 ${esc(moveTo(x))}</span>` : ""}`}</td>
       <td class="ads-l">${esc(x.by_name || "")}</td>
       <td class="ads-l">${x.status === "undone" ? `되돌림 ${esc(stamp(x.undone_at))}` : canUndo
         ? `<form method="post" action="${HERE}/${cid}/undo/${Number(x.id)}" class="inline-form" data-confirm="이 변경을 원래대로 되돌릴까요?"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><button class="btn btn-ghost btn-xs">되돌리기</button></form>` : "반영됨"}</td></tr>`;
