@@ -18,6 +18,8 @@ const KST = 9 * 3600e3;
 const DAILY_FROM = 8 * 60;          // 08:00 KST, 매일 아침 8시에 모든 'AI 관리' 고객을 봄
 const DAILY_UNTIL = 23 * 60 + 30;   // 8시 실행이 안 왔으면 그날 안에 언제든 따라잡음 (예전엔 정오가 지나면 그날은 건너뜀)
 const DAILY_TRIES = 2;
+const RETRY_AFTER_MS = 60 * 60e3;   // 아침 실행 시작 뒤 이만큼 지나도 리포트를 못 받은 고객은 한 번 다시
+const RETRY_MAX = 20;               // 다시 돌릴 고객 수 상한 (GitHub 입력 칸 길이)
 const WATCH_HOURS = [0, 23];        // 하루 내내 KST, 밤사이 광고비가 터져도 다음 날 9시까지 기다리지 않게 (24시간 영업 업종)
 const WATCH_SKIP_HOUR = 8;           // 8시대는 아침 분석이 네이버를 많이 부르는 때라 겹치지 않게 쉼
 const WATCH_MINUTE = 10;
@@ -157,6 +159,21 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
       d.status = r.status; d.ok = r.ok;
       if (r.ok) done.push("daily"); else st.lastError = { at: new Date(now).toISOString(), what: "daily", status: r.status };
     }
+    // 아침 실행이 다녀갔는데 일부 고객이 실패했으면(리포트를 못 받음) 그 고객만 한 번 다시 돌림.
+    // 12-14: 코드 오류로 투모로우 한 곳이 실패했는데, GitHub 예비 실행은 몇 시간씩 늦고 사람이 버튼을 눌러야 했음.
+    // 실행이 끝날 시간(마지막 시작 뒤 1시간)을 기다린 뒤, 하루 한 번만 (같은 오류면 또 실패하므로 되풀이하지 않음)
+    if (ranToday && !d.retried && now - Date.parse(last) >= RETRY_AFTER_MS) {
+      const miss = await missingToday(db, today, k.getUTCDay() === 1);
+      if (miss.length) {
+        d.retried = true; d.retryAt = now; d.retryN = miss.length;
+        st.daily = d;
+        await save();
+        const r = await dispatch(token, "naver-ads-report.yml", { mode: "send", only: miss.map((c) => c.customer_id).slice(0, RETRY_MAX).join(",") }, fetchImpl);
+        noteToken(st, r, now);
+        d.retryStatus = r.status;
+        if (r.ok) done.push(`retry:${miss.length}`); else st.lastError = { at: new Date(now).toISOString(), what: "retry", status: r.status };
+      }
+    }
   }
   // 3) 1시간 이상 감지
   const h = k.getUTCHours();
@@ -179,6 +196,14 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
 // ---------- 리포트 누락 경보, 정오 반이 지나도 오늘 받아야 할 고객이 리포트를 못 받았으면 운영사에게 ----------
 // GitHub 실행이 아예 안 돌았거나(키 만료 · 예약 누락), 돌다가 고객 몇 곳에서 멈춘 것을 그날 안에 알게 한다.
 export const MISSING_KEY = "ads_report_missing";
+// 오늘 리포트를 받아야 할 고객: 리포트를 한 번이라도 받은 고객만 (키를 아직 안 넣었거나 처음 켠 고객까지 세면 매일 거짓 경보)
+async function dueToday(db, monday) {
+  return (await D.all(db, "SELECT customer_id, name, frequency, sent_on FROM ads_clients WHERE managed=1 AND last_at != ''"))
+    .filter((c) => (c.frequency || "daily") === "daily" || ((c.frequency === "weekly") && monday));
+}
+export async function missingToday(db, today, monday) {
+  return (await dueToday(db, monday)).filter((c) => c.sent_on !== today);
+}
 const WATCH_REPORT_AT = 12 * 60 + 30;   // 12:30 KST
 export async function watchReports(env, now = Date.now(), send = null) {
   const db = env.DB;
@@ -188,9 +213,7 @@ export async function watchReports(env, now = Date.now(), send = null) {
   try { prev = JSON.parse((await D.getSetting(db, MISSING_KEY)) || "null"); } catch {}
   if (prev && prev.date === today) return { skipped: "done" };
   const monday = t.getUTCDay() === 1;
-  // 리포트를 한 번이라도 받은 고객만 (키를 아직 안 넣었거나 처음 켠 고객까지 세면 매일 거짓 경보)
-  const due = (await D.all(db, "SELECT customer_id, name, frequency, sent_on FROM ads_clients WHERE managed=1 AND last_at != ''"))
-    .filter((c) => (c.frequency || "daily") === "daily" || ((c.frequency === "weekly") && monday));
+  const due = await dueToday(db, monday);
   const missing = due.filter((c) => c.sent_on !== today);
   const lastSend = await D.getSetting(db, SEND_LAST_KEY);
   const ran = !!lastSend && ymd(kst(Date.parse(lastSend))) === today;
