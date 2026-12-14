@@ -1,4 +1,5 @@
 // Cloudflare Worker 진입점, 라우팅 · 테넌트 해석 · 인증 · CSRF · 보안헤더
+import { moveSecrets, MOVE_PATH } from "./moveSecrets.js";
 import { parseCookies, esc, safeNext } from "./util.js";
 import { SESSION_COOKIE, CSRF_COOKIE, ensureCsrfSeed, csrfToken, csrfValid, userFromToken, ROLES } from "./auth.js";
 import * as D from "./db.js";
@@ -565,6 +566,7 @@ export default {
   async fetch(request, env) {
     // 계정 이전 등 점검 중: 옛 자리에서 아무것도 쓰지 않게 모든 요청에 점검 화면만 준다
     if (env.MAINTENANCE === "1") return maintenancePage();
+    if (new URL(request.url).pathname === MOVE_PATH) return moveSecrets(request, env);
     try {
       return await handle(request, env);
     } catch (e) {
