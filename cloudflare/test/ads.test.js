@@ -1324,6 +1324,27 @@ test("자동 실행 깨우기: 키가 있으면 '지금 실행' · 아침 리포
   assert.equal(JSON.parse(await D.getSetting(db2, KICK_KEY)).lastError.status, 403);
 });
 
+test("아침 실행 뒤 리포트를 못 받은 고객만 한 번 다시 돌림 (1시간 뒤 · 하루 한 번)", async () => {
+  const { kickAds } = await import("../src/adsKick.js");
+  const db = makeEnv().DB;
+  const calls = [];
+  const fx = async (u, init) => { calls.push({ u: String(u), b: JSON.parse(init.body) }); return { ok: true, status: 204 }; };
+  const at = (kstIso) => Date.parse(kstIso + "+09:00");
+  const env2 = { DB: db, GITHUB_ACTIONS_TOKEN: "github_pat_" + "a".repeat(40) };
+  await A.syncClients(db, [{ id: "91001", name: "받음" }, { id: "91002", name: "실패" }, { id: "91003", name: "새 고객" }]);
+  await D.run(db, "UPDATE ads_clients SET managed=1, last_at='2026-12-13T23:10:00Z', sent_on='2026-12-14' WHERE customer_id='91001'");
+  await D.run(db, "UPDATE ads_clients SET managed=1, last_at='2026-12-13T23:10:00Z', sent_on='2026-12-13' WHERE customer_id='91002'");
+  await D.run(db, "UPDATE ads_clients SET managed=1, last_at='' WHERE customer_id='91003'");      // 리포트를 받은 적 없는 고객은 빼고
+  await D.setSetting(db, A.SEND_LAST_KEY, new Date(at("2026-12-14T08:00:00")).toISOString());
+  assert.deepEqual((await kickAds(env2, at("2026-12-14T08:40:00"), fx)).done, []);           // 아직 실행 중일 수 있음
+  const r = await kickAds(env2, at("2026-12-14T09:05:00"), fx);
+  assert.ok(r.done.includes("retry:1"), JSON.stringify(r));
+  const call = calls.find((c) => c.b.inputs.only);
+  assert.deepEqual(call.b.inputs, { mode: "send", only: "91002" });
+  // 하루 한 번만 (같은 오류면 또 실패하므로)
+  assert.ok(!(await kickAds(env2, at("2026-12-14T10:30:00"), fx)).done.some((x) => String(x).startsWith("retry")));
+});
+
 test("시험용 한 번에 켜기: 꺼진 고객 모두 발송 켜고, 빈 메일만 운영사 메일로 (있는 메일은 그대로)", async () => {
   await A.syncClients(env.DB, [{ id: "77001", name: "가" }, { id: "77002", name: "나" }]);
   await D.run(env.DB, "UPDATE ads_clients SET email='boss@x.kr' WHERE customer_id='77002'");
