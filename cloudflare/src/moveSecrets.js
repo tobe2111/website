@@ -1,4 +1,4 @@
-// 계정 이전용 일회용 통로: 옛 워커가 비밀값 두 개(SESSION_SECRET, SIGN_PRIVATE_KEY)를
+// 계정 이전용 일회용 통로: 옛 워커가 비밀값 9개(세션 · 서명 열쇠, 알리고 · 카카오 · 네이버)를
 // 새 계정으로 건넨다. 사람 눈에도 로그에도 값이 남지 않게 한다.
 //
 // - 열쇠: 이전 작업(GitHub Actions)이 옛 계정 D1 에 일회용 코드의 해시와 만료 시각을 적어 둔다.
@@ -10,7 +10,8 @@ import { getSetting } from "./db.js";
 
 export const MOVE_PATH = "/__move/secrets";
 export const MOVE_KEY = "move_secret";
-const NAMES = ["SESSION_SECRET", "SIGN_PRIVATE_KEY"];
+export const MOVE_NAMES = ["SESSION_SECRET", "SIGN_PRIVATE_KEY",
+  "ALIGO_API_KEY", "ALIGO_USER_ID", "ALIGO_SENDER", "ALIGO_SENDER_KEY", "KAKAO_REST_KEY", "NAVER_SEARCH_ID", "NAVER_SEARCH_SECRET"];
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -31,7 +32,7 @@ export async function moveSecrets(request, env) {
   let body; try { body = await request.json(); } catch { return json({ error: "bad body" }, 400); }
   const pub = await crypto.subtle.importKey("jwk", body.publicKey, { name: "RSA-OAEP", hash: "SHA-256" }, false, ["encrypt"]);
   const out = {};
-  for (const n of NAMES) {
+  for (const n of MOVE_NAMES) {
     const v = env[n];
     out[n] = v ? b64(await crypto.subtle.encrypt({ name: "RSA-OAEP" }, pub, new TextEncoder().encode(v))) : null;
   }
