@@ -85,7 +85,9 @@ const DEFAULT_PERMS = ["dash", "inbox", "stats"];
 // 김성균(mechanic) 계정은 사장님이 따로 정하기 전까지 3D프린팅 일만 본다(2026-12-02 사장님 요청). 관리자 계정 카드에서 체크를 바꾸면(u.custom) 그 값이 우선한다.
 const ACCOUNT_DEFAULT = { mechanic: ["p3", "stats", "quote"] };
 const permsOf = (u) => (u && ACCOUNT_DEFAULT[u.id] && !u.custom ? ACCOUNT_DEFAULT[u.id] : u && Array.isArray(u.perms) ? u.perms.filter((k) => k in PERMS) : DEFAULT_PERMS);
-async function adminUsers(env) { const kv = store(env); if (!kv) return []; try { return ((await kv.get("admin:users", "json")) || {}).list || []; } catch { return []; } }
+// 2026-12-14 사장님 요청: 김성균(mechanic) 권한 끊음 — 로그인 · 이미 열린 화면 · 3D 도구 무제한 모두 막힌다. 다시 열려면 이 목록에서 빼고 사장님이 계정을 새로 만든다.
+const ADMIN_BLOCKED = ["mechanic"];
+async function adminUsers(env) { const kv = store(env); if (!kv) return []; try { return (((await kv.get("admin:users", "json")) || {}).list || []).filter((u) => u && !ADMIN_BLOCKED.includes(u.id)); } catch { return []; } }
 const ADMIN_UID = /^[a-z0-9][a-z0-9_.-]{2,29}$/;
 // 돌려주는 값: 로그인한 아이디(사장님이면 ADMIN_ID) 또는 false
 async function authed(req, env) {
