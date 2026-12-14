@@ -24,6 +24,7 @@ function mock(st) {
       const q = body.query;
       if (q.includes("FROM ad_group WHERE")) return j({ results: st.adgroups[q.match(/ad_group\.id = (\d+)/)[1]] ? [{ adGroup: { status: "ENABLED" }, campaign: { id: st.adgroups[q.match(/ad_group\.id = (\d+)/)[1]] } }] : [] });
       if (q.includes("FROM ad_group_criterion")) return j({ results: st.kws.map((k) => ({ adGroupCriterion: { negative: !!k.neg, keyword: { text: k.text, matchType: "EXACT" } } })) });
+      if (q.includes("campaign_criterion.negative = TRUE")) return j({ results: st.negs.map((x) => ({ campaignCriterion: { resourceName: x.rn, keyword: { text: x.text, matchType: x.match } } })) });
       if (q.includes("'DEVICE'")) return j({ results: st.devs.map((x) => ({ campaignCriterion: { resourceName: x.rn, device: { type: x.type },
         ...(x.mod === undefined ? {} : { bidModifier: x.mod }) } })) });
       if (q.includes("AD_SCHEDULE")) return j({ results: st.sched.map((x) => ({ campaignCriterion: { resourceName: x.rn, bidModifier: x.mod,
@@ -49,6 +50,8 @@ function mock(st) {
       if (url.includes("campaignCriteria")) {
         const out = [];
         for (const o of ops) {
+          if (o.create && o.create.keyword) { const rn = `customers/${CID}/campaignCriteria/102~${seq++}`; st.negs.push({ rn, text: o.create.keyword.text, match: o.create.keyword.matchType }); out.push({ resourceName: rn }); continue; }
+          if (o.remove && st.negs.some((x) => x.rn === o.remove)) { st.negs = st.negs.filter((x) => x.rn !== o.remove); out.push({ resourceName: o.remove }); continue; }
           if (o.create && o.create.device) { const rn = `customers/${CID}/campaignCriteria/102~${seq++}`; st.devs.push({ rn, type: o.create.device.type, mod: o.create.bidModifier }); out.push({ resourceName: rn }); continue; }
           if (o.update && st.devs.some((x) => x.rn === o.update.resourceName)) { st.devs.find((x) => x.rn === o.update.resourceName).mod = o.update.bidModifier; out.push({ resourceName: o.update.resourceName }); continue; }
           if (o.remove && st.devs.some((x) => x.rn === o.remove)) { st.devs = st.devs.filter((x) => x.rn !== o.remove); out.push({ resourceName: o.remove }); continue; }
@@ -63,7 +66,7 @@ function mock(st) {
   };
   return { calls, fn, mutates: () => calls.filter((c) => c.url.endsWith(":mutate")) };
 }
-const fresh = () => ({ adgroups: { 55: "102" }, kws: [{ text: "보온 텀블러" }], bidding: "MANUAL_CPC", sched: [],
+const fresh = () => ({ adgroups: { 55: "102" }, kws: [{ text: "보온 텀블러" }], bidding: "MANUAL_CPC", sched: [], negs: [],
   devs: [{ rn: `customers/${CID}/campaignCriteria/102~30001`, type: "MOBILE" }, { rn: `customers/${CID}/campaignCriteria/102~30000`, type: "DESKTOP" }],
   camps: { 103: { rn: `customers/${CID}/campaignBudgets/9103`, budget: 80000 }, 105: { rn: `customers/${CID}/campaignBudgets/9105`, budget: 50000 } } });
 const report = () => ({ channel: "google", generatedAt: new Date().toISOString(), account: { id: "123-456-7890" },
@@ -72,6 +75,7 @@ const report = () => ({ channel: "google", generatedAt: new Date().toISOString()
     { id: "addkw:55|보온 텀블러 500ml", op: "add_keyword", name: "보온 텀블러 500ml", target: { campaignId: "102", adgroupId: "55", text: "보온 텀블러 500ml", match: "EXACT" }, before: "", after: "[보온 텀블러 500ml]" },
     { id: "move:103>105", op: "budget_move", name: "선물 → 특가", target: { campaignId: "103", toCampaignId: "105" }, before: 80000, after: 64000, moveAmount: 16000 },
     { id: "sched:102:SUNDAY", op: "schedule_down", name: "일반 · 일요일", target: { campaignId: "102", day: "SUNDAY" }, before: 1, after: 0.7 },
+    { id: "negw:102|중고", op: "negative_word", name: "일반 · 중고", target: { campaignId: "102", text: "중고" }, before: "", after: "중고" },
     { id: "dev:102:MOBILE", op: "device_down", name: "일반 · 모바일", target: { campaignId: "102", device: "MOBILE" }, before: 1, after: 0.8 },
   ] });
 const acct = () => G.getAccount(env.DB, CID);
@@ -194,4 +198,22 @@ test("기기 입찰 낮춤: 이미 있는 기기 조정을 고치고 되돌리�
   assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "dev:102:MOBILE", preview: true }, report(), o)).error, /막혀/);
   st.devs = []; st.bidding = "TARGET_ROAS";
   assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "dev:102:MOBILE", preview: true }, report(), o)).error, /자동 입찰/);
+});
+
+test("제외 단어: 그 단어가 들어간 검색어를 구문 일치로 막고, 되돌리면 지움 · 이미 있으면 거절", async () => {
+  const st = fresh(), g = mock(st), o = { fetchImpl: g.fn, by: "운영" };
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  const { pv } = await run(o, "negw:102|중고");
+  assert.match(pv.after, /"중고" 이 들어간 검색어 모두 제외/);
+  assert.deepEqual(st.negs.map((x) => [x.text, x.match]), [["중고", "PHRASE"]]);
+  const a = await lastAction();
+  assert.equal(a.item_key, "negw:102|중고");
+  assert.equal((await G.undoAction(keys, env.DB, await acct(), a.id, o)).ok, true);
+  assert.equal(st.negs.length, 0);
+  st.negs = [{ rn: "r", text: "중고", match: "PHRASE" }];
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "negw:102|중고", preview: true }, report(), o)).error, /이미 제외/);
+  // 정확히 일치로만 막혀 있으면 단어 제외는 따로 가능
+  st.negs = [{ rn: "r", text: "중고", match: "EXACT" }];
+  assert.equal((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "negw:102|중고", preview: true }, report(), o)).ok, true);
 });

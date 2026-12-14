@@ -33,10 +33,10 @@ const DAY = 86400000;
 export const OPS = {
   bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", pause: "키워드 끔", negative: "제외 키워드 등록",
   budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", troas_up: "목표 광고 수익률 올림", troas_down: "목표 광고 수익률 낮춤",
-  add_keyword: "새 키워드 등록", budget_move: "예산 옮기기", schedule_down: "요일 입찰 낮춤", device_down: "기기 입찰 낮춤",
+  add_keyword: "새 키워드 등록", budget_move: "예산 옮기기", schedule_down: "요일 입찰 낮춤", device_down: "기기 입찰 낮춤", negative_word: "제외 단어 등록",
 };
 export const UNIT = { bid_down: "won", bid_up: "won", budget_up: "won", budget_down: "won", troas_up: "roas", troas_down: "roas", pause: "status", negative: "text",
-  add_keyword: "text", budget_move: "won", schedule_down: "mod", device_down: "mod" };
+  add_keyword: "text", budget_move: "won", schedule_down: "mod", device_down: "mod", negative_word: "text" };
 export const DAYS_KO = { MONDAY: "월요일", TUESDAY: "화요일", WEDNESDAY: "수요일", THURSDAY: "목요일", FRIDAY: "금요일", SATURDAY: "토요일", SUNDAY: "일요일" };
 export const DEVICES_KO = { MOBILE: "모바일", DESKTOP: "PC", TABLET: "태블릿" };
 export const MOVE_MAX_SHARE = 0.3;      // 예산 옮기기: 주는 쪽 · 받는 쪽 모두 한 번에 30% 까지
@@ -160,6 +160,7 @@ function checkTarget(op, t) {
   if (!idOk(t.campaignId)) return "캠페인 번호가 올바르지 않습니다.";
   if (["bid_down", "bid_up", "pause"].includes(op) && !(idOk(t.adgroupId) && idOk(t.criterionId))) return "키워드 번호가 올바르지 않습니다.";
   if (op === "negative" && !(str(t.text) && str(t.text).length <= 80)) return "제외할 검색어가 올바르지 않습니다.";
+  if (op === "negative_word" && !(str(t.text) && str(t.text).length <= 30 && str(t.text).split(/\s+/).length <= 2)) return "제외할 단어가 올바르지 않습니다.";
   if (op === "add_keyword" && !(idOk(t.adgroupId) && str(t.text) && str(t.text).length <= 80)) return "등록할 키워드가 올바르지 않습니다.";
   if (op === "budget_move" && !(idOk(t.toCampaignId) && str(t.toCampaignId) !== str(t.campaignId))) return "예산을 받을 캠페인이 올바르지 않습니다.";
   if (op === "schedule_down" && !Object.prototype.hasOwnProperty.call(DAYS_KO, t.day)) return "요일이 올바르지 않습니다.";
@@ -202,13 +203,14 @@ export async function readLive(env, cid, op, t, opts = {}) {
     if (!(v > 0)) return { error: "이 캠페인에는 목표 광고 수익률이 설정돼 있지 않습니다." };
     return { value: v, info: { type } };
   }
-  if (op === "negative") {
+  if (op === "negative" || op === "negative_word") {
     const rows = await gaql(env, cid, `SELECT campaign_criterion.resource_name, campaign_criterion.keyword.text,
       campaign_criterion.keyword.match_type FROM campaign_criterion
       WHERE campaign.id = ${t.campaignId} AND campaign_criterion.negative = TRUE AND campaign_criterion.type = 'KEYWORD'`, opts);
     const norm = (s) => str(s).toLowerCase().replace(/\s+/g, " ");
-    const dup = rows.find((r) => { const k = (r.campaignCriterion || {}).keyword || {}; return norm(k.text) === norm(t.text) && (k.matchType || "") === "EXACT"; });
-    if (dup) return { error: "이 검색어는 이미 제외 키워드로 등록돼 있습니다." };
+    const dup = rows.find((r) => { const k = (r.campaignCriterion || {}).keyword || {}; return norm(k.text) === norm(t.text)
+      && (op === "negative" ? (k.matchType || "") === "EXACT" : ["PHRASE", "BROAD"].includes(k.matchType || "")); });
+    if (dup) return { error: op === "negative" ? "이 검색어는 이미 제외 키워드로 등록돼 있습니다." : "이 단어는 이미 제외돼 있습니다." };
     return { value: "", info: {} };
   }
   if (op === "add_keyword") {
@@ -282,8 +284,9 @@ export async function writeLive(env, cid, op, t, value, info = {}, opts = {}) {
       : { resourceName: campRes(cid, t), maximizeConversionValue: { targetRoas: Number(value) } };
     return mutate(env, cid, "campaigns", [{ update, updateMask: tr ? "target_roas.target_roas" : "maximize_conversion_value.target_roas" }], opts);
   }
-  if (op === "negative")
-    return mutate(env, cid, "campaignCriteria", [{ create: { campaign: campRes(cid, t), negative: true, keyword: { text: str(t.text), matchType: "EXACT" } } }], opts);
+  if (op === "negative" || op === "negative_word")      // 단어 제외는 '구문 일치': 그 단어가 들어간 검색어 모두에 광고가 안 나감
+    return mutate(env, cid, "campaignCriteria", [{ create: { campaign: campRes(cid, t), negative: true,
+      keyword: { text: str(t.text), matchType: op === "negative" ? "EXACT" : "PHRASE" } } }], opts);
   if (op === "add_keyword")
     return mutate(env, cid, "adGroupCriteria", [{ create: { adGroup: `customers/${digits(cid)}/adGroups/${t.adgroupId}`, status: "ENABLED",
       keyword: { text: str(t.text), matchType: "EXACT" } } }], opts);
@@ -310,7 +313,7 @@ const roundTo = (v, unit) => Math.round(v / unit) * unit;
 export function proposeValue(op, live, suggested) {
   const notes = [];
   if (op === "pause") return live === "ENABLED" ? { after: "PAUSED" } : { error: live === "PAUSED" ? "이미 꺼져 있습니다." : "켜져 있는 키워드가 아닙니다." };
-  if (op === "negative" || op === "add_keyword") return { after: "" };
+  if (op === "negative" || op === "negative_word" || op === "add_keyword") return { after: "" };
   if (op === "schedule_down" || op === "device_down") {
     if (!(live > 0)) return { error: "지금 입찰 비율을 읽지 못했습니다." };
     let t = Number(suggested) > 0 ? Number(suggested) : live * 0.8;
@@ -421,6 +424,7 @@ export async function saveReport(db, cid, report, text) {
 const itemKey = (op, t) => op === "budget_move" ? `budget:${t.campaignId}|budget:${t.toCampaignId}`
   : op.startsWith("troas") ? `troas:${t.campaignId}` : op.startsWith("budget") ? `budget:${t.campaignId}`
   : op === "negative" ? `neg:${t.campaignId}|${str(t.text).toLowerCase()}`
+  : op === "negative_word" ? `negw:${t.campaignId}|${str(t.text).toLowerCase()}`
   : op === "add_keyword" ? `addkw:${t.adgroupId}|${str(t.text).toLowerCase()}`
   : op === "schedule_down" ? `sched:${t.campaignId}:${t.day}`
   : op === "device_down" ? `dev:${t.campaignId}:${t.device}` : `kw:${t.adgroupId}~${t.criterionId}`;
@@ -472,7 +476,7 @@ export async function applyProposal(env, db, account, { proposalId, expected, pr
   const pv = move ? moveValue(live.value, live.info.to, Number(p.moveAmount) || (Number(p.before) - Number(p.after)))
     : proposeValue(p.op, live.value, p.after);
   if (pv.error) return { error: pv.error };
-  const textOp = p.op === "negative" || p.op === "add_keyword";
+  const textOp = p.op === "negative" || p.op === "negative_word" || p.op === "add_keyword";
   const after = textOp ? `[${str(p.target.text)}]` : pv.after;
   // 하루 광고비 상한: 예산을 올리면 (최근 하루 평균 광고비 + 올린 만큼)이 상한을 넘지 않게
   if (p.op === "budget_up" && Number(account.max_daily_cost) > 0) {
@@ -486,7 +490,7 @@ export async function applyProposal(env, db, account, { proposalId, expected, pr
   if (p.op === "add_keyword") notes.push("입찰가는 광고그룹 기본값을 씁니다");
   const out = { ok: true, op: p.op, label: OPS[p.op],
     before: textOp ? "없음" : move ? `주는 쪽 ${show("won", live.value)} · 받는 쪽 ${show("won", live.info.to)}` : show(unit, live.value),
-    after: p.op === "negative" ? `${after} 정확히 일치 제외` : p.op === "add_keyword" ? `${after} 정확히 일치 등록`
+    after: p.op === "negative" ? `${after} 정확히 일치 제외` : p.op === "negative_word" ? `"${str(p.target.text)}" 이 들어간 검색어 모두 제외` : p.op === "add_keyword" ? `${after} 정확히 일치 등록`
       : move ? `주는 쪽 ${show("won", pv.after)} · 받는 쪽 ${show("won", pv.toAfter)} (${show("won", pv.amount)} 옮김)` : show(unit, after),
     expected: move ? expectedOf(`${live.value},${live.info.to}`, pv.amount) : expectedOf(live.value, after), note: notes.filter(Boolean).join(" · ") };
   if (preview) return { ...out, preview: true };
@@ -536,7 +540,7 @@ export async function undoAction(env, db, account, actionId, opts = {}) {
   try { t = JSON.parse(a.target || "{}"); } catch { t = {}; }
   const cid = account.customer_id;
   try {
-    if (a.op === "negative") {
+    if (a.op === "negative" || a.op === "negative_word") {
       if (!/^customers\/\d+\/campaignCriteria\/\d+~\d+$/.test(a.resource)) return { error: "만든 제외 키워드의 주소가 없어 되돌릴 수 없습니다." };
       await mutate(env, cid, "campaignCriteria", [{ remove: a.resource }], opts);
     } else if (a.op === "add_keyword") {

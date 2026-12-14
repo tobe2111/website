@@ -119,7 +119,7 @@ function historyRows(a, actions, csrf) {
     const unit = G.UNIT[x.op];
     const canUndo = x.status === "applied" && Date.now() - Date.parse(x.done_at) < G.UNDO_DAYS * 86400000;
     return `<tr><td>${esc(stamp(x.done_at))}</td><td class="ads-l"><b>${esc(G.OPS[x.op] || x.op)}</b> ${esc(x.name)}</td>
-      <td>${x.op === "negative" ? `${esc(x.after_v)} 제외` : x.op === "add_keyword" ? `${esc(x.after_v)} 등록`
+      <td>${x.op === "negative" ? `${esc(x.after_v)} 제외` : x.op === "negative_word" ? `${esc(x.after_v)} 들어간 검색어 제외` : x.op === "add_keyword" ? `${esc(x.after_v)} 등록`
         : `${esc(G.show(unit, x.before_v))} → ${esc(G.show(unit, x.after_v))}${x.op === "budget_move" ? `<span class="ads-sub2">받는 쪽 ${esc(moveTo(x))}</span>` : ""}`}</td>
       <td class="ads-l">${esc(x.by_name || "")}</td>
       <td class="ads-l">${x.status === "undone" ? `되돌림 ${esc(stamp(x.undone_at))}` : canUndo
@@ -146,7 +146,7 @@ export function effectsBlock(report, undo = null) {
   };
   const rows = eff.slice(0, 30).map((e) => {
     const b = e.before || {}, x = e.after || {};
-    const neg = e.op === "negative";
+    const neg = e.op === "negative" || e.op === "negative_word";
     return `<tr><td><b>${esc(e.label || G.OPS[e.op] || e.op)}</b><span class="ads-sub2">${esc(stamp(e.doneAt))} · ${esc(G.show(unit(e), e.from))} → ${esc(G.show(unit(e), e.to))}</span></td>
       <td class="ads-l ads-name">${esc(e.name)}</td>
       <td>${won(b.cost)} → ${won(x.cost)}</td>
