@@ -14,7 +14,9 @@
 // 호출 모양은 구글 광고 API REST 문서를 따른다:
 //   POST https://googleads.googleapis.com/{버전}/customers/{고객ID}/googleAds:search  {query}
 //   POST …/customers/{고객ID}/adGroupCriteria:mutate · campaignCriteria:mutate · campaignBudgets:mutate · campaigns:mutate
-//   머리글: Authorization: Bearer {OAuth 접근 토큰} · developer-token · login-customer-id(관리자 계정)
+//   머리글: Authorization: Bearer {OAuth 접근 토큰} · login-customer-id(관리자 계정)
+//   개발자 토큰은 구글이 2026-09-09 에 없앴다. 접근 단계는 OAuth 클라이언트를 만든 클라우드 프로젝트에 붙는다.
+//   값이 있으면 developer-token 머리글로 보내기만 한다(구글은 무시).
 // 열쇠: GOOGLE_ADS_DEVELOPER_TOKEN · GOOGLE_ADS_CLIENT_ID · GOOGLE_ADS_CLIENT_SECRET · GOOGLE_ADS_REFRESH_TOKEN ·
 //       GOOGLE_ADS_LOGIN_CUSTOMER_ID (워커 Secret 또는 운영사 콘솔 열쇠 칸, keys.js)
 import * as D from "./db.js";
@@ -24,7 +26,7 @@ export const GADS_VERSION = "v25";
 export const GADS_BASE = "https://googleads.googleapis.com";
 export const TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const GOOGLE_KEY_NAMES = ["GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN", "GOOGLE_ADS_LOGIN_CUSTOMER_ID"];
-const NEED = GOOGLE_KEY_NAMES.slice(0, 4);
+const NEED = GOOGLE_KEY_NAMES.slice(1, 4);   // 개발자 토큰 · 관리자 계정 번호는 선택
 const DAY = 86400000;
 
 export const OPS = {
@@ -74,7 +76,8 @@ export class GoogleAdsError extends Error {
   constructor(status, code, message) { super(message || code); this.status = status; this.code = code; }
 }
 const HINTS = {
-  DEVELOPER_TOKEN_NOT_APPROVED: "개발자 토큰이 아직 '테스트 계정 전용'입니다. 구글 승인(기본 접근)이 나야 실제 광고 계정을 바꿀 수 있습니다.",
+  CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION: "구글 클라우드 프로젝트가 아직 '테스트' 단계입니다. 클라우드 콘솔 → Google Ads API 개요 → 접근 단계 올리기에서 'Explorer' 를 신청해 주세요.",
+  DEVELOPER_TOKEN_NOT_APPROVED: "구글 클라우드 프로젝트가 아직 '테스트' 단계입니다. 클라우드 콘솔 → Google Ads API 개요에서 'Explorer' 접근을 신청해 주세요.",
   USER_PERMISSION_DENIED: "로그인한 구글 계정에 이 광고 계정 권한이 없습니다. 관리자 계정 번호(GOOGLE_ADS_LOGIN_CUSTOMER_ID)를 확인해 주세요.",
   CUSTOMER_NOT_ENABLED: "이 광고 계정은 사용 중지 상태입니다.",
   invalid_grant: "구글 갱신 토큰이 만료되었습니다. OAuth 동의 화면이 '테스트' 상태면 7일마다 만료됩니다. 토큰을 다시 받아 열쇠 칸에 넣어 주세요.",
@@ -115,7 +118,8 @@ export async function accessToken(env, opts = {}) {
 
 export async function gadsCall(env, method, path, body, opts = {}) {
   const f = opts.fetchImpl || fetch;
-  const headers = { authorization: `Bearer ${await accessToken(env, opts)}`, "developer-token": str(env.GOOGLE_ADS_DEVELOPER_TOKEN), "content-type": "application/json" };
+  const headers = { authorization: `Bearer ${await accessToken(env, opts)}`, "content-type": "application/json" };
+  if (str(env.GOOGLE_ADS_DEVELOPER_TOKEN)) headers["developer-token"] = str(env.GOOGLE_ADS_DEVELOPER_TOKEN);
   const login = digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID);
   if (login) headers["login-customer-id"] = login;
   const ver = /^v\d{2,3}$/.test(str(env.GOOGLE_ADS_API_VERSION)) ? str(env.GOOGLE_ADS_API_VERSION) : GADS_VERSION;

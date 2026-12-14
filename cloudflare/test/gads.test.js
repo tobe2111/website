@@ -214,3 +214,16 @@ test("연동 API: 계정 목록 · 리포트 올리기는 연동 키로만, 등�
   assert.equal((await call("PUT", `/ads/api/gads/reports/${CID}`, report())).status, 200);
   assert.equal((await G.getReport(env.DB, CID)).proposals.length, 6);
 });
+
+test("개발자 토큰 없이도 준비됨: 구글이 2026-09 에 없앤 값이라 머리글에 싣지 않는다", async () => {
+  const k = { ...KEYS }; delete k.GOOGLE_ADS_DEVELOPER_TOKEN;
+  assert.equal(G.googleAdsReady(k), true);
+  assert.deepEqual(G.missingKeys({}), ["GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN"]);
+  G.forgetTokens();
+  const st = freshState(), g = googleMock(st);
+  const a = await acct();
+  const pv = await G.applyProposal(k, env.DB, a, { proposalId: "kw:55~66:bid_down", preview: true }, report(), { fetchImpl: g.fn, by: "운영자" });
+  assert.equal(pv.ok, true);
+  assert.equal("developer-token" in g.calls.find((c) => c.url.endsWith(":search")).headers, false);
+  assert.match(G.hintOf({ code: "CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION" }), /Explorer/);
+});
