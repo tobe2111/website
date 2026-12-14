@@ -38,11 +38,19 @@ copy_db() {
   # 모든 표의 줄 수를 양쪽에서 세어 대조한다
   local tabs q a b
   tabs=$(grep -oE '^CREATE TABLE (IF NOT EXISTS )?"?[A-Za-z0-9_]+' /tmp/dump.sql | sed -E 's/.* "?//' | grep -v '^_cf_' | sort -u)
-  q=$(for t in $tabs; do printf "SELECT '%s' t, COUNT(*) n FROM \"%s\" UNION ALL " "$t" "$t"; done | sed 's/ UNION ALL $//')
-  old $W d1 execute "$DB" --remote --json --command "$q" > /tmp/ra.json || true
-  a=$(jq -c 'if type=="array" then .[0].results else . end' /tmp/ra.json)
-  echo "$a" | jq -e 'type=="array"' >/dev/null || { echo "옛 DB 세기 실패: $(echo "$a" | cut -c1-400)"; echo "표: $tabs" | tr '\n' ' ' | cut -c1-600; exit 1; }
-  b=$(new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --json --command "$q" | jq -c '.[0].results')
+  # 표마다 한 칸씩, 40개씩 묶어 센다 (UNION 은 D1 에서 항 수 한도에 걸린다)
+  count_all() {   # $1 = old|new
+    local out=/tmp/cnt-$1.json; : > $out
+    echo "$tabs" | xargs -n 40 | while read -r grp; do
+      local q="SELECT "; for t in $grp; do q="$q(SELECT COUNT(*) FROM \"$t\") AS \"$t\","; done; q="${q%,}"
+      if [ "$1" = old ]; then old $W d1 execute "$DB" --remote --json --command "$q"; else new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --json --command "$q"; fi > /tmp/r.json || true
+      jq -e 'type=="array"' /tmp/r.json >/dev/null || { echo "세기 실패($1): $(cut -c1-300 /tmp/r.json)" >&2; exit 1; }
+      jq -c '.[0].results[0]' /tmp/r.json >> $out
+    done
+    jq -s -c 'add | to_entries | sort_by(.key) | map({t:.key, n:.value})' $out
+  }
+  a=$(count_all old); b=$(count_all new)
+  [ "$(echo "$a" | jq 'length')" -gt 10 ] || { say "옛 DB 를 세지 못했습니다. 멈춥니다."; exit 1; }
   say "표 $(echo "$tabs" | wc -w)개, 줄 $(echo "$a" | jq '[.[].n]|add')줄 대조: $([ "$a" = "$b" ] && echo 같음 || echo 다름)"
   [ "$a" = "$b" ] || { echo "$a" > /tmp/a.json; echo "$b" > /tmp/b.json; jq -n --slurpfile a /tmp/a.json --slurpfile b /tmp/b.json '[$a[0][] as $x | ($b[0][]|select(.t==$x.t)) as $y | select($x.n!=$y.n) | {t:$x.t, old:$x.n, new:$y.n}]'; say "줄 수가 다릅니다. 멈춥니다."; exit 1; }
 }
