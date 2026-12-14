@@ -82,12 +82,14 @@ async function sessKey(env) { const c = await creds(env); return unhex(c.verify)
 // 사장님 계정만: 관리자 계정 · 모델 보관함(온등 · 아득 원본) · JLC 연결 시험. perms 가 없는 계정은 DEFAULT_PERMS.
 const PERMS = { dash: "한눈에", inbox: "문의함 · 견적서 · 배송", p3: "문의함 · 3D프린팅 문의만", stats: "도구 통계", quote: "즉시 견적 설정", subs: "구독", ledger: "장부 · 세금 · 백업", settings: "단가 설정" };
 const DEFAULT_PERMS = ["dash", "inbox", "stats"];
-// 김성균(mechanic) 계정은 사장님이 따로 정하기 전까지 3D프린팅 일만 본다(2026-12-02 사장님 요청). 관리자 계정 카드에서 체크를 바꾸면(u.custom) 그 값이 우선한다.
-const ACCOUNT_DEFAULT = { mechanic: ["p3", "stats", "quote"] };
+const ACCOUNT_DEFAULT = {}; // 계정별 기본 권한 (지금은 없음)
 const permsOf = (u) => (u && ACCOUNT_DEFAULT[u.id] && !u.custom ? ACCOUNT_DEFAULT[u.id] : u && Array.isArray(u.perms) ? u.perms.filter((k) => k in PERMS) : DEFAULT_PERMS);
 // 2026-12-14 사장님 요청: 김성균(mechanic) 권한 끊음 — 로그인 · 이미 열린 화면 · 3D 도구 무제한 모두 막힌다. 다시 열려면 이 목록에서 빼고 사장님이 계정을 새로 만든다.
 const ADMIN_BLOCKED = ["mechanic"];
-async function adminUsers(env) { const kv = store(env); if (!kv) return []; try { return (((await kv.get("admin:users", "json")) || {}).list || []).filter((u) => u && !ADMIN_BLOCKED.includes(u.id)); } catch { return []; } }
+async function adminUsers(env) { const kv = store(env); if (!kv) return [];
+  try { const all = ((await kv.get("admin:users", "json")) || {}).list || [], list = all.filter((u) => u && !ADMIN_BLOCKED.includes(u.id));
+    if (list.length !== all.length) await kv.put("admin:users", JSON.stringify({ list })).catch(() => {}); // 막은 계정은 저장된 목록에서도 지운다
+    return list; } catch { return []; } }
 const ADMIN_UID = /^[a-z0-9][a-z0-9_.-]{2,29}$/;
 // 돌려주는 값: 로그인한 아이디(사장님이면 ADMIN_ID) 또는 false
 async function authed(req, env) {
@@ -160,7 +162,7 @@ async function admin(req, env, url) {
     const sig = await hmac(unhex(c.verify), "admin|" + exp + (uid ? "|" + uid : ""));
     const h = new Headers({ location: "/admin/", "cache-control": "no-store" });
     h.append("set-cookie", `ut_admin=${exp}.${uid ? uid + "." : ""}${sig}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200`);
-    h.append("set-cookie", await ownerPassCookie(env, url, true, uid)); // 관리자 계정(사장님 · 김성균 등): 이 기기 3D 도구 무제한
+    h.append("set-cookie", await ownerPassCookie(env, url, true, uid)); // 관리자 계정(사장님 · 추가 계정): 이 기기 3D 도구 무제한
     return new Response(null, { status: 303, headers: h });
   }
   if (p === "/admin/logout") return new Response(null, { status: 303, headers: { location: "/admin/", "set-cookie": "ut_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0", "cache-control": "no-store" } });
