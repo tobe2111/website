@@ -17,7 +17,7 @@ const call = (env, code, pub) => worker.fetch(new Request(URL_, { method: "POST"
 
 test("계정 이전 통로: 코드가 맞으면 잠근 값을 한 번만 주고 닫힌다", async () => {
   const sign = JSON.stringify({ kty: "OKP", crv: "Ed25519", d: "x".repeat(43), x: "y".repeat(43), ext: true, key_ops: ["sign"] });
-  const env = { ...makeEnv(), SESSION_SECRET: "s".repeat(96), SIGN_PRIVATE_KEY: sign };
+  const env = { ...makeEnv(), SESSION_SECRET: "s".repeat(96), SIGN_PRIVATE_KEY: sign, ALIGO_API_KEY: "aligo-key", NAVER_SEARCH_SECRET: "nv" };
   const { kp, pub } = await keys();
   await setup(env, "good-code");
   assert.equal((await call(env, "bad-code", pub)).status, 403, "틀린 코드는 거절");
@@ -28,6 +28,10 @@ test("계정 이전 통로: 코드가 맞으면 잠근 값을 한 번만 주고 
   const dec = async (b) => new TextDecoder().decode(await crypto.subtle.decrypt({ name: "RSA-OAEP" }, kp.privateKey, Uint8Array.from(atob(b), (c) => c.charCodeAt(0))));
   assert.equal(await dec(body.SESSION_SECRET), "s".repeat(96));
   assert.equal(await dec(body.SIGN_PRIVATE_KEY), sign);
+  assert.equal(await dec(body.ALIGO_API_KEY), "aligo-key");
+  assert.equal(await dec(body.NAVER_SEARCH_SECRET), "nv");
+  assert.equal(body.KAKAO_REST_KEY, null, "옛 사이트에 없는 값은 null");
+  assert.equal(Object.keys(body).length, 9);
   assert.equal((await call(env, "good-code", pub)).status, 404, "두 번째는 없다");
 });
 
