@@ -383,6 +383,18 @@ export const listActions = (db, cid) => D.all(db, "SELECT * FROM gads_actions WH
 const clamp = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const on = (v) => ["1", "on", "true", true].includes(v);
 const emailOk = (v) => /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i.test(str(v));
+// 상품별 마진: '텀블러=40, 머그컵=20' → [{match, margin}]. 그 말이 든 캠페인 · 키워드 · 검색어 · 상품은 그 마진으로 계산
+export function parseMarginRules(v) {
+  const out = [];
+  for (const part of str(v).split(/[,\n]/)) {
+    const m = part.trim().match(/^(.{1,30}?)\s*[=:]\s*(\d{1,3}(?:\.\d)?)\s*%?$/);
+    if (!m) continue;
+    const margin = Number(m[2]);
+    if (margin >= 1 && margin <= 100 && out.length < 30) out.push({ match: m[1].trim(), margin });
+  }
+  return out;
+}
+const marginText = (rules) => rules.map((r) => `${r.match}=${r.margin}`).join(", ");
 export function normalizeAccount(get, prev = {}) {
   return {
     name: cap(str(get("name")), 100) || prev.name || "",
@@ -396,17 +408,21 @@ export function normalizeAccount(get, prev = {}) {
     maxDailyCost: Math.round(clamp(get("max_daily_cost"), 0, 1e9, prev.max_daily_cost ?? 0) / 1000) * 1000,
     managed: get("managed") == null ? (prev.managed ?? 1) !== 0 : on(get("managed")),
     memo: cap(str(get("memo")), 500),
+    marginRules: get("margin_rules") == null ? str(prev.margin_rules) : cap(marginText(parseMarginRules(get("margin_rules"))), 600),
+    autoApply: get("_auto_form") == null ? (prev.auto_apply ?? 0) === 1 : on(get("auto_apply")),
     reportEmail: get("report_email") == null ? str(prev.report_email) : emailOk(get("report_email")) ? str(get("report_email")).trim().toLowerCase() : "",
   };
 }
 export async function saveAccount(db, cid, s) {
   const id = digits(cid);
-  await D.run(db, `INSERT INTO gads_accounts (customer_id, name, margin, organic, min_clicks, vat, refund_rate, conv_basis, brand_terms, max_daily_cost, managed, memo, report_email, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
+  await D.run(db, `INSERT INTO gads_accounts (customer_id, name, margin, organic, min_clicks, vat, refund_rate, conv_basis, brand_terms, max_daily_cost, managed, memo, report_email, margin_rules, auto_apply, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
     ON CONFLICT(customer_id) DO UPDATE SET name=excluded.name, margin=excluded.margin, organic=excluded.organic, min_clicks=excluded.min_clicks,
       vat=excluded.vat, refund_rate=excluded.refund_rate, conv_basis=excluded.conv_basis, brand_terms=excluded.brand_terms,
-      max_daily_cost=excluded.max_daily_cost, managed=excluded.managed, memo=excluded.memo, report_email=excluded.report_email, updated_at=datetime('now')`,
-  id, s.name, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.refundRate, s.convBasis, s.brandTerms, s.maxDailyCost, s.managed ? 1 : 0, s.memo, s.reportEmail || "");
+      max_daily_cost=excluded.max_daily_cost, managed=excluded.managed, memo=excluded.memo, report_email=excluded.report_email,
+      margin_rules=excluded.margin_rules, auto_apply=excluded.auto_apply, updated_at=datetime('now')`,
+  id, s.name, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.refundRate, s.convBasis, s.brandTerms, s.maxDailyCost, s.managed ? 1 : 0, s.memo, s.reportEmail || "",
+  s.marginRules || "", s.autoApply ? 1 : 0);
 }
 export async function deleteAccount(db, cid) {
   const id = digits(cid);
@@ -417,7 +433,8 @@ export async function deleteAccount(db, cid) {
 export function settingsOut(a) {
   return { margin: Number(a.margin), organic: Number(a.organic), minClicks: Number(a.min_clicks), vat: !!a.vat,
     refundRate: Number(a.refund_rate) || 0, convBasis: a.conv_basis || "purchase",
-    brandTerms: str(a.brand_terms) ? str(a.brand_terms).split(/\s*,\s*/).filter(Boolean) : [] };
+    brandTerms: str(a.brand_terms) ? str(a.brand_terms).split(/\s*,\s*/).filter(Boolean) : [],
+    marginRules: parseMarginRules(a.margin_rules) };
 }
 
 // 리포트 검사: 자동 실행이 보낸 것만 받는다(모양 · 크기)
@@ -614,6 +631,34 @@ export async function appliedProposalIds(db, cid, sinceIso) {
 }
 
 // ---------- 자동 실행 연동 API (연동 키로만, ads.js handleApi 가 넘겨줌) ----------
+// ---------- 위험 낮은 제안 자동 적용 (계정마다 켜야 동작, 기본 꺼짐) ----------
+// 대상: 자동 실행이 'auto' 로 표시한 제외 키워드(구매 0건 · 구매 1건 비용의 1.5배 넘게 쓴 검색어 정확히 일치)만.
+// 하루 최대 AUTO_MAX_PER_DAY 건, 사람이 누르는 것과 똑같이 미리보기 → 확인 → 적용, 기록에 '자동 적용'으로 남아 되돌릴 수 있다.
+export const AUTO_OPS = ["negative"];
+export const AUTO_MAX_PER_DAY = 5;
+export const AUTO_BY = "자동 적용";
+export async function autoApply(env, db, account, report, opts = {}) {
+  const out = [];
+  if (!account || Number(account.auto_apply) !== 1 || !report || (report.account && report.account.demo) || !googleAdsReady(env)) return out;
+  const since = new Date(Date.now() - DAY).toISOString();
+  const done = await D.first(db, "SELECT COUNT(*) AS n FROM gads_actions WHERE customer_id=? AND by_name=? AND done_at > ?", account.customer_id, AUTO_BY, since);
+  let left = AUTO_MAX_PER_DAY - Number((done && done.n) || 0);
+  for (const p of Array.isArray(report.proposals) ? report.proposals : []) {
+    if (left <= 0) break;
+    if (!p || !AUTO_OPS.includes(p.op) || p.auto !== true) continue;
+    const o = { ...opts, by: AUTO_BY };
+    const pv = await applyProposal(env, db, account, { proposalId: p.id, preview: true }, report, o);
+    if (!pv.ok) { out.push({ id: p.id, error: pv.error }); continue; }
+    const r = await applyProposal(env, db, account, { proposalId: p.id, expected: pv.expected }, report, o);
+    out.push(r.applied ? { id: p.id, name: p.name, applied: true } : { id: p.id, error: r.error });
+    if (r.applied) left--;
+  }
+  const n = out.filter((x) => x.applied).length;
+  if (n) await D.logAudit(db, { associationId: null, userId: null, actorName: AUTO_BY, action: "gads.auto",
+    detail: `${account.customer_id}: 제외 키워드 ${n}건 자동 적용` }).catch(() => {});
+  return out;
+}
+
 export async function handleGadsApi({ env, db, path, method, request, readJson, jres }) {
   if (path === "/ads/api/gads/accounts") {
     if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
@@ -658,7 +703,9 @@ export async function handleGadsApi({ env, db, path, method, request, readJson, 
     if (r.error) return jres({ error: r.error }, 400);
     if (!r.value.generatedAt) r.value.generatedAt = new Date().toISOString();
     await saveReport(db, m[1], r.value);
-    return jres({ ok: true });
+    let auto = [];
+    try { auto = await autoApply(env, db, await getAccount(db, m[1]), r.value); } catch { auto = []; }
+    return jres({ ok: true, autoApplied: auto.filter((x) => x.applied).length });
   }
   return null;
 }
