@@ -764,3 +764,10 @@
 .ads [data-gads-check-out] li{margin:2px 0}
 .ads .gads-ok{color:#15803d}
 .ads .gads-pick td{vertical-align:middle}
+.ads .gads-bulk{gap:10px;flex-wrap:wrap;margin:6px 0}
+.ads .gads-pickcell{width:2rem;text-align:center}
+.ads .gads-pickcell input{width:18px;height:18px}
+.ads .ads-table .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* 모든 매체 한눈에 (channelsPage.js): 손해는 빨강, 이익은 초록. 흰 배경 위 4.5:1 넘는 색 */
+.ads .ch-loss{color:#b42318}
+.ads .ch-gain{color:#067647}

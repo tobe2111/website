@@ -39,15 +39,37 @@
     return b;
   }
 
-  function preview(cid, pid, btn) {
-    var row = btn.closest("tr");
-    btn.disabled = true;
-    btn.textContent = "구글에서 읽는 중…";
-    post(cid, { proposal_id: pid, preview: "1" }).then(function (r) {
-      if (r.error) {
-        setState(row, [el("span", "ads-small ads-err", r.error), previewButton(cid, pid)]);
-        return;
+  var seen = {};          // 미리본 결과 (줄 id → 구글에서 읽은 전 → 후, expected)
+  function rowOf(pid) {
+    var rows = document.querySelectorAll("[data-gads-row]");
+    for (var i = 0; i < rows.length; i++) if (rows[i].getAttribute("data-gads-row") === pid) return rows[i];
+    return null;
+  }
+  function applyOne(cid, pid, r) {
+    var row = rowOf(pid);
+    return post(cid, { proposal_id: pid, expected: r.expected }).then(function (x) {
+      delete seen[pid];
+      if (x.error) {
+        setState(row, [el("span", "ads-small ads-err", x.error), previewButton(cid, pid)]);
+        return false;
       }
+      setState(row, [el("span", "badge badge-ok", "반영됨"), el("div", "ads-small", x.before + " → " + x.after)]);
+      var box = row.querySelector("[data-gads-pick]");
+      if (box) { box.checked = false; box.remove(); }
+      return true;
+    });
+  }
+
+  function preview(cid, pid, btn) {
+    var row = btn ? btn.closest("tr") : rowOf(pid);
+    if (btn) { btn.disabled = true; btn.textContent = "구글에서 읽는 중…"; }
+    return post(cid, { proposal_id: pid, preview: "1" }).then(function (r) {
+      if (r.error) {
+        delete seen[pid];
+        setState(row, [el("span", "ads-small ads-err", r.error), previewButton(cid, pid)]);
+        return r;
+      }
+      if (!r.demo) seen[pid] = r;
       var line = el("div", "ads-small", "지금 " + r.before + " → " + r.after);
       var nodes = [line];
       if (r.note) nodes.push(el("div", "ads-small ads-muted", r.note));
@@ -60,19 +82,88 @@
           if (!window.confirm(r.label + "\n" + r.before + " → " + r.after + "\n\n구글 광고에 반영할까요?")) return;
           go.disabled = true;
           go.textContent = "반영 중…";
-          post(cid, { proposal_id: pid, expected: r.expected }).then(function (x) {
-            if (x.error) {
-              setState(row, [el("span", "ads-small ads-err", x.error), previewButton(cid, pid)]);
-              return;
-            }
-            setState(row, [el("span", "badge badge-ok", "반영됨"), el("div", "ads-small", x.before + " → " + x.after)]);
-          });
+          applyOne(cid, pid, r);
         });
         nodes.push(go);
       }
       setState(row, nodes);
+      return r;
     });
   }
+
+  // 한꺼번에: 고른 줄을 하나씩 차례로 미리보고, 미리본 것만 한 번 확인 받고 하나씩 차례로 적용.
+  // 동시에 보내지 않는다 (구글 호출 한도 · 같은 캠페인 예산을 두 줄이 같이 바꾸는 일을 막음).
+  function serial(list, fn) {
+    var i = 0, out = [];
+    function next() {
+      if (i >= list.length) return Promise.resolve(out);
+      var x = list[i++];
+      return fn(x).then(function (v) { out.push(v); return next(); });
+    }
+    return next();
+  }
+  document.querySelectorAll("[data-gads-bulk]").forEach(function (bar) {
+    var cid = bar.getAttribute("data-cid");
+    var demo = bar.getAttribute("data-demo") === "1";
+    var table = document.querySelector('[data-gads-table][data-cid="' + cid + '"]');
+    if (!table) return;
+    var kind = bar.querySelector("[data-gads-kind]");
+    var pv = bar.querySelector("[data-gads-bulk-preview]");
+    var go = bar.querySelector("[data-gads-bulk-apply]");
+    var out = bar.querySelector("[data-gads-bulk-out]");
+    function picked() {
+      return Array.prototype.slice.call(table.querySelectorAll("[data-gads-pick]:checked")).map(function (b) { return b.getAttribute("data-pid"); });
+    }
+    function ready() {
+      var n = picked().length;
+      pv.disabled = !n;
+      pv.textContent = n ? "고른 " + n + "건 미리보기" : "고른 것 미리보기";
+      var ok = picked().filter(function (p) { return seen[p]; });
+      go.hidden = demo || !ok.length;
+      go.textContent = "미리본 " + ok.length + "건 모두 적용";
+    }
+    kind.addEventListener("change", function () {
+      var v = kind.value;
+      table.querySelectorAll("[data-gads-pick]").forEach(function (b) {
+        if (v === "-") b.checked = false;
+        else if (v === "*" || b.getAttribute("data-op") === v) b.checked = true;
+      });
+      kind.value = "";
+      ready();
+    });
+    table.addEventListener("change", function (e) { if (e.target.matches("[data-gads-pick]")) ready(); });
+    pv.addEventListener("click", function () {
+      var list = picked();
+      pv.disabled = true; go.hidden = true;
+      out.textContent = "구글에서 지금 값을 읽는 중… (0/" + list.length + ")";
+      var done = 0;
+      serial(list, function (pid) {
+        return preview(cid, pid, null).then(function (r) { out.textContent = "구글에서 지금 값을 읽는 중… (" + (++done) + "/" + list.length + ")"; return r; });
+      }).then(function (rs) {
+        var bad = rs.filter(function (r) { return r.error; }).length;
+        out.textContent = demo ? "가상 리포트라 미리보기만 됩니다."
+          : (rs.length - bad) + "건 미리봄" + (bad ? ", " + bad + "건은 지금 바꿀 수 없음(줄에 이유)" : "") + ". 줄마다 '지금 → 바뀔 값'을 확인해 주세요.";
+        ready();
+      });
+    });
+    go.addEventListener("click", function () {
+      var list = picked().filter(function (p) { return seen[p]; });
+      if (!list.length) return;
+      var lines = list.slice(0, 12).map(function (p) { var r = seen[p]; return "· " + r.label + ": " + r.before + " → " + r.after; });
+      if (list.length > 12) lines.push("· 외 " + (list.length - 12) + "건");
+      if (!window.confirm(list.length + "건을 구글 광고에 반영할까요?\n\n" + lines.join("\n"))) return;
+      go.disabled = true; pv.disabled = true;
+      var ok = 0, n = 0;
+      serial(list, function (pid) {
+        var r = seen[pid];
+        return applyOne(cid, pid, r).then(function (v) { n++; if (v) ok++; out.textContent = "반영 중… (" + n + "/" + list.length + ")"; });
+      }).then(function () {
+        out.textContent = ok + "건 반영" + (list.length - ok ? ", " + (list.length - ok) + "건은 멈춤(줄에 이유)" : "") + ". 바꾼 기록에서 하나씩 되돌릴 수 있습니다.";
+        go.disabled = false;
+        ready();
+      });
+    });
+  });
 
   // [연결 확인] → 단계별 결과, 관리자 계정 아래 광고주 목록. [고르기]는 '계정 추가' 칸을 채우기만 한다(저장은 사람이).
   function pick(c) {

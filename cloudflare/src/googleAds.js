@@ -21,6 +21,7 @@
 //       GOOGLE_ADS_LOGIN_CUSTOMER_ID (워커 Secret 또는 운영사 콘솔 열쇠 칸, keys.js)
 import * as D from "./db.js";
 import { cap } from "./util.js";
+import { mailShell } from "./email.js";
 
 export const GADS_VERSION = "v25";
 export const GADS_BASE = "https://googleads.googleapis.com";
@@ -257,6 +258,7 @@ export const listActions = (db, cid) => D.all(db, "SELECT * FROM gads_actions WH
 
 const clamp = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const on = (v) => ["1", "on", "true", true].includes(v);
+const emailOk = (v) => /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i.test(str(v));
 export function normalizeAccount(get, prev = {}) {
   return {
     name: cap(str(get("name")), 100) || prev.name || "",
@@ -270,16 +272,17 @@ export function normalizeAccount(get, prev = {}) {
     maxDailyCost: Math.round(clamp(get("max_daily_cost"), 0, 1e9, prev.max_daily_cost ?? 0) / 1000) * 1000,
     managed: get("managed") == null ? (prev.managed ?? 1) !== 0 : on(get("managed")),
     memo: cap(str(get("memo")), 500),
+    reportEmail: get("report_email") == null ? str(prev.report_email) : emailOk(get("report_email")) ? str(get("report_email")).trim().toLowerCase() : "",
   };
 }
 export async function saveAccount(db, cid, s) {
   const id = digits(cid);
-  await D.run(db, `INSERT INTO gads_accounts (customer_id, name, margin, organic, min_clicks, vat, refund_rate, conv_basis, brand_terms, max_daily_cost, managed, memo, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
+  await D.run(db, `INSERT INTO gads_accounts (customer_id, name, margin, organic, min_clicks, vat, refund_rate, conv_basis, brand_terms, max_daily_cost, managed, memo, report_email, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
     ON CONFLICT(customer_id) DO UPDATE SET name=excluded.name, margin=excluded.margin, organic=excluded.organic, min_clicks=excluded.min_clicks,
       vat=excluded.vat, refund_rate=excluded.refund_rate, conv_basis=excluded.conv_basis, brand_terms=excluded.brand_terms,
-      max_daily_cost=excluded.max_daily_cost, managed=excluded.managed, memo=excluded.memo, updated_at=datetime('now')`,
-  id, s.name, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.refundRate, s.convBasis, s.brandTerms, s.maxDailyCost, s.managed ? 1 : 0, s.memo);
+      max_daily_cost=excluded.max_daily_cost, managed=excluded.managed, memo=excluded.memo, report_email=excluded.report_email, updated_at=datetime('now')`,
+  id, s.name, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.refundRate, s.convBasis, s.brandTerms, s.maxDailyCost, s.managed ? 1 : 0, s.memo, s.reportEmail || "");
 }
 export async function deleteAccount(db, cid) {
   const id = digits(cid);
@@ -447,6 +450,19 @@ export async function handleGadsApi({ env, db, path, method, request, readJson, 
       detail: `구글 열쇠 ${Object.keys(out).length}개 꺼냄` }).catch(() => {});
     return jres(out);
   }
+  // 바꾼 기록 (적용 효과 계산용): 최근 60일에 반영하고 되돌리지 않은 것. 자동 실행이 바꾼 날 앞뒤 성과를 구글에서 비교한다
+  const am = path.match(/^\/ads\/api\/gads\/actions\/(\d{10})$/);
+  if (am) {
+    if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    if (!(await getAccount(db, am[1]))) return jres({ error: "운영사 콘솔에 등록되지 않은 구글 계정입니다." }, 404);
+    const since = new Date(Date.now() - UNDO_DAYS * DAY).toISOString();
+    const rows = await D.all(db, "SELECT * FROM gads_actions WHERE customer_id=? AND status='applied' AND done_at > ? ORDER BY id DESC LIMIT 100", am[1], since);
+    return jres({ actions: rows.map((x) => {
+      let target = {};
+      try { target = JSON.parse(x.target || "{}"); } catch { target = {}; }
+      return { id: x.id, proposalId: x.proposal_id, op: x.op, label: OPS[x.op] || x.op, name: x.name, target, before: x.before_v, after: x.after_v, doneAt: x.done_at };
+    }) });
+  }
   const m = path.match(/^\/ads\/api\/gads\/reports\/(\d{10})$/);
   if (m) {
     if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
@@ -613,4 +629,68 @@ export async function watchGads(env, now = Date.now(), send = null, opts = {}) {
     if (r && r.sent) mailed++;
   }
   return { ...out, mailed };
+}
+
+// ---------- 고객사 주간 요약 메일 ----------
+// 매주 월요일 10:00 KST 뒤 한 번, '주간 요약 받을 이메일'을 넣은 계정에만. 숫자는 최신 리포트(지난 28일),
+// '지난주 바꾼 것'은 바꾼 기록(최근 7일), '효과'는 리포트의 effects. 운영사만 아는 마진율 · 판정 기준은 싣지 않는다.
+export const WEEKLY_AT = 10 * 60;
+const weeklyKey = (cid) => `gads_weekly:${digits(cid)}`;
+const mwon = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
+const mpct = (n) => `${Math.round((Number(n) || 0) * 100).toLocaleString("ko-KR")}%`;
+const mesc = (x) => String(x ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
+
+export async function weeklyMail(db, account, report, now = Date.now()) {
+  const name = account.name || dashed(account.customer_id);
+  const t = report.totals || {}, prof = report.mode === "profit";
+  const since = new Date(now - 7 * DAY).toISOString();
+  const acts = await D.all(db, "SELECT * FROM gads_actions WHERE customer_id=? AND status='applied' AND done_at > ? ORDER BY id DESC LIMIT 20", digits(account.customer_id), since);
+  const eff = Array.isArray(report.effects) ? report.effects : [];
+  const sm = report.effectsSummary || {};
+  const pending = (report.proposals || []).length;
+  const row = (k, v) => `<tr><td style="padding:6px 0;color:#6e6e73">${k}</td><td style="padding:6px 0;text-align:right;font-weight:700">${v}</td></tr>`;
+  const kpi = `<table style="width:100%;border-collapse:collapse;font-size:15px">
+    ${row(`광고비 (지난 ${Number((report.period || {}).days) || 28}일)`, mwon(t.cost))}
+    ${prof ? row("광고로 생긴 매출", mwon(t.sales)) + row("실제 광고 수익률", mpct(t.realRoas)) + row("광고로 남은 돈 (원가 · 광고비 뺀 뒤)", mwon(t.profit)) : ""}</table>`;
+  const did = acts.length ? `<ul style="padding-left:18px;margin:6px 0">${acts.slice(0, 10).map((x) =>
+    `<li style="margin:3px 0">${mesc(OPS[x.op] || x.op)} · ${mesc(x.name)} <span style="color:#6e6e73">(${mesc(show(UNIT[x.op], x.before_v))} → ${mesc(show(UNIT[x.op], x.after_v))})</span></li>`).join("")}</ul>`
+    : `<p style="margin:6px 0;color:#6e6e73">지난주에는 바꾼 것이 없습니다. 데이터를 더 모으는 중이거나, 지금 설정이 잘 맞고 있다는 뜻입니다.</p>`;
+  const good = eff.filter((e) => e.verdict === "좋아짐").slice(0, 3);
+  const effLine = eff.length ? `<p style="margin:6px 0">그동안 바꾼 것 ${eff.length}건을 바꾸기 전과 비교했더니 <b>${Number(sm.better) || 0}건이 좋아졌습니다</b>.`
+    + (Number(sm.profitGain) > 0 ? ` 남는 돈이 바꾸기 전보다 <b>${mwon(sm.profitGain)}</b> 늘었고,` : "")
+    + (Number(sm.negSaved) > 0 ? ` 돈만 쓰던 검색어를 막아 <b>${mwon(sm.negSaved)}</b>을 아꼈습니다.` : "") + `</p>`
+    + (good.length ? `<ul style="padding-left:18px;margin:6px 0">${good.map((e) => `<li style="margin:3px 0">${mesc(e.label)} · ${mesc(e.name)}: 광고비 ${mwon((e.before || {}).cost)} → ${mwon((e.after || {}).cost)}</li>`).join("")}</ul>` : "")
+    + `<p style="margin:6px 0;font-size:12px;color:#86868b">바꾼 날 앞뒤를 같은 날수로 견준 값이라 계절 · 경쟁 영향도 섞여 있습니다.</p>` : "";
+  const inner = `<p style="margin:0 0 12px">${mesc(name)} 구글 광고의 지난주 운영 요약입니다.</p>
+    <h2 style="font-size:16px;margin:18px 0 6px">성과</h2>${kpi}
+    <h2 style="font-size:16px;margin:18px 0 6px">지난주 바꾼 것</h2>${did}
+    ${effLine ? `<h2 style="font-size:16px;margin:18px 0 6px">바꾼 것의 효과</h2>${effLine}` : ""}
+    ${pending ? `<p style="margin:14px 0 0;color:#6e6e73">담당자가 검토 중인 개선 제안이 ${pending}건 더 있습니다. 확인한 것만 반영합니다.</p>` : ""}
+    <p style="margin:14px 0 0;font-size:12px;color:#86868b">AI 가 매일 분석해 제안하고, 담당자가 하나씩 확인한 것만 구글 광고에 반영합니다. 궁금한 점은 이 메일에 답장해 주세요.</p>`;
+  return { subject: `[${name}] 구글 광고 주간 요약`, html: mailShell(`구글 광고 주간 요약`, inner, "유어팀 광고 리포트") };
+}
+
+export async function sendWeeklyDigests(env, now = Date.now(), send = null) {
+  const db = env.DB;
+  const t = new Date(now + 9 * 3600 * 1000);
+  if (t.getUTCDay() !== 1 || t.getUTCHours() * 60 + t.getUTCMinutes() < WEEKLY_AT) return { skipped: "not-monday-morning" };
+  const week = t.toISOString().slice(0, 10);
+  const accounts = (await listAccounts(db)).filter((a) => a.managed && emailOk(a.report_email));
+  if (!accounts.length) return { sent: 0 };
+  const { emailEnabled, sendEmail } = await import("./email.js");
+  const { withStoredKeys } = await import("./keys.js");
+  const env2 = await withStoredKeys(env, db, db).catch(() => env);
+  if (!send && !emailEnabled(env2)) return { skipped: "no-email" };
+  const sender = send || ((m) => sendEmail(env2, m));
+  let sent = 0;
+  for (const a of accounts.slice(0, 50)) {
+    if ((await D.getSetting(db, weeklyKey(a.customer_id))) === week) continue;
+    const report = await getReport(db, a.customer_id);
+    const gen = Date.parse((report && report.generatedAt) || "");
+    if (!report || (report.account && report.account.demo) || !Number.isFinite(gen) || now - gen > 3 * DAY) continue;
+    const m = await weeklyMail(db, a, report, now);
+    const r = await sender({ to: a.report_email, ...m }).catch(() => null);
+    if (r && r.sent) { sent++; await D.setSetting(db, weeklyKey(a.customer_id), week); }
+  }
+  return { sent };
 }

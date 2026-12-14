@@ -334,3 +334,65 @@ test("광고주 연결 초대: 연결 상태를 읽고, 없으면 관리자 계�
   assert.equal((await G.connectClient({}, "9998887777")).state, "SKIPPED");
   assert.match((await G.inviteClient(keys, "111-222-3333", { fetchImpl: m2.fn })).error, /올바르지/);
 });
+
+test("바꾼 기록 API: 반영한 것만 (되돌린 것 · 60일 지난 것 빼고), 대상은 객체로", async () => {
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  const ins = (op, status, done) => env.DB.prepare("INSERT INTO gads_actions (customer_id, proposal_id, op, name, target, before_v, after_v, status, done_at) VALUES (?,?,?,?,?,?,?,?,?)")
+    .bind(CID, "p", op, "텀블러", JSON.stringify({ campaignId: "1", adgroupId: "2", criterionId: "3" }), "700", "560", status, done).run();
+  await ins("bid_down", "applied", new Date().toISOString());
+  await ins("bid_up", "undone", new Date().toISOString());
+  await ins("pause", "applied", new Date(Date.now() - 70 * 86400000).toISOString());
+  const jres = (v, s = 200) => ({ v, s });
+  const r = await G.handleGadsApi({ env, db: env.DB, path: `/ads/api/gads/actions/${CID}`, method: "GET", jres });
+  assert.equal(r.v.actions.length, 1);
+  assert.equal(r.v.actions[0].op, "bid_down");
+  assert.equal(r.v.actions[0].label, "입찰가 낮춤");
+  assert.equal(r.v.actions[0].target.criterionId, "3");
+});
+
+test("고객사 주간 요약 메일: 월요일 10시 뒤 한 번 · 받을 이메일이 있는 계정만 · 지난주 바꾼 것과 효과를 싣는다", async () => {
+  const { setSetting } = await import("../src/db.js");
+  const a0 = await acct();
+  // 저장 폼에 이메일이 없으면(다른 저장 경로) 원래 값을 지우지 않는다
+  await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35", report_email: "  Boss@Example.com " })[k], a0));
+  assert.equal((await acct()).report_email, "boss@example.com");
+  await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35" })[k], await acct()));
+  assert.equal((await acct()).report_email, "boss@example.com");
+  assert.equal(G.normalizeAccount((k) => ({ report_email: "아무거나" })[k], await acct()).reportEmail, "");
+
+  const mon = "2026-12-14";                     // 월요일
+  const now = Date.parse(`${mon}T02:00:00Z`);  // 11:00 KST
+  await setSetting(env.DB, `gads_weekly:${CID}`, "");
+  await G.saveReport(env.DB, CID, { ...report(), generatedAt: `${mon}T00:00:00Z`, mode: "profit",
+    totals: { cost: 2800000, sales: 9000000, realRoas: 3.2, profit: 350000 },
+    effects: [{ actionId: 1, op: "negative", label: "제외 검색어", name: "중고 <텀블러>", verdict: "좋아짐", before: { cost: 41000 }, after: { cost: 0 } }],
+    effectsSummary: { measured: 1, better: 1, worse: 0, profitGain: 0, negSaved: 41000 } });
+  await env.DB.prepare("INSERT INTO gads_actions (customer_id, proposal_id, op, name, target, before_v, after_v, status, done_at) VALUES (?,?,?,?,?,?,?,?,?)")
+    .bind(CID, "kw:55~66:bid_down", "bid_down", "보온 텀블러", "{}", "700", "560", "applied", new Date(now - 2 * 86400000).toISOString()).run();
+
+  const mails = [];
+  const send = async (m) => { mails.push(m); return { sent: true }; };
+  assert.equal((await G.sendWeeklyDigests(env, Date.parse(`${mon}T00:30:00Z`), send)).skipped, "not-monday-morning");  // 09:30
+  assert.equal((await G.sendWeeklyDigests(env, Date.parse("2026-12-15T02:00:00Z"), send)).skipped, "not-monday-morning"); // 화요일
+  assert.equal((await G.sendWeeklyDigests(env, now, send)).sent, 1);
+  assert.equal(mails[0].to, "boss@example.com");
+  assert.match(mails[0].subject, /\[가상몰\] 구글 광고 주간 요약/);
+  const h = mails[0].html;
+  assert.match(h, /2,800,000원/);
+  assert.match(h, /입찰가 낮추기|입찰/);
+  assert.match(h, /700원 → 560원/);
+  assert.match(h, /41,000원<\/b>을 아꼈습니다/);
+  assert.match(h, /중고 &lt;텀블러&gt;/);              // 이름은 이스케이프
+  assert.doesNotMatch(h, /마진|35%/);                    // 운영사 설정은 싣지 않는다
+  assert.doesNotMatch(h, /—/);
+  assert.equal((await G.sendWeeklyDigests(env, now + 3600000, send)).sent, 0);   // 같은 주 두 번 안 보냄
+  assert.equal(mails.length, 1);
+
+  // 오래된 리포트(3일 넘음) · 연습용 데이터는 보내지 않는다
+  await setSetting(env.DB, `gads_weekly:${CID}`, "");
+  await G.saveReport(env.DB, CID, { ...report(), generatedAt: "2026-12-09T00:00:00Z" });
+  assert.equal((await G.sendWeeklyDigests(env, now, send)).sent, 0);
+  await G.saveReport(env.DB, CID, { ...report(), generatedAt: `${mon}T00:00:00Z`, account: { id: "x", demo: true } });
+  assert.equal((await G.sendWeeklyDigests(env, now, send)).sent, 0);
+  await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35", report_email: "" })[k], await acct()));
+});

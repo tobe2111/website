@@ -1175,6 +1175,7 @@ CREATE TABLE IF NOT EXISTS gads_accounts (
   max_daily_cost INTEGER NOT NULL DEFAULT 0,
   managed        INTEGER NOT NULL DEFAULT 1,
   memo           TEXT NOT NULL DEFAULT '',
+  report_email   TEXT NOT NULL DEFAULT '',   -- 고객사 주간 요약 받을 이메일 (v61)
   created_at     TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -1291,7 +1292,7 @@ CREATE INDEX IF NOT EXISTS idx_powerlink_ads_emailq2 ON powerlink_ads(email_chec
 // 표가 없으면 DDL 을 적용 (idempotent). 이미 있으면 새 컬럼만 경량 마이그레이션.
 // 마이그레이션 세대, migrateColumns 에 단계를 추가할 때마다 +1
 // 36 = 두 갈래(트렁크 33 · 모집형 35)를 합친 세대. 양쪽 DB 모두 다시 한 번 마이그레이션을 타게 한다.
-export const SCHEMA_VERSION = "60";
+export const SCHEMA_VERSION = "61";
 
 // ⚠️ 이 숫자를 올리는 걸 잊으면 **마이그레이션이 통째로 안 돈다.**
 //
@@ -2278,6 +2279,12 @@ async function migrateColumns(db) {
   // 이메일 재시도 7 → 2 회, 색인 조건도 함께 바꾼다(옛 색인은 지운다: 쓰기마다 갱신 비용만 든다)
   await db.prepare(`DROP INDEX IF EXISTS idx_powerlink_ads_emailq`).run();
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_powerlink_ads_emailq2 ON powerlink_ads(email_checked_at) WHERE biz_no <> '' AND email = '' AND email_tries < 2`).run();
+
+  // v61: 구글 광고 고객사 주간 요약 받을 이메일 (googleAds.js sendWeeklyDigests)
+  {
+    const haveG = new Set(((await db.prepare("PRAGMA table_info(gads_accounts)").all()).results || []).map((c) => c.name));
+    if (!haveG.has("report_email")) await db.prepare("ALTER TABLE gads_accounts ADD COLUMN report_email TEXT NOT NULL DEFAULT ''").run();
+  }
 
   await romanizeSlugs(db);
 

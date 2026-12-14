@@ -15,6 +15,7 @@ const CSS = () => `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />`
 const SIDE = `<aside class="console-side"><nav>
   <a href="/super#s-home">고객사</a><a href="/super#s-sales">영업</a><a href="/super#s-money">알림톡·정산</a><a href="/super#s-settings">설정·보안</a>
   <span class="side-sep" aria-hidden="true"></span>
+  <a href="/super/channels">모든 매체 한눈에</a>
   <a href="/super/ads">광고 리포트</a>
   <a href="/super/gads" class="on" aria-current="page">구글 광고</a>
   <a href="/ads/tool" class="side-ext" target="_blank" rel="noopener">무료 분석 도구 ↗</a></nav></aside>`;
@@ -52,6 +53,9 @@ function settingsForm(a, csrf) {
     <label class="check"><input type="checkbox" name="vat" value="1"${a && a.vat ? " checked" : ""} /> 광고비에 부가세 10% 더해 계산</label>
     <label class="check"><input type="checkbox" name="managed" value="1"${!a || a.managed ? " checked" : ""} /> 매일 아침 분석 (끄면 자동 실행에서 빠짐)</label>
     <label>메모<input type="text" name="memo" value="${v("memo", "")}" maxlength="500" /></label>
+    <label>주간 요약 받을 이메일 (고객사) <small>매주 월요일 오전, 지난주 바꾼 것 · 효과 · 성과를 쉬운 말로. 비우면 보내지 않음</small>
+      <input type="email" name="report_email" value="${v("report_email", "")}" maxlength="200" placeholder="owner@example.com" autocomplete="off" /></label>
+    ${a ? `<p class="ads-small"><a href="${HERE}/${esc(G.digits(a.customer_id))}/weekly" target="_blank" rel="noopener">이번 주 요약 메일 미리보기 ↗</a></p>` : ""}
     <div class="ads-row"><button class="btn btn-primary btn-sm">${a ? "저장" : "계정 추가 · 연결 초대"}</button>
       ${a ? `<span class="ads-small ads-muted">${esc(id)}</span>` : ""}</div>
   </form>`;
@@ -82,15 +86,26 @@ function proposalRows(a, report, applied) {
     const done = applied.get(p.id);
     const state = done ? (done.status === "undone" ? `<span class="badge badge-muted">되돌림</span>` : `<span class="badge badge-ok">반영됨</span>`)
       : `<button type="button" class="btn btn-ghost btn-xs" data-gads-preview data-pid="${esc(p.id)}">미리보기</button>`;
-    return `<tr data-gads-row="${esc(p.id)}">
+    const pick = done ? "" : `<input type="checkbox" data-gads-pick data-pid="${esc(p.id)}" data-op="${esc(p.op)}" aria-label="${esc(`${p.label || p.op} ${p.name || ""} 고르기`)}" />`;
+    return `<tr data-gads-row="${esc(p.id)}"><td class="gads-pickcell">${pick}</td>
       <td><b>${esc(p.label || G.OPS[p.op] || p.op)}</b><span class="ads-sub2">${esc(p.campaign || "")}${p.adgroup ? ` · ${esc(p.adgroup)}` : ""}</span></td>
       <td class="ads-l ads-name">${esc(p.name)}</td>
       <td>${esc(G.show(p.unit || G.UNIT[p.op], p.before))} → <b>${esc(G.show(p.unit || G.UNIT[p.op], p.after))}</b></td>
       <td class="ads-l">${esc(p.reason || "")}</td>
       <td class="ads-l" data-gads-state>${state}</td></tr>`;
   }).join("");
-  return `<div class="table-scroll"><table class="ads-table" data-gads-table data-cid="${cid}">
-    <thead><tr><th>할 일</th><th class="ads-l">대상</th><th>제안 (리포트 기준)</th><th class="ads-l">이유</th><th class="ads-l">승인</th></tr></thead>
+  // 한꺼번에: 종류로 고르기 → 고른 것 미리보기(구글에서 지금 값을 줄마다 다시 읽음) → 미리본 것만 한 번에 적용.
+  // 서버는 한 줄씩 받는 그대로(gads.js 가 차례로 부름)라 안전장치(값 확인 · ±30% · 7일 · 잠금)가 줄마다 그대로 걸린다.
+  const kinds = new Map();
+  for (const p of ps) if (!applied.get(p.id)) kinds.set(p.op, [p.label || G.OPS[p.op] || p.op, (kinds.get(p.op) || [0, 0])[1] + 1]);
+  const bulk = kinds.size ? `<div class="ads-row gads-bulk" data-gads-bulk data-cid="${cid}"${report && report.account && report.account.demo ? ' data-demo="1"' : ""}>
+      <label class="ads-small">종류로 고르기 <select data-gads-kind><option value="">고르기</option><option value="*">승인 대기 전부 (${[...kinds.values()].reduce((n, k) => n + k[1], 0)}건)</option>
+        ${[...kinds].map(([op, [label, n]]) => `<option value="${esc(op)}">${esc(label)} (${n}건)</option>`).join("")}<option value="-">고른 것 모두 풀기</option></select></label>
+      <button type="button" class="btn btn-ghost btn-sm" data-gads-bulk-preview disabled>고른 것 미리보기</button>
+      <button type="button" class="btn btn-primary btn-sm" data-gads-bulk-apply hidden>미리본 것 모두 적용</button>
+      <span class="ads-small ads-muted" data-gads-bulk-out aria-live="polite"></span></div>` : "";
+  return `${bulk}<div class="table-scroll"><table class="ads-table" data-gads-table data-cid="${cid}">
+    <thead><tr><th class="gads-pickcell"><span class="sr-only">고르기</span></th><th>할 일</th><th class="ads-l">대상</th><th>제안 (리포트 기준)</th><th class="ads-l">이유</th><th class="ads-l">승인</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
     <p class="ads-small ads-muted">미리보기를 누르면 구글에서 <b>지금 값</b>을 다시 읽어 바뀔 값을 보여 줍니다. 확인을 눌러야 반영됩니다.
       입찰가 · 예산은 한 번에 30%, 목표 광고 수익률은 15% 까지만 바꾸고, 같은 대상은 7일(목표 광고 수익률은 14일)에 한 번만 바꿉니다.</p>`;
@@ -112,6 +127,33 @@ function historyRows(a, actions, csrf) {
     <div class="table-scroll"><table class="ads-table"><thead><tr><th>언제</th><th class="ads-l">무엇을</th><th>전 → 후</th><th class="ads-l">누가</th><th class="ads-l"></th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
 }
 
+// 적용 효과: 승인해 반영한 변경의 '바꾸기 전 N일' 대 '바꾼 뒤 N일' (자동 실행 effects.py 가 구글에서 잼)
+const EFF_CLASS = { "좋아짐": "v-up", "나빠짐": "v-stop", "비슷": "v-keep" };
+const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${won(Math.abs(Number(n) || 0))}`;
+export function effectsBlock(report) {
+  const eff = Array.isArray(report && report.effects) ? report.effects : [];
+  if (!eff.length) return "";
+  const sm = report.effectsSummary || {};
+  const unit = (e) => G.UNIT[e.op] || "won";
+  const rows = eff.slice(0, 30).map((e) => {
+    const b = e.before || {}, x = e.after || {};
+    const neg = e.op === "negative";
+    return `<tr><td><b>${esc(e.label || G.OPS[e.op] || e.op)}</b><span class="ads-sub2">${esc(stamp(e.doneAt))} · ${esc(G.show(unit(e), e.from))} → ${esc(G.show(unit(e), e.to))}</span></td>
+      <td class="ads-l ads-name">${esc(e.name)}</td>
+      <td>${won(b.cost)} → ${won(x.cost)}</td>
+      <td>${neg ? "-" : `${won(b.sales)} → ${won(x.sales)}`}</td>
+      <td>${neg ? `아낀 광고비 ${won(Math.max(0, (b.cost || 0) - (x.cost || 0)))}` : signed((x.profit || 0) - (b.profit || 0))}</td>
+      <td class="ads-l"><span class="ads-v ${EFF_CLASS[e.verdict] || "v-wait"}">${esc(e.verdict || "")}</span><span class="ads-sub2">앞뒤 ${Number(e.days) || 0}일씩</span></td></tr>`;
+  }).join("");
+  const head = `변경 ${Number(sm.measured) || eff.length}건 중 좋아짐 ${Number(sm.better) || 0}건${Number(sm.worse) ? ` · 나빠짐 ${Number(sm.worse)}건` : ""}`
+    + (sm.profitGain != null ? ` · 실제 이익 ${signed(sm.profitGain)}` : "") + (Number(sm.negSaved) ? ` · 제외 키워드로 아낀 광고비 ${won(sm.negSaved)}` : "");
+  return `<h3 class="ads-h3">적용 효과 <span class="badge badge-muted">${esc(head)}</span></h3>
+    <div class="table-scroll"><table class="ads-table"><thead><tr><th>바꾼 것</th><th class="ads-l">대상</th><th>광고비 전 → 후</th><th>매출 전 → 후</th><th>실제 이익 변화</th><th class="ads-l">판정</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>
+    <p class="ads-small ads-muted">바꾼 날을 빼고 그 앞뒤를 같은 날수(최대 14일)로 견줍니다. 7일이 안 된 변경은 아직 재지 않습니다.
+      계절 · 경쟁 · 다른 변경도 함께 섞이니 참고용으로 봐 주세요. 나빠진 변경은 바꾼 기록에서 되돌릴 수 있습니다.</p>`;
+}
+
 function reportBlock(a, report, applied) {
   if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 지금 보려면 GitHub → Actions → <b>구글 광고 AI 리포트</b> → Run workflow 에서 <b>sync</b> 를 누르세요.</p>`;
   const t = report.totals || {}, prof = report.mode === "profit";
@@ -131,6 +173,7 @@ function reportBlock(a, report, applied) {
     ${ins ? `<ul class="ads-small">${ins}</ul>` : ""}
     <h3 class="ads-h3">승인 대기 제안 <span class="badge badge-muted">${(report.proposals || []).length}건</span></h3>
     ${proposalRows(a, report, applied)}
+    ${effectsBlock(report)}
     ${camps ? `<details class="ads-diag"><summary>캠페인 판정</summary><div class="table-scroll"><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>실제 ROAS</th><th>실제 이익</th><th class="ads-l">판정</th></tr></thead><tbody>${camps}</tbody></table></div></details>` : ""}
     <p class="ads-small ads-muted">리포트 ${esc(stamp(report.generatedAt))} · ${esc((report.period || {}).since || "")} ~ ${esc((report.period || {}).until || "")}</p>`;
 }
@@ -269,4 +312,16 @@ export async function superGadsUndo(ctx) {
   const r = await G.undoAction(env, ctx.db, a, ctx.params.aid);
   if (r.ok) await audit(ctx, "구글광고되돌림", `고객 ID ${G.dashed(a.customer_id)}`);
   return back(`${HERE}#g-${a.customer_id}`, r.ok ? "되돌렸습니다." : r.error, !r.ok);
+}
+
+// 고객사 주간 요약 메일 미리보기: 매주 월요일에 나갈 메일을 지금 데이터로 그대로 그려 보여 준다 (보내지 않음).
+export async function superGadsWeekly(ctx) {
+  const a = await G.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const report = await G.getReport(ctx.db, a.customer_id);
+  if (!report) return back(`${HERE}#g-${a.customer_id}`, "아직 분석 리포트가 없어 미리 볼 수 없습니다.", true);
+  const m = await G.weeklyMail(ctx.db, a, report);
+  const to = a.report_email ? `받는 곳: ${esc(a.report_email)} · 매주 월요일 오전 10시` : "받을 이메일을 아직 넣지 않아 실제로는 보내지 않습니다.";
+  return html(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(m.subject)}</title></head>
+<body style="margin:0;background:#f5f5f7"><p style="max-width:480px;margin:16px auto 0;font:13px sans-serif;color:#515154">미리보기 · 제목: <b>${esc(m.subject)}</b><br>${to}</p>${m.html}</body></html>`, 200, NOSTORE);
 }
