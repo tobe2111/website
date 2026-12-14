@@ -151,3 +151,17 @@ test("주간 요약 메일: 설정 칸에 받을 이메일 · 미리보기는 �
   assert.ok(!/—/.test(h));
   await post("/super/gads/account/1234567890/delete", {});
 });
+
+test("나빠진 변경 옆에는 바로 되돌리기 (아직 반영된 것만)", async () => {
+  const { effectsBlock } = await import("../src/gadsPages.js");
+  const now = new Date().toISOString();
+  const report = { effects: [
+    { actionId: 7, op: "bid_up", name: "a", from: "500", to: "600", doneAt: now, days: 7, before: {}, after: {}, verdict: "나빠짐" },
+    { actionId: 8, op: "bid_up", name: "b", from: "500", to: "600", doneAt: now, days: 7, before: {}, after: {}, verdict: "나빠짐" },
+    { actionId: 9, op: "bid_down", name: "c", from: "600", to: "500", doneAt: now, days: 7, before: {}, after: {}, verdict: "좋아짐" }] };
+  const actions = [{ id: 7, status: "applied", done_at: now }, { id: 8, status: "undone", done_at: now }, { id: 9, status: "applied", done_at: now }];
+  const h = effectsBlock(report, { cid: "1234567890", csrf: "tok", actions });
+  assert.equal((h.match(/\/undo\//g) || []).length, 1);
+  assert.match(h, /\/super\/gads\/1234567890\/undo\/7"/);
+  assert.equal((effectsBlock(report).match(/\/undo\//g) || []).length, 0);
+});

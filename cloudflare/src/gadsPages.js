@@ -130,11 +130,18 @@ function historyRows(a, actions, csrf) {
 // 적용 효과: 승인해 반영한 변경의 '바꾸기 전 N일' 대 '바꾼 뒤 N일' (자동 실행 effects.py 가 구글에서 잼)
 const EFF_CLASS = { "좋아짐": "v-up", "나빠짐": "v-stop", "비슷": "v-keep" };
 const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${won(Math.abs(Number(n) || 0))}`;
-export function effectsBlock(report) {
+// undo: {cid, csrf, actions}, 나빠진 변경 옆에 바로 [되돌리기] (아직 반영된 상태 · 되돌릴 수 있는 기간일 때만)
+export function effectsBlock(report, undo = null) {
   const eff = Array.isArray(report && report.effects) ? report.effects : [];
   if (!eff.length) return "";
   const sm = report.effectsSummary || {};
   const unit = (e) => G.UNIT[e.op] || "won";
+  const undoBtn = (e) => {
+    if (!undo || e.verdict !== "나빠짐") return "";
+    const x = (undo.actions || []).find((a) => Number(a.id) === Number(e.actionId));
+    if (!x || x.status !== "applied" || Date.now() - Date.parse(x.done_at) >= G.UNDO_DAYS * 86400000) return "";
+    return `<form method="post" action="${HERE}/${esc(undo.cid)}/undo/${Number(x.id)}" class="inline-form" data-confirm="나빠진 변경을 원래대로 되돌릴까요?"><input type="hidden" name="_csrf" value="${esc(undo.csrf)}" /><button class="btn btn-ghost btn-xs">되돌리기</button></form>`;
+  };
   const rows = eff.slice(0, 30).map((e) => {
     const b = e.before || {}, x = e.after || {};
     const neg = e.op === "negative";
@@ -143,7 +150,7 @@ export function effectsBlock(report) {
       <td>${won(b.cost)} → ${won(x.cost)}</td>
       <td>${neg ? "-" : `${won(b.sales)} → ${won(x.sales)}`}</td>
       <td>${neg ? `아낀 광고비 ${won(Math.max(0, (b.cost || 0) - (x.cost || 0)))}` : signed((x.profit || 0) - (b.profit || 0))}</td>
-      <td class="ads-l"><span class="ads-v ${EFF_CLASS[e.verdict] || "v-wait"}">${esc(e.verdict || "")}</span><span class="ads-sub2">앞뒤 ${Number(e.days) || 0}일씩</span></td></tr>`;
+      <td class="ads-l"><span class="ads-v ${EFF_CLASS[e.verdict] || "v-wait"}">${esc(e.verdict || "")}</span><span class="ads-sub2">앞뒤 ${Number(e.days) || 0}일씩</span>${undoBtn(e)}</td></tr>`;
   }).join("");
   const head = `변경 ${Number(sm.measured) || eff.length}건 중 좋아짐 ${Number(sm.better) || 0}건${Number(sm.worse) ? ` · 나빠짐 ${Number(sm.worse)}건` : ""}`
     + (sm.profitGain != null ? ` · 실제 이익 ${signed(sm.profitGain)}` : "") + (Number(sm.negSaved) ? ` · 제외 키워드로 아낀 광고비 ${won(sm.negSaved)}` : "");
@@ -151,10 +158,10 @@ export function effectsBlock(report) {
     <div class="table-scroll"><table class="ads-table"><thead><tr><th>바꾼 것</th><th class="ads-l">대상</th><th>광고비 전 → 후</th><th>매출 전 → 후</th><th>실제 이익 변화</th><th class="ads-l">판정</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
     <p class="ads-small ads-muted">바꾼 날을 빼고 그 앞뒤를 같은 날수(최대 14일)로 견줍니다. 7일이 안 된 변경은 아직 재지 않습니다.
-      계절 · 경쟁 · 다른 변경도 함께 섞이니 참고용으로 봐 주세요. 나빠진 변경은 바꾼 기록에서 되돌릴 수 있습니다.</p>`;
+      계절 · 경쟁 · 다른 변경도 함께 섞이니 참고용으로 봐 주세요. 나빠진 변경은 옆의 되돌리기로 원래대로 돌릴 수 있습니다.</p>`;
 }
 
-function reportBlock(a, report, applied) {
+function reportBlock(a, report, applied, undo = null) {
   if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 지금 보려면 GitHub → Actions → <b>구글 광고 AI 리포트</b> → Run workflow 에서 <b>sync</b> 를 누르세요.</p>`;
   const t = report.totals || {}, prof = report.mode === "profit";
   const camps = (report.campaigns || []).slice(0, 12).map((c) => `<tr><td>${esc(c.name)}<span class="ads-sub2">${esc(c.channelKo || "")} · ${esc(c.biddingKo || "")}</span></td>
@@ -173,7 +180,7 @@ function reportBlock(a, report, applied) {
     ${ins ? `<ul class="ads-small">${ins}</ul>` : ""}
     <h3 class="ads-h3">승인 대기 제안 <span class="badge badge-muted">${(report.proposals || []).length}건</span></h3>
     ${proposalRows(a, report, applied)}
-    ${effectsBlock(report)}
+    ${effectsBlock(report, undo)}
     ${camps ? `<details class="ads-diag"><summary>캠페인 판정</summary><div class="table-scroll"><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>실제 ROAS</th><th>실제 이익</th><th class="ads-l">판정</th></tr></thead><tbody>${camps}</tbody></table></div></details>` : ""}
     <p class="ads-small ads-muted">리포트 ${esc(stamp(report.generatedAt))} · ${esc((report.period || {}).since || "")} ~ ${esc((report.period || {}).until || "")}</p>`;
 }
@@ -196,7 +203,7 @@ export async function superGads(ctx) {
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || G.dashed(a.customer_id))} <span class="badge badge-muted">${esc(G.dashed(a.customer_id))}</span>
         ${a.managed ? "" : `<span class="badge badge-muted">분석 꺼짐</span>`}${linkBadge(links, a)}</h2></div>
       ${linkHelp(links, a, csrf)}
-      ${reportBlock(a, report, applied)}
+      ${reportBlock(a, report, applied, { cid: G.digits(a.customer_id), csrf, actions })}
       ${historyRows(a, actions, csrf)}
       <details class="ads-diag"><summary>계정 설정</summary>${settingsForm(a, csrf)}
         <form method="post" action="${HERE}/account/${esc(G.digits(a.customer_id))}/delete" class="inline-form" data-confirm="이 구글 계정을 목록에서 뺄까요? 리포트도 지웁니다 (바꾼 기록은 남김).">
