@@ -54,7 +54,7 @@ jobs:
       #
       # 다만 이것만으로는 모자랐다 — 아래 '반영' 의 긴 주석을 보라.
       - name: 사이트를 한 번 깨운다 (새 칸 적용)
-        run: curl -fsS -o /dev/null --retry 3 --max-time 30 https://website.tobe211167.workers.dev/ || true
+        run: curl -fsS -o /dev/null --retry 3 --max-time 30 https://app.ur-team.com/ || true
 
       - name: 무엇을 넣는지 먼저 보여 준다
         run: |
@@ -80,8 +80,8 @@ jobs:
       # 규칙을 안 늘리면서 이 경주를 통째로 없앤다. 성공한 파일을 다시 돌려도 아무 일이 없다.
       - name: 라이브 DB 에 반영 (배포가 늦으면 될 때까지 다시)
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_NEW_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_NEW_ACCOUNT_ID }}
         run: |
           attempt=1
           max=6
@@ -101,7 +101,7 @@ jobs:
             fi
             echo "아직 안 되는 파일:${failed}"
             echo "배포가 아직 안 끝났을 수 있습니다. 사이트를 다시 깨우고 45초 뒤 다시 시도합니다."
-            curl -fsS -o /dev/null --max-time 30 https://website.tobe211167.workers.dev/ || true
+            curl -fsS -o /dev/null --max-time 30 https://app.ur-team.com/ || true
             sleep 45
             attempt=$((attempt + 1))
           done
@@ -115,8 +115,8 @@ jobs:
       # 둘 다 화면을 열어 보기 전에는 모르는 실패라, 여기서 눈에 보이게 만든다.
       - name: 무엇이 들어갔는지 세어 본다
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_NEW_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_NEW_ACCOUNT_ID }}
         run: |
           # 로그와 요약 양쪽에 찍는다 — 요약은 사람이 보기 좋고, 로그는 API 로 읽힌다.
           # 행사만 세고 공지를 안 세던 구멍을 메운다: 내용 파일은 공지도 넣는다.
