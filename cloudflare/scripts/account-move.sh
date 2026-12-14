@@ -21,17 +21,21 @@ fi
 new_db_id() { api "$NEW_TOKEN" "$A/accounts/$NEW_ACCOUNT/d1/database?name=$DB" | jq -r --arg n "$DB" '[.result[]?|select(.name==$n)][0].uuid // empty'; }
 
 fresh_db() {   # 새 계정 DB 를 비우고 새로 만든다 (리허설을 몇 번 돌려도 같은 결과)
-  if [ -n "$(new_db_id)" ]; then new $W d1 delete "$DB" -y >/dev/null; fi
-  new $W d1 create "$DB" >/dev/null
+  # 새 계정 쪽은 API 로 번호를 집어 지운다. wrangler 는 저장소의 wrangler.toml(옛 DB 번호)을 읽기 때문.
+  local id; id=$(new_db_id)
+  if [ -n "$id" ]; then api "$NEW_TOKEN" -X DELETE "$A/accounts/$NEW_ACCOUNT/d1/database/$id" | jq -c '{success, errors}'; fi
+  api "$NEW_TOKEN" -X POST -H 'content-type: application/json' "$A/accounts/$NEW_ACCOUNT/d1/database" -d "{\"name\":\"$DB\"}" | jq -c '{success, errors}'
   NEW_DB=$(new_db_id); [ -n "$NEW_DB" ] || { say "새 DB 를 만들지 못했습니다"; exit 1; }
+  # 새 DB 만 가리키는 설정 (d1 execute 가 옛 번호로 가지 않게)
+  printf 'name = "%s"\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "%s"\ndatabase_id = "%s"\n' "$WORKER" "$DB" "$NEW_DB" > /tmp/new-d1.toml
 }
 copy_db() {
   old $W d1 export "$DB" --remote --output=/tmp/dump.sql >/dev/null
   say "옛 DB 내보내기: $(du -h /tmp/dump.sql | cut -f1)"
-  new $W d1 execute "$DB" --remote --yes --file=/tmp/dump.sql >/dev/null
+  new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --yes --file=/tmp/dump.sql >/dev/null
   local a b
   a=$(old $W d1 execute "$DB" --remote --json --command "SELECT (SELECT COUNT(*) FROM associations) a,(SELECT COUNT(*) FROM users) u,(SELECT COUNT(*) FROM powerlink_ads) p" | jq -c '.[0].results[0]')
-  b=$(new $W d1 execute "$DB" --remote --json --command "SELECT (SELECT COUNT(*) FROM associations) a,(SELECT COUNT(*) FROM users) u,(SELECT COUNT(*) FROM powerlink_ads) p" | jq -c '.[0].results[0]')
+  b=$(new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --json --command "SELECT (SELECT COUNT(*) FROM associations) a,(SELECT COUNT(*) FROM users) u,(SELECT COUNT(*) FROM powerlink_ads) p" | jq -c '.[0].results[0]')
   say "줄 수 대조 (옛 $a / 새 $b)"
   [ "$a" = "$b" ] || { say "줄 수가 다릅니다. 멈춥니다."; exit 1; }
 }
