@@ -227,3 +227,63 @@ test("개발자 토큰 없이도 준비됨: 구글이 2026-09 에 없앤 값이�
   assert.equal("developer-token" in g.calls.find((c) => c.url.endsWith(":search")).headers, false);
   assert.match(G.hintOf({ code: "CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION" }), /Explorer/);
 });
+
+test("연결 확인: 로그인 · 볼 수 있는 계정 · 관리자 계정 아래 광고주(등록 여부 표시), 아무것도 바꾸지 않는다", async () => {
+  G.forgetTokens();
+  const calls = [];
+  const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
+  const fetchImpl = async (u, init) => {
+    const url = String(u); calls.push({ url, init });
+    if (url.includes("oauth2.googleapis.com")) return j(200, { access_token: "at-c", expires_in: 3600 });
+    if (url.endsWith("customers:listAccessibleCustomers")) return j(200, { resourceNames: ["customers/1112223333", "customers/1234567890", "customers/5556667777"] });
+    if (url.includes("/customers/1112223333/googleAds:search")) return j(200, { results: [
+      { customerClient: { id: "1234567890", descriptiveName: "가상몰", manager: false, testAccount: false, status: "ENABLED" } },
+      { customerClient: { id: "5556667777", descriptiveName: "새 광고주", manager: false, testAccount: true, status: "ENABLED" } },
+      { customerClient: { id: "9990001111", descriptiveName: "하위 관리자", manager: true } }] });
+    return j(404, {});
+  };
+  const r = await G.checkConnection(keys, env.DB, { fetchImpl });
+  assert.equal(r.ok, true);
+  assert.equal(r.steps.length, 3);
+  assert.match(r.steps[2].text, /광고 계정 2개 \(테스트 계정 1개\)/);
+  assert.deepEqual(r.children.map((c) => [c.dashed, c.registered, c.test]), [["123-456-7890", true, false], ["555-666-7777", false, true]]);
+  assert.equal(calls.some((c) => c.url.endsWith(":mutate")), false);
+
+  const bad = async (u) => String(u).includes("oauth2") ? j(400, { error: "invalid_grant" }) : j(404, {});
+  G.forgetTokens();
+  const r2 = await G.checkConnection(keys, env.DB, { fetchImpl: bad });
+  assert.equal(r2.ok, false);
+  assert.match(r2.steps[0].text, /갱신 토큰/);
+  assert.match((await G.checkConnection({}, env.DB)).steps[0].text, /열쇠가 없습니다/);
+});
+
+test("매일 아침 분석 지킴이: 09:30 전엔 쉼 · 하루 한 번 · 연결 끊김과 리포트 안 온 계정을 알림", async () => {
+  const { getSetting, setSetting } = await import("../src/db.js");
+  await env.DB.prepare("UPDATE gads_accounts SET created_at='2026-01-01 00:00:00'").run();
+  await env.DB.prepare("DELETE FROM gads_reports").run();
+  await setSetting(env.DB, G.GADS_WATCH_KEY, "");
+  await env.DB.prepare("INSERT OR IGNORE INTO users (email, password_hash, salt, name, role) VALUES ('ops@example.com','x','y','운영','SUPERADMIN')").run();
+  const day = "2026-12-15";
+  assert.equal((await G.watchGads(env, Date.parse(`${day}T00:10:00Z`))).skipped, "early");      // 09:10 KST
+  const mails = [];
+  const send = async (m) => { mails.push(m); return { sent: true }; };
+  const gone = async () => ({ ok: false, status: 400, json: async () => ({ error: "invalid_grant" }) });
+  G.forgetTokens();
+  const r = await G.watchGads({ ...keys, DB: env.DB }, Date.parse(`${day}T01:00:00Z`), send, { fetchImpl: gone });
+  assert.equal(r.problems.length, 2);
+  assert.match(r.problems[0], /연결이 끊겼/);
+  assert.match(r.problems[1], /안 올라온 계정 1곳: 가상몰/);
+  assert.equal(mails.length >= 1, true);
+  assert.match(mails[0].subject, /구글 광고/);
+  assert.equal(JSON.parse(await getSetting(env.DB, G.GADS_WATCH_KEY)).problems.length, 2);
+  assert.equal((await G.watchGads({ ...keys, DB: env.DB }, Date.parse(`${day}T03:00:00Z`), send)).skipped, "done");
+
+  // 다음 날: 연결 정상 · 리포트도 왔으면 조용히
+  await G.saveReport(env.DB, CID, { ...report(), generatedAt: "2026-12-16T00:00:00Z" });
+  G.forgetTokens();
+  const ok = async () => ({ ok: true, status: 200, json: async () => ({ access_token: "a", expires_in: 3600 }) });
+  const before = mails.length;
+  const r2 = await G.watchGads({ ...keys, DB: env.DB }, Date.parse("2026-12-16T01:00:00Z"), send, { fetchImpl: ok });
+  assert.deepEqual(r2.problems, []);
+  assert.equal(mails.length, before);
+});

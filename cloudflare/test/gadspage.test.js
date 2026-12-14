@@ -79,3 +79,21 @@ test("계정 추가 → 리포트 올리기 → 제안 표 · 미리보기 (가�
   await post("/super/gads/account/1234567890/delete", {});
   assert.equal((await (await f("/ads/api/gads/accounts", { headers: { authorization: `Bearer ${token}` } })).json()).accounts.length, 0);
 });
+
+test("연결 확인 버튼 · 열쇠가 없으면 그렇게 알려 줌 · 아침 점검에서 문제가 났으면 맨 위에 경고", async () => {
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(page, /data-gads-check/);
+  assert.match(page, /id="gads-add"/);
+  const r = await (await post("/super/gads/check", {})).json();
+  assert.equal(r.ok, false);
+  assert.match(r.steps[0].text, /열쇠가 없습니다/);
+  const cross = await f("/super/gads/check", { method: "POST", headers: { cookie: jar, origin: "https://evil.example", "sec-fetch-site": "cross-site", "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(page) }) });
+  assert.notEqual(cross.status, 200);
+  const G = await import("../src/googleAds.js");
+  await D.setSetting(env.DB, G.GADS_WATCH_KEY, JSON.stringify({ date: "x", at: new Date().toISOString(), problems: ["구글 연결이 끊겼습니다: 시험<b>"] }));
+  const warn = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(warn, /확인이 필요합니다/);
+  assert.ok(warn.includes("시험&lt;b&gt;"));
+  assert.ok(!/—/.test(warn.replace(/<script[\s\S]*?<\/script>/g, "")));
+});

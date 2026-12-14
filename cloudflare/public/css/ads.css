@@ -759,3 +759,8 @@
 .ads .ads-err{color:#b91c1c;display:block;margin-bottom:4px}
 .ads [data-gads-state]{min-width:9rem}
 .ads [data-gads-state] .btn{margin-top:4px}
+.ads .ads-alarm{border-left:4px solid #b91c1c}
+.ads [data-gads-check-out] ul{list-style:none;padding:0;margin:8px 0}
+.ads [data-gads-check-out] li{margin:2px 0}
+.ads .gads-ok{color:#15803d}
+.ads .gads-pick td{vertical-align:middle}
