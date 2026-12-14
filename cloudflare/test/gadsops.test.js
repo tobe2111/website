@@ -240,3 +240,31 @@ test("광고 문구 끔: 다른 켜진 광고가 있을 때만 끄고, 되돌리
   await env.DB.prepare("DELETE FROM gads_actions").run();
   assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "ad:55~701", preview: true }, report(), o)).error, /하나뿐/);
 });
+
+test("자동 적용: 켠 계정에서 'auto' 표시된 제외 키워드만, 하루 5건까지 · 끄면 아무것도 안 함", async () => {
+  const st = fresh(), g = mock(st), o = { fetchImpl: g.fn };
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  const rep = report();
+  rep.proposals = [
+    ...Array.from({ length: 7 }, (_, i) => ({ id: `neg:102|t${i}`, op: "negative", name: `t${i}`, target: { campaignId: "102", text: `t${i}` }, before: "", after: `[t${i}]`, auto: true })),
+    { id: "neg:102|사람만", op: "negative", name: "사람만", target: { campaignId: "102", text: "사람만" }, before: "", after: "[사람만]" },
+    { id: "sched:102:SUNDAY", op: "schedule_down", name: "x", target: { campaignId: "102", day: "SUNDAY" }, before: 1, after: 0.7, auto: true }];
+  await env.DB.prepare("UPDATE gads_accounts SET auto_apply=0 WHERE customer_id=?").bind(CID).run();
+  assert.deepEqual(await G.autoApply(keys, env.DB, await acct(), rep, o), []);
+  await env.DB.prepare("UPDATE gads_accounts SET auto_apply=1 WHERE customer_id=?").bind(CID).run();
+  const out = await G.autoApply(keys, env.DB, await acct(), rep, o);
+  assert.equal(out.filter((x) => x.applied).length, 5);
+  assert.deepEqual(st.negs.map((x) => x.text), ["t0", "t1", "t2", "t3", "t4"]);
+  const rows = (await env.DB.prepare("SELECT by_name, op FROM gads_actions").all()).results;
+  assert.ok(rows.every((r) => r.by_name === G.AUTO_BY && r.op === "negative"));
+  assert.equal((await G.autoApply(keys, env.DB, await acct(), rep, o)).length, 0);     // 오늘 몫을 다 씀
+  await env.DB.prepare("UPDATE gads_accounts SET auto_apply=0 WHERE customer_id=?").bind(CID).run();
+});
+
+test("상품별 마진: '말=마진' 을 읽어 자동 실행 설정으로 넘김", () => {
+  assert.deepEqual(G.parseMarginRules("텀블러=40, 머그컵 : 20%, 이상한값, 과일=0, 0=50"), [{ match: "텀블러", margin: 40 }, { match: "머그컵", margin: 20 }, { match: "0", margin: 50 }]);
+  assert.deepEqual(G.settingsOut({ margin: 25, margin_rules: "텀블러=40" }).marginRules, [{ match: "텀블러", margin: 40 }]);
+  const s = G.normalizeAccount((k) => ({ margin_rules: "텀블러 = 40 , 엉망" })[k]);
+  assert.equal(s.marginRules, "텀블러=40");
+  assert.equal(s.autoApply, false);
+});

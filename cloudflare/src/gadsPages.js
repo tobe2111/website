@@ -48,9 +48,12 @@ function settingsForm(a, csrf) {
       <label>반품·취소 %<input type="number" name="refund_rate" value="${v("refund_rate", 0)}" min="0" max="80" step="0.1" /></label>
       <label>하루 광고비 상한(원) <small>0 = 없음. 예산 올림 제안이 이 위로 가지 않음</small><input type="number" name="max_daily_cost" value="${v("max_daily_cost", 0)}" min="0" step="1000" /></label>
       <label>업체명 검색어 <small>쉼표로. 제외 키워드로 막지 않음</small><input type="text" name="brand_terms" value="${v("brand_terms", "")}" maxlength="300" placeholder="유어몰, yourmall" /></label>
+      <label>상품별 마진 % <small>'말=마진' 쉼표로. 그 말이 든 캠페인 · 키워드 · 검색어 · 상품은 그 마진으로 계산, 나머지는 위 마진율</small><input type="text" name="margin_rules" value="${v("margin_rules", "")}" maxlength="600" placeholder="텀블러=40, 머그컵=20" autocomplete="off" /></label>
       <label>인정할 전환<select name="conv_basis"><option value="purchase"${!a || a.conv_basis !== "all" ? " selected" : ""}>구매만 (추천)</option><option value="all"${a && a.conv_basis === "all" ? " selected" : ""}>구글 전환 전체</option></select></label>
     </div>
     <label class="check"><input type="checkbox" name="vat" value="1"${a && a.vat ? " checked" : ""} /> 광고비에 부가세 10% 더해 계산</label>
+    <input type="hidden" name="_auto_form" value="1" />
+    <label class="check"><input type="checkbox" name="auto_apply" value="1"${a && Number(a.auto_apply) === 1 ? " checked" : ""} /> 위험 낮은 제안은 자동 적용 <small>돈만 쓰고 구매 0건인 검색어 제외만, 하루 ${G.AUTO_MAX_PER_DAY}건까지. 기록에 '${G.AUTO_BY}'으로 남고 ${G.UNDO_DAYS}일 안에 되돌릴 수 있음</small></label>
     <label class="check"><input type="checkbox" name="managed" value="1"${!a || a.managed ? " checked" : ""} /> 매일 아침 분석 (끄면 자동 실행에서 빠짐)</label>
     <label>메모<input type="text" name="memo" value="${v("memo", "")}" maxlength="500" /></label>
     <label>주간 요약 받을 이메일 (고객사) <small>매주 월요일 오전, 지난주 바꾼 것 · 효과 · 성과를 쉬운 말로. 비우면 보내지 않음</small>
