@@ -28,7 +28,7 @@ CAP = {  # 사진 이름 끝말 → 손님에게 보일 설명
     "study": "서재", "서재": "서재", "desk": "책상 위", "living": "거실", "spotlight": "조명 아래",
 }
 # 새 판이 나와 dino-kits 상품 번호가 바뀌어도 쇼핑몰 상품 코드(SKU)는 처음 것을 계속 쓴다 (새 코드 → 처음 코드)
-SKU_SAME = {"ADEUK-TX-rev6-8": "ADEUK-TX-rev6-7"}
+SKU_SAME = {"ADEUK-TX-rev6-8": "ADEUK-TX-rev6-7", "ADEUK-DP-v4-4-3": "ADEUK-DP-v4-4", "ADEUK-BQ-v12-2-1": "ADEUK-BQ-v12", "ADEUK-SP-v4-8": "ADEUK-SP-v4-5"}
 SKIP_PHOTO = ("분해도", "아랫면")  # 조립 · 출력용 그림은 상세페이지 갤러리에서 뺀다
 
 
