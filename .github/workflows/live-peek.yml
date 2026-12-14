@@ -56,10 +56,15 @@ jobs:
             npx --yes wrangler@4 d1 execute seocho-db --remote --yes --command "$2" | tee -a $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           }
-          # 2026-12-07 키워드 오류 · 시트 상태 — 키워드 표(수백 줄)만
-          q "키워드 오류(오늘)" "SELECT substr(last_error,1,60) e, COUNT(*) n, SUM(last_count) ads FROM powerlink_keywords WHERE last_run_at >= datetime('now','-12 hours') GROUP BY 1 ORDER BY n DESC LIMIT 10"
-          q "키워드당 광고 수" "SELECT MIN(last_count) mn, AVG(last_count) av, MAX(last_count) mx, COUNT(*) n FROM powerlink_keywords WHERE last_run_at >= datetime('now','-12 hours')"
-          q "점검 · 시트" "SELECT key, substr(value,1,300) v FROM settings WHERE key IN ('powerlink_health','d1_budget_powerlink','powerlink_sheet_state')"
+          # 2026-12-14 계정 이전 준비 — 이름 · 개수만 (비밀값은 API 가 애초에 돌려주지 않는다)
+          api() { curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4$1"; }
+          echo "ZONES $(api "/zones?per_page=50" | jq -c '[.result[]?|{name,plan:.plan.name,ns:.name_servers,orig:.original_registrar}] , .errors')"
+          echo "WDOMAINS $(api "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains" | jq -c '[.result[]?|{hostname,service,zone_name}] , .errors')"
+          echo "SECRETS $(api "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/website/secrets" | jq -c '[.result[]?|.name] , .errors')"
+          echo "ROUTES $(for z in $(api "/zones?per_page=50" | jq -r '.result[]?.id'); do api "/zones/$z/workers/routes" | jq -c '[.result[]?|.pattern]'; done | tr '\n' ' ')"
+          echo "R2 $(api "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets" | jq -c '[.result.buckets[]?|.name] , .errors')"
+          echo "D1 $(api "/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database?per_page=50" | jq -c '[.result[]?|{name,file_size,num_tables}] , .errors')"
+          q "상인회 개별 도메인" "SELECT COUNT(*) n, SUM(custom_domain<>'') with_domain, group_concat(CASE WHEN custom_domain<>'' THEN custom_domain END, ' ') d FROM associations"
 
       - name: 스타일시트가 새 것인가
         run: |
