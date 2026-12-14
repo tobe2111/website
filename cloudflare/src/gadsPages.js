@@ -82,15 +82,26 @@ function proposalRows(a, report, applied) {
     const done = applied.get(p.id);
     const state = done ? (done.status === "undone" ? `<span class="badge badge-muted">되돌림</span>` : `<span class="badge badge-ok">반영됨</span>`)
       : `<button type="button" class="btn btn-ghost btn-xs" data-gads-preview data-pid="${esc(p.id)}">미리보기</button>`;
-    return `<tr data-gads-row="${esc(p.id)}">
+    const pick = done ? "" : `<input type="checkbox" data-gads-pick data-pid="${esc(p.id)}" data-op="${esc(p.op)}" aria-label="${esc(`${p.label || p.op} ${p.name || ""} 고르기`)}" />`;
+    return `<tr data-gads-row="${esc(p.id)}"><td class="gads-pickcell">${pick}</td>
       <td><b>${esc(p.label || G.OPS[p.op] || p.op)}</b><span class="ads-sub2">${esc(p.campaign || "")}${p.adgroup ? ` · ${esc(p.adgroup)}` : ""}</span></td>
       <td class="ads-l ads-name">${esc(p.name)}</td>
       <td>${esc(G.show(p.unit || G.UNIT[p.op], p.before))} → <b>${esc(G.show(p.unit || G.UNIT[p.op], p.after))}</b></td>
       <td class="ads-l">${esc(p.reason || "")}</td>
       <td class="ads-l" data-gads-state>${state}</td></tr>`;
   }).join("");
-  return `<div class="table-scroll"><table class="ads-table" data-gads-table data-cid="${cid}">
-    <thead><tr><th>할 일</th><th class="ads-l">대상</th><th>제안 (리포트 기준)</th><th class="ads-l">이유</th><th class="ads-l">승인</th></tr></thead>
+  // 한꺼번에: 종류로 고르기 → 고른 것 미리보기(구글에서 지금 값을 줄마다 다시 읽음) → 미리본 것만 한 번에 적용.
+  // 서버는 한 줄씩 받는 그대로(gads.js 가 차례로 부름)라 안전장치(값 확인 · ±30% · 7일 · 잠금)가 줄마다 그대로 걸린다.
+  const kinds = new Map();
+  for (const p of ps) if (!applied.get(p.id)) kinds.set(p.op, [p.label || G.OPS[p.op] || p.op, (kinds.get(p.op) || [0, 0])[1] + 1]);
+  const bulk = kinds.size ? `<div class="ads-row gads-bulk" data-gads-bulk data-cid="${cid}"${report && report.account && report.account.demo ? ' data-demo="1"' : ""}>
+      <label class="ads-small">종류로 고르기 <select data-gads-kind><option value="">고르기</option><option value="*">승인 대기 전부 (${[...kinds.values()].reduce((n, k) => n + k[1], 0)}건)</option>
+        ${[...kinds].map(([op, [label, n]]) => `<option value="${esc(op)}">${esc(label)} (${n}건)</option>`).join("")}<option value="-">고른 것 모두 풀기</option></select></label>
+      <button type="button" class="btn btn-ghost btn-sm" data-gads-bulk-preview disabled>고른 것 미리보기</button>
+      <button type="button" class="btn btn-primary btn-sm" data-gads-bulk-apply hidden>미리본 것 모두 적용</button>
+      <span class="ads-small ads-muted" data-gads-bulk-out aria-live="polite"></span></div>` : "";
+  return `${bulk}<div class="table-scroll"><table class="ads-table" data-gads-table data-cid="${cid}">
+    <thead><tr><th class="gads-pickcell"><span class="sr-only">고르기</span></th><th>할 일</th><th class="ads-l">대상</th><th>제안 (리포트 기준)</th><th class="ads-l">이유</th><th class="ads-l">승인</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
     <p class="ads-small ads-muted">미리보기를 누르면 구글에서 <b>지금 값</b>을 다시 읽어 바뀔 값을 보여 줍니다. 확인을 눌러야 반영됩니다.
       입찰가 · 예산은 한 번에 30%, 목표 광고 수익률은 15% 까지만 바꾸고, 같은 대상은 7일(목표 광고 수익률은 14일)에 한 번만 바꿉니다.</p>`;
