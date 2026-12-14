@@ -458,7 +458,7 @@ export async function runCron(cron, env, now = Date.now()) {
       // 구글 광고: 월요일 오전 10시 뒤 한 번, 고객사에게 지난주 운영 요약 메일 (googleAds.js · 받을 이메일을 넣은 계정만)
       const { sendWeeklyDigests } = await import("./googleAds.js");
       await sendWeeklyDigests(env, now).catch((e) => console.log("gads weekly error", String((e && e.message) || e).slice(0, 200)));
-      // D1 하루 예산 안에서만 (d1budget.js), 수집이 무료 한도를 다 써서 홈페이지 · 광고 AI 까지 멈춘 일이 있었음
+      // D1 하루 예산 안에서만 (d1budget.js), 수집이 폭주해도 요금 · 다른 서비스가 다치지 않게 하는 상한
       const plb = await (await import("./d1budget.js")).withPowerlinkBudget(env, now, async (e) => {
         // 파워링크 광고주, 키워드 2개 · 홈페이지 하단 6곳씩 나눠 읽는다 (powerlink.js · 이메일은 모으지 않음).
         // 한꺼번에 몰아 읽지 않으니 네이버 · 상대 서버 · 우리 서버 모두 한 번에 잠깐만 일한다.
