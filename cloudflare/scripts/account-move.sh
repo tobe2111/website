@@ -35,11 +35,14 @@ copy_db() {
   # D1 한 문장 한도(100KB)를 넘는 줄(광고 보고서 몇 개)은 쪼개서 넣는다
   python3 cloudflare/scripts/split-long-inserts.py /tmp/dump.sql /tmp/dump2.sql
   new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --yes --file=/tmp/dump2.sql >/dev/null
-  local a b
-  a=$(old $W d1 execute "$DB" --remote --json --command "SELECT (SELECT COUNT(*) FROM associations) a,(SELECT COUNT(*) FROM users) u,(SELECT COUNT(*) FROM powerlink_ads) p" | jq -c '.[0].results[0]')
-  b=$(new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --json --command "SELECT (SELECT COUNT(*) FROM associations) a,(SELECT COUNT(*) FROM users) u,(SELECT COUNT(*) FROM powerlink_ads) p" | jq -c '.[0].results[0]')
-  say "줄 수 대조 (옛 $a / 새 $b)"
-  [ "$a" = "$b" ] || { say "줄 수가 다릅니다. 멈춥니다."; exit 1; }
+  # 모든 표의 줄 수를 양쪽에서 세어 대조한다
+  local tabs q a b
+  tabs=$(old $W d1 execute "$DB" --remote --json --command "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name" | jq -r '.[0].results[].name')
+  q=$(for t in $tabs; do printf "SELECT '%s' t, COUNT(*) n FROM \"%s\" UNION ALL " "$t" "$t"; done | sed 's/ UNION ALL $//')
+  a=$(old $W d1 execute "$DB" --remote --json --command "$q" | jq -c '.[0].results')
+  b=$(new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --json --command "$q" | jq -c '.[0].results')
+  say "표 $(echo "$tabs" | wc -w)개, 줄 $(echo "$a" | jq '[.[].n]|add')줄 대조: $([ "$a" = "$b" ] && echo 같음 || echo 다름)"
+  [ "$a" = "$b" ] || { echo "$a" > /tmp/a.json; echo "$b" > /tmp/b.json; jq -n --slurpfile a /tmp/a.json --slurpfile b /tmp/b.json '[$a[0][] as $x | ($b[0][]|select(.t==$x.t)) as $y | select($x.n!=$y.n) | {t:$x.t, old:$x.n, new:$y.n}]'; say "줄 수가 다릅니다. 멈춥니다."; exit 1; }
 }
 copy_r2() {   # 새 쪽에 없는 것만 복사 (여러 번 돌려도 된다)
   new $W r2 bucket create "$BUCKET" >/dev/null 2>&1 || true
