@@ -269,7 +269,7 @@
    "sku": "ADEUK-BR-v12",
    "slug": "brachiosaurus-rearing",
    "code": "BR",
-   "ver": "v12 (파일 v12.1)",
+   "ver": "v12 (파일 v12.1.1)",
    "big": false,
    "name": "브라키오사우루스 일어선",
    "en": "Brachiosaurus (rearing)",
@@ -288,9 +288,9 @@
    "pieces": 19,
    "weight": "",
    "pins": 41,
-   "pinsDetail": "A핀 Ø3×20 26개(23+3), B핀 Ø2×10 13개(11+2), C봉 Ø2×50 2개(1+1)",
+   "pinsDetail": "A핀 Ø3×20 21개(19+2), B핀 Ø2×10 16개(14+2), B핀 Ø1.5×8 2개(1+1), C봉 Ø2×50 2개(1+1)",
    "rods": 1,
-   "rodsDetail": "받침봉 Ø4×142 1개",
+   "rodsDetail": "받침봉 Ø4×141 1개(표준 길이)",
    "time": "",
    "age": "만 14세 이상",
    "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
@@ -621,7 +621,7 @@
    "sku": "ADEUK-DP-v4-4",
    "slug": "diplodocus",
    "code": "DP",
-   "ver": "v4.4",
+   "ver": "v4.4 (파일 v4.4.1)",
    "big": false,
    "name": "디플로도쿠스",
    "en": "Diplodocus",
@@ -885,7 +885,7 @@
    "sku": "ADEUK-MM-v5-1",
    "slug": "woolly-mammoth",
    "code": "MM",
-   "ver": "v5.1",
+   "ver": "v5.1.1",
    "big": false,
    "name": "털매머드",
    "en": "Woolly Mammoth",
@@ -903,8 +903,8 @@
    "plateNote": "FDM 검정 PLA, 약 111 g",
    "pieces": 8,
    "weight": "약 218",
-   "pins": 5,
-   "pinsDetail": "A핀 Ø2×10 3개(2+1), B핀 Ø1.5×8 2개(1+1)",
+   "pins": 3,
+   "pinsDetail": "A핀 Ø2×10 3개(2+1)",
    "rods": 1,
    "rodsDetail": "받침봉 Ø3×102 1개",
    "time": "",
@@ -1324,7 +1324,101 @@
     }
    ],
    "manual": "/assets/shop/adeuk/stegosaurus/manual.webp",
-   "pair": ""
+   "pair": "stegosaurus-140"
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-ST-v12-140",
+   "slug": "stegosaurus-140",
+   "code": "ST",
+   "ver": "v12_140",
+   "big": true,
+   "name": "스테고사우루스 (140%)",
+   "en": "Stegosaurus (140%)",
+   "title": "아득 스테고사우루스 화석 조립 키트 140% (48 cm)",
+   "sci": "",
+   "scale": "1:14.3 (1:20의 140%)",
+   "dims": [
+    476.0,
+    165.0,
+    284.0
+   ],
+   "sizeNote": "완성 약 476 × 165 × 284 mm (받침판 포함), 몸길이 약 48 cm",
+   "parts": 20,
+   "plate": "200.5 × 164.5 × 19",
+   "plateNote": "FDM 검정 무광 PLA, 약 208 g(채움 15 %)",
+   "pieces": 21,
+   "weight": "약 659 (핀 제외)",
+   "pins": 28,
+   "pinsDetail": "A핀 Ø4×30 7개(6+1), B핀 Ø3×16 21개(19+2) (L등급)",
+   "rods": 0,
+   "rodsDetail": "없음 (발 핀 고정)",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "",
+   "desc": "기본판(34 cm)을 140%로 키운 몸길이 약 48 cm의 스테고사우루스 화석 골격 조립 키트예요. 크기에 맞춘 굵은 L등급 스테인리스 핀 25개로 레진 뼈 20개를 받침판에 세우며, 접착제는 필요 없어요. 위·아래 각 20개의 나뭇잎 모양 이빨까지 표현한 머리가 포인트예요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": false,
+   "statusNote": "새 판을 다듬고 있어요",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/stegosaurus-140/01",
+     "w": 1600,
+     "h": 1120,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus-140/02",
+     "w": 1600,
+     "h": 1120,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus-140/03",
+     "w": 1600,
+     "h": 1120,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus-140/04",
+     "w": 1600,
+     "h": 1120,
+     "cap": "다리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus-140/05",
+     "w": 1600,
+     "h": 1120,
+     "cap": "꼬리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus-140/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus-140/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/stegosaurus-140/08",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "/assets/shop/adeuk/stegosaurus-140/manual.webp",
+   "pair": "stegosaurus"
   },
   {
    "brand": "adeuk",
@@ -1683,7 +1777,7 @@
    "sku": "ADEUK-TX-rev6-7",
    "slug": "t-rex",
    "code": "TX",
-   "ver": "rev6.7",
+   "ver": "rev6.8",
    "big": false,
    "name": "티라노사우루스 · 걷기",
    "en": "T-rex",
@@ -1700,7 +1794,7 @@
    "plate": "209 × 181 × 19",
    "plateNote": "FDM 무광 검정 PLA, 약 229 g, 좌대 없음",
    "pieces": 42,
-   "weight": "약 597.4",
+   "weight": "약 597 (rev6.8 계산, 골반 속 비움 −7.1 ml)",
    "pins": 21,
    "pinsDetail": "A핀 Ø3×20 8개(7+1), B핀 Ø2×10 13개(11+2) — 그 밖에 레진 키 TX-52, 갈비뼈는 스냅 끼움",
    "rods": 1,
@@ -1764,7 +1858,95 @@
     }
    ],
    "manual": "/assets/shop/adeuk/t-rex/manual.webp",
-   "pair": ""
+   "pair": "t-rex-140"
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-TX-rev6-8-1-140",
+   "slug": "t-rex-140",
+   "code": "TX",
+   "ver": "rev6.8.1_140",
+   "big": true,
+   "name": "티라노사우루스 · 걷기 (140%)",
+   "en": "T-rex (140%)",
+   "title": "아득 티라노사우루스 걷기 화석 조립 키트 140% (86 cm)",
+   "sci": "Tyrannosaurus rex",
+   "scale": "1:14.3 (기본판 1:20의 140%)",
+   "dims": [
+    856.0,
+    261.0,
+    365.0
+   ],
+   "sizeNote": "길이 856 × 폭 261(받침판, 뼈 152) × 높이 365 mm (받침판 포함)",
+   "parts": 41,
+   "plate": "296.6 × 261.4 × 19 (92 × 261 + 204 × 261 두 조각)",
+   "plateNote": "FDM 검정 무광 PLA, 약 467 g, 두 조각을 A핀 2개로 이음",
+   "pieces": 43,
+   "weight": "약 1488",
+   "pins": 24,
+   "pinsDetail": "A핀 Ø4×30 10개(9+1, 받침판 잇기 2 포함), B핀 Ø3×20 10개(9+1), B핀 Ø3×16 2개(1+1, 목–머리), B핀 Ø2×10 2개(1+1, 왼팔) (통일 규격) — 그 밖에 레진 키 TX-52, 갈비뼈는 스냅 끼움",
+   "rods": 1,
+   "rodsDetail": "받침봉 Ø8×185 1개",
+   "time": "",
+   "age": "만 14세 이상",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "후기 백악기, 6,800만~6,600만 년 전 (68–66 Ma)",
+   "desc": "기본판(1:20, 61 cm)을 140%로 키운 길이 86 cm의 걷는 티라노사우루스 화석 골격 조립 키트예요. 크기에 맞춘 굵은 스테인리스 핀과 Ø8 받침봉으로 레진 뼈 40개와 갈비뼈를 두 조각 받침판(약 297 × 261 mm)에 세우며, 접착제는 필요 없어요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": true,
+   "statusNote": "",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/t-rex-140/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-140/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-140/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-140/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": "받침판과 받침봉"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-140/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "콘솔 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-140/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-140/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "서재"
+    }
+   ],
+   "manual": "",
+   "pair": "t-rex"
   },
   {
    "brand": "adeuk",
@@ -1852,7 +2034,95 @@
     }
    ],
    "manual": "",
-   "pair": ""
+   "pair": "velociraptor-140"
+  },
+  {
+   "brand": "adeuk",
+   "sku": "ADEUK-VR-v9-5-140",
+   "slug": "velociraptor-140",
+   "code": "VR",
+   "ver": "v9.5_140",
+   "big": true,
+   "name": "벨로키랍토르 (140%)",
+   "en": "Velociraptor (140%)",
+   "title": "아득 벨로키랍토르 화석 조립 키트 140% (35 cm)",
+   "sci": "Velociraptor mongoliensis",
+   "scale": "기본판(1:8)의 140%",
+   "dims": [
+    351.0,
+    61.0,
+    163.0
+   ],
+   "sizeNote": "길이 351 × 폭 61(판, 골격 67) × 높이 163 mm (판 포함)",
+   "parts": 2,
+   "plate": "165.2 × 60.5 × 19",
+   "plateNote": "FDM 검정 무광 PLA, 약 68 g",
+   "pieces": 3,
+   "weight": "약 135",
+   "pins": 0,
+   "pinsDetail": "금속 핀 없음 (꼬리는 D자 레진 키로 끼움)",
+   "rods": 1,
+   "rodsDetail": "받침봉 Ø8×78 1개 (L등급)",
+   "time": "",
+   "age": "",
+   "glue": "필요 없음 (접착제 없이 금속 핀·끼움 방식)",
+   "realLen": "",
+   "era": "Late Cretaceous · 75–71 Ma",
+   "desc": "기본판을 140%로 키운 길이 35 cm의 벨로키랍토르 화석 골격 조립 키트예요. 레진 본체와 꼬리 2개를 굵은 Ø8 스테인리스 받침봉과 받침판에 세우고, 꼬리는 D자 키로 눌러 끼워 접착제가 필요 없어요. 갈고리 이빨 30개와 낫 모양 발톱이 돋보여요.",
+   "colors": [
+    "화이트",
+    "베이지",
+    "다크브라운"
+   ],
+   "color": "베이지",
+   "ready": false,
+   "statusNote": "새 판을 다듬고 있어요",
+   "photos": [
+    {
+     "f": "/assets/shop/adeuk/velociraptor-140/01",
+     "w": 1600,
+     "h": 1067,
+     "cap": "박물관 전시"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor-140/02",
+     "w": 1600,
+     "h": 1067,
+     "cap": "스튜디오"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor-140/03",
+     "w": 1600,
+     "h": 1067,
+     "cap": "머리 디테일"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor-140/04",
+     "w": 1600,
+     "h": 1067,
+     "cap": "받침판과 받침봉"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor-140/05",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책장 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor-140/06",
+     "w": 1600,
+     "h": 1067,
+     "cap": "책상 위"
+    },
+    {
+     "f": "/assets/shop/adeuk/velociraptor-140/07",
+     "w": 1600,
+     "h": 1067,
+     "cap": "거실"
+    }
+   ],
+   "manual": "",
+   "pair": "velociraptor"
   }
  ],
  "ondeung": [
