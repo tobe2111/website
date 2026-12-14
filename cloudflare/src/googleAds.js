@@ -33,11 +33,12 @@ const DAY = 86400000;
 export const OPS = {
   bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", pause: "키워드 끔", negative: "제외 키워드 등록",
   budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", troas_up: "목표 광고 수익률 올림", troas_down: "목표 광고 수익률 낮춤",
-  add_keyword: "새 키워드 등록", budget_move: "예산 옮기기", schedule_down: "요일 입찰 낮춤",
+  add_keyword: "새 키워드 등록", budget_move: "예산 옮기기", schedule_down: "요일 입찰 낮춤", device_down: "기기 입찰 낮춤",
 };
 export const UNIT = { bid_down: "won", bid_up: "won", budget_up: "won", budget_down: "won", troas_up: "roas", troas_down: "roas", pause: "status", negative: "text",
-  add_keyword: "text", budget_move: "won", schedule_down: "mod" };
+  add_keyword: "text", budget_move: "won", schedule_down: "mod", device_down: "mod" };
 export const DAYS_KO = { MONDAY: "월요일", TUESDAY: "화요일", WEDNESDAY: "수요일", THURSDAY: "목요일", FRIDAY: "금요일", SATURDAY: "토요일", SUNDAY: "일요일" };
+export const DEVICES_KO = { MOBILE: "모바일", DESKTOP: "PC", TABLET: "태블릿" };
 export const MOVE_MAX_SHARE = 0.3;      // 예산 옮기기: 주는 쪽 · 받는 쪽 모두 한 번에 30% 까지
 export const SCHEDULE_FLOOR = 0.5;      // 요일 입찰은 절반 아래로는 안 내림
 export const MAX_CHANGE = 0.3;
@@ -162,6 +163,7 @@ function checkTarget(op, t) {
   if (op === "add_keyword" && !(idOk(t.adgroupId) && str(t.text) && str(t.text).length <= 80)) return "등록할 키워드가 올바르지 않습니다.";
   if (op === "budget_move" && !(idOk(t.toCampaignId) && str(t.toCampaignId) !== str(t.campaignId))) return "예산을 받을 캠페인이 올바르지 않습니다.";
   if (op === "schedule_down" && !Object.prototype.hasOwnProperty.call(DAYS_KO, t.day)) return "요일이 올바르지 않습니다.";
+  if (op === "device_down" && !Object.prototype.hasOwnProperty.call(DEVICES_KO, t.device)) return "기기가 올바르지 않습니다.";
   return "";
 }
 
@@ -232,6 +234,20 @@ export async function readLive(env, cid, op, t, opts = {}) {
     if (!ra || !rb || ra === rb) return { error: "두 캠페인이 같은 예산을 쓰고 있어 옮길 수 없습니다." };
     return { value: micros((a.campaignBudget || {}).amountMicros), info: { budget: ra, toBudget: rb, to: micros((b.campaignBudget || {}).amountMicros) } };
   }
+  if (op === "device_down") {
+    const c = (await gaql(env, cid, `SELECT campaign.bidding_strategy_type FROM campaign WHERE campaign.id = ${t.campaignId}`, opts))[0];
+    if (!c) return { error: "구글에서 이 캠페인을 찾지 못했습니다." };
+    if (!["MANUAL_CPC", "ENHANCED_CPC"].includes((c.campaign || {}).biddingStrategyType || ""))
+      return { error: "구글 자동 입찰 캠페인은 기기 입찰 조정을 쓰지 않습니다." };
+    const rows = await gaql(env, cid, `SELECT campaign_criterion.resource_name, campaign_criterion.device.type, campaign_criterion.bid_modifier
+      FROM campaign_criterion WHERE campaign.id = ${t.campaignId} AND campaign_criterion.type = 'DEVICE'`, opts);
+    const row = rows.find((r) => ((r.campaignCriterion || {}).device || {}).type === t.device);
+    if (!row) return { value: 1, info: { mode: "create" } };
+    const cc = row.campaignCriterion || {};
+    // 0 은 '이 기기에 아예 안 내보냄'. 그건 여기서 다루지 않음
+    if (cc.bidModifier !== undefined && Number(cc.bidModifier) === 0) return { error: "이 기기는 이미 광고를 내보내지 않게 막혀 있습니다." };
+    return { value: Number(cc.bidModifier) > 0 ? Number(cc.bidModifier) : 1, info: { mode: "update", resource: cc.resourceName } };
+  }
   if (op === "schedule_down") {
     const c = (await gaql(env, cid, `SELECT campaign.bidding_strategy_type FROM campaign WHERE campaign.id = ${t.campaignId}`, opts))[0];
     if (!c) return { error: "구글에서 이 캠페인을 찾지 못했습니다." };
@@ -275,6 +291,11 @@ export async function writeLive(env, cid, op, t, value, info = {}, opts = {}) {
     return mutate(env, cid, "campaignBudgets", [
       { update: { resourceName: info.budget, amountMicros: toMicros(value.from) }, updateMask: "amount_micros" },
       { update: { resourceName: info.toBudget, amountMicros: toMicros(value.to) }, updateMask: "amount_micros" }], opts);
+  if (op === "device_down") {
+    if (info.mode === "update")
+      return mutate(env, cid, "campaignCriteria", [{ update: { resourceName: info.resource, bidModifier: Number(value) }, updateMask: "bid_modifier" }], opts);
+    return mutate(env, cid, "campaignCriteria", [{ create: { campaign: campRes(cid, t), device: { type: t.device }, bidModifier: Number(value) } }], opts);
+  }
   if (op === "schedule_down") {
     if (info.mode === "update")
       return mutate(env, cid, "campaignCriteria", [{ update: { resourceName: info.resource, bidModifier: Number(value) }, updateMask: "bid_modifier" }], opts);
@@ -290,8 +311,8 @@ export function proposeValue(op, live, suggested) {
   const notes = [];
   if (op === "pause") return live === "ENABLED" ? { after: "PAUSED" } : { error: live === "PAUSED" ? "이미 꺼져 있습니다." : "켜져 있는 키워드가 아닙니다." };
   if (op === "negative" || op === "add_keyword") return { after: "" };
-  if (op === "schedule_down") {
-    if (!(live > 0)) return { error: "지금 요일 입찰 비율을 읽지 못했습니다." };
+  if (op === "schedule_down" || op === "device_down") {
+    if (!(live > 0)) return { error: "지금 입찰 비율을 읽지 못했습니다." };
     let t = Number(suggested) > 0 ? Number(suggested) : live * 0.8;
     if (t >= live) return { error: "이미 그만큼 낮춰져 있습니다." };
     if (t < live * (1 - MAX_CHANGE)) { t = live * (1 - MAX_CHANGE); notes.push("한 번에 30% 넘게는 낮추지 않아 줄였습니다"); }
@@ -401,11 +422,12 @@ const itemKey = (op, t) => op === "budget_move" ? `budget:${t.campaignId}|budget
   : op.startsWith("troas") ? `troas:${t.campaignId}` : op.startsWith("budget") ? `budget:${t.campaignId}`
   : op === "negative" ? `neg:${t.campaignId}|${str(t.text).toLowerCase()}`
   : op === "add_keyword" ? `addkw:${t.adgroupId}|${str(t.text).toLowerCase()}`
-  : op === "schedule_down" ? `sched:${t.campaignId}:${t.day}` : `kw:${t.adgroupId}~${t.criterionId}`;
+  : op === "schedule_down" ? `sched:${t.campaignId}:${t.day}`
+  : op === "device_down" ? `dev:${t.campaignId}:${t.device}` : `kw:${t.adgroupId}~${t.criterionId}`;
 
 // 예산 옮기기 기록은 'budget:A|budget:B' 하나라, 두 캠페인 어느 쪽으로 찾아도 걸리게 한다
 async function recentlyChanged(db, cid, key, op) {
-  const days = op.startsWith("troas") || op === "schedule_down" ? TROAS_GAP_DAYS : APPLY_GAP_DAYS;
+  const days = op.startsWith("troas") || op === "schedule_down" || op === "device_down" ? TROAS_GAP_DAYS : APPLY_GAP_DAYS;
   const since = new Date(Date.now() - days * DAY).toISOString();
   for (const k of key.split("|").filter((x) => x.startsWith("budget:"))) {
     if (await D.first(db, `SELECT id FROM gads_actions WHERE customer_id=? AND (item_key=? OR item_key LIKE ? OR item_key LIKE ?)
@@ -487,9 +509,10 @@ export async function applyProposal(env, db, account, { proposalId, expected, pr
     } catch (e) { return { error: `구글이 바꾸기를 거절했습니다: ${hintOf(e)}` }; }
     const made = ((res && res.results) || []).map((r) => (r || {}).resourceName || "").filter(Boolean);
     // 요일 일정을 새로 만들었으면 7개 모두 기억해 되돌릴 때 다 지움. 고친 경우는 그 하나.
-    const resource = p.op === "schedule_down" ? (live.info.mode === "create" ? JSON.stringify(made) : str(live.info.resource)) : made[0] || "";
+    const resource = p.op === "schedule_down" ? (live.info.mode === "create" ? JSON.stringify(made) : str(live.info.resource))
+      : p.op === "device_down" ? (live.info.mode === "create" ? made[0] || "" : str(live.info.resource)) : made[0] || "";
     const extra = move ? { budget: live.info.budget, toBudget: live.info.toBudget, toBefore: live.info.to, toAfter: pv.toAfter }
-      : p.op === "schedule_down" ? { mode: live.info.mode }
+      : p.op === "schedule_down" || p.op === "device_down" ? { mode: live.info.mode }
       : { ...(live.info && live.info.budget ? { budget: live.info.budget } : {}), ...(live.info && live.info.type ? { type: live.info.type } : {}) };
     await D.run(db, `INSERT INTO gads_actions (customer_id, proposal_id, item_key, op, name, target, before_v, after_v, resource, status, by_name, done_at)
       VALUES (?,?,?,?,?,?,?,?,?,'applied',?,?)`, digits(cid), cap(p.id, 200), key, p.op, cap(str(p.name), 200),
@@ -525,6 +548,17 @@ export async function undoAction(env, db, account, actionId, opts = {}) {
       if (Math.abs(live.value - Number(a.after_v)) >= 1 || Math.abs(live.info.to - Number(t.toAfter)) >= 1)
         return { error: `그 사이 구글에서 예산이 바뀌었습니다 (지금 주는 쪽 ${show("won", live.value)} · 받는 쪽 ${show("won", live.info.to)}). 덮어쓰지 않으니 구글 광고 화면에서 확인해 주세요.` };
       await writeLive(env, cid, a.op, t, { from: Number(a.before_v), to: Number(t.toBefore) }, live.info, opts);
+    } else if (a.op === "device_down") {
+      const live = await readLive(env, cid, a.op, t, opts);
+      if (live.error) return { error: live.error };
+      if (live.info.mode !== "update" || Math.abs(live.value - Number(a.after_v)) >= 0.005)
+        return { error: "그 사이 구글에서 기기 입찰이 바뀌었습니다. 덮어쓰지 않으니 구글 광고 화면에서 확인해 주세요." };
+      if (t.mode === "create") {
+        if (!/^customers\/\d+\/campaignCriteria\/\d+~\d+$/.test(a.resource)) return { error: "만든 기기 조정의 주소가 없어 되돌릴 수 없습니다." };
+        await mutate(env, cid, "campaignCriteria", [{ remove: a.resource }], opts);
+      } else {
+        await writeLive(env, cid, a.op, t, Number(a.before_v), live.info, opts);
+      }
     } else if (a.op === "schedule_down") {
       const live = await readLive(env, cid, a.op, t, opts);
       if (live.error) return { error: live.error };

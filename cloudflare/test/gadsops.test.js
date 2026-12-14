@@ -1,4 +1,4 @@
-// 구글 광고 새 제안 3종: 새 키워드 등록 · 예산 옮기기 · 요일 입찰 낮춤 (미리보기 → 적용 → 되돌리기)
+// 구글 광고 새 제안: 새 키워드 등록 · 예산 옮기기 · 요일 입찰 낮춤 · 기기 입찰 낮춤 (미리보기 → 적용 → 되돌리기)
 import { test, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./shim.js";
@@ -24,6 +24,8 @@ function mock(st) {
       const q = body.query;
       if (q.includes("FROM ad_group WHERE")) return j({ results: st.adgroups[q.match(/ad_group\.id = (\d+)/)[1]] ? [{ adGroup: { status: "ENABLED" }, campaign: { id: st.adgroups[q.match(/ad_group\.id = (\d+)/)[1]] } }] : [] });
       if (q.includes("FROM ad_group_criterion")) return j({ results: st.kws.map((k) => ({ adGroupCriterion: { negative: !!k.neg, keyword: { text: k.text, matchType: "EXACT" } } })) });
+      if (q.includes("'DEVICE'")) return j({ results: st.devs.map((x) => ({ campaignCriterion: { resourceName: x.rn, device: { type: x.type },
+        ...(x.mod === undefined ? {} : { bidModifier: x.mod }) } })) });
       if (q.includes("AD_SCHEDULE")) return j({ results: st.sched.map((x) => ({ campaignCriterion: { resourceName: x.rn, bidModifier: x.mod,
         adSchedule: { dayOfWeek: x.day, startHour: 0, startMinute: "ZERO", endHour: x.end ?? 24, endMinute: "ZERO" } } })) });
       if (q.includes("campaign.id IN")) {
@@ -47,6 +49,9 @@ function mock(st) {
       if (url.includes("campaignCriteria")) {
         const out = [];
         for (const o of ops) {
+          if (o.create && o.create.device) { const rn = `customers/${CID}/campaignCriteria/102~${seq++}`; st.devs.push({ rn, type: o.create.device.type, mod: o.create.bidModifier }); out.push({ resourceName: rn }); continue; }
+          if (o.update && st.devs.some((x) => x.rn === o.update.resourceName)) { st.devs.find((x) => x.rn === o.update.resourceName).mod = o.update.bidModifier; out.push({ resourceName: o.update.resourceName }); continue; }
+          if (o.remove && st.devs.some((x) => x.rn === o.remove)) { st.devs = st.devs.filter((x) => x.rn !== o.remove); out.push({ resourceName: o.remove }); continue; }
           if (o.create) { const rn = `customers/${CID}/campaignCriteria/102~${seq++}`; st.sched.push({ rn, day: o.create.adSchedule.dayOfWeek, mod: o.create.bidModifier }); out.push({ resourceName: rn }); }
           if (o.update) { st.sched.find((x) => x.rn === o.update.resourceName).mod = o.update.bidModifier; out.push({ resourceName: o.update.resourceName }); }
           if (o.remove) { st.sched = st.sched.filter((x) => x.rn !== o.remove); out.push({ resourceName: o.remove }); }
@@ -59,6 +64,7 @@ function mock(st) {
   return { calls, fn, mutates: () => calls.filter((c) => c.url.endsWith(":mutate")) };
 }
 const fresh = () => ({ adgroups: { 55: "102" }, kws: [{ text: "보온 텀블러" }], bidding: "MANUAL_CPC", sched: [],
+  devs: [{ rn: `customers/${CID}/campaignCriteria/102~30001`, type: "MOBILE" }, { rn: `customers/${CID}/campaignCriteria/102~30000`, type: "DESKTOP" }],
   camps: { 103: { rn: `customers/${CID}/campaignBudgets/9103`, budget: 80000 }, 105: { rn: `customers/${CID}/campaignBudgets/9105`, budget: 50000 } } });
 const report = () => ({ channel: "google", generatedAt: new Date().toISOString(), account: { id: "123-456-7890" },
   period: { days: 28 }, totals: { cost: 1000000 },
@@ -66,6 +72,7 @@ const report = () => ({ channel: "google", generatedAt: new Date().toISOString()
     { id: "addkw:55|보온 텀블러 500ml", op: "add_keyword", name: "보온 텀블러 500ml", target: { campaignId: "102", adgroupId: "55", text: "보온 텀블러 500ml", match: "EXACT" }, before: "", after: "[보온 텀블러 500ml]" },
     { id: "move:103>105", op: "budget_move", name: "선물 → 특가", target: { campaignId: "103", toCampaignId: "105" }, before: 80000, after: 64000, moveAmount: 16000 },
     { id: "sched:102:SUNDAY", op: "schedule_down", name: "일반 · 일요일", target: { campaignId: "102", day: "SUNDAY" }, before: 1, after: 0.7 },
+    { id: "dev:102:MOBILE", op: "device_down", name: "일반 · 모바일", target: { campaignId: "102", device: "MOBILE" }, before: 1, after: 0.8 },
   ] });
 const acct = () => G.getAccount(env.DB, CID);
 const run = async (o, pid) => {
@@ -160,4 +167,31 @@ test("요일 입찰 낮춤: 일정이 없으면 7일 모두 만들고 그날만 
   st.bidding = "TARGET_ROAS";
   assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "sched:102:SUNDAY", preview: true }, report(), o)).error, /자동 입찰/);
   assert.equal(G.proposeValue("schedule_down", 0.6, 0.3).after, 0.5);             // 절반 아래로는 안 내림
+});
+
+test("기기 입찰 낮춤: 이미 있는 기기 조정을 고치고 되돌리면 원래 값 · 없으면 새로 만들고 되돌리면 지움", async () => {
+  const st = fresh(), g = mock(st), o = { fetchImpl: g.fn, by: "운영" };
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  const { pv } = await run(o, "dev:102:MOBILE");
+  assert.equal(pv.before, "입찰 100%");
+  assert.equal(pv.after, "입찰 80%");
+  assert.equal(st.devs[0].mod, 0.8);
+  assert.equal(st.devs[1].mod, undefined);                                          // PC 는 그대로
+  const a = await lastAction();
+  assert.equal(a.item_key, "dev:102:MOBILE");
+  assert.equal((await G.undoAction(keys, env.DB, await acct(), a.id, o)).ok, true);
+  assert.equal(st.devs[0].mod, 1);
+  // 구글에 기기 줄이 없으면 새로 만들고, 되돌리면 지움
+  st.devs = [];
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  await run(o, "dev:102:MOBILE");
+  assert.deepEqual(st.devs.map((x) => [x.type, x.mod]), [["MOBILE", 0.8]]);
+  assert.equal((await G.undoAction(keys, env.DB, await acct(), (await lastAction()).id, o)).ok, true);
+  assert.equal(st.devs.length, 0);
+  // 아예 막힌 기기(0)는 손대지 않음 · 자동 입찰은 거절
+  st.devs = [{ rn: "r", type: "MOBILE", mod: 0 }];
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "dev:102:MOBILE", preview: true }, report(), o)).error, /막혀/);
+  st.devs = []; st.bidding = "TARGET_ROAS";
+  assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "dev:102:MOBILE", preview: true }, report(), o)).error, /자동 입찰/);
 });
