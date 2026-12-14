@@ -35,7 +35,7 @@ jobs:
       # 한 번 열어 두면 그 구별이 필요 없어진다.
       - name: 사이트를 한 번 깨운다 (스키마가 올라오게)
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 https://xn--bb0bw4x46a2a173sv7g.kr/ || echo 000)
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 https://app.ur-team.com/ || echo 000)
           echo "깨우기 → HTTP $code" | tee -a $GITHUB_STEP_SUMMARY
           sleep 3
 
@@ -56,15 +56,9 @@ jobs:
             npx --yes wrangler@4 d1 execute seocho-db --remote --yes --command "$2" | tee -a $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           }
-          # 2026-12-14 계정 이전 준비 — 이름 · 개수만 (비밀값은 API 가 애초에 돌려주지 않는다)
-          api() { curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4$1"; }
-          echo "ZONES $(api "/zones?per_page=50" | jq -c '[.result[]?|{name,plan:.plan.name,ns:.name_servers,orig:.original_registrar}] , .errors')"
-          echo "WDOMAINS $(api "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains" | jq -c '[.result[]?|{hostname,service,zone_name}] , .errors')"
-          echo "SECRETS $(api "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/website/secrets" | jq -c '[.result[]?|.name] , .errors')"
-          echo "ROUTES $(for z in $(api "/zones?per_page=50" | jq -r '.result[]?.id'); do api "/zones/$z/workers/routes" | jq -c '[.result[]?|.pattern]'; done | tr '\n' ' ')"
-          echo "R2 $(api "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets" | jq -c '[.result.buckets[]?|.name] , .errors')"
-          echo "D1 $(api "/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database?per_page=50" | jq -c '[.result[]?|{name,file_size,num_tables}] , .errors')"
-          q "상인회 개별 도메인" "SELECT COUNT(*) n, SUM(custom_domain<>'') with_domain, group_concat(CASE WHEN custom_domain<>'' THEN custom_domain END, ' ') d FROM associations"
+          # 2026-12-14 이전 뒤 확인 (새 계정)
+          q "정기 작업 기록" "SELECT key, substr(value,1,200) v FROM settings WHERE key IN ('powerlink_health','d1_budget_powerlink','powerlink_sheet_state','powerlink_footer_last_at')"
+          q "오늘 키워드" "SELECT COUNT(*) n, MAX(last_run_at) last FROM powerlink_keywords WHERE last_run_at >= datetime('now','-3 hours')"
 
       - name: 스타일시트가 새 것인가
         run: |
