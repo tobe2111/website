@@ -562,10 +562,20 @@ export function maintenancePage() {
     { status: 503, headers: { "content-type": "text/html; charset=utf-8", "retry-after": "1800", "cache-control": "no-store" } });
 }
 
+export function movedRedirect(request, env) {
+  const u = new URL(request.url);
+  const prefix = env.REDIRECT_PREFIX && !u.hostname.endsWith(".workers.dev") ? env.REDIRECT_PREFIX : "";
+  const path = prefix && u.pathname === "/" ? "" : u.pathname;
+  return new Response(null, { status: 301, headers: { location: env.REDIRECT_TO.replace(/\/$/, "") + prefix + path + u.search, "cache-control": "no-store" } });
+}
+
 export default {
   async fetch(request, env) {
     // 계정 이전 등 점검 중: 옛 자리에서 아무것도 쓰지 않게 모든 요청에 점검 화면만 준다
     if (env.MAINTENANCE === "1") return maintenancePage();
+    // 계정 이전 뒤 옛 계정에 남은 워커: 모든 요청을 새 주소로 넘긴다(DB 를 쓰지 않는다).
+    // 상인회 개별 도메인으로 온 손님은 새 주소의 그 상인회 경로(/t/슬러그)로 간다.
+    if (env.REDIRECT_TO) return movedRedirect(request, env);
     if (new URL(request.url).pathname === MOVE_PATH) return moveSecrets(request, env);
     try {
       return await handle(request, env);
@@ -596,7 +606,7 @@ export default {
   },
   // 주간 정기 작업 (wrangler.toml [triggers].crons), 암호화 백업 + 운영 리포트 메일
   async scheduled(event, env, ctx) {
-    if (env.MAINTENANCE === "1") return; // 점검 중에는 정기 작업(발송 · 수집)도 쉰다
+    if (env.MAINTENANCE === "1" || env.REDIRECT_TO) return; // 점검 중 · 옮겨 간 뒤에는 정기 작업(발송 · 수집)을 하지 않는다
     await ensureSchema(env.DB);
     const full = { ...env, SESSION_SECRET: await resolveSessionSecret(env) };
     // 분기와 실행 기록은 runCron 안에 있다, 크론이 돌았다는 사실 자체를 남겨야

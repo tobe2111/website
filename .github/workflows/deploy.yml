@@ -6,7 +6,7 @@
 # 여기로 옮기면 실패가 저장소 Actions 탭에 빨갛게 남는다 — 그게 이 파일의 존재 이유다.
 #
 # 준비물 — 저장소 Settings → Secrets and variables → Actions:
-#   CLOUDFLARE_API_TOKEN   Cloudflare 대시보드 → My Profile → API Tokens →
+#   CF_NEW_API_TOKEN (2026-12-14 지원님 계정으로 이전, 옛 CLOUDFLARE_* 는 옛 계정) Cloudflare 대시보드 → My Profile → API Tokens →
 #                          "Edit Cloudflare Workers" 템플릿으로 발급.
 #                          D1·R2 를 함께 쓰므로 계정 리소스 접근이 포함된 토큰이어야 한다.
 #   CLOUDFLARE_ACCOUNT_ID  대시보드 오른쪽 아래 Account ID (토큰이 계정 하나에만 묶여 있으면 없어도 됨)
@@ -63,8 +63,8 @@ jobs:
         continue-on-error: true
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          apiToken: ${{ secrets.CF_NEW_API_TOKEN }}
+          accountId: ${{ secrets.CF_NEW_ACCOUNT_ID }}
 
       - name: 잠깐 쉬고
         if: steps.cf1.outcome == 'failure'
@@ -74,8 +74,8 @@ jobs:
         if: steps.cf1.outcome == 'failure'
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          apiToken: ${{ secrets.CF_NEW_API_TOKEN }}
+          accountId: ${{ secrets.CF_NEW_ACCOUNT_ID }}
 
       - name: 무엇이 올라갔는지 남긴다
         run: |

@@ -5,7 +5,8 @@
 #   finish  : 네임서버 변경이 반영된 뒤, 새 계정 워커에 도메인을 붙인다.
 # 필요한 값: OLD_TOKEN OLD_ACCOUNT NEW_TOKEN NEW_ACCOUNT (값은 로그에 찍지 않는다)
 set -euo pipefail
-STEP="${1:?prepare|secrets|cutover|finish}"
+STEP="${1:?prepare|secrets|cutover|redirect|finish}"
+NEW_ORIGIN="https://app.ur-team.com"   # 새 계정 워커의 주소 (지원님 계정 ur-team.com 하위 주소)
 DB=seocho-db; BUCKET=seocho-media; WORKER=website
 HOST=xn--bb0bw4x46a2a173sv7g.kr; ZONE_NAME="방배카페골목.kr"
 W="npx --yes wrangler@4"
@@ -79,7 +80,7 @@ db,crons,maint=sys.argv[1:4]
 s=open('wrangler.toml',encoding='utf-8').read()
 s=re.sub(r'database_id = "[^"]*"', f'database_id = "{db}"', s)
 if crons=='off': s=re.sub(r'^crons = \[.*$', 'crons = []', s, flags=re.M)
-s=re.sub(r'^PUBLIC_ORIGIN = .*$', 'PUBLIC_ORIGIN = "https://xn--bb0bw4x46a2a173sv7g.kr"', s, flags=re.M)
+s=re.sub(r'^PUBLIC_ORIGIN = .*$', 'PUBLIC_ORIGIN = "https://app.ur-team.com"', s, flags=re.M)
 if maint=='1': s=s.replace('[vars]\n','[vars]\nMAINTENANCE = "1"\n',1)
 s=s.replace('main = "cloudflare/src/index.js"','main = "'+__import__('os').getcwd()+'/cloudflare/src/index.js"').replace('directory = "./cloudflare/public"','directory = "'+__import__('os').getcwd()+'/cloudflare/public"')
 open('/tmp/w.toml','w',encoding='utf-8').write(s)
@@ -126,5 +127,19 @@ case "$STEP" in
     # 혹시 남았으면 지운다 (정상이면 옛 워커가 이미 지웠다)
     old $W d1 execute "$DB" --remote --yes --command "DELETE FROM settings WHERE key='move_secret'" >/dev/null
     say "새 워커에 아직 없는 비밀값:$(need_secrets)" ;;
+  redirect)   # 옛 계정 워커를 "새 주소로 넘기기"만 하게 바꾼다 (DB 안 씀, 정기 작업 없음)
+    slug=$(old $W d1 execute "$DB" --remote --json --command "SELECT slug FROM associations WHERE custom_domain='$HOST'" | jq -r '.[0].results[0].slug // empty')
+    [ -n "$slug" ] || { say "개별 도메인 상인회를 찾지 못했습니다"; exit 1; }
+    OLD_DB=$(api "$OLD_TOKEN" "$A/accounts/$OLD_ACCOUNT/d1/database?name=$DB" | jq -r --arg n "$DB" '[.result[]?|select(.name==$n)][0].uuid')
+    config "$OLD_DB" off 0
+    python3 - "$NEW_ORIGIN" "/t/$slug" <<'PY2'
+import sys
+s=open('/tmp/w.toml',encoding='utf-8').read()
+s=s.replace('[vars]\n',f'[vars]\nREDIRECT_TO = "{sys.argv[1]}"\nREDIRECT_PREFIX = "{sys.argv[2]}"\n',1)
+open('/tmp/w.toml','w',encoding='utf-8').write(s)
+PY2
+    old $W deploy --config /tmp/w.toml >/dev/null
+    sleep 5
+    say "옛 사이트($ZONE_NAME)를 새 주소로 넘기게 바꿨습니다: $(curl -s -o /dev/null -w '%{http_code} → %{redirect_url}' https://$HOST/)" ;;
   finish) attach_domain ;;
 esac

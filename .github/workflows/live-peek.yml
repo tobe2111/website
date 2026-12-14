@@ -46,8 +46,8 @@ jobs:
       # 그래서 홈과 기사 목록을 받아 와 **표시가 몇 개 보이는지**만 센다. 본문은 안 남긴다.
       - name: 숫자만 읽어 온다
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_NEW_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_NEW_ACCOUNT_ID }}
         run: |
           q() {
             echo "### $1" >> $GITHUB_STEP_SUMMARY
