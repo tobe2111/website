@@ -554,8 +554,17 @@ function authorize(user, auth, assoc, wantPath = "") {
 
 let adsPublicMem = "";   // ads.* 공개 주소 (한 번 기억하면 같은 워커 안에서는 다시 안 씀)
 
+export function maintenancePage() {
+  return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>잠시 점검 중입니다</title></head>
+<body style="font-family:system-ui;text-align:center;padding:80px 20px;color:#222"><h1 style="font-size:1.8rem">잠시 점검 중입니다</h1>
+<p style="color:#555">더 안정적인 서비스를 위해 서버를 옮기고 있습니다. 30분 안에 다시 열립니다.</p></body></html>`,
+    { status: 503, headers: { "content-type": "text/html; charset=utf-8", "retry-after": "1800", "cache-control": "no-store" } });
+}
+
 export default {
   async fetch(request, env) {
+    // 계정 이전 등 점검 중: 옛 자리에서 아무것도 쓰지 않게 모든 요청에 점검 화면만 준다
+    if (env.MAINTENANCE === "1") return maintenancePage();
     try {
       return await handle(request, env);
     } catch (e) {
@@ -585,6 +594,7 @@ export default {
   },
   // 주간 정기 작업 (wrangler.toml [triggers].crons), 암호화 백업 + 운영 리포트 메일
   async scheduled(event, env, ctx) {
+    if (env.MAINTENANCE === "1") return; // 점검 중에는 정기 작업(발송 · 수집)도 쉰다
     await ensureSchema(env.DB);
     const full = { ...env, SESSION_SECRET: await resolveSessionSecret(env) };
     // 분기와 실행 기록은 runCron 안에 있다, 크론이 돌았다는 사실 자체를 남겨야
