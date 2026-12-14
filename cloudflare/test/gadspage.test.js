@@ -165,3 +165,14 @@ test("나빠진 변경 옆에는 바로 되돌리기 (아직 반영된 것만)",
   assert.match(h, /\/super\/gads\/1234567890\/undo\/7"/);
   assert.equal((effectsBlock(report).match(/\/undo\//g) || []).length, 0);
 });
+
+test("적용 효과: 시장 보정한 이익 차이와 '계정 전체 매출 +N%' 안내", async () => {
+  const { effectsBlock } = await import("../src/gadsPages.js");
+  const now = new Date().toISOString();
+  const h = effectsBlock({ effects: [
+    { actionId: 1, op: "budget_up", name: "a", from: "10000", to: "12000", doneAt: now, days: 14,
+      before: { cost: 50000, sales: 100000, profit: -10000 }, after: { cost: 50000, sales: 140000, profit: 6000 },
+      gain: -4440, market: { used: true, sales: 1.511, cost: 1.1, clk: 1 }, verdict: "비슷" }] });
+  assert.match(h, /−4,440/);
+  assert.match(h, /계정 전체 매출 \+51% 만큼 빼고 봄/);
+});

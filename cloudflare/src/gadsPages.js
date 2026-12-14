@@ -144,6 +144,13 @@ export function effectsBlock(report, undo = null) {
     if (!x || x.status !== "applied" || Date.now() - Date.parse(x.done_at) >= G.UNDO_DAYS * 86400000) return "";
     return `<form method="post" action="${HERE}/${esc(undo.cid)}/undo/${Number(x.id)}" class="inline-form" data-confirm="나빠진 변경을 원래대로 되돌릴까요?"><input type="hidden" name="_csrf" value="${esc(undo.csrf)}" /><button class="btn btn-ghost btn-xs">되돌리기</button></form>`;
   };
+  // 시장 보정: 나머지 계정이 같이 오르내린 만큼은 뺀 이익 차이
+  const marketNote = (e) => {
+    const m = e.market || {};
+    if (!m.used || Math.abs(Number(m.sales) - 1) < 0.05) return "";
+    const pct = Math.round((Number(m.sales) - 1) * 100);
+    return `<span class="ads-sub2">계정 전체 매출 ${pct > 0 ? "+" : ""}${pct}% 만큼 빼고 봄</span>`;
+  };
   const rows = eff.slice(0, 30).map((e) => {
     const b = e.before || {}, x = e.after || {};
     const neg = e.op === "negative" || e.op === "negative_word";
@@ -151,7 +158,7 @@ export function effectsBlock(report, undo = null) {
       <td class="ads-l ads-name">${esc(e.name)}</td>
       <td>${won(b.cost)} → ${won(x.cost)}</td>
       <td>${neg ? "-" : `${won(b.sales)} → ${won(x.sales)}`}</td>
-      <td>${neg ? `아낀 광고비 ${won(Math.max(0, (b.cost || 0) - (x.cost || 0)))}` : signed((x.profit || 0) - (b.profit || 0))}</td>
+      <td>${neg ? `아낀 광고비 ${won(Math.max(0, (b.cost || 0) - (x.cost || 0)))}` : signed(e.gain != null ? e.gain : (x.profit || 0) - (b.profit || 0))}${marketNote(e)}</td>
       <td class="ads-l"><span class="ads-v ${EFF_CLASS[e.verdict] || "v-wait"}">${esc(e.verdict || "")}</span><span class="ads-sub2">앞뒤 ${Number(e.days) || 0}일씩</span>${undoBtn(e)}</td></tr>`;
   }).join("");
   const head = `변경 ${Number(sm.measured) || eff.length}건 중 좋아짐 ${Number(sm.better) || 0}건${Number(sm.worse) ? ` · 나빠짐 ${Number(sm.worse)}건` : ""}`
@@ -160,7 +167,7 @@ export function effectsBlock(report, undo = null) {
     <div class="table-scroll"><table class="ads-table"><thead><tr><th>바꾼 것</th><th class="ads-l">대상</th><th>광고비 전 → 후</th><th>매출 전 → 후</th><th>실제 이익 변화</th><th class="ads-l">판정</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
     <p class="ads-small ads-muted">바꾼 날을 빼고 그 앞뒤를 같은 날수(최대 14일)로 견줍니다. 7일이 안 된 변경은 아직 재지 않습니다.
-      계절 · 경쟁 · 다른 변경도 함께 섞이니 참고용으로 봐 주세요. 나빠진 변경은 옆의 되돌리기로 원래대로 돌릴 수 있습니다.</p>`;
+      같은 기간 손대지 않은 나머지 계정이 오르내린 만큼은 빼고 '실제 이익 변화'를 봅니다. 경쟁 · 다른 변경은 섞일 수 있어 참고용입니다. 나빠진 변경은 옆의 되돌리기로 원래대로 돌릴 수 있습니다.</p>`;
 }
 
 function reportBlock(a, report, applied, undo = null) {
