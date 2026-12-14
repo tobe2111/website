@@ -37,7 +37,7 @@ copy_db() {
   new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --yes --file=/tmp/dump2.sql >/dev/null
   # 모든 표의 줄 수를 양쪽에서 세어 대조한다
   local tabs q a b
-  tabs=$(old $W d1 execute "$DB" --remote --json --command "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name" | jq -r '.[0].results[].name')
+  tabs=$(grep -oE '^CREATE TABLE (IF NOT EXISTS )?"?[A-Za-z0-9_]+' /tmp/dump.sql | sed -E 's/.* "?//' | grep -v '^_cf_' | sort -u)
   q=$(for t in $tabs; do printf "SELECT '%s' t, COUNT(*) n FROM \"%s\" UNION ALL " "$t" "$t"; done | sed 's/ UNION ALL $//')
   a=$(old $W d1 execute "$DB" --remote --json --command "$q" | jq -c '.[0].results')
   b=$(new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --json --command "$q" | jq -c '.[0].results')
