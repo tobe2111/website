@@ -1,4 +1,4 @@
-// 하단에서 사업자번호를 못 찾은 곳이 '왜' 못 찾았는지 — 신호만 센다(업체 이름 · 연락처 · 번호는 찍지 않는다).
+// 하단에서 사업자번호를 못 찾은 곳이 '왜' 못 찾았는지, 신호만 센다(업체 이름 · 연락처 · 번호는 찍지 않는다).
 // 사용: node cloudflare/scripts/footer-diagnose.mjs urls.txt
 import { readFileSync } from "node:fs";
 import { parseFooter, nextPageFor, validBizNo, fetchFooter } from "../src/powerlink.js";
@@ -25,7 +25,7 @@ for (const raw of urls) {
     const ct = cands(t), ch = cands(html);
     if (ct.length) sig.push(`valid_no_in_text:${ct.length}`); else if (ch.length) {
       sig.push(`valid_no_in_html_only:${ch.length}`);
-      // 번호 앞 40자 — 숫자는 # 으로 가려 이름표만 본다
+      // 번호 앞 40자, 숫자는 # 으로 가려 이름표만 본다
       for (const n of ch.slice(0, 2)) { const re = new RegExp(n.slice(0, 3) + "\\D?" + n.slice(3, 5) + "\\D?" + n.slice(5)); const m = re.exec(html);
         if (m) sig.push("ctx=" + JSON.stringify(html.slice(Math.max(0, m.index - 40), m.index).replace(/\d/g, "#").replace(/\s+/g, " "))); }
     }

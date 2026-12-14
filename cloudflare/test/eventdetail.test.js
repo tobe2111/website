@@ -25,7 +25,7 @@ async function post(env, j, p, f, from) {
     body: new URLSearchParams({ _csrf: t, ...f }).toString() }), env);
   absorb(j, r); return r;
 }
-// 내일 — 지난 행사로 판정되지 않게
+// 내일, 지난 행사로 판정되지 않게
 const soon = () => new Date(Date.now() + 9 * 3600 * 1000 + 20 * 86400000).toISOString().slice(0, 10);
 
 async function seed(env) {
@@ -69,7 +69,7 @@ test("상세에서 구글·아이폰 중 골라서 넣는다", async () => {
   assert.match(html, /아이폰 캘린더에 넣기/);
   assert.match(html, /calendar\.google\.com\/calendar\/render/, "구글 캘린더 바로 넣기 주소");
   assert.match(html, new RegExp(`/t/seocho/events/${ev.id}/calendar\\.ics`), "아이폰용 .ics");
-  // 아무것도 안 눌러도 날짜는 눈으로 읽힌다 — 종이 달력에 옮겨 적는 분이 제일 많다
+  // 아무것도 안 눌러도 날짜는 눈으로 읽힌다, 종이 달력에 옮겨 적는 분이 제일 많다
   assert.match(html, /ed-cal-date/);
 });
 
@@ -136,12 +136,12 @@ test("없는 행사는 404", async () => {
   assert.equal((await worker.fetch(new Request(B + "/t/seocho/events/99999"), env)).status, 404);
 });
 
-// 사진 있는 행사 카드 — 홈에 크게 뜨는 그 카드다.
+// 사진 있는 행사 카드, 홈에 크게 뜨는 그 카드다.
 test("사진 카드도 상세로 가고, 날짜 칩이 띠가 되지 않는다", async () => {
   const { readFileSync } = await import("node:fs");
   const css = readFileSync(new URL("../public/css/app.css", import.meta.url), "utf8");
   // '9.29' 하나가 카드를 가로지르는 검은 띠가 돼 있었다.
-  // (지금은 칩이 사진 위에 절대 배치돼 있다 — 한쪽 모서리에만 붙으면 글자만큼만 넓어진다.
+  // (지금은 칩이 사진 위에 절대 배치돼 있다, 한쪽 모서리에만 붙으면 글자만큼만 넓어진다.
   //  left 와 right 를 **둘 다** 주거나 width 를 100% 로 주면 그때 다시 띠가 된다.)
   const chip = /\.epc-date\{([^}]*)\}/.exec(css);
   assert.ok(chip, ".epc-date 규칙을 못 찾았다");

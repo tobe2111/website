@@ -48,7 +48,7 @@ test("공지를 지우지 않고 그 자리에서 고친다 (돌린 링크가 �
   assert.doesNotMatch(r.headers.get("location") || "", /err=1/);
 
   const after = await D.getNotice(env.DB, n.id);
-  assert.equal(after.id, n.id, "같은 글이어야 — 새 글이 되면 주소가 바뀐다");
+  assert.equal(after.id, n.id, "같은 글이어야, 새 글이 되면 주소가 바뀐다");
   assert.equal(after.title, "정기총회 안내");
   assert.equal(after.body, "3월 12일로 바뀌었습니다");
   assert.equal(after.pinned, 1);
@@ -108,11 +108,11 @@ test("행사 참가자를 이름이 아니라 명단으로 본다 (연락처 포
 
   const page = await (await get(env, j, "/t/seocho/admin")).text();
   assert.match(page, /모둠분식/, "누가 오는지 가게 이름이 보여야");
-  assert.match(page, /010-1234-5678/, "연락처가 보여야 — 자리·다과를 이걸로 준비한다");
+  assert.match(page, /010-1234-5678/, "연락처가 보여야, 자리·다과를 이걸로 준비한다");
   assert.match(page, new RegExp(`/admin/event/${e.id}/rsvps\\.csv`), "엑셀로 뽑는 길이 있어야");
 
   const res = await get(env, j, `/t/seocho/admin/event/${e.id}/rsvps.csv`);
-  // BOM 은 바이트로 본다 — Response.text() 는 규격상 앞머리 BOM 을 벗겨서 돌려주므로
+  // BOM 은 바이트로 본다, Response.text() 는 규격상 앞머리 BOM 을 벗겨서 돌려주므로
   // 문자열로 검사하면 실제로는 보내고 있는데 안 보낸 것처럼 보인다.
   const bytes = new Uint8Array(await res.clone().arrayBuffer());
   assert.deepEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf], "엑셀이 한글을 깨뜨리지 않게 BOM 을 붙여야");

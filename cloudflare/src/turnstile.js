@@ -1,4 +1,4 @@
-// Cloudflare Turnstile (무료 캡차) — 키 설정 시에만 활성화, 미설정 시 자동 통과.
+// Cloudflare Turnstile (무료 캡차), 키 설정 시에만 활성화, 미설정 시 자동 통과.
 export function turnstileWidget(env) {
   return env.TURNSTILE_SITE_KEY ? `<div class="cf-turnstile" data-sitekey="${env.TURNSTILE_SITE_KEY}"></div>` : "";
 }

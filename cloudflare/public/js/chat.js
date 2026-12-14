@@ -1,4 +1,4 @@
-// 상담 챗봇 대화창 — 회사 사이트 오른쪽 아래 (서버: src/chat.js)
+// 상담 챗봇 대화창, 회사 사이트 오른쪽 아래 (서버: src/chat.js)
 //
 // 채널톡과 같은 짜임:
 //   홈(회사 · 운영시간 · 인사 · 문의하기) → 대화(골라 내려가는 선택지 나무 · 이전 단계 · 처음으로)
@@ -12,7 +12,7 @@
   if (window.__ytc) return;
   window.__ytc = 1;
   var me = document.currentScript;
-  // 어느 사이트의 질문 나무를 쓸지 — ur-team.com 은 data-site="urteam" 으로 불러 쓴다
+  // 어느 사이트의 질문 나무를 쓸지, ur-team.com 은 data-site="urteam" 으로 불러 쓴다
   var SITE = (me && me.getAttribute("data-site")) || "";
   var KEY = "ytc_tid", NUDGE = "ytc_nudge", OPENED = "ytc_opened", GATED = "ytc_gated";
   var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -23,6 +23,7 @@
   };
   var cfg = null, tree = {}, tid = store.get(KEY), thread = null;
   var dock, launch, dot, panel, home, chat, body, foot, input, sendBtn, gate, nudge, recent;
+  var floatEl = null;
   var pollT = 0, lastQ = "", busy = false, stack = [], chatStarted = false, closeT = 0, trail = [];
 
   // ---------- 작은 도우미 ----------
@@ -46,7 +47,7 @@
     p.setAttribute("d", path); s.appendChild(p);
     return s;
   }
-  // 애니메이션을 처음부터 다시 틀기 — 클래스를 뗐다 붙인다
+  // 애니메이션을 처음부터 다시 틀기, 클래스를 뗐다 붙인다
   function replay(node, cls) {
     if (calm || !node) return;
     node.classList.remove(cls);
@@ -56,6 +57,7 @@
   var ICON_CHAT = "M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.7c-.1.4.3.7.6.5l4.4-2.9c.4 0 .9.1 1.3.1 5.5 0 10-3.6 10-8S17.5 3 12 3z";
   var ICON_SEND = "M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z";
   var ICON_HOME = "M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z";
+  var ICON_PHONE = "M6.6 10.8a15.5 15.5 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z";
   var ICON_CLOCK = "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.8-13h-1.6v6l5.2 3.1.8-1.3-4.4-2.6z";
   var ICON_X = "M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z";
   function api(method, path, data) {
@@ -66,7 +68,7 @@
     });
   }
   function setTid(t) { if (t && t !== tid) { tid = t; store.set(KEY, t); } }
-  // 새 답이 길면 맨 아래(버튼)까지 내려가 버려 답의 첫 줄이 화면 위로 사라진다 — 답의 첫 줄에서 멈춘다.
+  // 새 답이 길면 맨 아래(버튼)까지 내려가 버려 답의 첫 줄이 화면 위로 사라진다, 답의 첫 줄에서 멈춘다.
   // 답과 버튼이 한 화면에 다 들어오면 맨 아래까지 내려간 것과 같다.
   function reveal(node) {
     if (!node) return;
@@ -76,9 +78,26 @@
     if (body.scrollTo) body.scrollTo({ top: to, behavior: calm ? "auto" : "smooth" }); else body.scrollTop = to;
   }
   function scroll() { body.scrollTo ? body.scrollTo({ top: body.scrollHeight, behavior: calm ? "auto" : "smooth" }) : (body.scrollTop = body.scrollHeight); }
-  // 대화가 시작된 화면 — 다른 사이트에서는 주소 전체를 남겨, 담당자 답 메일의 '상담창 열기' 가 그 사이트로 돌아가게 한다
+  // 대화가 시작된 화면, 다른 사이트에서는 주소 전체를 남겨, 담당자 답 메일의 '상담창 열기' 가 그 사이트로 돌아가게 한다
   function here() { return SITE ? location.origin + location.pathname : location.pathname; }
   function avatar(cls) { return el("span", "ytc-av" + (cls ? " " + cls : ""), (cfg.brand || "?").slice(0, 1)); }
+
+  // ---------- 이 페이지의 첫 질문 ----------
+  // 서버가 준 [주소 앞부분 → 갈래 · 풍선 문구] 에서 가장 길게 맞는 것. 마케팅 페이지에 '가격 · 제작 기간' 을 묻지 않게.
+  function pageTopic() {
+    var path = location.pathname, best = null;
+    (cfg.pages || []).forEach(function (p) {
+      if (path.indexOf(p.prefix) === 0 && tree[p.node] && (!best || p.prefix.length > best.prefix.length)) best = p;
+    });
+    return best;
+  }
+  // 대화를 이 페이지의 갈래로 시작한다, '이전 단계 · 처음으로' 로 전체 목록에 갈 수 있게 처음 화면을 밑에 깔아 둔다
+  function startNode() {
+    var t = pageTopic();
+    if (!t || t.node === cfg.root) return node(cfg.root);
+    stack = [cfg.root];
+    node(t.node);
+  }
 
   // ---------- 운영시간 (한국 시각) ----------
   function mins(hhmm) { var p = String(hhmm || "").split(":"); return (+p[0]) * 60 + (+p[1] || 0); }
@@ -152,8 +171,35 @@
     card.appendChild(line);
     home.appendChild(card);
 
+    // 다른 방법으로 문의, 버튼 나무를 거치지 않고 바로 카톡 채팅방 · 전화로
+    if (cfg.chatUrl || cfg.phone) {
+      var other = el("div", "ytc-other ytc-rise");
+      other.style.setProperty("--i", "2");
+      other.appendChild(el("span", "", "다른 방법으로 문의"));
+      var ways = el("div", "ytc-other-ways");
+      if (cfg.chatUrl) {
+        var kk = el("a", "ytc-way ytc-way--kakao");
+        kk.href = cfg.chatUrl; kk.target = "_blank"; kk.rel = "noopener";
+        kk.setAttribute("aria-label", "카카오톡으로 문의");
+        kk.appendChild(svg(ICON_CHAT));
+        kk.addEventListener("click", function () {
+          ensureTid().then(function () { return api("POST", "/chat/handoff", { tid: tid, trail: ["홈 · 카카오톡 버튼"], page: here() }); }).catch(function () {});
+        });
+        ways.appendChild(kk);
+      }
+      if (cfg.phone) {
+        var tel = el("a", "ytc-way ytc-way--call");
+        tel.href = "tel:" + String(cfg.phone).replace(/[^\d+]/g, "");
+        tel.setAttribute("aria-label", "전화로 문의 " + cfg.phone);
+        tel.appendChild(svg(ICON_PHONE));
+        ways.appendChild(tel);
+      }
+      other.appendChild(ways);
+      home.appendChild(other);
+    }
+
     recent = el("div", "ytc-rise");
-    recent.style.setProperty("--i", "2");
+    recent.style.setProperty("--i", "3");
     home.appendChild(recent);
     panel.appendChild(home);
   }
@@ -244,7 +290,7 @@
     scroll();
     return m;
   }
-  // 오른쪽에 쌓이는 선택 버튼 — 하나씩 차례로 미끄러져 들어온다. 누르면 고른 것만 남고 나머지는 흐려진다
+  // 오른쪽에 쌓이는 선택 버튼, 하나씩 차례로 미끄러져 들어온다. 누르면 고른 것만 남고 나머지는 흐려진다
   function options(list, nav) {
     var box = el("div", "ytc-opts");
     var i = 0;
@@ -301,7 +347,7 @@
       t.remove();
       var said = bubble("bot", back ? "다시 골라 주세요." : n.say, !back && n.go ? { link: { href: n.go[0], label: n.go[1] } } : {});
       var list = (n.opts || []).map(function (o) { return { label: o[0], main: o[1] === "@inquiry", run: function () { target(o[1], o[0]); } }; });
-      // 답 갈래 끝마다 '담당자에게 문의하기' 를 둔다 — 이미 같은 목적의 버튼이 있으면 겹치지 않게
+      // 답 갈래 끝마다 '담당자에게 문의하기' 를 둔다, 이미 같은 목적의 버튼이 있으면 겹치지 않게
       if (id !== cfg.root && id !== "other" && !(n.opts || []).some(function (o) { return o[1] === "@inquiry"; }))
         list.push({ label: "상담원 연결", run: function () { target("@inquiry", "상담원 연결"); } });
       options(list, navFor());
@@ -347,7 +393,7 @@
     if (tid) return Promise.resolve(tid);
     return api("POST", "/chat/friend-click", { page: here() }).then(function (j) { setTid(j.tid); return tid; });
   }
-  // '상담원 연결' — 카톡 채팅 직전에 채널 추가를 한 번 권한다(처음부터가 아니라 이 순간에만, 막지 않는다)
+  // '상담원 연결', 카톡 채팅 직전에 채널 추가를 한 번 권한다(처음부터가 아니라 이 순간에만, 막지 않는다)
   function startInquiry() {
     if (cfg.gate === "none" || !cfg.chatUrl || store.get(GATED, true)) return handoffCard();
     showGate();
@@ -393,7 +439,7 @@
     go.appendChild(el("span", "", "카톡으로 상담하기"));
     var done = el("p", "ytc-hand-done"); done.hidden = true; done.setAttribute("role", "status");
     go.addEventListener("click", function () {
-      // 새 창(카톡)이 열리는 같은 순간에 복사한다 — 브라우저는 '누른 순간' 의 복사만 허락한다
+      // 새 창(카톡)이 열리는 같은 순간에 복사한다, 브라우저는 '누른 순간' 의 복사만 허락한다
       copy(text).then(function (ok) {
         done.textContent = ok ? "복사했어요! 카톡 채팅창에 붙여넣어 주세요." : "카톡 채팅창에 위 내용을 그대로 적어 주세요.";
         done.hidden = false; replay(done, "ytc-pop");
@@ -407,7 +453,7 @@
     body.appendChild(c); scroll();
   }
   function bubblesArt() {
-    // 1번 참고 그림의 동전 더미 자리 — 겹쳐 쌓인 말풍선(카톡 노랑 · 하늘색)이 둥실 떠 있다. 바깥 그림 파일 없음
+    // 1번 참고 그림의 동전 더미 자리, 겹쳐 쌓인 말풍선(카톡 노랑 · 하늘색)이 둥실 떠 있다. 바깥 그림 파일 없음
     var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     s.setAttribute("viewBox", "0 0 170 160"); s.setAttribute("aria-hidden", "true"); s.setAttribute("class", "ytc-gate-art");
     s.innerHTML =
@@ -424,7 +470,7 @@
       '<g class="ytc-art-spark"><path d="M150 18l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fee500"/><path d="M22 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#9dbcff"/></g>';
     return s;
   }
-  // 상담원 연결 직전 한 번 — '채널을 추가하면 답변 알림을 카톡으로 받는다' 를 권한다. 막지 않는다.
+  // 상담원 연결 직전 한 번, '채널을 추가하면 답변 알림을 카톡으로 받는다' 를 권한다. 막지 않는다.
   function showGate() {
     if (gate) gate.remove();
     gate = el("section", "ytc-gate");
@@ -526,7 +572,7 @@
             var done = bubble("system", last ? last.body : "문의를 받았어요.");
             done.classList.add("ytc-msg--done");
             markRendered(j);
-            // 기다리지 않고 지금 바로 카톡 상담을 시작할 수 있게 — 답은 카톡에서 한다
+            // 기다리지 않고 지금 바로 카톡 상담을 시작할 수 있게, 답은 카톡에서 한다
             handoffCard(true);
             startPoll();
           }, calm ? 0 : 320);
@@ -615,9 +661,9 @@
           openInput("담당자에게 이어서 적기");
         }
         if (thread.unread) markSeen();
-        if (fresh || !thread.inquiry || thread.status === "done") node(cfg.root);
-      } else node(cfg.root);
-    } else if (fresh && !stack.length) node(cfg.root);
+        if (fresh || !thread.inquiry || thread.status === "done") startNode();
+      } else startNode();
+    } else if (fresh && !stack.length) startNode();
     startPoll();
   }
   function open(after) {
@@ -644,14 +690,17 @@
   }
 
   // ---------- 말 걸기 ----------
-  // 20초 머문 사람에게 한 번 — 하루에 한 번만, 창을 이미 열어 본 사람에게는 띄우지 않는다
+  // 20초 머문 사람에게 한 번, 하루에 한 번만, 창을 이미 열어 본 사람에게는 띄우지 않는다
   function showNudge() {
     var today = new Date().toISOString().slice(0, 10);
     if (store.get(NUDGE) === today || store.get(OPENED, true) || !panel.hidden) return;
+    // 판매 · 회사 사이트는 화면 맨 위에서 단추 묶음을 숨긴다, 단추가 안 보이는 동안에는 말을 걸지 않고 기다린다
+    if (floatEl && floatEl.classList.contains("is-off")) { setTimeout(showNudge, 4000); return; }
     nudge = el("div", "ytc-nudge");
     nudge.setAttribute("role", "button"); nudge.tabIndex = 0;
-    nudge.appendChild(document.createTextNode("가격 · 제작 기간이 궁금하세요?"));
-    nudge.appendChild(el("small", "", "버튼만 누르면 바로 알려 드려요"));
+    var tp = pageTopic();
+    nudge.appendChild(document.createTextNode(tp ? tp.title : "궁금한 게 있으세요?"));
+    nudge.appendChild(el("small", "", tp ? tp.sub : "버튼만 누르면 바로 알려 드려요"));
     var x = btn("ytc-nudge-x", "×", function (e) { e.stopPropagation(); hideNudge(true); });
     x.setAttribute("aria-label", "말풍선 닫기");
     nudge.appendChild(x);
@@ -719,15 +768,22 @@
 
     // 판매 사이트에는 이미 오른쪽 아래 '맨 위로 · 카톡 · 전화' 단추 묶음이 있다(스크롤하면 나타남).
     // 카톡 단추 자리는 상담창이 대신하고, 상담 단추는 그 묶음이 보일 때만 그 위로 올라선다.
+    // 판매 · 회사 사이트에는 오른쪽 아래 '맨 위로 · 카톡 상담 · 전화 상담' 단추 묶음이 있다.
+    // 상담 단추를 따로 띄우지 않고 그 묶음의 '전화 상담' 자리에 넣는다(전화는 상담창 홈의 '다른 방법으로 문의' 에 있다).
     var float = document.querySelector("aside.float");
+    floatEl = float;
     if (float) {
-      var k = float.querySelector(".float__btn--kakao");
-      if (k) k.hidden = true;
+      var call = float.querySelector(".float__btn--call");
+      launch.className = "float__btn ytc-float-chat";
+      launch.querySelector(".ytc-launch-t").className = "ytc-float-chat-t";
+      if (call) { float.insertBefore(launch, call); call.style.display = "none"; } else float.appendChild(launch);
+      // 말 걸기 풍선은 묶음 위에 뜬다
       var lift = function () {
         var b = float.classList.contains("is-off") ? 20 : 20 + float.offsetHeight + 10;
         dock.style.bottom = "calc(" + b + "px + env(safe-area-inset-bottom))";
-        panel.style.bottom = "calc(" + (b + 66) + "px + env(safe-area-inset-bottom))";
-        panel.style.height = "min(680px, calc(100vh - " + (b + 66 + 24) + "px))";
+        panel.style.bottom = "calc(" + (b + 4) + "px + env(safe-area-inset-bottom))";
+        panel.style.height = "min(680px, calc(100vh - " + (b + 28) + "px))";
+        if (float.classList.contains("is-off")) hideNudge(false);
       };
       setTimeout(lift, 0);
       if (window.MutationObserver) new MutationObserver(lift).observe(float, { attributes: true, attributeFilter: ["class"] });

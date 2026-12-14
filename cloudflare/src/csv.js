@@ -3,7 +3,7 @@
 // 왜 직접 쓰는가: 대량 발송의 입력은 결국 엑셀이다. 라이브러리를 하나 붙이면 번들이 커지고
 // (워커 1MB 한도), 정작 필요한 건 "따옴표 안의 쉼표"와 "탭인지 쉼표인지" 두 가지뿐이다.
 //
-// ⚠️ 한국 엑셀의 기본 '.csv' 는 CP949 다. 워커의 TextDecoder 는 UTF-8 만 안다 —
+// ⚠️ 한국 엑셀의 기본 '.csv' 는 CP949 다. 워커의 TextDecoder 는 UTF-8 만 안다,
 //    그래서 파일을 읽을 때는 fatal 로 걸러 내고 "CSV UTF-8 로 저장해 주세요" 라고 말해 준다.
 //    붙여넣기 칸을 함께 두는 이유가 이것이다: 엑셀에서 칸을 복사하면 언제나 UTF-8 탭 구분이다.
 
@@ -42,7 +42,7 @@ export function parseTable(text) {
 export function toCsv(rows, { bom = true } = {}) {
   const cell = (v) => {
     let s = String(v ?? "");
-    // 수식 인젝션 방지 — '=' 로 시작하는 칸을 엑셀은 수식으로 실행한다.
+    // 수식 인젝션 방지, '=' 로 시작하는 칸을 엑셀은 수식으로 실행한다.
     // 이 파일의 머리글은 계약서에 사람이 써 넣은 빈칸 이름에서 온다.
     if (/^[=+\-@]/.test(s)) s = "'" + s;
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -68,7 +68,7 @@ const ALIAS = {
   email: ["이메일", "메일", "email", "e-mail", "mail"],
   org: ["상호", "회사", "회사명", "소속", "업체", "업체명", "org", "company"],
 };
-// 머리글 한 칸이 무엇인가 — 사람 정보이면 그 이름, 아니면 null(= 빈칸 이름으로 본다).
+// 머리글 한 칸이 무엇인가, 사람 정보이면 그 이름, 아니면 null(= 빈칸 이름으로 본다).
 export function headerRole(cell) {
   const n = norm(cell);
   for (const [role, names] of Object.entries(ALIAS)) if (names.some((a) => norm(a) === n)) return role;

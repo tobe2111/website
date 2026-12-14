@@ -1,4 +1,4 @@
-// 카카오 로그인 — 비밀번호 없이 들어오는 문.
+// 카카오 로그인, 비밀번호 없이 들어오는 문.
 //
 // 카카오 서버를 부를 수 없으므로 fetch 를 가로채 흉내 낸다. 확인하는 것은 두 가지다.
 //   ① 누구인지 정하는 규칙이 정확한가 (모르는 사람을 들여보내지 않는가)
@@ -21,7 +21,7 @@ async function post(env, j, u, f, csrfFrom) {
   absorb(j, r); return r;
 }
 
-// 카카오 흉내 — 토큰 교환과 사용자 정보만 가로챈다.
+// 카카오 흉내, 토큰 교환과 사용자 정보만 가로챈다.
 function fakeKakao({ id = "888111", phone = "+82 10-3333-4444", name = "김사장", email = "" } = {}) {
   const real = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
@@ -184,7 +184,7 @@ test("연결을 해제해도 계정은 남는다", async () => {
   } finally { done(); }
 });
 
-test("규칙 표 — 누구인지 정하는 네 갈래", async () => {
+test("규칙 표, 누구인지 정하는 네 갈래", async () => {
   const { env, a } = await setup();
   const me = await D.getUserByEmail(env.DB, "boss@m.kr");
   // ① 이미 이어 둔 카카오

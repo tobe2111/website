@@ -1,4 +1,4 @@
-// 계약서 "지면(紙面)" — 서명·도장·입력 자리를 좌표로 못 박기 위한 결정적 페이지 모델.
+// 계약서 "지면(紙面)", 서명·도장·입력 자리를 좌표로 못 박기 위한 결정적 페이지 모델.
 //
 // 왜 줄바꿈까지 서버에서 끊는가:
 //   필드는 "2페이지의 x=0.62, y=0.78 자리" 처럼 지면 비율로 저장된다. 지면이 브라우저·폰트에
@@ -63,11 +63,11 @@ const RE_ARTICLE = /^\s*제\s*\d+\s*조/;               // 제1조 (목적물)
 const RE_CLAUSE = /^\s*[①-⑳]/;                        // ① 항
 const RE_ITEM = /^\s*(?:\d{1,2}[.)]|[가-힣][.)])\s/;    // 1. / 가. 호
 const RE_CLOSING = /^\s*(?:본|이)\s*계약(?:을|의)/;      // 본 계약을 증명하기 위하여…
-// "  소재지   서울 서초구…" — 짧은 이름표와 값이 공백 두 칸 이상으로 갈린 줄.
+// "  소재지   서울 서초구…", 짧은 이름표와 값이 공백 두 칸 이상으로 갈린 줄.
 // 계약서의 목적물 표시가 이 모양인데, 비례 글꼴에서는 공백으로 칸이 맞지 않는다.
 const RE_LABEL = /^(\s{1,8})(\S[^\s]{0,11})\s{2,}(\S.*)$/;
 
-// 표제로 볼 만한 첫 줄인가 — "상가건물 임대차계약서" 는 맞고, "제1조 (목적물)" 이나
+// 표제로 볼 만한 첫 줄인가, "상가건물 임대차계약서" 는 맞고, "제1조 (목적물)" 이나
 // 문장으로 끝나는 줄은 아니다. 애매하면 표제로 보지 않는다(잘못 키우는 쪽이 더 나쁘다).
 const looksLikeTitle = (t) => {
   const s = t.trim();
@@ -96,7 +96,7 @@ export function paginate(body) {
     if (para.trim()) seenText = true;
     // 이어지는 줄은 원문의 들여쓰기를 잃는다. 그 자리를 CSS 로 되돌려
     // 항(項) 번호 아래가 아니라 글자 아래에 맞춘다(내어쓰기).
-    // 폭은 22px 을 넘기지 않는다 — 줄바꿈은 이미 끝난 뒤라 더 밀면 오른쪽으로 넘친다.
+    // 폭은 22px 을 넘기지 않는다, 줄바꿈은 이미 끝난 뒤라 더 밀면 오른쪽으로 넘친다.
     const ind = Math.min(22, Math.round((/^\s*/.exec(para)[0].length) * 4.5) + (role === "clause" || role === "item" ? 14 : 0));
     const wrapped = wrapLine(para);
     wrapped.forEach((t, i) => lines.push({ t, role, cont: i > 0, ind }));
@@ -108,7 +108,7 @@ export function paginate(body) {
 
 // ---------- 본문이 바뀌면 놓아 둔 자리를 따라 옮긴다 ----------
 //
-// 원칙은 여전히 "본문이 확정된 뒤에 서명 자리를 놓는다" 이다. 딱 한 곳만 예외다 —
+// 원칙은 여전히 "본문이 확정된 뒤에 서명 자리를 놓는다" 이다. 딱 한 곳만 예외다,
 // **대량 발송**. 같은 계약서를 100명에게 보내면서 {{보증금}} 만 사람마다 다르게 넣으면,
 // 글자 수가 달라져 줄이 밀리고 그 위의 서명 자리가 통째로 어긋난다.
 //
@@ -137,7 +137,7 @@ export function remapFields(fromBody, toBody, fields) {
     let L2;
     if (L < 0) L2 = L;
     else if (L >= A.total) {
-      // 본문이 끝난 아래 — 서명란이 여기 온다. 끝에서부터의 거리를 지켜야 서명란이 본문을 덮지 않는다.
+      // 본문이 끝난 아래, 서명란이 여기 온다. 끝에서부터의 거리를 지켜야 서명란이 본문을 덮지 않는다.
       L2 = B.total + (L - A.total);
     } else {
       let k = 0;
@@ -148,7 +148,7 @@ export function remapFields(fromBody, toBody, fields) {
     }
     let page = Math.floor(L2 / LINES_PER_PAGE);
     let row = L2 - page * LINES_PER_PAGE;
-    // 새 본문이 더 짧아 그 쪽이 아예 없으면 마지막 쪽 안으로 끌어온다 —
+    // 새 본문이 더 짧아 그 쪽이 아예 없으면 마지막 쪽 안으로 끌어온다,
     // 없는 쪽에 놓인 자리는 화면에 나오지 않고, 그러면 아무도 서명하지 못한다.
     if (page > maxPage) { row += (page - maxPage) * LINES_PER_PAGE; page = maxPage; }
     if (page < 0) { page = 0; row = 0; }
@@ -157,7 +157,7 @@ export function remapFields(fromBody, toBody, fields) {
   });
 }
 
-// 한 줄을 HTML 로. 이름표+값 줄만 두 칸으로 갈라 세로줄을 맞춘다 —
+// 한 줄을 HTML 로. 이름표+값 줄만 두 칸으로 갈라 세로줄을 맞춘다,
 // 공백으로 맞춘 칸은 비례 글꼴에서 어긋나 표로 읽히지 않는다.
 function lineHtml(ln) {
   const cls = `pl pl-${ln.role}${ln.cont ? " is-cont" : ""}`;
@@ -179,16 +179,16 @@ export const FIELD_KINDS = {
   name:  { label: "성명",   w: 0.18, h: 0.032 },
   check: { label: "체크",   w: 0.035, h: 0.025 },
   // 한국 B2B 계약의 절반은 "사업자등록증 첨부해 주세요" 로 끝난다. 그 자리가 없으면
-  // 계약은 전자로 하고 서류는 이메일로 따로 받게 된다 — 그 순간 증적이 두 곳으로 갈라진다.
+  // 계약은 전자로 하고 서류는 이메일로 따로 받게 된다, 그 순간 증적이 두 곳으로 갈라진다.
   file:  { label: "파일 첨부", w: 0.26, h: 0.042 },
 };
 export const isFieldKind = (k) => Object.prototype.hasOwnProperty.call(FIELD_KINDS, k);
 
-// 좌표 정규화 — 0~1 범위, 소수점 4자리로 고정(봉인 해시가 부동소수점 표기에 흔들리지 않게)
+// 좌표 정규화, 0~1 범위, 소수점 4자리로 고정(봉인 해시가 부동소수점 표기에 흔들리지 않게)
 export const clamp01 = (v) => Math.min(1, Math.max(0, Number(v) || 0));
 export const round4 = (v) => Math.round(clamp01(v) * 10000) / 10000;
 
-// 필드 값 봉인 문자열 — 서명자가 어느 자리에 무엇을 채웠는지까지 봉인에 포함시킨다.
+// 필드 값 봉인 문자열, 서명자가 어느 자리에 무엇을 채웠는지까지 봉인에 포함시킨다.
 // 좌표까지 넣는 이유: 값은 그대로 두고 자리만 옮기는 조작("서명란"을 "거절란" 위로)을 막기 위함.
 export function fieldsCanonical(rows) {
   if (!rows || !rows.length) return "";
@@ -206,7 +206,7 @@ const pageNoHtml = (i, n) => `<div class="paper-no">${i + 1} / ${n}</div>`;
 // fieldsFor(pageIndex) → 그 페이지에 놓을 필드 박스 HTML
 export function renderPaper(body, { mode = "view", fieldsFor = () => "", watermark = "", scans = null, mediaUrl = (k) => k } = {}) {
   // 올린 양식(PDF 를 쪽 그림으로 구운 것)이 있으면 그것이 지면이다.
-  // 좌표계는 그대로다 — 필드는 여전히 '몇 쪽의 x·y 비율' 이라, 배치·서명·증적이 전부 그대로 동작한다.
+  // 좌표계는 그대로다, 필드는 여전히 '몇 쪽의 x·y 비율' 이라, 배치·서명·증적이 전부 그대로 동작한다.
   if (scans && scans.length) return renderScanPaper(scans, { mode, fieldsFor, watermark, mediaUrl });
   const pages = paginate(body);
   const n = pages.length;
@@ -254,12 +254,12 @@ export function fieldBox(f, { mode = "view", val = null, mine = false, assigneeN
     inner = `${bg}<span class="pf-tag">${esc(f.label || k.label)}</span>${assigneeName ? `<span class="pf-who">${esc(assigneeName)}</span>` : ""}<i class="pf-grip"></i>`;
   } else if (filled) {
     inner = f.kind === "file"
-      // 첨부는 그림이 아니다 — 파일 이름과 받는 길을 보여 준다(PDF 도 들어온다)
+      // 첨부는 그림이 아니다, 파일 이름과 받는 길을 보여 준다(PDF 도 들어온다)
       ? `<a class="pf-file" href="${esc(val.imageUrl || "#")}" target="_blank" rel="noopener">📎 ${esc(val.value || "첨부")}</a>`
       : val.imageUrl ? `<img src="${esc(val.imageUrl)}" alt="${esc(k.label)}" />`
       : f.kind === "check" ? `<span class="pf-check">✔</span>` : `<span class="pf-val">${esc(val.value)}</span>`;
   } else if (f.kind === "stamp") {
-    // 계약서에서 도장 자리는 "도장" 이라고 쓰지 않는다 — (인) 이다.
+    // 계약서에서 도장 자리는 "도장" 이라고 쓰지 않는다, (인) 이다.
     inner = `<span class="pf-tag${mine ? "" : " pf-other"}">(인)</span>`;
   } else if (mine) {
     inner = `<span class="pf-tag">${esc(f.label || k.label)}${f.required ? " *" : ""}</span>`;
@@ -268,7 +268,7 @@ export function fieldBox(f, { mode = "view", val = null, mine = false, assigneeN
   }
   // 담당자 값은 문자열이다. 사람이 정해진 뒤에는 숫자(회원 id / -외부 id)지만,
   // 보내기 전 초안에서는 아직 사람이 없어 'slot1'(첫 번째 당사자)처럼 자리만 가리킨다.
-  // 사람이 정해지면 그 사람이 이긴다 — 보낸 뒤에도 slot 값은 기록으로 남기 때문이다.
+  // 사람이 정해지면 그 사람이 이긴다, 보낸 뒤에도 slot 값은 기록으로 남기 때문이다.
   const who = f.assignee ? String(f.assignee) : f.slot > 0 ? `slot${f.slot}` : "0";
   const attrs = `data-id="${f.id}" data-kind="${esc(f.kind)}" data-req="${f.required ? 1 : 0}" data-assignee="${esc(who)}" data-auto="${esc(f.auto || "")}"`;
   return `<div class="${cls}" ${attrs} style="${style}">${inner}</div>`;

@@ -1,7 +1,7 @@
-// 가로로 미는 카드 줄 — 화살표로 한 장씩 넘긴다.
+// 가로로 미는 카드 줄, 화살표로 한 장씩 넘긴다.
 //
 // 화살표는 **스크립트가 붙었을 때만** 켠다(서버는 hidden 으로 그린다).
-// 자바스크립트가 꺼져 있어도 줄은 손가락·트랙패드로 그대로 밀린다 — 버튼만 안 보인다.
+// 자바스크립트가 꺼져 있어도 줄은 손가락·트랙패드로 그대로 밀린다, 버튼만 안 보인다.
 (function () {
   "use strict";
   var rail = document.getElementById("bizRail");
@@ -30,7 +30,7 @@
   });
   rail.addEventListener("scroll", sync, { passive: true });
   window.addEventListener("resize", sync);
-  // 카드 사진이 늦게 뜨면 폭이 달라진다 — 다 뜬 뒤에 한 번 더 잰다
+  // 카드 사진이 늦게 뜨면 폭이 달라진다, 다 뜬 뒤에 한 번 더 잰다
   window.addEventListener("load", sync);
   sync();
 })();

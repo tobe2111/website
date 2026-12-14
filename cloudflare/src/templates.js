@@ -1,14 +1,14 @@
-// 계약서 서식(템플릿) — 본문 + 필드 배치를 한 벌로 저장해 두고 찍어낸다.
+// 계약서 서식(템플릿), 본문 + 필드 배치를 한 벌로 저장해 두고 찍어낸다.
 //
 // 변수:  본문에 {{임차인}} 처럼 쓰면 문서를 만들 때 그 값만 채우는 폼이 자동으로 생긴다.
-//        서식은 한 번 만들고 계약은 수십 번 만든다 — 이게 실무에서 제일 큰 차이다.
+//        서식은 한 번 만들고 계약은 수십 번 만든다, 이게 실무에서 제일 큰 차이다.
 //
 // 필드 page 에 -1 을 쓰면 "마지막 페이지" 를 뜻한다. 본문 길이에 따라 쪽수가 달라지므로
 // 서명란은 절대 쪽수가 아니라 '끝장'에 붙어야 한다.
 
 import { paginate, PAGE, LINE_H } from "./paper.js";
 
-// {{변수}} 추출 — 나온 순서대로, 중복 제거
+// {{변수}} 추출, 나온 순서대로, 중복 제거
 export function extractVars(body) {
   const out = [];
   const re = /\{\{\s*([^}\n]{1,30}?)\s*\}\}/g;
@@ -20,7 +20,7 @@ export function extractVars(body) {
   return out;
 }
 
-// 채운 것만 바꾸고 나머지는 {{그대로}} 둔다 — 작성기에서 빈칸을 한 번에 다 채우지 못할 때,
+// 채운 것만 바꾸고 나머지는 {{그대로}} 둔다, 작성기에서 빈칸을 한 번에 다 채우지 못할 때,
 // 못 채운 칸이 밑줄로 뭉개져 이름이 사라지면 다음에 무엇을 채워야 할지 알 수 없다.
 export function fillVars(body, values = {}) {
   return String(body || "").replace(/\{\{\s*([^}\n]{1,30}?)\s*\}\}/g, (whole, name) => {
@@ -38,7 +38,7 @@ export function applyVars(body, values = {}) {
 }
 
 // 서식의 필드 배치를 실제 쪽수에 맞춘다 (-1 → 마지막 쪽).
-// body 를 함께 주면 서명란의 세로 자리도 **본문이 끝나는 자리 바로 아래**로 옮긴다 —
+// body 를 함께 주면 서명란의 세로 자리도 **본문이 끝나는 자리 바로 아래**로 옮긴다,
 // 고정 좌표(0.60)에 두면 본문이 짧은 계약서에서 서명란이 허공에 400px 떠 있게 된다.
 // 계약서는 "…아래에 서명한다" 바로 밑에서 서명이 시작돼야 계약서로 읽힌다.
 export function resolveFieldPages(fields, pages, body = null) {
@@ -66,7 +66,7 @@ function signStartY(body) {
 }
 
 // 서명·도장·날짜를 끝장 하단에 나란히 놓는 표준 배치 (당사자 수만큼)
-// 서명란 이름표는 "당사자1" 이 아니라 계약서가 실제로 쓰는 말이어야 한다 —
+// 서명란 이름표는 "당사자1" 이 아니라 계약서가 실제로 쓰는 말이어야 한다,
 // 임대차계약서라면 임대인(갑)·임차인(을) 이다. 서명하는 사람이 자기 자리를 찾을 수 있어야 한다.
 const signRow = (i, who) => {
   const y = 0.60 + i * 0.11;
@@ -80,13 +80,13 @@ const signRow = (i, who) => {
 };
 export const partyRows = (parties) => parties.flatMap((who, i) => signRow(i, who));
 
-// ---------- 기본 서식 (코드 내장 — DB 시딩 불필요) ----------
+// ---------- 기본 서식 (코드 내장, DB 시딩 불필요) ----------
 // id 가 'b'로 시작하면 내장 서식, 숫자면 상인회가 저장한 서식이다.
 export const BUILTIN = [
   {
     id: "b-lease",
     title: "상가건물 임대차계약서",
-    summary: "점포 임대 — 보증금·월세·기간·특약",
+    summary: "점포 임대, 보증금·월세·기간·특약",
     ordered: 1,
     body: `상가건물 임대차계약서
 
@@ -131,7 +131,7 @@ export const BUILTIN = [
   {
     id: "b-service",
     title: "용역(업무위탁) 계약서",
-    summary: "외주·위탁 — 업무범위·대금·기간",
+    summary: "외주·위탁, 업무범위·대금·기간",
     ordered: 1,
     body: `용역계약서
 
@@ -175,7 +175,7 @@ export const BUILTIN = [
   {
     id: "b-nda",
     title: "비밀유지계약서 (NDA)",
-    summary: "정보 제공 전 필수 — 범위·기간·반환",
+    summary: "정보 제공 전 필수, 범위·기간·반환",
     ordered: 1,
     body: `비밀유지계약서
 
@@ -215,7 +215,7 @@ export const BUILTIN = [
     //    항목(임금·소정근로시간·휴일·연차)을 빠짐없이 담은 서식이다.
     id: "b-employ",
     title: "표준근로계약서 (기간의 정함이 없음)",
-    summary: "정규 채용 — 임금·근로시간·휴일·연차 명시",
+    summary: "정규 채용, 임금·근로시간·휴일·연차 명시",
     ordered: 1,
     body: `근로계약서
 
@@ -261,7 +261,7 @@ export const BUILTIN = [
   {
     id: "b-employ-fixed",
     title: "표준근로계약서 (기간제)",
-    summary: "기간을 정한 채용 — 계약기간·갱신 여부까지",
+    summary: "기간을 정한 채용, 계약기간·갱신 여부까지",
     ordered: 1,
     body: `기간제 근로계약서
 
@@ -306,7 +306,7 @@ export const BUILTIN = [
   {
     id: "b-loan",
     title: "금전소비대차계약서 (차용증)",
-    summary: "돈을 빌려줄 때 — 원금·이자·변제일·기한이익 상실",
+    summary: "돈을 빌려줄 때, 원금·이자·변제일·기한이익 상실",
     ordered: 1,
     body: `금전소비대차계약서
 
@@ -343,7 +343,7 @@ export const BUILTIN = [
   {
     id: "b-supply",
     title: "물품공급 기본계약서",
-    summary: "계속 거래 — 단가·발주·검수·대금 지급 조건",
+    summary: "계속 거래, 단가·발주·검수·대금 지급 조건",
     ordered: 1,
     body: `물품공급 기본계약서
 
@@ -384,10 +384,10 @@ export const BUILTIN = [
   },
   {
     id: "b-join",
-    // 상인회 전용 — 법무법인·중개사에게 '상인회 가입 동의서'가 보이면 서비스를 잘못 이해한다
+    // 상인회 전용, 법무법인·중개사에게 '상인회 가입 동의서'가 보이면 서비스를 잘못 이해한다
     only: "merchant",
     title: "상인회 가입 동의서",
-    summary: "회원 가입 — 회칙 준수·개인정보 수집·이용 동의",
+    summary: "회원 가입, 회칙 준수·개인정보 수집·이용 동의",
     ordered: 0,
     body: `상인회 가입 동의서
 
@@ -424,14 +424,14 @@ export const BUILTIN = [
   },
   {
     id: "b-payout",
-    // 상인회 전용 — 서울신용보증재단 등 상권 사업의 물품 지급대장에 붙는 동의서.
+    // 상인회 전용, 서울신용보증재단 등 상권 사업의 물품 지급대장에 붙는 동의서.
     only: "merchant",
     title: "물품(쿠폰·경품·기념품) 지급 동의서",
-    summary: "물품 지급 — 개인정보 수집·이용·제3자 제공 동의 · 수령 서명",
+    summary: "물품 지급, 개인정보 수집·이용·제3자 제공 동의 · 수령 서명",
     ordered: 0,
     // ⚠️ 아래 문구는 재단이 내려준 지급대장 양식의 글을 **한 글자도 바꾸지 않고** 옮긴 것입니다.
     // 고치면 제출본과 동의 내용이 달라져, 받아 둔 동의가 무효가 될 수 있습니다.
-    // 대장(제출본)은 원래 표 그대로 따로 찍습니다 — pages.adminBulkLedger.
+    // 대장(제출본)은 원래 표 그대로 따로 찍습니다, pages.adminBulkLedger.
     body: `물품(쿠폰, 경품, 기념품) 지급 동의서
 
 (상권명 : {{상권명}})
@@ -481,10 +481,10 @@ export const BUILTIN = [
 
 export const builtinById = (id) => BUILTIN.find((t) => t.id === id) || null;
 // 조직 유형에 맞는 내장 서식만. only 가 없으면 어디서나 쓰는 범용 서식이다.
-// (URL 로 직접 부른 경우까지 막지는 않는다 — 남의 조직 데이터가 아니라 빈 서식일 뿐이다)
+// (URL 로 직접 부른 경우까지 막지는 않는다, 남의 조직 데이터가 아니라 빈 서식일 뿐이다)
 export const builtinsFor = (kind) => BUILTIN.filter((t) => !t.only || t.only === (kind || "merchant"));
 export const isBuiltinId = (id) => typeof id === "string" && id.startsWith("b-");
-// 계약서 양식 라이브러리(formsLib.js) 의 서식 — 'f-' + 16진수 10자리. 내장 서식처럼 누구나 쓰는 플랫폼 서식이다.
+// 계약서 양식 라이브러리(formsLib.js) 의 서식, 'f-' + 16진수 10자리. 내장 서식처럼 누구나 쓰는 플랫폼 서식이다.
 export const isLibId = (id) => typeof id === "string" && /^f-[0-9a-f]{10}$/.test(id);
 
 // 서식 → 화면에 보여줄 공통 모양 (내장·저장분을 한 목록으로 다루기 위함)

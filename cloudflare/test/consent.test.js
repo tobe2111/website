@@ -1,9 +1,9 @@
-// 간편동의서 — 링크 하나로 여러 명에게 동의받기.
+// 간편동의서, 링크 하나로 여러 명에게 동의받기.
 //
 // 새 상인회를 열면 닭과 달걀이 생긴다. 점포 명단을 만들려면 개인정보 동의를 받아야 하는데,
 // 동의를 받으려면 누구에게 보낼지 명단이 먼저 있어야 한다.
 //
-// 전자계약(documents)으로는 이 고리를 못 끊는다 — 받는 사람을 한 명씩 미리 등록해야
+// 전자계약(documents)으로는 이 고리를 못 끊는다, 받는 사람을 한 명씩 미리 등록해야
 // 링크가 나오기 때문이다. 그래서 반대로 만든다: 링크 하나를 단톡방에 뿌리면
 // 사장님이 열어서 자기 상호·이름·연락처를 적고 동의·서명한다.
 //
@@ -27,7 +27,7 @@ async function post(env, j, p, f, from) {
     body: new URLSearchParams({ _csrf: t, ...f }).toString() }), env);
   absorb(j, r); return r;
 }
-// 1×1 투명 PNG — 서명 그림 자리를 채운다
+// 1×1 투명 PNG, 서명 그림 자리를 채운다
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const BODY = "본인은 상인회에 가입을 신청하며 개인정보 수집·이용에 동의합니다.";
 
@@ -56,7 +56,7 @@ test("사전 등록 없이, 링크만 받은 사장님이 동의를 보낸다", 
   assert.equal(rows[0].form_id, f.id);
 });
 
-test("동의한 그 순간의 문구 지문이 남는다 — 나중에 문구를 고쳐도 흔들리지 않는다", async () => {
+test("동의한 그 순간의 문구 지문이 남는다, 나중에 문구를 고쳐도 흔들리지 않는다", async () => {
   const env = makeEnv(); const { a, f } = await seed(env);
   await post(env, jar(), "/t/seocho/consent/abc123token", FILL);
   const before = (await D.listConsents(env.DB, a.id))[0];
@@ -84,7 +84,7 @@ test("동의 체크를 안 하면 받지 않는다", async () => {
   assert.equal((await D.listConsents(env.DB, a.id)).length, 0);
 });
 
-test("서명을 안 하면 받지 않는다 — 체크만으로는 동의서가 아니다", async () => {
+test("서명을 안 하면 받지 않는다, 체크만으로는 동의서가 아니다", async () => {
   const env = makeEnv(); const { a } = await seed(env);
   const r = await post(env, jar(), "/t/seocho/consent/abc123token", { ...FILL, signature: "" });
   assert.match(decodeURIComponent(r.headers.get("location") || ""), /서명을 입력/);
@@ -108,7 +108,7 @@ test("두 번 눌러도 두 줄이 되지 않는다 (사장님은 눌렸나 싶�
   assert.equal((await D.listConsents(env.DB, a.id)).length, 1);
 });
 
-test("링크를 닫으면 더는 못 보낸다 — 다만 404 로 내치지 않는다", async () => {
+test("링크를 닫으면 더는 못 보낸다, 다만 404 로 내치지 않는다", async () => {
   const env = makeEnv(); const { a, f } = await seed(env);
   // 사장님이 링크를 열어 둔 채로 있는 사이에 총무가 접수를 닫는 상황.
   // 그래서 표(token)는 열려 있을 때 받아 두고, 닫은 뒤에 보낸다.
@@ -157,7 +157,7 @@ test("공개 동의서 화면은 검색엔진에 올리지 않는다", async () 
   assert.match(html, /signPad/, "서명 칸이 있어야 한다");
 });
 
-test("[점포로 등록] 한 번이면 가게가 열린다 — 회장님이 다시 칠 것이 없다", async () => {
+test("[점포로 등록] 한 번이면 가게가 열린다, 회장님이 다시 칠 것이 없다", async () => {
   const env = makeEnv(); const { a } = await seed(env);
   await post(env, jar(), "/t/seocho/consent/abc123token", FILL);
   const c = (await D.listConsents(env.DB, a.id))[0];
@@ -321,10 +321,10 @@ test("복제본에 남의 상인회 사장님 동의는 따라오지 않는다",
   assert.equal((await D.listConsents(env.DB, made.id)).length, 0, "남의 개인정보다");
 });
 
-test("뿌릴 주소는 늘 절대 주소다 — 상대 주소 QR 은 비춰도 아무 데도 안 간다", async () => {
+test("뿌릴 주소는 늘 절대 주소다, 상대 주소 QR 은 비춰도 아무 데도 안 간다", async () => {
   // PUBLIC_ORIGIN 을 안 정해 둔 배포에서도 QR 이 동작해야 한다.
   // 예전에는 여기서 "/t/seocho/consent/…" 가 QR 에 들어갔는데, 화면에는 멀쩡한 QR 이
-  // 그려지므로 아무도 눈치채지 못한다 — 종이를 다 붙인 뒤에야 안다.
+  // 그려지므로 아무도 눈치채지 못한다, 종이를 다 붙인 뒤에야 안다.
   const env = makeEnv(); const { f } = await seed(env);
   const j = await login(env);
 

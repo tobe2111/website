@@ -64,7 +64,7 @@ test("업종 프리셋: 문구를 다 안 채워도 대표 프리셋에서 빌�
   assert.doesNotMatch(presetText("clinic", "faq.items"), /외식업|창업/, "병원 FAQ 가 프랜차이즈 문답이면 안 된다");
 });
 
-// 예전에는 업종 문구가 빈 칸을 프랜차이즈 문구로 메웠다 — 병원 랜딩 아래쪽이 통째로
+// 예전에는 업종 문구가 빈 칸을 프랜차이즈 문구로 메웠다, 병원 랜딩 아래쪽이 통째로
 // "창업의 벽을 낮추는 네 가지 · 가맹 절차 · 창업 예산" 으로 나왔다. 업종마다 문구를 다 쓰게 하고,
 // 남의 업종 말이 한 단어라도 새면 여기서 걸린다.
 test("업종 랜딩에 프랜차이즈 말이 새지 않는다", () => {
@@ -114,7 +114,7 @@ test("업종을 바꾸면 화면의 말이 바뀐다 (같은 엔진, 다른 제�
 test("사이트 복제: 껍데기는 따라오고 남의 데이터는 따라오지 않는다", async () => {
   const env = makeEnv();
   const j = await superLogin(env);
-  // 원본 — 프랜차이즈 + 캠페인 사본 + 상담 신청 1건 + 회원
+  // 원본, 프랜차이즈 + 캠페인 사본 + 상담 신청 1건 + 회원
   const src = await D.createAssociation(env.DB, { slug: "origin", name: "원본브랜드", kind: "franchise", preset: "fitness" });
   await D.saveLandingLayout(env.DB, src.id, JSON.stringify([{ type: "hero", enabled: true, title: "원본 히어로 문구" }]));
   await D.createLandingVariant(env.DB, { associationId: src.id, slug: "insta", name: "인스타", layout: JSON.stringify([{ type: "hero", enabled: true, title: "사본 문구" }]) });

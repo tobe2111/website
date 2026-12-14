@@ -6,7 +6,7 @@
 // 못 박았다. 그래서 내부 JSON 주소를 몰래 부르지 않는다.
 //
 // 대신 그 place_url 페이지가 스스로 공개하는 `og:image` 를 읽는다. og 태그는 애초에
-// **다른 사이트가 읽어 가라고 붙이는 것**이다 — 카톡·슬랙·검색엔진이 미리보기를 만들 때
+// **다른 사이트가 읽어 가라고 붙이는 것**이다, 카톡·슬랙·검색엔진이 미리보기를 만들 때
 // 하는 일과 똑같다. 열쇠도 필요 없고, 받아 오는 것은 4KB 짜리 HTML 한 장이다.
 //
 // ── 한 장뿐이다
@@ -14,7 +14,7 @@
 // 사장님 사진이 들어오면 바꾸면 된다.
 //
 // ── 이 사진은 남이 찍은 것이다
-// 주소를 보면 알 수 있다: .../kakaomapPhoto/review/... — 손님이 올린 후기 사진이다.
+// 주소를 보면 알 수 있다: .../kakaomapPhoto/review/..., 손님이 올린 후기 사진이다.
 // 그래서 담을 때 출처를 반드시 함께 남긴다(media.source_name·source_url). 내려 달라는
 // 요청이 오면 어느 사진인지 찾을 수 있어야 한다.
 
@@ -39,7 +39,7 @@ export function isPlaceUrl(url) {
 }
 
 const attr = (html, prop) => {
-  // <meta property="og:image" content="…"> — 순서가 뒤바뀐 것도 받는다
+  // <meta property="og:image" content="…">, 순서가 뒤바뀐 것도 받는다
   const re = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*>`, "i");
   const tag = re.exec(String(html || ""));
   if (!tag) return "";
@@ -78,7 +78,7 @@ async function readHead(r, max) {
 }
 
 // 그 장소 페이지가 스스로 밝힌 대표 사진.
-// 못 가져오면 빈 값을 준다 — 지도가 느리다고 우리 화면이 같이 죽으면 안 된다.
+// 못 가져오면 빈 값을 준다, 지도가 느리다고 우리 화면이 같이 죽으면 안 된다.
 export async function placePhoto(mapUrl) {
   const url = String(mapUrl || "").trim();
   if (!isPlaceUrl(url)) return null;

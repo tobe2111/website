@@ -1,8 +1,8 @@
-// 상담 챗봇 (src/chat.js) — 회사 사이트 대화창.
+// 상담 챗봇 (src/chat.js), 회사 사이트 대화창.
 //
 // 지키는 것:
 //   · 남의 사이트가 방문자 브라우저를 시켜 우리 AI 를 쓰거나 문의를 쏟아붓지 못한다(같은 사이트 요청만).
-//   · 카카오톡 채널 친구가 아니면 문의를 남길 수 없다 — 카카오에 직접 물어본 답으로 정한다.
+//   · 카카오톡 채널 친구가 아니면 문의를 남길 수 없다, 카카오에 직접 물어본 답으로 정한다.
 //   · AI 가 만든 링크는 우리 사이트의 정해진 화면만 통과한다.
 //   · 문의는 운영사 상담함에 쌓이고, 담당자 답은 방문자 창에 보인다. 운영사 메모는 방문자에게 안 보인다.
 //   · 선택지 버튼의 금액이 판매 페이지 요금표와 같다.
@@ -49,7 +49,7 @@ function mockFetch({ ai, relation = "ADDED", channelsStatus = 200 } = {}) {
   return { calls, restore: () => { globalThis.fetch = real; } };
 }
 
-test("설정 — 기본은 켜짐, 채널은 판매 사이트의 카톡 주소에서, 채널 추가는 권하기만(soft)", async () => {
+test("설정, 기본은 켜짐, 채널은 판매 사이트의 카톡 주소에서, 채널 추가는 권하기만(soft)", async () => {
   const env = await liveEnv({ KAKAO_REST_KEY: "k" });
   const r = await get(env, "/chat/config");
   assert.equal(r.status, 200);
@@ -62,7 +62,7 @@ test("설정 — 기본은 켜짐, 채널은 판매 사이트의 카톡 주소�
   assert.equal((await (await get(await liveEnv({ ANTHROPIC_API_KEY: "sk-ant-x" }), "/chat/config")).json()).ai, true);
 });
 
-test("선택지 나무 — 가격이 요금표와 같고, 모든 갈래가 실제 있는 곳으로 이어지며, 링크는 허용된 화면만", () => {
+test("선택지 나무, 가격이 요금표와 같고, 모든 갈래가 실제 있는 곳으로 이어지며, 링크는 허용된 화면만", () => {
   const price = C.TREE.price.say;
   assert.ok(price.includes(PRICE.setup.toLocaleString("ko-KR") + "원"), price);
   assert.ok(price.includes(PRICE.monthly.toLocaleString("ko-KR") + "원"), price);
@@ -78,12 +78,12 @@ test("선택지 나무 — 가격이 요금표와 같고, 모든 갈래가 실�
     if (n.go) assert.equal(C.safeLink(n.go[0]), n.go[0], `${id} 링크 ${n.go[0]}`);
   }
   for (const id of Object.keys(C.TREE)) assert.ok(reached.has(id), `아무 데서도 오지 않는 갈래: ${id}`);
-  // AI 로 가는 길은 '원하는 답이 없어요' 끝 하나뿐이다 — AI 를 되도록 덜 쓴다
+  // AI 로 가는 길은 '원하는 답이 없어요' 끝 하나뿐이다, AI 를 되도록 덜 쓴다
   const toAsk = Object.entries(C.TREE).filter(([, n]) => n.opts.some(([, to]) => to === "@ask")).map(([id]) => id);
   assert.deepEqual(toAsk, ["other"]);
 });
 
-test("운영시간 — 잘못된 값은 기본값으로, 글로 풀어 쓴다", () => {
+test("운영시간, 잘못된 값은 기본값으로, 글로 풀어 쓴다", () => {
   assert.deepEqual(C.parseHours(""), C.DEFAULT_HOURS);
   assert.deepEqual(C.parseHours("{bad"), C.DEFAULT_HOURS);
   const h = C.parseHours(JSON.stringify({ open: "09:30", close: "17:00", lunch: "", weekend: true }));
@@ -104,7 +104,7 @@ test("남의 사이트에서 온 요청은 받지 않는다", async () => {
   } finally { m.restore(); }
 });
 
-test("AI 답변 — 대화방이 생기고, 답 · 이어 물을 버튼 · 우리 사이트 링크가 온다", async () => {
+test("AI 답변, 대화방이 생기고, 답 · 이어 물을 버튼 · 우리 사이트 링크가 온다", async () => {
   const env = await liveEnv({ ANTHROPIC_API_KEY: "sk-ant-x" });
   const m = mockFetch();
   try {
@@ -157,7 +157,7 @@ test("대화방 하나의 하루 AI 질문 수에 상한이 있다", async () =>
   } finally { m.restore(); }
 });
 
-test("채널 추가는 강제하지 않는다 — 추가하지 않아도 카톡 상담 연결 · 문의 양식이 열리고, 누른 사람은 표시된다", async () => {
+test("채널 추가는 강제하지 않는다, 추가하지 않아도 카톡 상담 연결 · 문의 양식이 열리고, 누른 사람은 표시된다", async () => {
   const env = await liveEnv({ KAKAO_REST_KEY: "k" });
   const t0 = await (await post(env, "/chat/ask", { q: "안녕하세요" })).json();
   const r = await post(env, "/chat/handoff", { tid: t0.tid, trail: ["가격"] });
@@ -168,19 +168,19 @@ test("채널 추가는 강제하지 않는다 — 추가하지 않아도 카톡 
   assert.equal((await post(env, "/chat/inquiry", { ...form, agree: false })).status, 400);
   assert.equal((await post(env, "/chat/inquiry", form)).status, 200);
   assert.equal((await D.first(env.DB, "SELECT kakao_how FROM chat_threads WHERE id=?", t0.tid)).kakao_how, "");
-  // '채널 추가하기' 를 누른 손님은 상담함에 표시된다(참고용 — 실제 친구인지는 모른다)
+  // '채널 추가하기' 를 누른 손님은 상담함에 표시된다(참고용, 실제 친구인지는 모른다)
   const t1 = (await (await post(env, "/chat/friend-click", {})).json()).tid;
   await post(env, "/chat/friend-click", { tid: t1 });
   await post(env, "/chat/handoff", { tid: t1 });
   assert.equal((await D.first(env.DB, "SELECT kakao_how FROM chat_threads WHERE id=?", t1)).kakao_how, "clicked");
 });
 
-test("카카오 로그인으로 확인하던 길은 없앴다 — 기존 카카오 로그인은 그대로", async () => {
+test("카카오 로그인으로 확인하던 길은 없앴다, 기존 카카오 로그인은 그대로", async () => {
   const env = await liveEnv({ KAKAO_REST_KEY: "k" });
   assert.equal((await get(env, "/chat/kakao?tid=x")).status, 404);
 });
 
-test("문의 뒤 — 담당자 답은 방문자 창에 보이고, 운영사 메모는 안 보이며, 이어 쓴 말은 AI 가 아니라 담당자에게 간다", async () => {
+test("문의 뒤, 담당자 답은 방문자 창에 보이고, 운영사 메모는 안 보이며, 이어 쓴 말은 AI 가 아니라 담당자에게 간다", async () => {
   const env = await liveEnv({ ANTHROPIC_API_KEY: "sk-ant-x" });
   const tid = (await (await post(env, "/chat/friend-click", {})).json()).tid;
   await post(env, "/chat/inquiry", { tid, email: "a@b.kr", phone: "01099998888", body: "견적 주세요", agree: true });
@@ -212,7 +212,7 @@ test("대화방 열쇠 없이는 남의 대화를 못 본다", async () => {
   }
 });
 
-test("운영사 상담함은 운영사만 — 로그인 없이는 열리지 않는다", async () => {
+test("운영사 상담함은 운영사만, 로그인 없이는 열리지 않는다", async () => {
   const env = await liveEnv();
   const r = await get(env, "/super/chat");
   assert.notEqual(r.status, 200);
@@ -234,7 +234,7 @@ test("끄면 설정만 '꺼짐' 으로 답하고 질문은 받지 않는다", as
   assert.equal((await post(env, "/chat/ask", { q: "x" })).status, 503);
 });
 
-test("일일 정리 — 1년 지난 대화와 빈 대화방을 지운다", async () => {
+test("일일 정리, 1년 지난 대화와 빈 대화방을 지운다", async () => {
   const env = await liveEnv();
   const db = env.DB;
   await D.run(db, "INSERT INTO chat_threads (id, created_at, updated_at) VALUES ('a', '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
@@ -274,7 +274,7 @@ async function superLogin(env) {
   };
 }
 
-test("상담함 — 문의가 목록에 뜨고, 열어서 답하면 방문자 창에 보인다 · 설정을 바꾼다", async () => {
+test("상담함, 문의가 목록에 뜨고, 열어서 답하면 방문자 창에 보인다 · 설정을 바꾼다", async () => {
   const env = await liveEnv();
   const s = await superLogin(env);
   const tid = (await (await post(env, "/chat/friend-click", { page: "/homepage" })).json()).tid;
@@ -284,7 +284,7 @@ test("상담함 — 문의가 목록에 뜨고, 열어서 답하면 방문자 �
   assert.equal(list.status, 200);
   const lt = await list.text();
   assert.ok(lt.includes("이본부장 / OO치킨"));
-  assert.ok(lt.includes("가맹 랜딩 견적 &lt;b&gt;부탁&lt;/b&gt;"), "방문자 글은 글자 그대로 — HTML 로 해석하지 않는다");
+  assert.ok(lt.includes("가맹 랜딩 견적 &lt;b&gt;부탁&lt;/b&gt;"), "방문자 글은 글자 그대로, HTML 로 해석하지 않는다");
   assert.ok(lt.includes("채널 추가 버튼 누름"), "채널 추가 버튼을 누른 손님이 표시된다");
 
   const th = await s.get(`/super/chat/${tid}`);
@@ -314,7 +314,7 @@ test("상담함 — 문의가 목록에 뜨고, 열어서 답하면 방문자 �
   assert.ok((await C.knowledge(env.DB)).includes("연말 할인 없음"), "운영사가 덧붙인 안내가 AI 지식에 들어간다");
 });
 
-test("상담원 연결 = 카톡 채팅 — 어느 갈래에서 넘어갔는지 상담함에 남는다", async () => {
+test("상담원 연결 = 카톡 채팅, 어느 갈래에서 넘어갔는지 상담함에 남는다", async () => {
   const env = await liveEnv();
   const t0 = await (await post(env, "/chat/ask", { q: "안녕하세요" })).json();
   const tid = t0.tid;
@@ -344,7 +344,7 @@ test("상담원 연결 = 카톡 채팅 — 어느 갈래에서 넘어갔는지 �
 
 
 // ---------- 다른 사이트(ur-team.com)에서 쓰기 ----------
-test("다른 사이트용 — 대화창 화면 파일을 /chat/ 아래로 내주고, site=urteam 이면 그 사이트 질문 나무를 준다", async () => {
+test("다른 사이트용, 대화창 화면 파일을 /chat/ 아래로 내주고, site=urteam 이면 그 사이트 질문 나무를 준다", async () => {
   const env = await liveEnv();
   const js = await get(env, "/chat/widget.js");
   assert.equal(js.status, 200);
@@ -358,7 +358,7 @@ test("다른 사이트용 — 대화창 화면 파일을 /chat/ 아래로 내주
   assert.equal((await (await get(env, "/chat/config?site=nope")).json()).site, "engine", "모르는 사이트는 기본으로");
 });
 
-test("다른 사이트용 — 링크는 그 사이트 목록 안의 것만", () => {
+test("다른 사이트용, 링크는 그 사이트 목록 안의 것만", () => {
   assert.equal(C.safeLink("/service#price", "engine"), "/service#price");
   assert.equal(C.safeLink("/service#price", "urteam"), "", "회사 사이트에는 없는 주소");
   for (const id of Object.keys(C.SITES)) for (const href of C.SITES[id].links)
@@ -378,11 +378,11 @@ test("다리를 거쳐 온 요청은 실어 보낸 방문자 주소로 하루 �
     const blocked = await (await send("198.51.100.7")).json();
     assert.equal(blocked.reply.intent, "inquiry", "한 방문자는 상한에 걸린다");
     const other = await (await send("198.51.100.8")).json();
-    assert.equal(other.reply.body, "네", "다른 방문자는 그대로 답을 받는다 — 다리 주소 하나로 묶이지 않는다");
+    assert.equal(other.reply.body, "네", "다른 방문자는 그대로 답을 받는다, 다리 주소 하나로 묶이지 않는다");
   } finally { globalThis.fetch = real; }
 });
 
-test("두 사이트 모두 — 처음 화면에서 마케팅 · 유통/수출 · 3D프린팅 · 홈페이지 · 전자계약까지 찾을 수 있고, 갈래 · 링크가 끊기지 않는다", () => {
+test("두 사이트 모두, 처음 화면에서 마케팅 · 유통/수출 · 3D프린팅 · 홈페이지 · 전자계약까지 찾을 수 있고, 갈래 · 링크가 끊기지 않는다", () => {
   for (const [site, S] of Object.entries(C.SITES)) {
     const reached = new Set([S.root]);
     for (const [id, n] of Object.entries(S.tree)) {
@@ -418,7 +418,7 @@ function mockAligo() {
   return { calls, restore: () => { globalThis.fetch = real; } };
 }
 
-test("문의가 들어오면 — 손님에게 '카톡으로 상담하기' 알림톡(심사 원문 그대로), 담당자에게 문자", async () => {
+test("문의가 들어오면, 손님에게 '카톡으로 상담하기' 알림톡(심사 원문 그대로), 담당자에게 문자", async () => {
   const env = await liveEnv(ALIGO);
   await D.setSetting(env.DB, C.SETTING.alimTpl, "TPL_CHAT");
   await D.setSetting(env.DB, C.SETTING.alertPhones, "010-1111-2222");
@@ -452,7 +452,7 @@ test("알림톡 준비 전에는 보내지 않고, 문의는 그대로 받는다
   } finally { m.restore(); }
 });
 
-test("알림톡 버튼 주소(/chat/go)는 카톡 채널 채팅방으로 — 상담창을 꺼 둬도", async () => {
+test("알림톡 버튼 주소(/chat/go)는 카톡 채널 채팅방으로, 상담창을 꺼 둬도", async () => {
   const env = await liveEnv();
   await D.setSetting(env.DB, C.SETTING.on, "0");
   const r = await get(env, "/chat/go");
@@ -460,7 +460,7 @@ test("알림톡 버튼 주소(/chat/go)는 카톡 채널 채팅방으로 — 상
   assert.equal(r.headers.get("location"), "https://pf.kakao.com/_AITdn/chat");
 });
 
-test("회사 사이트 상담 신청(/chat/lead) — 상담함에 쌓이고 손님에게 카톡 안내, 담당자 문자는 회사 사이트가 이미 보내므로 안 보낸다", async () => {
+test("회사 사이트 상담 신청(/chat/lead), 상담함에 쌓이고 손님에게 카톡 안내, 담당자 문자는 회사 사이트가 이미 보내므로 안 보낸다", async () => {
   const env = await liveEnv(ALIGO);
   await D.setSetting(env.DB, C.SETTING.alimTpl, "TPL_CHAT");
   await D.setSetting(env.DB, C.SETTING.alertPhones, "01011112222");
@@ -478,7 +478,7 @@ test("회사 사이트 상담 신청(/chat/lead) — 상담함에 쌓이고 손�
   assert.equal(rows[0].page, "https://ur-team.com/contact/");
 });
 
-test("알림톡 하루 상한 — 넘으면 보내지 않는다", async () => {
+test("알림톡 하루 상한, 넘으면 보내지 않는다", async () => {
   const env = await liveEnv(ALIGO);
   await D.setSetting(env.DB, C.SETTING.alimTpl, "TPL_CHAT");
   await D.setSetting(env.DB, C.SETTING.alimMax, "2");
@@ -490,7 +490,7 @@ test("알림톡 하루 상한 — 넘으면 보내지 않는다", async () => {
   } finally { m.restore(); }
 });
 
-test("상담함 — '카톡 상담 안내 다시 보내기' · 알림톡 설정 저장", async () => {
+test("상담함, '카톡 상담 안내 다시 보내기' · 알림톡 설정 저장", async () => {
   const env = await liveEnv(ALIGO);
   const s = await superLogin(env);
   await s.post("/super/chat/settings", { enabled: "1", channel: "_AITdn", notify: "", open: "10:00", close: "18:00", lunch: "12:00-13:00", extra: "", site_max: "100",

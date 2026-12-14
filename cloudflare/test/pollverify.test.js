@@ -1,4 +1,4 @@
-// 안건 투표 본인확인 — "그 표를 그 사람이 넣었나".
+// 안건 투표 본인확인, "그 표를 그 사람이 넣었나".
 //
 // 이 검사가 지키는 것은 하나다: **화면에서 버튼을 감추는 것으로는 막은 것이 아니다.**
 // 주소로 직접 보낸 요청이 통과하면 총회 결의의 근거가 통째로 무너진다.
@@ -21,7 +21,7 @@ async function post(env, j, u, f, csrfFrom) {
 }
 const B = "http://localhost/t/market";
 
-// 카카오 흉내 — 토큰 교환과 사용자 정보만 가로챈다.
+// 카카오 흉내, 토큰 교환과 사용자 정보만 가로챈다.
 function fakeKakao({ id = "777222", phone = "+82 10-3333-4444", name = "김사장" } = {}) {
   const real = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
@@ -70,7 +70,7 @@ test("등급 1: 확인 안 된 회원의 표는 주소로 직접 보내도 들�
   const h = await (await get(env, j, `${B}/polls`)).text();
   assert.ok(!h.includes(`/polls/${p.id}/vote`), "단추를 만들지 않는다");
   assert.match(h, /본인확인을 마친 분만/);
-  // 그리고 직접 보내도 막힌다 — 이쪽이 진짜 막는 자리다
+  // 그리고 직접 보내도 막힌다, 이쪽이 진짜 막는 자리다
   await post(env, j, `${B}/polls/${p.id}/vote`, { choice: "yes" }, `${B}/polls`);
   assert.equal(await D.userVote(env.DB, p.id, member.id), null, "표가 들어가면 안 된다");
 });
@@ -103,7 +103,7 @@ test("카카오 번호가 명부와 같을 때만 본인확인으로 인정한�
   const j = jar();
   await login(env, j, "boss@m.kr", "owner1234");
 
-  // ① 번호가 다르면 — 연결은 되지만 확인은 붙지 않는다
+  // ① 번호가 다르면, 연결은 되지만 확인은 붙지 않는다
   let un = fakeKakao({ id: "555000", phone: "+82 10-9999-0000" });
   try {
     const st = await (await import("../src/kakao.js")).makeState(env.SESSION_SECRET, { base: "/t/market", uid: member.id });
@@ -136,7 +136,7 @@ test("등급 2: 인증번호를 통과해야 표가 들어가고, 틀린 번호�
   const j = jar();
   await login(env, j, "boss@m.kr", "owner1234");
 
-  // 확인 전 — 직접 보내도 막힌다
+  // 확인 전, 직접 보내도 막힌다
   await post(env, j, `${B}/polls/${p.id}/vote`, { choice: "yes" }, `${B}/polls`);
   assert.equal(await D.userVote(env.DB, p.id, member.id), null);
 
@@ -145,13 +145,13 @@ test("등급 2: 인증번호를 통과해야 표가 들어가고, 틀린 번호�
   await D.upsertPollOtp(env.DB, { pollId: p.id, userId: member.id,
     codeHash: await sha256Hex(`pollotp|${p.id}|${member.id}|${code}`), phone: "01033334444" });
 
-  // 틀린 번호 — 통과하지 않고 시도만 올라간다
+  // 틀린 번호, 통과하지 않고 시도만 올라간다
   await post(env, j, `${B}/polls/${p.id}/otp/verify`, { code: "000000" }, `${B}/polls`);
   let rec = await D.getPollOtp(env.DB, p.id, member.id);
   assert.equal(rec.verified_at, "");
   assert.equal(rec.attempts, 1);
 
-  // 맞는 번호 — 통과하고, 계정에도 확인이 쌓인다
+  // 맞는 번호, 통과하고, 계정에도 확인이 쌓인다
   await post(env, j, `${B}/polls/${p.id}/otp/verify`, { code }, `${B}/polls`);
   rec = await D.getPollOtp(env.DB, p.id, member.id);
   assert.ok(rec.verified_at, "통과 기록");
@@ -189,7 +189,7 @@ test("모르는 등급 값을 보내면 확인 없음으로 떨어진다", async
   await login(env, j, "office@m.kr", "admin1234");
   await post(env, j, `${B}/admin/polls`, { title: "장난", verify: "9" }, `${B}/polls`);
   const [p] = await D.listPolls(env.DB, a.id);
-  assert.equal(D.pollVerifyLevel(p), 0, "모르는 값은 0 — 없는 등급으로 문이 열려 있으면 안 된다");
+  assert.equal(D.pollVerifyLevel(p), 0, "모르는 값은 0, 없는 등급으로 문이 열려 있으면 안 된다");
 });
 
 test("자격 대장은 법정 본인확인이 아니라고 적는다", async () => {
@@ -198,7 +198,7 @@ test("자격 대장은 법정 본인확인이 아니라고 적는다", async () 
   await login(env, j, "office@m.kr", "admin1234");
   const h = await (await get(env, j, `${B}/admin/polls/verify`)).text();
   assert.match(h, /법이 정한 본인확인기관/, "아닌 것을 아니라고 적어야 한다");
-  assert.match(h, /2명 중 0명 확인됨/, "총무 자신도 대장에 올라간다 — 없으면 자기 표가 막힌다");
+  assert.match(h, /2명 중 0명 확인됨/, "총무 자신도 대장에 올라간다, 없으면 자기 표가 막힌다");
   assert.ok(h.includes("김사장"));
   assert.ok(h.includes(`/admin/member/${member.id}/verify`), "확인 처리 단추");
 });
@@ -237,7 +237,7 @@ test("의사록: 사람마다 무엇에 투표했고 어떻게 확인됐는지�
   await D.setUserVerified(env.DB, made[1].id, "otp");
   await D.votePoll(env.DB, p.id, made[0].id, "yes", "kakao");
   await D.votePoll(env.DB, p.id, made[1].id, "no", "otp");
-  // 셋째는 투표하지 않는다 — 미투표자 명단에 이름과 번호가 있어야 한다
+  // 셋째는 투표하지 않는다, 미투표자 명단에 이름과 번호가 있어야 한다
 
   const j = jar();
   await login(env, j, "office@m.kr", "admin1234");
@@ -249,23 +249,23 @@ test("의사록: 사람마다 무엇에 투표했고 어떻게 확인됐는지�
   assert.match(h, /휴대폰 인증번호/);
   assert.ok(h.includes("찬성") && h.includes("반대"));
 
-  // ② 미투표자는 전화번호까지 — 총무가 전화를 돌릴 종이다
+  // ② 미투표자는 전화번호까지, 총무가 전화를 돌릴 종이다
   assert.ok(h.includes("사장3"), "미투표자 이름");
   assert.match(h, /010-2000-1003/, "전화번호가 있어야 전화를 걸 수 있다");
   assert.match(h, /아직 투표하지 않은 분/);
 
-  // ③ 과반 계산 — 반올림하지 않는다
+  // ③ 과반 계산, 반올림하지 않는다
   assert.match(h, /투표권자/);
   assert.match(h, /참여자 과반/);
   assert.match(h, /투표권자 과반/);
 
   // ④ 법정 본인확인이 아니라는 고지가 종이에도 있다
   assert.match(h, /법이 정한 본인확인기관/);
-  // ⑤ 가결 여부를 우리가 정하지 않는다 — 정관이 정한다고 적는다
+  // ⑤ 가결 여부를 우리가 정하지 않는다, 정관이 정한다고 적는다
   assert.match(h, /정관이 정한 기준/);
 });
 
-test("의사록: 과반은 '넘는 것' 이다 — 4명 중 2표는 과반이 아니다", async () => {
+test("의사록: 과반은 '넘는 것' 이다, 4명 중 2표는 과반이 아니다", async () => {
   const { env, a } = await setup();
   const { p, made } = await votedPoll(env, a, { n: 4 });
   // 넷 다 투표하고 둘만 찬성 → 딱 절반. 반올림하면 과반이 되어 부결이 가결로 바뀐다.
@@ -352,7 +352,7 @@ test("투표 화면이 카톡에 붙일 안내문과 링크를 만들어 준다 
   assert.ok(h.includes(`/admin/polls/${p.id}/minutes`), "의사록으로 가는 길");
 });
 
-// ── 투표 링크 — 로그인 없이 한 표 ───────────────────────────────
+// ── 투표 링크, 로그인 없이 한 표 ───────────────────────────────
 // 이 링크는 **가지고 있으면 쓸 수 있는 열쇠**다. 그래서 검사가 지켜야 할 것은
 // "된다" 가 아니라 **"딱 그것만 된다"** 이다. 다른 안건·다른 사람·다른 화면으로
 // 새어 나가면, 총회 표결이 링크 하나 유출로 무너진다.
@@ -361,7 +361,7 @@ import { makeVoteToken, verifyVoteToken, makePhotoToken } from "../src/api.js";
 async function linkFor(env, a, pollId, userId) {
   return `${B}/vote/${encodeURIComponent(await makeVoteToken(env.SESSION_SECRET, a.id, pollId, userId))}`;
 }
-// 로그인하지 않은 브라우저 — 링크만 들고 온 사람이다
+// 로그인하지 않은 브라우저, 링크만 들고 온 사람이다
 async function postNoLogin(env, url, fields) {
   const j = jar();
   const t = (/name="_csrf" value="([^"]+)"/.exec(await (await get(env, j, url)).text()) || [])[1];
@@ -382,7 +382,7 @@ test("링크: 로그인 없이 들어와 한 표를 넣는다", async () => {
 
   await postNoLogin(env, url, { choice: "yes" });
   assert.equal(await D.userVote(env.DB, p.id, member.id), "yes");
-  // 표에는 '문자 링크' 로 적힌다 — 의사록에서 카카오·인증번호 표와 구별되어야 한다
+  // 표에는 '문자 링크' 로 적힌다, 의사록에서 카카오·인증번호 표와 구별되어야 한다
   assert.equal((await D.listPollVotes(env.DB, p.id))[0].verify, "link");
 
   // 마감 전에는 바꿀 수 있다
@@ -390,7 +390,7 @@ test("링크: 로그인 없이 들어와 한 표를 넣는다", async () => {
   assert.equal(await D.userVote(env.DB, p.id, member.id), "no");
 });
 
-test("링크: 로그인이 되는 것이 아니다 — 다른 화면은 안 열린다", async () => {
+test("링크: 로그인이 되는 것이 아니다, 다른 화면은 안 열린다", async () => {
   const { env, a, member } = await setup();
   const p = await D.createPoll(env.DB, { associationId: a.id, title: "안건", createdBy: null });
   const url = await linkFor(env, a, p.id, member.id);
@@ -439,7 +439,7 @@ test("링크: 인증번호 등급 안건은 링크로 통과시키지 않는다"
   const h = await (await get(env, jar(), url)).text();
   assert.match(h, /휴대폰 인증번호/, "왜 안 되는지 적는다");
   assert.ok(!/name="choice"/.test(h), "단추를 만들지 않는다");
-  // 주소로 직접 보내도 막힌다 — 이쪽이 진짜 막는 자리다
+  // 주소로 직접 보내도 막힌다, 이쪽이 진짜 막는 자리다
   await postNoLogin(env, url, { choice: "yes" });
   assert.equal(await D.userVote(env.DB, p.id, member.id), null);
 });
@@ -448,7 +448,7 @@ test("링크: 계정에 본인확인 표시를 붙이지 않는다", async () =>
   const { env, a, member } = await setup();
   const p = await D.createPoll(env.DB, { associationId: a.id, title: "안건", createdBy: null });
   await postNoLogin(env, await linkFor(env, a, p.id, member.id), { choice: "yes" });
-  // 링크를 받았다는 것은 그 사람이라는 증명이 아니다 — 넘길 수 있는 물건이다
+  // 링크를 받았다는 것은 그 사람이라는 증명이 아니다, 넘길 수 있는 물건이다
   assert.equal((await D.getUserById(env.DB, member.id)).verified_at, "",
     "링크로 계정 확인이 붙으면 다음 안건에서 더 센 등급을 통과해 버린다");
 });
@@ -463,7 +463,7 @@ test("링크: 확인된 계정만 투표하는 등급은 링크로 통과한다"
 
 test("링크 보내기 화면: 사람마다 다른 링크와 문자 단추가 선다", async () => {
   const { env, a, member } = await setup();
-  // 위와 같은 이유로 마감일은 늘 미래에 둔다 — 지난 날짜면 투표가 닫혀 '1명 투표함' 이 안 나온다
+  // 위와 같은 이유로 마감일은 늘 미래에 둔다, 지난 날짜면 투표가 닫혀 '1명 투표함' 이 안 나온다
   const closesAt = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
   const p = await D.createPoll(env.DB, { associationId: a.id, title: "회비 인상", closesAt, createdBy: null });
   const j = jar();

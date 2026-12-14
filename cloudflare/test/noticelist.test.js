@@ -4,7 +4,7 @@
 // 아이콘이라 눌러 보기 전에는 무슨 글인지 알 수 없었고, 사진이 붙은 넷도 썸네일이 92px 라
 // 포스터 글씨가 읽히지 않았습니다. 목록이 아니라 관리자 표처럼 보였습니다.
 //
-// 그래서 세 가지를 잽니다 — 사진은 알아볼 만큼 큰가, 사진이 없는 공지도 분류로 갈라
+// 그래서 세 가지를 잽니다, 사진은 알아볼 만큼 큰가, 사진이 없는 공지도 분류로 갈라
 // 보이는가, 제목만으로 모자랄 때 본문 한 줄이 따라오는가. 그리고 이 셋을 고치면서
 // 관리자가 줄 앞 네모칸으로 고르던 흐름과 **홈 화면의 공지 줄**을 건드리지 않았는가.
 import { test } from "node:test";
@@ -36,7 +36,7 @@ async function post(env, j, p, f, from) {
 }
 const count = (s, re) => (s.match(re) || []).length;
 
-// 사진이 붙은 공지 둘 · 글만 있는 공지 넷. 분류도 넷 다 다르게 — 색이 갈리는지 보려면
+// 사진이 붙은 공지 둘 · 글만 있는 공지 넷. 분류도 넷 다 다르게, 색이 갈리는지 보려면
 // 한 화면에 여러 분류가 같이 있어야 합니다.
 async function seed(env) {
   const a = await D.createAssociation(env.DB, { slug: "bangbae", name: "방배카페골목상인회", kind: "merchant" });
@@ -45,10 +45,10 @@ async function seed(env) {
   const rows = [
     ["제5회 방배페스티벌", "행사", "/img/festival/bangbae-festival-2026.webp", 1, "골목 전체가 하루 동안 카페가 됩니다. 15:00~20:00."],
     ["홈페이지를 열었습니다", "소식", "", 1, "우리 골목 가게 125곳이 한자리에 모였습니다."],
-    ["미식로드 — 골목 맛집 22곳", "행사", "/img/festival/misik-road-2026.webp", 0, "스탬프를 모으면 선물을 드립니다."],
+    ["미식로드, 골목 맛집 22곳", "행사", "/img/festival/misik-road-2026.webp", 0, "스탬프를 모으면 선물을 드립니다."],
     ["가입 점포를 모집합니다", "안내", "", 0, "회원이 되시면 가게 페이지가 생깁니다."],
     ["상인 역량강화 교육", "교육", "", 0, "7월 27일, 8월 3일 두 차례."],
-    ["연합회 창립 — 우리 골목도 창립 회원입니다", "소식", "", 0, "열 상점가가 모였습니다."],
+    ["연합회 창립, 우리 골목도 창립 회원입니다", "소식", "", 0, "열 상점가가 모였습니다."],
   ];
   for (const [title, tag, images, pinned, body] of rows)
     await D.createNotice(env.DB, { associationId: a.id, title, body, tag, images, pinned });
@@ -60,25 +60,25 @@ test("사진이 붙은 공지는 알아볼 만한 사진으로, 글만 있는 �
   const { rows } = await seed(env);
   const html = await (await get(env, jar(), "/t/bangbae/notices")).text();
 
-  // 줄마다 사진 칸이 하나씩 — 사진이 있으면 그 사진, 없으면 색 타일
+  // 줄마다 사진 칸이 하나씩, 사진이 있으면 그 사진, 없으면 색 타일
   assert.equal(count(html, /class="nl-th"/g), rows.filter((r) => r[2]).length, "사진 붙은 공지 수만큼 사진 칸");
   assert.equal(count(html, /nl-th nl-flat/g), rows.filter((r) => !r[2]).length, "사진 없는 공지 수만큼 색 타일");
-  // 회색 서류 아이콘이 서던 자리를 색 타일이 가져갔다 — 옛 아이콘은 이 화면에 없어야 한다
+  // 회색 서류 아이콘이 서던 자리를 색 타일이 가져갔다, 옛 아이콘은 이 화면에 없어야 한다
   assert.ok(!/notice-ico/.test(html), "목록 화면에 회색 서류 아이콘이 남아 있으면 안 된다");
   assert.ok(/class="notice-list nl-big/.test(html), "큰 줄 목록으로 그려져야 한다");
 });
 
-test("분류마다 색이 갈린다 — 행사·소식·안내·교육이 같은 색으로 뭉치지 않는다", async () => {
+test("분류마다 색이 갈린다, 행사·소식·안내·교육이 같은 색으로 뭉치지 않는다", async () => {
   const env = makeEnv();
   await seed(env);
   const html = await (await get(env, jar(), "/t/bangbae/notices")).text();
   for (const cls of ["t-ev", "t-nw", "t-in", "t-ed"])
     assert.ok(html.includes(cls), `${cls} 색이 화면에 없다`);
-  // 색 이름은 알약(분류 글자)과 타일 양쪽에 쓰인다 — 알약은 줄 수만큼 있어야 한다
+  // 색 이름은 알약(분류 글자)과 타일 양쪽에 쓰인다, 알약은 줄 수만큼 있어야 한다
   assert.equal(count(html, /class="nl-chip /g), 6, "줄마다 분류 알약이 하나씩");
 });
 
-test("제목 아래 본문 한 줄이 따라온다 — 제목만으로는 무슨 일인지 모르는 공지가 있다", async () => {
+test("제목 아래 본문 한 줄이 따라온다, 제목만으로는 무슨 일인지 모르는 공지가 있다", async () => {
   const env = makeEnv();
   await seed(env);
   const html = await (await get(env, jar(), "/t/bangbae/notices")).text();
@@ -86,7 +86,7 @@ test("제목 아래 본문 한 줄이 따라온다 — 제목만으로는 무슨
   assert.ok(html.includes("스탬프를 모으면 선물을 드립니다"), "본문 첫 줄이 요약으로 나와야 한다");
 });
 
-test("본문이 비어 있는 공지도 줄이 깨지지 않는다 — 요약 자리만 비운다", async () => {
+test("본문이 비어 있는 공지도 줄이 깨지지 않는다, 요약 자리만 비운다", async () => {
   const env = makeEnv();
   const a = await D.createAssociation(env.DB, { slug: "seorae", name: "서래마을상인회", kind: "merchant" });
   // 사람이 하나도 없으면 첫 설치 화면(/setup)으로 보내므로, 관리자 하나를 둔다
@@ -114,7 +114,7 @@ test("관리자가 줄 앞에서 고르던 흐름은 그대로다", async () => 
   assert.ok(!guest.includes("선택 삭제"), "손님 화면에 삭제 단추가 보이면 안 된다");
 });
 
-test("홈 화면의 공지 줄은 건드리지 않았다 — 고친 것은 목록 화면뿐이다", async () => {
+test("홈 화면의 공지 줄은 건드리지 않았다, 고친 것은 목록 화면뿐이다", async () => {
   const env = makeEnv();
   await seed(env);
   const home = await (await get(env, jar(), "/t/bangbae")).text();

@@ -1,4 +1,4 @@
-// 로컬 홈 프리뷰 렌더러 (디자인 확인용) — DB·wrangler 없이 목 데이터로 홈 HTML 을 만듭니다.
+// 로컬 홈 프리뷰 렌더러 (디자인 확인용), DB·wrangler 없이 목 데이터로 홈 HTML 을 만듭니다.
 //
 //   node scripts/preview-home.mjs public/__preview.html 8   # 점포 8개 있는 홈
 //   node scripts/preview-home.mjs public/__preview.html 0   # 빈 상권(첫 상점 초대) 홈

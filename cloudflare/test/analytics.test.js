@@ -39,7 +39,7 @@ test("측정 ID 를 넣으면 태그가 붙고, 보안 정책이 그만큼만 �
   const res = await get(env, jar(), "/t/seocho/");
   const html = await res.text();
   assert.match(html, /googletagmanager\.com\/gtag\/js\?id=G-ABC1234567/, "구글 태그를 싣는다");
-  assert.match(html, /js\/ga\.js[^"]*" data-ga-id="G-ABC1234567"/, "설정은 우리 파일에서 — 페이지 안에 직접 쓴 스크립트는 CSP 가 막는다");
+  assert.match(html, /js\/ga\.js[^"]*" data-ga-id="G-ABC1234567"/, "설정은 우리 파일에서, 페이지 안에 직접 쓴 스크립트는 CSP 가 막는다");
   assert.ok(!/<script>[\s\S]*dataLayer/.test(html), "인라인 설치 코드를 쓰지 않는다");
 
   const csp = res.headers.get("content-security-policy") || "";
@@ -60,7 +60,7 @@ test("측정 ID 가 없으면 태그도, 열린 정책도 없다", async () => {
   assert.ok(!csp.includes("google-analytics.com"));
 });
 
-test("규격에 맞지 않는 측정 ID 는 저장하지 않는다 — 구글로 나가는 주소에 들어가는 값이다", async () => {
+test("규격에 맞지 않는 측정 ID 는 저장하지 않는다, 구글로 나가는 주소에 들어가는 값이다", async () => {
   const env = makeEnv();
   const { a, j } = await seed(env);
   for (const bad of ['"><script>alert(1)</script>', "UA-12345-1", "G-", "G-한글값1234", "javascript:alert(1)"]) {

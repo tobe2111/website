@@ -11,7 +11,7 @@
     for (i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
   })();
   function rsGenPoly(deg) {
-    // (x+α^0)(x+α^1)...(x+α^{deg-1}) — 계수 최고차 우선, gen[0]=1 (monic)
+    // (x+α^0)(x+α^1)...(x+α^{deg-1}), 계수 최고차 우선, gen[0]=1 (monic)
     var poly = [1];
     for (var i = 0; i < deg; i++) {
       var next = new Array(poly.length + 1).fill(0);

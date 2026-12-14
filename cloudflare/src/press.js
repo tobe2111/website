@@ -1,21 +1,21 @@
-// 언론 속 우리 골목 — 포털에 올라오는 우리 동네 기사·글을 하루 한 번 모아 둔다.
+// 언론 속 우리 골목, 포털에 올라오는 우리 동네 기사·글을 하루 한 번 모아 둔다.
 //
 // 왜 만들었나
 //   상인회가 축제를 열면 기사가 난다. 그런데 그 기사를 아는 사람은 기사를 본 사람뿐이고,
 //   정작 상인회 홈페이지에는 아무 흔적이 없다. 회장님이 매번 링크를 찾아 공지로 옮겨 적는 일은
 //   두 주면 멈춘다. 그래서 찾아오는 일만 기계가 하고, **고르는 일은 사람이 한다.**
 //
-// 지키는 선 — 세 가지
+// 지키는 선, 세 가지
 //   ① **자동으로 홈에 올리지 않는다.** 모아 두기만 하고, 관리자가 누른 것만 홈에 나간다.
 //      "방배" 만 걸려도 엉뚱한 기사가 들어오는데, 그게 상인회 이름으로 첫 화면에 뜨면
 //      고치는 데 드는 신뢰가 수집으로 얻는 것보다 크다.
 //   ② **전문을 퍼오지 않는다.** 홈에 내보내는 것은 제목·매체·날짜·원문 링크 넷뿐이다.
-//      검색 API 가 주는 한 줄 요약(snippet)은 저장하되 **관리자 화면에만** 보여 준다 —
+//      검색 API 가 주는 한 줄 요약(snippet)은 저장하되 **관리자 화면에만** 보여 준다,
 //      회장님이 "우리 얘긴가" 를 판단할 재료일 뿐, 손님에게 읽히는 본문이 아니다.
 //   ③ **찌르는 서버는 둘로 고정.** 주소를 입력받아 가져오는 길이 없다(남의 내부망을 찌르는 사고 방지).
 //
 // 열쇠
-//   네이버 검색 API 키(NAVER_SEARCH_ID·NAVER_SEARCH_SECRET)를 그대로 쓴다 — 지도에서 가게를
+//   네이버 검색 API 키(NAVER_SEARCH_ID·NAVER_SEARCH_SECRET)를 그대로 쓴다, 지도에서 가게를
 //   찾을 때 쓰던 그 키다. 새로 받을 것이 없다. 구글 뉴스는 RSS 라 열쇠가 없다.
 //   키가 없으면 구글만 돌고, 둘 다 막히면 조용히 0건으로 끝난다(홈은 영향 없음).
 import * as D from "./db.js";
@@ -23,7 +23,7 @@ import { kindOf } from "./kinds.js";
 import { withStoredKeys } from "./keys.js";
 import { orgShortName } from "./util.js";
 
-// 찌를 수 있는 호스트 — 이 둘 말고는 없다.
+// 찌를 수 있는 호스트, 이 둘 말고는 없다.
 export const PRESS_HOSTS = ["openapi.naver.com", "news.google.com"];
 
 const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'", "#039": "'" };
@@ -40,7 +40,7 @@ export function decodeEntities(s) {
 // 검색 API 는 걸린 낱말에 <b> 를 두르고 돌려준다. 태그를 떼고 한 줄로 만든다.
 //
 // 강조 태그는 **공백 없이** 떼야 한다. 네이버는 문장 한가운데에서 낱말만 감싸므로
-// 공백으로 바꾸면 모든 제목이 『" 방배카페골목 " 상인들이』 처럼 벌어진다 —
+// 공백으로 바꾸면 모든 제목이 『" 방배카페골목 " 상인들이』 처럼 벌어진다,
 // 수집한 기사 제목 전부가 조금씩 틀린 글이 된다. 나머지 태그(<br> 등)는 공백으로 둔다.
 const EMPH = /<\/?(b|strong|em|i)\s*>/gi;
 export const stripTags = (s) =>
@@ -48,7 +48,7 @@ export const stripTags = (s) =>
 
 // ---------- 검색어 ----------
 //
-// 상인회 이름 그대로 검색하면 거의 안 걸린다 — 기사는 "방배카페골목" 이라고 쓰고
+// 상인회 이름 그대로 검색하면 거의 안 걸린다, 기사는 "방배카페골목" 이라고 쓰고
 // "방배카페골목상인회" 라고는 안 쓴다. 그래서 꼬리말을 떼고 골목 이름만 남긴다.
 // 꼬리말을 떼는 규칙은 화면 제목('언론 속의 방배카페골목')과 **같은 것**을 쓴다.
 // 두 벌로 두면 어느 날 한쪽만 고쳐져, 찾는 말과 적힌 말이 달라진다.
@@ -96,7 +96,7 @@ export function normalizeUrl(raw) {
 }
 export const httpOnly = (raw) => (/^https?:\/\//i.test(String(raw || "").trim()) ? String(raw).trim().slice(0, 500) : "");
 
-// 매체 이름. 구글 RSS 는 매체를 알려 주지만 네이버 뉴스는 링크만 준다 —
+// 매체 이름. 구글 RSS 는 매체를 알려 주지만 네이버 뉴스는 링크만 준다,
 // 아는 곳은 이름으로, 모르는 곳은 주소를 그대로 보여 준다(없는 이름을 지어내지 않는다).
 const OUTLET = {
   "yna.co.kr": "연합뉴스", "newsis.com": "뉴시스", "yonhapnewstv.co.kr": "연합뉴스TV",
@@ -115,11 +115,11 @@ const OUTLET = {
   "heraldcorp.com": "헤럴드경제", "etoday.co.kr": "이투데이", "gukjenews.com": "국제뉴스",
   "industrynews.co.kr": "인더스트리뉴스", "seoulilbo.com": "서울일보",
   // 다음·네이버 뉴스는 **매체가 아니라 가판대**다. 어느 신문 기사인지 알 수 없으므로
-  // 그렇게 적는다 — 모르는 것을 아는 척하지 않는다.
+  // 그렇게 적는다, 모르는 것을 아는 척하지 않는다.
   "v.daum.net": "다음뉴스", "daum.net": "다음뉴스", "n.news.naver.com": "네이버뉴스",
 };
 // 구글 뉴스가 매체 이름 대신 **주소를 적어 보낼 때**가 있다(go.seoul.co.kr 처럼).
-// 그대로 두면 화면에 주소가 뜬다 — 아는 매체면 이름으로 바꿔 준다.
+// 그대로 두면 화면에 주소가 뜬다, 아는 매체면 이름으로 바꿔 준다.
 export function prettyOutlet(s) {
   const t = String(s || "").trim();
   if (!t || t.includes(" ") || !t.includes(".")) return t;   // 이미 사람 이름이면 그대로
@@ -140,7 +140,7 @@ export function outletOf(url) {
 }
 
 // ---------- 날짜 ----------
-// 어느 출처든 'YYYY-MM-DD'(KST)로 맞춘다. 못 읽으면 빈 칸 — 틀린 날짜보다 없는 쪽이 낫다.
+// 어느 출처든 'YYYY-MM-DD'(KST)로 맞춘다. 못 읽으면 빈 칸, 틀린 날짜보다 없는 쪽이 낫다.
 export function kstDay(v) {
   const s = String(v || "").trim();
   if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`; // 블로그 postdate
@@ -169,7 +169,7 @@ export function parseNaverBlog(data) {
     date: kstDay(it.postdate), snippet: stripTags(it.description),
   })).filter((x) => x.title && x.url);
 }
-// 구글 뉴스 RSS. 워커에 XML 파서가 없어 <item> 덩어리를 직접 가른다 —
+// 구글 뉴스 RSS. 워커에 XML 파서가 없어 <item> 덩어리를 직접 가른다,
 // 쓰는 칸이 넷(title·link·pubDate·source)뿐이라 정규식으로 충분하다.
 const tagOf = (block, name) => {
   const m = new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, "i").exec(block);
@@ -240,7 +240,7 @@ export async function collect(env, { terms, max = 24, blogs = true } = {}) {
   return out.slice(0, max);
 }
 
-// 한 상인회 몫. 대기 줄이 길면 더 모으지 않는다 — 쌓인 걸 아무도 안 보면 수집은 소음이다.
+// 한 상인회 몫. 대기 줄이 길면 더 모으지 않는다, 쌓인 걸 아무도 안 보면 수집은 소음이다.
 export const PENDING_CAP = 60;
 export async function collectForAssoc(env, db, assoc) {
   const raw = await D.getPressTerms(db, assoc.id);
@@ -262,11 +262,11 @@ export async function collectForAssoc(env, db, assoc) {
   return { added, scanned: items.length, pending: pending + added };
 }
 
-// 크론 한 번. 켜 둔 상인회(merchant)만 돈다 — 기본은 꺼짐이라, 켜기 전까지 한 번도 안 찌른다.
+// 크론 한 번. 켜 둔 상인회(merchant)만 돈다, 기본은 꺼짐이라, 켜기 전까지 한 번도 안 찌른다.
 export async function runPressCollect(rawEnv) {
   const db = rawEnv.DB;
   // 크론 경로는 저장된 열쇠를 끼워 주지 않는다(scheduled() 는 withStoredKeys 를 안 지난다).
-  // 여기서 한 번 끼운다 — 안 하면 네이버가 조용히 빠지고 구글만 돈다.
+  // 여기서 한 번 끼운다, 안 하면 네이버가 조용히 빠지고 구글만 돈다.
   const env = await withStoredKeys(rawEnv, db, rawEnv.DB_RAW || db).catch(() => rawEnv);
   const assocs = await D.listAllAssociations(db);
   const out = { ran: 0, added: 0 };

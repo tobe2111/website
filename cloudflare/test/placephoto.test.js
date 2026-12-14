@@ -1,7 +1,7 @@
 // 지도에 올라온 그 가게의 대표 사진 한 장.
 //
 // 카카오는 장소 정보를 "place_url 로 연결해서만" 쓰라고 못 박았다. 그래서 내부 JSON
-// 주소를 몰래 부르지 않고, 그 페이지가 스스로 공개하는 og:image 를 읽는다 —
+// 주소를 몰래 부르지 않고, 그 페이지가 스스로 공개하는 og:image 를 읽는다,
 // 카톡·검색엔진이 미리보기를 만들 때 하는 일과 같다.
 //
 // 여기서 지키는 것: ① 지도 주소가 아니면 아예 열지 않는다 ② 사진은 정해진 곳에서 온
@@ -77,7 +77,7 @@ test("지도가 죽어 있어도 화면이 같이 죽지 않는다", async () =>
   } finally { restore(); }
 });
 
-test("응답이 커도 앞부분만 읽고 사진을 찾는다 — 네이버 플레이스는 수백 KB 다", async () => {
+test("응답이 커도 앞부분만 읽고 사진을 찾는다, 네이버 플레이스는 수백 KB 다", async () => {
   // 예전에는 content-length 가 한도를 넘으면 통째로 거절했다. 카카오 장소 페이지는 4KB 라
   // 괜찮았지만 네이버 플레이스 페이지는 그보다 훨씬 커서, 그 규칙이 네이버 길을 통째로 막는다.
   // og 태그는 <head> 에 있으니 앞부분만 읽으면 된다.
@@ -111,7 +111,7 @@ test("네이버 지도 주소도 받는다 (같은 방식)", async () => {
   } finally { restore(); }
 });
 
-test("isPlaceUrl — 지도 주소만", () => {
+test("isPlaceUrl, 지도 주소만", () => {
   assert.equal(isPlaceUrl("https://place.map.kakao.com/1"), true);
   assert.equal(isPlaceUrl("https://map.naver.com/p/entry/place/1"), true);
   assert.equal(isPlaceUrl("https://naver.me/abc"), true);
@@ -121,7 +121,7 @@ test("isPlaceUrl — 지도 주소만", () => {
 
 test("지도 주소가 없으면 이미 넣어 둔 네이버 플레이스 주소를 쓴다", () => {
   // '장소 찾기' 칸을 만들기 전에 등록된 가게가 많다. 그중 상당수는 네이버 플레이스
-  // 주소를 손으로 넣어 두었다 — 이미 있는 것을 두고 다시 하라고 하면 아무도 안 한다.
+  // 주소를 손으로 넣어 두었다, 이미 있는 것을 두고 다시 하라고 하면 아무도 안 한다.
   assert.equal(placeSourceOf({ map_url: "https://place.map.kakao.com/1", sns_naver: "https://naver.me/x" }),
     "https://place.map.kakao.com/1", "지도 주소가 있으면 그것이 먼저다");
   assert.equal(placeSourceOf({ map_url: "", sns_naver: "https://map.naver.com/p/entry/place/9" }),

@@ -1,4 +1,4 @@
-// 슈퍼 콘솔 운영 기능 — 상인회 삭제 · 관리자 비밀번호 재발급 · 영업 파이프라인 · 마지막 활동일
+// 슈퍼 콘솔 운영 기능, 상인회 삭제 · 관리자 비밀번호 재발급 · 영업 파이프라인 · 마지막 활동일
 // 실행: node --experimental-sqlite --test cloudflare/test/*.test.js
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
@@ -138,10 +138,10 @@ test("잘못된 단계 값은 거부한다", async () => {
 
 test("연락 기록을 남기면 그 자리에 시간순으로 쌓인다", async () => {
   const app = await D.createProspect(db(), { assocName: "기록테스트 상인회" });
-  await req("POST", `/super/application/${app.id}/note`, { cookie, body: { _csrf: token, body: "회장님 통화 — 다음 주 화요일 방문 약속" } });
+  await req("POST", `/super/application/${app.id}/note`, { cookie, body: { _csrf: token, body: "회장님 통화, 다음 주 화요일 방문 약속" } });
   await req("POST", `/super/application/${app.id}/note`, { cookie, body: { _csrf: token, body: "총무님께 견적 전달" } });
   const html = await (await req("GET", "/super", { cookie })).text();
-  assert.match(html, /회장님 통화 — 다음 주 화요일 방문 약속/);
+  assert.match(html, /회장님 통화, 다음 주 화요일 방문 약속/);
   assert.match(html, /총무님께 견적 전달/);
   assert.match(html, /운영자/, "누가 남겼는지 보여야 함");
 });
@@ -175,7 +175,7 @@ test("오래 잠든 상인회는 눈에 띄게 표시된다", async () => {
   for (const t of ["notices", "businesses"])
     await db().prepare(`UPDATE ${t} SET created_at='2020-01-01 00:00:00' WHERE association_id=?`).bind(a.id).run();
   await db().prepare(`UPDATE businesses SET updated_at='2020-01-01 00:00:00' WHERE association_id=?`).bind(a.id).run();
-  // 개설일도 함께 옮긴다 — 갓 만든 곳은 활동이 없는 게 당연해서 '조용함'으로 세지 않는다
+  // 개설일도 함께 옮긴다, 갓 만든 곳은 활동이 없는 게 당연해서 '조용함'으로 세지 않는다
   await db().prepare(`UPDATE associations SET created_at='2020-01-01 00:00:00' WHERE id=?`).bind(a.id).run();
   const html = await (await req("GET", "/super", { cookie })).text();
   assert.match(html, /class="act-stamp is-cold"/, "30일 넘게 조용하면 강조돼야 함");
@@ -255,11 +255,11 @@ test("연동 값이 있으면 켜짐으로 바뀌고 값 자체는 안 보인다
   const html = await (await fetch2("/super", { headers: { cookie: jar } })).text();
   assert.match(html, /2\/7 켜짐/, "설정한 두 항목이 켜짐으로 세어져야 함 (지도 검색이 카카오·네이버 둘로 갈렸고, 토스 자동결제가 더해졌다)");
   // 값 자체는 패널에 찍지 않습니다. (CF 방문 통계 토큰은 비콘 스크립트에 들어가는 공개 값이라
-  //  페이지 다른 곳에는 정상적으로 나타납니다 — 그래서 패널 구간만 잘라 확인합니다.)
+  //  페이지 다른 곳에는 정상적으로 나타납니다, 그래서 패널 구간만 잘라 확인합니다.)
   // 패널 이름이 '선택 연동 점검' → '있으면 좋은 것' 으로 바뀐 뒤로 이 자르기가 -1 을 집어
   //  문서 끝 한 글자만 보고 있었다. 못 찾으면 시원하게 실패하도록 자리부터 확인한다.
   const at = html.indexOf("있으면 좋은 것");
-  assert.ok(at > 0, "연동 점검 패널을 찾지 못했습니다 — 제목이 바뀌었으면 이 검사도 함께 고치세요");
+  assert.ok(at > 0, "연동 점검 패널을 찾지 못했습니다, 제목이 바뀌었으면 이 검사도 함께 고치세요");
   const panel = html.slice(at).split("</details>")[0];
   assert.doesNotMatch(panel, /abc123|pub-x\.r2\.dev/, "값 자체는 패널에 노출되면 안 됨");
 });
@@ -376,7 +376,7 @@ test("슈퍼 계정이 몇 개인지 콘솔에서 확인할 수 있다", async (
 });
 
 test("보조 정보가 하나 실패해도 콘솔 본 기능은 열린다", async () => {
-  // 운영 DB 업그레이드가 덜 된 상황을 흉내 냅니다 — 표 하나가 없어도 콘솔이 통째로 죽으면 안 됩니다.
+  // 운영 DB 업그레이드가 덜 된 상황을 흉내 냅니다, 표 하나가 없어도 콘솔이 통째로 죽으면 안 됩니다.
   db()._db.exec("DROP TABLE application_notes");
   const r = await req("GET", "/super", { cookie });
   assert.equal(r.status, 200, "500 이 아니라 화면이 떠야 함");
@@ -389,18 +389,18 @@ test("보조 정보가 하나 실패해도 콘솔 본 기능은 열린다", asyn
     created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
 });
 
-// ── 개통 체크리스트 — "지금 뭘 해야 하지"를 사람에게 묻지 않아도 되게 하는 화면
+// ── 개통 체크리스트, "지금 뭘 해야 하지"를 사람에게 묻지 않아도 되게 하는 화면
 import { TEMPLATE_KEYS } from "../src/notify.js";
 import { cronRunKey, runCron } from "../src/scheduled.js";
 
 async function superHtml(extra = {}, tplCount = 0, cronAlive = false, dbCopies = false) {
   const e2 = makeEnv(extra);
-  // 워커에도 값이 있고 D1 에도 사본이 남은 상태 — '사본만 남음' 을 재현한다
+  // 워커에도 값이 있고 D1 에도 사본이 남은 상태, '사본만 남음' 을 재현한다
   if (dbCopies) {
     await D.setSetting(e2.DB, "session_secret", "old-copy");
     await D.setSetting(e2.DB, "sign_key", JSON.stringify({ kty: "OKP", crv: "Ed25519", x: "x", d: "d" }));
   }
-  // 크론이 방금 돈 것으로 표시 — 개통 체크리스트의 '정기 작업' 항목이 이걸 본다
+  // 크론이 방금 돈 것으로 표시, 개통 체크리스트의 '정기 작업' 항목이 이걸 본다
   if (cronAlive) await D.setSetting(e2.DB, cronRunKey("webhooks"), JSON.stringify({ at: new Date().toISOString(), ms: 3, error: "" }));
   // '아무것도 설정 안 된' 상태 = 시크릿이 D1 에 자동 생성돼 있는 상태
   if (!("SESSION_SECRET" in extra)) await D.setSetting(e2.DB, "session_secret", "auto-generated");
@@ -459,7 +459,7 @@ test("공백만 든 값은 있는 것으로 세지 않는다", async () => {
 });
 
 // 크론이 등록되지 않으면 백업·리마인더·웹훅이 전부 멈추는데 사이트는 멀쩡해 보인다.
-// 실제로 몇 달을 그 상태로 지냈다 — 화면이 말해 주지 않으면 아무도 모른다.
+// 실제로 몇 달을 그 상태로 지냈다, 화면이 말해 주지 않으면 아무도 모른다.
 test("정기 작업이 한 번도 안 돌았으면 화면이 그렇게 말한다", async () => {
   const html = await superHtml();
   assert.match(html, /정기 작업/);
@@ -484,7 +484,7 @@ test("오래 전에 돌았으면 멈춘 것으로 본다 (20분 기준)", async 
   assert.ok(Date.now() - Date.parse(rec.at) > 20 * 60 * 1000, "20분을 넘으면 멈춘 것으로 판정되어야");
 });
 
-// 크론이 돌았다는 사실 자체가 남아야 한다 — 작업이 실패해도 마찬가지다.
+// 크론이 돌았다는 사실 자체가 남아야 한다, 작업이 실패해도 마찬가지다.
 test("runCron 은 작업이 실패해도 실행 기록과 오류를 남긴다", async () => {
   const e = makeEnv();
   const boom = { ...e, DB: e.DB, MEDIA: { put() { throw new Error("R2 없음"); }, get() { return null; }, delete() {} } };
@@ -537,7 +537,7 @@ test("모르는 항목 이름으로는 아무것도 지우지 못한다", async 
   assert.equal(await D.getSetting(e.DB, "price_alimtalk"), "22");
 });
 
-// 운영자가 /super 를 캡처해 보내는 일이 실제로 있다 — 값이 눈에 보이면 새어 나간다.
+// 운영자가 /super 를 캡처해 보내는 일이 실제로 있다, 값이 눈에 보이면 새어 나간다.
 test("시크릿 값은 화면 텍스트로 그리지 않는다 (복사 버튼 속성에만 둔다)", async () => {
   const html = await superHtml();
   const visible = html.replace(/data-copy="[^"]*"/g, "");
@@ -555,7 +555,7 @@ test("시크릿 옮기기: DB 이름과 워커 변수 이름의 대응을 화면
 });
 
 // 두 곳이 서로 다른 말을 하고 있었다. 위(시크릿 옮기기)는 "현행 값을 그대로 옮기세요",
-// 아래(전자서명 보안)는 "키를 새로 만들거나…" — 아래를 따르면 이미 받은 서명이 전부 깨진다.
+// 아래(전자서명 보안)는 "키를 새로 만들거나…", 아래를 따르면 이미 받은 서명이 전부 깨진다.
 // 되돌릴 수 없는 조작이라, 화면 어디에도 그 길을 열어 두지 않는다.
 test("보안 안내가 '키를 새로 만드는 길'을 권하지 않는다", async () => {
   const html = await superHtml();
@@ -578,7 +578,7 @@ test("운영사 콘솔은 고객사 화면과 다른 껍데기를 쓴다", async
   assert.ok(!/section-eyebrow">SUPER</.test(html), "영문 약어 대신 사람 말로");
 });
 
-// 제품이 셋인데 통계가 '상인회' 하나로만 세고 있었다 — 무엇을 파는 회사인지 화면에서 안 읽혔다.
+// 제품이 셋인데 통계가 '상인회' 하나로만 세고 있었다, 무엇을 파는 회사인지 화면에서 안 읽혔다.
 test("운영사 콘솔 통계는 조직 유형별로 센다", async () => {
   const e2 = makeEnv();
   await D.setSetting(e2.DB, "session_secret", "auto-generated");
@@ -595,7 +595,7 @@ test("운영사 콘솔 통계는 조직 유형별로 센다", async () => {
     body: new URLSearchParams({ _csrf: tk, email: "kc@platform.kr", password: "super1234" }) });
   const jar = [seed, ...(lr.headers.getSetCookie?.() || []).map((c) => c.split(";")[0])].join("; ");
   const html = await (await f("/super", { headers: { cookie: jar } })).text();
-  // 숫자는 제목 밑 한 줄 문장에서 **숫자 타일**로 옮겼다 — 한 줄에 이어 붙인 문장은
+  // 숫자는 제목 밑 한 줄 문장에서 **숫자 타일**로 옮겼다, 한 줄에 이어 붙인 문장은
   // 훑어봐도 눈에 안 들어왔다. 세는 방식은 그대로여야 하므로 새 자리에서 확인한다.
   const kpi = (/<div class="kpi-sec">([\s\S]*?)<\/div><\/div>/.exec(html) || [])[1] || "";
   assert.ok(kpi, "숫자 타일을 찾지 못했다");
@@ -660,7 +660,7 @@ test("돌아갈 곳으로 바깥 주소를 넣을 수 없다 (열린 리다이�
   }
 });
 
-// 일하다 간판을 누르면 고객이 보는 랜딩으로 튕겨 나갔다 — 콘솔 안에서 간판은 '콘솔 홈'이어야 한다.
+// 일하다 간판을 누르면 고객이 보는 랜딩으로 튕겨 나갔다, 콘솔 안에서 간판은 '콘솔 홈'이어야 한다.
 test("운영사 콘솔의 간판은 콘솔 홈으로, 랜딩은 따로 오른쪽 위 버튼", async () => {
   const S = await superSession();
   const a = await D.createAssociation(S.env.DB, { slug: "brandlink", name: "테스트", kind: "merchant" });
@@ -675,7 +675,7 @@ test("운영사 콘솔의 간판은 콘솔 홈으로, 랜딩은 따로 오른쪽
 });
 
 // 설정 탭이 요금제·정산·보안·시스템을 다 받아 열 개짜리 서랍장이 돼 있었다.
-// 돈은 돈끼리, 설정은 설정끼리 — 찾는 곳이 하나여야 한다.
+// 돈은 돈끼리, 설정은 설정끼리, 찾는 곳이 하나여야 한다.
 const sgroupOf = (html, id) => (html.split('<div class="sgroup"').find((p) => p.startsWith(` id="s-${id}"`)) || "");
 test("돈에 관한 것은 알림톡·정산 한 곳에 모인다", async () => {
   const html = await superHtml();
@@ -700,15 +700,15 @@ test("운영사 콘솔 첫 화면에 고객사 목록이 있다", async () => {
   await D.createAssociation(S.env.DB, { slug: "aa", name: "가나상인회", kind: "merchant" });
   const html = await S.get("/super");
   const home = (/<div class="sgroup" id="s-home"[\s\S]*?<div class="sgroup"/.exec(html) || [""])[0];
-  assert.match(home, /org-grid/, "첫 화면(홈 묶음)에 있어야 — 탭 안쪽에 묻히면 안 된다");
+  assert.match(home, /org-grid/, "첫 화면(홈 묶음)에 있어야, 탭 안쪽에 묻히면 안 된다");
   assert.match(home, /가나상인회/);
   assert.match(home, /href="\/super\/org\/\d+"/, "눌러서 그 조직 화면으로 가야");
 });
 
 // ── 끝난 것은 접힌다
-// 한 번 쓰고 버리는 안내는 끝나면 사라져야 한다 — 접힌 줄도 매일 자리를 차지한다.
+// 한 번 쓰고 버리는 안내는 끝나면 사라져야 한다, 접힌 줄도 매일 자리를 차지한다.
 // 되돌아가면(설정이 빠지면) 저절로 다시 나타나므로 지워도 안전하다.
-// 정기 작업은 개통이 아니라 감시다 — 멈추면 첫 화면으로 올라와야 한다.
+// 정기 작업은 개통이 아니라 감시다, 멈추면 첫 화면으로 올라와야 한다.
 test("정기 작업은 멈췄을 때만 첫 화면에 뜬다", async () => {
   const dead = await superHtml();
   const deadHome = (/<div class="sgroup" id="s-home"[\s\S]*?<div class="sgroup"/.exec(dead) || [""])[0];
@@ -725,7 +725,7 @@ import { superPlanPrices } from "../src/api.js";
 import { planPrices } from "../src/plans.js";
 
 
-// 빈 DB 는 첫 실행으로 보고 /setup 으로 보낸다 — 소개 화면을 보려면 계정이 하나 있어야 한다
+// 빈 DB 는 첫 실행으로 보고 /setup 으로 보낸다, 소개 화면을 보려면 계정이 하나 있어야 한다
 async function seededEnv() {
   const e = makeEnv();
   const pw = await hashPassword("x12345678");
@@ -785,7 +785,7 @@ test("탭은 넷이고 홈이 곧 고객사 화면이다", async () => {
   assert.deepEqual([...new Set(tabs)], ["home", "sales", "money", "settings"]);
 });
 
-// 표를 없애면서 신호까지 잃으면 안 된다 — 오래 조용한 곳은 영업이 봐야 할 대상이다.
+// 표를 없애면서 신호까지 잃으면 안 된다, 오래 조용한 곳은 영업이 봐야 할 대상이다.
 test("오래 조용한 고객사는 카드에서도 눈에 띈다", async () => {
   const S = await superSession();
   const a = await D.createAssociation(S.env.DB, { slug: "cold", name: "잠든곳", kind: "merchant" });
@@ -803,12 +803,12 @@ test("입력 검증 pattern 은 모든 브라우저에서 컴파일된다", asyn
   const pats = [...src.matchAll(/pattern="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(pats.length, "검사할 pattern 이 있어야");
   for (const p of pats) {
-    // HTML 의 pattern 은 통째로 감싸 anchored 로 평가된다 — 브라우저와 같은 방식으로 시험한다
+    // HTML 의 pattern 은 통째로 감싸 anchored 로 평가된다, 브라우저와 같은 방식으로 시험한다
     assert.doesNotThrow(() => new RegExp(`^(?:${p.replace(/\\\\/g, "\\")})$`, "v"), `v 모드에서 깨지는 pattern: ${p}`);
   }
 });
 
-// "옮겼는데 사본 지우기 버튼이 안 뜬다" — 왜 안 뜨는지를 화면이 말해야 한다.
+// "옮겼는데 사본 지우기 버튼이 안 뜬다", 왜 안 뜨는지를 화면이 말해야 한다.
 test("시크릿 옮기기는 워커·DB 상태를 이름별로 보여 준다", async () => {
   const html = await superHtml(); // 워커 Secret 없음 · D1 에 값 있음
   assert.match(html, /<span class=""><b>없음<\/b> 워커 Secret<\/span>/, "워커에 안 왔으면 없음");
@@ -826,14 +826,14 @@ test("워커 Secret 이 확인되면 지우기 버튼이 나타난다", async ()
   assert.ok(!/DB 사본 지우기 버튼이 아직 없습니다/.test(html));
 });
 
-// 배포 버전은 체크리스트와 함께 사라지면 안 된다 — "지금 보는 게 최신인가"는 계속 필요하다
+// 배포 버전은 체크리스트와 함께 사라지면 안 된다, "지금 보는 게 최신인가"는 계속 필요하다
 test("지금 돌고 있는 배포 버전을 볼 수 있다", async () => {
   const html = await superHtml();
   assert.match(html, /지금 돌고 있는 배포/);
 });
 
 // "새 조직이 뭘 만드는 건지", "업종 문구는 상인회면 뭘 골라야 하는지",
-// "한 줄 소개는 어디 들어가는지" — 폼만 보고는 알 수 없어서 물어봐야 했다.
+// "한 줄 소개는 어디 들어가는지", 폼만 보고는 알 수 없어서 물어봐야 했다.
 test("새 조직 폼은 무엇을 만드는지·값이 어디 쓰이는지 그 자리에서 말한다", async () => {
   const html = await superHtml();
   assert.match(html, /실제로 돈을 내고 쓰는 조직 하나/, "서식·견본이 아니라는 걸 밝혀야");
@@ -842,7 +842,7 @@ test("새 조직 폼은 무엇을 만드는지·값이 어디 쓰이는지 그 �
   assert.match(html, /첫 화면의 큰 문구 · 검색결과 설명 · 카톡 공유 미리보기/, "한 줄 소개가 어디 나오는지");
 });
 
-// 랜딩을 쓰는 유형이 무엇인지는 kinds.js 가 정한다 — 화면 JS 가 유형 이름을 외우면
+// 랜딩을 쓰는 유형이 무엇인지는 kinds.js 가 정한다, 화면 JS 가 유형 이름을 외우면
 // 유형이 늘거나 이름이 바뀔 때 조용히 어긋난다.
 test("업종 문구를 쓰는 유형만 표시로 구분된다", async () => {
   const html = await superHtml();
@@ -879,7 +879,7 @@ test("모두 정상이면 손볼 곳 배지가 없다", async () => {
   assert.ok(!/class="org-card[^"]*needs"/.test(html));
 });
 
-// 알림톡 화면은 한 패널에 여덟 덩어리가 쌓여 있었다 — 매일 하는 일과 한 번 하는 설정이 같은 무게였다.
+// 알림톡 화면은 한 패널에 여덟 덩어리가 쌓여 있었다, 매일 하는 일과 한 번 하는 설정이 같은 무게였다.
 test("알림톡 화면은 하는 빈도로 나뉜다", async () => {
   const html = await superHtml();
   assert.match(html, /panel-title">알림톡 판매/, "매일 보는 것(충전 승인)은 펼쳐진 채");

@@ -1,0 +1,336 @@
+// 운영사 콘솔 → 구글 광고 (/super/gads)
+//
+// 매일 아침 자동 실행(revate googleads/run.py sync)이 계정마다 분석한 리포트를 올리면, 여기서 '승인 대기' 제안을 본다.
+// 제안 한 줄마다 [미리보기] → 구글의 지금 값과 바뀔 값(전 → 후)을 확인 → [적용] 을 눌러야 구글 광고가 바뀐다.
+// 반영한 것은 '바꾼 기록'에 남고, 구글 값이 그 사이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
+import { esc, kstStamp } from "./util.js";
+import { layout, assetUrl, flash } from "./render.js";
+import { html, json, back } from "./http.js";
+import * as D from "./db.js";
+import * as G from "./googleAds.js";
+
+const HERE = "/super/gads";
+const NOSTORE = { "cache-control": "no-store" };
+const CSS = () => `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />`;
+const SIDE = `<aside class="console-side"><nav>
+  <a href="/super#s-home">고객사</a><a href="/super#s-sales">영업</a><a href="/super#s-money">알림톡·정산</a><a href="/super#s-settings">설정·보안</a>
+  <span class="side-sep" aria-hidden="true"></span>
+  <a href="/super/channels">모든 매체 한눈에</a>
+  <a href="/super/ads">광고 리포트</a>
+  <a href="/super/gads" class="on" aria-current="page">구글 광고</a>
+  <a href="/ads/tool" class="side-ext" target="_blank" rel="noopener">무료 분석 도구 ↗</a></nav></aside>`;
+const VCLASS = { "증액": "v-up", "유지": "v-keep", "감액": "v-down", "중단 검토": "v-stop", "판단 보류": "v-wait" };
+const won = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
+const pct = (n) => `${Math.round((Number(n) || 0) * 100).toLocaleString("ko-KR")}%`;
+const stamp = (iso) => (iso ? kstStamp(iso, { year: false }) : "");
+const audit = (ctx, action, detail) =>
+  D.logAudit(ctx.db, { associationId: null, userId: ctx.user.id, actorName: ctx.user.name, action, detail }).catch(() => {});
+
+function sameOrigin(ctx) {
+  const o = ctx.request && ctx.request.headers.get("origin");
+  const site = ctx.request && ctx.request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") return false;
+  if (site === "same-origin") return true;
+  return !o || o === ctx.url.origin || /^https:\/\/ads\.ur-team\.com$/i.test(o);
+}
+
+function settingsForm(a, csrf) {
+  const id = a ? G.dashed(a.customer_id) : "";
+  const v = (k, d) => esc(a ? a[k] : d);
+  return `<form method="post" action="${a ? `${HERE}/account/${esc(G.digits(a.customer_id))}` : `${HERE}/account`}" class="stack-form compact">
+    <input type="hidden" name="_csrf" value="${esc(csrf)}" />
+    <div class="form-two">
+      ${a ? "" : `<label>구글 고객 ID <small>광고 계정 오른쪽 위 10자리</small><input type="text" name="customer_id" required inputmode="numeric" placeholder="123-456-7890" pattern="\\d{3}-?\\d{3}-?\\d{4}" /></label>`}
+      <label>이름<input type="text" name="name" value="${v("name", "")}" maxlength="100" placeholder="고객사 이름" /></label>
+      <label>마진율 % <small>판매가에서 원가·배송·수수료 뺀 비율</small><input type="number" name="margin" value="${v("margin", 25)}" min="1" max="100" step="0.1" /></label>
+      <label>자연구매 % <small>광고 없어도 샀을 구매</small><input type="number" name="organic" value="${v("organic", 0)}" min="0" max="90" step="0.1" /></label>
+      <label>최소 클릭 <small>이보다 적으면 판단 보류</small><input type="number" name="min_clicks" value="${v("min_clicks", 30)}" min="1" max="100000" /></label>
+      <label>반품·취소 %<input type="number" name="refund_rate" value="${v("refund_rate", 0)}" min="0" max="80" step="0.1" /></label>
+      <label>하루 광고비 상한(원) <small>0 = 없음. 예산 올림 제안이 이 위로 가지 않음</small><input type="number" name="max_daily_cost" value="${v("max_daily_cost", 0)}" min="0" step="1000" /></label>
+      <label>업체명 검색어 <small>쉼표로. 제외 키워드로 막지 않음</small><input type="text" name="brand_terms" value="${v("brand_terms", "")}" maxlength="300" placeholder="유어몰, yourmall" /></label>
+      <label>인정할 전환<select name="conv_basis"><option value="purchase"${!a || a.conv_basis !== "all" ? " selected" : ""}>구매만 (추천)</option><option value="all"${a && a.conv_basis === "all" ? " selected" : ""}>구글 전환 전체</option></select></label>
+    </div>
+    <label class="check"><input type="checkbox" name="vat" value="1"${a && a.vat ? " checked" : ""} /> 광고비에 부가세 10% 더해 계산</label>
+    <label class="check"><input type="checkbox" name="managed" value="1"${!a || a.managed ? " checked" : ""} /> 매일 아침 분석 (끄면 자동 실행에서 빠짐)</label>
+    <label>메모<input type="text" name="memo" value="${v("memo", "")}" maxlength="500" /></label>
+    <label>주간 요약 받을 이메일 (고객사) <small>매주 월요일 오전, 지난주 바꾼 것 · 효과 · 성과를 쉬운 말로. 비우면 보내지 않음</small>
+      <input type="email" name="report_email" value="${v("report_email", "")}" maxlength="200" placeholder="owner@example.com" autocomplete="off" /></label>
+    ${a ? `<p class="ads-small"><a href="${HERE}/${esc(G.digits(a.customer_id))}/weekly" target="_blank" rel="noopener">이번 주 요약 메일 미리보기 ↗</a></p>` : ""}
+    <div class="ads-row"><button class="btn btn-primary btn-sm">${a ? "저장" : "계정 추가 · 연결 초대"}</button>
+      ${a ? `<span class="ads-small ads-muted">${esc(id)}</span>` : ""}</div>
+  </form>`;
+}
+
+// 관리자 계정과의 연결 상태: 연결됐으면 배지만, 아니면 왜 분석이 안 되는지와 [연결 초대 보내기]
+function linkBadge(links, a) {
+  if (!links) return "";
+  const st = links.get(G.digits(a.customer_id)) || "NONE";
+  return ` <span class="badge ${st === "ACTIVE" ? "badge-ok" : "badge-muted"}">${esc(G.LINK_KO[st] || st)}</span>`;
+}
+function linkHelp(links, a, csrf) {
+  if (!links) return "";
+  const st = links.get(G.digits(a.customer_id)) || "NONE";
+  if (st === "ACTIVE") return "";
+  if (st === "PENDING") return `<p class="panel-hint">광고주가 연결 초대를 아직 수락하지 않았습니다. 광고주가 구글 광고 → 관리자 → 액세스 및 보안 → 관리자 탭에서 수락하면 다음 아침부터 분석합니다.</p>`;
+  const cid = esc(G.digits(a.customer_id));
+  return `<div class="ads-row"><span class="panel-hint">${st === "NONE" ? "관리자 계정에 아직 연결되지 않은 계정입니다." : `${esc(G.LINK_KO[st] || st)} 상태라 분석하지 못합니다.`}</span>
+    <form method="post" action="${HERE}/account/${cid}/invite" class="inline-form"><input type="hidden" name="_csrf" value="${esc(csrf)}" />
+    <button class="btn btn-ghost btn-xs">연결 초대 보내기</button></form></div>`;
+}
+
+function proposalRows(a, report, applied) {
+  const ps = Array.isArray(report && report.proposals) ? report.proposals : [];
+  if (!ps.length) return `<p class="empty">이번 리포트에는 바꿀 것을 제안하지 않았습니다.</p>`;
+  const cid = esc(G.digits(a.customer_id));
+  const rows = ps.map((p) => {
+    const done = applied.get(p.id);
+    const state = done ? (done.status === "undone" ? `<span class="badge badge-muted">되돌림</span>` : `<span class="badge badge-ok">반영됨</span>`)
+      : `<button type="button" class="btn btn-ghost btn-xs" data-gads-preview data-pid="${esc(p.id)}">미리보기</button>`;
+    const pick = done ? "" : `<input type="checkbox" data-gads-pick data-pid="${esc(p.id)}" data-op="${esc(p.op)}" aria-label="${esc(`${p.label || p.op} ${p.name || ""} 고르기`)}" />`;
+    return `<tr data-gads-row="${esc(p.id)}"><td class="gads-pickcell">${pick}</td>
+      <td><b>${esc(p.label || G.OPS[p.op] || p.op)}</b><span class="ads-sub2">${esc(p.campaign || "")}${p.adgroup ? ` · ${esc(p.adgroup)}` : ""}</span></td>
+      <td class="ads-l ads-name">${esc(p.name)}</td>
+      <td>${esc(G.show(p.unit || G.UNIT[p.op], p.before))} → <b>${esc(G.show(p.unit || G.UNIT[p.op], p.after))}</b></td>
+      <td class="ads-l">${esc(p.reason || "")}</td>
+      <td class="ads-l" data-gads-state>${state}</td></tr>`;
+  }).join("");
+  // 한꺼번에: 종류로 고르기 → 고른 것 미리보기(구글에서 지금 값을 줄마다 다시 읽음) → 미리본 것만 한 번에 적용.
+  // 서버는 한 줄씩 받는 그대로(gads.js 가 차례로 부름)라 안전장치(값 확인 · ±30% · 7일 · 잠금)가 줄마다 그대로 걸린다.
+  const kinds = new Map();
+  for (const p of ps) if (!applied.get(p.id)) kinds.set(p.op, [p.label || G.OPS[p.op] || p.op, (kinds.get(p.op) || [0, 0])[1] + 1]);
+  const bulk = kinds.size ? `<div class="ads-row gads-bulk" data-gads-bulk data-cid="${cid}"${report && report.account && report.account.demo ? ' data-demo="1"' : ""}>
+      <label class="ads-small">종류로 고르기 <select data-gads-kind><option value="">고르기</option><option value="*">승인 대기 전부 (${[...kinds.values()].reduce((n, k) => n + k[1], 0)}건)</option>
+        ${[...kinds].map(([op, [label, n]]) => `<option value="${esc(op)}">${esc(label)} (${n}건)</option>`).join("")}<option value="-">고른 것 모두 풀기</option></select></label>
+      <button type="button" class="btn btn-ghost btn-sm" data-gads-bulk-preview disabled>고른 것 미리보기</button>
+      <button type="button" class="btn btn-primary btn-sm" data-gads-bulk-apply hidden>미리본 것 모두 적용</button>
+      <span class="ads-small ads-muted" data-gads-bulk-out aria-live="polite"></span></div>` : "";
+  return `${bulk}<div class="table-scroll"><table class="ads-table" data-gads-table data-cid="${cid}">
+    <thead><tr><th class="gads-pickcell"><span class="sr-only">고르기</span></th><th>할 일</th><th class="ads-l">대상</th><th>제안 (리포트 기준)</th><th class="ads-l">이유</th><th class="ads-l">승인</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>
+    <p class="ads-small ads-muted">미리보기를 누르면 구글에서 <b>지금 값</b>을 다시 읽어 바뀔 값을 보여 줍니다. 확인을 눌러야 반영됩니다.
+      입찰가 · 예산은 한 번에 30%, 목표 광고 수익률은 15% 까지만 바꾸고, 같은 대상은 7일(목표 광고 수익률은 14일)에 한 번만 바꿉니다.</p>`;
+}
+
+const moveTo = (x) => { let t = {}; try { t = JSON.parse(x.target || "{}"); } catch {} return `${G.show("won", t.toBefore)} → ${G.show("won", t.toAfter)}`; };
+function historyRows(a, actions, csrf) {
+  if (!actions.length) return "";
+  const cid = esc(G.digits(a.customer_id));
+  const rows = actions.slice(0, 30).map((x) => {
+    const unit = G.UNIT[x.op];
+    const canUndo = x.status === "applied" && Date.now() - Date.parse(x.done_at) < G.UNDO_DAYS * 86400000;
+    return `<tr><td>${esc(stamp(x.done_at))}</td><td class="ads-l"><b>${esc(G.OPS[x.op] || x.op)}</b> ${esc(x.name)}</td>
+      <td>${x.op === "negative" ? `${esc(x.after_v)} 제외` : x.op === "negative_word" ? `${esc(x.after_v)} 들어간 검색어 제외` : x.op === "add_keyword" ? `${esc(x.after_v)} 등록`
+        : `${esc(G.show(unit, x.before_v))} → ${esc(G.show(unit, x.after_v))}${x.op === "budget_move" ? `<span class="ads-sub2">받는 쪽 ${esc(moveTo(x))}</span>` : ""}`}</td>
+      <td class="ads-l">${esc(x.by_name || "")}</td>
+      <td class="ads-l">${x.status === "undone" ? `되돌림 ${esc(stamp(x.undone_at))}` : canUndo
+        ? `<form method="post" action="${HERE}/${cid}/undo/${Number(x.id)}" class="inline-form" data-confirm="이 변경을 원래대로 되돌릴까요?"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><button class="btn btn-ghost btn-xs">되돌리기</button></form>` : "반영됨"}</td></tr>`;
+  }).join("");
+  return `<details class="ads-diag"><summary>바꾼 기록 <span class="badge badge-muted">${actions.length}건</span></summary>
+    <div class="table-scroll"><table class="ads-table"><thead><tr><th>언제</th><th class="ads-l">무엇을</th><th>전 → 후</th><th class="ads-l">누가</th><th class="ads-l"></th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+}
+
+// 적용 효과: 승인해 반영한 변경의 '바꾸기 전 N일' 대 '바꾼 뒤 N일' (자동 실행 effects.py 가 구글에서 잼)
+const EFF_CLASS = { "좋아짐": "v-up", "나빠짐": "v-stop", "비슷": "v-keep" };
+const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${won(Math.abs(Number(n) || 0))}`;
+// undo: {cid, csrf, actions}, 나빠진 변경 옆에 바로 [되돌리기] (아직 반영된 상태 · 되돌릴 수 있는 기간일 때만)
+export function effectsBlock(report, undo = null) {
+  const eff = Array.isArray(report && report.effects) ? report.effects : [];
+  if (!eff.length) return "";
+  const sm = report.effectsSummary || {};
+  const unit = (e) => G.UNIT[e.op] || "won";
+  const undoBtn = (e) => {
+    if (!undo || e.verdict !== "나빠짐") return "";
+    const x = (undo.actions || []).find((a) => Number(a.id) === Number(e.actionId));
+    if (!x || x.status !== "applied" || Date.now() - Date.parse(x.done_at) >= G.UNDO_DAYS * 86400000) return "";
+    return `<form method="post" action="${HERE}/${esc(undo.cid)}/undo/${Number(x.id)}" class="inline-form" data-confirm="나빠진 변경을 원래대로 되돌릴까요?"><input type="hidden" name="_csrf" value="${esc(undo.csrf)}" /><button class="btn btn-ghost btn-xs">되돌리기</button></form>`;
+  };
+  const rows = eff.slice(0, 30).map((e) => {
+    const b = e.before || {}, x = e.after || {};
+    const neg = e.op === "negative" || e.op === "negative_word";
+    return `<tr><td><b>${esc(e.label || G.OPS[e.op] || e.op)}</b><span class="ads-sub2">${esc(stamp(e.doneAt))} · ${esc(G.show(unit(e), e.from))} → ${esc(G.show(unit(e), e.to))}</span></td>
+      <td class="ads-l ads-name">${esc(e.name)}</td>
+      <td>${won(b.cost)} → ${won(x.cost)}</td>
+      <td>${neg ? "-" : `${won(b.sales)} → ${won(x.sales)}`}</td>
+      <td>${neg ? `아낀 광고비 ${won(Math.max(0, (b.cost || 0) - (x.cost || 0)))}` : signed((x.profit || 0) - (b.profit || 0))}</td>
+      <td class="ads-l"><span class="ads-v ${EFF_CLASS[e.verdict] || "v-wait"}">${esc(e.verdict || "")}</span><span class="ads-sub2">앞뒤 ${Number(e.days) || 0}일씩</span>${undoBtn(e)}</td></tr>`;
+  }).join("");
+  const head = `변경 ${Number(sm.measured) || eff.length}건 중 좋아짐 ${Number(sm.better) || 0}건${Number(sm.worse) ? ` · 나빠짐 ${Number(sm.worse)}건` : ""}`
+    + (sm.profitGain != null ? ` · 실제 이익 ${signed(sm.profitGain)}` : "") + (Number(sm.negSaved) ? ` · 제외 키워드로 아낀 광고비 ${won(sm.negSaved)}` : "");
+  return `<h3 class="ads-h3">적용 효과 <span class="badge badge-muted">${esc(head)}</span></h3>
+    <div class="table-scroll"><table class="ads-table"><thead><tr><th>바꾼 것</th><th class="ads-l">대상</th><th>광고비 전 → 후</th><th>매출 전 → 후</th><th>실제 이익 변화</th><th class="ads-l">판정</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>
+    <p class="ads-small ads-muted">바꾼 날을 빼고 그 앞뒤를 같은 날수(최대 14일)로 견줍니다. 7일이 안 된 변경은 아직 재지 않습니다.
+      계절 · 경쟁 · 다른 변경도 함께 섞이니 참고용으로 봐 주세요. 나빠진 변경은 옆의 되돌리기로 원래대로 돌릴 수 있습니다.</p>`;
+}
+
+function reportBlock(a, report, applied, undo = null) {
+  if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 지금 보려면 GitHub → Actions → <b>구글 광고 AI 리포트</b> → Run workflow 에서 <b>sync</b> 를 누르세요.</p>`;
+  const t = report.totals || {}, prof = report.mode === "profit";
+  const camps = (report.campaigns || []).slice(0, 12).map((c) => `<tr><td>${esc(c.name)}<span class="ads-sub2">${esc(c.channelKo || "")} · ${esc(c.biddingKo || "")}</span></td>
+    <td>${won(c.cost)}</td><td>${prof ? pct(c.realRoas) : "-"}</td><td>${prof ? won(c.profit) : "-"}</td>
+    <td class="ads-l"><span class="ads-v ${VCLASS[c.verdict] || "v-wait"}">${esc(c.verdict)}</span>${c.note ? `<span class="ads-sub2">${esc(c.note)}</span>` : ""}</td></tr>`).join("");
+  const ins = (report.insights || []).map((i) => `<li><b>${esc(i.title)}</b> ${esc(i.detail)}</li>`).join("");
+  const comment = (report.comment || []).map((l) => `<p>${esc(l)}</p>`).join("");
+  return `${report.account && report.account.demo ? `<p class="honest-line">연습용 <b>가상 데이터</b> 리포트입니다. 미리보기만 되고 실제 광고에는 반영하지 않습니다.</p>` : ""}
+    <div class="kpi-grid">
+      <div class="kpi"><span class="kpi-k">광고비 (${esc((report.period || {}).days || 28)}일)</span><b class="kpi-v">${won(t.cost)}</b></div>
+      <div class="kpi"><span class="kpi-k">인정 매출</span><b class="kpi-v">${prof ? won(t.sales) : "-"}</b></div>
+      <div class="kpi"><span class="kpi-k">실제 ROAS · 손익분기 ${pct(report.breakEvenRoas)}</span><b class="kpi-v">${prof ? pct(t.realRoas) : "-"}</b></div>
+      <div class="kpi"><span class="kpi-k">실제 이익</span><b class="kpi-v">${prof ? won(t.profit) : "-"}</b></div>
+    </div>
+    ${comment ? `<div class="ads-comment">${comment}</div>` : ""}
+    ${ins ? `<ul class="ads-small">${ins}</ul>` : ""}
+    <h3 class="ads-h3">승인 대기 제안 <span class="badge badge-muted">${(report.proposals || []).length}건</span></h3>
+    ${proposalRows(a, report, applied)}
+    ${effectsBlock(report, undo)}
+    ${camps ? `<details class="ads-diag"><summary>캠페인 판정</summary><div class="table-scroll"><table class="ads-table"><thead><tr><th>캠페인</th><th>광고비</th><th>실제 ROAS</th><th>실제 이익</th><th class="ads-l">판정</th></tr></thead><tbody>${camps}</tbody></table></div></details>` : ""}
+    <p class="ads-small ads-muted">리포트 ${esc(stamp(report.generatedAt))} · ${esc((report.period || {}).since || "")} ~ ${esc((report.period || {}).until || "")}</p>`;
+}
+
+export async function superGads(ctx) {
+  const { db, user, csrf, query } = ctx;
+  const { withStoredKeys } = await import("./keys.js");
+  const env = await withStoredKeys(ctx.env, db, db);
+  const accounts = await G.listAccounts(db);
+  const missing = G.missingKeys(env);
+  // 관리자 계정 연결 상태 (연결됨 · 광고주 수락 대기 …). 읽지 못하면 표시만 빼고 화면은 그대로 연다.
+  let links = null;
+  if (accounts.length && !missing.length) links = await G.clientLinks(env).catch(() => null);
+  const blocks = [];
+  for (const a of accounts) {
+    const [report, actions] = await Promise.all([G.getReport(db, a.customer_id), G.listActions(db, a.customer_id)]);
+    const applied = await G.appliedProposalIds(db, a.customer_id, report && report.generatedAt
+      ? new Date(Date.parse(report.generatedAt) - 86400000).toISOString() : "");
+    blocks.push(`<section class="panel" id="g-${esc(G.digits(a.customer_id))}">
+      <div class="ads-row"><h2 class="panel-title">${esc(a.name || G.dashed(a.customer_id))} <span class="badge badge-muted">${esc(G.dashed(a.customer_id))}</span>
+        ${a.managed ? "" : `<span class="badge badge-muted">분석 꺼짐</span>`}${linkBadge(links, a)}</h2></div>
+      ${linkHelp(links, a, csrf)}
+      ${reportBlock(a, report, applied, { cid: G.digits(a.customer_id), csrf, actions })}
+      ${historyRows(a, actions, csrf)}
+      <details class="ads-diag"><summary>계정 설정</summary>${settingsForm(a, csrf)}
+        <form method="post" action="${HERE}/account/${esc(G.digits(a.customer_id))}/delete" class="inline-form" data-confirm="이 구글 계정을 목록에서 뺄까요? 리포트도 지웁니다 (바꾼 기록은 남김).">
+          <input type="hidden" name="_csrf" value="${esc(csrf)}" /><button class="btn btn-ghost btn-xs">목록에서 빼기</button></form></details>
+    </section>`);
+  }
+  let watch = null;
+  try { watch = JSON.parse((await D.getSetting(db, G.GADS_WATCH_KEY)) || "null"); } catch {}
+  const alarm = watch && Array.isArray(watch.problems) && watch.problems.length && Date.now() - Date.parse(watch.at || "") < 2 * 86400000
+    ? `<section class="panel ads-alarm" role="alert"><h2 class="panel-title">확인이 필요합니다 <span class="badge badge-muted">${esc(stamp(watch.at))} 점검</span></h2>
+      ${watch.problems.map((p) => `<p class="ads-small">${esc(p)}</p>`).join("")}
+      <p class="panel-hint">아래 <b>연결 확인</b>을 누르면 어디가 막혔는지 바로 볼 수 있습니다.</p></section>` : "";
+  const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">구글 연결 <span class="badge ${missing.length ? "badge-muted" : "badge-ok"}">${missing.length ? "열쇠 없음" : "열쇠 있음"}</span></h2>
+    ${missing.length ? `<p class="panel-hint">적용 버튼을 쓰려면 <a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 구글 열쇠를 넣어 주세요: ${missing.map((k) => `<code>${esc(k)}</code>`).join(" ")}.
+      관리자 계정 번호(<code>GOOGLE_ADS_LOGIN_CUSTOMER_ID</code>)도 함께 넣습니다. 개발자 토큰은 구글이 없앤 값이라 비워 둡니다. 받는 방법은 revate 저장소 <code>googleads/README.md</code> 에 있습니다.</p>`
+      : `<p class="panel-hint">열쇠가 있습니다. 구글 클라우드 프로젝트가 아직 <b>테스트</b> 단계면 테스트 계정만 바뀝니다. 실제 계정은 'Explorer' 이상, 광고주 연결 초대는 'Basic' 이상이 필요합니다.</p>`}
+    <div class="ads-row"><button type="button" class="btn btn-ghost btn-sm" data-gads-check>연결 확인</button>
+      <span class="ads-small ads-muted">구글에 로그인해 보고, 관리자 계정에 연결된 광고주 목록을 불러옵니다. 아무것도 바꾸지 않습니다.</span></div>
+    <div data-gads-check-out aria-live="polite"></div>
+  </section>`;
+  const addPanel = `<details class="panel panel-fold" id="gads-add"${accounts.length ? "" : " open"}><summary class="panel-title">구글 계정 추가</summary>
+    <p class="panel-hint">광고주의 <b>고객 ID</b>(광고 계정 오른쪽 위 10자리)와 마진율만 넣으면 됩니다. 관리자 계정(MCC)에 아직 없는 계정이면 <b>연결 초대를 자동으로 보내고</b>, 광고주가 수락하면 다음 아침 자동 실행부터 분석해 제안을 올립니다. 이미 연결된 계정은 위 <b>연결 확인</b>을 눌러 목록에서 골라 채울 수 있습니다.</p>
+    ${settingsForm(null, csrf)}</details>`;
+  const body = `<section class="dash dash-shell ads"><div class="container">
+    <div class="dash-head"><div><h1 class="dash-title">구글 광고</h1>
+      <p class="dash-sub">AI 가 매일 분석해 올린 제안을 확인하고, 승인한 것만 구글 광고에 반영합니다</p></div></div>
+    ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
+    <div class="console-grid">${SIDE}<div class="console-main">
+      ${keyPanel}
+      ${addPanel}
+      ${blocks.join("") || `<p class="empty">아직 등록한 구글 계정이 없습니다. 위 <b>구글 계정 추가</b>로 넣어 주세요.</p>`}
+      <p class="honest-line">자동으로 바꾸지 않습니다. 사람이 미리보기로 '전 → 후'를 보고 적용을 눌러야 바뀝니다.
+        구글 자동 입찰 캠페인은 입찰가 대신 목표 광고 수익률 · 예산으로 조정하고, 여러 캠페인이 함께 쓰는 예산 · 입찰 전략은 건드리지 않습니다.</p>
+    </div></div></div></section>`;
+  return html(layout({ title: "구글 광고", console: "super", user, body, csrf, head: CSS(),
+    scripts: `<script src="${assetUrl("/js/gads.js")}" defer></script>` }), 200, NOSTORE);
+}
+
+export async function superGadsAdd(ctx) {
+  const { db, form } = ctx;
+  const cid = G.digits(form.get("customer_id"));
+  if (cid.length !== 10) return back(HERE, "구글 고객 ID 는 숫자 10자리입니다 (예: 123-456-7890).", true);
+  if (await G.getAccount(db, cid)) return back(`${HERE}#g-${cid}`, "이미 등록된 계정입니다.", true);
+  const { withStoredKeys } = await import("./keys.js");
+  const login = G.digits((await withStoredKeys(ctx.env, db, db)).GOOGLE_ADS_LOGIN_CUSTOMER_ID);
+  if (login && login === cid) return back(HERE, "이 번호는 관리자 계정(MCC)입니다. 그 아래의 광고 계정 번호를 넣어 주세요.", true);
+  await G.saveAccount(db, cid, G.normalizeAccount((k) => form.get(k)));
+  const link = await G.connectClient(await withStoredKeys(ctx.env, db, db), cid)
+    .catch((e) => ({ state: "FAILED", text: `연결 초대를 보내지 못했습니다: ${G.hintOf(e)}` }));
+  await audit(ctx, "구글광고계정추가", `고객 ID ${G.dashed(cid)} · 연결 ${link.state}`);
+  return back(`${HERE}#g-${cid}`, `추가했습니다. ${link.text}`, link.state === "FAILED");
+}
+
+// [연결 초대 보내기]: 등록해 둔 계정에 관리자 계정 연결 초대를 (다시) 보낸다
+export async function superGadsInvite(ctx) {
+  const { db } = ctx;
+  const a = await G.getAccount(db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const { withStoredKeys } = await import("./keys.js");
+  const link = await G.connectClient(await withStoredKeys(ctx.env, db, db), a.customer_id)
+    .catch((e) => ({ state: "FAILED", text: `연결 초대를 보내지 못했습니다: ${G.hintOf(e)}` }));
+  await audit(ctx, "구글광고연결초대", `고객 ID ${G.dashed(a.customer_id)} · ${link.state}`);
+  return back(`${HERE}#g-${a.customer_id}`, link.text, link.state === "FAILED" || link.state === "SKIPPED");
+}
+
+export async function superGadsSave(ctx) {
+  const { db, form, params } = ctx;
+  const a = await G.getAccount(db, params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  await G.saveAccount(db, a.customer_id, G.normalizeAccount((k) => form.get(k), a));
+  await audit(ctx, "구글광고설정", `고객 ID ${G.dashed(a.customer_id)}`);
+  return back(`${HERE}#g-${a.customer_id}`, "저장했습니다. 다음 분석부터 반영됩니다.");
+}
+
+export async function superGadsDelete(ctx) {
+  const a = await G.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  await G.deleteAccount(ctx.db, a.customer_id);
+  await audit(ctx, "구글광고계정삭제", `고객 ID ${G.dashed(a.customer_id)}`);
+  return back(HERE, "목록에서 뺐습니다.");
+}
+
+// [연결 확인]: 로그인 · 계정 목록 · 관리자 계정 아래 광고주 (JSON). 읽기만 한다.
+export async function superGadsCheck(ctx) {
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const { withStoredKeys } = await import("./keys.js");
+  const env = await withStoredKeys(ctx.env, ctx.db, ctx.db);
+  const r = await G.checkConnection(env, ctx.db).catch((e) => ({ ok: false, steps: [{ ok: false, text: G.hintOf(e) }], children: [] }));
+  return json(r, 200, NOSTORE);
+}
+
+// 미리보기(preview=1) · 적용. 화면의 작은 스크립트(gads.js)가 부르고, 결과(JSON)로 그 줄을 바꾼다.
+export async function superGadsApply(ctx) {
+  const a = await G.getAccount(ctx.db, ctx.params.id);
+  if (!a) return json({ error: "없는 계정입니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const { withStoredKeys } = await import("./keys.js");
+  const env = await withStoredKeys(ctx.env, ctx.db, ctx.db);
+  const f = ctx.form;
+  const preview = f.get("preview") === "1";
+  const report = await G.getReport(ctx.db, a.customer_id);
+  const r = await G.applyProposal(env, ctx.db, a, { proposalId: String(f.get("proposal_id") || ""), expected: f.get("expected"), preview }, report,
+    { by: ctx.user.name || ctx.user.email || "운영사" });
+  if (r.ok && !preview) await audit(ctx, "구글광고적용", `고객 ID ${G.dashed(a.customer_id)} · ${r.label} · ${r.before} → ${r.after}`);
+  return json(r, r.error ? 400 : 200, NOSTORE);
+}
+
+export async function superGadsUndo(ctx) {
+  const a = await G.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const { withStoredKeys } = await import("./keys.js");
+  const env = await withStoredKeys(ctx.env, ctx.db, ctx.db);
+  const r = await G.undoAction(env, ctx.db, a, ctx.params.aid);
+  if (r.ok) await audit(ctx, "구글광고되돌림", `고객 ID ${G.dashed(a.customer_id)}`);
+  return back(`${HERE}#g-${a.customer_id}`, r.ok ? "되돌렸습니다." : r.error, !r.ok);
+}
+
+// 고객사 주간 요약 메일 미리보기: 매주 월요일에 나갈 메일을 지금 데이터로 그대로 그려 보여 준다 (보내지 않음).
+export async function superGadsWeekly(ctx) {
+  const a = await G.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const report = await G.getReport(ctx.db, a.customer_id);
+  if (!report) return back(`${HERE}#g-${a.customer_id}`, "아직 분석 리포트가 없어 미리 볼 수 없습니다.", true);
+  const m = await G.weeklyMail(ctx.db, a, report);
+  const to = a.report_email ? `받는 곳: ${esc(a.report_email)} · 매주 월요일 오전 10시` : "받을 이메일을 아직 넣지 않아 실제로는 보내지 않습니다.";
+  return html(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(m.subject)}</title></head>
+<body style="margin:0;background:#f5f5f7"><p style="max-width:480px;margin:16px auto 0;font:13px sans-serif;color:#515154">미리보기 · 제목: <b>${esc(m.subject)}</b><br>${to}</p>${m.html}</body></html>`, 200, NOSTORE);
+}

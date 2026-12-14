@@ -1,4 +1,4 @@
-// 공개 페이지 프리뷰 (디자인 확인용) — 점포 목록 / 점포 상세.
+// 공개 페이지 프리뷰 (디자인 확인용), 점포 목록 / 점포 상세.
 // 실제 핸들러는 D1 이 필요해서, 같은 클래스 구조의 대표 마크업을 layout() 에 얹어 CSS 를 검증합니다.
 //
 //   node scripts/preview-pages.mjs public/__biz.html detail

@@ -9,7 +9,7 @@
 // 숫자를 그대로 뒀기 때문이다. 라이브 DB 에 이미 52 가 찍혀 있어 패스트패스가
 // 곧장 돌아 나갔다.
 //
-// 눈으로는 절대 안 보이는 사고다 — 마이그레이션은 있고, 문법도 맞고, 새 DB 에서는
+// 눈으로는 절대 안 보이는 사고다, 마이그레이션은 있고, 문법도 맞고, 새 DB 에서는
 // 잘 돈다. **옛 DB 에서만** 안 돈다. 그래서 여기서는 "옛 DB 를 만들어 놓고
 // 올려 본다" 를 한다.
 import { test } from "node:test";
@@ -57,7 +57,7 @@ test("옛 DB 를 올리면 빠진 컬럼이 채워진다", async () => {
 });
 
 // ── 이 시험이 이 파일의 존재 이유다 ──────────────────────────────────────
-test("세대 숫자를 안 올려도 마이그레이션은 돈다 — 지문이 대신 잡는다", async () => {
+test("세대 숫자를 안 올려도 마이그레이션은 돈다, 지문이 대신 잡는다", async () => {
   const db = await fresh();
   for (const c of MUST_HAVE.businesses) {
     await db.prepare(`ALTER TABLE businesses DROP COLUMN ${c}`).run().catch(() => {});
@@ -69,7 +69,7 @@ test("세대 숫자를 안 올려도 마이그레이션은 돈다 — 지문이 
   await ensureSchema(db);
   const have = new Set(await colsOf(db, "businesses"));
   assert.ok(have.has("map_url"),
-    "세대 숫자만 맞으면 마이그레이션을 건너뛴다 — 라이브에서 'no such column: map_url' 이 난 그 경로다");
+    "세대 숫자만 맞으면 마이그레이션을 건너뛴다, 라이브에서 'no such column: map_url' 이 난 그 경로다");
 });
 
 test("지문까지 같으면 건너뛴다 (콜드스타트 비용을 지키기 위한 것)", async () => {
@@ -81,7 +81,7 @@ test("지문까지 같으면 건너뛴다 (콜드스타트 비용을 지키기 �
   const spy = { prepare: (sql) => { asked++; return db.prepare(sql); } };
   await ensureSchema(spy);
   // associations 존재 확인 + 버전 조회, 딱 두 번이면 된다
-  assert.ok(asked <= 3, `건너뛰지 않고 ${asked}번이나 물었다 — 콜드스타트가 느려진다`);
+  assert.ok(asked <= 3, `건너뛰지 않고 ${asked}번이나 물었다, 콜드스타트가 느려진다`);
 });
 
 test("마이그레이션 코드를 고치면 지문이 달라진다", () => {
@@ -90,7 +90,7 @@ test("마이그레이션 코드를 고치면 지문이 달라진다", () => {
   const a = schemaStamp();
   assert.ok(/^\d+\.[0-9a-z]+$/.test(a), `지문 모양이 이상하다: ${a}`);
   assert.ok(a.startsWith(SCHEMA_VERSION + "."), "세대 숫자가 앞에 붙어야 사람이 읽을 수 있다");
-  assert.notEqual(a, SCHEMA_VERSION, "지문이 안 붙었다 — 예전 그대로다");
+  assert.notEqual(a, SCHEMA_VERSION, "지문이 안 붙었다, 예전 그대로다");
 });
 
 // 마이그레이션이 막혀 있던 동안 이 동작도 함께 멈춰 있었다.
@@ -105,6 +105,6 @@ test("옛 DB 의 한글 주소는 영문으로 바뀌고, 옛 주소가 alias �
   assert.ok(/^[a-z0-9-]+$/.test(a.slug), `영문 주소로 안 바뀌었다: ${a.slug}`);
   // 이미 명함·알림톡으로 나간 옛 주소를 죽이지 않는다
   const alias = await db.prepare("SELECT association_id FROM slug_aliases WHERE slug='리스터코퍼레이션'").first();
-  assert.ok(alias, "옛 주소가 alias 로 안 남았다 — 나간 링크가 끊긴다");
+  assert.ok(alias, "옛 주소가 alias 로 안 남았다, 나간 링크가 끊긴다");
   assert.equal(alias.association_id, a.id);
 });

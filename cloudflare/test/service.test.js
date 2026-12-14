@@ -1,8 +1,8 @@
-// 홈페이지 제작 서비스 판매 사이트(/service) — 결제대행사(토스페이먼츠) 심사에서 반려된 사유가
+// 홈페이지 제작 서비스 판매 사이트(/service), 결제대행사(토스페이먼츠) 심사에서 반려된 사유가
 // 다시 들어오지 않게 지킨다:
 //   ① 바닥글 상호 · 사업장 주소가 사업자등록증과 같아야 한다
-//   ② '견적 문의' 상품은 입점 불가 — 정해진 가격이어야 한다
-//   ③ 광고 · 마케팅 업종은 입점 불가 — 그런 서비스를 소개하면 안 된다
+//   ② '견적 문의' 상품은 입점 불가, 정해진 가격이어야 한다
+//   ③ 광고 · 마케팅 업종은 입점 불가, 그런 서비스를 소개하면 안 된다
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
@@ -47,7 +47,7 @@ test("가격 · 약관 · 환불 정책이 서로 이어져 있다", async () =>
   assert.match(t, /제6조 \(환불\)/);
 });
 
-test("전용 도메인으로 들어오면 첫 화면이 이 사이트다 — 다른 도메인은 그대로", async () => {
+test("전용 도메인으로 들어오면 첫 화면이 이 사이트다, 다른 도메인은 그대로", async () => {
   assert.equal(serviceHostPath("hp.example.kr", "hp.example.kr", "/"), "/service");
   assert.equal(serviceHostPath("www.hp.example.kr", "https://hp.example.kr/", "/refund"), "/service/refund");
   assert.equal(serviceHostPath("other.kr", "hp.example.kr", "/"), null);
@@ -58,7 +58,7 @@ test("전용 도메인으로 들어오면 첫 화면이 이 사이트다 — 다
   assert.match(h, /사업장 소재지/);
 });
 
-test("가격이 정해진 금액으로 적혀 있다 — 빈칸(○○)이 없다", async () => {
+test("가격이 정해진 금액으로 적혀 있다, 빈칸(○○)이 없다", async () => {
   const env = await ready();
   const h = await (await go(env, "https://example.com/service")).text();
   assert.ok(!h.includes("○○</b>"), "가격 빈칸이 남아 있다");

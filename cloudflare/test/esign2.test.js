@@ -1,4 +1,4 @@
-// 전자계약 보강분 검증 — 거절(반려)·순차 진행·리마인더 대상·확인서
+// 전자계약 보강분 검증, 거절(반려)·순차 진행·리마인더 대상·확인서
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./shim.js";
@@ -151,7 +151,7 @@ test("만들기 화면에서 외부 상대방을 바로 지정할 수 있다", a
   const e = makeEnv();
   const B = "https://x.test";
   const a = await D.createAssociation(e.DB, { slug: "law", name: "한빛법무법인", kind: "esign" });
-  await D.addCredit(e.DB, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
+  await D.addCredit(e.DB, a.id, 100000, { memo: "시험용 잔액, 전자계약은 계약 1건 100원" });
   const pw = await hashPassword("pass1234");
   await D.createUser(e.DB, { email: "law@a.kr", passwordHash: pw.hash, salt: pw.salt, name: "김담당", role: "ADMIN", associationId: a.id });
   const f = (p, i) => worker.fetch(new Request(B + p, i), e, { waitUntil() {}, passThroughOnException() {} });
@@ -163,7 +163,7 @@ test("만들기 화면에서 외부 상대방을 바로 지정할 수 있다", a
   const jar = [seed, ...(lr.headers.getSetCookie?.() || []).map((c) => c.split(";")[0])].join("; ");
 
   const form = await (await f("/t/law/admin/documents/new?tpl=b-lease", { headers: { cookie: jar } })).text();
-  assert.match(form, /외부 상대방 — 가입하지 않은 사람/, "만들기 화면에서 바로 고를 수 있어야");
+  assert.match(form, /외부 상대방, 가입하지 않은 사람/, "만들기 화면에서 바로 고를 수 있어야");
   assert.match(form, /name="ext_phone_0"/);
   assert.ok(!/<button class="btn btn-primary btn-block" disabled>/.test(form), "사내 회원이 없어도 잠기면 안 된다");
 
@@ -180,7 +180,7 @@ test("만들기 화면에서 외부 상대방을 바로 지정할 수 있다", a
   const ext = await D.listExternalSigners(e.DB, docs[0].id);
   assert.deepEqual(ext.map((x) => x.name), ["김갑", "이을"], "두 상대방이 서명자로 등록돼야");
 
-  // 서식의 서명 자리가 각 상대방에게 붙어야 한다 — 안 붙으면 아무도 채울 수 없는 칸이 된다
+  // 서식의 서명 자리가 각 상대방에게 붙어야 한다, 안 붙으면 아무도 채울 수 없는 칸이 된다
   const fields = await D.listFields(e.DB, docs[0].id);
   assert.ok(fields.length, "서식 필드가 복사돼야");
   const owners = new Set(fields.map((f2) => f2.assignee).filter(Boolean));
@@ -193,7 +193,7 @@ test("외부 상대방을 골랐는데 연락처가 없으면 만들지 않는�
   const e = makeEnv();
   const B = "https://x.test";
   const a = await D.createAssociation(e.DB, { slug: "law2", name: "두빛", kind: "esign" });
-  await D.addCredit(e.DB, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
+  await D.addCredit(e.DB, a.id, 100000, { memo: "시험용 잔액, 전자계약은 계약 1건 100원" });
   const pw = await hashPassword("pass1234");
   await D.createUser(e.DB, { email: "l2@a.kr", passwordHash: pw.hash, salt: pw.salt, name: "담당", role: "ADMIN", associationId: a.id });
   const f = (p, i) => worker.fetch(new Request(B + p, i), e, { waitUntil() {}, passThroughOnException() {} });

@@ -51,7 +51,7 @@ const loginAs = async (env, slug, email, pw) => {
   await post(env, j, `/t/${slug}/login`, { _csrf: t, login: email, password: pw });
   return j;
 };
-// 그 비밀번호로 실제로 들어와지는지 — 화면 안내가 아니라 로그인으로 확인한다
+// 그 비밀번호로 실제로 들어와지는지, 화면 안내가 아니라 로그인으로 확인한다
 async function canLogin(env, slug, email, pw) {
   const j = jar();
   const t = (/name="_csrf" value="([^"]+)"/.exec(await (await get(env, j, `/t/${slug}/login`)).text()) || [])[1];
@@ -90,7 +90,7 @@ test("직접 정한 값은 안내에 다시 적지 않는다 (주소창·방문�
   assert.ok(!loc.includes("hunter2hunter2"), `비밀번호가 주소에 실렸다: ${loc}`);
 });
 
-test("8자 미만은 막는다 — 그리고 비밀번호는 그대로다", async () => {
+test("8자 미만은 막는다, 그리고 비밀번호는 그대로다", async () => {
   const env = makeEnv({}); const { staff } = await seed(env);
   const j = await loginAs(env, "bb", "boss@bb.kr", "admin1234");
   const t = await csrfOf(env, j, "/t/bb/admin");
@@ -117,7 +117,7 @@ test("사장님(MERCHANT)은 남의 비밀번호를 바꿀 수 없다", async ()
   assert.ok(await canLogin(env, "bb", "chong@bb.kr", "start1234"), "사장님이 총무 비밀번호를 바꿨다");
 });
 
-test("본인 비밀번호는 여기서 못 바꾼다 — 계정 설정으로 보낸다", async () => {
+test("본인 비밀번호는 여기서 못 바꾼다, 계정 설정으로 보낸다", async () => {
   const env = makeEnv({}); const { boss } = await seed(env);
   const j = await loginAs(env, "bb", "boss@bb.kr", "admin1234");
   const t = await csrfOf(env, j, "/t/bb/admin");

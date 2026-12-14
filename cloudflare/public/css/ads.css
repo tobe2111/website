@@ -1,5 +1,5 @@
 /* 광고 리포트 화면 전용 (/ads · /ads/tool · /ads/r/:token · /super/ads).
-   app.css 6천 줄과 섞지 않으려고 따로 둔다 — 이 파일만 고치면 다른 화면은 한 줄도 안 바뀐다.
+   app.css 6천 줄과 섞지 않으려고 따로 둔다, 이 파일만 고치면 다른 화면은 한 줄도 안 바뀐다.
    색 · 둥글기 · 그림자는 app.css 의 변수를 그대로 빌려 쓰고, 변수가 없을 때를 위해 평범한 값을 함께 적는다.
    모든 규칙은 .ads 또는 .ads- 로 시작해 다른 화면으로 새지 않는다. */
 
@@ -34,7 +34,7 @@
 /* ---------- 도구 · 대시보드 공통 ---------- */
 .ads-app{padding:clamp(20px,4vw,36px) 0 48px;background:var(--bg-alt,#f3f6f3)}
 .ads-app .container{display:grid;gap:18px}
-/* 격자 칸은 기본으로 안의 표 너비만큼 넓어진다 — 표가 많은 칸(문의 목록 · 주간 성적표)이 휴대폰 화면을 밀지 않게 */
+/* 격자 칸은 기본으로 안의 표 너비만큼 넓어진다, 표가 많은 칸(문의 목록 · 주간 성적표)이 휴대폰 화면을 밀지 않게 */
 .ads-app .container>*{min-width:0}
 .ads-panel{background:var(--surface,#fff);border:1px solid var(--ads-line);border-radius:var(--r-xl,14px);padding:clamp(16px,3vw,24px);box-shadow:var(--sh-1,none);min-width:0}
 .ads-sub{margin:6px 0 0;color:var(--ads-muted);font-size:.93rem;line-height:1.6}
@@ -167,7 +167,7 @@
 .ads-alert.is-warn{border-color:#fcd34d;background:#fffbeb;color:#78350f}
 .ads-alert.is-info{border-color:#93c5fd;background:#eff6ff;color:#1e3a8a}
 
-/* 쿠팡 보고서 올리기 — 파일 칸은 단추 모양 라벨 안에 숨긴다 */
+/* 쿠팡 보고서 올리기, 파일 칸은 단추 모양 라벨 안에 숨긴다 */
 .ads-file{position:relative;overflow:hidden;cursor:pointer}
 .ads-file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .ads-file:focus-within{box-shadow:0 0 0 3px var(--brand-ring,rgba(31,108,255,.42))}
@@ -195,7 +195,7 @@
 .ads-delta-up{color:#15803d;font-weight:700}
 .ads-delta-down{color:#b91c1c;font-weight:700}
 
-/* 월말 보고서 — 화면에서도 종이처럼, 인쇄하면 A4 */
+/* 월말 보고서, 화면에서도 종이처럼, 인쇄하면 A4 */
 .ads-print{background:var(--bg-alt,#f3f6f3);padding:24px 0 48px}
 .ads-print .container{max-width:860px;background:#fff;padding:32px;border:1px solid var(--ads-line);border-radius:var(--r-lg,10px)}
 .ads-print-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 20px}
@@ -274,7 +274,7 @@
 .ads-setup-row.is-todo{background:#fff7e6}
 .ads-setup-row p{margin:2px 0 0}
 .ads-setup-ico{flex:0 0 auto;line-height:1.5}
-/* 최근 문의 — 휴대폰에서도 '계약됨' 단추가 가려지지 않게 표 대신 줄 목록 */
+/* 최근 문의, 휴대폰에서도 '계약됨' 단추가 가려지지 않게 표 대신 줄 목록 */
 .ads-leads{list-style:none;margin:8px 0 0;padding:0}
 .ads-leads li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 0;border-top:1px solid var(--ads-line)}
 .ads-lead-main{flex:1 1 220px;min-width:0}
@@ -282,10 +282,10 @@
 .ads-lead-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 
 /* =====================================================================
-   유어팀 기업형 디자인 — ur-team.com(hp.css)과 같은 말투로 맞춤
+   유어팀 기업형 디자인, ur-team.com(hp.css)과 같은 말투로 맞춤
    원칙: 흰 바탕 · 강조색은 브랜드 파랑 하나 · 모서리 4px 이하 · 그림자 없음 ·
          칸 나눔은 색 상자 대신 가는 선과 여백 · 굵기는 600 까지
-   위의 규칙을 지우지 않고 맨 끝에서 덮는다 — 되돌릴 때 이 덩어리만 지우면 된다.
+   위의 규칙을 지우지 않고 맨 끝에서 덮는다, 되돌릴 때 이 덩어리만 지우면 된다.
    ===================================================================== */
 .ads{--ads-ink:#0f1216;--ads-ink2:#353b44;--ads-muted:#646b75;--ads-line:#dfe3e8;--ads-line2:#c9ced6;--ads-bg2:#f4f5f7;
   --ads-accent:#1747e6;--ads-accent-ink:#0f36b8;--ads-tint:#eef2fd;--ads-r:4px;--ads-up:#0b7a3b;--ads-down:#c0262d;--ads-warn:#9a5b00;
@@ -312,7 +312,7 @@
 .ads-card b,.ads-client-name{font-weight:600}
 .ads-print-title,.ads-saved-total{font-weight:600}
 
-/* 숫자 카드 — 큰 숫자는 굵기 600, 이름표는 연하게 */
+/* 숫자 카드, 큰 숫자는 굵기 600, 이름표는 연하게 */
 .ads-kpis{gap:0;border:1px solid var(--ads-line);border-radius:var(--ads-r);background:#fff}
 .ads-kpi{border:0;border-radius:0;border-left:1px solid var(--ads-line);padding:16px 18px;background:transparent}
 .ads-kpi:first-child{border-left:0}
@@ -335,12 +335,12 @@
 .ads-drop{border:1px dashed var(--ads-line2)}
 .ads-drop:hover,.ads-drop.is-over{border-color:var(--ads-accent);background:var(--ads-tint)}
 
-/* 이름표 · 판단 표시 — 작은 네모, 굵기 600 */
+/* 이름표 · 판단 표시, 작은 네모, 굵기 600 */
 .ads-tag{border-radius:2px;font-weight:500;background:var(--ads-bg2);color:var(--ads-ink2)}
 .ads-tag.is-new{background:#e9f5ee;color:var(--ads-up)}
 .ads-v{border-radius:2px;font-weight:600}
 
-/* 탭 — 상자 대신 밑줄 */
+/* 탭, 상자 대신 밑줄 */
 .ads-tabs{background:transparent;border:0;border-bottom:1px solid var(--ads-line);border-radius:0;padding:0;gap:4px}
 .ads-tab{border-radius:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:12px 16px;font-weight:500;color:var(--ads-muted)}
 .ads-tab.on{background:transparent;color:var(--ads-ink);border-bottom-color:var(--ads-accent);font-weight:600}
@@ -348,7 +348,7 @@
 .ads-ptab{border-radius:2px;font-weight:500}
 .ads-ptab.on{background:var(--ads-ink);color:#fff;box-shadow:none}
 
-/* 경고 · 안내 — 색 상자 대신 흰 바탕 + 왼쪽 색 선 */
+/* 경고 · 안내, 색 상자 대신 흰 바탕 + 왼쪽 색 선 */
 .ads-alert{background:#fff;border:1px solid var(--ads-line);border-left:3px solid var(--ads-down);border-radius:var(--ads-r);color:var(--ads-ink)}
 .ads-alert b{color:var(--ads-down);font-weight:600}
 .ads-alert p{color:var(--ads-ink2)}
@@ -361,7 +361,7 @@
 .ads-today{background:#fff;border:1px solid var(--ads-line);border-left:3px solid #d08a00}
 .ads-issued{background:#fff;border:1px solid var(--ads-line);border-left:3px solid #d08a00}
 
-/* 세팅 점검표 — 노란 상자 대신 줄 목록 */
+/* 세팅 점검표, 노란 상자 대신 줄 목록 */
 .ads-setup{gap:0;border-top:1px solid var(--ads-line)}
 .ads-setup-row,.ads-setup-row.is-todo{background:transparent;border-radius:0;border-bottom:1px solid var(--ads-line);padding:12px 2px}
 .ads-setup-row b{font-weight:600}
@@ -371,7 +371,7 @@
 .ads-table .ads-name{font-weight:500}
 .ads-table tbody tr:hover{background:var(--ads-bg2)}
 
-/* 더 아낄 수 있는 곳 · 추천 카드 — 상자 대신 위쪽 선 */
+/* 더 아낄 수 있는 곳 · 추천 카드, 상자 대신 위쪽 선 */
 .ads-insights{gap:0 24px}
 .ads-insights .ads-card{border:0;border-top:1px solid var(--ads-line);border-radius:0;padding:16px 0 18px;background:transparent}
 .ads-sug,.ads-unit,.ads-answer{background:var(--ads-bg2)}
@@ -398,13 +398,13 @@
 .ads-agree input{width:20px;height:20px;margin-top:3px;flex:0 0 auto}
 .ads-agree b{display:block;font-weight:600;margin-bottom:4px}
 .ads-setform .ads-actions{padding-top:20px;border-top:1px solid var(--ads-line);margin-top:0}
-/* 월간 보고서 — 휴대폰에서 표가 화면을 밀지 않게 */
+/* 월간 보고서, 휴대폰에서 표가 화면을 밀지 않게 */
 @media (max-width:600px){
   .ads-print .container{padding:20px 14px}
   .ads-print .ads-table{font-size:.78rem}
   .ads-print .ads-table th,.ads-print .ads-table td{padding:8px 4px;white-space:normal}
 }
-/* 지금 할 일 · 접어 둔 자세히 칸 — 리포트를 열면 핵심만 먼저 */
+/* 지금 할 일 · 접어 둔 자세히 칸, 리포트를 열면 핵심만 먼저 */
 .ads-todo{list-style:none;margin:6px 0 4px;padding:0;display:grid;gap:0;border-top:1px solid var(--ads-line)}
 .ads-todo li{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--ads-line)}
 .ads-todo b{font-weight:600}
@@ -427,7 +427,7 @@
 .ads-fold-body{display:grid;gap:0;padding:0;border-top:1px solid var(--ads-line)}
 .ads-fold-body>.ads-panel{border:0;border-bottom:1px solid var(--ads-line);border-radius:0}
 .ads-fold-body>.ads-panel:last-child{border-bottom:0}
-/* 운영 콘솔 — 빠른 시작 (여러 고객의 메일 · 마진 · 발송을 한 번에) */
+/* 운영 콘솔, 빠른 시작 (여러 고객의 메일 · 마진 · 발송을 한 번에) */
 .ads-quick{display:grid;gap:0;margin-top:10px}
 .ads-quick-head,.ads-quick-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.6fr) 6.5rem 5rem;gap:10px;align-items:center}
 .ads-quick-head{font-size:12px;color:var(--ads-muted);padding:0 0 6px;border-bottom:1px solid var(--ads-line)}
@@ -440,13 +440,13 @@
 @media (max-width:640px){.ads-quick-head{display:none}.ads-quick-row{grid-template-columns:1fr 6rem;grid-template-areas:"n n" "e e" "m o"}.ads-quick-name{grid-area:n}.ads-quick-row>label:nth-of-type(1){grid-area:e}.ads-quick-row>label:nth-of-type(2){grid-area:m}.ads-quick-row>label:nth-of-type(3){grid-area:o}}
 .ads-quick .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-/* 월간 보고서 — 운영 전후 비교 한 덩어리 */
+/* 월간 보고서, 운영 전후 비교 한 덩어리 */
 .ads-proof{background:var(--ads-tint);border-radius:4px;padding:16px 18px}
 .ads-proof ul{margin:6px 0 0;padding-left:18px}
 .ads-proof li{font-size:15px;font-weight:600;color:var(--ads-accent-ink);line-height:1.8}
 .brand-product-logo{display:block;height:20px;width:auto;flex:none}
 .ads-margin-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.ads-margin-form input{width:5.5em;padding:4px 6px;border:1px solid var(--ads-line2,#c9ced6);border-radius:3px;font:inherit}
-/* 지금 할 일 — 보고서식 목록 (장식 대신 숫자 · 줄 간격 · 가는 선) */
+/* 지금 할 일, 보고서식 목록 (장식 대신 숫자 · 줄 간격 · 가는 선) */
 .ads-plan-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
 .ads-plan-sum{font-size:13px;color:var(--ads-muted,#646b75)}.ads-plan-sum b{color:var(--ads-ink,#0f1216);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
 .ads-plans{list-style:none;margin:14px 0 6px;padding:0;border-top:1px solid var(--ads-ink,#0f1216)}
@@ -463,7 +463,7 @@
 .ads-plan .ads-plan-dl dt{font-weight:500;color:var(--ads-muted,#646b75)}
 .ads-plan .ads-apply-row{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 @media (max-width:560px){.ads-plan{grid-template-columns:28px 1fr}.ads-plan-eff{font-size:13.5px}}
-/* AI 코멘트 — 문단 · 목록, 상자 없이 */
+/* AI 코멘트, 문단 · 목록, 상자 없이 */
 .ads-cm{font-size:14.5px;line-height:1.75;color:var(--ads-ink,#0f1216)}
 .ads-cm-lead{font-size:15.5px;font-weight:500;margin:2px 0 12px;line-height:1.65}
 .ads-cm-p{margin:6px 0}
@@ -478,27 +478,27 @@
 .ads-steps-sm{margin:4px 0 6px;padding-left:1.3em;line-height:1.7}
 
 /* =====================================================================
-   리포트 다듬기 — 머리(짙은 띠) · 숫자 카드 · 칸 간격 · 그래프 범례
+   리포트 다듬기, 머리(짙은 띠) · 숫자 카드 · 칸 간격 · 그래프 범례
    맨 끝에서 덮는다. 되돌릴 때는 이 덩어리만 지우면 된다.
    ===================================================================== */
 .ads-app{background:#f3f4f6}
 .ads-app .container{max-width:1120px;gap:20px}
 .ads-app .ads-panel,.ads-app .ads-fold,.ads-app .ads-kpis{border-color:#e4e7ec;border-radius:8px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
-/* 예시 안내 — 얇은 띠로 */
+/* 예시 안내, 얇은 띠로 */
 .ads-demobar{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 24px;padding:16px 22px;background:#fff;border-style:dashed}
 .ads-demobar .ads-eyebrow{grid-column:1;margin:0;font-size:12.5px}
 .ads-demobar .ads-h2{grid-column:1;margin:0;font-size:17px}
 .ads-demobar .ads-sub{grid-column:1;margin:0;font-size:13px}
 .ads-demobar .ads-actions{grid-column:2;grid-row:1/4;margin:0}
 @media (max-width:760px){.ads-demobar{grid-template-columns:1fr}.ads-demobar .ads-actions{grid-column:1;grid-row:auto;margin-top:8px}}
-/* 리포트 머리 — 짙은 띠 + 흰 글씨 */
+/* 리포트 머리, 짙은 띠 + 흰 글씨 */
 .ads-headpanel{background:#0f1216;border-color:#0f1216;color:#fff;padding:clamp(22px,3.2vw,34px) clamp(20px,3.2vw,36px)}
 .ads-headpanel .ads-eyebrow{color:#8fb0ff;font-size:13px;margin-bottom:10px}
 .ads-headpanel .ads-h2{color:#fff;font-size:clamp(1.45rem,3vw,2rem);letter-spacing:-.035em;margin:0 0 10px}
 .ads-headpanel .ads-muted{color:#a4abb6}
 .ads-headpanel .ads-tag{background:rgba(255,255,255,.1);color:#dfe5ee}
 .ads-headpanel .ads-reporthead{align-items:flex-end}
-/* 숫자 카드 — 머리 바로 아래 한 줄 */
+/* 숫자 카드, 머리 바로 아래 한 줄 */
 .ads-app .ads-kpis{background:#fff;overflow:hidden}
 .ads-app .ads-kpi{padding:20px 22px 18px}
 .ads-app .ads-kpi-k{font-size:12.5px;color:#6b7280}
@@ -508,7 +508,7 @@
 .ads-app .ads-panel>.ads-h3,.ads-app .ads-panel .ads-plan-top .ads-h3{font-size:1.12rem;letter-spacing:-.025em}
 .ads-app .ads-fold>summary{padding:20px 24px}
 .ads-app .ads-fold>summary b{font-size:1.06rem;letter-spacing:-.02em}
-/* 그래프 범례 · 도넛 — 이름은 왼쪽, 숫자는 오른쪽 한 줄 */
+/* 그래프 범례 · 도넛, 이름은 왼쪽, 숫자는 오른쪽 한 줄 */
 .ads-donut .ads-legend li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0 6px;white-space:nowrap}
 .ads-donut .ads-legend li i{margin:0}
 .ads-donut .ads-legend b{float:none;margin:0;text-align:right}
@@ -516,7 +516,7 @@
 @media (max-width:860px){.ads-donut{grid-template-columns:130px 1fr}}
 
 /* =====================================================================
-   리포트 시안 A — 한 장 요약 (결론 한 문장 · 손익분기 막대 · 추세선 카드 · 할 일 카드 · 짙은 AI 칸)
+   리포트 시안 A, 한 장 요약 (결론 한 문장 · 손익분기 막대 · 추세선 카드 · 할 일 카드 · 짙은 AI 칸)
    맨 끝에서 덮는다. 되돌릴 때는 이 덩어리만 지우면 된다.
    ===================================================================== */
 .ads-app{background:#f5f6f8}
@@ -549,7 +549,7 @@
 .ads-gauge-big .ads-warn{color:#9a4d00}
 .ads-gauge-sum .ads-gauge-big b{color:#1747e6}
 @media (max-width:860px){.ads-hero2{grid-template-columns:1fr}}
-/* 숫자 카드 — 따로 떨어진 카드 + 작은 추세선 */
+/* 숫자 카드, 따로 떨어진 카드 + 작은 추세선 */
 .ads-app .ads-kpis{gap:12px;border:0;background:transparent;overflow:visible}
 .ads-app .ads-kpi{border:1px solid #e6e8ec;background:#fff;padding:18px 20px}
 .ads-app .ads-kpi:first-child{border-left:1px solid #e6e8ec}
@@ -571,7 +571,7 @@
 .ads-plan-bar{display:block;height:4px;margin-top:12px;border-radius:9px;background:#f1f2f4;overflow:hidden}
 .ads-plan-bar i{display:block;height:100%;border-radius:9px;background:#1747e6}
 .ads-app .ads-plan .ads-plan-dl{font-size:12.5px}
-/* AI 코멘트 — 짙은 칸 */
+/* AI 코멘트, 짙은 칸 */
 .ads-aipanel{background:#0f1216;border-color:#0f1216;color:#d1d5db}
 .ads-ai-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px}
 .ads-aipanel .ads-h3{color:#fff;margin:0}
@@ -585,7 +585,7 @@
 .ads-aipanel .ads-saving{background:rgba(23,71,230,.22);color:#c7d6ff}
 
 /* =====================================================================
-   전환 추적 설치 안내 (/ads/guide/tracking) — 방법 고르기 카드 · 번호 단계 · 맡기기 띠
+   전환 추적 설치 안내 (/ads/guide/tracking), 방법 고르기 카드 · 번호 단계 · 맡기기 띠
    ===================================================================== */
 .tg .container{max-width:980px;gap:22px}
 .tg-hero{padding:clamp(28px,4vw,44px) clamp(22px,4vw,44px);background:#0f1216;color:#e5e7eb;border-radius:14px}
@@ -625,3 +625,149 @@
 @media (max-width:860px){.tg-pick{grid-template-columns:1fr 1fr}.tg-notes{grid-template-columns:1fr}}
 @media (max-width:560px){.tg-pick{grid-template-columns:1fr}.tg-ba{grid-template-columns:1fr}.tg-ba i{transform:rotate(90deg);justify-self:center}}
 .ads-track-cta{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+
+/* ---------- 소개 화면 (/ads) 다듬기, .adl 안에서만 ---------- */
+.adl .adl-w{max-width:1040px}
+.adl-hero{padding:clamp(40px,7vw,88px) 0 clamp(32px,5vw,64px);background:linear-gradient(180deg,var(--bg-alt,#f3f6f3),var(--surface,#fff));border-bottom:1px solid var(--ads-line)}
+.adl-hero-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(24px,4vw,56px);align-items:center;max-width:1040px}
+.adl-intro{margin:16px 0 0;max-width:56ch;font-size:clamp(1rem,1.9vw,1.1rem);line-height:1.75;color:var(--ink-soft,#4a524c)}
+.adl-peek{display:grid;gap:10px;padding:22px 22px 18px;border-radius:16px;background:var(--surface,#fff);border:1px solid var(--ads-line);box-shadow:0 18px 40px -18px rgba(22,26,23,.28),0 2px 6px rgba(22,26,23,.06);color:var(--ink,#161a17);text-decoration:none;transition:transform .2s ease,box-shadow .2s ease}
+.adl-peek:hover{transform:translateY(-3px);box-shadow:0 24px 48px -18px rgba(22,26,23,.32),0 2px 6px rgba(22,26,23,.06)}
+.adl-peek:focus-visible{outline:3px solid var(--brand-300,#a6c2ff);outline-offset:3px}
+.adl-peek-tag{justify-self:start;font-size:.78rem;font-weight:700;color:var(--brand-text,#1f6cff);background:var(--brand-tint,#edf2ff);padding:4px 10px;border-radius:999px}
+.adl-peek-big{font-size:1.12rem;font-weight:800;line-height:1.45;letter-spacing:-.02em}
+.adl-peek-big em{font-style:normal;color:var(--brand-text,#1f6cff)}
+.adl-peek-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--ads-line);font-size:.92rem;color:var(--ads-muted)}
+.adl-peek-row b{color:var(--ink,#161a17)}
+.adl-peek-row b.ads-down{color:var(--ads-down)}
+.adl-peek-todo{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;background:var(--bg-alt,#f3f6f3);font-size:.9rem;font-weight:600}
+.adl-peek-todo em{margin-left:auto;font-style:normal;font-weight:700;color:var(--ads-up);white-space:nowrap}
+.adl-dot{width:8px;height:8px;border-radius:50%;flex:none}
+.adl-dot-r{background:#dc2626}.adl-dot-y{background:#d97706}.adl-dot-b{background:#2563eb}
+.adl-peek-more{font-size:.86rem;font-weight:700;color:var(--brand-text,#1f6cff);text-align:right}
+.adl-strip{border-bottom:1px solid var(--ads-line);background:var(--surface,#fff)}
+.adl-strip-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 40px;padding-top:16px;padding-bottom:16px;max-width:1040px;font-size:.95rem;color:var(--ink-soft,#4a524c)}
+.adl-strip-row b{color:var(--ink,#161a17)}
+.adl-why{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:6px}
+.adl-why>div{padding:16px 18px;border-radius:12px;border:1px solid var(--ads-line);background:var(--surface,#fff)}
+.adl-why b{display:block;margin-bottom:6px;color:var(--ink,#161a17)}
+.adl-why p{margin:0;font-size:.93rem;line-height:1.65;color:var(--ink-soft,#4a524c)}
+.adl-feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.adl-feat{padding:20px 22px;border-radius:14px;background:var(--surface,#fff);border:1px solid var(--ads-line);box-shadow:var(--sh-1,none)}
+.adl-feat b{display:block;margin:12px 0 6px;font-size:1.03rem;color:var(--ink,#161a17)}
+.adl-feat p{margin:0;font-size:.94rem;line-height:1.65;color:var(--ink-soft,#4a524c)}
+.adl-ico{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--brand-tint,#edf2ff);color:var(--brand-text,#1f6cff)}
+.adl-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;counter-reset:adl}
+.adl-steps li{position:relative;padding:18px 20px 18px 64px;border-radius:14px;border:1px solid var(--ads-line);background:var(--surface,#fff);counter-increment:adl}
+.adl-steps li::before{content:counter(adl);position:absolute;left:18px;top:18px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--brand,#1f6cff)}
+.adl-steps b{display:block;margin-bottom:4px;color:var(--ink,#161a17)}
+.adl-steps p{margin:0;font-size:.94rem;line-height:1.65;color:var(--ink-soft,#4a524c)}
+.adl-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px;padding:clamp(20px,3vw,32px);border-radius:16px;background:var(--brand-tint,#edf2ff)}
+.adl-cta h2{margin-top:0}
+.adl-cta p{margin:6px 0 0;color:var(--ink-soft,#4a524c)}
+@media (max-width:900px){
+  .adl-hero-grid{grid-template-columns:1fr}
+  .adl-why{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .adl-feats,.adl-steps{grid-template-columns:1fr}
+}
+@media (max-width:520px){
+  .adl-why{grid-template-columns:1fr}
+  .adl-strip-row{justify-content:flex-start;gap:6px 18px}
+}
+@media (prefers-reduced-motion:reduce){.adl-peek{transition:none}.adl-peek:hover{transform:none}}
+
+/* ---------- 운영 콘솔 (/super/ads) 다듬기 ---------- */
+/* 숫자 카드: '3 / 곳'처럼 단위가 다음 줄로 떨어지지 않게 숫자 바로 옆에 작게 */
+.ads .kpi .ads-kpi-unit{margin-left:3px;font-size:.55em;font-weight:600;color:var(--ads-muted)}
+/* 현황판: 표시 배지가 '손해 / 중'처럼 세로로 쪼개지지 않게, 고객 이름 칸은 너무 좁아지지 않게 */
+.ads .ads-board .badge,.ads .ads-today .badge{white-space:nowrap}
+.ads .ads-board td:first-child{min-width:9.5em}
+.ads .ads-board td{vertical-align:top}
+@media (max-width:640px){
+  .ads .kpi .kpi-v{font-size:1.5rem}
+  .ads .ads-board{font-size:.9rem}
+}
+
+/* ---------- 고객 설정 · 대시보드 다듬기 ---------- */
+/* 운영 방식: 고른 칸을 파란 테두리로 (지원 안 하는 브라우저는 그대로) */
+.ads .ads-agree{transition:border-color .15s ease,background-color .15s ease}
+.ads .ads-agree:has(input:checked){border-color:var(--brand,#1f6cff);background:var(--brand-tint,#edf2ff);box-shadow:0 0 0 1px var(--brand,#1f6cff) inset}
+/* 마진율 상자의 '자동 운영도 켜기': 체크박스가 글과 떨어져 보이지 않게 */
+.ads .ads-margin-form label.ads-small{display:flex;gap:8px;align-items:flex-start}
+.ads .ads-margin-form input[type=checkbox]{width:auto;flex:none;margin:3px 0 0}
+@media (prefers-reduced-motion:reduce){.ads .ads-agree{transition:none}}
+
+/* ---------- 운영 콘솔 고객 카드 (한눈에) ---------- */
+.ads .ads-client{padding:16px 18px;border-radius:14px}
+.ads .ads-client-head{align-items:flex-start;margin-bottom:12px}
+.ads .ads-client-id{min-width:0}
+.ads .ads-client-name{font-size:1.08rem;letter-spacing:-.01em}
+.ads .ads-client-tags{display:inline-flex;flex-wrap:wrap;gap:4px;vertical-align:middle}
+.ads .ads-client-tags .badge{white-space:nowrap}
+.ads .ads-client-head .ads-managed{margin-left:auto}
+.ads .ads-client-last{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:stretch;margin:0 0 12px}
+.ads .ads-client-last>.ads-muted{grid-column:1 / -1}
+.ads .ads-cm{display:grid;gap:2px;padding:9px 12px;border-radius:10px;background:var(--bg-alt,#f3f6f3);font-size:.8rem;color:var(--ads-muted)}
+.ads .ads-client.is-on .ads-cm{background:var(--bg-alt,#f3f6f3)}
+.ads .ads-cm b{font-size:1.02rem;color:var(--ink,#161a17);font-variant-numeric:tabular-nums}
+.ads .ads-cm b.ads-up{color:var(--ads-up)}.ads .ads-cm b.ads-down{color:var(--ads-down)}
+.ads .ads-cm-at{display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:4px;font-size:.8rem;white-space:nowrap}
+.ads .ads-ready{display:grid;grid-template-columns:auto 90px 1fr;align-items:center;gap:6px 10px;padding:8px 12px;border-radius:10px;background:var(--brand-tint,#edf2ff)}
+.ads .ads-ready.is-done{background:#ecfdf3}
+.ads .ads-ready-bar{height:6px;border-radius:999px;background:rgba(31,108,255,.15);overflow:hidden}
+.ads .ads-ready-bar i{display:block;height:100%;background:var(--brand,#1f6cff);border-radius:inherit}
+.ads .ads-ready.is-done .ads-ready-bar i{background:var(--ads-up)}
+.ads .ads-reg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.ads .ads-reg-k{font-weight:700;color:var(--ink-soft,#4a524c)}
+.ads .ads-reg .ads-muted{display:none}
+.ads .ads-risks{display:grid;gap:2px;margin-top:6px}
+@media (max-width:640px){
+  .ads .ads-client-last{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ads .ads-cm-at{grid-column:1 / -1;flex-direction:row;justify-content:flex-start}
+  .ads .ads-ready{grid-template-columns:auto 1fr}
+  .ads .ads-ready-txt{grid-column:1 / -1}
+}
+
+/* ---------- 무료 분석 도구 (/ads/tool) 첫 화면 안내, 결과가 나오면 숨김 ---------- */
+.ads .ads-drop{padding:40px 18px}
+.adt-drop-ico{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--brand-tint,#edf2ff);color:var(--brand-text,#1f6cff);margin-bottom:6px}
+.adt-intro{display:grid;gap:18px;margin:6px 0 24px}
+#resultArea:not(.ads-hide) ~ .adt-intro{display:none}
+.adt-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;counter-reset:adt}
+.adt-steps li{position:relative;display:grid;gap:4px;padding:18px 18px 18px 60px;border-radius:14px;background:var(--surface,#fff);border:1px solid var(--ads-line);counter-increment:adt}
+.adt-steps li::before{content:counter(adt);position:absolute;left:16px;top:18px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--brand,#1f6cff)}
+.adt-steps b{color:var(--ink,#161a17)}
+.adt-steps span{font-size:.92rem;line-height:1.6;color:var(--ink-soft,#4a524c)}
+.adt-gets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.adt-gets>div{padding:16px 18px;border-radius:14px;background:var(--brand-tint,#edf2ff)}
+.adt-gets b{display:block;margin-bottom:4px;color:var(--ink,#161a17)}
+.adt-gets p{margin:0;font-size:.92rem;line-height:1.6;color:var(--ink-soft,#4a524c)}
+@media (max-width:760px){.adt-steps,.adt-gets{grid-template-columns:1fr}}
+
+/* 월말 보고서: 좋고 나쁨이 아닌 변화(광고비)는 색 없이 */
+.ads .ads-delta-flat{color:var(--ink-soft,#4a524c);font-weight:700}
+
+/* ---------- 고객 대시보드 '바로 가기' 줄 (휴대폰에서 긴 화면) ---------- */
+.ads .ads-jump{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 12px;padding:8px 2px;background:var(--bg-alt,#f3f6f3)}
+.ads .ads-jump::-webkit-scrollbar{display:none}
+.ads .ads-jump a{flex:none;padding:7px 13px;border-radius:999px;border:1px solid var(--ads-line);background:var(--surface,#fff);font-size:.86rem;font-weight:600;color:var(--ink,#161a17);text-decoration:none;white-space:nowrap;min-height:36px;display:inline-flex;align-items:center}
+.ads .ads-jump a:hover,.ads .ads-jump a:focus-visible{border-color:var(--brand,#1f6cff);color:var(--brand-text,#1f6cff)}
+.ads .ads-anchor{display:block;position:relative;top:-64px;visibility:hidden}
+@media (min-width:900px){.ads .ads-jump{position:static}}
+
+/* ---------- 운영사 콘솔 → 구글 광고 (gadsPages.js · js/gads.js) ---------- */
+.ads .ads-err{color:#b91c1c;display:block;margin-bottom:4px}
+.ads [data-gads-state]{min-width:9rem}
+.ads [data-gads-state] .btn{margin-top:4px}
+.ads .ads-alarm{border-left:4px solid #b91c1c}
+.ads [data-gads-check-out] ul{list-style:none;padding:0;margin:8px 0}
+.ads [data-gads-check-out] li{margin:2px 0}
+.ads .gads-ok{color:#15803d}
+.ads .gads-pick td{vertical-align:middle}
+.ads .gads-bulk{gap:10px;flex-wrap:wrap;margin:6px 0}
+.ads .gads-pickcell{width:2rem;text-align:center}
+.ads .gads-pickcell input{width:18px;height:18px}
+.ads .ads-table .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* 모든 매체 한눈에 (channelsPage.js): 손해는 빨강, 이익은 초록. 흰 배경 위 4.5:1 넘는 색 */
+.ads .ch-loss{color:#b42318}
+.ads .ch-gain{color:#067647}

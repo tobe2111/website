@@ -1,9 +1,9 @@
-// 계약서 작성기 — 규칙을 버튼이 대신 써 준다.
+// 계약서 작성기, 규칙을 버튼이 대신 써 준다.
 //
 // 계약서에는 규칙이 있다(조·항·호·목적물 표시·말미 문구). 그 규칙을 아는 사람만
 // 제대로 된 계약서를 쓸 수 있었고, 모르는 사람은 줄글을 넣고 줄글을 받았다.
 //
-// 저장되는 건 여전히 평문이다. 자유 편집기(굵게·표·글꼴)를 넣지 않은 이유가 이것이다 —
+// 저장되는 건 여전히 평문이다. 자유 편집기(굵게·표·글꼴)를 넣지 않은 이유가 이것이다,
 // 지면 줄바꿈이 흔들리면 그 위에 놓은 서명 자리가 어긋난다.
 (function () {
   "use strict";
@@ -66,7 +66,7 @@
   function insert(kind) {
     // 단추는 **글을 지우지 않는다**. 방금 넣은 자리표시어(제목 등)가 잡혀 있을 때
     // 다른 단추를 누르면 그것을 덮어써서 "제1조 (" 만 남는 일이 생겼다.
-    // 잡힌 것이 있으면 그 끝으로 비켜서 넣는다 — 지우는 건 사람이 타이핑할 때만.
+    // 잡힌 것이 있으면 그 끝으로 비켜서 넣는다, 지우는 건 사람이 타이핑할 때만.
     //
     // 그리고 조·항·호·표·말미는 모두 **제 줄에서 시작하는 것들**이다. 커서가 줄 한가운데
     // 있을 때(제목을 고쳐 쓴 직후엔 닫는 괄호 앞에 선다) 그 자리에 끼워 넣으면
@@ -76,7 +76,7 @@
     var pc = pieceFor(kind, pos);
     var lead = "";
     if (pc.block) {
-      // 조문과 말미 문구는 앞에 빈 줄을 하나 둔다 — 조판이 구역을 그 빈 줄로 가른다.
+      // 조문과 말미 문구는 앞에 빈 줄을 하나 둔다, 조판이 구역을 그 빈 줄로 가른다.
       // 이미 빈 줄이면 더 넣지 않는다(눌러 댈수록 사이가 벌어지면 안 된다).
       if (pos > 0) {
         var tail = v.slice(0, pos);
@@ -88,7 +88,7 @@
     }
     var txt = lead + pc.text;
     ta.setRangeText(txt, pos, pos, "end");
-    // 고쳐 쓸 낱말이 있으면 그걸 잡아 준다 — 바로 타이핑하면 덮어써진다
+    // 고쳐 쓸 낱말이 있으면 그걸 잡아 준다, 바로 타이핑하면 덮어써진다
     if (pc.pick) {
       var at = pos + txt.indexOf(pc.pick);
       if (at >= pos) ta.setSelectionRange(at, at + pc.pick.length);
@@ -104,7 +104,7 @@
   });
 
   // ---------- 빈칸 ----------
-  // 빈칸은 문장 한가운데 들어간다 — "보증금은 금 {{보증금}} 원으로 한다."
+  // 빈칸은 문장 한가운데 들어간다, "보증금은 금 {{보증금}} 원으로 한다."
   // 그래서 이름을 **먼저** 묻는다. 본문에 자리표시어를 넣고 고쳐 쓰게 하면 이어서 친 글자가
   // 괄호 안쪽으로 들어가 "{{보증금 원으로 한다.}}" 같은 이름의 빈칸이 생긴다.
   var askBox = document.getElementById("wtBlankAsk");
@@ -154,7 +154,7 @@
 
   // ---------- 미리보기 ----------
   // 지면 줄바꿈은 서버가 확정한다. 화면에서 따로 그리면 미리보기와 실제 계약서가
-  // 다른 자리에서 끊긴다 — 그러면 미리보기가 오히려 사람을 속인다.
+  // 다른 자리에서 끊긴다, 그러면 미리보기가 오히려 사람을 속인다.
   var timer = null, lastSent = null, inflight = false;
   function draw() {
     var body = ta.value;
@@ -173,7 +173,7 @@
       .catch(function () { if (pagesLabel) pagesLabel.textContent = "미리보기를 못 그렸습니다"; })
       .finally(function () { inflight = false; if (ta.value !== lastSent) draw(); });
   }
-  // 지면은 794px 로 그려져 있다 — 오른쪽 칸 폭에 맞춰 통째로 줄인다(paper.js 와 같은 방식).
+  // 지면은 794px 로 그려져 있다, 오른쪽 칸 폭에 맞춰 통째로 줄인다(paper.js 와 같은 방식).
   function fitPaper() {
     var stack = preview.querySelector(".paper-stack");
     if (!stack) return;
@@ -184,7 +184,7 @@
   }
   window.addEventListener("resize", fitPaper);
 
-  // byUser=false 는 화면을 처음 그릴 때다. 이때 dirty 를 세우면 안 된다 —
+  // byUser=false 는 화면을 처음 그릴 때다. 이때 dirty 를 세우면 안 된다,
   // 작성기를 열어 두고 자리를 뜨는 것만으로 빈 초안이 생긴다.
   function changed(byUser) {
     if (count) {
@@ -196,7 +196,7 @@
     if (byUser === false) return;
     dirty = true;
     // 타이핑이 멎으면 곧 저장한다. 예전에는 30초 간격이라 브라우저가 죽으면 최대 30초어치가
-    // 날아갔다 — 한 조(條)를 쓰는 시간이다.
+    // 날아갔다, 한 조(條)를 쓰는 시간이다.
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () { if (dirty) save(true); }, 3000);
   }
@@ -230,18 +230,18 @@
         var first = !savedId;
         savedId = j.id;
         say("저장됨 " + new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }), "ok");
-        // 처음 저장한 순간부터 보낼 수 있다 — 주소도 이어 쓰기용으로 바꿔 둔다
+        // 처음 저장한 순간부터 보낼 수 있다, 주소도 이어 쓰기용으로 바꿔 둔다
         if (first) {
           history.replaceState(null, "", base + "/admin/documents/write?doc=" + j.id);
           if (sendForm) sendForm.action = base + "/admin/documents/" + j.id + "/publish";
           var send = document.getElementById("wtSend");
           if (send) send.disabled = false;
-          // 서명 자리 놓기 — 저장 전에는 놓을 문서가 없어 숨겨 두었다
+          // 서명 자리 놓기, 저장 전에는 놓을 문서가 없어 숨겨 두었다
           var fl = document.getElementById("wtFields");
           if (fl) { fl.href = base + "/admin/documents/" + j.id + "/fields"; fl.hidden = false; }
         }
       })
-      .catch(function () { say("저장하지 못했습니다 — 연결을 확인해 주세요", "err"); })
+      .catch(function () { say("저장하지 못했습니다, 연결을 확인해 주세요", "err"); })
       .finally(function () { saving = false; });
   }
   if (saveBtn) saveBtn.addEventListener("click", function () { save(false); });
@@ -251,7 +251,7 @@
   // 휴대폰은 탭을 떠나는 순간 그대로 잠들 수 있어, 이때 저장하지 않으면 그대로 사라진다.
   document.addEventListener("visibilitychange", function () { if (document.hidden && dirty) save(true); });
   window.addEventListener("pagehide", function () { if (dirty) save(true); });
-  // 보내기 전에는 반드시 지금 화면의 내용이 저장돼 있어야 한다 —
+  // 보내기 전에는 반드시 지금 화면의 내용이 저장돼 있어야 한다,
   // 안 그러면 방금 고친 문장이 빠진 채로 계약이 나간다.
   if (sendForm) {
     sendForm.addEventListener("submit", function (e) {

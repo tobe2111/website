@@ -87,7 +87,7 @@ test("전체 백업 JSON", async () => {
   await seed(env);
   const j = jar();
   await post(env, j, "/login", { email: "adm@s.kr", password: "admin1234" }, "/login");
-  // 시작 체크리스트·참여 계측은 뺐다 — 처음 보는 사람에게 화면만 늘렸다
+  // 시작 체크리스트·참여 계측은 뺐다, 처음 보는 사람에게 화면만 늘렸다
   const adminHtml = await (await get(env, j, "/t/seocho/admin")).text();
   assert.ok(!/시작 체크리스트|참여 계측/.test(adminHtml));
   // 백업 JSON
@@ -121,7 +121,7 @@ test("플로우: 승인 순간 → 사장님 메일 + 대시보드 축하 배너
   const jm = jar();
   await post(env, jm, "/t/s2/register", { name: "김사장", email: "kim2@s.kr", password: "merchant1234", business_name: "김분식", category: "음식점", agree: "1" }, "/t/s2/register");
   const biz = await D.getBusinessByOwner(env.DB, (await D.getUserByEmail(env.DB, "kim2@s.kr")).id);
-  // 대시보드: 덜 채운 것 체크리스트 노출 — 못 채우면 무엇을 잃는지까지 적힌다
+  // 대시보드: 덜 채운 것 체크리스트 노출, 못 채우면 무엇을 잃는지까지 적힌다
   let dash = await (await get(env, jm, "/t/s2/dashboard")).text();
   assert.match(dash, /아직 덜 채운 것/);
   assert.match(dash, /영업 시간 적기/);
@@ -153,13 +153,13 @@ test("성능 계측: Server-Timing 헤더 (D1 쿼리 수·시간)", async () => 
   assert.match(st, /db;dur=\d+;desc="D1 \d+ queries"/);
   assert.match(st, /app;dur=\d+/);
   const n = Number(/D1 (\d+) queries/.exec(st)[1]);
-  assert.ok(n > 0 && n < 40, `홈 쿼리 수 상한 확인 — 콜드스타트 DDL 포함 (${n})`);
+  assert.ok(n > 0 && n < 40, `홈 쿼리 수 상한 확인, 콜드스타트 DDL 포함 (${n})`);
 });
 
 // ── 홈 첫 화면 배경 영상
 // 영상은 '있으면 좋은 것'이다. 사진이 poster 로 깔려 있어야 영상이 뜨기 전에도,
 // 데이터를 아끼거나 움직임을 꺼 둔 방문자에게도 첫 화면이 비지 않는다.
-// 빈 DB 는 첫 실행으로 보고 /setup 으로 보낸다 — 공개 화면을 보려면 계정이 하나 있어야 한다
+// 빈 DB 는 첫 실행으로 보고 /setup 으로 보낸다, 공개 화면을 보려면 계정이 하나 있어야 한다
 async function seeded(vars = {}) {
   const e = makeEnv(vars);
   const pw = await hashPassword("x12345678");
@@ -204,7 +204,7 @@ test("따옴표가 섞인 파일명이 와도 배경 속성을 깨뜨리지 않�
   assert.ok(!html.includes(`v'"`) && !html.includes(`x'"`), "따옴표가 그대로 나가면 안 된다");
 });
 
-// 움직임을 꺼 둔 방문자에게는 영상을 감춘다 — 스타일에 그 장치가 있어야 한다.
+// 움직임을 꺼 둔 방문자에게는 영상을 감춘다, 스타일에 그 장치가 있어야 한다.
 test("움직임 최소화 설정이면 영상을 감추는 규칙이 있다", async () => {
   const { readFileSync } = await import("node:fs");
   const css = readFileSync(new URL("../public/css/app.css", import.meta.url), "utf8");
@@ -231,8 +231,8 @@ test("관리 화면은 하는 일별 탭으로 나뉜다", async () => {
 
   const tabs = [...html.matchAll(/<div class="sgroup" id="s-(\w+)"/g)].map((m) => m[1]);
   // 회비 장부는 '회원 관리' 가 아니라 돈 세는 일이다. 같은 탭에 두었더니 회원 표 아래로
-  // 또 한 벌의 긴 표가 붙어, 가게 125곳에서 이 탭 하나가 14,299px — 다른 탭의 열 배였다.
-  // (회비를 걷지 않는 상인회에는 이 탭이 서지 않는다 — 아래 따로 잰다.)
+  // 또 한 벌의 긴 표가 붙어, 가게 125곳에서 이 탭 하나가 14,299px, 다른 탭의 열 배였다.
+  // (회비를 걷지 않는 상인회에는 이 탭이 서지 않는다, 아래 따로 잰다.)
   assert.deepEqual(tabs, ["home", "people", "dues", "content", "inbox", "stats", "notify", "settings"]);
   assert.match(html, /id="consoleNav"/, "탭 장치가 붙을 자리가 있어야");
   assert.match(html, /super-tabs\.js/, "탭 장치를 싣어야");
@@ -242,7 +242,7 @@ test("관리 화면은 하는 일별 탭으로 나뉜다", async () => {
   assert.ok(!/참여 계측/.test(html));
 
   // 같은 패널이 두 군데 그려지면 어느 쪽이 진짜인지 헷갈린다
-  // 회원 목록과 업체 목록은 하나로 합쳤다 — 상인회에서 둘은 같은 것이라, 두 벌이면
+  // 회원 목록과 업체 목록은 하나로 합쳤다, 상인회에서 둘은 같은 것이라, 두 벌이면
   // 같은 사람이 화면에 두 번 나오고 어느 쪽에서 손대야 하는지 헷갈린다.
   assert.equal((html.match(/id="p-members"/g) || []).length, 1, "회원·점포 표가 한 번만");
   assert.ok(!/id="p-biz"/.test(html), "업체 목록을 따로 또 그리지 않는다");
@@ -250,7 +250,7 @@ test("관리 화면은 하는 일별 탭으로 나뉜다", async () => {
   assert.equal((html.match(/id="p-notify"/g) || []).length, 1, "알림톡이 한 번만");
 });
 
-// 파일을 고르면 그 자리에서 미리보기가 바뀌어야 한다 — 저장해야만 바뀌면 제대로 골랐는지 알 수 없다.
+// 파일을 고르면 그 자리에서 미리보기가 바뀌어야 한다, 저장해야만 바뀌면 제대로 골랐는지 알 수 없다.
 test("파일 미리보기 장치가 관리 화면에 실린다", async () => {
   const e = await seeded();
   const a = await D.createAssociation(e.DB, { slug: "pv", name: "미리보기", kind: "merchant" });

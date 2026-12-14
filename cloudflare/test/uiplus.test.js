@@ -128,7 +128,7 @@ test("sitemap: 개별 도메인에선 그 상인회만 루트 경로로, 공용 
   assert.doesNotMatch(xml, /\/t\/seocho/);
 });
 
-// 색 토큰이 WCAG AA 를 넘는지 — 값이 다시 흐려지면 여기서 걸린다.
+// 색 토큰이 WCAG AA 를 넘는지, 값이 다시 흐려지면 여기서 걸린다.
 // (브라우저 없이 계산으로 검사하므로 유닛 테스트에 둔다)
 test("기본 색 토큰이 WCAG AA 대비를 만족한다", async () => {
   const fs = await import("node:fs");
@@ -146,10 +146,10 @@ test("기본 색 토큰이 WCAG AA 대비를 만족한다", async () => {
   assert.ok(brand && muted && inkSoft && ink, "색 토큰을 읽지 못함");
   // 본문 글자 기준 4.5:1
   for (const [name, c] of [["--muted", muted], ["--ink-soft", inkSoft], ["--ink", ink]])
-    assert.ok(ratio(c, WHITE) >= 4.5, `${name}(${c}) 가 흰 배경에서 ${ratio(c, WHITE).toFixed(2)}:1 — 4.5 이상이어야`);
+    assert.ok(ratio(c, WHITE) >= 4.5, `${name}(${c}) 가 흰 배경에서 ${ratio(c, WHITE).toFixed(2)}:1, 4.5 이상이어야`);
   // 기본 버튼: 브랜드색 위 흰 글자
   assert.ok(ratio(WHITE, brand) >= 4.5,
-    `--brand(${brand}) 위 흰 글자가 ${ratio(WHITE, brand).toFixed(2)}:1 — 기본 버튼이 전부 이 조합이다`);
+    `--brand(${brand}) 위 흰 글자가 ${ratio(WHITE, brand).toFixed(2)}:1, 기본 버튼이 전부 이 조합이다`);
   // 앱이 쓰는 기본값과 CSS 기본값이 어긋나면 배포 후에야 안다
   const render = fs.readFileSync(new URL("../src/render.js", import.meta.url), "utf8");
   const schema = fs.readFileSync(new URL("../src/schema.js", import.meta.url), "utf8");
@@ -159,7 +159,7 @@ test("기본 색 토큰이 WCAG AA 대비를 만족한다", async () => {
 
 // 사파리(특히 iOS)에서 조용히 무너지는 조합들. WebKit 을 여기서 띄울 수 없으므로
 // '무너질 수 있는 작성 방식'이 코드에 들어오지 못하게 막는 쪽으로 검사한다.
-test("사파리 호환 — 최신 CSS 는 반드시 폴백을 먼저 선언한다", async () => {
+test("사파리 호환, 최신 CSS 는 반드시 폴백을 먼저 선언한다", async () => {
   const fs = await import("node:fs");
   const css = fs.readFileSync(new URL("../public/css/app.css", import.meta.url), "utf8");
   // color-mix 는 사파리 16.4+ 다. 그 앞줄에 같은 변수의 정적 값이 있어야 구형에서 살아난다.
@@ -183,7 +183,7 @@ test("사파리 호환 — 최신 CSS 는 반드시 폴백을 먼저 선언한�
   }
 });
 
-test("사파리 호환 — 클라이언트 JS 에 구형 파서가 못 읽는 문법이 없다", async () => {
+test("사파리 호환, 클라이언트 JS 에 구형 파서가 못 읽는 문법이 없다", async () => {
   const fs = await import("node:fs");
   const dir = new URL("../public/js/", import.meta.url);
   for (const f of fs.readdirSync(dir)) {

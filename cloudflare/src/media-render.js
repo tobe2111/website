@@ -1,4 +1,4 @@
-// 갤러리 타일 렌더 (사진 / 레거시 영상 / 외부 임베드) — 순수 함수
+// 갤러리 타일 렌더 (사진 / 레거시 영상 / 외부 임베드), 순수 함수
 import { esc } from "./util.js";
 import { mediaUrl } from "./render.js";
 import { embedSrc, embedThumb, providerLabel, isVertical } from "./embed.js";

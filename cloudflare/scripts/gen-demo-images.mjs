@@ -1,4 +1,4 @@
-// 데모용 커버 이미지 생성기 — public/img/demo/*.jpg
+// 데모용 커버 이미지 생성기, public/img/demo/*.jpg
 //
 // ⚠️ 이것은 사진이 아닙니다. 사진인 척하는 흐린 이미지는 오히려 조악해 보이므로,
 //    '명백히 디자인된 커버'로 만듭니다. 업종 선화 심볼 + 은은한 톤 배경.
@@ -12,7 +12,7 @@ import { chromium } from "playwright";
 const s = (d, w = 1.6) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 
-// [바탕색, 심볼색, 심볼 path] — 업종마다 톤을 달리해 그리드에서 단조롭지 않게
+// [바탕색, 심볼색, 심볼 path], 업종마다 톤을 달리해 그리드에서 단조롭지 않게
 export const COVERS = {
   gukbap:  ["#f3ece2", "#b5764a", s('<path d="M4 10h16a8 8 0 0 1-8 8 8 8 0 0 1-8-8z"/><path d="M20 11h1.5a2 2 0 0 1 0 4H19"/><path d="M8 6c0-1 1-1.4 1-2.4M12 6c0-1 1-1.4 1-2.4M16 6c0-1 1-1.4 1-2.4"/><path d="M3 21h18"/>')],
   bakery:  ["#f6efe1", "#c08f45", s('<path d="M4 13c0-3.3 3.6-6 8-6s8 2.7 8 6v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 8.5 8 17M12 7.5V17M15 8.5l1 8.5"/>')],
@@ -33,13 +33,13 @@ export const COVERS = {
 const card = (bg, fg, svg, wide) => `<!doctype html><meta charset="utf-8"><style>
   html,body{margin:0;padding:0;overflow:hidden;width:${wide ? 1600 : 1200}px;height:800px}
   .f{position:absolute;inset:0;background:${bg}}
-  /* 은은한 광원 두 개 — 단색 판이 아니라 '결'이 생기게 */
+  /* 은은한 광원 두 개, 단색 판이 아니라 '결'이 생기게 */
   .g{position:absolute;border-radius:50%;filter:blur(120px);opacity:.5}
   .g1{width:900px;height:760px;left:-16%;top:-40%;background:radial-gradient(circle,${fg},transparent 66%)}
   .g2{width:820px;height:700px;right:-14%;bottom:-38%;background:radial-gradient(circle,#ffffff,transparent 64%);opacity:.75}
   .s{position:absolute;inset:0;display:grid;place-items:center;color:${fg};opacity:.2}
   .s svg{width:${wide ? 34 : 30}%;height:auto}
-  /* 종이 질감 — 완전 평면은 인쇄물처럼 죽어 보임 */
+  /* 종이 질감, 완전 평면은 인쇄물처럼 죽어 보임 */
   .n{position:absolute;inset:0;opacity:.5;mix-blend-mode:multiply}
 </style>
 <div class="f"></div><div class="g g1"></div><div class="g g2"></div>

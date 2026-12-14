@@ -2,7 +2,7 @@
 //
 // 상인회는 이미 명부를 갖고 있다. 실제로 받은 방배카페골목 명부는 114줄이었고,
 // 상호·대표자·전화번호·주소·업종이 다 들어 있었다. 그런데 그걸 두고도 한 곳씩 손으로
-// 다시 쳐야 했다 — 114번이다. 거기서 대부분 그만둔다.
+// 다시 쳐야 했다, 114번이다. 거기서 대부분 그만둔다.
 //
 // 그래서 이 파일이 재는 것은 "붙여넣으면 들어가는가" 가 아니라,
 // **엑셀이 망가뜨려 놓은 것을 되돌리는가**, 그리고 **되돌리다가 더 나쁜 짓을 하지 않는가** 다.
@@ -46,7 +46,7 @@ const login = async (env, slug = "bb") => {
   return j;
 };
 
-// 실제로 받은 명부의 모양 그대로 — 제목 줄이 맨 위에 한 칸만 채워져 붙어 오고,
+// 실제로 받은 명부의 모양 그대로, 제목 줄이 맨 위에 한 칸만 채워져 붙어 오고,
 // 전화번호는 엑셀이 앞의 0 을 지운 채로 들어 있다.
 const REAL = [
   "카페골목 상가번영회 회원명부\t\t\t\t\t",
@@ -68,7 +68,7 @@ test("엑셀이 지운 맨 앞 0 을 되살린다", () => {
 });
 
 test("멀쩡한 번호는 건드리지 않는다", () => {
-  // 되돌리기가 멀쩡한 것을 망가뜨리면 안 된다 — 그 편이 훨씬 나쁘다
+  // 되돌리기가 멀쩡한 것을 망가뜨리면 안 된다, 그 편이 훨씬 나쁘다
   assert.deepEqual(restorePhone("010-1234-5678"), { phone: "01012345678", fixed: false });
   assert.deepEqual(restorePhone("01012345678"), { phone: "01012345678", fixed: false });
   assert.equal(restorePhone("").phone, "");
@@ -105,7 +105,7 @@ test("'정육식당' 은 식당이고 '정육점' 은 농수축산이다", () =>
 
 // ── 주소 앞머리 ──────────────────────────────────────────────────────────
 test("동네 안에서만 통하는 주소 앞에 시·구를 붙인다", () => {
-  // "방배중앙로 174" 만으로는 지도가 못 찾는다 — 전국에 같은 이름의 길이 있다
+  // "방배중앙로 174" 만으로는 지도가 못 찾는다, 전국에 같은 이름의 길이 있다
   assert.equal(withPrefix("방배중앙로 174", "서울 서초구"), "서울 서초구 방배중앙로 174");
   // 이미 붙어 있으면 두 번 붙이지 않는다
   assert.equal(withPrefix("서울 서초구 방배중앙로 174", "서울 서초구"), "서울 서초구 방배중앙로 174");
@@ -155,14 +155,14 @@ test("너무 긴 명부는 나눠 넣으라고 말한다", () => {
 
 test("상호 한 칸짜리 명부도 받는다", () => {
   // 화면에 "상호 한 칸만 있으면 됩니다" 라고 적어 두었다. 제목 줄 건너뛰기를
-  // '칸 수' 로 풀면 이 명부가 통째로 사라진다 — 실제로 한 번 그렇게 짰다가 잡혔다.
+  // '칸 수' 로 풀면 이 명부가 통째로 사라진다, 실제로 한 번 그렇게 짰다가 잡혔다.
   const r = parseMemberRoster("우리 상인회 명부\n상호\n버들카페\n너나들이");
   assert.ok(!r.error, r.error);
   assert.equal(r.rows.length, 2);
   assert.equal(r.rows[0].name, "버들카페");
   // 업종 칸이 없어도 상호에 '카페' 가 있으면 카페로 **짐작**하되, 짐작이라고 표에 남긴다.
   assert.equal(r.rows[0].category, "카페·디저트");
-  assert.equal(r.rows[0].catGuessed, true, "짐작한 업종은 그렇다고 적는다 — 조용히 넘겨짚지 않는다");
+  assert.equal(r.rows[0].catGuessed, true, "짐작한 업종은 그렇다고 적는다, 조용히 넘겨짚지 않는다");
   // 상호가 아무 힌트도 안 주면 지어내지 않는다.
   assert.equal(r.rows[1].category, "기타", "업종을 모르면 지어내지 않는다");
   assert.equal(r.rows[1].catGuessed, false);
@@ -200,14 +200,14 @@ test("붙여넣고 [등록하기] 를 누르면 가게가 한 번에 들어간�
 });
 
 test("사장님 개인 휴대폰이 가게 공개 전화번호로 새지 않는다", async () => {
-  // 명부의 번호는 대표자 개인 번호다. businesses.phone 은 손님 화면에 그대로 뜬다 —
+  // 명부의 번호는 대표자 개인 번호다. businesses.phone 은 손님 화면에 그대로 뜬다,
   // 거기에 넣으면 114명의 개인 번호를 인터넷에 올리는 것이 된다.
   const env = makeEnv(); const a = await seed(env);
   const j = await login(env);
   await post(env, j, IMPORT, { roster: REAL, prefix: "서울 서초구", confirm: "1" }, IMPORT);
   const list = await D.listAllBusinesses(env.DB, a.id);
   for (const b of list) assert.equal(b.phone || "", "", `${b.name} 의 개인 번호가 공개 칸에 들어갔다`);
-  // 대신 사장님 계정에는 들어가 있어야 한다 — 그 번호가 곧 로그인 아이디이자 알림톡 수신처다
+  // 대신 사장님 계정에는 들어가 있어야 한다, 그 번호가 곧 로그인 아이디이자 알림톡 수신처다
   const hotel = list.find((b) => b.name === "2001호텔");
   const owner = await D.getUserById(env.DB, hotel.owner_id);
   assert.equal(owner.phone, "01099117118");
@@ -251,7 +251,7 @@ test("대표자를 모르는 줄도 가게는 등록된다", async () => {
   assert.equal(list.length, 2);
   const s = list.find((b) => b.name === "새롬상사");
   const u = await D.getUserById(env.DB, s.owner_id);
-  // 목록에서 '누구' 칸이 비면 회장님이 그 줄을 못 읽는다 — 가게 이름이라도 보여 준다
+  // 목록에서 '누구' 칸이 비면 회장님이 그 줄을 못 읽는다, 가게 이름이라도 보여 준다
   assert.equal(u.name, "새롬상사");
 });
 
@@ -289,7 +289,7 @@ test("회원·점포 목록에서 이 화면으로 가는 길이 있다", async 
 
 // ── 머리글 없이 몸통만 붙여넣었을 때 ────────────────────────────────────
 //
-// 실제로 회장님이 이렇게 보내 왔습니다 — 엑셀 머리글은 병합돼 있어서 첫 가게 줄부터
+// 실제로 회장님이 이렇게 보내 왔습니다, 엑셀 머리글은 병합돼 있어서 첫 가게 줄부터
 // 드래그하게 됩니다. 예전에는 여기서 "머리글에 '상호' 칸이 없습니다" 로 되돌아갔습니다.
 const BODY_ONLY = [
   "2001호텔\t송우진\t010-9911-7118\t769-10\t숙박업",
@@ -340,7 +340,7 @@ test("상호 한 칸짜리 명부를 머리글 없이 넣어도 살아남는다"
   assert.deepEqual(r.rows.map((x) => x.name), ["본죽", "쭈꾸미", "곱창집"]);
 });
 
-test("업종 칸은 되풀이로 알아본다 — 상호 칸을 업종으로 읽지 않는다", () => {
+test("업종 칸은 되풀이로 알아본다, 상호 칸을 업종으로 읽지 않는다", () => {
   const r = parseMemberRoster(BODY_ONLY);
   assert.equal(r.rows[3].name, "컴포즈커피");
   assert.equal(r.rows[3].rawCat, "카페");
@@ -395,7 +395,7 @@ test("[등록하기] 가 겹쳐 눌려도 가게가 두 벌 생기지 않는다"
   const rs = await Promise.all([fire(), fire()]);
   for (const r of rs) assert.equal(r.status, 200, "겹쳐 눌렀다고 화면이 죽으면 안 된다");
   const list = await D.listAllBusinesses(env.DB, a.id);
-  assert.equal(list.length, 3, `가게가 ${list.length}곳 생겼다 — 한 벌이어야 한다`);
+  assert.equal(list.length, 3, `가게가 ${list.length}곳 생겼다, 한 벌이어야 한다`);
 });
 
 test("겹쳐 눌려도 주인 없는 계정이 남지 않는다", async () => {
@@ -421,7 +421,7 @@ test("이름이 달라도 인터넷 주소가 같아지는 줄은 미리 알려 
 test("한 줄이 실패해도 나머지는 들어간다", async () => {
   const env = makeEnv(); const a = await seed(env);
   const j = await login(env);
-  // 가운데 줄의 상호를 이미 등록해 둔다 — 그 줄은 건너뛰고 나머지 둘은 들어가야 한다.
+  // 가운데 줄의 상호를 이미 등록해 둔다, 그 줄은 건너뛰고 나머지 둘은 들어가야 한다.
   const p = await hashPassword("x12345678");
   const u = await D.createUser(env.DB, { email: "x@bb.kr", passwordHash: p.hash, salt: p.salt,
     name: "최진호", role: "MERCHANT", associationId: a.id });

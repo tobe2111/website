@@ -1,4 +1,4 @@
-// 화면을 쓰는 데 걸리는 것들 — 눈에 잘 안 띄지만 매번 사람을 붙잡는 것들.
+// 화면을 쓰는 데 걸리는 것들, 눈에 잘 안 띄지만 매번 사람을 붙잡는 것들.
 // (Web Interface Guidelines 기준으로 훑어 나온 것들을 여기서 지킨다)
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +11,7 @@ const appjs = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf
 // 이게 없으면 휴대폰에서 이름·전화·주소를 매번 손으로 다 쳐야 한다.
 // 가게 정보를 채우는 사람은 대부분 사장님이고, 대부분 휴대폰이다.
 test("사람이 치는 칸에는 자동완성이 붙어 있다", async () => {
-  // name= 은 사람 이름일 때도 조직 이름일 때도 쓰인다 — 둘 중 맞는 쪽이면 된다
+  // name= 은 사람 이름일 때도 조직 이름일 때도 쓰인다, 둘 중 맞는 쪽이면 된다
   const WANT = { name: ["name", "organization"], email: ["email"], phone: ["tel"],
     address: ["street-address"], business_name: ["organization"] };
   const bad = [];
@@ -32,7 +32,7 @@ test("모바일에서 누르는 느낌이 앱에 가깝다", async () => {
   assert.match(css, /touch-action:manipulation/, "탭 지연을 없애야");
 });
 
-// 사진 뷰어를 스크롤하다 끝에 닿으면 뒤 페이지가 밀려 올라간다 — 모달의 기본기다.
+// 사진 뷰어를 스크롤하다 끝에 닿으면 뒤 페이지가 밀려 올라간다, 모달의 기본기다.
 test("사진 뷰어 스크롤이 뒤 페이지로 새지 않는다", async () => {
   assert.match(css, /\.viewer\{[^}]*overscroll-behavior:contain/, "뷰어에 필요");
   assert.match(css, /\.fd-back\{[^}]*overscroll-behavior:contain/, "서명 자리 대화상자에도 필요");
@@ -78,7 +78,7 @@ test("사진 자리를 미리 잡아 화면이 튀지 않는다", async () => {
 });
 
 // 자리를 잡는 것과 '잘라서 맞추는' 것은 다르다. 상세 화면의 사진은 그 화면의 내용이라
-// 한 변도 잘려선 안 된다 — 세로 포스터의 제목이 잘려 나간 일이 있었다.
+// 한 변도 잘려선 안 된다, 세로 포스터의 제목이 잘려 나간 일이 있었다.
 test("상세 화면의 사진은 잘리지 않는다", async () => {
   const rule = css.match(/\.article-image\{([^}]*)\}/);
   assert.ok(rule, ".article-image 규칙이 있어야");

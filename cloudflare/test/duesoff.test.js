@@ -3,7 +3,7 @@
 // 회비 개념이 없는 상인회가 있다. 그런 곳에 빈 장부를 띄워 두면 "이건 뭐지, 내가 뭘
 // 안 한 건가" 가 되고, 총회 때 안 쓰는 화면을 설명하게 된다.
 //
-// 감추는 것이지 지우는 것이 아니다 — 이게 이 파일의 본론이다. 실수로 껐을 때
+// 감추는 것이지 지우는 것이 아니다, 이게 이 파일의 본론이다. 실수로 껐을 때
 // 되돌릴 수 없으면 아무도 그 단추를 못 누른다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -45,7 +45,7 @@ const login = async (env, email, pw) => {
   return j;
 };
 
-test("기본은 켜짐 — 지금까지 쓰던 곳은 그대로다", async () => {
+test("기본은 켜짐, 지금까지 쓰던 곳은 그대로다", async () => {
   const env = makeEnv({}); const { a } = await seed(env);
   assert.equal(D.usesDues(await D.getAssociationById(env.DB, a.id)), true);
   const j = await login(env, "a@bb.kr", "admin1234");
@@ -65,7 +65,7 @@ test("끄면 장부가 화면에서 사라진다", async () => {
   assert.ok(!html.includes('href="#p-dues"'), "바로 가기가 남아 있다");
 });
 
-test("끈다고 기록이 지워지지는 않는다 — 다시 켜면 그대로 있다", async () => {
+test("끈다고 기록이 지워지지는 않는다, 다시 켜면 그대로 있다", async () => {
   const env = makeEnv({}); const { a, owner } = await seed(env);
   await D.setDuesAmount(env.DB, a.id, 30000);
   await D.setDuesAccount(env.DB, a.id, "국민 123456-01-789012");
@@ -89,7 +89,7 @@ test("꺼져 있을 때만 설정에 '다시 켜기' 가 뜬다", async () => {
   const j = await login(env, "a@bb.kr", "admin1234");
   const t = await csrfOf(env, j, "/t/bb/admin");
   assert.ok(!(await (await get(env, j, "/t/bb/admin")).text()).includes('id="p-off"'),
-    "켜져 있는데 '쓰지 않기로 한 것' 이 떠 있다 — 평소에 없어야 할 줄이다");
+    "켜져 있는데 '쓰지 않기로 한 것' 이 떠 있다, 평소에 없어야 할 줄이다");
   await post(env, j, "/t/bb/admin/dues/enabled", { _csrf: t, on: "0" });
   assert.ok((await (await get(env, j, "/t/bb/admin")).text()).includes('id="p-off"'),
     "껐는데 다시 켤 길이 없다");
@@ -106,7 +106,7 @@ test("사장님(MERCHANT)은 끄지 못한다", async () => {
 
 test("옛 배포에서 올라온 조직(값 없음)도 켜진 것으로 본다", async () => {
   // 컬럼이 늘기 전에 만들어진 행은 마이그레이션이 1 을 채운다. 혹시 비어 있어도
-  // '안 쓴다' 로 읽히면 멀쩡히 쓰던 장부가 소리 없이 사라진다 — 그쪽이 훨씬 나쁘다.
+  // '안 쓴다' 로 읽히면 멀쩡히 쓰던 장부가 소리 없이 사라진다, 그쪽이 훨씬 나쁘다.
   assert.equal(D.usesDues({ uses_dues: 1 }), true);
   assert.equal(D.usesDues({ uses_dues: undefined }), true);
   assert.equal(D.usesDues({}), true);

@@ -1,4 +1,4 @@
-// 상인회 홈 첫 화면 — 두 갈래(사진 카드 / 한 줄 목록)와 공통 정리.
+// 상인회 홈 첫 화면, 두 갈래(사진 카드 / 한 줄 목록)와 공통 정리.
 //
 // 여기서 지키려는 것은 "예쁜가" 가 아니라 **손님이 3초 안에 무엇을 할 화면인지 아는가** 다.
 // 그래서 검사도 색이나 여백이 아니라, 화면에 무엇이 남고 무엇이 사라졌는지를 본다.
@@ -17,7 +17,7 @@ const get = (env, path) =>
   worker.fetch(new Request(B + path, { headers: { "cf-connecting-ip": `198.51.100.${++ipN % 250}` }, redirect: "manual" }), env,
     { waitUntil() {}, passThroughOnException() {} });
 
-// 로그인은 CSRF 토큰이 필요하다 — 폼에서 토큰을 꺼내 함께 보낸다.
+// 로그인은 CSRF 토큰이 필요하다, 폼에서 토큰을 꺼내 함께 보낸다.
 const jar = () => ({ c: {} });
 const ch = (j) => Object.entries(j.c).map(([k, v]) => `${k}=${v}`).join("; ");
 const absorb = (j, r) => { for (const s of r.headers.getSetCookie?.() || []) { const kv = s.split(";")[0]; const i = kv.indexOf("="); j.c[kv.slice(0, i)] = kv.slice(i + 1); } };
@@ -52,20 +52,20 @@ async function seed({ layout = null } = {}) {
   return { env, a };
 }
 
-test("주소는 카드에서 잘리지 않는다 — 시·구는 빼고 번지까지 남긴다", () => {
+test("주소는 카드에서 잘리지 않는다, 시·구는 빼고 번지까지 남긴다", () => {
   // 길 이름만 남기면 한 골목 상권에서는 스물몇 곳이 전부 같은 글자가 된다("방배중앙로").
   // 번지가 있어야 어느 가게인지 알 수 있다.
   assert.equal(shortAddr("서울 서초구 방배중앙로 174"), "방배중앙로 174");
   assert.equal(shortAddr("서울 서초구 서초동 1305-7"), "서초동 1305-7");
   assert.equal(shortAddr("서울 서초구 서초대로 78길 12"), "서초대로 78길 12");
-  assert.equal(shortAddr("서울특별시 서초구 방배로 42 2층"), "방배로 42", "층·호는 뺀다 — 카드 한 줄에 들어가야 한다");
+  assert.equal(shortAddr("서울특별시 서초구 방배로 42 2층"), "방배로 42", "층·호는 뺀다, 카드 한 줄에 들어가야 한다");
   assert.equal(shortAddr("경기 성남시 분당구"), "분당구", "시·군·구까지가 전부면 가장 좁은 쪽");
   assert.equal(shortAddr(""), "");
 });
 
 test("카드 첫 줄은 '지금 갈 수 있나' 를 말한다", () => {
-  assert.deepEqual(hoursLine("09:00-21:30", Date.parse("2026-08-31T03:00:00Z")), { state: "open", label: "21:30 마감" }, "KST 12:00 — 열려 있으면 닫는 시각");
-  assert.deepEqual(hoursLine("09:00-21:30", Date.parse("2026-08-31T20:00:00Z")), { state: "shut", label: "09:00 오픈" }, "KST 05:00 — 닫혀 있으면 여는 시각");
+  assert.deepEqual(hoursLine("09:00-21:30", Date.parse("2026-08-31T03:00:00Z")), { state: "open", label: "21:30 마감" }, "KST 12:00, 열려 있으면 닫는 시각");
+  assert.deepEqual(hoursLine("09:00-21:30", Date.parse("2026-08-31T20:00:00Z")), { state: "shut", label: "09:00 오픈" }, "KST 05:00, 닫혀 있으면 여는 시각");
   assert.deepEqual(hoursLine(""), { state: "", label: "" }, "적어 두지 않았으면 아무 말도 하지 않는다");
 });
 
@@ -77,7 +77,7 @@ test("기본 홈: 업종 줄은 글자 탭이고, 맨 앞이 '지금 문 연 곳
   assert.ok(!html.includes('class="cat-tile"'), "아이콘 칩(도구모음처럼 보이던 줄)은 사라졌다");
   assert.match(html, /21:59 마감|23:59 마감/, "카드에 닫는 시각이 적힌다");
   assert.match(html, /서초대로/, "동네 이름은 남는다");
-  assert.ok(!html.includes("서울 서초구 서초대로 78길 12"), "전체 주소는 카드에 넣지 않는다 — 한가운데서 잘렸다");
+  assert.ok(!html.includes("서울 서초구 서초대로 78길 12"), "전체 주소는 카드에 넣지 않는다, 한가운데서 잘렸다");
 });
 
 test("기본 홈: 히어로 안내표와 검은 인용 띠가 사라지고, 가입 버튼은 남는다", async () => {
@@ -103,7 +103,7 @@ test("찾기 앞세우기 구성: 사진 없이 검색창이 주인공, 목록�
   assert.match(html, /오늘 휴무|오픈|마감/, "배지가 없는 줄이므로 영업 상태를 줄 안에서 말해야 한다");
 });
 
-test("프리셋은 첫 화면만 바꾼다 — 나머지 구역은 그대로", () => {
+test("프리셋은 첫 화면만 바꾼다, 나머지 구역은 그대로", () => {
   const base = defaultLayout("서초구 상인회");
   const find = applyHomePreset(base, "find");
   const changed = base.filter((s, i) => JSON.stringify(s) !== JSON.stringify(find[i])).map((s) => s.type);
@@ -122,11 +122,11 @@ test("옛 저장 구성도 새 화면으로 그려진다 (구성 필드가 없�
   assert.match(html, /class="market-rail"/, "사진 카드 구성은 가로로 미는 줄로 그린다");
 });
 
-// ── 일하는 화면 —— 읽는 화면이 아니라 훑고 처리하는 화면이다.
+// ── 일하는 화면 -- 읽는 화면이 아니라 훑고 처리하는 화면이다.
 //
 // 축은 하나다: 왼쪽 칸은 처리할 것, 오른쪽 칸은 지나간 것.
 // 예전에는 맨 위 "오늘 처리할 일" 상자와 가입 신청 표와 알림함이 **같은 사건을 세 번**
-// 말하고 있었다 — 세 번 말하면 한눈에 들어오지 않는다.
+// 말하고 있었다, 세 번 말하면 한눈에 들어오지 않는다.
 test("첫 화면은 손이 필요한 것을 색으로 가르고, 승인을 그 자리에서 한다", async () => {
   const env = makeEnv();
   const pw = await hashPassword("pass1234");
@@ -138,21 +138,21 @@ test("첫 화면은 손이 필요한 것을 색으로 가르고, 승인을 그 �
   const j = await login(env, "ad@s.kr");
   const html = await (await jget(env, j, "/t/s/admin")).text();
 
-  // 손이 필요한 것은 브랜드색 면으로 가른다 — 흰 패널 위 흰 패널로는 구별이 안 됐다
+  // 손이 필요한 것은 브랜드색 면으로 가른다, 흰 패널 위 흰 패널로는 구별이 안 됐다
   const q = html.slice(html.indexOf('class="hot"'), html.indexOf('id="p-notif"'));
   assert.match(q, /class="hot-n">1</, "몇 건인지가 큰 숫자로 먼저 읽혀야");
   assert.match(q, /모둠분식/, "기다리는 신청이 그 안에 보인다");
   assert.match(q, /오늘 신청|일째 기다리는 중/, "몇 건인지가 아니라 얼마나 기다렸는지");
-  // 승인 단추가 이 화면 안에 있어야 한다 — 예전에는 다른 탭으로 넘어가야 나왔다
+  // 승인 단추가 이 화면 안에 있어야 한다, 예전에는 다른 탭으로 넘어가야 나왔다
   assert.match(q, new RegExp(`admin/business/${b.id}/status`), "승인·반려 폼이 첫 화면에 있어야");
   assert.match(q, /승인<\/button>/);
 
   // 같은 사건을 두 번 말하지 않는다
-  assert.ok(!html.includes("오늘 처리할 일"), "따로 뜬 할 일 상자는 없앴다 — 파란 블록과 같은 말이었다");
+  assert.ok(!html.includes("오늘 처리할 일"), "따로 뜬 할 일 상자는 없앴다, 파란 블록과 같은 말이었다");
   assert.ok(!html.includes("안 읽은 알림"), "'최근 활동' 구역이 곧 알림함이다");
   assert.ok(!html.includes("지금 처리할 일이 없습니다"), "처리할 것이 있는데 없다고 하면 안 된다");
-  // 참고 숫자는 맨 아래로 — 매일 볼 필요 없는 넷이 맨 위 카드를 차지하고 있었다
-  // 이 구역만 잘라 본다 — 문서 끝까지 훑으면 아래 '회원·점포' 탭의 글자까지 딸려 온다
+  // 참고 숫자는 맨 아래로, 매일 볼 필요 없는 넷이 맨 위 카드를 차지하고 있었다
+  // 이 구역만 잘라 본다, 문서 끝까지 훑으면 아래 '회원·점포' 탭의 글자까지 딸려 온다
   const stats = html.slice(html.indexOf('id="p-stats"'), html.indexOf('id="s-people"'));
   assert.ok(html.indexOf('class="hot"') < html.indexOf('id="p-stats"'), "할 일이 숫자보다 위에 온다");
   assert.match(stats, /가입 점포/);
@@ -162,10 +162,10 @@ test("첫 화면은 손이 필요한 것을 색으로 가르고, 승인을 그 �
   assert.ok(!stats.includes("승인 대기"), "위의 파란 블록이 이미 말한다");
 });
 
-// 파란 덩어리가 '보이는 것' 자체가 신호다 — 0 이라는 숫자를 읽게 하지 않는다.
+// 파란 덩어리가 '보이는 것' 자체가 신호다, 0 이라는 숫자를 읽게 하지 않는다.
 //
 // '처리할 것이 없다' 는 **돌아가고 있는 상인회가 밀린 일을 다 쳐낸 상태**를 말한다.
-// 점포가 한 곳도 없는 상인회는 그 상태가 아니다 — 거기서 '할 일 없음'은 거짓이고,
+// 점포가 한 곳도 없는 상인회는 그 상태가 아니다, 거기서 '할 일 없음'은 거짓이고,
 // 그 경우 첫 화면은 '첫 단추'(점포 명단 만들기)를 띄운다(openorg.test.js 가 지킨다).
 // 그래서 이 검사는 가게가 하나 있고 지도·사진까지 채워진, 정말 밀린 게 없는 상인회를 본다.
 test("처리할 것이 없으면 파란 블록이 통째로 사라진다", async () => {
@@ -207,11 +207,11 @@ test("점주 화면은 '못 채우면 무엇을 잃는지' 를 적는다", async
 // 콘솔이 회색 바닥 위에 흰 라운드 카드를 쌓아 올린 모양이었습니다. 카드 안에 카드가 들어가고
 // (패널 > 고객사 카드 > 배지) 그림자가 세 겹 겹치면, "무엇이 중요한가" 가 아니라
 // "무엇이든 다 상자다" 라는 인상만 남습니다. 그래서 상자를 걷고 괘선으로 나눴습니다.
-// 테두리를 두르는 것은 화면에서 딱 하나 — 지금 손대야 하는 일(할 일 상자)뿐입니다.
-test("콘솔은 종이 한 장이다 — 구역이 다시 카드가 되면 안 된다", async () => {
+// 테두리를 두르는 것은 화면에서 딱 하나, 지금 손대야 하는 일(할 일 상자)뿐입니다.
+test("콘솔은 종이 한 장이다, 구역이 다시 카드가 되면 안 된다", async () => {
   const { readFileSync } = await import("node:fs");
   const css = readFileSync(new URL("../public/css/app.css", import.meta.url), "utf8");
-  const block = css.slice(css.indexOf("일하는 화면 — 종이 한 장과 괘선"));
+  const block = css.slice(css.indexOf("일하는 화면, 종이 한 장과 괘선"));
   assert.ok(block, "콘솔 스타일 구역이 있어야 한다");
 
   const rule = (sel) => {
@@ -226,7 +226,7 @@ test("콘솔은 종이 한 장이다 — 구역이 다시 카드가 되면 안 �
   }
   assert.match(rule(".dash .stat-card"), /background:none/, "숫자 칸은 흰 상자가 아니다");
   assert.match(rule(".dash .org-card"), /background:none/, "고객사는 카드가 아니라 목록 행이다");
-  // 예외는 하나뿐 — 그것 하나만 상자여야 "여기부터" 라는 뜻이 된다
+  // 예외는 하나뿐, 그것 하나만 상자여야 "여기부터" 라는 뜻이 된다
   assert.match(block, /\.dash \.todo-box\{border-color:var\(--ink\)/, "할 일 상자만 테두리를 남긴다");
 });
 
@@ -239,7 +239,7 @@ test("사이드바에 뜻 없는 아이콘이 다시 붙지 않는다", async ()
   const html = await (await jget(env, j, "/t/s/admin")).text();
   const nav = html.slice(html.indexOf('id="consoleNav"'), html.indexOf("</nav>", html.indexOf('id="consoleNav"')));
   assert.ok(nav.length > 50, "사이드바를 찾아야 한다");
-  // 예전에 열 칸 중 넷이 같은 그림이라 아이콘을 걷어냈다. 다시 붙인 지금은 칸마다 다른 그림이어야 한다 —
+  // 예전에 열 칸 중 넷이 같은 그림이라 아이콘을 걷어냈다. 다시 붙인 지금은 칸마다 다른 그림이어야 한다,
   // 구분해 주지 않는 아이콘은 장식일 뿐이다.
   const icons = [...nav.matchAll(/<svg[\s\S]*?<\/svg>/g)].map((m) => m[0]);
   assert.equal(new Set(icons).size, icons.length, "같은 아이콘이 두 칸에 붙어 있다");
@@ -268,17 +268,17 @@ test("점주 체크리스트는 끝난 것을 줄 그어 늘어놓지 않는다"
   assert.match(box, /나머지 3가지는 이미 채우셨습니다/, "끝난 것은 숫자 한 줄로 센다");
 });
 
-// ── 전자계약 —— 계약서를 읽지 못하는 채로 서명하게 두지 않는다.
+// ── 전자계약 -- 계약서를 읽지 못하는 채로 서명하게 두지 않는다.
 test("휴대폰에서 읽을 수 있게, 서명 화면에 본문 크게 읽기가 붙는다", async () => {
   const env = makeEnv();
   const pw = await hashPassword("pass1234");
   const a = await D.createAssociation(env.DB, { slug: "law", name: "한빛법무법인", kind: "esign" });
-  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
+  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액, 전자계약은 계약 1건 100원" });
   const ad = await D.createUser(env.DB, { email: "ad@law.kr", passwordHash: pw.hash, salt: pw.salt, name: "담당", role: "ADMIN", associationId: a.id });
   const body = "제1조 임차인은 본 계약의 조건을 성실히 이행한다.\n제2조 보증금은 금 오천만원으로 한다.";
   const d = await D.createDocument(env.DB, { associationId: a.id, title: "임대차 계약서", body,
     contentHash: "x".repeat(64), createdBy: ad.id });
-  // 필드가 있어야 A4 지면으로 그려진다 — 지면이 없으면 본문이 그대로 흐르므로 이 장치도 필요 없다
+  // 필드가 있어야 A4 지면으로 그려진다, 지면이 없으면 본문이 그대로 흐르므로 이 장치도 필요 없다
   await D.replaceFields(env.DB, d.id, [{ page: 0, kind: "sign", x: 0.5, y: 0.8, w: 0.2, h: 0.05, label: "서명", assignee: 0, required: 1 }]);
   await D.addExternalSigner(env.DB, { documentId: d.id, name: "김상대" });
   // 본인이 서명 대상이어야 서명 화면이 열린다
@@ -298,7 +298,7 @@ test("필드 배치 도구는 스크롤해도 따라온다", async () => {
   const i = css.indexOf(".fp-dock{");
   assert.ok(i >= 0, ".fp-dock 규칙이 있어야 한다");
   const rule = css.slice(i, css.indexOf("}", i));
-  assert.match(rule, /position:sticky/, "계약서가 세 화면 넘게 길다 — 저장 단추가 따라오지 않으면 맨 위까지 되돌아가야 한다");
+  assert.match(rule, /position:sticky/, "계약서가 세 화면 넘게 길다, 저장 단추가 따라오지 않으면 맨 위까지 되돌아가야 한다");
   const src = readFileSync(new URL("../src/pages.js", import.meta.url), "utf8");
   assert.match(src, /class="fp-dock"/);
   assert.match(src, /id="fieldsForm" class="fp-save"/, "저장 폼이 도구 막대 안에 있어야 한다");
@@ -309,7 +309,7 @@ test("PDF 양식으로 만든 계약서는 배치·서명·완성본 모두 그 
   const env = makeEnv();
   const pw = await hashPassword("pass1234");
   const a = await D.createAssociation(env.DB, { slug: "law", name: "한빛법무법인", kind: "esign" });
-  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
+  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액, 전자계약은 계약 1건 100원" });
   await D.createUser(env.DB, { email: "ad@law.kr", passwordHash: pw.hash, salt: pw.salt, name: "담당", role: "ADMIN", associationId: a.id });
   const u = await D.createUser(env.DB, { email: "m@law.kr", passwordHash: pw.hash, salt: pw.salt, name: "서명자", role: "MERCHANT", associationId: a.id });
   const j = await login(env, "ad@law.kr");
@@ -327,7 +327,7 @@ test("PDF 양식으로 만든 계약서는 배치·서명·완성본 모두 그 
   fd.append("scan_1", jpg(), "page-2.jpg"); fd.append("scan_size_1", "1240x1754");
   const r = await worker.fetch(new Request(B + "/t/law/admin/documents", { method: "POST", headers: { cookie: ch(j) }, body: fd }), env,
     { waitUntil() {}, passThroughOnException() {} });
-  assert.equal(r.status, 303, "본문 없이도 만들어져야 한다 — 지면이 그림이기 때문");
+  assert.equal(r.status, 303, "본문 없이도 만들어져야 한다, 지면이 그림이기 때문");
 
   const docs = await D.listDocuments(env.DB, a.id);
   assert.equal(docs.length, 1);
@@ -350,7 +350,7 @@ test("쪽 그림만 보내고 원본 PDF 를 빠뜨리면 만들지 않는다", 
   const env = makeEnv();
   const pw = await hashPassword("pass1234");
   const a = await D.createAssociation(env.DB, { slug: "law", name: "한빛법무법인", kind: "esign" });
-  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
+  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액, 전자계약은 계약 1건 100원" });
   await D.createUser(env.DB, { email: "ad@law.kr", passwordHash: pw.hash, salt: pw.salt, name: "담당", role: "ADMIN", associationId: a.id });
   const u = await D.createUser(env.DB, { email: "m@law.kr", passwordHash: pw.hash, salt: pw.salt, name: "서명자", role: "MERCHANT", associationId: a.id });
   const j = await login(env, "ad@law.kr");
@@ -366,7 +366,7 @@ test("쪽 그림만 보내고 원본 PDF 를 빠뜨리면 만들지 않는다", 
   assert.equal((await D.listDocuments(env.DB, a.id)).length, 0);
 });
 
-// 홈 섹션 검사용 씨앗 — 운영자 계정이 없으면 사이트가 /setup 으로 보내므로 한 명은 만들어 둔다.
+// 홈 섹션 검사용 씨앗, 운영자 계정이 없으면 사이트가 /setup 으로 보내므로 한 명은 만들어 둔다.
 async function seedPhotos(notices) {
   const env = makeEnv();
   const pw = await hashPassword("pass1234");
@@ -388,12 +388,12 @@ test("기본 홈에는 입점 절차·혜택·FAQ 가 없다 (모집은 맨 아�
   assert.ok(!html.includes("입점하면 생기는 것"), "혜택 안내는 기본에서 꺼져 있어야");
   assert.ok(!html.includes("자주 묻는 질문"), "FAQ 는 기본에서 꺼져 있어야");
   assert.match(html, /아직 회원이 아니신가요\?/, "가입 배너는 남는다");
-  // 쓰고 싶은 상인회는 홈 구성에서 켤 수 있어야 한다 — 지운 게 아니라 끈 것이다
+  // 쓰고 싶은 상인회는 홈 구성에서 켤 수 있어야 한다, 지운 게 아니라 끈 것이다
   assert.ok(defaultLayout("x").some((s) => s.type === "steps"), "섹션 자체는 목록에 남아 있어야");
 });
 
 // 예전에는 사진 있는 공지가 '활동사진' 몫이라 공지 구역에 글만 남았다. 그런데 그 사진들이
-// 행사 카드와 겹친다는 이유로 활동사진에서도 빠져 **어디에도 안 보이는** 일이 났다 —
+// 행사 카드와 겹친다는 이유로 활동사진에서도 빠져 **어디에도 안 보이는** 일이 났다,
 // 라이브에서 공지 여덟 건 중 홈에 두 줄만 떴다. 그래서 공지 구역이 사진을 되찾았다.
 test("사진 붙은 공지는 공지 구역의 카드로 선다", async () => {
   const { env } = await seedPhotos([["달빛축제 현장", "shot.jpg"], ["9월 정기총회 안내", ""]]);
@@ -401,9 +401,9 @@ test("사진 붙은 공지는 공지 구역의 카드로 선다", async () => {
 
   assert.match(html, /class="nc-grid"/, "사진 카드 격자가 있어야");
   assert.match(html, /nc-card[\s\S]*shot\.jpg/, "카드에 그 공지의 사진이 들어가야");
-  assert.equal((html.match(/달빛축제 현장/g) || []).length, 1, "사진 공지는 한 번만 — 같은 말을 두 번 하지 않는다");
+  assert.equal((html.match(/달빛축제 현장/g) || []).length, 1, "사진 공지는 한 번만, 같은 말을 두 번 하지 않는다");
   assert.match(html, /9월 정기총회 안내/, "사진 없는 공지도 아래 한 줄 목록에 남는다");
-  assert.ok(!html.includes("photo-board"), "활동사진 판은 기본에서 꺼져 있다 — 같은 사진을 두 번 깔지 않는다");
+  assert.ok(!html.includes("photo-board"), "활동사진 판은 기본에서 꺼져 있다, 같은 사진을 두 번 깔지 않는다");
 });
 
 test("사진 붙은 공지가 하나도 없으면 카드 격자가 아예 없다", async () => {
@@ -414,7 +414,7 @@ test("사진 붙은 공지가 하나도 없으면 카드 격자가 아예 없다
   assert.match(html, /주차 안내/, "공지는 그대로 한 줄 목록에");
 });
 
-// 사진판을 따로 쓰고 싶은 상인회는 홈 구성에서 켤 수 있다. 그때는 예전 규칙으로 돌아간다 —
+// 사진판을 따로 쓰고 싶은 상인회는 홈 구성에서 켤 수 있다. 그때는 예전 규칙으로 돌아간다,
 // 사진은 판 몫이고 공지 구역에는 글 공지만 남는다. 둘이 같은 사진을 두 번 깔면 안 된다.
 test("활동사진 판을 켜면 사진은 판 몫이 되고 공지 카드는 서지 않는다", async () => {
   const { env, a } = await seedPhotos([["달빛축제 현장", "shot.jpg"], ["9월 정기총회 안내", ""]]);
@@ -422,7 +422,7 @@ test("활동사진 판을 켜면 사진은 판 몫이 되고 공지 카드는 �
   await env.DB.prepare("UPDATE associations SET home_layout=? WHERE id=?").bind(lay, a.id).run();
   const html = await (await get(env, "/t/s/")).text();
   assert.match(html, /class="photo-board"/, "켜면 판이 선다");
-  assert.ok(!html.includes("nc-grid"), "판이 섰으면 공지 카드는 안 선다 — 같은 사진이 두 번 깔린다");
+  assert.ok(!html.includes("nc-grid"), "판이 섰으면 공지 카드는 안 선다, 같은 사진이 두 번 깔린다");
   assert.equal((html.match(/달빛축제 현장/g) || []).length, 1);
 });
 
@@ -441,7 +441,7 @@ test("영상은 주소를 넣었을 때만 뜬다 (없거나 이상하면 자리
   await env.DB.prepare("UPDATE associations SET home_layout=? WHERE id=?").bind(lay("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), a.id).run();
   const ok = await (await get(env, "/t/s/")).text();
   assert.match(ok, /class="home-video"/);
-  // 쿠키를 심지 않는 주소로만 띄운다 — 손님이 우리 홈을 보다 광고 추적을 당하지 않게
+  // 쿠키를 심지 않는 주소로만 띄운다, 손님이 우리 홈을 보다 광고 추적을 당하지 않게
   assert.match(ok, /youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/);
   assert.ok(!/youtube\.com\/watch/.test(ok), "원본 주소를 그대로 iframe 에 넣지 않는다");
 });
@@ -450,13 +450,13 @@ test("영상은 주소를 넣었을 때만 뜬다 (없거나 이상하면 자리
 //
 // 상인회가 올리고 싶은 것은 '한 장' 이 아니라 **그날 하루**다. 한 장만 되면 회장님은
 // 같은 일을 공지 넷으로 쪼개 올리게 되고, 공지 목록이 사진첩이 되어 읽을 공지가 밀려난다.
-// 반대로 한 건이 사진판을 독차지해도 안 된다 — 다섯 장이 여섯 칸을 다 먹으면 다른 활동이 안 보인다.
+// 반대로 한 건이 사진판을 독차지해도 안 된다, 다섯 장이 여섯 칸을 다 먹으면 다른 활동이 안 보인다.
 test("공지 한 건에 사진 여러 장이 붙고, 상세에서 다 보인다", async () => {
   const { env, a } = await seedPhotos([]);
   const n = await D.createNotice(env.DB, { associationId: a.id, title: "지정식",
     body: "본문", tag: "소식", images: "a.jpg\nb.jpg\nc.jpg" });
   assert.equal(D.noticeImages(n).length, 3);
-  assert.equal(n.image, "a.jpg", "첫 줄이 대표 사진 — 목록 썸네일과 상세 첫 장이 같아야 한다");
+  assert.equal(n.image, "a.jpg", "첫 줄이 대표 사진, 목록 썸네일과 상세 첫 장이 같아야 한다");
 
   const detail = await (await get(env, `/t/s/notices/${n.id}`)).text();
   assert.equal((detail.match(/class="article-image"/g) || []).length, 3, "상세에는 석 장 다");
@@ -471,7 +471,7 @@ test("옛 공지(사진 한 칸짜리)도 그대로 읽힌다", async () => {
   assert.deepEqual(D.noticeImages(n), ["old.jpg"], "image 한 칸만 있어도 한 장으로 읽는다");
 });
 
-test("한 공지가 활동사진 판을 독차지하지 않는다 — 건당 석 장까지 (판을 켠 상인회)", async () => {
+test("한 공지가 활동사진 판을 독차지하지 않는다, 건당 석 장까지 (판을 켠 상인회)", async () => {
   const { env, a } = await seedPhotos([]);
   const lay = serializeLayout(parseLayout(null, a.name).map((s) => (s.type === "photos" ? { ...s, enabled: true } : s)));
   await env.DB.prepare("UPDATE associations SET home_layout=? WHERE id=?").bind(lay, a.id).run();
@@ -485,8 +485,8 @@ test("한 공지가 활동사진 판을 독차지하지 않는다 — 건당 석
 });
 
 // 공지 구역의 카드는 셋까지다. 넷을 세우면 한 줄에 안 들어가고, 나머지는 사라지는 게 아니라
-// 아래 한 줄 목록으로 내려간다 — **어느 공지도 홈에서 없어지지 않는다**(예전엔 없어졌다).
-test("공지 카드는 셋까지, 나머지는 아래 목록으로 — 사라지는 공지가 없다", async () => {
+// 아래 한 줄 목록으로 내려간다, **어느 공지도 홈에서 없어지지 않는다**(예전엔 없어졌다).
+test("공지 카드는 셋까지, 나머지는 아래 목록으로, 사라지는 공지가 없다", async () => {
   const { env, a } = await seedPhotos([]);
   for (const t of ["축제", "미식로드", "노래자랑", "지정식", "대청소"])
     await D.createNotice(env.DB, { associationId: a.id, title: t, body: "본문", tag: "소식", images: `${t}.jpg` });

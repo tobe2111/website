@@ -1,4 +1,4 @@
-// 영업시간 — 지도가 주지 않는 유일한 값.
+// 영업시간, 지도가 주지 않는 유일한 값.
 //
 // 지도에서 가게를 고르면 상호·주소·전화·좌표·대표사진이 함께 따라옵니다.
 // **영업시간만 안 옵니다.** 그러니 가게 수만큼 누군가 손으로 적어야 하는데,
@@ -9,9 +9,9 @@
 //
 // 여기서 재는 것은 세 가지입니다.
 //   ① 사장님이 고른 값이 openNow() 가 읽을 수 있는 한 줄이 되는가
-//      — 한 글자만 어긋나면 저장은 되는데 '지금 문 연 곳' 에서만 조용히 빠집니다.
+//     , 한 글자만 어긋나면 저장은 되는데 '지금 문 연 곳' 에서만 조용히 빠집니다.
 //   ② 링크로 할 수 있는 일이 여전히 그 가게의 사진·영업시간 둘뿐인가
-//      — 링크는 카톡으로 돌아다닙니다. 새어 나가는 것을 전제로 만듭니다.
+//     , 링크는 카톡으로 돌아다닙니다. 새어 나가는 것을 전제로 만듭니다.
 //   ③ 물어보는 자리가 실제로 눈에 띄는가
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -27,7 +27,7 @@ const jar = () => ({ c: {} });
 const ch = (j) => Object.entries(j.c).map(([k, v]) => `${k}=${v}`).join("; ");
 const absorb = (j, r) => { for (const s of r.headers.getSetCookie?.() || []) { const kv = s.split(";")[0]; const i = kv.indexOf("="); j.c[kv.slice(0, i)] = kv.slice(i + 1); } };
 async function get(env, j, p) { const r = await worker.fetch(new Request(B + p, { headers: { cookie: ch(j) } }), env); absorb(j, r); return r; }
-// csrfFrom: 폼이 있는 화면. 만료·위조 토큰의 화면에는 폼이 없어 CSRF 값을 못 얻는다 —
+// csrfFrom: 폼이 있는 화면. 만료·위조 토큰의 화면에는 폼이 없어 CSRF 값을 못 얻는다,
 // 그래서 멀쩡한 링크에서 값을 얻어 **위조 토큰으로 보내 본다.** 실제 공격도 그 모양이다.
 async function sendHours(env, j, token, f, csrfFrom) {
   const page = `/t/bb/photos/${encodeURIComponent(csrfFrom || token)}`;
@@ -83,7 +83,7 @@ test("쉬는 요일 여러 개도 앞 요일이 안 잘린다", () => {
 
 test("시각 없이 쉬는 날만 고르면 아무것도 만들지 않는다", () => {
   // "일요일 휴무" 만 남으면 openNow() 가 숫자를 못 찾아 **늘 닫힘**으로 읽는다.
-  // 그러면 그 가게는 영영 '지금 문 연 곳' 에 안 뜬다 — 도우려다 지우는 셈이다.
+  // 그러면 그 가게는 영영 '지금 문 연 곳' 에 안 뜬다, 도우려다 지우는 셈이다.
   assert.equal(composeHours({ open: "", close: "", off: ["일"] }), "");
   assert.equal(composeHours({ open: "09:00", close: "", off: ["일"] }), "");
   assert.equal(composeHours({ open: "25:00", close: "21:00" }), "", "말이 안 되는 시각은 안 받는다");
@@ -146,7 +146,7 @@ test("남의 상인회에서 만든 토큰으로는 안 된다", async () => {
   const env = makeEnv();
   const { a, b } = await seed(env);
   const zz = await D.createAssociation(env.DB, { slug: "zz", name: "남의 상인회" });
-  // 서명은 멀쩡하지만 조직이 다르다 — verifyPhotoToken 이 조직까지 본다
+  // 서명은 멀쩡하지만 조직이 다르다, verifyPhotoToken 이 조직까지 본다
   const token = await makePhotoToken(env.SESSION_SECRET, zz.id, b.id);
   const ok = await makePhotoToken(env.SESSION_SECRET, a.id, b.id);
   const r = await sendHours(env, jar(), token, { open: "09:00", close: "21:00" }, ok);
@@ -226,7 +226,7 @@ test("회장님 화면의 링크 만들기가 영업시간도 받는다고 말�
     body: new URLSearchParams({ _csrf: t, login: "a@bb.kr", password: "admin1234" }).toString() }), env).then((r) => absorb(j, r));
   const html = await (await get(env, j, `/t/bb/admin/business/${b.id}`)).text();
   assert.ok(html.includes("사진 요청 링크 만들기"), "요청 링크 단추가 있어야 한다");
-  // 영업시간은 가게 화면에서 뺐다(회장님 요청). '남은 일' 에도 안 나온다 — 요청 링크가 그 길이다.
+  // 영업시간은 가게 화면에서 뺐다(회장님 요청). '남은 일' 에도 안 나온다, 요청 링크가 그 길이다.
   assert.ok(!/'지금 문 연 곳'에 안 뜹니다/.test(html), "영업시간 줄은 이 화면에서 뺐다");
   assert.equal(a.id, (await D.getBusinessById(env.DB, b.id)).association_id);
 });

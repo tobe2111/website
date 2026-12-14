@@ -1,7 +1,7 @@
 // 안건 투표를 고칠 수 있게.
 //
 // 공지·행사는 그 자리에서 고칠 수 있는데 투표만 안 됐다. 오타 하나 때문에 지우고 다시 만들면
-// 이미 들어온 표가 함께 사라진다 — 회장님 입장에서 그건 "고쳤다" 가 아니라 "무르고 다시 물었다" 다.
+// 이미 들어온 표가 함께 사라진다, 회장님 입장에서 그건 "고쳤다" 가 아니라 "무르고 다시 물었다" 다.
 // 총회 안건을 다시 묻는 일은 그 자체로 사고다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -53,7 +53,7 @@ test("제목을 비우면 저장되지 않는다", async () => {
   assert.equal((await D.getPoll(env.DB, p.id)).title, "가을 골목축제 부수 운영");
 });
 
-test("잘못 마감한 투표를 다시 열 수 있다 — 지난 마감일도 함께 지운다", async () => {
+test("잘못 마감한 투표를 다시 열 수 있다, 지난 마감일도 함께 지운다", async () => {
   const env = makeEnv(); const { p } = await seed(env);
   await D.updatePoll(env.DB, p.id, 1, { title: p.title, body: "", closesAt: "2020-01-01" });
   await D.closePoll(env.DB, p.id);

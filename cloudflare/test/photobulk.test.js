@@ -28,7 +28,7 @@ async function post(env, j, p, f, from) {
 const PHOTOS = "/t/bb/admin/members/photos";
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(64).fill(1)]);
 
-// 카카오 장소 페이지와 사진을 가로챈다 — 진짜 지도에 나가지 않는다.
+// 카카오 장소 페이지와 사진을 가로챈다, 진짜 지도에 나가지 않는다.
 function stubMap({ withPhoto = () => true } = {}) {
   const real = globalThis.fetch;
   globalThis.fetch = async (req, init) => {
@@ -117,7 +117,7 @@ test("지도에 안 붙은 가게는 애초에 대상이 아니다", async () =>
 
 test("지도에 사진이 없으면 '없습니다' 라고 말하고 넘어간다", async () => {
   // 카카오는 사진이 없는 가게에 '지도 그림' 을 대신 준다. 그걸 가게 사진으로 담으면
-  // 목록에 회색 지도 조각이 줄줄이 걸린다 — 회색 상자보다 나쁘다.
+  // 목록에 회색 지도 조각이 줄줄이 걸린다, 회색 상자보다 나쁘다.
   const env = makeEnv(); const a = await seed(env);
   const id = await shop(env, a, "따올라이", { mapUrl: "http://place.map.kakao.com/777" });
   const j = await login(env);
@@ -182,10 +182,10 @@ test("로그인하지 않으면 이 화면을 열 수 없다", async () => {
 // ── 사장님께 부탁하는 링크를 한 번에 ───────────────────────────────────
 //
 // 지도가 못 주는 것이 둘이다: 영업시간과 사장님이 직접 찍은 사진.
-// 그런데 링크는 가게 화면에 들어가야 하나씩 만들어졌다 — 114곳이면 화면을 114번 연다.
+// 그런데 링크는 가게 화면에 들어가야 하나씩 만들어졌다, 114곳이면 화면을 114번 연다.
 const LINKS = "/t/bb/admin/members/links";
 
-test("사진이 없는 가게만 나온다 — 영업시간은 이 화면의 일이 아니다", async () => {
+test("사진이 없는 가게만 나온다, 영업시간은 이 화면의 일이 아니다", async () => {
   const env = makeEnv(); const a = await seed(env);
   const bare = await shop(env, a, "따올라이");                       // 둘 다 없음
   const noHours = await shop(env, a, "버들카페");                    // 사진만 있음
@@ -202,7 +202,7 @@ test("사진이 없는 가게만 나온다 — 영업시간은 이 화면의 일
   assert.ok(bare && noHours);
 });
 
-test("보낼 글까지 만들어 준다 — 링크만 주면 '뭐라고 쓰지' 에서 또 멈춘다", async () => {
+test("보낼 글까지 만들어 준다, 링크만 주면 '뭐라고 쓰지' 에서 또 멈춘다", async () => {
   const env = makeEnv(); const a = await seed(env);
   await shop(env, a, "따올라이");
   const j = await login(env);
@@ -220,7 +220,7 @@ test("만들어 준 링크로 사장님이 실제로 들어올 수 있다", asyn
   const html = await (await get(env, j, LINKS)).text();
   const tok = (/\/photos\/([A-Za-z0-9_.-]+)/.exec(html) || [])[1];
   assert.ok(tok, "링크를 못 찾았다");
-  // 로그인 없이 열려야 한다 — 사장님은 계정이 없다.
+  // 로그인 없이 열려야 한다, 사장님은 계정이 없다.
   const r = await worker.fetch(new Request(B + `/t/bb/photos/${tok}`), env);
   assert.equal(r.status, 200, "회장님이 보낸 링크가 사장님에게서 안 열리면 이 기능은 없는 것이다");
   assert.ok(a);

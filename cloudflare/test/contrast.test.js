@@ -1,11 +1,11 @@
-// 글자 대비 — 브라우저 없이 스타일시트만 읽고 잡는다.
+// 글자 대비, 브라우저 없이 스타일시트만 읽고 잡는다.
 //
 // scripts/a11y.mjs 가 실제 화면을 띄워 재는 쪽이지만, 그건 크로미움이 있어야 돌아서
 // 배포 검사(npm test)에 못 들어간다. 그 사이로 "우리 골목 이용권" 단추가
-// 3.1:1 로 나간 적이 있다 — 주황(#FF5A3C) 위의 흰 글씨였다.
+// 3.1:1 로 나간 적이 있다, 주황(#FF5A3C) 위의 흰 글씨였다.
 //
 // 여기서는 한 규칙 안에서 글자색과 배경색이 **둘 다 단색으로 딱 적힌** 경우만 본다.
-// 반투명(rgba)·그러데이션·이미지 위 글자는 이 방법으로 못 재니 건너뛴다 —
+// 반투명(rgba)·그러데이션·이미지 위 글자는 이 방법으로 못 재니 건너뛴다,
 // 그건 여전히 scripts/a11y.mjs 몫이다. 좁게 재는 대신, 걸리면 확실히 틀린 것만 걸린다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -65,7 +65,7 @@ test("단색끼리 겹친 글자는 모두 4.5:1 이상 (아이콘 칸은 3:1)",
     return p.ratio < floor;
   });
   assert.deepEqual(
-    failed.map((p) => `${p.selector} — ${p.fg} on ${p.bg} = ${p.ratio.toFixed(2)}:1`),
+    failed.map((p) => `${p.selector}, ${p.fg} on ${p.bg} = ${p.ratio.toFixed(2)}:1`),
     [],
   );
 });
@@ -87,7 +87,7 @@ test("쪽 번호는 손님 화면(.pg)과 콘솔 표(a/span) 양쪽 다 손가�
   assert.match(touch[0], /\.pager a/);
 });
 
-// ── 관리자 콘솔의 뼈대 —— 브라우저 없이 HTML 만 보고 잡히는 것들 ────────────────
+// ── 관리자 콘솔의 뼈대 -- 브라우저 없이 HTML 만 보고 잡히는 것들 ────────────────
 //
 // scripts/a11y.mjs 가 실제로 화면을 띄워 재지만 크로미움이 있어야 돌아,
 // 배포 검사에 못 들어간다. 여기서는 마크업만 보면 판정되는 두 가지를 지킨다.
@@ -129,7 +129,7 @@ test("콘솔의 입력칸에는 모두 이름표가 있다 (placeholder 는 이�
   assert.deepEqual(bad, []);
 });
 
-test("급한 일 덩어리의 제목은 h2 — h1 다음에 h3 이 오면 단계를 건너뛴다", async () => {
+test("급한 일 덩어리의 제목은 h2, h1 다음에 h3 이 오면 단계를 건너뛴다", async () => {
   const html = await consoleHtml();
   const levels = [...html.matchAll(/<h([1-6])\b/g)].map((m) => +m[1]);
   assert.ok(levels.length, "제목이 하나는 있어야");

@@ -51,7 +51,7 @@ test("프랜차이즈 홈: 상인회 홈이 아니라 가맹 모집 랜딩이 �
   assert.match(html, /창업의 벽을 낮추는/);
   assert.match(html, /id="apply"/);
   assert.match(html, /action="\/t\/dapong\/lead"/);
-  // 고정 하단 바 — 대표 전화가 있으면 전화 버튼도 함께
+  // 고정 하단 바, 대표 전화가 있으면 전화 버튼도 함께
   assert.match(html, /fr-sticky/);
   assert.match(html, /1600-9280/);
   // 상인회 홈 조각은 한 줄도 섞이지 않는다
@@ -106,7 +106,7 @@ test("상담 신청 검증: 동의·필수값·허니팟·중복 제출", async 
 test("프랜차이즈가 아닌 조직에서는 상담 신청을 받지 않는다", async () => {
   const env = makeEnv();
   const a = await seed(env, "merchant");
-  // 상인회 홈에는 POST 폼이 없어 CSRF 토큰을 얻을 수 없다 — 토큰은 로그인 화면에서 받아 온다
+  // 상인회 홈에는 POST 폼이 없어 CSRF 토큰을 얻을 수 없다, 토큰은 로그인 화면에서 받아 온다
   const r = await post(env, jar(), "/t/dapong/lead", applyForm, "/login");
   assert.match(msgOf(r), /받지 않습니다/);
   assert.equal((await D.listLeads(env.DB, a.id)).length, 0);
@@ -131,7 +131,7 @@ test("상담 DB 콘솔: 목록·상태·메모·CSV·삭제", async () => {
   // 상태 필터
   html = await (await get(env, j, "/t/dapong/admin/leads?status=new")).text();
   assert.doesNotMatch(html, /김창업/);
-  // CSV — 첫 줄은 머리글, 개인정보가 그대로 들어간다
+  // CSV, 첫 줄은 머리글, 개인정보가 그대로 들어간다
   const csv = await (await get(env, j, "/t/dapong/admin/leads.csv")).text();
   assert.match(csv, /성함,연락처/);
   assert.match(csv, /이점주/);
@@ -172,7 +172,7 @@ test("랜딩 편집: 문구 저장 → 공개 화면 반영, 초기화하면 되
     ty_1: "lead", en_1: "1", f_1_title: "가맹 상담 신청", f_1_buttonLabel: "신청서 보내기", f_1_budgets: "5천 이하\n5천~1억",
     ty_2: "process", f_2_title: "가맹 절차",
   }, "/t/dapong/admin/landing");
-  // 저장은 초안까지만 — 아직 손님 화면은 그대로다
+  // 저장은 초안까지만, 아직 손님 화면은 그대로다
   assert.doesNotMatch(await (await get(env, jar(), "/t/dapong")).text(), /삼겹살 창업의/);
   await post(env, j, "/t/dapong/admin/landing/publish", {}, "/t/dapong/admin/landing");
   const html = await (await get(env, jar(), "/t/dapong")).text();
@@ -253,7 +253,7 @@ test("슈퍼 콘솔: 프랜차이즈 유형으로 만들고, 유형을 바꿔도
   const made = (await D.listAllAssociations(env.DB)).find((x) => x.name === "육쌈냉면");
   assert.equal(made.kind, "franchise");
   assert.match(await (await get(env, jar(), `/t/${made.slug}`)).text(), /fr-hero/);
-  // 유형 전환 — 상인회로 만든 조직을 프랜차이즈로
+  // 유형 전환, 상인회로 만든 조직을 프랜차이즈로
   await post(env, j, `/super/association/${a.id}/kind`, { kind: "franchise" }, "/super");
   assert.equal((await D.getAssociationById(env.DB, a.id)).kind, "franchise");
   // 아는 유형이 아니면 상인회로 떨어진다 (임의 문자열이 들어와도 화면이 깨지지 않는다)
@@ -300,7 +300,7 @@ test("전환율: 사람의 방문만 세고, 봇·연타·미리보기는 세지
   // 같은 사람이 새로고침을 연타해도 한 번 (D1 쓰기 폭주·전환율 부풀리기 차단)
   for (let i = 0; i < 5; i++) await get(env, jar(), "/t/dapong", { "cf-connecting-ip": "9.9.9.9" });
   assert.equal(await D.landingViewsSince(env.DB, a.id, 30), 5);
-  // 크롤러는 손님이 아니다 — 세면 분모만 부풀어 광고 판단이 틀어진다
+  // 크롤러는 손님이 아니다, 세면 분모만 부풀어 광고 판단이 틀어진다
   await get(env, jar(), "/t/dapong", { "cf-connecting-ip": "8.8.8.8", "user-agent": "Googlebot/2.1 (+http://www.google.com/bot.html)" });
   assert.equal(await D.landingViewsSince(env.DB, a.id, 30), 5);
   await post(env, jar(), "/t/dapong/lead", applyForm, "/t/dapong");
@@ -345,7 +345,7 @@ test("캠페인 사본: /l/주소 로 열리고, 신청·방문이 사본별로 
   await post(env, j, "/t/dapong/admin/landing", { order: "0", ty_0: "hero", en_0: "1", f_0_title: "기본 문구" }, "/t/dapong/admin/landing");
   await post(env, j, "/t/dapong/admin/landing/publish", {}, "/t/dapong/admin/landing");
   await post(env, j, "/t/dapong/admin/landing/variant", { name: "인스타 광고용", slug: "insta" }, "/t/dapong/admin/landing");
-  // 사본만 다른 문구로 바꿔 발행 — 기본 랜딩은 그대로여야 한다
+  // 사본만 다른 문구로 바꿔 발행, 기본 랜딩은 그대로여야 한다
   await post(env, j, "/t/dapong/admin/landing?v=insta",
     { order: "0,1", ty_0: "hero", en_0: "1", f_0_title: "인스타 전용 문구", ty_1: "lead", en_1: "1", f_1_title: "상담 신청" }, "/t/dapong/admin/landing?v=insta");
   await post(env, j, "/t/dapong/admin/landing/publish?v=insta", {}, "/t/dapong/admin/landing?v=insta");
@@ -415,7 +415,7 @@ test("하위 페이지에서도 상담으로 가는 길이 열려 있다 (업무
     assert.match(html, /fr-sticky/, `${p} 에 고정 바가 있어야`);
     assert.match(html, /href="\/t\/dapong\/#apply"/, `${p} 에서 신청으로 갈 수 있어야`);
   }
-  // 관리자 콘솔은 손님 화면이 아니다 — 고정 바가 표를 가리면 안 된다
+  // 관리자 콘솔은 손님 화면이 아니다, 고정 바가 표를 가리면 안 된다
   const j = await login(env);
   for (const p of ["/t/dapong/admin/leads", "/t/dapong/admin/landing", "/t/dapong/admin"])
     assert.doesNotMatch(await (await get(env, j, p)).text(), /fr-sticky/, `${p} 에는 고정 바가 없어야`);
@@ -484,7 +484,7 @@ test("상담 신청을 지우면 알림함·감사기록에도 이름·번호가
   const env = makeEnv();
   const a = await seed(env);
   await post(env, jar(), "/t/dapong/lead", applyForm, "/t/dapong");
-  // 알림함은 파기 대상이 아니다 — 여기에 개인정보를 적으면 '지웠다'는 약속이 깨진다
+  // 알림함은 파기 대상이 아니다, 여기에 개인정보를 적으면 '지웠다'는 약속이 깨진다
   const notifs = await D.listNotifications(env.DB, a.id, 5);
   const notifText = notifs.map((n) => n.message).join(" ");
   assert.doesNotMatch(notifText, /김창업/);
@@ -574,7 +574,7 @@ test("업종별 추가 질문: 정의한 것만 받고, 선택형은 보기 밖 
   assert.match(csv, /3개월 내/);
 });
 
-test("전화 클릭도 전환이다 — 집계되고 전환율에 들어간다", async () => {
+test("전화 클릭도 전환이다, 집계되고 전환율에 들어간다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   const j = jar();
@@ -609,7 +609,7 @@ test("전화 클릭도 전환이다 — 집계되고 전환율에 들어간다",
   assert.equal(none.n, 0);
 });
 
-test("히어로 사진은 미리 받는다 — 광고 유입은 첫 화면이 곧 이탈률이다", async () => {
+test("히어로 사진은 미리 받는다, 광고 유입은 첫 화면이 곧 이탈률이다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   // 사진이 없으면 미리 받을 것도 없다
@@ -646,7 +646,7 @@ test("사본을 지웠다가 같은 이름으로 다시 만들어도 옛 성과�
 
   await post(env, j, "/t/dapong/admin/landing/variant/spring/delete", {}, "/t/dapong/admin/landing");
 
-  // 조직 전체 방문은 그대로 — 실제로 있었던 트래픽이고, 그때 들어온 상담도 남아 있다.
+  // 조직 전체 방문은 그대로, 실제로 있었던 트래픽이고, 그때 들어온 상담도 남아 있다.
   // 방문만 지우면 분모가 줄어 전환율이 실제보다 좋아 보인다.
   assert.equal(await D.landingViewsSince(env.DB, a.id, 30), 3, "지난 트래픽을 소급해 지우지 않는다");
   assert.equal((await D.listLeads(env.DB, a.id)).length, 1, "그때 들어온 상담은 그대로 남는다");
@@ -674,7 +674,7 @@ test("사본을 지웠다가 같은 이름으로 다시 만들어도 옛 성과�
 
 test("브랜드 색이 밝아도 글씨는 읽힌다 (WCAG AA)", async () => {
   const { onBrandInk, brandTextInk } = await import("../src/render.js");
-  // 대비 계산 — 검사에 쓰는 식과 같은 것을 여기서도 쓴다
+  // 대비 계산, 검사에 쓰는 식과 같은 것을 여기서도 쓴다
   const lum = (hex) => {
     const h = hex.replace("#", "");
     const f = (i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
@@ -684,15 +684,15 @@ test("브랜드 색이 밝아도 글씨는 읽힌다 (WCAG AA)", async () => {
 
   const BRANDS = ["#0a7d40", "#e8b400", "#1f6feb", "#7c3aed", "#0e7490", "#ffe680", "#ff69b4", "#111827"];
   for (const b of BRANDS) {
-    // ① 브랜드 배경 위의 글자 — 흰색이든 먹색이든 4.5:1 을 넘겨야 한다
+    // ① 브랜드 배경 위의 글자, 흰색이든 먹색이든 4.5:1 을 넘겨야 한다
     const ink = onBrandInk(b);
     assert.ok(ratio(ink === "#fff" ? "#ffffff" : ink, b) >= 4.5,
       `${b} 배경 위 글자색 ${ink} 대비 ${ratio(ink === "#fff" ? "#ffffff" : ink, b).toFixed(2)}`);
-    // ② 브랜드 색을 글자로 쓸 때 — 흰 바탕에서 넉넉히 넘겨야 옅은 배경 위에서도 버틴다
+    // ② 브랜드 색을 글자로 쓸 때, 흰 바탕에서 넉넉히 넘겨야 옅은 배경 위에서도 버틴다
     const t = brandTextInk(b);
     assert.ok(ratio(t, "#ffffff") >= 5.2, `${b} 글자용 ${t} 대비 ${ratio(t, "#ffffff").toFixed(2)}`);
   }
-  // 이미 어두운 브랜드는 한 톨도 바뀌지 않는다 — 멀쩡한 색을 건드리면 그게 회귀다
+  // 이미 어두운 브랜드는 한 톨도 바뀌지 않는다, 멀쩡한 색을 건드리면 그게 회귀다
   assert.equal(brandTextInk("#0a7d40"), "#0a7d40");
   assert.equal(brandTextInk("#7c3aed"), "#7c3aed");
   assert.equal(onBrandInk("#0a7d40"), "#fff");

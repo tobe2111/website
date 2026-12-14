@@ -1,7 +1,7 @@
 // 미납 회비 독촉.
 //
 // 미납 명단은 뽑히는데 사람이 하나씩 보내야 했다. 스무 명이면 스무 번이라,
-// 총무는 결국 단톡방에 "회비 내세요" 한 줄을 던지고 만다 — 그러면 이미 낸 사람도 같이 읽는다.
+// 총무는 결국 단톡방에 "회비 내세요" 한 줄을 던지고 만다, 그러면 이미 낸 사람도 같이 읽는다.
 // 상인회에서 실제로 감정이 상하는 자리가 거기다.
 //
 // 이 화면에서 가장 위험한 실패는 "안 나갔는데 나갔다고 말하는 것" 이다.
@@ -64,7 +64,7 @@ async function seed(env, { ready = true } = {}) {
 }
 const login = async (env) => { const j = jar(); await post(env, j, "/login", { login: "ad@s.kr", password: "pass1234" }); return j; };
 
-test("미납자에게만 나간다 — 이미 낸 사람에게는 가지 않는다", async () => {
+test("미납자에게만 나간다, 이미 낸 사람에게는 가지 않는다", async () => {
   const env = makeEnv(ALIGO); await seed(env);
   const { sent, restore } = intercept();
   try {
@@ -126,7 +126,7 @@ test("템플릿 코드가 없으면 발송을 시도하지 않는다 (카카오�
   try {
     const j = await login(env);
     await post(env, j, "/t/seocho/admin/dues/remind", { period: PERIOD }, "/t/seocho/admin");
-    assert.equal(sent.length, 0, "코드 없이 보내면 알리고가 거절한다 — 시도 자체를 안 한다");
+    assert.equal(sent.length, 0, "코드 없이 보내면 알리고가 거절한다, 시도 자체를 안 한다");
   } finally { restore(); }
 });
 
@@ -158,7 +158,7 @@ test("보낼 수 있는 상태면 단추가 살아 있고, 닿지 않는 사람 
   const html = await (await get(env, j, "/t/seocho/admin")).text();
   assert.match(html, /미납 2명에게 안내 보내기/);
   assert.doesNotMatch(html, /막고 있는 것/, "보낼 수 있으면 막혔다고 하지 않는다");
-  // 안낸둘은 번호가 없고 이메일 발송도 연결돼 있지 않다 — 그 사실을 미리 말해야 한다
+  // 안낸둘은 번호가 없고 이메일 발송도 연결돼 있지 않다, 그 사실을 미리 말해야 한다
   assert.match(html, /1명은 연락처가 없어 닿지 않습니다/);
 });
 

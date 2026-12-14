@@ -1,8 +1,8 @@
-// 상인회 홈 A/B — 사본 주소를 뿌리고, 그 사본이 실제로 무엇을 만들었는지 세는 길 전체.
+// 상인회 홈 A/B, 사본 주소를 뿌리고, 그 사본이 실제로 무엇을 만들었는지 세는 길 전체.
 //
 // 이 기능의 어려운 점은 '홈에서 곧바로 성과가 나오지 않는다' 는 것이다. 손님은 홈을 보고,
 // 가게를 눌러 보고, 검색해 보고, 그러다 입점 신청을 한다. 그 여정을 이어 붙이지 못하면
-// 숫자는 쌓이지만 어느 홈이 만든 것인지 알 수 없다 — 그래서 그 이어 붙임을 여기서 검사한다.
+// 숫자는 쌓이지만 어느 홈이 만든 것인지 알 수 없다, 그래서 그 이어 붙임을 여기서 검사한다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
@@ -11,7 +11,7 @@ import * as D from "../src/db.js";
 import { hashPassword } from "../src/crypto.js";
 
 const B = "http://localhost";
-// 방문자마다 IP 를 달리한다 — 같은 IP 연타는 일부러 한 번으로 세기 때문이다(traffic.js).
+// 방문자마다 IP 를 달리한다, 같은 IP 연타는 일부러 한 번으로 세기 때문이다(traffic.js).
 let ipN = 0;
 const visit = (env, path, cookie = "") => {
   const headers = { "user-agent": "Mozilla/5.0 (iPhone)", "cf-connecting-ip": `203.0.113.${++ipN % 250}` };
@@ -54,7 +54,7 @@ test("없는 사본은 404", async () => {
   assert.equal((await visit(env, "/t/s/l/없는것")).status, 404);
 });
 
-// 여정을 이어 붙이는 부분 — 이 기능의 핵심이다.
+// 여정을 이어 붙이는 부분, 이 기능의 핵심이다.
 test("사본에서 시작한 사람이 가게를 열면 그 사본의 성과가 된다", async () => {
   const { env, a, b } = await seed();
   const home = await visit(env, "/t/s/l/b");
@@ -70,7 +70,7 @@ test("검색·지도는 '찾기' 로, 목록만 연 것은 세지 않는다", as
   const { env, a } = await seed();
   const jar = cookieOf(await visit(env, "/t/s/l/b"));
 
-  await visit(env, "/t/s/businesses", jar);                 // 그냥 목록 — 찾은 게 아니다
+  await visit(env, "/t/s/businesses", jar);                 // 그냥 목록, 찾은 게 아니다
   assert.equal(n(await statOf(env, a.id, "b"), "finds"), 0);
 
   await visit(env, "/t/s/businesses?q=분식", jar);
@@ -97,7 +97,7 @@ test("사본을 보고 온 사람의 입점 신청이 그 사본 앞으로 잡�
   assert.equal(Number((await statOf(env, a.id, "b")).signups), 1, "입점 신청이 사본 앞으로 잡혀야");
 });
 
-test("콘솔에서 A/B 비교표는 걷어냈다 — 쓰지 않는 화면이 자리를 차지하고 있었다", async () => {
+test("콘솔에서 A/B 비교표는 걷어냈다, 쓰지 않는 화면이 자리를 차지하고 있었다", async () => {
   const { env } = await seed();
   const g = await visit(env, "/login");
   const seedC = cookieOf(g);
@@ -111,7 +111,7 @@ test("콘솔에서 A/B 비교표는 걷어냈다 — 쓰지 않는 화면이 자
   assert.doesNotMatch(html, /사본 만들기/);
 });
 
-// 전자계약 조직은 홈에 비교할 구성이 없다 — 없는 기능을 화면에 띄우지 않는다.
+// 전자계약 조직은 홈에 비교할 구성이 없다, 없는 기능을 화면에 띄우지 않는다.
 test("전자계약 조직에는 A/B 가 없다", async () => {
   const env = makeEnv();
   const pw = await hashPassword("pass1234");

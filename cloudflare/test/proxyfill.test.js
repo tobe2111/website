@@ -1,4 +1,4 @@
-// 관리자가 점포 정보를 대신 채운다 — 상인회장이 명단을 먼저 세팅하는 실제 시작 방식.
+// 관리자가 점포 정보를 대신 채운다, 상인회장이 명단을 먼저 세팅하는 실제 시작 방식.
 // 그리고 지도(카카오)에서 한 곳을 찾아 폼에 채우는 경로.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -38,12 +38,12 @@ test("대행 등록한 점포에 무엇이 비었는지, 그래서 손님에게 
   const j = await login(env, "ad@s.kr");
   const html = await (await get(env, j, `/t/seocho/admin/business/${b.id}`)).text();
   assert.match(html, /모둠분식/);
-  // 숫자가 아니라 결과로 말한다 — '주소 없음' 이 아니라 '지도에 뜨지 않습니다'
+  // 숫자가 아니라 결과로 말한다, '주소 없음' 이 아니라 '지도에 뜨지 않습니다'
   assert.match(html, /지도에 뜨지 않습니다/);
   assert.match(html, /전화를 걸 수 없습니다/);
-  assert.doesNotMatch(html, /'지금 문 연 곳'에 안 뜹니다/, "영업시간은 이 화면에서 뺐다 — 남은 일에도 안 나온다");
+  assert.doesNotMatch(html, /'지금 문 연 곳'에 안 뜹니다/, "영업시간은 이 화면에서 뺐다, 남은 일에도 안 나온다");
   assert.match(html, /name="address"/, "주소 칸이 관리자에게 열려 있어야");
-  // 영업시간 칸은 이 화면에서 뺐다 — 사장님 요청 링크와 '한꺼번에 적기' 가 채운다.
+  // 영업시간 칸은 이 화면에서 뺐다, 사장님 요청 링크와 '한꺼번에 적기' 가 채운다.
   assert.doesNotMatch(html, /name="hours"/);
   assert.doesNotMatch(html, /name="lat"[^>]*type="text"|type="text"[^>]*name="lat"/, "위도·경도는 손으로 치는 칸이 아니다");
 });
@@ -64,7 +64,7 @@ test("관리자가 채운 주소·전화가 저장되고, 점주 화면에도 �
   assert.equal(saved.hours, "10:00-21:00 · 일요일 휴무");
   assert.equal(Number(saved.lat).toFixed(4), "37.4835");
 
-  // 같은 레코드다 — 사장님이 로그인하면 이어서 고칠 수 있어야 한다
+  // 같은 레코드다, 사장님이 로그인하면 이어서 고칠 수 있어야 한다
   const mj = await login(env, "m@s.kr");
   const dash = await (await get(env, mj, "/t/seocho/dashboard")).text();
   assert.match(dash, /방배로 33/, "점주 화면에 관리자가 채운 주소가 보여야");
@@ -147,7 +147,7 @@ test("지도 검색은 카카오가 준 값만 넘기고, 업종은 맨 끝 낱�
     assert.equal(places[0].category, "커피전문점", "'음식점 > 카페 > 커피전문점' 에서 맨 끝만");
     assert.equal(places[0].lat, 37.4835);
     assert.equal(places[0].lng, 126.9976);
-    // 키는 헤더로만 나간다 — 주소창에 실리면 로그·리퍼러에 남는다
+    // 키는 헤더로만 나간다, 주소창에 실리면 로그·리퍼러에 남는다
     assert.match(calls[0].auth, /^KakaoAK test-key$/);
     assert.ok(!calls[0].url.includes("test-key"), "키가 주소에 실리면 안 된다");
     assert.match(calls[0].url, /dapi\.kakao\.com/);
@@ -239,7 +239,7 @@ test("릴스·쇼츠 주소를 붙여넣으면 세로 영상으로 붙는다", a
     assert.ok((await D.listMedia(env.DB, b.id)).some((m) => m.provider === provider), `${provider} 가 붙어야`);
   }
   const page = await (await get(env, jar(), `/t/seocho/business/${encodeURIComponent((await D.getBusinessById(env.DB, b.id)).slug)}`)).text();
-  assert.match(page, /data-vertical="1"/, "릴스는 세로로 열려야 — 가로 틀에 넣으면 위아래가 잘린다");
+  assert.match(page, /data-vertical="1"/, "릴스는 세로로 열려야, 가로 틀에 넣으면 위아래가 잘린다");
   assert.match(page, /instagram\.com\/reel\/CxYzAbCdEfG\/embed/);
 });
 
@@ -293,10 +293,10 @@ test("회원 추가 폼이 접힌 상자 안이 아니라 눈에 보이는 자�
   const html = await (await get(env, j, "/t/seocho/admin")).text();
   const at = html.indexOf('id="p-addmember"');
   assert.ok(at > 0, "회원 추가 패널이 있어야");
-  // 여는 태그를 함께 본다 — 접힌 상자(details)면 회장님이 못 찾는다
+  // 여는 태그를 함께 본다, 접힌 상자(details)면 회장님이 못 찾는다
   assert.match(html.slice(Math.max(0, at - 120), at + 40), /<section class="panel panel-accent"/, "접힌 상자가 아니라 패널로");
-  assert.match(html.slice(at, at + 1600), /name="phone"/, "휴대폰 칸이 있어야 — 알림톡이 나가는 곳이다");
-  // 칸이 일곱이라 "뭘 다 채워야 하나" 로 읽혔다. 꼭 필요한 셋만 보이고 나머지는 접는다 —
+  assert.match(html.slice(at, at + 1600), /name="phone"/, "휴대폰 칸이 있어야, 알림톡이 나가는 곳이다");
+  // 칸이 일곱이라 "뭘 다 채워야 하나" 로 읽혔다. 꼭 필요한 셋만 보이고 나머지는 접는다,
   // 다만 '이메일 없이도 된다' 는 사실은 접히면 안 된다. 그걸 몰라서 명단 입력을 포기한다.
   assert.match(html.slice(at, at + 1800), /이메일은 없어도 되고/, "이메일 없이 된다는 안내는 늘 보여야");
   const panel = html.slice(at, at + 4000);
@@ -319,7 +319,7 @@ test("이메일 없이 휴대폰만으로 회원을 추가할 수 있다", async
   const members = await D.listUsersByAssociation(env.DB, a.id, "MERCHANT");
   const added = members.find((m) => m.name === "박기석");
   assert.ok(added, "회원이 만들어져야");
-  assert.equal(added.phone, "01033334444", "휴대폰이 저장돼야 — 알림톡이 여기로 간다");
+  assert.equal(added.phone, "01033334444", "휴대폰이 저장돼야, 알림톡이 여기로 간다");
   assert.match(added.email, /@no-login\.invalid$/, "실재하지 않도록 예약된 도메인이어야 메일이 잘못 나갈 일이 없다");
   const biz = (await D.listAllBusinesses(env.DB, a.id)).find((x) => x.name === "골목정육점");
   assert.ok(biz, "점포도 함께 만들어져야");
@@ -360,7 +360,7 @@ test("나중에 로그인 이메일을 지정하면 그때 임시 비밀번호�
   assert.match(msg, /임시비번/, "발급된 비밀번호를 알려 줘야 전달할 수 있다");
   assert.equal((await D.getUserById(env.DB, biz.owner_id)).email, "gogol@example.kr");
 
-  // 이제 정말 로그인이 되는가 — 화면에 적힌 비밀번호로
+  // 이제 정말 로그인이 되는가, 화면에 적힌 비밀번호로
   const temp = /임시비번 (\S+)/.exec(msg)[1];
   const mj = jar();
   const lr = await post(env, mj, "/login", { email: "gogol@example.kr", password: temp });
@@ -395,7 +395,7 @@ test("지도에서 찾아 채운 주소·전화·좌표가 등록과 동시에 �
   assert.doesNotMatch(r.headers.get("location") || "", /err=1/);
 
   const biz = (await D.listAllBusinesses(env.DB, a.id)).find((x) => x.name === "방배커피로스터스");
-  assert.equal(biz.address, "서울 서초구 방배로 33", "등록하자마자 주소가 들어 있어야 — 두 번 넣게 하지 않는다");
+  assert.equal(biz.address, "서울 서초구 방배로 33", "등록하자마자 주소가 들어 있어야, 두 번 넣게 하지 않는다");
   assert.equal(biz.phone, "02-585-1234");
   assert.equal(Number(biz.lat).toFixed(4), "37.4835");
   assert.equal(biz.category, "카페·디저트");
@@ -429,7 +429,7 @@ test("휴대폰 번호와 임시 비밀번호로 사장님이 실제로 로그�
   assert.equal(lr.status, 303, "번호로 로그인이 돼야: " + msg);
   assert.doesNotMatch(lr.headers.get("location") || "", /err=1/);
 
-  // 로그인한 사람이 정말 그 사장님인가 — 자기 가게 화면이 열려야
+  // 로그인한 사람이 정말 그 사장님인가, 자기 가게 화면이 열려야
   const dash = await (await get(env, mj, "/t/seocho/dashboard")).text();
   assert.match(dash, /골목정육점/);
   const added = (await D.listUsersByAssociation(env.DB, a.id, "MERCHANT")).find((m) => m.name === "박기석");
@@ -450,7 +450,7 @@ test("하이픈을 넣든 안 넣든 같은 번호로 본다", async () => {
 test("이메일처럼 생긴 값은 번호로 읽지 않는다", async () => {
   const env = makeEnv();
   await seed(env);
-  // 주소 안의 숫자만 뽑으면 유효한 번호가 되는 주소 — 번호 조회로 새면 엉뚱한 계정이 열린다
+  // 주소 안의 숫자만 뽑으면 유효한 번호가 되는 주소, 번호 조회로 새면 엉뚱한 계정이 열린다
   const lr = await post(env, jar(), "/login", { login: "a01033334444b@x.kr", password: "pass1234" });
   assert.match(lr.headers.get("location") || "", /err=1/, "이 주소는 계정이 없으므로 실패해야");
 });
@@ -480,7 +480,7 @@ test("관리자가 잘못 받아 적은 사장님 번호를 고친다", async ()
   assert.doesNotMatch(r.headers.get("location") || "", /err=1/);
   assert.equal((await D.getUserById(env.DB, biz.owner_id)).phone, "01099998888");
 
-  // 번호가 아이디인 계정에서 번호를 비우면 로그인 수단이 사라진다 — 막아야 한다
+  // 번호가 아이디인 계정에서 번호를 비우면 로그인 수단이 사라진다, 막아야 한다
   const bad = await post(env, j, `/t/seocho/admin/business/${biz.id}/owner-phone`,
     { phone: "" }, `/t/seocho/admin/business/${biz.id}`);
   assert.match(decodeURIComponent(bad.headers.get("location") || ""), /로그인할 수 없게 됩니다/);

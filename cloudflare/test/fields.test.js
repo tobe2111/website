@@ -1,4 +1,4 @@
-// 계약서 필드 배치 — 지면 결정성 · 좌표 저장 · 값 봉인(v3) · 위변조 탐지
+// 계약서 필드 배치, 지면 결정성 · 좌표 저장 · 값 봉인(v3) · 위변조 탐지
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
@@ -268,7 +268,7 @@ test("상인회별 마지막 활동 조회가 compound SELECT 없이 동작한�
 // 계약서 본문은 줄글이 아니다. 표제가 있고, 조(條) 아래 항(項)이 있고,
 // 목적물 표시는 표에 가깝고, 맨 끝에 말미 문구와 서명란이 온다.
 // 이 구조가 글자 크기 하나로 뭉개져 나오면 계약서로 읽히지 않는다.
-test("본문의 구조를 읽는다 — 표제 · 조 · 항 · 목적물 표시 · 말미", () => {
+test("본문의 구조를 읽는다, 표제 · 조 · 항 · 목적물 표시 · 말미", () => {
   const body = [
     "상가건물 임대차계약서", "",
     '임대인 김갑동 (이하 "갑")과 임차인 이을수 (이하 "을")은 다음과 같이 계약을 체결한다.', "",
@@ -285,13 +285,13 @@ test("본문의 구조를 읽는다 — 표제 · 조 · 항 · 목적물 표시
   assert.ok(roles.includes("closing"), "말미 문구를 알아본다");
 });
 
-test("표제로 착각하지 않는다 — 조문이나 문장으로 시작하면 그냥 본문", () => {
+test("표제로 착각하지 않는다, 조문이나 문장으로 시작하면 그냥 본문", () => {
   assert.equal(paginate("제1조 (목적)\n본문")[0][0].role, "article");
   assert.equal(paginate("갑은 을에게 목적물을 인도한다.\n다음")[0][0].role, "plain", "문장은 표제가 아니다");
 });
 
 test("역할을 붙여도 줄 나눔은 한 줄도 달라지지 않는다", () => {
-  // 필드는 "2쪽의 y=0.78" 처럼 지면 비율로 저장된다 — 줄 수가 바뀌면 배치가 통째로 어긋난다.
+  // 필드는 "2쪽의 y=0.78" 처럼 지면 비율로 저장된다, 줄 수가 바뀌면 배치가 통째로 어긋난다.
   const body = LONG;
   const flat = String(body).split("\n").flatMap((p) => wrapLine(p));
   const rich = paginate(body).flat();
@@ -308,14 +308,14 @@ test("서명란은 본문이 끝나는 자리 바로 아래로 내려온다", as
   const laid = resolveFieldPages(t.fields, n, body);          // body 를 주면 본문 끝에 맞춘다
   const firstRow = (rows) => Math.min(...rows.filter((f) => f.kind === "sign").map((f) => f.y));
   assert.ok(firstRow(laid) < firstRow(fixed),
-    "본문이 짧으면 서명란이 위로 붙는다 — 고정 좌표로 두면 허공에 떠 있다");
+    "본문이 짧으면 서명란이 위로 붙는다, 고정 좌표로 두면 허공에 떠 있다");
   // 두 당사자 사이 간격은 그대로여야 한다
   const gap = (rows) => { const ys = rows.filter((f) => f.kind === "sign").map((f) => f.y).sort((a, b) => a - b); return ys[1] - ys[0]; };
   assert.ok(Math.abs(gap(laid) - gap(fixed)) < 0.001, "당사자 사이 간격은 유지");
   for (const f of laid) assert.ok(f.y + f.h <= 1, "지면 밖으로 나가지 않는다");
 });
 
-test("서명란 이름표는 계약서가 쓰는 말이다 — '당사자1' 이 아니라 '임대인(갑)'", async () => {
+test("서명란 이름표는 계약서가 쓰는 말이다, '당사자1' 이 아니라 '임대인(갑)'", async () => {
   const { BUILTIN } = await import("../src/templates.js");
   const t = BUILTIN.find((x) => x.id === "b-lease");
   const labels = t.fields.map((f) => f.label).join(" ");
@@ -327,7 +327,7 @@ test("서명란 이름표는 계약서가 쓰는 말이다 — '당사자1' 이 
 // ---------- 받은 PDF 양식을 지면으로 ----------
 // 상대방이 보낸 표준근로계약서·정부 서식을 옮겨 적지 않고 그대로 쓰기 위한 길.
 // 법적 원문은 여전히 원본 PDF 이고, 쪽 그림은 '보는 지면' 이다.
-test("올린 양식이 있으면 그 그림이 지면이 된다 — 좌표계는 그대로", async () => {
+test("올린 양식이 있으면 그 그림이 지면이 된다, 좌표계는 그대로", async () => {
   const { renderPaper, scanPageSize } = await import("../src/paper.js");
   const scans = [{ page: 0, media: "k/1.jpg", w: 1240, h: 1754 }, { page: 1, media: "k/2.jpg", w: 1240, h: 1754 }];
   const html = renderPaper("본문은 비어 있다", { scans, mediaUrl: (k) => "/m/" + k,
@@ -338,7 +338,7 @@ test("올린 양식이 있으면 그 그림이 지면이 된다 — 좌표계는
   assert.ok(!html.includes("본문은 비어 있다"), "양식이 지면이면 본문 텍스트는 그리지 않는다");
   assert.match(html, /data-p="0"/, "필드 레이어는 그대로 얹힌다");
   assert.match(html, /data-p="1"/);
-  // 지면 가로는 A4 폭 고정, 세로만 그림 비율 — 필드가 비율 좌표라 이 한 쌍이면 충분하다
+  // 지면 가로는 A4 폭 고정, 세로만 그림 비율, 필드가 비율 좌표라 이 한 쌍이면 충분하다
   const size = scanPageSize(scans);
   assert.equal(size.w, 794);
   assert.equal(size.h, Math.round(794 * (1754 / 1240)));
@@ -350,7 +350,7 @@ test("쪽마다 크기가 달라도 지면은 하나로 정해진다 (첫 쪽 �
   const s = scanPageSize([{ w: 1754, h: 1240 }, { w: 1240, h: 1754 }]);   // 가로쪽 + 세로쪽
   assert.equal(s.w, 794);
   assert.ok(s.h < 794, "첫 쪽이 가로면 지면도 가로");
-  // 말도 안 되는 비율은 막는다 — 화면 배율 계산이 한 값이라 지면이 무한정 길어지면 안 된다
+  // 말도 안 되는 비율은 막는다, 화면 배율 계산이 한 값이라 지면이 무한정 길어지면 안 된다
   assert.ok(scanPageSize([{ w: 10, h: 100000 }]).h <= 794 * 3);
   assert.ok(scanPageSize([{ w: 100000, h: 10 }]).h >= Math.round(794 * 0.3));
 });
@@ -428,7 +428,7 @@ test("근로계약서는 근로기준법이 서면에 적으라고 한 것을 �
   }
 });
 
-test("올린 양식은 백업에 함께 담긴다 — 없으면 복원해도 지면이 빈다", async () => {
+test("올린 양식은 백업에 함께 담긴다, 없으면 복원해도 지면이 빈다", async () => {
   const { TABLES } = await import("../src/scheduled.js");
   assert.ok(TABLES.includes("doc_pages"),
     "원본 PDF 는 첨부로 남아도, 서명 자리가 놓인 '그 지면' 은 doc_pages 없이는 못 그린다");

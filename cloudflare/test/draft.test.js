@@ -1,4 +1,4 @@
-// 계약서 작성기 — 임시저장(초안)이 '계약'으로 새지 않는지.
+// 계약서 작성기, 임시저장(초안)이 '계약'으로 새지 않는지.
 //
 // 초안은 서명 대상이 하나도 지정돼 있지 않다. 그래서 '대상이 없으면 회원 전체'
 // 규칙에 그냥 걸리면, 쓰다 만 글이 조직 회원 전원에게 서명하라고 열린다.
@@ -25,7 +25,7 @@ async function post(env, j, p, f, from) {
 async function seed() {
   const env = makeEnv();
   const a = await D.createAssociation(env.DB, { slug: "law", name: "한빛법무법인", kind: "esign" });
-  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
+  await D.addCredit(env.DB, a.id, 100000, { memo: "시험용 잔액, 전자계약은 계약 1건 100원" });
   const mk = async (e, n, role) => {
     const pw = await hashPassword("pass1234");
     return D.createUser(env.DB, { email: e, passwordHash: pw.hash, salt: pw.salt, name: n, role, associationId: a.id });
@@ -70,7 +70,7 @@ test("임시저장: 처음이면 새로 만들고, 두 번째부터는 같은 �
   assert.equal(j1.ok, true);
   const r2 = await post(env, j, "/t/law/admin/documents/draft", { title: "용역 계약서", body: "제1조 (범위)\n제2조 (대금)", doc: String(j1.id) }, "/t/law/admin/documents/write");
   const j2 = await r2.json();
-  assert.equal(j2.id, j1.id, "같은 초안을 이어 써야 한다 — 저장할 때마다 새 초안이 쌓이면 안 된다");
+  assert.equal(j2.id, j1.id, "같은 초안을 이어 써야 한다, 저장할 때마다 새 초안이 쌓이면 안 된다");
   assert.equal((await D.listDrafts(env.DB, a.id)).length, 1);
   assert.match((await D.getDocument(env.DB, j1.id)).body, /제2조/);
 });
@@ -81,7 +81,7 @@ test("아무것도 안 쓴 화면은 초안이 되지 않는다 (자동 저장�
   assert.equal(r.status, 400);
   assert.equal((await D.listDrafts(env.DB, a.id)).length, 0, "작성기를 열어 두기만 해도 초안이 쌓이면 안 된다");
 
-  // 제목만 써도 저장은 된다 — 쓰기 시작한 것이므로
+  // 제목만 써도 저장은 된다, 쓰기 시작한 것이므로
   const ok = await post(env, j, "/t/law/admin/documents/draft", { title: "쓰기 시작", body: "" }, "/t/law/admin/documents/write");
   assert.equal((await ok.json()).ok, true);
   assert.equal((await D.listDrafts(env.DB, a.id)).length, 1);
@@ -111,13 +111,13 @@ test("빈 본문은 보내지지 않는다", async () => {
   const d = await draftOf(env, a, admin, "   \n  ");
   const r = await post(env, j, `/t/law/admin/documents/${d.id}/publish`, { target: "all" }, "/t/law/admin/documents/write?doc=" + d.id);
   assert.match(decodeURIComponent(r.headers.get("Location") || ""), /본문이 비어 있습니다/);
-  assert.equal((await D.listDrafts(env.DB, a.id)).length, 1, "초안은 남아 있어야 한다 — 쓴 게 사라지면 안 된다");
+  assert.equal((await D.listDrafts(env.DB, a.id)).length, 1, "초안은 남아 있어야 한다, 쓴 게 사라지면 안 된다");
 });
 
 test("남의 조직 초안은 보이지도, 보내지지도, 지워지지도 않는다", async () => {
   const { env, j } = await seed();
   const b = await D.createAssociation(env.DB, { slug: "other", name: "다른 법인", kind: "esign" });
-  await D.addCredit(env.DB, b.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
+  await D.addCredit(env.DB, b.id, 100000, { memo: "시험용 잔액, 전자계약은 계약 1건 100원" });
   const pw = await hashPassword("pass1234");
   const bAdmin = await D.createUser(env.DB, { email: "x@o.kr", passwordHash: pw.hash, salt: pw.salt, name: "남", role: "ADMIN", associationId: b.id });
   const body = "남의 초안";
@@ -195,7 +195,7 @@ test("당사자 자리에 이름을 붙이면 지면·보내기 화면·안내�
 
   const r = await post(env, j, `/t/law/admin/documents/${d.id}/publish`, { party_0: "", party_1: "" }, "/t/law/admin/documents/write?doc=" + d.id);
   assert.match(decodeURIComponent(r.headers.get("Location") || ""), /임대인이 비어 있습니다/,
-    "조사까지 맞아야 사람이 쓴 글로 읽힌다 — '임대인가' 가 아니다");
+    "조사까지 맞아야 사람이 쓴 글로 읽힌다, '임대인가' 가 아니다");
 });
 
 test("쓰지 않는 자리의 이름은 남지 않는다 (지운 당사자가 되살아나면 안 된다)", async () => {
@@ -361,7 +361,7 @@ test("작성 화면에 빈칸 채우기 칸이 뜬다", async () => {
 });
 
 // ---------- 우리 직인 ----------
-// 회사는 계약마다 서명하지 않는다 — 직인이 찍힌 계약서를 보내고 상대방만 서명한다.
+// 회사는 계약마다 서명하지 않는다, 직인이 찍힌 계약서를 보내고 상대방만 서명한다.
 const PNG_1x1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 async function upSeal(env, j, bytes = PNG_1x1) {
   const t = (/name="_csrf" value="([^"]+)"/.exec(await (await get(env, j, "/t/law/admin/documents")).text()) || [])[1];
@@ -386,7 +386,7 @@ test("직인을 등록하면 도장 자리에 자동으로 찍힌다 (그림은 
   assert.equal(rows[0].auto, "seal");
   assert.ok(rows[0].image, "저장하는 순간 찍혀 있어야 한다");
   assert.notEqual(rows[0].image, assoc.seal_media,
-    "계약서에는 사본이 들어가야 한다 — 원본을 가리키면 나중에 직인을 바꿀 때 지난 계약서의 도장까지 바뀐다");
+    "계약서에는 사본이 들어가야 한다, 원본을 가리키면 나중에 직인을 바꿀 때 지난 계약서의 도장까지 바뀐다");
 });
 
 test("직인을 바꿔도 이미 찍힌 계약서의 도장은 그대로다", async () => {
@@ -431,7 +431,7 @@ test("직인이 등록되지 않았으면 그 사실을 알린다 (조용히 빈
   const loc = decodeURIComponent(r.headers.get("Location") || "");
   assert.match(loc, /등록된 직인이 없습니다/);
   assert.match(loc, /err=1/);
-  assert.equal(await D.countFields(env.DB, d.id), 1, "배치 자체는 남는다 — 직인만 올리면 되니까");
+  assert.equal(await D.countFields(env.DB, d.id), 1, "배치 자체는 남는다, 직인만 올리면 되니까");
 });
 
 test("직인 날인은 증적에 '보내는 쪽이 찍은 것' 으로 남는다 (서명자의 봉인과 섞이지 않는다)", async () => {
@@ -453,14 +453,14 @@ test("직인이 서명이 아님을 완성본·확인서·증적이 모두 말�
   }, `/t/law/admin/documents/${d.id}/fields`);
   await post(env, j, `/t/law/admin/documents/${d.id}/publish`, { party_0: String(member.id) }, "/t/law/admin/documents/write?doc=" + d.id);
 
-  // ① 완성본 — 도장을 서명으로 읽지 않게
+  // ① 완성본, 도장을 서명으로 읽지 않게
   const mj = jar();
   await post(env, mj, "/login", { email: "m@law.kr", password: "pass1234" });
   const paper = await (await get(env, mj, `/t/law/documents/${d.id}/paper`)).text();
   assert.match(paper, /seal-note/);
   assert.match(paper, /상대방의 전자서명이 아니며/);
 
-  // ② 증적 — 어느 도장이 발신자 것인지 기계도 읽을 수 있게
+  // ② 증적, 어느 도장이 발신자 것인지 기계도 읽을 수 있게
   const { buildEvidence } = await import("../src/evidence.js");
   const ev = await buildEvidence(env, env.DB, await D.getDocument(env.DB, d.id), await D.getAssociationBySlug(env.DB, "law"));
   assert.ok(ev.count > 0);
@@ -473,7 +473,7 @@ test("직인이 서명이 아님을 완성본·확인서·증적이 모두 말�
     "받은 사람이 읽는 안내에도 '이 도장은 서명이 아니다' 가 있어야 한다");
 });
 
-test("직인은 관리자만 올린다 — 담당자(STAFF)는 못 올린다", async () => {
+test("직인은 관리자만 올린다, 담당자(STAFF)는 못 올린다", async () => {
   const { env, a } = await seed();
   const pw = await hashPassword("pass1234");
   await D.createUser(env.DB, { email: "st@law.kr", passwordHash: pw.hash, salt: pw.salt, name: "직원", role: "STAFF", associationId: a.id });
@@ -516,7 +516,7 @@ async function docWith(env, a, admin, { title, due = "", closed = 0, signers = [
   return d;
 }
 
-test("상태는 다섯 낱말로 정해진다 — 진행 중·기한 지남·반려·완료·마감", async () => {
+test("상태는 다섯 낱말로 정해진다, 진행 중·기한 지남·반려·완료·마감", async () => {
   const { env, a, admin, member } = await seed();
   const yday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   await docWith(env, a, admin, { title: "진행중건", signers: [member.id] });
@@ -567,7 +567,7 @@ test("검색어에 %와 _ 를 넣어도 전부 뜨지 않는다 (LIKE 와일드�
   assert.deepEqual((await D.listDocumentsPage(env.DB, a.id, { q: "_" })).map((d) => d.title), []);
 });
 
-test("목록은 쪽으로 나뉜다 — 초안은 여기 섞이지 않는다", async () => {
+test("목록은 쪽으로 나뉜다, 초안은 여기 섞이지 않는다", async () => {
   const { env, a, admin } = await seed();
   for (let i = 0; i < 23; i++) await docWith(env, a, admin, { title: `계약 ${i}` });
   await draftOf(env, a, admin);
@@ -609,7 +609,7 @@ test("기한이 지난 미완료 계약은 크론이 마감하고 알림을 남�
   const ev = await D.listDocEvents(env.DB, late.id);
   assert.equal(ev.filter((e) => e.kind === "expired").length, 1, "왜 닫혔는지 증적에 남아야 한다");
   const notes = await D.listNotifications(env.DB, a.id);
-  assert.match(notes.map((n) => n.message).join(" "), /기한이 지나 마감했습니다 — 지난 계약/);
+  assert.match(notes.map((n) => n.message).join(" "), /기한이 지나 마감했습니다, 지난 계약/);
 
   // 두 번 돌려도 다시 닫지 않는다 (알림이 매일 쌓이면 아무도 안 읽는다)
   assert.deepEqual(await runExpireOverdue(env), { closed: 0 });
@@ -637,7 +637,7 @@ async function signWithFile(env, a, member, doc, file) {
   const fd = new FormData();
   fd.set("_csrf", csrf); fd.set("consent", "1"); fd.set("signer_name", "김서명");
   fd.set("fields", JSON.stringify({}));
-  // 이 문서에는 서명 자리를 따로 두지 않았으므로 서명판 그림이 필요하다 —
+  // 이 문서에는 서명 자리를 따로 두지 않았으므로 서명판 그림이 필요하다,
   // 계약서에 첨부만 있고 서명이 없으면 그건 계약이 아니다.
   fd.set("signature", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
   if (file) fd.set(`file_${fileF.id}`, new File([file.bytes], file.name, { type: file.type }));

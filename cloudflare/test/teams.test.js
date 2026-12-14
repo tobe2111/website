@@ -1,4 +1,4 @@
-// 부서 경계 — 인사팀의 인사팀 전용 문서가 영업팀 화면에 뜨지 않는가.
+// 부서 경계, 인사팀의 인사팀 전용 문서가 영업팀 화면에 뜨지 않는가.
 //
 // 이 파일이 지키는 것은 하나다: **계약을 여는 길이 여럿인데, 그 전부가 잠겨 있는가.**
 // 목록만 걸러 놓고 상세 주소를 직접 치면 열리는 것이 이런 기능에서 가장 흔한 사고다.
@@ -68,7 +68,7 @@ test("켜면 남의 부서 계약이 목록에서 사라진다", async () => {
 
 test("부서를 정하지 않은 계약은 그대로 모두가 본다 (켠다고 지난 계약이 사라지면 안 된다)", async () => {
   const s = await seed();
-  await s.doc("옛날 계약서", s.hr, 0);   // team_id=0 — 부서가 생기기 전에 만든 계약
+  await s.doc("옛날 계약서", s.hr, 0);   // team_id=0, 부서가 생기기 전에 만든 계약
   const h = await (await get(s.env, await s.login("sa@law.kr"), "/t/law/admin/documents")).text();
   assert.match(h, /옛날 계약서/);
 });
@@ -101,7 +101,7 @@ test("상태 칩의 숫자도 자기가 볼 수 있는 것만 센다 (숫자만 
 });
 
 // ── 목록만 막고 주소를 직접 치면 열리는 사고를 막는다 ──
-test("주소를 직접 쳐도 남의 부서 계약은 열리지 않는다 — 모든 문", async () => {
+test("주소를 직접 쳐도 남의 부서 계약은 열리지 않는다, 모든 문", async () => {
   const s = await seed();
   const d = await s.doc("인사팀 전용 문서", s.hr, s.tHr.id);
   const j = await s.login("sa@law.kr");
@@ -113,7 +113,7 @@ test("주소를 직접 쳐도 남의 부서 계약은 열리지 않는다 — �
   ];
   for (const u of gets) {
     const r = await get(s.env, j, u);
-    assert.equal(r.status, 404, `${u} 가 열렸다 — 부서 경계가 새고 있다`);
+    assert.equal(r.status, 404, `${u} 가 열렸다, 부서 경계가 새고 있다`);
   }
   // 고치는 문도 막혀 있어야 한다. 못 보는 계약을 닫거나 재촉할 수 있으면 그것도 유출이다.
   for (const u of [`/t/law/admin/documents/${d.id}/close`, `/t/law/admin/documents/${d.id}/remind`]) {
@@ -187,7 +187,7 @@ test("사람이 부서를 옮겨도 이미 만든 계약은 따라가지 않는�
 });
 
 // ── 부서 관리 ──
-test("부서를 없애도 계약과 사람은 남는다 — '부서 없음' 으로 돌아갈 뿐", async () => {
+test("부서를 없애도 계약과 사람은 남는다, '부서 없음' 으로 돌아갈 뿐", async () => {
   const s = await seed();
   const d = await s.doc("인사팀 계약", s.hr, s.tHr.id);
   const r = await post(s.env, await s.login("ad@law.kr"), `/t/law/admin/teams/${s.tHr.id}/delete`, {}, "/t/law/admin");
@@ -218,7 +218,7 @@ test("같은 이름의 부서를 두 번 만들 수 없다", async () => {
 test("담당자는 부서를 만들거나 경계를 끌 수 없다 (조직의 주인만 손댄다)", async () => {
   const s = await seed();
   const j = await s.login("hr@law.kr");
-  // ⚠️ CSRF 로 막히면 '권한이 막았다' 를 증명하지 못한다 —
+  // ⚠️ CSRF 로 막히면 '권한이 막았다' 를 증명하지 못한다,
   //    담당자가 실제로 열 수 있는 화면에서 진짜 토큰을 받아 들고 두드린다.
   const token = (/name="_csrf" value="([^"]+)"/.exec(await (await get(s.env, j, "/t/law/admin/documents")).text()) || [])[1];
   assert.ok(token, "담당자도 계약 목록에서는 토큰을 받는다");

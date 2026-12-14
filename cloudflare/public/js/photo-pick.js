@@ -44,7 +44,7 @@
         var cb = document.createElement("input");
         cb.type = "checkbox"; cb.name = "url"; cb.value = im.url;
         cb.addEventListener("change", sync);
-        // 고른 테 — CSS 가 체크박스 바로 뒤 형제로 찾는다(`:has()` 없이)
+        // 고른 테, CSS 가 체크박스 바로 뒤 형제로 찾는다(`:has()` 없이)
         var ring = document.createElement("span");
         ring.className = "pick-ring";
         ring.setAttribute("aria-hidden", "true");
@@ -79,7 +79,7 @@
           var used = (d && d.used) || term;
           if (sent) sent.value = used;
           say(d && d.widened
-            ? "\u201C" + term + "\u201D 로는 없어서 \u201C" + used + "\u201D 로 찾았습니다 — 다른 가게 사진이 섞일 가능성이 더 큽니다. 눈으로 꼭 확인하세요. (최대 " + MAX + "장)"
+            ? "\u201C" + term + "\u201D 로는 없어서 \u201C" + used + "\u201D 로 찾았습니다, 다른 가게 사진이 섞일 가능성이 더 큽니다. 눈으로 꼭 확인하세요. (최대 " + MAX + "장)"
             : "담을 사진을 고르세요 (최대 " + MAX + "장). 다른 가게 사진이 섞여 있을 수 있습니다.");
           render(images);
         })

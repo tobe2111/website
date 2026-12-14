@@ -52,14 +52,14 @@ function stubUrdeal(bySeller) {
   };
   return { calls, restore: () => { globalThis.fetch = real; } };
 }
-// 실제 응답에는 seller_id 가 늘 들어 있다(가게 것이 아니면 null). 그 모양을 그대로 흉내낸다 —
+// 실제 응답에는 seller_id 가 늘 들어 있다(가게 것이 아니면 null). 그 모양을 그대로 흉내낸다,
 // 예전 이 자리에 0 을 박아 두었는데, 그건 실제로는 오지 않는 값이라 시험이 헐거웠다.
 const DEAL = (id, name, price, was, seller, sellerId) => ({
   id, name, price, original_price: was, image_url: "https://cdn.example.com/a.jpg",
   seller_name: seller, sold_count: 12, seller_id: sellerId === undefined ? null : sellerId,
 });
 
-test("이용권이 없어도 섹션이 비지 않는다 — 사장님을 부르는 칸이 남는다", async () => {
+test("이용권이 없어도 섹션이 비지 않는다, 사장님을 부르는 칸이 남는다", async () => {
   const env = makeEnv(); await seed(env);
   const html = await (await get(env, jar(), "/t/seocho/")).text();
   assert.match(html, /우리 골목 이용권/, "섹션이 있어야");
@@ -68,7 +68,7 @@ test("이용권이 없어도 섹션이 비지 않는다 — 사장님을 부르�
   // 아직 아무도 안 만든 것을 큰 구역으로 벌려 두면 '텅 빈 매대' 로 보인다.
   assert.match(html, /class="deal-slim"/, "이용권이 0개면 한 줄 띠");
   assert.ok(!/deal-band/.test(html), "지도를 이용권 자리로 끌어오지 않는다");
-  // 그리고 점포 지도는 **제 폭으로 혼자 선다** — 손님이 가장 많이 쓰는 칸이 반 폭이 되면 안 된다.
+  // 그리고 점포 지도는 **제 폭으로 혼자 선다**, 손님이 가장 많이 쓰는 칸이 반 폭이 되면 안 된다.
   assert.match(html, /class="map-banner"/, "지도 배너가 제 자리에 그대로 선다");
   // 홈의 단추는 유어딜 판매자 가입으로 곧장 간다(목표는 유어딜 유입). 안내 화면은 작은 링크로.
   assert.match(html, /urdeal\.kr\/seller\/signup\?from=merchant&amp;assoc=seocho/, "판매자 가입 주소에 상인회 꼬리표");
@@ -92,7 +92,7 @@ test("가게 번호를 넣으면 그 가게의 이용권이 홈에 걸린다", a
     assert.match(html, /20,000원/, "정가도 함께 보여 얼마나 싼지 알 수 있어야");
     assert.match(html, /15%/, "할인율 (20000→17000)");
     assert.ok(!/deal-row is-empty/.test(html), "이용권이 있으면 빈 구성이 아니어야");
-    // 손님이 사러 갈 곳은 유어딜이다 — 우리 사이트 안에서 팔지 않는다
+    // 손님이 사러 갈 곳은 유어딜이다, 우리 사이트 안에서 팔지 않는다
     assert.match(html, new RegExp(urdealProductUrl(env, 9001).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.equal(s.calls.length, 2, "가게마다 한 번씩 부른다");
     assert.ok(s.calls.every((u) => u.includes("deal_only=1")), "이용권만 가져온다");
@@ -200,7 +200,7 @@ test("유어딜 주소는 한 곳에서만 정한다", () => {
 // 그러면 상인회 홈에 우리 골목과 아무 상관 없는 상품이 우리 가게 이름을 달고 걸린다.
 // "호출을 줄이자" 며 번호를 쉼표로 잇는 순간 나는 사고라, 두 겹으로 막아 둔다.
 
-test("가게 번호를 쉼표로 이어 붙이지 않는다 — 주소에는 숫자 하나만 실린다", async () => {
+test("가게 번호를 쉼표로 이어 붙이지 않는다, 주소에는 숫자 하나만 실린다", async () => {
   const env = makeEnv();
   const s = stubUrdeal({});
   try {

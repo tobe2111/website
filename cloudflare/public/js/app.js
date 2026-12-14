@@ -4,7 +4,7 @@
   var header = document.getElementById("siteHeader");
   var toggle = document.getElementById("navToggle");
   var nav = document.getElementById("mainNav");
-  // 하단 탭의 '전체메뉴' 는 새 메뉴를 만들지 않고 상단 햄버거를 연다 — 메뉴가 둘이면 서로 어긋난다
+  // 하단 탭의 '전체메뉴' 는 새 메뉴를 만들지 않고 상단 햄버거를 연다, 메뉴가 둘이면 서로 어긋난다
   var bm = document.querySelector("[data-bnav-menu]");
   if (bm && toggle) bm.addEventListener("click", function () { toggle.click(); window.scrollTo({ top: 0, behavior: "smooth" }); });
 
@@ -55,7 +55,7 @@
     if (el && el.form) { if (el.form.requestSubmit) el.form.requestSubmit(); else el.form.submit(); }
   });
 
-  // 중복 제출 방지 — 제출된 폼의 버튼을 잠가 느린 네트워크에서 두 번 눌리는 것을 막는다
+  // 중복 제출 방지, 제출된 폼의 버튼을 잠가 느린 네트워크에서 두 번 눌리는 것을 막는다
   // (data-confirm 리스너보다 나중에 등록 → 취소된 제출(e.defaultPrevented)은 건너뜀)
   function unlockForm(f) {
     delete f.dataset.busy;
@@ -99,7 +99,7 @@ if ("serviceWorker" in navigator) {
   });
 })();
 
-// 폰트 CSS 비차단 활성화 (media=print 로 내려받은 뒤 전체 적용 — CDN 지연이 첫 화면을 막지 않음)
+// 폰트 CSS 비차단 활성화 (media=print 로 내려받은 뒤 전체 적용, CDN 지연이 첫 화면을 막지 않음)
 (function () {
   var f = document.getElementById("fontCss");
   if (!f) return;
@@ -113,7 +113,7 @@ if ("serviceWorker" in navigator) {
 // 그보다 손님이 보려는 것을 0.8초씩 늦춘다. 가게를 찾으러 온 사람에게는 방해다.
 // 내용은 스크롤하는 순간 이미 거기 있어야 한다.
 
-// 전화 클릭 집계 — 모바일 랜딩에서 통화 버튼은 상담 폼만큼 큰 전환 경로인데,
+// 전화 클릭 집계, 모바일 랜딩에서 통화 버튼은 상담 폼만큼 큰 전환 경로인데,
 // 링크를 눌러 앱이 뜨는 순간 페이지가 사라져 보통 집계에서 빠진다.
 // sendBeacon 은 페이지가 사라져도 전송을 보장하고, 실패해도 전화 연결에는 영향이 없다.
 document.addEventListener("click", (e) => {
@@ -137,7 +137,7 @@ document.addEventListener("click", (e) => {
 // 그런 사람이 가장 진지한 신청자다. 다시 치게 만들면 그냥 나간다.
 //
 // 값은 브라우저 밖으로 내보내지 않는다. URL 로 되돌리면 이름·전화번호가 서버 로그와
-// 브라우저 기록에 남는다 — 개인정보를 주소창에 실어 나르는 셈이라 하면 안 된다.
+// 브라우저 기록에 남는다, 개인정보를 주소창에 실어 나르는 셈이라 하면 안 된다.
 (() => {
   const form = document.querySelector("form[data-draft]");
   if (!form || !window.sessionStorage) return;
@@ -173,12 +173,12 @@ document.addEventListener("click", (e) => {
 
 // 올리기 전에 사진을 줄인다.
 //
-// 관리자는 폰으로 찍은 사진을 그대로 고른다 — 4000px, 3~5MB. 그게 히어로 배경이 되면
+// 관리자는 폰으로 찍은 사진을 그대로 고른다, 4000px, 3~5MB. 그게 히어로 배경이 되면
 // 광고로 들어온 사람 전부가 그 무게를 지고 첫 화면을 기다린다(실측: 411KB 사진 하나로
 // LCP 1.12초 → 2.57초). 서버에는 이미지 라이브러리가 없고 Workers 무료 티어에 넣을 수도 없다.
 // 브라우저는 이미 캔버스를 갖고 있으니 여기서 줄여 보낸다.
 //
-// 줄이기가 실패하면 원본을 그대로 보낸다 — 사진을 못 올리는 것보다 무거운 사진이 낫다.
+// 줄이기가 실패하면 원본을 그대로 보낸다, 사진을 못 올리는 것보다 무거운 사진이 낫다.
 (function () {
   var MAX_EDGE = 1600, QUALITY = 0.82, SKIP_UNDER = 300 * 1024;
   if (!window.DataTransfer || !window.createImageBitmap) return;
@@ -234,7 +234,7 @@ document.addEventListener("click", (e) => {
   }, false);
 })();
 
-// 저장하면 저장됐다고 말해 준다 — 화면이 길면 맨 위 안내문은 눈에 안 들어온다.
+// 저장하면 저장됐다고 말해 준다, 화면이 길면 맨 위 안내문은 눈에 안 들어온다.
 // 성공 안내는 떠오르는 알림으로 바꿔 보여 주고(3.5초 뒤 사라짐),
 // 오류는 그 자리에 남겨 둔다(읽고 고쳐야 하는 내용이라 사라지면 안 된다).
 (function () {
@@ -266,7 +266,7 @@ document.addEventListener("click", (e) => {
     t.classList.remove("on");
     setTimeout(function () { t.remove(); }, 320);
   }, 3500);
-  // 주소창에 남은 ?msg= 를 지운다 — 새로고침할 때마다 같은 알림이 다시 뜨면 거짓말이 된다
+  // 주소창에 남은 ?msg= 를 지운다, 새로고침할 때마다 같은 알림이 다시 뜨면 거짓말이 된다
   try {
     var u = new URL(location.href);
     if (u.searchParams.has("msg")) {
@@ -279,7 +279,7 @@ document.addEventListener("click", (e) => {
 // 채우다 만 폼을 두고 나가려 하면 한 번 물어본다.
 // 사장님이 가게 소개를 길게 쓰다 뒤로 가기를 눌러 통째로 날리는 일이 실제로 생긴다.
 // 저장을 누른 경우는 묻지 않는다(그게 나가는 정상 경로다).
-// 브라우저의 비밀번호 자동 채움도 input 이벤트를 낸다 — 운영사 콘솔의 '새 조직' 폼에
+// 브라우저의 비밀번호 자동 채움도 input 이벤트를 낸다, 운영사 콘솔의 '새 조직' 폼에
 // 이메일·비밀번호 칸이 있어, 화면을 열자마자 '고치던 중'으로 잡혀 고객사를 누를 때마다
 // 경고가 떴다. 사람이 손댄 칸은 그 순간 포커스를 갖고 있으니, 그 경우에만 더럽혀진 것으로 본다.
 (function () {
@@ -293,12 +293,12 @@ document.addEventListener("click", (e) => {
   window.addEventListener("beforeunload", function (e) {
     if (!dirty || saving) return;
     e.preventDefault();
-    e.returnValue = ""; // 문구는 브라우저가 정한다 — 우리가 넣어도 무시된다
+    e.returnValue = ""; // 문구는 브라우저가 정한다, 우리가 넣어도 무시된다
   });
 })();
 
 // ── 상권 색 견본 ──
-// 누르면 위의 색상 입력칸에 값을 넣습니다. 저장은 기존 '브랜딩 저장' 버튼이 그대로 합니다 —
+// 누르면 위의 색상 입력칸에 값을 넣습니다. 저장은 기존 '브랜딩 저장' 버튼이 그대로 합니다,
 // 누르자마자 색이 바뀌면 되돌릴 방법이 없고, 실수로 눌렀다는 것을 알아채기도 어렵습니다.
 (function () {
   var input = document.getElementById("brandColor");

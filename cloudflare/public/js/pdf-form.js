@@ -1,4 +1,4 @@
-// PDF 양식을 계약서 지면으로 — 관리자 브라우저에서 각 쪽을 그림으로 굽는다.
+// PDF 양식을 계약서 지면으로, 관리자 브라우저에서 각 쪽을 그림으로 굽는다.
 //
 // 왜 브라우저에서 하나:
 //   Workers 에는 PDF 를 그릴 방법이 없고(라이브러리도, CPU 시간도), 서버에서 굽는다면
@@ -19,7 +19,7 @@
   var pick = root.querySelector("#pdfPick");
   var status = root.querySelector("#pdfStatus");
   var preview = root.querySelector("#pdfPreview");
-  // 제출 단추는 #pdfForm 바깥(폼 맨 끝)에 있다 — root 안에서 찾으면 못 찾고,
+  // 제출 단추는 #pdfForm 바깥(폼 맨 끝)에 있다, root 안에서 찾으면 못 찾고,
   // 못 찾으면 '다 구웠는데 단추가 계속 잠겨 있는' 상태가 된다.
   var submit = document.getElementById("pdfSubmit");
   var form = root.closest("form");
@@ -63,7 +63,7 @@
     var buf = await file.arrayBuffer();
     var doc = await pdfjs.getDocument({
       data: new Uint8Array(buf),
-      // CSP 에 unsafe-eval 이 없다 — pdf.js 가 글꼴 처리에 쓰는 우회 경로를 꺼 둔다.
+      // CSP 에 unsafe-eval 이 없다, pdf.js 가 글꼴 처리에 쓰는 우회 경로를 꺼 둔다.
       isEvalSupported: false,
       // 한글 계약서 PDF 가 글꼴을 안고 있지 않은 경우(옛 한글 문서·관공서 서식에 흔하다)
       // 이 표들이 없으면 글자가 통째로 빈칸으로 그려진다. 그래서 함께 넣어 두었다.
@@ -86,7 +86,7 @@
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
 
-      // JPEG 로 굽는다 — 스캔 양식은 사진에 가까워 PNG 로 두면 쪽당 1MB 를 넘긴다.
+      // JPEG 로 굽는다, 스캔 양식은 사진에 가까워 PNG 로 두면 쪽당 1MB 를 넘긴다.
       var blob = await new Promise(function (res) { canvas.toBlob(res, "image/jpeg", 0.86); });
       if (!blob) throw new Error(i + "쪽을 그림으로 만들지 못했습니다");
       baked.push({ blob: blob, w: canvas.width, h: canvas.height });
@@ -105,14 +105,14 @@
 
     var kb = baked.reduce(function (a, b) { return a + b.blob.size; }, 0) / 1024;
     say(n + "쪽을 지면으로 만들었습니다. (" + (kb > 1024 ? (kb / 1024).toFixed(1) + "MB" : Math.round(kb) + "KB") + ")", "ok");
-    // 제목을 안 적었으면 파일 이름에서 가져온다 — 다시 타이핑하게 만들 이유가 없다
+    // 제목을 안 적었으면 파일 이름에서 가져온다, 다시 타이핑하게 만들 이유가 없다
     if (titleInput && !titleInput.value.trim()) titleInput.value = file.name.replace(/\.pdf$/i, "").slice(0, 120);
     if (pagesInput) pagesInput.value = String(n);
     lock(false);
     if (submit) submit.disabled = false;
   }
 
-  // 제출 — 원본 PDF + 구운 쪽 그림을 함께 보낸다.
+  // 제출, 원본 PDF + 구운 쪽 그림을 함께 보낸다.
   // 폼 기본 제출을 가로채는 이유: 그림은 화면에서 만든 것이라 <input type=file> 에 담을 수 없다.
   if (form) {
     form.addEventListener("submit", function (e) {

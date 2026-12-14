@@ -1,4 +1,4 @@
-// 무료 광고 실마진 분석(/ads/tool) — 쿠팡 · 네이버 광고 보고서를 브라우저 안에서 계산한다.
+// 무료 광고 실마진 분석(/ads/tool), 쿠팡 · 네이버 광고 보고서를 브라우저 안에서 계산한다.
 // 파일은 서버로 가지 않는다. 읽기는 ads-xlsx.js, 그래프는 ads-chart.js.
 (function () {
   "use strict";
@@ -81,7 +81,7 @@
     var sel = $("setBasis");
     sel.innerHTML = P.basis.map(function (b) {
       var ok = basisAvailable(b.id);
-      return '<option value="' + b.id + '"' + (ok ? "" : " disabled") + ">" + esc(b.name) + (ok ? "" : " — 보고서에 열 없음") + "</option>";
+      return '<option value="' + b.id + '"' + (ok ? "" : " disabled") + ">" + esc(b.name) + (ok ? "" : ", 보고서에 열 없음") + "</option>";
     }).join("");
     sel.value = basisAvailable(s.basis) ? s.basis : P.reported;
     $("basisHint").textContent = (P.basis.filter(function (b) { return b.id === sel.value; })[0] || {}).hint || "";
@@ -110,13 +110,13 @@
   function renderKpis(t, s, P) {
     var fake = t.reported > 0 ? 1 - t.real / t.reported : 0;
     var lossCost = lastGroups.filter(function (g) { return g.profit < 0; }).reduce(function (a, g) { return a + g.cost; }, 0);
-    // 상담 신청 칸 — 동의하고 보낼 때만 이 요약 숫자가 함께 간다
+    // 상담 신청 칸, 동의하고 보낼 때만 이 요약 숫자가 함께 간다
     var lf = document.querySelector(".ads-lead-form");
     if (lf) {
       var set = function (k, v) { var el = lf.querySelector('[name="' + k + '"]'); if (el) el.value = v; };
       set("d_platform", platform); set("d_cost", Math.round(t.cost)); set("d_reported", Math.round(t.reported));
       set("d_fake", Math.round(fake * 100)); set("d_profit", Math.round(t.profit)); set("d_loss", Math.round(lossCost));
-      $("leadTitle").textContent = "허수 " + pct(fake) + ", 새는 광고비 " + won(lossCost) + " — 무료 상담 받기";
+      $("leadTitle").textContent = "허수 " + pct(fake) + ", 새는 광고비 " + won(lossCost) + ", 무료 상담 받기";
     }
     $("kpis").innerHTML = [
       kpi("광고비" + (s.vat ? " (부가세 포함)" : ""), won(t.cost), "클릭 " + t.clk.toLocaleString("ko-KR") + "회 · 클릭당 " + won(t.clk ? t.cost / t.clk : 0)),

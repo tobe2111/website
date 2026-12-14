@@ -1,6 +1,6 @@
 // 정확한 매장을 고를 수 있는가.
 //
-// "카카오맵에는 없는 매장이 많다" 는 말이 실제로 맞습니다 — 소상공인은 네이버 스마트플레이스에만
+// "카카오맵에는 없는 매장이 많다" 는 말이 실제로 맞습니다, 소상공인은 네이버 스마트플레이스에만
 // 등록한 경우가 흔합니다. 그래서 두 곳을 함께 묻고, 같은 가게면 한 줄로 합칩니다.
 // 여기서 재는 것은 "검색된다" 가 아니라 **관리자가 우리 가게를 알아볼 수 있는가** 입니다.
 import { test } from "node:test";
@@ -27,7 +27,7 @@ async function seed(env) {
   await post(env, j, "/login", { email: "a@bb.kr", password: "admin1234" });
   return { a, j };
 }
-// 두 지도의 응답을 가로챈다 — 남의 서버에 기대는 검사는 남의 사정으로 빨개진다
+// 두 지도의 응답을 가로챈다, 남의 서버에 기대는 검사는 남의 사정으로 빨개진다
 function intercept({ kakao = [], naver = [], fail = "" } = {}) {
   const real = globalThis.fetch;
   const seen = [];
@@ -66,7 +66,7 @@ test("카카오에 없는 가게가 네이버에서 나온다", async () => {
   } finally { it.stop(); }
 });
 
-test("네이버 좌표를 옳게 읽는다 — 잘못 읽으면 지도 핀이 엉뚱한 곳에 찍힌다", async () => {
+test("네이버 좌표를 옳게 읽는다, 잘못 읽으면 지도 핀이 엉뚱한 곳에 찍힌다", async () => {
   const env = makeEnv(KEYS);
   const { j } = await seed(env);
   const it = intercept({ naver: [NAVER_ITEM] });
@@ -107,7 +107,7 @@ test("한쪽 지도가 죽어도 다른 쪽 결과는 나온다", async () => {
   } finally { it.stop(); }
 });
 
-test("이미 등록된 가게들의 한가운데를 검색 중심으로 쓴다 — 같은 상호는 전국에 있다", async () => {
+test("이미 등록된 가게들의 한가운데를 검색 중심으로 쓴다, 같은 상호는 전국에 있다", async () => {
   const env = makeEnv(KEYS);
   const { a, j } = await seed(env);
   const p = await hashPassword("owner1234");
@@ -120,7 +120,7 @@ test("이미 등록된 가게들의 한가운데를 검색 중심으로 쓴다 �
   try {
     await get(env, j, "/t/bb/admin/place-search?q=너나들이");
     const call = it.seen.find((u) => u.includes("dapi.kakao.com"));
-    // 20km 는 서울을 거의 다 덮어 '가까운 순' 이 뜻이 없었다 — 상가연합회는 한 골목이다.
+    // 20km 는 서울을 거의 다 덮어 '가까운 순' 이 뜻이 없었다, 상가연합회는 한 골목이다.
     assert.match(call, /radius=5000/, "반경을 골목 크기로 걸어야 한다");
     assert.match(call, /sort=distance/, "가까운 순으로 봐야 골목 것이 위로 온다");
     assert.match(call, /y=37\.484/, "우리 골목 좌표가 중심이어야 한다");
@@ -133,7 +133,7 @@ test("열쇠가 하나도 없으면 창구가 닫힌다", async () => {
   assert.equal((await get(env, j, "/t/bb/admin/place-search?q=너나들이")).status, 503);
 });
 
-test("네이버 열쇠만 있어도 검색이 된다 — 카카오 없이도 돌아간다", async () => {
+test("네이버 열쇠만 있어도 검색이 된다, 카카오 없이도 돌아간다", async () => {
   const env = makeEnv({ NAVER_SEARCH_ID: "n", NAVER_SEARCH_SECRET: "s" });
   const { j } = await seed(env);
   const it = intercept({ naver: [NAVER_ITEM] });
@@ -161,7 +161,7 @@ test("물어본 지도가 모두 아프면 빈 목록이 아니라 오류로 말
   } finally { globalThis.fetch = real; it.stop(); }
 });
 
-test("카카오만 있고 그것이 아프면 — 빈 목록이 아니라 오류다", async () => {
+test("카카오만 있고 그것이 아프면, 빈 목록이 아니라 오류다", async () => {
   const env = makeEnv({ KAKAO_REST_KEY: "k" });   // 네이버 열쇠 없음
   const { j } = await seed(env);
   const it = intercept({ fail: "kakao" });

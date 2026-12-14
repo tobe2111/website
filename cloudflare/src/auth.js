@@ -4,8 +4,8 @@ import { getUserById } from "./db.js";
 
 // 역할.
 //  SUPERADMIN 플랫폼 운영자
-//  ADMIN      조직 관리자(소유자) — 설정·브랜딩·API 키·과금·담당자 관리 + 담당자가 하는 것 전부
-//  STAFF      담당자 — 계약서 작성·발송·서식·외부 서명자. 설정과 돈은 못 건드린다.
+//  ADMIN      조직 관리자(소유자), 설정·브랜딩·API 키·과금·담당자 관리 + 담당자가 하는 것 전부
+//  STAFF      담당자, 계약서 작성·발송·서식·외부 서명자. 설정과 돈은 못 건드린다.
 //  MERCHANT   점포주(상인회) / 내부 서명자
 // users.role 은 CHECK 제약이 없고 기본값이 MERCHANT 라, 값을 늘려도 마이그레이션이 필요 없다.
 export const ROLES = { SUPERADMIN: "SUPERADMIN", ADMIN: "ADMIN", STAFF: "STAFF", MERCHANT: "MERCHANT" };
@@ -17,7 +17,7 @@ const enc = (o) => b64uFromBytes(new TextEncoder().encode(JSON.stringify(o)));
 const dec = (s) => JSON.parse(new TextDecoder().decode(bytesFromB64u(s)));
 
 // user → 서명 토큰
-// scope: 'ads' 이면 광고 콘솔(/super/ads…)에서만 로그인한 것으로 본다 — ur-team.com 관리자에서 넘어온 세션 (adsSso)
+// scope: 'ads' 이면 광고 콘솔(/super/ads…)에서만 로그인한 것으로 본다, ur-team.com 관리자에서 넘어온 세션 (adsSso)
 export async function sessionTokenForUser(user, secret, { scope = "", maxAge = MAX_AGE } = {}) {
   const payload = enc({ uid: user.id, sv: user.session_version, exp: Math.floor(Date.now() / 1000) + maxAge, ...(scope ? { scope } : {}) });
   const sig = await hmacSign(secret, payload);

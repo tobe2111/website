@@ -1,14 +1,14 @@
-// 엑셀(.xlsx) · CSV 를 브라우저 안에서 표(2차원 배열)로 푼다 — 외부 라이브러리 없음.
+// 엑셀(.xlsx) · CSV 를 브라우저 안에서 표(2차원 배열)로 푼다, 외부 라이브러리 없음.
 //
 // .xlsx 는 XML 몇 장을 zip 으로 묶은 것이다. zip 을 풀고(압축 해제는 브라우저 내장 DecompressionStream,
 // 없는 옛 브라우저는 아래 inflateRaw 가 대신) 시트 XML 에서 칸 값만 읽는다. 서식 · 수식 · 차트는 보지 않는다.
-// 옛 엑셀 형식(.xls)은 열지 못한다 — 화면이 '.xlsx 나 CSV 로 다시 저장' 을 안내한다.
+// 옛 엑셀 형식(.xls)은 열지 못한다, 화면이 '.xlsx 나 CSV 로 다시 저장' 을 안내한다.
 //
 // 파일은 어디에도 보내지 않는다. 이 스크립트에는 네트워크 요청이 한 줄도 없다.
 (function (root) {
   "use strict";
 
-  // ---------- inflate (RFC 1951) — DecompressionStream 이 없는 브라우저용 ----------
+  // ---------- inflate (RFC 1951), DecompressionStream 이 없는 브라우저용 ----------
   var LBASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
   var LEXT = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
   var DBASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
@@ -104,7 +104,7 @@
         var ds = new DecompressionStream("deflate-raw");
         return new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer()
           .then(function (b) { return new Uint8Array(b); }, function () { return inflateRaw(bytes); });
-      } catch (e) { /* deflate-raw 를 모르는 브라우저 — 아래로 */ }
+      } catch (e) { /* deflate-raw 를 모르는 브라우저, 아래로 */ }
     }
     return Promise.resolve().then(function () { return inflateRaw(bytes); });
   }

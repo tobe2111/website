@@ -1,4 +1,4 @@
-// 계약서 서식 — 변수 치환 · 배치 복사 · 당사자 연결 · 서식으로 저장
+// 계약서 서식, 변수 치환 · 배치 복사 · 당사자 연결 · 서식으로 저장
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
@@ -246,7 +246,7 @@ test("본문을 줄이면 서명 자리도 따라 올라온다 (본문 위에 �
   assert.ok(S.fields.every((f) => f.page === lastOf(S)), "짧은 본문에서도 서명란은 마지막 쪽에");
   const topOf = (x) => Math.min(...x.fields.map((f) => f.y));
   assert.ok(topOf(S) < topOf(L), `본문이 짧으면 서명란도 위로 와야 (짧은 ${topOf(S)} < 긴 ${topOf(L)})`);
-  // 본문 마지막 줄보다는 아래여야 한다 — 글자 위에 서명칸이 겹치면 읽을 수도 서명할 수도 없다
+  // 본문 마지막 줄보다는 아래여야 한다, 글자 위에 서명칸이 겹치면 읽을 수도 서명할 수도 없다
   const bodyLines = short.split("\n").length;
   assert.ok(topOf(S) > (PAGE.pad + (bodyLines - 1) * LINE_H) / PAGE.h, "서명란이 본문 아래에 있어야");
 });

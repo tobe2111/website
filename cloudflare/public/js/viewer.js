@@ -1,4 +1,4 @@
-// 미디어 뷰어 (라이트박스) — 사진 확대 + 세로/가로 영상(릴스) 전체화면 재생
+// 미디어 뷰어 (라이트박스), 사진 확대 + 세로/가로 영상(릴스) 전체화면 재생
 (function () {
   "use strict";
   var tiles = Array.prototype.slice.call(document.querySelectorAll(".gallery-item"));
@@ -45,7 +45,7 @@
     var it = items[idx];
     var el;
     if (it.kind === "embed") {
-      // 외부 영상 임베드(유튜브/인스타/네이버TV) — 신뢰 도메인 iframe
+      // 외부 영상 임베드(유튜브/인스타/네이버TV), 신뢰 도메인 iframe
       el = document.createElement("iframe");
       el.src = it.embedSrc;
       el.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");

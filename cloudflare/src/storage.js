@@ -5,7 +5,7 @@ const EXT = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", 
   "video/mp4": ".mp4", "video/webm": ".webm" };
 export const extForType = (ct) => EXT[ct] || "";
 
-// R2 바인딩(MEDIA)이 없으면 사진 저장 비활성 — 사이트 나머지는 정상 동작.
+// R2 바인딩(MEDIA)이 없으면 사진 저장 비활성, 사이트 나머지는 정상 동작.
 export const enabled = (env) => !!env.MEDIA;
 
 export async function save(env, data, contentType) {

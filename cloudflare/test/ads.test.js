@@ -1,4 +1,4 @@
-// 네이버 광고 리포트 — 자동 실행 연동 API · 운영사 콘솔 · 고객사 대시보드 · 브라우저 엑셀 읽기
+// 네이버 광고 리포트, 자동 실행 연동 API · 운영사 콘솔 · 고객사 대시보드 · 브라우저 엑셀 읽기
 // 실행: node --experimental-sqlite --test cloudflare/test/*.test.js
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
@@ -154,7 +154,7 @@ test("설정 값 검사: 범위를 넘으면 끝값으로, 숫자가 아니면 �
   assert.deepEqual([nan.margin, nan.organic, nan.minClicks], [30, 5, 3]);
 });
 
-test("콘솔에서 고객 설정 저장 (CSRF 폼) — 서버가 다시 잘라 낸다", async () => {
+test("콘솔에서 고객 설정 저장 (CSRF 폼), 서버가 다시 잘라 낸다", async () => {
   const r = await postForm("/super/ads/client/1002", superJar, { name: "<b>새이름</b>", email: "boss@shop.kr", margin: "500", organic: "20", min_clicks: "-5", enabled: "1", memo: "메모" });
   assert.equal(r.status, 303);
   const c = await A.getClient(env.DB, "1002");
@@ -165,6 +165,22 @@ test("콘솔에서 고객 설정 저장 (CSRF 폼) — 서버가 다시 잘라 �
   // CSRF 없이 보내면 막힌다
   const bad = await f("/super/ads/client/1002", { method: "POST", headers: { cookie: superJar, "content-type": "application/x-www-form-urlencoded" }, body: "margin=10" });
   assert.equal(bad.status, 403);
+});
+
+test("콘솔: 자동 운영 중인데 꺼진 확장 운영 · 잠긴 제외 키워드를 안내", async () => {
+  await env.DB.prepare("UPDATE ads_clients SET autopilot=1, autopilot_plus=0, managed=1 WHERE customer_id='1002'").run();
+  const c = await A.getClient(env.DB, "1002");
+  assert.ok(A.isManaged(c) && c.autopilot);
+  let h = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(h, /id="autopilot-todo"/);
+  assert.match(h, /확장 운영이 꺼진 고객 1곳/);
+  assert.match(h, /제외 키워드 자동 등록 확인 전/);
+  await env.DB.prepare("UPDATE ads_clients SET autopilot_plus=1 WHERE customer_id='1002'").run();
+  await D.setSetting(env.DB, A.VERIFIED_KEYS.neg, new Date().toISOString());
+  h = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.doesNotMatch(h, /id="autopilot-todo"/);
+  await env.DB.prepare("UPDATE ads_clients SET autopilot=0, autopilot_plus=0 WHERE customer_id='1002'").run();
+  await env.DB.prepare("DELETE FROM settings WHERE key=?").bind(A.VERIFIED_KEYS.neg).run();
 });
 
 test("새 링크: 예전 링크는 바로 막힌다", async () => {
@@ -204,7 +220,7 @@ test("대시보드: 리포트 JSON 을 데이터 블록에 안전하게 싣는�
   assert.ok(!m[1].includes("\u2028"));
   assert.match(h, /\/js\/ads-report\.js/);
   assert.ok(!/<script>(?!<\/script>)/.test(h.replace(/<script type="application\/(json|ld\+json)"[\s\S]*?<\/script>/g, "")), "실행되는 인라인 스크립트가 없어야 한다(CSP)");
-  // 전역 CSP 는 그대로 — 바깥 스크립트 도메인을 열지 않는다
+  // 전역 CSP 는 그대로, 바깥 스크립트 도메인을 열지 않는다
   const csp = (await f(`/ads/r/${c.token}`)).headers.get("content-security-policy");
   assert.ok(!/script-src[^;]*cdn\.jsdelivr/.test(csp));
 });
@@ -222,7 +238,8 @@ test("소개 · 무료 도구: 로그인 없이 열리고, 파일을 받는 폼�
   const l = await f("/ads");
   assert.equal(l.status, 200);
   const lh = await l.text();
-  assert.match(lh, /광고를 자동으로 바꾸지|광고 설정을 자동으로 바꾸지 않습니다/);
+  assert.match(lh, /자동 운영은 동의하신 경우에만 켭니다/);          // 자동 운영이 생긴 뒤의 정직한 안내 (예전: 자동으로 바꾸지 않음)
+  assert.match(lh, /한 번에 30% 이내/);
   assert.match(lh, /href="\/ads\/tool"/);
   const t = await f("/ads/tool");
   assert.equal(t.status, 200);
@@ -416,7 +433,7 @@ test("조치함: 고객이 링크로 표시 · 조치 전 숫자를 남기고 ·
   e = A.actionEffect(a, later, null, plus(done, 20));
   assert.equal(e.measuring, false);
   assert.equal(e.gone, true);
-  // 조치 뒤 20일이 지났어도 아낀 돈은 리포트 한 기간(14일)까지만 셈 — 끝없이 커지지 않게
+  // 조치 뒤 20일이 지났어도 아낀 돈은 리포트 한 기간(14일)까지만 셈, 끝없이 커지지 않게
   assert.deepEqual([e.after.cost, e.saved, e.profitChange], [0, 14000, 7000]);
   // 대시보드 데이터: 기록 · 지울 수 있음 · 메모는 이스케이프된 데이터로
   const h = await (await f(base)).text();
@@ -494,7 +511,7 @@ test("월간 보고서 화면: 인쇄용 · 지난달 대비 · 이스케이프 
 });
 
 // ── 고객 필드 · 현황판 · 이탈 위험
-test("고객 필드: 휴대폰 · 알림톡 · 메타 · 구글 · 담당자 — 형식 검사 후 sync 응답에", async () => {
+test("고객 필드: 휴대폰 · 알림톡 · 메타 · 구글 · 담당자, 형식 검사 후 sync 응답에", async () => {
   await postForm("/super/ads/client/1002", superJar, { name: "n", phone: "010-1234-5678", alimtalk: "1", meta_account_id: "act_123456789", google_customer_id: "1234567890", manager: "김대리" });
   let c = await A.getClient(env.DB, "1002");
   assert.deepEqual([c.phone, c.alimtalk, c.meta_account_id, c.google_customer_id, c.manager], ["01012345678", 1, "act_123456789", "123-456-7890", "김대리"]);
@@ -646,7 +663,7 @@ test("AI 질문: 열쇠가 없으면 칸도 없고 404, 있으면 리포트를 �
   } finally { globalThis.fetch = orig; env = env0; }
 });
 
-// ── 승인형 적용 (네이버 API 는 가짜로 가로챈다 — 실제 네트워크 없음)
+// ── 승인형 적용 (네이버 API 는 가짜로 가로챈다, 실제 네트워크 없음)
 import { createHmac } from "node:crypto";
 import { signNaver, levelOf } from "../src/naverAds.js";
 test("입찰가 제안: ±30% · 70원 · 10원 단위 · 최고 입찰가 · 방향", () => {
@@ -713,7 +730,7 @@ test("승인형 적용: 미리보기 → 확인 값 그대로 적용 → 기록 
   assert.equal(g.h["X-Customer"], "1001");
   assert.equal(g.h["X-API-KEY"], "key-0000-1111");
   assert.equal(g.h["X-Signature"], createHmac("sha256", "secret-xyz").update(`${g.h["X-Timestamp"]}.GET./ncc/keywords/nkw-a1`).digest("base64"));
-  // 그 사이 값이 바뀐 척 — 화면이 본 값과 다르면 멈춘다
+  // 그 사이 값이 바뀐 척, 화면이 본 값과 다르면 멈춘다
   assert.match((await A.applyAction(env2, env.DB, c, { itemId: "nkw-a1", op: "bid_down", expected: "750" }, rep, o)).error, /바뀌었습니다/);
   const ok = await A.applyAction(env2, env.DB, c, { itemId: "nkw-a1", op: "bid_down", expected: "800" }, rep, o);
   assert.equal(ok.ok, true);
@@ -845,7 +862,7 @@ test("기준값 조정 API: 범위 검사 · 저장 · sync 응답 · 콘솔 표
 });
 
 // ── 인정할 전환 · 반품률 · 상품별 마진율 · 실험 켜기
-test("고객 설정: 인정할 전환 · 반품·취소율 · 실험 — 검사 후 sync 응답에", async () => {
+test("고객 설정: 인정할 전환 · 반품·취소율 · 실험, 검사 후 sync 응답에", async () => {
   await postForm("/super/ads/client/1002", superJar, { name: "n", conv_basis: "purchase_direct", refund_rate: "12.5", experiment: "1" });
   let j = (await (await api("POST", "/ads/api/clients/sync", { clients: [] })).json()).clients["1002"];
   assert.deepEqual([j.convBasis, j.refundRate, j.experiment], ["purchase_direct", 12.5, true]);
@@ -1213,7 +1230,7 @@ test("연결 점검: 발송을 켜기 전이어도 키를 넣은 고객은 '네�
   const labels = r.rows.map((x) => `${x.s} ${x.label} ${x.msg}`);
   assert.ok(!labels.some((l) => /^fail 네이버 키/.test(l)), labels.join("\n"));
   assert.ok(labels.some((l) => /^ok 키만넣음 광고 계정 \(발송 꺼짐\) 캠페인 1개/.test(l)), labels.join("\n"));
-  assert.ok(!labels.some((l) => /^warn AI 관리 켜진 고객/.test(l)));      // 발송을 안 켜도 AI 관리는 기본 켜짐 — 매일 분석함
+  assert.ok(!labels.some((l) => /^warn AI 관리 켜진 고객/.test(l)));      // 발송을 안 켜도 AI 관리는 기본 켜짐, 매일 분석함
 });
 
 test("분석용 데이터: 숫자 이름 · 짧은 이름 · 숫자형 고객번호 · 사이트 주소도 안전하게 (금액 · 키워드는 그대로)", async () => {
@@ -1307,6 +1324,27 @@ test("자동 실행 깨우기: 키가 있으면 '지금 실행' · 아침 리포
   assert.equal(JSON.parse(await D.getSetting(db2, KICK_KEY)).lastError.status, 403);
 });
 
+test("아침 실행 뒤 리포트를 못 받은 고객만 한 번 다시 돌림 (1시간 뒤 · 하루 한 번)", async () => {
+  const { kickAds } = await import("../src/adsKick.js");
+  const db = makeEnv().DB;
+  const calls = [];
+  const fx = async (u, init) => { calls.push({ u: String(u), b: JSON.parse(init.body) }); return { ok: true, status: 204 }; };
+  const at = (kstIso) => Date.parse(kstIso + "+09:00");
+  const env2 = { DB: db, GITHUB_ACTIONS_TOKEN: "github_pat_" + "a".repeat(40) };
+  await A.syncClients(db, [{ id: "91001", name: "받음" }, { id: "91002", name: "실패" }, { id: "91003", name: "새 고객" }]);
+  await D.run(db, "UPDATE ads_clients SET managed=1, last_at='2026-12-13T23:10:00Z', sent_on='2026-12-14' WHERE customer_id='91001'");
+  await D.run(db, "UPDATE ads_clients SET managed=1, last_at='2026-12-13T23:10:00Z', sent_on='2026-12-13' WHERE customer_id='91002'");
+  await D.run(db, "UPDATE ads_clients SET managed=1, last_at='' WHERE customer_id='91003'");      // 리포트를 받은 적 없는 고객은 빼고
+  await D.setSetting(db, A.SEND_LAST_KEY, new Date(at("2026-12-14T08:00:00")).toISOString());
+  assert.deepEqual((await kickAds(env2, at("2026-12-14T08:40:00"), fx)).done, []);           // 아직 실행 중일 수 있음
+  const r = await kickAds(env2, at("2026-12-14T09:05:00"), fx);
+  assert.ok(r.done.includes("retry:1"), JSON.stringify(r));
+  const call = calls.find((c) => c.b.inputs.only);
+  assert.deepEqual(call.b.inputs, { mode: "send", only: "91002" });
+  // 하루 한 번만 (같은 오류면 또 실패하므로)
+  assert.ok(!(await kickAds(env2, at("2026-12-14T10:30:00"), fx)).done.some((x) => String(x).startsWith("retry")));
+});
+
 test("시험용 한 번에 켜기: 꺼진 고객 모두 발송 켜고, 빈 메일만 운영사 메일로 (있는 메일은 그대로)", async () => {
   await A.syncClients(env.DB, [{ id: "77001", name: "가" }, { id: "77002", name: "나" }]);
   await D.run(env.DB, "UPDATE ads_clients SET email='boss@x.kr' WHERE customer_id='77002'");
@@ -1377,7 +1415,7 @@ test("연동 API credentials: 열쇠 칸의 네이버 검색 키가 있으면 �
   forgetStoredKeys(env.DB);
 });
 
-test("처음 발송을 켜면 서비스 시작일이 오늘로 (비어 있을 때만 — 효과 증명의 기준)", async () => {
+test("처음 발송을 켜면 서비스 시작일이 오늘로 (비어 있을 때만, 효과 증명의 기준)", async () => {
   await A.syncClients(env.DB, [{ id: "55001", name: "시작일" }]);
   await D.run(env.DB, "UPDATE ads_clients SET started_at='' WHERE customer_id='55001'");
   await postForm("/super/ads/client/55001", superJar, { name: "시작일", margin: "30", enabled: "1" });
@@ -1500,7 +1538,7 @@ test("쇼핑 상품 입찰가: adAttr 안의 입찰가를 바꾸고 · 되돌리
   assert.deepEqual([store["nad-s2"].adAttr.bidAmt, store["nad-s2"].adAttr.useGroupBidAmt], [500, true]);
 });
 
-test("리포트 화면에서 마진율과 함께 '자동 운영도 켜기' — 고객 본인만 켤 수 있음", async () => {
+test("리포트 화면에서 마진율과 함께 '자동 운영도 켜기', 고객 본인만 켤 수 있음", async () => {
   await A.syncClients(env.DB, [{ id: "880002", name: "자동고객" }]);
   await D.run(env.DB, "UPDATE ads_clients SET margin=25, margin_confirmed=0, autopilot=0 WHERE customer_id='880002'");
   const base = `/ads/r/${await tokenOf("880002")}`;
@@ -1586,7 +1624,7 @@ test("시작 안내 문구: 없는 것만 순서대로 · 설정 화면 링크",
   assert.doesNotMatch(t2, /SA API/); assert.doesNotMatch(t2, /순마진율/);
 });
 
-test("아침 실행 결과: 묶음마다 알려 준 수를 모아 콘솔 한 줄 — 0곳 · 실패 · 결과 없음은 빨갛게", async () => {
+test("아침 실행 결과: 묶음마다 알려 준 수를 모아 콘솔 한 줄, 0곳 · 실패 · 결과 없음은 빨갛게", async () => {
   const { runSummaryLine } = await import("../src/adsPages.js");
   const at = (iso) => Date.parse(iso + "+09:00");
   assert.equal((await api("PUT", "/ads/api/run-summary", { date: "x" })).status, 400);
@@ -1604,6 +1642,19 @@ test("아침 실행 결과: 묶음마다 알려 준 수를 모아 콘솔 한 줄
   assert.deepEqual(Object.keys(JSON.parse(await D.getSetting(env.DB, A.RUN_SUMMARY_KEY)).parts), ["0"]);
 });
 
+test("투모로우 확장 운영 켜기: 자동 운영이 켜진 투모로우에만 한 번 (나중에 끄면 다시 켜지 않음)", async () => {
+  const { plusOnTomorrow } = await import("../src/adsKick.js");
+  const db = makeEnv().DB;
+  await A.syncClients(db, [{ id: "78001", name: "다른업체" }, { id: "78002", name: "투모로우" }]);
+  await D.run(db, "UPDATE ads_clients SET autopilot=1 WHERE customer_id IN ('78001','78002')");
+  assert.equal(await plusOnTomorrow(db), 1);
+  assert.equal(Number((await A.getClient(db, "78001")).autopilot_plus), 0);       // 다른 업체는 그대로
+  assert.equal(Number((await A.getClient(db, "78002")).autopilot_plus), 1);
+  await D.run(db, "UPDATE ads_clients SET autopilot_plus=0 WHERE customer_id='78002'");
+  assert.equal(await plusOnTomorrow(db), 0);
+  assert.equal(Number((await A.getClient(db, "78002")).autopilot_plus), 0);
+});
+
 test("자동 운영은 투모로우만: 12-05 밤 모든 고객을 자동으로 켰던 것을 한 번 되돌림 (투모로우 · 원래 켜져 있던 고객은 그대로)", async () => {
   const { revertAutoAll } = await import("../src/adsKick.js");
   const db = makeEnv().DB;
@@ -1615,7 +1666,7 @@ test("자동 운영은 투모로우만: 12-05 밤 모든 고객을 자동으로 
   assert.equal(Number(c1.autopilot), 0); assert.equal(Number(c1.margin_unknown), 0);
   assert.equal(Number((await A.getClient(db, "77002")).autopilot), 1);            // 투모로우는 그대로
   assert.equal(Number((await A.getClient(db, "77003")).autopilot), 1);            // 원래 켜 둔 고객도 그대로
-  // 한 번만 — 운영사가 나중에 켠 고객을 다시 끄지 않음
+  // 한 번만, 운영사가 나중에 켠 고객을 다시 끄지 않음
   await D.run(db, "UPDATE ads_clients SET autopilot=1, autopilot_on_at='2026-12-05' WHERE customer_id='77001'");
   assert.equal(await revertAutoAll(db), 0);
   assert.equal(Number((await A.getClient(db, "77001")).autopilot), 1);
@@ -1671,7 +1722,7 @@ test("GitHub 실행 키: 응답 머리의 만료일을 기억 → 2주 안이면
 
 test("광고비 늘리기 전 준비: 전환 추적 없음 · 업체명 겹침(키워드 미지정) · 하루 상한 없음이면 늘리는 조치만 보류", () => {
   assert.deepEqual(A.increasePrereq({ brand_terms: "" }, { mode: "profit" }, 50000), []);
-  assert.deepEqual(A.increasePrereq({ brand_terms: "" }, { mode: "efficiency" }, 50000), []);   // 효율 모드는 막지 않음 — 줄인 만큼만 (spendGuard)
+  assert.deepEqual(A.increasePrereq({ brand_terms: "" }, { mode: "efficiency" }, 50000), []);   // 효율 모드는 막지 않음, 줄인 만큼만 (spendGuard)
   assert.match(A.increasePrereq({ brand_terms: "" }, { mode: "profit", brandAmbiguous: true }, 50000).join(), /업체명/);
   assert.deepEqual(A.increasePrereq({ brand_terms: "투모로우간판" }, { mode: "profit", brandAmbiguous: true }, 50000), []);
   assert.match(A.increasePrereq({}, { mode: "profit" }, 0).join(), /하루 광고비 상한/);
@@ -1690,7 +1741,7 @@ test("이익 브레이크: 자동 운영 뒤 최근 7일 이익이 그 전 2주�
   assert.equal(await A.autoBrake(db, c), "");                                  // 비슷하면 안 섬
 });
 
-test("시장 달력: 성수기 앞 · 수요 느는 날 앞엔 늘리는 한도 ×1.5 (비수기에 좁히지는 않음 — 시뮬레이션에서 손해)", () => {
+test("시장 달력: 성수기 앞 · 수요 느는 날 앞엔 늘리는 한도 ×1.5 (비수기에 좁히지는 않음, 시뮬레이션에서 손해)", () => {
   assert.equal(A.seasonFactor({}).mul, 1);
   assert.equal(A.seasonFactor({ season: { next14: 0.35, events: [] } }).mul, 1.5);
   assert.equal(A.seasonFactor({ season: { next14: -0.3, events: [] } }).mul, 1);
@@ -1731,7 +1782,7 @@ test("업체 간 학습: 그림자 채점 20개 이상이면 자주 틀리는 �
   assert.equal(A.stopPlan(rep, null, false, false).plan.length, 2);
 });
 
-test("심의 업종: 병원 · 건기식 · 대출 등은 AI 새 문구 · 새 키워드 자동 등록 안 함 — 운영사가 켜고 끌 수 있음", async () => {
+test("심의 업종: 병원 · 건기식 · 대출 등은 AI 새 문구 · 새 키워드 자동 등록 안 함, 운영사가 켜고 끌 수 있음", async () => {
   assert.match(A.regulatedOf({ name: "강남연세치과" }), /의료/);
   assert.match(A.regulatedOf({ name: "가게" }, { items: [{ name: "햇살론 대출" }] }), /금융/);
   assert.equal(A.regulatedOf({ name: "투모로우간판" }, { items: [{ name: "간판 제작" }] }), "");
@@ -1762,4 +1813,16 @@ test("전환 추적 없는 계정(효율 모드): 늘리는 조치는 이번 주
   const up = g.check("nkw-up", "bid_up", { before: 500, after: 550 });                    // 하루 +500 (최소 어림) → 줄인 범위 안
   assert.equal(up.ok, true, JSON.stringify(up));
   assert.equal(A.weeklyPlan(rep)[0].itemId, "nkw-dn");                                   // 줄이기를 먼저 해야 늘릴 여유가 생김
+});
+
+test("밤사이 이상 감지: 새벽에도 매시 시작 · 아침 분석이 도는 8시대만 쉼", async () => {
+  const { kickAds } = await import("../src/adsKick.js");
+  const db = makeEnv().DB;
+  const fx = async () => ({ ok: true, status: 204 });
+  const at = (kstIso) => Date.parse(kstIso + "+09:00");
+  const env2 = { DB: db, GITHUB_ACTIONS_TOKEN: "github_pat_" + "a".repeat(40) };
+  assert.ok((await kickAds(env2, at("2026-12-02T02:15:00"), fx)).done.includes("watch"));
+  assert.ok(!(await kickAds(env2, at("2026-12-02T02:40:00"), fx)).done.includes("watch"));     // 같은 시간엔 한 번
+  assert.ok(!(await kickAds(env2, at("2026-12-02T08:30:00"), fx)).done.includes("watch"));     // 8시대는 쉼
+  assert.ok((await kickAds(env2, at("2026-12-02T23:15:00"), fx)).done.includes("watch"));
 });

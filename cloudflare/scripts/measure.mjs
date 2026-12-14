@@ -1,7 +1,7 @@
-// 랜딩 실측 — 감이 아니라 숫자로.
+// 랜딩 실측, 감이 아니라 숫자로.
 //
 // 광고를 타고 들어온 사람은 첫 화면이 늦으면 그냥 나간다. 그 이탈은 그대로 상담 신청 수로 빠진다.
-// 그래서 "빨라 보인다" 가 아니라 재서 확인한다. 모바일 4G + 느린 CPU 로 조인다 —
+// 그래서 "빨라 보인다" 가 아니라 재서 확인한다. 모바일 4G + 느린 CPU 로 조인다,
 // 사무실 기가 와이파이에서 재면 항상 빠르고, 그 숫자는 아무 것도 말해 주지 않는다.
 //
 //   node --experimental-sqlite scripts/measure.mjs
@@ -26,7 +26,7 @@ for (const sub of ["css", "js", "img"]) {
   cpSync(path.join(ROOT, "public", sub), path.join(DIR, sub), { recursive: true });
 }
 
-// 히어로 사진 대역 — 실제 브랜드가 올릴 법한 크기(약 250KB)의 JPEG 를 만들어 둔다.
+// 히어로 사진 대역, 실제 브랜드가 올릴 법한 크기(약 250KB)의 JPEG 를 만들어 둔다.
 // 사진 없이 재면 preload 의 효과를 볼 수 없고, 실제 고객사는 반드시 사진을 넣는다.
 async function makeHero(w, h, q, blots) {
   const pwRoot = execSync("npm root -g").toString().trim();
@@ -166,7 +166,7 @@ async function measure(file, runs = 5) {
     heroStart: med("heroStart"), heroEnd: med("heroEnd"), bytes: got[0].bytes, total };
 }
 
-const ms = (v) => v == null ? "—" : `${(v / 1000).toFixed(2)}s`;
+const ms = (v) => v == null ? "-" : `${(v / 1000).toFixed(2)}s`;
 const kb = (v) => `${(v / 1024).toFixed(0)}KB`;
 console.log("모바일 4G(1.6Mbps·150ms) + CPU 4배 감속 · 5회 중앙값\n");
 const rows = [];
@@ -176,7 +176,7 @@ for (const [label, file] of [["사진 없음", "nohero.html"], ["폰 사진 그�
   console.log(`■ ${label}`);
   console.log(`   LCP ${ms(r.lcp)} · FCP ${ms(r.fcp)} · CLS ${r.cls.toFixed(3)} · DOM ${ms(r.dcl)}`);
   if (r.heroStart != null) console.log(`   히어로 사진: ${ms(r.heroStart)} 에 출발 → ${ms(r.heroEnd)} 도착`);
-  console.log(`   총 ${kb(r.total)} — ` + Object.entries(r.bytes).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t.replace(/^(text|image|application)\//, "")} ${kb(n)}`).join(" · "));
+  console.log(`   총 ${kb(r.total)}, ` + Object.entries(r.bytes).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t.replace(/^(text|image|application)\//, "")} ${kb(n)}`).join(" · "));
   console.log();
 }
 const g = (k) => rows.find((r) => r[0].includes(k))[1];

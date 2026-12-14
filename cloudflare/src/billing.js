@@ -1,25 +1,25 @@
-// 월 구독 정기결제 — 토스페이먼츠 자동결제(빌링).
+// 월 구독 정기결제, 토스페이먼츠 자동결제(빌링).
 //
 // ── 무엇을 하는가
 //   홈페이지를 만들어 준 업체에서 **초기 제작비(한 번)** 와 **월 이용료(매달)** 를 카드로 받는다.
-//   사장님은 관리 화면에서 카드를 한 번 등록한다. 그러면 토스가 카드번호 대신 '빌링키' 를 준다 —
+//   사장님은 관리 화면에서 카드를 한 번 등록한다. 그러면 토스가 카드번호 대신 '빌링키' 를 준다,
 //   그 열쇠로 다음 달에도 같은 카드에서 결제할 수 있다. 카드번호는 우리 서버에 한 번도 오지 않는다.
 //
 // ── 꼭 알아둘 것: 토스는 매달 알아서 빼 가지 않는다
 //   "매달 ○일에 결제" 는 **우리 서버가** 그날 토스에 결제를 요청해야 일어난다.
 //   그래서 매일 아침 정기 작업(scheduled.js → runDaily)이 이 파일의 runBilling 을 부른다.
-//   정기 작업이 멈추면 결제도 멈춘다 — /super 의 '정기 작업' 표시가 그걸 보여 준다.
+//   정기 작업이 멈추면 결제도 멈춘다, /super 의 '정기 작업' 표시가 그걸 보여 준다.
 //
 // ── 같은 달을 두 번 빼지 않는 장치 (돈이 걸린 곳이라 둘 다 둔다)
 //   1) 결제마다 주문번호를 '조직·결제일·몇 번째 시도' 로 정해서 만든다. 같은 날 정기 작업이 두 번
 //      돌아도 주문번호가 같다. 결제 기록 표의 주문번호 칸은 겹칠 수 없게(UNIQUE) 걸어 두었다.
 //   2) 토스에 같은 주문번호를 Idempotency-Key 로 함께 보낸다. 응답이 중간에 끊겨 우리가 결과를
 //      모르는 채로 다시 요청해도, 토스는 새로 빼지 않고 **처음 결과를 돌려준다**(15일간 유효).
-//   그래서 "응답이 안 왔다" 는 실패로 치지 않는다 — 시도 횟수를 올리지 않고 다음 날 같은 번호로 다시 묻는다.
+//   그래서 "응답이 안 왔다" 는 실패로 치지 않는다, 시도 횟수를 올리지 않고 다음 날 같은 번호로 다시 묻는다.
 //
 // ── 실패하면
 //   카드 한도·정지 등으로 실패하면 3일 뒤 다시 시도하고, 모두 3번 실패하면 자동결제를 멈추고
-//   요금제를 무료로 내린다. **사이트를 닫지는 않는다** — 닫을지는 운영사가 사람 판단으로 정한다.
+//   요금제를 무료로 내린다. **사이트를 닫지는 않는다**, 닫을지는 운영사가 사람 판단으로 정한다.
 //
 // 외부 의존성 없음: 토스 API 는 fetch 한 번이고, 브라우저 쪽만 토스 SDK 스크립트를 받는다.
 import { randomHex, b64uFromBytes, bytesFromB64u } from "./crypto.js";
@@ -31,14 +31,14 @@ const TIMEOUT_MS = 10000;
 export const MAX_TRIES = 3;      // 같은 달 결제를 몇 번까지 시도할지
 export const RETRY_DAYS = 3;     // 실패 뒤 며칠 있다가 다시 시도할지
 export const TOSS_SDK = "https://js.tosspayments.com/v2/standard";
-// 주문번호 머리. 유어딜과 **같은 상점(MID)** 을 쓸 수 있게 둔 것이다 — 토스는 주문번호를 상점 안에서
+// 주문번호 머리. 유어딜과 **같은 상점(MID)** 을 쓸 수 있게 둔 것이다, 토스는 주문번호를 상점 안에서
 // 겹치지 않게 요구하므로, 두 서비스의 번호가 우연히 같아지는 일을 머리글자로 막는다.
 // 토스 대시보드·정산 내역에서도 "hp-" 로 시작하는 줄이 홈페이지 이용료다.
 export const ORDER_PREFIX = "hp-";
 
 // ---------- 열쇠 ----------
 // 자동결제에는 'API 개별 연동 키'(test_ck_/live_ck_ · test_sk_/live_sk_)가 필요하다.
-// 결제위젯 키(gck/gsk)로는 카드 등록창이 안 뜬다 — 그래서 keys.js 의 입력 칸이 ck/sk 만 받는다.
+// 결제위젯 키(gck/gsk)로는 카드 등록창이 안 뜬다, 그래서 keys.js 의 입력 칸이 ck/sk 만 받는다.
 export function tossKeys(env) {
   const ck = String((env && env.TOSS_CLIENT_KEY) || "").trim();
   const sk = String((env && env.TOSS_SECRET_KEY) || "").trim();
@@ -49,7 +49,7 @@ export function tossKeys(env) {
 // 빌링키가 새면 그 열쇠로 남의 카드에서 결제를 일으킬 수 있다(우리 시크릿 키가 함께 새야 하지만).
 // DB 사본·백업이 새어도 그대로 쓰이지 않게 잠가서 저장한다.
 // 잠금 열쇠는 BILLING_SECRET(있으면) → SESSION_SECRET 순. 세션 시크릿을 바꾸면 저장된 빌링키를
-// 못 열게 되어 고객이 카드를 다시 등록해야 한다 — 바꿀 계획이 있으면 BILLING_SECRET 을 따로 두라.
+// 못 열게 되어 고객이 카드를 다시 등록해야 한다, 바꿀 계획이 있으면 BILLING_SECRET 을 따로 두라.
 async function lockKey(env) {
   const secret = String(env.BILLING_SECRET || env.SESSION_SECRET || "");
   if (!secret) throw new Error("잠금 열쇠가 없습니다(SESSION_SECRET).");
@@ -73,7 +73,7 @@ export async function openBillingKey(env, sealed) {
 // ---------- 토스 API ----------
 // 돌려주는 모양: { ok:true, data } | { ok:false, code, message, unknown }
 //   unknown=true 는 "결과를 모른다" 다(시간 초과·망 오류·토스 5xx). 돈이 빠졌을 수도 있으므로
-//   실패로 치면 안 된다 — 같은 주문번호로 다시 물으면 토스가 처음 결과를 알려 준다.
+//   실패로 치면 안 된다, 같은 주문번호로 다시 물으면 토스가 처음 결과를 알려 준다.
 async function toss(env, path, body, idem = "") {
   const { sk } = tossKeys(env);
   if (!sk) return { ok: false, code: "NO_KEY", message: "토스 시크릿 키가 등록되지 않았습니다." };
@@ -121,10 +121,10 @@ export async function chargeBilling(env, { billingKey, customerKey, amount, orde
   return { ok: true, paymentKey: String(d.paymentKey || ""), receiptUrl: String((d.receipt && d.receipt.url) || ""), approvedAt: String(d.approvedAt || "") };
 }
 
-// 한 번 결제(일반 결제창) 승인 — 전자계약 충전처럼 '그때 그 금액' 을 받을 때.
+// 한 번 결제(일반 결제창) 승인, 전자계약 충전처럼 '그때 그 금액' 을 받을 때.
 // 결제창이 돌려준 paymentKey · orderId · amount 를 토스에 그대로 확인받는다. 금액이 결제창에서
 // 요청한 금액과 다르면 토스가 거절하므로, 주소의 amount 를 사용자가 바꿔도 그 금액이 승인되지는 않는다.
-// 같은 주문번호를 다시 승인하면 토스가 '이미 처리됨' 으로 답한다 — 부르는 쪽이 중복을 따로 막는다.
+// 같은 주문번호를 다시 승인하면 토스가 '이미 처리됨' 으로 답한다, 부르는 쪽이 중복을 따로 막는다.
 export async function confirmPayment(env, { paymentKey, orderId, amount }) {
   const r = await toss(env, "/v1/payments/confirm", { paymentKey, orderId, amount }, orderId);
   if (!r.ok) return r;
@@ -138,7 +138,7 @@ export async function confirmPayment(env, { paymentKey, orderId, amount }) {
 // 전자계약 · 알림톡 충전 주문번호 머리 ('ec-{조직}-{임의}'). 이용료(hp-)와 섞이지 않게.
 export const CREDIT_ORDER_PREFIX = "ec-";
 
-// "신한 4330****" — 화면에 보여 줄 만큼만. 토스가 준 번호도 이미 가려져 있다.
+// "신한 4330****", 화면에 보여 줄 만큼만. 토스가 준 번호도 이미 가려져 있다.
 export function cardLabel(company, number) {
   const n = String(number || "").replace(/[^0-9*]/g, "").slice(0, 8);
   return [String(company || "").trim(), n ? `${n.slice(0, 4)}****` : ""].filter(Boolean).join(" ") || "등록된 카드";
@@ -160,7 +160,7 @@ export const friendlyError = (code, message) => FRIENDLY[code] || message || "�
 
 // ---------- 날짜 (모두 한국 날짜 'YYYY-MM-DD') ----------
 const daysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate(); // m: 1-12
-// 다음 결제일 — 결제일이 31일인 고객은 30일까지인 달엔 30일에, 2월엔 말일에 낸다.
+// 다음 결제일, 결제일이 31일인 고객은 30일까지인 달엔 30일에, 2월엔 말일에 낸다.
 export function nextMonthDate(dateStr, billingDay) {
   const [y, m] = String(dateStr).split("-").map(Number);
   const ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1;
@@ -172,7 +172,7 @@ export function addDays(dateStr, n) {
   return new Date(t).toISOString().slice(0, 10);
 }
 const md = (s) => `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}`;
-// 이 결제가 덮는 기간 — 결제일부터 다음 결제일 전날까지. 영수증 이름에 들어간다.
+// 이 결제가 덮는 기간, 결제일부터 다음 결제일 전날까지. 영수증 이름에 들어간다.
 export function periodOf(start, billingDay) {
   const end = addDays(nextMonthDate(start, billingDay), -1);
   return { start, end, label: `${md(start)}~${md(end)}` };
@@ -186,7 +186,7 @@ const run = (db, sql, ...a) => db.prepare(sql).bind(...a).run();
 export const SUB_STATUS = {
   offered: ["결제 안내 중", "badge-wait"],   // 운영사가 금액을 정했고, 고객이 아직 카드를 안 넣었다
   active: ["이용 중", "badge-ok"],
-  past_due: ["결제 실패", "badge-no"],       // 재시도 중 — 요금제는 아직 그대로
+  past_due: ["결제 실패", "badge-no"],       // 재시도 중, 요금제는 아직 그대로
   canceled: ["해지 예약", "badge-muted"],    // 이번 달 끝까지는 쓰고, 다음 결제일부터 안 뺀다
   ended: ["종료", "badge-muted"],
 };
@@ -207,7 +207,7 @@ export async function saveOffer(db, aid, { plan, monthly, setup }) {
     await run(db, `INSERT INTO subscriptions (association_id, plan, monthly_amount, setup_amount, status, customer_key)
       VALUES (?,?,?,?, 'offered', ?)`, aid, plan, monthly, setup, "c_" + randomHex(16));
   } else {
-    // 이미 받은 제작비는 다시 받지 않는다 — 금액 칸을 고쳐도 setup_paid_at 이 있으면 무시된다.
+    // 이미 받은 제작비는 다시 받지 않는다, 금액 칸을 고쳐도 setup_paid_at 이 있으면 무시된다.
     // 끝난 구독에 새 안내를 열면 다시 '결제 안내 중' 으로 돌아간다.
     await run(db, `UPDATE subscriptions SET plan=?, monthly_amount=?, setup_amount=?,
       status=CASE WHEN status='ended' THEN 'offered' ELSE status END, updated_at=datetime('now') WHERE association_id=?`,
@@ -223,13 +223,13 @@ export const cancelSubscription = (db, aid) => run(db,
   "UPDATE subscriptions SET status='canceled', canceled_at=datetime('now'), updated_at=datetime('now') WHERE association_id=? AND status IN ('active','past_due')", aid);
 export const resumeSubscription = (db, aid) => run(db,
   "UPDATE subscriptions SET status='active', canceled_at='', updated_at=datetime('now') WHERE association_id=? AND status='canceled'", aid);
-// 운영사가 즉시 끝낸다(계약 종료 등). 카드 열쇠도 지운다 — 다시 시작하려면 고객이 새로 등록한다.
+// 운영사가 즉시 끝낸다(계약 종료 등). 카드 열쇠도 지운다, 다시 시작하려면 고객이 새로 등록한다.
 export async function endSubscription(db, aid) {
   await run(db, "UPDATE subscriptions SET status='ended', billing_key='', next_charge_on='', retry_on='', updated_at=datetime('now') WHERE association_id=?", aid);
   await run(db, "UPDATE associations SET plan='free' WHERE id=?", aid);
 }
 
-// 결제 한 줄을 '먼저' 적는다 — 이게 같은 달 두 번 결제를 막는 자물쇠다.
+// 결제 한 줄을 '먼저' 적는다, 이게 같은 달 두 번 결제를 막는 자물쇠다.
 // 이미 같은 주문번호가 있으면 그 줄을 돌려준다(이미 끝났는지 보고 판단하라고).
 async function claimPayment(db, { aid, orderId, kind, amount, period, orderName }) {
   await run(db, `INSERT OR IGNORE INTO billing_payments (association_id, order_id, kind, amount, period, order_name)
@@ -282,7 +282,7 @@ export async function startSubscription(env, assoc, payer, now = Date.now()) {
     const r = await chargeOnce(env, sub, { orderId, kind: setup ? "setup+monthly" : "monthly", amount, orderName, period: `${p.start}~${p.end}`, payer });
     if (!r.ok) {
       // 첫 결제가 안 됐으면 구독을 시작하지 않는다. 시도 횟수만 올려 다음 시도가 새 번호를 쓰게 한다
-      // (결과를 모르는 경우는 올리지 않는다 — 같은 번호로 다시 물어야 두 번 안 빠진다).
+      // (결과를 모르는 경우는 올리지 않는다, 같은 번호로 다시 물어야 두 번 안 빠진다).
       if (!r.unknown) await run(db, "UPDATE subscriptions SET fail_count=fail_count+1, last_error=?, updated_at=datetime('now') WHERE association_id=?",
         friendlyError(r.code, r.message), assoc.id);
       return { ok: false, unknown: !!r.unknown, message: friendlyError(r.code, r.message) };
@@ -296,7 +296,7 @@ export async function startSubscription(env, assoc, payer, now = Date.now()) {
   return { ok: true, amount, setup, monthly };
 }
 
-// 결제가 밀린 고객이 카드를 바꾸면 바로 한 번 더 시도한다 — 기다리게 할 이유가 없다.
+// 결제가 밀린 고객이 카드를 바꾸면 바로 한 번 더 시도한다, 기다리게 할 이유가 없다.
 export async function retryNow(env, assoc, payer, now = Date.now()) {
   const sub = await getSubscription(env.DB, assoc.id);
   if (!sub || sub.status !== "past_due") return { ok: false, skipped: true };
@@ -357,10 +357,10 @@ export async function runBilling(env, { now = Date.now(), notify = async () => {
     if (r.unknown) { out.unknown++; continue; }
     if (r.ended) {
       out.ended++;
-      await notify(s.association_id, `월 이용료가 ${MAX_TRIES}번 결제되지 않아 자동결제가 멈췄습니다 — ${r.message} 카드를 등록하시면 다시 시작됩니다.`, "billing").catch(() => {});
+      await notify(s.association_id, `월 이용료가 ${MAX_TRIES}번 결제되지 않아 자동결제가 멈췄습니다, ${r.message} 카드를 등록하시면 다시 시작됩니다.`, "billing").catch(() => {});
     } else {
       out.failed++;
-      await notify(s.association_id, `월 이용료 결제에 실패했습니다 — ${r.message} ${RETRY_DAYS}일 뒤 다시 시도합니다. 그 전에 카드를 바꾸시면 바로 다시 결제합니다.`, "billing").catch(() => {});
+      await notify(s.association_id, `월 이용료 결제에 실패했습니다, ${r.message} ${RETRY_DAYS}일 뒤 다시 시도합니다. 그 전에 카드를 바꾸시면 바로 다시 결제합니다.`, "billing").catch(() => {});
     }
   }
   return out;

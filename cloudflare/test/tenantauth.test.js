@@ -50,7 +50,7 @@ test("로그인이 필요하면 그 상인회의 로그인으로 보낸다", asy
   assert.match(to, /next=%2Ft%2Fbb%2Fadmin/, "로그인 뒤 원래 자리로 돌아가야");
 });
 
-test("상인회 로그인 화면에는 그 상인회가 보인다 — 남의 회사 이름이 아니라", async () => {
+test("상인회 로그인 화면에는 그 상인회가 보인다, 남의 회사 이름이 아니라", async () => {
   const env = makeEnv(); await seed(env);
   const html = await (await get(env, jar(), "/t/bb/login")).text();
   assert.match(html, /방배카페골목/, "상인회 이름이 떠야");

@@ -1,7 +1,7 @@
-// 전자계약 공개 API (/api/v1) — 고객사 시스템이 계약을 자동으로 만들고 발송한다.
+// 전자계약 공개 API (/api/v1), 고객사 시스템이 계약을 자동으로 만들고 발송한다.
 //
 // 인증:  Authorization: Bearer sk_live_xxxxx      (상인회 단위로 발급)
-// 과금:  API 호출 자체는 무료다. 돈은 알림톡 발송에서만 나온다 —
+// 과금:  API 호출 자체는 무료다. 돈은 알림톡 발송에서만 나온다,
 //        고객사가 자동화할수록 발송이 늘고, 발송 마진이 곧 수익이다.
 // 응답:  항상 JSON. 오류는 { error: { code, message } } 한 가지 모양으로만 낸다.
 import * as D from "./db.js";
@@ -94,7 +94,7 @@ export async function handle(ctx) {
         variables: t.vars, parties: t.parties, fields: t.fields.length })) });
     }
 
-    // ⚠️ 부서 경계는 여기에 걸지 않는다 — 일부러다.
+    // ⚠️ 부서 경계는 여기에 걸지 않는다, 일부러다.
     //    API 키는 사람이 아니라 **조직**에 발급되고, 관리자만 발급한다(/admin/api 는 ADMIN 전용).
     //    즉 키를 가진 쪽은 이미 조직 전체를 볼 수 있는 사람이다. 여기에 부서를 끼워 넣으면
     //    '어느 부서의 키인가' 라는 개념을 새로 만들어야 하는데, 그건 지금 필요가 확인되지 않았다.
@@ -208,7 +208,7 @@ async function createDocument(ctx, key, assoc) {
     contentHash: await contentHash(body), createdBy: null, ordered, dueDate });
   if ((await billingMode(db, assoc)) === "per_doc") await chargeContract(db, assoc, { documentId: doc.id, title });
 
-  // 서명자 등록 — API 로 만드는 계약은 상대방이 회원이 아닌 것이 보통이므로 전부 외부 서명자로 둔다
+  // 서명자 등록, API 로 만드는 계약은 상대방이 회원이 아닌 것이 보통이므로 전부 외부 서명자로 둔다
   const created = [];
   let order = 0;
   for (const s of signers) {
@@ -234,7 +234,7 @@ async function createDocument(ctx, key, assoc) {
   await D.logDocEvent(db, { documentId: doc.id, actorName: `API(${key.prefix})`, kind: "created",
     detail: tpl ? `서식: ${tpl.title}` : "API", ip: ctx.ip || "" });
 
-  // 발송 — 여기서만 크레딧이 나간다
+  // 발송, 여기서만 크레딧이 나간다
   const notify = b.send !== false;
   const sent = [];
   if (notify) for (const c of created) {
@@ -251,7 +251,7 @@ async function createDocument(ctx, key, assoc) {
   }) }, 201);
 }
 
-// 서명자에게 링크 보내기 — 문구·템플릿·폴백 규칙은 extsign 한 곳에 모아 두고 그대로 쓴다.
+// 서명자에게 링크 보내기, 문구·템플릿·폴백 규칙은 extsign 한 곳에 모아 두고 그대로 쓴다.
 async function notifySigner(ctx, assoc, doc, signer) {
   const { sendSignLink } = await import("./extsign.js");
   return sendSignLink(ctx.env, ctx.db, { assoc, doc, signer, origin: ctx.url.origin });
@@ -319,13 +319,13 @@ export function checkWebhookUrl(raw, selfOrigin = "") {
 }
 
 // ---------- 웹훅 ----------
-// 이벤트가 나면 이 조직의 웹훅 등록 키마다 큐에 넣는다. 실제 발송은 크론이 한다 —
+// 이벤트가 나면 이 조직의 웹훅 등록 키마다 큐에 넣는다. 실제 발송은 크론이 한다,
 // 상대 서버가 느리다고 우리 응답이 같이 느려지면 안 되기 때문.
 export async function enqueueEvent(db, assocId, event, payload) {
   const keys = await db.prepare("SELECT id FROM api_keys WHERE association_id=? AND revoked_at='' AND webhook_url != ''").bind(assocId).all();
   for (const k of keys.results || []) await D.queueWebhook(db, { keyId: k.id, event, payload: { event, ...payload } });
 }
-// 문서 단위 이벤트 — 서명/거절이 났을 때 호출한다(문서로 조직을 찾는다)
+// 문서 단위 이벤트, 서명/거절이 났을 때 호출한다(문서로 조직을 찾는다)
 export async function enqueueDocEvent(db, documentId, event, payload) {
   const keys = await D.keysWithWebhook(db, documentId);
   for (const k of keys) await D.queueWebhook(db, { keyId: k.id, event, payload: { event, ...payload } });
@@ -337,7 +337,7 @@ export async function deliverWebhooks(env, db) {
   let ok = 0, failed = 0;
   for (const w of rows) {
     const ts = Math.floor(Date.now() / 1000);
-    // 저장 시점에 통과했더라도 다시 본다 — 규칙이 생기기 전에 들어온 값이 있을 수 있다
+    // 저장 시점에 통과했더라도 다시 본다, 규칙이 생기기 전에 들어온 값이 있을 수 있다
     const chk = checkWebhookUrl(w.webhook_url, env.PUBLIC_ORIGIN || "");
     if (!chk.ok) { await D.markWebhookFailed(db, w.id, 6, `주소 거부: ${chk.why}`); failed++; continue; }
     try {

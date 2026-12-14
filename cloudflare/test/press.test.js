@@ -1,9 +1,9 @@
-// 언론 속 우리 골목 — 포털 기사 수집.
+// 언론 속 우리 골목, 포털 기사 수집.
 //
 // 여기서 재는 것은 "기사가 들어온다" 가 아닙니다. 들어오는 것은 쉽고, 틀렸을 때가 비쌉니다.
 // 그래서 네 가지를 못질합니다.
 //   ① 수집한 것만으로는 **홈에 아무것도 안 뜬다** (관리자가 고른 것만 나간다)
-//   ② 손님 화면에 나가는 것은 **제목·매체·날짜·링크 넷뿐** — 검색 API 의 한 줄 요약은 안 나간다
+//   ② 손님 화면에 나가는 것은 **제목·매체·날짜·링크 넷뿐**, 검색 API 의 한 줄 요약은 안 나간다
 //   ③ 남의 상인회 기사 번호를 보내도 **안 바뀐다**
 //   ④ 수집을 켜지 않은 상인회는 **남의 서버를 한 번도 찌르지 않는다**
 import { test } from "node:test";
@@ -66,7 +66,7 @@ function fakePortal(routes) {
 }
 
 // ---------- 해석 ----------
-test("구글 뉴스 RSS — 제목 뒤 ' - 매체명' 꼬리를 뗀다 (매체는 따로 보여 주므로)", () => {
+test("구글 뉴스 RSS, 제목 뒤 ' - 매체명' 꼬리를 뗀다 (매체는 따로 보여 주므로)", () => {
   const rows = parseGoogleRss(RSS([{ t: "방배카페골목에 축제가 열렸다 - 연합뉴스", u: "https://www.yna.co.kr/view/AKR1" }]));
   assert.equal(rows.length, 1);
   assert.equal(rows[0].title, "방배카페골목에 축제가 열렸다", "꼬리말이 제목에 두 번 남지 않는다");
@@ -75,7 +75,7 @@ test("구글 뉴스 RSS — 제목 뒤 ' - 매체명' 꼬리를 뗀다 (매체�
   assert.equal(rows[0].url, "https://www.yna.co.kr/view/AKR1");
 });
 
-test("네이버 뉴스 — <b> 태그와 &quot; 를 떼고, 매체는 원문 주소에서 읽는다", () => {
+test("네이버 뉴스, <b> 태그와 &quot; 를 떼고, 매체는 원문 주소에서 읽는다", () => {
   const rows = parseNaverNews(JSON.parse(NAVER_NEWS([
     { t: "&quot;<b>방배카페골목</b>&quot; 상인들이 모였다", u: "https://www.seoul.co.kr/news/1", desc: "<b>방배</b> 골목에서" },
   ])));
@@ -85,11 +85,11 @@ test("네이버 뉴스 — <b> 태그와 &quot; 를 떼고, 매체는 원문 주
   assert.equal(rows[0].kind, "news");
 });
 
-test("네이버 블로그 — 글쓴이가 매체 이름이고, 날짜는 20261004 꼴을 받는다", () => {
+test("네이버 블로그, 글쓴이가 매체 이름이고, 날짜는 20261004 꼴을 받는다", () => {
   const rows = parseNaverBlog(JSON.parse(NAVER_BLOG([{ t: "방배카페골목 다녀왔어요", u: "https://blog.naver.com/x/1" }])));
   assert.equal(rows[0].source, "동네한바퀴");
   assert.equal(rows[0].date, "2026-10-04");
-  assert.equal(rows[0].kind, "blog", "블로그는 기사와 구분해 둔다 — 관리자가 가려 올릴 수 있어야 한다");
+  assert.equal(rows[0].kind, "blog", "블로그는 기사와 구분해 둔다, 관리자가 가려 올릴 수 있어야 한다");
 });
 
 test("모르는 매체는 이름을 지어내지 않고 주소를 그대로 보여 준다", () => {
@@ -98,34 +98,34 @@ test("모르는 매체는 이름을 지어내지 않고 주소를 그대로 보�
   assert.equal(outletOf("https://some-local-paper.example/a"), "some-local-paper.example");
 });
 
-test("날짜를 못 읽으면 빈 칸 — 틀린 날짜를 적지 않는다", () => {
+test("날짜를 못 읽으면 빈 칸, 틀린 날짜를 적지 않는다", () => {
   assert.equal(kstDay("아무 말"), "");
   assert.equal(kstDay(""), "");
   assert.equal(stripTags("<b>가</b>  나&amp;다"), "가 나&다");
 });
 
 // ---------- 거르개 ----------
-test("검색어는 상인회 이름의 꼬리말을 뗀 것이 기본 — 기사는 '상인회' 를 안 쓴다", () => {
+test("검색어는 상인회 이름의 꼬리말을 뗀 것이 기본, 기사는 '상인회' 를 안 쓴다", () => {
   assert.equal(defaultTerms("방배카페골목상인회"), "방배카페골목");
   assert.equal(defaultTerms("서래마을 상가번영회"), "서래마을");
   assert.equal(defaultTerms("골목"), "골목", "뗐을 때 너무 짧아지면 원래 이름을 쓴다");
 });
 
-test("띄어쓰기가 달라도 같은 골목으로 본다 — 매체마다 다르게 쓴다", () => {
+test("띄어쓰기가 달라도 같은 골목으로 본다, 매체마다 다르게 쓴다", () => {
   const t = parseTerms("방배카페골목", "");
   assert.ok(matchesTerms("방배 카페골목 축제 개막", t), "'방배 카페골목' 도 걸린다");
   assert.ok(matchesTerms("방배카페골목 축제", t));
   assert.ok(!matchesTerms("양재천 벚꽃 축제", t), "상관없는 기사는 안 걸린다");
 });
 
-test("'-' 를 붙인 낱말이 들어간 글은 버린다 — 분양 광고가 상인회 홈에 뜨면 안 된다", () => {
+test("'-' 를 붙인 낱말이 들어간 글은 버린다, 분양 광고가 상인회 홈에 뜨면 안 된다", () => {
   const t = parseTerms("방배카페골목\n-분양", "");
   assert.deepEqual(t.exclude, ["분양"]);
   assert.ok(!matchesTerms("방배카페골목 인근 오피스텔 분양 안내", t));
   assert.ok(matchesTerms("방배카페골목 미식로드 개막", t));
 });
 
-test("겹친 기사는 한 줄 — 추적 꼬리표(utm_)는 떼고 주소로 가른다", () => {
+test("겹친 기사는 한 줄, 추적 꼬리표(utm_)는 떼고 주소로 가른다", () => {
   const a = normalizeUrl("https://www.yna.co.kr/view/AKR1?utm_source=google&id=7#top");
   assert.equal(a, "https://yna.co.kr/view/AKR1?id=7", "www·#·utm_ 은 떼고 뜻 있는 값은 남긴다");
   assert.equal(normalizeUrl("javascript:alert(1)"), "", "http(s) 가 아니면 주소로 보지 않는다");
@@ -144,7 +144,7 @@ test("두 포털에서 같은 기사가 와도 한 건으로 합친다", async (
   } finally { f.restore(); }
 });
 
-test("열쇠가 없으면 네이버는 찌르지 않고 구글만 본다 — 반쯤 되는 상태로도 쓸 수 있다", async () => {
+test("열쇠가 없으면 네이버는 찌르지 않고 구글만 본다, 반쯤 되는 상태로도 쓸 수 있다", async () => {
   const f = fakePortal([["news.google.com", RSS([{ t: "방배카페골목 축제 - 연합뉴스", u: "https://www.yna.co.kr/view/A" }])]]);
   try {
     const rows = await collect({}, { terms: parseTerms("방배카페골목", "") });
@@ -154,7 +154,7 @@ test("열쇠가 없으면 네이버는 찌르지 않고 구글만 본다 — 반
 });
 
 // ---------- 화면 ----------
-test("수집해도 홈에는 아무것도 안 뜬다 — 회장님이 고른 것만 올라간다", async () => {
+test("수집해도 홈에는 아무것도 안 뜬다, 회장님이 고른 것만 올라간다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   const j = jar();
@@ -172,7 +172,7 @@ test("수집해도 홈에는 아무것도 안 뜬다 — 회장님이 고른 것
   assert.equal(await D.countPressPending(env.DB, a.id), 1, "대기 줄에는 들어왔다");
   const home = await (await get(env, jar(), "/t/bangbae/")).text();
   assert.ok(!home.includes("미식로드 개막"), "고르기 전에는 홈에 안 뜬다");
-  assert.ok(!home.includes("press-stand"), "구역 자체가 없다 — 빈 상자를 남기지 않는다");
+  assert.ok(!home.includes("press-stand"), "구역 자체가 없다, 빈 상자를 남기지 않는다");
 
   const admin = await (await get(env, j, "/t/bangbae/admin/press")).text();
   assert.match(admin, /미식로드 개막/, "관리 화면 대기 줄에는 보인다");
@@ -193,14 +193,14 @@ test("고른 기사는 홈에 뜨고, 나가는 것은 제목·매체·날짜·�
 
   const home = await (await get(env, jar(), "/t/bangbae/")).text();
   assert.match(home, /press-stand/, "구역이 켜진다");
-  assert.match(home, /class="press-lead src-\d"/, "맨 위 한 건은 크게 — 매체마다 제 색이 붙는다");
+  assert.match(home, /class="press-lead src-\d"/, "맨 위 한 건은 크게, 매체마다 제 색이 붙는다");
   assert.match(home, /방배카페골목 미식로드 개막/);
   assert.match(home, /연합뉴스/);
   assert.match(home, /2026-10-06/);
   assert.match(home, /href="https:\/\/yna\.co\.kr\/view\/AKR9"/);
   assert.ok(!home.includes("기사 본문 첫 문장"), "한 줄 요약은 손님 화면에 안 나간다 (남의 글이다)");
   assert.match(home, /rel="noopener nofollow ugc"/, "남의 기사에 검색 순위를 넘기지 않는다");
-  assert.match(home, /target="_blank"/, "원문은 새 창으로 — 우리 홈을 떠나게 만들지 않는다");
+  assert.match(home, /target="_blank"/, "원문은 새 창으로, 우리 홈을 떠나게 만들지 않는다");
 });
 
 test("홈에서 내리면 그 자리에서 사라지고, 치운 기사는 지워지지 않는다", async () => {
@@ -211,7 +211,7 @@ test("홈에서 내리면 그 자리에서 사라지고, 치운 기사는 지워
   const row = await D.addPressItem(env.DB, { associationId: a.id, title: "엉뚱한 기사", url: "https://x.example/1", source: "x.example" });
   await post(env, j, "/t/bangbae/admin/press/bulk", { act: "hidden", ids: [String(row.id)] }, "/t/bangbae/admin/press");
   assert.equal(await D.countPressPending(env.DB, a.id), 0);
-  assert.equal((await D.listPress(env.DB, a.id, "hidden")).length, 1, "지우지 않고 남긴다 — 내일 또 올라와 또 치우는 일을 막는다");
+  assert.equal((await D.listPress(env.DB, a.id, "hidden")).length, 1, "지우지 않고 남긴다, 내일 또 올라와 또 치우는 일을 막는다");
   const again = await D.addPressItem(env.DB, { associationId: a.id, title: "엉뚱한 기사", url: "https://x.example/1", source: "x.example" });
   assert.equal(again, null, "같은 주소는 다시 안 들어온다");
 });
@@ -257,7 +257,7 @@ test("크론이 돌면 켜 둔 상인회만 모으고, 그래도 홈은 조용�
   assert.ok(!home.includes("press-stand"), "크론이 모아도 손님 화면은 그대로다");
 });
 
-test("고른 기사를 공지로도 올린다 — 회원이 찾아보는 자리는 공지 목록이다", async () => {
+test("고른 기사를 공지로도 올린다, 회원이 찾아보는 자리는 공지 목록이다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   const j = jar();
@@ -274,7 +274,7 @@ test("고른 기사를 공지로도 올린다 — 회원이 찾아보는 자리�
   assert.match(notices[0].body, /연합뉴스/);
   assert.match(notices[0].body, /2026-10-06/);
   assert.match(notices[0].body, /https:\/\/yna\.co\.kr\/view\/AKR9/, "원문으로 가는 주소가 들어간다");
-  assert.ok(!notices[0].body.includes("기사 본문 첫 문장"), "한 줄 요약조차 공지에 안 넣는다 — 남의 글이다");
+  assert.ok(!notices[0].body.includes("기사 본문 첫 문장"), "한 줄 요약조차 공지에 안 넣는다, 남의 글이다");
   assert.equal((await D.getPressItem(env.DB, row.id)).status, "live", "공지로 올리면 홈에도 함께 걸린다");
 
   // 공지 목록·검색에서 찾힌다 (홈 구역만으로는 회원이 못 찾는다)
@@ -305,7 +305,7 @@ test("남의 상인회 기사를 내 공지로 올리지 못한다", async () =>
   assert.equal((await D.getPressItem(env.DB, row.id)).status, "new");
 });
 
-test("켜고 끄기와 검색어가 저장된다 — 끄면 다음 아침부터 안 돈다", async () => {
+test("켜고 끄기와 검색어가 저장된다, 끄면 다음 아침부터 안 돈다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   const j = jar();
@@ -317,7 +317,7 @@ test("켜고 끄기와 검색어가 저장된다 — 끄면 다음 아침부터 
   assert.equal(await D.pressEnabled(env.DB, a.id), false, "체크를 빼면 꺼진다");
 });
 
-test("구역 제목이 '언론 속의 방배카페골목' — 아무도 '우리 골목'을 검색하지 않는다", async () => {
+test("구역 제목이 '언론 속의 방배카페골목', 아무도 '우리 골목'을 검색하지 않는다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   await D.addPressItem(env.DB, { associationId: a.id, title: "방배카페골목 미식로드", url: "https://yna.co.kr/9", source: "연합뉴스" });
@@ -343,14 +343,14 @@ test("구글이 매체 이름 대신 주소를 보내면 사람이 읽는 이름
   assert.equal(rows[0].title, "방배카페골목 방문", "꼬리로 붙은 주소도 제목에서 뗀다");
 });
 
-test("모르는 매체는 여전히 주소 그대로 — 없는 이름을 지어내지 않는다", () => {
+test("모르는 매체는 여전히 주소 그대로, 없는 이름을 지어내지 않는다", () => {
   const rows = parseGoogleRss(RSS([
     { t: "방배카페골목 소식", u: "https://some-local.example/1", s: "some-local.example" },
   ]));
   assert.equal(rows[0].source, "some-local.example");
 });
 
-test("홈은 열 건까지 — 더 있으면 '전체보기' 로 나머지를 본다", async () => {
+test("홈은 열 건까지, 더 있으면 '전체보기' 로 나머지를 본다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   for (let i = 1; i <= 14; i++) {
@@ -359,7 +359,7 @@ test("홈은 열 건까지 — 더 있으면 '전체보기' 로 나머지를 본
     await D.setPressStatus(env.DB, row.id, a.id, "live");
   }
   const home = await (await get(env, jar(), "/t/bangbae/")).text();
-  // 제목이 실제로 **카드에** 적힌 횟수만 센다 — 쪽 설명(meta)에도 같은 말이 들어간다
+  // 제목이 실제로 **카드에** 적힌 횟수만 센다, 쪽 설명(meta)에도 같은 말이 들어간다
   const onHome = (home.match(/-title">방배카페골목 기사 \d+/g) || []).length;
   assert.equal(onHome, 10, "홈에는 열 건까지");
   assert.match(home, /href="\/t\/bangbae\/press"/, "더 있으면 전체보기 링크가 뜬다");
@@ -369,10 +369,10 @@ test("홈은 열 건까지 — 더 있으면 '전체보기' 로 나머지를 본
   assert.match(all, /각 기사의 저작권은 해당 언론사에 있습니다/, "어디까지가 우리 것인지 적어 둔다");
   // 머리말·바닥글의 간판 그림은 우리 것이다. 재는 것은 **기사 목록 안**이다.
   const stand = all.slice(all.indexOf("press-stand"), all.indexOf("press-note"));
-  assert.ok(!stand.includes("<img"), "기사 사진은 가져오지 않는다 — 남의 사진이다");
+  assert.ok(!stand.includes("<img"), "기사 사진은 가져오지 않는다, 남의 사진이다");
 });
 
-test("열 건 이하면 '전체보기' 를 띄우지 않는다 — 눌러도 더 없는 링크는 거짓말이다", async () => {
+test("열 건 이하면 '전체보기' 를 띄우지 않는다, 눌러도 더 없는 링크는 거짓말이다", async () => {
   const env = makeEnv();
   const a = await seed(env);
   for (let i = 1; i <= 10; i++) {
@@ -384,7 +384,7 @@ test("열 건 이하면 '전체보기' 를 띄우지 않는다 — 눌러도 더
   assert.ok(!/href="\/t\/bangbae\/press"/.test(home), "열 건 이하면 링크가 없다");
 });
 
-test("매체마다 늘 같은 색 — 색이 장식이 아니라 표시가 된다", async () => {
+test("매체마다 늘 같은 색, 색이 장식이 아니라 표시가 된다", async () => {
   const { outletTone } = await import("../src/util.js");
   assert.equal(outletTone("연합뉴스"), outletTone("연합뉴스"), "같은 매체는 늘 같은 색");
   const tones = new Set(["연합뉴스", "문화일보", "헤럴드경제", "뉴뉴스", "서울신문", "국제뉴스",
@@ -393,7 +393,7 @@ test("매체마다 늘 같은 색 — 색이 장식이 아니라 표시가 된�
   for (const t of tones) assert.ok(t >= 0 && t <= 7, "여덟 색 안에 든다");
 });
 
-// 가판대의 읽는 차례 — 신문은 제목이 먼저다.
+// 가판대의 읽는 차례, 신문은 제목이 먼저다.
 //
 // 처음에는 매체 이름을 색 알약으로 제목 **위에** 올렸다. 그러면 화면을 읽어 주는
 // 프로그램도 "연합뉴스, 2026-05-12, 방배카페골목 명성 되찾는다" 순으로 읽는다.
@@ -407,5 +407,5 @@ test("머리기사는 제목이 매체·날짜보다 먼저 나온다", async ()
   const home = await (await get(env, jar(), "/t/bangbae/")).text();
   const lead = home.slice(home.indexOf("press-lead"), home.indexOf("press-lead") + 900);
   assert.ok(lead.indexOf("pl-title") < lead.indexOf("pl-top"), "제목이 먼저 온다");
-  assert.ok(lead.includes("연합뉴스"), "매체는 그대로 남는다 — 지우는 것이 아니라 뒤로 보내는 것이다");
+  assert.ok(lead.includes("연합뉴스"), "매체는 그대로 남는다, 지우는 것이 아니라 뒤로 보내는 것이다");
 });

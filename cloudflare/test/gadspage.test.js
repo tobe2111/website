@@ -1,0 +1,167 @@
+// 운영사 콘솔 → 구글 광고 (/super/gads): 계정 추가 → 리포트가 오면 제안 표 → 미리보기 (가상 리포트는 적용 안 됨)
+// 실행: node --experimental-sqlite --test cloudflare/test/gadspage.test.js
+import { test, before } from "node:test";
+import assert from "node:assert/strict";
+import worker from "../src/index.js";
+import { makeEnv } from "./shim.js";
+import * as D from "../src/db.js";
+import * as A from "../src/ads.js";
+import { hashPassword } from "../src/crypto.js";
+
+const BASE = "http://localhost";
+let env, jar, token;
+const f = (p, init = {}) => worker.fetch(new Request(BASE + p, { redirect: "manual", ...init }), env, { waitUntil() {}, passThroughOnException() {} });
+const jarOf = (r) => (r.headers.getSetCookie?.() || []).map((c) => c.split(";")[0]).join("; ");
+const csrfIn = (h) => (/name="_csrf" value="([^"]+)"/.exec(h) || [])[1];
+async function post(path, body) {
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  return f(path, { method: "POST", headers: { cookie: jar, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(page) || "x", ...body }) });
+}
+const demoReport = {
+  channel: "google", generatedAt: new Date().toISOString(), mode: "profit", account: { id: "123-456-7890", name: "가상", demo: true },
+  period: { since: "2026-11-15", until: "2026-12-12", days: 28 }, breakEvenRoas: 2.857,
+  totals: { cost: 1000000, sales: 4000000, realRoas: 4, profit: 400000 },
+  campaigns: [{ name: "검색_일반", channelKo: "검색", biddingKo: "수동 입찰", cost: 500000, realRoas: 1.7, profit: -10000, verdict: "감액" }],
+  insights: [{ title: "돈만 쓰는 검색어 1개", detail: "중고 텀블러" }], comment: ["- 요약 한 줄"],
+  proposals: [{ id: "neg:102|중고 텀블러", op: "negative", label: "제외 키워드 등록", unit: "text", name: "중고 텀블러<b>",
+    campaign: "검색_일반", target: { campaignId: "102", text: "중고 텀블러", match: "EXACT" }, before: "", after: "[중고 텀블러]", reason: "구매 0건" }],
+};
+
+before(async () => {
+  env = makeEnv();
+  const pw = await hashPassword("pass1234");
+  await D.createUser(env.DB, { email: "super@p.kr", passwordHash: pw.hash, salt: pw.salt, name: "운영자", role: "SUPERADMIN", associationId: null });
+  const g = await f("/login"); const seed = jarOf(g);
+  const r = await f("/login", { method: "POST", headers: { cookie: seed, origin: BASE, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(await g.text()), email: "super@p.kr", password: "pass1234" }) });
+  jar = [seed, jarOf(r)].filter(Boolean).join("; ");
+  token = await A.issueSyncToken(env.DB);
+});
+
+test("로그인 안 하면 못 본다 · 운영사는 빈 화면에서 계정 추가 안내를 본다", async () => {
+  assert.notEqual((await f("/super/gads")).status, 200);
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(page, /구글 계정 추가/);
+  assert.match(page, /열쇠 없음/);
+  assert.match(page, /\/js\/gads\.js/);
+  assert.ok(!/—/.test(page.replace(/<script[\s\S]*?<\/script>/g, "")), "화면에 긴 줄표를 쓰지 않는다");
+});
+
+test("계정 추가 → 리포트 올리기 → 제안 표 · 미리보기 (가상이라 적용은 거절)", async () => {
+  assert.match((await post("/super/gads/account", { customer_id: "12345", name: "x" })).headers.get("location"), /err=1/);
+  const add = await post("/super/gads/account", { customer_id: "123-456-7890", name: "가상몰", margin: "35" });
+  assert.match(add.headers.get("location"), /msg=/);
+  assert.doesNotMatch(add.headers.get("location"), /err=1/);
+  const put = await f("/ads/api/gads/reports/1234567890", { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(demoReport) });
+  assert.equal(put.status, 200);
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(page, /승인 대기 제안/);
+  assert.match(page, /data-gads-preview/);
+  assert.match(page, /가상 데이터/);
+  assert.ok(page.includes("중고 텀블러&lt;b&gt;"), "제안 이름은 이스케이프");
+  const pv = await (await post("/super/gads/1234567890/apply", { proposal_id: "neg:102|중고 텀블러", preview: "1" })).json();
+  assert.equal(pv.ok, true);
+  assert.equal(pv.demo, true);
+  const ap = await post("/super/gads/1234567890/apply", { proposal_id: "neg:102|중고 텀블러", expected: pv.expected });
+  assert.equal(ap.status, 400);
+  assert.match((await ap.json()).error, /가상/);
+  // 다른 사이트에서 보낸 요청은 막음
+  const page2 = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  const cross = await f("/super/gads/1234567890/apply", { method: "POST", headers: { cookie: jar, origin: "https://evil.example", "sec-fetch-site": "cross-site", "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(page2), proposal_id: "x", preview: "1" }) });
+  assert.notEqual(cross.status, 200);
+  // 설정 저장 · 빼기
+  assert.doesNotMatch((await post("/super/gads/account/1234567890", { name: "새이름", margin: "40", managed: "1" })).headers.get("location"), /err=1/);
+  const acc = await (await f("/ads/api/gads/accounts", { headers: { authorization: `Bearer ${token}` } })).json();
+  assert.equal(acc.accounts[0].name, "새이름");
+  assert.equal(acc.accounts[0].settings.margin, 40);
+  await post("/super/gads/account/1234567890/delete", {});
+  assert.equal((await (await f("/ads/api/gads/accounts", { headers: { authorization: `Bearer ${token}` } })).json()).accounts.length, 0);
+});
+
+test("연결 확인 버튼 · 열쇠가 없으면 그렇게 알려 줌 · 아침 점검에서 문제가 났으면 맨 위에 경고", async () => {
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(page, /data-gads-check/);
+  assert.match(page, /id="gads-add"/);
+  const r = await (await post("/super/gads/check", {})).json();
+  assert.equal(r.ok, false);
+  assert.match(r.steps[0].text, /열쇠가 없습니다/);
+  const cross = await f("/super/gads/check", { method: "POST", headers: { cookie: jar, origin: "https://evil.example", "sec-fetch-site": "cross-site", "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ _csrf: csrfIn(page) }) });
+  assert.notEqual(cross.status, 200);
+  const G = await import("../src/googleAds.js");
+  await D.setSetting(env.DB, G.GADS_WATCH_KEY, JSON.stringify({ date: "x", at: new Date().toISOString(), problems: ["구글 연결이 끊겼습니다: 시험<b>"] }));
+  const warn = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(warn, /확인이 필요합니다/);
+  assert.ok(warn.includes("시험&lt;b&gt;"));
+  assert.ok(!/—/.test(warn.replace(/<script[\s\S]*?<\/script>/g, "")));
+});
+
+test("계정 추가는 열쇠가 없으면 초대 없이 저장만 하고 알려 줌 · 연결 초대 버튼 경로", async () => {
+  const add = await post("/super/gads/account", { customer_id: "222-333-4444", name: "초대몰", margin: "30" });
+  const loc = decodeURIComponent(add.headers.get("location"));
+  assert.doesNotMatch(loc, /err=1/);
+  assert.match(loc, /연결 초대는 보내지 못했습니다/);
+  const inv = decodeURIComponent((await post("/super/gads/account/2223334444/invite", {})).headers.get("location"));
+  assert.match(inv, /err=1/);
+  assert.match(inv, /열쇠/);
+  assert.match(decodeURIComponent((await post("/super/gads/account/9999999999/invite", {})).headers.get("location")), /없는 계정/);
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(page, /계정 추가 · 연결 초대/);
+  assert.ok(!/—/.test(page.replace(/<script[\s\S]*?<\/script>/g, "")));
+  await post("/super/gads/account/2223334444/delete", {});
+});
+
+test("적용 효과 표 · 바꾼 기록 API(연동 키로만)", async () => {
+  await post("/super/gads/account", { customer_id: "222-333-4444", name: "효과몰", margin: "30" });
+  const rep = { ...demoReport, account: { id: "222-333-4444", name: "효과몰" },
+    effects: [{ actionId: 1, op: "bid_down", label: "입찰가 낮춤", name: "텀블러<i>", from: "700", to: "560", doneAt: "2026-12-01T01:00:00Z", days: 14,
+      before: { cost: 182000, sales: 210000, profit: -119000 }, after: { cost: 121000, sales: 205000, profit: -59500 }, verdict: "좋아짐" },
+    { actionId: 2, op: "negative", label: "제외 키워드 등록", name: "중고", from: "", to: "[중고]", doneAt: "2026-12-01T01:00:00Z", days: 14,
+      before: { cost: 41000, sales: 0, profit: -41000 }, after: { cost: 0, sales: 0, profit: 0 }, verdict: "좋아짐" }],
+    effectsSummary: { measured: 2, better: 2, worse: 0, profitGain: 59500, negSaved: 41000 } };
+  const put = await f("/ads/api/gads/reports/2223334444", { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(rep) });
+  assert.equal(put.status, 200);
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(page, /적용 효과/);
+  assert.match(page, /좋아짐 2건/);
+  assert.match(page, /\+59,500원/);
+  assert.match(page, /아낀 광고비 41,000원/);
+  assert.ok(page.includes("텀블러&lt;i&gt;"));
+  assert.equal((await f("/ads/api/gads/actions/2223334444")).status, 401);
+  const acts = await (await f("/ads/api/gads/actions/2223334444", { headers: { authorization: `Bearer ${token}` } })).json();
+  assert.deepEqual(acts.actions, []);
+  assert.equal((await f("/ads/api/gads/actions/9998887777", { headers: { authorization: `Bearer ${token}` } })).status, 404);
+});
+
+test("주간 요약 메일: 설정 칸에 받을 이메일 · 미리보기는 운영사만 보고 보내지 않는다", async () => {
+  await post("/super/gads/account", { customer_id: "123-456-7890", name: "가상몰", margin: "35" });
+  assert.equal((await f("/super/gads/1234567890/weekly", { headers: { cookie: jar } })).status, 303);   // 리포트 전엔 안내만
+  await f("/ads/api/gads/reports/1234567890", { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(demoReport) });
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(page, /name="report_email"/);
+  assert.match(page, /\/super\/gads\/1234567890\/weekly/);
+  assert.equal((await f("/super/gads/1234567890/weekly")).status >= 300, true);       // 로그인 안 하면 못 봄
+  const pv = await f("/super/gads/1234567890/weekly", { headers: { cookie: jar } });
+  assert.equal(pv.status, 200);
+  const h = await pv.text();
+  assert.match(h, /구글 광고 주간 요약/);
+  assert.match(h, /받을 이메일을 아직 넣지 않아/);
+  assert.ok(!/—/.test(h));
+  await post("/super/gads/account/1234567890/delete", {});
+});
+
+test("나빠진 변경 옆에는 바로 되돌리기 (아직 반영된 것만)", async () => {
+  const { effectsBlock } = await import("../src/gadsPages.js");
+  const now = new Date().toISOString();
+  const report = { effects: [
+    { actionId: 7, op: "bid_up", name: "a", from: "500", to: "600", doneAt: now, days: 7, before: {}, after: {}, verdict: "나빠짐" },
+    { actionId: 8, op: "bid_up", name: "b", from: "500", to: "600", doneAt: now, days: 7, before: {}, after: {}, verdict: "나빠짐" },
+    { actionId: 9, op: "bid_down", name: "c", from: "600", to: "500", doneAt: now, days: 7, before: {}, after: {}, verdict: "좋아짐" }] };
+  const actions = [{ id: 7, status: "applied", done_at: now }, { id: 8, status: "undone", done_at: now }, { id: 9, status: "applied", done_at: now }];
+  const h = effectsBlock(report, { cid: "1234567890", csrf: "tok", actions });
+  assert.equal((h.match(/\/undo\//g) || []).length, 1);
+  assert.match(h, /\/super\/gads\/1234567890\/undo\/7"/);
+  assert.equal((effectsBlock(report).match(/\/undo\//g) || []).length, 0);
+});

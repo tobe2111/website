@@ -1,6 +1,6 @@
 // 상인회가 총회에서 보여 주는 숫자.
 //
-// 왜 필요한가 — 재계약할 때 상인회가 실제로 묻는 것은 "그래서 우리한테 뭐가 좋았냐" 다.
+// 왜 필요한가, 재계약할 때 상인회가 실제로 묻는 것은 "그래서 우리한테 뭐가 좋았냐" 다.
 // 그 답이 화면에 없으면 홈페이지는 '작년에 만든 것' 이 되고 다음 해 예산에서 빠진다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -39,7 +39,7 @@ const login = async (env) => { const j = jar(); await post(env, j, "/login", { l
 
 test("손님이 가게를 열면 그 가게 앞으로 세어진다", async () => {
   const env = makeEnv(); const { a, b1, b2 } = await seed(env);
-  // 같은 방문자의 연타는 한 번으로 본다 — 그래서 IP 를 바꿔 가며 연다
+  // 같은 방문자의 연타는 한 번으로 본다, 그래서 IP 를 바꿔 가며 연다
   for (let i = 0; i < 3; i++) await get(env, jar(), `/t/seocho/business/${b1.slug}`, { "cf-connecting-ip": `1.2.3.${i}` });
   await get(env, jar(), `/t/seocho/business/${b2.slug}`, { "cf-connecting-ip": "9.9.9.9" });
 

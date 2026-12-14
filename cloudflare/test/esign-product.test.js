@@ -1,4 +1,4 @@
-// 전자계약 독립 상품 — 조직 유형에 따라 손님·관리자에게 보이는 것이 달라지는가
+// 전자계약 독립 상품, 조직 유형에 따라 손님·관리자에게 보이는 것이 달라지는가
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
@@ -28,7 +28,7 @@ before(async () => {
   env = makeEnv(); db = env.DB;
   mart = await D.createAssociation(db, { slug: "mart", name: "서초 상인회" });
   law = await D.createAssociation(db, { slug: "law", name: "○○법무법인", kind: "esign" });
-  await D.addCredit(db, law.id, 100000, { memo: "시험용 잔액 — 전자계약은 계약 1건 100원" });
+  await D.addCredit(db, law.id, 100000, { memo: "시험용 잔액, 전자계약은 계약 1건 100원" });
   const mk = async (e, n, role, aid, pw) => { const h = await hashPassword(pw);
     return D.createUser(db, { email: e, passwordHash: h.hash, salt: h.salt, name: n, role, associationId: aid }); };
   await mk("m@x.kr", "상인회관리자", "ADMIN", mart.id, "admin1234");
@@ -171,7 +171,7 @@ test("상인회도 전자계약을 그대로 쓴다", async () => {
 const signup = async (body) => {
   const page = await req("GET", "/esign/signup");
   const cookie = cookiesOf(page);
-  // 가입이 꺼져 있으면 폼이 없어 토큰도 없다 — 핸들러의 판단을 보고 싶으므로 다른 페이지에서 받아온다
+  // 가입이 꺼져 있으면 폼이 없어 토큰도 없다, 핸들러의 판단을 보고 싶으므로 다른 페이지에서 받아온다
   let csrf = (/name="_csrf" value="([^"]+)"/.exec(await page.text()) || [])[1] || "";
   if (!csrf) csrf = (await csrfFrom(cookie, "/login")) || "";
   const r = await req("POST", "/esign/signup", { cookie, body: { _csrf: csrf, ...body } });
@@ -241,7 +241,7 @@ test("입력이 부실하면 거부된다", async () => {
   }
 });
 
-test("가입하면 첫 계약 1건이 무료다 (체험 크레딧 100원) — 그다음은 1,000원에 10건씩 충전", async () => {
+test("가입하면 첫 계약 1건이 무료다 (체험 크레딧 100원), 그다음은 1,000원에 10건씩 충전", async () => {
   const made = (await D.listAllAssociations(db)).find((x) => x.email !== undefined && x.name === OK.name);
   assert.equal(await D.getBalance(db, made.id), 100, "기본 체험 크레딧 = 계약 1건");
 });
@@ -273,7 +273,7 @@ test("제품 랜딩에서 셀프 가입으로 이어진다", async () => {
 });
 
 test("가입 경로가 외부 서명 링크를 가리지 않는다", async () => {
-  // /esign/signup 과 /esign/:token 은 자리 수가 같다 — 순서가 어긋나면 서명 링크가 죽는다
+  // /esign/signup 과 /esign/:token 은 자리 수가 같다, 순서가 어긋나면 서명 링크가 죽는다
   const made = (await D.listAllAssociations(db)).find((x) => x.name === "체험조직");
   const d = await D.createDocument(db, { associationId: made.id, title: "충돌 확인", body: "본문",
     contentHash: "x".repeat(64), createdBy: null, ordered: 0, dueDate: "" });

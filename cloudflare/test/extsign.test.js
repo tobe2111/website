@@ -1,4 +1,4 @@
-// 외부(비회원) 서명 — 토큰 보안 · 가입 없는 서명 · 회원과 섞인 순차 진행 · 봉인 이름공간
+// 외부(비회원) 서명, 토큰 보안 · 가입 없는 서명 · 회원과 섞인 순차 진행 · 봉인 이름공간
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
@@ -27,7 +27,7 @@ async function loginAs(email, pw) {
 }
 const csrfFrom = async (cookie, path) => (/name="_csrf" value="([^"]+)"/.exec(await (await req("GET", path, { cookie })).text()) || [])[1];
 // 외부 서명 화면도 CSRF 를 요구한다(세션이 없어도 seed 쿠키 기반으로 발급된다).
-// 실제 브라우저와 같은 순서로 — 페이지를 열어 쿠키·토큰을 받은 뒤 제출한다.
+// 실제 브라우저와 같은 순서로, 페이지를 열어 쿠키·토큰을 받은 뒤 제출한다.
 async function extPost(token, path, body) {
   const page = await req("GET", `/esign/${token}`);
   const cookie = cookiesOf(page);
@@ -92,7 +92,7 @@ test("링크만 있으면 로그인 없이 계약서가 열린다", async () => 
   assert.match(h, /전자서명 제출/, "서명 폼이 있어야 함");
 });
 
-test("토큰이 틀리면 404 — 남의 계약을 훔쳐볼 수 없다", async () => {
+test("토큰이 틀리면 404, 남의 계약을 훔쳐볼 수 없다", async () => {
   assert.equal((await req("GET", `/esign/${ext.id}.aaaa`)).status, 404);
   assert.equal((await req("GET", "/esign/999.bbbb")).status, 404);
 });
@@ -131,7 +131,7 @@ test("같은 링크로 두 번 서명할 수 없다", async () => {
   assert.match(r.headers.get("location") || "", /err=1/);
   assert.equal((await D.listSignatures(db, doc.id)).length, 1);
   const page = await (await req("GET", `/esign/${token}`)).text();
-  // 두 번째로 열어도 '완료' 화면이다 (디자인 시스템 v3 — 서명 직후와 같은 어두운 완료 화면)
+  // 두 번째로 열어도 '완료' 화면이다 (디자인 시스템 v3, 서명 직후와 같은 어두운 완료 화면)
   assert.match(page, /서명이 완료되었어요/);
   assert.match(page, /done-screen/);
 });
@@ -266,7 +266,7 @@ test("알림톡이 꺼져 있으면 직접 보내라고 말해 준다", async ()
   assert.ok(!/미서명자 재알림/.test(h), "보낼 수단이 없는데 재알림 버튼을 두면 눌러도 헛일이다");
 });
 
-// 연락처 없이도 링크는 만들어져야 한다 — 관리자가 카톡으로 직접 보내는 길을 막으면,
+// 연락처 없이도 링크는 만들어져야 한다, 관리자가 카톡으로 직접 보내는 길을 막으면,
 // 알림톡 심사가 끝날 때까지 계약을 한 건도 못 보낸다.
 test("연락처가 없어도 링크는 만들어진다 (손으로 전달하는 길)", async () => {
   const jar = await loginAs("ad@x.kr", "admin1234");
@@ -327,7 +327,7 @@ test("서명 링크를 눌러 로그인해도 그 문서로 돌아온다", async
   const want = `/t/s/sign/${doc.id}`;
   const r = await req("GET", want);
   const loc = r.headers.get("location") || "";
-  // 상인회 안에서 막혔으면 그 상인회 로그인으로 — 공용 로그인은 남의 회사 이름이 뜬다
+  // 상인회 안에서 막혔으면 그 상인회 로그인으로, 공용 로그인은 남의 회사 이름이 뜬다
   assert.match(loc, /^\/t\/s\/login\?/, "그 상인회의 로그인으로 보내야");
   assert.ok(decodeURIComponent(loc).includes(`next=${want}`), `돌아갈 자리를 들고 가야: ${loc}`);
 

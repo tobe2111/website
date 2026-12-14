@@ -1,12 +1,12 @@
-// 광고 자동 실행 깨우기 — GitHub 예약 실행이 늦거나 빠져도 이 사이트가 직접 시작한다.
+// 광고 자동 실행 깨우기, GitHub 예약 실행이 늦거나 빠져도 이 사이트가 직접 시작한다.
 //
 // GitHub Actions 의 예약(schedule)은 몰리는 시간에 몇 시간씩 늦거나 아예 빠진다 (실제로 매일 리포트 예약이
 // 한 번도 안 돌고, 1시간 감지가 하루에 한 번만 돈 적이 있다). Cloudflare 의 5분 크론은 제때 돈다.
 // 그래서 운영사 콘솔 열쇠 칸에 'GitHub 실행 시작용 키'(GITHUB_ACTIONS_TOKEN)가 있으면, 5분마다 여기서
 //   1) 콘솔에서 누른 '지금 실행' 요청을 바로 시작
 //   2) 매일 아침 07:25 이후 오늘 리포트 실행이 안 다녀갔으면 시작 (실패 시 1시간 뒤 한 번 더)
-//   3) 09~23시 매시 10분 이후 그 시간의 이상 감지를 시작
-// 겹쳐 돌아도 괜찮다 — 매일 실행은 고객별 '오늘 보냄' 기록으로 두 번 보내지 않고, 이상 감지도 같은 알림을 하루 한 번만 보낸다.
+//   3) 매시 10분 이후 그 시간의 이상 감지를 시작 (아침 분석이 도는 8시대만 쉼)
+// 겹쳐 돌아도 괜찮다, 매일 실행은 고객별 '오늘 보냄' 기록으로 두 번 보내지 않고, 이상 감지도 같은 알림을 하루 한 번만 보낸다.
 import * as D from "./db.js";
 import { esc } from "./util.js";
 import { withStoredKeys } from "./keys.js";
@@ -15,10 +15,13 @@ import { RUN_REQ_KEY, SEND_LAST_KEY } from "./ads.js";
 export const ADS_REPO = "tobe2111/revate";
 export const KICK_KEY = "ads_kick_state";
 const KST = 9 * 3600e3;
-const DAILY_FROM = 8 * 60;          // 08:00 KST — 매일 아침 8시에 모든 'AI 관리' 고객을 봄
+const DAILY_FROM = 8 * 60;          // 08:00 KST, 매일 아침 8시에 모든 'AI 관리' 고객을 봄
 const DAILY_UNTIL = 23 * 60 + 30;   // 8시 실행이 안 왔으면 그날 안에 언제든 따라잡음 (예전엔 정오가 지나면 그날은 건너뜀)
 const DAILY_TRIES = 2;
-const WATCH_HOURS = [9, 23];        // 09~23시 KST
+const RETRY_AFTER_MS = 60 * 60e3;   // 아침 실행 시작 뒤 이만큼 지나도 리포트를 못 받은 고객은 한 번 다시
+const RETRY_MAX = 20;               // 다시 돌릴 고객 수 상한 (GitHub 입력 칸 길이)
+const WATCH_HOURS = [0, 23];        // 하루 내내 KST, 밤사이 광고비가 터져도 다음 날 9시까지 기다리지 않게 (24시간 영업 업종)
+const WATCH_SKIP_HOUR = 8;           // 8시대는 아침 분석이 네이버를 많이 부르는 때라 겹치지 않게 쉼
 const WATCH_MINUTE = 10;
 
 const kst = (ms) => new Date(ms + KST);
@@ -34,15 +37,15 @@ export async function dispatch(token, workflow, inputs, fetchImpl = fetch) {
     body: JSON.stringify({ ref: "main", inputs }),
     });
   } catch {
-    return { ok: false, status: 0 };          // 연결 실패 — 던지지 않음 (상태를 저장하지 못해 5분마다 다시 보내는 일이 없게)
+    return { ok: false, status: 0 };          // 연결 실패, 던지지 않음 (상태를 저장하지 못해 5분마다 다시 보내는 일이 없게)
   }
-  // 개인 접근 토큰이면 GitHub 가 응답 머리에 만료일을 알려 줌 ("2027-01-01 00:00:00 UTC") — 만료 전에 미리 알리려고 받아 둠
+  // 개인 접근 토큰이면 GitHub 가 응답 머리에 만료일을 알려 줌 ("2027-01-01 00:00:00 UTC"), 만료 전에 미리 알리려고 받아 둠
   const expRaw = r.headers && typeof r.headers.get === "function" ? r.headers.get("github-authentication-token-expiration") : "";
   const exp = expRaw ? Date.parse(String(expRaw).replace(" UTC", "Z").replace(" ", "T")) : NaN;
   return { ok: r.status === 204 || r.ok, status: r.status, ...(Number.isFinite(exp) ? { exp: new Date(exp).toISOString() } : {}) };
 }
 
-// GitHub 실행 키 상태 — 거절(만료 · 삭제)됐거나 2주 안에 만료되면 콘솔 맨 위와 운영사 메일로 알림 (키가 죽으면 매일 실행이 통째로 멈춤)
+// GitHub 실행 키 상태, 거절(만료 · 삭제)됐거나 2주 안에 만료되면 콘솔 맨 위와 운영사 메일로 알림 (키가 죽으면 매일 실행이 통째로 멈춤)
 export const TOKEN_WARN_DAYS = 14;
 function noteToken(st, r, now) {
   if (!r) return;
@@ -52,10 +55,10 @@ function noteToken(st, r, now) {
 }
 export function tokenWarning(st, now = Date.now()) {
   if (!st) return "";
-  if (st.tokenBad) return "GitHub 실행 키가 거절됐습니다(만료되었거나 지워짐) — 매일 아침 광고 실행이 시작되지 않습니다. 새 키를 만들어 '설정 · 보안 → 열쇠 칸'의 GitHub 실행 키에 넣어 주세요.";
+  if (st.tokenBad) return "GitHub 실행 키가 거절됐습니다(만료되었거나 지워짐), 매일 아침 광고 실행이 시작되지 않습니다. 새 키를 만들어 '설정 · 보안 → 열쇠 칸'의 GitHub 실행 키에 넣어 주세요.";
   const left = st.tokenExp ? Math.ceil((Date.parse(st.tokenExp) - now) / 86400e3) : NaN;
   if (Number.isFinite(left) && left <= TOKEN_WARN_DAYS)
-    return `GitHub 실행 키가 ${left <= 0 ? "오늘" : `${left}일 뒤`}(${String(st.tokenExp).slice(0, 10)}) 만료됩니다 — 만료되면 매일 아침 광고 실행이 멈춥니다. 미리 새 키를 만들어 '설정 · 보안 → 열쇠 칸'에 넣어 주세요.`;
+    return `GitHub 실행 키가 ${left <= 0 ? "오늘" : `${left}일 뒤`}(${String(st.tokenExp).slice(0, 10)}) 만료됩니다, 만료되면 매일 아침 광고 실행이 멈춥니다. 미리 새 키를 만들어 '설정 · 보안 → 열쇠 칸'에 넣어 주세요.`;
   return "";
 }
 export async function watchToken(env, now = Date.now(), send = null) {
@@ -82,7 +85,7 @@ export async function watchToken(env, now = Date.now(), send = null) {
 }
 
 // 자동 운영은 운영사가 고객마다 켬 (사용자 결정 2026-12-05: '일단 투모로우만').
-// 12-05 밤에 잠깐 모든 고객을 자동으로 켰던 것(auto_init)을 한 번 되돌림 — 그날 자동으로 켜진 고객 중 투모로우가 아닌 곳만.
+// 12-05 밤에 잠깐 모든 고객을 자동으로 켰던 것(auto_init)을 한 번 되돌림, 그날 자동으로 켜진 고객 중 투모로우가 아닌 곳만.
 // 매일 아침 분석(AI 관리)은 모든 고객 그대로 (광고는 안 바꿈)
 export const AUTO_REVERT_KEY = "ads_auto_revert_v1";
 export async function revertAutoAll(db) {
@@ -94,9 +97,22 @@ export async function revertAutoAll(db) {
   return (r && r.meta && r.meta.changes) || 0;
 }
 
+// 투모로우 확장 운영 켜기 (사용자 결정 2026-12-12: '켜 주세요'). 자동 운영이 켜진 투모로우에만, 한 번만.
+// 그 뒤 운영사가 콘솔에서 끄면 다시 켜지 않음.
+export const PLUS_ON_KEY = "ads_plus_tomorrow_v1";
+export async function plusOnTomorrow(db) {
+  if ((await D.getSetting(db, PLUS_ON_KEY)) === "1") return 0;
+  const r = await db.prepare(`UPDATE ads_clients SET autopilot_plus=1 WHERE autopilot=1 AND autopilot_plus=0
+      AND (name LIKE '%투모로우%' OR naver_name LIKE '%투모로우%' OR login_id LIKE '%tomorrow%')`).run().catch(() => null);
+  if (!r) return 0;                                   // 실패하면 표시를 남기지 않고 다음에 다시
+  await D.setSetting(db, PLUS_ON_KEY, "1");
+  return (r.meta && r.meta.changes) || 0;
+}
+
 export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
   const db = env.DB;
   await revertAutoAll(db).catch(() => 0);
+  await plusOnTomorrow(db).catch(() => 0);
   const keys = await withStoredKeys(env, db, db);
   const token = String(keys.GITHUB_ACTIONS_TOKEN || "").trim();
   if (!token) return { skipped: "no-token" };
@@ -129,11 +145,11 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
   const k = kst(now), today = ymd(k), mins = k.getUTCHours() * 60 + k.getUTCMinutes();
   // 2) 매일 아침 리포트
   if (mins >= DAILY_FROM && mins < DAILY_UNTIL) {
-    // '오늘 실제 발송 실행이 다녀갔나'는 발송(send) 실행만 남기는 기록으로 봄 — 시험 · 점검 실행이 다녀간 것과 헷갈리지 않게
+    // '오늘 실제 발송 실행이 다녀갔나'는 발송(send) 실행만 남기는 기록으로 봄, 시험 · 점검 실행이 다녀간 것과 헷갈리지 않게
     const last = await D.getSetting(db, SEND_LAST_KEY);
     const ranToday = last && ymd(kst(Date.parse(last))) === today;
     const d = st.daily && st.daily.day === today ? st.daily : { day: today, tries: 0, at: 0, ok: false };
-    // 한 번 GitHub 가 받아 줬으면(204) 다시 보내지 않음 — 줄이 밀린 것일 뿐일 수 있어 겹쳐 돌게 됨. 받아 주지 않았을 때만 1시간 뒤 한 번 더
+    // 한 번 GitHub 가 받아 줬으면(204) 다시 보내지 않음, 줄이 밀린 것일 뿐일 수 있어 겹쳐 돌게 됨. 받아 주지 않았을 때만 1시간 뒤 한 번 더
     if (!ranToday && !d.ok && d.tries < DAILY_TRIES && now - (d.at || 0) >= 60 * 60e3) {
       d.tries += 1; d.at = now;
       st.daily = d;
@@ -143,10 +159,25 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
       d.status = r.status; d.ok = r.ok;
       if (r.ok) done.push("daily"); else st.lastError = { at: new Date(now).toISOString(), what: "daily", status: r.status };
     }
+    // 아침 실행이 다녀갔는데 일부 고객이 실패했으면(리포트를 못 받음) 그 고객만 한 번 다시 돌림.
+    // 12-14: 코드 오류로 투모로우 한 곳이 실패했는데, GitHub 예비 실행은 몇 시간씩 늦고 사람이 버튼을 눌러야 했음.
+    // 실행이 끝날 시간(마지막 시작 뒤 1시간)을 기다린 뒤, 하루 한 번만 (같은 오류면 또 실패하므로 되풀이하지 않음)
+    if (ranToday && !d.retried && now - Date.parse(last) >= RETRY_AFTER_MS) {
+      const miss = await missingToday(db, today, k.getUTCDay() === 1);
+      if (miss.length) {
+        d.retried = true; d.retryAt = now; d.retryN = miss.length;
+        st.daily = d;
+        await save();
+        const r = await dispatch(token, "naver-ads-report.yml", { mode: "send", only: miss.map((c) => c.customer_id).slice(0, RETRY_MAX).join(",") }, fetchImpl);
+        noteToken(st, r, now);
+        d.retryStatus = r.status;
+        if (r.ok) done.push(`retry:${miss.length}`); else st.lastError = { at: new Date(now).toISOString(), what: "retry", status: r.status };
+      }
+    }
   }
   // 3) 1시간 이상 감지
   const h = k.getUTCHours();
-  if (h >= WATCH_HOURS[0] && h <= WATCH_HOURS[1] && k.getUTCMinutes() >= WATCH_MINUTE) {
+  if (h >= WATCH_HOURS[0] && h <= WATCH_HOURS[1] && h !== WATCH_SKIP_HOUR && k.getUTCMinutes() >= WATCH_MINUTE) {
     const slot = `${today}T${String(h).padStart(2, "0")}`;
     const tries = st.watchSlot === slot ? (st.watchTries || 0) : 0;
     if (st.watch !== slot && tries < 2) {          // 실패하면 그 시간 안에 한 번 더
@@ -162,9 +193,17 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
 }
 
 
-// ---------- 리포트 누락 경보 — 정오 반이 지나도 오늘 받아야 할 고객이 리포트를 못 받았으면 운영사에게 ----------
+// ---------- 리포트 누락 경보, 정오 반이 지나도 오늘 받아야 할 고객이 리포트를 못 받았으면 운영사에게 ----------
 // GitHub 실행이 아예 안 돌았거나(키 만료 · 예약 누락), 돌다가 고객 몇 곳에서 멈춘 것을 그날 안에 알게 한다.
 export const MISSING_KEY = "ads_report_missing";
+// 오늘 리포트를 받아야 할 고객: 리포트를 한 번이라도 받은 고객만 (키를 아직 안 넣었거나 처음 켠 고객까지 세면 매일 거짓 경보)
+async function dueToday(db, monday) {
+  return (await D.all(db, "SELECT customer_id, name, frequency, sent_on FROM ads_clients WHERE managed=1 AND last_at != ''"))
+    .filter((c) => (c.frequency || "daily") === "daily" || ((c.frequency === "weekly") && monday));
+}
+export async function missingToday(db, today, monday) {
+  return (await dueToday(db, monday)).filter((c) => c.sent_on !== today);
+}
 const WATCH_REPORT_AT = 12 * 60 + 30;   // 12:30 KST
 export async function watchReports(env, now = Date.now(), send = null) {
   const db = env.DB;
@@ -174,9 +213,7 @@ export async function watchReports(env, now = Date.now(), send = null) {
   try { prev = JSON.parse((await D.getSetting(db, MISSING_KEY)) || "null"); } catch {}
   if (prev && prev.date === today) return { skipped: "done" };
   const monday = t.getUTCDay() === 1;
-  // 리포트를 한 번이라도 받은 고객만 (키를 아직 안 넣었거나 처음 켠 고객까지 세면 매일 거짓 경보)
-  const due = (await D.all(db, "SELECT customer_id, name, frequency, sent_on FROM ads_clients WHERE managed=1 AND last_at != ''"))
-    .filter((c) => (c.frequency || "daily") === "daily" || ((c.frequency === "weekly") && monday));
+  const due = await dueToday(db, monday);
   const missing = due.filter((c) => c.sent_on !== today);
   const lastSend = await D.getSetting(db, SEND_LAST_KEY);
   const ran = !!lastSend && ymd(kst(Date.parse(lastSend))) === today;

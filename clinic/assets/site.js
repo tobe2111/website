@@ -1,4 +1,4 @@
-// 병원 홈페이지 공통 동작 — 의존성 없음, 2KB 남짓.
+// 병원 홈페이지 공통 동작, 의존성 없음, 2KB 남짓.
 //
 // 원칙: 움직임은 '읽는 순서'를 알려줄 때만 쓴다. 장식으로 튀는 움직임은 넣지 않는다.
 // 스크립트가 꺼져 있거나 '동작 줄이기'를 켠 사람에게는 모든 내용이 처음부터 그대로 보인다.
@@ -69,7 +69,7 @@
       hd.classList.toggle("hide", !menuOpen && y > 320 && y > lastY + 2);
       if (y < lastY - 2) hd.classList.remove("hide");
     }
-    // 휴대폰 하단 전화·예약 바는 첫 화면을 지나서 올라온다 — 첫 화면의 큰 단추와 겹치지 않게
+    // 휴대폰 하단 전화·예약 바는 첫 화면을 지나서 올라온다, 첫 화면의 큰 단추와 겹치지 않게
     const past = hero ? y > hero.offsetHeight * 0.6 : y > 120;
     document.body.classList.toggle("past-hero", past);
     lastY = y; ticking = false;
@@ -85,7 +85,7 @@
     addEventListener("keydown", (e) => { if (e.key === "Escape" && mnav.open) { mnav.open = false; mnav.querySelector("summary").focus(); } });
   }
 
-  // ── 4. 오늘 진료 상태 — "지금 진료 중 · 18:30까지" ──
+  // ── 4. 오늘 진료 상태, "지금 진료 중 · 18:30까지" ──
   // 한국 시간 기준. 공휴일은 알 수 없으므로 밑줄에 늘 '공휴일 휴진'을 함께 적는다.
   const dataEl = document.getElementById("hours-data");
   if (dataEl) {
@@ -112,7 +112,7 @@
     else if (lunch && min(s.close) > min(lunch[2]) && now >= min(lunch[1]) && now < min(lunch[2])) { main = "점심시간입니다"; sub = `${lunch[2]}에 다시 진료합니다`; state = "soon"; }
     else if (now < min(s.close)) { main = "지금 진료 중"; sub = `오늘 ${s.close}까지${s.note ? ` · ${s.note}` : ""}`; state = "on"; }
     else { main = "오늘 진료가 끝났습니다"; sub = next(); state = "off"; }
-    // 오늘 진료 시간 막대 — 오늘 요일의 진료 구간을 다시 칠하고, 지금 시각에 바늘을 꽂는다
+    // 오늘 진료 시간 막대, 오늘 요일의 진료 구간을 다시 칠하고, 지금 시각에 바늘을 꽂는다
     const T0 = 8 * 60, T1 = 21 * 60;
     const pc = (m) => ((Math.min(T1, Math.max(T0, m)) - T0) / (T1 - T0)) * 100;
     document.querySelectorAll("[data-tbar] .tbar-track").forEach((tr) => {
@@ -133,7 +133,7 @@
       const nd = tr.querySelector(".tbar-needle");
       if (nd && now >= T0 && now <= T1) { nd.style.left = pc(now) + "%"; nd.hidden = false; }
     });
-    // 진료 시간 표에서 오늘 줄을 짚는다 — 같은 요일이 두 줄에 걸치면(평일 + 수요일 야간) 늦게 끝나는 줄
+    // 진료 시간 표에서 오늘 줄을 짚는다, 같은 요일이 두 줄에 걸치면(평일 + 수요일 야간) 늦게 끝나는 줄
     document.querySelectorAll(".hours").forEach((tb) => {
       const rows = [...tb.querySelectorAll("tr[data-days]")].filter((r) => r.dataset.days.split(" ").includes(todayCode));
       const best = rows.sort((a, b) => min(b.dataset.close) - min(a.dataset.close))[0];
@@ -168,7 +168,7 @@
     update();
   }
 
-  // ── 5-2. 상담 신청 결과 — 접수 서버가 ?sent= 또는 ?err= 를 붙여 이 화면으로 돌려보낸다 ──
+  // ── 5-2. 상담 신청 결과, 접수 서버가 ?sent= 또는 ?err= 를 붙여 이 화면으로 돌려보낸다 ──
   const msgEl = document.querySelector("[data-form-msg]");
   if (msgEl) {
     const q = new URLSearchParams(location.search);

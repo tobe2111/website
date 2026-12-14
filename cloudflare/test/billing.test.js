@@ -1,8 +1,8 @@
 // 월 구독 정기결제 (토스페이먼츠 자동결제).
 //
 // 돈이 걸린 곳에서 가장 나쁜 실패 둘:
-//   ① 두 번 빠진다 — 정기 작업이 두 번 돌거나, 응답이 끊겨 다시 요청했을 때.
-//   ② 안 빠졌는데 빠졌다고 말한다 — 사장님은 낸 줄 알고, 운영사는 받은 줄 안다.
+//   ① 두 번 빠진다, 정기 작업이 두 번 돌거나, 응답이 끊겨 다시 요청했을 때.
+//   ② 안 빠졌는데 빠졌다고 말한다, 사장님은 낸 줄 알고, 운영사는 받은 줄 안다.
 // 여기서는 토스로 나갈 요청을 통째로 붙잡아 그 둘을 확인한다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -72,7 +72,7 @@ async function startedSub({ monthly = 55000, setup = 330000, extra = {} } = {}) 
   return { env, a, sub, boss, op };
 }
 
-test("다음 결제일 — 31일 고객은 짧은 달엔 말일에, 해를 넘겨도 날짜가 맞는다", () => {
+test("다음 결제일, 31일 고객은 짧은 달엔 말일에, 해를 넘겨도 날짜가 맞는다", () => {
   assert.equal(B.nextMonthDate("2026-01-31", 31), "2026-02-28");
   assert.equal(B.nextMonthDate("2028-01-31", 31), "2028-02-29", "윤년");
   assert.equal(B.nextMonthDate("2026-02-28", 31), "2026-03-31", "말일로 밀렸다가 다음 달엔 원래 날짜로 돌아온다");
@@ -89,7 +89,7 @@ test("빌링키는 잠긴 채로만 저장되고, 열쇠가 다르면 열리지 
   assert.equal(await B.openBillingKey(env, ""), "");
 });
 
-test("결제 안내가 없으면 관리 화면에 결제 메뉴가 없다 — 열면 생긴다", async () => {
+test("결제 안내가 없으면 관리 화면에 결제 메뉴가 없다, 열면 생긴다", async () => {
   const { env, a } = await seed();
   const boss = await login(env, "boss@brand.kr", "pass1234", "/t/brand/login");
   const before = await (await get(env, boss, "/t/brand/admin")).text();
@@ -104,7 +104,7 @@ test("결제 화면: 금액·결제일·해지 안내가 단추 위에 있고, �
   const r = await get(env, boss, "/t/brand/admin/billing");
   const h = await r.text();
   assert.equal(r.status, 200);
-  assert.match(h, /지금 <b>385,000원<\/b>이 결제됩니다 — 초기 제작비 330,000원 \+ 첫 달 이용료 55,000원/);
+  assert.match(h, /지금 <b>385,000원<\/b>이 결제됩니다, 초기 제작비 330,000원 \+ 첫 달 이용료 55,000원/);
   assert.match(h, /매달 \d+일<\/b>에 <b>55,000원<\/b>/);
   assert.match(h, /언제든 이 화면에서 해지/);
   assert.match(h, /data-need-agree="billAgree"/, "동의 표시 없이는 창이 안 열린다");
@@ -135,7 +135,7 @@ test("카드 등록 → 그 자리에서 제작비+첫 달을 한 번에, 요금
   try {
     const r = await get(env, boss, `/t/brand/admin/billing/success?customerKey=${sub.customer_key}&authKey=ak_1`);
     assert.equal(r.status, 303);
-    assert.match(decodeURIComponent(r.headers.get("location")), /결제가 끝났습니다 — 385,000원/);
+    assert.match(decodeURIComponent(r.headers.get("location")), /결제가 끝났습니다, 385,000원/);
     const [charge] = t.charges();
     assert.equal(t.charges().length, 1, "한 번에 뺀다");
     assert.equal(charge.body.amount, 385000);
@@ -219,7 +219,7 @@ test("매달 결제: 결제일에 월 이용료만 빠지고(제작비는 다시
   } finally { t.restore(); }
 });
 
-test("응답이 끊기면 실패로 치지 않는다 — 다음 날 같은 주문번호로 다시 묻는다", async () => {
+test("응답이 끊기면 실패로 치지 않는다, 다음 날 같은 주문번호로 다시 묻는다", async () => {
   const { env, a, sub } = await activeSub();
   let n = 0;
   const t = intercept({ charge: () => (++n === 1 ? { status: 502, body: {} } : { status: 200, body: { status: "DONE", paymentKey: "pk_2", receipt: { url: "u" } } }) });
@@ -233,7 +233,7 @@ test("응답이 끊기면 실패로 치지 않는다 — 다음 날 같은 주�
     const r2 = await runMonthlyBilling(env, nowOn(B.addDays(due, 1)));
     assert.equal(r2.charged, 1);
     const [c1, c2] = t.charges();
-    assert.equal(c1.body.orderId, c2.body.orderId, "같은 주문번호 — 토스가 이미 뺐으면 새로 빼지 않는다");
+    assert.equal(c1.body.orderId, c2.body.orderId, "같은 주문번호, 토스가 이미 뺐으면 새로 빼지 않는다");
     assert.equal(c1.idem, c2.idem);
     s = await B.getSubscription(env.DB, a.id);
     assert.equal(s.status, "active");
@@ -241,7 +241,7 @@ test("응답이 끊기면 실패로 치지 않는다 — 다음 날 같은 주�
   } finally { t.restore(); }
 });
 
-test("세 번 실패하면 자동결제를 멈추고 무료로 내린다 — 사장님 화면에 알림이 남는다", async () => {
+test("세 번 실패하면 자동결제를 멈추고 무료로 내린다, 사장님 화면에 알림이 남는다", async () => {
   const { env, a, sub } = await activeSub();
   const t = intercept({ charge: () => ({ status: 403, body: { code: "INVALID_STOPPED_CARD", message: "정지된 카드" } }) });
   try {
@@ -333,7 +333,7 @@ test("토스 열쇠 입력 칸은 자동결제용 키(ck/sk)만 받는다", asyn
   assert.ok(!re.TOSS_SECRET_KEY.test("test_ck_abcdefgh12345678"), "클라이언트 키를 시크릿 칸에 넣으면 거른다");
 });
 
-test("주문번호는 hp- 로 시작한다 — 유어딜과 같은 상점(MID)을 써도 번호가 겹치지 않는다", async () => {
+test("주문번호는 hp- 로 시작한다, 유어딜과 같은 상점(MID)을 써도 번호가 겹치지 않는다", async () => {
   const { env, sub, boss } = await startedSub();
   const t = intercept();
   try {

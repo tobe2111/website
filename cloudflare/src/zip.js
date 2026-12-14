@@ -1,5 +1,5 @@
 // 최소 ZIP 작성기 (외부 의존성 0).
-// 증적 패키지를 한 파일로 내려주기 위한 것 — 압축은 Workers 내장 CompressionStream 을 쓰고,
+// 증적 패키지를 한 파일로 내려주기 위한 것, 압축은 Workers 내장 CompressionStream 을 쓰고,
 // 없으면 무압축(store)으로 떨어진다. 어느 쪽이든 표준 ZIP 이라 어디서나 열린다.
 const te = new TextEncoder();
 
@@ -33,7 +33,7 @@ async function deflateRaw(bytes) {
   } catch { return null; }
 }
 
-// DOS 시각 — ZIP 헤더 규격. 재현 가능한 패키지를 위해 고정 시각을 쓸 수도 있다.
+// DOS 시각, ZIP 헤더 규격. 재현 가능한 패키지를 위해 고정 시각을 쓸 수도 있다.
 function dosTime(d) {
   const date = ((d.getUTCFullYear() - 1980) << 9) | ((d.getUTCMonth() + 1) << 5) | d.getUTCDate();
   const time = (d.getUTCHours() << 11) | (d.getUTCMinutes() << 5) | (d.getUTCSeconds() >> 1);
@@ -73,7 +73,7 @@ export async function makeZip(files, { at = new Date() } = {}) {
     const cv = new DataView(ch.buffer);
     cv.setUint32(0, 0x02014b50, true);
     // "만든 시스템" 을 Unix(3) 로 적는다. MS-DOS(0) 로 두면 일부 압축 프로그램이
-    // 파일명을 옛 도스 코드페이지로 읽어 한글이 깨진다 — UTF-8 플래그를 켜 뒀는데도 그렇다.
+    // 파일명을 옛 도스 코드페이지로 읽어 한글이 깨진다, UTF-8 플래그를 켜 뒀는데도 그렇다.
     cv.setUint16(4, (3 << 8) | 20, true); cv.setUint16(6, 20, true);
     cv.setUint16(8, 0x0800, true);
     cv.setUint16(10, method, true);
