@@ -33,7 +33,7 @@ copy_db() {
   old $W d1 export "$DB" --remote --output=/tmp/dump.sql >/dev/null
   say "옛 DB 내보내기: $(du -h /tmp/dump.sql | cut -f1)"
   # 너무 긴 문장(D1 한 문장 한도 100KB)이 어느 표에 있는지: 표 이름과 길이만 찍는다
-  awk 'length($0) > 90000 { match($0, /INSERT INTO "?[A-Za-z_]+/); print "긴 줄:", substr($0, RSTART+12, RLENGTH-12), length($0) }' /tmp/dump.sql | sort | uniq -c | head -20
+  awk 'length($0) > 90000 { i=index($0, "VALUES"); print "긴 줄:", substr($0, 1, i+6), length($0) }' /tmp/dump.sql | head -5
   new $W d1 execute "$DB" --config /tmp/new-d1.toml --remote --yes --file=/tmp/dump.sql >/dev/null
   local a b
   a=$(old $W d1 execute "$DB" --remote --json --command "SELECT (SELECT COUNT(*) FROM associations) a,(SELECT COUNT(*) FROM users) u,(SELECT COUNT(*) FROM powerlink_ads) p" | jq -c '.[0].results[0]')
