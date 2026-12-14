@@ -504,7 +504,7 @@ section[data-panel="shop"] .tbl input[type=number]{text-align:right}
     <p class="muted" id="qfFx" style="margin-top:8px"></p>
   </div>
   <div class="card"><h2>즉시 견적 기록</h2><p class="muted">고객이 제휴 생산 소재 가격을 본 기록입니다(최근 200건, 180일 보관). 원가(USD)는 이 화면에서만 보입니다.</p>
-    <div class="row" style="margin-bottom:10px"><button class="btn" type="button" id="qlog">불러오기</button></div>
+    <div class="row" style="margin-bottom:10px"><button class="btn" type="button" id="qlog">불러오기</button> <button class="btn" type="button" id="qdig">아침 요약 메일 지금 보내 보기</button> <span class="muted" id="qdigMsg"></span></div>
     <div class="scroll"><table><thead><tr><th>시각</th><th>모델</th><th>소재</th><th class="n">수량</th><th class="n">원가+배송 (USD)</th><th class="n">환율</th><th class="n">견적 (원)</th><th>페이지</th></tr></thead><tbody id="qrows"></tbody></table></div>
   </div>
   <div class="card" id="pcbCard"><h2>PCB · 부품 견적 (JLC)</h2>
@@ -538,6 +538,9 @@ section[data-panel="shop"] .tbl input[type=number]{text-align:right}
     <p class="muted">무료 3D 도구에서 파일을 연 수, 내려받은 수, 견적 버튼을 누른 수, 실제로 문의를 보낸 수입니다. 같은 사람이 같은 일을 10분 안에 반복하면 한 번으로 셉니다. 저장 공간 무료 한도를 아끼려고 '파일 연 수 · 내려받기'는 4번 중 1번만 적어 4배로 셉니다(추정치, 1~2주면 실제와 거의 같아집니다).</p>
     <div class="row" style="margin-bottom:12px"><label>달<input type="month" id="sm"></label><button class="btn" type="button" id="sload">불러오기</button></div>
     <div class="sum" id="sSum"></div>
+    <h3 style="margin:18px 0 6px">견적 보여 주는 방식 시험 (A/B)</h3>
+    <p class="muted">방문자를 반으로 나눠, A 는 견적을 바로 다 보고 B 는 'OO원부터 · 가능한 소재 N가지'만 보고, 연락처를 남기면 사장님이 직접 연락해 안내합니다(문의함에 '즉시 견적 상담 요청'으로, 자동 견적 전체와 모델 파일이 함께 들어옴). 관리자 기기는 세지 않아요. 2주쯤 모은 뒤 '연락처 남김'과 '결제 시작' 비율이 높은 쪽으로 정합니다.</p>
+    <div class="scroll"><table><thead><tr><th>방식</th><th class="n">견적 본 수</th><th class="n">연락처 남김</th><th class="n">카톡 누름</th><th class="n">결제 시작</th><th class="n">연락처 남긴 비율</th></tr></thead><tbody id="abRows"></tbody></table></div>
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th>도구 (페이지)</th><th class="n">파일 연 수</th><th class="n">내려받기</th><th class="n">견적 클릭</th><th class="n">문의</th><th class="n">문의 전환율</th></tr></thead><tbody id="srows"></tbody></table></div>
   </div>
 </section>
@@ -614,7 +617,25 @@ section[data-panel="shop"] .tbl input[type=number]{text-align:right}
     <p class="note" id="snsTok"></p>
     <div id="snsRows"></div>
   </div>
-  <div class="card"><h2>구글 쇼핑 (무료 노출)</h2>
+  <div class="card" id="gmcCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">구글 쇼핑 자동 연동 (API)</h2><button class="btn sm" type="button" id="gmcGo">지금 보내기</button></div>
+    <p class="muted" style="margin:6px 0">판매 중인 상품을 구글에 <b>직접</b> 올립니다. 가격, 재고, 판매 켜기를 바꾸면 바로 다시 보내고, 판매를 끄면 구글에서 내립니다. 2시간마다 한 번 더 맞추고, 6시간마다 구글의 승인 결과(승인, 검토 중, 거절과 그 이유)를 받아 와 아래에 보여 줍니다. 새로 거절된 상품이 생기면 휴대폰으로 알려 드려요. 판매가는 읽기만 하고 바꾸지 않습니다.</p>
+    <p id="gmcSt" class="note"></p>
+    <div id="gmcRows" style="overflow:auto;max-height:420px"></div>
+    <details id="gmcHow" style="margin-top:8px"><summary>처음 한 번 설정하는 방법 (약 15분)</summary>
+      <ol class="muted" style="margin:8px 0 0;padding-left:18px;line-height:1.7">
+        <li>구글 머천트 센터(merchants.google.com)에 가입하고 사이트 주소 <b>shop.ur-team.com</b>을 확인합니다. 계정 번호(화면 왼쪽 위 숫자)를 적어 둡니다.</li>
+        <li>구글 클라우드 콘솔(console.cloud.google.com)에서 프로젝트를 하나 만들고, 'Merchant API'를 검색해 <b>사용</b>을 누릅니다.</li>
+        <li>같은 곳 'IAM 및 관리자, 서비스 계정'에서 서비스 계정을 만들고, '키, 키 추가, JSON'으로 열쇠 파일을 내려받습니다.</li>
+        <li>머천트 센터 '설정, 사람 및 액세스'에서 그 서비스 계정 메일 주소(…iam.gserviceaccount.com)를 <b>관리자</b>로 추가합니다.</li>
+        <li>Cloudflare(ur-team.com 계정) Pages <b>urteam-homepage</b>, Settings, Variables and Secrets 에 넣습니다: <b>GMC_SA</b> = 내려받은 JSON 파일 내용 통째로 (Secret), <b>GMC_ID</b> = 머천트 센터 계정 번호. 넣은 뒤 다시 배포해야 적용됩니다. <b>열쇠는 채팅에 붙여 넣지 마세요.</b></li>
+        <li>여기서 아래 '개발자 등록'에 사장님 구글 메일을 넣고 누릅니다(처음 한 번). 그다음 '지금 보내기'.</li>
+        <li>배송(대한민국, 배송비, 기간)과 반품 정책(받은 날부터 7일)은 머천트 센터 설정에 같은 내용으로 적습니다.</li>
+      </ol>
+      <p class="row" style="gap:6px;margin-top:8px"><input id="gmcMail" type="email" placeholder="사장님 구글 메일" style="min-width:220px"><button class="btn sm" type="button" id="gmcReg">개발자 등록</button> <span class="muted" id="gmcRegMsg"></span></p>
+    </details>
+  </div>
+  <div class="card"><h2>구글 쇼핑 (상품 목록 주소 방식)</h2>
+    <p class="note">위 <b>자동 연동을 쓰면 이 주소는 머천트 센터에 넣지 마세요.</b> 두 방식을 같이 쓰면 상품이 두 번 올라갑니다. 자동 연동 설정 전까지만 쓰는 방법입니다.</p>
     <p class="muted">판매 중인 상품의 이름, 사진, 가격, 재고, 배송비가 담긴 상품 목록 주소입니다. 가격, 재고를 바꾸면 10분 안에 따라 바뀝니다. 상품 페이지에도 검색엔진이 읽는 가격, 재고, 반품 정책, 별점 정보가 자동으로 들어갑니다.</p>
     <p><code id="gfUrl">https://shop.ur-team.com/feed.xml</code> <button class="btn sm" type="button" id="gfCopy">주소 복사</button> <a class="btn sm" href="https://shop.ur-team.com/feed.xml" target="_blank" rel="noopener">열어 보기 ↗</a> <span class="muted" id="gfCnt"></span></p>
     <ol class="muted" style="margin:8px 0 0;padding-left:18px"><li>구글 머천트 센터(merchants.google.com)에 가입하고 사이트 주소 <b>shop.ur-team.com</b>을 확인합니다.</li><li>제품 → 피드 추가 → '예약된 가져오기'에 위 주소를 넣고 매일 가져오게 합니다.</li><li>배송(대한민국, 배송비, 기간)과 반품 정책(받은 날부터 7일)을 같은 내용으로 적습니다. 그러면 구글 '쇼핑' 탭에 무료로 나옵니다.</li></ol>
@@ -1444,6 +1465,12 @@ $("#qlog").addEventListener("click", async () => {
   const t = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
   $("#qrows").innerHTML = (j.rows || []).map((r) => `<tr><td>${t(r.at)}</td><td>${esc(r.name)}</td><td>${esc(r.mat)}</td><td class="n">${r.qty}</td><td class="n">${(r.usd + r.ship).toFixed(2)}</td><td class="n">${won(r.fx)}</td><td class="n">${won(r.krw)}</td><td class="muted">${esc(r.page)}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">아직 기록이 없습니다.</td></tr>';
 });
+(async () => { try { const j = await (await fetch("/api/admin/qdigest", { credentials: "same-origin" })).json(); if (j.to) $("#qdigMsg").textContent = j.mail ? `매일 아침 8시 뒤 ${j.to} 로 어제 요약을 보냅니다.` : `메일 열쇠(RESEND_API_KEY)가 아직 없어 메일이 꺼져 있습니다. 받을 주소: ${j.to}`; } catch {} })();
+$("#qdig").addEventListener("click", async () => {
+  $("#qdigMsg").textContent = "보내는 중…";
+  const j = await (await fetch("/api/admin/qdigest", { method: "POST", credentials: "same-origin" })).json().catch(() => ({}));
+  $("#qdigMsg").textContent = j.ok ? `보냈습니다 — ${j.label} ${j.n}건 · 연락처 ${j.lead}건. 메일함(스팸함 포함)을 확인해 주세요.` : j.why === "nokey" ? "메일 열쇠(RESEND_API_KEY)가 아직 없습니다." : `보내지 못했습니다 (${j.why || "오류"}${j.msg ? " · " + j.msg : ""})`;
+});
 $("#jord").addEventListener("click", async () => {
   $("#jordMsg").textContent = "불러오는 중…";
   const j = await (await fetch("/api/admin/jlc/orders", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })).json().catch(() => ({}));
@@ -1493,7 +1520,10 @@ $("#sm").value = today().slice(0, 7);
 async function stats() {
   const r = await fetch("/api/admin/stats?m=" + $("#sm").value, { credentials: "same-origin" }), j = await r.json().catch(() => ({}));
   if (!j.kv) { $("#srows").innerHTML = '<tr><td colspan="6" class="muted">서버 저장 공간이 연결되어 있지 않아 통계를 모을 수 없습니다.</td></tr>'; return; }
-  const by = {}; for (const [k, n] of Object.entries(j.stats || {})) { const [ev, path] = k.split("|"); (by[path] = by[path] || { open: 0, export: 0, quote: 0, lead: 0 })[ev] = n; }
+  const ab = { open: {}, gate: {} }; for (const [k, n] of Object.entries(j.stats || {})) { const m = k.match(/^ab\|\/(\w+)\/(open|gate)$/); if (m) ab[m[2]][m[1]] = n; }
+  $("#abRows").innerHTML = [["open", "A · 바로 다 보여 주기"], ["gate", "B · 연락처 받고 직접 연락"]].map(([k, t]) => { const v = ab[k], view = v.view || 0, lead = v.lead || 0;
+    return `<tr><td>${t}</td><td class="n">${won(view)}</td><td class="n">${won(lead)}</td><td class="n">${won(v.kakao || 0)}</td><td class="n">${won(v.pay || 0)}</td><td class="n">${view ? Math.round(lead / view * 1000) / 10 + "%" : "-"}</td></tr>`; }).join("");
+  const by = {}; for (const [k, n] of Object.entries(j.stats || {})) { const [ev, path] = k.split("|"); if (!["open", "export", "quote", "lead"].includes(ev)) continue; (by[path] = by[path] || { open: 0, export: 0, quote: 0, lead: 0 })[ev] = n; }
   const rows = Object.entries(by).sort((a, b) => b[1].lead - a[1].lead || b[1].open - a[1].open);
   const t = rows.reduce((s, [, v]) => ({ open: s.open + v.open, export: s.export + v.export, quote: s.quote + v.quote, lead: s.lead + v.lead }), { open: 0, export: 0, quote: 0, lead: 0 });
   $("#sSum").innerHTML = `<div><small>파일 연 수</small><b>${won(t.open)}</b></div><div><small>내려받기</small><b>${won(t.export)}</b></div><div><small>견적 클릭</small><b>${won(t.quote)}</b></div><div><small>문의</small><b class="good">${won(t.lead)}</b></div>`;
@@ -1685,6 +1715,7 @@ $("#snsRows").addEventListener("click", async (e) => { const b = e.target.closes
 function drawShop2() {
   $("#rvRows").innerHTML = (SH.reviews || []).map((r) => { const p = SH.products.find((x) => x.sku === r.sku);
     return `<tr${r.hide ? ' style="opacity:.5"' : ""}><td>${esc(tKST(r.at))}<br><span class="muted">${esc(r.order)} · ${esc(r.n)}</span></td><td>${esc(p ? p.name : r.sku)}</td><td>${"★".repeat(r.s)}</td><td>${esc(r.t)}${(r.ph || []).length ? `<br>${r.ph.map((p) => `<a href="/api/shop/rphoto?id=${encodeURIComponent(p)}" target="_blank" rel="noopener">사진</a>`).join(" · ")}${r.hide ? ' <span class="muted">(가린 후기 사진은 열리지 않음)</span>' : ""}` : ""}</td><td><button class="btn sm" type="button" data-rvhide="${esc(r.key)}" data-h="${r.hide ? 0 : 1}">${r.hide ? "다시 보이기" : "가리기"}</button></td></tr>`; }).join("") || '<tr><td colspan="5" class="muted">아직 후기가 없습니다.</td></tr>';
+  try { gmcDraw(); } catch {}
   $("#gfCnt").textContent = `지금 목록에 들어가는 상품: ${SH.products.filter((p) => p.active && p.price > 0 && p.slug).length}개 (판매 중인 것만)`;
   if (!$("#bkCar").options.length) $("#bkCar").innerHTML = Object.entries(SHC).filter(([k]) => ["cj", "epost", "hanjin", "lotte", "logen"].includes(k)).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
 }
@@ -1859,6 +1890,28 @@ $("#mtCopy").addEventListener("click", async () => { const need = (SH.mats || []
   const G = {}; for (const m of need) (G[m.vendor || "판매처 미정"] ||= []).push(`- ${m.name}: ${mtFmt(m.buy)}${m.unit} (지금 ${mtFmt(m.stock)}${m.unit}${m.days != null ? `, 약 ${m.days}일치` : ""})${m.url ? " " + m.url : ""}`);
   const txt = Object.entries(G).map(([v, ls]) => `[${v}]\n${ls.join("\n")}`).join("\n\n");
   try { await navigator.clipboard.writeText(txt); $("#mtCopy").textContent = `${need.length}개 복사됨`; } catch { prompt("복사해서 쓰세요", txt); } });
+function gmcDraw() {
+  const g = SH.gmc; if (!g) { $("#gmcSt").textContent = "상태를 읽지 못했어요."; return; }
+  const name = (sku) => { const p = SH.products.find((x) => x.sku === sku); return p ? p.name : sku; };
+  const t = (ms) => ms ? tKST(ms) : "아직 없음";
+  if (!g.on) { $("#gmcSt").innerHTML = !g.hasSa ? "아직 꺼져 있어요. 아래 '처음 한 번 설정하는 방법'을 따라 열쇠(GMC_SA)와 계정 번호(GMC_ID)를 Cloudflare 에 넣어 주세요."
+    : !g.saOk ? "GMC_SA 에 넣은 값이 서비스 계정 JSON 파일 내용이 아니에요. 파일 내용을 통째로 다시 넣어 주세요." : "GMC_ID(머천트 센터 계정 번호)가 비어 있어요."; $("#gmcRows").innerHTML = ""; $("#gmcHow").open = true; return; }
+  const I = Object.entries(g.items || {}), c = (k) => I.filter(([, v]) => v.st === k).length, L = g.last || {};
+  $("#gmcSt").innerHTML = `켜짐 (계정 ${esc(g.id)}, 서비스 계정 ${esc(g.saEmail)})<br>판매 중 ${g.n}개, 구글에 올린 것 ${g.sent}개. 마지막으로 맞춘 때 ${esc(t(L.at))} (새로 보냄 ${L.ins || 0}, 내림 ${L.del || 0})<br>`
+    + `구글 결과 (${esc(t(g.chkAt))}): <b>승인 ${c("ok")}</b>, 검토 중 ${c("pend")}, <b style="color:#c0392b">거절 ${c("dis")}</b>`
+    + (g.reg ? "" : `<br>개발자 등록을 아직 안 했다면 아래 '처음 한 번 설정하는 방법' 끝의 '개발자 등록'을 눌러 주세요.`)
+    + (g.fail ? `<br><b style="color:#c0392b">멈춤: ${esc(g.fail)}</b>` : "") + ((L.err || []).length ? `<br><b style="color:#c0392b">못 올린 상품: ${L.err.map(esc).join(" / ")}</b>` : "") + (g.statErr ? `<br>${esc(g.statErr)}` : "");
+  const S = { dis: "거절", ok: "승인", pend: "검토 중" }, sv = { dis: "거절 이유", low: "노출 줄어듦", info: "참고" };
+  I.sort((a, b) => ({ dis: 0, pend: 1, ok: 2 }[a[1].st] - { dis: 0, pend: 1, ok: 2 }[b[1].st]));
+  $("#gmcRows").innerHTML = I.length ? `<table class="tbl"><thead><tr><th>상품</th><th>구글 결과</th><th>구글이 알려 준 문제</th></tr></thead><tbody>${I.map(([sku, v]) => `<tr><td>${esc(name(sku))}<br><span class="muted">${esc(sku)}</span></td><td${v.st === "dis" ? ' style="color:#c0392b;font-weight:600"' : ""}>${S[v.st] || v.st}</td><td>${(v.iss || []).map((x) => `<div><b>${sv[x.s] || ""}</b> ${esc(x.d)}${x.m ? `<br><span class="muted">${esc(x.m)}</span>` : ""}${x.u ? ` <a href="${esc(x.u)}" target="_blank" rel="noopener">도움말 ↗</a>` : ""}</div>`).join("") || '<span class="muted">없음</span>'}</td></tr>`).join("")}</tbody></table>` : '<p class="muted">아직 구글에서 받은 결과가 없어요. 판매 중인 상품이 생기면 저절로 올라갑니다.</p>';
+}
+$("#gmcGo").addEventListener("click", async () => { const b = $("#gmcGo"); b.disabled = true; b.textContent = "보내는 중…";
+  try { const j = await (await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ gmc: "sync" }) })).json(); if (j.gmc) SH.gmc = j.gmc; gmcDraw(); } catch {}
+  b.disabled = false; b.textContent = "지금 보내기"; });
+$("#gmcReg").addEventListener("click", async () => { const m = $("#gmcRegMsg"); m.textContent = "등록하는 중…";
+  try { const j = await (await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ gmc: "register", email: $("#gmcMail").value }) })).json();
+    m.textContent = j.error === "email" ? "메일 주소를 확인해 주세요." : j.error === "off" ? "먼저 열쇠(GMC_SA, GMC_ID)를 넣고 다시 배포해 주세요." : j.ok ? "등록됐어요. 이제 '지금 보내기'를 누르세요." : "등록하지 못했어요: " + (j.message || "");
+    if (j.gmc) { SH.gmc = j.gmc; gmcDraw(); } } catch { m.textContent = "등록하지 못했어요."; } });
 $("#gfCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("#gfUrl").textContent); $("#gfCopy").textContent = "복사됨"; } catch {} });
 // 송장 한꺼번에 넣기
 const bkWait = () => SH.orders.filter((o) => ["paid", "making"].includes(o.status) && !o.track);
