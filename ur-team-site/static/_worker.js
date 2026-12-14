@@ -1100,11 +1100,11 @@ const alertCfg = (env) => ({
 // 메일은 Resend(Pages Secret RESEND_API_KEY)로 보낸다. 열쇠가 없으면 아무것도 하지 않는다.
 // 보내는 주소는 MAIL_FROM(도메인 인증 뒤) 또는 Resend 기본 주소 — 기본 주소는 Resend 가입 메일로만 보낼 수 있다.
 const mailTo = (env) => String(env.REPORT_EMAIL || "jiwon@ur-team.com").trim();
-async function mailSend(env, subject, html) {
+async function mailSend(env, subject, html, to) { // to: 받는 주소(쉼표로 여럿) — 없으면 mailTo(env)
   if (!env.RESEND_API_KEY) return { ok: false, why: "nokey" };
   const r = await fetch("https://api.resend.com/emails", { method: "POST", signal: AbortSignal.timeout(10000),
     headers: { authorization: "Bearer " + String(env.RESEND_API_KEY).trim(), "content-type": "application/json" },
-    body: JSON.stringify({ from: String(env.MAIL_FROM || "유어팀 알림 <onboarding@resend.dev>"), to: mailTo(env).split(",").map((x) => x.trim()).filter(Boolean), subject, html }) }).catch(() => null);
+    body: JSON.stringify({ from: String(env.MAIL_FROM || "유어팀 알림 <onboarding@resend.dev>"), to: String(to || mailTo(env)).split(",").map((x) => x.trim()).filter(Boolean), subject, html }) }).catch(() => null);
   if (!r) return { ok: false, why: "network" };
   if (!r.ok) { const t = await r.text().catch(() => ""); console.log("mail fail", r.status, t.slice(0, 300)); return { ok: false, why: "status " + r.status, msg: t.slice(0, 200) }; }
   return { ok: true };
@@ -1155,6 +1155,38 @@ ${gs.length ? `<table style="border-collapse:collapse;width:100%;font-size:13px"
   const sent = (ac.sms || ac.tg) ? (await ownerAlert(env, text, 1500).catch(() => [])).some(Boolean) : false;
   const r = env.RESEND_API_KEY ? await mailSend(env, `[유어팀] 즉시 견적 ${label} ${gs.length}건 · 연락처 ${nLead}건`, html) : { ok: false, why: "nokey" };
   return { ok: sent || r.ok, alert: sent, mail: r.ok, n: gs.length, lead: nLead, label };
+}
+// ── 쇼핑몰 주문 · 환불 메일 (사용자 결정 2026-12-13: "아득 메일 알림 준비해") ──
+// 결제가 끝나거나 환불이 될 때마다 사장님 메일로 한 통. 사업 통합 상황판이 이 메일 제목을 읽어 아득 매출 · 주문 수를 센다.
+// 받는 곳: Pages Secret ORDER_EMAIL(상황판이 읽는 Gmail) → 없으면 REPORT_EMAIL → jiwon@ur-team.com. 열쇠(RESEND_API_KEY)가 없으면 보내지 않는다.
+// 제목 모양을 바꾸면 상황판도 같이 고쳐야 한다: "[유어팀 쇼핑몰] 새 주문 261213-AB12 · 아득 12,000원 · 합계 15,000원" / "[유어팀 쇼핑몰] 환불 261213-AB12 · 아득 12,000원 · 환불 12,000원"
+// 손님 이름 · 연락처 · 주소는 넣지 않는다.
+const orderMailTo = (env) => String(env.ORDER_EMAIL || "").trim() || mailTo(env);
+function shopBrandAmt(items) { // 주문 상품 금액(판매가 × 수량)을 브랜드별로 — 세트는 구성품 수 비율로 나눈다. 배송비 · 할인은 넣지 않는다
+  const out = { adeuk: 0, ondeung: 0, etc: 0 }, br = (sku, name) => /^ADEUK-/.test(String(sku || "")) || /^아득 /.test(String(name || "")) ? "adeuk" : /^ONDEUNG-/.test(String(sku || "")) || /^온등 /.test(String(name || "")) ? "ondeung" : "etc";
+  for (const it of items || []) {
+    const line = Math.round((+it.price || 0) * (+it.qty || 0));
+    if (Array.isArray(it.parts) && it.parts.length) { const tot = it.parts.reduce((a, p) => a + (+p.q || 1), 0) || 1; let left = line;
+      it.parts.forEach((p, i) => { const v = i === it.parts.length - 1 ? left : Math.round((line * (+p.q || 1)) / tot); left -= v; out[br(p.sku, p.name)] += v; }); continue; }
+    out[br(it.sku, it.name)] += line;
+  }
+  return out;
+}
+async function orderMail(env, kind, id, o, amt = 0) {
+  if (!env.RESEND_API_KEY) return { ok: false, why: "nokey" };
+  const b = shopBrandAmt(o.items), sub = b.adeuk + b.ondeung + b.etc || 1, refund = kind === "refund";
+  const part = (v) => refund ? Math.round((amt * v) / sub) : v, ad = part(b.adeuk), od = part(b.ondeung);
+  const brands = [ad || !od ? "아득 " + won0(ad) + "원" : "", od ? "온등 " + won0(od) + "원" : ""].filter(Boolean).join(" · ");
+  const subject = refund ? `[유어팀 쇼핑몰] 환불 ${id} · ${brands} · 환불 ${won0(amt)}원` : `[유어팀 쇼핑몰] 새 주문 ${id} · ${brands} · 합계 ${won0(o.total)}원`;
+  const td = 'style="padding:6px 8px;border-bottom:1px solid #eee"', when = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
+  const rows = (o.items || []).map((i) => `<tr><td ${td}>${hEsc(i.name)}${i.option ? " (" + hEsc(i.option) + ")" : ""}</td><td ${td};text-align:right">${+i.qty || 0}</td><td ${td};text-align:right">${won0(Math.round((+i.price || 0) * (+i.qty || 0)))}원</td></tr>`).join("");
+  const html = `<div style="font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:14px;color:#111;max-width:640px">
+<h2 style="font-size:18px;margin:0 0 6px">${refund ? "쇼핑몰 환불" : "쇼핑몰 새 주문"} · ${hEsc(id)}</h2>
+<p style="margin:0 0 12px;color:#444">${hEsc(when)} (한국 시간) · ${refund ? `환불 <b>${won0(amt)}원</b> (주문 합계 ${won0(o.total)}원)` : `결제 <b>${won0(o.total)}원</b> (배송비 ${won0(+o.ship || 0)}원 포함)`}<br>브랜드별 상품 금액${refund ? "(환불 몫)" : ""}: ${hEsc(brands)}</p>
+<table style="border-collapse:collapse;width:100%;font-size:13px"><tr><th style="text-align:left;padding:6px 8px;border-bottom:2px solid #333">상품</th><th style="text-align:right;padding:6px 8px;border-bottom:2px solid #333">수량</th><th style="text-align:right;padding:6px 8px;border-bottom:2px solid #333">금액</th></tr>${rows}</table>
+<p style="margin:14px 0 0;font-size:12px;color:#777">손님 이름 · 연락처 · 주소는 이 메일에 넣지 않아요. 관리자 쇼핑몰 탭에서 보세요. 이 메일 제목은 사업 통합 상황판이 매출을 세는 데 써요.</p>
+<p style="margin:8px 0 0"><a href="https://ur-team.com/admin/#shop">관리자 쇼핑몰 탭 열기</a></p></div>`;
+  return mailSend(env, subject, html, orderMailTo(env));
 }
 async function ownerAlert(env, text, max = 300) { // max: 긴 보고(주간 · 월간)는 더 길게
   const c = alertCfg(env), msg = "[유어팀] " + String(text).replace(/[ \t]+/g, " ").replace(max > 300 ? /\n{3,}/g : /\s+/g, max > 300 ? "\n\n" : " ").slice(0, max), out = [];
@@ -3184,6 +3216,7 @@ async function shopRefund(env, kv, id, o, amount, reason, opt = {}) {
         supply: -supply, vat: -(amt - supply), evidence: "card", nodeduct: false, memo: "토스 결제 취소 " + (o.oid || ""), at: now });
       await kv.put("admin:ledger", JSON.stringify(Lg)); } catch {}
     if (full) await shopNotify(env, kv, id, o, "cancel", { 금액: won0(total) }).catch(() => {});
+    await orderMail(env, "refund", id, o, amt).catch(() => {}); // 사장님 메일(상황판 매출에서 빼기)
   }
   await shopSave(kv, id, o);
   return { ok: true, amount: amt, full, order: { id, ...o } };
@@ -3341,6 +3374,7 @@ async function shopPaid(req, env, url) {
     await kv.put("admin:ledger", JSON.stringify(Lg)); } catch {}
   const make = await shopMakeNotes(kv, o).catch(() => []); // 공장 주문 준비: 모델 아카이브에서 이 상품의 업체용 파일 이름을 찾아 알림에 붙인다
   await ownerAlert(env, `쇼핑몰 새 주문 ${id} ${won0(o.total)}원 · ${o.items.map((i) => i.name + (i.option ? "(" + i.option + ")" : "") + "×" + i.qty).join(", ")} · ${o.buyer.name}${o.gift ? ` · 선물${o.gift.wrap ? "(포장)" : ""} → ${o.to?.name || ""}` : ""}${o.mto ? " · 주문 제작(재고 없음)" : ""}${make.length ? " · 공장 파일 " + make.join(", ") : ""} · ur-team.com/admin/#shop`).catch(() => {});
+  await orderMail(env, "paid", id, o).catch(() => {}); // 사장님 메일(상황판 매출) — 열쇠가 없으면 보내지 않음
   if (await shopNotify(env, kv, id, o, "paid").catch(() => "")) await shopSave(kv, id, o).catch(() => {}); // 손님 주문 완료 알림톡(→ 문자)
   if (await partnerOrderNotify(env, kv, id, o).catch(() => 0)) await shopSave(kv, id, o).catch(() => {}); // 입점 브랜드 상품이 있으면 그 브랜드에 알림 [shop-partner]
   return go(`/order/?o=${id}&t=${t}&paid=1`);
