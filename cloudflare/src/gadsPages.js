@@ -141,8 +141,8 @@ export async function superGads(ctx) {
   }
   const keyPanel = `<section class="panel"><h2 class="panel-title">구글 연결 <span class="badge ${missing.length ? "badge-muted" : "badge-ok"}">${missing.length ? "열쇠 없음" : "열쇠 있음"}</span></h2>
     ${missing.length ? `<p class="panel-hint">적용 버튼을 쓰려면 <a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 구글 열쇠를 넣어 주세요: ${missing.map((k) => `<code>${esc(k)}</code>`).join(" ")}.
-      관리자 계정 번호(<code>GOOGLE_ADS_LOGIN_CUSTOMER_ID</code>)도 함께 넣습니다. 받는 방법은 revate 저장소 <code>googleads/README.md</code> 에 있습니다.</p>`
-      : `<p class="panel-hint">열쇠가 있습니다. 개발자 토큰이 아직 <b>테스트 전용</b>이면 테스트 계정만 바뀝니다.</p>`}
+      관리자 계정 번호(<code>GOOGLE_ADS_LOGIN_CUSTOMER_ID</code>)도 함께 넣습니다. 개발자 토큰은 구글이 없앤 값이라 비워 둡니다. 받는 방법은 revate 저장소 <code>googleads/README.md</code> 에 있습니다.</p>`
+      : `<p class="panel-hint">열쇠가 있습니다. 구글 클라우드 프로젝트가 아직 <b>테스트</b> 단계면 테스트 계정만 바뀝니다. 실제 계정은 'Explorer' 이상이 필요합니다.</p>`}
   </section>`;
   const addPanel = `<details class="panel panel-fold"${accounts.length ? "" : " open"}><summary class="panel-title">구글 계정 추가</summary>
     <p class="panel-hint">대행사 관리자 계정(MCC)에 연결된 광고 계정의 <b>고객 ID</b>를 넣습니다. 다음 아침 자동 실행부터 분석해 제안을 올립니다.</p>
