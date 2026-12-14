@@ -396,3 +396,26 @@ test("고객사 주간 요약 메일: 월요일 10시 뒤 한 번 · 받을 이�
   assert.equal((await G.sendWeeklyDigests(env, now, send)).sent, 0);
   await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35", report_email: "" })[k], await acct()));
 });
+
+test("이상 신호 메일: '높음' 신호가 오면 광고주에게 그날 한 번 · 같은 신호는 다시 안 보냄 · 연습용 · 이메일 없음은 안 보냄", async () => {
+  await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35", report_email: "boss@example.com" })[k], await acct()));
+  const a = await acct();
+  const mails = [];
+  const send = async (m) => { mails.push(m); return { sent: true }; };
+  const spike = { type: "spike", level: "높음", date: "2026-12-13", title: "어제 광고비가 평소의 3.0배", detail: "어제 <300,000>원" };
+  assert.equal(await G.sendAlertMail(env, env.DB, a, report(), send), false);                                  // 신호 없음
+  assert.equal(await G.sendAlertMail(env, env.DB, a, report({ alerts: [{ ...spike, level: "주의" }] }), send), false);   // '주의'는 메일 안 함
+  assert.equal(await G.sendAlertMail(env, env.DB, a, report({ alerts: [spike], account: { demo: true } }), send), false);
+  assert.equal(await G.sendAlertMail(env, env.DB, { ...a, report_email: "" }, report({ alerts: [spike] }), send), false);
+  assert.equal(await G.sendAlertMail(env, env.DB, a, report({ alerts: [spike] }), send), true);
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].to, "boss@example.com");
+  assert.match(mails[0].subject, /\[가상몰\] 구글 광고 확인 필요: 어제 광고비가 평소의 3\.0배/);
+  assert.match(mails[0].html, /&lt;300,000&gt;/);
+  assert.doesNotMatch(mails[0].html, /마진|—/);
+  assert.equal(await G.sendAlertMail(env, env.DB, a, report({ alerts: [spike] }), send), false);              // 같은 날 · 같은 신호
+  const stop = { type: "stopped", level: "높음", date: "2026-12-14", title: "어제 광고가 한 번도 클릭되지 않았습니다", detail: "" };
+  assert.equal(await G.sendAlertMail(env, env.DB, a, report({ alerts: [stop] }), send), true);               // 새 신호는 보냄
+  assert.equal(mails.length, 2);
+  await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35", report_email: "" })[k], await acct()));
+});
