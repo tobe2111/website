@@ -54,7 +54,7 @@ jobs:
       #
       # 다만 이것만으로는 모자랐다 — 아래 '반영' 의 긴 주석을 보라.
       - name: 사이트를 한 번 깨운다 (새 칸 적용)
-        run: curl -fsS -o /dev/null --retry 3 --max-time 30 https://xn--bb0bw4x46a2a173sv7g.kr/ || true
+        run: curl -fsS -o /dev/null --retry 3 --max-time 30 https://app.ur-team.com/ || true
 
       - name: 무엇을 넣는지 먼저 보여 준다
         run: |
@@ -101,7 +101,7 @@ jobs:
             fi
             echo "아직 안 되는 파일:${failed}"
             echo "배포가 아직 안 끝났을 수 있습니다. 사이트를 다시 깨우고 45초 뒤 다시 시도합니다."
-            curl -fsS -o /dev/null --max-time 30 https://xn--bb0bw4x46a2a173sv7g.kr/ || true
+            curl -fsS -o /dev/null --max-time 30 https://app.ur-team.com/ || true
             sleep 45
             attempt=$((attempt + 1))
           done
