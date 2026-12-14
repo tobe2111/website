@@ -176,3 +176,15 @@ test("적용 효과: 시장 보정한 이익 차이와 '계정 전체 매출 +N%
   assert.match(h, /−4,440/);
   assert.match(h, /계정 전체 매출 \+51% 만큼 빼고 봄/);
 });
+
+test("구글 리포트 이상 신호: 맨 위에 경고, 늘리는 제안을 쉰 건수 · 글자는 이스케이프", async () => {
+  const { alertsBlock } = await import("../src/gadsPages.js");
+  assert.equal(alertsBlock({}), "");
+  assert.equal(alertsBlock({ alerts: [] }), "");
+  const h = alertsBlock({ heldGrow: 3, alerts: [{ type: "spike", level: "높음", title: "어제 광고비가 평소의 3.0배", detail: "<b>확인</b>" }] });
+  assert.match(h, /ads-alerts/);
+  assert.match(h, /평소의 3\.0배/);
+  assert.match(h, /늘리는 제안 3건/);
+  assert.doesNotMatch(h, /<b>확인<\/b>/);
+  assert.doesNotMatch(h, /—/);
+});

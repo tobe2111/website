@@ -173,6 +173,15 @@ export function effectsBlock(report, undo = null) {
       같은 기간 손대지 않은 나머지 계정이 오르내린 만큼은 빼고 '실제 이익 변화'를 봅니다. 경쟁 · 다른 변경은 섞일 수 있어 참고용입니다. 나빠진 변경은 옆의 되돌리기로 원래대로 돌릴 수 있습니다.</p>`;
 }
 
+// 이상 신호: 그날 바로 알아야 하는 일 (어제 광고비 급증 · 광고 멈춤). 분석이 report.alerts 로 보냄
+export function alertsBlock(report) {
+  const al = Array.isArray(report && report.alerts) ? report.alerts : [];
+  if (!al.length) return "";
+  const held = Number(report.heldGrow) || 0;
+  return `<div class="ads-alerts" role="alert">${al.map((x) => `<div class="ads-alert${x.level === "주의" ? " is-warn" : ""}"><b>${esc(x.title)}</b><p>${esc(x.detail)}</p></div>`).join("")}
+    ${held ? `<p class="ads-small ads-muted">그래서 늘리는 제안 ${held}건은 이번에 내지 않았습니다. 원인을 확인하면 다음 리포트에서 다시 판단합니다.</p>` : ""}</div>`;
+}
+
 function reportBlock(a, report, applied, undo = null) {
   if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 지금 보려면 GitHub → Actions → <b>구글 광고 AI 리포트</b> → Run workflow 에서 <b>sync</b> 를 누르세요.</p>`;
   const t = report.totals || {}, prof = report.mode === "profit";
@@ -181,7 +190,8 @@ function reportBlock(a, report, applied, undo = null) {
     <td class="ads-l"><span class="ads-v ${VCLASS[c.verdict] || "v-wait"}">${esc(c.verdict)}</span>${c.note ? `<span class="ads-sub2">${esc(c.note)}</span>` : ""}</td></tr>`).join("");
   const ins = (report.insights || []).map((i) => `<li><b>${esc(i.title)}</b> ${esc(i.detail)}</li>`).join("");
   const comment = (report.comment || []).map((l) => `<p>${esc(l)}</p>`).join("");
-  return `${report.account && report.account.demo ? `<p class="honest-line">연습용 <b>가상 데이터</b> 리포트입니다. 미리보기만 되고 실제 광고에는 반영하지 않습니다.</p>` : ""}
+  const alerts = alertsBlock(report);
+  return `${alerts}${report.account && report.account.demo ? `<p class="honest-line">연습용 <b>가상 데이터</b> 리포트입니다. 미리보기만 되고 실제 광고에는 반영하지 않습니다.</p>` : ""}
     <div class="kpi-grid">
       <div class="kpi"><span class="kpi-k">광고비 (${esc((report.period || {}).days || 28)}일)</span><b class="kpi-v">${won(t.cost)}</b></div>
       <div class="kpi"><span class="kpi-k">인정 매출</span><b class="kpi-v">${prof ? won(t.sales) : "-"}</b></div>
