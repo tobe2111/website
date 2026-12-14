@@ -352,7 +352,7 @@ async function admin(req, env, url) {
     return J({ kv: true, cfg, fx: await fxRate(env, cfg), keys: !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY) });
   }
   if (p === "/api/admin/qdigest") { // 즉시 견적 아침 요약 메일: GET = 설정 상태, POST = 지금 보내 보기 (어제 기록, 없으면 오늘 지금까지)
-    if (req.method !== "POST") return J({ mail: !!env.RESEND_API_KEY, to: mailTo(env) });
+    if (req.method !== "POST") { const ac = alertCfg(env); return J({ alert: !!(ac.sms || ac.tg), mail: !!env.RESEND_API_KEY, to: mailTo(env) }); }
     return J(await quoteDigest(env, Date.now(), true));
   }
   if (p === "/api/admin/quotes") { // 즉시 견적 기록 (최근 순)
@@ -1123,7 +1123,7 @@ function quoteGroups(rows) {
 }
 async function quoteDigest(env, now = Date.now(), force = false) {
   const kv = store(env); if (!kv) return { ok: false, why: "kv" };
-  if (!env.RESEND_API_KEY) return { ok: false, why: "nokey" };
+  const ac = alertCfg(env); if (!(ac.sms || ac.tg) && !env.RESEND_API_KEY) return { ok: false, why: "nokey" };
   const K = new Date(now + 9 * 3600e3), day = K.toISOString().slice(0, 10);
   if (!force && (K.getUTCHours() < 8 || (await kv.get("qdig:" + day)))) return { ok: true, skip: true };
   const dOf = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10), y = new Date(now + 9 * 3600e3 - 864e5).toISOString().slice(0, 10);
@@ -1149,8 +1149,12 @@ async function quoteDigest(env, now = Date.now(), force = false) {
 ${gs.length ? `<table style="border-collapse:collapse;width:100%;font-size:13px"><tr><th ${th}>시각</th><th ${th}>파일 · 크기</th><th ${th}>수량</th><th ${th}>소재 수</th><th ${th}>가장 싼 견적</th><th ${th}>가장 비싼 견적</th><th ${th}>연락처</th><th ${th}>페이지</th></tr>${body}</table>` : "<p>기록이 없습니다.</p>"}
 <p style="margin:16px 0 0;font-size:12px;color:#777">연락처를 남긴 손님은 관리자 &gt; 문의함에서 보실 수 있어요(이 메일에는 연락처를 넣지 않습니다). 소재별 자세한 기록: 관리자 &gt; 즉시 견적 &gt; 즉시 견적 기록.<br>가격은 손님 화면에 계산된 금액이에요. 연락처를 안 남긴 손님은 누구인지 알 수 없습니다.</p>
 <p style="margin:8px 0 0"><a href="https://ur-team.com/admin/">관리자 열기</a></p></div>`;
-  const r = await mailSend(env, `[유어팀] 즉시 견적 ${label} ${gs.length}건 · 연락처 ${nLead}건`, html);
-  return { ...r, n: gs.length, lead: nLead, label };
+  // 사용자 결정(2026-12-14 '1번'): 지금 쓰는 사장님 알림(텔레그램 · 문자)으로 보낸다. 메일 열쇠가 있으면 메일도 같이.
+  const line = (g) => `${new Date(g.at + 9 * 3600e3).toISOString().slice(11, 16)} ${String(g.name || "이름 없음").slice(0, 24)}${g.size ? " " + g.size.replace(/ /g, "") : ""} ${g.qty}개 ${g.min ? won0(g.min.krw) + "원~" : "가격 없음"}${g.lead ? " [연락처 남김]" : ""}`;
+  const text = `즉시 견적 ${label}: ${gs.length}건, 연락처 남김 ${nLead}건\n` + gs.slice(0, 15).map(line).join("\n") + (gs.length > 15 ? `\n외 ${gs.length - 15}건` : "") + "\n자세히: 관리자 > 즉시 견적 > 즉시 견적 기록";
+  const sent = (ac.sms || ac.tg) ? (await ownerAlert(env, text, 1500).catch(() => [])).some(Boolean) : false;
+  const r = env.RESEND_API_KEY ? await mailSend(env, `[유어팀] 즉시 견적 ${label} ${gs.length}건 · 연락처 ${nLead}건`, html) : { ok: false, why: "nokey" };
+  return { ok: sent || r.ok, alert: sent, mail: r.ok, n: gs.length, lead: nLead, label };
 }
 async function ownerAlert(env, text, max = 300) { // max: 긴 보고(주간 · 월간)는 더 길게
   const c = alertCfg(env), msg = "[유어팀] " + String(text).replace(/[ \t]+/g, " ").replace(max > 300 ? /\n{3,}/g : /\s+/g, max > 300 ? "\n\n" : " ").slice(0, max), out = [];

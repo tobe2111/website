@@ -504,7 +504,7 @@ section[data-panel="shop"] .tbl input[type=number]{text-align:right}
     <p class="muted" id="qfFx" style="margin-top:8px"></p>
   </div>
   <div class="card"><h2>즉시 견적 기록</h2><p class="muted">고객이 제휴 생산 소재 가격을 본 기록입니다(최근 200건, 180일 보관). 원가(USD)는 이 화면에서만 보입니다.</p>
-    <div class="row" style="margin-bottom:10px"><button class="btn" type="button" id="qlog">불러오기</button> <button class="btn" type="button" id="qdig">아침 요약 메일 지금 보내 보기</button> <span class="muted" id="qdigMsg"></span></div>
+    <div class="row" style="margin-bottom:10px"><button class="btn" type="button" id="qlog">불러오기</button> <button class="btn" type="button" id="qdig">아침 요약 지금 보내 보기</button> <span class="muted" id="qdigMsg"></span></div>
     <div class="scroll"><table><thead><tr><th>시각</th><th>모델</th><th>소재</th><th class="n">수량</th><th class="n">원가+배송 (USD)</th><th class="n">환율</th><th class="n">견적 (원)</th><th>페이지</th></tr></thead><tbody id="qrows"></tbody></table></div>
   </div>
   <div class="card" id="pcbCard"><h2>PCB · 부품 견적 (JLC)</h2>
@@ -1465,11 +1465,11 @@ $("#qlog").addEventListener("click", async () => {
   const t = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
   $("#qrows").innerHTML = (j.rows || []).map((r) => `<tr><td>${t(r.at)}</td><td>${esc(r.name)}</td><td>${esc(r.mat)}</td><td class="n">${r.qty}</td><td class="n">${(r.usd + r.ship).toFixed(2)}</td><td class="n">${won(r.fx)}</td><td class="n">${won(r.krw)}</td><td class="muted">${esc(r.page)}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">아직 기록이 없습니다.</td></tr>';
 });
-(async () => { try { const j = await (await fetch("/api/admin/qdigest", { credentials: "same-origin" })).json(); if (j.to) $("#qdigMsg").textContent = j.mail ? `매일 아침 8시 뒤 ${j.to} 로 어제 요약을 보냅니다.` : `메일 열쇠(RESEND_API_KEY)가 아직 없어 메일이 꺼져 있습니다. 받을 주소: ${j.to}`; } catch {} })();
+(async () => { try { const j = await (await fetch("/api/admin/qdigest", { credentials: "same-origin" })).json(); if (j.to) $("#qdigMsg").textContent = j.alert ? `매일 아침 8시 뒤 사장님 알림(텔레그램 · 문자)으로 어제 요약을 보냅니다.${j.mail ? " 메일도 같이 보냅니다." : ""}` : "사장님 알림(텔레그램 · 문자)이 설정되지 않아 요약이 꺼져 있습니다."; } catch {} })();
 $("#qdig").addEventListener("click", async () => {
   $("#qdigMsg").textContent = "보내는 중…";
   const j = await (await fetch("/api/admin/qdigest", { method: "POST", credentials: "same-origin" })).json().catch(() => ({}));
-  $("#qdigMsg").textContent = j.ok ? `보냈습니다 — ${j.label} ${j.n}건 · 연락처 ${j.lead}건. 메일함(스팸함 포함)을 확인해 주세요.` : j.why === "nokey" ? "메일 열쇠(RESEND_API_KEY)가 아직 없습니다." : `보내지 못했습니다 (${j.why || "오류"}${j.msg ? " · " + j.msg : ""})`;
+  $("#qdigMsg").textContent = j.ok ? `보냈습니다 — ${j.label} ${j.n}건, 연락처 ${j.lead}건.${j.alert ? " 사장님 알림을 확인해 주세요." : ""}${j.mail ? " 메일도 보냈습니다." : ""}` : j.why === "nokey" ? "사장님 알림(텔레그램 · 문자)이 설정되지 않았습니다." : `보내지 못했습니다 (${j.why || "알림 실패"})`;
 });
 $("#jord").addEventListener("click", async () => {
   $("#jordMsg").textContent = "불러오는 중…";
