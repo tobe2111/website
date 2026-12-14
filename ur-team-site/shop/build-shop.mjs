@@ -179,7 +179,7 @@ ${tr && LIFE["t-rex-roaring"] ? `<section class="axa-row axw"><div class="axa-ro
 ${row("velociraptor", by("velociraptor")?.name || "벨로키랍토르", "길이 25 cm, 노트북 옆에 딱 맞는 크기", [1, 2, 3])}
 ${row("quetzalcoatlus", by("quetzalcoatlus")?.name || "케찰코아틀루스", "서 있는 높이 40 cm, 하늘을 날던 가장 큰 익룡", [1, 2, 3])}
 ${row("brachiosaurus-quadruped", by("brachiosaurus-quadruped")?.name || "브라키오사우루스", "높이 57 cm", [1, 2])}
-${row("spinosaurus", by("spinosaurus")?.name || "스피노사우루스", "길이 58 cm, 등에 솟은 커다란 돛", [1, 2, 3])}
+${row("spinosaurus", by("spinosaurus")?.name || "스피노사우루스", "길이 약 70 cm, 등에 솟은 커다란 돛", [1, 2, 3])}
 ${(() => { const p = by("brachiosaurus-rearing"), xs = [1, 2, 3, 4].map((n) => L("brachiosaurus-rearing", n)).filter(Boolean); return p && xs.length ? `<section class="axa-row axw axa-row--tall"><div class="axa-row__h"><h2>어디에 두어도 어울려요</h2><p>${esc(p.name)}</p><a href="/shop${aUrl(p)}">자세히 보기 ›</a></div>
 <div class="axa-row__g" style="--n:${xs.length}">${xs.map((x) => `<a href="/shop${aUrl(p)}" class="axa-ph">${im(x)}</a>`).join("")}</div></section>` : ""; })()}`;
   }
