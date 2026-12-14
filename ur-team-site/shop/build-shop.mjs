@@ -458,7 +458,7 @@ ${reviewSec(p.sku)}`,
 <div class="hc__txt"><p class="hc__b">${esc(BRAND[b.k].ko)}</p><h3>${esc(p.name)}</h3><p class="hc__price" data-price="${p.sku}"${isA && aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}></p></div></a></li>`; };
   const quick = [
     ["화석 골격 키트", "/shop/adeuk/#collection", tx.photos[0].f + "-640.webp"],
-    ["140% 큰 판", "/shop/adeuk/#collection", (A.find((p) => p.big) || tx).photos[0].f + "-640.webp"],
+    ["140% 큰 판", "/shop/adeuk/#collection", (A.find((p) => !p.big && p.sku !== tx.sku && p.ready && A.some((q) => q.big && q.pair === p.slug)) || tx).photos[0].f + "-640.webp"], // 첫 화면에는 140% 사진을 쓰지 않는다(목록 담당 규칙) — 큰 판이 있는 키트의 기본판 사진
     ["온등 조명", "/shop/ondeung/#s-S", oCardPic(oBy("S28") || oS[0])],
     ["유물 · 조각 등", "/shop/ondeung/#s-H", oCardPic(oBy("H07") || oH[0])],
     ["청자 · 백자", "/shop/ondeung/#collection", oCardPic(oBy("H02") || oH[0])],
