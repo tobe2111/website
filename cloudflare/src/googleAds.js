@@ -107,7 +107,7 @@ export async function accessToken(env, opts = {}) {
   const f = opts.fetchImpl || fetch;
   const key = str(env.GOOGLE_ADS_REFRESH_TOKEN);
   const hit = tokenCache.get(key);
-  if (hit && Date.now() < hit.until) return hit.token;
+  if (hit && Date.now() < hit.until && !opts.fresh) return hit.token;
   const body = new URLSearchParams({ grant_type: "refresh_token", client_id: str(env.GOOGLE_ADS_CLIENT_ID),
     client_secret: str(env.GOOGLE_ADS_CLIENT_SECRET), refresh_token: key });
   const res = await send(f, TOKEN_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: body.toString() });
@@ -448,4 +448,102 @@ export async function handleGadsApi({ env, db, path, method, request, readJson, 
     return jres({ ok: true });
   }
   return null;
+}
+
+// ---------- 연결 확인 (운영사 콘솔 [연결 확인] 버튼) ----------
+// 로그인 → 이 로그인으로 볼 수 있는 계정 → 관리자 계정 아래 광고주 목록. 아무것도 바꾸지 않는다.
+// 광고주 목록은 화면에서 체크 한 번으로 '계정 추가' 칸을 채우는 데 쓴다(번호를 손으로 치다 틀리지 않게).
+export async function checkConnection(env, db, opts = {}) {
+  const steps = [], children = [];
+  const miss = missingKeys(env);
+  if (miss.length) return { ok: false, steps: [{ ok: false, text: `열쇠가 없습니다: ${miss.join(", ")}. 설정 · 보안 → 열쇠 칸에 넣어 주세요.` }], children };
+  try {
+    await accessToken(env, { ...opts, fresh: true });
+    steps.push({ ok: true, text: "구글 로그인(갱신 토큰) 정상" });
+  } catch (e) {
+    steps.push({ ok: false, text: `구글 로그인 실패: ${hintOf(e)}` });
+    return { ok: false, steps, children };
+  }
+  try {
+    const r = await gadsCall(env, "GET", "customers:listAccessibleCustomers", null, opts);
+    steps.push({ ok: true, text: `이 로그인으로 바로 볼 수 있는 계정 ${(r.resourceNames || []).length}개` });
+  } catch (e) {
+    steps.push({ ok: false, text: `계정 목록을 읽지 못했습니다: ${hintOf(e)}` });
+    return { ok: false, steps, children };
+  }
+  const login = digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID);
+  if (!login) {
+    steps.push({ ok: false, text: "관리자 계정 번호가 없습니다. 열쇠 칸에 넣으면 연결된 광고주 목록을 여기서 고를 수 있습니다." });
+    return { ok: false, steps, children };
+  }
+  try {
+    const rows = await gaql(env, login, `SELECT customer_client.id, customer_client.descriptive_name, customer_client.manager,
+      customer_client.test_account, customer_client.status FROM customer_client WHERE customer_client.level = 1`, opts);
+    const have = new Set((await listAccounts(db)).map((a) => digits(a.customer_id)));
+    for (const r of rows) {
+      const c = r.customerClient || {};
+      if (c.manager || !idOk(c.id) || digits(c.id).length !== 10) continue;
+      children.push({ id: digits(c.id), dashed: dashed(c.id), name: str(c.descriptiveName).slice(0, 100), test: !!c.testAccount,
+        enabled: !c.status || c.status === "ENABLED", registered: have.has(digits(c.id)) });
+    }
+    const tests = children.filter((c) => c.test).length;
+    steps.push({ ok: true, text: `관리자 계정 아래 광고 계정 ${children.length}개` + (tests ? ` (테스트 계정 ${tests}개)` : "") });
+  } catch (e) {
+    steps.push({ ok: false, text: `관리자 계정 아래 광고주 목록을 읽지 못했습니다: ${hintOf(e)}` });
+    return { ok: false, steps, children };
+  }
+  return { ok: true, steps, children };
+}
+
+// ---------- 매일 아침 분석이 멈추면 알림 ----------
+// 갱신 토큰은 구글 비밀번호를 바꾸거나 권한을 거두면 조용히 끊긴다. 그러면 7:40 분석이 실패해도 아무도 모른다.
+// 하루 한 번(09:30 KST 뒤), 분석 대상 계정이 있을 때만: 로그인을 직접 시험하고, 오늘 리포트가 안 온 계정을 센다.
+// 문제가 있으면 운영사(최고 관리자) 메일로 알리고, 구글 광고 화면 맨 위에도 띄운다(gadsPages.js).
+export const GADS_WATCH_KEY = "gads_watch";
+const WATCH_AT = 9 * 60 + 30;          // 09:30 KST, 07:40 자동 실행이 끝나고도 넉넉히
+const STALE_HOURS = 30;
+export async function watchGads(env, now = Date.now(), send = null, opts = {}) {
+  const db = env.DB;
+  const t = new Date(now + 9 * 3600 * 1000), today = t.toISOString().slice(0, 10);
+  if (t.getUTCHours() * 60 + t.getUTCMinutes() < WATCH_AT) return { skipped: "early" };
+  let prev = null;
+  try { prev = JSON.parse((await D.getSetting(db, GADS_WATCH_KEY)) || "null"); } catch {}
+  if (prev && prev.date === today) return { skipped: "done" };
+  const accounts = (await listAccounts(db)).filter((a) => a.managed);
+  const out = { date: today, at: new Date(now).toISOString(), accounts: accounts.length, problems: [] };
+  if (accounts.length) {
+    const { withStoredKeys } = await import("./keys.js");
+    const env2 = await withStoredKeys(env, db, db).catch(() => env);
+    if (!googleAdsReady(env2)) out.problems.push(`구글 열쇠가 없어 매일 아침 분석이 멈춰 있습니다 (${missingKeys(env2).join(", ")}). 설정 · 보안 → 열쇠 칸을 확인해 주세요.`);
+    else {
+      try { await accessToken(env2, { ...opts, fresh: true }); }
+      catch (e) { out.problems.push(`구글 연결이 끊겼습니다: ${hintOf(e)}`); }
+    }
+    const stale = [];
+    for (const a of accounts) {
+      const added = Date.parse(String(a.created_at || "").replace(" ", "T") + "Z");
+      if (Number.isFinite(added) && now - added < STALE_HOURS * 3600 * 1000) continue;   // 어제 넣은 계정은 내일부터
+      const rep = await getReport(db, a.customer_id);
+      const gen = Date.parse((rep && rep.generatedAt) || "");
+      if (!Number.isFinite(gen) || now - gen > STALE_HOURS * 3600 * 1000) stale.push(a.name || dashed(a.customer_id));
+    }
+    if (stale.length) out.problems.push(`오늘 아침 분석이 안 올라온 계정 ${stale.length}곳: ${stale.slice(0, 10).join(", ")}${stale.length > 10 ? " 외" : ""}. GitHub → Actions → 구글 광고 AI 리포트의 실행 기록을 확인해 주세요.`);
+  }
+  await D.setSetting(db, GADS_WATCH_KEY, JSON.stringify(out));
+  if (!out.problems.length) return out;
+  const { emailEnabled, sendEmail, mailShell } = await import("./email.js");
+  const { withStoredKeys } = await import("./keys.js");
+  const env3 = await withStoredKeys(env, db, db).catch(() => env);
+  if (!send && !emailEnabled(env3)) return { ...out, mailed: 0 };
+  const sender = send || ((m) => sendEmail(env3, m));
+  const ops = (await D.all(db, "SELECT email FROM users WHERE role='SUPERADMIN' AND email != ''")).map((u) => u.email).slice(0, 3);
+  const e = (x) => String(x || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
+  let mailed = 0;
+  for (const to of ops) {
+    const r = await sender({ to, subject: "[구글 광고] 오늘 아침 분석을 확인해 주세요",
+      html: mailShell("구글 광고 확인 필요", `${out.problems.map((p) => `<p>${e(p)}</p>`).join("")}
+        <p>운영사 콘솔 → 구글 광고에서 <b>연결 확인</b>을 누르면 어디가 막혔는지 바로 볼 수 있습니다. 고치면 내일 아침부터 정상으로 돕니다.</p>`, "유어팀 광고 리포트") }).catch(() => null);
+    if (r && r.sent) mailed++;
+  }
+  return { ...out, mailed };
 }

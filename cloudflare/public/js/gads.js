@@ -74,6 +74,75 @@
     });
   }
 
+  // [연결 확인] → 단계별 결과, 관리자 계정 아래 광고주 목록. [고르기]는 '계정 추가' 칸을 채우기만 한다(저장은 사람이).
+  function pick(c) {
+    var box = document.getElementById("gads-add");
+    if (!box) return;
+    box.open = true;
+    var id = box.querySelector('input[name="customer_id"]');
+    var name = box.querySelector('input[name="name"]');
+    if (id) id.value = c.dashed;
+    if (name && !name.value) name.value = c.name || "";
+    var margin = box.querySelector('input[name="margin"]');
+    box.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (margin) margin.focus();
+  }
+
+  function showCheck(out, r) {
+    while (out.firstChild) out.removeChild(out.firstChild);
+    if (r.error) { out.appendChild(el("p", "ads-small ads-err", r.error)); return; }
+    var ul = el("ul");
+    (r.steps || []).forEach(function (s) {
+      ul.appendChild(el("li", "ads-small " + (s.ok ? "gads-ok" : "ads-err"), (s.ok ? "✓ " : "✕ ") + s.text));
+    });
+    out.appendChild(ul);
+    var kids = r.children || [];
+    if (!kids.length) return;
+    var table = el("table", "table gads-pick");
+    var head = el("tr");
+    ["광고 계정", "이름", "상태", ""].forEach(function (h) { head.appendChild(el("th", null, h)); });
+    var thead = el("thead"); thead.appendChild(head); table.appendChild(thead);
+    var tb = el("tbody");
+    kids.forEach(function (c) {
+      var tr = el("tr");
+      tr.appendChild(el("td", null, c.dashed));
+      tr.appendChild(el("td", null, c.name || "-"));
+      tr.appendChild(el("td", "ads-small", (c.test ? "테스트 계정 · " : "") + (c.enabled ? "사용 중" : "사용 중지")));
+      var cell = el("td");
+      if (c.registered) cell.appendChild(el("span", "badge badge-ok", "등록됨"));
+      else {
+        var b = el("button", "btn btn-ghost btn-xs", "고르기");
+        b.type = "button";
+        b.addEventListener("click", function () { pick(c); });
+        cell.appendChild(b);
+      }
+      tr.appendChild(cell);
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb);
+    out.appendChild(table);
+  }
+
+  var checkBtn = document.querySelector("[data-gads-check]");
+  var checkOut = document.querySelector("[data-gads-check-out]");
+  if (checkBtn && checkOut) {
+    checkBtn.addEventListener("click", function () {
+      checkBtn.disabled = true;
+      checkBtn.textContent = "구글에 확인하는 중…";
+      var body = new URLSearchParams();
+      body.set("_csrf", csrf);
+      fetch("/super/gads/check", { method: "POST", credentials: "same-origin",
+        headers: { "content-type": "application/x-www-form-urlencoded" }, body: body.toString() })
+        .then(function (r) { return r.json().catch(function () { return { error: "응답을 읽지 못했습니다 (" + r.status + ")" }; }); },
+          function () { return { error: "인터넷 연결을 확인해 주세요." }; })
+        .then(function (r) {
+          showCheck(checkOut, r);
+          checkBtn.disabled = false;
+          checkBtn.textContent = "다시 확인";
+        });
+    });
+  }
+
   document.querySelectorAll("[data-gads-table]").forEach(function (table) {
     var cid = table.getAttribute("data-cid");
     table.addEventListener("click", function (e) {

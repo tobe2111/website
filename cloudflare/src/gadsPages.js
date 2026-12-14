@@ -139,13 +139,22 @@ export async function superGads(ctx) {
           <input type="hidden" name="_csrf" value="${esc(csrf)}" /><button class="btn btn-ghost btn-xs">목록에서 빼기</button></form></details>
     </section>`);
   }
-  const keyPanel = `<section class="panel"><h2 class="panel-title">구글 연결 <span class="badge ${missing.length ? "badge-muted" : "badge-ok"}">${missing.length ? "열쇠 없음" : "열쇠 있음"}</span></h2>
+  let watch = null;
+  try { watch = JSON.parse((await D.getSetting(db, G.GADS_WATCH_KEY)) || "null"); } catch {}
+  const alarm = watch && Array.isArray(watch.problems) && watch.problems.length && Date.now() - Date.parse(watch.at || "") < 2 * 86400000
+    ? `<section class="panel ads-alarm" role="alert"><h2 class="panel-title">확인이 필요합니다 <span class="badge badge-muted">${esc(stamp(watch.at))} 점검</span></h2>
+      ${watch.problems.map((p) => `<p class="ads-small">${esc(p)}</p>`).join("")}
+      <p class="panel-hint">아래 <b>연결 확인</b>을 누르면 어디가 막혔는지 바로 볼 수 있습니다.</p></section>` : "";
+  const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">구글 연결 <span class="badge ${missing.length ? "badge-muted" : "badge-ok"}">${missing.length ? "열쇠 없음" : "열쇠 있음"}</span></h2>
     ${missing.length ? `<p class="panel-hint">적용 버튼을 쓰려면 <a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 구글 열쇠를 넣어 주세요: ${missing.map((k) => `<code>${esc(k)}</code>`).join(" ")}.
       관리자 계정 번호(<code>GOOGLE_ADS_LOGIN_CUSTOMER_ID</code>)도 함께 넣습니다. 개발자 토큰은 구글이 없앤 값이라 비워 둡니다. 받는 방법은 revate 저장소 <code>googleads/README.md</code> 에 있습니다.</p>`
       : `<p class="panel-hint">열쇠가 있습니다. 구글 클라우드 프로젝트가 아직 <b>테스트</b> 단계면 테스트 계정만 바뀝니다. 실제 계정은 'Explorer' 이상이 필요합니다.</p>`}
+    <div class="ads-row"><button type="button" class="btn btn-ghost btn-sm" data-gads-check>연결 확인</button>
+      <span class="ads-small ads-muted">구글에 로그인해 보고, 관리자 계정에 연결된 광고주 목록을 불러옵니다. 아무것도 바꾸지 않습니다.</span></div>
+    <div data-gads-check-out aria-live="polite"></div>
   </section>`;
-  const addPanel = `<details class="panel panel-fold"${accounts.length ? "" : " open"}><summary class="panel-title">구글 계정 추가</summary>
-    <p class="panel-hint">대행사 관리자 계정(MCC)에 연결된 광고 계정의 <b>고객 ID</b>를 넣습니다. 다음 아침 자동 실행부터 분석해 제안을 올립니다.</p>
+  const addPanel = `<details class="panel panel-fold" id="gads-add"${accounts.length ? "" : " open"}><summary class="panel-title">구글 계정 추가</summary>
+    <p class="panel-hint">대행사 관리자 계정(MCC)에 연결된 광고 계정의 <b>고객 ID</b>를 넣습니다. 위 <b>연결 확인</b>을 누르면 목록에서 골라 채울 수 있습니다. 다음 아침 자동 실행부터 분석해 제안을 올립니다.</p>
     ${settingsForm(null, csrf)}</details>`;
   const body = `<section class="dash dash-shell ads"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">구글 광고</h1>
@@ -190,6 +199,15 @@ export async function superGadsDelete(ctx) {
   await G.deleteAccount(ctx.db, a.customer_id);
   await audit(ctx, "구글광고계정삭제", `고객 ID ${G.dashed(a.customer_id)}`);
   return back(HERE, "목록에서 뺐습니다.");
+}
+
+// [연결 확인]: 로그인 · 계정 목록 · 관리자 계정 아래 광고주 (JSON). 읽기만 한다.
+export async function superGadsCheck(ctx) {
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  const { withStoredKeys } = await import("./keys.js");
+  const env = await withStoredKeys(ctx.env, ctx.db, ctx.db);
+  const r = await G.checkConnection(env, ctx.db).catch((e) => ({ ok: false, steps: [{ ok: false, text: G.hintOf(e) }], children: [] }));
+  return json(r, 200, NOSTORE);
 }
 
 // 미리보기(preview=1) · 적용. 화면의 작은 스크립트(gads.js)가 부르고, 결과(JSON)로 그 줄을 바꾼다.
