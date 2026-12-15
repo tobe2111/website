@@ -152,7 +152,12 @@ export async function superMeta(ctx) {
         <form method="post" action="${HERE}/account/${esc(a.account_id)}/delete" class="inline-form" data-confirm="이 메타 계정을 목록에서 뺄까요? 리포트도 지웁니다 (바꾼 기록은 남김).">${hidden(csrf)}<button class="btn btn-ghost btn-xs">목록에서 빼기</button></form></details>
     </section>`);
   }
-  const keyPanel = `<section class="panel"><h2 class="panel-title">메타 연결 <span class="badge ${missing.length ? "badge-muted" : "badge-ok"}">${missing.length ? "토큰 없음" : "토큰 있음"}</span></h2>
+  let watch = null;
+  try { watch = JSON.parse((await D.getSetting(db, M.META_WATCH_KEY)) || "null"); } catch {}
+  const alarm = watch && Array.isArray(watch.problems) && watch.problems.length && Date.now() - Date.parse(watch.at || "") < 2 * 86400000
+    ? `<section class="panel ads-alarm" role="alert"><h2 class="panel-title">확인이 필요합니다 <span class="badge badge-muted">${esc(kstStamp(watch.at, { year: false }))} 점검</span></h2>
+      ${watch.problems.map((p) => `<p class="ads-small">${esc(p)}</p>`).join("")}</section>` : "";
+  const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">메타 연결 <span class="badge ${missing.length ? "badge-muted" : "badge-ok"}">${missing.length ? "토큰 없음" : "토큰 있음"}</span></h2>
     <p class="panel-hint">${missing.length ? `미리보기 · 적용을 쓰려면 <a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 <code>META_ACCESS_TOKEN</code>(시스템 사용자 토큰, ads_management 권한)을 넣어 주세요. 앱 시크릿(<code>META_APP_SECRET</code>)도 넣으면 더 안전합니다.`
       : "토큰이 있습니다. 메타 앱이 아직 '개발' 단계거나 광고 관리 권한 검수 전이면, 앱을 만든 사람이 관리하는 광고 계정만 바뀝니다."}</p></section>`;
   const addPanel = `<details class="panel panel-fold"${accounts.length ? "" : " open"}><summary class="panel-title">메타 계정 추가</summary>

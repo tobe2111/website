@@ -206,3 +206,36 @@ test("적용 효과: 자동 실행이 반영 기록을 읽고, 잰 결과를 올
   assert.ok(!/—/.test(page.replace(/<script[\s\S]*?<\/script>/g, "")));
   assert.match(msgOf(await post("/super/meta/account/7654321/delete", {})), /뺐습니다/);
 });
+
+test("메타 아침 분석 지킴이: 09:30 전엔 쉼 · 하루 한 번 · 토큰 끊김과 리포트 안 온 계정 · 화면 맨 위", async () => {
+  const { getSetting, setSetting } = await import("../src/db.js");
+  assert.doesNotMatch(msgOf(await post("/super/meta/account", { account_id: "act_7654321", name: "지킴가게", margin: "30", managed: "1" })), /err=1/);
+  await env.DB.prepare("UPDATE meta_accounts SET created_at='2026-01-01 00:00:00'").run();
+  await setSetting(env.DB, M.META_WATCH_KEY, "");
+  const day = "2026-12-15";
+  assert.equal((await M.watchMeta(env, Date.parse(`${day}T00:10:00Z`))).skipped, "early");
+  const mails = []; const send = async (m) => { mails.push(m); return { sent: true }; };
+  // 토큰 없음 + 리포트 없음
+  const r = await M.watchMeta(env, Date.parse(`${day}T01:00:00Z`), send);
+  assert.equal(r.problems.length, 2);
+  assert.match(r.problems[0], /토큰이 없어/);
+  assert.match(r.problems[1], /안 올라온 계정 1곳: 지킴가게/);
+  assert.match(mails[0].subject, /메타 광고/);
+  assert.equal((await M.watchMeta(env, Date.parse(`${day}T03:00:00Z`), send)).skipped, "done");
+  const page = await (await f("/super/meta", { headers: { cookie: jar } })).text();
+  assert.match(page, /확인이 필요합니다/);
+  // 다음 날: 토큰이 만료됐으면 끊김으로, 리포트가 왔으면 그 줄은 없음
+  const env2 = { ...env, META_ACCESS_TOKEN: "EAAB" + "x".repeat(60) };
+  await M.saveReport(env.DB, "7654321", { ...REPORT(), generatedAt: "2026-12-16T00:00:00Z" });
+  const expired = async () => new Response(JSON.stringify({ error: { code: 190, message: "expired" } }), { status: 400 });
+  const r2 = await M.watchMeta(env2, Date.parse("2026-12-16T01:00:00Z"), send, { fetchImpl: expired });
+  assert.equal(r2.problems.length, 1);
+  assert.match(r2.problems[0], /끊겼습니다: 메타 토큰이 만료/);
+  const okf = async () => new Response(JSON.stringify({ id: "1" }), { status: 200 });
+  await M.saveReport(env.DB, "7654321", { ...REPORT(), generatedAt: "2026-12-17T00:00:00Z" });
+  const n = mails.length;
+  const r3 = await M.watchMeta(env2, Date.parse("2026-12-17T01:00:00Z"), send, { fetchImpl: okf });
+  assert.equal(r3.problems.length, 0);
+  assert.equal(mails.length, n, "문제 없으면 메일 없음");
+  assert.ok(JSON.parse(await getSetting(env.DB, M.META_WATCH_KEY)).problems.length === 0);
+});
