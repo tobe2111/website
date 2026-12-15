@@ -814,3 +814,6 @@
 }
 .ads .ads-bulk-list{padding-left:1.2em;line-height:1.7;margin:10px 0 14px}
 .ads .ads-bulk-list li{margin-bottom:6px}
+.ads .ch-todo ul{margin:6px 0 0;padding-left:1.2em;line-height:1.75}
+.ads .ch-todo li{margin-bottom:6px}
+.ads .ch-todo a{color:inherit;text-decoration:underline;text-underline-offset:3px}

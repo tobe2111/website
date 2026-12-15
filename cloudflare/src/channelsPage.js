@@ -24,7 +24,9 @@ function cellOf(rep, link) {
   if (!rep || !rep.totals) return null;
   const t = rep.totals, prof = rep.mode === "profit";
   return { cost: Number(t.cost) || 0, sales: Number(t.sales) || 0, profit: prof ? Number(t.profit) || 0 : null,
-    at: rep.generatedAt || "", days: Number((rep.period || {}).days) || 0, link };
+    at: rep.generatedAt || "", days: Number((rep.period || {}).days) || 0, link,
+    // 승인해 바꾼 뒤 나빠진 변경 (되돌린 것은 다음 리포트에서 빠진다)
+    worse: (Array.isArray(rep.effects) ? rep.effects : []).filter((e) => e && e.verdict === "나빠짐").length };
 }
 
 // 광고주별 줄 만들기 (테스트에서도 부른다)
@@ -84,6 +86,7 @@ export async function channelRows(db, now = Date.now()) {
     // 남은 돈 합계는 모든 칸이 이익을 계산했을 때만 (일부만 더하면 실제보다 좋아 보인다)
     r.profit = cells.every((c) => c.profit != null) ? cells.reduce((s, c) => s + c.profit, 0) : null;
     r.pending = ((r.google && r.google.pending) || 0) + ((r.meta && r.meta.pending) || 0);
+    r.worse = cells.reduce((s, c) => s + (c.worse || 0), 0);
     r.stale = cells.some((c) => c.at && now - Date.parse(c.at) > 3 * DAY);
   }
   rows.sort((x, y) => y.cost - x.cost);
@@ -95,7 +98,7 @@ function cellHtml(c, label = "") {
   if (!c) return `<td class="ads-muted ch-empty"${l}>-</td>`;
   const p = c.profit == null ? `<span class="ads-muted">이익 계산 전</span>`
     : `<span class="${c.profit < 0 ? "ch-loss" : "ch-gain"}">${won(c.profit)}</span>`;
-  return `<td${l}><a href="${esc(c.link)}">${won(c.cost)}</a><br><span class="ads-small">${p}${c.pending ? ` · 제안 ${c.pending}건` : ""}</span></td>`;
+  return `<td${l}><a href="${esc(c.link)}">${won(c.cost)}</a><br><span class="ads-small">${p}${c.pending ? ` · 제안 ${c.pending}건` : ""}${c.worse ? ` · <b class="ch-loss">나빠짐 ${c.worse}건</b>` : ""}</span></td>`;
 }
 
 // 같은 광고주의 구글 · 메타 계정을 네이버 고객에 묶는다 (모든 매체 한눈에서 한 줄로 합쳐 보이게).
@@ -122,6 +125,22 @@ export async function superChannelsLink(ctx) {
   await D.run(ctx.db, `UPDATE ads_clients SET ${col}=? WHERE customer_id=?`, value, c.customer_id);
   await D.logAudit(ctx.db, { associationId: null, userId: ctx.user && ctx.user.id, actorName: (ctx.user && ctx.user.name) || "", action: "ads.channel.link", detail: `${LINK_NAME[kind]} ${value} → 네이버 고객 ${c.customer_id}` }).catch(() => {});
   return back("/super/channels", `${acct.name || value} 를 ${c.name || c.customer_id} 에 묶었습니다. 이제 한 줄로 보입니다.`);
+}
+
+// 오늘 할 일: 표를 다 훑지 않아도 손댈 곳이 먼저 보이게. 급한 것(나빠진 변경)부터.
+const firstLink = (r) => { const c = [r.google, r.meta, r.naver].find((x) => x && (x.worse || x.pending)) || r.naver || r.google || r.meta; return c ? c.link : "/super/channels"; };
+export function todoItems(rows) {
+  const names = (list) => list.slice(0, 4).map((r) => `<a href="${esc(firstLink(r))}">${esc(r.name)}</a>`).join(", ") + (list.length > 4 ? ` 외 ${list.length - 4}곳` : "");
+  const out = [];
+  const worse = rows.filter((r) => r.worse);
+  if (worse.length) out.push(`<b>되돌릴지 볼 변경 ${worse.reduce((s, r) => s + r.worse, 0)}건</b>: 승인해 바꾼 뒤 나빠졌습니다. ${names(worse)}`);
+  const pend = rows.filter((r) => r.pending);
+  if (pend.length) out.push(`<b>승인 기다리는 제안 ${pend.reduce((s, r) => s + r.pending, 0)}건</b>: ${names(pend)}`);
+  const loss = rows.filter((r) => r.profit != null && r.profit < 0);
+  if (loss.length) out.push(`<b>광고로 손해 보는 광고주 ${loss.length}곳</b>: ${names(loss)}`);
+  const stale = rows.filter((r) => r.stale);
+  if (stale.length) out.push(`<b>분석이 사흘 넘게 멈춘 광고주 ${stale.length}곳</b>: 자동 실행을 확인해 주세요. ${names(stale)}`);
+  return out;
 }
 
 const hiddenCsrf = (csrf) => `<input type="hidden" name="_csrf" value="${esc(csrf)}" />`;
@@ -170,6 +189,8 @@ export async function superChannels(ctx) {
         <div class="kpi"><span class="kpi-k">전체 광고 수익률</span><b class="kpi-v">${cost ? pct(sales / cost) : "-"}</b></div>
         <div class="kpi"><span class="kpi-k">손해 보는 광고주 · 검토 대기 제안</span><b class="kpi-v">${losing}곳 · ${pending}건</b></div>
       </div></section>
+      ${(() => { const t = todoItems(rows); return t.length ? `<section class="panel ch-todo"><h2 class="panel-title">오늘 할 일</h2><ul>${t.map((x) => `<li>${x}</li>`).join("")}</ul></section>`
+        : rows.length ? `<p class="honest-line">지금 손댈 곳이 없습니다: 나빠진 변경 · 승인 대기 제안 · 손해 보는 광고주가 없습니다.</p>` : ""; })()}
       <section class="panel">${table}</section>
       <p class="honest-line">기간은 매체마다 가장 최근 분석(보통 지난 28일) 기준이라 날짜가 조금씩 다를 수 있습니다.
         '남은 돈'은 원가 · 광고비를 뺀 값이고, 한 매체라도 이익을 계산하지 못했으면 합계를 비워 둡니다. 같은 손님이 두 매체를 거쳐 사면 양쪽 매출에 함께 잡힐 수 있습니다.</p>
