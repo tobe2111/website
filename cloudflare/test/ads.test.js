@@ -1324,6 +1324,25 @@ test("자동 실행 깨우기: 키가 있으면 '지금 실행' · 아침 리포
   assert.equal(JSON.parse(await D.getSetting(db2, KICK_KEY)).lastError.status, 403);
 });
 
+test("받아 준 아침 실행이 90분 지나도 한 번도 오지 않으면(시작하자마자 죽음) 한 번 더 시작", async () => {
+  const { kickAds } = await import("../src/adsKick.js");
+  const db = makeEnv().DB;
+  const calls = [];
+  const fx = async (u, init) => { calls.push(JSON.parse(init.body)); return { ok: true, status: 204 }; };
+  const at = (kstIso) => Date.parse(kstIso + "+09:00");
+  const env2 = { DB: db, GITHUB_ACTIONS_TOKEN: "github_pat_" + "a".repeat(40) };
+  assert.ok((await kickAds(env2, at("2026-12-15T08:00:00"), fx)).done.includes("daily"));
+  assert.ok(!(await kickAds(env2, at("2026-12-15T09:10:00"), fx)).done.includes("daily"));   // 70분: 줄이 밀린 것일 수 있어 기다림
+  assert.ok((await kickAds(env2, at("2026-12-15T09:31:00"), fx)).done.includes("daily"));    // 91분: 한 번 더
+  assert.ok(!(await kickAds(env2, at("2026-12-15T11:31:00"), fx)).done.includes("daily"));   // 최대 2번
+  // 실행이 다녀갔으면 다시 시작하지 않음
+  const db2 = makeEnv().DB;
+  const env3 = { DB: db2, GITHUB_ACTIONS_TOKEN: env2.GITHUB_ACTIONS_TOKEN };
+  await kickAds(env3, at("2026-12-15T08:00:00"), fx);
+  await D.setSetting(db2, A.SEND_LAST_KEY, new Date(at("2026-12-15T08:05:00")).toISOString());
+  assert.ok(!(await kickAds(env3, at("2026-12-15T09:40:00"), fx)).done.includes("daily"));
+});
+
 test("아침 실행 뒤 리포트를 못 받은 고객만 한 번 다시 돌림 (1시간 뒤 · 하루 한 번)", async () => {
   const { kickAds } = await import("../src/adsKick.js");
   const db = makeEnv().DB;
