@@ -970,42 +970,51 @@
     return box;
   }
   function gateBox(list, qty) {
-    const ok = list.filter((r) => r.krw > 0).sort((a, b) => a.krw - b.krw), min = ok[0];
+    const ok = list.filter((r) => r.krw > 0).sort((a, b) => a.krw - b.krw), min = ok[0], max = ok[ok.length - 1];
     const box = d.createElement("div"); box.className = "tl__gate";
     box.innerHTML = `<p class="tl__gate-k">이 모델 예상 견적</p><p class="tl__gate-p"><b></b><span></span></p>
       <div class="tl__gate-cols"><ul class="tl__gate-why"></ul>
-      <form class="tl__gate-f" novalidate><p class="tl__gate-h">연락처를 남겨 주시면 담당자가 직접 연락드려 전체 견적을 안내해 드려요</p>
-        <label>휴대폰<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="010-0000-0000" required></label>
+      <form class="tl__gate-f" novalidate><p class="tl__gate-h">소재별 상세 견적서를 받아 보세요</p>
+        <fieldset class="tl__gate-via"><legend>어디로 받을까요?</legend>
+          <label><input type="radio" name="via" value="kakao" checked><span>카카오톡</span></label>
+          <label><input type="radio" name="via" value="sms"><span>문자, 전화</span></label>
+          <label><input type="radio" name="via" value="email"><span>이메일</span></label></fieldset>
+        <label class="tl__gate-ph">휴대폰<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="010-0000-0000"></label>
+        <label class="tl__gate-em" hidden>이메일<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="name@example.com"></label>
         <label>이름 (선택)<input name="name" maxlength="40" autocomplete="name"></label>
         <label>어디에 쓰실 건가요? (선택)<input name="use" maxlength="80" placeholder="예) 전시용 모형, 끼워 맞추는 부품, 야외용"></label>
         <label class="tl__gate-ag"><input type="checkbox" name="agree"><span>견적 안내와 상담 연락을 위한 개인정보 수집, 이용에 동의합니다 (<a href="/privacy/" target="_blank">개인정보처리방침</a>)</span></label>
         <p class="tl__gate-msg" role="status" aria-live="polite"></p>
-        <button type="submit" class="btn btn--blue btn--lg">견적 상담 요청</button>
-        <a class="btn btn--ghost tl__gate-kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1.1.1 1.6.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>카카오톡으로 견적 받기</a>
-        <small>연락처는 이 견적 안내와 상담에만 씁니다. 광고 문자는 보내지 않아요.</small></form></div>`;
-    box.querySelector(".tl__gate-p b").textContent = `${wonFmt(min.krw)}부터`;
+        <button type="submit" class="btn btn--blue btn--lg">무료로 상세 견적서 받기</button>
+        <a class="btn btn--ghost tl__gate-kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1.1.1 1.6.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>카톡 채팅으로 바로 묻기</a>
+        <small>연락처는 이 견적 안내와 상담에만 씁니다. 광고 메시지는 보내지 않아요.</small></form></div>`;
+    box.querySelector(".tl__gate-p b").textContent = max.krw > min.krw * 1.05 ? `${wonFmt(min.krw)} ~ ${wonFmt(max.krw)}` : `${wonFmt(min.krw)}부터`; // 범위를 숨기지 않는다 (자신 있고 투명하게)
     const nMat = (qcache.opts || []).filter((o) => o.ok).length || new Set(ok.filter((r) => !r.fast).map((r) => r.label)).size; // 견적 창 · 비교 카드가 같은 수를 보이게 (공장이 '만들 수 있다'고 한 소재 수)
     box.querySelector(".tl__gate-p span").textContent = ` · 가능한 소재 ${nMat}가지 확인${qty > 1 ? ` · ${qty}개 기준` : ""}`;
     const thanks = () => { const f0 = box.querySelector("form"); const t = d.createElement("div"); t.className = "tl__gate-f tl__gate-done"; t.setAttribute("role", "status");
-      t.innerHTML = "<p class=\"tl__gate-h\">견적 상담 요청을 받았어요</p><p>담당자가 영업일 기준 1일 안에 직접 연락드려 소재별 전체 견적과 맞는 소재를 안내해 드립니다. 파일도 함께 받았어요.</p>";
+      const via = box.dataset.via || "", where = via === "email" ? "이메일로" : via === "kakao" ? "카카오톡으로" : "문자나 전화로";
+      t.innerHTML = `<p class="tl__gate-h">상세 견적서 요청을 받았어요</p><p>담당자가 영업일 기준 1일 안에 ${where} 소재별 상세 견적과 맞는 소재를 보내 드립니다. 파일도 함께 받았어요.</p>`;
       const k = d.createElement("a"); k.className = "btn btn--kakao"; k.href = "https://pf.kakao.com/_AITdn/chat"; k.target = "_blank"; k.rel = "noopener"; k.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1.1.1 1.6.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>카카오톡으로 상담하기'; t.appendChild(k); f0.replaceWith(t); };
     const ul = box.querySelector(".tl__gate-why"); for (const [h, t] of GATE_WHY) { const li = d.createElement("li"), b = d.createElement("b"), sp = d.createElement("span"); b.textContent = h; sp.textContent = t; li.append(b, sp); ul.appendChild(li); }
     box.querySelector(".tl__gate-kakao").addEventListener("click", () => { abHit("kakao"); beacon("lead"); });
     try { if (sessionStorage.getItem("ut-qsent:" + baseName)) { thanks(); return box; } } catch (e) {} // 같은 모델로 이미 요청했으면 감사 안내만
     const f = box.querySelector("form"), say = (t) => { f.querySelector(".tl__gate-msg").textContent = t; };
+    const viaNow = () => f.querySelector('[name="via"]:checked').value;
+    f.querySelector(".tl__gate-via").addEventListener("change", () => { const em = viaNow() === "email"; f.querySelector(".tl__gate-em").hidden = !em; f.querySelector(".tl__gate-ph").hidden = em; say(""); });
     f.addEventListener("submit", async (e) => {
-      e.preventDefault(); const v = (n) => f.querySelector(`[name="${n}"]`).value.trim(), ph = v("phone").replace(/\D/g, "");
-      if (!/^0\d{8,10}$/.test(ph)) { say("휴대폰 번호를 확인해 주세요."); f.querySelector('[name="phone"]').focus(); return; }
+      e.preventDefault(); const v = (n) => f.querySelector(`[name="${n}"]`).value.trim(), ph = v("phone").replace(/\D/g, ""), via = viaNow();
+      if (via === "email") { if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("email"))) { say("이메일 주소를 확인해 주세요."); f.querySelector('[name="email"]').focus(); return; } }
+      else if (!/^0\d{8,10}$/.test(ph)) { say("휴대폰 번호를 확인해 주세요."); f.querySelector('[name="phone"]').focus(); return; }
       if (!f.querySelector('[name="agree"]').checked) { say("개인정보 수집, 이용에 동의해 주세요."); return; }
-      const btn = f.querySelector('button[type="submit"]'); btn.disabled = true; btn.textContent = "여는 중…";
-      const fd = new FormData(); fd.append("phone", v("phone")); if (v("name")) fd.append("name", v("name"));
+      const btn = f.querySelector('button[type="submit"]'); btn.disabled = true; btn.textContent = "보내는 중…";
+      const fd = new FormData(); if (via === "email") fd.append("email", v("email")); else fd.append("phone", v("phone")); if (v("name")) fd.append("name", v("name"));
       const s3 = info ? info.size.map((x) => Math.round(x)).join(" × ") + " mm" : "";
-      fd.append("message", `[즉시 견적 상담 요청] ${baseName}${s3 ? " · " + s3 : ""} · ${qty}개${v("use") ? "\n쓰임새: " + v("use") : ""}\n자동 견적 (손님에게는 '${wonFmt(min.krw)}부터'만 보임):\n` + ok.slice(0, 15).map((r) => `- ${r.label} (${r.how}) ${r.days} ${wonFmt(r.krw)}`).join("\n"));
+      fd.append("message", `[즉시 견적 상담 요청 · ${via === "email" ? "이메일로" : via === "kakao" ? "카카오톡으로" : "문자, 전화로"} 받기 원함] ${baseName}${s3 ? " · " + s3 : ""} · ${qty}개${v("use") ? "\n쓰임새: " + v("use") : ""}\n자동 견적 (손님에게는 범위 '${wonFmt(min.krw)} ~ ${wonFmt(max.krw)}'만 보임):\n` + ok.slice(0, 15).map((r) => `- ${r.label} (${r.how}) ${r.days} ${wonFmt(r.krw)}`).join("\n"));
       fd.append("funnel", "quote-gate"); fd.append("page", location.pathname); fd.append("lang", "ko"); fd.append("ab", AB);
       try { const on = chosen(); if (on.length) { const blob = await W["3mf"](on, baseName); if (blob.size <= 5 * 1024 * 1024) fd.append("attachment", blob, safe(baseName) + ".3mf"); } } catch (er) {}
       const r = await fetch("/api/lead", { method: "POST", body: fd }).catch(() => null);
-      if (!r || !(r.ok || r.status === 204)) { btn.disabled = false; btn.textContent = "견적 상담 요청"; say("보내지 못했어요. 잠시 뒤 다시 눌러 주세요."); return; }
-      try { sessionStorage.setItem("ut-qsent:" + baseName, "1"); } catch (er) {}
+      if (!r || !(r.ok || r.status === 204)) { btn.disabled = false; btn.textContent = "무료로 상세 견적서 받기"; say("보내지 못했어요. 잠시 뒤 다시 눌러 주세요."); return; }
+      box.dataset.via = via; try { sessionStorage.setItem("ut-qsent:" + baseName, "1"); } catch (er) {}
       abHit("lead"); beacon("lead"); try { window.gtag && gtag("event", "lead_submit", { lead_page: location.pathname, qab: AB }); } catch (er) {}
       thanks();
     });
