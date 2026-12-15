@@ -118,6 +118,16 @@ export async function graph(env, method, path, params = {}, opts = {}) {
   if (!r.ok || j.error) throw new MetaError((j.error && j.error.code) || r.status, (j.error && (j.error.error_user_msg || j.error.message)) || `HTTP ${r.status}`);
   return j;
 }
+// 토큰이 볼 수 있는 광고 계정 (읽기만, 100개까지)
+export async function discoverAccounts(env, opts = {}) {
+  if (missingKeys(env).length) return { error: "메타 토큰이 없습니다. 운영사 콘솔 → 설정 · 보안 → 열쇠 칸에 넣어 주세요." };
+  let j;
+  try { j = await graph(env, "GET", "me/adaccounts", { fields: "account_id,name,account_status,currency", limit: "100" }, opts); }
+  catch (e) { return { error: hintOf(e) }; }
+  const accounts = (Array.isArray(j.data) ? j.data : []).map((a) => ({ id: digits(a.account_id || a.id), name: str(a.name).slice(0, 100),
+    status: Number(a.account_status) || 0, currency: str(a.currency).slice(0, 5) })).filter((a) => a.id);
+  return { accounts, more: !!(j.paging && j.paging.next) };
+}
 const live = (env, id, opts) => graph(env, "GET", id, { fields: "id,name,status,effective_status,daily_budget" }, opts);
 
 // ---------- 적용 ----------
