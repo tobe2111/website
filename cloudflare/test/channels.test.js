@@ -101,3 +101,9 @@ test("진단 목록은 앞 3개만 펴고 나머지는 접는다", async () => {
   assert.match(five, /제목2<\/b>[\s\S]*진단 2건 더 보기[\s\S]*제목3/);
   assert.doesNotMatch(insightsBlock([{ title: "하나" }]), /더 보기/);
 });
+
+test("네이버 고객에서 구매 추적 점검으로: 묶인 구글 · 메타 계정까지 골라 둔 주소", async () => {
+  const { trackUrl } = await import("../src/adsPages.js");
+  assert.equal(trackUrl({ customer_id: "111", google_customer_id: "123-456-7890", meta_account_id: "act_1234567" }), "/super/track?naver=111&gads=1234567890&meta=1234567");
+  assert.equal(trackUrl({ customer_id: "222" }), "/super/track?naver=222");
+});
