@@ -18,6 +18,7 @@ const KST = 9 * 3600e3;
 const DAILY_FROM = 8 * 60;          // 08:00 KST, 매일 아침 8시에 모든 'AI 관리' 고객을 봄
 const DAILY_UNTIL = 23 * 60 + 30;   // 8시 실행이 안 왔으면 그날 안에 언제든 따라잡음 (예전엔 정오가 지나면 그날은 건너뜀)
 const DAILY_TRIES = 2;
+const DAILY_STUCK_MS = 90 * 60e3;   // 받아 준 아침 실행이 이만큼 지나도 오지 않으면 한 번 더
 const RETRY_AFTER_MS = 60 * 60e3;   // 아침 실행 시작 뒤 이만큼 지나도 리포트를 못 받은 고객은 한 번 다시
 const RETRY_MAX = 20;               // 다시 돌릴 고객 수 상한 (GitHub 입력 칸 길이)
 const WATCH_HOURS = [0, 23];        // 하루 내내 KST, 밤사이 광고비가 터져도 다음 날 9시까지 기다리지 않게 (24시간 영업 업종)
@@ -149,8 +150,11 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
     const last = await D.getSetting(db, SEND_LAST_KEY);
     const ranToday = last && ymd(kst(Date.parse(last))) === today;
     const d = st.daily && st.daily.day === today ? st.daily : { day: today, tries: 0, at: 0, ok: false };
-    // 한 번 GitHub 가 받아 줬으면(204) 다시 보내지 않음, 줄이 밀린 것일 뿐일 수 있어 겹쳐 돌게 됨. 받아 주지 않았을 때만 1시간 뒤 한 번 더
-    if (!ranToday && !d.ok && d.tries < DAILY_TRIES && now - (d.at || 0) >= 60 * 60e3) {
+    // GitHub 가 받아 줬으면(204) 바로 다시 보내지 않음, 줄이 밀린 것일 뿐일 수 있어 겹쳐 돌게 됨. 받아 주지 않았으면 1시간 뒤 한 번 더
+    // GitHub 가 받아 줬는데(204) 90분이 지나도 실행이 이 사이트에 한 번도 오지 않았으면(실행이 시작하자마자 죽음,
+    // 12-15: 사이트 주소 이사로 첫 연결부터 실패) 한 번 더. 줄이 밀린 것일 수도 있어 바로 다시 보내지는 않음.
+    const stuck = d.ok && now - (d.at || 0) >= DAILY_STUCK_MS;
+    if (!ranToday && (!d.ok || stuck) && d.tries < DAILY_TRIES && now - (d.at || 0) >= 60 * 60e3) {
       d.tries += 1; d.at = now;
       st.daily = d;
       await save();                                  // 보내기 전에 '보냈음'을 먼저 남김
