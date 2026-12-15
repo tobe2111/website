@@ -1424,8 +1424,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
   </details>`;
 
   const body = `<section class="dash dash-shell ads"><div class="container">
-    <div class="dash-head"><div><h1 class="dash-title">광고 리포트</h1>
-      <p class="dash-sub">네이버 광고 AI 자동화, 고객사별 설정 · 전용 대시보드 링크 · 자동 실행 연동</p></div>
+    <div class="dash-head"><div><h1 class="dash-title">네이버 광고</h1>
+      <p class="dash-sub">AI 분석 · 자동화, 고객사별 설정 · 전용 대시보드 링크 · 자동 실행 연동</p></div>
       <div class="dash-head-actions"><a href="/ads/tool" class="btn btn-ghost btn-sm" target="_blank" rel="noopener">무료 분석 도구 ↗</a></div></div>
     ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
     <div class="console-grid">${SIDE}<div class="console-main">
@@ -1443,7 +1443,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       ${alimPanel}
       ${guide}
     </div></div></div></section>`;
-  return html(layout({ title: "광고 리포트", console: "super", user, body, csrf, head: CSS(),
+  return html(layout({ title: "네이버 광고", console: "super", user, body, csrf, head: CSS(),
     scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-console.js") }), 200, { "cache-control": "no-store" });
 }
 

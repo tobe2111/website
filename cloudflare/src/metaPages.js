@@ -7,7 +7,7 @@ import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
 import * as M from "./metaAds.js";
-import { side, alertsBlock } from "./gadsPages.js";
+import { side, alertsBlock, insightsBlock } from "./gadsPages.js";
 
 const HERE = "/super/meta";
 const NOSTORE = { "cache-control": "no-store" };
@@ -106,7 +106,6 @@ export function reportBlock(a, report, csrf, done = new Set(), actions = []) {
   const sets = (report.adsets || []).slice(0, 15).map((s) => `<tr><td class="ads-l">${esc(s.name)}<span class="ads-sub2">${esc(s.campaign || "")}</span></td>
     <td>${M.won(s.cost)}</td><td>${prof ? pct(s.realRoas) : "-"}</td><td>${prof ? M.won(s.profit) : "-"}</td>
     <td class="ads-l"><span class="ads-v ${VCLASS[s.verdict] || "v-wait"}">${esc(s.verdict || "")}</span>${s.note || s.action ? `<span class="ads-sub2">${esc(s.note || s.action)}</span>` : ""}</td></tr>`).join("");
-  const ins = (report.insights || []).map((i) => `<li><b>${esc(i.title)}</b> ${esc(i.detail || "")}</li>`).join("");
   const comment = (report.comment || []).map((l) => `<p>${esc(l)}</p>`).join("");
   const tired = (report.fatigue || []).slice(0, 6).map((f) => `<li>${esc(f.name)} <span class="ads-muted">${esc(f.adset || "")}</span></li>`).join("");
   const skip = M.skipped(report);
@@ -119,7 +118,7 @@ export function reportBlock(a, report, csrf, done = new Set(), actions = []) {
     </div>
     ${prof ? "" : `<p class="honest-line">구매가 잡히지 않아 클릭 효율로만 판단했습니다. <a href="/super/track?meta=${esc(a.account_id)}">구매 추적 점검표</a>에서 픽셀을 확인해 주세요.</p>`}
     ${comment ? `<div class="ads-comment">${comment}</div>` : ""}
-    ${ins ? `<ul class="ads-small">${ins}</ul>` : ""}
+    ${insightsBlock(report.insights)}
     <h3 class="ads-h3">적용하면 바뀔 것 <span class="badge badge-muted">${M.planItems(report).length}건</span></h3>
     ${planRows(a, report, csrf, done)}
     ${effectsBlock(a, report, actions, csrf)}

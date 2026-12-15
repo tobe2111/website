@@ -91,6 +91,16 @@ function linkHelp(links, a, csrf) {
     <button class="btn btn-ghost btn-xs">연결 초대 보내기</button></form></div>`;
 }
 
+// 진단 목록: 길면 화면이 끝없이 길어져 정작 '승인 대기 제안'까지 못 내려간다. 앞의 3개만 펴 두고 나머지는 접는다.
+export function insightsBlock(list, open = 3) {
+  const items = (Array.isArray(list) ? list : []).filter((i) => i && i.title);
+  if (!items.length) return "";
+  const li = (i) => `<li><b>${esc(i.title)}</b> ${esc(i.detail || "")}</li>`;
+  const rest = items.slice(open);
+  return `<ul class="ads-small ads-insights">${items.slice(0, open).map(li).join("")}</ul>${rest.length
+    ? `<details class="ads-diag"><summary>진단 ${rest.length}건 더 보기</summary><ul class="ads-small ads-insights">${rest.map(li).join("")}</ul></details>` : ""}`;
+}
+
 function proposalRows(a, report, applied) {
   const ps = Array.isArray(report && report.proposals) ? report.proposals : [];
   if (!ps.length) return `<p class="empty">이번 리포트에는 바꿀 것을 제안하지 않았습니다.</p>`;
@@ -102,9 +112,9 @@ function proposalRows(a, report, applied) {
     const pick = done ? "" : `<input type="checkbox" data-gads-pick data-pid="${esc(p.id)}" data-op="${esc(p.op)}" aria-label="${esc(`${p.label || p.op} ${p.name || ""} 고르기`)}" />`;
     return `<tr data-gads-row="${esc(p.id)}"><td class="gads-pickcell">${pick}</td>
       <td><b>${esc(p.label || G.OPS[p.op] || p.op)}</b><span class="ads-sub2">${esc(p.campaign || "")}${p.adgroup ? ` · ${esc(p.adgroup)}` : ""}</span></td>
-      <td class="ads-l ads-name">${esc(p.name)}</td>
-      <td>${esc(G.show(p.unit || G.UNIT[p.op], p.before))} → <b>${esc(G.show(p.unit || G.UNIT[p.op], p.after))}</b></td>
-      <td class="ads-l">${esc(p.reason || "")}${p.op === "add_ad" && p.target ? `<details class="ads-small"><summary>새 문구 전부 보기</summary>
+      <td class="ads-l ads-name" data-l="대상">${esc(p.name)}</td>
+      <td data-l="바뀔 값">${esc(G.show(p.unit || G.UNIT[p.op], p.before))} → <b>${esc(G.show(p.unit || G.UNIT[p.op], p.after))}</b></td>
+      <td class="ads-l ads-why">${esc(p.reason || "")}${p.op === "add_ad" && p.target ? `<details class="ads-small"><summary>새 문구 전부 보기</summary>
         제목: ${(p.target.headlines || []).map(esc).join(" / ")}<br>설명: ${(p.target.descriptions || []).map(esc).join(" / ")}</details>` : ""}</td>
       <td class="ads-l" data-gads-state>${state}</td></tr>`;
   }).join("");
@@ -118,7 +128,7 @@ function proposalRows(a, report, applied) {
       <button type="button" class="btn btn-ghost btn-sm" data-gads-bulk-preview disabled>고른 것 미리보기</button>
       <button type="button" class="btn btn-primary btn-sm" data-gads-bulk-apply hidden>미리본 것 모두 적용</button>
       <span class="ads-small ads-muted" data-gads-bulk-out aria-live="polite"></span></div>` : "";
-  return `${bulk}<div class="table-scroll"><table class="ads-table" data-gads-table data-cid="${cid}">
+  return `${bulk}<div class="table-scroll"><table class="ads-table ads-stack has-pick" data-gads-table data-cid="${cid}">
     <thead><tr><th class="gads-pickcell"><span class="sr-only">고르기</span></th><th>할 일</th><th class="ads-l">대상</th><th>제안 (리포트 기준)</th><th class="ads-l">이유</th><th class="ads-l">승인</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
     <p class="ads-small ads-muted">미리보기를 누르면 구글에서 <b>지금 값</b>을 다시 읽어 바뀔 값을 보여 줍니다. 확인을 눌러야 반영됩니다.
@@ -236,7 +246,6 @@ function reportBlock(a, report, applied, undo = null) {
   const camps = (report.campaigns || []).slice(0, 12).map((c) => `<tr><td>${esc(c.name)}<span class="ads-sub2">${esc(c.channelKo || "")} · ${esc(c.biddingKo || "")}</span></td>
     <td>${won(c.cost)}</td><td>${prof ? pct(c.realRoas) : "-"}</td><td>${prof ? won(c.profit) : "-"}</td>
     <td class="ads-l"><span class="ads-v ${VCLASS[c.verdict] || "v-wait"}">${esc(c.verdict)}</span>${c.note ? `<span class="ads-sub2">${esc(c.note)}</span>` : ""}</td></tr>`).join("");
-  const ins = (report.insights || []).map((i) => `<li><b>${esc(i.title)}</b> ${esc(i.detail)}</li>`).join("");
   const comment = (report.comment || []).map((l) => `<p>${esc(l)}</p>`).join("");
   const alerts = alertsBlock(report);
   return `${alerts}${report.account && report.account.demo ? `<p class="honest-line">연습용 <b>가상 데이터</b> 리포트입니다. 미리보기만 되고 실제 광고에는 반영하지 않습니다.</p>` : ""}
@@ -247,7 +256,7 @@ function reportBlock(a, report, applied, undo = null) {
       <div class="kpi"><span class="kpi-k">실제 이익</span><b class="kpi-v">${prof ? won(t.profit) : "-"}</b></div>
     </div>
     ${comment ? `<div class="ads-comment">${comment}</div>` : ""}
-    ${ins ? `<ul class="ads-small">${ins}</ul>` : ""}
+    ${insightsBlock(report.insights)}
     ${undo ? setupBlock(a, report, undo.csrf, (undo.actions || []).some((x) => x.op === "setup" && x.proposal_id === `setup:${report.generatedAt}`)) : ""}
     <h3 class="ads-h3">승인 대기 제안 <span class="badge badge-muted">${(report.proposals || []).length}건</span></h3>
     ${proposalRows(a, report, applied)}
