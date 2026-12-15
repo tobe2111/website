@@ -133,6 +133,24 @@ export const createPromotion = (env, cid, adgroupId, basicText, additionalText, 
   naverCall(env, cid, "POST", "/ncc/ad-extensions", { ...opts, body: { customerId: Number(cid), ownerId: adgroupId, type: "PROMOTION",
     adExtension: { basicText, ...(additionalText ? { additionalText } : {}) } } });
 
+// 처음 세팅 (세팅안 → 네이버): 비즈채널 읽기 · 캠페인 · 광고그룹 · 키워드 묶음 · 문구 만들기 · 실패하면 캠페인째 지우기.
+// 모양은 네이버 공식 예제(naver/searchad-apidoc)와 같게. ⚠️ 실제 계정으로 확인 전, 거절되면 만든 캠페인을 지우고 '직접 등록' 안내
+export const listChannels = (env, cid, opts = {}) => naverCall(env, cid, "GET", "/ncc/channels", opts);
+export const createCampaign = (env, cid, { name, dailyBudget }, opts = {}) =>
+  naverCall(env, cid, "POST", "/ncc/campaigns", { ...opts, body: { customerId: Number(cid), name, campaignTp: "WEB_SITE",
+    useDailyBudget: dailyBudget > 0, dailyBudget: dailyBudget > 0 ? dailyBudget : 0, userLock: true } });
+export const createAdgroup = (env, cid, { campaignId, name, channelId, bidAmt }, opts = {}) =>
+  naverCall(env, cid, "POST", "/ncc/adgroups", { ...opts, body: { nccCampaignId: campaignId, name, pcChannelId: channelId, mobileChannelId: channelId,
+    bidAmt, useDailyBudget: false, dailyBudget: 0, adgroupType: "WEB_SITE" } });
+export const createKeywords = (env, cid, adgroupId, list, opts = {}) =>
+  naverCall(env, cid, "POST", "/ncc/keywords", { ...opts, query: `nccAdgroupId=${encodeURIComponent(adgroupId)}`,
+    body: list.map((k) => ({ keyword: k.keyword, bidAmt: k.bidAmt, useGroupBidAmt: false })) });
+export const createTextAd = (env, cid, adgroupId, { headline, description, url }, opts = {}) =>
+  naverCall(env, cid, "POST", "/ncc/ads", { ...opts, body: { type: "TEXT_45", nccAdgroupId: adgroupId,
+    ad: { headline, description, pc: { final: url }, mobile: { final: url } } } });
+export const deleteCampaign = (env, cid, campaignId, opts = {}) => (!NAVER_ID.test(String(campaignId || "")) ? Promise.resolve(badId(campaignId))
+  : naverCall(env, cid, "DELETE", `/ncc/campaigns/${campaignId}`, opts));
+
 // 제외 키워드 지우기 (되돌리기), ⚠️ 등록과 같은 엔드포인트의 GET · DELETE (확인 안 됨). 실패하면 화면이 '직접 지우기' 안내를 보인다.
 export const listRestrictedKeywords = (env, cid, adgroupId, opts = {}) =>
   naverCall(env, cid, "GET", `/ncc/adgroups/${adgroupId}/restricted-keywords`, { ...opts, query: "type=KEYWORD_PLUS_RESTRICT" });

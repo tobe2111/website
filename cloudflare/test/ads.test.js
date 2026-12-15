@@ -1845,3 +1845,77 @@ test("밤사이 이상 감지: 새벽에도 매시 시작 · 아침 분석이 �
   assert.ok(!(await kickAds(env2, at("2026-12-02T08:30:00"), fx)).done.includes("watch"));     // 8시대는 쉼
   assert.ok((await kickAds(env2, at("2026-12-02T23:15:00"), fx)).done.includes("watch"));
 });
+
+test("세팅안 → 네이버에 만들기: 비즈채널 · 캠페인(꺼짐) · 광고그룹 · 키워드 · 문구, 중간 실패면 캠페인째 지움, 되돌리면 캠페인 지움", async () => {
+  const draft = { brief: { business: "만화카페", region: "신촌", url: "https://www.comic.example/home", budget: 30000 }, keywordCount: 3, estDaily: 9000, note: "",
+    groups: [
+      { name: "신촌 지역", headline: "", description: "", keywords: [{ keyword: "신촌만화카페", bid: 430 }, { keyword: "신촌만화방", bid: null }] },
+      { name: "일반", headline: "만화카페 안내", description: "편하게 쉬어 가는 만화카페입니다.", keywords: [{ keyword: "만화카페", bid: 1200 }] }] };
+  const rep = { ...REPORT, generatedAt: new Date().toISOString(), setupDraft: draft };
+  const env2 = { ...env, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz" };
+  const c = await A.getClient(env.DB, "1001");
+  const mk = (failAt = "") => {
+    const calls = [];
+    let n = 0;
+    const fn = async (u, init) => {
+      const url = new URL(String(u)), m = init.method, body = init.body ? JSON.parse(init.body) : undefined;
+      calls.push({ m, path: url.pathname, query: url.search, body });
+      const j = (st, d) => ({ ok: st < 300, status: st, json: async () => d });
+      if (m === "GET" && url.pathname === "/ncc/channels") return j(200, [
+        { nccBusinessChannelId: "bsn-other", channelTp: "SITE", channelKey: "https://other.example", name: "다른곳", inspectStatus: "APPROVED" },
+        { nccBusinessChannelId: "bsn-1", channelTp: "SITE", channelKey: "https://comic.example", name: "만화", inspectStatus: "APPROVED" },
+        { nccBusinessChannelId: "bsn-ph", channelTp: "PHONE", channelKey: "0212345678" }]);
+      if (m === "POST" && url.pathname === "/ncc/campaigns") return j(200, { nccCampaignId: "cmp-new1", ...body });
+      if (m === "POST" && url.pathname === "/ncc/adgroups") { n += 1; return failAt === "adgroup" && n === 2 ? j(400, { title: "그룹 오류" }) : j(200, { nccAdgroupId: `grp-new${n}`, ...body }); }
+      if (m === "POST" && url.pathname === "/ncc/keywords") return j(200, body.map((k, i) => ({ nccKeywordId: `nkw-n${i}`, ...k })));
+      if (m === "POST" && url.pathname === "/ncc/ads") return failAt === "ad" ? j(400, { title: "검수 불가 문구" }) : j(200, { nccAdId: "nad-n1", ...body });
+      if (m === "DELETE") return j(200, {});
+      return j(404, {});
+    };
+    return { calls, o: { fetchImpl: fn } };
+  };
+  const go = async (o) => {
+    const p = await A.applyAction(env2, env.DB, c, { itemId: A.SETUP_ITEM, op: "setup_create", preview: true }, rep, o);
+    if (!p.preview) return p;
+    return A.applyAction(env2, env.DB, c, { itemId: A.SETUP_ITEM, op: "setup_create", expected: String(p.after) }, rep, o);
+  };
+  // 문구가 비면 업종 · 지역으로 채움 (제목 15자 · 설명 45자)
+  assert.deepEqual(A.setupCopy({ headline: "", description: "" }, draft.brief), { headline: "신촌 만화카페", description: "신촌 만화카페, 홈페이지에서 자세한 안내를 확인하세요." });
+  assert.equal([...A.setupCopy({ headline: "가".repeat(20) }, draft.brief).headline].length, 15);
+  assert.match(A.checkSetupDraft({ groups: [] }).error, /세팅안이 없습니다/);
+  // 중간 실패: 두 번째 광고그룹이 거절되면 캠페인을 지우고 기록을 남기지 않음
+  const bad = mk("adgroup");
+  const r1 = await go(bad.o);
+  assert.match(r1.error, /그룹 오류.*만들던 캠페인은 지웠습니다/);
+  assert.ok(bad.calls.some((x) => x.m === "DELETE" && x.path === "/ncc/campaigns/cmp-new1"));
+  assert.equal((await env.DB.prepare("SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id='1001' AND op='setup_create'").first()).n, 0);
+  // 정상
+  const ok = mk();
+  const pv = await A.applyAction(env2, env.DB, c, { itemId: A.SETUP_ITEM, op: "setup_create", preview: true }, rep, ok.o);
+  assert.match(pv.label, /꺼진 상태로.*광고그룹 2개 · 키워드 3개.*만화.*하루 예산 30,000원/);
+  const r = await A.applyAction(env2, env.DB, c, { itemId: A.SETUP_ITEM, op: "setup_create", expected: String(pv.after) }, rep, ok.o);
+  assert.equal(r.ok, true);
+  const camp = ok.calls.find((x) => x.m === "POST" && x.path === "/ncc/campaigns");
+  assert.equal(camp.body.userLock, true);
+  assert.equal(camp.body.campaignTp, "WEB_SITE");
+  assert.equal(camp.body.dailyBudget, 30000);
+  const ag = ok.calls.filter((x) => x.m === "POST" && x.path === "/ncc/adgroups");
+  assert.equal(ag.length, 2);
+  assert.equal(ag[0].body.pcChannelId, "bsn-1");                 // 세팅안 홈페이지와 같은 주소의 비즈채널
+  assert.equal(ag[0].body.bidAmt, 250);                         // (430 + 70) / 2
+  const kw = ok.calls.filter((x) => x.m === "POST" && x.path === "/ncc/keywords");
+  assert.deepEqual(kw[0].body, [{ keyword: "신촌만화카페", bidAmt: 430, useGroupBidAmt: false }, { keyword: "신촌만화방", bidAmt: 70, useGroupBidAmt: false }]);
+  const ads = ok.calls.filter((x) => x.m === "POST" && x.path === "/ncc/ads");
+  assert.equal(ads[0].body.type, "TEXT_45");
+  assert.equal(ads[0].body.ad.headline, "신촌 만화카페");
+  assert.equal(ads[1].body.ad.headline, "만화카페 안내");
+  assert.equal(ads[0].body.ad.pc.final, "https://comic.example");
+  // 7일 안에 다시 누르면 막힘
+  assert.match((await go(mk().o)).error, /최근 7일/);
+  // 되돌리기 = 캠페인 지움
+  const row = await env.DB.prepare("SELECT id FROM ads_actions WHERE customer_id='1001' AND op='setup_create'").first();
+  const un = mk();
+  assert.equal((await A.undoAction(env2, env.DB, c, row.id, un.o)).ok, true);
+  assert.ok(un.calls.some((x) => x.m === "DELETE" && x.path === "/ncc/campaigns/cmp-new1"));
+  await env.DB.prepare("DELETE FROM ads_actions WHERE customer_id='1001' AND op='setup_create'").run();
+});
