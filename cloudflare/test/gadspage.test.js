@@ -231,3 +231,34 @@ test("처음 세팅안 화면: 요청 칸 저장 · 세팅안 표 · 만든 기�
   assert.match(decodeURIComponent(r.headers.get("location")), /연습용/);
   await env.DB.prepare("DELETE FROM gads_actions WHERE customer_id='2223334444'").run();
 });
+
+test("구매 추적 점검표: 계정을 고르면 리포트의 구매 전환 상태 + 홈페이지 태그를 함께 본다", async () => {
+  assert.notEqual((await f("/super/track")).status, 200);
+  const empty = await (await f("/super/track", { headers: { cookie: jar } })).text();
+  assert.match(empty, /점검<\/button>/);
+  assert.match(empty, /주소를 넣거나/);
+  await post("/super/gads/account", { customer_id: "123-456-7890", name: "가상몰", margin: "35" });
+  const rep = { ...demoReport, conversionSetup: { status: "silent", purchase: 1, recent: 0, title: "구매 전환은 있는데 최근 30일 동안 한 건도 잡히지 않았습니다", actions: [] } };
+  await f("/ads/api/gads/reports/1234567890", { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(rep) });
+  const real = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (u, init) => {
+    const s = String(u && u.url ? u.url : u);
+    if (s.startsWith("https://shop.example.com")) { seen.push(s); return new Response("<html><script src='https://www.googletagmanager.com/gtag/js?id=AW-555'></script>AW-5550001</html>", { status: 200 }); }
+    return real(u, init);
+  };
+  try {
+    const page = await (await f("/super/track?url=shop.example.com&gads=1234567890", { headers: { cookie: jar } })).text();
+    assert.deepEqual(seen, ["https://shop.example.com/"]);
+    assert.match(page, /AW-5550001/);
+    assert.match(page, /최근 30일 동안 한 건도/);
+    assert.match(page, /고칠 것 \d+개/);
+    assert.match(page, /메타 픽셀/);
+    assert.ok(!/—/.test(page.replace(/<script[\s\S]*?<\/script>/g, "")));
+    const bad = await (await f("/super/track?url=https://192.168.0.1/", { headers: { cookie: jar } })).text();
+    assert.match(bad, /내부망/);
+  } finally { globalThis.fetch = real; }
+  const gads = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(gads, /\/super\/track\?gads=1234567890/);
+  await post("/super/gads/account/1234567890/delete", {});
+});
