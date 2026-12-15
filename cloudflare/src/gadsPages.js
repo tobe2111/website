@@ -19,9 +19,11 @@ const SIDE = `<aside class="console-side"><nav>
   <a href="/super/channels">모든 매체 한눈에</a>
   <a href="/super/ads">광고 리포트</a>
   <a href="/super/gads"__GON__>구글 광고</a>
+  <a href="/super/meta"__MON__>메타 광고</a>
   <a href="/super/track"__TON__>구매 추적 점검</a>
   <a href="/ads/tool" class="side-ext" target="_blank" rel="noopener">무료 분석 도구 ↗</a></nav></aside>`;
-const side = (on) => SIDE.replace("__GON__", on === "gads" ? ' class="on" aria-current="page"' : "").replace("__TON__", on === "track" ? ' class="on" aria-current="page"' : "");
+const ON = ' class="on" aria-current="page"';
+export const side = (on) => SIDE.replace("__GON__", on === "gads" ? ON : "").replace("__MON__", on === "meta" ? ON : "").replace("__TON__", on === "track" ? ON : "");
 const VCLASS = { "증액": "v-up", "유지": "v-keep", "감액": "v-down", "중단 검토": "v-stop", "판단 보류": "v-wait" };
 const won = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
 const pct = (n) => `${Math.round((Number(n) || 0) * 100).toLocaleString("ko-KR")}%`;
@@ -436,11 +438,14 @@ const MARK = { true: ["badge-ok", "됨"], false: ["badge-no", "고칠 것"], nul
 export async function superTrack(ctx) {
   const { db, user, csrf, query, env } = ctx;
   const A = await import("./ads.js");
-  const [gAccounts, nClients] = await Promise.all([G.listAccounts(db), A.listClients(db)]);
+  const M = await import("./metaAds.js");
+  const [gAccounts, nClients, mAccounts] = await Promise.all([G.listAccounts(db), A.listClients(db), M.listAccounts(db)]);
   const gid = G.digits(query.get("gads") || ""), nid = String(query.get("naver") || "").replace(/[^0-9]/g, "");
   const ga = gid ? gAccounts.find((a) => G.digits(a.customer_id) === gid) : null;
   const nc = nid ? nClients.find((c) => String(c.customer_id) === nid) : null;
-  const [gRep, nRep] = await Promise.all([ga ? G.getReport(db, ga.customer_id) : null, nc ? A.getReport(db, nc.customer_id) : null]);
+  const mid = M.digits(query.get("meta") || "");
+  const ma = mid ? mAccounts.find((a) => a.account_id === mid) : null;
+  const [gRep, nRep, mRep] = await Promise.all([ga ? G.getReport(db, ga.customer_id) : null, nc ? A.getReport(db, nc.customer_id) : null, ma ? M.getReport(db, ma.account_id) : null]);
   let url = String(query.get("url") || "").trim().slice(0, 300);
   if (!url && ga) url = String((G.parseSetupBrief(ga.setup_brief) || {}).url || "");
   if (!url && nRep && nRep.tracking && Array.isArray(nRep.tracking.pages) && nRep.tracking.pages[0]) url = String(nRep.tracking.pages[0].url || "");
@@ -449,13 +454,14 @@ export async function superTrack(ctx) {
     const r = await T.fetchSite(url, { selfOrigin: env.PUBLIC_ORIGIN || "", fetchImpl: ctx.fetchImpl || fetch });
     if (r.error) siteErr = r.error; else { scan = T.scanTags(r.html, r.url); siteUrl = r.url; }
   }
-  const ran = !!(url || ga || nc);
-  const res = T.checklist({ scan, google: gRep, naver: nRep });
+  const ran = !!(url || ga || nc || ma);
+  const res = T.checklist({ scan, google: gRep, naver: nRep, meta: mRep });
   const opt = (list, cur, idOf, nameOf) => list.map((x) => `<option value="${esc(idOf(x))}"${idOf(x) === cur ? " selected" : ""}>${esc(nameOf(x))}</option>`).join("");
   const form = `<form method="get" action="/super/track" class="ads-form">
       <label>홈페이지 주소 <input name="url" value="${esc(url)}" placeholder="https://내가게.com" /></label>
       <label>구글 계정 <select name="gads"><option value="">고르지 않음</option>${opt(gAccounts, gid, (a) => G.digits(a.customer_id), (a) => a.name || G.dashed(a.customer_id))}</select></label>
       <label>네이버 고객 <select name="naver"><option value="">고르지 않음</option>${opt(nClients, nid, (c) => String(c.customer_id), (c) => c.name || String(c.customer_id))}</select></label>
+      <label>메타 계정 <select name="meta"><option value="">고르지 않음</option>${opt(mAccounts, mid, (a) => a.account_id, (a) => a.name || a.account_id)}</select></label>
       <label>&nbsp;<button class="btn btn-primary btn-sm">점검</button></label></form>`;
   const sections = res.sections.map((s) => `<h3 class="ads-h3">${esc(s.name)}</h3><div class="table-scroll"><table class="ads-table"><tbody>
     ${s.rows.map((r) => { const [cls, txt] = MARK[String(r.ok)]; return `<tr><td class="ads-l"><b>${esc(r.label)}</b><span class="ads-sub2">${esc(r.note)}</span>${r.fix ? `<span class="ads-sub2">고치는 법: ${esc(r.fix)}</span>` : ""}</td><td><span class="badge ${cls}">${txt}</span></td></tr>`; }).join("")}

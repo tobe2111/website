@@ -17,6 +17,7 @@ import { resolveSessionSecret } from "./secrets.js";
 import * as ads from "./ads.js";
 import * as adsPages from "./adsPages.js";
 import * as gadsPages from "./gadsPages.js";
+import * as metaPages from "./metaPages.js";
 import * as channelsPage from "./channelsPage.js";
 import * as adsTrack from "./adsTrack.js";
 import * as chat from "./chat.js";
@@ -202,6 +203,11 @@ export const GLOBAL = [
   ["GET", "/super/channels", channelsPage.superChannels, "SUPERADMIN"],
   ["GET", "/super/gads", gadsPages.superGads, "SUPERADMIN"],
   ["GET", "/super/track", gadsPages.superTrack, "SUPERADMIN"],
+  ["GET", "/super/meta", metaPages.superMeta, "SUPERADMIN"],
+  ["POST", "/super/meta/account", metaPages.superMetaSave, "SUPERADMIN"],
+  ["POST", "/super/meta/account/:id/delete", metaPages.superMetaDelete, "SUPERADMIN"],
+  ["POST", "/super/meta/:id/apply", metaPages.superMetaApply, "SUPERADMIN"],
+  ["POST", "/super/meta/:id/undo/:aid", metaPages.superMetaUndo, "SUPERADMIN"],
   ["POST", "/super/gads/account", gadsPages.superGadsAdd, "SUPERADMIN"],
   ["POST", "/super/gads/check", gadsPages.superGadsCheck, "SUPERADMIN"],
   ["POST", "/super/gads/account/:id", gadsPages.superGadsSave, "SUPERADMIN"],

@@ -7,6 +7,7 @@ import { layout, assetUrl } from "./render.js";
 import { html } from "./http.js";
 import * as A from "./ads.js";
 import * as G from "./googleAds.js";
+import * as M from "./metaAds.js";
 
 const NOSTORE = { "cache-control": "no-store" };
 const won = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
@@ -19,7 +20,8 @@ const SIDE = `<aside class="console-side"><nav>
   <span class="side-sep" aria-hidden="true"></span>
   <a href="/super/channels" class="on" aria-current="page">모든 매체 한눈에</a>
   <a href="/super/ads">광고 리포트</a>
-  <a href="/super/gads">구글 광고</a></nav></aside>`;
+  <a href="/super/gads">구글 광고</a>
+  <a href="/super/meta">메타 광고</a></nav></aside>`;
 
 // 한 매체 칸: {cost, sales, profit|null, at, days, link}
 function cellOf(rep, link) {
@@ -31,7 +33,16 @@ function cellOf(rep, link) {
 
 // 광고주별 줄 만들기 (테스트에서도 부른다)
 export async function channelRows(db, now = Date.now()) {
-  const [clients, gAccounts] = await Promise.all([A.listClients(db), G.listAccounts(db)]);
+  const [clients, gAccounts, mAccounts] = await Promise.all([A.listClients(db), G.listAccounts(db), M.listAccounts(db)]);
+  const mById = new Map(mAccounts.map((a) => [a.account_id, a]));
+  const mUsed = new Set();
+  // 메타 AI 리포트(meta_reports): 누르고 산 구매만 인정 · 마진 반영이라 네이버 리포트 안의 메타 칸보다 정확
+  const metaCell = async (a) => {
+    const rep = await M.getReport(db, a.account_id);
+    const c = cellOf(rep && !(rep.account && rep.account.demo) ? rep : null, `/super/meta#m-${a.account_id}`);
+    if (c) { c.pending = M.planItems(rep).length; c.ai = true; }
+    return c;
+  };
   const gById = new Map(gAccounts.map((a) => [G.digits(a.customer_id), a]));
   const used = new Set();
   const rows = [];
@@ -52,7 +63,10 @@ export async function channelRows(db, now = Date.now()) {
     if (gid && gById.has(gid)) { google = await gadsCell(gById.get(gid)); used.add(gid); }
     if (!google && ch.google) google = cellOf({ ...ch.google, generatedAt: rep.generatedAt, period: rep.period }, `/super/ads#c-${c.customer_id}`);
     const naver = cellOf(rep, `/super/ads#c-${c.customer_id}`);
-    const meta = ch.meta ? cellOf({ ...ch.meta, generatedAt: rep.generatedAt, period: rep.period }, `/super/ads#c-${c.customer_id}`) : null;
+    const mid = M.digits(c.meta_account_id || "");
+    let meta = null;
+    if (mid && mById.has(mid)) { meta = await metaCell(mById.get(mid)); mUsed.add(mid); }
+    if (!meta && ch.meta) meta = cellOf({ ...ch.meta, generatedAt: rep.generatedAt, period: rep.period }, `/super/ads#c-${c.customer_id}`);
     if (!naver && !google && !meta) continue;
     rows.push({ name: c.name || c.naver_name || c.customer_id, naver, google, meta });
   }
@@ -61,13 +75,18 @@ export async function channelRows(db, now = Date.now()) {
     const google = await gadsCell(a);
     if (google) rows.push({ name: a.name || G.dashed(a.customer_id), naver: null, google, meta: null });
   }
+  for (const a of mAccounts) {
+    if (mUsed.has(a.account_id)) continue;
+    const meta = await metaCell(a);
+    if (meta) rows.push({ name: a.name || `act_${a.account_id}`, naver: null, google: null, meta });
+  }
   for (const r of rows) {
     const cells = [r.naver, r.google, r.meta].filter(Boolean);
     r.cost = cells.reduce((s, c) => s + c.cost, 0);
     r.sales = cells.reduce((s, c) => s + c.sales, 0);
     // 남은 돈 합계는 모든 칸이 이익을 계산했을 때만 (일부만 더하면 실제보다 좋아 보인다)
     r.profit = cells.every((c) => c.profit != null) ? cells.reduce((s, c) => s + c.profit, 0) : null;
-    r.pending = (r.google && r.google.pending) || 0;
+    r.pending = ((r.google && r.google.pending) || 0) + ((r.meta && r.meta.pending) || 0);
     r.stale = cells.some((c) => c.at && now - Date.parse(c.at) > 3 * DAY);
   }
   rows.sort((x, y) => y.cost - x.cost);
