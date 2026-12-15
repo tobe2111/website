@@ -16,6 +16,7 @@ import { cap, EMAIL_RE } from "./util.js";
 import * as D from "./db.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
+import { planFromDraft, buildInNaver, removeBuilt } from "./adsBuild.js";
 import { newTrackKey, cleanDone, leadSummary, winsSummary, forgetOrgKeys } from "./adsTrack.js";
 import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, listRestrictedKeywords, deleteRestrictedKeywords, createKeyword, createAdLike, levelOf, sealCreds, openCreds, listExtensions, createPromotion,
   listChannels, createCampaign, createAdgroup, createKeywords, createTextAd, deleteCampaign } from "./naverAds.js";
@@ -2724,6 +2725,70 @@ export async function superAdsBrief(ctx) {
   await D.run(db, "UPDATE ads_clients SET setup_brief=? WHERE customer_id=?", JSON.stringify(brief), c.customer_id);
   await audit(ctx, "광고세팅안요청", `고객번호 ${c.customer_id}`);
   return back(to, "세팅안을 요청했습니다. 다음 자동 실행(또는 '지금 실행' 시험)에서 만들어 대시보드에 보여 줍니다. 네이버에는 아직 아무것도 만들지 않습니다.");
+}
+
+// 세팅안을 네이버에 '멈춘 상태'로 만들기 (운영사 + 사장님 승인 체크). 켜는 것은 사람이 네이버에서 확인한 뒤 직접.
+// 기록: settings 'ads_builds' = {고객번호: {campaignId, campaignName, draftAt, at, by, groups, keywords}}
+export const BUILDS_KEY = "ads_builds";
+export async function getBuilds(db) { try { return JSON.parse((await D.getSetting(db, BUILDS_KEY)) || "{}") || {}; } catch { return {}; } }
+async function saveBuild(db, cid, v) {
+  const all = await getBuilds(db);
+  if (v) all[cid] = v; else delete all[cid];
+  await D.setSetting(db, BUILDS_KEY, JSON.stringify(all));
+}
+export async function superAdsBuild(ctx) {
+  const { env, db, form, params } = ctx;
+  const c = await getClient(db, params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  const to = `${HERE}#c-${c.customer_id}`;
+  const r = await buildSetup(env, db, c, { approved: form.get("approved") === "1", by: ctx.user && ctx.user.name }, ctx.naverOpts || {});
+  if (r.error) return back(to, r.error, true);
+  await audit(ctx, "광고세팅안네이버생성", `고객번호 ${c.customer_id} · 그룹 ${r.groups.length} · 키워드 ${r.keywords}`);
+  return back(to, `네이버에 '${r.campaignName}' 캠페인을 '중지' 상태로 만들었습니다 (광고그룹 ${r.groups.length}개 · 키워드 ${r.keywords}개). 네이버 광고시스템에서 확인한 뒤 캠페인을 켜 주세요.${r.notes.length ? " " + r.notes.join(" ") : ""}`);
+}
+export async function buildSetup(env, db, c, { approved = false, by = "" } = {}, opts = {}) {
+  if (!approved) return { error: "사장님께 이 세팅안으로 광고를 만들어도 된다는 승인을 받았는지 체크해 주세요." };
+  opts = await withCreds(env, c, opts);
+  if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다. 이 고객의 키를 먼저 넣어 주세요." };
+  const report = await getReport(db, c.customer_id);
+  const draft = report && report.setupDraft;
+  if (!draft || !Array.isArray(draft.groups) || !draft.groups.length) return { error: "만들 세팅안이 없습니다. '세팅안 요청' 뒤 다음 실행에서 세팅안이 생기면 눌러 주세요." };
+  const draftAt = String((draft.brief && draft.brief.at) || report.generatedAt || "");
+  const prev = (await getBuilds(db))[c.customer_id];
+  if (prev && prev.draftAt === draftAt) return { error: `이 세팅안은 이미 네이버에 만들었습니다 ('${prev.campaignName}'). 다시 만들려면 먼저 '만든 것 지우기'를 누르세요.` };
+  // 두 창에서 동시에 눌러도 한 번만 (2분 잠금, applyAction 과 같은 방식)
+  const lockKey = cap(`buildlock:${c.customer_id}`, 120);
+  const staleBefore = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+  const lk = await D.first(db, `INSERT INTO ads_limits (k, day, n) VALUES (?,?,1)
+    ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ads_limits.day > ? THEN ads_limits.n + 1 ELSE 1 END,
+      day = CASE WHEN ads_limits.day > ? THEN ads_limits.day ELSE excluded.day END
+    RETURNING n`, lockKey, new Date().toISOString(), staleBefore, staleBefore);
+  if (!lk || Number(lk.n) > 1) return { error: "지금 만들고 있습니다. 잠시 뒤 결과를 확인해 주세요." };
+  try {
+    const plan = planFromDraft(draft, { name: c.name });
+    const out = await buildInNaver(env, c.customer_id, plan, opts);
+    if (out.error) return out;
+    const keywords = out.groups.reduce((s, g) => s + (g.keywords || 0), 0);
+    await saveBuild(db, c.customer_id, { campaignId: out.campaignId, campaignName: out.campaignName, draftAt, at: new Date().toISOString(),
+      by: cap(String(by || ""), 40), groups: out.groups.length, keywords, failed: out.groups.filter((g) => g.error).length, notes: out.notes });
+    return { ...out, keywords };
+  } finally {
+    await D.run(db, "DELETE FROM ads_limits WHERE k=?", lockKey).catch(() => {});
+  }
+}
+export async function superAdsBuildUndo(ctx) {
+  const { env, db, params } = ctx;
+  const c = await getClient(db, params.id);
+  if (!c) return back(HERE, "없는 고객입니다.", true);
+  const to = `${HERE}#c-${c.customer_id}`;
+  const b = (await getBuilds(db))[c.customer_id];
+  if (!b) return back(to, "여기서 만든 캠페인 기록이 없습니다.", true);
+  const opts = await withCreds(env, c, ctx.naverOpts || {});
+  const r = await removeBuilt(env, c.customer_id, b.campaignId, opts);
+  if (r.error && !r.gone) return back(to, r.error, true);
+  await saveBuild(db, c.customer_id, null);
+  await audit(ctx, "광고세팅안네이버삭제", `고객번호 ${c.customer_id}`);
+  return back(to, r.gone ? "네이버에 이미 없어 기록만 지웠습니다." : `'${b.campaignName}' 캠페인을 네이버에서 지웠습니다.`);
 }
 
 // 문의 추적, 코드 만들기 · 문의 1건 가치 · 완료 페이지 · 우리 랜딩페이지 연결 · 끄기
