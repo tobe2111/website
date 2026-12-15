@@ -941,11 +941,15 @@
     if (v !== "open" && v !== "gate") v = Math.random() < 0.5 ? "open" : "gate"; localStorage.setItem("ut-qab", v); return v; } catch (e) { return "open"; } })();
   let OWNER = false; // 관리자(사장님 · 직원) 로그인한 기기: 늘 전체 견적이 보이고, A/B 숫자에는 세지 않는다
   if (!EN) fetch("/api/me", { credentials: "same-origin" }).then((r) => r.json()).then((j) => { if (j && j.owner) { OWNER = true; d.dispatchEvent(new Event("ut-qopen")); } }).catch(() => {});
-  const qOpen = () => AB === "open" || OWNER; // B 는 연락처를 남겨도 표를 열지 않는다 — 사장님이 직접 연락해 안내 (2026-12-13 사장님 결정)
+  // B 는 연락처를 남기면 그 자리에서 전체 견적이 열린다 (2026-12-15 사장님: 답을 기다리게 하지 않기). 담당자 연락은 그대로.
+  const qSent = () => { try { return typeof baseName !== "undefined" && baseName ? sessionStorage.getItem("ut-qsent:" + baseName) : null; } catch (e) { return null; } };
+  const qOpen = () => AB === "open" || OWNER || !!qSent();
+  function sentNote() { const via = qSent(); if (!via || AB === "open" || OWNER) return null; const p = d.createElement("p"); p.className = "tl__gate-ok"; p.setAttribute("role", "status");
+    p.textContent = `견적 요청을 받았어요. 아래가 소재별 전체 견적입니다. 담당자가 ${via === "email" ? "이메일로" : via === "kakao" ? "카카오톡으로" : "문자나 전화로"} 맞는 소재와 상세 견적을 다시 안내해 드려요.`; return p; }
   function abHit(kind) { if (OWNER) return; try { const k = "ut-ab:" + kind; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1");
     navigator.sendBeacon?.(`/api/t?e=ab&p=/${kind}/${AB}`); window.gtag && gtag("event", "qab_" + kind, { qab: AB }); } catch (e) {} }
   // 연락처를 남기면 얻는 것 (유어팀이 실제로 하는 일만)
-  const GATE_WHY = [["소재별 전체 견적 안내", "만들 수 있는 소재마다 금액과 받는 기간을 정리해 직접 안내해 드려요."],
+  const GATE_WHY = [["소재별 전체 견적 바로 보기", "연락처를 남기면 이 화면에서 바로 소재마다 금액과 받는 기간이 열려요."],
     ["무료 파일 검사", "출력 전에 담당자가 두께, 구멍, 크기 문제를 확인하고 먼저 알려 드려요."],
     ["쓰임새에 맞는 소재 제안", "전시용인지, 힘을 받는 부품인지 들어 보고 맞는 소재와 더 싼 대안을 골라 드려요."],
     ["수량, 납기 상담", "많이 맡기거나 급할 때 맞는 방법을 함께 찾습니다."]];
@@ -974,18 +978,19 @@
     const box = d.createElement("div"); box.className = "tl__gate";
     box.innerHTML = `<p class="tl__gate-k">이 모델 예상 견적</p><p class="tl__gate-p"><b></b><span></span></p>
       <div class="tl__gate-cols"><ul class="tl__gate-why"></ul>
-      <form class="tl__gate-f" novalidate><p class="tl__gate-h">소재별 상세 견적서를 받아 보세요</p>
+      <form class="tl__gate-f" novalidate><p class="tl__gate-h">연락처를 남기면 소재별 전체 견적이 바로 열려요</p>
         <fieldset class="tl__gate-via"><legend>어디로 받을까요?</legend>
           <label><input type="radio" name="via" value="kakao" checked><span>카카오톡</span></label>
           <label><input type="radio" name="via" value="sms"><span>문자, 전화</span></label>
           <label><input type="radio" name="via" value="email"><span>이메일</span></label></fieldset>
         <label class="tl__gate-ph">휴대폰<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="010-0000-0000"></label>
         <label class="tl__gate-em" hidden>이메일<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="name@example.com"></label>
-        <label>이름 (선택)<input name="name" maxlength="40" autocomplete="name"></label>
-        <label>어디에 쓰실 건가요? (선택)<input name="use" maxlength="80" placeholder="예) 전시용 모형, 끼워 맞추는 부품, 야외용"></label>
+        <details class="tl__gate-more"><summary>이름, 쓰임새 더 적기 (선택)</summary>
+        <label>이름<input name="name" maxlength="40" autocomplete="name"></label>
+        <label>어디에 쓰실 건가요?<input name="use" maxlength="80" placeholder="예) 전시용 모형, 끼워 맞추는 부품, 야외용"></label></details>
         <label class="tl__gate-ag"><input type="checkbox" name="agree"><span>견적 안내와 상담 연락을 위한 개인정보 수집, 이용에 동의합니다 (<a href="/privacy/" target="_blank">개인정보처리방침</a>)</span></label>
         <p class="tl__gate-msg" role="status" aria-live="polite"></p>
-        <button type="submit" class="btn btn--blue btn--lg">무료로 상세 견적서 받기</button>
+        <button type="submit" class="btn btn--blue btn--lg">무료로 전체 견적 바로 보기</button>
         <a class="btn btn--ghost tl__gate-kakao" href="https://pf.kakao.com/_AITdn/chat" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1.1.1 1.6.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>카톡 채팅으로 바로 묻기</a>
         <small>연락처는 이 견적 안내와 상담에만 씁니다. 광고 메시지는 보내지 않아요.</small></form></div>`;
     box.querySelector(".tl__gate-p b").textContent = max.krw > min.krw * 1.05 ? `${wonFmt(min.krw)} ~ ${wonFmt(max.krw)}` : `${wonFmt(min.krw)}부터`; // 범위를 숨기지 않는다 (자신 있고 투명하게)
@@ -1013,10 +1018,10 @@
       fd.append("funnel", "quote-gate"); fd.append("page", location.pathname); fd.append("lang", "ko"); fd.append("ab", AB);
       try { const on = chosen(); if (on.length) { const blob = await W["3mf"](on, baseName); if (blob.size <= 5 * 1024 * 1024) fd.append("attachment", blob, safe(baseName) + ".3mf"); } } catch (er) {}
       const r = await fetch("/api/lead", { method: "POST", body: fd }).catch(() => null);
-      if (!r || !(r.ok || r.status === 204)) { btn.disabled = false; btn.textContent = "무료로 상세 견적서 받기"; say("보내지 못했어요. 잠시 뒤 다시 눌러 주세요."); return; }
-      box.dataset.via = via; try { sessionStorage.setItem("ut-qsent:" + baseName, "1"); } catch (er) {}
+      if (!r || !(r.ok || r.status === 204)) { btn.disabled = false; btn.textContent = "무료로 전체 견적 바로 보기"; say("보내지 못했어요. 잠시 뒤 다시 눌러 주세요."); return; }
+      box.dataset.via = via; let kept = false; try { sessionStorage.setItem("ut-qsent:" + baseName, via); kept = !!qSent(); } catch (er) {}
       abHit("lead"); beacon("lead"); try { window.gtag && gtag("event", "lead_submit", { lead_page: location.pathname, qab: AB }); } catch (er) {}
-      thanks();
+      if (kept) d.dispatchEvent(new Event("ut-qopen")); else thanks(); // 전체 견적을 바로 연다 (저장소가 막힌 브라우저는 감사 안내만)
     });
     return box;
   }
@@ -1287,7 +1292,7 @@
       if (!done.length && noneMake) { body.textContent = ""; body.appendChild(tooBig(opts, qty)); qdlg.classList.remove("is-wait"); return; }
       if (!done.length) qfail(q.why || (opts.length ? "소재 가격 모두 실패" : "만들 수 있는 소재 없음"));
       body.textContent = ""; if (done.length) abHit("view");
-      body.appendChild(done.length && !qOpen() ? gateBox(done, qty) : qtable(done.length ? done : specialRows(), false)); qdlg.classList.remove("is-wait");
+      { const sn = done.length && sentNote(); if (sn) body.appendChild(sn); } body.appendChild(done.length && !qOpen() ? gateBox(done, qty) : qtable(done.length ? done : specialRows(), false)); qdlg.classList.remove("is-wait");
     } catch (e) { if (run === qrun) { qfail("오류 " + (e && e.message || "")); body.textContent = ""; body.appendChild(qtable(rows.length ? rows : specialRows(), false)); qdlg.classList.remove("is-wait"); } }
   }
   // ── 빠른 제작(급행): 공장 생산 중 싼 소재 3개까지 급행 가격을 한 줄씩 더 보여 준다 (보통보다 며칠 빨리 받는 대신 조금 더) ──
@@ -1369,6 +1374,7 @@
     box.appendChild(basisBox(qty, false));
     if (!all.length) { const p = d.createElement("p"); p.textContent = CL.none; box.appendChild(p); }
     else if (!qOpen()) { abHit("view"); box.appendChild(gateBox(all, qty)); return; }
+    else if (sentNote()) box.appendChild(sentNote());
     else {
       const cheap = all.reduce((a, b) => (b.krw < a.krw ? b : a)), fast = all.reduce((a, b) => (firstDay(b.days) < firstDay(a.days) || (firstDay(b.days) === firstDay(a.days) && b.krw < a.krw) ? b : a));
       const pick = own.length ? own.reduce((a, b) => (b.krw < a.krw ? b : a)) : cheap;
