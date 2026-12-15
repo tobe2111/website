@@ -34,6 +34,19 @@ function sameOrigin(ctx) {
   return !o || o === ctx.url.origin || /^https:\/\/ads\.ur-team\.com$/i.test(o);
 }
 
+// 처음 세팅안 요청 칸: 업종을 적으면 다음 자동 실행부터 사흘 동안(캠페인이 없는 계정은 계속) 세팅안을 만든다
+function setupFields(a) {
+  const b = (a && G.parseSetupBrief(a.setup_brief)) || {};
+  return `<details class="ads-brief"${b.business ? " open" : ""}><summary>처음 세팅안 (새 업체 · 다시 짜기) ${b.business ? '<span class="badge badge-ok">요청됨</span>' : ""}</summary>
+    <p class="panel-hint">업종 · 지역을 적으면 다음 자동 실행이 구글 키워드 도구로 키워드 · 광고그룹 · 문구 · 시작 입찰가를 짭니다. 구글에는 아직 아무것도 만들지 않습니다. 업종을 비우면 요청을 지웁니다.</p>
+    <div class="form-two">
+      <label>업종 <small>예: 치과, 필라테스, 텀블러 쇼핑몰</small><input type="text" name="setup_business" value="${esc(b.business || "")}" maxlength="40" /></label>
+      <label>지역 <small>매장형이면. 쉼표로 여러 곳</small><input type="text" name="setup_region" value="${esc(b.region || "")}" maxlength="40" placeholder="강남, 역삼" /></label>
+      <label>홈페이지 <small>광고를 누르면 열릴 주소. 없으면 문구를 만들 수 없음</small><input type="url" name="setup_url" value="${esc(b.url || "")}" maxlength="300" placeholder="https://" /></label>
+      <label>하루 예산(원) <small>비우면 예상 광고비로</small><input type="number" name="setup_budget" value="${esc(b.budget || "")}" min="0" step="1000" /></label>
+    </div></details>`;
+}
+
 function settingsForm(a, csrf) {
   const id = a ? G.dashed(a.customer_id) : "";
   const v = (k, d) => esc(a ? a[k] : d);
@@ -55,6 +68,7 @@ function settingsForm(a, csrf) {
     <input type="hidden" name="_auto_form" value="1" />
     <label class="check"><input type="checkbox" name="auto_apply" value="1"${a && Number(a.auto_apply) === 1 ? " checked" : ""} /> 위험 낮은 제안은 자동 적용 <small>돈만 쓰고 구매 0건인 검색어 제외만, 하루 ${G.AUTO_MAX_PER_DAY}건까지. 기록에 '${G.AUTO_BY}'으로 남고 ${G.UNDO_DAYS}일 안에 되돌릴 수 있음</small></label>
     <label class="check"><input type="checkbox" name="managed" value="1"${!a || a.managed ? " checked" : ""} /> 매일 아침 분석 (끄면 자동 실행에서 빠짐)</label>
+    ${setupFields(a)}
     <label>메모<input type="text" name="memo" value="${v("memo", "")}" maxlength="500" /></label>
     <label>주간 요약 받을 이메일 (고객사) <small>매주 월요일 오전, 지난주 바꾼 것 · 효과 · 성과를 쉬운 말로. 비우면 보내지 않음</small>
       <input type="email" name="report_email" value="${v("report_email", "")}" maxlength="200" placeholder="owner@example.com" autocomplete="off" /></label>
@@ -115,12 +129,26 @@ function proposalRows(a, report, applied) {
 }
 
 const moveTo = (x) => { let t = {}; try { t = JSON.parse(x.target || "{}"); } catch {} return `${G.show("won", t.toBefore)} → ${G.show("won", t.toAfter)}`; };
+// 처음 세팅으로 만든 캠페인: 꺼진 채 만들어져 [켜기] · 되돌리기는 캠페인째 지움
+function setupHistoryRow(a, x, csrf, canUndo) {
+  const cid = esc(G.digits(a.customer_id));
+  let t = {};
+  try { t = JSON.parse(x.target || "{}"); } catch { t = {}; }
+  const off = x.after_v === "PAUSED";
+  const form = (path, label, confirm, cls = "btn-ghost") => `<form method="post" action="${HERE}/${cid}/${path}" class="inline-form" data-confirm="${esc(confirm)}"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><button class="btn ${cls} btn-xs">${label}</button></form>`;
+  return `<tr><td>${esc(stamp(x.done_at))}</td><td class="ads-l"><b>${esc(G.SETUP_OP_LABEL)}</b> ${esc(x.name)}</td>
+    <td>광고그룹 ${Number(t.groups) || 0}개 · 키워드 ${Number(t.keywords) || 0}개 · ${off ? "꺼짐" : "켜짐"}</td>
+    <td class="ads-l">${esc(x.by_name || "")}</td>
+    <td class="ads-l">${x.status === "undone" ? `지움 ${esc(stamp(x.undone_at))}` : `${off ? form(`setup/${Number(x.id)}/enable`, "켜기", "구글 광고 화면에서 키워드 · 문구를 확인했나요? 켜면 바로 광고비가 나가기 시작합니다.", "btn-primary") : ""}${canUndo ? form(`undo/${Number(x.id)}`, "지우기", "만든 캠페인을 광고그룹 · 키워드 · 광고째 지울까요?") : ""}`}</td></tr>`;
+}
+
 function historyRows(a, actions, csrf) {
   if (!actions.length) return "";
   const cid = esc(G.digits(a.customer_id));
   const rows = actions.slice(0, 30).map((x) => {
     const unit = G.UNIT[x.op];
     const canUndo = x.status === "applied" && Date.now() - Date.parse(x.done_at) < G.UNDO_DAYS * 86400000;
+    if (x.op === "setup") return setupHistoryRow(a, x, csrf, canUndo);
     return `<tr><td>${esc(stamp(x.done_at))}</td><td class="ads-l"><b>${esc(G.OPS[x.op] || x.op)}</b> ${esc(x.name)}</td>
       <td>${x.op === "negative" ? `${esc(x.after_v)} 제외` : x.op === "negative_word" ? `${esc(x.after_v)} 들어간 검색어 제외` : x.op === "add_keyword" ? `${esc(x.after_v)} 등록`
         : `${esc(G.show(unit, x.before_v))} → ${esc(G.show(unit, x.after_v))}${x.op === "budget_move" ? `<span class="ads-sub2">받는 쪽 ${esc(moveTo(x))}</span>` : ""}`}</td>
@@ -182,6 +210,29 @@ export function alertsBlock(report) {
     ${held ? `<p class="ads-small ads-muted">그래서 늘리는 제안 ${held}건은 이번에 내지 않았습니다. 원인을 확인하면 다음 리포트에서 다시 판단합니다.</p>` : ""}</div>`;
 }
 
+// 처음 세팅안: 자동 실행이 구글 키워드 도구로 짠 광고그룹 · 키워드 · 시작 입찰가 · 문구. [구글에 만들기]는 꺼진 상태로 만든다
+export function setupBlock(a, report, csrf, made = false) {
+  const p = report && report.setupPlan;
+  if (!p) return "";
+  const groups = Array.isArray(p.groups) ? p.groups : [];
+  if (!groups.length) return `<h3 class="ads-h3">처음 세팅안</h3><p class="ads-small ads-muted">${esc(p.note || "")}</p>`;
+  const rows = groups.map((g) => `<tr><td class="ads-l"><b>${esc(g.name)}</b><span class="ads-sub2">키워드 ${(g.keywords || []).length}개</span></td>
+    <td class="ads-l">${(g.keywords || []).slice(0, 20).map((k) => `${esc(k.keyword)} <span class="ads-muted">${won(k.bid)}</span>`).join(", ")}${(g.keywords || []).length > 20 ? " …" : ""}</td>
+    <td class="ads-l"><span class="ads-sub2">${(g.headlines || []).map(esc).join(" / ")}</span><span class="ads-sub2">${(g.descriptions || []).map(esc).join(" / ")}</span></td>
+    <td>${won(g.estDaily)}</td></tr>`).join("");
+  const check = G.checkSetupPlan(p);
+  const demo = report.account && report.account.demo;
+  const btn = made ? `<p class="ads-small">이 세팅안은 구글에 만들었습니다. 아래 '바꾼 기록'에서 켜거나 지울 수 있습니다.</p>`
+    : check.error || demo ? `<p class="ads-small ads-muted">${esc(demo ? "연습용 가상 데이터라 구글에 만들 수 없습니다." : check.error)}</p>`
+    : `<form method="post" action="${HERE}/${esc(G.digits(a.customer_id))}/setup" class="inline-form" data-confirm="구글에 캠페인을 '꺼진 상태'로 만듭니다. 광고비는 켜기 전까지 나가지 않습니다. 만들까요?">
+        <input type="hidden" name="_csrf" value="${esc(csrf)}" /><button class="btn btn-primary btn-sm">구글에 만들기 (꺼진 상태)</button></form>`;
+  return `<h3 class="ads-h3">처음 세팅안 <span class="badge badge-muted">키워드 ${Number(p.keywordCount) || 0}개</span></h3>
+    <p class="ads-small">예상 하루 광고비 <b>${won(p.estDaily)}</b> · 하루 예산 ${won(p.budget)} · 연결 페이지 ${esc(p.url || "없음")}</p>
+    <div class="table-scroll"><table class="ads-table"><thead><tr><th class="ads-l">광고그룹</th><th class="ads-l">키워드 · 시작 입찰가</th><th class="ads-l">광고 제목 · 설명</th><th>예상 하루</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="ads-small ads-muted">${esc(p.note || "")} 지역은 한국 전체로 잡고, 지역 낱말이 든 키워드로 동네 손님을 찾습니다. 키워드는 '구문 일치'(그 말이 들어간 검색)로 만듭니다.</p>
+    ${btn}`;
+}
+
 function reportBlock(a, report, applied, undo = null) {
   if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 지금 보려면 GitHub → Actions → <b>구글 광고 AI 리포트</b> → Run workflow 에서 <b>sync</b> 를 누르세요.</p>`;
   const t = report.totals || {}, prof = report.mode === "profit";
@@ -200,6 +251,7 @@ function reportBlock(a, report, applied, undo = null) {
     </div>
     ${comment ? `<div class="ads-comment">${comment}</div>` : ""}
     ${ins ? `<ul class="ads-small">${ins}</ul>` : ""}
+    ${undo ? setupBlock(a, report, undo.csrf, (undo.actions || []).some((x) => x.op === "setup" && x.proposal_id === `setup:${report.generatedAt}`)) : ""}
     <h3 class="ads-h3">승인 대기 제안 <span class="badge badge-muted">${(report.proposals || []).length}건</span></h3>
     ${proposalRows(a, report, applied)}
     ${effectsBlock(report, undo)}
@@ -331,6 +383,26 @@ export async function superGadsApply(ctx) {
     { by: ctx.user.name || ctx.user.email || "운영사" });
   if (r.ok && !preview) await audit(ctx, "구글광고적용", `고객 ID ${G.dashed(a.customer_id)} · ${r.label} · ${r.before} → ${r.after}`);
   return json(r, r.error ? 400 : 200, NOSTORE);
+}
+
+export async function superGadsSetup(ctx) {
+  const a = await G.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const { withStoredKeys } = await import("./keys.js");
+  const env = await withStoredKeys(ctx.env, ctx.db, ctx.db);
+  const r = await G.createSetup(env, ctx.db, a, await G.getReport(ctx.db, a.customer_id), { by: ctx.user.name || ctx.user.email || "운영사" });
+  if (r.ok) await audit(ctx, "구글광고세팅", `고객 ID ${G.dashed(a.customer_id)} · 광고그룹 ${r.groups} · 키워드 ${r.keywords}`);
+  return back(`${HERE}#g-${a.customer_id}`, r.ok ? `구글에 꺼진 상태로 만들었습니다 (광고그룹 ${r.groups}개 · 키워드 ${r.keywords}개). 구글 광고 화면에서 확인한 뒤 '바꾼 기록'에서 켜 주세요.` : r.error, !r.ok);
+}
+
+export async function superGadsSetupEnable(ctx) {
+  const a = await G.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const { withStoredKeys } = await import("./keys.js");
+  const env = await withStoredKeys(ctx.env, ctx.db, ctx.db);
+  const r = await G.enableSetup(env, ctx.db, a, ctx.params.aid);
+  if (r.ok) await audit(ctx, "구글광고세팅켜기", `고객 ID ${G.dashed(a.customer_id)}`);
+  return back(`${HERE}#g-${a.customer_id}`, r.ok ? "켰습니다. 2주 동안은 매일 리포트에서 광고비를 지켜봐 주세요." : r.error, !r.ok);
 }
 
 export async function superGadsUndo(ctx) {

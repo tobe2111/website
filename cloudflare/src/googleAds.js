@@ -394,6 +394,23 @@ export function parseMarginRules(v) {
   }
   return out;
 }
+// 처음 세팅안 요청: 업종 · 지역 · 홈페이지 · 하루 예산. 업종이 바뀌면 요청 시각(at)을 새로 찍어 자동 실행이 며칠간 세팅안을 만든다
+export function parseSetupBrief(v) {
+  let o = {};
+  try { o = typeof v === "string" ? (v ? JSON.parse(v) : {}) : (v || {}); } catch { o = {}; }
+  if (!o || typeof o !== "object" || !str(o.business)) return null;
+  const url = str(o.url);
+  return { business: cap(str(o.business), 40), region: cap(str(o.region), 40),
+    url: /^https?:\/\/[^\s<>"']{3,300}$/i.test(url) ? url : "", budget: Math.round(clamp(o.budget, 0, 1e8, 0) / 1000) * 1000, at: str(o.at).slice(0, 25) };
+}
+function setupFromForm(get, prev) {
+  if (get("setup_business") == null) return str(prev.setup_brief);
+  const old = parseSetupBrief(prev.setup_brief);
+  const b = parseSetupBrief({ business: get("setup_business"), region: get("setup_region"), url: get("setup_url"), budget: get("setup_budget") });
+  if (!b) return "";
+  const same = old && old.business === b.business && old.region === b.region && old.url === b.url && old.budget === b.budget;
+  return JSON.stringify({ ...b, at: same ? old.at : new Date().toISOString() });
+}
 const marginText = (rules) => rules.map((r) => `${r.match}=${r.margin}`).join(", ");
 export function normalizeAccount(get, prev = {}) {
   return {
@@ -411,18 +428,19 @@ export function normalizeAccount(get, prev = {}) {
     marginRules: get("margin_rules") == null ? str(prev.margin_rules) : cap(marginText(parseMarginRules(get("margin_rules"))), 600),
     autoApply: get("_auto_form") == null ? (prev.auto_apply ?? 0) === 1 : on(get("auto_apply")),
     reportEmail: get("report_email") == null ? str(prev.report_email) : emailOk(get("report_email")) ? str(get("report_email")).trim().toLowerCase() : "",
+    setupBrief: setupFromForm(get, prev),
   };
 }
 export async function saveAccount(db, cid, s) {
   const id = digits(cid);
-  await D.run(db, `INSERT INTO gads_accounts (customer_id, name, margin, organic, min_clicks, vat, refund_rate, conv_basis, brand_terms, max_daily_cost, managed, memo, report_email, margin_rules, auto_apply, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
+  await D.run(db, `INSERT INTO gads_accounts (customer_id, name, margin, organic, min_clicks, vat, refund_rate, conv_basis, brand_terms, max_daily_cost, managed, memo, report_email, margin_rules, auto_apply, setup_brief, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
     ON CONFLICT(customer_id) DO UPDATE SET name=excluded.name, margin=excluded.margin, organic=excluded.organic, min_clicks=excluded.min_clicks,
       vat=excluded.vat, refund_rate=excluded.refund_rate, conv_basis=excluded.conv_basis, brand_terms=excluded.brand_terms,
       max_daily_cost=excluded.max_daily_cost, managed=excluded.managed, memo=excluded.memo, report_email=excluded.report_email,
-      margin_rules=excluded.margin_rules, auto_apply=excluded.auto_apply, updated_at=datetime('now')`,
+      margin_rules=excluded.margin_rules, auto_apply=excluded.auto_apply, setup_brief=excluded.setup_brief, updated_at=datetime('now')`,
   id, s.name, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.refundRate, s.convBasis, s.brandTerms, s.maxDailyCost, s.managed ? 1 : 0, s.memo, s.reportEmail || "",
-  s.marginRules || "", s.autoApply ? 1 : 0);
+  s.marginRules || "", s.autoApply ? 1 : 0, s.setupBrief || "");
 }
 export async function deleteAccount(db, cid) {
   const id = digits(cid);
@@ -434,7 +452,7 @@ export function settingsOut(a) {
   return { margin: Number(a.margin), organic: Number(a.organic), minClicks: Number(a.min_clicks), vat: !!a.vat,
     refundRate: Number(a.refund_rate) || 0, convBasis: a.conv_basis || "purchase",
     brandTerms: str(a.brand_terms) ? str(a.brand_terms).split(/\s*,\s*/).filter(Boolean) : [],
-    marginRules: parseMarginRules(a.margin_rules) };
+    marginRules: parseMarginRules(a.margin_rules), setup: parseSetupBrief(a.setup_brief) };
 }
 
 // 리포트 검사: 자동 실행이 보낸 것만 받는다(모양 · 크기)
@@ -574,7 +592,11 @@ export async function undoAction(env, db, account, actionId, opts = {}) {
   try { t = JSON.parse(a.target || "{}"); } catch { t = {}; }
   const cid = account.customer_id;
   try {
-    if (a.op === "negative" || a.op === "negative_word") {
+    if (a.op === "setup") {
+      if (!/^customers\/\d+\/campaigns\/\d+$/.test(a.resource)) return { error: "만든 캠페인의 주소가 없어 되돌릴 수 없습니다." };
+      await mutate(env, cid, "campaigns", [{ remove: a.resource }], opts);       // 광고그룹 · 키워드 · 광고도 함께 지워짐
+      if (/^customers\/\d+\/campaignBudgets\/\d+$/.test(str(t.budget))) await mutate(env, cid, "campaignBudgets", [{ remove: t.budget }], opts).catch(() => null);
+    } else if (a.op === "negative" || a.op === "negative_word") {
       if (!/^customers\/\d+\/campaignCriteria\/\d+~\d+$/.test(a.resource)) return { error: "만든 제외 키워드의 주소가 없어 되돌릴 수 없습니다." };
       await mutate(env, cid, "campaignCriteria", [{ remove: a.resource }], opts);
     } else if (a.op === "add_keyword") {
@@ -686,7 +708,7 @@ export async function handleGadsApi({ env, db, path, method, request, readJson, 
     if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     if (!(await getAccount(db, am[1]))) return jres({ error: "운영사 콘솔에 등록되지 않은 구글 계정입니다." }, 404);
     const since = new Date(Date.now() - UNDO_DAYS * DAY).toISOString();
-    const rows = await D.all(db, "SELECT * FROM gads_actions WHERE customer_id=? AND status='applied' AND done_at > ? ORDER BY id DESC LIMIT 100", am[1], since);
+    const rows = await D.all(db, "SELECT * FROM gads_actions WHERE customer_id=? AND status='applied' AND op != 'setup' AND done_at > ? ORDER BY id DESC LIMIT 100", am[1], since);
     return jres({ actions: rows.map((x) => {
       let target = {};
       try { target = JSON.parse(x.target || "{}"); } catch { target = {}; }
@@ -902,6 +924,92 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
     ${pending ? `<p style="margin:14px 0 0;color:#6e6e73">담당자가 검토 중인 개선 제안이 ${pending}건 더 있습니다. 확인한 것만 반영합니다.</p>` : ""}
     <p style="margin:14px 0 0;font-size:12px;color:#86868b">AI 가 매일 분석해 제안하고, 담당자가 하나씩 확인한 것만 구글 광고에 반영합니다. 궁금한 점은 이 메일에 답장해 주세요.</p>`;
   return { subject: `[${name}] 구글 광고 주간 요약`, html: mailShell(`구글 광고 주간 요약`, inner, "유어팀 광고 리포트") };
+}
+
+// ---------- 처음 세팅안 → 구글에 만들기 ----------
+// 자동 실행이 보낸 세팅안(report.setupPlan)을 한 번의 요청으로 만든다: 예산 · 캠페인(검색, 꺼진 상태) · 한국 · 한국어 ·
+// 광고그룹 · 키워드(구문 일치) · 반응형 검색 광고. 구글은 한 요청을 통째로 받거나 통째로 거절하므로 반쯤 만들어지는 일이 없다.
+// 켜는 것은 사람이 확인한 뒤 [켜기]. 되돌리기는 캠페인째 지움(60일 안).
+export const SETUP_OP_LABEL = "처음 세팅 만듦";
+const gwidth = (t) => [...String(t)].reduce((n, ch) => n + (ch.codePointAt(0) >= 0x1100 && !(ch.codePointAt(0) >= 0xff61 && ch.codePointAt(0) <= 0xffdc) ? 2 : 1), 0);
+export function checkSetupPlan(plan) {
+  if (!plan || !Array.isArray(plan.groups) || !plan.groups.length) return { error: "만들 세팅안이 없습니다." };
+  if (!/^https?:\/\/[^\s<>"']{3,300}$/i.test(str(plan.url))) return { error: "홈페이지 주소가 없어 광고를 만들 수 없습니다. 계정 설정의 '처음 세팅안'에 홈페이지를 넣어 주세요." };
+  if (plan.groups.length > 20) return { error: "광고그룹이 너무 많습니다 (20개까지)." };
+  let n = 0;
+  for (const g of plan.groups) {
+    if (!str(g.name) || str(g.name).length > 60) return { error: "광고그룹 이름이 맞지 않습니다." };
+    const heads = (g.headlines || []).map(str).filter(Boolean), descs = (g.descriptions || []).map(str).filter(Boolean);
+    if (heads.length < 3 || heads.length > 15 || descs.length < 2 || descs.length > 4) return { error: `'${g.name}' 광고 문구가 모자랍니다 (제목 3개 · 설명 2개 이상).` };
+    if (heads.some((h) => gwidth(h) > 30) || descs.some((d) => gwidth(d) > 90)) return { error: `'${g.name}' 광고 문구가 너무 깁니다.` };
+    for (const k of g.keywords || []) {
+      const t = str(k && k.keyword);
+      if (!t || t.length > 80 || t.split(/\s+/).length > 10 || !(Number(k.bid) >= 10 && Number(k.bid) <= 100000)) return { error: `키워드 '${t}' 모양이 맞지 않습니다.` };
+      n++;
+    }
+  }
+  if (!n || n > 300) return { error: "키워드 수가 맞지 않습니다 (1~300개)." };
+  return { ok: true, keywords: n };
+}
+export function setupOperations(cid, plan) {
+  const c = `customers/${digits(cid)}`;
+  const budget = `${c}/campaignBudgets/-1`, camp = `${c}/campaigns/-2`;
+  const ops = [
+    { campaignBudgetOperation: { create: { resourceName: budget, name: cap(`${str(plan.campaignName) || "세팅안"} 예산 ${Date.now()}`, 100),
+      amountMicros: toMicros(Math.max(1000, Number(plan.budget) || 10000)), deliveryMethod: "STANDARD", explicitlyShared: false } } },
+    { campaignOperation: { create: { resourceName: camp, name: cap(`${str(plan.campaignName) || "검색 (세팅안)"} ${new Date().toISOString().slice(0, 10)}`, 120),
+      status: "PAUSED", advertisingChannelType: "SEARCH", campaignBudget: budget, manualCpc: { enhancedCpcEnabled: false },
+      networkSettings: { targetGoogleSearch: true, targetSearchNetwork: false, targetContentNetwork: false, targetPartnerSearchNetwork: false },
+      containsEuPoliticalAdvertising: "DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING" } } },
+    { campaignCriterionOperation: { create: { campaign: camp, location: { geoTargetConstant: "geoTargetConstants/2410" } } } },
+    { campaignCriterionOperation: { create: { campaign: camp, language: { languageConstant: "languageConstants/1012" } } } },
+  ];
+  plan.groups.forEach((g, i) => {
+    const ag = `${c}/adGroups/-${10 + i}`;
+    const bid = Math.round(Number(g.bid) || (g.keywords[0] && g.keywords[0].bid) || 500);
+    ops.push({ adGroupOperation: { create: { resourceName: ag, campaign: camp, name: cap(str(g.name), 60), status: "ENABLED", type: "SEARCH_STANDARD", cpcBidMicros: toMicros(bid) } } });
+    for (const k of g.keywords) ops.push({ adGroupCriterionOperation: { create: { adGroup: ag, status: "ENABLED",
+      keyword: { text: str(k.keyword), matchType: "PHRASE" }, cpcBidMicros: toMicros(Math.round(Number(k.bid))) } } });
+    ops.push({ adGroupAdOperation: { create: { adGroup: ag, status: "ENABLED", ad: { finalUrls: [str(plan.url)], responsiveSearchAd: {
+      headlines: g.headlines.map(str).filter(Boolean).map((text) => ({ text })), descriptions: g.descriptions.map(str).filter(Boolean).map((text) => ({ text })) } } } } });
+  });
+  return ops;
+}
+export async function createSetup(env, db, account, report, opts = {}) {
+  if (!account) return { error: "없는 계정입니다." };
+  if (!report || !report.setupPlan) return { error: "세팅안이 없습니다. 계정 설정의 '처음 세팅안'을 적고 다음 자동 실행을 기다려 주세요." };
+  if (report.account && report.account.demo) return { error: "연습용 가상 데이터라 구글에 만들지 않습니다." };
+  const plan = report.setupPlan;
+  const bad = checkSetupPlan(plan);
+  if (bad.error) return bad;
+  const pid = `setup:${str(report.generatedAt)}`;
+  if (await D.first(db, "SELECT id FROM gads_actions WHERE customer_id=? AND op='setup' AND proposal_id=?", digits(account.customer_id), pid))
+    return { error: "이 세팅안은 이미 만들었습니다. 다시 만들려면 기록에서 되돌린 뒤 다음 세팅안을 기다려 주세요." };
+  if (!googleAdsReady(env)) return { error: "구글 광고 열쇠가 없습니다." };
+  let res;
+  try {
+    res = await gadsCall(env, "POST", `customers/${digits(account.customer_id)}/googleAds:mutate`, { mutateOperations: setupOperations(account.customer_id, plan) }, opts);
+  } catch (e) { return { error: `구글이 세팅을 거절했습니다: ${hintOf(e)}` }; }
+  const rs = (res && res.mutateOperationResponses) || [];
+  const campRn = str((rs.find((r) => r.campaignResult) || {}).campaignResult?.resourceName);
+  const budgetRn = str((rs.find((r) => r.campaignBudgetResult) || {}).campaignBudgetResult?.resourceName);
+  const groups = plan.groups.length;
+  await D.run(db, `INSERT INTO gads_actions (customer_id, proposal_id, item_key, op, name, target, before_v, after_v, resource, status, by_name, done_at)
+    VALUES (?,?,?,?,?,?,?,?,?,'applied',?,?)`, digits(account.customer_id), cap(pid, 200), `setup:${campRn}`, "setup", cap(str(plan.campaignName) || "처음 세팅", 200),
+  JSON.stringify({ campaign: campRn, budget: budgetRn, groups, keywords: bad.keywords }), "", "PAUSED", campRn, cap(str(opts.by), 60), new Date().toISOString());
+  return { ok: true, campaign: campRn, groups, keywords: bad.keywords };
+}
+// 만든 세팅 캠페인 켜기: 사람이 구글 화면 · 이 화면에서 확인한 뒤
+export async function enableSetup(env, db, account, actionId, opts = {}) {
+  const a = await D.first(db, "SELECT * FROM gads_actions WHERE id=? AND customer_id=? AND op='setup'", Number(actionId) || 0, digits(account && account.customer_id));
+  if (!a || a.status !== "applied") return { error: "켤 세팅 기록이 없습니다." };
+  if (!/^customers\/\d+\/campaigns\/\d+$/.test(a.resource)) return { error: "만든 캠페인의 주소가 없습니다." };
+  if (!googleAdsReady(env)) return { error: "구글 광고 열쇠가 없습니다." };
+  try {
+    await mutate(env, account.customer_id, "campaigns", [{ update: { resourceName: a.resource, status: "ENABLED" }, updateMask: "status" }], opts);
+  } catch (e) { return { error: `구글이 켜기를 거절했습니다: ${hintOf(e)}` }; }
+  await D.run(db, "UPDATE gads_actions SET after_v='ENABLED' WHERE id=?", a.id);
+  return { ok: true };
 }
 
 // ---------- 이상 신호 메일 ----------

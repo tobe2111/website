@@ -1178,6 +1178,7 @@ CREATE TABLE IF NOT EXISTS gads_accounts (
   report_email   TEXT NOT NULL DEFAULT '',   -- 고객사 주간 요약 받을 이메일 (v61)
   margin_rules   TEXT NOT NULL DEFAULT '',   -- 상품별 마진 '단어=마진%' 쉼표로 (v62)
   auto_apply     INTEGER NOT NULL DEFAULT 0, -- 1 = 위험 낮은 제안(돈만 쓴 검색어 제외)은 자동 적용 (v62)
+  setup_brief    TEXT NOT NULL DEFAULT '',   -- 처음 세팅안 요청 JSON {business, region, url, budget, at} (v63)
   created_at     TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -1294,7 +1295,7 @@ CREATE INDEX IF NOT EXISTS idx_powerlink_ads_emailq2 ON powerlink_ads(email_chec
 // 표가 없으면 DDL 을 적용 (idempotent). 이미 있으면 새 컬럼만 경량 마이그레이션.
 // 마이그레이션 세대, migrateColumns 에 단계를 추가할 때마다 +1
 // 36 = 두 갈래(트렁크 33 · 모집형 35)를 합친 세대. 양쪽 DB 모두 다시 한 번 마이그레이션을 타게 한다.
-export const SCHEMA_VERSION = "62";
+export const SCHEMA_VERSION = "63";
 
 // ⚠️ 이 숫자를 올리는 걸 잊으면 **마이그레이션이 통째로 안 돈다.**
 //
@@ -2289,6 +2290,7 @@ async function migrateColumns(db) {
     // v62: 상품별 마진 · 위험 낮은 제안 자동 적용(기본 꺼짐)
     if (!haveG.has("margin_rules")) await db.prepare("ALTER TABLE gads_accounts ADD COLUMN margin_rules TEXT NOT NULL DEFAULT ''").run();
     if (!haveG.has("auto_apply")) await db.prepare("ALTER TABLE gads_accounts ADD COLUMN auto_apply INTEGER NOT NULL DEFAULT 0").run();
+    if (!haveG.has("setup_brief")) await db.prepare("ALTER TABLE gads_accounts ADD COLUMN setup_brief TEXT NOT NULL DEFAULT ''").run();
   }
 
   await romanizeSlugs(db);

@@ -419,3 +419,84 @@ test("이상 신호 메일: '높음' 신호가 오면 광고주에게 그날 한
   assert.equal(mails.length, 2);
   await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35", report_email: "" })[k], await acct()));
 });
+
+test("처음 세팅안: 요청 칸 저장 · 자동 실행에 넘김 · 구글에 꺼진 상태로 한 번에 만들기 · 켜기 · 지우기", async () => {
+  // 요청 칸: 업종이 있으면 저장하고 요청 시각을 찍음, 같은 값으로 다시 저장하면 시각 유지, 업종을 비우면 지움
+  await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35", setup_business: "치과", setup_region: "강남",
+    setup_url: "https://ex.com", setup_budget: "50000" })[k], await acct()));
+  let a = await acct();
+  const b1 = G.parseSetupBrief(a.setup_brief);
+  assert.equal(b1.business, "치과");
+  assert.equal(b1.budget, 50000);
+  assert.ok(b1.at);
+  assert.deepEqual(G.settingsOut(a).setup, b1);
+  await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35", setup_business: "치과", setup_region: "강남",
+    setup_url: "https://ex.com", setup_budget: "50000" })[k], a));
+  assert.equal(G.parseSetupBrief((await acct()).setup_brief).at, b1.at);
+  await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35" })[k], await acct()));   // 다른 폼: 그대로
+  assert.equal(G.parseSetupBrief((await acct()).setup_brief).business, "치과");
+  assert.equal(G.parseSetupBrief({ business: "치과", url: "javascript:alert(1)" }).url, "");
+
+  const plan = { url: "https://ex.com", budget: 50000, estDaily: 42000, keywordCount: 3, campaignName: "치과 검색 (세팅안)", note: "",
+    groups: [
+      { name: "지역 키워드", bid: 2200, estDaily: 30000, headlines: ["강남 치과", "치과", "치과 상담 안내"], descriptions: ["강남 치과, 홈페이지에서 확인하세요.", "문의는 홈페이지에서."],
+        keywords: [{ keyword: "강남 치과", bid: 2200 }, { keyword: "강남역 치과", bid: 1600 }] },
+      { name: "일반 키워드", bid: 900, estDaily: 12000, headlines: ["치과", "치과 상담 안내", "치과 예약 · 문의"], descriptions: ["치과, 홈페이지에서 확인하세요.", "문의는 홈페이지에서."],
+        keywords: [{ keyword: "치과 추천", bid: 900 }] }] };
+  assert.equal(G.checkSetupPlan(plan).keywords, 3);
+  assert.match(G.checkSetupPlan({ ...plan, url: "" }).error, /홈페이지 주소/);
+  assert.match(G.checkSetupPlan({ ...plan, groups: [{ ...plan.groups[0], headlines: ["가".repeat(16), "a", "b"] }] }).error, /너무 깁니다/);
+  assert.match(G.checkSetupPlan({ ...plan, groups: [{ ...plan.groups[0], descriptions: ["하나"] }] }).error, /모자랍니다/);
+
+  const ops = G.setupOperations(CID, plan);
+  const camp = ops.find((o) => o.campaignOperation).campaignOperation.create;
+  assert.equal(camp.status, "PAUSED");
+  assert.equal(camp.advertisingChannelType, "SEARCH");
+  assert.equal(camp.networkSettings.targetContentNetwork, false);
+  assert.equal(ops.filter((o) => o.adGroupOperation).length, 2);
+  assert.equal(ops.filter((o) => o.adGroupCriterionOperation).length, 3);
+  assert.equal(ops.find((o) => o.adGroupCriterionOperation).adGroupCriterionOperation.create.keyword.matchType, "PHRASE");
+  assert.equal(ops.find((o) => o.adGroupCriterionOperation).adGroupCriterionOperation.create.cpcBidMicros, "2200000000");
+  assert.deepEqual(ops.find((o) => o.adGroupAdOperation).adGroupAdOperation.create.ad.finalUrls, ["https://ex.com"]);
+
+  const calls = [];
+  const fetchImpl = async (u, init) => {
+    const url = String(u);
+    const body = init.body && !String(init.body).includes("grant_type") ? JSON.parse(init.body) : null;
+    calls.push({ url, body });
+    const j = (data) => ({ ok: true, status: 200, json: async () => data });
+    if (url.includes("oauth2")) return j({ access_token: "at", expires_in: 3600 });
+    if (url.endsWith("googleAds:mutate")) return j({ mutateOperationResponses: [{ campaignBudgetResult: { resourceName: `customers/${CID}/campaignBudgets/77` } },
+      { campaignResult: { resourceName: `customers/${CID}/campaigns/88` } }] });
+    return j({ results: [{ resourceName: "x" }] });
+  };
+  const rep = report({ setupPlan: plan });
+  await G.saveReport(env.DB, CID, rep);
+  a = await acct();
+  assert.match((await G.createSetup(keys, env.DB, a, report({ setupPlan: plan, account: { demo: true } }), { fetchImpl })).error, /연습용/);
+  assert.match((await G.createSetup(keys, env.DB, a, report(), { fetchImpl })).error, /세팅안이 없습니다/);
+  const r = await G.createSetup(keys, env.DB, a, rep, { fetchImpl, by: "운영자" });
+  assert.equal(r.ok, true);
+  assert.equal(r.campaign, `customers/${CID}/campaigns/88`);
+  assert.ok(calls.some((c) => c.url.endsWith(`customers/${CID}/googleAds:mutate`) && c.body.mutateOperations.length === ops.length));
+  assert.match((await G.createSetup(keys, env.DB, a, rep, { fetchImpl })).error, /이미 만들었습니다/);
+  const row = await env.DB.prepare("SELECT * FROM gads_actions WHERE customer_id=? AND op='setup'").bind(CID).first();
+  assert.equal(row.after_v, "PAUSED");
+  // 효과 재기 목록에는 넣지 않음 (자동 실행의 효과 계산이 모르는 종류)
+  const jres = (v, s = 200) => ({ v, s });
+  const list = await G.handleGadsApi({ env, db: env.DB, path: `/ads/api/gads/actions/${CID}`, method: "GET", jres });
+  assert.ok(!list.v.actions.some((x) => x.op === "setup"));
+  // 켜기
+  assert.equal((await G.enableSetup(keys, env.DB, a, row.id, { fetchImpl })).ok, true);
+  const en = calls.find((c) => c.url.endsWith("campaigns:mutate"));
+  assert.deepEqual(en.body.operations[0], { update: { resourceName: `customers/${CID}/campaigns/88`, status: "ENABLED" }, updateMask: "status" });
+  assert.equal((await env.DB.prepare("SELECT after_v FROM gads_actions WHERE id=?").bind(row.id).first()).after_v, "ENABLED");
+  // 지우기 = 캠페인 · 예산 지움
+  calls.length = 0;
+  assert.equal((await G.undoAction(keys, env.DB, a, row.id, { fetchImpl })).ok, true);
+  assert.deepEqual(calls.find((c) => c.url.endsWith("campaigns:mutate")).body.operations[0], { remove: `customers/${CID}/campaigns/88` });
+  assert.deepEqual(calls.find((c) => c.url.endsWith("campaignBudgets:mutate")).body.operations[0], { remove: `customers/${CID}/campaignBudgets/77` });
+  await env.DB.prepare("DELETE FROM gads_actions WHERE op='setup'").run();
+  await G.saveAccount(env.DB, CID, G.normalizeAccount((k) => ({ name: "가상몰", margin: "35", setup_business: "" })[k], await acct()));
+  assert.equal((await acct()).setup_brief, "");
+});
