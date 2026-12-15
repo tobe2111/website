@@ -17,7 +17,8 @@ import * as D from "./db.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
 import { newTrackKey, cleanDone, leadSummary, winsSummary, forgetOrgKeys } from "./adsTrack.js";
-import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, listRestrictedKeywords, deleteRestrictedKeywords, createKeyword, createAdLike, levelOf, sealCreds, openCreds, listExtensions, createPromotion } from "./naverAds.js";
+import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, listRestrictedKeywords, deleteRestrictedKeywords, createKeyword, createAdLike, levelOf, sealCreds, openCreds, listExtensions, createPromotion,
+  listChannels, createCampaign, createAdgroup, createKeywords, createTextAd, deleteCampaign } from "./naverAds.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
 export const SYNC_HASH_KEY = "ads_sync_token_hash";
@@ -1193,7 +1194,7 @@ export async function superAdsAlimtalk(ctx) {
 export const BID_FLOOR = 70;
 export const MAX_CHANGE = 0.3;
 export const APPLY_OPS = { bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", off: "광고 끔", negative: "제외 키워드 등록",
-  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", add_ext: "홍보문구 등록", add_ad: "새 광고 문구 추가", device_weight: "기기 입찰 가중치 낮춤" };
+  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", add_ext: "홍보문구 등록", add_ad: "새 광고 문구 추가", device_weight: "기기 입찰 가중치 낮춤", setup_create: "세팅안으로 새로 만듦" };
 // 기기 입찰 가중치, 네이버 API 명세(ncc-heroes-ncc.json): PUT /ncc/adgroups/{id}?fields=networkBidWeight, 10~500%
 const WEIGHT_FIELD = { PC: "pcNetworkBidWeight", MOBILE: "mobileNetworkBidWeight" };
 const WEIGHT_MIN = 10;
@@ -2009,6 +2010,81 @@ export async function attachControls(db, cid, report) {
 }
 const isControl = (report, i) => !!i && (i.experiment === "control" || !!(report && report._ctl && report._ctl.ids.has(String(i.id))));
 const VERDICT_FOR_OP = { bid_up: ["증액"], bid_down: ["감액", "중단 검토"], off: ["중단 검토", "감액"], budget_down: ["중단 검토", "감액"] };
+// ---------- 세팅안 → 네이버에 만들기 (꺼진 상태) ----------
+// 리포트의 setupDraft(업종 · 지역으로 짠 광고그룹 · 키워드 · 문구 · 시작 입찰가)를 캠페인 하나로 만든다. 캠페인은 꺼진 채(userLock)
+// 만들어져 광고비가 나가지 않고, 네이버 검수 뒤 광고시스템에서 켠다. 중간에 하나라도 거절되면 만든 캠페인을 지워 반쯤 남지 않게 한다.
+// 되돌리기 = 캠페인째 지움. 같은 계정은 7일에 한 번만 (같은 세팅안을 두 번 누르지 않게)
+export const SETUP_ITEM = "setup:draft";
+const SETUP_MAX_KEYWORDS = 300;
+const cut = (t, n) => [...String(t || "").replace(/\s+/g, " ").trim()].slice(0, n).join("").trim();
+export function setupCopy(g, brief) {
+  const b = String((brief && brief.business) || "").trim(), r = String((brief && brief.region) || "").trim();
+  return { headline: cut(g.headline, 15) || cut(`${r} ${b}`, 15) || cut(b, 15),
+    description: cut(g.description, 45) || cut(`${r ? r + " " : ""}${b}, 홈페이지에서 자세한 안내를 확인하세요.`, 45) };
+}
+export function checkSetupDraft(sd) {
+  if (!sd || !Array.isArray(sd.groups) || !sd.groups.length) return { error: "최신 리포트에 세팅안이 없습니다. 고객 설정에서 세팅안을 요청해 주세요." };
+  if (sd.groups.length > 30) return { error: "광고그룹이 너무 많습니다 (30개까지)." };
+  let n = 0;
+  for (const g of sd.groups) {
+    if (!String(g.name || "").trim()) return { error: "이름 없는 광고그룹이 있습니다." };
+    for (const k of g.keywords || []) {
+      const t = String((k && k.keyword) || "");
+      if (!t || t.length > 25) return { error: `키워드 '${t}' 모양이 맞지 않습니다.` };
+      n++;
+    }
+  }
+  if (!n || n > SETUP_MAX_KEYWORDS) return { error: `키워드 수가 맞지 않습니다 (1~${SETUP_MAX_KEYWORDS}개).` };
+  return { ok: true, keywords: n };
+}
+const hostOf = (u) => { try { return new URL(String(u)).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
+async function applySetup(env, db, client, { itemId, preview }, report, opts) {
+  if (itemId !== SETUP_ITEM) return { error: "최신 리포트에 없는 세팅안입니다." };
+  const sd = report.setupDraft;
+  const ok = checkSetupDraft(sd);
+  if (ok.error) return ok;
+  const cid = client.customer_id;
+  const brief = sd.brief || {};
+  // 비즈채널(홈페이지): 광고가 연결될 곳. 세팅안의 홈페이지와 같은 주소를 먼저, 없으면 검수 통과한 첫 사이트
+  const chs = await listChannels(env, cid, opts);
+  if (!chs.ok) return { error: chs.error || "네이버 비즈채널을 읽지 못했습니다." };
+  const sites = (Array.isArray(chs.data) ? chs.data : []).filter((c) => c && c.channelTp === "SITE" && c.nccBusinessChannelId);
+  const want = hostOf(brief.homepage || brief.url);
+  const ch = sites.find((c) => want && hostOf(c.channelKey || c.name) === want) || sites.find((c) => c.inspectStatus === "APPROVED") || sites[0];
+  if (!ch) return { error: "네이버에 등록된 홈페이지(비즈채널)가 없습니다. 네이버 광고시스템 → 도구 → 비즈채널 관리에서 홈페이지를 먼저 등록해 주세요." };
+  const url = /^https?:\/\//i.test(String(ch.channelKey || "")) ? String(ch.channelKey) : `https://${String(ch.channelKey || ch.name || "").replace(/^\/+/, "")}`;
+  const budget = Math.max(0, Math.round((Number(brief.budget) || 0) / 10) * 10);
+  const name = cut(`${String(brief.business || "세팅안").trim()} 파워링크 (세팅안 ${new Date().toISOString().slice(0, 10)})`, 30);
+  if (preview) return { preview: true, label: `캠페인 '${name}' 을(를) 꺼진 상태로 만들고 광고그룹 ${sd.groups.length}개 · 키워드 ${ok.keywords}개 · 문구를 넣습니다 (연결: ${ch.name || ch.channelKey}${budget ? `, 하루 예산 ${budget.toLocaleString("ko-KR")}원` : ""}). 광고비는 네이버 검수 뒤 광고시스템에서 켜야 나갑니다.`,
+    before: "", after: String(ok.keywords) };
+  const camp = await createCampaign(env, cid, { name, dailyBudget: budget }, opts);
+  const campId = camp.ok && camp.data ? String(camp.data.nccCampaignId || "") : "";
+  if (!campId) return { error: `${camp.error || "캠페인을 만들지 못했습니다."} 네이버 광고시스템에서 직접 만들어 주세요.` };
+  const fail = async (why) => {
+    await deleteCampaign(env, cid, campId, opts).catch(() => null);      // 반쯤 만든 것을 남기지 않음
+    return { error: `${why} 만들던 캠페인은 지웠습니다. 네이버 광고시스템에서 직접 만들어 주세요.` };
+  };
+  let made = 0;
+  for (const g of sd.groups) {
+    const kws = (g.keywords || []).map((k) => ({ keyword: String(k.keyword), bidAmt: Math.max(BID_FLOOR, Math.round((Number(k.bid) || 0) / 10) * 10) || BID_FLOOR }));
+    if (!kws.length) continue;
+    const gb = Math.max(BID_FLOOR, Math.round(kws.reduce((t, k) => t + k.bidAmt, 0) / kws.length / 10) * 10);
+    const ag = await createAdgroup(env, cid, { campaignId: campId, name: cut(g.name, 30), channelId: ch.nccBusinessChannelId, bidAmt: gb }, opts);
+    const agId = ag.ok && ag.data ? String(ag.data.nccAdgroupId || "") : "";
+    if (!agId) return fail(`광고그룹 '${g.name}': ${ag.error || "만들지 못했습니다."}`);
+    for (let i = 0; i < kws.length; i += 100) {
+      const kr = await createKeywords(env, cid, agId, kws.slice(i, i + 100), opts);
+      if (!kr.ok) return fail(`'${g.name}' 키워드: ${kr.error}`);
+    }
+    const ad = await createTextAd(env, cid, agId, { ...setupCopy(g, brief), url }, opts);
+    if (!ad.ok) return fail(`'${g.name}' 광고 문구: ${ad.error}`);
+    made += kws.length;
+  }
+  await logApplied(db, client, { by: opts && opts.by, itemId, name, level: "campaign", campaign: name, op: "setup_create", stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
+    apply: { level: "campaign", field: "userLock", objId: campId, created: true, beforeValue: "", afterValue: String(made), status: camp.status } });
+  return { ok: true, campaignId: campId, keywords: made };
+}
+
 async function applyCore(env, db, client, { itemId, op, expected, preview }, report, opts) {
   const cid = client.customer_id;
 
@@ -2026,6 +2102,7 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
         estDaily: Math.round(newKeywordDaily(report, itemId)) } });   // 광고비 한도의 '이번 주에 이미 늘린 몫'을 다음 실행도 같은 값으로 셈
     return { ok: true };
   }
+  if (op === "setup_create") return applySetup(env, db, client, { itemId, preview }, report, opts);
   if (op === "add_ad") {
     // itemId = copy:{광고 ID}|{제안 번호}, 리포트의 '광고 문구 제안'(AI) 중 하나를 같은 광고그룹에 새 문구로 추가해 기존 문구와 겨룬다
     const m = /^copy:(nad-[^|]+)\|(\d)$/.exec(String(itemId));
@@ -2308,6 +2385,14 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   let ap = {};
   try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
   if (a.op === "negative") return undoNegative(env, db, client, a, ap, opts);
+  if (a.op === "setup_create") {
+    // 세팅안으로 만든 캠페인은 끄는 대신 통째로 지움 (광고그룹 · 키워드 · 문구도 함께)
+    const at = new Date().toISOString();
+    await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);
+    const r = await deleteCampaign(env, client.customer_id, ap.objId, opts);
+    if (!r.ok && r.status !== 404) { await D.run(db, "UPDATE ads_actions SET undone_at='' WHERE id=?", a.id).catch(() => {}); return { error: r.error }; }
+    return { ok: true };
+  }
   // 새로 등록한 키워드는 지우지 않고 끈다(userLock=1), 만든 키워드 번호로
   const objId = ap.created || ap.field === "networkBidWeight" ? ap.objId : a.item_id;
   if (ap.created && !objId) return { error: "등록된 키워드 번호를 몰라 되돌릴 수 없습니다. 네이버 광고시스템에서 직접 꺼 주세요.", manual: [a.item_name] };

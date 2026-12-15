@@ -387,6 +387,8 @@
       ' <span class="ads-tag">예상 하루 ' + won(sd.estDaily) + "</span></h2>" +
       '<p class="ads-muted ads-small">' + esc((sd.brief && sd.brief.business) || "") + (sd.brief && sd.brief.region ? " · " + esc(sd.brief.region) : "") +
       ", " + esc(sd.note || "") + "</p>" +
+      (APPLY ? '<p class="ads-small">' + opBtn("setup_create", "setup:draft", "네이버에 만들기 (꺼진 상태)") +
+        ' <span class="ads-muted">캠페인을 꺼진 채 만들어 광고비가 나가지 않습니다. 네이버 검수가 끝나면 광고시스템에서 켜 주세요. 조치 기록에서 되돌리면 캠페인째 지웁니다.</span></p>' : "") +
       arr(sd.groups).map(function (g) {
         return '<details class="ads-copy"><summary><b>' + esc(g.name) + "</b> · 키워드 " + arr(g.keywords).length + "개 · 예상 하루 " + won(g.estDaily) + "</summary>" +
           (g.headline ? "<p>제목: <b>" + esc(g.headline) + "</b><br>설명: " + esc(g.description) + "</p>" : "") +

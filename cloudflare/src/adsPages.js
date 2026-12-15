@@ -1281,7 +1281,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       ${leadBlock(c)}
       ${(() => { let b = null; try { b = c.setup_brief ? JSON.parse(c.setup_brief) : null; } catch {}
         return `<details class="ads-small ads-brief"><summary>세팅안 만들기 (새 업체 · 다시 짜기) ${b ? '<span class="badge badge-ok">요청됨</span>' : ""}</summary>
-        <p class="panel-hint">업종 · 지역을 적으면 다음 실행에서 네이버 키워드 도구로 키워드를 모아 광고그룹 · 문구 · 시작 입찰가 세팅안을 만듭니다. 네이버에는 아직 만들지 않습니다.</p>
+        <p class="panel-hint">업종 · 지역을 적으면 다음 실행에서 네이버 키워드 도구로 키워드를 모아 광고그룹 · 문구 · 시작 입찰가 세팅안을 만듭니다. 리포트의 세팅안에서 [네이버에 만들기]를 누르면 꺼진 상태로 만듭니다 (그 전에는 네이버에 아무것도 만들지 않음).</p>
         <form method="post" action="/super/ads/client/${esc(c.customer_id)}/brief" class="ads-client-grid">
           <label>업종 <input type="text" name="business" maxlength="60" value="${esc(b ? b.business : "")}" placeholder="예: 만화카페" /></label>
           <label>지역 <small>(매장형)</small><input type="text" name="region" maxlength="60" value="${esc(b ? b.region : "")}" placeholder="예: 이대 신촌" /></label>
