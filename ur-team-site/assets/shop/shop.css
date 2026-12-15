@@ -443,3 +443,5 @@ dl.faq--doc { border: 0; padding: 0; margin: 8px 0 0; }
 }
 .qc[hidden], .sets[hidden] { display: none; }
 .cart .opt { display: block; }
+.intl__f { display: grid; gap: 12px; }
+.intl__f[hidden], .pm[hidden], [data-kraddr][hidden], .agree[hidden], .pm label[hidden] { display: none; }

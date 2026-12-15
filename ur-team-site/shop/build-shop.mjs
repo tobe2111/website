@@ -572,27 +572,34 @@ ${blk("교환과 반품이 어려운 경우", [
   // ── 장바구니 · 주문서 ─────────────────────────────
   page({ path: "/shop/cart/", brand: "", noindex: true, title: "장바구니 · 주문서 | 아득 · 온등", desc: "장바구니와 주문서",
     body: `<section class="wrap co"><h1>장바구니</h1><div class="co__grid"><div><ul class="cart" data-cart><li class="muted">불러오는 중…</li></ul></div>
-<form class="co__form" data-checkout hidden><h2>받는 분</h2>
-<label class="fld">이름<input name="name" required maxlength="40" autocomplete="name"></label>
-<label class="fld">휴대폰 번호<input name="phone" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
-<label class="fld">이메일 <small>(선택 · 영수증 받을 곳)</small><input name="email" type="email" maxlength="80" autocomplete="email"></label>
-<div class="fld"><span>주소</span><div class="addr"><input name="zip" placeholder="우편번호" maxlength="10" required readonly><button type="button" class="btn btn--ghost" data-postcode>주소 찾기</button></div>
+<form class="co__form" data-checkout hidden><fieldset class="gift" data-intlbox hidden><label class="agree"><input type="checkbox" name="isIntl"><span><b>Shipping outside Korea?</b> English checkout for international orders. 해외로 받으시면 체크해 주세요.</span></label></fieldset>
+<h2 data-en="Shipping to">받는 분</h2>
+<label class="fld"><span data-en="Full name">이름</span><input name="name" required maxlength="40" autocomplete="name"></label>
+<label class="fld"><span data-en="Phone number with country code">휴대폰 번호</span><input name="phone" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+<label class="fld"><span data-en="Email &lt;small&gt;(order updates are sent here)&lt;/small&gt;">이메일 <small>(선택, 영수증 받을 곳)</small></span><input name="email" type="email" maxlength="80" autocomplete="email"></label>
+<div class="intl__f" data-intlf hidden><label class="fld">Country<select name="icountry"><option value="">Choose a country</option></select></label>
+<label class="fld">Address<input name="iline1" maxlength="150" autocomplete="address-line1" placeholder="Street address"><input name="iline2" maxlength="80" autocomplete="address-line2" placeholder="Apartment, suite, unit (optional)"></label>
+<label class="fld">City<input name="icity" maxlength="60" autocomplete="address-level2"></label><label class="fld">State, province or region <small>(if any)</small><input name="istate" maxlength="60" autocomplete="address-level1"></label>
+<label class="fld">Postal code<input name="ipostal" maxlength="10" autocomplete="postal-code"></label><p class="muted" data-intldays hidden></p></div>
+<div class="fld" data-kraddr><span>주소</span><div class="addr"><input name="zip" placeholder="우편번호" maxlength="10" required readonly><button type="button" class="btn btn--ghost" data-postcode>주소 찾기</button></div>
 <input name="addr1" placeholder="도로명 주소" required maxlength="150" readonly><input name="addr2" placeholder="상세 주소 (동 · 호수)" maxlength="80" autocomplete="address-line2"></div>
-<label class="fld">배송 메모 <small>(선택)</small><input name="memo" maxlength="200" placeholder="예: 문 앞에 놓아 주세요"></label>
+<label class="fld"><span data-en="Delivery note &lt;small&gt;(optional)&lt;/small&gt;">배송 메모 <small>(선택)</small></span><input name="memo" maxlength="200" placeholder="예: 문 앞에 놓아 주세요"></label>
 <fieldset class="gift" data-giftbox><label class="agree"><input type="checkbox" name="isGift" data-gift><span><b>선물로 보내요</b> — 받는 분께는 주문 · 금액 알림이 가지 않고, 가격이 적힌 종이도 넣지 않아요.</span></label>
 <div class="gift__f" data-giftf hidden><p class="muted">위 '받는 분'에는 선물 받을 분을, 아래에는 주문하시는 분을 적어 주세요. 주문 · 발송 알림과 주문 조회는 보내는 분 번호로 해요.</p>
 <label class="fld">보내는 분 이름<input name="gfrom" maxlength="40"></label><label class="fld">보내는 분 휴대폰<input name="gphone" maxlength="20" inputmode="tel" placeholder="010-0000-0000"></label>
 <label class="fld">메시지 카드 <small>(선택 · 100자)</small><textarea name="gmsg" maxlength="100" rows="2" placeholder="예: 생일 축하해! 같이 조립하자."></textarea></label>
 <label class="agree"><input type="checkbox" name="gwrap" data-gwrap><span>선물 포장 <b data-wrapfee></b></span></label></div></fieldset>
-<div class="fld"><span>할인 쿠폰 <small>(있으면)</small></span><div class="addr"><input name="coupon" maxlength="20" autocomplete="off" placeholder="쿠폰 코드" style="text-transform:uppercase"><button type="button" class="btn btn--ghost" data-cpn>적용</button></div><small class="cpn__m" role="status" aria-live="polite"></small></div>
+<div class="fld"><span data-en="Coupon code &lt;small&gt;(if you have one)&lt;/small&gt;">할인 쿠폰 <small>(있으면)</small></span><div class="addr"><input name="coupon" maxlength="20" autocomplete="off" placeholder="쿠폰 코드" style="text-transform:uppercase"><button type="button" class="btn btn--ghost" data-cpn>적용</button></div><small class="cpn__m" role="status" aria-live="polite"></small></div>
 <div class="sum" data-sum></div><p class="cartlead" data-cartlead hidden></p>
-<fieldset class="pm"><legend>결제 수단</legend>
+<fieldset class="pm" data-ipm hidden><legend>Payment</legend>
+<label data-ipm-card><input type="radio" name="ipm" value="CARD" checked><span>International card <small>(Visa, Mastercard, JCB, AMEX, UnionPay)</small></span></label><label data-ipm-pp><input type="radio" name="ipm" value="PAYPAL"><span>PayPal <small>(charged in US dollars)</small></span></label></fieldset>
+<fieldset class="pm" data-kpm><legend>결제 수단</legend>
 <label><input type="radio" name="pm" value="CARD" checked><span>카드 · 간편결제</span></label><label><input type="radio" name="pm" value="TOSSPAY"><span>토스페이</span></label>
 <label><input type="radio" name="pm" value="KAKAOPAY"><span>카카오페이</span></label><label><input type="radio" name="pm" value="NAVERPAY"><span>네이버페이</span></label></fieldset>
-<label class="agree"><input type="checkbox" name="mkt"><span>새 상품 · 할인 소식을 문자로 받을래요 <small>(선택 · 문자 속 수신 거부로 언제든 그만 받을 수 있어요)</small></span></label>
-<label class="agree"><input type="checkbox" name="mtoAgree" required><span><b>주문 제작 상품</b>이라 제작을 시작한 뒤(결제 뒤 보통 하루)에는 단순 변심에 의한 취소와 반품이 제한될 수 있다는 것을 확인했어요. 불량이나 파손은 언제나 교환, 환불돼요.</span></label>
-<label class="agree"><input type="checkbox" name="agree" required><span>주문 내용을 확인했고, <a href="/shop/guide/" target="_blank">배송 · 교환 · 환불 안내</a>와 주문 처리를 위한 개인정보(이름 · 연락처 · 주소) 수집 · 이용에 동의해요.</span></label>
-<button class="btn btn--main btn--big" data-pay>결제하기</button><p class="co__msg" role="status" aria-live="polite"></p><p class="muted">결제는 토스페이먼츠 결제창에서 진행돼요. 결제가 끝나기 전에는 주문이 확정되지 않아요.</p></form></div></section>`,
+<label class="agree" data-kmkt><input type="checkbox" name="mkt"><span>새 상품 · 할인 소식을 문자로 받을래요 <small>(선택 · 문자 속 수신 거부로 언제든 그만 받을 수 있어요)</small></span></label>
+<label class="agree"><input type="checkbox" name="mtoAgree" required><span data-en="&lt;b&gt;Made to order.&lt;/b&gt; Once we start making your item (usually one day after payment), we can't accept cancellations or returns for a change of mind. Damaged or faulty items are always replaced or refunded. Import duties and taxes in your country, if any, are paid by you."><b>주문 제작 상품</b>이라 제작을 시작한 뒤(결제 뒤 보통 하루)에는 단순 변심에 의한 취소와 반품이 제한될 수 있다는 것을 확인했어요. 불량이나 파손은 언제나 교환, 환불돼요.</span></label>
+<label class="agree"><input type="checkbox" name="agree" required><span data-en="I have checked my order and agree to the &lt;a href=&quot;/shop/guide/&quot; target=&quot;_blank&quot;&gt;shipping and refund policy&lt;/a&gt; and to the use of my name, contact details and address to process this order.">주문 내용을 확인했고, <a href="/shop/guide/" target="_blank">배송 · 교환 · 환불 안내</a>와 주문 처리를 위한 개인정보(이름 · 연락처 · 주소) 수집 · 이용에 동의해요.</span></label>
+<button class="btn btn--main btn--big" data-pay>결제하기</button><p class="co__msg" role="status" aria-live="polite"></p><p class="muted" data-en="Payment is processed securely by Toss Payments. Your order is confirmed once payment is complete.">결제는 토스페이먼츠 결제창에서 진행돼요. 결제가 끝나기 전에는 주문이 확정되지 않아요.</p></form></div></section>`,
   });
   page({ path: "/shop/order/", brand: "", noindex: true, title: "주문 조회 | 아득 · 온등", desc: "주문 번호와 휴대폰 뒷자리로 주문 진행 상황을 확인해요.",
     body: `<section class="wrap od"><div data-order></div><form class="od__form" data-lookup><h1>주문 조회</h1><p class="muted">결제 완료 문자에 적힌 주문 번호와 휴대폰 번호 뒷자리 4자리를 넣어 주세요.</p>

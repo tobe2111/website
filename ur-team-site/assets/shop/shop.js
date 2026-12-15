@@ -209,12 +209,21 @@
     }).join("");
     $$("[data-d]", cartEl).forEach(function (b) { b.onclick = function () { var k = +b.getAttribute("data-k"), cc = cart(); cc[k].q = Math.max(1, Math.min(20, cc[k].q + +b.getAttribute("data-d"))); saveCart(cc); drawCart(d, L); }; });
     $$("[data-rm]", cartEl).forEach(function (b) { b.onclick = function () { var cc = cart(); cc.splice(+b.getAttribute("data-rm"), 1); saveCart(cc); drawCart(d, L); }; });
-    var ship = shipOf(d.cfg || {}, sub), BD = (d.cfg || {}).bundle || {}, qty = c.reduce(function (t, i) { return t + i.q; }, 0);
+    var IX = intlUI(d), ship = IX.on ? IX.ship || 0 : shipOf(d.cfg || {}, sub), BD = (d.cfg || {}).bundle || {}, qty = c.reduce(function (t, i) { return t + i.q; }, 0);
     var bdisc = ok && BD.n > 1 && BD.pct > 0 && qty >= BD.n ? Math.floor((sub * BD.pct) / 1000) * 10 : 0, cdisc = Math.min(sub - bdisc, cpnOf(sub));
     form.hidden = false; SUB = sub;
     var lead = $("[data-cartlead]"); if (lead) { var ad = c.some(function (i) { var l = L[i.sku], S = (d.sets || {})[i.sku]; return (l && l.b === "adeuk") || (S && S.b === "adeuk"); }); lead.hidden = !ad; lead.textContent = nd(((d.cfg || {}).days || {}).adeuk || "주문 제작, 결제 후 약 2주 뒤 도착해요."); }
-    var G = (d.cfg || {}).gift || {}, gb = $("[data-giftbox]"), isG = !!(form.isGift && form.isGift.checked), wrap = isG && form.gwrap.checked ? G.wrap || 0 : 0;
-    if (gb) { gb.hidden = G.on === false; $("[data-wrapfee]").textContent = G.wrap ? "(+" + won(G.wrap) + ")" : "(무료)"; }
+    if (IX.on && lead) { lead.hidden = true; }
+    var G = (d.cfg || {}).gift || {}, gb = $("[data-giftbox]"), isG = !IX.on && !!(form.isGift && form.isGift.checked), wrap = isG && form.gwrap.checked ? G.wrap || 0 : 0;
+    if (gb) { gb.hidden = G.on === false || IX.on; $("[data-wrapfee]").textContent = G.wrap ? "(+" + won(G.wrap) + ")" : "(무료)"; }
+    if (IX.on) { var it = sub - bdisc - cdisc + ship, ud = IX.usd > 0 ? Math.ceil((it / IX.usd) * 100) / 100 : 0; // 해외 주문서 (영어)
+      $("[data-sum]").innerHTML = "<div><span>Items</span><span>" + krw(sub) + "</span></div>" + (bdisc ? "<div><span>Bundle discount</span><span>−" + krw(bdisc) + "</span></div>" : "") + (cdisc ? "<div><span>Coupon (" + esc(CPN.code) + ")</span><span>−" + krw(cdisc) + "</span></div>" : "") +
+        "<div><span>International shipping</span><span>" + (IX.cc ? krw(ship) : "Choose a country") + "</span></div>" + '<div class="tot"><span>Total</span><span>' + krw(it) + "</span></div>" +
+        (ud ? '<div class="muted"><span>' + (IX.pm === "PAYPAL" ? "You pay by PayPal" : "About") + "</span><span>US$" + ud.toFixed(2) + "</span></div>" : "");
+      $("[data-pay]").disabled = !ok || !d.pay || !IX.cc; $("[data-pay]").textContent = "Pay now";
+      $(".co__msg").textContent = !d.pay ? "Checkout is not available right now. Please try again later." : !ok ? "Please remove items that are not available." : new URLSearchParams(location.search).get("fail") ? "Payment was not completed. Please try again." : "";
+      return; }
+    $("[data-pay]").textContent = "결제하기";
     $("[data-sum]").innerHTML = "<div><span>상품 금액</span><span>" + won(sub) + "</span></div>" +
       (bdisc ? "<div><span>묶음 할인 (" + BD.n + "개 이상 " + BD.pct + "%)</span><span>−" + won(bdisc) + "</span></div>" : BD.n > 1 && BD.pct > 0 ? '<div class="muted"><span>' + BD.n + "개 이상 담으면 " + BD.pct + "% 할인돼요</span><span></span></div>" : "") +
       (cdisc ? '<div><span>쿠폰 할인 (' + esc(CPN.code) + ")</span><span>−" + won(cdisc) + "</span></div>" : "") +
@@ -228,7 +237,31 @@
     if (!CPN || sub < (CPN.min || 0)) return 0;
     return Math.max(0, Math.min(sub, CPN.type === "pct" ? Math.floor((sub * CPN.v) / 1000) * 10 : CPN.v));
   }
+  // ── 해외 배송 주문서 [shop-intl]: 관리자에서 켜고 나라별 배송비를 넣어야 보인다. 결제는 토스 해외카드(원화) 또는 페이팔(달러) ──
+  var CCN = { US: "United States", CA: "Canada", JP: "Japan", CN: "China", TW: "Taiwan", HK: "Hong Kong", MO: "Macau", SG: "Singapore", MY: "Malaysia", TH: "Thailand", VN: "Vietnam", PH: "Philippines", ID: "Indonesia", IN: "India",
+    AU: "Australia", NZ: "New Zealand", GB: "United Kingdom", IE: "Ireland", DE: "Germany", FR: "France", NL: "Netherlands", BE: "Belgium", ES: "Spain", IT: "Italy", PT: "Portugal", AT: "Austria", CH: "Switzerland", SE: "Sweden", NO: "Norway", DK: "Denmark", FI: "Finland", PL: "Poland", CZ: "Czechia",
+    AE: "United Arab Emirates", SA: "Saudi Arabia", IL: "Israel", TR: "Turkey", MX: "Mexico", BR: "Brazil", CL: "Chile", AR: "Argentina", ZA: "South Africa" };
+  var krw = function (n) { return "KRW " + Math.round(n || 0).toLocaleString("en-US"); };
+  function intlUI(d) {
+    var f = $("[data-checkout]"), I = (d.cfg || {}).intl || {}, box = $("[data-intlbox]"), out = { on: false };
+    if (!f || !box || !f.isIntl) return out;
+    var open = !!(I.on && d.pay && (I.card || I.paypal)); box.hidden = !open; if (!open) f.isIntl.checked = false;
+    var sel = f.icountry; if (open && sel.options.length < 2) { Object.keys(I.ship || {}).filter(function (k) { return CCN[k]; }).sort(function (a, b) { return CCN[a] < CCN[b] ? -1 : 1; })
+      .forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = CCN[k]; sel.appendChild(o); }); }
+    var on = open && f.isIntl.checked, km = $("[data-kmkt]"), pc = $("[data-ipm-card]"), pp = $("[data-ipm-pp]"), dy = $("[data-intldays]");
+    $("[data-kraddr]").hidden = on; $("[data-intlf]").hidden = !on; $("[data-kpm]").hidden = on; $("[data-ipm]").hidden = !on; if (km) km.hidden = on;
+    f.zip.required = f.addr1.required = !on; f.iline1.required = f.icity.required = f.ipostal.required = sel.required = f.email.required = on;
+    f.phone.placeholder = on ? "+1 555 123 4567" : "010-0000-0000";
+    pc.hidden = !I.card; pp.hidden = !I.paypal;
+    if (on && ((f.ipm.value === "PAYPAL" && !I.paypal) || (f.ipm.value !== "PAYPAL" && !I.card))) (I.card ? pc : pp).querySelector("input").checked = true;
+    $$("[data-en]").forEach(function (el) { if (!el.hasAttribute("data-ko")) el.setAttribute("data-ko", el.innerHTML); el.innerHTML = on ? el.getAttribute("data-en") : el.getAttribute("data-ko"); });
+    if (dy) { dy.hidden = !I.days; dy.textContent = I.days || ""; }
+    if (!on) return out;
+    return { on: true, cc: sel.value, ship: (I.ship || {})[sel.value], usd: +I.usd || 0, pm: f.ipm.value === "PAYPAL" ? "PAYPAL" : "CARD" };
+  }
   var co = $("[data-checkout]");
+  if (co && co.isIntl) { if (RE.get("intl")) co.isIntl.checked = true;
+    [co.isIntl, co.icountry].concat($$("[name=ipm]", co)).forEach(function (el) { el.addEventListener("change", function () { Promise.all([load(), lite()]).then(function (r) { drawCart(r[0], r[1]); }); }); }); }
   if (co && co.isGift) [co.isGift, co.gwrap].forEach(function (el) { el.addEventListener("change", function () {
     $("[data-giftf]").hidden = !co.isGift.checked; co.gfrom.required = co.gphone.required = co.isGift.checked;
     Promise.all([load(), lite()]).then(function (r) { drawCart(r[0], r[1]); }); }); });
@@ -252,16 +285,24 @@
     };
     co.addEventListener("submit", function (e) {
       e.preventDefault();
-      var m = $(".co__msg"), btn = $("[data-pay]"), f = co;
-      if (!f.zip.value || !f.addr1.value) { m.textContent = "주소 찾기로 주소를 넣어 주세요."; return; }
-      btn.disabled = true; m.textContent = "주문서를 만드는 중…";
+      var m = $(".co__msg"), btn = $("[data-pay]"), f = co, intl = !!(f.isIntl && f.isIntl.checked && !$("[data-intlbox]").hidden), ipm = intl && f.ipm.value === "PAYPAL" ? "PAYPAL" : "CARD";
+      if (!intl && (!f.zip.value || !f.addr1.value)) { m.textContent = "주소 찾기로 주소를 넣어 주세요."; return; }
+      if (intl && !f.icountry.value) { m.textContent = "Please choose your country."; return; }
+      btn.disabled = true; m.textContent = intl ? "Preparing your order…" : "주문서를 만드는 중…";
       fetch("/api/shop/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
-        items: cart(), coupon: CPN && cpnOf(SUB) ? CPN.code : "", buyer: { name: f.name.value, phone: f.phone.value, email: f.email.value }, gift: f.isGift && f.isGift.checked ? { from: f.gfrom.value, phone: f.gphone.value, msg: f.gmsg.value, wrap: f.gwrap.checked } : null, zip: f.zip.value, addr1: f.addr1.value, addr2: f.addr2.value, memo: f.memo.value, agree: f.agree.checked, mtoOk: !!(f.mtoAgree && f.mtoAgree.checked), mkt: !!(f.mkt && f.mkt.checked), ref: src(),
+        items: cart(), coupon: CPN && cpnOf(SUB) ? CPN.code : "", buyer: { name: f.name.value, phone: f.phone.value, email: f.email.value }, gift: !intl && f.isGift && f.isGift.checked ? { from: f.gfrom.value, phone: f.gphone.value, msg: f.gmsg.value, wrap: f.gwrap.checked } : null,
+        zip: intl ? f.ipostal.value : f.zip.value, addr1: intl ? f.iline1.value : f.addr1.value, addr2: intl ? f.iline2.value : f.addr2.value, memo: f.memo.value, agree: f.agree.checked, mtoOk: !!(f.mtoAgree && f.mtoAgree.checked), mkt: !intl && !!(f.mkt && f.mkt.checked), ref: src(),
+        intl: intl ? { country: f.icountry.value, city: f.icity.value, state: f.istate.value, pm: ipm } : null,
       }) }).then(function (r) { return r.json(); }).then(function (o) {
-        if (!o.ok) throw new Error(o.message || "주문서를 만들지 못했어요.");
-        m.textContent = "결제 창을 여는 중…";
+        if (!o.ok) throw new Error(o.message || (intl ? "We couldn't create your order." : "주문서를 만들지 못했어요."));
+        m.textContent = intl ? "Opening the payment window…" : "결제 창을 여는 중…";
         return tossLoad().then(function () {
           var p = window.TossPayments(o.clientKey).payment({ customerKey: window.TossPayments.ANONYMOUS });
+          if (intl) { var base = { orderId: o.orderId, orderName: o.orderName, customerName: f.name.value.slice(0, 40), customerEmail: f.email.value || undefined,
+              successUrl: location.origin + "/api/shop/paid?o=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(o.t), failUrl: location.origin + B + "/cart/?fail=1&intl=1" };
+            if (o.currency === "USD") return p.requestPayment(Object.assign(base, { method: "FOREIGN_EASY_PAY", amount: { currency: "USD", value: o.amount },
+              foreignEasyPay: { provider: "PAYPAL", country: o.country, products: [{ name: o.orderName, quantity: 1, unitAmount: o.amount, currency: "USD", description: o.orderName }] } }));
+            return p.requestPayment(Object.assign(base, { method: "CARD", amount: { currency: "KRW", value: o.amount }, card: { useInternationalCardOnly: true } })); }
           var pm = (f.querySelector("[name=pm]:checked") || {}).value || "CARD";
           return p.requestPayment({ method: "CARD", amount: { currency: "KRW", value: o.amount }, orderId: o.orderId, orderName: o.orderName,
             card: pm === "CARD" ? { flowMode: "DEFAULT" } : { flowMode: "DIRECT", easyPay: pm },
@@ -269,7 +310,7 @@
             successUrl: location.origin + "/api/shop/paid?o=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(o.t),
             failUrl: location.origin + B + "/cart/?fail=1" });
         });
-      }).catch(function (err) { m.textContent = nd(err && err.message) || "결제를 시작하지 못했어요."; btn.disabled = false; });
+      }).catch(function (err) { m.textContent = nd(err && err.message) || (intl ? "We couldn't start the payment." : "결제를 시작하지 못했어요."); btn.disabled = false; });
     });
   }
   function tossLoad() {
