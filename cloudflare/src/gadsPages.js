@@ -8,6 +8,7 @@ import { layout, assetUrl, flash } from "./render.js";
 import { html, json, back } from "./http.js";
 import * as D from "./db.js";
 import * as G from "./googleAds.js";
+import * as T from "./trackCheck.js";
 
 const HERE = "/super/gads";
 const NOSTORE = { "cache-control": "no-store" };
@@ -17,8 +18,10 @@ const SIDE = `<aside class="console-side"><nav>
   <span class="side-sep" aria-hidden="true"></span>
   <a href="/super/channels">모든 매체 한눈에</a>
   <a href="/super/ads">광고 리포트</a>
-  <a href="/super/gads" class="on" aria-current="page">구글 광고</a>
+  <a href="/super/gads"__GON__>구글 광고</a>
+  <a href="/super/track"__TON__>구매 추적 점검</a>
   <a href="/ads/tool" class="side-ext" target="_blank" rel="noopener">무료 분석 도구 ↗</a></nav></aside>`;
+const side = (on) => SIDE.replace("__GON__", on === "gads" ? ' class="on" aria-current="page"' : "").replace("__TON__", on === "track" ? ' class="on" aria-current="page"' : "");
 const VCLASS = { "증액": "v-up", "유지": "v-keep", "감액": "v-down", "중단 검토": "v-stop", "판단 보류": "v-wait" };
 const won = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
 const pct = (n) => `${Math.round((Number(n) || 0) * 100).toLocaleString("ko-KR")}%`;
@@ -278,6 +281,7 @@ export async function superGads(ctx) {
         ${a.managed ? "" : `<span class="badge badge-muted">분석 꺼짐</span>`}${linkBadge(links, a)}</h2></div>
       ${linkHelp(links, a, csrf)}
       ${reportBlock(a, report, applied, { cid: G.digits(a.customer_id), csrf, actions })}
+      <p class="ads-small"><a href="/super/track?gads=${esc(G.digits(a.customer_id))}">구매 추적 점검표 열기</a>, 홈페이지 태그와 구매 전환이 제대로 붙었는지 봅니다.</p>
       ${historyRows(a, actions, csrf)}
       <details class="ads-diag"><summary>계정 설정</summary>${settingsForm(a, csrf)}
         <form method="post" action="${HERE}/account/${esc(G.digits(a.customer_id))}/delete" class="inline-form" data-confirm="이 구글 계정을 목록에서 뺄까요? 리포트도 지웁니다 (바꾼 기록은 남김).">
@@ -305,7 +309,7 @@ export async function superGads(ctx) {
     <div class="dash-head"><div><h1 class="dash-title">구글 광고</h1>
       <p class="dash-sub">AI 가 매일 분석해 올린 제안을 확인하고, 승인한 것만 구글 광고에 반영합니다</p></div></div>
     ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
-    <div class="console-grid">${SIDE}<div class="console-main">
+    <div class="console-grid">${side("gads")}<div class="console-main">
       ${keyPanel}
       ${addPanel}
       ${blocks.join("") || `<p class="empty">아직 등록한 구글 계정이 없습니다. 위 <b>구글 계정 추가</b>로 넣어 주세요.</p>`}
@@ -425,4 +429,48 @@ export async function superGadsWeekly(ctx) {
   const to = a.report_email ? `받는 곳: ${esc(a.report_email)} · 매주 월요일 오전 10시` : "받을 이메일을 아직 넣지 않아 실제로는 보내지 않습니다.";
   return html(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(m.subject)}</title></head>
 <body style="margin:0;background:#f5f5f7"><p style="max-width:480px;margin:16px auto 0;font:13px sans-serif;color:#515154">미리보기 · 제목: <b>${esc(m.subject)}</b><br>${to}</p>${m.html}</body></html>`, 200, NOSTORE);
+}
+
+// 구매 추적 점검표 (/super/track): 홈페이지 첫 화면의 태그 + 광고 계정 리포트를 합쳐 '무엇을 고칠지' 쉬운 말로
+const MARK = { true: ["badge-ok", "됨"], false: ["badge-no", "고칠 것"], null: ["badge-muted", "확인 못 함"] };
+export async function superTrack(ctx) {
+  const { db, user, csrf, query, env } = ctx;
+  const A = await import("./ads.js");
+  const [gAccounts, nClients] = await Promise.all([G.listAccounts(db), A.listClients(db)]);
+  const gid = G.digits(query.get("gads") || ""), nid = String(query.get("naver") || "").replace(/[^0-9]/g, "");
+  const ga = gid ? gAccounts.find((a) => G.digits(a.customer_id) === gid) : null;
+  const nc = nid ? nClients.find((c) => String(c.customer_id) === nid) : null;
+  const [gRep, nRep] = await Promise.all([ga ? G.getReport(db, ga.customer_id) : null, nc ? A.getReport(db, nc.customer_id) : null]);
+  let url = String(query.get("url") || "").trim().slice(0, 300);
+  if (!url && ga) url = String((G.parseSetupBrief(ga.setup_brief) || {}).url || "");
+  if (!url && nRep && nRep.tracking && Array.isArray(nRep.tracking.pages) && nRep.tracking.pages[0]) url = String(nRep.tracking.pages[0].url || "");
+  let scan = null, siteErr = "", siteUrl = "";
+  if (url) {
+    const r = await T.fetchSite(url, { selfOrigin: env.PUBLIC_ORIGIN || "", fetchImpl: ctx.fetchImpl || fetch });
+    if (r.error) siteErr = r.error; else { scan = T.scanTags(r.html, r.url); siteUrl = r.url; }
+  }
+  const ran = !!(url || ga || nc);
+  const res = T.checklist({ scan, google: gRep, naver: nRep });
+  const opt = (list, cur, idOf, nameOf) => list.map((x) => `<option value="${esc(idOf(x))}"${idOf(x) === cur ? " selected" : ""}>${esc(nameOf(x))}</option>`).join("");
+  const form = `<form method="get" action="/super/track" class="ads-form">
+      <label>홈페이지 주소 <input name="url" value="${esc(url)}" placeholder="https://내가게.com" /></label>
+      <label>구글 계정 <select name="gads"><option value="">고르지 않음</option>${opt(gAccounts, gid, (a) => G.digits(a.customer_id), (a) => a.name || G.dashed(a.customer_id))}</select></label>
+      <label>네이버 고객 <select name="naver"><option value="">고르지 않음</option>${opt(nClients, nid, (c) => String(c.customer_id), (c) => c.name || String(c.customer_id))}</select></label>
+      <label>&nbsp;<button class="btn btn-primary btn-sm">점검</button></label></form>`;
+  const sections = res.sections.map((s) => `<h3 class="ads-h3">${esc(s.name)}</h3><div class="table-scroll"><table class="ads-table"><tbody>
+    ${s.rows.map((r) => { const [cls, txt] = MARK[String(r.ok)]; return `<tr><td class="ads-l"><b>${esc(r.label)}</b><span class="ads-sub2">${esc(r.note)}</span>${r.fix ? `<span class="ads-sub2">고치는 법: ${esc(r.fix)}</span>` : ""}</td><td><span class="badge ${cls}">${txt}</span></td></tr>`; }).join("")}
+    </tbody></table></div>`).join("");
+  const result = !ran ? `<p class="empty">홈페이지 주소를 넣거나 광고 계정을 고른 뒤 <b>점검</b>을 누르세요.</p>`
+    : `${siteErr ? `<p class="honest-line">${esc(siteErr)}</p>` : siteUrl ? `<p class="ads-small">읽은 페이지: ${esc(siteUrl)}${res.builder ? ` · 만든 곳: <b>${esc(res.builder.name)}</b>` : ""}</p>` : ""}
+      <p><b>${res.todo ? `고칠 것 ${res.todo}개` : "고칠 것이 보이지 않습니다"}</b></p>${sections}`;
+  const body = `<section class="dash dash-shell ads"><div class="container">
+    <div class="dash-head"><div><h1 class="dash-title">구매 추적 점검</h1>
+      <p class="dash-sub">광고가 구매를 셀 수 있게 붙어 있는지, 무엇을 고치면 되는지 봅니다</p></div></div>
+    <div class="console-grid">${side("track")}<div class="console-main">
+      <section class="panel">${form}</section>
+      <section class="panel">${result}</section>
+      <p class="honest-line">홈페이지 첫 화면만 읽습니다. 결제 완료 페이지는 주문을 해야 열려 직접 볼 수 없어, 구매가 실제로 잡히는지는 광고 계정의 숫자로 판단합니다.
+        태그 관리자(GTM) 안에 넣은 태그는 겉에서 보이지 않아 '확인 못 함'으로 나옵니다. 아무것도 바꾸지 않습니다.</p>
+    </div></div></div></section>`;
+  return html(layout({ title: "구매 추적 점검", console: "super", user, body, csrf, head: CSS() }), 200, NOSTORE);
 }
