@@ -90,11 +90,12 @@ export async function channelRows(db, now = Date.now()) {
   return rows;
 }
 
-function cellHtml(c) {
-  if (!c) return `<td class="ads-muted">-</td>`;
+function cellHtml(c, label = "") {
+  const l = label ? ` data-l="${label}"` : "";
+  if (!c) return `<td class="ads-muted ch-empty"${l}>-</td>`;
   const p = c.profit == null ? `<span class="ads-muted">이익 계산 전</span>`
     : `<span class="${c.profit < 0 ? "ch-loss" : "ch-gain"}">${won(c.profit)}</span>`;
-  return `<td><a href="${esc(c.link)}">${won(c.cost)}</a><br><span class="ads-small">${p}${c.pending ? ` · 제안 ${c.pending}건` : ""}</span></td>`;
+  return `<td${l}><a href="${esc(c.link)}">${won(c.cost)}</a><br><span class="ads-small">${p}${c.pending ? ` · 제안 ${c.pending}건` : ""}</span></td>`;
 }
 
 // 같은 광고주의 구글 · 메타 계정을 네이버 고객에 묶는다 (모든 매체 한눈에서 한 줄로 합쳐 보이게).
@@ -148,14 +149,14 @@ export async function superChannels(ctx) {
   const cost = sum("cost"), sales = sum("sales");
   const losing = rows.filter((r) => r.profit != null && r.profit < 0).length;
   const pending = sum("pending");
-  const table = rows.length ? `<div class="table-scroll"><table class="ads-table">
+  const table = rows.length ? `<div class="table-scroll"><table class="ads-table ads-stack ch-table">
     <caption class="sr-only">광고주별 매체 광고비와 광고로 남은 돈</caption>
     <thead><tr><th scope="col">광고주</th><th scope="col">네이버</th><th scope="col">구글</th><th scope="col">메타</th>
       <th scope="col">광고비 합계</th><th scope="col">광고 수익률</th><th scope="col">남은 돈 합계</th></tr></thead>
     <tbody>${rows.map((r) => `<tr><th scope="row">${esc(r.name)}${r.stale ? ` <span class="badge badge-muted">분석 오래됨</span>` : ""}${linkForm(r, clients, csrf)}</th>
-      ${cellHtml(r.naver)}${cellHtml(r.google)}${cellHtml(r.meta)}
-      <td>${won(r.cost)}</td><td>${r.cost ? pct(r.sales / r.cost) : "-"}</td>
-      <td>${r.profit == null ? `<span class="ads-muted">-</span>` : `<b class="${r.profit < 0 ? "ch-loss" : "ch-gain"}">${won(r.profit)}</b>`}</td></tr>`).join("")}</tbody>
+      ${cellHtml(r.naver, "네이버")}${cellHtml(r.google, "구글")}${cellHtml(r.meta, "메타")}
+      <td data-l="광고비 합계">${won(r.cost)}</td><td data-l="광고 수익률">${r.cost ? pct(r.sales / r.cost) : "-"}</td>
+      <td data-l="남은 돈 합계">${r.profit == null ? `<span class="ads-muted">-</span>` : `<b class="${r.profit < 0 ? "ch-loss" : "ch-gain"}">${won(r.profit)}</b>`}</td></tr>`).join("")}</tbody>
   </table></div>` : `<p class="empty">아직 분석 리포트가 있는 광고주가 없습니다. 네이버는 <a href="/super/ads">네이버 광고</a>, 구글은 <a href="/super/gads">구글 광고</a>에서 등록합니다.</p>`;
   const body = `<section class="dash dash-shell ads"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">모든 매체 한눈에</h1>

@@ -806,3 +806,9 @@
   .ads-stack.has-pick td.gads-pickcell{grid-column:1;grid-row:1 / span 6}
   .ads-stack td.ads-why{font-size:13.5px;color:var(--ads-muted,#5F6672)}
 }
+@media (max-width:640px){
+  /* 모든 매체 한눈에: 광고주 한 명 = 카드 한 장, 빈 매체 칸은 숨김 */
+  .ads-stack th[scope="row"]{display:block;text-align:left;padding:0 0 4px;border:0;font-size:15px}
+  .ch-table td.ch-empty{display:none}
+  .ch-table td[data-l]::before{display:inline-block;min-width:6.5em}
+}

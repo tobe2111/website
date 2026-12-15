@@ -915,6 +915,14 @@ export async function adsMonthly(ctx) {
 const SIDE = adsSide("naver");
 
 const stamp = (iso) => (iso ? kstStamp(iso, { year: false }) : "");
+// 구매 추적 점검표로: 이 네이버 고객 + 묶인 구글 · 메타 계정을 골라 둔 채로 연다
+export function trackUrl(c) {
+  const q = new URLSearchParams({ naver: String(c.customer_id) });
+  const g = String(c.google_customer_id || "").replace(/\D/g, ""), m = String(c.meta_account_id || "").replace(/\D/g, "");
+  if (g) q.set("gads", g);
+  if (m) q.set("meta", m);
+  return `/super/track?${q}`;
+}
 
 // 상품별 마진율, 마진 계산기 CSV 를 올리거나 한 줄씩 넣는다(최대 500개)
 function marginsBlock(c) {
@@ -1027,7 +1035,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
     return `<details class="ads-small ads-brief" id="lead-${esc(c.customer_id)}"><summary>문의 추적 (우리 코드) ${badge}${lc && lc.leads ? ` <span class="ads-muted">14일 문의 ${lc.leads}건 · 광고로 온 문의 ${lc.adLeads}건</span>` : ""}</summary>
       <p class="panel-hint">고객 홈페이지에 코드 한 줄을 붙이면, 네이버 광고로 들어온 손님이 <b>전화 · 카톡 · 톡톡 · 예약 버튼</b>을 누르거나 <b>상담 신청서</b>를 냈는지 키워드별로 셉니다.
         네이버 전환 추적이 없는 고객도 '문의가 나는 키워드'를 기준으로 판단할 수 있게 됩니다. 이름 · 전화번호 같은 개인정보는 받지 않습니다.
-        <a href="/ads/guide/tracking#ours" target="_blank" rel="noopener">설치 안내 ↗</a></p>
+        <a href="/ads/guide/tracking#ours" target="_blank" rel="noopener">설치 안내 ↗</a>
+        · <a href="${esc(trackUrl(c))}">구글 · 메타까지 구매 추적 한 번에 점검</a></p>
       ${code ? `<p><b>① 이 한 줄을 홈페이지 모든 화면의 &lt;head&gt; 안에 붙여 주세요</b></p>
       <pre class="code-block" data-select-all>${esc(code)}</pre>
       <p><button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(code)}">코드 복사</button>
