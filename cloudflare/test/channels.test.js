@@ -93,3 +93,11 @@ test("따로 떨어진 구글 계정을 네이버 고객에 한 줄로 묶고, �
   rows = await channelRows(env.DB, now);
   assert.ok(rows.some((r) => r.name === "구글만" && r.unlinked));
 });
+
+test("진단 목록은 앞 3개만 펴고 나머지는 접는다", async () => {
+  const { insightsBlock } = await import("../src/gadsPages.js");
+  assert.equal(insightsBlock([]), "");
+  const five = insightsBlock(Array.from({ length: 5 }, (_, i) => ({ title: `제목${i}`, detail: "설명" })));
+  assert.match(five, /제목2<\/b>[\s\S]*진단 2건 더 보기[\s\S]*제목3/);
+  assert.doesNotMatch(insightsBlock([{ title: "하나" }]), /더 보기/);
+});

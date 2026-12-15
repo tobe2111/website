@@ -788,10 +788,21 @@
 /* 휴대폰: 적용 목록 · 효과 표를 옆으로 밀지 않고 한 줄씩 카드처럼 */
 @media (max-width:640px){
   .ads-stack thead{display:none}
-  .ads-stack,.ads-stack tbody{display:block;width:100%}
+  .ads-stack,.ads-stack tbody{display:block;width:100%;min-width:0}
   .ads-stack tr{display:grid;grid-template-columns:1fr;gap:4px;padding:12px 0;border-bottom:1px solid var(--ads-line,#e4e7ec)}
   .ads-stack td{display:block;padding:0;border:0;text-align:left !important;white-space:normal}
   .ads-stack td:empty{display:none}
   .ads-stack td .btn{margin-top:6px}
   .ads-stack td[data-l]::before{content:attr(data-l) " ";color:var(--ads-muted,#667085);font-size:12.5px;margin-right:4px}
+}
+/* AI 코멘트 · 진단: 본문보다 큰 글씨로 튀지 않게 */
+.dash-shell.ads .ads-comment p{font-size:14.5px;line-height:1.7;margin:0 0 2px}
+.dash-shell.ads .ads-insights{padding-left:1.1em;margin:12px 0;line-height:1.7}
+.dash-shell.ads .ads-insights li + li{margin-top:4px}
+@media (max-width:640px){
+  /* 고르기 칸이 있는 표(구글 승인 대기 제안): 왼쪽 좁은 칸에 고르기, 오른쪽에 내용 */
+  .ads-stack.has-pick tr{grid-template-columns:28px minmax(0,1fr);column-gap:10px}
+  .ads-stack.has-pick td{grid-column:2}
+  .ads-stack.has-pick td.gads-pickcell{grid-column:1;grid-row:1 / span 6}
+  .ads-stack td.ads-why{font-size:13.5px;color:var(--ads-muted,#5F6672)}
 }
