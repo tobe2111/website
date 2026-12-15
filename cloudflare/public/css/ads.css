@@ -771,3 +771,27 @@
 /* 모든 매체 한눈에 (channelsPage.js): 손해는 빨강, 이익은 초록. 흰 배경 위 4.5:1 넘는 색 */
 .ads .ch-loss{color:#b42318}
 .ads .ch-gain{color:#067647}
+
+/* ── 광고 콘솔(구글 · 메타 · 모든 매체 · 추적 점검) 공통 손질 ── */
+/* 큰 숫자가 '10,803,8 / 62원' 처럼 중간에서 잘리지 않게 */
+.dash-shell.ads .kpi-v{white-space:nowrap;word-break:keep-all;overflow-wrap:normal;font-size:clamp(1.05rem,4.4vw,1.5rem)}
+.dash-shell.ads .kpi{min-width:0}
+/* 숫자 칸 바로 밑 설명 · 목록이 붙어 보이지 않게 */
+.dash-shell.ads .kpi-grid + *{margin-top:16px}
+.dash-shell.ads .panel > ul.ads-small,.dash-shell.ads .panel > .ads-comment{margin:14px 0;line-height:1.7}
+.dash-shell.ads .panel > ul.ads-small{padding-left:1.1em}
+.dash-shell.ads .panel > ul.ads-small li + li{margin-top:4px}
+.dash-shell.ads .panel > .ads-h3:not(:first-child){margin-top:26px}
+/* 모든 매체 한눈에: 따로 떨어진 계정을 네이버 고객에 묶는 칸 */
+.ch-link{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
+.ch-link select{max-width:14rem;min-height:36px;font-size:13px}
+/* 휴대폰: 적용 목록 · 효과 표를 옆으로 밀지 않고 한 줄씩 카드처럼 */
+@media (max-width:640px){
+  .ads-stack thead{display:none}
+  .ads-stack,.ads-stack tbody{display:block;width:100%}
+  .ads-stack tr{display:grid;grid-template-columns:1fr;gap:4px;padding:12px 0;border-bottom:1px solid var(--ads-line,#e4e7ec)}
+  .ads-stack td{display:block;padding:0;border:0;text-align:left !important;white-space:normal}
+  .ads-stack td:empty{display:none}
+  .ads-stack td .btn{margin-top:6px}
+  .ads-stack td[data-l]::before{content:attr(data-l) " ";color:var(--ads-muted,#667085);font-size:12.5px;margin-right:4px}
+}

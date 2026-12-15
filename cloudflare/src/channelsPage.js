@@ -2,9 +2,11 @@
 // 숫자는 각 매체의 최신 리포트(보통 지난 28일)를 그대로 쓴다. 새로 계산하지 않는다.
 // 네이버 리포트 안의 메타 · 구글 칸(revate naverads channels.attach)과 구글 AI 리포트(gads_reports)가 둘 다 있으면
 // 구글 AI 리포트를 쓴다 (구매 전환만 · 원가 반영이 더 정확).
+import { adsSide } from "./adsNav.js";
 import { esc, kstStamp } from "./util.js";
-import { layout, assetUrl } from "./render.js";
-import { html } from "./http.js";
+import { layout, assetUrl, flash } from "./render.js";
+import { html, back } from "./http.js";
+import * as D from "./db.js";
 import * as A from "./ads.js";
 import * as G from "./googleAds.js";
 import * as M from "./metaAds.js";
@@ -15,13 +17,7 @@ const pct = (n) => `${Math.round((Number(n) || 0) * 100).toLocaleString("ko-KR")
 const stamp = (iso) => (iso ? kstStamp(iso, { year: false }) : "");
 const DAY = 86400000;
 
-const SIDE = `<aside class="console-side"><nav>
-  <a href="/super#s-home">고객사</a><a href="/super#s-sales">영업</a><a href="/super#s-money">알림톡·정산</a><a href="/super#s-settings">설정·보안</a>
-  <span class="side-sep" aria-hidden="true"></span>
-  <a href="/super/channels" class="on" aria-current="page">모든 매체 한눈에</a>
-  <a href="/super/ads">광고 리포트</a>
-  <a href="/super/gads">구글 광고</a>
-  <a href="/super/meta">메타 광고</a></nav></aside>`;
+const SIDE = adsSide("channels");
 
 // 한 매체 칸: {cost, sales, profit|null, at, days, link}
 function cellOf(rep, link) {
@@ -68,17 +64,18 @@ export async function channelRows(db, now = Date.now()) {
     if (mid && mById.has(mid)) { meta = await metaCell(mById.get(mid)); mUsed.add(mid); }
     if (!meta && ch.meta) meta = cellOf({ ...ch.meta, generatedAt: rep.generatedAt, period: rep.period }, `/super/ads#c-${c.customer_id}`);
     if (!naver && !google && !meta) continue;
-    rows.push({ name: c.name || c.naver_name || c.customer_id, naver, google, meta });
+    rows.push({ name: c.name || c.naver_name || c.customer_id, naver, google, meta, client: c.customer_id,
+      linked: { google: gid && gById.has(gid) ? gid : "", meta: mid && mById.has(mid) ? mid : "" } });
   }
   for (const a of gAccounts) {
     if (used.has(G.digits(a.customer_id))) continue;
     const google = await gadsCell(a);
-    if (google) rows.push({ name: a.name || G.dashed(a.customer_id), naver: null, google, meta: null });
+    if (google) rows.push({ name: a.name || G.dashed(a.customer_id), naver: null, google, meta: null, unlinked: { kind: "google", id: G.digits(a.customer_id) } });
   }
   for (const a of mAccounts) {
     if (mUsed.has(a.account_id)) continue;
     const meta = await metaCell(a);
-    if (meta) rows.push({ name: a.name || `act_${a.account_id}`, naver: null, google: null, meta });
+    if (meta) rows.push({ name: a.name || `act_${a.account_id}`, naver: null, google: null, meta, unlinked: { kind: "meta", id: a.account_id } });
   }
   for (const r of rows) {
     const cells = [r.naver, r.google, r.meta].filter(Boolean);
@@ -100,9 +97,53 @@ function cellHtml(c) {
   return `<td><a href="${esc(c.link)}">${won(c.cost)}</a><br><span class="ads-small">${p}${c.pending ? ` · 제안 ${c.pending}건` : ""}</span></td>`;
 }
 
+// 같은 광고주의 구글 · 메타 계정을 네이버 고객에 묶는다 (모든 매체 한눈에서 한 줄로 합쳐 보이게).
+// 묶는 값은 네이버 고객 설정의 '구글 광고 고객 ID' · '메타 광고 계정 ID' 칸과 같은 곳에 저장한다.
+const LINK_COL = { google: "google_customer_id", meta: "meta_account_id" };
+const LINK_NAME = { google: "구글", meta: "메타" };
+export async function superChannelsLink(ctx) {
+  const f = ctx.form || new URLSearchParams();
+  const kind = String(f.get("kind") || ""), id = String(f.get("id") || "").replace(/\D/g, ""), client = String(f.get("client") || "").replace(/\D/g, "");
+  if (!LINK_COL[kind] || !id) return back("/super/channels", "묶을 계정을 고르지 못했습니다.", true);
+  const acct = kind === "google" ? (await G.listAccounts(ctx.db)).find((a) => G.digits(a.customer_id) === id) : await M.getAccount(ctx.db, id);
+  if (!acct) return back("/super/channels", `등록되지 않은 ${LINK_NAME[kind]} 계정입니다.`, true);
+  const value = kind === "google" ? G.dashed(id) : `act_${id}`;
+  const col = LINK_COL[kind];
+  const owners = (await A.listClients(ctx.db)).filter((c) => (kind === "google" ? G.digits(c[col] || "") : M.digits(c[col] || "")) === id);
+  if (f.get("unlink") === "1") {
+    for (const c of owners) await D.run(ctx.db, `UPDATE ads_clients SET ${col}='' WHERE customer_id=?`, c.customer_id);
+    await D.logAudit(ctx.db, { associationId: null, userId: ctx.user && ctx.user.id, actorName: (ctx.user && ctx.user.name) || "", action: "ads.channel.unlink", detail: `${LINK_NAME[kind]} ${value}` }).catch(() => {});
+    return back("/super/channels", `${LINK_NAME[kind]} 계정 묶음을 풀었습니다. 이제 따로 한 줄로 보입니다.`);
+  }
+  const c = client ? await A.getClient(ctx.db, client) : null;
+  if (!c) return back("/super/channels", "묶을 네이버 고객을 골라 주세요.", true);
+  for (const o of owners) if (o.customer_id !== c.customer_id) await D.run(ctx.db, `UPDATE ads_clients SET ${col}='' WHERE customer_id=?`, o.customer_id);
+  await D.run(ctx.db, `UPDATE ads_clients SET ${col}=? WHERE customer_id=?`, value, c.customer_id);
+  await D.logAudit(ctx.db, { associationId: null, userId: ctx.user && ctx.user.id, actorName: (ctx.user && ctx.user.name) || "", action: "ads.channel.link", detail: `${LINK_NAME[kind]} ${value} → 네이버 고객 ${c.customer_id}` }).catch(() => {});
+  return back("/super/channels", `${acct.name || value} 를 ${c.name || c.customer_id} 에 묶었습니다. 이제 한 줄로 보입니다.`);
+}
+
+const hiddenCsrf = (csrf) => `<input type="hidden" name="_csrf" value="${esc(csrf)}" />`;
+function linkForm(r, clients, csrf) {
+  if (r.unlinked) {
+    if (!clients.length) return `<span class="ads-sub2">네이버 고객이 없어 따로 보입니다</span>`;
+    const opts = clients.map((c) => `<option value="${esc(c.customer_id)}">${esc(c.name || c.naver_name || c.customer_id)}</option>`).join("");
+    return `<form method="post" action="/super/channels/link" class="ch-link">${hiddenCsrf(csrf)}
+      <input type="hidden" name="kind" value="${r.unlinked.kind}" /><input type="hidden" name="id" value="${esc(r.unlinked.id)}" />
+      <label class="sr-only" for="lk-${r.unlinked.kind}-${esc(r.unlinked.id)}">묶을 네이버 고객</label>
+      <select id="lk-${r.unlinked.kind}-${esc(r.unlinked.id)}" name="client"><option value="">같은 업체(네이버) 고르기</option>${opts}</select>
+      <button class="btn btn-ghost btn-xs">한 줄로 묶기</button></form>`;
+  }
+  const kinds = Object.keys(LINK_COL).filter((k) => r.linked && r.linked[k]);
+  if (!kinds.length) return "";
+  return `<span class="ads-sub2">묶음: 네이버${kinds.map((k) => ` · ${LINK_NAME[k]}`).join("")}${kinds.map((k) => ` <form method="post" action="/super/channels/link" class="inline-form" data-confirm="${LINK_NAME[k]} 계정 묶음을 풀까요? 따로 한 줄로 보입니다.">${hiddenCsrf(csrf)}<input type="hidden" name="kind" value="${k}" /><input type="hidden" name="id" value="${esc(r.linked[k])}" /><input type="hidden" name="unlink" value="1" /><button class="btn-linkish">${LINK_NAME[k]} 풀기</button></form>`).join("")}</span>`;
+}
+
 export async function superChannels(ctx) {
-  const { db, user, csrf } = ctx;
+  const { db, user, csrf, query } = ctx;
   const rows = await channelRows(db);
+  const clients = (await A.listClients(db)).slice(0, 300);
+  const unlinkedN = rows.filter((r) => r.unlinked).length;
   const sum = (k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
   const cost = sum("cost"), sales = sum("sales");
   const losing = rows.filter((r) => r.profit != null && r.profit < 0).length;
@@ -111,15 +152,17 @@ export async function superChannels(ctx) {
     <caption class="sr-only">광고주별 매체 광고비와 광고로 남은 돈</caption>
     <thead><tr><th scope="col">광고주</th><th scope="col">네이버</th><th scope="col">구글</th><th scope="col">메타</th>
       <th scope="col">광고비 합계</th><th scope="col">광고 수익률</th><th scope="col">남은 돈 합계</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><th scope="row">${esc(r.name)}${r.stale ? ` <span class="badge badge-muted">분석 오래됨</span>` : ""}</th>
+    <tbody>${rows.map((r) => `<tr><th scope="row">${esc(r.name)}${r.stale ? ` <span class="badge badge-muted">분석 오래됨</span>` : ""}${linkForm(r, clients, csrf)}</th>
       ${cellHtml(r.naver)}${cellHtml(r.google)}${cellHtml(r.meta)}
       <td>${won(r.cost)}</td><td>${r.cost ? pct(r.sales / r.cost) : "-"}</td>
       <td>${r.profit == null ? `<span class="ads-muted">-</span>` : `<b class="${r.profit < 0 ? "ch-loss" : "ch-gain"}">${won(r.profit)}</b>`}</td></tr>`).join("")}</tbody>
-  </table></div>` : `<p class="empty">아직 분석 리포트가 있는 광고주가 없습니다. 네이버는 <a href="/super/ads">광고 리포트</a>, 구글은 <a href="/super/gads">구글 광고</a>에서 등록합니다.</p>`;
+  </table></div>` : `<p class="empty">아직 분석 리포트가 있는 광고주가 없습니다. 네이버는 <a href="/super/ads">네이버 광고</a>, 구글은 <a href="/super/gads">구글 광고</a>에서 등록합니다.</p>`;
   const body = `<section class="dash dash-shell ads"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">모든 매체 한눈에</h1>
       <p class="dash-sub">광고주마다 네이버 · 구글 · 메타 광고비와 광고로 남은 돈을 한 줄에. 숫자를 누르면 그 매체 화면으로 갑니다</p></div></div>
+    ${flash(query ? query.get("msg") || "" : "", query && query.get("err") ? "err" : "ok")}
     <div class="console-grid">${SIDE}<div class="console-main">
+      ${unlinkedN ? `<p class="honest-line">따로 떨어진 계정 ${unlinkedN}개: 같은 업체의 네이버 고객에 <b>한 줄로 묶기</b>를 하면 세 매체 광고비 · 남은 돈이 한 줄에 합쳐집니다.</p>` : ""}
       <section class="panel"><div class="kpi-grid">
         <div class="kpi"><span class="kpi-k">광고주</span><b class="kpi-v">${rows.length}곳</b></div>
         <div class="kpi"><span class="kpi-k">전체 광고비</span><b class="kpi-v">${won(cost)}</b></div>

@@ -8,6 +8,7 @@
 //   남의 서버 스크립트가 돌지 않는다는 것 자체가 장점이기도 하다.
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
+import { adsSide } from "./adsNav.js";
 import { esc, kstStamp } from "./util.js";
 import { LEAD_TYPES, trackStatus, cleanDone, leadList, markLead, weeklyScore, leadSummary, trackOrigin } from "./adsTrack.js";
 import { layout, assetUrl, flash, ORIGIN } from "./render.js";
@@ -911,14 +912,7 @@ export async function adsMonthly(ctx) {
 }
 
 // ======================= 운영사 콘솔 (/super/ads) =======================
-const SIDE = `<aside class="console-side"><nav>
-  <a href="/super#s-home">고객사</a><a href="/super#s-sales">영업</a><a href="/super#s-money">알림톡·정산</a><a href="/super#s-settings">설정·보안</a>
-  <span class="side-sep" aria-hidden="true"></span>
-  <a href="/super/channels">모든 매체 한눈에</a>
-  <a href="/super/ads" class="on" aria-current="page">광고 리포트</a>
-  <a href="/super/gads">구글 광고</a>
-  <a href="/ads/tool" class="side-ext" target="_blank" rel="noopener">무료 분석 도구 ↗</a>
-  <a href="/ads" class="side-ext" target="_blank" rel="noopener">서비스 소개 ↗</a></nav></aside>`;
+const SIDE = adsSide("naver");
 
 const stamp = (iso) => (iso ? kstStamp(iso, { year: false }) : "");
 

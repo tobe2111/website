@@ -201,6 +201,7 @@ export const GLOBAL = [
   ["GET", "/super/ads", adsPages.superAds, "SUPERADMIN"],
   // 구글 광고: AI 제안을 운영사가 미리보기 → 적용 (googleAds.js)
   ["GET", "/super/channels", channelsPage.superChannels, "SUPERADMIN"],
+  ["POST", "/super/channels/link", channelsPage.superChannelsLink, "SUPERADMIN"],
   ["GET", "/super/gads", gadsPages.superGads, "SUPERADMIN"],
   ["GET", "/super/track", gadsPages.superTrack, "SUPERADMIN"],
   ["GET", "/super/meta", metaPages.superMeta, "SUPERADMIN"],
