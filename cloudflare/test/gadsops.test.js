@@ -24,7 +24,8 @@ function mock(st) {
       const q = body.query;
       if (q.includes("FROM ad_group WHERE")) return j({ results: st.adgroups[q.match(/ad_group\.id = (\d+)/)[1]] ? [{ adGroup: { status: "ENABLED" }, campaign: { id: st.adgroups[q.match(/ad_group\.id = (\d+)/)[1]] } }] : [] });
       if (q.includes("FROM ad_group_criterion")) return j({ results: st.kws.map((k) => ({ adGroupCriterion: { negative: !!k.neg, keyword: { text: k.text, matchType: "EXACT" } } })) });
-      if (q.includes("FROM ad_group_ad")) return j({ results: st.ads.map((x) => ({ adGroupAd: { ad: { id: x.id }, status: x.status }, campaign: { id: "102" } })) });
+      if (q.includes("FROM ad_group_ad")) return j({ results: st.ads.filter((x) => !q.includes("status = 'ENABLED'") || x.status === "ENABLED")
+        .map((x) => ({ adGroupAd: { ad: { id: x.id, type: x.type || "RESPONSIVE_SEARCH_AD" }, status: x.status }, campaign: { id: "102" } })) });
       if (q.includes("campaign_criterion.negative = TRUE")) return j({ results: st.negs.map((x) => ({ campaignCriterion: { resourceName: x.rn, keyword: { text: x.text, matchType: x.match } } })) });
       if (q.includes("'DEVICE'")) return j({ results: st.devs.map((x) => ({ campaignCriterion: { resourceName: x.rn, device: { type: x.type },
         ...(x.mod === undefined ? {} : { bidModifier: x.mod }) } })) });
@@ -45,6 +46,8 @@ function mock(st) {
         if (ops[0].remove) { st.kws = st.kws.filter((k) => k.rn !== ops[0].remove); return j({ results: [{ resourceName: ops[0].remove }] }); }
       }
       if (url.includes("adGroupAds")) {
+        if (ops[0].create) { const id = String(seq++); st.ads.push({ id, status: ops[0].create.status, made: ops[0].create }); return j({ results: [{ resourceName: `customers/${CID}/adGroupAds/55~${id}` }] }); }
+        if (ops[0].remove) { st.ads = st.ads.filter((x) => !ops[0].remove.endsWith(`~${x.id}`)); return j({ results: [{ resourceName: ops[0].remove }] }); }
         const o = ops[0].update;
         st.ads.find((x) => o.resourceName.endsWith(`~${x.id}`)).status = o.status;
         return j({ results: [{ resourceName: o.resourceName }] });
@@ -83,6 +86,8 @@ const report = () => ({ channel: "google", generatedAt: new Date().toISOString()
     { id: "sched:102:SUNDAY", op: "schedule_down", name: "일반 · 일요일", target: { campaignId: "102", day: "SUNDAY" }, before: 1, after: 0.7 },
     { id: "negw:102|중고", op: "negative_word", name: "일반 · 중고", target: { campaignId: "102", text: "중고" }, before: "", after: "중고" },
     { id: "ad:55~701", op: "ad_pause", name: "텀블러 · 광고 701", target: { campaignId: "102", adgroupId: "55", adId: "701" }, before: "ENABLED", after: "PAUSED" },
+    { id: "addad:55", op: "add_ad", name: "텀블러 · 새 문구", target: { campaignId: "102", adgroupId: "55", headlines: ["텀블러 골라 담기", "매일 쓰는 텀블러", "텀블러 선물 포장"],
+      descriptions: ["쓰임새에 맞는 텀블러, 비교해 보고 고르세요.", "상세 사진과 크기를 한눈에 확인하세요."], finalUrl: "https://shop.example.com/" }, before: "", after: "텀블러 골라 담기 / 매일 쓰는 텀블러 / 텀블러 선물 포장" },
     { id: "dev:102:MOBILE", op: "device_down", name: "일반 · 모바일", target: { campaignId: "102", device: "MOBILE" }, before: 1, after: 0.8 },
   ] });
 const acct = () => G.getAccount(env.DB, CID);
@@ -267,4 +272,37 @@ test("상품별 마진: '말=마진' 을 읽어 자동 실행 설정으로 넘�
   const s = G.normalizeAccount((k) => ({ margin_rules: "텀블러 = 40 , 엉망" })[k]);
   assert.equal(s.marginRules, "텀블러=40");
   assert.equal(s.autoApply, false);
+});
+
+
+test("새 광고 문구 추가: 반응형 검색 광고로 만들고, 켜진 문구가 3개면 막고, 되돌리면 그 광고를 지운다", async () => {
+  const st = fresh(), g = mock(st), o = { fetchImpl: g.fn, by: "운영" };
+  const { pv } = await run(o, "addad:55");
+  assert.equal(pv.before, "켜진 문구 2개");
+  assert.match(pv.after, /새 문구 추가: 제목 3개 \[텀블러 골라 담기 \/ 매일 쓰는 텀블러 \/ 텀블러 선물 포장\]/);
+  assert.match(pv.note, /설명: 쓰임새에 맞는 텀블러/);
+  const create = g.mutates()[0].body.operations[0].create;
+  assert.equal(create.adGroup, `customers/${CID}/adGroups/55`);
+  assert.equal(create.status, "ENABLED");
+  assert.deepEqual(create.ad.finalUrls, ["https://shop.example.com/"]);
+  assert.deepEqual(create.ad.responsiveSearchAd.headlines.map((h) => h.text), ["텀블러 골라 담기", "매일 쓰는 텀블러", "텀블러 선물 포장"]);
+  assert.equal(create.ad.responsiveSearchAd.descriptions.length, 2);
+  const a = await lastAction();
+  assert.match(a.resource, /adGroupAds\/55~\d+$/);
+  // 같은 광고그룹은 7일 동안 다시 넣지 않음
+  assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "addad:55", preview: true }, report(), o)).error, /최근 7일/);
+  assert.equal((await G.undoAction(keys, env.DB, await acct(), a.id, o)).ok, true);
+  assert.equal(st.ads.length, 2, "만든 광고만 지움");
+  // 켜진 반응형 검색 광고가 이미 3개(구글 한도)면 미리보기에서 멈춤
+  await env.DB.prepare("DELETE FROM gads_actions").run();
+  st.ads.push({ id: "703", status: "ENABLED" });
+  assert.match((await G.applyProposal(keys, env.DB, await acct(), { proposalId: "addad:55", preview: true }, report(), o)).error, /3개/);
+  // 글자 폭을 넘는 제목 · 모자란 설명 · https 가 아닌 주소는 리포트 단계에서 거절
+  const bad = (t) => G.checkReport({ ...report(), proposals: [{ id: "addad:55", op: "add_ad", name: "x", target: { campaignId: "102", adgroupId: "55",
+    headlines: ["가", "나", "다"], descriptions: ["설명 하나", "설명 둘"], finalUrl: "https://ex.com/", ...t } }] }).error;
+  assert.equal(bad({}), undefined);
+  assert.match(bad({ headlines: ["가", "나", "가".repeat(16)] }), /30칸/);
+  assert.match(bad({ headlines: ["가", "나"] }), /3~15개/);
+  assert.match(bad({ descriptions: ["하나"] }), /2~4개/);
+  assert.match(bad({ finalUrl: "http://ex.com/" }), /https/);
 });
