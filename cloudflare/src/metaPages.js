@@ -38,7 +38,7 @@ function settingsForm(a, csrf) {
       <span><input type="checkbox" name="managed" value="1"${!a || a.managed ? " checked" : ""} /> 매일 분석</span></label>
     <label>메모 <input name="memo" value="${v("memo", "")}" maxlength="300" /></label>
     <label>주간 요약 받을 이메일 (광고주) <input type="email" name="report_email" value="${v("report_email", "")}" maxlength="200" placeholder="owner@example.com" autocomplete="off" />
-      <small>매주 월요일 오전, 지난주 바꾼 것 · 효과 · 성과를 쉬운 말로. 비우면 보내지 않음${a ? ` · <a href="${HERE}/${esc(a.account_id)}/weekly" target="_blank" rel="noopener">이번 주 요약 메일 미리보기 ↗</a>` : ""}</small></label>
+      <small>매주 월요일 오전, 지난주 바꾼 것 · 효과 · 성과를 쉬운 말로. 광고비 급증 · 광고 멈춤 같은 급한 신호는 그날 바로. 비우면 보내지 않음${a ? ` · <a href="${HERE}/${esc(a.account_id)}/weekly" target="_blank" rel="noopener">이번 주 요약 메일 미리보기 ↗</a>` : ""}</small></label>
     <label>&nbsp;<button class="btn btn-primary btn-sm">${a ? "저장" : "계정 추가"}</button></label></form>`;
 }
 

@@ -206,7 +206,9 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
     if (r.error) return jres({ error: r.error }, 400);
     if (!r.value.generatedAt) r.value.generatedAt = new Date().toISOString();
     await saveReport(db, m[1], r.value);
-    return jres({ ok: true, plan: planItems(r.value).length });
+    let mailed = false;
+    try { mailed = await sendAlertMail(env, db, await getAccount(db, m[1]), r.value); } catch { mailed = false; }
+    return jres({ ok: true, plan: planItems(r.value).length, alertMailed: mailed });
   }
   return null;
 }
@@ -321,4 +323,40 @@ export async function sendWeeklyDigests(env, now = Date.now(), send = null) {
     if (r && r.sent) { sent++; await D.setSetting(db, weeklyKey(a.account_id), week); }
   }
   return { sent };
+}
+
+// ---------- 이상 신호 메일 ----------
+// 분석이 '높음' 이상 신호(어제 광고비 급증 · 광고 멈춤)를 보내면, 주간 요약을 받는 광고주에게 그날 바로 한 번 알린다.
+// 같은 날 · 같은 신호는 다시 보내지 않는다(리포트를 다시 올려도). 운영사만 아는 설정은 싣지 않는다. (구글 광고와 같은 모양)
+const alertKey = (id) => `meta_alert:${digits(id)}`;
+export async function alertMail(account, report) {
+  const { mailShell } = await import("./email.js");
+  const name = account.name || `act_${account.account_id}`;
+  const al = (Array.isArray(report.alerts) ? report.alerts : []).filter((a) => a && a.level === "높음");
+  const inner = `<p style="margin:0 0 12px">${mesc(name)} 메타(페이스북 · 인스타그램) 광고에서 바로 확인하실 일이 생겼습니다.</p>
+    ${al.map((a) => `<div style="border-left:3px solid #d70015;padding:8px 12px;margin:10px 0;background:#fff5f5">
+      <b style="display:block;font-size:15px">${mesc(a.title)}</b><p style="margin:4px 0 0">${mesc(a.detail)}</p></div>`).join("")}
+    <p style="margin:14px 0 0;color:#6e6e73">담당자도 같은 내용을 보고 원인을 확인하고 있습니다. 직접 바꾸신 것이 있으면 이 메일에 답장으로 알려 주세요.</p>`;
+  return { subject: `[${name}] 메타 광고 확인 필요: ${al[0] ? al[0].title : "이상 신호"}`, html: mailShell("메타 광고 이상 신호", inner, "유어팀 광고 리포트") };
+}
+export async function sendAlertMail(env, db, account, report, send = null) {
+  if (!account || !account.managed || !emailOk(account.report_email) || !report || (report.account && report.account.demo)) return false;
+  const al = (Array.isArray(report.alerts) ? report.alerts : []).filter((a) => a && a.level === "높음");
+  if (!al.length) return false;
+  const sig = al.map((a) => `${str(a.date)}:${str(a.type)}`).sort().join(",");
+  if ((await D.getSetting(db, alertKey(account.account_id))) === sig) return false;
+  let sender = send;
+  if (!sender) {
+    const { emailEnabled, sendEmail } = await import("./email.js");
+    const { withStoredKeys } = await import("./keys.js");
+    const env2 = await withStoredKeys(env, db, db).catch(() => env);
+    if (!emailEnabled(env2)) return false;
+    sender = (m) => sendEmail(env2, m);
+  }
+  const r = await sender({ to: account.report_email, ...(await alertMail(account, report)) }).catch(() => null);
+  if (!(r && r.sent)) return false;
+  await D.setSetting(db, alertKey(account.account_id), sig);
+  await D.logAudit(db, { associationId: null, userId: null, actorName: "자동 실행", action: "meta.alert_mail",
+    detail: `act_${account.account_id}: 이상 신호 ${al.length}건 메일` }).catch(() => {});
+  return true;
 }
