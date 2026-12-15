@@ -85,7 +85,7 @@ test("미리보기 → 적용 → 다시 못 누름 → 그 사이 바뀌면 멈
     const s = String(u);
     if (!s.startsWith("https://graph.facebook.com/")) return real(u, init);
     const url = new URL(s);
-    calls.push({ method: init.method, path: url.pathname, query: url.searchParams, body: init.body ? new URLSearchParams(init.body) : null });
+    calls.push({ method: init.method, path: url.pathname, query: url.searchParams, auth: (init.headers || {}).authorization, body: init.body ? new URLSearchParams(init.body) : null });
     if (init.method === "GET") return new Response(JSON.stringify({ id: url.pathname.split("/").pop(), status: liveStatus, effective_status: liveStatus, daily_budget: liveBudget }), { status: 200 });
     return new Response(JSON.stringify({ success: true }), { status: 200 });
   };
@@ -97,6 +97,8 @@ test("미리보기 → 적용 → 다시 못 누름 → 그 사이 바뀌면 멈
     assert.match(pvHtml, /name="expected" value="12000"/);
     assert.equal(calls.filter((c) => c.method === "POST").length, 0, "미리보기는 바꾸지 않음");
     assert.match(calls[0].query.get("appsecret_proof"), /^[0-9a-f]{64}$/);
+    assert.equal(calls[0].query.get("access_token"), null, "토큰은 주소에 싣지 않음");
+    assert.equal(calls[0].auth, `Bearer ${env.META_ACCESS_TOKEN}`);
     assert.match(msgOf(await post("/super/meta/1234567/apply", { id: "budget:23850001", expected: "11000" })), /다시 미리보기/);
     const ap = await post("/super/meta/1234567/apply", { id: "budget:23850001", expected: "12000" });
     assert.match(msgOf(ap), /반영했습니다/);

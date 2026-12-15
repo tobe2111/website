@@ -101,12 +101,14 @@ export function hintOf(e) {
 export async function graph(env, method, path, params = {}, opts = {}) {
   const token = str(env.META_ACCESS_TOKEN);
   if (!token) throw new MetaError(0, "메타 토큰이 없습니다.");
-  const p = new URLSearchParams({ ...params, access_token: token });
+  // 토큰은 주소가 아니라 머리말로 (주소는 로그 · 오류 메시지에 남기 쉬움). 주소에는 서명(appsecret_proof)만
+  const p = new URLSearchParams(params);
   if (str(env.META_APP_SECRET)) p.set("appsecret_proof", await hmacHex(str(env.META_APP_SECRET), token));
   const url = `${GRAPH}/${VERSION}/${path}`;
   const fx = opts.fetchImpl || fetch;
-  const r = method === "GET" ? await fx(`${url}?${p}`, { method })
-    : await fx(url, { method, headers: { "content-type": "application/x-www-form-urlencoded" }, body: p.toString() });
+  const auth = { authorization: `Bearer ${token}` };
+  const r = method === "GET" ? await fx(`${url}?${p}`, { method, headers: auth })
+    : await fx(url, { method, headers: { ...auth, "content-type": "application/x-www-form-urlencoded" }, body: p.toString() });
   let j = {};
   try { j = await r.json(); } catch { j = {}; }
   if (!r.ok || j.error) throw new MetaError((j.error && j.error.code) || r.status, (j.error && (j.error.error_user_msg || j.error.message)) || `HTTP ${r.status}`);
