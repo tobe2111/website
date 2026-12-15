@@ -1,0 +1,183 @@
+// 운영사 콘솔 → 메타 광고 (/super/meta)
+//
+// 매일 자동 실행(revate metaads/run.py sync)이 올린 리포트를 보고, '적용하면 바뀔 것'을 한 줄씩
+// [미리보기] → 메타의 지금 값과 바뀔 값 확인 → [적용]. 반영한 것은 기록에 남고 [되돌리기] 한 번으로 원래대로.
+import { esc, kstStamp } from "./util.js";
+import { layout, assetUrl, flash } from "./render.js";
+import { html, back } from "./http.js";
+import * as D from "./db.js";
+import * as M from "./metaAds.js";
+import { side, alertsBlock } from "./gadsPages.js";
+
+const HERE = "/super/meta";
+const NOSTORE = { "cache-control": "no-store" };
+const CSS = () => `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />`;
+const VCLASS = { "증액": "v-up", "유지": "v-keep", "감액": "v-down", "중단 검토": "v-stop", "판단 보류": "v-wait" };
+const pct = (n) => `${Math.round((Number(n) || 0) * 100).toLocaleString("ko-KR")}%`;
+const stamp = (iso) => (iso ? kstStamp(iso, { year: false }) : "");
+const audit = (ctx, action, detail) =>
+  D.logAudit(ctx.db, { associationId: null, userId: ctx.user.id, actorName: ctx.user.name, action, detail }).catch(() => {});
+const hidden = (csrf) => `<input type="hidden" name="_csrf" value="${esc(csrf)}" />`;
+
+async function envOf(ctx) {
+  const { withStoredKeys } = await import("./keys.js");
+  return withStoredKeys(ctx.env, ctx.db, ctx.db);
+}
+
+function settingsForm(a, csrf) {
+  const v = (k, d) => esc(a ? a[k] : d);
+  return `<form method="post" action="${HERE}/account" class="ads-form">${hidden(csrf)}
+    <label>광고 계정 번호 <input name="account_id" value="${v("account_id", "")}" ${a ? "readonly" : ""} required placeholder="act_ 뒤 숫자" /></label>
+    <label>이름 <input name="name" value="${v("name", "")}" maxlength="60" /></label>
+    <label>순마진 % <input name="margin" type="number" min="1" max="95" value="${v("margin", 30)}" /><small>판매가에서 원가 · 배송 · 수수료를 빼고 남는 비율</small></label>
+    <label>상담 1건 가치(원) <input name="lead_value" type="number" min="0" value="${v("lead_value", 0)}" /><small>상담 광고만. 0 이면 평균 신청 단가와 비교</small></label>
+    <label>광고 없이도 샀을 비율 % <input name="organic" type="number" min="0" max="90" value="${v("organic", 0)}" /></label>
+    <label>판단 최소 클릭 <input name="min_clicks" type="number" min="5" max="1000" value="${v("min_clicks", 30)}" /></label>
+    <label>구매 인정 <select name="basis"><option value="click"${a && a.basis === "all" ? "" : " selected"}>누르고 산 구매만 (권장)</option><option value="all"${a && a.basis === "all" ? " selected" : ""}>보기만 한 구매도 포함</option></select></label>
+    <label><span><input type="checkbox" name="vat" value="1"${!a || a.vat ? " checked" : ""} /> 광고비에 부가세 10% 더함</span>
+      <span><input type="checkbox" name="managed" value="1"${!a || a.managed ? " checked" : ""} /> 매일 분석</span></label>
+    <label>메모 <input name="memo" value="${v("memo", "")}" maxlength="300" /></label>
+    <label>&nbsp;<button class="btn btn-primary btn-sm">${a ? "저장" : "계정 추가"}</button></label></form>`;
+}
+
+function planRows(a, report, csrf, done) {
+  const items = M.planItems(report);
+  const demo = report.account && report.account.demo;
+  if (!items.length) return `<p class="ads-small ads-muted">이번에는 바꿀 것이 없습니다.</p>`;
+  const rows = items.map((x) => {
+    const id = M.pid(x);
+    const did = done.has(`${report.generatedAt || ""}|${id}`);
+    const b = x.kind === "pause" ? "켜짐" : M.won(x.before.daily_budget), af = x.kind === "pause" ? "꺼짐" : M.won(x.after.daily_budget);
+    const btn = did ? `<span class="badge badge-ok">반영함</span>` : demo ? `<span class="ads-small ads-muted">가상</span>`
+      : `<form method="post" action="${HERE}/${esc(a.account_id)}/apply" class="inline-form">${hidden(csrf)}<input type="hidden" name="id" value="${esc(id)}" /><input type="hidden" name="preview" value="1" />
+          <button class="btn btn-ghost btn-xs">미리보기</button></form>`;
+    return `<tr><td class="ads-l"><b>${x.kind === "pause" ? "끄기" : "하루 예산"}</b><span class="ads-sub2">${x.level === "ad" ? "소재" : "광고세트"}</span></td>
+      <td class="ads-l">${esc(x.name)}<span class="ads-sub2">${esc(x.campaign || "")}</span></td><td>${esc(b)} → <b>${esc(af)}</b></td>
+      <td class="ads-l ads-small">${esc(x.why || "")}</td><td>${btn}</td></tr>`;
+  }).join("");
+  return `<div class="table-scroll"><table class="ads-table"><thead><tr><th class="ads-l">할 일</th><th class="ads-l">대상</th><th>전 → 후</th><th class="ads-l">이유</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function historyRows(a, actions, csrf) {
+  if (!actions.length) return "";
+  const rows = actions.slice(0, 30).map((x) => {
+    const canUndo = !x.undone_at && Date.now() - Date.parse(x.done_at) < M.UNDO_DAYS * 86400000;
+    return `<tr><td>${esc(stamp(x.done_at))}</td><td class="ads-l">${esc(x.name)}<span class="ads-sub2">${x.level === "ad" ? "소재" : "광고세트"} · ${esc(x.by_name)}</span></td>
+      <td>${esc(M.showVal(x.kind, x.kind === "pause" ? x.before_v : Number(x.before_v)))} → ${esc(M.showVal(x.kind, x.kind === "pause" ? x.after_v : Number(x.after_v)))}</td>
+      <td>${x.undone_at ? `<span class="badge badge-muted">되돌림</span>` : canUndo ? `<form method="post" action="${HERE}/${esc(a.account_id)}/undo/${x.id}" class="inline-form" data-confirm="메타에 원래 값으로 되돌릴까요?">${hidden(csrf)}<button class="btn btn-ghost btn-xs">되돌리기</button></form>` : ""}</td></tr>`;
+  }).join("");
+  return `<details class="ads-diag"><summary>바꾼 기록 <span class="badge badge-muted">${actions.length}건</span></summary><div class="table-scroll"><table class="ads-table"><tbody>${rows}</tbody></table></div></details>`;
+}
+
+export function reportBlock(a, report, csrf, done = new Set()) {
+  if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 지금 보려면 GitHub → Actions → <b>메타 광고 AI 리포트</b> → Run workflow 에서 <b>sync</b> 를 누르세요.</p>`;
+  const t = report.totals || {}, prof = report.mode === "profit";
+  const sets = (report.adsets || []).slice(0, 15).map((s) => `<tr><td class="ads-l">${esc(s.name)}<span class="ads-sub2">${esc(s.campaign || "")}</span></td>
+    <td>${M.won(s.cost)}</td><td>${prof ? pct(s.realRoas) : "-"}</td><td>${prof ? M.won(s.profit) : "-"}</td>
+    <td class="ads-l"><span class="ads-v ${VCLASS[s.verdict] || "v-wait"}">${esc(s.verdict || "")}</span>${s.note || s.action ? `<span class="ads-sub2">${esc(s.note || s.action)}</span>` : ""}</td></tr>`).join("");
+  const ins = (report.insights || []).map((i) => `<li><b>${esc(i.title)}</b> ${esc(i.detail || "")}</li>`).join("");
+  const comment = (report.comment || []).map((l) => `<p>${esc(l)}</p>`).join("");
+  const tired = (report.fatigue || []).slice(0, 6).map((f) => `<li>${esc(f.name)} <span class="ads-muted">${esc(f.adset || "")}</span></li>`).join("");
+  const skip = M.skipped(report);
+  return `${alertsBlock(report)}${report.account && report.account.demo ? `<p class="honest-line">연습용 <b>가상 데이터</b> 리포트입니다. 미리보기 · 적용이 되지 않습니다.</p>` : ""}
+    <div class="kpi-grid">
+      <div class="kpi"><span class="kpi-k">광고비 (${esc((report.period || {}).days || 28)}일)</span><b class="kpi-v">${M.won(t.cost)}</b></div>
+      <div class="kpi"><span class="kpi-k">인정 매출 (누르고 산 것)</span><b class="kpi-v">${prof ? M.won(t.sales) : "-"}</b></div>
+      <div class="kpi"><span class="kpi-k">실제 ROAS · 메타 화면 ${prof ? pct(t.metaRoas) : "-"}</span><b class="kpi-v">${prof ? pct(t.realRoas) : "-"}</b></div>
+      <div class="kpi"><span class="kpi-k">실제 이익</span><b class="kpi-v">${prof ? M.won(t.profit) : "-"}</b></div>
+    </div>
+    ${prof ? "" : `<p class="honest-line">구매가 잡히지 않아 클릭 효율로만 판단했습니다. <a href="/super/track?meta=${esc(a.account_id)}">구매 추적 점검표</a>에서 픽셀을 확인해 주세요.</p>`}
+    ${comment ? `<div class="ads-comment">${comment}</div>` : ""}
+    ${ins ? `<ul class="ads-small">${ins}</ul>` : ""}
+    <h3 class="ads-h3">적용하면 바뀔 것 <span class="badge badge-muted">${M.planItems(report).length}건</span></h3>
+    ${planRows(a, report, csrf, done)}
+    ${skip.length ? `<details class="ads-diag"><summary>이번에 건너뛴 것 ${skip.length}건</summary><ul class="ads-small">${skip.map((x) => `<li>${esc(x.name)}: ${esc(x.skip)}</li>`).join("")}</ul></details>` : ""}
+    ${tired ? `<details class="ads-diag"><summary>지친 소재 (새 소재로 바꿀 때)</summary><ul class="ads-small">${tired}</ul></details>` : ""}
+    ${sets ? `<details class="ads-diag"><summary>광고세트 판정</summary><div class="table-scroll"><table class="ads-table"><thead><tr><th class="ads-l">광고세트</th><th>광고비</th><th>실제 ROAS</th><th>실제 이익</th><th class="ads-l">판정</th></tr></thead><tbody>${sets}</tbody></table></div></details>` : ""}
+    <p class="ads-small ads-muted">리포트 ${esc(stamp(report.generatedAt))} · ${esc((report.period || {}).since || "")} ~ ${esc((report.period || {}).until || "")}</p>`;
+}
+
+export async function superMeta(ctx) {
+  const { db, user, csrf, query } = ctx;
+  const env = await envOf(ctx);
+  const accounts = await M.listAccounts(db);
+  const missing = M.missingKeys(env);
+  const blocks = [];
+  for (const a of accounts) {
+    const [report, actions] = await Promise.all([M.getReport(db, a.account_id), M.listActions(db, a.account_id)]);
+    const done = new Set(actions.filter((x) => !x.undone_at).map((x) => x.proposal_id));
+    blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
+      <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}</h2></div>
+      ${reportBlock(a, report, csrf, done)}
+      ${historyRows(a, actions, csrf)}
+      <details class="ads-diag"><summary>계정 설정</summary>${settingsForm(a, csrf)}
+        <form method="post" action="${HERE}/account/${esc(a.account_id)}/delete" class="inline-form" data-confirm="이 메타 계정을 목록에서 뺄까요? 리포트도 지웁니다 (바꾼 기록은 남김).">${hidden(csrf)}<button class="btn btn-ghost btn-xs">목록에서 빼기</button></form></details>
+    </section>`);
+  }
+  const keyPanel = `<section class="panel"><h2 class="panel-title">메타 연결 <span class="badge ${missing.length ? "badge-muted" : "badge-ok"}">${missing.length ? "토큰 없음" : "토큰 있음"}</span></h2>
+    <p class="panel-hint">${missing.length ? `미리보기 · 적용을 쓰려면 <a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 <code>META_ACCESS_TOKEN</code>(시스템 사용자 토큰, ads_management 권한)을 넣어 주세요. 앱 시크릿(<code>META_APP_SECRET</code>)도 넣으면 더 안전합니다.`
+      : "토큰이 있습니다. 메타 앱이 아직 '개발' 단계거나 광고 관리 권한 검수 전이면, 앱을 만든 사람이 관리하는 광고 계정만 바뀝니다."}</p></section>`;
+  const addPanel = `<details class="panel panel-fold"${accounts.length ? "" : " open"}><summary class="panel-title">메타 계정 추가</summary>
+    <p class="panel-hint">광고 관리자 주소의 <b>act=</b> 뒤 숫자(광고 계정 번호)와 마진율만 넣으면, 다음 아침 자동 실행부터 분석해 '적용하면 바뀔 것'을 올립니다. 토큰을 가진 비즈니스가 이 광고 계정에 접근 권한이 있어야 합니다.</p>
+    ${settingsForm(null, csrf)}</details>`;
+  const body = `<section class="dash dash-shell ads"><div class="container">
+    <div class="dash-head"><div><h1 class="dash-title">메타 광고</h1>
+      <p class="dash-sub">페이스북 · 인스타그램 광고를 AI 가 매일 분석해 올린 제안을 확인하고, 승인한 것만 메타에 반영합니다</p></div></div>
+    ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
+    <div class="console-grid">${side("meta")}<div class="console-main">
+      ${keyPanel}${addPanel}
+      ${blocks.join("") || `<p class="empty">아직 등록한 메타 계정이 없습니다. 위 <b>메타 계정 추가</b>로 넣어 주세요.</p>`}
+      <p class="honest-line">바꾸는 것은 두 가지뿐입니다: 광고세트 하루 예산(한 번에 20% 이내) · 손해 나는 광고세트 / 소재 끄기.
+        새 광고를 만들거나 타기팅 · 소재를 고치지 않고, 캠페인 예산(CBO)을 쓰는 광고세트는 건드리지 않습니다. 사람이 미리보기로 '전 → 후'를 보고 적용을 눌러야 바뀝니다.</p>
+    </div></div></div></section>`;
+  return html(layout({ title: "메타 광고", console: "super", user, body, csrf, head: CSS() }), 200, NOSTORE);
+}
+
+export async function superMetaSave(ctx) {
+  const prev = ctx.params && ctx.params.id ? await M.getAccount(ctx.db, ctx.params.id) : null;
+  const r = M.normalizeAccount((k) => ctx.form.get(k), prev || {});
+  if (r.error) return back(HERE, r.error, true);
+  await M.saveAccount(ctx.db, r.value);
+  await audit(ctx, "meta.account", `메타 계정 저장 act_${r.value.accountId}`);
+  return back(`${HERE}#m-${r.value.accountId}`, "저장했습니다. 다음 아침 자동 실행부터 분석합니다.");
+}
+export async function superMetaDelete(ctx) {
+  await M.deleteAccount(ctx.db, ctx.params.id);
+  await audit(ctx, "meta.account.delete", `메타 계정 뺌 act_${M.digits(ctx.params.id)}`);
+  return back(HERE, "목록에서 뺐습니다.");
+}
+
+// [미리보기] → 확인 화면(전 → 후) → [적용]
+export async function superMetaApply(ctx) {
+  const a = await M.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const env = await envOf(ctx);
+  const report = await M.getReport(ctx.db, a.account_id);
+  const id = String(ctx.form.get("id") || "");
+  const preview = ctx.form.get("preview") === "1";
+  const r = await M.applyItem(env, ctx.db, a, report, { id, preview, expected: ctx.form.get("expected"), by: ctx.user.name }, { fetchImpl: ctx.fetchImpl });
+  const at = `${HERE}#m-${a.account_id}`;
+  if (r.error) return back(at, r.error, true);
+  if (r.preview) {
+    const body = `<section class="dash dash-shell ads"><div class="container"><div class="console-grid">${side("meta")}<div class="console-main">
+      <section class="panel"><h2 class="panel-title">메타에 반영할까요?</h2>
+        <p><b>${esc(r.label)}</b></p>${r.why ? `<p class="ads-small">${esc(r.why)}</p>` : ""}
+        <p class="ads-small ads-muted">방금 메타에서 읽은 지금 값입니다. 적용하면 바로 바뀌고, '바꾼 기록'에서 되돌릴 수 있습니다.</p>
+        <form method="post" action="${HERE}/${esc(a.account_id)}/apply" class="inline-form">${hidden(ctx.csrf)}<input type="hidden" name="id" value="${esc(id)}" /><input type="hidden" name="expected" value="${esc(String(r.after))}" />
+          <button class="btn btn-primary btn-sm">적용</button></form>
+        <a class="btn btn-ghost btn-sm" href="${at}">그만두기</a></section></div></div></div></section>`;
+    return html(layout({ title: "메타 광고 · 미리보기", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS() }), 200, NOSTORE);
+  }
+  await audit(ctx, "meta.apply", `메타 적용 act_${a.account_id}: ${r.label}`);
+  return back(at, `반영했습니다: ${r.label}`);
+}
+export async function superMetaUndo(ctx) {
+  const a = await M.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const env = await envOf(ctx);
+  const r = await M.undoAction(env, ctx.db, a, ctx.params.aid, ctx.user.name, { fetchImpl: ctx.fetchImpl });
+  const at = `${HERE}#m-${a.account_id}`;
+  if (r.error) return back(at, r.error, true);
+  await audit(ctx, "meta.undo", `메타 되돌리기 act_${a.account_id}: ${r.label}`);
+  return back(at, r.label);
+}

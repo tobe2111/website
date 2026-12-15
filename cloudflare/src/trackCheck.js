@@ -125,7 +125,7 @@ export function checklist({ scan = null, google = null, naver = null, meta = nul
     row("홈페이지에 메타 픽셀", !m ? null : m.pixel, !m ? "홈페이지를 읽지 못했습니다" : m.pixel ? (m.ids.join(" · ") || "픽셀 있음") : "보이지 않습니다",
       store ? FIX.smartstore : b ? FIX.metaPixelBuilder(b.name) : FIX.metaPixel),
     row("최근 구매가 잡힘", meta && meta.mode ? meta.mode === "profit" : null,
-      meta && meta.mode ? (meta.mode === "profit" ? "리포트가 구매로 판단 중" : "리포트가 클릭 효율로만 판단 중 (구매가 안 잡힘)") : "메타 리포트가 없습니다", FIX.metaBuy),
+      meta && meta.mode ? (meta.mode === "profit" ? "리포트가 구매로 판단 중" : "리포트가 클릭 효율로만 판단 중 (구매가 안 잡힘)") : meta ? "메타 리포트가 아직 없습니다" : "메타 계정을 고르지 않았습니다", FIX.metaBuy),
   ] });
 
   const todo = out.reduce((n, s) => n + s.rows.filter((r) => r.ok === false).length, 0);

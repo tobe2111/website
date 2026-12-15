@@ -1,0 +1,199 @@
+// 메타 광고 (페이스북 · 인스타그램): 계정 · 최신 리포트 · 승인형 적용
+//
+// 매일 자동 실행(revate metaads/run.py sync)이 계정마다 분석해 리포트와 '적용하면 바뀔 것'(plan)을 올린다.
+// 운영사 콘솔 → 메타 광고(/super/meta)에서 한 줄씩 [미리보기] → 메타의 지금 값과 바뀔 값을 확인 → [적용].
+// 바꾸는 것은 revate metaads/apply.py 와 같은 두 가지뿐: 광고세트 하루 예산 · 손해 나는 광고세트 / 소재 끄기.
+// 반영한 것은 기록에 남고, 그 사이 메타에서 값이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
+import * as D from "./db.js";
+
+export const META_KEY_NAMES = ["META_ACCESS_TOKEN", "META_APP_SECRET"];
+const VERSION = "v26.0";
+const GRAPH = "https://graph.facebook.com";
+const REPORT_MAX_BYTES = 1_900_000;
+const DAY = 86400000;
+export const UNDO_DAYS = 30;
+const KINDS = { pause: "끄기", budget: "하루 예산" };
+const LEVELS = { adset: "광고세트", ad: "소재" };
+const str = (v) => String(v ?? "").trim();
+const clamp = (v, lo, hi, d) => { if (v == null || v === "") return d; const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+const on = (v) => ["1", "on", "true", true].includes(v);
+export const digits = (v) => str(v).replace(/^act_/i, "").replace(/[^0-9]/g, "");
+export const ACCOUNT_RE = /^(act_)?\d{5,20}$/i;
+export const won = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
+
+// ---------- 계정 ----------
+export const listAccounts = (db) => D.all(db, "SELECT * FROM meta_accounts ORDER BY managed DESC, name");
+export const getAccount = (db, id) => D.first(db, "SELECT * FROM meta_accounts WHERE account_id=?", digits(id));
+export const listActions = (db, id) => D.all(db, "SELECT * FROM meta_actions WHERE account_id=? ORDER BY id DESC LIMIT 200", digits(id));
+
+export function normalizeAccount(get, prev = {}) {
+  const raw = str(get("account_id") ?? prev.account_id);
+  if (!ACCOUNT_RE.test(raw)) return { error: "광고 계정 번호(숫자, act_ 로 시작해도 됨)를 확인해 주세요." };
+  const basis = str(get("basis")) === "all" ? "all" : "click";
+  return { value: { accountId: digits(raw), name: str(get("name")).slice(0, 60),
+    margin: clamp(get("margin"), 1, 95, Number(prev.margin) || 30), organic: clamp(get("organic"), 0, 90, Number(prev.organic) || 0),
+    minClicks: Math.round(clamp(get("min_clicks"), 5, 1000, Number(prev.min_clicks) || 30)), vat: on(get("vat")),
+    leadValue: Math.round(clamp(get("lead_value"), 0, 100_000_000, 0)), basis, managed: on(get("managed")), memo: str(get("memo")).slice(0, 300) } };
+}
+export async function saveAccount(db, s) {
+  await D.run(db, `INSERT INTO meta_accounts (account_id, name, margin, organic, min_clicks, vat, lead_value, basis, managed, memo, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now'))
+    ON CONFLICT(account_id) DO UPDATE SET name=excluded.name, margin=excluded.margin, organic=excluded.organic, min_clicks=excluded.min_clicks,
+      vat=excluded.vat, lead_value=excluded.lead_value, basis=excluded.basis, managed=excluded.managed, memo=excluded.memo, updated_at=datetime('now')`,
+  s.accountId, s.name, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.leadValue, s.basis, s.managed ? 1 : 0, s.memo);
+}
+export async function deleteAccount(db, id) {
+  await D.run(db, "DELETE FROM meta_reports WHERE account_id=?", digits(id));
+  await D.run(db, "DELETE FROM meta_accounts WHERE account_id=?", digits(id));
+}
+// 자동 실행이 분석에 쓰는 설정 (naverads Settings.from_dict 와 같은 이름)
+export const settingsOut = (a) => ({ margin: Number(a.margin), organic: Number(a.organic), minClicks: Number(a.min_clicks), vat: !!a.vat,
+  leadValue: Number(a.lead_value) || 0, basis: a.basis === "all" ? "all" : "click" });
+
+// ---------- 리포트 ----------
+export async function getReport(db, id) {
+  const r = await D.first(db, "SELECT json FROM meta_reports WHERE account_id=?", digits(id));
+  if (!r) return null;
+  try { return JSON.parse(r.json); } catch { return null; }
+}
+export async function saveReport(db, id, report) {
+  await D.run(db, `INSERT INTO meta_reports (account_id, json, updated_at) VALUES (?,?,datetime('now'))
+    ON CONFLICT(account_id) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at`, digits(id), JSON.stringify(report));
+}
+const budgetOf = (v) => (v && typeof v === "object" && Number.isInteger(Number(v.daily_budget)) && Number(v.daily_budget) > 0 ? Number(v.daily_budget) : null);
+export function checkReport(v) {
+  if (!v || typeof v !== "object" || v.channel !== "meta") return { error: "메타 리포트가 아닙니다." };
+  if (!v.totals || !v.period) return { error: "리포트 모양이 맞지 않습니다." };
+  if (v.plan != null && !Array.isArray(v.plan)) return { error: "적용 목록 모양이 맞지 않습니다." };
+  for (const x of v.plan || []) {
+    if (!x || !KINDS[x.kind] || !LEVELS[x.level] || !/^\d{5,25}$/.test(str(x.id))) return { error: "적용 목록 한 줄의 모양이 맞지 않습니다." };
+    if (x.skip) continue;
+    if (x.kind === "budget" && (!budgetOf(x.before) || !budgetOf(x.after))) return { error: "예산 줄에 전 · 후 금액이 없습니다." };
+    if (x.kind === "budget" && Math.abs(budgetOf(x.after) - budgetOf(x.before)) > budgetOf(x.before) * 0.21) return { error: "예산은 한 번에 20% 넘게 바꾸지 않습니다." };
+  }
+  return { value: v };
+}
+// 화면에 보일 적용 줄: 건너뛰지 않은 것, id 는 '종류:대상'
+export const pid = (x) => `${x.kind}:${x.id}`;
+export const planItems = (report) => (Array.isArray(report && report.plan) ? report.plan : []).filter((x) => x && !x.skip && x.after);
+export const skipped = (report) => (Array.isArray(report && report.plan) ? report.plan : []).filter((x) => x && x.skip);
+export const showVal = (kind, v) => kind === "pause" ? (v === "PAUSED" ? "꺼짐" : v === "ACTIVE" ? "켜짐" : str(v)) : won(v);
+
+// ---------- 메타 API ----------
+async function hmacHex(secret, data) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(data)));
+  return [...sig].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+export const missingKeys = (env) => (str(env.META_ACCESS_TOKEN) ? [] : ["META_ACCESS_TOKEN"]);
+export class MetaError extends Error {
+  constructor(code, message) { super(message); this.code = code; }
+}
+export function hintOf(e) {
+  const c = Number(e && e.code);
+  if (c === 190) return "메타 토큰이 만료됐거나 잘못됐습니다. 열쇠 칸의 메타 토큰을 새로 넣어 주세요.";
+  if (c === 200 || c === 10 || c === 294) return "이 토큰에 광고 관리(ads_management) 권한이 없습니다.";
+  if (c === 100) return "메타에서 이 광고세트 · 소재를 찾지 못했습니다 (지워졌을 수 있음).";
+  if (c === 17 || c === 4 || c === 613 || c === 80004) return "메타 요청 한도에 걸렸습니다. 잠시 뒤 다시 눌러 주세요.";
+  return `메타가 거절했습니다${e && e.message ? `: ${String(e.message).slice(0, 160)}` : ""}`;
+}
+export async function graph(env, method, path, params = {}, opts = {}) {
+  const token = str(env.META_ACCESS_TOKEN);
+  if (!token) throw new MetaError(0, "메타 토큰이 없습니다.");
+  // 토큰은 주소가 아니라 머리말로 (주소는 로그 · 오류 메시지에 남기 쉬움). 주소에는 서명(appsecret_proof)만
+  const p = new URLSearchParams(params);
+  if (str(env.META_APP_SECRET)) p.set("appsecret_proof", await hmacHex(str(env.META_APP_SECRET), token));
+  const url = `${GRAPH}/${VERSION}/${path}`;
+  const fx = opts.fetchImpl || fetch;
+  const auth = { authorization: `Bearer ${token}` };
+  const r = method === "GET" ? await fx(`${url}?${p}`, { method, headers: auth })
+    : await fx(url, { method, headers: { ...auth, "content-type": "application/x-www-form-urlencoded" }, body: p.toString() });
+  let j = {};
+  try { j = await r.json(); } catch { j = {}; }
+  if (!r.ok || j.error) throw new MetaError((j.error && j.error.code) || r.status, (j.error && (j.error.error_user_msg || j.error.message)) || `HTTP ${r.status}`);
+  return j;
+}
+const live = (env, id, opts) => graph(env, "GET", id, { fields: "id,name,status,effective_status,daily_budget" }, opts);
+
+// ---------- 적용 ----------
+const valOf = (x, side) => x.kind === "pause" ? str((x[side] || {}).status) : budgetOf(x[side]);
+async function alreadyDone(db, id, proposalId) {
+  return !!(await D.first(db, "SELECT id FROM meta_actions WHERE account_id=? AND proposal_id=? AND undone_at=''", digits(id), proposalId));
+}
+// 미리보기(preview) 또는 적용. expected = 미리보기에서 본 '후' 값 (그 사이 계획이 바뀌었으면 멈춤)
+export async function applyItem(env, db, account, report, { id, preview, expected, by }, opts = {}) {
+  if (missingKeys(env).length) return { error: "메타 토큰이 없습니다. 운영사 콘솔 → 설정 · 보안 → 열쇠 칸에 넣어 주세요." };
+  if (!report) return { error: "리포트가 없습니다." };
+  if (report.account && report.account.demo) return { error: "연습용 가상 데이터 리포트라 메타에 반영하지 않습니다." };
+  if (report.generatedAt && Date.now() - Date.parse(report.generatedAt) > 3 * DAY) return { error: "리포트가 사흘 넘게 지났습니다. 다음 자동 실행 뒤 새 리포트로 다시 판단해 주세요." };
+  const x = planItems(report).find((p) => pid(p) === id);
+  if (!x) return { error: "적용할 줄을 찾지 못했습니다." };
+  const proposalId = `${report.generatedAt || ""}|${id}`;
+  if (await alreadyDone(db, account.account_id, proposalId)) return { error: "이 리포트에서 이미 반영한 줄입니다." };
+  let cur;
+  try { cur = await live(env, x.id, opts); } catch (e) { return { error: hintOf(e) }; }
+  if (cur.status !== "ACTIVE" || (cur.effective_status && cur.effective_status !== "ACTIVE")) return { error: `지금 켜져 있지 않습니다 (${cur.effective_status || cur.status}). 바꾸지 않습니다.` };
+  const before = x.kind === "pause" ? "ACTIVE" : Number(cur.daily_budget) || 0;
+  const after = valOf(x, "after");
+  if (x.kind === "budget" && before !== valOf(x, "before")) return { error: `그 사이 메타의 하루 예산이 바뀌었습니다 (리포트 ${won(valOf(x, "before"))} · 지금 ${won(before)}). 다음 리포트에서 다시 판단합니다.` };
+  const label = `${LEVELS[x.level]} '${x.name}' ${KINDS[x.kind]}: ${showVal(x.kind, before)} → ${showVal(x.kind, after)}`;
+  if (preview) return { preview: true, label, before, after, why: x.why || "" };
+  if (String(expected) !== String(after)) return { error: "미리보기와 값이 달라졌습니다. 다시 미리보기를 눌러 주세요." };
+  try {
+    await graph(env, "POST", x.id, x.kind === "pause" ? { status: "PAUSED" } : { daily_budget: String(after) }, opts);
+  } catch (e) { return { error: hintOf(e) }; }
+  await D.run(db, `INSERT INTO meta_actions (account_id, proposal_id, obj_id, level, kind, name, before_v, after_v, by_name, done_at) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    digits(account.account_id), proposalId, x.id, x.level, x.kind, str(x.name).slice(0, 200), String(before), String(after), str(by).slice(0, 40), new Date().toISOString());
+  return { ok: true, label };
+}
+// 되돌리기: 끈 것은 다시 켜고, 예산은 이전 값으로. 메타 값이 우리가 바꾼 그대로일 때만
+export async function undoAction(env, db, account, actionId, by, opts = {}) {
+  if (missingKeys(env).length) return { error: "메타 토큰이 없습니다." };
+  const a = await D.first(db, "SELECT * FROM meta_actions WHERE id=? AND account_id=?", Number(actionId) || 0, digits(account.account_id));
+  if (!a) return { error: "기록을 찾지 못했습니다." };
+  if (a.undone_at) return { error: "이미 되돌렸습니다." };
+  if (Date.now() - Date.parse(a.done_at) > UNDO_DAYS * DAY) return { error: `${UNDO_DAYS}일이 지나 되돌리지 않습니다. 메타 광고 관리자에서 직접 바꿔 주세요.` };
+  let cur;
+  try { cur = await live(env, a.obj_id, opts); } catch (e) { return { error: hintOf(e) }; }
+  const now = a.kind === "pause" ? cur.status : String(Number(cur.daily_budget) || 0);
+  if (now !== a.after_v) return { error: `그 사이 메타에서 다른 손으로 바뀌었습니다 (지금 ${showVal(a.kind, a.kind === "pause" ? now : Number(now))}). 되돌리지 않습니다.` };
+  try {
+    await graph(env, "POST", a.obj_id, a.kind === "pause" ? { status: "ACTIVE" } : { daily_budget: a.before_v }, opts);
+  } catch (e) { return { error: hintOf(e) }; }
+  await D.run(db, "UPDATE meta_actions SET undone_at=? WHERE id=?", new Date().toISOString(), a.id);
+  return { ok: true, label: `${LEVELS[a.level] || ""} '${a.name}' 되돌림` };
+}
+
+// ---------- 자동 실행용 API (/ads/api/meta/…) ----------
+export async function handleMetaApi({ env, db, path, method, request, readJson, jres }) {
+  if (path === "/ads/api/meta/accounts") {
+    if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const rows = await listAccounts(db);
+    return jres({ accounts: rows.map((a) => ({ accountId: a.account_id, name: a.name, managed: !!a.managed, settings: settingsOut(a) })) });
+  }
+  if (path === "/ads/api/meta/credentials") {
+    // 운영사 콘솔 '열쇠 칸'의 메타 토큰, GitHub 에 또 넣지 않아도 되게. 꺼낼 때마다 기록을 남김 (값은 남기지 않음)
+    if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const { withStoredKeys } = await import("./keys.js");
+    const k = await withStoredKeys(env, db, db);
+    const out = {};
+    for (const n of META_KEY_NAMES) if (str(k[n])) out[n] = str(k[n]);
+    await D.logAudit(db, { associationId: null, userId: null, actorName: "자동 실행(연동 키)", action: "meta.credentials",
+      detail: `메타 열쇠 ${Object.keys(out).length}개 꺼냄` }).catch(() => {});
+    return jres(out);
+  }
+  const m = path.match(/^\/ads\/api\/meta\/reports\/(\d{5,20})$/);
+  if (m) {
+    if (method !== "PUT") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    if (!(await getAccount(db, m[1]))) return jres({ error: "운영사 콘솔에 등록되지 않은 메타 계정입니다." }, 404);
+    const body = await readJson(request, REPORT_MAX_BYTES);
+    if (body.error) return jres({ error: body.error }, body.status);
+    const r = checkReport(body.value);
+    if (r.error) return jres({ error: r.error }, 400);
+    if (!r.value.generatedAt) r.value.generatedAt = new Date().toISOString();
+    await saveReport(db, m[1], r.value);
+    return jres({ ok: true, plan: planItems(r.value).length });
+  }
+  return null;
+}

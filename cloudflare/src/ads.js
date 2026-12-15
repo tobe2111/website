@@ -500,6 +500,12 @@ export async function handleApi({ env, db, url, request }) {
     const res = await handleGadsApi({ env, db, path, method: m, request, readJson, jres });
     return res || jres({ error: "없는 주소입니다." }, 404);
   }
+  // 메타 광고 (metaAds.js): 계정 목록 · 열쇠 · 리포트 올리기
+  if (path.startsWith("/ads/api/meta/")) {
+    const { handleMetaApi } = await import("./metaAds.js");
+    const res = await handleMetaApi({ env, db, path, method: m, request, readJson, jres });
+    return res || jres({ error: "없는 주소입니다." }, 404);
+  }
   if (path === "/ads/api/clients/sync") {
     if (m !== "POST") return jres({ error: "지원하지 않는 요청입니다." }, 405);
     const body = await readJson(request, 2_000_000);
