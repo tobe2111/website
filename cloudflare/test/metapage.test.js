@@ -239,3 +239,34 @@ test("메타 아침 분석 지킴이: 09:30 전엔 쉼 · 하루 한 번 · 토�
   assert.equal(mails.length, n, "문제 없으면 메일 없음");
   assert.ok(JSON.parse(await getSetting(env.DB, M.META_WATCH_KEY)).problems.length === 0);
 });
+
+test("광고주 주간 요약 메일: 이메일 넣은 계정만 · 월요일 10시 뒤 한 번 · 미리보기", async () => {
+  const { setSetting } = await import("../src/db.js");
+  assert.doesNotMatch(msgOf(await post("/super/meta/account", { account_id: "act_5550001", name: "주간가게", margin: "30", managed: "1", report_email: "Owner@Example.com" })), /err=1/);
+  const a = await M.getAccount(env.DB, "5550001");
+  assert.equal(a.report_email, "owner@example.com");
+  // 이메일 칸이 없는 저장(예: 다른 화면)은 값을 지우지 않음, 잘못된 값은 비움
+  assert.equal(M.normalizeAccount((k) => ({ account_id: "act_5550001" })[k], a).value.reportEmail, "owner@example.com");
+  assert.equal(M.normalizeAccount((k) => ({ account_id: "act_5550001", report_email: "nope" })[k], a).value.reportEmail, "");
+  const mon = Date.parse("2026-12-14T01:30:00Z");                     // 월 10:30 KST
+  await M.saveReport(env.DB, "5550001", { ...REPORT(), generatedAt: "2026-12-14T00:00:00Z", effects: [{ verdict: "좋아짐" }], effectsSummary: { measured: 1, better: 1, profitGain: 54000 } });
+  await env.DB.prepare("INSERT INTO meta_actions (account_id, proposal_id, obj_id, level, kind, name, before_v, after_v, by_name, done_at) VALUES ('5550001','x','1','adset','budget','관심사_2030','10000','12000','운영','2026-12-12T00:00:00Z')").run();
+  const mails = []; const send = async (m) => { mails.push(m); return { sent: true }; };
+  assert.equal((await M.sendWeeklyDigests(env, Date.parse("2026-12-14T00:30:00Z"), send)).skipped, "not-monday-morning");
+  assert.equal((await M.sendWeeklyDigests(env, Date.parse("2026-12-15T01:30:00Z"), send)).skipped, "not-monday-morning");
+  await setSetting(env.DB, "meta_weekly:5550001", "");
+  assert.equal((await M.sendWeeklyDigests(env, mon, send)).sent, 1);
+  assert.equal(mails[0].to, "owner@example.com");
+  assert.match(mails[0].subject, /주간가게\] 메타 광고 주간 요약/);
+  assert.match(mails[0].html, /하루 예산 · 관심사_2030/);
+  assert.match(mails[0].html, /10,000원 → 12,000원/);
+  assert.match(mails[0].html, /1건이 좋아졌습니다/);
+  assert.match(mails[0].html, /54,000원/);
+  assert.doesNotMatch(mails[0].html, /마진/);
+  assert.ok(!/—/.test(mails[0].html));
+  assert.equal((await M.sendWeeklyDigests(env, mon + 3600000, send)).sent, 0, "같은 주는 한 번만");
+  const pv = await f("/super/meta/5550001/weekly", { headers: { cookie: jar } });
+  assert.equal(pv.status, 200);
+  assert.match(await pv.text(), /받는 곳: owner@example.com/);
+  assert.notEqual((await f("/super/meta/5550001/weekly")).status, 200);
+});

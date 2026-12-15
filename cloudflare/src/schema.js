@@ -1216,6 +1216,7 @@ CREATE TABLE IF NOT EXISTS meta_accounts (
   basis       TEXT NOT NULL DEFAULT 'click',
   managed     INTEGER NOT NULL DEFAULT 1,
   memo        TEXT NOT NULL DEFAULT '',
+  report_email TEXT NOT NULL DEFAULT '',   -- 광고주 주간 요약 받을 이메일 (v65)
   created_at  TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -1330,7 +1331,7 @@ CREATE INDEX IF NOT EXISTS idx_powerlink_ads_emailq2 ON powerlink_ads(email_chec
 // 표가 없으면 DDL 을 적용 (idempotent). 이미 있으면 새 컬럼만 경량 마이그레이션.
 // 마이그레이션 세대, migrateColumns 에 단계를 추가할 때마다 +1
 // 36 = 두 갈래(트렁크 33 · 모집형 35)를 합친 세대. 양쪽 DB 모두 다시 한 번 마이그레이션을 타게 한다.
-export const SCHEMA_VERSION = "64";
+export const SCHEMA_VERSION = "65";
 
 // ⚠️ 이 숫자를 올리는 걸 잊으면 **마이그레이션이 통째로 안 돈다.**
 //
@@ -2183,6 +2184,7 @@ async function migrateColumns(db) {
   basis       TEXT NOT NULL DEFAULT 'click',
   managed     INTEGER NOT NULL DEFAULT 1,
   memo        TEXT NOT NULL DEFAULT '',
+  report_email TEXT NOT NULL DEFAULT '',
   created_at  TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
 )`).run();
@@ -2361,6 +2363,11 @@ async function migrateColumns(db) {
     if (!haveG.has("margin_rules")) await db.prepare("ALTER TABLE gads_accounts ADD COLUMN margin_rules TEXT NOT NULL DEFAULT ''").run();
     if (!haveG.has("auto_apply")) await db.prepare("ALTER TABLE gads_accounts ADD COLUMN auto_apply INTEGER NOT NULL DEFAULT 0").run();
     if (!haveG.has("setup_brief")) await db.prepare("ALTER TABLE gads_accounts ADD COLUMN setup_brief TEXT NOT NULL DEFAULT ''").run();
+  }
+  // v65: 메타 광고 광고주 주간 요약 받을 이메일 (metaAds.js sendWeeklyDigests)
+  {
+    const haveM = new Set(((await db.prepare("PRAGMA table_info(meta_accounts)").all()).results || []).map((c) => c.name));
+    if (!haveM.has("report_email")) await db.prepare("ALTER TABLE meta_accounts ADD COLUMN report_email TEXT NOT NULL DEFAULT ''").run();
   }
 
   await romanizeSlugs(db);

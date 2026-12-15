@@ -37,6 +37,8 @@ function settingsForm(a, csrf) {
     <label><span><input type="checkbox" name="vat" value="1"${!a || a.vat ? " checked" : ""} /> 광고비에 부가세 10% 더함</span>
       <span><input type="checkbox" name="managed" value="1"${!a || a.managed ? " checked" : ""} /> 매일 분석</span></label>
     <label>메모 <input name="memo" value="${v("memo", "")}" maxlength="300" /></label>
+    <label>주간 요약 받을 이메일 (광고주) <input type="email" name="report_email" value="${v("report_email", "")}" maxlength="200" placeholder="owner@example.com" autocomplete="off" />
+      <small>매주 월요일 오전, 지난주 바꾼 것 · 효과 · 성과를 쉬운 말로. 비우면 보내지 않음${a ? ` · <a href="${HERE}/${esc(a.account_id)}/weekly" target="_blank" rel="noopener">이번 주 요약 메일 미리보기 ↗</a>` : ""}</small></label>
     <label>&nbsp;<button class="btn btn-primary btn-sm">${a ? "저장" : "계정 추가"}</button></label></form>`;
 }
 
@@ -253,6 +255,17 @@ async function applyMany(ctx, a, env, report) {
   }
   if (!n) return back(at, `반영하지 못했습니다: ${fails[0] || ""}`, true);
   return back(at, `${n}건 반영했습니다.${fails.length ? ` ${fails.length}건은 멈춤: ${fails[0]}` : ""}`);
+}
+// 광고주 주간 요약 메일 미리보기: 월요일에 나갈 메일을 지금 데이터로 그대로 (보내지 않음)
+export async function superMetaWeekly(ctx) {
+  const a = await M.getAccount(ctx.db, ctx.params.id);
+  if (!a) return back(HERE, "없는 계정입니다.", true);
+  const report = await M.getReport(ctx.db, a.account_id);
+  if (!report) return back(`${HERE}#m-${a.account_id}`, "아직 분석 리포트가 없어 미리 볼 수 없습니다.", true);
+  const m = await M.weeklyMail(ctx.db, a, report);
+  const to = a.report_email ? `받는 곳: ${esc(a.report_email)} · 매주 월요일 오전 10시` : "받을 이메일을 아직 넣지 않아 실제로는 보내지 않습니다.";
+  return html(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(m.subject)}</title></head>
+<body style="margin:0;background:#f5f5f7"><p style="max-width:480px;margin:16px auto 0;font:13px sans-serif;color:#515154">미리보기 · 제목: <b>${esc(m.subject)}</b><br>${to}</p>${m.html}</body></html>`, 200, NOSTORE);
 }
 export async function superMetaUndo(ctx) {
   const a = await M.getAccount(ctx.db, ctx.params.id);

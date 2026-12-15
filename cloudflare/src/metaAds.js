@@ -26,6 +26,7 @@ export const listAccounts = (db) => D.all(db, "SELECT * FROM meta_accounts ORDER
 export const getAccount = (db, id) => D.first(db, "SELECT * FROM meta_accounts WHERE account_id=?", digits(id));
 export const listActions = (db, id) => D.all(db, "SELECT * FROM meta_actions WHERE account_id=? ORDER BY id DESC LIMIT 200", digits(id));
 
+const emailOk = (v) => /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i.test(str(v));
 export function normalizeAccount(get, prev = {}) {
   const raw = str(get("account_id") ?? prev.account_id);
   if (!ACCOUNT_RE.test(raw)) return { error: "광고 계정 번호(숫자, act_ 로 시작해도 됨)를 확인해 주세요." };
@@ -33,14 +34,15 @@ export function normalizeAccount(get, prev = {}) {
   return { value: { accountId: digits(raw), name: str(get("name")).slice(0, 60),
     margin: clamp(get("margin"), 1, 95, Number(prev.margin) || 30), organic: clamp(get("organic"), 0, 90, Number(prev.organic) || 0),
     minClicks: Math.round(clamp(get("min_clicks"), 5, 1000, Number(prev.min_clicks) || 30)), vat: on(get("vat")),
-    leadValue: Math.round(clamp(get("lead_value"), 0, 100_000_000, 0)), basis, managed: on(get("managed")), memo: str(get("memo")).slice(0, 300) } };
+    leadValue: Math.round(clamp(get("lead_value"), 0, 100_000_000, 0)), basis, managed: on(get("managed")), memo: str(get("memo")).slice(0, 300),
+    reportEmail: get("report_email") == null ? str(prev.report_email) : emailOk(get("report_email")) ? str(get("report_email")).trim().toLowerCase() : "" } };
 }
 export async function saveAccount(db, s) {
-  await D.run(db, `INSERT INTO meta_accounts (account_id, name, margin, organic, min_clicks, vat, lead_value, basis, managed, memo, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now'))
+  await D.run(db, `INSERT INTO meta_accounts (account_id, name, margin, organic, min_clicks, vat, lead_value, basis, managed, memo, report_email, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
     ON CONFLICT(account_id) DO UPDATE SET name=excluded.name, margin=excluded.margin, organic=excluded.organic, min_clicks=excluded.min_clicks,
-      vat=excluded.vat, lead_value=excluded.lead_value, basis=excluded.basis, managed=excluded.managed, memo=excluded.memo, updated_at=datetime('now')`,
-  s.accountId, s.name, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.leadValue, s.basis, s.managed ? 1 : 0, s.memo);
+      vat=excluded.vat, lead_value=excluded.lead_value, basis=excluded.basis, managed=excluded.managed, memo=excluded.memo, report_email=excluded.report_email, updated_at=datetime('now')`,
+  s.accountId, s.name, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.leadValue, s.basis, s.managed ? 1 : 0, s.memo, s.reportEmail || "");
 }
 export async function deleteAccount(db, id) {
   await D.run(db, "DELETE FROM meta_reports WHERE account_id=?", digits(id));
@@ -259,4 +261,64 @@ export async function watchMeta(env, now = Date.now(), send = null, opts = {}) {
     if (r && r.sent) mailed++;
   }
   return { ...out, mailed };
+}
+
+// ---------- 광고주 주간 요약 메일 ----------
+// 매주 월요일 10:00 KST 뒤 한 번, '주간 요약 받을 이메일'을 넣은 계정에만 (구글 광고와 같은 모양).
+// 숫자는 최신 리포트(지난 28일), '지난주 바꾼 것'은 바꾼 기록(최근 7일, 되돌린 것 빼고), '효과'는 리포트의 effects.
+// 운영사만 아는 마진율 · 판정 기준은 싣지 않는다.
+export const WEEKLY_AT = 10 * 60;
+const weeklyKey = (id) => `meta_weekly:${digits(id)}`;
+const mesc = (x) => String(x ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
+const mpct = (n) => `${Math.round((Number(n) || 0) * 100).toLocaleString("ko-KR")}%`;
+export async function weeklyMail(db, account, report, now = Date.now()) {
+  const { mailShell } = await import("./email.js");
+  const name = account.name || `act_${account.account_id}`;
+  const t = report.totals || {}, prof = report.mode === "profit";
+  const since = new Date(now - 7 * DAY).toISOString();
+  const acts = await D.all(db, "SELECT * FROM meta_actions WHERE account_id=? AND undone_at='' AND done_at > ? ORDER BY id DESC LIMIT 20", digits(account.account_id), since);
+  const eff = Array.isArray(report.effects) ? report.effects : [];
+  const sm = report.effectsSummary || {};
+  const pending = planItems(report).length;
+  const row = (k, v) => `<tr><td style="padding:6px 0;color:#6e6e73">${k}</td><td style="padding:6px 0;text-align:right;font-weight:700">${v}</td></tr>`;
+  const kpi = `<table style="width:100%;border-collapse:collapse;font-size:15px">
+    ${row(`광고비 (지난 ${Number((report.period || {}).days) || 28}일)`, won(t.cost))}
+    ${prof ? row("광고로 생긴 매출", won(t.sales)) + row("실제 광고 수익률", mpct(t.realRoas)) + row("광고로 남은 돈 (원가 · 광고비 뺀 뒤)", won(t.profit)) : ""}</table>`;
+  const did = acts.length ? `<ul style="padding-left:18px;margin:6px 0">${acts.slice(0, 10).map((x) =>
+    `<li style="margin:3px 0">${mesc(LEVELS[x.level] || "")} ${mesc(KINDS[x.kind] || x.kind)} · ${mesc(x.name)} <span style="color:#6e6e73">(${mesc(showVal(x.kind, x.kind === "pause" ? x.before_v : Number(x.before_v)))} → ${mesc(showVal(x.kind, x.kind === "pause" ? x.after_v : Number(x.after_v)))})</span></li>`).join("")}</ul>`
+    : `<p style="margin:6px 0;color:#6e6e73">지난주에는 바꾼 것이 없습니다. 데이터를 더 모으는 중이거나, 지금 설정이 잘 맞고 있다는 뜻입니다.</p>`;
+  const effLine = eff.length ? `<p style="margin:6px 0">그동안 바꾼 것 ${Number(sm.measured) || eff.length}건을 바꾸기 전과 비교했더니 <b>${Number(sm.better) || 0}건이 좋아졌습니다</b>.`
+    + (Number(sm.profitGain) > 0 ? ` ${prof ? "남는 돈이" : "광고비를"} 바꾸기 전보다 <b>${won(sm.profitGain)}</b> ${prof ? "늘었습니다" : "아꼈습니다"}.` : "") + `</p>`
+    + `<p style="margin:6px 0;font-size:12px;color:#86868b">바꾼 날 앞뒤를 같은 날수로 견준 값이라 계절 · 경쟁 영향도 섞여 있습니다.</p>` : "";
+  const inner = `<p style="margin:0 0 12px">${mesc(name)} 메타(페이스북 · 인스타그램) 광고의 지난주 운영 요약입니다.</p>
+    <h2 style="font-size:16px;margin:18px 0 6px">성과</h2>${kpi}
+    <h2 style="font-size:16px;margin:18px 0 6px">지난주 바꾼 것</h2>${did}
+    ${effLine ? `<h2 style="font-size:16px;margin:18px 0 6px">바꾼 것의 효과</h2>${effLine}` : ""}
+    ${pending ? `<p style="margin:14px 0 0;color:#6e6e73">담당자가 검토 중인 개선 제안이 ${pending}건 더 있습니다. 확인한 것만 반영합니다.</p>` : ""}
+    <p style="margin:14px 0 0;font-size:12px;color:#86868b">AI 가 매일 분석해 제안하고, 담당자가 하나씩 확인한 것만 메타 광고에 반영합니다. 궁금한 점은 이 메일에 답장해 주세요.</p>`;
+  return { subject: `[${name}] 메타 광고 주간 요약`, html: mailShell("메타 광고 주간 요약", inner, "유어팀 광고 리포트") };
+}
+export async function sendWeeklyDigests(env, now = Date.now(), send = null) {
+  const db = env.DB;
+  const t = new Date(now + 9 * 3600 * 1000);
+  if (t.getUTCDay() !== 1 || t.getUTCHours() * 60 + t.getUTCMinutes() < WEEKLY_AT) return { skipped: "not-monday-morning" };
+  const week = t.toISOString().slice(0, 10);
+  const accounts = (await listAccounts(db)).filter((a) => a.managed && emailOk(a.report_email));
+  if (!accounts.length) return { sent: 0 };
+  const { emailEnabled, sendEmail } = await import("./email.js");
+  const { withStoredKeys } = await import("./keys.js");
+  const env2 = await withStoredKeys(env, db, db).catch(() => env);
+  if (!send && !emailEnabled(env2)) return { skipped: "no-email" };
+  const sender = send || ((m) => sendEmail(env2, m));
+  let sent = 0;
+  for (const a of accounts.slice(0, 50)) {
+    if ((await D.getSetting(db, weeklyKey(a.account_id))) === week) continue;
+    const report = await getReport(db, a.account_id);
+    const gen = Date.parse((report && report.generatedAt) || "");
+    if (!report || (report.account && report.account.demo) || !Number.isFinite(gen) || now - gen > 3 * DAY) continue;
+    const m = await weeklyMail(db, a, report, now);
+    const r = await sender({ to: a.report_email, ...m }).catch(() => null);
+    if (r && r.sent) { sent++; await D.setSetting(db, weeklyKey(a.account_id), week); }
+  }
+  return { sent };
 }
