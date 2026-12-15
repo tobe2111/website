@@ -812,3 +812,5 @@
   .ch-table td.ch-empty{display:none}
   .ch-table td[data-l]::before{display:inline-block;min-width:6.5em}
 }
+.ads .ads-bulk-list{padding-left:1.2em;line-height:1.7;margin:10px 0 14px}
+.ads .ads-bulk-list li{margin-bottom:6px}

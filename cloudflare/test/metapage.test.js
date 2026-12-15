@@ -134,6 +134,40 @@ test("미리보기 → 적용 → 다시 못 누름 → 그 사이 바뀌면 멈
     await put("1234567", REPORT());
     assert.match(msgOf(await post("/super/meta/1234567/apply", { id: "budget:23850001", preview: "1" })), /만료/);
   } finally { globalThis.fetch = real; delete env.META_ACCESS_TOKEN; delete env.META_APP_SECRET; }
+  // 여러 줄 한 번에: 고른 것 미리보기 → 확인 화면 → 모두 적용
+  {
+    const page = await (await f("/super/meta", { headers: { cookie: jar } })).text();
+    assert.match(page, /고른 것 한 번에 미리보기/);
+    assert.match(page, /남은 2건 전부 미리보기/);
+    assert.match(page, /name="ids" value="pause:23850002" form="mb-1234567"/);
+    assert.match(msgOf(await post("/super/meta/1234567/apply", { bulk: "1", preview: "1" })), /먼저 골라/);
+    env.META_ACCESS_TOKEN = "EAAB" + "x".repeat(60);
+    const real = globalThis.fetch; const writes = [];
+    globalThis.fetch = async (u, init = {}) => {
+      const url = new URL(String(u));
+      if (init.method === "GET") return new Response(JSON.stringify({ id: url.pathname.split("/").pop(), status: "ACTIVE", effective_status: "ACTIVE", daily_budget: "10000" }), { status: 200 });
+      writes.push([url.pathname, new URLSearchParams(init.body)]);
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    };
+    try {
+      await put("1234567", REPORT());
+      const pv = await post("/super/meta/1234567/apply", { bulk: "1", preview: "1", all: "1" });
+      assert.equal(pv.status, 200);
+      const h = await pv.text();
+      assert.match(h, /2건 모두 적용/);
+      assert.match(h, /name="e:budget:23850001" value="12000"/);
+      assert.match(h, /name="e:pause:23850002" value="PAUSED"/);
+      assert.equal(writes.length, 0, "미리보기는 바꾸지 않음");
+      const body = new URLSearchParams({ bulk: "1" });
+      body.append("ids", "budget:23850001"); body.append("e:budget:23850001", "12000");
+      body.append("ids", "pause:23850002"); body.append("e:pause:23850002", "WRONG");
+      const pg = await (await f("/super/meta", { headers: { cookie: jar } })).text();
+      body.append("_csrf", csrfIn(pg));
+      const ap = await f("/super/meta/1234567/apply", { method: "POST", headers: { cookie: jar, origin: BASE, "content-type": "application/x-www-form-urlencoded" }, body });
+      assert.match(msgOf(ap), /1건 반영했습니다\. 1건은 멈춤: 미리보기와 값이 달라졌습니다/);
+      assert.equal(writes.length, 1);
+    } finally { globalThis.fetch = real; delete env.META_ACCESS_TOKEN; }
+  }
   assert.match(msgOf(await post("/super/meta/account/1234567/delete", {})), /뺐습니다/);
   assert.equal(await M.getReport(env.DB, "1234567"), null);
 });
