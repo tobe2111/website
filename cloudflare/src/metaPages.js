@@ -51,11 +51,18 @@ function planRows(a, report, csrf, done) {
     const btn = did ? `<span class="badge badge-ok">반영함</span>` : demo ? `<span class="ads-small ads-muted">가상</span>`
       : `<form method="post" action="${HERE}/${esc(a.account_id)}/apply" class="inline-form">${hidden(csrf)}<input type="hidden" name="id" value="${esc(id)}" /><input type="hidden" name="preview" value="1" />
           <button class="btn btn-ghost btn-xs">미리보기</button></form>`;
-    return `<tr><td class="ads-l"><b>${x.kind === "pause" ? "끄기" : "하루 예산"}</b><span class="ads-sub2">${x.level === "ad" ? "소재" : "광고세트"}</span></td>
+    const pick = did || demo ? "" : `<input type="checkbox" name="ids" value="${esc(id)}" form="mb-${esc(a.account_id)}" aria-label="${esc(`${x.name} 고르기`)}" />`;
+    return `<tr><td class="gads-pickcell">${pick}</td><td class="ads-l"><b>${x.kind === "pause" ? "끄기" : "하루 예산"}</b><span class="ads-sub2">${x.level === "ad" ? "소재" : "광고세트"}</span></td>
       <td class="ads-l">${esc(x.name)}<span class="ads-sub2">${esc(x.campaign || "")}</span></td><td>${esc(b)} → <b>${esc(af)}</b></td>
       <td class="ads-l ads-small">${esc(x.why || "")}</td><td>${btn}</td></tr>`;
   }).join("");
-  return `<div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">할 일</th><th class="ads-l">대상</th><th>전 → 후</th><th class="ads-l">이유</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  const left = items.filter((x) => !done.has(`${report.generatedAt || ""}|${M.pid(x)}`)).length;
+  // 한꺼번에: 고른 줄(또는 남은 것 전부)을 한 화면에서 미리보고 한 번에 적용. 줄마다 안전장치는 그대로 걸린다.
+  const bulk = left > 1 && !demo ? `<form id="mb-${esc(a.account_id)}" method="post" action="${HERE}/${esc(a.account_id)}/apply" class="ads-row gads-bulk">${hidden(csrf)}
+      <input type="hidden" name="preview" value="1" /><input type="hidden" name="bulk" value="1" />
+      <button class="btn btn-ghost btn-sm">고른 것 한 번에 미리보기</button>
+      <button class="btn btn-ghost btn-sm" name="all" value="1">남은 ${left}건 전부 미리보기</button></form>` : "";
+  return `${bulk}<div class="table-scroll"><table class="ads-table ads-stack has-pick"><thead><tr><th class="gads-pickcell"><span class="sr-only">고르기</span></th><th class="ads-l">할 일</th><th class="ads-l">대상</th><th>전 → 후</th><th class="ads-l">이유</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function historyRows(a, actions, csrf) {
@@ -184,6 +191,7 @@ export async function superMetaApply(ctx) {
   if (!a) return back(HERE, "없는 계정입니다.", true);
   const env = await envOf(ctx);
   const report = await M.getReport(ctx.db, a.account_id);
+  if (ctx.form.get("bulk") === "1") return applyMany(ctx, a, env, report);
   const id = String(ctx.form.get("id") || "");
   const preview = ctx.form.get("preview") === "1";
   const r = await M.applyItem(env, ctx.db, a, report, { id, preview, expected: ctx.form.get("expected"), by: ctx.user.name }, { fetchImpl: ctx.fetchImpl });
@@ -201,6 +209,45 @@ export async function superMetaApply(ctx) {
   }
   await audit(ctx, "meta.apply", `메타 적용 act_${a.account_id}: ${r.label}`);
   return back(at, `반영했습니다: ${r.label}`);
+}
+// 여러 줄 한 번에: 미리보기(줄마다 메타의 지금 값을 다시 읽음) → 확인 화면 → [N건 모두 적용]
+const BULK_MAX = 30;
+async function applyMany(ctx, a, env, report) {
+  const at = `${HERE}#m-${a.account_id}`;
+  const all = ctx.form.get("all") === "1" && ctx.form.get("preview") === "1";
+  const pending = report ? M.planItems(report).map(M.pid) : [];
+  const ids = [...new Set(all ? pending : ctx.form.getAll("ids").map(String))].filter(Boolean);
+  if (!ids.length) return back(at, "바꿀 줄을 먼저 골라 주세요.", true);
+  if (ids.length > BULK_MAX) return back(at, `한 번에 ${BULK_MAX}건까지 고를 수 있습니다.`, true);
+  const by = ctx.user.name, opts = { fetchImpl: ctx.fetchImpl };
+  if (ctx.form.get("preview") === "1") {
+    const ok = [], bad = [];
+    for (const id of ids) {
+      const r = await M.applyItem(env, ctx.db, a, report, { id, preview: true, by }, opts);
+      if (r.error && /^(메타 토큰|리포트가|연습용)/.test(r.error) && !ok.length && !bad.length) return back(at, r.error, true);
+      (r.error ? bad : ok).push({ id, ...r });
+    }
+    const li = ok.map((r) => `<li><b>${esc(r.label)}</b>${r.why ? `<span class="ads-sub2">${esc(r.why)}</span>` : ""}</li>`).join("");
+    const skip = bad.length ? `<p class="ads-small"><b>이번에 빼는 것 ${bad.length}건</b></p><ul class="ads-small">${bad.map((r) => `<li>${esc(r.id)}: ${esc(r.error)}</li>`).join("")}</ul>` : "";
+    const go = ok.length ? `<form method="post" action="${HERE}/${esc(a.account_id)}/apply" class="inline-form">${hidden(ctx.csrf)}<input type="hidden" name="bulk" value="1" />
+        ${ok.map((r) => `<input type="hidden" name="ids" value="${esc(r.id)}" /><input type="hidden" name="e:${esc(r.id)}" value="${esc(String(r.after))}" />`).join("")}
+        <button class="btn btn-primary btn-sm">${ok.length}건 모두 적용</button></form>` : `<p class="ads-small">적용할 수 있는 줄이 없습니다.</p>`;
+    const body = `<section class="dash dash-shell ads"><div class="container"><div class="console-grid">${side("meta")}<div class="console-main">
+      <section class="panel"><h2 class="panel-title">메타에 ${ok.length}건 반영할까요?</h2>
+        <p class="ads-small ads-muted">방금 메타에서 줄마다 읽은 지금 값입니다. 적용하면 바로 바뀌고, '바꾼 기록'에서 한 줄씩 되돌릴 수 있습니다.</p>
+        <ul class="ads-bulk-list">${li}</ul>${skip}${go}
+        <a class="btn btn-ghost btn-sm" href="${at}">그만두기</a></section></div></div></div></section>`;
+    return html(layout({ title: "메타 광고 · 한 번에 미리보기", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS() }), 200, NOSTORE);
+  }
+  let n = 0; const fails = [];
+  for (const id of ids) {
+    const r = await M.applyItem(env, ctx.db, a, report, { id, expected: ctx.form.get(`e:${id}`), by }, opts);
+    if (r.error) { fails.push(r.error); continue; }
+    n++;
+    await audit(ctx, "meta.apply", `메타 적용 act_${a.account_id}: ${r.label}`);
+  }
+  if (!n) return back(at, `반영하지 못했습니다: ${fails[0] || ""}`, true);
+  return back(at, `${n}건 반영했습니다.${fails.length ? ` ${fails.length}건은 멈춤: ${fails[0]}` : ""}`);
 }
 export async function superMetaUndo(ctx) {
   const a = await M.getAccount(ctx.db, ctx.params.id);
