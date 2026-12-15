@@ -350,6 +350,24 @@ p.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;ove
 input[type=checkbox],input[type=radio]{width:18px;height:18px;min-height:0;padding:0;margin:0 6px 0 0;vertical-align:-3px;accent-color:var(--accent);box-shadow:none;flex:none}
 label>input[type=checkbox],label>input[type=radio]{width:18px}
 .sp-sw input{width:100%;height:100%;margin:0}
+.todo{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:8px}
+.todo button{display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;padding:12px 14px;border:1px solid #e4e8ef;border-radius:12px;background:#fff;font:inherit;text-align:left;cursor:pointer}
+.todo button:hover{border-color:#9aa1ab;background:#fafbfd}
+.todo button.hot{border-color:#f3c3c3;background:#fff7f7}
+.todo b{font-size:14.5px;color:#111827}.todo span{grid-column:1;font-size:13px;color:#6b7280}
+.todo i{grid-column:2;grid-row:1/3;align-self:center;font-style:normal;font-size:20px;color:#9aa1ab}
+.todo__none{padding:12px 14px;border-radius:12px;background:#f3f5f9;color:#6b7280;font-size:14px}
+#dNewCat .ctag{border:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:700;padding:4px 10px}
+/* 입력 칸 묶음: 켜고 끄는 체크는 한 줄 전체로(긴 설명이 좁은 칸에 갇히지 않게) · 입력 칸 높이는 늘 같게 */
+.grid>label{align-content:end}
+.grid>label.chk{grid-column:1/-1;align-self:start;align-items:flex-start;line-height:1.5}
+.grid>label.chk>input{margin-top:2px}
+.fpick{display:flex;align-items:center;gap:10px;min-height:42px;padding:4px 6px 4px 4px;border:1px dashed #cfd5df;border-radius:10px;background:#fafbfc}
+.fpick__n{font-size:13.5px;font-weight:500;color:#8a919c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.fpick__n.on{color:#111827;font-weight:600}
+/* 카드 제목 줄 안의 거르기(달, 보기 등): 이름표를 칸 왼쪽에 한 줄로 */
+.card>.row:first-child:has(>h2) label,.hd label{display:inline-flex;flex-direction:row;align-items:center;gap:8px;white-space:nowrap}
+.card>.row:first-child:has(>h2) label>select,.card>.row:first-child:has(>h2) label>input,.hd label>select,.hd label>input{width:auto;min-height:36px}
 </style>
 </head>
 <body>
@@ -457,13 +475,13 @@ label>input[type=checkbox],label>input[type=radio]{width:18px}
 </section>
 
 <section data-panel="dash" hidden>
+  <div class="card" id="dTodoCard"><div class="hd"><h2>지금 할 일</h2><div class="hd__act" id="dNewCat"></div></div><ul id="dTodo" class="todo"></ul></div>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h2 style="margin:0">이번 달 한눈에</h2><label>달<input type="month" id="dm"></label></div>
     <p class="muted">무료 도구에서 문의 · 견적 · 결제 · 매출까지 어디서 손님이 빠지는지 봅니다. 도구 숫자는 '도구 통계', 문의는 '문의함', 매출은 '장부'에서 가져옵니다.</p>
     <div class="sum" id="dSum" style="margin-top:12px"></div>
     <h3>흐름</h3><div id="dFunnel"></div>
     <h3>매출을 만든 무료 도구</h3><div class="scroll"><table><thead><tr><th>도구</th><th class="n">파일 연 수</th><th class="n">문의</th><th class="n">문의 전환율</th></tr></thead><tbody id="dTools"></tbody></table></div>
-    <h3>처리할 일</h3><ul id="dTodo" class="muted" style="margin:6px 0 0;padding-left:1.2em"></ul>
   </div>
   <div class="card"><h2>JLC 외주 주문 · 선불 잔액</h2><p class="muted">문의함 · 쇼핑몰에서 JLC 로 맡긴 외주 주문의 합계(제작비 + 배송 · 관세, 달러)입니다. 금액은 JLC 에서 2시간마다 저절로 맞춰집니다.</p><div id="dJlc">불러오는 중…</div><p class="note" id="dJlcBal" style="margin-top:10px"></p></div>
 </section>
@@ -1383,6 +1401,10 @@ function drawInbox() {
 }
 $("#icat").addEventListener("click", (e) => { const b = e.target.closest("button[data-c]"); if (!b) return; ICAT = b.dataset.c; try { localStorage.setItem("ut-icat", ICAT); } catch (e2) {} drawInbox(); });
 $("#iq").addEventListener("input", drawInbox);
+// 한눈에 '지금 할 일' → 문의함을 그 상태 · 종류로 걸러서 연다
+document.addEventListener("click", (e) => { const b = e.target.closest("#dTodo [data-go], #dNewCat [data-gocat]"); if (!b) return;
+  if (b.dataset.gocat) { ICAT = b.dataset.gocat; $("#ifl").value = "new"; } else { ICAT = "all"; $("#ifl").value = b.dataset.go; }
+  try { localStorage.setItem("ut-icat", ICAT); } catch (e2) {} $("#iq").value = ""; document.querySelector('nav [data-tab="inbox"]').click(); });
 $("#irows").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) openLead(tr.dataset.id); });
 $("#ifl").addEventListener("change", drawInbox); $("#iload").addEventListener("click", inbox);
 function qRow(it = {}) { const d = document.createElement("div"); d.className = "row"; d.style.marginTop = "6px";
@@ -1534,13 +1556,15 @@ async function dash() {
   $("#dFunnel").innerHTML = steps.map(([k, v], i) => `<div style="display:grid;grid-template-columns:170px 1fr 90px;gap:10px;align-items:center;margin:6px 0"><span>${k}</span><span style="background:#e9f0ff;height:22px;position:relative"><span style="position:absolute;inset:0 auto 0 0;width:${Math.max(1, v / top * 100)}%;background:#1747e6"></span></span><b class="n">${won(v)}${i ? `<small class="muted"> ${steps[i - 1][1] ? Math.round(v / steps[i - 1][1] * 100) + "%" : ""}</small>` : ""}</b></div>`).join("");
   const tn = (p) => TOOLN[p] || p;
   $("#dTools").innerHTML = Object.entries(by).sort((a, b) => b[1].lead - a[1].lead || b[1].open - a[1].open).slice(0, 10).map(([p, v]) => `<tr><td>${esc(tn(p))}</td><td class="n">${won(v.open)}</td><td class="n">${won(v.lead)}</td><td class="n">${v.open ? (v.lead / v.open * 100).toFixed(1) + "%" : "-"}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">이 달 도구 기록이 없습니다.</td></tr>';
-  const todo = [], c = (k) => LEADS.filter((l) => l.status === k).length;
-  if (c("new")) todo.push(`답하지 않은 새 문의 ${c("new")}건. '문의함'에서 견적서를 보내 주세요.`);
-  { const st = LEADS.filter((l) => stale(l)); if (st.length) todo.push(`견적 보내고 3일 넘게 답이 없는 손님 ${st.length}명 (${st.slice(0, 3).map((l) => l.name || "이름 없음").join(", ")}${st.length > 3 ? " 외" : ""}), 문의함 '답 없는 견적'에서 연락해 보세요.`); }
-  if (c("accepted")) todo.push(`주문 확정 후 입금 확인을 기다리는 건 ${c("accepted")}건`);
-  if (c("paid")) todo.push(`결제 완료 · 제작 시작 전 ${c("paid")}건`);
-  if (c("making")) todo.push(`제작 중 ${c("making")}건. 발송하면 택배사 · 송장 번호를 넣어 주세요.`);
-  $("#dTodo").innerHTML = (todo.length ? todo : ["밀린 일이 없습니다."]).map((t) => `<li>${esc(t)}</li>`).join("");
+  const todo = [], c = (k) => LEADS.filter((l) => l.status === k).length; // [문장, 문의함 상태 거르기, 급함]
+  if (c("new")) todo.push([`답하지 않은 새 문의 ${c("new")}건`, "견적서나 답장을 보내 주세요.", "new", 1]);
+  { const st = LEADS.filter((l) => stale(l)); if (st.length) todo.push([`견적 보내고 3일 넘게 답이 없는 손님 ${st.length}명`, `${st.slice(0, 3).map((l) => l.name || "이름 없음").join(", ")}${st.length > 3 ? " 외" : ""}, 연락해 보세요.`, "stale", 1]); }
+  if (c("accepted")) todo.push([`주문 확정, 입금 기다리는 건 ${c("accepted")}건`, "입금되면 상태를 '결제 완료'로 바꿔 주세요.", "accepted"]);
+  if (c("paid")) todo.push([`결제 완료, 제작 시작 전 ${c("paid")}건`, "제작을 시작하면 '제작 중'으로 바꿔 주세요.", "paid"]);
+  if (c("making")) todo.push([`제작 중 ${c("making")}건`, "발송하면 택배사와 송장 번호를 넣어 주세요.", "making"]);
+  $("#dTodo").innerHTML = todo.length ? todo.map(([t, d, st, hot]) => `<li><button type="button" data-go="${st}"${hot ? ' class="hot"' : ""}><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></button></li>`).join("") : '<li class="todo__none">밀린 일이 없습니다.</li>';
+  { const nw = LEADS.filter((l) => l.status === "new"), cats = LCAT.filter(([k]) => k !== "all").map(([k, n]) => [k, n, nw.filter((l) => leadCat(l) === k).length]).filter((x) => x[2]);
+    $("#dNewCat").innerHTML = cats.map(([k, n, v]) => `<button type="button" class="ctag ctag--${k}" data-gocat="${k}">${n} 새 문의 ${v}</button>`).join(""); }
   if (ME.owner) fetch("/api/admin/jlc/balance", { credentials: "same-origin" }).then((r) => r.json()).then((b) => { // JLC 선불 잔액
     const el = $("#dJlcBal"); if (!el) return;
     el.innerHTML = b.ok ? `JLC 선불 잔액 <b class="${b.balance < 20 ? "bad" : "good"}">$${b.balance.toFixed(2)}</b>${b.frozen ? ` · 묶인 금액 $${b.frozen.toFixed(2)}` : ""}${b.active ? "" : ' · <span class="bad">JPay 계정이 아직 켜지지 않았습니다</span>'}${b.balance < 20 ? " — 잔액이 적습니다. 외주 주문 전에 충전해 주세요." : ""}` : "JLC 잔액을 불러오지 못했습니다.";
@@ -1709,7 +1733,7 @@ async function vault(j) { if (!ME.owner) return; if (!j) { const r = await fetch
 $("#vBrand").addEventListener("change", drawVault);
 $("#vf").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; $("#vMsg").textContent = "올리는 중…";
   const r = await fetch("/api/admin/vault", { method: "POST", credentials: "same-origin", body: new FormData(f) }), j = await r.json().catch(() => ({}));
-  $("#vMsg").textContent = j.ok ? `${j.saved}개를 보관했습니다.` + (j.tooBig && j.tooBig.length ? ` (24MB 넘어서 못 넣은 파일: ${j.tooBig.join(", ")})` : "") : "보관하지 못했습니다."; if (j.ok) { f.file.value = ""; vault(); } });
+  $("#vMsg").textContent = j.ok ? `${j.saved}개를 보관했습니다.` + (j.tooBig && j.tooBig.length ? ` (24MB 넘어서 못 넣은 파일: ${j.tooBig.join(", ")})` : "") : "보관하지 못했습니다."; if (j.ok) { f.file.value = ""; f.file.dispatchEvent(new Event("change")); vault(); } });
 $("#vRows").addEventListener("click", async (e) => { const b = e.target.closest("[data-vdel]"); if (!b) return; if (!confirm("이 파일을 보관함에서 지울까요? 되돌릴 수 없습니다.")) return;
   const r = await fetch("/api/admin/vault?id=" + encodeURIComponent(b.dataset.vdel), { method: "DELETE", credentials: "same-origin" }); if (r.ok) vault(await r.json()); });
 document.querySelectorAll("[data-tab=vault]").forEach((b) => b.addEventListener("click", () => { vault(); pcLoad(); }));
@@ -2515,6 +2539,16 @@ for (const p of document.querySelectorAll("section[data-panel] .card p.muted:not
 // ── 아래로 많이 내려가면 '맨 위로' 단추 ──
 { const t = document.createElement("button"); t.type = "button"; t.className = "totop"; t.setAttribute("aria-label", "맨 위로"); t.textContent = "↑"; t.hidden = true; t.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" })); document.body.appendChild(t);
   addEventListener("scroll", () => { t.hidden = scrollY < 1200; }, { passive: true }); }
+
+
+// ── 파일 고르기 칸: 브라우저 기본 영어 단추(Choose File / No file chosen) 대신 한글 단추 + 고른 파일 이름 ──
+function fileUI(inp) { if (inp.hidden || inp.dataset.fu) return; inp.dataset.fu = "1";
+  const w = document.createElement("span"), b = document.createElement("button"), n = document.createElement("span");
+  w.className = "fpick"; b.type = "button"; b.className = "btn sm"; b.textContent = "파일 고르기"; n.className = "fpick__n";
+  const show = () => { const f = [...(inp.files || [])]; n.textContent = f.length ? (f.length > 1 ? `${f[0].name} 외 ${f.length - 1}개` : f[0].name) : (inp.multiple ? "고른 파일 없음 (여러 개 가능)" : "고른 파일 없음"); n.classList.toggle("on", !!f.length); };
+  b.addEventListener("click", () => inp.click()); inp.addEventListener("change", show); inp.form && inp.form.addEventListener("reset", () => setTimeout(show));
+  inp.classList.add("sr"); inp.after(w); w.append(b, n); show(); }
+document.querySelectorAll('input[type="file"]').forEach(fileUI);
 </script>
 </body>
 </html>
