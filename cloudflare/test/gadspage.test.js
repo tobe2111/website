@@ -188,3 +188,46 @@ test("구글 리포트 이상 신호: 맨 위에 경고, 늘리는 제안을 쉰
   assert.doesNotMatch(h, /<b>확인<\/b>/);
   assert.doesNotMatch(h, /—/);
 });
+
+test("처음 세팅안 블록: 키워드 · 문구 · [구글에 만들기], 연습용 · 홈페이지 없음 · 이미 만듦은 버튼 대신 안내", async () => {
+  const { setupBlock } = await import("../src/gadsPages.js");
+  const a = { customer_id: "1234567890" };
+  const plan = { url: "https://ex.com", budget: 50000, estDaily: 42000, keywordCount: 1, note: "어림값입니다.",
+    groups: [{ name: "지역 <키워드>", estDaily: 30000, headlines: ["강남 치과", "치과", "치과 상담"], descriptions: ["설명 하나", "설명 둘"], keywords: [{ keyword: "강남 치과", bid: 2200 }] }] };
+  assert.equal(setupBlock(a, {}, "t"), "");
+  const h = setupBlock(a, { setupPlan: plan }, "tok");
+  assert.match(h, /처음 세팅안/);
+  assert.match(h, /강남 치과/);
+  assert.match(h, /2,200원/);
+  assert.match(h, /지역 &lt;키워드&gt;/);
+  assert.match(h, /\/super\/gads\/1234567890\/setup/);
+  assert.match(h, /꺼진 상태/);
+  assert.doesNotMatch(h, /—/);
+  assert.doesNotMatch(setupBlock(a, { setupPlan: plan, account: { demo: true } }, "t"), /\/setup"/);
+  assert.match(setupBlock(a, { setupPlan: { ...plan, url: "" } }, "t"), /홈페이지 주소가 없어/);
+  assert.match(setupBlock(a, { setupPlan: plan }, "t", true), /이미|만들었습니다/);
+  assert.match(setupBlock(a, { setupPlan: { groups: [], note: "찾지 못했습니다" } }, "t"), /찾지 못했습니다/);
+});
+
+test("처음 세팅안 화면: 요청 칸 저장 · 세팅안 표 · 만든 기록에 켜기 · 지우기 · 만들기 요청(가상이라 거절)", async () => {
+  await post("/super/gads/account", { customer_id: "222-333-4444", name: "새치과", margin: "35" });
+  assert.doesNotMatch((await post("/super/gads/account/2223334444", { name: "새치과", margin: "35", setup_business: "치과", setup_region: "강남", setup_url: "https://ex.com" }))
+    .headers.get("location"), /err=1/);
+  const plan = { url: "https://ex.com", budget: 50000, estDaily: 42000, keywordCount: 1, note: "",
+    groups: [{ name: "지역 키워드", estDaily: 30000, headlines: ["강남 치과", "치과", "치과 상담"], descriptions: ["설명 하나", "설명 둘"], keywords: [{ keyword: "강남 치과", bid: 2200 }] }] };
+  const rep = { ...demoReport, account: { id: "222-333-4444", name: "새치과", demo: true }, proposals: [], setupPlan: plan };
+  assert.equal((await f("/ads/api/gads/reports/2223334444", { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(rep) })).status, 200);
+  await env.DB.prepare("INSERT INTO gads_actions (customer_id, proposal_id, item_key, op, name, target, before_v, after_v, resource, status, by_name, done_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+    .bind("2223334444", "setup:old", "setup:x", "setup", "치과 검색 (세팅안)", JSON.stringify({ groups: 1, keywords: 1 }), "", "PAUSED", "customers/2223334444/campaigns/88", "applied", "운영자", new Date().toISOString()).run();
+  const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+  assert.match(page, /처음 세팅안/);
+  assert.match(page, /name="setup_business" value="치과"/);
+  assert.match(page, /강남 치과/);
+  assert.match(page, /처음 세팅 만듦/);
+  assert.match(page, /\/super\/gads\/2223334444\/setup\/\d+\/enable/);
+  assert.match(page, /광고그룹 1개 · 키워드 1개 · 꺼짐/);
+  assert.ok(!/—/.test(page.replace(/<script[\s\S]*?<\/script>/g, "")));
+  const r = await post("/super/gads/2223334444/setup", {});
+  assert.match(decodeURIComponent(r.headers.get("location")), /연습용/);
+  await env.DB.prepare("DELETE FROM gads_actions WHERE customer_id='2223334444'").run();
+});
