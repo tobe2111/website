@@ -27,6 +27,8 @@ CAP = {  # 사진 이름 끝말 → 손님에게 보일 설명
     "console": "콘솔 위", "콘솔": "콘솔 위", "bookshelf": "책장 위", "shelf": "책장 위", "책장": "책장 위",
     "study": "서재", "서재": "서재", "desk": "책상 위", "living": "거실", "spotlight": "조명 아래",
 }
+# 새 판이 나와 dino-kits 상품 번호가 바뀌어도 쇼핑몰 상품 코드(SKU)는 처음 것을 계속 쓴다 (새 코드 → 처음 코드)
+SKU_SAME = {"ADEUK-TX-rev6-8": "ADEUK-TX-rev6-7", "ADEUK-DP-v4-4-3": "ADEUK-DP-v4-4", "ADEUK-BQ-v12-2-1": "ADEUK-BQ-v12", "ADEUK-SP-v4-8": "ADEUK-SP-v4-5"}
 SKIP_PHOTO = ("분해도", "아랫면")  # 조립 · 출력용 그림은 상세페이지 갤러리에서 뺀다
 
 
@@ -97,8 +99,10 @@ def adeuk():
             save(os.path.join(KITS, p["manual_full_image"]), os.path.join(OUT_IMG, "adeuk", slug, "manual"), (1600,))
             manual = f"/assets/shop/adeuk/{slug}/manual.webp"
         num = lambda v: float(v) if str(v).replace(".", "", 1).isdigit() else None
+        sku = p["product_id"].replace(".", "-").replace("_", "-")
+        sku = SKU_SAME.get(sku, sku)  # 판이 바뀌어도 상품 코드는 그대로 — 저장된 판매가 · 주문 · 후기가 끊기지 않게
         rows.append({
-            "brand": "adeuk", "sku": p["product_id"].replace(".", "-").replace("_", "-"), "slug": slug,
+            "brand": "adeuk", "sku": sku, "slug": slug,
             "code": p["code"], "ver": p["version"], "big": p["size_variant"] != "기본",
             "name": clean(p["korean_name"]), "en": p["english_name"], "title": p["title"],
             "sci": clean(p["scientific_name_note"]), "scale": clean(p["scale"]).replace(" 예외", ""),

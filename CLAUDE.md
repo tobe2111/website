@@ -89,7 +89,7 @@
   ① 결제 뒤 JLC 견적 자동 `jlcAutoQuote`(jlcAuto 안, 한 번에 주문 1개 · 부품 10개씩, KV `jlc:q:<주문>` 20일) → 다 받으면 '약 $X — 버튼 한 번' 알림, 관리자 주문 칸에 견적이 미리 채워져 'JLC 에 주문 넣기'만 누름. 돈은 안 나감(실제 주문은 여전히 사람 + `jlc:auto.order`). 끄기 = 쇼핑몰 설정 `jlcQuote`.
   ② 문의 답장 초안 `replyDraft`(`REPLY_RULES`, 쇼핑몰 설정 · 정해진 규칙에서만 답, 모르면 '확인 후 연락') → 관리자 문의 상세 '답장 초안'(고쳐서 복사 · 문자로 보내기 = `PUT /api/admin/leads {id, reply}` → `lead.replies`). 저절로 보내지 않음.
   ③ 주간(월요일) · 월간(1일) 보고 `bizReport`(shopAuto, 8시 뒤, KV `rep:wk:` · `rep:mo:`) — 장부 매출 · 매입 · 남는 돈 대략 · 지난 기간 대비 · 많이 팔린 것 · 새 문의 · 답 안 한 문의. 끄기 = 쇼핑몰 설정 `weekly`.
-- **2026-12-13 즉시 견적 아침 요약 메일**(사용자 결정: 이메일, 받는 곳 = 문의 알림 주소 jiwon@ur-team.com, 바꾸려면 Pages 변수 `REPORT_EMAIL`): `quoteDigest` — 견적 기록(`q:`, 이제 `size` · `fast` 도 남김)을 모델 1개 = 한 줄로 묶어(같은 파일 · 수량 · 페이지 30분 안) 어제 것을 한국 8시 뒤 첫 정기 작업(`/api/shop/track` · `/api/sub/renew`, KV `qdig:<날짜>`)에 보냄. 연락처 남김 여부는 문의(quote-gate · instant-*)의 메시지에 파일 이름이 있는지로, **메일에 연락처는 넣지 않음**.
+- **2026-12-13 즉시 견적 아침 요약**(2026-12-14 사용자 결정: **사장님 알림(텔레그램 · 문자)으로**, 메일은 `RESEND_API_KEY` 를 넣으면 같이. 처음 결정은 이메일, 받는 곳 = 문의 알림 주소 jiwon@ur-team.com, 바꾸려면 Pages 변수 `REPORT_EMAIL`): `quoteDigest` — 견적 기록(`q:`, 이제 `size` · `fast` 도 남김)을 모델 1개 = 한 줄로 묶어(같은 파일 · 수량 · 페이지 30분 안) 어제 것을 한국 8시 뒤 첫 정기 작업(`/api/shop/track` · `/api/sub/renew`, KV `qdig:<날짜>`)에 보냄. 연락처 남김 여부는 문의(quote-gate · instant-*)의 메시지에 파일 이름이 있는지로, **메일에 연락처는 넣지 않음**.
   메일 발송은 Resend(Pages Secret `RESEND_API_KEY`, 보내는 주소 `MAIL_FROM` 없으면 `onboarding@resend.dev` = Resend 가입 메일로만 보낼 수 있음). 열쇠가 없으면 꺼짐. 관리자 즉시 견적 탭 '아침 요약 메일 지금 보내 보기'(`/api/admin/qdigest`).
 - IP Whitelisting 은 선택 기능이라 **켜지 않습니다**(Cloudflare 는 나가는 주소가 고정되지 않음).
 - 주의: **IP Whitelisting** 이 필수면 Cloudflare 는 나가는 주소가 고정되지 않아 고정 IP 중계가 필요할 수 있습니다.
@@ -114,7 +114,7 @@
 - 2026-11-29: 관리자 저장소 `store(env)` 는 `ADMIN || VIEWS || ACCOUNTS` — 따로 없으면 구독용 KV 를 같이 쓴다(키 앞머리로 구분). 조회수(`VIEWS`)는 그대로 별개.
   관리자 계정: 기본 `tobe2111` + 추가 계정(KV `admin:users`, 설정 · 백업 → '관리자 계정', 사장님 계정만 만들고 지움).
 - 2026-11-29: 추가 계정은 **메뉴별 권한**(`perms`: dash · inbox · stats · quote · subs · ledger · settings, 기본 dash · inbox · stats). 서버 `_worker.js` 의 `NEED` 표가 주소마다 막는다(403).
-  `mechanic`(김성균)은 기본 권한. **모델 보관함**(온등 · 아득 원본, KV `vault:` · `vaultf:`)과 관리자 계정 · JLC 시험은 `tobe2111` 만.
+  2026-12-14 `mechanic`(김성균) 계정은 사장님 요청으로 끊고 목록에서도 지움(`_worker.js` `ADMIN_BLOCKED`). **모델 보관함**(온등 · 아득 원본, KV `vault:` · `vaultf:`)과 관리자 계정 · JLC 시험은 `tobe2111` 만.
   자동 보관 주소 `POST /api/vault/ingest`(Authorization: Bearer = Secret `VAULT_KEY`, multipart: file · brand=ondeung|adeuk|etc · note). 열쇠가 없으면 꺼짐(503).
   모델 파일은 공개 저장소에 절대 넣지 않는다.
 - 2026-11-30: **브랜드 제품 원가표**(관리자 → 모델 보관함 탭, `tobe2111` 만, KV `prod:`) — 자체 출력(g × 원/g) · 외주 JLC(USD → 관부가세 · 환율, 마진 없음) · 부품 줄로 개당 원가.
@@ -271,7 +271,7 @@
 - 2026-12-06 **3D 의뢰 후기**: 발송 · 완료 3D 주문(문의함 lead)에 손님이 주문 조회(`/order/`, 견적 번호 + 연락처 뒷자리)에서 별점 · 글 · 사진 3장 · 공개 동의 → KV `p3:r:<번호>`(기본 숨김).
   사장님(`tobe2111`)만 관리자 문의함 '3D 의뢰 후기' 카드에서 공개 · 숨김 · 지우기, 공개분만 묶음 → `GET /api/p3/reviews` · 워커가 `/3d-printing/` HTML 의 FAQ 앞에 '실제 의뢰 후기' 를 끼움(0개면 구역 없음, 검색엔진 별점 JSON-LD 는 일부러 안 넣음: 자기 평가 정책).
   매일 정기 작업이 발송 · 완료 5~30일 주문에 후기 부탁 문자 1번(알리고 열쇠 있을 때). 그래서 `_routes.json` 은 `/3d-printing/` 메인만 워커를 거치고 하위 페이지는 하나씩 제외 — 새 하위 페이지를 만들면 제외 목록에 한 줄 추가.
-- 2026-11-30: 관리자 계정(`tobe2111` · 추가 계정 `mechanic` 등 모두) 3D 도구 무제한 — 관리자 로그인 때 1년짜리 `ut_owner` 쿠키(Domain=ur-team.com, 서명 열쇠 = 관리자 비밀번호에서 나온 값)를 남기고 `/api/tools/use` · `/api/me` 가 통과시킨다.
+- 2026-11-30: 관리자 계정(`tobe2111` · 추가 계정 모두) 3D 도구 무제한 — 관리자 로그인 때 1년짜리 `ut_owner` 쿠키(Domain=ur-team.com, 서명 열쇠 = 관리자 비밀번호에서 나온 값)를 남기고 `/api/tools/use` · `/api/me` 가 통과시킨다.
   관리자 → 설정 · 백업 → '3D 도구 무제한' 카드에서 기기별로 켜고 끈다. 비밀번호를 바꾸면 모든 기기에서 풀린다.
 - 2026-11-30: GitHub Secret `TOOLS_CRON_KEY` 확인 — 수동 실행 응답 200(키 일치). 정기 작업은 **기본 갈래**(seocho)에 있어야 돌아서 `tools-sub-renew.yml` 을 그 갈래에도 넣음.
   토스 답변: 자동결제에 간편결제(네이버페이 · 토스페이)는 **불가** → 간편결제는 30일 이용권(일반 결제창)으로만.

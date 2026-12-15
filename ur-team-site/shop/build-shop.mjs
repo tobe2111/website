@@ -179,7 +179,7 @@ ${tr && LIFE["t-rex-roaring"] ? `<section class="axa-row axw"><div class="axa-ro
 ${row("velociraptor", by("velociraptor")?.name || "벨로키랍토르", "길이 25 cm, 노트북 옆에 딱 맞는 크기", [1, 2, 3])}
 ${row("quetzalcoatlus", by("quetzalcoatlus")?.name || "케찰코아틀루스", "서 있는 높이 40 cm, 하늘을 날던 가장 큰 익룡", [1, 2, 3])}
 ${row("brachiosaurus-quadruped", by("brachiosaurus-quadruped")?.name || "브라키오사우루스", "높이 57 cm", [1, 2])}
-${row("spinosaurus", by("spinosaurus")?.name || "스피노사우루스", "길이 58 cm, 등에 솟은 커다란 돛", [1, 2, 3])}
+${row("spinosaurus", by("spinosaurus")?.name || "스피노사우루스", "길이 약 70 cm, 등에 솟은 커다란 돛", [1, 2, 3])}
 ${(() => { const p = by("brachiosaurus-rearing"), xs = [1, 2, 3, 4].map((n) => L("brachiosaurus-rearing", n)).filter(Boolean); return p && xs.length ? `<section class="axa-row axw axa-row--tall"><div class="axa-row__h"><h2>어디에 두어도 어울려요</h2><p>${esc(p.name)}</p><a href="/shop${aUrl(p)}">자세히 보기 ›</a></div>
 <div class="axa-row__g" style="--n:${xs.length}">${xs.map((x) => `<a href="/shop${aUrl(p)}" class="axa-ph">${im(x)}</a>`).join("")}</div></section>` : ""; })()}`;
   }
@@ -458,7 +458,7 @@ ${reviewSec(p.sku)}`,
 <div class="hc__txt"><p class="hc__b">${esc(BRAND[b.k].ko)}</p><h3>${esc(p.name)}</h3><p class="hc__price" data-price="${p.sku}"${isA && aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}></p></div></a></li>`; };
   const quick = [
     ["화석 골격 키트", "/shop/adeuk/#collection", tx.photos[0].f + "-640.webp"],
-    ["140% 큰 판", "/shop/adeuk/#collection", (A.find((p) => p.big) || tx).photos[0].f + "-640.webp"],
+    ["140% 큰 판", "/shop/adeuk/#collection", (A.find((p) => !p.big && p.sku !== tx.sku && p.ready && A.some((q) => q.big && q.pair === p.slug)) || tx).photos[0].f + "-640.webp"], // 첫 화면에는 140% 사진을 쓰지 않는다(목록 담당 규칙) — 큰 판이 있는 키트의 기본판 사진
     ["온등 조명", "/shop/ondeung/#s-S", oCardPic(oBy("S28") || oS[0])],
     ["유물 · 조각 등", "/shop/ondeung/#s-H", oCardPic(oBy("H07") || oH[0])],
     ["청자 · 백자", "/shop/ondeung/#collection", oCardPic(oBy("H02") || oH[0])],
