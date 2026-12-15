@@ -368,6 +368,15 @@ label>input[type=checkbox],label>input[type=radio]{width:18px}
 /* 카드 제목 줄 안의 거르기(달, 보기 등): 이름표를 칸 왼쪽에 한 줄로 */
 .card>.row:first-child:has(>h2) label,.hd label{display:inline-flex;flex-direction:row;align-items:center;gap:8px;white-space:nowrap}
 .card>.row:first-child:has(>h2) label>select,.card>.row:first-child:has(>h2) label>input,.hd label>select,.hd label>input{width:auto;min-height:36px}
+/* 문의 상세 = 오른쪽 창 */
+#idet:not([hidden]){position:fixed;top:0;right:0;bottom:0;z-index:50;width:min(780px,94vw);margin:0;overflow-y:auto;overscroll-behavior:contain;border-radius:16px 0 0 16px;box-shadow:-12px 0 40px rgba(15,18,22,.18);animation:drawerIn .18s ease-out}
+#idet .hd{position:sticky;top:-24px;z-index:2;margin:-24px -26px 12px;padding:18px 26px 14px;background:#fff;border-bottom:1px solid #eef1f5}
+.drawer-bg{position:fixed;inset:0;z-index:45;background:rgba(15,18,22,.35)}
+body.drawer-open{overflow:hidden}
+#irows tr.is-sel td{background:#eef3ff}
+@keyframes drawerIn{from{transform:translateX(24px);opacity:.4}to{transform:none;opacity:1}}
+@media(max-width:700px){#idet:not([hidden]){width:100vw;border-radius:0}#idet .hd{top:-18px;margin:-18px -16px 12px;padding:14px 16px 12px}}
+@media(prefers-reduced-motion:reduce){#idet:not([hidden]){animation:none}}
 </style>
 </head>
 <body>
@@ -1501,9 +1510,17 @@ function openLead(id) {
   { const q = cur.status === "quoted", days = Math.floor((Date.now() - (cur.quotedAt || cur.updatedAt || cur.at)) / 864e5);
     $("#idFollow").hidden = !q;
     if (q) $("#idBody").insertAdjacentHTML("afterbegin", `<p class="note${stale(cur) ? " warn" : ""}">견적을 보낸 지 ${days}일${cur.followAt ? ` · 마지막 연락 ${tKST(cur.followAt).slice(0, 10)}` : ""}${stale(cur) ? ". 답이 없어요. 전화나 문자로 한 번 연락해 보세요." : ""}</p>`); }
-  $("#idet").scrollIntoView({ behavior: "smooth" });
+  $("#idet").scrollTop = 0;
 }
 $("#idClose").addEventListener("click", () => { $("#idet").hidden = true; });
+// ── 문의 상세는 오른쪽에서 열리는 창(휴대폰은 전체 화면) · 바깥을 누르거나 Esc 로 닫힘 · 고른 줄 표시 ──
+{ const D = $("#idet"), bg = document.createElement("div"); bg.className = "drawer-bg"; bg.hidden = true; document.body.appendChild(bg);
+  const sync = () => { const open = !D.hidden; bg.hidden = !open; document.body.classList.toggle("drawer-open", open);
+    $$("#irows tr.is-sel").forEach((t) => t.classList.remove("is-sel")); if (open && cur) { const tr = $(`#irows tr[data-id="${CSS.escape(cur.id)}"]`); if (tr) tr.classList.add("is-sel"); } };
+  new MutationObserver(sync).observe(D, { attributes: true, attributeFilter: ["hidden"] });
+  bg.addEventListener("click", () => { D.hidden = true; });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !D.hidden) D.hidden = true; });
+  $$("[data-tab]").forEach((b) => b.addEventListener("click", () => { D.hidden = true; })); }
 function xDomUI() { const d = $("#xDom").checked; document.querySelectorAll(".xAbr").forEach((e) => (e.hidden = d)); document.querySelectorAll(".xDomOnly").forEach((e) => (e.hidden = !d));
   $(".xK1").textContent = d ? "결제 금액 (원, 부가세 포함)" : "카드 청구 원화 (선택 · 카드 명세서 금액)"; $("#xKrw").placeholder = d ? "예: 132000" : "비우면 환율로 계산"; }
 $("#xDom").addEventListener("change", xDomUI);
