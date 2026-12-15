@@ -362,6 +362,12 @@ label>input[type=checkbox],label>input[type=radio]{width:18px}
 .grid>label{align-content:end}
 .grid>label.chk{grid-column:1/-1;align-self:start;align-items:flex-start;line-height:1.5}
 .grid>label.chk>input{margin-top:2px}
+.fpick{display:flex;align-items:center;gap:10px;min-height:42px;padding:4px 6px 4px 4px;border:1px dashed #cfd5df;border-radius:10px;background:#fafbfc}
+.fpick__n{font-size:13.5px;font-weight:500;color:#8a919c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.fpick__n.on{color:#111827;font-weight:600}
+/* 카드 제목 줄 안의 거르기(달, 보기 등): 이름표를 칸 왼쪽에 한 줄로 */
+.card>.row:first-child:has(>h2) label,.hd label{display:inline-flex;flex-direction:row;align-items:center;gap:8px;white-space:nowrap}
+.card>.row:first-child:has(>h2) label>select,.card>.row:first-child:has(>h2) label>input,.hd label>select,.hd label>input{width:auto;min-height:36px}
 </style>
 </head>
 <body>
@@ -1727,7 +1733,7 @@ async function vault(j) { if (!ME.owner) return; if (!j) { const r = await fetch
 $("#vBrand").addEventListener("change", drawVault);
 $("#vf").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; $("#vMsg").textContent = "올리는 중…";
   const r = await fetch("/api/admin/vault", { method: "POST", credentials: "same-origin", body: new FormData(f) }), j = await r.json().catch(() => ({}));
-  $("#vMsg").textContent = j.ok ? `${j.saved}개를 보관했습니다.` + (j.tooBig && j.tooBig.length ? ` (24MB 넘어서 못 넣은 파일: ${j.tooBig.join(", ")})` : "") : "보관하지 못했습니다."; if (j.ok) { f.file.value = ""; vault(); } });
+  $("#vMsg").textContent = j.ok ? `${j.saved}개를 보관했습니다.` + (j.tooBig && j.tooBig.length ? ` (24MB 넘어서 못 넣은 파일: ${j.tooBig.join(", ")})` : "") : "보관하지 못했습니다."; if (j.ok) { f.file.value = ""; f.file.dispatchEvent(new Event("change")); vault(); } });
 $("#vRows").addEventListener("click", async (e) => { const b = e.target.closest("[data-vdel]"); if (!b) return; if (!confirm("이 파일을 보관함에서 지울까요? 되돌릴 수 없습니다.")) return;
   const r = await fetch("/api/admin/vault?id=" + encodeURIComponent(b.dataset.vdel), { method: "DELETE", credentials: "same-origin" }); if (r.ok) vault(await r.json()); });
 document.querySelectorAll("[data-tab=vault]").forEach((b) => b.addEventListener("click", () => { vault(); pcLoad(); }));
@@ -2534,6 +2540,15 @@ for (const p of document.querySelectorAll("section[data-panel] .card p.muted:not
 { const t = document.createElement("button"); t.type = "button"; t.className = "totop"; t.setAttribute("aria-label", "맨 위로"); t.textContent = "↑"; t.hidden = true; t.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" })); document.body.appendChild(t);
   addEventListener("scroll", () => { t.hidden = scrollY < 1200; }, { passive: true }); }
 
+
+// ── 파일 고르기 칸: 브라우저 기본 영어 단추(Choose File / No file chosen) 대신 한글 단추 + 고른 파일 이름 ──
+function fileUI(inp) { if (inp.hidden || inp.dataset.fu) return; inp.dataset.fu = "1";
+  const w = document.createElement("span"), b = document.createElement("button"), n = document.createElement("span");
+  w.className = "fpick"; b.type = "button"; b.className = "btn sm"; b.textContent = "파일 고르기"; n.className = "fpick__n";
+  const show = () => { const f = [...(inp.files || [])]; n.textContent = f.length ? (f.length > 1 ? `${f[0].name} 외 ${f.length - 1}개` : f[0].name) : (inp.multiple ? "고른 파일 없음 (여러 개 가능)" : "고른 파일 없음"); n.classList.toggle("on", !!f.length); };
+  b.addEventListener("click", () => inp.click()); inp.addEventListener("change", show); inp.form && inp.form.addEventListener("reset", () => setTimeout(show));
+  inp.classList.add("sr"); inp.after(w); w.append(b, n); show(); }
+document.querySelectorAll('input[type="file"]').forEach(fileUI);
 </script>
 </body>
 </html>
