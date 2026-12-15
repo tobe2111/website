@@ -59,7 +59,7 @@ test("메타 화면: 로그인 · 계정 추가 · 리포트 검사 · 자동 �
   const big = REPORT(); big.plan[0].after = { daily_budget: 20000 };
   assert.equal((await put("1234567", big)).status, 400, "20% 넘게 올리는 줄은 받지 않음");
   const ok = await (await put("1234567", REPORT())).json();
-  assert.deepEqual(ok, { ok: true, plan: 2 });
+  assert.deepEqual(ok, { ok: true, plan: 2, alertMailed: false });
   const page = await (await f("/super/meta", { headers: { cookie: jar } })).text();
   assert.match(page, /적용하면 바뀔 것/);
   assert.match(page, /10,000원 → <b>12,000원/);
@@ -269,4 +269,20 @@ test("광고주 주간 요약 메일: 이메일 넣은 계정만 · 월요일 10
   assert.equal(pv.status, 200);
   assert.match(await pv.text(), /받는 곳: owner@example.com/);
   assert.notEqual((await f("/super/meta/5550001/weekly")).status, 200);
+});
+
+test("이상 신호 메일: 주간 요약 받는 광고주에게 '높음' 신호만 · 같은 신호는 한 번", async () => {
+  const a = await M.getAccount(env.DB, "5550001");
+  const mails = []; const send = async (m) => { mails.push(m); return { sent: true }; };
+  const rep = { ...REPORT(), alerts: [{ type: "spike", level: "높음", date: "2026-12-14", title: "어제 광고비가 평소의 3배", detail: "어제 90,000원 · 평소 30,000원" },
+    { type: "x", level: "주의", date: "2026-12-14", title: "참고", detail: "" }] };
+  assert.equal(await M.sendAlertMail(env, env.DB, a, rep, send), true);
+  assert.equal(mails[0].to, "owner@example.com");
+  assert.match(mails[0].subject, /메타 광고 확인 필요: 어제 광고비가 평소의 3배/);
+  assert.doesNotMatch(mails[0].html, /참고/);
+  assert.equal(await M.sendAlertMail(env, env.DB, a, rep, send), false, "같은 신호는 다시 안 보냄");
+  assert.equal(await M.sendAlertMail(env, env.DB, a, { ...REPORT(), alerts: [{ type: "x", level: "주의" }] }, send), false);
+  assert.equal(await M.sendAlertMail(env, env.DB, { ...a, report_email: "" }, { ...rep, alerts: [{ ...rep.alerts[0], date: "2026-12-15" }] }, send), false);
+  assert.equal(await M.sendAlertMail(env, env.DB, a, { ...rep, account: { demo: true }, alerts: [{ ...rep.alerts[0], date: "2026-12-16" }] }, send), false);
+  assert.equal(mails.length, 1);
 });
