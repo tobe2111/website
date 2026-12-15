@@ -4633,6 +4633,17 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 .tl__gate-f .btn { width: 100%; max-width: 100%; justify-content: center; white-space: normal; text-align: center; min-width: 0; }
 .tl__gate-f .btn svg { width: 18px; height: 18px; flex: none; margin-right: 6px; }
 .tl__gate-f small { font-size: 12px; color: var(--muted); }
+.tl__gate-via { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.tl__gate-via legend { grid-column: 1 / -1; padding: 0; margin-bottom: 4px; font-size: 13px; color: var(--ink-2); }
+.tl__gate-f .tl__gate-via label { display: block; position: relative; }
+.tl__gate-via input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.tl__gate-via span { display: flex; align-items: center; justify-content: center; min-height: 42px; padding: 6px 4px; border: 1px solid var(--line-2); border-radius: 8px; background: #fff; font-size: 14px; font-weight: 600; color: var(--ink-2); text-align: center; }
+.tl__gate-via input:checked + span { border-color: var(--accent); background: var(--accent); color: #fff; }
+.tl__gate-via input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tl__gate-f [hidden] { display: none; }
+.tl__gate-more summary { cursor: pointer; font-size: 13px; color: var(--ink-2); padding: 4px 0; }
+.tl__gate-more[open] { display: grid; gap: 10px; }
+.tl__gate-ok { margin: 0 0 12px; padding: 12px 14px; border-radius: 10px; background: #edf7ee; color: #1d5b2a; font-size: 14px; line-height: 1.55; font-weight: 600; }
 @media (max-width: 640px) { .tl__gate { padding: 16px; } .tl__gate-cols { grid-template-columns: minmax(0, 1fr); } .tl__gate-f { order: -1; } }
 /* 3D 견적: 공장이 이 크기로는 못 만든다고 할 때 (크기 바꾸기 · 그대로 상담) */
 .tl__qbig { margin: 12px 0 0; padding: 12px 14px; border-radius: 10px; background: #fff4e5; color: #6a3b00; font-size: 14px; line-height: 1.55; }
