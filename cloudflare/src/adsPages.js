@@ -992,9 +992,27 @@ export function startGuide(c, link) {
     + "\n\n키는 저장할 때 네이버에 맞는지 확인하고 잠가 두며, 다시 보여 주지 않습니다. 저장하면 10~20분 안에 첫 리포트가 만들어집니다.";
 }
 
+// 세팅안 → 네이버에 '중지' 상태로 만들기 · 만든 것 지우기 (콘솔 고객 카드의 '세팅안 만들기' 안)
+function buildBlock(c, brief, built) {
+  if (built) return `<div class="ads-build"><p class="ads-small"><span class="badge badge-ok">네이버에 만듦</span>
+    '${esc(built.campaignName)}' · 광고그룹 ${esc(built.groups)}개 · 키워드 ${esc(built.keywords)}개 · ${esc(String(built.at || "").slice(0, 10))}${built.by ? ` · ${esc(built.by)}` : ""}
+    ${built.failed ? ` · <b>실패한 광고그룹 ${esc(built.failed)}개</b>` : ""}</p>
+    ${(built.notes || []).map((n) => `<p class="ads-small ads-muted">${esc(n)}</p>`).join("")}
+    <p class="panel-hint">'중지' 상태입니다. 네이버 광고시스템에서 키워드 · 문구를 확인한 뒤 캠페인을 켜 주세요. 여기서는 켜지 않습니다.</p>
+    <form method="post" action="/super/ads/client/${esc(c.customer_id)}/build-undo" class="inline-form" data-confirm="네이버에서 이 캠페인을 통째로 지웁니다. 아직 켜지 않았을 때만 지웁니다.">
+      <button class="btn btn-ghost btn-xs">만든 것 지우기</button></form></div>`;
+  if (!brief) return "";
+  return `<div class="ads-build"><p class="panel-hint">세팅안이 대시보드에 나오면, 사장님 승인을 받은 뒤 네이버에 한 번에 만들 수 있습니다.
+    캠페인을 <b>중지 상태</b>로 만들고 그 안에 광고그룹 · 키워드(시작 입찰가) · 문구를 넣습니다. 켜기 전에는 광고비가 나가지 않습니다.
+    네이버에 홈페이지(비즈채널)가 먼저 등록돼 있어야 합니다.</p>
+    <form method="post" action="/super/ads/client/${esc(c.customer_id)}/build" class="ads-client-toggles">
+      <label class="ads-check"><input type="checkbox" name="approved" value="1" /> 사장님께 이 세팅안으로 광고를 만들어도 된다는 승인을 받았습니다</label>
+      <button class="btn btn-primary btn-xs">네이버에 중지 상태로 만들기</button></form></div>`;
+}
+
 export async function superAds(ctx, { issued = "" } = {}) {
   const { db, user, csrf, query } = ctx;
-  const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts, autoPaused, connRaw, agencyRaw] = await Promise.all([
+  const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts, autoPaused, connRaw, agencyRaw, builds] = await Promise.all([
     A.listClients(db),
     D.getSetting(db, A.SYNC_HASH_KEY), D.getSetting(db, A.SYNC_AT_KEY), D.getSetting(db, A.SYNC_LAST_KEY),
     A.monthsByClient(db),
@@ -1002,6 +1020,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
     D.getSetting(db, A.AUTOPILOT_PAUSE_KEY).then((v) => v === "1"),
     D.getSetting(db, A.CONNCHECK_KEY),
     D.getSetting(db, A.AGENCY_KEY),
+    A.getBuilds(db),
   ]);
   let agency = null;
   try { agency = agencyRaw ? JSON.parse(agencyRaw) : null; } catch {}
@@ -1292,7 +1311,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
           <label>하루 예산 <small>(원, 선택)</small><input type="number" name="budget" min="0" step="1000" value="${esc(b && b.budget ? b.budget : "")}" /></label>
           <div class="ads-client-toggles"><button class="btn btn-primary btn-xs">세팅안 요청</button>
             ${b ? '<label class="ads-check"><input type="checkbox" name="clear" value="1" /> 요청 지우기</label>' : ""}</div>
-        </form></details>`; })()}
+        </form>${buildBlock(c, b, builds[c.customer_id])}</details>`; })()}
       <div class="ads-client-link ads-client-coupang">
         <span class="ads-muted ads-small">쿠팡</span>
         ${c.coupang_at

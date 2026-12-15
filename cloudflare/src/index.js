@@ -168,6 +168,8 @@ export const GLOBAL = [
   ["POST", "/super/ads/client/:id/regulated", ads.superAdsRegulated, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/margins", ads.superAdsMargins, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/brief", ads.superAdsBrief, "SUPERADMIN"],
+  ["POST", "/super/ads/client/:id/build", ads.superAdsBuild, "SUPERADMIN"],
+  ["POST", "/super/ads/client/:id/build-undo", ads.superAdsBuildUndo, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/track", ads.superAdsTrack, "SUPERADMIN"],
   ["POST", "/super/ads/client/:id/experiment/reset", ads.superAdsExperimentReset, "SUPERADMIN"],
   // 챗봇 상담함, 회사 사이트 상담창에서 넘어온 문의 (chat.js · chatPages.js)
