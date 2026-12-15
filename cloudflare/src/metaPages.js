@@ -69,7 +69,38 @@ function historyRows(a, actions, csrf) {
   return `<details class="ads-diag"><summary>바꾼 기록 <span class="badge badge-muted">${actions.length}건</span></summary><div class="table-scroll"><table class="ads-table"><tbody>${rows}</tbody></table></div></details>`;
 }
 
-export function reportBlock(a, report, csrf, done = new Set()) {
+// 적용 효과: 승인해 반영한 변경의 '바꾸기 전 N일' 대 '바꾼 뒤 N일' (자동 실행 metaads/effects.py 가 메타에서 잼)
+const EFF_CLASS = { "좋아짐": "v-up", "나빠짐": "v-stop", "비슷": "v-keep" };
+const signed = (n) => `${n > 0 ? "+" : n < 0 ? "-" : ""}${M.won(Math.abs(Number(n) || 0))}`;
+export function effectsBlock(a, report, actions = [], csrf = "") {
+  const eff = Array.isArray(report && report.effects) ? report.effects : [];
+  if (!eff.length) return "";
+  const sm = report.effectsSummary || {};
+  const prof = report.mode === "profit";
+  const undoBtn = (e) => {
+    if (e.verdict !== "나빠짐") return "";
+    const x = actions.find((y) => Number(y.id) === Number(e.actionId));
+    if (!x || x.undone_at || Date.now() - Date.parse(x.done_at) >= M.UNDO_DAYS * 86400000) return "";
+    return `<form method="post" action="${HERE}/${esc(a.account_id)}/undo/${Number(x.id)}" class="inline-form" data-confirm="나빠진 변경을 메타에 원래 값으로 되돌릴까요?">${hidden(csrf)}<button class="btn btn-ghost btn-xs">되돌리기</button></form>`;
+  };
+  const rows = eff.map((e) => {
+    const b = e.before || {}, x = e.after || {};
+    return `<tr><td><b>${e.kind === "pause" ? "끄기" : "예산 조정"}</b><span class="ads-sub2">${esc(stamp(e.doneAt))} · ${esc(M.showVal(e.kind, e.from))} → ${esc(M.showVal(e.kind, e.to))}</span></td>
+      <td class="ads-l ads-name">${esc(e.name || "")}</td>
+      <td>${M.won(b.cost)} → ${M.won(x.cost)}</td>
+      <td>${prof ? `${M.won(b.sales)} → ${M.won(x.sales)}` : `클릭 ${Number(b.clk) || 0} → ${Number(x.clk) || 0}`}</td>
+      <td>${signed(e.gain)}</td>
+      <td class="ads-l"><span class="ads-v ${EFF_CLASS[e.verdict] || "v-wait"}">${esc(e.verdict || "")}</span><span class="ads-sub2">앞뒤 ${Number(e.days) || 0}일씩</span>${undoBtn(e)}</td></tr>`;
+  }).join("");
+  const head = `변경 ${Number(sm.measured) || eff.length}건 중 좋아짐 ${Number(sm.better) || 0}건${Number(sm.worse) ? ` · 나빠짐 ${Number(sm.worse)}건` : ""}${sm.profitGain != null ? ` · ${prof ? "실제 이익" : "아낀 광고비"} ${signed(sm.profitGain)}` : ""}`;
+  return `<h3 class="ads-h3">적용 효과 <span class="badge badge-muted">${esc(head)}</span></h3>
+    <div class="table-scroll"><table class="ads-table"><thead><tr><th>바꾼 것</th><th class="ads-l">대상</th><th>광고비 전 → 후</th><th>${prof ? "매출" : "클릭"} 전 → 후</th><th>${prof ? "실제 이익 변화" : "광고비 차이"}</th><th class="ads-l">판정</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>
+    <p class="ads-small ads-muted">바꾼 날을 빼고 그 앞뒤를 같은 날수(최대 14일)로 견줍니다. 7일이 안 된 변경은 아직 재지 않습니다.
+      ${prof ? "실제 이익 = 매출 × 마진율 - 광고비." : "구매가 잡히지 않는 계정이라 클릭 1번당 광고비로 판정합니다."} 경쟁 · 계절 · 다른 변경이 섞일 수 있어 참고용입니다. 나빠진 변경은 옆의 되돌리기로 원래대로 돌릴 수 있습니다.</p>`;
+}
+
+export function reportBlock(a, report, csrf, done = new Set(), actions = []) {
   if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 지금 보려면 GitHub → Actions → <b>메타 광고 AI 리포트</b> → Run workflow 에서 <b>sync</b> 를 누르세요.</p>`;
   const t = report.totals || {}, prof = report.mode === "profit";
   const sets = (report.adsets || []).slice(0, 15).map((s) => `<tr><td class="ads-l">${esc(s.name)}<span class="ads-sub2">${esc(s.campaign || "")}</span></td>
@@ -91,6 +122,7 @@ export function reportBlock(a, report, csrf, done = new Set()) {
     ${ins ? `<ul class="ads-small">${ins}</ul>` : ""}
     <h3 class="ads-h3">적용하면 바뀔 것 <span class="badge badge-muted">${M.planItems(report).length}건</span></h3>
     ${planRows(a, report, csrf, done)}
+    ${effectsBlock(a, report, actions, csrf)}
     ${skip.length ? `<details class="ads-diag"><summary>이번에 건너뛴 것 ${skip.length}건</summary><ul class="ads-small">${skip.map((x) => `<li>${esc(x.name)}: ${esc(x.skip)}</li>`).join("")}</ul></details>` : ""}
     ${tired ? `<details class="ads-diag"><summary>지친 소재 (새 소재로 바꿀 때)</summary><ul class="ads-small">${tired}</ul></details>` : ""}
     ${sets ? `<details class="ads-diag"><summary>광고세트 판정</summary><div class="table-scroll"><table class="ads-table"><thead><tr><th class="ads-l">광고세트</th><th>광고비</th><th>실제 ROAS</th><th>실제 이익</th><th class="ads-l">판정</th></tr></thead><tbody>${sets}</tbody></table></div></details>` : ""}
@@ -108,7 +140,7 @@ export async function superMeta(ctx) {
     const done = new Set(actions.filter((x) => !x.undone_at).map((x) => x.proposal_id));
     blocks.push(`<section class="panel" id="m-${esc(a.account_id)}">
       <div class="ads-row"><h2 class="panel-title">${esc(a.name || a.account_id)} <span class="badge badge-muted">act_${esc(a.account_id)}</span>${a.managed ? "" : ` <span class="badge badge-muted">분석 꺼짐</span>`}</h2></div>
-      ${reportBlock(a, report, csrf, done)}
+      ${reportBlock(a, report, csrf, done, actions)}
       ${historyRows(a, actions, csrf)}
       <details class="ads-diag"><summary>계정 설정</summary>${settingsForm(a, csrf)}
         <form method="post" action="${HERE}/account/${esc(a.account_id)}/delete" class="inline-form" data-confirm="이 메타 계정을 목록에서 뺄까요? 리포트도 지웁니다 (바꾼 기록은 남김).">${hidden(csrf)}<button class="btn btn-ghost btn-xs">목록에서 빼기</button></form></details>

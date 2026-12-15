@@ -3,6 +3,7 @@
 // 광고가 '돈 버는 키워드'를 고르려면 구매가 광고 계정에 잡혀야 한다. 그런데 사장님은 무엇이 빠졌는지 모른다.
 // 그래서 두 곳을 같이 본다.
 //   ① 홈페이지 첫 화면: 구글 태그 · 메타 픽셀 · 네이버 공통 스크립트가 붙어 있는지 (우리 서버가 한 번 읽어 봄)
+//      태그 관리자(GTM)만 붙어 있으면 그 상자(구글 서버에 공개)도 읽어 안쪽 태그까지 본다
 //   ② 광고 계정 숫자: 구매 전환이 있는지, 최근에 실제로 잡혔는지 (매일 자동 분석이 올린 리포트)
 // 결제 완료 페이지는 주문을 해야 열려 직접 볼 수 없다. 그래서 '구매가 잡히는지'는 ②로만 판단한다.
 import { checkWebhookUrl } from "./apiv1.js";
@@ -70,6 +71,60 @@ export function scanTags(html, url = "") {
   };
 }
 
+// 태그 관리자(GTM) 상자 읽기: 홈페이지가 GTM 만 붙여 두면 그 안의 태그는 첫 화면에 안 보인다.
+// GTM 상자는 구글 서버에 공개돼 있어(googletagmanager.com/gtm.js?id=GTM-...) 그대로 읽어 볼 수 있다.
+// 주소는 우리가 정한 구글 서버 한 곳뿐이고, 번호는 모양을 검사해 넣으므로 남의 서버를 찌를 수 없다.
+const GTM_MAX = 2_000_000;
+export async function fetchGtm(id, { fetchImpl = fetch } = {}) {
+  const gid = String(id || "").toUpperCase();
+  if (!/^GTM-[A-Z0-9]{4,10}$/.test(gid)) return { error: "태그 관리자 번호 모양이 이상합니다." };
+  try {
+    const r = await fetchImpl(`https://www.googletagmanager.com/gtm.js?id=${gid}`, { redirect: "error",
+      headers: { "user-agent": "Mozilla/5.0 (compatible; UrteamTagCheck/1.0)" },
+      signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
+    if (!r.ok) return { error: `태그 관리자 ${gid} 를 읽지 못했습니다 (응답 ${r.status}).` };
+    return { id: gid, js: String(await r.text()).slice(0, GTM_MAX) };
+  } catch {
+    return { error: `태그 관리자 ${gid} 에 연결하지 못했습니다.` };
+  }
+}
+
+// GTM 상자 안에서 세 매체의 태그와 '구매' 신호를 찾는다. 상자 안 글자는 \" \u003C 처럼 감춰져 있어 먼저 풀어 읽는다.
+export function scanGtm(js) {
+  const s = String(js || "").replace(/\\u003[cC]/g, "<").replace(/\\u003[eE]/g, ">").replace(/\\u0026/g, "&").replace(/\\(["'\/])/g, "$1");
+  const low = s.toLowerCase();
+  const ads = uniq(s, /\b(AW-\d{6,12})\b/g);
+  const awct = [...s.matchAll(/"function"\s*:\s*"__awct"[^}]*?"vtp_conversionId"\s*:\s*"(\d{6,12})"/g)].map((m) => `AW-${m[1]}`);
+  const ga4 = uniq(s, /\b(G-[A-Z0-9]{6,12})\b/g);
+  const pix = [...new Set([...uniq(s, /fbq\(\s*['"]init['"]\s*,\s*['"](\d{8,20})['"]/g), ...uniq(s, /"vtp_pixelId"\s*:\s*"(\d{8,20})"/g)])].slice(0, 5);
+  return {
+    google: { tag: ads.length > 0 || awct.length > 0 || ga4.length > 0, ads: [...new Set([...ads, ...awct])].slice(0, 5), ga4,
+      purchase: /"function"\s*:\s*"__awct"/.test(s) || /gtag\(\s*['"]event['"]\s*,\s*['"](conversion|purchase)['"]/.test(s) },
+    meta: { pixel: pix.length > 0 || /fbevents\.js/.test(low), ids: pix,
+      purchase: /fbq\(\s*['"]track['"]\s*,\s*['"]purchase['"]/i.test(s) || /"vtp_(standardEventName|eventName)"\s*:\s*"purchase"/i.test(s) },
+    naver: { wcs: /wcslog\.js/.test(low), conversion: /wcs\.cnv\s*\(/.test(low) || /_nasa\s*\[\s*['"]cnv['"]/.test(low) },
+  };
+}
+
+// 첫 화면 결과에 GTM 상자에서 찾은 것을 합친다. 어디서 찾았는지(via)를 남겨 화면에 "태그 관리자 안" 이라고 보여 준다.
+export function mergeGtm(scan, boxes = []) {
+  if (!scan) return scan;
+  const ok = boxes.filter((b) => b && b.scan);
+  const g = { ...scan.google, via: scan.google.tag ? "page" : "", purchase: false, boxes: ok.map((b) => b.id), failed: boxes.filter((b) => b && b.error).map((b) => b.error) };
+  const m = { ...scan.meta, via: scan.meta.pixel ? "page" : "", purchase: false };
+  const n = { ...scan.naver, via: scan.naver.wcs ? "page" : "" };
+  for (const b of ok) {
+    const x = b.scan;
+    if (x.google.tag) { if (!g.tag) g.via = "gtm"; g.tag = true; g.ads = [...new Set([...g.ads, ...x.google.ads])].slice(0, 5); g.ga4 = [...new Set([...g.ga4, ...x.google.ga4])].slice(0, 5); }
+    if (x.google.purchase) g.purchase = true;
+    if (x.meta.pixel) { if (!m.pixel) m.via = "gtm"; m.pixel = true; m.ids = [...new Set([...m.ids, ...x.meta.ids])].slice(0, 5); }
+    if (x.meta.purchase) m.purchase = true;
+    if (x.naver.wcs) { if (!n.wcs) n.via = "gtm"; n.wcs = true; }
+    if (x.naver.conversion) n.conversion = true;
+  }
+  return { ...scan, google: g, meta: m, naver: n };
+}
+
 const FIX = {
   googleTag: "구글 광고 → 목표 → 전환 → [+ 새 전환 액션] → 웹사이트에서 '구글 태그'를 받아 홈페이지 모든 페이지의 머리(head)에 붙입니다.",
   googleTagBuilder: (n) => `${n} 관리자 화면의 마케팅(외부 서비스) 연동 칸에 구글 광고 태그 번호(AW- 로 시작)를 넣으면 됩니다. 메뉴 이름은 빌더마다 조금 다릅니다.`,
@@ -95,16 +150,20 @@ export function checklist({ scan = null, google = null, naver = null, meta = nul
   // 구글
   const g = scan && scan.google;
   const conv = google && google.conversionSetup;
-  const gTagNote = !g ? "홈페이지를 읽지 못했습니다" : g.tag ? [...g.ads, ...g.ga4].join(" · ") || "구글 태그 있음"
-    : g.gtm ? `태그 관리자(${g.gtmIds.join(" · ") || "GTM"})로 넣어 둠, 그 안의 구글 태그는 겉에서 안 보여 따로 확인이 필요합니다` : "구글 태그가 보이지 않습니다";
+  const inBox = (x) => (x && x.via === "gtm" ? " (태그 관리자 안)" : "");
+  const boxRead = g && Array.isArray(g.boxes) && g.boxes.length > 0;
+  const gTagNote = !g ? "홈페이지를 읽지 못했습니다" : g.tag ? ([...g.ads, ...g.ga4].join(" · ") || "구글 태그 있음") + inBox(g)
+    : g.gtm && !boxRead ? `태그 관리자(${g.gtmIds.join(" · ") || "GTM"})로 넣어 둠, 그 안을 읽지 못해 따로 확인이 필요합니다`
+    : g.gtm ? "태그 관리자 안까지 봤지만 구글 태그가 없습니다" : "구글 태그가 보이지 않습니다";
+  const buyNote = (x, what) => (x && x.purchase ? ` · 태그 관리자에 ${what} 태그 있음` : "");
   out.push({ key: "google", name: "구글", rows: [
-    row("홈페이지에 구글 태그", !g ? null : g.tag ? true : g.gtm ? null : false, gTagNote,
+    row("홈페이지에 구글 태그", !g ? null : g.tag ? true : g.gtm && !boxRead ? null : false, gTagNote,
       store ? FIX.smartstore : b ? FIX.googleTagBuilder(b.name) : FIX.googleTag),
     row("구글 광고에 '구매' 전환이 있음", conv ? conv.purchase > 0 : null,
       conv ? (conv.purchase > 0 ? `구매 전환 ${conv.purchase}개` : conv.title) : google ? "리포트에 전환 설정이 없습니다 (다음 아침 자동 분석부터 채워짐)" : "구글 계정을 고르지 않았습니다", FIX.googleConv),
     row("최근 30일 구매가 잡힘", conv ? (conv.purchase > 0 ? conv.status === "ok" : false) : google && google.mode ? google.mode === "profit" : null,
-      conv ? (conv.status === "ok" ? (conv.recent != null ? `최근 30일 ${conv.recent}건` : "잡히고 있음") : conv.title)
-        : google && google.mode ? (google.mode === "profit" ? "리포트가 매출로 판단 중" : "리포트가 클릭 효율로만 판단 중 (구매가 안 잡힘)") : "확인할 리포트가 없습니다",
+      (conv ? (conv.status === "ok" ? (conv.recent != null ? `최근 30일 ${conv.recent}건` : "잡히고 있음") : conv.title)
+        : google && google.mode ? (google.mode === "profit" ? "리포트가 매출로 판단 중" : "리포트가 클릭 효율로만 판단 중 (구매가 안 잡힘)") : "확인할 리포트가 없습니다") + buyNote(g, "구글 전환"),
       conv && conv.purchase === 0 ? FIX.googleConv : FIX.googleSilent),
   ] });
 
@@ -113,19 +172,19 @@ export function checklist({ scan = null, google = null, naver = null, meta = nul
   const pages = naver && naver.tracking && Array.isArray(naver.tracking.pages) ? naver.tracking.pages : [];
   const wcsOk = store ? true : nv ? nv.wcs : pages.length ? pages.some((p) => p.wcs) : null;
   out.push({ key: "naver", name: "네이버", rows: [
-    row("홈페이지에 네이버 공통 스크립트", wcsOk, store ? "스마트스토어: 자동" : wcsOk == null ? "홈페이지를 읽지 못했습니다" : wcsOk ? "있음 (wcslog)" : "보이지 않습니다", FIX.naverWcs),
+    row("홈페이지에 네이버 공통 스크립트", wcsOk, store ? "스마트스토어: 자동" : wcsOk == null ? "홈페이지를 읽지 못했습니다" : wcsOk ? `있음 (wcslog)${inBox(nv)}` : "보이지 않습니다", FIX.naverWcs),
     row("최근 구매가 잡힘", naver && naver.mode ? naver.mode !== "efficiency" : null,
-      naver && naver.mode ? (naver.mode === "efficiency" ? "리포트가 클릭 효율로만 판단 중 (구매가 안 잡힘)" : (naver.tracking && naver.tracking.summary) || "리포트가 매출 · 문의로 판단 중")
-        : "네이버 고객을 고르지 않았습니다", store ? FIX.smartstore : FIX.naverBuy),
+      (naver && naver.mode ? (naver.mode === "efficiency" ? "리포트가 클릭 효율로만 판단 중 (구매가 안 잡힘)" : (naver.tracking && naver.tracking.summary) || "리포트가 매출 · 문의로 판단 중")
+        : "네이버 고객을 고르지 않았습니다") + (nv && nv.via === "gtm" && nv.conversion ? " · 태그 관리자에 네이버 전환 스크립트 있음" : ""), store ? FIX.smartstore : FIX.naverBuy),
   ] });
 
   // 메타
   const m = scan && scan.meta;
   out.push({ key: "meta", name: "메타 (페이스북 · 인스타그램)", rows: [
-    row("홈페이지에 메타 픽셀", !m ? null : m.pixel, !m ? "홈페이지를 읽지 못했습니다" : m.pixel ? (m.ids.join(" · ") || "픽셀 있음") : "보이지 않습니다",
+    row("홈페이지에 메타 픽셀", !m ? null : m.pixel, !m ? "홈페이지를 읽지 못했습니다" : m.pixel ? (m.ids.join(" · ") || "픽셀 있음") + inBox(m) : "보이지 않습니다",
       store ? FIX.smartstore : b ? FIX.metaPixelBuilder(b.name) : FIX.metaPixel),
     row("최근 구매가 잡힘", meta && meta.mode ? meta.mode === "profit" : null,
-      meta && meta.mode ? (meta.mode === "profit" ? "리포트가 구매로 판단 중" : "리포트가 클릭 효율로만 판단 중 (구매가 안 잡힘)") : meta ? "메타 리포트가 아직 없습니다" : "메타 계정을 고르지 않았습니다", FIX.metaBuy),
+      (meta && meta.mode ? (meta.mode === "profit" ? "리포트가 구매로 판단 중" : "리포트가 클릭 효율로만 판단 중 (구매가 안 잡힘)") : meta ? "메타 리포트가 아직 없습니다" : "메타 계정을 고르지 않았습니다") + buyNote(m, "구매(Purchase)"), FIX.metaBuy),
   ] });
 
   const todo = out.reduce((n, s) => n + s.rows.filter((r) => r.ok === false).length, 0);

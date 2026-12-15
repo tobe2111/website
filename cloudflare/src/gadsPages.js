@@ -453,7 +453,16 @@ export async function superTrack(ctx) {
   let scan = null, siteErr = "", siteUrl = "";
   if (url) {
     const r = await T.fetchSite(url, { selfOrigin: env.PUBLIC_ORIGIN || "", fetchImpl: ctx.fetchImpl || fetch });
-    if (r.error) siteErr = r.error; else { scan = T.scanTags(r.html, r.url); siteUrl = r.url; }
+    if (r.error) siteErr = r.error;
+    else {
+      scan = T.scanTags(r.html, r.url); siteUrl = r.url;
+      // 태그 관리자만 붙어 있으면 그 상자(구글 서버에 공개)도 읽어 안쪽 태그까지 본다. 최대 2개.
+      const ids = scan.google.gtmIds.slice(0, 2);
+      if (ids.length) {
+        const boxes = await Promise.all(ids.map(async (id) => { const b = await T.fetchGtm(id, { fetchImpl: ctx.fetchImpl || fetch }); return b.error ? b : { id: b.id, scan: T.scanGtm(b.js) }; }));
+        scan = T.mergeGtm(scan, boxes);
+      }
+    }
   }
   const ran = !!(url || ga || nc || ma);
   const res = T.checklist({ scan, google: gRep, naver: nRep, meta: mRep });
@@ -468,7 +477,7 @@ export async function superTrack(ctx) {
     ${s.rows.map((r) => { const [cls, txt] = MARK[String(r.ok)]; return `<tr><td class="ads-l"><b>${esc(r.label)}</b><span class="ads-sub2">${esc(r.note)}</span>${r.fix ? `<span class="ads-sub2">고치는 법: ${esc(r.fix)}</span>` : ""}</td><td><span class="badge ${cls}">${txt}</span></td></tr>`; }).join("")}
     </tbody></table></div>`).join("");
   const result = !ran ? `<p class="empty">홈페이지 주소를 넣거나 광고 계정을 고른 뒤 <b>점검</b>을 누르세요.</p>`
-    : `${siteErr ? `<p class="honest-line">${esc(siteErr)}</p>` : siteUrl ? `<p class="ads-small">읽은 페이지: ${esc(siteUrl)}${res.builder ? ` · 만든 곳: <b>${esc(res.builder.name)}</b>` : ""}</p>` : ""}
+    : `${siteErr ? `<p class="honest-line">${esc(siteErr)}</p>` : siteUrl ? `<p class="ads-small">읽은 페이지: ${esc(siteUrl)}${scan && scan.google.boxes && scan.google.boxes.length ? ` · 태그 관리자 ${esc(scan.google.boxes.join(", "))} 안쪽까지 읽음` : ""}${res.builder ? ` · 만든 곳: <b>${esc(res.builder.name)}</b>` : ""}</p>${scan && scan.google.failed && scan.google.failed.length ? `<p class="honest-line">${esc(scan.google.failed.join(" "))}</p>` : ""}` : ""}
       <p><b>${res.todo ? `고칠 것 ${res.todo}개` : "고칠 것이 보이지 않습니다"}</b></p>${sections}`;
   const body = `<section class="dash dash-shell ads"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">구매 추적 점검</h1>
@@ -477,7 +486,7 @@ export async function superTrack(ctx) {
       <section class="panel">${form}</section>
       <section class="panel">${result}</section>
       <p class="honest-line">홈페이지 첫 화면만 읽습니다. 결제 완료 페이지는 주문을 해야 열려 직접 볼 수 없어, 구매가 실제로 잡히는지는 광고 계정의 숫자로 판단합니다.
-        태그 관리자(GTM) 안에 넣은 태그는 겉에서 보이지 않아 '확인 못 함'으로 나옵니다. 아무것도 바꾸지 않습니다.</p>
+        태그 관리자(GTM)를 쓰면 그 상자도 읽어 안쪽 태그와 구매 태그가 있는지 보지만, 태그가 어느 페이지에서 켜지는지까지는 알 수 없습니다. 아무것도 바꾸지 않습니다.</p>
     </div></div></div></section>`;
   return html(layout({ title: "구매 추적 점검", console: "super", user, body, csrf, head: CSS() }), 200, NOSTORE);
 }

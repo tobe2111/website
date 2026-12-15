@@ -65,6 +65,8 @@ export function checkReport(v) {
   if (!v || typeof v !== "object" || v.channel !== "meta") return { error: "메타 리포트가 아닙니다." };
   if (!v.totals || !v.period) return { error: "리포트 모양이 맞지 않습니다." };
   if (v.plan != null && !Array.isArray(v.plan)) return { error: "적용 목록 모양이 맞지 않습니다." };
+  if (v.effects != null && !Array.isArray(v.effects)) return { error: "적용 효과 모양이 맞지 않습니다." };
+  if (Array.isArray(v.effects)) v.effects = v.effects.filter((e) => e && typeof e === "object").slice(0, 30);
   for (const x of v.plan || []) {
     if (!x || !KINDS[x.kind] || !LEVELS[x.level] || !/^\d{5,25}$/.test(str(x.id))) return { error: "적용 목록 한 줄의 모양이 맞지 않습니다." };
     if (x.skip) continue;
@@ -182,6 +184,15 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
     await D.logAudit(db, { associationId: null, userId: null, actorName: "자동 실행(연동 키)", action: "meta.credentials",
       detail: `메타 열쇠 ${Object.keys(out).length}개 꺼냄` }).catch(() => {});
     return jres(out);
+  }
+  // 자동 실행이 '적용 효과'를 재려고 읽는 반영 기록: 되돌리지 않은 것, 최근 30일
+  const ma = path.match(/^\/ads\/api\/meta\/actions\/(\d{5,20})$/);
+  if (ma) {
+    if (method !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const since = new Date(Date.now() - UNDO_DAYS * 86400000).toISOString();
+    const rows = await D.all(db, "SELECT * FROM meta_actions WHERE account_id=? AND undone_at='' AND done_at>=? ORDER BY id DESC LIMIT 100", digits(ma[1]), since);
+    return jres({ actions: rows.map((x) => ({ id: x.id, objId: x.obj_id, level: x.level, kind: x.kind, name: x.name,
+      before: x.kind === "pause" ? x.before_v : Number(x.before_v), after: x.kind === "pause" ? x.after_v : Number(x.after_v), doneAt: x.done_at })) });
   }
   const m = path.match(/^\/ads\/api\/meta\/reports\/(\d{5,20})$/);
   if (m) {

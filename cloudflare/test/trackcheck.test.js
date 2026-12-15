@@ -87,3 +87,46 @@ test("점검표: 다 붙은 곳은 고칠 것 0, 빠진 곳은 고치는 법을 
   assert.equal(T.checklist({ scan: T.scanTags("GTM-AB12CD") }).sections[0].rows[0].ok, null);
   assert.ok(!JSON.stringify([good, bare, nobuy, c24, ss]).includes("—"));
 });
+
+test("태그 관리자(GTM) 상자 안쪽까지 읽어 구글 · 메타 · 네이버 태그와 구매 태그를 찾는다", async () => {
+  const BOX = 'var data={"resource":{"tags":[{"function":"__awct","vtp_conversionId":"987654321","vtp_conversionLabel":"x"},' +
+    '{"function":"__html","vtp_html":"\\u003Cscript\\u003Efbq(\\"init\\",\\"112233445566\\");fbq(\\"track\\",\\"Purchase\\")\\u003C\\/script\\u003E' +
+    '\\u003Cscript src=\\"\\/\\/wcs.naver.net\\/wcslog.js\\"\\u003E"}]}}';
+  const x = T.scanGtm(BOX);
+  assert.deepEqual(x.google.ads, ["AW-987654321"]);
+  assert.equal(x.google.purchase, true);
+  assert.deepEqual(x.meta.ids, ["112233445566"]);
+  assert.equal(x.meta.purchase, true);
+  assert.equal(x.naver.wcs, true);
+  assert.equal(x.naver.conversion, false);
+
+  // 주소는 구글 서버 한 곳만, 번호 모양이 이상하면 부르지도 않는다
+  const calls = [];
+  const fx = async (u) => { calls.push(u); return u.endsWith("GTM-AB12CD") ? res(200, BOX) : res(404); };
+  assert.equal((await T.fetchGtm("gtm-ab12cd", { fetchImpl: fx })).id, "GTM-AB12CD");
+  assert.match((await T.fetchGtm("GTM-ZZZZ9", { fetchImpl: fx })).error, /404/);
+  assert.match((await T.fetchGtm("GTM-AB/../x", { fetchImpl: fx })).error, /모양/);
+  assert.ok(calls.every((u) => u.startsWith("https://www.googletagmanager.com/gtm.js?id=GTM-")));
+
+  // 첫 화면엔 GTM 만 있을 때: 합치면 '됨' + 태그 관리자 안이라고 표시
+  const page = T.scanTags("<script src='https://www.googletagmanager.com/gtm.js?id=GTM-AB12CD'></script>", "https://x.example.com/");
+  const before = T.checklist({ scan: page });
+  assert.equal(before.sections[0].rows[0].ok, null, "상자를 못 읽었으면 '확인 못 함'");
+  const merged = T.mergeGtm(page, [{ id: "GTM-AB12CD", scan: x }]);
+  const after = T.checklist({ scan: merged, meta: { mode: "profit" } });
+  assert.equal(after.sections[0].rows[0].ok, true);
+  assert.match(after.sections[0].rows[0].note, /AW-987654321.*태그 관리자 안/);
+  assert.equal(after.sections[1].rows[0].ok, true);
+  assert.match(after.sections[2].rows[0].note, /112233445566.*태그 관리자 안/);
+  assert.match(after.sections[2].rows[1].note, /Purchase/);
+
+  // 상자를 읽었는데 구글 태그가 없으면 '안 됨'(고칠 것)
+  const empty = T.mergeGtm(page, [{ id: "GTM-AB12CD", scan: T.scanGtm("var data={}") }]);
+  const e = T.checklist({ scan: empty });
+  assert.equal(e.sections[0].rows[0].ok, false);
+  assert.match(e.sections[0].rows[0].note, /안까지 봤지만/);
+  // 상자를 못 읽었으면 그대로 '확인 못 함' + 실패 이유를 남김
+  const fail = T.mergeGtm(page, [{ error: "태그 관리자 GTM-AB12CD 를 읽지 못했습니다 (응답 404)." }]);
+  assert.equal(T.checklist({ scan: fail }).sections[0].rows[0].ok, null);
+  assert.equal(fail.google.failed.length, 1);
+});
