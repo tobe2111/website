@@ -3,6 +3,7 @@
 // 매일 아침 자동 실행(revate googleads/run.py sync)이 계정마다 분석한 리포트를 올리면, 여기서 '승인 대기' 제안을 본다.
 // 제안 한 줄마다 [미리보기] → 구글의 지금 값과 바뀔 값(전 → 후)을 확인 → [적용] 을 눌러야 구글 광고가 바뀐다.
 // 반영한 것은 '바꾼 기록'에 남고, 구글 값이 그 사이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
+import { adsSide } from "./adsNav.js";
 import { esc, kstStamp } from "./util.js";
 import { layout, assetUrl, flash } from "./render.js";
 import { html, json, back } from "./http.js";
@@ -13,17 +14,7 @@ import * as T from "./trackCheck.js";
 const HERE = "/super/gads";
 const NOSTORE = { "cache-control": "no-store" };
 const CSS = () => `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />`;
-const SIDE = `<aside class="console-side"><nav>
-  <a href="/super#s-home">고객사</a><a href="/super#s-sales">영업</a><a href="/super#s-money">알림톡·정산</a><a href="/super#s-settings">설정·보안</a>
-  <span class="side-sep" aria-hidden="true"></span>
-  <a href="/super/channels">모든 매체 한눈에</a>
-  <a href="/super/ads">광고 리포트</a>
-  <a href="/super/gads"__GON__>구글 광고</a>
-  <a href="/super/meta"__MON__>메타 광고</a>
-  <a href="/super/track"__TON__>구매 추적 점검</a>
-  <a href="/ads/tool" class="side-ext" target="_blank" rel="noopener">무료 분석 도구 ↗</a></nav></aside>`;
-const ON = ' class="on" aria-current="page"';
-export const side = (on) => SIDE.replace("__GON__", on === "gads" ? ON : "").replace("__MON__", on === "meta" ? ON : "").replace("__TON__", on === "track" ? ON : "");
+export const side = (on) => adsSide(on);
 const VCLASS = { "증액": "v-up", "유지": "v-keep", "감액": "v-down", "중단 검토": "v-stop", "판단 보류": "v-wait" };
 const won = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
 const pct = (n) => `${Math.round((Number(n) || 0) * 100).toLocaleString("ko-KR")}%`;
@@ -193,15 +184,15 @@ export function effectsBlock(report, undo = null) {
     const neg = e.op === "negative" || e.op === "negative_word";
     return `<tr><td><b>${esc(e.label || G.OPS[e.op] || e.op)}</b><span class="ads-sub2">${esc(stamp(e.doneAt))} · ${esc(G.show(unit(e), e.from))} → ${esc(G.show(unit(e), e.to))}</span></td>
       <td class="ads-l ads-name">${esc(e.name)}</td>
-      <td>${won(b.cost)} → ${won(x.cost)}</td>
-      <td>${neg ? "-" : `${won(b.sales)} → ${won(x.sales)}`}</td>
-      <td>${neg ? `아낀 광고비 ${won(Math.max(0, (b.cost || 0) - (x.cost || 0)))}` : signed(e.gain != null ? e.gain : (x.profit || 0) - (b.profit || 0))}${marketNote(e)}</td>
+      <td data-l="광고비">${won(b.cost)} → ${won(x.cost)}</td>
+      <td data-l="매출">${neg ? "-" : `${won(b.sales)} → ${won(x.sales)}`}</td>
+      <td data-l="실제 이익 변화">${neg ? `아낀 광고비 ${won(Math.max(0, (b.cost || 0) - (x.cost || 0)))}` : signed(e.gain != null ? e.gain : (x.profit || 0) - (b.profit || 0))}${marketNote(e)}</td>
       <td class="ads-l"><span class="ads-v ${EFF_CLASS[e.verdict] || "v-wait"}">${esc(e.verdict || "")}</span><span class="ads-sub2">앞뒤 ${Number(e.days) || 0}일씩</span>${undoBtn(e)}</td></tr>`;
   }).join("");
   const head = `변경 ${Number(sm.measured) || eff.length}건 중 좋아짐 ${Number(sm.better) || 0}건${Number(sm.worse) ? ` · 나빠짐 ${Number(sm.worse)}건` : ""}`
     + (sm.profitGain != null ? ` · 실제 이익 ${signed(sm.profitGain)}` : "") + (Number(sm.negSaved) ? ` · 제외 키워드로 아낀 광고비 ${won(sm.negSaved)}` : "");
   return `<h3 class="ads-h3">적용 효과 <span class="badge badge-muted">${esc(head)}</span></h3>
-    <div class="table-scroll"><table class="ads-table"><thead><tr><th>바꾼 것</th><th class="ads-l">대상</th><th>광고비 전 → 후</th><th>매출 전 → 후</th><th>실제 이익 변화</th><th class="ads-l">판정</th></tr></thead>
+    <div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th>바꾼 것</th><th class="ads-l">대상</th><th>광고비 전 → 후</th><th>매출 전 → 후</th><th>실제 이익 변화</th><th class="ads-l">판정</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
     <p class="ads-small ads-muted">바꾼 날을 빼고 그 앞뒤를 같은 날수(최대 14일)로 견줍니다. 7일이 안 된 변경은 아직 재지 않습니다.
       같은 기간 손대지 않은 나머지 계정이 오르내린 만큼은 빼고 '실제 이익 변화'를 봅니다. 경쟁 · 다른 변경은 섞일 수 있어 참고용입니다. 나빠진 변경은 옆의 되돌리기로 원래대로 돌릴 수 있습니다.</p>`;

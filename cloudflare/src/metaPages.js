@@ -55,7 +55,7 @@ function planRows(a, report, csrf, done) {
       <td class="ads-l">${esc(x.name)}<span class="ads-sub2">${esc(x.campaign || "")}</span></td><td>${esc(b)} → <b>${esc(af)}</b></td>
       <td class="ads-l ads-small">${esc(x.why || "")}</td><td>${btn}</td></tr>`;
   }).join("");
-  return `<div class="table-scroll"><table class="ads-table"><thead><tr><th class="ads-l">할 일</th><th class="ads-l">대상</th><th>전 → 후</th><th class="ads-l">이유</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">할 일</th><th class="ads-l">대상</th><th>전 → 후</th><th class="ads-l">이유</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function historyRows(a, actions, csrf) {
@@ -87,14 +87,14 @@ export function effectsBlock(a, report, actions = [], csrf = "") {
     const b = e.before || {}, x = e.after || {};
     return `<tr><td><b>${e.kind === "pause" ? "끄기" : "예산 조정"}</b><span class="ads-sub2">${esc(stamp(e.doneAt))} · ${esc(M.showVal(e.kind, e.from))} → ${esc(M.showVal(e.kind, e.to))}</span></td>
       <td class="ads-l ads-name">${esc(e.name || "")}</td>
-      <td>${M.won(b.cost)} → ${M.won(x.cost)}</td>
-      <td>${prof ? `${M.won(b.sales)} → ${M.won(x.sales)}` : `클릭 ${Number(b.clk) || 0} → ${Number(x.clk) || 0}`}</td>
-      <td>${signed(e.gain)}</td>
+      <td data-l="광고비">${M.won(b.cost)} → ${M.won(x.cost)}</td>
+      <td data-l="${prof ? "매출" : "클릭"}">${prof ? `${M.won(b.sales)} → ${M.won(x.sales)}` : `${Number(b.clk) || 0} → ${Number(x.clk) || 0}`}</td>
+      <td data-l="${prof ? "실제 이익 변화" : "광고비 차이"}">${signed(e.gain)}</td>
       <td class="ads-l"><span class="ads-v ${EFF_CLASS[e.verdict] || "v-wait"}">${esc(e.verdict || "")}</span><span class="ads-sub2">앞뒤 ${Number(e.days) || 0}일씩</span>${undoBtn(e)}</td></tr>`;
   }).join("");
   const head = `변경 ${Number(sm.measured) || eff.length}건 중 좋아짐 ${Number(sm.better) || 0}건${Number(sm.worse) ? ` · 나빠짐 ${Number(sm.worse)}건` : ""}${sm.profitGain != null ? ` · ${prof ? "실제 이익" : "아낀 광고비"} ${signed(sm.profitGain)}` : ""}`;
   return `<h3 class="ads-h3">적용 효과 <span class="badge badge-muted">${esc(head)}</span></h3>
-    <div class="table-scroll"><table class="ads-table"><thead><tr><th>바꾼 것</th><th class="ads-l">대상</th><th>광고비 전 → 후</th><th>${prof ? "매출" : "클릭"} 전 → 후</th><th>${prof ? "실제 이익 변화" : "광고비 차이"}</th><th class="ads-l">판정</th></tr></thead>
+    <div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th>바꾼 것</th><th class="ads-l">대상</th><th>광고비 전 → 후</th><th>${prof ? "매출" : "클릭"} 전 → 후</th><th>${prof ? "실제 이익 변화" : "광고비 차이"}</th><th class="ads-l">판정</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
     <p class="ads-small ads-muted">바꾼 날을 빼고 그 앞뒤를 같은 날수(최대 14일)로 견줍니다. 7일이 안 된 변경은 아직 재지 않습니다.
       ${prof ? "실제 이익 = 매출 × 마진율 - 광고비." : "구매가 잡히지 않는 계정이라 클릭 1번당 광고비로 판정합니다."} 경쟁 · 계절 · 다른 변경이 섞일 수 있어 참고용입니다. 나빠진 변경은 옆의 되돌리기로 원래대로 돌릴 수 있습니다.</p>`;

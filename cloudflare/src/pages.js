@@ -6439,9 +6439,13 @@ export async function verifyPage(ctx) {
 // 여기서는 그 조직에 대한 모든 것을 한 화면에 모은다. 고쳐도 이 화면에 남는다.
 // 운영사 콘솔 왼쪽 차림표. 고객사 목록과 고객사 상세가 같은 것을 써야 한다,
 // 상세로 들어갔을 때만 차림표가 사라지면 거기서 다른 메뉴로 갈 길이 없다.
+// 광고 관리(네이버 · 구글 · 메타)도 어드민 첫 화면 차림표에서 바로 가게. 광고 화면들의 차림표(adsNav.js)와 같은 순서.
+const ADS_LINKS = [["/super/channels", "모든 매체 한눈에"], ["/super/ads", "네이버 광고"], ["/super/gads", "구글 광고"], ["/super/meta", "메타 광고"], ["/super/track", "구매 추적 점검"]]
+  .map(([h, l]) => `<a href="${h}">${l}</a>`).join("");
 function superSide(tabs, { linkBase = "" } = {}) {
   return `<aside class="console-side"><nav id="superNav">${tabs.map(([id, label, badge]) =>
-    `<a href="${linkBase}#s-${id}"${linkBase ? "" : ` data-tab="${id}"`}>${esc(label)}${badge ? `<span class="side-badge">${badge}</span>` : ""}</a>`).join("")}</nav></aside>`;
+    `<a href="${linkBase}#s-${id}"${linkBase ? "" : ` data-tab="${id}"`}>${esc(label)}${badge ? `<span class="side-badge">${badge}</span>` : ""}</a>`).join("")}
+    <span class="side-sep" aria-hidden="true"></span><span class="side-label">광고</span>${ADS_LINKS}</nav></aside>`;
 }
 
 // 개설·복제 양쪽에서 쓰는 연락처 칸. 셋 다 선택 입력이지만 **개설 화면에서 받아 두는 것**이 중요하다,
@@ -7116,7 +7120,7 @@ export async function superConsole(ctx) {
   const body = `<section class="dash dash-shell"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">운영사 콘솔</h1>
       <p class="dash-sub">여기서 하는 일은 모든 고객사에 적용됩니다</p></div>
-      <div class="dash-head-actions"><a href="/super/chat" class="btn btn-ghost btn-sm">챗봇 상담함</a><a href="/super/powerlink" class="btn btn-ghost btn-sm">파워링크 광고주</a><a href="/super/ads" class="btn btn-ghost btn-sm">광고 리포트</a><a href="#new-assoc" class="btn btn-primary btn-sm" data-goto="home">＋ 새 조직</a></div></div>
+      <div class="dash-head-actions"><a href="/super/chat" class="btn btn-ghost btn-sm">챗봇 상담함</a><a href="/super/powerlink" class="btn btn-ghost btn-sm">파워링크 광고주</a><a href="/super/channels" class="btn btn-ghost btn-sm">광고 관리</a><a href="#new-assoc" class="btn btn-primary btn-sm" data-goto="home">＋ 새 조직</a></div></div>
     ${flashOf(query)}
     ${loadWarnings.length ? `<div class="flash flash-err"><b>일부 정보를 불러오지 못했습니다.</b> 나머지 기능은 그대로 쓰실 수 있습니다.<br />${loadWarnings.map((w) => esc(w)).join("<br />")}</div>` : ""}
     <div class="console-grid">${sideNav}<div class="console-main">

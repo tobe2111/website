@@ -1392,6 +1392,8 @@ input[type="color"]{height:46px;padding:4px;cursor:pointer}
 /* 탭(이 화면 안에서 옮겨 다니는 것)과 바깥 링크(다른 화면으로 나가는 것)를 갈라 준다 */
 .console-side .side-sep{display:block;height:1px;background:var(--line-soft);margin:8px 4px}
 @media (max-width:860px){ .console-side .side-sep{display:none} }
+.console-side .side-label{display:block;margin:4px 12px 2px;font-size:11.5px;font-weight:700;letter-spacing:.02em;color:var(--muted,#5b6472)}
+@media (max-width:860px){ .console-side .side-label{display:none} }
 .side-badge{margin-left:auto;background:var(--wait-bg);color:var(--wait-fg);font-size:11px;font-weight:700;border-radius:4px;padding:1px 7px}
 .console-main{min-width:0}
 .console-main [id]{scroll-margin-top:calc(var(--header-h) + 12px)}
