@@ -65,3 +65,31 @@ test("화면: 운영사만 · 긴 줄표 없음 · 사이드 메뉴에서 갈 �
   const { superGads } = await import("../src/gadsPages.js");
   assert.ok(typeof superGads === "function");
 });
+
+test("따로 떨어진 구글 계정을 네이버 고객에 한 줄로 묶고, 다시 풀 수 있다", async () => {
+  const { superChannels, superChannelsLink } = await import("../src/channelsPage.js");
+  const ctx = (form) => ({ db: env.DB, user: { id: 1, name: "운영", role: "SUPERADMIN" }, form: new URLSearchParams(form) });
+  const page = await (await superChannels({ db: env.DB, user: { name: "운영" }, csrf: "c", query: new URLSearchParams() })).text();
+  assert.match(page, /따로 떨어진 계정 1개/);
+  assert.match(page, /name="id" value="2223334444"[\s\S]*한 줄로 묶기/);
+  assert.match(page, /묶음: 네이버 · 구글/, "이미 묶인 가게A 는 묶음 표시");
+  assert.match(page, /href="\/super\/ads">네이버 광고/, "공통 메뉴");
+  // 잘못된 값은 거절
+  assert.match((await superChannelsLink(ctx({ kind: "x", id: "1" }))).headers.get("location"), /err=1/);
+  assert.match((await superChannelsLink(ctx({ kind: "google", id: "9999999999", client: "222" }))).headers.get("location"), /err=1/);
+  assert.match((await superChannelsLink(ctx({ kind: "google", id: "2223334444", client: "" }))).headers.get("location"), /err=1/);
+  // 묶기: 가게B 에 붙으면 한 줄이 줄어듦
+  assert.doesNotMatch((await superChannelsLink(ctx({ kind: "google", id: "2223334444", client: "222" }))).headers.get("location"), /err=1/);
+  assert.equal((await D.first(env.DB, "SELECT google_customer_id g FROM ads_clients WHERE customer_id='222'")).g, "222-333-4444");
+  let rows = await channelRows(env.DB, now);
+  assert.deepEqual(rows.map((r) => r.name).sort(), ["가게A", "가게B"]);
+  assert.equal(rows.find((r) => r.name === "가게B").google.cost, 300000);
+  // 다른 고객으로 옮기면 앞 고객에서는 빠짐
+  await superChannelsLink(ctx({ kind: "google", id: "2223334444", client: "333" }));
+  assert.equal((await D.first(env.DB, "SELECT google_customer_id g FROM ads_clients WHERE customer_id='222'")).g, "");
+  // 풀기
+  await superChannelsLink(ctx({ kind: "google", id: "2223334444", unlink: "1" }));
+  assert.equal((await D.first(env.DB, "SELECT google_customer_id g FROM ads_clients WHERE customer_id='333'")).g, "");
+  rows = await channelRows(env.DB, now);
+  assert.ok(rows.some((r) => r.name === "구글만" && r.unlinked));
+});
