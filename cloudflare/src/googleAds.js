@@ -33,10 +33,10 @@ const DAY = 86400000;
 export const OPS = {
   bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", pause: "키워드 끔", negative: "제외 키워드 등록",
   budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", troas_up: "목표 광고 수익률 올림", troas_down: "목표 광고 수익률 낮춤",
-  add_keyword: "새 키워드 등록", budget_move: "예산 옮기기", schedule_down: "요일 입찰 낮춤", device_down: "기기 입찰 낮춤", negative_word: "제외 단어 등록", ad_pause: "광고 문구 끔",
+  add_keyword: "새 키워드 등록", budget_move: "예산 옮기기", schedule_down: "요일 입찰 낮춤", device_down: "기기 입찰 낮춤", negative_word: "제외 단어 등록", ad_pause: "광고 문구 끔", add_ad: "새 광고 문구 추가",
 };
 export const UNIT = { bid_down: "won", bid_up: "won", budget_up: "won", budget_down: "won", troas_up: "roas", troas_down: "roas", pause: "status", negative: "text",
-  add_keyword: "text", budget_move: "won", schedule_down: "mod", device_down: "mod", negative_word: "text", ad_pause: "status" };
+  add_keyword: "text", budget_move: "won", schedule_down: "mod", device_down: "mod", negative_word: "text", ad_pause: "status", add_ad: "text" };
 export const DAYS_KO = { MONDAY: "월요일", TUESDAY: "화요일", WEDNESDAY: "수요일", THURSDAY: "목요일", FRIDAY: "금요일", SATURDAY: "토요일", SUNDAY: "일요일" };
 export const DEVICES_KO = { MOBILE: "모바일", DESKTOP: "PC", TABLET: "태블릿" };
 export const MOVE_MAX_SHARE = 0.3;      // 예산 옮기기: 주는 쪽 · 받는 쪽 모두 한 번에 30% 까지
@@ -163,6 +163,13 @@ function checkTarget(op, t) {
   if (op === "negative" && !(str(t.text) && str(t.text).length <= 80)) return "제외할 검색어가 올바르지 않습니다.";
   if (op === "negative_word" && !(str(t.text) && str(t.text).length <= 30 && str(t.text).split(/\s+/).length <= 2)) return "제외할 단어가 올바르지 않습니다.";
   if (op === "add_keyword" && !(idOk(t.adgroupId) && str(t.text) && str(t.text).length <= 80)) return "등록할 키워드가 올바르지 않습니다.";
+  if (op === "add_ad") {
+    if (!idOk(t.adgroupId)) return "광고그룹 번호가 올바르지 않습니다.";
+    const hs = Array.isArray(t.headlines) ? t.headlines.map(str) : [], ds = Array.isArray(t.descriptions) ? t.descriptions.map(str) : [];
+    if (hs.length < 3 || hs.length > 15 || hs.some((h) => !h || gwidth(h) > 30) || new Set(hs).size !== hs.length) return "광고 제목은 3~15개, 한 줄에 30칸(한글 15자)까지입니다.";
+    if (ds.length < 2 || ds.length > 4 || ds.some((d) => !d || gwidth(d) > 90) || new Set(ds).size !== ds.length) return "광고 설명은 2~4개, 한 줄에 90칸(한글 45자)까지입니다.";
+    if (!/^https:\/\/[^\s]{4,500}$/.test(str(t.finalUrl))) return "광고를 누르면 갈 주소(https)가 없습니다.";
+  }
   if (op === "budget_move" && !(idOk(t.toCampaignId) && str(t.toCampaignId) !== str(t.campaignId))) return "예산을 받을 캠페인이 올바르지 않습니다.";
   if (op === "schedule_down" && !Object.prototype.hasOwnProperty.call(DAYS_KO, t.day)) return "요일이 올바르지 않습니다.";
   if (op === "device_down" && !Object.prototype.hasOwnProperty.call(DEVICES_KO, t.device)) return "기기가 올바르지 않습니다.";
@@ -237,6 +244,17 @@ export async function readLive(env, cid, op, t, opts = {}) {
     if (dup) return { error: (dup.adGroupCriterion || {}).negative ? "이 광고그룹에서 이 말은 제외 키워드로 막혀 있습니다." : "이 키워드는 이미 등록돼 있습니다." };
     return { value: "", info: {} };
   }
+  if (op === "add_ad") {
+    const g = (await gaql(env, cid, `SELECT ad_group.id, ad_group.status, campaign.id FROM ad_group WHERE ad_group.id = ${t.adgroupId}`, opts))[0];
+    if (!g || (g.adGroup || {}).status === "REMOVED") return { error: "구글에서 이 광고그룹을 찾지 못했습니다." };
+    if (str((g.campaign || {}).id) !== str(t.campaignId)) return { error: "광고그룹이 다른 캠페인에 있습니다. 리포트가 오래됐을 수 있습니다." };
+    const rows = await gaql(env, cid, `SELECT ad_group_ad.ad.id, ad_group_ad.ad.type FROM ad_group_ad
+      WHERE ad_group.id = ${t.adgroupId} AND ad_group_ad.status = 'ENABLED'`, opts);
+    const n = rows.filter((r) => ((r.adGroupAd || {}).ad || {}).type === "RESPONSIVE_SEARCH_AD").length;
+    // 구글은 광고그룹 하나에 켜진 반응형 검색 광고를 3개까지만 받음
+    if (n >= 3) return { error: "이 광고그룹에는 켜진 반응형 검색 광고가 이미 3개(구글 한도)라 더 넣지 않습니다. 약한 문구를 먼저 꺼 주세요." };
+    return { value: n, info: {} };
+  }
   if (op === "budget_move") {
     const rows = await gaql(env, cid, `SELECT campaign.id, campaign.status, campaign.campaign_budget, campaign_budget.amount_micros,
       campaign_budget.explicitly_shared FROM campaign WHERE campaign.id IN (${t.campaignId}, ${t.toCampaignId})`, opts);
@@ -305,6 +323,9 @@ export async function writeLive(env, cid, op, t, value, info = {}, opts = {}) {
   if (op === "add_keyword")
     return mutate(env, cid, "adGroupCriteria", [{ create: { adGroup: `customers/${digits(cid)}/adGroups/${t.adgroupId}`, status: "ENABLED",
       keyword: { text: str(t.text), matchType: "EXACT" } } }], opts);
+  if (op === "add_ad")
+    return mutate(env, cid, "adGroupAds", [{ create: { adGroup: `customers/${digits(cid)}/adGroups/${t.adgroupId}`, status: "ENABLED",
+      ad: { finalUrls: [str(t.finalUrl)], responsiveSearchAd: { headlines: t.headlines.map((x) => ({ text: str(x) })), descriptions: t.descriptions.map((x) => ({ text: str(x) })) } } } }], opts);
   if (op === "budget_move")       // 한 요청에 둘 다: 하나라도 실패하면 둘 다 안 바뀜 (구글 mutate 는 기본이 전부 아니면 없음)
     return mutate(env, cid, "campaignBudgets", [
       { update: { resourceName: info.budget, amountMicros: toMicros(value.from) }, updateMask: "amount_micros" },
@@ -329,7 +350,7 @@ export function proposeValue(op, live, suggested) {
   const notes = [];
   if (op === "pause" || op === "ad_pause") return live === "ENABLED" ? { after: "PAUSED" }
     : { error: live === "PAUSED" ? "이미 꺼져 있습니다." : op === "pause" ? "켜져 있는 키워드가 아닙니다." : "켜져 있는 광고가 아닙니다." };
-  if (op === "negative" || op === "negative_word" || op === "add_keyword") return { after: "" };
+  if (op === "negative" || op === "negative_word" || op === "add_keyword" || op === "add_ad") return { after: "" };
   if (op === "schedule_down" || op === "device_down") {
     if (!(live > 0)) return { error: "지금 입찰 비율을 읽지 못했습니다." };
     let t = Number(suggested) > 0 ? Number(suggested) : live * 0.8;
@@ -478,6 +499,7 @@ const itemKey = (op, t) => op === "budget_move" ? `budget:${t.campaignId}|budget
   : op === "negative" ? `neg:${t.campaignId}|${str(t.text).toLowerCase()}`
   : op === "negative_word" ? `negw:${t.campaignId}|${str(t.text).toLowerCase()}`
   : op === "add_keyword" ? `addkw:${t.adgroupId}|${str(t.text).toLowerCase()}`
+  : op === "add_ad" ? `addad:${t.adgroupId}`
   : op === "schedule_down" ? `sched:${t.campaignId}:${t.day}`
   : op === "device_down" ? `dev:${t.campaignId}:${t.device}` : `kw:${t.adgroupId}~${t.criterionId}`;
 
@@ -528,8 +550,8 @@ export async function applyProposal(env, db, account, { proposalId, expected, pr
   const pv = move ? moveValue(live.value, live.info.to, Number(p.moveAmount) || (Number(p.before) - Number(p.after)))
     : proposeValue(p.op, live.value, p.after);
   if (pv.error) return { error: pv.error };
-  const textOp = p.op === "negative" || p.op === "negative_word" || p.op === "add_keyword";
-  const after = textOp ? `[${str(p.target.text)}]` : pv.after;
+  const textOp = p.op === "negative" || p.op === "negative_word" || p.op === "add_keyword" || p.op === "add_ad";
+  const after = p.op === "add_ad" ? `[${p.target.headlines.map(str).join(" / ")}]` : textOp ? `[${str(p.target.text)}]` : pv.after;
   // 하루 광고비 상한: 예산을 올리면 (최근 하루 평균 광고비 + 올린 만큼)이 상한을 넘지 않게
   if (p.op === "budget_up" && Number(account.max_daily_cost) > 0) {
     const days = Number(report.period && report.period.days) || 28;
@@ -540,9 +562,10 @@ export async function applyProposal(env, db, account, { proposalId, expected, pr
   const notes = [pv.note || ""];
   if (p.op === "schedule_down" && live.info.mode === "create") notes.push("광고 일정이 없던 캠페인이라 7일 모두 하루 종일로 만들고 그날만 낮춥니다 (노출 시간은 그대로)");
   if (p.op === "add_keyword") notes.push("입찰가는 광고그룹 기본값을 씁니다");
+  if (p.op === "add_ad") notes.push(`설명: ${p.target.descriptions.map(str).join(" / ")} · 연결 페이지 ${str(p.target.finalUrl)} · 기존 문구와 함께 돌고, 구글 검수 뒤 나갑니다`);
   const out = { ok: true, op: p.op, label: OPS[p.op],
-    before: textOp ? "없음" : move ? `주는 쪽 ${show("won", live.value)} · 받는 쪽 ${show("won", live.info.to)}` : show(unit, live.value),
-    after: p.op === "negative" ? `${after} 정확히 일치 제외` : p.op === "negative_word" ? `"${str(p.target.text)}" 이 들어간 검색어 모두 제외` : p.op === "add_keyword" ? `${after} 정확히 일치 등록`
+    before: p.op === "add_ad" ? `켜진 문구 ${live.value}개` : textOp ? "없음" : move ? `주는 쪽 ${show("won", live.value)} · 받는 쪽 ${show("won", live.info.to)}` : show(unit, live.value),
+    after: p.op === "add_ad" ? `새 문구 추가: 제목 ${p.target.headlines.length}개 ${after}` : p.op === "negative" ? `${after} 정확히 일치 제외` : p.op === "negative_word" ? `"${str(p.target.text)}" 이 들어간 검색어 모두 제외` : p.op === "add_keyword" ? `${after} 정확히 일치 등록`
       : move ? `주는 쪽 ${show("won", pv.after)} · 받는 쪽 ${show("won", pv.toAfter)} (${show("won", pv.amount)} 옮김)` : show(unit, after),
     expected: move ? expectedOf(`${live.value},${live.info.to}`, pv.amount) : expectedOf(live.value, after), note: notes.filter(Boolean).join(" · ") };
   if (preview) return { ...out, preview: true };
@@ -602,6 +625,9 @@ export async function undoAction(env, db, account, actionId, opts = {}) {
     } else if (a.op === "add_keyword") {
       if (!/^customers\/\d+\/adGroupCriteria\/\d+~\d+$/.test(a.resource)) return { error: "만든 키워드의 주소가 없어 되돌릴 수 없습니다." };
       await mutate(env, cid, "adGroupCriteria", [{ remove: a.resource }], opts);
+    } else if (a.op === "add_ad") {
+      if (!/^customers\/\d+\/adGroupAds\/\d+~\d+$/.test(a.resource)) return { error: "만든 광고의 주소가 없어 되돌릴 수 없습니다." };
+      await mutate(env, cid, "adGroupAds", [{ remove: a.resource }], opts);
     } else if (a.op === "budget_move") {
       const live = await readLive(env, cid, a.op, t, opts);
       if (live.error) return { error: live.error };

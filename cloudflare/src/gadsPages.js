@@ -113,7 +113,8 @@ function proposalRows(a, report, applied) {
       <td><b>${esc(p.label || G.OPS[p.op] || p.op)}</b><span class="ads-sub2">${esc(p.campaign || "")}${p.adgroup ? ` · ${esc(p.adgroup)}` : ""}</span></td>
       <td class="ads-l ads-name">${esc(p.name)}</td>
       <td>${esc(G.show(p.unit || G.UNIT[p.op], p.before))} → <b>${esc(G.show(p.unit || G.UNIT[p.op], p.after))}</b></td>
-      <td class="ads-l">${esc(p.reason || "")}</td>
+      <td class="ads-l">${esc(p.reason || "")}${p.op === "add_ad" && p.target ? `<details class="ads-small"><summary>새 문구 전부 보기</summary>
+        제목: ${(p.target.headlines || []).map(esc).join(" / ")}<br>설명: ${(p.target.descriptions || []).map(esc).join(" / ")}</details>` : ""}</td>
       <td class="ads-l" data-gads-state>${state}</td></tr>`;
   }).join("");
   // 한꺼번에: 종류로 고르기 → 고른 것 미리보기(구글에서 지금 값을 줄마다 다시 읽음) → 미리본 것만 한 번에 적용.
