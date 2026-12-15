@@ -244,12 +244,15 @@ test("구매 추적 점검표: 계정을 고르면 리포트의 구매 전환 �
   const seen = [];
   globalThis.fetch = async (u, init) => {
     const s = String(u && u.url ? u.url : u);
-    if (s.startsWith("https://shop.example.com")) { seen.push(s); return new Response("<html><script src='https://www.googletagmanager.com/gtag/js?id=AW-555'></script>AW-5550001</html>", { status: 200 }); }
+    if (s.startsWith("https://shop.example.com")) { seen.push(s); return new Response("<html><script src='https://www.googletagmanager.com/gtag/js?id=AW-555'></script>AW-5550001<script src='https://www.googletagmanager.com/gtm.js?id=GTM-AB12CD'></script></html>", { status: 200 }); }
+    if (s.startsWith("https://www.googletagmanager.com/gtm.js")) { seen.push(s); return new Response('var data={"x":"fbq(\\"init\\",\\"112233445566\\")"}', { status: 200 }); }
     return real(u, init);
   };
   try {
     const page = await (await f("/super/track?url=shop.example.com&gads=1234567890", { headers: { cookie: jar } })).text();
-    assert.deepEqual(seen, ["https://shop.example.com/"]);
+    assert.deepEqual(seen, ["https://shop.example.com/", "https://www.googletagmanager.com/gtm.js?id=GTM-AB12CD"]);
+    assert.match(page, /GTM-AB12CD 안쪽까지 읽음/);
+    assert.match(page, /112233445566 \(태그 관리자 안\)/);
     assert.match(page, /AW-5550001/);
     assert.match(page, /최근 30일 동안 한 건도/);
     assert.match(page, /고칠 것 \d+개/);

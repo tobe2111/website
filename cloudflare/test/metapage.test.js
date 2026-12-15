@@ -137,3 +137,38 @@ test("미리보기 → 적용 → 다시 못 누름 → 그 사이 바뀌면 멈
   assert.match(msgOf(await post("/super/meta/account/1234567/delete", {})), /뺐습니다/);
   assert.equal(await M.getReport(env.DB, "1234567"), null);
 });
+
+test("적용 효과: 자동 실행이 반영 기록을 읽고, 잰 결과를 올리면 화면에 판정 + 나빠진 것은 되돌리기", async () => {
+  assert.doesNotMatch(msgOf(await post("/super/meta/account", { account_id: "act_7654321", name: "효과가게", margin: "40", managed: "1" })), /err=1/);
+  const now = new Date(Date.now() - 10 * 86400000).toISOString();
+  const ins = (obj, kind, b, a, undone = "") => D.run(env.DB, `INSERT INTO meta_actions (account_id, proposal_id, obj_id, level, kind, name, before_v, after_v, by_name, done_at, undone_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    "7654321", `${kind}:${obj}`, obj, "adset", kind, `세트${obj}`, b, a, "운영자", now, undone);
+  await ins("23850011", "budget", "10000", "12000");
+  await ins("23850012", "pause", "ACTIVE", "PAUSED");
+  await ins("23850013", "budget", "10000", "11000", new Date().toISOString());
+  assert.equal((await f("/ads/api/meta/actions/7654321")).status, 401);
+  const api = await (await f("/ads/api/meta/actions/7654321", { headers: { authorization: `Bearer ${token}` } })).json();
+  assert.equal(api.actions.length, 2, "되돌린 것은 빼고 줌");
+  const b = api.actions.find((x) => x.kind === "budget");
+  assert.equal(b.objId, "23850011");
+  assert.equal(b.before, 10000);
+  assert.equal(b.after, 12000);
+  assert.equal(api.actions.find((x) => x.kind === "pause").after, "PAUSED");
+
+  assert.equal((await put("7654321", { ...REPORT(), effects: "x" })).status, 400);
+  const rep = { ...REPORT(), plan: [], effects: [
+    { actionId: b.id, kind: "budget", level: "adset", name: "세트23850011", from: 10000, to: 12000, doneAt: now, days: 9,
+      before: { cost: 90000, sales: 400000, clk: 300 }, after: { cost: 108000, sales: 380000, clk: 320 }, gain: -26000, verdict: "나빠짐" },
+    { actionId: api.actions.find((x) => x.kind === "pause").id, kind: "pause", level: "adset", name: "세트23850012", from: "ACTIVE", to: "PAUSED", doneAt: now, days: 9,
+      before: { cost: 50000, sales: 0, clk: 100 }, after: { cost: 0, sales: 0, clk: 0 }, gain: 50000, verdict: "좋아짐" },
+  ], effectsSummary: { measured: 2, better: 1, worse: 1, profitGain: 24000 } };
+  assert.equal((await put("7654321", rep)).status, 200);
+  const page = await (await f("/super/meta", { headers: { cookie: jar } })).text();
+  assert.match(page, /적용 효과/);
+  assert.match(page, /변경 2건 중 좋아짐 1건 · 나빠짐 1건 · 실제 이익 \+24,000원/);
+  assert.match(page, /세트23850011/);
+  assert.match(page, /-26,000원/);
+  assert.match(page, new RegExp(`/super/meta/7654321/undo/${b.id}"[^>]*data-confirm="나빠진`), "나빠진 변경 옆에 되돌리기");
+  assert.ok(!/—/.test(page.replace(/<script[\s\S]*?<\/script>/g, "")));
+  assert.match(msgOf(await post("/super/meta/account/7654321/delete", {})), /뺐습니다/);
+});
