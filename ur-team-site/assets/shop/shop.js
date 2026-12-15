@@ -82,6 +82,13 @@
     if (!x || !x.on || !(x.price > 0)) return;
     bx.classList.add("bx--on"); $(".bx__sale", bx).hidden = false;
     $("[data-amt]", bx).textContent = won(x.price);
+    if (bx.getAttribute("data-brand") === "adeuk" && x.np > 0 && x.np < x.price && !$(".bx__np", bx)) { // 받침판: 관리자가 '받침판 없이' 금액을 정한 상품만 고를 수 있다
+      var npf = document.createElement("fieldset"); npf.className = "bx__np"; var nm = "np-" + sku;
+      npf.innerHTML = '<legend>받침판</legend><label><input type="radio" name="' + nm + '" value="0" checked><span>받침판 포함</span></label><label><input type="radio" name="' + nm + '" value="1"><span>받침판 없이 <b>' + won(x.np) + " 빼기</b></span></label>";
+      $(".bx__row", bx).parentNode.insertBefore(npf, $(".bx__row", bx));
+      $$("input", npf).forEach(function (r) { r.addEventListener("change", function () { bx.setAttribute("data-npsel", npf.querySelector("input:checked").value);
+        if (window.urAdeukPaint) window.urAdeukPaint(); else $("[data-amt]", bx).textContent = won(x.price - (bx.getAttribute("data-npsel") === "1" ? x.np : 0)); }); });
+    }
     $("[data-ship]", bx).textContent = cfg.ship ? "배송비 " + won(cfg.ship) + (cfg.free ? ", " + won(cfg.free) + " 이상 무료" : "") : "무료 배송";
     var brand = bx.getAttribute("data-brand"), days = (cfg.days || {})[brand];
     var csd = $("[data-cs-days]"), css = $("[data-cs-ship]");
@@ -96,8 +103,9 @@
     $$("[data-q]", bx).forEach(function (b) { b.onclick = function () { q.value = Math.max(1, Math.min(+q.max || 20, (+q.value || 1) + +b.getAttribute("data-q"))); }; });
     function add(go) {
       var opt = $("[data-opt]", bx), o = opt ? opt.value : "", n = Math.max(1, Math.min(+q.max || 20, +q.value || 1)), c = cart();
-      var hit = c.filter(function (i) { return i.sku === sku && i.o === o; })[0];
-      if (hit) hit.q = Math.min(20, hit.q + n); else c.push({ sku: sku, o: o, q: n });
+      var np = bx.getAttribute("data-npsel") === "1" && x.np > 0 ? 1 : 0; // 받침판 없이
+      var hit = c.filter(function (i) { return i.sku === sku && i.o === o && (i.np ? 1 : 0) === np; })[0];
+      if (hit) hit.q = Math.min(20, hit.q + n); else c.push(np ? { sku: sku, o: o, q: n, np: 1 } : { sku: sku, o: o, q: n });
       saveCart(c);
       if (go) location.href = B + "/cart/";
       else toast("장바구니에 담았어요 <a href=\"" + B + "/cart/\">주문하러 가기</a>");
@@ -199,11 +207,12 @@
     cartEl.innerHTML = c.map(function (i, k) {
       var l = L[i.sku], S = (d.sets || {})[i.sku], x = d.p[i.sku], st = S && setState(d, S, i.q);
       var cc0 = S ? { ok: true, fee: 0 } : colOf(d, l.b, i.o, i.sku);
-      var can = S ? st.ok : onSale(x) && cc0.ok && (x.stock == null || x.stock >= i.q || !!x.mto), made = S ? can && st.mto : can && x.stock != null && x.stock < i.q, price = S ? S.price : x && x.price + cc0.fee;
+      var npOk = !i.np || (x && x.np > 0 && x.np < x.price); // 받침판 없이 담았는데 지금은 그 옵션이 없으면 살 수 없음
+      var can = S ? st.ok : onSale(x) && cc0.ok && npOk && (x.stock == null || x.stock >= i.q || !!x.mto), made = S ? can && st.mto : can && x.stock != null && x.stock < i.q, price = S ? S.price : x && x.price + cc0.fee - (i.np && npOk ? x.np : 0);
       if (can) sub += price * i.q; else ok = false;
       var href = S ? B + (S.b === "etc" ? "/" : "/" + S.b + "/") + "#sets" : B + "/" + l.b + "/" + l.s + "/", img = S ? (S.items[0] || {}).i || "" : l.i;
       return '<li><a href="' + href + '"><img src="' + esc(img) + '" alt=""></a><div><a href="' + href + '"><b>' + (S ? "세트 " + esc(S.n) : (l.bn ? esc(l.bn) + " " : l.b === "adeuk" ? "아득 " : "온등 ") + esc(l.n)) + "</b></a>" + (S ? '<span class="opt">' + S.items.map(function (p) { return esc(p.n) + (p.q > 1 ? " × " + p.q : ""); }).join(", ") + "</span>" : "") +
-        (i.o ? '<span class="opt">색상 ' + esc(i.o) + "</span>" : "") + (made ? '<span class="opt opt--mto">' + (S ? "일부 구성품은 " : x.stock ? x.stock + "개는 바로, 나머지는 " : "") + "주문 제작이라 발송이 조금 늦어요</span>" : "") + (can ? "" : '<span class="bad">' + (!S && !cc0.ok ? cc0.why + " — 상품 페이지에서 다른 색으로 담아 주세요" : !S && x && x.on && x.price > 0 ? "재고가 부족해요" : "지금은 살 수 없어요") + "</span>") +
+        (i.o ? '<span class="opt">색상 ' + esc(i.o) + "</span>" : "") + (i.np ? '<span class="opt">받침판 없이</span>' : "") + (made ? '<span class="opt opt--mto">' + (S ? "일부 구성품은 " : x.stock ? x.stock + "개는 바로, 나머지는 " : "") + "주문 제작이라 발송이 조금 늦어요</span>" : "") + (can ? "" : '<span class="bad">' + (!S && !cc0.ok ? cc0.why + " — 상품 페이지에서 다른 색으로 담아 주세요" : !S && !npOk ? "받침판 없이는 지금 살 수 없어요, 빼고 다시 담아 주세요" : !S && x && x.on && x.price > 0 ? "재고가 부족해요" : "지금은 살 수 없어요") + "</span>") +
         '<span class="qty"><button type="button" data-k="' + k + '" data-d="-1" aria-label="하나 빼기">−</button><input value="' + i.q + '" readonly aria-label="수량"><button type="button" data-k="' + k + '" data-d="1" aria-label="하나 더하기">+</button></span>' +
         '<br><button type="button" class="rm" data-rm="' + k + '">빼기</button></div><span class="amt">' + (can ? won(price * i.q) : "") + "</span></li>";
     }).join("");

@@ -445,3 +445,13 @@ dl.faq--doc { border: 0; padding: 0; margin: 8px 0 0; }
 .cart .opt { display: block; }
 .intl__f { display: grid; gap: 12px; }
 .intl__f[hidden], .pm[hidden], [data-kraddr][hidden], .agree[hidden], .pm label[hidden] { display: none; }
+
+/* 받침판 고르기 (관리자가 '받침판 없이' 금액을 정한 아득 상품만) */
+.bx__np { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bx__np legend { font-size: 13px; color: var(--mut); margin-bottom: 6px; padding: 0; }
+.bx__np label { position: relative; display: block; cursor: pointer; }
+.bx__np input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.bx__np span { display: block; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; line-height: 1.35; transition: border-color .2s, background-color .2s; }
+.bx__np span b { display: block; font-weight: 600; font-size: 12.5px; color: var(--mut); }
+.bx__np input:checked + span { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+.bx__np input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 2px; }
