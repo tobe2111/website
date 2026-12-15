@@ -149,6 +149,12 @@ td{font-size:14px}
 .pc-line>.tag{align-self:end;display:inline-flex;align-items:center;justify-content:center;height:42px;border-radius:10px;background:#f3f5f9;color:#374151;font-size:12.5px}
 .pc-line>.pv,.pc-line>b,.pc-line>span:not(.tag){align-self:end;line-height:42px;font-variant-numeric:tabular-nums}
 .pc-line>.btn{align-self:end}
+.scroll:not(:has(td,th,li,p,div)),.seg:empty{display:none}
+.grid>label:has(>.selbtn){grid-column:span 2}.selbtn{display:flex;gap:8px;align-items:center}.selbtn>select{flex:1;min-width:0}.selbtn>.btn{flex:none;height:42px;white-space:nowrap}
+@media (max-width:700px){.pc-line{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border:1px solid #e5e7eb;border-radius:12px;background:#fff}
+.pc-line>.tag{grid-column:1/-1;justify-self:start;height:28px;min-width:0!important;padding:0 10px}
+.pc-line>label:first-of-type{grid-column:1/-1}.pc-line input{width:100%!important}
+.pc-line>.pv{align-self:center;line-height:1.4;text-align:left!important;min-width:0!important}.pc-line>.btn{grid-column:2;justify-self:end;align-self:center}}
 @media print { body.print-mk * { visibility: hidden; } body.print-mk #mkCard, body.print-mk #mkCard * { visibility: visible; } body.print-mk #mkCard { position: absolute; left: 0; top: 0; width: 100%; border: 0; } body.print-mk #mkPrint { display: none; } }
 /* ── 쇼핑몰 탭: 상품, 가격, 재고 (2026-12-07 새 화면) ── */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -935,7 +941,7 @@ body.drawer-open{overflow:hidden}
   <div class="card" id="pcCard"><h2>브랜드 제품 원가표 (온등 · 아득 · 새 브랜드)</h2>
     <p class="muted">제품 하나를 만드는 데 드는 돈을 줄마다 더해 <b>개당 원가</b>를 냅니다. 자체 출력은 무게 × 원/g, 외주(JLC)는 달러 원가 + 배송비에 관부가세 · 환율을 곱한 값(마진 없음), 부품 · 포장 · 인건비는 원 단위로 넣습니다. '마진 계산기에서 보기'를 누르면 해외 판매 마진 계산기(margin.ur-team.com)에 제품 이름과 원가만 넘어갑니다. JLC 3D 연동이 승인되면 외주 줄의 달러 원가를 모델 파일로 자동으로 받아 오게 할 예정입니다.</p>
     <div class="grid">
-      <label>브랜드 <button class="btn sm" type="button" id="brAdd" style="margin-left:6px">+ 새 브랜드</button><select id="pcBrand" data-brands><option value="ondeung">온등</option><option value="adeuk">아득</option><option value="etc">기타</option></select></label>
+      <label>브랜드<span class="selbtn"><select id="pcBrand" data-brands><option value="ondeung">온등</option><option value="adeuk">아득</option><option value="etc">기타</option></select><button class="btn sm" type="button" id="brAdd">+ 새 브랜드</button></span></label>
       <label>제품 이름<input id="pcName" maxlength="80" placeholder="예: 온등 달항아리 무드등"></label>
       <label>한 번에 만드는 수량 (개)<input id="pcBatch" type="number" min="1" value="1"></label>
       <label>판매가 (원, 부가세 포함)<input id="pcPrice" type="number" min="0" step="100" placeholder="예: 39000"></label>
