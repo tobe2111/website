@@ -208,3 +208,55 @@ export async function handleMetaApi({ env, db, path, method, request, readJson, 
   }
   return null;
 }
+
+// ---------- 매일 아침 분석이 멈추면 알림 ----------
+// 메타 토큰은 만료되거나 비밀번호 · 권한이 바뀌면 조용히 끊긴다. 그러면 07:50 자동 실행이 실패해도 아무도 모른다.
+// 하루 한 번(09:30 KST 뒤), 분석 대상 계정이 있을 때만: 토큰을 직접 시험하고, 오늘 리포트가 안 온 계정을 센다.
+// 문제가 있으면 운영사(최고 관리자) 메일로 알리고, 메타 광고 화면 맨 위에도 띄운다(metaPages.js).
+export const META_WATCH_KEY = "meta_watch";
+const WATCH_AT = 9 * 60 + 30, STALE_HOURS = 30;
+export async function watchMeta(env, now = Date.now(), send = null, opts = {}) {
+  const db = env.DB;
+  const t = new Date(now + 9 * 3600 * 1000), today = t.toISOString().slice(0, 10);
+  if (t.getUTCHours() * 60 + t.getUTCMinutes() < WATCH_AT) return { skipped: "early" };
+  let prev = null;
+  try { prev = JSON.parse((await D.getSetting(db, META_WATCH_KEY)) || "null"); } catch {}
+  if (prev && prev.date === today) return { skipped: "done" };
+  const accounts = (await listAccounts(db)).filter((a) => a.managed);
+  const out = { date: today, at: new Date(now).toISOString(), accounts: accounts.length, problems: [] };
+  if (accounts.length) {
+    const { withStoredKeys } = await import("./keys.js");
+    const env2 = await withStoredKeys(env, db, db).catch(() => env);
+    if (missingKeys(env2).length) out.problems.push("메타 토큰이 없어 매일 아침 분석이 멈춰 있습니다. 설정 · 보안 → 열쇠 칸에 META_ACCESS_TOKEN 을 넣어 주세요.");
+    else {
+      try { await graph(env2, "GET", "me", { fields: "id" }, opts); }
+      catch (e) { out.problems.push(`메타 연결이 끊겼습니다: ${hintOf(e)}`); }
+    }
+    const stale = [];
+    for (const a of accounts) {
+      const added = Date.parse(String(a.created_at || "").replace(" ", "T") + "Z");
+      if (Number.isFinite(added) && now - added < STALE_HOURS * 3600 * 1000) continue;   // 어제 넣은 계정은 내일부터
+      const rep = await getReport(db, a.account_id);
+      const gen = Date.parse((rep && rep.generatedAt) || "");
+      if (!Number.isFinite(gen) || now - gen > STALE_HOURS * 3600 * 1000) stale.push(a.name || `act_${a.account_id}`);
+    }
+    if (stale.length) out.problems.push(`오늘 아침 분석이 안 올라온 계정 ${stale.length}곳: ${stale.slice(0, 10).join(", ")}${stale.length > 10 ? " 외" : ""}. GitHub → Actions → 메타 광고 AI 리포트의 실행 기록을 확인해 주세요.`);
+  }
+  await D.setSetting(db, META_WATCH_KEY, JSON.stringify(out));
+  if (!out.problems.length) return out;
+  const { emailEnabled, sendEmail, mailShell } = await import("./email.js");
+  const { withStoredKeys } = await import("./keys.js");
+  const env3 = await withStoredKeys(env, db, db).catch(() => env);
+  if (!send && !emailEnabled(env3)) return { ...out, mailed: 0 };
+  const sender = send || ((m) => sendEmail(env3, m));
+  const ops = (await D.all(db, "SELECT email FROM users WHERE role='SUPERADMIN' AND email != ''")).map((u) => u.email).slice(0, 3);
+  const e = (x) => String(x || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
+  let mailed = 0;
+  for (const to of ops) {
+    const r = await sender({ to, subject: "[메타 광고] 오늘 아침 분석을 확인해 주세요",
+      html: mailShell("메타 광고 확인 필요", `${out.problems.map((p) => `<p>${e(p)}</p>`).join("")}
+        <p>운영사 콘솔 → 메타 광고 맨 위에서도 볼 수 있습니다. 고치면 내일 아침부터 정상으로 돕니다.</p>`, "유어팀 광고 리포트") }).catch(() => null);
+    if (r && r.sent) mailed++;
+  }
+  return { ...out, mailed };
+}
