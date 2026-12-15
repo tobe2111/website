@@ -286,3 +286,31 @@ test("이상 신호 메일: 주간 요약 받는 광고주에게 '높음' 신호
   assert.equal(await M.sendAlertMail(env, env.DB, a, { ...rep, account: { demo: true }, alerts: [{ ...rep.alerts[0], date: "2026-12-16" }] }, send), false);
   assert.equal(mails.length, 1);
 });
+
+test("토큰으로 볼 수 있는 계정 불러오기: 읽기만 · 이미 등록 표시 · 골라서 추가", async () => {
+  assert.match(msgOf(await f("/super/meta/discover", { headers: { cookie: jar } })), /토큰이 없습니다/);
+  env.META_ACCESS_TOKEN = "EAAB" + "x".repeat(60);
+  const real = globalThis.fetch; const seen = [];
+  globalThis.fetch = async (u, init = {}) => {
+    seen.push([init.method, new URL(String(u)).pathname]);
+    return new Response(JSON.stringify({ data: [
+      { id: "act_5550001", account_id: "5550001", name: "주간가게", account_status: 1, currency: "KRW" },
+      { id: "act_8880001", account_id: "8880001", name: "새가게<b>", account_status: 3, currency: "KRW" }], paging: {} }), { status: 200 });
+  };
+  try {
+    const r = await f("/super/meta/discover", { headers: { cookie: jar } });
+    assert.equal(r.status, 200);
+    const h = await r.text();
+    assert.match(h, /토큰으로 볼 수 있는 광고 계정/);
+    assert.match(h, /이미 등록/);
+    assert.match(h, /결제 문제/);
+    assert.match(h, /name="account_id" value="8880001"/);
+    assert.match(h, /새가게&lt;b&gt;/);
+    assert.doesNotMatch(h, /name="account_id" value="5550001"/);
+    assert.deepEqual(seen.map((x) => x[0]), ["GET"], "읽기만");
+    assert.match(seen[0][1], /\/me\/adaccounts$/);
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { code: 190, message: "expired" } }), { status: 400 });
+    assert.match(msgOf(await f("/super/meta/discover", { headers: { cookie: jar } })), /만료/);
+  } finally { globalThis.fetch = real; delete env.META_ACCESS_TOKEN; }
+  assert.notEqual((await f("/super/meta/discover")).status, 200);
+});

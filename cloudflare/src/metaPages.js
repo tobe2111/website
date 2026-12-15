@@ -164,6 +164,7 @@ export async function superMeta(ctx) {
       : "토큰이 있습니다. 메타 앱이 아직 '개발' 단계거나 광고 관리 권한 검수 전이면, 앱을 만든 사람이 관리하는 광고 계정만 바뀝니다."}</p></section>`;
   const addPanel = `<details class="panel panel-fold"${accounts.length ? "" : " open"}><summary class="panel-title">메타 계정 추가</summary>
     <p class="panel-hint">광고 관리자 주소의 <b>act=</b> 뒤 숫자(광고 계정 번호)와 마진율만 넣으면, 다음 아침 자동 실행부터 분석해 '적용하면 바뀔 것'을 올립니다. 토큰을 가진 비즈니스가 이 광고 계정에 접근 권한이 있어야 합니다.</p>
+    ${missing.length ? "" : `<p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/discover">토큰으로 볼 수 있는 계정 불러오기</a> 번호를 찾아 옮겨 적지 않고 골라서 추가합니다.</p>`}
     ${settingsForm(null, csrf)}</details>`;
   const body = `<section class="dash dash-shell ads"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">메타 광고</h1>
@@ -255,6 +256,27 @@ async function applyMany(ctx, a, env, report) {
   }
   if (!n) return back(at, `반영하지 못했습니다: ${fails[0] || ""}`, true);
   return back(at, `${n}건 반영했습니다.${fails.length ? ` ${fails.length}건은 멈춤: ${fails[0]}` : ""}`);
+}
+// 토큰으로 볼 수 있는 광고 계정 불러오기: 번호를 옮겨 적다 틀리는 일을 없앤다. 읽기만 하고, 추가는 사람이 고른다.
+const ACCT_STATUS = { 1: "운영 중", 2: "비활성", 3: "결제 문제", 7: "검토 중", 8: "정산 대기", 9: "유예", 100: "닫는 중", 101: "닫힘" };
+export async function superMetaDiscover(ctx) {
+  const env = await envOf(ctx);
+  const r = await M.discoverAccounts(env, { fetchImpl: ctx.fetchImpl });
+  if (r.error) return back(HERE, r.error, true);
+  const have = new Set((await M.listAccounts(ctx.db)).map((a) => a.account_id));
+  const rows = r.accounts.map((a) => `<tr><td class="ads-l"><b>${esc(a.name || "(이름 없음)")}</b><span class="ads-sub2">act_${esc(a.id)}${a.currency ? ` · ${esc(a.currency)}` : ""}</span></td>
+    <td data-l="상태">${esc(ACCT_STATUS[a.status] || String(a.status || "-"))}</td>
+    <td>${have.has(a.id) ? `<span class="badge badge-ok">이미 등록</span>` : `<form method="post" action="${HERE}/account" class="inline-form">${hidden(ctx.csrf)}
+      <input type="hidden" name="account_id" value="${esc(a.id)}" /><input type="hidden" name="name" value="${esc(String(a.name || "").slice(0, 60))}" />
+      <input type="hidden" name="margin" value="30" /><input type="hidden" name="vat" value="1" /><input type="hidden" name="managed" value="1" />
+      <button class="btn btn-ghost btn-xs">추가</button></form>`}</td></tr>`).join("");
+  const body = `<section class="dash dash-shell ads"><div class="container"><div class="console-grid">${side("meta")}<div class="console-main">
+    <section class="panel"><h2 class="panel-title">토큰으로 볼 수 있는 광고 계정 <span class="badge badge-muted">${r.accounts.length}개</span></h2>
+      ${r.accounts.length ? `<div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">계정</th><th>상태</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+        : `<p class="empty">이 토큰으로 볼 수 있는 광고 계정이 없습니다. 비즈니스 설정에서 시스템 사용자에게 광고 계정을 배정해 주세요.</p>`}
+      <p class="ads-small ads-muted">추가하면 마진율 30% · 부가세 포함 · 매일 분석으로 들어갑니다. 마진율은 추가한 뒤 계정 설정에서 꼭 실제 값으로 고쳐 주세요.${r.more ? " 계정이 많아 앞의 100개만 보여 줍니다." : ""}</p>
+      <a class="btn btn-ghost btn-sm" href="${HERE}">돌아가기</a></section></div></div></div></section>`;
+  return html(layout({ title: "메타 광고 · 계정 불러오기", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS() }), 200, NOSTORE);
 }
 // 광고주 주간 요약 메일 미리보기: 월요일에 나갈 메일을 지금 데이터로 그대로 (보내지 않음)
 export async function superMetaWeekly(ctx) {
