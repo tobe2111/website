@@ -107,3 +107,28 @@ test("네이버 고객에서 구매 추적 점검으로: 묶인 구글 · 메타
   assert.equal(trackUrl({ customer_id: "111", google_customer_id: "123-456-7890", meta_account_id: "act_1234567" }), "/super/track?naver=111&gads=1234567890&meta=1234567");
   assert.equal(trackUrl({ customer_id: "222" }), "/super/track?naver=222");
 });
+
+test("오늘 할 일: 나빠진 변경부터, 승인 대기 · 손해 · 멈춘 분석", async () => {
+  const { todoItems } = await import("../src/channelsPage.js");
+  const cell = (o) => ({ cost: 1, sales: 1, profit: 1, at, link: "/super/gads#g-1", pending: 0, worse: 0, ...o });
+  const rows = [
+    { name: "가게<X>", google: cell({ worse: 2 }), naver: null, meta: null, worse: 2, pending: 0, profit: 5, stale: false },
+    { name: "메타집", meta: cell({ pending: 3, link: "/super/meta#m-9" }), naver: null, google: null, worse: 0, pending: 3, profit: -10, stale: true },
+  ];
+  const t = todoItems(rows);
+  assert.equal(t.length, 4);
+  assert.match(t[0], /되돌릴지 볼 변경 2건.*href="\/super\/gads#g-1">가게&lt;X&gt;/);
+  assert.match(t[1], /승인 기다리는 제안 3건.*\/super\/meta#m-9/);
+  assert.match(t[2], /손해 보는 광고주 1곳/);
+  assert.match(t[3], /사흘 넘게/);
+  assert.deepEqual(todoItems([]), []);
+  // 리포트의 '나빠짐' 효과가 칸에 세어진다
+  await G.saveReport(env.DB, "2223334444", { generatedAt: at, mode: "profit", totals: { cost: 300000, sales: 600000, profit: 10000 }, proposals: [],
+    effects: [{ verdict: "나빠짐" }, { verdict: "좋아짐" }] });
+  const r = (await channelRows(env.DB, now)).find((x) => x.name === "구글만");
+  assert.equal(r.worse, 1);
+  const { superChannels } = await import("../src/channelsPage.js");
+  const page = await (await superChannels({ db: env.DB, user: { name: "운영", role: "SUPERADMIN" }, csrf: "c", query: new URLSearchParams() })).text();
+  assert.match(page, /오늘 할 일/);
+  assert.match(page, /나빠짐 1건/);
+});
