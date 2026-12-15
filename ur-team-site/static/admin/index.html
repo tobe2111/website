@@ -324,6 +324,17 @@ tr.is-new td:first-child{box-shadow:inset 3px 0 0 #e5484d}
   .itbl td[colspan]{grid-column:1/-1}
   tr.is-new td:first-child{box-shadow:none}.itbl tr.is-new{box-shadow:inset 3px 0 0 #e5484d}
 }
+/* 휴대폰에서 글자가 한 자씩 세로로 쪼개지지 않게: 낱말 단위로 줄바꿈 · 좁은 표는 옆으로 밀어 보기 */
+body{word-break:keep-all;overflow-wrap:break-word}
+th,td.n{white-space:nowrap}
+@media(max-width:700px){
+  .scroll{-webkit-overflow-scrolling:touch}
+  .scroll>table:not(.itbl):not(.sp-t){min-width:max-content}
+  .scroll>table:not(.itbl):not(.sp-t) td{min-width:4.5em;max-width:15em}
+  .card table:not(.itbl):not(.sp-t):not(.calc){display:block;overflow-x:auto;max-width:100%}
+  .scroll>table:not(.itbl):not(.sp-t){display:table}
+  .sum b{font-size:19px;white-space:nowrap}
+}
 </style>
 </head>
 <body>
@@ -595,7 +606,7 @@ tr.is-new td:first-child{box-shadow:inset 3px 0 0 #e5484d}
     <div class="sum" id="sSum"></div>
     <h3 style="margin:18px 0 6px">견적 보여 주는 방식 시험 (A/B)</h3>
     <p class="muted">방문자를 반으로 나눠, A 는 견적을 바로 다 보고 B 는 'OO원부터 · 가능한 소재 N가지'만 보고, 연락처를 남기면 사장님이 직접 연락해 안내합니다(문의함에 '즉시 견적 상담 요청'으로, 자동 견적 전체와 모델 파일이 함께 들어옴). 관리자 기기는 세지 않아요. 2주쯤 모은 뒤 '연락처 남김'과 '결제 시작' 비율이 높은 쪽으로 정합니다.</p>
-    <div class="scroll"><table><thead><tr><th>방식</th><th class="n">견적 본 수</th><th class="n">연락처 남김</th><th class="n">카톡 누름</th><th class="n">결제 시작</th><th class="n">연락처 남긴 비율</th></tr></thead><tbody id="abRows"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>방식</th><th class="n">견적 본 수</th><th class="n">연락처 남김</th><th class="n">카톡 누름</th><th class="n">결제 시작</th><th class="n">연락처 남긴 비율</th></tr></thead><tbody id="abtRows"></tbody></table></div>
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th>도구 (페이지)</th><th class="n">파일 연 수</th><th class="n">내려받기</th><th class="n">견적 클릭</th><th class="n">문의</th><th class="n">문의 전환율</th></tr></thead><tbody id="srows"></tbody></table></div>
   </div>
 </section>
@@ -746,7 +757,7 @@ tr.is-new td:first-child{box-shadow:inset 3px 0 0 #e5484d}
     <label style="display:block;margin-top:8px">한 줄 설명 <small>(선택)</small><input id="stD" maxlength="200" style="width:100%" placeholder="예: 쥐라기, 백악기의 대표 육식공룡을 한 번에"></label>
     <div class="row" style="margin-top:8px"><label>구성품<select id="stPick" style="max-width:320px"></select></label><label>수량<input id="stQ" type="number" min="1" max="10" value="1" style="width:70px"></label><button class="btn sm" type="button" id="stAdd">넣기</button></div>
     <ul id="stItems" style="margin:8px 0 0;padding-left:18px"></ul>
-    <div class="row" style="margin-top:8px"><button class="btn pri" type="button" id="stSave">세트 저장</button><button class="btn" type="button" id="stNew" hidden>새로 만들기</button><span class="muted" id="stMsg"></span></div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" type="button" id="stSave">세트 저장</button><button class="btn" type="button" id="stNew" hidden>새로 만들기</button><span class="muted" id="setMsg"></span></div>
   </div>
   <div class="card" id="lnCard"><h2>공유 링크 만들기, 상자 속 QR 카드</h2>
     <p class="muted">인스타, 블로그, 카톡에 올릴 주소를 여기서 만들면, 그 주소로 들어와 30일 안에 산 주문이 '매출, 마진 보고'의 <b>손님이 어디서 왔나</b>에 그 이름으로 잡힙니다.
@@ -1606,7 +1617,7 @@ async function stats() {
   const r = await fetch("/api/admin/stats?m=" + $("#sm").value, { credentials: "same-origin" }), j = await r.json().catch(() => ({}));
   if (!j.kv) { $("#srows").innerHTML = '<tr><td colspan="6" class="muted">서버 저장 공간이 연결되어 있지 않아 통계를 모을 수 없습니다.</td></tr>'; return; }
   const ab = { open: {}, gate: {} }; for (const [k, n] of Object.entries(j.stats || {})) { const m = k.match(/^ab\|\/(\w+)\/(open|gate)$/); if (m) ab[m[2]][m[1]] = n; }
-  $("#abRows").innerHTML = [["open", "A · 바로 다 보여 주기"], ["gate", "B · 연락처 받고 직접 연락"]].map(([k, t]) => { const v = ab[k], view = v.view || 0, lead = v.lead || 0;
+  $("#abtRows").innerHTML = [["open", "A · 바로 다 보여 주기"], ["gate", "B · 연락처 받고 직접 연락"]].map(([k, t]) => { const v = ab[k], view = v.view || 0, lead = v.lead || 0;
     return `<tr><td>${t}</td><td class="n">${won(view)}</td><td class="n">${won(lead)}</td><td class="n">${won(v.kakao || 0)}</td><td class="n">${won(v.pay || 0)}</td><td class="n">${view ? Math.round(lead / view * 1000) / 10 + "%" : "-"}</td></tr>`; }).join("");
   const by = {}; for (const [k, n] of Object.entries(j.stats || {})) { const [ev, path] = k.split("|"); if (!["open", "export", "quote", "lead"].includes(ev)) continue; (by[path] = by[path] || { open: 0, export: 0, quote: 0, lead: 0 })[ev] = n; }
   const rows = Object.entries(by).sort((a, b) => b[1].lead - a[1].lead || b[1].open - a[1].open);
@@ -1908,7 +1919,7 @@ function stDraw() {
   $("#stItems").innerHTML = stItems.map((i, k) => `<li>${esc(i.n)} × ${i.q} <button class="btn sm" type="button" data-strm="${k}">빼기</button></li>`).join("") + (stItems.length ? `<li class="muted" style="list-style:none">따로 사면 ${won(stPrice(stItems))}원</li>` : "");
 }
 function stForm(id) { const s = id ? SH.sets[id] : null; stId = id || ""; stItems = s ? s.items.map((i) => ({ sku: i.sku, q: i.q, n: i.n })) : [];
-  $("#stN").value = s ? s.n : ""; $("#stD").value = s ? s.d || "" : ""; $("#stP").value = s ? s.price || "" : ""; $("#stOn").checked = !!(s && s.on); $("#stH").textContent = s ? `'${s.n}' 고치기` : "새 세트 만들기"; $("#stNew").hidden = !s; $("#stMsg").textContent = ""; stDraw(); }
+  $("#stN").value = s ? s.n : ""; $("#stD").value = s ? s.d || "" : ""; $("#stP").value = s ? s.price || "" : ""; $("#stOn").checked = !!(s && s.on); $("#stH").textContent = s ? `'${s.n}' 고치기` : "새 세트 만들기"; $("#stNew").hidden = !s; $("#setMsg").textContent = ""; stDraw(); }
 $("#stAdd").addEventListener("click", () => { const sku = $("#stPick").value, q = Math.max(1, Math.min(10, +$("#stQ").value || 1)); if (!sku) return; const p = SH.products.find((x) => x.sku === sku), h = stItems.find((i) => i.sku === sku);
   if (h) h.q = Math.min(10, h.q + q); else stItems.push({ sku, q, n: p ? p.name : sku }); stDraw(); });
 $("#stItems").addEventListener("click", (e) => { const b = e.target.closest("[data-strm]"); if (b) { stItems.splice(+b.dataset.strm, 1); stDraw(); } });
@@ -1917,8 +1928,8 @@ $("#stRows").addEventListener("click", async (e) => { const ed = e.target.closes
   if (ed) { stForm(ed.dataset.stedit); $("#stH").scrollIntoView({ behavior: "smooth", block: "center" }); }
   if (de && confirm("이 세트를 지울까요? 손님 장바구니에 담긴 것도 살 수 없게 됩니다.")) { const j = await stPut({ setDel: de.dataset.stdel }); if (j.ok) { SH.sets = j.sets; if (stId === de.dataset.stdel) stForm(""); else stDraw(); } } });
 $("#stSave").addEventListener("click", async () => { const j = await stPut({ set: { id: stId, n: $("#stN").value, d: $("#stD").value, price: +$("#stP").value || 0, on: $("#stOn").checked, items: stItems.map((i) => ({ sku: i.sku, q: i.q })) } });
-  if (!j.ok) { $("#stMsg").textContent = j.message || "저장하지 못했습니다."; return; } SH.sets = j.sets; const id = stId || Object.entries(j.sets).sort((a, b) => b[1].at - a[1].at)[0][0]; stForm(id);
-  $("#stMsg").textContent = j.sets[id].on ? "저장했습니다. 30초 안에 손님 화면에 보입니다." : +$("#stP").value > 0 ? "저장했습니다. '판매'에 체크하면 손님 화면에 보입니다." : "저장했습니다. 세트 가격을 넣어야 팔 수 있습니다."; });
+  if (!j.ok) { $("#setMsg").textContent = j.message || "저장하지 못했습니다."; return; } SH.sets = j.sets; const id = stId || Object.entries(j.sets).sort((a, b) => b[1].at - a[1].at)[0][0]; stForm(id);
+  $("#setMsg").textContent = j.sets[id].on ? "저장했습니다. 30초 안에 손님 화면에 보입니다." : +$("#stP").value > 0 ? "저장했습니다. '판매'에 체크하면 손님 화면에 보입니다." : "저장했습니다. 세트 가격을 넣어야 팔 수 있습니다."; });
 // 공유 링크
 function lnDraw() {
   if ($("#lnP").options.length < 2) $("#lnP").innerHTML = '<option value="/">쇼핑몰 첫 화면</option><option value="/adeuk/">아득 목록</option><option value="/ondeung/">온등 목록</option>' +
