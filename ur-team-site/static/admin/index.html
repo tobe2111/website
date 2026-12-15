@@ -153,14 +153,17 @@ td{font-size:14px}
 .pf-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:4px 0 14px}
 .pf-pick{display:flex;align-items:center;gap:8px;font-size:13px;color:#4b5563}.pf-pick input{width:auto;min-width:150px}
 .pf-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
-.pf-sum>div{padding:12px 14px;border:1px solid #e5e7eb;border-radius:12px;background:#fafbfc}.pf-sum small{display:block;color:#6b7280;font-size:12.5px}.pf-sum b{font-size:19px;font-variant-numeric:tabular-nums}
-.pf-sum .up{color:#0d6b37;font-size:12.5px;font-weight:600}.pf-sum .down{color:#b42318;font-size:12.5px;font-weight:600}
+.pf-sum>div{padding:12px 14px;border:1px solid #e5e7eb;border-radius:12px;background:#fafbfc}.pf-sum small{display:block;color:#6b7280;font-size:12.5px}.pf-sum b{display:block;margin:2px 0;font-size:19px;font-variant-numeric:tabular-nums}
+.pf-sum .up,.pf-sum .down{white-space:nowrap}.pf-sum .up{color:#0d6b37;font-size:12.5px;font-weight:600}.pf-sum .down{color:#b42318;font-size:12.5px;font-weight:600}
 .pf-chart{width:100%}.pf-chart svg{display:block;overflow:visible}.pf-chart .b{fill:#c7d5fb;pointer-events:none;transition:fill .12s}.pf-chart .b:hover{fill:#7c9cf2}.pf-chart .b.on{fill:#1747e6}.pf-chart .b.now{fill:#9db4f7}.pf-chart .b.on.now{fill:#1747e6}
 .pf-chart .ax.sel{fill:#1747e6;font-weight:700}.pf-chart .ax.yr{fill:#9ca3af;font-size:10.5px}.pf-chart .hit{cursor:pointer}.pf-chart g:hover .b{fill:#7c9cf2}.pf-chart g:hover .b.on{fill:#1747e6}.pf-day .ctag{border:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600}
+.pf-chart .avg{stroke:#f59e0b;stroke-width:1.5;stroke-dasharray:4 4}.pf-chart .avt{font-size:11px;fill:#b45309;font-weight:600}
 .pf-chart .ax{font-size:11.5px;fill:#6b7280;font-variant-numeric:tabular-nums}.pf-chart .gl{stroke:#eef1f5}.pf-chart .vl{font-size:11px;fill:#111827;font-weight:600}
 .pf-day{margin-top:16px;padding-top:14px;border-top:1px solid #eef1f5}.pf-day h3{margin:0 0 10px;font-size:15px}
 .pf-day ul{list-style:none;margin:8px 0 0;padding:0}.pf-day li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #f1f3f6;font-size:14px}.pf-day li:last-child{border:0}.pf-day li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pf-day li b{flex:none;font-variant-numeric:tabular-nums}
-@media (max-width:700px){.pf-pick{width:100%}.pf-pick input{flex:1}}
+@media (max-width:700px){.pf-bar{flex-wrap:nowrap;gap:8px}.pf-bar .seg{flex:1;min-width:0}.pf-bar .seg button{flex:1;padding:0 8px;min-height:34px;font-size:13px;justify-content:center}.pf-pick{flex:none}.pf-pick input{min-width:0;width:140px}.pf-pick>span{display:none}
+#pfMode button{min-height:32px;padding:0 12px;font-size:13px}
+.pf-sum{grid-template-columns:1fr 1fr;gap:8px}.pf-sum>div:nth-child(n+3){display:none}.pf-sum>div{padding:9px 11px}.pf-sum b{font-size:16px}.pf-sum small{font-size:11.5px}}
 .grid>label:has(>.selbtn){grid-column:span 2}.selbtn{display:flex;gap:8px;align-items:center}.selbtn>select{flex:1;min-width:0}.selbtn>.btn{flex:none;height:42px;white-space:nowrap}
 @media (max-width:700px){.pc-line{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border:1px solid #e5e7eb;border-radius:12px;background:#fff}
 .pc-line>.tag{grid-column:1/-1;justify-self:start;height:28px;min-width:0!important;padding:0 10px}
@@ -507,7 +510,7 @@ body.drawer-open{overflow:hidden}
   <div class="card" id="dTodoCard"><div class="hd"><h2>지금 할 일</h2><div class="hd__act" id="dNewCat"></div></div><ul id="dTodo" class="todo"></ul></div>
   <div class="card" id="pfCard">
     <div class="hd"><h2>성과 그래프</h2><div class="hd__act"><div class="seg" id="pfMode" role="tablist" aria-label="보기"><button type="button" role="tab" data-v="day" aria-selected="true">일별</button><button type="button" role="tab" data-v="month" aria-selected="false">월별</button></div></div></div>
-    <div class="pf-bar"><div class="seg" id="pfMet" role="tablist" aria-label="무엇을 볼까요"></div><label class="pf-pick" id="pfDayL">날짜<input type="date" id="pfDay"></label><label class="pf-pick" id="pfMonL" hidden>마지막 달<input type="month" id="pfMon"></label></div>
+    <div class="pf-bar"><div class="seg" id="pfMet" role="tablist" aria-label="무엇을 볼까요"></div><label class="pf-pick" id="pfDayL"><span>날짜</span><input type="date" id="pfDay" aria-label="날짜"></label><label class="pf-pick" id="pfMonL" hidden><span>마지막 달</span><input type="month" id="pfMon" aria-label="마지막 달"></label></div>
     <div class="pf-sum" id="pfSum"></div>
     <div class="pf-chart" id="pfChart" role="img"></div>
     <div class="pf-day" id="pfDet"></div>
@@ -1647,8 +1650,8 @@ const pfShort = (met, v) => met === "leads" ? String(v) : v >= 1e8 ? (v / 1e8).t
 const pfMonAdd = (m, n) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 function pfDelta(a, b) { if (!b) return a ? '<span class="up">새로 생김</span>' : ""; const r = Math.round((a - b) / Math.abs(b) * 100); return r ? `<span class="${r > 0 ? "up" : "down"}">${r > 0 ? "▲" : "▼"} ${Math.abs(r)}%</span>` : '<span class="muted">같음</span>'; }
 function pfSvg(pts, met, sel, now, W) { // pts: [{k, label, v, tick, sub}] — 화면 폭 그대로 그려 글자가 작아지지 않게
-  const H = W < 500 ? 200 : 240, L = 44, B = pts.some((p) => p.sub) ? 38 : 24, T = 20, n = pts.length, max = Math.max(...pts.map((p) => p.v), 0), step = (W - L) / n, bw = Math.max(3, Math.min(48, step * 0.7));
-  const raw = Math.max(max, met === "leads" ? 4 : 1) / 4, e = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / e, tick = Math.max(met === "leads" ? 1 : 0, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e), top = tick * Math.max(met === "leads" ? 4 : 1, Math.ceil(max / tick));
+  const H = W < 500 ? 150 : 190, L = 44, B = pts.some((p) => p.sub) ? 38 : 24, T = 20, n = pts.length, max = Math.max(...pts.map((p) => p.v), 0), step = (W - L) / n, bw = Math.max(3, Math.min(40, step * (W < 500 ? 0.78 : 0.62)));
+  const NT = W < 500 ? 3 : 4, raw = Math.max(max, met === "leads" ? NT : 1) / NT, e = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / e, tick = Math.max(met === "leads" ? 1 : 0, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e), top = tick * Math.max(met === "leads" ? NT : 1, Math.ceil(max / tick));
   const y = (v) => T + (H - T - B) * (1 - v / top);
   let g = ""; for (let v = 0; v <= top + 1e-9; v += tick) g += `<line class="gl" x1="${L}" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="ax" x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${pfShort(met, v)}</text>`;
   const every = Math.ceil(n / Math.max(4, Math.floor((W - L) / 34))), si = pts.findIndex((p) => p.k === sel);
@@ -1657,7 +1660,9 @@ function pfSvg(pts, met, sel, now, W) { // pts: [{k, label, v, tick, sub}] — �
       ((p.k === sel || (i % every === 0 && (si < 0 || Math.abs(i - si) >= Math.max(1, every * 0.6)))) ? `<text class="ax${p.k === sel ? " sel" : ""}" x="${cx.toFixed(1)}" y="${H - B + 16}" text-anchor="middle">${esc(p.tick)}</text>` : "") +
       (p.sub ? `<text class="ax yr" x="${cx.toFixed(1)}" y="${H - 4}" text-anchor="middle">${esc(p.sub)}</text>` : "") +
       (p.k === sel && p.v ? `<text class="vl" x="${cx.toFixed(1)}" y="${(H - B - h - 6).toFixed(1)}" text-anchor="middle">${pfShort(met, p.v)}</text>` : "") + "</g>"; }).join("");
-  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}${bars}</svg>`;
+  const past = pts.filter((p) => !p.future), avg = past.length ? past.reduce((a, p) => a + p.v, 0) / past.length : 0;
+  const av = avg > 0 ? `<line class="avg" x1="${L}" x2="${W}" y1="${y(avg).toFixed(1)}" y2="${y(avg).toFixed(1)}"/><text class="avt" x="${W}" y="${(y(avg) - 5).toFixed(1)}" text-anchor="end">평균 ${pfShort(met, Math.round(avg))}</text>` : "";
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}${bars}${av}</svg>`;
 }
 function perf() {
   if (!$("#pfCard")) return;
@@ -1668,13 +1673,13 @@ function perf() {
   const met = PF.met, td = today(); let pts, sel, now, sum;
   if (PF.mode === "day") {
     const day = $("#pfDay").value || td, m = day.slice(0, 7), last = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
-    pts = Array.from({ length: last }, (_, i) => { const k = `${m}-${String(i + 1).padStart(2, "0")}`; return { k, v: k > td ? 0 : pfVal(met, k), label: `${+m.slice(5, 7)}월 ${i + 1}일`, tick: String(i + 1) }; });
+    pts = Array.from({ length: last }, (_, i) => { const k = `${m}-${String(i + 1).padStart(2, "0")}`; return { k, future: k > td, v: k > td ? 0 : pfVal(met, k), label: `${+m.slice(5, 7)}월 ${i + 1}일`, tick: String(i + 1) }; });
     sel = day; now = td;
     const pastDays = pts.filter((p) => p.k <= td), tot = pastDays.reduce((s, p) => s + p.v, 0), best = pastDays.reduce((a, p) => (p.v > a.v ? p : a), { v: 0 });
     const prevDay = new Date(Date.parse(day) - 864e5).toISOString().slice(0, 10), dv = pfVal(met, day), pv = pfVal(met, prevDay);
     const prevM = pfMonAdd(m, -1), pm = pfVal(met, prevM);
-    sum = `<div><small>${+day.slice(5, 7)}월 ${+day.slice(8)}일</small><b>${pfFmt(met, dv)}</b> ${pfDelta(dv, pv)}<small>전날 ${pfFmt(met, pv)}</small></div>` +
-      `<div><small>${+m.slice(5, 7)}월 합계</small><b>${pfFmt(met, tot)}</b> ${pfDelta(tot, pm)}<small>지난달 ${pfFmt(met, pm)}</small></div>` +
+    sum = `<div><small>${+day.slice(5, 7)}월 ${+day.slice(8)}일</small><b>${pfFmt(met, dv)}</b><small>전날 ${pfFmt(met, pv)} ${pfDelta(dv, pv)}</small></div>` +
+      `<div><small>${+m.slice(5, 7)}월 합계</small><b>${pfFmt(met, tot)}</b><small>지난달 ${pfFmt(met, pm)} ${pfDelta(tot, pm)}</small></div>` +
       `<div><small>하루 평균</small><b>${pfFmt(met, Math.round(tot / Math.max(1, pastDays.length)))}</b></div>` +
       `<div><small>가장 좋았던 날</small><b>${best.v ? `${+best.k.slice(8)}일` : "-"}</b><small>${best.v ? pfFmt(met, best.v) : "아직 기록 없음"}</small></div>`;
     pfDetail(day);
@@ -1683,7 +1688,7 @@ function perf() {
     pts = Array.from({ length: 12 }, (_, i) => { const k = pfMonAdd(end, i - 11); return { k, v: pfVal(met, k), label: `${k.slice(0, 4)}년 ${+k.slice(5)}월`, tick: (+k.slice(5)) + "월", sub: +k.slice(5) === 1 || i === 0 ? k.slice(0, 4) + "년" : "" }; });
     sel = end; now = td.slice(0, 7);
     const tot = pts.reduce((s, p) => s + p.v, 0), cur = pts[11].v, prev = pts[10].v, yago = pfVal(met, pfMonAdd(end, -12)), best = pts.reduce((a, p) => (p.v > a.v ? p : a), { v: 0 });
-    sum = `<div><small>${+end.slice(5)}월</small><b>${pfFmt(met, cur)}</b> ${pfDelta(cur, prev)}<small>지난달 ${pfFmt(met, prev)} · 작년 같은 달 ${pfFmt(met, yago)}</small></div>` +
+    sum = `<div><small>${+end.slice(5)}월</small><b>${pfFmt(met, cur)}</b><small>지난달 ${pfFmt(met, prev)} ${pfDelta(cur, prev)}</small><small>작년 같은 달 ${pfFmt(met, yago)}</small></div>` +
       `<div><small>최근 12달 합계</small><b>${pfFmt(met, tot)}</b></div><div><small>한 달 평균</small><b>${pfFmt(met, Math.round(tot / 12))}</b></div>` +
       `<div><small>가장 좋았던 달</small><b>${best.v ? best.label.replace(/^\d+년 /, "") : "-"}</b><small>${best.v ? pfFmt(met, best.v) : "아직 기록 없음"}</small></div>`;
     $("#pfDet").innerHTML = '<p class="muted" style="margin:0">막대를 누르면 그 달의 일별 그래프로 바뀝니다.</p>';
