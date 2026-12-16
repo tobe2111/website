@@ -829,3 +829,9 @@
 .ads .ads-prep-n{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:#eef0f3;color:#374151}
 .ads .ads-prep li.is-done .ads-prep-n{background:#e7f6ed;color:#0b7a3b}
 .ads .ads-prep li.is-next .ads-prep-n{background:#2350d8;color:#fff}
+/* 구글 리포트 요약 줄: 날글 '- ' 대신 점 목록 */
+.ads .ads-comment-list{list-style:none;margin:14px 0 6px;padding:0;display:grid;gap:6px;font-size:14px;line-height:1.6}
+.ads .ads-comment-list li{position:relative;padding-left:16px}
+.ads .ads-comment-list li::before{content:"";position:absolute;left:3px;top:.65em;width:5px;height:5px;border-radius:50%;background:#9aa3b2}
+/* 구매 추적 등 입력 칸이 옆 칸을 밀어내지 않게 */
+.ads-form input,.ads-form select{width:100%;min-width:0;box-sizing:border-box}
