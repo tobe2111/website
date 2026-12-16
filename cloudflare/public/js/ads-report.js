@@ -419,6 +419,19 @@
         [NOMARGIN ? "이익(임시)" : "실제 이익", function (i) { return '<b class="' + ptone(i.profit) + '">' + won(i.profit) + "</b>"; }]]).concat([["판단 · 할 일", verdictCell]]);
     var actions = filterTable("키워드 · 광고그룹별 추천 조치", [{ label: "키워드", rows: items, platform: "naver", note: total > items.length ? "(전체 " + total.toLocaleString("ko-KR") + "개 중 광고비 상위 " + items.length + "개)" : "" }], cols);
     var sp = arr(R.shoppingProducts);
+    // 순위별 예상표: '1위가 좋은가'를 순위가 아니라 전환 · 클릭률로 (엔진 rankTable, 네이버 예상치 기준 · 한 달)
+    var rt = arr(R.rankTable);
+    var rankPanel = rt.length ? panel('<h2 class="ads-h3">순위별 예상 <span class="ads-tag">광고비 큰 키워드 ' + cnt(rt.length) + "개</span></h2>" +
+      '<p class="ads-muted ads-small">1위가 목표가 아니라, 같은 돈으로 ' + (EFF ? "클릭" : "전환") + "이 가장 많이 나는 순위가 목표입니다. 네이버 예상치(한 달) 기준이라 실제와 다를 수 있습니다. 입찰가는 이 표로 바꾸지 않습니다.</p>" +
+      rt.map(function (k) {
+        var rows = [k.now].concat(arr(k.rows)).filter(Boolean);
+        return '<details class="ads-copy"><summary><b>' + esc(k.name) + "</b>" + (k.rank ? " · 지금 평균 " + esc(k.rank) + "위" : "") + ' <span class="ads-muted ads-small">' + esc(k.say || "") + "</span></summary>" +
+          '<div class="table-scroll"><table class="ads-table"><thead><tr><th>순위</th><th>입찰가</th><th>클릭</th><th>광고비</th><th>클릭률</th>' + (EFF ? "" : "<th>전환</th><th>전환당 비용</th>") + "</tr></thead><tbody>" +
+          rows.map(function (x) {
+            return "<tr><td>" + esc(x.label) + "</td><td>" + won(x.bid) + "</td><td>" + cnt(x.clk) + "</td><td>" + won(x.cost) + "</td><td>" + (x.ctr != null ? (Math.round(n(x.ctr) * 1000) / 10) + "%" : "-") + "</td>" +
+              (EFF ? "" : "<td>" + (x.conv != null ? esc(x.conv) : "-") + "</td><td>" + (x.cpa ? won(x.cpa) : "-") + "</td>") + "</tr>";
+          }).join("") + "</tbody></table></div></details>";
+      }).join("")) : "";
     var shopping = sp.length ? filterTable("쇼핑검색 상품별 추천 조치", [{ label: "상품", rows: sp, platform: "naver" }], cols) : "";
     var ac = arr(R.adCopy).filter(function (a) { return a && (a.headline || arr(a.suggestions).length); });
     var adCopy = ac.length ? panel('<h2 class="ads-h3">광고 문구 제안</h2><p class="ads-muted ads-small">클릭률이 광고그룹 평균보다 낮은 광고입니다. 제안 문구는 그대로 써도 되고, 고쳐 써도 됩니다.</p>' +
@@ -585,7 +598,7 @@
       jumps.map(function (j) { return '<a href="#' + j[1] + '">' + esc(j[2]) + "</a>"; }).join("") + "</nav>" : "";
     return hero + jumpNav + kpis + A("rp-todo") + (todoPanel ? '<div class="ads-split">' + todoPanel + comment + "</div>" : comment) + memo + effNote + track +
       A("rp-weekly") + weekly + A("rp-leads") + leadsPanel + proof + store + A("rp-charts") + charts + A("rp-recs") +
-      fold("키워드 · 캠페인별 추천", nItems ? "키워드 " + cnt(nItems) + "개 · 끄기 · 낮추기 · 올리기" : "", actions + shopping + campTable) +
+      fold("키워드 · 캠페인별 추천", nItems ? "키워드 " + cnt(nItems) + "개 · 끄기 · 낮추기 · 올리기" : "", actions + shopping + campTable + rankPanel) +
 A("rp-setup") + fold("세팅 점검 · 더 아낄 수 있는 곳", (R.setupPlan ? R.setupPlan.score + " / " + R.setupPlan.total + " 잘 됨" : "") + (arr(R.insights).length ? " · 제안 " + arr(R.insights).length + "개" : ""), setup + insights + budget + breakdown + draft) +
 A("rp-search") + fold("검색어 · 광고 문구", (negN ? "제외 후보 " + negN + "개" : "") + (arr(R.adCopy).length ? (negN ? " · " : "") + "문구 제안" : ""), neg + posKw + adTests + adCopy + extIdeas + lowQ + sug) +
       fold("검증 · 학습 기록", "", expLine + btLine) +
