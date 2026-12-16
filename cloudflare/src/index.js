@@ -500,6 +500,8 @@ function resolveTenant(env, hostname, pathname) {
   return null;
 }
 
+// 유어팀 관리자(회사 사이트)만 운영사 콘솔을 자기 화면 안에 띄울 수 있다. 다른 사이트는 그대로 막힌다.
+const URTEAM_FRAME = " https://ur-team.com https://www.ur-team.com";
 function securityHeaders(env, opts = {}) {
   // 네이버 지도 SDK 는 oapi 로더 외에 *.pstatic.net 에서 스타일 스크립트(JSONP)도 로드함.
   // 상인회별 지도 키(map_client_id)만 있고 공용 키가 비어 있어도 동작해야 하므로 항상 허용.
@@ -523,7 +525,7 @@ function securityHeaders(env, opts = {}) {
   // 결제 SDK 는 js.tosspayments.com 에서 받고, 카드 입력창은 토스 도메인의 틀(iframe)로 뜬다.
   const tossAny = opts.toss ? " https://*.tosspayments.com" : "";
   const csp = [
-    "default-src 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'self'", "form-action 'self'",
+    "default-src 'self'", "base-uri 'self'", "object-src 'none'", `frame-ancestors 'self'${opts.urteam ? URTEAM_FRAME : ""}`, "form-action 'self'",
     `script-src 'self'${naver}${ts}${cfa}${ga}${tossAny}`, "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
     // blob:, PDF 양식을 쪽 그림으로 굽는 화면에서 미리보기를 그린다(우리 스크립트가 만든 같은 출처 값).
     "img-src 'self' data: blob: https:", "media-src 'self' https:",
@@ -655,7 +657,8 @@ async function handle(request, env) {
   const url = new URL(request.url);
   const { pathname } = url;
   const canon = url.origin + url.pathname; // 표준 URL(쿼리 제외), finalize 에서 <link rel=canonical> 주입
-  const timing = { t0: Date.now(), db: { n: 0, ms: 0 } };
+  // 운영사 콘솔은 유어팀 관리자(ur-team.com/admin) 화면 안에 끼워 보여 줄 수 있다(같은 회사 사이트만, finalize 가 씀)
+  const timing = { t0: Date.now(), db: { n: 0, ms: 0 }, embedOk: pathname === "/super" || pathname.startsWith("/super/") || pathname === "/login" };
   const rawDb = env.DB;
   const db = instrumentDb(rawDb, timing.db);
   env = { ...env, DB: db, DB_RAW: rawDb }; // 핸들러 내부 D1 사용도 계측에 포함 · DB_RAW 는 아이솔레이트 단위 캐시의 열쇠
@@ -918,8 +921,10 @@ async function finalize(res, setCookies, env, timing, canonical = "", assoc = nu
   // 링크가 곧 열쇠인 화면(광고 리포트 대시보드)은 주소가 다른 사이트로 따라가지 않게 no-referrer 를 스스로 단다.
   // 공통 정책이 그것을 더 느슨한 값으로 덮지 않게, 더 엄격한 값일 때만 지킨다.
   const noRef = (headers.get("referrer-policy") || "").toLowerCase() === "no-referrer";
-  const sec = securityHeaders(env, { ga: !!(assoc && assoc.ga_measurement_id), toss });
+  const sec = securityHeaders(env, { ga: !!(assoc && assoc.ga_measurement_id), toss, urteam: !!(timing && timing.embedOk) });
   for (const [k, v] of Object.entries(sec)) headers.set(k, v);
+  // 끼워 보이기를 여는 화면은 옛 X-Frame-Options(목록을 못 받음)를 빼고 위 frame-ancestors 로만 정한다
+  if (timing && timing.embedOk) headers.delete("X-Frame-Options");
   if (noRef) headers.set("Referrer-Policy", "no-referrer");
   const isHtml = (headers.get("content-type") || "").includes("text/html");
   // 호버 시 다음 페이지 선(先)로딩, 지원 브라우저만 반응, 나머지는 무시

@@ -897,3 +897,16 @@ test("방금 만든 고객사는 조용한 곳으로 세지 않는다", async ()
   assert.ok(!/한 달 넘게 아무 움직임이 없습니다/.test(html));
   assert.ok(!/손볼 곳/.test(html));
 });
+
+test("운영사 콘솔만 유어팀 관리자(ur-team.com) 화면 안에 끼워 보일 수 있다, 다른 화면은 그대로 막힘", async () => {
+  const lg = await login("super@platform.kr", "super1234");
+  const r = await req("GET", "/super", { cookie: lg.jar });
+  const csp = r.headers.get("content-security-policy") || "";
+  assert.match(csp, /frame-ancestors 'self' https:\/\/ur-team\.com https:\/\/www\.ur-team\.com/);
+  assert.equal(r.headers.get("x-frame-options"), null);
+  const pub = await req("GET", "/login?x=1");
+  assert.match(pub.headers.get("content-security-policy") || "", /ur-team\.com/);
+  const home = await req("GET", "/");
+  assert.match(home.headers.get("content-security-policy") || "", /frame-ancestors 'self';/);
+  assert.equal(home.headers.get("x-frame-options"), "SAMEORIGIN");
+});
