@@ -472,7 +472,7 @@
     // 클릭률 진단: 순위 탓인지 문구 · 연관성 탓인지 (엔진 ctrDiag, 계정의 '순위별 보통 클릭률'과 비교)
     var cdg = R.ctrDiag || {};
     var ctrRow = function (x) {
-      return "<tr><td>" + esc(x.name) + (x.adgroup ? '<span class="ads-sub2">' + esc(x.adgroup) + "</span>" : "") + "</td><td>" + esc(x.rank) + "위</td><td>" +
+      return "<tr><td>" + esc(x.name) + (x.adgroup ? '<span class="ads-sub2">' + esc(x.adgroup) + "</span>" : "") + (x.fix ? '<span class="ads-sub2"><b>' + esc(x.fix) + "</b></span>" : "") + "</td><td>" + esc(x.rank) + "위</td><td>" +
         (Math.round(n(x.ctr) * 1000) / 10) + "%</td><td>" + (Math.round(n(x.exp) * 1000) / 10) + "%</td><td>" + won(x.cost) + "</td></tr>";
     };
     var ctrTable = function (title, hint, rows) {
