@@ -7099,13 +7099,20 @@ export async function superConsole(ctx) {
     dueSoon ? { n: dueSoon, label: "오늘 연락할 영업", tab: "sales" } : null,
     // 광고(네이버 · 구글 · 메타): 자세한 목록은 '모든 매체 한눈에' 맨 위 '오늘 할 일'
     ...(await soft("광고 할 일", async () => {
-      const rows = await (await import("./channelsPage.js")).channelRows(db);
-      const n = (f) => rows.reduce((t, r) => t + f(r), 0);
-      return [
-        [n((r) => r.worse || 0), "광고 나빠진 변경"],
-        [n((r) => r.pending || 0), "광고 승인 대기 제안"],
-        [rows.filter((r) => r.profit != null && r.profit < 0).length, "광고로 손해 보는 곳"],
-      ].filter(([k]) => k > 0).map(([k, label]) => ({ n: k, label, href: "/super/channels" }));
+      // 광고주마다 리포트를 읽어 세므로, 가장 자주 여는 이 화면에서는 10분 동안 셈을 재사용한다(D1 읽기 · 응답 시간).
+      // 정확한 최신 목록은 '모든 매체 한눈에' 가 매번 새로 센다.
+      const KEY = "ads_todo_cache";
+      let cached = null;
+      try { cached = JSON.parse((await D.getSetting(db, KEY)) || "null"); } catch {}
+      let counts = cached && Date.now() - Number(cached.at) < 10 * 60000 && Array.isArray(cached.counts) ? cached.counts : null;
+      if (!counts) {
+        const rows = await (await import("./channelsPage.js")).channelRows(db);
+        const n = (f) => rows.reduce((t, r) => t + f(r), 0);
+        counts = [n((r) => r.worse || 0), n((r) => r.pending || 0), rows.filter((r) => r.profit != null && r.profit < 0).length];
+        await D.setSetting(db, KEY, JSON.stringify({ at: Date.now(), counts })).catch(() => {});
+      }
+      return ["광고 나빠진 변경", "광고 승인 대기 제안", "광고로 손해 보는 곳"]
+        .map((label, i) => ({ n: Number(counts[i]) || 0, label, href: "/super/channels" })).filter((t) => t.n > 0);
     }, [])),
   ].filter(Boolean);
   // 할 일이 없을 때 문장 하나만 회색 바탕에 덩그러니 놓으면 화면이 고장 난 것처럼 보인다

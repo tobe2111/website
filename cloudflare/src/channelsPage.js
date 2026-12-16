@@ -168,6 +168,8 @@ export async function superChannels(ctx) {
   const cost = sum("cost"), sales = sum("sales");
   const losing = rows.filter((r) => r.profit != null && r.profit < 0).length;
   const pending = sum("pending");
+  // 운영사 첫 화면 '할 일' 숫자도 방금 센 값으로 바꿔 둔다 (pages.js 가 10분 동안 재사용)
+  await D.setSetting(db, "ads_todo_cache", JSON.stringify({ at: Date.now(), counts: [sum("worse"), pending, losing] })).catch(() => {});
   const table = rows.length ? `<div class="table-scroll"><table class="ads-table ads-stack ch-table">
     <caption class="sr-only">광고주별 매체 광고비와 광고로 남은 돈</caption>
     <thead><tr><th scope="col">광고주</th><th scope="col">네이버</th><th scope="col">구글</th><th scope="col">메타</th>

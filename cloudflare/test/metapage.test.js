@@ -319,4 +319,12 @@ test("운영사 첫 화면 할 일에 광고 승인 대기가 함께 뜬다", as
   await M.saveReport(env.DB, "5550001", { ...REPORT(), generatedAt: new Date().toISOString() });
   const h = await (await f("/super", { headers: { cookie: jar } })).text();
   assert.match(h, /<a href="\/super\/channels" class="super-todo-item"><b>\d+<\/b><span>광고 승인 대기 제안<\/span>/);
+  // 10분 동안은 센 값을 다시 쓰고, '모든 매체 한눈에' 를 열면 새로 센다
+  const { setSetting } = await import("../src/db.js");
+  await setSetting(env.DB, "ads_todo_cache", JSON.stringify({ at: Date.now(), counts: [0, 77, 0] }));
+  assert.match(await (await f("/super", { headers: { cookie: jar } })).text(), /<b>77<\/b><span>광고 승인 대기 제안/);
+  await f("/super/channels", { headers: { cookie: jar } });
+  assert.doesNotMatch(await (await f("/super", { headers: { cookie: jar } })).text(), /<b>77<\/b>/);
+  await setSetting(env.DB, "ads_todo_cache", JSON.stringify({ at: Date.now() - 11 * 60000, counts: [0, 77, 0] }));
+  assert.doesNotMatch(await (await f("/super", { headers: { cookie: jar } })).text(), /<b>77<\/b>/, "10분 지나면 새로 셈");
 });
