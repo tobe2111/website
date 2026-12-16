@@ -7097,15 +7097,25 @@ export async function superConsole(ctx) {
   const todo = [
     pendCredits.length ? { n: pendCredits.length, label: "충전 승인 대기", tab: "money" } : null,
     dueSoon ? { n: dueSoon, label: "오늘 연락할 영업", tab: "sales" } : null,
+    // 광고(네이버 · 구글 · 메타): 자세한 목록은 '모든 매체 한눈에' 맨 위 '오늘 할 일'
+    ...(await soft("광고 할 일", async () => {
+      const rows = await (await import("./channelsPage.js")).channelRows(db);
+      const n = (f) => rows.reduce((t, r) => t + f(r), 0);
+      return [
+        [n((r) => r.worse || 0), "광고 나빠진 변경"],
+        [n((r) => r.pending || 0), "광고 승인 대기 제안"],
+        [rows.filter((r) => r.profit != null && r.profit < 0).length, "광고로 손해 보는 곳"],
+      ].filter(([k]) => k > 0).map(([k, label]) => ({ n: k, label, href: "/super/channels" }));
+    }, [])),
   ].filter(Boolean);
   // 할 일이 없을 때 문장 하나만 회색 바탕에 덩그러니 놓으면 화면이 고장 난 것처럼 보인다
   // ("404 같다" 는 말을 실제로 들었다). 상인회 콘솔과 같은 안내 카드로 맞춘다,
   // 무엇이 없는지, 그래서 지금 무엇을 하면 되는지까지 한 자리에.
   const todoBar = todo.length
-    ? `<div class="super-todo">${todo.map((t) => `<a href="#s-${t.tab}" class="super-todo-item"><b>${t.n}</b><span>${esc(t.label)}</span></a>`).join("")}</div>`
+    ? `<div class="super-todo">${todo.map((t) => `<a href="${t.href || `#s-${t.tab}`}" class="super-todo-item"><b>${t.n}</b><span>${esc(t.label)}</span></a>`).join("")}</div>`
     : `<p class="all-done"><span class="ad-ico">${EMPTY_ICO.ok}</span>
         <b>지금 처리할 일이 없습니다</b>
-        <span>충전 승인도, 오늘 연락할 영업도 없습니다</span></p>`;
+        <span>충전 승인도, 오늘 연락할 영업도, 광고 승인 대기도 없습니다</span></p>`;
   const TABS = [
     ["home", "고객사"],
     ["sales", "영업", pendingApps.length],

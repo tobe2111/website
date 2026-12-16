@@ -314,3 +314,9 @@ test("토큰으로 볼 수 있는 계정 불러오기: 읽기만 · 이미 등�
   } finally { globalThis.fetch = real; delete env.META_ACCESS_TOKEN; }
   assert.notEqual((await f("/super/meta/discover")).status, 200);
 });
+
+test("운영사 첫 화면 할 일에 광고 승인 대기가 함께 뜬다", async () => {
+  await M.saveReport(env.DB, "5550001", { ...REPORT(), generatedAt: new Date().toISOString() });
+  const h = await (await f("/super", { headers: { cookie: jar } })).text();
+  assert.match(h, /<a href="\/super\/channels" class="super-todo-item"><b>\d+<\/b><span>광고 승인 대기 제안<\/span>/);
+});
