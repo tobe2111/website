@@ -315,6 +315,37 @@ test("토큰으로 볼 수 있는 계정 불러오기: 읽기만 · 이미 등�
   assert.notEqual((await f("/super/meta/discover")).status, 200);
 });
 
+test("메타 연결 확인: 토큰 · 권한 · 계정 접근을 읽기만 해서 한 줄씩", async () => {
+  const none = await (await f("/super/meta/check", { headers: { cookie: jar } })).text();
+  assert.match(none, /메타 토큰이 없습니다/);
+  env.META_ACCESS_TOKEN = "EAAB" + "x".repeat(60);
+  const real = globalThis.fetch; const seen = [];
+  let perms = [{ permission: "ads_management", status: "granted" }];
+  globalThis.fetch = async (u, init = {}) => {
+    const path = new URL(String(u)).pathname; seen.push([init.method, path]);
+    if (path.endsWith("/me")) return new Response(JSON.stringify({ id: "1", name: "시스템 사용자" }), { status: 200 });
+    if (path.endsWith("/me/permissions")) return new Response(JSON.stringify({ data: perms }), { status: 200 });
+    if (path.endsWith("/act_5550001")) return new Response(JSON.stringify({ name: "주간가게", account_status: 3 }), { status: 200 });
+    return new Response(JSON.stringify({ error: { code: 100, message: "no" } }), { status: 400 });
+  };
+  try {
+    const h = await (await f("/super/meta/check", { headers: { cookie: jar } })).text();
+    assert.match(h, /토큰 정상 \(시스템 사용자\)/);
+    assert.match(h, /광고 관리 권한\(ads_management\) 있음/);
+    assert.match(h, /앱 시크릿/);
+    assert.match(h, /결제 문제/);
+    assert.match(h, /확인 필요/);
+    assert.ok(seen.every((x) => x[0] === "GET"), "읽기만");
+    perms = [{ permission: "ads_read", status: "granted" }, { permission: "ads_management", status: "declined" }];
+    const h2 = await (await f("/super/meta/check", { headers: { cookie: jar } })).text();
+    assert.match(h2, /광고 읽기 권한만/);
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { code: 190, message: "expired" } }), { status: 400 });
+    assert.match(await (await f("/super/meta/check", { headers: { cookie: jar } })).text(), /만료/);
+    assert.match(await (await f("/super/meta", { headers: { cookie: jar } })).text(), /href="\/super\/meta\/check"/);
+  } finally { globalThis.fetch = real; delete env.META_ACCESS_TOKEN; }
+  assert.notEqual((await f("/super/meta/check")).status, 200);
+});
+
 test("운영사 첫 화면 할 일에 광고 승인 대기가 함께 뜬다", async () => {
   await M.saveReport(env.DB, "5550001", { ...REPORT(), generatedAt: new Date().toISOString() });
   const h = await (await f("/super", { headers: { cookie: jar } })).text();

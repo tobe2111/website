@@ -161,7 +161,8 @@ export async function superMeta(ctx) {
       ${watch.problems.map((p) => `<p class="ads-small">${esc(p)}</p>`).join("")}</section>` : "";
   const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">메타 연결 <span class="badge ${missing.length ? "badge-muted" : "badge-ok"}">${missing.length ? "토큰 없음" : "토큰 있음"}</span></h2>
     <p class="panel-hint">${missing.length ? `미리보기 · 적용을 쓰려면 <a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 <code>META_ACCESS_TOKEN</code>(시스템 사용자 토큰, ads_management 권한)을 넣어 주세요. 앱 시크릿(<code>META_APP_SECRET</code>)도 넣으면 더 안전합니다.`
-      : "토큰이 있습니다. 메타 앱이 아직 '개발' 단계거나 광고 관리 권한 검수 전이면, 앱을 만든 사람이 관리하는 광고 계정만 바뀝니다."}</p></section>`;
+      : "토큰이 있습니다. 메타 앱이 아직 '개발' 단계거나 광고 관리 권한 검수 전이면, 앱을 만든 사람이 관리하는 광고 계정만 바뀝니다."}</p>
+    ${missing.length ? "" : `<p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/check">연결 확인</a> 토큰 · 권한 · 계정마다 접근이 되는지 읽기만 해서 알려 줍니다.</p>`}</section>`;
   const addPanel = `<details class="panel panel-fold"${accounts.length ? "" : " open"}><summary class="panel-title">메타 계정 추가</summary>
     <p class="panel-hint">광고 관리자 주소의 <b>act=</b> 뒤 숫자(광고 계정 번호)와 마진율만 넣으면, 다음 아침 자동 실행부터 분석해 '적용하면 바뀔 것'을 올립니다. 토큰을 가진 비즈니스가 이 광고 계정에 접근 권한이 있어야 합니다.</p>
     ${missing.length ? "" : `<p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/discover">토큰으로 볼 수 있는 계정 불러오기</a> 번호를 찾아 옮겨 적지 않고 골라서 추가합니다.</p>`}
@@ -258,7 +259,7 @@ async function applyMany(ctx, a, env, report) {
   return back(at, `${n}건 반영했습니다.${fails.length ? ` ${fails.length}건은 멈춤: ${fails[0]}` : ""}`);
 }
 // 토큰으로 볼 수 있는 광고 계정 불러오기: 번호를 옮겨 적다 틀리는 일을 없앤다. 읽기만 하고, 추가는 사람이 고른다.
-const ACCT_STATUS = { 1: "운영 중", 2: "비활성", 3: "결제 문제", 7: "검토 중", 8: "정산 대기", 9: "유예", 100: "닫는 중", 101: "닫힘" };
+const ACCT_STATUS = M.ACCT_STATUS;
 export async function superMetaDiscover(ctx) {
   const env = await envOf(ctx);
   const r = await M.discoverAccounts(env, { fetchImpl: ctx.fetchImpl });
@@ -277,6 +278,18 @@ export async function superMetaDiscover(ctx) {
       <p class="ads-small ads-muted">추가하면 마진율 30% · 부가세 포함 · 매일 분석으로 들어갑니다. 마진율은 추가한 뒤 계정 설정에서 꼭 실제 값으로 고쳐 주세요.${r.more ? " 계정이 많아 앞의 100개만 보여 줍니다." : ""}</p>
       <a class="btn btn-ghost btn-sm" href="${HERE}">돌아가기</a></section></div></div></div></section>`;
   return html(layout({ title: "메타 광고 · 계정 불러오기", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS() }), 200, NOSTORE);
+}
+// 연결 확인: 토큰 · 권한 · 계정 접근을 한 줄씩 (읽기만)
+export async function superMetaCheck(ctx) {
+  const env = await envOf(ctx);
+  const r = await M.checkConnection(env, ctx.db, { fetchImpl: ctx.fetchImpl });
+  const mark = (s) => (!s.ok ? `<span class="badge badge-no">확인 필요</span>` : s.warn ? `<span class="badge badge-muted">참고</span>` : `<span class="badge badge-ok">정상</span>`);
+  const body = `<section class="dash dash-shell ads"><div class="container"><div class="console-grid">${side("meta")}<div class="console-main">
+    <section class="panel"><h2 class="panel-title">메타 연결 확인 <span class="badge ${r.ok ? "badge-ok" : "badge-no"}">${r.ok ? "정상" : "확인 필요"}</span></h2>
+      <ul class="ads-conn">${r.steps.map((s) => `<li>${mark(s)} ${esc(s.text)}</li>`).join("")}</ul>
+      <p class="ads-small ads-muted">읽기만 했습니다. 메타 쪽에서 바뀐 것은 없습니다.</p>
+      <a class="btn btn-ghost btn-sm" href="${HERE}">돌아가기</a></section></div></div></div></section>`;
+  return html(layout({ title: "메타 광고 · 연결 확인", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS() }), 200, NOSTORE);
 }
 // 광고주 주간 요약 메일 미리보기: 월요일에 나갈 메일을 지금 데이터로 그대로 (보내지 않음)
 export async function superMetaWeekly(ctx) {

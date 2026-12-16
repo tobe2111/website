@@ -762,6 +762,8 @@
 .ads .ads-alarm{border-left:4px solid #b91c1c}
 .ads [data-gads-check-out] ul{list-style:none;padding:0;margin:8px 0}
 .ads [data-gads-check-out] li{margin:2px 0}
+.ads .ads-conn{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px}
+.ads .ads-conn li{line-height:1.5}
 .ads .gads-ok{color:#15803d}
 .ads .gads-pick td{vertical-align:middle}
 .ads .gads-bulk{gap:10px;flex-wrap:wrap;margin:6px 0}
