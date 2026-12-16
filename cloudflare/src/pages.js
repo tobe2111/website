@@ -7227,7 +7227,7 @@ export async function superConsole(ctx) {
         ${cronAlive ? cronPanel : ""}
         ${wiredPanel}
         ${usagePanel}
-    <details class="panel ops-guide"><summary class="panel-title">운영 가이드, 도메인·지도 설정 위치</summary>
+    <details class="panel panel-fold ops-guide"><summary class="panel-title">운영 가이드, 도메인·지도 설정 위치</summary>
       <div class="ops-body">
       <h3>네이버 지도 (도메인 바뀔 때마다!)</h3>
       <ol>

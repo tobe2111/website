@@ -3792,6 +3792,9 @@ a.deal-card:hover{border-color:var(--deal);transition:border-color .18s}
 .dash .stack-form label{display:block}
 .dash .stack-form label > input,.dash .stack-form label > select,.dash .stack-form label > textarea{display:block;width:100%;margin-top:8px}
 .dash .stack-form label > small{display:block;margin-top:4px}
+/* 체크 한 줄(label.check)은 위 두 줄에서 빼냅니다: 상자가 폭 전체로 늘어나 글자와 떨어져 보이던 것 */
+.dash .stack-form label.check{display:flex}
+.dash .stack-form label.check > input{display:inline-block;width:auto;margin:0}
 .dash .stack-form label > .tag{display:inline-block;width:auto}
 .dash .stack-form label > .field-help{margin-top:6px}
 
