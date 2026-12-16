@@ -8,6 +8,10 @@ const ITEMS = [
   ["track", "/super/track", "구매 추적 점검"],
 ];
 const ON = ' class="on" aria-current="page"';
+// 도구: 광고 말고 운영사가 매일 여는 화면. 왼쪽 메뉴 맨 아래 한 묶음.
+const TOOLS = [["chat", "/super/chat", "챗봇 상담함"], ["powerlink", "/super/powerlink", "파워링크 광고주"]];
+export const toolLinks = (on = "") => `<span class="side-sep" aria-hidden="true"></span><span class="side-label">도구</span>
+  ${TOOLS.map(([k, href, label]) => `<a href="${href}"${k === on ? ON : ""}>${label}</a>`).join("")}`;
 
 export function adsSide(on) {
   const items = ITEMS.map(([k, href, label]) => `<a href="${href}"${k === on ? ON : ""}>${label}</a>`).join("\n  ");
@@ -16,6 +20,7 @@ export function adsSide(on) {
   <span class="side-sep" aria-hidden="true"></span>
   <span class="side-label">광고</span>
   ${items}
+  ${toolLinks(on)}
   <a href="/ads/tool" class="side-ext" target="_blank" rel="noopener">무료 분석 도구 ↗</a>
   <a href="/ads" class="side-ext" target="_blank" rel="noopener">서비스 소개 ↗</a></nav></aside>`;
 }

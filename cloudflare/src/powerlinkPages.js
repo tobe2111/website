@@ -1,6 +1,7 @@
 // 운영사 화면, 네이버 파워링크 광고주 (powerlink.js). /super/powerlink
 //
 // 앱 공용 스타일(app.css)의 기존 부품(panel · btn · admin-table · kpi · badge)만 쓴다, app.css 에 손대지 않는다.
+import { adsSide } from "./adsNav.js";
 import * as P from "./powerlink.js";
 import * as D from "./db.js";
 import * as G from "./powerlinkSheet.js";
@@ -113,7 +114,8 @@ export async function superPowerlink(ctx) {
   const body = `<section class="dash dash-shell"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">파워링크 광고주</h1>
       <p class="dash-sub">네이버 검색광고(파워링크)를 지금 집행 중인 업체를 키워드별로 매일 모읍니다. 광고비를 쓰는 곳 = 영업 대상입니다</p></div>
-      <div class="dash-head-actions"><a href="/super" class="btn btn-ghost btn-sm">운영사 콘솔</a></div></div>
+</div>
+    <div class="console-grid">${adsSide("powerlink")}<div class="console-main">
     ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
     <div class="kpi-sec"><div class="kpi-grid">
       <div class="kpi"><span class="kpi-k">지금까지 모은 광고주</span><b class="kpi-v">${n.total}</b><span class="kpi-u">곳</span></div>
@@ -137,7 +139,7 @@ export async function superPowerlink(ctx) {
         순위는 시간 · 지역에 따라 바뀌므로 수집한 시각의 모습입니다.
         스마트스토어와 대형 쇼핑몰(쿠팡 · G마켓 · 11번가 · 홈쇼핑 등 ${P.BIG_MALLS.length}곳)은 모으지 않습니다.</p>
     </section>
-  </div></section>`;
+  </div></div></div></section>`;
   return page(ctx, "파워링크 광고주", body);
 }
 
