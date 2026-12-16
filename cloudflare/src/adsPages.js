@@ -8,7 +8,7 @@
 //   남의 서버 스크립트가 돌지 않는다는 것 자체가 장점이기도 하다.
 //
 // 스타일은 app.css 를 고치지 않고 이 화면 전용 public/css/ads.css 를 따로 싣는다.
-import { adsSide } from "./adsNav.js";
+import { adsSide, prepList, prepBadge } from "./adsNav.js";
 import { esc, kstStamp } from "./util.js";
 import { LEAD_TYPES, trackStatus, cleanDone, leadList, markLead, weeklyScore, leadSummary, trackOrigin } from "./adsTrack.js";
 import { layout, assetUrl, flash, ORIGIN } from "./render.js";
@@ -1145,13 +1145,9 @@ export async function superAds(ctx, { issued = "" } = {}) {
     [clients.some((c) => A.isManaged(c)), "AI 관리 켜기", "고객 카드에서 'AI 관리 켜기'를 누르면 매일 아침 분석이 그 고객에게 돕니다."],
     [!!lastRun, "첫 자동 실행", "매일 아침 8시에 저절로 돕니다. 기다리지 않으려면 아래 '지금 실행'을 누릅니다."],
   ];
-  const setupDone = setup.filter((x) => x[0]).length;
-  const setupList = setupDone < setup.length ? `<ol class="ads-prep">${setup.map(([ok, t, how], i) => {
-    const next = !ok && setup.findIndex((x) => !x[0]) === i;
-    return `<li class="${ok ? "is-done" : next ? "is-next" : ""}"><span class="ads-prep-n" aria-hidden="true">${ok ? "✓" : i + 1}</span>
-      <div><b>${t}</b>${ok ? ` <span class="ads-muted ads-small">끝남</span>` : `<span class="ads-small ads-muted">${how}</span>`}</div></li>`; }).join("")}</ol>` : "";
+  const setupList = prepList(setup);
   const keyPanel = `<section class="panel" id="sync">
-    <h2 class="panel-title">자동 실행 <span class="badge ${setupDone === setup.length ? "badge-ok" : "badge-wait"}">${setupDone === setup.length ? "준비 끝" : `준비 ${setupDone}/${setup.length}`}</span></h2>
+    <h2 class="panel-title">자동 실행 ${prepBadge(setup)}</h2>
     <p class="panel-hint">매일 아침 GitHub 자동 실행이 고객 목록과 리포트를 이 사이트에 올립니다.${hasKey ? ` 키 발급 ${esc(stamp(keyAt))}` : ""}${lastRun ? ` · 마지막 실행 <b>${esc(stamp(lastRun))}</b>` : ""}</p>
     ${setupList}
     ${tokenWarn ? `<p class="flash flash-err"><b>${esc(tokenWarn)}</b></p>` : ""}

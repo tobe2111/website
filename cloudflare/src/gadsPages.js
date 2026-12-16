@@ -3,7 +3,7 @@
 // 매일 아침 자동 실행(revate googleads/run.py sync)이 계정마다 분석한 리포트를 올리면, 여기서 '승인 대기' 제안을 본다.
 // 제안 한 줄마다 [미리보기] → 구글의 지금 값과 바뀔 값(전 → 후)을 확인 → [적용] 을 눌러야 구글 광고가 바뀐다.
 // 반영한 것은 '바꾼 기록'에 남고, 구글 값이 그 사이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
-import { adsSide } from "./adsNav.js";
+import { adsSide, prepList, prepBadge } from "./adsNav.js";
 import { esc, kstStamp } from "./util.js";
 import { layout, assetUrl, flash } from "./render.js";
 import { html, json, back } from "./http.js";
@@ -277,8 +277,10 @@ export async function superGads(ctx) {
   let links = null;
   if (accounts.length && !missing.length) links = await G.clientLinks(env).catch(() => null);
   const blocks = [];
+  let anyReport = false;
   for (const a of accounts) {
     const [report, actions] = await Promise.all([G.getReport(db, a.customer_id), G.listActions(db, a.customer_id)]);
+    if (report) anyReport = true;
     const applied = await G.appliedProposalIds(db, a.customer_id, report && report.generatedAt
       ? new Date(Date.parse(report.generatedAt) - 86400000).toISOString() : "");
     blocks.push(`<section class="panel" id="g-${esc(G.digits(a.customer_id))}">
@@ -299,12 +301,16 @@ export async function superGads(ctx) {
     ? `<section class="panel ads-alarm" role="alert"><h2 class="panel-title">확인이 필요합니다 <span class="badge badge-muted">${esc(stamp(watch.at))} 점검</span></h2>
       ${watch.problems.map((p) => `<p class="ads-small">${esc(p)}</p>`).join("")}
       <p class="panel-hint">아래 <b>연결 확인</b>을 누르면 어디가 막혔는지 바로 볼 수 있습니다.</p></section>` : "";
-  const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">구글 연결 <span class="badge ${missing.length ? "badge-muted" : "badge-ok"}">${missing.length ? "열쇠 없음" : "열쇠 있음"}</span></h2>
-    ${missing.length ? `<p class="panel-hint">적용 버튼을 쓰려면 <a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 구글 열쇠를 넣어 주세요: ${missing.map((k) => `<code>${esc(k)}</code>`).join(" ")}.
-      관리자 계정 번호(<code>GOOGLE_ADS_LOGIN_CUSTOMER_ID</code>)도 함께 넣습니다. 개발자 토큰은 구글이 없앤 값이라 비워 둡니다. 받는 방법은 revate 저장소 <code>googleads/README.md</code> 에 있습니다.</p>`
-      : `<p class="panel-hint">열쇠가 있습니다. 구글 클라우드 프로젝트가 아직 <b>테스트</b> 단계면 테스트 계정만 바뀝니다. 실제 계정은 'Explorer' 이상, 광고주 연결 초대는 'Basic' 이상이 필요합니다.</p>`}
+  const prep = [
+    [!missing.length, "구글 열쇠 넣기", `<a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 ${missing.map((k) => `<code>${esc(k)}</code>`).join(" ")} 를 넣습니다. 받는 법은 revate 저장소 <code>googleads/README.md</code>.`],
+    [!!G.digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID), "관리자 계정 번호 넣기", "열쇠 칸에 <code>GOOGLE_ADS_LOGIN_CUSTOMER_ID</code>(관리자 계정 10자리)를 넣으면 연결된 광고주를 골라 추가할 수 있습니다."],
+    [accounts.length > 0, "광고 계정 추가", "아래 '구글 계정 추가'에 고객 ID 와 마진율을 넣습니다."],
+    [anyReport, "첫 분석", "계정을 넣은 다음 날 아침 자동 실행 뒤에 제안이 올라옵니다."],
+  ];
+  const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">구글 연결 ${prepBadge(prep)}</h2>
+    ${prepList(prep) || `<p class="panel-hint">구글 클라우드 프로젝트가 아직 <b>테스트</b> 단계면 테스트 계정만 바뀝니다. 실제 계정은 'Explorer' 이상, 광고주 연결 초대는 'Basic' 이상이 필요합니다.</p>`}
     <div class="ads-row"><button type="button" class="btn btn-ghost btn-sm" data-gads-check>연결 확인</button>
-      <span class="ads-small ads-muted">구글에 로그인해 보고, 관리자 계정에 연결된 광고주 목록을 불러옵니다. 아무것도 바꾸지 않습니다.</span></div>
+      <span class="ads-small ads-muted">로그인과 연결된 광고주 목록을 읽기만 해서 확인</span></div>
     <div data-gads-check-out aria-live="polite"></div>
   </section>`;
   const addPanel = `<details class="panel panel-fold" id="gads-add"${accounts.length ? "" : " open"}><summary class="panel-title">구글 계정 추가</summary>

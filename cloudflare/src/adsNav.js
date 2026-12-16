@@ -19,3 +19,15 @@ export function adsSide(on) {
   <a href="/ads/tool" class="side-ext" target="_blank" rel="noopener">무료 분석 도구 ↗</a>
   <a href="/ads" class="side-ext" target="_blank" rel="noopener">서비스 소개 ↗</a></nav></aside>`;
 }
+
+// 준비 순서: 매체마다 '무엇이 끝났고 다음에 무엇을 하면 되는지'를 같은 모양으로 (빨간 경고 문단 대신).
+// steps: [[끝났나, 제목, 할 일 한 줄(HTML 허용, 부르는 쪽이 이스케이프)], ...]. 다 끝나면 빈 문자열.
+export function prepList(steps) {
+  const done = steps.filter((x) => x[0]).length;
+  if (done === steps.length) return "";
+  const next = steps.findIndex((x) => !x[0]);
+  return `<ol class="ads-prep">${steps.map(([ok, t, how], i) => `<li class="${ok ? "is-done" : i === next ? "is-next" : ""}"><span class="ads-prep-n" aria-hidden="true">${ok ? "✓" : i + 1}</span>
+      <div><b>${t}</b>${ok ? ` <span class="ads-muted ads-small">끝남</span>` : `<span class="ads-small ads-muted">${how}</span>`}</div></li>`).join("")}</ol>`;
+}
+export const prepBadge = (steps) => { const d = steps.filter((x) => x[0]).length;
+  return d === steps.length ? `<span class="badge badge-ok">준비 끝</span>` : `<span class="badge badge-wait">준비 ${d}/${steps.length}</span>`; };
