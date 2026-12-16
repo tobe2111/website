@@ -1679,6 +1679,25 @@ test("투모로우 확장 운영 켜기: 자동 운영이 켜진 투모로우에
   assert.equal(Number((await A.getClient(db, "78002")).autopilot_plus), 0);
 });
 
+test("투모로우 지켜보기 일찍 끝내기: 투모로우만 한 번 목록에 넣고, 새 문구 · 새 키워드가 2주를 기다리지 않음", async () => {
+  const { earlyTomorrow } = await import("../src/adsKick.js");
+  const db = makeEnv().DB;
+  await A.syncClients(db, [{ id: "79001", name: "다른업체" }, { id: "79002", name: "투모로우" }]);
+  await D.run(db, "UPDATE ads_clients SET autopilot=1 WHERE customer_id IN ('79001','79002')");
+  assert.equal(await earlyTomorrow(db), 1);
+  assert.deepEqual(JSON.parse(await D.getSetting(db, A.WARM_EARLY_KEY)), ["79002"]);
+  assert.equal(await earlyTomorrow(db), 0);                                         // 한 번만
+  // 지켜보기 중인 다른 업체는 새 문구를 쉬고, 투모로우는 그 단계를 지남
+  await D.run(db, "UPDATE ads_clients SET autopilot_plus=1, margin_unknown=1, margin_confirmed=1, autopilot_on_at=? WHERE customer_id IN ('79001','79002')", A.kstToday ? A.kstToday() : new Date().toISOString().slice(0, 10));
+  const rep = { ...REPORT, mode: "efficiency", generatedAt: new Date().toISOString(), items: [] };
+  for (const id of ["79001", "79002"]) await A.saveReport(db, id, rep, JSON.stringify(rep));
+  const env2 = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" };
+  const other = await A.autopilotRun(env2, db, await A.getClient(db, "79001"), "copy", { fetchImpl: async () => ({ ok: true, status: 200, json: async () => [] }) });
+  const tm = await A.autopilotRun(env2, db, await A.getClient(db, "79002"), "copy", { fetchImpl: async () => ({ ok: true, status: 200, json: async () => [] }) });
+  assert.match(String(other.skipped || ""), /손해 줄이기만/);
+  assert.doesNotMatch(String(tm.skipped || ""), /손해 줄이기만/);
+});
+
 test("자동 운영은 투모로우만: 12-05 밤 모든 고객을 자동으로 켰던 것을 한 번 되돌림 (투모로우 · 원래 켜져 있던 고객은 그대로)", async () => {
   const { revertAutoAll } = await import("../src/adsKick.js");
   const db = makeEnv().DB;

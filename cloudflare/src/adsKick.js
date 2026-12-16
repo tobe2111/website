@@ -10,7 +10,7 @@
 import * as D from "./db.js";
 import { esc } from "./util.js";
 import { withStoredKeys } from "./keys.js";
-import { RUN_REQ_KEY, SEND_LAST_KEY } from "./ads.js";
+import { RUN_REQ_KEY, SEND_LAST_KEY, WARM_EARLY_KEY } from "./ads.js";
 
 export const ADS_REPO = "tobe2111/revate";
 export const KICK_KEY = "ads_kick_state";
@@ -110,10 +110,27 @@ export async function plusOnTomorrow(db) {
   return (r.meta && r.meta.changes) || 0;
 }
 
+// 한 번만: 투모로우는 지켜보기 2주를 기다리지 않고 바로 확장 운영(새 문구 · 새 키워드) 시작 (12-16 사용자 결정).
+// 광고비를 늘리는 규칙은 그대로라, 전환 추적이 없는 동안은 줄인 광고비만큼만 옮기고 총액은 늘지 않음
+export const EARLY_TOMORROW_KEY = "ads_warm_early_tomorrow_v1";
+export async function earlyTomorrow(db) {
+  if ((await D.getSetting(db, EARLY_TOMORROW_KEY)) === "1") return 0;
+  const rows = await D.all(db, `SELECT customer_id FROM ads_clients WHERE autopilot=1
+      AND (name LIKE '%투모로우%' OR naver_name LIKE '%투모로우%' OR login_id LIKE '%tomorrow%')`).catch(() => null);
+  if (!rows) return 0;
+  let list = [];
+  try { list = JSON.parse((await D.getSetting(db, WARM_EARLY_KEY)) || "[]") || []; } catch {}
+  const add = rows.map((r) => String(r.customer_id)).filter((id) => !list.includes(id));
+  await D.setSetting(db, WARM_EARLY_KEY, JSON.stringify([...list, ...add]));
+  await D.setSetting(db, EARLY_TOMORROW_KEY, "1");
+  return add.length;
+}
+
 export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
   const db = env.DB;
   await revertAutoAll(db).catch(() => 0);
   await plusOnTomorrow(db).catch(() => 0);
+  await earlyTomorrow(db).catch(() => 0);
   const keys = await withStoredKeys(env, db, db);
   const token = String(keys.GITHUB_ACTIONS_TOKEN || "").trim();
   if (!token) return { skipped: "no-token" };

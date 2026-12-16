@@ -1414,6 +1414,7 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
 }
 
 // ---------- 자동 운영이 쉬는 때 ----------
+export const WARM_EARLY_KEY = "ads_warm_early";   // 지켜보기(켠 뒤 손해 줄이기만)를 일찍 끝낸 고객번호 목록 (JSON 배열)
 export const AUTOPILOT_WARMUP_DAYS = 14;
 // 전환 추적이 있는 계정은 1주, 시뮬레이션(2개 시장 × 100개 · 계절 · 급증 포함): 2주 → 1주로 줄이면 8주 이익 548만 → 551만 · 259만 → 264만.
 // 지켜보기가 길면 그동안 잘 되는 키워드를 못 키워 손해(과보호). 추적 없는 계정은 매출을 몰라 2주 그대로 (같은 실험에서 1주가 더 나빴음)
@@ -1675,7 +1676,12 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   const report = await attachControls(db, client.customer_id, await getReport(db, client.customer_id));
   if (!report) return { ok: true, skipped: "리포트 없음", done: [] };
   const wd = warmupDays(report);     // 추적 있는 계정 7일 · 없는 계정 14일
-  const warm = !client.autopilot_on_at || dayNum(today) - dayNum(client.autopilot_on_at) < wd;
+  // 운영사가 '지켜보기를 일찍 끝냄'으로 정한 고객 (12-16 사용자 결정: 투모로우는 바로 확장 운영). 광고비 한도 규칙은 그대로
+  // (전환 추적이 없는 계정은 이번 주 줄인 광고비만큼만 옮기고, 예산은 흑자일 때만 올림)
+  let early = [];
+  try { early = JSON.parse((await D.getSetting(db, WARM_EARLY_KEY)) || "[]") || []; } catch {}
+  const warm = !(Array.isArray(early) && early.includes(String(client.customer_id)))
+    && (!client.autopilot_on_at || dayNum(today) - dayNum(client.autopilot_on_at) < wd);
   if (warm && WARM_SKIP_TASKS.includes(task))
     return { ok: true, skipped: `켠 뒤 ${wd}일은 손해 줄이기만, 새 키워드 · 새 문구는 그 뒤부터`, done: [] };
   // 마진율을 모르는 고객은 '기준선으로 판단한 리포트'로만 움직임, 기준선이 막 잡힌 날의 리포트는 기본 마진(25%)으로 판단한 것이라 다음 실행부터
