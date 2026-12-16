@@ -919,8 +919,8 @@ body.drawer-open{overflow:hidden}
     <div id="snsRows"></div>
   </div>
   <div class="card" id="nlCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">알림 신청한 손님</h2><span class="row" style="gap:6px"><select id="nlF" aria-label="보기"><option value="wait">아직 안 보낸 분</option><option value="all">모두</option></select><button class="btn sm" type="button" id="nlCsv">CSV 내려받기</button></span></div>
-    <p class="muted" style="margin:6px 0 10px">상품 페이지의 '출시 알림 받기', '재입고 알림 받기'로 신청한 분이에요. 모두 신청서에서 알림 동의를 했어요. 판매를 켜거나 재고를 채우면 저절로 한 번 알려 드려요. 알림 말고 다른 광고에는 쓰지 않아요.</p>
-    <div style="overflow:auto;max-height:360px"><table class="tbl"><thead><tr><th>신청한 날</th><th>상품</th><th>종류</th><th>이름</th><th>휴대폰</th><th>보냄</th></tr></thead><tbody id="nlRows"></tbody></table></div></div>
+    <p class="muted" style="margin:6px 0 10px">상품 페이지의 '출시 알림 받기', '재입고 알림 받기'로 신청한 분이에요. 해외 손님도 이메일, 해외 번호, 주소로 신청할 수 있어요. 모두 신청서에서 개인정보 수집 동의를 했어요. 판매를 켜거나 재고를 채우면 저절로 한 번 알려 드려요(한국 휴대폰은 문자, 그 밖에는 메일. 메일은 RESEND_API_KEY, MAIL_FROM 이 있어야 가요). 알림 말고 다른 광고에는 쓰지 않아요.</p>
+    <div style="overflow:auto;max-height:360px"><table class="tbl"><thead><tr><th>신청한 날</th><th>상품</th><th>종류</th><th>이름</th><th>연락처</th><th>나라, 주소</th><th>보냄</th></tr></thead><tbody id="nlRows"></tbody></table></div></div>
   <div class="card" id="cuCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">단골 손님</h2>
     <div class="row"><label class="chk"><input type="checkbox" id="cuTwo" checked> 두 번 이상 산 손님만</label><button class="btn sm" type="button" id="cuCopy">소식 받기 동의한 번호 복사</button></div></div>
     <p class="muted">결제한 주문을 주문하신 분 휴대폰 번호로 묶었습니다. 주문서의 '새 상품, 할인 소식을 문자로 받을래요'에 체크한 손님만 '동의'로 보이고, 광고 문자는 <b>동의한 번호에만</b> 보낼 수 있습니다.
@@ -1953,10 +1953,10 @@ const SHC = { cj: "CJ대한통운", epost: "우체국택배", hanjin: "한진택
 function nlRows() { const all = (SH && SH.notifyList) || [], f = $("#nlF").value; return all.filter((x) => f === "all" || !x.sent); }
 function nlName(sku) { const p = ((SH && SH.products) || []).find((q) => q.sku === sku); return p ? p.name : sku; }
 function nlDraw() { const rows = nlRows(), d = (t) => t ? new Date(t + 9 * 3600e3).toISOString().slice(0, 10) : "";
-  $("#nlRows").innerHTML = rows.length ? rows.map((x) => `<tr><td>${d(x.at)}</td><td>${esc(nlName(x.sku))}<br><span class="muted">${esc(x.sku)}</span></td><td>${esc(x.kind)}</td><td>${esc(x.name)}</td><td>${esc(x.phone)}</td><td>${x.sent ? d(x.sent) : "아직"}</td></tr>`).join("") : `<tr><td colspan="6" class="muted">아직 신청한 분이 없어요.</td></tr>`; }
+  $("#nlRows").innerHTML = rows.length ? rows.map((x) => `<tr><td>${d(x.at)}</td><td>${esc(nlName(x.sku))}<br><span class="muted">${esc(x.sku)}</span></td><td>${esc(x.kind)}${x.lang === "en" ? '<br><span class="muted">영어</span>' : ""}</td><td>${esc(x.name)}</td><td>${esc(x.phone)}${x.phone && x.email ? "<br>" : ""}${esc(x.email || "")}</td><td>${esc(x.country || "")}${x.addr || x.zip ? `<br><span class="muted">${esc([x.addr, x.zip].filter(Boolean).join(" "))}</span>` : ""}</td><td>${x.sent ? d(x.sent) : "아직"}</td></tr>`).join("") : `<tr><td colspan="7" class="muted">아직 신청한 분이 없어요.</td></tr>`; }
 $("#nlF").addEventListener("change", nlDraw);
 $("#nlCsv").addEventListener("click", () => { const rows = nlRows(), q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`, d = (t) => t ? new Date(t + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : "";
-  const csv = "\ufeff" + [["신청한 때", "상품", "SKU", "종류", "이름", "휴대폰", "보낸 때"], ...rows.map((x) => [d(x.at), nlName(x.sku), x.sku, x.kind, x.name, x.phone, d(x.sent)])].map((r) => r.map(q).join(",")).join("\r\n");
+  const csv = "\ufeff" + [["신청한 때", "상품", "SKU", "종류", "이름", "휴대폰", "이메일", "나라", "주소", "우편번호", "언어", "보낸 때"], ...rows.map((x) => [d(x.at), nlName(x.sku), x.sku, x.kind, x.name, x.phone, x.email, x.country, x.addr, x.zip, x.lang === "en" ? "영어" : "한국어", d(x.sent)])].map((r) => r.map(q).join(",")).join("\r\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "알림신청-" + new Date().toISOString().slice(0, 10) + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
 async function shop() { if (!ME.owner) return; const r = await fetch("/api/admin/shop", { credentials: "same-origin" }); if (!r.ok) return; SH = await r.json();
   if (!ARC) { try { const a = await (await fetch("/api/admin/archive", { credentials: "same-origin" })).json(); ARC = a.data || {}; } catch { ARC = {}; } }

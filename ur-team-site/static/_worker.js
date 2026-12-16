@@ -1068,7 +1068,7 @@ function is3dLead(L) {
   if (L.file && /\.(stl|step|stp|iges|igs|3mf|obj|glb|gltf|ply|amf|zip)$/i.test(L.file.name || "")) return true;
   return /\/3d-|3D ?프린팅|3D ?출력|3D ?모델링|STL|STEP|IGES|필라멘트|레진/i.test((L.page || "") + " " + (L.message || ""));
 }
-const LEAD_KEYS = ["name", "phone", "email", "message", "budget", "funnel", "utm_source", "utm_medium", "utm_campaign", "referrer", "page", "lang", "ab"];
+const LEAD_KEYS = ["name", "phone", "email", "message", "budget", "funnel", "utm_source", "utm_medium", "utm_campaign", "referrer", "page", "lang", "ab", "country", "addr1", "addr2", "city", "state", "zip"]; // country 부터는 쇼핑몰 출시 알림(해외 손님 포함)
 const rid = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => NONCE_CH[b % 62]).join("");
 const lhits = new Map();
 // 새 문의 · 결제가 생기면 사장님 휴대폰으로 짧게 알린다. 열쇠가 없으면 조용히 건너뛴다(사이트 동작에 영향 없음).
@@ -1263,6 +1263,14 @@ async function leadIn(req, env) {
   const lead = { status: "new", at: now, notes: "" };
   for (const k of LEAD_KEYS) { const v = String(f.get(k) || "").trim(); if (v) lead[k] = v.slice(0, k === "message" ? 4000 : 300); }
   if (!lead.name && !lead.phone && !lead.email) return new Response(null, { status: 400 });
+  if (lead.funnel === "shop-notify") { // 출시 · 재입고 알림: 이메일이나 휴대폰 하나는 있어야 하고, 개인정보 동의를 받아야 한다
+    if (lead.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email)) delete lead.email;
+    if (lead.phone && lead.phone.replace(/\D/g, "").length < 8) delete lead.phone;
+    if (!lead.email && !lead.phone) return new Response(null, { status: 400 });
+    if (String(f.get("agree") || "") !== "1") return new Response(null, { status: 400 });
+    lead.agreeAt = now; if (lead.country && !/^[A-Z]{2}$/.test(lead.country)) delete lead.country;
+    if (lead.lang && lead.lang !== "en") delete lead.lang;
+  }
   lead.no = await leadNo(kv, now);
   const id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
   const file = f.get("attachment");
@@ -4106,17 +4114,31 @@ const SHOP_RE = "[쇼핑몰 재입고 알림]";
 async function shopLaunch(env, kv, sku, l, kind = "open") {
   const brandKo = SHOP_BRAND[l.b] || "", out = { sent: 0, fail: 0, off: 0, kind }, now = Date.now(), re = kind === "restock";
   for (const lead of await listJson(kv, "lead:", 3000)) {
-    if (lead.funnel !== "shop-notify" || lead.launchedAt || !lead.phone) continue;
+    if (lead.funnel !== "shop-notify" || lead.launchedAt || !(lead.phone || lead.email)) continue;
     const m = String(lead.message || ""); if (m.startsWith(SHOP_RE) !== re) continue;
-    const mine = m.includes(`(${sku})`), whole = !re && !/\([\w-]+\)\s*$/.test(m) && m.includes(brandKo) && m.includes("전체");
+    const mine = m.includes(`(${sku})`), whole = !re && !/\([\w-]+\)\s*$/.test(m) && m.includes("전체") && (m.includes(brandKo) || m.includes("쇼핑몰 전체"));
     if (!mine && !whole) continue;
-    const how = await shopSend(env, kv, kind, lead.phone, { 브랜드: brandKo, 이름: lead.name || "고객", 상품: mine ? l.n : brandKo + " 상품", 링크: `https://${SHOP_HOST}/${l.b}/${mine ? l.s + "/" : ""}` }).catch(() => "fail");
+    const link = `https://${SHOP_HOST}/${l.b}/${mine ? l.s + "/" : ""}`, kr = krMobile(lead.phone);
+    let how = kr ? await shopSend(env, kv, kind, kr, { 브랜드: brandKo, 이름: lead.name || "고객", 상품: mine ? l.n : brandKo + " 상품", 링크: link }).catch(() => "fail") : "off";
+    if ((how === "off" || how === "fail") && lead.email) { const r = await notifyMail(env, lead, re, mine ? l.n : brandKo + " 상품", l.b, link); if (r !== "off" || how === "off") how = r; } // 해외 번호 · 이메일만 남긴 분은 메일로
     if (how === "off") { out.off++; continue; }
     if (how === "fail") { out.fail++; continue; }
-    const { id, ...rest } = lead; rest.launchedAt = now; rest.notes = ((rest.notes || "") + `\n[${new Date(now + 9 * 3600e3).toISOString().slice(0, 10)}] ${re ? "재입고" : "출시"} 알림 보냄 (${how === "kakao" ? "알림톡" : "문자"}): ${l.n}`).trim().slice(-2000);
+    const { id, ...rest } = lead; rest.launchedAt = now; rest.notes = ((rest.notes || "") + `\n[${new Date(now + 9 * 3600e3).toISOString().slice(0, 10)}] ${re ? "재입고" : "출시"} 알림 보냄 (${how === "kakao" ? "알림톡" : how === "mail" ? "메일" : "문자"}): ${l.n}`).trim().slice(-2000);
     await kv.put("lead:" + id, JSON.stringify(rest), { expirationTtl: LEAD_TTL }); out.sent++;
   }
   return out;
+}
+// 한국 휴대폰이면 010… 꼴로 (+82 10…도), 아니면 "" → 문자 · 알림톡은 한국 번호에만 간다
+function krMobile(p) { let d = String(p || "").replace(/\D/g, ""); if (/^8210\d{7,8}$/.test(d) || /^821[16789]\d{7,8}$/.test(d)) d = "0" + d.slice(2); return /^01\d{8,9}$/.test(d) ? d : ""; }
+// 출시 · 재입고 알림 메일 (해외 손님은 영어). RESEND_API_KEY 와 보내는 주소 MAIL_FROM 이 있어야 보낸다 → "mail" | "fail" | "off"
+async function notifyMail(env, lead, re, prod, brand, link) {
+  const to = String(lead.email || "").trim(); if (!to || !env.RESEND_API_KEY || !env.MAIL_FROM) return "off";
+  const en = lead.lang === "en" || (lead.country && lead.country !== "KR"), bn = { adeuk: "ADEUK", ondeung: "ONDEUNG" }[brand] || "UR TEAM";
+  const subject = en ? (re ? `[${bn}] Back in stock` : `[${bn}] Now on sale`) : (re ? `[${SHOP_BRAND[brand] || "유어팀"}] 다시 들어왔어요` : `[${SHOP_BRAND[brand] || "유어팀"}] 판매를 시작했어요`);
+  const body = en ? `<p>Hi ${hEsc(lead.name || "there")},</p><p>${re ? "Good news: it is back in stock." : "Good news: it is now on sale."}<br><b>${hEsc(prod)}</b></p><p><a href="${hEsc(link)}">See it in the shop</a></p><p style="color:#777;font-size:13px">You asked us for this one-time alert. ADEUK and ONDEUNG by UR TEAM, Seoul, Korea.</p>`
+    : `<p>${hEsc(lead.name || "고객")}님, 신청하신 알림이에요.</p><p>${re ? "다시 들어왔어요." : "판매를 시작했어요."}<br><b>${hEsc(prod)}</b></p><p><a href="${hEsc(link)}">쇼핑몰에서 보기</a></p><p style="color:#777;font-size:13px">신청하신 한 번만 보내는 알림이에요. 유어팀(아득과 온등)</p>`;
+  const r = await mailSend(env, subject, `<div style="font:15px/1.7 system-ui,sans-serif;max-width:560px;color:#222">${body}</div>`, to).catch(() => null);
+  return r && r.ok ? "mail" : "fail";
 }
 async function shopOrderSet(env, kv, id, b) { // 관리자가 주문 한 건의 상태 · 송장 · 메모를 바꾼다 (한 건 저장 · 한꺼번에 넣기가 같이 쓴다)
   const o = /^[\w-]{3,60}$/.test(id) && (await kv.get("shop:o:" + id, "json"));
@@ -4260,8 +4282,8 @@ async function shopAdmin(req, env, kv, url) {
   const orders = (await listJson(kv, "shop:o:", 500)).map(({ tok, ...o }) => ({ ...o, trkLabel: o.trk ? TRK_ST[o.trk.code] || (o.trk.ev.length ? "" : "아직 택배사 기록 없음") : "" })); // 손님용 열쇠(tok)는 관리자 화면에도 내보내지 않는다
   const reviews = (await listJson(kv, "shop:r:", 300)).map((r) => ({ key: "shop:r:" + r.id, sku: r.id.split(":")[0], order: r.id.split(":")[1], s: r.s, t: r.t, n: r.n, at: r.at, hide: !!r.hide, ph: r.ph || [] })).sort((a, b) => b.at - a.at);
   const wait = {}, nlist = []; for (const l of await listJson(kv, "lead:", 800)) { if (l.funnel !== "shop-notify") continue;
-    { const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/), re = String(l.message || "").startsWith(SHOP_RE); nlist.push({ id: l.id, at: l.at, name: l.name || "", phone: l.phone || "", sku: m ? m[1] : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체", kind: re ? "재입고" : "출시", sent: l.launchedAt || l.restockAt || 0 }); }
-    if (l.launchedAt) continue; const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/); const k = (String(l.message || "").startsWith(SHOP_RE) ? "re:" : "") + (m ? m[1] : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체"); wait[k] = (wait[k] || 0) + 1; }
+    { const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/), re = String(l.message || "").startsWith(SHOP_RE); nlist.push({ id: l.id, at: l.at, name: l.name || "", phone: l.phone || "", email: l.email || "", country: l.country || "", lang: l.lang || "", addr: [l.addr1, l.addr2, l.city, l.state].filter(Boolean).join(", "), zip: l.zip || "", sku: m ? m[1] : /쇼핑몰 전체/.test(l.message || "") ? "쇼핑몰 전체" : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체", kind: re ? "재입고" : "출시", sent: l.launchedAt || l.restockAt || 0 }); }
+    if (l.launchedAt) continue; const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/); const k = (String(l.message || "").startsWith(SHOP_RE) ? "re:" : "") + (m ? m[1] : /쇼핑몰 전체/.test(l.message || "") ? "쇼핑몰 전체" : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체"); wait[k] = (wait[k] || 0) + 1; }
   return J({ kv: true, linked: true, gmc: await gmcView(env, kv).catch(() => null), banners: (await kv.get("shop:banner", "json")) || [], colors: ADEUK_COLORS.map(({ k, n }) => ({ k, n })), colorst: (await kv.get("shop:colorst", "json")) || {}, cfee: (await kv.get("shop:cfee", "json")) || {}, sender: (await kv.get("shop:sender", "json")) || {}, reviews, notifyWait: wait, notifyList: nlist.sort((a, b) => b.at - a.at).slice(0, 500), coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), jq: Object.fromEntries((await listJson(kv, "jlc:q:", 60)).map(({ id, ...q }) => [id, q])), osms: alertCfg(env).sms, sms: custSmsOn(env), smsVia: sensSmsOn(env) ? "SENS" : aligoOn(env) ? "알리고" : "", tg: alertCfg(env).tg, kakao: kakaoOn(env), kakaoVia: sensKakaoOn(env) ? "SENS" : kakaoOn(env) ? "알리고" : "", trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, sns: await snsList(env, kv).catch(() => ({ rows: [], tok: {} })), kitcost: await kv.get("shop:kitcost", "json"), costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)),
     sets: (await kv.get("shop:set", "json")) || {}, seenAt: +((await kv.get("shop:seen")) || 0), autoAt: +((await kv.get("shop:autoAt")) || 0), ptime: (await kv.get("shop:ptime", "json")) || {}, fail: (await kv.get("shop:fail:" + kday(Date.now()), "json")) || null });
 }

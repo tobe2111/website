@@ -201,6 +201,13 @@ p { text-wrap: pretty; }
 .nt__msg { margin: 0; font-size: 14px; font-weight: 600; color: var(--acc); min-height: 1em; }
 .nt-sec { padding-top: 24px; padding-bottom: 96px; max-width: 720px; }
 @media (max-width: 480px) { .nt__row { grid-template-columns: 1fr; } }
+.nt__top { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; }
+.nt__lang { flex: none; font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--mut); cursor: pointer; }
+.nt__lang:hover, .nt__lang:focus-visible { color: var(--acc); border-color: var(--acc); }
+.nt__hint { margin: -4px 0 0; font-size: 13px; color: var(--mut); }
+.nt__more summary { cursor: pointer; font-size: 14px; color: var(--mut); }
+.nt__more[open] { display: grid; gap: 8px; }
+.nt__more[open] summary { margin-bottom: 4px; }
 
 /* 아득 상세: 큰 사진 · 표본 이름표 · 놓인 모습 */
 .story__wide { margin: 0; }

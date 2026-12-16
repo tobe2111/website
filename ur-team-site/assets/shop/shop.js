@@ -72,8 +72,10 @@
   function restockForm(bx) { // 품절 상품: '출시 알림' 칸을 '재입고 알림'으로 바꿔 보인다 (재고를 채우면 서버가 저절로 알린다)
     var f = $("[data-notify]", bx); if (!f) return;
     bx.classList.add("bx--re"); f.setAttribute("data-re", "1");
-    $(".nt__h b", f).textContent = "재입고 알림 받기"; $(".nt__h span", f).textContent = "다시 만들어지면 문자로 바로 알려 드릴게요.";
-    f.message.value = f.message.value.replace("[쇼핑몰 출시 알림]", "[쇼핑몰 재입고 알림]");
+    var b = $(".nt__h b", f), sp = $(".nt__h span", f);
+    b.setAttribute("data-nko", "재입고 알림 받기"); b.setAttribute("data-nen", "Get a restock alert");
+    sp.setAttribute("data-nko", "다시 만들어지면 바로 알려 드릴게요."); sp.setAttribute("data-nen", "We will let you know as soon as it is back.");
+    f.message.value = f.message.value.replace("[쇼핑몰 출시 알림]", "[쇼핑몰 재입고 알림]"); ntLang(f, ntEn());
   }
   function buyBox(bx, d) {
     var sku = bx.getAttribute("data-buy"), x = d.p[sku], cfg = d.cfg || {};
@@ -151,15 +153,33 @@
     });
   });
 
-  // ── 출시 알림 신청 → 관리자 문의함 ──
+  // ── 출시 알림 신청 → 관리자 문의함 (해외 손님도: 이메일이나 휴대폰 하나면 된다, 영어 문구는 data-nen) ──
+  function ntEn() { try { var v = localStorage.getItem("ur-shop-lang"); if (v) return v === "en"; } catch (e) {} return !/^ko\b/i.test(navigator.language || "ko"); }
+  function ntLang(f, en) {
+    $$("[data-nen]", f).forEach(function (el) { if (!el.hasAttribute("data-nko")) el.setAttribute("data-nko", el.innerHTML); el.innerHTML = en ? el.getAttribute("data-nen") : el.getAttribute("data-nko"); });
+    $$("[data-nen-ph]", f).forEach(function (el) { if (!el.hasAttribute("data-nko-ph")) el.setAttribute("data-nko-ph", el.placeholder || ""); el.placeholder = en ? el.getAttribute("data-nen-ph") : el.getAttribute("data-nko-ph"); });
+    f.elements.lang.value = en ? "en" : ""; f.setAttribute("lang", en ? "en" : "ko");
+    var t = $("[data-ntlang]", f); if (t) { t.textContent = en ? "한국어" : "English"; t.setAttribute("lang", en ? "ko" : "en"); }
+    if (en && f.country.value === "KR" && !f.getAttribute("data-cc")) f.country.value = "US"; // 영어로 보는 분은 대개 해외 (직접 고르면 그대로 둔다)
+    if (!en && !f.getAttribute("data-cc")) f.country.value = "KR";
+  }
   $$("[data-notify]").forEach(function (f) {
+    ntLang(f, ntEn());
+    f.country.addEventListener("change", function () { f.setAttribute("data-cc", "1"); });
+    var t = $("[data-ntlang]", f); if (t) t.addEventListener("click", function () { var en = f.elements.lang.value !== "en"; try { localStorage.setItem("ur-shop-lang", en ? "en" : "ko"); } catch (e) {} $$("[data-notify]").forEach(function (g) { ntLang(g, en); }); });
     f.addEventListener("submit", function (e) {
       e.preventDefault();
-      var m = $(".nt__msg", f), fd = new FormData(f), btn = $("button", f);
-      fd.append("page", location.pathname); btn.disabled = true; m.textContent = "보내는 중…";
+      var en = f.elements.lang.value === "en", m = $(".nt__msg", f), btn = $("button[type=submit],button:not([type])", f);
+      if (!f.email.value.trim() && f.phone.value.replace(/\D/g, "").length < 8) { m.textContent = en ? "Please enter your email or phone number." : "이메일이나 휴대폰 번호 중 하나를 넣어 주세요."; (f.email.value ? f.phone : f.email).focus(); return; }
+      if (f.pick) f.message.value = "[쇼핑몰 출시 알림] " + f.pick.value;
+      var fd = new FormData(f); fd.delete("pick");
+      fd.append("page", location.pathname); btn.disabled = true; m.textContent = en ? "Sending..." : "보내는 중…";
       fetch("/api/lead", { method: "POST", body: fd }).then(function (r) {
-        if (!r.ok) throw 0; m.textContent = f.getAttribute("data-re") ? "신청했어요. 다시 들어오면 문자로 알려 드릴게요." : "신청했어요. 판매를 여는 날 문자로 알려 드릴게요."; var keep = f.message.value; f.reset(); f.message.value = keep;
-      }).catch(function () { m.textContent = "보내지 못했어요. 잠시 뒤 다시 시도해 주세요."; }).then(function () { btn.disabled = false; });
+        if (!r.ok) throw 0;
+        var re = f.getAttribute("data-re");
+        m.textContent = en ? (re ? "You're on the list. We'll let you know when it's back." : "You're on the list. We'll let you know the day it goes on sale.") : (re ? "신청했어요. 다시 들어오면 알려 드릴게요." : "신청했어요. 판매를 여는 날 알려 드릴게요.");
+        var keep = f.message.value, cc = f.country.value, lg = f.elements.lang.value; f.reset(); f.message.value = keep; f.country.value = cc; f.elements.lang.value = lg;
+      }).catch(function () { m.textContent = en ? "Something went wrong. Please try again in a moment." : "보내지 못했어요. 잠시 뒤 다시 시도해 주세요."; }).then(function () { btn.disabled = false; });
     });
   });
 
