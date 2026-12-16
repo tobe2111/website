@@ -128,6 +128,42 @@ export async function discoverAccounts(env, opts = {}) {
     status: Number(a.account_status) || 0, currency: str(a.currency).slice(0, 5) })).filter((a) => a.id);
   return { accounts, more: !!(j.paging && j.paging.next) };
 }
+// 연결 확인: 열쇠를 넣은 뒤 어디서 막혔는지 한 줄씩 (읽기만, 바꾸는 요청 없음)
+export const ACCT_STATUS = { 1: "운영 중", 2: "비활성", 3: "결제 문제", 7: "검토 중", 8: "정산 대기", 9: "유예", 100: "닫는 중", 101: "닫힘" };
+const CHECK_MAX = 20;
+export async function checkConnection(env, db, opts = {}, now = Date.now()) {
+  const steps = [];
+  const fail = (text) => { steps.push({ ok: false, text }); return { ok: false, steps }; };
+  if (missingKeys(env).length) return fail("메타 토큰이 없습니다. 운영사 콘솔 → 설정 · 보안 → 열쇠 칸에 META_ACCESS_TOKEN 을 넣어 주세요.");
+  try {
+    const me = await graph(env, "GET", "me", { fields: "id,name" }, opts);
+    steps.push({ ok: true, text: `토큰 정상${me.name ? ` (${str(me.name).slice(0, 60)})` : ""}` });
+  } catch (e) { return fail(`토큰으로 메타에 들어가지 못했습니다: ${hintOf(e)}`); }
+  if (!str(env.META_APP_SECRET)) steps.push({ ok: true, warn: true, text: "앱 시크릿(META_APP_SECRET)이 없습니다. 없어도 되지만 넣으면 토큰이 새도 남이 쓰기 어려워집니다." });
+  try {
+    const j = await graph(env, "GET", "me/permissions", {}, opts);
+    const granted = new Set((Array.isArray(j.data) ? j.data : []).filter((x) => x && x.status === "granted").map((x) => str(x.permission)));
+    if (granted.has("ads_management")) steps.push({ ok: true, text: "광고 관리 권한(ads_management) 있음: 미리보기 · 적용 · 되돌리기를 쓸 수 있습니다." });
+    else if (granted.has("ads_read")) steps.push({ ok: false, text: "광고 읽기 권한만 있습니다. 분석은 되지만 적용은 안 됩니다. 토큰을 만들 때 ads_management 를 체크해 주세요." });
+    else steps.push({ ok: false, text: "광고 권한이 없습니다. 토큰을 만들 때 ads_management · ads_read 를 체크해 주세요." });
+  } catch (e) { steps.push({ ok: true, warn: true, text: `권한 목록은 읽지 못했습니다 (시스템 사용자 토큰은 그럴 수 있음): ${hintOf(e)}` }); }
+  const accounts = (await listAccounts(db)).filter((a) => a.managed);
+  if (!accounts.length) steps.push({ ok: true, warn: true, text: "분석 중인 메타 계정이 아직 없습니다. '토큰으로 볼 수 있는 계정 불러오기'로 추가해 주세요." });
+  for (const a of accounts.slice(0, CHECK_MAX)) {
+    const name = a.name || `act_${a.account_id}`;
+    try {
+      const x = await graph(env, "GET", `act_${a.account_id}`, { fields: "name,account_status" }, opts);
+      const st = Number(x.account_status) || 0;
+      const rep = await getReport(db, a.account_id);
+      const gen = Date.parse((rep && rep.generatedAt) || "");
+      const fresh = Number.isFinite(gen) && now - gen < STALE_HOURS * 3600 * 1000;
+      if (st && st !== 1) steps.push({ ok: false, text: `${name}: 계정 상태가 '${ACCT_STATUS[st] || st}' 입니다. 메타 광고 관리자에서 먼저 풀어 주세요.` });
+      else steps.push({ ok: true, warn: !fresh, text: `${name}: 접근 가능${fresh ? ", 오늘 분석 있음" : ", 아직 오늘 분석이 안 올라옴 (내일 아침 자동 실행 뒤 확인)"}` });
+    } catch (e) { steps.push({ ok: false, text: `${name}: 이 토큰으로 계정을 읽지 못했습니다. 비즈니스 설정에서 시스템 사용자에게 이 광고 계정을 배정해 주세요. (${hintOf(e)})` }); }
+  }
+  if (accounts.length > CHECK_MAX) steps.push({ ok: true, warn: true, text: `계정이 많아 앞의 ${CHECK_MAX}곳만 확인했습니다.` });
+  return { ok: steps.every((s) => s.ok), steps };
+}
 const live = (env, id, opts) => graph(env, "GET", id, { fields: "id,name,status,effective_status,daily_budget" }, opts);
 
 // ---------- 적용 ----------
