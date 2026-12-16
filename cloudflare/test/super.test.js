@@ -572,8 +572,9 @@ test("보안 안내가 '키를 새로 만드는 길'을 권하지 않는다", as
 test("운영사 콘솔은 고객사 화면과 다른 껍데기를 쓴다", async () => {
   const html = await superHtml();
   assert.match(html, /<body data-console="super"/, "색·띠가 이 표시로 갈린다");
-  assert.match(html, /console-strip/, "늘 보이는 띠가 있어야");
-  assert.match(html, /모든 고객사<\/b>에 적용됩니다/, "무엇을 만지고 있는지 말해 줘야");
+  assert.match(html, /유어팀 어드민/, "머리글에 어드민 이름");
+  assert.match(html, /class="admin-chip"[^>]*>운영사 콘솔 · 모든 고객사에 적용/, "무엇을 만지고 있는지 늘 보여야");
+  assert.match(html, /\/css\/admin\.css/, "어드민 한 벌 디자인");
   assert.match(html, /운영사 콘솔/);
   assert.ok(!/section-eyebrow">SUPER</.test(html), "영문 약어 대신 사람 말로");
 });

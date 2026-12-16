@@ -1,0 +1,158 @@
+/* 유어팀 어드민 (운영사 콘솔, /super 아래 모든 화면) 한 벌 디자인
+   app.css · ads.css 뒤에 붙어, 운영사 콘솔에서만 덮어씁니다. 고객사 화면에는 실리지 않습니다.
+   방향: 흰 카드 + 큰 숫자 + 적은 설명. 빨간색은 정말 급한 것에만. */
+body[data-console="super"]{
+  --a-bg:#f5f6f8;--a-card:#fff;--a-line:#e5e7eb;--a-line-2:#eef0f3;--a-ink:#111827;--a-sub:#5b6472;
+  --a-accent:#2350d8;--a-accent-bg:#eef3ff;--a-danger:#c0262d;--a-danger-bg:#fdf2f2;--a-warn:#9a5b00;--a-warn-bg:#fff8eb;
+  --a-ok:#0b7a3b;--a-ok-bg:#effaf3;--a-r:12px;--header-h:56px;
+  background:var(--a-bg);color:var(--a-ink)
+}
+body[data-console="super"] .console-strip{display:none}
+
+/* 머리글: 한 줄, 남색 */
+body[data-console="super"] .site-header,
+body.is-console[data-console="super"] .site-header{background:#151c2e;border-bottom:0;box-shadow:none}
+body[data-console="super"] .header-inner{min-height:56px}
+body[data-console="super"] .site-header .brand{font-size:15px;font-weight:700;gap:10px;color:#fff}
+body[data-console="super"] .admin-chip{font-size:11.5px;font-weight:600;color:#b9c5e0;border:1px solid #34405e;border-radius:999px;padding:2px 9px;letter-spacing:0}
+body.is-console[data-console="super"] .brand-mark{background:#2a3552;color:#dbe4f7}
+body.is-console[data-console="super"] .site-header .main-nav a{color:#c9d3e8;font-weight:500}
+body.is-console[data-console="super"] .site-header .main-nav a:hover{color:#fff}
+body.is-console[data-console="super"] .site-header .nav-out{border:0;padding:6px 10px;min-height:0}
+body.is-console[data-console="super"] .site-header .nav-out:hover{background:#222c45}
+body.is-console[data-console="super"] .site-header .nav-logout .btn{border:1px solid #34405e;color:#e8eefb;background:transparent;min-height:34px}
+body.is-console[data-console="super"] .site-header .nav-logout .btn:hover{background:#222c45}
+
+/* 바탕 · 머리말 */
+body[data-console="super"] .dash{background:var(--a-bg)}
+body[data-console="super"] .dash-head{margin-bottom:20px;align-items:center;padding:0;background:none;border:0}
+body[data-console="super"] .dash-title{font-size:24px;font-weight:700;letter-spacing:-.02em;color:var(--a-ink)}
+body[data-console="super"] .dash-sub{font-size:13.5px;color:var(--a-sub);margin-top:4px}
+body[data-console="super"] .console-grid{grid-template-columns:208px minmax(0,1fr);gap:28px}
+
+/* 왼쪽 메뉴: 상자 없이 조용하게, 지금 화면만 또렷이 */
+body[data-console="super"] .console-side nav{background:none;border:0;box-shadow:none;padding:0;gap:1px}
+body[data-console="super"] .console-side a{padding:9px 12px;border-radius:8px;font-size:14px;font-weight:500;color:#374151;box-shadow:none}
+body[data-console="super"] .console-side a:hover{background:#eceef2;color:var(--a-ink)}
+body[data-console="super"] .console-side a.on,
+body[data-console="super"] .console-side a[aria-current="page"],
+body[data-console="super"] .console-side a.is-on{background:var(--a-card);color:var(--a-accent);font-weight:700;box-shadow:inset 0 0 0 1px var(--a-line)}
+body[data-console="super"] .console-side .side-sep{background:var(--a-line);margin:10px 12px}
+body[data-console="super"] .console-side .side-label{margin:6px 12px 4px;font-size:11.5px;font-weight:700;color:#8a93a3;letter-spacing:.04em}
+body[data-console="super"] .console-side .side-ext{color:var(--a-sub);font-size:13px}
+body[data-console="super"] .console-side .side-ext:first-of-type{border-top:1px solid var(--a-line);margin-top:10px;padding-top:12px;border-radius:0}
+
+/* 카드 */
+body[data-console="super"] .panel{background:var(--a-card);border:1px solid var(--a-line);border-radius:var(--a-r);box-shadow:none;padding:20px 22px;margin-bottom:16px}
+body[data-console="super"] .panel-title{font-size:15.5px;font-weight:700;letter-spacing:-.01em;border-bottom:0;padding:0;margin-bottom:10px;color:var(--a-ink)}
+body[data-console="super"] .panel-hint{font-size:13px;line-height:1.6;color:var(--a-sub);margin:-2px 0 14px}
+body[data-console="super"] details.panel-fold>summary{padding:2px 0;margin:0}
+body[data-console="super"] details.panel-fold[open]>summary{margin-bottom:12px}
+body[data-console="super"] .panel-accent{border-color:var(--a-line);border-left:3px solid var(--a-accent)}
+
+/* 숫자 카드: 숫자가 주인공 */
+body[data-console="super"] .kpi-sec{margin-bottom:16px}
+body[data-console="super"] .kpi-grid,
+body[data-console="super"] .ads-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;border:0;background:none}
+body[data-console="super"] .kpi,
+body[data-console="super"] .ads-kpi{background:var(--a-card);border:1px solid var(--a-line);border-radius:var(--a-r);padding:16px 18px;box-shadow:none;min-height:0}
+body[data-console="super"] .ads-kpi:first-child{border-left:1px solid var(--a-line)}
+body[data-console="super"] .ads-kpi:nth-child(n){border-top:1px solid var(--a-line)}
+body[data-console="super"] .kpi-k,
+body[data-console="super"] .ads-kpi-k{font-size:12.5px;font-weight:500;color:var(--a-sub)}
+body[data-console="super"] .kpi-v,
+body[data-console="super"] .ads-kpi-v{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.2;margin-top:6px;font-variant-numeric:tabular-nums}
+body[data-console="super"] .kpi{display:block}
+body[data-console="super"] .kpi-k{display:block}
+body[data-console="super"] .kpi-v,body[data-console="super"] .kpi-u{display:inline-block}
+body[data-console="super"] .kpi-u{font-size:13px;color:var(--a-sub);margin-left:4px}
+body[data-console="super"] .ads-kpi-s{font-size:12.5px;color:var(--a-sub);margin-top:6px}
+
+body[data-console="super"] .panel .ads-kpi,
+body[data-console="super"] .panel .kpi{background:#f9fafb;border-color:transparent}
+
+/* 할 일: 숫자 + 한 줄, 누르면 그 화면으로 */
+body[data-console="super"] .super-todo{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;border:0;margin-bottom:16px}
+body[data-console="super"] .super-todo-item{flex:none;display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--a-card);color:var(--a-ink);
+  border:1px solid var(--a-line);border-radius:var(--a-r);text-decoration:none;font-size:14px;font-weight:600}
+body[data-console="super"] .super-todo-item+.super-todo-item{border-left:1px solid var(--a-line)}
+body[data-console="super"] .super-todo-item:hover{border-color:var(--a-accent);background:var(--a-card)}
+body[data-console="super"] .super-todo-item b{font-size:22px;color:var(--a-warn);min-width:1.4em;text-align:center}
+body[data-console="super"] .super-todo-item::after{content:"→";margin-left:auto;color:#9aa3b2}
+
+/* 알림 띠: 빨간 상자 대신 왼쪽 선 하나 */
+body[data-console="super"] .flash,
+body[data-console="super"] .ads-alert{background:var(--a-card);color:var(--a-ink);border:1px solid var(--a-line);border-left:3px solid var(--a-accent);
+  border-radius:10px;padding:12px 16px;font-size:13.5px;line-height:1.6;box-shadow:none}
+body[data-console="super"] .flash-err,
+body[data-console="super"] .ads-alert{border-left-color:var(--a-danger)}
+body[data-console="super"] .flash-err b,
+body[data-console="super"] .ads-alert b{color:var(--a-danger)}
+body[data-console="super"] .flash-ok{border-left-color:var(--a-ok)}
+body[data-console="super"] .ads .ads-alarm{border-left:3px solid var(--a-danger)}
+
+body[data-console="super"] .honest-line{border-left:0;padding:0 2px;margin:4px 0 14px;font-size:12.5px;line-height:1.6;color:var(--a-sub);background:none}
+
+/* 표 */
+body[data-console="super"] table{font-size:13.5px}
+body[data-console="super"] thead th{font-size:12px;font-weight:600;color:var(--a-sub);background:#f9fafb;border-bottom:1px solid var(--a-line)}
+body[data-console="super"] tbody th{background:none;border-bottom:1px solid var(--a-line-2)}
+body[data-console="super"] td{border-bottom:1px solid var(--a-line-2)}
+body[data-console="super"] tbody tr:hover td{background:#fafbfc}
+
+/* 단추 */
+body[data-console="super"] .console-main .btn,
+body[data-console="super"] .dash-head .btn{border-radius:8px;font-weight:600}
+body[data-console="super"] .console-main .btn-sm,
+body[data-console="super"] .dash-head .btn-sm{min-height:34px;padding:6px 12px;font-size:13px}
+body[data-console="super"] .console-main .btn-primary,
+body[data-console="super"] .dash-head .btn-primary{background:var(--a-accent);border-color:var(--a-accent);color:#fff}
+body[data-console="super"] .console-main .btn-primary:hover,
+body[data-console="super"] .dash-head .btn-primary:hover{background:#1b41b5;border-color:#1b41b5}
+body[data-console="super"] .console-main .btn-ghost,
+body[data-console="super"] .dash-head .btn-ghost{background:var(--a-card);border:1px solid var(--a-line);color:#1f2937}
+body[data-console="super"] .console-main .btn-ghost:hover,
+body[data-console="super"] .dash-head .btn-ghost:hover{border-color:#c9ced6;background:#f9fafb}
+
+/* 입력칸 */
+body[data-console="super"] .console-main input:not([type=checkbox]):not([type=radio]):not([type=color]),
+body[data-console="super"] .console-main select,
+body[data-console="super"] .console-main textarea{border:1px solid #d6dae1;border-radius:8px;background:#fff}
+body[data-console="super"] .console-main input:focus,
+body[data-console="super"] .console-main select:focus,
+body[data-console="super"] .console-main textarea:focus{border-color:var(--a-accent);outline:2px solid var(--a-accent-bg);outline-offset:0}
+
+/* 배지 */
+body[data-console="super"] .badge{border-radius:6px;font-size:11.5px;font-weight:600;padding:2px 8px}
+
+/* 넓은 화면: 왼쪽 흰 메뉴 + 오른쪽 회색 작업면. 제목 줄은 작업면 안에 (흰 띠 없음) */
+@media (min-width:861px){
+  body[data-console="super"] .dash.dash-shell{padding:0;background:var(--a-bg)}
+  body[data-console="super"] .dash.dash-shell > .container{background:linear-gradient(90deg,#fff 0,#fff 224px,var(--a-line) 224px,var(--a-line) 225px,var(--a-bg) 225px)}
+  body[data-console="super"] .dash-shell > .container > .dash-head{background:none;border:0;padding:28px 32px 6px;min-height:0}
+  body[data-console="super"] .dash-shell .dash-title{font-size:24px}
+  body[data-console="super"] .dash-shell .dash-sub{font-size:13.5px;margin-top:4px}
+  body[data-console="super"] .dash-shell > .container > .flash{margin:14px 32px 0}
+  body[data-console="super"] .dash-shell .console-main{padding:18px 32px 40px}
+  body[data-console="super"] .dash-shell .console-side{padding:18px 12px 24px}
+  body[data-console="super"] .dash-shell .console-side a{min-height:38px;padding:8px 12px;font-size:14px;border-radius:8px}
+  body[data-console="super"] .dash-shell .console-side a.on,
+  body[data-console="super"] .dash-shell .console-side a[aria-current]{background:var(--a-accent-bg);color:var(--a-accent);box-shadow:none;font-weight:700}
+}
+@media (max-width:900px){
+  body[data-console="super"] .console-grid{grid-template-columns:minmax(0,1fr);gap:14px}
+  body[data-console="super"] .console-side{position:static}
+  body[data-console="super"] .console-side nav{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;gap:4px;padding-bottom:4px}
+  body[data-console="super"] .console-side a{white-space:nowrap}
+  body[data-console="super"] .console-side .side-sep,
+  body[data-console="super"] .console-side .side-label{display:none}
+  body[data-console="super"] .console-side .side-ext:first-of-type{border-top:0;margin-top:0;padding-top:9px}
+  body[data-console="super"] .kpi-v,
+  body[data-console="super"] .ads-kpi-v{font-size:22px}
+  body[data-console="super"] .dash-title{font-size:21px}
+}
+body[data-console="super"] .nav-toggle span{background:#e8eefb}
+@media (max-width:640px){
+  body[data-console="super"] .admin-chip{display:none}
+  body[data-console="super"] .kpi-grid,body[data-console="super"] .ads-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
