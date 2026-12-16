@@ -4857,3 +4857,20 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 body { -webkit-user-select: none; user-select: none; }
 input, textarea, select, [contenteditable], [contenteditable] *, .can-copy { -webkit-user-select: text; user-select: text; }
 img, svg, a { -webkit-user-drag: none; }
+
+/* 문의 접수 뒤: 카카오톡으로 이어 가기 (site.js 의 say) */
+.kdone { display: grid; gap: 10px; margin-top: 14px; padding: 16px; background: #fff; border-radius: 14px; color: #1f2937; max-width: 460px; }
+.kdone__chat { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 18px; border-radius: 12px; background: #fee500; color: #191600; font-weight: 700; font-size: 16px; text-decoration: none; }
+.kdone__chat:hover { background: #f5dc00; }
+.kdone__chat:focus-visible, .kdone__friend:focus-visible { outline: 2px solid #191600; outline-offset: 2px; }
+.kdone__qr { display: none; grid-template-columns: 92px 1fr; gap: 12px; align-items: center; padding: 10px; border-radius: 12px; background: #fffbe0; }
+.kdone__qr img { display: block; background: #fff; border-radius: 6px; }
+.kdone__qr p { margin: 0; font-size: 13px; line-height: 1.5; color: #4b5563; }
+.kdone__qr b { color: #1f2937; }
+@media (hover: hover) and (pointer: fine) and (min-width: 900px) { .kdone__qr { display: grid; } }
+.kdone__friend { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1.5px solid #d6dbe4; border-radius: 12px; color: #1f2937; font-weight: 600; font-size: 14.5px; text-decoration: none; background: #fff; }
+.kdone__friend:hover { border-color: #9ca3af; }
+.kdone p.kdone__sub, .kdone p.kdone__no { margin: -4px 0 0; text-align: center; font-size: 12.5px; color: #6b7280; }
+.kdone p.kdone__no { margin-top: 2px; }
+.kdone__no b { color: #374151; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kdone__toast { margin: 0; padding: 9px 12px; border-radius: 10px; background: #111827; color: #fff; font-size: 13px; text-align: center; }

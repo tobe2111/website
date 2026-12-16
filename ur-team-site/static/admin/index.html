@@ -539,7 +539,7 @@ body.drawer-open{overflow:hidden}
   <div class="card">
     <div class="hd"><h2>문의함</h2><div class="hd__act"><button class="btn sm" type="button" id="iload">새로 고침</button><button class="btn sm pri" type="button" id="inew">+ 결제 링크 만들기</button></div></div>
     <div class="seg" id="icat" role="tablist" aria-label="문의 종류"></div>
-    <div class="fbar"><label class="fbar__f"><span class="sr">상태</span><select id="ifl"><option value="">모든 상태</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 견적 (3일+)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><label class="fbar__q"><span class="sr">찾기</span><input type="search" id="iq" placeholder="이름, 연락처, 내용으로 찾기"></label><span class="muted" id="icnt"></span></div>
+    <div class="fbar"><label class="fbar__f"><span class="sr">상태</span><select id="ifl"><option value="">모든 상태</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 견적 (3일+)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><label class="fbar__q"><span class="sr">찾기</span><input type="search" id="iq" placeholder="이름, 연락처, 내용, 문의 번호로 찾기"></label><span class="muted" id="icnt"></span></div>
     <form id="inewf" class="card" hidden style="margin-top:12px;background:#f7f8fa">
       <h3 style="margin-top:0">손님 결제 링크 만들기</h3>
       <p class="muted">손님 이름과 금액만 넣으면 카드로 결제할 수 있는 링크가 만들어집니다. 카톡 · 문자로 보내면 손님이 링크에서 바로 결제하고, 결제되면 문의함 상태와 장부가 자동으로 바뀝니다.</p>
@@ -1455,14 +1455,18 @@ function drawInbox() {
     const inC = LEADS.filter((l) => k === "all" || l._c === k), nw = inC.filter((l) => l.status === "new").length;
     return `<button type="button" role="tab" data-c="${k}" aria-selected="${k === ICAT}">${n}<span class="seg__n">${inC.length}</span>${nw ? `<em class="seg__new" title="신규 ${nw}건">${nw}</em>` : ""}</button>`; }).join("");
   const pool = LEADS.filter((l) => ICAT === "all" || l._c === ICAT), c = (k) => pool.filter((l) => l.status === k).length;
-  const fl = $("#ifl").value, q = ($("#iq").value || "").trim().toLowerCase();
-  const rows = pool.filter((l) => (!fl || (fl === "stale" ? stale(l) : l.status === fl)) && (!q || [l.name, l.phone, l.email, l.message, l.page].join(" ").toLowerCase().includes(q)));
+  const fl = $("#ifl").value, q0 = ($("#iq").value || "").trim().toLowerCase(), qn = (q0.match(/\d{4}-\d{4}/) || [])[0];
+  // 손님이 카톡에 '문의 번호 1216-0042' 를 붙여 보내면 그 줄을 통째로 붙여도 번호로 찾는다 (번호는 종류 · 상태와 상관없이 모든 문의에서)
+  const byNo = qn ? LEADS.filter((l) => l.no === qn) : [], q = qn && byNo.length ? "" : q0;
+  const rows = byNo.length ? byNo : pool.filter((l) => (!fl || (fl === "stale" ? stale(l) : l.status === fl)) && (!q || [l.name, l.phone, l.email, l.message, l.page, l.no].join(" ").toLowerCase().includes(q)));
   $("#icnt").textContent = `${rows.length}건`;
   $("#iSum").innerHTML = `<div><small>신규</small><b class="${c("new") ? "bad" : ""}">${c("new")}</b></div><div><small>견적 보냄</small><b>${c("quoted")}</b></div><div><small>주문 확정 · 제작 중</small><b>${c("accepted") + c("making")}</b></div><div><small>완료 금액 합계</small><b class="good">${won(pool.filter((l) => l.status === "done").reduce((s, l) => s + (+l.amount || 0), 0))}원</b></div>`;
-  $("#irows").innerHTML = rows.map((l) => `<tr data-id="${esc(l.id)}" style="cursor:pointer"${l.status === "new" ? ' class="is-new"' : ""}><td>${tKST(l.at)}</td><td><span class="ctag ctag--${l._c}">${LCAT_N[l._c]}</span></td><td><b>${esc(l.name || "")}</b><br><span class="muted">${esc(l.phone || "")} ${esc(l.email || "")}</span></td><td>${esc((l.message || "").slice(0, 90))}${l.file ? '<br><span class="muted">📎 ' + esc(l.file.name) + "</span>" : ""}</td><td><span class="tag ${l.status === "new" ? "sale" : "cost"}">${ST[l.status] || l.status}</span></td><td class="n">${l.amount ? won(l.amount) : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">${q || fl ? "조건에 맞는 문의가 없습니다." : "문의가 없습니다."}</td></tr>`;
+  $("#irows").innerHTML = rows.map((l) => `<tr data-id="${esc(l.id)}" style="cursor:pointer"${l.status === "new" ? ' class="is-new"' : ""}><td>${tKST(l.at)}${l.no ? `<br><span class="muted">${esc(l.no)}</span>` : ""}</td><td><span class="ctag ctag--${l._c}">${LCAT_N[l._c]}</span></td><td><b>${esc(l.name || "")}</b><br><span class="muted">${esc(l.phone || "")} ${esc(l.email || "")}</span></td><td>${esc((l.message || "").slice(0, 90))}${l.file ? '<br><span class="muted">📎 ' + esc(l.file.name) + "</span>" : ""}</td><td><span class="tag ${l.status === "new" ? "sale" : "cost"}">${ST[l.status] || l.status}</span></td><td class="n">${l.amount ? won(l.amount) : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">${q || fl ? "조건에 맞는 문의가 없습니다." : "문의가 없습니다."}</td></tr>`;
 }
 $("#icat").addEventListener("click", (e) => { const b = e.target.closest("button[data-c]"); if (!b) return; ICAT = b.dataset.c; try { localStorage.setItem("ut-icat", ICAT); } catch (e2) {} drawInbox(); });
-$("#iq").addEventListener("input", drawInbox);
+$("#iq").addEventListener("input", () => { drawInbox(); // 문의 번호로 딱 하나 찾으면 바로 연다
+  const qn = (($("#iq").value || "").match(/\d{4}-\d{4}/) || [])[0], hit = qn && LEADS.filter((l) => l.no === qn);
+  if (hit && hit.length === 1 && (!cur || cur.id !== hit[0].id || $("#idet").hidden)) openLead(hit[0].id); });
 // 한눈에 '지금 할 일' → 문의함을 그 상태 · 종류로 걸러서 연다
 document.addEventListener("click", (e) => { const b = e.target.closest("#dTodo [data-go], #dNewCat [data-gocat]"); if (!b) return;
   if (b.dataset.gocat) { ICAT = b.dataset.gocat; $("#ifl").value = "new"; } else { ICAT = "all"; $("#ifl").value = b.dataset.go; }
@@ -1523,7 +1527,7 @@ document.addEventListener("click", async (e) => {
   if (j.ok) { Object.assign(cur, j.lead); $("#rpMsg").textContent = "보냈습니다."; } else { e.target.disabled = false; $("#rpMsg").textContent = j.error === "nosms" ? "문자 열쇠가 없습니다." : "보내지 못했습니다. 번호 · 열쇠를 확인하세요."; } });
 function openLead(id) {
   cur = LEADS.find((l) => l.id === id); if (!cur) return;
-  $("#idet").hidden = false; $("#idTitle").textContent = `${cur.name || "이름 없음"} · ${tKST(cur.at)}`;
+  $("#idet").hidden = false; $("#idTitle").textContent = `${cur.name || "이름 없음"} · ${tKST(cur.at)}${cur.no ? " · 문의 번호 " + cur.no : ""}`;
   { const k = leadCat(cur), t = $("#idCat"); t.className = "ctag ctag--" + k; t.textContent = LCAT_N[k]; $("#idX").hidden = k !== "3d" && !cur.ext; }
   const f = cur.file, fileUrl = f ? "/api/admin/lead-file?id=" + encodeURIComponent(cur.id) : "";
   $("#idBody").innerHTML = `<table class="calc">${[["연락처", cur.phone], ["이메일", cur.email], ["들어온 페이지", cur.page], ["예산", cur.budget], ["알게 된 경로", cur.funnel], ["광고", [cur.utm_source, cur.utm_medium, cur.utm_campaign].filter(Boolean).join(" / ")], ["이전 페이지", cur.referrer]]

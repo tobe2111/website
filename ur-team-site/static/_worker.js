@@ -285,6 +285,7 @@ async function admin(req, env, url) {
       const L = { status: "new", at: now, notes: "", manual: true, name: s(b.name, 120), phone: s(b.phone, 40), email: s(b.email, 120),
         page: KIND[0] ? KIND[0] + " (관리자 직접 추가)" : "관리자 직접 추가", message: `관심 분야: ${KIND[1]}` + (s(b.message, 4000) ? "\n" + s(b.message, 4000) : "") };
       if (!L.name && !L.phone) return J({ error: "name" });
+      L.no = await leadNo(kv, now);
       const nid = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
       await kv.put("lead:" + nid, JSON.stringify(L), { expirationTtl: LEAD_TTL });
       return J({ ok: true, lead: { id: nid, ...L } });
@@ -1247,6 +1248,12 @@ function replyDraft(L, cfg) {
   const t = [`안녕하세요, 유어팀입니다. ${name ? name + "님, " : ""}문의 주셔서 고맙습니다.`, ...(body.length ? body.slice(0, 4) : ["말씀하신 내용을 확인하고 바로 연락드리겠습니다."]), "더 궁금하신 점은 이 번호로 답장 주시거나 카카오톡 '유어팀'으로 물어봐 주세요."].join("\n\n");
   return { t, hit };
 }
+// 문의 번호: 손님이 카톡 채팅에 붙여 넣으면 관리자 문의함에서 바로 찾는다. 날짜 4자리 + 그날 순번 (예: 1216-0042)
+async function leadNo(kv, now) {
+  const d = new Date(now + 9 * 3600e3).toISOString(), k = "leadno:" + d.slice(0, 10);
+  const n = (parseInt(await kv.get(k).catch(() => null), 10) || 0) + 1; await kv.put(k, String(n), { expirationTtl: 3 * 86400 }).catch(() => {});
+  return d.slice(5, 7) + d.slice(8, 10) + "-" + String(n).padStart(4, "0");
+}
 async function leadIn(req, env) {
   const kv = store(env); if (!kv) return new Response(null, { status: 204 });
   const ip = req.headers.get("cf-connecting-ip") || "0", now = Date.now(), t = (lhits.get(ip) || []).filter((x) => now - x < 3600e3);
@@ -1256,6 +1263,7 @@ async function leadIn(req, env) {
   const lead = { status: "new", at: now, notes: "" };
   for (const k of LEAD_KEYS) { const v = String(f.get(k) || "").trim(); if (v) lead[k] = v.slice(0, k === "message" ? 4000 : 300); }
   if (!lead.name && !lead.phone && !lead.email) return new Response(null, { status: 400 });
+  lead.no = await leadNo(kv, now);
   const id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
   const file = f.get("attachment");
   if (file instanceof Blob && file.size > 0 && file.size <= (env.FILES ? vfMax(env) : 5 * 1024 * 1024)) {
@@ -1272,7 +1280,7 @@ async function leadIn(req, env) {
   }
   const dr = replyDraft(lead, (await shopPubGet(kv).catch(() => ({ cfg: SHOP_CFG0 }))).cfg);
   await ownerAlert(env, `새 문의 ${lead.name || ""} ${lead.phone || lead.email || ""} · ${String(lead.message || "").slice(0, 60)}${dr.hit.length ? " · 답장 초안 준비됨" : ""}${lead.file ? " · 첨부 " + lead.file.name : ""}${lead.fileDrop ? ` · ⚠ 첨부 ${lead.fileDrop.name}(${Math.round(lead.fileDrop.size / 1048576)}MB) 너무 커서 못 받음 — 다시 받기` : ""} · ur-team.com/admin/#inbox`).catch(() => {});
-  return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } });
+  return new Response(JSON.stringify({ ok: true, no: lead.no }), { headers: { "content-type": "application/json" } });
 }
 // ── 견적 비교에서 바로 결제: 손님이 고른 선택지로 문의 + 주문서(견적서)를 만들고 /q/<id> 카드 결제로 보낸다 ──
 // 제휴 생산(JLC) 가격은 서버가 다시 계산한다. 유어팀 직접 출력은 브라우저 계산값(최소 금액 이상)을 받고,

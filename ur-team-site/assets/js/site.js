@@ -23,7 +23,7 @@
     needName: "업체명 · 담당자를 적어 주세요.", needPhone: "연락처를 적어 주세요.",
     needAgree: "개인정보 수집 · 이용에 동의해 주세요.",
     off: "지금은 온라인 접수 준비 중입니다. 카카오톡이나 전화로 문의해 주세요.", sending: "보내는 중…",
-    done: "상담 신청이 접수되었습니다. 영업일 기준 1일 안에 연락드리겠습니다. 기다리지 않고 지금 카카오톡으로 이어서 상담하셔도 돼요.", fail: "보내지 못했습니다. 다시 한 번 눌러 주시거나 카카오톡 · 전화로 문의해 주세요.", submit: "상담 신청하기",
+    done: "상담 신청이 접수되었습니다. 영업일 기준 1일 안에 연락드리겠습니다.", fail: "보내지 못했습니다. 다시 한 번 눌러 주시거나 카카오톡 · 전화로 문의해 주세요.", submit: "상담 신청하기",
     fileBig: "첨부 파일이 {n}MB 를 넘습니다. 공유 링크를 붙여 주시거나 카카오톡 · 이메일로 보내 주세요.",
   };
 
@@ -243,8 +243,25 @@
     const out = f.querySelector("[data-msg]");
     // 접수가 끝나면 '카톡으로 바로 상담하기' 단추를 붙인다 — 답은 카카오톡 채널 채팅방 한 곳에서 한다
     const kakaoUrl = d.querySelector(".float__btn--kakao")?.href || "https://pf.kakao.com/_AITdn/chat";
+    // 문의 번호(서버가 준 것): 카톡 버튼을 누르면 복사돼서, 손님이 채팅방에 붙여 넣기만 하면 사장님이 문의함에서 바로 찾는다
+    let leadNo = new URLSearchParams(location.search).get("no") || "";
+    if (!/^\d{4}-\d{4}$/.test(leadNo)) leadNo = "";
+    const KIC = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#191600" d="M12 3.2C6.5 3.2 2 6.7 2 11c0 2.8 1.9 5.2 4.7 6.6l-1 3.6c-.1.3.3.6.6.4l4.3-2.8c.5.1 1 .1 1.4.1 5.5 0 10-3.5 10-7.9S17.5 3.2 12 3.2z"/></svg>';
+    const showNo = () => { const el = out && out.querySelector(".kdone__no"); if (!el) return; el.hidden = !leadNo; el.querySelector("b").textContent = leadNo; };
     const say = (text, ok) => { if (!out) return; out.textContent = text; out.className = "msg " + (ok ? "ok" : "err");
-      if (ok && text === L.done && !EN) { const a = d.createElement("a"); a.href = kakaoUrl; a.target = "_blank"; a.rel = "noopener"; a.className = "btn btn--kakao"; a.style.cssText = "display:inline-flex;margin-top:12px;background:#fee500;color:#191600;font-weight:700;padding:12px 18px;border-radius:12px;text-decoration:none"; a.textContent = "카톡으로 바로 상담하기 →"; out.appendChild(d.createElement("br")); out.appendChild(a); }
+      if (ok && text === L.done && !EN) {
+        const box = d.createElement("div"); box.className = "kdone";
+        box.innerHTML = `<a class="kdone__chat" href="${kakaoUrl}" target="_blank" rel="noopener">${KIC}<span>카카오톡으로 빠르게 상담</span></a>` +
+          `<div class="kdone__qr"><img src="/assets/img/kakao-chat-qr.svg" alt="카카오톡 상담 채팅방 QR 코드" width="92" height="92"><p><b>휴대폰 카톡으로 이어 가기</b><br>카메라로 비추면 채팅방이 열려요. PC 카톡이 있으면 위 버튼을 눌러도 돼요.</p></div>` +
+          `<a class="kdone__friend" href="${kakaoUrl.replace(/\/chat\/?$/, "")}/friend" target="_blank" rel="noopener">+ 채널 친구 추가</a><p class="kdone__sub">진행 상황과 소식을 카톡으로 받아 보세요</p>` +
+          `<p class="kdone__no" hidden>문의 번호 <b></b> · 카톡 버튼을 누르면 자동으로 복사돼요</p><p class="kdone__toast" role="status" hidden></p>`;
+        out.appendChild(box); showNo();
+        box.querySelector(".kdone__chat").addEventListener("click", () => { // 이동은 막지 않는다. 복사가 안 돼도 카톡은 열린다
+          if (!leadNo) return; const t = box.querySelector(".kdone__toast");
+          const okc = () => { t.hidden = false; t.textContent = `문의 번호 ${leadNo} 를 복사했어요. 채팅창에 붙여 넣어 보내 주시면 바로 이어서 상담해요.`; };
+          try { navigator.clipboard.writeText(`문의 번호 ${leadNo}`).then(okc, () => {}); } catch (e) {}
+        });
+      }
       out.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" }); };
     const q = new URLSearchParams(location.search);
     // ?topic=병원 마케팅 처럼 들어오면 관심 분야를 미리 체크해 둔다 (어느 페이지에서 왔는지)
@@ -331,7 +348,7 @@
         for (const el of f.querySelectorAll("input[name], textarea[name], select[name]")) { if (!el.name || el.disabled || el.type === "checkbox" || el.type === "radio") continue; if (el.type === "file") { if (el.files[0]) fd.append("attachment", el.files[0]); } else if (el.value) fd.append(el.name, el.value); }
         fd.append("page", location.pathname); fd.append("lang", EN ? "en" : "ko");
         try { const ab = localStorage.getItem("ut-qab"); if (ab === "open" || ab === "gate") fd.append("ab", ab); } catch (e5) {} // 3D 견적 A/B 시험: 어느 쪽 손님의 문의인지
-        return fetch("/api/lead", { method: "POST", body: fd, keepalive: !picked }).catch(() => {});
+        return fetch("/api/lead", { method: "POST", body: fd, keepalive: !picked }).then((r) => r.json()).then((j) => { if (j && /^\d{4}-\d{4}$/.test(j.no || "")) { leadNo = j.no; showNo(); } }).catch(() => {});
       } catch (e3) { return Promise.resolve(); } };
       if (f.getAttribute("action") === "#") {
         e.preventDefault();
@@ -359,7 +376,7 @@
           f.action = f.action.replace("/ajax/", "/");
           f.enctype = "multipart/form-data";
           e.preventDefault(); // 문의함에 먼저 남긴 뒤(최대 8초) 폼을 그대로 보낸다
-          Promise.race([toInbox(), new Promise((r) => setTimeout(r, 8000))]).finally(() => HTMLFormElement.prototype.submit.call(f));
+          Promise.race([toInbox(), new Promise((r) => setTimeout(r, 8000))]).finally(() => { if (leadNo) hid("_next", location.origin + location.pathname + "?sent=" + encodeURIComponent(L.done) + "&no=" + leadNo); HTMLFormElement.prototype.submit.call(f); });
           return;
         }
         e.preventDefault();
