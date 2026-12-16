@@ -62,7 +62,7 @@ export function buildShop({ ROOT, DIST, site }) {
   const cssV = ver("assets/shop/shop.css"), jsV = ver("assets/shop/shop.js"), axCssV = ver("assets/shop/adeuk.css"), oxCssV = ver("assets/shop/ondeung.css"), axJsV = ver("assets/shop/adeuk.js");
   const org = site.org, addr = `${org.address.ko.addressRegion} ${org.address.ko.addressLocality} ${org.address.ko.streetAddress}`;
   const mailOrder = (site.shop && site.shop.mailOrderNo) || "";
-  const urls = [];
+  const urls = [], urlImgs = {}; // urlImgs: 이미지 사이트맵 (페이지 주소 → 사진 주소들)
   // 아득 140% 큰 판은 기본판 페이지 한 곳에서 크기를 골라 산다 (옛 주소는 남겨 두고 검색엔진에는 기본판을 대표로 알림)
   const aBase = (p) => (p.big && p.pair && A.find((x) => x.slug === p.pair)) || p;
   const aUrl = (p) => `/adeuk/${aBase(p).slug}/${aBase(p) !== p ? "?size=140" : ""}`;
@@ -96,13 +96,15 @@ export function buildShop({ ROOT, DIST, site }) {
   // 출시 알림 동의 문구 (사장님 확인 뒤 라이브)
   const NT_AGREE_KO = `<b>[필수] 개인정보 수집, 이용 동의</b> 출시 알림을 보내려고 이메일이나 휴대폰 번호, 그리고 남겨 주신 이름, 나라, 주소를 모아요. 알림에만 쓰고, 최대 1년(알림을 보내면 그날부터 1년) 보관한 뒤 저절로 지워요. 동의하지 않으면 알림을 신청할 수 없어요. <a href="https://ur-team.com/privacy/" target="_blank">개인정보처리방침</a>`;
   const NT_AGREE_EN = `<b>Required: consent to collect personal data.</b> UR TEAM collects your email or phone number, and the name, country and address you choose to give, only to send you this launch alert. We keep it for up to 1 year (1 year from the alert once it is sent), then delete it automatically. We can't sign you up without this consent. <a href="https://ur-team.com/privacy/" target="_blank">Privacy policy</a>`;
+  // 검색엔진 소유 확인 (shop 주소용): site.json 의 shop.verification { google, naver, bing } 에 적은 코드만 (공개되는 값이라 비밀 아님)
+  const SHOP_VERIFY = Object.entries({ google: "google-site-verification", naver: "naver-site-verification", bing: "msvalidate.01" }).filter(([k]) => site.shop?.verification?.[k]).map(([k, n]) => `<meta name="${n}" content="${esc(site.shop.verification[k])}">`).join("");
   function page({ path, title, desc, brand, body, img, noindex, ld = [], crumbs, ax, head = "" }) { // head: 그 페이지에만 더 읽을 CSS · JS
     const url = SHOP + path.replace(/^\/shop/, "");
     const graph = [orgLd, { "@type": "WebSite", "@id": SHOP + "/#site", name: "유어팀 쇼핑몰 (아득과 온등)", url: SHOP + "/", publisher: { "@id": site.url + "/#org" } }, ...ld];
     if (crumbs) graph.push({ "@type": "BreadcrumbList", itemListElement: crumbs.map(([n, u], i) => ({ "@type": "ListItem", position: i + 1, name: n, item: SHOP + u.replace(/^\/shop/, "") })) });
     const jpg = img ? img.replace(/^\/assets\/shop\/(adeuk|ondeung)\/(.+?)(\/\d+)?(-1600)?\.webp$/, (_, b, s) => `/assets/shop/og/${b}-${s}.jpg`) : "/assets/shop/og/adeuk-t-rex.jpg";
     const ogJ = existsSync(join(ROOT, jpg)), og = ogJ ? SHOP + jpg : img ? SHOP + img : SHOP + "/assets/shop/adeuk/t-rex/01-1600.webp"; // 카톡 · 블로그용 JPG 가 있으면 그것
-    const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${SHOP_VERIFY}
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">${noindex ? '\n<meta name="robots" content="noindex,nofollow">' : ""}
 <link rel="canonical" href="${url}"><link rel="alternate" hreflang="ko" href="${url}"><link rel="alternate" hreflang="x-default" href="${url}">
 <meta property="og:type" content="${path.split("/").length > 4 ? "product" : "website"}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${og}">${ogJ ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : ""}<meta property="og:image:alt" content="${esc(title)}"><meta property="og:locale" content="ko_KR"><meta name="twitter:card" content="summary_large_image">
@@ -115,7 +117,9 @@ ${head}<script type="application/ld+json">${JSON.stringify({ "@context": "https:
     const out = join(DIST, path, "index.html");
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, nodot(html));
-    if (!noindex) urls.push(url);
+    if (!noindex) { urls.push(url); // 사진: 구조화 데이터의 image + 대표 사진 (140% 사진은 140% 페이지에만 있으므로 그대로)
+      const im = [...new Set([...(img ? [img.startsWith("http") ? img : SHOP + img.replace(/^\/shop(?=\/)/, "")] : []), ...ld.flatMap((n) => (Array.isArray(n.image) ? n.image : []))])].slice(0, 8);
+      if (im.length) urlImgs[url] = im; }
   }
 
   function header(brand) {
@@ -191,7 +195,7 @@ ${row("spinosaurus", by("spinosaurus")?.name || "스피노사우루스", "길이
 ${(() => { const p = by("brachiosaurus-rearing"), xs = [1, 2, 3, 4].map((n) => L("brachiosaurus-rearing", n)).filter(Boolean); return p && xs.length ? `<section class="axa-row axw axa-row--tall"><div class="axa-row__h"><h2>어디에 두어도 어울려요</h2><p>${esc(p.name)}</p><a href="/shop${aUrl(p)}">자세히 보기 ›</a></div>
 <div class="axa-row__g" style="--n:${xs.length}">${xs.map((x) => `<a href="/shop${aUrl(p)}" class="axa-ph">${im(x)}</a>`).join("")}</div></section>` : ""; })()}`;
   }
-  page({ path: "/shop/adeuk/", brand: "adeuk", ax: true, title: "아득 (Adeuk) 공룡 화석 골격 조립 키트 | 공룡 뼈 모형", desc: "번호 새긴 뼈를 핀으로 이어 세우는 공룡 화석 골격 조립 키트, 아득 (Adeuk). 티라노사우루스, 트리케라톱스, 스테고사우루스부터 털매머드까지 실제 골격 비율 그대로, 접착제 없이 조립해요.",
+  page({ path: "/shop/adeuk/", brand: "adeuk", ax: true, title: "공룡 화석 피규어, 공룡 뼈 조립 키트 | 아득 (Adeuk)", desc: "공룡 화석 피규어를 직접 조립하는 공룡 뼈 모형 키트, 아득 (Adeuk). 번호 새긴 뼈를 핀으로 이어 세워요. 티라노사우루스, 트리케라톱스, 스테고사우루스부터 털매머드까지 실제 골격 비율 그대로, 접착제 없이 조립해요.",
     img: tx.photos[0].f + "-1600.webp", crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"]],
     ld: [{ "@type": "ItemList", name: "아득 화석 골격 조립 키트", itemListElement: aSorted.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${SHOP}/adeuk/${p.slug}/`, name: p.title })) }],
     body: `<nav class="axs" aria-label="아득 메뉴"><div class="axs__in"><b class="axs__t">화석 골격 키트</b><div class="axs__l"><a href="#collection">전체 상품</a><a href="/shop/guide/">배송 안내</a><a class="axs__buy" href="#collection">구매하기</a></div></div></nav>
@@ -277,8 +281,10 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const age = (x) => (String(x.era || "").match(/^[^,]+/) || [""])[0], idx = A.indexOf(p), rest = A.filter((x) => x.slug !== p.slug && x.code !== p.code && !x.big);
     const same = age(p) ? rest.filter((x) => age(x) === age(p)) : [], rot = rest.slice(idx % Math.max(1, rest.length)).concat(rest.slice(0, idx % Math.max(1, rest.length)));
     const others = [...new Set([...same, ...rot.sort((a, b) => b.ready - a.ready)])].slice(0, 3); // 같은 시대 먼저, 나머지는 페이지마다 다르게
-    const R0 = p.real, mdesc = R0 ? `${p.base} 화석 골격 조립 키트, 아득. ${R0.intro.split(". ")[0].replace(/\.$/, "")}. 번호 새긴 뼈를 핀으로 끼워 세워요.` : p.desc;
-    const ld = { "@type": LD_PROD, name: p.title, ...(p.sci ? { alternateName: p.sci } : {}), description: mdesc, sku: p.sku, brand: { "@type": "Brand", name: "아득 (Adeuk)" }, image: ph.slice(0, 4).map((x) => SHOP + x.f + "-1600.webp"), category: "화석 골격 조립 키트",
+    const R0 = p.real, dino = !(R0 && R0.kind), mdesc = R0 ? `${p.base} 화석 피규어, ${dino ? "공룡 뼈" : "뼈"} 조립 키트, 아득. ${R0.intro.split(". ")[0].replace(/\.$/, "")}. 번호 새긴 뼈를 핀으로 끼워 세워요.` : p.desc;
+    const seoT = `${p.base} 화석 피규어, ${dino ? "공룡 뼈" : "뼈"} 조립 키트${p.big ? " 140% 큰 판" : ""} | 아득`; // 검색 결과 제목 (화면의 상품 이름은 그대로)
+    const kw = [...new Set([`${p.base} 피규어`, `${(R0 && R0.ko) || p.base} 피규어`, `${(R0 && R0.ko) || p.base} 화석`, `${(R0 && R0.ko) || p.base} 모형`, dino ? "공룡 피규어" : "", dino ? "공룡 화석 모형" : "", dino ? "공룡 뼈 조립 키트" : "화석 골격 모형", "화석 골격 조립 키트", "골격 모형", p.sci || ""].filter(Boolean))].join(", ");
+    const ld = { "@type": LD_PROD, name: p.title, ...(p.sci ? { alternateName: p.sci } : {}), description: mdesc, sku: p.sku, brand: { "@type": "Brand", name: "아득 (Adeuk)" }, image: ph.slice(0, 4).map((x) => SHOP + x.f + "-1600.webp"), category: "화석 골격 조립 키트", keywords: kw, material: "레진, 스테인리스 핀, PLA 받침판",
       ...(R0 ? { about: { "@type": "Thing", name: R0.ko, alternateName: R0.sci, sameAs: [`https://ko.wikipedia.org/wiki/${encodeURIComponent(R0.wiki[0])}`, `https://en.wikipedia.org/wiki/${encodeURIComponent(R0.wiki[1].replace(/ /g, "_"))}`] } } : {}) };
     const mdl = A_MODEL[p.code] && existsSync(join(ROOT, `assets/models/${A_MODEL[p.code]}.bin`)) ? `/assets/models/${A_MODEL[p.code]}.bin?v=${createHash("sha1").update(readFileSync(join(ROOT, `assets/models/${A_MODEL[p.code]}.bin`))).digest("hex").slice(0, 8)}` : ""; // ?v= 파일이 바뀌면 주소도 바뀐다 (Cloudflare 7일 캐시를 건너뛰기)
     const L0 = len(two ? two[0] : p), wide = ph.slice(1).find((x) => x.w >= x.h) || main;
@@ -305,11 +311,11 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const plateSec = `<section class="axw axplate" id="plate"><div class="axplate__in"><figure class="axplate__pic axr"><img src="${plateImg.f}-1600.webp" srcset="${plateImg.f}-640.webp 640w, ${plateImg.f}-1600.webp 1600w" sizes="(max-width: 760px) 100vw, 50vw" alt="${esc(plateImg.alt)}" width="${plateImg.w}" height="${plateImg.h}" loading="lazy" decoding="async"></figure>
 <div class="axr"><p class="axtile__k">받침판</p><h2>이름을 새긴 받침판.</h2><p class="axsec__sub">모든 키트에 검정 받침판이 함께 와요. 골격을 세우고, 무엇인지 알려 줘요.</p><dl class="axplate__dl">${plateRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "크기" && pTip ? ` title="${esc(pTip)}"` : ""}>${esc(v)}</dd></div>`).join("")}</dl></div></div></section>`;
     const fb = `<div class="ax3d__fb">${scl}<img src="${wide.f}-1600.webp" alt="${esc(p.name)} ${esc(wide.cap || "")}" width="${wide.w}" height="${wide.h}" loading="lazy"></div>`;
-    page({ path: `/shop/adeuk/${p.slug}/`, noindex: aBase(p) !== p, brand: "adeuk", ax: true, title: `${p.title} | 아득`, desc: mdesc.slice(0, 155), img: main.f + "-1600.webp", ld: [ld],
+    page({ path: `/shop/adeuk/${p.slug}/`, noindex: aBase(p) !== p, brand: "adeuk", ax: true, title: seoT, desc: mdesc.slice(0, 155), img: main.f + "-1600.webp", ld: [ld, faqLd(p, "adeuk")],
       crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"], [p.name, `/shop/adeuk/${p.slug}/`]],
       body: `<nav class="axs" aria-label="${esc(p.name)} 메뉴"><div class="axs__in"><b class="axs__t">${esc(p.name.replace(/ \(140%\)$/, ""))}</b><div class="axs__l"><a href="#view">3D로 보기</a><a href="#real">진짜 이야기</a><a href="#spec">사양</a><a href="#notice">안내</a><a class="axs__buy" href="#buy">구매하기</a></div></div></nav>
 <nav class="crumb axw" aria-label="현재 위치"><a href="/shop/adeuk/">아득</a> <span>/</span> ${esc(p.name)}</nav>
-<section class="axpd axw"><div class="axpd__l"><div class="axpd__gal gal" data-gal><figure class="gal__main"><img${tall(main)} src="${main.f}-1600.webp" alt="${esc(p.name)} ${esc(main.cap || "전체 모습")}" width="${main.w}" height="${main.h}" fetchpriority="high"${cbase(main)}><figcaption>${esc(main.cap)}</figcaption><span class="gal__cnote" data-cnote hidden>색상 미리보기 이미지</span></figure>
+<section class="axpd axw"><div class="axpd__l"><div class="axpd__gal gal" data-gal><figure class="gal__main"><img${tall(main)} src="${main.f}-1600.webp" alt="${esc(p.name)} 화석 피규어 조립 키트, ${esc(main.cap || "전체 모습")}" width="${main.w}" height="${main.h}" fetchpriority="high"${cbase(main)}><figcaption>${esc(main.cap)}</figcaption><span class="gal__cnote" data-cnote hidden>색상 미리보기 이미지</span></figure>
 <div class="gal__thumbs">${gal.map((x, i) => `<button type="button"${x.sz ? ` data-szbox="${x.sz}"${p.big ? "" : " hidden"}` : ""} data-src="${x.f}-1600.webp" data-cap="${esc(x.cap)}"${x.alt ? ` data-alt="${esc(x.alt)}"` : ""}${x.h > x.w ? " data-tall" : ""}${cbase(x)} aria-label="${esc(x.alt || x.cap || "사진 " + (i + 1))}"${i ? "" : ' aria-current="true"'}><img${tall(x)} src="${x.f}-640.webp" alt="" width="120" height="${Math.round((x.h * 120) / x.w)}" loading="lazy"></button>`).join("")}</div></div>
 <div class="axbox"><h2>상자 안에 든 것</h2><ul>${box.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>뼈는 레진으로, 받침판은 검정 PLA 로 3D 프린팅해요.</p></div></div>
 <div class="axpd__buy" id="buy"><p class="axpd__no">아득 표본 ${esc(p.code)}${p.big && !pair ? ", 140% 큰 판" : ""}</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="axpd__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
@@ -391,9 +397,9 @@ ${sizedO.length ? `<section class="axw axsize" id="size"><h2 class="axr">책상 
     const dm = oDims(p);
     const facts = [p.cat + " 무늬", sn, dm && `지름 ${cm(dm.d)} × 높이 ${cm(dm.h)}`].filter(Boolean);
     const rows = [["시리즈", `${sn} — ${sd}`], ["무늬", p.cat], dm && ["크기", `지름 ${dm.d} × 높이 ${dm.h} mm`], p.lid && ["전구 가림 뚜껑", `지름 ${p.lid.replace(/mm/, " mm")}`], ["만드는 법", "3D 프린팅으로 한 번에 빚은 갓"], ["상품 번호", p.code]].filter(Boolean);
-    page({ path: `/shop/ondeung/${p.slug}/`, brand: "ondeung", ax: true, title: `${p.name} — ${p.cat} 무늬 조명 | 온등`, desc: `${p.name}: ${p.desc}. 한국의 무늬를 3D 프린팅으로 빚은 온등 ${sn}이에요. 지금 시험 제작 중이며, 출시 알림을 신청할 수 있어요.`.slice(0, 158),
+    page({ path: `/shop/ondeung/${p.slug}/`, brand: "ondeung", ax: true, title: `${p.name}, ${p.cat} 무늬 무드등 조명 | 온등`, desc: `${p.name}: ${p.desc}. 한국의 무늬를 3D 프린팅으로 빚은 온등 ${sn}이에요. 지금 시험 제작 중이며, 출시 알림을 신청할 수 있어요.`.slice(0, 158),
       img: main ? main[0] : p.photo, crumbs: [["쇼핑몰", "/shop/"], ["온등", "/shop/ondeung/"], [p.name, `/shop/ondeung/${p.slug}/`]],
-      ld: [{ "@type": LD_PROD, name: `온등 ${p.name}`, description: p.desc, sku: p.sku, brand: { "@type": "Brand", name: "온등" }, image: shots.map((x) => SHOP + x[0]), category: "조명" }],
+      ld: [{ "@type": LD_PROD, name: `온등 ${p.name}`, description: p.desc, sku: p.sku, brand: { "@type": "Brand", name: "온등" }, image: shots.map((x) => SHOP + x[0]), category: "조명", keywords: [`${p.name} 조명`, `${p.cat} 무늬 조명`, "한국 전통 무늬 무드등", "전통 조명", "인테리어 조명", "3D 프린팅 조명"].join(", ") }, faqLd(p, "ondeung")],
       body: `<nav class="axs" aria-label="${esc(p.name)} 메뉴"><div class="axs__in"><b class="axs__t">${esc(p.name)}</b><div class="axs__l"><a href="#spec">사양</a><a href="#how">켜는 법</a><a href="#faq">질문</a><a class="axs__buy" href="#buy">구매하기</a></div></div></nav>
 <nav class="crumb axw" aria-label="현재 위치"><a href="/shop/ondeung/">온등</a> <span>/</span> <a href="/shop/ondeung/#s-${p.series}">${esc(sn)}</a> <span>/</span> ${esc(p.name)}</nav>
 <section class="axpd axw oxpd"><div class="axpd__gal gal" data-gal><figure class="gal__main">${main ? `<img src="${main[0]}" alt="온등 ${esc(p.name)} — ${esc(main[1])}" width="600" height="750" fetchpriority="high">` : ""}<figcaption>${main ? esc(main[1]) : ""}</figcaption></figure>
@@ -472,7 +478,7 @@ ${reviewSec(p.sku)}`,
     ["청자 · 백자", "/shop/ondeung/#collection", oCardPic(oBy("H02") || oH[0])],
     ["배송 · 교환 안내", "/shop/guide/", ""],
   ];
-  page({ path: "/shop/", brand: "", ax: true, title: "아득 · 온등 | 유어팀 쇼핑몰", desc: "유어팀이 직접 디자인하고 만드는 브랜드 쇼핑몰. 화석 골격 조립 키트 아득, 한국 무늬 조명 온등을 한곳에서 만나 보세요.",
+  page({ path: "/shop/", brand: "", ax: true, title: "공룡 화석 피규어 아득, 한국 무늬 무드등 온등 | 유어팀 쇼핑몰", desc: "유어팀이 직접 디자인하고 만드는 브랜드 쇼핑몰. 공룡 화석 피규어를 직접 조립하는 화석 골격 조립 키트 아득, 한국 무늬 무드등 온등을 한곳에서 만나 보세요.",
     img: tx.photos[0].f + "-1600.webp",
     // 첫 화면 순서: 검색 → 배너(관리자 배너가 앞에 붙음) → 브랜드 → 바로가기 → 베스트 → 지금 구매 → 선물 추천 → 후기 → 브랜드별 → 세트 → 이야기 → 곧 출시 · 출시 알림
     //   [data-home-*] 칸은 adeuk.js 가 /api/shop/catalog(urShopData)를 받은 뒤 채운다. 자료가 없으면 그 칸은 숨긴 채로 둔다.
@@ -544,7 +550,9 @@ ${pick ? `<label class="fld"><span data-nen="Interested in">관심 상품</span>
   function notifyBox(brand, sku, name) {
     return `<section class="wrap nt-sec">${notifyForm(brand, sku, name, "시험 제작을 마치는 대로 판매를 열어요.")}</section>`;
   }
-  function faq(p, brand) { // 자주 묻는 질문 — 상품표에 있는 사실과 쇼핑몰 규칙만 쓴다 (모르는 것은 적지 않음)
+  function faq(p, brand) { const Q = faqQ(p, brand); return `<section class="wrap faq" id="faq"><h2>자주 묻는 질문</h2><dl>${Q.map(([q, a]) => `<div><dt>${esc(q)}</dt><dd>${esc(a)}</dd></div>`).join("")}</dl></section>`; }
+  function faqLd(p, brand) { return { "@type": "FAQPage", mainEntity: faqQ(p, brand).map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }; } // 화면의 문답 그대로
+  function faqQ(p, brand) { // 자주 묻는 질문 — 상품표에 있는 사실과 쇼핑몰 규칙만 쓴다 (모르는 것은 적지 않음)
     const Q = [];
     if (brand === "adeuk") {
       Q.push(["조립이 어렵나요?", [p.parts && `부품 ${p.parts}개에 모두 번호가 있어, 부품 배치 그림의 순서대로 핀을 끼우면 돼요.`, p.glue && `접착제: ${p.glue}.`, p.time && `조립 시간: ${p.time}.`, p.age && `권장: ${p.age}.`].filter(Boolean).join(" ")]);
@@ -554,7 +562,7 @@ ${pick ? `<label class="fld"><span data-nen="Interested in">관심 상품</span>
     Q.push(["언제 받을 수 있나요?", (brand === "adeuk" ? "주문 제작 상품이라 결제 후 약 2주 안에 우체국 택배로 보내 드려요. " : "") + "주문을 받은 뒤 3D 프린팅으로 만들고 검수해서 보내요. 발송 예정 기간은 위 구매 상자에 적혀 있고, 보내는 날 택배사와 송장 번호를 문자로 알려 드려요."]);
     Q.push(["선물로 보낼 수 있나요?", "주문서에서 '선물로 보내요'를 고르면 받는 분께는 주문 · 금액 알림이 가지 않고, 가격이 적힌 종이도 넣지 않아요. 메시지 카드와 선물 포장도 고를 수 있어요."]);
     Q.push(["부품이 깨져서 왔다면요?", "받은 날부터 3개월 안에 주문 조회 화면의 '교환 · 반품 신청'을 눌러 주세요. 배송비는 저희가 내고 새로 보내 드려요."]);
-    return `<section class="wrap faq" id="faq"><h2>자주 묻는 질문</h2><dl>${Q.map(([q, a]) => `<div><dt>${esc(q)}</dt><dd>${esc(a)}</dd></div>`).join("")}</dl></section>`;
+    return Q;
   }
   function csInfo() { // 상품 페이지 맨 아래: 주의사항 + 배송, 교환과 반품, 교환과 반품이 어려운 경우 (값은 사장님 확정 2026-12-07)
     const blk = (t, L, open) => `<details class="cs__b"${open ? " open" : ""}><summary>${t}</summary><ul>${L.map((x) => `<li>${x}</li>`).join("")}</ul></details>`;
@@ -699,7 +707,7 @@ ${blk("교환과 반품이 어려운 경우", [
 
   // shop 주소의 sitemap — robots.txt(_worker.js 가 shop 주소에서 따로 답함)가 가리킨다
   const today = new Date().toISOString().slice(0, 10);
-  writeFileSync(join(DIST, "shop", "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${u}</loc><lastmod>${today}</lastmod></url>`).join("\n")}\n</urlset>\n`);
+  writeFileSync(join(DIST, "shop", "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.map((u) => `<url><loc>${u}</loc><lastmod>${today}</lastmod>${(urlImgs[u] || []).map((i) => `<image:image><image:loc>${esc(i)}</image:loc></image:image>`).join("")}</url>`).join("\n")}\n</urlset>\n`);
   // AI 검색(챗GPT, 퍼플렉시티, 클로드 등)이 읽는 요약 — shop 주소의 /llms.txt (가격 · 재고는 바뀌므로 넣지 않는다)
   const big = (p) => A.find((q) => q.code === p.code && q.big && q !== p);
   writeFileSync(join(DIST, "shop", "llms.txt"), [
