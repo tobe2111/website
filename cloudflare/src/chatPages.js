@@ -2,6 +2,7 @@
 //
 // 앱 공용 스타일(app.css)의 기존 부품(panel · btn · stack-form · badge)만 쓴다.
 // 대화 말풍선만 css/chat.css 의 .ytc-admin 아래에 따로 둔다, app.css 6천 줄에 손대지 않으려는 것이다.
+import { adsSide } from "./adsNav.js";
 import * as C from "./chat.js";
 import * as D from "./db.js";
 import { esc, cap, EMAIL_RE } from "./util.js";
@@ -78,7 +79,8 @@ export async function superChat(ctx) {
   const body = `<section class="dash dash-shell"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">챗봇 상담함</h1>
       <p class="dash-sub">상담원 연결은 카카오톡 채널 1:1 채팅으로 갑니다(답은 카카오 채널 관리자 앱에서). 여기에는 카톡이 어려운 분이 남긴 문의와, 어느 갈래에서 카톡으로 넘어갔는지가 쌓입니다</p></div>
-      <div class="dash-head-actions"><a href="/super" class="btn btn-ghost btn-sm">운영사 콘솔</a></div></div>
+</div>
+    <div class="console-grid">${adsSide("chat")}<div class="console-main">
     ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
     ${warn.length ? `<div class="flash flash-err">${warn.map((w) => `<p>${w}</p>`).join("")}</div>` : ""}
     <div class="kpi-sec"><div class="kpi-grid">
@@ -89,7 +91,7 @@ export async function superChat(ctx) {
     </div></div>
     <div class="panel"><p>${tabs}</p>${list}</div>
     ${settings}
-  </div></section>`;
+  </div></div></div></section>`;
   return page(ctx, "챗봇 상담함", body);
 }
 
@@ -111,10 +113,10 @@ export async function superChatThread(ctx) {
       <div><dt>카카오톡 채널</dt><dd>${esc(FRIEND_LABEL[t.kakao_how] || "확인 안 함")}</dd></div>
       <div><dt>들어온 화면</dt><dd>${esc(t.page || "-")}</dd></div></dl>`
     : `<p class="panel-hint">아직 문의를 남기지 않은 대화입니다(연락처 없음). 답을 적어도 방문자가 상담창을 다시 열 때만 보입니다.</p>`;
-  const body = `<section class="dash dash-shell"><div class="container narrow">
-    <p><a href="${HERE}">← 상담함</a></p>
+  const body = `<section class="dash dash-shell"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">${esc(t.name || t.email || "방문자")} ${badge(t.status)}</h1>
-      <p class="dash-sub">시작 ${when(t.created_at)} · AI 답변 ${t.ai_count | 0}번</p></div></div>
+      <p class="dash-sub"><a href="${HERE}">← 상담함</a> · 시작 ${when(t.created_at)} · AI 답변 ${t.ai_count | 0}번</p></div></div>
+    <div class="console-grid">${adsSide("chat")}<div class="console-main">
     ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
     <div class="panel">${contact}</div>
     <div class="panel ytc-admin">${bubbles || "<p class=\"empty\">메시지가 없습니다.</p>"}</div>
@@ -141,7 +143,7 @@ export async function superChatThread(ctx) {
           : `<button class="btn btn-ghost btn-sm" name="status" value="done">이 문의 끝내기</button>`}
       </form>
     </div>
-  </div></section>`;
+  </div></div></div></section>`;
   return page(ctx, "상담 대화", body);
 }
 

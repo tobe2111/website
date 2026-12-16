@@ -1,4 +1,5 @@
 // 공개/인증 페이지 핸들러 (async). ctx = { env, db, assoc, base, user, url, query, csrf, params }
+import { toolLinks } from "./adsNav.js";
 import * as D from "./db.js";
 import { esc, cap, clip, openBadge, openNow, hoursLine, shortAddr, fmtBytes, kstStamp, kstDate, prettyPath, prettyDomain, safeNext, parseCookies, decomposeHours, orgShortName } from "./util.js";
 import { parseMemberRoster, markExisting, guessPrefix, describeColumns, IMPORT_MAX, mapCategory } from "./roster.js";
@@ -6445,7 +6446,7 @@ const ADS_LINKS = [["/super/channels", "모든 매체 한눈에"], ["/super/ads"
 function superSide(tabs, { linkBase = "" } = {}) {
   return `<aside class="console-side"><nav id="superNav">${tabs.map(([id, label, badge]) =>
     `<a href="${linkBase}#s-${id}"${linkBase ? "" : ` data-tab="${id}"`}>${esc(label)}${badge ? `<span class="side-badge">${badge}</span>` : ""}</a>`).join("")}
-    <span class="side-sep" aria-hidden="true"></span><span class="side-label">광고</span>${ADS_LINKS}</nav></aside>`;
+    <span class="side-sep" aria-hidden="true"></span><span class="side-label">광고</span>${ADS_LINKS}${toolLinks()}</nav></aside>`;
 }
 
 // 개설·복제 양쪽에서 쓰는 연락처 칸. 셋 다 선택 입력이지만 **개설 화면에서 받아 두는 것**이 중요하다,
@@ -7137,7 +7138,7 @@ export async function superConsole(ctx) {
   const body = `<section class="dash dash-shell"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">운영사 콘솔</h1>
       <p class="dash-sub">여기서 하는 일은 모든 고객사에 적용됩니다</p></div>
-      <div class="dash-head-actions"><a href="/super/chat" class="btn btn-ghost btn-sm">챗봇 상담함</a><a href="/super/powerlink" class="btn btn-ghost btn-sm">파워링크 광고주</a><a href="/super/channels" class="btn btn-ghost btn-sm">광고 관리</a><a href="#new-assoc" class="btn btn-primary btn-sm" data-goto="home">＋ 새 조직</a></div></div>
+      <div class="dash-head-actions"><a href="#new-assoc" class="btn btn-primary btn-sm" data-goto="home">＋ 새 조직</a></div></div>
     ${flashOf(query)}
     ${loadWarnings.length ? `<div class="flash flash-err"><b>일부 정보를 불러오지 못했습니다.</b> 나머지 기능은 그대로 쓰실 수 있습니다.<br />${loadWarnings.map((w) => esc(w)).join("<br />")}</div>` : ""}
     <div class="console-grid">${sideNav}<div class="console-main">
