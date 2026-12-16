@@ -48,7 +48,7 @@ test("메타 화면: 로그인 · 계정 추가 · 리포트 검사 · 자동 �
   assert.notEqual((await f("/super/meta")).status, 200);
   const empty = await (await f("/super/meta", { headers: { cookie: jar } })).text();
   assert.match(empty, /메타 계정 추가/);
-  assert.match(empty, /토큰 없음/);
+  assert.match(empty, /class="is-next"><span class="ads-prep-n"[^>]*>1<\/span>\s*<div><b>메타 토큰 넣기/, "토큰이 없으면 첫 할 일");
   assert.match(msgOf(await post("/super/meta/account", { account_id: "abc" })), /err=1/);
   assert.doesNotMatch(msgOf(await post("/super/meta/account", { account_id: "act_1234567", name: "가게", margin: "40", managed: "1", vat: "1" })), /err=1/);
   const api = await (await f("/ads/api/meta/accounts", { headers: { authorization: `Bearer ${token}` } })).json();

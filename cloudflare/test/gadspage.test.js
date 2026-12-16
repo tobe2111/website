@@ -43,7 +43,8 @@ test("로그인 안 하면 못 본다 · 운영사는 빈 화면에서 계정 �
   assert.notEqual((await f("/super/gads")).status, 200);
   const page = await (await f("/super/gads", { headers: { cookie: jar } })).text();
   assert.match(page, /구글 계정 추가/);
-  assert.match(page, /열쇠 없음/);
+  assert.match(page, /준비 0\/4/);
+  assert.match(page, /class="is-next"><span class="ads-prep-n"[^>]*>1<\/span>\s*<div><b>구글 열쇠 넣기/, "열쇠가 없으면 첫 할 일");
   assert.match(page, /\/js\/gads\.js/);
   assert.ok(!/—/.test(page.replace(/<script[\s\S]*?<\/script>/g, "")), "화면에 긴 줄표를 쓰지 않는다");
 });
