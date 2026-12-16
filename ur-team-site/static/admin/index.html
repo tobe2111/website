@@ -1054,6 +1054,13 @@ body.drawer-open{overflow:hidden}
   <div class="card" id="pwCard"><h2>비밀번호 바꾸기</h2>
     <form id="pw" class="row"><label>지금 비밀번호<input type="password" name="current" autocomplete="current-password" required></label><label>새 비밀번호 (10자 이상)<input type="password" name="next" minlength="10" autocomplete="new-password" required></label><button class="btn pri">바꾸기</button><span class="muted" id="pwMsg" role="status"></span></form>
   </div>
+  <div class="card" id="lkCard" hidden><h2>3D 문의 접수 알림톡</h2>
+    <p class="muted">3D프린팅 문의가 들어오면 손님 카카오톡(유어팀 채널 채팅방)에 접수 안내를 보냅니다. 다른 종류 문의에는 보내지 않습니다. 네이버 SENS 에 아래 문구 그대로 템플릿을 등록하고 카카오 검수를 통과한 뒤, 템플릿 코드를 넣고 켜 주세요. 문구를 한 글자라도 바꾸면 보내지지 않습니다.</p>
+    <p id="lkState" class="muted">불러오는 중…</p>
+    <form id="lkForm" class="row"><label>템플릿 코드<input name="code" id="lkCode" placeholder="예: ut3dinquiry01" autocomplete="off"></label><label class="chk"><input type="checkbox" name="on" id="lkOn"> 보내기 켜기</label><button class="btn pri" type="submit">저장</button></form>
+    <div class="row" style="margin-top:8px"><label>시험 받을 번호<input id="lkPhone" inputmode="tel" placeholder="010-0000-0000"></label><button class="btn" type="button" id="lkTest">시험 보내기</button><span class="muted" id="lkMsg" role="status"></span></div>
+    <details style="margin-top:8px"><summary class="muted">등록할 템플릿 문구 보기</summary><pre id="lkTpl" style="white-space:pre-wrap;background:#f4f5f7;padding:12px;font:inherit;font-size:13px"></pre></details>
+  </div>
   <div class="card" id="alertCard" hidden><h2>휴대폰 알림</h2>
     <p class="muted">새 문의 · 견적서 카드 결제 · 3D 도구 구독이 생기면 사장님 휴대폰으로 바로 알립니다. 문자(네이버 SENS 또는 알리고, 받을 번호 Secret ALERT_PHONE)나 텔레그램 중 하나만 연결하면 됩니다. 열쇠는 Cloudflare 의 Variables and Secrets 에 넣습니다.</p>
     <p id="alertState" class="muted">불러오는 중…</p>
@@ -1271,6 +1278,18 @@ async function alertState() {
   $("#alertState").textContent = `문자${j.via ? "(" + j.via + ")" : ""} ${j.sms ? "켜짐" : "연결 안 됨"} · 텔레그램 ${j.tg ? "켜짐" : "연결 안 됨"}`; $("#alertTest").disabled = !(j.sms || j.tg);
 }
 alertState().catch(() => {});
+setTimeout(() => lkLoad().catch(() => {}), 0); // lkLoad 는 아래에 있다
+async function lkLoad() { // 3D 문의 접수 알림톡 (사장님만)
+  const r = await fetch("/api/admin/leadkakao", { credentials: "same-origin" }); if (!r.ok) return; const j = await r.json(); if (j.kv === false) return;
+  $("#lkCard").hidden = false; $("#lkCode").value = j.code || ""; $("#lkOn").checked = !!j.on; $("#lkTpl").textContent = j.tpl ? `템플릿 이름: ${j.tpl.name}\n\n${j.tpl.body}` : "";
+  $("#lkState").textContent = !j.keys ? "SENS 알림톡 열쇠가 없습니다 (Pages Secret NCP_ACCESS_KEY · NCP_SECRET_KEY · SENS_KAKAO_ID · SENS_KAKAO_CH)." : j.on && j.code ? `켜짐 — 템플릿 ${j.code}` : j.code ? `꺼짐 — 템플릿 ${j.code} (검수 통과를 확인한 뒤 켜 주세요)` : "꺼짐 — 템플릿 코드가 아직 없습니다.";
+}
+$("#lkForm").addEventListener("submit", async (e) => { e.preventDefault(); $("#lkMsg").textContent = "저장 중…";
+  const j = await (await fetch("/api/admin/leadkakao", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: $("#lkCode").value.trim(), on: $("#lkOn").checked }) })).json().catch(() => ({}));
+  $("#lkMsg").textContent = j.error === "code" ? "켜려면 템플릿 코드를 넣어 주세요." : j.ok ? "저장했습니다." : "저장하지 못했습니다."; lkLoad(); });
+$("#lkTest").addEventListener("click", async () => { $("#lkMsg").textContent = "보내는 중…";
+  const j = await (await fetch("/api/admin/leadkakao", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: $("#lkPhone").value }) })).json().catch(() => ({}));
+  $("#lkMsg").textContent = j.ok ? "보냈습니다. 카카오톡을 확인해 주세요 (예시 내용, 꺼져 있어도 시험은 보냅니다)." : ({ nokey: "SENS 열쇠가 없습니다.", nocode: "템플릿 코드를 먼저 저장해 주세요.", phone: "휴대폰 번호를 확인해 주세요." }[j.why] || "보내지 못했습니다" + (j.msg ? ": " + j.msg : ". 템플릿 코드와 검수 상태를 확인해 주세요.")); });
 $("#alertTest").addEventListener("click", async () => { $("#alertMsg").textContent = "보내는 중…"; const j = await (await fetch("/api/admin/alert", { method: "POST", credentials: "same-origin" })).json().catch(() => ({}));
   $("#alertMsg").textContent = j.sent ? (j.ok ? "보냈습니다. 휴대폰을 확인해 주세요." : "보내지 못한 곳이 있습니다. 열쇠 값을 확인해 주세요.") : "연결된 알림이 없습니다."; });
 // ── 백업 · 비밀번호 ─────────────────────────────────────────

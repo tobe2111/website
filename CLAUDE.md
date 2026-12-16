@@ -85,6 +85,8 @@
 - **2026-12-07: 손님 알림은 알리고 없이도 된다**(사용자 결정: 알리고 안 씀). 출시 점검표의 '손님 문자'는 선택, 대신 필수 '사장님 알림 받을 곳'(텔레그램 `TELEGRAM_BOT_TOKEN` · `TELEGRAM_CHAT_ID` 또는 문자).
 - **2026-12-07: 손님 알림은 네이버 클라우드 SENS**(사용자: 이미 SENS 사용 중, 알림톡 방법 B). `_worker.js` `sensCall`(서명 HMAC-SHA256 `POST 경로\n시각\nAccessKey`) · `smsSend`(SENS → 알리고 순서, 사장님 문자 · 손님 문자 공용) · `shopKakao`(SENS 알림톡 먼저).
   Secret: `NCP_ACCESS_KEY` · `NCP_SECRET_KEY` · `SENS_KAKAO_ID`(알림톡 서비스 ID) · `SENS_KAKAO_CH`(@채널) · 선택 `SENS_SMS_ID` · `SENS_FROM`. 템플릿 문구는 `SHOP_TPL` 그대로 SENS 에 등록 → 코드를 관리자 '손님 알림' 카드에. 같은 카드 '시험 보내기'(`PUT /api/admin/shop {kakaoTest}`).
+- **2026-12-16 문의 번호 · 3D 문의 접수 알림톡**: 웹 문의에 문의 번호 `lead.no`(MMDD-순번, KV `leadno:<날짜>`) → 완료 화면 '카카오톡으로 빠르게 상담'(번호 자동 복사) · 친구 추가 · PC QR(`assets/img/kakao-chat-qr.svg`), 관리자 문의함은 번호로 찾음.
+  접수 알림톡은 **3D프린팅 문의(`is3dLead`)에만**(다른 종류는 광고가 많아 안 보냄, 사용자 결정) SENS 로 `leadKakao` · 문구 `LEAD_TPL`(검수 문구와 글자 하나까지 같게) · 설정 KV `lead:kakao {code, on}` = 관리자 설정 · 백업 '3D 문의 접수 알림톡'(사장님만, **검수 통과 전에는 꺼 둠**). 실패해도 문자로 대신 보내지 않음.
 - **2026-12-07 자동화 3종**(사용자 '나머지는 다 해줘'):
   ① 결제 뒤 JLC 견적 자동 `jlcAutoQuote`(jlcAuto 안, 한 번에 주문 1개 · 부품 10개씩, KV `jlc:q:<주문>` 20일) → 다 받으면 '약 $X — 버튼 한 번' 알림, 관리자 주문 칸에 견적이 미리 채워져 'JLC 에 주문 넣기'만 누름. 돈은 안 나감(실제 주문은 여전히 사람 + `jlc:auto.order`). 끄기 = 쇼핑몰 설정 `jlcQuote`.
   ② 문의 답장 초안 `replyDraft`(`REPLY_RULES`, 쇼핑몰 설정 · 정해진 규칙에서만 답, 모르면 '확인 후 연락') → 관리자 문의 상세 '답장 초안'(고쳐서 복사 · 문자로 보내기 = `PUT /api/admin/leads {id, reply}` → `lead.replies`). 저절로 보내지 않음.
