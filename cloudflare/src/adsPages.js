@@ -1092,8 +1092,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const qs = clients.filter((c) => !c.enabled && c.last_at).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0)).slice(0, 8);
   const quickPanel = qs.length ? `<section class="panel" id="quick-start">
     <h2 class="panel-title">빠른 시작, 리포트 발송 켜기 <span class="badge badge-wait">발송 꺼진 고객 ${clients.filter((c) => !c.enabled).length}곳</span></h2>
-    <p class="panel-hint">발송이 꺼져 있으면 아침 리포트 · 자동 운영이 그 고객에게 아무것도 하지 않습니다. 광고비가 큰 곳부터 3~5곳만 먼저 켜 보세요.
-      받을 메일과 마진율(고객에게 확인한 값)을 넣고 '발송 켜기'를 체크한 뒤 한 번에 저장합니다. 자동 운영은 여기서 켜지 않습니다, 고객 동의를 받아 켜세요(켠 뒤 1주 · 추적 없으면 2주는 손해 줄이기만 합니다).</p>
+    <p class="panel-hint">광고비가 큰 곳부터 3~5곳만 먼저 켜 보세요. 받을 메일과 마진율(고객에게 확인한 값)을 넣고 한 번에 저장합니다. 자동 운영은 여기서 켜지 않습니다.</p>
     <form method="post" action="/super/ads/quick-start" class="ads-quick">
       <input type="hidden" name="_csrf" value="${esc(csrf)}" />
       <div class="ads-quick-head" aria-hidden="true"><span>고객 · 최근 28일 광고비</span><span>받을 메일</span><span>마진율 %</span><span>발송</span></div>
@@ -1121,7 +1120,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   }
   const todoPanel = todoRows.length ? `<section class="panel" id="today-todo">
     <h2 class="panel-title">오늘 손볼 곳 <span class="badge badge-muted">${todoRows.length}곳</span></h2>
-    <p class="panel-hint">고객마다 리포트에서 가장 급한 한 가지입니다. '열기'로 대시보드에 들어가면 그 자리에서 적용할 수 있습니다.</p>
+    <p class="panel-hint">고객마다 가장 급한 한 가지. '열기'에서 바로 적용합니다.</p>
     <ul class="ads-todo">${todoRows.map((x) => `<li><span class="ads-todo-k">${esc(x.k)}</span><div><b>${esc(x.c.name)}</b>
       <span class="ads-sub2">${esc(x.t)}</span></div><a class="btn btn-ghost btn-xs" style="margin-left:auto" href="${esc(`${origin}/ads/r/${x.c.token}`)}" target="_blank" rel="noopener noreferrer">열기 ↗</a></li>`).join("")}</ul></section>` : "";
   const missingPanel = missing && missing.date === todayK && missing.missing ? `<section class="panel panel-accent" id="report-missing">
@@ -1138,19 +1137,26 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <input type="hidden" name="pause" value="${autoPaused ? "0" : "1"}" />
       <button class="btn ${autoPaused ? "btn-primary" : "btn-ghost"} btn-sm">${autoPaused ? "자동 운영 다시 시작" : "자동 운영 전체 멈춤"}</button></form>
   </section>` : "";
-  const keyPanel = `<section class="panel${hasKey ? "" : " panel-accent"}" id="sync">
-    <h2 class="panel-title">자동 실행 연동 키 <span class="badge ${hasKey ? "badge-ok" : "badge-wait"}">${hasKey ? "발급됨" : "아직 없음"}</span></h2>
-    <p class="panel-hint">매일 아침 GitHub 자동 실행이 이 키로 이 사이트에 고객 목록과 리포트를 올립니다.
-      ${hasKey ? `발급 ${esc(stamp(keyAt))}` : "먼저 키를 발급해 GitHub 에 넣어야 자동 실행이 시작됩니다."}
-      · 마지막 자동 실행 ${lastRun ? `<b>${esc(stamp(lastRun))}</b>` : "<b>아직 없음</b>"}</p>
+  // 준비 순서: 빨간 경고 상자를 늘어놓는 대신, 무엇이 끝났고 다음에 무엇을 하면 되는지 한 줄씩
+  const setup = [
+    [hasKey, "연동 키 발급", "아래 '연동 키 발급'을 누르고, 나온 키를 GitHub 에 넣습니다."],
+    [naverAdsReady(ctx.env) || clients.some((c) => c.naver_creds), "네이버 광고 키 넣기",
+      "업체마다 네이버 광고시스템 → 도구 → SA API 사용 관리의 액세스라이선스 · 비밀키를 '고객 추가'에 고객번호와 함께 넣습니다."],
+    [clients.some((c) => A.isManaged(c)), "AI 관리 켜기", "고객 카드에서 'AI 관리 켜기'를 누르면 매일 아침 분석이 그 고객에게 돕니다."],
+    [!!lastRun, "첫 자동 실행", "매일 아침 8시에 저절로 돕니다. 기다리지 않으려면 아래 '지금 실행'을 누릅니다."],
+  ];
+  const setupDone = setup.filter((x) => x[0]).length;
+  const setupList = setupDone < setup.length ? `<ol class="ads-prep">${setup.map(([ok, t, how], i) => {
+    const next = !ok && setup.findIndex((x) => !x[0]) === i;
+    return `<li class="${ok ? "is-done" : next ? "is-next" : ""}"><span class="ads-prep-n" aria-hidden="true">${ok ? "✓" : i + 1}</span>
+      <div><b>${t}</b>${ok ? ` <span class="ads-muted ads-small">끝남</span>` : `<span class="ads-small ads-muted">${how}</span>`}</div></li>`; }).join("")}</ol>` : "";
+  const keyPanel = `<section class="panel" id="sync">
+    <h2 class="panel-title">자동 실행 <span class="badge ${setupDone === setup.length ? "badge-ok" : "badge-wait"}">${setupDone === setup.length ? "준비 끝" : `준비 ${setupDone}/${setup.length}`}</span></h2>
+    <p class="panel-hint">매일 아침 GitHub 자동 실행이 고객 목록과 리포트를 이 사이트에 올립니다.${hasKey ? ` 키 발급 ${esc(stamp(keyAt))}` : ""}${lastRun ? ` · 마지막 실행 <b>${esc(stamp(lastRun))}</b>` : ""}</p>
+    ${setupList}
     ${tokenWarn ? `<p class="flash flash-err"><b>${esc(tokenWarn)}</b></p>` : ""}
-    ${runSummaryLine(runSum)}
+    ${lastRun ? runSummaryLine(runSum) : ""}
     ${shadow.all && shadow.all.n ? `<p class="ads-small" title="자동 운영이 꺼진 고객에게 '켜져 있었다면 했을 조치'를 기록만 하고(광고는 그대로) 4주 뒤 실제 성과로 채점합니다">${esc(A.shadowLine(shadow.all))} <span class="ads-muted">(자동 운영 꺼진 고객 전체)</span></p>` : ""}
-    ${!naverAdsReady(ctx.env) && !clients.some((c) => c.naver_creds) ? `<div class="flash flash-err"><b>네이버 광고 키가 하나도 없습니다.</b>
-      네이버 광고는 광고 계정마다 키가 따로 나옵니다. 업체마다: 네이버 광고시스템 오른쪽 위에서 <b>그 업체 계정으로 바꾸기</b> → 도구 → <b>SA API 사용 관리</b>의
-      액세스라이선스 · 비밀키를 복사 → 아래 <b>'고객 추가'</b>에 고객번호와 함께 넣으면 바로 첫 분석이 시작됩니다.</div>` : ""}
-    ${clients.some((c) => A.isManaged(c)) ? "" : `<div class="flash flash-err"><b>AI 관리가 켜진 고객이 없습니다.</b> 지금은 매일 아침 분석과 자동 운영이 아무 고객에게도 돌지 않습니다.
-      고객 카드의 'AI 관리 켜기'를 눌러 주세요.</div>`}
     ${agency ? `<p class="panel-hint">연결된 네이버 계정: <b>${agency.loginId ? esc(agency.loginId) : "아이디 확인 중"}</b>${agency.customerId ? ` (고객번호 ${esc(agency.customerId)})` : ""}
      , 이 키가 '관리 중인 광고주'로 보는 업체는 1시간 안에 아래 목록에 저절로 생깁니다. 네이버 화면의 '운영 관리 권한'만으로는 보이지 않을 수 있어, 그런 업체는 그 업체 계정의 키를 '고객 추가'에 넣어 주세요.
       ${agency.loginId ? "" : "네이버가 아이디를 알려 주지 않아 고객번호만 보입니다. 네이버 광고시스템 → 도구 → SA API 사용 관리의 CUSTOMER_ID 와 같으면 그 계정입니다."}</p>` : ""}
@@ -1173,8 +1179,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
         ? `요청됨 ${esc(stamp(runReq.at))}, 10~15분 안에 시작`
         : runReq && runReq.startedAt ? `마지막 요청 시작 ${esc(stamp(runReq.startedAt))}` : "GitHub 에 들어가지 않고 시작합니다 (보통 10~15분 뒤)"}</span></form>` : ""}
     <form method="post" action="/super/ads/connection-check" class="inline-form">
-      <button class="btn ${conn ? "btn-ghost" : "btn-primary"} btn-sm">연결 점검</button>
-      <span class="ads-small ads-muted">네이버 키 · 고객별 키 · 연동 키 · 매일 자동 실행을 바로 확인합니다 (아무것도 바꾸지 않음)</span></form>
+      <button class="btn btn-ghost btn-sm">연결 점검</button>
+      <span class="ads-small ads-muted">키와 자동 실행이 되는지 읽기만 해서 확인</span></form>
     ${conn && Array.isArray(conn.rows) ? `<div class="table-scroll"><table class="ads-table"><caption class="ads-small ads-muted">마지막 점검 ${esc(stamp(conn.at))}</caption>
       <tbody>${conn.rows.map((r) => `<tr><td>${r.s === "ok" ? "✅" : r.s === "warn" ? "⚠️" : "❌"}</td><td>${esc(r.label)}</td><td class="ads-l">${esc(r.msg)}</td></tr>`).join("")}</tbody></table></div>` : ""}
   </section>`;
@@ -1348,8 +1354,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         ${managers.length ? `<label class="ads-small">담당자 <select data-ads-manager><option value="">전체</option>${managers.map((m) => `<option>${esc(m)}</option>`).join("")}</select></label>` : ""}
       </div></div>
       ${idle.length ? `<div class="ads-today ads-idle"><b>켜지 않아 놓치는 돈, 한 달 약 ${won(idleSum)} (어림)</b>
-        <p class="ads-small ads-muted">리포트의 '지금 할 일'을 다 하면 아낄(더 남길) 돈의 합입니다. 자동 운영이 꺼져 있어 아무도 하지 않고 있습니다.
-        고객을 열어 <b>자동 운영</b>을 켜면 다음 날부터 안전장치(한 번에 ±30% · 7일 간격 · 광고비 한도) 안에서 알아서 합니다.</p>
+        <p class="ads-small ads-muted">자동 운영이 꺼져 있어 아무도 안 하고 있는 '지금 할 일'의 효과입니다. 고객을 열어 <b>자동 운영</b>을 켜면 다음 날부터 안전장치 안에서 알아서 합니다.</p>
         <ol>${idle.slice(0, 5).map((c) => `<li><a href="#c-${esc(c.customer_id)}">${esc(c.name)}</a> 한 달 약 ${won(c.last_plan)} · 할 일 ${Number(c.last_plan_n)}개</li>`).join("")}</ol></div>` : ""}
       ${today.length ? `<div class="ads-today"><b>오늘 챙길 고객</b><ol>${today.map((c) => `<li><a href="#c-${esc(c.customer_id)}">${esc(c.name)}</a> ${riskBadges(c)}</li>`).join("")}</ol></div>`
         : `<p class="panel-hint">지금 챙길 고객이 없습니다. 손해 · 이상 신호 · 되돌리기 권함 · 이탈 위험 · 오래된 리포트가 생기면 여기 먼저 뜹니다.</p>`}
@@ -1419,7 +1424,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <div class="form-two"><label>승인된 템플릿 코드<input type="text" name="template" value="${esc(tplCode || "")}" maxlength="60" placeholder="카카오 심사 통과 코드" /></label>
         <label>하루 최대 발송<input type="number" name="daily_max" value="${esc(tplMax || A.ALIMTALK_DEFAULT_MAX)}" min="1" max="100000" /></label></div>
       <button class="btn btn-ghost btn-sm">저장</button></form></details>`;
-  const guide = `<details class="panel panel-fold" id="guide"${hasKey ? "" : " open"}><summary class="panel-title">처음 설정 안내</summary>
+  const guide = `<details class="panel panel-fold" id="guide"><summary class="panel-title">처음 설정 안내</summary>
     <ol class="ads-steps">
       <li><b>연동 키 발급</b>, 위 <b>자동 실행 연동 키</b>에서 발급해 GitHub Secrets 의 <code>DASHBOARD_TOKEN</code> 에, 이 사이트 주소 <code>${esc(origin)}</code> 를 <code>DASHBOARD_URL</code> 에 넣습니다.</li>
       <li><b>메일</b>, GitHub Secrets 의 <code>SMTP_USER</code> · <code>SMTP_PASS</code> · <code>REPORT_TO</code> (제휴 메일 때 넣은 값 그대로).</li>

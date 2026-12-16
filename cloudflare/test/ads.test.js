@@ -54,6 +54,10 @@ test("연동 키가 없거나 틀리면 401 JSON", async () => {
 });
 
 test("운영사가 콘솔에서 연동 키를 발급하면 원문은 그 화면에 한 번만, 저장은 지문만", async () => {
+  const before = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+  assert.match(before, /준비 \d\/4/, "빨간 상자 대신 준비 순서");
+  assert.match(before, /class="is-next"><span class="ads-prep-n"[^>]*>1<\/span>\s*<div><b>연동 키 발급/, "다음 할 일이 첫 줄");
+  assert.doesNotMatch(before, /네이버 광고 키가 하나도 없습니다/);
   const r = await postForm("/super/ads/sync-token", superJar, {});
   assert.equal(r.status, 200);
   const h = await r.text();
@@ -66,6 +70,7 @@ test("운영사가 콘솔에서 연동 키를 발급하면 원문은 그 화면�
   assert.ok(!rows.includes(syncToken), "원문이 DB 에 남으면 안 된다");
   const again = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
   assert.ok(!again.includes(syncToken), "다시 열면 원문이 보이면 안 된다");
+  assert.match(again, /<b>연동 키 발급<\/b> <span class="ads-muted ads-small">끝남/, "발급하면 그 줄이 끝남으로");
   assert.equal((await api("POST", "/ads/api/clients/sync", { clients: [] }, syncToken.slice(0, -1) + (syncToken.endsWith("x") ? "y" : "x"))).status, 401);
 });
 
