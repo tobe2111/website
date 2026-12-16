@@ -1,6 +1,8 @@
 // 전역 스크립트: 모바일 내비게이션 + 헤더 스크롤 효과
 (function () {
   "use strict";
+  // 유어팀 관리자 화면 안에 끼워 보일 때는 위 머리줄을 숨긴다(관리자 화면에 이미 머리줄이 있다)
+  try { if (window.self !== window.top) document.documentElement.classList.add("in-frame"); } catch (e) { document.documentElement.classList.add("in-frame"); }
   var header = document.getElementById("siteHeader");
   var toggle = document.getElementById("navToggle");
   var nav = document.getElementById("mainNav");

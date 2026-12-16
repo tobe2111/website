@@ -169,3 +169,8 @@ body[data-console="super"] .panel .stat-cards{border:0;padding:0;grid-template-c
 body[data-console="super"] .panel .stat-card{background:#f9fafb;border:0;border-radius:var(--a-r);padding:14px 16px;box-shadow:none}
 body[data-console="super"] .panel .stat-card .stat-num{display:inline-block;font-size:24px}
 body[data-console="super"] .panel .stat-card .stat-delta{display:inline-block;margin-left:4px;font-size:12.5px;color:var(--a-sub)}
+
+/* 유어팀 관리자(ur-team.com/admin) 화면 안에 끼워 보일 때: 머리줄은 관리자 화면 것을 쓰고 여기 것은 숨긴다 */
+html.in-frame{--header-h:0px}
+html.in-frame body[data-console="super"] .site-header{display:none}
+html.in-frame body[data-console="super"] .dash.dash-shell{padding-top:0;margin-top:0}
