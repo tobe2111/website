@@ -819,3 +819,13 @@
 .ads .ch-todo ul{margin:6px 0 0;padding-left:1.2em;line-height:1.75}
 .ads .ch-todo li{margin-bottom:6px}
 .ads .ch-todo a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+/* 네이버 광고: 준비 순서 (빨간 경고 상자 대신) */
+.ads .ads-prep{list-style:none;margin:4px 0 14px;padding:0;display:grid;gap:8px}
+.ads .ads-prep li{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--a-line,#e5e7eb);border-radius:10px;background:#fff}
+.ads .ads-prep li>div{display:flex;flex-direction:column;gap:2px;line-height:1.5}
+.ads .ads-prep li.is-done{background:#f9fafb}
+.ads .ads-prep li.is-done b{color:#4b5563;font-weight:600}
+.ads .ads-prep li.is-next{border-color:#2350d8;box-shadow:0 0 0 1px #2350d8 inset}
+.ads .ads-prep-n{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:#eef0f3;color:#374151}
+.ads .ads-prep li.is-done .ads-prep-n{background:#e7f6ed;color:#0b7a3b}
+.ads .ads-prep li.is-next .ads-prep-n{background:#2350d8;color:#fff}
