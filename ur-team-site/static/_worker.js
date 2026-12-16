@@ -173,7 +173,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/leadkakao": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -445,6 +445,17 @@ async function admin(req, env, url) {
     await K.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
     if (L.phone) await shopSms(env, L.phone, `[유어팀] 요청하신 3D 출력을 입점 출력소들에도 보냈어요. 견적이 오면 알려 드려요. 비교하기: ur-team.com/rfq/${R.id}-${R.tk}`, "출력소 견적 요청").catch(() => {});
     return J({ ok: true, url: `/rfq/${R.id}-${R.tk}`, sent: L.rfq.sent || 0 });
+  }
+  if (p === "/api/admin/leadkakao") { // 3D 문의 접수 알림톡: GET 상태 · PUT {code, on} · POST {phone} 시험 발송 (사장님 계정만)
+    if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
+    if (!kv) return J({ kv: false });
+    const c = (await kv.get("lead:kakao", "json").catch(() => null)) || {};
+    if (req.method === "PUT") { const b = await req.json().catch(() => ({})), n = { code: String(b.code || "").replace(/[^\w-]/g, "").slice(0, 30), on: !!b.on };
+      if (n.on && !n.code) return J({ error: "code" }); await kv.put("lead:kakao", JSON.stringify(n)); return J({ ok: true, ...n, keys: sensKakaoOn(env) }); }
+    if (req.method === "POST") { const b = await req.json().catch(() => ({}));
+      const L = { name: "홍길동", phone: String(b.phone || ""), no: "1216-0042", at: Date.now(), message: "만들 물건: 브래킷 부품\n수량: 2개\n필요한 날짜: 다음 주 금요일" };
+      return J(await leadKakao(env, kv, L, true)); }
+    return J({ ...c, keys: sensKakaoOn(env), tpl: LEAD_TPL });
   }
   if (p === "/api/admin/alert") { // 휴대폰 알림 설정 상태 · 시험 발송 (사장님 계정만)
     if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
@@ -1248,6 +1259,31 @@ function replyDraft(L, cfg) {
   const t = [`안녕하세요, 유어팀입니다. ${name ? name + "님, " : ""}문의 주셔서 고맙습니다.`, ...(body.length ? body.slice(0, 4) : ["말씀하신 내용을 확인하고 바로 연락드리겠습니다."]), "더 궁금하신 점은 이 번호로 답장 주시거나 카카오톡 '유어팀'으로 물어봐 주세요."].join("\n\n");
   return { t, hit };
 }
+// ── 3D프린팅 문의 접수 알림톡 (SENS) ──
+// 3D프린팅 문의(is3dLead)에만 보낸다 — 다른 종류 문의는 광고가 많아 보내지 않는다(사장님 결정 2026-12-16).
+// 템플릿은 카카오 검수를 받은 문구와 글자 하나까지 같아야 한다. 코드 · 켜기는 관리자 → 설정 · 백업 '3D 문의 알림톡'(KV lead:kakao {code, on}).
+// 검수 통과 전에는 꺼 둔다. 알림톡이 실패해도 문자로 대신 보내지 않는다(돈 · 광고 오해 방지). 메시지는 유어팀 카톡 채널 채팅방에 들어가 손님이 그 방에서 바로 답한다.
+const LEAD_TPL = { name: "3D프린팅 문의 접수 안내",
+  body: "[유어팀] 3D프린팅 문의 접수 안내\n\n#{이름}님, 남겨 주신 3D프린팅 문의를 받았습니다.\n\n■ 문의 번호: #{문의번호}\n■ 접수 일시: #{접수일시}\n■ 문의 내용: #{문의요약}\n\n담당자가 내용을 확인한 뒤 영업일 기준 1일 안에 연락드립니다.\n더 전할 내용이나 파일이 있으면 이 채팅방에 남겨 주세요.\n\n이 메시지는 유어팀 홈페이지에서 3D프린팅 문의를 남기신 분께 보내는 접수 안내입니다." };
+function leadKakaoVars(L) {
+  const one = (t, n) => { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+  // 문의서는 '항목: 값' 줄로 오므로 내용 줄만 골라 짧게. 연락처 · 링크처럼 보이는 것은 뺀다
+  const msg = String(L.message || "").split("\n").map((x) => x.replace(/^[^:：]{1,20}[:：]\s*/, "")).filter((x) => x && !/https?:|01\d[\s-]?\d{3,4}|@/.test(x)).join(" / ");
+  return { 이름: one(L.name, 20) || "고객", 문의번호: L.no || "-", 접수일시: new Date((L.at || Date.now()) + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " "),
+    문의요약: one(msg || (L.file ? "파일 " + L.file.name : "3D프린팅 상담"), 60) };
+}
+async function leadKakao(env, kv, L, force) { // → { ok, why }
+  const to = String(L.phone || "").replace(/\D/g, "");
+  if (!sensKakaoOn(env)) return { ok: false, why: "nokey" };
+  const c = (await kv.get("lead:kakao", "json").catch(() => null)) || {};
+  if (!c.code) return { ok: false, why: "nocode" };
+  if (!c.on && !force) return { ok: false, why: "off" };
+  if (!/^01\d{8,9}$/.test(to)) return { ok: false, why: "phone" };
+  const r = await sensCall(env, `/alimtalk/v2/services/${sv(env, "SENS_KAKAO_ID")}/messages`, { plusFriendId: sv(env, "SENS_KAKAO_CH"), templateCode: c.code,
+    messages: [{ countryCode: "82", to, content: tplFill(LEAD_TPL.body, leadKakaoVars(L)), useSmsFailover: false }] }).catch(() => ({ ok: false, j: {} }));
+  const bad = (r.j && r.j.messages || []).find((m) => m.requestStatusCode && m.requestStatusCode !== "A000");
+  return r.ok && !bad ? { ok: true } : { ok: false, why: "send", msg: String((bad && bad.requestStatusDesc) || (r.j && (r.j.statusName || r.j.errorMessage)) || r.status || "").slice(0, 120) };
+}
 // 문의 번호: 손님이 카톡 채팅에 붙여 넣으면 관리자 문의함에서 바로 찾는다. 날짜 4자리 + 그날 순번 (예: 1216-0042)
 async function leadNo(kv, now) {
   const d = new Date(now + 9 * 3600e3).toISOString(), k = "leadno:" + d.slice(0, 10);
@@ -1271,6 +1307,10 @@ async function leadIn(req, env) {
     await vfPut(env, kv, "leadfile:" + id, await file.arrayBuffer(), lead.file, { expirationTtl: LEAD_TTL });
   } else if (file instanceof Blob && file.size > 0) lead.fileDrop = { name: String(file.name || "file").slice(0, 120), size: file.size }; // 너무 커서 못 받음 → 관리자 화면 · 알림에 보인다
   await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
+  if (lead.phone && lead.lang !== "en" && lead.funnel !== "shop-notify" && is3dLead(lead)) { // 3D프린팅 문의만 접수 알림톡 (꺼져 있으면 아무것도 안 함)
+    const k = await leadKakao(env, kv, lead).catch(() => ({ ok: false, why: "err" }));
+    if (k.ok || k.why === "send") { lead.kakao = k.ok ? { at: now } : { at: now, err: k.msg || "실패" }; await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL }); }
+  }
   // 상담 챗봇 엔진에도 넘긴다 — 손님에게 '카톡으로 상담하기' 알림톡을 보내고(답은 카카오톡 채널에서 한다),
   // 엔진 상담함에서 '카톡 안내 다시 보내기' 를 누를 수 있게. 엔진이 멈춰 있어도 여기 문의함 저장은 이미 끝났다.
   if (lead.phone && lead.lang !== "en" && lead.funnel !== "shop-notify") { // 출시 알림 신청자에게 '카톡 상담' 안내가 가지 않게
