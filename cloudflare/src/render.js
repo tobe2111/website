@@ -157,6 +157,7 @@ ${noIndex ? '<meta name="robots" content="noindex, nofollow" />' : ""}
 ${preloadImage ? `<link rel="preload" as="image" fetchpriority="high" href="${esc(preloadImage)}" />` : ""}
 <style>:root{--brand:${brandColor};--on-brand:${onBrand};--brand-text:${brandText}}</style>
 ${head /* 화면 전용 스타일시트 등, 부르는 쪽이 만든 고정 문자열만 넘긴다 */}
+${consoleKind === "super" ? `<link rel="stylesheet" href="${assetUrl("/css/admin.css")}" />` /* 유어팀 어드민 한 벌 디자인, 화면 전용 스타일 뒤에 */ : ""}
 ${assoc && assoc.naver_verification ? `<meta name="naver-site-verification" content="${esc(assoc.naver_verification)}" />` : ""}
 ${assoc && assoc.google_verification ? `<meta name="google-site-verification" content="${esc(assoc.google_verification)}" />` : ""}
 ${gaId ? `<link rel="preconnect" href="https://www.googletagmanager.com" crossorigin />
@@ -171,12 +172,10 @@ ${assoc ? `<link rel="alternate" type="application/rss+xml" title="${brand} 공�
 <meta name="apple-mobile-web-app-capable" content="yes" /></head>
 <body${consoleKind ? ` data-console="${esc(consoleKind)}"` : ""}${assoc && kindById(assoc.kind).usesLanding ? ` data-base="${esc(base)}" data-csrf="${esc(csrf || "")}"` : ""}${bodyClass ? ` class="${bodyClass}"` : ""}>
 <a class="skip-link" href="#main">본문 바로가기</a>
-${consoleKind === "super" ? `<div class="console-strip"><div class="container console-strip-in">
-  <b>운영사 콘솔</b><span>여기서 하는 일은 <b>모든 고객사</b>에 적용됩니다</span></div></div>` : ""}
 <header class="site-header" id="siteHeader">
   <div class="container header-inner">
-    <a class="brand" href="${consoleKind === "super" ? "/super" : product ? product.home || "/esign" : base || "/"}">${assoc && assoc.logo ? `${brandLogo(assoc, { cls: "brand-logo" })}<span>${brand}</span>` : bundledBrand(assoc) ? brandLogo(assoc, { wide: true, cls: "brand-logo-wide", w: 108, h: 44 }) : product && product.logo ? `<img class="brand-product-logo" src="${esc(product.logo)}" alt="유어팀" width="83" height="20" /><span>${esc(product.logoLabel || brand)}</span>`
-      : `<span class="brand-mark">${mark}</span><span>${brand}</span>`}</a>
+    ${consoleKind === "super" ? `<a class="brand" href="/super"><span class="brand-mark">${mark}</span><span>유어팀 어드민</span><span class="admin-chip" title="여기서 하는 일은 모든 고객사에 적용됩니다">운영사 콘솔 · 모든 고객사에 적용</span></a>` : `<a class="brand" href="${consoleKind === "super" ? "/super" : product ? product.home || "/esign" : base || "/"}">${assoc && assoc.logo ? `${brandLogo(assoc, { cls: "brand-logo" })}<span>${brand}</span>` : bundledBrand(assoc) ? brandLogo(assoc, { wide: true, cls: "brand-logo-wide", w: 108, h: 44 }) : product && product.logo ? `<img class="brand-product-logo" src="${esc(product.logo)}" alt="유어팀" width="83" height="20" /><span>${esc(product.logoLabel || brand)}</span>`
+      : `<span class="brand-mark">${mark}</span><span>${brand}</span>`}</a>`}
     <button class="nav-toggle" id="navToggle" aria-label="메뉴 열기" aria-expanded="false"><span></span><span></span><span></span></button>
     <nav class="main-nav" id="mainNav">${nav}</nav>
   </div>
