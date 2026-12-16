@@ -246,7 +246,9 @@ function reportBlock(a, report, applied, undo = null) {
   const camps = (report.campaigns || []).slice(0, 12).map((c) => `<tr><td>${esc(c.name)}<span class="ads-sub2">${esc(c.channelKo || "")} · ${esc(c.biddingKo || "")}</span></td>
     <td>${won(c.cost)}</td><td>${prof ? pct(c.realRoas) : "-"}</td><td>${prof ? won(c.profit) : "-"}</td>
     <td class="ads-l"><span class="ads-v ${VCLASS[c.verdict] || "v-wait"}">${esc(c.verdict)}</span>${c.note ? `<span class="ads-sub2">${esc(c.note)}</span>` : ""}</td></tr>`).join("");
-  const comment = (report.comment || []).map((l) => `<p>${esc(l)}</p>`).join("");
+  // 리포트 요약 줄: 앞의 '- ' 를 떼고 목록으로. 위 숫자 칸과 같은 말(광고비 · 남은 돈)은 두 번 쓰지 않는다
+  const comment = (report.comment || []).map((l) => String(l || "").replace(/^\s*[-·•]\s*/, "").trim())
+    .filter((l) => l && !/^최근 \d+일 .*광고비.*인정 매출|^실제로 남은 돈/.test(l)).map((l) => `<li>${esc(l)}</li>`).join("");
   const alerts = alertsBlock(report);
   return `${alerts}${report.account && report.account.demo ? `<p class="honest-line">연습용 <b>가상 데이터</b> 리포트입니다. 미리보기만 되고 실제 광고에는 반영하지 않습니다.</p>` : ""}
     <div class="kpi-grid">
@@ -255,7 +257,7 @@ function reportBlock(a, report, applied, undo = null) {
       <div class="kpi"><span class="kpi-k">실제 ROAS · 손익분기 ${pct(report.breakEvenRoas)}</span><b class="kpi-v">${prof ? pct(t.realRoas) : "-"}</b></div>
       <div class="kpi"><span class="kpi-k">실제 이익</span><b class="kpi-v">${prof ? won(t.profit) : "-"}</b></div>
     </div>
-    ${comment ? `<div class="ads-comment">${comment}</div>` : ""}
+    ${comment ? `<ul class="ads-comment ads-comment-list">${comment}</ul>` : ""}
     ${insightsBlock(report.insights)}
     ${undo ? setupBlock(a, report, undo.csrf, (undo.actions || []).some((x) => x.op === "setup" && x.proposal_id === `setup:${report.generatedAt}`)) : ""}
     <h3 class="ads-h3">승인 대기 제안 <span class="badge badge-muted">${(report.proposals || []).length}건</span></h3>
