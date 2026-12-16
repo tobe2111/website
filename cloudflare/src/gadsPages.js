@@ -441,10 +441,14 @@ export async function superTrack(ctx) {
   const A = await import("./ads.js");
   const M = await import("./metaAds.js");
   const [gAccounts, nClients, mAccounts] = await Promise.all([G.listAccounts(db), A.listClients(db), M.listAccounts(db)]);
-  const gid = G.digits(query.get("gads") || ""), nid = String(query.get("naver") || "").replace(/[^0-9]/g, "");
-  const ga = gid ? gAccounts.find((a) => G.digits(a.customer_id) === gid) : null;
+  const nid = String(query.get("naver") || "").replace(/[^0-9]/g, "");
   const nc = nid ? nClients.find((c) => String(c.customer_id) === nid) : null;
-  const mid = M.digits(query.get("meta") || "");
+  // 네이버 고객만 골라도, 그 고객에 묶어 둔 구글 · 메타 계정까지 함께 본다 (모든 매체 한눈에의 '한 줄로 묶기')
+  const auto = [];
+  let gid = G.digits(query.get("gads") || ""), mid = M.digits(query.get("meta") || "");
+  if (nc && !gid && G.digits(nc.google_customer_id || "") && gAccounts.some((a) => G.digits(a.customer_id) === G.digits(nc.google_customer_id))) { gid = G.digits(nc.google_customer_id); auto.push("구글"); }
+  if (nc && !mid && M.digits(nc.meta_account_id || "") && mAccounts.some((a) => a.account_id === M.digits(nc.meta_account_id))) { mid = M.digits(nc.meta_account_id); auto.push("메타"); }
+  const ga = gid ? gAccounts.find((a) => G.digits(a.customer_id) === gid) : null;
   const ma = mid ? mAccounts.find((a) => a.account_id === mid) : null;
   const [gRep, nRep, mRep] = await Promise.all([ga ? G.getReport(db, ga.customer_id) : null, nc ? A.getReport(db, nc.customer_id) : null, ma ? M.getReport(db, ma.account_id) : null]);
   let url = String(query.get("url") || "").trim().slice(0, 300);
@@ -478,6 +482,7 @@ export async function superTrack(ctx) {
     </tbody></table></div>`).join("");
   const result = !ran ? `<p class="empty">홈페이지 주소를 넣거나 광고 계정을 고른 뒤 <b>점검</b>을 누르세요.</p>`
     : `${siteErr ? `<p class="honest-line">${esc(siteErr)}</p>` : siteUrl ? `<p class="ads-small">읽은 페이지: ${esc(siteUrl)}${scan && scan.google.boxes && scan.google.boxes.length ? ` · 태그 관리자 ${esc(scan.google.boxes.join(", "))} 안쪽까지 읽음` : ""}${res.builder ? ` · 만든 곳: <b>${esc(res.builder.name)}</b>` : ""}</p>${scan && scan.google.failed && scan.google.failed.length ? `<p class="honest-line">${esc(scan.google.failed.join(" "))}</p>` : ""}` : ""}
+      ${auto.length ? `<p class="ads-small">네이버 고객에 묶인 ${auto.join(" · ")} 계정도 함께 봤습니다.</p>` : ""}
       <p><b>${res.todo ? `고칠 것 ${res.todo}개` : "고칠 것이 보이지 않습니다"}</b></p>${sections}`;
   const body = `<section class="dash dash-shell ads"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">구매 추적 점검</h1>
