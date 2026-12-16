@@ -434,9 +434,10 @@
       }).join("")) : "";
     var shopping = sp.length ? filterTable("쇼핑검색 상품별 추천 조치", [{ label: "상품", rows: sp, platform: "naver" }], cols) : "";
     var ac = arr(R.adCopy).filter(function (a) { return a && (a.headline || arr(a.suggestions).length); });
-    var adCopy = ac.length ? panel('<h2 class="ads-h3">광고 문구 제안</h2><p class="ads-muted ads-small">클릭률이 광고그룹 평균보다 낮은 광고입니다. 제안 문구는 그대로 써도 되고, 고쳐 써도 됩니다.</p>' +
+    var adCopy = ac.length ? panel('<h2 class="ads-h3">광고 문구 제안</h2><p class="ads-muted ads-small">클릭률이 광고그룹 평균보다 낮거나, 순위를 감안해도 덜 눌리는 광고입니다. 제안 문구는 그대로 써도 되고, 고쳐 써도 됩니다.</p>' +
       ac.map(function (a) {
-        return '<div class="ads-copy"><p class="ads-small ads-muted">' + esc(a.campaign) + " · " + esc(a.adgroup) + " · 클릭률 " + (n(a.ctr) * 100).toFixed(2) + "% (그룹 평균 " + (n(a.groupCtr) * 100).toFixed(2) + "%)</p>" +
+        return '<div class="ads-copy"><p class="ads-small ads-muted">' + esc(a.campaign) + " · " + esc(a.adgroup) + " · 클릭률 " + (n(a.ctr) * 100).toFixed(2) + "%" + (a.why ? "" : " (그룹 평균 " + (n(a.groupCtr) * 100).toFixed(2) + "%)") + "</p>" +
+          (a.why ? '<p class="ads-small">' + esc(a.why) + "</p>" : "") +
           '<div class="ads-copy-now"><span class="ads-tag">지금</span><b>' + esc(a.headline) + "</b><span>" + esc(a.description) + "</span></div>" +
           arr(a.suggestions).map(function (g, gi) {
             return '<div class="ads-copy-new"><span class="ads-tag is-new">제안</span><b>' + esc(g.headline) + "</b><span>" + esc(g.description) + '</span><button type="button" class="ads-mark" data-copy-text="' + esc((g.headline || "") + "\n" + (g.description || "")) + '">복사</button>' +
