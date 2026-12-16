@@ -597,6 +597,7 @@ export async function applyProposal(env, db, account, { proposalId, expected, pr
       VALUES (?,?,?,?,?,?,?,?,?,'applied',?,?)`, digits(cid), cap(p.id, 200), key, p.op, cap(str(p.name), 200),
     JSON.stringify({ ...p.target, ...extra }),
     String(textOp ? "" : live.value), String(after), resource, cap(str(opts.by), 60), new Date().toISOString());
+    await D.run(db, "DELETE FROM settings WHERE key='ads_todo_cache'").catch(() => {});   // 운영사 첫 화면 '할 일' 숫자를 다시 세게
     return { ...out, applied: true };
   } finally {
     await D.run(db, "DELETE FROM ads_limits WHERE k=?", lockKey).catch(() => {});

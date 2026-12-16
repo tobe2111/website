@@ -159,6 +159,7 @@ export async function applyItem(env, db, account, report, { id, preview, expecte
   } catch (e) { return { error: hintOf(e) }; }
   await D.run(db, `INSERT INTO meta_actions (account_id, proposal_id, obj_id, level, kind, name, before_v, after_v, by_name, done_at) VALUES (?,?,?,?,?,?,?,?,?,?)`,
     digits(account.account_id), proposalId, x.id, x.level, x.kind, str(x.name).slice(0, 200), String(before), String(after), str(by).slice(0, 40), new Date().toISOString());
+  await D.run(db, "DELETE FROM settings WHERE key='ads_todo_cache'").catch(() => {});   // 운영사 첫 화면 '할 일' 숫자를 다시 세게
   return { ok: true, label };
 }
 // 되돌리기: 끈 것은 다시 켜고, 예산은 이전 값으로. 메타 값이 우리가 바꾼 그대로일 때만
@@ -176,6 +177,7 @@ export async function undoAction(env, db, account, actionId, by, opts = {}) {
     await graph(env, "POST", a.obj_id, a.kind === "pause" ? { status: "ACTIVE" } : { daily_budget: a.before_v }, opts);
   } catch (e) { return { error: hintOf(e) }; }
   await D.run(db, "UPDATE meta_actions SET undone_at=? WHERE id=?", new Date().toISOString(), a.id);
+  await D.run(db, "DELETE FROM settings WHERE key='ads_todo_cache'").catch(() => {});
   return { ok: true, label: `${LEVELS[a.level] || ""} '${a.name}' 되돌림` };
 }
 
