@@ -154,6 +154,14 @@ td{font-size:14px}
 .pf-pick{display:flex;align-items:center;gap:8px;font-size:13px;color:#4b5563}.pf-pick input{width:auto;min-width:150px}
 .pf-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
 .pf-sum>div{padding:12px 14px;border:1px solid #e5e7eb;border-radius:12px;background:#fafbfc}.pf-sum small{display:block;color:#6b7280;font-size:12.5px}.pf-sum b{display:block;margin:2px 0;font-size:19px;font-variant-numeric:tabular-nums}
+.pf-flow{margin-bottom:12px}.pf-flow h3{margin:0 0 8px;font-size:14px}
+.pf-flow ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.pf-flow li button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:118px 1fr 96px;gap:10px;align-items:center;width:100%;padding:6px 8px;border-radius:9px;cursor:pointer}
+.pf-flow li button:hover{background:#f4f6fb}.pf-flow li button:focus-visible{outline:2px solid #1747e6;outline-offset:1px}
+.pf-flow li button[aria-pressed=true]{background:#eef3ff;box-shadow:inset 0 0 0 1.5px #1747e6}
+.pf-flow .k{font-size:13.5px}.pf-flow .tr{height:14px;background:#eef1f6;border-radius:7px;overflow:hidden}.pf-flow .tr i{display:block;height:100%;background:#1747e6;border-radius:7px;min-width:2px}
+.pf-flow .tr i.z{min-width:0}.pf-flow .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:14px}.pf-flow .v small{font-weight:500;color:#6b7280;margin-left:4px;font-size:12px}
+.pf-flow .note{margin:8px 0 0;font-size:12.5px;color:#6b7280}
 .pf-sum .up,.pf-sum .down{white-space:nowrap}.pf-sum .up{color:#0d6b37;font-size:12.5px;font-weight:600}.pf-sum .down{color:#b42318;font-size:12.5px;font-weight:600}
 .pf-chart{width:100%}.pf-chart svg{display:block;overflow:visible}.pf-chart .b{fill:#c7d5fb;pointer-events:none;transition:fill .12s}.pf-chart .b:hover{fill:#7c9cf2}.pf-chart .b.on{fill:#1747e6}.pf-chart .b.now{fill:#9db4f7}.pf-chart .b.on.now{fill:#1747e6}
 .pf-chart .ax.sel{fill:#1747e6;font-weight:700}.pf-chart .ax.yr{fill:#9ca3af;font-size:10.5px}.pf-chart .hit{cursor:pointer}.pf-chart g:hover .b{fill:#7c9cf2}.pf-chart g:hover .b.on{fill:#1747e6}.pf-day .ctag{border:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600}
@@ -161,8 +169,9 @@ td{font-size:14px}
 .pf-chart .ax{font-size:11.5px;fill:#6b7280;font-variant-numeric:tabular-nums}.pf-chart .gl{stroke:#eef1f5}.pf-chart .vl{font-size:11px;fill:#111827;font-weight:600}
 .pf-day{margin-top:16px;padding-top:14px;border-top:1px solid #eef1f5}.pf-day h3{margin:0 0 10px;font-size:15px}
 .pf-day ul{list-style:none;margin:8px 0 0;padding:0}.pf-day li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #f1f3f6;font-size:14px}.pf-day li:last-child{border:0}.pf-day li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pf-day li b{flex:none;font-variant-numeric:tabular-nums}
-@media (max-width:700px){.pf-bar{flex-wrap:nowrap;gap:8px}.pf-bar .seg{flex:1;min-width:0}.pf-bar .seg button{flex:1;padding:0 8px;min-height:34px;font-size:13px;justify-content:center}.pf-pick{flex:none}.pf-pick input{min-width:0;width:140px}.pf-pick>span{display:none}
+@media (max-width:700px){.pf-bar{flex-wrap:wrap;gap:8px}.pf-bar .seg{flex:1 1 100%;min-width:0}.pf-bar .seg button{flex:1;padding:0 8px;min-height:34px;font-size:13px;justify-content:center}.pf-pick{flex:1 1 100%}.pf-pick input{min-width:0;width:100%}.pf-pick>span{display:none}
 #pfMode button{min-height:32px;padding:0 12px;font-size:13px}
+.pf-flow li button{grid-template-columns:86px 1fr 74px;gap:8px;padding:6px 4px}.pf-flow .k{font-size:12.5px}.pf-flow .v{font-size:13px}.pf-flow .v small{display:block;margin:0}
 .pf-sum{grid-template-columns:1fr 1fr;gap:8px}.pf-sum>div:nth-child(n+3){display:none}.pf-sum>div{padding:9px 11px}.pf-sum b{font-size:16px}.pf-sum small{font-size:11.5px}}
 .grid>label:has(>.selbtn){grid-column:span 2}.selbtn{display:flex;gap:8px;align-items:center}.selbtn>select{flex:1;min-width:0}.selbtn>.btn{flex:none;height:42px;white-space:nowrap}
 @media (max-width:700px){.pc-line{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border:1px solid #e5e7eb;border-radius:12px;background:#fff}
@@ -512,6 +521,7 @@ body.drawer-open{overflow:hidden}
     <div class="hd"><h2>성과 그래프</h2><div class="hd__act"><div class="seg" id="pfMode" role="tablist" aria-label="보기"><button type="button" role="tab" data-v="day" aria-selected="true">일별</button><button type="button" role="tab" data-v="month" aria-selected="false">월별</button></div></div></div>
     <div class="pf-bar"><div class="seg" id="pfMet" role="tablist" aria-label="무엇을 볼까요"></div><label class="pf-pick" id="pfDayL"><span>날짜</span><input type="date" id="pfDay" aria-label="날짜"></label><label class="pf-pick" id="pfMonL" hidden><span>마지막 달</span><input type="month" id="pfMon" aria-label="마지막 달"></label></div>
     <div class="pf-sum" id="pfSum"></div>
+    <div class="pf-flow" id="pfFlow" hidden></div>
     <div class="pf-chart" id="pfChart" role="img"></div>
     <div class="pf-day" id="pfDet"></div>
   </div>
@@ -1638,20 +1648,44 @@ async function dash() {
 }
 // ── 한눈에: 성과 그래프 (일별 · 월별) ─────────────────────────
 // 날짜가 남는 것만 쓴다: 매출 = 장부(부가세 포함, 기록한 날), 문의 = 들어온 날. 도구 통계는 달 단위로만 남아 여기 넣지 않는다.
-const PF = { mode: "day", met: LEDGER ? "sales" : "leads" };
-const PFM = [["sales", "매출"], ["leads", "문의"], ["buy", "매입 · 경비"]];
+const PF = { mode: "day", met: LEDGER ? "sales" : "leads", step: "quote" };
+const PFM = [["sales", "매출"], ["leads", "문의"], ["buy", "매입 · 경비"], ["flow", "흐름"]];
+// 흐름: 파일 열기 · 견적 버튼은 서버 도구 기록(날짜별은 2026-12-16 부터), 나머지는 문의에 남은 날짜
+const FLOW = [["open", "파일 연 수"], ["quote", "견적 버튼 누름"], ["lead", "문의"], ["quoted", "견적 보냄"], ["won", "주문 확정"], ["paid", "결제 · 제작"]];
+const FLOW_START = "2026-12-16", FLOWC = {};
+function flowTool(key) { // key = "d:YYYY-MM" (그 달 날짜별) 또는 "m:YYYY-MM" (그 달까지 12달). 없으면 불러온 뒤 다시 그린다
+  if (FLOWC[key]) return FLOWC[key] === "wait" ? null : FLOWC[key];
+  FLOWC[key] = "wait";
+  fetch(`/api/admin/flow?${key[0] === "d" ? "days" : "months"}=${key.slice(2)}`, { credentials: "same-origin" }).then((r) => r.json()).then((j) => { FLOWC[key] = j.by || {}; }).catch(() => { FLOWC[key] = {}; }).then(() => { if (PF.met === "flow") perf(); });
+  return null;
+}
+const FL_Q = ["quoted", "accepted", "paid", "making", "shipped", "done"], FL_W = ["accepted", "paid", "making", "shipped", "done"], FL_P = ["paid", "making", "shipped", "done"];
+function flowAt(l, st) { // 그 단계에 들어선 날 (예전 문의는 그 날짜가 없어 문의 날짜로 센다)
+  if (st === "lead") return l.at;
+  if (st === "quoted") return l.quotedAt || ((l.qdoc || FL_Q.includes(l.status)) ? l.at : 0);
+  if (st === "won") return FL_W.includes(l.status) ? (l.acceptedAt || l.paidAt || l.at) : 0;
+  if (st === "paid") return FL_P.includes(l.status) ? (l.paidAt || l.at) : 0;
+  return 0;
+}
+function flowVal(st, pre) { // 도구 단계는 서버 기록, 아직 못 불러왔으면 null
+  if (st === "open" || st === "quote") { const by = flowTool(pre.length === 10 ? "d:" + pre.slice(0, 7) : "m:" + (FLOWEND || pre)); return by ? ((by[pre] || {})[st] || 0) : null; }
+  return LEADS.filter((l) => { const t = flowAt(l, st); return t && tKST(t).startsWith(pre); }).length;
+}
+let FLOWEND = "";
 function pfVal(met, pre) { // pre = "YYYY-MM-DD" 또는 "YYYY-MM"
+  if (met === "flow") return flowVal(PF.step, pre) || 0;
   if (met === "leads") return LEADS.filter((l) => tKST(l.at).startsWith(pre)).length;
   const kinds = met === "sales" ? ["sale"] : ["buy", "cost"];
   return DB.rows.filter((r) => kinds.includes(r.kind) && (r.date || "").startsWith(pre)).reduce((s, r) => s + (+r.supply || 0) + (+r.vat || 0), 0);
 }
-const pfFmt = (met, v) => met === "leads" ? won(v) + "건" : won(v) + "원";
-const pfShort = (met, v) => met === "leads" ? String(v) : v >= 1e8 ? (v / 1e8).toFixed(1).replace(/\.0$/, "") + "억" : v >= 1e4 ? Math.round(v / 1e4).toLocaleString("ko-KR") + "만" : won(v);
+const pfCnt = (met) => met === "leads" || met === "flow";
+const pfFmt = (met, v) => pfCnt(met) ? won(v) + (met === "flow" && PF.step === "open" ? "번" : met === "flow" && PF.step === "quote" ? "번" : "건") : won(v) + "원";
+const pfShort = (met, v) => pfCnt(met) ? String(v) : v >= 1e8 ? (v / 1e8).toFixed(1).replace(/\.0$/, "") + "억" : v >= 1e4 ? Math.round(v / 1e4).toLocaleString("ko-KR") + "만" : won(v);
 const pfMonAdd = (m, n) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 function pfDelta(a, b) { if (!b) return a ? '<span class="up">새로 생김</span>' : ""; const r = Math.round((a - b) / Math.abs(b) * 100); return r ? `<span class="${r > 0 ? "up" : "down"}">${r > 0 ? "▲" : "▼"} ${Math.abs(r)}%</span>` : '<span class="muted">같음</span>'; }
 function pfSvg(pts, met, sel, now, W) { // pts: [{k, label, v, tick, sub}] — 화면 폭 그대로 그려 글자가 작아지지 않게
   const H = W < 500 ? 150 : 190, L = 44, B = pts.some((p) => p.sub) ? 38 : 24, T = 20, n = pts.length, max = Math.max(...pts.map((p) => p.v), 0), step = (W - L) / n, bw = Math.max(3, Math.min(40, step * (W < 500 ? 0.78 : 0.62)));
-  const NT = W < 500 ? 3 : 4, raw = Math.max(max, met === "leads" ? NT : 1) / NT, e = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / e, tick = Math.max(met === "leads" ? 1 : 0, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e), top = tick * Math.max(met === "leads" ? NT : 1, Math.ceil(max / tick));
+  const NT = W < 500 ? 3 : 4, raw = Math.max(max, pfCnt(met) ? NT : 1) / NT, e = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / e, tick = Math.max(pfCnt(met) ? 1 : 0, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e), top = tick * Math.max(pfCnt(met) ? NT : 1, Math.ceil(max / tick));
   const y = (v) => T + (H - T - B) * (1 - v / top);
   let g = ""; for (let v = 0; v <= top + 1e-9; v += tick) g += `<line class="gl" x1="${L}" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="ax" x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${pfShort(met, v)}</text>`;
   const every = Math.ceil(n / Math.max(4, Math.floor((W - L) / 34))), si = pts.findIndex((p) => p.k === sel);
@@ -1671,6 +1705,7 @@ function perf() {
   $$("#pfMode button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === PF.mode));
   $("#pfDayL").hidden = PF.mode !== "day"; $("#pfMonL").hidden = PF.mode !== "month";
   const met = PF.met, td = today(); let pts, sel, now, sum;
+  if (met === "flow") FLOWEND = PF.mode === "month" ? ($("#pfMon").value || td.slice(0, 7)) : "";
   if (PF.mode === "day") {
     const day = $("#pfDay").value || td, m = day.slice(0, 7), last = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
     pts = Array.from({ length: last }, (_, i) => { const k = `${m}-${String(i + 1).padStart(2, "0")}`; return { k, future: k > td, v: k > td ? 0 : pfVal(met, k), label: `${+m.slice(5, 7)}월 ${i + 1}일`, tick: String(i + 1) }; });
@@ -1693,9 +1728,20 @@ function perf() {
       `<div><small>가장 좋았던 달</small><b>${best.v ? best.label.replace(/^\d+년 /, "") : "-"}</b><small>${best.v ? pfFmt(met, best.v) : "아직 기록 없음"}</small></div>`;
     $("#pfDet").innerHTML = '<p class="muted" style="margin:0">막대를 누르면 그 달의 일별 그래프로 바뀝니다.</p>';
   }
-  $("#pfSum").innerHTML = sum; $("#pfChart").innerHTML = pfSvg(pts, met, sel, now, Math.max(280, $("#pfChart").clientWidth || 700));
-  $("#pfChart").setAttribute("aria-label", `${PF.mode === "day" ? "일별" : "월별"} ${PFM.find(([k]) => k === met)[1]} 그래프`);
+  $("#pfSum").innerHTML = sum; $("#pfSum").hidden = met === "flow"; $("#pfFlow").hidden = met !== "flow";
+  if (met === "flow") pfFlow(sel, PF.mode === "day");
+  $("#pfChart").innerHTML = pfSvg(pts, met, sel, now, Math.max(280, $("#pfChart").clientWidth || 700));
+  $("#pfChart").setAttribute("aria-label", `${PF.mode === "day" ? "일별" : "월별"} ${met === "flow" ? FLOW.find(([k]) => k === PF.step)[1] : PFM.find(([k]) => k === met)[1]} 그래프`);
 }
+function pfFlow(pre, isDay) { // 고른 날 · 달의 흐름. 줄을 누르면 아래 그래프가 그 단계로 바뀐다
+  const vs = FLOW.map(([k]) => flowVal(k, pre)), name = isDay ? `${+pre.slice(5, 7)}월 ${+pre.slice(8)}일` : `${pre.slice(0, 4)}년 ${+pre.slice(5)}월`;
+  const top = Math.max(1, ...vs.map((v) => v || 0)), early = isDay && pre < FLOW_START;
+  $("#pfFlow").innerHTML = `<h3>${name}의 흐름</h3><ol>${FLOW.map(([k, n], i) => { const v = vs[i], pv = i ? vs[i - 1] : null;
+    const pc = i && v != null && pv ? `<small>${Math.round(v / pv * 100)}%</small>` : "";
+    return `<li><button type="button" data-st="${k}" aria-pressed="${k === PF.step}"><span class="k">${n}</span><span class="tr"><i class="${v ? "" : "z"}" style="width:${v ? Math.max(1, v / top * 100) : 0}%"></i></span><span class="v">${v == null ? "…" : won(v)}${pc}</span></button></li>`; }).join("")}</ol>` +
+    `<p class="note">줄을 누르면 아래 그래프가 그 단계로 바뀝니다. %는 바로 위 단계 대비.${early ? " 파일 연 수와 견적 버튼의 날짜별 기록은 2026년 12월 16일부터 있습니다(그 전은 월별에서 보세요)." : ""} 주문 확정 · 결제가 언제였는지 남지 않은 예전 건은 문의 날짜로 셉니다.</p>`;
+}
+$("#pfFlow").addEventListener("click", (e) => { const b = e.target.closest("button[data-st]"); if (b) { PF.step = b.dataset.st; perf(); } });
 function pfDetail(day) { // 고른 날의 장부 · 문의
   const L = LEADS.filter((l) => tKST(l.at).startsWith(day)), S = LEDGER ? DB.rows.filter((r) => r.date === day) : [];
   const cats = LCAT.filter(([k]) => k !== "all").map(([k, n]) => [k, n, L.filter((l) => leadCat(l) === k).length]).filter((x) => x[2]);

@@ -172,7 +172,7 @@ async function admin(req, env, url) {
   { // 주소별로 필요한 권한. "owner" 는 사장님 계정만
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
-      "/api/admin/stats": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
+      "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
       "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -245,6 +245,18 @@ async function admin(req, env, url) {
     do { const pg = await kv.list({ prefix: "t:" + m + ":", cursor }); for (const k of pg.keys) out[k.name.slice(10)] = (k.metadata && k.metadata.n) || 0; cursor = pg.list_complete ? null : pg.cursor; } while (cursor);
     return J({ kv: true, month: m, stats: out });
   }
+  if (p === "/api/admin/flow") { // '흐름' 그래프: ?days=YYYY-MM → 그 달 날짜별, ?months=YYYY-MM → 그 달까지 12달. 도구 기록(파일 열기 · 견적 버튼 · 문의 단추) 합계
+    if (!kv) return J({ kv: false });
+    const list = async (prefix, fn) => { let cursor; do { const pg = await kv.list({ prefix, cursor }); for (const k of pg.keys) fn(k.name, (k.metadata && k.metadata.n) || 0); cursor = pg.list_complete ? null : pg.cursor; } while (cursor); };
+    const out = {}, ev = (o, e, n) => { if (["open", "quote", "lead"].includes(e)) (out[o] = out[o] || { open: 0, quote: 0, lead: 0 })[e] += n; };
+    const dm = url.searchParams.get("days") || "", mm = url.searchParams.get("months") || "";
+    if (/^\d{4}-\d\d$/.test(dm)) { await list("d:" + dm + "-", (k, n) => ev(k.slice(2, 12), k.slice(13), n)); return J({ kv: true, by: out }); }
+    if (/^\d{4}-\d\d$/.test(mm)) {
+      const ms = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(+mm.slice(0, 4), +mm.slice(5, 7) - 12 + i, 1)).toISOString().slice(0, 7));
+      await Promise.all(ms.map((m) => list("t:" + m + ":", (k, n) => ev(m, k.slice(10).split("|")[0], n)))); return J({ kv: true, by: out });
+    }
+    return J({ error: "range" });
+  }
   if (p === "/api/admin/subs") return tgAdminSubs(env); // 3D 도구 구독자 · 매출 [tools-sub]
   if (p === "/api/admin/price") { // 그램당 단가 (무게 계산기에 예상 금액으로 보인다)
     if (!kv) return J({ kv: false });
@@ -292,6 +304,8 @@ async function admin(req, env, url) {
     const was = L.status;
     for (const k of ["status", "notes", "amount", "doneAt", "ledgerId"]) if (k in b) L[k] = typeof b[k] === "string" ? b[k].slice(0, 4000) : b[k];
     if (L.status === "quoted" && was !== "quoted" && !L.quotedAt) L.quotedAt = Date.now(); // 견적 후속 연락 알림의 기준
+    if (L.status !== was && ["accepted", "paid", "making", "shipped", "done"].includes(L.status) && !L.acceptedAt) L.acceptedAt = Date.now(); // '흐름' 일별 그래프: 주문 확정 · 결제된 날
+    if (L.status !== was && ["paid", "making", "shipped", "done"].includes(L.status) && !L.paidAt) L.paidAt = Date.now();
     if (L.status !== was && L.status === "shipped" && !L.shipAt) L.shipAt = Date.now(); // 3D 의뢰 후기 부탁 문자의 기준 (발송 · 완료 5일 뒤)
     if (L.status !== was && L.status === "done" && !(+L.doneAt > 0)) L.doneAt = Date.now();
     if ("followAt" in b) L.followAt = Math.min(Date.now(), Math.max(0, +b.followAt || 0)) || null;
@@ -1477,7 +1491,7 @@ async function qdocPublic(req, env, url) {
       L.rows.push({ id: ledgerId, date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz, partner: String(q.customer || ""), item: "견적 " + q.no + " 카드 결제", supply: sm.supply, vat: sm.vat, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid, at: now });
       await kv.put("admin:ledger", JSON.stringify(L)); } catch { ledgerId = ""; }
     await ownerAlert(env, `견적 ${q.no} 카드 결제 완료 ${won0(sm.total)}원 · ${q.customer || ""}`).catch(() => {});
-    if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "paid"; L.amount = sm.total; if (ledgerId) L.ledgerId = ledgerId; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL });
+    if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "paid"; L.paidAt = L.paidAt || now; L.acceptedAt = L.acceptedAt || now; L.amount = sm.total; if (ledgerId) L.ledgerId = ledgerId; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL });
       if (L.jlc && L.jlc.length) await p3JlcOrder(env, kv, q.lead, false).catch(() => {}); } } // 제휴 생산 줄: 설정이 켜져 있으면 JLC 에 주문(결제 대기)을 만든다
     return new Response(null, { status: 303, headers: { location: "/q/" + id } });
   }
@@ -1486,7 +1500,7 @@ async function qdocPublic(req, env, url) {
     const exp = q.at + (q.validDays || 14) * 86400e3;
     if (!q.acceptedAt && Date.now() <= exp) {
       q.acceptedAt = Date.now(); await kv.put("qdoc:" + id, JSON.stringify(q), { expirationTtl: LEAD_TTL });
-      if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "accepted"; await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
+      if (q.lead) { const L = await kv.get("lead:" + q.lead, "json"); if (L) { L.status = "accepted"; L.acceptedAt = L.acceptedAt || Date.now(); await kv.put("lead:" + q.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); } }
     }
     return new Response(null, { status: 303, headers: { location: "/q/" + id } });
   }
@@ -2042,6 +2056,10 @@ async function track(req, env, url) {
   try {
     const key = `t:${month()}:${e}|${path}`, n = (parseInt(await kv.get(key), 10) || 0) + step;
     await kv.put(key, String(n), { metadata: { n } });
+    if (e === "open" || e === "quote" || e === "lead") { // 관리자 '흐름' 일별 그래프용: 날마다 종류별 합계 (도구 구분 없이, 400일 보관)
+      const dk = `d:${new Date(now + 9 * 3600e3).toISOString().slice(0, 10)}:${e}`, dn = (parseInt(await kv.get(dk), 10) || 0) + step;
+      await kv.put(dk, String(dn), { metadata: { n: dn }, expirationTtl: 400 * 86400 });
+    }
   } catch {}
   return new Response(null, { status: 204 });
 }
