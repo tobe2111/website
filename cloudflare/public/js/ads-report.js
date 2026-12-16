@@ -468,6 +468,24 @@
           (x.action ? '<p class="ads-small">' + esc(x.action) + "</p>" : "") + "</div>";
       }).join("")) : "";
     var lq = arr(R.lowQuality).filter(function (x) { return x && x.name; });
+    // 클릭률 진단: 순위 탓인지 문구 · 연관성 탓인지 (엔진 ctrDiag, 계정의 '순위별 보통 클릭률'과 비교)
+    var cdg = R.ctrDiag || {};
+    var ctrRow = function (x) {
+      return "<tr><td>" + esc(x.name) + (x.adgroup ? '<span class="ads-sub2">' + esc(x.adgroup) + "</span>" : "") + "</td><td>" + esc(x.rank) + "위</td><td>" +
+        (Math.round(n(x.ctr) * 1000) / 10) + "%</td><td>" + (Math.round(n(x.exp) * 1000) / 10) + "%</td><td>" + won(x.cost) + "</td></tr>";
+    };
+    var ctrTable = function (title, hint, rows) {
+      return rows.length ? '<p class="ads-small"><b>' + esc(title) + '</b> <span class="ads-tag">' + cnt(rows.length) + "개</span></p>" +
+        '<p class="ads-muted ads-small">' + esc(hint) + "</p>" +
+        '<div class="table-scroll"><table class="ads-table"><thead><tr><th>키워드</th><th>평균 순위</th><th>클릭률</th><th>그 순위 보통</th><th>광고비</th></tr></thead><tbody>' +
+        rows.map(ctrRow).join("") + "</tbody></table></div>" : "";
+    };
+    var ctrPanel = (arr(cdg.low).length || arr(cdg.high).length || arr(cdg.rankOnly).length) ? panel('<h2 class="ads-h3">클릭률이 낮은 이유</h2>' +
+      '<p class="ads-muted ads-small">순위가 낮으면 원래 덜 눌립니다. 그래서 이 계정에서 같은 순위의 키워드가 보통 얼마나 눌리는지와 비교했습니다' +
+      (cdg.curve ? " (1위 " + (Math.round(n(cdg.curve["1"]) * 1000) / 10) + "% · 3위 " + (Math.round(n(cdg.curve["3"]) * 1000) / 10) + "% · 5위 " + (Math.round(n(cdg.curve["5"]) * 1000) / 10) + "%)" : "") + ".</p>" +
+      ctrTable("순위에 비해 덜 눌림: 문구 · 키워드부터 고치기", "입찰가를 올려도 잘 안 눌립니다. 광고 제목에 이 키워드를 넣거나, 더 맞는 광고그룹 · 문구로 옮기는 것이 먼저입니다.", arr(cdg.low)) +
+      ctrTable("순위에 비해 잘 눌림: 찾는 사람이 원하는 광고", "같은 순위의 다른 키워드보다 확실히 많이 눌립니다. 클릭 단가가 감당되면 순위를 올려 볼 만한 후보입니다.", arr(cdg.high)) +
+      ctrTable("순위가 낮아 덜 보일 뿐", "그 순위로는 보통만큼 눌립니다. 클릭률이 낮은 건 문구 탓이 아니라 순위 탓입니다.", arr(cdg.rankOnly))) : "";
     var lowQ = lq.length ? panel('<h2 class="ads-h3">품질지수가 낮은 키워드</h2><p class="ads-muted ads-small">품질지수(1~7)가 낮으면 같은 순위에 더 비싼 값을 냅니다. 고치는 방법: <b>키워드를 광고 제목에 넣기</b> · <b>그 키워드와 맞는 랜딩페이지로 보내기</b> · 관련 없는 키워드는 다른 광고그룹으로 나누기.</p>' +
       '<div class="table-scroll"><table class="ads-table"><thead><tr><th>키워드</th><th>품질지수</th><th>광고비</th><th class="ads-l">클릭</th></tr></thead><tbody>' +
       lq.map(function (x) { return '<tr><td class="ads-name">' + esc(x.name) + '<span class="ads-sub2">' + esc(x.campaign) + (x.adgroup ? " · " + esc(x.adgroup) : "") + "</span>" + (x.fix ? '<span class="ads-sub2">→ ' + esc(x.fix) + "</span>" : "") + (x.landingAdvice ? '<span class="ads-sub2">AI 페이지 점검: ' + esc(x.landingAdvice) + "</span>" : "") + '</td><td><span class="ads-v v-stop">' + esc(x.qi) + " / 7</span></td><td>" + won(x.cost) + '</td><td class="ads-l">' + cnt(x.clk) + "</td></tr>"; }).join("") +
@@ -592,7 +610,7 @@
     // 휴대폰에서 화면이 길어 원하는 칸까지 한참 내려야 함: 맨 위에 '바로 가기' 줄 (있는 칸만)
     var A = function (id) { return '<a class="ads-anchor" id="' + id + '" aria-hidden="true"></a>'; };
     var jumps = [[todoPanel, "rp-todo", "할 일"], [charts, "rp-charts", "그래프"], [weekly, "rp-weekly", "주간 성적표"], [leadsPanel, "rp-leads", "문의"],
-      [nItems, "rp-recs", "키워드 추천"], [true, "rp-setup", "세팅 점검"], [negN || arr(R.adCopy).length, "rp-search", "검색어 · 문구"]]
+      [nItems, "rp-recs", "키워드 추천"], [true, "rp-setup", "세팅 점검"], [negN || arr(R.adCopy).length || arr(cdg.low).length, "rp-search", "검색어 · 문구"]]
       .filter(function (j) { return j[0]; });
     var jumpNav = jumps.length >= 3 ? '<nav class="ads-jump ads-noprint" aria-label="리포트 바로 가기">' +
       jumps.map(function (j) { return '<a href="#' + j[1] + '">' + esc(j[2]) + "</a>"; }).join("") + "</nav>" : "";
@@ -600,7 +618,7 @@
       A("rp-weekly") + weekly + A("rp-leads") + leadsPanel + proof + store + A("rp-charts") + charts + A("rp-recs") +
       fold("키워드 · 캠페인별 추천", nItems ? "키워드 " + cnt(nItems) + "개 · 끄기 · 낮추기 · 올리기" : "", actions + shopping + campTable + rankPanel) +
 A("rp-setup") + fold("세팅 점검 · 더 아낄 수 있는 곳", (R.setupPlan ? R.setupPlan.score + " / " + R.setupPlan.total + " 잘 됨" : "") + (arr(R.insights).length ? " · 제안 " + arr(R.insights).length + "개" : ""), setup + insights + budget + breakdown + draft) +
-A("rp-search") + fold("검색어 · 광고 문구", (negN ? "제외 후보 " + negN + "개" : "") + (arr(R.adCopy).length ? (negN ? " · " : "") + "문구 제안" : ""), neg + posKw + adTests + adCopy + extIdeas + lowQ + sug) +
+A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + negN + "개" : "", arr(R.adCopy).length ? "문구 제안" : "", arr(cdg.low).length ? "덜 눌리는 키워드 " + arr(cdg.low).length + "개" : ""].filter(Boolean).join(" · "), neg + posKw + adTests + adCopy + extIdeas + ctrPanel + lowQ + sug) +
       fold("검증 · 학습 기록", "", expLine + btLine) +
       '<p class="ads-muted ads-small ads-center">' + (AUTOPILOT ? "자동 운영이 켜져 있어 입찰가 · 끄기 · 제외 키워드 등은 정해진 한도 안에서 알아서 바뀝니다. 바뀐 것은 모두 조치 기록에 남고 되돌릴 수 있습니다."
         : "자동 운영이 꺼져 있어 광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.") + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
