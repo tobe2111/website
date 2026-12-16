@@ -132,3 +132,13 @@ test("오늘 할 일: 나빠진 변경부터, 승인 대기 · 손해 · 멈춘 
   assert.match(page, /오늘 할 일/);
   assert.match(page, /나빠짐 1건/);
 });
+
+test("구매 추적 점검: 네이버 고객만 골라도 묶인 구글 계정까지 함께 본다", async () => {
+  const { superTrack } = await import("../src/gadsPages.js");
+  const run = async (q) => (await superTrack({ db: env.DB, env, user: { name: "운영", role: "SUPERADMIN" }, csrf: "c", query: new URLSearchParams(q) })).text();
+  const h = await run("naver=111&gads=&meta=");
+  assert.match(h, /묶인 구글 계정도 함께 봤습니다/);
+  assert.match(h, /<option value="1234567890" selected>/);
+  const solo = await run("naver=222&gads=");
+  assert.doesNotMatch(solo, /함께 봤습니다/);
+});
