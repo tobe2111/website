@@ -1138,6 +1138,11 @@
         for (const p of list) for (let i = 0; i < p.pos.length; i++) { const k = i % 3, v = p.pos[i]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
         const mx = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]), f = mx > 0 ? opt.fit / mx : 1;
         if (f !== 1) for (const p of list) for (let i = 0; i < p.pos.length; i++) p.pos[i] *= f;
+        for (const p of list) { // AI 모델은 면이 안쪽을 향해(부피가 음수) 오는 일이 있다 → 슬라이서에서 안팎이 바뀌지 않게 바로잡는다
+          const P = p.pos, I = p.idx; let v = 0;
+          for (let t = 0; t + 2 < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3; v += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]); }
+          if (v < 0) for (let t = 0; t + 2 < I.length; t += 3) { const x = I[t + 1]; I[t + 1] = I[t + 2]; I[t + 2] = x; }
+        }
       }
       busy(false);
       if (!(await gate({ files }))) return say(""); paid = true; // [tools-sub] 막히면 고른 파일로 출력 견적을 권한다
