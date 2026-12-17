@@ -102,13 +102,14 @@
     }
     busy = false; progress(null); try { sessionStorage.removeItem("ai3d:last"); } catch (err) {} await load();
   }
+  const AI_MM = 100; // AI 모델을 열 때 맞추는 가장 긴 변 (mm), 피규어 한 손 크기
   async function open(id) {
     say("완성! 모델 파일을 받는 중입니다…");
     try {
       const r = await fetch("/api/ai3d/file?id=" + id, { credentials: "same-origin" }); if (!r.ok) throw new Error();
       const f = new File([await r.blob()], `ai-3d-${id.slice(0, 6)}.glb`, { type: "model/gltf-binary" });
-      await root.p3.open([f]); track("ai3d_done");
-      say("완성했습니다. 돌려 보고, 오른쪽에서 STL · 3MF 등으로 내려받거나 바로 출력 견적을 받아 보세요. 모양이 마음에 안 들면 다른 사진 · 엔진으로 다시 해 보세요.");
+      await root.p3.open([f], { fit: AI_MM }); track("ai3d_done");
+      say(`완성했습니다. AI 모델은 실제 크기 정보가 없어 가장 긴 변 ${AI_MM} mm 로 맞췄어요. 원하는 크기는 아래 '가장 긴 변 (mm)'에서 바꾸면 무게 · 견적이 다시 계산됩니다. 돌려 보고, 오른쪽에서 STL · 3MF 등으로 내려받거나 바로 출력 견적을 받아 보세요. 모양이 마음에 안 들면 다른 사진 · 엔진으로 다시 해 보세요.`);
       root.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) { say("완성했지만 파일을 받지 못했습니다. 잠시 뒤 새로고침해 주세요.", true); }
   }

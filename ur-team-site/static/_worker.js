@@ -4644,10 +4644,12 @@ async function tripoUpload(env, img) {
   const r = await ai3dFetch(TRIPO + "/files", { method: "POST", headers: { authorization: "Bearer " + String(env.TRIPO_API_KEY).trim() }, body: fd }, 40000);
   const t = r.j && r.j.data && r.j.data.file_token; if (!t) throw new Error("tripo upload " + r.status + " " + r.txt); return t;
 }
+const AI3D_FACES = 300000; // 출력용으로 충분히 고운 면 수 · STL 약 15MB
 async function tripoStart(env, mode, use, imgs, prompt) {
   const body = { model: "v3.1-20260211" };
   if (use === "shape") { body.texture = false; body.pbr = false; } else { body.texture = true; body.pbr = false; body.texture_alignment = "original_image"; }
   if (use === "low") body.smart_low_poly = true;
+  else body.face_limit = AI3D_FACES; // 그냥 두면 150만 개까지 나와 STL 이 75MB → 공장 견적(30MB 까지)이 안 나온다
   let path;
   if (mode === "text") { path = "/generation/text-to-model"; body.prompt = prompt; }
   else if (mode === "multi") { path = "/generation/multiview-to-model"; body.inputs = []; for (const v of AI3D_VIEWS) if (imgs[v]) body.inputs.push({ [v]: await tripoUpload(env, imgs[v]) }); }
@@ -4697,6 +4699,7 @@ async function tcCall(env, action, payload) {
 }
 async function hy3dStart(env, mode, use, imgs, prompt) {
   const p = { Model: "3.0", GenerateType: use === "shape" ? "Geometry" : use === "low" ? "LowPoly" : "Normal" };
+  if (use !== "low") p.FaceCount = AI3D_FACES;
   if (mode === "text") p.Prompt = prompt; else p.ImageBase64 = b64std(imgs.front.bytes);
   if (mode === "multi") p.MultiViewImages = AI3D_VIEWS.slice(1).filter((v) => imgs[v]).map((v) => ({ ViewType: v, ViewImageBase64: b64std(imgs[v].bytes) }));
   const R = await tcCall(env, "SubmitHunyuanTo3DProJob", p); if (!R.JobId) throw new Error("hy3d no job"); return String(R.JobId);
