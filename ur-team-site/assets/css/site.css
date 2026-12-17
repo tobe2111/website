@@ -2437,26 +2437,21 @@ a.prod:hover b { color: var(--accent); }
 .ai3d__bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .ai3d__bar i { display: block; height: 100%; width: 4%; background: var(--accent); transition: width .6s ease; }
 /* AI 3D 스튜디오 페이지 (image-to-3d) */
-.a3h { min-height: min(78svh, 760px); align-items: center; background: #0e0f12; }
-.a3h__bg { position: absolute; inset: 0; z-index: -1; background: radial-gradient(50% 65% at 78% 45%, rgba(185, 63, 13, .42), transparent 70%), radial-gradient(40% 60% at 8% 100%, rgba(185, 63, 13, .16), transparent 70%), linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px) 0 0 / 48px 48px, linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px) 0 0 / 48px 48px; }
+.a3h { background: var(--bg); }
 .a3h__in { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 64px); align-items: center; }
-.a3h .eyebrow { color: #ffb08a; }
-.a3h .h1 { font-size: clamp(34px, 4.4vw, 60px); line-height: 1.12; }
-.a3h__em { color: #ff8a52; }
+.a3h .h1 { font-size: clamp(34px, 4.2vw, 56px); line-height: 1.14; }
+.a3h__em { color: var(--accent); }
 .a3h .lead { max-width: 46ch; }
-.a3h__facts { list-style: none; padding: 0; margin: 34px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid rgba(255, 255, 255, .18); }
+.a3h__facts { list-style: none; padding: 0; margin: 34px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); }
 .a3h__facts li { padding: 14px 12px 0 0; display: grid; gap: 2px; }
-.a3h__facts b { font-size: clamp(17px, 1.5vw, 21px); font-weight: 600; color: #fff; }
-.a3h__facts span { font-size: 13px; color: rgba(255, 255, 255, .64); }
+.a3h__facts b { font-size: clamp(17px, 1.5vw, 20px); font-weight: 600; }
+.a3h__facts span { font-size: 13px; color: var(--muted); }
 .a3h__art { margin: 0; }
-.a3h__art svg { width: 100%; height: auto; overflow: visible; }
-.a3h__tag { font-size: 13px; fill: rgba(255, 255, 255, .7); font-family: inherit; }
-.a3h__ai { font-size: 15px; font-weight: 700; fill: #fff; font-family: inherit; }
-.a3h__scan { animation: a3scan 3.2s var(--ease) infinite; }
-.a3h__spin { animation: a3spin 6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes a3scan { 0% { transform: translateY(-46px); } 70%, 100% { transform: translateY(240px); } }
-@keyframes a3spin { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.82); } }
-@media (prefers-reduced-motion: reduce) { .a3h__scan, .a3h__spin { animation: none; } }
+.a3h__art svg { width: 100%; height: auto; }
+.a3h__tag { font-size: 13px; fill: var(--muted); font-family: inherit; }
+.a3h__tag--s { font-size: 12px; }
+.a3h__chips rect { fill: var(--bg-2); stroke: var(--line); }
+.a3h__chips text { font-size: 10.5px; font-weight: 600; fill: var(--ink-2); font-family: inherit; }
 .a3s { padding-top: clamp(40px, 5vw, 72px); }
 .a3s__head { margin-bottom: clamp(20px, 2.4vw, 30px); display: grid; gap: 12px; }
 .a3s__head .eyebrow { margin-bottom: 0; }
