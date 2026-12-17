@@ -94,6 +94,10 @@
   ③ 주간(월요일) · 월간(1일) 보고 `bizReport`(shopAuto, 8시 뒤, KV `rep:wk:` · `rep:mo:`) — 장부 매출 · 매입 · 남는 돈 대략 · 지난 기간 대비 · 많이 팔린 것 · 새 문의 · 답 안 한 문의. 끄기 = 쇼핑몰 설정 `weekly`.
 - **2026-12-13 즉시 견적 아침 요약**(2026-12-14 사용자 결정: **사장님 알림(텔레그램 · 문자)으로**, 메일은 `RESEND_API_KEY` 를 넣으면 같이. 처음 결정은 이메일, 받는 곳 = 문의 알림 주소 jiwon@ur-team.com, 바꾸려면 Pages 변수 `REPORT_EMAIL`): `quoteDigest` — 견적 기록(`q:`, 이제 `size` · `fast` 도 남김)을 모델 1개 = 한 줄로 묶어(같은 파일 · 수량 · 페이지 30분 안) 어제 것을 한국 8시 뒤 첫 정기 작업(`/api/shop/track` · `/api/sub/renew`, KV `qdig:<날짜>`)에 보냄. 연락처 남김 여부는 문의(quote-gate · instant-*)의 메시지에 파일 이름이 있는지로, **메일에 연락처는 넣지 않음**.
   메일 발송은 Resend(Pages Secret `RESEND_API_KEY`, 보내는 주소 `MAIL_FROM` 없으면 `onboarding@resend.dev` = Resend 가입 메일로만 보낼 수 있음). 열쇠가 없으면 꺼짐. 관리자 즉시 견적 탭 '아침 요약 메일 지금 보내 보기'(`/api/admin/qdigest`).
+- **2026-12-17 AI 3D 만들기(사진 · 글 → 3D)** `/3d-tools/image-to-3d/`(사용자 결정: CGTrader 처럼 엔진 3개 · 사진 1장 · 여러 각도 · 글): `_worker.js` [ai3d] `/api/ai3d/status · start · job · file · preview`, 화면 `assets/js/p3-ai3d.js`(완성 GLB 를 `root.p3.open` 으로 뷰어에 열어 색 그대로 → 내려받기 · 견적).
+  엔진: Tripo(Secret `TRIPO_API_KEY`, v3 API `openapi.tripo3d.ai/v3`) · Meshy(`MESHY_API_KEY`, 글 방식 없음) · Hunyuan3D(`TENCENT_SECRET_ID` · `TENCENT_SECRET_KEY`, TC3 서명, `hunyuan.intl.tencentcloudapi.com` 2023-09-01, 지역 변수 `HY3D_REGION` 기본 ap-singapore). **열쇠가 있는 엔진만 보이고, 하나도 없으면 '준비 중'.**
+  비용 때문에 3D 도구 구글 · 카카오 로그인 손님만, 한 사람 하루 2번 · 전체 하루 30번(관리자 → 설정 · 백업 'AI 3D 만들기', KV `ai3d:cfg`), 사장님 기기는 제한 없음. 엔진이 거절하면 횟수 안 빠짐, 실패한 작업은 빠짐. 1번 원가 약 $0.3~0.4.
+  **실제 응답은 아직 확인 못 함**(설명서 기준, 흉내 시험만 통과) — 첫 실제 만들기에서 안 되면 `tripoPoll` · `meshyPoll` · `hy3dPoll` 의 읽는 곳만 고친다.
 - IP Whitelisting 은 선택 기능이라 **켜지 않습니다**(Cloudflare 는 나가는 주소가 고정되지 않음).
 - 주의: **IP Whitelisting** 이 필수면 Cloudflare 는 나가는 주소가 고정되지 않아 고정 IP 중계가 필요할 수 있습니다.
 - 계획: 무료 3D 도구에서 연 모델로 JLC 가격을 받아 유어팀 마진을 붙인 즉시 견적을 보여 주되,

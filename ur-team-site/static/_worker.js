@@ -173,7 +173,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/leadkakao": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/leadkakao": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -445,6 +445,10 @@ async function admin(req, env, url) {
     await K.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
     if (L.phone) await shopSms(env, L.phone, `[유어팀] 요청하신 3D 출력을 입점 출력소들에도 보냈어요. 견적이 오면 알려 드려요. 비교하기: ur-team.com/rfq/${R.id}-${R.tk}`, "출력소 견적 요청").catch(() => {});
     return J({ ok: true, url: `/rfq/${R.id}-${R.tk}`, sent: L.rfq.sent || 0 });
+  }
+  if (p === "/api/admin/ai3d") { // 사진 · 글 → 3D: 켜기 · 횟수 · 엔진 (사장님 계정만)
+    if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
+    return ai3dAdmin(req, env);
   }
   if (p === "/api/admin/leadkakao") { // 3D 문의 접수 알림톡: GET 상태 · PUT {code, on} · POST {phone} 시험 발송 (사장님 계정만)
     if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
@@ -4596,6 +4600,196 @@ async function p3Admin(req, env, url, owner) { // 관리자: 목록(GET) · 사�
 }
 // ── [p3-review 끝] ──
 
+// ══════════════════════════════════════════════════════════════════════════════
+// [ai3d] 사진 · 글 → 3D 모델 (AI 3D 만들기, 2026-12-17 사장님 결정)
+//   엔진 3곳: Tripo(Secret TRIPO_API_KEY) · Meshy(MESHY_API_KEY) · 텐센트 Hunyuan3D(TENCENT_SECRET_ID · TENCENT_SECRET_KEY, 지역 변수 HY3D_REGION 기본 ap-singapore).
+//   열쇠가 있는 엔진만 손님 화면에 보인다. 한 번 만들 때마다 엔진 회사에 돈이 나가므로
+//   로그인(3D 도구의 구글 · 카카오)한 손님만, 한 사람 하루 cfg.per 번 · 사이트 전체 하루 cfg.daily 번까지(관리자 설정 KV ai3d:cfg).
+//   사장님 · 관리자 기기(ut_owner · ut_admin)는 횟수 제한 없음(전체 횟수에는 센다).
+//   작업 기록 KV ai3d:job:<번호>(8일) — 만든 사람만 진행 상황 · 파일을 받는다. 파일은 엔진 회사 주소에서 그대로 받아 넘긴다(저장하지 않음).
+//   응답 모양은 각 회사 설명서(2026-12-17 확인) 기준 — 실제 첫 응답이 다르면 ai3dPoll 의 읽는 곳만 고친다.
+// ══════════════════════════════════════════════════════════════════════════════
+const AI3D_DEF = { on: true, per: 2, daily: 30, eng: { tripo: true, meshy: true, hy3d: true } };
+const AI3D_ENG = {
+  tripo: { name: "Tripo3D", modes: ["image", "multi", "text"] },
+  meshy: { name: "Meshy", modes: ["image", "multi"] },
+  hy3d: { name: "Hunyuan3D", modes: ["image", "multi", "text"] },
+};
+const AI3D_USE = { print: "3D 프린팅용 (색 입힘)", shape: "모양만 (색 없음)", low: "단순한 모양 (로우폴리)" };
+const AI3D_VIEWS = ["front", "left", "back", "right"];
+const ai3dKey = (env, e) => e === "tripo" ? !!String(env.TRIPO_API_KEY || "").trim() : e === "meshy" ? !!String(env.MESHY_API_KEY || "").trim() : e === "hy3d" ? !!(String(env.TENCENT_SECRET_ID || "").trim() && String(env.TENCENT_SECRET_KEY || "").trim()) : false;
+async function ai3dCfg(env) { const kv = store(env); let c = {}; if (kv) { try { c = (await kv.get("ai3d:cfg", "json")) || {}; } catch {} }
+  return { ...AI3D_DEF, ...c, eng: { ...AI3D_DEF.eng, ...(c.eng || {}) } }; }
+const ai3dEngines = (env, cfg) => Object.keys(AI3D_ENG).filter((e) => cfg.eng[e] !== false && ai3dKey(env, e));
+const ai3dMonth = (now = Date.now()) => tgToday(now).slice(0, 7);
+async function ai3dCount(kv, key) { try { return parseInt(await kv.get(key), 10) || 0; } catch { return 0; } }
+async function ai3dBump(kv, key, ttl) { const n = (await ai3dCount(kv, key)) + 1; await kv.put(key, String(n), ttl ? { expirationTtl: ttl } : undefined); return n; }
+async function ai3dWho(req, env) { // { uid, boss } — 로그인 손님 또는 사장님 · 관리자 기기
+  const boss = (await ownerPass(req, env)) || !!(await authed(req, env));
+  const uid = await tgSession(req, env);
+  return { uid: uid || (boss ? "owner" : ""), boss };
+}
+const b64std = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+
+// ── 엔진별 요청 ──
+async function ai3dFetch(url, init, ms = 25000) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(url, { ...init, signal: ac.signal }); const txt = await r.text(); let j = null; try { j = JSON.parse(txt); } catch {} return { ok: r.ok, status: r.status, j, txt: txt.slice(0, 400) }; }
+  catch (e) { return { ok: false, status: 0, j: null, txt: String(e && e.message || e).slice(0, 200) }; }
+  finally { clearTimeout(t); }
+}
+const TRIPO = "https://openapi.tripo3d.ai/v3";
+async function tripoUpload(env, img) {
+  const fd = new FormData(); fd.append("file", new File([img.bytes], "view.jpg", { type: img.type || "image/jpeg" }));
+  const r = await ai3dFetch(TRIPO + "/files", { method: "POST", headers: { authorization: "Bearer " + String(env.TRIPO_API_KEY).trim() }, body: fd }, 40000);
+  const t = r.j && r.j.data && r.j.data.file_token; if (!t) throw new Error("tripo upload " + r.status + " " + r.txt); return t;
+}
+async function tripoStart(env, mode, use, imgs, prompt) {
+  const body = { model: "v3.1-20260211" };
+  if (use === "shape") { body.texture = false; body.pbr = false; } else { body.texture = true; body.pbr = false; body.texture_alignment = "original_image"; }
+  if (use === "low") body.smart_low_poly = true;
+  let path;
+  if (mode === "text") { path = "/generation/text-to-model"; body.prompt = prompt; }
+  else if (mode === "multi") { path = "/generation/multiview-to-model"; body.inputs = []; for (const v of AI3D_VIEWS) if (imgs[v]) body.inputs.push({ [v]: await tripoUpload(env, imgs[v]) }); }
+  else { path = "/generation/image-to-model"; body.input = await tripoUpload(env, imgs.front); }
+  const r = await ai3dFetch(TRIPO + path, { method: "POST", headers: { authorization: "Bearer " + String(env.TRIPO_API_KEY).trim(), "content-type": "application/json" }, body: JSON.stringify(body) });
+  const id = r.j && r.j.data && r.j.data.task_id; if (!id) throw new Error("tripo start " + r.status + " " + r.txt); return id;
+}
+async function tripoPoll(env, task) {
+  const r = await ai3dFetch(TRIPO + "/tasks/" + encodeURIComponent(task), { headers: { authorization: "Bearer " + String(env.TRIPO_API_KEY).trim() } });
+  const d = r.j && r.j.data; if (!d) return { st: "running", why: "조회 " + r.status };
+  const s = String(d.status || ""), o = d.output || {};
+  const url = o.model_url || o.pbr_model_url || o.base_model_url || o.model || "";
+  if (s === "success") return url ? { st: "done", url, prev: o.rendered_image_url || "", cost: d.cost_amount ? "$" + d.cost_amount : "" } : { st: "failed", why: d.files_expired ? "파일 보관 기간(7일)이 지났습니다" : "결과 파일이 없습니다" };
+  if (/failed|cancel|banned|expired/.test(s)) return { st: "failed", why: d.error_message || s };
+  return { st: s === "queued" ? "queued" : "running", pct: +d.progress || 0 };
+}
+const MESHY = "https://api.meshy.ai/openapi/v1";
+const dataUri = (img) => `data:${img.type || "image/jpeg"};base64,${b64std(img.bytes)}`;
+async function meshyStart(env, mode, use, imgs) {
+  const body = { should_texture: use !== "shape", enable_pbr: false, target_formats: ["glb"] };
+  if (use === "low") { body.should_remesh = true; body.target_polycount = 20000; }
+  let path;
+  if (mode === "multi") { path = "/multi-image-to-3d"; body.image_urls = AI3D_VIEWS.filter((v) => imgs[v]).map((v) => dataUri(imgs[v])); }
+  else { path = "/image-to-3d"; body.image_url = dataUri(imgs.front); }
+  const r = await ai3dFetch(MESHY + path, { method: "POST", headers: { authorization: "Bearer " + String(env.MESHY_API_KEY).trim(), "content-type": "application/json" }, body: JSON.stringify(body) }, 40000);
+  const id = r.j && r.j.result; if (!id) throw new Error("meshy start " + r.status + " " + r.txt); return path.slice(1) + "/" + id;
+}
+async function meshyPoll(env, task) {
+  const r = await ai3dFetch(MESHY + "/" + task, { headers: { authorization: "Bearer " + String(env.MESHY_API_KEY).trim() } });
+  const d = r.j; if (!d || !d.status) return { st: "running", why: "조회 " + r.status };
+  const s = String(d.status), u = d.model_urls || {};
+  if (s === "SUCCEEDED") return u.glb ? { st: "done", url: u.glb, prev: d.thumbnail_url || "" } : { st: "failed", why: "결과 파일이 없습니다" };
+  if (s === "FAILED" || s === "CANCELED" || s === "EXPIRED") return { st: "failed", why: (d.task_error && d.task_error.message) || s };
+  return { st: s === "PENDING" ? "queued" : "running", pct: +d.progress || 0 };
+}
+// 텐센트 클라우드 API 3.0 서명 (TC3-HMAC-SHA256)
+async function tcCall(env, action, payload) {
+  const host = "hunyuan.intl.tencentcloudapi.com", service = "hunyuan", ts = Math.floor(Date.now() / 1000), date = new Date(ts * 1000).toISOString().slice(0, 10);
+  const body = JSON.stringify(payload), ct = "application/json; charset=utf-8";
+  const H = async (k, m) => new Uint8Array(await crypto.subtle.sign("HMAC", await crypto.subtle.importKey("raw", k, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), enc.encode(m)));
+  const canon = `POST\n/\n\ncontent-type:${ct}\nhost:${host}\n\ncontent-type;host\n${await sha(enc.encode(body))}`;
+  const scope = `${date}/${service}/tc3_request`, sts = `TC3-HMAC-SHA256\n${ts}\n${scope}\n${await sha(enc.encode(canon))}`;
+  const kSign = await H(await H(await H(enc.encode("TC3" + String(env.TENCENT_SECRET_KEY).trim()), date), service), "tc3_request");
+  const auth = `TC3-HMAC-SHA256 Credential=${String(env.TENCENT_SECRET_ID).trim()}/${scope}, SignedHeaders=content-type;host, Signature=${hex(await H(kSign, sts))}`;
+  const r = await ai3dFetch("https://" + host, { method: "POST", body, headers: { authorization: auth, "content-type": ct, host, "x-tc-action": action, "x-tc-timestamp": String(ts), "x-tc-version": "2023-09-01", "x-tc-region": String(env.HY3D_REGION || "ap-singapore").trim() } }, 40000);
+  const R = (r.j && r.j.Response) || {}; if (R.Error) throw new Error("hy3d " + R.Error.Code + " " + R.Error.Message); if (!r.ok) throw new Error("hy3d " + r.status + " " + r.txt); return R;
+}
+async function hy3dStart(env, mode, use, imgs, prompt) {
+  const p = { Model: "3.0", GenerateType: use === "shape" ? "Geometry" : use === "low" ? "LowPoly" : "Normal" };
+  if (mode === "text") p.Prompt = prompt; else p.ImageBase64 = b64std(imgs.front.bytes);
+  if (mode === "multi") p.MultiViewImages = AI3D_VIEWS.slice(1).filter((v) => imgs[v]).map((v) => ({ ViewType: v, ViewImageBase64: b64std(imgs[v].bytes) }));
+  const R = await tcCall(env, "SubmitHunyuanTo3DProJob", p); if (!R.JobId) throw new Error("hy3d no job"); return String(R.JobId);
+}
+async function hy3dPoll(env, task) {
+  let R; try { R = await tcCall(env, "QueryHunyuanTo3DProJob", { JobId: task }); } catch (e) { return { st: "running", why: String(e.message || e).slice(0, 120) }; }
+  const s = String(R.Status || "").toUpperCase(), files = R.ResultFile3Ds || [];
+  if (s === "DONE") { const f = files.find((x) => /glb/i.test(x.Type || "") || /\.glb(\?|$)/i.test(x.Url || "")) || files[0];
+    return f && f.Url ? { st: "done", url: f.Url, prev: f.PreviewImageUrl || "" } : { st: "failed", why: "결과 파일이 없습니다" }; }
+  if (s === "FAIL") return { st: "failed", why: R.ErrorMessage || R.ErrorCode || "실패" };
+  return { st: s === "WAIT" ? "queued" : "running" };
+}
+
+// ── 손님 창구 ──
+async function ai3dGate(req, env, url) {
+  const p = url.pathname, kv = store(env), cfg = await ai3dCfg(env), now = Date.now(), day = tgToday(now);
+  if (!kv) return J({ on: false, why: "준비 중입니다." });
+  const engines = ai3dEngines(env, cfg), who = await ai3dWho(req, env);
+  const usedMe = who.uid && !who.boss ? await ai3dCount(kv, `ai3d:u:${who.uid}:${day}`) : 0, usedAll = await ai3dCount(kv, "ai3d:d:" + day);
+  const left = who.boss ? null : Math.max(0, Math.min(cfg.per - usedMe, cfg.daily - usedAll));
+  if (p === "/api/ai3d/status") {
+    const tg = tgCfg(env);
+    return J({ on: !!cfg.on && engines.length > 0, engines: engines.map((e) => ({ id: e, name: AI3D_ENG[e].name, modes: AI3D_ENG[e].modes })), uses: AI3D_USE,
+      login: !!who.uid, boss: who.boss, per: cfg.per, left, full: !who.boss && usedAll >= cfg.daily, providers: { google: tg.google, kakao: tg.kakao } });
+  }
+  if (p === "/api/ai3d/start") {
+    if (req.method !== "POST") return J({ error: "method" });
+    if (!tgSameOrigin(req, url)) return J({ error: "origin" });
+    if (!cfg.on || !engines.length) return J({ error: "off", message: "지금은 AI 3D 만들기를 쉬고 있습니다." });
+    if (!who.uid) return J({ error: "login", message: "로그인하면 무료로 만들 수 있습니다." });
+    if (!who.boss && usedAll >= cfg.daily) return J({ error: "full", message: "오늘 준비한 횟수가 모두 찼습니다. 내일 다시 시도해 주세요." });
+    if (!who.boss && usedMe >= cfg.per) return J({ error: "mine", message: `오늘 만들 수 있는 ${cfg.per}번을 모두 쓰셨습니다. 내일 다시 이용해 주세요.` });
+    const fd = await req.formData().catch(() => null); if (!fd) return J({ error: "form", message: "보낸 내용을 읽지 못했습니다." });
+    if (fd.get("agree") !== "1") return J({ error: "agree", message: "사진 권리 확인에 동의해 주세요." });
+    const mode = ["image", "multi", "text"].includes(String(fd.get("mode"))) ? String(fd.get("mode")) : "image";
+    const use = AI3D_USE[String(fd.get("use"))] ? String(fd.get("use")) : "print";
+    let eng = String(fd.get("engine") || ""); if (!engines.includes(eng)) eng = engines.find((e) => AI3D_ENG[e].modes.includes(mode)) || "";
+    if (!eng || !AI3D_ENG[eng].modes.includes(mode)) return J({ error: "engine", message: "이 방식은 고른 엔진에서 지원하지 않습니다. 다른 엔진을 골라 주세요." });
+    const imgs = {}; let prompt = "";
+    if (mode === "text") { prompt = String(fd.get("prompt") || "").trim().slice(0, 500); if (prompt.length < 2) return J({ error: "prompt", message: "만들 물건을 글로 적어 주세요." }); }
+    else {
+      for (const v of mode === "multi" ? AI3D_VIEWS : ["front"]) { const f = fd.get(v);
+        if (f && typeof f === "object" && f.size) { if (f.size > 8 * 1048576) return J({ error: "big", message: "사진 한 장은 8MB 이하로 올려 주세요." });
+          if (!/^image\/(jpeg|png|webp)$/.test(f.type || "")) return J({ error: "type", message: "사진은 JPG · PNG · WebP 만 됩니다." });
+          imgs[v] = { bytes: new Uint8Array(await f.arrayBuffer()), type: f.type }; } }
+      if (!imgs.front) return J({ error: "front", message: "앞에서 찍은 사진(정면)을 올려 주세요." });
+      if (mode === "multi" && Object.keys(imgs).length < 2) return J({ error: "few", message: "여러 각도 방식은 정면 + 한 장 이상이 필요합니다." });
+    }
+    let task;
+    try { task = eng === "tripo" ? await tripoStart(env, mode, use, imgs, prompt) : eng === "meshy" ? await meshyStart(env, mode, use, imgs) : await hy3dStart(env, mode, use, imgs, prompt); }
+    catch (e) { console.log("ai3d start", eng, String(e && e.message || e)); return J({ error: "engine_fail", message: "AI 엔진이 요청을 받지 못했습니다. 다른 엔진으로 해 보시거나 잠시 뒤 다시 시도해 주세요. (횟수는 빠지지 않았습니다)" }); }
+    const id = tgRand(10);
+    await kv.put("ai3d:job:" + id, JSON.stringify({ id, uid: who.uid, eng, task, mode, use, at: now, st: "queued" }), { expirationTtl: 8 * 86400 });
+    await ai3dBump(kv, "ai3d:d:" + day, 3 * 86400); await ai3dBump(kv, "ai3d:m:" + ai3dMonth(now), 400 * 86400);
+    if (!who.boss) await ai3dBump(kv, `ai3d:u:${who.uid}:${day}`, 2 * 86400);
+    try { const L = (await kv.get("ai3d:log", "json")) || []; L.unshift({ id, at: now, eng, mode, use, boss: who.boss ? 1 : 0, st: "queued" }); await kv.put("ai3d:log", JSON.stringify(L.slice(0, 60))); } catch {}
+    return J({ ok: true, id, engine: AI3D_ENG[eng].name, left: who.boss ? null : Math.max(0, left - 1) });
+  }
+  const id = String(url.searchParams.get("id") || ""); if (!/^[0-9a-f]{20}$/.test(id)) return J({ error: "id" });
+  const job = await kv.get("ai3d:job:" + id, "json").catch(() => null);
+  if (!job || (job.uid !== who.uid && !who.boss)) return J({ error: "nojob", message: "작업을 찾지 못했습니다." });
+  if (p === "/api/ai3d/job") {
+    if (job.st === "done" || job.st === "failed") return J({ st: job.st, why: job.why || "", prev: job.prev ? 1 : 0, name: job.eng });
+    const r = job.eng === "tripo" ? await tripoPoll(env, job.task) : job.eng === "meshy" ? await meshyPoll(env, job.task) : await hy3dPoll(env, job.task);
+    if (r.st !== "done" && r.st !== "failed" && now - job.at > 30 * 60e3) { r.st = "failed"; r.why = "30분이 지나도 끝나지 않았습니다"; }
+    if (r.st === "done" || r.st === "failed") {
+      Object.assign(job, { st: r.st, url: r.url || "", prev: r.prev || "", why: r.why || "", cost: r.cost || "", end: now });
+      await kv.put("ai3d:job:" + id, JSON.stringify(job), { expirationTtl: 8 * 86400 });
+      try { const L = (await kv.get("ai3d:log", "json")) || []; const x = L.find((l) => l.id === id); if (x) { x.st = r.st; x.why = r.why || ""; x.cost = r.cost || ""; await kv.put("ai3d:log", JSON.stringify(L)); } } catch {}
+      if (r.st === "failed") console.log("ai3d failed", job.eng, r.why);
+    }
+    return J({ st: r.st, pct: r.pct || 0, prev: r.prev ? 1 : 0, why: r.st === "failed" ? "만들지 못했습니다. 배경이 단순하고 물체가 크게 나온 사진으로 다시 해 보세요." : "" });
+  }
+  if (p === "/api/ai3d/file" || p === "/api/ai3d/preview") {
+    const src = p === "/api/ai3d/file" ? job.url : job.prev; if (job.st !== "done" || !/^https:\/\//.test(src || "")) return new Response("", { status: 404 });
+    const r = await fetch(src).catch(() => null); if (!r || !r.ok) return new Response("파일 보관 기간이 지났거나 받을 수 없습니다.", { status: 410 });
+    return new Response(r.body, { headers: { "content-type": p === "/api/ai3d/file" ? "model/gltf-binary" : r.headers.get("content-type") || "image/png", "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff",
+      ...(p === "/api/ai3d/file" ? { "content-disposition": `attachment; filename="ai-3d-${id.slice(0, 6)}.glb"` } : {}) } });
+  }
+  return J({ error: "path" });
+}
+// 관리자: GET 상태 · PUT 설정 (사장님만)
+async function ai3dAdmin(req, env) {
+  const kv = store(env); if (!kv) return J({ kv: false });
+  if (req.method === "PUT") { const b = await req.json().catch(() => ({})), c = await ai3dCfg(env);
+    const n = { on: !!b.on, per: Math.min(50, Math.max(0, parseInt(b.per, 10) || 0)), daily: Math.min(2000, Math.max(0, parseInt(b.daily, 10) || 0)), eng: {} };
+    for (const e of Object.keys(AI3D_ENG)) n.eng[e] = b.eng && e in b.eng ? !!b.eng[e] : c.eng[e];
+    await kv.put("ai3d:cfg", JSON.stringify(n)); return J({ ok: true }); }
+  const c = await ai3dCfg(env), now = Date.now();
+  return J({ ...c, keys: Object.fromEntries(Object.keys(AI3D_ENG).map((e) => [e, ai3dKey(env, e)])), names: Object.fromEntries(Object.keys(AI3D_ENG).map((e) => [e, AI3D_ENG[e].name])),
+    today: await ai3dCount(kv, "ai3d:d:" + tgToday(now)), month: await ai3dCount(kv, "ai3d:m:" + ai3dMonth(now)), log: ((await kv.get("ai3d:log", "json").catch(() => null)) || []).slice(0, 30) });
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -4680,6 +4874,7 @@ export default {
     if (url.pathname.startsWith("/api/ven/")) return venGate(req, env, url); // 출력소 입점 [ven]
     if (url.pathname === "/api/order-status" && req.method === "POST") { try { return await orderStatus(req, env); } catch { return QJ({ error: "server" }, 500); } }
     if (url.pathname.startsWith("/api/quote/")) { try { return await quote(req, env, url); } catch (e) { return QJ({ error: "server" }, 500); } }
+    if (url.pathname.startsWith("/api/ai3d/")) { try { return await ai3dGate(req, env, url); } catch (e) { console.log("ai3d", String(e && e.message || e)); return J({ error: "server", message: "잠시 뒤 다시 시도해 주세요." }); } } // 사진 · 글 → 3D [ai3d]
     if (/^\/api\/(me|tools\/use|auth\/|sub\/)/.test(url.pathname)) return toolGate(req, env, url); // 무료 3D 도구 이용 횟수 · 구독 [tools-sub]
     if (url.pathname === "/api/forms" || url.pathname.startsWith("/api/forms/")) { try { return await forms(req, env, ctx, url); } catch { return J({ ready: true, error: "server", items: [] }); } } // 계약서 양식
     if (url.pathname === "/api/price") { // 무게 계산기가 읽는 그램당 단가 (관리자가 정한 값)
