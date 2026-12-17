@@ -2452,6 +2452,45 @@ a.prod:hover b { color: var(--accent); }
 .a3h__tag--s { font-size: 12px; }
 .a3h__chips rect { fill: var(--bg-2); stroke: var(--line); }
 .a3h__chips text { font-size: 10.5px; font-weight: 600; fill: var(--ink-2); font-family: inherit; }
+/* AI 3D 스튜디오 움직임: 제목이 올라오고, 사진 → 화살표 → 3D 모델이 한 층씩 쌓여(3D프린팅처럼) 완성된다 */
+.a3h .h1 .ln { display: block; overflow: hidden; padding-bottom: .04em; }
+.a3h .h1 .ln > span { display: inline-block; }
+.js .a3h .h1 .ln > span { animation: p3rise 1.1s var(--ease) both; animation-delay: calc(var(--i, 0) * 130ms + 120ms); }
+.js .a3h .lead, .js .a3h .btns { animation: p3fade .9s var(--ease) both .45s; }
+.js .a3h__facts li { animation: p3fade .8s var(--ease) both; }
+.js .a3h__facts li:nth-child(1) { animation-delay: .65s; } .js .a3h__facts li:nth-child(2) { animation-delay: .75s; } .js .a3h__facts li:nth-child(3) { animation-delay: .85s; }
+.a3h__a, .a3h__b { transform-box: view-box; }
+.js .a3h__a { animation: a3in .8s var(--ease) both .3s; }
+.js .a3h__b { animation: a3in .8s var(--ease) both 1.05s; }
+.a3h__arr path { stroke-dasharray: 1; }
+.js .a3h__arr path { stroke-dashoffset: 1; animation: a3draw .6s var(--ease) forwards .85s; }
+.js .a3h__arr path + path { animation-delay: 1.3s; animation-duration: .3s; }
+.js .a3h__t { animation: a3fade .6s var(--ease) both 1.2s; }
+.js .a3h__model { animation: a3print 2s steps(16, end) both 1.7s; }
+.a3h__layer { fill: var(--accent); opacity: 0; }
+.js .a3h__layer { animation: a3layer 2s steps(16, end) both 1.7s; }
+.js .a3h__chips > * { animation: a3fade .5s var(--ease) both 3.8s; }
+.js .a3h__chips > :nth-child(2), .js .a3h__chips > :nth-child(5) { animation-delay: 3.9s; }
+.js .a3h__chips > :nth-child(3), .js .a3h__chips > :nth-child(6) { animation-delay: 4s; }
+@keyframes a3in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes a3fade { from { opacity: 0; } }
+@keyframes a3draw { to { stroke-dashoffset: 0; } }
+@keyframes a3print { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes a3layer { 0% { opacity: 1; transform: translateY(0); } 99% { opacity: 1; transform: translateY(-192px); } 100% { opacity: 0; transform: translateY(-192px); } }
+/* 방식 아이콘은 선이 그려지고, 진행 단계는 위 선이 차례로 칠해진다 */
+.a3-ico :is(path, rect, circle) { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.js [data-reveal] .a3-ico :is(path, rect, circle) { stroke-dashoffset: 1; transition: stroke-dashoffset 1.1s var(--ease); transition-delay: calc(var(--i, 0) * 120ms + .3s); }
+.js [data-reveal].is-in .a3-ico :is(path, rect, circle) { stroke-dashoffset: 0; }
+.a3-flow li { position: relative; }
+.a3-flow li::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 1s var(--ease); transition-delay: calc(var(--i, 0) * 180ms + .3s); }
+.a3-flow li.is-in::before { transform: scaleX(1); }
+.a3-uses li { transition: background-color .25s; }
+.a3-uses li:hover { background: var(--bg-2); }
+@media (prefers-reduced-motion: reduce) {
+  .js .a3h .h1 .ln > span, .js .a3h .lead, .js .a3h .btns, .js .a3h__facts li, .js .a3h__a, .js .a3h__b, .js .a3h__arr path, .js .a3h__t, .js .a3h__model, .js .a3h__layer, .js .a3h__chips > * { animation: none; }
+  .js .a3h__arr path, .js [data-reveal] .a3-ico :is(path, rect, circle) { stroke-dashoffset: 0; transition: none; }
+  .a3-flow li::before { transform: scaleX(1); transition: none; }
+}
 .a3s { padding-top: clamp(40px, 5vw, 72px); }
 .a3s__head { margin-bottom: clamp(20px, 2.4vw, 30px); display: grid; gap: 12px; }
 .a3s__head .eyebrow { margin-bottom: 0; }
