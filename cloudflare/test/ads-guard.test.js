@@ -235,6 +235,40 @@ test("자동 운영: 제외 키워드는 하나 등록해 네이버 목록에서
   await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'ads_verif%'").run();
 });
 
+test("자동 운영: 제외 키워드 확인 후보가 없으면 확인용 말을 넣어 보고 바로 지움 (투모로우처럼 후보가 영영 없는 계정)", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'ads_verif%'").run();
+  await A.syncClients(env.DB, [{ id: "5010", name: "neg2" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5010'");
+  const day = 86400000, neg = [], calls = [];
+  const fetchImpl = async (u, init) => {
+    const url = new URL(String(u)), path = url.pathname, m = init.method;
+    calls.push({ m, path, q: url.search });
+    const j = (status, data) => ({ ok: status < 300, status, json: async () => data });
+    if (path.endsWith("/restricted-keywords") && m === "POST") {
+      const b = JSON.parse(init.body); for (const x of Array.isArray(b) ? b : [b]) neg.push({ nccRestrictKeywordId: "r" + neg.length, keyword: x.keyword });
+      return j(200, neg.slice(-1));
+    }
+    if (path.endsWith("/restricted-keywords") && m === "GET") return j(200, neg);
+    if (path.endsWith("/restricted-keywords") && m === "DELETE") { neg.length = 0; return j(204, null); }
+    return j(404, {});
+  };
+  const rep = { generatedAt: new Date().toISOString(), totals: { cost: 280000 }, settings: { step: 0.2 }, alerts: [], mode: "efficiency",
+    period: { since: new Date(Date.now() - 10 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 },
+    items: [{ id: "nkw-a", name: "잔디", adgroupId: "grp-big", cost: 9000, clk: 5 }, { id: "nkw-b", name: "작은", adgroupId: "grp-s", cost: 100, clk: 1 }],
+    negativeKeywords: [] };
+  await A.saveReport(env.DB, "5010", rep, JSON.stringify(rep));
+  const c = await A.getClient(env.DB, "5010");
+  const r1 = await runAP(envKeys, env.DB, c, "negatives", { fetchImpl });
+  assert.equal(r1.verifiedNow, true, JSON.stringify(r1));
+  assert.equal((await A.verifiedOf(env.DB)).neg, true);
+  assert.equal(neg.length, 0);                                                  // 확인용 말은 지움
+  assert.ok(calls.some((x) => x.m === "POST" && x.path.includes("grp-big")));  // 광고비 큰 광고그룹에 잠깐
+  assert.ok(calls.some((x) => x.m === "DELETE" && x.q.includes("r0")));
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'ads_verif%'").run();
+});
+
 test("자동 운영: 손해 키워드는 월요일에 끔 · 대조군·광고그룹은 제외 · 손해가 절반 넘으면(추적 고장 의심) 안 끔", async () => {
   await env.DB.prepare("DELETE FROM ads_actions").run();
   const day = 86400000;
