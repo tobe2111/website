@@ -222,6 +222,9 @@ test("메타 아침 분석 지킴이: 09:30 전엔 쉼 · 하루 한 번 · 토�
   assert.match(r.problems[1], /안 올라온 계정 1곳: 지킴가게/);
   assert.match(mails[0].subject, /메타 광고/);
   assert.equal((await M.watchMeta(env, Date.parse(`${day}T03:00:00Z`), send)).skipped, "done");
+  // 화면은 '최근 2일 안의 점검'만 보여 줌. 위 날짜는 고정이라, 그대로 두면 12-17 부터 이 확인이 늘 실패함(시간이 지나면 깨지는 테스트)
+  const w = JSON.parse(await getSetting(env.DB, M.META_WATCH_KEY));
+  await setSetting(env.DB, M.META_WATCH_KEY, JSON.stringify({ ...w, at: new Date().toISOString() }));
   const page = await (await f("/super/meta", { headers: { cookie: jar } })).text();
   assert.match(page, /확인이 필요합니다/);
   // 다음 날: 토큰이 만료됐으면 끊김으로, 리포트가 왔으면 그 줄은 없음

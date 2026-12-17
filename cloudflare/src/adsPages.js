@@ -994,7 +994,7 @@ export function startGuide(c, link) {
 
 export async function superAds(ctx, { issued = "" } = {}) {
   const { db, user, csrf, query } = ctx;
-  const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts, autoPaused, connRaw, agencyRaw] = await Promise.all([
+  const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts, autoPaused, connRaw, agencyRaw, stuck] = await Promise.all([
     A.listClients(db),
     D.getSetting(db, A.SYNC_HASH_KEY), D.getSetting(db, A.SYNC_AT_KEY), D.getSetting(db, A.SYNC_LAST_KEY),
     A.monthsByClient(db),
@@ -1002,6 +1002,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
     D.getSetting(db, A.AUTOPILOT_PAUSE_KEY).then((v) => v === "1"),
     D.getSetting(db, A.CONNCHECK_KEY),
     D.getSetting(db, A.AGENCY_KEY),
+    A.stuckTasks(db).catch(() => []),
   ]);
   let agency = null;
   try { agency = agencyRaw ? JSON.parse(agencyRaw) : null; } catch {}
@@ -1127,6 +1128,14 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <h2 class="panel-title">오늘 리포트 누락 <span class="badge badge-no">${esc(missing.missing)}곳</span></h2>
     <p class="panel-hint">${esc(missing.cause)}</p><p class="ads-small">받지 못한 고객: ${esc((missing.names || []).join(", "))}${missing.missing > 10 ? " 외" : ""}</p>
     <p class="ads-small">원인을 고치면 내일 아침 자동 실행에서 정상으로 나갑니다. 오늘 꼭 보내야 하면 GitHub → Actions → naver-ads-report 를 mode=send 로 직접 실행하세요 (이미 받은 고객에게는 두 번 가지 않음). 아래 '지금 실행'은 시험 실행이라 고객에게 보내지 않습니다.</p></section>` : "";
+  // 멈춤 의심: 자동 운영의 일이 며칠째 같은 이유로(또는 이유 없이) 아무것도 못 하고 있는 곳 (A.noteTaskState)
+  const TASK_NAME = { undo: "역효과 되돌리기", bids: "입찰가", abtest: "지는 문구 끄기", negatives: "제외 키워드", shift: "예산 옮기기", copy: "새 문구", expand: "새 키워드", budget: "예산" };
+  const nameOf = new Map(clients.map((c) => [String(c.customer_id), c.name]));
+  const stuckPanel = stuck.length ? `<section class="panel panel-accent" id="stuck">
+    <h2 class="panel-title">멈춤 의심 <span class="badge badge-no">${stuck.length}건</span></h2>
+    <p class="panel-hint">자동 운영의 일이 ${A.STUCK_DAYS}일 넘게 같은 이유로 아무것도 못 하고 있습니다. 조건이 이 계정에 맞지 않아 영영 안 풀리는 경우가 많으니, 이유를 보고 고치세요.</p>
+    <ul class="ads-todo">${stuck.slice(0, 20).map((x) => `<li><span class="ads-todo-k">${esc(x.days)}일째</span><div><b>${esc(nameOf.get(x.customerId) || x.customerId)} · ${esc(TASK_NAME[x.task] || x.task)}</b>
+      <span class="ads-sub2">${esc(x.reason)} (${esc(x.since)}부터)</span></div></li>`).join("")}</ul></section>` : "";
   const autoPanel = autoOn.length || autoPaused ? `<section class="panel${autoPaused ? " panel-accent" : ""}" id="autopilot">
     <h2 class="panel-title">자동 운영 <span class="badge ${autoPaused ? "badge-no" : "badge-ok"}">${autoPaused ? "전체 멈춤" : "작동 중"}</span></h2>
     <p class="panel-hint">켜진 고객 ${autoOn.length}곳 (확장 운영 ${autoOn.filter((c) => c.autopilot_plus).length}곳). ${autoPaused
@@ -1447,7 +1456,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${missingPanel}${quickPanel}${todoPanel}${autoPanel}
+      ${missingPanel}${stuckPanel}${quickPanel}${todoPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}

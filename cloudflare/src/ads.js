@@ -1630,13 +1630,66 @@ const MAX_TRIALS = 15;      // 동시에 시험 중인 새 키워드 수 한도
 const isMonday = (today) => new Date(Date.parse(today + "T00:00:00Z")).getUTCDay() === 1;
 // 아침 첫 일(되돌리기)에서 어제까지 '돈 새는 키워드'로 낮춘 입찰가를 먼저 원래대로, 브레이크 · 연휴 · 이상 신호 · 오래된 리포트로
 // 다른 일이 쉬는 날에도 (예전엔 입찰가 조정 단계에 있어, 그 단계가 막히면 '오늘만' 낮춘 입찰가가 그대로 남았음)
+// ---------- 멈춤 감지: 자동 운영의 일이 며칠째 같은 이유로 아무것도 못 하면 '멈춤 의심' ----------
+// 12-07~17 투모로우에서 '제외 키워드 확인 후보 없음'(10일) · '새 키워드 후보 0개, 이유 표시 없음'처럼, 평범한 계정을 생각하고 만든
+// 조건이 이 계정에서는 영영 채워지지 않아 일이 조용히 멈춰 있던 것을 사람이 늦게 알았음. 이제 일마다 하루 결과를 남기고,
+// STUCK_DAYS 일 넘게 같은 이유로(또는 이유 없이) 아무것도 못 하면 응답에 stuck 을 붙임 → 실행 기록 · 콘솔에 바로 보임.
+// 예정된 쉼(월요일에만 · 오늘 이미 함 · 이번 주에 이미 바꿈 · 꺼져 있음 · 연휴)은 멈춤이 아님.
+export const STUCK_DAYS = 3;
+export const TASK_STATE_PREFIX = "apstate:";
+const SCHEDULED_SKIP = /월요일에만|오늘 이미 했음|이번 주에 이미 바꿈|일 뒤 다시|꺼져 있음|꺼진 고객|전체 멈춤|연휴|앞뒤라|지금 돌고 있음|이상 신호|자동 브레이크/;
+function reasonOf(r) {
+  if (!r) return "응답 없음";
+  if (r.error) return String(r.error);
+  if (typeof r.skipped === "string" && r.skipped) return r.skipped;
+  if (Array.isArray(r.skipped) && r.skipped.length) return String((r.skipped[0] && r.skipped[0].reason) || "");
+  return "할 일 없음 (이유 기록 없음)";
+}
+export async function noteTaskState(db, cid, task, r, today = kstToday()) {
+  const key = `${TASK_STATE_PREFIX}${cid}`;
+  let st = {};
+  try { st = JSON.parse((await D.getSetting(db, key)) || "{}") || {}; } catch {}
+  const n = r && Array.isArray(r.done) ? r.done.length : 0;
+  const reason = cap(reasonOf(r).replace(/[0-9][0-9,]*/g, "#"), 120);
+  const prev = st[task] || null;
+  let cur;
+  if (prev && prev.day === today) {
+    cur = { ...prev, done: (prev.done || 0) + n };           // 같은 날 여러 번 부른 것(입찰가 이어서)은 합침
+    if (n) cur = { ...cur, streak: 0, reason: "" };
+  } else if (n) {
+    cur = { day: today, done: n, streak: 0, since: "", reason: "" };
+  } else if (SCHEDULED_SKIP.test(reason)) {
+    cur = { day: today, done: 0, streak: prev ? prev.streak || 0 : 0, since: prev ? prev.since || "" : "", reason: prev ? prev.reason || "" : "", rest: reason };
+  } else {
+    const same = prev && prev.reason === reason && !prev.done;
+    cur = { day: today, done: 0, streak: same ? (prev.streak || 0) + 1 : 1, since: same ? prev.since || today : today, reason };
+  }
+  st[task] = cur;
+  await D.setSetting(db, key, JSON.stringify(st));
+  if (!n && cur.streak >= STUCK_DAYS && !SCHEDULED_SKIP.test(reason))
+    return { ...r, stuck: { task, days: cur.streak, since: cur.since, reason: cur.reason } };
+  return r;
+}
+export async function stuckTasks(db) {
+  const rows = await D.all(db, "SELECT key, value FROM settings WHERE key LIKE ?", `${TASK_STATE_PREFIX}%`).catch(() => []);
+  const out = [];
+  for (const row of rows) {
+    let st = {};
+    try { st = JSON.parse(row.value || "{}") || {}; } catch { continue; }
+    for (const [task, v] of Object.entries(st))
+      if (v && v.streak >= STUCK_DAYS && v.reason) out.push({ customerId: row.key.slice(TASK_STATE_PREFIX.length), task, days: v.streak, since: v.since, reason: v.reason });
+  }
+  return out.sort((a, b) => b.days - a.days);
+}
+
 export async function autopilotRun(env, db, client, task, opts = {}, today = kstToday()) {
   let restored = [];
   if (task === "undo" && client && client.autopilot && isManaged(client) && (await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) !== "1") {
     const ro = await withCreds(env, client, opts);
     if (naverAdsReady(env, ro.creds)) restored = await runawayRestore(env, db, client, { ...ro, by: "auto" }, today).catch(() => []);
   }
-  const r = await autopilotRunInner(env, db, client, task, opts, today);
+  const r0 = await autopilotRunInner(env, db, client, task, opts, today);
+  const r = client && client.autopilot ? await noteTaskState(db, client.customer_id, task, r0, today).catch(() => r0) : r0;
   if (!restored.length || !r || r.error) return r;
   const done = [...(Array.isArray(r.done) ? r.done : []), ...restored.filter((x) => x.ok).map((x) => ({ name: x.name, op: "undo", steps: 1, runaway: true }))];
   const sk = restored.filter((x) => !x.ok).map((x) => ({ name: x.name, reason: `어제 '돈 새는 키워드'로 낮춘 입찰가를 되돌리지 못함, ${x.reason || ""}` }));
@@ -1884,7 +1937,9 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const room = reg ? 0 : Math.max(0, Math.min(AUTO_LIMIT.expand, MAX_TRIALS - Number((live && live.n) || 0)));
     if (reg) skipped.push({ name: "새 키워드 시험", reason: `${reg}, 새 키워드는 사람이 확인 후 등록 (금지 표현 · 심의)` });
     if (!room) skipped.push({ name: "새 키워드 시험", reason: `이미 ${MAX_TRIALS}개를 시험 중, 결과가 난 뒤 더 등록` });
-    for (const k of (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId && x.kind !== "lead").slice(0, room))   // 문의 추적에서 온 후보는 바깥 신호라 사람이 확인 후 등록
+    const posC = (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId && x.kind !== "lead");   // 문의 추적에서 온 후보는 바깥 신호라 사람이 확인 후 등록
+    if (room && !posC.length) skipped.push({ name: "새 키워드 시험", reason: "리포트에 새 키워드 후보가 없음 (검색어 · AI 발굴 모두 0개)" });
+    for (const k of posC.slice(0, room))
       await run(`pos:${k.adgroupId}|${k.term}`, "add_keyword", k.term);
   } else if (task === "shift") {
     // 예산 옮기기 (총액 그대로, 매일): 손해 나는 캠페인 하루 예산을 줄인 만큼, 늘 예산이 모자라는 잘 되는 캠페인에 더함.

@@ -1218,3 +1218,26 @@ test("전환 추적 없는 계정(efficiency) · 문의 계정(leads)은 마진 
   const r = await runAP(envKeys, env.DB, c, "bids", {});
   assert.doesNotMatch(String(r.skipped || ""), /기준선/, JSON.stringify(r));
 });
+
+test("멈춤 감지: 같은 이유로 며칠째 아무것도 못 하면 stuck, 예정된 쉼(월요일에만 등)은 아님, 한 번 하면 풀림", async () => {
+  const db = env.DB;
+  await db.prepare("DELETE FROM settings WHERE key LIKE 'apstate:%'").run();
+  const none = { ok: true, done: [], skipped: [{ name: "새 키워드 시험", reason: "리포트에 새 키워드 후보가 없음 (검색어 · AI 발굴 모두 0개)" }] };
+  let r;
+  for (const d of ["2026-12-10", "2026-12-11"]) r = await A.noteTaskState(db, "6001", "expand", none, d);
+  assert.equal(r.stuck, undefined);
+  r = await A.noteTaskState(db, "6001", "expand", none, "2026-12-12");
+  assert.equal(r.stuck.days, 3);
+  assert.equal(r.stuck.since, "2026-12-10");
+  assert.equal((await A.stuckTasks(db))[0].task, "expand");
+  // 이유 없이 비어 있어도(예전 새 키워드처럼) 멈춤으로 셈
+  for (const d of ["2026-12-10", "2026-12-11", "2026-12-12"]) r = await A.noteTaskState(db, "6001", "negatives", { ok: true, done: [] }, d);
+  assert.match(r.stuck.reason, /이유 기록 없음/);
+  // 예정된 쉼은 멈춤이 아님
+  for (const d of ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"]) r = await A.noteTaskState(db, "6001", "copy", { ok: true, skipped: "새 문구는 월요일에만", done: [] }, d);
+  assert.equal(r.stuck, undefined);
+  // 한 번 하면 풀림
+  await A.noteTaskState(db, "6001", "expand", { ok: true, done: [{ name: "x" }] }, "2026-12-13");
+  assert.ok(!(await A.stuckTasks(db)).some((x) => x.task === "expand"));
+  await db.prepare("DELETE FROM settings WHERE key LIKE 'apstate:%'").run();
+});
