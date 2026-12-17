@@ -128,7 +128,7 @@
       }
     } catch (err) { say(err.message, true); return; }
     busy = true; go.disabled = true; prev.hidden = true; progress(2); say("AI 엔진에 보내는 중입니다…");
-    track("ai3d_start", { ai_mode: mode });
+    track("ai3d_start", { ai_mode: mode }); if (qb) qb.hidden = true;
     let j;
     try { j = await (await fetch("/api/ai3d/start", { method: "POST", body: fd, credentials: "same-origin" })).json(); } catch (err) { j = { message: "보내지 못했습니다. 인터넷 연결을 확인해 주세요." }; }
     if (!j.ok) { busy = false; progress(null); say(j.message || "만들기를 시작하지 못했습니다.", true); await load(); return; }
@@ -154,6 +154,12 @@
     }
     busy = false; progress(null); try { sessionStorage.removeItem("ai3d:last"); } catch (err) {} await load();
   }
+  let qb = null; // 완성 뒤 '출력 견적' 단추 (다른 도구처럼 견적 · 문의로 이어진다)
+  function qbtn() {
+    if (!qb) { qb = el("div", { class: "ai3d__lbtn" }); const b = el("button", { type: "button", class: "btn btn--blue", text: "이 모델 3D 프린팅 견적 받기" });
+      b.addEventListener("click", () => { track("ai3d_quote"); root.p3.quote(); }); qb.append(b); msg.after(qb); }
+    qb.hidden = false;
+  }
   const AI_MM = 100; // AI 모델을 열 때 맞추는 가장 긴 변 (mm), 피규어 한 손 크기
   async function open(id) {
     say("완성! 모델 파일을 받는 중입니다…");
@@ -162,7 +168,7 @@
       const f = new File([await r.blob()], `ai-3d-${id.slice(0, 6)}.glb`, { type: "model/gltf-binary" });
       await root.p3.open([f], { fit: AI_MM }); track("ai3d_done");
       say(`완성했습니다. AI 모델은 실제 크기 정보가 없어 가장 긴 변 ${AI_MM} mm 로 맞췄어요. 원하는 크기는 아래 '가장 긴 변 (mm)'에서 바꾸면 무게 · 견적이 다시 계산됩니다. 돌려 보고, 오른쪽에서 STL · 3MF 등으로 내려받거나 바로 출력 견적을 받아 보세요. 모양이 마음에 안 들면 ${S && S.engines.length > 1 ? "다른 사진 · 엔진으로" : "다시 만들거나 다른 사진으로"} 해 보세요.`);
-      root.scrollIntoView({ behavior: "smooth", block: "start" });
+      qbtn(); root.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) { say("완성했지만 파일을 받지 못했습니다. 잠시 뒤 새로고침해 주세요.", true); }
   }
 

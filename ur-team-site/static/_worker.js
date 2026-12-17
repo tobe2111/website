@@ -4694,6 +4694,21 @@ async function ai3dGive(env, uid, how, from) { // 엔진이 실패하면 1번 �
   if (how === "q" && a.ai.from === from && (a.ai.used || 0) > 0) a.ai.used--; else a.ai.extra = (a.ai.extra || 0) + 1;
   await tgSave(env, a);
 }
+// AI 3D 손님을 문의함으로: 계정마다 문의 1개(KV ailead:<계정>)를 만들어 두고, 결제 · 모델 완성 때마다 한 줄씩 붙인다.
+// 결제는 상태를 '새 문의'로 다시 올리고(사장님이 연락할 때), 모델 완성은 줄만 붙인다(한 달 15번이라 시끄럽지 않게). 문의 종류는 페이지(/3d-tools/)로 '3D 견적'.
+async function ai3dLead(env, a, line, opt = {}, now = Date.now()) {
+  const kv = store(env); if (!kv || !a) return;
+  const lk = "ailead:" + (a.id || a.uid); let id = await kv.get(lk).catch(() => null), L = id ? await kv.get("lead:" + id, "json").catch(() => null) : null;
+  if (!L) { id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
+    L = { status: "new", at: now, notes: "", name: String(a.name || "").slice(0, 80), email: String(a.email || "").slice(0, 120), funnel: "ai3d", page: AI3D_SUB.PAGE, no: await leadNo(kv, now), ai3d: [] }; }
+  const t = new Date(now + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ");
+  L.ai3d = [...(L.ai3d || []), `${t} ${line}`].slice(-40);
+  const s = a.ai || {};
+  L.message = `[AI 3D 만들기] ${s.status === "active" || s.status === "past_due" ? `구독 중 (다음 결제 ${s.next || "-"})` : s.status === "canceled" ? `해지함 (${s.until || "-"}까지 사용)` : "구독 전"}\n` + L.ai3d.slice().reverse().join("\n");
+  if (opt.renew && L.status !== "new") L.status = "new";
+  L.updatedAt = now;
+  await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }); await kv.put(lk, id, { expirationTtl: LEAD_TTL });
+}
 const b64std = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
 
 // ── 엔진별 요청 ──
@@ -4815,7 +4830,7 @@ async function ai3dGate(req, env, url) {
       const today = tgToday(now), old = a.ai || {};
       if (old.status === "canceled" && old.until && old.until > today) {
         a.ai = { ...old, status: "active", key, card, day: +old.until.slice(8, 10), next: old.until, tries: 0, retryOn: "", lastError: "", until: "", canceledAt: "" };
-        a.aiError = ""; await ai3dSave(env, a); return go("ok");
+        a.aiError = ""; await ai3dSave(env, a); await ai3dLead(env, a, "자동결제 다시 켬", { renew: 1 }, now).catch(() => {}); return go("ok");
       }
       const dd = +today.slice(8, 10), next = tgNextMonth(today, dd), seq = a.aiseq || 1;
       const orderId = `${AI3D_SUB.PREFIX}${a.uid}-s${seq}-${today.replace(/-/g, "")}`;
@@ -4827,6 +4842,7 @@ async function ai3dGate(req, env, url) {
       tgLog(a.ai, { o: orderId, a: cfg.price, d: today, ok: true, r: r.receipt, e: "" });
       a.aiError = ""; await ai3dSave(env, a);
       await ownerAlert(env, `AI 3D 만들기 구독 시작 ${won0(cfg.price)}원 · ${a.name || a.email || ""}`).catch(() => {});
+      await ai3dLead(env, a, `구독 시작 · ${won0(cfg.price)}원 결제 (한 달 ${cfg.quota}번)`, { renew: 1 }, now).catch(() => {});
       return go("ok");
     }
     if (p === "/api/ai3d/sub/cancel") { // 해지: 다음 결제 없음, 다음 결제일 전날까지는 남은 횟수를 쓸 수 있다
@@ -4834,7 +4850,7 @@ async function ai3dGate(req, env, url) {
       const s2 = a.ai;
       if (s2 && (s2.status === "active" || s2.status === "past_due")) {
         Object.assign(s2, { status: "canceled", key: "", canceledAt: tgToday(now), until: s2.status === "active" ? s2.next : tgToday(now), retryOn: "" });
-        await ai3dSave(env, a); await ownerAlert(env, `AI 3D 만들기 구독 해지 · ${a.name || a.email || ""}`).catch(() => {});
+        await ai3dSave(env, a); await ownerAlert(env, `AI 3D 만들기 구독 해지 · ${a.name || a.email || ""}`).catch(() => {}); await ai3dLead(env, a, `구독 해지 (${s2.until}까지 사용)`, {}, now).catch(() => {});
       }
       return J({ ok: true, ...ai3dMe(a, cfg, now) });
     }
@@ -4859,6 +4875,7 @@ async function ai3dGate(req, env, url) {
       tgLog(a.ai, { o: oid, a: amt, d: tgToday(now), ok: true, r: String((r.data.receipt && r.data.receipt.url) || ""), e: "", x: 1 });
       a.aiError = ""; await ai3dSave(env, a); await tgKV(env).delete("aix:" + oid).catch(() => {});
       await ownerAlert(env, `AI 3D 추가 횟수 ${pend.n}번 결제 ${won0(amt)}원 · ${a.name || a.email || ""}`).catch(() => {});
+      await ai3dLead(env, a, `추가 ${pend.n}번 결제 · ${won0(amt)}원`, { renew: 1 }, now).catch(() => {});
       return go("xok");
     }
     return J({ error: "path" });
@@ -4891,7 +4908,7 @@ async function ai3dGate(req, env, url) {
     catch (e) { console.log("ai3d start", eng, String(e && e.message || e)); return J({ error: "engine_fail", message: "AI 엔진이 요청을 받지 못했습니다. 다른 엔진으로 해 보시거나 잠시 뒤 다시 시도해 주세요. (횟수는 빠지지 않았습니다)" }); }
     const id = tgRand(10);
     const pay = who.boss ? "" : await ai3dTake(env, who.uid, cfg, now); // 엔진이 받은 뒤에 뺀다(거절되면 안 빠짐)
-    await kv.put("ai3d:job:" + id, JSON.stringify({ id, uid: who.uid, eng, task, mode, use, at: now, st: "queued", pay, from: (acct && acct.ai && acct.ai.from) || "" }), { expirationTtl: 8 * 86400 });
+    await kv.put("ai3d:job:" + id, JSON.stringify({ id, uid: who.uid, eng, task, mode, use, at: now, st: "queued", pay, from: (acct && acct.ai && acct.ai.from) || "", prompt: prompt ? prompt.slice(0, 120) : "" }), { expirationTtl: 8 * 86400 });
     await ai3dBump(kv, "ai3d:d:" + day, 3 * 86400); await ai3dBump(kv, "ai3d:m:" + ai3dMonth(now), 400 * 86400);
     try { const L = (await kv.get("ai3d:log", "json")) || []; L.unshift({ id, at: now, eng, mode, use, boss: who.boss ? 1 : 0, st: "queued" }); await kv.put("ai3d:log", JSON.stringify(L.slice(0, 60))); } catch {}
     return J({ ok: true, id, engine: AI3D_ENG[eng].name, left: who.boss ? null : Math.max(0, left - 1) });
@@ -4907,6 +4924,8 @@ async function ai3dGate(req, env, url) {
       Object.assign(job, { st: r.st, url: r.url || "", prev: r.prev || "", why: r.why || "", cost: r.cost || "", end: now });
       await kv.put("ai3d:job:" + id, JSON.stringify(job), { expirationTtl: 8 * 86400 });
       try { const L = (await kv.get("ai3d:log", "json")) || []; const x = L.find((l) => l.id === id); if (x) { x.st = r.st; x.why = r.why || ""; x.cost = r.cost || ""; await kv.put("ai3d:log", JSON.stringify(L)); } } catch {}
+      if (r.st === "done" && job.uid && job.pay) { const a2 = await tgLoad(env, job.uid).catch(() => null); // 손님이 만든 모델 → 문의함 줄 (사장님 · 관리자 기기 작업은 빼고)
+        if (a2) await ai3dLead(env, a2, `모델 완성 (${{ image: "사진", multi: "여러 각도", text: "글" }[job.mode] || job.mode}${job.prompt ? ": " + job.prompt : ""}) · 받기 ur-team.com/api/ai3d/file?id=${id}`, {}, now).catch(() => {}); }
       if (r.st === "failed") { console.log("ai3d failed", job.eng, r.why); if (job.pay && !job.back) { await ai3dGive(env, job.uid, job.pay, job.from); job.back = 1; await kv.put("ai3d:job:" + id, JSON.stringify(job), { expirationTtl: 8 * 86400 }); } } // 실패한 작업은 횟수를 돌려준다
     }
     return J({ st: r.st, pct: r.pct || 0, prev: r.prev ? 1 : 0, why: r.st === "failed" ? "만들지 못했습니다. 배경이 단순하고 물체가 크게 나온 사진으로 다시 해 보세요. (쓴 횟수는 돌려드렸습니다)" : "" });
