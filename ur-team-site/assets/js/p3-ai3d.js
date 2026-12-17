@@ -1,4 +1,4 @@
-// AI 3D 만들기: 사진 1장 · 여러 각도 사진 · 글 → 3D 모델(GLB). 서버 /api/ai3d/* 가 AI 엔진(Tripo · Meshy · Hunyuan3D 중 열쇠가 있는 것, 2026-12-17 기준 Tripo 만)에 맡기고,
+// AI 3D 만들기: 사진 1장 · 여러 각도 사진 · 글 → 3D 모델(GLB). 서버 /api/ai3d/* 가 AI 엔진(열쇠가 있는 것)에 맡기고, 손님 화면에는 AI 회사 이름을 보이지 않는다.
 // 끝나면 받은 GLB 를 같은 화면의 3D 뷰어(p3-tools.js root.p3.open)로 열어 색 그대로 보여 준다 → 내려받기 · 출력 견적으로 이어진다.
 // 사진은 브라우저에서 긴 변 2048px JPEG 로 줄여 보낸다(용량 · 속도). 유료: 로그인 → 월 구독(토스 카드 자동결제) → 한 달 횟수, 다 쓰면 추가 횟수(일반 결제창).
 (() => {
@@ -18,16 +18,11 @@
     $$("[data-ai-show]").forEach((el) => { el.hidden = !el.dataset.aiShow.split(" ").includes(m); });
     engines();
   }
-  function engines() { // 고른 방식을 지원하는 엔진만 고를 수 있다
-    const sel = form.elements.engine; if (!S) return;
-    const ok = S.engines.filter((e) => e.modes.includes(mode)), cur = sel.value;
-    sel.textContent = "";
-    if (ok.length > 1) sel.append(new Option("자동 (추천)", ""));
-    ok.forEach((e) => sel.append(new Option(e.name, e.id)));
-    if (ok.some((e) => e.id === cur)) sel.value = cur;
-    sel.closest("label").hidden = ok.length < 2; // 엔진이 하나뿐이면 고를 것이 없어 칸을 숨긴다
-    go.disabled = !ok.length || busy;
-    if (!ok.length) say(`${MODE_TXT[mode]} 방식은 지금 준비 중입니다. 다른 방식을 골라 주세요.`, true);
+  function engines() { // 지금 되는 방식인지 (엔진은 서버가 고른다)
+    if (!S) return; const ok = (S.modes || []).includes(mode);
+    $$("[data-ai-mode]").forEach((b) => { b.disabled = !(S.modes || []).includes(b.dataset.aiMode); });
+    go.disabled = !ok || busy || !S.login || (!S.boss && !S.left);
+    if (!ok) { say(`${MODE_TXT[mode]} 방식은 지금 준비 중입니다. 다른 방식을 골라 주세요.`, true); }
   }
   function state() {
     if (!S) return;
@@ -97,7 +92,7 @@
       S.billing ? null : el("p", { class: "ai3d__note is-bad", text: "결제를 준비하고 있습니다. 잠시 뒤 다시 와 주세요." })]));
   }
   async function load() {
-    try { S = await (await fetch("/api/ai3d/status", { credentials: "same-origin" })).json(); } catch (e) { S = { on: false, engines: [] }; }
+    try { S = await (await fetch("/api/ai3d/status", { credentials: "same-origin" })).json(); } catch (e) { S = { on: false, modes: [] }; }
     state();
   }
   // 사진을 긴 변 2048px JPEG 로 줄인다 (투명 배경은 흰색으로)
@@ -116,7 +111,7 @@
 
   async function run(e) {
     e.preventDefault(); if (busy) return;
-    const fd = new FormData(); fd.append("mode", mode); fd.append("use", form.elements.use.value); fd.append("engine", form.elements.engine.value || "");
+    const fd = new FormData(); fd.append("mode", mode); fd.append("use", form.elements.use.value);
     if (!form.elements.agree.checked) { say("사진 · 글의 권리를 확인하는 칸에 체크해 주세요.", true); return; }
     fd.append("agree", "1");
     try {
@@ -127,18 +122,18 @@
         if (mode === "multi" && n < 2) throw new Error("여러 각도 방식은 정면 + 한 장 이상이 필요합니다.");
       }
     } catch (err) { say(err.message, true); return; }
-    busy = true; go.disabled = true; prev.hidden = true; progress(2); say("AI 엔진에 보내는 중입니다…");
+    busy = true; go.disabled = true; prev.hidden = true; progress(2); say("AI에 보내는 중입니다…");
     track("ai3d_start", { ai_mode: mode }); if (qb) qb.hidden = true;
     let j;
     try { j = await (await fetch("/api/ai3d/start", { method: "POST", body: fd, credentials: "same-origin" })).json(); } catch (err) { j = { message: "보내지 못했습니다. 인터넷 연결을 확인해 주세요." }; }
     if (!j.ok) { busy = false; progress(null); say(j.message || "만들기를 시작하지 못했습니다.", true); await load(); return; }
     if (S && j.left != null) { S.left = j.left; }
     try { sessionStorage.setItem("ai3d:last", j.id); } catch (err) {}
-    await watch(j.id, j.engine);
+    await watch(j.id);
   }
-  async function watch(id, eng) {
+  async function watch(id) {
     busy = true; go.disabled = true; const t0 = Date.now(); let pct = 3;
-    say(`${eng ? eng + " 엔진이 " : ""}3D 모델을 만드는 중입니다. 보통 1~3분 걸립니다. 이 창을 닫지 마세요.`);
+    say(`AI가 3D 모델을 만드는 중입니다. 보통 1~3분 걸립니다. 이 창을 닫지 마세요.`);
     for (;;) {
       await sleep(4000);
       let r; try { r = await (await fetch("/api/ai3d/job?id=" + id, { credentials: "same-origin" })).json(); } catch (err) { continue; }
@@ -167,13 +162,16 @@
       const r = await fetch("/api/ai3d/file?id=" + id, { credentials: "same-origin" }); if (!r.ok) throw new Error();
       const f = new File([await r.blob()], `ai-3d-${id.slice(0, 6)}.glb`, { type: "model/gltf-binary" });
       await root.p3.open([f], { fit: AI_MM }); track("ai3d_done");
-      say(`완성했습니다. AI 모델은 실제 크기 정보가 없어 가장 긴 변 ${AI_MM} mm 로 맞췄어요. 원하는 크기는 아래 '가장 긴 변 (mm)'에서 바꾸면 무게 · 견적이 다시 계산됩니다. 돌려 보고, 오른쪽에서 STL · 3MF 등으로 내려받거나 바로 출력 견적을 받아 보세요. 모양이 마음에 안 들면 ${S && S.engines.length > 1 ? "다른 사진 · 엔진으로" : "다시 만들거나 다른 사진으로"} 해 보세요.`);
+      say(`완성했습니다. AI 모델은 실제 크기 정보가 없어 가장 긴 변 ${AI_MM} mm 로 맞췄어요. 원하는 크기는 아래 '가장 긴 변 (mm)'에서 바꾸면 무게 · 견적이 다시 계산됩니다. 돌려 보고, 오른쪽에서 STL · 3MF 등으로 내려받거나 바로 출력 견적을 받아 보세요. 모양이 마음에 안 들면 다시 만들거나 다른 사진으로 해 보세요.`);
       qbtn(); root.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) { say("완성했지만 파일을 받지 못했습니다. 잠시 뒤 새로고침해 주세요.", true); }
   }
 
+  { const inp = form.elements.img, lab = inp && inp.closest(".ai3d__file"), nm = $("[data-ai-fname]"), ico = lab && lab.querySelector(".ai3d__fico"), ico0 = ico && ico.innerHTML; // 고른 사진 이름 · 작은 미리보기
+    if (inp) inp.addEventListener("change", () => { const f = inp.files[0]; lab.classList.toggle("is-on", !!f); nm.textContent = f ? f.name : "사진을 끌어 놓거나 눌러서 고르세요";
+      if (f && /^image\//.test(f.type)) { const im = new Image(); im.alt = ""; im.src = URL.createObjectURL(f); ico.textContent = ""; ico.append(im); } else ico.innerHTML = ico0; }); }
   $$("[data-ai-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.aiMode)));
   form.addEventListener("submit", run);
   setMode("image");
-  load().then(() => { let last = null; try { last = sessionStorage.getItem("ai3d:last"); } catch (err) {} if (last && S && S.login) watch(last, ""); });
+  load().then(() => { let last = null; try { last = sessionStorage.getItem("ai3d:last"); } catch (err) {} if (last && S && S.login) watch(last); });
 })();

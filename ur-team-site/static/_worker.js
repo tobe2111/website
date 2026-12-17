@@ -4803,7 +4803,7 @@ async function ai3dGate(req, env, url) {
   const left = who.boss ? null : me.left;
   const pg = AI3D_SUB.PAGE, go = (m) => tgGo(pg + "?msg=" + m + "#ai");
   if (p === "/api/ai3d/status") {
-    return J({ on: !!cfg.on && engines.length > 0, engines: engines.map((e) => ({ id: e, name: AI3D_ENG[e].name, modes: AI3D_ENG[e].modes })), uses: AI3D_USE,
+    return J({ on: !!cfg.on && engines.length > 0, modes: [...new Set(engines.flatMap((e) => AI3D_ENG[e].modes))], uses: AI3D_USE, // 손님 화면에는 AI 회사 이름 · 엔진을 내보내지 않는다(사용자 결정)
       login: !!who.uid, boss: who.boss, left, full: !who.boss && usedAll >= cfg.daily, providers: { google: tg.google, kakao: tg.kakao },
       billing: tg.billing, plan: { price: cfg.price, quota: cfg.quota, xn: cfg.xn, xprice: cfg.xprice }, ...(who.boss ? {} : me) });
   }
@@ -4891,8 +4891,8 @@ async function ai3dGate(req, env, url) {
     if (fd.get("agree") !== "1") return J({ error: "agree", message: "사진 권리 확인에 동의해 주세요." });
     const mode = ["image", "multi", "text"].includes(String(fd.get("mode"))) ? String(fd.get("mode")) : "image";
     const use = AI3D_USE[String(fd.get("use"))] ? String(fd.get("use")) : "print";
-    let eng = String(fd.get("engine") || ""); if (!engines.includes(eng)) eng = engines.find((e) => AI3D_ENG[e].modes.includes(mode)) || "";
-    if (!eng || !AI3D_ENG[eng].modes.includes(mode)) return J({ error: "engine", message: "이 방식은 고른 엔진에서 지원하지 않습니다. 다른 엔진을 골라 주세요." });
+    const eng = engines.find((e) => AI3D_ENG[e].modes.includes(mode)) || ""; // 엔진은 서버가 고른다 (손님은 모름)
+    if (!eng || !AI3D_ENG[eng].modes.includes(mode)) return J({ error: "engine", message: "이 방식은 지금 준비 중입니다. 다른 방식을 골라 주세요." });
     const imgs = {}; let prompt = "";
     if (mode === "text") { prompt = String(fd.get("prompt") || "").trim().slice(0, 500); if (prompt.length < 2) return J({ error: "prompt", message: "만들 물건을 글로 적어 주세요." }); }
     else {
@@ -4905,19 +4905,19 @@ async function ai3dGate(req, env, url) {
     }
     let task;
     try { task = eng === "tripo" ? await tripoStart(env, mode, use, imgs, prompt) : eng === "meshy" ? await meshyStart(env, mode, use, imgs) : await hy3dStart(env, mode, use, imgs, prompt); }
-    catch (e) { console.log("ai3d start", eng, String(e && e.message || e)); return J({ error: "engine_fail", message: "AI 엔진이 요청을 받지 못했습니다. 다른 엔진으로 해 보시거나 잠시 뒤 다시 시도해 주세요. (횟수는 빠지지 않았습니다)" }); }
+    catch (e) { console.log("ai3d start", eng, String(e && e.message || e)); return J({ error: "engine_fail", message: "AI가 요청을 받지 못했습니다. 잠시 뒤 다시 시도해 주세요. (횟수는 빠지지 않았습니다)" }); }
     const id = tgRand(10);
     const pay = who.boss ? "" : await ai3dTake(env, who.uid, cfg, now); // 엔진이 받은 뒤에 뺀다(거절되면 안 빠짐)
     await kv.put("ai3d:job:" + id, JSON.stringify({ id, uid: who.uid, eng, task, mode, use, at: now, st: "queued", pay, from: (acct && acct.ai && acct.ai.from) || "", prompt: prompt ? prompt.slice(0, 120) : "" }), { expirationTtl: 8 * 86400 });
     await ai3dBump(kv, "ai3d:d:" + day, 3 * 86400); await ai3dBump(kv, "ai3d:m:" + ai3dMonth(now), 400 * 86400);
     try { const L = (await kv.get("ai3d:log", "json")) || []; L.unshift({ id, at: now, eng, mode, use, boss: who.boss ? 1 : 0, st: "queued" }); await kv.put("ai3d:log", JSON.stringify(L.slice(0, 60))); } catch {}
-    return J({ ok: true, id, engine: AI3D_ENG[eng].name, left: who.boss ? null : Math.max(0, left - 1) });
+    return J({ ok: true, id, left: who.boss ? null : Math.max(0, left - 1) });
   }
   const id = String(url.searchParams.get("id") || ""); if (!/^[0-9a-f]{20}$/.test(id)) return J({ error: "id" });
   const job = await kv.get("ai3d:job:" + id, "json").catch(() => null);
   if (!job || (job.uid !== who.uid && !who.boss)) return J({ error: "nojob", message: "작업을 찾지 못했습니다." });
   if (p === "/api/ai3d/job") {
-    if (job.st === "done" || job.st === "failed") return J({ st: job.st, why: job.why || "", prev: job.prev ? 1 : 0, name: job.eng });
+    if (job.st === "done" || job.st === "failed") return J({ st: job.st, why: job.why || "", prev: job.prev ? 1 : 0 });
     const r = job.eng === "tripo" ? await tripoPoll(env, job.task) : job.eng === "meshy" ? await meshyPoll(env, job.task) : await hy3dPoll(env, job.task);
     if (r.st !== "done" && r.st !== "failed" && now - job.at > 30 * 60e3) { r.st = "failed"; r.why = "30분이 지나도 끝나지 않았습니다"; }
     if (r.st === "done" || r.st === "failed") {
@@ -4933,10 +4933,25 @@ async function ai3dGate(req, env, url) {
   if (p === "/api/ai3d/file" || p === "/api/ai3d/preview") {
     const src = p === "/api/ai3d/file" ? job.url : job.prev; if (job.st !== "done" || !/^https:\/\//.test(src || "")) return new Response("", { status: 404 });
     const r = await fetch(src).catch(() => null); if (!r || !r.ok) return new Response("파일 보관 기간이 지났거나 받을 수 없습니다.", { status: 410 });
-    return new Response(r.body, { headers: { "content-type": p === "/api/ai3d/file" ? "model/gltf-binary" : r.headers.get("content-type") || "image/png", "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff",
+    const body = p === "/api/ai3d/file" ? glbClean(new Uint8Array(await r.arrayBuffer())) : r.body;
+    return new Response(body, { headers: { "content-type": p === "/api/ai3d/file" ? "model/gltf-binary" : r.headers.get("content-type") || "image/png", "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff",
       ...(p === "/api/ai3d/file" ? { "content-disposition": `attachment; filename="ai-3d-${id.slice(0, 6)}.glb"` } : {}) } });
   }
   return J({ error: "path" });
+}
+// 받은 GLB 의 머리말(asset.generator · copyright · extras)에 남은 AI 회사 이름을 지운다. 모양 · 색 데이터는 건드리지 않는다.
+function glbClean(u8) {
+  try {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    if (dv.getUint32(0, true) !== 0x46546c67 || dv.getUint32(16, true) !== 0x4e4f534a) return u8; // 'glTF' · 'JSON'
+    const jl = dv.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(u8.subarray(20, 20 + jl)));
+    j.asset = { version: (j.asset && j.asset.version) || "2.0", generator: "UR TEAM" }; delete j.extras;
+    let t = new TextEncoder().encode(JSON.stringify(j)); const pad = (4 - t.length % 4) % 4;
+    if (pad) { const t2 = new Uint8Array(t.length + pad).fill(0x20); t2.set(t); t = t2; }
+    const rest = u8.subarray(20 + jl), out = new Uint8Array(20 + t.length + rest.length), o = new DataView(out.buffer);
+    out.set(u8.subarray(0, 20)); out.set(t, 20); out.set(rest, 20 + t.length);
+    o.setUint32(8, out.length, true); o.setUint32(12, t.length, true); return out;
+  } catch { return u8; }
 }
 async function ai3dSubCount(env) { const kv = tgKV(env); if (!kv) return 0; let n = 0, cursor; do { const pg = await kv.list({ prefix: "aisub:", cursor }); n += pg.keys.length; cursor = pg.list_complete ? null : pg.cursor; } while (cursor && n < 5000); return n; }
 // 관리자: GET 상태 · PUT 설정 (사장님만)
