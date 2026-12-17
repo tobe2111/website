@@ -1189,6 +1189,7 @@
     mk: (name, pos, idx) => part(name, mesh(pos, idx)),
     put(list, name, msg) { paid = false; use(list, name, true); if (msg) say(msg); },
     quote: () => openQuote(),
+    open: (files) => load(files), // AI 3D 만들기(p3-ai3d.js)가 받은 GLB 를 연다
   };
   function refresh() { // 보이는 부품만으로 정보를 다시 계산한다
     const on = chosen();
