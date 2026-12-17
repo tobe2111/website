@@ -4612,7 +4612,7 @@ async function p3Admin(req, env, url, owner) { // 관리자: 목록(GET) · 사�
 // ══════════════════════════════════════════════════════════════════════════════
 // 2026-12-17 사장님 결정: AI 3D 만들기는 유료 — 매달 카드 자동결제 구독(월 price 원 · quota 번) + 다 쓰면 추가 횟수(xn 번 xprice 원, 일반 결제창). 무료 체험 없음.
 // daily = 사이트 전체 하루 안전 한도(엔진 비용 폭주 막기). 사장님 · 관리자 기기는 횟수 · 결제 없이.
-const AI3D_DEF = { on: true, daily: 100, price: 9900, quota: 15, xn: 5, xprice: 4900, eng: { tripo: true, meshy: true, hy3d: true } };
+const AI3D_DEF = { on: true, daily: 100, price: 9900, quota: 10, xn: 5, xprice: 4900, eng: { tripo: true, meshy: true, hy3d: true } };
 const AI3D_SUB = { ITEM: "유어팀 AI 3D 만들기 월 구독", XITEM: "유어팀 AI 3D 만들기 추가 횟수", PREFIX: "ai3-", XPREFIX: "ai3x-", PAGE: "/3d-tools/image-to-3d/" };
 const AI3D_ENG = {
   tripo: { name: "Tripo3D", modes: ["image", "multi", "text"] },
@@ -4623,6 +4623,7 @@ const AI3D_USE = { print: "3D 프린팅용 (색 입힘)", shape: "모양만 (색
 const AI3D_VIEWS = ["front", "left", "back", "right"];
 const ai3dKey = (env, e) => e === "tripo" ? !!String(env.TRIPO_API_KEY || "").trim() : e === "meshy" ? !!String(env.MESHY_API_KEY || "").trim() : e === "hy3d" ? !!(String(env.TENCENT_SECRET_ID || "").trim() && String(env.TENCENT_SECRET_KEY || "").trim()) : false;
 async function ai3dCfg(env) { const kv = store(env); let c = {}; if (kv) { try { c = (await kv.get("ai3d:cfg", "json")) || {}; } catch {} }
+  if (!c.v2 && c.quota === 15) c.quota = 10; // 2026-12-17 요금 변경(15번 → 10번) 전에 저장된 설정
   return { ...AI3D_DEF, ...c, eng: { ...AI3D_DEF.eng, ...(c.eng || {}) } }; }
 const ai3dEngines = (env, cfg) => Object.keys(AI3D_ENG).filter((e) => cfg.eng[e] !== false && ai3dKey(env, e));
 const ai3dMonth = (now = Date.now()) => tgToday(now).slice(0, 7);
@@ -4660,7 +4661,7 @@ async function ai3dRenewOne(env, a, now, cfg) { // 매달 결제 한 건 (출력
   const r = key ? await tgCharge(env, a, key, orderId, `${tgMD(due)}~${tgMD(tgAddDays(tgNextMonth(due, s.day), -1))}`, price, AI3D_SUB.ITEM) : { ok: false, code: "NO_CARD" };
   if (r.unknown) return "unknown";
   tgLog(s, { o: orderId, a: price, d: today, ok: r.ok, r: r.receipt || "", e: r.ok ? "" : tgWhy(r) });
-  if (r.ok) { Object.assign(s, { status: "active", next: tgNextMonth(due, s.day), tries: 0, retryOn: "", lastError: "", from: due, used: 0, quota: cfg.quota, price: cfg.price }); await ai3dSave(env, a); return "charged"; }
+  if (r.ok) { Object.assign(s, { status: "active", next: tgNextMonth(due, s.day), tries: 0, retryOn: "", lastError: "", from: due, used: 0, quota: s.quota || cfg.quota, price }); await ai3dSave(env, a); return "charged"; } // 가입 때 요금 · 횟수 그대로
   s.tries = tries + 1; s.lastError = tgWhy(r);
   if (s.tries >= TG.MAX_TRIES) { Object.assign(s, { status: "expired", key: "", retryOn: "", endedAt: today }); await ai3dSave(env, a); await ownerAlert(env, `AI 3D 구독 결제 3번 실패로 끝남 · ${a.name || a.email || ""}`).catch(() => {}); return "expired"; }
   Object.assign(s, { status: "past_due", retryOn: tgAddDays(today, TG.RETRY_DAYS) }); await ai3dSave(env, a); return "failed";
@@ -4959,7 +4960,7 @@ async function ai3dAdmin(req, env) {
   const kv = store(env); if (!kv) return J({ kv: false });
   if (req.method === "PUT") { const b = await req.json().catch(() => ({})), c = await ai3dCfg(env);
     const I = (k, lo, hi) => Math.min(hi, Math.max(lo, parseInt(b[k], 10) || 0));
-    const n = { on: !!b.on, daily: I("daily", 0, 5000), price: I("price", 1000, 1000000), quota: I("quota", 1, 1000), xn: I("xn", 1, 1000), xprice: I("xprice", 500, 1000000), eng: {} };
+    const n = { on: !!b.on, daily: I("daily", 0, 5000), price: I("price", 1000, 1000000), quota: I("quota", 1, 1000), xn: I("xn", 1, 1000), xprice: I("xprice", 500, 1000000), eng: {}, v2: 1 };
     for (const e of Object.keys(AI3D_ENG)) n.eng[e] = b.eng && e in b.eng ? !!b.eng[e] : c.eng[e];
     await kv.put("ai3d:cfg", JSON.stringify(n)); return J({ ok: true }); }
   const c = await ai3dCfg(env), now = Date.now();
