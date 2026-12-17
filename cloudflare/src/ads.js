@@ -1794,9 +1794,28 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     // 목록에 보이면 확인 완료(다음부터 평소대로), 안 보이면 등록 기록을 지우려 해 보고 7일 뒤 다시 시도. (12-07~ 이 잠금 때문에 계속 쉬었음)
     if (!(opts.verified && opts.verified.neg)) {
       const first = cands.find((n) => !isBrandKeyword(n.term, client));
-      if (!first) return { ok: true, skipped: "제외 키워드 자동 등록은 실제 계정 확인 전, 확인에 쓸 '살 사람이 아닌 검색어' 후보가 아직 없음", done: [] };
       const last = Date.parse((await D.getSetting(db, NEG_TRIAL_KEY).catch(() => "")) || "") || 0;
       if (Date.now() - last < 7 * DAY) return { ok: true, skipped: "제외 키워드 자동 등록 확인을 최근에 시도했는데 확인되지 않음, 7일 뒤 다시 (운영사가 리포트에서 한 번 등록해도 풀림)", done: [] };
+      if (!first) {
+        // 확인에 쓸 진짜 후보가 없으면(투모로우 12-07~17 내내): 아무도 검색하지 않는 확인용 말 하나를 제외 키워드로 넣고,
+        // 네이버 목록에서 보이는지 확인한 뒤 바로 지운다. 막는 검색어가 없으니 광고에 영향이 없음
+        const top = (Array.isArray(report.items) ? report.items : []).filter((i) => i && i.adgroupId && String(i.id || "").startsWith("nkw-"))
+          .sort((a, b) => (Number(b.cost) || 0) - (Number(a.cost) || 0))[0];
+        if (!top) return { ok: true, skipped: "제외 키워드 자동 등록은 실제 계정 확인 전, 확인에 쓸 광고그룹이 없음", done: [] };
+        await D.setSetting(db, NEG_TRIAL_KEY, new Date().toISOString()).catch(() => {});
+        const gid = String(top.adgroupId);
+        const add = await addRestrictedKeyword(env, client.customer_id, gid, NEG_CANARY, o).catch(() => ({ ok: false }));
+        if (!add || !add.ok) return { ok: true, done, skipped: [{ name: "제외 키워드 확인", reason: `확인용 말 등록이 거절됨${add && add.error ? `: ${add.error}` : ""}, 자동 등록은 계속 잠가 둠` }] };
+        const l = await listRestrictedKeywords(env, client.customer_id, gid, o).catch(() => ({ ok: false }));
+        const rows = l && l.ok && Array.isArray(l.data) ? l.data : [];
+        const mine = rows.filter((x) => x && String(x.keyword || "").replace(/\s+/g, "") === NEG_CANARY);
+        if (!mine.length) return { ok: true, done, skipped: [{ name: "제외 키워드 확인", reason: "확인용 말을 등록했는데 네이버 목록에서 보이지 않음, 자동 등록은 계속 잠가 둠" }] };
+        await markVerified(db, "negative");
+        const ids = mine.map((x) => x.nccRestrictKeywordId || x.restrictKeywordId || x.id).filter(Boolean).map(String);
+        const del = ids.length ? await deleteRestrictedKeywords(env, client.customer_id, gid, ids, o).catch(() => ({ ok: false })) : { ok: false };
+        return { ok: true, verifiedNow: true, done: [{ name: "제외 키워드 자동 등록 확인 (확인용 말을 넣고 지움)", op: "verify" }],
+          skipped: del && del.ok ? [] : [{ name: NEG_CANARY, reason: "확인용 말을 지우지 못함, 아무도 검색하지 않는 말이라 광고에는 영향 없음 (네이버 광고시스템에서 지워도 됨)" }] };
+      }
       await D.setSetting(db, NEG_TRIAL_KEY, new Date().toISOString()).catch(() => {});
       if ((await run(`neg:${first.adgroupId}|${first.term}`, "negative", first.term)) !== true) return { ok: true, done, skipped };
       const l = await listRestrictedKeywords(env, client.customer_id, first.adgroupId, o).catch(() => ({ ok: false }));
@@ -1917,7 +1936,8 @@ export const AUTO_NEGATIVES_VERIFIED = false;
 export const AUTO_SHOPPING_VERIFIED = false;
 // 운영사가 버튼으로 실제 계정에 한 번 적용해 성공하면 '확인됨'으로 기록, 그다음부터 자동 운영도 함 (배포 없이)
 export const VERIFIED_KEYS = { neg: "ads_verified_negatives", shop: "ads_verified_shopping" };
-const NEG_TRIAL_KEY = "ads_verify_negatives_try";   // 자동 운영이 스스로 확인해 본 마지막 시각
+const NEG_TRIAL_KEY = "ads_verify_negatives_try";
+export const NEG_CANARY = "유어팀제외키워드확인용";   // 제외 키워드 등록이 되는지 확인할 때만 잠깐 넣는 말 (아무도 검색하지 않음)   // 자동 운영이 스스로 확인해 본 마지막 시각
 export async function verifiedOf(db) {
   const [n, sh] = await Promise.all([D.getSetting(db, VERIFIED_KEYS.neg).catch(() => ""), D.getSetting(db, VERIFIED_KEYS.shop).catch(() => "")]);
   return { neg: AUTO_NEGATIVES_VERIFIED || !!n, shop: AUTO_SHOPPING_VERIFIED || !!sh };
