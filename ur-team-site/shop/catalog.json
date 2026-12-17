@@ -1591,6 +1591,12 @@
      "w": 1600,
      "h": 1067,
      "cap": "서재"
+    },
+    {
+     "f": "/assets/shop/adeuk/t-rex-roaring/08",
+     "w": 1600,
+     "h": 1067,
+     "cap": ""
     }
    ],
    "manual": "/assets/shop/adeuk/t-rex-roaring/manual.webp",
