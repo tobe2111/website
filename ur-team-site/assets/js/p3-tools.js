@@ -1,6 +1,7 @@
 // 유어팀 3D 파일 변환 · 뷰어 (/3d-converter/ · /3d-viewer/). 라이브러리 없이 브라우저 안에서만 처리한다.
-// 읽기: STL(문자 · 이진) · OBJ · PLY(문자 · 이진) · OFF · 3MF · GLB · glTF(파일 안에 데이터가 든 것) · AMF
-// 쓰기: STL(이진 · 문자) · OBJ · PLY · OFF · 3MF · GLB
+// 읽기: STL(문자 · 이진) · OBJ(+MTL · 그림) · PLY(문자 · 이진) · OFF · 3MF · GLB · glTF(+BIN · 그림) · AMF · VRML(WRL) · X3D · DAE · STEP · IGES · ZIP 묶음
+// 색: 부품 색 · 면 색 · 꼭짓점 색(풀컬러) · 겉면 그림(텍스처)을 모두 화면에 그대로 보인다
+// 쓰기: STL(이진 · 문자) · OBJ · PLY · OFF · 3MF · GLB (3MF · GLB 는 풀컬러 · 그림도 담는다)
 // 그 밖에: 크기 · 부피 · 무게 추정 · 열린 면 검사, PNG 저장, ZIP 압축, 반디집 · 7-Zip 식 분할(.001), 출력 견적으로 넘기기
 (() => {
   const d = document, root = d.querySelector("[data-p3tool]");
@@ -17,7 +18,9 @@
     done: "준비됐습니다. 파일은 어디에도 올라가지 않았습니다.", files: "개 파일", saved: "저장했습니다", making: "파일을 만드는 중…", part: "부품", partsUnit: "개", partsLabel: "부품", showing: "보이는 것", noneShown: "고른 부품이 없습니다", merged: "이 형식은 부품 구분이 없어 하나로 합쳐 저장했습니다",
     manyParts: (n) => `이 파일에는 부품이 ${n}개 들어 있습니다. 체크를 끄면 화면과 내려받기에서 빠집니다.`, splitN: (n) => `떨어진 조각 ${n}개로 나누기`,
   };
-  const IN = ["stl", "obj", "ply", "off", "3mf", "glb", "gltf", "amf", "step", "stp", "iges", "igs", "brep"];
+  const IN = ["stl", "obj", "ply", "off", "3mf", "glb", "gltf", "amf", "step", "stp", "iges", "igs", "brep", "wrl", "wrz", "vrml", "x3d", "x3dv", "dae", "zip"];
+  // 모델에 딸린 파일: 재질(.mtl) · 데이터(.bin) · 겉면 그림. 모델과 함께 고르거나 ZIP 으로 묶어 올린다
+  const IMGX = ["png", "jpg", "jpeg", "bmp", "gif", "webp", "tga"], SIDEX = ["mtl", "bin", ...IMGX];
   const say = (t, bad) => { const m = $("[data-msg]"); m.textContent = t; m.classList.toggle("is-bad", !!bad); };
 
   // ── zip 읽기 · 쓰기 (3MF는 zip 이다) ─────────────────────────────
@@ -71,24 +74,42 @@
   const fromHex = (h) => { const m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(String(h || "").trim()); if (!m) return null; const v = parseInt(m[1], 16); return { c: [(v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255], a: m[2] ? parseInt(m[2], 16) / 255 : 1 }; };
   const toHex = (c) => "#" + c.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0")).join("");
   // 삼각형마다 색(키 "#RRGGBB" 또는 "#RRGGBBAA", 없으면 null)이 있으면 색별로 부품을 나눈다.
-  // 한 색이면 부품 하나에 그 색. 색이 너무 많으면(스캔 · 꼭짓점 색) 평균 색 하나로.
+  // 한 색이면 부품 하나에 그 색. 색이 아주 많으면(풀컬러 · 스캔) 나누지 않고 꼭짓점마다 색(cc)을 그대로 칠한다.
   const SWN = [["흰색", "White", "#F0F0EB"], ["검정", "Black", "#222224"], ["회색", "Gray", "#9EA3AB"], ["빨강", "Red", "#D92929"], ["주황", "Orange", "#F5801F"], ["노랑", "Yellow", "#F7D124"],
     ["초록", "Green", "#299952"], ["파랑", "Blue", "#2961E0"], ["남색", "Navy", "#1C296B"], ["보라", "Purple", "#8552C7"], ["분홍", "Pink", "#F585B8"], ["갈색", "Brown", "#855733"], ["금색", "Gold", "#D6AB38"]];
   const colorWord = (c) => { let best = null, bd = 1e9; for (const [ko, en, hx] of SWN) { const q = fromHex(hx).c, dd = (q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2 + (q[2] - c[2]) ** 2; if (dd < bd) { bd = dd; best = EN ? en : ko; } } return best; };
-  function byColor(name, m, keys) {
+  // 부품에 붙는 색 정보 (모두 있어도 되고 없어도 된다)
+  //   cc: 꼭짓점 자리마다 색 Uint8Array(삼각형 수 × 9, 0~255) · cuv: 꼭짓점 자리마다 그림 좌표 Float32Array(× 6) · tex: 그림 · tint: 그림에 곱할 색
+  const GREY = [217, 217, 217], KEYB = (k) => { const f = k && fromHex(k); return f ? f.c.map((v) => Math.round(v * 255)) : GREY; };
+  const avgCC = (cc) => { const s = [0, 0, 0], n = cc.length / 3, st = Math.max(1, Math.floor(n / 60000)); let c = 0; for (let i = 0; i < n; i += st) { s[0] += cc[i * 3]; s[1] += cc[i * 3 + 1]; s[2] += cc[i * 3 + 2]; c++; } return { c: s.map((v) => v / Math.max(1, c) / 255), a: 1 }; };
+  const fancy = (p) => !!(p.cc || (p.tex && p.cuv)); // 파일의 풀컬러 · 그림으로 그리는 부품
+  // 삼각형 몇 개(번호 목록)만 떼어 새 부품으로: 쓰는 꼭짓점만 남기고, 꼭짓점 자리마다 색 · 그림 좌표도 같이 옮긴다
+  function sub(name, m, tris, cc, uv) {
+    const map = new Map(), P = [], I = new Uint32Array(tris.length * 3), C = cc ? new Uint8Array(tris.length * 9) : null, T = uv ? new Float32Array(tris.length * 6) : null;
+    tris.forEach((t, j) => { for (let v = 0; v < 3; v++) { const o = m.idx[t * 3 + v]; let q = map.get(o); if (q === undefined) { q = P.length / 3; map.set(o, q); P.push(m.pos[o * 3], m.pos[o * 3 + 1], m.pos[o * 3 + 2]); } I[j * 3 + v] = q; }
+      if (C) for (let k = 0; k < 9; k++) C[j * 9 + k] = cc[t * 9 + k];
+      if (T) for (let k = 0; k < 6; k++) T[j * 6 + k] = uv[t * 6 + k]; });
+    const q = part(name, mesh(P, I)); if (C) q.cc = C; if (T) q.cuv = T; return q;
+  }
+  function byColor(name, m, keys, cc) {
+    const nt = m.idx.length / 3;
+    if (cc) { // 꼭짓점마다 색: 한 면 안에서 색이 바뀌면(그러데이션 · 스캔) 그대로 칠하고, 면마다 한 색이면 아래처럼 색별로
+      const k2 = new Array(nt); let mix = false;
+      for (let t = 0; t < nt; t++) { const o = t * 9; if (cc[o] !== cc[o + 3] || cc[o] !== cc[o + 6] || cc[o + 1] !== cc[o + 4] || cc[o + 1] !== cc[o + 7] || cc[o + 2] !== cc[o + 5] || cc[o + 2] !== cc[o + 8]) { mix = true; break; } k2[t] = rgbKey(cc[o] / 255, cc[o + 1] / 255, cc[o + 2] / 255); }
+      if (mix) { const q = part(name, m); q.cc = cc; q.fileCol = avgCC(cc); return [q]; }
+      keys = k2;
+    }
     if (!keys || !keys.some(Boolean)) return [part(name, m)];
     const g = new Map(); for (let t = 0; t < keys.length; t++) { const k = keys[t] || ""; let a = g.get(k); if (!a) g.set(k, (a = [])); a.push(t); }
     if (g.size === 1) { const q = part(name, m), fc = fromHex(keys[0]); if (fc) q.fileCol = fc; return [q]; }
-    if (g.size > 24) { // 색이 아주 많으면 평균 색 하나
-      const sum = [0, 0, 0]; let n = 0; for (const k of keys) { const f = fromHex(k); if (f) { sum[0] += f.c[0]; sum[1] += f.c[1]; sum[2] += f.c[2]; n++; } }
-      const q = part(name, m); if (n) q.fileCol = { c: sum.map((v) => v / n), a: 1 }; return [q];
+    if (g.size > 24) { // 색이 아주 많으면 나누지 않고 면마다 그 색으로 칠한다
+      const C = new Uint8Array(nt * 9); for (let t = 0; t < nt; t++) { const b = KEYB(keys[t]); for (let v = 0; v < 3; v++) C.set(b, t * 9 + v * 3); }
+      const q = part(name, m); q.cc = C; q.fileCol = avgCC(C); return [q];
     }
     const out = [], used = new Map();
     for (const [k, tris] of [...g].sort((a, b) => b[1].length - a[1].length)) {
-      const map = new Map(), P = [], I = new Uint32Array(tris.length * 3);
-      tris.forEach((t, j) => { for (let v = 0; v < 3; v++) { const o = m.idx[t * 3 + v]; let q = map.get(o); if (q === undefined) { q = P.length / 3; map.set(o, q); P.push(m.pos[o * 3], m.pos[o * 3 + 1], m.pos[o * 3 + 2]); } I[j * 3 + v] = q; } });
       const fc = fromHex(k); let w = fc ? colorWord(fc.c) : (EN ? "no color" : "색 없음"); const c = used.get(w) || 0; used.set(w, c + 1); if (c) w += " " + (c + 1);
-      const q = part(`${name || (EN ? "Part" : "부품")} · ${w}`, mesh(P, I)); if (fc) q.fileCol = fc; out.push(q);
+      const q = sub(`${name || (EN ? "Part" : "부품")} · ${w}`, m, tris, null, null); if (fc) q.fileCol = fc; out.push(q);
     }
     return out;
   }
@@ -103,6 +124,54 @@
       let j = map.get(k); if (j === undefined) { j = out.length / 3; map.set(k, j); out.push(x, y, z); } idx[i] = j;
     }
     return mesh(out, idx);
+  }
+  // ── 겉면 그림(텍스처) 읽기 ─────────────────────────────────────
+  const MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", bmp: "image/bmp", gif: "image/gif", webp: "image/webp" };
+  const fileKey = (s) => { s = String(s || "").trim().replace(/^["']|["']$/g, ""); try { s = decodeURIComponent(s); } catch (e) {} return s.replace(/\\/g, "/").split(/[?#]/)[0].split("/").pop().toLowerCase(); };
+  function readTGA(u8) { // 브라우저가 못 여는 TGA 그림 (무압축 · RLE, 8 · 24 · 32비트)
+    const idl = u8[0], cmt = u8[1], type = u8[2], w = u8[12] | (u8[13] << 8), h = u8[14] | (u8[15] << 8), bpp = u8[16], top = !!(u8[17] & 32);
+    if (cmt || ![2, 3, 10, 11].includes(type) || !w || !h || ![8, 24, 32].includes(bpp)) return null;
+    const bp = bpp / 8, out = new ImageData(w, h), px = out.data; let p = 18 + idl, n = 0;
+    const put = (o) => { const x = n % w, y = Math.floor(n / w), r = top ? y : h - 1 - y, d = (r * w + x) * 4; if (bp === 1) { px[d] = px[d + 1] = px[d + 2] = u8[o]; px[d + 3] = 255; } else { px[d] = u8[o + 2]; px[d + 1] = u8[o + 1]; px[d + 2] = u8[o]; px[d + 3] = bp === 4 ? u8[o + 3] : 255; } n++; };
+    if (type === 2 || type === 3) { while (n < w * h && p + bp <= u8.length) { put(p); p += bp; } }
+    else while (n < w * h && p < u8.length) { const c = u8[p++], k = (c & 127) + 1; if (c & 128) { for (let i = 0; i < k && n < w * h; i++) put(p); p += bp; } else for (let i = 0; i < k && n < w * h; i++) { put(p); p += bp; } }
+    return out;
+  }
+  async function toImg(blob, name) { // 그림 파일 → 화면에 올릴 수 있는 그림 (너무 크면 4096 으로 줄임). 못 읽으면 null
+    const ext = String(name || "").split(".").pop().toLowerCase();
+    try {
+      let im;
+      if (ext === "tga") { const id = readTGA(new Uint8Array(await blob.arrayBuffer())); if (!id) return null; im = await createImageBitmap(id); }
+      else im = await createImageBitmap(blob.type ? blob : new Blob([blob], { type: MIME[ext] || "" }));
+      const mx = 4096; if (im.width > mx || im.height > mx) { const k = mx / Math.max(im.width, im.height); const r = await createImageBitmap(im, { resizeWidth: Math.max(1, Math.round(im.width * k)), resizeHeight: Math.max(1, Math.round(im.height * k)), resizeQuality: "high" }); im.close?.(); im = r; }
+      return im;
+    } catch (e) { return null; }
+  }
+  const imgAvg = (img) => { try { const c = d.createElement("canvas"); c.width = c.height = 16; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, 16, 16); const px = x.getImageData(0, 0, 16, 16).data, s = [0, 0, 0]; for (let i = 0; i < px.length; i += 4) { s[0] += px[i]; s[1] += px[i + 1]; s[2] += px[i + 2]; } return s.map((v) => v / 256 / 255); } catch (e) { return [0.8, 0.8, 0.8]; } };
+  // 그림 하나 = 손잡이 하나 (같은 그림을 쓰는 면끼리 한 부품이 된다)
+  const texHandle = (img, name, tint, a) => { const av = imgAvg(img); return { img, name: String(name || ""), tint: tint && tint.some((v) => v < 0.995) ? tint : null, a: a ?? 1, avg: tint ? av.map((v, k) => v * tint[k]) : av }; };
+  // 함께 고른 딸린 파일(그림 · .mtl · .bin)에서 이름으로 찾는다. 대소문자 · 폴더 · 확장자가 달라도 찾는다
+  function texCtx(side) {
+    const cache = new Map(), miss = new Set();
+    const find = (ref) => { const k = fileKey(ref); if (!k) return null; if (side.has(k)) return side.get(k); const st = k.replace(/\.[^.]+$/, ""); for (const [n, f] of side) if (n.replace(/\.[^.]+$/, "") === st && IMGX.includes(n.split(".").pop())) return f; return null; };
+    return { side, miss, mtl: {}, find,
+      tex(ref) { const k = fileKey(ref); if (!k) return Promise.resolve(null);
+        if (!cache.has(k)) { const f = find(ref), nm = String(ref).replace(/\\/g, "/").split("/").pop(); cache.set(k, f ? toImg(f, f.name).then((im) => im || (miss.add(nm), null)) : (miss.add(nm), Promise.resolve(null))); }
+        return cache.get(k); } };
+  }
+  // 읽은 삼각형 묶음 → 부품: 그림이 있는 면은 그림마다 부품 하나, 나머지는 색으로 나눈다(byColor)
+  // keys: 삼각형마다 색 키 · cc: 꼭짓점 자리마다 색(없으면 null) · tx: 삼각형마다 그림 손잡이(없으면 null) · uv: 꼭짓점 자리마다 그림 좌표
+  function build(name, pos, idx, keys, cc, tx, uv) {
+    const m = mesh(pos, idx), nt = m.idx.length / 3;
+    if (!tx || !uv || !tx.some((h) => h && h.img)) return byColor(name, m, keys, cc);
+    const g = new Map(), rest = [];
+    for (let t = 0; t < nt; t++) { const h = tx[t]; if (h && h.img) { let a = g.get(h); if (!a) g.set(h, (a = [])); a.push(t); } else rest.push(t); }
+    const out = [];
+    if (rest.length) { const r = sub(name, m, rest, cc, null); out.push(...byColor(name, mesh(r.pos, r.idx), keys && rest.map((t) => keys[t]), r.cc || null)); }
+    let n = 0; const many = g.size + (rest.length ? 1 : 0) > 1;
+    for (const [h, tris] of g) { n++; const q = sub(many ? `${name || (EN ? "Part" : "부품")} · ${h.name || (EN ? "texture " : "그림 ") + n}` : name, m, tris, cc, uv);
+      q.tex = h.img; if (h.tint) q.tint = h.tint; q.fileCol = { c: h.avg, a: h.a }; out.push(q); }
+    return out;
   }
   function readSTL(buf) {
     const dv = new DataView(buf);
@@ -125,68 +194,110 @@
     if (!out.length) throw new Error("STL");
     return out;
   }
-  // .mtl (재질 파일): newmtl 이름 → Kd 색 · d(불투명도)
+  // .mtl (재질 파일): newmtl 이름 → Kd 색 · d(불투명도) · map_Kd(겉면 그림 파일 이름)
   function readMTL(t, into = {}) {
     let cur = null;
-    for (const line of t.split(/\r?\n/)) { const s = line.trim().split(/\s+/);
+    for (const line of t.split(/\r?\n/)) { const s = line.trim().split(/\s+/), k0 = (s[0] || "").toLowerCase();
       if (s[0] === "newmtl") cur = into[s.slice(1).join(" ")] = { c: null, a: 1 };
       else if (cur && s[0] === "Kd") cur.c = [+s[1], +s[2], +s[3]].map((v) => (Number.isFinite(v) ? v : 0.8));
       else if (cur && s[0] === "d" && +s[1] < 1) cur.a = Math.max(0.15, +s[1]);
-      else if (cur && s[0] === "Tr" && +s[1] > 0) cur.a = Math.max(0.15, 1 - +s[1]); }
+      else if (cur && s[0] === "Tr" && +s[1] > 0) cur.a = Math.max(0.15, 1 - +s[1]);
+      else if (cur && (k0 === "map_kd" || (k0 === "map_ka" && !cur.map))) { // 옵션(-s 1 1 1, -bm 0.5 …)을 건너뛰고 남은 것이 파일 이름
+        const a = s.slice(1); let i = 0; while (i < a.length - 1 && a[i].startsWith("-")) { i++; while (i < a.length - 1 && /^([-+]?[\d.]+|on|off)$/i.test(a[i])) i++; }
+        const f = a.slice(i).join(" "); if (f) cur.map = f; } }
     return into;
   }
-  function readOBJ(t, mtl = {}) {
-    const pos = [], vc = [], groups = new Map(); let nv = 0, cur = "", oName = "", mat = "";
+  async function readOBJ(t, ctx) {
+    const mtl = ctx.mtl || {}, pos = [], vc = [], vt = [], groups = new Map(); let nv = 0, ntc = 0, cur = "", oName = "", mat = "", anyVC = false;
     const matKey = (n) => { const m = mtl[n]; if (m && m.c) return rgbKey(...m.c, m.a); const g = n && nameColor(n.replace(/[_-]+/g, " ")); return g ? rgbKey(...g.c, g.a) : null; };
     for (const line of t.split(/\r?\n/)) {
       const s = line.trim().split(/\s+/);
-      if (s[0] === "v") { pos.push(+s[1], +s[2], +s[3]); vc.push(s.length >= 7 ? [+s[4], +s[5], +s[6]].map((v) => (v > 1 ? v / 255 : v)) : null); nv++; }
+      if (s[0] === "v") { pos.push(+s[1], +s[2], +s[3]); if (s.length >= 7) { vc.push([+s[4], +s[5], +s[6]].map((v) => (v > 1 ? v / 255 : v))); anyVC = true; } else vc.push(null); nv++; }
+      else if (s[0] === "vt") { vt.push(+s[1] || 0, +s[2] || 0); ntc++; }
       else if (s[0] === "o") { oName = s.slice(1).join(" "); cur = oName; }
       else if (s[0] === "g") cur = s.slice(1).join(" ") || oName;
       else if (s[0] === "usemtl") mat = s.slice(1).join(" ");
       else if (s[0] === "f") {
-        const f = s.slice(1).map((x) => { const i = parseInt(x, 10); return i < 0 ? nv + i : i - 1; });
-        let g = groups.get(cur); if (!g) groups.set(cur, (g = { i: [], k: [] }));
-        const mk = mat ? matKey(mat) : null;
-        for (let k = 1; k + 1 < f.length; k++) { g.i.push(f[0], f[k], f[k + 1]); const c = vc[f[0]]; g.k.push(mk || (c ? qKey(...c) : null)); }
+        const f = [], ft = [];
+        for (const x of s.slice(1)) { const [a, b] = x.split("/"), i = parseInt(a, 10), j = parseInt(b, 10); f.push(i < 0 ? nv + i : i - 1); ft.push(Number.isFinite(j) ? (j < 0 ? ntc + j : j - 1) : -1); }
+        let g = groups.get(cur); if (!g) groups.set(cur, (g = { i: [], t: [], m: [] }));
+        for (let k = 1; k + 1 < f.length; k++) { g.i.push(f[0], f[k], f[k + 1]); g.t.push(ft[0], ft[k], ft[k + 1]); g.m.push(mat); }
       }
     }
     if (!groups.size) throw new Error("OBJ");
-    return [...groups].flatMap(([name, { i: gi, k }]) => { // 부품마다 쓰는 꼭짓점만 남기고, 색이 여럿이면 색별로 나눈다
-      const map = new Map(), p = [], idx = new Uint32Array(gi.length);
+    const th = new Map(); // 그림이 있는 재질 → 그림 손잡이 (그림 파일이 없으면 Kd 색으로)
+    for (const [n, m] of Object.entries(mtl)) if (m.map) { const img = await ctx.tex(m.map); if (img) th.set(n, texHandle(img, n, null, m.a)); }
+    const out = [];
+    for (const [name, g] of groups) { // 부품마다 쓰는 꼭짓점만 남기고, 색 · 그림별로 나눈다
+      const map = new Map(), p = [], gi = g.i, idx = new Uint32Array(gi.length), nt = gi.length / 3;
       for (let i = 0; i < gi.length; i++) { let j = map.get(gi[i]); if (j === undefined) { j = p.length / 3; map.set(gi[i], j); p.push(pos[gi[i] * 3], pos[gi[i] * 3 + 1], pos[gi[i] * 3 + 2]); } idx[i] = j; }
-      return byColor(name, mesh(p, idx), k);
-    });
+      const keys = new Array(nt), mks = new Array(nt); let tx = null, uv = null, cc = null;
+      for (let t = 0; t < nt; t++) { const mk = g.m[t] ? matKey(g.m[t]) : null, c = vc[gi[t * 3]]; mks[t] = mk; keys[t] = mk || (c ? qKey(...c) : null);
+        const h = th.get(g.m[t]);
+        if (h && g.t[t * 3] >= 0) { if (!tx) { tx = new Array(nt).fill(null); uv = new Float32Array(nt * 6); } tx[t] = h;
+          for (let v = 0; v < 3; v++) { const j = g.t[t * 3 + v]; uv[t * 6 + v * 2] = vt[j * 2] || 0; uv[t * 6 + v * 2 + 1] = 1 - (vt[j * 2 + 1] || 0); } } }
+      if (anyVC) { // 꼭짓점 색(v x y z r g b): 재질 색이 있는 면은 재질 색, 나머지는 꼭짓점 색 그대로
+        cc = new Uint8Array(nt * 9);
+        for (let t = 0; t < nt; t++) { const mb = mks[t] && KEYB(mks[t]); for (let v = 0; v < 3; v++) { const c = vc[gi[t * 3 + v]]; cc.set(mb || (c ? c.map((x) => Math.round(Math.max(0, Math.min(1, x)) * 255)) : GREY), t * 9 + v * 3); } }
+      }
+      out.push(...build(name, p, idx, keys, cc, tx, uv));
+    }
+    return out;
   }
-  function readOFF(t) {
-    const w = t.replace(/#.*$/gm, "").trim().split(/\s+/); let p = 0;
+  function readOFF(t) { // OFF · COFF(꼭짓점 색) · 면 뒤에 붙은 면 색
+    const L0 = t.replace(/#.*$/gm, "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const lineWise = () => {
+      const h = L0[0].split(/\s+/), kw = /^[A-Z]*OFF$/.test(h[0]) ? h.shift() : "", hasN = /N/.test(kw.replace(/OFF$/, "")), cnt = h.length >= 2 ? h : L0[1].split(/\s+/), nv = +cnt[0], nf = +cnt[1];
+      if (!(nv > 0 && nf > 0)) return null;
+      let li = h.length >= 2 ? 1 : 2; const pos = [], vcol = [], idx = [], keys = [], fcs = []; let anyV = false, anyF = false, big = false;
+      for (let i = 0; i < nv; i++) { const w = (L0[li++] || "").split(/\s+/).map(Number); if (w.length < 3 || w.slice(0, 3).some((x) => !Number.isFinite(x))) return null; pos.push(w[0], w[1], w[2]);
+        const c = w.slice(hasN ? 6 : 3, (hasN ? 6 : 3) + 3); if (c.length === 3 && c.every(Number.isFinite)) { vcol.push(c); anyV = true; if (c.some((x) => x > 1)) big = true; } else vcol.push(null); }
+      for (let i = 0; i < nf; i++) { const w = (L0[li++] || "").split(/\s+/).map(Number), k = w[0]; if (!(k >= 3) || w.length < k + 1) return null;
+        const f = w.slice(1, k + 1), c = w.slice(k + 1, k + 4), fc = c.length === 3 && c.every(Number.isFinite) ? c : null; if (fc) { anyF = true; if (fc.some((x) => x > 1)) big = true; }
+        for (let j = 1; j + 1 < k; j++) { idx.push(f[0], f[j], f[j + 1]); fcs.push(fc); } }
+      const sc = big ? 255 : 1, b8 = (c) => c.map((x) => Math.round(Math.max(0, Math.min(1, x / sc)) * 255));
+      if (anyV) { const cc = new Uint8Array(idx.length * 3); for (let k = 0; k < idx.length; k++) { const fc = fcs[(k / 3) | 0], c = fc || vcol[idx[k]]; cc.set(c ? b8(c) : GREY, k * 3); } return byColor("", mesh(pos, idx), null, cc); }
+      if (anyF) { for (const fc of fcs) keys.push(fc ? rgbKey(...b8(fc).map((x) => x / 255)) : null); return byColor("", mesh(pos, idx), keys); }
+      return [part("", mesh(pos, idx))];
+    };
+    try { const r = L0.length > 1 && lineWise(); if (r) return r; } catch (e) {}
+    const w = t.replace(/#.*$/gm, "").trim().split(/\s+/); let p = 0; // 줄 구분이 이상한 파일: 예전처럼 낱말 순서로만 읽는다
     if (/^C?N?OFF$/.test(w[0])) p++;
     const nv = +w[p++], nf = +w[p++]; p++;
     const pos = [], idx = [];
-    for (let i = 0; i < nv; i++) { pos.push(+w[p], +w[p + 1], +w[p + 2]); p += 3; while (p < w.length && w[p] !== undefined && i < nv - 1 && false) p++; }
+    for (let i = 0; i < nv; i++) { pos.push(+w[p], +w[p + 1], +w[p + 2]); p += 3; }
     for (let i = 0; i < nf; i++) { const k = +w[p++], f = []; for (let j = 0; j < k; j++) f.push(+w[p++]); for (let j = 1; j + 1 < k; j++) idx.push(f[0], f[j], f[j + 1]); }
-    return mesh(pos, idx);
+    return [part("", mesh(pos, idx))];
   }
-  function readPLY(buf) {
+  async function readPLY(buf, ctx) {
     const u8 = new Uint8Array(buf), head = new TextDecoder().decode(u8.subarray(0, Math.min(u8.length, 8192))), end = head.indexOf("end_header");
     if (!head.startsWith("ply") || end < 0) throw new Error("PLY");
-    const lines = head.slice(0, end).split(/\r?\n/), els = []; let fmt = "ascii";
+    const lines = head.slice(0, end).split(/\r?\n/), els = []; let fmt = "ascii", texFile = "";
     for (const l of lines) {
       const s = l.trim().split(/\s+/);
       if (s[0] === "format") fmt = s[1];
+      else if (s[0] === "comment" && /^texturefile$/i.test(s[1] || "")) texFile = s.slice(2).join(" ");
       else if (s[0] === "element") els.push({ name: s[1], n: +s[2], props: [] });
       else if (s[0] === "property") els[els.length - 1].props.push(s[1] === "list" ? { name: s[4], list: true, ct: s[2], it: s[3] } : { name: s[2], t: s[1] });
     }
     let off = head.indexOf("\n", end) + 1;
-    const pos = [], idx = [], vcol = [], keys = [], cmax = (t) => (/float|double/.test(t) ? 1 : /short/.test(t) ? 65535 : 255);
+    const pos = [], idx = [], vcol = [], vb = [], vuv = [], keys = [], fb = [], fuv = [], cmax = (t) => (/float|double/.test(t) ? 1 : /short/.test(t) ? 65535 : 255);
     const ct = els.flatMap((e) => e.props).find((pr) => pr.name === "red")?.t || "uchar", colKey = (r) => qKey(r.red / cmax(ct), r.green / cmax(ct), r.blue / cmax(ct));
+    const b8 = (r) => [r.red, r.green, r.blue].map((x) => Math.round(Math.max(0, Math.min(1, x / cmax(ct))) * 255));
+    let anyV = false;
+    const row1 = (e, row) => {
+      if (e.name === "vertex") { pos.push(row.x, row.y, row.z); const has = row.red != null; vcol.push(has ? colKey(row) : null); vb.push(has ? b8(row) : null); if (has) anyV = true;
+        const u = row.s ?? row.u ?? row.texture_u, v = row.t ?? row.v ?? row.texture_v; vuv.push(u != null ? [u, v || 0] : null); }
+      else if (e.name === "face") { const f = row.vertex_indices || row.vertex_index || [], fk = row.red != null ? colKey(row) : null, fc = row.red != null ? b8(row) : null, tc = row.texcoord;
+        for (let j = 1; j + 1 < f.length; j++) { idx.push(f[0], f[j], f[j + 1]); keys.push(fk || vcol[f[0]] || null); fb.push(fc);
+          fuv.push(tc && tc.length >= f.length * 2 ? [tc[0], tc[1], tc[j * 2], tc[j * 2 + 1], tc[j * 2 + 2], tc[j * 2 + 3]] : null); } }
+    };
     if (fmt === "ascii") {
       const w = new TextDecoder().decode(u8.subarray(off)).trim().split(/\s+/); let p = 0;
       for (const e of els) for (let i = 0; i < e.n; i++) {
         const row = {};
         for (const pr of e.props) { if (pr.list) { const k = +w[p++]; row[pr.name] = w.slice(p, p + k).map(Number); p += k; } else row[pr.name] = +w[p++]; }
-        if (e.name === "vertex") { pos.push(row.x, row.y, row.z); vcol.push(row.red != null ? colKey(row) : null); }
-        else if (e.name === "face") { const f = row.vertex_indices || row.vertex_index || [], fk = row.red != null ? colKey(row) : null; for (let j = 1; j + 1 < f.length; j++) { idx.push(f[0], f[j], f[j + 1]); keys.push(fk || vcol[f[0]] || null); } }
+        row1(e, row);
       }
     } else {
       const le = fmt === "binary_little_endian", dv = new DataView(buf);
@@ -200,12 +311,20 @@
       for (const e of els) for (let i = 0; i < e.n; i++) {
         const row = {};
         for (const pr of e.props) { if (pr.list) { const k = rd(pr.ct), f = []; for (let j = 0; j < k; j++) f.push(rd(pr.it)); row[pr.name] = f; } else row[pr.name] = rd(pr.t); }
-        if (e.name === "vertex") { pos.push(row.x, row.y, row.z); vcol.push(row.red != null ? colKey(row) : null); }
-        else if (e.name === "face") { const f = row.vertex_indices || row.vertex_index || [], fk = row.red != null ? colKey(row) : null; for (let j = 1; j + 1 < f.length; j++) { idx.push(f[0], f[j], f[j + 1]); keys.push(fk || vcol[f[0]] || null); } }
+        row1(e, row);
       }
     }
     if (!idx.length) throw new Error(EN ? "PLY has no faces (point cloud)" : "면이 없는 PLY(점 데이터)");
-    return byColor("", mesh(pos, idx), keys);
+    const nt = idx.length / 3;
+    let cc = null; // 꼭짓점 색(스캔 · 풀컬러): 면 색이 있는 면은 면 색, 나머지는 꼭짓점마다 그 색
+    if (anyV) { cc = new Uint8Array(nt * 9); for (let k = 0; k < idx.length; k++) cc.set(fb[(k / 3) | 0] || vb[idx[k]] || GREY, k * 3); }
+    let tx = null, uv = null; // 겉면 그림: 머리의 'comment TextureFile 이름' + 꼭짓점(s, t) 또는 면(texcoord) 좌표
+    if (texFile && (fuv.some(Boolean) || vuv.some(Boolean))) { const img = await ctx.tex(texFile);
+      if (img) { const h = texHandle(img, texFile); tx = new Array(nt).fill(null); uv = new Float32Array(nt * 6);
+        for (let t = 0; t < nt; t++) { const fu = fuv[t]; let ok = true;
+          for (let v = 0; v < 3; v++) { const q = fu ? [fu[v * 2], fu[v * 2 + 1]] : vuv[idx[t * 3 + v]]; if (!q) { ok = false; break; } uv[t * 6 + v * 2] = q[0]; uv[t * 6 + v * 2 + 1] = 1 - q[1]; }
+          if (ok) tx[t] = h; } } }
+    return build("", pos, idx, keys, cc, tx, uv);
   }
   const xmlDoc = (t) => new DOMParser().parseFromString(t, "application/xml");
   // 3MF의 3×4 변환(행 벡터): a 를 먼저, b 를 나중에
@@ -240,13 +359,15 @@
     const filKey = (n) => { const c = fil[(n || 1) - 1]; return c && /^#?[0-9a-f]{6}/i.test(c) ? "#" + c.replace("#", "").slice(0, 6).toUpperCase() : null; };
     // 칠한 면(paint_color · mmu_segmentation): 나뉘지 않은 면이면 필라멘트 번호를 읽는다
     const paintN = (h) => { if (!h) return 0; const c = parseInt(h[h.length - 1], 16); if (c & 3) return 0; let st = c >> 2; if (st === 3 && h.length > 1) st = 3 + parseInt(h[h.length - 2], 16); return st; };
-    let unit = 1;
+    let unit = 1; const texP = {};
     for (const n of names) { // 프로젝트 3MF는 물체를 다른 .model 파일에 나눠 두기도 한다
-      const doc = xmlDoc(new TextDecoder().decode(await files[n])), mats = {};
+      const doc = xmlDoc(new TextDecoder().decode(await files[n])), mats = {}, tgs = {};
       for (const g of doc.getElementsByTagName("*")) {
         const t = g.localName;
         if (t === "basematerials") mats[g.getAttribute("id")] = [...g.children].map((b) => b.getAttribute("displaycolor"));
         else if (t === "colorgroup") mats[g.getAttribute("id")] = [...g.children].map((b) => b.getAttribute("color"));
+        else if (t === "texture2d") texP[n + "#" + g.getAttribute("id")] = g.getAttribute("path") || "";
+        else if (t === "texture2dgroup") { const uv = []; for (const c of g.children) if (c.localName === "tex2coord") uv.push(+c.getAttribute("u") || 0, +c.getAttribute("v") || 0); tgs[g.getAttribute("id")] = { tex: n + "#" + g.getAttribute("texid"), uv }; }
       }
       const mc = (pid, pi) => { const h = (mats[pid] || [])[+(pi || 0)]; return h && /^#[0-9a-f]{6}/i.test(h) ? h.toUpperCase() : null; };
       if (n === main) unit = { micron: 0.001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000 }[doc.documentElement.getAttribute("unit") || "millimeter"] || 1;
@@ -254,31 +375,45 @@
         const id = o.getAttribute("id"), key = (n === main ? "" : "/" + n.replace(/^\//, "")) + "#" + id, m = o.getElementsByTagName("mesh")[0], rec = { id, main: n === main, name: o.getAttribute("name") || "", comps: [] };
         const opid = o.getAttribute("pid"), opi = o.getAttribute("pindex");
         if (m) {
-          const pos = [], idx = [], keys = [];
+          const pos = [], idx = [], keys = [], cs = [], txs = []; let anyC = false, anyT = false;
           for (const v of m.getElementsByTagName("vertex")) pos.push(+v.getAttribute("x"), +v.getAttribute("y"), +v.getAttribute("z"));
           for (const tr of m.getElementsByTagName("triangle")) {
             idx.push(+tr.getAttribute("v1"), +tr.getAttribute("v2"), +tr.getAttribute("v3"));
-            const tp = tr.getAttribute("pid") ?? opid, paint = paintN(tr.getAttribute("paint_color") || tr.getAttribute("slic3rpe:mmu_segmentation"));
-            keys.push(paint ? { f: paint } : tp != null ? mc(tp, tr.getAttribute("p1") ?? opi) : null);
+            const tp = tr.getAttribute("pid") ?? opid, paint = paintN(tr.getAttribute("paint_color") || tr.getAttribute("slic3rpe:mmu_segmentation")), p1 = tr.getAttribute("p1") ?? opi, p2 = tr.getAttribute("p2"), p3 = tr.getAttribute("p3");
+            if (!paint && tp != null && tgs[tp]) { // 겉면 그림: 꼭짓점마다 그림 좌표
+              const G = tgs[tp], a = +(p1 ?? 0), b = +(p2 ?? p1 ?? 0), c = +(p3 ?? p1 ?? 0);
+              txs.push([G.tex, G.uv[a * 2] || 0, G.uv[a * 2 + 1] || 0, G.uv[b * 2] || 0, G.uv[b * 2 + 1] || 0, G.uv[c * 2] || 0, G.uv[c * 2 + 1] || 0]); keys.push(null); cs.push(null); anyT = true; continue;
+            }
+            const k = paint ? { f: paint } : tp != null ? mc(tp, p1) : null; keys.push(k); txs.push(null);
+            if (!paint && tp != null && p2 != null) { const k2 = mc(tp, p2), k3 = mc(tp, p3 ?? p1); if (k2 !== k || k3 !== k) { cs.push([k, k2, k3]); anyC = true; } else cs.push(null); } else cs.push(null); // 꼭짓점마다 다른 색(그러데이션)
           }
-          rec.mesh = { pos, idx, keys };
+          rec.mesh = { pos, idx, keys, cs: anyC ? cs : null, txs: anyT ? txs : null };
         }
         for (const c of o.getElementsByTagName("component")) { const path = c.getAttribute("p:path") || c.getAttributeNS("*", "path") || ""; rec.comps.push({ id: c.getAttribute("objectid"), key: (path ? "/" + path.replace(/^\//, "") : n === main ? "" : "/" + n.replace(/^\//, "")) + "#" + c.getAttribute("objectid"), m: tf3(c.getAttribute("transform")) }); }
         objs[key] = rec;
       }
     }
-    // ex = 위에서 물려받은 필라멘트 번호
+    // ex = 위에서 물려받은 필라멘트 번호. cur = 지금 모으는 물체의 꼭짓점 색 · 그림 좌표
+    let cur = { cs: [], txs: [] };
     const inst = (key, M, pos, idx, keys, ex, depth = 0) => {
       const o = objs[key]; if (!o || depth > 16) return;
       const myEx = (depth === 0 ? extr["o" + o.id] : extr["p" + o.id]) || ex;
       if (o.mesh) { const base = pos.length / 3, P = o.mesh.pos; for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; pos.push((x * M[0] + y * M[3] + z * M[6] + M[9]) * unit, (x * M[1] + y * M[4] + z * M[7] + M[10]) * unit, (x * M[2] + y * M[5] + z * M[8] + M[11]) * unit); } for (const v of o.mesh.idx) idx.push(v + base);
-        for (const k of o.mesh.keys) keys.push(k && k.f ? filKey(k.f) : k || (fil.length ? filKey(myEx || 1) : null)); }
+        for (const k of o.mesh.keys) keys.push(k && k.f ? filKey(k.f) : k || (fil.length ? filKey(myEx || 1) : null));
+        for (let t = 0; t < o.mesh.keys.length; t++) { cur.cs.push(o.mesh.cs ? o.mesh.cs[t] : null); cur.txs.push(o.mesh.txs ? o.mesh.txs[t] : null); } }
       for (const c of o.comps) inst(c.key, T3(c.m, M), pos, idx, keys, myEx, depth + 1);
     };
     const doc = xmlDoc(new TextDecoder().decode(await files[main])), items = [...doc.getElementsByTagName("item")];
     const list = items.length ? items.map((it) => ["#" + it.getAttribute("objectid"), tf3(it.getAttribute("transform"))]) : Object.keys(objs).filter((k) => k.startsWith("#")).map((k) => [k, I3]);
-    const out = [];
-    for (const [key, M] of list) { const pos = [], idx = [], keys = []; inst(key, M, pos, idx, keys, 0); if (idx.length) out.push(...byColor(objs[key]?.name || extr["n" + key.slice(1)] || (EN ? "Object " : "물체 ") + key.slice(1), mesh(pos, idx), keys)); }
+    const out = [], timg = new Map();
+    const texOf = (k) => { if (!timg.has(k)) { const path = String(texP[k] || "").replace(/^\//, "").toLowerCase(), z = Object.keys(files).find((f) => f.replace(/^\//, "").toLowerCase() === path);
+      timg.set(k, z ? files[z].then((u8) => toImg(new Blob([u8]), path)).then((im) => (im ? texHandle(im, path.split("/").pop()) : null)) : Promise.resolve(null)); } return timg.get(k); };
+    for (const [key, M] of list) { const pos = [], idx = [], keys = []; cur = { cs: [], txs: [] }; inst(key, M, pos, idx, keys, 0); if (!idx.length) continue;
+      const nt = idx.length / 3; let cc = null, tx = null, uv = null;
+      if (cur.cs.some(Boolean)) { cc = new Uint8Array(nt * 9); for (let t = 0; t < nt; t++) { const c = cur.cs[t]; for (let v = 0; v < 3; v++) cc.set(KEYB(c ? c[v] : keys[t]), t * 9 + v * 3); } }
+      if (cur.txs.some(Boolean)) { tx = new Array(nt).fill(null); uv = new Float32Array(nt * 6);
+        for (let t = 0; t < nt; t++) { const q = cur.txs[t]; if (!q) continue; tx[t] = await texOf(q[0]); for (let v = 0; v < 3; v++) { uv[t * 6 + v * 2] = q[1 + v * 2]; uv[t * 6 + v * 2 + 1] = 1 - q[2 + v * 2]; } } }
+      out.push(...build(objs[key]?.name || extr["n" + key.slice(1)] || (EN ? "Object " : "물체 ") + key.slice(1), pos, idx, keys, cc, tx, uv)); }
     if (!out.length) throw new Error("3MF");
     return out;
   }
@@ -289,15 +424,18 @@
     const out = [], ck = (el) => { const c = el && [...el.children].find((x) => x.localName === "color"); if (!c) return null; const g = (t) => +(c.getElementsByTagName(t)[0]?.textContent || 0); return rgbKey(g("r"), g("g"), g("b"), c.getElementsByTagName("a")[0] ? g("a") : 1); };
     const matC = {}; for (const mt of doc.getElementsByTagName("material")) matC[mt.getAttribute("id")] = ck(mt);
     for (const o of doc.getElementsByTagName("object")) {
-      const pos = [], idx = [], keys = [], oc = ck(o);
+      const pos = [], idx = [], keys = [], tk = [], vk2 = [], oc = ck(o); let anyV = false;
       for (const m of o.getElementsByTagName("mesh")) {
         const base = pos.length / 3;
-        for (const c of m.getElementsByTagName("coordinates")) pos.push(+c.getElementsByTagName("x")[0].textContent * unit, +c.getElementsByTagName("y")[0].textContent * unit, +c.getElementsByTagName("z")[0].textContent * unit);
+        for (const c of m.getElementsByTagName("coordinates")) { pos.push(+c.getElementsByTagName("x")[0].textContent * unit, +c.getElementsByTagName("y")[0].textContent * unit, +c.getElementsByTagName("z")[0].textContent * unit);
+          const vc = c.parentElement && c.parentElement.localName === "vertex" ? ck(c.parentElement) : null; vk2.push(vc); if (vc) anyV = true; } // 꼭짓점 색
         for (const vol of m.getElementsByTagName("volume")) { const vk = ck(vol) || matC[vol.getAttribute("materialid")] || oc;
-          for (const t of vol.getElementsByTagName("triangle")) { idx.push(base + +t.getElementsByTagName("v1")[0].textContent, base + +t.getElementsByTagName("v2")[0].textContent, base + +t.getElementsByTagName("v3")[0].textContent); keys.push(ck(t) || vk); } }
+          for (const t of vol.getElementsByTagName("triangle")) { idx.push(base + +t.getElementsByTagName("v1")[0].textContent, base + +t.getElementsByTagName("v2")[0].textContent, base + +t.getElementsByTagName("v3")[0].textContent); const tc = ck(t); keys.push(tc || vk); tk.push(tc ? tc : null); } }
       }
+      let cc = null; // 색 우선순위: 삼각형 색 > 꼭짓점 색 > 볼륨 · 재질 · 물체 색
+      if (anyV) { cc = new Uint8Array(idx.length * 3); for (let k = 0; k < idx.length; k++) { const t = (k / 3) | 0; cc.set(KEYB(tk[t] || vk2[idx[k]] || keys[t]), k * 3); } }
       const nm = [...o.getElementsByTagName("metadata")].find((x) => x.getAttribute("type") === "name");
-      if (idx.length) out.push(...byColor(nm ? nm.textContent : (EN ? "Object " : "물체 ") + (o.getAttribute("id") || out.length + 1), mesh(pos, idx), keys));
+      if (idx.length) out.push(...byColor(nm ? nm.textContent : (EN ? "Object " : "물체 ") + (o.getAttribute("id") || out.length + 1), mesh(pos, idx), keys, cc));
     }
     if (!out.length) throw new Error("AMF");
     return out;
@@ -309,47 +447,78 @@
     const [x, y, z, w] = n.rotation || [0, 0, 0, 1], [sx, sy, sz] = n.scale || [1, 1, 1], [tx, ty, tz] = n.translation || [0, 0, 0];
     return [(1 - 2 * (y * y + z * z)) * sx, (2 * (x * y + z * w)) * sx, (2 * (x * z - y * w)) * sx, 0, (2 * (x * y - z * w)) * sy, (1 - 2 * (x * x + z * z)) * sy, (2 * (y * z + x * w)) * sy, 0, (2 * (x * z + y * w)) * sz, (2 * (y * z - x * w)) * sz, (1 - 2 * (x * x + y * y)) * sz, 0, tx, ty, tz, 1];
   };
-  async function readGLTF(buf, isGlb) {
+  async function readGLTF(buf, isGlb, ctx) {
     let json, bin = null;
     if (isGlb) {
       const dv = new DataView(buf); let p = 12;
       while (p < buf.byteLength) { const len = dv.getUint32(p, true), type = dv.getUint32(p + 4, true); if (type === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, p + 8, len))); else if (type === 0x004e4942) bin = new Uint8Array(buf, p + 8, len); p += 8 + len; }
     } else json = JSON.parse(new TextDecoder().decode(buf));
+    if ((json.extensionsRequired || []).some((e) => /draco|meshopt/i.test(e))) throw new Error(EN ? "This GLB is compressed (Draco / meshopt), which the browser viewer cannot open yet. Export it without mesh compression, or send it to us." : "압축된 GLB(Draco · meshopt)라 아직 브라우저에서 열 수 없습니다. 압축 없이 다시 내보내거나 파일을 보내 주세요.");
     const buffers = await Promise.all((json.buffers || []).map(async (b) => {
       if (!b.uri) return bin;
       if (b.uri.startsWith("data:")) return new Uint8Array(await (await fetch(b.uri)).arrayBuffer());
-      throw new Error(EN ? "glTF uses a separate .bin file. Please convert the .glb version." : "glTF 가 별도 .bin 파일을 씁니다. 하나로 묶인 .glb 로 올려 주세요.");
+      const f = ctx && ctx.find(b.uri); if (f) return new Uint8Array(await f.arrayBuffer()); // 함께 고른 .bin
+      throw new Error(EN ? `This glTF uses a separate file (${b.uri}). Choose it together with the .gltf, or upload a .zip or the .glb version.` : `glTF 가 별도 파일(${b.uri})을 씁니다. .gltf 와 함께 고르거나 ZIP 으로 묶어 올려 주세요(.glb 도 됩니다).`);
     }));
     const acc = (i) => {
-      const a = json.accessors[i], v = json.bufferViews[a.bufferView], b = buffers[v.buffer], comps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
+      const a = json.accessors[i], comps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
+      if (a.bufferView == null) return new Array(a.count * comps).fill(0);
+      const v = json.bufferViews[a.bufferView], b = buffers[v.buffer];
       const C = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType];
       const stride = v.byteStride || comps * C.BYTES_PER_ELEMENT, base = b.byteOffset + (v.byteOffset || 0) + (a.byteOffset || 0), out = new Array(a.count * comps), dv = new DataView(b.buffer);
       const g = { 5120: "getInt8", 5121: "getUint8", 5122: "getInt16", 5123: "getUint16", 5125: "getUint32", 5126: "getFloat32" }[a.componentType];
       for (let i2 = 0; i2 < a.count; i2++) for (let k = 0; k < comps; k++) out[i2 * comps + k] = dv[g](base + i2 * stride + k * C.BYTES_PER_ELEMENT, true);
       return out;
     };
+    const norm = (i) => ({ 5121: 255, 5123: 65535, 5120: 127, 5122: 32767 }[json.accessors[i].componentType] || 1); // 정수로 담은 색 · 좌표는 0~1 로
+    const imgs = new Map(); // 그림 번호 → 그림 손잡이 (파일 안 · data: 주소 · 함께 고른 그림 파일)
+    const texOf = (ti, tint, a) => {
+      const tx = json.textures?.[ti]; if (!tx) return Promise.resolve(null);
+      const si = tx.source ?? tx.extensions?.EXT_texture_webp?.source ?? tx.extensions?.KHR_texture_basisu?.source, im = json.images?.[si]; if (!im) return Promise.resolve(null);
+      const key = si + "|" + (tint || []).join(",") + "|" + a;
+      if (!imgs.has(key)) imgs.set(key, (async () => {
+        let img = null, nm = im.name || im.uri || "texture";
+        if (im.bufferView != null) { const v = json.bufferViews[im.bufferView], b = buffers[v.buffer]; img = await toImg(new Blob([b.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength)], { type: im.mimeType || "" }), nm); }
+        else if (im.uri && im.uri.startsWith("data:")) img = await toImg(await (await fetch(im.uri)).blob(), nm);
+        else if (im.uri) img = await ctx.tex(im.uri);
+        return img ? texHandle(img, String(nm).split("/").pop(), tint, a) : null;
+      })());
+      return imgs.get(key);
+    };
     const out = [], S = 1000;
-    const visit = (ni, parent) => {
+    const visit = async (ni, parent) => {
       const n = json.nodes[ni], m = mul(parent, trs(n));
       if (n.mesh != null) {
-        const pos = [], idx = [], keys = [];
+        const pos = [], idx = [], keys = [], txs = []; let ccs = null, uvs = null; // 색 · 그림 좌표는 처음 필요할 때 만든다 (그 앞 삼각형은 채워 넣음)
         for (const pr of json.meshes[n.mesh].primitives) {
           if ((pr.mode ?? 4) !== 4 || pr.attributes.POSITION == null) continue;
-          const f = pr.material != null && json.materials?.[pr.material]?.pbrMetallicRoughness?.baseColorFactor, mk = f && f.length >= 3 ? rgbKey(...f.slice(0, 3).map(lin2s), f[3] ?? 1) : null;
+          const mat = pr.material != null ? json.materials?.[pr.material] : null, pbr = mat?.pbrMetallicRoughness, sg = mat?.extensions?.KHR_materials_pbrSpecularGlossiness;
+          const f = pbr?.baseColorFactor || sg?.diffuseFactor, mk = f && f.length >= 3 ? rgbKey(...f.slice(0, 3).map(lin2s), f[3] ?? 1) : null;
+          const fl = f && f.length >= 3 ? f.slice(0, 3) : [1, 1, 1];
           const vc = pr.attributes.COLOR_0 != null ? acc(pr.attributes.COLOR_0) : null, vn = vc ? json.accessors[pr.attributes.COLOR_0].type === "VEC4" ? 4 : 3 : 0;
-          const vcMax = vc ? ({ 5121: 255, 5123: 65535 }[json.accessors[pr.attributes.COLOR_0].componentType] || 1) : 1;
+          const vcMax = vc ? norm(pr.attributes.COLOR_0) : 1;
+          const bt = pbr?.baseColorTexture || sg?.diffuseTexture, h = bt ? await texOf(bt.index, fl.map(lin2s), f?.[3] ?? 1) : null;
+          const tcA = h ? pr.attributes["TEXCOORD_" + (bt.texCoord || 0)] : null, tc = tcA != null ? acc(tcA) : null, tcMax = tc ? norm(tcA) : 1, xf = bt?.extensions?.KHR_texture_transform;
           const p = acc(pr.attributes.POSITION), base = pos.length / 3;
           for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; pos.push((m[0] * x + m[4] * y + m[8] * z + m[12]) * S, -(m[2] * x + m[6] * y + m[10] * z + m[14]) * S, (m[1] * x + m[5] * y + m[9] * z + m[13]) * S); }
           const ix = pr.indices != null ? acc(pr.indices) : [...Array(p.length / 3).keys()];
+          const uvAt = (j) => { let u = tc[j * 2] / tcMax, v = tc[j * 2 + 1] / tcMax; if (xf) { const sc = xf.scale || [1, 1], r = xf.rotation || 0, o = xf.offset || [0, 0], c = Math.cos(r), s2 = Math.sin(r); u *= sc[0]; v *= sc[1]; [u, v] = [c * u + s2 * v + o[0], -s2 * u + c * v + o[1]]; } return [u, v]; };
+          if (vc && !ccs) { ccs = []; for (const k of keys) { const b = KEYB(k); ccs.push(...b, ...b, ...b); } }
+          if (h && tc && !uvs) uvs = new Array(keys.length * 6).fill(0);
+          const tb = KEYB(mk);
           for (let i = 0; i < ix.length; i += 3) { idx.push(base + ix[i], base + ix[i + 2], base + ix[i + 1]); const v = ix[i] * vn;
-            keys.push(vc && (!mk || mk === "#ffffff") ? qKey(lin2s(vc[v] / vcMax), lin2s(vc[v + 1] / vcMax), lin2s(vc[v + 2] / vcMax)) : mk); }
+            keys.push(vc && (!mk || mk === "#ffffff") ? qKey(lin2s(vc[v] / vcMax), lin2s(vc[v + 1] / vcMax), lin2s(vc[v + 2] / vcMax)) : mk);
+            for (const j of [ix[i], ix[i + 2], ix[i + 1]]) { // 꼭짓점 색 = COLOR_0 × 기본 색 (선형 값으로 곱한 뒤 화면 값으로)
+              if (vc) for (let k = 0; k < 3; k++) ccs.push(Math.round(Math.max(0, Math.min(1, lin2s((vc[j * vn + k] / vcMax) * (h ? 1 : fl[k])))) * 255)); else if (ccs) ccs.push(tb[0], tb[1], tb[2]);
+              if (uvs) { if (h && tc) { const q = uvAt(j); uvs.push(q[0], q[1]); } else uvs.push(0, 0); } }
+            txs.push(h && tc ? h : null); }
         }
-        if (idx.length) out.push(...byColor(n.name || json.meshes[n.mesh].name || (EN ? "Mesh " : "메시 ") + (out.length + 1), mesh(pos, idx), keys));
+        if (idx.length) out.push(...build(n.name || json.meshes[n.mesh].name || (EN ? "Mesh " : "메시 ") + (out.length + 1), pos, idx, keys, ccs ? Uint8Array.from(ccs) : null, uvs ? txs : null, uvs ? Float32Array.from(uvs) : null));
       }
-      for (const c of n.children || []) visit(c, m);
+      for (const c of n.children || []) await visit(c, m);
     };
     const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], sc = json.scenes?.[json.scene ?? 0];
-    (sc ? sc.nodes : (json.nodes || []).map((_, i) => i)).forEach((n) => visit(n, I));
+    for (const n of sc ? sc.nodes : (json.nodes || []).map((_, i) => i)) await visit(n, I);
     if (!out.length) throw new Error("glTF");
     return out;
   }
@@ -376,11 +545,236 @@
       for (const bf of m.brep_faces || []) if (bf.color) { const k = rgbKey(...bf.color); for (let t = bf.first; t <= bf.last && t < nt; t++) keys[t] = k; }
       return byColor(m.name || (EN ? "Body " : "바디 ") + (i + 1), weld(flat), keys); });
   }
-  async function readFile(f, mtl) {
+  // ── VRML(.wrl, 풀컬러 3D 프린터가 많이 쓰는 형식) · X3D: 같은 노드 구조로 읽는다 ─────────────
+  // 노드 = { t: 종류, f: { 칸 이름: 값 }, k: [VRML 1.0 식 자식들] }. 값은 숫자 · 낱말 · {s: 글자} · 노드의 배열, 또는 노드 하나
+  function vrmlTok(t) {
+    const out = [], re = /"((?:[^"\\]|\\.)*)"|#[^\n\r]*|([{}[\]])|([^\s,{}[\]"#]+)/g; let m;
+    while ((m = re.exec(t))) { if (m[1] !== undefined) out.push({ s: m[1].replace(/\\(.)/g, "$1") }); else if (m[2]) out.push(m[2]); else if (m[3]) { const x = m[3], n = /^[-+.\d]/.test(x) ? Number(x) : NaN; out.push(Number.isNaN(n) ? x : n); } }
+    return out;
+  }
+  function vrmlParse(tk) {
+    let i = 0; const defs = {}, roots = [];
+    const isNode = (j) => { const x = tk[j]; return typeof x === "string" && x !== "}" && x !== "]" && x !== "{" && x !== "[" && (x === "DEF" || x === "USE" || x === "NULL" || tk[j + 1] === "{"); };
+    const skip = () => { const o = tk[i], c = o === "[" ? "]" : "}"; let dp = 0; do { if (tk[i] === o) dp++; else if (tk[i] === c) dp--; i++; } while (dp > 0 && i < tk.length); };
+    const proto = () => { i += 2; if (tk[i] === "[") skip(); if (tk[i] === "{") skip(); else if (tk[i] === "[") skip(); else i++; };
+    const node = () => {
+      let w = tk[i++];
+      if (w === "USE") return defs[tk[i++]] || null;
+      if (w === "NULL") return null;
+      let def = null; if (w === "DEF") { def = tk[i++]; w = tk[i++]; }
+      const n = { t: String(w), f: {}, k: [] }; if (def != null) { defs[def] = n; n.name = String(def); }
+      if (tk[i] !== "{") return n; i++;
+      while (i < tk.length && tk[i] !== "}") {
+        const x = tk[i];
+        if (x === "ROUTE") { i += 4; continue; }
+        if (x === "PROTO" || x === "EXTERNPROTO") { proto(); continue; }
+        if (typeof x !== "string" || x === "{" || x === "[" || x === "]") { if (x === "{" || x === "[") skip(); else i++; continue; }
+        if (isNode(i)) { const c = node(); if (c) n.k.push(c); continue; } // VRML 1.0: 노드 안에 바로 자식 노드
+        i++; n.f[x] = value();
+      }
+      i++; return n;
+    };
+    const value = () => {
+      const x = tk[i];
+      if (x === "[") { i++; const a = []; while (i < tk.length && tk[i] !== "]") { if (isNode(i)) { const c = node(); if (c) a.push(c); } else if (tk[i] === "{" || tk[i] === "[") skip(); else a.push(tk[i++]); } i++; return a; }
+      if (isNode(i)) return node();
+      if (typeof x === "string" && /^[A-Z_]+$/.test(x) && x !== "DEF" && x !== "USE") { i++; return [x]; } // 1.0 의 열거값 (PER_VERTEX 등) · TRUE/FALSE
+      const a = []; while (i < tk.length && (typeof tk[i] === "number" || (tk[i] && tk[i].s !== undefined))) a.push(tk[i++]); return a;
+    };
+    while (i < tk.length) { const x = tk[i]; if (x === "ROUTE") i += 4; else if (x === "PROTO" || x === "EXTERNPROTO") proto(); else if (isNode(i)) { const c = node(); if (c) roots.push(c); } else i++; }
+    return roots;
+  }
+  const CFLD = { Coordinate: "coord", CoordinateDouble: "coord", Color: "color", ColorRGBA: "color", TextureCoordinate: "texCoord", MultiTextureCoordinate: "texCoord", Normal: "normal", Appearance: "appearance", Material: "material", TwoSidedMaterial: "material",
+    ImageTexture: "texture", PixelTexture: "texture", MultiTexture: "texture", TextureTransform: "textureTransform", IndexedFaceSet: "geometry", IndexedTriangleSet: "geometry", TriangleSet: "geometry", IndexedTriangleFanSet: "geometry", IndexedTriangleStripSet: "geometry" };
+  function x3dNode(el, defs) {
+    const use = el.getAttribute("USE"); if (use) return defs[use] || null;
+    const n = { t: el.localName, f: {}, k: [] }, def = el.getAttribute("DEF"); if (def) { defs[def] = n; n.name = def; }
+    for (const a of el.attributes) if (!/^(DEF|USE|containerField|xmlns.*|class|id)$/.test(a.name)) n.f[a.name] = /^(url|string)$/.test(a.name) && !/"/.test(a.value) ? [{ s: a.value.trim() }] : vrmlTok(a.value).map((x) => (x === "true" ? "TRUE" : x === "false" ? "FALSE" : x));
+    for (const c of el.children) { const cn = x3dNode(c, defs); if (!cn) continue; const fld = c.getAttribute("containerField") || CFLD[cn.t] || "children"; if (fld === "children" || fld === "choice" || fld === "level" || fld === "texture" && n.t === "MultiTexture") (n.f[fld] = Array.isArray(n.f[fld]) ? n.f[fld] : []).push(cn); else n.f[fld] = cn; }
+    return n;
+  }
+  const vNums = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "number") : []);
+  const vNode = (v) => (Array.isArray(v) ? v.find((x) => x && x.t) || null : v && v.t ? v : null);
+  const vBool = (v, dflt) => { const x = Array.isArray(v) ? v[0] : v; return x === undefined ? dflt : x === "TRUE" || x === true; };
+  const vStrs = (v) => (Array.isArray(v) ? v : [v]).map((x) => (x && x.s !== undefined ? x.s : typeof x === "string" ? x : "")).filter(Boolean);
+  const M4 = { t: (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1], s: (x, y, z) => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1],
+    r: (x, y, z, a) => { const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; const c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0, t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0, t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0, 0, 0, 0, 1]; } };
+  const xfP = (m, P, S = 1, zUp) => { const o = new Array(P.length); for (let i = 0; i + 2 < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2], X = (m[0] * x + m[4] * y + m[8] * z + m[12]) * S, Y = (m[1] * x + m[5] * y + m[9] * z + m[13]) * S, Z = (m[2] * x + m[6] * y + m[10] * z + m[14]) * S;
+    if (zUp) { o[i] = X; o[i + 1] = -Z; o[i + 2] = Y; } else { o[i] = X; o[i + 1] = Y; o[i + 2] = Z; } } return o; };
+  async function pixTex(n) { // PixelTexture: image 가로 세로 채널 + 점마다 0xRRGGBB
+    const a = vNums(n.f.image), w = a[0], h = a[1], c = a[2]; if (!(w > 0 && h > 0 && c > 0) || a.length < 3 + w * h) return null;
+    const im = new ImageData(w, h); for (let k = 0; k < w * h; k++) { const v = a[3 + k], y = h - 1 - Math.floor(k / w), d2 = (y * w + (k % w)) * 4;
+      const [r, g, b, al] = c === 1 ? [v, v, v, 255] : c === 2 ? [v >> 8 & 255, v >> 8 & 255, v >> 8 & 255, v & 255] : c === 3 ? [v >> 16 & 255, v >> 8 & 255, v & 255, 255] : [v >>> 24 & 255, v >> 16 & 255, v >> 8 & 255, v & 255];
+      im.data[d2] = r; im.data[d2 + 1] = g; im.data[d2 + 2] = b; im.data[d2 + 3] = al; }
+    return createImageBitmap(im);
+  }
+  // 모양(Shape) 하나 → { name, pos, idx, keys, cc, tx, uv }
+  async function vrmlShape(shape, M, ctx, name) {
+    const app = vNode(shape.f.appearance), mat = vNode(app?.f.material), g = vNode(shape.f.geometry); if (!g) return null;
+    let texN = vNode(app?.f.texture); if (texN && texN.t === "MultiTexture") texN = vNode(texN.f.texture);
+    const dc = vNums(mat?.f.diffuseColor), tr = vNums(mat?.f.transparency)[0] || 0, dk = rgbKey(...(dc.length >= 3 ? dc.slice(0, 3) : [0.8, 0.8, 0.8]), Math.max(0.15, 1 - tr));
+    let h = null;
+    if (texN) { let img = null; if (texN.t === "PixelTexture") img = await pixTex(texN).catch(() => null); else for (const u of vStrs(texN.f.url)) { img = await ctx.tex(u); if (img) break; } if (img) h = texHandle(img, vStrs(texN.f.url)[0] || "texture", null, Math.max(0.15, 1 - tr)); }
+    const cN = vNode(g.f.coord), P = xfP(M, vNums(cN?.f.point)), colN = vNode(g.f.color), col = vNums(colN?.f.color), cw = colN && colN.t === "ColorRGBA" ? 4 : 3;
+    let tcN = vNode(g.f.texCoord); if (tcN && tcN.t === "MultiTextureCoordinate") tcN = vNode(tcN.f.texCoord); const tcp = vNums(tcN?.f.point);
+    const ccw = vBool(g.f.ccw, true), cpv = vBool(g.f.colorPerVertex, true), idx = [], keys = [], cc = [], uv = [], tri = []; // tri: 삼각형마다 [꼭짓점 자리 3개]
+    const ci = vNums(g.f.coordIndex), coI = vNums(g.f.colorIndex), tci = vNums(g.f.texCoordIndex);
+    const corner = []; // 꼭짓점 자리 k → [점 번호, 색 번호, 그림 좌표 번호]
+    const add = (a, b, c, fi) => { const q = ccw ? [a, b, c] : [a, c, b]; for (const k of q) idx.push(k[0]);
+      keys.push(col.length ? null : dk);
+      for (const k of q) { const cid = cpv ? k[1] : fi; cc.push(...(col.length && cid >= 0 && cid * cw + 2 < col.length ? [col[cid * cw], col[cid * cw + 1], col[cid * cw + 2]].map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255)) : KEYB(dk)));
+        const t2 = k[2]; uv.push(tcp[t2 * 2] || 0, 1 - (tcp[t2 * 2 + 1] || 0)); } };
+    if (g.t === "IndexedFaceSet") {
+      let f = [], fi = 0;
+      for (let k = 0; k <= ci.length; k++) { const v = ci[k];
+        if (v === undefined || v < 0) { for (let j = 1; j + 1 < f.length; j++) add(f[0], f[j], f[j + 1], cpv ? 0 : coI.length ? coI[fi] : fi); f = []; fi++; continue; }
+        f.push([v, cpv ? (coI.length ? coI[k] : v) : fi, tci.length ? tci[k] : v]); }
+    } else if (g.t === "IndexedTriangleSet" || g.t === "TriangleSet") {
+      const ix = g.t === "TriangleSet" ? [...Array(P.length / 3).keys()] : vNums(g.f.index);
+      for (let k = 0; k + 2 < ix.length; k += 3) add(...[0, 1, 2].map((j) => [ix[k + j], cpv ? ix[k + j] : k / 3, ix[k + j]]), k / 3);
+    } else return null;
+    if (!idx.length) return null;
+    const nt = idx.length / 3, useTex = !!(h && tcp.length);
+    return { name, pos: P, idx, keys, cc: col.length && !useTex ? Uint8Array.from(cc) : null, tx: useTex ? new Array(nt).fill(h) : null, uv: useTex ? Float32Array.from(uv) : null };
+  }
+  async function vrmlWalk(n, M, ctx, out) { // VRML 2.0 · X3D 장면을 따라가며 변환을 곱한다
+    if (!n || out.length > 5000) return;
+    if (n.t === "Shape") { const r = await vrmlShape(n, M, ctx, n.name || ""); if (r) out.push(r); return; }
+    if (n.t === "Transform" || n.t === "HAnimJoint" || n.t === "HAnimSegment") {
+      const T = vNums(n.f.translation), C = vNums(n.f.center), R = vNums(n.f.rotation), S = vNums(n.f.scale), SO = vNums(n.f.scaleOrientation);
+      const c = C.length === 3 ? C : [0, 0, 0], so = SO.length === 4 ? SO : [0, 0, 1, 0];
+      M = [M4.t(...(T.length === 3 ? T : [0, 0, 0])), M4.t(...c), M4.r(...(R.length === 4 ? R : [0, 0, 1, 0])), M4.r(...so), M4.s(...(S.length === 3 ? S : [1, 1, 1])), M4.r(so[0], so[1], so[2], -so[3]), M4.t(-c[0], -c[1], -c[2])].reduce((a, b) => mul(a, b), M);
+    }
+    if (n.t === "Switch") { const w = vNums(n.f.whichChoice)[0] ?? -1, ch = n.f.choice || n.f.children || []; return vrmlWalk((Array.isArray(ch) ? ch : [ch])[w], M, ctx, out); }
+    if (n.t === "LOD") { const lv = n.f.level || n.f.children || []; return vrmlWalk((Array.isArray(lv) ? lv : [lv])[0], M, ctx, out); }
+    for (const k of ["children", "Scene", "scene"]) { const v = n.f[k]; for (const c of Array.isArray(v) ? v : v ? [v] : []) if (c && c.t) await vrmlWalk(c, M, ctx, out); }
+    for (const c of n.k) await vrmlWalk(c, M, ctx, out);
+  }
+  async function vrml1Walk(nodes, st, ctx, out) { // VRML 1.0: 순서대로 상태(점 · 재질 · 변환)를 바꾸며 그린다
+    for (const n of nodes) {
+      if (out.length > 5000) return;
+      const t = n.t;
+      if (t === "Separator" || t === "TransformSeparator") { await vrml1Walk(n.k, t === "Separator" ? { ...st } : { ...st, M: st.M }, ctx, out); if (t === "TransformSeparator") {} continue; }
+      if (t === "Group" || t === "WWWAnchor") { await vrml1Walk(n.k, st, ctx, out); continue; }
+      if (t === "Switch") { const w = vNums(n.f.whichChild)[0] ?? -1; if (w === -3) await vrml1Walk(n.k, st, ctx, out); else if (w >= 0 && n.k[w]) await vrml1Walk([n.k[w]], st, ctx, out); continue; }
+      if (t === "Coordinate3") st.P = vNums(n.f.point);
+      else if (t === "Material") { st.dc = vNums(n.f.diffuseColor); st.tr = vNums(n.f.transparency)[0] || 0; }
+      else if (t === "MaterialBinding") st.bind = vStrs(n.f.value)[0] || "OVERALL";
+      else if (t === "ShapeHints") st.cw = vStrs(n.f.vertexOrdering)[0] === "CLOCKWISE";
+      else if (t === "Texture2") { const fn = vStrs(n.f.filename)[0]; st.tex = fn ? await ctx.tex(fn) : null; st.texName = fn; }
+      else if (t === "TextureCoordinate2") st.tc = vNums(n.f.point);
+      else if (t === "Transform") { const T = vNums(n.f.translation), R = vNums(n.f.rotation), S = vNums(n.f.scaleFactor), C = vNums(n.f.center), c = C.length === 3 ? C : [0, 0, 0];
+        st.M = [M4.t(...(T.length === 3 ? T : [0, 0, 0])), M4.t(...c), M4.r(...(R.length === 4 ? R : [0, 0, 1, 0])), M4.s(...(S.length === 3 ? S : [1, 1, 1])), M4.t(-c[0], -c[1], -c[2])].reduce((a, b) => mul(a, b), st.M); }
+      else if (t === "Translation") st.M = mul(st.M, M4.t(...(vNums(n.f.translation).concat([0, 0, 0]).slice(0, 3))));
+      else if (t === "Rotation") { const R = vNums(n.f.rotation); if (R.length === 4) st.M = mul(st.M, M4.r(...R)); }
+      else if (t === "Scale") { const S = vNums(n.f.scaleFactor); if (S.length === 3) st.M = mul(st.M, M4.s(...S)); }
+      else if (t === "MatrixTransform") { const m = vNums(n.f.matrix); if (m.length === 16) st.M = mul(st.M, m); }
+      else if (t === "IndexedFaceSet" && st.P) {
+        const ci = vNums(n.f.coordIndex), mi = vNums(n.f.materialIndex), ti = vNums(n.f.textureCoordIndex), P = xfP(st.M, st.P), dc = st.dc || [], b = st.bind || "OVERALL";
+        const cOf = (j) => (dc.length >= j * 3 + 3 ? [dc[j * 3], dc[j * 3 + 1], dc[j * 3 + 2]] : dc.length >= 3 ? dc.slice(0, 3) : [0.8, 0.8, 0.8]).map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255));
+        const useTex = !!(st.tex && st.tc && st.tc.length), h = useTex ? texHandle(st.tex, st.texName) : null, idx = [], keys = [], cc = [], uv = [];
+        let f = [], fi = 0, vk = 0;
+        for (let k = 0; k <= ci.length; k++) { const v = ci[k];
+          if (v === undefined || v < 0) { for (let j = 1; j + 1 < f.length; j++) { const q = st.cw ? [f[0], f[j + 1], f[j]] : [f[0], f[j], f[j + 1]];
+              for (const c of q) { idx.push(c.v); cc.push(...cOf(c.m)); uv.push(st.tc ? st.tc[c.t * 2] || 0 : 0, 1 - (st.tc ? st.tc[c.t * 2 + 1] || 0 : 0)); } keys.push(null); }
+            f = []; fi++; continue; }
+          const m = /PER_VERTEX_INDEXED/.test(b) ? (mi[k] ?? 0) : /PER_VERTEX/.test(b) ? vk : /PER_FACE_INDEXED|PER_PART_INDEXED/.test(b) ? (mi[fi] ?? 0) : /PER_FACE|PER_PART/.test(b) ? fi : 0;
+          f.push({ v, m, t: ti.length ? ti[k] : v }); vk++; }
+        if (idx.length) out.push({ name: "", pos: P, idx, keys, cc: Uint8Array.from(cc), tx: useTex ? new Array(idx.length / 3).fill(h) : null, uv: useTex ? Float32Array.from(uv) : null });
+      }
+      if (n.k.length && !/Separator|Group|Switch|Anchor/.test(t)) await vrml1Walk(n.k, st, ctx, out);
+    }
+  }
+  // 모양이 많으면(수천 개) 부품 목록이 길어지므로 하나로 묶고, 적으면 모양마다 부품 하나
+  function shapesToParts(shapes, fallback) {
+    if (!shapes.length) throw new Error(fallback);
+    const one = (r, nm) => build(nm, r.pos, r.idx, r.keys, r.cc, r.tx, r.uv);
+    if (shapes.length <= 64) return shapes.flatMap((r, i) => one(r, r.name || (shapes.length > 1 ? (EN ? "Shape " : "모양 ") + (i + 1) : "")));
+    const pos = [], idx = [], keys = [], anyC = shapes.some((r) => r.cc), anyT = shapes.some((r) => r.tx), cc = anyC ? [] : null, tx = anyT ? [] : null, uv = anyT ? [] : null;
+    for (const r of shapes) { const base = pos.length / 3, nt = r.idx.length / 3; for (const v of r.pos) pos.push(v); for (const v of r.idx) idx.push(v + base); for (const k of r.keys) keys.push(k);
+      if (cc) { if (r.cc) for (const v of r.cc) cc.push(v); else for (let t = 0; t < nt; t++) { const b = KEYB(r.keys[t]); cc.push(...b, ...b, ...b); } }
+      if (tx) { for (let t = 0; t < nt; t++) tx.push(r.tx ? r.tx[t] : null); if (r.uv) for (const v of r.uv) uv.push(v); else for (let t = 0; t < nt * 6; t++) uv.push(0); } }
+    return build("", pos, idx, keys, cc && Uint8Array.from(cc), tx, uv && Float32Array.from(uv));
+  }
+  const I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  async function readVRML(buf, ctx) {
+    let u8 = new Uint8Array(buf); if (u8[0] === 0x1f && u8[1] === 0x8b) u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); // .wrz (gzip)
+    const t = new TextDecoder().decode(u8), v1 = /^#VRML V1\.0/.test(t), roots = vrmlParse(vrmlTok(t)), shapes = [];
+    if (v1) await vrml1Walk(roots, { M: I4, P: null }, ctx, shapes); else for (const r of roots) await vrmlWalk(r, I4, ctx, shapes);
+    return shapesToParts(shapes, EN ? "No mesh (IndexedFaceSet) found in this VRML file." : "이 VRML 파일에서 면(IndexedFaceSet)을 찾지 못했습니다.");
+  }
+  async function readX3D(buf, ctx) {
+    const doc = xmlDoc(new TextDecoder().decode(buf)), defs = {}, sc = doc.getElementsByTagName("Scene")[0] || doc.documentElement, shapes = [];
+    await vrmlWalk(x3dNode(sc, defs), I4, ctx, shapes);
+    return shapesToParts(shapes, EN ? "No mesh found in this X3D file." : "이 X3D 파일에서 면을 찾지 못했습니다.");
+  }
+  // ── Collada(.dae, 스케치업 등): 재질 색 · 겉면 그림 · 꼭짓점 색 ─────────────
+  async function readDAE(buf, ctx) {
+    const doc = xmlDoc(new TextDecoder().decode(buf)), byId = {}; for (const e of doc.getElementsByTagName("*")) { const id = e.getAttribute("id"); if (id) byId[id] = e; }
+    const ref = (u) => byId[String(u || "").replace(/^#/, "")], kid = (e, n) => (e ? [...e.children].find((c) => c.localName === n) : null), kids = (e, n) => (e ? [...e.children].filter((c) => c.localName === n) : []);
+    const fl = (s) => { const a = String(s || "").trim(); return a ? a.split(/\s+/).map(Number) : []; };
+    const asset = kid(doc.documentElement, "asset"), S = (+(kid(asset, "unit")?.getAttribute("meter")) || 1) * 1000, yUp = !/Z_UP/i.test(kid(asset, "up_axis")?.textContent || "Y_UP");
+    const src = (id) => { const e = ref(id); if (!e) return null; if (e.localName === "vertices") return null; const fa = kid(e, "float_array"), acc2 = kid(kid(e, "technique_common"), "accessor"); return { a: fl(fa?.textContent), st: +(acc2?.getAttribute("stride")) || 3 }; };
+    const sid = (root, s) => [...root.getElementsByTagName("*")].find((x) => x.getAttribute("sid") === s);
+    const imgFile = (id) => { const im = ref(id); if (!im) return null; const i0 = kid(im, "init_from"); return (kid(i0, "ref") || i0)?.textContent?.trim() || null; };
+    const matCache = new Map();
+    const material = async (mid) => { // 재질 → { key, h }
+      if (matCache.has(mid)) return matCache.get(mid);
+      const r = (async () => {
+        const fx = ref(kid(ref(mid), "instance_effect")?.getAttribute("url")); if (!fx) return { key: null, h: null };
+        const pc = kid(fx, "profile_COMMON"), tq = kid(pc, "technique"), sh = tq && [...tq.children].find((c) => /phong|lambert|blinn|constant/.test(c.localName)), df = kid(sh, "diffuse") || kid(sh, "emission");
+        const tr = +(kid(kid(sh, "transparency"), "float")?.textContent ?? 1), col = fl(kid(df, "color")?.textContent), tex = kid(df, "texture");
+        let a = 1; if (Number.isFinite(tr) && tr < 1 && tr > 0) a = Math.max(0.15, tr);
+        const key = col.length >= 3 ? rgbKey(col[0], col[1], col[2], a) : null; let h = null;
+        if (tex) { let file = imgFile(tex.getAttribute("texture"));
+          if (!file && pc) { const sm = sid(pc, tex.getAttribute("texture")), s2 = kid(sm, "sampler2D"), srcSid = kid(s2, "source")?.textContent?.trim(), surf = srcSid ? sid(pc, srcSid) : null;
+            file = imgFile(kid(kid(surf, "surface"), "init_from")?.textContent?.trim()) || imgFile(kid(s2, "instance_image")?.getAttribute("url")); }
+          const img = file ? await ctx.tex(file) : null; if (img) h = texHandle(img, file, null, a); }
+        return { key, h };
+      })();
+      matCache.set(mid, r); return r;
+    };
+    const shapes = [];
+    const geom = async (gEl, M, binds, name) => {
+      const msh = kid(gEl, "mesh"); if (!msh) return;
+      const vEl = kid(msh, "vertices"), vin = kids(vEl, "input"), posS = src(vin.find((x) => x.getAttribute("semantic") === "POSITION")?.getAttribute("source")); if (!posS) return;
+      const vCol = src(vin.find((x) => x.getAttribute("semantic") === "COLOR")?.getAttribute("source")), vTc = src(vin.find((x) => x.getAttribute("semantic") === "TEXCOORD")?.getAttribute("source"));
+      const P = xfP(M, posS.a, S, yUp), pos = P, idx = [], keys = [], cc = [], uv = [], tx = []; let anyC = false, anyT = false;
+      for (const pr of [...msh.children].filter((c) => /^(triangles|polylist|polygons)$/.test(c.localName))) {
+        const ins = kids(pr, "input"), stride = Math.max(...ins.map((x) => +x.getAttribute("offset") || 0)) + 1, off = (sem) => { const x = ins.find((y) => y.getAttribute("semantic") === sem && (sem !== "TEXCOORD" || !y.getAttribute("set") || +y.getAttribute("set") === 0)) || ins.find((y) => y.getAttribute("semantic") === sem); return x ? { o: +x.getAttribute("offset") || 0, s: src(x.getAttribute("source")) } : null; };
+        const oV = off("VERTEX"), oC = off("COLOR"), oT = off("TEXCOORD"), mt = await material(binds[pr.getAttribute("material")] || "#" + pr.getAttribute("material")), cS = oC?.s || vCol, tS = oT?.s || vTc;
+        const ps = pr.localName === "polygons" ? kids(pr, "p").map((x) => fl(x.textContent)) : [fl(kid(pr, "p")?.textContent)], vc = pr.localName === "polylist" ? fl(kid(pr, "vcount")?.textContent) : null;
+        for (const p of ps) { let at = 0; const counts = vc || (pr.localName === "triangles" ? Array(Math.floor(p.length / stride / 3)).fill(3) : [p.length / stride]);
+          for (const n of counts) { const cor = []; for (let j = 0; j < n; j++) { const b = (at + j) * stride, vi = p[b + (oV?.o || 0)]; cor.push({ v: vi, c: oC ? p[b + oC.o] : vi, t: oT ? p[b + oT.o] : vi }); } at += n;
+            for (let j = 1; j + 1 < n; j++) { const q = [cor[0], cor[j], cor[j + 1]]; for (const c of q) { idx.push(c.v);
+                if (cS) { anyC = true; const st2 = cS.st; cc.push(...[0, 1, 2].map((k) => Math.round(Math.max(0, Math.min(1, cS.a[c.c * st2 + k] ?? 0.8)) * 255))); } else cc.push(...KEYB(mt.key));
+                if (tS && mt.h) { uv.push(tS.a[c.t * tS.st] || 0, 1 - (tS.a[c.t * tS.st + 1] || 0)); } else uv.push(0, 0); }
+              keys.push(mt.key); tx.push(tS && mt.h ? mt.h : null); if (tS && mt.h) anyT = true; } } }
+      }
+      if (idx.length) shapes.push({ name, pos, idx, keys, cc: anyC ? Uint8Array.from(cc) : null, tx: anyT ? tx : null, uv: anyT ? Float32Array.from(uv) : null });
+    };
+    const xform = (n, M) => { for (const c of n.children) { const a = fl(c.textContent);
+      if (c.localName === "matrix" && a.length === 16) M = mul(M, [a[0], a[4], a[8], a[12], a[1], a[5], a[9], a[13], a[2], a[6], a[10], a[14], a[3], a[7], a[11], a[15]]);
+      else if (c.localName === "translate" && a.length >= 3) M = mul(M, M4.t(a[0], a[1], a[2]));
+      else if (c.localName === "rotate" && a.length >= 4) M = mul(M, M4.r(a[0], a[1], a[2], a[3] * Math.PI / 180));
+      else if (c.localName === "scale" && a.length >= 3) M = mul(M, M4.s(a[0], a[1], a[2])); } return M; };
+    const visit = async (n, M, depth = 0) => {
+      if (!n || depth > 32 || shapes.length > 5000) return; M = xform(n, M);
+      for (const ig of kids(n, "instance_geometry")) { const binds = {}; for (const im of ig.getElementsByTagName("instance_material")) binds[im.getAttribute("symbol")] = im.getAttribute("target"); const ge = ref(ig.getAttribute("url")); if (ge) await geom(ge, M, binds, n.getAttribute("name") || ge.getAttribute("name") || ""); }
+      for (const inn of kids(n, "instance_node")) await visit(ref(inn.getAttribute("url")), M, depth + 1);
+      for (const c of kids(n, "node")) await visit(c, M, depth + 1);
+    };
+    const vs = ref(doc.getElementsByTagName("instance_visual_scene")[0]?.getAttribute("url")) || doc.getElementsByTagName("visual_scene")[0];
+    if (vs) for (const c of kids(vs, "node")) await visit(c, I4);
+    if (!shapes.length) for (const ge of doc.getElementsByTagName("geometry")) await geom(ge, I4, {}, ge.getAttribute("name") || ""); // 장면이 없는 파일
+    return shapesToParts(shapes, EN ? "No mesh found in this Collada file." : "이 DAE 파일에서 면을 찾지 못했습니다.");
+  }
+  async function readFile(f, ctx) {
     const ext = f.name.split(".").pop().toLowerCase(), buf = await f.arrayBuffer(), txt = () => new TextDecoder().decode(buf);
     switch (ext) {
-      case "stl": return readSTL(buf); case "obj": return readOBJ(txt(), mtl); case "off": return [part("", readOFF(txt()))]; case "ply": return readPLY(buf);
-      case "3mf": return read3MF(buf); case "amf": return readAMF(buf); case "glb": return readGLTF(buf, true); case "gltf": return readGLTF(buf, false);
+      case "stl": return readSTL(buf); case "obj": return readOBJ(txt(), ctx); case "off": return readOFF(txt()); case "ply": return readPLY(buf, ctx);
+      case "3mf": return read3MF(buf); case "amf": return readAMF(buf); case "glb": return readGLTF(buf, true, ctx); case "gltf": return readGLTF(buf, false, ctx);
+      case "wrl": case "wrz": case "vrml": case "x3dv": return readVRML(buf, ctx); case "x3d": return readX3D(buf, ctx); case "dae": return readDAE(buf, ctx);
       case "step": case "stp": case "iges": case "igs": case "brep": return readCAD(buf, ext);
       default: throw new Error(L.unsupported);
     }
@@ -404,10 +798,10 @@
     const groups = [...islands(m).values()].sort((a, b) => b.length - a.length);
     if (groups.length < 2) return [m];
     const keep = groups.slice(0, max - 1), rest = groups.slice(max - 1).flat(), out = [];
-    const build = (tris, name) => {
-      const map = new Map(), p = [], idx = new Uint32Array(tris.length * 3); let q = 0;
-      for (const t of tris) for (let k = 0; k < 3; k++) { const v = m.idx[t + k]; let j = map.get(v); if (j === undefined) { j = p.length / 3; map.set(v, j); p.push(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]); } idx[q++] = j; }
-      return part(name, mesh(p, idx));
+    const build = (tris, name) => { // 조각마다 꼭짓점 색 · 겉면 그림도 함께 옮긴다
+      const t3 = m.tex && m.cuv, q = sub(name, m, tris.map((t) => t / 3), m.cc || null, t3 ? m.cuv : null);
+      if (t3) { q.tex = m.tex; if (m.tint) q.tint = m.tint; } if (fancy(q)) q.fileCol = m.fileCol;
+      return q;
     };
     keep.forEach((g, i) => out.push(build(g, `${m.name || "part"} ${i + 1}`)));
     if (rest.length) out.push(build(rest, `${m.name || "part"} ${EN ? "(small pieces)" : "(작은 조각 모음)"}`));
@@ -437,6 +831,11 @@
   const enc = new TextEncoder(), f6 = (v) => +v.toFixed(5);
   const xmlEsc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const label = (p, i) => (p.name || `part ${i + 1}`).replace(/[\r\n]+/g, " ");
+  const imgBytes = async (img, tint) => { // 그림 → JPEG 바이트 (그림에 곱할 색이 있으면 구워 넣는다)
+    const c = d.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+    if (tint) { x.globalCompositeOperation = "multiply"; x.fillStyle = `rgb(${tint.map((v) => Math.round(v * 255)).join(",")})`; x.fillRect(0, 0, c.width, c.height); }
+    const b = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.9)); return new Uint8Array(await b.arrayBuffer());
+  };
   const W = {
     stl(ps, name) {
       const m = ps.length > 1 ? merge(ps) : ps[0], n = m.idx.length / 3, b = new ArrayBuffer(84 + n * 50), dv = new DataView(b), P = m.pos, I = m.idx;
@@ -483,39 +882,68 @@
       for (let t = 0; t < nf; t++) { dv.setUint8(t * 13, 3); for (let j = 0; j < 3; j++) dv.setInt32(t * 13 + 1 + j * 4, m.idx[t * 3 + j], true); }
       return new Blob([head, m.pos.buffer.slice(m.pos.byteOffset, m.pos.byteOffset + m.pos.byteLength), b]);
     },
-    async "3mf"(ps) {
-      const objs = [], items = [], cols = ps.map((m) => m.col || m.autoCol), MID = ps.length + 1;
+    async "3mf"(ps, _n, opt = {}) { // 풀컬러(꼭짓점 색) · 겉면 그림도 3MF 재질 확장으로 함께 담는다 (opt.plain 이면 부품 색만)
+      const objs = [], items = [], cols = ps.map((m) => m.col || m.autoCol), MID = ps.length + 1, res = [], texs = []; let nid = MID + 1;
+      const MNS = "http://schemas.microsoft.com/3dmanufacturing/material/2015/02";
       ps.forEach((m, i) => {
-        const P = m.pos, I = m.idx, vs = [], ts = [];
+        const P = m.pos, I = m.idx, vs = [], ts = [], rich = !opt.plain && !m.col && fancy(m); let pid = cols[i] ? ` pid="${MID}" pindex="${i}"` : "";
         for (let k = 0; k < P.length; k += 3) vs.push(`<vertex x="${f6(P[k])}" y="${f6(P[k + 1])}" z="${f6(P[k + 2])}"/>`);
-        for (let t = 0; t < I.length; t += 3) ts.push(`<triangle v1="${I[t]}" v2="${I[t + 1]}" v3="${I[t + 2]}"/>`);
-        objs.push(`<object id="${i + 1}" name="${xmlEsc(label(m, i))}" type="model"${cols[i] ? ` pid="${MID}" pindex="${i}"` : ""}><mesh><vertices>${vs.join("")}</vertices><triangles>${ts.join("")}</triangles></mesh></object>`);
+        if (rich && m.tex && m.cuv) {
+          const tid = nid++, gid = nid++, path = `/3D/Texture/tex${tid}.jpg`, uv = [];
+          texs.push({ path, img: m.tex, tint: m.tint });
+          for (let k = 0; k < I.length; k++) uv.push(`<m:tex2coord u="${f6(m.cuv[k * 2])}" v="${f6(1 - m.cuv[k * 2 + 1])}"/>`);
+          res.push(`<m:texture2d id="${tid}" path="${path}" contenttype="image/jpeg"/><m:texture2dgroup id="${gid}" texid="${tid}">${uv.join("")}</m:texture2dgroup>`);
+          for (let t = 0; t < I.length; t += 3) ts.push(`<triangle v1="${I[t]}" v2="${I[t + 1]}" v3="${I[t + 2]}" pid="${gid}" p1="${t}" p2="${t + 1}" p3="${t + 2}"/>`);
+          pid = ` pid="${gid}" pindex="0"`;
+        } else if (rich && m.cc) {
+          const gid = nid++, map = new Map(), list = [], C = m.cc, ci = (k) => { const v = (C[k * 3] << 16) | (C[k * 3 + 1] << 8) | C[k * 3 + 2]; let j = map.get(v); if (j === undefined) { j = list.length; map.set(v, j); list.push(`<m:color color="#${v.toString(16).padStart(6, "0").toUpperCase()}"/>`); } return j; };
+          for (let t = 0; t < I.length; t += 3) ts.push(`<triangle v1="${I[t]}" v2="${I[t + 1]}" v3="${I[t + 2]}" pid="${gid}" p1="${ci(t)}" p2="${ci(t + 1)}" p3="${ci(t + 2)}"/>`);
+          res.push(`<m:colorgroup id="${gid}">${list.join("")}</m:colorgroup>`);
+          pid = ` pid="${gid}" pindex="0"`;
+        } else for (let t = 0; t < I.length; t += 3) ts.push(`<triangle v1="${I[t]}" v2="${I[t + 1]}" v3="${I[t + 2]}"/>`);
+        objs.push(`<object id="${i + 1}" name="${xmlEsc(label(m, i))}" type="model"${pid}><mesh><vertices>${vs.join("")}</vertices><triangles>${ts.join("")}</triangles></mesh></object>`);
         items.push(`<item objectid="${i + 1}"/>`);
       });
-      const model = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">UrTeam 3D converter</metadata><resources>${cols.some(Boolean) ? `<basematerials id="${MID}">${ps.map((m, i) => `<base name="${xmlEsc(label(m, i))}" displaycolor="${(cols[i] ? toHex(cols[i].c) + (cols[i].a < 1 ? Math.round(cols[i].a * 255).toString(16).padStart(2, "0") : "") : "#D9D9D9").toUpperCase()}"/>`).join("")}</basematerials>` : ""}${objs.join("")}</resources><build>${items.join("")}</build></model>`;
-      return zip([
-        { name: "[Content_Types].xml", data: enc.encode('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>') },
+      const model = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"${res.length ? ` xmlns:m="${MNS}"` : ""}><metadata name="Application">UrTeam 3D converter</metadata><resources>${cols.some(Boolean) ? `<basematerials id="${MID}">${ps.map((m, i) => `<base name="${xmlEsc(label(m, i))}" displaycolor="${(cols[i] ? toHex(cols[i].c) + (cols[i].a < 1 ? Math.round(cols[i].a * 255).toString(16).padStart(2, "0") : "") : "#D9D9D9").toUpperCase()}"/>`).join("")}</basematerials>` : ""}${res.join("")}${objs.join("")}</resources><build>${items.join("")}</build></model>`;
+      const files = [
+        { name: "[Content_Types].xml", data: enc.encode(`<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>${texs.length ? '<Default Extension="jpg" ContentType="image/jpeg"/>' : ""}</Types>`) },
         { name: "_rels/.rels", data: enc.encode('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>') },
         { name: "3D/3dmodel.model", data: enc.encode(model) },
-      ], true);
+      ];
+      if (texs.length) {
+        files.push({ name: "3D/_rels/3dmodel.model.rels", data: enc.encode(`<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${texs.map((t, k) => `<Relationship Target="${t.path}" Id="tex${k}" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dtexture"/>`).join("")}</Relationships>`) });
+        for (const t of texs) files.push({ name: t.path.slice(1), data: await imgBytes(t.img, t.tint) });
+      }
+      return zip(files, true);
     },
-    glb(ps) { // mm → m, Z 위 → Y 위. 부품 하나 = 노드 하나
-      const chunks = [], views = [], accs = [], meshes = [], nodes = []; let off = 0;
-      ps.forEach((m, i) => {
-        const P = m.pos, n = P.length / 3, pos = new Float32Array(P.length), mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
-        for (let j = 0; j < n; j++) { const v = [P[j * 3] / 1000, P[j * 3 + 2] / 1000, -P[j * 3 + 1] / 1000]; for (let k = 0; k < 3; k++) { pos[j * 3 + k] = v[k]; mn[k] = Math.min(mn[k], v[k]); mx[k] = Math.max(mx[k], v[k]); } }
-        const idx = new Uint32Array(m.idx);
-        views.push({ buffer: 0, byteOffset: off, byteLength: pos.byteLength, target: 34962 }); off += pos.byteLength;
-        views.push({ buffer: 0, byteOffset: off, byteLength: idx.byteLength, target: 34963 }); off += idx.byteLength;
-        accs.push({ bufferView: i * 2, componentType: 5126, count: n, type: "VEC3", min: mn, max: mx }, { bufferView: i * 2 + 1, componentType: 5125, count: idx.length, type: "SCALAR" });
-        meshes.push({ name: label(m, i), primitives: [{ attributes: { POSITION: i * 2 }, indices: i * 2 + 1, material: i }] });
-        nodes.push({ name: label(m, i), mesh: i });
-        chunks.push(pos, idx);
-      });
-      const json = { asset: { version: "2.0", generator: "UrTeam 3D converter" }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes,
-        materials: ps.map((m, i) => { const c = m.col || m.autoCol; return { name: label(m, i), ...(c && c.a < 1 ? { alphaMode: "BLEND" } : {}),
-          pbrMetallicRoughness: { baseColorFactor: c ? [...c.c.map(s2lin), c.a] : [0.85, 0.85, 0.85, 1], metallicFactor: 0, roughnessFactor: 0.7 } }; }),
-        buffers: [{ byteLength: off }], bufferViews: views, accessors: accs };
+    async glb(ps) { // mm → m, Z 위 → Y 위. 부품 하나 = 노드 하나. 풀컬러는 COLOR_0, 겉면 그림은 baseColorTexture 로 담는다
+      const chunks = [], views = [], accs = [], meshes = [], nodes = [], images = [], textures = []; let off = 0;
+      const view = (data, target) => { views.push({ buffer: 0, byteOffset: off, byteLength: data.byteLength, ...(target ? { target } : {}) }); chunks.push(data); off += data.byteLength; const pad = (4 - (off % 4)) % 4; if (pad) { chunks.push(new Uint8Array(pad)); off += pad; } return views.length - 1; };
+      const mats = [];
+      for (let i = 0; i < ps.length; i++) {
+        const m = ps[i], rich = !m.col && fancy(m), c = m.col || m.autoCol, mat = { name: label(m, i), ...(c && c.a < 1 ? { alphaMode: "BLEND" } : {}), pbrMetallicRoughness: { baseColorFactor: c ? [...c.c.map(s2lin), c.a] : [0.85, 0.85, 0.85, 1], metallicFactor: 0, roughnessFactor: 0.7 } };
+        if (!rich) {
+          const P = m.pos, n = P.length / 3, pos = new Float32Array(P.length), mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+          for (let j = 0; j < n; j++) { const v = [P[j * 3] / 1000, P[j * 3 + 2] / 1000, -P[j * 3 + 1] / 1000]; for (let k = 0; k < 3; k++) { pos[j * 3 + k] = v[k]; mn[k] = Math.min(mn[k], v[k]); mx[k] = Math.max(mx[k], v[k]); } }
+          const idx = new Uint32Array(m.idx), pv = view(pos, 34962), iv = view(idx, 34963);
+          accs.push({ bufferView: pv, componentType: 5126, count: n, type: "VEC3", min: mn, max: mx }, { bufferView: iv, componentType: 5125, count: idx.length, type: "SCALAR" });
+          meshes.push({ name: label(m, i), primitives: [{ attributes: { POSITION: accs.length - 2 }, indices: accs.length - 1, material: i }] });
+        } else { // 꼭짓점 자리마다 풀어서 담는다
+          const I = m.idx, n = I.length, pos = new Float32Array(n * 3), mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity], at = {};
+          for (let j = 0; j < n; j++) { const q = I[j] * 3, v = [m.pos[q] / 1000, m.pos[q + 2] / 1000, -m.pos[q + 1] / 1000]; for (let k = 0; k < 3; k++) { pos[j * 3 + k] = v[k]; mn[k] = Math.min(mn[k], v[k]); mx[k] = Math.max(mx[k], v[k]); } }
+          accs.push({ bufferView: view(pos, 34962), componentType: 5126, count: n, type: "VEC3", min: mn, max: mx }); at.POSITION = accs.length - 1;
+          if (m.cc) { const col = new Uint8Array(n * 4); for (let j = 0; j < n; j++) { for (let k = 0; k < 3; k++) col[j * 4 + k] = Math.round(s2lin(m.cc[j * 3 + k] / 255) * 255); col[j * 4 + 3] = 255; }
+            accs.push({ bufferView: view(col, 34962), componentType: 5121, normalized: true, count: n, type: "VEC4" }); at.COLOR_0 = accs.length - 1; }
+          if (m.tex && m.cuv) { accs.push({ bufferView: view(new Float32Array(m.cuv), 34962), componentType: 5126, count: n, type: "VEC2" }); at.TEXCOORD_0 = accs.length - 1;
+            images.push({ bufferView: view(await imgBytes(m.tex, null)), mimeType: "image/jpeg" }); textures.push({ source: images.length - 1, sampler: 0 });
+            mat.pbrMetallicRoughness.baseColorTexture = { index: textures.length - 1 }; mat.pbrMetallicRoughness.baseColorFactor = [...(m.tint || [1, 1, 1]).map(s2lin), c ? c.a : 1]; }
+          else mat.pbrMetallicRoughness.baseColorFactor = [1, 1, 1, c ? c.a : 1];
+          meshes.push({ name: label(m, i), primitives: [{ attributes: at, material: i }] });
+        }
+        nodes.push({ name: label(m, i), mesh: i }); mats.push(mat);
+      }
+      const json = { asset: { version: "2.0", generator: "UrTeam 3D converter" }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes, materials: mats,
+        buffers: [{ byteLength: off }], bufferViews: views, accessors: accs, ...(images.length ? { images, textures, samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }] } : {}) };
       let js = enc.encode(JSON.stringify(json)); const jp = (4 - (js.length % 4)) % 4; js = new Uint8Array([...js, ...new Array(jp).fill(32)]);
       const h = new DataView(new ArrayBuffer(20)), total = 12 + 8 + js.length + 8 + off;
       h.setUint32(0, 0x46546c67, true); h.setUint32(4, 2, true); h.setUint32(8, total, true); h.setUint32(12, js.length, true); h.setUint32(16, 0x4e4f534a, true);
@@ -535,25 +963,51 @@
   if (gl) {
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
     prog = gl.createProgram();
+    // uM: 0 = 부품 한 색, 1 = 꼭짓점마다 색, 2 = 겉면 그림, 3 = 둘 다. uDim: 다른 부품을 가리킬 때 흐리게
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, `#version 300 es
-      in vec3 aP; uniform vec3 uC; uniform float uS, uYaw, uPitch, uAsp; out vec3 vP;
+      in vec3 aP; in vec3 aC; in vec2 aT; uniform vec3 uC; uniform float uS, uYaw, uPitch, uAsp; out vec3 vP; out vec3 vC; out vec2 vT;
       void main(){ vec3 p=(aP-uC)*uS; p=vec3(p.x,p.z,-p.y); float c=cos(uYaw),s=sin(uYaw); p=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x); c=cos(uPitch); s=sin(uPitch); p=vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);
-        p.z-=3.0; vP=p; gl_Position=vec4(p.x*2.4/max(uAsp,1.),p.y*2.4*min(uAsp,1.),(p.z*10.5+10.)/-9.5,-p.z); }`));
+        p.z-=3.0; vP=p; vC=aC; vT=aT; gl_Position=vec4(p.x*2.4/max(uAsp,1.),p.y*2.4*min(uAsp,1.),(p.z*10.5+10.)/-9.5,-p.z); }`));
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
-      precision highp float; in vec3 vP; uniform vec3 uCol; uniform float uA; out vec4 o;
+      precision highp float; in vec3 vP; in vec3 vC; in vec2 vT; uniform vec3 uCol; uniform float uA, uDim; uniform int uM; uniform sampler2D uTex; out vec4 o;
       void main(){ vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.z<0.) n=-n; vec3 L=normalize(vec3(.4,.7,.6));
         float k=.32+.62*max(dot(n,L),0.)+.14*max(dot(n,normalize(vec3(-.7,.1,.5))),0.); float sp=pow(max(dot(n,normalize(L+vec3(0,0,1))),0.),40.);
-        o=vec4(uCol*k+sp*.25,uA); }`));
+        vec3 b=uCol; if((uM&1)!=0) b*=vC; if((uM&2)!=0) b*=texture(uTex,vT).rgb; b=mix(b,b*.25+.6,uDim);
+        o=vec4(b*k+sp*.25,uA); }`));
     gl.linkProgram(prog);
   }
   const U = (n) => gl.getUniformLocation(prog, n);
-  function upload() { // 모든 부품을 한 버퍼에 넣고, 부품마다 그릴 구간만 기억한다
+  // 파일 색 · 그림으로 그리는 부품은 삼각형을 풀어(꼭짓점 자리마다) 따로 올리고, 나머지는 예전처럼 한 버퍼에 모아 그린다
+  let fx = [], glBufs = [], glTex = new Map();
+  function upload() {
     if (!gl) return;
-    const all = merge(parts); ranges = []; let q = 0; for (const p of parts) { ranges.push([q, p.idx.length]); q += p.idx.length; }
+    for (const b of glBufs) gl.deleteBuffer(b); glBufs = []; for (const f of fx) if (f) gl.deleteVertexArray(f.vao); fx = []; if (vao) gl.deleteVertexArray(vao);
+    const buf = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); glBufs.push(b); return b; };
+    const aP = gl.getAttribLocation(prog, "aP"), aC = gl.getAttribLocation(prog, "aC"), aT = gl.getAttribLocation(prog, "aT");
+    const plain = parts.filter((p) => !fancy(p)), all = merge(plain); ranges = []; let q = 0;
+    for (const p of parts) { if (fancy(p)) { ranges.push(null); continue; } ranges.push([q, p.idx.length]); q += p.idx.length; }
     gl.useProgram(prog); vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, all.pos, gl.STATIC_DRAW);
-    const a = gl.getAttribLocation(prog, "aP"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, all.idx, gl.STATIC_DRAW);
+    buf(gl.ARRAY_BUFFER, all.pos); gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 0, 0);
+    buf(gl.ELEMENT_ARRAY_BUFFER, all.idx);
+    const used = new Set();
+    parts.forEach((p, i) => {
+      if (!fancy(p)) { fx.push(null); return; }
+      const n = p.idx.length, P = new Float32Array(n * 3); for (let k = 0; k < n; k++) { const v = p.idx[k] * 3; P[k * 3] = p.pos[v]; P[k * 3 + 1] = p.pos[v + 1]; P[k * 3 + 2] = p.pos[v + 2]; }
+      const v = gl.createVertexArray(); gl.bindVertexArray(v);
+      buf(gl.ARRAY_BUFFER, P); gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 0, 0);
+      if (p.cc && aC >= 0) { buf(gl.ARRAY_BUFFER, p.cc); gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 3, gl.UNSIGNED_BYTE, true, 0, 0); }
+      let tex = null;
+      if (p.tex && p.cuv && aT >= 0) { buf(gl.ARRAY_BUFFER, p.cuv); gl.enableVertexAttribArray(aT); gl.vertexAttribPointer(aT, 2, gl.FLOAT, false, 0, 0);
+        tex = glTex.get(p.tex);
+        if (!tex) { tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+          try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p.tex); gl.generateMipmap(gl.TEXTURE_2D); } catch (e) {}
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); glTex.set(p.tex, tex); }
+        used.add(p.tex); }
+      fx.push({ vao: v, n, tex, m: (p.cc ? 1 : 0) | (tex ? 2 : 0) });
+    });
+    for (const [img, t] of glTex) if (!used.has(img)) { gl.deleteTexture(t); glTex.delete(img); } // 더 이상 안 쓰는 그림은 지운다
+    gl.bindVertexArray(null);
     zoom = 1; kick();
   }
   function draw() {
@@ -561,10 +1015,17 @@
     const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
-    gl.useProgram(prog); gl.bindVertexArray(vao);
+    gl.useProgram(prog);
     gl.uniform3fv(U("uC"), info.mn.map((v, k) => v + info.size[k] / 2)); gl.uniform1f(U("uS"), 2 / Math.max(1e-6, Math.hypot(...info.size)) * zoom);
-    gl.uniform1f(U("uYaw"), yaw); gl.uniform1f(U("uPitch"), pitch); gl.uniform1f(U("uAsp"), w / h);
-    const one = (i) => { const { c, a } = colOf(i); gl.uniform3fv(U("uCol"), hi < 0 || hi === i ? c : c.map((v) => v * 0.25 + 0.6)); gl.uniform1f(U("uA"), a); gl.drawElements(gl.TRIANGLES, ranges[i][1], gl.UNSIGNED_INT, ranges[i][0] * 4); };
+    gl.uniform1f(U("uYaw"), yaw); gl.uniform1f(U("uPitch"), pitch); gl.uniform1f(U("uAsp"), w / h); gl.uniform1i(U("uTex"), 0);
+    const one = (i) => {
+      const { c, a } = colOf(i), f = fx[i], p = parts[i]; gl.uniform1f(U("uDim"), hi < 0 || hi === i ? 0 : 1); gl.uniform1f(U("uA"), a);
+      if (f) { // 파일 색 · 그림 (사람이 색을 고르면 그 한 색으로)
+        const mode = p.col ? 0 : f.m; gl.uniform1i(U("uM"), mode); gl.uniform3fv(U("uCol"), p.col ? c : mode & 2 && p.tint ? p.tint : [1, 1, 1]);
+        if (mode & 2) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, f.tex); }
+        gl.bindVertexArray(f.vao); gl.drawArrays(gl.TRIANGLES, 0, f.n); return; }
+      gl.uniform1i(U("uM"), 0); gl.uniform3fv(U("uCol"), c); gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, ranges[i][1], gl.UNSIGNED_INT, ranges[i][0] * 4);
+    };
     // 불투명한 부품을 먼저, 투명한 부품(투명 커버 등)은 나중에 겹쳐 그린다
     parts.forEach((p, i) => { if (p.on && colOf(i).a >= 1) one(i); });
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -646,18 +1107,28 @@
     files = [...files].filter(Boolean); if (!files.length) return;
     say(L.reading); root.classList.remove("is-ready", "is-done"); offer(false);
     const mb = files.reduce((n, f) => n + f.size, 0) / 1048576;
-    srcFile = { name: files.filter((f) => !/\.mtl$/i.test(f.name)).map((f) => f.name).join(", ") || files[0].name, mb };
+    const isSide = (f) => SIDEX.includes(f.name.split(".").pop().toLowerCase());
+    srcFile = { name: files.filter((f) => !isSide(f)).map((f) => f.name).join(", ") || files[0].name, mb };
     busy(true, files.length > 1 ? (EN ? `Reading ${files.length} files…` : `파일 ${files.length}개를 읽는 중…`) : (EN ? `Reading ${files[0].name}…` : `${files[0].name} 읽는 중…`),
       (EN ? `${fmt(mb, 1)} MB · ` : `${fmt(mb, 1)} MB · `) + (mb > 20 ? (EN ? "large files can take 10–30 seconds" : "큰 파일은 10~30초 걸릴 수 있습니다") : (EN ? "just a moment" : "잠시만 기다려 주세요")));
     await paint();
     try {
-      const list = [], mtl = {};
-      for (const f of files) if (/\.mtl$/i.test(f.name)) readMTL(await f.text(), mtl); // OBJ와 같이 고른 재질 파일(색)
-      files = files.filter((f) => !/\.mtl$/i.test(f.name)); if (!files.length) throw new Error(EN ? "Please choose the .obj together with the .mtl file." : ".mtl 은 색 정보 파일입니다. .obj 파일과 함께 골라 주세요.");
+      const list = [], all = [];
+      for (const f of files) { // ZIP 은 풀어서 안의 모델 · 그림 · 재질 파일을 함께 쓴다 (풀컬러 OBJ · glTF 를 묶어 올리는 경우)
+        if (!/\.zip$/i.test(f.name)) { all.push(f); continue; }
+        const z = await unzip(await f.arrayBuffer());
+        for (const [n, pr] of Object.entries(z)) { if (/\/$/.test(n) || /(^|\/)(__MACOSX|\.)/.test(n)) continue; all.push(new File([await pr], n.split("/").pop())); }
+      }
+      const side = new Map(); for (const f of all) if (isSide(f)) side.set(fileKey(f.name), f);
+      const ctx = texCtx(side);
+      for (const f of all) if (/\.mtl$/i.test(f.name)) readMTL(await f.text(), ctx.mtl); // OBJ와 같이 고른 재질 파일(색 · 그림 이름)
+      files = all.filter((f) => !isSide(f));
+      if (!files.length) throw new Error(all.every((f) => /\.mtl$/i.test(f.name)) ? (EN ? "Please choose the .obj together with the .mtl file." : ".mtl 은 색 정보 파일입니다. .obj 파일과 함께 골라 주세요.")
+        : (EN ? "Images, .mtl and .bin files belong to a model. Choose them together with the 3D model file (.obj, .gltf, .wrl …), or upload one .zip." : "그림 · .mtl · .bin 은 모델에 딸린 파일입니다. 3D 모델 파일(.obj · .gltf · .wrl 등)과 함께 고르거나 ZIP 하나로 묶어 올려 주세요."));
       for (const f of files) {
         const ext = f.name.split(".").pop().toLowerCase(), stem = f.name.replace(/\.[^.]+$/, "");
         if (!IN.includes(ext)) throw new Error(`.${ext}: ${L.unsupported}`);
-        const ps = await readFile(f, mtl);
+        const ps = await readFile(f, ctx);
         ps.forEach((p, i) => { p.name = ps.length === 1 ? (files.length > 1 || !p.name ? stem : p.name) : (files.length > 1 ? `${stem} / ` : "") + (p.name || `${L.part} ${i + 1}`); list.push(p); });
       }
       const s = +$("[data-scale]").value;
@@ -672,6 +1143,8 @@
       $("[data-islands]").hidden = !loose;
       if (loose) $("[data-islands]").textContent = L.splitN(loose + parts.length);
       say(parts.length > 1 ? L.manyParts(parts.length) : L.done);
+      if (ctx.miss.size) { const ms = [...ctx.miss].slice(0, 3).join(", ") + (ctx.miss.size > 3 ? ` +${ctx.miss.size - 3}` : "");
+        say(EN ? `Some texture images were not included (${ms}), so those surfaces show the base color. Choose the images together with the model, or upload everything as one .zip.` : `겉면 그림 파일(${ms})이 없어 그 부분은 기본 색으로 보입니다. 그림 파일을 모델과 함께 고르거나 ZIP 하나로 묶어 올려 주세요.`); }
       busy(false);
       root.dispatchEvent(new CustomEvent("p3:ready"));
       if (!root.hasAttribute("data-compare")) { if (root.querySelector(".tl__unit")) popLater = true; else { popLater = false; setTimeout(popResult, 350); } }
@@ -731,7 +1204,7 @@
       p.st = p.st || analyze(p, true);
       const li = d.createElement("li"), lab = d.createElement("label"), cb = d.createElement("input"), dot = d.createElement("i"), nm = d.createElement("span"), meta = d.createElement("small");
       cb.type = "checkbox"; cb.checked = p.on; cb.addEventListener("change", () => { p.on = cb.checked; refresh(); });
-      const sw = d.createElement("button"); sw.type = "button"; sw.className = "tl__sw" + (colOf(i).a < 1 ? " is-clear" : "");
+      const sw = d.createElement("button"); sw.type = "button"; sw.className = "tl__sw" + (colOf(i).a < 1 ? " is-clear" : "") + (fancy(p) && !p.col ? " is-multi" : "");
       sw.style.setProperty("--c", `rgb(${colorOf(i).map((v) => Math.round(v * 255)).join(",")})`); sw.title = sw.ariaLabel = `${p.name} ${EN ? "color" : "색 바꾸기"}`;
       sw.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); palette(sw, i); });
       nm.textContent = p.name; meta.textContent = `${p.st.size.map((v) => fmt(v, 0)).join("×")} mm · ${p.st.est < 0.1 ? "" : EN ? "about " : "약 "}${gram(p.st.est)}`;
@@ -1016,7 +1489,7 @@
       const s3 = info ? info.size.map((x) => Math.round(x)).join(" × ") + " mm" : "";
       fd.append("message", `[즉시 견적 상담 요청 · ${via === "email" ? "이메일로" : via === "kakao" ? "카카오톡으로" : "문자, 전화로"} 받기 원함] ${baseName}${s3 ? " · " + s3 : ""} · ${qty}개${v("use") ? "\n쓰임새: " + v("use") : ""}\n자동 견적 (손님에게는 범위 '${wonFmt(min.krw)} ~ ${wonFmt(max.krw)}'만 보임):\n` + ok.slice(0, 15).map((r) => `- ${r.label} (${r.how}) ${r.days} ${wonFmt(r.krw)}`).join("\n"));
       fd.append("funnel", "quote-gate"); fd.append("page", location.pathname); fd.append("lang", "ko"); fd.append("ab", AB);
-      try { const on = chosen(); if (on.length) { const blob = await W["3mf"](on, baseName); if (blob.size <= 5 * 1024 * 1024) fd.append("attachment", blob, safe(baseName) + ".3mf"); } } catch (er) {}
+      try { const on = chosen(); if (on.length) { const blob = await pack3mf(on); if (blob.size <= 5 * 1024 * 1024) fd.append("attachment", blob, safe(baseName) + ".3mf"); } } catch (er) {}
       const r = await fetch("/api/lead", { method: "POST", body: fd }).catch(() => null);
       if (!r || !(r.ok || r.status === 204)) { btn.disabled = false; btn.textContent = "무료로 전체 견적 바로 보기"; say("보내지 못했어요. 잠시 뒤 다시 눌러 주세요."); return; }
       box.dataset.via = via; let kept = false; try { sessionStorage.setItem("ut-qsent:" + baseName, via); kept = !!qSent(); } catch (er) {}
@@ -1039,9 +1512,11 @@
   }
   // ── 견적 문의로 넘어갈 때 지금 보는 모델을 3MF로 묶어 문의서에 붙인다 (브라우저 안 저장소 IndexedDB 를 거친다) ──
   const idb = () => new Promise((ok, no) => { const r = indexedDB.open("ut-p3", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  // 견적에 붙이는 3MF: 풀컬러 · 그림을 담되, 5MB 를 넘으면(그림이 큰 경우) 부품 색만 담아 꼭 붙게 한다
+  async function pack3mf(on) { let b = await W["3mf"](on, baseName); if (b.size > 5 * 1024 * 1024 && on.some(fancy)) b = await W["3mf"](on, baseName, { plain: true }); return b; }
   async function handoff() {
     const on = chosen(); if (!on.length) return;
-    const blob = await W["3mf"](on, baseName), name = safe(baseName) + ".3mf", big = blob.size > 5 * 1024 * 1024;
+    const blob = await pack3mf(on), name = safe(baseName) + ".3mf", big = blob.size > 5 * 1024 * 1024;
     const db = await idb();
     await new Promise((ok) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put({ name, size: blob.size, big, blob: big ? null : blob, at: Date.now() }, "handoff"); t.oncomplete = ok; t.onerror = ok; });
     beacon("quote");
@@ -1083,7 +1558,9 @@
   // 장비에 없는 소재: 연결 전에는 가격 대신 '견적 요청'으로 보여 주고, 고르면 그 소재로 문의서를 채운다
   const SPECIAL = EN ? [["Nylon PA12 · SLS", "Strong, slightly flexible functional parts"], ["Nylon PA12 · MJF", "Fine detail, dense surface"], ["Stainless steel 316L · metal", "Metal parts, high strength"], ["Aluminium AlSi10Mg · metal", "Light metal parts"], ["Clear resin · SLA", "See-through parts, printed in-house", 1], ["High-detail specialty resin", "Very fine models"]]
     : [["나일론 PA12 · SLS", "튼튼하고 약간 휘는 기능 부품"], ["나일론 PA12 · MJF", "정밀하고 표면이 매끈함"], ["스테인리스 316L · 금속", "금속 부품, 높은 강도"], ["알루미늄 AlSi10Mg · 금속", "가벼운 금속 부품"], ["투명 레진 · SLA", "속이 비치는 부품, 유어팀 직접 출력", 1], ["고정밀 특수 레진", "아주 섬세한 모델"]];
-  const specialRows = () => SPECIAL.map(([label, why, own]) => ({ label, how: own ? why : `${QL.partner} · ${why}`, days: own ? QL.d1 : (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, ask: true }));
+  // 풀컬러 모델이면 '견적 요청' 줄 맨 앞에 풀컬러 줄
+  const FULLC = EN ? ["Full color", "Prints the colors and textures of your file"] : ["풀컬러 (색 그대로)", "파일의 색 · 겉면 그림 그대로 출력"];
+  const specialRows = () => (parts.some((p) => p.on && fancy(p)) ? [FULLC, ...SPECIAL] : SPECIAL).map(([label, why, own]) => ({ label, how: own ? why : `${QL.partner} · ${why}`, days: own ? QL.d1 : (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, ask: true }));
   const OWN = [["pla", "FDM · PLA"], ["petg", "FDM · PETG"], ["abs", "FDM · ABS"], ["asa", "FDM · ASA"], ["tpu", "FDM · TPU"], ["resin", EN ? "SLA · Resin" : "SLA · 레진"]];
   let qdlg = null, qrun = 0, qcache = { key: "", id: "", opts: null };
   function qbtn() {
@@ -1256,9 +1733,9 @@
   async function partnerOpts0(key) {
     const on = chosen();
     qcache = { key, id: "", opts: null };
-    const blob = await W.stl(on, baseName); if (blob.size > 30 * 1024 * 1024) return qcache;
+    const blob = await W.stl(on, baseName); if (blob.size > 30 * 1024 * 1024) { qcache.opts = []; qcache.why = "파일 30MB 넘음"; return qcache; } // 너무 큰 모델은 자동 견적 대신 '견적 요청'으로
     const fd = new FormData(); fd.append("file", blob, safe(baseName) + ".stl"); fd.append("name", safe(baseName) + ".stl");
-    const up = await (await fetch("/api/quote/upload", { method: "POST", body: fd })).json(); if (!up.id) { qcache.why = "업로드 실패"; return qcache; }
+    const up = await (await fetch("/api/quote/upload", { method: "POST", body: fd })).json().catch(() => ({})); if (!up.id) { qcache.why = "업로드 실패"; return qcache; }
     qcache.id = up.id;
     const until = Date.now() + 90000; // 공장 분석은 보통 10~50초 (붐비면 더). 90초까지는 기다리고, 그래도 안 되면 '견적 요청' 줄로 문의를 받는다
     while (Date.now() < until) { const o = await post("/api/quote/options", { id: up.id }).catch(() => ({ failed: true })); if (o.done || o.failed) { qcache.opts = o.options || []; if (o.failed) qcache.why = "공장 분석 실패"; break; } await new Promise((r) => setTimeout(r, 1200)); }
@@ -1350,10 +1827,11 @@
     const own = ownRows(qty).map((r) => ({ ...r, own: true, days: r.days }));
     if (!(await step(1, `${fmt(info.vol / 1000, 1)} cm³`))) return;
     if (!(await step(2, own.length ? (EN ? `${own.length} options` : `${own.length}가지`) : ""))) return;
-    let partner = [];
+    let partner = [], why = "", noneMake = null;
     if (QS.jlc) {
       try {
-        const q = await partnerOpts(); if (run !== crun) return;
+        const q = await partnerOpts(); if (run !== crun) return; why = q.why || "";
+        if ((q.opts || []).length && !q.opts.some((o) => o.ok)) noneMake = q.opts; // 공장이 '이 모델은 못 만든다'고 답함 (대개 너무 큼 · 단위 문제)
         const opts = (q.opts || []).filter((o) => o.ok).slice(0, 10);
         if (!(await step(3, EN ? `${opts.length} materials` : `소재 ${opts.length}가지`))) return;
         partner = opts.map((o) => ({ label: o.name + (o.colorName ? ` · ${o.colorName}` : ""), how: o.process || QL.partner, days: (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, o, fid: q.id }));
@@ -1363,7 +1841,7 @@
         if (run !== crun) return;
         partner = partner.filter((r) => r.krw > 0);
         { const fr = await fastRows(partner, q, qty); if (run !== crun) return; const drop = new Set(fr.filter((f) => f.krw <= f.base.krw).map((f) => f.base)); partner = partner.filter((r) => !drop.has(r)).concat(fr); }
-      } catch (e) { partner = []; }
+      } catch (e) { partner = []; why = "오류 " + (e && e.message || ""); }
     } else if (!(await step(3, ""))) return;
     if (!(await step(4, partner.length ? (EN ? `${partner.length} prices` : `가격 ${partner.length}개`) : ""))) return;
     li[4].classList.add("is-done"); li[4].classList.remove("is-on"); pro.remove();
@@ -1372,7 +1850,9 @@
     stt.querySelector("span").textContent = EN ? `Comparison done · ${all.length} options` : `비교 완료 · ${all.length}가지 선택지`;
     const box = d.createElement("div"); box.className = "cmp-res"; CMP.appendChild(box);
     box.appendChild(basisBox(qty, false));
-    if (!all.length) { const p = d.createElement("p"); p.textContent = CL.none; box.appendChild(p); }
+    if (!all.length) { // 자동 가격이 안 나오면: 못 만드는 크기면 그 안내, 아니면 파일을 붙여 바로 견적을 요청하는 줄 (견적 창과 같게)
+      if (noneMake) box.appendChild(tooBig(noneMake, qty));
+      else { if (QS.jlc) qfail(why || "비교 결과 없음"); const p = d.createElement("p"); p.textContent = CL.none; box.appendChild(p); box.appendChild(qtable(specialRows(), false)); } }
     else if (!qOpen()) { abHit("view"); box.appendChild(gateBox(all, qty)); return; }
     else if (sentNote()) box.appendChild(sentNote());
     else {
@@ -1416,7 +1896,7 @@
   // 바구니: 모델을 바꿔 가며 여러 개를 담고 한 주문서로 (10개까지, 이 페이지를 떠나면 비워짐). 모델 파일은 담을 때 3MF 로 만들어 둔다.
   let pdlg = null, cbar = null; const QCART = [];
   const lineOf = async (r, qty) => {
-    let file = null; try { const on = chosen(); if (on.length) file = await W["3mf"](on, baseName); } catch (er) {}
+    let file = null; try { const on = chosen(); if (on.length) file = await pack3mf(on); } catch (er) {}
     return { r, qty, name: baseName, file, fname: safe(baseName) + ".3mf", cfid: qcache.id || "" };
   };
   const cartSum = (xs) => { const sh = xs.reduce((m, x) => Math.max(m, x.r.own ? x.r.ship || 0 : 0), 0); return xs.reduce((t, x) => t + (x.r.own ? x.r.prod ?? x.r.krw : x.r.krw || 0), 0) + sh; };
@@ -1510,7 +1990,7 @@
   // ── 자동 수리: 망가진 삼각형 · 겹친 면 지우기, 뒤집힌 면 바로잡기, 구멍 메우기 ─────────────
   // 구멍은 가장자리 고리를 따라 가운데 점 하나로 부채꼴로 막는다(평평하거나 완만한 구멍에 맞다). 아주 큰 구멍 · 얽힌 오류는 사람이 고쳐야 한다.
   function repairMesh(m) {
-    const P = m.pos, I0 = m.idx, seen = new Set(), keep = [];
+    const P = m.pos, I0 = m.idx, seen = new Set(), keep = [], from = []; // from: 남긴 삼각형이 원래 몇 번째였는지 (꼭짓점 색 · 그림 좌표를 옮기려고)
     let removed = 0;
     for (let t = 0; t < I0.length; t += 3) {
       const a = I0[t], b = I0[t + 1], c = I0[t + 2];
@@ -1518,7 +1998,7 @@
       const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
       if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) < 1e-12) { removed++; continue; }
       const k = [a, b, c].sort((x, y) => x - y).join(","); if (seen.has(k)) { removed++; continue; } seen.add(k);
-      keep.push(a, b, c);
+      keep.push(a, b, c); from.push(t / 3);
     }
     let idx = keep, flipped = false;
     let vol = 0; for (let t = 0; t < idx.length; t += 3) { const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3; vol += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]); }
@@ -1540,7 +2020,16 @@
         filled++;
       }
     }
-    return { mesh: mesh(pos, idx), removed, flipped, filled, skipped };
+    const out = mesh(pos, idx), C0 = m.cc, T0 = m.tex && m.cuv ? m.cuv : null;
+    if (C0 || T0) { // 꼭짓점 색 · 그림 좌표: 남긴 면은 원래 값(뒤집었으면 순서도), 메운 면은 같은 점의 원래 값을 빌린다
+      const nT = idx.length / 3, C = C0 && new Uint8Array(nT * 9), T = T0 && new Float32Array(nT * 6), first = new Map();
+      for (let k = 0; k < I0.length; k++) if (!first.has(I0[k])) first.set(I0[k], k);
+      const cp = (dst, src) => { if (C) for (let j = 0; j < 3; j++) C[dst * 3 + j] = C0[src * 3 + j]; if (T) for (let j = 0; j < 2; j++) T[dst * 2 + j] = T0[src * 2 + j]; };
+      for (let t = 0; t < from.length; t++) for (let v = 0; v < 3; v++) cp(t * 3 + v, from[t] * 3 + (flipped && v ? 3 - v : v));
+      for (let t = from.length; t < nT; t++) for (let v = 0; v < 3; v++) { const k = first.get(idx[t * 3 + v]) ?? first.get(idx[t * 3 + 1]); if (k !== undefined) cp(t * 3 + v, k); }
+      if (C) out.cc = C; if (T) out.cuv = T;
+    }
+    return { mesh: out, removed, flipped, filled, skipped };
   }
   function runRepair() {
     const on = chosen(); if (!on.length) return;
