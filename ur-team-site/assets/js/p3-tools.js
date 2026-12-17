@@ -19,7 +19,7 @@
     manyParts: (n) => `이 파일에는 부품이 ${n}개 들어 있습니다. 체크를 끄면 화면과 내려받기에서 빠집니다.`, splitN: (n) => `떨어진 조각 ${n}개로 나누기`,
   };
   const IN = ["stl", "obj", "ply", "off", "3mf", "glb", "gltf", "amf", "step", "stp", "iges", "igs", "brep", "wrl", "wrz", "vrml", "x3d", "x3dv", "dae", "zip"];
-  // 모델에 딸린 파일: 재질(.mtl) · 데이터(.bin) · 겉면 그림. 모델과 함께 고르거나 ZIP 으로 묶어 올린다
+  // 모델에 딸린 파일: 재질(.mtl) · 데이터(.bin) · 겉면 그림. 모델과 함께 고르거나 ZIP으로 묶어 올린다
   const IMGX = ["png", "jpg", "jpeg", "bmp", "gif", "webp", "tga"], SIDEX = ["mtl", "bin", ...IMGX];
   const say = (t, bad) => { const m = $("[data-msg]"); m.textContent = t; m.classList.toggle("is-bad", !!bad); };
 
@@ -458,7 +458,7 @@
       if (!b.uri) return bin;
       if (b.uri.startsWith("data:")) return new Uint8Array(await (await fetch(b.uri)).arrayBuffer());
       const f = ctx && ctx.find(b.uri); if (f) return new Uint8Array(await f.arrayBuffer()); // 함께 고른 .bin
-      throw new Error(EN ? `This glTF uses a separate file (${b.uri}). Choose it together with the .gltf, or upload a .zip or the .glb version.` : `glTF 가 별도 파일(${b.uri})을 씁니다. .gltf 와 함께 고르거나 ZIP 으로 묶어 올려 주세요(.glb 도 됩니다).`);
+      throw new Error(EN ? `This glTF uses a separate file (${b.uri}). Choose it together with the .gltf, or upload a .zip or the .glb version.` : `glTF 가 별도 파일(${b.uri})을 씁니다. .gltf 와 함께 고르거나 ZIP으로 묶어 올려 주세요(.glb 도 됩니다).`);
     }));
     const acc = (i) => {
       const a = json.accessors[i], comps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
