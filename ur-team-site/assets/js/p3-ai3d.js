@@ -1,4 +1,4 @@
-// AI 3D 만들기: 사진 1장 · 여러 각도 사진 · 글 → 3D 모델(GLB). 서버 /api/ai3d/* 가 AI 엔진(Tripo · Meshy · Hunyuan3D)에 맡기고,
+// AI 3D 만들기: 사진 1장 · 여러 각도 사진 · 글 → 3D 모델(GLB). 서버 /api/ai3d/* 가 AI 엔진(Tripo · Meshy · Hunyuan3D 중 열쇠가 있는 것, 2026-12-17 기준 Tripo 만)에 맡기고,
 // 끝나면 받은 GLB 를 같은 화면의 3D 뷰어(p3-tools.js root.p3.open)로 열어 색 그대로 보여 준다 → 내려받기 · 출력 견적으로 이어진다.
 // 사진은 브라우저에서 긴 변 2048px JPEG 로 줄여 보낸다(용량 · 속도). 로그인한 손님만, 하루 횟수 제한(관리자 설정).
 (() => {
@@ -25,7 +25,7 @@
     if (ok.length > 1) sel.append(new Option("자동 (추천)", ""));
     ok.forEach((e) => sel.append(new Option(e.name, e.id)));
     if (ok.some((e) => e.id === cur)) sel.value = cur;
-    sel.closest("label").hidden = ok.length < 1;
+    sel.closest("label").hidden = ok.length < 2; // 엔진이 하나뿐이면 고를 것이 없어 칸을 숨긴다
     go.disabled = !ok.length || busy;
     if (!ok.length) say(`${MODE_TXT[mode]} 방식은 지금 준비 중입니다. 다른 방식을 골라 주세요.`, true);
   }
@@ -102,13 +102,14 @@
     }
     busy = false; progress(null); try { sessionStorage.removeItem("ai3d:last"); } catch (err) {} await load();
   }
+  const AI_MM = 100; // AI 모델을 열 때 맞추는 가장 긴 변 (mm), 피규어 한 손 크기
   async function open(id) {
     say("완성! 모델 파일을 받는 중입니다…");
     try {
       const r = await fetch("/api/ai3d/file?id=" + id, { credentials: "same-origin" }); if (!r.ok) throw new Error();
       const f = new File([await r.blob()], `ai-3d-${id.slice(0, 6)}.glb`, { type: "model/gltf-binary" });
-      await root.p3.open([f]); track("ai3d_done");
-      say("완성했습니다. 돌려 보고, 오른쪽에서 STL · 3MF 등으로 내려받거나 바로 출력 견적을 받아 보세요. 모양이 마음에 안 들면 다른 사진 · 엔진으로 다시 해 보세요.");
+      await root.p3.open([f], { fit: AI_MM }); track("ai3d_done");
+      say(`완성했습니다. AI 모델은 실제 크기 정보가 없어 가장 긴 변 ${AI_MM} mm 로 맞췄어요. 원하는 크기는 아래 '가장 긴 변 (mm)'에서 바꾸면 무게 · 견적이 다시 계산됩니다. 돌려 보고, 오른쪽에서 STL · 3MF 등으로 내려받거나 바로 출력 견적을 받아 보세요. 모양이 마음에 안 들면 ${S && S.engines.length > 1 ? "다른 사진 · 엔진으로" : "다시 만들거나 다른 사진으로"} 해 보세요.`);
       root.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) { say("완성했지만 파일을 받지 못했습니다. 잠시 뒤 새로고침해 주세요.", true); }
   }

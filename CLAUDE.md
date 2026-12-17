@@ -97,7 +97,9 @@
 - **2026-12-17 AI 3D 만들기(사진 · 글 → 3D)** `/3d-tools/image-to-3d/`(사용자 결정: CGTrader 처럼 엔진 3개 · 사진 1장 · 여러 각도 · 글): `_worker.js` [ai3d] `/api/ai3d/status · start · job · file · preview`, 화면 `assets/js/p3-ai3d.js`(완성 GLB 를 `root.p3.open` 으로 뷰어에 열어 색 그대로 → 내려받기 · 견적).
   엔진: Tripo(Secret `TRIPO_API_KEY`, v3 API `openapi.tripo3d.ai/v3`) · Meshy(`MESHY_API_KEY`, 글 방식 없음) · Hunyuan3D(`TENCENT_SECRET_ID` · `TENCENT_SECRET_KEY`, TC3 서명, `hunyuan.intl.tencentcloudapi.com` 2023-09-01, 지역 변수 `HY3D_REGION` 기본 ap-singapore). **열쇠가 있는 엔진만 보이고, 하나도 없으면 '준비 중'.**
   비용 때문에 3D 도구 구글 · 카카오 로그인 손님만, 한 사람 하루 2번 · 전체 하루 30번(관리자 → 설정 · 백업 'AI 3D 만들기', KV `ai3d:cfg`), 사장님 기기는 제한 없음. 엔진이 거절하면 횟수 안 빠짐, 실패한 작업은 빠짐. 1번 원가 약 $0.3~0.4.
-  **실제 응답은 아직 확인 못 함**(설명서 기준, 흉내 시험만 통과) — 첫 실제 만들기에서 안 되면 `tripoPoll` · `meshyPoll` · `hy3dPoll` 의 읽는 곳만 고친다.
+  2026-12-17 Tripo 실제 시험 성공(글 방식, 약 2분, $0.20). AI 모델은 크기가 없어(가장 긴 변 1 m) 열 때 가장 긴 변 100 mm 로 맞춤(`p3.open(files, {fit})`), 면 수는 30만 개로 제한(`AI3D_FACES`, Tripo `face_limit` · Hunyuan `FaceCount`, 저폴리 제외) — 그냥 두면 150만 개 · STL 75MB 라 공장 견적(30MB 까지)이 안 나옴.
+  **2026-12-17 사용자 결정: 당분간 Tripo 하나만**(Meshy · Hunyuan 열쇠는 안 넣음, 코드는 남김). 엔진이 하나면 엔진 고르기 칸은 숨고, 페이지 글은 '지금은 Tripo3D' 기준 — 엔진을 더 켜면 image-to-3d.html 의 FAQ Q3 도 고친다.
+  Meshy · Hunyuan 은 **실제 응답 아직 확인 못 함**(설명서 기준, 흉내 시험만 통과) — 첫 실제 만들기에서 안 되면 `tripoPoll` · `meshyPoll` · `hy3dPoll` 의 읽는 곳만 고친다.
 - IP Whitelisting 은 선택 기능이라 **켜지 않습니다**(Cloudflare 는 나가는 주소가 고정되지 않음).
 - 주의: **IP Whitelisting** 이 필수면 Cloudflare 는 나가는 주소가 고정되지 않아 고정 IP 중계가 필요할 수 있습니다.
 - 계획: 무료 3D 도구에서 연 모델로 JLC 가격을 받아 유어팀 마진을 붙인 즉시 견적을 보여 주되,

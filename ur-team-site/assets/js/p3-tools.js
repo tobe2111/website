@@ -1103,7 +1103,7 @@
   let popLater = false;
   const popResult = () => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) { if (QS.jlc) openQuote(); else resultCalc(); } }; // 무게 계산 페이지: 즉시 견적이 켜져 있으면 공장 실제 가격 창을 바로 띄운다
   function popNow() { if (!popLater) return; popLater = false; setTimeout(popResult, 350); }
-  async function load(files) {
+  async function load(files, opt) {
     files = [...files].filter(Boolean); if (!files.length) return;
     say(L.reading); root.classList.remove("is-ready", "is-done"); offer(false);
     const mb = files.reduce((n, f) => n + f.size, 0) / 1048576;
@@ -1133,6 +1133,12 @@
       }
       const s = +$("[data-scale]").value;
       if (s !== 1) for (const p of list) for (let i = 0; i < p.pos.length; i++) p.pos[i] *= s;
+      if (opt && opt.fit > 0) { // AI 가 만든 모델은 실제 크기가 없다(대개 가장 긴 변 1 m) → 정한 크기(mm)로 맞춘다
+        const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+        for (const p of list) for (let i = 0; i < p.pos.length; i++) { const k = i % 3, v = p.pos[i]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+        const mx = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]), f = mx > 0 ? opt.fit / mx : 1;
+        if (f !== 1) for (const p of list) for (let i = 0; i < p.pos.length; i++) p.pos[i] *= f;
+      }
       busy(false);
       if (!(await gate({ files }))) return say(""); paid = true; // [tools-sub] 막히면 고른 파일로 출력 견적을 권한다
       busy(true, EN ? "Drawing the model…" : "모델을 화면에 그리는 중…", EN ? "almost done" : "거의 다 됐습니다"); await paint();
@@ -1189,7 +1195,7 @@
     mk: (name, pos, idx) => part(name, mesh(pos, idx)),
     put(list, name, msg) { paid = false; use(list, name, true); if (msg) say(msg); },
     quote: () => openQuote(),
-    open: (files) => load(files), // AI 3D 만들기(p3-ai3d.js)가 받은 GLB 를 연다
+    open: (files, opt) => load(files, opt), // AI 3D 만들기(p3-ai3d.js)가 받은 GLB 를 연다 (opt.fit = 가장 긴 변 mm)
   };
   function refresh() { // 보이는 부품만으로 정보를 다시 계산한다
     const on = chosen();
