@@ -467,6 +467,8 @@ function jsonld(ctx) {
         { "@type": "Offer", name: en ? "Free" : "무료", price: 0, priceCurrency: "KRW", url: canonical,
           description: en ? "Free and unlimited, no sign-up" : "회원가입 없이 무료, 횟수 제한 없음" }],
       provider: { "@id": ORG_ID }, inLanguage: lang,
+      ...(meta.features ? { featureList: meta.features } : {}),
+      ...(/\/image-to-3d\/$/.test(path) ? { isAccessibleForFree: false, screenshot: image } : { isAccessibleForFree: true }),
       ...(meta.keywords ? { keywords: meta.keywords.join(", ") } : {}) };
     graph.push(app); page.mainEntity = { "@id": app["@id"] };
   }
