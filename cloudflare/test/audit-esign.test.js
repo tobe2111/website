@@ -55,7 +55,7 @@ before(async () => {
   for (const [kind, t] of Object.entries(TEMPLATES)) await D.setSetting(db, t.key, `TPL_${kind.toUpperCase()}`);
   await D.addCredit(db, a.id, 100000, { kind: "charge", memo: "테스트" });
   doc = await D.createDocument(db, { associationId: a.id, title: "임대차 계약", body: BODY,
-    contentHash: await contentHash(BODY), createdBy: admin.id, ordered: 0, dueDate: "2026-12-31" });
+    contentHash: await contentHash(BODY), createdBy: admin.id, ordered: 0, dueDate: new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10) });   // 늘 60일 뒤 (고정 날짜는 그날이 지나면 테스트가 깨짐)
   ext1 = await D.addExternalSigner(db, { documentId: doc.id, name: "김갑", phone: "010-1111-2222", signOrder: 1 });
   ext2 = await D.addExternalSigner(db, { documentId: doc.id, name: "이을", phone: "010-3333-4444", signOrder: 2 });
   token1 = await makeExtToken(env.SESSION_SECRET, ext1.id, doc.id);
