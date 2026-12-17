@@ -459,7 +459,11 @@ function jsonld(ctx) {
       operatingSystem: "Web browser",
       browserRequirements: /filament-calculator/.test(path) ? "Requires JavaScript" : "Requires JavaScript and WebGL 2",
       image,
-      offers: [ // 2026-12-08 부터 구독 없이 모두 무료 · 무제한
+      offers: /\/image-to-3d\/$/.test(path) ? [ // AI 3D 스튜디오만 유료 월 구독 (2026-12-17)
+        { "@type": "Offer", name: "월 구독 (한 달 15번)", price: 9900, priceCurrency: "KRW", url: canonical + "#price",
+          priceSpecification: vat(9900, { billingDuration: "P1M", unitCode: "MON", referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "MON" } }),
+          description: "사진 · 여러 각도 사진 · 글로 3D 모델 만들기 한 달 15번, 매달 자동결제, 언제든 해지" },
+        { "@type": "Offer", name: "추가 5번", price: 4900, priceCurrency: "KRW", url: canonical + "#price", priceSpecification: vat(4900), description: "구독 중 다 쓴 경우 5번 추가" }] : [ // 2026-12-08 부터 구독 없이 모두 무료 · 무제한
         { "@type": "Offer", name: en ? "Free" : "무료", price: 0, priceCurrency: "KRW", url: canonical,
           description: en ? "Free and unlimited, no sign-up" : "회원가입 없이 무료, 횟수 제한 없음" }],
       provider: { "@id": ORG_ID }, inLanguage: lang,
