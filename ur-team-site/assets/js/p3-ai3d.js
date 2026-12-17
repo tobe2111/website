@@ -37,10 +37,10 @@
     const P = S.plan || {};
     if (!S.login) {
       login.querySelectorAll("a[data-pv]").forEach((a) => { a.href = `/api/auth/${a.dataset.pv}/start?next=${encodeURIComponent(next)}`; a.hidden = !S.providers[a.dataset.pv]; });
-      say(`월 ${won(P.price)} 구독으로 한 달 ${P.quota}번 만들 수 있습니다. 먼저 로그인해 주세요.`);
+      say("");
     }
     drawPlan();
-    if (S.login && !busy && msg.textContent === "불러오는 중…") say(S.boss || S.left ? "사진을 고르고 '3D 모델 만들기'를 누르세요. 보통 1~3분 걸립니다." : "구독하면 바로 만들 수 있습니다. 위에서 카드를 등록해 주세요.");
+    if (S.login && !busy && msg.textContent === "불러오는 중…") say(S.boss || S.left ? "사진을 고르고 '3D 모델 만들기'를 누르세요. 1~3분 걸립니다." : "");
     left.textContent = S.boss ? "관리자: 횟수 제한 없음" : S.login ? (S.full ? "오늘 사이트 전체 처리량이 찼습니다 (내일 다시 열립니다)" : S.left ? `${S.left}번 남음` + (S.extra ? ` (추가 ${S.extra}번 포함)` : "") : "남은 횟수 없음") : "";
     go.disabled = busy || !S.login || (!S.boss && !S.left);
     engines();
@@ -86,16 +86,13 @@
       plan.append(row); return;
     }
     if (S.extra) plan.append(el("p", { class: "ai3d__note", text: `사 두신 추가 횟수 ${S.extra}번이 남아 있어 지금 만들 수 있습니다.` }));
-    const ag = el("input", { type: "checkbox", id: "ai3d-terms" }), btn = el("button", { type: "button", class: "btn btn--blue", text: `카드 등록하고 구독 시작 (월 ${won(P.price)})` });
+    const ag = el("input", { type: "checkbox", id: "ai3d-terms" }), btn = el("button", { type: "button", class: "btn btn--blue", text: "구독 시작" });
     btn.addEventListener("click", () => { if (!ag.checked) { alert("구독 안내에 동의해 주세요."); ag.focus(); return; } pay("/api/ai3d/sub/start", btn, true); });
     if (!S.billing) btn.disabled = true;
     plan.append(el("div", { class: "ai3d__card" }, [
-      el("p", { class: "ai3d__price" }, [el("b", { text: `월 ${won(P.price)}` }), el("span", { text: ` · 한 달 ${P.quota}번 만들기 (부가세 포함)` })]),
-      el("ul", {}, [el("li", { text: `카드를 등록하면 첫 달 ${won(P.price)}이 바로 결제되고, 매달 같은 날 자동으로 결제됩니다.` }),
-        el("li", { text: `횟수는 결제일마다 ${P.quota}번으로 다시 채워지고, 남은 횟수는 다음 달로 넘어가지 않습니다. 다 쓰면 ${P.xn}번을 ${won(P.xprice)}에 더 살 수 있습니다.` }),
-        el("li", { text: "만들기에 실패한 작업은 횟수를 돌려드립니다. 언제든 해지할 수 있고, 해지해도 다음 결제일 전날까지는 쓸 수 있습니다." }),
-        el("li", { text: "결제한 달에 한 번도 만들지 않았다면 결제일부터 7일 안에 문의하시면 그 달 요금을 환불해 드립니다." })]),
-      el("label", { class: "ai3d__agree", for: "ai3d-terms" }, [ag, el("span", { text: " 위 내용과 매달 자동결제에 동의합니다." })]),
+      el("p", { class: "ai3d__price" }, [el("b", { text: `월 ${won(P.price)}` }), el("span", { text: ` · 한 달 ${P.quota}번` })]),
+      el("ul", {}, [el("li", { text: "매달 자동결제 · 언제든 해지" }), el("li", { text: `다 쓰면 ${P.xn}번 ${won(P.xprice)} 추가` }), el("li", { text: "실패하면 횟수 돌려드림 · 안 쓴 달은 7일 안에 환불" })]),
+      el("label", { class: "ai3d__agree", for: "ai3d-terms" }, [ag, el("span", { text: " 매달 자동결제에 동의합니다" })]),
       el("div", { class: "ai3d__lbtn" }, [btn]),
       S.billing ? null : el("p", { class: "ai3d__note is-bad", text: "결제를 준비하고 있습니다. 잠시 뒤 다시 와 주세요." })]));
   }
