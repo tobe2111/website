@@ -2414,6 +2414,16 @@ a.prod:hover b { color: var(--accent); }
 .ai3d__login { padding: 16px; background: var(--bg-2); border: 1px solid var(--line); display: grid; gap: 10px; }
 .ai3d__login p { margin: 0; font-size: 15px; line-height: 1.6; }
 .ai3d__lbtn { display: flex; flex-wrap: wrap; gap: 8px; }
+.ai3d__plan { display: grid; gap: 10px; }
+.ai3d__card { padding: 16px; background: var(--bg-2); border: 1px solid var(--line); display: grid; gap: 10px; }
+.ai3d__price { margin: 0; font-size: 15px; }
+.ai3d__price b { font-size: 22px; color: var(--accent); }
+.ai3d__card ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); }
+.ai3d__plan .ai3d__agree { display: flex; gap: 6px; align-items: flex-start; font-size: 13.5px; line-height: 1.5; }
+.ai3d__sub { margin: 0; padding: 12px 14px; background: var(--bg-2); border: 1px solid var(--line); font-size: 14px; line-height: 1.6; }
+.ai3d__note { margin: 0; font-size: 14px; color: var(--accent); }
+.ai3d__note.is-bad { color: #c0392b; }
+.ai3d__cancel { background: none; border: 0; padding: 6px 2px; font: inherit; font-size: 13.5px; color: var(--muted, #666); text-decoration: underline; cursor: pointer; }
 .ai3d__tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line-2); border-radius: var(--r); overflow: hidden; background: #fff; }
 .ai3d__tabs button { min-height: 42px; padding: 0 8px; border: 0; border-right: 1px solid var(--line-2); background: transparent; font: inherit; font-size: 14.5px; font-weight: 600; color: var(--ink-2, #444); cursor: pointer; }
 .ai3d__tabs button:last-child { border-right: 0; }

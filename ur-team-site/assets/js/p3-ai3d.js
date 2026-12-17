@@ -1,12 +1,12 @@
 // AI 3D 만들기: 사진 1장 · 여러 각도 사진 · 글 → 3D 모델(GLB). 서버 /api/ai3d/* 가 AI 엔진(Tripo · Meshy · Hunyuan3D 중 열쇠가 있는 것, 2026-12-17 기준 Tripo 만)에 맡기고,
 // 끝나면 받은 GLB 를 같은 화면의 3D 뷰어(p3-tools.js root.p3.open)로 열어 색 그대로 보여 준다 → 내려받기 · 출력 견적으로 이어진다.
-// 사진은 브라우저에서 긴 변 2048px JPEG 로 줄여 보낸다(용량 · 속도). 로그인한 손님만, 하루 횟수 제한(관리자 설정).
+// 사진은 브라우저에서 긴 변 2048px JPEG 로 줄여 보낸다(용량 · 속도). 유료: 로그인 → 월 구독(토스 카드 자동결제) → 한 달 횟수, 다 쓰면 추가 횟수(일반 결제창).
 (() => {
   const root = document.querySelector("[data-p3tool]"), box = document.querySelector("[data-ai3d]");
   if (!root || !box || !root.p3) return;
   const $ = (q) => box.querySelector(q), $$ = (q) => [...box.querySelectorAll(q)];
   const form = $("form"), msg = $("[data-ai-msg]"), bar = $("[data-ai-bar]"), barIn = bar.querySelector("i"), prev = $("[data-ai-prev]");
-  const go = $("[data-ai-go]"), left = $("[data-ai-left]"), login = $("[data-ai-login]");
+  const go = $("[data-ai-go]"), left = $("[data-ai-left]"), login = $("[data-ai-login]"), plan = $("[data-ai-plan]");
   let S = null, mode = "image", busy = false;
   const track = (ev, o) => { try { window.gtag && gtag("event", ev, { lead_page: location.pathname, ...(o || {}) }); } catch (e) {} };
   const say = (t, bad) => { msg.textContent = t; msg.classList.toggle("is-bad", !!bad); };
@@ -34,15 +34,67 @@
     const next = location.pathname;
     login.hidden = S.login || !S.on; form.hidden = !S.on;
     if (!S.on) { say("AI 3D 만들기를 준비하고 있습니다. 곧 열립니다. 그동안 사진을 보내 주시면 직접 모델링해 드립니다.", false); return; }
+    const P = S.plan || {};
     if (!S.login) {
       login.querySelectorAll("a[data-pv]").forEach((a) => { a.href = `/api/auth/${a.dataset.pv}/start?next=${encodeURIComponent(next)}`; a.hidden = !S.providers[a.dataset.pv]; });
-      say("구글 · 카카오로 로그인하면 하루 " + S.per + "번까지 무료로 만들 수 있습니다.");
+      say("");
     }
-    if (S.login && !busy && msg.textContent === "불러오는 중…") say("사진을 고르고 '3D 모델 만들기'를 누르세요. 보통 1~3분 걸립니다.");
-    left.textContent = S.boss ? "관리자: 횟수 제한 없음" : S.login ? (S.full ? "오늘 준비한 횟수가 모두 찼습니다 (내일 다시 열립니다)" : `오늘 ${S.left}번 남음`) : "";
+    drawPlan();
+    if (S.login && !busy && msg.textContent === "불러오는 중…") say(S.boss || S.left ? "사진을 고르고 '3D 모델 만들기'를 누르세요. 1~3분 걸립니다." : "");
+    left.textContent = S.boss ? "관리자: 횟수 제한 없음" : S.login ? (S.full ? "오늘 사이트 전체 처리량이 찼습니다 (내일 다시 열립니다)" : S.left ? `${S.left}번 남음` + (S.extra ? ` (추가 ${S.extra}번 포함)` : "") : "남은 횟수 없음") : "";
     go.disabled = busy || !S.login || (!S.boss && !S.left);
     engines();
     if (S.login && !S.boss && !S.left) go.disabled = true;
+  }
+  const won = (n) => Number(n || 0).toLocaleString("ko-KR") + "원";
+  const dt = (s) => s ? `${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일` : "-";
+  const MSG = { ok: ["구독이 시작됐습니다. 지금 바로 만들 수 있습니다.", 0], xok: ["추가 횟수를 넣었습니다.", 0], canceled: ["결제를 취소하셨습니다.", 1], cardfail: ["카드 등록에 실패했습니다. 다시 시도해 주세요.", 1],
+    payfail: ["결제에 실패했습니다. ", 1], unknown: ["결제 결과를 아직 확인하지 못했습니다. 몇 분 뒤 새로고침해 주세요. 두 번 결제되지 않습니다.", 1], mismatch: ["결제 정보가 로그인한 계정과 맞지 않습니다. 다시 시도해 주세요.", 1],
+    login: ["로그인이 풀렸습니다. 다시 로그인해 주세요.", 1], off: ["결제를 준비하고 있습니다. 잠시 뒤 다시 시도해 주세요.", 1] };
+  const el = (t, a, kids) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a || {})) { if (k === "text") e.textContent = v; else e.setAttribute(k, v); } (kids || []).forEach((c) => c && e.append(c)); return e; };
+  const sdk = () => typeof window.TossPayments === "function" ? Promise.resolve() : new Promise((ok, no) => { const sc = el("script", { src: "https://js.tosspayments.com/v2/standard" }); sc.onload = ok; sc.onerror = () => no(new Error("결제 창을 불러오지 못했습니다. 새로고침해 주세요. (광고 차단 프로그램이 막고 있을 수 있습니다)")); document.head.append(sc); });
+  async function pay(path, btn, billing) {
+    btn.disabled = true;
+    try {
+      const j = await (await fetch(path, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })).json();
+      if (j.already) { await load(); return; }
+      if (!j.clientKey) throw new Error(j.message || "결제를 준비하고 있습니다.");
+      await sdk();
+      const o = { method: "CARD", successUrl: j.successUrl, failUrl: j.failUrl };
+      if (j.customerEmail) o.customerEmail = j.customerEmail; if (j.customerName) o.customerName = j.customerName;
+      const t = window.TossPayments(j.clientKey).payment({ customerKey: j.customerKey });
+      track(billing ? "ai3d_sub_go" : "ai3d_extra_go");
+      if (billing) await t.requestBillingAuth(o);
+      else await t.requestPayment({ ...o, amount: { currency: "KRW", value: j.amount }, orderId: j.orderId, orderName: j.orderName });
+    } catch (e) { btn.disabled = false; if (e && (e.code === "USER_CANCEL" || e.code === "PAY_PROCESS_CANCELED")) return; alert((e && e.message) || "결제 창을 열지 못했습니다."); }
+  }
+  function drawPlan() { // 구독 안내 · 결제 단추 (로그인한 손님만, 사장님 기기는 숨김)
+    plan.textContent = ""; plan.hidden = !S.on || !S.login || S.boss;
+    if (plan.hidden) return;
+    const P = S.plan || {}, sub = S.sub, q = new URLSearchParams(location.search).get("msg");
+    if (q && MSG[q]) plan.append(el("p", { class: "ai3d__note" + (MSG[q][1] ? " is-bad" : ""), role: "status", text: MSG[q][0] + (q === "payfail" && S.err ? S.err : "") }));
+    if (S.paid) {
+      const st = sub.status === "canceled" ? `해지함 · ${dt(sub.until)} 전날까지 이용` : sub.status === "past_due" ? `결제 실패 · 다시 시도 중 (${sub.lastError || "카드 확인"})` : `다음 결제 ${dt(sub.next)} · ${won(P.price)}`;
+      plan.append(el("p", { class: "ai3d__sub" }, [el("b", { text: "AI 3D 구독 중" }), el("span", { text: ` 이번 달 ${sub.quota}번 중 ${S.leftQ}번 남음${S.extra ? ` · 추가 ${S.extra}번` : ""} · ${st}` })]));
+      const row = el("div", { class: "ai3d__lbtn" });
+      if (!S.left) { const x = el("button", { type: "button", class: "btn btn--blue", text: `추가 ${P.xn}번 사기 (${won(P.xprice)})` }); x.addEventListener("click", () => pay("/api/ai3d/extra/start", x, false)); row.append(x); }
+      if (sub.status === "canceled") { const r = el("button", { type: "button", class: "btn btn--ghost", text: "다시 자동결제 켜기" }); r.addEventListener("click", () => pay("/api/ai3d/sub/start", r, true)); row.append(r); }
+      else { const c = el("button", { type: "button", class: "ai3d__cancel", text: "구독 해지" });
+        c.addEventListener("click", async () => { if (!confirm(`구독을 해지할까요? 다음 결제부터 결제되지 않고, ${dt(sub.next)} 전날까지는 남은 횟수를 쓸 수 있습니다.`)) return; c.disabled = true;
+          await fetch("/api/ai3d/sub/cancel", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => {}); await load(); });
+        row.append(c); }
+      plan.append(row); return;
+    }
+    if (S.extra) plan.append(el("p", { class: "ai3d__note", text: `사 두신 추가 횟수 ${S.extra}번이 남아 있어 지금 만들 수 있습니다.` }));
+    const ag = el("input", { type: "checkbox", id: "ai3d-terms" }), btn = el("button", { type: "button", class: "btn btn--blue", text: "구독 시작" });
+    btn.addEventListener("click", () => { if (!ag.checked) { alert("구독 안내에 동의해 주세요."); ag.focus(); return; } pay("/api/ai3d/sub/start", btn, true); });
+    if (!S.billing) btn.disabled = true;
+    plan.append(el("div", { class: "ai3d__card" }, [
+      el("p", { class: "ai3d__price" }, [el("b", { text: `월 ${won(P.price)}` }), el("span", { text: ` · 한 달 ${P.quota}번` })]),
+      el("ul", {}, [el("li", { text: "매달 자동결제 · 언제든 해지" }), el("li", { text: `다 쓰면 ${P.xn}번 ${won(P.xprice)} 추가` }), el("li", { text: "실패하면 횟수 돌려드림 · 안 쓴 달은 7일 안에 환불" })]),
+      el("label", { class: "ai3d__agree", for: "ai3d-terms" }, [ag, el("span", { text: " 매달 자동결제에 동의합니다" })]),
+      el("div", { class: "ai3d__lbtn" }, [btn]),
+      S.billing ? null : el("p", { class: "ai3d__note is-bad", text: "결제를 준비하고 있습니다. 잠시 뒤 다시 와 주세요." })]));
   }
   async function load() {
     try { S = await (await fetch("/api/ai3d/status", { credentials: "same-origin" })).json(); } catch (e) { S = { on: false, engines: [] }; }
@@ -76,7 +128,7 @@
       }
     } catch (err) { say(err.message, true); return; }
     busy = true; go.disabled = true; prev.hidden = true; progress(2); say("AI 엔진에 보내는 중입니다…");
-    track("ai3d_start", { ai_mode: mode });
+    track("ai3d_start", { ai_mode: mode }); if (qb) qb.hidden = true;
     let j;
     try { j = await (await fetch("/api/ai3d/start", { method: "POST", body: fd, credentials: "same-origin" })).json(); } catch (err) { j = { message: "보내지 못했습니다. 인터넷 연결을 확인해 주세요." }; }
     if (!j.ok) { busy = false; progress(null); say(j.message || "만들기를 시작하지 못했습니다.", true); await load(); return; }
@@ -96,11 +148,17 @@
       if (r.st === "queued") say(`순서를 기다리는 중입니다… (${sec}초)`);
       else if (r.st === "running") say(`3D 모델을 만드는 중입니다… ${r.pct ? r.pct + "% · " : ""}${sec}초`);
       if (r.prev) { prev.src = "/api/ai3d/preview?id=" + id; prev.hidden = false; }
-      if (r.st === "failed") { say(r.why || "만들지 못했습니다. 다른 사진으로 다시 해 보세요. (실패한 작업도 횟수에 들어갑니다)", true); track("ai3d_fail"); break; }
+      if (r.st === "failed") { say(r.why || "만들지 못했습니다. 다른 사진으로 다시 해 보세요. (쓴 횟수는 돌려드렸습니다)", true); track("ai3d_fail"); break; }
       if (r.st === "done") { await open(id); break; }
       if (Date.now() - t0 > 32 * 60e3) { say("시간이 너무 오래 걸립니다. 잠시 뒤 이 페이지를 다시 열면 이어서 확인합니다.", true); break; }
     }
     busy = false; progress(null); try { sessionStorage.removeItem("ai3d:last"); } catch (err) {} await load();
+  }
+  let qb = null; // 완성 뒤 '출력 견적' 단추 (다른 도구처럼 견적 · 문의로 이어진다)
+  function qbtn() {
+    if (!qb) { qb = el("div", { class: "ai3d__lbtn" }); const b = el("button", { type: "button", class: "btn btn--blue", text: "이 모델 3D 프린팅 견적 받기" });
+      b.addEventListener("click", () => { track("ai3d_quote"); root.p3.quote(); }); qb.append(b); msg.after(qb); }
+    qb.hidden = false;
   }
   const AI_MM = 100; // AI 모델을 열 때 맞추는 가장 긴 변 (mm), 피규어 한 손 크기
   async function open(id) {
@@ -110,7 +168,7 @@
       const f = new File([await r.blob()], `ai-3d-${id.slice(0, 6)}.glb`, { type: "model/gltf-binary" });
       await root.p3.open([f], { fit: AI_MM }); track("ai3d_done");
       say(`완성했습니다. AI 모델은 실제 크기 정보가 없어 가장 긴 변 ${AI_MM} mm 로 맞췄어요. 원하는 크기는 아래 '가장 긴 변 (mm)'에서 바꾸면 무게 · 견적이 다시 계산됩니다. 돌려 보고, 오른쪽에서 STL · 3MF 등으로 내려받거나 바로 출력 견적을 받아 보세요. 모양이 마음에 안 들면 ${S && S.engines.length > 1 ? "다른 사진 · 엔진으로" : "다시 만들거나 다른 사진으로"} 해 보세요.`);
-      root.scrollIntoView({ behavior: "smooth", block: "start" });
+      qbtn(); root.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) { say("완성했지만 파일을 받지 못했습니다. 잠시 뒤 새로고침해 주세요.", true); }
   }
 

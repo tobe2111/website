@@ -96,7 +96,11 @@
   메일 발송은 Resend(Pages Secret `RESEND_API_KEY`, 보내는 주소 `MAIL_FROM` 없으면 `onboarding@resend.dev` = Resend 가입 메일로만 보낼 수 있음). 열쇠가 없으면 꺼짐. 관리자 즉시 견적 탭 '아침 요약 메일 지금 보내 보기'(`/api/admin/qdigest`).
 - **2026-12-17 AI 3D 만들기(사진 · 글 → 3D)** `/3d-tools/image-to-3d/`(사용자 결정: CGTrader 처럼 엔진 3개 · 사진 1장 · 여러 각도 · 글): `_worker.js` [ai3d] `/api/ai3d/status · start · job · file · preview`, 화면 `assets/js/p3-ai3d.js`(완성 GLB 를 `root.p3.open` 으로 뷰어에 열어 색 그대로 → 내려받기 · 견적).
   엔진: Tripo(Secret `TRIPO_API_KEY`, v3 API `openapi.tripo3d.ai/v3`) · Meshy(`MESHY_API_KEY`, 글 방식 없음) · Hunyuan3D(`TENCENT_SECRET_ID` · `TENCENT_SECRET_KEY`, TC3 서명, `hunyuan.intl.tencentcloudapi.com` 2023-09-01, 지역 변수 `HY3D_REGION` 기본 ap-singapore). **열쇠가 있는 엔진만 보이고, 하나도 없으면 '준비 중'.**
-  비용 때문에 3D 도구 구글 · 카카오 로그인 손님만, 한 사람 하루 2번 · 전체 하루 30번(관리자 → 설정 · 백업 'AI 3D 만들기', KV `ai3d:cfg`), 사장님 기기는 제한 없음. 엔진이 거절하면 횟수 안 빠짐, 실패한 작업은 빠짐. 1번 원가 약 $0.3~0.4.
+  **2026-12-17 사용자 결정: 유료 · 월 구독(토스 카드 자동결제), 무료 체험 없음.** 월 9,900원 · 한 달 15번(결제일마다 다시 채움, 이월 없음) + 다 쓰면 추가 5번 4,900원(일반 결제창, 구독 중일 때만, 추가 횟수는 기간과 상관없이 남음).
+  계정 `a.ai`(status · key(잠근 빌링키) · next · from · used · quota · extra · pays) · 매달 결제 목록 KV `aisub:<id>` → 매일 `/api/sub/renew` 의 `ai3dRenewAll`(출력소 입점 `venRenewAll` 과 같은 방식, 3번 실패하면 끝). 주소 `/api/ai3d/sub/start · success · fail · cancel` · `/api/ai3d/extra/start · success`(주문 `ai3-` · `ai3x-`).
+  빼는 순서: 이번 달 횟수 → 추가 횟수. 엔진이 받은 뒤에만 빼고(`ai3dTake`), 실패한 작업은 돌려준다(`ai3dGive`). 해지해도 다음 결제일 전날까지 사용. 가격 · 횟수 · 사이트 전체 하루 안전 한도(기본 100)는 관리자 → 설정 · 백업 'AI 3D 만들기'(KV `ai3d:cfg`), 사장님 · 관리자 기기는 결제 없이. 1번 원가 약 $0.2~0.4.
+  2026-12-17 문의함 연결(사용자 '다른 도구들처럼 문의로'): 계정마다 문의 1건(`ai3dLead`, KV `ailead:<계정>`, funnel `ai3d`, 종류 '3D 견적') — 구독 시작 · 다시 켬 · 추가 결제는 줄을 붙이고 '새 문의'로 올림, 해지 · 모델 완성(받기 주소 포함)은 줄만. 완성 화면에 '이 모델 3D 프린팅 견적 받기' 단추(`p3.quote`).
+  손님 화면 안내 '결제한 달에 한 번도 만들지 않았다면 결제일부터 7일 안에 문의하면 그 달 요금 환불'(전자상거래법 청약철회 기준) — 환불은 사람이 토스에서.
   2026-12-17 Tripo 실제 시험 성공(글 방식, 약 2분, $0.20). AI 모델은 크기가 없어(가장 긴 변 1 m) 열 때 가장 긴 변 100 mm 로 맞춤(`p3.open(files, {fit})`), 면 수는 30만 개로 제한(`AI3D_FACES`, Tripo `face_limit` · Hunyuan `FaceCount`, 저폴리 제외) — 그냥 두면 150만 개 · STL 75MB 라 공장 견적(30MB 까지)이 안 나옴.
   **2026-12-17 사용자 결정: 당분간 Tripo 하나만**(Meshy · Hunyuan 열쇠는 안 넣음, 코드는 남김). 엔진이 하나면 엔진 고르기 칸은 숨고, 페이지 글은 '지금은 Tripo3D' 기준 — 엔진을 더 켜면 image-to-3d.html 의 FAQ Q3 도 고친다.
   Meshy · Hunyuan 은 **실제 응답 아직 확인 못 함**(설명서 기준, 흉내 시험만 통과) — 첫 실제 만들기에서 안 되면 `tripoPoll` · `meshyPoll` · `hy3dPoll` 의 읽는 곳만 고친다.

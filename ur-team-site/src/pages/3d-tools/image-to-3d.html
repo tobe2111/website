@@ -16,9 +16,10 @@
         </label>
         <div class="ai3d" data-ai3d>
           <div class="ai3d__login" data-ai-login hidden>
-            <p><b>로그인하면 무료로 만들 수 있습니다.</b> AI 엔진 비용은 유어팀이 냅니다. 대신 한 사람이 하루에 만들 수 있는 횟수가 정해져 있습니다.</p>
+            <p><b>월 9,900원 · 한 달 15번</b> 로그인 후 구독</p>
             <div class="ai3d__lbtn"><a class="btn btn--blue" data-pv="kakao" href="/api/auth/kakao/start?next=/3d-tools/image-to-3d/">카카오로 로그인</a><a class="btn btn--ghost" data-pv="google" href="/api/auth/google/start?next=/3d-tools/image-to-3d/">구글로 로그인</a></div>
           </div>
+          <div class="ai3d__plan" data-ai-plan hidden></div>
           <form class="tl__gen ai3d__form" hidden>
             <div class="ai3d__tabs tl__gen-wide" role="group" aria-label="만드는 방식">
               <button type="button" data-ai-mode="image" class="is-on" aria-pressed="true">사진 1장</button>
@@ -81,7 +82,7 @@
   <div class="wrap">
     <h2 class="h2">사진으로 3D 모델을 만드는 방법</h2>
     <ol class="tl__steps">
-      <li>구글 또는 카카오로 로그인합니다. AI 엔진 비용은 유어팀이 내고, 한 사람이 하루에 만들 수 있는 횟수가 정해져 있습니다.</li>
+      <li>구글 또는 카카오로 로그인하고, 카드를 등록해 월 구독(9,900원 · 한 달 15번)을 시작합니다.</li>
       <li>'사진 1장', '여러 각도 사진', '글로 설명' 중 하나를 고릅니다. 여러 각도로 찍은 사진이 있으면 뒷모습까지 더 정확해집니다.</li>
       <li>용도를 고르고 '3D 모델 만들기'를 누릅니다. 보통 1~3분 걸립니다.</li>
       <li>완성된 모델이 화면에 색 그대로 열립니다. 돌려 보고 STL · 3MF · GLB로 내려받거나, '무료 출력 견적 받기'로 바로 맡깁니다.</li>
@@ -106,7 +107,7 @@
     <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
     <div class="acc">
       <details open><summary><span class="l">Q1</span>사진 한 장으로 3D 모델을 만들 수 있나요?</summary><div class="acc__body"><p>네. AI가 사진 속 물건의 모양과 색을 읽어 색이 입혀진 3D 모델(GLB)을 만들어 줍니다. 보이지 않는 뒷면은 AI가 짐작해서 채우므로, 정면 · 옆 · 뒤 사진이 있으면 '여러 각도 사진' 방식이 더 정확합니다.</p></div></details>
-      <details><summary><span class="l">Q2</span>무료인가요? 몇 번까지 만들 수 있나요?</summary><div class="acc__body"><p>로그인하면 무료입니다. 한 번 만들 때마다 AI 엔진 비용이 들어서, 한 사람이 하루에 만들 수 있는 횟수와 사이트 전체의 하루 횟수가 정해져 있습니다. 남은 횟수는 만들기 버튼 옆에 표시됩니다. 실패한 작업도 횟수에 들어갑니다.</p></div></details>
+      <details><summary><span class="l">Q2</span>요금은 얼마인가요? 몇 번까지 만들 수 있나요?</summary><div class="acc__body"><p>월 9,900원(부가세 포함) 구독으로 한 달에 15번 만들 수 있습니다. 토스페이먼츠로 카드를 등록하면 매달 같은 날 자동으로 결제되고, 횟수도 그날 다시 채워집니다. 다 쓰면 5번을 4,900원에 더 살 수 있고, 만들기에 실패한 작업은 횟수를 돌려드립니다. 언제든 해지할 수 있으며, 해지해도 다음 결제일 전날까지는 남은 횟수를 쓸 수 있습니다. 내려받기 · 견적 같은 다른 3D 도구는 그대로 무료입니다.</p></div></details>
       <details><summary><span class="l">Q3</span>어떤 AI 엔진으로 만드나요?</summary><div class="acc__body"><p>지금은 Tripo3D 엔진으로 만듭니다. 사진 한 장 · 여러 각도 사진 · 글 설명 세 방식 모두 됩니다. 엔진을 더 붙이면 만들기 화면에 'AI 엔진' 고르는 칸이 나타납니다.</p></div></details>
       <details><summary><span class="l">Q4</span>만든 모델을 그대로 3D프린팅할 수 있나요?</summary><div class="acc__body"><p>네. STL · 3MF로 내려받아 직접 출력하거나, '무료 출력 견적 받기'로 유어팀에 맡길 수 있습니다. 유어팀은 출력 전에 얇은 곳 · 크기를 검토해 알려 드립니다. 색이 입혀진 모델은 풀컬러 출력이 가능하고, 색 없는 모델은 출력 뒤 도색 같은 후가공도 따로 문의하시면 맡아 드립니다.</p></div></details>
       <details><summary><span class="l">Q5</span>올린 사진은 어떻게 되나요?</summary><div class="acc__body"><p>사진은 3D 모델을 만들기 위해 고른 AI 엔진 회사 서버로 보내집니다. 유어팀 서버에는 사진을 저장하지 않고, 만든 모델은 엔진 회사에 짧게(하루에서 7일 정도) 보관된 뒤 지워집니다. 완성되면 바로 내려받아 두세요.</p></div></details>
