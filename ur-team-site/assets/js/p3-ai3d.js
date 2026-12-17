@@ -175,3 +175,19 @@
   setMode("image");
   load().then(() => { let last = null; try { last = sessionStorage.getItem("ai3d:last"); } catch (err) {} if (last && S && S.login) watch(last); });
 })();
+// 첫 화면 예시(사진 → 3D 모델): 6초마다 다음 예시, 단추로 고르기. 화면 밖이거나 움직임 줄이기면 멈춘다.
+(() => {
+  const fig = document.querySelector("[data-a3x]"); if (!fig) return;
+  const pairs = [...fig.querySelectorAll("[data-a3x-i]")], dots = [...fig.querySelectorAll("[data-a3x-go]")];
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let cur = 0, timer = 0, seen = true;
+  const show = (i) => {
+    cur = (i + pairs.length) % pairs.length;
+    pairs.forEach((p, k) => { const on = k === cur; p.classList.toggle("is-on", on); p.toggleAttribute("aria-hidden", !on); p.querySelectorAll("img").forEach((im) => { if (on) im.loading = "eager"; }); });
+    dots.forEach((d, k) => { d.classList.toggle("is-on", k === cur); d.setAttribute("aria-pressed", k === cur ? "true" : "false"); });
+  };
+  const loop = () => { clearTimeout(timer); if (!still && seen) timer = setTimeout(() => { show(cur + 1); loop(); }, 6500); };
+  dots.forEach((d, k) => d.addEventListener("click", () => { show(k); loop(); }));
+  if ("IntersectionObserver" in window) new IntersectionObserver(([en]) => { seen = en.isIntersecting; seen ? loop() : clearTimeout(timer); }).observe(fig);
+  loop();
+})();
