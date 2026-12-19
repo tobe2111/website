@@ -1464,7 +1464,7 @@
           <label><input type="radio" name="via" value="sms"><span>문자, 전화</span></label>
           <label><input type="radio" name="via" value="email"><span>이메일</span></label></fieldset>
         <label class="tl__gate-ph">휴대폰<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="010-0000-0000"></label>
-        <label class="tl__gate-em" hidden>이메일<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="name@example.com"></label>
+        <label class="tl__gate-em">이메일<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="name@example.com"></label>
         <details class="tl__gate-more"><summary>이름, 쓰임새 더 적기 (선택)</summary>
         <label>이름<input name="name" maxlength="40" autocomplete="name"></label>
         <label>어디에 쓰실 건가요?<input name="use" maxlength="80" placeholder="예) 전시용 모형, 끼워 맞추는 부품, 야외용"></label></details>
@@ -1485,14 +1485,14 @@
     try { if (sessionStorage.getItem("ut-qsent:" + baseName)) { thanks(); return box; } } catch (e) {} // 같은 모델로 이미 요청했으면 감사 안내만
     const f = box.querySelector("form"), say = (t) => { f.querySelector(".tl__gate-msg").textContent = t; };
     const viaNow = () => f.querySelector('[name="via"]:checked').value;
-    f.querySelector(".tl__gate-via").addEventListener("change", () => { const em = viaNow() === "email"; f.querySelector(".tl__gate-em").hidden = !em; f.querySelector(".tl__gate-ph").hidden = em; say(""); });
+    f.querySelector(".tl__gate-via").addEventListener("change", () => say("")); // 휴대폰 · 이메일은 둘 다 받는다 (받는 곳 고르기는 연락 방법만 정함)
     f.addEventListener("submit", async (e) => {
       e.preventDefault(); const v = (n) => f.querySelector(`[name="${n}"]`).value.trim(), ph = v("phone").replace(/\D/g, ""), via = viaNow();
-      if (via === "email") { if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("email"))) { say("이메일 주소를 확인해 주세요."); f.querySelector('[name="email"]').focus(); return; } }
-      else if (!/^0\d{8,10}$/.test(ph)) { say("휴대폰 번호를 확인해 주세요."); f.querySelector('[name="phone"]').focus(); return; }
+      if (!/^0\d{8,10}$/.test(ph)) { say("휴대폰 번호를 확인해 주세요."); f.querySelector('[name="phone"]').focus(); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("email"))) { say("이메일 주소를 확인해 주세요."); f.querySelector('[name="email"]').focus(); return; }
       if (!f.querySelector('[name="agree"]').checked) { say("개인정보 수집, 이용에 동의해 주세요."); return; }
       const btn = f.querySelector('button[type="submit"]'); btn.disabled = true; btn.textContent = "보내는 중…";
-      const fd = new FormData(); if (via === "email") fd.append("email", v("email")); else fd.append("phone", v("phone")); if (v("name")) fd.append("name", v("name"));
+      const fd = new FormData(); fd.append("phone", v("phone")); fd.append("email", v("email")); if (v("name")) fd.append("name", v("name"));
       const s3 = info ? info.size.map((x) => Math.round(x)).join(" × ") + " mm" : "";
       fd.append("message", `[즉시 견적 상담 요청 · ${via === "email" ? "이메일로" : via === "kakao" ? "카카오톡으로" : "문자, 전화로"} 받기 원함] ${baseName}${s3 ? " · " + s3 : ""} · ${qty}개${v("use") ? "\n쓰임새: " + v("use") : ""}\n자동 견적 (손님에게는 범위 '${wonFmt(min.krw)} ~ ${wonFmt(max.krw)}'만 보임):\n` + ok.slice(0, 15).map((r) => `- ${r.label} (${r.how}) ${r.days} ${wonFmt(r.krw)}`).join("\n"));
       fd.append("funnel", "quote-gate"); fd.append("page", location.pathname); fd.append("lang", "ko"); fd.append("ab", AB);
@@ -1922,7 +1922,7 @@
         <label>이름<input name="name" required maxlength="40" autocomplete="name"></label><label>휴대폰<input name="phone" required inputmode="tel" maxlength="30" autocomplete="tel"></label>
         <label data-co hidden>궁금한 점 · 바꾸고 싶은 점 (선택)<textarea name="msg" maxlength="1000" rows="3" placeholder="예) 구멍을 조금 키우고 싶어요 / 20개면 얼마인가요?"></textarea></label>
         <label data-co hidden>회사 · 기관 이름 (선택, 견적서에 적힘)<input name="company" maxlength="60" autocomplete="organization"></label>
-        <label>이메일 (선택)<input name="email" type="email" maxlength="80" autocomplete="email"></label><input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+        <label>이메일<input name="email" type="email" required maxlength="80" autocomplete="email"></label><input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
         <label class="cmp-agree"><input type="checkbox" name="agree" value="1" required> <span data-ag></span></label>
         <p class="tl__small">모델을 고치거나 수량 · 소재를 바꿀 수도 있다면 <b>견적서 받고 문의하기</b>를 고르세요. 견적서 화면에서 질문 · 고친 파일을 보낼 수 있고, 결제는 확정된 뒤에 하면 됩니다.</p><button class="btn btn--blue" type="submit"></button><button class="btn btn--ghost" type="button" data-add>다른 모델도 함께 맡기기 (바구니에 담기)</button><p class="tl__small" data-pm role="status"></p></form>`;
       const fm = pdlg.querySelector("form");
