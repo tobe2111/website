@@ -4810,21 +4810,47 @@ async function hy3dPoll(env, task) {
 // 두 곳에서 가져온다: Sketchfab(3D 프린트용 태그가 달린 것만, 움직이는 모델 제외) + Thingiverse(원래 3D 프린팅 모델 사이트, Pages Secret THINGIVERSE_TOKEN 이 있을 때만).
 const MM_LIC = { cc0: "CC0 Public Domain", by: "CC Attribution", "by-sa": "CC Attribution-ShareAlike" };
 const MM_LIC_KO = { cc0: "CC0 (조건 없음)", by: "CC BY (만든 사람 표시)", "by-sa": "CC BY-SA (만든 사람 표시 · 같은 조건)" };
-// 3D 프린팅에 맞춘 우리 분류 → 각 사이트에서 찾는 말 (Sketchfab 은 분류 + 낱말, Thingiverse 는 낱말)
+// 3D 프린팅에 맞춘 우리 분류 (큰 분류 → 작은 분류). sf = Sketchfab 분류, 작은 분류의 둘째 값 = 두 사이트에서 찾는 말, tv = Thingiverse 에서 큰 분류로 찾을 때의 말
 const MM_CATS = {
-  figure: { sf: "characters-creatures", q: "figure", tv: "figurine" },
-  animal: { sf: "animals-pets", q: "", tv: "animal figure" },
-  decor: { sf: "art-abstract", q: "", tv: "decor" },
-  vase: { sf: "", q: "vase planter", tv: "planter" },
-  home: { sf: "furniture-home", q: "", tv: "organizer" },
-  toy: { sf: "", q: "toy", tv: "toy" },
-  statue: { sf: "cultural-heritage-history", q: "", tv: "statue" },
-  arch: { sf: "architecture", q: "", tv: "architecture model" },
-  vehicle: { sf: "cars-vehicles", q: "", tv: "vehicle model" },
-  edu: { sf: "science-technology", q: "", tv: "educational" },
-  wear: { sf: "fashion-style", q: "", tv: "cosplay" },
-  tool: { sf: "", q: "tool holder", tv: "tool holder" },
+  figure: { ko: "피규어", sf: "characters-creatures", tv: "figurine", subs: { dino: ["공룡", "dinosaur"], dragon: ["드래곤", "dragon"], fantasy: ["판타지", "fantasy"], robot: ["로봇", "robot"], bust: ["흉상 · 사람", "bust"], mini: ["미니어처", "miniature"] } },
+  animal: { ko: "동물", sf: "animals-pets", tv: "animal", subs: { cat: ["고양이", "cat"], dog: ["강아지", "dog"], bird: ["새", "bird"], sea: ["바다 생물", "ocean"], insect: ["곤충", "insect"], wild: ["야생 동물", "wildlife"] } },
+  decor: { ko: "인테리어", sf: "", tv: "home decor", subs: { vase: ["화병", "vase"], planter: ["화분", "planter"], lamp: ["조명 · 무드등", "lamp"], wall: ["벽 장식", "wall art"], sculpt: ["오브제 · 조각", "sculpture"], season: ["시즌 장식", "christmas ornament"] } },
+  home: { ko: "생활 · 수납", sf: "furniture-home", tv: "organizer", subs: { kitchen: ["주방", "kitchen"], bath: ["욕실", "bathroom"], desk: ["책상 정리", "desk organizer"], cable: ["케이블 정리", "cable organizer"], hook: ["후크 · 걸이", "hook"], box: ["상자 · 서랍", "storage box"] } },
+  toy: { ko: "장난감 · 게임", sf: "", tv: "toy", subs: { puzzle: ["퍼즐", "puzzle"], board: ["보드게임", "board game"], fidget: ["피젯 · 손장난감", "fidget"], flexi: ["관절 인형", "articulated"], dice: ["주사위", "dice"], keychain: ["키링", "keychain"] } },
+  edu: { ko: "교육 · 과학", sf: "science-technology", tv: "educational", subs: { anatomy: ["인체 해부", "anatomy"], space: ["우주 · 행성", "planet"], fossil: ["화석 · 뼈", "fossil"], gear: ["기어 · 기계", "gear mechanism"], math: ["수학 · 도형", "math"], map: ["지형 · 지도", "terrain map"] } },
+  arch: { ko: "건축 · 문화재", sf: "architecture", tv: "architecture", subs: { building: ["건물", "building"], castle: ["성", "castle"], temple: ["사원 · 탑", "temple"], statue: ["조각상 · 유물", "statue"], bridge: ["다리 · 등대", "lighthouse"] } },
+  vehicle: { ko: "탈것 모형", sf: "cars-vehicles", tv: "vehicle", subs: { car: ["자동차", "car"], plane: ["비행기", "airplane"], ship: ["배", "ship"], space: ["우주선 · 로켓", "spaceship"], train: ["기차", "train"], tank: ["탱크 · 군용", "tank"] } },
+  wear: { ko: "코스프레 · 장신구", sf: "fashion-style", tv: "cosplay", subs: { mask: ["가면", "mask"], helmet: ["헬멧", "helmet"], jewelry: ["반지 · 장신구", "jewelry"], crown: ["왕관", "crown"], prop: ["소품", "prop"] } },
+  tool: { ko: "거치대 · 공구", sf: "", tv: "holder", subs: { phone: ["휴대폰 거치대", "phone stand"], headphone: ["헤드폰 걸이", "headphone stand"], tool: ["공구 정리", "tool holder"], clamp: ["클램프 · 지그", "clamp"], cookie: ["쿠키틀 · 도장", "cookie cutter"] } },
 };
+function mmCat(key) { const [a, b] = String(key || "").split("."), m = MM_CATS[a]; if (!m) return null;
+  const s = b && m.subs[b]; return s ? { sf: m.sf, q: s[1], tv: s[1], key: a + "." + b } : { sf: m.sf, q: m.sf ? "" : m.tv, tv: m.tv, key: a }; }
+const MM_CATLIST = Object.entries(MM_CATS).map(([k, v]) => ({ k, ko: v.ko, subs: Object.entries(v.subs).map(([sk, sv]) => ({ k: k + "." + sk, ko: sv[0] })) }));
+// 한글 ↔ 영어 낱말 사전: 한글 검색어를 영어로 바꿔 찾고, 모델 이름을 한글로 풀어 보여 준다(모델 페이지 제목)
+const MM_DICT = "새우:shrimp|랍스터:lobster|가재:crayfish|달팽이:snail|부엉이:owl|공룡:dinosaur|티라노:t-rex|티라노사우루스:tyrannosaurus|트리케라톱스:triceratops|랩터:raptor|화석:fossil|해골:skull|뼈:skeleton|드래곤:dragon|용:dragon|유니콘:unicorn|요정:fairy|마법사:wizard|기사:knight|전사:warrior|괴물:monster|몬스터:monster|로봇:robot|외계인:alien|천사:angel|악마:demon|해적:pirate|닌자:ninja|사무라이:samurai|바이킹:viking|좀비:zombie|유령:ghost|마녀:witch|엘프:elf|고블린:goblin|오크:orc|골렘:golem|판타지:fantasy|신화:mythology|피규어:figure|인형:doll|조각상:statue|동상:statue|흉상:bust|조각:sculpture|미니어처:miniature|캐릭터:character|사람:human|남자:man|여자:woman|아이:child|얼굴:face|머리:head|손:hand|동물:animal|고양이:cat|강아지:dog|개:dog|새:bird|부엉이:owl|올빼미:owl|독수리:eagle|펭귄:penguin|앵무새:parrot|닭:chicken|오리:duck|물고기:fish|상어:shark|고래:whale|돌고래:dolphin|문어:octopus|거북이:turtle|거북:turtle|개구리:frog|뱀:snake|도마뱀:lizard|악어:crocodile|사자:lion|호랑이:tiger|곰:bear|판다:panda|여우:fox|늑대:wolf|토끼:rabbit|사슴:deer|말:horse|소:cow|돼지:pig|양:sheep|염소:goat|코끼리:elephant|기린:giraffe|원숭이:monkey|고릴라:gorilla|하마:hippo|코뿔소:rhino|쥐:mouse|다람쥐:squirrel|고슴도치:hedgehog|나비:butterfly|벌:bee|곤충:insect|거미:spider|딱정벌레:beetle|게:crab|해마:seahorse|해파리:jellyfish|화병:vase|꽃병:vase|화분:planter|식물:plant|꽃:flower|나무:tree|선인장:cactus|잎:leaf|조명:lamp|램프:lamp|무드등:lamp|등:lamp|전등갓:lampshade|촛대:candle|양초:candle|시계:clock|액자:frame|거울:mirror|장식:decor|장식품:ornament|오너먼트:ornament|크리스마스:christmas|트리:tree|할로윈:halloween|호박:pumpkin|벽:wall|벽걸이:wall|주방:kitchen|컵:cup|머그:mug|그릇:bowl|접시:plate|숟가락:spoon|포크:fork|병따개:bottle opener|컵받침:coaster|코스터:coaster|욕실:bathroom|비누:soap|칫솔:toothbrush|수납:storage|정리:organizer|정리함:organizer|상자:box|박스:box|서랍:drawer|선반:shelf|후크:hook|걸이:hook|옷걸이:hanger|케이블:cable|선정리:cable organizer|책상:desk|펜:pen|연필꽂이:pencil holder|필통:pencil case|거치대:stand|받침대:stand|스탠드:stand|홀더:holder|휴대폰:phone|핸드폰:phone|스마트폰:phone|태블릿:tablet|노트북:laptop|헤드폰:headphone|이어폰:earphone|키보드:keyboard|마우스:mouse|모니터:monitor|컨트롤러:controller|충전기:charger|장난감:toy|퍼즐:puzzle|보드게임:board game|게임:game|주사위:dice|체스:chess|피젯:fidget|팽이:spinner|자동차:car|차:car|비행기:airplane|헬리콥터:helicopter|배:ship|보트:boat|기차:train|탱크:tank|우주선:spaceship|로켓:rocket|오토바이:motorcycle|자전거:bicycle|트럭:truck|버스:bus|건축:architecture|건물:building|집:house|성:castle|탑:tower|다리:bridge|교회:church|사원:temple|성당:cathedral|피라미드:pyramid|등대:lighthouse|문화재:heritage|유물:artifact|박물관:museum|교육:educational|과학:science|해부:anatomy|심장:heart|뇌:brain|치아:teeth|지구:earth|지구본:globe|행성:planet|우주:space|달:moon|태양계:solar system|별:star|분자:molecule|수학:math|도형:geometry|기어:gear|톱니:gear|기계:mechanism|지도:map|가면:mask|마스크:mask|헬멧:helmet|갑옷:armor|왕관:crown|반지:ring|목걸이:necklace|팔찌:bracelet|귀걸이:earring|펜던트:pendant|장신구:jewelry|액세서리:accessory|코스프레:cosplay|소품:prop|안경:glasses|공구:tool|렌치:wrench|드라이버:screwdriver|망치:hammer|클램프:clamp|지그:jig|부품:part|나사:screw|볼트:bolt|너트:nut|키링:keychain|열쇠고리:keychain|명패:nameplate|이름표:name tag|쿠키틀:cookie cutter|쿠키커터:cookie cutter|도장:stamp|작은:small|큰:large|귀여운:cute|귀여움:cute|미니:mini|로우폴리:low poly|저폴리:low poly|움직이는:articulated|관절:articulated|플렉시:flexi".split("|").map((x) => x.split(":"));
+const MM_K2E = new Map(MM_DICT), MM_KOKEYS = [...MM_K2E.keys()].sort((a, b) => b.length - a.length);
+const MM_E2K = new Map(); for (const [k, e] of MM_DICT) if (!MM_E2K.has(e)) MM_E2K.set(e, k);
+for (const [e, k] of Object.entries({ dragon: "드래곤", dog: "강아지", statue: "조각상", stand: "거치대", phone: "휴대폰", car: "자동차", turtle: "거북이", mask: "가면", gear: "기어", owl: "부엉이", organizer: "정리함", lamp: "조명", tree: "나무", monster: "몬스터", box: "상자", hook: "후크", figure: "피규어", ornament: "오너먼트", tool: "공구", cat: "고양이", skull: "해골", mouse: "쥐", "cable organizer": "케이블 정리함", articulated: "관절이 움직이는", "low poly": "로우폴리", "t-rex": "티라노사우루스" })) MM_E2K.set(e, k);
+function mmKo2En(q) { // '공룡피규어' → 'dinosaur figure'. 한 글자 낱말(새 · 개 · 배 …)은 그 낱말만 따로 쓸 때만 바꾼다
+  if (!/[가-힣]/.test(q)) return q; const out = [];
+  for (const tok of q.split(/\s+/).filter(Boolean)) {
+    if (!/[가-힣]/.test(tok)) { out.push(tok); continue; }
+    if (MM_K2E.has(tok)) { out.push(MM_K2E.get(tok)); continue; }
+    const t = tok.replace(/(으로|에서|용|의|을|를|이|가|은|는)$/, "");
+    if (MM_K2E.has(t)) { out.push(MM_K2E.get(t)); continue; }
+    let i = 0; while (i < t.length) { const k = MM_KOKEYS.find((k) => k.length > 1 && t.startsWith(k, i)); if (k) { out.push(MM_K2E.get(k)); i += k.length; } else i++; }
+  }
+  return [...new Set(out)].join(" ");
+}
+function mmEn2Ko(name) { // 'Dragon Head Sculpture' → '드래곤 머리 조각'. 아는 낱말이 하나도 없으면 빈 문자열
+  const w = String(name || "").toLowerCase().replace(/[^a-z0-9 -]/g, " ").split(/\s+/).filter(Boolean), out = []; let hit = 0;
+  for (let i = 0; i < w.length; i++) {
+    const two = w[i] + " " + (w[i + 1] || ""); if (MM_E2K.has(two)) { out.push(MM_E2K.get(two)); hit++; i++; continue; }
+    const one = MM_E2K.get(w[i]) || MM_E2K.get(w[i].replace(/es$/, "")) || MM_E2K.get(w[i].replace(/s$/, ""));
+    if (one) { out.push(one); hit++; } else if (/^\d+$/.test(w[i])) out.push(w[i]);
+  }
+  return hit ? [...new Set(out)].join(" ") : "";
+}
 const MM_BLOCK = /porsche|ferrari|lamborghini|bmw|mercedes|audi|toyota|honda|nissan|hyundai|kia|tesla|ford|chevrolet|bugatti|mclaren|bentley|rolls|jeep|volkswagen|\bvw\b|subaru|mazda|lexus|pokemon|pok[eé]mon|pikachu|nintendo|mario|zelda|sonic|disney|pixar|marvel|avengers|spider-?man|iron ?man|batman|superman|\bdc\b|star ?wars|mandalorian|yoda|darth|stormtrooper|lego|transformers|gundam|naruto|one ?piece|dragon ?ball|goku|sailor|evangelion|harry ?potter|hogwarts|minecraft|fortnite|overwatch|league of legends|valorant|genshin|warhammer|halo|master ?chief|call of duty|kirby|hello ?kitty|sanrio|totoro|ghibli|shrek|minion|simpsons|spongebob|barbie|hot ?wheels|nike|adidas|apple|iphone|samsung|coca|mcdonald|starbucks|gucci|louis|chanel|rolex|f1\b|formula ?1|nfl|nba|fifa|olympic|godzilla|jurassic|alien|predator|terminator|tron|matrix|witcher|cyberpunk|elden|dark ?souls|metroid|skyrim|fallout|doom|resident evil|final fantasy|kingdom hearts|persona|digimon|yu-?gi-?oh|bandai|hasbro|mattel|funko|labubu|popmart|kakao|line friends|pororo|pengsoo|kpop|bts|blackpink|gun\b|rifle|pistol|weapon|firearm|ar-?15|ak-?47|glock|nsfw|nude|sexy/i;
 // Sketchfab: 3D 프린트용 태그(작가가 직접 단 것) + 움직이는 모델(애니메이션) 제외 + 판매 가능 라이선스 3가지
 async function mmSketchfab(q, c, page) {
@@ -4869,7 +4895,8 @@ async function mmThingiverse(env, kv, q, c, page) {
   return { items: items.filter(Boolean), more: hits.length >= 24, ok: true };
 }
 async function modelMall(req, env, url) {
-  const kv = store(env), q = String(url.searchParams.get("q") || "").trim().slice(0, 60), ck = url.searchParams.get("cat"), c = MM_CATS[ck] || null;
+  const kv = store(env), raw = String(url.searchParams.get("q") || "").trim().slice(0, 60), q = mmKo2En(raw).slice(0, 80), c = mmCat(url.searchParams.get("cat")), ck = c ? c.key : "";
+  if (raw && !q) return J({ ok: true, items: [], next: null, q: "", noWord: true }); // 한글 낱말을 하나도 못 알아들음
   const page = Math.min(40, Math.max(0, Math.floor(+url.searchParams.get("page") || 0)));
   const hide = kv ? new Set(JSON.parse(await kv.get("mm:hide") || "[]")) : new Set();
   const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + `/__mm2?q=${encodeURIComponent(q.toLowerCase())}&c=${c ? ck : ""}&p=${page}&h=${hide.size}&t=${env.THINGIVERSE_TOKEN ? 1 : 0}`);
@@ -4880,9 +4907,92 @@ async function modelMall(req, env, url) {
   const A = a.items.map(pick).filter(Boolean), B = b.items.map(pick).filter(Boolean);
   if (!q) { A.sort((x, y) => y.likes - x.likes); B.sort((x, y) => y.likes - x.likes); }
   const items = []; for (let k = 0; k < Math.max(A.length, B.length); k++) { if (B[k]) items.push(B[k]); if (A[k]) items.push(A[k]); } // 두 곳을 번갈아 섞는다
-  const out = J({ ok: true, items, next: a.more || b.more ? page + 1 : null }, "public, max-age=600");
+  for (const m of items) { m.ko = mmEn2Ko(m.name); m.page = "/3d-printing/model/" + m.id + "/"; }
+  if (kv && items.length) await mmIndex(kv, items).catch(() => {}); // 모델 페이지 사이트맵에 넣을 목록
+  const out = J({ ok: true, items, next: a.more || b.more ? page + 1 : null, q: raw !== q ? q : "", cats: page ? undefined : MM_CATLIST }, "public, max-age=600");
   if (cache && items.length) await cache.put(key, out.clone()).catch(() => {});
   return out;
+}
+
+// 사이트맵용 목록: 몰에서 보여 준 모델(최근 5000개)을 한 열쇠에 모은다. 새 모델이 있을 때만 다시 쓴다
+async function mmIndex(kv, items) {
+  const cur = JSON.parse(await kv.get("mm:idx") || "[]"), have = new Set(cur.map((x) => x[0])), add = items.filter((m) => !have.has(m.id)).map((m) => [m.id, Date.now()]);
+  if (add.length) await kv.put("mm:idx", JSON.stringify(cur.concat(add).slice(-5000)));
+}
+// 모델 한 개의 정보 (두 사이트에서 직접 다시 확인: 라이선스 · 내려받기 · 금지 낱말 · 숨김). 하루 기억
+async function mmOne(env, id) {
+  const kv = store(env), m = /^(sf|tv)-([a-z0-9]{1,40})$/i.exec(id); if (!m) return null;
+  if (kv && JSON.parse(await kv.get("mm:hide") || "[]").some((x) => x === id || x === m[2])) return null;
+  const ck = "mm:one:" + id, hit = kv && await kv.get(ck); if (hit) return JSON.parse(hit) || null;
+  let o = null;
+  if (m[1] === "sf") {
+    const d = await fetch("https://api.sketchfab.com/v3/models/" + m[2], { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) }).then((r) => r.ok ? r.json() : null).catch(() => null);
+    const lab = d && (typeof d.license === "string" ? d.license : d.license && (d.license.label || d.license.slug)) || "";
+    const lic = Object.keys(MM_LIC).find((k) => MM_LIC[k] === lab || k === lab) || (/cc0|public/i.test(lab) ? "cc0" : /share/i.test(lab) ? "by-sa" : /^cc attribution$|^by$/i.test(lab) ? "by" : "");
+    if (d && lic && d.isDownloadable !== false && !d.isAgeRestricted) { const imgs = (d.thumbnails && d.thumbnails.images) || [], th = imgs.filter((i) => i.width >= 600).sort((a, b) => a.width - b.width)[0] || imgs[0];
+      o = { id, src: "sf", uid: m[2], name: String(d.name || "").slice(0, 100), desc: String(d.description || "").slice(0, 1200), tags: (d.tags || []).map((t) => t.name || t).slice(0, 20), img: th ? th.url : "",
+        by: d.user ? d.user.displayName || d.user.username : "", byUrl: d.user ? "https://sketchfab.com/" + encodeURIComponent(d.user.username) : "", url: "https://sketchfab.com/3d-models/" + m[2], lic, faces: d.faceCount || 0 }; }
+  } else if (env.THINGIVERSE_TOKEN) {
+    const d = await fetch("https://api.thingiverse.com/things/" + m[2], { headers: { authorization: "Bearer " + env.THINGIVERSE_TOKEN, accept: "application/json" }, signal: AbortSignal.timeout(8000) }).then((r) => r.ok ? r.json() : null).catch(() => null);
+    const lic = d ? mmTvLic(d.license) : "";
+    if (d && lic) { const im = d.default_image && (d.default_image.sizes || []).find((x) => x.type === "display" && x.size === "large");
+      o = { id, src: "tv", uid: m[2], name: String(d.name || "").slice(0, 100), desc: String(d.description || "").replace(/<[^>]+>/g, " ").slice(0, 1200), tags: (d.tags || []).map((t) => t.name || t).slice(0, 20),
+        img: im ? im.url : d.thumbnail || "", by: d.creator ? d.creator.name : "", byUrl: d.creator ? d.creator.public_url : "", url: d.public_url || "https://www.thingiverse.com/thing:" + m[2], lic }; }
+  }
+  if (o && MM_BLOCK.test([o.name, o.by, ...o.tags].join(" "))) o = null;
+  if (kv) await kv.put(ck, JSON.stringify(o), { expirationTtl: 86400 }).catch(() => {});
+  return o;
+}
+const mmEsc = (t) => String(t || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const MM_SRC = { sf: "Sketchfab", tv: "Thingiverse" }, MM_LICURL = { cc0: "https://creativecommons.org/publicdomain/zero/1.0/", by: "https://creativecommons.org/licenses/by/4.0/", "by-sa": "https://creativecommons.org/licenses/by-sa/4.0/" };
+// 모델 한 개 페이지 /3d-printing/model/<id>/ — 몰 페이지를 틀로 써서 제목 · 설명 · 본문 · 구조화 데이터를 이 모델 것으로 바꾼다
+async function mmPage(req, env, url) {
+  const id = url.pathname.split("/")[3] || "", base = "https://ur-team.com";
+  if (!url.pathname.endsWith("/")) return Response.redirect(url.origin + url.pathname + "/", 301);
+  const o = await mmOne(env, id).catch(() => null);
+  const tpl = await env.ASSETS.fetch(new Request(new URL("/3d-printing/models/", url.origin), { headers: req.headers }));
+  if (!o) return new Response(tpl.body, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex" } });
+  const ko = mmEn2Ko(o.name), name = ko ? `${ko} (${o.name})` : o.name, licKo = MM_LIC_KO[o.lic], src = MM_SRC[o.src], canon = base + "/3d-printing/model/" + id + "/";
+  const title = `${ko || o.name} 3D프린팅 출력 · ${o.name} 3D 모델 | 유어팀 3D프린팅`;
+  const desc = `${name} 3D 모델을 유어팀 3D프린팅이 원하는 크기와 소재로 출력해 보내 드립니다. 작가 ${o.by}, ${licKo} 라이선스, 출력물 판매가 허락된 모델입니다. 파일 확인 뒤 견적.`;
+  const tagsKo = [...new Set(o.tags.filter((t) => !/^(3d-?print(ing|ed|able)?|printable|stl|3d|model|free)$/i.test(t)).map((t) => mmEn2Ko(t) || t))].slice(0, 12);
+  const viewer = o.src === "sf" ? `<iframe title="${mmEsc(o.name)} 3D 미리보기" src="https://sketchfab.com/models/${mmEsc(o.uid)}/embed?ui_hint=0&ui_infos=0&ui_watermark_link=0" allow="autoplay; fullscreen; xr-spatial-tracking" loading="lazy"></iframe>`
+    : `<img src="${mmEsc(o.img)}" alt="${mmEsc(name)} 3D 모델 사진" referrerpolicy="no-referrer">`;
+  const pre = `[모델 출력 몰] ${o.name} (작가 ${o.by}, ${src}, ${licKo}) ${o.url}`;
+  const body = `<section class="sec mm-hero"><div class="wrap">
+<nav class="mm-crumb" aria-label="현재 위치"><a href="/3d-printing/">유어팀 3D프린팅</a> › <a href="/3d-printing/models/">3D 모델 출력 몰</a> › <span>${mmEsc(ko || o.name)}</span></nav>
+<h1 class="h1">${mmEsc(ko || o.name)} 3D프린팅 출력</h1>
+<p class="lead">${mmEsc(o.name)} · 작가 <a href="${mmEsc(o.byUrl || o.url)}" target="_blank" rel="noopener nofollow">${mmEsc(o.by)}</a> · <a href="${MM_LICURL[o.lic]}" target="_blank" rel="noopener license">${mmEsc(licKo)}</a> · ${src}</p>
+<div class="mm-one"><div class="mm-one__v">${viewer}</div><div class="mm-one__b">
+<p>이 3D 모델은 출력물 판매가 허락된 라이선스라 유어팀 3D프린팅에서 그대로 출력해 드릴 수 있습니다. 원하는 크기(cm) · 색 · 수량을 알려 주시면 파일을 확인하고 견적을 보내 드려요.</p>
+<div class="mm-dlg__btns"><a class="btn btn--blue btn--lg" href="/3d-printing/#quote" data-prefill="${mmEsc(pre)}">이 모델로 출력 견적 받기</a><a class="btn btn--ghost" href="${mmEsc(o.url)}" target="_blank" rel="noopener nofollow">${src} 에서 보기</a></div>
+<dl class="spec"><div><dt>모델 이름</dt><dd>${mmEsc(o.name)}</dd></div><div><dt>만든 사람</dt><dd>${mmEsc(o.by)}</dd></div><div><dt>라이선스</dt><dd>${mmEsc(licKo)}</dd></div><div><dt>출력</dt><dd>유어팀 3D프린팅 (크기 · 소재 · 색은 견적 때 정함)</dd></div></dl>
+${tagsKo.length ? `<p class="mm-tags">${tagsKo.map((t) => `<span class="mm-lic">${mmEsc(t)}</span>`).join(" ")}</p>` : ""}
+</div></div>
+${o.desc ? `<details class="mm-desc"><summary>작가 설명 (원문)</summary><p>${mmEsc(o.desc)}</p></details>` : ""}
+<p class="mm-note">모델 정보 · 미리보기는 ${src} 제공. 저작권은 작가에게 있고, 출력물에는 라이선스 조건(작가 표시 등)을 지킵니다. 주문 전에 사람이 라이선스를 한 번 더 확인합니다. <a href="/3d-printing/models/">다른 모델 더 보기</a></p>
+</div></section>`;
+  const ld = JSON.stringify([{ "@context": "https://schema.org", "@type": "3DModel", name: o.name, alternateName: ko || undefined, image: o.img || undefined, url: canon, license: MM_LICURL[o.lic], isBasedOn: o.url,
+      author: { "@type": "Person", name: o.by, url: o.byUrl || undefined }, keywords: [ko && ko + " 3D프린팅", o.name + " 3D print", "유어팀 3D프린팅", ...tagsKo].filter(Boolean).join(", "),
+      provider: { "@type": "Organization", name: "유어팀 UrTeam", url: base + "/3d-printing/" } },
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "유어팀 3D프린팅", item: base + "/3d-printing/" }, { "@type": "ListItem", position: 2, name: "3D 모델 출력 몰", item: base + "/3d-printing/models/" }, { "@type": "ListItem", position: 3, name: ko || o.name, item: canon }] }]).replace(/</g, "\\u003c");
+  const set = (v) => ({ element(el) { el.setAttribute("content", v); } });
+  const res = new HTMLRewriter()
+    .on("title", { element(el) { el.setInnerContent(title); } })
+    .on('meta[name="description"]', set(desc)).on('meta[property="og:title"]', set(title)).on('meta[property="og:description"]', set(desc)).on('meta[property="og:url"]', set(canon))
+    .on('meta[property="og:image"]', set(o.img || base + "/assets/img/p3/adeuk-tx.webp")).on('meta[property="og:image:width"]', { element(el) { el.remove(); } }).on('meta[property="og:image:height"]', { element(el) { el.remove(); } })
+    .on('link[rel="canonical"]', { element(el) { el.setAttribute("href", canon); } }).on('link[rel="alternate"]', { element(el) { el.setAttribute("href", canon); } })
+    .on('script[type="application/ld+json"]', { element(el) { el.remove(); } })
+    .on("head", { element(el) { el.append(`<script type="application/ld+json">${ld}</script><style>.mm-crumb{font-size:14px;color:var(--ink-2);margin-bottom:10px}.mm-crumb a{color:inherit}.mm-one{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;margin-top:20px}.mm-one__v{position:relative;aspect-ratio:4/3;background:#111;border-radius:14px;overflow:hidden}.mm-one__v iframe,.mm-one__v img{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain}.mm-one__b{display:grid;gap:14px;align-content:start}.mm-tags{display:flex;flex-wrap:wrap;gap:6px}.mm-desc{margin-top:18px}.mm-desc p{white-space:pre-line;color:var(--ink-2);font-size:14px}@media (max-width:760px){.mm-one{grid-template-columns:minmax(0,1fr)}}</style>`, { html: true }); } })
+    .on("main#main", { element(el) { el.setInnerContent(body, { html: true }); } })
+    .transform(new Response(tpl.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } }));
+  return res;
+}
+async function mmSitemap(env) {
+  const kv = store(env), list = kv ? JSON.parse(await kv.get("mm:idx") || "[]") : [];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    list.map(([id, t]) => `<url><loc>https://ur-team.com/3d-printing/model/${id}/</loc><lastmod>${new Date(t).toISOString().slice(0, 10)}</lastmod></url>`).join("\n") + `\n</urlset>\n`;
+  return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
 }
 
 // ── 손님 창구 ──
@@ -5137,6 +5247,8 @@ export default {
     if (url.pathname === "/api/shop/lookup" && req.method === "POST") { try { return await shopLookup(req, env); } catch { return J({ ok: false, error: "server" }); } }
     if (url.pathname === "/api/shop/ingest") { try { return await shopIngest(req, env, url); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/vault/ingest") { try { return await vaultIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
+    if (url.pathname === "/3d-printing/model-sitemap.xml") return await mmSitemap(env);
+    if (url.pathname.startsWith("/3d-printing/model/") && req.method === "GET") { try { return await mmPage(req, env, url); } catch { return new Response("", { status: 500 }); } }
     if (url.pathname === "/api/models" && req.method === "GET") { try { return await modelMall(req, env, url); } catch { return J({ ok: false, items: [] }); } }
     if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
     if (url.pathname.startsWith("/q/")) return qdocPublic(req, env, url);
