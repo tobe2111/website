@@ -1,0 +1,41 @@
+<!-- {"title": "3D 모델 출력 몰 · 공개 3D 모델 골라서 3D프린팅 주문", "name": "3D 모델 출력 몰", "description": "출력물 판매가 허락된 공개 3D 모델(CC0 · CC BY · CC BY-SA)만 모았습니다. 마음에 드는 모델을 고르고 크기 · 소재를 알려 주시면 견적을 드리고 3D프린팅으로 만들어 보내 드립니다.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["3D 모델 출력", "3D 모델 3D프린팅 주문", "3D 프린팅 모델 몰", "공개 3D 모델 출력", "Sketchfab 3D프린팅", "피규어 3D프린팅 주문"]} -->
+<style>
+.mm-hero{padding-bottom:12px}.mm-bar{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 10px}.mm-bar input{flex:1 1 240px;min-width:0;padding:12px 14px;border:1px solid var(--line-2);border-radius:12px;font:inherit}
+.mm-cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}.mm-cats button{border:1px solid var(--line-2);background:var(--bg);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink-2)}
+.mm-cats button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.mm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:16px;list-style:none;padding:0;margin:0}
+.mm-card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
+.mm-card button.mm-open{all:unset;cursor:pointer;display:block}.mm-card img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--bg-2);display:block}
+.mm-card__b{padding:10px 12px 12px;display:grid;gap:4px}.mm-card__n{font-weight:700;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mm-card__m{font-size:13px;color:var(--ink-2)}.mm-lic{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--bg-2);color:var(--ink-2);width:max-content}
+.mm-hide{font-size:12px;margin:0 12px 10px;border:1px solid #d33;color:#d33;background:none;border-radius:8px;padding:4px 8px;cursor:pointer;width:max-content}
+.mm-more{display:flex;justify-content:center;margin:24px 0}.mm-note{font-size:13px;color:var(--ink-2)}
+.mm-dlg{border:0;border-radius:16px;padding:0;width:min(920px,calc(100vw - 32px));max-height:calc(100vh - 32px)}.mm-dlg::backdrop{background:rgba(0,0,0,.55)}
+.mm-dlg__f{position:relative;aspect-ratio:16/10;background:#111}.mm-dlg__f iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.mm-dlg__b{padding:16px 18px 18px;display:grid;gap:10px}.mm-dlg__x{position:absolute;right:8px;top:8px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.9);font-size:22px;cursor:pointer}
+.mm-dlg__btns{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+<section class="sec mm-hero">
+  <div class="wrap">
+    <p class="eyebrow" data-reveal>3D 모델 출력 몰</p>
+    <h1 class="h1" data-reveal style="--i:1">마음에 드는 모델을 고르면,<br>유어팀이 출력해 보내 드립니다</h1>
+    <p class="lead" data-reveal style="--i:2">출력물 판매가 허락된 공개 모델(CC0 · CC BY · CC BY-SA)만 모았습니다. 크기와 소재를 알려 주시면 파일을 확인하고 견적을 드려요.</p>
+  </div>
+</section>
+<section class="sec sec--tight" id="mm" data-mm>
+  <div class="wrap">
+    <form class="mm-bar" role="search" data-mm-f><input type="search" name="q" maxlength="60" placeholder="찾는 모델 (영어로 검색하면 더 많아요. 예: dragon, vase, cat)" aria-label="모델 검색"><button class="btn btn--blue" type="submit">찾기</button></form>
+    <div class="mm-cats" data-mm-cats></div>
+    <p class="mm-note" data-mm-msg role="status" aria-live="polite">모델을 불러오는 중…</p>
+    <ul class="mm-grid" data-mm-grid></ul>
+    <div class="mm-more"><button class="btn btn--ghost" type="button" data-mm-more hidden>더 보기</button></div>
+    <p class="mm-note">모델 정보 · 미리보기는 <a href="https://sketchfab.com" target="_blank" rel="noopener">Sketchfab</a> 제공. 모델의 저작권은 각 작가에게 있고, 라이선스 조건(작가 표시 등)을 지켜 출력합니다. 상표 · 캐릭터가 들어간 모델은 자동으로 뺐지만, 주문 전에 사람이 한 번 더 확인합니다.</p>
+  </div>
+</section>
+<section class="sec sec--light">
+  <div class="wrap">
+    <div class="head"><h2 class="h2" data-reveal>주문은 이렇게 진행돼요</h2></div>
+    <ol class="steps" data-stagger><li><b>모델 고르기</b><span>미리보기로 돌려 보고 '이 모델로 견적 받기'</span></li><li><b>크기 · 소재 알려 주기</b><span>문의서에 원하는 크기(cm) · 색 · 수량을 적어 주세요</span></li><li><b>견적 · 결제</b><span>파일과 라이선스를 확인한 뒤 금액을 보내 드립니다</span></li><li><b>출력 · 배송</b><span>만들어서 보내 드립니다</span></li></ol>
+  </div>
+</section>
+<script defer src="/assets/js/p3-models.js"></script>

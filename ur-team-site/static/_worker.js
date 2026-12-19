@@ -173,7 +173,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/leadkakao": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/leadkakao": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -417,6 +417,12 @@ async function admin(req, env, url) {
   if (p === "/api/admin/pcb" && req.method === "POST") return J(await pcbAdmin(req, env)); // PCB · 스텐실: 거버 올리기 · 실제 원가(마진 없음) · 단가표 · 주문 조회
   if (p === "/api/admin/parts" && req.method === "POST") { // 전자 부품(LCSC 번호) 단가 · 재고
     const b = await req.json().catch(() => ({})); return J(await partsLookup(env, b.codes, b.qty));
+  }
+  if (p === "/api/admin/models") { // 모델 몰에서 숨긴 모델 (사장님만) — { uid, hide: true|false }
+    if (!kv) return J({ list: [] }); let list = JSON.parse(await kv.get("mm:hide") || "[]");
+    if (req.method === "PUT") { const b = await req.json().catch(() => ({})), uid = String(b.uid || "").replace(/[^a-f0-9]/gi, "").slice(0, 40);
+      if (uid) { list = list.filter((x) => x !== uid); if (b.hide !== false) list.push(uid); await kv.put("mm:hide", JSON.stringify(list.slice(-2000))); } }
+    return J({ list });
   }
   if (p === "/api/admin/brands") { // 브랜드 목록 (온등 · 아득 + 새 브랜드) — 원가표 · 보관함이 함께 쓴다
     if (!kv) return J({ list: BRAND_DEF });
@@ -4798,6 +4804,41 @@ async function hy3dPoll(env, task) {
   return { st: s === "WAIT" ? "queued" : "running" };
 }
 
+// ── 출력 가능한 3D 모델 몰 (/3d-printing/models/): Sketchfab 공개 검색에서 '출력물을 팔아도 되는' 라이선스만 ──
+// CC0 · CC BY · CC BY-SA 이고 내려받기가 열린 모델만. 상표 · 캐릭터 낱말이 든 것은 자동으로 빼고, 사장님이 숨긴 것(KV mm:hide)도 뺀다.
+// 파일은 여기서 받지 않는다(손님 화면은 보기만). 주문이 오면 사람이 라이선스를 다시 보고 받는다. 가격은 견적.
+const MM_LIC = { cc0: "CC0 Public Domain", by: "CC Attribution", "by-sa": "CC Attribution-ShareAlike" };
+const MM_LIC_KO = { "CC0 Public Domain": "CC0 (조건 없음)", "CC Attribution": "CC BY (만든 사람 표시)", "CC Attribution-ShareAlike": "CC BY-SA (만든 사람 표시 · 같은 조건)" };
+const MM_CATS = ["characters-creatures", "animals-pets", "cars-vehicles", "furniture-home", "art-abstract", "architecture", "food-drink", "nature-plants", "science-technology", "people", "cultural-heritage-history", "fashion-style"];
+const MM_BLOCK = /porsche|ferrari|lamborghini|bmw|mercedes|audi|toyota|honda|nissan|hyundai|kia|tesla|ford|chevrolet|bugatti|mclaren|bentley|rolls|jeep|volkswagen|\bvw\b|subaru|mazda|lexus|pokemon|pok[eé]mon|pikachu|nintendo|mario|zelda|sonic|disney|pixar|marvel|avengers|spider-?man|iron ?man|batman|superman|\bdc\b|star ?wars|mandalorian|yoda|darth|stormtrooper|lego|transformers|gundam|naruto|one ?piece|dragon ?ball|goku|sailor|evangelion|harry ?potter|hogwarts|minecraft|fortnite|overwatch|league of legends|valorant|genshin|warhammer|halo|master ?chief|call of duty|zelda|kirby|hello ?kitty|sanrio|totoro|ghibli|shrek|minion|simpsons|spongebob|barbie|hot ?wheels|nike|adidas|apple|iphone|samsung|coca|mcdonald|starbucks|gucci|louis|chanel|rolex|f1\b|formula ?1|nfl|nba|fifa|olympic|godzilla|jurassic|alien|predator|terminator|tron|matrix|witcher|cyberpunk|elden|dark ?souls|zelda|metroid|skyrim|fallout|doom|resident evil|final fantasy|kingdom hearts|persona|digimon|yu-?gi-?oh|bandai|hasbro|mattel|funko|labubu|popmart|kakao|ryan|line friends|pororo|pengsoo|kpop|bts|blackpink/i;
+async function modelMall(req, env, url) {
+  const kv = store(env), q = String(url.searchParams.get("q") || "").trim().slice(0, 60), cat = MM_CATS.includes(url.searchParams.get("cat")) ? url.searchParams.get("cat") : "";
+  const cur = Math.min(960, Math.max(0, Math.floor(+url.searchParams.get("cursor") || 0)));
+  const hide = kv ? new Set(JSON.parse(await kv.get("mm:hide") || "[]")) : new Set();
+  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + `/__mm?q=${encodeURIComponent(q.toLowerCase())}&c=${cat}&n=${cur}&h=${hide.size}`);
+  const hit = cache && await cache.match(key); if (hit) return hit;
+  const one = async (lic) => { const u = new URL("https://api.sketchfab.com/v3/search");
+    u.search = new URLSearchParams({ type: "models", downloadable: "true", license: lic, sort_by: q ? "" : "-likeCount", count: "24", cursor: String(cur), ...(q ? { q } : {}), ...(cat ? { categories: cat } : {}) }).toString().replace("sort_by=&", "");
+    const r = await fetch(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) }).catch(() => null);
+    return r && r.ok ? ((await r.json().catch(() => ({}))).results || []) : null; };
+  const res = await Promise.all(Object.keys(MM_LIC).map(one));
+  if (res.every((x) => x === null)) return J({ ok: false, items: [] });
+  const items = [], seen = new Set();
+  for (const m of res.flat().filter(Boolean)) {
+    const lab = m.license && m.license.label;
+    if (!m.uid || seen.has(m.uid) || hide.has(m.uid) || !m.isDownloadable || m.isAgeRestricted || !Object.values(MM_LIC).includes(lab)) continue;
+    const words = [m.name, ...(m.tags || []).map((t) => t.name), m.user && m.user.username].join(" ");
+    if (MM_BLOCK.test(words)) continue; seen.add(m.uid);
+    const th = ((m.thumbnails && m.thumbnails.images) || []).filter((i) => i.width >= 400).sort((a, b) => a.width - b.width)[0] || ((m.thumbnails && m.thumbnails.images) || [])[0];
+    items.push({ uid: m.uid, name: String(m.name || "").slice(0, 80), img: th ? th.url : "", by: m.user ? m.user.displayName || m.user.username : "", user: m.user ? m.user.username : "",
+      lic: lab, licKo: MM_LIC_KO[lab], likes: m.likeCount || 0, faces: m.faceCount || 0 });
+  }
+  if (!q) items.sort((a, b) => b.likes - a.likes);
+  const out = J({ ok: true, items, next: res.some((x) => x && x.length === 24) ? cur + 24 : null }, "public, max-age=600");
+  if (cache && items.length) await cache.put(key, out.clone()).catch(() => {});
+  return out;
+}
+
 // ── 손님 창구 ──
 async function ai3dGate(req, env, url) {
   const p = url.pathname, kv = store(env), cfg = await ai3dCfg(env), now = Date.now(), day = tgToday(now);
@@ -5050,6 +5091,7 @@ export default {
     if (url.pathname === "/api/shop/lookup" && req.method === "POST") { try { return await shopLookup(req, env); } catch { return J({ ok: false, error: "server" }); } }
     if (url.pathname === "/api/shop/ingest") { try { return await shopIngest(req, env, url); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/vault/ingest") { try { return await vaultIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
+    if (url.pathname === "/api/models" && req.method === "GET") { try { return await modelMall(req, env, url); } catch { return J({ ok: false, items: [] }); } }
     if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
     if (url.pathname.startsWith("/q/")) return qdocPublic(req, env, url);
     if (url.pathname.startsWith("/rfq/")) { try { return await rfqPublic(req, env, url); } catch { return new Response("잠시 뒤 다시 시도해 주세요.", { status: 500 }); } } // 출력소 견적 비교 [ven]
