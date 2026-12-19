@@ -1303,6 +1303,9 @@ async function leadIn(req, env) {
   const lead = { status: "new", at: now, notes: "" };
   for (const k of LEAD_KEYS) { const v = String(f.get(k) || "").trim(); if (v) lead[k] = v.slice(0, k === "message" ? 4000 : 300); }
   if (!lead.name && !lead.phone && !lead.email) return new Response(null, { status: 400 });
+  if (lead.funnel !== "shop-notify" && !/^\[소개서 다운로드\]/.test(lead.message || "")) { // 문의는 휴대폰 · 이메일 둘 다 받는다 (2026-12-19 사장님)
+    if (String(lead.phone || "").replace(/\D/g, "").length < 8 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email || "")) return new Response(null, { status: 400 });
+  }
   if (lead.funnel === "shop-notify") { // 출시 · 재입고 알림: 이메일이나 휴대폰 하나는 있어야 하고, 개인정보 동의를 받아야 한다
     if (lead.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email)) delete lead.email;
     if (lead.phone && lead.phone.replace(/\D/g, "").length < 8) delete lead.phone;
@@ -1347,6 +1350,7 @@ async function p3Instant(req, env, url) {
   const S = (k, m) => String(f.get(k) || "").trim().slice(0, m), quote = S("mode", 8) === "quote"; // quote = 결제 없이 견적서만 받기
   const name = S("name", 40), phone = S("phone", 30), email = S("email", 80), company = S("company", 60), ask = S("msg", 1000); // ask = 견적서와 함께 보낸 질문
   if (!name || String(phone).replace(/\D/g, "").length < 9) return J({ ok: false, message: "이름과 휴대폰 번호를 넣어 주세요." });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || "")) return J({ ok: false, message: "이메일 주소를 정확히 넣어 주세요." });
   if (S("agree", 5) !== "1") return J({ ok: false, message: "안내 사항에 동의해 주세요." });
   // 줄: 여러 모델을 한 번에(견적 바구니, 10줄까지) — 예전 한 줄 방식(item · qty · krw …)도 받는다
   let raw = []; try { raw = JSON.parse(S("lines", 20000) || "[]"); } catch {}
