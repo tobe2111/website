@@ -420,7 +420,7 @@ async function admin(req, env, url) {
   }
   if (p === "/api/admin/models") { // 모델 몰에서 숨긴 모델 (사장님만) — { uid, hide: true|false }
     if (!kv) return J({ list: [] }); let list = JSON.parse(await kv.get("mm:hide") || "[]");
-    if (req.method === "PUT") { const b = await req.json().catch(() => ({})), uid = String(b.uid || "").replace(/[^a-f0-9]/gi, "").slice(0, 40);
+    if (req.method === "PUT") { const b = await req.json().catch(() => ({})), uid = String(b.uid || "").replace(/[^a-z0-9-]/gi, "").slice(0, 44);
       if (uid) { list = list.filter((x) => x !== uid); if (b.hide !== false) list.push(uid); await kv.put("mm:hide", JSON.stringify(list.slice(-2000))); } }
     return J({ list });
   }
@@ -4807,34 +4807,80 @@ async function hy3dPoll(env, task) {
 // ── 출력 가능한 3D 모델 몰 (/3d-printing/models/): Sketchfab 공개 검색에서 '출력물을 팔아도 되는' 라이선스만 ──
 // CC0 · CC BY · CC BY-SA 이고 내려받기가 열린 모델만. 상표 · 캐릭터 낱말이 든 것은 자동으로 빼고, 사장님이 숨긴 것(KV mm:hide)도 뺀다.
 // 파일은 여기서 받지 않는다(손님 화면은 보기만). 주문이 오면 사람이 라이선스를 다시 보고 받는다. 가격은 견적.
+// 두 곳에서 가져온다: Sketchfab(3D 프린트용 태그가 달린 것만, 움직이는 모델 제외) + Thingiverse(원래 3D 프린팅 모델 사이트, Pages Secret THINGIVERSE_TOKEN 이 있을 때만).
 const MM_LIC = { cc0: "CC0 Public Domain", by: "CC Attribution", "by-sa": "CC Attribution-ShareAlike" };
-const MM_LIC_KO = { "CC0 Public Domain": "CC0 (조건 없음)", "CC Attribution": "CC BY (만든 사람 표시)", "CC Attribution-ShareAlike": "CC BY-SA (만든 사람 표시 · 같은 조건)" };
-const MM_CATS = ["characters-creatures", "animals-pets", "cars-vehicles", "furniture-home", "art-abstract", "architecture", "food-drink", "nature-plants", "science-technology", "people", "cultural-heritage-history", "fashion-style"];
-const MM_BLOCK = /porsche|ferrari|lamborghini|bmw|mercedes|audi|toyota|honda|nissan|hyundai|kia|tesla|ford|chevrolet|bugatti|mclaren|bentley|rolls|jeep|volkswagen|\bvw\b|subaru|mazda|lexus|pokemon|pok[eé]mon|pikachu|nintendo|mario|zelda|sonic|disney|pixar|marvel|avengers|spider-?man|iron ?man|batman|superman|\bdc\b|star ?wars|mandalorian|yoda|darth|stormtrooper|lego|transformers|gundam|naruto|one ?piece|dragon ?ball|goku|sailor|evangelion|harry ?potter|hogwarts|minecraft|fortnite|overwatch|league of legends|valorant|genshin|warhammer|halo|master ?chief|call of duty|zelda|kirby|hello ?kitty|sanrio|totoro|ghibli|shrek|minion|simpsons|spongebob|barbie|hot ?wheels|nike|adidas|apple|iphone|samsung|coca|mcdonald|starbucks|gucci|louis|chanel|rolex|f1\b|formula ?1|nfl|nba|fifa|olympic|godzilla|jurassic|alien|predator|terminator|tron|matrix|witcher|cyberpunk|elden|dark ?souls|zelda|metroid|skyrim|fallout|doom|resident evil|final fantasy|kingdom hearts|persona|digimon|yu-?gi-?oh|bandai|hasbro|mattel|funko|labubu|popmart|kakao|ryan|line friends|pororo|pengsoo|kpop|bts|blackpink/i;
-async function modelMall(req, env, url) {
-  const kv = store(env), q = String(url.searchParams.get("q") || "").trim().slice(0, 60), cat = MM_CATS.includes(url.searchParams.get("cat")) ? url.searchParams.get("cat") : "";
-  const cur = Math.min(960, Math.max(0, Math.floor(+url.searchParams.get("cursor") || 0)));
-  const hide = kv ? new Set(JSON.parse(await kv.get("mm:hide") || "[]")) : new Set();
-  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + `/__mm?q=${encodeURIComponent(q.toLowerCase())}&c=${cat}&n=${cur}&h=${hide.size}`);
-  const hit = cache && await cache.match(key); if (hit) return hit;
+const MM_LIC_KO = { cc0: "CC0 (조건 없음)", by: "CC BY (만든 사람 표시)", "by-sa": "CC BY-SA (만든 사람 표시 · 같은 조건)" };
+// 3D 프린팅에 맞춘 우리 분류 → 각 사이트에서 찾는 말 (Sketchfab 은 분류 + 낱말, Thingiverse 는 낱말)
+const MM_CATS = {
+  figure: { sf: "characters-creatures", q: "figure", tv: "figurine" },
+  animal: { sf: "animals-pets", q: "", tv: "animal figure" },
+  decor: { sf: "art-abstract", q: "", tv: "decor" },
+  vase: { sf: "", q: "vase planter", tv: "planter" },
+  home: { sf: "furniture-home", q: "", tv: "organizer" },
+  toy: { sf: "", q: "toy", tv: "toy" },
+  statue: { sf: "cultural-heritage-history", q: "", tv: "statue" },
+  arch: { sf: "architecture", q: "", tv: "architecture model" },
+  vehicle: { sf: "cars-vehicles", q: "", tv: "vehicle model" },
+  edu: { sf: "science-technology", q: "", tv: "educational" },
+  wear: { sf: "fashion-style", q: "", tv: "cosplay" },
+  tool: { sf: "", q: "tool holder", tv: "tool holder" },
+};
+const MM_BLOCK = /porsche|ferrari|lamborghini|bmw|mercedes|audi|toyota|honda|nissan|hyundai|kia|tesla|ford|chevrolet|bugatti|mclaren|bentley|rolls|jeep|volkswagen|\bvw\b|subaru|mazda|lexus|pokemon|pok[eé]mon|pikachu|nintendo|mario|zelda|sonic|disney|pixar|marvel|avengers|spider-?man|iron ?man|batman|superman|\bdc\b|star ?wars|mandalorian|yoda|darth|stormtrooper|lego|transformers|gundam|naruto|one ?piece|dragon ?ball|goku|sailor|evangelion|harry ?potter|hogwarts|minecraft|fortnite|overwatch|league of legends|valorant|genshin|warhammer|halo|master ?chief|call of duty|kirby|hello ?kitty|sanrio|totoro|ghibli|shrek|minion|simpsons|spongebob|barbie|hot ?wheels|nike|adidas|apple|iphone|samsung|coca|mcdonald|starbucks|gucci|louis|chanel|rolex|f1\b|formula ?1|nfl|nba|fifa|olympic|godzilla|jurassic|alien|predator|terminator|tron|matrix|witcher|cyberpunk|elden|dark ?souls|metroid|skyrim|fallout|doom|resident evil|final fantasy|kingdom hearts|persona|digimon|yu-?gi-?oh|bandai|hasbro|mattel|funko|labubu|popmart|kakao|line friends|pororo|pengsoo|kpop|bts|blackpink|gun\b|rifle|pistol|weapon|firearm|ar-?15|ak-?47|glock|nsfw|nude|sexy/i;
+// Sketchfab: 3D 프린트용 태그(작가가 직접 단 것) + 움직이는 모델(애니메이션) 제외 + 판매 가능 라이선스 3가지
+async function mmSketchfab(q, c, page) {
+  const out = [];
   const one = async (lic) => { const u = new URL("https://api.sketchfab.com/v3/search");
-    u.search = new URLSearchParams({ type: "models", downloadable: "true", license: lic, sort_by: q ? "" : "-likeCount", count: "24", cursor: String(cur), ...(q ? { q } : {}), ...(cat ? { categories: cat } : {}) }).toString().replace("sort_by=&", "");
+    const qs = { type: "models", downloadable: "true", animated: "false", license: lic, tags: "3dprint", count: "24", cursor: String(page * 24) };
+    if (!q) qs.sort_by = "-likeCount"; const qq = [q, c && c.q].filter(Boolean).join(" "); if (qq) qs.q = qq; if (c && c.sf) qs.categories = c.sf;
+    u.search = new URLSearchParams(qs).toString();
     const r = await fetch(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) }).catch(() => null);
-    return r && r.ok ? ((await r.json().catch(() => ({}))).results || []) : null; };
-  const res = await Promise.all(Object.keys(MM_LIC).map(one));
-  if (res.every((x) => x === null)) return J({ ok: false, items: [] });
-  const items = [], seen = new Set();
-  for (const m of res.flat().filter(Boolean)) {
-    const lab = m.license && m.license.label;
-    if (!m.uid || seen.has(m.uid) || hide.has(m.uid) || !m.isDownloadable || m.isAgeRestricted || !Object.values(MM_LIC).includes(lab)) continue;
-    const words = [m.name, ...(m.tags || []).map((t) => t.name), m.user && m.user.username].join(" ");
-    if (MM_BLOCK.test(words)) continue; seen.add(m.uid);
-    const th = ((m.thumbnails && m.thumbnails.images) || []).filter((i) => i.width >= 400).sort((a, b) => a.width - b.width)[0] || ((m.thumbnails && m.thumbnails.images) || [])[0];
-    items.push({ uid: m.uid, name: String(m.name || "").slice(0, 80), img: th ? th.url : "", by: m.user ? m.user.displayName || m.user.username : "", user: m.user ? m.user.username : "",
-      lic: lab, licKo: MM_LIC_KO[lab], likes: m.likeCount || 0, faces: m.faceCount || 0 });
-  }
-  if (!q) items.sort((a, b) => b.likes - a.likes);
-  const out = J({ ok: true, items, next: res.some((x) => x && x.length === 24) ? cur + 24 : null }, "public, max-age=600");
+    const j = r && r.ok ? await r.json().catch(() => null) : null;
+    for (const m of (j && j.results) || []) {
+      const lab = m.license && m.license.label; if (lab !== MM_LIC[lic] || !m.isDownloadable || m.isAgeRestricted) continue;
+      const imgs = (m.thumbnails && m.thumbnails.images) || [], th = imgs.filter((i) => i.width >= 400).sort((a, b) => a.width - b.width)[0] || imgs[0];
+      out.push({ id: "sf-" + m.uid, src: "sf", uid: m.uid, name: String(m.name || "").slice(0, 80), img: th ? th.url : "", by: m.user ? m.user.displayName || m.user.username : "",
+        byUrl: m.user ? "https://sketchfab.com/" + encodeURIComponent(m.user.username) : "", url: "https://sketchfab.com/3d-models/" + m.uid, lic, likes: m.likeCount || 0,
+        words: [m.name, ...(m.tags || []).map((t) => t.name), m.user && m.user.username].join(" ") });
+    }
+    return j ? (j.results || []).length : -1; };
+  const n = await Promise.all(Object.keys(MM_LIC).map(one));
+  return { items: out, more: n.some((x) => x === 24), ok: n.some((x) => x >= 0) };
+}
+// Thingiverse: 검색 결과에 라이선스가 안 올 때가 있어 모델마다 한 번 물어보고 KV 에 30일 기억한다
+function mmTvLic(t) { t = String(t || "").toLowerCase();
+  if (/non-?commercial|no ?deriv|\bnc\b|\bnd\b/.test(t)) return "";
+  if (/public domain|cc0/.test(t)) return "cc0"; if (/share ?alike/.test(t)) return "by-sa"; if (/attribution/.test(t)) return "by"; return ""; }
+async function mmThingiverse(env, kv, q, c, page) {
+  const tok = env.THINGIVERSE_TOKEN; if (!tok) return { items: [], more: false, ok: false };
+  const H = { authorization: "Bearer " + tok, accept: "application/json" }, term = [q, c && c.tv].filter(Boolean).join(" ");
+  const u = "https://api.thingiverse.com/search/" + encodeURIComponent(term) + "/?type=things&per_page=24&page=" + (page + 1) + "&sort=" + (term ? "relevant" : "popular");
+  const r = await fetch(u, { headers: H, signal: AbortSignal.timeout(8000) }).catch(() => null);
+  const j = r && r.ok ? await r.json().catch(() => null) : null; if (!j) return { items: [], more: false, ok: false };
+  const hits = Array.isArray(j) ? j : j.hits || [];
+  const items = await Promise.all(hits.slice(0, 24).map(async (h) => {
+    let lic = h.license ? mmTvLic(h.license) : null;
+    if (lic === null) { const k = "mm:tvlic:" + h.id; lic = kv ? await kv.get(k) : null;
+      if (lic === null) { const d = await fetch("https://api.thingiverse.com/things/" + h.id, { headers: H, signal: AbortSignal.timeout(6000) }).then((x) => x.ok ? x.json() : null).catch(() => null);
+        if (!d) return null; lic = mmTvLic(d.license); if (kv) await kv.put(k, lic, { expirationTtl: 30 * 86400 }).catch(() => {}); } }
+    if (!lic) return null; const cr = h.creator || {};
+    return { id: "tv-" + h.id, src: "tv", uid: String(h.id), name: String(h.name || "").slice(0, 80), img: h.preview_image || h.thumbnail || "", by: cr.name || "", byUrl: cr.public_url || "",
+      url: h.public_url || "https://www.thingiverse.com/thing:" + h.id, lic, likes: h.like_count || 0, words: [h.name, cr.name, ...(h.tags || []).map((t) => t.name || t)].join(" ") };
+  }));
+  return { items: items.filter(Boolean), more: hits.length >= 24, ok: true };
+}
+async function modelMall(req, env, url) {
+  const kv = store(env), q = String(url.searchParams.get("q") || "").trim().slice(0, 60), ck = url.searchParams.get("cat"), c = MM_CATS[ck] || null;
+  const page = Math.min(40, Math.max(0, Math.floor(+url.searchParams.get("page") || 0)));
+  const hide = kv ? new Set(JSON.parse(await kv.get("mm:hide") || "[]")) : new Set();
+  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + `/__mm2?q=${encodeURIComponent(q.toLowerCase())}&c=${c ? ck : ""}&p=${page}&h=${hide.size}&t=${env.THINGIVERSE_TOKEN ? 1 : 0}`);
+  const hit = cache && await cache.match(key); if (hit) return hit;
+  const [a, b] = await Promise.all([mmSketchfab(q, c, page).catch(() => ({ items: [], ok: false })), mmThingiverse(env, kv, q, c, page).catch(() => ({ items: [], ok: false }))]);
+  if (!a.ok && !b.ok) return J({ ok: false, items: [] });
+  const seen = new Set(), pick = (m) => { if (!m.uid || seen.has(m.id) || hide.has(m.id) || hide.has(m.uid) || MM_BLOCK.test(m.words)) return null; seen.add(m.id); delete m.words; m.licKo = MM_LIC_KO[m.lic]; return m; };
+  const A = a.items.map(pick).filter(Boolean), B = b.items.map(pick).filter(Boolean);
+  if (!q) { A.sort((x, y) => y.likes - x.likes); B.sort((x, y) => y.likes - x.likes); }
+  const items = []; for (let k = 0; k < Math.max(A.length, B.length); k++) { if (B[k]) items.push(B[k]); if (A[k]) items.push(A[k]); } // 두 곳을 번갈아 섞는다
+  const out = J({ ok: true, items, next: a.more || b.more ? page + 1 : null }, "public, max-age=600");
   if (cache && items.length) await cache.put(key, out.clone()).catch(() => {});
   return out;
 }
