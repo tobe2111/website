@@ -173,13 +173,19 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/leadkakao": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
   if (p === "/admin/archive" || p === "/admin/archive/") { // 온등 · 아득 모델 아카이브 — 사장님 계정만. 목록은 KV archive:data (아래 /api/admin/archive)
     if (!owner) return new Response("사장님 계정만 쓸 수 있습니다.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
     const page = await env.ASSETS.fetch(new Request(new URL("/admin/archive/", url.origin), { headers: req.headers }));
+    const h = new Headers(page.headers); for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v); h.delete("content-length");
+    return new Response(page.body, { status: page.status, headers: h });
+  }
+  if (p === "/admin/mk" || p === "/admin/mk/") { // 작가 입점 · 파일 판매 관리 — 사장님 계정만 (계좌번호가 보인다)
+    if (!owner) return new Response("사장님 계정만 쓸 수 있습니다.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+    const page = await env.ASSETS.fetch(new Request(new URL("/admin/mk/", url.origin), { headers: req.headers }));
     const h = new Headers(page.headers); for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v); h.delete("content-length");
     return new Response(page.body, { status: page.status, headers: h });
   }
@@ -418,6 +424,7 @@ async function admin(req, env, url) {
   if (p === "/api/admin/parts" && req.method === "POST") { // 전자 부품(LCSC 번호) 단가 · 재고
     const b = await req.json().catch(() => ({})); return J(await partsLookup(env, b.codes, b.qty));
   }
+  if (p === "/api/admin/mk" || p === "/api/admin/mk-file") return mkAdmin(req, env, url); // 작가 입점 · 파일 판매 (사장님만)
   if (p === "/api/admin/models") { // 모델 몰에서 숨긴 모델 (사장님만) — { uid, hide: true|false }
     if (!kv) return J({ list: [] }); let list = JSON.parse(await kv.get("mm:hide") || "[]");
     if (req.method === "PUT") { const b = await req.json().catch(() => ({})), uid = String(b.uid || "").replace(/[^a-z0-9-]/gi, "").slice(0, 44);
@@ -4896,18 +4903,20 @@ async function mmThingiverse(env, kv, q, c, page) {
 }
 async function modelMall(req, env, url) {
   const kv = store(env), raw = String(url.searchParams.get("q") || "").trim().slice(0, 60), q = mmKo2En(raw).slice(0, 80), c = mmCat(url.searchParams.get("cat")), ck = c ? c.key : "";
-  if (raw && !q) return J({ ok: true, items: [], next: null, q: "", noWord: true }); // 한글 낱말을 하나도 못 알아들음
+  if (raw && !q) { const mine = await mkForMall(env, raw, ck).catch(() => []); return J({ ok: true, items: mine, next: null, q: "", noWord: !mine.length }); } // 한글 낱말을 하나도 못 알아들음 (작가 모델 이름에는 있을 수 있음)
   const page = Math.min(40, Math.max(0, Math.floor(+url.searchParams.get("page") || 0)));
   const hide = kv ? new Set(JSON.parse(await kv.get("mm:hide") || "[]")) : new Set();
   const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + `/__mm2?q=${encodeURIComponent(q.toLowerCase())}&c=${c ? ck : ""}&p=${page}&h=${hide.size}&t=${env.THINGIVERSE_TOKEN ? 1 : 0}`);
   const hit = cache && await cache.match(key); if (hit) return hit;
   const [a, b] = await Promise.all([mmSketchfab(q, c, page).catch(() => ({ items: [], ok: false })), mmThingiverse(env, kv, q, c, page).catch(() => ({ items: [], ok: false }))]);
-  if (!a.ok && !b.ok) return J({ ok: false, items: [] });
+  if (!a.ok && !b.ok) { const mine = page ? [] : await mkForMall(env, raw, ck).catch(() => []); return J(mine.length ? { ok: true, items: mine, next: null, q, cats: MM_CATLIST } : { ok: false, items: [] }); } // 바깥 모델을 못 받아도 작가 모델은 보인다
   const seen = new Set(), pick = (m) => { if (!m.uid || seen.has(m.id) || hide.has(m.id) || hide.has(m.uid) || MM_BLOCK.test(m.words)) return null; seen.add(m.id); delete m.words; m.licKo = MM_LIC_KO[m.lic]; return m; };
   const A = a.items.map(pick).filter(Boolean), B = b.items.map(pick).filter(Boolean);
   if (!q) { A.sort((x, y) => y.likes - x.likes); B.sort((x, y) => y.likes - x.likes); }
-  const items = []; for (let k = 0; k < Math.max(A.length, B.length); k++) { if (B[k]) items.push(B[k]); if (A[k]) items.push(A[k]); } // 두 곳을 번갈아 섞는다
-  for (const m of items) { m.ko = mmEn2Ko(m.name); m.page = "/3d-printing/model/" + m.id + "/"; }
+  const items = page ? [] : await mkForMall(env, raw, ck).catch(() => []); // 작가 판매 모델은 첫 쪽 맨 앞에 (한글 이름 그대로, 또는 바꾼 영어 낱말로)
+  if (!page && q && q !== raw) items.push(...(await mkForMall(env, q, ck).catch(() => [])).filter((x) => !items.some((y) => y.id === x.id)));
+  for (let k = 0; k < Math.max(A.length, B.length); k++) { if (B[k]) items.push(B[k]); if (A[k]) items.push(A[k]); } // 두 곳을 번갈아 섞는다
+  for (const m of items) { if (m.src !== "mk") { m.ko = mmEn2Ko(m.name); m.page = "/3d-printing/model/" + m.id + "/"; } }
   if (kv && items.length) await mmIndex(kv, items).catch(() => {}); // 모델 페이지 사이트맵에 넣을 목록
   const out = J({ ok: true, items, next: a.more || b.more ? page + 1 : null, q: raw !== q ? q : "", cats: page ? undefined : MM_CATLIST }, "public, max-age=600");
   if (cache && items.length) await cache.put(key, out.clone()).catch(() => {});
@@ -4916,7 +4925,7 @@ async function modelMall(req, env, url) {
 
 // 사이트맵용 목록: 몰에서 보여 준 모델(최근 5000개)을 한 열쇠에 모은다. 새 모델이 있을 때만 다시 쓴다
 async function mmIndex(kv, items) {
-  const cur = JSON.parse(await kv.get("mm:idx") || "[]"), have = new Set(cur.map((x) => x[0])), add = items.filter((m) => !have.has(m.id)).map((m) => [m.id, Date.now()]);
+  const cur = JSON.parse(await kv.get("mm:idx") || "[]"), have = new Set(cur.map((x) => x[0])), add = items.filter((m) => m.src !== "mk" && !have.has(m.id)).map((m) => [m.id, Date.now()]);
   if (add.length) await kv.put("mm:idx", JSON.stringify(cur.concat(add).slice(-5000)));
 }
 // 모델 한 개의 정보 (두 사이트에서 직접 다시 확인: 라이선스 · 내려받기 · 금지 낱말 · 숨김). 하루 기억
@@ -4943,12 +4952,14 @@ async function mmOne(env, id) {
   if (kv) await kv.put(ck, JSON.stringify(o), { expirationTtl: 86400 }).catch(() => {});
   return o;
 }
+const MM_ONE_CSS = ".mm-crumb{font-size:14px;color:var(--ink-2);margin-bottom:10px}.mm-crumb a{color:inherit}.mm-one{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;margin-top:20px}.mm-one__v{position:relative;aspect-ratio:4/3;background:#111;border-radius:14px;overflow:hidden}.mm-one__v iframe,.mm-one__v img{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain}.mm-one__b{display:grid;gap:14px;align-content:start}.mm-tags{display:flex;flex-wrap:wrap;gap:6px}.mm-desc{margin-top:18px}.mm-desc p{white-space:pre-line;color:var(--ink-2);font-size:14px}@media (max-width:760px){.mm-one{grid-template-columns:minmax(0,1fr)}}";
 const mmEsc = (t) => String(t || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const MM_SRC = { sf: "Sketchfab", tv: "Thingiverse" }, MM_LICURL = { cc0: "https://creativecommons.org/publicdomain/zero/1.0/", by: "https://creativecommons.org/licenses/by/4.0/", "by-sa": "https://creativecommons.org/licenses/by-sa/4.0/" };
 // 모델 한 개 페이지 /3d-printing/model/<id>/ — 몰 페이지를 틀로 써서 제목 · 설명 · 본문 · 구조화 데이터를 이 모델 것으로 바꾼다
 async function mmPage(req, env, url) {
   const id = url.pathname.split("/")[3] || "", base = "https://ur-team.com";
   if (!url.pathname.endsWith("/")) return Response.redirect(url.origin + url.pathname + "/", 301);
+  if (id.startsWith("mk-")) return mkPage(req, env, url, id.slice(3));
   const o = await mmOne(env, id).catch(() => null);
   const tpl = await env.ASSETS.fetch(new Request(new URL("/3d-printing/models/", url.origin), { headers: req.headers }));
   if (!o) return new Response(tpl.body, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex" } });
@@ -4983,16 +4994,227 @@ ${o.desc ? `<details class="mm-desc"><summary>작가 설명 (원문)</summary><p
     .on('meta[property="og:image"]', set(o.img || base + "/assets/img/p3/adeuk-tx.webp")).on('meta[property="og:image:width"]', { element(el) { el.remove(); } }).on('meta[property="og:image:height"]', { element(el) { el.remove(); } })
     .on('link[rel="canonical"]', { element(el) { el.setAttribute("href", canon); } }).on('link[rel="alternate"]', { element(el) { el.setAttribute("href", canon); } })
     .on('script[type="application/ld+json"]', { element(el) { el.remove(); } })
-    .on("head", { element(el) { el.append(`<script type="application/ld+json">${ld}</script><style>.mm-crumb{font-size:14px;color:var(--ink-2);margin-bottom:10px}.mm-crumb a{color:inherit}.mm-one{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;margin-top:20px}.mm-one__v{position:relative;aspect-ratio:4/3;background:#111;border-radius:14px;overflow:hidden}.mm-one__v iframe,.mm-one__v img{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain}.mm-one__b{display:grid;gap:14px;align-content:start}.mm-tags{display:flex;flex-wrap:wrap;gap:6px}.mm-desc{margin-top:18px}.mm-desc p{white-space:pre-line;color:var(--ink-2);font-size:14px}@media (max-width:760px){.mm-one{grid-template-columns:minmax(0,1fr)}}</style>`, { html: true }); } })
+    .on("head", { element(el) { el.append(`<script type="application/ld+json">${ld}</script><style>${MM_ONE_CSS}</style>`, { html: true }); } })
     .on("main#main", { element(el) { el.setInnerContent(body, { html: true }); } })
     .transform(new Response(tpl.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } }));
   return res;
 }
+// 작가 판매 모델 페이지 /3d-printing/model/mk-<id>/ — 사진 · 가격 · 사기(결제) · 산 뒤 내려받기와 '유어팀에서 출력하기'
+async function mkPage(req, env, url, mid) {
+  const kv = store(env), base = "https://ur-team.com", m = kv ? await mkGet(kv, mid) : null;
+  const tpl = await env.ASSETS.fetch(new Request(new URL("/3d-printing/models/", url.origin), { headers: req.headers }));
+  if (!m || m.status !== "on") return new Response(tpl.body, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex" } });
+  const canon = base + "/3d-printing/model/mk-" + m.id + "/", cat = m.cat ? MM_CATLIST.find((c) => c.k === m.cat.split(".")[0]) : null;
+  const title = `${m.name} 3D 모델 파일 · 3D프린팅 출력 | 유어팀 3D프린팅`;
+  const desc = `${m.name} 3D 프린팅용 모델 파일(${m.files.map((f) => f.name.split(".").pop().toUpperCase()).filter((v, i, a) => a.indexOf(v) === i).join(" · ")})을 작가 ${m.by}에게서 바로 구입하고, 유어팀 3D프린팅에 출력까지 맡길 수 있습니다. 파일 ${won0(m.price)}원.`;
+  const imgs = m.imgs.map((k) => "/api/mk/img/" + k);
+  const body = `<section class="sec mm-hero"><div class="wrap">
+<nav class="mm-crumb" aria-label="현재 위치"><a href="/3d-printing/">유어팀 3D프린팅</a> › <a href="/3d-printing/models/">3D 모델 출력 몰</a>${cat ? ` › <a href="/3d-printing/models/?cat=${cat.k}">${mmEsc(cat.ko)}</a>` : ""} › <span>${mmEsc(m.name)}</span></nav>
+<h1 class="h1">${mmEsc(m.name)} 3D 모델 파일</h1>
+<p class="lead">작가 ${mmEsc(m.by)} · ${mmEsc(MK_LIC[m.lic])} · 유어팀 3D프린팅 작가 입점 모델</p>
+<div class="mm-one"><div><div class="mm-one__v"><img src="${mmEsc(imgs[0] || "")}" alt="${mmEsc(m.name)} 3D 프린팅 모델 사진" data-mk-main></div>
+${imgs.length > 1 ? `<div class="mk-thumbs">${imgs.map((u, i) => `<button type="button" data-mk-img="${mmEsc(u)}" aria-label="사진 ${i + 1}"><img src="${mmEsc(u)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}</div>
+<div class="mm-one__b" data-mk="${mmEsc(m.id)}" data-price="${m.price}">
+<p class="mk-price"><b>${won0(m.price)}원</b> <span>모델 파일 (${m.files.length}개)</span></p>
+<div data-mk-box><p class="mm-note">결제 창을 준비하는 중…</p></div>
+<dl class="spec"><div><dt>파일</dt><dd>${m.files.map((f) => mmEsc(f.name) + " (" + (f.size / 1048576).toFixed(1) + "MB)").join("<br>")}</dd></div><div><dt>쓰는 범위</dt><dd>${mmEsc(MK_LIC[m.lic])}</dd></div><div><dt>만든 사람</dt><dd>${mmEsc(m.by)}</dd></div><div><dt>출력</dt><dd>파일을 산 뒤 '유어팀에서 출력하기'로 바로 맡길 수 있어요 (파일을 다시 올리지 않아도 됩니다)</dd></div></dl>
+</div></div>
+${m.desc ? `<div class="mk-desc"><h2 class="h3">작가 설명</h2><p>${mmEsc(m.desc)}</p></div>` : ""}
+<p class="mm-note">유어팀은 통신판매중개자로, 모델 파일의 판매자는 작가 ${mmEsc(m.by)}입니다. 디지털 파일은 내려받은 뒤에는 청약철회(환불)가 제한됩니다(전자상거래법 제17조). 내려받기 전에는 유어팀에 문의하면 환불해 드립니다. <a href="/3d-printing/creators/">3D 모델 작가 입점 안내</a></p>
+</div></section><script defer src="/assets/js/mk-buy.js"></script>`;
+  const ld = JSON.stringify([{ "@context": "https://schema.org", "@type": "Product", name: m.name, description: (m.desc || desc).slice(0, 500), image: imgs.map((u) => base + u), url: canon, category: "3D 프린팅 모델 파일", brand: { "@type": "Brand", name: m.by },
+      offers: { "@type": "Offer", price: m.price, priceCurrency: "KRW", availability: "https://schema.org/InStock", url: canon, seller: { "@type": "Person", name: m.by } } },
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "유어팀 3D프린팅", item: base + "/3d-printing/" }, { "@type": "ListItem", position: 2, name: "3D 모델 출력 몰", item: base + "/3d-printing/models/" }, { "@type": "ListItem", position: 3, name: m.name, item: canon }] }]).replace(/</g, "\\u003c");
+  const set = (v) => ({ element(el) { el.setAttribute("content", v); } });
+  return new HTMLRewriter()
+    .on("title", { element(el) { el.setInnerContent(title); } })
+    .on('meta[name="description"]', set(desc)).on('meta[property="og:title"]', set(title)).on('meta[property="og:description"]', set(desc)).on('meta[property="og:url"]', set(canon))
+    .on('meta[property="og:image"]', set(imgs[0] ? base + imgs[0] : base + "/assets/img/p3/adeuk-tx.webp")).on('meta[property="og:image:width"]', { element(el) { el.remove(); } }).on('meta[property="og:image:height"]', { element(el) { el.remove(); } })
+    .on('link[rel="canonical"]', { element(el) { el.setAttribute("href", canon); } }).on('link[rel="alternate"]', { element(el) { el.setAttribute("href", canon); } })
+    .on('script[type="application/ld+json"]', { element(el) { el.remove(); } })
+    .on("head", { element(el) { el.append(`<script type="application/ld+json">${ld}</script><style>${MM_ONE_CSS}.mk-thumbs{display:flex;gap:8px;margin-top:8px}.mk-thumbs button{border:1px solid var(--line);border-radius:8px;padding:0;width:64px;height:64px;overflow:hidden;cursor:pointer;background:var(--bg-2)}.mk-thumbs img{width:100%;height:100%;object-fit:cover}.mk-price b{font-size:28px}.mk-price span{color:var(--ink-2);margin-left:6px}.mk-desc{margin-top:22px}.mk-desc p{white-space:pre-line;color:var(--ink-2)}.mk-form{display:grid;gap:10px}.mk-form label{display:grid;gap:4px;font-size:14px}.mk-form input,.mk-form textarea{padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;font:inherit}.mk-form .mk-ag{display:flex;gap:8px;align-items:flex-start}.mk-ok{background:#e7f6ee;border-radius:12px;padding:14px;display:grid;gap:8px}</style>`, { html: true }); } })
+    .on("main#main", { element(el) { el.setInnerContent(body, { html: true }); } })
+    .transform(new Response(tpl.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }));
+}
 async function mmSitemap(env) {
   const kv = store(env), list = kv ? JSON.parse(await kv.get("mm:idx") || "[]") : [];
+  if (kv) for (const x of await mkList(kv, (x) => x.s === "on").catch(() => [])) list.unshift(["mk-" + x.id, x.t || Date.now()]);
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
     list.map(([id, t]) => `<url><loc>https://ur-team.com/3d-printing/model/${id}/</loc><lastmod>${new Date(t).toISOString().slice(0, 10)}</lastmod></url>`).join("\n") + `\n</urlset>\n`;
   return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// [mk] 3D 모델 작가 입점 · 파일 판매 (/3d-printing/creators/) — 2026-12-19 사장님 결정
+//   작가가 자기 모델 파일을 올려 팔고, 유어팀은 판매 금액의 10%(KV mk:cfg.fee)를 수수료로 받는다. 정산은 한 달에 한 번 계좌이체(사람이 이체 → 관리자 '지급 완료').
+//   작가 계정 = 3D 도구 로그인과 같은 acct:<id> (+ a.mk 정보, 계좌번호는 잠가서 저장). 모델은 사장님 확인(승인) 뒤에만 몰에 보인다.
+//   손님은 로그인 없이 카드 결제(주문번호 mk-) → 내려받기 주소(30일 · 10번). 내려받기 전까지만 환불(전자상거래법: 디지털 콘텐츠는 내려받으면 청약철회 제한 — 화면에 미리 알림).
+//   손님에게 '유어팀에서 출력하기'를 늘 함께 보여 준다(파일은 유어팀에 이미 있어 다시 올리지 않아도 됨).
+// ══════════════════════════════════════════════════════════════════════════════
+const MK = { PAGE: "/3d-printing/creators/", PREFIX: "mk-", MIN: 1000, MAX: 1000000, FILES: 5, IMGS: 4, DL_N: 10, DL_D: 30 };
+const MK_LIC = { personal: "개인 소장 · 출력용 (출력물 판매 불가)", commercial: "출력물 판매 가능" };
+async function mkCfg(env) { const kv = store(env); const c = kv ? await kv.get("mk:cfg", "json").catch(() => null) : null; return { fee: 10, wh: 3.3, on: true, ...(c || {}) }; }
+const mkMonth = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0, 7);
+async function mkGet(kv, id) { return /^[a-z0-9]{6,16}$/.test(id || "") ? await kv.get("mkm:" + id, "json").catch(() => null) : null; }
+async function mkPutModel(kv, m) { await kv.put("mkm:" + m.id, JSON.stringify(m), { metadata: { s: m.status, o: m.owner, n: m.name.slice(0, 60), p: m.price, c: m.cat || "", i: m.imgs[0] || "", b: (m.by || "").slice(0, 30), t: m.at } }); }
+async function mkList(kv, f = () => true) { // 모델 수는 많지 않다(수천 개까지 metadata 만으로)
+  const out = []; let cursor; do { const pg = await kv.list({ prefix: "mkm:", cursor }); for (const k of pg.keys) { const x = { id: k.name.slice(4), ...(k.metadata || {}) }; if (f(x)) out.push(x); } cursor = pg.list_complete ? null : pg.cursor; } while (cursor);
+  return out.sort((a, b) => (b.t || 0) - (a.t || 0));
+}
+const mkCard = (x) => ({ id: "mk-" + x.id, src: "mk", uid: x.id, name: x.n, ko: "", img: x.i ? "/api/mk/img/" + x.i : "", by: x.b, price: x.p, page: "/3d-printing/model/mk-" + x.id + "/", lic: "mk", licKo: "작가 판매 " + won0(x.p) + "원" });
+async function mkForMall(env, q, cat) { // 모델 몰(/api/models) 맨 앞에 붙는 판매 중 작가 모델
+  const kv = store(env); if (!kv) return [];
+  const words = String(q || "").toLowerCase().split(/\s+/).filter(Boolean), main = String(cat || "").split(".")[0];
+  return (await mkList(kv, (x) => x.s === "on")).filter((x) => (!cat || x.c === cat || x.c === main || String(x.c).startsWith(main + ".")) && words.every((w) => String(x.n).toLowerCase().includes(w))).slice(0, 24).map(mkCard);
+}
+async function mkSales(kv, month, owner) { return (await kv.get(`mks:${month}:${owner}`, "json").catch(() => null)) || { gross: 0, n: 0, list: [] }; }
+function mkSettle(s, cfg, biz) { const fee = Math.round(s.gross * cfg.fee / 100), net = s.gross - fee, wh = biz ? 0 : Math.floor(net * cfg.wh / 100 / 10) * 10; return { gross: s.gross, n: s.n, fee, net, wh, pay: net - wh }; }
+async function mkGate(req, env, url) {
+  const p = url.pathname, kv = store(env), cfg = await mkCfg(env), tcfg = tgCfg(env), now = Date.now(), post = req.method === "POST";
+  if (!kv) return J({ error: "off", message: "준비 중입니다." });
+  // ── 손님: 사진 · 결제 · 내려받기 (로그인 없음)
+  if (p.startsWith("/api/mk/img/")) { const k = p.slice(12); if (!/^[a-z0-9]{6,16}-\d$/.test(k)) return new Response("", { status: 404 });
+    const r = await vfGet(env, kv, "mki:" + k); if (!r) return new Response("", { status: 404 });
+    return new Response(r.body, { headers: { "content-type": (r.metadata && r.metadata.type) || "image/jpeg", "cache-control": "public, max-age=86400" } }); }
+  if (p === "/api/mk/buy") {
+    if (!post || !tgSameOrigin(req, url)) return J({ error: "method" });
+    if (!env.TOSS_CLIENT_KEY || !env.TOSS_SECRET_KEY) return J({ ok: false, message: "결제 준비 중입니다." });
+    const b = await req.json().catch(() => ({})), m = await mkGet(kv, String(b.id || "").replace(/^mk-/, ""));
+    if (!m || m.status !== "on") return J({ ok: false, message: "지금은 살 수 없는 모델입니다." });
+    const name = String(b.name || "").trim().slice(0, 40), phone = String(b.phone || "").replace(/\D/g, "").slice(0, 11), email = String(b.email || "").trim().slice(0, 80);
+    if (!name || !/^01\d{8,9}$/.test(phone) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return J({ ok: false, message: "이름 · 휴대폰 · 이메일을 정확히 적어 주세요." });
+    if (b.agree !== true) return J({ ok: false, message: "디지털 파일 청약철회 안내에 동의해 주세요." });
+    const oid = MK.PREFIX + m.id + "-" + Date.now().toString(36) + tgRand(3);
+    await kv.put("mko:" + oid, JSON.stringify({ oid, mid: m.id, owner: m.owner, name, phone, email, amount: m.price, item: m.name, at: now, paid: 0 }), { expirationTtl: 2 * 86400 });
+    return J({ ok: true, clientKey: String(env.TOSS_CLIENT_KEY).trim(), orderId: oid, amount: m.price, orderName: ("3D 모델 파일 " + m.name).slice(0, 90), customerName: name, customerEmail: email,
+      successUrl: url.origin + "/api/mk/paid", failUrl: url.origin + "/3d-printing/model/mk-" + m.id + "/?msg=fail" });
+  }
+  if (p === "/api/mk/paid") {
+    const pk = url.searchParams.get("paymentKey") || "", oid = url.searchParams.get("orderId") || "", amt = Number(url.searchParams.get("amount"));
+    const o = oid.startsWith(MK.PREFIX) ? await kv.get("mko:" + oid, "json") : null;
+    if (!o) return tgGo(MK.PAGE + "?msg=mismatch");
+    const back = (q) => tgGo(`/3d-printing/model/mk-${o.mid}/?${q}`);
+    if (o.paid) return back("o=" + oid + "." + o.tok);
+    if (!pk || o.amount !== amt) return back("msg=mismatch");
+    const r = await tgToss(env, "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, oid);
+    if (!r.ok) return back("msg=" + (r.unknown ? "unknown" : "payfail"));
+    o.paid = now; o.pk = pk; o.tok = tgRand(10); o.dl = 0; o.month = mkMonth(now); o.receipt = String((r.data.receipt && r.data.receipt.url) || "");
+    await kv.put("mko:" + oid, JSON.stringify(o)); // 결제된 주문은 지우지 않는다(정산 · 환불 근거)
+    const s = await mkSales(kv, o.month, o.owner); s.gross += amt; s.n++; s.list.push({ o: oid, m: o.mid, a: amt, t: now }); await kv.put(`mks:${o.month}:${o.owner}`, JSON.stringify(s));
+    const m = await mkGet(kv, o.mid); if (m) { m.sold = (m.sold || 0) + 1; await mkPutModel(kv, m); }
+    await ownerAlert(env, `작가 모델 파일 판매 ${won0(amt)}원 · ${o.item} (작가 ${m ? m.by : ""}) · 손님 ${o.name}`).catch(() => {});
+    return back("o=" + oid + "." + o.tok);
+  }
+  if (p.startsWith("/api/mk/order/")) { // 산 손님이 보는 주문 (내려받기 목록 · 출력 맡기기)
+    const [oid, tok] = p.slice(14).split("."); const o = await kv.get("mko:" + oid, "json");
+    if (!o || !o.paid || o.tok !== tok) return J({ ok: false });
+    const m = await mkGet(kv, o.mid);
+    return J({ ok: true, item: o.item, amount: o.amount, left: Math.max(0, MK.DL_N - (o.dl || 0)), until: o.paid + MK.DL_D * 86400e3, receipt: o.receipt, files: m ? m.files.map((f, i) => ({ n: i, name: f.name, size: f.size })) : [] });
+  }
+  if (p.startsWith("/api/mk/dl/")) {
+    const [oid, tok, n] = p.slice(11).split("/"); const o = await kv.get("mko:" + oid, "json");
+    if (!o || !o.paid || o.tok !== tok) return new Response("주문을 찾지 못했습니다.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+    if ((o.dl || 0) >= MK.DL_N || now > o.paid + MK.DL_D * 86400e3) return new Response("내려받기 횟수(10번) 또는 기간(30일)이 지났습니다. 유어팀에 문의해 주세요.", { status: 410, headers: { "content-type": "text/plain; charset=utf-8" } });
+    const m = await mkGet(kv, o.mid), f = m && m.files[+n || 0]; if (!f) return new Response("", { status: 404 });
+    const r = await vfGet(env, kv, f.k); if (!r) return new Response("", { status: 404 });
+    o.dl = (o.dl || 0) + 1; o.dlAt = o.dlAt || now; await kv.put("mko:" + oid, JSON.stringify(o));
+    return new Response(r.body, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`, "cache-control": "no-store" } });
+  }
+  if (p === "/api/mk/print") { // 산 손님 → 유어팀 출력 견적 (파일은 이미 있으니 문의에 주문 번호만)
+    if (!post || !tgSameOrigin(req, url)) return J({ error: "method" });
+    const b = await req.json().catch(() => ({})), [oid, tok] = String(b.o || "").split("."), o = await kv.get("mko:" + oid, "json");
+    if (!o || !o.paid || o.tok !== tok) return J({ ok: false, message: "주문을 찾지 못했습니다." });
+    const lead = { status: "new", at: now, notes: "", name: o.name, phone: o.phone, email: o.email, funnel: "mk-print", page: "/3d-printing/model/mk-" + o.mid + "/",
+      message: `[작가 모델 출력 의뢰] ${o.item} (파일 판매 주문 ${oid}, 파일은 관리자 '작가 모델'에서 받기)\n크기 · 소재 · 수량: ${String(b.msg || "").slice(0, 800)}` };
+    lead.no = await leadNo(kv, now); const id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
+    await kv.put("lead:" + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL });
+    await ownerAlert(env, `작가 모델 출력 의뢰 · ${o.item} · ${o.name} ${o.phone}`).catch(() => {});
+    return J({ ok: true, no: lead.no });
+  }
+  // ── 작가 (로그인)
+  const a = tcfg.kv ? await tgLoad(env, await tgSession(req, env)) : null;
+  if (post && !tgSameOrigin(req, url)) return J({ error: "origin" });
+  if (p === "/api/mk/me") {
+    const out = { fee: cfg.fee, wh: cfg.wh, lic: MK_LIC, cats: MM_CATLIST, login: { google: tcfg.google, kakao: tcfg.kakao }, user: a ? { name: a.name || "", email: a.email || "" } : null };
+    if (!a || !a.mk) return J(out);
+    const mine = await mkList(kv, (x) => x.o === a.id), months = [];
+    for (let k = 0; k < 6; k++) { const d = new Date(now + 9 * 3600e3); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - k); const mo = d.toISOString().slice(0, 7);
+      const s = await mkSales(kv, mo, a.id); if (!s.n && k) continue; const pd = await kv.get(`mkp:${mo}:${a.id}`, "json"); months.push({ month: mo, ...mkSettle(s, cfg, a.mk.biz), paid: pd ? pd.at : 0 }); }
+    return J({ ...out, mk: { ...a.mk, acct: a.mk.acct ? "••••" + a.mk.acct4 : "" }, models: await Promise.all(mine.slice(0, 100).map(async (x) => { const f = await mkGet(kv, x.id) || {}; return { id: x.id, name: x.n, price: x.p, status: x.s, img: x.i ? "/api/mk/img/" + x.i : "", desc: f.desc || "", cat: f.cat || "", lic: f.lic || "personal", rej: f.rej || "" }; })), months });
+  }
+  if (!a) return J({ error: "login", message: "먼저 로그인해 주세요." });
+  if (p === "/api/mk/apply") {
+    if (!post) return J({ error: "method" });
+    const b = await req.json().catch(() => ({})), S = (k, n) => String(b[k] || "").trim().slice(0, n);
+    const v = { name: S("name", 30), real: S("real", 30), phone: String(b.phone || "").replace(/\D/g, "").slice(0, 11), email: S("email", 80), biz: S("biz", 12).replace(/[^0-9]/g, ""), bank: S("bank", 20), holder: S("holder", 30) };
+    if (v.name.length < 2 || !v.real) return J({ error: "name", message: "활동 이름과 실명(또는 상호)을 적어 주세요." });
+    if (!/^01\d{8,9}$/.test(v.phone) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return J({ error: "contact", message: "휴대폰 번호와 이메일을 정확히 적어 주세요." });
+    const acct = String(b.acct || "").replace(/[^0-9]/g, "");
+    if (!a.mk && (!v.bank || !v.holder || acct.length < 8)) return J({ error: "bank", message: "정산받을 은행 · 예금주 · 계좌번호를 적어 주세요." });
+    if (!a.mk && b.agree !== true) return J({ error: "agree", message: "작가 입점 약관에 동의해 주세요." });
+    const first = !a.mk;
+    a.mk = { ...(a.mk || {}), ...v, status: (a.mk && a.mk.status) || "ok", at: (a.mk && a.mk.at) || now, upd: now };
+    if (acct.length >= 8) { a.mk.acct = await tgSeal(env, acct); a.mk.acct4 = acct.slice(-4); }
+    await tgSave(env, a); await kv.put("mkc:" + a.id, "", { metadata: { n: v.name } });
+    if (first) await ownerAlert(env, `3D 모델 작가 입점 · ${v.name} (${v.real}) — 모델을 올리면 관리자 '작가 모델'에서 확인 · 승인해 주세요`).catch(() => {});
+    return J({ ok: true });
+  }
+  if (!a.mk) return J({ error: "apply", message: "먼저 작가 정보를 적어 주세요." });
+  if (a.mk.status === "off") return J({ error: "off", message: "판매가 멈춘 계정입니다. 유어팀에 문의해 주세요." });
+  if (p === "/api/mk/model") { // 새로 올리기 · 고치기 (multipart). 고치면 다시 확인 대기
+    if (!post) return J({ error: "method" });
+    const f = await req.formData().catch(() => null); if (!f) return J({ error: "form", message: "입력을 읽지 못했어요." });
+    const S = (k, n) => String(f.get(k) || "").trim().slice(0, n), old = f.get("id") ? await mkGet(kv, S("id", 16)) : null;
+    if (old && old.owner !== a.id) return J({ error: "perm" });
+    const price = Math.round(+S("price", 9) / 100) * 100, cat = mmCat(S("cat", 30)) ? S("cat", 30) : "", lic = MK_LIC[S("lic", 12)] ? S("lic", 12) : "personal";
+    const m = old || { id: tgRand(4).toLowerCase().replace(/[^a-z0-9]/g, "") + Date.now().toString(36).slice(-6), owner: a.id, at: now, files: [], imgs: [], sold: 0 };
+    Object.assign(m, { name: S("name", 80), desc: S("desc", 3000) || (old && old.desc) || "", cat: cat || (old && old.cat) || "", price, lic, by: a.mk.name, status: "pending", upd: now, rej: "" });
+    if (m.name.length < 2) return J({ error: "name", message: "모델 이름을 적어 주세요." });
+    if (!(price >= MK.MIN && price <= MK.MAX)) return J({ error: "price", message: `판매 가격은 ${won0(MK.MIN)}원 ~ ${won0(MK.MAX)}원 사이로 적어 주세요.` });
+    if (!old && f.get("own") !== "1") return J({ error: "own", message: "직접 만들었거나 판매할 권리가 있는 모델인지 확인해 주세요." });
+    const files = f.getAll("file").filter((x) => x instanceof Blob && x.size > 0), imgs = f.getAll("img").filter((x) => x instanceof Blob && x.size > 0);
+    if (files.length) { if (files.length > MK.FILES) return J({ error: "files", message: `파일은 ${MK.FILES}개까지 올릴 수 있어요.` });
+      for (const x of files) { if (x.size > vfMax(env)) return J({ error: "big", message: `파일 하나가 ${Math.round(vfMax(env) / 1048576)}MB 를 넘어요.` });
+        if (!/\.(stl|3mf|obj|step|stp|zip|ply|amf)$/i.test(x.name || "")) return J({ error: "type", message: "STL · 3MF · OBJ · STEP · PLY · ZIP 파일만 올릴 수 있어요." }); }
+      for (const old1 of m.files) await vfDel(env, kv, old1.k).catch(() => {});
+      m.files = []; for (const [i, x] of files.entries()) { const k = `mkf:${m.id}-${i}`; await vfPut(env, kv, k, await x.arrayBuffer(), { name: String(x.name).slice(0, 120) }); m.files.push({ k, name: String(x.name).slice(0, 120), size: x.size }); } }
+    if (!m.files.length) return J({ error: "files", message: "판매할 모델 파일을 올려 주세요." });
+    if (imgs.length) { for (const x of imgs.slice(0, MK.IMGS)) if (!/^image\/(jpeg|png|webp)$/.test(x.type) || x.size > 3 * 1048576) return J({ error: "img", message: "사진은 JPG · PNG · WEBP, 3MB 까지예요." });
+      m.imgs = []; for (const [i, x] of imgs.slice(0, MK.IMGS).entries()) { const k = `${m.id}-${i}`; await vfPut(env, kv, "mki:" + k, await x.arrayBuffer(), { type: x.type }); m.imgs.push(k); } }
+    if (!m.imgs.length) return J({ error: "img", message: "모델 사진을 한 장 이상 올려 주세요(출력물 · 렌더 사진)." });
+    await mkPutModel(kv, m);
+    await ownerAlert(env, `작가 모델 ${old ? "수정" : "새로 올림"} · ${m.name} · ${won0(price)}원 · 작가 ${a.mk.name} — 관리자 '작가 모델'에서 확인 · 승인`).catch(() => {});
+    return J({ ok: true, id: m.id });
+  }
+  if (p === "/api/mk/model/off") { // 작가가 판매 멈추기 · 다시 확인 받기
+    const b = await req.json().catch(() => ({})), m = await mkGet(kv, String(b.id || "")); if (!m || m.owner !== a.id) return J({ error: "perm" });
+    m.status = b.on ? "pending" : "off"; await mkPutModel(kv, m); return J({ ok: true });
+  }
+  return J({ error: "path" });
+}
+// 관리자 (사장님만): 확인 대기 · 승인 · 거절 · 멈춤, 작가 목록, 달별 정산(계좌번호는 여기서만 풀어 보여 줌) · 지급 완료, 확인용 파일 받기
+async function mkAdmin(req, env, url) {
+  const kv = store(env), cfg = await mkCfg(env), now = Date.now(); if (!kv) return J({ error: "kv" });
+  if (url.pathname === "/api/admin/mk-file") { const m = await mkGet(kv, url.searchParams.get("id")), f = m && m.files[+url.searchParams.get("n") || 0]; if (!f) return new Response("", { status: 404 });
+    const r = await vfGet(env, kv, f.k); return r ? new Response(r.body, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}` } }) : new Response("", { status: 404 }); }
+  if (req.method === "PUT") {
+    const b = await req.json().catch(() => ({}));
+    if (b.op === "cfg") { const c = { fee: Math.min(50, Math.max(0, +b.fee || 10)), wh: Math.min(20, Math.max(0, +b.wh || 0)) }; await kv.put("mk:cfg", JSON.stringify(c)); return J({ ok: true }); }
+    if (b.op === "paid") { if (!/^\d{4}-\d{2}$/.test(b.month || "") || !b.owner) return J({ error: "bad" }); await kv.put(`mkp:${b.month}:${b.owner}`, JSON.stringify({ at: now, pay: +b.pay || 0 })); return J({ ok: true }); }
+    if (b.op === "creator") { const a = await tgLoad(env, String(b.owner || "")); if (!a || !a.mk) return J({ error: "bad" }); a.mk.status = b.on ? "ok" : "off"; await tgSave(env, a); return J({ ok: true }); }
+    const m = await mkGet(kv, String(b.id || "")); if (!m) return J({ error: "bad" });
+    if (b.op === "approve") { m.status = "on"; m.okAt = now; m.rej = ""; } else if (b.op === "reject") { m.status = "rejected"; m.rej = String(b.why || "").slice(0, 300); } else if (b.op === "off") m.status = "off"; else return J({ error: "op" });
+    await mkPutModel(kv, m); return J({ ok: true });
+  }
+  const models = await mkList(kv), owners = [...new Set(models.map((x) => x.o))];
+  const ck = []; let cursor; do { const pg = await kv.list({ prefix: "mkc:", cursor }); for (const k of pg.keys) ck.push(k.name.slice(4)); cursor = pg.list_complete ? null : pg.cursor; } while (cursor);
+  const creators = [];
+  for (const id of new Set([...ck, ...owners])) { const a = await tgLoad(env, id); if (!a || !a.mk) continue;
+    const months = []; for (let k = 0; k < 3; k++) { const d = new Date(now + 9 * 3600e3); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - k); const mo = d.toISOString().slice(0, 7);
+      const s = await mkSales(kv, mo, id); if (!s.n) continue; const pd = await kv.get(`mkp:${mo}:${id}`, "json"); months.push({ month: mo, ...mkSettle(s, cfg, a.mk.biz), paid: pd ? pd.at : 0 }); }
+    creators.push({ id, name: a.mk.name, real: a.mk.real, phone: a.mk.phone, email: a.mk.email, biz: a.mk.biz || "", bank: a.mk.bank, holder: a.mk.holder, acct: a.mk.acct ? await tgOpen(env, a.mk.acct).catch(() => "") : "", status: a.mk.status, months }); }
+  const pend = []; for (const x of models.filter((x) => x.s === "pending").slice(0, 50)) { const m = await mkGet(kv, x.id); if (m) pend.push({ ...m, imgs: m.imgs.map((k) => "/api/mk/img/" + k) }); }
+  return J({ cfg, pending: pend, models: models.map((x) => ({ id: x.id, name: x.n, price: x.p, status: x.s, by: x.b, owner: x.o })), creators });
 }
 
 // ── 손님 창구 ──
@@ -5247,6 +5469,7 @@ export default {
     if (url.pathname === "/api/shop/lookup" && req.method === "POST") { try { return await shopLookup(req, env); } catch { return J({ ok: false, error: "server" }); } }
     if (url.pathname === "/api/shop/ingest") { try { return await shopIngest(req, env, url); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/vault/ingest") { try { return await vaultIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
+    if (url.pathname.startsWith("/api/mk/")) { try { return await mkGate(req, env, url); } catch (e) { return J({ ok: false, message: "잠시 뒤 다시 시도해 주세요." }); } } // 작가 입점 · 파일 판매 [mk]
     if (url.pathname === "/3d-printing/model-sitemap.xml") return await mmSitemap(env);
     if (url.pathname.startsWith("/3d-printing/model/") && req.method === "GET") { try { return await mmPage(req, env, url); } catch { return new Response("", { status: 500 }); } }
     if (url.pathname === "/api/models" && req.method === "GET") { try { return await modelMall(req, env, url); } catch { return J({ ok: false, items: [] }); } }
