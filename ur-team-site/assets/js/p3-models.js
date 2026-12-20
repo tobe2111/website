@@ -49,7 +49,9 @@
     for (const m of j.items) { if (shown.has(m.id)) continue; shown.add(m.id); (m.src === "mk" ? mkGrid : grid).appendChild(card(m)); }
     mkBox.hidden = !mkGrid.children.length; pubH.hidden = mkBox.hidden || !grid.children.length;
     msg.hidden = grid.children.length + mkGrid.children.length > 0;
-    if (msg.hidden === false) msg.textContent = j.noWord ? "그 낱말은 아직 모르는 말이에요. 비슷한 다른 말이나 영어로 찾아 보세요. (예: 공룡, 화분, 휴대폰 거치대)" : "조건에 맞는 모델이 없어요. 다른 말로 찾아 보세요.";
+    if (msg.hidden === false) { msg.textContent = (j.noWord ? "그 낱말은 아직 모르는 말이에요. 비슷한 다른 말이나 영어로 찾아 보세요. (예: 공룡, 화분, 휴대폰 거치대)" : "조건에 맞는 모델이 없어요. 다른 말로 찾아 보세요.") + " 원하는 모델이 없으면 ";
+      const a1 = d.createElement("a"); a1.href = "/3d-printing/#compare"; a1.textContent = "가진 3D 파일을 올려 바로 견적"; const a2 = d.createElement("a"); a2.href = "/3d-printing/#quote"; a2.dataset.prefill = "[모델 몰] 찾는 모델이 없어요: " + (q || label()) + " — 모델링부터 상담 원해요";
+      a2.textContent = "모델링부터 상담"; msg.append(a1, "을 받거나 ", a2, "해 보세요."); }
     next = j.next; more.hidden = next == null;
   }
   function card(m) {
