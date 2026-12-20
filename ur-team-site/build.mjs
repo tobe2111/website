@@ -636,7 +636,7 @@ function renderRaw(raw, file, route, lang, post, hub) {
       return h.replace(/<!--@\s*topic\s+(\d+)\s*-->/g, (m, n) =>
         lang === "ko" && cfg && Array.isArray(cfg[0]) && cfg[+n] ? topicSection(cfg[+n], lang) : "");
     }
-    const add = topicPosts(route.path, lang);
+    const add = topicPosts(route.path, lang) + toolGuide(route.path, lang);
     if (!add) return h;
     if (/<!--@\s*cta\s*-->/.test(h)) return h.replace(/<!--@\s*cta\s*-->/, (m) => add + m);
     const at = h.lastIndexOf('<section class="cta">');
@@ -767,6 +767,54 @@ function topicSection([topic, pickFn], lang) {
       </a>`).join("") + `\n    </div></div></section>\n\n`;
 }
 
+// 3D 도구 페이지 아래 '함께 보면 좋은 것': 그 도구와 맞는 안내 글 3편 + 출력 대행 · 가격 · 모델 몰 · 작업 사례 링크
+// (2026-12-20 서치콘솔 '크롤링됨-미색인' · '발견됨-미색인' 줄이기 — 도구 ↔ 글 ↔ 서비스가 서로 이어지게)
+const TOOL_TOPIC = [
+  [/step|iges/, /step|stp|iges|cad/i], [/3mf/, /3mf/i], [/obj/, /obj/i], [/glb|gltf/, /glb|gltf|obj-vs/i], [/ply|off|amf/, /stl-file-format|file-format|obj-vs/i],
+  [/split-zip|stl-reduce/, /polygon|file-size|split|용량/i], [/filament|weight|print-time/, /weight|filament|무게|필라멘트|-cost-|\bpla\b/i],
+  [/stl-repair|stl-check/, /repair|error|check|오류/i], [/stl-resize/, /resize|scale|크기/i], [/stl-split/, /split|large|분할/i],
+  [/keychain|qr/, /keychain|키링|name|명판/i], [/lithophane/, /lithophane|리토판/i], [/fit-tolerance/, /tolerance|fit|공차/i],
+  [/logo-to-3d/, /logo|로고|sign|간판/i], [/image-to-3d/, /scan|figure|피규어|ai/i], [/3d-viewer/, /viewer|뷰어|stl-file|file-format/i],
+];
+const TOOL_SVC = {
+  ko: [["/3d-printing/", "3D프린팅 출력 대행"], ["/3d-printing/price/", "3D프린팅 가격 · 무료 즉시 견적"], ["/3d-printing/models/", "3D 모델 출력 몰"], ["/3d-printing/cases/", "3D프린팅 작업 사례"],
+    ["/3d-printing/prototype/", "시제품 제작"], ["/3d-printing/small-batch/", "소량 생산"], ["/3d-printing/figure-goods/", "피규어 · 굿즈 제작"]],
+  en: [["/en/3d-printing/", "3D printing service"], ["/en/3d-printing/price/", "3D printing price · instant quote"], ["/en/3d-printing/nylon/", "Nylon SLS · MJF"], ["/en/3d-printing/metal/", "Metal 3D printing"], ["/en/3d-printing/clear-resin/", "Clear resin"]],
+};
+// 3D프린팅 글 아래 도구 · 서비스 바로가기 (글 → 도구 · 모델 몰 · 작업 사례로 이어지게)
+function postTools(lang) {
+  const EN = lang === "en";
+  const tools = EN ? [["/en/3d-viewer/", "Free 3D viewer"], ["/en/3d-viewer/step/", "STEP viewer"], ["/en/3d-converter/step-to-stl/", "STEP to STL"], ["/en/3d-tools/print-weight/", "Print weight calculator"], ["/en/3d-tools/filament-calculator/", "Filament calculator"], ["/en/3d-converter/split-zip/", "STL compressor"]]
+    : [["/3d-viewer/", "무료 3D 뷰어"], ["/3d-converter/", "3D 파일 변환기"], ["/3d-tools/print-weight/", "무게 · 견적 계산기"], ["/3d-tools/", "무료 3D 도구 모음"]];
+  return `<ul class="tl__links">${[...tools, ...TOOL_SVC[EN ? "en" : "ko"].slice(0, EN ? 2 : 4)].map(([u, n]) => `<li><a href="${u}">${n}</a></li>`).join("")}</ul>`;
+}
+function toolGuide(path, lang) {
+  const p = path.replace(/^\/en/, "");
+  if (!/^\/3d-(tools|converter|viewer)\/./.test(p)) return "";
+  const EN = lang === "en", pre = LANGS[lang].prefix;
+  const all = posts(lang).filter((x) => SECTION(x.category) === "p3");
+  const t = TOOL_TOPIC.find(([r]) => r.test(p));
+  const hay = (x) => x.slug + " " + x.title;
+  const general = /stl|file|파일|3d-print|3D프린팅/i;
+  const pick = [...new Set([...(t ? all.filter((x) => t[1].test(hay(x))) : []), ...all.filter((x) => general.test(hay(x)))])].slice(0, 3);
+  const cards = pick.length ? `<div class="posts">` + pick.map((x) => `
+      <a class="post-card" href="${pre}/blog/${x.slug}/">
+        <div class="post-card__img">${x.cover ? `<img src="${esc(x.cover)}" alt="" loading="lazy">` : ""}</div>
+        <div class="post-card__tx"><span class="k">${esc(x.category)} · <time datetime="${x.date}">${x.date.replace(/-/g, ".")}</time></span>
+        <b>${esc(x.title)}</b></div>
+      </a>`).join("") + `\n    </div>` : "";
+  // 영문 변환기는 서로 잇는 줄이 없어(들어오는 링크 0) 형식 변환 목록을 함께 둔다
+  const conv = EN ? `\n    <ul class="tl__links">` + ["step-to-stl", "3mf-to-stl", "obj-to-stl", "stl-to-obj", "stl-to-3mf", "stl-to-glb", "glb-to-stl", "obj-to-glb", "ply-to-stl"]
+    .filter((c) => `/3d-converter/${c}/` !== p).map((c) => `<li><a href="/en/3d-converter/${c}/">${c.toUpperCase().replace(/-TO-/, " to ")}</a></li>`).join("") + `</ul>` : "";
+  return `<section class="sec sec--soft topicposts"><div class="wrap">
+    <div class="topicposts__head"><div><p class="eyebrow">${EN ? "Guides" : "안내 글"}</p><h2 class="h3">${EN ? "Guides and next steps" : "이 도구와 함께 보면 좋은 글 · 서비스"}</h2></div></div>
+    ${cards}
+    <ul class="tl__links">${TOOL_SVC[EN ? "en" : "ko"].map(([u, n]) => `<li><a href="${u}">${n}</a></li>`).join("")}</ul>${conv}
+  </div></section>
+
+`;
+}
+
 const BLOG_ORDER = ["네이버 광고", "구글 · 인스타그램 광고", "당근 · 지역 마케팅", "블로그 · 콘텐츠", "마케팅 전략 · 성과", "병원 마케팅", "국내 유통", "해외 수출", "3D프린팅"];
 const blogRank = (c) => { const i = BLOG_ORDER.indexOf(c); return i < 0 ? BLOG_ORDER.length : i; };
 // 블로그 갈래: 마케팅 · 3D프린팅 · 유통 수출은 서로 섞지 않는다 (2026-12 사장님: "완전히 따로")
@@ -837,7 +885,7 @@ function renderPosts(lang) {
         <div class="post-card__img">${x.cover ? `<img src="${esc(x.cover)}" alt="" loading="lazy">` : ""}</div>
         <div class="post-card__tx"><span class="k">${esc(cat(x))} · <time datetime="${x.date}">${x.date.replace(/-/g, ".")}</time>${viewsTag(x, lang)}</span>
         <b>${esc(x.title)}</b></div>
-      </a>`).join("") + `\n    </div>${allLink}</div></section>`;
+      </a>`).join("") + `\n    </div>${allLink}${SECTION(cat(p)) === "p3" ? postTools(lang) : ""}</div></section>`;
   };
   // 소제목에 번호표(id)를 달고 목차를 만든다. '참고한 자료'는 목차에서 뺀다
   const withToc = (html) => {

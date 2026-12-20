@@ -1,0 +1,35 @@
+<!-- {"title": "How to compress an STL file so it fits in email or an upload form", "seoTitle": "STL File Compressor: How to Make an STL Smaller", "date": "2026-12-20", "category": "3D printing", "summary": "Zip it, convert it to 3MF, or split it into parts. Three ways to shrink a large STL without losing the shape, and when to reduce the triangle count instead.", "cover": "/assets/img/p3/ws-resin-dino-head.webp", "keywords": ["stl file compressor", "compress stl file", "reduce stl file size", "stl too large to email", "split zip 3d file"]} -->
+<p>To make an STL file smaller without changing its shape, compress it into a ZIP or convert it to 3MF. STL stores every triangle as plain numbers, so it often shrinks to a fraction of its size when compressed. UrTeam's free <a href="/en/3d-converter/split-zip/">STL file compressor</a> does both in your browser and can also split the result into 10, 25, 50 or 100 MB pieces for email or upload limits. The file is not uploaded to a server.</p>
+<p><strong>Key takeaways</strong></p>
+<ul>
+  <li>ZIP and 3MF are lossless: the model is exactly the same after opening.</li>
+  <li>Split ZIP pieces join back together in common tools such as 7-Zip.</li>
+  <li>If the file is still too heavy (for example a 3D scan), reduce the triangle count instead; that changes the mesh slightly.</li>
+  <li>Check the result in a viewer before you send it.</li>
+</ul>
+
+<h2>Why are STL files so big?</h2>
+<p>An STL file lists every triangle on the surface of the model with its corner coordinates. Smooth curves need many small triangles, and 3D scans or sculpted figures can contain millions of them. Nothing is compressed inside the file, so a detailed model can easily reach hundreds of MB.</p>
+
+<h2>How do I compress an STL file?</h2>
+<ol>
+  <li><strong>Open the compressor</strong>: go to <a href="/en/3d-converter/split-zip/">split and compress 3D files</a>.</li>
+  <li><strong>Add the files</strong>: drop one or more STL, OBJ or 3MF files.</li>
+  <li><strong>Choose how</strong>: make one ZIP, or split it into pieces of 10, 25, 50 or 100 MB. To keep a single model file, convert it to 3MF instead.</li>
+  <li><strong>Download and check</strong>: open the result in the <a href="/en/3d-viewer/">3D viewer</a> to confirm it still looks right.</li>
+</ol>
+
+<h2>ZIP, 3MF or split: which should I use?</h2>
+<table>
+  <thead><tr><th>Method</th><th>Shape changes?</th><th>Best for</th></tr></thead>
+  <tbody>
+    <tr><td>ZIP</td><td>No</td><td>Sending one or several files to a person or print service</td></tr>
+    <tr><td>Convert to 3MF</td><td>No</td><td>Keeping one model file that slicers open directly</td></tr>
+    <tr><td>Split ZIP</td><td>No</td><td>Email or upload forms with a size limit</td></tr>
+    <tr><td>Reduce triangles</td><td>Slightly</td><td>3D scans and sculpts that are too heavy to handle</td></tr>
+  </tbody>
+</table>
+<p>For printing, a mesh with far more triangles than the printer can reproduce gives no visible benefit, so reducing the count is usually safe for large scans. For engineering parts, keep the mesh as it is and compress it instead.</p>
+
+<h2>Can I send a large file to UrTeam?</h2>
+<p>Yes. Send a ZIP or split ZIP with your request, or a 3MF. UrTeam checks the model before printing and quotes on material weight. Start from the <a href="/en/3d-printing/">3D printing service</a> page or get an <a href="/en/3d-printing/price/">instant quote</a>.</p>

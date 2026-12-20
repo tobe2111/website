@@ -1,0 +1,31 @@
+<!-- {"title": "Filament weight calculator: how to work out the weight of a PLA print", "seoTitle": "Filament Weight Calculator: PLA Print Weight", "date": "2026-12-20", "category": "3D printing", "summary": "Weight = volume of plastic × density (PLA about 1.24 g/cm³). How to calculate it from a model or from filament length, with a worked example and free calculators.", "cover": "/assets/img/p3/ws-filament-wall.webp", "keywords": ["filament calculator weight", "filament weight calculator", "pla weight calculator", "3d print weight calculator", "how many meters in 1kg pla"]} -->
+<p>The weight of a 3D print is the volume of plastic actually used multiplied by the filament's density. PLA is about 1.24 g/cm³, so 10 cm³ of PLA weighs about 12.4 g. The quickest way is to drop your STL into the free <a href="/en/3d-tools/print-weight/">3D print weight calculator</a>, which estimates the weight with infill and walls included. If you only know the filament length, the <a href="/en/3d-tools/filament-calculator/">filament calculator</a> converts length to weight and back.</p>
+<p><strong>Key takeaways</strong></p>
+<ul>
+  <li>Weight (g) = plastic volume (cm³) × density (g/cm³).</li>
+  <li>Common densities: PLA 1.24, PETG 1.27, ABS 1.04, TPU 1.21 g/cm³.</li>
+  <li>A print is not solid: infill and wall count decide how much of the model's volume is filled.</li>
+  <li>1 kg of 1.75 mm PLA is roughly 335 m of filament.</li>
+</ul>
+
+<h2>How do I calculate the weight from the filament length?</h2>
+<p>Filament is a long cylinder. Its volume is the cross-section area times the length. For 1.75 mm filament the cross-section is about 0.0241 cm², so 1 m (100 cm) of filament is about 2.41 cm³. Multiply by the density:</p>
+<table>
+  <thead><tr><th>Material</th><th>Density (g/cm³)</th><th>Weight of 1 m, 1.75 mm</th><th>Length of 1 kg, 1.75 mm</th></tr></thead>
+  <tbody>
+    <tr><td>PLA</td><td>1.24</td><td>about 3.0 g</td><td>about 335 m</td></tr>
+    <tr><td>PETG</td><td>1.27</td><td>about 3.1 g</td><td>about 327 m</td></tr>
+    <tr><td>ABS</td><td>1.04</td><td>about 2.5 g</td><td>about 400 m</td></tr>
+    <tr><td>TPU</td><td>1.21</td><td>about 2.9 g</td><td>about 343 m</td></tr>
+  </tbody>
+</table>
+<p>Your slicer usually reports the filament length for a job, so this is the most accurate route when you already have a sliced file. Brands differ slightly, so treat these as close estimates.</p>
+
+<h2>How do I estimate the weight from an STL model?</h2>
+<p>The model's volume is not the plastic volume, because the inside is only partly filled. A rough method: the outer shell (walls, top and bottom) is printed solid, and the inside is filled at the infill percentage, often 10–20%. The <a href="/en/3d-tools/print-weight/">weight calculator</a> does this for you: open the STL, OBJ or 3MF, choose the material, infill and number of walls, and it shows the estimated weight and filament length for one or several copies.</p>
+
+<h2>Worked example</h2>
+<p>A desk organiser has a model volume of 120 cm³. Suppose that with 2 walls and 15% infill about 40 cm³ of plastic is actually used (the calculator gives the figure for your own model). In PLA that is 40 × 1.24 ≈ 50 g, or about 16–17 m of 1.75 mm filament. The same part solid would be about 149 g, which is why infill matters so much for cost and print time.</p>
+
+<h2>Why does print weight matter for price?</h2>
+<p>Most print services, including UrTeam, price jobs mainly by the material used, so the weight estimate is a good first check before asking for a quote. When you order, UrTeam reviews the file and quotes on the actual weight. See the <a href="/en/3d-printing/price/">3D printing price page</a> for an instant quote, or the <a href="/en/3d-printing/">3D printing service</a> page for materials and lead times.</p>
