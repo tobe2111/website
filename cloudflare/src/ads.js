@@ -277,6 +277,17 @@ export async function ensureBaseline(db, id) {
   const b = baselineFromReport(rep);
   if (b) await D.run(db, "UPDATE ads_clients SET baseline=? WHERE customer_id=?", JSON.stringify(b), String(id));
 }
+// 전환 추적이 없을 때 잡은 기준선(클릭 효율)은 매출이 잡히기 시작하면 쓸 수 없음 → 매출 기준선이 잡힐 만큼 쌓이면 그것으로 바꿈
+export async function rebaselineOnModeChange(db, id, report) {
+  if (!report || (report.mode || "profit") !== "profit") return false;
+  const c = await D.first(db, "SELECT margin_unknown, margin_confirmed, baseline FROM ads_clients WHERE customer_id=?", String(id));
+  const cur = c && c.margin_unknown && !c.margin_confirmed ? parseBaseline(c.baseline) : null;
+  if (!cur || cur.mode === "profit" || Number(cur.roas) > 0) return false;
+  const b = baselineFromReport(report);
+  if (!b || b.mode !== "profit") return false;
+  await D.run(db, "UPDATE ads_clients SET baseline=? WHERE customer_id=?", JSON.stringify({ ...b, from: "mode-change" }), String(id));
+  return true;
+}
 export async function saveReport(db, id, report, text) {
   const prevRow = report && Array.isArray(report.plan) && report.plan.length
     ? await D.first(db, "SELECT json FROM ads_reports WHERE customer_id=?", String(id)).catch(() => null) : null;
@@ -295,6 +306,7 @@ export async function saveReport(db, id, report, text) {
     diag.length ? JSON.stringify(diag) : "", String(id));
   await D.run(db, "UPDATE ads_clients SET last_tracking=?, last_backtest=? WHERE customer_id=?", trackingOf(report), backtestOf(report), String(id));
   await ensureBaseline(db, id);
+  await rebaselineOnModeChange(db, id, report).catch(() => {});
   // 실행 계획표 합계, 운영 콘솔이 '지금 할 일을 모두 하면 한 달 약 얼마'로 보여 주고, 켜지 않아 놓치는 돈이 큰 고객을 위로 올린다
   const plan = Array.isArray(report && report.plan) ? report.plan.filter((x) => x && x.id) : [];
   const planMonth = Math.round(plan.reduce((a, x) => a + Math.max(numOr0(x.saveDay), numOr0(x.gainDay)), 0) * 30);   // 한 할 일의 두 효과를 겹쳐 세지 않게
@@ -1542,6 +1554,8 @@ export function isBrandKeyword(name, client, item = null) {
 //   budget    월요일 돈을 버는데(증액) 하루 예산이 일찍 떨어지고 최근 7일도 늘 모자란 캠페인 예산 올림 (계정이 흑자일 때만, 2개)
 export const AUTOPILOT_TASKS = ["undo", "bids", "abtest", "negatives", "shift", "copy", "expand", "budget"];
 const PLUS_TASKS = ["copy", "expand", "budget"];
+// 마진율(이익)을 몰라도 판단할 수 있는 일: 역효과 되돌리기 · 확실히 진 문구 끄기 · '살 사람이 아닌' 제외 키워드 · 새 문구 시험(광고비 그대로)
+export const MARGIN_FREE_TASKS = ["undo", "abtest", "negatives", "copy"];
 const COPY_TEST_DAYS = 28, MAX_GROUP_ADS = 4;   // 새 문구는 그룹마다 4주에 하나 · 문구 4개까지
 const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budget: 2, stop: 10 };
 // '중단 검토'(어떤 입찰가로도 이익이 안 나는) 키워드를 자동 운영이 그대로 두면, 시뮬레이션(못 본 30개 계정 × 2개 시장)에서
@@ -1703,8 +1717,10 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   if ((await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1") return { ok: true, skipped: "운영사가 자동 운영을 전체 멈춤", done: [] };
   // 판단 기준(마진)을 고객에게 확인하기 전에는 계정을 바꾸지 않는다, 마진이 틀리면 켤 것을 끄고 끌 것을 켬
   // 마진율을 모르면 '이전 성과(기준선)보다 좋게'로 대신할 수 있음, 기준선이 잡혀 있어야 시작
-  if (!client.margin_confirmed && !hasBaseline(client))
-    return { ok: true, skipped: client.margin_unknown ? "기준선(시작 전 성과)을 아직 못 잡음, 첫 리포트가 들어오면 시작" : "마진율 확인 전, 고객 링크에서 마진을 넣거나 '마진율을 몰라요(이전 성과보다 좋게)'를 고르면 시작", done: [] };
+  // 마진을 몰라도 할 수 있는 일(되돌리기 · 지는 문구 끄기 · 제외 키워드 · 새 문구)은 늘 함. 예전엔 이 조건 하나로 8가지가 모두 멈췄음
+  // (12-19 투모로우: 전환이 잡히기 시작한 날 '기준선 없음'으로 통째 멈춤). 이익 판단이 필요한 일만 쉬고, 사람이 할 일을 이유에 적음
+  if (!client.margin_confirmed && !hasBaseline(client) && !MARGIN_FREE_TASKS.includes(task))
+    return { ok: true, skipped: client.margin_unknown ? "마진율 확인 필요: 기준선(시작 전 성과)을 아직 못 잡음, 입찰가 · 예산 · 새 키워드만 쉼" : "마진율 확인 필요: 고객 링크에서 마진을 넣거나 '마진율을 몰라요(이전 성과보다 좋게)'를 고르면 입찰가 · 예산 · 새 키워드도 시작", done: [] };
   // 켠 뒤 2주는 '손해 줄이기만': 입찰가 낮춤 · 손해 키워드 끄기 · 제외 키워드 · 지는 문구 끄기는 첫날부터,
   // 광고비가 늘어나는 조치(입찰가 올림 · 예산 올림 · 새 키워드)와 새 문구 시험은 2주 뒤부터.
   // 예전엔 2주 동안 아무것도 안 했는데, 시뮬레이션(2개 시장 × 60개)에서 2주 늦게 시작하면 이익이 34% · 49% 줄었고,
@@ -1741,8 +1757,9 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   const rs = report.settings || {};
   // 매출로 판단하는 계정(profit)만 해당, 전환 추적이 없거나(efficiency) 문의로 판단하는(leads) 계정은 마진을 쓰지 않아
   // 기준선 ROAS 가 늘 0 이라, 예전엔 이 조건에 걸려 자동 운영이 영영 시작되지 않았음 (12-06 첫 실행에서 발견)
-  if ((report.mode || "profit") === "profit" && !client.margin_confirmed && !(Number(rs.baselineRoas) > 0) && !rs.marginConfirmed)
-    return { ok: true, skipped: "기준선(시작 전 성과)으로 판단한 리포트가 아직 없음, 다음 실행부터", done: [] };
+  if ((report.mode || "profit") === "profit" && !client.margin_confirmed && !(Number(rs.baselineRoas) > 0) && !rs.marginConfirmed
+      && !MARGIN_FREE_TASKS.includes(task))
+    return { ok: true, skipped: "마진율 확인 필요: 매출이 잡히는데 마진율도 매출 기준선도 없어 이익 판단을 못 함, 입찰가 · 예산 · 새 키워드만 쉼", done: [] };
   const genAt = Date.parse(report.generatedAt || "");
   if (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY)
     return { ok: true, skipped: "리포트가 오래돼 오늘은 바꾸지 않음", done: [] };
