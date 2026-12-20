@@ -5089,6 +5089,76 @@ ${geo.html}
 
 // ── 분류 페이지 /3d-printing/models/<큰 분류>/(<작은 분류>/) — 검색에 걸리는 입구. 몰 페이지를 틀로 써서 제목 · 소개 · 첫 모델 목록 · 질문을 그 분류 것으로 ──
 const mmCatPath = (key) => "/3d-printing/models/" + (key ? String(key).replace(".", "/") + "/" : "");
+// 분류 페이지마다 다른 출력 안내(같은 틀의 페이지가 69개라 검색엔진이 '비슷한 페이지'로 보지 않게, 분류마다 실제로 다른 도움말을 둔다)
+const MM_TIP = {
+  figure: "피규어는 얼굴 · 손가락처럼 작은 부분이 많아 결이 고운 SLA 레진이 잘 맞습니다. 손바닥 크기(10cm 안팎)가 가장 흔하고, 크게 키울 때는 부품을 나눠 뽑아 붙이기도 합니다.",
+  "figure.dino": "공룡 모델은 꼬리 · 목처럼 길게 뻗은 부분이 있어 받침을 함께 출력하면 잘 서 있습니다. 비늘 결을 살리려면 레진, 아이 장난감처럼 튼튼해야 하면 PLA(FDM)가 낫습니다.",
+  "figure.dragon": "드래곤은 날개가 얇아 너무 작게 줄이면 부러지기 쉽습니다. 날개 두께가 1mm 아래로 내려가지 않는 크기를 권합니다.",
+  "figure.fantasy": "판타지 캐릭터는 무기 · 장신구가 가늘어 레진 출력 뒤 지지대를 조심해서 떼야 합니다. 도색을 할 거라면 회색 레진이 결을 보기 좋습니다.",
+  "figure.robot": "로봇 모델은 면이 반듯한 것이 많아 FDM으로도 깔끔하게 나옵니다. 관절이 움직이는 모델은 부품 사이 틈(공차)을 보고 크기를 정합니다.",
+  "figure.bust": "흉상은 얼굴 표정이 중요해 레진을 권합니다. 속을 비워(속 빈 출력) 재료를 줄이면 가격이 내려갑니다.",
+  "figure.mini": "미니어처(28~32mm 보드게임 말)는 아주 작아 고해상도 레진이 아니면 얼굴이 뭉개집니다. 여러 개를 한 판에 같이 뽑으면 개당 가격이 내려갑니다.",
+  animal: "동물 모델은 털 · 깃털 결을 살리느냐에 따라 방식이 갈립니다. 장식용은 레진, 아이가 만지는 것은 PLA로 많이 뽑습니다.",
+  "animal.cat": "고양이 모델은 귀 · 수염이 얇아 너무 작으면 잘 부러집니다. 반려묘 기념품이라면 색을 정해 도색까지 함께 문의하셔도 됩니다.",
+  "animal.dog": "강아지 모델은 견종마다 털 표현이 달라 크기를 조금 키우면 결이 더 잘 보입니다. 열쇠고리로 작게 만들 때는 고리 구멍 위치를 같이 알려 주세요.",
+  "animal.bird": "새 모델은 다리가 가늘어 받침이나 나뭇가지와 한 몸으로 된 모델이 잘 서 있습니다.",
+  "animal.sea": "바다 생물은 촉수 · 지느러미가 가늘어 레진이 잘 맞습니다. 물에 넣을 용도라면 재료를 먼저 상담해 주세요.",
+  "animal.insect": "곤충 모델은 다리 · 더듬이가 아주 가늘어 실물보다 크게 키워 뽑는 경우가 많습니다. 교구용 확대 모형으로도 많이 씁니다.",
+  "animal.wild": "야생 동물 모델은 크기 차이가 커서 같은 줄에 놓을 때 비율(축척)을 맞춰 달라고 하시면 맞춰 드립니다.",
+  decor: "인테리어 소품은 눈에 보이는 겉면이 중요해 결이 덜 보이는 방향으로 놓고 출력합니다. 색 있는 PLA로 뽑으면 도색 없이 바로 쓸 수 있습니다.",
+  "decor.vase": "화병은 한 줄로 쌓아 올리는 '나선 출력'으로 매끈하게 뽑을 수 있습니다. 생화를 꽂으려면 물이 새지 않도록 벽을 두껍게 하거나 안쪽 코팅을 문의해 주세요.",
+  "decor.planter": "화분은 물 빠짐 구멍이 있는지 먼저 보세요. 실내 장식용은 PLA, 햇빛 드는 곳에 오래 두면 PETG 같은 소재가 더 오래갑니다.",
+  "decor.lamp": "조명 갓은 빛이 비쳐야 해서 흰색 · 반투명 소재로 얇게 뽑습니다. 전구 · 전선은 따로 준비하거나 상담 때 함께 말씀해 주세요.",
+  "decor.wall": "벽 장식은 넓고 얇아 휘기 쉬워 조각을 나눠 뽑아 붙이기도 합니다. 뒷면 걸이 구멍 위치를 확인해 주세요.",
+  "decor.sculpt": "오브제는 크기가 커질수록 재료비가 크게 늘어 속을 비워 출력하면 가격을 줄일 수 있습니다.",
+  "decor.season": "시즌 장식(크리스마스 오너먼트 등)은 여러 개를 한 번에 뽑는 일이 많아 수량을 늘리면 개당 가격이 내려갑니다.",
+  home: "생활 · 수납 용품은 모양보다 튼튼함과 치수가 중요해 PLA · PETG(FDM)로 많이 뽑습니다. 끼울 자리가 있다면 실제 치수를 함께 알려 주세요.",
+  "home.kitchen": "주방 용품은 음식에 직접 닿는 용도라면 소재를 먼저 상담해 주세요. 3D 출력물은 겹 사이 틈이 있어 그릇보다는 정리 · 거치 용도가 잘 맞습니다.",
+  "home.bath": "욕실 용품은 물기와 열에 닿아 PETG처럼 물에 강한 소재를 권합니다.",
+  "home.desk": "책상 정리함은 넣을 물건의 크기에 맞춰 칸을 조절할 수 있는 모델이 많습니다. 펜 · 메모지 치수를 알려 주시면 맞춰 키워 드립니다.",
+  "home.cable": "케이블 정리 용품은 작고 개수가 많아 한 판에 여러 개 뽑으면 개당 가격이 많이 내려갑니다.",
+  "home.hook": "후크 · 걸이는 무게를 버텨야 해서 출력 방향과 채움 정도가 중요합니다. 걸 물건의 무게를 알려 주시면 맞춰 뽑습니다.",
+  "home.box": "상자 · 서랍은 뚜껑과 몸통이 잘 맞아야 해서 크기를 바꿀 때 틈을 함께 맞춥니다.",
+  toy: "장난감 · 게임 용품은 손으로 자주 만져 튼튼한 PLA · PETG로 많이 뽑습니다. 아주 작은 부품은 어린아이가 삼킬 수 있으니 쓰는 나이를 생각해 주세요.",
+  "toy.puzzle": "퍼즐은 조각끼리 잘 맞물려야 해서 원래 크기 그대로 뽑는 것을 권합니다. 크기를 바꾸면 맞물림 틈이 달라질 수 있습니다.",
+  "toy.board": "보드게임 부품은 개수가 많아 같은 판에 몰아 뽑으면 가격이 내려갑니다. 말 색을 여러 가지로 나눠 뽑을 수 있습니다.",
+  "toy.fidget": "피젯 장난감은 돌아가거나 눌리는 부분이 있어 출력 뒤 바로 움직이게 만든 모델(한 번에 출력)이 많습니다. 크기를 바꾸면 움직임이 뻑뻑해질 수 있습니다.",
+  "toy.flexi": "관절 인형(플렉시)은 마디가 한 번에 출력되며 움직이게 설계돼 있어 FDM으로 뽑습니다. 크기를 너무 줄이면 마디가 붙어 버립니다.",
+  "toy.dice": "주사위는 모서리 · 숫자 결이 또렷해야 해서 레진이 잘 맞습니다. 여러 세트를 한 번에 뽑으면 개당 가격이 내려갑니다.",
+  "toy.keychain": "키링은 작고 얇아 여러 개를 한 판에 뽑기 좋습니다. 이름 · 글자를 넣고 싶으면 모델링 상담으로 바꿔 드립니다.",
+  edu: "교육 · 과학 모형은 손에 들고 설명하기 좋은 크기로 키워 뽑는 경우가 많습니다. 수업용으로 여러 개가 필요하면 수량을 함께 알려 주세요.",
+  "edu.anatomy": "인체 해부 모형은 부위별로 색을 나눠 뽑으면 구분이 쉽습니다. 실제 크기 비율이 중요하면 원하는 크기를 cm로 알려 주세요.",
+  "edu.space": "행성 · 우주 모형은 둥근 면이 많아 레진이나 고운 FDM으로 뽑고, 크기 비율(축척)을 맞춰 여러 행성을 한 세트로 만들 수 있습니다.",
+  "edu.fossil": "화석 · 뼈 모형은 실제 표본을 스캔한 공개 모델이 많아 박물관 교구처럼 쓸 수 있습니다. 결을 살리려면 레진, 아이들이 만지면 PLA가 낫습니다.",
+  "edu.gear": "기어 · 기계 모형은 톱니가 잘 맞물려야 해서 원래 크기 그대로 뽑는 것을 권합니다. 축(봉)이 따로 필요한 모델도 있어 확인해 드립니다.",
+  "edu.math": "수학 · 도형 모형은 면이 반듯해 FDM으로도 깔끔합니다. 같은 도형을 여러 색으로 뽑아 비교 교구로 쓰기 좋습니다.",
+  "edu.map": "지형 · 지도 모형은 높이를 과장(수직 배율)해서 뽑으면 산과 골짜기가 더 잘 보입니다. 넓은 지역은 조각으로 나눠 뽑아 이어 붙입니다.",
+  arch: "건축 · 문화재 모형은 창문 · 기둥 같은 작은 결이 많아 축척(몇 분의 1)을 먼저 정하는 것이 좋습니다. 작게 줄일수록 레진이 유리합니다.",
+  "arch.building": "건물 모형은 층 · 부분별로 나눠 뽑으면 큰 크기도 만들 수 있습니다. 설계 발표용이면 흰색으로 뽑아 깔끔하게 보이게 합니다.",
+  "arch.castle": "성 모형은 탑 · 성벽이 가늘어 너무 작게 줄이면 부서지기 쉽습니다. 크게 키울 때는 부분으로 나눠 뽑습니다.",
+  "arch.temple": "사원 · 탑 모형은 지붕 장식이 섬세해 레진을 권합니다. 기념품으로 여러 개 뽑을 때는 수량을 알려 주세요.",
+  "arch.statue": "조각상 · 유물은 박물관이 공개한 스캔 모델이 많습니다. 실물처럼 보이게 돌 · 금속 색 도색을 따로 문의하실 수 있습니다.",
+  "arch.bridge": "다리 · 등대 모형은 가늘고 긴 부분이 많아 출력 방향을 보고 지지대를 정합니다. 등대에 불을 넣으려면 속이 빈 모델을 고르세요.",
+  vehicle: "탈것 모형은 바퀴 · 날개 · 안테나 같은 가는 부품이 많아 부품을 나눠 뽑아 조립하는 모델이 흔합니다. 축척(1/24, 1/72 등)을 정해 주시면 맞춰 뽑습니다.",
+  "vehicle.car": "자동차 모형은 매끈한 차체가 중요해 레진으로 뽑고 사포 · 도색으로 마무리하는 경우가 많습니다. 후가공도 따로 문의하시면 맡아 드립니다.",
+  "vehicle.plane": "비행기 모형은 날개가 얇고 넓어 날개를 따로 뽑아 붙이는 모델이 출력이 잘 됩니다.",
+  "vehicle.ship": "배 모형은 돛대 · 밧줄 같은 아주 가는 부분은 너무 작은 크기에서 표현이 어렵습니다. 물에 띄울 용도면 속을 막은 모델을 고르세요.",
+  "vehicle.space": "우주선 · 로켓 모형은 면이 반듯하고 매끈해 FDM으로도 잘 나옵니다. 받침대가 함께 있는 모델이 전시에 좋습니다.",
+  "vehicle.train": "기차 모형은 철도 모형 축척(HO, N 등)에 맞춰 크기를 정하면 기존 레일과 맞출 수 있습니다.",
+  "vehicle.tank": "탱크 · 군용 모형은 무한궤도 · 포신 같은 부품이 나뉘어 있는 모델이 많습니다. 도색할 거라면 회색으로 뽑는 것이 편합니다.",
+  wear: "코스프레 · 장신구는 몸에 맞는 크기가 가장 중요합니다. 머리 둘레 · 손가락 치수 같은 실제 치수를 알려 주시면 맞춰 키워 드립니다.",
+  "wear.mask": "가면은 얼굴에 맞춰야 해서 얼굴 폭 치수를 알려 주세요. 오래 쓰려면 가볍게 속을 얇게 뽑고 안쪽을 다듬습니다.",
+  "wear.helmet": "헬멧은 크기가 커서 조각으로 나눠 뽑아 붙이는 경우가 많고, 그만큼 재료비가 큽니다. 머리 둘레를 꼭 알려 주세요.",
+  "wear.jewelry": "반지 · 장신구는 크기가 작고 결이 중요해 고해상도 레진이 잘 맞습니다. 반지는 호수(안지름)를 알려 주세요.",
+  "wear.crown": "왕관은 머리 둘레에 맞춰 키우고, 금 · 은색 도색이나 코팅을 따로 문의하실 수 있습니다.",
+  "wear.prop": "소품(검 · 지팡이 등)은 길어서 나눠 뽑아 이어 붙입니다. 행사장 규정상 소품 길이 제한이 있다면 함께 알려 주세요.",
+  tool: "거치대 · 공구 정리 용품은 실제로 끼우거나 올려야 해서 치수가 가장 중요합니다. 쓰려는 물건의 치수를 함께 알려 주세요.",
+  "tool.phone": "휴대폰 거치대는 케이스를 낀 두께에 맞춰야 합니다. 휴대폰 이름과 케이스 두께를 알려 주시면 맞춰 뽑습니다.",
+  "tool.headphone": "헤드폰 걸이는 무게를 받치는 부분이 있어 채움을 단단하게 뽑습니다. 책상 두께에 끼우는 모델은 책상 두께를 알려 주세요.",
+  "tool.tool": "공구 정리대는 공구마다 자리가 정해진 모델이 많습니다. 가진 공구 치수에 맞춰 바꾸고 싶으면 모델링 상담으로 도와 드립니다.",
+  "tool.clamp": "클램프 · 지그는 힘을 받는 부품이라 출력 방향과 소재가 중요합니다. PETG 같은 질긴 소재를 권합니다.",
+  "tool.cookie": "쿠키틀 · 도장은 반죽에 닿아 식품용으로 쓰기 전에 소재를 상담해 주세요. 가게 로고 도장처럼 원하는 모양은 모델링부터 만들어 드립니다.",
+};
 function mmCatInfo(key) { const [a, b] = String(key || "").split("."), m = MM_CATS[a]; if (!m) return null; const s = b ? m.subs[b] : null; if (b && !s) return null;
   return { k: a, sk: b || "", key: s ? a + "." + b : a, ko: s ? s[0] : m.ko, main: m.ko, en: s ? s[1] : (m.tv || m.sf || a), subs: Object.entries(m.subs).map(([sk, sv]) => ({ key: a + "." + sk, ko: sv[0] })) }; }
 async function mmItemsFor(req, env, url, key, n) { // 몰과 같은 목록 (10분 캐시를 같이 씀)
@@ -5101,14 +5171,14 @@ async function mmCatPage(req, env, url) {
   const seg = url.pathname.split("/").filter(Boolean).slice(2), c = mmCatInfo(seg.join(".")), base = "https://ur-team.com";
   const tpl = await env.ASSETS.fetch(new Request(new URL("/3d-printing/models/", url.origin), { headers: req.headers }));
   if (!c || seg.length > 2) return new Response(tpl.body, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex" } });
-  const canon = base + mmCatPath(c.key), how = MM_HOW[c.k] || MM_HOW_DEF, ko = c.ko, full = c.sk ? `${c.main} › ${ko}` : ko;
+  const tip = MM_TIP[c.key] || (c.sk ? MM_TIP[c.k] : "") || "", canon = base + mmCatPath(c.key), how = MM_HOW[c.k] || MM_HOW_DEF, ko = c.ko, full = c.sk ? `${c.main} › ${ko}` : ko;
   const items = await mmItemsFor(req, env, url, c.key, 24).catch(() => []);
   const title = `${ko} 3D 모델 · ${ko} STL 3D프린팅 출력 | 유어팀 3D 모델 몰`;
   const desc = `${ko} 3D 모델 모음. 출력물 판매가 허락된 공개 ${ko} 3D 모델(STL)과 유어팀 작가 모델을 고르면, 유어팀 3D프린팅이 원하는 크기 · 색 · 소재로 출력해 택배로 보내 드립니다.`;
   const lead = `출력물 판매가 허락된 공개 ${ko} 3D 모델과 유어팀 작가 모델만 모았습니다. 마음에 드는 ${ko} 모델을 고르고 크기와 소재를 알려 주시면 파일을 확인한 뒤 견적을 드리고 3D프린팅해 보내 드려요.`;
   const qa = [
     [`${ko} 3D 모델을 출력해 받을 수 있나요?`, `네. 이 페이지의 ${ko} 모델은 출력물을 만들어도 되는 라이선스이거나 유어팀 작가가 판매하는 모델입니다. 모델을 고르고 '이 모델로 출력 견적 받기'를 누르면 유어팀 3D프린팅이 파일을 확인하고 견적을 보내 드립니다.`],
-    [`${ko} 모델은 어떤 방식으로 출력하나요?`, `${how[1]} 정확한 방식은 크기와 쓰임을 보고 견적 때 함께 정합니다.`],
+    [`${ko} 모델은 어떤 방식으로 출력하나요?`, `${tip || how[1]} 정확한 방식은 크기와 쓰임을 보고 견적 때 함께 정합니다.`],
     [`찾는 ${ko} 모델이 없으면요?`, `위 검색 칸에 한글로 적어 보세요(예: '${ko} 작은 것'). 그래도 없으면 직접 가진 3D 파일(STL · OBJ · 3MF)을 올려 견적을 받거나, 원하는 모양을 설명해 주시면 모델링부터 상담해 드립니다.`],
     [`가격은 어떻게 정해지나요?`, `출력 시간이 아니라 쓰인 재료의 무게(g)와 출력 방식으로 정합니다. 크기 · 소재 · 수량에 따라 달라서 파일을 확인한 뒤 정확한 견적을 드립니다. 도색 · 후가공도 따로 문의하시면 맡아 드립니다.`]];
   const faq = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: qa.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
@@ -5118,7 +5188,7 @@ async function mmCatPage(req, env, url) {
       mainEntity: { "@type": "ItemList", itemListElement: items.slice(0, 12).map((m, i) => ({ "@type": "ListItem", position: i + 1, url: base + m.page, name: m.ko || m.name })) } }, faq,
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: crumbs.map(([n, u], i) => ({ "@type": "ListItem", position: i + 1, name: n, item: base + u })) }]).replace(/</g, "\\u003c");
   const subs = `<nav class="mm-catsubs" aria-label="${mmEsc(c.main)} 작은 분류"><a href="${mmCatPath(c.k)}"${c.sk ? "" : ' aria-current="page"'}>${mmEsc(c.main)} 전체</a>${c.subs.map((x) => `<a href="${mmCatPath(x.key)}"${x.key === c.key ? ' aria-current="page"' : ""}>${mmEsc(x.ko)}</a>`).join("")}</nav>`;
-  const after = `<section class="sec sec--tight"><div class="wrap"><div class="mm-geo"><h2 class="h3">${mmEsc(ko)} 3D 모델 출력, 한눈에</h2><p class="mm-def">${mmEsc(lead)}</p>
+  const after = `<section class="sec sec--tight"><div class="wrap"><div class="mm-geo"><h2 class="h3">${mmEsc(ko)} 3D 모델 출력, 한눈에</h2><p class="mm-def">${mmEsc(lead)}</p>${tip ? `<p><b>출력 도움말</b> ${mmEsc(tip)}</p>` : ""}
 <dl class="spec"><div><dt>분류</dt><dd>${mmEsc(full)}</dd></div><div><dt>추천 출력 방식</dt><dd>${mmEsc(how[0])}</dd></div><div><dt>출력하는 곳</dt><dd>유어팀 3D프린팅 (출력 뒤 택배 발송)</dd></div></dl>
 <p class="mm-links">더 알아보기: <a href="${how[2]}">유어팀 3D프린팅 서비스</a> · <a href="/3d-printing/price/">3D프린팅 가격 기준</a> · <a href="/3d-printing/models/">전체 3D 모델</a> · <a href="/3d-printing/creators/">3D 모델 작가 입점</a></p></div>
 <section class="mm-faq" aria-labelledby="mm-faq-h"><h2 class="h3" id="mm-faq-h">${mmEsc(ko)} 3D 모델, 자주 묻는 질문</h2>${qa.map(([q, a]) => `<details><summary>${mmEsc(q)}</summary><p>${mmEsc(a)}</p></details>`).join("")}</section><nav class="mm-catsubs" aria-label="다른 분류" style="margin-top:18px"><b style="align-self:center;font-size:14px;margin-right:4px">다른 분류</b>${MM_CATLIST.filter((x) => x.k !== c.k).map((x) => `<a href="${mmCatPath(x.k)}">${mmEsc(x.ko)} 3D 모델</a>`).join("")}</nav></div></section>`;
