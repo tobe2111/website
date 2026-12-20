@@ -1,0 +1,36 @@
+<!-- {"title": "3MF STL 변환 방법, 설치 없이 3MF 파일을 STL로 바꾸기", "seoTitle": "3MF STL 변환 방법, 설치 없이 바로", "date": "2026-12-20", "category": "3D프린팅", "summary": "3MF 파일은 브라우저 변환기에 끌어 놓고 형식을 STL로 고르면 바로 바뀝니다. 부품이 여럿인 3MF 나눠 받기, 변환하면 빠지는 것, STL로 꼭 바꿔야 하는 경우를 정리했습니다.", "cover": "/assets/img/blog/step-to-stl-conversion-cover.webp", "keywords": ["3MF STL 변환", "3mf to stl", "3MF 파일 STL로", "3MF 파일 열기", "3MF STL 차이"]} -->
+<p>3MF 파일을 STL로 바꾸려면 프로그램을 설치하지 않아도 됩니다. 유어팀의 무료 <a href="/3d-converter/3mf-to-stl/">3MF → STL 변환기</a>에 3MF 파일을 끌어 놓고 '바꿀 형식'이 STL인지 확인한 뒤 내려받으면 끝납니다. 변환은 브라우저 안에서 이루어지고 파일은 서버로 올라가지 않습니다. 다만 3MF에 든 색 · 재질 정보는 STL로 옮겨지지 않습니다.</p>
+<p><strong>핵심 요약</strong></p>
+<ul>
+  <li>3MF는 안이 압축된 새 형식이고, STL은 오래 쓰여 거의 모든 프로그램이 읽는 형식입니다.</li>
+  <li>변환은 '파일 올리기, 부품 고르기, 내려받기' 세 단계입니다.</li>
+  <li>부품이 여럿 든 3MF는 한 파일로 합치거나 부품마다 따로 받을 수 있습니다.</li>
+  <li>색 · 재질은 빠지고 모양만 남습니다. 3D프린팅에는 모양만 있으면 충분합니다.</li>
+</ul>
+
+<h2>3MF를 왜 STL로 바꾸나요?</h2>
+<p>3MF는 Bambu Studio · PrusaSlicer 같은 슬라이서가 기본으로 쓰는 형식입니다. 모양과 함께 부품 구성 · 색 정보를 담고, 안이 압축돼 있어 같은 모델이라도 STL보다 작은 경우가 많습니다. 그런데 오래된 프로그램이나 일부 온라인 서비스, 모델링 프로그램은 아직 STL만 받는 경우가 있습니다. 이럴 때 STL로 바꿔 보냅니다. 3MF와 STL의 차이는 <a href="/blog/2025-05-28-3mf-file-format-advantages/">3MF 파일이란</a> 글에 자세히 정리했습니다.</p>
+
+<h2>3MF를 STL로 바꾸는 순서는?</h2>
+<ol>
+  <li><strong>파일 올리기</strong>: <a href="/3d-converter/3mf-to-stl/">3MF → STL 변환기</a> 상자에 3MF 파일을 끌어 놓습니다.</li>
+  <li><strong>부품 고르기</strong>: 부품이 여럿이면 목록이 나옵니다. 필요 없는 부품은 체크를 끕니다.</li>
+  <li><strong>내려받기</strong>: 한 파일로 받거나 '부품마다 따로'를 골라 ZIP 하나로 받습니다.</li>
+</ol>
+<p>기본은 이진 STL입니다. 글자로 된 STL이 꼭 필요하면 'STL (문자)'를 고르면 되지만, 파일이 몇 배 커집니다.</p>
+
+<h2>변환하면 무엇이 빠지나요?</h2>
+<table>
+  <thead><tr><th>항목</th><th>STL로 바꾼 뒤</th></tr></thead>
+  <tbody>
+    <tr><td>모양(형상)</td><td>그대로 남음</td></tr>
+    <tr><td>부품 구분</td><td>한 파일로 합치면 한 덩어리, '부품마다 따로'면 파일별로 남음</td></tr>
+    <tr><td>색 · 재질 · 텍스처</td><td>빠짐</td></tr>
+    <tr><td>슬라이서 설정(서포트 · 채움 등)</td><td>빠짐</td></tr>
+    <tr><td>파일 크기</td><td>대개 커짐</td></tr>
+  </tbody>
+</table>
+<p>파일이 너무 커져 메일로 못 보낸다면 <a href="/3d-converter/split-zip/">3D 파일 분할 압축</a>으로 ZIP을 만들거나 나눠 보냅니다. 반대로 STL을 3MF로 바꾸려면 <a href="/3d-converter/stl-to-3mf/">STL → 3MF</a>를 씁니다.</p>
+
+<h2>3D프린팅을 맡길 때는 어떤 파일을 보내나요?</h2>
+<p>유어팀에는 3MF를 그대로 보내도 되고, STL · STEP · OBJ도 받습니다. 출력 전에 파일을 검토해 구멍 · 얇은 벽 · 받침이 필요한 곳을 알려 드리고, 견적은 실제로 쓰인 재료 무게(g)로 냅니다. <a href="/3d-printing/">3D프린팅 출력 대행</a>에서 파일을 올리거나 <a href="/3d-printing/price/">3D프린팅 가격</a> 페이지에서 무료 즉시 견적을 받아 보세요.</p>
