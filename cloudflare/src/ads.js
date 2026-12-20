@@ -1062,6 +1062,7 @@ export const canClientDelete = (a, now = Date.now()) => Number(a.applied) !== 1 
 // 효과: 조치한 날 이후의 기간만으로 된 리포트(최신 리포트의 시작일 ≥ 조치한 날)가 생겨야 잰다.
 // 그 리포트에 항목이 없으면(꺼서 사라짐) 광고비 · 이익을 0 으로 본다.
 export const UNDO_MIN_DROP = 3000, UNDO_DROP_SHARE = 0.5;
+export const UNDO_MIN_CLICKS = 20, UNDO_CPC_RISE = 1.3;   // 매출 모르는 항목: 조치 전 클릭이 이만큼은 있어야 · 클릭 단가가 이 배수 넘게 오르면 역효과
 export function actionEffect(a, report, coupang, today = kstToday()) {
   let before = {};
   try { before = JSON.parse(a.before_json || "{}") || {}; } catch {}
@@ -1092,6 +1093,17 @@ export function actionEffect(a, report, coupang, today = kstToday()) {
   // 역효과: 조치 뒤 하루 이익이 크게 줄었음 (하루 3,000원 넘게, 그리고 조치 전 이익의 절반 넘게), 되돌리기를 권함.
   // 키워드 하나의 하루 이익은 구매 한두 건에 크게 흔들려, 예전 기준(1,000원 또는 10%)은 우연한 차이에도 좋은 조치를 되돌렸다.
   // 시뮬레이션(60개 계정 × 2개 시장): 되돌리기가 계정당 4.5번 → 1번, 이익은 예전 기준보다 평균 0.9% 나음.
+  // 매출을 모르는 항목(앞뒤 모두 매출 0): 이익 = −광고비 라서 낮춘 조치는 클릭이 다 빠져도 '이익 증가', 올린 조치는 효과와 상관없이
+  // '이익 감소'로 보였음 → 이익으로 재지 않고 클릭 단가로: 클릭 하나 값이 30% 넘게 비싸졌는데 클릭은 늘지 않았으면 역효과
+  // (매출이 0 이면 이익은 0 이하, 이익이 양수인 기록은 매출을 아는 것으로 봄)
+  if (!(Number(b.sales) > 0) && !(Number(after.sales) > 0) && !(Number(b.profit) > 0) && !(Number(after.profit) > 0)) {
+    out.basis = "activity";
+    const cpc = (x) => (Number(x.clk) > 0 ? Number(x.cost) / Number(x.clk) : null);
+    const c0 = cpc(b), c1 = cpc(after);
+    out.worse = (Number(b.clk) || 0) * days >= UNDO_MIN_CLICKS && c0 != null && c1 != null
+      && c1 >= c0 * UNDO_CPC_RISE && (Number(after.clk) || 0) <= (Number(b.clk) || 0);
+    return out;
+  }
   const drop = (Number(b.profit) || 0) - (Number(after.profit) || 0);
   out.worse = drop > Math.max(UNDO_MIN_DROP, Math.abs(Number(b.profit) || 0) * UNDO_DROP_SHARE);
   return out;
