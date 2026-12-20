@@ -32,7 +32,6 @@
   sL.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; tmp = b.dataset.v; drawSheet(); });
   sR.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; sheet.close(); choose(b.dataset.v); root.scrollIntoView({ behavior: "smooth" }); });
   form.addEventListener("submit", (e) => { e.preventDefault(); q = form.q.value.trim(); drawCats(); load(true); });
-  root.querySelectorAll("[data-mm-ex]").forEach((b) => b.addEventListener("click", () => { form.q.value = q = b.textContent; drawCats(); load(true); }));
   more.addEventListener("click", () => load(false));
   fetch("/api/admin/models", { credentials: "same-origin" }).then((r) => { if (r.ok) { boss = true; grid.querySelectorAll(".mm-card").forEach(addHide); } }).catch(() => {});
   function addHide(li) { if (!boss || li.querySelector(".mm-hide")) return; const h = d.createElement("button"); h.type = "button"; h.className = "mm-hide"; h.textContent = "숨기기 (관리자)";
