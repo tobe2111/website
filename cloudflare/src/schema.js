@@ -1117,6 +1117,9 @@ CREATE TABLE IF NOT EXISTS ads_history (
   date        TEXT NOT NULL,
   cost        REAL NOT NULL DEFAULT 0,
   profit      REAL NOT NULL DEFAULT 0,
+  clk         REAL NOT NULL DEFAULT 0,
+  conv        REAL NOT NULL DEFAULT 0,
+  sales       REAL NOT NULL DEFAULT 0,
   PRIMARY KEY (customer_id, date)
 );
 -- 하루 횟수 제한 (고객 쿠팡 올리기 · AI 질문 · 알림톡). 이틀 지난 줄은 쓸 때 지운다
@@ -2117,6 +2120,9 @@ async function migrateColumns(db) {
   date        TEXT NOT NULL,
   cost        REAL NOT NULL DEFAULT 0,
   profit      REAL NOT NULL DEFAULT 0,
+  clk         REAL NOT NULL DEFAULT 0,
+  conv        REAL NOT NULL DEFAULT 0,
+  sales       REAL NOT NULL DEFAULT 0,
   PRIMARY KEY (customer_id, date))`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_limits (
   k   TEXT PRIMARY KEY,
@@ -2253,6 +2259,9 @@ async function migrateColumns(db) {
     if (!have.has("margin_confirmed")) await db.prepare("UPDATE ads_clients SET margin_confirmed=1 WHERE margin != 25").run();
     // 자동 운영 켠 날을 새로 기록하기 시작할 때: 이미 켜져 있던 고객은 '오늘 켬'으로, 2주 추천만 기간을 보수적으로 다시 시작
     if (!have.has("autopilot_on_at")) await db.prepare("UPDATE ads_clients SET autopilot_on_at=date('now') WHERE autopilot=1").run();
+    // 날짜별 클릭 · 전환 · 매출도 쌓음 (매출을 모르는 계정은 이익 대신 이것으로 AI 성적 · 브레이크를 봄)
+    const haveH = new Set(((await db.prepare("PRAGMA table_info(ads_history)").all()).results || []).map((c) => c.name));
+    for (const col of ["clk", "conv", "sales"]) if (!haveH.has(col)) await db.prepare(`ALTER TABLE ads_history ADD COLUMN ${col} REAL NOT NULL DEFAULT 0`).run();
     const haveA = new Set(((await db.prepare("PRAGMA table_info(ads_actions)").all()).results || []).map((c) => c.name));
     for (const [col, def] of [["op", "TEXT NOT NULL DEFAULT ''"], ["applied", "INTEGER NOT NULL DEFAULT 0"], ["apply_json", "TEXT NOT NULL DEFAULT ''"], ["undone_at", "TEXT NOT NULL DEFAULT ''"]])
       if (!haveA.has(col)) await db.prepare(`ALTER TABLE ads_actions ADD COLUMN ${col} ${def}`).run();
