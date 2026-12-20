@@ -4903,16 +4903,19 @@ async function mmThingiverse(env, kv, q, c, page) {
 }
 async function modelMall(req, env, url) {
   const kv = store(env), raw = String(url.searchParams.get("q") || "").trim().slice(0, 60), q = mmKo2En(raw).slice(0, 80), c = mmCat(url.searchParams.get("cat")), ck = c ? c.key : "";
-  if (raw && !q) { const mine = await mkForMall(env, raw, ck).catch(() => []); return J({ ok: true, items: mine, next: null, q: "", noWord: !mine.length }); } // 한글 낱말을 하나도 못 알아들음 (작가 모델 이름에는 있을 수 있음)
+  if (raw && !q) { const mine = await mkForMall(env, raw, ck).catch(() => []); return J({ ok: true, items: mine, next: null, q: "", noWord: !mine.length, cats: MM_CATLIST }); } // 한글 낱말을 하나도 못 알아들음 (작가 모델 이름에는 있을 수 있음)
   const page = Math.min(40, Math.max(0, Math.floor(+url.searchParams.get("page") || 0)));
   const hide = kv ? new Set(JSON.parse(await kv.get("mm:hide") || "[]")) : new Set();
-  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + `/__mm3?q=${encodeURIComponent(q.toLowerCase())}&c=${c ? ck : ""}&p=${page}&h=${hide.size}&t=${env.THINGIVERSE_TOKEN ? 1 : 0}`);
+  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + `/__mm4?q=${encodeURIComponent(q.toLowerCase())}&c=${c ? ck : ""}&p=${page}&h=${hide.size}&t=${env.THINGIVERSE_TOKEN ? 1 : 0}`);
   const hit = cache && await cache.match(key); if (hit) return hit;
   const [a, b] = await Promise.all([mmSketchfab(q, c, page).catch(() => ({ items: [], ok: false })), mmThingiverse(env, kv, q, c, page).catch(() => ({ items: [], ok: false }))]);
-  if (!a.ok && !b.ok) { const mine = page ? [] : await mkForMall(env, raw, ck).catch(() => []); return J(mine.length ? { ok: true, items: mine, next: null, q, cats: MM_CATLIST } : { ok: false, items: [] }); } // 바깥 모델을 못 받아도 작가 모델은 보인다
-  const seen = new Set(), pick = (m) => { if (!m.uid || seen.has(m.id) || hide.has(m.id) || hide.has(m.uid) || MM_BLOCK.test(m.words)) return null; seen.add(m.id); delete m.words; m.licKo = MM_LIC_KO[m.lic]; return m; };
+  if (!a.ok && !b.ok) { const mine = page ? [] : await mkForMall(env, raw, ck).catch(() => []); return J(mine.length ? { ok: true, items: mine, next: null, q, cats: MM_CATLIST } : { ok: false, items: [], cats: MM_CATLIST }); } // 바깥 모델을 못 받아도 작가 모델은 보인다
+  const stem = c && c.q && c.key.includes(".") ? c.q.toLowerCase().slice(0, Math.max(4, c.q.length - 2)) : ""; // 작은 분류: 그 낱말이 이름 · 태그에 있는 모델을 앞에
+  const seen = new Set(), pick = (m) => { if (!m.uid || seen.has(m.id) || hide.has(m.id) || hide.has(m.uid) || MM_BLOCK.test(m.words)) return null; seen.add(m.id); m.rel = stem && String(m.words).toLowerCase().includes(stem) ? 1 : 0; delete m.words; m.licKo = MM_LIC_KO[m.lic]; return m; };
   const A = a.items.map(pick).filter(Boolean), B = b.items.map(pick).filter(Boolean);
   if (!q) { A.sort((x, y) => y.likes - x.likes); B.sort((x, y) => y.likes - x.likes); }
+  if (stem) { A.sort((x, y) => y.rel - x.rel); B.sort((x, y) => y.rel - x.rel); }
+  for (const m of [...A, ...B]) delete m.rel;
   const items = page ? [] : await mkForMall(env, raw, ck).catch(() => []); // 작가 판매 모델은 첫 쪽 맨 앞에 (한글 이름 그대로, 또는 바꾼 영어 낱말로)
   if (!page && q && q !== raw) items.push(...(await mkForMall(env, q, ck).catch(() => [])).filter((x) => !items.some((y) => y.id === x.id)));
   for (let k = 0; k < Math.max(A.length, B.length); k++) { if (B[k]) items.push(B[k]); if (A[k]) items.push(A[k]); } // 두 곳을 번갈아 섞는다
@@ -4956,6 +4959,39 @@ const MM_ONE_CSS = ".mm-crumb{font-size:14px;color:var(--ink-2);margin-bottom:10
 const mmEsc = (t) => String(t || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const MM_SRC = { sf: "Sketchfab", tv: "Thingiverse" }, MM_LICURL = { cc0: "https://creativecommons.org/publicdomain/zero/1.0/", by: "https://creativecommons.org/licenses/by/4.0/", "by-sa": "https://creativecommons.org/licenses/by-sa/4.0/" };
 // 모델 한 개 페이지 /3d-printing/model/<id>/ — 몰 페이지를 틀로 써서 제목 · 설명 · 본문 · 구조화 데이터를 이 모델 것으로 바꾼다
+// 모델 페이지 검색 노출(SEO) · AI 검색 답변(GEO) 공통 구역: 한 줄 정의 · 핵심 정보 · 추천 출력 방식 · 자주 묻는 질문(+FAQPage) · 관련 링크
+function mmGuessCat(words, key) {
+  if (key) { const [a, b] = key.split("."), m = MM_CATS[a]; if (m) return { k: a, ko: m.ko, sub: b && m.subs[b] ? m.subs[b][0] : "", key }; }
+  const w = " " + String(words || "").toLowerCase() + " ";
+  for (const [k, m] of Object.entries(MM_CATS)) for (const [sk, sv] of Object.entries(m.subs)) if (w.includes(" " + sv[1].toLowerCase())) return { k, ko: m.ko, sub: sv[0], key: k + "." + sk };
+  return null;
+}
+const MM_HOW = { figure: ["SLA 레진", "얼굴 · 비늘 같은 작은 결이 살아나는 SLA 레진을 먼저 권합니다. 크게 키우거나 튼튼해야 하면 FDM(PLA)으로도 뽑습니다.", "/3d-printing/figure-goods/"],
+  animal: ["SLA 레진 또는 FDM", "손바닥 크기 이하는 SLA 레진, 그보다 크면 FDM(PLA)이 값과 튼튼함에서 유리합니다.", "/3d-printing/figure-goods/"],
+  edu: ["FDM 또는 SLA", "수업용 여러 개는 FDM(PLA), 세밀한 표본은 SLA 레진으로 뽑습니다.", "/3d-printing/"], arch: ["SLA 레진 또는 FDM", "창틀 · 장식처럼 가는 부분이 많으면 SLA, 큰 모형은 FDM 으로 나눠 뽑아 붙입니다.", "/3d-printing/"],
+  wear: ["FDM", "가면 · 헬멧처럼 큰 소품은 FDM(PLA · PETG)으로 나눠 뽑고, 작은 장신구는 SLA 레진으로 뽑습니다.", "/3d-printing/large/"] };
+const MM_HOW_DEF = ["FDM (PLA · PETG)", "생활용품 · 거치대 · 수납처럼 쓰는 물건은 튼튼하고 값이 합리적인 FDM(PLA · PETG)을 먼저 권합니다. 열이나 힘을 받는 곳이면 소재를 바꿔 드립니다.", "/3d-printing/"];
+const mmJo = (w, a, b) => { const c = String(w).trim().slice(-1).charCodeAt(0); return c >= 0xac00 && c <= 0xd7a3 ? ((c - 0xac00) % 28 ? a : b) : a + "(" + b + ")"; }; // 받침 따라 은/는 · 을/를
+function mmGeo(o) { // o: { name, en, by, cat, licKo, sell, kind: "mall"|"mk", price }
+  const nm = o.name, how = (o.cat && MM_HOW[o.cat.k]) || MM_HOW_DEF, catTxt = o.cat ? o.cat.ko + (o.cat.sub ? " › " + o.cat.sub : "") : "3D 프린팅 모델";
+  const def = o.kind === "mk" ? `${nm}${mmJo(nm, "은", "는")} 작가 ${o.by}가 만든 3D 프린팅용 모델 파일로, 유어팀 3D 모델 출력 몰에서 ${won0(o.price)}원에 파일을 사고 유어팀 3D프린팅에 출력까지 맡길 수 있습니다.`
+    : `${nm}${o.en && o.en !== nm ? `(${o.en})` : ""}${mmJo(nm, "은", "는")} 작가 ${o.by}가 공개한 3D 프린팅용 모델로, ${o.licKo} 라이선스라 출력물을 만들어 받을 수 있고 유어팀 3D프린팅이 원하는 크기 · 색 · 소재로 출력해 택배로 보내 드립니다.`;
+  const qa = [
+    [`${nm}${mmJo(nm, "을", "를")} 3D프린팅으로 출력해 받을 수 있나요?`, o.kind === "mk" ? `네. 파일을 산 뒤 이 페이지의 '유어팀에서 바로 출력하기'에 크기 · 색 · 수량을 적으면 유어팀 3D프린팅이 견적을 보내 드리고, 확정되면 출력해 택배로 보내 드립니다. 파일을 다시 올릴 필요는 없습니다.` : `네. '이 모델로 출력 견적 받기'를 누르고 원하는 크기(cm) · 색 · 수량을 적어 주시면, 유어팀이 파일과 라이선스를 확인한 뒤 견적을 보내 드립니다. 확정되면 출력해 택배로 보내 드립니다.`],
+    [`어떤 방식 · 소재로 출력하나요?`, `${how[1]} 정확한 방식은 크기와 쓰임을 보고 견적 때 함께 정합니다.`],
+    [`크기를 키우거나 줄일 수 있나요?`, `네. 원하는 높이나 가로 길이(cm)만 알려 주시면 비율을 맞춰 키우거나 줄여 출력합니다. 프린터보다 큰 모델은 나눠 뽑아 붙입니다.`],
+    [`가격은 어떻게 정해지나요?`, `유어팀 3D프린팅은 출력 시간이 아니라 쓰인 재료의 무게(g)와 출력 방식으로 가격을 정합니다. 같은 모델도 크기 · 소재 · 수량에 따라 달라서, 파일을 확인한 뒤 정확한 견적을 드립니다. 기준은 3D프린팅 가격 페이지에 공개해 두었습니다.`],
+    [`도색이나 후가공도 되나요?`, `네. 표면 연마 · 퍼티 · 서페이서 · 도색 · 코팅도 따로 문의하시면 맡아 드립니다. 출력만 맡기시면 재료 색 그대로 받으십니다.`],
+    [`출력물을 팔아도 되나요?`, o.kind === "mk" ? `작가가 정한 쓰는 범위를 따릅니다. 이 모델은 '${o.licKo}'입니다.` : (o.sell ? `이 모델의 라이선스(${o.licKo})는 작가 표시 같은 조건을 지키면 출력물 판매를 허락합니다. 자세한 조건은 라이선스 원문을 확인해 주세요.` : `라이선스 조건을 확인해야 합니다. 견적 때 함께 확인해 드립니다.`)],
+  ];
+  const html = `<div class="mm-geo"><h2 class="h3">${mmEsc(nm)} 3D프린팅 출력, 한눈에</h2><p class="mm-def">${mmEsc(def)}</p>
+<dl class="spec"><div><dt>분류</dt><dd>${o.cat ? `<a href="/3d-printing/models/?cat=${mmEsc(o.cat.key)}">${mmEsc(catTxt)}</a>` : mmEsc(catTxt)}</dd></div><div><dt>추천 출력 방식</dt><dd>${mmEsc(how[0])}</dd></div><div><dt>출력하는 곳</dt><dd>유어팀 3D프린팅 (출력 뒤 택배 발송)</dd></div><div><dt>진행 순서</dt><dd>견적 요청 → 파일 · 라이선스 확인 → 견적 · 결제 → 출력 → 택배</dd></div></dl>
+<p class="mm-links">더 알아보기: <a href="${how[2]}">유어팀 3D프린팅 서비스</a> · <a href="/3d-printing/price/">3D프린팅 가격 기준</a> · <a href="/3d-printing/models/">3D 모델 출력 몰</a> · <a href="/3d-printing/creators/">3D 모델 작가 입점</a></p></div>
+<section class="mm-faq" aria-labelledby="mm-faq-h"><h2 class="h3" id="mm-faq-h">${mmEsc(nm)} 출력, 자주 묻는 질문</h2>${qa.map(([q, a]) => `<details><summary>${mmEsc(q)}</summary><p>${mmEsc(a)}</p></details>`).join("")}</section>`;
+  const faq = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: qa.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
+  return { html, faq, def, how: how[0] };
+}
+const MM_GEO_CSS = ".mm-geo{margin:28px 0 8px;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--bg)}.mm-def{font-size:16px;line-height:1.7}.mm-links{font-size:14px;color:var(--ink-2)}.mm-links a{color:inherit}.mm-faq{margin:18px 0}.mm-faq details{border-bottom:1px solid var(--line);padding:12px 0}.mm-faq summary{font-weight:700;cursor:pointer}.mm-faq p{margin:8px 0 0;color:var(--ink-2);line-height:1.7}";
 async function mmPage(req, env, url) {
   const id = url.pathname.split("/")[3] || "", base = "https://ur-team.com";
   if (!url.pathname.endsWith("/")) return Response.redirect(url.origin + url.pathname + "/", 301);
@@ -4969,6 +5005,7 @@ async function mmPage(req, env, url) {
   const tagsKo = [...new Set(o.tags.filter((t) => !/^(3d-?print(ing|ed|able)?|printable|stl|3d|model|free)$/i.test(t)).map((t) => mmEn2Ko(t) || t))].slice(0, 12);
   const viewer = o.src === "sf" ? `<iframe title="${mmEsc(o.name)} 3D 미리보기" src="https://sketchfab.com/models/${mmEsc(o.uid)}/embed?ui_hint=0&ui_infos=0&ui_watermark_link=0" allow="autoplay; fullscreen; xr-spatial-tracking" loading="lazy"></iframe>`
     : `<img src="${mmEsc(o.img)}" alt="${mmEsc(name)} 3D 모델 사진" referrerpolicy="no-referrer">`;
+  const cat = mmGuessCat([o.name, ...o.tags].join(" ")), geo = mmGeo({ name: ko || o.name, en: o.name, by: o.by, cat, licKo, sell: true, kind: "mall" });
   const pre = `[모델 출력 몰] ${o.name} (작가 ${o.by}, ${src}, ${licKo}) ${o.url}`;
   const body = `<section class="sec mm-hero"><div class="wrap">
 <nav class="mm-crumb" aria-label="현재 위치"><a href="/3d-printing/">유어팀 3D프린팅</a> › <a href="/3d-printing/models/">3D 모델 출력 몰</a> › <span>${mmEsc(ko || o.name)}</span></nav>
@@ -4981,11 +5018,14 @@ async function mmPage(req, env, url) {
 ${tagsKo.length ? `<p class="mm-tags">${tagsKo.map((t) => `<span class="mm-lic">${mmEsc(t)}</span>`).join(" ")}</p>` : ""}
 </div></div>
 ${o.desc ? `<details class="mm-desc"><summary>작가 설명 (원문)</summary><p>${mmEsc(o.desc)}</p></details>` : ""}
+${geo.html}
 <p class="mm-note">모델 정보 · 미리보기는 ${src} 제공. 저작권은 작가에게 있고, 출력물에는 라이선스 조건(작가 표시 등)을 지킵니다. 주문 전에 사람이 라이선스를 한 번 더 확인합니다. <a href="/3d-printing/models/">다른 모델 더 보기</a></p>
 </div></section>`;
   const ld = JSON.stringify([{ "@context": "https://schema.org", "@type": "3DModel", name: o.name, alternateName: ko || undefined, image: o.img || undefined, url: canon, license: MM_LICURL[o.lic], isBasedOn: o.url,
       author: { "@type": "Person", name: o.by, url: o.byUrl || undefined }, keywords: [ko && ko + " 3D프린팅", o.name + " 3D print", "유어팀 3D프린팅", ...tagsKo].filter(Boolean).join(", "),
-      provider: { "@type": "Organization", name: "유어팀 UrTeam", url: base + "/3d-printing/" } },
+      description: geo.def, inLanguage: "ko", genre: cat ? cat.ko : undefined, provider: { "@type": "Organization", "@id": base + "/#organization", name: "유어팀 UrTeam", url: base + "/3d-printing/" } },
+    { "@context": "https://schema.org", "@type": "Service", name: (ko || o.name) + " 3D프린팅 출력", serviceType: "3D프린팅 출력 대행", description: geo.def, areaServed: { "@type": "Country", name: "대한민국" }, url: canon,
+      provider: { "@type": "Organization", "@id": base + "/#organization", name: "유어팀 UrTeam", url: base + "/" }, offers: { "@type": "Offer", url: canon, availability: "https://schema.org/InStock", description: "파일 확인 뒤 재료 무게 기준 견적" } }, geo.faq,
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "유어팀 3D프린팅", item: base + "/3d-printing/" }, { "@type": "ListItem", position: 2, name: "3D 모델 출력 몰", item: base + "/3d-printing/models/" }, { "@type": "ListItem", position: 3, name: ko || o.name, item: canon }] }]).replace(/</g, "\\u003c");
   const set = (v) => ({ element(el) { el.setAttribute("content", v); } });
   const res = new HTMLRewriter()
@@ -4994,7 +5034,7 @@ ${o.desc ? `<details class="mm-desc"><summary>작가 설명 (원문)</summary><p
     .on('meta[property="og:image"]', set(o.img || base + "/assets/img/p3/adeuk-tx.webp")).on('meta[property="og:image:width"]', { element(el) { el.remove(); } }).on('meta[property="og:image:height"]', { element(el) { el.remove(); } })
     .on('link[rel="canonical"]', { element(el) { el.setAttribute("href", canon); } }).on('link[rel="alternate"]', { element(el) { el.setAttribute("href", canon); } })
     .on('script[type="application/ld+json"]', { element(el) { el.remove(); } })
-    .on("head", { element(el) { el.append(`<script type="application/ld+json">${ld}</script><style>${MM_ONE_CSS}</style>`, { html: true }); } })
+    .on("head", { element(el) { el.append(`<script type="application/ld+json">${ld}</script><style>${MM_ONE_CSS}${MM_GEO_CSS}</style>`, { html: true }); } })
     .on("main#main", { element(el) { el.setInnerContent(body, { html: true }); } })
     .transform(new Response(tpl.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } }));
   return res;
@@ -5008,6 +5048,7 @@ async function mkPage(req, env, url, mid) {
   const title = `${m.name} 3D 모델 파일 · 3D프린팅 출력 | 유어팀 3D프린팅`;
   const desc = `${m.name} 3D 프린팅용 모델 파일(${m.files.map((f) => f.name.split(".").pop().toUpperCase()).filter((v, i, a) => a.indexOf(v) === i).join(" · ")})을 작가 ${m.by}에게서 바로 구입하고, 유어팀 3D프린팅에 출력까지 맡길 수 있습니다. 파일 ${won0(m.price)}원.`;
   const imgs = m.imgs.map((k) => "/api/mk/img/" + k);
+  const geo = mmGeo({ name: m.name, by: m.by, cat: m.cat ? mmGuessCat("", m.cat) : null, licKo: MK_LIC[m.lic], kind: "mk", price: m.price });
   const body = `<section class="sec mm-hero"><div class="wrap">
 <nav class="mm-crumb" aria-label="현재 위치"><a href="/3d-printing/">유어팀 3D프린팅</a> › <a href="/3d-printing/models/">3D 모델 출력 몰</a>${cat ? ` › <a href="/3d-printing/models/?cat=${cat.k}">${mmEsc(cat.ko)}</a>` : ""} › <span>${mmEsc(m.name)}</span></nav>
 <h1 class="h1">${mmEsc(m.name)} 3D 모델 파일</h1>
@@ -5020,10 +5061,12 @@ ${imgs.length > 1 ? `<div class="mk-thumbs">${imgs.map((u, i) => `<button type="
 <dl class="spec"><div><dt>파일</dt><dd>${m.files.map((f) => mmEsc(f.name) + " (" + (f.size / 1048576).toFixed(1) + "MB)").join("<br>")}</dd></div><div><dt>쓰는 범위</dt><dd>${mmEsc(MK_LIC[m.lic])}</dd></div><div><dt>만든 사람</dt><dd>${mmEsc(m.by)}</dd></div><div><dt>출력</dt><dd>파일을 산 뒤 '유어팀에서 출력하기'로 바로 맡길 수 있어요 (파일을 다시 올리지 않아도 됩니다)</dd></div></dl>
 </div></div>
 ${m.desc ? `<div class="mk-desc"><h2 class="h3">작가 설명</h2><p>${mmEsc(m.desc)}</p></div>` : ""}
+${geo.html}
 <p class="mm-note">유어팀은 통신판매중개자로, 모델 파일의 판매자는 작가 ${mmEsc(m.by)}입니다. 디지털 파일은 내려받은 뒤에는 청약철회(환불)가 제한됩니다(전자상거래법 제17조). 내려받기 전에는 유어팀에 문의하면 환불해 드립니다. <a href="/3d-printing/creators/">3D 모델 작가 입점 안내</a></p>
 </div></section><script defer src="/assets/js/mk-buy.js"></script>`;
   const ld = JSON.stringify([{ "@context": "https://schema.org", "@type": "Product", name: m.name, description: (m.desc || desc).slice(0, 500), image: imgs.map((u) => base + u), url: canon, category: "3D 프린팅 모델 파일", brand: { "@type": "Brand", name: m.by },
-      offers: { "@type": "Offer", price: m.price, priceCurrency: "KRW", availability: "https://schema.org/InStock", url: canon, seller: { "@type": "Person", name: m.by } } },
+      offers: { "@type": "Offer", price: m.price, priceCurrency: "KRW", availability: "https://schema.org/InStock", url: canon, seller: { "@type": "Person", name: m.by } }, keywords: [m.name + " 3D 모델", m.name + " STL", m.name + " 3D프린팅", "유어팀 3D프린팅"].join(", "), isRelatedTo: { "@type": "Service", name: m.name + " 3D프린팅 출력", provider: { "@type": "Organization", "@id": base + "/#organization", name: "유어팀 UrTeam" } } },
+    geo.faq,
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "유어팀 3D프린팅", item: base + "/3d-printing/" }, { "@type": "ListItem", position: 2, name: "3D 모델 출력 몰", item: base + "/3d-printing/models/" }, { "@type": "ListItem", position: 3, name: m.name, item: canon }] }]).replace(/</g, "\\u003c");
   const set = (v) => ({ element(el) { el.setAttribute("content", v); } });
   return new HTMLRewriter()
@@ -5032,7 +5075,7 @@ ${m.desc ? `<div class="mk-desc"><h2 class="h3">작가 설명</h2><p>${mmEsc(m.d
     .on('meta[property="og:image"]', set(imgs[0] ? base + imgs[0] : base + "/assets/img/p3/adeuk-tx.webp")).on('meta[property="og:image:width"]', { element(el) { el.remove(); } }).on('meta[property="og:image:height"]', { element(el) { el.remove(); } })
     .on('link[rel="canonical"]', { element(el) { el.setAttribute("href", canon); } }).on('link[rel="alternate"]', { element(el) { el.setAttribute("href", canon); } })
     .on('script[type="application/ld+json"]', { element(el) { el.remove(); } })
-    .on("head", { element(el) { el.append(`<script type="application/ld+json">${ld}</script><style>${MM_ONE_CSS}.mk-thumbs{display:flex;gap:8px;margin-top:8px}.mk-thumbs button{border:1px solid var(--line);border-radius:8px;padding:0;width:64px;height:64px;overflow:hidden;cursor:pointer;background:var(--bg-2)}.mk-thumbs img{width:100%;height:100%;object-fit:cover}.mk-price b{font-size:28px}.mk-price span{color:var(--ink-2);margin-left:6px}.mk-desc{margin-top:22px}.mk-desc p{white-space:pre-line;color:var(--ink-2)}.mk-form{display:grid;gap:10px}.mk-form label{display:grid;gap:4px;font-size:14px}.mk-form input,.mk-form textarea{padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;font:inherit}.mk-form .mk-ag{display:flex;gap:8px;align-items:flex-start}.mk-ok{background:#e7f6ee;border-radius:12px;padding:14px;display:grid;gap:8px}</style>`, { html: true }); } })
+    .on("head", { element(el) { el.append(`<script type="application/ld+json">${ld}</script><style>${MM_ONE_CSS}${MM_GEO_CSS}.mk-thumbs{display:flex;gap:8px;margin-top:8px}.mk-thumbs button{border:1px solid var(--line);border-radius:8px;padding:0;width:64px;height:64px;overflow:hidden;cursor:pointer;background:var(--bg-2)}.mk-thumbs img{width:100%;height:100%;object-fit:cover}.mk-price b{font-size:28px}.mk-price span{color:var(--ink-2);margin-left:6px}.mk-desc{margin-top:22px}.mk-desc p{white-space:pre-line;color:var(--ink-2)}.mk-form{display:grid;gap:10px}.mk-form label{display:grid;gap:4px;font-size:14px}.mk-form input,.mk-form textarea{padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;font:inherit}.mk-form .mk-ag{display:flex;gap:8px;align-items:flex-start}.mk-ok{background:#e7f6ee;border-radius:12px;padding:14px;display:grid;gap:8px}</style>`, { html: true }); } })
     .on("main#main", { element(el) { el.setInnerContent(body, { html: true }); } })
     .transform(new Response(tpl.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }));
 }
