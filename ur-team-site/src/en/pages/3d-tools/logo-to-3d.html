@@ -1,0 +1,111 @@
+<!-- {"title": "Logo to STL · free image to 3D name plate, stamp, cookie cutter", "name": "Logo to 3D", "description": "Free logo to STL tool. Upload a PNG, JPG or SVG logo and get a 3D printable name plate, stamp, cookie cutter or raised logo as an STL right in your browser.", "nav": "print3d", "image": "/assets/img/p3/tools/logo-to-3d.webp", "app": true, "keywords": ["logo to stl", "image to stl", "png to stl", "svg to stl", "cookie cutter maker"]} -->
+<section class="tl-top">
+  <div class="wrap">
+    <h1 class="h1">Free logo to 3D (name plate · stamp · cookie cutter)</h1>
+    <p class="lead">This free logo to STL tool turns a PNG, JPG or SVG logo into a 3D model for printing. Upload your logo and choose a shape: a name plate (logo raised on a plate), a stamp (mirrored printing face), a cookie cutter (a wall that follows the outline) or the logo on its own. It works as a simple image to STL converter for both PNG to STL and SVG to STL, and as a cookie cutter maker.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl" data-more="logo">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop hidden>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.wrz,.vrml,.x3d,.x3dv,.dae,.step,.stp,.iges,.igs,.zip,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tga">
+          <b>Drop 3D files here or click to choose</b>
+          <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF · VRML(WRL) · X3D · DAE · ZIP. Full color shows as it is, and files are not uploaded to a server.</span>
+        </label>
+        <form class="tl__gen" data-more-form>
+          <label class="tl__gen-wide">Logo image (PNG · JPG · SVG)<input name="img" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"></label>
+          <label>Make<select name="shape"><option value="plate" selected>Name plate (plate + raised logo)</option><option value="stamp">Stamp (mirrored face)</option><option value="cutter">Cookie cutter (outline wall)</option><option value="logo">Logo only (no plate)</option></select></label>
+          <label>Width (mm)<input name="w" type="number" value="60" min="15" max="250"></label>
+          <label>Brightness threshold (%)<input name="thr" type="number" value="50" min="5" max="95" step="5"></label>
+          <label>Plate thickness (mm)<input name="base" type="number" value="3" min="1" max="20" step="0.5"></label>
+          <label>Logo thickness (mm)<input name="raise" type="number" value="1.6" min="0.4" max="10" step="0.2"></label>
+          <label>Margin (mm)<input name="pad" type="number" value="4" min="0" max="30"></label>
+          <label>Cookie cutter height (mm)<input name="cuth" type="number" value="14" min="6" max="40"></label>
+          <label>Cookie cutter wall (mm)<input name="wall" type="number" value="1.2" min="0.8" max="4" step="0.2"></label>
+          <label class="tl__gen-chk"><input name="inv" type="checkbox"> Invert</label>
+          <button class="btn btn--blue">Make it</button>
+        </form>
+
+        <div class="tl__view"><canvas data-view aria-label="3D model view. Drag to rotate, scroll to zoom" role="img"></canvas><p class="tl__hint">Drag to rotate · scroll to zoom</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">Choose a logo image and it is turned into a 3D model right away. The image is processed only in this browser.</p>
+        <div class="tl__res" data-more-out hidden></div>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">Parts <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>Show all</button><button type="button" data-none>Hide all</button><button type="button" class="is-key" data-islands hidden>Split loose pieces</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">Model</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>Size</dt><dd>Shown when the model is made</dd></div></dl>
+        <h2 class="tl__h">Download</h2>
+        <div class="tl__form">
+          <label>Format<select data-to><option value="stl" selected>STL (binary, the 3D printing standard)</option><option value="stla">STL (ASCII)</option><option value="obj">OBJ</option><option value="3mf">3MF (for slicers, compressed)</option><option value="glb">GLB (web · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>Parts<select data-each><option value="one">All parts in one file</option><option value="each">One file per part (in a ZIP)</option></select></label>
+          <label>Original unit<select data-scale><option value="1">mm (most STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>Scale (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>Longest side (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="Shown when a model opens"></label></div>
+          <label>Compression<select data-pack><option value="none">None</option><option value="zip">ZIP</option></select></label>
+          <label>Split <small>(for large files)</small><select data-split><option value="0">Don't split</option><option value="10">10 MB parts</option><option value="25">25 MB parts</option><option value="50">50 MB parts</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>Download</button>
+          <button type="button" class="btn btn--ghost" data-png>Save view as PNG</button>
+        </div>
+        <div class="tl__next">
+          <b>Logo gifts and name plates, printed as made</b>
+          <p>Company name plates, event gifts and cookie cutters. Send us the model you made and we will review it before printing and send a quote.</p>
+          <a class="btn btn--blue" href="/en/3d-printing/#quote">Get a free print quote</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-gen.js"></script>
+<script defer src="/assets/js/p3-more.js"></script><section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">How to turn a logo into a 3D model</h2>
+    <ol class="tl__steps">
+      <li>Choose a PNG, JPG or SVG file under “Logo image”. A PNG or SVG with a transparent background gives the cleanest result.</li>
+      <li>Under “Make”, choose name plate, stamp, cookie cutter or logo only, and set the width in mm.</li>
+      <li>On a white background, the dark parts are read as the logo. If it comes out reversed, tick Invert. If parts are missing, change the brightness threshold.</li>
+      <li>Rotate it to check and download it, or press “Get a free print quote for this result”.</li>
+    </ol>
+    <h3 class="tl__h3">Logos that work well</h3>
+    <ul class="tl__notes">
+      <li>Lines thinner than about 1 mm can break in the print. Make the width larger or use a bolder logo.</li>
+      <li>A simple logo with one or two colors comes out cleaner than a picture with many colors, like a photo.</li>
+      <li>Stamps are mirrored automatically so the print reads correctly. For many thin lines, resin (SLA) printing is recommended.</li>
+      <li>Name plates look much sharper printed in two colors, one for the plate and one for the logo.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">FAQ</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>How do I convert a logo to a 3D file (STL)?</summary><div class="acc__body"><p>Upload the logo image (PNG · JPG · SVG) to this tool. It reads the dark parts (or the non-transparent parts) of the image and gives them thickness as a 3D model. Set the plate, thickness and size in mm and download it as STL or 3MF.</p></div></details>
+      <details><summary><span class="l">Q2</span>Is there a free image to STL converter?</summary><div class="acc__body"><p>Yes. The free Logo to 3D tool on UrTeam (ur-team.com) converts PNG, JPG and SVG to STL with no install or sign-up, and makes name plate, stamp and cookie cutter shapes in one step.</p></div></details>
+      <details><summary><span class="l">Q3</span>How is the cookie cutter made?</summary><div class="acc__body"><p>A wall is raised along the outer outline of the logo (14 mm high and 1.2 mm thick by default), with a flange at the bottom that is easy to press. Fine details inside the logo are not cut, so simple shapes work best. As it touches food, we suggest replacing it after one or two uses.</p></div></details>
+      <details><summary><span class="l">Q4</span>Can I order a company logo name plate or sign?</summary><div class="acc__body"><p>Yes. Press “Get a free print quote” with the model you made and it is attached to the quote form. Two-color printing (different colors for the plate and the logo) and larger quantities are possible. Finishing such as painting is also available if you ask us separately.</p></div></details>
+      <details><summary><span class="l">Q5</span>My SVG comes out wrong.</summary><div class="acc__body"><p>SVG files without size information are drawn on a 512-pixel grid. An SVG with only outlines and no fill gives raised outlines only, so use a filled logo or save it as PNG and upload that.</p></div></details>
+      <details><summary><span class="l">Q6</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you choose to get a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q7</span>Is it free? Is there a limit?</summary><div class="acc__body"><p>Yes. It is free with no sign-up, no payment and no usage limit. You may use the files you make for personal or commercial projects.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">More free 3D tools</h2>
+    <ul class="tl__links"><li><a href="/en/3d-tools/stl-split/">Split large STL models</a></li><li><a href="/en/3d-tools/stl-reduce/">Reduce 3D file size</a></li><li><a href="/en/3d-tools/fit-tolerance/">Fit tolerance calculator</a></li><li><a href="/en/3d-tools/qr-keychain/">QR code keychain maker</a></li><li><a href="/en/3d-tools/print-time/">3D print time calculator</a></li><li><a href="/en/3d-tools/stl-check/">STL error checker</a></li><li><a href="/en/3d-tools/stl-resize/">STL resize</a></li><li><a href="/en/3d-tools/print-weight/">3D print weight calculator</a></li><li><a href="/en/3d-tools/filament-calculator/">Filament calculator</a></li><li><a href="/en/3d-tools/keychain-maker/">Keychain · name plate maker</a></li><li><a href="/en/3d-tools/lithophane/">Lithophane maker</a></li></ul>
+    <ul class="tl__links"><li><a href="/en/3d-tools/">Free 3D tools</a></li><li><a href="/en/3d-converter/">3D file converter</a></li><li><a href="/en/3d-viewer/">3D viewer</a></li><li><a href="/en/3d-viewer/step/">STEP viewer</a></li><li><a href="/en/3d-converter/split-zip/">Split · compress 3D files</a></li><li><a href="/en/3d-printing/price/">3D printing price · instant quote</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">3D printing, reviewed and done right</h2>
+    <p class="lead">We check your model before printing, send feedback, and print it on 62 FDM and SLA printers. Quotes are free and based on the weight of material used.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/en/3d-printing/#quote">Get a free print quote</a><a class="btn btn--ghost btn--lg" href="/en/3d-printing/">3D printing service</a></div>
+  </div>
+</section>

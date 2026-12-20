@@ -1,0 +1,104 @@
+<!-- {"title": "3D Printing Tolerance Calculator · fit clearance and test STL", "name": "Fit tolerance calculator", "description": "Free 3D printing tolerance calculator. Pick FDM, SLA or SLS and a press, slide or running fit to get the hole size to model, plus a test STL to tune your printer.", "nav": "print3d", "image": "/assets/img/p3/tools/fit-tolerance.webp", "app": true, "keywords": ["3d printing tolerance", "press fit tolerance", "3d print clearance", "tolerance test stl"]} -->
+<section class="tl-top">
+  <div class="wrap">
+    <h1 class="h1">Free 3D printing tolerance and fit calculator</h1>
+    <p class="lead">This free 3D printing tolerance calculator tells you how much bigger to model a hole when a shaft (pin) has to fit into it. It sets the 3D print clearance for the kind of fit you need, including a tight press fit tolerance. Choose the print process and the fit, and it calculates the recommended clearance and makes a tolerance test STL with stepped holes so you can find the exact value for your printer.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl" data-more="fit">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop hidden>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.wrz,.vrml,.x3d,.x3dv,.dae,.step,.stp,.iges,.igs,.zip,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tga">
+          <b>Drop 3D files here or click to choose</b>
+          <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF · VRML(WRL) · X3D · DAE · ZIP. Full color shows as it is, and files are not uploaded to a server.</span>
+        </label>
+        <form class="tl__gen" data-more-form>
+          <label>Process<select name="proc"><option value="fdm" selected>FDM (filament)</option><option value="sla">SLA (resin)</option><option value="sls">SLS · MJF (nylon)</option></select></label>
+          <label>Fit<select name="fit"><option value="press">Press fit (tight)</option><option value="slide" selected>Slide fit (removable)</option><option value="turn">Running fit (rotating shaft)</option><option value="loose">Loose fit (comes out easily)</option></select></label>
+          <label>Shaft (pin) diameter (mm)<input name="dia" type="number" value="8" min="1" max="200" step="0.1"></label>
+          <div class="tl__gen-wide tl__fit" data-fit-out aria-live="polite"></div>
+          <button type="button" class="btn btn--blue tl__gen-wide" data-fit-make>Make a test piece</button>
+        </form>
+
+        <div class="tl__view"><canvas data-view aria-label="3D model view. Drag to rotate, scroll to zoom" role="img"></canvas><p class="tl__hint">Drag to rotate · scroll to zoom</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">Choose a process and diameter and the result appears right away. Press “Make a test piece” to get a 3D model.</p>
+        <div class="tl__res" data-more-out hidden></div>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">Parts <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>Show all</button><button type="button" data-none>Hide all</button><button type="button" class="is-key" data-islands hidden>Split loose pieces</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">Model</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>Size</dt><dd>Shown when you make a test piece</dd></div></dl>
+        <h2 class="tl__h">Download</h2>
+        <div class="tl__form">
+          <label>Format<select data-to><option value="stl" selected>STL (binary, the 3D printing standard)</option><option value="stla">STL (ASCII)</option><option value="obj">OBJ</option><option value="3mf">3MF (for slicers, compressed)</option><option value="glb">GLB (web · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>Parts<select data-each><option value="one">All parts in one file</option><option value="each">One file per part (in a ZIP)</option></select></label>
+          <label>Original unit<select data-scale><option value="1">mm (most STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>Scale (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>Longest side (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="Shown when a model opens"></label></div>
+          <label>Compression<select data-pack><option value="none">None</option><option value="zip">ZIP</option></select></label>
+          <label>Split <small>(for large files)</small><select data-split><option value="0">Don't split</option><option value="10">10 MB parts</option><option value="25">25 MB parts</option><option value="50">50 MB parts</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>Download</button>
+          <button type="button" class="btn btn--ghost" data-png>Save view as PNG</button>
+        </div>
+        <div class="tl__next">
+          <b>We check the fit of assembled parts</b>
+          <p>For parts that fit together, we look at the clearance where they meet before printing. Send us prototypes, jigs or enclosures.</p>
+          <a class="btn btn--blue" href="/en/3d-printing/#quote">Get a free print quote</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-gen.js"></script>
+<script defer src="/assets/js/p3-more.js"></script><section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">How to choose a 3D printing tolerance</h2>
+    <ol class="tl__steps">
+      <li>Choose the process and the fit, then enter the diameter of the shaft (pin). You see right away what diameter to model the hole at.</li>
+      <li>For a new printer or material, press “Make a test piece”. You get a plate with holes that grow step by step and a reference pin.</li>
+      <li>Print the test piece, try the pin in each hole and pick the hole diameter that feels right. The smallest hole is next to the cut corner.</li>
+      <li>Use that clearance in your real model. With the same printer and material, you can keep using the same value.</li>
+    </ol>
+    <h3 class="tl__h3">Good to know</h3>
+    <ul class="tl__notes">
+      <li>FDM tends to print holes smaller and shafts slightly larger, so leave more room (0.2–0.3 mm for a slide fit).</li>
+      <li>SLA resin is precise, so smaller clearances work. It can shrink a little while curing, so check with a test piece.</li>
+      <li>Holes printed standing upright come out roundest. Holes printed lying down sag at the top and can be tighter.</li>
+      <li>When fitting a standard part such as a bearing or magnet, use its measured diameter.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">FAQ</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>What tolerance is normal for 3D printing?</summary><div class="acc__body"><p>Common starting points, as the diameter difference (hole − shaft), are 0.2–0.3 mm for an FDM slide fit, 0.05–0.15 mm for a press fit and 0.3–0.5 mm for a running fit. SLA resin needs about half of that, and SLS nylon is similar to FDM. Every printer and material is different, so checking once with a test piece is the most accurate.</p></div></details>
+      <details><summary><span class="l">Q2</span>Where can I calculate fit tolerance for free?</summary><div class="acc__body"><p>Use the free fit tolerance calculator on UrTeam (ur-team.com). It calculates right away with no install or sign-up, and you can download a tolerance test STL too.</p></div></details>
+      <details><summary><span class="l">Q3</span>What is the difference between diameter difference and per-side clearance?</summary><div class="acc__body"><p>The diameter difference is the hole diameter minus the shaft diameter. The per-side clearance is half of that (the gap on one side of the shaft). Use the per-side value when you enter an offset in CAD. This calculator shows both.</p></div></details>
+      <details><summary><span class="l">Q4</span>What is in the test piece?</summary><div class="acc__body"><p>One plate with seven holes that grow step by step, and one pin at the reference diameter. The smallest hole is at the cut corner and they get bigger to the right. Each hole diameter is also written in the part names of the download.</p></div></details>
+      <details><summary><span class="l">Q5</span>Can you print parts that fit together?</summary><div class="acc__body"><p>Yes. UrTeam checks the tolerances of fitting parts before printing. Send the model with “Get a free print quote” and we will check where the parts meet and tell you the clearance you need.</p></div></details>
+      <details><summary><span class="l">Q6</span>Is it free? Is there a limit?</summary><div class="acc__body"><p>Yes. It is free with no sign-up, no payment and no usage limit. You may use the files you make for personal or commercial projects.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">More free 3D tools</h2>
+    <ul class="tl__links"><li><a href="/en/3d-tools/stl-split/">Split large STL models</a></li><li><a href="/en/3d-tools/stl-reduce/">Reduce 3D file size</a></li><li><a href="/en/3d-tools/logo-to-3d/">Logo to 3D (plate · stamp · cookie cutter)</a></li><li><a href="/en/3d-tools/qr-keychain/">QR code keychain maker</a></li><li><a href="/en/3d-tools/print-time/">3D print time calculator</a></li><li><a href="/en/3d-tools/stl-check/">STL error checker</a></li><li><a href="/en/3d-tools/stl-resize/">STL resize</a></li><li><a href="/en/3d-tools/print-weight/">3D print weight calculator</a></li><li><a href="/en/3d-tools/filament-calculator/">Filament calculator</a></li><li><a href="/en/3d-tools/keychain-maker/">Keychain · name plate maker</a></li><li><a href="/en/3d-tools/lithophane/">Lithophane maker</a></li></ul>
+    <ul class="tl__links"><li><a href="/en/3d-tools/">Free 3D tools</a></li><li><a href="/en/3d-converter/">3D file converter</a></li><li><a href="/en/3d-viewer/">3D viewer</a></li><li><a href="/en/3d-viewer/step/">STEP viewer</a></li><li><a href="/en/3d-converter/split-zip/">Split · compress 3D files</a></li><li><a href="/en/3d-printing/price/">3D printing price · instant quote</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">3D printing, reviewed and done right</h2>
+    <p class="lead">We check your model before printing, send feedback, and print it on 62 FDM and SLA printers. Quotes are free and based on the weight of material used.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/en/3d-printing/#quote">Get a free print quote</a><a class="btn btn--ghost btn--lg" href="/en/3d-printing/">3D printing service</a></div>
+  </div>
+</section>

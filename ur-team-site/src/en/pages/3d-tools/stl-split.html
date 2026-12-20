@@ -1,0 +1,113 @@
+<!-- {"title": "Split STL for 3D Printing · cut large models with pins (free)", "name": "Split large STL models", "description": "Free tool to split STL models that are larger than your printer. It cuts the model to fit the build plate, closes the cut faces and adds alignment pins and holes.", "nav": "print3d", "image": "/assets/img/p3/tools/stl-split.webp", "app": true, "keywords": ["split stl", "cut stl into parts", "split large 3d model", "stl splitter"]} -->
+<section class="tl-top">
+  <div class="wrap">
+    <h1 class="h1">Split large STL models for free</h1>
+    <p class="lead">Use this free STL splitter to split STL models that are bigger than your printer's build plate. Open the file, choose your printer, and it decides how many pieces are needed, can cut STL into parts that fit, closes the cut faces and adds matching holes and pins so the pieces line up. It is a simple way to split a large 3D model for printing.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl" data-more="split">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.wrz,.vrml,.x3d,.x3dv,.dae,.step,.stp,.iges,.igs,.zip,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tga">
+          <b>Drop 3D files here or click to choose</b>
+          <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF · VRML(WRL) · X3D · DAE · ZIP. Full color shows as it is, and files are not uploaded to a server.</span>
+        </label>
+        <form class="tl__gen" data-more-form>
+          <label>My printer (build plate)<select name="bed"><option value="bambu" selected>Bambu Lab X1 · P1S · A1 (256 mm)</option><option value="a1mini">Bambu Lab A1 mini (180 mm)</option><option value="h2d">Bambu Lab H2D (325 mm)</option><option value="ender3">Ender 3 (220 × 220 × 250)</option><option value="k1">Creality K1 (220 mm)</option><option value="prusa">Prusa MK4 (250 × 210 × 220)</option><option value="saturn">Resin: Saturn (218 × 123 × 250)</option><option value="mars">Resin: Mars (153 × 77 × 165)</option><option value="custom">Custom</option></select></label>
+          <label data-custom>Width (mm)<input name="bx" type="number" value="220" min="50" max="1000"></label>
+          <label data-custom>Depth (mm)<input name="by" type="number" value="220" min="50" max="1000"></label>
+          <label data-custom>Height (mm)<input name="bz" type="number" value="250" min="50" max="1000"></label>
+          <label>Finished size (longest side, mm)<input name="long" type="number" min="10" max="5000" step="any" placeholder="Empty = original size"></label>
+          <label>Plate edge margin (mm)<input name="marg" type="number" value="5" min="0" max="30"></label>
+          <label>Alignment pins<select name="pin"><option value="pin" selected>Pin holes + pins</option><option value="none">None</option></select></label>
+          <label>Pin diameter (mm)<input name="pind" type="number" value="4" min="2" max="10" step="0.5"></label>
+          <label>Pin hole depth (mm)<input name="pindep" type="number" value="6" min="3" max="20"></label>
+          <label>Gap between pieces on screen (mm)<input name="gap" type="number" value="12" min="0" max="100"></label>
+          <button class="btn btn--blue">Split again</button>
+        </form>
+
+        <div class="tl__view"><canvas data-view aria-label="3D model view. Drag to rotate, scroll to zoom" role="img"></canvas><p class="tl__hint">Drag to rotate · scroll to zoom</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">Open a file and it is split to fit your printer right away. Files are processed only in this browser.</p>
+        <div class="tl__res" data-more-out hidden></div>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">Parts <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>Show all</button><button type="button" data-none>Hide all</button><button type="button" class="is-key" data-islands hidden>Split loose pieces</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">Model</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>Size</dt><dd>Shown when you open a file</dd></div></dl>
+        <h2 class="tl__h">Download</h2>
+        <div class="tl__form">
+          <label>Format<select data-to><option value="stl" selected>STL (binary, the 3D printing standard)</option><option value="stla">STL (ASCII)</option><option value="obj">OBJ</option><option value="3mf">3MF (for slicers, compressed)</option><option value="glb">GLB (web · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>Parts<select data-each><option value="one">All parts in one file</option><option value="each">One file per part (in a ZIP)</option></select></label>
+          <label>Original unit<select data-scale><option value="1">mm (most STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>Scale (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>Longest side (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="Shown when a model opens"></label></div>
+          <label>Compression<select data-pack><option value="none">None</option><option value="zip">ZIP</option></select></label>
+          <label>Split <small>(for large files)</small><select data-split><option value="0">Don't split</option><option value="10">10 MB parts</option><option value="25">25 MB parts</option><option value="50">50 MB parts</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>Download</button>
+          <button type="button" class="btn btn--ghost" data-png>Save view as PNG</button>
+        </div>
+        <div class="tl__next">
+          <b>Large prints: we can do the splitting too</b>
+          <p>A small printer is no problem. UrTeam splits large models, prints them on several printers at once and sends them with matching pins.</p>
+          <a class="btn btn--blue" href="/en/3d-printing/#quote">Get a free print quote</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-gen.js"></script>
+<script defer src="/assets/js/p3-more.js"></script><section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">How to split a large 3D model for printing</h2>
+    <ol class="tl__steps">
+      <li>Drop the 3D file (STL · OBJ · 3MF · STEP) into the box above. It is split once as soon as it opens.</li>
+      <li>Choose your printer under “My printer”. If it is not listed, choose Custom and enter the width, depth and height of the build plate.</li>
+      <li>To print it bigger, enter the longest side under “Finished size” (for example 1000 mm). The model is scaled up first and then split.</li>
+      <li>With alignment pins on, matching pin holes are cut on both sides of each cut, and separate pins are made to fit them.</li>
+      <li>Choose “One file per part” when downloading to get one STL per piece in a single ZIP, or press “Get a free print quote” to send it to us.</li>
+    </ol>
+    <h3 class="tl__h3">Tips for clean splits</h3>
+    <ul class="tl__notes">
+      <li>A margin of about 5 mm on the plate edge works well. If you fill the plate edge to edge, there is no room for a brim or supports.</li>
+      <li>Pins of 4 mm diameter with 6 mm deep holes are a safe choice. Holes are cut 0.3 mm larger than the pins so they still fit when printed on FDM.</li>
+      <li>If a cut goes through a thin area, there is no room for a pin and it is left out. Glue those pieces without pins.</li>
+      <li>Models with open edges (holes) may not get their cut faces closed. <a href="/en/3d-tools/stl-repair/">Repair the model first</a>, then split it.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">FAQ</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>How do I print a model that is bigger than my 3D printer?</summary><div class="acc__body"><p>Split the model into pieces that fit on the build plate, print each piece and glue them together. This tool decides how many pieces are needed for your build plate and closes the cut faces, so each piece is ready to print.</p></div></details>
+      <details><summary><span class="l">Q2</span>Where can I split an STL for free?</summary><div class="acc__body"><p>Use the free Split large STL models tool on UrTeam (ur-team.com). It works right away with no install or sign-up, so you do not need Meshmixer or Blender, and files are not uploaded to a server.</p></div></details>
+      <details><summary><span class="l">Q3</span>How do I join the pieces?</summary><div class="acc__body"><p>With pin holes and pins on, each cut gets holes in the same place on both sides, and pins are made separately. Push in the pins to line the pieces up, then glue them with super glue or epoxy. Finishing such as filling seams or painting is also available if you ask us separately.</p></div></details>
+      <details><summary><span class="l">Q4</span>How many pieces can it make?</summary><div class="acc__body"><p>Up to 64 pieces at a time. If more are needed, make the finished size smaller or choose a bigger printer. For very large prints, such as life-size figures, ask for a quote and UrTeam will split and print it for you.</p></div></details>
+      <details><summary><span class="l">Q5</span>Does it work for resin (SLA) printers?</summary><div class="acc__body"><p>Yes. You can choose resin printer build plates such as Saturn or Mars from the list. Resin printers have smaller plates, so models are split into more pieces than on FDM.</p></div></details>
+      <details><summary><span class="l">Q6</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you choose to get a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q7</span>Is it free? Is there a limit?</summary><div class="acc__body"><p>Yes. It is free with no sign-up, no payment and no usage limit. You may use the files you make for personal or commercial projects.</p></div></details>
+      <details><summary><span class="l">Q8</span>Can you print the split pieces for me?</summary><div class="acc__body"><p>Yes. Press “Get a free print quote for this result” and the split model is attached to the quote form. UrTeam prints the pieces on several of its 62 FDM and SLA printers at once, and most orders ship in 3–7 days.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">More free 3D tools</h2>
+    <ul class="tl__links"><li><a href="/en/3d-tools/stl-reduce/">Reduce 3D file size</a></li><li><a href="/en/3d-tools/logo-to-3d/">Logo to 3D (plate · stamp · cookie cutter)</a></li><li><a href="/en/3d-tools/fit-tolerance/">Fit tolerance calculator</a></li><li><a href="/en/3d-tools/qr-keychain/">QR code keychain maker</a></li><li><a href="/en/3d-tools/print-time/">3D print time calculator</a></li><li><a href="/en/3d-tools/stl-check/">STL error checker</a></li><li><a href="/en/3d-tools/stl-resize/">STL resize</a></li><li><a href="/en/3d-tools/print-weight/">3D print weight calculator</a></li><li><a href="/en/3d-tools/filament-calculator/">Filament calculator</a></li><li><a href="/en/3d-tools/keychain-maker/">Keychain · name plate maker</a></li><li><a href="/en/3d-tools/lithophane/">Lithophane maker</a></li></ul>
+    <ul class="tl__links"><li><a href="/en/3d-tools/">Free 3D tools</a></li><li><a href="/en/3d-converter/">3D file converter</a></li><li><a href="/en/3d-viewer/">3D viewer</a></li><li><a href="/en/3d-viewer/step/">STEP viewer</a></li><li><a href="/en/3d-converter/split-zip/">Split · compress 3D files</a></li><li><a href="/en/3d-printing/price/">3D printing price · instant quote</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">3D printing, reviewed and done right</h2>
+    <p class="lead">We check your model before printing, send feedback, and print it on 62 FDM and SLA printers. Quotes are free and based on the weight of material used.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/en/3d-printing/#quote">Get a free print quote</a><a class="btn btn--ghost btn--lg" href="/en/3d-printing/">3D printing service</a></div>
+  </div>
+</section>
