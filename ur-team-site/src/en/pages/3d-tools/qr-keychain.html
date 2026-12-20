@@ -1,0 +1,107 @@
+<!-- {"title": "QR Code Keychain Maker · free QR code STL generator", "name": "QR code keychain maker", "description": "Free QR code keychain maker. Enter a link, Wi-Fi details, a phone number or text and get a 3D printable QR code keychain or plate as an STL that phones can scan.", "nav": "print3d", "image": "/assets/img/p3/tools/qr-keychain.webp", "app": true, "keywords": ["qr code keychain", "qr code stl", "3d printed qr code", "qr code plate"]} -->
+<section class="tl-top">
+  <div class="wrap">
+    <h1 class="h1">Free QR code keychain maker</h1>
+    <p class="lead">This free QR code keychain maker turns a link or text into a 3D model (QR code STL) of a keychain or plate with a raised QR code that phone cameras can read. The code follows the international QR standard (error correction level M), and you can set the size, thickness and a line of text below it. Make a 3D printed QR code for your keys, or a QR code plate for a shop counter.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl" data-more="qr">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop hidden>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.wrz,.vrml,.x3d,.x3dv,.dae,.step,.stp,.iges,.igs,.zip,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tga">
+          <b>Drop 3D files here or click to choose</b>
+          <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF · VRML(WRL) · X3D · DAE · ZIP. Full color shows as it is, and files are not uploaded to a server.</span>
+        </label>
+        <form class="tl__gen" data-more-form>
+          <label class="tl__gen-wide">Link or text for the QR code<input name="text" value="https://ur-team.com" maxlength="300" autocomplete="off"></label>
+          <label>Shape<select name="shape"><option value="key" selected>Keychain (with ring hole)</option><option value="plate">Plate (no hole)</option></select></label>
+          <label>Width (mm)<input name="size" type="number" value="40" min="20" max="120"></label>
+          <label>Text below (optional)<input name="label" value="" maxlength="20" placeholder="e.g. See menu"></label>
+          <label>Plate thickness (mm)<input name="base" type="number" value="2.4" min="1.2" max="6" step="0.2"></label>
+          <label>QR thickness (mm)<input name="raise" type="number" value="1" min="0.4" max="3" step="0.2"></label>
+          <button class="btn btn--blue">Make it</button>
+        </form>
+
+        <div class="tl__view"><canvas data-view aria-label="3D model view. Drag to rotate, scroll to zoom" role="img"></canvas><p class="tl__hint">Drag to rotate · scroll to zoom</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">Enter a link and the QR keychain 3D model appears right away.</p>
+        <div class="tl__res" data-more-out hidden></div>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">Parts <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>Show all</button><button type="button" data-none>Hide all</button><button type="button" class="is-key" data-islands hidden>Split loose pieces</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">Model</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>Size</dt><dd>Shown when the model is made</dd></div></dl>
+        <h2 class="tl__h">Download</h2>
+        <div class="tl__form">
+          <label>Format<select data-to><option value="stl" selected>STL (binary, the 3D printing standard)</option><option value="stla">STL (ASCII)</option><option value="obj">OBJ</option><option value="3mf">3MF (for slicers, compressed)</option><option value="glb">GLB (web · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>Parts<select data-each><option value="one">All parts in one file</option><option value="each">One file per part (in a ZIP)</option></select></label>
+          <label>Original unit<select data-scale><option value="1">mm (most STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>Scale (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>Longest side (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="Shown when a model opens"></label></div>
+          <label>Compression<select data-pack><option value="none">None</option><option value="zip">ZIP</option></select></label>
+          <label>Split <small>(for large files)</small><select data-split><option value="0">Don't split</option><option value="10">10 MB parts</option><option value="25">25 MB parts</option><option value="50">50 MB parts</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>Download</button>
+          <button type="button" class="btn btn--ghost" data-png>Save view as PNG</button>
+        </div>
+        <div class="tl__next">
+          <b>QR keychains and shop plates in two colors</b>
+          <p>A QR code reads best printed in two colors, such as a black code on a white plate. Large quantities are made on several printers at once.</p>
+          <a class="btn btn--blue" href="/en/3d-printing/#quote">Get a free print quote</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-gen.js"></script>
+<script defer src="/assets/js/p3-more.js"></script><section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">How to make a QR code keychain</h2>
+    <ol class="tl__steps">
+      <li>Enter what the QR code should hold, such as your shop website, Instagram or a menu link.</li>
+      <li>Choose Keychain, or Plate for something that stands on a table or counter, and set the width.</li>
+      <li>Point your phone camera at the QR code on screen and check that it scans.</li>
+      <li>Download it as STL or 3MF, or press “Get a free print quote for this result”.</li>
+    </ol>
+    <h3 class="tl__h3">Tips for a QR keychain that scans</h3>
+    <ul class="tl__notes">
+      <li>Print the plate and the code in two different colors (for example a white plate and a black code). A single color is hard for cameras to read.</li>
+      <li>The longer the link, the denser the code. If one module gets smaller than 0.8 mm, shorten the link or make it bigger.</li>
+      <li>40 mm works well for a keychain and 60–80 mm for a shop plate.</li>
+      <li>Do not remove the blank border around the code. The code needs it to scan.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">FAQ</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>How do I make a QR code keychain?</summary><div class="acc__body"><p>Enter a link or text in this tool and it builds a 3D model with the QR code raised above a plate. Print the plate and the code in different colors and you have a QR keychain that phone cameras can read.</p></div></details>
+      <details><summary><span class="l">Q2</span>Where can I make a QR code STL for free?</summary><div class="acc__body"><p>Use the free QR code keychain maker on UrTeam (ur-team.com), with no install or sign-up. Choose keychain or plate, the size and the text below, and download it as STL.</p></div></details>
+      <details><summary><span class="l">Q3</span>Can a 3D printed QR code really be scanned?</summary><div class="acc__body"><p>Yes. Print it in two colors and keep each module at 0.8 mm or larger, and most phone cameras will read it. Printed in a single color, it depends on shadows and is often hard to read.</p></div></details>
+      <details><summary><span class="l">Q4</span>Can I add Wi-Fi or contact details?</summary><div class="acc__body"><p>Yes. Text such as “WIFI:T:WPA;S:network name;P:password;;” makes a Wi-Fi QR code, and “tel:+821012345678” makes a call-me QR code. You can enter up to about 300 characters.</p></div></details>
+      <details><summary><span class="l">Q5</span>Can I order several for my shop?</summary><div class="acc__body"><p>Yes. For table QR plates or event keychains, write the quantity when you press “Get a free print quote”. We print them in two colors.</p></div></details>
+      <details><summary><span class="l">Q6</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you choose to get a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q7</span>Is it free? Is there a limit?</summary><div class="acc__body"><p>Yes. It is free with no sign-up, no payment and no usage limit. You may use the files you make for personal or commercial projects.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">More free 3D tools</h2>
+    <ul class="tl__links"><li><a href="/en/3d-tools/stl-split/">Split large STL models</a></li><li><a href="/en/3d-tools/stl-reduce/">Reduce 3D file size</a></li><li><a href="/en/3d-tools/logo-to-3d/">Logo to 3D (plate · stamp · cookie cutter)</a></li><li><a href="/en/3d-tools/fit-tolerance/">Fit tolerance calculator</a></li><li><a href="/en/3d-tools/print-time/">3D print time calculator</a></li><li><a href="/en/3d-tools/stl-check/">STL error checker</a></li><li><a href="/en/3d-tools/stl-resize/">STL resize</a></li><li><a href="/en/3d-tools/print-weight/">3D print weight calculator</a></li><li><a href="/en/3d-tools/filament-calculator/">Filament calculator</a></li><li><a href="/en/3d-tools/keychain-maker/">Keychain · name plate maker</a></li><li><a href="/en/3d-tools/lithophane/">Lithophane maker</a></li></ul>
+    <ul class="tl__links"><li><a href="/en/3d-tools/">Free 3D tools</a></li><li><a href="/en/3d-converter/">3D file converter</a></li><li><a href="/en/3d-viewer/">3D viewer</a></li><li><a href="/en/3d-viewer/step/">STEP viewer</a></li><li><a href="/en/3d-converter/split-zip/">Split · compress 3D files</a></li><li><a href="/en/3d-printing/price/">3D printing price · instant quote</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">3D printing, reviewed and done right</h2>
+    <p class="lead">We check your model before printing, send feedback, and print it on 62 FDM and SLA printers. Quotes are free and based on the weight of material used.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/en/3d-printing/#quote">Get a free print quote</a><a class="btn btn--ghost btn--lg" href="/en/3d-printing/">3D printing service</a></div>
+  </div>
+</section>

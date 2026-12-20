@@ -6,9 +6,10 @@
 
 (() => {
   const d = document, root = d.querySelector("[data-p3tool]"), kind = root && root.dataset.more;
+  const EN = d.documentElement.lang === "en", t2 = (ko, en) => (EN ? en : ko); // 영문 페이지(/en/…)는 영어 문구
   if (!root || !kind || !root.p3) return;
   const P = root.p3, form = root.querySelector("[data-more-form]"), $ = (q) => root.querySelector(q);
-  const fmt = (n, k = 1) => (+n).toLocaleString("ko-KR", { maximumFractionDigits: k });
+  const fmt = (n, k = 1) => (+n).toLocaleString(EN ? "en-US" : "ko-KR", { maximumFractionDigits: k });
   const say = (t, bad) => P.say(t, bad);
   const val = (n) => form.elements[n].value;
   const num = (n, lo, hi) => Math.min(hi, Math.max(lo, +val(n) || lo));
@@ -27,14 +28,14 @@
     }
     if (note) { const p = d.createElement("p"); p.className = "tl__res-n"; p.textContent = note; res.appendChild(p); }
     const box = d.createElement("div"); box.className = "tl__res-b";
-    const go = d.createElement("button"); go.type = "button"; go.className = "btn btn--blue"; go.textContent = "이 결과물 그대로 무료 출력 견적 받기";
+    const go = d.createElement("button"); go.type = "button"; go.className = "btn btn--blue"; go.textContent = t2("이 결과물 그대로 무료 출력 견적 받기", "Get a free print quote for this result");
     go.addEventListener("click", () => { track("p3_more_quote"); P.quote(); });
-    const dl = d.createElement("button"); dl.type = "button"; dl.className = "btn btn--ghost"; dl.textContent = "파일로 내려받기";
+    const dl = d.createElement("button"); dl.type = "button"; dl.className = "btn btn--ghost"; dl.textContent = t2("파일로 내려받기", "Download the file");
     dl.addEventListener("click", () => { const b = $("[data-go]"); if (b) { b.scrollIntoView({ behavior: "smooth", block: "center" }); b.focus(); } });
     box.append(go, dl); res.appendChild(box);
-    const s = d.createElement("p"); s.className = "tl__res-s"; s.textContent = "견적 문의는 무료입니다. 만든 모델이 문의서에 자동으로 붙고, 출력 전에 파일을 먼저 검토해 알려 드립니다."; res.appendChild(s);
+    const s = d.createElement("p"); s.className = "tl__res-s"; s.textContent = t2("견적 문의는 무료입니다. 만든 모델이 문의서에 자동으로 붙고, 출력 전에 파일을 먼저 검토해 알려 드립니다.", "Quotes are free. The model you made is attached to the quote form automatically, and we review the file before printing."); res.appendChild(s);
   }
-  const hm = (s) => { const m = Math.round(s / 60), h = Math.floor(m / 60); return h ? `${h}시간${m % 60 ? ` ${m % 60}분` : ""}` : `${Math.max(1, m)}분`; };
+  const hm = (s) => { const m = Math.round(s / 60), h = Math.floor(m / 60); if (EN) return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ""}` : `${Math.max(1, m)} min`; return h ? `${h}시간${m % 60 ? ` ${m % 60}분` : ""}` : `${Math.max(1, m)}분`; };
 
   // ── 공용: 꼭짓점 합치기 (같은 자리 꼭짓점을 하나로 → 자르기 · 줄이기가 이음매를 알 수 있게) ──
   function weld(m) {
@@ -190,7 +191,7 @@
   const BEDS = { a1mini: [180, 180, 180], bambu: [256, 256, 256], h2d: [325, 320, 325], ender3: [220, 220, 250], k1: [220, 220, 250], prusa: [250, 210, 220], saturn: [218, 123, 250], mars: [153, 77, 165] };
   let src = null, srcName = "model";
   function split() {
-    if (!src) return say("먼저 나눌 3D 파일을 여세요.");
+    if (!src) return say(t2("먼저 나눌 3D 파일을 여세요.", "First open the 3D file you want to split."));
     const bed = val("bed") === "custom" ? [num("bx", 50, 1000), num("by", 50, 1000), num("bz", 50, 1000)] : BEDS[val("bed")];
     const marg = num("marg", 0, 30), gap = num("gap", 0, 100), want = +val("long") || 0, usePin = val("pin") !== "none";
     const pin = usePin ? { d: num("pind", 2, 10), gap: 0.3, depth: num("pindep", 3, 20) } : null;
@@ -202,8 +203,8 @@
     if ((b.size[0] > b.size[1]) !== (fit[0] > fit[1])) fit.splice(0, 2, fit[1], fit[0]);
     const n = b.size.map((s, a) => Math.max(1, Math.ceil(s / fit[a] - 1e-9)));
     const total = n[0] * n[1] * n[2];
-    if (total > 64) return say(`조각이 ${total}개나 됩니다(64개까지). 완성 크기를 줄이거나 더 큰 프린터를 골라 주세요. 큰 출력물은 유어팀에 맡기셔도 됩니다.`, true);
-    say("나누는 중…");
+    if (total > 64) return say(t2(`조각이 ${total}개나 됩니다(64개까지). 완성 크기를 줄이거나 더 큰 프린터를 골라 주세요. 큰 출력물은 유어팀에 맡기셔도 됩니다.`, `That makes ${total} pieces (the limit is 64). Make the finished size smaller or choose a bigger printer. You can also send large prints to UrTeam.`), true);
+    say(t2("나누는 중…", "Splitting…"));
     setTimeout(() => {
       try {
         let list = [{ m, g: [0, 0, 0] }], open = 0; const pins = [];
@@ -218,24 +219,24 @@
           }
           list = next;
         }
-        const label = (g) => (total > 1 ? "조각 " + [0, 1, 2].filter((a) => n[a] > 1).map((a) => ["가로", "세로", "높이"][a] + (g[a] + 1)).join(" · ") : "모델");
+        const label = (g) => (total > 1 ? t2("조각 ", "Piece ") + [0, 1, 2].filter((a) => n[a] > 1).map((a) => [t2("가로", "X"), t2("세로", "Y"), t2("높이", "Z")][a] + (g[a] + 1)).join(" · ") : t2("모델", "Model"));
         const out = list.map((it) => { const p = new Float32Array(it.m.pos.length); for (let i = 0; i < p.length; i++) p[i] = it.m.pos[i] + gap * it.g[i % 3]; return P.mk(label(it.g), p, it.m.idx); });
         // 끼울 핀: 모델 옆에 세워서 한 줄로
         const pinLen = (p) => Math.max(4, p.dep * 2 - 0.6);
-        pins.forEach((p, i) => { const r = pin.d / 2 - 0.05, pc = extrude(circle(0, 0, r, 32), [], 0, pinLen(p)); const q = new Float32Array(pc.pos); for (let j = 0; j < q.length; j += 3) { q[j] += b.mx[0] + gap * (n[0] - 1) + 10 + i * (pin.d + 4); q[j + 1] += b.mn[1]; q[j + 2] += b.mn[2]; } out.push(P.mk(`맞춤 핀 ${i + 1}`, q, pc.idx)); });
-        P.put(out, `${srcName}_split`, total > 1 ? `${total}조각으로 나눴습니다. 내려받기에서 '부품마다 따로'를 고르면 조각마다 파일이 됩니다.` : "이 프린터에 한 번에 들어갑니다. 나눌 필요가 없습니다.");
+        pins.forEach((p, i) => { const r = pin.d / 2 - 0.05, pc = extrude(circle(0, 0, r, 32), [], 0, pinLen(p)); const q = new Float32Array(pc.pos); for (let j = 0; j < q.length; j += 3) { q[j] += b.mx[0] + gap * (n[0] - 1) + 10 + i * (pin.d + 4); q[j + 1] += b.mn[1]; q[j + 2] += b.mn[2]; } out.push(P.mk(t2(`맞춤 핀 ${i + 1}`, `Alignment pin ${i + 1}`), q, pc.idx)); });
+        P.put(out, `${srcName}_split`, total > 1 ? t2(`${total}조각으로 나눴습니다. 내려받기에서 '부품마다 따로'를 고르면 조각마다 파일이 됩니다.`, `Split into ${total} pieces. Choose 'One file per part' when downloading to get one file per piece.`) : t2("이 프린터에 한 번에 들어갑니다. 나눌 필요가 없습니다.", "It fits this printer in one go. No need to split."));
         const each = $("[data-each]"); if (each && out.length > 1) each.value = "each";
         const sz = b.size.map((s) => fmt(s, 0)).join(" × ");
-        result(total > 1 ? `${total}조각으로 나눴습니다` : "나눌 필요가 없습니다", [
-          ["완성 크기", `${sz} mm`],
-          ["프린터 출력 판", `${bed.join(" × ")} mm`],
-          ["나눈 수", `가로 ${n[0]} × 세로 ${n[1]} × 높이 ${n[2]} = ${total}조각`],
-          ["맞춤 핀", pin ? (pins.length ? `${pins.length}개 (지름 ${fmt(pin.d)} mm, 구멍은 ${fmt(pin.d + pin.gap)} mm)` : "넣을 자리가 좁아 넣지 않음") : "넣지 않음"],
-          ...(open ? [["확인 필요", `잘린 면 ${open}곳을 메우지 못했습니다 (모델에 구멍이 있음)`]] : []),
-        ], total > 1 ? "조각을 출력한 뒤 핀을 끼우고 순간접착제 · 에폭시로 붙이면 됩니다. 이음매 메우기 · 도색 같은 후가공은 따로 문의해 주세요. 큰 출력물을 한 번에 맡기시면 유어팀이 나누고 출력까지 합니다." : "그대로 출력하시면 됩니다.");
-        if (open) say(`잘린 면 ${open}곳은 모델에 구멍이 있어 메우지 못했습니다. 먼저 'STL 자동 수리'로 고친 뒤 나누면 깔끔합니다.`, true);
+        result(total > 1 ? t2(`${total}조각으로 나눴습니다`, `Split into ${total} pieces`) : t2("나눌 필요가 없습니다", "No need to split"), [
+          [t2("완성 크기", "Finished size"), `${sz} mm`],
+          [t2("프린터 출력 판", "Printer build plate"), `${bed.join(" × ")} mm`],
+          [t2("나눈 수", "Pieces"), t2(`가로 ${n[0]} × 세로 ${n[1]} × 높이 ${n[2]} = ${total}조각`, `X ${n[0]} × Y ${n[1]} × Z ${n[2]} = ${total} piece${total > 1 ? "s" : ""}`)],
+          [t2("맞춤 핀", "Alignment pins"), pin ? (pins.length ? t2(`${pins.length}개 (지름 ${fmt(pin.d)} mm, 구멍은 ${fmt(pin.d + pin.gap)} mm)`, `${pins.length} (${fmt(pin.d)} mm diameter, holes ${fmt(pin.d + pin.gap)} mm)`) : t2("넣을 자리가 좁아 넣지 않음", "Not added: not enough room")) : t2("넣지 않음", "None")],
+          ...(open ? [[t2("확인 필요", "Check"), t2(`잘린 면 ${open}곳을 메우지 못했습니다 (모델에 구멍이 있음)`, `${open} cut faces could not be closed (the model has holes)`)]] : []),
+        ], total > 1 ? t2("조각을 출력한 뒤 핀을 끼우고 순간접착제 · 에폭시로 붙이면 됩니다. 이음매 메우기 · 도색 같은 후가공은 따로 문의해 주세요. 큰 출력물을 한 번에 맡기시면 유어팀이 나누고 출력까지 합니다.", "Print the pieces, push in the pins and glue them with super glue or epoxy. Ask us separately about finishing such as filling seams or painting. If you send us the whole large print, UrTeam will split and print it for you.") : t2("그대로 출력하시면 됩니다.", "You can print it as it is."));
+        if (open) say(t2(`잘린 면 ${open}곳은 모델에 구멍이 있어 메우지 못했습니다. 먼저 'STL 자동 수리'로 고친 뒤 나누면 깔끔합니다.`, `${open} cut faces could not be closed because the model has holes. Repair the model first, then split it for clean results.`), true);
         track("p3_split");
-      } catch (e) { say("나누지 못했습니다: " + (e.message || e), true); }
+      } catch (e) { say(t2("나누지 못했습니다: ", "Could not split the model: ") + (e.message || e), true); }
     }, 30);
   }
 
@@ -308,36 +309,36 @@
     return { pos: new Float32Array(op), idx: new Uint32Array(oi) };
   }
   function slim() {
-    if (!src) return say("먼저 용량을 줄일 3D 파일을 여세요.");
+    if (!src) return say(t2("먼저 용량을 줄일 3D 파일을 여세요.", "First open the 3D file you want to reduce."));
     const pct = num("pct", 1, 95) / 100, nT = src.idx.length / 3, target = Math.max(20, Math.round(nT * pct));
-    say("삼각형을 줄이는 중… 큰 파일은 몇십 초 걸릴 수 있습니다.");
+    say(t2("삼각형을 줄이는 중… 큰 파일은 몇십 초 걸릴 수 있습니다.", "Reducing triangles… Large files can take a few tens of seconds."));
     setTimeout(() => {
       try {
         const t0 = performance.now(), out = simplify(src, target), n2 = out.idx.length / 3, mb = (x) => (84 + x * 50) / 1048576;
-        P.put([P.mk(srcName, out.pos, out.idx)], `${srcName}_${Math.round(pct * 100)}pct`, `삼각형 ${fmt(nT, 0)}개 → ${fmt(n2, 0)}개로 줄였습니다 (${fmt((performance.now() - t0) / 1000, 1)}초).`);
+        P.put([P.mk(srcName, out.pos, out.idx)], `${srcName}_${Math.round(pct * 100)}pct`, t2(`삼각형 ${fmt(nT, 0)}개 → ${fmt(n2, 0)}개로 줄였습니다 (${fmt((performance.now() - t0) / 1000, 1)}초).`, `Reduced from ${fmt(nT, 0)} to ${fmt(n2, 0)} triangles (${fmt((performance.now() - t0) / 1000, 1)} s).`));
         const i = P.info();
-        result(`용량을 ${fmt(100 - (n2 / nT) * 100, 0)}% 줄였습니다`, [
-          ["삼각형", `${fmt(nT, 0)}개 → ${fmt(n2, 0)}개`],
-          ["STL 파일 크기", `${fmt(mb(nT), 1)} MB → ${fmt(mb(n2), 1)} MB`],
-          ["3MF로 받으면", `보통 그 절반 이하`],
-          ["모양 확인", i && i.open ? `열린 모서리 ${fmt(i.open, 0)}곳 (원본에도 있었는지 확인)` : "닫힌 형상 (출력 가능)"],
-        ], "줄인 뒤 화면에서 돌려 보며 글자 · 얇은 곳이 뭉개지지 않았는지 보세요. 지나치게 줄였다면 퍼센트를 올려 다시 누르면 됩니다(원본은 그대로 남아 있습니다).");
+        result(t2(`용량을 ${fmt(100 - (n2 / nT) * 100, 0)}% 줄였습니다`, `File size reduced by ${fmt(100 - (n2 / nT) * 100, 0)}%`), [
+          [t2("삼각형", "Triangles"), t2(`${fmt(nT, 0)}개 → ${fmt(n2, 0)}개`, `${fmt(nT, 0)} → ${fmt(n2, 0)}`)],
+          [t2("STL 파일 크기", "STL file size"), `${fmt(mb(nT), 1)} MB → ${fmt(mb(n2), 1)} MB`],
+          [t2("3MF로 받으면", "As 3MF"), t2(`보통 그 절반 이하`, `usually half that or less`)],
+          [t2("모양 확인", "Shape check"), i && i.open ? t2(`열린 모서리 ${fmt(i.open, 0)}곳 (원본에도 있었는지 확인)`, `${fmt(i.open, 0)} open edges (check whether the original had them too)`) : t2("닫힌 형상 (출력 가능)", "Closed shape (printable)")],
+        ], t2("줄인 뒤 화면에서 돌려 보며 글자 · 얇은 곳이 뭉개지지 않았는지 보세요. 지나치게 줄였다면 퍼센트를 올려 다시 누르면 됩니다(원본은 그대로 남아 있습니다).", "Rotate the reduced model and check that text and thin areas are still sharp. If it went too far, choose a higher percentage and press again (the original is kept)."));
         track("p3_slim");
-      } catch (e) { say("줄이지 못했습니다: " + (e.message || e), true); }
+      } catch (e) { say(t2("줄이지 못했습니다: ", "Could not reduce the model: ") + (e.message || e), true); }
     }, 30);
   }
 
   // ══ 3. 로고(SVG · PNG · JPG) → 3D 명판 · 도장 · 쿠키 틀 ═══════════════════
   let logo = null;
   function logo3d() {
-    if (!logo) return say("먼저 로고 그림(SVG · PNG · JPG)을 고르세요.");
+    if (!logo) return say(t2("먼저 로고 그림(SVG · PNG · JPG)을 고르세요.", "First choose a logo image (SVG · PNG · JPG)."));
     const T = window.P3Terraced; if (!T) return;
     const shape = val("shape"), wmm = num("w", 15, 250), thr = num("thr", 5, 95) / 100, inv = form.elements.inv.checked;
     const base = num("base", 1, 20), raise = num("raise", 0.4, 10), pad = num("pad", 0, 30), cutH = num("cuth", 6, 40), wall = num("wall", 0.8, 4);
     const lw = logo.naturalWidth || logo.width || 512, lh = logo.naturalHeight || logo.height || 512;
     let c = 0.2; const lgW = Math.round(wmm / c), lgH = Math.max(2, Math.round(lgW * lh / lw));
     const margin = Math.ceil((shape === "cutter" ? wall + 4 : pad + 1) / c) + 2, W = lgW + margin * 2, H = lgH + margin * 2;
-    if (W * H > 4e6) return say("너무 큽니다. 가로 크기를 줄여 주세요.", true);
+    if (W * H > 4e6) return say(t2("너무 큽니다. 가로 크기를 줄여 주세요.", "This is too large. Please reduce the width."), true);
     const cv = d.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d", { willReadFrequently: true });
     if (shape === "stamp") { g.translate(W, 0); g.scale(-1, 1); } // 도장은 좌우를 뒤집어야 찍었을 때 바로 보인다
     g.drawImage(logo, margin, margin, lgW, lgH);
@@ -349,7 +350,7 @@
     if (inv && !byAlpha) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < margin || y < margin || x >= margin + lgW || y >= margin + lgH) mask[y * W + x] = 0;
     let cnt = 0, mnx = W, mny = H, mxx = 0, mxy = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (mask[y * W + x]) { cnt++; mnx = Math.min(mnx, x); mny = Math.min(mny, y); mxx = Math.max(mxx, x); mxy = Math.max(mxy, y); }
-    if (cnt < 20) return say("그림에서 로고 모양을 찾지 못했습니다. '밝기 기준'을 바꾸거나 '흑백 뒤집기'를 눌러 보세요.", true);
+    if (cnt < 20) return say(t2("그림에서 로고 모양을 찾지 못했습니다. '밝기 기준'을 바꾸거나 '흑백 뒤집기'를 눌러 보세요.", "Could not find a logo shape in the image. Try changing the brightness threshold or tick Invert."), true);
     const h = new Float32Array(W * H);
     if (shape === "cutter") {
       // 바깥 윤곽(안쪽 빈 곳은 채운 모양)에서 벽 두께만큼 띠를 두르고, 아래에 손 받침 날개
@@ -371,14 +372,14 @@
         h[y * W + x] = mask[y * W + x] ? top : bh;
       }
     }
-    const mesh = T(h, W, H, c), names = { plate: "명판", stamp: "도장", cutter: "쿠키 틀", logo: "로고" };
-    P.put([P.mk(`${names[shape]} (${logoName})`, mesh.pos, mesh.idx)], `${logoName}_${shape}`, `${names[shape]} 모델을 만들었습니다. 돌려 보고 내려받거나 바로 출력 견적을 받으세요.`);
+    const mesh = T(h, W, H, c), names = { plate: t2("명판", "Name plate"), stamp: t2("도장", "Stamp"), cutter: t2("쿠키 틀", "Cookie cutter"), logo: t2("로고", "Logo") };
+    P.put([P.mk(`${names[shape]} (${logoName})`, mesh.pos, mesh.idx)], `${logoName}_${shape}`, t2(`${names[shape]} 모델을 만들었습니다. 돌려 보고 내려받거나 바로 출력 견적을 받으세요.`, `${names[shape]} model created. Rotate it to check, then download it or get a print quote.`));
     const i = P.info(), s = i ? i.size.map((x) => fmt(x, 0)).join(" × ") : "";
-    result(`로고로 ${names[shape]}을(를) 만들었습니다`, [
-      ["크기", `${s} mm`],
-      ["예상 무게", i ? `약 ${fmt(i.est, 1)} g (PLA, 일반 출력)` : "-"],
-      ["모양", shape === "cutter" ? `벽 ${fmt(wall)} mm · 높이 ${fmt(cutH)} mm` : shape === "stamp" ? "찍었을 때 바로 보이게 좌우를 뒤집음" : shape === "plate" ? `판 ${fmt(base)} mm + 로고 ${fmt(raise)} mm` : `로고 두께 ${fmt(raise)} mm`],
-    ], shape === "cutter" ? "쿠키 틀은 식품에 닿는 물건이니 PLA 로 뽑더라도 한두 번 쓰고 바꾸는 것을 권합니다. 가는 선이 많은 로고는 단순한 모양이 더 잘 찍힙니다." : shape === "stamp" ? "도장은 레진(SLA)으로 뽑으면 가는 선까지 또렷합니다. 고무 도장처럼 쓰려면 스탬프 잉크를 얇게 묻혀 주세요." : "판과 로고 색을 다르게 하는 2색 출력도 문의해 주세요.");
+    result(t2(`로고로 ${names[shape]}을(를) 만들었습니다`, `Your logo is now a 3D ${names[shape].toLowerCase()}`), [
+      [t2("크기", "Size"), `${s} mm`],
+      [t2("예상 무게", "Estimated weight"), i ? t2(`약 ${fmt(i.est, 1)} g (PLA, 일반 출력)`, `about ${fmt(i.est, 1)} g (PLA, standard print)`) : "-"],
+      [t2("모양", "Shape"), shape === "cutter" ? t2(`벽 ${fmt(wall)} mm · 높이 ${fmt(cutH)} mm`, `wall ${fmt(wall)} mm · height ${fmt(cutH)} mm`) : shape === "stamp" ? t2("찍었을 때 바로 보이게 좌우를 뒤집음", "mirrored so the print reads correctly") : shape === "plate" ? t2(`판 ${fmt(base)} mm + 로고 ${fmt(raise)} mm`, `plate ${fmt(base)} mm + logo ${fmt(raise)} mm`) : t2(`로고 두께 ${fmt(raise)} mm`, `logo thickness ${fmt(raise)} mm`)],
+    ], shape === "cutter" ? t2("쿠키 틀은 식품에 닿는 물건이니 PLA 로 뽑더라도 한두 번 쓰고 바꾸는 것을 권합니다. 가는 선이 많은 로고는 단순한 모양이 더 잘 찍힙니다.", "A cookie cutter touches food, so even in PLA we suggest replacing it after one or two uses. Simple shapes cut better than logos with many thin lines.") : shape === "stamp" ? t2("도장은 레진(SLA)으로 뽑으면 가는 선까지 또렷합니다. 고무 도장처럼 쓰려면 스탬프 잉크를 얇게 묻혀 주세요.", "Printed in resin (SLA), a stamp keeps even thin lines sharp. To use it like a rubber stamp, apply a thin layer of stamp ink.") : t2("판과 로고 색을 다르게 하는 2색 출력도 문의해 주세요.", "Ask us about two-color printing with a different color for the plate and the logo."));
     track("p3_logo");
   }
   let logoName = "logo";
@@ -386,24 +387,24 @@
   // ══ 4. 끼워맞춤 공차 계산기 + 시험 조각 ═══════════════════════════════
   // 지름 차이(구멍 − 축), mm. 업계에서 흔히 쓰는 출발점 값 — 장비 · 재료마다 다르니 시험 조각으로 맞춘다
   const FIT = {
-    fdm: { press: [0.05, 0.15], slide: [0.2, 0.3], turn: [0.3, 0.5], loose: [0.5, 0.8], name: "FDM (필라멘트)", step: 0.1 },
-    sla: { press: [0.0, 0.05], slide: [0.1, 0.15], turn: [0.15, 0.25], loose: [0.3, 0.5], name: "SLA (레진)", step: 0.05 },
-    sls: { press: [0.05, 0.1], slide: [0.2, 0.3], turn: [0.3, 0.45], loose: [0.5, 0.7], name: "SLS · MJF (나일론)", step: 0.1 },
+    fdm: { press: [0.05, 0.15], slide: [0.2, 0.3], turn: [0.3, 0.5], loose: [0.5, 0.8], name: t2("FDM (필라멘트)", "FDM (filament)"), step: 0.1 },
+    sla: { press: [0.0, 0.05], slide: [0.1, 0.15], turn: [0.15, 0.25], loose: [0.3, 0.5], name: t2("SLA (레진)", "SLA (resin)"), step: 0.05 },
+    sls: { press: [0.05, 0.1], slide: [0.2, 0.3], turn: [0.3, 0.45], loose: [0.5, 0.7], name: t2("SLS · MJF (나일론)", "SLS · MJF (nylon)"), step: 0.1 },
   };
-  const FITN = { press: "꽉 끼움 (압입)", slide: "미끄럼 (빼고 끼우기)", turn: "돌아감 (회전 축)", loose: "헐거움 (쉽게 빠짐)" };
+  const FITN = { press: t2("꽉 끼움 (압입)", "Press fit (tight)"), slide: t2("미끄럼 (빼고 끼우기)", "Slide fit (removable)"), turn: t2("돌아감 (회전 축)", "Running fit (rotating shaft)"), loose: t2("헐거움 (쉽게 빠짐)", "Loose fit (comes out easily)") };
   function fitCalc(make) {
     const pr = FIT[val("proc")], kind2 = val("fit"), D = num("dia", 1, 200), [a, b] = pr[kind2], cl = (a + b) / 2 + (pr === FIT.fdm ? Math.min(0.1, D * 0.004) : 0);
     const holeD = D + cl, out = $("[data-fit-out]");
     out.innerHTML = "";
     const rows = [
-      ["축(핀) 지름", `${fmt(D, 2)} mm (그대로)`],
-      ["구멍 지름으로 모델링", `${fmt(holeD, 2)} mm`],
-      ["지름 차이 (틈)", `${fmt(cl, 2)} mm (한쪽 ${fmt(cl / 2, 3)} mm)`],
-      ["권장 범위", `${fmt(D + a, 2)} ~ ${fmt(D + b + (pr === FIT.fdm ? Math.min(0.1, D * 0.004) : 0), 2)} mm`],
+      [t2("축(핀) 지름", "Shaft (pin) diameter"), t2(`${fmt(D, 2)} mm (그대로)`, `${fmt(D, 2)} mm (unchanged)`)],
+      [t2("구멍 지름으로 모델링", "Model the hole at"), `${fmt(holeD, 2)} mm`],
+      [t2("지름 차이 (틈)", "Diameter difference (clearance)"), t2(`${fmt(cl, 2)} mm (한쪽 ${fmt(cl / 2, 3)} mm)`, `${fmt(cl, 2)} mm (${fmt(cl / 2, 3)} mm per side)`)],
+      [t2("권장 범위", "Recommended range"), `${fmt(D + a, 2)} ~ ${fmt(D + b + (pr === FIT.fdm ? Math.min(0.1, D * 0.004) : 0), 2)} mm`],
     ];
     const dl = d.createElement("dl"); dl.className = "tl__info";
     for (const [x, y] of rows) { const r = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = x; dd.textContent = y; r.append(dt, dd); dl.appendChild(r); }
-    const p = d.createElement("p"); p.className = "tl__small"; p.textContent = `${pr.name} · ${FITN[kind2]} 기준의 출발점 값입니다. 장비 · 재료 · 노즐 상태마다 달라지니, 아래 '시험 조각 만들기'로 한 번 뽑아 가장 맞는 구멍을 고르면 정확합니다.`;
+    const p = d.createElement("p"); p.className = "tl__small"; p.textContent = t2(`${pr.name} · ${FITN[kind2]} 기준의 출발점 값입니다. 장비 · 재료 · 노즐 상태마다 달라지니, 아래 '시험 조각 만들기'로 한 번 뽑아 가장 맞는 구멍을 고르면 정확합니다.`, `A starting value for ${pr.name} · ${FITN[kind2]}. It varies with the printer, material and nozzle, so print the test piece below once and pick the hole that fits best.`);
     out.append(dl, p);
     if (!make) return;
     // 시험 조각: 구멍 지름을 단계별로 키운 판 + 기준 지름 핀. 왼쪽 위 모서리를 잘라 가장 작은 구멍 쪽을 표시
@@ -414,12 +415,12 @@
     const plate = done(extrude(outer, holes, 0, Math.max(3, Math.min(8, D * 0.6))));
     const pinH = Math.max(6, D * 1.2), pin = extrude(circle(0, 0, D / 2, 72), [], 0, pinH), pp = new Float32Array(pin.pos);
     for (let j = 0; j < pp.length; j += 3) { pp[j] += Wd / 2; pp[j + 1] += -D / 2 - 6; }
-    P.put([P.mk(`공차 시험판 (${hs.map((x) => fmt(x, 2)).join(" / ")} mm)`, plate.pos, plate.idx), P.mk(`기준 핀 ${fmt(D, 2)} mm`, pp, pin.idx)], `fit-test_${D}mm`, "시험 조각을 만들었습니다. 잘린 모서리 쪽부터 구멍이 커집니다.");
-    result("공차 시험 조각을 만들었습니다", [
-      ["구멍 지름 (왼쪽부터)", hs.map((x) => fmt(x, 2)).join(", ") + " mm"],
-      ["기준 핀", `지름 ${fmt(D, 2)} mm · 높이 ${fmt(pinH, 1)} mm`],
-      ["방식", `${pr.name} · ${FITN[kind2]}`],
-    ], "핀을 구멍마다 끼워 보고, 원하는 느낌(꽉 · 부드럽게 · 헐겁게)이 나는 구멍 지름을 실제 모델에 쓰세요. 잘린 모서리 바로 옆이 가장 작은 구멍입니다.");
+    P.put([P.mk(t2(`공차 시험판 (${hs.map((x) => fmt(x, 2)).join(" / ")} mm)`, `Tolerance test plate (${hs.map((x) => fmt(x, 2)).join(" / ")} mm)`), plate.pos, plate.idx), P.mk(t2(`기준 핀 ${fmt(D, 2)} mm`, `Reference pin ${fmt(D, 2)} mm`), pp, pin.idx)], `fit-test_${D}mm`, t2("시험 조각을 만들었습니다. 잘린 모서리 쪽부터 구멍이 커집니다.", "Test piece created. The holes get bigger starting from the cut corner."));
+    result(t2("공차 시험 조각을 만들었습니다", "Tolerance test piece created"), [
+      [t2("구멍 지름 (왼쪽부터)", "Hole diameters (from the left)"), hs.map((x) => fmt(x, 2)).join(", ") + " mm"],
+      [t2("기준 핀", "Reference pin"), t2(`지름 ${fmt(D, 2)} mm · 높이 ${fmt(pinH, 1)} mm`, `${fmt(D, 2)} mm diameter · ${fmt(pinH, 1)} mm tall`)],
+      [t2("방식", "Process"), `${pr.name} · ${FITN[kind2]}`],
+    ], t2("핀을 구멍마다 끼워 보고, 원하는 느낌(꽉 · 부드럽게 · 헐겁게)이 나는 구멍 지름을 실제 모델에 쓰세요. 잘린 모서리 바로 옆이 가장 작은 구멍입니다.", "Try the pin in each hole and use the hole diameter that gives the feel you want (tight, smooth or loose) in your real model. The smallest hole is right next to the cut corner."));
     track("p3_fit");
   }
 
@@ -432,7 +433,7 @@
     const raw = (v) => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; };
     const cap = (v) => Math.floor(raw(v) / 8) - ECC[ecl][v - 1] * BLK[ecl][v - 1];
     let ver = 1; for (; ver <= 15; ver++) if (4 + (ver < 10 ? 8 : 16) + bytes.length * 8 <= cap(ver) * 8) break;
-    if (ver > 15) throw new Error("글자가 너무 깁니다. 주소를 짧게 줄여 주세요.");
+    if (ver > 15) throw new Error(t2("글자가 너무 깁니다. 주소를 짧게 줄여 주세요.", "The text is too long. Please use a shorter link."));
     const bits = [], add = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >>> i) & 1); };
     add(4, 4); add(bytes.length, ver < 10 ? 8 : 16); bytes.forEach((b) => add(b, 8));
     const cw = cap(ver); add(0, Math.min(4, cw * 8 - bits.length)); while (bits.length % 8) bits.push(0);
@@ -480,7 +481,7 @@
   window.P3QR = qr; // 확인용
   function qrKey() {
     const T = window.P3Terraced; if (!T) return;
-    const text = val("text").trim(); if (!text) return say("QR에 담을 주소나 글자를 넣으세요.");
+    const text = val("text").trim(); if (!text) return say(t2("QR에 담을 주소나 글자를 넣으세요.", "Enter the link or text for the QR code."));
     let M; try { M = qr(text); } catch (e) { return say(e.message, true); }
     const N = M.length, size = num("size", 20, 120), base = num("base", 1.2, 6), raise = num("raise", 0.4, 3), shape = val("shape"), label = val("label").trim().slice(0, 20);
     const quiet = 2, mod = size / (N + quiet * 2), sub = Math.max(2, Math.ceil(mod / 0.2)), c = mod / sub;
@@ -499,24 +500,24 @@
       if (tx && tx[i * 4 + 3] > 127) h[i] = top;
     }
     const mesh = T(h, W, H, c);
-    P.put([P.mk("QR 키링", mesh.pos, mesh.idx)], "qr-keyring", "QR 키링을 만들었습니다. 휴대폰 카메라로 화면의 QR이 읽히는지 먼저 확인해 보세요.");
+    P.put([P.mk(t2("QR 키링", "QR keychain"), mesh.pos, mesh.idx)], "qr-keyring", t2("QR 키링을 만들었습니다. 휴대폰 카메라로 화면의 QR이 읽히는지 먼저 확인해 보세요.", "QR keychain created. Check first that your phone camera can read the QR code on screen."));
     const i = P.info();
-    result("QR코드 키링을 만들었습니다", [
-      ["담은 내용", text.length > 40 ? text.slice(0, 40) + "…" : text],
-      ["크기", i ? `${i.size.map((x) => fmt(x, 0)).join(" × ")} mm` : "-"],
-      ["QR 칸 수 · 칸 크기", `${N} × ${N}칸 · ${fmt(mod, 2)} mm`],
-      ["예상 무게", i ? `약 ${fmt(i.est, 1)} g (PLA)` : "-"],
-    ], mod < 0.8 ? "칸이 0.8 mm 보다 작아 출력하면 잘 안 읽힐 수 있습니다. 주소를 짧게(단축 주소) 하거나 크기를 키우세요." : "QR 칸과 판의 색을 다르게(예: 흰 판 + 검은 QR) 2색으로 뽑아야 카메라가 잘 읽습니다. 유어팀은 2색 출력이 됩니다.");
+    result(t2("QR코드 키링을 만들었습니다", "QR code keychain created"), [
+      [t2("담은 내용", "Content"), text.length > 40 ? text.slice(0, 40) + "…" : text],
+      [t2("크기", "Size"), i ? `${i.size.map((x) => fmt(x, 0)).join(" × ")} mm` : "-"],
+      [t2("QR 칸 수 · 칸 크기", "QR modules · module size"), t2(`${N} × ${N}칸 · ${fmt(mod, 2)} mm`, `${N} × ${N} · ${fmt(mod, 2)} mm`)],
+      [t2("예상 무게", "Estimated weight"), i ? t2(`약 ${fmt(i.est, 1)} g (PLA)`, `about ${fmt(i.est, 1)} g (PLA)`) : "-"],
+    ], mod < 0.8 ? t2("칸이 0.8 mm 보다 작아 출력하면 잘 안 읽힐 수 있습니다. 주소를 짧게(단축 주소) 하거나 크기를 키우세요.", "The modules are smaller than 0.8 mm, so the printed code may not scan well. Use a shorter link (a URL shortener) or make it bigger.") : t2("QR 칸과 판의 색을 다르게(예: 흰 판 + 검은 QR) 2색으로 뽑아야 카메라가 잘 읽습니다. 유어팀은 2색 출력이 됩니다.", "Print the QR code and the plate in two different colors (for example a white plate and a black code) so cameras can read it. UrTeam can print in two colors."));
     track("p3_qr");
   }
 
   // ══ 6. 3D프린팅 출력 시간 계산 ═══════════════════════════════════
   const PR = {
-    slow: { name: "일반 FDM 프린터 (엔더 · 프루사 등)", flow: 5, layer: 4 },
-    fast: { name: "고속 FDM 프린터 (뱀부랩 · 크리얼리티 K1 등)", flow: 13, layer: 2 },
+    slow: { name: t2("일반 FDM 프린터 (엔더 · 프루사 등)", "Standard FDM printer (Ender, Prusa, etc.)"), flow: 5, layer: 4 },
+    fast: { name: t2("고속 FDM 프린터 (뱀부랩 · 크리얼리티 K1 등)", "High-speed FDM printer (Bambu Lab, Creality K1, etc.)"), flow: 13, layer: 2 },
   };
   function ptime() {
-    const i = P.info(); if (!i) return say("먼저 출력 시간을 알고 싶은 3D 파일을 여세요.");
+    const i = P.info(); if (!i) return say(t2("먼저 출력 시간을 알고 싶은 3D 파일을 여세요.", "First open the 3D file you want to time."));
     const lh = num("lh", 0.08, 0.4), fill = num("fill", 0, 100) / 100, walls = num("walls", 1, 8), qty = Math.round(num("qty", 1, 1000)), z = i.size[2];
     const shell = Math.min(i.vol, i.area * walls * 0.42), mat = shell + (i.vol - shell) * fill, layers = Math.ceil(z / lh), rows = [];
     for (const k of ["fast", "slow"]) {
@@ -524,20 +525,20 @@
       rows.push([p.name, `${hm(s * 0.85)} ~ ${hm(s * 1.3)}`]);
     }
     const slaL = Math.ceil(z / 0.05), sla = slaL * 7.5;
-    rows.push(["SLA 레진 프린터 (0.05 mm 층)", `${hm(sla * 0.85)} ~ ${hm(sla * 1.2)}${qty > 1 ? " (판에 다 들어가면 개수와 거의 무관)" : ""}`]);
-    result(`출력 시간은 대략 ${rows[0][1]} (고속 FDM 기준)`, [
-      ["모델 높이", `${fmt(z, 1)} mm · ${fmt(layers, 0)}층 (${fmt(lh, 2)} mm 층)`],
-      ["실제로 쓰이는 재료", `약 ${fmt(mat / 1000, 1)} cm³ · ${fmt((mat / 1000) * 1.24, 0)} g (PLA)${qty > 1 ? ` × ${qty}개` : ""}`],
-      ["설정", `채움 ${fmt(fill * 100, 0)}% · 외벽 ${walls}줄${qty > 1 ? ` · ${qty}개` : ""}`],
+    rows.push([t2("SLA 레진 프린터 (0.05 mm 층)", "SLA resin printer (0.05 mm layers)"), t2(`${hm(sla * 0.85)} ~ ${hm(sla * 1.2)}${qty > 1 ? " (판에 다 들어가면 개수와 거의 무관)" : ""}`, `${hm(sla * 0.85)} ~ ${hm(sla * 1.2)}${qty > 1 ? " (barely depends on quantity if all fit on the plate)" : ""}`)]);
+    result(t2(`출력 시간은 대략 ${rows[0][1]} (고속 FDM 기준)`, `Print time is roughly ${rows[0][1]} (high-speed FDM)`), [
+      [t2("모델 높이", "Model height"), t2(`${fmt(z, 1)} mm · ${fmt(layers, 0)}층 (${fmt(lh, 2)} mm 층)`, `${fmt(z, 1)} mm · ${fmt(layers, 0)} layers (${fmt(lh, 2)} mm)`)],
+      [t2("실제로 쓰이는 재료", "Material actually used"), t2(`약 ${fmt(mat / 1000, 1)} cm³ · ${fmt((mat / 1000) * 1.24, 0)} g (PLA)${qty > 1 ? ` × ${qty}개` : ""}`, `about ${fmt(mat / 1000, 1)} cm³ · ${fmt((mat / 1000) * 1.24, 0)} g (PLA)${qty > 1 ? ` × ${qty}` : ""}`)],
+      [t2("설정", "Settings"), t2(`채움 ${fmt(fill * 100, 0)}% · 외벽 ${walls}줄${qty > 1 ? ` · ${qty}개` : ""}`, `infill ${fmt(fill * 100, 0)}% · ${walls} walls${qty > 1 ? ` · ${qty} pcs` : ""}`)],
       ...rows,
-    ], "받침(서포트)이 많이 필요한 모양이면 위 범위의 긴 쪽에 가깝습니다. 가장 정확한 시간은 슬라이서(뱀부 스튜디오 · 큐라 등)에서 실제 설정으로 나옵니다. 급한 일정이나 여러 개는 유어팀에 맡기시면 여러 장비에 나눠 출력합니다.");
+    ], t2("받침(서포트)이 많이 필요한 모양이면 위 범위의 긴 쪽에 가깝습니다. 가장 정확한 시간은 슬라이서(뱀부 스튜디오 · 큐라 등)에서 실제 설정으로 나옵니다. 급한 일정이나 여러 개는 유어팀에 맡기시면 여러 장비에 나눠 출력합니다.", "Shapes that need a lot of support are closer to the long end of the range. The most accurate time comes from a slicer (Bambu Studio, Cura, etc.) with your real settings. For tight deadlines or many copies, UrTeam can split the job across several printers."));
     track("p3_time");
   }
 
   // ── 연결 ───────────────────────────────────────────────────
   const runs = { split, slim, logo: logo3d, fit: () => fitCalc(true), qr: qrKey, time: ptime };
   let t = 0;
-  const run = () => { clearTimeout(t); t = setTimeout(() => { try { runs[kind](); } catch (e) { say("만들지 못했습니다: " + (e.message || e), true); } }, 200); };
+  const run = () => { clearTimeout(t); t = setTimeout(() => { try { runs[kind](); } catch (e) { say(t2("만들지 못했습니다: ", "Could not create the model: ") + (e.message || e), true); } }, 200); };
   if (form) {
     form.addEventListener("submit", (e) => { e.preventDefault(); run(); });
     if (kind === "qr") form.addEventListener("input", (e) => { if (e.target.type !== "file") run(); });
@@ -547,15 +548,15 @@
     if (kind === "split") { const bed = form.elements.bed, cus = form.querySelectorAll("[data-custom]"); const sync = () => cus.forEach((x) => { x.hidden = bed.value !== "custom"; }); bed.addEventListener("change", sync); sync(); }
     if (kind === "logo") form.elements.img.addEventListener("change", () => {
       const f = form.elements.img.files[0]; if (!f) return; logoName = f.name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|\s]+/g, "_") || "logo";
-      const im = new Image(); im.onload = () => { logo = im; if (!im.naturalWidth) { im.width = 512; im.height = 512; } run(); }; im.onerror = () => say("이 그림을 읽지 못했습니다. PNG · JPG · SVG 를 골라 주세요.", true); im.src = URL.createObjectURL(f);
+      const im = new Image(); im.onload = () => { logo = im; if (!im.naturalWidth) { im.width = 512; im.height = 512; } run(); }; im.onerror = () => say(t2("이 그림을 읽지 못했습니다. PNG · JPG · SVG 를 골라 주세요.", "Could not read this image. Please choose a PNG, JPG or SVG."), true); im.src = URL.createObjectURL(f);
     });
   }
   // 파일을 열면: 나누기 · 줄이기 · 시간은 원본을 기억하고 바로 한 번 돌린다
   root.addEventListener("p3:ready", () => {
     if (kind === "split" || kind === "slim") {
       const m = firstModel(); if (!m) return; src = weld(m); srcName = (P.name() || "model").replace(/_merged$/, "");
-      if (kind === "split") { const l = form.elements.long; if (l) l.placeholder = `지금 ${fmt(Math.max(...bbox(src.pos).size), 0)} mm`; }
-      if (kind === "slim") { const c = $("[data-slim-n]"); if (c) c.textContent = `지금 삼각형 ${fmt(src.idx.length / 3, 0)}개 · STL 약 ${fmt((84 + (src.idx.length / 3) * 50) / 1048576, 1)} MB`; }
+      if (kind === "split") { const l = form.elements.long; if (l) l.placeholder = t2(`지금 ${fmt(Math.max(...bbox(src.pos).size), 0)} mm`, `now ${fmt(Math.max(...bbox(src.pos).size), 0)} mm`); }
+      if (kind === "slim") { const c = $("[data-slim-n]"); if (c) c.textContent = t2(`지금 삼각형 ${fmt(src.idx.length / 3, 0)}개 · STL 약 ${fmt((84 + (src.idx.length / 3) * 50) / 1048576, 1)} MB`, `now ${fmt(src.idx.length / 3, 0)} triangles · STL about ${fmt((84 + (src.idx.length / 3) * 50) / 1048576, 1)} MB`); }
       run();
     }
     if (kind === "time") run();

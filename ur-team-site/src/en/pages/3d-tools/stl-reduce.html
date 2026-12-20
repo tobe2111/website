@@ -1,0 +1,102 @@
+<!-- {"title": "Reduce STL File Size · free polygon reducer online", "name": "Reduce 3D file size", "description": "Free tool to reduce STL file size online. Cuts the triangle (polygon) count of heavy STL, OBJ or 3MF files such as 3D scans while keeping the shape. No sign-up.", "nav": "print3d", "image": "/assets/img/p3/tools/stl-reduce.webp", "app": true, "keywords": ["reduce stl file size", "stl polygon reduction", "simplify mesh", "3d scan file size"]} -->
+<section class="tl-top">
+  <div class="wrap">
+    <h1 class="h1">Reduce STL file size for free</h1>
+    <p class="lead">This free tool lets you reduce STL file size by lowering the number of triangles (polygons) in STL, OBJ or 3MF models. It merges triangles where the shape changes least first, so even a 3D scan of hundreds of MB keeps almost the same look at a fraction of the size. This kind of STL polygon reduction is also called mesh simplification.</p>
+  </div>
+</section>
+<section class="tl" data-p3tool data-preset="stl" data-more="slim">
+  <div class="wrap">
+    <div class="tl__grid">
+      <div class="tl__left">
+        <label class="tl__drop" data-drop>
+          <input type="file" multiple accept=".stl,.obj,.mtl,.ply,.off,.3mf,.glb,.gltf,.bin,.amf,.wrl,.wrz,.vrml,.x3d,.x3dv,.dae,.step,.stp,.iges,.igs,.zip,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tga">
+          <b>Drop 3D files here or click to choose</b>
+          <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF · VRML(WRL) · X3D · DAE · ZIP. Full color shows as it is, and files are not uploaded to a server.</span>
+        </label>
+        <form class="tl__gen" data-more-form>
+          <label class="tl__gen-wide">Triangles to keep <small data-slim-n></small><select name="pct"><option value="75">Keep 75% (a little)</option><option value="50" selected>Keep 50% (half)</option><option value="25">Keep 25% (a lot)</option><option value="10">Keep 10% (very much)</option><option value="5">Keep 5% (preview only)</option></select></label>
+          <button class="btn btn--blue">Reduce</button>
+        </form>
+
+        <div class="tl__view"><canvas data-view aria-label="3D model view. Drag to rotate, scroll to zoom" role="img"></canvas><p class="tl__hint">Drag to rotate · scroll to zoom</p></div>
+        <p class="tl__msg" data-msg role="status" aria-live="polite">Open a file and it is reduced to half right away. Files are processed only in this browser.</p>
+        <div class="tl__res" data-more-out hidden></div>
+      </div>
+      <div class="tl__right">
+        <div class="tl__parts" data-parts-wrap hidden>
+          <h2 class="tl__h">Parts <small data-parts-count></small></h2>
+          <div class="tl__pbar"><button type="button" data-all>Show all</button><button type="button" data-none>Hide all</button><button type="button" class="is-key" data-islands hidden>Split loose pieces</button></div>
+          <ul class="tl__plist" data-parts></ul>
+        </div>
+        <h2 class="tl__h">Model</h2>
+        <dl class="tl__info" data-info data-info-open><div><dt>Size</dt><dd>Shown when you open a file</dd></div></dl>
+        <h2 class="tl__h">Download</h2>
+        <div class="tl__form">
+          <label>Format<select data-to><option value="stl" selected>STL (binary, the 3D printing standard)</option><option value="stla">STL (ASCII)</option><option value="obj">OBJ</option><option value="3mf">3MF (for slicers, compressed)</option><option value="glb">GLB (web · AR)</option><option value="ply">PLY</option><option value="off">OFF</option></select></label>
+          <label data-each-wrap hidden>Parts<select data-each><option value="one">All parts in one file</option><option value="each">One file per part (in a ZIP)</option></select></label>
+          <label>Original unit<select data-scale><option value="1">mm (most STL · OBJ)</option><option value="10">cm</option><option value="25.4">inch</option><option value="1000">m</option></select></label>
+          <div class="tl__two"><label>Scale (%)<input type="number" data-resize value="100" min="1" step="any" inputmode="decimal"></label><label>Longest side (mm)<input type="number" data-longest min="0.1" step="any" inputmode="decimal" placeholder="Shown when a model opens"></label></div>
+          <label>Compression<select data-pack><option value="none">None</option><option value="zip">ZIP</option></select></label>
+          <label>Split <small>(for large files)</small><select data-split><option value="0">Don't split</option><option value="10">10 MB parts</option><option value="25">25 MB parts</option><option value="50">50 MB parts</option></select></label>
+          <button type="button" class="btn btn--blue" data-go>Download</button>
+          <button type="button" class="btn btn--ghost" data-png>Save view as PNG</button>
+        </div>
+        <div class="tl__next">
+          <b>Heavy scan files are welcome too</b>
+          <p>If the file is too big to send, get a quote with the reduced file first and print from the original later.</p>
+          <a class="btn btn--blue" href="/en/3d-printing/#quote">Get a free print quote</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="/assets/js/tool-gate.js"></script>
+<script defer src="/assets/js/p3-tools.js"></script>
+<script defer src="/assets/js/p3-gen.js"></script>
+<script defer src="/assets/js/p3-more.js"></script><section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="h2">How to reduce a 3D file size</h2>
+    <ol class="tl__steps">
+      <li>Drop the 3D file (STL · OBJ · 3MF · PLY · GLB) into the box above. It is reduced to half as soon as it opens.</li>
+      <li>Choose how many triangles to keep and press Reduce. The original stays in memory, so you can try again as often as you like.</li>
+      <li>Rotate the model on screen and check that text and thin areas are not blurred.</li>
+      <li>Choose 3MF as the download format to compress it and make the file even smaller.</li>
+    </ol>
+    <h3 class="tl__h3">Good to know</h3>
+    <ul class="tl__notes">
+      <li>3D scans and sculpted models often show almost no difference in the print even at 25%.</li>
+      <li>CAD parts with flat faces have few triangles to begin with and do not shrink much. Saving them as 3MF is usually enough.</li>
+      <li>Models with open edges (holes) shrink less, because the edges are kept in place.</li>
+      <li>If email size is a problem, also try <a href="/en/3d-converter/split-zip/">split · compress 3D files</a>.</li>
+    </ul>
+  </div>
+</section>
+<section class="sec sec--soft" id="faq">
+  <div class="wrap faq">
+    <div class="head"><h2 class="h2">FAQ</h2></div>
+    <div class="acc">
+      <details open><summary><span class="l">Q1</span>Why are STL files so large?</summary><div class="acc__body"><p>STL stores a shape as a large number of triangles, using 50 bytes per triangle. Two million triangles take about 95 MB. 3D scans and sculpted models have millions of triangles, so the files get large.</p></div></details>
+      <details><summary><span class="l">Q2</span>Where can I reduce a 3D file size for free?</summary><div class="acc__body"><p>Use the free Reduce 3D file size tool on UrTeam (ur-team.com). It works in the browser with no install or sign-up, so you do not need MeshLab or Blender.</p></div></details>
+      <details><summary><span class="l">Q3</span>Does reducing lower the print quality?</summary><div class="acc__body"><p>A moderate reduction makes almost no difference, because triangles smaller than an FDM nozzle (0.4 mm) or a resin pixel do not show in the print. Reduce too far and curves look faceted, so check on screen while you choose.</p></div></details>
+      <details><summary><span class="l">Q4</span>How does it simplify the mesh?</summary><div class="acc__body"><p>For every edge it calculates how much the shape would change (the error) if the edge were collapsed, and collapses the edges with the smallest error first. Collapses that would flip or twist faces are skipped, and open edges do not move.</p></div></details>
+      <details><summary><span class="l">Q5</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you choose to get a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q6</span>Is it free? Is there a limit?</summary><div class="acc__body"><p>Yes. It is free with no sign-up, no payment and no usage limit. You may use the files you make for personal or commercial projects.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can I get a print quote with the reduced model?</summary><div class="acc__body"><p>Yes. Press “Get a free print quote for this result” and the reduced, lighter model is attached to the quote form. If the print must match the original quality, you can send the original file separately.</p></div></details>
+    </div>
+  </div>
+</section>
+<section class="sec" id="more">
+  <div class="wrap">
+    <h2 class="h2">More free 3D tools</h2>
+    <ul class="tl__links"><li><a href="/en/3d-tools/stl-split/">Split large STL models</a></li><li><a href="/en/3d-tools/logo-to-3d/">Logo to 3D (plate · stamp · cookie cutter)</a></li><li><a href="/en/3d-tools/fit-tolerance/">Fit tolerance calculator</a></li><li><a href="/en/3d-tools/qr-keychain/">QR code keychain maker</a></li><li><a href="/en/3d-tools/print-time/">3D print time calculator</a></li><li><a href="/en/3d-tools/stl-check/">STL error checker</a></li><li><a href="/en/3d-tools/stl-resize/">STL resize</a></li><li><a href="/en/3d-tools/print-weight/">3D print weight calculator</a></li><li><a href="/en/3d-tools/filament-calculator/">Filament calculator</a></li><li><a href="/en/3d-tools/keychain-maker/">Keychain · name plate maker</a></li><li><a href="/en/3d-tools/lithophane/">Lithophane maker</a></li></ul>
+    <ul class="tl__links"><li><a href="/en/3d-tools/">Free 3D tools</a></li><li><a href="/en/3d-converter/">3D file converter</a></li><li><a href="/en/3d-viewer/">3D viewer</a></li><li><a href="/en/3d-viewer/step/">STEP viewer</a></li><li><a href="/en/3d-converter/split-zip/">Split · compress 3D files</a></li><li><a href="/en/3d-printing/price/">3D printing price · instant quote</a></li></ul>
+  </div>
+</section>
+<section class="cta">
+  <div class="wrap">
+    <h2 class="h2">3D printing, reviewed and done right</h2>
+    <p class="lead">We check your model before printing, send feedback, and print it on 62 FDM and SLA printers. Quotes are free and based on the weight of material used.</p>
+    <div class="btns"><a class="btn btn--blue btn--lg" href="/en/3d-printing/#quote">Get a free print quote</a><a class="btn btn--ghost btn--lg" href="/en/3d-printing/">3D printing service</a></div>
+  </div>
+</section>
