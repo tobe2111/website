@@ -45,6 +45,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <div class="card"><h2>작가와 정산</h2>
   <p class="muted">계좌번호는 사장님 화면에만 보입니다. 지급액 = 판매액 − 수수료 − 원천징수(사업자번호가 없는 개인 작가만).</p>
   <div class="scroll"><table><thead><tr><th>작가</th><th>연락처</th><th>정산 계좌</th><th>달별 정산</th><th></th></tr></thead><tbody id="cr"></tbody></table></div></div>
+<div class="card"><h2>모델 몰 검색어 (최근 14일)</h2>
+  <p class="muted">손님이 3D 모델 몰에서 찾은 말입니다. '못 찾음'이 많은 말은 낱말장에 더하거나 글감으로 쓰세요. 많이 찾은 말은 몰 검색 칸 아래 '많이 찾는 말'에 저절로 나옵니다(빼기를 누르면 안 나옴).</p>
+  <div class="scroll"><table><thead><tr><th>많이 찾은 말</th><th class="n">찾은 수</th><th class="n">못 찾음</th><th></th></tr></thead><tbody id="qtop"></tbody></table></div>
+  <h3 style="margin:16px 0 6px;font-size:15px">결과가 없었던 말</h3><p id="qmiss" class="muted">-</p></div>
 <div class="card"><h2>파일 판매 주문 (최근 3달)</h2>
   <p class="muted">환불은 여기서 하세요. 토스 화면에서 직접 취소하면 작가 정산에서 빠지지 않습니다. 환불하면 손님은 더 내려받거나 출력 의뢰를 할 수 없고, 이미 지급한 달의 주문이면 다음 정산에서 작가 몫을 뺍니다.</p>
   <div class="scroll"><table><thead><tr><th>날짜</th><th>모델</th><th>작가</th><th>손님</th><th class="n">금액</th><th class="n">내려받기</th><th>상태</th></tr></thead><tbody id="ord"></tbody></table></div></div>
@@ -89,7 +93,11 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     else return;
     if (!r || !r.ok) alert("처리하지 못했습니다."); load();
   });
-  load();
+  load(); qload();
+  async function qload() { const j = await fetch("/api/admin/models?op=q", { credentials: "same-origin" }).then((r) => r.json()).catch(() => null); if (!j || !j.top) return; const hd = new Set(j.hide || []);
+    $("#qtop").innerHTML = j.top.length ? j.top.slice(0, 30).map((r) => `<tr><td>${esc(r.w)}</td><td class="n">${r.n}</td><td class="n">${r.z || ""}</td><td><button class="btn" data-qh="${esc(r.w)}" data-on="${hd.has(r.w) ? 0 : 1}">${hd.has(r.w) ? "다시 보이기" : "많이 찾는 말에서 빼기"}</button></td></tr>`).join("") : '<tr><td colspan="4" class="muted">아직 기록이 없습니다.</td></tr>';
+    $("#qmiss").textContent = j.miss.length ? j.miss.map((r) => `${r.w} (${r.z})`).join(", ") : "없음"; }
+  document.addEventListener("click", async (e) => { const t = e.target.closest("[data-qh]"); if (!t) return; await fetch("/api/admin/models", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ qhide: t.dataset.qh, on: t.dataset.on === "1" }) }).catch(() => {}); qload(); });
 })();
 </script>
 </body>

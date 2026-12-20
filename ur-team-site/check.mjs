@@ -27,6 +27,7 @@ for (const f of walk(DIST).filter((x) => x.endsWith(".html"))) {
   const where = f.slice(DIST.length);
   for (const m of html.matchAll(/\b(?:href|src|poster)="(\/[^"]*)"/g)) {
     if (m[1].startsWith("//")) continue;
+    if (/^\/3d-printing\/models\/[a-z]+\/([a-z]+\/)?$/.test(m[1])) continue; // 서버가 만드는 3D 모델 몰 분류 페이지 (_worker.js mmCatPage)
     if (m[1].startsWith("/api/")) continue; // 파일이 아니라 서버(static/_worker.js)가 답하는 주소 — 예: 계약서 양식 내려받기
     refs++;
     if (!existsSync(resolve(m[1]))) bad.push(`${where}: 없는 경로 ${m[1]}`);
