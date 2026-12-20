@@ -2958,6 +2958,7 @@ function experimentItems(report) {
   for (const i of [...(Array.isArray(report.items) ? report.items : []), ...(Array.isArray(report.shoppingProducts) ? report.shoppingProducts : [])]) {
     if (!i || i.id == null || (i.experiment !== "test" && i.experiment !== "control")) continue;
     out[i.experiment][String(i.id)] = { profit: (Number(i.profit) || 0) / d, cost: (Number(i.cost) || 0) / d,
+      clk: (Number(i.clk) || 0) / d, conv: (Number(i.conv) || 0) / d, sales: (Number(i.sales) || 0) / d,
       ...(i.adgroupId ? { g: String(i.adgroupId) } : {}), ...(i.campaignId ? { c: String(i.campaignId) } : {}) };
   }
   return out;
@@ -2968,9 +2969,14 @@ export function experimentResult(snap, report) {
   const startDay = dayNum(snap.startedAt);
   if (!p.since || dayNum(p.since) < startDay + 1) return { measuring: true, daysLeft: Math.max(1, startDay + 1 + (Number(p.days) || 14) - dayNum(kstToday())) };
   const now = experimentItems(report), all = { ...now.test, ...now.control };
-  const change = (group, k) => Object.keys(snap[group]).map((id) => ((all[id] || { profit: 0, cost: 0 })[k]) - snap[group][id][k]);
+  const change = (group, k) => Object.keys(snap[group]).map((id) => (Number((all[id] || {})[k]) || 0) - (Number(snap[group][id][k]) || 0));
   const tN = Object.keys(snap.test).length, cN = Object.keys(snap.control).length;
   if (!tN || !cN) return { measuring: false, nTest: tN, nControl: cN, diff: null };
+  const dd = (k) => mean(change("test", k)) - mean(change("control", k));
+  // 매출을 모르는 계정: 항목 이익 = −광고비 라 덜 쓴 쪽이 늘 '더 남음'으로 보임 → 이익으로 견주지 않고 광고비 · 클릭 · 전환 차이만
+  const anySales = [snap.test, snap.control, all].some((g) => Object.values(g).some((x) => Number(x && x.sales) > 0));
+  if (!anySales) return { measuring: false, nTest: tN, nControl: cN, since: p.since, until: p.until, basis: "activity", diff: null,
+    costDiff: Math.round(dd("cost")), clkDiff: Math.round(dd("clk") * 10) / 10, convDiff: Math.round(dd("conv") * 100) / 100 };
   return { measuring: false, nTest: tN, nControl: cN, since: p.since, until: p.until,
     diff: Math.round(mean(change("test", "profit")) - mean(change("control", "profit"))),
     costDiff: Math.round(mean(change("test", "cost")) - mean(change("control", "cost"))) };
@@ -3002,6 +3008,10 @@ export function experimentLine(e) {
   if (!e) return "";
   const r = e.result;
   if (!r || r.measuring) return `효과 검증 실험 중 (${e.startedAt} 시작 · 실험군 ${e.nTest}개 · 대조군 ${e.nControl}개)${r && r.daysLeft ? `, 결과까지 약 ${r.daysLeft}일` : ""}`;
+  if (r.basis === "activity") {
+    const sg = (x, u = "") => `${x >= 0 ? "+" : ""}${x.toLocaleString("ko-KR")}${u}`;
+    return `실험 결과 (매출을 몰라 이익으로는 견주지 않음): 추천을 따른 쪽이 항목 하나당 하루 광고비 ${sg(r.costDiff, "원")} · 클릭 ${sg(r.clkDiff)} · 전환 ${sg(r.convDiff)} (${r.nTest}개 vs ${r.nControl}개, 그대로 둔 쪽 대비)`;
+  }
   if (r.diff == null) return "효과 검증 실험: 실험군이나 대조군이 비어 견줄 수 없습니다.";
   return `실험 결과: 추천을 따른 쪽이 항목 하나당 하루 평균 ${Math.abs(r.diff).toLocaleString("ko-KR")}원 ${r.diff >= 0 ? "더 남음" : "덜 남음"} (${r.nTest}개 vs ${r.nControl}개)`;
 }

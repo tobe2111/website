@@ -982,7 +982,7 @@ test("효과 검증 실험: 처음 리포트에서 기준을 찍고, 한 기간 
   await env.DB.prepare("DELETE FROM ads_experiments").run();
   const today = A.kstToday(), plus = (k) => new Date(Date.parse(today + "T00:00:00Z") + k * 86400000).toISOString().slice(0, 10);
   const first = { ...REPORT, experiment: { test: 1, control: 1, note: "절반만 추천대로" }, period: { since: plus(-13), until: today, days: 14 },
-    items: [{ id: "nkw-t1", name: "실험", experiment: "test", profit: -1400, cost: 2800 }, { id: "nkw-k1", name: "대조", experiment: "control", profit: -1400, cost: 2800 }, { id: "nkw-x", name: "밖", profit: 0 }] };
+    items: [{ id: "nkw-t1", name: "실험", experiment: "test", profit: -1400, cost: 2800, sales: 5600 }, { id: "nkw-k1", name: "대조", experiment: "control", profit: -1400, cost: 2800, sales: 5600 }, { id: "nkw-x", name: "밖", profit: 0 }] };
   await api("PUT", "/ads/api/reports/1001", first);
   let e = await A.getExperiment(env.DB, "1001");
   assert.deepEqual([e.startedAt, e.nTest, e.nControl, e.result], [today, 1, 1, null]);
@@ -992,7 +992,7 @@ test("효과 검증 실험: 처음 리포트에서 기준을 찍고, 한 기간 
   assert.equal(e.result.measuring, true);
   assert.match(A.experimentLine(e), /효과 검증 실험 중/);
   // 시작 다음 날부터의 기간: 실험군 하루 -100 → +50, 대조군은 사라짐(0) → (150) − (100) = 50
-  await api("PUT", "/ads/api/reports/1001", { ...first, period: { since: plus(1), until: plus(14), days: 14 }, items: [{ id: "nkw-t1", experiment: "test", profit: 700, cost: 1400 }] });
+  await api("PUT", "/ads/api/reports/1001", { ...first, period: { since: plus(1), until: plus(14), days: 14 }, items: [{ id: "nkw-t1", experiment: "test", profit: 700, cost: 1400, sales: 8400 }] });
   e = await A.getExperiment(env.DB, "1001");
   assert.deepEqual([e.result.measuring, e.result.diff, e.status], [false, 50, "measured"]);
   assert.equal(A.experimentLine(e), "실험 결과: 추천을 따른 쪽이 항목 하나당 하루 평균 50원 더 남음 (1개 vs 1개)");
@@ -1990,4 +1990,16 @@ test("전환 브레이크: 매출을 모르는 계정에서 최근 7일 전환�
   assert.match(await A.autoBrake(db, c), /전환 브레이크/);
   await D.run(db, "UPDATE ads_history SET conv=2 WHERE customer_id='81002'");
   assert.equal(await A.autoBrake(db, c), "");
+});
+
+test("효과 검증 실험: 매출을 모르는 계정은 이익 대신 광고비 · 클릭 · 전환 차이로 (덜 쓴 쪽이 늘 '더 남음'이 되지 않게)", () => {
+  const snap = { startedAt: "2026-11-01", test: { a: { profit: -200, cost: 200, clk: 4, conv: 0.2, sales: 0 } }, control: { b: { profit: -200, cost: 200, clk: 4, conv: 0.2, sales: 0 } } };
+  const r = A.experimentResult(snap, { period: { since: "2026-11-02", until: "2026-11-15", days: 14 },
+    items: [{ id: "a", experiment: "test", profit: -1400, cost: 1400, clk: 28, conv: 0.7 }, { id: "b", experiment: "control", profit: -2800, cost: 2800, clk: 56, conv: 2.8 }] });
+  assert.equal(r.basis, "activity");
+  assert.equal(r.diff, null);
+  assert.equal(r.costDiff, -100); assert.equal(r.clkDiff, -2); assert.equal(r.convDiff, -0.15);
+  const line = A.experimentLine({ result: r });
+  assert.match(line, /이익으로는 견주지 않음/); assert.match(line, /광고비 -100원/); assert.match(line, /전환 -0.15/);
+  assert.doesNotMatch(line, /더 남음/);
 });
