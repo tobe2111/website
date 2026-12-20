@@ -1660,6 +1660,7 @@
     if (pending) wrap.appendChild(qloader(shown)); // 기다리는 동안: 움직이는 표시 + '잠시만 기다려 주세요' + 지금 하는 일
     if (!pending && rows.filter((r) => r.ok && r.krw > 0).length > 1) { const f = tb.querySelector("tr:not(.is-na):not(.is-calc)"); if (f) f.classList.add("is-best"); } // 가격이 2개 이상 나왔을 때만 '가장 저렴'
     if (shown) wrap.appendChild(t);
+    if (shown && !pending && !EN) wrap.appendChild(trustBox()); // 이미 하고 있는 약속을 한곳에 (새 약속은 넣지 않는다)
     if (!rows.length && !pending) { const p = d.createElement("p"); p.textContent = QL.none; wrap.appendChild(p); }
     return wrap;
   }
@@ -1700,6 +1701,17 @@
       if (i !== proLast) { c.classList.remove("is-in"); void c.offsetWidth; c.classList.add("is-in"); proLast = i; } // 새 장으로 넘어갈 때만 움직인다 (다시 그려도 깜빡이지 않게)
     };
     const iv = setInterval(show, 400); show(); return box;
+  }
+  function trustBox() {
+    const b = d.createElement("ul"); b.className = "qtrust";
+    b.style.cssText = "list-style:none;margin:14px 0 0;padding:12px 14px;border:1px solid var(--line,#dfe3e8);border-radius:12px;background:var(--bg-2,#f6f8fa);display:grid;gap:6px;font-size:14px;line-height:1.5";
+    for (const [k, v] of [["파일 점검", "결제 전에 견적서에서 크기 · 구멍 · 출력 가능 여부를 보여 드리고, 결제 뒤 담당자가 한 번 더 확인합니다"],
+      ["금액이 바뀌면", "제작 전에 먼저 연락드리고, 원치 않으시면 전액 환불해 드립니다"],
+      ["결제 전 문의", "견적서에서 질문 · 고친 파일을 보내고 답을 받은 뒤 결제하셔도 됩니다"],
+      ["출고 전 확인", "완성품 사진을 보내 드린 뒤 택배로 보냅니다"],
+      ["회사 · 기관", "견적서에 사업자 정보를 넣어 PDF 로 저장하고, 계좌이체 주문은 세금계산서를 발행해 드립니다"]]) {
+      const li = d.createElement("li"), bb = d.createElement("b"); bb.textContent = "✓ " + k + " "; bb.style.color = "var(--ink,#111)"; li.append(bb, v); b.appendChild(li); }
+    return b;
   }
   function qloader(has) {
     const box = d.createElement("div"); box.className = "tl__qload" + (has ? " is-more" : ""); box.setAttribute("role", "status");
