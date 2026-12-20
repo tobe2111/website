@@ -288,6 +288,28 @@ export async function rebaselineOnModeChange(db, id, report) {
   await D.run(db, "UPDATE ads_clients SET baseline=? WHERE customer_id=?", JSON.stringify({ ...b, from: "mode-change" }), String(id));
   return true;
 }
+// 판단 기준(효율 · 이익 · 문의)이 바뀐 날을 남김. 12-19 투모로우: 전환이 잡혀 효율 → 이익으로 바뀐 날 자동 운영이 멈췄는데
+// 그 '바뀜'이 어디에도 보이지 않아 다음 날에야 알았음. 이제 콘솔 맨 위에 7일 동안 보이고, 실행 기록에도 한 줄 남음
+export const MODE_CHANGE_PREFIX = "modechg:";
+const MODE_NAME = { efficiency: "효율(전환 추적 없음)", profit: "이익(매출)", leads: "문의" };
+export async function noteModeChange(db, id, prev, report) {
+  const to = report && ["efficiency", "leads"].includes(report.mode) ? report.mode : "profit";
+  const from = prev && prev.last_at ? String(prev.last_mode || "profit") : "";
+  if (!from || from === to) return null;
+  const v = { from, to, fromName: MODE_NAME[from] || from, toName: MODE_NAME[to] || to, at: kstToday() };
+  await D.setSetting(db, MODE_CHANGE_PREFIX + id, JSON.stringify(v));
+  return v;
+}
+export async function recentModeChanges(db, days = 7) {
+  const rows = await D.all(db, "SELECT key, value FROM settings WHERE key LIKE ?", `${MODE_CHANGE_PREFIX}%`).catch(() => []);
+  const since = dayNum(kstToday()) - days;
+  const out = [];
+  for (const r of rows) {
+    let v = null; try { v = JSON.parse(r.value || "null"); } catch {}
+    if (v && v.at && dayNum(v.at) >= since) out.push({ customerId: r.key.slice(MODE_CHANGE_PREFIX.length), ...v });
+  }
+  return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+}
 export async function saveReport(db, id, report, text) {
   const prevRow = report && Array.isArray(report.plan) && report.plan.length
     ? await D.first(db, "SELECT json FROM ads_reports WHERE customer_id=?", String(id)).catch(() => null) : null;
@@ -696,8 +718,10 @@ export async function handleApi({ env, db, url, request }) {
     const body = await readJson(request, REPORT_MAX_BYTES);
     if (body.error) return jres({ error: body.error }, body.status);
     if (!body.value || typeof body.value !== "object" || Array.isArray(body.value)) return jres({ error: "리포트 형식이 아닙니다." }, 400);
+    const prev = await D.first(db, "SELECT last_mode, last_at FROM ads_clients WHERE customer_id=?", rm[1]).catch(() => null);
     const plan = await saveReport(db, rm[1], body.value, body.text);
-    return jres({ ok: true, ...(plan ? { plan } : {}) });
+    const modeChanged = await noteModeChange(db, rm[1], prev, body.value).catch(() => null);
+    return jres({ ok: true, ...(plan ? { plan } : {}), ...(modeChanged ? { modeChanged } : {}) });
   }
   return jres({ error: "없는 주소입니다." }, 404);
 }

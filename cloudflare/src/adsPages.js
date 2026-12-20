@@ -994,7 +994,7 @@ export function startGuide(c, link) {
 
 export async function superAds(ctx, { issued = "" } = {}) {
   const { db, user, csrf, query } = ctx;
-  const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts, autoPaused, connRaw, agencyRaw, stuck] = await Promise.all([
+  const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts, autoPaused, connRaw, agencyRaw, stuck, modeChg] = await Promise.all([
     A.listClients(db),
     D.getSetting(db, A.SYNC_HASH_KEY), D.getSetting(db, A.SYNC_AT_KEY), D.getSetting(db, A.SYNC_LAST_KEY),
     A.monthsByClient(db),
@@ -1003,6 +1003,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
     D.getSetting(db, A.CONNCHECK_KEY),
     D.getSetting(db, A.AGENCY_KEY),
     A.stuckTasks(db).catch(() => []),
+    A.recentModeChanges(db).catch(() => []),
   ]);
   let agency = null;
   try { agency = agencyRaw ? JSON.parse(agencyRaw) : null; } catch {}
@@ -1136,6 +1137,11 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <p class="panel-hint">자동 운영의 일이 ${A.STUCK_DAYS}일 넘게 같은 이유로 아무것도 못 하고 있습니다. 조건이 이 계정에 맞지 않아 영영 안 풀리는 경우가 많으니, 이유를 보고 고치세요.</p>
     <ul class="ads-todo">${stuck.slice(0, 20).map((x) => `<li><span class="ads-todo-k">${esc(x.days)}일째</span><div><b>${esc(nameOf.get(x.customerId) || x.customerId)} · ${esc(TASK_NAME[x.task] || x.task)}</b>
       <span class="ads-sub2">${esc(x.reason)} (${esc(x.since)}부터)</span></div></li>`).join("")}</ul></section>` : "";
+  const modePanel = modeChg.length ? `<section class="panel" id="mode-change">
+    <h2 class="panel-title">판단 기준이 바뀐 고객 <span class="badge badge-wait">최근 7일 ${modeChg.length}곳</span></h2>
+    <p class="panel-hint">전환이 잡히기 시작하거나 끊기면 AI 가 판단하는 기준이 바뀝니다. 바뀐 뒤 자동 운영이 무엇을 쉬는지 첫 리포트를 한 번 확인하세요 (마진율 확인이 필요할 수 있음).</p>
+    <ul class="ads-todo">${modeChg.slice(0, 20).map((x) => `<li><span class="ads-todo-k">${esc(String(x.at).slice(5))}</span><div><b>${esc(nameOf.get(x.customerId) || x.customerId)}</b>
+      <span class="ads-sub2">${esc(x.fromName)} → ${esc(x.toName)}</span></div></li>`).join("")}</ul></section>` : "";
   const autoPanel = autoOn.length || autoPaused ? `<section class="panel${autoPaused ? " panel-accent" : ""}" id="autopilot">
     <h2 class="panel-title">자동 운영 <span class="badge ${autoPaused ? "badge-no" : "badge-ok"}">${autoPaused ? "전체 멈춤" : "작동 중"}</span></h2>
     <p class="panel-hint">켜진 고객 ${autoOn.length}곳 (확장 운영 ${autoOn.filter((c) => c.autopilot_plus).length}곳). ${autoPaused
@@ -1456,7 +1462,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${missingPanel}${stuckPanel}${quickPanel}${todoPanel}${autoPanel}
+      ${missingPanel}${stuckPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}
