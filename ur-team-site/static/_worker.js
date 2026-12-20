@@ -4981,12 +4981,14 @@ async function modelMall(req, env, url) {
   if (!a.ok && !b.ok) { const mine = page ? [] : await mkForMall(env, raw, ck).catch(() => []); return J(mine.length ? { ok: true, items: mine, next: null, q, cats: MM_CATLIST } : { ok: false, items: [], cats: MM_CATLIST }); } // 바깥 모델을 못 받아도 작가 모델은 보인다
   const stem = c && c.q && c.key.includes(".") ? c.q.toLowerCase().slice(0, Math.max(4, c.q.length - 2)) : ""; // 작은 분류: 그 낱말이 이름 · 태그에 있는 모델을 앞에
   const syn = stem ? (MM_SYN[ck] || MM_SYN[ck.split(".")[1]] || "").split(" ").filter(Boolean).concat(stem) : [];
-  if (stem && !page && !q && a.items.length + b.items.length < 10 && c.sf) { const more = await mmSketchfab("", { ...c, sf: "" }, 0).catch(() => null); if (more && more.ok) a.items.push(...more.items); } // 모델이 적은 작은 분류는 큰 분류 밖에서도 찾는다
-  const seen = new Set(), pick = (m) => { if (!m.uid || seen.has(m.id) || hide.has(m.id) || hide.has(m.uid) || MM_BLOCK.test(m.words)) return null; seen.add(m.id); const w = String(m.words).toLowerCase(); m.rel = syn.some((x) => w.includes(x)) ? 1 : 0; delete m.words; m.licKo = MM_LIC_KO[m.lic]; return m; };
+  const isRel = (w) => { w = String(w || "").toLowerCase(); const n = w.replace(/[\s_-]+/g, ""); return syn.some((x) => w.includes(x) || n.includes(x)); }, relN = (L) => L.filter((m) => isRel(m.words)).length; // "flower pot" = "flowerpot"
+  const alt = c && (c.sf ? { ...c, sf: "" } : { ...c, q: syn.find((x) => x.length > 4 && !c.q.toLowerCase().includes(x)) || "" }); // 큰 분류 밖, 또는 같은 뜻의 다른 낱말로
+  if (stem && !page && !q && relN(a.items) + relN(b.items) < 8 && alt.q) { const more = await mmSketchfab("", alt, 0).catch(() => null); if (more && more.ok) a.items.push(...more.items); } // 모델이 적은 작은 분류는 큰 분류 밖에서도 찾는다
+  const seen = new Set(), pick = (m) => { if (!m.uid || seen.has(m.id) || hide.has(m.id) || hide.has(m.uid) || MM_BLOCK.test(m.words)) return null; seen.add(m.id); m.rel = isRel(m.words) ? 1 : 0; delete m.words; m.licKo = MM_LIC_KO[m.lic]; return m; };
   const A = a.items.map(pick).filter(Boolean), B = b.items.map(pick).filter(Boolean);
   if (!q) { A.sort((x, y) => y.likes - x.likes); B.sort((x, y) => y.likes - x.likes); }
   if (stem) { A.sort((x, y) => y.rel - x.rel); B.sort((x, y) => y.rel - x.rel); }
-  if (stem && !q && A.concat(B).filter((m) => m.rel).length >= 6) for (const L of [A, B]) for (let k = L.length - 1; k >= 0; k--) if (!L[k].rel) L.splice(k, 1); // 맞는 모델이 넉넉하면 엉뚱한 것은 뺀다
+  if (stem && !q && A.concat(B).filter((m) => m.rel).length >= 4) for (const L of [A, B]) for (let k = L.length - 1; k >= 0; k--) if (!L[k].rel) L.splice(k, 1); // 맞는 모델이 넉넉하면 엉뚱한 것은 뺀다
   for (const m of [...A, ...B]) delete m.rel;
   const items = page ? [] : await mkForMall(env, raw, ck).catch(() => []); // 작가 판매 모델은 첫 쪽 맨 앞에 (한글 이름 그대로, 또는 바꾼 영어 낱말로)
   if (!page && q && q !== raw) items.push(...(await mkForMall(env, q, ck).catch(() => [])).filter((x) => !items.some((y) => y.id === x.id)));
