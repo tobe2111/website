@@ -1244,3 +1244,20 @@ test("멈춤 감지: 같은 이유로 며칠째 아무것도 못 하면 stuck, �
   assert.ok(!(await A.stuckTasks(db)).some((x) => x.task === "expand"));
   await db.prepare("DELETE FROM settings WHERE key LIKE 'apstate:%'").run();
 });
+
+test("매출 모르는 항목의 역효과는 이익이 아니라 클릭 단가로: 올린 뒤 광고비만 늘어도 역효과 아님 · 낮춘 뒤 클릭 단가가 치솟으면 역효과", () => {
+  const done = new Date(Date.now() - 40 * 86400000).toISOString();
+  const row = (op) => ({ id: 1, platform: "naver", item_id: "nkw-e1", item_name: "E", campaign: "c", action: "입찰가", op,
+    done_at: done, by_who: "auto", applied: 1, undone_at: "", apply_json: JSON.stringify({ field: "bidAmt", beforeValue: 1000, afterValue: 1200 }),
+    before_json: JSON.stringify({ cost: 28000, profit: -28000, days: 28, perDay: { cost: 1000, clk: 4, sales: 0, profit: -1000 } }) });
+  const rep = (cost, clk) => ({ generatedAt: new Date().toISOString(), period: { since: new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 },
+    items: [{ id: "nkw-e1", name: "E", cost: cost * 10, clk: clk * 10, sales: 0, profit: -cost * 10 }] });
+  // 올림: 하루 광고비 1,000 → 5,000 원(예전엔 '이익 4,000원 감소'로 역효과) · 클릭도 4 → 18, 클릭 단가는 250 → 278원
+  const [up] = A.actionsWithEffect([row("bid_up")], rep(5000, 18), null);
+  assert.equal(up.effect.basis, "activity");
+  assert.equal(up.effect.worse, false);
+  // 낮춤: 광고비 1,000 → 800 원(예전엔 '이익 증가'라 절대 안 되돌림) · 클릭 4 → 1, 클릭 단가 250 → 800원
+  const [down] = A.actionsWithEffect([row("bid_down")], rep(800, 1), null);
+  assert.equal(down.effect.worse, true);
+  assert.equal(down.suggestUndo, true);
+});
