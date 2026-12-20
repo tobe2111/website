@@ -100,3 +100,12 @@ test("상태 바뀜: 전환 없음(클릭 기준선) → 매출이 충분히 쌓
   assert.match(String((await run(c2, "bids")).skipped || ""), /마진율 확인 필요/);
   assert.doesNotMatch(String((await run(c2, "negatives")).skipped || ""), MARGIN_GATE);
 });
+
+test("판단 기준이 바뀌면(효율 → 이익) 기록되고 콘솔에 7일 보임, 같은 기준이면 기록 없음", async () => {
+  assert.equal(await A.noteModeChange(env.DB, "7301", { last_mode: "efficiency", last_at: "2026-12-18" }, { mode: "efficiency" }), null);
+  assert.equal(await A.noteModeChange(env.DB, "7301", null, { mode: "profit" }), null);          // 첫 리포트는 바뀜이 아님
+  const v = await A.noteModeChange(env.DB, "7301", { last_mode: "efficiency", last_at: "2026-12-18" }, { mode: "profit" });
+  assert.equal(v.from, "efficiency"); assert.equal(v.to, "profit");
+  const list = await A.recentModeChanges(env.DB);
+  assert.ok(list.some((x) => x.customerId === "7301" && /효율/.test(x.fromName) && /이익/.test(x.toName)));
+});
