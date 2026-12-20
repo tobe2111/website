@@ -183,6 +183,9 @@
     }
   },
   "shop": {
-    "mailOrderNo": ""
+    "mailOrderNo": "",
+    "verification": {
+      "naver": "f93c0c38e83bc848fc444336a9f2ef88abc501a9"
+    }
   }
 }
