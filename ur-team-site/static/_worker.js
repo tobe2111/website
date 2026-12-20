@@ -5162,7 +5162,13 @@ const MM_TIP = {
 // 분류 페이지 → 그 분류를 다룬 블로그 글 (글 → 분류 링크와 서로 잇기)
 const MM_POST = { "figure.dino": ["공룡 3D프린팅, 공룡 피규어 출력하는 법", "2026-12-20-dinosaur-3d-printing-models"], "edu.fossil": ["공룡 3D프린팅, 화석 모형 출력하는 법", "2026-12-20-dinosaur-3d-printing-models"],
   "decor.planter": ["3D프린팅 화분 · 화병, 물 새지 않게 출력하는 법", "2026-12-20-3d-printed-planter-vase"], "decor.vase": ["3D프린팅 화분 · 화병, 물 새지 않게 출력하는 법", "2026-12-20-3d-printed-planter-vase"],
-  "decor.lamp": ["3D프린팅 무드등, 조명 갓 출력하는 법", "2026-12-20-3d-printed-mood-lamp-models"], "tool.phone": ["3D프린팅 휴대폰 거치대, 내 폰에 맞게 출력하는 법", "2026-12-20-3d-printed-phone-stand"] };
+  "decor.lamp": ["3D프린팅 무드등, 조명 갓 출력하는 법", "2026-12-20-3d-printed-mood-lamp-models"], "tool.phone": ["3D프린팅 휴대폰 거치대, 내 폰에 맞게 출력하는 법", "2026-12-20-3d-printed-phone-stand"],
+  wear: ["코스프레 가면 · 헬멧 3D프린팅, 내 머리에 맞게 출력하는 법", "2026-12-20-cosplay-mask-helmet-3d-printing"], "wear.mask": ["코스프레 가면 · 헬멧 3D프린팅, 내 머리에 맞게 출력하는 법", "2026-12-20-cosplay-mask-helmet-3d-printing"],
+  "wear.helmet": ["코스프레 가면 · 헬멧 3D프린팅, 내 머리에 맞게 출력하는 법", "2026-12-20-cosplay-mask-helmet-3d-printing"], "wear.crown": ["코스프레 가면 · 헬멧 3D프린팅, 내 머리에 맞게 출력하는 법", "2026-12-20-cosplay-mask-helmet-3d-printing"], "wear.prop": ["코스프레 가면 · 헬멧 3D프린팅, 내 머리에 맞게 출력하는 법", "2026-12-20-cosplay-mask-helmet-3d-printing"],
+  "figure.mini": ["보드게임 미니어처 · 디오라마 3D프린팅", "2026-12-20-miniature-diorama-3d-printing"], "toy.board": ["보드게임 미니어처 · 디오라마 3D프린팅", "2026-12-20-miniature-diorama-3d-printing"], "toy.dice": ["보드게임 미니어처 · 디오라마 3D프린팅", "2026-12-20-miniature-diorama-3d-printing"],
+  figure: ["피규어 3D프린팅, SLA와 FDM 중 무엇으로 뽑아야 할까", "2025-09-16-figure-3d-printing-sla-vs-fdm"], "figure.fantasy": ["피규어 3D프린팅, SLA와 FDM 중 무엇으로 뽑아야 할까", "2025-09-16-figure-3d-printing-sla-vs-fdm"], "figure.bust": ["피규어 3D프린팅, SLA와 FDM 중 무엇으로 뽑아야 할까", "2025-09-16-figure-3d-printing-sla-vs-fdm"],
+  edu: ["3D프린팅 교구 제작, 수업에서 오래 쓰는 교구를 만드는 기준", "2025-05-05-3d-printed-educational-teaching-aids"], "edu.anatomy": ["3D프린팅 교구 제작, 수업에서 오래 쓰는 교구를 만드는 기준", "2025-05-05-3d-printed-educational-teaching-aids"], "edu.space": ["3D프린팅 교구 제작, 수업에서 오래 쓰는 교구를 만드는 기준", "2025-05-05-3d-printed-educational-teaching-aids"], "edu.math": ["3D프린팅 교구 제작, 수업에서 오래 쓰는 교구를 만드는 기준", "2025-05-05-3d-printed-educational-teaching-aids"],
+  "toy.keychain": ["3D 키링 만들기, 이름 · 상호를 넣어 키링 만드는 법", "2026-02-05-name-keychain-3d-maker"], decor: ["3D프린팅 화분 · 화병, 물 새지 않게 출력하는 법", "2026-12-20-3d-printed-planter-vase"] };
 function mmCatInfo(key) { const [a, b] = String(key || "").split("."), m = MM_CATS[a]; if (!m) return null; const s = b ? m.subs[b] : null; if (b && !s) return null;
   return { k: a, sk: b || "", key: s ? a + "." + b : a, ko: s ? s[0] : m.ko, main: m.ko, en: s ? s[1] : (m.tv || m.sf || a), subs: Object.entries(m.subs).map(([sk, sv]) => ({ key: a + "." + sk, ko: sv[0] })) }; }
 async function mmItemsFor(req, env, url, key, n) { // 몰과 같은 목록 (10분 캐시를 같이 씀)
