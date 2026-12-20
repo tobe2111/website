@@ -4903,16 +4903,19 @@ async function mmThingiverse(env, kv, q, c, page) {
 }
 async function modelMall(req, env, url) {
   const kv = store(env), raw = String(url.searchParams.get("q") || "").trim().slice(0, 60), q = mmKo2En(raw).slice(0, 80), c = mmCat(url.searchParams.get("cat")), ck = c ? c.key : "";
-  if (raw && !q) { const mine = await mkForMall(env, raw, ck).catch(() => []); return J({ ok: true, items: mine, next: null, q: "", noWord: !mine.length }); } // 한글 낱말을 하나도 못 알아들음 (작가 모델 이름에는 있을 수 있음)
+  if (raw && !q) { const mine = await mkForMall(env, raw, ck).catch(() => []); return J({ ok: true, items: mine, next: null, q: "", noWord: !mine.length, cats: MM_CATLIST }); } // 한글 낱말을 하나도 못 알아들음 (작가 모델 이름에는 있을 수 있음)
   const page = Math.min(40, Math.max(0, Math.floor(+url.searchParams.get("page") || 0)));
   const hide = kv ? new Set(JSON.parse(await kv.get("mm:hide") || "[]")) : new Set();
-  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + `/__mm3?q=${encodeURIComponent(q.toLowerCase())}&c=${c ? ck : ""}&p=${page}&h=${hide.size}&t=${env.THINGIVERSE_TOKEN ? 1 : 0}`);
+  const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + `/__mm4?q=${encodeURIComponent(q.toLowerCase())}&c=${c ? ck : ""}&p=${page}&h=${hide.size}&t=${env.THINGIVERSE_TOKEN ? 1 : 0}`);
   const hit = cache && await cache.match(key); if (hit) return hit;
   const [a, b] = await Promise.all([mmSketchfab(q, c, page).catch(() => ({ items: [], ok: false })), mmThingiverse(env, kv, q, c, page).catch(() => ({ items: [], ok: false }))]);
-  if (!a.ok && !b.ok) { const mine = page ? [] : await mkForMall(env, raw, ck).catch(() => []); return J(mine.length ? { ok: true, items: mine, next: null, q, cats: MM_CATLIST } : { ok: false, items: [] }); } // 바깥 모델을 못 받아도 작가 모델은 보인다
-  const seen = new Set(), pick = (m) => { if (!m.uid || seen.has(m.id) || hide.has(m.id) || hide.has(m.uid) || MM_BLOCK.test(m.words)) return null; seen.add(m.id); delete m.words; m.licKo = MM_LIC_KO[m.lic]; return m; };
+  if (!a.ok && !b.ok) { const mine = page ? [] : await mkForMall(env, raw, ck).catch(() => []); return J(mine.length ? { ok: true, items: mine, next: null, q, cats: MM_CATLIST } : { ok: false, items: [], cats: MM_CATLIST }); } // 바깥 모델을 못 받아도 작가 모델은 보인다
+  const stem = c && c.q && c.key.includes(".") ? c.q.toLowerCase().slice(0, Math.max(4, c.q.length - 2)) : ""; // 작은 분류: 그 낱말이 이름 · 태그에 있는 모델을 앞에
+  const seen = new Set(), pick = (m) => { if (!m.uid || seen.has(m.id) || hide.has(m.id) || hide.has(m.uid) || MM_BLOCK.test(m.words)) return null; seen.add(m.id); m.rel = stem && String(m.words).toLowerCase().includes(stem) ? 1 : 0; delete m.words; m.licKo = MM_LIC_KO[m.lic]; return m; };
   const A = a.items.map(pick).filter(Boolean), B = b.items.map(pick).filter(Boolean);
   if (!q) { A.sort((x, y) => y.likes - x.likes); B.sort((x, y) => y.likes - x.likes); }
+  if (stem) { A.sort((x, y) => y.rel - x.rel); B.sort((x, y) => y.rel - x.rel); }
+  for (const m of [...A, ...B]) delete m.rel;
   const items = page ? [] : await mkForMall(env, raw, ck).catch(() => []); // 작가 판매 모델은 첫 쪽 맨 앞에 (한글 이름 그대로, 또는 바꾼 영어 낱말로)
   if (!page && q && q !== raw) items.push(...(await mkForMall(env, q, ck).catch(() => [])).filter((x) => !items.some((y) => y.id === x.id)));
   for (let k = 0; k < Math.max(A.length, B.length); k++) { if (B[k]) items.push(B[k]); if (A[k]) items.push(A[k]); } // 두 곳을 번갈아 섞는다
