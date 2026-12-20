@@ -1,0 +1,52 @@
+<!-- {"title": "How to split a large STL for a small 3D printer (with alignment pins)", "seoTitle": "How to Split a Large STL for a Small Printer", "date": "2026-12-20", "category": "3D printing", "summary": "Model too big for your build plate? How to split a large STL into parts that fit, add alignment pins, print each piece and glue them back together cleanly.", "cover": "/assets/img/p3/ws-large-format-print.webp", "keywords": ["how to split stl", "split large stl", "cut stl into parts", "model too big for printer", "stl splitter"]} -->
+<p>To print a model that is bigger than your printer, split the large STL into pieces that fit on the build plate, print each piece, and join them with pins and glue. UrTeam's free <a href="/en/3d-tools/stl-split/">STL splitter</a> does the cutting in your browser: open the file, choose your printer, and it works out how many pieces are needed, closes the cut faces and adds matching pin holes so the parts line up. Nothing is uploaded.</p>
+<p><strong>Key takeaways</strong></p>
+<ul>
+  <li>Choose the printer first; the build plate size decides how many cuts are needed.</li>
+  <li>Cut faces must be closed (capped) or each piece will be an open, unprintable shell.</li>
+  <li>Pins and matching holes make the pieces line up exactly when you glue them.</li>
+  <li>Place cuts on flat, hidden or less detailed areas so seams are easy to clean up.</li>
+</ul>
+
+<h2>Why split an STL instead of scaling it down?</h2>
+<p>Scaling down is the quickest fix when the exact size does not matter. When it does, for example a cosplay helmet that must fit your head, a full-size prop or a large architectural model, the only option on a small printer is to print it in parts. Splitting also helps on large printers: smaller pieces can be printed in a better orientation, with fewer supports and less risk of one failed print wasting a whole day.</p>
+
+<h2>How do I split a large STL file?</h2>
+<ol>
+  <li><strong>Open the tool</strong>: go to the <a href="/en/3d-tools/stl-split/">STL split tool</a> and drop your STL. Check the size in mm first; if it is far too small or too large, the units may be wrong.</li>
+  <li><strong>Choose your printer</strong>: pick it from the list, or enter the build volume. Resin printer plates are listed too; they are smaller, so the model is cut into more pieces than on FDM.</li>
+  <li><strong>Review the cuts</strong>: the tool decides how many pieces are needed to fit. Up to 64 pieces can be made at a time. If you need more, make the finished size smaller or choose a bigger printer.</li>
+  <li><strong>Turn on pin holes and pins</strong>: each cut gets holes in the same place on both sides, and the pins are made as separate parts.</li>
+  <li><strong>Download</strong> the pieces and print them. Print a few spare pins, as they are small and easy to lose.</li>
+</ol>
+
+<h2>Where is the best place to cut a model?</h2>
+<ul>
+  <li><strong>Natural seams</strong>: where a part would be separate anyway, such as at a neck, a belt line, or the joint between a base and a figure.</li>
+  <li><strong>Flat areas</strong>: a flat cut face sits well on the build plate and needs no supports.</li>
+  <li><strong>Away from fine detail</strong>: a seam across a face or lettering is hard to hide. Cut through plain surfaces.</li>
+  <li><strong>Thick sections</strong>: pins need enough material around them. Very thin walls cannot hold a pin hole.</li>
+</ul>
+
+<h2>How do I join the printed pieces?</h2>
+<ol>
+  <li>Test-fit the pieces with the pins and no glue. If a pin is too tight, sand it lightly; if it is loose, a drop of glue fills the gap.</li>
+  <li>Glue with super glue (cyanoacrylate) for small parts or two-part epoxy for large, heavy parts.</li>
+  <li>Hold or clamp the pieces until the glue sets.</li>
+  <li>Fill the seam with filler or putty, sand it smooth and paint if you want the join to disappear.</li>
+</ol>
+<p>If pins do not fit well with your printer, the <a href="/en/3d-tools/fit-tolerance/">fit tolerance calculator</a> tells you how much clearance to allow.</p>
+
+<h2>Can UrTeam print a large model for me?</h2>
+<p>Yes. UrTeam runs 62 FDM and SLA printers, including large-format machines. We split large models, print the pieces on several printers at once and send them with matching pins. Finishing such as filling seams or painting is also available if you ask separately. See the <a href="/en/3d-printing/">3D printing service</a> or get an <a href="/en/3d-printing/price/">instant quote</a>.</p>
+
+<section id="faq">
+<h2>FAQ</h2>
+<div class="acc">
+  <details open><summary>How do I split an STL without Meshmixer or Blender?</summary><div class="acc__body"><p>Use the free STL split tool in your browser. Open the file, choose your printer and download the pieces. There is nothing to install and no sign-up.</p></div></details>
+  <details><summary>Are the cut faces closed so the pieces can print?</summary><div class="acc__body"><p>Yes. Each cut face is capped, so every piece is a closed solid that your slicer can read.</p></div></details>
+  <details><summary>How many pieces can the STL splitter make?</summary><div class="acc__body"><p>Up to 64 pieces at a time. For larger jobs, reduce the finished size or choose a bigger printer.</p></div></details>
+  <details><summary>Does it work for resin printers?</summary><div class="acc__body"><p>Yes. You can choose resin printer build plates from the list. Because they are smaller, models are split into more pieces.</p></div></details>
+  <details><summary>Is my file uploaded anywhere?</summary><div class="acc__body"><p>No. The model is split inside your browser and stays on your computer.</p></div></details>
+</div>
+</section>

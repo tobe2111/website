@@ -1,0 +1,60 @@
+<!-- {"title": "How to repair an STL file: fix holes, flipped faces and mesh errors", "seoTitle": "How to Repair an STL File Online (Free)", "date": "2026-12-20", "category": "3D printing", "summary": "Your slicer says the STL has errors? Here is how to find holes, flipped faces and broken triangles, repair the STL file online for free, and check it before printing.", "cover": "/assets/img/p3/ws-workshop.webp", "keywords": ["how to repair stl file", "repair stl online", "fix stl file", "stl errors", "non-manifold stl"]} -->
+<p>To repair an STL file, open it in a mesh repair tool, let it find the holes (open edges), flipped faces and broken triangles, and save a fixed copy. UrTeam's free <a href="/en/3d-tools/stl-repair/">STL repair tool</a> does this in your browser: drop the file, press “Repair automatically” and download the repaired STL. Nothing is uploaded and you do not need an account.</p>
+<p><strong>Key takeaways</strong></p>
+<ul>
+  <li>Most STL errors are holes, flipped (inverted) faces, and broken or overlapping triangles.</li>
+  <li>An automatic repair fixes most of them in seconds; large missing areas still need a person.</li>
+  <li>Check the units and the overall size after repairing, not only the mesh.</li>
+  <li>Keep the original file. If the shape needs real design changes, fix it in the source CAD file instead.</li>
+</ul>
+
+<h2>What does it mean when an STL file has errors?</h2>
+<p>An STL describes the surface of a model as thousands of small triangles. For a printer to know what is inside and what is outside, those triangles must form a closed, watertight shell, which is often called a “manifold” mesh. When the shell is broken, the slicer has to guess, and the result can be missing layers, walls that disappear or strange solid blocks.</p>
+<p>The most common STL errors are:</p>
+<ul>
+  <li><strong>Holes (open edges)</strong>: a few triangles are missing, so the surface is not closed. This often happens with 3D scans and with models exported from games or animation programs.</li>
+  <li><strong>Flipped faces</strong>: some triangles point inwards instead of outwards, so the slicer reads that area as inside-out.</li>
+  <li><strong>Broken or overlapping triangles</strong>: triangles with zero area, duplicates, or surfaces that cut through each other. These are a typical result of joining several bodies without merging them.</li>
+  <li><strong>Loose pieces</strong>: tiny floating fragments that are not attached to the main model.</li>
+</ul>
+
+<h2>How do I repair an STL file online?</h2>
+<ol>
+  <li><strong>Open the tool</strong>: go to the <a href="/en/3d-tools/stl-repair/">STL repair tool</a>. It also accepts OBJ and 3MF.</li>
+  <li><strong>Drop the file</strong>: the model is checked right away for holes, inverted faces, units, build size, thin areas, loose pieces and file weight.</li>
+  <li><strong>Repair</strong>: press “Repair automatically”. Holes are filled, flipped faces are turned the right way, and broken or overlapping triangles are cleaned up.</li>
+  <li><strong>Check again</strong>: look at the result in the viewer and read the check list once more. A clean check means no major mesh problems were found.</li>
+  <li><strong>Download</strong> the repaired STL and load it into your slicer.</li>
+</ol>
+<p>Everything runs inside your browser, so this works for parts under an NDA too.</p>
+
+<h2>Why is my STL still failing after the repair?</h2>
+<p>An automatic repair fixes the mesh, but some problems are about the design itself:</p>
+<ul>
+  <li><strong>Large missing areas</strong>: if a scan is missing a whole side, a filled patch will be flat and may not look right. The missing shape has to be modelled.</li>
+  <li><strong>Walls that are too thin</strong>: a wall thinner than the nozzle (often about 0.4 mm on FDM) may not print at all, even if the mesh is perfect.</li>
+  <li><strong>Wrong units</strong>: a model drawn in inches but read as millimetres comes out about 25 times too small. Check the size in mm after opening, and rescale if needed.</li>
+  <li><strong>Too large for the printer</strong>: if the model is bigger than the build plate, split it with the <a href="/en/3d-tools/stl-split/">STL split tool</a> before printing.</li>
+</ul>
+
+<h2>How can I avoid STL errors in the first place?</h2>
+<ul>
+  <li>Merge separate bodies into one solid before exporting, unless you want them as separate parts.</li>
+  <li>Export from the original CAD file at a sensible resolution. Too coarse loses detail; too fine makes a very heavy file.</li>
+  <li>For scans, close holes in the scanning software before exporting.</li>
+  <li>If you share the file with someone else, 3MF keeps parts separate and is usually smaller than STL.</li>
+</ul>
+
+<h2>Can UrTeam fix and print the model for me?</h2>
+<p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. Every file is reviewed by a person before printing: we point out holes, thin walls and areas that need supports, fix what can be fixed, and print the corrected model. Prices are based on the weight of material used. See the <a href="/en/3d-printing/">3D printing service</a> or get an <a href="/en/3d-printing/price/">instant quote</a>.</p>
+
+<section id="faq">
+<h2>FAQ</h2>
+<div class="acc">
+  <details open><summary>Is the online STL repair really free?</summary><div class="acc__body"><p>Yes. The STL repair tool is free and unlimited, with no sign-up. File size is limited only by your computer's memory.</p></div></details>
+  <details><summary>Will repairing change the shape of my model?</summary><div class="acc__body"><p>Only slightly, where it fills holes or removes broken triangles. The rest of the surface stays the same. Keep the original file in case you want to compare.</p></div></details>
+  <details><summary>What is a non-manifold STL?</summary><div class="acc__body"><p>A mesh that is not a single closed shell, for example because of holes, edges shared by more than two faces, or surfaces that cut through each other. Slicers cannot reliably tell inside from outside on such a mesh.</p></div></details>
+  <details><summary>Can I repair OBJ and 3MF files too?</summary><div class="acc__body"><p>Yes. The tool opens STL, OBJ and 3MF files, checks them and lets you download the repaired model.</p></div></details>
+  <details><summary>What if the automatic repair cannot fix everything?</summary><div class="acc__body"><p>Some damage, such as large missing areas or walls that are too thin, needs a person. Send the file with a print request and UrTeam will review it and fix it by hand where needed.</p></div></details>
+</div>
+</section>

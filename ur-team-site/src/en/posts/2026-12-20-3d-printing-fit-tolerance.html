@@ -1,0 +1,58 @@
+<!-- {"title": "3D printing fit tolerance: clearance for press fit, slide fit and running fit", "seoTitle": "3D Printing Tolerance: Press Fit and Slide Fit", "date": "2026-12-20", "category": "3D printing", "summary": "How much clearance do 3D printed parts need to fit together? Starting values for press, slide and running fits on FDM, SLA and SLS, and how to find your exact value.", "cover": "/assets/img/p3/ws-lattice-shoes.webp", "keywords": ["3d printing tolerance", "press fit tolerance", "3d print clearance", "slide fit 3d printing", "tolerance test stl"]} -->
+<p>For 3D printed parts that fit together, model the hole slightly larger than the shaft. As a starting point, use a diameter difference (hole minus shaft) of about 0.05–0.15 mm for a press fit, 0.2–0.3 mm for a slide fit and 0.3–0.5 mm for a running fit on FDM. SLA resin needs about half of that, and SLS nylon is similar to FDM. UrTeam's free <a href="/en/3d-tools/fit-tolerance/">fit tolerance calculator</a> gives the value for your process and makes a test piece so you can confirm it on your own printer.</p>
+<p><strong>Key takeaways</strong></p>
+<ul>
+  <li>Printed holes usually come out smaller than modelled, and pins slightly larger.</li>
+  <li>Decide which fit you need first: press (stays put), slide (moves by hand) or running (turns freely).</li>
+  <li>Know whether a value is a diameter difference or a per-side clearance; the per-side value is half.</li>
+  <li>Every printer and material is different, so one test print is the most reliable answer.</li>
+</ul>
+
+<h2>Why do 3D printed parts not fit?</h2>
+<p>On an FDM printer, the plastic squeezes out slightly wider than the line in the slicer, and holes are made of many short straight segments, so they end up smaller than drawn. Pins and shafts grow by the same amount. If you model a 5 mm pin and a 5 mm hole, they will almost never go together. Resin printers are more precise, but resin also shrinks and bleeds slightly as it cures. Clearance, a small planned gap, makes up for this.</p>
+
+<h2>What clearance should I use for each fit?</h2>
+<table>
+  <thead><tr><th>Fit</th><th>What it does</th><th>FDM (diameter difference)</th><th>SLA resin</th></tr></thead>
+  <tbody>
+    <tr><td>Press fit</td><td>Pushed in with force, stays in place</td><td>0.05–0.15 mm</td><td>about half of FDM</td></tr>
+    <tr><td>Slide fit</td><td>Slides by hand with light friction</td><td>0.2–0.3 mm</td><td>about half of FDM</td></tr>
+    <tr><td>Running fit</td><td>Turns or moves freely</td><td>0.3–0.5 mm</td><td>about half of FDM</td></tr>
+  </tbody>
+</table>
+<p>SLS nylon behaves roughly like FDM. These are starting points; the right number for your machine may be a little higher or lower.</p>
+
+<h2>Diameter difference or per-side clearance?</h2>
+<p>The diameter difference is the hole diameter minus the shaft diameter. The per-side clearance is half of that: the gap on one side of the shaft. If a guide says “0.2 mm clearance”, check which one it means. When you use an offset command in CAD, you usually enter the per-side value. The <a href="/en/3d-tools/fit-tolerance/">tolerance calculator</a> shows both so you do not mix them up.</p>
+
+<h2>How do I find the exact tolerance for my printer?</h2>
+<ol>
+  <li><strong>Open the calculator</strong> and choose the process (FDM, SLA or SLS), the fit and the shaft diameter.</li>
+  <li><strong>Make a test piece</strong>: press the button to get a tolerance test STL. It is one plate with seven holes that grow step by step, plus one pin at the reference diameter. The smallest hole is at the cut corner, and each hole diameter is written in the part names of the download.</li>
+  <li><strong>Print it</strong> with the same material, layer height and orientation as your real part.</li>
+  <li><strong>Test the pin</strong> in each hole and note which one gives the fit you want.</li>
+  <li><strong>Use that value</strong> in your design from now on, for that printer and material.</li>
+</ol>
+
+<h2>Other tips for parts that fit well</h2>
+<ul>
+  <li>Holes printed vertically (along the Z axis) are rounder than holes printed on their side.</li>
+  <li>A small chamfer at the start of a hole helps a pin go in straight and hides the first-layer squish.</li>
+  <li>For press fits in PLA, too little clearance can crack the part. Start loose and tighten.</li>
+  <li>Print-in-place hinges and moving parts usually need running-fit clearance or more.</li>
+  <li>If you are joining a split model with pins, use slide-fit values and add a drop of glue.</li>
+</ul>
+
+<h2>Can UrTeam check the fit before printing?</h2>
+<p>Yes. For prototypes, jigs, enclosures and other parts that fit together, UrTeam checks the clearance where they meet before printing and tells you if a change is needed. We run 62 FDM and SLA printers and price each job by material weight. See the <a href="/en/3d-printing/">3D printing service</a> or get an <a href="/en/3d-printing/price/">instant quote</a>.</p>
+
+<section id="faq">
+<h2>FAQ</h2>
+<div class="acc">
+  <details open><summary>What is a good press fit tolerance for 3D printing?</summary><div class="acc__body"><p>On FDM, start with a diameter difference of 0.05–0.15 mm. On SLA resin, use about half of that. Confirm it with a test print.</p></div></details>
+  <details><summary>What clearance do I need for a sliding fit?</summary><div class="acc__body"><p>About 0.2–0.3 mm diameter difference on FDM, or roughly half on resin. The part should move by hand with light friction.</p></div></details>
+  <details><summary>Why are my printed holes too small?</summary><div class="acc__body"><p>Extruded plastic is slightly wider than the toolpath and holes are made of straight segments, so they print smaller than modelled. Add clearance or enlarge the hole.</p></div></details>
+  <details><summary>Should I use the same tolerance for PLA and PETG?</summary><div class="acc__body"><p>Not always. Different materials shrink and flow differently. Print one test piece for each material you use.</p></div></details>
+  <details><summary>Is the tolerance test STL free?</summary><div class="acc__body"><p>Yes. The calculator and test piece are free, with no sign-up.</p></div></details>
+</div>
+</section>
