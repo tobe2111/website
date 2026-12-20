@@ -1,0 +1,33 @@
+<!-- {"title": "How to open a STEP file without CAD software (STP viewer online)", "seoTitle": "How to Open a STEP File Online, No CAD Needed", "date": "2026-12-20", "category": "3D printing", "summary": "Drop the .step or .stp file into a browser STEP viewer and it opens in seconds, no install or account. How to check size and parts, and turn it into an STL for printing.", "cover": "/assets/img/p3/ws-sla-clear-part.webp", "keywords": ["how to open step file", "open stp file", "step file viewer online", "open step file without cad", "step to stl"]} -->
+<p>To open a STEP file without CAD software, drag the .step or .stp file into a browser-based STEP viewer such as UrTeam's free <a href="/en/3d-viewer/step/">STEP viewer</a>. It opens in a few seconds with no install and no account, and the file stays on your computer. From the same screen you can check the size in mm, look at each part of an assembly, and convert it to STL for 3D printing.</p>
+<p><strong>Key takeaways</strong></p>
+<ul>
+  <li>STEP (.step, .stp) is a CAD exchange format. Free browser viewers can open it; you do not need SolidWorks or Fusion 360 just to look at it.</li>
+  <li>Opening takes three steps: open the viewer, drop the file, rotate and inspect.</li>
+  <li>Assemblies show a parts list, so you can hide or keep individual parts.</li>
+  <li>To print it, convert it to STL or 3MF. Keep the original STEP for any later design changes.</li>
+</ul>
+
+<h2>What is a STEP file?</h2>
+<p>STEP (ISO 10303, extensions .step and .stp) is the standard format CAD programs use to exchange models. It stores curved surfaces as exact mathematical shapes, which is why engineers send STEP files when they share a part with a supplier or another team. The catch is that the person receiving it often does not own CAD software, and most 3D printing slicers expect a mesh format such as STL or 3MF instead.</p>
+
+<h2>How do I open a STEP file online?</h2>
+<ol>
+  <li><strong>Open the viewer</strong>: go to the <a href="/en/3d-viewer/step/">STEP viewer</a>. The first time, the browser downloads a small reader (about 7 MB), so the first file takes a moment longer.</li>
+  <li><strong>Drop the file</strong>: drag the .step or .stp file onto the box, or click to choose it. IGES (.igs, .iges) files open the same way.</li>
+  <li><strong>Inspect it</strong>: rotate with the mouse, check the bounding size in mm, and use the parts list to show or hide parts of an assembly.</li>
+</ol>
+<p>Everything runs inside your browser. The file is not uploaded to a server, which matters when the part is under an NDA.</p>
+
+<h2>Why won't my STEP file open?</h2>
+<ul>
+  <li><strong>It is not really a STEP file</strong>: native files such as .sldprt (SolidWorks) or .f3d (Fusion 360) will not open. Export them as STEP from the original program first.</li>
+  <li><strong>It is very large</strong>: assemblies of tens of MB can take a minute or more on a slower computer. Wait for the progress bar before closing the tab.</li>
+  <li><strong>It was cut off in email</strong>: a file that was truncated during transfer cannot be read. Ask the sender to send it again, ideally as a ZIP.</li>
+</ul>
+
+<h2>How do I turn a STEP file into an STL for 3D printing?</h2>
+<p>Use the <a href="/en/3d-converter/step-to-stl/">STEP to STL converter</a>. Drop the file, keep the parts you want to print, and download the STL. Curved surfaces are split into fine triangles, so the shape stays the same, but design history and dimensions are not carried over. If you need a smaller file, convert to 3MF instead, which is compressed inside.</p>
+
+<h2>Can UrTeam print a STEP file directly?</h2>
+<p>Yes. You can send STEP, STL, OBJ, 3MF or IGES files with your request. Before printing, UrTeam reviews the model for thin walls, holes and areas that need supports, and tells you what to fix. Prices are based on material weight. See the <a href="/en/3d-printing/">3D printing service</a> page or get an <a href="/en/3d-printing/price/">instant quote</a>.</p>
