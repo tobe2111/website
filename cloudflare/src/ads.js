@@ -338,9 +338,9 @@ export async function saveReport(db, id, report, text) {
   const days = (Array.isArray(report && report.daily) ? report.daily : []).filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date))).slice(-62);
   for (let i = 0; i < days.length; i += 25) {
     const chunk = days.slice(i, i + 25), args = [];
-    for (const d of chunk) args.push(String(id), String(d.date), numOr0(d.cost), numOr0(d.profit));
-    await D.run(db, `INSERT INTO ads_history (customer_id, date, cost, profit) VALUES ${chunk.map(() => "(?,?,?,?)").join(",")}
-      ON CONFLICT(customer_id, date) DO UPDATE SET cost=excluded.cost, profit=excluded.profit`, ...args);
+    for (const d of chunk) args.push(String(id), String(d.date), numOr0(d.cost), numOr0(d.profit), numOr0(d.clk), numOr0(d.conv), numOr0(d.sales));
+    await D.run(db, `INSERT INTO ads_history (customer_id, date, cost, profit, clk, conv, sales) VALUES ${chunk.map(() => "(?,?,?,?,?,?,?)").join(",")}
+      ON CONFLICT(customer_id, date) DO UPDATE SET cost=excluded.cost, profit=excluded.profit, clk=excluded.clk, conv=excluded.conv, sales=excluded.sales`, ...args);
   }
   await shadowRun(db, String(id), report).catch((e) => console.error("ads shadow:", e && e.message));
   return carried;
@@ -426,8 +426,8 @@ export async function shadowSummary(db) {
 export const SCORE_MIN_DAYS = 7;
 const median = (xs) => { const a = xs.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : null; };
 async function windowStats(db, cid, since, until) {
-  const r = await D.first(db, "SELECT COUNT(*) AS n, SUM(cost) AS cost, SUM(profit) AS profit FROM ads_history WHERE customer_id=? AND date>=? AND date<=?", cid, since, until).catch(() => null);
-  return r && Number(r.n) ? { n: Number(r.n), cost: Number(r.cost) || 0, profit: Number(r.profit) || 0 } : null;
+  const r = await D.first(db, "SELECT COUNT(*) AS n, SUM(cost) AS cost, SUM(profit) AS profit, SUM(clk) AS clk, SUM(conv) AS conv, SUM(sales) AS sales FROM ads_history WHERE customer_id=? AND date>=? AND date<=?", cid, since, until).catch(() => null);
+  return r && Number(r.n) ? { n: Number(r.n), cost: Number(r.cost) || 0, profit: Number(r.profit) || 0, clk: Number(r.clk) || 0, conv: Number(r.conv) || 0, sales: Number(r.sales) || 0 } : null;
 }
 const shiftDay = (ymd, k) => new Date(Date.parse(ymd + "T00:00:00Z") + k * DAY).toISOString().slice(0, 10);
 export async function aiScorecard(db, client, today = kstToday()) {
@@ -440,6 +440,9 @@ export async function aiScorecard(db, client, today = kstToday()) {
   const bS = shiftDay(on, -days), bE = shiftDay(on, -1);           // 같은 길이로 맞춤
   const mine = [await windowStats(db, client.customer_id, bS, bE), await windowStats(db, client.customer_id, on, afterEnd)];
   if (!mine[0] || !mine[1] || mine[0].n < days * 0.8 || mine[1].n < days * 0.8) return { pending: true, days, reason: "비교할 자료가 모자람" };
+  // 매출을 모르는 계정(전환 추적 없음 · 금액 없음): '이익' = −광고비 라 줄이기만 해도 좋아 보임 → 이익으로 채점하지 않고
+  // 광고비 · 클릭 · 전환을 그대로 보여 줌. 전환이 충분히 잡히면 확실히 줄었는지(우연 아닌지) 봄
+  if (!(mine[0].sales > 0) && !(mine[1].sales > 0)) return { days, before: mine[0], after: mine[1], basis: "activity", warn: convDropped(mine[0].conv, mine[1].conv) };
   const change = (a, b) => (Math.abs(a.profit) > 0 ? (b.profit - a.profit) / Math.abs(a.profit) : null);
   const my = change(mine[0], mine[1]);
   const peers = [];
@@ -450,9 +453,23 @@ export async function aiScorecard(db, client, today = kstToday()) {
   const peer = peers.length >= 3 ? median(peers) : null;
   return { days, before: mine[0], after: mine[1], change: my, peer, peers: peers.length, adjusted: my != null && peer != null ? my - peer : null };
 }
+// 같은 길이 두 기간의 전환 수가 '확실히' 줄었나 (포아송: 차이 ÷ √합 이 −1.96 아래), 앞 기간 10건 이상 · 30% 넘게 줄었을 때만
+export const CONV_DROP_MIN = 10, CONV_DROP_RATIO = 0.7;
+export function convDropped(before, after) {
+  const b = Number(before) || 0, a = Number(after) || 0;
+  if (b < CONV_DROP_MIN || a >= b * CONV_DROP_RATIO) return false;
+  return (a - b) / Math.sqrt(a + b) < -1.96;
+}
 export function scorecardLine(s) {
   if (!s) return "";
   if (s.pending) return `AI 관리 성적표: 켠 지 ${s.days}일, ${SCORE_MIN_DAYS}일이 쌓이면 시작 전과 비교합니다${s.reason ? ` (${s.reason})` : ""}`;
+  if (s.basis === "activity") {
+    const per = (n) => Math.round(n / Math.max(1, s.days)).toLocaleString("ko-KR");
+    const one = (n) => (Math.round((n / Math.max(1, s.days)) * 10) / 10).toLocaleString("ko-KR");
+    return `${s.warn ? "⚠ " : ""}AI 관리 성적표 (켠 뒤 ${s.days}일 vs 그 전 ${s.days}일, 매출을 몰라 이익으로는 채점하지 않음): 하루 광고비 ${per(s.before.cost)}원 → ${per(s.after.cost)}원`
+      + ` · 클릭 ${per(s.before.clk)} → ${per(s.after.clk)} · 전환 ${one(s.before.conv)} → ${one(s.after.conv)}`
+      + (s.warn ? " · 전환이 우연이 아닌 만큼 줄었음, 줄이는 조치는 쉼 (원인을 확인해 주세요)" : "");
+  }
   const pct = (x) => `${x >= 0 ? "+" : ""}${Math.round(x * 100)}%`;
   const won = (n) => `${Math.round(n / Math.max(1, s.days)).toLocaleString("ko-KR")}원`;
   return `AI 관리 성적표 (켠 뒤 ${s.days}일 vs 그 전 ${s.days}일): 하루 이익 ${won(s.before.profit)} → ${won(s.after.profit)}`
@@ -1499,7 +1516,7 @@ export function increasePrereq(client, report, cap) {
 export const PROFIT_BRAKE_RATIO = 0.6;      // 최근 7일 하루 이익이 그 전 2주 평균의 60% 아래로
 export const PROFIT_BRAKE_MIN = 30000;      // … 그리고 한 주 이익이 3만원 넘게 줄었을 때만 (작은 계정의 흔들림으로 서지 않게)
 export async function autoBrake(db, client) {
-  const rows = await D.all(db, "SELECT date, cost, profit FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 23", client.customer_id).catch(() => []);
+  const rows = await D.all(db, "SELECT date, cost, profit, conv, sales FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 23", client.customer_id).catch(() => []);
   if (rows.length < 10) return "";
   const acts = await D.first(db, "SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id=? AND by_who='auto' AND applied=1 AND undone_at='' AND done_at > ?",
     client.customer_id, new Date(Date.now() - 14 * DAY).toISOString()).catch(() => null);
@@ -1512,6 +1529,13 @@ export async function autoBrake(db, client) {
     const pRecent = pAvg(rows.slice(2, 9)), pPrev = pAvg(rows.slice(9, 23));
     if (pPrev > 0 && pRecent < pPrev * PROFIT_BRAKE_RATIO && (pPrev - pRecent) * 7 >= PROFIT_BRAKE_MIN)
       return `이익 브레이크: 최근 7일 하루 이익(약 ${Math.round(pRecent).toLocaleString("ko-KR")}원)이 그 전 2주 평균(약 ${Math.round(pPrev).toLocaleString("ko-KR")}원)보다 ${Math.round((1 - pRecent / pPrev) * 100)}% 줄어 새 조치는 쉬고 역효과 난 조치만 되돌림, 원인을 확인해 주세요 (회복되면 다시 함)`;
+  }
+  // 전환 브레이크, 매출을 모르는 계정은 이익 브레이크가 못 섬('이익' = −광고비). 전환이 잡히면 최근 7일 vs 그 전 2주(같은 길이로 환산)를 봄
+  if (rows.length >= 23 && rows.every((r) => !(Number(r.sales) > 0))) {
+    const cSum = (xs) => xs.reduce((a, r) => a + (Number(r.conv) || 0), 0);
+    const cRecent = cSum(rows.slice(2, 9)), cPrev = cSum(rows.slice(9, 23)) / 2;
+    if (convDropped(cPrev, cRecent))
+      return `전환 브레이크: 최근 7일 전환(${Math.round(cRecent * 10) / 10}건)이 그 전 2주의 주 평균(${Math.round(cPrev * 10) / 10}건)보다 ${Math.round((1 - cRecent / cPrev) * 100)}% 줄어 새 조치는 쉬고 역효과 난 조치만 되돌림, 원인을 확인해 주세요 (회복되면 다시 함)`;
   }
   if (!(prev > 0) || recent <= prev * BRAKE_RATIO) return "";
   return `자동 브레이크: 최근 3일 하루 광고비(약 ${Math.round(recent).toLocaleString("ko-KR")}원)가 그 전 2주 평균보다 ${Math.round((recent / prev - 1) * 100)}% 늘어 오늘은 바꾸지 않음, 원인을 확인해 주세요 (정상으로 돌아오면 다시 함)`;

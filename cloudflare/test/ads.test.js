@@ -1818,7 +1818,8 @@ test("AI 관리 성적표: 켠 날 앞뒤 같은 길이 하루 이익 비교 · 
   const db = makeEnv().DB;
   await A.syncClients(db, [{ id: "80001", name: "AI" }, { id: "80002", name: "p1" }, { id: "80003", name: "p2" }, { id: "80004", name: "p3" }]);
   await D.run(db, "UPDATE ads_clients SET autopilot=1, autopilot_on_at='2026-11-01' WHERE customer_id='80001'");
-  const put = async (cid, from, n, profit) => { for (let i = 0; i < n; i++) await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit) VALUES (?,?,?,?)", cid, new Date(Date.parse(from + "T00:00:00Z") + i * 86400000).toISOString().slice(0, 10), 10000, profit); };
+  // 매출이 잡히는 계정(이익으로 채점), 매출 0 계정은 아래 '매출을 모르는 계정' 시험
+  const put = async (cid, from, n, profit) => { for (let i = 0; i < n; i++) await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit, sales) VALUES (?,?,?,?,?)", cid, new Date(Date.parse(from + "T00:00:00Z") + i * 86400000).toISOString().slice(0, 10), 10000, profit, 40000); };
   await put("80001", "2026-10-04", 28, 1000); await put("80001", "2026-11-01", 28, 1500);       // +50%
   for (const p of ["80002", "80003", "80004"]) { await put(p, "2026-10-04", 28, 1000); await put(p, "2026-11-01", 28, 1100); } // +10% (계절)
   const s = await A.aiScorecard(db, await A.getClient(db, "80001"), "2026-12-05");
@@ -1960,4 +1961,33 @@ test("세팅안 → 네이버에 만들기: 비즈채널 · 캠페인(꺼짐) ·
   assert.equal((await A.undoAction(env2, env.DB, c, row.id, un.o)).ok, true);
   assert.ok(un.calls.some((x) => x.m === "DELETE" && x.path === "/ncc/campaigns/cmp-new1"));
   await env.DB.prepare("DELETE FROM ads_actions WHERE customer_id='1001' AND op='setup_create'").run();
+});
+
+test("매출을 모르는 계정: 성적표는 이익 대신 광고비 · 클릭 · 전환, 전환이 확실히 줄면 경고 · 전환 브레이크", async () => {
+  const db = makeEnv().DB;
+  await A.syncClients(db, [{ id: "81001", name: "효율" }]);
+  await D.run(db, "UPDATE ads_clients SET autopilot=1, autopilot_on_at='2026-11-01' WHERE customer_id='81001'");
+  const put = async (from, n, cost, clk, conv) => { for (let i = 0; i < n; i++) await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit, clk, conv, sales) VALUES (?,?,?,?,?,?,0)", "81001", new Date(Date.parse(from + "T00:00:00Z") + i * 86400000).toISOString().slice(0, 10), cost, -cost, clk, conv); };
+  await put("2026-10-04", 28, 10000, 50, 1); await put("2026-11-01", 28, 6000, 30, 0.3);        // 광고비 40% 줄었는데 '이익'은 좋아 보이는 계정
+  const s = await A.aiScorecard(db, await A.getClient(db, "81001"), "2026-12-05");
+  assert.equal(s.basis, "activity");
+  assert.equal(s.warn, true);                                                                    // 전환 28 → 8.4 건
+  const line = A.scorecardLine(s);
+  assert.match(line, /이익으로는 채점하지 않음/); assert.match(line, /클릭 50 → 30/); assert.match(line, /전환이 우연이 아닌 만큼 줄었음/);
+  assert.doesNotMatch(line, /하루 이익/);
+  assert.equal(A.convDropped(28, 25), false);   // 조금 준 것은 아님
+  assert.equal(A.convDropped(6, 0), false);     // 앞 기간 전환이 너무 적으면 판단 안 함
+  assert.equal(A.convDropped(40, 10), true);
+});
+
+test("전환 브레이크: 매출을 모르는 계정에서 최근 7일 전환이 그 전 2주 주 평균보다 확실히 줄면 새 조치를 쉼", async () => {
+  const db = makeEnv().DB;
+  await A.syncClients(db, [{ id: "81002", name: "효율2" }]);
+  const c = await A.getClient(db, "81002");
+  const day = (i) => new Date(Date.parse("2026-12-06T00:00:00Z") - i * 86400000).toISOString().slice(0, 10);
+  for (let i = 0; i < 23; i++) await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit, clk, conv, sales) VALUES (?,?,?,?,?,?,0)", "81002", day(i), 10000, -10000, 40, i < 9 ? 0.3 : 2);
+  await D.run(db, "INSERT INTO ads_actions (customer_id, item_id, done_at, by_who, op, applied) VALUES ('81002','nkw-1',?, 'auto','bid_down',1)", new Date().toISOString());
+  assert.match(await A.autoBrake(db, c), /전환 브레이크/);
+  await D.run(db, "UPDATE ads_history SET conv=2 WHERE customer_id='81002'");
+  assert.equal(await A.autoBrake(db, c), "");
 });
