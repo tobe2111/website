@@ -3,22 +3,35 @@
 (() => {
   const d = document, root = d.querySelector("[data-mm]"); if (!root) return;
   const grid = root.querySelector("[data-mm-grid]"), msg = root.querySelector("[data-mm-msg]"), more = root.querySelector("[data-mm-more]");
-  const catBox = root.querySelector("[data-mm-cats]"), subBox = root.querySelector("[data-mm-subs]"), hint = root.querySelector("[data-mm-hint]"), form = root.querySelector("[data-mm-f]");
-  const SRC = { sf: "Sketchfab", tv: "Thingiverse" };
+  const tree = root.querySelector("[data-mm-tree]"), cur = root.querySelector("[data-mm-cur]"), crumb = root.querySelector("[data-mm-crumb]"), hint = root.querySelector("[data-mm-hint]"), form = root.querySelector("[data-mm-f]");
+  const sheet = root.querySelector("[data-mm-sheet]"), sL = root.querySelector("[data-mm-l]"), sR = root.querySelector("[data-mm-r]");
+  const SRC = { sf: "Sketchfab", tv: "Thingiverse", mk: "유어팀 작가" };
   const P = new URLSearchParams(location.search);
-  let q = (P.get("q") || "").slice(0, 60), cat = P.get("cat") || "", next = 0, busy = false, boss = false, CATS = null; const shown = new Set();
+  let q = (P.get("q") || "").slice(0, 60), cat = P.get("cat") || "", next = 0, busy = false, boss = false, CATS = null, tmp = ""; const shown = new Set();
   form.q.value = q;
-  const chip = (k, t, on) => { const b = d.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.v = k; b.setAttribute("aria-pressed", on ? "true" : "false"); return b; };
-  function drawCats() {
+  const btn = (k, t, attr, on) => { const b = d.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.v = k; if (attr) b.setAttribute(attr, on ? "true" : "false"); return b; };
+  const li = (...kids) => { const x = d.createElement("li"); x.append(...kids); return x; };
+  const label = () => { if (!cat) return "전체"; const [m] = cat.split("."), c = CATS && CATS.find((x) => x.k === m); if (!c) return "전체"; const s = c.subs.find((x) => x.k === cat); return s ? c.ko + " › " + s.ko : c.ko; };
+  function drawCats() { // PC: 왼쪽 목록(고른 큰 분류만 펼침) · 휴대폰: '분류' 단추 + 아래 창
     if (!CATS) return; const main = cat.split(".")[0];
-    catBox.replaceChildren(chip("", "전체", !cat), ...CATS.map((c) => chip(c.k, c.ko, c.k === main)));
-    const m = CATS.find((c) => c.k === main); subBox.hidden = !m;
-    if (m) subBox.replaceChildren(chip(m.k, m.ko + " 전체", cat === m.k), ...m.subs.map((s) => chip(s.k, s.ko, s.k === cat)));
+    const all = li(btn("", "전체")); if (!cat) all.className = "on";
+    tree.replaceChildren(all, ...CATS.map((c) => { const x = li(btn(c.k, c.ko)); if (c.k === main) { x.className = "on"; const u = d.createElement("ul");
+      u.append(li(btn(c.k, c.ko + " 전체", "aria-current", cat === c.k)), ...c.subs.map((s) => li(btn(s.k, s.ko, "aria-current", s.k === cat)))); x.append(u); } return x; }));
+    cur.textContent = label(); crumb.textContent = q ? `'${q}' 찾은 결과 · ${label()}` : label() === "전체" ? "전체 모델" : label();
   }
-  const pickCat = (e) => { const b = e.target.closest("button"); if (!b) return; cat = b.dataset.v; drawCats(); load(true); };
-  catBox.addEventListener("click", pickCat); subBox.addEventListener("click", pickCat);
-  form.addEventListener("submit", (e) => { e.preventDefault(); q = form.q.value.trim(); load(true); });
-  root.querySelectorAll("[data-mm-ex]").forEach((b) => b.addEventListener("click", () => { form.q.value = q = b.textContent; load(true); }));
+  function drawSheet() {
+    sL.replaceChildren(li(btn("", "전체", "aria-pressed", !tmp)), ...CATS.map((c) => li(btn(c.k, c.ko, "aria-pressed", c.k === tmp))));
+    const c = CATS.find((x) => x.k === tmp);
+    sR.replaceChildren(...(c ? [li(btn(c.k, c.ko + " 전체", "aria-current", cat === c.k)), ...c.subs.map((s) => li(btn(s.k, s.ko, "aria-current", s.k === cat)))] : [li(btn("", "모든 모델 보기", "aria-current", !cat))]));
+  }
+  const choose = (v) => { cat = v; drawCats(); load(true); };
+  tree.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) choose(b.dataset.v); });
+  root.querySelector("[data-mm-open]").addEventListener("click", () => { if (!CATS) return; tmp = cat.split(".")[0]; drawSheet(); sheet.showModal(); });
+  root.querySelector("[data-mm-close]").addEventListener("click", () => sheet.close());
+  sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); });
+  sL.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; tmp = b.dataset.v; drawSheet(); });
+  sR.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; sheet.close(); choose(b.dataset.v); root.scrollIntoView({ behavior: "smooth" }); });
+  form.addEventListener("submit", (e) => { e.preventDefault(); q = form.q.value.trim(); drawCats(); load(true); });
   more.addEventListener("click", () => load(false));
   fetch("/api/admin/models", { credentials: "same-origin" }).then((r) => { if (r.ok) { boss = true; grid.querySelectorAll(".mm-card").forEach(addHide); } }).catch(() => {});
   function addHide(li) { if (!boss || li.querySelector(".mm-hide")) return; const h = d.createElement("button"); h.type = "button"; h.className = "mm-hide"; h.textContent = "숨기기 (관리자)";
@@ -43,7 +56,7 @@
     const body = d.createElement("div"); body.className = "mm-card__b";
     const n = d.createElement("span"); n.className = "mm-card__n"; n.textContent = m.ko || m.name;
     const en = d.createElement("span"); en.className = "mm-card__m"; en.textContent = m.ko ? m.name : "";
-    const by = d.createElement("span"); by.className = "mm-card__m"; by.textContent = "작가 " + m.by + " · " + SRC[m.src];
+    const by = d.createElement("span"); by.className = "mm-card__m"; by.textContent = "작가 " + m.by + (m.src === "mk" ? "" : " · " + SRC[m.src]);
     const lic = d.createElement("span"); lic.className = "mm-lic"; lic.textContent = m.licKo;
     body.append(n); if (m.ko) body.append(en); body.append(by, lic); a.append(img, body); li.appendChild(a); addHide(li); return li;
   }
