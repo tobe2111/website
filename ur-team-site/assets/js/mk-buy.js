@@ -8,7 +8,7 @@
   const MSG = { fail: "결제를 마치지 못했어요. 다시 시도해 주세요.", payfail: "결제 승인에 실패했어요. 카드 한도 · 상태를 확인해 주세요.", unknown: "결제 결과를 확인하지 못했어요. 잠시 뒤 새로고침해 주세요.", mismatch: "주문 정보가 맞지 않아요. 다시 시도해 주세요." };
   async function bought(o) {
     const j = await fetch("/api/mk/order/" + o).then((r) => r.json()).catch(() => null);
-    if (!j || !j.ok) { box.replaceChildren(el("p", { class: "mm-note", text: "주문을 찾지 못했어요. 유어팀에 문의해 주세요." })); return; }
+    if (!j || !j.ok) { box.replaceChildren(el("p", { class: "mm-note", text: j && j.refunded ? "환불된 주문이에요. 파일 내려받기와 출력 의뢰는 닫혔습니다. 다시 사시려면 새로 결제해 주세요." : "주문을 찾지 못했어요. 유어팀에 문의해 주세요." })); return; }
     const [oid, tok] = o.split(".");
     const ok = el("div", { class: "mk-ok" }, [el("b", { text: "결제가 끝났어요. 파일을 내려받으세요." }), el("span", { class: "mm-note", text: `내려받기 ${j.left}번 남음 · ${new Date(j.until).toLocaleDateString("ko-KR")}까지. 이 주소를 즐겨찾기해 두면 다시 받을 수 있어요.` })]);
     for (const f of j.files) ok.append(el("a", { class: "btn btn--blue", href: `/api/mk/dl/${oid}/${tok}/${f.n}`, text: `${f.name} 내려받기` }));
