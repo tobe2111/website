@@ -2509,7 +2509,8 @@ async function toolGate(req, env, url) {
         }
         cursor = pg.list_complete ? null : pg.cursor;
       } while (cursor);
-      try { out.ven = await venRenewAll(env, now); } catch { out.ven = "error"; } // 출력소 입점 월 이용료 [ven]
+      try { out.ven = await venRenewAll(env, now); } catch { out.ven = "error"; }
+      try { out.mkpay = await mkPayRemind(env, now); } catch { out.mkpay = "error"; } // 작가 정산 알림 [mk] // 출력소 입점 월 이용료 [ven]
       try { out.ai3d = await ai3dRenewAll(env, now); } catch { out.ai3d = "error"; } // AI 3D 만들기 월 구독 [ai3d]
       try { out.rfq = await rfqCare(env, now); } catch { out.rfq = "error"; } // 견적 0건 마감 알림 · 고른 손님 후기 부탁
       return tgJ(out);
@@ -5110,6 +5111,21 @@ async function mkForMall(env, q, cat) { // 모델 몰(/api/models) 맨 앞에 �
   const words = String(q || "").toLowerCase().split(/\s+/).filter(Boolean), main = String(cat || "").split(".")[0];
   return (await mkList(kv, (x) => x.s === "on")).filter((x) => (!cat || x.c === cat || x.c === main || String(x.c).startsWith(main + ".")) && words.every((w) => String(x.n).toLowerCase().includes(w))).slice(0, 24).map(mkCard);
 }
+// 작가에게 문자 (판매 · 승인 · 거절 · 지급 · 환불). 번호가 없거나 문자 열쇠가 없으면 조용히 넘어간다
+async function mkTell(env, owner, msg) { try { const a = typeof owner === "object" ? owner : await tgLoad(env, String(owner || "")); if (!a || !a.mk || !a.mk.phone) return false;
+  return await smsSend(env, [a.mk.phone], `[유어팀 작가] ${msg}\n내 정산 · 모델: https://ur-team.com/3d-printing/creators/`, "유어팀 작가 알림"); } catch { return false; } }
+// 작가 계정 목록 (입점 신청한 사람 + 모델을 올린 사람)
+async function mkOwners(kv) { const ids = new Set((await mkList(kv)).map((x) => x.o)); let cursor;
+  do { const pg = await kv.list({ prefix: "mkc:", cursor }); for (const k of pg.keys) ids.add(k.name.slice(4)); cursor = pg.list_complete ? null : pg.cursor; } while (cursor); return [...ids]; }
+// 매달 정산 알림 (매일 정기 작업): 지난달 보낼 돈이 있는데 '지급 완료'가 안 된 작가를 모아 1일 · 10일에 사장님께 한 번씩
+async function mkPayRemind(env, now) { const kv = store(env); if (!kv) return "kv";
+  const k = new Date(now + 9 * 3600e3), day = k.getUTCDate(); k.setUTCDate(1); k.setUTCMonth(k.getUTCMonth() - 1); const mo = k.toISOString().slice(0, 7);
+  const tag = day >= 10 ? "b" : "a", key = `mk:rem:${mo}:${tag}`; if (await kv.get(key)) return "done";
+  const cfg = await mkCfg(env), due = []; for (const id of await mkOwners(kv)) { const a = await tgLoad(env, id); if (!a || !a.mk) continue;
+    const s = await mkSales(kv, mo, id); if (!mkHas(s) || await kv.get(`mkp:${mo}:${id}`)) continue; const st = mkSettle(s, cfg, a.mk.biz); if (st.pay > 0) due.push([a.mk.name, st.pay]); }
+  await kv.put(key, "1", { expirationTtl: 86400 * 60 }); if (!due.length) return "none";
+  await ownerAlert(env, `작가 정산 ${tag === "b" ? "(아직 안 보냄) " : ""}${mo} · ${due.length}명 · 합계 ${won0(due.reduce((t, x) => t + x[1], 0))}원 — ${due.slice(0, 5).map((x) => x[0] + " " + won0(x[1]) + "원").join(", ")}${due.length > 5 ? " 외" : ""}. 관리자 '작가 입점 · 모델 파일 판매'에서 보내고 '지급 완료'를 눌러 주세요.`).catch(() => {});
+  return due.length; }
 async function mkSales(kv, month, owner) { return (await kv.get(`mks:${month}:${owner}`, "json").catch(() => null)) || { gross: 0, n: 0, list: [] }; }
 // 정산: 판매액(환불 뺀 뒤) − 수수료 − 지난달 지급 뒤 환불분(adj, 작가 몫) − 원천징수. 지급 뒤 환불은 그다음 정산에서 뺀다
 function mkSettle(s, cfg, biz) { const fee = Math.round(s.gross * cfg.fee / 100), net = s.gross - fee, adj = s.adj || 0, base = net - adj, wh = biz ? 0 : Math.floor(Math.max(0, base) * cfg.wh / 100 / 10) * 10;
@@ -5163,6 +5179,7 @@ async function mkGate(req, env, url) {
     const s = await mkSales(kv, o.month, o.owner); s.gross += amt; s.n++; s.list.push({ o: oid, m: o.mid, a: amt, t: now }); await kv.put(`mks:${o.month}:${o.owner}`, JSON.stringify(s));
     const m = await mkGet(kv, o.mid); if (m) { m.sold = (m.sold || 0) + 1; await mkPutModel(kv, m); }
     await ownerAlert(env, `작가 모델 파일 판매 ${won0(amt)}원 · ${o.item} (작가 ${m ? m.by : ""}) · 손님 ${o.name}`).catch(() => {});
+    await mkTell(env, o.owner, `'${o.item}' 파일이 ${won0(amt)}원에 팔렸어요. 수수료를 뺀 금액은 다음 달 정산 때 보내 드립니다.`);
     return back("o=" + oid + "." + o.tok);
   }
   if (p.startsWith("/api/mk/order/")) { // 산 손님이 보는 주문 (내려받기 목록 · 출력 맡기기)
@@ -5263,15 +5280,20 @@ async function mkAdmin(req, env, url) {
   if (req.method === "PUT") {
     const b = await req.json().catch(() => ({}));
     if (b.op === "cfg") { const c = { fee: Math.min(50, Math.max(0, +b.fee || 10)), wh: Math.min(20, Math.max(0, +b.wh || 0)) }; await kv.put("mk:cfg", JSON.stringify(c)); return J({ ok: true }); }
-    if (b.op === "paid") { if (!/^\d{4}-\d{2}$/.test(b.month || "") || !b.owner) return J({ error: "bad" }); await kv.put(`mkp:${b.month}:${b.owner}`, JSON.stringify({ at: now, pay: +b.pay || 0 })); return J({ ok: true }); }
+    if (b.op === "paid") { if (!/^\d{4}-\d{2}$/.test(b.month || "") || !b.owner) return J({ error: "bad" }); await kv.put(`mkp:${b.month}:${b.owner}`, JSON.stringify({ at: now, pay: +b.pay || 0 }));
+      if (+b.pay > 0) await mkTell(env, b.owner, `${b.month} 정산 ${won0(+b.pay)}원을 등록하신 계좌로 보냈어요.`); return J({ ok: true }); }
     if (b.op === "creator") { const a = await tgLoad(env, String(b.owner || "")); if (!a || !a.mk) return J({ error: "bad" }); a.mk.status = b.on ? "ok" : "off"; await tgSave(env, a); return J({ ok: true }); }
     if (b.op === "refund") { const o = await kv.get("mko:" + String(b.oid || ""), "json");
       if (!o || !o.paid) return J({ ok: false, message: "주문을 찾지 못했습니다." }); if (o.refunded) return J({ ok: false, message: "이미 환불한 주문입니다." });
       if ((o.dl || 0) > 0 && b.force !== true) return J({ ok: false, warn: "dl", dl: o.dl, message: `손님이 이미 ${o.dl}번 내려받은 주문입니다.` });
-      const r = await mkRefund(env, kv, cfg, o, b.why); return J(r); }
+      const r = await mkRefund(env, kv, cfg, o, b.why);
+      if (r.ok) await mkTell(env, o.owner, `'${o.item}' 주문(${won0(o.amount)}원)이 손님 요청으로 환불됐어요. ${r.later ? r.later + " 정산에서 그만큼 뺍니다." : "이번 달 판매액에서 뺐어요."}`); return J(r); }
     const m = await mkGet(kv, String(b.id || "")); if (!m) return J({ error: "bad" });
     if (b.op === "approve") { m.status = "on"; m.okAt = now; m.rej = ""; } else if (b.op === "reject") { m.status = "rejected"; m.rej = String(b.why || "").slice(0, 300); } else if (b.op === "off") m.status = "off"; else return J({ error: "op" });
-    await mkPutModel(kv, m); return J({ ok: true });
+    await mkPutModel(kv, m);
+    if (b.op === "approve") await mkTell(env, m.o || m.owner, `'${m.name}' 모델이 승인되어 판매를 시작했어요.`);
+    else if (b.op === "reject") await mkTell(env, m.o || m.owner, `'${m.name}' 모델이 판매 승인되지 않았어요.${m.rej ? " 이유: " + m.rej.slice(0, 80) : ""} 고쳐서 다시 올릴 수 있어요.`);
+    return J({ ok: true });
   }
   const models = await mkList(kv), owners = [...new Set(models.map((x) => x.o))];
   const ck = []; let cursor; do { const pg = await kv.list({ prefix: "mkc:", cursor }); for (const k of pg.keys) ck.push(k.name.slice(4)); cursor = pg.list_complete ? null : pg.cursor; } while (cursor);
