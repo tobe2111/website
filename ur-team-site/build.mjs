@@ -782,11 +782,21 @@ const TOOL_SVC = {
   en: [["/en/3d-printing/", "3D printing service"], ["/en/3d-printing/price/", "3D printing price · instant quote"], ["/en/3d-printing/nylon/", "Nylon SLS · MJF"], ["/en/3d-printing/metal/", "Metal 3D printing"], ["/en/3d-printing/clear-resin/", "Clear resin"]],
 };
 // 3D프린팅 글 아래 도구 · 서비스 바로가기 (글 → 도구 · 모델 몰 · 작업 사례로 이어지게)
-function postTools(lang) {
-  const EN = lang === "en";
+// 글 ↔ 3D 모델 몰 분류 (worker 의 MM_POST 와 짝): 글에서 그 분류 모델 모음으로 바로 가게
+const POST_MODELS = {
+  "2026-12-20-dinosaur-3d-printing-models": ["/3d-printing/models/figure/dino/", "공룡 3D 모델 고르기"], "2026-12-20-3d-printed-planter-vase": ["/3d-printing/models/decor/planter/", "화분 · 화병 3D 모델 고르기"],
+  "2026-12-20-3d-printed-mood-lamp-models": ["/3d-printing/models/decor/lamp/", "무드등 3D 모델 고르기"], "2026-12-20-3d-printed-phone-stand": ["/3d-printing/models/tool/phone/", "휴대폰 거치대 3D 모델 고르기"],
+  "2026-12-20-cosplay-mask-helmet-3d-printing": ["/3d-printing/models/wear/", "코스프레 · 가면 3D 모델 고르기"], "2026-12-20-miniature-diorama-3d-printing": ["/3d-printing/models/figure/mini/", "미니어처 3D 모델 고르기"],
+  "2025-07-10-architecture-scale-model-3d-printing": ["/3d-printing/models/arch/", "건축 · 문화재 3D 모델 고르기"], "2025-06-27-terrain-model-3d-printing": ["/3d-printing/models/edu/map/", "지형 · 지도 3D 모델 고르기"],
+  "2025-11-17-3d-printed-mechanical-parts": ["/3d-printing/models/edu/gear/", "기어 · 기계 3D 모델 고르기"], "2026-01-28-3d-printed-jigs-and-fixtures": ["/3d-printing/models/tool/", "거치대 · 공구 3D 모델 고르기"],
+  "2026-12-08-toy-model-idea-prototype-3d-printing": ["/3d-printing/models/toy/", "장난감 3D 모델 고르기"], "2025-05-05-3d-printed-educational-teaching-aids": ["/3d-printing/models/edu/", "교육 · 과학 3D 모델 고르기"],
+  "2026-01-07-custom-trophy-plaque-3d-printing": ["/3d-printing/models/decor/sculpt/", "오브제 · 조각 3D 모델 고르기"], "2026-02-05-name-keychain-3d-maker": ["/3d-printing/models/toy/keychain/", "키링 3D 모델 고르기"],
+};
+function postTools(lang, slug) {
+  const EN = lang === "en", pm = !EN && POST_MODELS[slug];
   const tools = EN ? [["/en/3d-viewer/", "Free 3D viewer"], ["/en/3d-viewer/step/", "STEP viewer"], ["/en/3d-converter/step-to-stl/", "STEP to STL"], ["/en/3d-tools/print-weight/", "Print weight calculator"], ["/en/3d-tools/filament-calculator/", "Filament calculator"], ["/en/3d-converter/split-zip/", "STL compressor"]]
     : [["/3d-viewer/", "무료 3D 뷰어"], ["/3d-converter/", "3D 파일 변환기"], ["/3d-tools/print-weight/", "무게 · 견적 계산기"], ["/3d-tools/", "무료 3D 도구 모음"]];
-  return `<ul class="tl__links">${[...tools, ...TOOL_SVC[EN ? "en" : "ko"].slice(0, EN ? 2 : 4)].map(([u, n]) => `<li><a href="${u}">${n}</a></li>`).join("")}</ul>`;
+  return `<ul class="tl__links">${[...(pm ? [pm] : []), ...tools, ...TOOL_SVC[EN ? "en" : "ko"].slice(0, EN ? 2 : 4)].map(([u, n]) => `<li><a href="${u}">${n}</a></li>`).join("")}</ul>`;
 }
 function toolGuide(path, lang) {
   const p = path.replace(/^\/en/, "");
@@ -885,7 +895,7 @@ function renderPosts(lang) {
         <div class="post-card__img">${x.cover ? `<img src="${esc(x.cover)}" alt="" loading="lazy">` : ""}</div>
         <div class="post-card__tx"><span class="k">${esc(cat(x))} · <time datetime="${x.date}">${x.date.replace(/-/g, ".")}</time>${viewsTag(x, lang)}</span>
         <b>${esc(x.title)}</b></div>
-      </a>`).join("") + `\n    </div>${allLink}${SECTION(cat(p)) === "p3" ? postTools(lang) : ""}</div></section>`;
+      </a>`).join("") + `\n    </div>${allLink}${SECTION(cat(p)) === "p3" ? postTools(lang, p.slug) : ""}</div></section>`;
   };
   // 소제목에 번호표(id)를 달고 목차를 만든다. '참고한 자료'는 목차에서 뺀다
   const withToc = (html) => {
