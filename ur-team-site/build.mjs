@@ -894,8 +894,14 @@ function renderPosts(lang) {
     for (const [re, u, n, d] of P3T) if (re.test(key) && !seenU.has(n)) { seenU.add(n); pick.push([u, n, d]); }
     if (pick.length < 2) for (const t of [["/3d-tools/stl-check/", "STL 오류 검사", "파일에 구멍 · 뒤집힌 면이 있는지 바로 검사합니다"], ["/3d-tools/print-weight/", "3D프린팅 무게 계산기", "모델을 올리면 재료별 출력 무게를 계산합니다"]]) if (!seenU.has(t[1]) && pick.length < 2) { seenU.add(t[1]); pick.push(t); }
     return `<aside class="post__tools"><b>무료로 바로 해 보기</b><p>설치 · 회원가입 없이 브라우저에서 바로 쓰는 유어팀 무료 3D 도구입니다. 파일은 서버로 올라가지 않습니다.</p><ul>` +
-      pick.slice(0, 3).map(([u, n, d]) => `<li><a href="${u}"><b>${n}</b><span>${d}</span></a></li>`).join("") + `</ul><a class="post__tools-all" href="/3d-tools/">무료 3D 도구 모두 보기 →</a></aside>`;
+      pick.slice(0, 3).map(([u, n, d]) => `<li><a href="${u}"><b>${n}</b><span>${d}</span></a></li>`).join("") + `</ul><a class="post__tools-all" href="/3d-tools/">무료 3D 도구 모두 보기 →</a>` + p3mall(p) + `</aside>`;
   };
+  // 3D프린팅 글 끝: 출력할 파일이 없는 독자를 3D 모델 몰(분류 페이지)로 — 글 주제와 맞는 분류가 있으면 그 분류로
+  const P3M = [[/dino|공룡|fossil|화석/, "figure/dino", "공룡"], [/figure|피규어|miniature|미니어처/, "figure", "피규어"], [/planter|vase|화분|화병/, "decor/planter", "화분 · 화병"],
+    [/lamp|light|조명|무드등/, "decor/lamp", "조명 · 무드등"], [/stand|holder|거치대/, "tool/phone", "거치대"], [/cosplay|mask|helmet|코스프레|가면|헬멧/, "wear", "코스프레 소품"],
+    [/architecture|building|건축/, "arch", "건축 모형"], [/toy|game|장난감|보드게임/, "toy", "장난감"], [/\bcar\b|vehicle|자동차|탈것/, "vehicle", "탈것 모형"], [/edu|school|교육|수업/, "edu", "교육 · 과학"]];
+  const p3mall = (p) => { const key = (p.slug + " " + p.title).toLowerCase(), hit = P3M.find(([re]) => re.test(key));
+    return "<br>" + (hit ? `<a class="post__tools-all" href="/3d-printing/models/${hit[1]}/">출력할 ${hit[2]} 3D 모델 고르기 (3D 모델 몰) →</a>` : `<a class="post__tools-all" href="/3d-printing/models/">파일이 없다면: 출력할 3D 모델 고르기 (3D 모델 몰) →</a>`); };
   // 글 중간 상담 안내: 첫 요약 바로 뒤(없으면 두 번째 소제목 앞)에 한 줄 상자를 넣는다.
   // 같은 문구를 화면 아래 작은 띠로도 띄운다(site.js 가 일정 이상 읽으면 보여 주고, 글 끝 상담 칸이 보이면 숨긴다).
   // 화면을 가리는 팝업은 쓰지 않는다 — 구글이 휴대폰 첫 화면을 덮는 팝업을 검색 순위에서 불리하게 보기 때문.
