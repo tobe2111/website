@@ -814,8 +814,8 @@ function toolGuide(path, lang) {
         <b>${esc(x.title)}</b></div>
       </a>`).join("") + `\n    </div>` : "";
   // 영문 변환기는 서로 잇는 줄이 없어(들어오는 링크 0) 형식 변환 목록을 함께 둔다
-  const conv = EN ? `\n    <ul class="tl__links">` + ["step-to-stl", "3mf-to-stl", "obj-to-stl", "stl-to-obj", "stl-to-3mf", "stl-to-glb", "glb-to-stl", "obj-to-glb", "ply-to-stl"]
-    .filter((c) => `/3d-converter/${c}/` !== p).map((c) => `<li><a href="/en/3d-converter/${c}/">${c.toUpperCase().replace(/-TO-/, " to ")}</a></li>`).join("") + `</ul>` : "";
+  const conv = EN ? `\n    <ul class="tl__links">` + ["step-to-stl", "step-to-3mf", "iges-to-stl", "3mf-to-stl", "obj-to-stl", "glb-to-stl", "gltf-to-stl", "stl-to-obj", "stl-to-3mf", "stl-to-glb", "obj-to-glb", "ply-to-stl"]
+    .filter((c) => `/3d-converter/${c}/` !== p).map((c) => `<li><a href="/en/3d-converter/${c}/">${c.toUpperCase().replace(/-TO-/, " to ").replace("GLTF", "glTF")}</a></li>`).join("") + `</ul>` : "";
   return `<section class="sec sec--soft topicposts"><div class="wrap">
     <div class="topicposts__head"><div><p class="eyebrow">${EN ? "Guides" : "안내 글"}</p><h2 class="h3">${EN ? "Guides and next steps" : "이 도구와 함께 보면 좋은 글 · 서비스"}</h2></div></div>
     ${cards}
