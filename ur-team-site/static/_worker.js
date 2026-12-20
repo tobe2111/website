@@ -5017,7 +5017,7 @@ async function mmPage(req, env, url) {
 <p class="lead">${mmEsc(o.name)} · 작가 <a href="${mmEsc(o.byUrl || o.url)}" target="_blank" rel="noopener nofollow">${mmEsc(o.by)}</a> · <a href="${MM_LICURL[o.lic]}" target="_blank" rel="noopener license">${mmEsc(licKo)}</a></p>
 <div class="mm-one"><div class="mm-one__v">${viewer}</div><div class="mm-one__b">
 <p>이 3D 모델은 출력물 판매가 허락된 라이선스라 유어팀 3D프린팅에서 그대로 출력해 드릴 수 있습니다. 원하는 크기(cm) · 색 · 수량을 알려 주시면 파일을 확인하고 견적을 보내 드려요.</p>
-<div class="mm-dlg__btns"><a class="btn btn--blue btn--lg" href="/3d-printing/#quote" data-prefill="${mmEsc(pre)}">이 모델로 출력 견적 받기</a><a class="btn btn--ghost" href="${mmEsc(o.url)}" target="_blank" rel="noopener nofollow">원본 페이지 보기</a></div>
+<div class="mm-dlg__btns"><a class="btn btn--blue btn--lg" href="/3d-printing/#quote" data-prefill="${mmEsc(pre)}">이 모델로 출력 견적 받기</a><a class="btn btn--ghost" href="${mmEsc(o.url)}" target="_blank" rel="noopener nofollow">원본 페이지 보기</a><button class="btn btn--ghost" type="button" data-mm-share>공유하기</button></div>
 <dl class="spec"><div><dt>모델 이름</dt><dd>${mmEsc(o.name)}</dd></div><div><dt>만든 사람</dt><dd>${mmEsc(o.by)}</dd></div><div><dt>라이선스</dt><dd>${mmEsc(licKo)}</dd></div><div><dt>출력</dt><dd>유어팀 3D프린팅 (크기 · 소재 · 색은 견적 때 정함)</dd></div></dl>
 ${tagsKo.length ? `<p class="mm-tags">${tagsKo.map((t) => `<span class="mm-lic">${mmEsc(t)}</span>`).join(" ")}</p>` : ""}
 </div></div>
@@ -5025,7 +5025,7 @@ ${o.desc ? `<details class="mm-desc"><summary>작가 설명 (원문)</summary><p
 ${rel}
 ${geo.html}
 <p class="mm-note">공개 라이선스로 올라온 모델입니다. 저작권은 작가에게 있고, 출력물에는 라이선스 조건(작가 표시 등)을 지킵니다. 주문 전에 사람이 라이선스를 한 번 더 확인합니다. <a href="/3d-printing/models/">다른 모델 더 보기</a></p>
-</div></section>`;
+</div></section><script defer src="/assets/js/mm-share.js"></script>`;
   const ld = JSON.stringify([{ "@context": "https://schema.org", "@type": "3DModel", name: o.name, alternateName: ko || undefined, image: o.img || undefined, url: canon, license: MM_LICURL[o.lic], isBasedOn: o.url,
       author: { "@type": "Person", name: o.by, url: o.byUrl || undefined }, keywords: [ko && ko + " 3D프린팅", o.name + " 3D print", "유어팀 3D프린팅", ...tagsKo].filter(Boolean).join(", "),
       description: geo.def, inLanguage: "ko", genre: cat ? cat.ko : undefined, provider: { "@type": "Organization", "@id": base + "/#organization", name: "유어팀 UrTeam", url: base + "/3d-printing/" } },
@@ -5063,13 +5063,14 @@ ${imgs.length > 1 ? `<div class="mk-thumbs">${imgs.map((u, i) => `<button type="
 <div class="mm-one__b" data-mk="${mmEsc(m.id)}" data-price="${m.price}">
 <p class="mk-price"><b>${won0(m.price)}원</b> <span>모델 파일 (${m.files.length}개)</span></p>
 <div data-mk-box><p class="mm-note">결제 창을 준비하는 중…</p></div>
+<p><button class="btn btn--ghost" type="button" data-mm-share>공유하기</button></p>
 <dl class="spec"><div><dt>파일</dt><dd>${m.files.map((f) => mmEsc(f.name) + " (" + (f.size / 1048576).toFixed(1) + "MB)").join("<br>")}</dd></div><div><dt>쓰는 범위</dt><dd>${mmEsc(MK_LIC[m.lic])}</dd></div><div><dt>만든 사람</dt><dd>${mmEsc(m.by)}</dd></div><div><dt>출력</dt><dd>파일을 산 뒤 '유어팀에서 출력하기'로 바로 맡길 수 있어요 (파일을 다시 올리지 않아도 됩니다)</dd></div></dl>
 </div></div>
 ${m.desc ? `<div class="mk-desc"><h2 class="h3">작가 설명</h2><p>${mmEsc(m.desc)}</p></div>` : ""}
 ${rel}
 ${geo.html}
 <p class="mm-note">유어팀은 통신판매중개자로, 모델 파일의 판매자는 작가 ${mmEsc(m.by)}입니다. 디지털 파일은 내려받은 뒤에는 청약철회(환불)가 제한됩니다(전자상거래법 제17조). 내려받기 전에는 유어팀에 문의하면 환불해 드립니다. <a href="/3d-printing/creators/">3D 모델 작가 입점 안내</a></p>
-</div></section><script defer src="/assets/js/mk-buy.js"></script>`;
+</div></section><script defer src="/assets/js/mk-buy.js"></script><script defer src="/assets/js/mm-share.js"></script>`;
   const ld = JSON.stringify([{ "@context": "https://schema.org", "@type": "Product", name: m.name, description: (m.desc || desc).slice(0, 500), image: imgs.map((u) => base + u), url: canon, category: "3D 프린팅 모델 파일", brand: { "@type": "Brand", name: m.by },
       offers: { "@type": "Offer", price: m.price, priceCurrency: "KRW", availability: "https://schema.org/InStock", url: canon, seller: { "@type": "Person", name: m.by } }, keywords: [m.name + " 3D 모델", m.name + " STL", m.name + " 3D프린팅", "유어팀 3D프린팅"].join(", "), isRelatedTo: { "@type": "Service", name: m.name + " 3D프린팅 출력", provider: { "@type": "Organization", "@id": base + "/#organization", name: "유어팀 UrTeam" } } },
     geo.faq,
