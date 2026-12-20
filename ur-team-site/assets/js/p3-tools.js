@@ -1904,7 +1904,9 @@
   let pdlg = null, cbar = null; const QCART = [];
   const lineOf = async (r, qty) => {
     let file = null; try { const on = chosen(); if (on.length) file = await pack3mf(on); } catch (er) {}
-    return { r, qty, name: baseName, file, fname: safe(baseName) + ".3mf", cfid: qcache.id || "" };
+    const r1 = (v) => Math.round((+v || 0) * 10) / 10; // 견적서의 '출력 전 파일 점검'에 쓸 모양 정보 (이 모델을 담을 때의 값)
+    const geo = info ? { s: info.size.map(r1), v: r1(info.vol / 1000), g: r1(info.est), open: Math.round(info.open || 0) } : null;
+    return { r, qty, name: baseName, file, fname: safe(baseName) + ".3mf", cfid: qcache.id || "", geo };
   };
   const cartSum = (xs) => { const sh = xs.reduce((m, x) => Math.max(m, x.r.own ? x.r.ship || 0 : 0), 0); return xs.reduce((t, x) => t + (x.r.own ? x.r.prod ?? x.r.krw : x.r.krw || 0), 0) + sh; };
   function cartDraw() {
@@ -1946,7 +1948,7 @@
           if (!all.length) { msg.textContent = "담긴 모델이 없어요."; btn.disabled = false; return; }
           const fd = new FormData(fm); fd.set("page", location.pathname); fd.set("ab", AB); abHit("lead");
           fd.set("lines", JSON.stringify(all.map((l) => ({ item: `${l.name} · ${l.r.label} (${l.r.how})`, qty: l.qty, krw: l.r.own ? l.r.prod ?? l.r.krw : l.r.krw, kind: l.r.own ? "own" : "jlc",
-            fid: l.r.own ? "" : l.r.fid || "", mat: l.r.o ? l.r.o.mat || "" : "", color: l.r.o ? l.r.o.color || "" : "", fast: !!l.r.fast, cfid: l.cfid }))));
+            fid: l.r.own ? "" : l.r.fid || "", mat: l.r.o ? l.r.o.mat || "" : "", color: l.r.o ? l.r.o.color || "" : "", fast: !!l.r.fast, cfid: l.cfid, geo: l.geo }))));
           all.forEach((l, k) => { if (l.file) fd.set(k ? "file" + k : "file", l.file, l.fname); });
           const j = await (await fetch("/api/p3/instant", { method: "POST", body: fd })).json();
           if (j.ok && j.url) { window.gtag && gtag("event", q ? "p3_quote_doc" : "p3_pay_start", { value: cartSum(all), currency: "KRW", qab: AB }); if (!q) abHit("pay"); QCART.length = 0; location.href = j.url; return; }
