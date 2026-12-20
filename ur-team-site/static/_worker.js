@@ -376,6 +376,17 @@ async function admin(req, env, url) {
     const U = (await kv.get("jlc:usd", "json")) || {}; cfg.jlcShop = Object.entries(U).filter(([k]) => k.startsWith("shop:")).reduce((t, [, v]) => t + v, 0); // 한눈에 JLC 외주 합계: 쇼핑몰 공장 주문분
     return J({ kv: true, cfg, fx: await fxRate(env, cfg), keys: !!(env.JLC_APP_ID && env.JLC_ACCESS_KEY && env.JLC_SECRET_KEY) });
   }
+  if (p === "/api/admin/tvcheck") { // Thingiverse 연결 확인 (사장님만): 응답 번호 · 앞부분 · 라이선스 표본. 열쇠 값은 내보내지 않는다
+    if (!owner) return QJ({ error: "owner" }, 403);
+    const tok = env.THINGIVERSE_TOKEN; if (!tok) return J({ token: false });
+    const H = { authorization: "Bearer " + String(tok).trim(), accept: "application/json", "user-agent": MM_UA }, out = { token: true, len: String(tok).length, trimmed: String(tok) !== String(tok).trim() };
+    const one = async (u) => { try { const r = await fetch(u, { headers: H, signal: AbortSignal.timeout(8000) }); const t = await r.text(); return { status: r.status, type: r.headers.get("content-type") || "", head: t.slice(0, 300), t }; } catch (e) { return { status: 0, err: String(e && e.message || e).slice(0, 200) }; } };
+    const s1 = await one("https://api.thingiverse.com/search/" + encodeURIComponent(url.searchParams.get("q") || "planter") + "/?type=things&per_page=10&page=1&sort=relevant");
+    let j = null; try { j = JSON.parse(s1.t || ""); } catch {} const hits = j ? (Array.isArray(j) ? j : j.hits || []) : [];
+    out.search = { status: s1.status, type: s1.type, err: s1.err, head: hits.length ? undefined : s1.head, hits: hits.length, total: j && j.total };
+    out.sample = await Promise.all(hits.slice(0, 6).map(async (h) => { const d = await one("https://api.thingiverse.com/things/" + h.id); let lic = ""; try { lic = JSON.parse(d.t).license || ""; } catch {} return { id: h.id, name: String(h.name || "").slice(0, 50), status: d.status, license: lic || h.license || "", ok: !!mmTvLic(lic || h.license) }; }));
+    return J(out);
+  }
   if (p === "/api/admin/qdigest") { // 즉시 견적 아침 요약 메일: GET = 설정 상태, POST = 지금 보내 보기 (어제 기록, 없으면 오늘 지금까지)
     if (req.method !== "POST") { const ac = alertCfg(env); return J({ alert: !!(ac.sms || ac.tg), mail: !!env.RESEND_API_KEY, to: mailTo(env) }); }
     return J(await quoteDigest(env, Date.now(), true));
@@ -4981,9 +4992,10 @@ async function mmSketchfab(q, c, page) {
 function mmTvLic(t) { t = String(t || "").toLowerCase();
   if (/non-?commercial|no ?deriv|\bnc\b|\bnd\b/.test(t)) return "";
   if (/public domain|cc0/.test(t)) return "cc0"; if (/share ?alike/.test(t)) return "by-sa"; if (/attribution/.test(t)) return "by"; return ""; }
+const MM_UA = "UrTeam-ModelMall/1.0 (+https://ur-team.com/3d-printing/models/)";
 async function mmThingiverse(env, kv, q, c, page) {
   const tok = env.THINGIVERSE_TOKEN; if (!tok) return { items: [], more: false, ok: false };
-  const H = { authorization: "Bearer " + tok, accept: "application/json" }, term = [q, c && c.tv].filter(Boolean).join(" ");
+  const H = { authorization: "Bearer " + String(tok).trim(), accept: "application/json", "user-agent": MM_UA }, term = [q, c && c.tv].filter(Boolean).join(" ");
   const u = "https://api.thingiverse.com/search/" + encodeURIComponent(term) + "/?type=things&per_page=24&page=" + (page + 1) + "&sort=" + (term ? "relevant" : "popular");
   const r = await fetch(u, { headers: H, signal: AbortSignal.timeout(8000) }).catch(() => null);
   const j = r && r.ok ? await r.json().catch(() => null) : null; if (!j) return { items: [], more: false, ok: false };
@@ -5048,7 +5060,7 @@ async function mmOne(env, id) {
       o = { id, src: "sf", uid: m[2], name: String(d.name || "").slice(0, 100), desc: String(d.description || "").slice(0, 1200), tags: (d.tags || []).map((t) => t.name || t).slice(0, 20), img: th ? th.url : "",
         by: d.user ? d.user.displayName || d.user.username : "", byUrl: d.user ? "https://sketchfab.com/" + encodeURIComponent(d.user.username) : "", url: "https://sketchfab.com/3d-models/" + m[2], lic, faces: d.faceCount || 0 }; }
   } else if (env.THINGIVERSE_TOKEN) {
-    const d = await fetch("https://api.thingiverse.com/things/" + m[2], { headers: { authorization: "Bearer " + env.THINGIVERSE_TOKEN, accept: "application/json" }, signal: AbortSignal.timeout(8000) }).then((r) => r.ok ? r.json() : null).catch(() => null);
+    const d = await fetch("https://api.thingiverse.com/things/" + m[2], { headers: { authorization: "Bearer " + String(env.THINGIVERSE_TOKEN).trim(), accept: "application/json", "user-agent": MM_UA }, signal: AbortSignal.timeout(8000) }).then((r) => r.ok ? r.json() : null).catch(() => null);
     const lic = d ? mmTvLic(d.license) : "";
     if (d && lic) { const im = d.default_image && (d.default_image.sizes || []).find((x) => x.type === "display" && x.size === "large");
       o = { id, src: "tv", uid: m[2], name: String(d.name || "").slice(0, 100), desc: String(d.description || "").replace(/<[^>]+>/g, " ").slice(0, 1200), tags: (d.tags || []).map((t) => t.name || t).slice(0, 20),
