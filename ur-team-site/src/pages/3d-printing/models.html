@@ -3,6 +3,7 @@
 .mm-hero{padding-bottom:12px}.mm-bar{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 10px}.mm-bar input{flex:1 1 240px;min-width:0;padding:12px 14px;border:1px solid var(--line-2);border-radius:12px;font:inherit}
 .mm-cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}.mm-cats button{border:1px solid var(--line-2);background:var(--bg);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink-2)}
 .mm-cats button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.mm-mk{background:var(--blue-50,#eef4ff);border:1px solid var(--blue-100,#d6e4ff);border-radius:16px;padding:16px;margin:0 0 22px}.mm-mk__h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}.mm-mk__h h2,.mm-pubh{font-size:18px;margin:0}.mm-mk__h a{font-size:14px;font-weight:700}.mm-mk__s{font-size:13px;color:var(--ink-2);margin:4px 0 12px}.mm-pubh{margin:0 0 12px}.mm-price{font-weight:800;color:var(--blue,#1d4ed8)}
 .mm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:16px;list-style:none;padding:0;margin:0}
 .mm-card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
 .mm-card a.mm-open{display:block;color:inherit;text-decoration:none}.mm-subs{display:flex;gap:6px;flex-wrap:wrap;margin:-8px 0 18px;padding:10px;background:var(--bg-2);border-radius:12px}.mm-subs[hidden]{display:none}.mm-subs button{border:1px solid var(--line-2);background:var(--bg);border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink-2)}.mm-subs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}.mm-ex{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--ink-2);margin-bottom:12px}.mm-ex button{border:0;background:none;color:var(--ink);text-decoration:underline;cursor:pointer;font:inherit;padding:2px}.mm-card img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--bg-2);display:block}
@@ -10,7 +11,7 @@
 .mm-card__m{font-size:13px;color:var(--ink-2)}.mm-lic{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--bg-2);color:var(--ink-2);width:max-content}
 .mm-hide{font-size:12px;margin:0 12px 10px;border:1px solid #d33;color:#d33;background:none;border-radius:8px;padding:4px 8px;cursor:pointer;width:max-content}
 @media (max-width:640px){.mm-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mm-card__b{padding:8px 9px 10px}.mm-card__n{font-size:14px}.mm-card__m,.mm-lic{font-size:11px}.mm-lic{white-space:normal}}
-.mm-more{display:flex;justify-content:center;margin:24px 0}.mm-note{font-size:13px;color:var(--ink-2)}
+.mm-more{display:flex;justify-content:center;margin:24px 0}.mm-more [hidden]{display:none}.mm-note{font-size:13px;color:var(--ink-2)}
 .mm-dlg{border:0;border-radius:16px;padding:0;width:min(920px,calc(100vw - 32px));max-height:calc(100vh - 32px)}.mm-dlg::backdrop{background:rgba(0,0,0,.55)}
 .mm-dlg__f{position:relative;aspect-ratio:16/10;background:#111}.mm-dlg__f iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .mm-dlg__b{padding:16px 18px 18px;display:grid;gap:10px}.mm-dlg__x{position:absolute;right:8px;top:8px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.9);font-size:22px;cursor:pointer}
@@ -45,6 +46,10 @@
       <aside class="mm-side" aria-label="분류"><p class="mm-side__h">분류</p><ul class="mm-tree" data-mm-tree></ul></aside>
       <div class="mm-main">
         <div class="mm-top"><button class="mm-catbtn" type="button" data-mm-open aria-haspopup="dialog">분류: <b data-mm-cur>전체</b></button><p class="mm-crumb" data-mm-crumb>전체 모델</p></div>
+        <section class="mm-mk" data-mm-mk hidden aria-labelledby="mm-mk-h"><div class="mm-mk__h"><h2 id="mm-mk-h">유어팀 작가 모델</h2><a href="/3d-printing/creators/">작가로 판매하기 →</a></div>
+          <p class="mm-mk__s">작가에게 바로 사는 3D 프린팅 파일이에요. 산 뒤 유어팀에 출력까지 맡길 수 있어요.</p>
+          <ul class="mm-grid" data-mm-mkgrid></ul></section>
+        <h2 class="mm-pubh" data-mm-pubh hidden>공개 라이선스 모델</h2>
         <p class="mm-note" data-mm-msg role="status" aria-live="polite">모델을 불러오는 중…</p>
         <ul class="mm-grid" data-mm-grid></ul>
         <div class="mm-more"><button class="btn btn--ghost" type="button" data-mm-more hidden>더 보기</button></div>

@@ -2,7 +2,7 @@
 // 한글로 찾아도 서버가 영어 낱말로 바꿔 찾는다. 분류는 큰 분류 → 작은 분류 2단계.
 (() => {
   const d = document, root = d.querySelector("[data-mm]"); if (!root) return;
-  const grid = root.querySelector("[data-mm-grid]"), msg = root.querySelector("[data-mm-msg]"), more = root.querySelector("[data-mm-more]");
+  const grid = root.querySelector("[data-mm-grid]"), mkBox = root.querySelector("[data-mm-mk]"), mkGrid = root.querySelector("[data-mm-mkgrid]"), pubH = root.querySelector("[data-mm-pubh]"), msg = root.querySelector("[data-mm-msg]"), more = root.querySelector("[data-mm-more]");
   const tree = root.querySelector("[data-mm-tree]"), cur = root.querySelector("[data-mm-cur]"), crumb = root.querySelector("[data-mm-crumb]"), hint = root.querySelector("[data-mm-hint]"), form = root.querySelector("[data-mm-f]");
   const sheet = root.querySelector("[data-mm-sheet]"), sL = root.querySelector("[data-mm-l]"), sR = root.querySelector("[data-mm-r]");
   const P = new URLSearchParams(location.search);
@@ -36,16 +36,17 @@
   function addHide(li) { if (!boss || li.querySelector(".mm-hide")) return; const h = d.createElement("button"); h.type = "button"; h.className = "mm-hide"; h.textContent = "숨기기 (관리자)";
     h.addEventListener("click", async () => { if (!confirm("이 모델을 몰에서 숨길까요?")) return; const r = await fetch("/api/admin/models", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ uid: li.dataset.uid, hide: true }) }); if (r.ok) li.remove(); }); li.appendChild(h); }
   async function load(reset) {
-    if (busy) return; busy = true; if (reset) { next = 0; grid.replaceChildren(); shown.clear(); } more.hidden = true; msg.hidden = false; msg.textContent = "모델을 불러오는 중…"; hint.hidden = true;
+    if (busy) return; busy = true; if (reset) { next = 0; grid.replaceChildren(); mkGrid.replaceChildren(); mkBox.hidden = true; pubH.hidden = true; shown.clear(); } more.hidden = true; msg.hidden = false; msg.textContent = "모델을 불러오는 중…"; hint.hidden = true;
     const u = new URLSearchParams({ page: next }); if (q) u.set("q", q); if (cat) u.set("cat", cat);
     if (reset) try { const v = new URLSearchParams(); if (q) v.set("q", q); if (cat) v.set("cat", cat); history.replaceState(null, "", location.pathname + (v.toString() ? "?" + v : "") + "#mm"); } catch (e) {}
     const j = await fetch("/api/models?" + u).then((r) => r.json()).catch(() => null); busy = false;
     if (j && j.cats && !CATS) { CATS = j.cats; drawCats(); }
     if (!j || !j.ok) { msg.textContent = "모델을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요."; return; }
     if (j.q && reset) { hint.hidden = false; hint.textContent = `'${q}' → '${j.q}' 로 찾았어요`; }
-    for (const m of j.items) { if (shown.has(m.id)) continue; shown.add(m.id); grid.appendChild(card(m)); }
-    msg.hidden = grid.children.length > 0;
-    if (!grid.children.length) msg.textContent = j.noWord ? "그 낱말은 아직 모르는 말이에요. 비슷한 다른 말이나 영어로 찾아 보세요. (예: 공룡, 화분, 휴대폰 거치대)" : "조건에 맞는 모델이 없어요. 다른 말로 찾아 보세요.";
+    for (const m of j.items) { if (shown.has(m.id)) continue; shown.add(m.id); (m.src === "mk" ? mkGrid : grid).appendChild(card(m)); }
+    mkBox.hidden = !mkGrid.children.length; pubH.hidden = mkBox.hidden || !grid.children.length;
+    msg.hidden = grid.children.length + mkGrid.children.length > 0;
+    if (msg.hidden === false) msg.textContent = j.noWord ? "그 낱말은 아직 모르는 말이에요. 비슷한 다른 말이나 영어로 찾아 보세요. (예: 공룡, 화분, 휴대폰 거치대)" : "조건에 맞는 모델이 없어요. 다른 말로 찾아 보세요.";
     next = j.next; more.hidden = next == null;
   }
   function card(m) {
@@ -56,7 +57,7 @@
     const n = d.createElement("span"); n.className = "mm-card__n"; n.textContent = m.ko || m.name;
     const en = d.createElement("span"); en.className = "mm-card__m"; en.textContent = m.ko ? m.name : "";
     const by = d.createElement("span"); by.className = "mm-card__m"; by.textContent = "작가 " + m.by;
-    const lic = d.createElement("span"); lic.className = "mm-lic"; lic.textContent = m.licKo;
+    const lic = d.createElement("span"); lic.className = m.src === "mk" ? "mm-lic mm-price" : "mm-lic"; lic.textContent = m.licKo;
     body.append(n); if (m.ko) body.append(en); body.append(by, lic); a.append(img, body); li.appendChild(a); addHide(li); return li;
   }
   load(true);
