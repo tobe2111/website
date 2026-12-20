@@ -6,8 +6,11 @@
   const tree = root.querySelector("[data-mm-tree]"), cur = root.querySelector("[data-mm-cur]"), crumb = root.querySelector("[data-mm-crumb]"), hint = root.querySelector("[data-mm-hint]"), form = root.querySelector("[data-mm-f]");
   const sheet = root.querySelector("[data-mm-sheet]"), sL = root.querySelector("[data-mm-l]"), sR = root.querySelector("[data-mm-r]");
   const P = new URLSearchParams(location.search);
-  let q = (P.get("q") || "").slice(0, 60), cat = P.get("cat") || "", next = 0, busy = false, boss = false, CATS = null, tmp = ""; const shown = new Set();
+  let q = (P.get("q") || "").slice(0, 60), cat = root.dataset.mmInit || P.get("cat") || "", next = 0, busy = false, boss = false, CATS = null, tmp = ""; const shown = new Set();
   form.q.value = q;
+  const pop = root.querySelector("[data-mm-pop]"); // 인기 검색어 (손님들이 많이 찾은 말)
+  if (pop) fetch("/api/models/popular").then((r) => r.json()).then((j) => { if (!j || !j.list || !j.list.length) return; const b = d.createElement("b"); b.textContent = "많이 찾는 말";
+    pop.replaceChildren(b, ...j.list.map((w) => { const x = d.createElement("button"); x.type = "button"; x.textContent = w; x.addEventListener("click", () => { form.q.value = w; q = w; cat = ""; drawCats(); load(true); }); return x; })); pop.hidden = false; }).catch(() => {});
   const btn = (k, t, attr, on) => { const b = d.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.v = k; if (attr) b.setAttribute(attr, on ? "true" : "false"); return b; };
   const li = (...kids) => { const x = d.createElement("li"); x.append(...kids); return x; };
   const label = () => { if (!cat) return "전체"; const [m] = cat.split("."), c = CATS && CATS.find((x) => x.k === m); if (!c) return "전체"; const s = c.subs.find((x) => x.k === cat); return s ? c.ko + " › " + s.ko : c.ko; };
@@ -38,7 +41,7 @@
   async function load(reset) {
     if (busy) return; busy = true; if (reset) { next = 0; grid.replaceChildren(); mkGrid.replaceChildren(); mkBox.hidden = true; pubH.hidden = true; shown.clear(); } more.hidden = true; msg.hidden = false; msg.textContent = "모델을 불러오는 중…"; hint.hidden = true;
     const u = new URLSearchParams({ page: next }); if (q) u.set("q", q); if (cat) u.set("cat", cat);
-    if (reset) try { const v = new URLSearchParams(); if (q) v.set("q", q); if (cat) v.set("cat", cat); history.replaceState(null, "", location.pathname + (v.toString() ? "?" + v : "") + "#mm"); } catch (e) {}
+    if (reset) try { const v = new URLSearchParams(); if (q) v.set("q", q); if (cat) v.set("cat", cat); v.delete("cat"); history.replaceState(null, "", "/3d-printing/models/" + (cat ? cat.replace(".", "/") + "/" : "") + (v.toString() ? "?" + v : "")); if (CATS) d.title = (cat ? label().split(" › ").pop() + " 3D 모델 · STL 3D프린팅 출력" : "3D 모델 출력 몰") + " | 유어팀"; } catch (e) {}
     const j = await fetch("/api/models?" + u).then((r) => r.json()).catch(() => null); busy = false;
     if (j && j.cats && !CATS) { CATS = j.cats; drawCats(); }
     if (!j || !j.ok) { msg.textContent = "모델을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요."; return; }
