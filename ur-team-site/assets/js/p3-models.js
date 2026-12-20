@@ -5,7 +5,6 @@
   const grid = root.querySelector("[data-mm-grid]"), msg = root.querySelector("[data-mm-msg]"), more = root.querySelector("[data-mm-more]");
   const tree = root.querySelector("[data-mm-tree]"), cur = root.querySelector("[data-mm-cur]"), crumb = root.querySelector("[data-mm-crumb]"), hint = root.querySelector("[data-mm-hint]"), form = root.querySelector("[data-mm-f]");
   const sheet = root.querySelector("[data-mm-sheet]"), sL = root.querySelector("[data-mm-l]"), sR = root.querySelector("[data-mm-r]");
-  const SRC = { sf: "Sketchfab", tv: "Thingiverse", mk: "유어팀 작가" };
   const P = new URLSearchParams(location.search);
   let q = (P.get("q") || "").slice(0, 60), cat = P.get("cat") || "", next = 0, busy = false, boss = false, CATS = null, tmp = ""; const shown = new Set();
   form.q.value = q;
@@ -56,7 +55,7 @@
     const body = d.createElement("div"); body.className = "mm-card__b";
     const n = d.createElement("span"); n.className = "mm-card__n"; n.textContent = m.ko || m.name;
     const en = d.createElement("span"); en.className = "mm-card__m"; en.textContent = m.ko ? m.name : "";
-    const by = d.createElement("span"); by.className = "mm-card__m"; by.textContent = "작가 " + m.by + (m.src === "mk" ? "" : " · " + SRC[m.src]);
+    const by = d.createElement("span"); by.className = "mm-card__m"; by.textContent = "작가 " + m.by;
     const lic = d.createElement("span"); lic.className = "mm-lic"; lic.textContent = m.licKo;
     body.append(n); if (m.ko) body.append(en); body.append(by, lic); a.append(img, body); li.appendChild(a); addHide(li); return li;
   }
