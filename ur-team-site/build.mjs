@@ -1146,12 +1146,14 @@ function priceOf(p) {
   if (!sec) return "";
   return clip(htmlToText(sec.replace(/<a\b[^>]*class="btn[^"]*"[\s\S]*?<\/a>/g, "")).replace(/^#+ /gm, "").replace(/^- /gm, "").replace(/\s*\|\s*$/gm, "").replace(/\n+/g, " · ").replace(/( · )+/g, " · "), 900);
 }
+// 3D 모델 몰의 큰 분류 (분류 페이지는 워커가 만든다: _worker.js MM_CATS 와 같은 주소 · 이름)
+const MM_LLMS = [["figure", "피규어"], ["animal", "동물"], ["decor", "인테리어"], ["home", "생활 · 수납"], ["toy", "장난감 · 게임"], ["edu", "교육 · 과학"], ["arch", "건축 · 문화재"], ["vehicle", "탈것 모형"], ["wear", "코스프레 · 장신구"], ["tool", "거치대 · 공구"]];
 function llmsSection(lang, level, full = false) {
   const t = T(lang), l = L[lang], o = site.org || {}, P = LANGS[lang].prefix, h = "#".repeat(level - 1);
   const { all, top, mk, tools, blog, hubs, etc } = grouped(lang);
   if (!all.length) return "";
   const name = (p) => (p.post ? p.post.title : shortName(p.meta, lang));
-  const link = (p) => `- [${name(p)}](${p.canonical})${p.post ? ` (${p.post.date})` : ""}: ${p.meta.description}`;
+  const link = (p) => `- [${name(p)}](${p.canonical})${p.post ? ` (${p.post.date})` : ""}: ${p.meta.description}` + (p.path === "/3d-printing/models/" && lang === "ko" ? "\n  - 분류별 모음: " + MM_LLMS.map(([k, n]) => `[${n} 3D 모델](${BASE}/3d-printing/models/${k}/)`).join(", ") : "");
   // 자주 묻는 질문: 페이지의 질문 구역에서 앞의 몇 개만 (전문에는 페이지 본문이 통째로 들어간다)
   const faqs = (p, n) => faqOf(p.main).slice(0, n).map(({ q, a }) => `  - Q. ${q}\n    A. ${clip(a, 320)}`);
   const svc = (p, nFaq) => {
