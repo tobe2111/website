@@ -4947,14 +4947,22 @@ function mmKo2En(q) { // '공룡피규어' → 'dinosaur figure'. 한 글자 낱
   }
   return [...new Set(out)].join(" ");
 }
-function mmEn2Ko(name) { // 'Dragon Head Sculpture' → '드래곤 머리 조각'. 아는 낱말이 하나도 없으면 빈 문자열
-  const w = String(name || "").toLowerCase().replace(/[^a-z0-9 -]/g, " ").split(/\s+/).filter(Boolean), out = []; let hit = 0;
+// 영어 → 한글 이름: 마지막 낱말(무엇인지)을 알고, 낱말의 절반 넘게 알 때만 옮긴다. 일부만 옮기면 뜻이 틀어진다(sea lion → 사자, fighting ring → 반지, flower pot → 꽃).
+// 뜻이 없는 말(3d · print · model · stl · free · 크기 숫자)은 빼고 세고, 'A of B' 는 'B A' 로 옮긴다. 모르는 낱말은 빼고, 조건이 안 맞으면 빈 문자열 → 화면은 영어 이름만.
+const MM_E2K_MORE = "바다사자:sea lion|화분:flower pot|화분:plant pot|화분:pot|꽃병:flower vase|콘크리트:concrete|육각:hexagon|육각:hexagonal|야외:outdoor|암탉:hen|수탉:rooster|카피바라:capybara|하마:hippopotamus|코뿔소:rhinoceros|새끼 고양이:kitten|부적:talisman|저먼 셰퍼드:german shepherd|골든 리트리버:golden retriever|프렌치 불도그:french bulldog|도미:red snapper|꽃사슴:sika deer|다육 화분:succulent planter|계단식:tiered|간단한:simple|쥐:rat|귀여운 고양이:cute kitten|검은 고양이:black cat".split("|").map((x) => x.split(":"));
+for (const [k, e] of MM_E2K_MORE) MM_E2K.set(e, k);
+const MM_NOISE = /^(3d|3dprint|3dprints|print|prints|printing|printable|printed|printready|model|models|stl|obj|3mf|free|for|the|a|an|and|version|file|files|ready|to|by|in|on|new|v\d+)$/;
+function mmEn2Ko(name, strict) { // 'Dragon Head Sculpture' → '드래곤 머리 조각'
+  const raw = String(name || "").toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/[^a-z0-9 -]/g, " ").replace(/-/g, " ");
+  const of = raw.split(/\s+of\s+/); if (of.length === 2) { const A = mmEn2Ko(of[0], 1), B = mmEn2Ko(of[1], 1); return A && B ? B + " " + A : ""; } else if (of.length > 2) return "";
+  const w = raw.split(/\s+/).filter((x) => x && !MM_NOISE.test(x) && !/^\d+(x\d+)*(mm|cm)?$/.test(x)), out = []; let unk = 0;
+  if (!w.length) return "";
   for (let i = 0; i < w.length; i++) {
-    const two = w[i] + " " + (w[i + 1] || ""); if (MM_E2K.has(two)) { out.push(MM_E2K.get(two)); hit++; i++; continue; }
+    const two = w[i] + " " + (w[i + 1] || ""); if (MM_E2K.has(two)) { out.push(MM_E2K.get(two)); i++; continue; }
     const one = MM_E2K.get(w[i]) || MM_E2K.get(w[i].replace(/es$/, "")) || MM_E2K.get(w[i].replace(/s$/, ""));
-    if (one) { out.push(one); hit++; } else if (/^\d+$/.test(w[i])) out.push(w[i]);
+    if (one) out.push(one); else if (strict || i === w.length - 1) return ""; else unk++;
   }
-  return hit ? [...new Set(out)].join(" ") : "";
+  return unk * 2 > w.length || !out.length ? "" : [...new Set(out)].join(" ");
 }
 const MM_BLOCK = /porsche|ferrari|lamborghini|bmw|mercedes|\baudi\b|toyota|honda|nissan|hyundai|\bkia\b|tesla|\bford\b|chevrolet|bugatti|mclaren|bentley|rolls ?royce|jeep|volkswagen|\bvw\b|subaru|mazda|lexus|pokemon|pok[eé]mon|pikachu|nintendo|\bmario\b|zelda|\bsonic\b|disney|pixar|marvel|avengers|spider-?man|iron ?man|batman|superman|\bdc\b|star ?wars|mandalorian|yoda|darth|stormtrooper|\blegos?\b|transformers|gundam|naruto|one ?piece|dragon ?ball|goku|sailor|evangelion|harry ?potter|hogwarts|minecraft|fortnite|overwatch|league of legends|valorant|genshin|warhammer|\bhalo\b|master ?chief|call of duty|kirby|hello ?kitty|sanrio|totoro|ghibli|shrek|\bminions?\b|simpsons|spongebob|barbie|hot ?wheels|nike|adidas|\bapple ?(logo|watch|airpods?)\b|iphone|samsung|coca|mcdonald|starbucks|gucci|louis|chanel|rolex|f1\b|formula ?1|nfl|nba|fifa|olympic|godzilla|jurassic|\baliens?\b|predator|terminator|\btron\b|the matrix|witcher|cyberpunk|elden|dark ?souls|metroid|skyrim|fallout|\bdoom\b|resident evil|final fantasy|kingdom hearts|\bpersona\b|digimon|yu-?gi-?oh|bandai|hasbro|mattel|funko|labubu|popmart|kakao|line friends|pororo|pengsoo|kpop|\bbts\b|blackpink|gun\b|rifle|pistol|weapon|firearm|ar-?15|ak-?47|glock|nsfw|nude|sexy|fan ?art|fan-?made|fanmade|\bnier\b|automata|\b2b\b|helluva|hazbin|anime|manga|waifu|hentai|ecchi|lewd|bikini|lingerie|\bboobs?\b|honkai|hololive|vtuber|jujutsu|demon slayer|kimetsu|attack on titan|chainsaw ?man|my hero academia|spy ?x ?family|frieren|bleach|jojo|undertale|five nights|\bfnaf\b|among us|hollow knight|cuphead|deadpool|wolverine|x-?men|\bjoker\b|harley quinn|\bvenom\b|groot|thanos|\bhulk\b|\bthor\b|captain america|\bstitch\b|\belsa\b|mickey|winnie|\bpooh\b|toy story|bluey|paw patrol|peppa|garfield|snoopy|peanuts|\btmnt\b|ninja turtles|power rangers|ultraman|kamen rider|my little pony|roblox|pac-?man|chibi|\bsquid game\b|stranger things|arcane|\bjinx\b|\bsanrio\b|kuromi|cinnamoroll|pochacco|my melody|\bgrogu\b|baby yoda|\bjordan\b|air ?jordan|\bpuma\b|supreme|under ?armou?r|new ?balance|\bnba\b|rick and morty|\bmorty\b|plumbus|michael myers|freddy krueger|jason voorhees|ghostface|chucky|pennywise|\bloki\b|king crimson|metallica|ac ?\/ ?dc|nirvana|daft punk|boykisser|\bmeme\b|steam ?deck|playstation|\bps5\b|\bxbox\b|gameboy|game ?boy|lego|ikea/i;
 // Sketchfab: 3D 프린트용 태그(작가가 직접 단 것) + 움직이는 모델(애니메이션) 제외 + 판매 가능 라이선스 3가지
@@ -5043,8 +5051,11 @@ async function modelMall(req, env, url) {
 
 // 사이트맵용 목록: 몰에서 보여 준 모델(최근 5000개)을 한 열쇠에 모은다. 새 모델이 있을 때만 다시 쓴다
 async function mmIndex(kv, items) {
-  const cur = JSON.parse(await kv.get("mm:idx") || "[]"), have = new Set(cur.map((x) => x[0])), add = items.filter((m) => m.src !== "mk" && !have.has(m.id)).map((m) => [m.id, Date.now()]);
-  if (add.length) await kv.put("mm:idx", JSON.stringify(cur.concat(add).slice(-5000)));
+  // 모델 사이트맵 목록: [번호, 처음 본 때, 대표 사진] — 사진은 사이트맵의 image 태그(구글 이미지)에 쓴다. 옛 줄은 다시 보일 때 사진을 채운다
+  const cur = JSON.parse(await kv.get("mm:idx") || "[]"), at = new Map(cur.map((x, i) => [x[0], i])); let ch = 0;
+  for (const m of items) { if (m.src === "mk") continue; const img = /^https:\/\//.test(m.img || "") ? m.img : "", i = at.get(m.id);
+    if (i === undefined) { at.set(m.id, cur.length); cur.push(img ? [m.id, Date.now(), img] : [m.id, Date.now()]); ch++; } else if (img && cur[i][2] !== img) { cur[i][2] = img; ch++; } }
+  if (ch) await kv.put("mm:idx", JSON.stringify(cur.slice(-5000)));
 }
 // 모델 한 개의 정보 (두 사이트에서 직접 다시 확인: 라이선스 · 내려받기 · 금지 낱말 · 숨김). 하루 기억
 async function mmOne(env, id) {
@@ -5351,10 +5362,15 @@ async function mmPopular(env) { const kv = store(env), hide = kv ? new Set(JSON.
   for (const w of MM_POP_DEF) if (top.length < 6 && !top.includes(w)) top.push(w); return top; }
 async function mmSitemap(env) {
   const kv = store(env), list = kv ? JSON.parse(await kv.get("mm:idx") || "[]") : [];
-  if (kv) for (const x of await mkList(kv, (x) => x.s === "on").catch(() => [])) list.unshift(["mk-" + x.id, x.t || Date.now()]);
+  if (kv) { // 사진이 아직 없는 옛 줄: 한 번에 20개씩 채우고, 모델을 못 찾으면 사이트맵에서 뺀다(없는 페이지를 알리지 않게). 모델 정보(1일 캐시 · 없으면 원래 사이트)에서 대표 사진을 채운다
+    const miss = list.filter((x) => !x[2] && (!x[3] || Date.now() - x[3] > 7 * 86400e3)).slice(0, 20); // 못 찾은 것(x[3] = 시각)은 7일 뒤 다시
+    if (miss.length) { await Promise.all(miss.map(async (x) => { const o = await mmOne(env, x[0]).catch(() => null); if (o && /^https:\/\//.test(o.img || "")) { x[2] = o.img; x.length = 3; } else x[3] = Date.now(); }));
+      await kv.put("mm:idx", JSON.stringify(list)).catch(() => {}); } }
+  if (kv) for (const x of await mkList(kv, (x) => x.s === "on").catch(() => [])) list.unshift(["mk-" + x.id, x.t || Date.now(), x.i ? "https://ur-team.com/api/mk/img/" + x.i : ""]);
+  const xe = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const cats = MM_CATLIST.flatMap((c) => [c.k, ...c.subs.map((s) => s.k)]).map((k) => `<url><loc>https://ur-team.com${mmCatPath(k)}</loc><changefreq>daily</changefreq></url>`).join("\n");
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` + cats + "\n" +
-    list.map(([id, t]) => `<url><loc>https://ur-team.com/3d-printing/model/${id}/</loc><lastmod>${new Date(t).toISOString().slice(0, 10)}</lastmod></url>`).join("\n") + `\n</urlset>\n`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n` + cats + "\n" +
+    list.filter((x) => !x[3] || x[2]).map(([id, t, img]) => `<url><loc>https://ur-team.com/3d-printing/model/${id}/</loc><lastmod>${new Date(t).toISOString().slice(0, 10)}</lastmod>${img ? `<image:image><image:loc>${xe(img)}</image:loc></image:image>` : ""}</url>`).join("\n") + `\n</urlset>\n`;
   return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
 }
 
