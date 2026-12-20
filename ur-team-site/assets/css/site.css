@@ -1417,6 +1417,8 @@ a.prod:hover b { color: var(--accent); }
 .post__cta > p { display: flex; flex-wrap: wrap; gap: 10px; }
 .post__cta .btn--ghost { border-color: rgba(255, 255, 255, .5); color: #fff; }
 .post__cta .btn--ghost:hover { background: #fff; color: var(--ink); }
+.sp-cta .btn--ghost { border-color: rgba(255, 255, 255, .55); color: #fff; }
+.sp-cta .btn--ghost:hover { background: #fff; color: var(--ink); border-color: #fff; }
 .post__share { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 24px; font-size: 14px; color: var(--muted); }
 .post__share span { margin-right: 4px; }
 .post__share .btn { min-height: 38px; padding: 0 14px; font-size: 14px; }
@@ -2009,6 +2011,7 @@ a.prod:hover b { color: var(--accent); }
 .p3-sl__axes { position: absolute; left: 14px; bottom: 12px; width: 56px; height: 56px; fill: none; stroke-width: 2.5; stroke-linecap: round; pointer-events: none; }
 .p3-sl__axes text { fill: #4a525d; stroke: none; font-size: 10px; font-weight: 600; }
 .p3-sl__hint, .p3-sl__load { position: absolute; right: 14px; bottom: 12px; font-size: 12px; color: #5c6570; pointer-events: none; }
+.p3-sl__hint { color: #2b323b; background: rgba(255, 255, 255, .86); padding: 3px 8px; border-radius: 6px; }
 .p3-sl__load { right: auto; left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); font-size: 13px; }
 .p3-sl.is-ready .p3-sl__load { display: none; }
 .p3-sl__panel { padding: 14px 16px 16px; background: #262c34; border-left: 1px solid #343b45; }
