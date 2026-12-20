@@ -1,0 +1,102 @@
+// 상태 바뀜 시험: 계정 상태(마진 앎 · 모름 · 기준선 있음/없음) × 리포트 종류(전환 없음 · 매출 · 문의)를 모두 조합해
+// 자동 운영 8가지 일을 돌려 보고, 어느 조합에서도 '조용히 통째로 멈춤'이 없는지 본다.
+// 12-07~19 투모로우에서 실제로 난 멈춤(제외 키워드 10일 · 새 키워드 0개 · 전환이 잡힌 날 8가지 모두 멈춤)은
+// 모두 '상태가 바뀌는 순간'이나 '평범하지 않은 상태'에서 났다. 새 쉼 조건을 넣으면 아래 목록에 이름을 붙여야 이 시험이 통과한다.
+// 실행: node --experimental-sqlite --test cloudflare/test/ads-states.test.js
+import { test, before } from "node:test";
+import assert from "node:assert/strict";
+import { makeEnv } from "./shim.js";
+import { ensureSchema } from "../src/schema.js";
+import * as D from "../src/db.js";
+import * as A from "../src/ads.js";
+
+let env, envKeys;
+const MONDAY = "2026-12-21";                        // 월요일에만 하는 일(새 문구 · 예산)도 돌게
+const okFetch = async (u, init) => ({ ok: true, status: 200, json: async () => (init && init.method === "GET" ? [] : []) });
+before(async () => {
+  env = makeEnv();
+  await ensureSchema(env.DB);
+  envKeys = { ...env, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" };
+});
+const run = async (c, task) => {
+  await env.DB.prepare("DELETE FROM ads_limits WHERE k LIKE 'autoday:%'").run();
+  return A.autopilotRun(envKeys, env.DB, c, task, { fetchImpl: okFetch }, MONDAY);
+};
+const EFF_BASE = JSON.stringify({ mode: "efficiency", roas: 0, ctr: 2, cvr: 0, cpa: 0, cpc: 500, since: "2026-11-01", until: "2026-11-28", at: "2026-11-29" });
+const PROFIT_BASE = JSON.stringify({ mode: "profit", roas: 300, ctr: 2, cvr: 2, cpa: 20000, cpc: 500, since: "2026-11-01", until: "2026-11-28", at: "2026-11-29" });
+const CLIENT_STATES = {
+  "마진 확인함": { margin_confirmed: 1, margin_unknown: 0, baseline: "" },
+  "마진 모름 · 기준선 없음": { margin_confirmed: 0, margin_unknown: 1, baseline: "" },
+  "마진 모름 · 클릭 기준선": { margin_confirmed: 0, margin_unknown: 1, baseline: EFF_BASE },
+  "마진 모름 · 매출 기준선": { margin_confirmed: 0, margin_unknown: 1, baseline: PROFIT_BASE },
+  "마진 확인 전 (아무것도 안 고름)": { margin_confirmed: 0, margin_unknown: 0, baseline: "" },
+};
+const REPORT_KINDS = {
+  "전환 없음": { mode: "efficiency" },
+  "매출 있음": { mode: "profit" },
+  "문의 기준": { mode: "leads" },
+};
+// 일을 통째로 쉬게 하는 이유 중 허용되는 것: 예정된 쉼, 할 일이 없음, 사람이 할 일이 이름 붙은 것(마진율 확인 필요)
+const ALLOWED_TASK_SKIP = /월요일에만|오늘 이미 했음|마진율 확인 필요|리포트 없음|꺼져 있음|흑자일 때만|이번 주에 이미 바꿈|일 뒤 다시/;
+const MARGIN_GATE = /마진율|기준선/;
+
+let n = 0;
+for (const [sName, st] of Object.entries(CLIENT_STATES)) for (const [rName, rk] of Object.entries(REPORT_KINDS)) {
+  test(`상태 조합: ${sName} × ${rName}`, async () => {
+    const id = String(7100 + n++);
+    await A.syncClients(env.DB, [{ id, name: `상태${id}` }]);
+    await D.run(env.DB, `UPDATE ads_clients SET enabled=1, autopilot=1, autopilot_plus=1, autopilot_on_at='2026-01-01', started_at='2026-01-01',
+      margin_confirmed=?, margin_unknown=?, baseline=? WHERE customer_id=?`, st.margin_confirmed, st.margin_unknown, st.baseline, id);
+    const settings = { step: 0.2, marginConfirmed: !!st.margin_confirmed, baselineRoas: st.baseline === PROFIT_BASE ? 300 : 0 };
+    const rep = { generatedAt: new Date().toISOString(), mode: rk.mode, settings, alerts: [],
+      items: [{ id: "nkw-s1", name: "키워드", adgroupId: "grp-s1", campaign: "c", cost: 30000, clk: 40, verdict: "판단 보류" }],
+      period: { since: "2026-11-23", until: "2026-12-20", days: 28 }, totals: {} };
+    await D.run(env.DB, `INSERT INTO ads_reports (customer_id, json, updated_at) VALUES (?,?,datetime('now'))
+      ON CONFLICT(customer_id) DO UPDATE SET json=excluded.json`, id, JSON.stringify(rep));
+    const c = await A.getClient(env.DB, id);
+    const out = {};
+    for (const task of A.AUTOPILOT_TASKS) {
+      const r = await run(c, task);
+      out[task] = r;
+      assert.ok(r && !r.error, `${task}: 오류 ${r && r.error}`);
+      if (typeof r.skipped === "string") assert.match(r.skipped, ALLOWED_TASK_SKIP, `${task}: 이름 없는 쉼 '${r.skipped}' (새 쉼 조건이면 ALLOWED_TASK_SKIP 에 분류)`);
+    }
+    // 마진을 몰라도 할 수 있는 일은 어떤 상태에서도 마진 · 기준선 때문에 쉬지 않음
+    for (const task of A.MARGIN_FREE_TASKS)
+      assert.doesNotMatch(String(out[task].skipped || ""), MARGIN_GATE, `${task} 가 마진 · 기준선 때문에 쉼`);
+    // 8가지가 모두 같은 이유로 쉬는 '통째 멈춤'은 없음
+    const all = A.AUTOPILOT_TASKS.map((t) => out[t].skipped).filter((x) => typeof x === "string");
+    assert.ok(!(all.length === A.AUTOPILOT_TASKS.length && new Set(all).size === 1), `8가지가 모두 '${all[0]}' 로 멈춤`);
+  });
+}
+
+test("상태 바뀜: 전환 없음(클릭 기준선) → 매출이 충분히 쌓이면 매출 기준선으로 바뀌고 입찰가도 다시 움직임", async () => {
+  const id = "7199";
+  await A.syncClients(env.DB, [{ id, name: "바뀜" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, autopilot_on_at='2026-01-01', margin_confirmed=0, margin_unknown=1, baseline=? WHERE customer_id=?", EFF_BASE, id);
+  const eff = { generatedAt: new Date().toISOString(), mode: "efficiency", settings: {}, alerts: [], items: [], period: { since: "2026-11-23", until: "2026-12-20", days: 28 },
+    totals: { cost: 300000, clk: 600, imp: 30000 } };
+  await A.saveReport(env.DB, id, eff, JSON.stringify(eff));
+  assert.equal(A.parseBaseline((await A.getClient(env.DB, id)).baseline).mode, "efficiency");
+  // 매출이 잡히기 시작 (충분히: 전환 20건 · ROAS 300%) → 기준선을 매출로 다시 잡음
+  const prof = { ...eff, mode: "profit", totals: { cost: 400000, sales: 1200000, real: 1200000, imp: 40000, clk: 800, conv: 20 } };
+  await A.saveReport(env.DB, id, prof, JSON.stringify(prof));
+  const b = A.parseBaseline((await A.getClient(env.DB, id)).baseline);
+  assert.equal(b.mode, "profit");
+  assert.equal(b.roas, 300);
+  // 그 기준선으로 판단한 다음 리포트에서는 입찰가도 '마진율 확인 필요'로 쉬지 않음
+  const next = { ...prof, settings: { baselineRoas: 300, marginConfirmed: false } };
+  await A.saveReport(env.DB, id, next, JSON.stringify(next));
+  const c = await A.getClient(env.DB, id);
+  assert.doesNotMatch(String((await run(c, "bids")).skipped || ""), MARGIN_GATE);
+  // 매출이 아직 적으면(전환 2건) 기준선을 바꾸지 않음, 그래도 마진이 필요 없는 일은 계속
+  const id2 = "7198";
+  await A.syncClients(env.DB, [{ id: id2, name: "바뀜2" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, autopilot_on_at='2026-01-01', margin_confirmed=0, margin_unknown=1, baseline=? WHERE customer_id=?", EFF_BASE, id2);
+  const few = { ...eff, mode: "profit", totals: { cost: 400000, sales: 100000, real: 100000, imp: 40000, clk: 800, conv: 2 } };
+  await A.saveReport(env.DB, id2, few, JSON.stringify(few));
+  const c2 = await A.getClient(env.DB, id2);
+  assert.equal(A.parseBaseline(c2.baseline).mode, "efficiency");
+  assert.match(String((await run(c2, "bids")).skipped || ""), /마진율 확인 필요/);
+  assert.doesNotMatch(String((await run(c2, "negatives")).skipped || ""), MARGIN_GATE);
+});

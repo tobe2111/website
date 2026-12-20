@@ -582,7 +582,10 @@ test("자동 운영이 쉬는 때: 마진 확인 전 · 시작 2주(손해 줄�
   const rep = { generatedAt: new Date().toISOString(), totals: {}, alerts: [], items: [], period: { since: "2026-11-01", until: "2026-11-29", days: 28 } };
   await A.saveReport(env.DB, "5040", rep, JSON.stringify(rep));
   let c = await A.getClient(env.DB, "5040");
-  assert.match((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped, /마진율 확인 전/);
+  assert.match((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped, /마진율 확인 필요/);
+  // 마진이 필요 없는 일(제외 키워드 · 지는 문구 끄기 · 되돌리기)은 마진 확인 전에도 함 (예전엔 8가지가 모두 멈췄음)
+  assert.doesNotMatch(String((await runAP(envKeys, env.DB, c, "negatives", {}, "2026-11-30")).skipped || ""), /마진율/);
+  assert.doesNotMatch(String((await runAP(envKeys, env.DB, c, "abtest", {}, "2026-11-30")).skipped || ""), /마진율/);
   // 자동 운영을 켠 지 2주 안에는 '손해 줄이기만', 입찰가 · 되돌리기는 돌고, 새 키워드 · 새 문구는 쉼 (켠 날부터 셈)
   await D.run(env.DB, "UPDATE ads_clients SET margin_confirmed=1, autopilot_plus=1, started_at='2026-01-01', autopilot_on_at='2026-11-25' WHERE customer_id='5040'");
   c = await A.getClient(env.DB, "5040");
@@ -917,11 +920,11 @@ test("마진율을 몰라요: 기준선(시작 전 성과)이 잡히면 자동 �
   assert.equal(A.clientOut(c).baselineRoas, 300);
   assert.equal(A.clientOut(c).marginUnknown, true);
   // 기준선이 막 잡힌 날의 리포트는 기본 마진으로 판단한 것, 그 리포트로는 움직이지 않음
-  assert.match(String((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped || ""), /기준선\(시작 전 성과\)으로 판단한 리포트가 아직 없음/);
+  assert.match(String((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped || ""), /마진율 확인 필요: 매출이 잡히는데/);
   // 다음 실행이 기준선으로 판단한 리포트를 올리면 시작
   const repB = { ...rep, settings: { baselineRoas: 300, marginConfirmed: false } };
   await A.saveReport(env.DB, "5095", repB, JSON.stringify(repB));
-  assert.doesNotMatch(String((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped || ""), /마진율 확인 전|기준선/);
+  assert.doesNotMatch(String((await runAP(envKeys, env.DB, c, "bids", {}, "2026-11-30")).skipped || ""), /마진율 확인|기준선/);
   // 다음 리포트가 와도 기준선은 그대로 (시작 전 성과로 고정)
   const rep2 = { ...rep, totals: { ...rep.totals, sales: 2000000, real: 2000000 } };
   await A.saveReport(env.DB, "5095", rep2, JSON.stringify(rep2));
