@@ -4957,7 +4957,7 @@ async function mmOne(env, id) {
 }
 const MM_ONE_CSS = ".mm-crumb{font-size:14px;color:var(--ink-2);margin-bottom:10px}.mm-crumb a{color:inherit}.mm-one{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;margin-top:20px}.mm-one__v{position:relative;aspect-ratio:4/3;background:#111;border-radius:14px;overflow:hidden}.mm-one__v iframe,.mm-one__v img{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain}.mm-one__b{display:grid;gap:14px;align-content:start}.mm-tags{display:flex;flex-wrap:wrap;gap:6px}.mm-desc{margin-top:18px}.mm-desc p{white-space:pre-line;color:var(--ink-2);font-size:14px}@media (max-width:760px){.mm-one{grid-template-columns:minmax(0,1fr)}}";
 const mmEsc = (t) => String(t || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const MM_SRC = { sf: "Sketchfab", tv: "Thingiverse" }, MM_LICURL = { cc0: "https://creativecommons.org/publicdomain/zero/1.0/", by: "https://creativecommons.org/licenses/by/4.0/", "by-sa": "https://creativecommons.org/licenses/by-sa/4.0/" };
+const MM_SRC = { sf: "공개 3D 모델", tv: "공개 3D 모델" }, MM_LICURL = { cc0: "https://creativecommons.org/publicdomain/zero/1.0/", by: "https://creativecommons.org/licenses/by/4.0/", "by-sa": "https://creativecommons.org/licenses/by-sa/4.0/" };
 // 모델 한 개 페이지 /3d-printing/model/<id>/ — 몰 페이지를 틀로 써서 제목 · 설명 · 본문 · 구조화 데이터를 이 모델 것으로 바꾼다
 // 모델 페이지 검색 노출(SEO) · AI 검색 답변(GEO) 공통 구역: 한 줄 정의 · 핵심 정보 · 추천 출력 방식 · 자주 묻는 질문(+FAQPage) · 관련 링크
 function mmGuessCat(words, key) {
@@ -5006,20 +5006,20 @@ async function mmPage(req, env, url) {
   const viewer = o.src === "sf" ? `<iframe title="${mmEsc(o.name)} 3D 미리보기" src="https://sketchfab.com/models/${mmEsc(o.uid)}/embed?ui_hint=0&ui_infos=0&ui_watermark_link=0" allow="autoplay; fullscreen; xr-spatial-tracking" loading="lazy"></iframe>`
     : `<img src="${mmEsc(o.img)}" alt="${mmEsc(name)} 3D 모델 사진" referrerpolicy="no-referrer">`;
   const cat = mmGuessCat([o.name, ...o.tags].join(" ")), geo = mmGeo({ name: ko || o.name, en: o.name, by: o.by, cat, licKo, sell: true, kind: "mall" });
-  const pre = `[모델 출력 몰] ${o.name} (작가 ${o.by}, ${src}, ${licKo}) ${o.url}`;
+  const pre = `[모델 출력 몰] ${o.name} (작가 ${o.by}, ${licKo}) ${o.url}`;
   const body = `<section class="sec mm-hero"><div class="wrap">
 <nav class="mm-crumb" aria-label="현재 위치"><a href="/3d-printing/">유어팀 3D프린팅</a> › <a href="/3d-printing/models/">3D 모델 출력 몰</a> › <span>${mmEsc(ko || o.name)}</span></nav>
 <h1 class="h1">${mmEsc(ko || o.name)} 3D프린팅 출력</h1>
-<p class="lead">${mmEsc(o.name)} · 작가 <a href="${mmEsc(o.byUrl || o.url)}" target="_blank" rel="noopener nofollow">${mmEsc(o.by)}</a> · <a href="${MM_LICURL[o.lic]}" target="_blank" rel="noopener license">${mmEsc(licKo)}</a> · ${src}</p>
+<p class="lead">${mmEsc(o.name)} · 작가 <a href="${mmEsc(o.byUrl || o.url)}" target="_blank" rel="noopener nofollow">${mmEsc(o.by)}</a> · <a href="${MM_LICURL[o.lic]}" target="_blank" rel="noopener license">${mmEsc(licKo)}</a></p>
 <div class="mm-one"><div class="mm-one__v">${viewer}</div><div class="mm-one__b">
 <p>이 3D 모델은 출력물 판매가 허락된 라이선스라 유어팀 3D프린팅에서 그대로 출력해 드릴 수 있습니다. 원하는 크기(cm) · 색 · 수량을 알려 주시면 파일을 확인하고 견적을 보내 드려요.</p>
-<div class="mm-dlg__btns"><a class="btn btn--blue btn--lg" href="/3d-printing/#quote" data-prefill="${mmEsc(pre)}">이 모델로 출력 견적 받기</a><a class="btn btn--ghost" href="${mmEsc(o.url)}" target="_blank" rel="noopener nofollow">${src} 에서 보기</a></div>
+<div class="mm-dlg__btns"><a class="btn btn--blue btn--lg" href="/3d-printing/#quote" data-prefill="${mmEsc(pre)}">이 모델로 출력 견적 받기</a><a class="btn btn--ghost" href="${mmEsc(o.url)}" target="_blank" rel="noopener nofollow">원본 페이지 보기</a></div>
 <dl class="spec"><div><dt>모델 이름</dt><dd>${mmEsc(o.name)}</dd></div><div><dt>만든 사람</dt><dd>${mmEsc(o.by)}</dd></div><div><dt>라이선스</dt><dd>${mmEsc(licKo)}</dd></div><div><dt>출력</dt><dd>유어팀 3D프린팅 (크기 · 소재 · 색은 견적 때 정함)</dd></div></dl>
 ${tagsKo.length ? `<p class="mm-tags">${tagsKo.map((t) => `<span class="mm-lic">${mmEsc(t)}</span>`).join(" ")}</p>` : ""}
 </div></div>
 ${o.desc ? `<details class="mm-desc"><summary>작가 설명 (원문)</summary><p>${mmEsc(o.desc)}</p></details>` : ""}
 ${geo.html}
-<p class="mm-note">모델 정보 · 미리보기는 ${src} 제공. 저작권은 작가에게 있고, 출력물에는 라이선스 조건(작가 표시 등)을 지킵니다. 주문 전에 사람이 라이선스를 한 번 더 확인합니다. <a href="/3d-printing/models/">다른 모델 더 보기</a></p>
+<p class="mm-note">공개 라이선스로 올라온 모델입니다. 저작권은 작가에게 있고, 출력물에는 라이선스 조건(작가 표시 등)을 지킵니다. 주문 전에 사람이 라이선스를 한 번 더 확인합니다. <a href="/3d-printing/models/">다른 모델 더 보기</a></p>
 </div></section>`;
   const ld = JSON.stringify([{ "@context": "https://schema.org", "@type": "3DModel", name: o.name, alternateName: ko || undefined, image: o.img || undefined, url: canon, license: MM_LICURL[o.lic], isBasedOn: o.url,
       author: { "@type": "Person", name: o.by, url: o.byUrl || undefined }, keywords: [ko && ko + " 3D프린팅", o.name + " 3D print", "유어팀 3D프린팅", ...tagsKo].filter(Boolean).join(", "),
