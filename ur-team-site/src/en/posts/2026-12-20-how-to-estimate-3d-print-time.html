@@ -1,0 +1,55 @@
+<!-- {"title": "How to estimate 3D print time before you slice (FDM and resin)", "seoTitle": "How to Estimate 3D Print Time (FDM and SLA)", "date": "2026-12-20", "category": "3D printing", "summary": "How long will a 3D print take? What decides print time on FDM and resin printers, how to estimate it from an STL in seconds, and how to make long prints faster.", "cover": "/assets/img/p3/ws-large-format-row.webp", "keywords": ["how to estimate 3d print time", "3d print time calculator", "how long does a 3d print take", "stl print time", "resin print time"]} -->
+<p>To estimate 3D print time without a slicer, open the model in a print time calculator. It uses the material that will actually be laid down (walls and infill) and the number of layers to give a range for standard FDM, high-speed FDM and SLA resin printers. UrTeam's free <a href="/en/3d-tools/print-time/">3D print time calculator</a> does this in your browser in a few seconds; for the exact figure, slice the model with your own settings.</p>
+<p><strong>Key takeaways</strong></p>
+<ul>
+  <li>FDM time depends mostly on how much material is extruded and how fast the printer can push it.</li>
+  <li>Resin (SLA) time depends almost only on height: every layer takes about the same time.</li>
+  <li>A quick estimate from volume and height is accurate to roughly ±30%.</li>
+  <li>Supports, speed and acceleration settings are only known to the slicer, so it gives the final number.</li>
+</ul>
+
+<h2>How long does a 3D print take?</h2>
+<p>Anything from 20 minutes for a small keychain to several days for a large, solid part. The same file can also take very different times on different machines, which is why a single number without context is not very useful. What matters is understanding which factors drive the time for your model and printer.</p>
+
+<h2>What decides FDM print time?</h2>
+<ul>
+  <li><strong>Material volume</strong>: the walls plus the infill. More walls or a higher infill percentage means more plastic and more time.</li>
+  <li><strong>Flow rate</strong>: how much plastic the printer can melt and extrude per second. High-speed printers can extrude several times more than older machines.</li>
+  <li><strong>Layer height</strong>: thinner layers look better but mean more layers, and each layer adds travel moves.</li>
+  <li><strong>Supports</strong>: overhangs need extra material that is printed and then removed.</li>
+</ul>
+<p>Roughly, FDM time = deposited material ÷ flow rate per second + travel time for each layer.</p>
+
+<h2>What decides resin print time?</h2>
+<p>A resin (SLA or MSLA) printer cures a whole layer at once, so time is about the number of layers × time per layer. With typical settings that is about 7–8 seconds per layer. A 100 mm tall model at 0.05 mm layers has 2,000 layers, or roughly four to four and a half hours, whether there is one part on the plate or twenty. That is why resin is often faster for many small parts, while a single tall part can be quicker on FDM.</p>
+
+<h2>How do I estimate print time from an STL?</h2>
+<ol>
+  <li><strong>Open the calculator</strong>: go to the <a href="/en/3d-tools/print-time/">3D print time calculator</a> and drop your STL or 3MF file.</li>
+  <li><strong>Check the size</strong>: make sure the dimensions in mm are what you expect. Wrong units change the estimate completely.</li>
+  <li><strong>Read the ranges</strong>: you get an estimate for standard FDM, high-speed FDM and SLA resin side by side.</li>
+  <li><strong>Compare options</strong>: if the FDM time is long and the part is short, resin may be faster, and the other way round.</li>
+</ol>
+<p>To see how much material the print uses, the <a href="/en/3d-tools/print-weight/">print weight calculator</a> gives the weight in grams from the same file.</p>
+
+<h2>How can I make a long print faster?</h2>
+<ul>
+  <li>Lower the infill. For display models, 10–15% is usually enough.</li>
+  <li>Use a thicker layer height for parts where surface finish is less important.</li>
+  <li>Orient the part to need fewer supports.</li>
+  <li>Split a very large model into pieces and print them on several printers at the same time.</li>
+</ul>
+
+<h2>Can UrTeam print it faster for me?</h2>
+<p>A print that would take days on one machine can run on several at once. UrTeam runs 62 FDM and SLA printers and most orders ship in 3–7 days. If you have a deadline, write the date in your request and we will tell you first whether it is possible. See the <a href="/en/3d-printing/">3D printing service</a> or get an <a href="/en/3d-printing/price/">instant quote</a>.</p>
+
+<section id="faq">
+<h2>FAQ</h2>
+<div class="acc">
+  <details open><summary><span class="l">Q1</span>How accurate is a 3D print time calculator?</summary><div class="acc__body"><p>An estimate from volume, surface area and height is roughly ±30%. The slicer, which knows your supports, speeds and acceleration, gives the most accurate time.</p></div></details>
+  <details><summary><span class="l">Q2</span>Why does my slicer show a different time than the printer?</summary><div class="acc__body"><p>Slicers often underestimate acceleration and cooling pauses, and printers may slow down for small layers. Differences of 10–20% are normal.</p></div></details>
+  <details><summary><span class="l">Q3</span>Is resin printing faster than FDM?</summary><div class="acc__body"><p>For short parts and for many copies on one plate, usually yes, because resin time depends on height, not on how many parts there are. For a single tall part, FDM is often faster.</p></div></details>
+  <details><summary><span class="l">Q4</span>Does infill affect print time a lot?</summary><div class="acc__body"><p>Yes, on FDM. Going from 15% to 50% infill can add a large share of the print time on solid-looking parts.</p></div></details>
+  <details><summary><span class="l">Q5</span>Is the print time calculator free?</summary><div class="acc__body"><p>Yes. It is free, needs no sign-up, and the file stays in your browser.</p></div></details>
+</div>
+</section>

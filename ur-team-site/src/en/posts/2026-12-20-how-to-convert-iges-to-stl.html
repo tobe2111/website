@@ -1,0 +1,53 @@
+<!-- {"title": "How to convert IGES to STL for 3D printing (IGS file to STL online)", "seoTitle": "How to Convert IGES to STL Online, Free", "date": "2026-12-20", "category": "3D printing", "summary": "Got an IGES or IGS file and need an STL for 3D printing? How to convert IGES to STL in your browser without CAD, fix common problems, and what to check before printing.", "cover": "/assets/img/p3/ws-lattice-shoes-2.webp", "keywords": ["how to convert iges to stl", "iges to stl", "igs to stl", "convert iges file", "iges to stl online"]} -->
+<p>To convert IGES to STL, drop the .iges or .igs file into a browser converter, check the parts and download the STL. UrTeam's free <a href="/en/3d-converter/iges-to-stl/">IGES to STL converter</a> needs no CAD software or account, and the file never leaves your computer. The STL can then go straight into your slicer or to a 3D printing service.</p>
+<p><strong>Key takeaways</strong></p>
+<ul>
+  <li>IGES is an older CAD exchange format; STL is the mesh format nearly every slicer accepts.</li>
+  <li>The conversion turns exact CAD surfaces into fine triangles; the shape stays the same.</li>
+  <li>IGES files often contain loose surfaces rather than closed solids, so check the result.</li>
+  <li>If you have a STEP version of the same part, it usually converts more cleanly.</li>
+</ul>
+
+<h2>What is an IGES file?</h2>
+<p>IGES (Initial Graphics Exchange Specification, extensions .iges and .igs) is one of the oldest formats for sending 3D CAD data between programs. Many suppliers, older CAD systems and archives still use it. Like STEP, it stores curves and surfaces mathematically. Unlike STEP, it often describes a part as a collection of separate surfaces rather than one closed solid, which is why IGES conversions sometimes need a little more checking.</p>
+
+<h2>How do I convert IGES to STL online?</h2>
+<ol>
+  <li><strong>Open the converter</strong>: go to <a href="/en/3d-converter/iges-to-stl/">IGES to STL</a>. The first time, the browser downloads a small CAD reader, so the first file takes a little longer.</li>
+  <li><strong>Drop the file</strong>: drag the .iges or .igs file onto the box, or click to choose it.</li>
+  <li><strong>Check the model</strong>: rotate it, confirm the size in mm and use the parts list to hide anything you do not want to print.</li>
+  <li><strong>Download</strong> one STL, or one file per part in a ZIP. 3MF is also available if you prefer a smaller file.</li>
+</ol>
+
+<h2>Why does my converted IGES file have holes or gaps?</h2>
+<p>Because IGES often stores separate surfaces, the edges between them may not meet exactly. After conversion, those gaps appear as holes (open edges) in the mesh, and slicers may show errors or missing walls. To fix this:</p>
+<ul>
+  <li>Run the STL through the free <a href="/en/3d-tools/stl-repair/">STL repair tool</a>, which fills holes and fixes flipped faces.</li>
+  <li>If large areas are missing, ask the sender for a STEP file or for the IGES to be exported as solids instead of surfaces.</li>
+  <li>If the part looks tiny or huge, it may have been drawn in inches. Check the size in mm and rescale.</li>
+</ul>
+
+<h2>IGES or STEP: which is better for 3D printing?</h2>
+<p>When you have the choice, STEP. It is newer, handles solids and assemblies more reliably, and usually converts to a watertight mesh without repair. IGES is still fine for most parts, especially simple ones. Both formats can be opened in the <a href="/en/3d-viewer/step/">STEP and IGES viewer</a> if you only need to look at the model, and STEP files convert with the <a href="/en/3d-converter/step-to-stl/">STEP to STL converter</a>.</p>
+
+<h2>What should I check before printing the STL?</h2>
+<ul>
+  <li><strong>Size</strong>: the model should match the size in the drawing.</li>
+  <li><strong>Closed shell</strong>: no holes or open edges, or the slicer may skip walls.</li>
+  <li><strong>Wall thickness</strong>: walls thinner than about 0.8 mm may not print well on FDM.</li>
+  <li><strong>Build size</strong>: if the part is bigger than your printer, split it with the <a href="/en/3d-tools/stl-split/">STL split tool</a>.</li>
+</ul>
+
+<h2>Can UrTeam print an IGES file?</h2>
+<p>Yes. You can send IGES, STEP, STL, OBJ or 3MF files with your request. Before printing on our 62 FDM and SLA printers, UrTeam reviews the model for gaps, thin walls and areas that need supports and tells you what to fix. Prices are based on material weight. See the <a href="/en/3d-printing/">3D printing service</a> or get an <a href="/en/3d-printing/price/">instant quote</a>.</p>
+
+<section id="faq">
+<h2>FAQ</h2>
+<div class="acc">
+  <details open><summary><span class="l">Q1</span>Is IGS the same as IGES?</summary><div class="acc__body"><p>Yes. .igs and .iges are two extensions for the same format, and both convert to STL the same way.</p></div></details>
+  <details><summary><span class="l">Q2</span>Is the IGES to STL converter free?</summary><div class="acc__body"><p>Yes. It is free and unlimited, with no sign-up. File size is limited only by your computer's memory.</p></div></details>
+  <details><summary><span class="l">Q3</span>Is my IGES file uploaded to a server?</summary><div class="acc__body"><p>No. The conversion runs in your browser and the file stays on your computer.</p></div></details>
+  <details><summary><span class="l">Q4</span>Will the STL be accurate?</summary><div class="acc__body"><p>Yes. Curved surfaces are split into fine triangles, so the printed shape matches the original. Only editable CAD features are lost.</p></div></details>
+  <details><summary><span class="l">Q5</span>Can I convert an IGES file with several parts?</summary><div class="acc__body"><p>Yes. Parts appear in a list; you can hide some and download all parts in one STL or one file per part.</p></div></details>
+</div>
+</section>

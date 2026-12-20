@@ -771,7 +771,7 @@ function topicSection([topic, pickFn], lang) {
 // (2026-12-20 서치콘솔 '크롤링됨-미색인' · '발견됨-미색인' 줄이기 — 도구 ↔ 글 ↔ 서비스가 서로 이어지게)
 const TOOL_TOPIC = [
   [/step|iges/, /step|stp|iges|cad/i], [/3mf/, /3mf/i], [/obj/, /obj/i], [/glb|gltf/, /glb|gltf|obj-vs/i], [/ply|off|amf/, /stl-file-format|file-format|obj-vs/i],
-  [/split-zip|stl-reduce/, /polygon|file-size|split|용량/i], [/filament|weight|print-time/, /weight|filament|무게|필라멘트|-cost-|\bpla\b/i],
+  [/split-zip|stl-reduce/, /polygon|file-size|split|용량/i], [/print-time/, /print-time|weight|filament|무게|필라멘트|-cost-|\bpla\b/i], [/filament|weight/, /weight|filament|무게|필라멘트|-cost-|\bpla\b/i],
   [/stl-repair|stl-check/, /repair|error|check|오류/i], [/stl-resize/, /resize|scale|크기/i], [/stl-split/, /split|large|분할/i],
   [/keychain|qr/, /keychain|키링|name|명판/i], [/lithophane/, /lithophane|리토판/i], [/fit-tolerance/, /tolerance|fit|공차/i],
   [/logo-to-3d/, /logo|로고|sign|간판/i], [/image-to-3d/, /scan|figure|피규어|ai/i], [/3d-viewer/, /viewer|뷰어|stl-file|file-format/i],
