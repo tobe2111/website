@@ -5020,8 +5020,14 @@ async function mmThingiverse(env, kv, q, c, page) {
   return { items: items.filter(Boolean), more: hits.length >= 24, ok: true };
 }
 async function modelMall(req, env, url) {
-  const kv = store(env), raw = String(url.searchParams.get("q") || "").trim().slice(0, 60), q = mmKo2En(raw).slice(0, 80), c = mmCat(url.searchParams.get("cat")), ck = c ? c.key : "";
-  if (raw && !q) { const mine = await mkForMall(env, raw, ck).catch(() => []); return J({ ok: true, items: mine, next: null, q: "", noWord: !mine.length, cats: MM_CATLIST }); } // 한글 낱말을 하나도 못 알아들음 (작가 모델 이름에는 있을 수 있음)
+  const kv = store(env), raw = String(url.searchParams.get("q") || "").trim().slice(0, 60);
+  let q = mmKo2En(raw).slice(0, 80), c = mmCat(url.searchParams.get("cat"));
+  // 검색어가 분류 이름 그대로면('화분', 'planter') 그 분류 버튼을 누른 것과 같게 — 그냥 낱말로 찾으면 조각상 · 저폴리 같은 엉뚱한 모델이 섞인다
+  if (!c && raw) { const lw = q.toLowerCase(), rw = raw.replace(/\s+/g, "");
+    for (const [k, m] of Object.entries(MM_CATS)) for (const [sk, sv] of Object.entries(m.subs)) if (!c && (sv[1].toLowerCase() === lw || sv[0].replace(/\s+/g, "") === rw)) c = mmCat(k + "." + sk);
+    if (c) q = ""; }
+  const ck = c ? c.key : "";
+  if (raw && !q && !c) { const mine = await mkForMall(env, raw, ck).catch(() => []); return J({ ok: true, items: mine, next: null, q: "", noWord: !mine.length, cats: MM_CATLIST }); } // 한글 낱말을 하나도 못 알아들음 (작가 모델 이름에는 있을 수 있음)
   const page = Math.min(40, Math.max(0, Math.floor(+url.searchParams.get("page") || 0)));
   const hide = kv ? new Set(JSON.parse(await kv.get("mm:hide") || "[]")) : new Set();
   const cache = typeof caches !== "undefined" ? caches.default : null, key = new Request(url.origin + `/__mm4?q=${encodeURIComponent(q.toLowerCase())}&c=${c ? ck : ""}&p=${page}&h=${hide.size}&t=${env.THINGIVERSE_TOKEN ? 1 : 0}`);
@@ -5282,7 +5288,7 @@ const MM_TIP = {
   "tool.cookie": "쿠키틀 · 도장은 반죽에 닿아 식품용으로 쓰기 전에 소재를 상담해 주세요. 가게 로고 도장처럼 원하는 모양은 모델링부터 만들어 드립니다.",
 };
 // 분류 페이지 → 그 분류를 다룬 블로그 글 (글 → 분류 링크와 서로 잇기)
-const MM_POST = { "figure.dino": ["공룡 3D프린팅, 공룡 피규어 출력하는 법", "2026-12-20-dinosaur-3d-printing-models"], "edu.fossil": ["공룡 3D프린팅, 화석 모형 출력하는 법", "2026-12-20-dinosaur-3d-printing-models"],
+const MM_POST = { "arch": ["건축 모형 3D프린팅, 축척을 정할 때 확인할 것", "2025-07-10-architecture-scale-model-3d-printing"], "arch.building": ["건축 모형 3D프린팅, 축척을 정할 때 확인할 것", "2025-07-10-architecture-scale-model-3d-printing"], "edu.map": ["지형 모형 3D프린팅, 높낮이를 입체로 만들 때 정할 것", "2025-06-27-terrain-model-3d-printing"], "edu.gear": ["3D프린팅 기구 부품, 브래킷 · 기어를 출력할 때 따질 것", "2025-11-17-3d-printed-mechanical-parts"], "tool.clamp": ["지그와 픽스처 3D프린팅, 현장 보조 도구 만드는 법", "2026-01-28-3d-printed-jigs-and-fixtures"], "tool.tool": ["지그와 픽스처 3D프린팅, 현장 보조 도구 만드는 법", "2026-01-28-3d-printed-jigs-and-fixtures"], "vehicle": ["장난감 · 자동차 모형 · 아이디어 상품 3D프린팅", "2026-12-08-toy-model-idea-prototype-3d-printing"], "vehicle.car": ["장난감 · 자동차 모형 · 아이디어 상품 3D프린팅", "2026-12-08-toy-model-idea-prototype-3d-printing"], "toy": ["장난감 · 자동차 모형 · 아이디어 상품 3D프린팅", "2026-12-08-toy-model-idea-prototype-3d-printing"], "toy.puzzle": ["3D프린팅 교구 제작, 오래 쓰는 교구 만드는 법", "2025-05-05-3d-printed-educational-teaching-aids"], "decor.sculpt": ["트로피 · 기념패 3D프린팅, 맞춤 모양으로 만드는 법", "2026-01-07-custom-trophy-plaque-3d-printing"], "figure.dino": ["공룡 3D프린팅, 공룡 피규어 출력하는 법", "2026-12-20-dinosaur-3d-printing-models"], "edu.fossil": ["공룡 3D프린팅, 화석 모형 출력하는 법", "2026-12-20-dinosaur-3d-printing-models"],
   "decor.planter": ["3D프린팅 화분 · 화병, 물 새지 않게 출력하는 법", "2026-12-20-3d-printed-planter-vase"], "decor.vase": ["3D프린팅 화분 · 화병, 물 새지 않게 출력하는 법", "2026-12-20-3d-printed-planter-vase"],
   "decor.lamp": ["3D프린팅 무드등, 조명 갓 출력하는 법", "2026-12-20-3d-printed-mood-lamp-models"], "tool.phone": ["3D프린팅 휴대폰 거치대, 내 폰에 맞게 출력하는 법", "2026-12-20-3d-printed-phone-stand"],
   wear: ["코스프레 가면 · 헬멧 3D프린팅, 내 머리에 맞게 출력하는 법", "2026-12-20-cosplay-mask-helmet-3d-printing"], "wear.mask": ["코스프레 가면 · 헬멧 3D프린팅, 내 머리에 맞게 출력하는 법", "2026-12-20-cosplay-mask-helmet-3d-printing"],
