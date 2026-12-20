@@ -1361,12 +1361,30 @@ test("아침 실행 뒤 리포트를 못 받은 고객만 한 번 다시 돌림 
   await D.run(db, "UPDATE ads_clients SET managed=1, last_at='' WHERE customer_id='91003'");      // 리포트를 받은 적 없는 고객은 빼고
   await D.setSetting(db, A.SEND_LAST_KEY, new Date(at("2026-12-14T08:00:00")).toISOString());
   assert.deepEqual((await kickAds(env2, at("2026-12-14T08:40:00"), fx)).done, []);           // 아직 실행 중일 수 있음
-  const r = await kickAds(env2, at("2026-12-14T09:05:00"), fx);
+  // 1시간이 지나도 묶음이 다 끝났다는 소식이 없으면 기다림 (12-20: 느린 날 아직 돌던 고객을 다시 줄 세움)
+  await D.setSetting(db, A.RUN_SUMMARY_KEY, JSON.stringify({ date: "2026-12-14", shards: 2, parts: { 1: { ok: 1 } } }));
+  assert.deepEqual((await kickAds(env2, at("2026-12-14T09:05:00"), fx)).done, []);
+  await D.setSetting(db, A.RUN_SUMMARY_KEY, JSON.stringify({ date: "2026-12-14", shards: 2, parts: { 0: { ok: 1 }, 1: { ok: 1 } } }));
+  const r = await kickAds(env2, at("2026-12-14T09:06:00"), fx);
   assert.ok(r.done.includes("retry:1"), JSON.stringify(r));
   const call = calls.find((c) => c.b.inputs.only);
   assert.deepEqual(call.b.inputs, { mode: "send", only: "91002" });
   // 하루 한 번만 (같은 오류면 또 실패하므로)
   assert.ok(!(await kickAds(env2, at("2026-12-14T10:30:00"), fx)).done.some((x) => String(x).startsWith("retry")));
+});
+
+test("묶음 끝 소식이 끝내 안 와도(3시간에 끊김) 200분 뒤에는 못 받은 고객을 다시 돌림", async () => {
+  const { kickAds } = await import("../src/adsKick.js");
+  const db = makeEnv().DB;
+  const fx = async () => ({ ok: true, status: 204 });
+  const at = (kstIso) => Date.parse(kstIso + "+09:00");
+  const env2 = { DB: db, GITHUB_ACTIONS_TOKEN: "github_pat_" + "a".repeat(40) };
+  await A.syncClients(db, [{ id: "92001", name: "실패" }]);
+  await D.run(db, "UPDATE ads_clients SET managed=1, last_at='2026-12-13T23:10:00Z', sent_on='2026-12-13' WHERE customer_id='92001'");
+  await D.setSetting(db, A.SEND_LAST_KEY, new Date(at("2026-12-14T08:00:00")).toISOString());
+  await D.setSetting(db, A.RUN_SUMMARY_KEY, JSON.stringify({ date: "2026-12-14", shards: 4, parts: { 1: {}, 2: {}, 3: {} } }));
+  assert.ok(!(await kickAds(env2, at("2026-12-14T11:10:00"), fx)).done.some((x) => String(x).startsWith("retry")));
+  assert.ok((await kickAds(env2, at("2026-12-14T11:21:00"), fx)).done.includes("retry:1"));
 });
 
 test("시험용 한 번에 켜기: 꺼진 고객 모두 발송 켜고, 빈 메일만 운영사 메일로 (있는 메일은 그대로)", async () => {

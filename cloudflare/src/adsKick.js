@@ -10,7 +10,7 @@
 import * as D from "./db.js";
 import { esc } from "./util.js";
 import { withStoredKeys } from "./keys.js";
-import { RUN_REQ_KEY, SEND_LAST_KEY, WARM_EARLY_KEY } from "./ads.js";
+import { RUN_REQ_KEY, RUN_SUMMARY_KEY, SEND_LAST_KEY, WARM_EARLY_KEY } from "./ads.js";
 
 export const ADS_REPO = "tobe2111/revate";
 export const KICK_KEY = "ads_kick_state";
@@ -20,6 +20,10 @@ const DAILY_UNTIL = 23 * 60 + 30;   // 8시 실행이 안 왔으면 그날 안�
 const DAILY_TRIES = 2;
 const DAILY_STUCK_MS = 90 * 60e3;   // 받아 준 아침 실행이 이만큼 지나도 오지 않으면 한 번 더
 const RETRY_AFTER_MS = 60 * 60e3;   // 아침 실행 시작 뒤 이만큼 지나도 리포트를 못 받은 고객은 한 번 다시
+// 12-20: 네이버가 느린 날 묶음 하나가 2시간 넘게 돌았는데, 1시간 만에 '못 받음'으로 보고 다시 돌리기를 써 버림.
+// 아직 돌던 고객을 또 줄 세우고(가서는 '이미 보냄'으로 건너뜀), 정작 실패한 고객은 그날 다시 못 돌림.
+// 그래서 모든 묶음이 끝났다고 알려 온 뒤에만 다시 돌림. 끝 소식이 안 와도(묶음이 3시간에 끊김) 이 시간이 지나면 다시 돌림
+const RETRY_HARD_MS = 200 * 60e3;
 const RETRY_MAX = 20;               // 다시 돌릴 고객 수 상한 (GitHub 입력 칸 길이)
 const WATCH_HOURS = [0, 23];        // 하루 내내 KST, 밤사이 광고비가 터져도 다음 날 9시까지 기다리지 않게 (24시간 영업 업종)
 const WATCH_SKIP_HOUR = 8;           // 8시대는 아침 분석이 네이버를 많이 부르는 때라 겹치지 않게 쉼
@@ -183,7 +187,8 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
     // 아침 실행이 다녀갔는데 일부 고객이 실패했으면(리포트를 못 받음) 그 고객만 한 번 다시 돌림.
     // 12-14: 코드 오류로 투모로우 한 곳이 실패했는데, GitHub 예비 실행은 몇 시간씩 늦고 사람이 버튼을 눌러야 했음.
     // 실행이 끝날 시간(마지막 시작 뒤 1시간)을 기다린 뒤, 하루 한 번만 (같은 오류면 또 실패하므로 되풀이하지 않음)
-    if (ranToday && !d.retried && now - Date.parse(last) >= RETRY_AFTER_MS) {
+    if (ranToday && !d.retried && now - Date.parse(last) >= RETRY_AFTER_MS
+        && (await allShardsDone(db, today) || now - Date.parse(last) >= RETRY_HARD_MS)) {
       const miss = await missingToday(db, today, k.getUTCDay() === 1);
       if (miss.length) {
         d.retried = true; d.retryAt = now; d.retryN = miss.length;
@@ -221,6 +226,13 @@ export const MISSING_KEY = "ads_report_missing";
 async function dueToday(db, monday) {
   return (await D.all(db, "SELECT customer_id, name, frequency, sent_on FROM ads_clients WHERE managed=1 AND last_at != ''"))
     .filter((c) => (c.frequency || "daily") === "daily" || ((c.frequency === "weekly") && monday));
+}
+// 오늘 아침 실행의 묶음이 모두 '끝' 소식(run-summary)을 보냈나
+export async function allShardsDone(db, today) {
+  let r = null;
+  try { r = JSON.parse((await D.getSetting(db, RUN_SUMMARY_KEY)) || "null"); } catch {}
+  if (!r || r.date !== today || !r.parts) return false;
+  return Object.keys(r.parts).length >= Math.max(1, Number(r.shards) || 1);
 }
 export async function missingToday(db, today, monday) {
   return (await dueToday(db, monday)).filter((c) => c.sent_on !== today);
