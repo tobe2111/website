@@ -66,18 +66,35 @@
     <ol class="tl__steps"><li>Drop your IGES file in the box above.</li><li>Check that “Convert to” is STL.</li><li>Click “Convert and download”. Large files can be zipped or split.</li></ol>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">IGES vs STL: what is the difference?</h2>
+    <p class="lead">IGES is an older CAD exchange format, first published in 1980, used mainly for curves and surfaces. STEP has largely taken over, but mold, automotive styling and legacy design archives still contain plenty of IGES files. To print one, you convert it to STL, a mesh format.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">IGES</th><th scope="col">STL</th></tr></thead>
+      <tbody><tr><th scope="row">How shape is stored</th><td>Curves and surfaces (NURBS and others) as math, often one face at a time</td><td>A list of flat triangles</td></tr><tr><th scope="row">Solid bodies</th><td>Weak information about how faces connect, so it may arrive as loose surfaces with gaps</td><td>Must be a closed, watertight shell to print</td></tr><tr><th scope="row">Units</th><td>Stored in the file header</td><td>No unit; usually read as mm</td></tr><tr><th scope="row">Color</th><td>Color numbers on curves and faces</td><td>None</td></tr><tr><th scope="row">Origin and use</th><td>US standard from 1980; legacy CAD, tooling, surface modeling</td><td>Created by 3D Systems in 1987; read by nearly every slicer</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>If an IGES styling surface from an old tooling supplier opens with hundreds of open edges, it is a set of loose surfaces that do not join. Sew the faces into a solid in CAD and export again before printing.</li><li>If the open-edge count is zero, the solid came through intact, and you can download the STL and print it as is.</li></ul>
+    <h3 class="tl__h3">When to convert</h3>
+    <ul class="tl__notes"><li>You need to print a part from an old design archive or a supplier that only sends IGES.</li><li>You want a physical model of mold or exterior surface data.</li><li>The file comes from an older CAD system that cannot export STEP.</li></ul>
+    <h3 class="tl__h3">Check before you convert</h3>
+    <ul class="tl__notes"><li>Gaps between IGES faces stay as gaps in the STL. Check the open-edge count in the model info after converting.</li><li>A surface model with no thickness cannot be printed. Add thickness in your CAD program and export again.</li><li>If the same design is available as STEP, STEP often opens more cleanly.</li><li>The first file needs a one-time download of the reader (about 7 MB), so give it a moment.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-converter/#all">all converters</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>Are colors and materials kept when converting?</summary><div class="acc__body"><p>No. The converter carries over the shape (geometry) only; colors, materials and textures are dropped. For 3D printing, the shape is all you need.</p></div></details>
-      <details><summary><span class="l">Q6</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
-      <details><summary><span class="l">Q7</span>How do I convert IGES to STL?</summary><div class="acc__body"><p>Drop the .iges file on this page, check it in the viewer, make sure Convert to is STL and press Convert and download. It is free and runs in your browser; nothing is uploaded.</p></div></details>
-      <details><summary><span class="l">Q8</span>What changes when converting IGES to STL?</summary><div class="acc__body"><p>IGES (IGS) is an older CAD exchange format. Surfaces are turned into fine triangles; design information is not carried over, so keep the original file.</p></div></details>
+      <details open><summary><span class="l">Q1</span>How is IGES different from STEP?</summary><div class="acc__body"><p>Both are CAD exchange formats. IGES is older and surface-oriented; STEP (ISO 10303) handles solid bodies and assembly structure better. If you can get STEP instead, use it.</p></div></details>
+      <details><summary><span class="l">Q2</span>Does it open IGS files?</summary><div class="acc__body"><p>Yes. .igs and .iges are the same format and both open here.</p></div></details>
+      <details><summary><span class="l">Q3</span>The STL says it has holes. Why?</summary><div class="acc__body"><p>IGES writes each face separately, so neighboring faces are sometimes saved without lining up exactly. Those gaps show up as open edges. Sew the faces into a solid in your CAD program and export again, or send us the file and we will take a look.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+      <details><summary><span class="l">Q8</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
     </div>
   </div>
 </section>

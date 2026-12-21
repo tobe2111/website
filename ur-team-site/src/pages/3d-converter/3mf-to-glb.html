@@ -73,50 +73,35 @@
     </ol>
   </div>
 </section>
-<section class="sec" id="compare">
+<section class="sec sec--soft" id="compare">
   <div class="wrap">
-    <h2 class="h2">3MF와 GLB의 차이</h2>
-    <div class="tl__fmt"><table><thead><tr><th scope="col">항목</th><th scope="col">3MF</th><th scope="col">GLB</th></tr></thead><tbody><tr><th scope="row">주로 쓰는 곳</th><td>최신 슬라이서(Bambu Studio · PrusaSlicer · Cura)</td><td>웹 · 쇼핑몰 · AR · 게임 엔진</td></tr><tr><th scope="row">단위</th><td>mm 등 단위가 파일에 기록됨</td><td>미터 (m)</td></tr><tr><th scope="row">색 · 재질</th><td>색 · 재질 담을 수 있음</td><td>색 · 텍스처 포함</td></tr><tr><th scope="row">여러 부품</th><td>여러 물체와 배치를 함께 저장</td><td>노드마다 여러 메시</td></tr><tr><th scope="row">용량</th><td>작음 (ZIP으로 압축됨)</td><td>작음 (이진)</td></tr></tbody></table></div>
-    <h3 class="tl__h3">바꿀 때 알아 둘 점</h3>
-    <ul class="tl__notes"><li>3MF 안의 여러 물체는 GLB 에서도 따로 나뉜 채로 저장됩니다.</li><li>GLB는 미터 단위라 mm를 1000분의 1로 바꿔 저장합니다. 웹 · AR 에서 실제 크기로 보입니다.</li></ul>
-  </div>
-</section>
-<section class="sec" id="formats">
-  <div class="wrap">
-    <h2 class="h2">지원 형식</h2>
-    <p class="lead">많이 쓰는 3D프린팅 · 웹 형식은 이 페이지에서 바로 바꿉니다. CAD · 게임 · 건축 · 스캔 형식은 파일을 보내 주시면 변환할 수 있는지 확인해 드립니다.</p>
-    <div class="tl__fmt">
-      <table>
-        <thead><tr><th scope="col">분류</th><th scope="col">형식</th><th scope="col">이 페이지에서</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">3D프린팅 · 메시</th><td>STL, OBJ, 3MF, PLY, OFF, AMF</td><td>바로 보기 · 바로 변환</td></tr>
-          <tr><th scope="row">웹 · AR</th><td>GLB, glTF</td><td>바로 보기 · 바로 변환 (glTF는 데이터가 파일 안에 든 것만)</td></tr>
-          <tr><th scope="row">CAD (STEP · IGES)</th><td>STEP, STP, IGES, IGS</td><td>바로 보기 · 바로 변환 (처음 열 때 약 7MB 해석 프로그램을 한 번 받습니다)</td></tr>
-          <tr><th scope="row">그 밖의 산업용 CAD</th><td>SAT, X_T, 3DM, DXF, DWG</td><td>파일을 보내 주시면 확인</td></tr>
-          <tr><th scope="row">CAD 원본</th><td>SLDPRT, SLDASM, IPT, IAM, F3D, FCSTD, PRT, PAR</td><td>파일을 보내 주시면 확인 (원본 프로그램에서 STEP · STL로 내보내는 것이 가장 정확합니다)</td></tr>
-          <tr><th scope="row">게임 · 애니메이션</th><td>FBX, DAE, ABC, USD, USDZ, BLEND, MAX, MA, MB, C4D</td><td>파일을 보내 주시면 확인</td></tr>
-          <tr><th scope="row">건축 · BIM</th><td>SKP, IFC, RVT, PLN, VWX</td><td>파일을 보내 주시면 확인</td></tr>
-          <tr><th scope="row">3D 스캔 · 점 데이터</th><td>E57, LAS, LAZ, PCD, XYZ, PTS</td><td>파일을 보내 주시면 확인 (점 데이터는 면을 만드는 작업이 필요합니다)</td></tr>
-          <tr><th scope="row">프린터 출력 파일</th><td>GCODE, BGCODE, 3MF(프로젝트), CTB, PHOTON, SL1</td><td>이미 특정 프린터용으로 잘린 파일이라 다른 형식으로 되돌릴 수 없습니다. 원본 모델을 보내 주세요.</td></tr>
-        </tbody>
-      </table>
-    </div>
+    <h2 class="h2">3MF와 GLB, 무엇이 다른가요</h2>
+    <p class="lead">3MF는 출력용, GLB는 화면용 형식입니다. 둘 다 색과 여러 물체를 담을 수 있다는 점은 같지만, 3MF는 프린터에 넘길 정보를, GLB는 웹 · AR에서 보여 줄 정보를 담습니다. 출력할 모델을 웹 페이지에서 돌려 보게 하려면 GLB로 바꿉니다.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">항목</th><th scope="col">3MF</th><th scope="col">GLB</th></tr></thead>
+      <tbody><tr><th scope="row">목적</th><td>출력(슬라이서로 넘기기)</td><td>화면에 그리기(웹 · AR · 게임)</td></tr><tr><th scope="row">단위 · 방향</th><td>단위가 적혀 있음(보통 mm), Z축이 위</td><td>1 = 1 m, Y축이 위</td></tr><tr><th scope="row">색 · 재질</th><td>출력할 색 · 재료 지정</td><td>금속감 · 거칠기 · 그림으로 표현하는 화면용 재질</td></tr><tr><th scope="row">여러 물체</th><td>물체와 판 위 배치</td><td>노드 계층</td></tr><tr><th scope="row">출력 설정</th><td>담기도 함</td><td>없음</td></tr><tr><th scope="row">압축</th><td>ZIP으로 압축</td><td>이진 한 파일</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">예를 들면</h3>
+    <ul class="tl__notes"><li>손님 주문을 받아 만드는 이름 명판을 3MF로 설계해 두었다면, GLB로 바꿔 시안 확인 링크로 보내고 손님이 돌려 본 뒤 승인하면 3MF 원본으로 출력합니다.</li><li>판 위에 같은 물체가 여러 개 배치된 3MF라면 GLB에도 모두 들어가니, 보여 줄 하나만 남기고 받으세요.</li></ul>
+    <h3 class="tl__h3">이럴 때 바꿉니다</h3>
+    <ul class="tl__notes"><li>출력 전에 고객에게 시안을 웹에서 돌려 보게 할 때</li><li>판매 페이지에 출력 제품의 3D 미리보기를 넣을 때</li><li>AR로 실제 크기를 미리 확인할 때</li><li>전시회 · 발표에서 태블릿으로 출력 전 모델을 돌려 보여 줄 때</li><li>출력 의뢰를 받은 손님에게 모델의 방향과 크기를 화면으로 함께 확인받을 때</li><li>함께 일하는 디자이너에게 크기와 모양을 웹 링크로 먼저 보여 줄 때</li></ul>
+    <h3 class="tl__h3">바꾸기 전에 확인하세요</h3>
+    <ul class="tl__notes"><li>출력 설정은 GLB에 담기지 않습니다. 출력용 원본은 3MF로 보관하세요.</li><li>GLB에는 mm 숫자가 1000분의 1인 m로 적힙니다. 3MF는 단위가 적혀 있어 STL · OBJ보다 크기 착오가 적은 편입니다.</li><li>출력용으로 정한 색은 화면용 재질과 성격이 달라, 광택 · 질감은 GLB에서 새로 다듬어야 자연스럽습니다.</li><li>출력용으로 촘촘한 메시는 웹에서 무거울 수 있습니다. 휴대폰에서 볼 페이지라면 면 수를 줄이세요.</li><li>GLB를 받는 웹 서비스마다 올릴 수 있는 용량 한도가 있으니 미리 확인하세요.</li><li>GLB는 Y축을 위로 보는 형식이라, 웹 뷰어에 올린 뒤 모델이 바로 서 있는지 한 번 확인하세요.</li></ul>
+    <p class="tl__small">다른 형식은 <a href="/3d-converter/#formats">지원 형식 전체 보기</a>에서 확인하세요.</p>
   </div>
 </section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
     <div class="acc">
-      <details open><summary><span class="l">Q1</span>3MF를 GLB로 바꾸면 무엇이 달라지나요?</summary><div class="acc__body"><p>3MF 안의 여러 물체는 GLB 에서도 따로 나뉜 채로 저장됩니다. GLB는 미터 단위라 mm를 1000분의 1로 바꿔 저장합니다. 웹 · AR 에서 실제 크기로 보입니다.</p></div></details>
-      <details><summary><span class="l">Q2</span>3D 파일 용량이 너무 커서 메일 · 카톡으로 못 보내요.</summary><div class="acc__body"><p>'분할'에서 10 · 25 · 50 · 100 MB를 고르면 3D 파일을 ZIP으로 압축한 뒤 정한 크기로 나눠(분할 압축) 내려받습니다. 받는 사람은 반디집 · 7-Zip으로 첫 조각(.001)을 열면 됩니다. STL을 3MF로 바꾸기만 해도 용량이 보통 크게 줄어듭니다.</p></div></details>
-      <details><summary><span class="l">Q3</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 변환과 미리보기는 모두 지금 쓰시는 브라우저 안에서 처리되고, 파일은 어디에도 전송되지 않습니다. 회사 도면처럼 밖으로 내보내기 어려운 파일도 안심하고 쓰실 수 있습니다.</p></div></details>
-      <details><summary><span class="l">Q4</span>파일 하나에 부품이 여러 개 들어 있으면 어떻게 되나요?</summary><div class="acc__body"><p>3MF의 여러 물체, OBJ의 물체 · 그룹(o · g), GLB · glTF의 노드, 문자 STL의 여러 solid를 부품으로 나눠 목록에 보여 줍니다. 부품마다 색이 다르고, 체크를 끄면 화면과 내려받기에서 빠집니다. 내려받을 때는 한 파일에 모두 담거나 부품마다 따로 받을 수 있습니다. 한 덩어리로 저장된 STL 안에 떨어진 조각이 여럿이면 '떨어진 조각으로 나누기' 단추가 나타납니다.</p></div></details>
+      <details open><summary><span class="l">Q1</span>3MF의 색이 GLB에서도 보이나요?</summary><div class="acc__body"><p>두 형식 모두 색을 담을 수 있지만, 3MF의 색은 출력용 지정이고 GLB는 화면용 재질이라 담는 방식이 다릅니다. 내려받은 GLB를 GLB 뷰어에서 열어 확인하세요. 색이 중요한 시안이라면 GLB를 연 뒤 Blender 같은 프로그램에서 재질을 다듬으세요.</p></div></details>
+      <details><summary><span class="l">Q2</span>3MF 안의 여러 물체가 GLB에서도 나뉘나요?</summary><div class="acc__body"><p>네. 3MF의 여러 물체는 GLB에서도 따로 나뉜 채로 저장됩니다. 물체가 나뉘어 있으므로 웹 뷰어에서 부품별로 숨기거나 보여 주는 기능도 만들 수 있습니다.</p></div></details>
+      <details><summary><span class="l">Q3</span>GLB를 다시 출력할 수 있나요?</summary><div class="acc__body"><p>GLB를 STL로 바꾸면 출력할 수 있지만, 출력 설정은 남아 있지 않습니다. 다시 출력할 일이 있으면 3MF 원본을 쓰는 편이 정확합니다. GLB는 보여 주기용, 3MF는 출력용으로 나눠 보관하면 헷갈리지 않습니다.</p></div></details>
+      <details><summary><span class="l">Q4</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 변환과 미리보기는 모두 지금 쓰시는 브라우저 안에서 처리되고, 파일은 어디에도 전송되지 않습니다. 회사 도면처럼 밖으로 내보내기 어려운 파일도 안심하고 쓰실 수 있습니다.</p></div></details>
       <details><summary><span class="l">Q5</span>무료인가요? 용량 제한이 있나요?</summary><div class="acc__body"><p>회원가입 · 결제 없이 횟수 제한 없이 무료입니다. 용량 제한은 따로 없지만, 브라우저 메모리 안에서 처리하므로 수백 MB를 넘는 파일은 컴퓨터 사양에 따라 느리거나 멈출 수 있습니다.</p></div></details>
-      <details><summary><span class="l">Q6</span>변환하면 색이나 재질도 옮겨지나요?</summary><div class="acc__body"><p>아니요. 이 도구는 형상(모양)만 옮깁니다. 색 · 재질 · 텍스처는 빠집니다. 3D프린팅에는 형상만 있으면 충분합니다.</p></div></details>
-      <details><summary><span class="l">Q7</span>'열린 모서리'가 있다고 나오면 어떻게 하나요?</summary><div class="acc__body"><p>모델에 구멍이 있거나 면이 맞물리지 않은 곳이 있다는 뜻입니다. 이대로는 출력이 잘못될 수 있습니다. 파일을 보내 주시면 수정해서 출력해 드립니다.</p></div></details>
-      <details><summary><span class="l">Q8</span>분할 파일은 어떻게 합치나요?</summary><div class="acc__body"><p>같은 폴더에 모든 조각(.001, .002 …)을 둔 뒤, 반디집이나 7-Zip 에서 첫 조각(.001)을 열고 압축을 풀면 원래 파일이 나옵니다.</p></div></details>
-      <details><summary><span class="l">Q9</span>STEP · SolidWorks · Fusion 360 파일도 되나요?</summary><div class="acc__body"><p>STEP(STP) · IGES(IGS) 는 이 페이지에서 바로 열고 STL · 3MF · OBJ로 바꿀 수 있습니다. SolidWorks(SLDPRT) · Fusion 360(F3D) 같은 프로그램 원본은 열리지 않으니, 그 프로그램의 '내보내기'에서 STEP 이나 3MF로 저장해 올려 주세요. 파일을 보내 주시면 변환과 출력을 함께 도와드립니다.</p></div></details>
-      <details><summary><span class="l">Q10</span>변환한 파일을 실제로 출력할 수 있나요?</summary><div class="acc__body"><p>네. 유어팀이 출력 전에 모델 파일의 문제점(구멍, 얇은 벽, 받침이 필요한 곳 등)을 검토해 피드백을 드리고, FDM · SLA 장비 62대로 출력해 드립니다. 견적은 실제로 쓰인 재료 무게로 산정하고, 보통 3~7일 안에 출고합니다. 변환기에서 연 모델의 크기와 부피는 견적 문의서에 자동으로 채워집니다.</p></div></details>
+      <details><summary><span class="l">Q6</span>'열린 모서리'가 있다고 나오면 어떻게 하나요?</summary><div class="acc__body"><p>모델에 구멍이 있거나 면이 맞물리지 않은 곳이 있다는 뜻입니다. 이대로는 출력이 잘못될 수 있습니다. 파일을 보내 주시면 수정해서 출력해 드립니다.</p></div></details>
+      <details><summary><span class="l">Q7</span>분할 파일은 어떻게 합치나요?</summary><div class="acc__body"><p>같은 폴더에 모든 조각(.001, .002 …)을 둔 뒤, 반디집이나 7-Zip 에서 첫 조각(.001)을 열고 압축을 풀면 원래 파일이 나옵니다.</p></div></details>
+      <details><summary><span class="l">Q8</span>변환한 파일을 실제로 출력할 수 있나요?</summary><div class="acc__body"><p>네. 유어팀이 출력 전에 모델 파일의 문제점(구멍, 얇은 벽, 받침이 필요한 곳 등)을 검토해 피드백을 드리고, FDM · SLA 장비 62대로 출력해 드립니다. 견적은 실제로 쓰인 재료 무게로 산정하고, 보통 3~7일 안에 출고합니다. 변환기에서 연 모델의 크기와 부피는 견적 문의서에 자동으로 채워집니다.</p></div></details>
     </div>
   </div>
 </section>

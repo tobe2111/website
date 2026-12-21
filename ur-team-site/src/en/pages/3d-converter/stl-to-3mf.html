@@ -66,17 +66,35 @@
     <ol class="tl__steps"><li>Drop your STL file in the box above.</li><li>Check that “Convert to” is 3MF.</li><li>Click “Convert and download”. Large files can be zipped or split.</li></ol>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">STL vs 3MF: what is the difference?</h2>
+    <p class="lead">STL is the oldest and most widely used print format. 3MF was designed to fix its gaps: no units, large files and everything in one lump. Convert when you want the same shape in a smaller file with a clearly stated unit.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">STL</th><th scope="col">3MF</th></tr></thead>
+      <tbody><tr><th scope="row">How shape is stored</th><td>Every triangle repeats its three vertices</td><td>Vertices listed once, faces refer to them by number; ZIP compressed</td></tr><tr><th scope="row">Units</th><td>None</td><td>Unit written in the file (such as mm)</td></tr><tr><th scope="row">Multiple objects</th><td>Binary STL is one lump</td><td>Several named objects kept separate</td></tr><tr><th scope="row">Color</th><td>None in the standard</td><td>Can store colors and materials</td></tr><tr><th scope="row">File size</th><td>50 bytes per triangle in binary, so fairly large</td><td>Usually much smaller for the same shape</td></tr><tr><th scope="row">Typical software</th><td>Almost every slicer and model-sharing site</td><td>Current slicers such as Bambu Studio, PrusaSlicer, Cura</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>An 80 MB figure STL will not go through a chat app? Convert it to 3MF to shrink it, and add split if it is still too large.</li><li>If a keychain STL holds the lettering and the body as loose pieces, split loose pieces and save as 3MF; assigning a different color to the lettering in the slicer becomes easy.</li></ul>
+    <h3 class="tl__h3">When to convert</h3>
+    <ul class="tl__notes"><li>A large STL is too big to send by email or chat.</li><li>You want the millimeter unit written into the file so nobody guesses the scale.</li><li>You split loose pieces inside one STL and want them stored as separate objects.</li><li>You are getting ready to assign a color per object for multicolor printing.</li></ul>
+    <h3 class="tl__h3">Check before you convert</h3>
+    <ul class="tl__notes"><li>STL has no unit, so it is read as millimeters. If the model was made in cm or inches, set Original unit first so the 3MF records the right size.</li><li>STL carries no color, so choose print colors in your slicer.</li><li>Only the format changes. Open edges in the STL are not repaired by converting; fix them first.</li><li>Very old programs may not open 3MF. Check what the recipient uses.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-converter/#all">all converters</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>Are colors and materials kept when converting?</summary><div class="acc__body"><p>No. The converter carries over the shape (geometry) only; colors, materials and textures are dropped. For 3D printing, the shape is all you need.</p></div></details>
-      <details><summary><span class="l">Q6</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
-      <details><summary><span class="l">Q7</span>Can it open STEP, SolidWorks or Fusion 360 files?</summary><div class="acc__body"><p>STEP (STP) and IGES (IGS) files open directly and can be saved as STL, 3MF or OBJ. Native SolidWorks (SLDPRT) and Fusion 360 (F3D) files do not open, so export them as STEP or 3MF from that program first.</p></div></details>
+      <details open><summary><span class="l">Q1</span>How much smaller does the file get?</summary><div class="acc__body"><p>It depends on the model. 3MF writes shared vertices once and compresses the result, so it is usually much smaller than a binary STL of the same shape.</p></div></details>
+      <details><summary><span class="l">Q2</span>Will 3MF print better?</summary><div class="acc__body"><p>No. The triangles are identical, so the print is the same. What changes is file size, the recorded unit and how objects are organized.</p></div></details>
+      <details><summary><span class="l">Q3</span>Can every program open 3MF?</summary><div class="acc__body"><p>Most current slicers do, but some older programs and some services only take STL. In that case send the original STL as well.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+      <details><summary><span class="l">Q8</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
     </div>
   </div>
 </section>

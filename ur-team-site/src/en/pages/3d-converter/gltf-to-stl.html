@@ -66,18 +66,35 @@
     <ol class="tl__steps"><li>Drop your glTF file in the box above.</li><li>Check that “Convert to” is STL.</li><li>Click “Convert and download”. Large files can be zipped or split.</li></ol>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">glTF vs STL: what is the difference?</h2>
+    <p class="lead">glTF is the Khronos Group standard for web and real-time 3D. A .gltf file is JSON text describing the scene, and the vertex data (.bin) and images are often kept in separate files. To print, you need all of that gathered into a single shape, which is what STL provides.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">glTF</th><th scope="col">STL</th></tr></thead>
+      <tbody><tr><th scope="row">Files involved</th><td>.gltf (JSON) plus .bin plus images, or one file with the data embedded as text</td><td>One file</td></tr><tr><th scope="row">Units and orientation</th><td>One unit is one meter; Y is up</td><td>No unit (read as mm); Z is up</td></tr><tr><th scope="row">Color and materials</th><td>PBR materials and textures</td><td>None</td></tr><tr><th scope="row">Structure</th><td>Scenes, nodes, cameras, animation</td><td>Shape only</td></tr><tr><th scope="row">Typical software</th><td>three.js, Babylon.js, downloads from model-sharing sites, game engines</td><td>Slicers</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>A building model downloaded as scene.gltf, scene.bin and a textures folder: zip the whole folder, upload it and download the STL. Uploading scene.gltf alone fails because the vertex data is missing.</li><li>Walls modeled as single zero-thickness surfaces will not print as walls, so check the open edges and the shape and decide whether to add thickness.</li></ul>
+    <h3 class="tl__h3">When to convert</h3>
+    <ul class="tl__notes"><li>You downloaded a model as a glTF folder from a model-sharing site and want to print it (check the license).</li><li>You want a physical version of a model from a web 3D project.</li><li>You want to turn a scattered .gltf, .bin and image set into a single STL.</li></ul>
+    <h3 class="tl__h3">Check before you convert</h3>
+    <ul class="tl__notes"><li>If the .gltf keeps its data in a separate .bin, uploading the .gltf alone cannot read the shape. Select the .gltf and .bin (and images) together, or zip the folder.</li><li>This tool scales meters up 1000 times to millimeters and rotates Y-up to Z-up.</li><li>Colors, textures and animation are not stored in STL.</li><li>Display models are often not closed. Check the open-edge count.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-converter/#all">all converters</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>Are colors and materials kept when converting?</summary><div class="acc__body"><p>No. The converter carries over the shape (geometry) only; colors, materials and textures are dropped. For 3D printing, the shape is all you need.</p></div></details>
-      <details><summary><span class="l">Q6</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
-      <details><summary><span class="l">Q7</span>How do I convert glTF to STL?</summary><div class="acc__body"><p>Drop the .gltf file on this page, check it in the viewer, make sure Convert to is STL and press Convert and download. It is free and runs in your browser; nothing is uploaded.</p></div></details>
-      <details><summary><span class="l">Q8</span>What changes when converting glTF to STL?</summary><div class="acc__body"><p>glTF is in metres, so it is scaled to millimetres and turned Z-up for 3D printing. Pick the .gltf together with its .bin and texture files, or upload one ZIP.</p></div></details>
+      <details open><summary><span class="l">Q1</span>Are glTF and GLB the same thing?</summary><div class="acc__body"><p>Both are glTF 2.0. A .gltf is JSON text with data and images in separate files; GLB bundles everything into one binary file. Both convert to STL on this page.</p></div></details>
+      <details><summary><span class="l">Q2</span>I uploaded only the .gltf and it will not open.</summary><div class="acc__body"><p>That glTF keeps its vertex data in a separate .bin file. Select the .bin and image files that came with it, or upload the whole folder as a ZIP.</p></div></details>
+      <details><summary><span class="l">Q3</span>What if the glTF has several objects?</summary><div class="acc__body"><p>Each node (object) appears as a separate part. Saved as one STL they merge into one lump; choose one file per part to get a ZIP with one STL per object.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+      <details><summary><span class="l">Q8</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
     </div>
   </div>
 </section>

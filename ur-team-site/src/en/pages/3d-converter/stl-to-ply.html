@@ -66,18 +66,35 @@
     <ol class="tl__steps"><li>Drop your STL file in the box above.</li><li>Check that “Convert to” is PLY.</li><li>Click “Convert and download”. Large files can be zipped or split.</li></ol>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">STL vs PLY: what is the difference?</h2>
+    <p class="lead">PLY was created at Stanford University to store 3D scan data, and it can attach extra values such as color or normals (the direction a surface faces) to every vertex. Convert an STL to PLY when you want to compare a design with a scan or load it into research and analysis software that expects PLY.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">STL</th><th scope="col">PLY</th></tr></thead>
+      <tbody><tr><th scope="row">How shape is stored</th><td>A list of triangles</td><td>Separate vertex and face lists; can hold points with no faces</td></tr><tr><th scope="row">Per-vertex values</th><td>Coordinates only</td><td>Can add color (red, green, blue), normals, confidence and more</td></tr><tr><th scope="row">Units</th><td>None</td><td>None</td></tr><tr><th scope="row">Encoding</th><td>Binary or ASCII</td><td>Binary or ASCII, with a header describing the stored values</td></tr><tr><th scope="row">Typical software</th><td>Slicers</td><td>MeshLab, CloudCompare, 3D scanners, photogrammetry, research</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>You scanned a cast part to PLY and still have the original design as STL. Convert the STL to PLY, load both into CloudCompare, overlay them and see on a color map where and by how many millimeters the casting deviates.</li><li>If your course code for mesh processing only reads PLY, convert the sample STL models to PLY and feed them straight in.</li></ul>
+    <h3 class="tl__h3">When to convert</h3>
+    <ul class="tl__notes"><li>You want to overlay a design (STL) on a 3D scan (PLY) in CloudCompare and check the deviation.</li><li>A research or analysis tool you use only reads PLY.</li><li>You want to handle a mesh alongside point cloud data in a scan processing program.</li><li>You are feeding models into point cloud or mesh processing code that uses PLY as its default format.</li></ul>
+    <h3 class="tl__h3">Check before you convert</h3>
+    <ul class="tl__notes"><li>STL has no color, so the PLY will not have vertex colors either.</li><li>PLY does not keep parts apart inside one file. Choose one file per part if you need them separate.</li><li>When comparing with a scan, both files must use the same unit. If the scan is in meters, match the scale in your comparison software.</li><li>If a research tool only reads ASCII PLY, check whether your file is binary first. Open it in a text editor and look at the format line in the header.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-converter/#all">all converters</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>Are colors and materials kept when converting?</summary><div class="acc__body"><p>No. The converter carries over the shape (geometry) only; colors, materials and textures are dropped. For 3D printing, the shape is all you need.</p></div></details>
-      <details><summary><span class="l">Q6</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
-      <details><summary><span class="l">Q7</span>How do I convert STL to PLY?</summary><div class="acc__body"><p>Drop the .stl file on this page, check it in the viewer, make sure Convert to is PLY and press Convert and download. It is free and runs in your browser; nothing is uploaded.</p></div></details>
-      <details><summary><span class="l">Q8</span>What changes when converting STL to PLY?</summary><div class="acc__body"><p>STL stores only triangles, so the result has exactly the same shape.</p></div></details>
+      <details open><summary><span class="l">Q1</span>What changes when STL becomes PLY?</summary><div class="acc__body"><p>The shape stays the same; only the way it is stored changes. PLY lists vertices and faces separately, so shared vertices are written once.</p></div></details>
+      <details><summary><span class="l">Q2</span>Can I print the PLY directly?</summary><div class="acc__body"><p>Some slicers open PLY, but not many. If printing is the goal, STL or 3MF opens in far more programs.</p></div></details>
+      <details><summary><span class="l">Q3</span>Can I make a points-only PLY?</summary><div class="acc__body"><p>This conversion writes a mesh with faces. An STL is made of faces, so the PLY has faces too. If you only need points, delete the faces in a program such as MeshLab.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+      <details><summary><span class="l">Q8</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
     </div>
   </div>
 </section>

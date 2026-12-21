@@ -67,17 +67,35 @@
     <ul class="tl__notes"><li>GLB is saved in metres so it appears at real size on the web and in AR.</li><li>Colours, materials and textures in OBJ are not carried over.</li></ul>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">OBJ vs GLB: what is the difference?</h2>
+    <p class="lead">OBJ is a long-standing graphics exchange format, but its materials and images live in separate files and browsers have to parse its text before drawing. GLB packs the web and AR standard glTF into one file, so convert OBJ to GLB when you want to show a model on a website or in AR.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">OBJ</th><th scope="col">GLB</th></tr></thead>
+      <tbody><tr><th scope="row">Encoding</th><td>Plain text that must be parsed</td><td>Binary, laid out to go straight to the graphics card</td></tr><tr><th scope="row">Materials</th><td>Simple MTL colors and shininess (an older approach)</td><td>PBR materials based on metalness and roughness</td></tr><tr><th scope="row">Files involved</th><td>OBJ plus MTL plus images</td><td>Everything in one file</td></tr><tr><th scope="row">Units and orientation</th><td>No unit; up axis differs by program</td><td>One unit is one meter; Y is up</td></tr><tr><th scope="row">Animation</th><td>None</td><td>Can include skeletons and animation</td></tr><tr><th scope="row">Typical software</th><td>Exchange between graphics programs</td><td>Web 3D viewers, AR, game engines</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>To put an artist's ceramic piece (OBJ, MTL and two glaze images) on a portfolio site, zip the files, upload them, download the GLB and link it in a web 3D viewer.</li><li>Large images such as 4096 pixels can make the GLB tens of MB, so for the web it is better to shrink them to around 2048 pixels before converting.</li></ul>
+    <h3 class="tl__h3">When to convert</h3>
+    <ul class="tl__notes"><li>You want to put an artwork or product model in a website 3D viewer.</li><li>A web AR or virtual space service only accepts GLB.</li><li>You want to bundle an OBJ, MTL and images into one file for sharing.</li></ul>
+    <h3 class="tl__h3">Check before you convert</h3>
+    <ul class="tl__notes"><li>This tool reads OBJ as millimeters and writes meters into the GLB. If the OBJ was made in meters, set Original unit to m; otherwise it ends up 1000 times too small.</li><li>For colors and textures, select the MTL and image files with the OBJ or upload a ZIP. Without them only the shape is read.</li><li>MTL materials and GLB PBR materials work differently, so gloss and transparency can look different from the original.</li><li>For the web, reduce face count and texture size so the model loads quickly on phones.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-converter/#all">all converters</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>Are colors and materials kept when converting?</summary><div class="acc__body"><p>No. The converter carries over the shape (geometry) only; colors, materials and textures are dropped. For 3D printing, the shape is all you need.</p></div></details>
-      <details><summary><span class="l">Q6</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
-      <details><summary><span class="l">Q7</span>Can it open STEP, SolidWorks or Fusion 360 files?</summary><div class="acc__body"><p>STEP (STP) and IGES (IGS) files open directly and can be saved as STL, 3MF or OBJ. Native SolidWorks (SLDPRT) and Fusion 360 (F3D) files do not open, so export them as STEP or 3MF from that program first.</p></div></details><details><summary><span class="l">Q8</span>How do I convert OBJ to GLB?</summary><div class="acc__body"><p>Drop the .obj file on this page, check it in the viewer, pick GLB under Convert and press Convert and download. It is free, runs in your browser and nothing is uploaded. Pick the MTL and texture images together with the OBJ (or upload one ZIP) so colours carry over into the GLB.</p></div></details>
+      <details open><summary><span class="l">Q1</span>Can a textured OBJ be converted to GLB?</summary><div class="acc__body"><p>The texture is only read if you select the OBJ, MTL and image files together or upload them in one ZIP. Open the downloaded GLB in the GLB viewer to check how it looks. If an image name differs from the one written in the MTL, the texture can go missing, so make the names match.</p></div></details>
+      <details><summary><span class="l">Q2</span>Does the size change in GLB?</summary><div class="acc__body"><p>The real size stays the same; the numbers change from millimeters to meters, so they are 1000 times smaller. That is why it appears at real size on the web and in AR. To change the size, use Scale (%) before converting.</p></div></details>
+      <details><summary><span class="l">Q3</span>How do I put a GLB on my website?</summary><div class="acc__body"><p>Point a public web component such as Google model-viewer, or three.js, at the GLB file. Website builders handle 3D uploads differently, so check your platform's instructions. Since it is one file, it is easier to manage than an OBJ set.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+      <details><summary><span class="l">Q8</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
     </div>
   </div>
 </section>

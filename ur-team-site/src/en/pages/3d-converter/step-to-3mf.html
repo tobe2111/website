@@ -66,18 +66,35 @@
     <ol class="tl__steps"><li>Drop your STEP file in the box above.</li><li>Check that “Convert to” is 3MF.</li><li>Click “Convert and download”. Large files can be zipped or split.</li></ol>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">STEP vs 3MF: what is the difference?</h2>
+    <p class="lead">STEP is built for exchanging designs between CAD programs. 3MF is a newer format the 3MF Consortium introduced in 2015 specifically for 3D printing. Because 3MF stores units and several objects in one file, it is a good way to hand a multi-part design to a modern slicer without losing the part breakdown.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">STEP</th><th scope="col">3MF</th></tr></thead>
+      <tbody><tr><th scope="row">How shape is stored</th><td>Exact surface math (B-rep) written as text</td><td>Triangle mesh written as XML, packed in a ZIP</td></tr><tr><th scope="row">Units</th><td>Stored in the file</td><td>Stored in the file (millimeters by default), so scale mix-ups are rare</td></tr><tr><th scope="row">Multiple parts</th><td>Assembly tree, part names and positions</td><td>Several named objects kept separate in one file</td></tr><tr><th scope="row">Color and materials</th><td>Face colors at most (AP214, AP242)</td><td>Extensions for colors, materials and textures</td></tr><tr><th scope="row">Print settings</th><td>None</td><td>A slicer project can include plate layout and print settings (varies by slicer)</td></tr><tr><th scope="row">File size</th><td>Plain text, so large assemblies can reach tens of MB</td><td>Compressed, usually much smaller than an STL of the same mesh</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>A gearbox STEP with a housing, a lid and four gears becomes a 3MF with six separate objects, so in Bambu Studio you can move each one around the plate on its own.</li><li>If you want the housing in PETG and the gears in another color, assign a filament per object in the slicer after opening the 3MF.</li></ul>
+    <h3 class="tl__h3">When to convert</h3>
+    <ul class="tl__notes"><li>You want to bring an assembly into Bambu Studio or PrusaSlicer with each part still separate.</li><li>You plan to lay several parts out on one build plate and print them together.</li><li>You want a file that states its unit so nobody mixes up inches and millimeters.</li><li>You need a smaller file than STL to send to a print service.</li></ul>
+    <h3 class="tl__h3">Check before you convert</h3>
+    <ul class="tl__notes"><li>3MF has no design history either. Change dimensions in the STEP source.</li><li>Parts keep their assembled positions. Arrange them apart on the plate in your slicer if they should not print touching.</li><li>STEP has no print settings, so layer height, infill and the rest are set fresh in the slicer.</li><li>Some older slicers and services do not accept 3MF. Use STL in that case.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-converter/#all">all converters</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>Are colors and materials kept when converting?</summary><div class="acc__body"><p>No. The converter carries over the shape (geometry) only; colors, materials and textures are dropped. For 3D printing, the shape is all you need.</p></div></details>
-      <details><summary><span class="l">Q6</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
-      <details><summary><span class="l">Q7</span>How do I convert STEP to 3MF?</summary><div class="acc__body"><p>Drop the .step file on this page, check it in the viewer, make sure Convert to is 3MF and press Convert and download. It is free and runs in your browser; nothing is uploaded.</p></div></details>
-      <details><summary><span class="l">Q8</span>What changes when converting STEP to 3MF?</summary><div class="acc__body"><p>STEP (STP) is a CAD exchange format. Curved surfaces are turned into fine triangles; the shape stays the same, but dimensions and design history are not carried over, so keep the original STEP.</p></div></details>
+      <details open><summary><span class="l">Q1</span>Do assembly parts stay separate in the 3MF?</summary><div class="acc__body"><p>Yes. 3MF keeps multiple objects apart inside one file, so every part left switched on in the parts list is saved as its own object. Switch parts off to leave them out.</p></div></details>
+      <details><summary><span class="l">Q2</span>Should I choose 3MF or STL?</summary><div class="acc__body"><p>With a current slicer, 3MF is more convenient: it carries the unit and the parts, and it is smaller. If the recipient only takes STL or uses older software, choose STL.</p></div></details>
+      <details><summary><span class="l">Q3</span>Is the 3MF always smaller than the STEP?</summary><div class="acc__body"><p>It depends on the model. STEP stores curves as equations, so simple shapes are tiny; 3MF stores triangles but compresses them. A part with many curved surfaces can end up larger as a 3MF.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+      <details><summary><span class="l">Q8</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
     </div>
   </div>
 </section>

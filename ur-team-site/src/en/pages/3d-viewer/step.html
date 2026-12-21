@@ -66,17 +66,34 @@
     <ul class="tl__notes"><li>The first STEP or IGES file downloads a browser CAD reader (about 7 MB) once.</li><li>Assemblies are split into bodies you can show, hide and download separately.</li><li>Curved surfaces are turned into fine triangles; design history and colours are not kept.</li><li>SolidWorks (SLDPRT) and Fusion 360 (F3D) originals do not open, so export STEP from the program.</li></ul>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">What is a STEP file?</h2>
+    <p class="lead">STEP (Standard for the Exchange of Product model data) is a CAD exchange format defined by the international standard ISO 10303. It lets different design programs share part geometry as exact surfaces, which makes it the most widely used exchange file in mechanical and product design.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">STEP</th></tr></thead>
+      <tbody><tr><th scope="row">What it stores</th><td>Solids as exact face and edge equations (B-rep), assembly structure, part names</td></tr><tr><th scope="row">Extensions</th><td>.step and .stp (same format)</td></tr><tr><th scope="row">Application protocols</th><td>AP203, AP214, AP242 and others; from AP214, colors and layers can be stored</td></tr><tr><th scope="row">Units</th><td>Recorded in the file</td></tr><tr><th scope="row">Multiple parts</th><td>Parts and positions in an assembly tree</td></tr><tr><th scope="row">Not included</th><td>Feature history and constraints; redesigning needs the native CAD file</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>To check a supplier's part STEP before requesting a quote, open it here, look at the part count, overall size and volume, keep only the parts to print and download them as STL or 3MF.</li></ul>
+    <h3 class="tl__h3">Where it is opened and used</h3>
+    <ul class="tl__notes"><li>Exchanging designs between SolidWorks, Fusion 360, CATIA, Inventor and FreeCAD.</li><li>Suppliers and manufacturers send it alongside drawings.</li><li>Sent instead of native files when requesting quotes from print or machining shops.</li></ul>
+    <h3 class="tl__h3">Common problems when opening</h3>
+    <ul class="tl__notes"><li>Slow first open: the reader (about 7 MB) downloads once. Large assemblies can take more than a minute.</li><li>Native files do not open: SLDPRT, F3D and other native files will not load. Export STEP from that program.</li><li>Inch designs: units are converted to millimeters, so a design made in inches shows millimeter values.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-viewer/#all">viewers by file type</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details open><summary><span class="l">Q1</span>Can I open a STEP file without installing software?</summary><div class="acc__body"><p>Yes. Drop it here and it opens in your browser. The reader (about 7 MB) is downloaded once; your file is not uploaded.</p></div></details>
-      <details><summary><span class="l">Q2</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q3</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q4</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q5</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q6</span>Does it work with STEP assemblies that have several parts?</summary><div class="acc__body"><p>Yes. Each body in the assembly is shown as its own part. You can turn parts on and off and download them in one file or one file per part.</p></div></details>
-      <details><summary><span class="l">Q7</span>Why does a STEP file take a while to open?</summary><div class="acc__body"><p>The first time you open a STEP or IGES file, your browser downloads a CAD reader of about 7 MB once; after that, files open faster. Large assemblies of several tens of MB can take a minute or more depending on your computer.</p></div></details><details><summary><span class="l">Q8</span>How do I open a STEP file?</summary><div class="acc__body"><p>Drop the .step or .stp file on this page. It opens in your browser in a few seconds, with each part of an assembly listed separately. You do not need CAD software.</p></div></details><details><summary><span class="l">Q9</span>Can I view STP files online for free?</summary><div class="acc__body"><p>Yes. This STP file viewer is free and unlimited with no sign-up, and the file stays in your browser.</p></div></details><details><summary><span class="l">Q10</span>Can I turn the STEP file into an STL after viewing it?</summary><div class="acc__body"><p>Yes. Use Convert on the same page, or the STEP to STL converter, to save STL or 3MF for 3D printing.</p></div></details>
+      <details open><summary><span class="l">Q1</span>Can I view a STEP file without CAD software?</summary><div class="acc__body"><p>Yes. Drop it on this page and it opens in your browser. Free CAD programs such as FreeCAD can open it too, but they need to be installed.</p></div></details>
+      <details><summary><span class="l">Q2</span>Is STP different from STEP?</summary><div class="acc__body"><p>No, it is the same format with two extensions, .stp and .step, and both open here.</p></div></details>
+      <details><summary><span class="l">Q3</span>Can I measure dimensions from a STEP file here?</summary><div class="acc__body"><p>This viewer shows the overall size (width, depth, height), volume and surface area. Measure details such as hole diameters in a CAD program.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
     </div>
   </div>
 </section>
