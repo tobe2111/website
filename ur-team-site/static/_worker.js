@@ -2019,10 +2019,15 @@ async function kitCostIngest(req, env) {
   let d; try { d = JSON.parse(t); } catch { d = null; }
   if (!d || ![1, 2].includes(d.v) || !Array.isArray(d.rows)) return R({ error: "shape" }, 400); // v2 (12-21): basis "bones_only", plate_est_usd · parts_krw_est 는 참고 어림
   const n = (v) => Math.max(0, Math.min(1e8, Math.round(+v || 0))), qtys = (Array.isArray(d.qtys) ? d.qtys : [1, 5, 10]).map((q) => String(n(q))).filter((q) => +q > 0).slice(0, 5);
+  const mid = (x) => String(x || "").replace(/[^\w.-]/g, "").slice(0, 20), usd = (v) => Math.round((+v || 0) * 100) / 100, obj = (v) => (v && typeof v === "object" ? v : {});
+  const mList = (v) => (Array.isArray(v) ? v : v && typeof v === "object" ? Object.entries(v).map(([id, x]) => (x && typeof x === "object" ? { id, ...x } : { id, v: x })) : []);
+  // 소재 (12-21, 있을 때만): 문서 materials = [{id, name, default, factor}] · 줄 materials = {id: {usd1, cost:{수량:원}, plate}} — 없으면 지금처럼 기본 소재 값만
+  const mats = mList(d.materials).slice(0, 20).map((m) => ({ id: mid(m.id || m.code), name: String(m.name || m.label || m.id || m.code || "").slice(0, 40), ...(m.default || m.def ? { def: true } : {}), ...(+m.factor > 0 && +m.factor < 20 ? { factor: Math.round(+m.factor * 1000) / 1000 } : {}) })).filter((m) => m.id);
+  const rMats = (v) => Object.fromEntries(mList(v).slice(0, 20).map((m) => [mid(m.id || m.code), m]).filter(([id]) => id).map(([id, m]) => [id, { usd1: usd(m.usd1 ?? m.usd ?? m.v), ...(m.plate != null ? { plate: usd(m.plate) } : {}), cost: Object.fromEntries(qtys.map((q) => [q, n(obj(m.cost)[q])])) }]));
   const rows = {}; for (const r of d.rows.slice(0, 200)) { const code = String(r.code || "").replace(/[^A-Z]/g, "").slice(0, 2); if (code.length !== 2) continue;
     rows[code + (r.big ? "_140" : "")] = { ver: String(r.ver || "").slice(0, 20), note: String(r.note || "").slice(0, 60), parts: n(r.parts), usd1: Math.round((+r.usd1 || 0) * 100) / 100, plate: Math.round((+(r.plate ?? r.plate_est_usd) || 0) * 100) / 100, partsEst: n(r.parts_krw_est),
-      cost: Object.fromEntries(qtys.map((q) => [q, n((r.cost || {})[q])])), sale: Object.fromEntries(qtys.map((q) => [q, n((r.sale || {})[q])])), ...(d.bonesOnly || r.bonesOnly || d.basis === "bones_only" ? { bonesOnly: true } : {}) }; } // bonesOnly: cost 가 받침판을 뺀 뼈만 값
-  const doc = { at: Date.now(), made: String(d.at || "").slice(0, 20), fx: +d.fx || 0, margin: +d.margin || 0, fee: +d.fee || 0, qtys, rows };
+      cost: Object.fromEntries(qtys.map((q) => [q, n((r.cost || {})[q])])), sale: Object.fromEntries(qtys.map((q) => [q, n((r.sale || {})[q])])), ...(d.bonesOnly || r.bonesOnly || d.basis === "bones_only" ? { bonesOnly: true } : {}), ...(r.materials ? { mats: rMats(r.materials) } : {}) }; } // bonesOnly: cost 가 받침판을 뺀 뼈만 값
+  const doc = { at: Date.now(), made: String(d.at || "").slice(0, 20), fx: +d.fx || 0, margin: +d.margin || 0, fee: +d.fee || 0, qtys, rows, ...(mats.length ? { materials: mats } : {}) };
   await kv.put("shop:kitcost", JSON.stringify(doc));
   const auto = await priceAuto(env, new URL(req.url).origin).catch(() => null);
   const low = await kitMarginCheck(env, kv, doc).catch(() => []);

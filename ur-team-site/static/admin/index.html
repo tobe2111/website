@@ -2560,7 +2560,15 @@ document.addEventListener("click", async (e) => { const a = e.target.closest("[d
 const kiKey = (sku) => { const m = String(sku).match(/^ADEUK-([A-Z]{2})-.*?(-140)?$/); return m ? m[1] + (m[2] ? "_140" : "") : ""; };
 const kiOf = (sku) => (SH.kitin || {})[kiKey(sku)] || {};
 const kiBones = (kr, q) => { const c = +(kr && kr.cost && kr.cost[q]) || 0; if (!c || kr.bonesOnly || !(+kr.plate > 0) || !(+kr.usd1 > 0)) return c; return Math.round((c * kr.usd1) / (kr.usd1 + +kr.plate)); };
-function shKit(sku) { const m = String(sku).match(/^ADEUK-([A-Z]{2})-.*?(-140)?$/); return m && SH.kitcost && SH.kitcost.rows ? SH.kitcost.rows[m[1] + (m[2] ? "_140" : "")] : null; }
+function shKit0(sku) { const m = String(sku).match(/^ADEUK-([A-Z]{2})-.*?(-140)?$/); return m && SH.kitcost && SH.kitcost.rows ? SH.kitcost.rows[m[1] + (m[2] ? "_140" : "")] : null; }
+// 소재 고르기 (12-21): kit-cost 에 materials 가 있을 때만. 기본 소재(보통 9600 흰색)는 지금 값 그대로, 다른 소재는 그 소재 견적(없으면 배수 factor, 그것도 없으면 기본 값 + 표시)
+const kcMats = () => { const L = (SH.kitcost && Array.isArray(SH.kitcost.materials) && SH.kitcost.materials) || []; return L.length > 1 ? L : []; };
+const kcDef = () => { const L = kcMats(); return (L.find((m) => m.def) || L[0] || {}).id || ""; };
+const kcMat = () => { const L = kcMats(), v = localStorage.getItem("kcMat") || ""; return L.some((m) => m.id === v) ? v : kcDef(); };
+function shKit(sku) { const r = shKit0(sku), id = kcMat(); if (!r || !id || id === kcDef()) return r;
+  const m = r.mats && r.mats[id]; if (m && (m.usd1 > 0 || Object.values(m.cost || {}).some((v) => v > 0))) return { ...r, usd1: m.usd1 || r.usd1, cost: { ...r.cost, ...Object.fromEntries(Object.entries(m.cost || {}).filter(([, v]) => v > 0)) }, ...(m.plate != null ? { plate: m.plate } : {}), matId: id };
+  const f = +(kcMats().find((x) => x.id === id) || {}).factor; if (f > 0) return { ...r, usd1: Math.round(r.usd1 * f * 100) / 100, cost: Object.fromEntries(Object.entries(r.cost || {}).map(([q, v]) => [q, Math.round(v * f)])), matId: id, matEst: true };
+  return { ...r, matMiss: true }; }
 // ── 상품, 가격, 재고 표 (2026-12-07 새 화면: 공룡별 묶음, 바뀐 줄만 저장) — 저장 값 · 가격 계산은 예전과 같다 ──
 const SPF = new Set(), SPX = new Set(), SPC = { "화이트": "#ECEBE6", "내추럴 화이트": "#E6DDCB", "상아 옐로": "#E7D6A4", "스톤 그레이": "#8C8D8A", "블랙": "#2A2A2B", "투명": "#D8E4EA", "화석 브라운": "#6E4B2F" };
 const spNum = (v) => +String(v ?? "").replace(/[^\d]/g, "") || 0, spFmt = (n) => (n ? Number(n).toLocaleString("ko-KR") : "");
@@ -2575,7 +2583,7 @@ function spRow(p, kFee, sub, kids, br) { const c = shCost(p);
   const g = spBase(p.sku), nm = sub ? p.name.replace(/\s*\(140%\)\s*$/, "") : p.name, cols = String(p.options || "").split(/\s*[·,]\s*/).filter(Boolean);
   const dots = cols.length ? `<span class="sp-dots" title="${esc(cols.join(", "))}">${cols.map((n) => `<i style="--c:${SPC[n] || "#ccc"}"></i>`).join("")}</span>` : "";
   const W = SH.notifyWait || {}, wait = (W[p.sku] ? `<span class="sp-badge">출시 알림 ${W[p.sku]}명</span>` : "") + (W["re:" + p.sku] ? `<span class="sp-badge" title="재고를 채우면 저절로 알림">재입고 알림 ${W["re:" + p.sku]}명</span>` : "");
-  const costT = c ? `원가표 기준${mt ? `, 부자재 ${won(mt)}원 포함` : ""}` : kr ? `뼈 부품 (공장에 1세트) ${won(u0)}원\n받침판 ${ki.plate != null ? won(kPl) + "원 (직접 입력)" : "값 비어 있음 (공룡별 부속품에서 입력)"}\n부품 (핀, 봉, 상자, 속포장) ${won(mt)}원${kiParts ? " (직접 입력)" : " (어림)"}` : "";
+  const costT = c ? `원가표 기준${mt ? `, 부자재 ${won(mt)}원 포함` : ""}` : kr ? `뼈 부품 (공장에 1세트) ${won(u0)}원${kr.matId ? ` (${esc((kcMats().find((m) => m.id === kr.matId) || {}).name || kr.matId)}${kr.matEst ? ", 배수 어림" : ""})` : kr.matMiss ? " (이 소재 견적 없음, 기본 소재 값)" : ""}\n받침판 ${ki.plate != null ? won(kPl) + "원 (직접 입력)" : "값 비어 있음 (공룡별 부속품에서 입력)"}\n부품 (핀, 봉, 상자, 속포장) ${won(mt)}원${kiParts ? " (직접 입력)" : " (어림)"}` : "";
   const mgT = mg ? `판매가 ${won(mg.price)} − 부가세 ${won(mg.vat)} − 결제 수수료 ${won(mg.fee)}${mg.ship ? " − 배송 " + won(mg.ship) : ""} − 원가 ${won(u0)}${kPl ? " − 받침판 " + won(kPl) : ""}${mt ? " − " + (kr ? "부품" : "부자재") + " " + won(mt) : ""} = ${won(mg.left)}원${mg1 ? `\n1세트씩 주문하면 ${won(mg1.left)}원 (${mg1.rate.toFixed(1)}%)` : ""}` : "";
   const d = kr && p.price ? kSale - p.price : 0, plW = kr && kr.plate && SH.kitcost.fx ? Math.round((kr.plate * SH.kitcost.fx) / 100) * 100 : 0;
   return `<tr data-sku="${esc(p.sku)}" data-g="${esc(g)}" class="${sub ? "sp-sub" : ""}${p.active ? "" : " is-off"}"${sub && SPX.has(g) ? " hidden" : ""} data-o="">
@@ -2600,7 +2608,7 @@ function spDraw() { if (!$("#spRows")) return; const br = $("#shBrand").value, q
   document.querySelectorAll("#spRows tr[data-sku]").forEach((tr) => { tr.dataset.o = spVals(tr); const k = keep[tr.dataset.sku];
     if (k) { tr.querySelector(".spp").value = k[0]; tr.querySelector(".sps").value = k[1]; tr.querySelector(".spa").checked = k[2]; tr.querySelector(".spm").checked = k[3]; if (tr.querySelector(".spn")) tr.querySelector(".spn").value = k[4]; spMark(tr); } });
   $("#spCnt").textContent = L.length === all.length ? `${all.length}개` : `${all.length}개 중 ${L.length}개`;
-  const K = SH.kitcost; $("#spKit").innerHTML = K ? `<span class="sp-ichip">환율 <b>${won(K.fx)}원</b></span><span class="sp-ichip">마진 <b>${esc(String(K.margin))}%</b></span><span class="sp-ichip">결제 수수료 <b>${kFee}%</b></span><span class="sp-ichip">원가는 <b>주문 1건(1세트)</b> 기준</span><span class="sp-ichip sp-ichip--m">${esc(K.made || "")} 계산</span>` : '<span class="muted">JLC 제안가 자료가 아직 없어요</span>';
+  const K = SH.kitcost; $("#spKit").innerHTML = K ? `<span class="sp-ichip">환율 <b>${won(K.fx)}원</b></span><span class="sp-ichip">마진 <b>${esc(String(K.margin))}%</b></span><span class="sp-ichip">결제 수수료 <b>${kFee}%</b></span><span class="sp-ichip">원가는 <b>주문 1건(1세트)</b> 기준</span><span class="sp-ichip sp-ichip--m">${esc(K.made || "")} 계산</span>${kcMats().length ? `<label class="sp-ichip">소재 <select id="kcMatSel" aria-label="원가 계산 소재">${kcMats().map((m) => `<option value="${esc(m.id)}"${m.id === kcMat() ? " selected" : ""}>${esc(m.name || m.id)}${m.id === kcDef() ? " (기본)" : ""}</option>`).join("")}</select></label>${kcMat() !== kcDef() ? `<span class="sp-ichip sp-ichip--m">이 소재 견적이 없는 키트는 기본 소재 값으로 보여요${kcMats().find((m) => m.id === kcMat() && m.factor) ? ", 배수로 어림한 키트는 '어림'" : ""}</span>` : ""}` : ""}` : '<span class="muted">JLC 제안가 자료가 아직 없어요</span>';
   $("#spHelp2").textContent = `남는 돈 = 판매가 − 부가세 − 결제 수수료(${kFee}%) − 원가(아득: 뼈 부품 공장값 1세트 + 받침판 값 + 부품값, 받침판과 부품값은 "공룡별 부속품"에서 직접 넣고, 부품값이 비면 부자재 어림). 받침판 없이: 금액을 넣고 저장하면 손님이 '받침판 포함 / 받침판 없이'를 고를 수 있어요(비우면 받침판 포함만). 칸에 마우스를 올리면 내역이 보여요. 남는 돈 색: 초록 30% 이상, 노랑 15~30%, 빨강 15% 미만. 제안가의 '적용'은 판매가 칸에 넣기만 하고, 저장을 눌러야 바뀝니다.`;
   spBar(); }
 function spMark(tr) { tr.classList.toggle("is-dirty", spVals(tr) !== tr.dataset.o); tr.querySelector(".spp").classList.toggle("is-ch", JSON.parse(spVals(tr)).p !== JSON.parse(tr.dataset.o || "{}").p); }
@@ -2635,6 +2643,7 @@ document.querySelectorAll("[data-spf]").forEach((b) => b.addEventListener("click
   SPF.has(k) ? SPF.delete(k) : (SPF.add(k), x && SPF.delete(x)); document.querySelectorAll("[data-spf]").forEach((c) => c.setAttribute("aria-pressed", String(SPF.has(c.dataset.spf)))); spDraw(); }));
 document.querySelectorAll("[data-spb]").forEach((b) => b.addEventListener("click", () => { $("#shBrand").value = b.dataset.spb; $("#shBrand").dispatchEvent(new Event("change")); }));
 $("#spQ").addEventListener("input", () => spDraw());
+$("#spKit").addEventListener("change", (e) => { if (e.target.id === "kcMatSel") { localStorage.setItem("kcMat", e.target.value); spDraw(); } });
 $("#spHelpB").addEventListener("click", (e) => { const h = $("#spHelp"); h.hidden = !h.hidden; e.currentTarget.setAttribute("aria-expanded", String(!h.hidden)); });
 addEventListener("beforeunload", (e) => { if (document.querySelector("#spRows tr.is-dirty")) { e.preventDefault(); e.returnValue = ""; } });
 $("#ktRows").addEventListener("click", async (e) => { const b = e.target.closest("[data-ktcopy]"); if (!b) return;

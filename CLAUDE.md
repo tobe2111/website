@@ -416,3 +416,5 @@ node --experimental-sqlite cloudflare/test-e2e/send-drill.mjs # 발송 리허설
 node --experimental-sqlite cloudflare/scripts/measure.mjs     # 성능 실측
 node --experimental-sqlite cloudflare/scripts/a11y.mjs        # 접근성 실측 (WCAG AA)
 ```
+- 2026-12-21 **원가 소재 고르기**(사장님 '소재들마다 가격대도 어드민에'): kit-cost.json 에 `materials`(문서: `[{id, name, default, factor}]`, 줄: `{<id>: {usd1, cost:{수량:원}, plate}}`)가 오면 `kitCostIngest` 가 `materials` · 줄 `mats` 로 저장(없으면 지금과 같음).
+  관리자 '상품, 가격, 재고' 정보 줄의 '소재' 칸(이 기기 기억 `kcMat`)으로 원가 · 남는 돈 · 제안가가 그 소재 값으로 바뀜 — 그 소재 견적이 없는 키트는 `factor` 배수 어림, 그것도 없으면 기본 소재 값(마우스를 올리면 표시). 서버의 자동 판매가 · 마진 경고는 계속 기본 소재(9600 흰색) 기준.
