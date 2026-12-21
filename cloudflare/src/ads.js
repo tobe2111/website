@@ -1744,6 +1744,8 @@ export async function noteTaskState(db, cid, task, r, today = kstToday()) {
     return { ...r, stuck: { task, days: cur.streak, since: cur.since, reason: cur.reason } };
   return r;
 }
+// 사람이 정해 줘야 풀리는 멈춤(마진율 · 기준선)은 3일을 기다리지 않고 첫날부터 콘솔 맨 위에 (12-21 투모로우: 이틀 동안 아무도 못 봄)
+export const NEEDS_HUMAN = /^마진율 확인 필요/;
 export async function stuckTasks(db) {
   const rows = await D.all(db, "SELECT key, value FROM settings WHERE key LIKE ?", `${TASK_STATE_PREFIX}%`).catch(() => []);
   const out = [];
@@ -1751,7 +1753,8 @@ export async function stuckTasks(db) {
     let st = {};
     try { st = JSON.parse(row.value || "{}") || {}; } catch { continue; }
     for (const [task, v] of Object.entries(st))
-      if (v && v.streak >= STUCK_DAYS && v.reason) out.push({ customerId: row.key.slice(TASK_STATE_PREFIX.length), task, days: v.streak, since: v.since, reason: v.reason });
+      if (v && v.reason && (v.streak >= STUCK_DAYS || (v.streak >= 1 && NEEDS_HUMAN.test(v.reason))))
+        out.push({ customerId: row.key.slice(TASK_STATE_PREFIX.length), task, days: v.streak, since: v.since, reason: v.reason, human: NEEDS_HUMAN.test(v.reason) });
   }
   return out.sort((a, b) => b.days - a.days);
 }

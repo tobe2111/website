@@ -1134,8 +1134,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const nameOf = new Map(clients.map((c) => [String(c.customer_id), c.name]));
   const stuckPanel = stuck.length ? `<section class="panel panel-accent" id="stuck">
     <h2 class="panel-title">멈춤 의심 <span class="badge badge-no">${stuck.length}건</span></h2>
-    <p class="panel-hint">자동 운영의 일이 ${A.STUCK_DAYS}일 넘게 같은 이유로 아무것도 못 하고 있습니다. 조건이 이 계정에 맞지 않아 영영 안 풀리는 경우가 많으니, 이유를 보고 고치세요.</p>
-    <ul class="ads-todo">${stuck.slice(0, 20).map((x) => `<li><span class="ads-todo-k">${esc(x.days)}일째</span><div><b>${esc(nameOf.get(x.customerId) || x.customerId)} · ${esc(TASK_NAME[x.task] || x.task)}</b>
+    <p class="panel-hint">자동 운영의 일이 ${A.STUCK_DAYS}일 넘게 같은 이유로 아무것도 못 하고 있습니다. 조건이 이 계정에 맞지 않아 영영 안 풀리는 경우가 많으니, 이유를 보고 고치세요. '사람 결정 필요'는 첫날부터 보입니다 (마진율을 넣어 주셔야 풀림).</p>
+    <ul class="ads-todo">${stuck.slice(0, 20).map((x) => `<li><span class="ads-todo-k">${x.human ? "사람 결정 필요" : `${esc(x.days)}일째`}</span><div><b>${esc(nameOf.get(x.customerId) || x.customerId)} · ${esc(TASK_NAME[x.task] || x.task)}</b>
       <span class="ads-sub2">${esc(x.reason)} (${esc(x.since)}부터)</span></div></li>`).join("")}</ul></section>` : "";
   const modePanel = modeChg.length ? `<section class="panel" id="mode-change">
     <h2 class="panel-title">판단 기준이 바뀐 고객 <span class="badge badge-wait">최근 7일 ${modeChg.length}곳</span></h2>
