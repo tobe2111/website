@@ -1358,8 +1358,13 @@ const fingerprint = (src) => {
 export const schemaStamp = () => `${SCHEMA_VERSION}.${fingerprint(String(migrateColumns))}`;
 
 export async function ensureSchema(db) {
-  const has = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='associations'").first();
   const stamp = schemaStamp();
+  // 가장 흔한 경우(도장이 같음)는 한 번만 묻고 끝낸다. 표가 없으면 이 줄이 실패해 아래로 간다.
+  try {
+    const v0 = await db.prepare("SELECT value FROM settings WHERE key='schema_version'").first();
+    if (v0 && v0.value === stamp) return false;
+  } catch {}
+  const has = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='associations'").first();
   if (has) {
     // 패스트패스: 세대와 지문이 모두 같을 때만 마이그레이션 검사(~15회 왕복) 생략 → 콜드스타트 단축
     try {

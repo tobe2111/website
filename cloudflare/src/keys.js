@@ -53,8 +53,12 @@ export async function readStoredKeys(db, rawDb) {
   if (hit && Date.now() - hit.at < TTL_MS) return hit.vals;
   const vals = {};
   try {
+    // 한 번에 묶어 읽는다(예전엔 열쇠마다 한 번씩 20번, 서버가 새로 깰 때마다 그만큼 느렸다)
+    const names = STORED_KEYS.map(([name]) => settingKey(name));
+    const { results } = await db.prepare(`SELECT key, value FROM settings WHERE key IN (${names.map(() => "?").join(",")})`).bind(...names).all();
+    const got = new Map((results || []).map((r) => [r.key, r.value]));
     for (const [name] of STORED_KEYS) {
-      const v = await D.getSetting(db, settingKey(name));
+      const v = got.get(settingKey(name));
       if (v) vals[name] = String(v).trim();
     }
   } catch { /* settings 표가 아직 없으면 빈 것으로 */ }
