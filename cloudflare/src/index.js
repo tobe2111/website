@@ -31,6 +31,11 @@ import * as powerlinkPages from "./powerlinkPages.js";
 const CSS_LEAN = new Map();
 const stripCssComments = (css) => String(css).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\n{3,}/g, "\n\n");
 
+// 아이솔레이트 단위 기억의 열쇠. 실제 Cloudflare 에서는 env.DB 가 요청마다 새 객체로 온다.
+// 그 객체를 열쇠로 쓰면 매 요청 잊어버려, 로그인 화면 하나에도 D1 을 24번 물었다(스키마 도장 2 + 저장 열쇠 20 + 계정 1).
+// 진짜 D1(클래스 인스턴스)은 한 아이솔레이트에 하나뿐이라 한 열쇠로 모은다. 시험용 가짜 DB(평범한 객체)는 시험마다 달라 객체 그대로.
+const ISOLATE_DB_KEY = {};
+export const dbCacheKey = (db) => (db && typeof db === "object" && Object.getPrototypeOf(db) !== Object.prototype ? ISOLATE_DB_KEY : db);
 const _schemaReady = new WeakSet(); // DB 별 스키마 준비 캐시
 const _usersConfirmed = new WeakSet(); // DB 별 "계정 존재" 확인 캐시
 
@@ -661,7 +666,8 @@ async function handle(request, env) {
   const timing = { t0: Date.now(), db: { n: 0, ms: 0 }, embedOk: pathname === "/super" || pathname.startsWith("/super/") || pathname === "/login" };
   const rawDb = env.DB;
   const db = instrumentDb(rawDb, timing.db);
-  env = { ...env, DB: db, DB_RAW: rawDb }; // 핸들러 내부 D1 사용도 계측에 포함 · DB_RAW 는 아이솔레이트 단위 캐시의 열쇠
+  const dbKey = dbCacheKey(rawDb);
+  env = { ...env, DB: db, DB_RAW: dbKey }; // 핸들러 내부 D1 사용도 계측에 포함 · DB_RAW 는 아이솔레이트 단위 캐시의 열쇠(D1 객체 아님)
   const isProd = (env.PUBLIC_SCHEME || "https") === "https";
   setMediaBase(env.MEDIA_PUBLIC_BASE || "");
   setOrigin(url.origin); // og:image 등 절대 URL 조립용
@@ -710,17 +716,17 @@ async function handle(request, env) {
   }
 
   // 최초 실행: 표 자동 생성 + 세션 시크릿 자동 확보 (시크릿·스키마 명령 불필요)
-  if (!_schemaReady.has(rawDb)) { await ensureSchema(db); _schemaReady.add(rawDb); }
+  if (!_schemaReady.has(dbKey)) { await ensureSchema(db); _schemaReady.add(dbKey); }
   // 워커 Secret 으로 들어온 값인지 D1 에서 자동 생성된 값인지는 여기서만 구분할 수 있다.
   // (아래부터는 항상 채워진 상태라 핸들러에서는 출처를 알 수 없다.) 값이 아니라 사실만 넘긴다.
   const secretFromWorker = !!(env.SESSION_SECRET && env.SESSION_SECRET !== "");
   env = { ...env, SESSION_SECRET: await resolveSessionSecret(env), SESSION_SECRET_IS_WORKER: secretFromWorker };
   // 운영사가 콘솔에서 붙여넣은 지도 열쇠, 워커 Secret 이 빈 것만 채운다 (keys.js)
-  env = await withStoredKeys(env, db, rawDb);
+  env = await withStoredKeys(env, db, dbKey);
 
   // 설치 마법사 게이트: 계정이 하나도 없으면 /setup 으로 유도
-  if (!_usersConfirmed.has(rawDb)) {
-    if ((await D.countUsers(db)) > 0) _usersConfirmed.add(rawDb);
+  if (!_usersConfirmed.has(dbKey)) {
+    if ((await D.countUsers(db)) > 0) _usersConfirmed.add(dbKey);
     else if (pathname !== "/setup") return finalize(redirect("/setup"), [], env, timing);
   }
 

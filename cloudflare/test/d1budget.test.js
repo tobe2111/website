@@ -60,3 +60,16 @@ test("쓴 줄은 한 문장으로 더한다, 겹쳐 돈 두 작업의 몫이 모
   await withPowerlinkBudget(env, now, slow(3));
   assert.deepEqual(await budgetState(db, now), { day: "2026-12-07", rows: (await budgetState(db, now)).rows, runs: 1 }, "날짜가 바뀌면 새로");
 });
+
+test("요청마다 D1 객체가 새로 와도(실제 Cloudflare) 스키마 도장 · 저장 열쇠를 다시 읽지 않는다", async () => {
+  const { default: worker } = await import("../src/index.js");
+  const env = makeEnv();
+  // 진짜 D1 처럼 클래스 인스턴스, 요청마다 새로 만든다
+  class FreshD1 { constructor(inner) { this.inner = inner; } prepare(sql) { FreshD1.n++; return this.inner.prepare(sql); } batch(s) { FreshD1.n++; return this.inner.batch(s); } }
+  FreshD1.n = 0;
+  const go = () => worker.fetch(new Request("http://localhost/login"), { ...env, DB: new FreshD1(env.DB) }, { waitUntil() {} });
+  await go();
+  FreshD1.n = 0;
+  await go(); await go();
+  assert.ok(FreshD1.n <= 4, `두 번째부터는 거의 묻지 않아야 함: ${FreshD1.n}번`);
+});
