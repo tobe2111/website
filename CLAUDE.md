@@ -40,6 +40,10 @@
 
 ### JLCAPI (JLCPCB · JLC3DP 연동) — api.jlcpcb.com
 
+- 2026-12-21: 관리자 쇼핑몰 '공룡별 부속품, 원가 입력' 카드에 **지금 JLC 견적**(`/api/admin/jlc/kitpart`, 원가 자료 `files` 의 판매판 뼈 파일로 실시간 calculate, 주문 아님)과
+  **원가 지금 다시 계산**(`/api/admin/kitcost/refresh`: dino-kits `kit-cost.yml` 을 GitHub API 로 돌림). 두 번째는 Pages Secret `GH_DISPATCH_TOKEN`
+  (GitHub fine-grained 토큰, 저장소 dino-kits 하나, 권한 Actions: Read and write)이 있어야 동작. 없으면 버튼이 넣는 방법을 안내한다.
+
 - 로그인: **Google 계정 tobe211167@gmail.com** (위 결제 엔진 Cloudflare 계정과 같은 메일).
 - 2026-11-28 에 PCB · 3D · Parts · SMT Stencil · JLC Balance 권한을 신청 → 모두 Reviewing(심사 중).
   3D 프린팅 연동에 필요한 건 **3D** 하나뿐입니다.
