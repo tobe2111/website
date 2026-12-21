@@ -626,8 +626,7 @@ ${blk("교환과 반품이 어려운 경우", [
 <label data-ipm-card><input type="radio" name="ipm" value="CARD" checked><span>International card <small>(Visa, Mastercard, JCB, AMEX, UnionPay)</small></span></label><label data-ipm-pp><input type="radio" name="ipm" value="PAYPAL"><span>PayPal <small>(charged in US dollars)</small></span></label></fieldset>
 <div class="tw" data-widget hidden><div id="tw-methods"></div><div id="tw-agree"></div></div>
 <fieldset class="pm" data-kpm><legend>결제 수단</legend>
-<label><input type="radio" name="pm" value="CARD" checked><span>카드 · 간편결제</span></label><label><input type="radio" name="pm" value="TOSSPAY"><span>토스페이</span></label>
-<label><input type="radio" name="pm" value="KAKAOPAY"><span>카카오페이</span></label><label><input type="radio" name="pm" value="NAVERPAY"><span>네이버페이</span></label></fieldset>
+<label><input type="radio" name="pm" value="CARD" checked><span>카드, 간편결제 (결제 창에서 카드사나 간편결제를 골라요)</span></label><p class="muted" data-twerr hidden></p></fieldset>
 <label class="agree agree--all"><input type="checkbox" data-allagree><span><b>모두 동의</b> <small>(아래 선택 항목 포함)</small></span></label>
 <label class="agree" data-kmkt><input type="checkbox" name="mkt"><span>새 상품 · 할인 소식을 문자로 받을래요 <small>(선택 · 문자 속 수신 거부로 언제든 그만 받을 수 있어요)</small></span></label>
 <label class="agree"><input type="checkbox" name="mtoAgree" required><span data-en="&lt;b&gt;Made to order.&lt;/b&gt; Once we start making your item (usually one day after payment), we can't accept cancellations or returns for a change of mind. Damaged or faulty items are always replaced or refunded. Import duties and taxes in your country, if any, are paid by you."><b>주문 제작 상품</b>이라 제작을 시작한 뒤(결제 뒤 보통 하루)에는 단순 변심에 의한 취소와 반품이 제한될 수 있다는 것을 확인했어요. 불량이나 파손은 언제나 교환, 환불돼요.</span></label>

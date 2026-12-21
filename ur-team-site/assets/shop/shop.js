@@ -276,7 +276,10 @@
       var w = window.TossPayments(d.wck).widgets({ customerKey: window.TossPayments.ANONYMOUS });
       return w.setAmount({ currency: "KRW", value: TWA }).then(function () { return w.renderPaymentMethods({ selector: "#tw-methods", variantKey: "DEFAULT" }); })
         .then(function () { TW = w; w.renderAgreement({ selector: "#tw-agree", variantKey: "AGREEMENT" }).catch(function () {}); return w.setAmount({ currency: "KRW", value: TWA }); });
-    }).catch(function () { TWF = true; TW = null; box.hidden = true; if (kpm) kpm.hidden = false; });
+    }).catch(function (e) { TWF = true; TW = null; box.hidden = true; if (kpm) kpm.hidden = false;
+      var c = String((e && e.code) || "UNKNOWN").replace(/[^\w]/g, "").slice(0, 40), m = String((e && e.message) || "").slice(0, 120); if (window.console) console.error("결제 위젯 오류", c, m);
+      var n = $("[data-twerr]"); if (n) { n.hidden = false; n.textContent = "결제 위젯을 불러오지 못해 기본 결제 창으로 결제해요. 결제 창에서 카드사나 간편결제를 고를 수 있어요. (위젯 오류: " + c + (m ? ", " + m : "") + ")"; }
+      try { fetch("/api/shop/fail", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: "WIDGET_" + c, msg: m }) }).catch(function () {}); } catch (x) {} });
   }
   // ── 주문서 기억: 결제가 안 끝나 돌아와도 다시 쓰지 않게 이 기기에만 하루 저장, 결제가 끝나면 지움 ──
   var FKEY = "ur-shop-form", FF = ["name", "phone", "email", "zip", "addr1", "addr2", "memo"], FC = ["mkt", "mtoAgree", "agree"];
