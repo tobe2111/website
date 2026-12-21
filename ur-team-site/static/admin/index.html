@@ -2291,7 +2291,7 @@ function kpDraw() { const K = kpKits(), cur = $("#kpKit").value, P = SH.pack;
       + (R.wait.length ? `<details style="margin-top:10px"><summary><b>확인 대기 버전</b> <span class="muted">(${R.wait.map((o) => esc(o.folder || "")).join(", ")}) 아직 팔지 않는 판</span></summary>${R.wait.map((o) => `<h3 style="margin:10px 0 6px;font-size:15px">${esc(o.st || "확인 대기")} <span class="muted">${esc(o.folder || "")}</span></h3>${tbl(o)}`).join("")}</details>` : "");
   if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#kpCard .grid")) return;
   $("#kpPlate").value = ki.plate != null ? spFmt(ki.plate) || "0" : ""; $("#kpParts").value = ki.parts != null ? spFmt(ki.parts) || "0" : ""; $("#kpMemo").value = ki.memo || "";
-  const est = (R.sale[0] && R.sale[0].cost) ? +R.sale[0].cost["부자재 합계 원"] || 0 : 0; $("#kpParts").placeholder = est ? `비우면 어림 (포장표 ${won(est)}원, 부자재 카드 기준 ${won(shMat(kit.sku))}원)` : "비우면 어림";
+  const est = (R.sale[0] && R.sale[0].cost) ? +R.sale[0].cost["부자재 합계 원"] || 0 : 0; const kr0 = shKit(kit.sku), ke = kr0 && +kr0.partsEst; $("#kpParts").placeholder = ke ? `비우면 어림 ${won(ke)}원 (원가 계산 자료)` : est ? `비우면 어림 (포장표 ${won(est)}원, 부자재 카드 기준 ${won(shMat(kit.sku))}원)` : "비우면 어림";
   $("#kpMsg").textContent = ki.at ? `저장한 때 ${tKST(ki.at)}` : ""; }
 $("#kpKit").addEventListener("change", () => { $("#kpMsg").textContent = ""; document.activeElement.blur(); kpDraw(); }); $("#kpQty").addEventListener("input", kpDraw);
 $("#kpSave").addEventListener("click", async () => { const k = $("#kpKit").value; if (!k) return; const v = (q) => { const t = $(q).value.trim(); return t === "" ? "" : spNum(t); };
@@ -2565,7 +2565,7 @@ const spNp = (tr) => (tr.querySelector(".spn") ? spNum(tr.querySelector(".spn").
 const spVals = (tr) => JSON.stringify({ p: spNum(tr.querySelector(".spp").value), n: spNp(tr), s: String(tr.querySelector(".sps").value), a: tr.querySelector(".spa").checked, m: tr.querySelector(".spm").checked });
 function spRow(p, kFee, sub, kids, br) { const c = shCost(p);
   const kq = (SH.kitcost && SH.kitcost.qtys) || ["1"], kr = shKit(p.sku), kQ = kq.includes("1") ? "1" : kq[0]; // 주문이 올 때마다 1세트씩 공장에 맡기므로 1세트 원가로 본다
-  const ki = kr ? kiOf(p.sku) : {}, mtA = shMat(p.sku), kiParts = kr && ki.parts != null, mt = kr ? (kiParts ? +ki.parts : mtA) : mtA, kPl = kr ? +ki.plate || 0 : 0; // 키트: 사장님 입력(받침판 값, 부품값) 우선, 부품값이 없으면 부자재 어림
+  const ki = kr ? kiOf(p.sku) : {}, mtA = shMat(p.sku), kiParts = kr && ki.parts != null, mt = kr ? (kiParts ? +ki.parts : +kr.partsEst || mtA) : mtA, kPl = kr ? +ki.plate || 0 : 0; // 키트: 사장님 입력(받침판 값, 부품값) 우선, 부품값이 없으면 부자재 어림
   const u0 = c ? pcUnit(c) : kr ? kiBones(kr, kQ) : 0, u = u0 + mt + kPl, mg = p.price && (c || kr) ? pcMarginOf(u, p.price, c ? c.fee || 0 : kFee, c ? c.shipCost || 0 : 0) : null, mg1 = null;
   const kSale = kr ? Math.ceil((u * (1 + (+SH.kitcost.margin || 35) / 100) * 1.1) / (1 - (+SH.kitcost.fee || kFee) / 100) / 100) * 100 : 0; // 뼈 + 받침판 + 부품까지 넣은 제안가
   const g = spBase(p.sku), nm = sub ? p.name.replace(/\s*\(140%\)\s*$/, "") : p.name, cols = String(p.options || "").split(/\s*[·,]\s*/).filter(Boolean);

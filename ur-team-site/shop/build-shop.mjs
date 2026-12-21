@@ -10,6 +10,9 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 
 import { join, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { REAL, NAME_FIX } from "./adeuk-real.mjs";
+// 받침판 크기 글: 숫자가 있으면 괄호 앞에 mm ("225.9 × 278.4 mm (2조각 …)"), 숫자가 없으면 mm 를 붙이지 않는다
+const plMm = (t) => (!t ? "" : !/\d\s*×/.test(t) ? t : /\(/.test(t) ? t.replace(/\s*\(/, " mm (") : t + " mm");
+const plOne = (p) => (/2조각|두 조각|2단/.test((p.plate || "") + (p.plateNote || "")) ? "학명 이름표가 새겨진 받침판 1개 (2조각, 끼워 맞춤)" : "학명 이름표가 새겨진 받침판 1개");
 // 상품 구조화 데이터: 가격(offers) · 별점이 없으면 구글이 'Product' 를 오류로 본다(2026-12-12 Search Console 알림).
 // 정적 페이지에는 가격이 없으니 Thing 으로 두고, 워커(shopLdFix)가 판매 중 가격이나 후기가 있을 때만 Product 로 바꾼다.
 const LD_PROD = "Thing";
@@ -212,7 +215,7 @@ ${heroA()}
   });
   for (const p of A) adeukPage(p);
   // ── 상자 속 QR 카드 → 상자 안내 페이지 (검색엔진에는 안 보임) · 인쇄용 카드 ──
-  const boxList = (p) => [p.parts && `레진 부품 ${p.parts}개`, p.pins && `스테인리스 핀 ${p.pins}개 (여분 포함)`, p.rods && `받침봉 ${p.rods}개`, "학명 이름표가 새겨진 받침판 1개"].filter(Boolean);
+  const boxList = (p) => [p.parts && `레진 부품 ${p.parts}개`, p.pins && `스테인리스 핀 ${p.pins}개 (여분 포함)`, p.rods && `받침봉 ${p.rods}개`, plOne(p)].filter(Boolean);
   const kAfter = `<li><h2>다 만들었다면</h2><p>주문 조회에서 주문 번호와 휴대폰 뒷자리를 넣고 별점과 한 줄 후기를 남겨 주세요. <b data-rvcpn></b></p><a class="kbtn" href="/shop/order/">후기 남기기</a></li>
 <li><h2>깨졌거나 모자란 부품이 있다면</h2><p>받은 날부터 3개월 안에 주문 조회의 <b>교환 · 반품 신청</b>을 눌러 사진과 함께 알려 주세요. 배송비는 저희가 내고 새로 보내 드려요.</p><a class="kbtn kbtn--line" href="/shop/order/">교환 · 반품 신청</a></li>`;
   for (const p of A) page({ path: `/shop/k/adeuk/${p.slug}/`, brand: "adeuk", noindex: true, title: `${p.name} 상자 안내 | 아득`, desc: `${p.name} 키트의 부품 확인 · 조립 그림 · 후기 · 교환 안내`, img: p.photos[0].f + "-1600.webp",
@@ -274,10 +277,10 @@ ${kitN ? `<p class="axreal__kit axr">이 키트는 실제의 <b>약 1/<span data
     const buyArea = !two ? facts(p) + swatches + buyBox(p, "adeuk") : `<div class="sz" role="radiogroup" aria-label="크기 고르기">${two.map((x) => `<button type="button" role="radio" aria-checked="${x === p}" data-sz="${x.big ? 140 : 100}" data-len="${len(x)}"><b>${x.big ? "140% 큰 판" : "기본 크기"}</b><span>${esc(sizeShort(x) || (x.big ? "1.4배" : ""))}</span></button>`).join("")}</div>
 ${swatches}
 ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidden"}>${facts(x)}${buyBox(x, "adeuk")}</div>`).join("\n")}`;
-    const rows = [["완성 크기", p.sizeNote], ["축척", p.scale], ["레진 부품", p.parts && `${p.parts}개`], ["받침판", [p.plate && p.plate + " mm", p.plateNote].filter(Boolean).join(" · ")],
+    const rows = [["완성 크기", p.sizeNote], ["축척", p.scale], ["레진 부품", p.parts && `${p.parts}개`], ["받침판", [plMm(p.plate), p.plateNote].filter(Boolean).join(" · ")],
       ["스테인리스 핀", p.pins && `${p.pins}개 — ${p.pinsDetail}`], ["받침봉", p.rods ? `${p.rods}개 — ${p.rodsDetail}` : ""], ["완성 무게", p.weight && `${p.weight.replace(/^약 /, "약 ")} g`.replace(/g g$/, "g").replace(/\(핀 제외\) g/, "g (핀 제외)")],
       ["접착제", p.glue], ["권장 연령 · 난이도", p.age], ["조립 시간", p.time], ["실제 크기", p.realLen], ["살았던 시대", p.era], ["색상", `${ADEUK_COLORS.map((c) => c.n).join(" · ")} (기본 ${ADEUK_COLORS[0].n})`]].filter(([, v]) => v);
-    const box = [`레진 부품 ${p.parts}개`, p.pins && `스테인리스 핀 ${p.pins}개 (여분 포함)`, p.rods && `받침봉 ${p.rods}개`, "학명 이름표가 새겨진 받침판 1개"].filter(Boolean);
+    const box = [`레진 부품 ${p.parts}개`, p.pins && `스테인리스 핀 ${p.pins}개 (여분 포함)`, p.rods && `받침봉 ${p.rods}개`, plOne(p)].filter(Boolean);
     const age = (x) => (String(x.era || "").match(/^[^,]+/) || [""])[0], idx = A.indexOf(p), rest = A.filter((x) => x.slug !== p.slug && x.code !== p.code && !x.big);
     const same = age(p) ? rest.filter((x) => age(x) === age(p)) : [], rot = rest.slice(idx % Math.max(1, rest.length)).concat(rest.slice(0, idx % Math.max(1, rest.length)));
     const others = [...new Set([...same, ...rot.sort((a, b) => b.ready - a.ready)])].slice(0, 3); // 같은 시대 먼저, 나머지는 페이지마다 다르게
@@ -303,8 +306,8 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const shots = ph.length > 1 ? `<section class="axw axshots" id="detail"><h2 class="axr">가까이 보기</h2><p class="axsec__sub axr">작은 뼈 하나까지 나눠 만들었어요.</p><div class="axshots__g">${ph.slice(1).map((x) => `<figure class="axr"><img src="${x.f}-1600.webp" alt="${esc(p.name)} ${esc(x.cap)}" width="${x.w}" height="${x.h}" loading="lazy">${x.cap ? `<figcaption>${esc(x.cap)}</figcaption>` : ""}</figure>`).join("")}</div></section>` : "";
     // 받침판 크기: 'cm 두 자리 + 두께' 로 짧게, mm 원래 값과 덧붙임 설명은 마우스를 올리면(title)
     const pm = String(p.plate || "").match(/^([\d.]+)\s*×\s*([\d.]+)\s*×\s*([\d.]+)/), c1 = (v) => (+v / 10).toFixed(1).replace(/\.0$/, "");
-    const pSize = pm ? `약 ${c1(pm[1])} × ${c1(pm[2])} cm, 두께 ${c1(pm[3])} cm` : p.plate ? `${p.plate} mm` : "";
-    const pTip = [p.plate && `${p.plate} mm`, /한 조각/.test(p.plateNote || "") && "한 조각"].filter(Boolean).join(", ");
+    const pSize = pm ? `약 ${c1(pm[1])} × ${c1(pm[2])} cm, 두께 ${c1(pm[3])} cm` : plMm(p.plate);
+    const pTip = [plMm(p.plate), /한 조각/.test(p.plateNote || "") && "한 조각"].filter(Boolean).join(", ");
     const pWt = (String(p.plateNote || "").match(/약?\s*([\d.]+)\s*g/) || [])[1];
     const plateImg = existsSync(join(ROOT, `assets/shop/adeuk/plate/${p.code.toLowerCase()}-1600.webp`)) ? { f: `/assets/shop/adeuk/plate/${p.code.toLowerCase()}`, w: 1600, h: 1067, alt: `${p.name} 받침판에 새긴 학명과 시대, 가까이 본 모습` } : { f: main.f, w: main.w, h: main.h, alt: `${p.name} 받침판` };
     const plateRows = [["크기", pSize], ["무게", pWt && `약 ${Math.round(+pWt)} g`], ["재료", "검정 PLA, 3D 프린팅(FDM)"], ["새긴 글자", p.sci ? `학명 ${p.sci}${R && R.when ? `와 살던 때` : ""}` : "학명 이름표"], ["세우는 방법", [p.rods && `받침봉 ${p.rods}개`, "발과 받침판을 핀으로 고정"].filter(Boolean).join(", ")]].filter(([, v]) => v);
