@@ -7417,8 +7417,8 @@ export async function setupForm(ctx) {
 // ================= 플랫폼 랜딩 (루트) =================
 export async function platformLanding(ctx) {
   const { db, csrf, query } = ctx;
-  const list = await D.listActiveAssociations(db);
-  const bizCounts = new Map((await Promise.all(list.map(async (a) => [a.id, (await D.stats(db, a.id)).businesses]))));
+  // 가입 점포 수는 조직마다 따로 묻지 않고 한 번에 센다(조직이 늘어도 질문 1번)
+  const [list, bizCounts] = await Promise.all([ctx.assocList || D.listActiveAssociations(db), D.approvedBusinessCounts(db)]);
   const safeColor = (c) => /^#[0-9a-fA-F]{3,8}$/.test(c || "") ? c : "#0b6e4f";
   const cards = list.map((a) => `<a class="tenant-card" href="${a.custom_domain ? "https://" + esc(a.custom_domain) : "/t/" + esc(a.slug)}">
     <span class="tc-band" style="background:${safeColor(a.brand_color)}"></span>
@@ -7566,25 +7566,28 @@ export async function sitemap(ctx) {
   const o = originOf(ctx);
   const urls = [];
   const add = (loc, lastmod) => urls.push(`<url><loc>${esc(loc)}</loc>${lastmod ? `<lastmod>${esc(String(lastmod).slice(0, 10))}</lastmod>` : ""}</url>`);
-  const emitAssoc = async (a, prefix) => {
+  // 읽기(점포 · 공지)는 조직마다 동시에 하고, 주소를 적는 순서는 예전 그대로 둔다.
+  // 조직마다 차례로 읽으면 조직 수 × 3번을 기다려, 조직이 많아지면 검색 로봇이 기다리다 포기한다.
+  const loadAssoc = (a) => Promise.all([D.listBusinessesPaged(db, a.id, { perPage: 200 }), D.listNotices(db, a.id, 200)]);
+  const emitAssoc = (a, prefix, [bizPage, notices]) => {
     add(prefix || o + "/");
     for (const p of ["/businesses", "/map", "/notices", "/events"]) add((prefix || o) + p);
-    for (const b of (await D.listBusinessesPaged(db, a.id, { perPage: 200 })).items) add(`${prefix || o}/business/${encodeURIComponent(b.slug)}`, b.updated_at || b.created_at);
-    for (const n of await D.listNotices(db, a.id, 200)) add(`${(prefix || o)}/notices/${n.id}`, n.created_at);
+    for (const b of bizPage.items) add(`${prefix || o}/business/${encodeURIComponent(b.slug)}`, b.updated_at || b.created_at);
+    for (const n of notices) add(`${(prefix || o)}/notices/${n.id}`, n.created_at);
   };
   // 개별 도메인으로 접속: 그 상인회의 URL 만, 루트 경로 기준으로 (검색엔진은 같은 호스트 URL 만 수집)
   const own = await D.getAssociationByDomain(db, ctx.url.hostname);
   if (own) {
-    await emitAssoc(own, "");
+    emitAssoc(own, "", await loadAssoc(own));
   } else {
     add(o + "/");
     // 제품 소개 페이지, 검색으로 들어오는 입구다. 테넌트 개별 도메인에서는 넣지 않는다(남의 간판이 된다).
     add(o + "/esign");
     add(o + "/homepage");
-    for (const a of await D.listActiveAssociations(db)) {
-      if (a.custom_domain) continue; // 개별 도메인 사이트는 그 도메인의 /sitemap.xml 에서 수집 (중복 노출 방지)
-      await emitAssoc(a, `${o}/t/${encodeURIComponent(a.slug)}`);
-    }
+    // 개별 도메인 사이트는 그 도메인의 /sitemap.xml 에서 수집 (중복 노출 방지)
+    const orgs = (await D.listActiveAssociations(db)).filter((a) => !a.custom_domain);
+    const loaded = await Promise.all(orgs.map(loadAssoc));
+    orgs.forEach((a, i) => emitAssoc(a, `${o}/t/${encodeURIComponent(a.slug)}`, loaded[i]));
   }
   const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join("")}</urlset>`;
   return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
