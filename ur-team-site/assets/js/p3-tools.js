@@ -1495,7 +1495,7 @@
       const fd = new FormData(); fd.append("phone", v("phone")); fd.append("email", v("email")); if (v("name")) fd.append("name", v("name"));
       const s3 = info ? info.size.map((x) => Math.round(x)).join(" × ") + " mm" : "";
       fd.append("message", `[즉시 견적 상담 요청 · ${via === "email" ? "이메일로" : via === "kakao" ? "카카오톡으로" : "문자, 전화로"} 받기 원함] ${baseName}${s3 ? " · " + s3 : ""} · ${qty}개${v("use") ? "\n쓰임새: " + v("use") : ""}\n자동 견적 (손님에게는 범위 '${wonFmt(min.krw)} ~ ${wonFmt(max.krw)}'만 보임):\n` + ok.slice(0, 15).map((r) => `- ${r.label} (${r.how}) ${r.days} ${wonFmt(r.krw)}`).join("\n"));
-      fd.append("funnel", "quote-gate"); fd.append("page", location.pathname); fd.append("lang", "ko"); fd.append("ab", AB);
+      fd.append("funnel", "quote-gate"); fd.append("page", location.pathname); { const src = window.utSrc ? window.utSrc() : {}; for (const k of ["referrer", "utm_source", "utm_medium", "utm_campaign"]) if (src[k]) fd.append(k, src[k]); } fd.append("lang", "ko"); fd.append("ab", AB);
       try { const on = chosen(); if (on.length) { const blob = await pack3mf(on); if (blob.size <= 5 * 1024 * 1024) fd.append("attachment", blob, safe(baseName) + ".3mf"); } } catch (er) {}
       const r = await fetch("/api/lead", { method: "POST", body: fd }).catch(() => null);
       if (!r || !(r.ok || r.status === 204)) { btn.disabled = false; btn.textContent = "무료로 전체 견적 바로 보기"; say("보내지 못했어요. 잠시 뒤 다시 눌러 주세요."); return; }
@@ -1958,7 +1958,7 @@
         try {
           const all = QCART.slice(); if (x && x.r) all.push(await lineOf(x.r, x.qty));
           if (!all.length) { msg.textContent = "담긴 모델이 없어요."; btn.disabled = false; return; }
-          const fd = new FormData(fm); fd.set("page", location.pathname); fd.set("ab", AB); abHit("lead");
+          const fd = new FormData(fm); fd.set("page", location.pathname); { const src = window.utSrc ? window.utSrc() : {}; for (const k of ["referrer", "utm_source", "utm_medium", "utm_campaign"]) if (src[k]) fd.set(k, src[k]); } fd.set("ab", AB); abHit("lead");
           fd.set("lines", JSON.stringify(all.map((l) => ({ item: `${l.name} · ${l.r.label} (${l.r.how})`, qty: l.qty, krw: l.r.own ? l.r.prod ?? l.r.krw : l.r.krw, kind: l.r.own ? "own" : "jlc",
             fid: l.r.own ? "" : l.r.fid || "", mat: l.r.o ? l.r.o.mat || "" : "", color: l.r.o ? l.r.o.color || "" : "", fast: !!l.r.fast, cfid: l.cfid, geo: l.geo }))));
           all.forEach((l, k) => { if (l.file) fd.set(k ? "file" + k : "file", l.file, l.fname); });

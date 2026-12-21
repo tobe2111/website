@@ -2,6 +2,21 @@
 (() => {
   const d = document, root = d.documentElement;
   root.classList.add("js");
+  // 이번 방문을 어디서 시작했는지 기억한다 (문의 기록의 '이전 페이지' · '광고' 칸으로 간다).
+  // 손님은 보통 블로그 · 상품 페이지로 들어와 몇 장 넘긴 뒤 상담 신청서에 오므로, 신청서 페이지의 직전 주소만으로는 알 수 없다.
+  try {
+    const qs = new URLSearchParams(location.search), utm = ["utm_source", "utm_medium", "utm_campaign"].map((k) => qs.get(k) || "");
+    const ext = d.referrer && !/^https?:\/\/([\w-]+\.)*ur-team\.com(\/|$)/.test(d.referrer) ? d.referrer : "";
+    if (!sessionStorage.getItem("ut_src") || ext || utm[0]) {
+      let from = "직접 방문";
+      if (ext) { const h = new URL(ext).hostname.replace(/^www\./, ""); from = /google\./.test(h) ? "구글" : /naver\./.test(h) ? "네이버" : /daum\.|kakao\./.test(h) ? "다음 · 카카오" : /instagram\.|facebook\.|fb\./.test(h) ? "인스타그램 · 페이스북" : /bing\./.test(h) ? "빙" : /chatgpt|openai|perplexity|claude\./.test(h) ? "AI 검색 (" + h + ")" : h; }
+      sessionStorage.setItem("ut_src", JSON.stringify({ from, ref: ext.slice(0, 160), land: location.pathname.slice(0, 120), utm }));
+      utm.forEach((v, i) => { if (v) sessionStorage.setItem("ut_" + ["utm_source", "utm_medium", "utm_campaign"][i], v); });
+    }
+  } catch (e) {}
+  // 문의를 보낼 때 함께 넣을 값: 'referrer' = "구글 · 첫 페이지 /blog/…"
+  const utSrc = () => { try { const s = JSON.parse(sessionStorage.getItem("ut_src") || "null"); if (!s) return {}; return { referrer: `${s.from} · 첫 페이지 ${s.land}`.slice(0, 280), utm_source: s.utm[0] || "", utm_medium: s.utm[1] || "", utm_campaign: s.utm[2] || "" }; } catch (e) { return {}; } };
+  window.utSrc = utSrc;
   // 우리 사이트 코드(/assets/js/)에서 난 오류만 사장님께 알린다 (페이지마다 한 번, 서버는 3시간에 한 번만 알림). 브라우저 확장 프로그램 오류는 무시
   addEventListener("error", (e) => { try {
     if (!/\/assets\/js\//.test(e.filename || "") || !/^\/[\w\/-]{1,90}$/.test(location.pathname)) return;
@@ -316,8 +331,9 @@
       const v = q.get(k) || sessionStorageGet(k);
       if (v) { sessionStorageSet(k, v); const el = f.querySelector(`[name="${k}"]`); if (el) el.value = v; }
     }
-    const ref = f.querySelector('[name="referrer"]');
-    if (ref && d.referrer && !d.referrer.startsWith(location.origin)) ref.value = d.referrer.slice(0, 200);
+    const ref = f.querySelector('[name="referrer"]'), src = utSrc();
+    if (ref) ref.value = src.referrer || "";
+    for (const k of ["utm_source", "utm_medium", "utm_campaign"]) { const el = f.querySelector(`[name="${k}"]`); if (el && !el.value && src[k]) el.value = src[k]; }
     f.addEventListener("submit", (e) => {
       const need = [["name", L.needName], ["phone", L.needPhone]];
       for (const [n, m] of need) {
@@ -349,6 +365,7 @@
         const fd = new FormData();
         for (const el of f.querySelectorAll("input[name], textarea[name], select[name]")) { if (!el.name || el.disabled || el.type === "checkbox" || el.type === "radio") continue; if (el.type === "file") { if (el.files[0]) fd.append("attachment", el.files[0]); } else if (el.value) fd.append(el.name, el.value); }
         fd.append("page", location.pathname); fd.append("lang", EN ? "en" : "ko");
+        { const src = utSrc(); for (const k of ["referrer", "utm_source", "utm_medium", "utm_campaign"]) if (src[k] && !fd.get(k)) fd.append(k, src[k]); }
         try { const ab = localStorage.getItem("ut-qab"); if (ab === "open" || ab === "gate") fd.append("ab", ab); } catch (e5) {} // 3D 견적 A/B 시험: 어느 쪽 손님의 문의인지
         return fetch("/api/lead", { method: "POST", body: fd, keepalive: !picked }).then((r) => r.json()).then((j) => { if (j && /^\d{4}-\d{4}$/.test(j.no || "")) { leadNo = j.no; showNo(); } }).catch(() => {});
       } catch (e3) { return Promise.resolve(); } };
