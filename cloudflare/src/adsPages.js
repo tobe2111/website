@@ -508,7 +508,7 @@ export async function adsSetupPage(ctx) {
               "예) 15 → 하루 광고비 10만 원이면 한 주에 하루 약 1만 5천 원까지")}
             ${field("하루 광고비 상한 (원 · 0이면 없음)", `<input type="number" name="max_daily_cost" min="0" step="1000" value="${esc(c.max_daily_cost || 0)}" inputmode="numeric" />`,
               "부가세 포함. 이 금액을 넘게 하는 조치(입찰가 · 예산 올림)는 자동으로 하지 않습니다")}</div></div>
-        <div class="ads-setsec"><h2 class="ads-h3">운영 방식</h2>
+        <div class="ads-setsec" id="mode"><h2 class="ads-h3">운영 방식</h2>
           <p class="ads-field-h">사내에 마케터가 없으면 '기본 자동' 이상을 권합니다. 어느 쪽이든 위 광고비 한도 안에서만 움직이고, 모든 조치는 리포트에 남고 되돌릴 수 있습니다.
             처음 1주(매출 추적이 없으면 2주)는 손해 나는 광고를 줄이는 일만 하고(광고비를 늘리는 조치는 그 뒤부터), 설날 · 추석 앞뒤와 업체명 키워드는 건드리지 않습니다.</p>
           ${[["report", "보고만 받기", "매일 리포트와 '지금 할 일'만 받고, 바꾸는 건 직접 합니다."],

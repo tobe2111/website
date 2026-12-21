@@ -1136,6 +1136,7 @@ test("고객이 자기 링크로 설정: 마진 · 목표 · 자동 운영 동�
   assert.equal(page.status, 200);
   const h = await page.text();
   assert.match(h, /순마진율/);
+  assert.match(h, /id="mode"><h2 class="ads-h3">운영 방식/, "아침 메일의 '자동 운영 켜기' 링크(#mode)가 이 칸으로 바로 온다");
   const csrf = csrfIn(h);
   const post = (body, cookie = "") => f(url, { method: "POST", headers: { origin: BASE, "content-type": "application/x-www-form-urlencoded", ...(cookie ? { cookie } : {}) },
     body: new URLSearchParams({ _csrf: csrf || "x", ...body }) });

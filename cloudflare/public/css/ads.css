@@ -872,3 +872,5 @@
 .ads-guide-list{margin:0 0 10px;padding-left:1.3em;display:grid;gap:6px;line-height:1.65}
 .ads-guide .btn{margin-top:4px}
 
+/* 메일의 "자동 운영 켜기" 링크(#mode)로 왔을 때 머리글에 가리지 않게 */
+.ads-setsec{scroll-margin-top:80px}
