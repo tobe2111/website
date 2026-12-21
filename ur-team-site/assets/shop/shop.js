@@ -78,6 +78,54 @@
     sp.setAttribute("data-nko", "다시 만들어지면 바로 알려 드릴게요."); sp.setAttribute("data-nen", "We will let you know as soon as it is back.");
     f.message.value = f.message.value.replace("[쇼핑몰 출시 알림]", "[쇼핑몰 재입고 알림]"); ntLang(f, ntEn());
   }
+  // ── 아득 맞춤 이름표: 받침판 앞 학명 자리에 손님 글자 두 줄을 흰색으로 (추가금은 서버가 정한 d.en, 서버가 다시 검사한다) ──
+  var EN = { l1: 7, l2: 13, l1All: 10, l2All: 18 }, EN_CH = /^[가-힣A-Za-z0-9 .,!?'\-&~()/·]*$/;
+  function enTidy(v) { return String(v || "").normalize("NFC").replace(/\s+/g, " ").trim(); }
+  function enCnt(v) { return Array.from(v.replace(/ /g, "")).length; }
+  function enErr(a, b) {
+    if (!a) return "첫 줄을 넣어 주세요.";
+    if (!EN_CH.test(a + b)) return "한글, 영문, 숫자와 . , ! ? ' - & ~ ( ) / · 만 쓸 수 있어요.";
+    if (enCnt(a) > EN.l1 || a.length > EN.l1All) return "첫 줄은 띄어쓰기 빼고 " + EN.l1 + "자까지예요.";
+    if (enCnt(b) > EN.l2 || b.length > EN.l2All) return "둘째 줄은 띄어쓰기 빼고 " + EN.l2 + "자까지예요.";
+    return "";
+  }
+  function enKey(e) { return e ? e.a + "\n" + (e.b || "") : ""; }
+  function enTxt(e) { return e ? e.a + (e.b ? " / " + e.b : "") : ""; }
+  function enFee(bx) { return bx.getAttribute("data-ensel") === "1" && bx.getAttribute("data-npsel") !== "1" ? +bx.getAttribute("data-enfee") || 0 : 0; }
+  window.urEnFee = enFee; // adeuk.js 가 금액을 그릴 때 더한다
+  function enRead(bx) { var a = enTidy($("[data-en1]", bx).value), b = enTidy($("[data-en2]", bx).value), e = enErr(a, b); return e ? { error: e } : { a: a, b: b }; }
+  function enMsg(bx, m, bad) { var el = $("[data-enm]", bx); if (!el) return; el.textContent = m; el.classList.toggle("is-bad", !!bad); }
+  function enSync(bx) { // 받침판 없이를 고르면 새길 자리가 없으니 이름표 칸을 닫는다
+    var f = $(".bx__en", bx); if (!f) return; var off = bx.getAttribute("data-npsel") === "1", on = !off && bx.getAttribute("data-ensel") === "1";
+    f.classList.toggle("is-off", off); $$("input[type=radio]", f).forEach(function (r) { if (r.value === "1") r.disabled = off; });
+    $("[data-ennp]", f).hidden = !off; $(".bx__enf", f).hidden = !on;
+  }
+  function enDraw(bx) {
+    var a = enTidy($("[data-en1]", bx).value), b = enTidy($("[data-en2]", bx).value);
+    $("[data-enn1]", bx).textContent = enCnt(a) + "/" + EN.l1; $("[data-enn2]", bx).textContent = enCnt(b) + "/" + EN.l2;
+    var p = $(".bx__enp", bx); p.classList.toggle("is-demo", !a);
+    $("[data-enp1]", bx).textContent = a || "서준이의 티렉스"; $("[data-enp2]", bx).textContent = a ? b : "2026. 12. 25 첫 생일";
+    enMsg(bx, a || b ? enErr(a, b) : "", true);
+  }
+  function enBox(bx, x, fee) {
+    var f = document.createElement("fieldset"), nm = "en-" + bx.getAttribute("data-buy"); f.className = "bx__en"; bx.setAttribute("data-enfee", fee);
+    f.innerHTML = '<legend>맞춤 이름표</legend>' +
+      '<figure class="bx__ensm"><img src="/assets/shop/adeuk/engrave-sample-900.webp" width="900" height="600" loading="lazy" alt="받침판 앞쪽에 흰 글씨로 서준이의 티렉스, 여섯 살 생일 축하해! 두 줄이 새겨진 모습"><figcaption>받침판 앞쪽, 공룡 이름 자리에 이렇게 새겨 드려요 (예시 그림이라 실제 색감은 조금 다를 수 있어요)</figcaption></figure>' +
+      '<div class="bx__enc"><label><input type="radio" name="' + nm + '" value="0" checked><span>새기지 않음</span></label><label><input type="radio" name="' + nm + '" value="1"><span>이름 새기기 <b>+' + won(fee) + "</b></span></label></div>" +
+      '<p class="bx__ennp" data-ennp hidden>받침판 없이 고르면 새길 자리가 없어 이름표를 고를 수 없어요.</p>' +
+      '<div class="bx__enf" hidden>' +
+        '<label class="bx__enl"><span>첫 줄 <small data-enn1></small></span><input data-en1 maxlength="' + EN.l1All + '" placeholder="예: 서준이의 티렉스" autocomplete="off"></label>' +
+        '<label class="bx__enl"><span>둘째 줄 (비워도 돼요) <small data-enn2></small></span><input data-en2 maxlength="' + EN.l2All + '" placeholder="예: 2026. 12. 25 첫 생일" autocomplete="off"></label>' +
+        '<div class="bx__enp is-demo" aria-hidden="true"><b data-enp1></b><span data-enp2></span></div>' +
+        '<p class="bx__enm" data-enm role="status"></p>' +
+        '<p class="bx__ent">띄어쓰기 빼고 첫 줄 ' + EN.l1 + "자, 둘째 줄 " + EN.l2 + "자까지 새길 수 있어요. 이름을 새긴 상품은 한 분을 위해 만들어서, 제작을 시작한 뒤에는 단순 변심 취소와 환불이 어려워요. 오타가 없는지 꼭 확인해 주세요.</p>" +
+      "</div>";
+    var at = $(".bx__row", bx); at.parentNode.insertBefore(f, at);
+    $$("input[type=radio]", f).forEach(function (r) { r.addEventListener("change", function () { bx.setAttribute("data-ensel", f.querySelector("input[type=radio]:checked").value); enSync(bx);
+      if (window.urAdeukPaint) window.urAdeukPaint(); else $("[data-amt]", bx).textContent = won(x.price - (bx.getAttribute("data-npsel") === "1" ? x.np : 0) + enFee(bx)); }); });
+    $$("[data-en1],[data-en2]", f).forEach(function (i) { i.addEventListener("input", function () { enDraw(bx); }); });
+    enDraw(bx); enSync(bx);
+  }
   function buyBox(bx, d) {
     var sku = bx.getAttribute("data-buy"), x = d.p[sku], cfg = d.cfg || {};
     if (x && !x.on && x.price > 0 && !$(".bx__pre", bx)) { // 판매 전: 정해 둔 가격만 먼저 보여 준다 (주문은 출시 알림으로)
@@ -89,9 +137,10 @@
       var npf = document.createElement("fieldset"); npf.className = "bx__np"; var nm = "np-" + sku;
       npf.innerHTML = '<legend>받침판</legend><label><input type="radio" name="' + nm + '" value="0" checked><span>받침판 포함</span></label><label><input type="radio" name="' + nm + '" value="1"><span>받침판 없이 <b>' + won(x.np) + " 빼기</b></span></label>";
       $(".bx__row", bx).parentNode.insertBefore(npf, $(".bx__row", bx));
-      $$("input", npf).forEach(function (r) { r.addEventListener("change", function () { bx.setAttribute("data-npsel", npf.querySelector("input:checked").value);
-        if (window.urAdeukPaint) window.urAdeukPaint(); else $("[data-amt]", bx).textContent = won(x.price - (bx.getAttribute("data-npsel") === "1" ? x.np : 0)); }); });
+      $$("input", npf).forEach(function (r) { r.addEventListener("change", function () { bx.setAttribute("data-npsel", npf.querySelector("input:checked").value); enSync(bx);
+        if (window.urAdeukPaint) window.urAdeukPaint(); else $("[data-amt]", bx).textContent = won(x.price - (bx.getAttribute("data-npsel") === "1" ? x.np : 0) + enFee(bx)); }); });
     }
+    if (bx.getAttribute("data-brand") === "adeuk" && +d.en > 0 && !$(".bx__en", bx)) enBox(bx, x, +d.en);
     $("[data-ship]", bx).textContent = cfg.ship ? "배송비 " + won(cfg.ship) + (cfg.free ? ", " + won(cfg.free) + " 이상 무료" : "") : "무료 배송";
     var brand = bx.getAttribute("data-brand"), days = (cfg.days || {})[brand];
     var csd = $("[data-cs-days]"), css = $("[data-cs-ship]");
@@ -107,8 +156,9 @@
     function add(go) {
       var opt = $("[data-opt]", bx), o = opt ? opt.value : "", n = Math.max(1, Math.min(+q.max || 20, +q.value || 1)), c = cart();
       var np = bx.getAttribute("data-npsel") === "1" && x.np > 0 ? 1 : 0; // 받침판 없이
-      var hit = c.filter(function (i) { return i.sku === sku && i.o === o && (i.np ? 1 : 0) === np; })[0];
-      if (hit) hit.q = Math.min(20, hit.q + n); else c.push(np ? { sku: sku, o: o, q: n, np: 1 } : { sku: sku, o: o, q: n });
+      var en = null; if (!np && bx.getAttribute("data-ensel") === "1") { var v = enRead(bx); if (v.error) { enMsg(bx, v.error, true); var bad = $("[data-en1]", bx); if (bad) bad.focus(); return; } en = v; } // 맞춤 이름표
+      var hit = c.filter(function (i) { return i.sku === sku && i.o === o && (i.np ? 1 : 0) === np && enKey(i.en) === enKey(en); })[0];
+      if (hit) hit.q = Math.min(20, hit.q + n); else { var it = { sku: sku, o: o, q: n }; if (np) it.np = 1; if (en) it.en = en; c.push(it); }
       saveCart(c);
       if (go) location.href = B + "/cart/";
       else toast("장바구니에 담았어요 <a href=\"" + B + "/cart/\">주문하러 가기</a>");
@@ -229,11 +279,11 @@
       var l = L[i.sku], S = (d.sets || {})[i.sku], x = d.p[i.sku], st = S && setState(d, S, i.q);
       var cc0 = S ? { ok: true, fee: 0 } : colOf(d, l.b, i.o, i.sku);
       var npOk = !i.np || (x && x.np > 0 && x.np < x.price); // 받침판 없이 담았는데 지금은 그 옵션이 없으면 살 수 없음
-      var can = S ? st.ok : onSale(x) && cc0.ok && npOk && (x.stock == null || x.stock >= i.q || !!x.mto), made = S ? can && st.mto : can && x.stock != null && x.stock < i.q, price = S ? S.price : x && x.price + cc0.fee - (i.np && npOk ? x.np : 0);
+      var can = S ? st.ok : onSale(x) && cc0.ok && npOk && (x.stock == null || x.stock >= i.q || !!x.mto), made = S ? can && st.mto : can && x.stock != null && x.stock < i.q, price = S ? S.price : x && x.price + cc0.fee - (i.np && npOk ? x.np : 0) + (i.en && !i.np ? +d.en || 0 : 0);
       if (can) sub += price * i.q; else ok = false;
       var href = S ? B + (S.b === "etc" ? "/" : "/" + S.b + "/") + "#sets" : i.sku === "TEST-PAY" ? B + "/test-pay/" : B + "/" + l.b + "/" + l.s + "/", img = S ? (S.items[0] || {}).i || "" : l.i;
       return '<li><a href="' + href + '"><img src="' + esc(img) + '" alt=""></a><div><a href="' + href + '"><b>' + (S ? "세트 " + esc(S.n) : (l.bn ? esc(l.bn) + " " : l.b === "adeuk" ? "아득 " : "온등 ") + esc(l.n)) + "</b></a>" + (S ? '<span class="opt">' + S.items.map(function (p) { return esc(p.n) + (p.q > 1 ? " × " + p.q : ""); }).join(", ") + "</span>" : "") +
-        (i.o ? '<span class="opt">색상 ' + esc(i.o) + "</span>" : "") + (i.np ? '<span class="opt">받침판 없이</span>' : "") + (made ? '<span class="opt opt--mto">' + (S ? "일부 구성품은 " : x.stock ? x.stock + "개는 바로, 나머지는 " : "") + "주문 제작이라 발송이 조금 늦어요</span>" : "") + (can ? "" : '<span class="bad">' + (!S && !cc0.ok ? cc0.why + " — 상품 페이지에서 다른 색으로 담아 주세요" : !S && !npOk ? "받침판 없이는 지금 살 수 없어요, 빼고 다시 담아 주세요" : !S && x && x.on && x.price > 0 ? "재고가 부족해요" : "지금은 살 수 없어요") + "</span>") +
+        (i.o ? '<span class="opt">색상 ' + esc(i.o) + "</span>" : "") + (i.np ? '<span class="opt">받침판 없이</span>' : "") + (i.en ? '<span class="opt">이름표 ' + esc(enTxt(i.en)) + "</span>" : "") + (made ? '<span class="opt opt--mto">' + (S ? "일부 구성품은 " : x.stock ? x.stock + "개는 바로, 나머지는 " : "") + "주문 제작이라 발송이 조금 늦어요</span>" : "") + (can ? "" : '<span class="bad">' + (!S && !cc0.ok ? cc0.why + " — 상품 페이지에서 다른 색으로 담아 주세요" : !S && !npOk ? "받침판 없이는 지금 살 수 없어요, 빼고 다시 담아 주세요" : !S && x && x.on && x.price > 0 ? "재고가 부족해요" : "지금은 살 수 없어요") + "</span>") +
         '<span class="qty"><button type="button" data-k="' + k + '" data-d="-1" aria-label="하나 빼기">−</button><input value="' + i.q + '" readonly aria-label="수량"><button type="button" data-k="' + k + '" data-d="1" aria-label="하나 더하기">+</button></span>' +
         '<br><button type="button" class="rm" data-rm="' + k + '">빼기</button></div><span class="amt">' + (can ? won(price * i.q) : "") + "</span></li>";
     }).join("");
