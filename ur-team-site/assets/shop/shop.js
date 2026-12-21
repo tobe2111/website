@@ -324,6 +324,7 @@
         intl: intl ? { country: f.icountry.value, city: f.icity.value, state: f.istate.value, pm: ipm } : null,
       }) }).then(function (r) { return r.json(); }).then(function (o) {
         if (!o.ok) throw new Error(o.message || (intl ? "We couldn't create your order." : "주문서를 만들지 못했어요."));
+        ga("begin_checkout", { currency: o.currency || "KRW", value: o.amount, items: cart().map(function (i) { return { item_id: i.sku, item_variant: i.o || undefined, quantity: i.q }; }) }); // GA4 구매 전환
         m.textContent = intl ? "Opening the payment window…" : "결제 창을 여는 중…";
         return tossLoad().then(function () {
           var p = window.TossPayments(o.clientKey).payment({ customerKey: window.TossPayments.ANONYMOUS });
@@ -342,6 +343,7 @@
       }).catch(function (err) { m.textContent = nd(err && err.message) || (intl ? "We couldn't start the payment." : "결제를 시작하지 못했어요."); btn.disabled = false; });
     });
   }
+  function ga(name, p) { try { if (window.gtag) window.gtag("event", name, p); } catch (e) {} } // GA4 이벤트 (구글 태그가 없으면 아무것도 안 함)
   function tossLoad() {
     if (window.TossPayments) return Promise.resolve();
     return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "https://js.tosspayments.com/v2/standard"; s.onload = ok; s.onerror = function () { no(new Error("결제 창을 불러오지 못했어요.")); }; document.head.appendChild(s); });
@@ -369,6 +371,8 @@
     fetch("/api/shop/lookup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(q) }).then(function (r) { return r.json(); }).then(function (o) {
       if (!o.ok) { m.textContent = o.error === "busy" ? "잠시 뒤 다시 시도해 주세요." : "주문을 찾지 못했어요. 번호를 다시 확인해 주세요."; return; }
       m.textContent = "";
+      if (q.o && new URLSearchParams(location.search).get("paid") && o.status !== "pending" && o.status !== "canceled") { var gk = "ga-p-" + o.no; try { if (!localStorage.getItem(gk)) { localStorage.setItem(gk, "1"); // GA4 구매 (한 주문에 한 번)
+        ga("purchase", { transaction_id: o.no, currency: "KRW", value: o.total, shipping: o.ship || 0, items: o.items.map(function (i) { return { item_name: i.name, item_variant: i.option || undefined, price: i.price, quantity: i.qty }; }) }); } } catch (e) {} }
       var steps = ["결제 완료", "제작 중", "발송", "배송 중", "배송 완료"], tk = o.trk, moving = tk && tk.ev.length && tk.code !== "INFORMATION_RECEIVED",
         at = { paid: 0, making: 1, shipped: moving ? 3 : 2, done: 4 }[o.status];
       var trail = tk && tk.ev.length ? '<div class="od__trk"><p><b>' + esc(tk.label || "배송 현황") + '</b> <span class="muted">, ' + esc(when(tk.at)) + " 기준</span></p><ol>" +

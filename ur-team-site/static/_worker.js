@@ -3651,7 +3651,14 @@ async function shopPaid(req, env, url) {
   const r = await tgToss(env, "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, "shop-" + oid);
   if (!r.ok && r.unknown) return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>결제 확인 중</title><body style="font:16px/1.7 system-ui;max-width:560px;margin:60px auto;padding:0 20px"><h1>결제 결과를 아직 확인하지 못했어요</h1><p>두 번 결제되지 않으니 안심하세요. 아래 단추를 눌러 다시 확인해 주세요.</p><p><a href="${h(url.pathname + url.search)}">다시 확인하기</a></p><p>계속 이 화면이 나오면 ${ORG.phone} 으로 연락 주세요.</p></body>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
   if (!r.ok) { await shopFailLog(env, r.code, r.message).catch(() => {}); return go("/cart/?fail=1"); }
-  const dt = r.data || {}, now = Date.now();
+  await shopFinalize(env, kv, id, r.data || {}, pk, oid);
+  return go(`/order/?o=${id}&t=${t}&paid=1`);
+}
+// 결제 승인 뒤 할 일 (재고, 쿠폰, 부자재, 장부, 알림) — 손님 창이 돌아올 때(shopPaid)와 토스 웹훅(shopTossHook) 둘 다 부른다. 한 주문에 한 번만.
+async function shopFinalize(env, kv, id, dt, pk, oid) {
+  const lock = "shop:fin:" + id; if (await kv.get(lock)) return false; await kv.put(lock, "1", { expirationTtl: 600 }); // 둘이 거의 같이 와도 한 번만 (KV 는 완전한 잠금이 아니라 짧은 표시)
+  const o = await kv.get("shop:o:" + id, "json"); if (!o || o.status !== "pending") return false;
+  const now = Date.now();
   o.status = "paid"; o.paidAt = now; o.pay = `${dt.easyPay && dt.easyPay.provider ? dt.easyPay.provider : dt.method || "카드"} · ${pk}`.slice(0, 200); o.paymentKey = pk; // 관리자 환불 단추가 쓴다
   o.payment = { key: pk, orderId: oid, method: String((dt.easyPay && dt.easyPay.provider) || dt.method || "카드"), approvedAt: String(dt.approvedAt || ""), receipt: String((dt.receipt && dt.receipt.url) || "") };
   await kv.put("shop:o:" + id, JSON.stringify(o), { metadata: { at: o.at, adminAt: 0 } }); // 결제 대기 때의 자동 삭제 기한을 지운다
@@ -3672,7 +3679,33 @@ async function shopPaid(req, env, url) {
   await orderMail(env, "paid", id, o).catch(() => {}); // 사장님 메일(상황판 매출) — 열쇠가 없으면 보내지 않음
   if (await shopNotify(env, kv, id, o, "paid").catch(() => "")) await shopSave(kv, id, o).catch(() => {}); // 손님 주문 완료 알림톡(→ 문자)
   if (await partnerOrderNotify(env, kv, id, o).catch(() => 0)) await shopSave(kv, id, o).catch(() => {}); // 입점 브랜드 상품이 있으면 그 브랜드에 알림 [shop-partner]
-  return go(`/order/?o=${id}&t=${t}&paid=1`);
+  return true;
+}
+// ── 토스 웹훅 (PAYMENT_STATUS_CHANGED) ── 손님이 카드 인증 뒤 창을 닫아 돌아오지 않아도 주문을 확정한다.
+// 상점관리자 > 개발자센터 > 웹훅 에 https://ur-team.com/api/shop/toss-hook 를 'PAYMENT_STATUS_CHANGED' 로 등록. 열쇠는 따로 없음(TOSS_SECRET_KEY 그대로).
+// 웹훅 본문은 믿지 않는다: paymentKey 로 토스에 직접 물어(결제 조회) 주문 번호 · 금액이 우리 주문과 같을 때만 승인 · 확정한다. 토스가 다시 보내지 않게 늘 200 으로 답한다.
+async function tossGet(env, path) {
+  const sk = String(env.TOSS_SECRET_KEY || "").trim(); if (!sk) return null;
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
+  try { const r = await fetch(TG_TOSS + path, { signal: ac.signal, headers: { authorization: "Basic " + btoa(sk + ":") } }); return r.ok ? await r.json() : null; } catch { return null; } finally { clearTimeout(t); }
+}
+async function shopTossHook(req, env) {
+  const ok = () => new Response("ok", { headers: { "content-type": "text/plain" } }), kv = store(env);
+  let e; try { e = await req.json(); } catch { return ok(); }
+  const d = (e && e.data) || {}, pk = String(d.paymentKey || "").slice(0, 200), oid = String(d.orderId || "");
+  if (!kv || e.eventType !== "PAYMENT_STATUS_CHANGED" || !pk || !/^SHOP-/.test(oid)) return ok(); // 쇼핑몰 주문만 (견적서 · 구독은 원래대로)
+  const id = oid.slice(5, oid.lastIndexOf("-")), o = SHOP_NO.test(id) ? await kv.get("shop:o:" + id, "json") : null;
+  if (!o || o.status !== "pending" || o.oid !== oid) return ok();
+  const P = await tossGet(env, "/v1/payments/" + encodeURIComponent(pk)); if (!P || P.orderId !== oid) return ok();
+  const amt = o.currency === "USD" ? o.usd : o.total; if (!(Math.abs((+P.totalAmount || 0) - amt) < 0.005)) { await shopFailLog(env, "HOOK_AMOUNT", `웹훅 금액이 주문과 달라요 ${id}`).catch(() => {}); return ok(); }
+  let dt = P;
+  if (P.status === "IN_PROGRESS") { // 인증은 끝났고 승인만 남음 (손님 창이 돌아오지 않은 경우)
+    const r = await tgToss(env, "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, "shop-" + oid); // 돌아오는 길과 같은 열쇠: 토스가 두 번 승인하지 않는다
+    if (!r.ok) { if (!r.unknown) await shopFailLog(env, r.code, r.message).catch(() => {}); return ok(); }
+    dt = r.data || P;
+  } else if (P.status !== "DONE") return ok();
+  if (await shopFinalize(env, kv, id, dt, pk, oid)) await ownerAlert(env, `쇼핑몰 주문 ${id} 는 손님 창이 결제 뒤 닫혀서 토스 웹훅으로 확정했어요.`).catch(() => {});
+  return ok();
 }
 const shopCode = (sku) => { const m = String(sku).match(/^ADEUK-([A-Z]{2})-.*?(-140)?$/) || String(sku).match(/^ONDEUNG-([SH]\d+)$/); return m ? { code: m[1], big: !!m[2], brand: sku.startsWith("ADEUK") ? "adeuk" : "ondeung" } : null; };
 async function shopMakeNotes(kv, o) {
@@ -5894,6 +5927,7 @@ export default {
       const kv = kv0, pub = kv ? await shopPubGet(kv) : { cfg: SHOP_CFG0, p: {} }; return J({ cfg: pub.cfg, p: pub.p, sets: pub.sets || {}, col: pub.col || {}, colk: pub.colk || {}, best: pub.best || {}, rvs: pub.rvs || [], banners: pub.banners || [], pay: payable(env) }, "public, max-age=30"); }
     if (url.pathname === "/api/shop/partner-apply" && req.method === "POST") { try { return await partnerApply(req, env); } catch { return J({ ok: false, message: "신청하지 못했어요. 이메일로 보내 주세요." }); } }
     if (url.pathname === "/api/shop/order" && req.method === "POST") { try { return await shopOrderNew(req, env, url); } catch { return J({ ok: false, message: "주문서를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요." }); } }
+    if (url.pathname === "/api/shop/toss-hook" && req.method === "POST") { try { return await shopTossHook(req, env); } catch { return new Response("ok"); } }
     if (url.pathname === "/api/shop/paid") { try { return await shopPaid(req, env, url); } catch { return new Response("결제를 확인하지 못했습니다. 이 페이지를 새로 고치거나 연락 주세요.", { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } }); } }
     if (url.pathname === "/api/shop/track" && req.method === "POST") { // GitHub Actions(shop-track.yml)가 몇 시간마다 부른다 (머리글 X-Cron-Key = CRON_KEY)
       const R = (o, status) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
