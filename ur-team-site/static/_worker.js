@@ -3636,7 +3636,7 @@ const enTidy = (v) => String(v ?? "").normalize("NFC").replace(/\s+/g, " ").trim
 function enCheck(e) { // 손님이 넣은 두 줄 → { a, b } · { error } · null(안 새김)
   if (!e || typeof e !== "object") return null; const a = enTidy(e.a).slice(0, 40), b = enTidy(e.b).slice(0, 40);
   if (!a && !b) return null; if (!a) return { error: "이름표 첫 줄을 넣어 주세요." };
-  if (!EN_CH.test(a + b)) return { error: "이름표에는 한글, 영문, 숫자와 . , ! ? ' - & ~ ( ) / · 만 쓸 수 있어요." };
+  if (!EN_CH.test(a + b)) return { error: "이름표에는 한글, 영문, 숫자와 . , ! ? ' - & ~ ( ) / 만 쓸 수 있어요." };
   if (enCnt(a) > EN.l1 || a.length > EN.l1All) return { error: `이름표 첫 줄은 띄어쓰기 빼고 ${EN.l1}자까지예요.` };
   if (enCnt(b) > EN.l2 || b.length > EN.l2All) return { error: `이름표 둘째 줄은 띄어쓰기 빼고 ${EN.l2}자까지예요.` };
   return { a, b };
