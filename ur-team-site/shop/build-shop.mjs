@@ -631,6 +631,10 @@ ${blk("교환과 반품이 어려운 경우", [
 <label class="agree"><input type="checkbox" name="agree" required><span data-en="I have checked my order and agree to the &lt;a href=&quot;/shop/guide/&quot; target=&quot;_blank&quot;&gt;shipping and refund policy&lt;/a&gt; and to the use of my name, contact details and address to process this order.">주문 내용을 확인했고, <a href="/shop/guide/" target="_blank">배송 · 교환 · 환불 안내</a>와 주문 처리를 위한 개인정보(이름 · 연락처 · 주소) 수집 · 이용에 동의해요.</span></label>
 <button class="btn btn--main btn--big" data-pay>결제하기</button><p class="co__msg" role="status" aria-live="polite"></p><p class="muted" data-en="Payment is processed securely by Toss Payments. Your order is confirmed once payment is complete.">결제는 토스페이먼츠 결제창에서 진행돼요. 결제가 끝나기 전에는 주문이 확정되지 않아요.</p></form></div></section>`,
   });
+  // 실결제 시험용 숨김 페이지 (사장님 승인 12-21, 시험이 끝나면 지움): 목록 · 사이트맵 · 피드에 없고 링크로만. 상품은 서버의 PAYTEST
+  page({ path: "/shop/test-pay/", brand: "", noindex: true, title: "결제 시험 | 아득 온등", desc: "결제 시험용 페이지예요. 손님은 사지 마세요.",
+    body: `<section class="wrap od"><h1>결제 시험 (구매 금지)</h1><p>사장님 결제 시험용 1,000원 상품이에요. 배송비 없음, 실제로 보내는 물건은 없어요. 시험이 끝나면 관리자에서 환불해요.</p>
+<p><button type="button" class="btn btn--main" data-paytest>장바구니에 담고 주문하기</button></p></section>` });
   page({ path: "/shop/order/", brand: "", noindex: true, title: "주문 조회 | 아득 · 온등", desc: "주문 번호와 휴대폰 뒷자리로 주문 진행 상황을 확인해요.",
     body: `<section class="wrap od"><div data-order></div><form class="od__form" data-lookup><h1>주문 조회</h1><p class="muted">결제 완료 문자에 적힌 주문 번호와 휴대폰 번호 뒷자리 4자리를 넣어 주세요.</p>
 <label class="fld">주문 번호<input name="no" required placeholder="예: 261205-K7QM" maxlength="12" autocapitalize="characters"></label><label class="fld">휴대폰 뒷자리 4자리<input name="p4" required inputmode="numeric" maxlength="4" pattern="\\d{4}"></label>
