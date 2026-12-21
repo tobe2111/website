@@ -853,4 +853,18 @@
 .ads .ads-reg select{min-height:28px}
 /* 칸을 품은 작은 글씨 이름표(체크 줄 · 메일 칸): 넓은 화면에서도 누를 자리를 조금 넉넉히 */
 .ads label.ads-small:has(> input){display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:28px}
+/* 처음 링크를 연 사장님용 '시작 순서' 3단계 (리포트가 아직 없을 때) */
+.ads-start{list-style:none;margin:18px 0;padding:0;display:grid;gap:4px;counter-reset:st}
+.ads-start-step{display:flex;gap:14px;align-items:flex-start;padding:12px 14px;border-radius:var(--ads-r,10px);position:relative}
+.ads-start-step b{font-weight:600}
+.ads-start-step p{margin:4px 0 0;font-size:.92rem;color:#4b5563;line-height:1.6}
+.ads-start-dot{flex:0 0 28px;height:28px;border-radius:50%;border:2px solid #d1d5db;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;margin-top:-2px}
+.ads-start-step.is-done .ads-start-dot{background:#15803d;border-color:#15803d}
+.ads-start-step.is-now{background:var(--brand-tint,#edf2ff)}
+.ads-start-step.is-now .ads-start-dot{border-color:var(--brand,#1f6cff);box-shadow:0 0 0 4px rgba(31,108,255,.15)}
+.ads-start-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;background:#f3f4f6;color:#4b5563;vertical-align:1px}
+.ads-start-step.is-done .ads-start-tag{background:#dcfce7;color:#166534}
+.ads-start-step.is-now .ads-start-tag{background:var(--brand-800,#144db8);color:#fff}
+.ads-start-cta{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+@media (max-width:560px){.ads-start-cta .btn{flex:1 1 100%}}
 

@@ -112,7 +112,7 @@ export async function adsLanding(ctx) {
     <h2 class="ads-h2">이렇게 진행됩니다</h2>
     <ol class="adl-steps">
       <li><b>무료 분석</b><p>광고 보고서 파일을 올려 지금 광고가 실제로 남는지 바로 봅니다.</p></li>
-      <li><b>연결</b><p>네이버 광고 키와 마진율을 한 번 넣으면 다음 날 아침부터 리포트가 옵니다.</p></li>
+      <li><b>연결</b><p>네이버 광고 키와 마진율을 한 번 넣으면 15분 안에 첫 리포트가 나오고, 그 뒤로 매일 아침 옵니다.</p></li>
       <li><b>매일 리포트 · 자동 운영</b><p>추천만 받으셔도 되고, 동의하시면 AI 가 직접 조정합니다. 언제든 끌 수 있습니다.</p></li>
     </ol>
   </div></section>
@@ -335,24 +335,36 @@ export async function adsDashboard(ctx) {
   const title = `${c.name} 광고 리포트`;
   if (viewP) await viewP;
   if (report) delete report.diagnostics; // 운영사용 점검 메모는 고객에게 보내지 않는다
+  const note = flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok");
   if (!report && !coupang) {
-    const body = `<div class="ads"><section class="section"><div class="container narrow">
+    // 처음 링크를 연 사장님이 '무엇을 하면 언제 무엇이 오는지'를 한눈에 보게: 3단계와 지금 어디인지
+    const keyed = !!c.naver_creds;
+    const marginSet = !!(c.margin_confirmed || c.margin_unknown);
+    const step = (done, now, h, p) => `<li class="ads-start-step${done ? " is-done" : now ? " is-now" : ""}"><span class="ads-start-dot" aria-hidden="true">${done ? "✓" : ""}</span>
+      <div><b>${h}</b> <span class="ads-start-tag">${done ? "완료" : now ? "지금" : "다음"}</span><p>${p}</p></div></li>`;
+    const body = `<div class="ads"><section class="section"><div class="container narrow">${note}
       <section class="ads-panel"><p class="ads-eyebrow">유어팀 광고 리포트</p>
-        <h1 class="ads-h2">${esc(c.name)} 님</h1>
-        ${c.naver_creds
-          ? `<p>네이버 키가 저장돼 있어 <b>첫 리포트를 만들고 있습니다</b>. 보통 5~15분 걸립니다, 잠시 뒤 새로고침해 주세요.</p>`
-          : `<p>아직 리포트가 준비되지 않았습니다. 마진과 네이버 키를 넣으면 몇 분 안에 첫 리포트가 만들어집니다.</p>`}
-        <p><a class="btn ${c.naver_creds ? "btn-ghost" : "btn-primary"} btn-sm" href="/ads/r/${esc(c.token)}/setup">${c.naver_creds ? "설정 보기" : "먼저 설정하기 (마진 · 네이버 키)"}</a></p>
+        <h1 class="ads-h2">${esc(c.name)} 님, 반갑습니다</h1>
+        <p>${keyed ? "<b>첫 리포트를 만들고 있습니다.</b> 보통 5~15분 걸리고, 다 되면 이 화면이 저절로 바뀝니다."
+          : "광고로 <b>실제로 남는 돈</b>을 매일 아침 알려 드립니다. 아래 두 가지만 넣으시면 15분 안에 첫 리포트가 나옵니다."}</p>
+        <ol class="ads-start" aria-label="시작 순서">
+          ${step(marginSet, !marginSet, "순마진율 넣기", "판매가에서 원가 · 수수료 · 배송비를 빼고 남는 비율입니다. 모르시면 '몰라요'를 고르면 지금까지의 광고 성과를 기준으로 판단합니다.")}
+          ${step(keyed, !keyed && marginSet, "네이버 광고 키 넣기", "네이버 광고 화면에서 복사해 붙여넣는 두 줄입니다. 찾는 순서는 설정 화면에 적어 두었습니다. 저장하면 잠가 두고 다시 보여 주지 않습니다.")}
+          ${step(false, keyed, "첫 리포트 받기", keyed ? "만드는 중입니다. 15분이 지나도 그대로면 담당자에게 알려 주세요." : "키를 저장하는 순간 만들기 시작합니다. 그 뒤로는 매일 아침 8시에 새로 옵니다.")}
+        </ol>
+        <p class="ads-start-cta"><a class="btn ${keyed ? "btn-ghost" : "btn-primary"}" href="/ads/r/${esc(c.token)}/setup">${keyed ? "설정 보기" : "설정 시작하기 (2분)"}</a>
+          <a class="btn btn-ghost" href="/ads/demo" target="_blank" rel="noopener">완성된 리포트 예시 보기</a></p>
+        <p class="ads-small ads-muted">광고 설정은 사장님이 '자동 운영'을 켜기 전까지 하나도 바꾸지 않습니다. 처음에는 보기만 하셔도 됩니다.</p>
         ${isOperator(ctx) ? `<form method="post" action="/super/ads/run" class="inline-form"><input type="hidden" name="_csrf" value="${esc(ctx.csrf || "")}" />
           <input type="hidden" name="mode" value="test" /><input type="hidden" name="only" value="${esc(c.customer_id)}" />
           <button class="btn btn-primary btn-sm">이 고객만 지금 분석 (운영사)</button></form>` : ""}</section>
-      <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, null, null, actions, months), empty: true, ...leadData(c, leads, weekly) })}</script>
+      <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, null, null, actions, months), empty: true, pending: !!c.naver_creds, ...leadData(c, leads, weekly) })}</script>
       <div id="adsApp"></div></div></section></div>`;
     // 리포트가 없어도 쿠팡 보고서는 사장님이 직접 올릴 수 있다, 그 칸만 그린다
     return html(layout({ title, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
       scripts: js("/js/ads-xlsx.js", "/js/ads-analyze.js", "/js/ads-report.js") }), 200, PRIVATE_HEADERS);
   }
-  const body = `<div class="ads ads-app"><div class="container">
+  const body = `<div class="ads ads-app"><div class="container">${note}
     <script type="application/json" id="adsData">${safeJson({ ...dashData(ctx, c, report, coupang, actions, months), experiment: experiment ? A.experimentLine(experiment) : "",
       ...leadData(c, leads, weekly) })}</script>
     <div id="adsApp"><p class="ads-muted">리포트를 불러오는 중입니다…</p></div>
@@ -471,6 +483,7 @@ export async function adsSetupPage(ctx) {
     ${flash(q.get("msg") || "", q.get("err") ? "err" : "ok")}
     <section class="ads-panel"><p class="ads-eyebrow">유어팀 광고 리포트 · 설정</p><h1 class="ads-h2">${esc(c.name)} 님</h1>
       <p class="ads-sub">이 값들로 매일 '실제로 남는 돈'을 계산하고, 켜 두시면 마케터처럼 매일 광고를 운영합니다.</p>
+      ${c.naver_creds ? "" : `<p class="flash flash-ok ads-first-hint"><b>처음이시면 두 가지만 넣으세요:</b> 순마진율(모르면 '몰라요' 체크)과 네이버 광고 키. 나머지는 안전한 기본값이라 그대로 저장하셔도 됩니다.</p>`}
       <form method="post" action="${base}/setup" class="ads-setform">
         <input type="hidden" name="_csrf" value="${esc(ctx.csrf || "")}" />
         <div class="ads-setsec"><h2 class="ads-h3">계산 기준</h2>
@@ -484,7 +497,7 @@ export async function adsSetupPage(ctx) {
           <ol class="ads-field-h ads-steps-sm"><li>네이버 광고(searchad.naver.com)에 로그인합니다.</li>
             <li>오른쪽 위 계정 목록에서 <b>우리 가게 광고 계정</b>을 고릅니다.</li>
             <li>왼쪽 <b>도구 → SA API 사용 관리</b>에서 액세스라이선스 · 비밀키를 복사해 아래 두 칸에 붙여넣습니다. (처음이면 'API 사용 신청'부터)</li></ol>
-          <p class="ads-field-h">저장할 때 네이버에 맞는지 확인하고, 잠가 두며 다시 보여 주지 않습니다.${c.naver_creds ? " 바꿀 때만 다시 넣으세요." : " 저장하면 10~20분 안에 첫 리포트가 만들어집니다."}</p>
+          <p class="ads-field-h">저장할 때 네이버에 맞는지 확인하고, 잠가 두며 다시 보여 주지 않습니다.${c.naver_creds ? " 바꿀 때만 다시 넣으세요." : " 저장하면 5~15분 안에 첫 리포트가 만들어집니다."}</p>
           <div class="ads-setgrid">
             ${field("액세스라이선스", '<input type="password" name="naver_api_key" autocomplete="new-password" data-lpignore="true" data-1p-ignore />')}
             ${field("비밀키", '<input type="password" name="naver_secret" autocomplete="new-password" data-lpignore="true" data-1p-ignore />')}</div></div>
@@ -610,7 +623,9 @@ export async function adsSetupSave(ctx) {
     await A.requestRun(ctx.db, { mode: "test", only: c.customer_id, by: op ? (ctx.user && ctx.user.name) || "" : "고객(링크)" }).catch(() => {});
     try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
   }
-  return back(to, `저장했습니다.${sealed ? " 네이버 키를 확인하고 잠가 두었습니다. 첫 리포트를 지금 만들기 시작했습니다, 5~15분 뒤 리포트 화면을 새로고침해 주세요." : " 다음 리포트부터 반영됩니다."}`);
+  // 키를 넣었으면 리포트 화면으로 보낸다: '만드는 중'이 거기 보이고, 다 되면 저절로 바뀐다
+  if (sealed) return back(`/ads/r/${c.token}`, "저장했습니다. 네이버 키가 맞는지 확인하고 잠가 두었습니다. 첫 리포트를 만들기 시작했습니다.");
+  return back(to, "저장했습니다. 다음 리포트부터 반영됩니다.");
 }
 
 // 리포트 화면에서 바로 마진율만 넣기, 설정 화면까지 가지 않아도 되게 (설정 화면의 다른 값은 건드리지 않음)
@@ -991,7 +1006,7 @@ export function startGuide(c, link) {
   steps.push("운영 방식 고르기, 보고만 받기 / 기본 자동 / 전부 자동 (마케터가 따로 없으면 '기본 자동' 이상 권장) → 저장");
   return `[유어팀 광고 리포트] ${c.name || ""} 사장님, 광고 리포트를 시작하려면 아래만 해 주세요 (5분).\n\n설정 화면: ${link}/setup\n\n`
     + steps.map((t, i) => `${i + 1}) ${t}`).join("\n")
-    + "\n\n키는 저장할 때 네이버에 맞는지 확인하고 잠가 두며, 다시 보여 주지 않습니다. 저장하면 10~20분 안에 첫 리포트가 만들어집니다.";
+    + "\n\n키는 저장할 때 네이버에 맞는지 확인하고 잠가 두며, 다시 보여 주지 않습니다. 저장하면 5~15분 안에 첫 리포트가 만들어집니다.";
 }
 
 export async function superAds(ctx, { issued = "" } = {}) {
