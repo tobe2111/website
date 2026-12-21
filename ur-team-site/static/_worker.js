@@ -3688,6 +3688,12 @@ async function shopCancel(req, env) { // 손님 '주문 취소' — 제작 시�
 // 결제될 때 주문에 맞춰 저절로 빼고(주문 o.mat 에 적음), 제작 전에 전액 취소되면 되돌린다.
 // 최근 쓴 양으로 '며칠치 남았나'를 내고, 남은 양이 알림 기준 이하이거나 '며칠치 ≤ 주문하면 걸리는 날 + 3일'이면 사장님께 한 번 알린다('들어옴'을 누르면 다시 알릴 수 있게 됨).
 const matGet = async (kv) => (await kv.get("shop:mat", "json")) || {};
+// ── 부속품 구매처 (사장님 메모장, 손님 화면에는 안 나옴) — KV shop:buy = [{ id, cat, item, spec, vendor, price, st, url, memo, at }]
+const BUY_ST = ["후보", "샘플 주문", "확정", "안 씀"];
+const buyGet = async (kv) => { const B = await kv.get("shop:buy", "json"); return Array.isArray(B) ? B : []; };
+function buyClean(b = {}) { const s = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n), url = s(b.url, 500);
+  return { id: /^[\w-]{4,40}$/.test(b.id || "") ? b.id : rid(10), cat: s(b.cat, 30) || "기타", item: s(b.item, 80) || "이름 없는 품목", spec: s(b.spec, 120), vendor: s(b.vendor, 60),
+    price: s(b.price, 120), st: BUY_ST.includes(b.st) ? b.st : "후보", url: /^https?:\/\/\S+$/.test(url) ? url : "", memo: s(b.memo, 300), at: Date.now() }; }
 const kday = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
 // ══ 외주 생산 주문 → 장부 매입 (문의함 · 쇼핑몰 공용, JLC · 그 밖의 해외 · 국내 업체) ═══════════════
 // 주문 번호 하나에 장부 1줄(auto "fab:<번호>").
@@ -3977,7 +3983,7 @@ async function tossRecon(env, ym, fix = false, now = Date.now()) {
 }
 // ══ 매주 자동 백업 (정기 작업이 6.5일마다 한 번, KV bk:<날짜> 91일 보관) ══════════════════════
 // 장부 · 문의함 · 견적서 · 쇼핑몰 주문 · 상품 · 원가표 · 후기 · 설정을 JSON 하나로. 사진 · 모델 파일 같은 큰 파일은 담지 않는다.
-const BK_ONE = ["admin:ledger", "admin:bank", "admin:price", "admin:quote", "shop:cfg", "shop:cpn", "shop:set", "shop:mat", "shop:kakao", "shop:ptime", "jlc:usd"];
+const BK_ONE = ["admin:ledger", "admin:bank", "admin:price", "admin:quote", "shop:cfg", "shop:cpn", "shop:set", "shop:mat", "shop:buy", "shop:kakao", "shop:ptime", "jlc:usd"];
 const BK_PRE = ["lead:", "qdoc:", "shop:o:", "shop:p:", "prod:", "shop:r:", "p3:r:"], BK_MAX = 700;
 async function bkAuto(env, now = Date.now(), force = false) {
   const kv = store(env); if (!kv) return { on: false };
@@ -4414,6 +4420,12 @@ async function shopAdmin(req, env, kv, url) {
     if (b.setDel) { const C = (await kv.get("shop:set", "json")) || {}; delete C[String(b.setDel)]; await kv.put("shop:set", JSON.stringify(C)); await shopPub(kv); return J({ ok: true, sets: C }); }
     if (b.mat) { const M = await matGet(kv), r = matClean(b.mat, M[b.mat.id] || {}); M[r.id] = r.m; await kv.put("shop:mat", JSON.stringify(M)); return J({ ok: true, mats: matList(M) }); }
     if (b.matDel) { const M = await matGet(kv); delete M[String(b.matDel)]; await kv.put("shop:mat", JSON.stringify(M)); return J({ ok: true, mats: matList(M) }); }
+    if (b.buy) { const B = await buyGet(kv), r = buyClean(b.buy), i = B.findIndex((x) => x.id === r.id); // 부속품 구매처 한 줄 넣기, 고치기
+      if (i >= 0) B[i] = r; else if (B.length >= 500) return J({ error: "many", message: "500줄까지 적을 수 있어요." }); else B.push(r);
+      await kv.put("shop:buy", JSON.stringify(B)); return J({ ok: true, buys: B }); }
+    if (b.buyDel) { const B = (await buyGet(kv)).filter((x) => x.id !== String(b.buyDel)); await kv.put("shop:buy", JSON.stringify(B)); return J({ ok: true, buys: B }); }
+    if (b.buySeed) { const B = await buyGet(kv); if (B.length) return J({ ok: true, buys: B }); // 처음 목록: 비어 있을 때만 (이미 적은 것은 덮지 않음)
+      const S = (Array.isArray(b.buySeed) ? b.buySeed : []).slice(0, 200).map(buyClean); await kv.put("shop:buy", JSON.stringify(S)); return J({ ok: true, buys: S }); }
     if (b.matIn) { // 부자재가 들어옴: 남은 양에 더하고(알림 다시 켬), 원하면 장부에 매입(카드)으로 남긴다
       const M = await matGet(kv), x = b.matIn, m = M[String(x.id || "")]; if (!m) return J({ error: "none" });
       const q = r2(Math.max(0, Math.min(1e7, +x.qty || 0))), cost = Math.max(0, Math.min(1e8, Math.round(+x.cost || 0))), now = Date.now();
@@ -4474,7 +4486,7 @@ async function shopAdmin(req, env, kv, url) {
   const wait = {}, nlist = []; for (const l of await listJson(kv, "lead:", 800)) { if (l.funnel !== "shop-notify") continue;
     { const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/), re = String(l.message || "").startsWith(SHOP_RE); nlist.push({ id: l.id, at: l.at, name: l.name || "", phone: l.phone || "", email: l.email || "", country: l.country || "", lang: l.lang || "", addr: [l.addr1, l.addr2, l.city, l.state].filter(Boolean).join(", "), zip: l.zip || "", sku: m ? m[1] : /쇼핑몰 전체/.test(l.message || "") ? "쇼핑몰 전체" : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체", kind: re ? "재입고" : "출시", sent: l.launchedAt || l.restockAt || 0 }); }
     if (l.launchedAt) continue; const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/); const k = (String(l.message || "").startsWith(SHOP_RE) ? "re:" : "") + (m ? m[1] : /쇼핑몰 전체/.test(l.message || "") ? "쇼핑몰 전체" : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체"); wait[k] = (wait[k] || 0) + 1; }
-  return J({ kv: true, linked: true, gmc: await gmcView(env, kv).catch(() => null), banners: (await kv.get("shop:banner", "json")) || [], colors: ADEUK_COLORS.map(({ k, n }) => ({ k, n })), colorst: (await kv.get("shop:colorst", "json")) || {}, cfee: (await kv.get("shop:cfee", "json")) || {}, sender: (await kv.get("shop:sender", "json")) || {}, reviews, notifyWait: wait, notifyList: nlist.sort((a, b) => b.at - a.at).slice(0, 500), coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), jq: Object.fromEntries((await listJson(kv, "jlc:q:", 60)).map(({ id, ...q }) => [id, q])), osms: alertCfg(env).sms, sms: custSmsOn(env), smsVia: sensSmsOn(env) ? "SENS" : aligoOn(env) ? "알리고" : "", tg: alertCfg(env).tg, kakao: kakaoOn(env), kakaoVia: sensKakaoOn(env) ? "SENS" : kakaoOn(env) ? "알리고" : "", trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, sns: await snsList(env, kv).catch(() => ({ rows: [], tok: {} })), kitcost: await kv.get("shop:kitcost", "json"), costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)),
+  return J({ kv: true, linked: true, gmc: await gmcView(env, kv).catch(() => null), banners: (await kv.get("shop:banner", "json")) || [], colors: ADEUK_COLORS.map(({ k, n }) => ({ k, n })), colorst: (await kv.get("shop:colorst", "json")) || {}, cfee: (await kv.get("shop:cfee", "json")) || {}, sender: (await kv.get("shop:sender", "json")) || {}, reviews, notifyWait: wait, notifyList: nlist.sort((a, b) => b.at - a.at).slice(0, 500), coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), jq: Object.fromEntries((await listJson(kv, "jlc:q:", 60)).map(({ id, ...q }) => [id, q])), osms: alertCfg(env).sms, sms: custSmsOn(env), smsVia: sensSmsOn(env) ? "SENS" : aligoOn(env) ? "알리고" : "", tg: alertCfg(env).tg, kakao: kakaoOn(env), kakaoVia: sensKakaoOn(env) ? "SENS" : kakaoOn(env) ? "알리고" : "", trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, sns: await snsList(env, kv).catch(() => ({ rows: [], tok: {} })), kitcost: await kv.get("shop:kitcost", "json"), costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)), buys: await buyGet(kv),
     sets: (await kv.get("shop:set", "json")) || {}, seenAt: +((await kv.get("shop:seen")) || 0), autoAt: +((await kv.get("shop:autoAt")) || 0), ptime: (await kv.get("shop:ptime", "json")) || {}, fail: (await kv.get("shop:fail:" + kday(Date.now()), "json")) || null });
 }
 // ── 입점 브랜드 (위탁판매) [shop-partner] ──────────────────────────────
