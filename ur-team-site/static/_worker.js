@@ -2038,6 +2038,29 @@ const kitLeft = (price, cost, fee = KIT_FEE) => price - Math.round(price / 11) -
 const kitBones = (kr, q) => { const c = +(kr && kr.cost && kr.cost[q]) || 0; if (!c || kr.bonesOnly || !(+kr.plate > 0) || !(+kr.usd1 > 0)) return c; return Math.round((c * kr.usd1) / (kr.usd1 + +kr.plate)); };
 const kitInClean = (b = {}) => { const n = (v) => (v === "" || v == null ? null : Math.max(0, Math.min(1e7, Math.round(+String(v).replace(/[^\d.]/g, "") || 0)))); return { plate: n(b.plate), parts: n(b.parts), memo: String(b.memo || "").slice(0, 200), at: Date.now() }; };
 const kitKey = (sku) => { const c = shopCode(sku); return c && c.brand === "adeuk" ? c.code + (c.big ? "_140" : "") : ""; };
+// 판매판 JLC 바로가기 (12-21): dino-kits 공통/jlc_주문패키지/판매판_JLC_바로가기.csv 를 자동 작업이 그대로 보냄 → KV shop:jlclinks → 관리자 '공룡별 부속품, 원가' 카드
+// 드라이브 주소는 비공개 자료라 이 공개 저장소에는 넣지 않는다(KV 에만, 관리자 화면에만).
+function csvSplit(t) { const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ",") { row.push(f); f = ""; } else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(f); f = ""; if (row.some((x) => x !== "")) rows.push(row); row = []; } else f += c; }
+  row.push(f); if (row.some((x) => x !== "")) rows.push(row); return rows; }
+async function jlcLinksIngest(req, env) {
+  const key = String(env.ARCHIVE_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const R = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json" } });
+  if (!key || !kv) return R({ error: "off" }, 503);
+  if (req.method !== "PUT" || got.length !== key.length || !same(got, key)) return R({ error: "key" }, 401);
+  const t = (await req.text()).replace(/^\uFEFF/, ""); if (t.length > 3e5) return R({ error: "big" }, 413);
+  const rows = csvSplit(t); if (rows.length < 2) return R({ error: "shape" }, 400);
+  const H = rows[0].map((h) => h.trim()), col = (r, ...ns) => { for (const n of ns) { const i = H.indexOf(n); if (i >= 0) return String(r[i] || "").trim(); } return ""; };
+  const out = [];
+  for (const r of rows.slice(1, 400)) { const code = col(r, "코드").replace(/[^A-Z]/g, "").slice(0, 2); if (code.length !== 2) continue;
+    const url = col(r, "드라이브 zip조각 폴더", "드라이브"), ok = /^https:\/\/drive\.google\.com\/[\w/?=&.-]+$/.test(url);
+    out.push({ code, big: /140/.test(col(r, "크기")), name: col(r, "공룡").slice(0, 30), ver: col(r, "판매판").slice(0, 30), st: col(r, "상태").slice(0, 40), url: ok ? url : "",
+      n: Math.min(9999, Math.round(+col(r, "조각 수") || 0)), mb: Math.round((+col(r, "합친 크기 MB") || 0) * 10) / 10, zip: col(r, "zip 파일").replace(/[^\w.-]/g, "").slice(0, 80), memo: col(r, "메모").slice(0, 160) }); }
+  if (!out.length) return R({ error: "empty" }, 400);
+  await kv.put("shop:jlclinks", JSON.stringify({ at: Date.now(), rows: out })); return R({ ok: true, n: out.length });
+}
 async function kitCostIngest(req, env) {
   const key = String(env.ARCHIVE_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const R = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json" } });
@@ -4592,7 +4615,7 @@ async function shopAdmin(req, env, kv, url) {
   const wait = {}, nlist = []; for (const l of ld0) { if (l.funnel !== "shop-notify") continue;
     { const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/), re = String(l.message || "").startsWith(SHOP_RE); nlist.push({ id: l.id, at: l.at, name: l.name || "", phone: l.phone || "", email: l.email || "", country: l.country || "", lang: l.lang || "", addr: [l.addr1, l.addr2, l.city, l.state].filter(Boolean).join(", "), zip: l.zip || "", sku: m ? m[1] : /쇼핑몰 전체/.test(l.message || "") ? "쇼핑몰 전체" : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체", kind: re ? "재입고" : "출시", sent: l.launchedAt || l.restockAt || 0 }); }
     if (l.launchedAt) continue; const m = String(l.message || "").match(/\(([\w-]+)\)\s*$/); const k = (String(l.message || "").startsWith(SHOP_RE) ? "re:" : "") + (m ? m[1] : /쇼핑몰 전체/.test(l.message || "") ? "쇼핑몰 전체" : /온등/.test(l.message || "") ? "온등 전체" : "아득 전체"); wait[k] = (wait[k] || 0) + 1; }
-  return J({ kv: true, linked: true, hooklog: (await kv.get("shop:hooklog", "json")) || [], gmc: await gmcView(env, kv).catch(() => null), banners: (await kv.get("shop:banner", "json")) || [], colors: ADEUK_COLORS.map(({ k, n }) => ({ k, n })), colorst: (await kv.get("shop:colorst", "json")) || {}, cfee: (await kv.get("shop:cfee", "json")) || {}, sender: (await kv.get("shop:sender", "json")) || {}, reviews, notifyWait: wait, notifyList: nlist.sort((a, b) => b.at - a.at).slice(0, 500), coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), jq: Object.fromEntries((await listJson(kv, "jlc:q:", 60)).map(({ id, ...q }) => [id, q])), osms: alertCfg(env).sms, sms: custSmsOn(env), smsVia: sensSmsOn(env) ? "SENS" : aligoOn(env) ? "알리고" : "", tg: alertCfg(env).tg, kakao: kakaoOn(env), kakaoVia: sensKakaoOn(env) ? "SENS" : kakaoOn(env) ? "알리고" : "", trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, sns: await snsList(env, kv).catch(() => ({ rows: [], tok: {} })), kitcost: await kv.get("shop:kitcost", "json"), costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)), buys: await buyGet(kv), kitin: (await kv.get("shop:kitin", "json")) || {}, pack: await kv.get("pack:csv", "json"),
+  return J({ kv: true, linked: true, jlclinks: (await kv.get("shop:jlclinks", "json")) || null, hooklog: (await kv.get("shop:hooklog", "json")) || [], gmc: await gmcView(env, kv).catch(() => null), banners: (await kv.get("shop:banner", "json")) || [], colors: ADEUK_COLORS.map(({ k, n }) => ({ k, n })), colorst: (await kv.get("shop:colorst", "json")) || {}, cfee: (await kv.get("shop:cfee", "json")) || {}, sender: (await kv.get("shop:sender", "json")) || {}, reviews, notifyWait: wait, notifyList: nlist.sort((a, b) => b.at - a.at).slice(0, 500), coupons: (await kv.get("shop:cpn", "json")) || {}, pay: payable(env), jq: Object.fromEntries((await listJson(kv, "jlc:q:", 60)).map(({ id, ...q }) => [id, q])), osms: alertCfg(env).sms, sms: custSmsOn(env), smsVia: sensSmsOn(env) ? "SENS" : aligoOn(env) ? "알리고" : "", tg: alertCfg(env).tg, kakao: kakaoOn(env), kakaoVia: sensKakaoOn(env) ? "SENS" : kakaoOn(env) ? "알리고" : "", trk: trkOn(env), kakaoCodes: (await kv.get("shop:kakao", "json")) || {}, tpl: SHOP_TPL, orderUrl: SHOP_ORDER_URL, st: SHOP_ST, orders, products, cfg: (await shopPubGet(kv)).cfg, sns: await snsList(env, kv).catch(() => ({ rows: [], tok: {} })), kitcost: await kv.get("shop:kitcost", "json"), costs: await listJson(kv, "prod:", 300), mats: matList(await matGet(kv)), buys: await buyGet(kv), kitin: (await kv.get("shop:kitin", "json")) || {}, pack: await kv.get("pack:csv", "json"),
     sets: (await kv.get("shop:set", "json")) || {}, seenAt: +((await kv.get("shop:seen")) || 0), autoAt: +((await kv.get("shop:autoAt")) || 0), ptime: (await kv.get("shop:ptime", "json")) || {}, fail: (await kv.get("shop:fail:" + kday(Date.now()), "json")) || null });
 }
 // ── 입점 브랜드 (위탁판매) [shop-partner] ──────────────────────────────
@@ -5959,6 +5982,7 @@ export default {
     if (url.pathname === "/admin") return Response.redirect(url.origin + "/admin/", 301);
     if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) return admin(req, env, url);
     if (url.pathname === "/api/t") return track(req, env, url);
+    if (url.pathname === "/api/archive/jlclinks") { try { return await jlcLinksIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/archive/kitcost") { try { return await kitCostIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/archive/ingest") { try { return await archiveIngest(req, env); } catch { return new Response('{"error":"server"}', { status: 500 }); } }
     if (url.pathname === "/api/shop/epost-check") { // 우체국 열쇠가 우체국 서버에서 받아들여지는지만 본다 (열쇠 값은 보이지 않음, 10분에 한 번만 실제 조회)
