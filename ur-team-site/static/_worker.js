@@ -173,7 +173,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/kitcost/refresh": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -430,6 +430,15 @@ async function admin(req, env, url) {
     const jp = await jlcPrice(env, String(b.id || ""), b.mat, b.color, qty);
     if (!jp.ok) return J({ error: "price", ...(jp.why || { msg: jp.msg }) });
     return J({ ok: true, ...(await jlcCostKrw(env, jp, qty)) });
+  }
+  if (p === "/api/admin/kitcost/refresh") { // 키트 원가 다시 계산: dino-kits 의 GitHub Actions(kit-cost.yml)를 지금 돌린다. POST = 시작, GET = 마지막 실행 상태
+    const tok = String(env.GH_DISPATCH_TOKEN || "").trim(), repo = String(env.KITCOST_REPO || "tobe2111/dino-kits").replace(/[^\w./-]/g, "");
+    if (!tok) return J({ error: "token", msg: "Cloudflare 에 GH_DISPATCH_TOKEN(GitHub 열쇠)이 없어 버튼을 쓸 수 없어요. 넣는 방법은 아래 안내를 봐 주세요." });
+    const gh = (path, init = {}) => fetch("https://api.github.com/repos/" + repo + "/actions/workflows/kit-cost.yml" + path, { ...init, headers: { authorization: "Bearer " + tok, accept: "application/vnd.github+json", "user-agent": "ur-team-admin", "x-github-api-version": "2022-11-28", ...(init.body ? { "content-type": "application/json" } : {}) } });
+    if (req.method === "POST") { const r = await gh("/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }) });
+      return r.status === 204 ? J({ ok: true, at: Date.now() }) : J({ error: "github", http: r.status, msg: r.status === 401 || r.status === 403 || r.status === 404 ? "GitHub 열쇠가 맞지 않거나 권한(Actions 쓰기)이 없어요." : "GitHub 이 요청을 받지 못했어요." }); }
+    const r = await gh("/runs?per_page=1"), j = await r.json().catch(() => ({})), x = (j.workflow_runs || [])[0];
+    return J(x ? { ok: true, status: x.status, conclusion: x.conclusion, at: Date.parse(x.created_at) || 0, url: x.html_url } : { ok: r.ok, none: true });
   }
   if (p === "/api/admin/jlc/kitpart" && req.method === "POST") { // 아득 키트 실시간 견적: JLC 에 이미 올린 뼈 파일 몇 개씩 { parts:[{f,n}], mat: JLC 소재 이름, qty: 세트 수 } → 부품마다 지금 제작비(주문 아님)
     if (!jlcKeys(env)) return J({ error: "keys", msg: "Cloudflare 에 JLC 열쇠가 없습니다." });
