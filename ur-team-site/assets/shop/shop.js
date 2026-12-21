@@ -83,7 +83,7 @@
   function enCnt(v) { return Array.from(v.replace(/ /g, "")).length; }
   function enErr(a, b) {
     if (!a) return "첫 줄을 넣어 주세요.";
-    if (!EN_CH.test(a + b)) return "한글, 영문, 숫자와 . , ! ? ' - & ~ ( ) / · 만 쓸 수 있어요.";
+    if (!EN_CH.test(a + b)) return "한글, 영문, 숫자와 . , ! ? ' - & ~ ( ) / 만 쓸 수 있어요.";
     if (enCnt(a) > EN.l1 || a.length > EN.l1All) return "첫 줄은 띄어쓰기 빼고 " + EN.l1 + "자까지예요.";
     if (enCnt(b) > EN.l2 || b.length > EN.l2All) return "둘째 줄은 띄어쓰기 빼고 " + EN.l2 + "자까지예요.";
     return "";
