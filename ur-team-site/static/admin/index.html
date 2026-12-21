@@ -2154,7 +2154,7 @@ function mkDraw0() { const G = new Map(), now = Date.now();
 $("#mkPrint").addEventListener("click", () => { document.body.classList.add("print-mk"); window.print(); setTimeout(() => document.body.classList.remove("print-mk"), 500); });
 
 // ── 출시 점검표 · 매출 보고 · 세트 · 공유 링크 · 단골 손님 ──────────────────────
-const iopt = (i) => [i.option, i.np && "받침판 없이"].filter(Boolean).join(", "); // 주문 줄 옵션 글자
+const iopt = (i) => [i.option, i.np && "받침판 없이", i.en && "이름표: " + i.en].filter(Boolean).join(", "); // 주문 줄 옵션 글자
 const flat = (items) => items.flatMap((i) => (i.parts ? i.parts.map((p) => ({ sku: p.sku, qty: p.q * i.qty, option: i.option, name: p.n || p.sku })) : [i])); // 세트 → 구성품
 const PAID = (o) => o.status !== "pending" && (o.paidAt || ["paid", "making", "shipped", "done", "refunded", "canceled"].includes(o.status));
 let META = null;
