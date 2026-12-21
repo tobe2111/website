@@ -922,17 +922,19 @@ export async function businesses(ctx) {
   const openOnly = query.get("open") === "1";
   const page = parseInt(query.get("page") || "1", 10) || 1;
   // A/B, 손님이 실제로 '찾는' 행동을 했을 때만 센다. 목록을 그냥 연 것은 찾기가 아니다.
+  // 분류 칩 · 지도 점 수는 목록과 상관없어 처음부터 함께 묻는다(차례로 물으면 DB 왕복이 그만큼 쌓인다)
+  const catsP = D.distinctCategories(db, assoc.id), mapNP = D.countBusinessMarkers(db, assoc.id);
+  catsP.catch(() => {}); mapNP.catch(() => {});
   if (q || cat || openOnly) await countHomeGoal(ctx, "find");
   // "지금 영업중" 필터: 영업시간 문자열 기반이라 서버에서 계산, 페이지네이션 대신 넉넉히 가져와 거른다
   let { items, total, page: cur, pages } = await D.listBusinessesPaged(db, assoc.id, { category: cat, q, page: openOnly ? 1 : page, perPage: openOnly ? 1000 : 12 }); // open 필터는 서버 계산이라 넉넉히 (1000곳 초과 상권은 현실적으로 없음)
   if (openOnly) { items = items.filter((b) => openNow(b.hours) === true && !D.isDayOff(b)); total = items.length; cur = 1; pages = 1; }
-  const cats = await D.distinctCategories(db, assoc.id);
+  const cats = await catsP;
   const chips = `<a href="${base}/businesses${qs({ q })}" class="chip-filter${!cat && !openOnly ? " active" : ""}">전체</a>` +
     `<a href="${base}/businesses${qs({ q, open: "1" })}" class="chip-filter chip-open${openOnly ? " active" : ""}">지금 문 연 곳</a>` +
     `<button type="button" class="chip-filter chip-fav" id="favFilter" hidden>찜한 가게</button>` +
     cats.map((c) => `<a href="${base}/businesses${qs({ category: c.category, q })}" class="chip-filter${cat === c.category ? " active" : ""}">${esc(c.category)} <em>${c.n}</em></a>`).join("");
-  const mapN = await D.countBusinessMarkers(db, assoc.id);
-  const covers = await D.coverImagesFor(db, items.map((b) => b.id));
+  const [mapN, covers] = await Promise.all([mapNP, D.coverImagesFor(db, items.map((b) => b.id))]);
   const cards = items.map((b) => businessCard(base, b, covers.get(b.id))).join("") || `<p class="empty">${openOnly ? "지금 문 연 가게가 없습니다." : q ? "검색 결과가 없습니다." : "등록된 점포가 없습니다."}</p>`;
   const body = `<section class="section page-top"><div class="container">
     <div class="section-head"><h1 class="section-title">가입 점포 안내</h1><p class="section-lead">총 ${total}곳</p></div>
@@ -1477,18 +1479,17 @@ export async function polls(ctx) {
     + (D.pollIsSecret(p)
       ? `비밀투표라 누가 무엇을 고르셨는지는 상인회도 볼 수 없습니다. 대신 한 번 넣으면 바꾸실 수 없습니다.`
       : `마감 전까지는 다시 눌러 바꾸실 수 있습니다.`);
-  const list = await D.listPolls(db, assoc.id);
   const isAdmin = user.role === "ADMIN" || user.role === "SUPERADMIN";
-  // 안건 수와 무관하게 2쿼리 (건별 결과·내 표 조회의 N+1 제거)
-  const [resultsMap, votesMap, otpDone] = await Promise.all([
-    D.pollResultsBulk(db, assoc.id), D.userVotesBulk(db, assoc.id, user.id), D.pollOtpVerifiedSet(db, assoc.id, user.id),
-  ]);
-  const meVerified = D.isVerified(user);
+  // 안건 수와 무관하게 몇 개의 질문을, 모두 한꺼번에 (건별 결과·내 표 조회의 N+1 제거, 차례 기다림도 없앰)
   // 관리자 화면에 "지금 몇 명이 확인됐나" 를 붙이려면 두 숫자가 필요하다.
   // 이 숫자가 없으면 관리자는 확인 등급을 올린 뒤에야 몇 명이 투표할 수 없는지 알게 된다.
-  const [vTotal, vDone] = isAdmin
-    ? [(await D.listMembersVerify(db, assoc.id)).length, await D.countVerified(db, assoc.id)]
-    : [0, 0];
+  const [list, resultsMap, votesMap, otpDone, vTotal, vDone] = await Promise.all([
+    D.listPolls(db, assoc.id),
+    D.pollResultsBulk(db, assoc.id), D.userVotesBulk(db, assoc.id, user.id), D.pollOtpVerifiedSet(db, assoc.id, user.id),
+    isAdmin ? D.listMembersVerify(db, assoc.id).then((r) => r.length) : 0,
+    isAdmin ? D.countVerified(db, assoc.id) : 0,
+  ]);
+  const meVerified = D.isVerified(user);
   const cards = [];
   for (const p of list) {
     const open = D.isPollOpen(p);
@@ -4877,8 +4878,13 @@ export async function adminDocuments(ctx) {
   const stat = D.DOC_STATUSES.includes(query.get("stat") || "") ? query.get("stat") : "";
   const page = Math.max(1, Number(query.get("p") || 1) | 0);
   const PER = 20;
-  const counts = await D.documentCounts(db, assoc.id, q, { assoc, user });
-  const docs = await D.listDocumentsPage(db, assoc.id, { q, status: stat, limit: PER, offset: (page - 1) * PER, assoc, user });
+  // 서로 기다릴 필요 없는 다섯 가지를 처음부터 한꺼번에 묻는다(차례로 물으면 DB 왕복 5번)
+  const early = (p) => { p.catch(() => {}); return p; };
+  const membersP = early(D.listSignerCandidates(db, assoc.id, assoc.kind));
+  const draftsP = early(D.listDrafts(db, assoc.id, { assoc, user }));
+  const tplsP = early(D.listTemplates(db, assoc.id));
+  const [counts, docs] = await Promise.all([D.documentCounts(db, assoc.id, q, { assoc, user }),
+    D.listDocumentsPage(db, assoc.id, { q, status: stat, limit: PER, offset: (page - 1) * PER, assoc, user })]);
   const shown = stat ? counts[stat] : counts.all;
   const pages = Math.max(1, Math.ceil(shown / PER));
   const qs = (over = {}) => {
@@ -4895,7 +4901,7 @@ export async function adminDocuments(ctx) {
 
   // '전체 회원' 으로 보낸 계약은 서명 요청 줄을 만들지 않는다, 그래서 목록에서 늘
   // "전체, " 로 나왔다. 몇 명 앞으로 간 것인지는 지금 회원 수가 답이므로 미리 세어 둔다.
-  const members = await D.listSignerCandidates(db, assoc.id, assoc.kind);
+  const members = await membersP;
   const memberCount = members.length;
   // 받는 사람 한 줄. 이름이 많으면 앞 셋만 쓰고 "외 N명" 으로 접는다,
 // 스무 명을 다 늘어놓으면 카드가 이름표가 되어 정작 제목이 안 읽힌다.
@@ -4937,12 +4943,12 @@ function signerLine(d, memberCount) {
 
   const checks = members.length ? members.map((m) => `<label class="check member-check"><input type="checkbox" name="members" value="${m.id}" /> ${esc(m.name)} <small>${esc(m.email)}</small></label>`).join("") : `<p class="empty">회원이 없습니다.</p>`;
   // 작성 중(초안), 아직 계약이 아니다. 보내는 순간 비로소 계약이 된다.
-  const drafts = await D.listDrafts(db, assoc.id, { assoc, user });
+  const drafts = await draftsP;
   const draftRows = drafts.length ? `<ul class="queue-list">${drafts.map((d) => `<li class="queue-item">
       <a class="q-main" href="${base}/admin/documents/write?doc=${d.id}"><b>${esc(d.title)}</b>
         <span>작성 중 · ${d.body ? `${String(d.body).length.toLocaleString()}자` : "아직 비어 있음"}</span></a>
       <a class="q-go" href="${base}/admin/documents/write?doc=${d.id}">이어 쓰기 <span aria-hidden="true">→</span></a></li>`).join("")}</ul>` : "";
-  const myTpls = (await D.listTemplates(db, assoc.id)).filter((t) => t.association_id === assoc.id).map(normalizeTemplate);
+  const myTpls = (await tplsP).filter((t) => t.association_id === assoc.id).map(normalizeTemplate);
   const card = (t) => `<a class="tpl-card" href="${base}/admin/documents/new?tpl=${encodeURIComponent(t.id)}">
     <span class="tpl-title">${esc(t.title)}</span>
     <span class="tpl-sum">${esc(t.summary || `${t.vars.length}개 빈칸`)}</span>
