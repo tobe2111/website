@@ -381,9 +381,14 @@ export async function home(ctx, opts = {}) {
   const pressOn = lay.some((x) => x.type === "press" && x.enabled !== false);
   const popupsP = D.listActivePopups(db, assoc.id, 3).catch(() => []);
   const coverP = coverOn ? D.coverEvent(db, assoc.id).catch(() => null) : Promise.resolve(null);
+  const coverAlsoP = coverP.then((ev) => (ev ? D.sameDayEvents(db, assoc.id, ev.event_date, ev.id).catch(() => []) : []));
   const pressP = pressOn ? D.listPressLive(db, assoc.id, 11).catch(() => []) : Promise.resolve([]);
+  // 대표 사진은 목록이 오자마자 이어서 묻는다(다른 질문이 끝나기를 기다리지 않게)
+  const listP = D.listBusinessesPaged(db, assoc.id, { perPage: 12 });
+  const coversP = listP.then(({ items: it }) => D.coverImagesFor(db, it.slice(0, 8).map((b) => b.id)));
+  coversP.catch(() => {});
   const [{ items }, notices, events, stats, cats, names, recentUpdates, hourRows] = await Promise.all([
-    D.listBusinessesPaged(db, assoc.id, { perPage: 12 }),
+    listP,
     // 공지는 10건 받는다. 사진 있는 공지 셋이 카드로 서고 나머지가 한 줄 목록이 되는데,
     // 5건만 받으면 사진 있는 것 셋을 빼고 두 줄만 남아 구역이 비어 보인다(실제로 그랬다).
     D.listNotices(db, assoc.id, 10),
@@ -399,14 +404,14 @@ export async function home(ctx, opts = {}) {
   // 대문 행사, 관리자가 체크한 한 건. **날짜가 지난 것은 질의가 주지 않아** 구역이 스스로 사라진다.
   // 구역을 껐으면 묻지도 않는다(질의 한 번을 아낀다).
   const coverEv = await coverP;
-  const coverAlso = coverEv ? await D.sameDayEvents(db, assoc.id, coverEv.event_date, coverEv.id).catch(() => []) : [];
+  const coverAlso = await coverAlsoP;
   // 언론 속 우리 골목, **관리자가 고른 것(live)만** 가져온다. 구역을 껐으면 묻지도 않는다.
   // 7건을 가져온다, 6건을 보여주고, 일곱 번째가 있으면 '전체보기' 를 띄운다.
   // 홈이 거는 열 건 + 한 건. 한 건 더 받아 와야 '전체보기' 를 띄울지 말지를 알 수 있다
   // (열 건 이하인데 링크가 있으면 눌러도 더 없는 링크가 된다).
   const pressRows = await pressP;
   const cardItems = items.slice(0, 8);
-  const covers = await D.coverImagesFor(db, cardItems.map((b) => b.id));
+  const covers = await coversP;
   const businessesHtml = cardItems.map((b) => businessCard(base, b, covers.get(b.id))).join("");
   const businessRowsHtml = items.map((b) => businessRow(base, b)).join("");
   // "지금 문 연 곳 24곳", 영업시간은 자유 입력 문자열이라 SQL 로는 못 세고 여기서 센다.

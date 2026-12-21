@@ -327,11 +327,13 @@ export async function adsDashboard(ctx) {
       <p class="ads-muted">링크가 바뀌었을 수 있습니다. 담당자에게 새 링크를 요청해 주세요.</p></div></section></div>`;
     return html(layout({ title: "페이지를 찾을 수 없습니다", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD }), 404, PRIVATE_HEADERS);
   }
+  // 본 횟수 기록(쓰기)은 읽기와 상관없어 함께 보낸다(예전엔 다 읽은 뒤 따로 한 번 더 기다렸다)
+  const viewP = isOperator(ctx) ? null : A.recordView(ctx.db, c.customer_id).catch(() => {});
   const [report, coupang, actions, months, experiment, leads, weekly] = await Promise.all([A.getReport(ctx.db, c.customer_id), A.getCoupang(ctx.db, c.customer_id),
     A.listActions(ctx.db, c.customer_id), A.listMonths(ctx.db, c.customer_id), A.getExperiment(ctx.db, c.customer_id),
     c.track_key ? leadList(ctx.db, c.customer_id).catch(() => []) : [], weeklyScore(ctx.db, c.customer_id).catch(() => [])]);
   const title = `${c.name} 광고 리포트`;
-  if (!isOperator(ctx)) await A.recordView(ctx.db, c.customer_id).catch(() => {});
+  if (viewP) await viewP;
   if (report) delete report.diagnostics; // 운영사용 점검 메모는 고객에게 보내지 않는다
   if (!report && !coupang) {
     const body = `<div class="ads"><section class="section"><div class="container narrow">

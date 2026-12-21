@@ -756,10 +756,15 @@ function bizWhere(aid, { status = "approved", category = null, q = null }) {
 }
 export async function listBusinessesPaged(db, aid, { status = "approved", category = null, q = null, page = 1, perPage = 12 } = {}) {
   const { sql, args } = bizWhere(aid, { status, category, q });
-  const total = (await first(db, "SELECT COUNT(*) AS n FROM businesses" + sql, ...args)).n;
+  // 세기와 목록을 함께 묻는다(대부분 요청한 쪽이 그대로 맞는다). 요청한 쪽이 끝을 넘었을 때만
+  // 마지막 쪽을 다시 읽는다. 예전엔 늘 세고 나서 목록을 읽어, 목록 화면마다 DB 왕복이 1번 더 걸렸다.
+  const want = Math.max(1, page | 0 || 1);
+  const listAt = (pg) => all(db, "SELECT * FROM businesses" + sql + " ORDER BY created_at DESC LIMIT ? OFFSET ?", ...args, perPage, (pg - 1) * perPage);
+  const [cnt, first_] = await Promise.all([first(db, "SELECT COUNT(*) AS n FROM businesses" + sql, ...args), listAt(want)]);
+  const total = cnt.n;
   const pages = Math.max(1, Math.ceil(total / perPage));
-  const p = Math.min(Math.max(1, page | 0 || 1), pages);
-  const items = await all(db, "SELECT * FROM businesses" + sql + " ORDER BY created_at DESC LIMIT ? OFFSET ?", ...args, perPage, (p - 1) * perPage);
+  const p = Math.min(want, pages);
+  const items = p === want ? first_ : await listAt(p);
   return { items, total, page: p, pages };
 }
 
