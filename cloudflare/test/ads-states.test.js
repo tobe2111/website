@@ -109,3 +109,23 @@ test("판단 기준이 바뀌면(효율 → 이익) 기록되고 콘솔에 7일 
   const list = await A.recentModeChanges(env.DB);
   assert.ok(list.some((x) => x.customerId === "7301" && /효율/.test(x.fromName) && /이익/.test(x.toName)));
 });
+
+test("약속: 엔진(revate analyze.baseline_possible)과 같은 기준선 조건 · 마진 확인 필요 멈춤은 첫날부터 콘솔에", async () => {
+  const A2 = await import("../src/ads.js");
+  // 엔진의 SITE_BASELINE_MIN_COST · SITE_BASELINE_MIN_CONV · BASELINE_MIN/MAX 와 같아야 함 (바꾸면 revate BaselineContractTest 도 함께)
+  assert.deepEqual([A2.BASELINE_MIN_COST, A2.BASELINE_MIN_CONV, A2.BASELINE_ROAS_MIN, A2.BASELINE_ROAS_MAX, A2.BASELINE_MIN_DAYS], [100000, 5, 100, 1500, 14]);
+  // 엔진이 '이익'으로 낸 리포트(기준선 조건을 넘는 숫자)라면 홈페이지는 반드시 기준선을 잡을 수 있어야 함
+  const ok = A2.baselineFromReport({ mode: "profit", totals: { cost: 150000, sales: 300000, conv: 6, clk: 400, imp: 9000 }, period: { days: 28, since: "2026-11-23", until: "2026-12-20" } });
+  assert.ok(ok && ok.mode === "profit" && ok.roas === 200, JSON.stringify(ok));
+  assert.ok(A2.NEEDS_HUMAN.test("마진율 확인 필요: 고객 링크에서 마진을 넣거나"));
+  assert.ok(!A2.NEEDS_HUMAN.test("켠 뒤 14일은 손해 줄이기만"));
+});
+
+test("사람 결정이 필요한 멈춤은 하루만 지나도 '멈춤 의심'에 뜸, 다른 이유는 3일부터", async () => {
+  const A2 = await import("../src/ads.js");
+  const db = makeEnv().DB;
+  await A2.noteTaskState(db, "82001", "bids", { ok: true, skipped: "마진율 확인 필요: 고객 링크에서 마진을 넣거나", done: [] }, "2026-12-21");
+  await A2.noteTaskState(db, "82001", "copy", { ok: true, skipped: "새 문구 후보가 없음", done: [] }, "2026-12-21");
+  const s = await A2.stuckTasks(db);
+  assert.deepEqual(s.map((x) => [x.task, x.human]), [["bids", true]]);
+});
