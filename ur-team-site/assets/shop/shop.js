@@ -264,7 +264,7 @@
   }
   var CPN = null, SUB = 0, DC = null;
   // ── 토스 결제위젯 (한 화면에 카드 + 간편결제 목록): 서버가 위젯 열쇠(wck)를 줄 때만. 못 그리면 원래 결제 수단 고르기로 돌아간다 ──
-  var TW = null, TWA = 0, TWB = null, TWF = false;
+  var GEO = "", TW = null, TWA = 0, TWB = null, TWF = false;
   function tw(d, amt, off) {
     var box = $("[data-widget]"), kpm = $("[data-kpm]"); if (!box) return;
     if (off) { box.hidden = true; return; }
@@ -302,6 +302,7 @@
     var open = !!(I.on && d.pay && (I.card || I.paypal)); box.hidden = !open; if (!open) f.isIntl.checked = false;
     var sel = f.icountry; if (open && sel.options.length < 2) { Object.keys(I.ship || {}).filter(function (k) { return CCN[k]; }).sort(function (a, b) { return CCN[a] < CCN[b] ? -1 : 1; })
       .forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = CCN[k]; sel.appendChild(o); }); }
+    if (GEO && open && f.isIntl.checked) { if (!sel.value && Object.prototype.hasOwnProperty.call(I.ship || {}, GEO) && CCN[GEO]) sel.value = GEO; if (I.paypal) { var gp = f.querySelector("[name=ipm][value=PAYPAL]"); if (gp) gp.checked = true; } GEO = ""; }
     var on = open && f.isIntl.checked, km = $("[data-kmkt]"), pc = $("[data-ipm-card]"), pp = $("[data-ipm-pp]"), dy = $("[data-intldays]");
     $("[data-kraddr]").hidden = on; $("[data-intlf]").hidden = !on; $("[data-kpm]").hidden = on; $("[data-ipm]").hidden = !on; if (km) km.hidden = on;
     f.zip.required = f.addr1.required = !on; f.iline1.required = f.icity.required = f.ipostal.required = sel.required = f.email.required = on;
@@ -315,6 +316,9 @@
   }
   var co = $("[data-checkout]");
   if (co && co.isIntl) { if (RE.get("intl")) co.isIntl.checked = true;
+    else if (!RE.get("re")) fetch("/api/shop/geo").then(function (r) { return r.json(); }).then(function (g) { // 해외 IP 로 들어오면 해외 주문(영어) + 페이팔을 먼저 골라 둔다. 손님이 국내 주문으로 바꿀 수 있음
+      var cc = (g && g.cc) || ""; if (!cc || cc === "KR" || cc === "XX" || cc === "T1" || co.isIntl.checked) return; GEO = cc;
+      Promise.all([load(), lite()]).then(function (r) { var I = (r[0].cfg || {}).intl || {}; if (!(I.on && r[0].pay && (I.card || I.paypal))) return; co.isIntl.checked = true; drawCart(r[0], r[1]); }); }).catch(function () {});
     [co.isIntl, co.icountry].concat($$("[name=ipm]", co)).forEach(function (el) { el.addEventListener("change", function () { Promise.all([load(), lite()]).then(function (r) { drawCart(r[0], r[1]); }); }); }); }
   if (co && co.isGift) [co.isGift, co.gwrap].forEach(function (el) { el.addEventListener("change", function () {
     $("[data-giftf]").hidden = !co.isGift.checked; co.gfrom.required = co.gphone.required = co.isGift.checked;
