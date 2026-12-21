@@ -6603,10 +6603,19 @@ export async function superOrg(ctx) {
 
 export async function superConsole(ctx) {
   const { db, env, user, query, csrf } = ctx;
-  const ps = await D.platformStats(db);
-  const list = await D.listAllAssociations(db);
-  const auditLog = await D.listAudit(db, null, 15);
-  const pendingApps = await D.listApplications(db, "pending");
+  // 서로 상관없는 조회는 한꺼번에 띄워 두고, 쓰는 자리에서 받는다(차례로 기다리면 조회 수만큼 느려짐).
+  // 실패는 원래 자리에서 그대로 드러나게, 여기서는 '처리 안 된 실패' 경고만 막는다.
+  const early = (p) => { p.catch(() => {}); return p; };
+  const pre = {
+    ps: early(D.platformStats(db)), list: early(D.listAllAssociations(db)), audit: early(D.listAudit(db, null, 15)),
+    apps: early(D.listApplications(db, "pending")), notes: early(D.listApplicationNotes(db)), lastAct: early(D.lastActivityByAssociation(db)),
+    supers: early(D.listSuperAdmins(db)), chain: early(D.listSignatureChain(db)), anchor: early(D.lastAnchor(db)),
+    months: early(D.settlementMonths(db)), settings: early(D.getSetting(db, "platform_mode")),
+  };
+  const ps = await pre.ps;
+  const list = await pre.list;
+  const auditLog = await pre.audit;
+  const pendingApps = await pre.apps;
   // 보조 정보(데모 시각·영업 메모·마지막 활동·관리자 목록)는 하나가 실패해도
   // 콘솔 전체가 500 으로 죽지 않게 각각 감쌉니다. 상인회 목록·승인 같은 본 기능은
   // 못 쓰게 되면 안 되는 화면이기 때문입니다. 실패한 항목은 화면에 그대로 알립니다.
@@ -6617,8 +6626,8 @@ export async function superConsole(ctx) {
       return fallback;
     }
   };
-  const appNotes = await soft("영업 기록", () => D.listApplicationNotes(db), []);
-  const lastAct = new Map((await soft("마지막 활동", () => D.lastActivityByAssociation(db), [])).map((r) => [r.aid, r.last_at]));
+  const appNotes = await soft("영업 기록", () => pre.notes, []);
+  const lastAct = new Map((await soft("마지막 활동", () => pre.lastAct, [])).map((r) => [r.aid, r.last_at]));
   const platformMode = (await D.getSetting(db, "platform_mode")) === "1";
   const siteName = (await D.getSetting(db, "site_name")) || "상인회 플랫폼";
   const operator = (await D.getSetting(db, "operator")) || "";
@@ -6638,7 +6647,7 @@ export async function superConsole(ctx) {
       "네이버 개발자센터에서 <b>검색 API</b> 애플리케이션을 만들어 Client ID·Secret 을 넣습니다. <b>소상공인은 네이버에만 등록한 경우가 많아, 카카오에 없는 가게가 여기서 나옵니다.</b> 둘 다 넣으면 두 곳을 함께 찾아 한 줄로 합쳐 보여 줍니다. (지도를 그리는 NAVER_MAP_CLIENT_ID 와는 다른 키입니다)"],
 
   ];
-  const supers = await soft("슈퍼 계정 목록", () => D.listSuperAdmins(db), []);
+  const supers = await soft("슈퍼 계정 목록", () => pre.supers, []);
   const superPanel = `<section class="panel"><h2 class="panel-title">이 콘솔에 접근 가능한 계정 <span class="badge ${supers.length > 1 ? "badge-wait" : "badge-ok"}">${supers.length}개</span></h2>
     <p class="panel-hint">운영사 계정만 이 화면과 조직 생성·삭제를 쓸 수 있습니다. 고객사 관리자·사장님 계정으로는 주소를 직접 입력해도 들어올 수 없습니다.
       ${supers.length > 1 ? " <b>계정이 둘 이상입니다, 모르는 계정이 있으면 즉시 확인하세요.</b>" : ""}</p>
@@ -6708,9 +6717,9 @@ export async function superConsole(ctx) {
   // ----- 전자서명 키·사슬 상태 (보안) -----
   const keyMode = keyStorage(env);
   const keyFp = await publicKeyFingerprint(env).catch(() => "(확인 불가)");
-  const chain = verifyChain(await D.listSignatureChain(db));
+  const chain = verifyChain(await pre.chain);
   const otpOn = (await D.getSetting(db, "esign_otp")) === "1";
-  const anchor = await D.lastAnchor(db);
+  const anchor = await pre.anchor;
 
   // ----- 개통 상태 -----
   // 예전에는 이 값들로 '개통 체크리스트'를 그렸지만, 항목마다 제 집이 생기면서
@@ -6861,7 +6870,7 @@ export async function superConsole(ctx) {
     <p class="panel-hint">지문을 따로 적어 두면, 키가 몰래 교체됐는지 확인할 수 있습니다. 서명 사슬은 각 서명이 직전 서명의 봉인값을 포함해 엮인 구조라 중간 기록을 지우면 끊깁니다.</p></section>`;
 
   // ----- 월별 정산 (마진 계산 + 공유 계정 대사) -----
-  const months = await D.settlementMonths(db);
+  const months = await pre.months;
   const selMonth = (ctx.query && /^\d{4}-\d{2}$/.test(ctx.query.get("m") || "") ? ctx.query.get("m") : null)
     || (months[0] && months[0].m) || new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 7);
   const [settle, unitCost] = await Promise.all([D.monthlySettlement(db, selMonth), costOf(db, "alimtalk")]);
