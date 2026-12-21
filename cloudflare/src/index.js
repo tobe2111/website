@@ -886,12 +886,10 @@ async function handle(request, env) {
 
   // 루트: 플랫폼 모드면 랜딩 / 아니면 상인회 1곳이면 그 홈으로 바로 이동
   if (pathname === "/") {
-    const platformMode = (await D.getSetting(db, "platform_mode")) === "1";
-    if (!platformMode) {
-      const list = await D.listActiveAssociations(db);
-      if (list.length === 1) return finalize(redirect(`/t/${list[0].slug}`), setCookies, env, timing);
-    }
-    return finalize(await pages.platformLanding(baseCtx), setCookies, env, timing, canon);
+    // 설정 · 조직 목록을 함께 읽고, 목록은 랜딩에 넘겨 다시 읽지 않는다(예전엔 같은 목록을 두 번 읽었다)
+    const [mode, list] = await Promise.all([D.getSetting(db, "platform_mode"), D.listActiveAssociations(db)]);
+    if (mode !== "1" && list.length === 1) return finalize(redirect(`/t/${list[0].slug}`), setCookies, env, timing);
+    return finalize(await pages.platformLanding({ ...baseCtx, assocList: list }), setCookies, env, timing, canon);
   }
 
   return finalize(notFoundResponse({}), setCookies, env, timing);

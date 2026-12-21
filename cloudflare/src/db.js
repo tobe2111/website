@@ -30,6 +30,9 @@ export async function renameAssociationSlug(db, id, next) {
   await addSlugAlias(db, cur.slug, id);
   return { ok: true, from: cur.slug, to: next };
 }
+// 조직별 승인된 점포 수, 한 번에 (stats().businesses 와 같은 기준)
+export const approvedBusinessCounts = async (db) => new Map((await all(db,
+  "SELECT association_id AS id, COUNT(*) AS n FROM businesses WHERE status='approved' GROUP BY association_id")).map((r) => [r.id, Number(r.n) || 0]));
 export const listActiveAssociations = (db) => all(db, "SELECT * FROM associations WHERE active = 1 ORDER BY name");
 export const listAllAssociations = (db) => all(db, "SELECT * FROM associations ORDER BY created_at DESC");
 // 최근 생성된 조직 수, 셀프 가입 폭주를 막기 위한 상한 판정
