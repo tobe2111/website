@@ -141,3 +141,16 @@ test("회비를 걷지 않는 상인회에는 회비 탭이 아예 없다, 안 �
   assert.ok(!tabs.includes("dues"), "회비를 안 걷는데 회비 탭이 섰다");
   assert.ok(!/data-tab="dues"/.test(html), "차림표에도 회비 칸이 없어야 한다");
 });
+
+test("차림표 숫자는 화면을 다 그린 뒤 채운다, 자리 표시가 화면에 새어 나가지 않는다", async () => {
+  const env = makeEnv();
+  await seed(env);
+  for (const email of ["ow-market@x.kr", "ad-market@x.kr"]) {
+    const j = await login(env, email);
+    for (const p of ["/t/market/", "/t/market/notices", "/t/market/polls", "/t/market/sign"]) {
+      const html = await (await get(env, j, p)).text();
+      assert.ok(!html.includes("@@NAVCOUNT"), `${email} ${p} 에 자리 표시가 남았다`);
+      assert.ok(!/nav-count">\s*</.test(html), `${email} ${p} 에 빈 숫자 칸이 남았다`);
+    }
+  }
+});

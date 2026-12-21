@@ -650,12 +650,27 @@ async function attachNavCounts(db, user, assoc, method) {
   const wantSign = member || esign;              // '내 서명' 이 차림표에 서는 조건 (render.js 와 같다)
   const wantPolls = !esign && kindOf(assoc).nav !== "landing";
   if (!wantSign && !wantPolls) return;
+  // 화면은 숫자 자리에 표시만 남기고 먼저 그린다. 숫자는 fillNavCounts 가 다 그린 뒤에 채운다.
+  user.navCounts = { sign: NAV_SLOT("sign"), polls: NAV_SLOT("polls") };
   const [sign, polls] = await Promise.all([
     wantSign ? D.countDocumentsToSign(db, assoc.id, user.id, user.role).catch(() => 0) : 0,
     wantPolls ? D.countOpenPollsToVote(db, assoc.id, user.id).catch(() => 0) : 0,
   ]);
   // user 는 이 요청 동안만 사는 객체다, 화면(render.js)이 같은 객체를 받으므로 여기 얹어 둔다.
   user.navCounts = { sign, polls };
+  return { sign, polls };
+}
+// 표시는 render.js 가 숫자를 그리는 그대로(` <em class="nav-count">숫자</em>`) 들어가므로, 0 이면 통째로 지운다.
+const NAV_SLOT = (k) => `@@NAVCOUNT_${k}@@`;
+const NAV_SLOT_RE = / <em class="nav-count">@@NAVCOUNT_(sign|polls)@@<\/em>|@@NAVCOUNT_(sign|polls)@@/g;
+async function fillNavCounts(res, navP, user) {
+  const counts = await navP.catch(() => ({}));   // 실패해도 표시는 지운다(0 으로 친다)
+  if (counts === undefined || !res || !(res.headers.get("content-type") || "").includes("text/html")) return res;
+  const t = await res.text();
+  const out = t.replace(NAV_SLOT_RE, (m, a, b) => { const n = Number(counts[a || b]) || 0; return n ? (a ? ` <em class="nav-count">${n}</em>` : String(n)) : ""; });
+  const h = new Headers(res.headers);
+  h.delete("content-length");
+  return new Response(out, { status: res.status, statusText: res.statusText, headers: h });
 }
 
 async function handle(request, env) {
@@ -742,6 +757,12 @@ async function handle(request, env) {
   const setCookies = [];
   const addCookie = (c) => setCookies.push(c);
   const seed = ensureCsrfSeed(cookies, isProd, addCookie);
+  // 화면 요청이면 조직(상인회 등) 찾기를 로그인 확인과 동시에 시작한다. 둘은 서로 기다릴 필요가 없는데,
+  // 차례로 하면 로그인한 사람의 모든 화면이 DB 왕복 1번씩 늦었다. 결과는 아래 테넌트 분기에서 그대로 쓴다.
+  const tPre = resolveTenant(env, url.hostname, pathname);
+  const assocEarly = request.method === "GET" && !/^\/(ct|lead-in|chat|api|ads\/api)(\/|$)/.test(pathname)
+    ? (tPre ? D.getAssociationBySlug(db, tPre.slug) : D.getAssociationByDomain(db, url.hostname)) : null;
+  if (assocEarly) assocEarly.catch(() => {});
   const csrf = await csrfToken(seed, env.SESSION_SECRET);
   let user = await userFromToken(db, cookies[SESSION_COOKIE], env.SESSION_SECRET);
   // ur-team.com 관리자에서 넘어온 세션(scope=ads)은 광고 콘솔 안에서만 로그인으로 친다. 다른 화면에서는 로그인 안 한 사람과 같다.
@@ -801,10 +822,10 @@ async function handle(request, env) {
     return finalize(redirect("/ads", 302), setCookies, env, timing);
 
   // 테넌트 라우트, ① BASE_DOMAIN 서브도메인/경로(/t/:slug) ② 상인회별 개별 도메인(custom_domain)
-  let t = resolveTenant(env, url.hostname, pathname);
+  let t = tPre;
   let assocPre = null;
   if (!t) {
-    assocPre = await D.getAssociationByDomain(db, url.hostname);
+    assocPre = await (assocEarly || D.getAssociationByDomain(db, url.hostname));
     if (assocPre) t = { slug: assocPre.slug, subpath: pathname || "/", base: "" };
     // www.도메인 으로 들어오면 알맹이 도메인으로 영구 이동, 명함에 www 를 붙여 적어도 죽지 않는다.
     // (개별 도메인은 조직당 하나만 저장하므로 www 를 따로 등록할 자리가 없다.)
@@ -815,7 +836,7 @@ async function handle(request, env) {
     }
   }
   if (t) {
-    const assoc = assocPre || (await D.getAssociationBySlug(db, t.slug));
+    const assoc = assocPre || (await (tPre && assocEarly ? assocEarly : D.getAssociationBySlug(db, t.slug)));
     if (!assoc) {
       // 옛 주소로 들어왔으면 새 주소로 영구 이동, 이미 나간 알림톡 버튼·명함 링크가 죽지 않는다
       const moved = await D.getAssociationByAlias(db, t.slug);
@@ -834,8 +855,10 @@ async function handle(request, env) {
     if (route) {
       const ok = authorize(user, route.auth, assoc, request.method === "GET" ? pathname : "");
       if (ok !== true) return finalize(typeof ok === "string" ? redirect(ok) : forbidden(), setCookies, env, timing);
-      await attachNavCounts(db, user, assoc, request.method);
-      const res = await withTracker(db, await route.handler({ ...baseCtx, assoc, base: t.base, params: route.params }), assoc, t.subpath, request.method);
+      // 차림표 숫자 · 추적 코드 열쇠는 화면 그리기와 상관없이 함께 묻는다(예전엔 각각 앞뒤로 DB 왕복 1번씩 더 기다렸다)
+      const navP = attachNavCounts(db, user, assoc, request.method);
+      const keyP = trackerKeyEarly(db, assoc, t.subpath, request.method);
+      const res = await withTracker(db, await fillNavCounts(await route.handler({ ...baseCtx, assoc, base: t.base, params: route.params }), navP, user), assoc, t.subpath, request.method, keyP);
       return finalize(res, setCookies, env, timing, tCanon, assoc);
     }
     // 테넌트 경로에 없으면 전역 라우트 폴백 (개별 도메인·서브도메인에서 /login, /verify, /sitemap.xml 등)
@@ -876,11 +899,18 @@ async function handle(request, env) {
 
 // 우리가 만든 랜딩페이지(조직 홈페이지)에 광고 고객의 문의 추적 코드를 자동으로 붙인다 (운영 콘솔에서 연결한 조직만).
 // 같은 출처(/ct/…)라 보안 정책(script-src 'self')을 넓히지 않는다. 관리 화면에는 붙이지 않는다.
-async function withTracker(db, res, assoc, subpath, method) {
+const TRACK_SKIP = /^\/(admin|super|account|login|logout|dashboard|setup|sign|verify|invite|my)(\/|$)/;
+function trackerKeyEarly(db, assoc, subpath, method) {
+  if (method !== "GET" || !assoc || TRACK_SKIP.test(subpath || "/")) return null;
+  const p = adsTrack.trackKeyForOrg(db, assoc.id);
+  p.catch(() => {});
+  return p;
+}
+async function withTracker(db, res, assoc, subpath, method, keyP = null) {
   if (method !== "GET" || res.status !== 200 || !assoc) return res;
   if (!(res.headers.get("content-type") || "").includes("text/html")) return res;
-  if (/^\/(admin|super|account|login|logout|dashboard|setup|sign|verify|invite|my)(\/|$)/.test(subpath || "/")) return res;
-  const key = await adsTrack.trackKeyForOrg(db, assoc.id);
+  if (TRACK_SKIP.test(subpath || "/")) return res;
+  const key = await (keyP || adsTrack.trackKeyForOrg(db, assoc.id));
   if (!key) return res;
   let t = await res.text();
   const tag = `<script src="/ct/${key}.js" async></script>`;

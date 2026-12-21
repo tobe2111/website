@@ -1153,9 +1153,21 @@ export async function pollResultsBulk(db, aid) {
   const out = new Map();
   // 안건마다 '고를 것들' 이 다르므로, 칸도 안건마다 다르게 만든다. 선거형 안건의 표는
   // o0·o1… 로 적혀 있어, 찬성·반대·기권 세 칸만 두면 어디에도 안 담기고 0 으로 뜬다.
+  // 네 가지를 한꺼번에 묻고(DB 왕복 4번 → 1번), 처리 순서는 예전 그대로 둔다.
+  const [optRows, totRows, openRows, secretRows] = await Promise.all([
+    all(db, "SELECT id, options FROM polls WHERE association_id=?", aid),
+    // 참여 인원은 언제나 사람 표에서, 비밀 안건이든 공개 안건이든 "몇 분이 넣으셨나" 는 같다.
+    all(db, `SELECT poll_id, COUNT(*) AS n FROM poll_votes
+      WHERE poll_id IN (SELECT id FROM polls WHERE association_id=?) GROUP BY poll_id`, aid),
+    // 공개 안건의 찬반은 사람 표에, 비밀 안건의 찬반은 이름 없는 표에 있다.
+    all(db, `SELECT v.poll_id, v.choice, COUNT(*) AS n FROM poll_votes v
+      JOIN polls p ON p.id = v.poll_id
+      WHERE p.association_id=? AND p.secret=0 GROUP BY v.poll_id, v.choice`, aid),
+    all(db, `SELECT b.poll_id, b.choice, COUNT(*) AS n FROM poll_ballots b
+      WHERE b.poll_id IN (SELECT id FROM polls WHERE association_id=?) GROUP BY b.poll_id, b.choice`, aid),
+  ]);
   const optOf = new Map();
-  for (const row of await all(db, "SELECT id, options FROM polls WHERE association_id=?", aid))
-    optOf.set(row.id, row.options || "");
+  for (const row of optRows) optOf.set(row.id, row.options || "");
   const of = (id) => {
     if (!out.has(id)) {
       const r = { yes: 0, no: 0, abstain: 0, total: 0 };
@@ -1164,18 +1176,8 @@ export async function pollResultsBulk(db, aid) {
     }
     return out.get(id);
   };
-  // 참여 인원은 언제나 사람 표에서, 비밀 안건이든 공개 안건이든 "몇 분이 넣으셨나" 는 같다.
-  for (const row of await all(db, `SELECT poll_id, COUNT(*) AS n FROM poll_votes
-      WHERE poll_id IN (SELECT id FROM polls WHERE association_id=?) GROUP BY poll_id`, aid))
-    of(row.poll_id).total = Number(row.n) || 0;
-  // 공개 안건의 찬반은 사람 표에, 비밀 안건의 찬반은 이름 없는 표에 있다.
-  for (const row of await all(db, `SELECT v.poll_id, v.choice, COUNT(*) AS n FROM poll_votes v
-      JOIN polls p ON p.id = v.poll_id
-      WHERE p.association_id=? AND p.secret=0 GROUP BY v.poll_id, v.choice`, aid)) {
-    const r = of(row.poll_id); if (Object.hasOwn(r, row.choice) && row.choice !== "total") r[row.choice] = Number(row.n) || 0;
-  }
-  for (const row of await all(db, `SELECT b.poll_id, b.choice, COUNT(*) AS n FROM poll_ballots b
-      WHERE b.poll_id IN (SELECT id FROM polls WHERE association_id=?) GROUP BY b.poll_id, b.choice`, aid)) {
+  for (const row of totRows) of(row.poll_id).total = Number(row.n) || 0;
+  for (const row of [...openRows, ...secretRows]) {
     const r = of(row.poll_id); if (Object.hasOwn(r, row.choice) && row.choice !== "total") r[row.choice] = Number(row.n) || 0;
   }
   return out;
