@@ -35,7 +35,7 @@ SKU_SAME = {"ADEUK-TX-rev6-8": "ADEUK-TX-rev6-7", "ADEUK-DP-v4-4-3": "ADEUK-DP-v
 SKIP_PHOTO = ("분해도", "아랫면")
 # 상품표의 사진 경로가 옛 판을 가리키지만 쇼핑몰에는 이미 새 판 사진을 넣어 둔 상품: 사진 파일 · 목록을 지금 쇼핑몰 것 그대로 둔다
 # (TR 100%: v0.9.5 사진은 dino-kits storage/TR-v0.9.5-shop-viewer 에서 직접 넣음 — 상품표 사진 경로가 v0.9.5 로 바뀌면 이 줄을 지운다)
-KEEP_PHOTOS = {"t-rex-roaring"}
+KEEP_PHOTOS = set()  # 지금 고정할 상품 없음 (TR 은 dino-kits #145 로 상품표가 v0.9.5 사진을 가리킴)
 OLD = {}  # 조립 · 출력용 그림은 상세페이지 갤러리에서 뺀다
 
 

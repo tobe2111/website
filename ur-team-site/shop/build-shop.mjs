@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { REAL, NAME_FIX } from "./adeuk-real.mjs";
 // 받침판 크기 글: 숫자가 있으면 괄호 앞에 mm ("225.9 × 278.4 mm (2조각 …)"), 숫자가 없으면 mm 를 붙이지 않는다
 const plMm = (t) => (!t ? "" : !/\d\s*×/.test(t) ? t : /\(/.test(t) ? t.replace(/\s*\(/, " mm (") : t + " mm");
-const plOne = (p) => (/2조각|두 조각|2단/.test((p.plate || "") + (p.plateNote || "")) ? "학명 이름표가 새겨진 받침판 1개 (2조각, 끼워 맞춤)" : "학명 이름표가 새겨진 받침판 1개");
+const plOne = (p) => { const t = (p.plate || "") + " " + (p.plateNote || ""), m = t.match(/(\d)\s*조각/), n = m ? +m[1] : /두 조각|2단/.test(t) ? 2 : 1; return "학명 이름표가 새겨진 받침판 1개" + (n > 1 ? ` (${n}조각, 끼워 맞춤)` : ""); };
 // 상품 구조화 데이터: 가격(offers) · 별점이 없으면 구글이 'Product' 를 오류로 본다(2026-12-12 Search Console 알림).
 // 정적 페이지에는 가격이 없으니 Thing 으로 두고, 워커(shopLdFix)가 판매 중 가격이나 후기가 있을 때만 Product 로 바꾼다.
 const LD_PROD = "Thing";
