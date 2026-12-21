@@ -219,6 +219,15 @@ test("대시보드: 모르는 링크는 404, 리포트 전이면 안내, 검색�
   assert.match(r.headers.get("x-robots-tag"), /noindex/);
 });
 
+test("대시보드: 처음 몇 번 여는 고객에게만 '읽는 순서' 안내를 켠다 (운영사 미리보기는 안 셈)", async () => {
+  await A.syncClients(env.DB, [{ id: "1903", name: "처음상회" }]);
+  await env.DB.prepare("INSERT INTO ads_reports (customer_id, json, updated_at) VALUES ('1903', ?, ?)").bind(JSON.stringify({ generatedAt: "2026-12-01T23:10", totals: {} }), new Date().toISOString()).run();
+  const c = await A.getClient(env.DB, "1903");
+  const seen = [];
+  for (let i = 0; i < 4; i++) seen.push(/"firstVisit":true/.test(await (await f(`/ads/r/${c.token}`)).text()));
+  assert.deepEqual(seen, [true, true, true, false]);
+});
+
 test("대시보드: 키를 넣고 첫 리포트를 기다리는 중이면 '만드는 중' · 저장 안내 한 줄이 보인다", async () => {
   await A.syncClients(env.DB, [{ id: "1902", name: "기다림상회" }]);
   await env.DB.prepare("UPDATE ads_clients SET naver_creds='sealed', margin_confirmed=1 WHERE customer_id='1902'").run();

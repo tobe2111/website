@@ -9,6 +9,20 @@
   if (!app || !src) return;
   var data;
   try { data = JSON.parse(src.textContent || "null") || {}; } catch (e) { app.innerHTML = '<p class="flash flash-err">리포트를 읽지 못했습니다.</p>'; return; }
+  // 서버가 새 리포트를 다 만들 때까지 1분마다 조용히 확인하고, 되면 화면을 바꾼다(새로고침 안 눌러도).
+  // 다른 탭에 가 있으면 쉬고, 파일을 고르는 중이면 건드리지 않고, 30분이 지나면 멈춘다.
+  function waitForNew(ready) {
+    var tries = 0;
+    var tick = setInterval(function () {
+      if (++tries > 30) return clearInterval(tick);
+      if (document.hidden) return;
+      var busy = Array.prototype.some.call(document.querySelectorAll("input[type=file]"), function (f) { return f.files && f.files.length; });
+      if (busy) return;
+      fetch(location.pathname, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
+        if (ready(t)) { clearInterval(tick); location.replace(location.pathname); }
+      }).catch(function () {});
+    }, 60000);
+  }
   var R = data.report && typeof data.report === "object" ? data.report : null;
   var C = data.coupang && typeof data.coupang === "object" ? data.coupang : null;
   var NAME = data.name || "";
@@ -227,7 +241,7 @@
         '<button class="btn btn-primary btn-sm" data-level="1">기본 자동 켜기</button><button class="btn btn-ghost btn-sm" data-level="full">전부 자동 켜기</button>' +
         '<span class="ads-small" data-margin-msg role="status"></span></form>' +
         '<p class="ads-small">기본 자동: 입찰가 · 손해 키워드 끄기 · 제외 키워드. 전부 자동: 여기에 새 문구 · 새 키워드 · 홍보문구 · 예산 조정까지. 언제든 <a href="' + esc(BASE) + '/setup">설정</a>에서 바꿀 수 있습니다.</p></div>' : "") +
-      (REMARGIN ? '<p class="ads-note-warn">마진율 ' + esc(data.settings.margin) + "%로 다시 계산하고 있습니다. 10~20분 뒤 새로고침하면 실제 이익이 보입니다.</p>"
+      (REMARGIN ? '<p class="ads-note-warn">마진율 ' + esc(data.settings.margin) + "%로 다시 계산하고 있습니다. 보통 5~15분 걸리고, 다 되면 이 화면이 저절로 바뀝니다.</p>"
         : NOMARGIN && BL ? baselinePanel()
         : NOMARGIN ? '<div class="ads-note-warn">마진율(매출에서 원가 · 배송비 · 수수료를 빼고 실제로 남는 비율)을 아직 넣지 않아, 이익은 임시값으로만 계산돼 있습니다. ' +
         "아래 표의 '이익(임시)'도 임시 기준이니 마진율을 넣은 뒤에 판단하세요." +
@@ -794,9 +808,9 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
     var lv = e.submitter && e.submitter.getAttribute("data-level"), unk = !!(e.submitter && e.submitter.getAttribute("data-unknown"));
     post(BASE + "/margin", { margin: f.margin.value, unknown: unk ? "1" : "", autopilot: lv || (ap ? "1" : "") }).then(function (j) {
       btn.disabled = false;
-      if (j && j.ok && j.unknown) { msg.textContent = "저장했습니다. 시작 전 성과를 기준선으로 다시 계산합니다 (10~20분)."; setTimeout(function () { location.reload(); }, 1200); }
+      if (j && j.ok && j.unknown) { msg.textContent = "저장했습니다. 시작 전 성과를 기준선으로 다시 계산합니다 (5~15분, 다 되면 화면이 저절로 바뀝니다)."; setTimeout(function () { location.reload(); }, 1200); }
       else if (j && j.ok && !j.confirmed) msg.textContent = "운영사로 저장했습니다, 고객 확인은 운영 콘솔의 '마진 확인함'으로 해 주세요.";
-      else if (j && j.ok) { msg.textContent = "저장했습니다. 새 마진으로 다시 계산합니다 (10~20분)."; setTimeout(function () { location.reload(); }, 1200); }
+      else if (j && j.ok) { msg.textContent = "저장했습니다. 새 마진으로 다시 계산합니다 (5~15분, 다 되면 화면이 저절로 바뀝니다)."; setTimeout(function () { location.reload(); }, 1200); }
       else msg.textContent = (j && j.error) || "저장하지 못했습니다.";
     }, function () { btn.disabled = false; msg.textContent = "연결이 끊겼습니다. 다시 해 주세요."; });
   });
@@ -900,20 +914,8 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
     app.innerHTML = (data.empty ? "" : panel('<h1 class="ads-h2">' + esc(NAME) + " 님</h1><p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p>")) + leadListPanel() + weeklyPanel() + uploadPanel();
     bindUpload();
     bindLeads();
-    // 키를 넣고 첫 리포트를 기다리는 중: 1분마다 조용히 확인해 다 되면 화면을 바꾼다(새로고침 안 눌러도).
-    // 쿠팡 파일을 고르는 중이면 건드리지 않고, 30분이 지나면 멈춘다(그때는 안내대로 담당자에게).
-    if (data.pending) {
-      var tries = 0;
-      var tick = setInterval(function () {
-        if (++tries > 30) return clearInterval(tick);
-        if (document.hidden) return;
-        var busy = Array.prototype.some.call(document.querySelectorAll('input[type=file]'), function (f) { return f.files && f.files.length; });
-        if (busy) return;
-        fetch(location.pathname, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
-          if (t.indexOf('"empty":true') < 0) { clearInterval(tick); location.replace(location.pathname); }
-        }).catch(function () {});
-      }, 60000);
-    }
+    // 키를 넣고 첫 리포트를 기다리는 중: 다 되면 화면을 바꾼다(새로고침 안 눌러도)
+    if (data.pending) waitForNew(function (t) { return t.indexOf('"empty":true') < 0; });
     return;
   }
   var tabs = panes.length > 1 ? '<div class="ads-tabs" role="tablist">' + panes.map(function (p, i) {
@@ -923,11 +925,29 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
   var demoBar = data.demo ? panel('<p class="ads-eyebrow">예시 리포트</p><h1 class="ads-h2">매일 아침 이런 리포트를 받습니다</h1>' +
     '<p class="ads-sub">아래는 가상의 가게로 만든 예시입니다. 실제 고객 정보는 없습니다. 내 광고로 보고 싶다면 무료 분석 도구에 광고 보고서를 올려 보세요.</p>' +
     '<div class="ads-actions"><a class="btn btn-primary" href="/ads/tool">무료로 내 광고 분석해 보기</a><a class="btn btn-ghost" href="/ads">서비스 소개</a></div>', "ads-demobar") : "";
+  // 처음 몇 번 여는 사장님께: 이 화면을 읽는 순서 세 줄. '알겠어요'를 누르면 이 기기에서는 다시 안 뜬다.
+  var guideKey = "ads-guide-" + String(data.base || "").slice(-8);
+  var guideSeen = false;
+  try { guideSeen = localStorage.getItem(guideKey) === "1"; } catch (e) {}
+  var guide = data.firstVisit && !data.demo && !data.operator && !guideSeen ? '<section class="ads-panel ads-guide" data-guide aria-labelledby="ads-guide-h">' +
+    '<p class="ads-eyebrow">첫 리포트가 나왔습니다</p><p class="ads-h3" id="ads-guide-h">이 화면은 이 순서로 보시면 됩니다</p>' +
+    '<ol class="ads-guide-list">' +
+    '<li>바로 아래 <b>굵은 글씨 한 줄</b>이 오늘의 결론입니다. 광고비로 얼마를 벌었고, 할 일을 하면 한 달에 얼마가 더 남는지.</li>' +
+    '<li><b>지금 할 일</b>은 효과가 큰 순서입니다. 위에서부터 하나씩 하시면 되고, 다 하지 않으셔도 됩니다.</li>' +
+    '<li>직접 하기 번거로우면 <b>자동 운영</b>을 켜세요. 정해 둔 광고비 한도 안에서만 움직이고, 바꾼 것은 모두 기록돼 되돌릴 수 있습니다.</li>' +
+    "</ol><p class=\"ads-small ads-muted\">매일 아침 8시에 새 숫자로 바뀝니다. 처음 1~2주는 숫자가 쌓이는 중이라 '확실도 낮음'이 많을 수 있습니다.</p>" +
+    '<button type="button" class="btn btn-ghost btn-sm" data-guide-ok>알겠어요</button></section>' : "";
+  if (REMARGIN && !data.operator) { var genAt = String(R.generatedAt || ""); waitForNew(function (t) { var m = /"generatedAt":"([^"]*)"/.exec(t); return !!m && m[1] !== genAt; }); }
   var setupLink = data.base ? '<p class="ads-small"><a href="' + esc(data.base) + '/setup">⚙ 설정 (마진 · 목표 · 네이버 키 · 자동 운영)</a></p>' : "";
-  app.innerHTML = demoBar + setupLink + alertBox + tabs + panes.map(function (p, i) {
+  app.innerHTML = demoBar + setupLink + alertBox + guide + tabs + panes.map(function (p, i) {
     return '<div class="ads-pane" role="tabpanel" id="pane-' + p[0] + '"' + (i === 0 ? "" : " hidden") + ">" + p[2]() + "</div>";
   }).join("") + leadListPanel() + weeklyPanel() + askPanel() + actionsPanel() + monthsPanel() + uploadPanel();
   after.forEach(function (fn) { try { fn(); } catch (e) { /* 한 칸이 실패해도 나머지는 보인다 */ } });
+  var gOk = app.querySelector("[data-guide-ok]");
+  if (gOk) gOk.addEventListener("click", function () {
+    try { localStorage.setItem(guideKey, "1"); } catch (e) {}
+    var g = app.querySelector("[data-guide]"); if (g) g.remove();
+  });
   app.addEventListener("submit", function (e) {
     var f = e.target.closest && e.target.closest("[data-ask]");
     if (!f) return;
