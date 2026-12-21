@@ -83,6 +83,6 @@ export const REAL = {
   },
 };
 REAL.TR = { ...REAL.TX };
-REAL.BR = { ...REAL.BQ, pose: "뒷발로 일어선 모습은 학자들이 상상한 자세예요." };
+REAL.BR = { ...REAL.BQ, pose: "앞발을 든 모습은 학자들이 상상한 자세예요." };
 // 고친 상품 이름 (사장님 승인). 주소(slug)는 그대로 둔다.
-export const NAME_FIX = { TX: "걷는 티라노사우루스", TR: "포효하는 티라노사우루스", BQ: "네 발로 선 브라키오사우루스", BR: "뒷발로 일어선 브라키오사우루스" };
+export const NAME_FIX = { TX: "걷는 티라노사우루스", TR: "포효하는 티라노사우루스", BQ: "서 있는 브라키오사우루스", BR: "앞발 든 브라키오사우루스" };
