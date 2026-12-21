@@ -28,8 +28,13 @@ CAP = {  # 사진 이름 끝말 → 손님에게 보일 설명
     "study": "서재", "서재": "서재", "desk": "책상 위", "living": "거실", "spotlight": "조명 아래",
 }
 # 새 판이 나와 dino-kits 상품 번호가 바뀌어도 쇼핑몰 상품 코드(SKU)는 처음 것을 계속 쓴다 (새 코드 → 처음 코드)
-SKU_SAME = {"ADEUK-TX-rev6-8": "ADEUK-TX-rev6-7", "ADEUK-DP-v4-4-3": "ADEUK-DP-v4-4", "ADEUK-BQ-v12-2-1": "ADEUK-BQ-v12", "ADEUK-SP-v4-8": "ADEUK-SP-v4-5"}
-SKIP_PHOTO = ("분해도", "아랫면")  # 조립 · 출력용 그림은 상세페이지 갤러리에서 뺀다
+SKU_SAME = {"ADEUK-TX-rev6-8": "ADEUK-TX-rev6-7", "ADEUK-DP-v4-4-3": "ADEUK-DP-v4-4", "ADEUK-BQ-v12-2-1": "ADEUK-BQ-v12", "ADEUK-SP-v4-8": "ADEUK-SP-v4-5",
+            "ADEUK-TR-v0-9-5": "ADEUK-TR-v0-9-3", "ADEUK-TR-v0-9-5-140": "ADEUK-TR-v0-9-3-140", "ADEUK-ST-v12-1-140": "ADEUK-ST-v12-140"}
+SKIP_PHOTO = ("분해도", "아랫면")
+# 상품표의 사진 경로가 옛 판을 가리키지만 쇼핑몰에는 이미 새 판 사진을 넣어 둔 상품: 사진 파일 · 목록을 지금 쇼핑몰 것 그대로 둔다
+# (TR 100%: v0.9.5 사진은 dino-kits storage/TR-v0.9.5-shop-viewer 에서 직접 넣음 — 상품표 사진 경로가 v0.9.5 로 바뀌면 이 줄을 지운다)
+KEEP_PHOTOS = {"t-rex-roaring"}
+OLD = {}  # 조립 · 출력용 그림은 상세페이지 갤러리에서 뺀다
 
 
 def photo_key(path):
@@ -57,6 +62,8 @@ def clean(s):
     s = re.sub(r",\s*\(?[^,()]*표기 없음\)?", "", s)
     s = re.sub(r",?\s*받침판 이름표", "", s)                               # "(68–66 Ma, 받침판 이름표)" → "(68–66 Ma)"
     s = re.sub(r"\s*\((설명서|대략값)?\)", "", s)
+    s = re.sub(r"\s*\([^()]*(zip|줄이지)[^()]*\)", "", s)                  # 공장 주문 · 출력 메모 괄호
+    s = re.sub(r"\s+v\d+(\.\d+)+(?=[ ,(]|$)", "", s)                       # '직접 출력 v5.3' 같은 내부 판 번호
     s = re.sub(r"\s*\([^()]*(\.md|\.txt|\.html|STANDARD|요약)[^()]*\)", "", s)
     return s.strip(" ,·")
 
@@ -79,6 +86,10 @@ def save(src, dst_base, widths=(1600, 640)):
 
 
 def adeuk():
+    try:
+        OLD.update({r["slug"]: r["photos"] for r in json.load(open(OUT_JSON, encoding="utf-8"))["adeuk"]})
+    except (OSError, ValueError, KeyError):
+        pass
     P = json.load(open(os.path.join(KITS, "공통/쇼핑몰_상품표/adeuk_products.json"), encoding="utf-8"))
     rows = []
     for p in P:
@@ -89,6 +100,8 @@ def adeuk():
         # 사진 순서는 파일 이름의 두 자리 번호(…_01_museum)로 — 판 번호가 섞인 목록(매머드 v5.0 · v5.1)도 01 박물관 전시가 맨 앞에 오게
         shots = [x for x in p["photo_paths"] if not any(k in x for k in SKIP_PHOTO) and os.path.exists(os.path.join(KITS, x))]
         shots.sort(key=lambda x: (photo_key(x)[0], x))
+        if slug in KEEP_PHOTOS and slug in OLD:
+            photos, shots = OLD[slug], []
         for i, ph in enumerate(shots):
             src = os.path.join(KITS, ph)
             key = photo_key(ph)[1]

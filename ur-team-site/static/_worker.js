@@ -2017,11 +2017,11 @@ async function kitCostIngest(req, env) {
   if (req.method === "GET") return R({ v: 1, actual: (await kv.get("jlc:actual", "json")) || {} }); // 실제 JLC 금액 (원가 계산 맞추기)
   const t = await req.text(); if (t.length > 2e5) return R({ error: "big" }, 413);
   let d; try { d = JSON.parse(t); } catch { d = null; }
-  if (!d || d.v !== 1 || !Array.isArray(d.rows)) return R({ error: "shape" }, 400);
+  if (!d || ![1, 2].includes(d.v) || !Array.isArray(d.rows)) return R({ error: "shape" }, 400); // v2 (12-21): basis "bones_only", plate_est_usd · parts_krw_est 는 참고 어림
   const n = (v) => Math.max(0, Math.min(1e8, Math.round(+v || 0))), qtys = (Array.isArray(d.qtys) ? d.qtys : [1, 5, 10]).map((q) => String(n(q))).filter((q) => +q > 0).slice(0, 5);
   const rows = {}; for (const r of d.rows.slice(0, 200)) { const code = String(r.code || "").replace(/[^A-Z]/g, "").slice(0, 2); if (code.length !== 2) continue;
-    rows[code + (r.big ? "_140" : "")] = { ver: String(r.ver || "").slice(0, 20), note: String(r.note || "").slice(0, 60), parts: n(r.parts), usd1: Math.round((+r.usd1 || 0) * 100) / 100, plate: Math.round((+r.plate || 0) * 100) / 100,
-      cost: Object.fromEntries(qtys.map((q) => [q, n((r.cost || {})[q])])), sale: Object.fromEntries(qtys.map((q) => [q, n((r.sale || {})[q])])), ...(d.bonesOnly || r.bonesOnly ? { bonesOnly: true } : {}) }; } // bonesOnly: cost 가 받침판을 뺀 뼈만 값
+    rows[code + (r.big ? "_140" : "")] = { ver: String(r.ver || "").slice(0, 20), note: String(r.note || "").slice(0, 60), parts: n(r.parts), usd1: Math.round((+r.usd1 || 0) * 100) / 100, plate: Math.round((+(r.plate ?? r.plate_est_usd) || 0) * 100) / 100, partsEst: n(r.parts_krw_est),
+      cost: Object.fromEntries(qtys.map((q) => [q, n((r.cost || {})[q])])), sale: Object.fromEntries(qtys.map((q) => [q, n((r.sale || {})[q])])), ...(d.bonesOnly || r.bonesOnly || d.basis === "bones_only" ? { bonesOnly: true } : {}) }; } // bonesOnly: cost 가 받침판을 뺀 뼈만 값
   const doc = { at: Date.now(), made: String(d.at || "").slice(0, 20), fx: +d.fx || 0, margin: +d.margin || 0, fee: +d.fee || 0, qtys, rows };
   await kv.put("shop:kitcost", JSON.stringify(doc));
   const auto = await priceAuto(env, new URL(req.url).origin).catch(() => null);
@@ -2048,7 +2048,7 @@ async function priceAuto(env, origin, now = Date.now()) {
     const ki = (k && KI[k]) || {};
     let cost = c ? Math.round((c.lines || []).reduce((t, x) => t + val(x), 0)) + (+c.shipCost || 0) : kr ? kitBones(kr, kq) : 0;
     if (!(cost > 0)) continue;
-    cost += c ? matPer(M, sku) : (+ki.plate || 0) + (ki.parts != null ? +ki.parts : matPer(M, sku)); // 키트: 뼈 + 사장님이 넣은 받침판 값 + 부품값(없으면 부자재 어림)
+    cost += c ? matPer(M, sku) : (+ki.plate || 0) + (ki.parts != null ? +ki.parts : +(kr && kr.partsEst) || matPer(M, sku)); // 키트: 뼈 + 사장님이 넣은 받침판 값 + 부품값(없으면 부자재 어림)
     const price = autoSale(cost, margin, c && c.fee > 0 ? c.fee : KIT_FEE);
     if (p && p.price === price) continue;
     const P = { ...(p || { stock: null, active: false, mto: false }), brand: l.b, name: l.n, sku, price, priceAuto: 1, priceCost: cost, at: now };
@@ -2173,7 +2173,8 @@ async function snsList(env, kv) {
 async function kitMarginCheck(env, kv, doc) { // 판매 중 · 값이 있는 아득 상품 중 남는 돈이 KIT_MIN_MARGIN% 밑인 것 → 바뀌었을 때만 알림
   doc = doc || (await kv.get("shop:kitcost", "json")); if (!doc) return [];
   const low = [], M = await matGet(kv), KI = (await kv.get("shop:kitin", "json")) || {};
-  for (const p of await listJson(kv, "shop:p:", 2000)) { const k = kitKey(p.id), r = k && doc.rows[k], ki = (k && KI[k]) || {}, c = r && r.cost["1"] && kitBones(r, "1") + (+ki.plate || 0) + (ki.parts != null ? +ki.parts : matPer(M, p.id)); // 뼈 + 받침판 값 + 부품값(없으면 어림) if (!p.active || !(p.price > 0) || !c) continue;
+  for (const p of await listJson(kv, "shop:p:", 2000)) { const k = kitKey(p.id), r = k && doc.rows[k], ki = (k && KI[k]) || {}, c = r && r.cost["1"] && kitBones(r, "1") + (+ki.plate || 0) + (ki.parts != null ? +ki.parts : +r.partsEst || matPer(M, p.id)); // 뼈 + 받침판 값 + 부품값(없으면 어림)
+    if (!p.active || !(p.price > 0) || !c) continue;
     const left = kitLeft(p.price, c), rate = Math.round((left / p.price) * 1000) / 10; if (rate < KIT_MIN_MARGIN) low.push(`${p.name || p.id} ${won0(p.price)}원 (원가 ${won0(c)}원 · 부가세 · 수수료 빼고 남는 돈 ${won0(left)}원 · ${rate}%)`); }
   const sig = low.join("|"), prev = (await kv.get("shop:kitlow")) || "";
   if (sig !== prev) { await kv.put("shop:kitlow", sig); if (low.length) await ownerAlert(env, `쇼핑몰 마진 경고 (환율 ${Math.round(doc.fx)}원 기준): ${low.join(", ")} — 관리자 > 쇼핑몰 > 상품 'JLC 제안가'에서 값을 확인하세요 · ur-team.com/admin/#shop`).catch(() => {}); }
