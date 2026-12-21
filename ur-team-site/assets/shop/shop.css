@@ -462,3 +462,12 @@ dl.faq--doc { border: 0; padding: 0; margin: 8px 0 0; }
 .bx__np span b { display: block; font-weight: 600; font-size: 12.5px; color: var(--mut); }
 .bx__np input:checked + span { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
 .bx__np input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 2px; }
+/* 주문서: 로그인 · 모두 동의 · 토스 결제위젯 (12-21) */
+.co__login { border: 1px solid var(--line, rgba(0,0,0,.12)); border-radius: 10px; padding: 14px 16px; margin: 0 0 18px; }
+.co__login[hidden], .tw[hidden], .co__lb a[hidden] { display: none; }
+.co__lt { margin: 0 0 10px; font-size: 14px; }
+.co__lb { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn--kakao { background: #fee500; border-color: #fee500; color: #191600; }
+.btn--kakao:hover { background: #f5dc00; border-color: #f5dc00; color: #191600; }
+.agree--all { font-size: 14px; color: var(--ink); padding-bottom: 10px; border-bottom: 1px solid var(--line, rgba(0,0,0,.12)); margin-bottom: 4px; }
+.tw { margin: 8px 0 16px; border-radius: 10px; overflow: hidden; background: #fff; }
