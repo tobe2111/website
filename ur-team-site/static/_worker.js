@@ -173,7 +173,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -430,6 +430,25 @@ async function admin(req, env, url) {
     const jp = await jlcPrice(env, String(b.id || ""), b.mat, b.color, qty);
     if (!jp.ok) return J({ error: "price", ...(jp.why || { msg: jp.msg }) });
     return J({ ok: true, ...(await jlcCostKrw(env, jp, qty)) });
+  }
+  if (p === "/api/admin/jlc/kitpart" && req.method === "POST") { // 아득 키트 실시간 견적: JLC 에 이미 올린 뼈 파일 몇 개씩 { parts:[{f,n}], mat: JLC 소재 이름, qty: 세트 수 } → 부품마다 지금 제작비(주문 아님)
+    if (!jlcKeys(env)) return J({ error: "keys", msg: "Cloudflare 에 JLC 열쇠가 없습니다." });
+    const b = await req.json().catch(() => ({})), qty = Math.min(50, Math.max(1, Math.round(+b.qty || 1))), mat = String(b.mat || "9600 Resin").slice(0, 40), rows = [];
+    for (const x of (Array.isArray(b.parts) ? b.parts : []).slice(0, 8)) {
+      const f = String((x && x.f) || "").replace(/\D/g, "").slice(0, 25), n = Math.min(50, Math.max(1, Math.round(+(x && x.n) || 1)));
+      if (f.length < 6) { rows.push({ f, ok: false, why: "파일 번호가 없습니다." }); continue; }
+      const fr = await tdpResult(env, f), fd = dataOf(fr) || {};
+      if (!okOf(fr)) { rows.push({ f, ok: false, why: jlcWhy(fr).msg || "JLC 가 파일을 찾지 못했습니다." }); continue; }
+      if (fd.finishFlag === false) { rows.push({ f, ok: false, why: "JLC 가 아직 파일을 살펴보는 중입니다." }); continue; }
+      const m = (fd.threeDimensionsMaterials || []).find((y) => y.materialName === mat);
+      const dl = m ? (m.materialDeliveryVOList || []).filter((y) => y.openFlag !== false) : [], dv = dl.find((y) => y.deliveryType === 2) || dl[0] || {};
+      if (!m) { rows.push({ f, ok: false, why: "이 소재가 없습니다." }); continue; }
+      if (m.enableFlag === false || m.unableReason) { rows.push({ f, ok: false, why: String(m.unableReason || "너무 작거나 커서 이 소재로 따로 견적이 나오지 않습니다.").slice(0, 120), min: +dv.startPrice || 0 }); continue; }
+      const jp = await jlcPrice(env, f, m.materialAccessId, "", n * qty);
+      rows.push(jp.ok ? { f, ok: true, usd: jp.usd, hours: jp.del ? +jp.del.deliveryDate || 0 : 0 } : { f, ok: false, why: String((jp.why && jp.why.msg) || jp.msg || "견적이 나오지 않았습니다.").slice(0, 120), min: +dv.startPrice || 0 });
+    }
+    const cfg = await quoteCfg(env), fx = await fxRate(env, cfg);
+    return J({ ok: true, rows, fx: Math.round(fx.rate * (1 + (cfg.fxPad || 0) / 100) * 10) / 10, customs: cfg.customs, at: Date.now() });
   }
   if (p === "/api/admin/pcb" && req.method === "POST") return J(await pcbAdmin(req, env)); // PCB · 스텐실: 거버 올리기 · 실제 원가(마진 없음) · 단가표 · 주문 조회
   if (p === "/api/admin/parts" && req.method === "POST") { // 전자 부품(LCSC 번호) 단가 · 재고
@@ -2026,7 +2045,9 @@ async function kitCostIngest(req, env) {
   const rMats = (v) => Object.fromEntries(mList(v).slice(0, 20).map((m) => [mid(m.id || m.code), m]).filter(([id]) => id).map(([id, m]) => [id, { usd1: usd(m.usd1 ?? m.usd ?? m.v), ...(m.plate != null ? { plate: usd(m.plate) } : {}), cost: Object.fromEntries(qtys.map((q) => [q, n(obj(m.cost)[q])])) }]));
   const rows = {}; for (const r of d.rows.slice(0, 200)) { const code = String(r.code || "").replace(/[^A-Z]/g, "").slice(0, 2); if (code.length !== 2) continue;
     rows[code + (r.big ? "_140" : "")] = { ver: String(r.ver || "").slice(0, 20), note: String(r.note || "").slice(0, 60), parts: n(r.parts), usd1: Math.round((+r.usd1 || 0) * 100) / 100, plate: Math.round((+(r.plate ?? r.plate_est_usd) || 0) * 100) / 100, partsEst: n(r.parts_krw_est),
-      cost: Object.fromEntries(qtys.map((q) => [q, n((r.cost || {})[q])])), sale: Object.fromEntries(qtys.map((q) => [q, n((r.sale || {})[q])])), ...(d.bonesOnly || r.bonesOnly || d.basis === "bones_only" ? { bonesOnly: true } : {}), ...(r.materials ? { mats: rMats(r.materials) } : {}) }; } // bonesOnly: cost 가 받침판을 뺀 뼈만 값
+      cost: Object.fromEntries(qtys.map((q) => [q, n((r.cost || {})[q])])), sale: Object.fromEntries(qtys.map((q) => [q, n((r.sale || {})[q])])), ...(d.bonesOnly || r.bonesOnly || d.basis === "bones_only" ? { bonesOnly: true } : {}), ...(r.materials ? { mats: rMats(r.materials) } : {}),
+      ...(r.ship && typeof r.ship === "object" ? { ship: Object.fromEntries(qtys.map((q) => [q, usd(r.ship[q])])) } : {}),
+      ...(Array.isArray(r.files) ? { files: r.files.slice(0, 80).map((x) => ({ p: String((x && x.p) || "").replace(/[^\w-]/g, "").slice(0, 10), f: String((x && x.f) || "").replace(/\D/g, "").slice(0, 25), n: Math.min(50, Math.max(1, Math.round(+(x && x.n) || 1))), ...(+(x && x.s) > 0 && +x.s < 10 && +x.s !== 1 ? { s: Math.round(+x.s * 1000) / 1000 } : {}) })).filter((x) => x.f.length >= 6), filesVer: String(r.files_ver || "").slice(0, 20) } : {}) }; } // files: JLC 에 올려 둔 판매판 뼈 파일 (관리자 '지금 JLC 견적') // bonesOnly: cost 가 받침판을 뺀 뼈만 값
   const doc = { at: Date.now(), made: String(d.at || "").slice(0, 20), fx: +d.fx || 0, margin: +d.margin || 0, fee: +d.fee || 0, qtys, rows, ...(mats.length ? { materials: mats } : {}) };
   await kv.put("shop:kitcost", JSON.stringify(doc));
   const auto = await priceAuto(env, new URL(req.url).origin).catch(() => null);
