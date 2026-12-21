@@ -303,6 +303,8 @@
 
 - 2026-12-21 **kit-cost v2 · TR v0.9.5**: dino-kits kit-cost.json `v:2, basis:"bones_only"`(cost = 뼈만) 받음 — `plate_est_usd` → `plate`(참고), `parts_krw_est` → `partsEst`(사장님 부품값이 비면 이 어림 → 없으면 부자재 카드). TR 판매판 v0.9.5(dino-kits #149): SKU 는 `SKU_SAME` 으로 옛 `ADEUK-TR-v0-9-3(-140)` 그대로(가격 · 주문 · 후기 · 피드 안 끊김), ST 140 v12.1 도 같음. TR 100% 사진은 `KEEP_PHOTOS`(상품표 사진 경로가 v0.9.5 로 바뀌면 지움). 12-21 판매판 맞춤(dino-kits #152 · #153): AK v1.5r2 · AK 140 v1.5_140r3 · GG 140 v1.6.1_140 · ST v12.1.1 · VR v9.5 도 `SKU_SAME` 으로 옛 코드 그대로, VR 사진이 v9.5 로 바뀌어 옛 사진으로 만든 색 미리보기는 지움. 받침판 크기 글은 `plMm`(괄호 앞에 mm), 2조각 판은 상자 목록에 '(2조각, 끼워 맞춤)'.
 
+- 2026-12-21 **실결제 시험(사장님 승인)**: 숨김 상품 `TEST-PAY`(1,000원, 배송비 0, `PAYTEST_UNTIL` 12-28 까지만) — 서버 `shopPubGet` 이 끼워 넣고, 페이지 `/shop/test-pay/`(noindex, 사이트맵 · 피드 없음). 시험이 끝나면 PAYTEST 코드 · 페이지 · shop.js 의 TEST-PAY 줄을 지운다. 토스 웹훅 받은 기록 KV `shop:hooklog`(최근 30건) → 관리자 쇼핑몰 탭 '토스 웹훅 받은 기록'.
+
 ## 스타일시트를 합칠 때 (읽지 않고 넘어가면 화면이 죽습니다)
 
 `cloudflare/public/css/app.css` 는 **한 파일 6천 줄**입니다. 여러 갈래가 동시에 이 파일을
