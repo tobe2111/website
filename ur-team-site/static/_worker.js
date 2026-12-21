@@ -1267,8 +1267,38 @@ async function followupAlert(env, now = Date.now()) {
   await kv.put(mark, "1", { expirationTtl: 3 * 86400 });
   if (!rows.length) return 0;
   const names = rows.slice(0, 5).map((l) => l.name || "이름 없음").join(", ") + (rows.length > 5 ? ` 외 ${rows.length - 5}명` : "");
-  await ownerAlert(env, `견적을 보내고 ${FOLLOW_DAYS}일 넘게 답이 없는 손님 ${rows.length}명: ${names}. 관리자 > 문의함 '답 없는 견적'에서 연락해 보세요.`);
+  // 손님이 카톡 · 메일로 답한 건 관리자에 안 남으니, 알림에서 한 번 눌러 바로 정리할 수 있게 한다 (로그인 없이, 14일짜리 서명 주소)
+  const lines = [];
+  if (env.SESSION_SECRET) for (const l of rows.slice(0, 5)) {
+    const id = l.id || "";
+    if (!id) continue;
+    const [won, talk, lost] = await Promise.all(["won", "talk", "lost"].map((a) => lqLink(env, id, a, now)));
+    lines.push(`· ${l.name || "이름 없음"}${l.no ? " (" + l.no + ")" : ""}\n  계약됨 ${won}\n  연락 중 ${talk}\n  안 함 ${lost}`);
+  }
+  await ownerAlert(env, `견적을 보내고 ${FOLLOW_DAYS}일 넘게 답이 없는 손님 ${rows.length}명: ${names}.` +
+    (lines.length ? `\n\n카톡 · 메일로 이미 답이 왔다면 아래 주소를 한 번 누르면 정리됩니다.\n\n${lines.join("\n\n")}` : ` 관리자 > 문의함 '답 없는 견적'에서 연락해 보세요.`), lines.length ? 2000 : 300);
   return rows.length;
+}
+// 알림 속 '한 번 누르기' 주소: 계약됨(주문 확정) · 연락 중(3일 뒤 다시 알림) · 안 함(보류 · 취소)
+const LQ_ACT = { won: "계약됨 (주문 확정)", talk: "연락 중 (3일 뒤 다시 알림)", lost: "안 함 (보류 · 취소)" };
+const lqSig = (env, id, a, e) => hmac(enc.encode("lq|" + env.SESSION_SECRET), `${id}|${a}|${e}`);
+async function lqLink(env, id, a, now = Date.now()) {
+  const e = Math.floor(now / 1000) + 14 * 86400;
+  return `https://ur-team.com/api/lq?i=${encodeURIComponent(id)}&a=${a}&e=${e}&t=${await lqSig(env, id, a, e)}`;
+}
+async function leadQuick(req, env, url) {
+  const q = url.searchParams, id = String(q.get("i") || "").slice(0, 80), a = q.get("a") || "", e = +q.get("e") || 0, t = q.get("t") || "";
+  const page = (h, b) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>문의 정리</title><body style="font-family:-apple-system,'Apple SD Gothic Neo',sans-serif;max-width:420px;margin:40px auto;padding:0 20px;line-height:1.6"><h1 style="font-size:20px">${h}</h1>${b}</body>`, { headers: HTML_HEAD });
+  if (!env.SESSION_SECRET || !LQ_ACT[a] || !id || e * 1000 < Date.now() || !same(t, await lqSig(env, id, a, e))) return page("주소가 맞지 않거나 기한이 지났어요", "<p>관리자 > 문의함에서 직접 바꿔 주세요.</p>");
+  const kv = store(env), L = kv && await kv.get("lead:" + id, "json"); if (!L) return page("문의를 찾지 못했어요", "<p>이미 지워진 문의일 수 있어요.</p>");
+  const who = `${L.name || "이름 없음"}${L.no ? " (" + L.no + ")" : ""}`;
+  // 링크 미리보기(텔레그램 등)가 주소를 열어도 바뀌지 않게, 실제 변경은 확인 단추(POST)로만
+  if (req.method !== "POST") return page(`${who}`, `<p>지금 상태를 <b>${LQ_ACT[a]}</b>(으)로 바꿀까요?</p><form method="post"><button style="font-size:17px;padding:12px 22px;border:0;border-radius:8px;background:#1747e6;color:#fff">네, 바꿀게요</button></form>`);
+  const now = Date.now(), d = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
+  if (a === "won") L.status = "accepted"; else if (a === "lost") L.status = "lost"; else L.followAt = now;
+  L.notes = ((L.notes || "") + `\n${d} 알림에서 '${LQ_ACT[a]}'(으)로 정리`).trim().slice(0, 4000); L.updatedAt = now;
+  await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
+  return page("정리했어요", `<p>${who} → <b>${LQ_ACT[a]}</b></p><p><a href="https://ur-team.com/admin/#inbox">관리자 문의함 열기</a></p>`);
 }
 // ── 문의 답장 초안: 자주 묻는 질문을 찾아 사장님이 확인 · 고쳐서 보낼 글을 만든다 (저절로 보내지 않음) ──
 // 답은 쇼핑몰 설정 · 정해진 규칙(반품 7일 · 파손 90일 등)에서만 가져온다 — 모르는 것은 '확인 후 연락'으로 둔다.
@@ -5859,6 +5889,7 @@ export default {
     if (url.pathname === "/api/models/popular" && req.method === "GET") return J({ ok: true, list: await mmPopular(env).catch(() => MM_POP_DEF) }, "public, max-age=1800");
     if (url.pathname === "/api/models" && req.method === "GET") { try { const r = await modelMall(req, env, url), qq = url.searchParams.get("q");
       if (qq && !+url.searchParams.get("page") && ctx && ctx.waitUntil) ctx.waitUntil(r.clone().json().then((j) => mmQLog(env, qq, j && j.items && j.items.length)).catch(() => {})); return r; } catch { return J({ ok: false, items: [] }); } }
+    if (url.pathname === "/api/lq") { try { return await leadQuick(req, env, url); } catch { return new Response("잠시 후 다시 시도해 주세요.", { status: 500 }); } }
     if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
     if (url.pathname.startsWith("/q/")) return qdocPublic(req, env, url);
     if (url.pathname.startsWith("/rfq/")) { try { return await rfqPublic(req, env, url); } catch { return new Response("잠시 뒤 다시 시도해 주세요.", { status: 500 }); } } // 출력소 견적 비교 [ven]
