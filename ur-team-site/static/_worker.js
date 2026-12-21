@@ -3125,6 +3125,7 @@ async function forms(req, env, ctx, url) {
 //   관리자가 송장을 넣고 '발송'으로 바꾸면 손님에게 문자(알리고 열쇠가 있을 때).
 // JLC 자동 주문(2단계)은 3D API 승인 뒤 shopPaid 의 '공장 주문' 자리에서 이어 붙인다 — 실제 돈이 나가므로 관리자 설정으로 켜고 끈다.
 const SHOP_HOST = "shop.ur-team.com";
+const noDot = (t) => String(t || "").replace(/\s*·\s*/g, " ").replace(/\s+/g, " ").trim(); // 사장님 규칙: 손님이 보는 주문명 · 상품명에 가운뎃점 금지 (결제창 · 알림 · 주문 조회)
 const SHOP_BRAND = { adeuk: "아득", ondeung: "온등", etc: "아득 · 온등" }; // 기본값 — 관리자 '브랜드 목록'(admin:brands)이 있으면 shopBrandsLoad 가 덮어쓴다
 let shopBrandAt = 0;
 async function shopBrandsLoad(env) { // 새 브랜드를 관리자 화면에서 더하면 쇼핑몰 알림 · 장부 · 상품 피드 이름표에 저절로 들어간다 (5분마다 한 번 읽음)
@@ -3602,7 +3603,7 @@ async function shopOrderNew(req, env, url) {
       for (const part of S.items) { const x = pub.p[part.sku]; need[part.sku] = (need[part.sku] || 0) + part.q * q;
         if (!x || !x.on) return no(`${S.n}의 구성품 ${part.n}을(를) 지금 살 수 없어요.`);
         if (x.stock != null && x.stock < need[part.sku]) { if (!x.mto) return no(`${S.n}의 구성품 ${part.n}이(가) 모자라요.`); short = true; } }
-      brands.add(S.b); items.push({ name: (SHOP_BRAND[S.b] || SHOP_BRAND.etc) + " " + S.n, option: o, sku, qty: q, price: S.price, parts: S.items.map((x) => ({ sku: x.sku, q: x.q, n: x.n })), ...(short ? { mto: 1 } : {}) });
+      brands.add(S.b); items.push({ name: noDot((SHOP_BRAND[S.b] || SHOP_BRAND.etc) + " " + S.n), option: o, sku, qty: q, price: S.price, parts: S.items.map((x) => ({ sku: x.sku, q: x.q, n: x.n })), ...(short ? { mto: 1 } : {}) });
       continue;
     }
     const l = L[sku] || (sku === PAYTEST && payTestOn() ? { b: "etc", n: "결제 시험(구매 금지)", c: [] } : null), x = pub.p[sku];
@@ -3619,7 +3620,7 @@ async function shopOrderNew(req, env, url) {
     need[sku] = (need[sku] || 0) + q;
     const short = x.stock != null && x.stock < need[sku]; // 재고보다 많이: '주문 제작'을 켠 상품만 받는다
     if (short && !x.mto) return no(`${l.n}의 남은 수량이 ${x.stock}개예요.`);
-    brands.add(l.b); items.push({ name: (SHOP_BRAND[l.b] || "") + " " + l.n, option: o, sku, qty: q, price: x.price + cfee - npd, ...(cfee ? { cfee } : {}), ...(npd ? { np: npd } : {}), ...(short || (l.b === "adeuk" && ACOL[acolOf(o)] && ACOL[acolOf(o)].mto) ? { mto: 1 } : {}) });
+    brands.add(l.b); items.push({ name: noDot((SHOP_BRAND[l.b] || "") + " " + l.n), option: o, sku, qty: q, price: x.price + cfee - npd, ...(cfee ? { cfee } : {}), ...(npd ? { np: npd } : {}), ...(short || (l.b === "adeuk" && ACOL[acolOf(o)] && ACOL[acolOf(o)].mto) ? { mto: 1 } : {}) });
   }
   const sub = items.reduce((a, i) => a + i.price * i.qty, 0), cfg = pub.cfg, ship = items.every((i) => i.sku === PAYTEST) ? 0 : I ? IC.ship[cc] : cfg.free && sub >= cfg.free ? 0 : Math.max(0, Math.round(cfg.ship || 0)); // 해외: 나라별 배송비 (무료 배송 기준은 국내만)
   const bdisc = bundleDisc(cfg, items.reduce((a, i) => a + i.qty, 0), sub); // 묶음 할인 (n개 이상)
@@ -3642,7 +3643,7 @@ async function shopOrderNew(req, env, url) {
     zip, addr1, addr2, pay: "", carrier: "", track: "", tok: t, oid, src: "shop" };
   await kv.put("shop:o:" + id, JSON.stringify(order), { expirationTtl: 2 * 86400, metadata: { at: now, adminAt: 0 } });
   return J({ ok: true, id, t, orderId: oid, amount: usd || total, currency: usd ? "USD" : "KRW", ...(I ? { country: cc, krw: total } : {}), clientKey: String(env.TOSS_CLIENT_KEY).trim(),
-    orderName: (items[0].name + (items.length > 1 ? ` 외 ${items.length - 1}건` : "")).slice(0, 90) });
+    orderName: noDot(items[0].name + (items.length > 1 ? ` 외 ${items.length - 1}건` : "")).slice(0, 90) });
 }
 async function shopPaid(req, env, url) {
   const kv = store(env), q = url.searchParams, id = q.get("o") || "", t = q.get("t") || "", pk = q.get("paymentKey") || "", oid = q.get("orderId") || "", amt0 = +q.get("amount") || 0;
