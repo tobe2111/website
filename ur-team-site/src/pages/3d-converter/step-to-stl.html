@@ -79,45 +79,35 @@
     </ul>
   </div>
 </section>
-<section class="sec" id="formats">
+<section class="sec sec--soft" id="compare">
   <div class="wrap">
-    <h2 class="h2">지원 형식</h2>
-    <p class="lead">많이 쓰는 3D프린팅 · 웹 형식은 이 페이지에서 바로 바꿉니다. CAD · 게임 · 건축 · 스캔 형식은 파일을 보내 주시면 변환할 수 있는지 확인해 드립니다.</p>
-    <div class="tl__fmt">
-      <table>
-        <thead><tr><th scope="col">분류</th><th scope="col">형식</th><th scope="col">이 페이지에서</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">3D프린팅 · 메시</th><td>STL, OBJ, 3MF, PLY, OFF, AMF</td><td>바로 보기 · 바로 변환</td></tr>
-          <tr><th scope="row">웹 · AR</th><td>GLB, glTF</td><td>바로 보기 · 바로 변환 (glTF는 데이터가 파일 안에 든 것만)</td></tr>
-          <tr><th scope="row">CAD (STEP · IGES)</th><td>STEP, STP, IGES, IGS</td><td>바로 보기 · 바로 변환 (처음 열 때 약 7MB 해석 프로그램을 한 번 받습니다)</td></tr>
-          <tr><th scope="row">그 밖의 산업용 CAD</th><td>SAT, X_T, 3DM, DXF, DWG</td><td>파일을 보내 주시면 확인</td></tr>
-          <tr><th scope="row">CAD 원본</th><td>SLDPRT, SLDASM, IPT, IAM, F3D, FCSTD, PRT, PAR</td><td>파일을 보내 주시면 확인 (원본 프로그램에서 STEP · STL로 내보내는 것이 가장 정확합니다)</td></tr>
-          <tr><th scope="row">게임 · 애니메이션</th><td>FBX, DAE, ABC, USD, USDZ, BLEND, MAX, MA, MB, C4D</td><td>파일을 보내 주시면 확인</td></tr>
-          <tr><th scope="row">건축 · BIM</th><td>SKP, IFC, RVT, PLN, VWX</td><td>파일을 보내 주시면 확인</td></tr>
-          <tr><th scope="row">3D 스캔 · 점 데이터</th><td>E57, LAS, LAZ, PCD, XYZ, PTS</td><td>파일을 보내 주시면 확인 (점 데이터는 면을 만드는 작업이 필요합니다)</td></tr>
-          <tr><th scope="row">프린터 출력 파일</th><td>GCODE, BGCODE, 3MF(프로젝트), CTB, PHOTON, SL1</td><td>이미 특정 프린터용으로 잘린 파일이라 다른 형식으로 되돌릴 수 없습니다. 원본 모델을 보내 주세요.</td></tr>
-        </tbody>
-      </table>
-    </div>
+    <h2 class="h2">STEP과 STL, 무엇이 다른가요</h2>
+    <p class="lead">STEP은 설계 프로그램끼리 도면을 주고받는 국제 표준 형식(ISO 10303)으로, 곡면을 수학식 그대로 담습니다. STL은 겉면을 작은 삼각형으로만 적는 가장 단순한 출력용 형식입니다. 요즘은 STEP을 직접 여는 슬라이서(출력 경로를 만드는 프로그램)도 있지만, 출력 업체와 프로그램 대부분이 가장 확실하게 받는 형식은 여전히 STL이라 출력 전에 바꿉니다.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">항목</th><th scope="col">STEP</th><th scope="col">STL</th></tr></thead>
+      <tbody><tr><th scope="row">담는 방식</th><td>면과 모서리를 수학식으로 적는 B-rep(경계 표현) 방식. 원통은 진짜 원통으로 남습니다</td><td>꼭짓점 세 개로 된 삼각형 목록. 곡면은 평평한 삼각형 여러 개로 흉내 냅니다</td></tr><tr><th scope="row">설계 정보</th><td>부품 모양과 조립 관계를 담지만, 작업 이력(피처 순서)은 담지 않습니다</td><td>모양만 남습니다. 고치려면 삼각형을 직접 다뤄야 합니다</td></tr><tr><th scope="row">단위</th><td>파일 안에 mm · inch 같은 단위가 적혀 있습니다</td><td>단위 칸이 없습니다. 슬라이서는 보통 mm로 읽습니다</td></tr><tr><th scope="row">여러 부품</th><td>조립품 구조와 부품 이름을 담습니다</td><td>보통 한 덩어리로 저장되어 부품 구분이 없습니다</td></tr><tr><th scope="row">색</th><td>AP214 · AP242 판은 면 색을 담을 수 있습니다</td><td>표준에는 색이 없습니다</td></tr><tr><th scope="row">주로 쓰는 곳</th><td>SolidWorks · Fusion 360 · CATIA · Inventor 사이의 설계 교환</td><td>Cura · PrusaSlicer · Bambu Studio 같은 슬라이서, 출력 업체 접수</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">예를 들면</h3>
+    <ul class="tl__notes"><li>Fusion 360으로 설계한 브래킷을 STEP으로 받았다면, 이 페이지에서 STL로 바꿔 슬라이서에 넣고 한 개를 먼저 출력해 나사 구멍 위치가 맞는지 봅니다. 구멍이 어긋나면 STL을 고치지 말고 Fusion 360에서 고친 뒤 다시 STEP으로 내보냅니다.</li><li>부품 10개짜리 지그 조립품이라면 출력할 부품만 목록에 남기고 '부품마다 따로'로 받아, 부품별 STL을 ZIP 하나로 출력 업체에 보냅니다.</li></ul>
+    <h3 class="tl__h3">이럴 때 바꿉니다</h3>
+    <ul class="tl__notes"><li>설계한 부품을 시제품으로 직접 뽑아 크기와 맞물림을 확인할 때</li><li>출력 업체나 지인의 프린터가 STL만 받는다고 할 때</li><li>협력사에서 받은 STEP 도면을 CAD 프로그램 없이 출력용으로 넘겨야 할 때</li><li>STL 오류 검사 · 무게 계산처럼 삼각형 메시를 읽는 도구에 넣을 때</li><li>기구 설계 검토 회의에 손으로 만질 수 있는 모형을 가져가고 싶을 때</li></ul>
+    <h3 class="tl__h3">바꾸기 전에 확인하세요</h3>
+    <ul class="tl__notes"><li>STL로 바꾼 뒤에는 치수를 고치기가 어렵습니다. 설계 변경은 STEP 원본에서 하고 다시 바꾸세요.</li><li>조립품을 한 파일로 받으면 부품이 한 덩어리로 합쳐집니다. 따로 출력할 부품이면 '부품마다 따로'를 고르세요.</li><li>곡면은 출력에 충분히 촘촘하게 나누지만, 끼워 맞출 부품은 출력 공차(조금의 여유)를 설계에서 미리 두는 것이 안전합니다.</li><li>STL에는 단위가 적히지 않습니다. 받는 사람에게 mm 기준 파일이라고 함께 알려 주세요.</li><li>STEP에 들어 있는 나사 · 베어링 같은 기성품 부품도 함께 변환됩니다. 출력하지 않을 부품은 목록에서 끄세요.</li></ul>
+    <p class="tl__small">다른 형식은 <a href="/3d-converter/#formats">지원 형식 전체 보기</a>에서 확인하세요.</p>
   </div>
 </section>
-
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
     <div class="acc">
-      <details open><summary><span class="l">Q1</span>STEP 파일을 STL로 바꾸면 무엇이 달라지나요?</summary><div class="acc__body"><p>STEP은 곡면을 수학식으로 정확히 담는 설계 형식이고, STL은 그 곡면을 작은 삼각형으로 나눈 출력용 형식입니다. 바꿀 때 곡면을 촘촘한 삼각형으로 나누므로 모양은 그대로지만, 설계 정보(치수 · 이력 · 부품 관계)는 빠집니다. 출력에는 문제가 없습니다.</p></div></details>
-      <details><summary><span class="l">Q2</span>여러 부품이 든 STEP(조립품)도 되나요?</summary><div class="acc__body"><p>네. 조립품 안의 바디(부품)를 각각 나눠 보여 줍니다. 부품마다 켜고 끄거나, 한 파일 · 부품마다 따로 받을 수 있습니다.</p></div></details>
-      <details><summary><span class="l">Q3</span>STEP 파일이 열리는 데 오래 걸려요.</summary><div class="acc__body"><p>처음 STEP · IGES를 열 때 브라우저용 해석 프로그램(약 7MB)을 한 번 받습니다. 그 뒤로는 빨리 열립니다. 수십 MB 넘는 큰 조립품은 컴퓨터 사양에 따라 1분 이상 걸릴 수 있습니다.</p></div></details>
-      <details><summary><span class="l">Q4</span>3D 파일 용량이 너무 커서 메일 · 카톡으로 못 보내요.</summary><div class="acc__body"><p>'분할'에서 10 · 25 · 50 · 100 MB를 고르면 3D 파일을 ZIP으로 압축한 뒤 정한 크기로 나눠(분할 압축) 내려받습니다. 받는 사람은 반디집 · 7-Zip으로 첫 조각(.001)을 열면 됩니다. STL을 3MF로 바꾸기만 해도 용량이 보통 크게 줄어듭니다.</p></div></details>
-      <details><summary><span class="l">Q5</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 변환과 미리보기는 모두 지금 쓰시는 브라우저 안에서 처리되고, 파일은 어디에도 전송되지 않습니다. 회사 도면처럼 밖으로 내보내기 어려운 파일도 안심하고 쓰실 수 있습니다.</p></div></details>
-      <details><summary><span class="l">Q6</span>파일 하나에 부품이 여러 개 들어 있으면 어떻게 되나요?</summary><div class="acc__body"><p>3MF의 여러 물체, OBJ의 물체 · 그룹(o · g), GLB · glTF의 노드, 문자 STL의 여러 solid를 부품으로 나눠 목록에 보여 줍니다. 부품마다 색이 다르고, 체크를 끄면 화면과 내려받기에서 빠집니다. 내려받을 때는 한 파일에 모두 담거나 부품마다 따로 받을 수 있습니다. 한 덩어리로 저장된 STL 안에 떨어진 조각이 여럿이면 '떨어진 조각으로 나누기' 단추가 나타납니다.</p></div></details>
-      <details><summary><span class="l">Q7</span>무료인가요? 용량 제한이 있나요?</summary><div class="acc__body"><p>회원가입 · 결제 없이 횟수 제한 없이 무료입니다. 용량 제한은 따로 없지만, 브라우저 메모리 안에서 처리하므로 수백 MB를 넘는 파일은 컴퓨터 사양에 따라 느리거나 멈출 수 있습니다.</p></div></details>
-      <details><summary><span class="l">Q8</span>변환하면 색이나 재질도 옮겨지나요?</summary><div class="acc__body"><p>아니요. 이 도구는 형상(모양)만 옮깁니다. 색 · 재질 · 텍스처는 빠집니다. 3D프린팅에는 형상만 있으면 충분합니다.</p></div></details>
-      <details><summary><span class="l">Q9</span>'열린 모서리'가 있다고 나오면 어떻게 하나요?</summary><div class="acc__body"><p>모델에 구멍이 있거나 면이 맞물리지 않은 곳이 있다는 뜻입니다. 이대로는 출력이 잘못될 수 있습니다. 파일을 보내 주시면 수정해서 출력해 드립니다.</p></div></details>
-      <details><summary><span class="l">Q10</span>분할 파일은 어떻게 합치나요?</summary><div class="acc__body"><p>같은 폴더에 모든 조각(.001, .002 …)을 둔 뒤, 반디집이나 7-Zip 에서 첫 조각(.001)을 열고 압축을 풀면 원래 파일이 나옵니다.</p></div></details>
-      <details><summary><span class="l">Q11</span>STEP · SolidWorks · Fusion 360 파일도 되나요?</summary><div class="acc__body"><p>STEP(STP) · IGES(IGS) 는 이 페이지에서 바로 열고 STL · 3MF · OBJ로 바꿀 수 있습니다. SolidWorks(SLDPRT) · Fusion 360(F3D) 같은 프로그램 원본은 열리지 않으니, 그 프로그램의 '내보내기'에서 STEP 이나 3MF로 저장해 올려 주세요. 파일을 보내 주시면 변환과 출력을 함께 도와드립니다.</p></div></details>
-      <details><summary><span class="l">Q12</span>변환한 파일을 실제로 출력할 수 있나요?</summary><div class="acc__body"><p>네. 유어팀이 출력 전에 모델 파일의 문제점(구멍, 얇은 벽, 받침이 필요한 곳 등)을 검토해 피드백을 드리고, FDM · SLA 장비 62대로 출력해 드립니다. 견적은 실제로 쓰인 재료 무게로 산정하고, 보통 3~7일 안에 출고합니다. 변환기에서 연 모델의 크기와 부피는 견적 문의서에 자동으로 채워집니다.</p></div></details>
+      <details open><summary><span class="l">Q1</span>STEP을 STL로 바꾸면 정밀도가 떨어지나요?</summary><div class="acc__body"><p>곡면을 평평한 삼각형으로 나누므로 수학식 그대로의 곡면은 남지 않습니다. 이 도구는 곡면을 출력에 충분히 촘촘하게 나눕니다. 다만 치수를 재거나 설계를 고치는 일은 STL이 아니라 STEP 원본으로 하세요. 구멍 지름처럼 맞물림이 중요한 치수는 시험 출력으로 한 번 확인하는 것이 가장 확실합니다.</p></div></details>
+      <details><summary><span class="l">Q2</span>STP와 STEP은 다른 파일인가요?</summary><div class="acc__body"><p>같은 형식입니다. 확장자만 .stp 와 .step 두 가지로 쓰입니다. 둘 다 이 페이지에서 바로 열립니다. 설계 프로그램에 따라 저장할 때 .stp 를 기본으로 쓰기도 합니다.</p></div></details>
+      <details><summary><span class="l">Q3</span>STL로 받은 뒤 다시 STEP으로 되돌릴 수 있나요?</summary><div class="acc__body"><p>이 도구는 STEP으로 내보내지 않습니다. 삼각형을 다시 곡면으로 바꾸는 일은 역설계 작업이라 원래 설계가 저절로 되살아나지 않습니다. STEP 원본은 꼭 따로 보관해 두세요. STL은 출력용 사본, STEP은 설계 원본이라고 생각하면 관리가 쉽습니다.</p></div></details>
+      <details><summary><span class="l">Q4</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 변환과 미리보기는 모두 지금 쓰시는 브라우저 안에서 처리되고, 파일은 어디에도 전송되지 않습니다. 회사 도면처럼 밖으로 내보내기 어려운 파일도 안심하고 쓰실 수 있습니다.</p></div></details>
+      <details><summary><span class="l">Q5</span>무료인가요? 용량 제한이 있나요?</summary><div class="acc__body"><p>회원가입 · 결제 없이 횟수 제한 없이 무료입니다. 용량 제한은 따로 없지만, 브라우저 메모리 안에서 처리하므로 수백 MB를 넘는 파일은 컴퓨터 사양에 따라 느리거나 멈출 수 있습니다.</p></div></details>
+      <details><summary><span class="l">Q6</span>'열린 모서리'가 있다고 나오면 어떻게 하나요?</summary><div class="acc__body"><p>모델에 구멍이 있거나 면이 맞물리지 않은 곳이 있다는 뜻입니다. 이대로는 출력이 잘못될 수 있습니다. 파일을 보내 주시면 수정해서 출력해 드립니다.</p></div></details>
+      <details><summary><span class="l">Q7</span>분할 파일은 어떻게 합치나요?</summary><div class="acc__body"><p>같은 폴더에 모든 조각(.001, .002 …)을 둔 뒤, 반디집이나 7-Zip 에서 첫 조각(.001)을 열고 압축을 풀면 원래 파일이 나옵니다.</p></div></details>
+      <details><summary><span class="l">Q8</span>변환한 파일을 실제로 출력할 수 있나요?</summary><div class="acc__body"><p>네. 유어팀이 출력 전에 모델 파일의 문제점(구멍, 얇은 벽, 받침이 필요한 곳 등)을 검토해 피드백을 드리고, FDM · SLA 장비 62대로 출력해 드립니다. 견적은 실제로 쓰인 재료 무게로 산정하고, 보통 3~7일 안에 출고합니다. 변환기에서 연 모델의 크기와 부피는 견적 문의서에 자동으로 채워집니다.</p></div></details>
     </div>
   </div>
 </section>

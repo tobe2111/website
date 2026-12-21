@@ -66,17 +66,35 @@
     <ol class="tl__steps"><li>Drop your STL file in the box above.</li><li>Check that “Convert to” is OBJ.</li><li>Click “Convert and download”. Large files can be zipped or split.</li></ol>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">STL vs OBJ: what is the difference?</h2>
+    <p class="lead">Both STL and OBJ hold meshes (collections of faces such as triangles), but OBJ shares vertices and can also store materials and texture coordinates, which makes it the graphics-side format. Convert when you want to refine or color a print model in graphics software.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">STL</th><th scope="col">OBJ</th></tr></thead>
+      <tbody><tr><th scope="row">How shape is stored</th><td>Three vertices written separately for every triangle</td><td>A vertex list, with faces pointing to vertices by number; quads and larger polygons allowed</td></tr><tr><th scope="row">Color and materials</th><td>None</td><td>Materials and textures through an MTL file and images</td></tr><tr><th scope="row">Units</th><td>None; slicers assume mm</td><td>None; graphics programs usually assume meters</td></tr><tr><th scope="row">Multiple objects</th><td>Binary is one lump; ASCII STL can hold several solids</td><td>Split by o and g names</td></tr><tr><th scope="row">File size</th><td>Binary is compact, ASCII is large</td><td>Plain text, but shared vertices usually make it smaller than STL</td></tr><tr><th scope="row">Typical software</th><td>Slicers</td><td>Blender, ZBrush, Maya, game engines</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>To use a printable miniature STL in a promotional render, convert it to OBJ, bring it into your 3D graphics program, fix scale and orientation, then add materials.</li><li>A chess set saved as an ASCII STL with six solids becomes an OBJ with six named objects, so each piece can be handled separately.</li></ul>
+    <h3 class="tl__h3">When to convert</h3>
+    <ul class="tl__notes"><li>You need the model in a graphics or rendering program that does not take STL.</li><li>You want to add colors and textures to a print model for a rendered preview.</li><li>You want the solids of an ASCII STL to keep their names as separate objects.</li></ul>
+    <h3 class="tl__h3">Check before you convert</h3>
+    <ul class="tl__notes"><li>Colors or textures that were never in the STL do not appear. Add materials in your graphics program.</li><li>Programs that work in meters, such as Blender, can show a millimeter model 1000 times too big. Scale by 0.001 on import.</li><li>Some programs assume Y is up for OBJ, so a Z-up print model may come in lying on its side. Set the import up axis to Z.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-converter/#all">all converters</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>Are colors and materials kept when converting?</summary><div class="acc__body"><p>No. The converter carries over the shape (geometry) only; colors, materials and textures are dropped. For 3D printing, the shape is all you need.</p></div></details>
-      <details><summary><span class="l">Q6</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
-      <details><summary><span class="l">Q7</span>Can it open STEP, SolidWorks or Fusion 360 files?</summary><div class="acc__body"><p>STEP (STP) and IGES (IGS) files open directly and can be saved as STL, 3MF or OBJ. Native SolidWorks (SLDPRT) and Fusion 360 (F3D) files do not open, so export them as STEP or 3MF from that program first.</p></div></details><details><summary><span class="l">Q8</span>How do I convert STL to OBJ?</summary><div class="acc__body"><p>Drop the .stl file on this page, check it in the viewer, pick OBJ under Convert and press Convert and download. It is free, runs in your browser and nothing is uploaded. Several pieces in one STL can be split into separate OBJ groups.</p></div></details>
+      <details open><summary><span class="l">Q1</span>Does converting STL to OBJ make the file smaller?</summary><div class="acc__body"><p>STL writes vertices again for every triangle, while OBJ writes each vertex once and refers to it by number. So the OBJ of the same model is usually smaller. For even smaller files, use 3MF or ZIP.</p></div></details>
+      <details><summary><span class="l">Q2</span>Can I add color once it is an OBJ?</summary><div class="acc__body"><p>OBJ can carry color and textures through an MTL file. STL has no color, though, so add materials in a program like Blender and export the OBJ again.</p></div></details>
+      <details><summary><span class="l">Q3</span>What happens to an ASCII STL with several solids?</summary><div class="acc__body"><p>Each solid shows up as its own part in the list and is saved as a separate object (o) in the OBJ.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+      <details><summary><span class="l">Q8</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
     </div>
   </div>
 </section>

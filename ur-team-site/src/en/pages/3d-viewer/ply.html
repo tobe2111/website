@@ -66,16 +66,34 @@
     <ol class="tl__steps"><li>Drop your PLY file in the box above.</li><li>Drag to rotate and scroll to zoom; parts are listed on the right.</li><li>Check size, volume and print weight, or convert it to STL or 3MF.</li></ol>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">What is a PLY file?</h2>
+    <p class="lead">PLY (Polygon File Format, also called the Stanford Triangle Format) was created at Stanford University in the 1990s to store 3D scan data. It can attach extra values such as color or confidence to every vertex, so 3D scanners and photogrammetry software still use it widely for their output.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">PLY</th></tr></thead>
+      <tbody><tr><th scope="row">What it stores</th><td>A vertex list and, if present, a face list; can hold points with no faces</td></tr><tr><th scope="row">Encoding</th><td>Binary or ASCII, with a header describing the stored values</td></tr><tr><th scope="row">Color and materials</th><td>Per-vertex color (red, green, blue)</td></tr><tr><th scope="row">Units</th><td>No unit field; mm or m depending on the scanner</td></tr><tr><th scope="row">Multiple parts</th><td>Usually one lump</td></tr><tr><th scope="row">File size</th><td>Scans with millions of points and faces can reach hundreds of MB</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>A PLY exported from a phone scanning app will not open: the app was probably set to save points without faces. Export again as a mesh and it will open.</li></ul>
+    <h3 class="tl__h3">Where it is opened and used</h3>
+    <ul class="tl__notes"><li>3D scanners, phone scanning apps and photogrammetry software save results as PLY.</li><li>MeshLab and CloudCompare are used to clean up and compare scan data.</li><li>Computer graphics and robotics research use it for point cloud data.</li></ul>
+    <h3 class="tl__h3">Common problems when opening</h3>
+    <ul class="tl__notes"><li>Points only: a PLY without faces does not open. It needs surface reconstruction first.</li><li>Lots of holes: scans tend to miss the underside and hidden areas, so many open edges appear.</li><li>Wrong size: a file saved in meters looks tiny when read as millimeters. Change Original unit.</li><li>Heavy files: very dense meshes can open slowly depending on your computer.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-viewer/#all">viewers by file type</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>How do I open a PLY file without installing software?</summary><div class="acc__body"><p>Drop the .ply file on this page. It opens in your browser in a few seconds with no install or account, and the file is not uploaded anywhere.</p></div></details>
-      <details><summary><span class="l">Q6</span>Can I convert the PLY file after viewing it?</summary><div class="acc__body"><p>Yes. Pick STL, 3MF, OBJ or another format under Convert and press Convert and download. You can also attach the model to a 3D print quote.</p></div></details>
+      <details open><summary><span class="l">Q1</span>What programs open PLY files?</summary><div class="acc__body"><p>You can open it right here, and MeshLab, CloudCompare and Blender open it too. To see size, volume and hole count without installing anything, this page is the simplest.</p></div></details>
+      <details><summary><span class="l">Q2</span>Does it open point cloud PLY files?</summary><div class="acc__body"><p>This viewer opens PLY files that have faces. A points-only PLY needs surface reconstruction first; send it to us and we will check whether that is possible.</p></div></details>
+      <details><summary><span class="l">Q3</span>Are scanned colors shown?</summary><div class="acc__body"><p>If the PLY contains vertex colors, the model shows in those colors on screen. Converting to STL drops them, because STL cannot store color.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
     </div>
   </div>
 </section>

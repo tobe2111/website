@@ -66,18 +66,35 @@
     <ol class="tl__steps"><li>Drop your 3MF file in the box above.</li><li>Check that “Convert to” is GLB.</li><li>Click “Convert and download”. Large files can be zipped or split.</li></ol>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">3MF vs GLB: what is the difference?</h2>
+    <p class="lead">3MF is for printing and GLB is for screens. Both can hold color and several objects, but 3MF carries what a printer needs while GLB carries what a web page or AR view needs. Convert to GLB when you want people to spin a print model on a web page.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">3MF</th><th scope="col">GLB</th></tr></thead>
+      <tbody><tr><th scope="row">Purpose</th><td>Printing (sending to a slicer)</td><td>Drawing on screen (web, AR, games)</td></tr><tr><th scope="row">Units and orientation</th><td>Unit recorded (usually mm); Z is up</td><td>One unit is one meter; Y is up</td></tr><tr><th scope="row">Color and materials</th><td>Print colors and material assignments</td><td>Screen materials using metalness, roughness and images</td></tr><tr><th scope="row">Multiple objects</th><td>Objects and plate layout</td><td>Node hierarchy</td></tr><tr><th scope="row">Print settings</th><td>Sometimes included</td><td>None</td></tr><tr><th scope="row">Compression</th><td>ZIP</td><td>A single binary file</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>If you design custom name plates as 3MF, convert one to GLB and send it as a preview link; once the customer approves after spinning it, print from the original 3MF.</li><li>If the 3MF plate holds several copies of the same object, they all go into the GLB, so keep only the one you want to show.</li></ul>
+    <h3 class="tl__h3">When to convert</h3>
+    <ul class="tl__notes"><li>You want a client to review a draft in a web viewer before printing.</li><li>You want a 3D preview of a printed product on a sales page.</li><li>You want to check the real size in AR ahead of time.</li></ul>
+    <h3 class="tl__h3">Check before you convert</h3>
+    <ul class="tl__notes"><li>Print settings are not stored in GLB. Keep the 3MF as your print master.</li><li>The GLB stores meters, one thousandth of the millimeter values. 3MF records its unit, so scale mix-ups are less likely than with STL or OBJ.</li><li>Colors chosen for printing are not the same thing as screen materials, so gloss and texture usually need tuning in the GLB to look natural.</li><li>Meshes dense enough for printing can be heavy on the web. Reduce faces for pages viewed on phones.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-converter/#all">all converters</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>Are colors and materials kept when converting?</summary><div class="acc__body"><p>No. The converter carries over the shape (geometry) only; colors, materials and textures are dropped. For 3D printing, the shape is all you need.</p></div></details>
-      <details><summary><span class="l">Q6</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
-      <details><summary><span class="l">Q7</span>How do I convert 3MF to GLB?</summary><div class="acc__body"><p>Drop the .3mf file on this page, check it in the viewer, make sure Convert to is GLB and press Convert and download. It is free and runs in your browser; nothing is uploaded.</p></div></details>
-      <details><summary><span class="l">Q8</span>What changes when converting 3MF to GLB?</summary><div class="acc__body"><p>3MF holds geometry, parts and colours in a compressed package. Geometry and parts convert; colours and slicer settings do not.</p></div></details>
+      <details open><summary><span class="l">Q1</span>Will the 3MF colors show in the GLB?</summary><div class="acc__body"><p>Both formats can hold color, but 3MF color is a print assignment while GLB uses screen materials, so they are stored differently. Open the downloaded GLB in the GLB viewer to check.</p></div></details>
+      <details><summary><span class="l">Q2</span>Do the objects in a 3MF stay separate in the GLB?</summary><div class="acc__body"><p>Yes. Multiple objects in the 3MF are saved as separate objects in the GLB.</p></div></details>
+      <details><summary><span class="l">Q3</span>Can I print from the GLB later?</summary><div class="acc__body"><p>You can by converting the GLB to STL, but no print settings will be left. For reprints, the original 3MF is more accurate.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+      <details><summary><span class="l">Q8</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
     </div>
   </div>
 </section>

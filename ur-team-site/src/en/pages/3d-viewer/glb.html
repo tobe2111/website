@@ -66,16 +66,34 @@
     <ol class="tl__steps"><li>Drop your GLB file in the box above.</li><li>Drag to rotate and scroll to zoom; parts are listed on the right.</li><li>Check size, volume and print weight, or convert it to STL or 3MF.</li></ol>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">What is a GLB file?</h2>
+    <p class="lead">GLB is the single binary file form of glTF 2.0, the standard from the Khronos Group. It is designed so browsers and phones can draw it quickly, which is why it is sometimes called the JPEG of 3D, and it is widely used in web 3D viewers, AR and game engines.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">GLB</th></tr></thead>
+      <tbody><tr><th scope="row">What it stores</th><td>Meshes, scene (node) hierarchy, cameras, skeletons, animation</td></tr><tr><th scope="row">Encoding</th><td>One binary file with data and images included</td></tr><tr><th scope="row">Color and materials</th><td>PBR materials based on metalness and roughness, plus textures</td></tr><tr><th scope="row">Units and orientation</th><td>One unit is one meter; Y is up</td></tr><tr><th scope="row">Multiple parts</th><td>One object per node</td></tr><tr><th scope="row">File size</th><td>Textures are often larger than the geometry itself</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>A GLB from an AI 3D service opens with a longest side of 1000 mm. It was probably made at a 1 m reference rather than real size, so decide the print size yourself.</li></ul>
+    <h3 class="tl__h3">Where it is opened and used</h3>
+    <ul class="tl__notes"><li>Showing 3D on websites and online stores with viewers such as three.js and model-viewer.</li><li>Placing objects at real size in Android AR (Scene Viewer).</li><li>Output from AI 3D generators and game engines is often GLB.</li></ul>
+    <h3 class="tl__h3">Common problems when opening</h3>
+    <ul class="tl__notes"><li>Odd size when printing: GLB uses meters, so millimeter-based tools show it 1000 times too small. This viewer converts it to millimeters.</li><li>Hard-to-print shapes: display models can look fine with zero-thickness surfaces or holes. Check the open-edge count.</li><li>Size of AI-generated models: they may be created without a real-world size, so you have to set the print size yourself.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-viewer/#all">viewers by file type</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>How do I open a GLB file without installing software?</summary><div class="acc__body"><p>Drop the .glb file on this page. It opens in your browser in a few seconds with no install or account, and the file is not uploaded anywhere.</p></div></details>
-      <details><summary><span class="l">Q6</span>Can I convert the GLB file after viewing it?</summary><div class="acc__body"><p>Yes. Pick STL, 3MF, OBJ or another format under Convert and press Convert and download. You can also attach the model to a 3D print quote.</p></div></details>
+      <details open><summary><span class="l">Q1</span>What programs open GLB files?</summary><div class="acc__body"><p>You can open it right here, and Blender and web 3D viewers open it too. To see print information such as size and volume, this page is the most convenient.</p></div></details>
+      <details><summary><span class="l">Q2</span>Are GLB and glTF the same?</summary><div class="acc__body"><p>They are the same standard. A .gltf is JSON text with its data (.bin) and images in separate files; GLB packs them into one file. Both open in this viewer.</p></div></details>
+      <details><summary><span class="l">Q3</span>Can I print a GLB model?</summary><div class="acc__body"><p>Yes, after converting it to STL or 3MF. This tool converts meters to millimeters and turns the model to print orientation. Display models often need repair, so check open edges first.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
     </div>
   </div>
 </section>

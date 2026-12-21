@@ -67,17 +67,35 @@
     <ul class="tl__notes"><li>A PLY with no faces (a point cloud) cannot be converted.</li><li>Binary STL is the default; choose “STL (ASCII)” if you need text STL.</li></ul>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">PLY vs STL: what is the difference?</h2>
+    <p class="lead">PLY is a common output format for 3D scanners and photogrammetry (building 3D from many photos). To print a copy of something you scanned, convert it to STL, which slicers read.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">PLY</th><th scope="col">STL</th></tr></thead>
+      <tbody><tr><th scope="row">How shape is stored</th><td>Vertices and, if present, faces; points-only files are common</td><td>Triangle faces only</td></tr><tr><th scope="row">Color</th><td>Per-vertex color (the scanned surface color)</td><td>None</td></tr><tr><th scope="row">Units</th><td>None; mm or m depending on the scanner</td><td>None; usually read as mm</td></tr><tr><th scope="row">Extra values</th><td>Can attach normals, confidence and more</td><td>One direction per face</td></tr><tr><th scope="row">Typical software</th><td>Scanner software, MeshLab, CloudCompare, photogrammetry tools</td><td>Slicers</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>You exported a stone carving scanned with a phone app as PLY, and the longest side reads 0.2 mm. The file is in meters, so set Original unit to m to get 200 mm, then download the STL.</li><li>A scan with an open bottom shows many open edges. Do not print it as is; repair it or send it to us for advice.</li></ul>
+    <h3 class="tl__h3">When to convert</h3>
+    <ul class="tl__notes"><li>You want to print a copy of a scanned part or sculpture.</li><li>You want to check the size and volume of a scan before printing.</li><li>You need to send a scan mesh to a print service that only takes STL.</li></ul>
+    <h3 class="tl__h3">Check before you convert</h3>
+    <ul class="tl__notes"><li>A PLY without faces (a scan saved as points only) cannot be converted. It needs surface reconstruction first.</li><li>Scanned surface color is not stored in STL.</li><li>Scan meshes often have holes underneath or in hidden areas. Check the open-edge count.</li><li>A scanner that saves in meters produces a tiny model. Check the longest side and set Original unit to m.</li><li>Scanners often capture stray fragments such as the table surface or background. Remove them in your scan software before converting.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-converter/#all">all converters</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>Are colors and materials kept when converting?</summary><div class="acc__body"><p>No. The converter carries over the shape (geometry) only; colors, materials and textures are dropped. For 3D printing, the shape is all you need.</p></div></details>
-      <details><summary><span class="l">Q6</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
-      <details><summary><span class="l">Q7</span>Can it open STEP, SolidWorks or Fusion 360 files?</summary><div class="acc__body"><p>STEP (STP) and IGES (IGS) files open directly and can be saved as STL, 3MF or OBJ. Native SolidWorks (SLDPRT) and Fusion 360 (F3D) files do not open, so export them as STEP or 3MF from that program first.</p></div></details><details><summary><span class="l">Q8</span>How do I convert PLY to STL?</summary><div class="acc__body"><p>Drop the .ply file on this page, check it in the viewer, pick STL under Convert and press Convert and download. It is free, runs in your browser and nothing is uploaded. PLY scans keep their shape; vertex colours are not kept in STL.</p></div></details>
+      <details open><summary><span class="l">Q1</span>Can a point cloud PLY be converted to STL?</summary><div class="acc__body"><p>Not directly on this page. STL needs faces, and a points-only PLY has none. Build a surface in a program such as MeshLab, or send us the file and we will check whether we can reconstruct it. Most scanning apps also have a separate menu to export the reconstructed mesh as PLY or OBJ.</p></div></details>
+      <details><summary><span class="l">Q2</span>Can I print it in the scanned colors?</summary><div class="acc__body"><p>STL cannot carry color. For a print that keeps the color, send the original PLY with your quote request. You can also print in one color and paint it by hand.</p></div></details>
+      <details><summary><span class="l">Q3</span>The scan mesh has too many faces and is heavy.</summary><div class="acc__body"><p>Scans often contain millions of faces. Detail finer than the printer can reproduce can often be simplified away, for example with MeshLab. You can also send large files zipped or split. Reducing too far smears surface detail, so reduce in small steps and check.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+      <details><summary><span class="l">Q8</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
     </div>
   </div>
 </section>

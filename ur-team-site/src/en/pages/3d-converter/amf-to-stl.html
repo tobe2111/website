@@ -66,18 +66,35 @@
     <ol class="tl__steps"><li>Drop your AMF file in the box above.</li><li>Check that “Convert to” is STL.</li><li>Click “Convert and download”. Large files can be zipped or split.</li></ol>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">AMF vs STL: what is the difference?</h2>
+    <p class="lead">AMF is an XML print format that ASTM published in 2011 to replace STL (now ISO/ASTM 52915). It could store units, colors and materials, but it never caught on widely, and 3MF has since largely taken its place. Convert AMF from old archives or Slic3r-family slicers to STL to use it in current software.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">AMF</th><th scope="col">STL</th></tr></thead>
+      <tbody><tr><th scope="row">How shape is stored</th><td>XML text, sometimes ZIP compressed</td><td>A list of triangles</td></tr><tr><th scope="row">Units</th><td>Recorded</td><td>None</td></tr><tr><th scope="row">Objects and materials</th><td>Multiple objects, materials, multi-material layouts</td><td>One lump</td></tr><tr><th scope="row">Color</th><td>Can be stored</td><td>None</td></tr><tr><th scope="row">Curved surfaces</th><td>Has rules for drawing curved triangles</td><td>Flat triangles only</td></tr><tr><th scope="row">Use today</th><td>Rare; older Slic3r-family tools and some machines</td><td>Almost everywhere</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>To use a two-material AMF saved in Slic3r years ago in a current slicer, download it with one file per part, put the two STLs back on one plate and assign materials.</li><li>When tidying an archive, save a 3MF alongside the STL so the unit and object split survive for next time.</li></ul>
+    <h3 class="tl__h3">When to convert</h3>
+    <ul class="tl__notes"><li>You want to reprint a model from an old project archive.</li><li>The program or service you are sending to does not accept AMF.</li><li>You want to pull out the objects of a multi-material AMF one material at a time.</li></ul>
+    <h3 class="tl__h3">Check before you convert</h3>
+    <ul class="tl__notes"><li>Multiple objects are merged into one. Choose one file per part, or 3MF, to keep them apart.</li><li>Color and material data are not stored in STL.</li><li>STL has flat triangles only, so any curved-triangle information in the AMF is not kept.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-converter/#all">all converters</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>Are colors and materials kept when converting?</summary><div class="acc__body"><p>No. The converter carries over the shape (geometry) only; colors, materials and textures are dropped. For 3D printing, the shape is all you need.</p></div></details>
-      <details><summary><span class="l">Q6</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
-      <details><summary><span class="l">Q7</span>How do I convert AMF to STL?</summary><div class="acc__body"><p>Drop the .amf file on this page, check it in the viewer, make sure Convert to is STL and press Convert and download. It is free and runs in your browser; nothing is uploaded.</p></div></details>
-      <details><summary><span class="l">Q8</span>What changes when converting AMF to STL?</summary><div class="acc__body"><p>AMF is an XML-based 3D printing format. The shape converts; colour and material data do not.</p></div></details>
+      <details open><summary><span class="l">Q1</span>Why is AMF rarely used?</summary><div class="acc__body"><p>It became a standard in 2011, but few programs supported it, and 3MF, created jointly by the industry in 2015, spread quickly with similar features.</p></div></details>
+      <details><summary><span class="l">Q2</span>Can I choose 3MF instead of STL?</summary><div class="acc__body"><p>Yes. 3MF also stores units and multiple objects, so it is the better choice if you want to keep the AMF objects separate.</p></div></details>
+      <details><summary><span class="l">Q3</span>What happens to the AMF material data?</summary><div class="acc__body"><p>It does not carry over to STL. If each material is a separate object, download one file per part and reassign materials in your slicer.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+      <details><summary><span class="l">Q8</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
     </div>
   </div>
 </section>

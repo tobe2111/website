@@ -66,16 +66,34 @@
     <ol class="tl__steps"><li>Drop your 3MF file in the box above.</li><li>Drag to rotate and scroll to zoom; parts are listed on the right.</li><li>Check size, volume and print weight, or convert it to STL or 3MF.</li></ol>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">What is a 3MF file?</h2>
+    <p class="lead">3MF (3D Manufacturing Format) is a print format created in 2015 by the 3MF Consortium, a group founded by Microsoft and others, to address the limits of STL. It looks like a single file, but inside it is a ZIP archive holding an XML document that describes the model, plus images and settings.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">3MF</th></tr></thead>
+      <tbody><tr><th scope="row">What it stores</th><td>Triangle mesh, object names, plate layout</td></tr><tr><th scope="row">Encoding</th><td>XML documents inside a ZIP (with a .3mf extension)</td></tr><tr><th scope="row">Color and materials</th><td>Object and face colors, materials, textures (through extensions)</td></tr><tr><th scope="row">Units</th><td>Recorded in the file (mm by default)</td></tr><tr><th scope="row">Multiple parts</th><td>Several objects kept separate in one file</td></tr><tr><th scope="row">Print settings</th><td>Slicer projects can include layer height, supports and filament settings (varies by slicer)</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>If a 3MF from MakerWorld shows several objects, it is a project holding multiple plates or parts. Switch them on and off in the parts list to see what is inside.</li></ul>
+    <h3 class="tl__h3">Where it is opened and used</h3>
+    <ul class="tl__notes"><li>Bambu Studio, PrusaSlicer, OrcaSlicer and Cura use it to save projects.</li><li>Model-sharing sites offer it as a download with print settings included.</li><li>Multi-part and multicolor print models are shared as one file.</li></ul>
+    <h3 class="tl__h3">Common problems when opening</h3>
+    <ul class="tl__notes"><li>Sliced files: a file containing only printer instructions (G-code) does not open as a model. Use a project 3MF that contains the model.</li><li>Settings from another slicer: each program writes settings its own way, so another slicer may open only the shape.</li><li>Program-specific data: information only one slicer uses, such as painted faces or height-range settings, may be ignored elsewhere.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-viewer/#all">viewers by file type</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>How do I open a 3MF file without installing software?</summary><div class="acc__body"><p>Drop the .3mf file on this page. It opens in your browser in a few seconds with no install or account, and the file is not uploaded anywhere.</p></div></details>
-      <details><summary><span class="l">Q6</span>Can I convert the 3MF file after viewing it?</summary><div class="acc__body"><p>Yes. Pick STL, 3MF, OBJ or another format under Convert and press Convert and download. You can also attach the model to a 3D print quote.</p></div></details>
+      <details open><summary><span class="l">Q1</span>What programs open 3MF files?</summary><div class="acc__body"><p>You can open it right here, and slicers such as Bambu Studio, PrusaSlicer and Cura open it too. Blender needs an add-on, as it has no built-in 3MF import.</p></div></details>
+      <details><summary><span class="l">Q2</span>Does this viewer show the print settings inside a 3MF?</summary><div class="acc__body"><p>This viewer shows model information such as shape, size and volume. Check layer height, supports and other print settings in the slicer that created the file.</p></div></details>
+      <details><summary><span class="l">Q3</span>Can I unzip a 3MF?</summary><div class="acc__body"><p>Yes. Rename it to .zip and extract it to see the .model (XML) document in the 3D folder, along with images and settings. Re-zipping after edits may produce a file that no longer opens, so use a copy.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
     </div>
   </div>
 </section>

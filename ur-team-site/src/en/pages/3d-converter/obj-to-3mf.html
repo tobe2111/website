@@ -66,18 +66,35 @@
     <ol class="tl__steps"><li>Drop your OBJ file in the box above.</li><li>Check that “Convert to” is 3MF.</li><li>Click “Convert and download”. Large files can be zipped or split.</li></ol>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">OBJ vs 3MF: what is the difference?</h2>
+    <p class="lead">OBJ is for passing models between graphics programs, and 3MF is made for printing. A 3MF records its unit, keeps several objects and packs everything into one compressed file, so it is easier than OBJ when you move a model from graphics software to a modern slicer.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">OBJ</th><th scope="col">3MF</th></tr></thead>
+      <tbody><tr><th scope="row">Files involved</th><td>OBJ plus separate MTL and image files (easy to lose)</td><td>One file</td></tr><tr><th scope="row">How shape is stored</th><td>Vertex and face lists in text</td><td>XML mesh packed in a ZIP</td></tr><tr><th scope="row">Units</th><td>None</td><td>Recorded (such as mm)</td></tr><tr><th scope="row">Color and materials</th><td>MTL colors and images</td><td>Colors, materials and textures inside the file</td></tr><tr><th scope="row">Multiple objects</th><td>Split by o and g</td><td>Separate named objects</td></tr><tr><th scope="row">Typical software</th><td>Graphics and game programs</td><td>Slicers such as Bambu Studio, PrusaSlicer, Cura</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>A ZIP from a model site holds robot.obj, robot.mtl and three images. Upload the ZIP as is, check the colors on screen, then send one 3MF to the print service with no risk of a missing file.</li><li>An OBJ with arms, legs and body split by o stays split in the 3MF, so you can set supports per part in the slicer.</li></ul>
+    <h3 class="tl__h3">When to convert</h3>
+    <ul class="tl__notes"><li>You want to tidy an OBJ, its MTL and its images into a single file for a print service.</li><li>You want a multi-object OBJ to arrive in your slicer with the objects still separate.</li><li>You want to lock the size in millimeters before handing the file over.</li></ul>
+    <h3 class="tl__h3">Check before you convert</h3>
+    <ul class="tl__notes"><li>OBJ is read as millimeters. If it was made in meters in Blender, set Original unit to m. The 3MF records the result in mm, so get it right first.</li><li>If you upload the OBJ without its MTL and images, no color is read in the first place. Add them together or as a ZIP if you need color.</li><li>Graphics models often lack thickness or have holes. Check open edges before printing.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-converter/#all">all converters</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>Are colors and materials kept when converting?</summary><div class="acc__body"><p>No. The converter carries over the shape (geometry) only; colors, materials and textures are dropped. For 3D printing, the shape is all you need.</p></div></details>
-      <details><summary><span class="l">Q6</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
-      <details><summary><span class="l">Q7</span>How do I convert OBJ to 3MF?</summary><div class="acc__body"><p>Drop the .obj file on this page, check it in the viewer, make sure Convert to is 3MF and press Convert and download. It is free and runs in your browser; nothing is uploaded.</p></div></details>
-      <details><summary><span class="l">Q8</span>What changes when converting OBJ to 3MF?</summary><div class="acc__body"><p>OBJ objects and groups (o/g) become separate parts. Materials (.mtl) and textures are not carried over; only the shape is kept.</p></div></details>
+      <details open><summary><span class="l">Q1</span>Do OBJ objects stay separate in the 3MF?</summary><div class="acc__body"><p>Yes. OBJ objects and groups (o, g) appear as separate parts and are saved as separate objects in the 3MF. Object names follow the names in the OBJ, so tidy them in your graphics program and they are easy to find in the slicer.</p></div></details>
+      <details><summary><span class="l">Q2</span>Why is 3MF better than OBJ for printing?</summary><div class="acc__body"><p>3MF states its unit, so scale mix-ups are rare; it is one file, so no material file goes missing; and it is compressed. Current slicers open it directly. The recipient also rarely needs to rescale a 3MF.</p></div></details>
+      <details><summary><span class="l">Q3</span>Do I have to upload the MTL file?</summary><div class="acc__body"><p>Not for shape alone; the OBJ is enough. To see colors and textures on screen, select the MTL and image files with it or upload one ZIP. Without the MTL, the parts show in different marker colors on screen.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+      <details><summary><span class="l">Q8</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
     </div>
   </div>
 </section>

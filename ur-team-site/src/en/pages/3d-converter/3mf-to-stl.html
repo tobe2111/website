@@ -67,17 +67,35 @@
     <ul class="tl__notes"><li>Several objects in a 3MF are merged into one mesh in STL. Choose “One file per part” or 3MF to keep them separate.</li><li>Binary STL is the default; choose “STL (ASCII)” if you need text STL.</li></ul>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">3MF vs STL: what is the difference?</h2>
+    <p class="lead">3MF is a newer print format that can hold units, multiple objects, colors and even print settings, while STL is the older standard that stores shape only. Convert to STL when a program cannot read 3MF or a service or model site only accepts STL.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">3MF</th><th scope="col">STL</th></tr></thead>
+      <tbody><tr><th scope="row">How shape is stored</th><td>XML mesh compressed in a ZIP</td><td>A list of triangles</td></tr><tr><th scope="row">Units</th><td>Recorded</td><td>None</td></tr><tr><th scope="row">Objects and plate layout</th><td>Several objects and their positions on the plate</td><td>One lump</td></tr><tr><th scope="row">Color and materials</th><td>Can be stored</td><td>None</td></tr><tr><th scope="row">Print settings</th><td>Slicer projects can include layer height, infill, supports and more</td><td>None</td></tr><tr><th scope="row">File size</th><td>Small thanks to compression</td><td>Fairly large for the same shape</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>A 3MF from MakerWorld with several plates and twelve objects: keep only the objects you want in the parts list and choose one file per part to get twelve STLs in a ZIP.</li><li>A 3MF painted in four colors loses all color separation as a single STL, so if you need the colors, keep using the 3MF.</li></ul>
+    <h3 class="tl__h3">When to convert</h3>
+    <ul class="tl__notes"><li>You saved a 3MF in Bambu Studio and need to open it in an older program or repair tool that cannot read 3MF.</li><li>A model site or print service only accepts STL.</li><li>You want to pull one object out of a multi-object project and send it on its own.</li></ul>
+    <h3 class="tl__h3">Check before you convert</h3>
+    <ul class="tl__notes"><li>Print settings, supports and color assignments are all dropped. Keep the 3MF if you want to print with the same settings again.</li><li>Multiple objects are merged into one. Choose one file per part to keep them separate.</li><li>For a multicolor model split into one object per color, choose one file per part so you can reassign colors in another slicer.</li><li>The file can grow a lot once it is no longer compressed. Use ZIP or split when sending it.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-converter/#all">all converters</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>Are colors and materials kept when converting?</summary><div class="acc__body"><p>No. The converter carries over the shape (geometry) only; colors, materials and textures are dropped. For 3D printing, the shape is all you need.</p></div></details>
-      <details><summary><span class="l">Q6</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
-      <details><summary><span class="l">Q7</span>Can it open STEP, SolidWorks or Fusion 360 files?</summary><div class="acc__body"><p>STEP (STP) and IGES (IGS) files open directly and can be saved as STL, 3MF or OBJ. Native SolidWorks (SLDPRT) and Fusion 360 (F3D) files do not open, so export them as STEP or 3MF from that program first.</p></div></details><details><summary><span class="l">Q8</span>How do I convert 3MF to STL?</summary><div class="acc__body"><p>Drop the .3mf file on this page, check it in the viewer, pick STL under Convert and press Convert and download. It is free, runs in your browser and nothing is uploaded. Each object in a 3MF project can be saved as one STL or one STL per part.</p></div></details>
+      <details open><summary><span class="l">Q1</span>Are the 3MF print settings kept in the STL?</summary><div class="acc__body"><p>No. STL only stores shape, so layer height, infill, supports and colors are not kept. They stay in the original 3MF. Keep the 3MF if you want to reprint with the same settings later.</p></div></details>
+      <details><summary><span class="l">Q2</span>Can it convert an already sliced 3MF?</summary><div class="acc__body"><p>A file that contains only printer instructions (G-code) cannot be turned back into a model. Upload a 3MF that contains the model, such as a project saved from your slicer. Such files usually end in .gcode.3mf.</p></div></details>
+      <details><summary><span class="l">Q3</span>The STL is much bigger than the 3MF. Is that normal?</summary><div class="acc__body"><p>Yes. 3MF shares vertices and is compressed, while STL writes coordinates again for every triangle. Binary STL is the default; ASCII STL is another 4 to 5 times larger. If size is a concern when sending, choose ZIP under Compression.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+      <details><summary><span class="l">Q8</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
     </div>
   </div>
 </section>

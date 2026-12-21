@@ -73,50 +73,35 @@
     </ol>
   </div>
 </section>
-<section class="sec" id="compare">
+<section class="sec sec--soft" id="compare">
   <div class="wrap">
-    <h2 class="h2">PLY와 STL의 차이</h2>
-    <div class="tl__fmt"><table><thead><tr><th scope="col">항목</th><th scope="col">PLY</th><th scope="col">STL</th></tr></thead><tbody><tr><th scope="row">주로 쓰는 곳</th><td>3D 스캔 결과</td><td>3D프린터 · 슬라이서 표준</td></tr><tr><th scope="row">단위</th><td>기록 안 됨</td><td>기록 안 됨 (보통 mm로 읽음)</td></tr><tr><th scope="row">색 · 재질</th><td>점마다 색 가능</td><td>없음</td></tr><tr><th scope="row">여러 부품</th><td>한 덩어리</td><td>이진은 한 덩어리, 문자는 여러 개(solid) 가능</td></tr><tr><th scope="row">용량</th><td>중간</td><td>큼 (삼각형마다 꼭짓점을 따로 적음)</td></tr></tbody></table></div>
-    <h3 class="tl__h3">바꿀 때 알아 둘 점</h3>
-    <ul class="tl__notes"><li>PLY의 색 · 재질 · 텍스처는 STL로 옮겨지지 않습니다.</li><li>면이 없는 PLY(점 데이터만 든 스캔 결과)는 변환할 수 없습니다. 면을 만드는 작업이 필요하면 파일을 보내 주세요.</li><li>이진 STL이 기본입니다. 문자 STL이 필요하면 'STL (문자)'를 고르세요. 문자 STL은 용량이 4~5배 큽니다.</li></ul>
-  </div>
-</section>
-<section class="sec" id="formats">
-  <div class="wrap">
-    <h2 class="h2">지원 형식</h2>
-    <p class="lead">많이 쓰는 3D프린팅 · 웹 형식은 이 페이지에서 바로 바꿉니다. CAD · 게임 · 건축 · 스캔 형식은 파일을 보내 주시면 변환할 수 있는지 확인해 드립니다.</p>
-    <div class="tl__fmt">
-      <table>
-        <thead><tr><th scope="col">분류</th><th scope="col">형식</th><th scope="col">이 페이지에서</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">3D프린팅 · 메시</th><td>STL, OBJ, 3MF, PLY, OFF, AMF</td><td>바로 보기 · 바로 변환</td></tr>
-          <tr><th scope="row">웹 · AR</th><td>GLB, glTF</td><td>바로 보기 · 바로 변환 (glTF는 데이터가 파일 안에 든 것만)</td></tr>
-          <tr><th scope="row">CAD (STEP · IGES)</th><td>STEP, STP, IGES, IGS</td><td>바로 보기 · 바로 변환 (처음 열 때 약 7MB 해석 프로그램을 한 번 받습니다)</td></tr>
-          <tr><th scope="row">그 밖의 산업용 CAD</th><td>SAT, X_T, 3DM, DXF, DWG</td><td>파일을 보내 주시면 확인</td></tr>
-          <tr><th scope="row">CAD 원본</th><td>SLDPRT, SLDASM, IPT, IAM, F3D, FCSTD, PRT, PAR</td><td>파일을 보내 주시면 확인 (원본 프로그램에서 STEP · STL로 내보내는 것이 가장 정확합니다)</td></tr>
-          <tr><th scope="row">게임 · 애니메이션</th><td>FBX, DAE, ABC, USD, USDZ, BLEND, MAX, MA, MB, C4D</td><td>파일을 보내 주시면 확인</td></tr>
-          <tr><th scope="row">건축 · BIM</th><td>SKP, IFC, RVT, PLN, VWX</td><td>파일을 보내 주시면 확인</td></tr>
-          <tr><th scope="row">3D 스캔 · 점 데이터</th><td>E57, LAS, LAZ, PCD, XYZ, PTS</td><td>파일을 보내 주시면 확인 (점 데이터는 면을 만드는 작업이 필요합니다)</td></tr>
-          <tr><th scope="row">프린터 출력 파일</th><td>GCODE, BGCODE, 3MF(프로젝트), CTB, PHOTON, SL1</td><td>이미 특정 프린터용으로 잘린 파일이라 다른 형식으로 되돌릴 수 없습니다. 원본 모델을 보내 주세요.</td></tr>
-        </tbody>
-      </table>
-    </div>
+    <h2 class="h2">PLY와 STL, 무엇이 다른가요</h2>
+    <p class="lead">PLY는 3D 스캐너와 사진 측량(사진 여러 장으로 3D를 만드는 방법)이 결과를 저장할 때 많이 쓰는 형식입니다. 스캔한 물체를 복제해서 출력하려면 슬라이서가 읽는 STL로 바꿉니다. 스캔 결과에는 면이 있는 메시 PLY와 점만 있는 PLY가 모두 있으니, 어느 쪽인지 먼저 확인하는 것이 시작입니다.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">항목</th><th scope="col">PLY</th><th scope="col">STL</th></tr></thead>
+      <tbody><tr><th scope="row">담는 방식</th><td>꼭짓점과, 있으면 면. 점만 있는 파일도 흔함</td><td>삼각형 면만</td></tr><tr><th scope="row">색</th><td>꼭짓점마다 색(스캔한 겉면 색)</td><td>없음</td></tr><tr><th scope="row">단위</th><td>없음. 스캐너마다 mm 또는 m</td><td>없음, 보통 mm로 읽힘</td></tr><tr><th scope="row">그 밖의 값</th><td>법선 · 신뢰도 같은 값을 더 붙일 수 있음</td><td>면마다 방향 하나</td></tr><tr><th scope="row">주로 쓰는 곳</th><td>스캐너 프로그램, MeshLab, CloudCompare, 사진 측량 프로그램</td><td>슬라이서</td></tr><tr><th scope="row">파일 크기</th><td>점 · 면이 수백만 개면 수백 MB</td><td>삼각형 수만큼 커짐</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">예를 들면</h3>
+    <ul class="tl__notes"><li>휴대폰 스캔 앱으로 찍은 돌하르방 조각을 PLY로 내보냈다면, 열어서 가장 긴 변이 0.2 mm처럼 나오면 m 단위 파일이니 '원본 단위'를 m로 바꿔 200 mm로 맞춘 뒤 STL로 받습니다.</li><li>바닥이 뚫린 스캔은 열린 모서리가 많이 나오므로, 그대로 출력하지 말고 수리하거나 파일을 보내 상담을 받으세요.</li><li>스캐너 프로그램이 같은 스캔을 점 데이터 PLY와 메시 PLY 두 가지로 저장했다면 이름만으로는 구분이 어렵습니다. 이 페이지에 올려 열리는 쪽이 면이 있는 메시입니다.</li></ul>
+    <h3 class="tl__h3">이럴 때 바꿉니다</h3>
+    <ul class="tl__notes"><li>스캔한 부품 · 조형물을 복제 출력할 때</li><li>스캔 결과의 크기와 부피를 출력 전에 확인할 때</li><li>스캔 메시를 STL만 받는 출력 업체에 보낼 때</li><li>박물관 · 문화재 스캔 자료로 교육용 복제 모형을 만들 때</li><li>사진 측량 프로그램으로 만든 메시를 PLY로 받아 출력할 때</li><li>손 모양을 스캔해 꼭 맞는 맞춤 손잡이 같은 물건을 만들 때</li></ul>
+    <h3 class="tl__h3">바꾸기 전에 확인하세요</h3>
+    <ul class="tl__notes"><li>면이 없는 PLY(점 데이터만 든 스캔 결과)는 바꿀 수 없습니다. 먼저 면을 만드는 작업(메시 재구성)이 필요합니다.</li><li>스캔한 겉면 색은 STL에 담기지 않습니다.</li><li>스캔 메시는 바닥 · 가려진 곳에 구멍이 남기 쉽습니다. 열린 모서리 수를 확인하세요.</li><li>스캐너가 m 단위로 저장했다면 아주 작게 보입니다. 가장 긴 변을 보고 '원본 단위'를 m로 바꾸세요.</li><li>스캔 데이터에 책상 · 배경 같은 쓸모없는 조각이 함께 들어 있으면, 바꾸기 전에 스캔 프로그램에서 지우는 편이 깔끔합니다.</li><li>스캔은 표면이 거칠게 나오는 경우가 많아, 출력 뒤 사포질 같은 후가공이 필요할 수 있습니다.</li><li>문자(ASCII) PLY는 같은 스캔이라도 이진보다 몇 배 커서 여는 데 오래 걸릴 수 있습니다.</li></ul>
+    <p class="tl__small">다른 형식은 <a href="/3d-converter/#formats">지원 형식 전체 보기</a>에서 확인하세요.</p>
   </div>
 </section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
     <div class="acc">
-      <details open><summary><span class="l">Q1</span>PLY를 STL로 바꾸면 무엇이 달라지나요?</summary><div class="acc__body"><p>PLY의 색 · 재질 · 텍스처는 STL로 옮겨지지 않습니다. 면이 없는 PLY(점 데이터만 든 스캔 결과)는 변환할 수 없습니다. 면을 만드는 작업이 필요하면 파일을 보내 주세요. 이진 STL이 기본입니다. 문자 STL이 필요하면 'STL (문자)'를 고르세요. 문자 STL은 용량이 4~5배 큽니다.</p></div></details>
-      <details><summary><span class="l">Q2</span>3D 파일 용량이 너무 커서 메일 · 카톡으로 못 보내요.</summary><div class="acc__body"><p>'분할'에서 10 · 25 · 50 · 100 MB를 고르면 3D 파일을 ZIP으로 압축한 뒤 정한 크기로 나눠(분할 압축) 내려받습니다. 받는 사람은 반디집 · 7-Zip으로 첫 조각(.001)을 열면 됩니다. STL을 3MF로 바꾸기만 해도 용량이 보통 크게 줄어듭니다.</p></div></details>
-      <details><summary><span class="l">Q3</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 변환과 미리보기는 모두 지금 쓰시는 브라우저 안에서 처리되고, 파일은 어디에도 전송되지 않습니다. 회사 도면처럼 밖으로 내보내기 어려운 파일도 안심하고 쓰실 수 있습니다.</p></div></details>
-      <details><summary><span class="l">Q4</span>파일 하나에 부품이 여러 개 들어 있으면 어떻게 되나요?</summary><div class="acc__body"><p>3MF의 여러 물체, OBJ의 물체 · 그룹(o · g), GLB · glTF의 노드, 문자 STL의 여러 solid를 부품으로 나눠 목록에 보여 줍니다. 부품마다 색이 다르고, 체크를 끄면 화면과 내려받기에서 빠집니다. 내려받을 때는 한 파일에 모두 담거나 부품마다 따로 받을 수 있습니다. 한 덩어리로 저장된 STL 안에 떨어진 조각이 여럿이면 '떨어진 조각으로 나누기' 단추가 나타납니다.</p></div></details>
+      <details open><summary><span class="l">Q1</span>점 데이터 PLY를 STL로 바꿀 수 있나요?</summary><div class="acc__body"><p>이 페이지에서는 바로 안 됩니다. STL은 면으로 이뤄져야 하는데 점만 있는 PLY에는 면이 없기 때문입니다. MeshLab 같은 프로그램으로 면을 만들거나, 파일을 보내 주시면 면 만들기 작업이 가능한지 확인해 드립니다. 스캔 앱 대부분은 면을 만든 결과(메시)도 PLY나 OBJ로 내보내는 메뉴가 따로 있습니다.</p></div></details>
+      <details><summary><span class="l">Q2</span>스캔한 색 그대로 컬러 출력할 수 있나요?</summary><div class="acc__body"><p>STL은 색을 담지 못합니다. 색까지 살린 출력을 원하시면 원본 PLY를 그대로 견적 문의에 보내 주세요. 단색 출력 뒤 손으로 칠하는 방법도 있습니다.</p></div></details>
+      <details><summary><span class="l">Q3</span>스캔 메시의 면이 너무 많아 무거워요.</summary><div class="acc__body"><p>스캔 결과는 면이 수백만 개인 경우가 많습니다. 출력 장비가 표현하는 것보다 촘촘한 부분은 MeshLab의 단순화 기능 등으로 줄여도 되는 경우가 많습니다. 크기는 분할 · 압축으로 보낼 수도 있습니다. 면을 너무 많이 줄이면 표면 무늬가 뭉개지니 조금씩 줄이며 확인하세요.</p></div></details>
+      <details><summary><span class="l">Q4</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 변환과 미리보기는 모두 지금 쓰시는 브라우저 안에서 처리되고, 파일은 어디에도 전송되지 않습니다. 회사 도면처럼 밖으로 내보내기 어려운 파일도 안심하고 쓰실 수 있습니다.</p></div></details>
       <details><summary><span class="l">Q5</span>무료인가요? 용량 제한이 있나요?</summary><div class="acc__body"><p>회원가입 · 결제 없이 횟수 제한 없이 무료입니다. 용량 제한은 따로 없지만, 브라우저 메모리 안에서 처리하므로 수백 MB를 넘는 파일은 컴퓨터 사양에 따라 느리거나 멈출 수 있습니다.</p></div></details>
-      <details><summary><span class="l">Q6</span>변환하면 색이나 재질도 옮겨지나요?</summary><div class="acc__body"><p>아니요. 이 도구는 형상(모양)만 옮깁니다. 색 · 재질 · 텍스처는 빠집니다. 3D프린팅에는 형상만 있으면 충분합니다.</p></div></details>
-      <details><summary><span class="l">Q7</span>'열린 모서리'가 있다고 나오면 어떻게 하나요?</summary><div class="acc__body"><p>모델에 구멍이 있거나 면이 맞물리지 않은 곳이 있다는 뜻입니다. 이대로는 출력이 잘못될 수 있습니다. 파일을 보내 주시면 수정해서 출력해 드립니다.</p></div></details>
-      <details><summary><span class="l">Q8</span>분할 파일은 어떻게 합치나요?</summary><div class="acc__body"><p>같은 폴더에 모든 조각(.001, .002 …)을 둔 뒤, 반디집이나 7-Zip 에서 첫 조각(.001)을 열고 압축을 풀면 원래 파일이 나옵니다.</p></div></details>
-      <details><summary><span class="l">Q9</span>STEP · SolidWorks · Fusion 360 파일도 되나요?</summary><div class="acc__body"><p>STEP(STP) · IGES(IGS) 는 이 페이지에서 바로 열고 STL · 3MF · OBJ로 바꿀 수 있습니다. SolidWorks(SLDPRT) · Fusion 360(F3D) 같은 프로그램 원본은 열리지 않으니, 그 프로그램의 '내보내기'에서 STEP 이나 3MF로 저장해 올려 주세요. 파일을 보내 주시면 변환과 출력을 함께 도와드립니다.</p></div></details>
-      <details><summary><span class="l">Q10</span>변환한 파일을 실제로 출력할 수 있나요?</summary><div class="acc__body"><p>네. 유어팀이 출력 전에 모델 파일의 문제점(구멍, 얇은 벽, 받침이 필요한 곳 등)을 검토해 피드백을 드리고, FDM · SLA 장비 62대로 출력해 드립니다. 견적은 실제로 쓰인 재료 무게로 산정하고, 보통 3~7일 안에 출고합니다. 변환기에서 연 모델의 크기와 부피는 견적 문의서에 자동으로 채워집니다.</p></div></details>
+      <details><summary><span class="l">Q6</span>'열린 모서리'가 있다고 나오면 어떻게 하나요?</summary><div class="acc__body"><p>모델에 구멍이 있거나 면이 맞물리지 않은 곳이 있다는 뜻입니다. 이대로는 출력이 잘못될 수 있습니다. 파일을 보내 주시면 수정해서 출력해 드립니다.</p></div></details>
+      <details><summary><span class="l">Q7</span>분할 파일은 어떻게 합치나요?</summary><div class="acc__body"><p>같은 폴더에 모든 조각(.001, .002 …)을 둔 뒤, 반디집이나 7-Zip 에서 첫 조각(.001)을 열고 압축을 풀면 원래 파일이 나옵니다.</p></div></details>
+      <details><summary><span class="l">Q8</span>변환한 파일을 실제로 출력할 수 있나요?</summary><div class="acc__body"><p>네. 유어팀이 출력 전에 모델 파일의 문제점(구멍, 얇은 벽, 받침이 필요한 곳 등)을 검토해 피드백을 드리고, FDM · SLA 장비 62대로 출력해 드립니다. 견적은 실제로 쓰인 재료 무게로 산정하고, 보통 3~7일 안에 출고합니다. 변환기에서 연 모델의 크기와 부피는 견적 문의서에 자동으로 채워집니다.</p></div></details>
     </div>
   </div>
 </section>

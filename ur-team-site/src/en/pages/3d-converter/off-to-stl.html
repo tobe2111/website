@@ -66,18 +66,35 @@
     <ol class="tl__steps"><li>Drop your OFF file in the box above.</li><li>Check that “Convert to” is STL.</li><li>Click “Convert and download”. Large files can be zipped or split.</li></ol>
   </div>
 </section>
+<section class="sec sec--soft" id="compare">
+  <div class="wrap">
+    <h2 class="h2">OFF vs STL: what is the difference?</h2>
+    <p class="lead">OFF (Object File Format) is a very simple text format that lists only vertices and faces. It is used mainly in computer graphics and geometry research and in public shape datasets. To hold a research model in your hand, convert it to STL, which slicers read.</p>
+    <div class="tl__fmt"><table>
+      <thead><tr><th scope="col">Aspect</th><th scope="col">OFF</th><th scope="col">STL</th></tr></thead>
+      <tbody><tr><th scope="row">How shape is stored</th><td>An OFF header, vertex and face counts, coordinates, face list</td><td>A list of triangles</td></tr><tr><th scope="row">Face shapes</th><td>Triangles, quads and other polygons</td><td>Triangles only</td></tr><tr><th scope="row">Color</th><td>Vertex or face colors in variants such as COFF</td><td>None</td></tr><tr><th scope="row">Units</th><td>None</td><td>None; usually read as mm</td></tr><tr><th scope="row">Typical software</th><td>Geomview, research datasets (ModelNet, Princeton Shape Benchmark), geometry libraries</td><td>Slicers</td></tr></tbody>
+    </table></div>
+    <h3 class="tl__h3">An example</h3>
+    <ul class="tl__notes"><li>Chair models from ModelNet (named like chair_0001.off) use different scale conventions, so they may not open at the size you expect. Enter a value such as 80 under Longest side (mm) and download the STL.</li><li>To show the output mesh (OFF) from a geometry processing assignment as a physical object at your presentation, convert it to STL, check the open edges and print.</li></ul>
+    <h3 class="tl__h3">When to convert</h3>
+    <ul class="tl__notes"><li>You want a physical print of a model from a research dataset.</li><li>You want to print the output of a geometry processing program.</li><li>You need a physical model for a paper or presentation.</li></ul>
+    <h3 class="tl__h3">Check before you convert</h3>
+    <ul class="tl__notes"><li>OFF has no unit, and research data is sometimes normalized to a size around 1, so it can look tiny. Enter the size you want under Longest side (mm).</li><li>Research data can include open meshes or flipped faces. Check the open-edge count.</li><li>COFF colors are not stored in STL.</li></ul>
+    <p class="tl__small">For other formats, see <a href="/en/3d-converter/#all">all converters</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details><summary><span class="l">Q1</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
-      <details><summary><span class="l">Q2</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q3</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
-      <details><summary><span class="l">Q4</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
-      <details><summary><span class="l">Q5</span>Are colors and materials kept when converting?</summary><div class="acc__body"><p>No. The converter carries over the shape (geometry) only; colors, materials and textures are dropped. For 3D printing, the shape is all you need.</p></div></details>
-      <details><summary><span class="l">Q6</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
-      <details><summary><span class="l">Q7</span>How do I convert OFF to STL?</summary><div class="acc__body"><p>Drop the .off file on this page, check it in the viewer, make sure Convert to is STL and press Convert and download. It is free and runs in your browser; nothing is uploaded.</p></div></details>
-      <details><summary><span class="l">Q8</span>What changes when converting OFF to STL?</summary><div class="acc__body"><p>OFF is a simple mesh format used in research and geometry software. The shape converts as it is.</p></div></details>
+      <details open><summary><span class="l">Q1</span>Where do OFF files come from?</summary><div class="acc__body"><p>Research tools such as Geomview, MeshLab and geometry processing libraries save OFF. Many public 3D shape datasets are distributed as OFF too.</p></div></details>
+      <details><summary><span class="l">Q2</span>The STL comes out far too small.</summary><div class="acc__body"><p>OFF has no unit, so the numbers are read as millimeters. Data scaled to around 1 becomes about 1 mm. Set the print size with Scale (%) or Longest side (mm).</p></div></details>
+      <details><summary><span class="l">Q3</span>Does it handle OFF files with quad faces?</summary><div class="acc__body"><p>Yes. STL only stores triangles, so quads and larger polygons are split into triangles.</p></div></details>
+      <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
+      <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q7</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Quotes are based on the weight of material used.</p></div></details>
+      <details><summary><span class="l">Q8</span>My 3D file is too big to email. What can I do?</summary><div class="acc__body"><p>Pick 10, 25, 50 or 100 MB parts in the split option and the file is zipped and split into parts of that size. The recipient opens the first part (.001) in 7-Zip or Bandizip. Converting STL to 3MF alone usually makes the file much smaller.</p></div></details>
     </div>
   </div>
 </section>
