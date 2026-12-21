@@ -201,4 +201,4 @@ body.ax { background:#fff; }
   .hslide__v { display:none; }  /* 휴대폰은 데이터를 아끼려고 사진만 */
   .axfilm video { height:56vh; }
 }
-@media (prefers-reduced-motion: reduce) { .hslide__v, .axfilm video { display:none; } .axfilm { background:#000 url(/assets/shop/video/adeuk-day.webp) center/cover; min-height:60vh; } }
+@media (prefers-reduced-motion: reduce) { .hslide__v, .axfilm video { display:none; } .axfilm { background:#000 url(/assets/shop/video/trex-orbit.webp) center/cover; min-height:60vh; } }
