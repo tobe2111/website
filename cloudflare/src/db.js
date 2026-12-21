@@ -2044,15 +2044,15 @@ export async function stats(db, aid) {
   return r;
 }
 export async function platformStats(db) {
-  const one = async (sql) => (await first(db, sql)).n;
-  return {
-    associations: await one("SELECT COUNT(*) AS n FROM associations"),
-    activeAssociations: await one("SELECT COUNT(*) AS n FROM associations WHERE active=1"),
-    businesses: await one("SELECT COUNT(*) AS n FROM businesses WHERE status='approved'"),
-    users: await one("SELECT COUNT(*) AS n FROM users"),
-    media: await one("SELECT COUNT(*) AS n FROM media"),
-    storage: (await first(db, "SELECT COALESCE(SUM(size),0) AS n FROM media")).n,
-  };
+  // 한 문장으로 센다(예전엔 여섯 번 차례로 물었다)
+  const r = await first(db, `SELECT
+    (SELECT COUNT(*) FROM associations) AS associations,
+    (SELECT COUNT(*) FROM associations WHERE active=1) AS activeAssociations,
+    (SELECT COUNT(*) FROM businesses WHERE status='approved') AS businesses,
+    (SELECT COUNT(*) FROM users) AS users,
+    (SELECT COUNT(*) FROM media) AS media,
+    (SELECT COALESCE(SUM(size),0) FROM media) AS storage`);
+  return { associations: r.associations, activeAssociations: r.activeAssociations, businesses: r.businesses, users: r.users, media: r.media, storage: r.storage };
 }
 // 상인회별 '데모 채우기' 마지막 실행 시각.
 // 데모를 채우면 그 상인회의 감사 로그가 비워지고 '데모콘텐츠' 기록이 한 건 남으므로,
