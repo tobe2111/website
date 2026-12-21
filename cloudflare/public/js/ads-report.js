@@ -602,10 +602,12 @@
         '<span class="ads-gauge-me" style="left:' + at.toFixed(1) + '%"></span></div><div class="ads-gauge-l"><span>0%</span><span>' + pct(max) + "</span></div>" +
         '<p class="ads-gauge-big"><b>' + pct(roas) + "</b><span>" + (gap >= 0 ? beName + "보다 <em class=\"ads-up\">" + gap + "%p 위</em>" : beName + "까지 <em class=\"ads-warn\">" + (-gap) + "%p</em> 남음") + "</span></p></div>";
     })() : planTotal > 0 ? '<div class="ads-gauge ads-gauge-sum"><div class="ads-gauge-t"><span>할 일을 모두 하면</span></div><p class="ads-gauge-big"><b>+' + esc(man(planTotal * 30)) + "</b><span>한 달 효과 (어림)</span></p></div>" : "";
+    var heroTag = data.demo ? "h2" : "h1";
     var hero = panel('<div class="ads-hero2"><div class="ads-hero2-main"><p class="ads-hero2-eye"><b>' + esc(NAME) + "</b> 님 · 네이버 광고 · " + esc(String(p.since || "").slice(5).replace("-", "/")) + " – " + esc(String(p.until || "").slice(5).replace("-", "/")) + " (" + esc(days) + "일)" +
       (R.convBasis && R.convBasis.name ? ' · <span class="ads-tag">' + esc(R.convBasis.name) + " 기준</span>" : "") + "</p>" +
       (vtxt ? '<span class="ads-verdict is-' + { "좋음": "ok", "주의": "warn", "위험": "bad" }[vk] + '"><i></i>' + esc(vtxt) + "</span>" : "") +
-      '<h1 class="ads-hero2-h">' + esc(line1) + (line2 ? "<br>" + line2 : "") + "</h1>" + (lead2 ? '<p class="ads-hero2-sub">' + esc(lead2) + "</p>" : "") +
+      // 예시 화면은 맨 위 '매일 아침 이런 리포트를 받습니다' 가 이 쪽의 제목(h1)이라, 결론 줄은 그 아래 제목(h2)으로 둔다
+      "<" + heroTag + ' class="ads-hero2-h">' + esc(line1) + (line2 ? "<br>" + line2 : "") + "</" + heroTag + ">" + (lead2 ? '<p class="ads-hero2-sub">' + esc(lead2) + "</p>" : "") +
       '<p class="ads-hero2-meta">' + (BL && NOMARGIN ? "이전 성과 기준 (시작 전 ROAS " + esc(Math.round(n(BL.roas))) + "%)" : NOMARGIN ? "마진율 입력 전" : "마진 " + esc(st.margin != null ? st.margin : "-") + "% 기준") + (Number(st.refund) > 0 ? " · 반품·취소 " + esc(st.refund) + "% 반영" : "") +
       " · 업데이트 " + esc(String(R.generatedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>" + gauge + "</div>", "ads-heropanel");
     // 휴대폰에서 화면이 길어 원하는 칸까지 한참 내려야 함: 맨 위에 '바로 가기' 줄 (있는 칸만)

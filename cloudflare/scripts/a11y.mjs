@@ -165,6 +165,27 @@ await grab(`/t/market/admin/polls/${linkPoll.id}/links`, "market-vlinks.html", m
   await grab(`/t/market/vote/g/${encodeURIComponent(tk)}`, "market-vote-roster.html");
 }
 
+// 광고 AI: 운영사 콘솔과 고객이 링크로 여는 광고 리포트. 고객은 대부분 휴대폰으로 연다.
+{
+  const A = await import("../src/ads.js");
+  const { DEMO_REPORT } = await import("../src/adsDemo.js");
+  await A.syncClients(env.DB, [{ id: "1234567", name: "하나치과" }, { id: "7654321", name: "둘꽃집" }]);
+  const now = new Date().toISOString();
+  for (const id of ["1234567", "7654321"])
+    await env.DB.prepare("INSERT INTO ads_reports (customer_id, json, updated_at) VALUES (?,?,?)").bind(id, JSON.stringify({ ...DEMO_REPORT, account: { ...(DEMO_REPORT.account || {}), demo: false } }), now).run();
+  await env.DB.prepare("UPDATE ads_clients SET enabled=1, last_at=?, last_cost=120000 WHERE customer_id='1234567'").bind(now).run();
+  const c = await A.getClient(env.DB, "1234567");
+  const superCookie = await loginAs("s@e.kr", "x1234567");
+  await grab("/super", "super-home.html", superCookie);
+  await grab("/super/ads", "super-ads.html", superCookie);
+  await grab("/super/channels", "super-channels.html", superCookie);
+  await grab("/super/gads", "super-gads.html", superCookie);
+  await grab("/super/meta", "super-meta.html", superCookie);
+  await grab("/super/powerlink", "super-powerlink.html", superCookie);
+  await grab(`/ads/r/${c.token}`, "ads-report.html");
+  await grab("/ads/demo", "ads-demo.html");
+}
+
 const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg" };
 const srv = http.createServer((req, res) => {
   const f = path.join(DIR, req.url.split("?")[0]);
@@ -324,6 +345,16 @@ const PAGES = [
   ["투표 링크 보내기", "market-vlinks.html", { width: 1280, height: 900 }],
   ["문자로 받은 투표 화면 (모바일)", "market-vote.html", { width: 390, height: 844, isMobile: true }],
   ["단톡방 링크 · 명부 대조 (모바일)", "market-vote-roster.html", { width: 390, height: 844, isMobile: true }],
+  ["운영사 콘솔 · 첫 화면", "super-home.html", { width: 1280, height: 900 }],
+  ["운영사 콘솔 · 네이버 광고", "super-ads.html", { width: 1280, height: 900 }],
+  ["운영사 콘솔 · 네이버 광고 (모바일)", "super-ads.html", { width: 390, height: 844, isMobile: true }],
+  ["운영사 콘솔 · 매체 한눈에", "super-channels.html", { width: 1280, height: 900 }],
+  ["운영사 콘솔 · 구글 광고", "super-gads.html", { width: 1280, height: 900 }],
+  ["운영사 콘솔 · 메타 광고", "super-meta.html", { width: 1280, height: 900 }],
+  ["운영사 콘솔 · 파워링크 광고주", "super-powerlink.html", { width: 1280, height: 900 }],
+  ["고객 광고 리포트 (모바일)", "ads-report.html", { width: 390, height: 844, isMobile: true }],
+  ["고객 광고 리포트", "ads-report.html", { width: 1280, height: 900 }],
+  ["광고 리포트 체험 (모바일)", "ads-demo.html", { width: 390, height: 844, isMobile: true }],
 ];
 let problems = 0;
 for (const [label, file, vp, hash] of PAGES) {
