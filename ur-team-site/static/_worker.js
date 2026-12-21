@@ -1790,8 +1790,9 @@ async function orderStatus(req, env) {
 async function listJson(kv, prefix, max) {
   const names = []; let cursor;
   do { const pg = await kv.list({ prefix, cursor }); for (const k of pg.keys) names.push(k.name); cursor = pg.list_complete ? null : pg.cursor; } while (cursor && names.length < 5000);
-  const out = [];
-  for (const k of names.sort().reverse().slice(0, max)) { try { const v = await kv.get(k, "json"); if (v) out.push({ id: k.slice(prefix.length), ...v }); } catch {} }
+  const out = [], ks = names.sort().reverse().slice(0, max); // 한 번에 25개씩 함께 읽는다 (12-21: 하나씩 기다리면 관리자 쇼핑몰 탭이 수 초 걸림)
+  for (let i = 0; i < ks.length; i += 25) { const vs = await Promise.all(ks.slice(i, i + 25).map((k) => kv.get(k, "json").catch(() => null)));
+    vs.forEach((v, j) => { if (v) out.push({ id: ks[i + j].slice(prefix.length), ...v }); }); }
   return out;
 }
 
