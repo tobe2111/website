@@ -1459,10 +1459,13 @@ export async function saveConsents(db, list) {
 // ---- 수집 건강 상태 (영구 운영: 조용히 멈추면 바로 보이게) ----
 // 키워드 · 열쇠 · 조회 오류를 한눈에. 문제가 있으면 운영사 콘솔 맨 위에 빨간 띠로 뜬다(2026-12-05 대표 "영구적이어야해").
 export async function collectionHealth(db, env) {
-  const kw = (await D.first(db, "SELECT COUNT(*) AS n FROM powerlink_keywords")).n | 0;
-  const a = await D.first(db, "SELECT COUNT(*) AS total, SUM(CASE WHEN biz_no<>'' THEN 1 ELSE 0 END) AS biz, SUM(CASE WHEN email<>'' THEN 1 ELSE 0 END) AS email, MAX(footer_at) AS last_footer FROM powerlink_ads");
-  let est = {}; try { est = JSON.parse((await D.getSetting(db, EMAIL_STATE)) || "{}"); } catch {}
-  const auto = await autoSettings(db);
+  // 서로 기다릴 필요 없는 네 가지를 한꺼번에 묻는다(DB 왕복 4번 → 1번)
+  const [kwRow, a, estRaw, auto] = await Promise.all([
+    D.first(db, "SELECT COUNT(*) AS n FROM powerlink_keywords"),
+    D.first(db, "SELECT COUNT(*) AS total, SUM(CASE WHEN biz_no<>'' THEN 1 ELSE 0 END) AS biz, SUM(CASE WHEN email<>'' THEN 1 ELSE 0 END) AS email, MAX(footer_at) AS last_footer FROM powerlink_ads"),
+    D.getSetting(db, EMAIL_STATE), autoSettings(db)]);
+  const kw = (kwRow && kwRow.n) | 0;
+  let est = {}; try { est = JSON.parse(estRaw || "{}"); } catch {}
   const key = !!String((env && env.URDEAL_LOOKUP_KEY) || "").trim();
   const problems = [];
   if (kw === 0) problems.push({ level: "err", msg: "키워드가 없어 수집이 멈춰 있습니다. 자동 선정이 꺼져 있다면 켜세요." });

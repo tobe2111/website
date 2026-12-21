@@ -50,8 +50,13 @@ function filters(query) {
 export async function superPowerlink(ctx) {
   const { db, query, csrf } = ctx;
   const f = filters(query);
-  const [kws, rows, n, feedToken, sheetCfg, sheetState] = await Promise.all([P.listKeywords(db), P.listAds(db, { ...f, limit: 500 }), P.counts(db),
+  // 아래 판들(건강 띠 · 자동 선정 · 이메일 · 매체 · 추천)도 처음부터 함께 묻는다. 차례로 기다리면 DB 왕복이 그만큼 쌓인다.
+  const kwsP = P.listKeywords(db);
+  const panelsP = Promise.all([healthBanner(ctx), kwsP.then((k) => autoPanel(ctx, k)), emailPanel(ctx), mediaPanel(ctx), kwsP.then((k) => suggestPanel(ctx, k))]);
+  panelsP.catch(() => {});
+  const [kws, rows, n, feedToken, sheetCfg, sheetState] = await Promise.all([kwsP, P.listAds(db, { ...f, limit: 500 }), P.counts(db),
     D.getSetting(db, P.FEED_KEY), G.getConfig(ctx.env, db), G.getState(db)]);
+  const [pHealth, pAuto, pEmail, pMedia, pSuggest] = await panelsP;
   const hid = `<input type="hidden" name="_csrf" value="${esc(csrf)}" />`;
 
   const failedN = kws.filter((k) => k.last_error).length;
@@ -123,12 +128,12 @@ export async function superPowerlink(ctx) {
       <div class="kpi"><span class="kpi-k">오늘 처음 본 곳</span><b class="kpi-v">${n.fresh}</b><span class="kpi-u">곳</span></div>
       <div class="kpi"><span class="kpi-k">키워드</span><b class="kpi-v">${kws.length}</b><span class="kpi-u">개</span></div>
     </div></div>
-    ${await healthBanner(ctx)}
+    ${pHealth}
     ${kwPanel}
-    ${await autoPanel(ctx, kws)}
-    ${await emailPanel(ctx)}
-    ${await mediaPanel(ctx)}
-    ${await suggestPanel(ctx, kws)}
+    ${pAuto}
+    ${pEmail}
+    ${pMedia}
+    ${pSuggest}
     ${sheetPanel(ctx, feedToken, sheetCfg, sheetState)}
     <section class="panel"><h2 class="panel-title">광고주 <small>${rows.length}곳</small></h2>
       ${filterForm}
@@ -145,11 +150,11 @@ export async function superPowerlink(ctx) {
 
 // 영구 운영, 수집이 조용히 멈추면 맨 위에 바로 보이게(2026-12-05 대표 "영구적이어야해")
 async function healthBanner(ctx) {
-  const h = await P.collectionHealth(ctx.db, ctx.env);
   // 5분 크론 자기 점검(powerlinkHealth.js)이 잡은 것 중 위와 겹치지 않는 것, 네이버 차단·화면 변경·하단/시트 멈춤 등
-  const { healthState } = await import("./powerlinkHealth.js");
+  const [h, hs] = await Promise.all([P.collectionHealth(ctx.db, ctx.env),
+    import("./powerlinkHealth.js").then((m) => m.healthState(ctx.db))]);
   const seen = new Set(["no_keywords", "email_error", "auto_failed"]);
-  for (const p of (await healthState(ctx.db)).problems || []) if (!seen.has(p.code)) h.problems.push({ level: "err", msg: p.msg });
+  for (const p of hs.problems || []) if (!seen.has(p.code)) h.problems.push({ level: "err", msg: p.msg });
   const c = h.counts;
   const line = `광고주 ${c.total.toLocaleString()}곳 · 사업자번호 ${c.biz.toLocaleString()}곳 · 이메일 ${c.email.toLocaleString()}곳 · 키워드 ${c.keywords}개`;
   if (!h.problems.length) return `<div class="flash flash-ok" style="margin:0 0 12px">정상 작동 중, ${line}. 데이터는 매주 자동 백업되고, 멈추면 알림 문자 · 메일로 알려 드립니다(챗봇 상담함 설정의 알림 번호 · 메일).</div>`;
@@ -247,8 +252,9 @@ async function runAuto(env, head) {
 // ---- 이메일 붙이기 (확인용) ----
 async function emailPanel(ctx) {
   const { db, env, csrf } = ctx;
-  let st = {}; try { st = JSON.parse((await D.getSetting(db, P.EMAIL_STATE)) || "{}"); } catch {}
-  const n = await D.first(db, "SELECT SUM(CASE WHEN email != '' THEN 1 ELSE 0 END) AS has, SUM(CASE WHEN biz_no != '' THEN 1 ELSE 0 END) AS biz FROM powerlink_ads");
+  const [stRaw, n] = await Promise.all([D.getSetting(db, P.EMAIL_STATE),
+    D.first(db, "SELECT SUM(CASE WHEN email != '' THEN 1 ELSE 0 END) AS has, SUM(CASE WHEN biz_no != '' THEN 1 ELSE 0 END) AS biz FROM powerlink_ads")]);
+  let st = {}; try { st = JSON.parse(stRaw || "{}"); } catch {}
   const ready = !!String(env.URDEAL_LOOKUP_KEY || "").trim();
   return `<section class="panel" id="email"><h2 class="panel-title">이메일 붙이기 <span class="badge badge-wait">${esc(P.EMAIL_WARN)}</span></h2>
     <p>홈페이지 하단에서 읽은 사업자등록번호로, 유어딜이 가진 <b>공공 기록(통신판매업 신고 등)</b>의 이메일을 수시로(5분마다) 붙입니다.
@@ -285,9 +291,9 @@ async function footerModeBlock(ctx) {
 // 매체별 수집, 네이버(기본) 외에 카카오(다음)를 따로 켠다. 다음 광고 구조는 라이브에서 확인하므로 진단을 함께 보여준다.
 async function mediaPanel(ctx) {
   const { db, csrf } = ctx;
-  const on = await P.daumEnabled(db);
-  let diag = {}; try { diag = JSON.parse((await D.getSetting(db, P.DAUM_DIAG_KEY)) || "{}"); } catch {}
-  const n = await D.first(db, "SELECT COUNT(*) AS c FROM powerlink_ads WHERE ad_types LIKE '%다음%'");
+  const [on, diagRaw, n] = await Promise.all([P.daumEnabled(db), D.getSetting(db, P.DAUM_DIAG_KEY),
+    D.first(db, "SELECT COUNT(*) AS c FROM powerlink_ads WHERE ad_types LIKE '%다음%'")]);
+  let diag = {}; try { diag = JSON.parse(diagRaw || "{}"); } catch {}
   return `<section class="panel" id="media"><h2 class="panel-title">매체별 수집, 카카오(다음) ${on ? '<span class="badge badge-ok">켜짐</span>' : '<span class="badge badge-wait">꺼짐</span>'}</h2>
     <p>네이버(파워링크 · 쇼핑)는 늘 모읍니다. 카카오(다음) 검색광고는 <b>네이버와 따로</b> 모읍니다, 광고 종류 '다음'으로 쌓입니다.</p>
     <p class="panel-hint">기본 꺼짐입니다, 네이버를 우선합니다(2026-12-06). 켜면 키워드마다 다음도 함께 읽습니다. 돌 때마다 아래 '진단'에 읽은 광고 수와 화면 조각을 남깁니다. 숫자가 0이면 다음 광고 화면 구조가 바뀐 것이니 그 조각을 보고 맞춥니다. 카카오(다음) 광고주 ${(n && n.c | 0).toLocaleString()}곳.</p>

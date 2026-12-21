@@ -438,17 +438,24 @@ export async function aiScorecard(db, client, today = kstToday()) {
   const days = dayNum(afterEnd) - dayNum(on) + 1;
   if (days < SCORE_MIN_DAYS) return { pending: true, days: Math.max(0, days) };
   const bS = shiftDay(on, -days), bE = shiftDay(on, -1);           // 같은 길이로 맞춤
-  const mine = [await windowStats(db, client.customer_id, bS, bE), await windowStats(db, client.customer_id, on, afterEnd)];
+  const mine = await Promise.all([windowStats(db, client.customer_id, bS, bE), windowStats(db, client.customer_id, on, afterEnd)]);
   if (!mine[0] || !mine[1] || mine[0].n < days * 0.8 || mine[1].n < days * 0.8) return { pending: true, days, reason: "비교할 자료가 모자람" };
   // 매출을 모르는 계정(전환 추적 없음 · 금액 없음): '이익' = −광고비 라 줄이기만 해도 좋아 보임 → 이익으로 채점하지 않고
   // 광고비 · 클릭 · 전환을 그대로 보여 줌. 전환이 충분히 잡히면 확실히 줄었는지(우연 아닌지) 봄
   if (!(mine[0].sales > 0) && !(mine[1].sales > 0)) return { days, before: mine[0], after: mine[1], basis: "activity", warn: convDropped(mine[0].conv, mine[1].conv) };
   const change = (a, b) => (Math.abs(a.profit) > 0 ? (b.profit - a.profit) / Math.abs(a.profit) : null);
   const my = change(mine[0], mine[1]);
+  // 비교 고객 전부의 앞 · 뒤 기간을 한 번에 센다. 예전에는 고객마다 2번씩 차례로 물어, 고객이 많으면 콘솔이 그만큼 느려졌다.
   const peers = [];
-  for (const p of await D.all(db, "SELECT customer_id FROM ads_clients WHERE autopilot=0 AND managed=1 AND customer_id!=?", client.customer_id).catch(() => [])) {
-    const a = await windowStats(db, p.customer_id, bS, bE), b = await windowStats(db, p.customer_id, on, afterEnd);
-    if (a && b && a.n >= days * 0.8 && b.n >= days * 0.8 && a.profit > 0) peers.push(change(a, b));
+  const peerRows = await D.all(db, `SELECT h.customer_id,
+      SUM(CASE WHEN h.date<=? THEN 1 ELSE 0 END) AS n0, SUM(CASE WHEN h.date<=? THEN h.profit ELSE 0 END) AS p0,
+      SUM(CASE WHEN h.date>=? THEN 1 ELSE 0 END) AS n1, SUM(CASE WHEN h.date>=? THEN h.profit ELSE 0 END) AS p1
+    FROM ads_history h JOIN ads_clients c ON c.customer_id=h.customer_id
+    WHERE c.autopilot=0 AND c.managed=1 AND c.customer_id!=? AND ((h.date>=? AND h.date<=?) OR (h.date>=? AND h.date<=?))
+    GROUP BY h.customer_id`, bE, bE, on, on, client.customer_id, bS, bE, on, afterEnd).catch(() => []);
+  for (const r of peerRows) {
+    const a = { n: Number(r.n0) || 0, profit: Number(r.p0) || 0 }, b = { n: Number(r.n1) || 0, profit: Number(r.p1) || 0 };
+    if (a.n && b.n && a.n >= days * 0.8 && b.n >= days * 0.8 && a.profit > 0) peers.push(change(a, b));
   }
   const peer = peers.length >= 3 ? median(peers) : null;
   return { days, before: mine[0], after: mine[1], change: my, peer, peers: peers.length, adjusted: my != null && peer != null ? my - peer : null };
@@ -1190,12 +1197,14 @@ export async function undoSuggestions(db, now = Date.now()) {
   const by = new Map();
   for (const r of rows) by.set(r.customer_id, [...(by.get(r.customer_id) || []), r]);
   const out = new Map();
-  for (const [cid, list] of by) {
-    const report = await getReport(db, cid).catch(() => null);
-    if (!report) continue;
+  // 고객별 리포트를 한꺼번에 읽는다(차례로 읽으면 고객 수만큼 기다림이 쌓인다)
+  const reps = await Promise.all([...by.keys()].map((cid) => getReport(db, cid).catch(() => null)));
+  [...by].forEach(([cid, list], i) => {
+    const report = reps[i];
+    if (!report) return;
     const n = actionsWithEffect(list, report, null).filter((a) => a.suggestUndo).length;
     if (n) out.set(cid, n);
-  }
+  });
   return out;
 }
 

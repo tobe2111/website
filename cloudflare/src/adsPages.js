@@ -1005,6 +1005,22 @@ export async function superAds(ctx, { issued = "" } = {}) {
     A.stuckTasks(db).catch(() => []),
     A.recentModeChanges(db).catch(() => []),
   ]);
+  // 아래에서 쓰는 읽기들을 지금 한꺼번에 시작한다. 차례로 기다리면 DB 왕복이 고객 수만큼 쌓였다(2026-12-21).
+  const early = (p) => { p.catch(() => {}); return p; };
+  const since14 = new Date(Date.now() + 9 * 3600000 - 13 * 86400000).toISOString().slice(0, 10);
+  const winsP = early(A.costWindows(db).catch(() => new Map()));
+  const trackP = early(D.all(db, "SELECT customer_id, type, src, COUNT(*) AS n FROM ads_track WHERE day>=? GROUP BY customer_id, type, src", since14).catch(() => []));
+  const orgIds = [...new Set(clients.map((c) => c.track_org).filter(Boolean))];
+  const orgP = early(Promise.all(orgIds.map((id) => D.getAssociationById(db, id).catch(() => null))));
+  const expP = early(Promise.all(clients.map((c) => A.getExperiment(db, c.customer_id).catch(() => null))));
+  const undosP = early(A.undoSuggestions(db).catch(() => new Map()));
+  const shadowP = early(A.shadowSummary(db).catch(() => ({ by: new Map(), all: null })));
+  const autoCl = clients.filter((x) => x.autopilot);
+  const scoreP = early(Promise.all(autoCl.map((c) => A.aiScorecard(db, c).catch(() => null))));
+  const autoOn = clients.filter((c) => A.isManaged(c) && c.autopilot);
+  const verifiedP = early(autoOn.length ? A.verifiedOf(db).catch(() => ({})) : Promise.resolve({}));
+  const pool = clients.filter((c) => c.last_at).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0)).slice(0, 10);
+  const poolP = early(Promise.all(pool.map((c) => A.getReport(db, c.customer_id).catch(() => null))));
   let agency = null;
   try { agency = agencyRaw ? JSON.parse(agencyRaw) : null; } catch {}
   let conn = null;
@@ -1019,11 +1035,10 @@ export async function superAds(ctx, { issued = "" } = {}) {
   let origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
   if (/\.workers\.dev$/i.test((ctx.url && ctx.url.hostname) || "")) origin = (await D.getSetting(db, "ads_public_origin").catch(() => "")) || origin;
   const on = clients.filter((c) => c.enabled);
-  const wins = await A.costWindows(db).catch(() => new Map());
+  const wins = await winsP;
   // 문의 추적, 최근 14일 광고 방문 · 문의 수 (고객마다 한 번에)
-  const since14 = new Date(Date.now() + 9 * 3600000 - 13 * 86400000).toISOString().slice(0, 10);
   const leadCounts = new Map();
-  for (const r of await D.all(db, "SELECT customer_id, type, src, COUNT(*) AS n FROM ads_track WHERE day>=? GROUP BY customer_id, type, src", since14).catch(() => [])) {
+  for (const r of await trackP) {
     const x = leadCounts.get(r.customer_id) || { visits: 0, adVisits: 0, leads: 0, adLeads: 0 };
     leadCounts.set(r.customer_id, x);
     if (r.type === "visit") { x.visits += r.n; if (r.src === "ad") x.adVisits += r.n; }
@@ -1057,15 +1072,14 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <input type="hidden" name="op" value="off" /><button class="btn btn-ghost btn-xs">추적 끄기</button></form>` : ""}
     </details>`;
   };
-  const orgIds = [...new Set(clients.map((c) => c.track_org).filter(Boolean))];
   const orgSlugs = new Map();
-  for (const id of orgIds) { const a = await D.getAssociationById(db, id).catch(() => null); if (a) orgSlugs.set(String(id), a.slug); }
+  (await orgP).forEach((a, i) => { if (a) orgSlugs.set(String(orgIds[i]), a.slug); });
   const exps = new Map();
-  for (const c of clients) { const e = await A.getExperiment(db, c.customer_id).catch(() => null); if (e) exps.set(c.customer_id, e); }
-  const undos = await A.undoSuggestions(db).catch(() => new Map());
-  const shadow = await A.shadowSummary(db).catch(() => ({ by: new Map(), all: null }));
+  (await expP).forEach((e, i) => { if (e) exps.set(clients[i].customer_id, e); });
+  const undos = await undosP;
+  const shadow = await shadowP;
   const scores = new Map();
-  for (const c of clients.filter((x) => x.autopilot)) { const s = await A.aiScorecard(db, c).catch(() => null); if (s) scores.set(c.customer_id, s); }
+  (await scoreP).forEach((sc, i) => { if (sc) scores.set(autoCl[i].customer_id, sc); });
   const risk = new Map(clients.map((c) => [c.customer_id, A.risksOf(c, wins.get(c.customer_id), Date.now(), undefined, undos.get(c.customer_id) || 0)]));
   const RCLS = { stale: "badge-no", loss: "badge-no", alerts: "badge-no", undo: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
   const riskBadges = (c) => risk.get(c.customer_id).map((r) => `<span class="badge ${RCLS[r.key] || "badge-muted"}"${r.why ? ` title="${esc(r.why.join(" · "))}"` : ""}>${esc(r.label)}</span>`).join(" ");
@@ -1074,9 +1088,8 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const kpi = (k, v, u = "") => `<div class="kpi"><span class="kpi-k">${esc(k)}</span><b class="kpi-v">${v}${u ? `<small class="ads-kpi-unit">${esc(u)}</small>` : ""}</b></div>`;
   const profit = sum("last_profit");
 
-  const autoOn = clients.filter((c) => A.isManaged(c) && c.autopilot);
   // 켜면 좋은데 꺼져 있는 것: 설정 안쪽에 묻혀 며칠씩 그대로 남던 일 (투모로우 12-07~12 확장 운영 꺼짐 · 제외 키워드 잠김)
-  const verified = autoOn.length ? await A.verifiedOf(db).catch(() => ({})) : {};
+  const verified = await verifiedP;
   const plusOff = autoOn.filter((c) => !c.autopilot_plus);
   const autoTodo = [
     plusOff.length ? `<li><b>확장 운영이 꺼진 고객 ${plusOff.length}곳</b>: ${esc(plusOff.slice(0, 5).map((c) => c.name).join(", "))}${plusOff.length > 5 ? " 외" : ""}.
@@ -1107,10 +1120,10 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <button class="btn btn-primary btn-sm">한 번에 저장</button></div>
     </form></section>` : "";
   // 오늘 손볼 곳, 고객마다 가장 급한 한 가지(높은 경고 · 끌 키워드 · 예산 옮기기 · 올릴 키워드). 광고비 큰 순서로 10곳
-  const pool = clients.filter((c) => c.last_at).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0)).slice(0, 10);
   const todoRows = [];
-  for (const c of pool) {
-    const r = await A.getReport(db, c.customer_id).catch(() => null);
+  const poolReps = await poolP;
+  for (const [pi, c] of pool.entries()) {
+    const r = poolReps[pi];
     if (!r) continue;
     const its = (Array.isArray(r.items) ? r.items : []).filter((i) => i && Number(i.cost) > 0);
     const top = (v, k) => its.filter((i) => i.verdict === v).sort((x, y) => (Number(y[k]) || 0) - (Number(x[k]) || 0))[0];
