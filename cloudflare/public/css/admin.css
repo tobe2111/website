@@ -22,6 +22,19 @@ body.is-console[data-console="super"] .site-header .nav-out{border:0;padding:6px
 body.is-console[data-console="super"] .site-header .nav-out:hover{background:#222c45}
 body.is-console[data-console="super"] .site-header .nav-logout .btn{border:1px solid #34405e;color:#e8eefb;background:transparent;min-height:34px}
 body.is-console[data-console="super"] .site-header .nav-logout .btn:hover{background:#222c45}
+/* 폰에서 펼친 차림표: 머리글과 같은 남색으로. 흰 바탕에 머리글용 옅은 글씨가 그대로 남아
+   '랜딩페이지 · 내 계정 · 로그아웃'이 거의 안 보였다(대비 1.2~1.5:1, 2026-12-21). */
+@media (max-width:860px){
+  body[data-console="super"] .site-header .main-nav{background:#151c2e}
+  body[data-console="super"] .site-header .main-nav.open{border-bottom-color:#2a3552;box-shadow:0 20px 30px rgba(0,0,0,.25)}
+  body[data-console="super"] .site-header .main-nav a{border-color:#2a3552}
+  body[data-console="super"] .site-header .main-nav .nav-out,
+  body[data-console="super"] .site-header .main-nav .nav-logout .btn{min-height:44px;display:inline-flex;align-items:center}
+}
+/* 넓은 화면에서도 너무 낮던 것: 파워링크 거르기 줄 · 고객 설정의 체크 줄 */
+body[data-console="super"] .pill-row select,
+body[data-console="super"] .pill-row input[type=search]{min-height:32px}
+body[data-console="super"] .ads label.ads-check{min-height:28px;display:inline-flex;align-items:center}
 
 /* 바탕 · 머리말 */
 body[data-console="super"] .dash{background:var(--a-bg)}
@@ -174,3 +187,17 @@ body[data-console="super"] .panel .stat-card .stat-delta{display:inline-block;ma
 html.in-frame{--header-h:0px}
 html.in-frame body[data-console="super"] .site-header{display:none}
 html.in-frame body[data-console="super"] .dash.dash-shell{padding-top:0;margin-top:0}
+
+/* 손가락으로 누르는 칸 · 단추: 폰에서는 높이 44px 이상(26~38px 이라 옆 칸이 눌렸다). 콘솔 화면 전체에 한 번에.
+   파일 맨 끝에 둔다: 앞에서 넓은 화면용으로 준 낮은 높이(.btn-sm 34px · 체크 줄 28px)를 이겨야 해서. */
+@media (max-width:860px){
+  body[data-console="super"] main input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]),
+  body[data-console="super"] main select,
+  body[data-console="super"] main .btn,
+  body[data-console="super"] main .ads select,
+  body[data-console="super"] .console-main .btn-sm,
+  body[data-console="super"] .dash-head .btn-sm{min-height:44px}
+  body[data-console="super"] main label.ads-check,
+  body[data-console="super"] main label.check,
+  body[data-console="super"] main .ads label.ads-check{min-height:44px;display:inline-flex;align-items:center;gap:8px}
+}

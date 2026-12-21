@@ -6917,7 +6917,7 @@ export async function superConsole(ctx) {
     `<option value="${esc(m)}"${m === selMonth ? " selected" : ""}>${esc(m)}</option>`).join("");
   const settlementPanel = `<section class="panel" id="p-settle"><div class="panel-head">
       <h2 class="panel-title">월별 정산 · 마진 <span class="badge ${margin > 0 ? "badge-ok" : "badge-muted"}">${margin.toLocaleString()}원 (${marginPct}%)</span></h2>
-      <form method="get" action="/super" class="inline-form"><select name="m" data-autosubmit>${monthOpts}</select><button class="btn btn-xs btn-ghost">이동</button></form></div>
+      <form method="get" action="/super" class="inline-form"><select name="m" data-autosubmit aria-label="볼 달">${monthOpts}</select><button class="btn btn-xs btn-ghost">이동</button></form></div>
     <div class="stat-cards">
       <div class="stat-card left"><div class="stat-top"><span class="stat-label">발송</span></div><span class="stat-num">${sT.sent.toLocaleString()}</span><div class="stat-delta mut">건 (성공분만)</div></div>
       <div class="stat-card left"><div class="stat-top"><span class="stat-label">매출</span></div><span class="stat-num">${sT.rev.toLocaleString()}</span><div class="stat-delta mut">원 · 고객사 차감액</div></div>

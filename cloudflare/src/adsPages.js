@@ -933,7 +933,7 @@ function marginsBlock(c) {
   return `<details class="ads-diag ads-margins"><summary>상품별 마진율 <span class="badge ${names.length ? "badge-ok" : "badge-muted"}">${names.length}개</span></summary>
     <p class="ads-small ads-muted">마진 계산기에서 내려받은 CSV('상품명' · '마진율(%)' 열)를 고르면 이 브라우저가 읽어 넣습니다. 여기 없는 상품은 위의 기본 마진율로 계산합니다.</p>
     <form method="post" action="${act}" class="ads-row ads-margins-csv" data-margins-form>
-      <input type="hidden" name="op" value="csv" /><textarea name="csv" hidden></textarea>
+      <input type="hidden" name="op" value="csv" /><textarea name="csv" hidden aria-label="CSV 내용"></textarea>
       <label class="btn btn-ghost btn-xs ads-file">CSV 고르기<input type="file" accept=".csv,text/csv" data-margins-file aria-label="상품별 마진율 CSV" /></label>
       <label class="ads-check ads-small"><input type="checkbox" name="replace" value="1" /> 지금 목록을 지우고 이 파일로 바꾸기</label>
       <span class="ads-small" data-margins-msg role="status"></span></form>
