@@ -1401,7 +1401,7 @@ async function p3Instant(req, env, url) {
   if (krw > 2e7) return J({ ok: false, message: "금액이 커서 상담으로 진행해 주세요." });
   const id = new Date(now + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6), tag = quote ? "[견적서 요청]" : "[바로 결제]";
   const desc = (x) => `${x.item} · ${x.qty}개 · ${won0(x.krw)}원 (${x.kind === "jlc" ? "공장 생산, 서버 재계산" : "유어팀 직접 출력, 자동 견적"}${x.fast ? " · 빠른 제작" : ""})`;
-  const lead = { status: "new", at: now, notes: "", name, phone, email, funnel: quote ? "instant-quote" : "instant-pay", page: S("page", 120) || "/3d-printing/", ab: /^(open|gate)$/.test(S("ab", 5)) ? S("ab", 5) : undefined,
+  const lead = { status: "new", at: now, notes: "", name, phone, email, funnel: quote ? "instant-quote" : "instant-pay", page: S("page", 120) || "/3d-printing/", referrer: S("referrer", 280) || undefined, utm_source: S("utm_source", 80) || undefined, utm_medium: S("utm_medium", 80) || undefined, utm_campaign: S("utm_campaign", 80) || undefined, ab: /^(open|gate)$/.test(S("ab", 5)) ? S("ab", 5) : undefined,
     message: `${tag}${company ? ` ${company}` : ""}\n` + lines.map((x, k) => (lines.length > 1 ? `${k + 1}. ` : "") + desc(x)).join("\n") + (shipW ? `\n국내 택배비 ${won0(shipW)}원` : "") + (lines.length > 1 || shipW ? `\n합계 ${won0(krw)}원` : "") + (ask ? `\n\n[손님 질문]\n${ask}` : "") };
   if (ask) { lead.asks = [{ at: now, msg: ask }]; lead.askAt = now; } // 질문이 있으면 결제 독촉 문자를 보내지 않는다
   const jl = lines.filter((x) => x.kind === "jlc" && x.fid && x.mat); // 결제 뒤 JLC 주문을 만들 재료 (p3JlcOrder)
