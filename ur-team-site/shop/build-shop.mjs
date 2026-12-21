@@ -114,7 +114,7 @@ export function buildShop({ ROOT, DIST, site }) {
 <meta name="theme-color" content="${ax ? "#000000" : brand === "ondeung" ? "#f3ede2" : "#15130f"}"><link rel="icon" href="/favicon.ico">
 ${ax ? "" : `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Noto+Serif+KR:wght@400;600;700&display=swap">
-`}<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/assets/shop/shop.css?v=${cssV}">${ax ? `<link rel="stylesheet" href="/assets/shop/adeuk.css?v=${axCssV}">` : ""}${ax ? `<link rel="stylesheet" href="/assets/shop/ondeung.css?v=${oxCssV}">` : ""}
+`}<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/assets/shop/shop.css?v=${cssV}">${ax ? `<link rel="stylesheet" href="/assets/shop/adeuk.css?v=${axCssV}">` : ""}${ax ? `<link rel="stylesheet" href="/assets/shop/ondeung.css?v=${oxCssV}">` : ""}${ax ? `<link rel="stylesheet" href="/assets/shop/gallery.css?v=${ver("assets/shop/gallery.css")}">` : ""}
 ${head}<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph })}</script>${site.ga ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${site.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${site.ga}'${/\/(order|cart)\//.test(path) ? ",{page_location:location.origin+location.pathname}" : ""});</script>` : ""}
 </head><body class="t-${brand || "home"}${ax ? " ax" : ""}${ax && brand === "ondeung" ? " ox" : ""}">${ax ? axHeader(brand) : header(brand)}<main id="main">${body}</main>${ax ? axFooter(brand) : footer(brand)}<script src="/assets/shop/shop.js?v=${jsV}" defer></script>${ax ? `<script src="/assets/shop/adeuk.js?v=${axJsV}" defer></script>` : ""}</body></html>`;
     const out = join(DIST, path, "index.html");
@@ -160,9 +160,13 @@ ${head}<script type="application/ld+json">${JSON.stringify({ "@context": "https:
   const aCard = (p, i) => `<li class="axt" data-tags="${[aPair(p) ? "big" : "", eraOf(p)].filter(Boolean).join(" ")}"><a href="/shop${aUrl(p)}">
 <figure class="axt__pic"${p.photos[0].h > p.photos[0].w ? ` style="--bg:url(${p.photos[0].f}-640.webp)"` : ""}><img${tall(p.photos[0])} src="${p.photos[0].f}-640.webp" alt="${esc(p.name)} 화석 골격 키트" width="640" height="${Math.round((p.photos[0].h * 640) / p.photos[0].w)}" loading="${i < 3 ? "eager" : "lazy"}"></figure>
 <div class="axt__txt">${p.sci ? `<p class="axt__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}<h3>${esc(p.name)}${p.big && !aBase(p).pair ? " <small>140%</small>" : ""}</h3>
-${p.real ? `<p class="axt__real">${esc(p.real.kind ? p.real.kind.replace(/이에요$|예요$/, "") : `${p.real.when.replace(/^약 /, "")}, ${p.real.where}`)}</p>` : ""}<p class="axt__meta">${esc([sizeShort(p), p.parts && `부품 ${p.parts}개`].filter(Boolean).join(", "))}</p>${aPair(p) ? '<p class="axt__140">140% 큰 판도 있어요</p>' : ""}
+${p.real ? `<p class="axt__real">${esc(p.real.kind ? p.real.kind.replace(/이에요$|예요$/, "") : `${p.real.when.replace(/^약 /, "")}, ${p.real.where}`)}</p>` : ""}<p class="axt__meta">${esc([sizeShort(p), p.parts && `부품 ${p.parts}개`].filter(Boolean).join(", "))}</p>${aPair(p) ? '<p class="axt__140">140% 큰 판도 있어요</p>' : ""}${poseOf(p) && !poseSub(p) ? '<p class="axt__140">자세 2가지</p>' : ""}
 ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}></p>` : '<p class="axt__price axt__soon">준비 중</p>'}<span class="axt__go" aria-hidden="true">자세히 보기</span></div></a></li>`;
-  const aSorted = [...A].filter((p) => aBase(p) === p).sort((a, b) => (b.ready - a.ready) || (a.big - b.big) || a.name.localeCompare(b.name, "ko"));
+  // 같은 공룡 다른 자세는 목록에서 한 장으로 묶고, 상세에서 자세를 고른다 (2026-12-21 사장님)
+  const POSES = [[["t-rex", "걷는 자세"], ["t-rex-roaring", "포효하는 자세"]], [["brachiosaurus-quadruped", "서 있는 자세"], ["brachiosaurus-rearing", "앞발 든 자세"]]];
+  const poseOf = (p) => POSES.find((g) => g.some(([s]) => s === aBase(p).slug && A.some((x) => x.slug === s)));
+  const poseSub = (p) => { const g = poseOf(p); return !!g && g[0][0] !== aBase(p).slug && A.some((x) => x.slug === g[0][0]); };
+  const aSorted = [...A].filter((p) => aBase(p) === p && !poseSub(p)).sort((a, b) => (b.ready - a.ready) || (a.big - b.big) || a.name.localeCompare(b.name, "ko"));
   // 크기 막대: 휴대폰(147 mm) 옆에 키트 길이를 같은 비율로
   const sized = aSorted.filter((p) => p.dims && p.dims[0]).sort((a, b) => b.dims[0] - a.dims[0]), maxL = Math.max(...sized.map((p) => p.dims[0]));
   const bar = (n, mm, cls, href) => `<li class="${cls || ""}"><span class="axb__n">${href ? `<a href="${href}">${esc(n)}</a>` : esc(n)}</span><span class="axb__bar"><i style="--w:${((mm / maxL) * 100).toFixed(1)}%"></i></span><span class="axb__v">${mm >= 1000 ? (mm / 10).toFixed(0) + " cm" : mm < 200 ? Math.round(mm) + " mm" : cm(mm)}</span></li>`;
@@ -323,6 +327,7 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
 <div class="axbox"><h2>상자 안에 든 것</h2><ul>${box.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>뼈는 레진으로, 받침판은 검정 PLA 로 3D 프린팅해요.</p></div></div>
 <div class="axpd__buy" id="buy"><p class="axpd__no">아득 표본 ${esc(p.code)}${p.big && !pair ? ", 140% 큰 판" : ""}</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="axpd__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
 <p class="axpd__desc">${esc(R ? R.intro : p.desc)}</p>${R && R.kind ? `<p class="axpd__kind">${esc(R.kind)}</p>` : ""}
+${(() => { const g = poseOf(p); return g ? `<nav class="pose" aria-label="자세 고르기">${g.filter(([sl]) => A.some((x) => x.slug === sl)).map(([sl, lb]) => `<a href="/shop/adeuk/${sl}/"${sl === aBase(p).slug ? ' aria-current="page"' : ""}><b>${lb}</b></a>`).join("")}</nav>` : ""; })()}
 ${buyArea}
 <p class="axpd__upd">업데이트 <time datetime="${kday}">${kday}</time></p></div></section>
 <section class="axw ax3dsec" id="view">${mdl ? `<h2 class="axr" data-fbt="실제 크기 비교">돌려 보고, 크기를 재 보세요.</h2><p class="axsec__sub axr" data-fbt="옆의 휴대폰(14.7 cm)과 같은 비율로 그렸어요.">끌어서 돌리고, 두 손가락이나 휠로 당겨 볼 수 있어요. 옆의 휴대폰은 71.5 × 146.6 mm 실제 크기 비율이에요.</p>` : `<h2 class="axr">실제 크기 비교</h2><p class="axsec__sub axr">옆의 휴대폰(14.7 cm)과 같은 비율로 그렸어요. 3D 보기는 준비 중이에요.</p>`}

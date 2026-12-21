@@ -1,0 +1,78 @@
+/* 갤러리 테마 (2026-12-21 사장님: "전체 디자인 다시")
+   검정 바탕 · 파란 단추(애플 느낌) → 밝은 갤러리 벽 + 액자처럼 걸린 사진 + 먹색 단추.
+   adeuk.css · ondeung.css 뒤에 읽는다. 구조 · 기능은 그대로 두고 색 · 면 · 선만 바꾼다.
+   어둡게 남기는 곳: 첫 화면 큰 장면(.axd, .hslide), 사진 틀, 3D 보기 무대, 바닥글. 사진이 어두운 스튜디오에서 찍혀 있어서
+   그 틀은 '전시 액자'처럼 둔다. */
+.ax {
+  --bg: #f4f2ee; --sf: #fff; --sf2: #ece8e1; --ink: #151311; --mut: #6b645c; --mut2: #6f685f;
+  --line: #e0dbd2; --acc: #9a5f1f; --acc-ink: #fff; --blue: #151311; --link: #151311; --bone: #151311;
+  --frame: #0d0c0b;
+}
+.ox { --acc: #a8621a; --glow: rgba(214, 150, 70, .25); }
+.ax ::selection { background: #e9d3b5; }
+
+/* 머리: 밝은 유리 + 로고는 먹색으로 */
+.axh { background: rgba(244, 242, 238, .86); border-bottom: 1px solid var(--line); }
+.axh__brands img { filter: brightness(0); }
+.axs { background: rgba(255, 255, 255, .8); border-bottom-color: var(--line); }
+
+/* 단추: 파랑 → 먹색 */
+.axs__l .axs__buy, .axbtn, .ax .btn--main { background: var(--ink); color: #fff; }
+.axs__l .axs__buy:hover, .axbtn:hover, .ax .btn--main:hover { background: #3a352f; color: #fff; }
+.ax .btn--ghost:hover { background: var(--ink); color: #fff; }
+.ax .chip[aria-pressed="true"], .ax3dsz button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.ax3dsz button { border-color: var(--line); }
+.ax3dsz button:hover { border-color: var(--mut); }
+.axsteps__l span { color: #fff; }
+.hsearch__go:hover { background: #3a352f; }
+
+/* 밝은 바탕 위의 선 · 막대 · 작은 딱지 */
+.axb__bar { background: var(--sf2); }
+.axb__bar i { background: linear-gradient(90deg, #b9ab95, #4a4239); }
+.axreal__bar { background: linear-gradient(90deg, #e6e1d8 0 22%, #ddd6cb 22% 46%, #d2cabd 46% 82%, #e6e1d8 82%); }
+.cs__b, .axplate__dl div { border-top-color: var(--line); }
+.pre small { background: var(--sf2); }
+.axt h3 small { background: linear-gradient(100deg, var(--mut) 40%, var(--ink) 50%, var(--mut) 60%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; }
+
+/* 색 고르기 동그라미: 둘레를 바탕색으로 */
+.axsw__dot { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14), 0 0 0 2px var(--bg); }
+.axsw__o input:checked + .axsw__dot { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14), 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
+.ax3dsw button[aria-pressed="true"] .axsw__dot { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
+
+/* 사진 틀: 액자처럼 (어두운 사진이 밝은 벽에 걸린 느낌) */
+.axt__pic, .axpd__gal .gal__main, .axpd__gal .gal__thumbs button, .axshots__g figure, .oxline figure, .oxc__pic, .hc__pic, .hrv__pic { background: var(--frame); }
+.axpd__gal .gal__main, .axshots__g figure { box-shadow: 0 1px 2px rgba(20, 16, 10, .06), 0 18px 40px -24px rgba(20, 16, 10, .35); }
+.axpd__gal .gal__thumbs button[aria-pressed="true"], .axpd__gal .gal__thumbs button[aria-current] { border-color: var(--ink); }
+
+/* 판 · 상자(밝은 면) */
+.axscale__ph { fill: #e7e2d9; stroke: #9b9389; }
+.axscale__scr { fill: #cfc8bd; }
+.ax .toast { background: var(--ink); color: #fff; }
+.ax .toast a { color: #f2c38f; }
+
+/* 어두운 무대는 어두운 글자 색을 그대로 (첫 화면 큰 장면 · 아득 첫 장면 · 3D 무대 · 바닥글) */
+.hslide, .axd, .ax3d, .axf { --ink: #f5f5f7; --mut: #b7b1a8; --mut2: #9d978e; --line: rgba(255, 255, 255, .14); --acc: #f5a85c; --link: #f5f5f7; }
+.htabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
+.hslide .axbtn, .hslide .btn--main, .axd .axbtn { background: #f5f5f7; color: #151311; }
+.hslide .axbtn:hover, .hslide .btn--main:hover, .axd .axbtn:hover { background: #fff; color: #151311; }
+/* 자세 고르기 (같은 공룡 다른 자세) */
+.pose { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 14px; }
+.pose a { display:block; padding:13px 16px; border:1px solid var(--line); border-radius:14px; color:var(--ink); text-decoration:none; font-size:15px; transition:border-color .2s; }
+.pose a:hover { border-color:var(--mut); }
+.pose a[aria-current] { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); }
+.pose b { font-weight:600; }
+/* 온등 첫 화면 · 사진 위 글자는 어두운 바탕 그대로 */
+.osh-hero, .osh-rooms__l span { --ink:#f5f5f7; --mut:#c9c3ba; --line:rgba(255,255,255,.14); --link:#f5f5f7; }
+.osh-hero > img { opacity:1; }
+.osh-hero h1 { color:#f5f5f7; }
+.osh-hero .axbtn, .osh-hero .btn--main { background:#f5f5f7; color:#151311; }
+.osh-hero .axbtn:hover, .osh-hero .btn--main:hover { background:#fff; color:#151311; }
+.osh-hero .axlink { color:#f5f5f7; }
+/* 온등 거르기 (밝은 바탕용) */
+.osh-hero__t > p:not([class]) { color:#d9d4cc; }
+.osh__f label { color:var(--ink); }
+.osh__f label:has(input:checked) { background:#ece2d3; color:var(--ink); }
+.osh__pills button:hover { background:#e0dbd2; }
+.osh__fbtn { border-color:var(--line) !important; }
+.osh__fbtn b { color:#fff; }
+@media (max-width: 820px) { .osh__f { background:var(--sf); box-shadow:0 -10px 40px rgba(0,0,0,.18); } }
