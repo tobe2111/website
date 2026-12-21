@@ -3439,10 +3439,7 @@ async function shopPub(kv) { // 손님 화면용 묶음: { cfg, p: { sku: { pric
   await kv.put("shop:pub", JSON.stringify(pub));
   return pub;
 }
-// 실결제 시험용 숨김 상품 (사장님 승인 12-21): 1,000원 · 배송비 0 · 목록 · 검색 · 피드에 없음, /shop/test-pay/ 링크로만. 기한이 지나면 저절로 못 삼(시험 뒤 코드도 지움)
-const PAYTEST = "TEST-PAY", PAYTEST_UNTIL = Date.parse("2026-12-28T15:00:00Z"), payTestOn = () => Date.now() < PAYTEST_UNTIL;
-const shopPubGet0 = async (kv) => { const p = await kv.get("shop:pub", "json"); return p && p.col && p.colk ? p : shopPub(kv); };
-const shopPubGet = async (kv) => { const p = await shopPubGet0(kv); if (payTestOn() && p && p.p) p.p = { ...p.p, [PAYTEST]: { price: 1000, on: true, stock: null } }; return p; }; // col(아득 색상) 없는 옛 묶음은 다시 만든다
+const shopPubGet = async (kv) => { const p = await kv.get("shop:pub", "json"); return p && p.col && p.colk ? p : shopPub(kv); }; // col(아득 색상) 없는 옛 묶음은 다시 만든다
 async function shopSms(env, phone, msg, title = "주문 안내") { // 손님 문자 — SENS 또는 알리고 열쇠가 있을 때만
   const to = String(phone || "").replace(/\D/g, "");
   if (!custSmsOn(env) || !/^01\d{8,9}$/.test(to)) return false;
@@ -3665,7 +3662,7 @@ async function shopOrderNew(req, env, url) {
       brands.add(S.b); items.push({ name: noDot((SHOP_BRAND[S.b] || SHOP_BRAND.etc) + " " + S.n), option: o, sku, qty: q, price: S.price, parts: S.items.map((x) => ({ sku: x.sku, q: x.q, n: x.n })), ...(short ? { mto: 1 } : {}) });
       continue;
     }
-    const l = L[sku] || (sku === PAYTEST && payTestOn() ? { b: "etc", n: "결제 시험(구매 금지)", c: [] } : null), x = pub.p[sku];
+    const l = L[sku], x = pub.p[sku];
     if (!l || !x || !x.on || !(x.price > 0)) return no(`${l ? l.n : "상품"}은(는) 지금 살 수 없어요. 장바구니에서 빼 주세요.`);
     if ((l.c || []).length && !l.c.includes(o)) return no(`${l.n}의 색상을 다시 골라 주세요.`);
     let cfee = 0;
@@ -3681,7 +3678,7 @@ async function shopOrderNew(req, env, url) {
     if (short && !x.mto) return no(`${l.n}의 남은 수량이 ${x.stock}개예요.`);
     brands.add(l.b); items.push({ name: noDot((SHOP_BRAND[l.b] || "") + " " + l.n), option: o, sku, qty: q, price: x.price + cfee - npd, ...(cfee ? { cfee } : {}), ...(npd ? { np: npd } : {}), ...(short || (l.b === "adeuk" && ACOL[acolOf(o)] && ACOL[acolOf(o)].mto) ? { mto: 1 } : {}) });
   }
-  const sub = items.reduce((a, i) => a + i.price * i.qty, 0), cfg = pub.cfg, ship = items.every((i) => i.sku === PAYTEST) ? 0 : I ? IC.ship[cc] : cfg.free && sub >= cfg.free ? 0 : Math.max(0, Math.round(cfg.ship || 0)); // 해외: 나라별 배송비 (무료 배송 기준은 국내만)
+  const sub = items.reduce((a, i) => a + i.price * i.qty, 0), cfg = pub.cfg, ship = I ? IC.ship[cc] : cfg.free && sub >= cfg.free ? 0 : Math.max(0, Math.round(cfg.ship || 0)); // 해외: 나라별 배송비 (무료 배송 기준은 국내만)
   const bdisc = bundleDisc(cfg, items.reduce((a, i) => a + i.qty, 0), sub); // 묶음 할인 (n개 이상)
   let disc = bdisc, coupon = ""; // 할인 쿠폰 (무료 배송 기준은 할인 전 상품 금액으로)
   if (b.coupon) { coupon = cpnNorm(b.coupon); const r = cpnDisc(((await kv.get("shop:cpn", "json")) || {})[coupon], sub); if (r.error) return no(r.error); disc = Math.min(sub, bdisc + r.disc); }
