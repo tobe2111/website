@@ -347,9 +347,10 @@
       }).catch(function () { cm.textContent = "잠시 뒤 다시 시도해 주세요."; }).then(function () { cb.disabled = false; });
     };
     $("[data-postcode]").onclick = function () {
-      var go = function () { new window.daum.Postcode({ oncomplete: function (r) { co.zip.value = r.zonecode; co.addr1.value = r.roadAddress || r.jibunAddress; co.addr2.focus(); } }).open(); };
-      if (window.daum && window.daum.Postcode) return go();
-      var s = document.createElement("script"); s.src = "https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"; s.onload = go;
+      var PC = function () { return (window.daum && window.daum.Postcode) || (window.kakao && window.kakao.Postcode); };
+      var go = function () { var P = PC(); new P({ oncomplete: function (r) { co.zip.value = r.zonecode; co.addr1.value = r.roadAddress || r.jibunAddress; co.addr2.focus(); } }).open(); };
+      if (PC()) return go();
+      var s = document.createElement("script"); s.src = "https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"; s.onload = go;
       s.onerror = function () { co.zip.readOnly = false; co.addr1.readOnly = false; co.zip.focus(); }; document.head.appendChild(s);
     };
     co.addEventListener("submit", function (e) {
