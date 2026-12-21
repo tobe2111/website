@@ -173,7 +173,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/kitcost/refresh": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/jlczip": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/kitcost/refresh": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -566,6 +566,7 @@ async function admin(req, env, url) {
     if (!o) return J({ error: "none", message: "주문을 찾지 못했습니다." });
     return J(await shopRefund(env, kv, id, o, +b.amount || 0, String(b.reason || "고객 요청 환불").slice(0, 200)));
   }
+  if (p === "/api/admin/jlczip") return jlcZip(env, kv, url); // 판매판 JLC zip 한 번에 받기 (드라이브 조각 → 브라우저가 이어 붙임)
   if (p === "/api/admin/shop") return shopAdmin(req, env, kv, url); // 쇼핑몰 탭 — 아래 [shop] 구역
   if (p === "/api/admin/shop/partners") return partnerAdmin(req, env, kv); // 입점 브랜드 · 신청서 [shop-partner]
   if (p === "/api/admin/shop/settle") return partnerSettle(req, env, kv, url); // 입점 브랜드 월 정산 [shop-partner]
@@ -2057,9 +2058,34 @@ async function jlcLinksIngest(req, env) {
   for (const r of rows.slice(1, 400)) { const code = col(r, "코드").replace(/[^A-Z]/g, "").slice(0, 2); if (code.length !== 2) continue;
     const url = col(r, "드라이브 zip조각 폴더", "드라이브"), ok = /^https:\/\/drive\.google\.com\/[\w/?=&.-]+$/.test(url);
     out.push({ code, big: /140/.test(col(r, "크기")), name: col(r, "공룡").slice(0, 30), ver: col(r, "판매판").slice(0, 30), st: col(r, "상태").slice(0, 40), url: ok ? url : "",
-      n: Math.min(9999, Math.round(+col(r, "조각 수") || 0)), mb: Math.round((+col(r, "합친 크기 MB") || 0) * 10) / 10, zip: col(r, "zip 파일").replace(/[^\w.-]/g, "").slice(0, 80), memo: col(r, "메모").slice(0, 160) }); }
+      n: Math.min(9999, Math.round(+col(r, "조각 수") || 0)), mb: Math.round((+col(r, "합친 크기 MB") || 0) * 10) / 10, zip: col(r, "zip 파일").replace(/[^\w.-]/g, "").slice(0, 80), bytes: Math.max(0, Math.round(+col(r, "합친 크기 바이트") || 0)), sha: (col(r, "sha256(목록 기록)", "sha256").match(/^[0-9a-f]{64}$/i) || [""])[0].toLowerCase(), memo: col(r, "메모").slice(0, 160) }); }
   if (!out.length) return R({ error: "empty" }, 400);
   await kv.put("shop:jlclinks", JSON.stringify({ at: Date.now(), rows: out })); return R({ ok: true, n: out.length });
+}
+// 판매판 JLC zip 한 번에 받기 (12-21): 바로가기 표의 드라이브 폴더(조각 .part000…)를 서비스 계정(gdvSa)으로 읽는다.
+// ?code=AK&big=0 → 조각 목록, &i=N → N번째 조각 그대로(브라우저가 차례로 받아 zip 한 개로 저장). 사장님만.
+async function jlcZip(env, kv, url) {
+  const code = String(url.searchParams.get("code") || "").replace(/[^A-Z]/g, "").slice(0, 2), big = url.searchParams.get("big") === "1", sa = gdvSa(env);
+  const row = (((await kv.get("shop:jlclinks", "json")) || {}).rows || []).find((r) => r.code === code && !!r.big === big), fid = row && (String(row.url || "").match(/folders\/([\w-]{10,})/) || [])[1];
+  if (!row || !fid) return J({ ok: false, message: "이 공룡, 크기의 드라이브 폴더가 바로가기 표에 없어요." });
+  if (!sa) return J({ ok: false, sa: "", message: "구글 드라이브 서비스 계정이 아직 연결되지 않았어요." });
+  let tok; try { tok = await gmcToken(env, "https://www.googleapis.com/auth/drive.readonly", sa); } catch { return J({ ok: false, sa: sa.client_email, message: "드라이브 로그인에 실패했어요." }); }
+  const H = { authorization: "Bearer " + tok }, ck = "jlczip:" + fid; let parts = await kv.get(ck, "json");
+  if (!parts) { parts = []; let pt = "";
+    for (let n = 0; n < 5; n++) { const q = `'${fid}' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'`;
+      const r = await fetch("https://www.googleapis.com/drive/v3/files?pageSize=1000&orderBy=name&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=" + encodeURIComponent("nextPageToken,files(id,name,size)") + "&q=" + encodeURIComponent(q) + (pt ? "&pageToken=" + encodeURIComponent(pt) : ""), { headers: H });
+      const j = await r.json().catch(() => ({})); if (!r.ok) return J({ ok: false, sa: sa.client_email, message: r.status === 404 || r.status === 403 ? "드라이브 폴더를 열 수 없어요. 폴더를 서비스 계정 메일과 '뷰어'로 공유해 주세요." : "드라이브 목록을 읽지 못했어요 (" + r.status + ")." });
+      parts.push(...(j.files || []).map((f) => ({ id: f.id, name: String(f.name || ""), size: +f.size || 0 }))); pt = j.nextPageToken; if (!pt) break; }
+    parts = parts.filter((f) => /\.(part\d+|\d{3})$/i.test(f.name) || /\.zip$/i.test(f.name)); const pp = parts.filter((f) => !/\.zip$/i.test(f.name)); if (pp.length) parts = pp; // 조각이 있으면 조각만, 없으면 zip 그대로
+    parts.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    if (!parts.length) return J({ ok: false, sa: sa.client_email, message: "폴더에 조각 파일이 없어요. 폴더가 서비스 계정과 공유됐는지 확인해 주세요." });
+    await kv.put(ck, JSON.stringify(parts), { expirationTtl: 600 }); }
+  const i = url.searchParams.get("i");
+  if (i == null) return J({ ok: true, sa: sa.client_email, zip: row.zip || `JLC_${code}${big ? "_140" : ""}.zip`, ver: row.ver, bytes: row.bytes || 0, sha: row.sha || "", parts: parts.map(({ name, size }) => ({ name, size })) });
+  const f = parts[+i]; if (!f || !/^\d+$/.test(i)) return new Response("no", { status: 404 });
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media&supportsAllDrives=true`, { headers: H });
+  if (!r.ok) return new Response("drive " + r.status, { status: 502 });
+  return new Response(r.body, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store", "x-part-size": String(f.size) } });
 }
 async function kitCostIngest(req, env) {
   const key = String(env.ARCHIVE_KEY || "").trim(), kv = store(env), got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");

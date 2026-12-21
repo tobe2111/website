@@ -2271,6 +2271,27 @@ function kpCsv(t) { const rows = [], s = String(t || "").replace(/^\uFEFF/, "");
   return rows.map((r) => Object.fromEntries(H.map((h, i) => [h, (r[i] || "").trim()]))); }
 const kpT = (n) => kpCsv(((SH.pack || {}).files || {})[n] || "");
 const kpSz = (v) => (/140/.test(v || "") ? "140" : "100");
+// 판매판 JLC zip 한 번에 받기: 서버가 드라이브 조각을 하나씩 넘겨 주고, 여기서 차례로 이어 붙여 zip 한 개로 저장 (크롬은 저장 위치를 묻고 바로 디스크에 씀)
+async function jzip(btn) { const [code, big] = btn.dataset.jzip.split("|"), M = btn.closest(".kp-jlc").querySelector("[data-jzmsg]"), q = `/api/admin/jlczip?code=${encodeURIComponent(code)}&big=${big}`;
+  const say = (t) => { M.textContent = t; }; btn.disabled = true;
+  try { const j = await (await fetch(q, { credentials: "same-origin" })).json();
+    if (!j.ok) { say(j.message + (j.sa ? ` 서비스 계정 메일: ${j.sa}` : "")); return; }
+    const total = j.parts.reduce((a, p) => a + p.size, 0); let w = null;
+    if (window.showSaveFilePicker) { try { w = await (await showSaveFilePicker({ suggestedName: j.zip, types: [{ description: "zip", accept: { "application/zip": [".zip"] } }] })).createWritable(); } catch (e) { if (e && e.name === "AbortError") { say(""); return; } w = null; } }
+    const bufs = [], get = async (i) => { for (let t = 0; t < 3; t++) { try { const r = await fetch(q + "&i=" + i, { credentials: "same-origin" }); if (r.ok) { const b = await r.arrayBuffer(); if (!j.parts[i].size || b.byteLength === j.parts[i].size) return b; } } catch {} await new Promise((r) => setTimeout(r, 1500 * (t + 1))); } throw new Error(`${i + 1}번째 조각을 받지 못했어요.`); };
+    let got = 0, next = 0; const P = []; const pull = () => { if (next < j.parts.length) P.push(get(next++)); };
+    for (let k = 0; k < 4; k++) pull();
+    for (let i = 0; i < j.parts.length; i++) { const b = await P[i]; pull(); got += b.byteLength; if (w) await w.write(b); else bufs.push(b);
+      say(`받는 중 ${i + 1}/${j.parts.length} 조각, ${(got / 1048576).toFixed(0)} / ${(total / 1048576).toFixed(0)} MB`); }
+    if (j.bytes && got !== j.bytes) { if (w) await w.abort().catch(() => {}); say(`크기가 표와 달라요 (${got} / ${j.bytes} 바이트). 드라이브 조각을 확인해 주세요.`); return; }
+    let ok = "";
+    if (w) await w.close();
+    else { const blob = new Blob(bufs, { type: "application/zip" });
+      if (j.sha && crypto.subtle) { say("파일 확인 중..."); const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))].map((x) => x.toString(16).padStart(2, "0")).join(""); ok = h === j.sha ? ", sha256 확인됨" : ", sha256 이 표와 달라요 (확인 필요)"; }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = j.zip; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000); }
+    say(`다 받았어요: ${j.zip} (${(got / 1048576).toFixed(1)} MB${j.bytes ? ", 크기 표와 같음" : ""}${ok}). 이 파일을 JLC 에 그대로 올리면 돼요.`);
+  } catch (e) { say((e && e.message) || "받지 못했어요."); } finally { btn.disabled = false; } }
+document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-jzip]"); if (b) jzip(b); });
 function kpKits() { // 판매 목록의 아득 SKU → 키트 (코드, 크기)
   const M = new Map(); for (const p of SH.products || []) { const k = kiKey(p.sku); if (k && !M.has(k)) M.set(k, { k, code: k.slice(0, 2), sz: /_140$/.test(k) ? "140" : "100", name: p.name, sku: p.sku }); }
   return [...M.values()].sort((x, y) => x.name.localeCompare(y.name, "ko") || x.sz.localeCompare(y.sz)); }
@@ -2298,7 +2319,7 @@ function kpDraw() { const K = kpKits(), cur = $("#kpKit").value, P = SH.pack;
     : (R.sale.length ? R.sale.map((o) => `<h3 style="margin:10px 0 6px;font-size:15px">판매 중 <span class="muted">${esc(o.folder || "")}</span></h3>${tbl(o)}`).join("") : '<p class="muted">포장표에 이 키트의 \'판매 중\' 줄이 없어요.</p>')
       + (R.wait.length ? `<details style="margin-top:10px"><summary><b>확인 대기 버전</b> <span class="muted">(${R.wait.map((o) => esc(o.folder || "")).join(", ")}) 아직 팔지 않는 판</span></summary>${R.wait.map((o) => `<h3 style="margin:10px 0 6px;font-size:15px">${esc(o.st || "확인 대기")} <span class="muted">${esc(o.folder || "")}</span></h3>${tbl(o)}`).join("")}</details>` : "");
   { const JL = ((SH.jlclinks && SH.jlclinks.rows) || []).filter((x) => x.code === kit.code && x.big === (kit.sz === "140")), stc = (t) => (/확정/.test(t) ? "background:#e3f5e8;color:#16632e" : /확인/.test(t) ? "background:#fff3d6;color:#7a5200" : "background:#eee;color:#555");
-    $("#kpBody").insertAdjacentHTML("afterbegin", `<div class="kp-jlc" style="margin:0 0 10px;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px"><b>JLC 공장 파일 (판매판)</b>${JL.length ? JL.map((x) => `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span>${esc(x.ver || "판 이름 없음")}</span><span style="padding:2px 8px;border-radius:99px;font-size:12px;${stc(x.st)}">${esc(x.st || "상태 없음")}</span>${x.url ? `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">드라이브 폴더 열기</a>` : '<span class="muted">드라이브 폴더 없음</span>'}<span class="muted">조각 ${x.n || 0}개${x.mb ? `, 합쳐서 ${x.mb} MB` : ""}${x.zip ? `, ${esc(x.zip)}` : ""}</span></div>${x.memo ? `<div class="muted" style="font-size:13px">${esc(x.memo)}</div>` : ""}`).join("") : `<div class="muted" style="margin-top:4px">${SH.jlclinks ? "이 공룡, 크기의 판매판 줄이 아직 없어요 (없음)." : "바로가기 표가 아직 안 들어왔어요. dino-kits 자동 작업이 보내면 보여요."}</div>`}${SH.jlclinks ? `<div class="muted" style="font-size:12px;margin-top:6px">${tKST(SH.jlclinks.at)} 들어옴</div>` : ""}</div>`); }
+    $("#kpBody").insertAdjacentHTML("afterbegin", `<div class="kp-jlc" style="margin:0 0 10px;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px"><b>JLC 공장 파일 (판매판)</b>${JL.length ? JL.map((x) => `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span>${esc(x.ver || "판 이름 없음")}</span><span style="padding:2px 8px;border-radius:99px;font-size:12px;${stc(x.st)}">${esc(x.st || "상태 없음")}</span>${x.url ? `<button type="button" class="btn pri" data-jzip="${esc(x.code)}|${x.big ? 1 : 0}">JLC 파일 받기 (zip 한 개)</button><a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">드라이브 폴더 열기</a>` : '<span class="muted">드라이브 폴더 없음</span>'}<span class="muted">조각 ${x.n || 0}개${x.mb ? `, 합쳐서 ${x.mb} MB` : ""}${x.zip ? `, ${esc(x.zip)}` : ""}</span></div>${x.memo ? `<div class="muted" style="font-size:13px">${esc(x.memo)}</div>` : ""}`).join("") : `<div class="muted" style="margin-top:4px">${SH.jlclinks ? "이 공룡, 크기의 판매판 줄이 아직 없어요 (없음)." : "바로가기 표가 아직 안 들어왔어요. dino-kits 자동 작업이 보내면 보여요."}</div>`}<div class="muted" data-jzmsg style="margin-top:6px" role="status" aria-live="polite"></div>${SH.jlclinks ? `<div class="muted" style="font-size:12px;margin-top:6px">${tKST(SH.jlclinks.at)} 들어옴</div>` : ""}</div>`); }
   if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#kpCard .grid")) return;
   $("#kpPlate").value = ki.plate != null ? spFmt(ki.plate) || "0" : ""; $("#kpParts").value = ki.parts != null ? spFmt(ki.parts) || "0" : ""; $("#kpMemo").value = ki.memo || "";
   const est = (R.sale[0] && R.sale[0].cost) ? +R.sale[0].cost["부자재 합계 원"] || 0 : 0; const kr0 = shKit(kit.sku), ke = kr0 && +kr0.partsEst; $("#kpParts").placeholder = ke ? `비우면 어림 ${won(ke)}원 (원가 계산 자료)` : est ? `비우면 어림 (포장표 ${won(est)}원, 부자재 카드 기준 ${won(shMat(kit.sku))}원)` : "비우면 어림";
