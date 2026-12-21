@@ -305,6 +305,8 @@
 
 - 2026-12-21 **실결제 시험(사장님 승인)**: 숨김 상품 `TEST-PAY`(1,000원, 배송비 0, `PAYTEST_UNTIL` 12-28 까지만) — 서버 `shopPubGet` 이 끼워 넣고, 페이지 `/shop/test-pay/`(noindex, 사이트맵 · 피드 없음). 시험이 끝나면 PAYTEST 코드 · 페이지 · shop.js 의 TEST-PAY 줄을 지운다. 토스 웹훅 받은 기록 KV `shop:hooklog`(최근 30건) → 관리자 쇼핑몰 탭 '토스 웹훅 받은 기록'.
 
+- 2026-12-21 **주문서 개선(사장님 요청)**: ① 토스 결제위젯 — Pages Secret `SHOP_TOSS_WIDGET_CLIENT_KEY`(gck) · `SHOP_TOSS_WIDGET_SECRET_KEY`(gsk) 둘 다 있으면 `/api/shop/catalog` 의 `wck` 로 주문서에 카드 + 간편결제 목록을 그리고(`tw()`), 주문 `o.w` 는 승인 · 웹훅 조회 · 환불을 gsk 로(`shopTossEnv`). 열쇠가 없거나 못 그리면 예전 '결제 수단' 고르기. 해외 주문은 예전 결제창. ② '모두 동의' 칸. ③ 주문서 기억(localStorage `ur-shop-form`, 하루, 결제 완료 화면에서 지움). ④ 카카오 · 구글 로그인(3D 도구 계정 `/api/auth/*/start?next=/shop/cart/`, 쿠키는 ur-team.com 에만이라 shop 주소에서는 ur-team.com/shop 으로 돌아옴) → `/api/shop/me` 가 이름 · 이메일 · 지난 배송지(KV `shop:me:<계정>`, 결제 때 저장, 주문 `o.acct`). 구글은 열쇠가 없어 지금 안 보임, 카카오는 휴대폰 번호를 주지 않음.
+
 ## 스타일시트를 합칠 때 (읽지 않고 넘어가면 화면이 죽습니다)
 
 `cloudflare/public/css/app.css` 는 **한 파일 6천 줄**입니다. 여러 갈래가 동시에 이 파일을

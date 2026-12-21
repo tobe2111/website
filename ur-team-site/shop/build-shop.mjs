@@ -603,6 +603,7 @@ ${blk("교환과 반품이 어려운 경우", [
   page({ path: "/shop/cart/", brand: "", noindex: true, title: "장바구니 · 주문서 | 아득 · 온등", desc: "장바구니와 주문서",
     body: `<section class="wrap co"><h1>장바구니</h1><div class="co__grid"><div><ul class="cart" data-cart><li class="muted">불러오는 중…</li></ul></div>
 <form class="co__form" data-checkout hidden><fieldset class="gift" data-intlbox hidden><label class="agree"><input type="checkbox" name="isIntl"><span><b>Shipping outside Korea?</b> English checkout for international orders. 해외로 받으시면 체크해 주세요.</span></label></fieldset>
+<div class="co__login" data-login hidden><p class="co__lt" data-login-t>로그인하면 지난 배송지를 채워 드려요. 로그인 없이도 주문할 수 있어요.</p><div class="co__lb"><a class="btn btn--kakao" data-login-k hidden>카카오로 계속</a><a class="btn btn--ghost" data-login-g hidden>구글로 계속</a></div></div>
 <h2 data-en="Shipping to">받는 분</h2>
 <label class="fld"><span data-en="Full name">이름</span><input name="name" required maxlength="40" autocomplete="name"></label>
 <label class="fld"><span data-en="Phone number with country code">휴대폰 번호</span><input name="phone" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
@@ -623,9 +624,11 @@ ${blk("교환과 반품이 어려운 경우", [
 <div class="sum" data-sum></div><p class="cartlead" data-cartlead hidden></p>
 <fieldset class="pm" data-ipm hidden><legend>Payment</legend>
 <label data-ipm-card><input type="radio" name="ipm" value="CARD" checked><span>International card <small>(Visa, Mastercard, JCB, AMEX, UnionPay)</small></span></label><label data-ipm-pp><input type="radio" name="ipm" value="PAYPAL"><span>PayPal <small>(charged in US dollars)</small></span></label></fieldset>
+<div class="tw" data-widget hidden><div id="tw-methods"></div><div id="tw-agree"></div></div>
 <fieldset class="pm" data-kpm><legend>결제 수단</legend>
 <label><input type="radio" name="pm" value="CARD" checked><span>카드 · 간편결제</span></label><label><input type="radio" name="pm" value="TOSSPAY"><span>토스페이</span></label>
 <label><input type="radio" name="pm" value="KAKAOPAY"><span>카카오페이</span></label><label><input type="radio" name="pm" value="NAVERPAY"><span>네이버페이</span></label></fieldset>
+<label class="agree agree--all"><input type="checkbox" data-allagree><span><b>모두 동의</b> <small>(아래 선택 항목 포함)</small></span></label>
 <label class="agree" data-kmkt><input type="checkbox" name="mkt"><span>새 상품 · 할인 소식을 문자로 받을래요 <small>(선택 · 문자 속 수신 거부로 언제든 그만 받을 수 있어요)</small></span></label>
 <label class="agree"><input type="checkbox" name="mtoAgree" required><span data-en="&lt;b&gt;Made to order.&lt;/b&gt; Once we start making your item (usually one day after payment), we can't accept cancellations or returns for a change of mind. Damaged or faulty items are always replaced or refunded. Import duties and taxes in your country, if any, are paid by you."><b>주문 제작 상품</b>이라 제작을 시작한 뒤(결제 뒤 보통 하루)에는 단순 변심에 의한 취소와 반품이 제한될 수 있다는 것을 확인했어요. 불량이나 파손은 언제나 교환, 환불돼요.</span></label>
 <label class="agree"><input type="checkbox" name="agree" required><span data-en="I have checked my order and agree to the &lt;a href=&quot;/shop/guide/&quot; target=&quot;_blank&quot;&gt;shipping and refund policy&lt;/a&gt; and to the use of my name, contact details and address to process this order.">주문 내용을 확인했고, <a href="/shop/guide/" target="_blank">배송 · 교환 · 환불 안내</a>와 주문 처리를 위한 개인정보(이름 · 연락처 · 주소) 수집 · 이용에 동의해요.</span></label>

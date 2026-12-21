@@ -241,7 +241,7 @@
     $$("[data-rm]", cartEl).forEach(function (b) { b.onclick = function () { var cc = cart(); cc.splice(+b.getAttribute("data-rm"), 1); saveCart(cc); drawCart(d, L); }; });
     var IX = intlUI(d), ship = c.every(function (i) { return i.sku === "TEST-PAY"; }) ? 0 : IX.on ? IX.ship || 0 : shipOf(d.cfg || {}, sub), BD = (d.cfg || {}).bundle || {}, qty = c.reduce(function (t, i) { return t + i.q; }, 0);
     var bdisc = ok && BD.n > 1 && BD.pct > 0 && qty >= BD.n ? Math.floor((sub * BD.pct) / 1000) * 10 : 0, cdisc = Math.min(sub - bdisc, cpnOf(sub));
-    form.hidden = false; SUB = sub;
+    form.hidden = false; SUB = sub; setTimeout(function () { var aa = $("[data-allagree]", form); if (aa) { var A = ["mkt", "mtoAgree", "agree"].map(function (k) { return form[k]; }).filter(function (x) { return x && !x.closest("[hidden]"); }); aa.checked = A.length > 0 && A.every(function (x) { return x.checked; }); } }, 0); // 모두 동의 칸 맞추기
     var lead = $("[data-cartlead]"); if (lead) { var ad = c.some(function (i) { var l = L[i.sku], S = (d.sets || {})[i.sku]; return (l && l.b === "adeuk") || (S && S.b === "adeuk"); }); lead.hidden = !ad; lead.textContent = nd(((d.cfg || {}).days || {}).adeuk || "주문 제작, 결제 후 약 2주 뒤 도착해요."); }
     if (IX.on && lead) { lead.hidden = true; }
     var G = (d.cfg || {}).gift || {}, gb = $("[data-giftbox]"), isG = !IX.on && !!(form.isGift && form.isGift.checked), wrap = isG && form.gwrap.checked ? G.wrap || 0 : 0;
@@ -250,7 +250,7 @@
       $("[data-sum]").innerHTML = "<div><span>Items</span><span>" + krw(sub) + "</span></div>" + (bdisc ? "<div><span>Bundle discount</span><span>−" + krw(bdisc) + "</span></div>" : "") + (cdisc ? "<div><span>Coupon (" + esc(CPN.code) + ")</span><span>−" + krw(cdisc) + "</span></div>" : "") +
         "<div><span>International shipping</span><span>" + (IX.cc ? krw(ship) : "Choose a country") + "</span></div>" + '<div class="tot"><span>Total</span><span>' + krw(it) + "</span></div>" +
         (ud ? '<div class="muted"><span>' + (IX.pm === "PAYPAL" ? "You pay by PayPal" : "About") + "</span><span>US$" + ud.toFixed(2) + "</span></div>" : "");
-      $("[data-pay]").disabled = !ok || !d.pay || !IX.cc; $("[data-pay]").textContent = "Pay now";
+      tw(d, 0, true); $("[data-pay]").disabled = !ok || !d.pay || !IX.cc; $("[data-pay]").textContent = "Pay now";
       $(".co__msg").textContent = !d.pay ? "Checkout is not available right now. Please try again later." : !ok ? "Please remove items that are not available." : new URLSearchParams(location.search).get("fail") ? "Payment was not completed. Please try again." : "";
       return; }
     $("[data-pay]").textContent = "결제하기";
@@ -259,10 +259,31 @@
       (cdisc ? '<div><span>쿠폰 할인 (' + esc(CPN.code) + ")</span><span>−" + won(cdisc) + "</span></div>" : "") +
       "<div><span>배송비</span><span>" + (ship ? won(ship) : "무료") + "</span></div>" + (wrap ? "<div><span>선물 포장</span><span>" + won(wrap) + "</span></div>" : "") +
       '<div class="tot"><span>결제 금액</span><span>' + won(sub - bdisc - cdisc + ship + wrap) + "</span></div>";
-    $("[data-pay]").disabled = !ok || !d.pay;
+    $("[data-pay]").disabled = !ok || !d.pay; tw(d, sub - bdisc - cdisc + ship + wrap);
     $(".co__msg").textContent = !d.pay ? "결제 준비 중이에요. 잠시 뒤 다시 와 주세요." : ok ? (new URLSearchParams(location.search).get("fail") ? "결제가 끝나지 않았어요. 다시 시도해 주세요." : "") : "살 수 없는 상품을 빼고 주문해 주세요.";
   }
   var CPN = null, SUB = 0, DC = null;
+  // ── 토스 결제위젯 (한 화면에 카드 + 간편결제 목록): 서버가 위젯 열쇠(wck)를 줄 때만. 못 그리면 원래 결제 수단 고르기로 돌아간다 ──
+  var TW = null, TWA = 0, TWB = null, TWF = false;
+  function tw(d, amt, off) {
+    var box = $("[data-widget]"), kpm = $("[data-kpm]"); if (!box) return;
+    if (off) { box.hidden = true; return; }
+    if (!d.wck || TWF) { box.hidden = true; if (kpm) kpm.hidden = false; return; }
+    box.hidden = false; if (kpm) kpm.hidden = true; TWA = Math.max(0, Math.round(amt || 0));
+    if (TW) { TW.setAmount({ currency: "KRW", value: TWA }).catch(function () {}); return; }
+    if (TWB) return;
+    TWB = tossLoad().then(function () {
+      var w = window.TossPayments(d.wck).widgets({ customerKey: window.TossPayments.ANONYMOUS });
+      return w.setAmount({ currency: "KRW", value: TWA }).then(function () { return w.renderPaymentMethods({ selector: "#tw-methods", variantKey: "DEFAULT" }); })
+        .then(function () { TW = w; w.renderAgreement({ selector: "#tw-agree", variantKey: "AGREEMENT" }).catch(function () {}); return w.setAmount({ currency: "KRW", value: TWA }); });
+    }).catch(function () { TWF = true; TW = null; box.hidden = true; if (kpm) kpm.hidden = false; });
+  }
+  // ── 주문서 기억: 결제가 안 끝나 돌아와도 다시 쓰지 않게 이 기기에만 하루 저장, 결제가 끝나면 지움 ──
+  var FKEY = "ur-shop-form", FF = ["name", "phone", "email", "zip", "addr1", "addr2", "memo"], FC = ["mkt", "mtoAgree", "agree"];
+  function formSave(f) { try { var v = { t: Date.now() }; FF.forEach(function (k) { if (f[k]) v[k] = f[k].value; }); FC.forEach(function (k) { if (f[k]) v[k] = f[k].checked; }); localStorage.setItem(FKEY, JSON.stringify(v)); } catch (e) {} }
+  function formLoad(f) { try { var v = JSON.parse(localStorage.getItem(FKEY)); if (!v || Date.now() - v.t > 864e5) { localStorage.removeItem(FKEY); return; }
+    FF.forEach(function (k) { if (f[k] && !f[k].value && v[k]) f[k].value = v[k]; }); FC.forEach(function (k) { if (f[k] && v[k]) f[k].checked = true; }); } catch (e) {} }
+  function formClear() { try { localStorage.removeItem(FKEY); } catch (e) {} }
   function cpnOf(sub) { // 서버와 같은 계산 (퍼센트는 10원 단위로 내림, 최소 주문 금액 아래면 0)
     if (!CPN || sub < (CPN.min || 0)) return 0;
     return Math.max(0, Math.min(sub, CPN.type === "pct" ? Math.floor((sub * CPN.v) / 1000) * 10 : CPN.v));
@@ -296,6 +317,24 @@
     $("[data-giftf]").hidden = !co.isGift.checked; co.gfrom.required = co.gphone.required = co.isGift.checked;
     Promise.all([load(), lite()]).then(function (r) { drawCart(r[0], r[1]); }); }); });
   if (co) {
+    formLoad(co); co.addEventListener("input", function () { formSave(co); }); co.addEventListener("change", function () { formSave(co); });
+    var allA = $("[data-allagree]", co), agrees = function () { return ["mkt", "mtoAgree", "agree"].map(function (k) { return co[k]; }).filter(function (x) { return x && !x.closest("[hidden]"); }); };
+    var allSync = function () { var A = agrees(); if (allA) allA.checked = A.length > 0 && A.every(function (x) { return x.checked; }); }; // 주문서가 아직 숨어 있을 때는 세지 않는다
+    if (allA) { allA.addEventListener("change", function (e) { e.stopPropagation(); agrees().forEach(function (x) { x.checked = allA.checked; }); formSave(co); });
+      co.addEventListener("change", function (e) { if (e.target !== allA) allSync(); }); setTimeout(allSync, 0); }
+    // 카카오 · 구글 로그인 (ur-team.com 의 3D 도구 계정 그대로). 로그인하면 이름 · 이메일 · 지난 배송지를 채운다. 비회원 주문은 그대로.
+    (function () { var lb = $("[data-login]", co); if (!lb) return; var home = /^shop\./.test(location.hostname) ? "https://ur-team.com" : "";
+      load().then(function (d) { var L = d.login || {}; if (!L.kakao && !L.google) return;
+        var nx = encodeURIComponent("/shop/cart/"), k = $("[data-login-k]", lb), g = $("[data-login-g]", lb);
+        k.href = home + "/api/auth/kakao/start?next=" + nx; g.href = home + "/api/auth/google/start?next=" + nx; k.hidden = !L.kakao; g.hidden = !L.google; lb.hidden = false;
+        [k, g].forEach(function (a) { a.addEventListener("click", function () { formSave(co); }); });
+        if (RE.get("login") === "fail") $("[data-login-t]", lb).textContent = "로그인하지 못했어요. 다시 해 보시거나 로그인 없이 주문해 주세요.";
+        if (home) return;
+        fetch("/api/shop/me", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (me) { if (!me || !me.login) return;
+          var x = me.last || {}, put = function (n, v) { if (co[n] && !co[n].value && v) co[n].value = v; };
+          put("name", x.name || me.name); put("phone", x.phone); put("email", x.email || me.email); put("zip", x.zip); put("addr1", x.addr1); put("addr2", x.addr2);
+          k.hidden = g.hidden = true; $("[data-login-t]", lb).textContent = (me.name ? me.name + "님, " : "") + "로그인돼 있어요." + (me.last ? " 지난 배송지를 채웠어요. 바꿀 곳만 고쳐 주세요." : " 이번에 주문하면 다음부터 배송지를 채워 드려요.");
+          formSave(co); }).catch(function () {}); }); })();
     var cb = $("[data-cpn]", co);
     if (cb) cb.onclick = function () {
       var code = co.coupon.value.trim(), cm = $(".cpn__m", co);
@@ -322,7 +361,7 @@
       fetch("/api/shop/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
         items: cart(), coupon: CPN && cpnOf(SUB) ? CPN.code : "", buyer: { name: f.name.value, phone: f.phone.value, email: f.email.value }, gift: !intl && f.isGift && f.isGift.checked ? { from: f.gfrom.value, phone: f.gphone.value, msg: f.gmsg.value, wrap: f.gwrap.checked } : null,
         zip: intl ? f.ipostal.value : f.zip.value, addr1: intl ? f.iline1.value : f.addr1.value, addr2: intl ? f.iline2.value : f.addr2.value, memo: f.memo.value, agree: f.agree.checked, mtoOk: !!(f.mtoAgree && f.mtoAgree.checked), mkt: !intl && !!(f.mkt && f.mkt.checked), ref: src(),
-        intl: intl ? { country: f.icountry.value, city: f.icity.value, state: f.istate.value, pm: ipm } : null,
+        intl: intl ? { country: f.icountry.value, city: f.icity.value, state: f.istate.value, pm: ipm } : null, widget: !intl && !!TW,
       }) }).then(function (r) { return r.json(); }).then(function (o) {
         if (!o.ok) throw new Error(o.message || (intl ? "We couldn't create your order." : "주문서를 만들지 못했어요."));
         ga("begin_checkout", { currency: o.currency || "KRW", value: o.amount, items: cart().map(function (i) { return { item_id: i.sku, item_variant: i.o || undefined, quantity: i.q }; }) }); // GA4 구매 전환
@@ -334,6 +373,9 @@
             if (o.currency === "USD") return p.requestPayment(Object.assign(base, { method: "FOREIGN_EASY_PAY", amount: { currency: "USD", value: o.amount },
               foreignEasyPay: { provider: "PAYPAL", country: o.country, products: [{ name: o.orderName, quantity: 1, unitAmount: o.amount, currency: "USD", description: o.orderName }] } }));
             return p.requestPayment(Object.assign(base, { method: "CARD", amount: { currency: "KRW", value: o.amount }, card: { useInternationalCardOnly: true } })); }
+          if (TW && o.w) return TW.setAmount({ currency: "KRW", value: o.amount }).then(function () { return TW.requestPayment({ orderId: o.orderId, orderName: o.orderName,
+            customerName: (f.isGift && f.isGift.checked ? f.gfrom : f.name).value.slice(0, 40), customerMobilePhone: (f.isGift && f.isGift.checked ? f.gphone : f.phone).value.replace(/\D/g, ""), customerEmail: f.email.value || undefined,
+            successUrl: location.origin + "/api/shop/paid?o=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(o.t), failUrl: location.origin + B + "/cart/?fail=1" }); });
           var pm = (f.querySelector("[name=pm]:checked") || {}).value || "CARD";
           return p.requestPayment({ method: "CARD", amount: { currency: "KRW", value: o.amount }, orderId: o.orderId, orderName: o.orderName,
             card: pm === "CARD" ? { flowMode: "DEFAULT" } : { flowMode: "DIRECT", easyPay: pm },
@@ -372,7 +414,7 @@
     fetch("/api/shop/lookup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(q) }).then(function (r) { return r.json(); }).then(function (o) {
       if (!o.ok) { m.textContent = o.error === "busy" ? "잠시 뒤 다시 시도해 주세요." : "주문을 찾지 못했어요. 번호를 다시 확인해 주세요."; return; }
       m.textContent = "";
-      if (q.o && new URLSearchParams(location.search).get("paid") && o.status !== "pending" && o.status !== "canceled") { var gk = "ga-p-" + o.no; try { if (!localStorage.getItem(gk)) { localStorage.setItem(gk, "1"); // GA4 구매 (한 주문에 한 번)
+      if (q.o && new URLSearchParams(location.search).get("paid") && o.status !== "pending" && o.status !== "canceled") { formClear(); var gk = "ga-p-" + o.no; try { if (!localStorage.getItem(gk)) { localStorage.setItem(gk, "1"); // GA4 구매 (한 주문에 한 번)
         ga("purchase", { transaction_id: o.no, currency: "KRW", value: o.total, shipping: o.ship || 0, items: o.items.map(function (i) { return { item_name: i.name, item_variant: i.option || undefined, price: i.price, quantity: i.qty }; }) }); } } catch (e) {} }
       var steps = ["결제 완료", "제작 중", "발송", "배송 중", "배송 완료"], tk = o.trk, moving = tk && tk.ev.length && tk.code !== "INFORMATION_RECEIVED",
         at = { paid: 0, making: 1, shipped: moving ? 3 : 2, done: 4 }[o.status];

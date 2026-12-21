@@ -2514,7 +2514,7 @@ async function toolGate(req, env, url) {
       const [data, sig] = String(url.searchParams.get("state") || "").split(".");
       let st = null;
       if (cfg[pv] && data && sig && same(sig, await tgSig(env, "state|" + data))) { try { st = JSON.parse(new TextDecoder().decode(unb64u(data))); } catch {} }
-      const back = (st && tgNext(st.n)) || "/3d-tools/", fail = tgPage(back.startsWith("/en/")) + "?msg=login";
+      const back = (st && tgNext(st.n)) || "/3d-tools/", fail = back.startsWith("/shop/") ? back.split("?")[0] + "?login=fail" : tgPage(back.startsWith("/en/")) + "?msg=login"; // 쇼핑몰 주문서에서 시작했으면 주문서로
       const clear = tgSet("ut_oauth", "", 0, "/api/auth/");
       if (!st || st.p !== pv || now - st.t > 600e3 || !same(String(st.x || ""), tgCookie(req, "ut_oauth")) || !url.searchParams.get("code")) return tgGo(fail, [clear]);
       const prof = await TG_OAUTH[pv].me(env, url.searchParams.get("code"), ru).catch(() => null);
@@ -3477,7 +3477,7 @@ async function shopRefund(env, kv, id, o, amount, reason, opt = {}) {
   if (["refunded", "canceled"].includes(o.status) || left <= 0) return { error: "done", message: "이미 전액 환불된 주문입니다." };
   const amt = amount ? Math.min(left, Math.max(1, Math.round(amount))) : left;
   if (o.currency === "USD" && amt < left) return { error: "usd", message: "페이팔(달러) 결제는 여기서 전액 환불만 할 수 있습니다. 부분 환불은 토스 상점관리자에서 해 주세요." };
-  const tossEnv = { TOSS_SECRET_KEY: String(env.SHOP_TOSS_SECRET_KEY || env.TOSS_SECRET_KEY || "") };
+  const tossEnv = { TOSS_SECRET_KEY: String((o.w && env.SHOP_TOSS_WIDGET_SECRET_KEY) || env.SHOP_TOSS_SECRET_KEY || env.TOSS_SECRET_KEY || "") }; // 위젯 결제는 위젯 시크릿 키로
   const body = { cancelReason: reason }; if (amt < left || done) body.cancelAmount = amt;
   const r = await tgToss(tossEnv, "/v1/payments/" + encodeURIComponent(key) + "/cancel", body, `shop-refund-${id}-${done}-${amt}`);
   const now = Date.now(), log = (o.refund && o.refund.log) || [];
@@ -3634,15 +3634,15 @@ async function shopOrderNew(req, env, url) {
   if (total < 100) return no("결제 금액이 너무 적어요.");
   const usd = ipm === "PAYPAL" ? intlUsd(total, IC.usd) : 0; // 페이팔은 달러로만 (토스 해외간편결제)
   if (ipm === "PAYPAL" && usd < 1) return no("The order total is too small for PayPal.");
-  const id = shopId(), now = Date.now(), t = rid(20), oid = "SHOP-" + id + "-" + rid(4);
+  const id = shopId(), now = Date.now(), t = rid(20), oid = "SHOP-" + id + "-" + rid(4), acct = await tgSession(req, env).catch(() => null), w = !I && b.widget && shopWidget(env) ? 1 : 0;
   const ref = String(b.ref || "").toLowerCase().replace(/[^\w.-]/g, "").slice(0, 30); // 손님이 어디서 왔나 (인스타 · 네이버 · 상자 QR …)
   const order = { brand: brands.size === 1 ? [...brands][0] : "etc", ...(ref ? { ref } : {}), ...(b.mkt ? { mkt: Date.now() } : {}), ...(b.mtoOk ? { mtoOk: now } : {}), at: now, status: "pending", buyer: gift ? { name: gift.from, phone: gift.phone, email } : { name, phone: I ? "+" + phone.replace(/\D/g, "") : phone, email },
     addr: I ? `${addr1}${addr2 ? ", " + addr2 : ""}, ${city}${state ? ", " + state : ""} ${zip}, ${INTL_CC[cc]}` : `(${zip}) ${addr1} ${addr2}`.trim(),
     ...(I ? { intl: { cc, country: INTL_CC[cc], city, state, pm: ipm } } : {}), ...(usd ? { currency: "USD", usd } : {}), memo: s(b.memo, 200),
     items, total, ship, ...(disc ? { coupon, disc, bdisc } : {}), ...(gift ? { to: { name, phone }, gift: { msg: gift.msg, wrap: gift.wrap }, wrapFee } : {}), ...(items.some((i) => i.mto) ? { mto: 1 } : {}),
-    zip, addr1, addr2, pay: "", carrier: "", track: "", tok: t, oid, src: "shop" };
+    zip, addr1, addr2, pay: "", carrier: "", track: "", tok: t, oid, src: "shop", ...(w ? { w } : {}), ...(acct ? { acct } : {}) };
   await kv.put("shop:o:" + id, JSON.stringify(order), { expirationTtl: 2 * 86400, metadata: { at: now, adminAt: 0 } });
-  return J({ ok: true, id, t, orderId: oid, amount: usd || total, currency: usd ? "USD" : "KRW", ...(I ? { country: cc, krw: total } : {}), clientKey: String(env.TOSS_CLIENT_KEY).trim(),
+  return J({ ok: true, id, t, orderId: oid, amount: usd || total, ...(w ? { w: 1 } : {}), currency: usd ? "USD" : "KRW", ...(I ? { country: cc, krw: total } : {}), clientKey: String(env.TOSS_CLIENT_KEY).trim(),
     orderName: noDot(items[0].name + (items.length > 1 ? ` 외 ${items.length - 1}건` : "")).slice(0, 90) });
 }
 async function shopPaid(req, env, url) {
@@ -3653,7 +3653,7 @@ async function shopPaid(req, env, url) {
   if (o.status !== "pending") return go(`/order/?o=${id}&t=${t}&paid=1`);
   const amt = o.currency === "USD" ? o.usd : o.total; // 페이팔 주문은 달러(센트까지)로 맞춘다 [shop-intl]
   if (!pk || oid !== o.oid || !(Math.abs(amt0 - amt) < 0.005)) return go("/cart/?fail=1");
-  const r = await tgToss(env, "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, "shop-" + oid);
+  const r = await tgToss(shopTossEnv(env, o), "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, "shop-" + oid);
   if (!r.ok && r.unknown) return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>결제 확인 중</title><body style="font:16px/1.7 system-ui;max-width:560px;margin:60px auto;padding:0 20px"><h1>결제 결과를 아직 확인하지 못했어요</h1><p>두 번 결제되지 않으니 안심하세요. 아래 단추를 눌러 다시 확인해 주세요.</p><p><a href="${h(url.pathname + url.search)}">다시 확인하기</a></p><p>계속 이 화면이 나오면 ${ORG.phone} 으로 연락 주세요.</p></body>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
   if (!r.ok) { await shopFailLog(env, r.code, r.message).catch(() => {}); return go("/cart/?fail=1"); }
   await shopFinalize(env, kv, id, r.data || {}, pk, oid);
@@ -3679,6 +3679,7 @@ async function shopFinalize(env, kv, id, dt, pk, oid) {
     Lg.rows.push({ id: crypto.randomUUID(), date: new Date(now + 9 * 3600e3).toISOString().slice(0, 10), kind: "sale", biz: "쇼핑몰 " + (SHOP_BRAND[o.brand] || SHOP_BRAND.etc), partner: o.buyer.name, item: "쇼핑몰 주문 " + id,
       supply, vat: o.total - supply, evidence: "card", nodeduct: false, memo: "토스 결제 " + oid + (o.intl ? ` · 해외 주문(${o.intl.country}${o.currency === "USD" ? `, 페이팔 US$${o.usd}, 원화 입금액은 정산 때 달라질 수 있음` : ", 해외카드"}) · 수출 영세율 해당 여부 세무사 확인` : ""), at: now });
     await kv.put("admin:ledger", JSON.stringify(Lg)); } catch {}
+  if (o.acct && !o.intl) { const to = o.to || o.buyer || {}; await kv.put("shop:me:" + o.acct, JSON.stringify({ name: to.name || "", phone: to.phone || "", email: (o.buyer || {}).email || "", zip: o.zip || "", addr1: o.addr1 || "", addr2: o.addr2 || "", at: now })).catch(() => {}); } // 로그인 손님의 지난 배송지 (다음 주문서 채우기)
   const make = await shopMakeNotes(kv, o).catch(() => []); // 공장 주문 준비: 모델 아카이브에서 이 상품의 업체용 파일 이름을 찾아 알림에 붙인다
   await ownerAlert(env, `쇼핑몰 새 주문 ${id} ${won0(o.total)}원${o.intl ? ` · 해외 ${o.intl.country}${o.currency === "USD" ? ` 페이팔 US$${o.usd}` : " 해외카드"}` : ""} · ${o.items.map((i) => i.name + (optTxt(i) ? "(" + optTxt(i) + ")" : "") + "×" + i.qty).join(", ")} · ${o.buyer.name}${o.gift ? ` · 선물${o.gift.wrap ? "(포장)" : ""} → ${o.to?.name || ""}` : ""}${o.mto ? " · 주문 제작(재고 없음)" : ""}${make.length ? " · 공장 파일 " + make.join(", ") : ""} · ur-team.com/admin/#shop`).catch(() => {});
   await orderMail(env, "paid", id, o).catch(() => {}); // 사장님 메일(상황판 매출) — 열쇠가 없으면 보내지 않음
@@ -3689,6 +3690,10 @@ async function shopFinalize(env, kv, id, dt, pk, oid) {
 // ── 토스 웹훅 (PAYMENT_STATUS_CHANGED) ── 손님이 카드 인증 뒤 창을 닫아 돌아오지 않아도 주문을 확정한다.
 // 상점관리자 > 개발자센터 > 웹훅 에 https://ur-team.com/api/shop/toss-hook 를 'PAYMENT_STATUS_CHANGED' 로 등록. 열쇠는 따로 없음(TOSS_SECRET_KEY 그대로).
 // 웹훅 본문은 믿지 않는다: paymentKey 로 토스에 직접 물어(결제 조회) 주문 번호 · 금액이 우리 주문과 같을 때만 승인 · 확정한다. 토스가 다시 보내지 않게 늘 200 으로 답한다.
+// 토스 결제위젯 (12-21 사장님 요청: 한 화면에 카드 + 간편결제 목록). 열쇠 2개(SHOP_TOSS_WIDGET_CLIENT_KEY gck · SHOP_TOSS_WIDGET_SECRET_KEY gsk)가 다 있을 때만 켠다.
+// 위젯으로 결제한 주문(o.w)은 승인 · 조회 · 환불을 위젯 시크릿 키로 한다 (결제창 주문은 원래 열쇠 그대로).
+const shopWidget = (env) => { const ck = String(env.SHOP_TOSS_WIDGET_CLIENT_KEY || "").trim(), sk = String(env.SHOP_TOSS_WIDGET_SECRET_KEY || "").trim(); return ck && sk ? ck : ""; };
+const shopTossEnv = (env, o) => (o && o.w && String(env.SHOP_TOSS_WIDGET_SECRET_KEY || "").trim() ? { ...env, TOSS_SECRET_KEY: String(env.SHOP_TOSS_WIDGET_SECRET_KEY).trim() } : env);
 async function tossGet(env, path) {
   const sk = String(env.TOSS_SECRET_KEY || "").trim(); if (!sk) return null;
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
@@ -3702,11 +3707,11 @@ async function shopTossHook(req, env) {
   if (!kv || e.eventType !== "PAYMENT_STATUS_CHANGED" || !pk || !/^SHOP-/.test(oid)) return ok(); // 쇼핑몰 주문만 (견적서 · 구독은 원래대로)
   const id = oid.slice(5, oid.lastIndexOf("-")), o = SHOP_NO.test(id) ? await kv.get("shop:o:" + id, "json") : null;
   if (!o || o.status !== "pending" || o.oid !== oid) return ok();
-  const P = await tossGet(env, "/v1/payments/" + encodeURIComponent(pk)); if (!P || P.orderId !== oid) return ok();
+  const P = await tossGet(shopTossEnv(env, o), "/v1/payments/" + encodeURIComponent(pk)); if (!P || P.orderId !== oid) return ok();
   const amt = o.currency === "USD" ? o.usd : o.total; if (!(Math.abs((+P.totalAmount || 0) - amt) < 0.005)) { await shopFailLog(env, "HOOK_AMOUNT", `웹훅 금액이 주문과 달라요 ${id}`).catch(() => {}); return ok(); }
   let dt = P;
   if (P.status === "IN_PROGRESS") { // 인증은 끝났고 승인만 남음 (손님 창이 돌아오지 않은 경우)
-    const r = await tgToss(env, "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, "shop-" + oid); // 돌아오는 길과 같은 열쇠: 토스가 두 번 승인하지 않는다
+    const r = await tgToss(shopTossEnv(env, o), "/v1/payments/confirm", { paymentKey: pk, orderId: oid, amount: amt }, "shop-" + oid); // 돌아오는 길과 같은 열쇠: 토스가 두 번 승인하지 않는다
     if (!r.ok) { if (!r.unknown) await shopFailLog(env, r.code, r.message).catch(() => {}); return ok(); }
     dt = r.data || P;
   } else if (P.status !== "DONE") return ok();
@@ -3997,7 +4002,7 @@ function taxEst(rows, from, to, T, kind) { // 장부만으로 낸 대략의 금�
 }
 const ymEnd = (ym) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).toISOString().slice(0, 10);
 async function tossSettle(env, from, to) { // 토스 정산 내역 (매출일 기준, 실제 키만 · 시험 키는 건너뜀) → { rows } · { none } · null(실패 → 다음에 다시)
-  const keys = [...new Set([env.SHOP_TOSS_SECRET_KEY, env.TOSS_SECRET_KEY].map((k) => String(k || "").trim()).filter((k) => k && !k.startsWith("test_")))];
+  const keys = [...new Set([env.SHOP_TOSS_SECRET_KEY, env.TOSS_SECRET_KEY, env.SHOP_TOSS_WIDGET_SECRET_KEY].map((k) => String(k || "").trim()).filter((k) => k && !k.startsWith("test_")))];
   if (!keys.length) return { none: true, rows: [] };
   const rows = [];
   for (const k of keys) for (let page = 1; page <= 20; page++) {
@@ -5930,8 +5935,11 @@ export default {
       if (kv) await kv.put("shop:epostChk", JSON.stringify(r), { expirationTtl: 3600 }); return J(r);
     }
     if (url.pathname === "/api/shop/catalog") { const kv0 = store(env); if (kv0) await shopFixOnce(env, kv0, url.origin).catch(() => 0);
-      const kv = kv0, pub = kv ? await shopPubGet(kv) : { cfg: SHOP_CFG0, p: {} }; return J({ cfg: pub.cfg, p: pub.p, sets: pub.sets || {}, col: pub.col || {}, colk: pub.colk || {}, best: pub.best || {}, rvs: pub.rvs || [], banners: pub.banners || [], pay: payable(env) }, "public, max-age=30"); }
+      const kv = kv0, pub = kv ? await shopPubGet(kv) : { cfg: SHOP_CFG0, p: {} }; return J({ cfg: pub.cfg, p: pub.p, sets: pub.sets || {}, col: pub.col || {}, colk: pub.colk || {}, best: pub.best || {}, rvs: pub.rvs || [], banners: pub.banners || [], pay: payable(env), wck: shopWidget(env), login: { kakao: !!tgCfg(env).kakao, google: !!tgCfg(env).google } }, "public, max-age=30"); }
     if (url.pathname === "/api/shop/partner-apply" && req.method === "POST") { try { return await partnerApply(req, env); } catch { return J({ ok: false, message: "신청하지 못했어요. 이메일로 보내 주세요." }); } }
+    if (url.pathname === "/api/shop/me") { // 로그인한 손님(카카오 · 구글, 3D 도구와 같은 계정)의 이름 · 이메일 · 지난 배송지. 쿠키가 ur-team.com 에만 있어 shop 주소에서는 늘 비로그인
+      const id = await tgSession(req, env).catch(() => null), a = id ? await tgLoad(env, id) : null, kv = store(env), last = id && kv ? await kv.get("shop:me:" + id, "json").catch(() => null) : null;
+      return new Response(JSON.stringify(a ? { login: true, name: a.name || "", email: a.email || "", last: last ? { name: last.name, phone: last.phone, email: last.email, zip: last.zip, addr1: last.addr1, addr2: last.addr2 } : null } : { login: false }), { headers: { "content-type": "application/json", "cache-control": "private, no-store" } }); }
     if (url.pathname === "/api/shop/order" && req.method === "POST") { try { return await shopOrderNew(req, env, url); } catch { return J({ ok: false, message: "주문서를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요." }); } }
     if (url.pathname === "/api/shop/toss-hook" && req.method === "POST") { try { return await shopTossHook(req, env); } catch { return new Response("ok"); } }
     if (url.pathname === "/api/shop/paid") { try { return await shopPaid(req, env, url); } catch { return new Response("결제를 확인하지 못했습니다. 이 페이지를 새로 고치거나 연락 주세요.", { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } }); } }
