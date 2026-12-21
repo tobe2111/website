@@ -53,32 +53,30 @@ export async function channelRows(db, now = Date.now()) {
     c.ai = true;
     return c;
   };
-  for (const c of clients.slice(0, 300)) {
-    const rep = await A.getReport(db, c.customer_id);
+  // 고객마다 리포트를 차례로 읽으면 고객 수만큼 기다림이 쌓인다(12곳이면 12번). 모두 한꺼번에 읽고, 순서는 그대로 둔다.
+  const perClient = await Promise.all(clients.slice(0, 300).map(async (c) => {
+    const gid = G.digits(c.google_customer_id || ""), mid = M.digits(c.meta_account_id || "");
+    const gLinked = !!(gid && gById.has(gid)), mLinked = !!(mid && mById.has(mid));
+    if (gLinked) used.add(gid);
+    if (mLinked) mUsed.add(mid);
+    const [rep, gCell, mCell] = await Promise.all([A.getReport(db, c.customer_id),
+      gLinked ? gadsCell(gById.get(gid)) : null, mLinked ? metaCell(mById.get(mid)) : null]);
     const ch = (rep && rep.channels) || {};
-    const gid = G.digits(c.google_customer_id || "");
-    let google = null;
-    if (gid && gById.has(gid)) { google = await gadsCell(gById.get(gid)); used.add(gid); }
+    let google = gCell;
     if (!google && ch.google) google = cellOf({ ...ch.google, generatedAt: rep.generatedAt, period: rep.period }, `/super/ads#c-${c.customer_id}`);
     const naver = cellOf(rep, `/super/ads#c-${c.customer_id}`);
-    const mid = M.digits(c.meta_account_id || "");
-    let meta = null;
-    if (mid && mById.has(mid)) { meta = await metaCell(mById.get(mid)); mUsed.add(mid); }
+    let meta = mCell;
     if (!meta && ch.meta) meta = cellOf({ ...ch.meta, generatedAt: rep.generatedAt, period: rep.period }, `/super/ads#c-${c.customer_id}`);
-    if (!naver && !google && !meta) continue;
-    rows.push({ name: c.name || c.naver_name || c.customer_id, naver, google, meta, client: c.customer_id,
-      linked: { google: gid && gById.has(gid) ? gid : "", meta: mid && mById.has(mid) ? mid : "" } });
-  }
-  for (const a of gAccounts) {
-    if (used.has(G.digits(a.customer_id))) continue;
-    const google = await gadsCell(a);
-    if (google) rows.push({ name: a.name || G.dashed(a.customer_id), naver: null, google, meta: null, unlinked: { kind: "google", id: G.digits(a.customer_id) } });
-  }
-  for (const a of mAccounts) {
-    if (mUsed.has(a.account_id)) continue;
-    const meta = await metaCell(a);
-    if (meta) rows.push({ name: a.name || `act_${a.account_id}`, naver: null, google: null, meta, unlinked: { kind: "meta", id: a.account_id } });
-  }
+    if (!naver && !google && !meta) return null;
+    return { name: c.name || c.naver_name || c.customer_id, naver, google, meta, client: c.customer_id,
+      linked: { google: gLinked ? gid : "", meta: mLinked ? mid : "" } };
+  }));
+  for (const r of perClient) if (r) rows.push(r);
+  const gRest = gAccounts.filter((a) => !used.has(G.digits(a.customer_id)));
+  const mRest = mAccounts.filter((a) => !mUsed.has(a.account_id));
+  const [gCells, mCells] = await Promise.all([Promise.all(gRest.map(gadsCell)), Promise.all(mRest.map(metaCell))]);
+  gRest.forEach((a, i) => { const google = gCells[i]; if (google) rows.push({ name: a.name || G.dashed(a.customer_id), naver: null, google, meta: null, unlinked: { kind: "google", id: G.digits(a.customer_id) } }); });
+  mRest.forEach((a, i) => { const meta = mCells[i]; if (meta) rows.push({ name: a.name || `act_${a.account_id}`, naver: null, google: null, meta, unlinked: { kind: "meta", id: a.account_id } }); });
   for (const r of rows) {
     const cells = [r.naver, r.google, r.meta].filter(Boolean);
     r.cost = cells.reduce((s, c) => s + c.cost, 0);
@@ -161,8 +159,8 @@ function linkForm(r, clients, csrf) {
 
 export async function superChannels(ctx) {
   const { db, user, csrf, query } = ctx;
-  const rows = await channelRows(db);
-  const clients = (await A.listClients(db)).slice(0, 300);
+  const [rows, allClients] = await Promise.all([channelRows(db), A.listClients(db)]);
+  const clients = allClients.slice(0, 300);
   const unlinkedN = rows.filter((r) => r.unlinked).length;
   const sum = (k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
   const cost = sum("cost"), sales = sum("sales");
