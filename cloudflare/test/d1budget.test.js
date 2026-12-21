@@ -73,3 +73,22 @@ test("요청마다 D1 객체가 새로 와도(실제 Cloudflare) 스키마 도�
   await go(); await go();
   assert.ok(FreshD1.n <= 4, `두 번째부터는 거의 묻지 않아야 함: ${FreshD1.n}번`);
 });
+
+test("한 요청 안 설정 사본: 여러 번 읽어도 D1 한 번, 바꾸면 곧바로 새 값", async () => {
+  const { instrumentDb } = await import("../src/index.js");
+  const env = makeEnv();
+  const acc = { n: 0, ms: 0 };
+  const db = instrumentDb(env.DB, acc);
+  await D.setSetting(env.DB, "a", "1"); await D.setSetting(env.DB, "b", "2");
+  const n0 = acc.n;
+  assert.equal(await D.getSetting(db, "a"), "1");
+  assert.equal(await D.getSetting(db, "b"), "2");
+  assert.equal(await D.getSetting(db, "없음"), null);
+  assert.equal(acc.n - n0, 1);
+  await D.setSetting(db, "a", "9");
+  assert.equal(await D.getSetting(db, "a"), "9");
+  await D.run(db, "DELETE FROM settings WHERE key='b'");
+  assert.equal(await D.getSetting(db, "b"), null);
+  await db.prepare("UPDATE settings SET value=? WHERE key=?").bind("7", "a").run();
+  assert.equal(await D.getSetting(db, "a"), "7");
+});

@@ -356,7 +356,16 @@ export const purgeOldLeads = async (db, aid, days) => {
 };
 
 // ----- Settings (자동 생성 키·설정 저장) -----
-export const getSetting = async (db, key) => { const r = await first(db, "SELECT value FROM settings WHERE key=?", key); return r ? r.value : null; };
+export const getSetting = async (db, key) => {
+  // 요청 단위 사본(index.js instrumentDb 가 켬): 한 화면에서 설정을 수십 번 읽어도 D1 은 한 번
+  if (db && db.__snapSettings) {
+    if (!db.__snap) db.__snap = db.prepare("SELECT key, value FROM settings").all()
+      .then((r) => new Map(((r && r.results) || []).map((x) => [x.key, x.value]))).catch(() => null);
+    const m = await db.__snap;
+    if (m) return m.has(key) ? m.get(key) : null;
+  }
+  const r = await first(db, "SELECT value FROM settings WHERE key=?", key); return r ? r.value : null;
+};
 export const setSetting = (db, key, value) => run(db, "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", key, value);
 export const delSetting = (db, key) => run(db, "DELETE FROM settings WHERE key=?", key);
 

@@ -906,7 +906,7 @@ async function serveMedia(env, key) {
 
 // 보안 헤더 + 쿠키 부착 (+ 선택: Cloudflare Web Analytics 주입)
 // D1 계측: 요청당 쿼리 수·소요 시간 집계 (Server-Timing 으로 노출 → 개발자도구에서 병목 확인)
-function instrumentDb(db, acc) {
+export function instrumentDb(db, acc) {
   const wrapStmt = (stmt) => ({
     bind: (...a) => wrapStmt(stmt.bind(...a)),
     first: async (...a) => { const t0 = Date.now(); try { return await stmt.first(...a); } finally { acc.n++; acc.ms += Date.now() - t0; } },
@@ -915,8 +915,19 @@ function instrumentDb(db, acc) {
     __raw: stmt,
   });
   // batch 도 넘겨 준다, 없으면 묶음 쓰기(키워드 모으기 등)가 관리자 화면에서 500 으로 죽는다
-  const batch = async (stmts) => { const t0 = Date.now(); try { return await db.batch(stmts.map((s) => (s && s.__raw) || s)); } finally { acc.n++; acc.ms += Date.now() - t0; } };
-  return { prepare: (sql) => wrapStmt(db.prepare(sql)), batch };
+  // 설정 표(settings)는 작다(수십 줄). 한 요청 안에서는 처음 한 번 통째로 읽어 두고 D.getSetting 이 그 사본을 쓴다.
+  // 설정 표를 바꾸는 문장이 지나가면 사본을 버린다(바꾼 값을 같은 요청에서 곧바로 다시 읽어도 맞게).
+  const w = { __snapSettings: true, __snap: null, batch: null, prepare: null };
+  const writesSettings = (sql) => /^\s*(INSERT|UPDATE|DELETE|REPLACE)\b[\s\S]*\bsettings\b/i.test(String(sql));
+  w.prepare = (sql) => {
+    if (!writesSettings(sql)) return wrapStmt(db.prepare(sql));
+    w.__snap = null;
+    const st = wrapStmt(db.prepare(sql)), clear = (p) => p.finally(() => { w.__snap = null; });
+    const wrapW = (x) => ({ ...x, bind: (...a) => wrapW(x.bind(...a)), first: (...a) => clear(x.first(...a)), all: (...a) => clear(x.all(...a)), run: (...a) => clear(x.run(...a)) });
+    return wrapW(st);
+  };
+  w.batch = async (stmts) => { const t0 = Date.now(); try { return await db.batch(stmts.map((s) => (s && s.__raw) || s)); } finally { w.__snap = null; acc.n++; acc.ms += Date.now() - t0; } };
+  return w;
 }
 
 async function finalize(res, setCookies, env, timing, canonical = "", assoc = null) {
