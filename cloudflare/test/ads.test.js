@@ -2003,3 +2003,22 @@ test("효과 검증 실험: 매출을 모르는 계정은 이익 대신 광고�
   assert.match(line, /이익으로는 견주지 않음/); assert.match(line, /광고비 -100원/); assert.match(line, /전환 -0.15/);
   assert.doesNotMatch(line, /더 남음/);
 });
+
+test("AI 관리 성적표: 비교 고객이 늘어도 DB 질문 수는 그대로 (고객마다 차례로 묻지 않음)", async () => {
+  const count = async (nPeers) => {
+    const db = makeEnv().DB;
+    const ids = Array.from({ length: nPeers }, (_, i) => ({ id: String(90100 + i), name: "p" + i }));
+    await A.syncClients(db, [{ id: "90001", name: "AI" }, ...ids]);
+    await D.run(db, "UPDATE ads_clients SET autopilot=1, autopilot_on_at='2026-11-01' WHERE customer_id='90001'");
+    const put = async (cid, from, n, profit) => { for (let i = 0; i < n; i++) await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit, sales) VALUES (?,?,?,?,?)", cid, new Date(Date.parse(from + "T00:00:00Z") + i * 86400000).toISOString().slice(0, 10), 10000, profit, 40000); };
+    for (const cid of ["90001", ...ids.map((x) => x.id)]) { await put(cid, "2026-10-04", 28, 1000); await put(cid, "2026-11-01", 28, cid === "90001" ? 1500 : 1100); }
+    const c = await A.getClient(db, "90001");
+    let n = 0; const orig = db.prepare.bind(db); db.prepare = (sql) => { n++; return orig(sql); };
+    const s = await A.aiScorecard(db, c, "2026-12-05");
+    db.prepare = orig;
+    assert.ok(Math.abs(s.peer - 0.1) < 1e-9);
+    assert.equal(s.peers, nPeers);
+    return n;
+  };
+  assert.equal(await count(3), await count(12));
+});
