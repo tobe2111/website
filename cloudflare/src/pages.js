@@ -366,7 +366,8 @@ export async function home(ctx, opts = {}) {
   // 기본 홈은 variant "" 로 세므로 둘을 나란히 비교할 수 있다.
   const variant = String(opts.variant || "");
   const lay = parseLayout(opts.layoutJson || assoc.home_layout, assoc.name);
-  if (countable(ctx, variant, "view")) await D.bumpLandingView(db, assoc.id, variant).catch(() => {});
+  // 방문 세기는 화면 그리기와 상관없으니 띄워만 두고 끝에서 받는다(기다리는 차례 하나를 아낀다)
+  const bump = countable(ctx, variant, "view") ? D.bumpLandingView(db, assoc.id, variant).catch(() => {}) : null;
   // 이 방문이 어느 사본에서 시작됐는지 30분만 기억한다. 손님은 홈에서 곧장 신청하지 않고
   // 가게를 눌러 보고 검색해 본 뒤에 움직이므로, 그 여정을 이어 붙이지 않으면
   // "어느 홈이 실제로 입점 신청을 만들었나" 를 영원히 알 수 없다.
@@ -375,6 +376,12 @@ export async function home(ctx, opts = {}) {
   // 독립 쿼리는 병렬로, D1 은 쿼리마다 네트워크 왕복이라 직렬 대기가 TTFB 로 직결됨
   // 한 줄 목록 구성은 한 화면에 12곳을 담는다. 12곳을 받아 두고 사진 카드 구성에서만 8곳으로 자른다
   // (4열 그리드는 8이라야 마지막 줄이 꽉 찬다).
+  // 팝업 · 대문 행사 · 언론 구역도 함께 띄운다(예전엔 아래에서 하나씩 차례로 물었다)
+  const coverOn = lay.some((x) => x.type === "festcover" && x.enabled !== false);
+  const pressOn = lay.some((x) => x.type === "press" && x.enabled !== false);
+  const popupsP = D.listActivePopups(db, assoc.id, 3).catch(() => []);
+  const coverP = coverOn ? D.coverEvent(db, assoc.id).catch(() => null) : Promise.resolve(null);
+  const pressP = pressOn ? D.listPressLive(db, assoc.id, 11).catch(() => []) : Promise.resolve([]);
   const [{ items }, notices, events, stats, cats, names, recentUpdates, hourRows] = await Promise.all([
     D.listBusinessesPaged(db, assoc.id, { perPage: 12 }),
     // 공지는 10건 받는다. 사진 있는 공지 셋이 카드로 서고 나머지가 한 줄 목록이 되는데,
@@ -388,18 +395,16 @@ export async function home(ctx, opts = {}) {
     D.listBusinessHours(db, assoc.id),
   ]);
   // 홈 팝업, 관리자가 띄운 안내창. 기간이 지난 것은 질의에서 이미 빠집니다.
-  const popups = await D.listActivePopups(db, assoc.id, 3).catch(() => []);
+  const popups = await popupsP;
   // 대문 행사, 관리자가 체크한 한 건. **날짜가 지난 것은 질의가 주지 않아** 구역이 스스로 사라진다.
   // 구역을 껐으면 묻지도 않는다(질의 한 번을 아낀다).
-  const coverOn = lay.some((x) => x.type === "festcover" && x.enabled !== false);
-  const coverEv = coverOn ? await D.coverEvent(db, assoc.id).catch(() => null) : null;
+  const coverEv = await coverP;
   const coverAlso = coverEv ? await D.sameDayEvents(db, assoc.id, coverEv.event_date, coverEv.id).catch(() => []) : [];
   // 언론 속 우리 골목, **관리자가 고른 것(live)만** 가져온다. 구역을 껐으면 묻지도 않는다.
-  const pressOn = lay.some((x) => x.type === "press" && x.enabled !== false);
   // 7건을 가져온다, 6건을 보여주고, 일곱 번째가 있으면 '전체보기' 를 띄운다.
   // 홈이 거는 열 건 + 한 건. 한 건 더 받아 와야 '전체보기' 를 띄울지 말지를 알 수 있다
   // (열 건 이하인데 링크가 있으면 눌러도 더 없는 링크가 된다).
-  const pressRows = pressOn ? await D.listPressLive(db, assoc.id, 11).catch(() => []) : [];
+  const pressRows = await pressP;
   const cardItems = items.slice(0, 8);
   const covers = await D.coverImagesFor(db, cardItems.map((b) => b.id));
   const businessesHtml = cardItems.map((b) => businessCard(base, b, covers.get(b.id))).join("");
@@ -515,6 +520,7 @@ export async function home(ctx, opts = {}) {
       "query-input": "required name=search_term_string",
     },
   };
+  if (bump) await bump;
   return html(layout({ title: "", assoc, base, user, body: body + popupLayer(popups), activeNav: `${base}/`, csrf, description: assoc.tagline, jsonLd: [orgLd, siteLd],
     scripts: `${names.length ? `<script src="${assetUrl("/js/suggest.js")}" defer></script>` : ""}${popups.length ? `<script src="${assetUrl("/js/popup.js")}" defer></script>` : ""}${cardItems.length ? `<script src="${assetUrl("/js/rail.js")}" defer></script>` : ""}` }));
 }
@@ -3399,6 +3405,20 @@ export async function admin(ctx) {
   const BIZ_PER = 50;
   const bizPage = Math.max(1, parseInt(query.get("bp") || "1", 10) || 1);
   const inboxStatus = D.LEAD_STATUSES.includes(query.get("is")) ? query.get("is") : "";
+  // 아래에서 하나씩 차례로 기다리던 조회를 미리 한꺼번에 띄워 둔다(쓰는 자리에서 받는다).
+  // 실패 처리는 원래 자리 그대로 둔다, 여기서는 '처리 안 된 실패' 경고만 막는다.
+  const early = (p) => { p.catch(() => {}); return p; };
+  const isMerchantKind = kindOf(assoc).id === "merchant";
+  const pre = {
+    press: isMerchantKind ? early(D.countPressPending(db, assoc.id)) : null,
+    pinned: early(D.countBusinessMarkers(db, assoc.id)), photo: early(D.countBusinessesWithImage(db, assoc.id)),
+    noPin: early(D.listBusinessesNoPin(db, assoc.id, 8)), noImage: early(D.listBusinessesNoImage(db, assoc.id, 8)),
+    others: assoc.kind === "esign" ? null : early(D.listBusinessesOther(db, assoc.id)),
+    staff: early(D.listUsersByAssociation(db, assoc.id, "STAFF")), teams: early(D.listTeams(db, assoc.id)), teamCount: early(D.teamCounts(db, assoc.id)),
+    wallet: early(Promise.all([D.getBalance(db, assoc.id), D.messageStats(db, assoc.id), D.listMessages(db, assoc.id, 10),
+      D.listCreditOrders(db, assoc.id, 5), priceOf(db, "alimtalk", assoc.id)])),
+    otp: early(otpRequired(db)), docs: early(D.listDocuments(db, assoc.id)),
+  };
   const [s, all, notices, events, members, admins, notifs, unread, auditLog, met, assocProducts, allRsvps, dueRowsRaw, visitsRaw, popupList, bizPageData, bizCounts, inbox, inboxCounts, topBiz, outcomes, byDay, assocCoupons, couponUses, couponUsed30, consentForms, consents, consentCounts] = await Promise.all([
     D.stats(db, assoc.id),
     D.listAllBusinesses(db, assoc.id),
@@ -3432,7 +3452,7 @@ export async function admin(ctx) {
   const visits = { cur: Number(visitsRaw && visitsRaw.cur) || 0, prev: Number(visitsRaw && visitsRaw.prev) || 0 };
   const lay = parseLayout(assoc.home_layout, assoc.name);
   // 언론 보도, 고를 기사가 쌓여 있는지. 배지가 없으면 회장님이 그 화면을 다시 안 여신다.
-  const pressPending = kindOf(assoc).id === "merchant" ? await D.countPressPending(db, assoc.id).catch(() => 0) : 0;
+  const pressPending = pre.press ? await pre.press.catch(() => 0) : 0;
 
   // ── 홈 A/B, 같은 상인회의 다른 홈 구성을 나란히 놓고 무엇이 실제로 통했는지 본다.
   // 성공을 하나로 합치지 않는다. 상인회에는 목적이 둘이다,
@@ -3474,13 +3494,13 @@ export async function admin(ctx) {
   const mk = mapKeys(env);
   const setup = {
     total: all.length,
-    pinned: await D.countBusinessMarkers(db, assoc.id).catch(() => 0),
-    photo: await D.countBusinessesWithImage(db, assoc.id).catch(() => 0),
-    noPin: await D.listBusinessesNoPin(db, assoc.id, 8).catch(() => []),
-    noImage: await D.listBusinessesNoImage(db, assoc.id, 8).catch(() => []),
+    pinned: await pre.pinned.catch(() => 0),
+    photo: await pre.photo.catch(() => 0),
+    noPin: await pre.noPin.catch(() => []),
+    noImage: await pre.noImage.catch(() => []),
   };
   {
-    const others = assoc.kind === "esign" ? [] : await D.listBusinessesOther(db, assoc.id).catch(() => []);
+    const others = pre.others ? await pre.others.catch(() => []) : [];
     setup.other = others.length;
     setup.guessable = others.filter((b) => mapCategory(b.name) !== "기타").length;
   }
@@ -3511,10 +3531,10 @@ export async function admin(ctx) {
       ${bizQ || bizStatus ? `<a href="${base}/admin#s-people">조건 지우기</a>` : "아래 <b>회원 추가</b>에서 상호만 치면 주소·전화가 자동으로 채워집니다."}</div>`}</div>${bizPager}`;
   // 전자계약 조직은 '담당자'(관리자·담당자)를 관리한다, 목록·권한회수·비번 재발급이 필요하다.
   // 한 번 발급한 계정을 회수할 방법이 없으면 퇴사자가 계약을 계속 만들 수 있다.
-  const staffList = [...admins, ...(await D.listUsersByAssociation(db, assoc.id, "STAFF"))];
+  const staffList = [...admins, ...(await pre.staff)];
   const roleLabel = (r) => (r === "ADMIN" ? '<span class="badge badge-brand">관리자</span>' : '<span class="badge badge-info">담당자</span>');
   // 부서, 만들어 두면 담당자 표에 배정 칸이 생긴다. 하나도 없으면 칸 자체를 그리지 않는다.
-  const teams = await D.listTeams(db, assoc.id);
+  const teams = await pre.teams;
   const teamOf = (id) => (teams.find((t) => t.id === id) || {}).name || "";
   const teamCell = (m) => !teams.length ? "" : `<td class="team-cell">${m.role === "ADMIN"
     ? '<small class="txt-muted">전부 봅니다</small>'
@@ -3533,7 +3553,7 @@ export async function admin(ctx) {
   // ---- 부서 패널 ----
   // 왜 '켜기' 를 따로 두는가: 부서를 만들자마자 화면이 나뉘면, 시험 삼아 하나 만들어 본
   // 관리자가 담당자들의 계약 목록을 통째로 비워 버린다. 만드는 것과 켜는 것을 갈라 둔다.
-  const teamCount = await D.teamCounts(db, assoc.id);
+  const teamCount = await pre.teamCount;
   const unassigned = staffList.filter((m) => m.role !== "ADMIN" && !m.team_id).length;
   const teamRows = teams.length ? teams.map((t) => `<tr>
       <td><form method="post" action="${base}/admin/teams/${t.id}/rename" class="inline-form team-rename">
@@ -3914,10 +3934,7 @@ export async function admin(ctx) {
       <button class="btn-linkish">우리 상인회는 회비를 걷지 않습니다, 이 표 감추기</button>
     </form></section>`;
   // ----- 알림톡: 잔액·충전 신청·발송 이력 -----
-  const [balance, msgStats, msgs, orders, unitPrice] = await Promise.all([
-    D.getBalance(db, assoc.id), D.messageStats(db, assoc.id), D.listMessages(db, assoc.id, 10),
-    D.listCreditOrders(db, assoc.id, 5), priceOf(db, "alimtalk", assoc.id),
-  ]);
+  const [balance, msgStats, msgs, orders, unitPrice] = await pre.wallet;
   const withPhone = members.filter((m) => m.phone).length;
   const sendable = unitPrice > 0 ? Math.floor(balance / unitPrice) : 0;
   const orderRows = orders.length ? orders.map((o) => `<li>${o.amount.toLocaleString()}원 · ${esc(kstStamp(o.created_at, { year: false }))}
@@ -3928,7 +3945,7 @@ export async function admin(ctx) {
   // 알림 자동화가 꺼져 있으면(기본) 이 패널은 '잔액'이 아니라 '켜시겠습니까'가 주제다.
   const autoOn = autoNotifyOn(assoc);
   const platformReady = notifyEnabled(env);
-  const otpOn = await otpRequired(db);
+  const otpOn = await pre.otp;
   const notifyOpen = autoOn ? balance < unitPrice : true;
   const autoSwitch = `<form method="post" action="${base}/admin/notify-auto" class="stack-form compact">
       <input type="hidden" name="on" value="${autoOn ? "0" : "1"}" />
@@ -3975,7 +3992,7 @@ export async function admin(ctx) {
   const T = assocTerms(assoc);
   const isEsign = K.id === "esign";
   const isFranchise = C.landing;
-  const docs = await D.listDocuments(db, assoc.id);
+  const docs = await pre.docs;
   // 최근 활동, 알림함이 비어도 "요즘 무슨 일이 있었나" 는 보여야 한다.
   // 알림(사람이 한 일에 대한 통지)에 가입·공지·행사·계약 기록을 시간순으로 섞는다. 알림이 하나도 없는
   // 새 상인회에서 "알림이 없습니다" 한 줄만 뜨면 화면 반이 비고, 회장님은 홈페이지가 죽은 줄 안다.
