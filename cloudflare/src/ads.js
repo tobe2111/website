@@ -581,6 +581,25 @@ export async function handleApi({ env, db, url, request }) {
     out.learning = await shadowLearning(db).catch(() => null);
     return jres(out);
   }
+  if (path === "/ads/api/configs") {
+    // 엔진 리허설용: 고객 설정을 읽기만 (sync 처럼 고객을 등록하거나 '마지막 실행' 시각을 바꾸지 않음)
+    if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const clients = {};
+    for (const r of await listClients(db)) clients[r.customer_id] = clientOut(r);
+    return jres({ clients });
+  }
+  if (path === "/ads/api/gate-preview") {
+    // 엔진 리허설용: '이 리포트가 오면 자동 운영이 무엇을 쉬겠나'를 저장 · 실행 없이 판정만 (마진 · 기준선 · 판단 기준)
+    if (m !== "POST") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const body = await readJson(request, 2_000_000);
+    if (body.error) return jres({ error: body.error }, body.status);
+    const v = body.value || {};
+    const c = await getClient(db, String(v.customerId || ""));
+    if (!c) return jres({ error: "없는 고객입니다." }, 404);
+    const tasks = {};
+    for (const t of AUTOPILOT_TASKS) tasks[t] = marginGate(c, v.report || null, t);
+    return jres({ autopilot: !!c.autopilot, tasks, contractBreak: Object.values(tasks).includes(CONTRACT_BREAK) });
+  }
   if (path === "/ads/api/managed-count") {
     // 아침 실행이 묶음 수를 정하려고, 'AI 관리' 고객 수만 (키 · 이름 없음)
     if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
@@ -1625,6 +1644,18 @@ export const AUTOPILOT_TASKS = ["undo", "bids", "abtest", "negatives", "shift", 
 const PLUS_TASKS = ["copy", "expand", "budget"];
 // 마진율(이익)을 몰라도 판단할 수 있는 일: 역효과 되돌리기 · 확실히 진 문구 끄기 · '살 사람이 아닌' 제외 키워드 · 새 문구 시험(광고비 그대로)
 export const MARGIN_FREE_TASKS = ["undo", "abtest", "negatives", "copy"];
+// 마진 · 기준선 때문에 자동 운영이 쉬는가 (자동 운영과 엔진의 '리허설'이 같은 판정을 쓰게 한 곳에). report 가 없으면 고객 설정만 봄.
+// 두 번째 줄('매출이 잡히는데…')은 엔진과 홈페이지 조건이 어긋날 때만 나와야 함, 리허설이 이 줄을 보면 실패로 알림 (12-19 · 12-21 원인)
+export const CONTRACT_BREAK = "마진율 확인 필요: 매출이 잡히는데 마진율도 매출 기준선도 없어 이익 판단을 못 함, 입찰가 · 예산 · 새 키워드만 쉼";
+export function marginGate(client, report, task) {
+  if (MARGIN_FREE_TASKS.includes(task)) return "";
+  if (!client.margin_confirmed && !hasBaseline(client))
+    return client.margin_unknown ? "마진율 확인 필요: 기준선(시작 전 성과)을 아직 못 잡음, 입찰가 · 예산 · 새 키워드만 쉼" : "마진율 확인 필요: 고객 링크에서 마진을 넣거나 '마진율을 몰라요(이전 성과보다 좋게)'를 고르면 입찰가 · 예산 · 새 키워드도 시작";
+  const rs = (report && report.settings) || {};
+  if (report && (report.mode || "profit") === "profit" && !client.margin_confirmed && !(Number(rs.baselineRoas) > 0) && !rs.marginConfirmed)
+    return CONTRACT_BREAK;
+  return "";
+}
 const COPY_TEST_DAYS = 28, MAX_GROUP_ADS = 4;   // 새 문구는 그룹마다 4주에 하나 · 문구 4개까지
 const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budget: 2, stop: 10 };
 // '중단 검토'(어떤 입찰가로도 이익이 안 나는) 키워드를 자동 운영이 그대로 두면, 시뮬레이션(못 본 30개 계정 × 2개 시장)에서
@@ -1791,8 +1822,8 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   // 마진율을 모르면 '이전 성과(기준선)보다 좋게'로 대신할 수 있음, 기준선이 잡혀 있어야 시작
   // 마진을 몰라도 할 수 있는 일(되돌리기 · 지는 문구 끄기 · 제외 키워드 · 새 문구)은 늘 함. 예전엔 이 조건 하나로 8가지가 모두 멈췄음
   // (12-19 투모로우: 전환이 잡히기 시작한 날 '기준선 없음'으로 통째 멈춤). 이익 판단이 필요한 일만 쉬고, 사람이 할 일을 이유에 적음
-  if (!client.margin_confirmed && !hasBaseline(client) && !MARGIN_FREE_TASKS.includes(task))
-    return { ok: true, skipped: client.margin_unknown ? "마진율 확인 필요: 기준선(시작 전 성과)을 아직 못 잡음, 입찰가 · 예산 · 새 키워드만 쉼" : "마진율 확인 필요: 고객 링크에서 마진을 넣거나 '마진율을 몰라요(이전 성과보다 좋게)'를 고르면 입찰가 · 예산 · 새 키워드도 시작", done: [] };
+  const g1 = marginGate(client, null, task);
+  if (g1) return { ok: true, skipped: g1, done: [] };
   // 켠 뒤 2주는 '손해 줄이기만': 입찰가 낮춤 · 손해 키워드 끄기 · 제외 키워드 · 지는 문구 끄기는 첫날부터,
   // 광고비가 늘어나는 조치(입찰가 올림 · 예산 올림 · 새 키워드)와 새 문구 시험은 2주 뒤부터.
   // 예전엔 2주 동안 아무것도 안 했는데, 시뮬레이션(2개 시장 × 60개)에서 2주 늦게 시작하면 이익이 34% · 49% 줄었고,
@@ -1829,9 +1860,8 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   const rs = report.settings || {};
   // 매출로 판단하는 계정(profit)만 해당, 전환 추적이 없거나(efficiency) 문의로 판단하는(leads) 계정은 마진을 쓰지 않아
   // 기준선 ROAS 가 늘 0 이라, 예전엔 이 조건에 걸려 자동 운영이 영영 시작되지 않았음 (12-06 첫 실행에서 발견)
-  if ((report.mode || "profit") === "profit" && !client.margin_confirmed && !(Number(rs.baselineRoas) > 0) && !rs.marginConfirmed
-      && !MARGIN_FREE_TASKS.includes(task))
-    return { ok: true, skipped: "마진율 확인 필요: 매출이 잡히는데 마진율도 매출 기준선도 없어 이익 판단을 못 함, 입찰가 · 예산 · 새 키워드만 쉼", done: [] };
+  const g2 = marginGate(client, report, task);
+  if (g2) return { ok: true, skipped: g2, done: [] };
   const genAt = Date.parse(report.generatedAt || "");
   if (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY)
     return { ok: true, skipped: "리포트가 오래돼 오늘은 바꾸지 않음", done: [] };
