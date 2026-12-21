@@ -128,3 +128,12 @@ node --experimental-sqlite cloudflare/test-e2e/send-drill.mjs # 발송 리허설
 node --experimental-sqlite cloudflare/scripts/measure.mjs     # 성능 실측
 node --experimental-sqlite cloudflare/scripts/a11y.mjs        # 접근성 실측 (WCAG AA)
 ```
+
+## 3D프린팅 이메일 초안 (사용자 요청 2026-12-21)
+
+3D프린팅 견적 · 문의에 답하는 **이메일 초안을 쓸 때는 항상** 맺음말 앞에 카카오톡 채널 안내를 넣습니다.
+
+> 궁금하신 점은 카카오톡 채널(http://pf.kakao.com/_AITdn)로도 편하게 문의해 주세요.
+
+- 주소는 위 링크 그대로 씁니다(바꾸거나 줄이지 않기).
+- 문장은 상황에 맞게 다듬어도 되지만, "이 링크로도 편하게 문의할 수 있다"는 뜻과 링크는 빠뜨리지 않습니다.
