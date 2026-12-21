@@ -823,6 +823,10 @@ body.drawer-open{overflow:hidden}
     <div id="kpBody"></div>
     <div class="grid" style="margin-top:12px"><label>받침판 값 (원, 1세트)<input id="kpPlate" inputmode="numeric" placeholder="비우면 0원으로 계산"></label><label>부품값 (원, 1세트: 핀, 봉, 상자, 속포장)<input id="kpParts" inputmode="numeric" placeholder="비우면 어림"></label><label>메모<input id="kpMemo" maxlength="200" placeholder="예: 12월 첫 주문 기준"></label></div>
     <div class="row" style="margin-top:8px"><button class="btn pri" type="button" id="kpSave">이 키트 원가 저장</button><span class="muted" id="kpMsg"></span></div>
+    <div id="kqBox" style="margin-top:14px;padding-top:10px;border-top:1px solid #e5e5e5"><h3 style="margin:0 0 4px;font-size:15px">지금 JLC 견적 (실시간, 뼈만)</h3>
+      <p class="muted" style="margin:0 0 8px">위에서 고른 키트의 뼈 부품을 JLC 에 지금 바로 물어봐요. 견적만 받고 주문은 하지 않아요. 받침판, 핀, 상자는 빠져요.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><select id="kqMat" aria-label="레진 소재"></select><select id="kqQty" aria-label="세트 수"><option value="1">1세트</option><option value="5">5세트</option><option value="10">10세트</option></select><button class="btn pri" type="button" id="kqGo">JLC 에 지금 견적 받기</button><span class="muted" id="kqMsg"></span></div>
+      <div id="kqOut" style="margin-top:8px"></div></div>
     <details style="margin-top:12px"><summary>포장표 CSV 직접 올리기 (저절로 안 들어올 때)</summary><p class="muted">dino-kits 의 공통/운영/포장표/ 에 있는 CSV 파일(금속_키트별, 상자_배정, 부자재_원가 등)을 골라 올리면 같은 이름의 표만 바뀝니다.</p><input type="file" id="kpFile" accept=".csv" multiple> <span class="muted" id="kpFMsg"></span></details>
   </div>
   <div class="card"><h2>손님 알림 (카카오 알림톡), 배송 조회</h2>
@@ -2294,6 +2298,34 @@ function kpDraw() { const K = kpKits(), cur = $("#kpKit").value, P = SH.pack;
   $("#kpPlate").value = ki.plate != null ? spFmt(ki.plate) || "0" : ""; $("#kpParts").value = ki.parts != null ? spFmt(ki.parts) || "0" : ""; $("#kpMemo").value = ki.memo || "";
   const est = (R.sale[0] && R.sale[0].cost) ? +R.sale[0].cost["부자재 합계 원"] || 0 : 0; const kr0 = shKit(kit.sku), ke = kr0 && +kr0.partsEst; $("#kpParts").placeholder = ke ? `비우면 어림 ${won(ke)}원 (원가 계산 자료)` : est ? `비우면 어림 (포장표 ${won(est)}원, 부자재 카드 기준 ${won(shMat(kit.sku))}원)` : "비우면 어림";
   $("#kpMsg").textContent = ki.at ? `저장한 때 ${tKST(ki.at)}` : ""; }
+// 지금 JLC 견적 (실시간): 원가 자료(shop:kitcost)의 files = JLC 에 올려 둔 판매판 뼈 파일 → /api/admin/jlc/kitpart 로 8개씩 물어 합친다 (주문 아님)
+const KQ_MATS = [["9600 Resin", "9600 흰색 (기본)"], ["9000HE Resin", "9000HE 흰색"], ["8228 Resin", "8228 연두"], ["LEDO 6060 Resin", "LEDO 6060 내추럴 화이트"], ["CBY Resin", "CBY 연노랑"], ["Grey Resin", "회색 레진"], ["8001 Resin", "8001 투명"], ["Black Resin", "블랙 레진(회흑색)"], ["JLC Black Resin", "JLC 블랙"], ["Imagine Black", "Imagine Black 검정"], ["X Resin", "X 레진(색 무작위)"], ["JLC Temp Resin", "JLC Temp 내열"]];
+$("#kqMat").innerHTML = KQ_MATS.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join("");
+let kqBusy = false;
+$("#kqGo").addEventListener("click", async () => { if (kqBusy) return;
+  const k = $("#kpKit").value, row = SH.kitcost && SH.kitcost.rows && SH.kitcost.rows[k], F = (row && row.files) || [], qty = +$("#kqQty").value || 1, mat = $("#kqMat").value, matN = $("#kqMat").selectedOptions[0].textContent;
+  if (!F.length) { $("#kqMsg").textContent = "이 키트는 JLC 파일 목록이 아직 없어요. dino-kits 원가 자동 갱신이 한 번 돌면 생겨요."; return; }
+  kqBusy = true; $("#kqGo").disabled = true; $("#kqOut").innerHTML = ""; let make = 0, done = 0, fx = 0, customs = 0, hours = 0; const bad = [];
+  try {
+    for (let i = 0; i < F.length; i += 8) { const part = F.slice(i, i + 8);
+      $("#kqMsg").textContent = `JLC 에 묻는 중… ${done}/${F.length} 부품`;
+      const r = await fetch("/api/admin/jlc/kitpart", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ parts: part.map((x) => ({ f: x.f, n: x.n })), mat, qty }) });
+      const j = await r.json().catch(() => ({})); if (!j.ok) throw new Error(j.msg || j.error || "JLC 연결이 안 돼요.");
+      fx = j.fx; customs = j.customs;
+      j.rows.forEach((y, n) => { const x = part[n] || {}; done++;
+        if (y.ok) { make += y.usd * (x.s || 1); hours = Math.max(hours, y.hours || 0); }
+        else { const add = (y.min || 0) * x.n * qty; make += add; bad.push(`${x.p || y.f}: ${y.why}${add ? ` (최소 금액 $${add.toFixed(2)}로 넣음)` : ""}`); } }); }
+    const ship = +((row.ship || {})[String(qty)]) || 0, tot = (make + ship) * (1 + customs / 100), krw = Math.round((tot * fx) / 100) * 100, est = F.some((x) => x.s);
+    $("#kqMsg").textContent = `${tKST(Date.now())} 받음`;
+    $("#kqOut").innerHTML = `<div class="scroll"><table><tbody>
+      <tr><td>소재 · 수량</td><td><b>${esc(matN)}</b>, ${qty}세트${row.filesVer ? ` <span class="muted">(판매판 ${esc(row.filesVer)} 파일)</span>` : ""}</td></tr>
+      <tr><td>제작비 (JLC 실시간)</td><td><b>$${make.toFixed(2)}</b>${hours ? ` <span class="muted">제작 약 ${Math.max(1, Math.round(hours / 24))}일</span>` : ""}</td></tr>
+      <tr><td>배송비 (무게별 어림)</td><td>${ship ? "$" + ship.toFixed(2) : '<span class="muted">어림 자료 없음</span>'}</td></tr>
+      <tr><td>관세 (어림 ${esc(String(customs))}%)</td><td>$${((make + ship) * customs / 100).toFixed(2)}</td></tr>
+      <tr><td>합계</td><td><b>$${tot.toFixed(2)}, 약 ${won(krw)}원</b>${qty > 1 ? `, 세트당 약 <b>${won(Math.round(krw / qty / 100) * 100)}원</b>` : ""} <span class="muted">(환율 ${won(Math.round(fx))}원)</span></td></tr>
+    </tbody></table></div>${est ? '<p class="muted" style="margin:6px 0 0">모양이 바뀐 부품 일부는 옛 파일 값에 부피 비율을 곱한 어림이 섞여 있어요.</p>' : ""}${bad.length ? `<p class="muted" style="margin:6px 0 0">따로 견적이 안 나온 부품: ${bad.map(esc).join(" / ")}</p>` : ""}`;
+  } catch (e) { $("#kqMsg").textContent = "견적을 받지 못했어요: " + (e.message || e); }
+  kqBusy = false; $("#kqGo").disabled = false; });
 $("#kpKit").addEventListener("change", () => { $("#kpMsg").textContent = ""; document.activeElement.blur(); kpDraw(); }); $("#kpQty").addEventListener("input", kpDraw);
 $("#kpSave").addEventListener("click", async () => { const k = $("#kpKit").value; if (!k) return; const v = (q) => { const t = $(q).value.trim(); return t === "" ? "" : spNum(t); };
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ kitin: { k, plate: v("#kpPlate"), parts: v("#kpParts"), memo: $("#kpMemo").value } }) });
