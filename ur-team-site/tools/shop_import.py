@@ -29,7 +29,9 @@ CAP = {  # 사진 이름 끝말 → 손님에게 보일 설명
 }
 # 새 판이 나와 dino-kits 상품 번호가 바뀌어도 쇼핑몰 상품 코드(SKU)는 처음 것을 계속 쓴다 (새 코드 → 처음 코드)
 SKU_SAME = {"ADEUK-TX-rev6-8": "ADEUK-TX-rev6-7", "ADEUK-DP-v4-4-3": "ADEUK-DP-v4-4", "ADEUK-BQ-v12-2-1": "ADEUK-BQ-v12", "ADEUK-SP-v4-8": "ADEUK-SP-v4-5",
-            "ADEUK-TR-v0-9-5": "ADEUK-TR-v0-9-3", "ADEUK-TR-v0-9-5-140": "ADEUK-TR-v0-9-3-140", "ADEUK-ST-v12-1-140": "ADEUK-ST-v12-140"}
+            "ADEUK-TR-v0-9-5": "ADEUK-TR-v0-9-3", "ADEUK-TR-v0-9-5-140": "ADEUK-TR-v0-9-3-140", "ADEUK-ST-v12-1-140": "ADEUK-ST-v12-140",
+            "ADEUK-AK-v1-5r2": "ADEUK-AK-v1-5", "ADEUK-AK-v1-5-140r3": "ADEUK-AK-v1-5-140", "ADEUK-GG-v1-6-1-140": "ADEUK-GG-v1-6-140",
+            "ADEUK-ST-v12-1-1": "ADEUK-ST-v12", "ADEUK-VR-v9-5": "ADEUK-VR-v9-3"}
 SKIP_PHOTO = ("분해도", "아랫면")
 # 상품표의 사진 경로가 옛 판을 가리키지만 쇼핑몰에는 이미 새 판 사진을 넣어 둔 상품: 사진 파일 · 목록을 지금 쇼핑몰 것 그대로 둔다
 # (TR 100%: v0.9.5 사진은 dino-kits storage/TR-v0.9.5-shop-viewer 에서 직접 넣음 — 상품표 사진 경로가 v0.9.5 로 바뀌면 이 줄을 지운다)
