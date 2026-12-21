@@ -2039,3 +2039,20 @@ test("AI 관리 성적표: 비교 고객이 늘어도 DB 질문 수는 그대로
   };
   assert.equal(await count(3), await count(12));
 });
+
+test("엔진 리허설용 읽기 전용 API: 고객 설정 읽기 · 자동 운영이 무엇을 쉬겠나 판정 (조건 어긋남 표시)", async () => {
+  await A.syncClients(env.DB, [{ id: "83001", name: "리허설" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET autopilot=1, margin_unknown=1, margin_confirmed=0, baseline=? WHERE customer_id='83001'", JSON.stringify({ mode: "efficiency", roas: 0, cpc: 300 }));
+  const cr = await api("GET", "/ads/api/configs");
+  assert.equal(cr.status, 200);
+  assert.ok((await cr.json()).clients["83001"]);
+  assert.equal((await api("POST", "/ads/api/configs", {})).status, 405);
+  // 엔진이 '이익'으로 냈는데 기준선 ROAS 가 없음 → 자동 운영이 쉼 = 조건 어긋남
+  const bad = await (await api("POST", "/ads/api/gate-preview", { customerId: "83001", report: { mode: "profit", settings: { baselineRoas: 0, marginConfirmed: false } } })).json();
+  assert.equal(bad.contractBreak, true);
+  assert.equal(bad.tasks.negatives, "");                     // 마진이 필요 없는 일은 그대로
+  const ok = await (await api("POST", "/ads/api/gate-preview", { customerId: "83001", report: { mode: "efficiency", settings: {} } })).json();
+  assert.equal(ok.contractBreak, false);
+  assert.equal(ok.tasks.bids, "");
+  assert.equal((await api("POST", "/ads/api/gate-preview", { customerId: "nope", report: {} })).status, 404);
+});
