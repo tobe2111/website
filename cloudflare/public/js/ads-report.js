@@ -900,6 +900,20 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
     app.innerHTML = (data.empty ? "" : panel('<h1 class="ads-h2">' + esc(NAME) + " 님</h1><p>아직 리포트가 준비되지 않았습니다. 내일 아침에 다시 확인해 주세요.</p>")) + leadListPanel() + weeklyPanel() + uploadPanel();
     bindUpload();
     bindLeads();
+    // 키를 넣고 첫 리포트를 기다리는 중: 1분마다 조용히 확인해 다 되면 화면을 바꾼다(새로고침 안 눌러도).
+    // 쿠팡 파일을 고르는 중이면 건드리지 않고, 30분이 지나면 멈춘다(그때는 안내대로 담당자에게).
+    if (data.pending) {
+      var tries = 0;
+      var tick = setInterval(function () {
+        if (++tries > 30) return clearInterval(tick);
+        if (document.hidden) return;
+        var busy = Array.prototype.some.call(document.querySelectorAll('input[type=file]'), function (f) { return f.files && f.files.length; });
+        if (busy) return;
+        fetch(location.pathname, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
+          if (t.indexOf('"empty":true') < 0) { clearInterval(tick); location.replace(location.pathname); }
+        }).catch(function () {});
+      }, 60000);
+    }
     return;
   }
   var tabs = panes.length > 1 ? '<div class="ads-tabs" role="tablist">' + panes.map(function (p, i) {

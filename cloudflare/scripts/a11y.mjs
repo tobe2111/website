@@ -184,6 +184,10 @@ await grab(`/t/market/admin/polls/${linkPoll.id}/links`, "market-vlinks.html", m
   await grab("/super/powerlink", "super-powerlink.html", superCookie);
   await grab(`/ads/r/${c.token}`, "ads-report.html");
   await grab("/ads/demo", "ads-demo.html");
+  // 처음 링크를 연 고객: 리포트가 아직 없는 '시작 순서' 화면
+  await A.syncClients(env.DB, [{ id: "5550001", name: "새봄한의원" }]);
+  const fresh = await A.getClient(env.DB, "5550001");
+  await grab(`/ads/r/${fresh.token}`, "ads-start.html");
 }
 
 const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg" };
@@ -354,6 +358,7 @@ const PAGES = [
   ["운영사 콘솔 · 파워링크 광고주", "super-powerlink.html", { width: 1280, height: 900 }],
   ["고객 광고 리포트 (모바일)", "ads-report.html", { width: 390, height: 844, isMobile: true }],
   ["고객 광고 리포트", "ads-report.html", { width: 1280, height: 900 }],
+  ["고객 첫 화면 · 시작 순서 (모바일)", "ads-start.html", { width: 390, height: 844, isMobile: true }],
   ["광고 리포트 체험 (모바일)", "ads-demo.html", { width: 390, height: 844, isMobile: true }],
 ];
 let problems = 0;

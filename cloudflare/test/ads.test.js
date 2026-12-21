@@ -207,10 +207,27 @@ test("대시보드: 모르는 링크는 404, 리포트 전이면 안내, 검색�
   const c = await A.getClient(env.DB, "1002");
   const r = await f(`/ads/r/${c.token}`);
   assert.equal(r.status, 200);
-  assert.match(await r.text(), /아직 리포트가 준비되지 않았습니다/);
+  const body = await r.text();
+  // 처음 연 사장님: 시작 3단계 · 설정 단추 · 예시 보기, 아직 키가 없으니 '기다리는 중' 자동 확인은 안 켬
+  assert.match(body, /시작 순서/);
+  assert.match(body, /설정 시작하기/);
+  assert.match(body, /href="\/ads\/demo"/);
+  assert.match(body, /"pending":false/);
+  assert.doesNotMatch(body, /—/);
   assert.equal(r.headers.get("referrer-policy"), "no-referrer");
   assert.equal(r.headers.get("cache-control"), "no-store");
   assert.match(r.headers.get("x-robots-tag"), /noindex/);
+});
+
+test("대시보드: 키를 넣고 첫 리포트를 기다리는 중이면 '만드는 중' · 저장 안내 한 줄이 보인다", async () => {
+  await A.syncClients(env.DB, [{ id: "1902", name: "기다림상회" }]);
+  await env.DB.prepare("UPDATE ads_clients SET naver_creds='sealed', margin_confirmed=1 WHERE customer_id='1902'").run();
+  const c = await A.getClient(env.DB, "1902");
+  const body = await (await f(`/ads/r/${c.token}?msg=${encodeURIComponent("저장했습니다.")}`)).text();
+  assert.match(body, /첫 리포트를 만들고 있습니다/);
+  assert.match(body, /"pending":true/);
+  assert.match(body, /flash-ok[^>]*>저장했습니다\./);
+  assert.equal((body.match(/is-done/g) || []).length, 2, "마진 · 키 두 단계는 완료로");
 });
 
 test("대시보드: 리포트 JSON 을 데이터 블록에 안전하게 싣는다 (</script> 로 끊기지 않는다)", async () => {
