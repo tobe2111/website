@@ -354,11 +354,10 @@ export async function weeklyScore(db, cid, now = Date.now(), weeks = 8) {
 
 
 // ---------- 새 문의 즉시 알림, 광고로 온 손님이 전화 · 카톡 · 신청을 하면 사장님 메일로 바로 ----------
-// 빨리 연락할수록 계약률이 오른다. 고객마다 켜야 보냄 · 하루 상한 · 메일 설정(RESEND)이 있을 때만.
+// 빨리 연락할수록 계약률이 오른다. 고객마다 켜야 보냄 · 하루 상한. 보내는 길은 adsOutbox.js (몇 분 안에 감).
 export const LEAD_ALERT_DAILY_MAX = 30;
 export async function leadAlert(env, db, cid, lead, origin) {
-  const { emailEnabled, sendEmail, mailShell } = await import("./email.js");
-  if (!emailEnabled(env)) return { skipped: "email" };
+  const { mailShell } = await import("./email.js"), { sendAdsMail } = await import("./adsOutbox.js");
   const c = await D.first(db, "SELECT name, email, token, lead_alert FROM ads_clients WHERE customer_id=?", String(cid));
   if (!c || !Number(c.lead_alert) || !String(c.email || "").trim()) return { skipped: "off" };
   const { takeQuota } = await import("./ads.js");
@@ -375,7 +374,7 @@ export async function leadAlert(env, db, cid, lead, origin) {
      <p style="font-size:12px"><a href="${esc(`${origin}/ads/r/${c.token}/mail`)}">메일 그만 받기</a></p>` : ""}`,
     "유어팀 광고 리포트");
   for (const to of String(c.email).split(",").map((x) => x.trim()).filter(Boolean).slice(0, 3))
-    await sendEmail(env, { to, subject: `[광고 문의] ${c.name}, ${what} ${when}`, html });
+    await sendAdsMail(env, db, { cid, kind: "lead", to, subject: `[광고 문의] ${c.name}, ${what} ${when}`, html });
   return { sent: true };
 }
 

@@ -601,7 +601,7 @@ async function trackSection(ctx, c, base) {
         ${field("문의 1건 가치 (원)", `<input type="number" name="lead_value" min="0" step="1000" value="${esc(c.lead_value || 0)}" inputmode="numeric" />`, "문의 1건이 평균 벌어 주는 매출. 모르면 0, 계약 기록이 쌓이면 자동으로 계산합니다")}
         ${field("완료 페이지 주소 (선택)", `<input type="text" name="done" maxlength="400" value="${esc(cleanDone(c.track_done).join(", "))}" placeholder="/thanks, /order/complete" />`, "신청 완료 · 주문 완료 화면 주소. 쉼표로 여러 개")}</div>
         <label class="ads-agree"><input type="checkbox" name="lead_alert" value="1"${c.lead_alert ? " checked" : ""} />
-          <span><b>광고로 새 문의가 오면 메일로 바로 알려 주세요</b><span class="ads-field-h">리포트를 받는 메일로 보냅니다 · 하루 30통까지. 빨리 연락할수록 계약으로 이어지기 쉽습니다.</span></span></label></div>
+          <span><b>광고로 새 문의가 오면 메일로 알려 주세요</b><span class="ads-field-h">리포트를 받는 메일로 10분 안에 보냅니다 · 하루 30통까지. 빨리 연락할수록 계약으로 이어지기 쉽습니다.</span></span></label></div>
       <div class="ads-actions"><button class="btn btn-primary">문의 추적 저장</button></div></form>`
     : `<form method="post" action="${base}/track" class="ads-actions">${csrf}<input type="hidden" name="op" value="create" />
       <button class="btn btn-primary">추적 코드 받기</button></form>`}
@@ -697,7 +697,7 @@ export async function adsSetupSave(ctx) {
     await D.run(ctx.db, "UPDATE ads_clients SET email=?, enabled=1 WHERE customer_id=? AND TRIM(email)=''", mailTo, c.customer_id);
     mailSet = (await A.getClient(ctx.db, c.customer_id)).email === mailTo;
     if (mailSet) {
-      sent = await A.sendMailConfirm(ctx.env, c, mailTo, await publicOrigin(ctx)).catch(() => ({ error: "send" }));
+      sent = await A.sendMailConfirm(ctx.env, ctx.db, c, mailTo, await publicOrigin(ctx)).catch(() => ({ error: "send" }));
       if (sent.error) await D.logAudit(ctx.db, { associationId: null, userId: null, actorName: "시스템", action: "광고확인메일실패", detail: `고객번호 ${c.customer_id} · ${maskEmail(mailTo)}` }).catch(() => {});
     }
   } else if (f.get("mail_on") === "1" && A.mailStopOf(c) === "client" && A.mailList(c).length) {   // 스스로 끈 고객만 다시 켤 수 있음
@@ -705,7 +705,7 @@ export async function adsSetupSave(ctx) {
     mailSet = true;
   }
   const mailShown = mailTo ? maskEmail(mailTo) : A.mailList(c).map(maskEmail).join(", ");
-  const mailNote = mailSet ? ` 아침 메일은 ${mailShown} 로 ${A.isManaged(c) ? "다음 아침 분석부터 보내 드립니다." : "담당자가 AI 관리를 켜면 보내 드립니다."}${sent.sent ? " 방금 확인 메일을 보냈으니 왔는지 봐 주세요. 안 보이면 스팸함을 보시고, 거기도 없으면 담당자에게 말씀해 주세요."
+  const mailNote = mailSet ? ` 아침 메일은 ${mailShown} 로 ${A.isManaged(c) ? "다음 아침 분석부터 보내 드립니다." : "담당자가 AI 관리를 켜면 보내 드립니다."}${sent.sent || sent.queued ? (sent.sent ? " 방금 확인 메일을 보냈으니" : " 확인 메일이 10분 안에 가니") + " 왔는지 봐 주세요. 안 보이면 스팸함을 보시고, 거기도 없으면 담당자에게 말씀해 주세요."
     : sent.error ? " 다만 방금 확인 메일을 보내지 못했습니다. 주소가 맞는지 담당자에게 확인해 주세요." : ""}` : "";
   await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
     actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 고객 링크 화면` : "고객(링크)", action: "광고설정고객변경",
@@ -1198,7 +1198,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <label>완료 페이지 주소 <small>(선택 · 신청 완료 · 주문 완료 화면. 쉼표로 여러 개)</small><input type="text" name="done" maxlength="400" value="${esc(cleanDone(c.track_done).join(", "))}" placeholder="/thanks, /order/complete" /></label>
         <label>우리가 만든 랜딩페이지 <small>(선택 · 조직 주소 이름, 적으면 그 페이지에 코드가 자동으로 붙음)</small><input type="text" name="org" maxlength="80" value="${esc(c.track_org ? (orgSlugs.get(String(c.track_org)) || "") : "")}" placeholder="예: shop" /></label>
         <input type="hidden" name="lead_alert_set" value="1" />
-        <label class="ads-check ads-wide-all"><input type="checkbox" name="lead_alert" value="1"${c.lead_alert ? " checked" : ""} /> 광고로 새 문의가 오면 사장님 메일로 바로 알림 <small>(받을 메일로 · 하루 30통까지 · 빨리 연락할수록 계약률이 오름)</small></label>
+        <label class="ads-check ads-wide-all"><input type="checkbox" name="lead_alert" value="1"${c.lead_alert ? " checked" : ""} /> 광고로 새 문의가 오면 사장님 메일로 알림 <small>(받을 메일로 10분 안에 · 하루 30통까지 · 빨리 연락할수록 계약률이 오름)</small></label>
         <div class="ads-client-toggles"><button class="btn btn-primary btn-xs">${c.track_key ? "저장" : "추적 코드 만들기"}</button></div>
       </form>
       ${c.track_key ? `<form method="post" action="/super/ads/client/${esc(c.customer_id)}/track" class="inline-form" data-confirm="문의 추적을 끌까요? 홈페이지에 붙은 코드가 더는 아무것도 보내지 않습니다.">

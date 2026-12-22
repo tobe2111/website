@@ -10,6 +10,7 @@
 import * as D from "./db.js";
 import { esc } from "./util.js";
 import { withStoredKeys } from "./keys.js";
+import { outboxWaiting } from "./adsOutbox.js";
 import { RUN_REQ_KEY, RUN_SUMMARY_KEY, SEND_LAST_KEY, WARM_EARLY_KEY } from "./ads.js";
 
 export const ADS_REPO = "tobe2111/revate";
@@ -162,6 +163,14 @@ export async function kickAds(env, now = Date.now(), fetchImpl = fetch) {
         st.lastError = { at: new Date(now).toISOString(), what: "run", status: r.status };
       }
     }
+  }
+
+  // 1-2) 보낼 편지함(확인 메일 · 새 문의 알림)에 기다리는 것이 있으면 메일 보내기 실행을 시작
+  if (now - (st.mailAt || 0) >= 4 * 60e3 && (await outboxWaiting(db, now).catch(() => 0)) > 0) {
+    st.mailAt = now;
+    const r = await dispatch(token, "naver-ads-mail.yml", {}, fetchImpl);
+    noteToken(st, r, now);
+    if (r.ok) done.push("mail"); else st.lastError = { at: new Date(now).toISOString(), what: "mail", status: r.status };
   }
 
   const k = kst(now), today = ymd(k), mins = k.getUTCHours() * 60 + k.getUTCMinutes();

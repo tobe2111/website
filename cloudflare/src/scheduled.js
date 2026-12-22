@@ -91,7 +91,8 @@ export const TABLES = [
 // poll_tries: 명부 대조를 몇 번 틀렸는지. 한 시간이면 저절로 풀리는 값이라 되살릴 것이 없다
 // (되살리면 오히려 멀쩡한 분이 잠긴 채로 복원된다).
 // ads_limits: 광고 리포트의 하루 횟수 제한, 하루가 지나면 의미가 없는 값이다.
-export const BACKUP_SKIP = ["sign_otp", "ext_otp", "webhook_queue", "poll_tries", "ads_limits"];
+// ads_outbox: 곧 나갈 메일, 되살리면 이미 보낸 메일이 고객에게 또 간다.
+export const BACKUP_SKIP = ["sign_otp", "ext_otp", "webhook_queue", "poll_tries", "ads_limits", "ads_outbox"];
 
 async function aesKey(secret) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("backup|" + secret));

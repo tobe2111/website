@@ -2201,6 +2201,26 @@ test("확인 메일: 주소를 처음 적으면 한 통 · 리포트로 가는 �
     assert.ok(!r.h.includes(token), "그만 받기 전용 화면에도 리포트 주소가 없음"); assert.match(r.msg, /^\/ads\/mail\//);
     assert.ok(!(await (await f(stop)).text()).includes(token));
     assert.equal(A.mailStopOf(await A.getClient(env.DB, "84301")), "wrong");
+    // 메일 설정이 없고 GitHub 실행 키만 있으면(실제 사이트) 보낼 편지함으로: 가져가고 · 보내면 지우고 · 실패하면 다시 · 거절이면 기록
+    const O = await import("../src/adsOutbox.js"), K = await import("../src/adsKick.js"), n0 = sent.length;
+    const box = async () => (await env.DB.prepare("SELECT * FROM ads_outbox").all()).results;
+    env = { ...env0, GITHUB_ACTIONS_TOKEN: "ghp_x" };
+    await reset();
+    assert.match((await save("boss@shop.kr")).msg, /확인 메일이 10분 안에 가니/); assert.equal(sent.length, n0); assert.equal((await box()).length, 1);
+    const calls = [], fx = async (u, o) => { calls.push(String(u)); return new Response(null, { status: 204 }); };
+    await K.kickAds(env, Date.now(), fx); assert.equal(calls.filter((u) => u.includes("naver-ads-mail.yml")).length, 1);
+    await K.kickAds(env, Date.now(), fx); assert.equal(calls.filter((u) => u.includes("naver-ads-mail.yml")).length, 1, "바로 또 깨우지 않음");
+    assert.equal((await f("/ads/api/outbox/claim", { method: "POST" })).status, 401);
+    const key = await A.issueSyncToken(env.DB), api = async (p, b) => (await f("/ads/api/outbox/" + p, { method: "POST", headers: { authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify(b || {}) })).json();
+    let got = (await api("claim")).mails; assert.deepEqual(got.map((m) => m.to), ["boss@shop.kr"]); assert.ok(!got[0].html.includes(token));
+    assert.equal((await api("claim")).mails.length, 0, "같은 메일을 두 번 내주지 않음");
+    await api("done", { id: got[0].id, ok: false }); got = (await api("claim")).mails; assert.equal(got.length, 1, "잠깐 실패는 다시");
+    await api("done", { id: got[0].id, ok: true }); assert.equal((await box()).length, 0, "보내면 주소 · 내용을 남기지 않음");
+    await reset(); await save("no@shop.kr"); got = (await api("claim")).mails; await api("done", { id: got[0].id, ok: false, final: true });
+    assert.equal((await box()).length, 0); assert.ok((await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='광고메일실패'").first()).n >= 1);
+    await reset(); await save("boss@shop.kr"); await post(`/ads/r/${token}/mail`, { wrong: "1" }); assert.equal((await box()).length, 0, "그만 받기를 누르면 아직 안 나간 것도 거둠");
+    await reset(); await save("boss@shop.kr"); assert.equal(await O.outboxWaiting(env.DB, Date.now() + 25 * 3600e3), 0); assert.equal((await box()).length, 0, "하루 지난 것은 치움");
+    env = { ...env0, RESEND_API_KEY: "re_x", MAIL_FROM: "a@b.kr" };
     status = 500; await reset();
     assert.match((await save("boss@shop.kr")).msg, /확인 메일을 보내지 못했습니다/);
   } finally { env = env0; globalThis.fetch = realFetch; }
