@@ -291,12 +291,27 @@ export async function rebaselineOnModeChange(db, id, report) {
 // 판단 기준(효율 · 이익 · 문의)이 바뀐 날을 남김. 12-19 투모로우: 전환이 잡혀 효율 → 이익으로 바뀐 날 자동 운영이 멈췄는데
 // 그 '바뀜'이 어디에도 보이지 않아 다음 날에야 알았음. 이제 콘솔 맨 위에 7일 동안 보이고, 실행 기록에도 한 줄 남음
 export const MODE_CHANGE_PREFIX = "modechg:";
-const MODE_NAME = { efficiency: "효율(전환 추적 없음)", profit: "이익(매출)", leads: "문의" };
+// 효율 기준으로 판단하는 까닭, 판단 엔진(revate analyze.py EFF_REASONS)과 같은 이름. 12-22 투모로우: 매출이 잡히는데도
+// 화면 · 기록에 '전환 추적 없음'으로 나와 잘못 이해하게 됨 → 정말 추적이 없을 때만 그렇게 말함
+export const EFF_REASON = {
+  fewConv: "전환이 아직 적어",
+  noBaseline: "마진율을 모르고 매출이 광고비보다 적어",
+  noValue: "전환에 제대로 된 매출 금액이 없어",
+};
+export const effTracked = (report) => !!(report && report.mode === "efficiency" && EFF_REASON[report.effReason]);
+export const effWhy = (report) => (effTracked(report) ? EFF_REASON[report.effReason] : "전환 추적이 없어");
+// 콘솔 목록은 리포트를 읽지 않으므로 저장해 둔 값으로: 매출이 있거나 추적 점검이 '정상'이면 추적은 되는 것
+export function clientTracked(c) {
+  if (!c || !c.last_at) return false;
+  if (c.last_mode !== "efficiency" || Number(c.last_sales) > 0) return true;
+  try { return (JSON.parse(c.last_tracking || "null") || {}).status === "ok"; } catch { return false; }
+}
+const MODE_NAME = { efficiency: "클릭 효율", profit: "이익(매출)", leads: "문의" };
 export async function noteModeChange(db, id, prev, report) {
   const to = report && ["efficiency", "leads"].includes(report.mode) ? report.mode : "profit";
   const from = prev && prev.last_at ? String(prev.last_mode || "profit") : "";
   if (!from || from === to) return null;
-  const v = { from, to, fromName: MODE_NAME[from] || from, toName: MODE_NAME[to] || to, at: kstToday() };
+  const v = { from, to, fromName: MODE_NAME[from] || from, toName: (MODE_NAME[to] || to) + (to === "efficiency" ? `(${effWhy(report)})` : ""), at: kstToday() };
   await D.setSetting(db, MODE_CHANGE_PREFIX + id, JSON.stringify(v));
   return v;
 }
@@ -1183,7 +1198,7 @@ export function risksOf(c, win, now = Date.now(), today = kstToday(now), undo = 
   if (c.enabled && c.last_at && since(c.last_at) > 2) out.push({ key: "stale", label: "리포트 오래됨", w: 5 });
   if (c.last_at && c.last_mode === "profit" && Number(c.last_profit) < 0) out.push({ key: "loss", label: "손해 중", w: 4 });
   if (Number(c.last_alerts) > 0) out.push({ key: "alerts", label: `이상 신호 ${Number(c.last_alerts)}`, w: 4 });
-  if (c.last_mode === "efficiency" && !(c.track_seen && now - Date.parse(c.track_seen) < 3 * DAY)) out.push({ key: "notrack", label: "전환 추적 없음", w: 2 });
+  if (c.last_mode === "efficiency" && !clientTracked(c) && !(c.track_seen && now - Date.parse(c.track_seen) < 3 * DAY)) out.push({ key: "notrack", label: "전환 추적 없음", w: 2 });
   // 이탈 위험
   const churn = [];
   if (c.enabled && since(c.added_at) > 30 && since(c.last_view_at) > 30) churn.push("30일 넘게 대시보드를 안 봄");
@@ -1203,7 +1218,7 @@ export function readinessOf(c, agencyKey = false) {
     ["email", "받을 메일", !!String(c.email || "").trim(), "리포트를 받을 메일"],
     ["on", "발송 켜짐", !!c.enabled, "'리포트 · 메일 발송' 체크"],
     ["report", "첫 리포트", !!c.last_at, "다음 아침 자동 실행 뒤 생김 (키 · 발송이 먼저)"],
-    ["track", "전환 추적", (!!c.last_at && c.last_mode !== "efficiency" && (!track || track.status === "ok")) || (!!c.track_seen && Date.now() - Date.parse(c.track_seen) < 3 * DAY),
+    ["track", "전환 추적", (clientTracked(c) && (!track || track.status === "ok")) || (!!c.track_seen && Date.now() - Date.parse(c.track_seen) < 3 * DAY),
       "네이버 전환 추적(프리미엄 로그분석) 또는 우리 문의 추적 코드, 없으면 무엇이 문의 · 매출로 이어지는지 못 잼"],
     ["auto", "자동 운영", !!c.autopilot, "고객 동의 후 켬 (켠 뒤 1주(전환 추적 없으면 2주)는 손해 줄이기만, 늘리는 조치는 그 뒤부터)"],
   ];
@@ -1476,7 +1491,7 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
       // 전환 추적이 없는 계정: 매출을 모르니 광고비 총액은 늘리지 않고, 이번 주 줄인 만큼만 클릭 효율 좋은 키워드로 옮김.
       // 시뮬레이션(추적 없는 시장 · 120개): 증액 없음 대비 8주 이익 합계 +73만 · 한도 없이 늘리면 오히려 나빠짐
       if (d > 0 && report && report.mode === "efficiency" && up + d > -down)
-        return { ok: false, d, reason: "전환 추적이 없어 이번 주 줄인 광고비만큼만 효율 좋은 키워드로 옮김, 더 줄인 뒤에 이어서" };
+        return { ok: false, d, reason: effWhy(report) + " 이번 주 줄인 광고비만큼만 효율 좋은 키워드로 옮김, 더 줄인 뒤에 이어서" };
       if (d > 0 && prereq.length)
         return { ok: false, d, reason: `광고비를 늘리기 전 준비가 안 됨, ${prereq.join(" · ")}` };
       if (d > 0 && warm)
@@ -1723,7 +1738,7 @@ export async function runawayRestore(env, db, client, opts, today = kstToday()) 
 export const STRICT_STOP_CLICKS = 100;
 async function learnedStrict(db) { try { return !!(JSON.parse((await D.getSetting(db, "ads_learning")) || "{}") || {}).stopStrict; } catch { return false; } }
 export function stopPlan(report, client = null, shop = AUTO_SHOPPING_VERIFIED, strict = false) {
-  if (!report || report.mode === "efficiency") return { plan: [], reason: "전환 추적이 없어 광고를 끄지 않음" };
+  if (!report || report.mode === "efficiency") return { plan: [], reason: effWhy(report) + " 광고를 끄지 않음" };
   // 문의 수로만 판단하는 계정(문의 1건 가치를 모름)은 키워드끼리의 비교라 자동으로 끄지는 않음, 입찰가 조정까지만
   if (report.mode === "leads") return { plan: [], reason: "문의 1건 가치를 몰라 광고를 자동으로 끄지 않음 (입찰가만 조정)" };
   // 키워드 + 쇼핑검색 상품 광고(nad-), 쇼핑 광고주는 광고비 대부분이 상품이라, 손해 상품을 그대로 두면 키워드와 같은 손해가 난다

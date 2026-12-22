@@ -129,3 +129,21 @@ test("사람 결정이 필요한 멈춤은 하루만 지나도 '멈춤 의심'�
   const s = await A2.stuckTasks(db);
   assert.deepEqual(s.map((x) => [x.task, x.human]), [["bids", true]]);
 });
+
+test("전환이 잡히는데 클릭 효율로 판단하는 고객에게 '전환 추적 없음'이라고 말하지 않음 (12-22)", async () => {
+  const prev = { last_mode: "profit", last_at: "2026-12-21" };
+  const v = await A.noteModeChange(env.DB, "7401", prev, { mode: "efficiency", effReason: "noBaseline" });
+  assert.match(v.toName, /마진율을 모르고/); assert.doesNotMatch(v.toName, /추적이 없/);
+  assert.match((await A.noteModeChange(env.DB, "7402", prev, { mode: "efficiency", effReason: "noTracking" })).toName, /전환 추적이 없/);
+  assert.match(A.stopPlan({ mode: "efficiency", effReason: "fewConv" }).reason, /전환이 아직 적어/);
+  assert.match(A.stopPlan({ mode: "efficiency" }).reason, /전환 추적이 없어/);            // 까닭이 없는 옛 리포트
+  const c = { last_at: new Date().toISOString(), last_mode: "efficiency", last_sales: 50000 };
+  assert.ok(!A.risksOf(c).some((r) => r.key === "notrack"));
+  assert.ok(A.risksOf({ ...c, last_sales: 0 }).some((r) => r.key === "notrack"));
+  const step = (x) => A.readinessOf(x).steps.find((s) => s.key === "track").ok;
+  assert.equal(step(c), true); assert.equal(step({ ...c, last_sales: 0 }), false);
+  // 화면 스크립트의 까닭 이름이 서버와 같은지
+  const { readFileSync } = await import("node:fs");
+  const js = readFileSync(new URL("../public/js/ads-report.js", import.meta.url), "utf8");
+  for (const [k, t] of Object.entries(A.EFF_REASON)) assert.ok(js.includes(`${k}: "${t}"`), k);
+});
