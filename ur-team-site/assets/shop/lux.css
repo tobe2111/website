@@ -2,7 +2,7 @@
    화랑 도록처럼: 따뜻한 먹색 바탕, 상아색 글자, 모서리는 각지게, 상자 대신 가는 줄, 사진은 크게.
    강조색은 놋쇠빛 하나(--acc). 파란색은 쓰지 않는다. 가는 기하 글꼴(사장님 2026-12-12)은 그대로. */
 .ax {
-  --bg: #0d0c0b; --sf: #161412; --sf2: #1f1c19; --ink: #f2ede4; --mut: #aca599; --mut2: #8f887c; --line: rgba(242, 237, 228, .15);
+  --bg3: 13 12 11; --ink3: 242 237 228; --on: #14110d; --bg: #0d0c0b; --sf: #161412; --sf2: #1f1c19; --ink: #f2ede4; --mut: #aca599; --mut2: #8f887c; --line: rgb(var(--ink3) / .15);
   --acc: #c8a673; --acc-ink: #14110d; --blue: #f2ede4; --link: #f2ede4; --bone: #f2ede4; --w: 1320px; --r: 2px; --glow: transparent;
   font-size: 16px; letter-spacing: -.008em;
 }
@@ -14,24 +14,24 @@
 .axw, .ax .wrap, .axh__in, .axs__in, .axf__in { padding-inline: clamp(20px, 4vw, 56px); }
 
 /* 단추: 상아색 네모 하나, 나머지는 밑줄 글자 */
-.axbtn, .ax .btn--main, .axd__btn, .hsearch__go { border-radius: 2px; background: var(--ink); color: #14110d !important; font-size: 15px; font-weight: 500; letter-spacing: 0; min-height: 50px; padding: 0 30px; }
-.axbtn:hover, .ax .btn--main:hover, .axd__btn:hover, .hsearch__go:hover { background: #fff; }
-.ax .btn--ghost { border-radius: 2px; border: 1px solid rgba(242, 237, 228, .4); color: var(--ink); font-size: 15px; }
-.ax .btn--ghost:hover { background: var(--ink); color: #14110d; }
-.axlink, .axa-row__h a, .axd__link { color: var(--ink) !important; font-size: 14px; text-decoration: underline; text-decoration-color: rgba(242, 237, 228, .35); text-decoration-thickness: 1px; text-underline-offset: 7px; transition: text-decoration-color .3s; }
+.axbtn, .ax .btn--main, .axd__btn, .hsearch__go { border-radius: 2px; background: var(--ink); color: var(--on) !important; font-size: 15px; font-weight: 500; letter-spacing: 0; min-height: 50px; padding: 0 30px; }
+.axbtn:hover, .ax .btn--main:hover, .axd__btn:hover, .hsearch__go:hover { background: color-mix(in srgb, var(--ink) 86%, var(--bg)); }
+.ax .btn--ghost { border-radius: 2px; border: 1px solid rgb(var(--ink3) / .4); color: var(--ink); font-size: 15px; }
+.ax .btn--ghost:hover { background: var(--ink); color: var(--on); }
+.axlink, .axa-row__h a, .axd__link { color: var(--ink) !important; font-size: 14px; text-decoration: underline; text-decoration-color: rgb(var(--ink3) / .35); text-decoration-thickness: 1px; text-underline-offset: 7px; transition: text-decoration-color .3s; }
 .axlink::after { content: ""; }
 .axlink:hover, .axa-row__h a:hover, .axd__link:hover { text-decoration-color: var(--ink); }
 
 /* 머리: 한 줄, 넉넉하게 */
-.axh { background: rgba(13, 12, 11, .92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
+.axh { background: rgb(var(--bg3) / .92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
 .axh__in { height: 68px; }
 .axh__brands { gap: 34px; }
 .axh__brands img { height: 30px; }
 .axh__apply { border: 0; padding: 0; color: var(--mut) !important; font-size: 13px; }
-.axs { top: 69px; background: rgba(13, 12, 11, .92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.axs { top: 69px; background: rgb(var(--bg3) / .92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .axs__t { font-size: 16px; font-weight: 400; letter-spacing: 0; }
-.axs__l .axs__buy { background: none; color: var(--ink); border: 1px solid rgba(242, 237, 228, .4); border-radius: 2px; padding: 6px 16px; }
-.axs__l .axs__buy:hover { background: var(--ink); color: #14110d; }
+.axs__l .axs__buy { background: none; color: var(--ink); border: 1px solid rgb(var(--ink3) / .4); border-radius: 2px; padding: 6px 16px; }
+.axs__l .axs__buy:hover { background: var(--ink); color: var(--on); }
 .axpd__l { top: 146px; } .axpd__buy { scroll-margin-top: 146px; }
 @media (max-width: 640px) { .axh__in { height: 60px; } .axh__brands { gap: 18px; } .axh__brands img { height: 25px; } .axh__util { gap: 12px; } .axs { top: 61px; } }
 
@@ -95,7 +95,7 @@
 .ax .nt { background: none; border: 0; border-top: 1px solid var(--line); padding: 26px 0 0; }
 .ax .nt__h b { font: 300 22px/1.4 var(--disp); }
 .ax .fld input, .ax .fld select, .ax .fld textarea { background: transparent; border: 1px solid var(--line); }
-.ax .fld select option { background: #161412; color: #f2ede4; }
+.ax .fld select option { background: var(--sf); color: var(--ink); }
 .ax .fld input:focus, .ax .fld select:focus { border-color: var(--ink); box-shadow: none; }
 .axplate__pic { aspect-ratio: 4 / 3; }
 .ax3d { height: min(72vh, 680px); background: radial-gradient(ellipse at 50% 85%, #2a2621 0%, #171512 55%, #0f0e0c 100%); }
@@ -108,7 +108,7 @@
 .axf__in { padding-block: 64px 72px; }
 
 /* 아득 목록: 첫 화면(D안 그대로) + 사진 줄은 크게 */
-.axd { background: #0d0c0b; }
+.axd { background: var(--bg); }
 .axd h1 { font-size: clamp(34px, 3.9vw, 56px); font-weight: 300; }
 .axd__txt { max-width: var(--w); padding-inline: clamp(20px, 4vw, 56px); }
 .axd__bars { height: 1px; } .axd__bars span { height: 1px; border-radius: 0; }
@@ -123,12 +123,12 @@
 /* 쇼핑몰 첫 화면 */
 .hslides { max-width: none; padding: 0; }
 .hslide { aspect-ratio: auto; height: min(84vh, 860px); }
-.hslide::after { background: linear-gradient(90deg, rgba(13, 12, 11, .78) 0%, rgba(13, 12, 11, .3) 42%, transparent 68%), linear-gradient(0deg, rgba(13, 12, 11, .6), transparent 30%); }
+.hslide::after { background: linear-gradient(90deg, rgb(var(--bg3) / .78) 0%, rgb(var(--bg3) / .3) 42%, transparent 68%), linear-gradient(0deg, rgb(var(--bg3) / .6), transparent 30%); }
 .hslide__txt { left: max(clamp(20px, 4vw, 56px), calc((100% - var(--w)) / 2 + 56px)); top: auto; bottom: clamp(56px, 9vh, 104px); transform: none; }
 .hslide h1, .hslide h2 { font-size: clamp(38px, 5.6vw, 84px); line-height: 1.14; margin-bottom: 34px; }
 .hslide__k { color: var(--ink); font-weight: 400; font-size: 14px; margin-bottom: 18px; }
 .hslides__dots { position: absolute; right: max(clamp(20px, 4vw, 56px), calc((100% - var(--w)) / 2 + 56px)); bottom: 40px; margin: 0; gap: 0; }
-.hslides__dots button, .hslides__dots button[aria-current="true"] { width: 44px; height: 24px; border-radius: 0; background: linear-gradient(rgba(242, 237, 228, .35), rgba(242, 237, 228, .35)) center / 100% 1px no-repeat; }
+.hslides__dots button, .hslides__dots button[aria-current="true"] { width: 44px; height: 24px; border-radius: 0; background: linear-gradient(rgb(var(--ink3) / .35), rgb(var(--ink3) / .35)) center / 100% 1px no-repeat; }
 .hslides__dots button[aria-current="true"] { background: linear-gradient(var(--ink), var(--ink)) center / 100% 2px no-repeat; }
 .hduo { display: grid; grid-template-columns: 1.55fr 1fr; gap: clamp(16px, 2vw, 28px); padding-top: clamp(84px, 11vw, 150px); align-items: end; }
 .hduo a { display: block; text-decoration: none; }
@@ -169,7 +169,7 @@
   .hduo figure, .hduo a + a figure { height: auto; aspect-ratio: 4 / 3; }
   .hduo a { margin-inline: -20px; } .hduo div { padding-inline: 20px; }
   .hslide { height: min(80svh, 680px); }
-  .hslide::after { background: linear-gradient(0deg, rgba(13, 12, 11, .92) 0%, rgba(13, 12, 11, .35) 48%, transparent 75%); }
+  .hslide::after { background: linear-gradient(0deg, rgb(var(--bg3) / .92) 0%, rgb(var(--bg3) / .35) 48%, transparent 75%); }
   .hslide__txt { bottom: 72px; }
   .hslides__dots { left: 20px; right: auto; bottom: 24px; }
   .hstory .axtile { grid-template-columns: 1fr; } .hstory .axtile h2 { grid-row: auto; }
@@ -186,8 +186,6 @@
 .hslide h1, .hslide h2 { font-size: clamp(36px, 4.3vw, 66px); }
 .axt__price, .hc__price, .oxc__price { margin-top: 0; }
 .hduo a + a figure img { height: 122%; object-position: 50% 0; }
-.hc__pic:has(img.tall)::before { content: ""; position: absolute; inset: -24px; background: var(--bg) center / cover; filter: blur(22px) brightness(.7); }
-.hc__pic img.tall { position: relative; -webkit-mask-image: linear-gradient(90deg, transparent, #000 32%, #000 68%, transparent); mask-image: linear-gradient(90deg, transparent, #000 32%, #000 68%, transparent); }
 .axa-row ~ #collection { padding-top: clamp(84px, 11vw, 160px); }
 .axshots__g figure:nth-child(3n + 1) { grid-column: auto; }
 .axshots__g figure:first-child, .axshots__g figure:nth-child(even):last-child { grid-column: 1 / -1; }
@@ -199,9 +197,9 @@
 }
 
 /* 온등 목록 */
-.osh-hero { max-width: none; margin: 0; padding: 0; background: #0d0c0b; }
+.osh-hero { max-width: none; margin: 0; padding: 0; background: var(--bg); }
 .osh-hero > img { display: block; height: min(80vh, 780px); border-radius: 0; opacity: .8; }
-.osh-hero__t { left: 0; right: 0; border-radius: 0; padding: 120px max(clamp(20px, 4vw, 56px), calc((100% - var(--w)) / 2 + 56px)) clamp(48px, 8vh, 88px); background: linear-gradient(transparent, rgba(13, 12, 11, .92)); }
+.osh-hero__t { left: 0; right: 0; border-radius: 0; padding: 120px max(clamp(20px, 4vw, 56px), calc((100% - var(--w)) / 2 + 56px)) clamp(48px, 8vh, 88px); background: linear-gradient(transparent, rgb(var(--bg3) / .92)); }
 .osh-hero h1 { font-size: clamp(36px, 4.6vw, 70px); }
 .osh-hero__k { font-weight: 400; color: var(--ink); font-size: 14px; }
 .osh-h { font-size: clamp(28px, 3.5vw, 48px); }
@@ -219,7 +217,7 @@
 @media (max-width: 640px) { .axh__util { gap: 10px; } .axh__util a { font-size: 12.5px; white-space: nowrap; } }
 
 /* 제품 영상 (세로): 다른 사진처럼 각지게, 단추도 각지게 */
-.ax .axvid__box { border-radius: 0; background: #0d0c0b; }
+.ax .axvid__box { border-radius: 0; background: var(--bg); }
 .ax .axvid__b { border-radius: 0; border-color: rgba(240, 233, 220, .4); color: #f0e9dc; }
 
 /* ── 덜어내기 (2026-12-22 사장님 '좀 조잡한데?'): 구역은 적게, 카드에는 이름과 값만, 사진은 바탕에 스며들게 ── */
@@ -229,10 +227,9 @@
 .axt__meta, .oxc__m { color: var(--mut2); font-size: 13.5px; }
 .axt__price, .hc__price, .oxc__price { padding-top: 4px; font-size: 14.5px; color: var(--mut); }
 .pre b { color: var(--mut); } .pre small { color: var(--mut2); font-size: 12.5px; }
-/* 회색 받침대가 네모나게 잘려 보이지 않게, 사진 둘레를 바탕색으로 녹인다 */
-.axt__pic, .hc__pic--a { position: relative; aspect-ratio: 4 / 3; background: #0d0c0b; }
-.axt__pic img, .hc__pic--a img { filter: saturate(.55) brightness(.96) contrast(1.06); }
-.axt__pic::after, .hc__pic--a::after { content: ""; position: absolute; inset: -1px; pointer-events: none; background: linear-gradient(0deg, #0d0c0b 0%, rgba(13, 12, 11, .5) 14%, transparent 34%), linear-gradient(90deg, #0d0c0b 0%, transparent 13%, transparent 87%, #0d0c0b 100%), linear-gradient(180deg, #0d0c0b 0%, transparent 14%); }
+/* 아득 카드: tools/shop_card.py 가 크기를 맞춘 3:2 사진(card.webp)을 네모 그대로 (2026-12-22 사장님께 말씀드린 고침) */
+.axt__pic, .hc__pic--a { position: relative; aspect-ratio: 3 / 2; background: #0b0b0b; }
+.axt__pic img, .hc__pic--a img { width: 100%; height: 100%; object-fit: cover; filter: saturate(.8); }
 /* 첫 화면 */
 .hsearch:not(:target):not(:focus-within):not(:has([data-search-res]:not([hidden]))):not(:has(.hsearch__msg:not(:empty))) { display: none; }
 .hsearch { padding-top: 72px; scroll-margin-top: 40px; }
@@ -282,9 +279,6 @@
 .hpick__pic--ondeung img { height: 122%; object-position: 50% 0; }
 .hpick__pic:hover img { transform: scale(1.02); }
 .hpick__h h2 small { font: 400 14px/1.4 inherit; font-size: 14px; letter-spacing: 0; color: var(--mut); margin-left: 18px; }
-/* 세로 사진: 네모 자국 없이 */
-.axt__pic:has(img.tall)::before, .hc__pic:has(img.tall)::before { display: none; }
-.axt__pic img.tall, .hc__pic img.tall { width: 100%; height: 100%; object-fit: contain; -webkit-mask-image: radial-gradient(ellipse 27% 62% at 50% 50%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 27% 62% at 50% 50%, #000 55%, transparent 100%); }
 .axshots__g figure:nth-child(n + 4) { display: none; }
 @media (max-width: 760px) {
   .hpick__pic { margin-inline: -20px; height: auto; aspect-ratio: 1 / 1; margin-bottom: 22px; }
@@ -302,6 +296,6 @@
 @media (min-width: 761px) { .axa-bento { grid-template-columns: 2fr 1fr; grid-template-rows: repeat(2, clamp(200px, 21vw, 300px)); } .axa-bento .axa-ph:first-child { grid-column: 1; grid-row: 1 / 3; } }
 /* 색 견본은 가격을 정하기 전이라도 제 빛깔로 보이게 (주문 가능 여부는 아래 글로 알린다) */
 .axsw__o.is-wait .axsw__dot { opacity: 1; }
-.ax .paybar { --pb-bg: #141210; }
+.ax .paybar { --pb-bg: var(--sf); }
 .ax .toast a { color: #17140f; }
 @media (min-width: 901px) { .ax .paybar__in { max-width: 1208px; } }
