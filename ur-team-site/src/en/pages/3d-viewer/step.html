@@ -1,8 +1,8 @@
-<!-- {"title": "STEP File Viewer Online · Open STP files free (no install)", "name": "STEP viewer", "description": "Free STEP file viewer online. Open STEP, STP and IGES files in your browser without CAD software, see parts, size and print weight, and convert STEP to STL or 3MF.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["step viewer", "open stp file online", "step file viewer", "iges viewer", "cad viewer online", "step file viewer online", "stp file viewer", "how to open step file", "online step viewer", "step file viewer free"]} -->
+<!-- {"title": "STEP File Viewer Online · Open STP files free (no install)", "name": "STEP viewer", "description": "Free STEP file viewer online. Open STEP, STP and IGES files in your browser without CAD software, measure distances and hole diameters, cut sections, convert to STL.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["step viewer", "open stp file online", "step file viewer", "iges viewer", "cad viewer online", "step file viewer online", "stp file viewer", "how to open step file", "online step viewer", "step file viewer free"]} -->
 <section class="tl-top">
   <div class="wrap">
     <h1 class="h1">STEP file viewer online · open STP files</h1>
-    <p class="lead">Open STEP and IGES CAD files in your browser. Assemblies are shown part by part with size, volume and print weight. Nothing is uploaded. No CAD software needed: this is the quickest way to open a STEP file on any computer.</p>
+    <p class="lead">Open STEP and IGES CAD files in your browser. Assemblies are shown part by part with size, volume and print weight. You can measure distances and hole diameters and cut a section to look inside. Nothing is uploaded. No CAD software needed: this is the quickest way to open a STEP file on any computer.</p>
   </div>
 </section>
 <section class="tl" data-p3tool data-preset="stl">
@@ -85,13 +85,20 @@
     <p class="tl__small">For other formats, see <a href="/en/3d-viewer/#all">viewers by file type</a>.</p>
   </div>
 </section>
+<section class="sec" id="measure">
+  <div class="wrap">
+    <h2 class="h2">Measure and section a STEP file online</h2>
+    <dl class="spec" style="margin-top:20px"><div><dt>Distance</dt><dd>Click two points to get the straight distance and the X, Y and Z lengths in mm</dd></div><div><dt>Hole diameter</dt><dd>Click three points spread around the edge of a hole to get its diameter and radius</dd></div><div><dt>Section view</dt><dd>Cut the model along X, Y or Z to see wall thickness and hollow areas. Move the cut with the slider</dd></div><div><dt>Clicking accurately</dt><dd>Clicks near a corner or hole edge snap to the nearest vertex. Zoom in with the + button for small details</dd></div></dl>
+    <p class="note" style="margin-top:16px">This measures the shape stored in the file. A printed part differs slightly depending on material and printer, so leave clearance between parts that fit together.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
       <details open><summary><span class="l">Q1</span>Can I view a STEP file without CAD software?</summary><div class="acc__body"><p>Yes. Drop it on this page and it opens in your browser. Free CAD programs such as FreeCAD can open it too, but they need to be installed.</p></div></details>
       <details><summary><span class="l">Q2</span>Is STP different from STEP?</summary><div class="acc__body"><p>No, it is the same format with two extensions, .stp and .step, and both open here.</p></div></details>
-      <details><summary><span class="l">Q3</span>Can I measure dimensions from a STEP file here?</summary><div class="acc__body"><p>This viewer shows the overall size (width, depth, height), volume and surface area. Measure details such as hole diameters in a CAD program.</p></div></details>
+      <details><summary><span class="l">Q3</span>Can I measure dimensions from a STEP file here?</summary><div class="acc__body"><p>Yes. Choose Distance and click two points, or choose Hole diameter and click three points on the edge of the hole. Results are in mm. The overall size, volume and surface area are shown too. Curves are measured on fine triangles, so confirm final toleranced dimensions in the original CAD file or drawing.</p></div></details>
       <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
       <details><summary><span class="l">Q5</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
       <details><summary><span class="l">Q6</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
