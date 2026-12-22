@@ -1777,6 +1777,17 @@ const isMonday = (today) => new Date(Date.parse(today + "T00:00:00Z")).getUTCDay
 // 예정된 쉼(월요일에만 · 오늘 이미 함 · 이번 주에 이미 바꿈 · 꺼져 있음 · 연휴)은 멈춤이 아님.
 export const STUCK_DAYS = 3;
 export const TASK_STATE_PREFIX = "apstate:";
+// 이유가 날마다 바뀌면 위 세기는 매번 처음으로 돌아감. 12-22 투모로우: 확장 운영을 켠 뒤 새 키워드가 한 개도 등록되지 않았는데
+// 막힌 이유가 '마진율 확인 필요' ↔ '줄인 광고비만큼만'으로 오가 알림이 울리지 않았음 → 이유와 상관없이 '마지막으로 실제로 한 날'부터도 셈.
+// 할 일이 없는 게 정상일 수 있는 일(되돌리기 · 지는 문구 끄기 · 예산)은 세지 않음. 새 문구는 월요일에만이라 두 번 거르면
+export const QUIET_DAYS = { bids: 10, expand: 10, copy: 15 };
+const OFF_SKIP = /꺼져 있음|꺼진 고객|전체 멈춤/;
+const dayGap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000) || 0;
+const quietOf = (task, v, today) => {
+  const from = v && (v.last || v.first);
+  const days = from && QUIET_DAYS[task] ? dayGap(from, today) : 0;
+  return days >= (QUIET_DAYS[task] || Infinity) ? { days, since: from, reason: `이유가 바뀌어 가며 실제로 한 일이 없음, 최근 이유: ${v.rest || v.reason || "모름"}` } : null;
+};
 const SCHEDULED_SKIP = /월요일에만|오늘 이미 했음|이번 주에 이미 바꿈|일 뒤 다시|꺼져 있음|꺼진 고객|전체 멈춤|연휴|앞뒤라|지금 돌고 있음|이상 신호|자동 브레이크/;
 function reasonOf(r) {
   if (!r) return "응답 없음";
@@ -1804,15 +1815,21 @@ export async function noteTaskState(db, cid, task, r, today = kstToday()) {
     const same = prev && prev.reason === reason && !prev.done;
     cur = { day: today, done: 0, streak: same ? (prev.streak || 0) + 1 : 1, since: same ? prev.since || today : today, reason };
   }
+  // 마지막으로 실제로 한 날 · 세기 시작한 날 (운영사가 꺼 둔 동안은 세지 않음)
+  cur.last = n ? today : (prev && prev.last) || "";
+  cur.first = OFF_SKIP.test(reason) && !n ? "" : (prev && prev.first) || today;
+  if (!cur.first) cur.last = "";
   st[task] = cur;
   await D.setSetting(db, key, JSON.stringify(st));
   if (!n && cur.streak >= STUCK_DAYS && !SCHEDULED_SKIP.test(reason))
     return { ...r, stuck: { task, days: cur.streak, since: cur.since, reason: cur.reason } };
+  const q = n || cur.done ? null : quietOf(task, cur, today);
+  if (q) return { ...r, stuck: { task, ...q } };
   return r;
 }
 // 사람이 정해 줘야 풀리는 멈춤(마진율 · 기준선)은 3일을 기다리지 않고 첫날부터 콘솔 맨 위에 (12-21 투모로우: 이틀 동안 아무도 못 봄)
 export const NEEDS_HUMAN = /^마진율 확인 필요/;
-export async function stuckTasks(db) {
+export async function stuckTasks(db, today = kstToday()) {
   const rows = await D.all(db, "SELECT key, value FROM settings WHERE key LIKE ?", `${TASK_STATE_PREFIX}%`).catch(() => []);
   const out = [];
   for (const row of rows) {
@@ -1821,6 +1838,10 @@ export async function stuckTasks(db) {
     for (const [task, v] of Object.entries(st))
       if (v && v.reason && (v.streak >= STUCK_DAYS || (v.streak >= 1 && NEEDS_HUMAN.test(v.reason))))
         out.push({ customerId: row.key.slice(TASK_STATE_PREFIX.length), task, days: v.streak, since: v.since, reason: v.reason, human: NEEDS_HUMAN.test(v.reason) });
+      else {
+        const q = quietOf(task, v, today);
+        if (q) out.push({ customerId: row.key.slice(TASK_STATE_PREFIX.length), task, ...q, human: false });
+      }
   }
   return out.sort((a, b) => b.days - a.days);
 }

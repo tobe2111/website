@@ -179,3 +179,24 @@ test("새 키워드 시험: 효율 기준 계정은 줄인 광고비 안에서, 
   assert.equal(await used(rep), 600);
   assert.equal(await used({ ...rep, items: [...items, { id: "nkw-new1", name: "알맞은", level: "keyword", cost: 56000, clk: 40 }] }), 2000);
 });
+
+test("멈춤 감지: 막힌 이유가 날마다 바뀌어도 오래 한 일이 없으면 알림 (12-22 새 키워드 0개를 못 알아챔)", async () => {
+  const db = env.DB, id = "7601";
+  await db.prepare("DELETE FROM settings WHERE key LIKE 'apstate:%'").run();
+  const day = (n) => new Date(Date.UTC(2027, 2, 1 + n)).toISOString().slice(0, 10);
+  const skip = (reason) => ({ ok: true, done: [], skipped: reason });
+  let r;
+  for (let i = 0; i < 10; i++) { r = await A.noteTaskState(db, id, "expand", skip(i % 2 ? "마진율 확인" : "줄인 광고비만큼만"), day(i)); assert.ok(!r.stuck, String(i)); }
+  r = await A.noteTaskState(db, id, "expand", skip("줄인 광고비만큼만"), day(10));
+  assert.equal(r.stuck.days, 10); assert.match(r.stuck.reason, /줄인 광고비만큼만/);
+  assert.equal((await A.stuckTasks(db, day(10))).filter((x) => x.task === "expand").length, 1);
+  // 하나라도 하면 다시 셈, 꺼 둔 동안은 세지 않음
+  r = await A.noteTaskState(db, id, "expand", { ok: true, done: [{ name: "x" }], skipped: [] }, day(11));
+  assert.ok(!r.stuck); assert.equal((await A.stuckTasks(db, day(12))).length, 0);
+  assert.ok(!(await A.noteTaskState(db, id, "expand", skip("확장 운영이 꺼져 있음"), day(30))).stuck);
+  assert.ok(!(await A.noteTaskState(db, id, "expand", skip("a"), day(31))).stuck);
+  // 할 일이 없는 게 정상인 일(되돌리기)은 오래돼도 알리지 않음
+  await A.noteTaskState(db, id, "undo", skip("a"), day(0));
+  assert.ok(!(await A.noteTaskState(db, id, "undo", skip("b"), day(40))).stuck);
+  await db.prepare("DELETE FROM settings WHERE key LIKE 'apstate:%'").run();
+});
