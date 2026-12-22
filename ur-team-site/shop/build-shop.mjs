@@ -192,11 +192,12 @@ ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt=
 <div class="axa-row__g" style="--n:${xs.length}">${xs.map((x) => `<a href="/shop${aUrl(p)}" class="axa-ph">${im(x)}</a>`).join("")}</div></section>`; };
     const pop = ["t-rex-roaring", "triceratops", "stegosaurus", "giganotosaurus"].map(by).filter(Boolean);
     const tr = by("t-rex-roaring");
-    // D안 (사장님 확정 2026-12-08): 여러 공룡 6장, 사진을 자르지 않음(흐린 배경 + 통째로 보이는 사진)
+    // 스피노사우루스는 옛 판 사진이라 뺐다(2026-12-22 사장님). v4.8 사진이 오면 사장님 확인 뒤 ["spinosaurus", 1, …] 를 다시 넣는다. 5장 · 6장이면 넘김 시간이 저절로 맞는다(adeuk.css .axd--5)
+    // D안 (사장님 확정 2026-12-08): 여러 공룡, 사진을 자르지 않음(흐린 배경 + 통째로 보이는 사진)
     const DS = [["t-rex", 1, "걷는 티라노사우루스", "Tyrannosaurus rex"], ["brachiosaurus-rearing", 4, "뒷발로 일어선 브라키오사우루스", "Brachiosaurus altithorax"], ["velociraptor", 3, "벨로키랍토르", "Velociraptor mongoliensis"],
-      ["quetzalcoatlus", 2, "케찰코아틀루스", "Quetzalcoatlus northropi"], ["t-rex-roaring", 3, "포효하는 티라노사우루스", "Tyrannosaurus rex"], ["spinosaurus", 1, "스피노사우루스", "Spinosaurus aegyptiacus"]]
+      ["quetzalcoatlus", 2, "케찰코아틀루스", "Quetzalcoatlus northropi"], ["t-rex-roaring", 3, "포효하는 티라노사우루스", "Tyrannosaurus rex"]]
       .map(([slug, n, name, sci]) => ({ x: L(slug, n), name, sci })).filter((d) => d.x);
-    return `<section class="axd" aria-label="아득 화석 골격 키트"><div class="axd__ph">${DS.map((d, i) => `<figure class="axd__s" style="--i:${i}"><img class="axd__bk" src="${d.x.f}-640.webp" alt="" width="${d.x.w}" height="${d.x.h}"${i ? ' loading="lazy" decoding="async"' : ""}><img class="axd__fit" src="${d.x.f}-1600.webp" srcset="${d.x.f}-640.webp 640w, ${d.x.f}-1600.webp 1600w" sizes="(max-width: 1000px) 100vw, 76vw" alt="${esc(d.x.alt)}" width="${d.x.w}" height="${d.x.h}"${i ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'}><figcaption class="axd__cap">${esc(d.name)}<br><i lang="la">${esc(d.sci)}</i></figcaption></figure>`).join("")}
+    return `<section class="axd${DS.length === 5 ? " axd--5" : ""}" aria-label="아득 화석 골격 키트"><div class="axd__ph">${DS.map((d, i) => `<figure class="axd__s" style="--i:${i}"><img class="axd__bk" src="${d.x.f}-640.webp" alt="" width="${d.x.w}" height="${d.x.h}"${i ? ' loading="lazy" decoding="async"' : ""}><img class="axd__fit" src="${d.x.f}-1600.webp" srcset="${d.x.f}-640.webp 640w, ${d.x.f}-1600.webp 1600w" sizes="(max-width: 1000px) 100vw, 76vw" alt="${esc(d.x.alt)}" width="${d.x.w}" height="${d.x.h}"${i ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'}><figcaption class="axd__cap">${esc(d.name)}<br><i lang="la">${esc(d.sci)}</i></figcaption></figure>`).join("")}
 <div class="axd__bars" aria-hidden="true">${DS.map((d, i) => `<span><i style="--i:${i}"></i></span>`).join("")}</div></div><div class="axd__shade" aria-hidden="true"></div>
 <div class="axd__txt"><h1>6,600만 년 전 공룡이,<br>당신 책상 위 피규어로.</h1>
 <p class="axd__sub">실제 화석 비율로 만든 뼈를 번호 따라 끼우면, <br>책상 위에 작은 자연사 박물관이.</p>
