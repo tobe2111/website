@@ -66,6 +66,7 @@ export function buildShop({ ROOT, DIST, site }) {
     // 비어 있으면 같은 페이지 '살던 때'(출처 있는 연대)를 옮긴다
     if (!p.era && R && R.when && R.ma) { const [o, y] = R.ma, per = o <= 100.5 && y >= 66 ? "후기 백악기" : o <= 163.5 && y >= 145 ? "후기 쥐라기" : ""; if (per) p.era = per + ", " + R.when.replace(/^약 /, ""); }
     p.era = (p.era || "").replace(/\s*\([^)]*\b[Mk]a\)$/, "");
+    if (p.code === "MM") p.era = "플라이스토세~홀로세, 약 40만~4,000년 전"; // '살던 때'와 같게 (받침판에 새긴 40만~1만 년 전은 설명 글에 실물대로 둔다)
     if (/[A-Za-z]/.test(p.era)) throw new Error("살았던 시대에 영어가 남음: " + p.slug + " " + p.era);
     p.base = p.name.replace(/ \(140%\)$/, "");
     p.title = `${p.base} 화석 골격 조립 키트${p.big ? " 140% 큰 판" : ""}`;
