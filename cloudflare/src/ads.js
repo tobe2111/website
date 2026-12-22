@@ -1360,6 +1360,16 @@ export async function withCreds(env, client, opts = {}) {
   const creds = await openCreds(env, client.naver_creds, client.customer_id);
   return creds ? { ...opts, creds } : opts;
 }
+// 2분짜리 잠금 (끝나면 부른 쪽이 지움)
+async function takeLock(db, lockKey) {
+  const nowIso = new Date().toISOString();
+  const staleBefore = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+  const lk = await D.first(db, `INSERT INTO ads_limits (k, day, n) VALUES (?,?,1)
+    ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ads_limits.day > ? THEN ads_limits.n + 1 ELSE 1 END,
+      day = CASE WHEN ads_limits.day > ? THEN ads_limits.day ELSE excluded.day END
+    RETURNING n`, lockKey, nowIso, staleBefore, staleBefore);
+  return !!lk && Number(lk.n) === 1;
+}
 export async function applyAction(env, db, client, { itemId, op, expected, preview }, report, opts = {}) {
   opts = await withCreds(env, client, opts);
   if (!naverAdsReady(env, opts.creds)) return { error: "네이버 광고 API 열쇠가 없습니다. 운영사 콘솔 → 설정 · 보안 → 열쇠 칸에 넣어 주세요." };
@@ -1393,13 +1403,8 @@ export async function applyAction(env, db, client, { itemId, op, expected, previ
   // 잠금은 '2분 안에 잡힌 것'이면 유효 (분 단위로 비교하면 12:00:59 와 12:01:00 이 서로 다른 분이라 둘 다 통과했음).
   // 정상 종료 때는 finally 에서 지우고, 도중에 죽으면 2분 뒤 저절로 풀린다.
   const lockKey = cap(`applylock:${cid}:${lockItem}`, 120);
-  const nowIso = new Date().toISOString();
-  const staleBefore = new Date(Date.now() - 2 * 60 * 1000).toISOString();
-  const lk = await D.first(db, `INSERT INTO ads_limits (k, day, n) VALUES (?,?,1)
-    ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ads_limits.day > ? THEN ads_limits.n + 1 ELSE 1 END,
-      day = CASE WHEN ads_limits.day > ? THEN ads_limits.day ELSE excluded.day END
-    RETURNING n`, lockKey, nowIso, staleBefore, staleBefore);
-  if (!lk || Number(lk.n) > 1) return { error: "같은 항목을 지금 적용하고 있습니다. 잠시 뒤 결과를 확인해 주세요." };
+  const got = await takeLock(db, lockKey);
+  if (!got) return { error: "같은 항목을 지금 적용하고 있습니다. 잠시 뒤 결과를 확인해 주세요." };
   try {
     if (await recentlyApplied(db, cid, lockItem, isAuto)) return { error: "이 항목은 최근 7일 안에 이미 바꿨습니다." };
     return await applyCore(env, db, client, { itemId, op, expected, preview }, report, opts);
@@ -2717,6 +2722,67 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   if (!r.ok) { await D.run(db, "UPDATE ads_actions SET undone_at='' WHERE id=?", a.id).catch(() => {}); return { error: r.error }; }
   await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, undoStatus: r.status }), a.id).catch(() => {});
   return { ok: true };
+}
+
+// ---------- 고객이 직접 되돌리기 (12-22 사용자 결정) ----------
+// 링크(토큰)만 있으면 누를 수 있으므로 좁게 연다: '자동 운영이 바꾼 것'만 · 항목마다 가장 최근 것만 · 되돌리면 광고비가 얼마나
+// 느는지 셀 수 있는 조치만. 운영사가 적용한 것 · 제외 키워드 · 기기 가중치 · 예산 옮기기(짝이 있음) · 그날만 낮춘 것(다음 날 아침 저절로 복구)은 담당자가.
+const CLIENT_UNDO_OPS = ["bid_up", "bid_down", "off", "budget_up", "budget_down", "add_keyword"];
+export const CLIENT_UNDO_PER_DAY = 20;
+// 되돌리면 늘어날 하루 광고비(줄면 음수), 셀 수 없으면 null
+function undoDelta(a, vat = false) {
+  let b = {}, ap = {};
+  try { b = JSON.parse(a.before_json || "{}") || {}; } catch {}
+  try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
+  if (a.op === "add_keyword") return 0;                      // 등록한 키워드를 끔, 늘지 않음
+  if (a.op === "budget_up" || a.op === "budget_down") {
+    if (!(Number(ap.beforeValue) > 0) || !(Number(ap.afterValue) > 0)) return null;
+    return -estimateSpendDelta(a.op, 0, ap.beforeValue, ap.afterValue) * (vat ? 1.1 : 1);
+  }
+  const cost = b.perDay && b.perDay.cost;
+  if (cost == null || !Number.isFinite(Number(cost))) return null;
+  if (a.op !== "off" && (!(Number(ap.beforeValue) > 0) || !(Number(ap.afterValue) > 0))) return null;
+  return -estimateSpendDelta(a.op, cost, ap.beforeValue, ap.afterValue);
+}
+export function clientUndoable(a, now = Date.now()) {
+  if (!a || Number(a.applied) !== 1 || a.undone_at || a.by_who !== "auto" || !CLIENT_UNDO_OPS.includes(a.op)) return false;
+  if (!(now - Date.parse(a.done_at) <= UNDO_DAYS * DAY) || /"tag":"(shift|runaway)"/.test(String(a.apply_json || ""))) return false;
+  return undoDelta(a) != null;
+}
+// 화면에 단추를 그릴 조치 번호들 (같은 항목에 더 최근 적용이 있으면 옛것은 뺌)
+export function clientUndoIds(rows) {
+  const last = new Map();
+  for (const a of rows) if (Number(a.applied) === 1 && !a.undone_at) last.set(a.item_id, Math.max(last.get(a.item_id) || 0, Number(a.id)));
+  return new Set(rows.filter((a) => clientUndoable(a) && last.get(a.item_id) === Number(a.id)).map((a) => Number(a.id)));
+}
+// 고객마다 한 번에 하나씩: 여러 개를 동시에 눌러 각각은 한도 안인데 합치면 넘는 일이 없게
+export async function clientUndo(env, db, client, aid, opts = {}) {
+  const key = `clientundo-lock:${client.customer_id}`;
+  if (!(await takeLock(db, key))) return { error: "다른 항목을 되돌리는 중입니다. 잠시 뒤 다시 눌러 주세요." };
+  try { return await clientUndoInner(env, db, client, aid, opts); }
+  finally { await D.run(db, "DELETE FROM ads_limits WHERE k=?", key).catch(() => {}); }
+}
+async function clientUndoInner(env, db, client, aid, opts) {
+  const ASK = " 담당자에게 말씀해 주세요.";
+  const a = await D.first(db, "SELECT * FROM ads_actions WHERE id=? AND customer_id=?", Number(aid) || 0, client.customer_id);
+  if (!a || Number(a.applied) !== 1) return { error: "되돌릴 적용 기록이 없습니다." };
+  if (a.undone_at) return { error: "이미 되돌렸습니다." };
+  if (!clientUndoable(a)) return { error: "이 조치는 여기서 되돌릴 수 없습니다." + ASK };
+  if (!isManaged(client) || (await D.getSetting(db, AUTOPILOT_PAUSE_KEY)) === "1") return { error: "지금은 광고 변경을 잠시 멈춰 둔 상태라 되돌릴 수 없습니다." + ASK };
+  const report = await getReport(db, client.customer_id);
+  const d = undoDelta(a, !!(report && report.settings && report.settings.vat));
+  if (d > 0) {
+    // 되돌려서 광고비가 늘어나는 경우: 자동 운영이 스스로 되돌릴 때와 같은 한도 (하루 상한 · 주간 증가 한도 · 최고 입찰가)
+    const genAt = Date.parse((report && report.generatedAt) || "");
+    if (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY) return { error: "최신 리포트가 없어 광고비가 얼마나 늘지 알 수 없습니다." + ASK };
+    const g = (await spendGuard(db, client, report)).checkDelta(d);
+    if (!g.ok) return { error: `되돌리면 하루 광고비가 약 ${Math.round(d).toLocaleString("ko-KR")}원 늘어, 정해 둔 한도 때문에 멈췄습니다 (${g.reason}).${ASK}`, guard: true };
+    let ap = {}; try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
+    if ((ap.field === "bidAmt" || ap.field === "adAttr") && Number(client.max_bid) > 0 && Number(ap.beforeValue) > Number(client.max_bid))
+      return { error: `되돌릴 값이 최고 입찰가(${client.max_bid}원)보다 높습니다.` + ASK };
+  }
+  const r = await undoAction(env, db, client, a.id, opts);
+  return r.ok ? { ok: true, name: a.item_name, action: a.action, restDays: UNDO_COOLDOWN_DAYS } : r;
 }
 
 // ---------- 전환 추적 점검 (report.tracking) ----------

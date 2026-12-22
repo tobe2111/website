@@ -2108,3 +2108,52 @@ test("엔진 리허설용 읽기 전용 API: 고객 설정 읽기 · 자동 운�
   assert.equal(ok.tasks.bids, "");
   assert.equal((await api("POST", "/ads/api/gate-preview", { customerId: "nope", report: {} })).status, 404);
 });
+
+test("고객이 직접 되돌리기: 자동 운영이 바꾼 것만 · 가장 최근 것만 · 광고비 한도 안에서 · 네이버 값이 실제로 돌아감", async () => {
+  await A.syncClients(env.DB, [{ id: "84001", name: "되돌림고객" }, { id: "84002", name: "남의가게" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET managed=1, autopilot=1 WHERE customer_id IN ('84001','84002')");
+  const rep = { generatedAt: new Date().toISOString(), mode: "profit", totals: { cost: 280000 }, settings: {}, period: { since: "2026-11-01", until: "2026-11-28", days: 28 }, items: [] };
+  await A.saveReport(env.DB, "84001", rep, JSON.stringify(rep));                       // 계정 하루 1만원 · 주간 +15% = 1,500원
+  const ids = {};
+  const add = async (k, { item = "nkw-" + k, op = "bid_down", by = "auto", cost = 1000, ap = {}, cid = "84001", days = 10 } = {}) => {
+    const r = await env.DB.prepare(`INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, by_who, op, applied, apply_json)
+      VALUES (?,'naver',?,?,?,?,?,?,?,1,?) RETURNING id`).bind(cid, item, k, A.APPLY_OPS[op] || op, new Date(Date.now() - days * 86400000).toISOString(),
+      JSON.stringify(cost == null ? {} : { perDay: { cost } }), by, op, JSON.stringify({ level: "keyword", field: "bidAmt", beforeValue: 1000, afterValue: 800, ...ap })).first();
+    ids[k] = r.id;
+  };
+  await add("old", { item: "nkw-same", days: 20 }); await add("new", { item: "nkw-same", ap: { beforeValue: 800, afterValue: 700 } });
+  await add("up", { op: "bid_up", ap: { beforeValue: 500, afterValue: 600 } });
+  await add("big", { op: "off", cost: 5000, ap: { field: "userLock", beforeValue: 0, afterValue: 1 } });
+  await add("human", { by: "operator" }); await add("shift", { op: "budget_down", ap: { tag: "shift" } }); await add("runaway", { ap: { tag: "runaway" } });
+  await add("unknown", { op: "off", cost: null }); await add("neg", { op: "negative" }); await add("other", { cid: "84002" });
+  const store = { "nkw-same": { nccKeywordId: "nkw-same", bidAmt: 700 }, "nkw-up": { nccKeywordId: "nkw-up", bidAmt: 600 }, "nkw-big": { nccKeywordId: "nkw-big", userLock: true }, "nkw-human": { nccKeywordId: "nkw-human", bidAmt: 800 } };
+  const mock = naverMock(store), realFetch = globalThis.fetch, env0 = env;
+  env = { ...env0, NAVER_ADS_API_KEY: "key-0000-1111", NAVER_ADS_SECRET: "secret-xyz" };
+  globalThis.fetch = mock.fn;
+  const base = `/ads/r/${await tokenOf("84001")}`;
+  const undo = async (k, o) => { const r = await clientPost(`${base}/actions/${ids[k]}/undo`, {}, o); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
+  const shown = async (cookie) => JSON.parse(/<script type="application\/json" id="adsData">([\s\S]*?)<\/script>/.exec(await (await f(base, { headers: cookie ? { cookie } : {} })).text())[1])
+    .actions.filter((a) => a.clientUndo).map((a) => a.itemName).sort();
+  try {
+    assert.deepEqual(await shown(), ["big", "new", "up"], "단추는 되돌릴 수 있는 것에만");
+    assert.deepEqual(await shown(superJar), [], "운영사는 원래 쓰던 되돌리기");
+    assert.equal((await undo("up", { origin: "https://evil.example" })).status, 403);
+    for (const k of ["human", "shift", "runaway", "unknown", "neg", "other", "old"]) assert.equal((await undo(k)).status, 400, k);
+    assert.equal(mock.calls.filter((c) => c.m === "PUT").length, 0, "거절한 것은 네이버를 바꾸지 않는다");
+    const big = await undo("big");
+    assert.equal(big.status, 400); assert.match(big.error, /하루 광고비가 약 5,000원 늘어.*한도.*담당자/);
+    assert.equal(store["nkw-big"].userLock, true);
+    const ok = await undo("new");
+    assert.equal(ok.status, 200, ok.error); assert.equal(store["nkw-same"].bidAmt, 800); assert.equal(ok.restDays, 28);
+    assert.equal((await undo("new")).status, 400, "두 번은 안 됨");
+    assert.equal((await undo("up")).status, 200); assert.equal(store["nkw-up"].bidAmt, 500);
+    assert.equal(Number((await D.first(env.DB, "SELECT COUNT(*) AS n FROM audit_log WHERE action='광고고객되돌림'")).n), 2);
+    await D.setSetting(env.DB, A.AUTOPILOT_PAUSE_KEY, "1");
+    assert.match((await undo("old")).error, /멈춰 둔/);
+  } finally { await D.setSetting(env.DB, A.AUTOPILOT_PAUSE_KEY, "0"); globalThis.fetch = realFetch; env = env0; }
+  // 한꺼번에 눌러도 한 번에 하나만
+  const c = await A.getClient(env.DB, "84001"), e2 = { ...env, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" };
+  store["nkw-same"].bidAmt = 800;
+  const rs = await Promise.all([1, 2, 3].map(() => A.clientUndo(e2, env.DB, c, ids.old, { fetchImpl: mock.fn })));
+  assert.equal(rs.filter((r) => r.ok).length, 1); assert.equal(store["nkw-same"].bidAmt, 1000);
+});
