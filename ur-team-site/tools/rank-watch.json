@@ -273,6 +273,36 @@
    "kw": "x_t 파일",
    "url": "/blog/2026-12-22-x-t-file-open-convert/",
    "vol": 170
+  },
+  {
+   "kw": "3d프린터 주문제작",
+   "url": "/3d-printing/",
+   "vol": 210
+  },
+  {
+   "kw": "트로피 제작",
+   "url": "/3d-printing/trophy/",
+   "vol": 480
+  },
+  {
+   "kw": "상패 제작",
+   "url": "/3d-printing/trophy/",
+   "vol": 590
+  },
+  {
+   "kw": "명판 제작",
+   "url": "/3d-printing/trophy/",
+   "vol": 480
+  },
+  {
+   "kw": "목업 제작",
+   "url": "/blog/2026-12-22-mockup-making-guide/",
+   "vol": 260
+  },
+  {
+   "kw": "지그 제작",
+   "url": "/blog/2026-01-28-3d-printed-jigs-and-fixtures/",
+   "vol": 170
   }
  ],
  "history": {
@@ -305,7 +335,11 @@
    "obj 파일": [0, ""],
    "igs 파일": [0, ""],
    "3mf 파일": [56, ""],
-   "x_t 파일": [0, ""]
+   "x_t 파일": [0, ""],
+   "3d프린터 주문제작": [40, "/3d-printing/"],
+   "목업 제작": [0, ""],
+   "지그 제작": [0, ""],
+   "트로피 제작": [0, ""]
   },
   "2026-12-23": {
    "피규어 제작": [0, ""],
