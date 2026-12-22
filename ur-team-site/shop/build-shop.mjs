@@ -183,7 +183,7 @@ ${head}${ax ? `<link rel="stylesheet" href="/assets/shop/lux.css?v=${luxV}"><lin
   const aPair = (p) => (!p.big && p.pair && A.find((x) => x.slug === p.pair)) || null;
   const ERAS = ["트라이아스기", "쥐라기", "백악기", "빙하기"];
   const eraOf = (p) => { const m = p.real && p.real.ma && p.real.ma[0]; return !m ? "" : m >= 201 ? "트라이아스기" : m >= 145 ? "쥐라기" : m >= 66 ? "백악기" : "빙하기"; };
-  const cardPic = (p) => { const f = p.photos[0].f.replace(/[^/]+$/, "card.webp"); return existsSync(join(ROOT, f)) ? f : p.photos[0].f + "-640.webp"; }; // 크기를 맞춘 목록 사진 (tools/shop_card.py)
+  const cardPic = (p) => { const f = p.photos[0].f.replace(/[^/]+$/, "card.webp"); return existsSync(join(ROOT, f)) ? f + "?v=" + ver(f) : p.photos[0].f + "-640.webp"; }; // ?v= 사진을 고치면 주소도 바뀌어 옛 사진이 남지 않는다. // 크기를 맞춘 목록 사진 (tools/shop_card.py)
   const aCard = (p, i) => `<li class="axt" data-tags="${[aPair(p) ? "big" : "", eraOf(p)].filter(Boolean).join(" ")}"><a href="/shop${aUrl(p)}">
 <figure class="axt__pic"><img src="${cardPic(p)}" alt="${esc(p.name)} 화석 골격 키트" width="960" height="640" loading="${i < 3 ? "eager" : "lazy"}"></figure>
 <div class="axt__txt">${p.sci ? `<p class="axt__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}<h3>${esc(p.name)}${p.big && !aBase(p).pair ? " <small>140%</small>" : ""}</h3>
