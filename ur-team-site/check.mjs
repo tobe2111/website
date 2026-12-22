@@ -107,6 +107,10 @@ else {
   for (const u of indexable.keys()) if (u.startsWith(BASE + "/") && !locs.includes(u)) bad.push(`sitemap.xml 에 ${u} 가 빠짐`);
   if ((sm.match(/<url>/g) || []).length !== (sm.match(/<lastmod>\d{4}-\d\d-\d\d<\/lastmod>/g) || []).length) bad.push("sitemap.xml: 수정일(lastmod)이 빠진 주소가 있음");
 }
+// 주문서의 취소 제한 동의 문구 = 서버가 주문에 남기는 문구(_worker.js MTO_TX)
+{ const p = join(DIST, "shop", "cart", "index.html"), W = readFileSync(join(ROOT, "static", "_worker.js"), "utf8");
+  if (existsSync(p)) { const m = readFileSync(p, "utf8").match(/name="mtoAgree"[^>]*><span data-en="([^"]*)">([\s\S]*?)<\/span>/), un = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/<[^>]*>/g, "").trim();
+    if (!m) bad.push("shop/cart: 취소 제한 동의 칸(mtoAgree)을 찾지 못함"); else for (const t of [un(m[1]), un(m[2])]) if (!W.includes(t)) bad.push(`취소 제한 동의 문구가 _worker.js MTO_TX 와 다름: ${t.slice(0, 60)}`); } }
 // 쇼핑몰 sitemap (shop 주소의 robots.txt 가 가리킴) 도 쇼핑몰 페이지와 정확히 같아야 한다
 if (existsSync(join(DIST, "shop"))) {
   const p = join(DIST, "shop", "sitemap.xml"), locs = existsSync(p) ? [...readFileSync(p, "utf8").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]) : null;

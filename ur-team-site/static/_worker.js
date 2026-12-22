@@ -3760,6 +3760,8 @@ async function shopTrackAll(env, now = Date.now(), minAge = 50 * 60e3, max = 60)
   let done = 0; for (const { id, ...o } of due) { const x = await shopTrackOne(env, kv, id, o, now).catch(() => o); if (x.status === "done") done++; }
   return { on: true, checked: due.length, done };
 }
+// 주문서의 '제작 시작 뒤 취소 제한' 동의 문구. 손님이 동의한 그때의 문구를 주문에 같이 남긴다(o.mtoTx). 주문서(build-shop.mjs mtoAgree)와 글자가 같아야 하고, 다르면 check.mjs 가 멈춘다.
+const MTO_TX = { ko: "주문 제작 상품이라 제작을 시작한 뒤(결제 뒤 보통 하루)에는 단순 변심에 의한 취소와 반품이 제한될 수 있다는 것을 확인했어요. 불량이나 파손은 언제나 교환, 환불돼요.", en: "Made to order. Once we start making your item (usually one day after payment), we can't accept cancellations or returns for a change of mind. Damaged or faulty items are always replaced or refunded. Import duties and taxes in your country, if any, are paid by you." };
 async function shopOrderNew(req, env, url) {
   const kv = store(env), no = (message) => J({ ok: false, message });
   if (!kv) return no("주문을 받을 준비가 아직 안 됐어요. 연락 주세요.");
@@ -3836,7 +3838,7 @@ async function shopOrderNew(req, env, url) {
   if (ipm === "PAYPAL" && usd < 1) return no("The order total is too small for PayPal.");
   const id = shopId(), now = Date.now(), t = rid(20), oid = "SHOP-" + id + "-" + rid(4), acct = await tgSession(req, env).catch(() => null), w = !I && b.widget && shopWidget(env) ? 1 : 0;
   const ref = String(b.ref || "").toLowerCase().replace(/[^\w.-]/g, "").slice(0, 30); // 손님이 어디서 왔나 (인스타 · 네이버 · 상자 QR …)
-  const order = { brand: brands.size === 1 ? [...brands][0] : "etc", ...(ref ? { ref } : {}), ...(b.mkt ? { mkt: Date.now() } : {}), ...(b.mtoOk ? { mtoOk: now } : {}), at: now, status: "pending", buyer: gift ? { name: gift.from, phone: gift.phone, email } : { name, phone: I ? "+" + phone.replace(/\D/g, "") : phone, email },
+  const order = { brand: brands.size === 1 ? [...brands][0] : "etc", ...(ref ? { ref } : {}), ...(b.mkt ? { mkt: Date.now() } : {}), ...(b.mtoOk ? { mtoOk: now, mtoTx: I ? MTO_TX.en : MTO_TX.ko } : {}), at: now, status: "pending", buyer: gift ? { name: gift.from, phone: gift.phone, email } : { name, phone: I ? "+" + phone.replace(/\D/g, "") : phone, email },
     addr: I ? `${addr1}${addr2 ? ", " + addr2 : ""}, ${city}${state ? ", " + state : ""} ${zip}, ${INTL_CC[cc]}` : `(${zip}) ${addr1} ${addr2}`.trim(),
     ...(I ? { intl: { cc, country: INTL_CC[cc], city, state, pm: ipm } } : {}), ...(usd ? { currency: "USD", usd } : {}), memo: s(b.memo, 200),
     items, total, ship, ...(disc ? { coupon, disc, bdisc } : {}), ...(gift ? { to: { name, phone }, gift: { msg: gift.msg, wrap: gift.wrap }, wrapFee } : {}), ...(items.some((i) => i.mto) ? { mto: 1 } : {}),
