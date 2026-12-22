@@ -525,6 +525,17 @@
   // STEP · IGES · BREP (CAD): 브라우저용 OpenCascade(occt-import-js, 약 7MB)를 처음 열 때 한 번만 받아 면을 삼각형으로 나눈다
   const OCCT = "https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/";
   let occtP = null;
+  // 곡면을 얼마나 잘게 나눌지: [전체 크기 대비 오차, 꺾임 각도(rad)]. 작을수록 매끈하고 파일이 커진다
+  const CADQ = { low: [0.004, 0.8], std: [0.0008, 0.4], fine: [0.0003, 0.2], max: [0.0001, 0.1] }; let cadQ = "std", cadFiles = null, cadBox = null;
+  function cadPick() {
+    const sc = $("[data-scale]"), l = sc && sc.closest("label"); if (cadBox || !l) return;
+    cadBox = d.createElement("label"); cadBox.append(EN ? "Curve smoothness (STEP · IGES)" : "곡면 매끈함 (STEP · IGES)");
+    const s = d.createElement("select"); s.dataset.cadq = "";
+    for (const [v, t] of EN ? [["low", "Light (small file)"], ["std", "Standard (3D printing)"], ["fine", "Fine"], ["max", "Very fine (large file)"]] : [["low", "가볍게 (작은 파일)"], ["std", "기본 (3D프린팅용)"], ["fine", "곱게"], ["max", "아주 곱게 (큰 파일)"]]) s.add(new Option(t, v, v === "std", v === "std"));
+    s.addEventListener("change", () => { cadQ = s.value; if (cadFiles) load(cadFiles); });
+    cadBox.appendChild(s); l.after(cadBox);
+  }
+  if (/\/3d-converter\/(step|iges)-/.test(location.pathname)) cadPick();
   const occt = () => occtP || (occtP = new Promise((ok, no) => {
     say(EN ? "Loading the STEP · IGES reader (about 7 MB, first time only)…" : "STEP · IGES 해석 프로그램을 불러오는 중입니다 (약 7MB, 처음 한 번만)…");
     busy(true, EN ? "Loading the STEP · IGES reader…" : "STEP · IGES 해석 프로그램을 받는 중…", EN ? "about 7 MB, first time only" : "약 7MB, 처음 한 번만 받습니다");
@@ -535,7 +546,7 @@
   async function readCAD(buf, ext) {
     const o = await occt(); say(L.reading); busy(true, EN ? "Turning CAD surfaces into a mesh…" : "CAD 곡면을 삼각형으로 나누는 중…", EN ? "assemblies can take a while" : "조립품은 시간이 조금 걸립니다"); await paint();
     const fn = ext === "brep" ? "ReadBrepFile" : /ig/.test(ext) ? "ReadIgesFile" : "ReadStepFile";
-    const r = o[fn](new Uint8Array(buf), { linearUnit: "millimeter", linearDeflectionType: "bounding_box_ratio", linearDeflection: 0.0008, angularDeflection: 0.4 });
+    const r = o[fn](new Uint8Array(buf), { linearUnit: "millimeter", linearDeflectionType: "bounding_box_ratio", linearDeflection: CADQ[cadQ][0], angularDeflection: CADQ[cadQ][1] });
     if (!r || !r.success || !r.meshes || !r.meshes.length) throw new Error(EN ? "No solid shape found in this CAD file." : "이 CAD 파일에서 형상을 찾지 못했습니다.");
     // CAD 는 면마다 꼭짓점을 따로 주므로, 같은 자리의 꼭짓점을 이어 닫힌 형상으로 만든다
     return r.meshes.flatMap((m, i) => { const P = m.attributes.position.array, I = m.index.array, flat = new Float32Array(I.length * 3);
@@ -1186,6 +1197,7 @@
   function popNow() { if (!popLater) return; popLater = false; setTimeout(popResult, 350); }
   async function load(files, opt) {
     files = [...files].filter(Boolean); if (!files.length) return;
+    cadFiles = files.some((f) => /\.(step|stp|iges|igs|brep)$/i.test(f.name)) ? files : null; if (cadFiles) cadPick(); if (cadBox) cadBox.style.display = cadFiles || /\/3d-converter\/(step|iges)-/.test(location.pathname) ? "" : "none";
     say(L.reading); root.classList.remove("is-ready", "is-done"); offer(false);
     const mb = files.reduce((n, f) => n + f.size, 0) / 1048576;
     const isSide = (f) => SIDEX.includes(f.name.split(".").pop().toLowerCase());
