@@ -1729,21 +1729,22 @@ export function marginGate(client, report, task) {
 const isRejected = (x) => /REJECT/i.test(`${(x && x.inspectStatus) || ""} ${(x && x.statusReason) || ""}`);
 // 자동 운영이 넣은 새 문구 · 홍보문구가 검수에서 반려됐는지 보고, 반려됐으면 끄고 기록함. 예전엔 등록만 하고 결과를 안 봐서
 // 한 번도 안 나간 문구가 '겨루는 중'으로 4주 동안 그 그룹의 자리를 차지했음. 돌려주는 것: 반려된 문구들 · 이번에 알릴 말
-async function sweepRejected(env, db, client, opts) {
+// 새 키워드도 같음: 반려된 키워드가 노출 0 인 채로 시험 자리와 '이번 주 늘린 광고비' 몫을 차지했음
+async function sweepRejected(env, db, client, opts, ops) {
   const parse = (a) => { try { return JSON.parse(a.apply_json || "{}") || {}; } catch { return {}; } };
-  const rows = await D.all(db, `SELECT id, item_name, apply_json, undone_at FROM ads_actions WHERE customer_id=? AND by_who='auto' AND op IN ('add_ad','add_ext') AND applied=1 AND done_at > ?`,
-    client.customer_id, new Date(Date.now() - 90 * DAY).toISOString());
+  const rows = await D.all(db, `SELECT id, item_name, apply_json, undone_at, done_at FROM ads_actions WHERE customer_id=? AND by_who='auto' AND op IN (${ops.map(() => "?").join(",")}) AND applied=1 AND done_at > ?`,
+    client.customer_id, ...ops, new Date(Date.now() - 90 * DAY).toISOString());
   const texts = new Set(), notes = [];
   for (const a of rows) {
     const ap = parse(a);
     if (ap.rejected) { texts.add(String(ap.afterValue || "")); continue; }
-    if (a.undone_at || !ap.objId) continue;
+    if (a.undone_at || !ap.objId || Date.now() - Date.parse(a.done_at) > 30 * DAY) continue;     // 네이버에 묻는 것은 최근 30일 것만
     const got = await getObject(env, client.customer_id, ap.level, ap.objId, opts).catch(() => null);
     if (!got || !got.ok || !isRejected(got.data)) continue;          // 못 읽었으면 모르는 것, 그대로 둠
     texts.add(String(ap.afterValue || ""));
     const u = await undoAction(env, db, client, a.id, opts);
     if (u && u.ok) await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, rejected: true }), a.id);
-    notes.push({ name: a.item_name, rejected: true, reason: u && u.ok ? "네이버 검수에서 반려되어 끔, 7일 뒤 다시 다른 문구로" : `네이버 검수에서 반려됨, 끄지 못함: ${(u && u.error) || "알 수 없음"}` });
+    notes.push({ name: a.item_name, rejected: true, reason: u && u.ok ? (ops.includes("add_keyword") ? "네이버 검수에서 반려되어 끔, 빈자리에 다른 키워드를 시험" : "네이버 검수에서 반려되어 끔, 7일 뒤 다시 다른 문구로") : `네이버 검수에서 반려됨, 끄지 못함: ${(u && u.error) || "알 수 없음"}` });
   }
   return { texts, notes };
 }
@@ -2114,7 +2115,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
   } else if (task === "copy") {
     const reg = regulatedOf(client, report);
     if (reg) return { ok: true, done, skipped: [{ name: "AI 새 문구", reason: `${reg}, 광고 문구는 사전 심의가 필요해 AI 가 자동으로 등록하지 않음 (추천만)` }] };
-    const bad = await sweepRejected(env, db, client, o);      // 쉬는 날에도 매일 확인
+    const bad = await sweepRejected(env, db, client, o, ["add_ad", "add_ext"]);      // 쉬는 날에도 매일 확인
     skipped.push(...bad.notes);
     // 새 문구 · 홍보문구는 저마다 7일에 한 번, 요일은 정하지 않음. 예전엔 월요일에만이라 그날 쉬거나 오류가 나면 한 주를 통째로 걸렀음
     // (12-21 투모로우: 월요일에 대상 광고를 못 읽어 0개 → 고친 뒤에도 다음 월요일까지 기다려야 했음)
@@ -2145,6 +2146,8 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     }
     if (!done.length && !skipped.length) skipped.push({ name: "새 문구", reason: lately.size ? "이번 주에 이미 바꿈, 7일 뒤 다시" : COPY_IDLE });
   } else if (task === "expand") {
+    const bad = await sweepRejected(env, db, client, o, ["add_keyword"]);      // 자리를 세기 전에
+    skipped.push(...bad.notes);
     // 1) 자동 운영이 시험 등록한 키워드 중 3주 지나 '끄기 검토'인 것은 스스로 끔 (등록을 되돌림 = 끄기)
     const trials = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at < ?`,
       client.customer_id, new Date(Date.now() - TRIAL_DAYS * DAY).toISOString());
@@ -2176,8 +2179,8 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const reg = regulatedOf(client, report);
     const room = reg ? 0 : Math.max(0, Math.min(AUTO_LIMIT.expand, MAX_TRIALS - Number((live && live.n) || 0)));
     if (reg) skipped.push({ name: "새 키워드 시험", reason: `${reg}, 새 키워드는 사람이 확인 후 등록 (금지 표현 · 심의)` });
-    if (!room) skipped.push({ name: "새 키워드 시험", reason: `이미 ${MAX_TRIALS}개를 시험 중, 결과가 난 뒤 더 등록` });
-    const posC = (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId && x.kind !== "lead");   // 문의 추적에서 온 후보는 바깥 신호라 사람이 확인 후 등록
+    else if (!room) skipped.push({ name: "새 키워드 시험", reason: `이미 ${MAX_TRIALS}개를 시험 중, 결과가 난 뒤 더 등록` });
+    const posC = (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId && x.kind !== "lead" && !bad.texts.has(String(x.term)));   // 반려된 말은 다시 넣지 않음 · 문의 추적에서 온 후보는 바깥 신호라 사람이 확인 후 등록
     if (room && !posC.length) skipped.push({ name: "새 키워드 시험", reason: "리포트에 새 키워드 후보가 없음 (검색어 · AI 발굴 모두 0개)" });
     // 광고비 한도에 걸리는 후보는 건너뛰고 다음(더 싼) 후보를 봄. 예전엔 검색량이 많은 비싼 5개만 보고 끝나 한 개도 못 넣었음
     let tries = 0;

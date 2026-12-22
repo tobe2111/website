@@ -1309,3 +1309,44 @@ test("새 문구가 네이버 검수에서 반려되면: 알아채고 끔 · 자
   assert.equal(store["nad-new2"].ad.headline, "둘째 문구");
   await env.DB.prepare("DELETE FROM ads_actions").run();
 });
+
+test("시험 등록한 키워드가 네이버 검수에서 반려되면: 끄고 시험 자리를 비우고 · 같은 키워드는 다시 넣지 않음", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  const day = 86400000;
+  await A.syncClients(env.DB, [{ id: "5045", name: "rejkw" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, autopilot_plus=1, margin_confirmed=1, autopilot_on_at='2026-01-01', max_daily_cost=10000000 WHERE customer_id='5045'");
+  const store = {};
+  const inner = naverMock(store);
+  let made = 0;
+  const posted = [];
+  const fn = async (u, init) => {
+    if (init.method !== "POST" || new URL(String(u)).pathname !== "/ncc/keywords") return inner.fn(u, init);
+    const k = { ...JSON.parse(init.body)[0], nccKeywordId: `nkw-t${++made}`, nccAdgroupId: "grp-k", userLock: false, inspectStatus: "UNDER_REVIEW" };
+    store[k.nccKeywordId] = k; posted.push(k.keyword);
+    return { ok: true, status: 200, json: async () => [k] };
+  };
+  const o = { fetchImpl: fn };
+  const terms = ["가침대", "나침대", "다침대", "라침대", "마침대", "바침대", "사침대"];
+  const rep = { generatedAt: new Date().toISOString(), totals: { profit: 500000, cost: 20000000 }, settings: { step: 0.2 }, alerts: [], items: [],
+    period: { since: new Date(Date.now() - 10 * day).toISOString().slice(0, 10), until: new Date().toISOString().slice(0, 10), days: 10 },
+    positiveKeywords: terms.map((term) => ({ term, adgroupId: "grp-k", campaign: "c", cost: 0, clk: 9 })) };
+  await A.saveReport(env.DB, "5045", rep, JSON.stringify(rep));
+  const c = await A.getClient(env.DB, "5045");
+  const first = await runAP(envKeys, env.DB, c, "expand", o, "2026-12-01");
+  const n = first.done.length;
+  assert.ok(n >= 1 && n < terms.length, JSON.stringify(first));
+  // 자리가 다 찬 뒤 하나가 반려됨
+  for (let i = 0; i < 8; i++) await runAP(envKeys, env.DB, c, "expand", o, "2026-12-01");
+  const full = posted.length;
+  store["nkw-t1"].inspectStatus = "REJECTED";
+  const r = await runAP(envKeys, env.DB, c, "expand", o, "2026-12-02");
+  assert.match(JSON.stringify(r.skipped), /검수에서 반려되어 끔/);
+  assert.ok(store["nkw-t1"].userLock);
+  if (full < terms.length) assert.equal(posted.length, full + 1, JSON.stringify(r));        // 빈자리에 다음 후보
+  // 7일이 지나도 반려된 키워드는 다시 넣지 않음
+  await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE customer_id='5045'", new Date(Date.now() - 8 * day).toISOString());
+  for (const id of Object.keys(store)) if (id !== "nkw-t1") store[id].inspectStatus = "REJECTED";
+  await runAP(envKeys, env.DB, c, "expand", o, "2026-12-10");
+  assert.equal(new Set(posted).size, posted.length, posted.join());
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
