@@ -1136,6 +1136,18 @@ CREATE TABLE IF NOT EXISTS ads_experiments (
   snapshot_json TEXT NOT NULL DEFAULT '{}',
   status        TEXT NOT NULL DEFAULT 'running'
 );
+-- 보낼 편지함 (adsOutbox.js): 고객에게 바로 갈 메일을 자동 실행이 가져가 보냄. 보내면 줄을 지워 주소 · 내용이 남지 않음
+CREATE TABLE IF NOT EXISTS ads_outbox (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id TEXT NOT NULL,
+  kind        TEXT NOT NULL DEFAULT '',
+  to_addr     TEXT NOT NULL,
+  subject     TEXT NOT NULL,
+  html        TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  claimed_at  TEXT NOT NULL DEFAULT '',
+  tries       INTEGER NOT NULL DEFAULT 0
+);
 -- 문의 추적 (adsTrack.js), 광고로 온 방문 · 그 뒤의 전화 · 카톡 · 신청. 방문자는 무작위 번호(vid)뿐, 개인정보 없음
 CREATE TABLE IF NOT EXISTS ads_track (
   customer_id TEXT NOT NULL,
@@ -2220,6 +2232,17 @@ async function migrateColumns(db) {
   undone_at   TEXT NOT NULL DEFAULT ''
 )`).run();
   await db.prepare(`CREATE INDEX IF NOT EXISTS idx_meta_actions_a ON meta_actions(account_id, done_at)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ads_outbox (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id TEXT NOT NULL,
+  kind        TEXT NOT NULL DEFAULT '',
+  to_addr     TEXT NOT NULL,
+  subject     TEXT NOT NULL,
+  html        TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  claimed_at  TEXT NOT NULL DEFAULT '',
+  tries       INTEGER NOT NULL DEFAULT 0
+)`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS ads_track (
   customer_id TEXT NOT NULL,
   day   TEXT NOT NULL,

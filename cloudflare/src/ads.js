@@ -550,12 +550,12 @@ export async function getClientByMailKey(db, key) {
   return c && c.token && timingSafeEqual(await mailKeyHash(c), m[2]) ? c : null;
 }
 // 고객이 주소를 처음 적었을 때 한 통. 주소가 틀렸을 수 있으니 리포트 링크 · 숫자는 넣지 않는다
-export async function sendMailConfirm(env, c, to, origin) {
-  const { emailEnabled, sendEmail, mailShell } = await import("./email.js");
-  if (!emailEnabled(env) || !origin) return { skipped: true };
+export async function sendMailConfirm(env, db, c, to, origin) {
+  const { mailShell } = await import("./email.js"), { sendAdsMail } = await import("./adsOutbox.js");
+  if (!origin) return { skipped: true };
   const e = (x) => String(x || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
   const stop = `${origin}/ads/mail/${await mailKeyOf(c)}`;
-  return sendEmail(env, { to, subject: `[유어팀 광고 리포트] ${String(c.name || "").replace(/[\r\n]+/g, " ")} 리포트를 이 주소로 보내 드립니다`,
+  return sendAdsMail(env, db, { cid: c.customer_id, kind: "confirm", to, subject: `[유어팀 광고 리포트] ${String(c.name || "").replace(/[\r\n]+/g, " ")} 리포트를 이 주소로 보내 드립니다`,
     html: mailShell("이 주소로 광고 리포트를 보내 드립니다",
       `<p><b>${e(c.name)}</b> 광고 리포트의 받는 주소로 이 메일이 등록되었습니다. ${isManaged(c) ? "다음 아침 분석부터 보내 드립니다." : "담당자가 AI 관리를 켜면 보내 드립니다."}</p>
        <p>맞다면 아무것도 하지 않으셔도 됩니다. 메일이 스팸함에 있었다면 '스팸 아님'을 눌러 주세요.</p>
@@ -566,6 +566,7 @@ export async function sendMailConfirm(env, c, to, origin) {
 // one = 여러 주소 중 그만 받을 한 곳(없으면 모두) · wrong = 남의 메일로 갔음 · leads = 새 문의 알림 메일도 끔
 export async function stopMail(db, c, { one = "", wrong = false, leads = true } = {}) {
   const list = mailList(c);
+  await D.run(db, "DELETE FROM ads_outbox WHERE customer_id=? AND claimed_at='' AND (?='' OR to_addr=?) AND (?=1 OR kind='confirm')", c.customer_id, one, one, one || leads || wrong ? 1 : 0).catch(() => {});   // 아직 안 나간 메일도 거둠
   if (one && list.length > 1 && list.includes(one)) {
     const r = await db.prepare("UPDATE ads_clients SET email=? WHERE customer_id=? AND email=?").bind(list.filter((e) => e !== one).join(", "), c.customer_id, c.email).run();
     return r.meta.changes ? { ok: true, left: list.length - 1 } : { error: "그 사이 주소가 바뀌었습니다. 화면을 새로 열어 다시 해 주세요." };
@@ -636,6 +637,14 @@ export async function handleApi({ env, db, url, request }) {
     // 업체 간 학습: 그림자 운영 채점(모든 업체)으로 판단 기준을 조정해 자동 실행에 알려 줌
     out.learning = await shadowLearning(db).catch(() => null);
     return jres(out);
+  }
+  if (path === "/ads/api/outbox/claim" || path === "/ads/api/outbox/done") {
+    if (m !== "POST") return jres({ error: "지원하지 않는 요청입니다." }, 405);
+    const O = await import("./adsOutbox.js");
+    if (path.endsWith("/claim")) return jres({ mails: await O.claimOutbox(db) });
+    const body = await readJson(request, 2000);
+    if (body.error) return jres({ error: body.error }, body.status);
+    return jres(await O.finishOutbox(db, body.value || {}));
   }
   if (path === "/ads/api/configs") {
     // 엔진 리허설용: 고객 설정을 읽기만 (sync 처럼 고객을 등록하거나 '마지막 실행' 시각을 바꾸지 않음)
