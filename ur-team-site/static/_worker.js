@@ -567,7 +567,7 @@ async function admin(req, env, url) {
     const b = await req.json().catch(() => ({})), id = String(b.id || "");
     const o = /^[\w-]{3,60}$/.test(id) && (await kv.get("shop:o:" + id, "json"));
     if (!o) return J({ error: "none", message: "주문을 찾지 못했습니다." });
-    return J(await shopRefund(env, kv, id, o, +b.amount || 0, String(b.reason || "고객 요청 환불").slice(0, 200)));
+    return J(await shopRefund(env, kv, id, o, +b.amount || 0, String(b.reason || "고객 요청 환불").slice(0, 200), { fee: +b.fee || 0 }));
   }
   if (p === "/api/admin/jlczip") return jlcZip(env, kv, url); // 판매판 JLC zip 한 번에 받기 (드라이브 조각 → 브라우저가 이어 붙임)
   if (p === "/api/admin/shop") return shopAdmin(req, env, kv, url); // 쇼핑몰 탭 — 아래 [shop] 구역
@@ -1474,7 +1474,7 @@ async function leadMail(req, env, now = Date.now()) {
 const REPLY_RULES = [
   ["ship", /배송|발송|언제|며칠|도착|받을 수|오래 걸/, (c, d) => (d ? "3D프린팅 제작은 파일과 소재를 확인한 뒤 정확한 완성 · 발송 날짜를 알려 드려요. 급하시면 원하시는 날짜를 알려 주세요." : `쇼핑몰 상품 발송 안내: ${String(c.days?.adeuk || "결제 후 준비되는 대로 보내 드려요").replace(/\.?$/, ".")} 보낸 날 송장 번호를 알려 드리고, 주문 조회(${SHOP_HOST}/order/)에서 주문 번호와 휴대폰 뒷자리로 진행 상황을 보실 수 있어요.`)],
   ["fee", /배송비|택배비|무료 ?배송/, (c) => `배송비는 ${won0(c.ship ?? 3000)}원이고, ${c.free ? won0(c.free) + "원 이상 주문하시면 무료예요." : "주문 금액과 상관없이 같아요."}`],
-  ["return", /교환|반품|환불|취소|파손|깨져|부러|불량/, () => `결제 완료 뒤 제작 전이면 주문 조회 화면에서 바로 취소 · 전액 환불할 수 있어요. 받으신 뒤 단순 변심은 받은 날부터 7일 안에, 파손 · 불량은 90일 안에 주문 조회의 '교환 · 반품 신청'으로 알려 주시면 확인 후 처리해 드려요. 파손이면 사진을 같이 보내 주세요.`],
+  ["return", /교환|반품|환불|취소|파손|깨져|부러|불량/, (c, d, m) => !/온등|조명|램프|무드등/.test(m) ? `발송 전에는 언제든 취소할 수 있고 결제한 금액을 모두 돌려 드려요. 받으신 뒤 마음이 바뀌면 받은 날부터 7일 안에 주문 조회의 '교환과 반품 신청'으로 알려 주세요(반품 택배비는 실제 금액만, 최대 10,000원). 상품에 문제가 있으면 받은 날부터 3개월 안에 알려 주시면 배송비 없이 부품 다시 보내기, 전체 교환, 환불 가운데 원하시는 대로 해 드려요. 사진을 같이 보내 주시면 더 빨리 도와드릴 수 있어요.` : `결제 완료 뒤 제작 전이면 주문 조회 화면에서 바로 취소 · 전액 환불할 수 있어요. 받으신 뒤 단순 변심은 받은 날부터 7일 안에, 파손 · 불량은 90일 안에 주문 조회의 '교환 · 반품 신청'으로 알려 주시면 확인 후 처리해 드려요. 파손이면 사진을 같이 보내 주세요.`],
   ["gift", /선물|포장|메시지 ?카드/, (c) => `주문서에서 '선물로 보내요'를 고르시면 받는 분 주소로 보내 드리고 메시지 카드도 넣어 드려요.${c.gift?.wrap ? ` 선물 포장은 ${won0(c.gift.wrap)}원이에요.` : ""}`],
   ["build", /조립|만들기 어렵|난이도|설명서|부품/, () => "부품마다 번호가 있고, 상자에 든 QR 코드를 찍으면 부품 목록 · 조립 그림 페이지가 열려요. 막히는 부분은 사진을 보내 주시면 알려 드릴게요."],
   ["stock", /재입고|품절|언제 ?(나와|판매|출시)|출시/, () => "상품 페이지의 '재입고 알림 받기' · '출시 알림 받기'로 신청하시면 판매를 시작할 때 한 번 알려 드려요."],
@@ -1484,7 +1484,7 @@ const REPLY_RULES = [
 ];
 function replyDraft(L, cfg) {
   const m = String(L.message || ""), d = is3dLead(L) || /3d|3D|프린팅|출력/.test(m), hit = [], body = [];
-  for (const [k, re, f] of REPLY_RULES) if (re.test(m)) { const t = f(cfg || SHOP_CFG0, d); if (t) { hit.push(k); body.push(t); } }
+  for (const [k, re, f] of REPLY_RULES) if (re.test(m)) { const t = f(cfg || SHOP_CFG0, d, m); if (t) { hit.push(k); body.push(t); } }
   const name = String(L.name || "").trim();
   const t = [`안녕하세요, 유어팀입니다. ${name ? name + "님, " : ""}문의 주셔서 고맙습니다.`, ...(body.length ? body.slice(0, 4) : ["말씀하신 내용을 확인하고 바로 연락드리겠습니다."]), "더 궁금하신 점은 이 메시지에 답장 주시거나 카카오톡 '유어팀'으로 물어봐 주세요."].join("\n\n");
   return { t, hit };
@@ -3334,11 +3334,14 @@ async function shopBrandsLoad(env) { // 새 브랜드를 관리자 화면에서 
   for (const [k, B] of Object.entries(pb)) if (B && B.name && !PA_OWN[k]) SHOP_BRAND[k] = B.name;
 }
 // make: 결제 뒤 몇 시간이 지나면 저절로 '제작 중'(그 전까지 손님이 직접 취소 가능) · late: 며칠 안에 송장이 없으면 손님께 지연 안내 · low: 재고 부족 알림 기준 · report: 사장님 아침 보고
-const SHOP_CFG0 = { ship: 0, free: 0, days: { adeuk: "주문 제작, 결제 후 약 2주 뒤 도착해요 (주말, 공휴일 빼고)", ondeung: "" }, make: 24, late: 14, low: 2, report: true, bundle: { n: 0, pct: 0 }, remind: true,
+const SHOP_CFG0 = { ship: 0, free: 0, days: { adeuk: "주문 제작, 결제 후 약 2~3주 뒤 도착해요 (주말, 공휴일 빼고)", ondeung: "" }, make: 24, late: 14, lateA: 21, low: 2, report: true, bundle: { n: 0, pct: 0 }, remind: true,
   mtoDays: "재고가 없을 때는 주문을 받고 만들어요. 결제 후 약 2주 뒤 도착해요 (주말, 공휴일 빼고)", gift: { on: true, wrap: 0 }, rvCpn: { type: "won", v: 0, days: 60 },
   intl: { on: false, card: true, paypal: false, usd: 0, ship: {}, days: "" } };
 // intl: 해외 판매(기본 꺼짐). on 이 켜지고 ship 에 나라(ISO 2자리)별 배송비(원)가 있어야 주문서에 '해외 배송'이 보인다. card: 토스 해외카드(원화 결제), paypal: 토스 페이팔(달러 결제, usd = 1달러에 몇 원으로 계산할지)
-// mtoDays: '주문 제작'을 켠 상품이 품절일 때 보일 발송 안내 · gift: 선물 주문(보내는 분 · 메시지 카드 · 포장비 wrap 원) · rvCpn: 후기 감사 쿠폰(v 0 이면 끔, days 쓸 수 있는 날)
+// late 는 온등과 입점 브랜드, lateA 는 아득(도착까지 영업일 10~15일 = 약 3주, 2026-12-22 사장님). 아득이 하나라도 든 주문은 lateA.
+const hasAdeuk = (items) => shopFlat(items || []).some((i) => /^ADEUK-/.test(i.sku || ""));
+const lateOf = (cfg, o) => (hasAdeuk(o.items) ? (cfg && cfg.lateA) ?? SHOP_CFG0.lateA : (cfg && cfg.late) ?? SHOP_CFG0.late);
+// mtoDays (아득은 days.adeuk 를 그대로 쓴다): '주문 제작'을 켠 상품이 품절일 때 보일 발송 안내 · gift: 선물 주문(보내는 분 · 메시지 카드 · 포장비 wrap 원) · rvCpn: 후기 감사 쿠폰(v 0 이면 끔, days 쓸 수 있는 날)
 // bundle: 한 주문에 n개 이상이면 상품 금액의 pct% 할인(0 이면 끔) · remind: 주문서를 쓰고 결제하지 않은 손님께 몇 시간 뒤 한 번 알림
 const SHOP_NO = /^\d{6}-[A-Z2-9]{4}$/;
 const shopId = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(2, 10).replace(/-/g, "") + "-" + Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join("");
@@ -3518,27 +3521,25 @@ function shopLdFix(pub, rv) {
   return { text(t) { buf += t.text; if (!t.lastInTextNode) { t.remove(); return; }
     let out = buf; buf = "";
     try { const j = JSON.parse(out), g = j["@graph"] || [], pr = g.find((n) => (n["@type"] === "Product" || n["@type"] === "Thing") && n.sku);
-      if (pr && pr.sku) { pr["@type"] = "Thing"; const q = pub.p[pr.sku], a = rv[pr.sku]; // 가격 · 별점이 붙을 때만 Product (없으면 구글 '제품 스니펫' 오류)
+      if (pr && pr.sku) { pr["@type"] = "Thing"; const ad = /^ADEUK-/.test(pr.sku), q = pub.p[pr.sku], a = rv[pr.sku]; // 가격 · 별점이 붙을 때만 Product (없으면 구글 '제품 스니펫' 오류)
         if (q && q.on && q.price > 0) pr.offers = { "@type": "Offer", price: q.price, priceCurrency: "KRW", availability: "https://schema.org/" + (q.stock === 0 ? (q.mto ? "BackOrder" : "OutOfStock") : "InStock"), itemCondition: "https://schema.org/NewCondition",
           seller: { "@id": "https://ur-team.com/#org" },
-          shippingDetails: { "@type": "OfferShippingDetails", shippingRate: { "@type": "MonetaryAmount", value: pub.cfg.free && q.price >= pub.cfg.free ? 0 : pub.cfg.ship || 0, currency: "KRW" }, shippingDestination: { "@type": "DefinedRegion", addressCountry: "KR" } },
-          hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy", applicableCountry: "KR", returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow", merchantReturnDays: 7, returnMethod: "https://schema.org/ReturnByMail", returnFees: "https://schema.org/ReturnShippingFees" } };
+          shippingDetails: { "@type": "OfferShippingDetails", shippingRate: { "@type": "MonetaryAmount", value: pub.cfg.free && q.price >= pub.cfg.free ? 0 : pub.cfg.ship || 0, currency: "KRW" }, shippingDestination: { "@type": "DefinedRegion", addressCountry: "KR" }, ...(ad ? { deliveryTime: { "@type": "ShippingDeliveryTime", businessDays: { "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"].map((d) => "https://schema.org/" + d) },
+            handlingTime: { "@type": "QuantitativeValue", minValue: 9, maxValue: 13, unitCode: "DAY" }, transitTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 2, unitCode: "DAY" } } } : {}) }, // 아득: 도착까지 영업일 10~15일 (만들기 9~13 + 택배 1~2)
+          hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy", applicableCountry: "KR", returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow", merchantReturnDays: 7, returnMethod: "https://schema.org/ReturnByMail", ...(ad ? { returnFees: "https://schema.org/ReturnFeesCustomerResponsibility", customerRemorseReturnFees: "https://schema.org/ReturnFeesCustomerResponsibility", itemDefectReturnFees: "https://schema.org/FreeReturn", refundType: "https://schema.org/FullRefund" } : { returnFees: "https://schema.org/ReturnShippingFees" }) } };
         if (a && a.n) pr.aggregateRating = { "@type": "AggregateRating", ratingValue: Math.round((a.sum / a.n) * 10) / 10, reviewCount: a.n, bestRating: 5, worstRating: 1 };
         if (pr.offers || pr.aggregateRating) pr["@type"] = "Product";
         out = JSON.stringify(j).replace(/</g, "\\u003c"); } } catch {}
     t.replace(out, { html: true }); } };
 }
 // 판매 켜기 · 재고는 그대로, 사람이 정한 값(자동 가격에서 뺌). 한 번 넣으면 KV 표시로 다시 하지 않는다 — 그 뒤 관리자에서 바꾼 값은 지킨다.
-// 2026-12-22 사장님 승인: ① 배송 안내를 '약 2주 뒤 도착'으로 통일(저장된 옛 기본 문구만, 직접 고친 문구는 그대로) ② 새 판(v1.6)으로 바뀌어 목록에 없는 카르노타우루스 옛 줄(v1.5)을 지움. 지운 값은 표시 줄에 남겨 되돌릴 수 있다.
-async function shopTidy(env, kv, origin) { const mark = "shop:fix:20261222"; if (await kv.get(mark)) return 0;
-  const L = await shopLite(env, origin); if (!L["ADEUK-CA-v1-6"]) return 0; // 상품 목록을 못 읽으면 다음에 다시
-  const cfg = await kv.get("shop:cfg", "json"), sku = "ADEUK-CA-v1-5", old = L[sku] ? null : await kv.get("shop:p:" + sku, "json"), was = cfg && cfg.mtoDays, k = {};
-  if (was && /10\s*~\s*14일 안에 발송/.test(was)) { k.mtoDays = was; await kv.put("shop:cfg", JSON.stringify({ ...cfg, mtoDays: SHOP_CFG0.mtoDays })); }
-  if (old && !old.active) { k.product = { ...old, sku }; }
-  await kv.put(mark, JSON.stringify({ at: Date.now(), ...k })); if (k.product) await kv.delete("shop:p:" + sku);
-  await shopPub(kv); return 1;
+// 2026-12-22 사장님 승인: 저장된 아득 발송 안내의 '약 2주 뒤'를 '약 2~3주 뒤'로 한 번만 바꾼다(다른 문구 · 온등 · 가격은 그대로). 옛 값은 표시 줄에 남긴다.
+async function shopTidy(env, kv) { const mark = "shop:fix:20261222b"; if (await kv.get(mark)) return 0;
+  const cfg = await kv.get("shop:cfg", "json"), was = cfg && cfg.days && cfg.days.adeuk, k = {};
+  if (was && /약 2주 뒤/.test(was)) { k.days = was; await kv.put("shop:cfg", JSON.stringify({ ...cfg, days: { ...cfg.days, adeuk: was.replace("약 2주 뒤", "약 2~3주 뒤") } })); }
+  await kv.put(mark, JSON.stringify({ at: Date.now(), ...k })); await shopPub(kv); return 1;
 }
-async function shopFixOnce(env, kv, origin) { return shopTidy(env, kv, origin).catch(() => 0); } // 옛 '한 번만 가격 넣기'는 끝나서 없앰: 배포로 판매가가 바뀌지 않는다
+async function shopFixOnce(env, kv, origin) { return shopTidy(env, kv).catch(() => 0); } // 옛 '한 번만 가격 넣기'는 끝나서 없앰: 배포로 판매가가 바뀌지 않는다
 // 아득 키트 코드: ADEUK-TR-v0-9-3-140 → "TR-140" (관리자 jkKit 와 같음)
 const akit = (sku) => { const m = String(sku || "").match(/^ADEUK-([A-Z]{2})-.*?(-140)?$/); return m ? m[1] + (m[2] || "") : ""; };
 // 색 추가 금액: 키트별 값(pub.colk) → 없으면 색 공통 값(pub.col[k].fee). 둘 다 없으면 null = '준비 중'
@@ -3657,7 +3658,10 @@ async function shopRefund(env, kv, id, o, amount, reason, opt = {}) {
   if (!key) return { error: "nokey", message: "이 주문에는 토스 결제 번호가 없어 자동 환불을 할 수 없습니다. 토스 상점관리자에서 취소해 주세요." };
   const done = (o.refund && o.refund.total) || 0, left = Math.max(0, o.total - done);
   if (["refunded", "canceled"].includes(o.status) || left <= 0) return { error: "done", message: "이미 전액 환불된 주문입니다." };
-  const amt = amount ? Math.min(left, Math.max(1, Math.round(amount))) : left;
+  const fee = o.ret && o.ret.k === "change" && o.ret.st === "req" && opt.fee > 0 ? Math.round(opt.fee) : 0; // 단순 변심 반품: 실제로 든 택배비만 뺀다 (최대 10,000원)
+  if (fee > RET_FEE) return { error: "fee", message: "반품 택배비는 실제로 든 금액만, 10,000원까지 뺄 수 있습니다." };
+  if (fee && fee >= left) return { error: "fee", message: "반품 택배비가 남은 결제 금액보다 큽니다." };
+  const amt = fee ? left - fee : amount ? Math.min(left, Math.max(1, Math.round(amount))) : left;
   if (o.currency === "USD" && amt < left) return { error: "usd", message: "페이팔(달러) 결제는 여기서 전액 환불만 할 수 있습니다. 부분 환불은 토스 상점관리자에서 해 주세요." };
   const tossEnv = { TOSS_SECRET_KEY: String((o.w && env.SHOP_TOSS_WIDGET_SECRET_KEY) || env.SHOP_TOSS_SECRET_KEY || env.TOSS_SECRET_KEY || "") }; // 위젯 결제는 위젯 시크릿 키로
   const body = { cancelReason: reason }; if (amt < left || done) body.cancelAmount = amt;
@@ -3668,11 +3672,11 @@ async function shopRefund(env, kv, id, o, amount, reason, opt = {}) {
     o.refund = { ...(o.refund || {}), total: done, log: log.slice(-20) }; await shopSave(kv, id, o);
     return { error: r.unknown ? "unknown" : "toss", code: r.code, message: r.unknown ? "토스 응답을 받지 못했습니다. 잠시 뒤 토스 상점관리자에서 취소됐는지 확인해 주세요(같은 단추를 다시 눌러도 두 번 환불되지 않습니다)." : "토스가 환불을 거절했습니다: " + r.message, order: { id, ...o } };
   }
-  const st = r.data && r.data.status, total = done + amt, full = total >= o.total || st === "CANCELED";
-  log.push({ at: now, amount: amt, ok: true, reason, tossStatus: st || "", by: opt.by || "admin" });
+  const st = r.data && r.data.status, total = done + amt, full = total + fee >= o.total || st === "CANCELED";
+  log.push({ at: now, amount: amt, ok: true, reason, ...(fee ? { fee } : {}), tossStatus: st || "", by: opt.by || "admin" });
   o.refund = { total, at: now, log: log.slice(-20) };
-  if (full) { o.status = opt.status || "refunded"; if (o.ret) o.ret.st = "done"; }
-  o.adminAt = now; o.adminMemo = ((o.adminMemo || "") + ` [${new Date(now + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ")} ${opt.by === "buyer" ? "손님 직접 취소" : "환불"} ${full ? "전액" : "부분"} ${amt.toLocaleString("ko-KR")}원: ${reason}]`).slice(-500);
+  if (full) { o.status = opt.status || "refunded"; if (o.ret) { o.ret.st = "done"; if (fee) o.ret.fee = fee; } }
+  o.adminAt = now; o.adminMemo = ((o.adminMemo || "") + ` [${new Date(now + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ")} ${opt.by === "buyer" ? "손님 직접 취소" : "환불"} ${fee ? `반품 택배비 ${fee.toLocaleString("ko-KR")}원 빼고` : full ? "전액" : "부분"} ${amt.toLocaleString("ko-KR")}원: ${reason}]`).slice(-500);
   if (o.src === "shop") {
     if (full && !o.restocked && !(o.ret && o.ret.k === "defect" && ["shipped", "done"].includes(st0))) { // 파손으로 돌아온 것은 다시 팔 수 없어 재고에 더하지 않는다
       let ch = false; for (const it of shopFlat(o.items)) { const k = "shop:p:" + it.sku, P = await kv.get(k, "json"); if (P && P.stock != null) { P.stock += it.qty; await kv.put(k, JSON.stringify(P)); ch = true; } } o.restocked = now; if (ch) await shopPub(kv); }
@@ -3760,8 +3764,13 @@ async function shopTrackAll(env, now = Date.now(), minAge = 50 * 60e3, max = 60)
   let done = 0; for (const { id, ...o } of due) { const x = await shopTrackOne(env, kv, id, o, now).catch(() => o); if (x.status === "done") done++; }
   return { on: true, checked: due.length, done };
 }
-// 주문서의 '제작 시작 뒤 취소 제한' 동의 문구. 손님이 동의한 그때의 문구를 주문에 같이 남긴다(o.mtoTx). 주문서(build-shop.mjs mtoAgree)와 글자가 같아야 하고, 다르면 check.mjs 가 멈춘다.
-const MTO_TX = { ko: "주문 제작 상품이라 제작을 시작한 뒤(결제 뒤 보통 하루)에는 단순 변심에 의한 취소와 반품이 제한될 수 있다는 것을 확인했어요. 불량이나 파손은 언제나 교환, 환불돼요.", en: "Made to order. Once we start making your item (usually one day after payment), we can't accept cancellations or returns for a change of mind. Damaged or faulty items are always replaced or refunded. Import duties and taxes in your country, if any, are paid by you." };
+// 주문서의 주문 제작 안내 동의 문구. 손님이 동의한 그때의 문구와 판 번호를 주문에 같이 남긴다(o.mtoTx · o.mtoV). adeuk = 아득(2026-12-22 새 환불 규정), etc = 온등 · 입점 브랜드.
+//   주문서(build-shop.mjs mtoAgree · mtoAgree2)와 글자 · 판 번호가 같아야 하고, 다르면 check.mjs 가 멈춘다. 아득 문구를 고치면 판 번호도 바꾼다.
+const MTO_V = "2026-12-22";
+const MTO_TX = {
+  adeuk: { ko: "주문을 받은 뒤 만드는 상품이라 받기까지 약 2~3주 걸려요. 핀을 끼우거나 조립한 뒤에는 마음이 바뀌어도 교환과 반품이 어려워요. 상품에 문제가 있으면 조립한 뒤에도 교환하거나 환불해 드려요. 위 내용을 확인했어요", en: "We make this kit after you order. It takes about 2 to 3 weeks, plus international shipping time. Once pins are inserted or the kit is assembled, we can't accept an exchange or return for a change of mind. If the item is faulty, we will exchange or refund it even after assembly. Import duties and taxes in your country, if any, are paid by you. I have read and understood this." },
+  etc: { ko: "주문 제작 상품이라 제작을 시작한 뒤(결제 뒤 보통 하루)에는 단순 변심에 의한 취소와 반품이 제한될 수 있다는 것을 확인했어요. 불량이나 파손은 언제나 교환, 환불돼요.", en: "Made to order. Once we start making your item (usually one day after payment), we can't accept cancellations or returns for a change of mind. Damaged or faulty items are always replaced or refunded. Import duties and taxes in your country, if any, are paid by you." },
+};
 async function shopOrderNew(req, env, url) {
   const kv = store(env), no = (message) => J({ ok: false, message });
   if (!kv) return no("주문을 받을 준비가 아직 안 됐어요. 연락 주세요.");
@@ -3771,7 +3780,6 @@ async function shopOrderNew(req, env, url) {
   const s = (v, m) => String(v ?? "").trim().slice(0, m), I = b.intl && typeof b.intl === "object" ? b.intl : null; // I: 해외 배송 주문서 [shop-intl]
   const name = s(b.buyer?.name, 40), phone = s(b.buyer?.phone, 20).replace(/[^\d-]/g, ""), email = s(b.buyer?.email, 80), zip = s(b.zip, 10), addr1 = s(b.addr1, 150), addr2 = s(b.addr2, 80);
   if (!b.agree) return no("주문 내용 확인과 개인정보 수집에 동의해 주세요.");
-  if (b.mtoOk === false) return no("주문 제작 상품 안내를 확인하고 체크해 주세요."); // 옛 화면(값 없음)은 막지 않는다
   if (!name) return no("받는 분 이름을 넣어 주세요.");
   if (!I && !/^01\d{8,9}$/.test(phone.replace(/\D/g, ""))) return no("휴대폰 번호를 다시 확인해 주세요.");
   if (I && !/^\d{6,15}$/.test(phone.replace(/\D/g, ""))) return no("Please check your phone number, including the country code.");
@@ -3824,6 +3832,10 @@ async function shopOrderNew(req, env, url) {
     if (short && !x.mto) return no(`${l.n}의 남은 수량이 ${x.stock}개예요.`);
     brands.add(l.b); items.push({ name: noDot((SHOP_BRAND[l.b] || "") + " " + l.n), option: o, sku, qty: q, price: x.price + cfee - npd + ef, ...(cfee ? { cfee } : {}), ...(ev ? { en: enTxt(ev), enx: ev, enFee: ef } : {}), ...(npd ? { np: npd } : {}), ...(short || (l.b === "adeuk" && ACOL[acolOf(o)] && ACOL[acolOf(o)].mto) ? { mto: 1 } : {}) });
   }
+  const mA = hasAdeuk(items), mE = [...brands].some((x) => x !== "adeuk"); // 주문 제작 안내 동의: 값이 없거나 옛 문구(판 번호가 다름)면 받지 않는다
+  if ((mA && b.mtoOk !== true) || (mE && b.mtoOk2 !== true)) return no(I ? "Please read and check the made to order notice." : "주문 제작 상품 안내를 확인하고 체크해 주세요.");
+  if (mA && b.mtoV !== MTO_V) return no(I ? "This page has been updated. Please refresh and try again." : "안내 문구가 바뀌었어요. 화면을 새로 고친 뒤 다시 확인해 주세요.");
+  const mtoTx = [mA && MTO_TX.adeuk, mE && MTO_TX.etc].filter(Boolean).map((t) => (I ? t.en : t.ko)).join(" / ");
   const sub = items.reduce((a, i) => a + i.price * i.qty, 0), cfg = pub.cfg, ship = I ? IC.ship[cc] : cfg.free && sub >= cfg.free ? 0 : Math.max(0, Math.round(cfg.ship || 0)); // 해외: 나라별 배송비 (무료 배송 기준은 국내만)
   const bdisc = bundleDisc(cfg, items.reduce((a, i) => a + i.qty, 0), sub); // 묶음 할인 (n개 이상)
   let disc = bdisc, coupon = ""; // 할인 쿠폰 (무료 배송 기준은 할인 전 상품 금액으로)
@@ -3838,7 +3850,7 @@ async function shopOrderNew(req, env, url) {
   if (ipm === "PAYPAL" && usd < 1) return no("The order total is too small for PayPal.");
   const id = shopId(), now = Date.now(), t = rid(20), oid = "SHOP-" + id + "-" + rid(4), acct = await tgSession(req, env).catch(() => null), w = !I && b.widget && shopWidget(env) ? 1 : 0;
   const ref = String(b.ref || "").toLowerCase().replace(/[^\w.-]/g, "").slice(0, 30); // 손님이 어디서 왔나 (인스타 · 네이버 · 상자 QR …)
-  const order = { brand: brands.size === 1 ? [...brands][0] : "etc", ...(ref ? { ref } : {}), ...(b.mkt ? { mkt: Date.now() } : {}), ...(b.mtoOk ? { mtoOk: now, mtoTx: I ? MTO_TX.en : MTO_TX.ko } : {}), at: now, status: "pending", buyer: gift ? { name: gift.from, phone: gift.phone, email } : { name, phone: I ? "+" + phone.replace(/\D/g, "") : phone, email },
+  const order = { brand: brands.size === 1 ? [...brands][0] : "etc", ...(ref ? { ref } : {}), ...(b.mkt ? { mkt: Date.now() } : {}), mtoOk: now, mtoTx, ...(mA ? { mtoV: MTO_V } : {}), at: now, status: "pending", buyer: gift ? { name: gift.from, phone: gift.phone, email } : { name, phone: I ? "+" + phone.replace(/\D/g, "") : phone, email },
     addr: I ? `${addr1}${addr2 ? ", " + addr2 : ""}, ${city}${state ? ", " + state : ""} ${zip}, ${INTL_CC[cc]}` : `(${zip}) ${addr1} ${addr2}`.trim(),
     ...(I ? { intl: { cc, country: INTL_CC[cc], city, state, pm: ipm } } : {}), ...(usd ? { currency: "USD", usd } : {}), memo: s(b.memo, 200),
     items, total, ship, ...(disc ? { coupon, disc, bdisc } : {}), ...(gift ? { to: { name, phone }, gift: { msg: gift.msg, wrap: gift.wrap }, wrapFee } : {}), ...(items.some((i) => i.mto) ? { mto: 1 } : {}),
@@ -3942,6 +3954,7 @@ async function shopCancel(req, env) { // 손님 '주문 취소' — 제작 시�
   const b = await req.json().catch(() => ({})), f = await shopFind(kv, b);
   if (!f) return J({ ok: false, message: "주문을 찾지 못했어요." });
   if (["canceled", "refunded"].includes(f.o.status)) return J({ ok: false, message: "이미 취소 · 환불된 주문이에요." });
+  if (!shopCanCancel(f.o) && hasAdeuk(f.o.items) && ["paid", "making"].includes(f.o.status) && !f.o.track) return J({ ok: false, message: `여기서는 바로 취소할 수 없어요. 발송 전에는 언제든 취소해 드리니 고객센터 ${ORG.phone} 로 알려 주세요.` });
   if (!shopCanCancel(f.o)) return J({ ok: false, message: `이미 제작이나 발송이 시작돼서 여기서는 취소할 수 없어요. ${ORG.phone} 로 연락 주세요.` });
   const r = await shopRefund(env, kv, f.id, f.o, 0, "손님 직접 취소" + (b.reason ? ": " + String(b.reason).slice(0, 100) : ""), { by: "buyer", status: "canceled" });
   if (!r.ok) return J({ ok: false, message: r.error === "unknown" ? "취소 결과를 아직 확인하지 못했어요. 두 번 환불되지 않으니 잠시 뒤 다시 확인해 주세요." : `취소하지 못했어요. ${ORG.phone} 로 연락 주세요.` });
@@ -4021,9 +4034,9 @@ async function cronWatch(env, res, now = Date.now()) {
   if (back.length) await ownerAlert(env, `자동 작업 복구됐어요: ${back.join(", ")}`).catch(() => {});
 }
 const JLC_GO = 32; // JLC 진행 단계 번호: 32 = Delivery(출발)
-// 모아 주문: JLC 는 만들고(2~3일) 한국까지 오는 데(5~8일) 약 9일 → 결제 후 '늦음 기준(쇼핑몰 설정 late, 기본 14일)' − 9일 안에 주문해야 약속을 지킨다
+// 모아 주문: JLC 는 만들고(2~3일) 한국까지 오는 데(5~8일) 약 9일 → 결제 후 '늦음 기준(쇼핑몰 설정 late 기본 14일, 아득은 lateA 기본 21일)' − 9일 안에 주문해야 약속을 지킨다
 const JLC_LEAD_DAYS = 9;
-const jlcDue = (o, cfg) => (o.paidAt || o.at) + Math.max(1, (+(cfg && cfg.late) || 14) - JLC_LEAD_DAYS) * 864e5;
+const jlcDue = (o, cfg) => (o.paidAt || o.at) + Math.max(1, (lateOf(cfg, o) || (hasAdeuk(o.items) ? 21 : 14)) - JLC_LEAD_DAYS) * 864e5;
 async function jlcBatchSave(kv, wait) { // 기다리는 아득 키트들: 1세트씩 vs 5세트 모아 주문의 세트당 원가 차이 중 가장 큰 값(원)
   const kc = await kv.get("shop:kitcost", "json"); if (!kc || !kc.rows) return 0; let m = 0;
   for (const o of wait) for (const it of shopFlat(o.items)) { const k = kitKey(it.sku), r = k && kc.rows[k]; if (r && r.cost["1"] && r.cost["5"]) m = Math.max(m, r.cost["1"] - r.cost["5"]); }
@@ -4369,9 +4382,12 @@ async function shopCoupon(req, env, url) { // 장바구니 '적용' 단추 — �
   if (r.error) return J({ ok: false, message: r.error });
   return J({ ok: true, code, type: c.type, v: c.v, min: c.min || 0 });
 }
-// ── 교환 · 반품 신청 (주문 조회 화면) — 받은 날부터: 단순 변심 7일 · 파손 · 누락 · 다른 상품 90일 ──
+// ── 교환 · 반품 신청 (주문 조회 화면) — 받은 날부터: 단순 변심 7일 · 파손 · 누락 · 다른 상품 3개월 (마지막 날은 한국 시간 밤 12시까지) ──
 const SHOP_RET = { defect: "파손 · 누락 · 다른 상품", exchange: "교환", change: "단순 변심 반품" };
-const shopCanReturn = (o, now = Date.now()) => o.src === "shop" && !o.ret && !["canceled", "refunded"].includes(o.status) && (o.status === "shipped" || (o.status === "done" && now - (o.doneAt || 0) <= 90 * 864e5));
+const SHOP_WANT = { parts: "부품만 새로 받기", swap: "전체 교환", refund: "환불" }; // 아득: 상품에 문제가 있을 때 손님이 고르는 해결 방법
+const retEnd = (t, days, months = 0) => { const d = new Date((t || 0) + 9 * 3600e3); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months, d.getUTCDate() + days + 1) - 9 * 3600e3; };
+const RET_FEE = 10000; // 단순 변심 반품에서 뺄 수 있는 택배비 한도 (실제 낸 금액만)
+const shopCanReturn = (o, now = Date.now()) => o.src === "shop" && !o.ret && !["canceled", "refunded"].includes(o.status) && (o.status === "shipped" || (o.status === "done" && now < retEnd(o.doneAt, 0, 3)));
 async function shopReturn(req, env) {
   const kv = store(env); if (!kv) return J({ ok: false, message: "지금은 신청할 수 없어요. 연락 주세요." });
   if (shopBusy(req, 10)) return J({ ok: false, message: "잠시 뒤 다시 시도해 주세요." });
@@ -4380,10 +4396,10 @@ async function shopReturn(req, env) {
   if (f.o.ret) return J({ ok: false, message: "이미 신청을 받았어요. 곧 연락드릴게요." });
   if (!shopCanReturn(f.o, now)) return J({ ok: false, message: `이 주문은 여기서 신청할 수 없어요. ${ORG.phone} 로 연락 주세요.` });
   const k = SHOP_RET[b.kind] ? b.kind : "defect", why = String(b.reason || "").replace(/\s+/g, " ").trim().slice(0, 300);
-  if (k === "change" && f.o.status === "done" && now - (f.o.doneAt || 0) > 7 * 864e5) return J({ ok: false, message: "단순 변심 반품은 받은 날부터 7일 안에만 신청할 수 있어요." });
+  if (k === "change" && f.o.status === "done" && now >= retEnd(f.o.doneAt, 7)) return J({ ok: false, message: "단순 변심 반품은 받은 날부터 7일 안에만 신청할 수 있어요." });
   if (why.length < 5) return J({ ok: false, message: "사유를 다섯 글자 넘게 적어 주세요." });
-  f.o.ret = { k, why, at: now, st: "req" }; await shopSave(kv, f.id, f.o);
-  await ownerAlert(env, `쇼핑몰 ${SHOP_RET[k]} 신청 ${f.id} ${f.o.buyer?.name || ""} ${f.o.buyer?.phone || ""}: ${why.slice(0, 80)} — ur-team.com/admin/#shop`).catch(() => {});
+  const want = k === "defect" && hasAdeuk(f.o.items) && SHOP_WANT[b.want] ? b.want : ""; f.o.ret = { k, why, at: now, st: "req", ...(want ? { want } : {}) }; await shopSave(kv, f.id, f.o);
+  await ownerAlert(env, `쇼핑몰 ${SHOP_RET[k]} 신청${want ? ` (${SHOP_WANT[want]})` : ""} ${f.id} ${f.o.buyer?.name || ""} ${f.o.buyer?.phone || ""}: ${why.slice(0, 80)} — ur-team.com/admin/#shop`).catch(() => {});
   return J({ ok: true });
 }
 // ── 저절로 하는 일 (2시간마다 shop-track.yml · 매일 정기 작업이 부른다) ──
@@ -4394,9 +4410,9 @@ async function shopAuto(env, now = Date.now()) {
   const kv = store(env); if (!kv) return { on: false };
   await kv.put("shop:autoAt", String(now)).catch(() => {});
   const cfg = (await shopPubGet(kv)).cfg, orders = await listJson(kv, "shop:o:", 500), out = { making: 0, late: 0, report: false }, lateIds = [];
-  const make = cfg.make ?? SHOP_CFG0.make, late = cfg.late ?? SHOP_CFG0.late;
+  const make = cfg.make ?? SHOP_CFG0.make;
   for (const { id, ...o } of orders) {
-    if (o.src !== "shop" || !o.paidAt || o.track) continue; let ch = false;
+    if (o.src !== "shop" || !o.paidAt || o.track) continue; let ch = false; const late = lateOf(cfg, o);
     if (make > 0 && o.status === "paid" && now - o.paidAt > make * 3600e3) {
       o.status = "making"; o.makingAt = now; o.adminMemo = ((o.adminMemo || "") + ` [${new Date(now + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ")} 저절로 제작 중]`).slice(-500); ch = true; out.making++; }
     if (late > 0 && ["paid", "making"].includes(o.status) && now - o.paidAt > late * 864e5 && !(o.nt && o.nt.late)) {
@@ -4418,7 +4434,7 @@ async function shopAuto(env, now = Date.now()) {
   const quiet = cfg.quiet ?? 7, lastPaid = orders.reduce((m, o) => (o.src === "shop" && o.paidAt > m ? o.paidAt : m), 0); // 며칠째 결제가 없으면 (사이트 · 결제 고장일 수 있어) 한 번 알림
   if (quiet > 0 && lastPaid && now - lastPaid > quiet * 864e5 && +((await kv.get("shop:quiet")) || 0) !== lastPaid) { await kv.put("shop:quiet", String(lastPaid)); out.quiet = true;
     await ownerAlert(env, `쇼핑몰에 ${Math.floor((now - lastPaid) / 864e5)}일째 결제가 없어요. 사이트 · 결제가 잘 되는지 한 번 확인해 보세요 (관리자 → 쇼핑몰 → 출시 점검표).`).catch(() => {}); }
-  if (lateIds.length) await ownerAlert(env, `쇼핑몰 발송 지연 ${lateIds.length}건 (${lateIds.slice(0, 5).join(", ")}) — 결제 뒤 ${late}일이 지나 손님께 지연 안내를 보냈어요`).catch(() => {});
+  if (lateIds.length) await ownerAlert(env, `쇼핑몰 발송 지연 ${lateIds.length}건 (${lateIds.slice(0, 5).join(", ")}) — 약속한 기간(아득 ${lateOf(cfg, { items: [{ sku: "ADEUK-" }] })}일, 그 밖 ${lateOf(cfg, {})}일)이 지나 손님께 지연 안내를 보냈어요`).catch(() => {});
   const K = new Date(now + 9 * 3600e3), day = K.toISOString().slice(0, 10);
   if (cfg.report !== false && K.getUTCHours() >= 8 && (await kv.get("shop:daily")) !== day) {
     await kv.put("shop:daily", day, { expirationTtl: 3 * 86400 });
@@ -4427,7 +4443,7 @@ async function shopAuto(env, now = Date.now()) {
     const old = wait.reduce((m, o) => Math.max(m, Math.floor((now - (o.paidAt || o.at)) / 864e5)), 0), lowAt = cfg.low ?? SHOP_CFG0.low;
     const low = (await listJson(kv, "shop:p:", 2000)).filter((p) => p.active && p.stock != null && p.stock <= lowAt).map((p) => `${p.name || p.id} ${p.stock}`);
     const rv = (await listJson(kv, "shop:r:", 500)).filter((r) => r.at && dOf(r.at) === y).length, mats = matList(await matGet(kv), now).filter((m) => m.need);
-    const lateD = cfg.late ?? SHOP_CFG0.late, slow = lateD > 0 ? wait.filter((o) => now - o.paidAt > (lateD - 4) * 864e5) : []; // 약속한 날이 4일 안으로 남았거나 지난 주문
+    const slow = wait.filter((o) => { const n = lateOf(cfg, o); return n > 0 && now - o.paidAt > (n - 4) * 864e5; }); // 약속한 날이 4일 안으로 남았거나 지난 주문
     if (paid.length || wait.length || rets.length || low.length || rv || mats.length) {
       await ownerAlert(env, `쇼핑몰 아침 보고 ${day.slice(5)} · 어제 주문 ${paid.length}건 ${won0(paid.reduce((t, o) => t + o.total, 0))}원 · 발송 기다림 ${wait.length}건${wait.length ? ` (가장 오래된 것 ${old}일째)` : ""}${slow.length ? ` · 늦어질 주문 ${slow.length}건: ${slow.slice(0, 3).map((o) => o.id).join(", ")}` : ""}${rets.length ? ` · 교환·반품 신청 ${rets.length}건` : ""}${low.length ? ` · 재고 부족 ${low.slice(0, 4).join(", ")}` : ""}${rv ? ` · 새 후기 ${rv}개` : ""}${mats.length ? ` · 부자재 주문할 것 ${mats.slice(0, 4).map((m) => `${m.name}(${m.stock}${m.unit})`).join(", ")}` : ""} · ur-team.com/admin/#shop`).catch(() => {});
       out.report = true; }
@@ -4566,9 +4582,9 @@ async function shopLookup(req, env) {
     items: o.items.map((i) => ({ name: i.name, option: [i.option, i.en && "이름표 " + i.en].filter(Boolean).join(", "), qty: i.qty, price: i.price })), ship: o.ship, total: o.total, disc: o.disc || 0, bdisc: o.bdisc || 0, coupon: o.coupon || "", receipt: (o.payment && o.payment.receipt) || "",
     gift: o.gift ? { msg: o.gift.msg, wrap: !!o.gift.wrap, to: o.to?.name || "" } : null, wrapFee: o.wrapFee || 0, mto: !!o.mto, rvCpn: rc ? rvCpnOut(o.rvCpn, rc) : null,
     carrier: sh ? sh[0] : "", track: o.track || "", trackUrl: sh && sh[1] && o.track ? sh[1] + encodeURIComponent(o.track) : "",
-    trk: tk ? { code: tk.code, label: TRK_ST[tk.code] || "", at: o.trkAt || 0, ev: tk.ev.slice().reverse().map((e) => ({ t: e.t, s: TRK_ST[e.c] || "", d: e.d, l: e.l })) } : null, days: o.status === "paid" ? (o.mto && pub.cfg.mtoDays) || pub.cfg.days[o.brand] || "" : "", phone: ORG.phone,
+    trk: tk ? { code: tk.code, label: TRK_ST[tk.code] || "", at: o.trkAt || 0, ev: tk.ev.slice().reverse().map((e) => ({ t: e.t, s: TRK_ST[e.c] || "", d: e.d, l: e.l })) } : null, days: o.status === "paid" ? (hasAdeuk(o.items) && pub.cfg.days.adeuk) || (o.mto && pub.cfg.mtoDays) || pub.cfg.days[o.brand] || "" : "", phone: ORG.phone,
     canCancel: shopCanCancel(o), cancelBy: shopCanCancel(o) && (pub.cfg.make ?? SHOP_CFG0.make) > 0 ? (o.paidAt || o.at) + (pub.cfg.make ?? SHOP_CFG0.make) * 3600e3 : 0, canReview: shopCanReview(o), reviewed: !!o.review, refunded: (o.refund && o.refund.total) || 0,
-    canReturn: shopCanReturn(o), change7: o.status === "shipped" || Date.now() - (o.doneAt || 0) <= 7 * 864e5, ret: o.ret ? { k: o.ret.k, st: o.ret.st, d: new Date(o.ret.at + 9 * 3600e3).toISOString().slice(0, 10) } : null });
+    canReturn: shopCanReturn(o), change7: o.status === "shipped" || Date.now() < retEnd(o.doneAt, 7), ad: hasAdeuk(o.items), ret: o.ret ? { k: o.ret.k, st: o.ret.st, d: new Date(o.ret.at + 9 * 3600e3).toISOString().slice(0, 10) } : null });
 }
 // 출시 알림: 상품 판매를 켜는 순간, '출시 알림 받기'를 신청한 손님(문의함 funnel=shop-notify)에게 한 번 알린다.
 //   상품별 신청(메시지 끝 "(SKU)")은 그 상품이 켜질 때, 브랜드 전체 신청("… 전체")은 그 브랜드 상품이 처음 켜질 때.
@@ -4730,7 +4746,7 @@ async function shopAdmin(req, env, kv, url) {
     }
     if (b.cfg) { const c = b.cfg, n = (v, d, hi) => (v === "" || v == null ? d : Math.max(0, Math.min(hi, Math.round(+v || 0))));
       const cfg = { ship: Math.max(0, Math.round(+c.ship || 0)), free: Math.max(0, Math.round(+c.free || 0)), days: { adeuk: String(c.days?.adeuk || "").slice(0, 120), ondeung: String(c.days?.ondeung || "").slice(0, 120) },
-        make: n(c.make, SHOP_CFG0.make, 240), late: n(c.late, SHOP_CFG0.late, 90), low: n(c.low, SHOP_CFG0.low, 99), report: c.report !== false,
+        make: n(c.make, SHOP_CFG0.make, 240), late: n(c.late, SHOP_CFG0.late, 90), lateA: n(c.lateA, SHOP_CFG0.lateA, 90), low: n(c.low, SHOP_CFG0.low, 99), report: c.report !== false,
         bundle: { n: n(c.bundle?.n, 0, 20), pct: n(c.bundle?.pct, 0, 50) }, remind: c.remind !== false, fabPrep: c.fabPrep !== false, jlcQuote: c.jlcQuote !== false, weekly: c.weekly !== false, sns: c.sns !== false,
         mtoDays: String(c.mtoDays ?? SHOP_CFG0.mtoDays).slice(0, 120), gift: { on: c.gift?.on !== false, wrap: n(c.gift?.wrap, 0, 20000) },
         rvCpn: { type: c.rvCpn?.type === "pct" ? "pct" : "won", v: n(c.rvCpn?.v, 0, c.rvCpn?.type === "pct" ? 50 : 100000), days: n(c.rvCpn?.days, 60, 365) || 60 }, intl: intlCfg(c.intl) };

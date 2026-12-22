@@ -29,7 +29,7 @@
       var x = DATA && DATA.p[bx.getAttribute("data-buy")]; if (!x || !bx.classList.contains("bx--on")) return;
       var st = stOf(bx.getAttribute("data-buy"), c.n);
       var amt = $("[data-amt]", bx); if (amt) amt.textContent = won(x.price + (st.ok ? st.fee : 0) - (bx.getAttribute("data-npsel") === "1" && x.np > 0 ? x.np : 0) + (window.urEnFee ? window.urEnFee(bx) : 0)); // 맞춤 이름표 추가금 (shop.js) // 받침판 없이 고르면 그만큼 뺀다
-      var dy = $("[data-days]", bx); if (dy) { if (c.mto) { if (!dy.hasAttribute("data-days0")) dy.setAttribute("data-days0", dy.textContent); dy.textContent = "화석 브라운은 주문을 받고 색을 입혀 만들어요" + (DATA.cfg && DATA.cfg.mtoDays ? ", " + (window.urNd || String)(DATA.cfg.mtoDays).replace(/^재고가 없을 때는 주문을 받고 만들어요[,.]?\s*/, "") : ", 발송까지 조금 더 걸려요"); } else if (dy.hasAttribute("data-days0")) { dy.textContent = dy.getAttribute("data-days0"); dy.removeAttribute("data-days0"); } }
+      var dy = $("[data-days]", bx); if (dy) { if (c.mto) { if (!dy.hasAttribute("data-days0")) dy.setAttribute("data-days0", dy.textContent); dy.textContent = "화석 브라운은 주문을 받고 색을 입혀 만들어요" + (DATA.cfg && (DATA.cfg.days || {}).adeuk ? ", " + (window.urNd || String)(DATA.cfg.days.adeuk).replace(/^주문 제작[,.]?\s*/, "") : ", 발송까지 조금 더 걸려요"); } else if (dy.hasAttribute("data-days0")) { dy.textContent = dy.getAttribute("data-days0"); dy.removeAttribute("data-days0"); } }
       if (x.stock === 0 && !x.mto) return; // 품절 상자는 shop.js 가 정한 그대로
       $$("[data-add],[data-now]", bx).forEach(function (b) { b.disabled = !st.ok; });
       bx.classList.toggle("bx--colorwait", !st.ok);

@@ -88,6 +88,20 @@ export function buildShop({ ROOT, DIST, site }) {
   const orgLd = { "@type": "Organization", "@id": site.url + "/#org", name: org.legalName, url: site.url, logo: site.url + org.logo.url, telephone: site.phone, email: site.email };
 
   // 사장님 규칙: 쇼핑몰 모든 페이지에 가운뎃점(·)을 쓰지 않는다. 만든 HTML 에서 한 번 더 걸러 빠진 곳이 없게 한다.
+  // 아득 취소, 교환, 환불 규정 (2026-12-22 사장님 확정, 글자 그대로). 상품 페이지 고객 안내, 자주 묻는 질문, /guide/, llms.txt 가 모두 여기서 읽는다. 온등과 입점 브랜드는 /guide/ 의 따로 된 구역.
+  const APOL = {
+    cancel: "발송 전에는 언제든 취소할 수 있고, 결제한 금액을 모두 돌려 드려요. 주문 조회 화면에서 취소하거나, 제작이 시작됐다면 고객센터로 알려 주세요. 취소를 신청하신 날부터 3영업일 안에 환불해 드려요.",
+    change: ["상품을 받은 날부터 7일 안에 주문 조회의 '교환과 반품 신청'으로 알려 주세요.", "상자를 열어 내용물을 확인하신 것은 괜찮아요.", "반품할 때 드는 택배비는 손님이 부담해요. 실제 택배비만 받고, 10,000원을 넘지 않아요.", "택배비 말고 위약금은 없어요."],
+    defect0: "부품이 깨졌거나 빠졌거나, 안내와 다른 상품이 왔다면 배송비 없이 해결해 드려요.",
+    defect: ["상품을 받은 날부터 3개월 안에 알려 주세요. 문제를 알게 됐다면 30일 안에 알려 주셔야 해요.", "사진을 보내 주시면 더 빨리 도와드릴 수 있어요.", "부품만 새로 받기, 전체 교환, 환불 가운데 원하시는 방법을 고르시면 돼요.", "오가는 택배비는 모두 저희가 내요."],
+    hard: ["핀을 끼우거나 조립해서 상품 가치가 크게 줄었을 때", "손님의 실수로 부품이 망가지거나 없어졌을 때"],
+    hard1: "상품에 처음부터 문제가 있었다면, 조립을 시작한 뒤에 발견하셨어도 교환하거나 환불해 드려요.",
+    refund: ["반품 상품이 저희에게 도착한 날부터 3영업일 안에 환불해 드려요.", "결제하신 방법 그대로 돌려 드려요. 카드는 카드사에 따라 며칠 더 걸릴 수 있어요.", "저희 잘못으로 환불이 늦어지면, 늦어진 기간만큼 연 15% 이자를 더해 드려요.", "선물로 보낸 상품은 결제하신 분께 환불해 드려요."],
+    help: `고객센터 ${site.phone}이나 카카오톡 상담으로 먼저 알려 주세요. 보상은 공정거래위원회의 소비자분쟁해결기준을 따르고, 1372 소비자상담센터에서도 도움을 받을 수 있어요.`,
+  };
+  const apolLink = (t) => esc(t).replace("주문 조회", '<a href="/shop/order/">주문 조회</a>').replace("카카오톡 상담", `<a href="${esc(site.kakao)}">카카오톡 상담</a>`);
+  const APOL_B = [["주문 취소", APOL.cancel], ["마음이 바뀌었을 때", "", APOL.change], ["상품에 문제가 있을 때", APOL.defect0, APOL.defect], ["교환과 반품이 어려운 경우", "", APOL.hard, APOL.hard1], ["환불", "", APOL.refund], ["해결이 잘 되지 않을 때", APOL.help]]
+    .map(([t, p0, L, p1]) => [t, `${p0 ? `<p>${apolLink(p0)}</p>` : ""}${L ? `<ul>${L.map((x) => `<li>${apolLink(x)}</li>`).join("")}</ul>` : ""}${p1 ? `<p>${apolLink(p1)}</p>` : ""}`]);
   const DOT_PH = [["배송 · 교환 · 환불", "배송, 교환, 환불"], ["교환 · 반품", "교환과 반품"], ["교환 · 환불", "교환과 환불"], ["이름 · 휴대폰 번호", "이름과 휴대폰 번호"], ["주문 · 금액", "주문과 금액"],
     ["핀·끼움", "핀과 끼움"], ["아득 · 온등", "아득과 온등"], ["끌어서 돌리기 · 당겨서 확대", "끌어서 돌리고 당겨서 확대"], ["가로 · 높이", "가로와 높이"], ["후기 · 교환 안내", "후기와 교환 안내"], ["권장 연령 · 난이도", "권장 연령과 난이도"]];
   const nodot = (h) => { for (const [a, b] of DOT_PH) h = h.split(a).join(b); return h.replace(/\s*·\s*/g, ", "); };
@@ -186,7 +200,7 @@ ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt=
 <div class="axd__txt"><h1>6,600만 년 전 공룡이,<br>당신 책상 위 피규어로.</h1>
 <p class="axd__sub">실제 화석 비율로 만든 뼈를 번호 따라 끼우면, <br>책상 위에 작은 자연사 박물관이.</p>
 <p class="axd__cta"><a class="axd__btn" href="#collection">공룡 고르기</a><a class="axd__link" href="/shop${aUrl(tx)}#view">3D로 크기 보기 &gt;</a></p>
-<ul class="axd__facts"><li><b>${aSorted.length}종</b> 공룡과 매머드</li><li><b>0방울</b> 접착제 필요 없음</li><li><b>약 2주</b> 주문 후 하나씩 제작</li><li><b>무료배송</b> 우체국 택배</li></ul></div></section>
+<ul class="axd__facts"><li><b>${aSorted.length}종</b> 공룡과 매머드</li><li><b>0방울</b> 접착제 필요 없음</li><li><b>약 2~3주</b> 주문 후 하나씩 제작</li><li><b>무료배송</b> 우체국 택배</li></ul></div></section>
 <section class="axa-row axw"><div class="axa-row__h"><h2>인기 공룡</h2><a href="#collection">전체 상품 보기 ›</a></div>
 <ul class="axa-pop">${pop.map((p) => `<li><a href="/shop${aUrl(p)}"><img src="${p.photos[0].f}-640.webp" alt="${esc(p.name)} 화석 골격 키트" width="640" height="${Math.round((p.photos[0].h * 640) / p.photos[0].w)}" loading="lazy" decoding="async"><b>${esc(p.name)}</b>${p.sci ? `<i lang="la">${esc(p.sci)}</i>` : ""}</a></li>`).join("")}</ul></section>
 ${tr && LIFE["t-rex-roaring"] ? `<section class="axa-row axw"><div class="axa-row__h"><h2>${esc(tr.name)}</h2><a href="/shop${aUrl(tr)}">자세히 보기 ›</a></div>
@@ -460,7 +474,7 @@ ${reviewSec(p.sku)}`,
   //   아득 권장 연령은 만 14세 이상이라 아이 선물이라고 부르지 않고, '공룡 좋아하는 분께'에는 어린이용 제품이 아니라는 말을 꼭 붙인다 (2026-12-22 사장님: 보호자와 함께 조립이라는 말은 쓰지 않는다).
   const aLen = (p) => (p.dims && p.dims[0]) || 0;
   const GIFT = [
-    ["fan", "공룡 좋아하는 분께", "공룡을 좋아하는 분께 드리기 좋은 크기예요. 어린이용 제품이 아니라 만 14세 이상을 위한 수집용 모형이에요.", (p, k) => k === "adeuk" && aLen(p) > 0 && aLen(p) <= 650 && (p.parts || 0) <= 20],
+    ["fan", "공룡 좋아하는 분께", "책상 위에 두는 공룡 화석이에요. 어린이용 제품이 아니라 만 14세 이상을 위한 수집용 모형이에요.", (p, k) => k === "adeuk" && aLen(p) > 0 && aLen(p) <= 650 && (p.parts || 0) <= 20],
     ["home", "집들이", "거실 · 현관에 두면 이야깃거리가 되는 물건.", (p, k) => k === "ondeung" || aLen(p) >= 450],
     ["desk", "책상 위", "모니터 옆에 두기 좋은 크기 — 아득은 길이 40 cm 이하, 온등은 전구 조명.", (p, k) => (k === "adeuk" ? aLen(p) > 0 && aLen(p) <= 400 : p.series === "S")],
     ["easy", "입문용", "처음 만들어 보는 분께 — 부품 10개 이하 키트, 기본 무늬 조명.", (p, k) => (k === "adeuk" ? (p.parts || 0) > 0 && p.parts <= 10 : p.cat === "기본")],
@@ -526,7 +540,7 @@ ${brand === "adeuk" ? `<input type="hidden" data-opt value="${esc(p.color || "")
 <div class="bx__row"><label class="fld fld--qty">수량<span class="qty"><button type="button" data-q="-1" aria-label="하나 빼기">−</button><input type="number" min="1" max="20" value="1" data-qty inputmode="numeric"><button type="button" data-q="1" aria-label="하나 더하기">+</button></span></label>
 <p class="bx__stock" data-stock></p></div>
 <div class="bx__btns"><button type="button" class="btn btn--ghost" data-add>장바구니 담기</button><button type="button" class="btn btn--main" data-now>바로 구매</button></div>
-<p class="bx__days" data-days>${brand === "adeuk" ? "주문 제작, 결제 후 약 2주 뒤 도착해요." : ""}</p></div>
+<p class="bx__days" data-days>${brand === "adeuk" ? "주문 제작, 결제 후 약 2~3주 뒤 도착해요." : ""}</p></div>
 <div class="bx__soon">${notifyForm(brand, p.sku, p.name, p.ready === false && brand === "adeuk" ? "새 판을 다듬고 있어요." : brand === "ondeung" ? "시험 제작을 마치는 대로 판매를 열어요." : "곧 판매를 시작해요.")}</div></div>`;
   }
   // 출시 알림 신청 (2026-12-16 사용자 요청: 해외 손님도). 이메일이나 휴대폰 번호 중 하나만 있으면 된다. 이름, 나라, 배송 주소는 선택.
@@ -562,9 +576,10 @@ ${pick ? `<label class="fld"><span data-nen="Interested in">관심 상품</span>
       if (p.sizeNote) Q.push(["완성하면 얼마나 큰가요?", `${p.sizeNote}${p.scale ? `, 실물의 ${p.scale}` : ""}${p.realLen ? `. 실제 ${p.name}는 ${p.realLen}예요` : ""}.`]);
       if ((p.colors || []).length) Q.push(["색상은 어떻게 고르나요?", `구매 상자에서 ${p.colors.join(" · ")} 중에 골라요. 받침판은 모든 색상에서 검정이에요.`]);
     } else if (p.size) Q.push(["크기가 얼마나 되나요?", `지름 ${p.size.split("×")[0]} × 높이 ${p.size.split("×")[1] || ""} mm 예요.`]);
-    Q.push(["언제 받을 수 있나요?", (brand === "adeuk" ? "주문 제작 상품이라 결제 후 약 2주 뒤 도착해요 (주말, 공휴일 빼고). 우체국 택배로 보내 드려요. " : "") + "주문을 받은 뒤 3D 프린팅으로 만들고 검수해서 보내요. 발송 예정 기간은 위 구매 상자에 적혀 있고, 보내는 날 택배사와 송장 번호를 문자로 알려 드려요."]);
+    Q.push(["언제 받을 수 있나요?", (brand === "adeuk" ? "주문 제작 상품이라 결제 후 약 2~3주 뒤 도착해요 (주말, 공휴일 빼고). 우체국 택배로 보내 드려요. " : "") + "주문을 받은 뒤 3D 프린팅으로 만들고 검수해서 보내요. 발송 예정 기간은 위 구매 상자에 적혀 있고, 보내는 날 택배사와 송장 번호를 문자로 알려 드려요."]);
     Q.push(["선물로 보낼 수 있나요?", "주문서에서 '선물로 보내요'를 고르면 받는 분께는 주문 · 금액 알림이 가지 않고, 가격이 적힌 종이도 넣지 않아요. 메시지 카드와 선물 포장도 고를 수 있어요."]);
-    Q.push(["부품이 깨져서 왔다면요?", "받은 날부터 3개월 안에 주문 조회 화면의 '교환 · 반품 신청'을 눌러 주세요. 배송비는 저희가 내고 새로 보내 드려요."]);
+    if (brand === "adeuk") Q.push(["주문을 취소하거나 반품할 수 있나요?", APOL.cancel + " " + APOL.change.join(" ")], ["부품이 깨지거나 빠져서 왔다면요?", [APOL.defect0, ...APOL.defect].join(" ")]);
+    else Q.push(["부품이 깨져서 왔다면요?", "받은 날부터 3개월 안에 주문 조회 화면의 '교환 · 반품 신청'을 눌러 주세요. 배송비는 저희가 내고 새로 보내 드려요."]);
     return Q;
   }
   function csInfo() { // 상품 페이지 맨 아래: 주의사항 + 배송, 교환과 반품, 교환과 반품이 어려운 경우 (값은 사장님 확정 2026-12-07)
@@ -577,20 +592,10 @@ ${pick ? `<label class="fld"><span data-nen="Interested in">관심 상품</span>
       "어린이용 제품이 아니에요. 만 14세 이상을 위한 수집용 모형이에요. 작은 부품과 금속 핀이 있으니 어린아이 손이 닿지 않는 곳에 보관해 주세요.",
       "장식용 모형이에요. 장난감처럼 던지거나 흔들지 말아 주세요. 먼지는 부드러운 붓이나 마른 천으로 털고, 물이나 알코올, 강한 세정제는 쓰지 마세요."], true)}</div>
 <div class="cs__col"><h2>CUSTOMER SERVICE <small>고객 안내</small></h2>${blk("배송 안내", [
-      "<span data-cs-days>주문 제작 상품이에요. 결제 후 약 2주 뒤 도착해요 (주말, 공휴일 빼고).</span>",
+      "<span data-cs-days>주문 제작 상품이에요. 결제 후 약 2~3주 뒤 도착해요 (주말, 공휴일 빼고).</span>",
       "우체국 택배로 보내요. 보내는 날 송장 번호를 문자로 알려 드려요.",
-      "<span data-cs-ship>배송비는 무료예요.</span> 제주와 도서산간은 추가 배송비 5,000원이 있어요.",
-      "제작을 시작한 뒤(결제 뒤 보통 하루)에는 주문 취소가 어려울 수 있어요. 그 전에는 <a href=\"/shop/order/\">주문 조회</a>에서 바로 취소할 수 있어요."], true)}
-${blk("교환과 반품 안내", [
-      "단순 변심 반품과 교환은 상품을 받은 날부터 7일 안에 <a href=\"/shop/order/\">주문 조회</a>의 '교환과 반품 신청'으로 신청해 주세요.",
-      "단순 변심 반품 배송비는 10,000원, 교환 배송비는 왕복 10,000원이에요.",
-      "부품이 깨졌거나 빠졌거나 다른 상품이 왔다면 받은 날 사진을 찍어 <a href=\"/shop/order/\">주문 조회</a>나 <a href=\"" + esc(site.kakao) + "\">카카오톡 채널</a>로 알려 주세요. 부품을 다시 만들어 보내거나 교환, 환불해 드리고, 배송비는 저희가 내요 (받은 날부터 3개월 안).",
-      "반품 상품이 도착하면 3영업일 안에 환불해 드려요 (보통 1~2일). 카드 결제는 카드사 사정에 따라 취소 반영이 며칠 더 걸릴 수 있어요."])}
-${blk("교환과 반품이 어려운 경우", [
-      "주문에 맞춰 하나씩 만드는 주문 제작 상품이라, 제작을 시작한 뒤에는 단순 변심에 의한 취소와 반품이 제한될 수 있어요. 이 내용은 결제 전에 따로 동의를 받아요.",
-      "조립하거나 사용해 상품 가치가 크게 떨어진 경우",
-      "고객 잘못으로 부품이 부러지거나 훼손된 경우",
-      "구성품(핀, 받침판, 안내 카드)이 빠진 채 반품된 경우"])}
+      "<span data-cs-ship>배송비는 무료예요.</span> 제주와 도서산간은 추가 배송비 5,000원이 있어요."], true)}
+${APOL_B.map(([h, x]) => `<details class="cs__b"><summary>${h}</summary>${x}</details>`).join("\n")}
 <p class="cs__more"><a href="/shop/guide/">배송, 교환, 환불 안내 전체 보기</a></p></div></section>`;
   }
   function shipNote(brand) {
@@ -629,7 +634,8 @@ ${blk("교환과 반품이 어려운 경우", [
 <label><input type="radio" name="pm" value="CARD" checked><span>카드, 간편결제 (결제 창에서 카드사나 간편결제를 골라요)</span></label><p class="muted" data-twerr hidden></p></fieldset>
 <label class="agree agree--all"><input type="checkbox" data-allagree><span><b>모두 동의</b> <small>(아래 선택 항목 포함)</small></span></label>
 <label class="agree" data-kmkt><input type="checkbox" name="mkt"><span>새 상품 · 할인 소식을 문자로 받을래요 <small>(선택 · 문자 속 수신 거부로 언제든 그만 받을 수 있어요)</small></span></label>
-<label class="agree"><input type="checkbox" name="mtoAgree" required><span data-en="&lt;b&gt;Made to order.&lt;/b&gt; Once we start making your item (usually one day after payment), we can't accept cancellations or returns for a change of mind. Damaged or faulty items are always replaced or refunded. Import duties and taxes in your country, if any, are paid by you."><b>주문 제작 상품</b>이라 제작을 시작한 뒤(결제 뒤 보통 하루)에는 단순 변심에 의한 취소와 반품이 제한될 수 있다는 것을 확인했어요. 불량이나 파손은 언제나 교환, 환불돼요.</span></label>
+<div class="mto" data-mtobox="adeuk"><p id="mto-t" data-en="We make this kit after you order. It takes about 2 to 3 weeks, plus international shipping time. Once pins are inserted or the kit is assembled, we can't accept an exchange or return for a change of mind. If the item is faulty, we will exchange or refund it even after assembly. Import duties and taxes in your country, if any, are paid by you.">주문을 받은 뒤 만드는 상품이라 받기까지 약 2~3주 걸려요. 핀을 끼우거나 조립한 뒤에는 마음이 바뀌어도 교환과 반품이 어려워요. 상품에 문제가 있으면 조립한 뒤에도 교환하거나 환불해 드려요.</p><label class="agree"><input type="checkbox" name="mtoAgree" data-v="2026-12-22" aria-describedby="mto-t" required><span data-en="I have read and understood this.">위 내용을 확인했어요</span></label></div>
+<div data-mtobox="etc" hidden><label class="agree"><input type="checkbox" name="mtoAgree2"><span data-en="&lt;b&gt;Made to order.&lt;/b&gt; Once we start making your item (usually one day after payment), we can't accept cancellations or returns for a change of mind. Damaged or faulty items are always replaced or refunded. Import duties and taxes in your country, if any, are paid by you."><b>주문 제작 상품</b>이라 제작을 시작한 뒤(결제 뒤 보통 하루)에는 단순 변심에 의한 취소와 반품이 제한될 수 있다는 것을 확인했어요. 불량이나 파손은 언제나 교환, 환불돼요.</span></label></div>
 <label class="agree"><input type="checkbox" name="agree" required><span data-en="I have checked my order and agree to the &lt;a href=&quot;/shop/guide/&quot; target=&quot;_blank&quot;&gt;shipping and refund policy&lt;/a&gt; and to the use of my name, contact details and address to process this order.">주문 내용을 확인했고, <a href="/shop/guide/" target="_blank">배송 · 교환 · 환불 안내</a>와 주문 처리를 위한 개인정보(이름 · 연락처 · 주소) 수집 · 이용에 동의해요.</span></label>
 <button class="btn btn--main btn--big" data-pay>결제하기</button><p class="co__msg" role="status" aria-live="polite"></p><p class="muted" data-en="Payment is processed securely by Toss Payments. Your order is confirmed once payment is complete.">결제는 토스페이먼츠 결제창에서 진행돼요. 결제가 끝나기 전에는 주문이 확정되지 않아요.</p></form></div></section>`,
   });
@@ -642,12 +648,13 @@ ${blk("교환과 반품이 어려운 경우", [
     crumbs: [["쇼핑몰", "/shop/"], ["배송 · 교환 · 환불", "/shop/guide/"]], ld: [{"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "재고가 없다고 나오면 살 수 없나요?", "acceptedAnswer": {"@type": "Answer", "text": "'주문 제작'으로 받는 상품은 품절이어도 주문할 수 있어요. 주문을 받고 만들기 때문에 발송까지 조금 더 걸리고, 그 기간은 구매 상자에 적혀 있어요. 주문 제작을 하지 않는 상품은 '재입고 알림 받기'를 신청하면 다시 들어올 때 문자로 알려 드려요."}}, {"@type": "Question", "name": "선물로 보내면 받는 분이 가격을 알게 되나요?", "acceptedAnswer": {"@type": "Answer", "text": "아니요. 주문서에서 '선물로 보내요'를 고르면 주문 · 발송 알림은 보내는 분 휴대폰으로만 가고, 상자에는 가격이 적힌 종이를 넣지 않아요. 메시지 카드(100자)를 함께 넣어 드려요."}}, {"@type": "Question", "name": "여러 개 사면 할인되나요?", "acceptedAnswer": {"@type": "Answer", "text": "묶음 할인을 하는 기간에는 상품 페이지 구매 상자와 장바구니에 할인 조건이 보이고, 조건을 채우면 장바구니에서 저절로 깎여요. 할인 쿠폰과 함께 쓸 수 있어요."}}, {"@type": "Question", "name": "후기를 쓰면 혜택이 있나요?", "acceptedAnswer": {"@type": "Answer", "text": "후기 감사 쿠폰을 드리는 기간에는 후기를 남기는 즉시 다음 주문에 한 번 쓸 수 있는 쿠폰 코드가 화면에 나오고, 주문 조회 화면에서도 다시 볼 수 있어요."}}, {"@type": "Question", "name": "결제를 끝내지 못했어요.", "acceptedAnswer": {"@type": "Answer", "text": "주문서를 쓰고 결제하지 않았다면 낮 시간에 한 번 안내 문자를 보내 드려요. 그 안의 주소를 누르면 장바구니와 받는 분 정보가 그대로 채워져 바로 결제할 수 있어요."}}, {"@type": "Question", "name": "영수증이나 지출 증빙이 필요해요.", "acceptedAnswer": {"@type": "Answer", "text": "주문 조회 화면의 '카드 영수증 보기'에서 카드 매출전표를 볼 수 있어요. 사업자 지출 증빙으로 쓸 수 있어요."}}]}],
     body: `<article class="wrap doc"><h1>배송 · 교환 · 환불 안내</h1>
 <h2>주문과 결제</h2><p>상품 페이지에서 장바구니에 담거나 바로 구매를 눌러 주문서를 작성해요. 결제는 토스페이먼츠 결제창에서 카드 · 간편결제로 해요. 결제가 끝나면 주문 번호를 문자로 보내 드려요.</p>
-<h2>배송</h2><ul><li>상품은 주문을 받은 뒤 3D 프린팅으로 만들고 검수해서 보내요. 발송 예정 기간은 상품마다 구매 상자에 적혀 있어요.</li><li>아득은 주문 제작 상품이라 결제 후 약 2주 뒤 도착해요(주말, 공휴일 빼고).</li><li>배송비와 무료 배송 기준은 주문서에 표시돼요. 제주와 도서산간은 추가 배송비 5,000원이 있어요.</li><li>우체국 택배로 보내요. 발송하면 송장 번호를 문자로 보내 드려요. <a href="/shop/order/">주문 조회</a>에서도 볼 수 있어요.</li></ul>
+<h2>배송</h2><ul><li>상품은 주문을 받은 뒤 3D 프린팅으로 만들고 검수해서 보내요. 발송 예정 기간은 상품마다 구매 상자에 적혀 있어요.</li><li>아득은 주문 제작 상품이라 결제 후 약 2~3주 뒤 도착해요 (주말, 공휴일 빼고).</li><li>배송비와 무료 배송 기준은 주문서에 표시돼요. 제주와 도서산간은 추가 배송비 5,000원이 있어요.</li><li>우체국 택배로 보내요. 발송하면 송장 번호를 문자로 보내 드려요. <a href="/shop/order/">주문 조회</a>에서도 볼 수 있어요.</li></ul>
 <h2>주문 제작 · 선물</h2><ul><li>재고가 없을 때 '주문 제작'으로 받는 상품은 주문을 받고 만들어 보내요. 발송까지 걸리는 기간은 구매 상자에 따로 적혀 있어요.</li><li>주문서에서 <b>선물로 보내요</b>를 고르면 알림은 보내는 분께만 가고, 상자에는 가격이 적힌 종이를 넣지 않아요. 메시지 카드와 선물 포장을 고를 수 있어요(포장비가 있으면 주문서에 보여요).</li></ul>
-<h2>주문 취소</h2><p>제작을 시작하기 전(결제 뒤 보통 하루 안, 주문 조회 화면에 '결제 완료'로 보일 때)에는 <a href="/shop/order/">주문 조회</a>에서 <b>주문 취소</b> 단추를 눌러 바로 전액 환불받을 수 있어요. 제작을 이미 시작했더라도 발송 전이라면 주문 조회 화면의 연락처로 말씀해 주시면 취소해 드려요.</p>
-<h2>교환 · 반품</h2><ul><li><a href="/shop/order/">주문 조회</a>에서 <b>교환 · 반품 신청</b>을 누르고 사유를 적으면 바로 접수돼요. 접수 뒤 1~2일 안에 연락드려요.</li><li>상품을 받은 날부터 7일 안에 신청할 수 있어요(전자상거래법).</li><li>부품이 깨졌거나 빠졌거나 주문과 다른 상품이 왔다면, 받은 날부터 3개월 안(그 사실을 안 날부터 30일 안)에 교환 · 환불할 수 있고 배송비는 저희가 내요.</li>
+<section class="gd" id="adeuk"><h2>아득 상품의 취소, 교환, 환불</h2>${APOL_B.map(([h, x]) => `<h3>${h}</h3>${x}`).join("\n")}</section>
+<section class="gd" id="others"><h2>온등과 입점 브랜드 상품의 취소, 교환, 환불</h2><h3>주문 취소</h3><p>제작을 시작하기 전(결제 뒤 보통 하루 안, 주문 조회 화면에 '결제 완료'로 보일 때)에는 <a href="/shop/order/">주문 조회</a>에서 <b>주문 취소</b> 단추를 눌러 바로 전액 환불받을 수 있어요. 제작을 이미 시작했더라도 발송 전이라면 주문 조회 화면의 연락처로 말씀해 주시면 취소해 드려요.</p>
+<h3>교환 · 반품</h3><ul><li><a href="/shop/order/">주문 조회</a>에서 <b>교환 · 반품 신청</b>을 누르고 사유를 적으면 바로 접수돼요. 접수 뒤 1~2일 안에 연락드려요.</li><li>상품을 받은 날부터 7일 안에 신청할 수 있어요(전자상거래법).</li><li>부품이 깨졌거나 빠졌거나 주문과 다른 상품이 왔다면, 받은 날부터 3개월 안(그 사실을 안 날부터 30일 안)에 교환 · 환불할 수 있고 배송비는 저희가 내요.</li>
 <li>단순 변심으로 반품하면 반품 배송비 10,000원, 교환하면 왕복 배송비 10,000원을 내셔야 해요.</li><li>주문 제작 상품이라 제작을 시작한 뒤에는 단순 변심에 의한 취소와 반품이 제한될 수 있어요. 이 내용은 결제 전에 따로 동의를 받아요. 불량이나 파손은 언제나 교환, 환불돼요.</li><li>조립을 시작해 핀을 끼웠거나, 쓰면서 상품 가치가 크게 줄었다면 교환 · 반품이 어려워요.</li></ul>
-<h2>환불</h2><p>반품 상품이 도착하면 3영업일 안에 환불해 드려요(보통 1~2일). 카드사에 따라 취소가 반영되기까지 며칠 더 걸릴 수 있어요.</p>
+<h3>환불</h3><p>반품 상품이 도착하면 3영업일 안에 환불해 드려요(보통 1~2일). 카드사에 따라 취소가 반영되기까지 며칠 더 걸릴 수 있어요.</p></section>
 <h2>구매 후기</h2><p>배송이 끝나면 주문 조회 화면에서 별점과 짧은 후기를 남길 수 있어요. 실제로 주문한 분만 쓸 수 있고, 이름은 첫 글자만 보여요. 욕설 · 개인정보가 담긴 후기는 가릴 수 있어요.</p>
 <h2>개인정보</h2><p>주문할 때 받은 이름 · 휴대폰 번호 · 이메일 · 주소는 주문 처리와 배송, 교환 · 환불에만 써요. 전자상거래법에 따라 계약 · 결제 기록은 5년, 소비자 불만 · 분쟁 기록은 3년 보관한 뒤 지워요. 배송을 위해 택배사에 이름 · 연락처 · 주소를 넘겨요. 입점 브랜드 상품을 그 브랜드가 직접 보내는 경우에는, 배송을 위해서만 그 브랜드에 받는 분 이름 · 연락처 · 주소 · 배송 메모를 넘겨요(결제 정보 · 이메일은 넘기지 않아요). 자세한 내용은 <a href="https://ur-team.com/privacy/">개인정보처리방침</a>을 봐 주세요.</p>
 <h2>자주 묻는 질문</h2><dl class="faq faq--doc"><div><dt>재고가 없다고 나오면 살 수 없나요?</dt><dd>'주문 제작'으로 받는 상품은 품절이어도 주문할 수 있어요. 주문을 받고 만들기 때문에 발송까지 조금 더 걸리고, 그 기간은 구매 상자에 적혀 있어요. 주문 제작을 하지 않는 상품은 '재입고 알림 받기'를 신청하면 다시 들어올 때 문자로 알려 드려요.</dd></div><div><dt>선물로 보내면 받는 분이 가격을 알게 되나요?</dt><dd>아니요. 주문서에서 '선물로 보내요'를 고르면 주문 · 발송 알림은 보내는 분 휴대폰으로만 가고, 상자에는 가격이 적힌 종이를 넣지 않아요. 메시지 카드(100자)를 함께 넣어 드려요.</dd></div><div><dt>여러 개 사면 할인되나요?</dt><dd>묶음 할인을 하는 기간에는 상품 페이지 구매 상자와 장바구니에 할인 조건이 보이고, 조건을 채우면 장바구니에서 저절로 깎여요. 할인 쿠폰과 함께 쓸 수 있어요.</dd></div><div><dt>후기를 쓰면 혜택이 있나요?</dt><dd>후기 감사 쿠폰을 드리는 기간에는 후기를 남기는 즉시 다음 주문에 한 번 쓸 수 있는 쿠폰 코드가 화면에 나오고, 주문 조회 화면에서도 다시 볼 수 있어요.</dd></div><div><dt>결제를 끝내지 못했어요.</dt><dd>주문서를 쓰고 결제하지 않았다면 낮 시간에 한 번 안내 문자를 보내 드려요. 그 안의 주소를 누르면 장바구니와 받는 분 정보가 그대로 채워져 바로 결제할 수 있어요.</dd></div><div><dt>영수증이나 지출 증빙이 필요해요.</dt><dd>주문 조회 화면의 '카드 영수증 보기'에서 카드 매출전표를 볼 수 있어요. 사업자 지출 증빙으로 쓸 수 있어요.</dd></div></dl>
@@ -736,6 +743,12 @@ ${blk("교환과 반품이 어려운 경우", [
     "",
     "- 실제 화석이 아니라 연구 자료를 바탕으로 만든 레진 복원 모형이에요.",
     "- 가격과 판매 여부는 상품 페이지에서 확인해 주세요. 아직 판매 전인 키트는 '출시 알림 받기'를 신청할 수 있어요.",
+    "- 배송: 주문 제작 상품이라 결제 후 약 2~3주 뒤 도착해요 (주말, 공휴일 빼고).",
+    "- 주문 취소: " + APOL.cancel,
+    "- 마음이 바뀌었을 때: " + APOL.change.join(" "),
+    "- 상품에 문제가 있을 때: " + [APOL.defect0, ...APOL.defect].join(" "),
+    "- 교환과 반품이 어려운 경우: " + APOL.hard.join(", ") + ". " + APOL.hard1,
+    "- 환불: " + APOL.refund.join(" "),
     "- 문의: " + SHOP + "/guide/",
     "",
     "업데이트: " + kday,
