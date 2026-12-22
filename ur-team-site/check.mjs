@@ -107,10 +107,15 @@ else {
   for (const u of indexable.keys()) if (u.startsWith(BASE + "/") && !locs.includes(u)) bad.push(`sitemap.xml 에 ${u} 가 빠짐`);
   if ((sm.match(/<url>/g) || []).length !== (sm.match(/<lastmod>\d{4}-\d\d-\d\d<\/lastmod>/g) || []).length) bad.push("sitemap.xml: 수정일(lastmod)이 빠진 주소가 있음");
 }
-// 주문서의 취소 제한 동의 문구 = 서버가 주문에 남기는 문구(_worker.js MTO_TX)
-{ const p = join(DIST, "shop", "cart", "index.html"), W = readFileSync(join(ROOT, "static", "_worker.js"), "utf8");
-  if (existsSync(p)) { const m = readFileSync(p, "utf8").match(/name="mtoAgree"[^>]*><span data-en="([^"]*)">([\s\S]*?)<\/span>/), un = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/<[^>]*>/g, "").trim();
-    if (!m) bad.push("shop/cart: 취소 제한 동의 칸(mtoAgree)을 찾지 못함"); else for (const t of [un(m[1]), un(m[2])]) if (!W.includes(t)) bad.push(`취소 제한 동의 문구가 _worker.js MTO_TX 와 다름: ${t.slice(0, 60)}`); } }
+// 주문서의 주문 제작 안내 동의 문구 · 판 번호 = 서버가 주문에 남기는 것(_worker.js MTO_TX · MTO_V). 아득 화면에는 옛 기간 · 옛 취소 제한 문구가 없어야 한다.
+{ const p = join(DIST, "shop", "cart", "index.html"), W = readFileSync(join(ROOT, "static", "_worker.js"), "utf8"), un = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/<[^>]*>/g, "").trim();
+  if (existsSync(p)) { const h = readFileSync(p, "utf8"), a = h.match(/<p id="mto-t" data-en="([^"]*)">([^<]*)<\/p><label[^>]*><input[^>]*name="mtoAgree" data-v="([^"]*)"[^>]*><span data-en="([^"]*)">([^<]*)<\/span>/), e = h.match(/name="mtoAgree2"[^>]*><span data-en="([^"]*)">([\s\S]*?)<\/span>/);
+    if (!a || !e) bad.push("shop/cart: 주문 제작 안내 동의 칸(mtoAgree, mtoAgree2)을 찾지 못함");
+    else { for (const t of [un(a[1]) + " " + un(a[4]), un(a[2]) + " " + un(a[5]), un(e[1]), un(e[2])]) if (!W.includes('"' + t + '"')) bad.push(`주문 제작 안내 동의 문구가 _worker.js MTO_TX 와 다름: ${t.slice(0, 60)}`);
+      if (!W.includes(`const MTO_V = "${a[3]}"`)) bad.push("주문 제작 안내 동의 판 번호가 _worker.js MTO_V 와 다름"); } }
+  const OLD = /약 2주|제작을 시작한 뒤|취소와 반품이 제한|왕복 10,000원/;
+  for (const f of walk(join(DIST, "shop", "adeuk")).filter((x) => x.endsWith(".html"))) { const m = readFileSync(f, "utf8").match(OLD); if (m) bad.push(`${f.slice(DIST.length)}: 옛 배송 · 환불 문구가 남음 (${m[0]})`); }
+  const g = join(DIST, "shop", "guide", "index.html"), ph = JSON.parse(readFileSync(join(ROOT, "site.json"), "utf8")).phone; if (existsSync(g) && !readFileSync(g, "utf8").includes(`고객센터 ${ph}이나`)) bad.push("shop/guide: 아득 환불 규정에 고객센터 번호가 없음"); }
 // 쇼핑몰 sitemap (shop 주소의 robots.txt 가 가리킴) 도 쇼핑몰 페이지와 정확히 같아야 한다
 if (existsSync(join(DIST, "shop"))) {
   const p = join(DIST, "shop", "sitemap.xml"), locs = existsSync(p) ? [...readFileSync(p, "utf8").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]) : null;
