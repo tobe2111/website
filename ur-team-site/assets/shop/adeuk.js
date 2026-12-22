@@ -94,6 +94,10 @@
   function openFold() { folds.forEach(function (x) { if (!x.f.closest("[hidden]")) x.open(false); }); }
   d.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest('a[href="#buy"], a[href="#notify"]'); if (a) openFold(); });
   if (location.hash === "#notify") openFold();
+  // 접힌 칸(받침판, 사양) 안으로 가는 링크: 먼저 펼친다
+  var unfold = function (h) { var e = h && h.length > 1 && document.getElementById(h.slice(1)), d = e && e.closest("details.axf"); if (d && !d.open) { d.open = true; e.scrollIntoView(); } };
+  document.addEventListener("click", function (ev) { var l = ev.target.closest && ev.target.closest('a[href^="#"]'); if (l) unfold(l.getAttribute("href")); });
+  unfold(location.hash);
   // 제품 영상: 화면에 들어오면 받아서 재생, 벗어나면 멈춤. 손님이 멈추면 다시 켜기 전까지 그대로. 움직임 줄이기 · 데이터 절약이면 누를 때만 재생
   $$("[data-axvid]").forEach(function (box) {
     var v = $("video", box), b = $("[data-axvid-b]", box), hold = reduce || !!(navigator.connection && navigator.connection.saveData);
