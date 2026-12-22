@@ -350,6 +350,7 @@
       P = { v: vao(new Float32Array(pos), new Float32Array(nrm), new Float32Array(lab)), count: pos.length / 3 };
     }
     // 카메라
+    // 처음 보이는 각도: 기본 1.2, 상품마다 data-yaw 로 바꾼다 (티렉스 포효 = 첫 사진과 같은 쪽)
     var yaw = +box.getAttribute("data-yaw") || 1.2, pitch = 0.32, dist = 0, zoom = 1, drag = null, pts = {}, pinch = 0, idle = 0, seen = false, raf = 0, last = 0;
     var col = [0.93, 0.92, 0.9], want = col.slice(), alpha = 1, alphaW = 1, fossil = 0;
     function hex(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16) / 255; }); }
