@@ -12,6 +12,13 @@
 # 쇼핑몰 상품 사진 · 디자인은 일주일 (CSS · JS 는 주소 끝 ?v= 가 바뀐다). 상품 이름 목록은 5분 — 가격은 /api/shop/catalog 가 따로 답한다
 /assets/shop/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+# 쇼핑몰 CSS · JS 는 5분만: 배포가 퍼지는 몇 초 사이에 옛 내용이 새 ?v= 주소로 보관되면 7일 동안 안 풀리던 일이 있었다 (2026-12-22)
+/assets/shop/*.js
+  ! Cache-Control
+  Cache-Control: public, max-age=300
+/assets/shop/*.css
+  ! Cache-Control
+  Cache-Control: public, max-age=300
 /shop/catalog.json
   Cache-Control: public, max-age=300
 /shop/sitemap.xml
