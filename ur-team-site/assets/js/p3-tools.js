@@ -1394,6 +1394,16 @@
   zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("is-over"); });
   zone.addEventListener("dragleave", () => zone.classList.remove("is-over"));
   zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("is-over"); load(e.dataTransfer.files); });
+  // 뷰어를 앱으로 설치하면(크롬 · 엣지, app.webmanifest 의 file_handlers) 파일을 두 번 눌러 연다
+  if (window.launchQueue) launchQueue.setConsumer(async (p) => {
+    if (!p.files || !p.files.length) return;
+    try { load(await Promise.all(p.files.map((h) => h.getFile()))); } catch (e) { say(L.fail + (e.message || e), true); }
+  });
+  addEventListener("beforeinstallprompt", (e) => { // 설치할 수 있는 브라우저에서만 단추를 보인다
+    const box = d.querySelector("[data-app]"); if (!box) return;
+    e.preventDefault(); box.hidden = false;
+    box.querySelector("button").onclick = async () => { e.prompt(); await e.userChoice; box.hidden = true; };
+  });
   $("[data-go]").addEventListener("click", exportIt);
   $("[data-png]").addEventListener("click", async () => { if (!info || (!paid && !(await gate()))) return; paid = true; draw(); cv.toBlob((b) => b && save(b, baseName + ".png"), "image/png"); });
   $("[data-all]").addEventListener("click", () => { parts.forEach((p) => { p.on = true; }); refresh(); });

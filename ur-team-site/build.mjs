@@ -682,6 +682,7 @@ function renderRaw(raw, file, route, lang, post, hub) {
     `<meta name="twitter:image" content="${image}">`,
     post ? `<meta property="article:published_time" content="${kst(post.date)}">\n<meta property="article:modified_time" content="${kst(modified)}">` +
       (post.category ? `\n<meta property="article:section" content="${esc(post.category)}">` : "") : "",
+    path.startsWith("/3d-viewer/") ? `<link rel="manifest" href="${LANGS[lang].prefix}/3d-viewer/app.webmanifest">` : "", // 뷰어는 앱처럼 설치해 파일을 두 번 눌러 열 수 있다
     rss,
     jsonld({ lang, path, canonical, meta: { ...meta, description: desc }, image, post, hub, modified, body }),
   ].filter(Boolean).join("\n");
