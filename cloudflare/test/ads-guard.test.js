@@ -1268,3 +1268,44 @@ test("매출 모르는 항목의 역효과는 이익이 아니라 클릭 단가�
   assert.equal(down.effect.worse, true);
   assert.equal(down.suggestUndo, true);
 });
+
+test("새 문구가 네이버 검수에서 반려되면: 알아채고 끔 · 자리를 풀고 · 7일 뒤 다른 문구로 (같은 문구는 다시 쓰지 않음)", async () => {
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+  const day = 86400000;
+  await A.syncClients(env.DB, [{ id: "5044", name: "rej" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, autopilot_plus=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='5044'");
+  const base = { nccAdgroupId: "grp-r", type: "TEXT_45", ad: { headline: "옛 제목", description: "옛 설명" }, userLock: false };
+  const store = { "nad-r": { ...base, nccAdId: "nad-r" } };
+  const inner = naverMock(store);
+  let made = 0;
+  const fn = async (u, init) => {
+    if (init.method !== "POST" || new URL(String(u)).pathname !== "/ncc/ads") return inner.fn(u, init);
+    const ad = { ...JSON.parse(init.body), nccAdId: `nad-new${++made}`, userLock: false, inspectStatus: "UNDER_REVIEW" };
+    store[ad.nccAdId] = ad;
+    return { ok: true, status: 200, json: async () => ad };
+  };
+  const o = { fetchImpl: fn };
+  const rep = { generatedAt: new Date().toISOString(), totals: { profit: 1, cost: 100000 }, settings: { step: 0.2 }, alerts: [], items: [],
+    period: { since: "2026-11-16", until: "2026-11-29", days: 14 },
+    adCopy: [{ adId: "nad-r", adgroupId: "grp-r", campaign: "c", adgroup: "g", headline: "옛 제목", description: "옛 설명",
+      suggestions: [{ headline: "첫 문구", description: "설명 하나" }, { headline: "둘째 문구", description: "설명 둘" }] }] };
+  await A.saveReport(env.DB, "5044", rep, JSON.stringify(rep));
+  const c = await A.getClient(env.DB, "5044");
+  assert.equal((await runAP(envKeys, env.DB, c, "copy", o, "2026-12-01")).done.length, 1);
+  // 검수 중에는 그대로
+  await runAP(envKeys, env.DB, c, "copy", o, "2026-12-02");
+  assert.ok(!store["nad-new1"].userLock);
+  // 반려: 다음 날 알아채고 끔, 같은 주에는 다시 넣지 않음
+  store["nad-new1"].inspectStatus = "REJECTED";
+  const r = await runAP(envKeys, env.DB, c, "copy", o, "2026-12-03");
+  assert.equal(r.done.length, 0);
+  assert.match(JSON.stringify(r.skipped), /검수에서 반려되어 끔/);
+  assert.ok(store["nad-new1"].userLock);
+  assert.doesNotMatch(JSON.stringify((await runAP(envKeys, env.DB, c, "copy", o, "2026-12-04")).skipped), /반려/);   // 한 번만 알림
+  // 7일 뒤: 4주를 기다리지 않고, 반려된 첫 문구 말고 둘째 문구로
+  await D.run(env.DB, "UPDATE ads_actions SET done_at=? WHERE customer_id='5044'", new Date(Date.now() - 8 * day).toISOString());
+  const n = await runAP(envKeys, env.DB, c, "copy", o, "2026-12-11");
+  assert.equal(n.done.length, 1, JSON.stringify(n));
+  assert.equal(store["nad-new2"].ad.headline, "둘째 문구");
+  await env.DB.prepare("DELETE FROM ads_actions").run();
+});
