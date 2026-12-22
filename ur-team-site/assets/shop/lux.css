@@ -218,3 +218,7 @@
 @media (min-width: 1001px) { .osh__f { top: 146px; } }
 .cs { padding-bottom: clamp(72px, 9vw, 130px); }
 @media (max-width: 640px) { .axh__util { gap: 10px; } .axh__util a { font-size: 12.5px; white-space: nowrap; } }
+
+/* 제품 영상 (세로): 다른 사진처럼 각지게, 단추도 각지게 */
+.ax .axvid__box { border-radius: 0; background: #0d0c0b; }
+.ax .axvid__b { border-radius: 0; border-color: rgba(240, 233, 220, .4); color: #f0e9dc; }
