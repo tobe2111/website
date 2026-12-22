@@ -2,7 +2,7 @@
 <section class="tl-top">
   <div class="wrap">
     <h1 class="h1">무료 STL 뷰어 · STL 파일 온라인으로 열기</h1>
-    <p class="lead">온라인 STL 뷰어입니다. STL 파일 열기는 설치 없이 바로 되고, 돌려 보며 크기(mm), 부피, 출력 무게, 구멍 난 곳을 함께 확인합니다. 무료 3D 파일 변환기와 같은 도구라 다른 형식으로 바꿔 받을 수도 있습니다.</p>
+    <p class="lead">온라인 STL 뷰어입니다. STL 파일 열기는 설치 없이 바로 되고, 돌려 보며 크기(mm), 부피, 출력 무게, 구멍 난 곳을 함께 확인합니다. 두 점 사이 거리와 구멍 지름을 재고 단면도 볼 수 있습니다. 무료 3D 파일 변환기와 같은 도구라 다른 형식으로 바꿔 받을 수도 있습니다.</p>
   </div>
 </section>
 <section class="tl" data-p3tool data-preset="3mf">
@@ -96,11 +96,18 @@
     <p class="tl__small">다른 형식은 <a href="/3d-viewer/#formats">지원 형식 전체 보기</a>에서 확인하세요.</p>
   </div>
 </section>
+<section class="sec" id="measure">
+  <div class="wrap">
+    <h2 class="h2">STL 뷰어에서 치수 재기 · 단면 보기</h2>
+    <dl class="spec" style="margin-top:20px"><div><dt>거리 재기</dt><dd>두 점을 누르면 직선 거리와 X · Y · Z 방향 길이가 mm로 나옵니다</dd></div><div><dt>구멍 지름</dt><dd>구멍 가장자리에서 떨어진 세 점을 누르면 지름과 반지름을 계산합니다</dd></div><div><dt>단면 보기</dt><dd>모델을 X · Y · Z 방향으로 잘라 벽 두께와 속 빈 곳을 봅니다. 막대로 자르는 위치를 옮깁니다</dd></div><div><dt>정확하게 누르려면</dt><dd>모서리와 구멍 가장자리 근처를 누르면 가장 가까운 꼭짓점에 저절로 붙습니다. 작은 곳은 + 단추로 확대하세요</dd></div></dl>
+    <p class="note" style="margin-top:16px">파일에 저장된 모양을 재는 기능입니다. 출력물의 실제 치수는 재료와 장비에 따라 조금 달라지므로, 끼워 맞추는 부품은 <a href="/3d-tools/fit-tolerance/">끼움 공차 계산기</a>로 틈을 더해 주세요.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
     <div class="acc">
-      <details open><summary><span class="l">Q1</span>STL 파일은 어떤 프로그램으로 여나요?</summary><div class="acc__body"><p>이 페이지처럼 브라우저에서 바로 열거나, 슬라이서(Cura · PrusaSlicer · Bambu Studio), Blender 같은 프로그램으로 엽니다. 설치 없이 크기와 부피까지 보려면 이 페이지가 가장 간단합니다. STL 파일을 받으면 열어서 크기와 열린 모서리를 먼저 보는 습관이 좋습니다.</p></div></details>
+      <details open><summary><span class="l">Q1</span>STL 파일은 어떤 프로그램으로 여나요?</summary><div class="acc__body"><p>이 페이지처럼 브라우저에서 바로 열거나, 슬라이서(Cura · PrusaSlicer · Bambu Studio), Blender 같은 프로그램으로 엽니다. 설치 없이 크기와 부피까지 보려면 이 페이지가 가장 간단합니다. STL 파일을 받으면 열어서 크기와 열린 모서리를 먼저 보는 습관이 좋습니다. 윈도우의 3D 뷰어 앱은 2026년 7월 스토어에서 내려갔습니다. 대신 쓸 방법은 <a href="/blog/2026-12-22-windows-3d-viewer-alternative/">윈도우 3D 뷰어 종료 안내</a>에 있습니다.</p></div></details>
       <details><summary><span class="l">Q2</span>이진 STL과 문자(ASCII) STL은 무엇이 다른가요?</summary><div class="acc__body"><p>담는 모양은 같습니다. 이진은 숫자를 컴퓨터용으로 적어 작고 빠르며, 문자는 글자로 적어 메모장으로도 열리지만 4~5배 큽니다. 둘 다 이 뷰어에서 열립니다. 모델 공유 사이트 파일은 대부분 이진 STL입니다.</p></div></details>
       <details><summary><span class="l">Q3</span>STL을 열었더니 크기가 0.04 mm처럼 이상해요.</summary><div class="acc__body"><p>STL에는 단위가 적히지 않아 만든 프로그램과 다른 단위로 읽힌 경우입니다. '원본 단위'에서 inch · cm · m를 골라 보면 제 크기가 나옵니다. 단위를 바꾼 뒤에는 모델 정보의 크기가 맞는지 다시 확인하세요.</p></div></details>
       <details><summary><span class="l">Q4</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 변환과 미리보기는 모두 지금 쓰시는 브라우저 안에서 처리되고, 파일은 어디에도 전송되지 않습니다. 회사 도면처럼 밖으로 내보내기 어려운 파일도 안심하고 쓰실 수 있습니다.</p></div></details>

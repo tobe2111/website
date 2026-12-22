@@ -1,8 +1,8 @@
-<!-- {"title": "Free Online 3D Viewer · Open STL, OBJ, 3MF, GLB (No Install)", "name": "3D viewer", "description": "Free online 3D viewer. Open STL, OBJ, 3MF, GLB and PLY files without installing anything, see size, volume and print weight, and check for holes.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["online 3d viewer", "stl viewer", "3mf viewer", "glb viewer", "open stl file online"]} -->
+<!-- {"title": "Free Online 3D Viewer · Open STL, OBJ, 3MF, GLB (No Install)", "name": "3D viewer", "description": "Free online 3D viewer. Open STL, OBJ, 3MF, GLB and PLY files without installing anything, measure distances and hole diameters, cut sections, and check print weight.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["online 3d viewer", "windows 3d viewer alternative", "stl viewer", "3mf viewer", "glb viewer", "open stl file online"]} -->
 <section class="tl-top">
   <div class="wrap">
     <h1 class="h1">Free online 3D viewer</h1>
-    <p class="lead">Open STL, OBJ, 3MF, GLB and PLY files in your browser. Pick a color for each part, and see size, volume, print weight and open edges. Nothing is uploaded.</p>
+    <p class="lead">Open STL, OBJ, 3MF, GLB and PLY files in your browser. Pick a color for each part, and see size, volume, print weight and open edges. Measure distances and hole diameters, or cut a section to look inside. Nothing is uploaded.</p>
   </div>
 </section>
 <section class="tl" data-p3tool data-preset="stl">
@@ -61,6 +61,22 @@
 </section>
 <script defer src="/assets/js/tool-gate.js"></script>
 <script defer src="/assets/js/p3-tools.js"></script>
+<section class="sec" id="measure">
+  <div class="wrap">
+    <h2 class="h2">Measure and section a 3D model online</h2>
+    <dl class="spec" style="margin-top:20px"><div><dt>Distance</dt><dd>Click two points to get the straight distance and the X, Y and Z lengths in mm</dd></div><div><dt>Hole diameter</dt><dd>Click three points spread around the edge of a hole to get its diameter and radius</dd></div><div><dt>Section view</dt><dd>Cut the model along X, Y or Z to see wall thickness and hollow areas. Move the cut with the slider</dd></div><div><dt>Clicking accurately</dt><dd>Clicks near a corner or hole edge snap to the nearest vertex. Zoom in with the + button for small details</dd></div></dl>
+    <p class="note" style="margin-top:16px">This measures the shape stored in the file. A printed part differs slightly depending on material and printer, so leave clearance between parts that fit together.</p>
+  </div>
+</section>
+<section class="sec" id="windows">
+  <div class="wrap">
+    <h2 class="h2">Replacing the Windows 3D Viewer app</h2>
+    <p class="lead" style="margin-top:12px">Microsoft removed 3D Viewer from the Microsoft Store on July 1, 2026, so it can no longer be downloaded. This page opens STL, OBJ, 3MF, GLB and PLY files without installing anything, and STEP files too.</p>
+    <dl class="spec" style="margin-top:20px"><div><dt>Use it as is</dt><dd>Drop a file in the box above. It works the same on Windows, Mac and phones</dd></div><div><dt>Use it like an app</dt><dd>In Chrome or Edge on a computer, click the install icon at the right of the address bar. After that, right-click an STL file, choose Open with and pick UrTeam 3D Viewer</dd></div><div><dt>What it does not do</dt><dd>FBX files and animation playback are not supported, and you need to be online to open it</dd></div></dl>
+    <p data-app hidden style="margin-top:16px"><button type="button" class="btn btn--blue">Install the 3D viewer as an app (free)</button></p>
+    <p class="note" style="margin-top:16px">More in <a href="/en/blog/2026-12-22-windows-3d-viewer-alternative/">Windows 3D Viewer alternatives</a>. 3D Builder is gone as well, so for files with holes try the <a href="/en/3d-tools/stl-repair/">STL repair tool</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>

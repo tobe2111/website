@@ -1,8 +1,8 @@
-<!-- {"title": "STL Viewer Online · open STL files free (no install)", "name": "STL viewer", "description": "Free online STL viewer: open STL files in your browser, no install or sign-up. Check size, volume, print weight and holes, and convert to STL or 3MF. Nothing is uploaded.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["stl viewer", "stl viewer online", "open stl file", "stl file viewer", "free stl viewer"]} -->
+<!-- {"title": "STL Viewer Online · open STL files free (no install)", "name": "STL viewer", "description": "Free online STL viewer: open STL files in your browser, no install. Measure distances and hole diameters, cut sections and check for holes. Nothing is uploaded.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["stl viewer", "stl viewer online", "open stl file", "stl file viewer", "free stl viewer"]} -->
 <section class="tl-top">
   <div class="wrap">
     <h1 class="h1">STL viewer online · open STL files</h1>
-    <p class="lead">Open STL files in your browser, with their size in mm, volume, estimated print weight and a check for open edges (holes). Nothing is uploaded.</p>
+    <p class="lead">Open STL files in your browser, with their size in mm, volume, estimated print weight and a check for open edges (holes). Measure distances and hole diameters, or cut a section. Nothing is uploaded.</p>
   </div>
 </section>
 <section class="tl" data-p3tool data-preset="stl">
@@ -83,11 +83,18 @@
     <p class="tl__small">For other formats, see <a href="/en/3d-viewer/#all">viewers by file type</a>.</p>
   </div>
 </section>
+<section class="sec" id="measure">
+  <div class="wrap">
+    <h2 class="h2">Measure and section an STL file online</h2>
+    <dl class="spec" style="margin-top:20px"><div><dt>Distance</dt><dd>Click two points to get the straight distance and the X, Y and Z lengths in mm</dd></div><div><dt>Hole diameter</dt><dd>Click three points spread around the edge of a hole to get its diameter and radius</dd></div><div><dt>Section view</dt><dd>Cut the model along X, Y or Z to see wall thickness and hollow areas. Move the cut with the slider</dd></div><div><dt>Clicking accurately</dt><dd>Clicks near a corner or hole edge snap to the nearest vertex. Zoom in with the + button for small details</dd></div></dl>
+    <p class="note" style="margin-top:16px">This measures the shape stored in the file. A printed part differs slightly depending on material and printer, so leave clearance between parts that fit together.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details open><summary><span class="l">Q1</span>What programs open STL files?</summary><div class="acc__body"><p>You can open it right here in the browser, or in a slicer (Cura, PrusaSlicer, Bambu Studio) or Blender. To see size and volume without installing anything, this page is the simplest.</p></div></details>
+      <details open><summary><span class="l">Q1</span>What programs open STL files?</summary><div class="acc__body"><p>You can open it right here in the browser, or in a slicer (Cura, PrusaSlicer, Bambu Studio) or Blender. To see size and volume without installing anything, this page is the simplest. The Windows 3D Viewer app left the Microsoft Store in July 2026; see <a href="/en/blog/2026-12-22-windows-3d-viewer-alternative/">what to use instead</a>.</p></div></details>
       <details><summary><span class="l">Q2</span>What is the difference between binary and ASCII STL?</summary><div class="acc__body"><p>The shape is the same. Binary stores numbers in machine form, so it is small and fast; ASCII stores text you can open in a text editor, but it is 4 to 5 times larger. Both open in this viewer.</p></div></details>
       <details><summary><span class="l">Q3</span>My STL opened at a strange size, like 0.04 mm.</summary><div class="acc__body"><p>STL does not record a unit, so it was read in a different unit than it was made in. Try inch, cm or m under Original unit to get the right size.</p></div></details>
       <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>

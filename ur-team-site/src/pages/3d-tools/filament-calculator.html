@@ -1,8 +1,8 @@
-<!-- {"title": "필라멘트 길이 계산 · PLA 무게 계산기 (1kg 몇 m?)", "name": "무료 필라멘트 계산기", "description": "필라멘트 길이 계산과 무게 계산을 바로 하는 무료 필라멘트 계산기입니다. PLA 1kg은 몇 m인지, 무게를 길이로 · 길이를 무게로 바꾸고 스풀에 남은 양도 구합니다. PLA · PETG · ABS · ASA · TPU, 1.75 · 2.85 mm.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["필라멘트 길이 계산", "필라멘트 무게 계산", "PLA 1kg 몇 m", "필라멘트 남은 양", "1.75mm 필라멘트", "무료 3D 파일 변환기", "온라인 3D 뷰어", "3D프린팅 견적"]} -->
-<section class="tl-top">
+<!-- {"title": "필라멘트 길이 계산 · PLA 무게 계산기 (1kg 몇 m?)", "name": "무료 필라멘트 계산기", "description": "필라멘트 길이 계산과 무게 계산을 바로 하는 무료 필라멘트 계산기입니다. PLA 1kg은 몇 m인지, 스풀에 남은 양은 얼마인지, 재료비와 전기료를 더한 출력 비용은 얼마인지 구합니다. PLA · PETG · ABS · ASA · TPU, 1.75 · 2.85 mm.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["필라멘트 길이 계산", "3D프린터 출력 비용 계산", "3D프린터 전기료", "필라멘트 무게 계산", "PLA 1kg 몇 m", "필라멘트 남은 양", "1.75mm 필라멘트", "무료 3D 파일 변환기", "온라인 3D 뷰어", "3D프린팅 견적"]} -->
+<section class="tl-top" id="top">
   <div class="wrap">
-    <h1 class="h1">무료 필라멘트 길이 · 무게 계산기</h1>
-    <p class="lead">필라멘트 길이 계산, 필라멘트 무게 계산을 한 번에 합니다. 무게를 길이로, 길이를 무게로 바꾸고, 스풀을 저울에 올린 무게로 필라멘트 남은 양(길이)도 알 수 있습니다. 결과는 팝업으로 바로 보여 드립니다. PLA 1kg 몇 m인지도 1.75mm 필라멘트 기준으로 바로 나옵니다.</p>
+    <h1 class="h1">무료 필라멘트 계산기: 길이 · 무게 · 비용</h1>
+    <p class="lead">필라멘트 길이 계산, 필라멘트 무게 계산을 한 번에 합니다. 무게를 길이로, 길이를 무게로 바꾸고, 스풀을 저울에 올린 무게로 필라멘트 남은 양(길이)도 알 수 있습니다. 결과는 팝업으로 바로 보여 드립니다. 3D프린터 출력 비용 계산(재료비, 3D프린터 전기료)도 됩니다. PLA 1kg 몇 m인지도 1.75mm 필라멘트 기준으로 바로 나옵니다.</p>
   </div>
 </section>
 <section class="tl" data-fcalc>
@@ -10,8 +10,12 @@
     <form class="tl__form tl__fc" data-fc>
       <div class="tl__two"><label>재료<select name="mat"><option value="1.24">PLA (1.24 g/cm³)</option><option value="1.27">PETG (1.27 g/cm³)</option><option value="1.04">ABS (1.04 g/cm³)</option><option value="1.07">ASA (1.07 g/cm³)</option><option value="1.21">TPU (1.21 g/cm³)</option><option value="1.20">PC (1.20 g/cm³)</option><option value="1.14">나일론 PA (1.14 g/cm³)</option></select></label>
       <label>지름<select name="dia"><option value="1.75">1.75 mm</option><option value="2.85">2.85 mm</option></select></label></div>
-      <label>계산할 것<select name="mode"><option value="g2m">무게 → 길이</option><option value="m2g">길이 → 무게</option><option value="left">스풀에 남은 양</option></select></label>
-      <div class="tl__two"><label data-f="g2m left"><span data-f-label>무게 (g)</span><input name="a" type="number" min="0" step="any" value="1000" inputmode="decimal"></label><label data-f="left">빈 스풀 무게 (g)<input name="b" type="number" min="0" step="any" value="250" inputmode="decimal"></label></div>
+      <label>계산할 것<select name="mode"><option value="g2m">무게 → 길이</option><option value="m2g">길이 → 무게</option><option value="left">스풀에 남은 양</option><option value="cost">출력 비용 (재료비 · 전기료)</option></select></label>
+      <div class="tl__two"><label data-f="g2m left cost"><span data-f-label>무게 (g)</span><input name="a" type="number" min="0" step="any" value="1000" inputmode="decimal"></label><label data-f="left">빈 스풀 무게 (g)<input name="b" type="number" min="0" step="any" value="250" inputmode="decimal"></label></div>
+      <div class="tl__two"><label data-f="cost">스풀 가격 (원)<input name="price" type="number" min="0" step="any" value="20000" inputmode="decimal"></label><label data-f="cost">스풀 용량 (g)<input name="size" type="number" min="0" step="any" value="1000" inputmode="decimal"></label></div>
+      <div class="tl__two"><label data-f="cost">출력 시간 (시간)<input name="hours" type="number" min="0" step="any" value="4" inputmode="decimal"></label><label data-f="cost">프린터 소비전력 (W)<input name="watt" type="number" min="0" step="any" value="100" inputmode="decimal"></label></div>
+      <div class="tl__two"><label data-f="cost">전기 단가 (원/kWh)<input name="kwh" type="number" min="0" step="any" value="150" inputmode="decimal"></label><label data-f="cost">실패 · 버리는 양 (%)<input name="waste" type="number" min="0" step="any" value="10" inputmode="decimal"></label></div>
+      <p class="tl__small" data-f="cost">처음 들어 있는 값은 예시입니다. 스풀 값, 전기 단가, 소비전력을 내 것으로 바꿔 주세요.</p>
       <button class="btn btn--blue">계산하기</button>
     </form>
     <dialog class="tl__pop" data-result aria-labelledby="tl-res-h">
@@ -43,6 +47,24 @@
     <ol class="tl__steps"><li>스풀째 저울에 올립니다.</li><li>빈 스풀 무게를 뺍니다. 제조사마다 다르지만 플라스틱 스풀은 보통 200~280 g, 종이 스풀은 130~180 g 입니다.</li><li>'스풀에 남은 양'을 고르고 두 값을 넣으면 남은 무게와 길이가 나옵니다.</li></ol>
   </div>
 </section>
+<section class="sec" id="cost">
+  <div class="wrap">
+    <h2 class="h2">3D프린터 출력 비용, 재료비와 전기료 계산</h2>
+    <p class="lead">필라멘트 재료비는 출력물 무게(g) × 스풀 가격 ÷ 스풀 용량(g)입니다. 1 kg에 20,000원인 스풀로 50 g을 뽑으면 재료비는 1,000원입니다. 전기료(소비전력 W ÷ 1,000 × 시간 × 전기 단가)와 버리는 양까지 더하면 약 1,160원입니다.</p>
+    <h3 class="tl__h3">출력물 무게별 필라멘트 재료비</h3>
+    <div class="tl__fmt"><table><thead><tr><th scope="col">출력물 무게</th><th scope="col">1 kg 15,000원</th><th scope="col">1 kg 20,000원</th><th scope="col">1 kg 25,000원</th><th scope="col">1 kg 30,000원</th></tr></thead><tbody>
+<tr><th scope="row">10 g</th><td>150원</td><td>200원</td><td>250원</td><td>300원</td></tr>
+<tr><th scope="row">25 g</th><td>375원</td><td>500원</td><td>625원</td><td>750원</td></tr>
+<tr><th scope="row">50 g</th><td>750원</td><td>1,000원</td><td>1,250원</td><td>1,500원</td></tr>
+<tr><th scope="row">100 g</th><td>1,500원</td><td>2,000원</td><td>2,500원</td><td>3,000원</td></tr>
+<tr><th scope="row">250 g</th><td>3,750원</td><td>5,000원</td><td>6,250원</td><td>7,500원</td></tr>
+<tr><th scope="row">500 g</th><td>7,500원</td><td>10,000원</td><td>12,500원</td><td>15,000원</td></tr>
+</tbody></table></div>
+    <h3 class="tl__h3">계산 예시</h3>
+    <ul class="tl__notes"><li>재료비: 50 g × 20,000원 ÷ 1,000 g = 1,000원</li><li>실패 · 버리는 양 10%: 100원</li><li>전기료: 100 W ÷ 1,000 × 4시간 × 150원 = 60원</li><li>합계 약 1,160원. 프린터 값, 후가공, 사람이 들인 시간은 빠져 있습니다.</li></ul>
+    <p class="note" style="margin-top:16px"><a href="#top" data-fc-cost>내 숫자로 계산하기</a>. 무게를 모르면 <a href="/3d-tools/print-weight/">3D프린팅 무게 계산기</a>에 파일을 올려 보세요. 맡겨서 뽑는 금액은 <a href="/3d-printing/price/">3D프린팅 가격</a>에서 볼 수 있습니다.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
@@ -51,6 +73,8 @@
       <details><summary><span class="l">Q2</span>1.75 mm와 2.85 mm는 무엇이 다른가요?</summary><div class="acc__body"><p>필라멘트 굵기입니다. 대부분의 프린터(Bambu Lab · Creality · Prusa 등)는 1.75 mm를 씁니다. 2.85 mm는 Ultimaker 등 일부 장비가 씁니다. 프린터에 맞는 굵기만 쓸 수 있습니다.</p></div></details>
       <details><summary><span class="l">Q3</span>무료인가요? 용량 제한이 있나요?</summary><div class="acc__body"><p>회원가입 · 결제 없이 횟수 제한 없이 무료입니다. 용량 제한은 따로 없지만, 브라우저 메모리 안에서 처리하므로 수백 MB를 넘는 파일은 컴퓨터 사양에 따라 느리거나 멈출 수 있습니다.</p></div></details>
       <details><summary><span class="l">Q4</span>스풀에 남은 필라멘트는 어떻게 계산하나요?</summary><div class="acc__body"><p>'계산할 것'에서 남은 양을 고르고, 스풀째 잰 무게와 빈 스풀 무게를 넣으면 남은 필라멘트의 무게와 길이를 보여 줍니다. 빈 스풀 무게는 제조사마다 달라서 다 쓴 빈 스풀을 직접 재어 두면 가장 정확합니다.</p></div></details>
+      <details><summary><span class="l">Q5</span>3D프린터 출력 비용은 어떻게 계산하나요?</summary><div class="acc__body"><p>출력물 무게(g)에 스풀 가격을 곱하고 스풀 용량(g)으로 나누면 재료비입니다. 여기에 전기료와 실패로 버리는 양을 더합니다. 1 kg 20,000원 스풀로 50 g을 뽑으면 재료비는 1,000원입니다. 계산기에서 "출력 비용"을 고르면 내 숫자로 계산됩니다.</p></div></details>
+      <details><summary><span class="l">Q6</span>3D프린터 전기료는 얼마나 나오나요?</summary><div class="acc__body"><p>프린터와 베드 온도, 출력 시간에 따라 다릅니다. 소비전력(W) ÷ 1,000 × 시간이 사용량(kWh)입니다. 평균 100 W로 4시간이면 0.4 kWh이고, 1 kWh가 150원이면 60원입니다. 콘센트에 꽂는 전력 측정기로 재면 내 프린터의 실제 값을 알 수 있습니다.</p></div></details>
     </div>
   </div>
 </section>

@@ -215,32 +215,6 @@
    "life": 1
   }
  ],
- "spinosaurus": [
-  {
-   "f": "/assets/shop/adeuk/life/spinosaurus-01",
-   "w": 1152,
-   "h": 864,
-   "cap": "서재 책상에 둔 모습",
-   "alt": "서재 책상 위에 둔 스피노사우루스 화석 골격 키트",
-   "life": 1
-  },
-  {
-   "f": "/assets/shop/adeuk/life/spinosaurus-02",
-   "w": 1152,
-   "h": 864,
-   "cap": "작업 책상에 둔 모습",
-   "alt": "작업 책상 위에 둔 스피노사우루스 화석 골격 키트",
-   "life": 1
-  },
-  {
-   "f": "/assets/shop/adeuk/life/spinosaurus-03",
-   "w": 1152,
-   "h": 864,
-   "cap": "거실 수납장에 둔 모습",
-   "alt": "거실 수납장 위에 둔 스피노사우루스 화석 골격 키트",
-   "life": 1
-  }
- ],
  "spinosaurus-140": [
   {
    "f": "/assets/shop/adeuk/life/spinosaurus-04",

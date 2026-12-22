@@ -42,7 +42,7 @@ export const ADEUK_COLORS = [
   { k: "fossil", n: "화석 브라운", hex: "#6E4B2F", note: "박물관 화석 그대로의 깊은 갈색.", mto: 1 },
 ];
 // 3D 보기 모형 (사이트에 이미 있는 보기 전용 모형: 뼈 · 받침봉 · 받침판, 인쇄할 수 없는 낮은 정밀도). 없는 키트는 사진 + 크기 막대로 대신한다.
-const A_MODEL = { QZ: "quetzal", AK: "ankylo", BQ: "brachiot", BR: "brachiotrear", CA: "carno", DN: "deino", DP: "diplo", GG: "gg", MM: "mammoth", SP: "spinosn", ST: "stego", TC: "trice", TR: "tr", TX: "trex", VR: "raptor" };
+const A_MODEL = { QZ: "quetzal", AK: "ankylo", BQ: "brachiot", BR: "brachiotrear", CA: "carno", DN: "deino", DP: "diplo", GG: "gg", MM: "mammoth", SP: "spino", ST: "stego", TC: "trice", TR: "tr", TX: "trex", VR: "raptor" };
 const PHONE_MM = 147; // 크기 비교용 휴대폰 (71.5 × 146.6 × 7.8 mm)
 
 export function buildShop({ ROOT, DIST, site }) {
@@ -282,7 +282,7 @@ ${kAfter}</ol>
 <div class="axreal__time axr" aria-label="살던 때: ${esc(R.when)}"><div class="axreal__bar"><span style="--a:${tpos(R.ma[0]).toFixed(1)}%;--b:${Math.max(tpos(R.ma[1]), tpos(R.ma[0]) + 1.2).toFixed(1)}%"></span></div>
 <ol><li style="--x:0%">트라이아스기</li><li style="--x:22%">쥐라기</li><li style="--x:46%">백악기</li><li style="--x:82%">그 뒤</li><li style="--x:100%">지금</li></ol></div>
 ${amM ? `<div class="axreal__size axr"><p class="axtile__k">사람과 견주면</p><ol class="axb"><li class="axb__phone"><span class="axb__n">사람</span><span class="axb__bar"><i style="--w:${((1.7 / Math.max(amM, 1.7)) * 100).toFixed(1)}%"></i></span><span class="axb__v">약 1.7 m</span></li><li><span class="axb__n">${esc(R.ko)}</span><span class="axb__bar"><i style="--w:100%"></i></span><span class="axb__v">${esc(R.len.replace(/^(날개 편 길이|어깨 높이) /, ""))}</span></li></ol></div>` : ""}
-${kitN ? `<p class="axreal__kit axr">이 키트는 실제의 <b>약 1/<span data-cu="${kitN}">${kitN}</span></b> 크기예요.</p>` : ""}</section>` : "";
+${kitN ? `<p class="axreal__kit axr">이 키트는 실제의 <b>약 1/<span data-cu="${kitN}">${kitN}</span></b> 크기예요.</p>` : ""}${R.note ? `<p class="axreal__note axr">${esc(R.note)}</p>` : ""}${R.src ? `<p class="axreal__note axr">자료: ${R.src.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(", ")}</p>` : ""}</section>` : "";
     const buyArea = !two ? `<p class="axpick">고른 색 <b data-pickn>${esc(ADEUK_COLORS[0].n)}</b><button type="button" data-tosw>바꾸기</button></p>` + facts(p) + buyBox(p, "adeuk") : `<div class="sz" role="radiogroup" aria-label="크기 고르기">${two.map((x) => `<button type="button" role="radio" aria-checked="${x === p}" data-sz="${x.big ? 140 : 100}" data-len="${len(x)}"><b>${x.big ? "140% 큰 판" : "기본 크기"}</b><span>${esc(sizeShort(x) || (x.big ? "1.4배" : ""))}</span></button>`).join("")}</div>
 <p class="axpick">고른 색 <b data-pickn>${esc(ADEUK_COLORS[0].n)}</b><button type="button" data-tosw>바꾸기</button></p>
 ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidden"}>${facts(x)}${buyBox(x, "adeuk")}</div>`).join("\n")}`;
@@ -340,7 +340,7 @@ ${buyArea}
 <p class="axpd__upd">업데이트 <time datetime="${kday}">${kday}</time></p></div></section>
 ${vidSec}
 <section class="axw ax3dsec" id="view">${mdl ? `<h2 class="axr" data-fbt="실제 크기 비교">돌려 보고, 크기를 재 보세요.</h2><p class="axsec__sub axr" data-fbt="옆의 휴대폰(14.7 cm)과 같은 비율로 그렸어요.">끌어서 돌리고, 두 손가락이나 휠로 당겨 볼 수 있어요. 옆의 휴대폰은 71.5 × 146.6 mm 실제 크기 비율이에요.</p>` : `<h2 class="axr">실제 크기 비교</h2><p class="axsec__sub axr">옆의 휴대폰(14.7 cm)과 같은 비율로 그렸어요. 3D 보기는 준비 중이에요.</p>`}
-${vsz}<div class="ax3d${mdl ? "" : " is-fb"}" data-ax3d${mdl ? ` data-model="${mdl}"${p.code === "TR" ? ' data-pose="1.95,0.1,0.74,0.25"' : ""}` : ""} data-len="${L0}">${mdl ? `<canvas aria-label="${esc(p.name)} 3D 보기 — 끌어서 돌릴 수 있어요" role="img"></canvas><p class="ax3d__hint" aria-hidden="true">끌어서 돌리기 · 당겨서 확대</p><p class="ax3d__len" data-ax3dlen></p>` : ""}${fb}</div>${mdl ? sw3d : ""}</section>
+${vsz}<div class="ax3d${mdl ? "" : " is-fb"}" data-ax3d${mdl ? ` data-model="${mdl}"${p.code === "TR" ? ' data-pose="1.95,0.1,0.74,0.25"' : p.code === "SP" ? ' data-pose="1.7,0.12,0.74,0.15"' : ""}` : ""} data-len="${L0}">${mdl ? `<canvas aria-label="${esc(p.name)} 3D 보기 — 끌어서 돌릴 수 있어요" role="img"></canvas><p class="ax3d__hint" aria-hidden="true">끌어서 돌리기 · 당겨서 확대</p><p class="ax3d__len" data-ax3dlen></p>` : ""}${fb}</div>${mdl ? sw3d : ""}</section>
 ${realSec}
 ${shots}
 ${plateSec}

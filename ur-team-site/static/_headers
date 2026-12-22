@@ -27,6 +27,9 @@
   Cache-Control: public, max-age=31536000, immutable
 /assets/js/*
   Cache-Control: public, max-age=31536000, immutable
+# 3D 뷰어 앱 설치 정보
+/*.webmanifest
+  Content-Type: application/manifest+json; charset=utf-8
 # AI · 검색엔진용 글 (한글이 깨지지 않게 글자 방식을 밝힌다)
 /llms.txt
   Content-Type: text/plain; charset=utf-8

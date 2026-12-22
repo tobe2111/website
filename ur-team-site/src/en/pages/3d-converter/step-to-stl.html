@@ -1,4 +1,4 @@
-<!-- {"title": "STEP to STL Converter Online · Convert STP to STL Free", "name": "STEP → STL", "description": "Free STEP to STL converter online. Convert STEP or STP CAD files to STL or 3MF in your browser, view the file first and split assemblies. No install.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["step to stl", "stp to stl", "convert step to stl online", "step to 3mf", "iges to stl", "step to stl converter", "stp to stl converter", "step file to stl", "how to open step file", "step file viewer online"]} -->
+<!-- {"title": "STEP to STL Converter Online · Convert STP to STL Free", "name": "STEP → STL", "description": "Free STEP to STL converter online. Convert STEP or STP CAD files to STL or 3MF in your browser, choose curve smoothness, measure and split assemblies.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["step to stl", "stp to stl", "convert step to stl online", "step to 3mf", "iges to stl", "step to stl converter", "stp to stl converter", "step file to stl", "how to open step file", "step file viewer online"]} -->
 <section class="tl-top">
   <div class="wrap">
     <h1 class="h1">STEP to STL converter · STP to STL online</h1>
@@ -64,7 +64,7 @@
   <div class="wrap">
     <h2 class="h2">STEP vs STL</h2>
     <h3 class="tl__h3">How to convert STEP to STL</h3>
-    <ol class="tl__steps"><li>Drop your .step or .stp file in the box above. The first file also downloads the CAD reader (about 7 MB).</li><li>Check the size and the parts list. Hide the parts you do not need.</li><li>Leave “Convert to” on STL, or choose 3MF to keep parts separate in one file.</li><li>Click “Convert and download”. For assemblies, choose “One file per part” to get a ZIP of STLs.</li></ol>
+    <ol class="tl__steps"><li>Drop your .step or .stp file in the box above. The first file also downloads the CAD reader (about 7 MB).</li><li>Check the size and the parts list. Hide the parts you do not need.</li><li>For smoother curves, set “Curve smoothness” to Fine or Very fine. The file gets larger.</li><li>Leave “Convert to” on STL, or choose 3MF to keep parts separate in one file.</li><li>Click “Convert and download”. For assemblies, choose “One file per part” to get a ZIP of STLs.</li></ol>
     <ul class="tl__notes"><li>The first STEP or IGES file downloads a browser CAD reader (about 7 MB) once.</li><li>Assemblies are split into bodies you can show, hide and download separately.</li><li>Curved surfaces are turned into fine triangles; design history and colours are not kept.</li><li>SolidWorks (SLDPRT) and Fusion 360 (F3D) originals do not open, so export STEP from the program.</li></ul>
   </div>
 </section>
@@ -85,11 +85,18 @@
     <p class="tl__small">For other formats, see <a href="/en/3d-converter/#all">all converters</a>.</p>
   </div>
 </section>
+<section class="sec" id="measure">
+  <div class="wrap">
+    <h2 class="h2">Measure and section a STEP file before converting</h2>
+    <dl class="spec" style="margin-top:20px"><div><dt>Distance</dt><dd>Click two points to get the straight distance and the X, Y and Z lengths in mm</dd></div><div><dt>Hole diameter</dt><dd>Click three points spread around the edge of a hole to get its diameter and radius</dd></div><div><dt>Section view</dt><dd>Cut the model along X, Y or Z to see wall thickness and hollow areas. Move the cut with the slider</dd></div><div><dt>Clicking accurately</dt><dd>Clicks near a corner or hole edge snap to the nearest vertex. Zoom in with the + button for small details</dd></div></dl>
+    <p class="note" style="margin-top:16px">This measures the shape stored in the file. A printed part differs slightly depending on material and printer, so leave clearance between parts that fit together.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
-      <details open><summary><span class="l">Q1</span>Does converting STEP to STL lose accuracy?</summary><div class="acc__body"><p>The exact curved surfaces are replaced by flat triangles. The converter splits curves finely enough for printing, but measure or modify the design in the original STEP, not in the STL.</p></div></details>
+      <details open><summary><span class="l">Q1</span>Does converting STEP to STL lose accuracy?</summary><div class="acc__body"><p>The exact curved surfaces are replaced by flat triangles. The standard setting splits curves finely enough for printing, and “Curve smoothness” has four levels. A 20 mm cylinder, for example, becomes 288 triangles at Standard and 820 at Very fine. Even so, measure or modify the design in the original STEP, not in the STL.</p></div></details>
       <details><summary><span class="l">Q2</span>Is STP the same as STEP?</summary><div class="acc__body"><p>Yes. It is one format with two extensions, .stp and .step, and both open on this page.</p></div></details>
       <details><summary><span class="l">Q3</span>Can I turn the STL back into STEP?</summary><div class="acc__body"><p>This tool does not export STEP. Rebuilding curved surfaces from triangles is reverse engineering, so the original design does not come back on its own. Keep your STEP file.</p></div></details>
       <details><summary><span class="l">Q4</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>

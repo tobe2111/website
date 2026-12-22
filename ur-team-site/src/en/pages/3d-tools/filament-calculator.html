@@ -1,8 +1,8 @@
-<!-- {"title": "Filament Calculator · Weight to Length (How Many m in 1 kg PLA?)", "name": "Filament calculator", "description": "Free filament weight calculator: convert PLA, PETG, ABS, ASA, TPU and nylon weight to length and back for 1.75 and 2.85 mm, and see how much is left on a spool.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["filament length calculator", "filament weight calculator", "how many meters in 1kg pla", "filament left on spool"]} -->
-<section class="tl-top">
+<!-- {"title": "Filament Calculator: 3D Print Cost, Weight to Length (1 kg PLA)", "name": "Filament calculator", "description": "Free filament calculator: 3D print cost with electricity, PLA, PETG and ABS weight to length (1 kg PLA is about 335 m), and filament left on a spool.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["filament calculator", "3d print cost calculator", "filament cost calculator", "filament length calculator", "filament weight calculator", "how many meters in 1kg pla", "filament left on spool"]} -->
+<section class="tl-top" id="top">
   <div class="wrap">
-    <h1 class="h1">Filament length · weight calculator</h1>
-    <p class="lead">Convert filament weight to length and back, and find how much is left on a spool. The result pops up.</p>
+    <h1 class="h1">Filament calculator: length, weight and cost</h1>
+    <p class="lead">This free filament calculator converts weight to length and back, finds how much is left on a spool, and works as a 3D print cost calculator with filament, electricity and waste.</p>
   </div>
 </section>
 <section class="tl" data-fcalc>
@@ -10,8 +10,13 @@
     <form class="tl__form tl__fc" data-fc>
       <div class="tl__two"><label>Material<select name="mat"><option value="1.24">PLA (1.24 g/cm³)</option><option value="1.27">PETG (1.27 g/cm³)</option><option value="1.04">ABS (1.04 g/cm³)</option><option value="1.07">ASA (1.07 g/cm³)</option><option value="1.21">TPU (1.21 g/cm³)</option><option value="1.20">PC (1.20 g/cm³)</option><option value="1.14">Nylon PA (1.14 g/cm³)</option></select></label>
       <label>Diameter<select name="dia"><option value="1.75">1.75 mm</option><option value="2.85">2.85 mm</option></select></label></div>
-      <label>Calculate<select name="mode"><option value="g2m">Weight → length</option><option value="m2g">Length → weight</option><option value="left">Filament left on a spool</option></select></label>
-      <div class="tl__two"><label data-f="g2m left"><span data-f-label>Weight (g)</span><input name="a" type="number" min="0" step="any" value="1000" inputmode="decimal"></label><label data-f="left">Empty spool (g)<input name="b" type="number" min="0" step="any" value="250" inputmode="decimal"></label></div>
+      <label>Calculate<select name="mode"><option value="g2m">Weight → length</option><option value="m2g">Length → weight</option><option value="left">Filament left on a spool</option><option value="cost">3D print cost</option></select></label>
+      <div class="tl__two"><label data-f="g2m left cost"><span data-f-label>Weight (g)</span><input name="a" type="number" min="0" step="any" value="1000" inputmode="decimal"></label><label data-f="left">Empty spool (g)<input name="b" type="number" min="0" step="any" value="250" inputmode="decimal"></label></div>
+      <div class="tl__two"><label data-f="cost">Spool price<input name="price" type="number" min="0" step="any" value="20" inputmode="decimal"></label><label data-f="cost">Spool size (g)<input name="size" type="number" min="0" step="any" value="1000" inputmode="decimal"></label></div>
+      <div class="tl__two"><label data-f="cost">Print time (hours)<input name="hours" type="number" min="0" step="any" value="4" inputmode="decimal"></label><label data-f="cost">Printer power (W)<input name="watt" type="number" min="0" step="any" value="100" inputmode="decimal"></label></div>
+      <div class="tl__two"><label data-f="cost">Electricity price per kWh<input name="kwh" type="number" min="0" step="any" value="0.17" inputmode="decimal"></label><label data-f="cost">Failed prints and waste (%)<input name="waste" type="number" min="0" step="any" value="10" inputmode="decimal"></label></div>
+      <label data-f="cost">Currency<select name="cur"><option>$</option><option>€</option><option>£</option><option>₩</option></select></label>
+      <p class="tl__small" data-f="cost">The numbers filled in are examples. Replace the spool price, power and electricity price with your own.</p>
       <button class="btn btn--blue">Calculate</button>
     </form>
     <dialog class="tl__pop" data-result aria-labelledby="tl-res-h">
@@ -55,6 +60,24 @@
     <ol class="tl__steps"><li>Weigh the whole spool on a kitchen scale.</li><li>Subtract the weight of the empty spool. Plastic spools are usually 200–280 g, cardboard 130–180 g.</li><li>Choose “Filament left on a spool” above and enter both numbers to get the remaining weight and length.</li></ol>
   </div>
 </section>
+<section class="sec" id="cost">
+  <div class="wrap">
+    <h2 class="h2">How much does filament cost per print?</h2>
+    <p class="lead">Filament cost = print weight (g) × spool price ÷ spool weight (g). With a $20 spool of 1 kg, a 50 g print uses $1.00 of filament. Add electricity (watts ÷ 1,000 × hours × price per kWh) and some waste, and the same print takes about $1.17.</p>
+    <h3 class="tl__h3">Filament cost by print weight</h3>
+    <div class="tl__fmt"><table><thead><tr><th scope="col">Print weight</th><th scope="col">$15 per kg</th><th scope="col">$20 per kg</th><th scope="col">$25 per kg</th><th scope="col">$30 per kg</th></tr></thead><tbody>
+<tr><th scope="row">10 g</th><td>$0.15</td><td>$0.20</td><td>$0.25</td><td>$0.30</td></tr>
+<tr><th scope="row">25 g</th><td>$0.38</td><td>$0.50</td><td>$0.62</td><td>$0.75</td></tr>
+<tr><th scope="row">50 g</th><td>$0.75</td><td>$1.00</td><td>$1.25</td><td>$1.50</td></tr>
+<tr><th scope="row">100 g</th><td>$1.50</td><td>$2.00</td><td>$2.50</td><td>$3.00</td></tr>
+<tr><th scope="row">250 g</th><td>$3.75</td><td>$5.00</td><td>$6.25</td><td>$7.50</td></tr>
+<tr><th scope="row">500 g</th><td>$7.50</td><td>$10.00</td><td>$12.50</td><td>$15.00</td></tr>
+</tbody></table></div>
+    <h3 class="tl__h3">Worked example</h3>
+    <ul class="tl__notes"><li>Filament: 50 g × $20 ÷ 1,000 g = $1.00</li><li>Failed prints and waste at 10%: $0.10</li><li>Electricity: 100 W ÷ 1,000 × 4 hours × $0.17 = $0.07</li><li>Total: about $1.17. Printer wear, sanding and your own time are not included.</li></ul>
+    <p class="note" style="margin-top:16px"><a href="#top" data-fc-cost>Calculate with your own numbers</a>. No weight yet? Put your file in the <a href="/en/3d-tools/print-weight/">3D print weight calculator</a>. To have it printed for you, see <a href="/en/3d-printing/price/">3D printing prices</a>.</p>
+  </div>
+</section>
 <section class="sec sec--soft" id="faq">
   <div class="wrap faq">
     <div class="head"><h2 class="h2">FAQ</h2></div>
@@ -66,6 +89,8 @@
       <details><summary><span class="l">Q5</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Upload a file to see prices by material.</p></div></details>
       <details><summary><span class="l">Q6</span>How many prints can I get from 1 kg of PLA?</summary><div class="acc__body"><p>It depends on the model. If you have the 3D file, put it in the 3D print weight calculator to get the weight of one print, then divide 1,000 g by that weight.</p></div></details>
       <details><summary><span class="l">Q7</span>What is the difference between 1.75 mm and 2.85 mm filament?</summary><div class="acc__body"><p>It is the filament diameter. Most printers (Bambu Lab, Creality, Prusa and others) use 1.75 mm; some, such as Ultimaker, use 2.85 mm. Use only the diameter your printer takes.</p></div></details>
+      <details><summary><span class="l">Q8</span>How do I calculate the cost of a 3D print?</summary><div class="acc__body"><p>Multiply the print weight in grams by the spool price and divide by the spool weight, then add electricity and an allowance for failed prints. A 50 g print from a $20, 1 kg spool uses $1.00 of filament. Choose “3D print cost” in the calculator to use your own numbers.</p></div></details>
+      <details><summary><span class="l">Q9</span>How much electricity does a 3D printer use?</summary><div class="acc__body"><p>It depends on the printer, bed temperature and print time. Watts ÷ 1,000 × hours gives the kWh, so a printer averaging 100 W for 4 hours uses 0.4 kWh. A plug-in power meter gives the real average for yours.</p></div></details>
     </div>
   </div>
 </section>

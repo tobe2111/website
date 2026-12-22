@@ -304,3 +304,4 @@
 .axsw__o.is-wait .axsw__dot { opacity: 1; }
 .ax .paybar { --pb-bg: #141210; }
 .ax .toast a { color: #17140f; }
+@media (min-width: 901px) { .ax .paybar__in { max-width: 1208px; } }
