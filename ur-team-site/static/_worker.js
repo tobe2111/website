@@ -1533,6 +1533,7 @@ async function leadIn(req, env) {
     if (String(lead.phone || "").replace(/\D/g, "").length < 8 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email || "")) return new Response(null, { status: 400 });
   }
   if (lead.funnel === "shop-notify") { // 출시 · 재입고 알림: 이메일이나 휴대폰 하나는 있어야 하고, 개인정보 동의를 받아야 한다
+    for (const k of ["name", "country", "addr1", "addr2", "city", "state", "zip"]) delete lead[k]; // 2026-12-23 사장님: 연락처 한 가지만 모은다 (예전 화면이 보내도 저장하지 않음)
     if (lead.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email)) delete lead.email;
     if (lead.phone && lead.phone.replace(/\D/g, "").length < 8) delete lead.phone;
     if (!lead.email && !lead.phone) return new Response(null, { status: 400 });

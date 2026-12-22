@@ -150,3 +150,4 @@
   .ax .axpd__desc { margin-top: 24px; }
 }
 .axf #spec, .axf #plate { scroll-margin-top: 190px; }
+.ax .nt__open[hidden] { display: none; }

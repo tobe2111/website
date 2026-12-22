@@ -978,7 +978,7 @@ body.drawer-open{overflow:hidden}
     <div id="snsRows"></div>
   </div>
   <div class="card" id="nlCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">알림 신청한 손님</h2><span class="row" style="gap:6px"><select id="nlF" aria-label="보기"><option value="wait">아직 안 보낸 분</option><option value="all">모두</option></select><button class="btn sm" type="button" id="nlCsv">CSV 내려받기</button></span></div>
-    <p class="muted" style="margin:6px 0 10px">상품 페이지의 '출시 알림 받기', '재입고 알림 받기'로 신청한 분이에요. 해외 손님도 이메일, 해외 번호, 주소로 신청할 수 있어요. 모두 신청서에서 개인정보 수집 동의를 했어요. 판매를 켜거나 재고를 채우면 저절로 한 번 알려 드려요(한국 휴대폰은 문자, 그 밖에는 메일. 메일은 RESEND_API_KEY, MAIL_FROM 이 있어야 가요). 알림 말고 다른 광고에는 쓰지 않아요.</p>
+    <p class="muted" style="margin:6px 0 10px">상품 페이지의 '출시 알림 받기', '재입고 알림 받기'로 신청한 분이에요. 신청서는 이메일 또는 휴대폰 번호 한 칸이에요(이름, 나라, 주소는 받지 않아요). 모두 신청서에서 개인정보 수집 동의를 했어요. 판매를 켜거나 재고를 채우면 저절로 한 번 알려 드려요(한국 휴대폰은 문자, 그 밖에는 메일. 메일은 RESEND_API_KEY, MAIL_FROM 이 있어야 가요). 알림 말고 다른 광고에는 쓰지 않아요.</p>
     <div style="overflow:auto;max-height:360px"><table class="tbl"><thead><tr><th>신청한 날</th><th>상품</th><th>종류</th><th>이름</th><th>연락처</th><th>나라, 주소</th><th>보냄</th></tr></thead><tbody id="nlRows"></tbody></table></div></div>
   <div class="card" id="cuCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">단골 손님</h2>
     <div class="row"><label class="chk"><input type="checkbox" id="cuTwo" checked> 두 번 이상 산 손님만</label><button class="btn sm" type="button" id="cuCopy">소식 받기 동의한 번호 복사</button></div></div>

@@ -87,8 +87,8 @@
   // 출시 알림 칸은 제목과 단추만 보이게 접어 둔다. 단추나 '출시 알림 받기' 링크를 누르면 펼쳐진다
   var folds = $$("form.nt").map(function (f) {
     var top = $(".nt__top", f), b = d.createElement("button"); if (!top) return null;
-    b.type = "button"; b.className = "btn btn--main nt__open"; b.textContent = "알림 신청하기"; top.insertAdjacentElement("afterend", b); f.classList.add("nt--fold");
-    var open = function (foc) { f.classList.remove("nt--fold"); b.hidden = true; if (foc) { var i = $("input[name=email]", f); if (i) i.focus({ preventScroll: true }); } };
+    b.type = "button"; b.className = "btn btn--main nt__open"; b.setAttribute("data-nko", "알림 신청하기"); b.setAttribute("data-nen", "Sign up"); b.textContent = f.getAttribute("lang") === "en" ? "Sign up" : "알림 신청하기"; top.insertAdjacentElement("afterend", b); f.classList.add("nt--fold");
+    var open = function (foc) { f.classList.remove("nt--fold"); b.hidden = true; if (foc) { var i = $("input[name=contact]", f); if (i) i.focus({ preventScroll: true }); } };
     b.addEventListener("click", function () { open(true); }); return { f: f, open: open };
   }).filter(Boolean);
   function openFold() { folds.forEach(function (x) { if (!x.f.closest("[hidden]")) x.open(false); }); }
