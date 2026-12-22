@@ -4035,8 +4035,9 @@ async function cronWatch(env, res, now = Date.now()) {
 }
 const JLC_GO = 32; // JLC 진행 단계 번호: 32 = Delivery(출발)
 // 모아 주문: JLC 는 만들고(2~3일) 한국까지 오는 데(5~8일) 약 9일 → 결제 후 '늦음 기준(쇼핑몰 설정 late 기본 14일, 아득은 lateA 기본 21일)' − 9일 안에 주문해야 약속을 지킨다
+// 아득 늦어짐 알림은 21일이지만 주문 마감은 결제 뒤 5일을 넘기지 않는다: JLC 주문부터 도착까지 영업일 9~16일이라 더 기다리면 2~3주 약속을 넘긴다.
 const JLC_LEAD_DAYS = 9;
-const jlcDue = (o, cfg) => (o.paidAt || o.at) + Math.max(1, (lateOf(cfg, o) || (hasAdeuk(o.items) ? 21 : 14)) - JLC_LEAD_DAYS) * 864e5;
+const jlcDue = (o, cfg) => (o.paidAt || o.at) + Math.max(1, Math.min(14, lateOf(cfg, o) || 14) - JLC_LEAD_DAYS) * 864e5;
 async function jlcBatchSave(kv, wait) { // 기다리는 아득 키트들: 1세트씩 vs 5세트 모아 주문의 세트당 원가 차이 중 가장 큰 값(원)
   const kc = await kv.get("shop:kitcost", "json"); if (!kc || !kc.rows) return 0; let m = 0;
   for (const o of wait) for (const it of shopFlat(o.items)) { const k = kitKey(it.sku), r = k && kc.rows[k]; if (r && r.cost["1"] && r.cost["5"]) m = Math.max(m, r.cost["1"] - r.cost["5"]); }

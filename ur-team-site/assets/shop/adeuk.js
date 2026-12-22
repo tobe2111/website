@@ -350,7 +350,7 @@
       P = { v: vao(new Float32Array(pos), new Float32Array(nrm), new Float32Array(lab)), count: pos.length / 3 };
     }
     // 카메라
-    var yaw = 1.2, pitch = 0.32, dist = 0, zoom = 1, drag = null, pts = {}, pinch = 0, idle = 0, seen = false, raf = 0, last = 0;
+    var yaw = +box.getAttribute("data-yaw") || 1.2, pitch = 0.32, dist = 0, zoom = 1, drag = null, pts = {}, pinch = 0, idle = 0, seen = false, raf = 0, last = 0;
     var col = [0.93, 0.92, 0.9], want = col.slice(), alpha = 1, alphaW = 1, fossil = 0;
     function hex(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16) / 255; }); }
     function kOf() { // 목표 배율: 키트 크기, 또는 실제 동물 크기
