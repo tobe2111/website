@@ -49,7 +49,6 @@
     if (note) note.hidden = !(pv && cur && cur.hasAttribute("data-cbase"));
     if (c.photo && im) im.src = c.photo;
     if (viewer) viewer.color(c.k, c.hex);
-    bar();
   }
   window.urAdeukPaint = paint; // shop.js 의 받침판 고르기가 부른다
   if (sw) $$("input", sw).forEach(function (r) { r.addEventListener("change", function () { paint(true); }); });
@@ -75,19 +74,6 @@
   if (window.urShopData) ready(); else d.addEventListener("urshop:ready", ready);
 
   // ── 모바일: 구매 상자가 화면 밖이면 아래에 막대 ──
-  var axbar = $("[data-axbar]"), buy = $("#buy");
-  function bar() {
-    if (!axbar) return; var bx = visBox(), p = $("[data-axbar-p]", axbar), a = bx && $("[data-amt]", bx);
-    p.textContent = a && a.textContent ? a.textContent : "";
-  }
-  // 판매 전 상품: '구매하기' 대신 '출시 알림 받기' (누르면 같은 상자의 알림 칸으로 간다)
-  document.addEventListener("urshop:ready", function () {
-    var bx = visBox(); if (!bx || bx.classList.contains("bx--on")) return;
-    $$(".axs__buy, [data-axbar] .axbtn").forEach(function (a) { a.textContent = "출시 알림 받기"; });
-  });
-  if (axbar && buy && "IntersectionObserver" in window) {
-    new IntersectionObserver(function (es) { var e = es[0]; axbar.hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe(buy);
-  }
   // '바꾸기': 큰 사진과 색 고르는 칸이 함께 보이는 곳으로
   $$("[data-tosw]").forEach(function (b) {
     b.addEventListener("click", function () {

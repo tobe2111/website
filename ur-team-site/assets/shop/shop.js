@@ -168,6 +168,36 @@
     $("[data-now]", bx).onclick = function () { add(true); };
   }
 
+  // ── 아래 고정 단추 줄: 상품 페이지에서 늘 보인다. 보이는 구매 상자의 단추를 대신 누른다 ──
+  (function payBar() {
+    var buy = $("#buy"); if (!buy || !$("[data-buy]", buy)) return;
+    var el = document.createElement("div"); el.className = "paybar"; el.setAttribute("role", "region"); el.setAttribute("aria-label", "구매");
+    el.innerHTML = '<div class="paybar__in"><p class="paybar__t"><small></small><b></b></p><div class="paybar__b"><button type="button" class="btn btn--ghost" data-pb="add" hidden>장바구니 담기</button><button type="button" class="btn btn--main" data-pb="now">출시 알림 받기</button></div></div>';
+    document.body.appendChild(el); document.body.classList.add("has-paybar");
+    var A = $("[data-pb=add]", el), N = $("[data-pb=now]", el), sm = $("small", el), pr = $("b", el), wait = 0;
+    function box() { return $$("[data-buy]", buy).filter(function (b) { return !b.closest("[hidden]"); })[0]; }
+    function put(e, v) { if (e.textContent !== v) e.textContent = v; }
+    function sync() {
+      wait = 0; var bx = box(); if (!bx) return;
+      var on = bx.classList.contains("bx--on"), sold = on && $(".bx__btns", bx).hidden, sale = on && !sold, no = sale && $("[data-now]", bx).disabled, opt = $("[data-opt]", bx), pre = $(".bx__pre b", bx), ck = $("[data-pickn]", buy);
+      A.hidden = !sale; A.disabled = N.disabled = !!no;
+      put(N, sale ? (no ? "준비 중인 색이에요" : "바로 구매") : sold ? "재입고 알림 받기" : "출시 알림 받기");
+      put(pr, on ? $("[data-amt]", bx).textContent : pre ? pre.textContent : "");
+      put(sm, sold ? "지금은 품절이에요" : sale ? (ck ? ck.textContent : opt ? opt.value : $("h1", buy).textContent) : "출시 예정");
+      el.setAttribute("data-on", sale ? "1" : "0");
+    }
+    function later() { if (!wait) wait = requestAnimationFrame(sync); }
+    function go(k) {
+      var bx = box(); if (!bx) return;
+      if (el.getAttribute("data-on") === "1") return $("[data-" + k + "]", bx).click();
+      var f = $("[data-notify]", bx) || bx, o = $(".nt__open", f); if (o && o.offsetParent) o.click();
+      f.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
+    A.onclick = function () { go("add"); }; N.onclick = function () { go("now"); };
+    new MutationObserver(later).observe(buy, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class", "disabled"] });
+    buy.addEventListener("change", later); sync();
+  })();
+
   // ── 아득 크기 고르기 (기본 · 140% 큰 판이 한 페이지에) ──
   $$(".sz").forEach(function (sz) {
     var bs = $$("[data-sz]", sz);
@@ -279,10 +309,11 @@
   }
   // 이름 새긴 키트가 담겼을 때만 따로 동의받는다. 미리 체크하지 않고, '모두 동의'와 저장해 둔 주문서에도 넣지 않는다
   function enBoxes(c) { var b = $("[data-enbox]"); if (!b) return; var on = c.some(function (i) { return i.en && !i.np; }), x = $("input", b); b.hidden = !on; x.required = on; if (!on) x.checked = false; }
+  function barTot(en) { var t = $("[data-sum] .tot span:last-child"), b = $("[data-bartot]"), l = $("[data-bartl]"); if (b && t) b.textContent = t.textContent; if (l) l.textContent = en ? "Total" : "결제 금액"; }
   function drawCart(d, L) {
     var c = cart(), form = $("[data-checkout]"), sub = 0, ok = true;
     c = c.filter(function (i) { return L[i.sku] || (d.sets || {})[i.sku]; }); saveCart(c);
-    if (!c.length) { cartEl.innerHTML = '<li class="empty">장바구니가 비어 있어요. <a href="' + B + '/adeuk/">아득</a>, <a href="' + B + '/ondeung/">온등</a> 둘러보기</li>'; form.hidden = true; return; }
+    if (!c.length) { cartEl.innerHTML = '<li class="empty">장바구니가 비어 있어요. <a href="' + B + '/adeuk/">아득</a>, <a href="' + B + '/ondeung/">온등</a> 둘러보기</li>'; form.hidden = true; document.body.classList.remove("has-paybar"); return; }
     cartEl.innerHTML = c.map(function (i, k) {
       var l = L[i.sku], S = (d.sets || {})[i.sku], x = d.p[i.sku], st = S && setState(d, S, i.q);
       var cc0 = S ? { ok: true, fee: 0 } : colOf(d, l.b, i.o, i.sku);
@@ -299,7 +330,7 @@
     $$("[data-rm]", cartEl).forEach(function (b) { b.onclick = function () { var cc = cart(); cc.splice(+b.getAttribute("data-rm"), 1); saveCart(cc); drawCart(d, L); }; });
     var IX = intlUI(d), ship = IX.on ? IX.ship || 0 : shipOf(d.cfg || {}, sub), BD = (d.cfg || {}).bundle || {}, qty = c.reduce(function (t, i) { return t + i.q; }, 0);
     var bdisc = ok && BD.n > 1 && BD.pct > 0 && qty >= BD.n ? Math.floor((sub * BD.pct) / 1000) * 10 : 0, cdisc = Math.min(sub - bdisc, cpnOf(sub));
-    form.hidden = false; SUB = sub; setTimeout(function () { var aa = $("[data-allagree]", form); if (aa) { var A = ["mkt", "mtoAgree", "mtoAgree2", "agree"].map(function (k) { return form[k]; }).filter(function (x) { return x && !x.closest("[hidden]"); }); aa.checked = A.length > 0 && A.every(function (x) { return x.checked; }); } }, 0); // 모두 동의 칸 맞추기
+    form.hidden = false; document.body.classList.add("has-paybar"); SUB = sub; setTimeout(function () { var aa = $("[data-allagree]", form); if (aa) { var A = ["mkt", "mtoAgree", "mtoAgree2", "agree"].map(function (k) { return form[k]; }).filter(function (x) { return x && !x.closest("[hidden]"); }); aa.checked = A.length > 0 && A.every(function (x) { return x.checked; }); } }, 0); // 모두 동의 칸 맞추기
     var lead = $("[data-cartlead]"); if (lead) { var ad = c.some(function (i) { var l = L[i.sku], S = (d.sets || {})[i.sku]; return (l && l.b === "adeuk") || (S && S.b === "adeuk"); }); lead.hidden = !ad; lead.textContent = nd(((d.cfg || {}).days || {}).adeuk || "주문 제작, 결제 후 약 2~3주 뒤 도착해요."); }
     mtoBoxes(c, d, L); enBoxes(c);
     if (IX.on && lead) { lead.hidden = true; }
@@ -309,7 +340,7 @@
       $("[data-sum]").innerHTML = "<div><span>Items</span><span>" + krw(sub) + "</span></div>" + (bdisc ? "<div><span>Bundle discount</span><span>−" + krw(bdisc) + "</span></div>" : "") + (cdisc ? "<div><span>Coupon (" + esc(CPN.code) + ")</span><span>−" + krw(cdisc) + "</span></div>" : "") +
         "<div><span>International shipping</span><span>" + (IX.cc ? krw(ship) : "Choose a country") + "</span></div>" + '<div class="tot"><span>Total</span><span>' + krw(it) + "</span></div>" +
         (ud ? '<div class="muted"><span>' + (IX.pm === "PAYPAL" ? "You pay by PayPal" : "About") + "</span><span>US$" + ud.toFixed(2) + "</span></div>" : "");
-      tw(d, 0, true); $("[data-pay]").disabled = !ok || !d.pay || !IX.cc; $("[data-pay]").textContent = "Pay now";
+      barTot(true); tw(d, 0, true); $("[data-pay]").disabled = !ok || !d.pay || !IX.cc; $("[data-pay]").textContent = "Pay now";
       $(".co__msg").textContent = !d.pay ? "Checkout is not available right now. Please try again later." : !ok ? "Please remove items that are not available." : new URLSearchParams(location.search).get("fail") ? "Payment was not completed. Please try again." : "";
       return; }
     $("[data-pay]").textContent = "결제하기";
@@ -318,7 +349,7 @@
       (cdisc ? '<div><span>쿠폰 할인 (' + esc(CPN.code) + ")</span><span>−" + won(cdisc) + "</span></div>" : "") +
       "<div><span>배송비</span><span>" + (ship ? won(ship) : "무료") + "</span></div>" + (wrap ? "<div><span>선물 포장</span><span>" + won(wrap) + "</span></div>" : "") +
       '<div class="tot"><span>결제 금액</span><span>' + won(sub - bdisc - cdisc + ship + wrap) + "</span></div>";
-    $("[data-pay]").disabled = !ok || !d.pay; tw(d, sub - bdisc - cdisc + ship + wrap);
+    barTot(false); $("[data-pay]").disabled = !ok || !d.pay; tw(d, sub - bdisc - cdisc + ship + wrap);
     $(".co__msg").textContent = !d.pay ? "결제 준비 중이에요. 잠시 뒤 다시 와 주세요." : ok ? (new URLSearchParams(location.search).get("fail") ? "결제가 끝나지 않았어요. 다시 시도해 주세요." : "") : "살 수 없는 상품을 빼고 주문해 주세요.";
   }
   var CPN = null, SUB = 0, DC = null;
@@ -422,7 +453,7 @@
     co.addEventListener("submit", function (e) {
       e.preventDefault();
       var m = $(".co__msg"), btn = $("[data-pay]"), f = co, intl = !!(f.isIntl && f.isIntl.checked && !$("[data-intlbox]").hidden), ipm = intl && f.ipm.value === "PAYPAL" ? "PAYPAL" : "CARD";
-      if (!intl && (!f.zip.value || !f.addr1.value)) { m.textContent = "주소 찾기로 주소를 넣어 주세요."; return; }
+      if (!intl && (!f.zip.value || !f.addr1.value)) { m.textContent = "주소 찾기로 주소를 넣어 주세요."; var ka = $("[data-kraddr]"); if (ka) ka.scrollIntoView({ block: "center" }); return; }
       if (intl && !f.icountry.value) { m.textContent = "Please choose your country."; return; }
       btn.disabled = true; m.textContent = intl ? "Preparing your order…" : "주문서를 만드는 중…";
       fetch("/api/shop/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
