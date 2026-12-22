@@ -1,5 +1,5 @@
-<!-- {"title": "STL 파일이란, 3D프린팅 표준 형식이 담는 것과 담지 못하는 것", "date": "2025-01-14", "category": "3D프린팅", "summary": "STL 파일은 물체의 겉면을 작은 삼각형으로 나눠 저장한 3D프린팅 표준 형식입니다. 단위 · 색 · 재료 정보가 없어 실수가 생깁니다. STL이 담는 것과 못 담는 것, 보내기 전 확인할 점을 정리했습니다.", "cover": "/assets/img/blog/stl-file-format-basics-cover.webp"} -->
-<p>STL 파일은 물체의 겉면을 수많은 작은 삼각형으로 나눠 그 꼭짓점 좌표만 적어 둔 3D 파일입니다. 거의 모든 3D프린터 프로그램이 읽을 수 있어 출력용 표준처럼 쓰입니다. 대신 단위, 색, 재료, 부품 이름 같은 정보는 담지 않아서, 보내기 전에 이 빈자리를 따로 알려 주는 것이 중요합니다.</p>
+<!-- {"title": "STL 파일이란, 3D프린팅 표준 형식이 담는 것과 담지 못하는 것", "seoTitle": "STL 파일이란? 여는 법 · 만드는 법 · 수정하는 법", "date": "2025-01-14", "updated": "2026-12-23", "category": "3D프린팅", "summary": "STL 파일은 물체의 겉면을 작은 삼각형으로 나눠 저장한 3D프린팅 표준 형식입니다. 단위 · 색 · 재료 정보가 없어 실수가 생깁니다. STL 파일 열기 · 만들기 · 변환 · 수정하는 법과 보내기 전 확인할 점을 정리했습니다.", "cover": "/assets/img/blog/stl-file-format-basics-cover.webp"} -->
+<p><strong>STL 파일이란 무엇인가요?</strong> STL 파일은 물체의 겉면을 수많은 작은 삼각형으로 나눠 그 꼭짓점 좌표만 적어 둔 3D 파일입니다. 거의 모든 3D프린터 프로그램이 읽을 수 있어 출력용 표준처럼 쓰입니다. 대신 단위, 색, 재료, 부품 이름 같은 정보는 담지 않아서, 보내기 전에 이 빈자리를 따로 알려 주는 것이 중요합니다.</p>
 <p><strong>핵심 요약</strong></p>
 <ul>
   <li>STL은 겉면의 모양만 삼각형으로 적은 파일입니다. 속이 꽉 찼는지 비었는지는 겉면이 닫혀 있어야 판단할 수 있습니다.</li>
@@ -10,10 +10,32 @@
 
 <h2>STL 파일은 어떤 정보를 담고 있나요?</h2>
 <p>STL 파일 안을 열어 보면 같은 구조가 반복됩니다. 삼각형 하나마다 꼭짓점 세 개의 좌표와, 그 삼각형이 바깥을 향하는 방향(법선)이 적혀 있습니다. 이 삼각형 수천 개, 많게는 수백만 개가 빈틈없이 이어져 물체의 겉껍질을 이룹니다.</p>
-<p>저장 방식은 두 가지입니다. 사람이 읽을 수 있는 글자로 적은 문자 STL과, 컴퓨터용 이진 데이터로 적은 이진 STL입니다. 담긴 형상은 같지만 일반적으로 이진 STL이 훨씬 작아서 출력용으로는 이진 STL을 주로 씁니다.</p>
+<p>저장 방식은 두 가지입니다. 사람이 읽을 수 있는 글자로 적은 문자 STL과, 컴퓨터용 이진 데이터로 적은 이진 STL입니다. 담긴 형상은 같지만 일반적으로 이진 STL이 훨씬 작아서 출력용으로는 이진 STL을 주로 씁니다. STL은 1987년 광조형 3D프린터용으로 처음 나왔고, 확장자는 .stl입니다.</p>
 <p>중요한 점은 STL이 겉면만 안다는 것입니다. 3D프린터 프로그램(슬라이서, 3D 모델을 층으로 잘라 출력 경로를 만드는 프로그램)은 이 겉껍질이 빈틈없이 닫혀 있어야 어디가 물체의 안쪽인지 판단할 수 있습니다. 껍질에 구멍이 하나만 있어도 안팎 구분이 흔들립니다.</p>
 
 <figure><img src="/assets/img/blog/stl-file-format-basics-fig1.webp" alt="STL 파일 구조 설명 그림. 둥근 컵 모양을 작은 삼각형 그물로 나눈 모습과, STL이 담는 정보(삼각형 꼭짓점 좌표, 면의 방향)와 담지 않는 정보(단위, 색, 재료, 부품 이름) 비교" width="1200" height="886" loading="lazy"><figcaption>STL은 삼각형 겉면만 담고, 단위 · 색 · 재료는 담지 않습니다</figcaption></figure>
+
+<h2>STL 파일로 하려는 일, 무엇을 쓰면 되나요?</h2>
+<table>
+  <thead><tr><th>하려는 일</th><th>방법</th><th>설치</th></tr></thead>
+  <tbody>
+    <tr><td>STL 파일 열기</td><td><a href="/3d-viewer/stl/">STL 뷰어</a>에 끌어 놓기. 순서는 <a href="/blog/2025-04-03-stl-file-viewer-online/">STL 파일 여는 법</a></td><td>필요 없음</td></tr>
+    <tr><td>크기 바꾸기</td><td>비율을 바꿔 다시 저장. <a href="/3d-tools/stl-resize/">STL 크기 조절 도구</a> (<a href="/blog/2026-10-01-stl-resize-scale-model/">쓰는 순서</a>)</td><td>필요 없음</td></tr>
+    <tr><td>구멍 난 곳 고치기</td><td>열린 모서리를 찾아 메우기. <a href="/3d-tools/stl-repair/">STL 자동 수리 도구</a> (<a href="/blog/2025-09-03-stl-repair-online/">쓰는 순서</a>)</td><td>필요 없음</td></tr>
+    <tr><td>다른 형식으로 바꾸기</td><td><a href="/3d-converter/">무료 3D 변환기</a>에서 3MF · OBJ · GLB로</td><td>필요 없음</td></tr>
+    <tr><td>모양 수정 · 편집</td><td>Blender 같은 메시 편집 프로그램. 치수를 바꾸려면 원본 설계 파일이 낫습니다</td><td>필요</td></tr>
+    <tr><td>무료 STL 파일 구하기</td><td><a href="/blog/2026-12-08-free-3d-model-sites-for-printing/">무료 3D 모델 사이트</a>에서 내려받기</td><td>필요 없음</td></tr>
+  </tbody>
+</table>
+
+<h2>STL 파일은 어떻게 만드나요?</h2>
+<ol>
+  <li><strong>3D 모델링 프로그램으로 모양을 만듭니다.</strong> 처음이라면 브라우저에서 쓰는 Tinkercad, 치수가 중요한 부품이면 Fusion · FreeCAD 같은 설계 프로그램이 맞습니다.</li>
+  <li><strong>내보내기(Export)에서 STL을 고릅니다.</strong> 단위는 mm, 저장 방식은 이진(Binary)으로 둡니다.</li>
+  <li><strong>곡면 해상도를 정합니다.</strong> 둥근 면이 각져 보이면 한 단계 더 곱게 내보냅니다.</li>
+  <li><strong>다시 열어 확인합니다.</strong> 뷰어에서 가로 · 세로 · 높이와 열린 모서리를 봅니다.</li>
+</ol>
+<p>이미 STEP이나 3MF 파일이 있다면 새로 만들 필요 없이 변환하면 됩니다. 사진이나 스케치만 있다면 <a href="/blog/2025-04-01-sketch-photo-to-3d-modeling/">3D 모델링부터</a> 거쳐야 합니다.</p>
 
 <h2>STL에 없는 정보는 무엇이고, 왜 문제가 되나요?</h2>
 <table>
@@ -53,6 +75,11 @@
 </ol>
 
 <p>다른 형식을 STL로 바꾸는 방법은 형식별로 정리해 두었습니다: <a href="/blog/2025-04-23-step-to-stl-conversion/">STEP → STL</a> · <a href="/blog/2026-12-20-3mf-to-stl-conversion/">3MF → STL</a> · <a href="/blog/2026-12-20-glb-obj-to-stl-conversion/">GLB · OBJ → STL</a>.</p>
+
+<h2>자주 묻는 질문</h2>
+<p><strong>STL 파일을 휴대폰에서 열 수 있나요?</strong><br>열 수 있습니다. 앱을 깔지 않아도 휴대폰 브라우저에서 <a href="/3d-viewer/stl/">STL 뷰어</a>를 열고 파일을 고르면 됩니다. 아주 큰 파일은 컴퓨터에서 여는 편이 빠릅니다.</p>
+<p><strong>STL과 STEP은 무엇이 다른가요?</strong><br>STL은 겉면을 삼각형으로 굳힌 출력용 파일이고, STEP은 곡면과 치수를 살려 둔 설계용 파일입니다. 출력만 할 때는 STL, 나중에 고칠 때는 STEP이 좋습니다.</p>
+<p><strong>STL 파일만 있으면 3D프린팅을 맡길 수 있나요?</strong><br>네. STL 파일과 원하는 크기(mm) · 수량 · 용도만 있으면 됩니다. 유어팀에서는 파일을 올리면 소재별 금액이 바로 나옵니다.</p>
 
 <h2>유어팀은 STL 파일로 무엇을 하나요?</h2>
 <p>유어팀은 STL · STEP · OBJ · 3MF · IGES 파일을 접수해 출력 가능 여부부터 검토합니다. 구멍 난 겉면, 너무 얇은 벽, 서포트가 필요한 곳을 짚어 드리고, 고칠 곳이 많으면 3D 모델링부터 맡아 출력까지 진행합니다. 견적은 크기 · 소재 · 수량에 따라 정해지고, 파일을 올리면 금액이 바로 나옵니다. 자세한 내용은 <a href="/3d-printing/">3D프린팅 제작</a> 페이지에서 보시고, 파일 검토가 필요하시면 <a href="/contact/">상담 신청</a>으로 남겨 주세요.</p>
