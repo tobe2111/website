@@ -506,3 +506,7 @@ dl.faq--doc { border: 0; padding: 0; margin: 8px 0 0; }
 .mto p { margin: 0 0 10px; font-size: 13px; line-height: 1.65; color: var(--ink); }
 [data-mtobox][hidden] { display: none; }
 .doc h3 { font-size: 16px; margin: 24px 0 8px; }
+
+/* 이름 새긴 키트 안내 (이름 적는 칸 바로 아래) */
+.bx__enr { margin: 0; padding: 12px 14px; border: 1px solid var(--line, rgba(128, 128, 128, .35)); border-radius: 10px; font-size: 13px; line-height: 1.65; color: var(--ink); }
+.mto[hidden] { display: none; }

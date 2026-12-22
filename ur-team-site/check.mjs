@@ -113,6 +113,12 @@ else {
     if (!a || !e) bad.push("shop/cart: 주문 제작 안내 동의 칸(mtoAgree, mtoAgree2)을 찾지 못함");
     else { for (const t of [un(a[1]) + " " + un(a[4]), un(a[2]) + " " + un(a[5]), un(e[1]), un(e[2])]) if (!W.includes('"' + t + '"')) bad.push(`주문 제작 안내 동의 문구가 _worker.js MTO_TX 와 다름: ${t.slice(0, 60)}`);
       if (!W.includes(`const MTO_V = "${a[3]}"`)) bad.push("주문 제작 안내 동의 판 번호가 _worker.js MTO_V 와 다름"); } }
+  // 이름 새긴 키트 안내: 주문서 · 상품 화면(shop.js) · 서버가 남기는 문구가 같은 글자여야 한다. 미리 체크 금지
+  if (existsSync(p)) { const h = readFileSync(p, "utf8"), n = h.match(/<p id="en-t" data-en="([^"]*)">([^<]*)<\/p><label[^>]*><input type="checkbox" name="enAgree" data-v="([^"]*)" aria-describedby="en-t"><span data-en="([^"]*)">([^<]*)<\/span>/);
+    if (!n) bad.push("shop/cart: 이름 새긴 키트 동의 칸(enAgree)을 찾지 못함");
+    else { if (!W.includes(`ko: "${un(n[2])} ${un(n[5])}"`) || !W.includes(`en: "${un(n[1])} ${un(n[4])}"`)) bad.push("이름 새긴 키트 동의 문구가 _worker.js EN_TX 와 다름");
+      if (!W.includes(`const EN_V = "${n[3]}"`)) bad.push("이름 새긴 키트 동의 판 번호가 _worker.js EN_V 와 다름");
+      if (!readFileSync(join(ROOT, "assets/shop/shop.js"), "utf8").includes(`EN_NOTE = "${un(n[2])}"`)) bad.push("이름 새긴 키트 안내가 shop.js EN_NOTE 와 다름"); } }
   const OLD = /약 2주|제작을 시작한 뒤|취소와 반품이 제한|왕복 10,000원/;
   for (const f of walk(join(DIST, "shop", "adeuk")).filter((x) => x.endsWith(".html"))) { const m = readFileSync(f, "utf8").match(OLD); if (m) bad.push(`${f.slice(DIST.length)}: 옛 배송 · 환불 문구가 남음 (${m[0]})`); }
   const g = join(DIST, "shop", "guide", "index.html"), ph = JSON.parse(readFileSync(join(ROOT, "site.json"), "utf8")).phone; if (existsSync(g) && !readFileSync(g, "utf8").includes(`고객센터 ${ph}이나`)) bad.push("shop/guide: 아득 환불 규정에 고객센터 번호가 없음"); }
