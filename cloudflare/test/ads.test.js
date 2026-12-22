@@ -1189,10 +1189,19 @@ test("아침 메일의 '자동 운영 켜기'로 와서 켠 고객만 따로 센
   await save("8811", "?from=mail", { auto_level: "full" });   // 이미 켜져 있던 고객이 바꾼 것은 다시 세지 않음
   assert.equal(await cnt(), before + 1);
   // 켠 순간 · 끈 순간에는 이제 무엇이 일어나는지 알려 준다
-  assert.match(msgs[0], /자동 운영을 켰습니다\. 다음 아침 분석부터/);
+  assert.match(msgs[0], /자동 운영을 켰습니다\. 다만 네이버 광고 키가 아직 없어/, "키가 없으면 '내일부터 합니다'라고 하지 않는다");
   assert.match(msgs[2], /저장했습니다/);   // 켜진 채로 방식만 바꾼 것
   await save("8811", "", { auto_level: "report" });
   assert.match(msgs[3], /자동 운영을 껐습니다/);
+  // 키가 있으면 언제 시작하고 처음엔 무엇만 하는지 · 전체 멈춤이면 멈춤이라고 · 고객에게 없는 되돌리기 단추를 약속하지 않음
+  await env.DB.prepare("UPDATE ads_clients SET naver_creds='v2.x' WHERE customer_id='8811'").run();
+  await save("8811", "", { auto_level: "basic" });
+  assert.match(msgs[4], /다음 아침 분석부터 시작하고, 처음 1주.*담당자에게/);
+  assert.doesNotMatch(msgs[4], /버튼 하나로/);
+  await save("8811", "", { auto_level: "report" });
+  await D.setSetting(env.DB, A.AUTOPILOT_PAUSE_KEY, "1");
+  try { await save("8811", "", { auto_level: "basic" }); assert.match(msgs[6], /잠시 멈춰 둔 상태/); }
+  finally { await D.setSetting(env.DB, A.AUTOPILOT_PAUSE_KEY, "0"); }
 });
 
 test("쿠팡 목표 광고수익률: 손익분기 × 부가세 ÷ 실제 매출 비율 × 여유 10%", () => {
@@ -1762,6 +1771,8 @@ test("투모로우 지켜보기 일찍 끝내기: 투모로우만 한 번 목록
   await D.run(db, "UPDATE ads_clients SET autopilot=1 WHERE customer_id IN ('79001','79002')");
   assert.equal(await earlyTomorrow(db), 1);
   assert.deepEqual(JSON.parse(await D.getSetting(db, A.WARM_EARLY_KEY)), ["79002"]);
+  const out = (await A.syncClients(db, [{ id: "79001", name: "다른업체" }])).clients;   // 메일을 만드는 아침 실행도 알게
+  assert.equal(out["79002"].autopilotWarmEarly, true); assert.equal(out["79001"].autopilotWarmEarly, false);
   assert.equal(await earlyTomorrow(db), 0);                                         // 한 번만
   // 지켜보기 중인 다른 업체는 새 문구를 쉬고, 투모로우는 그 단계를 지남
   await D.run(db, "UPDATE ads_clients SET autopilot_plus=1, margin_unknown=1, margin_confirmed=1, autopilot_on_at=? WHERE customer_id IN ('79001','79002')", A.kstToday ? A.kstToday() : new Date().toISOString().slice(0, 10));

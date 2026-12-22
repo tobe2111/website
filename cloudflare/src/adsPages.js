@@ -82,7 +82,7 @@ export async function adsLanding(ctx) {
   <section class="adl-strip"><div class="container adl-strip-row">
     <span><b>매일 아침 8시</b> 28일 성과 분석</span>
     <span><b>1시간마다</b> 광고비 급증 감시</span>
-    <span><b>버튼 하나로</b> 바꾼 것 되돌리기</span>
+    <span><b>말씀만 하시면</b> 바꾼 것 되돌리기</span>
   </div></section>
 
   <section class="section"><div class="container adl-w">
@@ -104,7 +104,7 @@ export async function adsLanding(ctx) {
       ${feat("M5 12l4 4 10-10", "키워드별 할 일", "올리기 · 유지 · 내리기 · 끄기를 실제 이익 기준으로. 데이터가 적은 것은 섣불리 판단하지 않습니다.")}
       ${feat("M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6", "AI 자동 운영 (선택)", "동의하시면 AI 가 입찰가 조정 · 엉뚱한 검색어 제외 · 진 광고 문구 끄기를 직접 합니다.")}
       ${feat("M12 8v4l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "1시간마다 감시", "평소의 3배 넘게 쓰는데 성과가 없는 키워드는 그날만 입찰가를 낮추고 다음 날 다시 판단합니다.")}
-      ${feat("M3 12a9 9 0 1 0 3-6.7M3 4v5h5", "바꾼 것은 모두 기록 · 되돌리기", "무엇을 왜 바꿨는지 남기고, 결과가 나쁘면 스스로 되돌립니다. 버튼 하나로 직접 되돌릴 수도 있습니다.")}
+      ${feat("M3 12a9 9 0 1 0 3-6.7M3 4v5h5", "바꾼 것은 모두 기록 · 되돌리기", "무엇을 왜 바꿨는지 남기고, 결과가 나쁘면 스스로 되돌립니다. 원하시면 담당자가 버튼 하나로 되돌려 드립니다.")}
     </div>
   </div></section>
 
@@ -509,7 +509,7 @@ export async function adsSetupPage(ctx) {
             ${field("하루 광고비 상한 (원 · 0이면 없음)", `<input type="number" name="max_daily_cost" min="0" step="1000" value="${esc(c.max_daily_cost || 0)}" inputmode="numeric" />`,
               "부가세 포함. 이 금액을 넘게 하는 조치(입찰가 · 예산 올림)는 자동으로 하지 않습니다")}</div></div>
         <div class="ads-setsec" id="mode"><h2 class="ads-h3">운영 방식</h2>
-          <p class="ads-field-h">사내에 마케터가 없으면 '기본 자동' 이상을 권합니다. 어느 쪽이든 위 광고비 한도 안에서만 움직이고, 모든 조치는 리포트에 남고 되돌릴 수 있습니다.
+          <p class="ads-field-h">사내에 마케터가 없으면 '기본 자동' 이상을 권합니다. 어느 쪽이든 위 광고비 한도 안에서만 움직이고, 모든 조치는 리포트에 남고, 되돌리고 싶으면 담당자에게 말씀하시면 됩니다.
             처음 1주(매출 추적이 없으면 2주)는 손해 나는 광고를 줄이는 일만 하고(광고비를 늘리는 조치는 그 뒤부터), 설날 · 추석 앞뒤와 업체명 키워드는 건드리지 않습니다.</p>
           ${[["report", "보고만 받기", "매일 리포트와 '지금 할 일'만 받고, 바꾸는 건 직접 합니다."],
             ["basic", "기본 자동", "입찰가 조정(키워드 · 쇼핑 상품마다 주 1회, ±30% 안) · 손해만 나는 키워드 끄기 · 제외 키워드 · 진 광고 문구 끄기를 매일 알아서 하고, 역효과가 나면 스스로 되돌립니다."],
@@ -579,6 +579,17 @@ const MAIL_AUTO_ON = "자동운영켬_아침메일";
 const mailAutoOnCount = (db) => D.first(db, "SELECT COUNT(*) AS n FROM audit_log WHERE action=? AND created_at >= datetime('now','-30 days')", MAIL_AUTO_ON)
   .then((r) => (r && r.n) || 0).catch(() => 0);
 
+// 고객이 자동 운영을 켠 순간의 안내. 켜도 바로 돌지 않는 경우(키 없음 · 관리 꺼짐 · 전체 멈춤)를 '내일부터 합니다'라고 하지 않게,
+// 실제로 도는 조건(ads.js autopilotRunInner)과 같은 것을 봄. 되돌리기 단추는 운영사에게만 있어 '담당자에게'라고 적음
+async function autoOnNote(ctx, c, hasKey = false) {
+  if (!A.isManaged(c)) return "자동 운영을 켰습니다. 다만 이 계정은 아직 AI 관리가 꺼져 있어 시작하지 않습니다. 담당자에게 말씀해 주세요.";
+  if (!hasKey && !c.naver_creds && !naverAdsReady(ctx.env))
+    return "자동 운영을 켰습니다. 다만 네이버 광고 키가 아직 없어 시작하지 못합니다. 설정 화면의 '네이버 광고 API 키' 칸을 채우면 그다음 아침부터 시작합니다.";
+  if ((await D.getSetting(ctx.db, A.AUTOPILOT_PAUSE_KEY)) === "1")
+    return "자동 운영을 켰습니다. 다만 지금은 운영사가 모든 고객의 자동 운영을 잠시 멈춰 둔 상태라, 다시 열리면 시작합니다.";
+  return "자동 운영을 켰습니다. 다음 아침 분석부터 시작하고, 처음 1주(매출 추적이 없으면 2주)는 손해 나는 광고를 줄이는 일만 합니다. 바꾼 것은 모두 리포트의 조치 기록에 남고, 되돌리고 싶으면 담당자에게 말씀하시면 됩니다.";
+}
+
 export async function adsSetupSave(ctx) {
   const c = await clientFromToken(ctx);
   if (!c) return notFoundResponse(ctx);
@@ -632,10 +643,10 @@ export async function adsSetupSave(ctx) {
     try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
   }
   // 키를 넣었으면 리포트 화면으로 보낸다: '만드는 중'이 거기 보이고, 다 되면 저절로 바뀐다
-  if (sealed) return back(`/ads/r/${c.token}`, "저장했습니다. 네이버 키가 맞는지 확인하고 잠가 두었습니다. 첫 리포트를 만들기 시작했습니다.");
+  if (sealed) return back(`/ads/r/${c.token}`, "저장했습니다. 네이버 키가 맞는지 확인하고 잠가 두었습니다. 첫 리포트를 만들기 시작했습니다." + (!op && autopilotV && !c.autopilot ? " " + (await autoOnNote(ctx, c, true)) : ""));
   // 자동 운영을 켜거나 끈 순간에는 '그래서 이제 무엇이 일어나나'를 말해 준다 (운영사 화면은 운영 방식을 안 바꿈)
   if (!op && autopilotV && !c.autopilot)
-    return back(to, "자동 운영을 켰습니다. 다음 아침 분석부터 정해 둔 광고비 한도 안에서 알아서 바꾸고, 바꾼 것은 아침 메일과 리포트에 모두 남습니다. 마음에 안 들면 리포트에서 버튼 하나로 되돌리거나 여기서 '보고만'으로 바꾸세요.");
+    return back(to, await autoOnNote(ctx, c));
   if (!op && !autopilotV && c.autopilot)
     return back(to, "자동 운영을 껐습니다. 이제 광고는 바꾸지 않고, 리포트와 아침 메일은 그대로 갑니다.");
   return back(to, "저장했습니다. 다음 리포트부터 반영됩니다.");
@@ -668,7 +679,7 @@ export async function adsClientMargin(ctx) {
   // 새 마진으로 이 고객만 다시 계산 (시험 = 메일은 운영사에게만 · 광고는 안 바꿈), 내일 아침까지 옛 마진 숫자가 남지 않게
   await A.requestRun(ctx.db, { mode: "test", only: c.customer_id, by: op ? (ctx.user && ctx.user.name) || "" : "고객(링크)" }).catch(() => {});
   try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
-  return json({ ok: true, margin, unknown, confirmed: !!confirmed, turnedOn: autoOn, autopilot: autoOn || !!c.autopilot, full: plusOn || !!c.autopilot_plus }, 200, NOSTORE);
+  return json({ ok: true, margin, unknown, confirmed: !!confirmed, turnedOn: autoOn, autoNote: autoOn ? await autoOnNote(ctx, c) : "", autopilot: autoOn || !!c.autopilot, full: plusOn || !!c.autopilot_plus }, 200, NOSTORE);
 }
 
 export async function adsMarkAction(ctx) {
@@ -935,7 +946,7 @@ export async function adsMonthly(ctx) {
     ${actRows ? `<section class="ads-print-sec"><h2 class="ads-h3">이번 달 실행한 조치와 효과</h2><table class="ads-table ads-left"><thead><tr><th>날짜</th><th>항목</th><th>조치</th><th class="ads-l">효과</th></tr></thead><tbody>${actRows}</tbody></table></section>` : ""}
     ${cpInMonth ? `<section class="ads-print-sec"><h2 class="ads-h3">쿠팡 광고 (올린 보고서 ${esc(coupang.period.since)} ~ ${esc(coupang.period.until)})</h2>
       <div class="ads-kpis">${kpi("광고비", won(ct.cost), "")}${kpi("쿠팡 표시 ROAS", pct(ct.roas), "")}${kpi("실제 ROAS", pct(ct.realRoas), "", `허수 ${pct(ct.fakeRatio)}`)}${kpi("실제 남은 돈", won(ct.profit), "")}</div></section>` : ""}
-    <p class="ads-print-foot">유어팀 · ${c.autopilot ? "자동 운영이 켜져 있어 입찰가 · 끄기 · 제외 키워드 등은 정해진 한도 안에서 알아서 바뀝니다. 바뀐 것은 모두 대시보드 조치 기록에 남고 되돌릴 수 있습니다."
+    <p class="ads-print-foot">유어팀 · ${c.autopilot ? "자동 운영이 켜져 있어 입찰가 · 끄기 · 제외 키워드 등은 정해진 한도 안에서 알아서 바뀝니다. 바뀐 것은 모두 대시보드 조치 기록에 남고, 말씀하시면 담당자가 되돌립니다."
       : "자동 운영이 꺼져 있어 광고 설정은 자동으로 바뀌지 않습니다. 추천은 담당자와 상의한 뒤 반영됩니다."}${eff ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비"}</p>
   </div></div>`;
   return html(layout({ title: `${yy}년 ${Number(mo)}월 광고 결산`, body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD,
