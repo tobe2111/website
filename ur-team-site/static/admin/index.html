@@ -738,8 +738,7 @@ body.drawer-open{overflow:hidden}
     <p class="muted" style="margin-top:10px">결제가 끝난 주문은 '결제 완료'로 들어옵니다. <b>공장 주문 준비</b>를 열면 모델 아카이브에서 찾은 업체용 파일, 드라이브 폴더, 영어/중국어 주문 메모가 나옵니다. 업체에 주문한 뒤 '제작 중'으로 바꾸고, 물건을 보낼 때 <b>택배사, 송장 번호만 넣고 저장</b>하면 저절로 '발송'이 되고 손님에게 발송 알림이 갑니다. 그 뒤에는 배송 조회 열쇠가 있으면 택배사 기록을 몇 시간마다 받아 와 손님 주문 조회 화면에 보여 주고, 도착하면 '완료'로 바꾸고 배송 완료 알림까지 보냅니다.</p>
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th>주문일</th><th>브랜드</th><th>주문자</th><th>상품</th><th class="n">금액</th><th>상태</th><th>송장</th><th></th><th>환불</th></tr></thead><tbody id="shRows"></tbody></table></div>
   </div>
-  <div class="card sp-card" id="spCard"><div class="sp-top"><h2>상품, 가격, 재고 <span class="sp-cnt" id="spCnt"></span></h2>
-    <div class="sp-topr"><span class="muted" id="spBulkMsg" role="status"></span><button class="btn sm" type="button" id="spBulk" title="2026-12-07 사장님이 확인한 아득 제안가 (1세트 주문 기준, 속 비운 받침판 반영)">아득 확정 가격 한꺼번에 넣기</button></div></div>
+  <div class="card sp-card" id="spCard"><div class="sp-top"><h2>상품, 가격, 재고 <span class="sp-cnt" id="spCnt"></span></h2></div>
     <div class="sp-bar">
       <div class="sp-seg" role="group" aria-label="브랜드"><button type="button" data-spb="" aria-pressed="true">전체</button><button type="button" data-spb="adeuk" aria-pressed="false">아득</button><button type="button" data-spb="ondeung" aria-pressed="false">온등</button></div>
       <input type="search" id="spQ" class="sp-q" placeholder="이름이나 상품 코드로 찾기" aria-label="상품 찾기">
@@ -2743,20 +2742,6 @@ $("#shRows").addEventListener("click", async (e) => {
   const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: tr.dataset.shid, status: tr.querySelector(".shs").value, carrier: tr.querySelector(".shc").value, track: tr.querySelector(".sht").value }) });
   const j = await r.json().catch(() => ({})); b.textContent = !j.ok ? "실패" : j.sms === "sent" ? "저장 · 알림 보냄" : j.sms === "fail" ? "저장 (알림 실패)" : "저장됨";
   if (j.ok) { const i = SH.orders.findIndex((o) => o.id === j.order.id); if (i >= 0) SH.orders[i] = j.order; setTimeout(drawShop, 1400); } });
-// 2026-12-07 사장님이 확인한 아득 판매가 (원, 부가세 포함). GG 140% 는 2026-12-08 394,300 으로 다시 확정. 판매 켜기 · 재고는 그대로 둔다.
-const SP_FIX = { "ADEUK-DN-v3-3": 52400, "ADEUK-MM-v5-1": 74200, "ADEUK-CA-v1-6": 71500, "ADEUK-CA-v1-6-140": 152600, "ADEUK-AK-v1-5": 85900, "ADEUK-AK-v1-5-140": 150800,
-  "ADEUK-ST-v12": 84600, "ADEUK-QZ-v1-5": 90700, "ADEUK-QZ-v1-5-140": 175800, "ADEUK-DP-v4-4": 155100, "ADEUK-TC-v2-4": 158900, "ADEUK-TC-v2-4-140": 354400,
-  "ADEUK-GG-v1-6": 162700, "ADEUK-GG-v1-6-140": 394300, "ADEUK-TX-rev6-7": 168500, "ADEUK-BQ-v12": 196000, "ADEUK-BR-v12": 251300,
-  "ADEUK-TR-v0-9-3": 261400, "ADEUK-TR-v0-9-3-140": 574500 };
-$("#spBulk").addEventListener("click", async () => { const m = $("#spBulkMsg");
-  const ch = Object.entries(SP_FIX).map(([sku, v]) => [SH.products.find((p) => p.sku === sku), v]).filter(([p, v]) => p && p.price !== v);
-  if (!ch.length) { m.textContent = "이미 모두 확정 가격입니다."; return; }
-  if (!confirm("아래 판매가로 바꿀까요? (판매 켜기 · 재고는 그대로)\n\n" + ch.map(([p, v]) => `${p.name}: ${p.price ? won(p.price) : "없음"} → ${won(v)}원`).join("\n"))) return;
-  let ok = 0, bad = 0;
-  for (const [p, v] of ch) { m.textContent = `저장 중… ${ok + bad + 1}/${ch.length}`;
-    const r = await fetch("/api/admin/shop", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ product: { sku: p.sku, price: v, stock: p.stock ?? "", active: !!p.active, mto: !!p.mto, manual: true } }) }); // manual = 자동 가격에서 빼고 사람이 정한 값으로
-    const j = await r.json().catch(() => ({})); if (j.ok) { ok++; Object.assign(p, { price: j.product.price }); } else bad++; }
-  m.textContent = `${ok}개 저장${bad ? `, ${bad}개 실패(다시 눌러 주세요)` : ""}. 판매를 켜지 않은 상품은 '판매' 칸을 켜고 저장해야 손님에게 보입니다.`; drawShop(); });
 // ── 우체국 방문접수 도우미: 칸별 복사 ──
 function epDraw() { const S = SH.sender || {}; document.querySelectorAll("#epSender [data-k]").forEach((i) => { i.value = S[i.dataset.k] || ""; }); }
 $("#epSave").addEventListener("click", async () => { const sender = {}; document.querySelectorAll("#epSender [data-k]").forEach((i) => { sender[i.dataset.k] = i.value.trim(); });
