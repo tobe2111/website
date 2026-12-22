@@ -377,6 +377,11 @@
 .axd__bars span { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.22); overflow: hidden; }
 .axd__bars i { display: block; height: 100%; background: #f5f5f7; transform: scaleX(0); transform-origin: left; animation: axd-bar 30s linear infinite; animation-delay: calc(var(--i) * 5s - .2s); }
 @keyframes axd-bar { 0% { transform: scaleX(0); } 16.7% { transform: scaleX(1); } 16.71%, 100% { transform: scaleX(0); } }
+/* 5장일 때: 한 장에 5초, 모두 25초 (6장은 30초) */
+.axd--5 .axd__s { animation-name: axd-sl5; animation-duration: 25s; }
+.axd--5 .axd__bars i { animation-name: axd-bar5; animation-duration: 25s; }
+@keyframes axd-sl5 { 0% { opacity: 0; } 4.8% { opacity: 1; } 20.4% { opacity: 1; } 25.2% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes axd-bar5 { 0% { transform: scaleX(0); } 20% { transform: scaleX(1); } 20.01%, 100% { transform: scaleX(0); } }
 .axd__txt { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 250px 24px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .axd h1 { margin: 0; font-size: 44px; font-weight: 500; line-height: 1.22; letter-spacing: -.025em; color: #f5f5f7; }
 .axd__sub { margin: 0; max-width: 440px; font-size: 16px; line-height: 1.6; color: #c7c7cc; }
@@ -400,7 +405,7 @@
   .axd__bars { bottom: auto; top: 12px; }
 }
 @media (max-width: 480px) { .axd__sub br { display: none; } }
-@media (prefers-reduced-motion: reduce) { .axd__s { animation: none; } .axd__s:first-child { opacity: 1; } .axd__s:not(:first-child), .axd__bars { display: none; } }
+@media (prefers-reduced-motion: reduce) { .axd .axd__s, .axd .axd__bars i { animation: none; } .axd__s:first-child { opacity: 1; } .axd__s:not(:first-child), .axd__bars { display: none; } }
 .axa-row { padding-top: 48px; }
 .axa-row__h { display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .axa-row__h h2 { margin: 0; font-size: clamp(22px, 2.4vw, 28px); }
