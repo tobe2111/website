@@ -777,7 +777,7 @@ const TOOL_TOPIC = [
   [/logo-to-3d/, /logo|로고|sign|간판/i], [/image-to-3d/, /scan|figure|피규어|ai/i], [/3d-viewer/, /viewer|뷰어|stl-file|file-format/i],
 ];
 const TOOL_SVC = {
-  ko: [["/3d-printing/", "3D프린팅 출력 대행"], ["/3d-printing/price/", "3D프린팅 가격 · 무료 즉시 견적"], ["/3d-printing/models/", "3D 모델 출력 몰"], ["/3d-printing/cases/", "3D프린팅 작업 사례"],
+  ko: [["/3d-printing/", "3D프린팅 출력 대행 · 무료 즉시 견적"], ["/3d-printing/models/", "3D 모델 출력 몰"], ["/3d-printing/cases/", "3D프린팅 작업 사례"],
     ["/3d-printing/prototype/", "시제품 제작"], ["/3d-printing/small-batch/", "소량 생산"], ["/3d-printing/figure-goods/", "피규어 · 굿즈 제작"]],
   en: [["/en/3d-printing/", "3D printing service"], ["/en/3d-printing/price/", "3D printing price · instant quote"], ["/en/3d-printing/nylon/", "Nylon SLS · MJF"], ["/en/3d-printing/metal/", "Metal 3D printing"], ["/en/3d-printing/clear-resin/", "Clear resin"]],
 };
