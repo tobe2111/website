@@ -63,6 +63,8 @@ export function buildShop({ ROOT, DIST, site }) {
     const EN = { "Late Cretaceous": "후기 백악기", "Early Cretaceous": "전기 백악기", "Late Jurassic": "후기 쥐라기", "Middle Jurassic": "중기 쥐라기", "Early Jurassic": "전기 쥐라기", "Late Triassic": "후기 트라이아스기", Pleistocene: "플라이스토세" };
     const en = Object.keys(EN).find((k) => (p.era || "").startsWith(k));
     if (en) p.era = EN[en] + (R && R.when ? ", " + R.when.replace(/^약 /, "") : "");
+    // 비어 있으면 같은 페이지 '살던 때'(출처 있는 연대)를 옮긴다
+    if (!p.era && R && R.when && R.ma) { const [o, y] = R.ma, per = o <= 100.5 && y >= 66 ? "후기 백악기" : o <= 163.5 && y >= 145 ? "후기 쥐라기" : ""; if (per) p.era = per + ", " + R.when.replace(/^약 /, ""); }
     p.era = (p.era || "").replace(/\s*\([^)]*\b[Mk]a\)$/, "");
     if (/[A-Za-z]/.test(p.era)) throw new Error("살았던 시대에 영어가 남음: " + p.slug + " " + p.era);
     p.base = p.name.replace(/ \(140%\)$/, "");
