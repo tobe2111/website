@@ -126,7 +126,7 @@ test("사람 결정이 필요한 멈춤은 하루만 지나도 '멈춤 의심'�
   const db = makeEnv().DB;
   await A2.noteTaskState(db, "82001", "bids", { ok: true, skipped: "마진율 확인 필요: 고객 링크에서 마진을 넣거나", done: [] }, "2026-12-21");
   await A2.noteTaskState(db, "82001", "copy", { ok: true, skipped: "새 문구 후보가 없음", done: [] }, "2026-12-21");
-  const s = await A2.stuckTasks(db);
+  const s = await A2.stuckTasks(db, "2026-12-21");
   assert.deepEqual(s.map((x) => [x.task, x.human]), [["bids", true]]);
 });
 
@@ -247,4 +247,38 @@ test("리허설: 새 문구로 보낼 내용을 실제 광고로 만들어만 �
   assert.match(r.shape, /RSA_AD · 연결 칸 pc\+mobile .*제목 4개/);
   assert.ok(methods.every((m) => m === "GET"), methods.join());
   assert.match(N.naverError(400, { title: "Invalid type", detail: "비즈채널이 연결될 수 없음", code: 4003 }), /Invalid type · 비즈채널이 연결될 수 없음.*코드 4003/);
+});
+
+test("홍보문구 모양: 파워링크 = DESCRIPTION + 채널 번호, 쇼핑검색 = PROMOTION (채널 없음), 못 받는 글자 · 유형은 보내지 않음", async () => {
+  const N = await import("../src/naverAds.js");
+  const web = { nccAdgroupId: "grp-1", adgroupType: "WEB_SITE", pcChannelId: "bsn-1", mobileChannelId: "bsn-1" };
+  assert.deepEqual(N.promoBody("1", web, ["원목 · 침대", "원목 침대"]).body.adExtension, { description: "원목 침대" });      // 가운뎃점은 네이버가 받지 않음
+  const shop = N.promoBody("1", { ...web, adgroupType: "SHOPPING" }, ["원목 침대", "퀸 사이즈"]).body;
+  assert.deepEqual(shop, { customerId: 1, ownerId: "grp-1", type: "PROMOTION", adExtension: { basicText: "원목 침대", additionalText: "퀸 사이즈" } });
+  assert.match(N.promoBody("1", { ...web, pcChannelId: null }, ["원목 침대"]).error, /채널/);
+  assert.match(N.promoBody("1", { ...web, adgroupType: "PLACE" }, ["원목 침대"]).error, /유형/);
+  assert.match(N.promoBody("1", web, ["이건 열네 글자를 훌쩍 넘는 문구"]).error, /14자/);
+});
+
+test("리허설: 홍보문구로 보낼 내용도 실제 광고그룹으로 만들어만 봄", async () => {
+  await A.syncClients(env.DB, [{ id: "7991", name: "pp" }]);
+  const rep = { ...REPORT_KINDS[Object.keys(REPORT_KINDS)[0]], extensionIdeas: [
+    { adgroup: "가", adgroupId: "grp-1", promo: ["원목 침대"], sublinks: [] }, { adgroup: "나", adgroupId: "grp-2", promo: ["원목 침대"], sublinks: [] }] };
+  await A.saveReport(env.DB, "7991", rep, JSON.stringify(rep));
+  const c = await A.getClient(env.DB, "7991"), methods = [];
+  const fetchImpl = async (u, init) => { methods.push(init.method);
+    const ok = String(u).includes("grp-1");
+    return { ok, status: ok ? 200 : 404, json: async () => (ok ? { nccAdgroupId: "grp-1", adgroupType: "WEB_SITE", pcChannelId: "bsn-1", mobileChannelId: "bsn-1" } : {}) }; };
+  const r = await A.promoPreview(envKeys, env.DB, c, { fetchImpl });
+  assert.deepEqual([r.checked, r.ok, r.why, r.shape], [2, 1, ["광고그룹을 읽지 못함"], "DESCRIPTION · 채널 있음"]);
+  assert.ok(methods.every((m) => m === "GET"));
+});
+
+test("멈춤 감지: 할 일이 없는 게 정상인 날은 멈춤으로 세지 않고, 앞서 잘못 센 것도 지움", async () => {
+  const q = { ok: true, done: [] };
+  for (const d of ["2026-12-01", "2026-12-02", "2026-12-03"]) await A.noteTaskState(env.DB, "7992", "undo", q, d);
+  assert.ok((await A.stuckTasks(env.DB, "2026-12-03")).some((x) => x.customerId === "7992"));
+  const r = await A.noteTaskState(env.DB, "7992", "undo", { ...q, skipped: [{ name: "오늘", reason: "되돌릴 만큼 나빠진 조치가 지금은 없음" }] }, "2026-12-04");
+  assert.ok(!r.stuck);
+  assert.ok(!(await A.stuckTasks(env.DB, "2026-12-04")).some((x) => x.customerId === "7992"));
 });

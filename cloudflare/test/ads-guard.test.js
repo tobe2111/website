@@ -1233,7 +1233,7 @@ test("멈춤 감지: 같은 이유로 며칠째 아무것도 못 하면 stuck, �
   r = await A.noteTaskState(db, "6001", "expand", none, "2026-12-12");
   assert.equal(r.stuck.days, 3);
   assert.equal(r.stuck.since, "2026-12-10");
-  assert.equal((await A.stuckTasks(db))[0].task, "expand");
+  assert.equal((await A.stuckTasks(db, "2026-12-12"))[0].task, "expand");
   // 이유 없이 비어 있어도(예전 새 키워드처럼) 멈춤으로 셈
   for (const d of ["2026-12-10", "2026-12-11", "2026-12-12"]) r = await A.noteTaskState(db, "6001", "negatives", { ok: true, done: [] }, d);
   assert.match(r.stuck.reason, /이유 기록 없음/);
@@ -1248,7 +1248,7 @@ test("멈춤 감지: 같은 이유로 며칠째 아무것도 못 하면 stuck, �
   assert.ok(r.stuck);
   // 한 번 하면 풀림
   await A.noteTaskState(db, "6001", "expand", { ok: true, done: [{ name: "x" }] }, "2026-12-13");
-  assert.ok(!(await A.stuckTasks(db)).some((x) => x.task === "expand"));
+  assert.ok(!(await A.stuckTasks(db, "2026-12-13")).some((x) => x.task === "expand"));
   await db.prepare("DELETE FROM settings WHERE key LIKE 'apstate:%'").run();
 });
 
