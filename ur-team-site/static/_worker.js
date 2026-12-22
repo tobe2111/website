@@ -173,7 +173,7 @@ async function admin(req, env, url) {
     const read = req.method === "GET";
     const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
-      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/jlczip": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/kitcost/refresh": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
+      "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/mailleads": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/jlczip": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/kitcost/refresh": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
     if (need && !owner && (need === "owner" || !need.some((k) => perms.includes(k)))) return new Response('{"error":"perm"}', { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
@@ -282,7 +282,7 @@ async function admin(req, env, url) {
   if (p === "/api/admin/leads") { // 문의함
     if (!kv) return J({ kv: false });
     if (req.method === "GET") { const rows = await listJson(kv, "lead:", 500), cfg = (await shopPubGet(kv).catch(() => ({ cfg: SHOP_CFG0 }))).cfg; // 답장 초안은 볼 때마다 지금 설정으로 만든다
-      return J({ kv: true, sms: custSmsOn(env), rows: (only3d ? rows.filter(is3dLead) : rows).map((r) => ({ ...r, draft: replyDraft(r, cfg) })) }); }
+      const mc = await kv.get("mailead:cfg", "json").catch(() => null); return J({ kv: true, sms: custSmsOn(env), gmail: mailOn(mc), rows: (only3d ? rows.filter(is3dLead) : rows).map((r) => ({ ...r, draft: replyDraft(r, cfg) })) }); }
     const b = await req.json().catch(() => ({})), id = String(b.id || "");
     if (req.method === "POST") { // 관리자가 직접 추가하는 문의 (전화 · 카톡으로 받은 손님) — 바로 계산기 · 견적서를 쓸 수 있게
       const now = Date.now(), s = (v, n) => String(v || "").trim().slice(0, n);
@@ -308,6 +308,7 @@ async function admin(req, env, url) {
       L.replies = [...(L.replies || []), { at: Date.now(), t, by: who }].slice(-20); L.updatedAt = Date.now();
       await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }); return J({ ok: true, lead: L });
     }
+    if (b.mail) return leadMailQueue(kv, id, L, b.mail, who); // 답장을 회사 Gmail 로 보내기 (사람이 확인하고 누른 것만) [mail]
     const was = L.status;
     for (const k of ["status", "notes", "amount", "doneAt", "ledgerId"]) if (k in b) L[k] = typeof b[k] === "string" ? b[k].slice(0, 4000) : b[k];
     if (L.status === "quoted" && was !== "quoted" && !L.quotedAt) L.quotedAt = Date.now(); // 견적 후속 연락 알림의 기준
@@ -316,6 +317,7 @@ async function admin(req, env, url) {
     if (L.status !== was && L.status === "shipped" && !L.shipAt) L.shipAt = Date.now(); // 3D 의뢰 후기 부탁 문자의 기준 (발송 · 완료 5일 뒤)
     if (L.status !== was && L.status === "done" && !(+L.doneAt > 0)) L.doneAt = Date.now();
     if ("followAt" in b) L.followAt = Math.min(Date.now(), Math.max(0, +b.followAt || 0)) || null;
+    if ("ansAt" in b) L.ansAt = Math.min(Date.now(), Math.max(0, +b.ansAt || 0)) || null; // '답장했어요' (카톡 · 전화로 답한 것)
     if (b.ext && typeof b.ext === "object") { // 외주 생산(JLC) 주문: 원가 · 배송비(USD) · 주문 번호 — 장부 매입 · JLC 외주 합계에 쓴다
       const n = (v) => Math.max(0, Math.min(100000, Math.round((+v || 0) * 100) / 100)), e = { usd: n(b.ext.usd), ship: n(b.ext.ship), no: String(b.ext.no || "").replace(/[^\w-]/g, "").slice(0, 40),
         stage: EXT_STAGE[b.ext.stage] ? b.ext.stage : "", carrier: INTL[b.ext.carrier] ? b.ext.carrier : "", track: String(b.ext.track || "").replace(/[^\w-]/g, "").slice(0, 40), eta: /^\d{4}-\d{2}-\d{2}$/.test(b.ext.eta || "") ? b.ext.eta : "" };
@@ -505,6 +507,7 @@ async function admin(req, env, url) {
     if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
     return ai3dAdmin(req, env);
   }
+  if (p === "/api/admin/mailleads") return mailLeadAdmin(req, env, url); // 메일 문의 자동 등록: 연결 상태 · 코드 만들기 · 끊기 (사장님 계정만) [mail]
   if (p === "/api/admin/leadkakao") { // 3D 문의 접수 알림톡: GET 상태 · PUT {code, on} · POST {phone} 시험 발송 (사장님 계정만)
     if (!owner) return new Response('{"error":"owner"}', { status: 403, headers: { "content-type": "application/json" } });
     if (!kv) return J({ kv: false });
@@ -1287,7 +1290,15 @@ async function ownerAlert(env, text, max = 300) { // max: 긴 보고(주간 · �
 }
 // 견적을 보내고 3일 넘게 답이 없는 손님 → 하루 한 번 사장님 휴대폰 알림 (매일 도는 정기 작업이 부른다)
 const FOLLOW_DAYS = 3;
-const staleLead = (l, now) => l.status === "quoted" && now - (l.quotedAt || l.updatedAt || l.at || now) > FOLLOW_DAYS * 864e5 && !(l.followAt && now - l.followAt < FOLLOW_DAYS * 864e5);
+// 문의의 마지막 '손님 말'(in)과 마지막 '우리 답'(out). 관리자 화면의 leadIO · needAns · stale 과 같은 기준이다 — 한쪽을 고치면 같이 고친다.
+const leadIO = (l) => { const m = l.mail || {}, last = (a) => Math.max(0, ...(a || []).map((x) => +x.at || 0)), said = Math.max(+m.out || 0, last(l.replies));
+  return { in: Math.max((l.at || 0) - 1, +m.in || 0, last(l.asks)), said, out: Math.max(said, l.ansAt || 0, l.quotedAt || 0, l.followAt || 0) }; };
+const NO_ANS = (l) => l.funnel === "shop-notify" || l.funnel === "ai3d" || /^\[소개서 다운로드\]/.test(l.message || ""); // 답장이 필요 없는 것 (알림 신청 · 구독 기록 · 소개서)
+const needAns = (l) => { if (l.status !== "new" && l.status !== "quoted") return false; if (NO_ANS(l)) return false; const t = leadIO(l); return t.in >= t.out; };
+// 답 없는 손님: 견적을 보냈거나(상태 '견적 보냄'), 메일 · 문자로 답장한 뒤(14일까지) 3일 넘게 조용한 문의
+const staleLead = (l, now) => { const t = leadIO(l), D = FOLLOW_DAYS * 864e5; if (needAns(l) || (l.followAt && now - l.followAt < D)) return false;
+  if (l.status === "quoted") return now - Math.max(l.quotedAt || l.updatedAt || l.at || now, t.said) > D;
+  return l.status === "new" && t.said > t.in && !(l.ansAt > t.said) && now - t.said > D && now - t.said < 14 * 864e5; };
 async function followupAlert(env, now = Date.now()) {
   const kv = store(env), c = alertCfg(env); if (!kv || !(c.sms || c.tg)) return 0;
   const day = new Date(now + 9 * 3600e3).toISOString().slice(0, 10), mark = "alert:follow:" + day;
@@ -1304,12 +1315,12 @@ async function followupAlert(env, now = Date.now()) {
     const [won, talk, lost] = await Promise.all(["won", "talk", "lost"].map((a) => lqLink(env, id, a, now)));
     lines.push(`· ${l.name || "이름 없음"}${l.no ? " (" + l.no + ")" : ""}\n  계약됨 ${won}\n  연락 중 ${talk}\n  안 함 ${lost}`);
   }
-  await ownerAlert(env, `견적을 보내고 ${FOLLOW_DAYS}일 넘게 답이 없는 손님 ${rows.length}명: ${names}.` +
-    (lines.length ? `\n\n카톡 · 메일로 이미 답이 왔다면 아래 주소를 한 번 누르면 정리됩니다.\n\n${lines.join("\n\n")}` : ` 관리자 > 문의함 '답 없는 견적'에서 연락해 보세요.`), lines.length ? 2000 : 300);
+  await ownerAlert(env, `견적이나 답장을 보내고 ${FOLLOW_DAYS}일 넘게 답이 없는 손님 ${rows.length}명: ${names}.` +
+    (lines.length ? `\n\n카톡 · 메일로 이미 답이 왔다면 아래 주소를 한 번 누르면 정리됩니다.\n\n${lines.join("\n\n")}` : ` 관리자 > 문의함 '답 없는 손님'에서 연락해 보세요.`), lines.length ? 2000 : 300);
   return rows.length;
 }
 // 알림 속 '한 번 누르기' 주소: 계약됨(주문 확정) · 연락 중(3일 뒤 다시 알림) · 안 함(보류 · 취소)
-const LQ_ACT = { won: "계약됨 (주문 확정)", talk: "연락 중 (3일 뒤 다시 알림)", lost: "안 함 (보류 · 취소)" };
+const LQ_ACT = { won: "계약됨 (주문 확정)", talk: "연락 중 (3일 뒤 다시 알림)", lost: "안 함 (보류 · 취소)", ans: "답장함 (또는 답장 안 해도 됨)" };
 const lqSig = (env, id, a, e) => hmac(enc.encode("lq|" + env.SESSION_SECRET), `${id}|${a}|${e}`);
 async function lqLink(env, id, a, now = Date.now()) {
   const e = Math.floor(now / 1000) + 14 * 86400;
@@ -1324,10 +1335,139 @@ async function leadQuick(req, env, url) {
   // 링크 미리보기(텔레그램 등)가 주소를 열어도 바뀌지 않게, 실제 변경은 확인 단추(POST)로만
   if (req.method !== "POST") return page(`${who}`, `<p>지금 상태를 <b>${LQ_ACT[a]}</b>(으)로 바꿀까요?</p><form method="post"><button style="font-size:17px;padding:12px 22px;border:0;border-radius:8px;background:#1747e6;color:#fff">네, 바꿀게요</button></form>`);
   const now = Date.now(), d = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
-  if (a === "won") L.status = "accepted"; else if (a === "lost") L.status = "lost"; else L.followAt = now;
+  if (a === "won") L.status = "accepted"; else if (a === "lost") L.status = "lost"; else if (a === "ans") L.ansAt = now; else L.followAt = now;
   L.notes = ((L.notes || "") + `\n${d} 알림에서 '${LQ_ACT[a]}'(으)로 정리`).trim().slice(0, 4000); L.updatedAt = now;
   await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
   return page("정리했어요", `<p>${who} → <b>${LQ_ACT[a]}</b></p><p><a href="https://ur-team.com/admin/#inbox">관리자 문의함 열기</a></p>`);
+}
+// ── 24시간 넘게 답하지 않은 문의 → 사장님 휴대폰 알림 (2시간마다 도는 shop-track.yml 이 부른다) ──
+// 문의 하나에 세 번만: 24시간 · 3일 · 7일이 지났을 때(손님이 다시 말하면 처음부터). 한국 시간 8~22시, 14일 지난 것은 뺀다. 한 번에 모아 한 통.
+const UNANS_STEPS = [1, 3, 7];
+async function unansAlert(env, now = Date.now()) {
+  const kv = store(env), c = alertCfg(env); if (!kv || !(c.sms || c.tg)) return "off";
+  const hr = new Date(now + 9 * 3600e3).getUTCHours(); if (hr < 8 || hr >= 22) return "night";
+  await mailLeadWatch(env, kv, now).catch(() => {});
+  const rows = (await listJson(kv, "lead:", 500)).filter(needAns).map((l) => ({ l, in: leadIO(l).in })).filter((x) => now - x.in >= 864e5 && now - x.in < 14 * 864e5).sort((a, b) => b.in - a.in);
+  const told = (await kv.get("alert:unans", "json").catch(() => null)) || {}, next = {}, fresh = [];
+  for (const x of rows) { const step = UNANS_STEPS.filter((d) => now - x.in >= d * 864e5).length, o = told[x.l.id];
+    next[x.l.id] = [step, x.in]; if (!o || o[1] !== x.in || o[0] < step) fresh.push(x); }
+  if (!fresh.length) return 0;
+  const ago = (ms) => (ms < 2 * 864e5 ? Math.floor(ms / 3600e3) + "시간" : Math.floor(ms / 864e5) + "일"), lines = [];
+  for (const { l, in: at } of fresh.slice(0, 5)) {
+    const what = String(l.message || "").replace(/\[메일 문의\]\s*/, "").replace(/\s+/g, " ").trim().slice(0, 30);
+    lines.push(`· ${l.name || "이름 없음"}${l.no ? " (" + l.no + ")" : ""} ${ago(now - at)}째${what ? " · " + what : ""}${env.SESSION_SECRET ? "\n  이미 답했으면 " + (await lqLink(env, l.id, "ans", now)) : ""}`);
+  }
+  const ok = await ownerAlert(env, `24시간 넘게 답하지 않은 문의 ${fresh.length}건${rows.length > fresh.length ? ` (먼저 알린 것까지 모두 ${rows.length}건)` : ""}\n\n${lines.join("\n\n")}${fresh.length > 5 ? `\n\n외 ${fresh.length - 5}건` : ""}\n\n문의함: ur-team.com/admin/#inbox`, 2000);
+  if (ok.some(Boolean)) await kv.put("alert:unans", JSON.stringify(next)); // 못 보냈으면 다음 번에 다시
+  return fresh.length;
+}
+// ── 메일로 온 문의 자동 등록 [mail] ──
+// Gmail 안의 구글 앱스 스크립트(static/admin/mail/inbox.txt, 사장님이 관리자 '설정 · 백업'에서 복사해 설치)가 10분마다 POST /api/lead/mail 로 부른다.
+// 열쇠는 관리자 화면에서 만들고, 서버에는 지문(SHA-256)만 KV mailead:cfg 에 남긴다. 대화 ↔ 문의 짝은 KV mailead:t:<대화 번호> (앞머리를 lead: 로 하면 문의 목록에 섞이니 바꾸지 않는다).
+// 무엇을 문의로 볼지(MAIL_RULES)는 서버가 정해 스크립트에 내려 준다 → 규칙을 고쳐도 스크립트를 다시 붙여넣지 않아도 된다.
+const MAIL_RULES = {
+  own: "@ur-team\\.com$|^urteam\\.corp@gmail\\.com$",
+  skip: "^(no-?reply|do-?not-?reply|noti(fication|ce|fy)?s?|mailer-daemon|postmaster|bounces?|newsletters?|news|alerts?|billing|receipts?|invoices?|security)([.+_-][^@]*)?@|[._-]no-?reply@|@([\\w-]+\\.)*(formsubmit\\.co|framer\\.com|resend\\.dev|google\\.com|youtube\\.com|github\\.com|cloudflare\\.com|anthropic\\.com|openai\\.com|notion\\.so|makenotion\\.com|canva\\.com|figma\\.com|jlcpcb\\.com|jlc3dp\\.com|jlcmc\\.com|lcsc\\.com|tosspayments\\.com|toss\\.im|navercorp\\.com|kakaocorp\\.com|facebookmail\\.com|instagram\\.com|linkedin\\.com|paypal\\.com|ups\\.com|fedex\\.com|dhl\\.com|cgtrader\\.com|tripo3d\\.ai)$",
+  ad: "^\\s*[\\[(<【]?\\s*광\\s*고\\s*[\\])>】]|수신\\s*거부|웨비나|뉴스레터",
+  want: "견적|문의|의뢰|제작|주문|가공|출력|프린팅|3D|모델링|도면|시제품|피규어|키링|입점|유통|납품|매입|수출|위탁|공급|협업|제휴|협찬|제안|상담|단가|quot(e|ation)|inquir|enquir|wholesale|distribut|collaborat|partnership|prototype",
+};
+async function mailLeadWatch(env, kv, now) { // 스크립트가 하루 넘게 조용하면 한 번 알린다 — 조용히 멈추면 문의를 놓치니까
+  const c = await kv.get("mailead:cfg", "json"); if (!c || !c.hash || !c.seen || c.down || now - c.seen < 864e5) return;
+  const ok = await ownerAlert(env, "메일 문의 자동 등록이 하루 넘게 멈춰 있어요. 관리자 > 설정 · 백업 '메일 문의 자동 등록'에서 다시 연결해 주세요. 그동안 메일 문의는 메일함에서 직접 봐 주세요.");
+  if (ok.some(Boolean)) { c.down = now; await kv.put("mailead:cfg", JSON.stringify(c)); }
+}
+async function mailLeadAdmin(req, env, url) {
+  const kv = store(env); if (!kv) return J({ kv: false });
+  const c = (await kv.get("mailead:cfg", "json").catch(() => null)) || {};
+  if (req.method === "DELETE") { await kv.delete("mailead:cfg"); return J({ ok: true }); }
+  if (req.method === "POST") { // 새 연결 코드 → 열쇠가 든 스크립트 전문을 한 번만 돌려준다. 예전 코드는 그 자리에서 못 쓰게 된다
+    const f = await env.ASSETS.fetch(new Request(new URL("/admin/mail/inbox.txt", url.origin))), t = f.ok ? await f.text() : "";
+    if (!t.includes("__KEY__")) return J({ error: "tpl" });
+    const key = rid(40); await kv.put("mailead:cfg", JSON.stringify({ hash: await sha(enc.encode(key)), at: Date.now(), n: 0 }));
+    return J({ ok: true, script: t.replace("__KEY__", key) });
+  }
+  return J({ on: !!c.hash, at: c.at, seen: c.seen, n: c.n || 0, last: c.last });
+}
+// 관리자 문의함 '메일로 보내기' [mail]: 보낼 글을 KV mailead:o:<번호> 에 넣고 mailead:oflag 를 바꾸면, Gmail 스크립트(outbox)가 1분마다 가져가 보내고 결과를 알려 준다.
+// 두 번 보내지 않는 책임은 스크립트의 표시(s:<번호>)에 있다 — 여기서 같은 글을 여러 번 내줘도 한 번만 나간다. 하루 넘게 못 보낸 글은 뒤늦게 나가지 않게 실패로 바꾼다.
+const mailOn = (c) => !!(c && c.hash && c.seen && Date.now() - c.seen < 864e5);
+async function leadMailQueue(kv, id, L, m, who, now = Date.now()) {
+  const to = String(L.email || "").trim().toLowerCase(), body = String(m.body || "").replace(/\r/g, "").trim().slice(0, 8000), subject = String(m.subject || "").replace(/\s+/g, " ").trim().slice(0, 150) || "유어팀입니다. 문의 주신 내용 답변드립니다";
+  if (!/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(to)) return J({ error: "email" });
+  if (body.length < 5) return J({ error: "short" });
+  if (/\[[^\]\n]*\/[^\]\n]*\]/.test(subject + "\n" + body)) return J({ error: "blank" }); // '[별도/포함]' 처럼 고르지 않은 빈칸이 남은 글
+  if (!mailOn(await kv.get("mailead:cfg", "json"))) return J({ error: "nolink" });
+  if ((L.mails || []).some((x) => x.st === "wait" && now - x.at < 864e5)) return J({ error: "wait" });
+  const oid = rid(16); await kv.put("mailead:o:" + oid, JSON.stringify({ lead: id, to, subject, body, tid: (L.mail && L.mail.tid) || "", at: now }), { expirationTtl: 7 * 86400 });
+  L.mails = [...(L.mails || []), { id: oid, at: now, t: body, by: who, st: "wait" }].slice(-20); L.updatedAt = now;
+  await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }); await kv.put("mailead:oflag", String(now));
+  return J({ ok: true, lead: L });
+}
+async function mailOut(env, kv, b, now) {
+  if (b.op === "outbox") {
+    const flag = (await kv.get("mailead:oflag")) || ""; if (!flag || (flag === String(b.seen || "") && now - +flag > 5 * 6e4 && Math.floor(now / 6e4) % 30)) return QJ({ ok: true, flag, items: [] }); // 새로 보낼 게 없으면 목록을 읽지 않는다 (KV 목록 읽기 한도). 5분은 KV 가 늦게 보일 때를 위한 여유, 30분마다 한 번은 놓친 것이 없는지 다시 본다
+    const items = []; for (const { id, ...x } of await listJson(kv, "mailead:o:", 20)) { if (now - x.at > 864e5) await mailDone(env, kv, id, x, false, "하루 넘게 Gmail 연결이 멈춰 보내지 못했습니다.", now); else items.push({ id, to: x.to, subject: x.subject, body: x.body, tid: x.tid }); }
+    return QJ({ ok: true, flag, items });
+  }
+  const id = String(b.id || ""), x = /^\w{16}$/.test(id) && (await kv.get("mailead:o:" + id, "json")); if (x) await mailDone(env, kv, id, x, !!b.ok, String(b.err || "").slice(0, 200), now);
+  return QJ({ ok: true });
+}
+async function mailDone(env, kv, oid, x, ok, err, now) {
+  const L = await kv.get("lead:" + x.lead, "json");
+  if (L) { const h = (L.mails || []).find((v) => v.id === oid); if (h) { h.st = ok ? "sent" : "fail"; if (ok) h.sentAt = now; else h.err = err; }
+    if (ok) L.mail = { ...(L.mail || {}), out: Math.max((L.mail && L.mail.out) || 0, now) }; L.updatedAt = now;
+    await kv.put("lead:" + x.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); }
+  await kv.delete("mailead:o:" + oid);
+  if (!ok) await ownerAlert(env, `${(L && L.name) || "손님"}님께 보내는 메일이 나가지 않았어요: ${err || "알 수 없는 오류"} · ur-team.com/admin/#inbox`).catch(() => {});
+}
+async function leadMail(req, env, now = Date.now()) {
+  const kv = store(env); if (!kv) return QJ({ error: "kv" }, 503);
+  const key = (String(req.headers.get("authorization") || "").match(/^Bearer (\w{20,80})$/) || [])[1], c = key && (await kv.get("mailead:cfg", "json"));
+  if (!c || !c.hash || !same(await sha(enc.encode(key)), c.hash)) return QJ({ error: "key" }, 401);
+  const raw = await req.text(); if (raw.length > 5e5) return QJ({ error: "big" }, 413);
+  let b; try { b = JSON.parse(raw); } catch { return QJ({ error: "json" }, 400); }
+  if (!b || typeof b !== "object") return QJ({ error: "json" }, 400);
+  if (b.op === "hello") { if (!c.seen || c.down || now - c.seen > 3 * 3600e3) { c.seen = now; delete c.down; await kv.put("mailead:cfg", JSON.stringify(c)); } return QJ({ ok: true, rules: MAIL_RULES }); } // 살아 있다는 표시는 3시간에 한 번만 쓴다
+  if (b.op === "outbox" || b.op === "outdone") return mailOut(env, kv, b, now);
+  if (b.op !== "sync") return QJ({ error: "op" }, 400);
+  const S = (v, n) => String(v ?? "").replace(/\u0000/g, "").trim().slice(0, n), T = (v) => { const t = Math.round(+v || 0); return t > 0 && t <= now + 6e5 ? Math.min(t, now) : 0; };
+  const tidOk = (t) => /^[\w-]{6,40}$/.test(t), link = (u) => (/^https:\/\/mail\.google\.com\//.test(u || "") ? S(u, 300) : ""), save = (id, L) => kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
+  const mapPut = (tid, m) => kv.put("mailead:t:" + tid, JSON.stringify(m), { expirationTtl: LEAD_TTL });
+  let open; // 같은 이메일의 진행 중 문의 (홈페이지로 먼저 문의한 손님) — 필요할 때 한 번만 읽는다
+  const find = async (mails, before) => { open = open || (await listJson(kv, "lead:", 200)).filter((l) => l.email && ["new", "quoted"].includes(l.status) && !NO_ANS(l) && now - l.at < 60 * 864e5);
+    return open.find((l) => mails.includes(l.email.toLowerCase()) && l.at <= before); };
+  const touch = (L, tid, x, more) => { const m = L.mail || {}; L.mail = { ...m, tid, url: x.url || m.url || "", in: Math.max(m.in || 0, x.in), out: Math.max(m.out || 0, x.out), ...more }; L.updatedAt = now; };
+  const ids = [], fresh = [], known = async (tid, x) => { // 이미 아는 대화 → 달라진 때만 고친다. 관리자가 지운 문의는 다시 만들지 않는다
+    const m = await kv.get("mailead:t:" + tid, "json"); if (!m) return false; ids.push(tid);
+    if (x.in <= (m.in || 0) && x.out <= (m.out || 0)) return true;
+    const L = await kv.get("lead:" + m.id, "json"); if (L) { touch(L, tid, x, x.more); await save(m.id, L); }
+    await mapPut(tid, { id: m.id, in: Math.max(m.in || 0, x.in), out: Math.max(m.out || 0, x.out) }); return true; };
+  const join = async (l, tid, x, more) => { const { id, ...L } = l; touch(L, tid, x, more); Object.assign(l, L); await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out }); ids.push(tid); };
+  for (const r of (Array.isArray(b.threads) ? b.threads : []).slice(0, 20)) {
+    const tid = S(r && r.tid, 60); if (!tidOk(tid)) continue;
+    const email = S(r.email, 120).toLowerCase(), text = S(r.text, 3500), subject = S(r.subject, 200), at = T(r.at) || now, last = S(r.last, 300);
+    const x = { in: T(r.in), out: T(r.out), url: link(r.url), more: last ? { last } : {} };
+    if (await known(tid, x)) continue;
+    const same1 = email && (await find([email], at)); if (same1) { await join(same1, tid, x, { last: last || S(subject + " — " + text, 300) }); continue; }
+    const files = (Array.isArray(r.files) ? r.files : []).slice(0, 10).map((f) => S(f, 120)).filter(Boolean);
+    fresh.push({ tid, x, L: { status: "new", at, notes: "", name: S(r.name, 80) || email, email, phone: ((text + "\n" + last).match(/(?<!\d)01[016-9][\s.-]?\d{3,4}[\s.-]?\d{4}(?!\d)/) || [""])[0], funnel: "mail", page: "메일로 온 문의",
+      message: `[메일 문의] ${subject}\n${text}${files.length ? "\n\n[첨부 파일: 메일에서 받기] " + files.join(", ") : ""}`, mail: { tid, url: x.url, in: x.in || at, out: x.out, ...x.more } } });
+  }
+  if (fresh.length) { // 문의 번호는 한 번에 받아 둔다 (KV 는 같은 이름을 1초에 한 번만 쓸 수 있음)
+    const first = await leadNo(kv, now, fresh.length), [d, n0] = first.split("-");
+    for (let i = 0; i < fresh.length; i++) { const { tid, x, L } = fresh[i]; L.no = `${d}-${String(+n0 + i).padStart(4, "0")}`;
+      const id = new Date(L.at + 9 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "") + "-" + rid(6);
+      await save(id, L); await mapPut(tid, { id, in: x.in, out: x.out }); ids.push(tid); if (open) open.push({ id, ...L }); }
+    c.n = (c.n || 0) + fresh.length; c.last = now; c.seen = now; delete c.down; await kv.put("mailead:cfg", JSON.stringify(c)).catch(() => {});
+    const tell = b.backfill ? [] : fresh.filter(({ x, L }) => !x.out && now - L.at < 6 * 3600e3);
+    if (tell.length) await ownerAlert(env, `새 메일 문의 ${tell.length > 1 ? tell.length + "건: " : ""}${tell.slice(0, 3).map(({ L }) => `${L.name} · ${L.message.split("\n")[0].replace("[메일 문의] ", "").slice(0, 50)}`).join(" / ")} · ur-team.com/admin/#inbox`).catch(() => {});
+  }
+  for (const r of (Array.isArray(b.sent) ? b.sent : []).slice(0, 100)) { // 홈페이지 문의에 메일로 답한 것 찾기 (받는 주소가 같은 진행 중 문의)
+    const tid = S(r && r.tid, 60), to = (Array.isArray(r && r.to) ? r.to : []).slice(0, 10).map((a) => S(a, 120).toLowerCase()), x = { in: T(r && r.in), out: T(r && r.out), url: link(r && r.url) };
+    if (!tidOk(tid) || !to.length || !x.out || (await known(tid, x))) continue;
+    const l = await find(to, x.out); if (l) await join(l, tid, x, {});
+  }
+  return QJ({ ok: true, ids, made: fresh.length });
 }
 // ── 문의 답장 초안: 자주 묻는 질문을 찾아 사장님이 확인 · 고쳐서 보낼 글을 만든다 (저절로 보내지 않음) ──
 // 답은 쇼핑몰 설정 · 정해진 규칙(반품 7일 · 파손 90일 등)에서만 가져온다 — 모르는 것은 '확인 후 연락'으로 둔다.
@@ -1346,7 +1486,7 @@ function replyDraft(L, cfg) {
   const m = String(L.message || ""), d = is3dLead(L) || /3d|3D|프린팅|출력/.test(m), hit = [], body = [];
   for (const [k, re, f] of REPLY_RULES) if (re.test(m)) { const t = f(cfg || SHOP_CFG0, d); if (t) { hit.push(k); body.push(t); } }
   const name = String(L.name || "").trim();
-  const t = [`안녕하세요, 유어팀입니다. ${name ? name + "님, " : ""}문의 주셔서 고맙습니다.`, ...(body.length ? body.slice(0, 4) : ["말씀하신 내용을 확인하고 바로 연락드리겠습니다."]), "더 궁금하신 점은 이 번호로 답장 주시거나 카카오톡 '유어팀'으로 물어봐 주세요."].join("\n\n");
+  const t = [`안녕하세요, 유어팀입니다. ${name ? name + "님, " : ""}문의 주셔서 고맙습니다.`, ...(body.length ? body.slice(0, 4) : ["말씀하신 내용을 확인하고 바로 연락드리겠습니다."]), "더 궁금하신 점은 이 메시지에 답장 주시거나 카카오톡 '유어팀'으로 물어봐 주세요."].join("\n\n");
   return { t, hit };
 }
 // ── 3D프린팅 문의 접수 알림톡 (SENS) ──
@@ -1375,9 +1515,9 @@ async function leadKakao(env, kv, L, force) { // → { ok, why }
   return r.ok && !bad ? { ok: true } : { ok: false, why: "send", msg: String((bad && bad.requestStatusDesc) || (r.j && (r.j.statusName || r.j.errorMessage)) || r.status || "").slice(0, 120) };
 }
 // 문의 번호: 손님이 카톡 채팅에 붙여 넣으면 관리자 문의함에서 바로 찾는다. 날짜 4자리 + 그날 순번 (예: 1216-0042)
-async function leadNo(kv, now) {
+async function leadNo(kv, now, cnt = 1) { // cnt: 한 번에 여러 개를 받을 때(첫 번호를 돌려줌)
   const d = new Date(now + 9 * 3600e3).toISOString(), k = "leadno:" + d.slice(0, 10);
-  const n = (parseInt(await kv.get(k).catch(() => null), 10) || 0) + 1; await kv.put(k, String(n), { expirationTtl: 3 * 86400 }).catch(() => {});
+  const n = (parseInt(await kv.get(k).catch(() => null), 10) || 0) + 1; await kv.put(k, String(n + cnt - 1), { expirationTtl: 3 * 86400 }).catch(() => {});
   return d.slice(5, 7) + d.slice(8, 10) + "-" + String(n).padStart(4, "0");
 }
 async function leadIn(req, env) {
@@ -1802,7 +1942,7 @@ async function listJson(kv, prefix, max) {
   do { const pg = await kv.list({ prefix, cursor }); for (const k of pg.keys) names.push(k.name); cursor = pg.list_complete ? null : pg.cursor; } while (cursor && names.length < 5000);
   const out = [], ks = names.sort().reverse().slice(0, max); // 한 번에 25개씩 함께 읽는다 (12-21: 하나씩 기다리면 관리자 쇼핑몰 탭이 수 초 걸림)
   for (let i = 0; i < ks.length; i += 25) { const vs = await Promise.all(ks.slice(i, i + 25).map((k) => kv.get(k, "json").catch(() => null)));
-    vs.forEach((v, j) => { if (v) out.push({ id: ks[i + j].slice(prefix.length), ...v }); }); }
+    vs.forEach((v, j) => { if (v && !(prefix === "lead:" && !v.at)) out.push({ id: ks[i + j].slice(prefix.length), ...v }); }); } // lead:kakao 같은 설정값은 문의가 아니다 (섞이면 문의함 화면이 멈춤)
   return out;
 }
 
@@ -2703,7 +2843,7 @@ async function toolGate(req, env, url) {
       if (!env.CRON_KEY) return tgJ({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
       if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return tgJ({ error: "key" }, 401);
       const out = { charged: 0, failed: 0, expired: 0, unknown: 0, skipped: !cfg.billing, today: tgToday(now) };
-      try { out.followup = await followupAlert(env, now); } catch { out.followup = "error"; } // 견적 후속 연락 알림 (하루 한 번)
+      try { out.followup = await followupAlert(env, now); } catch { out.followup = "error"; } try { out.unans = await unansAlert(env, now); } catch { out.unans = "error"; } // 견적 후속 연락 알림 (하루 한 번)
       try { out.shopTrack = await shopTrackAll(env, now); } catch { out.shopTrack = "error"; } // 쇼핑몰 배송 조회 · 배송 완료 알림
       try { out.shopReview = await shopReviewAsk(env, now); } catch { out.shopReview = "error"; } // 배송 완료 7일 뒤 후기 부탁
       try { out.p3Review = await p3ReviewAsk(env, now); } catch { out.p3Review = "error"; } // 3D 의뢰 발송 · 완료 5~30일 뒤 후기 부탁 문자 [p3-review]
@@ -3903,7 +4043,7 @@ async function jlcBook(env, kv, key, x, label, now = Date.now()) {
 // ③ 반영: 넣어 둔 JLC 번호(D… 주문 또는 W… 묶음)를 JLC 주문 목록에서 찾아 실제 금액(제작비 · 배송 · 관세)과 진행 단계를 적고,
 //    장부 매입 · JLC 누적을 그 금액으로 고친다. 인쇄가 시작되면 주문을 '제작 중'으로, JLC 에서 출발하면 사장님께 알린다.
 // ── 정기 작업 지킴이: 같은 작업이 2번 연속 실패하면 사장님께 한 번 알리고, 다시 되면 '복구' 알림 ──
-const CRON_NAME = { followup: "견적 후속 알림", shopTrack: "쇼핑몰 배송 조회", track: "쇼핑몰 배송 조회", shopReview: "후기 부탁", review: "후기 부탁", p3Review: "3D 후기 부탁", shopAuto: "쇼핑몰 자동 처리", auto: "쇼핑몰 자동 처리",
+const CRON_NAME = { followup: "견적 후속 알림", unans: "답 안 한 문의 알림", shopTrack: "쇼핑몰 배송 조회", track: "쇼핑몰 배송 조회", shopReview: "후기 부탁", review: "후기 부탁", p3Review: "3D 후기 부탁", shopAuto: "쇼핑몰 자동 처리", auto: "쇼핑몰 자동 처리",
   jlcAuto: "JLC 발주 · 자동 반영", jlc: "JLC 발주 · 자동 반영", priceAuto: "판매가 자동", sns: "SNS 글 초안", stock: "재고 추천", tax: "세금 자동화", backup: "자동 백업", costAuto: "원가 자동 계산" };
 async function cronWatch(env, res, now = Date.now()) {
   const kv = store(env); if (!kv || !res || typeof res !== "object") return;
@@ -4349,7 +4489,7 @@ async function bizReport(kv, orders, from, to, label, prevFrom, now = Date.now()
   const shop = orders.filter((o) => o.src === "shop" && o.paidAt >= from && o.paidAt < to && !["refunded", "canceled"].includes(o.status)), qty = {};
   for (const o of shop) for (const it of o.items || []) qty[it.name || it.sku] = (qty[it.name || it.sku] || 0) + (it.qty || 1);
   const top = Object.entries(qty).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, q]) => `${String(n).replace(/^(아득|온등)\s*/, "")} ${q}개`);
-  const leads = await listJson(kv, "lead:", 500), nl = leads.filter((l) => l.at >= from && l.at < to && !l.manual), unans = leads.filter((l) => l.status === "new" && !(l.replies || []).length && now - l.at > 864e5 && now - l.at < 30 * 864e5);
+  const leads = await listJson(kv, "lead:", 500), nl = leads.filter((l) => l.at >= from && l.at < to && !l.manual), unans = leads.filter((l) => needAns(l) && now - leadIO(l).in > 864e5 && now - leadIO(l).in < 30 * 864e5);
   const wait = orders.filter((o) => o.src === "shop" && ["paid", "making"].includes(o.status) && !o.track).length, rets = orders.filter((o) => o.ret && o.ret.st === "req").length;
   return [`${label} 보고 (${d0.slice(5).replace("-", "/")} ~ ${d1.slice(5).replace("-", "/")})`,
     `매출 ${won0(sale)}원${pct == null ? "" : ` (그 전 기간보다 ${pct >= 0 ? "+" : ""}${pct}%)`}${Object.keys(biz).length > 1 ? " — " + Object.entries(biz).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${won0(v)}`).join(" · ") : ""}`,
@@ -6049,7 +6189,7 @@ export default {
       const R = (o, status) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
       if (!env.CRON_KEY) return R({ error: "CRON_KEY 가 설정되지 않았습니다." }, 503);
       if (!same(String(req.headers.get("x-cron-key") || ""), String(env.CRON_KEY))) return R({ error: "key" }, 401);
-      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.gmc = await gmcSync(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.gdv = await gdvSync(env).catch((e) => "error: " + String(e.message || "").slice(0, 120)); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.colors = await colorCheck(env).catch(() => "error"); t.qprobe = await quoteProbe(env).catch(() => "error"); t.qdigest = await quoteDigest(env).catch(() => "error"); t.payRemind = await p3PayRemind(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); t.stock = await stockSuggest(env).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
+      try { const t = await shopTrackAll(env); t.review = await shopReviewAsk(env).catch(() => "error"); t.auto = await shopAuto(env).catch(() => "error"); t.gmc = await gmcSync(env).catch(() => "error"); t.jlc = await jlcAuto(env).catch(() => "error"); t.backup = await bkAuto(env).catch(() => "error"); t.gdv = await gdvSync(env).catch((e) => "error: " + String(e.message || "").slice(0, 120)); t.costAuto = await costAuto(env, 12).catch(() => "error"); t.p3From = await p3FromAuto(env).catch(() => "error"); t.colors = await colorCheck(env).catch(() => "error"); t.qprobe = await quoteProbe(env).catch(() => "error"); t.qdigest = await quoteDigest(env).catch(() => "error"); t.payRemind = await p3PayRemind(env).catch(() => "error"); t.unans = await unansAlert(env).catch(() => "error"); t.priceAuto = await priceAuto(env, url.origin).catch(() => "error"); t.sns = await snsAuto(env, url.origin).catch(() => "error"); t.stock = await stockSuggest(env).catch(() => "error"); await cronWatch(env, { track: t.error ? "error" : "ok", ...t }).catch(() => {}); return R(t, 200); } catch { return R({ error: "server" }, 500); } }
     if (url.pathname === "/api/shop/resume") { try { return await shopResume(req, env, url); } catch { return J({ ok: false }); } }
     if (url.pathname === "/api/shop/naver.tsv") { try { return await shopNaver(env, url); } catch { return new Response("feed error", { status: 500 }); } }
     if (url.pathname === "/api/shop/coupon") { try { return await shopCoupon(req, env, url); } catch { return J({ ok: false, message: "쿠폰을 확인하지 못했어요." }); } }
@@ -6077,6 +6217,7 @@ export default {
     if (url.pathname === "/api/models" && req.method === "GET") { try { const r = await modelMall(req, env, url), qq = url.searchParams.get("q");
       if (qq && !+url.searchParams.get("page") && ctx && ctx.waitUntil) ctx.waitUntil(r.clone().json().then((j) => mmQLog(env, qq, j && j.items && j.items.length)).catch(() => {})); return r; } catch { return J({ ok: false, items: [] }); } }
     if (url.pathname === "/api/lq") { try { return await leadQuick(req, env, url); } catch { return new Response("잠시 후 다시 시도해 주세요.", { status: 500 }); } }
+    if (url.pathname === "/api/lead/mail" && req.method === "POST") { try { return await leadMail(req, env); } catch { return new Response(null, { status: 500 }); } } // Gmail 스크립트 [mail]
     if (url.pathname === "/api/lead" && req.method === "POST") { try { return await leadIn(req, env); } catch { return new Response(null, { status: 500 }); } }
     if (url.pathname.startsWith("/q/")) return qdocPublic(req, env, url);
     if (url.pathname.startsWith("/rfq/")) { try { return await rfqPublic(req, env, url); } catch { return new Response("잠시 뒤 다시 시도해 주세요.", { status: 500 }); } } // 출력소 견적 비교 [ven]
