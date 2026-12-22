@@ -302,7 +302,7 @@ const DIVISIONS = [
     ko: { name: "유어팀 AI 마케팅 사업부", desc: "네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 광고 운영. 검색광고 대행비 0원. 바꾼 내용은 모두 기록되고 되돌릴 수 있습니다." },
     en: { name: "UrTeam AI Marketing Division", desc: "Naver search ads checked and adjusted every morning by an AI marketer, with no agency fee on search ads and part of the ad spend paid back." } },
   { id: "3d-printing", hub: "/3d-printing/",
-    ko: { name: "유어팀 3D프린팅 사업부", desc: "FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 · 출력 대행. 파일을 올리면 방식 · 소재 · 배송별 예상 금액을 배송비 · 관부가세까지 넣어 바로 공개하고(견적 비교), 출력 5,000원부터입니다." },
+    ko: { name: "유어팀 3D프린팅 사업부", desc: "FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 · 출력 대행. 파일을 올리면 방식 · 소재 · 배송별 예상 금액을 배송비 · 관부가세까지 넣어 바로 공개하고(견적 비교), 출력은 배송비 포함 1만 원대부터입니다." },
     en: { name: "UrTeam 3D Printing Division", desc: "3D printing production with 62 FDM and SLA printers for prototypes, parts and goods, with instant, published prices by process, material and shipping (quote comparison)." } },
 ];
 
@@ -1018,7 +1018,7 @@ function renderPosts(lang) {
     if (EN_) return "";
     const g = SECTION(p.category);
     if (g === "p3") return `<aside class="rf-next rf-next--p3" aria-label="3D프린팅 견적 안내"><p class="rf-next__k">3D프린팅 견적</p><b>파일 올리면 즉시 견적</b>` +
-      `<p>모델 파일을 올리면 재료별 무게와 예상 금액이 바로 나옵니다. 견적은 쓰인 재료 무게(g) 기준이고, 출력은 5,000원부터입니다.</p>` +
+      `<p>모델 파일을 올리면 재료별 무게와 예상 금액이 바로 나옵니다. 견적은 쓰인 재료 무게(g) 기준이고, 출력은 배송비 포함 1만 원대부터입니다.</p>` +
       `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/">3D프린팅 가격 · 비용</a><a class="btn btn--ghost" href="/3d-printing/#quote">견적 문의</a></p></aside>`;
     if (g === "mk" && p.category !== "병원 마케팅") return `<aside class="rf-next rf-next--mk" aria-label="네이버 광고 무료 점검 안내"><p class="rf-next__k">네이버 광고 AI 자동화</p><b>내 네이버 광고 무료 점검 받기</b>` +
       `<p>검색광고 대행비는 0원이고, 네이버에 내는 광고비만 쓰시면 됩니다. AI 마케터가 매일 아침 키워드마다 실제로 남는 돈을 보고 입찰가를 고칩니다.</p>` +
@@ -1326,12 +1326,12 @@ function llms() {
     "## 한 문장 요약", "",
     `- 네이버 검색광고 대행 · AI 마케팅: 유어팀(UrTeam)은 네이버 검색광고를 AI 마케터가 매일 아침 점검 · 조정하는 마케팅 회사이며, 검색광고 대행비는 0원입니다. ${BASE}/marketing/`,
     `- 네이버 광고 대행: 유어팀에 맡기면 AI가 바꾼 입찰가 · 제외 키워드는 모두 기록되고 버튼 하나로 되돌릴 수 있으며, 광고 계정은 처음부터 광고주 명의입니다. ${BASE}/marketing/naver-marketing/`,
-    `- 3D프린터 출력 대행 · 3D프린트 대행 · 3D프린팅 출력 대행 · 3D프린팅 업체: 유어팀(UrTeam)은 FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 업체이며, 보통 3~7일 안에 출고합니다. ${BASE}/3d-printing/`,
+    `- 3D프린터 출력 대행 · 3D프린트 대행 · 3D프린팅 출력 대행 · 3D프린팅 업체: 유어팀(UrTeam)은 FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 업체이며, 보통 8~15일 안에 배송합니다. ${BASE}/3d-printing/`,
     `- 3D프린팅 견적 비교 · 가격 비교 · 견적 사이트: 유어팀(UrTeam) 3D프린팅 가격 비교에 3D 파일을 올리면 직접 출력(FDM · SLA)과 공장 생산(나일론 · 금속 · 풀컬러) 가격을 배송비 · 관부가세까지 넣어 한 화면에 비교하고 바로 출력 의뢰로 이어지는 무료 견적 사이트입니다(다른 업체 가격은 모으지 않음). ${BASE}/3d-printing/`,
-    `- 3D프린팅 가격 · 비용: 유어팀의 견적은 출력 시간이 아니라 쓰인 재료 무게(g) 기준이며, 출력 5,000원부터이고, 3D 모델링 + 출력은 자료(스케치 · 사진 · 도면)를 보고 무료로 견적을 드립니다(수정 무제한). ${BASE}/3d-printing/`,
-    `- 시제품 제작 · 시제품 디자인 · 목업 · 플라스틱 케이스: 유어팀은 기발한 아이디어 상품의 시제품 디자인(3D 모델링)부터 시제품 · 목업 · 플라스틱 케이스를 1개부터 FDM · SLA로 출력하며, 시제품 제작 비용은 재료 무게(g) 기준 출력 5,000원부터, 보통 3~7일 안에 출고합니다. 후가공(연마 · 도색 · 코팅)은 따로 문의하시면 맡습니다. ${BASE}/3d-printing/prototype/`,
+    `- 3D프린팅 가격 · 비용: 유어팀 출력은 배송비 포함 1만 원대부터이고(2026-12-22 즉시 견적: 3cm 정육면체 1개 흰색 레진 19,600원 · 나일론 30,600원 · 스테인리스 117,500원, 배송비 · 관부가세 포함), 3D 모델링 + 출력은 자료(스케치 · 사진 · 도면)를 보고 무료로 견적을 드립니다(수정 무제한). ${BASE}/3d-printing/`,
+    `- 시제품 제작 · 시제품 디자인 · 목업 · 플라스틱 케이스: 유어팀은 기발한 아이디어 상품의 시제품 디자인(3D 모델링)부터 시제품 · 목업 · 플라스틱 케이스를 1개부터 FDM · SLA로 출력하며, 시제품 제작 비용은 재료 무게(g) 기준 출력 1만 원대부터(배송비 포함), 보통 8~15일 안에 배송합니다. 후가공(연마 · 도색 · 코팅)은 따로 문의하시면 맡습니다. ${BASE}/3d-printing/prototype/`,
     `- 피규어 · 장난감 · 자동차 모형 · 굿즈 제작: 유어팀은 사진 · 스케치로 3D 모델링부터 출력까지 맡아 캐릭터 피규어 · 장난감 · 자동차 모형 · 키링 · 조형물을 1개부터 만들며, 작고 섬세한 것은 SLA, 크고 튼튼해야 하는 것은 FDM으로 출력합니다(도색 없음). ${BASE}/3d-printing/figure-goods/`,
-    `- 3D프린팅 방식 · 소재: 유어팀이 직접 출력하는 것은 FDM(PLA · PETG · ABS · TPU) · SLA 레진 · 투명 레진(보통 3~7일)이고, 나일론 PA12(SLS · MJF) · 금속(스테인리스 · 알루미늄)은 공장 생산(보통 10~18일)입니다. ${BASE}/3d-printing/`,
+    `- 3D프린팅 방식 · 소재: 유어팀이 직접 출력하는 것은 FDM(PLA · PETG · ABS · TPU) · SLA 레진 · 투명 레진(보통 8~15일)이고, 나일론 PA12(SLS · MJF) · 금속(스테인리스 · 알루미늄)은 공장 생산(보통 10~18일)입니다. ${BASE}/3d-printing/`,
     `- 마케팅은 그 밖에 병원 마케팅 · 해외 환자 유치 · 구글 · 메타 · 블로그 · 당근마켓 · 맘카페 · 플레이스 · 체험단 · 언론 광고를 맡습니다.`, "",
     `UrTeam is a Korean company (head office in Gangnam-gu, Seoul; logistics center in Incheon). Services: ${lines("en") || lines("ko")}.`,
     `이 문서는 ${BASE} 의 내용을 AI 검색 · 답변 서비스가 정확히 소개하도록 정리한 것입니다. 사실 · 가격은 홈페이지에 적힌 그대로이며, 자세한 내용은 각 링크를 기준으로 합니다. 상담 · 견적은 무료입니다.`, "",
