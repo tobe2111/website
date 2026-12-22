@@ -1425,11 +1425,21 @@ export const AUTO_CAP_RATIO = 1.3;
 export const BID_UP_SPEND_FACTOR = 1.3;
 const BIDS_CALLS_PER_DAY = 6;
 // 새 키워드 하루 광고비 어림: AI 제안은 엔진이 검색수로 어림한 estDaily, 검색어 후보는 그 검색어가 쓴 광고비 ÷ 그 기간(costDays, 보통 3일)
+// 하한: 보통 1,000원. 광고비를 '줄인 만큼만' 쓰는 효율 기준 계정은 그 계정 키워드 하나가 실제로 쓰는 하루 평균의 2배(100~1,000원).
+// 12-22 투모로우: 키워드 265개 중 254개가 28일에 클릭 5번도 안 되는데 모두 1,000원으로 어림해, 확장 운영을 켜고도 새 키워드가 한 개도 등록되지 않았음
+export function newKeywordFloor(report) {
+  if (!report || report.mode !== "efficiency") return NEW_KEYWORD_MIN_DAILY;
+  const kws = (Array.isArray(report.items) ? report.items : []).filter((x) => x && x.level === "keyword");
+  const days = Number(report.period && report.period.days) || 0;
+  if (kws.length < 30 || !days) return NEW_KEYWORD_MIN_DAILY;                   // 키워드가 적으면 평균을 믿기 어려움
+  const mean = kws.reduce((a, x) => a + (Number(x.cost) || 0), 0) / days / kws.length;
+  return Math.min(NEW_KEYWORD_MIN_DAILY, Math.max(100, mean * 2));
+}
 export function newKeywordDaily(report, itemId) {
   const pk = (Array.isArray(report && report.positiveKeywords) ? report.positiveKeywords : []).find((x) => x && `pos:${x.adgroupId || ""}|${x.term}` === String(itemId));
   if (!pk) return NEW_KEYWORD_MIN_DAILY;
   const days = Number(pk.costDays) > 0 ? Number(pk.costDays) : Number(report.period && report.period.days) || 1;
-  return Math.max(NEW_KEYWORD_MIN_DAILY, Number(pk.estDaily) || 0, (Number(pk.cost) || 0) / days);
+  return Math.max(newKeywordFloor(report), Number(pk.estDaily) || 0, (Number(pk.cost) || 0) / days);
 }
 export async function spendGuard(db, client, report, { warm = false } = {}) {
   const days = Number(report && report.period && report.period.days) || 0;
@@ -1468,7 +1478,8 @@ export async function spendGuard(db, client, report, { warm = false } = {}) {
     if (ap.tag === "shift") continue;          // 예산 옮기기는 같은 금액을 빼고 더함, 늘림 · 줄임 어느 쪽 한도도 쓰지 않음
     let d = estimateSpendDelta(r.op, b.perDay && b.perDay.cost, ap.beforeValue, ap.afterValue);
     if ((r.op === "budget_up" || r.op === "budget_down") && vat) d *= 1.1;
-    if (r.op === "add_keyword") d = Math.max(NEW_KEYWORD_MIN_DAILY, Number(ap.estDaily) || 0);
+    // 등록할 때 어림한 값과 실제로 쓰고 있는 광고비 중 큰 쪽 (어림보다 많이 쓰는 새 키워드가 한도 밖으로 새지 않게)
+    if (r.op === "add_keyword") d = Math.max(Number(ap.estDaily) || NEW_KEYWORD_MIN_DAILY, ap.objId ? perDayOf(findItem("naver", report, null, String(ap.objId)), report) : 0);
     if (r.undone_at) { if (r.done_at > since7) continue; d = -d; }   // 이번 주에 하고 이번 주에 되돌림 = 0 · 지난주 조치를 이번 주에 되돌림 = 반대로
     if (d > 0) up += d; else down += d;
   }
@@ -2044,16 +2055,17 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     const trials = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at < ?`,
       client.customer_id, new Date(Date.now() - TRIAL_DAYS * DAY).toISOString());
     const itemOf = new Map((Array.isArray(report.items) ? report.items : []).filter(Boolean).map((i) => [String(i.id), i]));
-    const tracked = report.mode !== "efficiency";
+    const tracked = report.mode !== "efficiency" || effTracked(report);      // 전환이 잡히면 클릭 효율로 판단하는 계정도 '팔렸나'로 봄
     // 시험이 끝났는데 '증명되지 않은' 키워드: 끄기 검토이거나, (전환 추적이 있는 계정에서) 3주 동안 돈만 쓰고 한 번도 안 팔림.
     // 클릭이 적으면 '끄기 검토'까지 갈 근거가 안 쌓여, 예전엔 안 팔리는 시험 키워드가 영영 켜져 있었다.
     // 추적 코드 없는 페이지로 가는 키워드(untracked)는 매출 0 이 '안 팔림'이 아니라 '못 셈', 시험 실패로 치지 않음
     // 전환 추적이 없는 계정은 '감액'(평균보다 비싼 클릭 · 클릭률 낮음)이면 시험 실패로 봄, 예전엔 '중단 검토'가 안 나와 영영 켜져 있었음.
     const failed = (it) => it && !it.untracked && (it.verdict === "중단 검토" ||
-      (tracked && !["증액", "유지"].includes(it.verdict) && Number(it.cost) > 0 && !(Number(it.sales) > 0)) ||
+      (tracked && !["증액", "유지"].includes(it.verdict) && Number(it.cost) > 0 && !(Number(it.sales) > 0) && !(Number(it.conv) > 0)) ||
       (!tracked && it.verdict === "감액" && Number(it.cost) > 0));
     // 리포트 표(광고비 큰 300줄)에 없으면: 광고비가 아주 적거나 노출이 없는 것, 시험 기간의 두 배가 지나도 표에 못 들면 끔 (끄는 쪽이라 돈이 새지 않음)
-    const stale = (a, it) => !it && Date.now() - Date.parse(a.done_at) > TRIAL_DAYS * 2 * DAY;
+    // 표에 있어도 그동안 클릭이 한 번도 없으면 같음 (노출만 되는 키워드가 끝없이 쌓이지 않게)
+    const stale = (a, it) => !(it && Number(it.clk) > 0) && Date.now() - Date.parse(a.done_at) > TRIAL_DAYS * 2 * DAY;
     for (const a of holTail ? [] : trials) {            // 연휴 뒤 4주는 '안 팔렸다'를 연휴 탓과 가를 수 없어 시험 끄기도 쉼
       let ap = {};
       try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
@@ -2073,8 +2085,18 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     if (!room) skipped.push({ name: "새 키워드 시험", reason: `이미 ${MAX_TRIALS}개를 시험 중, 결과가 난 뒤 더 등록` });
     const posC = (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId && x.kind !== "lead");   // 문의 추적에서 온 후보는 바깥 신호라 사람이 확인 후 등록
     if (room && !posC.length) skipped.push({ name: "새 키워드 시험", reason: "리포트에 새 키워드 후보가 없음 (검색어 · AI 발굴 모두 0개)" });
-    for (const k of posC.slice(0, room))
-      await run(`pos:${k.adgroupId}|${k.term}`, "add_keyword", k.term);
+    // 광고비 한도에 걸리는 후보는 건너뛰고 다음(더 싼) 후보를 봄. 예전엔 검색량이 많은 비싼 5개만 보고 끝나 한 개도 못 넣었음
+    let tries = 0;
+    const held = [];
+    for (const k of room ? posC : []) {
+      if (tries >= room) break;
+      const id = `pos:${k.adgroupId}|${k.term}`;
+      const g = guard.check(id, "add_keyword", {});
+      if (!g.ok) { held.push({ name: k.term, reason: g.reason, guard: true }); continue; }
+      tries++;
+      await run(id, "add_keyword", k.term);
+    }
+    if (!tries) skipped.push(...held.slice(0, AUTO_LIMIT.expand));
   } else if (task === "shift") {
     // 예산 옮기기 (총액 그대로, 매일): 손해 나는 캠페인 하루 예산을 줄인 만큼, 늘 예산이 모자라는 잘 되는 캠페인에 더함.
     // 광고비 합계가 늘지 않아 기본 자동 운영에서 · 켠 뒤 2주에도 함. 줄이기가 성공해야만 올림. 캠페인마다 7일에 한 번(잠금).

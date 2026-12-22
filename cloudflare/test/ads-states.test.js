@@ -147,3 +147,35 @@ test("전환이 잡히는데 클릭 효율로 판단하는 고객에게 '전환 
   const js = readFileSync(new URL("../public/js/ads-report.js", import.meta.url), "utf8");
   for (const [k, t] of Object.entries(A.EFF_REASON)) assert.ok(js.includes(`${k}: "${t}"`), k);
 });
+
+test("새 키워드 시험: 효율 기준 계정은 줄인 광고비 안에서, 비싼 후보는 건너뛰고 들어가는 후보를 등록 (12-22 확장 운영 0개)", async () => {
+  const id = "7501";
+  await A.syncClients(env.DB, [{ id, name: "시험" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, autopilot_plus=1, autopilot_on_at='2026-01-01', margin_confirmed=1 WHERE customer_id=?", id);
+  // 키워드 100개가 하루 3만원: 하나 평균 300원 → 새 키워드 하한 600원
+  const items = Array.from({ length: 100 }, (_, i) => ({ id: `nkw-${i}`, name: `k${i}`, level: "keyword", cost: 8400, clk: 5, verdict: "판단 보류" }));
+  const pk = (term, estDaily) => ({ term, adgroupId: "grp-1", campaign: "c", cost: 0, source: "ai", estDaily });
+  const rep = { generatedAt: new Date().toISOString(), mode: "efficiency", effReason: "noBaseline", totals: { cost: 840000, sales: 500000 }, alerts: [], items,
+    period: { since: "2026-11-20", until: "2026-12-17", days: 28 }, settings: {},
+    positiveKeywords: [...[1, 2, 3, 4, 5, 6].map((i) => pk(`비싼${i}`, 9000)), pk("알맞은", 50), pk("하나더", 50)] };
+  assert.equal(A.newKeywordFloor(rep), 600);
+  assert.equal(A.newKeywordFloor({ ...rep, mode: "profit" }), 1000);
+  assert.equal(A.newKeywordFloor({ ...rep, items: items.slice(0, 5) }), 1000);
+  await A.saveReport(env.DB, id, rep, JSON.stringify(rep));
+  const posted = [];
+  const fetchImpl = async (u, init) => { if (init && init.method === "POST") posted.push(JSON.parse(init.body)[0].keyword); return { ok: true, status: 200, json: async () => [{ nccKeywordId: `nkw-new${posted.length}` }] }; };
+  const go = async () => { await env.DB.prepare("DELETE FROM ads_limits WHERE k LIKE 'autoday:%'").run(); return A.autopilotRun(envKeys, env.DB, await A.getClient(env.DB, id), "expand", { fetchImpl }, MONDAY); };
+  // 줄인 광고비가 없으면 하나도 안 넣음 (총액은 늘지 않게)
+  const none = await go();
+  assert.equal(none.done.length, 0); assert.equal(posted.length, 0); assert.match(JSON.stringify(none.skipped), /줄인 광고비만큼만/);
+  assert.ok(none.skipped.length <= 5);
+  // 하루 1,000원을 줄였으면 600원짜리 하나만, 둘째는 넘어서 안 됨
+  await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, by_who, op, applied, apply_json)
+    VALUES (?,'naver','nkw-1','k1','감액',?,?,'auto','bid_down',1,?)`, id, new Date().toISOString(), JSON.stringify({ perDay: { cost: 5000 } }), JSON.stringify({ beforeValue: 1000, afterValue: 800 }));
+  const one = await go();
+  assert.deepEqual(posted, ["알맞은"], JSON.stringify(one));
+  // 새 키워드가 어림보다 많이 쓰면 실제 광고비로 셈
+  const used = async (r) => (await A.spendGuard(env.DB, await A.getClient(env.DB, id), r)).used.up;
+  assert.equal(await used(rep), 600);
+  assert.equal(await used({ ...rep, items: [...items, { id: "nkw-new1", name: "알맞은", level: "keyword", cost: 56000, clk: 40 }] }), 2000);
+});
