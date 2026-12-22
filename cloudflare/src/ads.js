@@ -530,13 +530,27 @@ export function shadowLine(s) {
 }
 
 export async function updateClientSettings(db, id, s) {
-  await D.run(db, `UPDATE ads_clients SET name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?,
+  await D.run(db, `UPDATE ads_clients SET mail_stop=CASE WHEN ?=1 OR email<>? THEN '' ELSE mail_stop END, name=?, email=?, margin=?, organic=?, min_clicks=?, vat=?, enabled=?, memo=?, frequency=?,
     phone=?, alimtalk=?, meta_account_id=?, google_customer_id=?, manager=?, max_bid=?, started_at=?, conv_basis=?, refund_rate=?, experiment=?, autopilot=?, autopilot_plus=?, goal=?, spend_guard=?, max_daily_cost=?, margin_confirmed=?, target_roas=?, margin_unknown=?, brand_terms=?,
     autopilot_on_at = CASE WHEN ?=1 AND autopilot=0 THEN ? WHEN ?=0 THEN '' ELSE autopilot_on_at END WHERE customer_id=?`,
-    s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily",
+    s.enabled ? 1 : 0, s.email, s.name, s.email, s.margin, s.organic, s.minClicks, s.vat ? 1 : 0, s.enabled ? 1 : 0, s.memo, s.frequency || "daily",
     s.phone || "", s.alimtalk ? 1 : 0, s.metaAccountId || "", s.googleCustomerId || "", s.manager || "", Number(s.maxBid) || 0, s.startedAt || "", s.convBasis || "purchase", s.refundRate ?? "", s.experiment ? 1 : 0, s.autopilot ? 1 : 0, s.autopilotPlus ? 1 : 0, s.goal === "growth" ? "growth" : "profit",
     Number(s.spendGuard) || SPEND_GUARD_DEFAULT, Number(s.maxDailyCost) || 0, s.marginConfirmed ? 1 : 0, Number(s.targetRoas) || 0, s.marginUnknown ? 1 : 0, String(s.brandTerms || ""),
     s.autopilot ? 1 : 0, kstToday(), s.autopilot ? 1 : 0, String(id));
+}
+// 메일의 '그만 받기' 상태: 'client'(고객이 끔, 설정에서 다시 켤 수 있음) · 'wrong'(남의 메일로 감, 운영사만 켬) · ''
+export const mailStopOf = (c) => (c && !Number(c.enabled) ? String(c.mail_stop || "").split(":")[0] : "");
+export const mailList = (c) => String((c && c.email) || "").split(/[;,]/).map((e) => e.trim()).filter(Boolean);
+// one = 여러 주소 중 그만 받을 한 곳(없으면 모두) · wrong = 남의 메일로 갔음 · leads = 새 문의 알림 메일도 끔
+export async function stopMail(db, c, { one = "", wrong = false, leads = true } = {}) {
+  const list = mailList(c);
+  if (one && list.length > 1 && list.includes(one)) {
+    const r = await db.prepare("UPDATE ads_clients SET email=? WHERE customer_id=? AND email=?").bind(list.filter((e) => e !== one).join(", "), c.customer_id, c.email).run();
+    return r.meta.changes ? { ok: true, left: list.length - 1 } : { error: "그 사이 주소가 바뀌었습니다. 화면을 새로 열어 다시 해 주세요." };
+  }
+  await D.run(db, "UPDATE ads_clients SET enabled=0, mail_stop=CASE WHEN enabled=1 OR ?=1 THEN ? ELSE mail_stop END, lead_alert=CASE WHEN ?=1 THEN 0 ELSE lead_alert END WHERE customer_id=?",
+    wrong ? 1 : 0, `${wrong ? "wrong" : "client"}:${kstToday()}`, leads || wrong ? 1 : 0, c.customer_id);
+  return { ok: true, left: 0 };
 }
 export async function rotateClientToken(db, id) {
   const t = newToken();
@@ -1200,6 +1214,9 @@ export function risksOf(c, win, now = Date.now(), today = kstToday(now), undo = 
   const out = [];
   const since = (iso) => (iso ? (now - Date.parse(iso)) / DAY : Infinity);
   if (undo > 0) out.push({ key: "undo", label: `되돌리기 권함 ${undo}`, w: 4, why: ["네이버에 적용한 조치 뒤 하루 이익이 크게(절반 넘게) 줄었음"] });
+  const stop = mailStopOf(c);
+  if (stop === "wrong") out.push({ key: "mailwrong", label: "메일 주소 틀림", w: 5, why: ["받은 사람이 '제 메일이 아니에요'라고 눌러 메일을 껐음. 고객에게 주소를 다시 확인하고, 다른 사람이 리포트를 볼 수 있으니 고객 링크도 새로 발급"] });
+  if (stop === "client") out.push({ key: "mailstop", label: "고객이 메일 끔", w: 3, why: ["메일의 '그만 받기'를 눌렀음, 불편한 점이 있는지 확인"] });
   if (cu && cu.ask > 0) out.push({ key: "undoask", label: `되돌리기 요청 ${cu.ask}`, w: 5, why: ["고객이 되돌리려 했지만 광고비 한도에 막혀 담당자 연락을 기다림"] });
   if (cu && cu.done >= 3) out.push({ key: "cundo", label: `고객이 되돌림 ${cu.done}`, w: 3, why: ["최근 14일 자동 운영이 바꾼 것을 여러 번 되돌림, 자동 운영이 마음에 안 드는지 확인"] });
   if (c.enabled && c.last_at && since(c.last_at) > 2) out.push({ key: "stale", label: "리포트 오래됨", w: 5 });
@@ -2962,9 +2979,9 @@ export async function superAdsQuickStart(ctx) {
     // '고객에게 확인함'은 이번에 켜거나 마진을 고친 줄에만, 손대지 않은 줄의 기본 마진(25%)까지 확인 처리하지 않게
     const touched = want || Number(c.margin) !== margin;
     const marginOk = confirmed && touched ? 1 : (Number(c.margin) === margin ? c.margin_confirmed : 0);
-    await D.run(ctx.db, `UPDATE ads_clients SET email=?, margin=?, margin_confirmed=?, enabled=CASE WHEN ?=1 THEN 1 ELSE enabled END,
+    await D.run(ctx.db, `UPDATE ads_clients SET email=?, margin=?, margin_confirmed=?, enabled=CASE WHEN ?=1 THEN 1 ELSE enabled END, mail_stop=CASE WHEN ?=1 THEN '' ELSE mail_stop END,
       started_at=CASE WHEN ?=1 AND started_at='' THEN ? ELSE started_at END WHERE customer_id=?`,
-      em.value, margin, marginOk ? 1 : 0, enable ? 1 : 0, enable ? 1 : 0, kstToday(), id);
+      em.value, margin, marginOk ? 1 : 0, enable ? 1 : 0, enable ? 1 : 0, enable ? 1 : 0, kstToday(), id);
     saved++; if (enable) on++;
   }
   await audit(ctx, "광고빠른시작", `저장 ${saved}곳 · 발송 켬 ${on}곳`);

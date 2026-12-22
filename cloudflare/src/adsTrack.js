@@ -371,7 +371,8 @@ export async function leadAlert(env, db, cid, lead, origin) {
     `<p><b>${esc(when)}</b> · ${esc(what)}</p>
      ${lead.kw ? `<p>광고 키워드: <b>${esc(lead.kw)}</b></p>` : ""}${lead.q ? `<p>손님이 검색한 말: ${esc(lead.q)}</p>` : ""}
      <p>빨리 연락할수록 계약으로 이어질 확률이 높습니다.${lead.type === "call" ? " (전화 버튼을 누른 것까지 셉니다, 부재중 전화가 있는지 확인해 보세요)" : ""}</p>
-     ${link ? `<p><a href="${esc(link)}">계약이 되면 리포트에서 '계약됨'을 눌러 주세요 ↗</a>, 어떤 키워드가 실제 매출을 내는지 알 수 있습니다.</p>` : ""}`,
+     ${link ? `<p><a href="${esc(link)}">계약이 되면 리포트에서 '계약됨'을 눌러 주세요 ↗</a>, 어떤 키워드가 실제 매출을 내는지 알 수 있습니다.</p>
+     <p style="font-size:12px"><a href="${esc(`${origin}/ads/r/${c.token}/mail`)}">메일 그만 받기</a></p>` : ""}`,
     "유어팀 광고 리포트");
   for (const to of String(c.email).split(",").map((x) => x.trim()).filter(Boolean).slice(0, 3))
     await sendEmail(env, { to, subject: `[광고 문의] ${c.name}, ${what} ${when}`, html });
