@@ -303,4 +303,3 @@
 @media (min-width: 761px) { .axa-bento { grid-template-columns: 2fr 1fr; grid-template-rows: repeat(2, clamp(200px, 21vw, 300px)); } .axa-bento .axa-ph:first-child { grid-column: 1; grid-row: 1 / 3; } }
 /* 색 견본은 가격을 정하기 전이라도 제 빛깔로 보이게 (주문 가능 여부는 아래 글로 알린다) */
 .axsw__o.is-wait .axsw__dot { opacity: 1; }
-.axsw__pv { border-radius: 0; }

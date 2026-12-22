@@ -17,6 +17,7 @@
     var c = curColor(); if (!c) return;
     $$("[data-opt]").forEach(function (o) { o.value = c.n; });
     $("[data-swname]", sw).textContent = c.n;
+    $$("[data-pickn]").forEach(function (e) { e.textContent = c.n; });
     var mt = $("[data-swmto]", sw); if (mt) mt.hidden = !c.mto;
     var vb = visBox(), vsku = vb && vb.getAttribute("data-buy");
     var stOf = function (sku, n) { return DATA && window.urShopCol ? window.urShopCol(DATA, "adeuk", n, sku) : { ok: true, fee: 0 }; };
@@ -47,13 +48,6 @@
     if (im && cur) { var ns = cur.getAttribute("data-src"); if (im.getAttribute("src") !== ns) { im.classList.add("is-swap"); var pre = new Image(); pre.onload = pre.onerror = function () { im.src = ns; im.classList.remove("is-swap"); }; pre.src = ns; } }
     if (note) note.hidden = !(pv && cur && cur.hasAttribute("data-cbase"));
     if (c.photo && im) im.src = c.photo;
-    // 휴대폰: 큰 사진이 화면 위로 지나가 있으므로, 색 고르는 칸 바로 위에도 그 색을 입힌 사진을 보여 준다
-    var pb = $(".gal__thumbs [data-cbase]");
-    if (pb) {
-      var pi = $(".axsw__pv", sw);
-      if (!pi) { pi = d.createElement("img"); pi.className = "axsw__pv"; pi.width = 640; pi.height = 427; pi.loading = "lazy"; sw.insertBefore(pi, $(".axsw__l", sw)); }
-      pi.src = pb.getAttribute("data-cbase") + (pv ? "-c-" + c.k : "") + "-640.webp"; pi.alt = c.n + " 색상 미리보기 이미지";
-    }
     if (viewer) viewer.color(c.k, c.hex);
     bar();
   }
@@ -94,6 +88,14 @@
   if (axbar && buy && "IntersectionObserver" in window) {
     new IntersectionObserver(function (es) { var e = es[0]; axbar.hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe(buy);
   }
+  // '바꾸기': 큰 사진과 색 고르는 칸이 함께 보이는 곳으로
+  $$("[data-tosw]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var g = $("[data-gal]"), r = $("input:checked", sw);
+      if (g) window.scrollTo({ top: g.getBoundingClientRect().top + window.scrollY - 120, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      if (r) r.focus({ preventScroll: true });
+    });
+  });
   function vszOn(v) { $$("[data-vsz]").forEach(function (x) { x.setAttribute("aria-pressed", x.getAttribute("data-vsz") === String(v) ? "true" : "false"); }); }
   $$("[data-sz]").forEach(function (b) { b.addEventListener("click", function () { setTimeout(paint, 0); var L = +b.getAttribute("data-len"); if (viewer && L) viewer.len(L); vszOn(b.getAttribute("data-sz")); }); });
   // 출시 알림 칸은 제목과 단추만 보이게 접어 둔다. 단추나 '출시 알림 받기' 링크를 누르면 펼쳐진다

@@ -516,6 +516,9 @@
 .axvid__b:hover { background: rgba(0, 0, 0, .85); }
 .axvid h2 { font-size: clamp(32px, 4.6vw, 48px); }
 @media (max-width: 760px) { .axvid { padding-top: 72px; } .axvid__in { grid-template-columns: minmax(0, 1fr); gap: 20px; } .axvid__t { order: -1; } .axvid__box { width: min(100%, 340px); margin-inline: auto; } }
-/* 색 고르는 칸의 색상 미리보기 사진 (휴대폰만: PC 는 큰 사진이 옆에 따라다닌다) */
-.axsw__pv { display: none; }
-@media (max-width: 900px) { .axsw__pv { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; margin: 12px 0 18px; background: #0b0b0c; } }
+/* 색 고르는 칸은 큰 사진 바로 아래: 누르면 눈앞에서 사진이 바뀐다 (2026-12-22 사장님) */
+.axpd__gal .axsw { margin: 14px 0 18px; }
+.axpd__gal .axsw__note { min-height: 3.2em; }
+.axpick { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; color: var(--mut); }
+.axpick b { color: var(--ink); font-weight: 600; }
+.axpick button { margin-left: 6px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--mut); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
