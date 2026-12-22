@@ -350,8 +350,9 @@
       P = { v: vao(new Float32Array(pos), new Float32Array(nrm), new Float32Array(lab)), count: pos.length / 3 };
     }
     // 카메라
-    // 처음 보이는 각도: 기본 1.2, 상품마다 data-yaw 로 바꾼다 (티렉스 포효 = 첫 사진과 같은 쪽)
-    var yaw = +box.getAttribute("data-yaw") || 1.2, pitch = 0.32, dist = 0, zoom = 1, drag = null, pts = {}, pinch = 0, idle = 0, seen = false, raf = 0, last = 0;
+    // 처음 보이는 모습: data-pose="돌림,높이,거리,흔들림" (티렉스 포효 = 첫 사진처럼 눈높이로 가까이). 흔들림이 있으면 한 바퀴 돌지 않고 그만큼만 천천히 좌우로 움직인다
+    var PO = (box.getAttribute("data-pose") || "").split(",").map(Number), fit = PO[2] || 1, sway = PO[3] || 0, swT = 0;
+    var yaw = PO[0] || 1.2, pitch = PO.length > 1 ? PO[1] : 0.32, dist = 0, zoom = 1, drag = null, pts = {}, pinch = 0, idle = 0, seen = false, raf = 0, last = 0;
     var col = [0.93, 0.92, 0.9], want = col.slice(), alpha = 1, alphaW = 1, fossil = 0;
     function hex(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16) / 255; }); }
     function kOf() { // 목표 배율: 키트 크기, 또는 실제 동물 크기
@@ -381,11 +382,11 @@
       if (kT && Math.abs(kC / kT - 1) > 0.002) { kC = reduce ? kT : Math.exp(Math.log(kC) + (Math.log(kT) - Math.log(kC)) * Math.min(1, dt / 160)); SC = scene(); if (Math.abs(kC / kT - 1) <= 0.002) { kC = kT; SC = scene(); lenTxt(); } }
       for (var i = 0; i < 3; i++) col[i] += (want[i] - col[i]) * Math.min(1, dt / 120);
       alpha += (alphaW - alpha) * Math.min(1, dt / 120);
-      if (!drag && !reduce && t > idle) yaw += dt * 0.00022;
+      if (!drag && !reduce && t > idle) { if (sway) { yaw += sway * (Math.sin(swT + dt * 0.0004) - Math.sin(swT)); swT += dt * 0.0004; } else yaw += dt * 0.00022; }
       var r = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      var S = SC, as = w / h, fov = 0.62, base = S.R / Math.sin(fov / 2) * (as < 1 ? 1.15 / as : 0.92), D = base * zoom;
+      var S = SC, as = w / h, fov = 0.62, base = S.R / Math.sin(fov / 2) * (as < 1 ? 1.15 / as : 0.92) * (S.big ? 1 : as < 1.4 ? Math.max(fit, 1.05) : fit), D = base * zoom;
       var eye = [S.c[0] + D * Math.cos(pitch) * Math.sin(yaw), S.c[1] + D * Math.sin(pitch), S.c[2] + D * Math.cos(pitch) * Math.cos(yaw)];
       var VP = mat(persp(fov, as, D * 0.05, D * 4), look(eye, S.c));
       gl.uniform3fv(u("uEye"), eye); gl.uniform3fv(u("uBone"), col); gl.uniform1f(u("uAlpha"), alpha); gl.uniform1i(u("uFossil"), fossil);
