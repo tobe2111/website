@@ -544,3 +544,4 @@ html:has(.has-paybar) { scroll-padding-bottom: 130px; }
 .co__grid > * { min-width: 0; }
 @media (max-width: 480px) { .hd__nav a:nth-child(-n+2) { display: none; } }
 @media (max-width: 400px) { .cart li { grid-template-columns: 72px minmax(0, 1fr); } .cart li > .amt { grid-column: 2; justify-self: start; } .co__form { padding: 20px 16px; } .co .addr { min-width: 0; } .co .addr input { min-width: 0; } }
+.co__form[hidden], .co [hidden], .paybar[hidden] { display: none !important; } /* 빈 장바구니에서는 주문서와 결제 단추를 숨긴다 */
