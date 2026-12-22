@@ -30,7 +30,7 @@ export const HUBS = [
   // ── 3D프린팅 사업부
   { kw: "3D프린팅", need: ["title", "h1"], also: ["3D프린팅 업체", "3D프린팅 출력 대행", "3D 출력", "3D프린터 출력"], url: "/3d-printing/", div: "3d" },
   { kw: "3D프린팅 견적", need: ["desc", "body"], also: ["즉시 견적", "3D 출력 견적"], url: "/3d-printing/", div: "3d" },
-  { kw: "3D프린팅 가격", need: ["title", "h1"], also: ["3D프린팅 비용", "3D 출력 가격"], url: "/3d-printing/", div: "3d" },
+  { kw: "3D프린팅 가격", need: ["title", "h1"], also: ["3D프린팅 비용", "3D 출력 가격"], url: "/3d-printing/price/", div: "3d" },
   // 가격 비교 · 견적 사이트 · 플랫폼 검색어 (사용자 요청 2026-12-07: 가격 페이지 한곳에서, 다른 업체 가격은 넣지 않음)
   { kw: "3D프린팅 가격 비교", need: ["title", "h1", "desc"], also: ["3D프린팅 견적 비교", "3D프린팅 가격 비교 사이트"], url: "/3d-printing/", div: "3d" },
   { kw: "3D프린팅 견적 비교", need: ["body"], also: [], url: "/3d-printing/", div: "3d" },
