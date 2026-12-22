@@ -79,6 +79,7 @@
   }
   // ── 아득 맞춤 이름표: 받침판 앞 학명 자리에 손님 글자 두 줄을 흰색으로 (추가금은 서버가 정한 d.en, 서버가 다시 검사한다) ──
   var EN = { l1: 7, l2: 13, l1All: 10, l2All: 18 }, EN_CH = /^[가-힣A-Za-z0-9 .,!?'\-&~()/·]*$/;
+  var EN_NOTE = "이름을 새긴 키트는 손님만을 위해 만드는 상품이에요. 이름을 새기기 시작한 뒤에는 마음이 바뀌어도 키트 전체를 취소하거나 반품할 수 없어요. 새기기 전에는 언제든 전액 취소할 수 있어요. 글자가 틀렸거나 상품에 문제가 있으면 교환하거나 환불해 드려요."; // 서버 EN_TX 와 같은 글자
   function enTidy(v) { return String(v || "").normalize("NFC").replace(/\s+/g, " ").trim(); }
   function enCnt(v) { return Array.from(v.replace(/ /g, "")).length; }
   function enErr(a, b) {
@@ -118,6 +119,7 @@
         '<div class="bx__enp is-demo" aria-hidden="true"><b data-enp1></b><span data-enp2></span></div>' +
         '<p class="bx__enm" data-enm role="status"></p>' +
         '<p class="bx__ent">띄어쓰기 빼고 첫 줄 ' + EN.l1 + "자, 둘째 줄 " + EN.l2 + "자까지 새길 수 있어요. 오타가 없는지 꼭 확인해 주세요.</p>" +
+        '<p class="bx__enr">' + EN_NOTE + "</p>" +
       "</div>";
     var at = $(".bx__row", bx); at.parentNode.insertBefore(f, at);
     $$("input[type=radio]", f).forEach(function (r) { r.addEventListener("change", function () { bx.setAttribute("data-ensel", f.querySelector("input[type=radio]:checked").value); enSync(bx);
@@ -275,6 +277,8 @@
     var br = c.map(function (i) { return ((d.sets || {})[i.sku] || L[i.sku] || {}).b; }), has = { adeuk: br.indexOf("adeuk") >= 0, etc: br.some(function (b) { return b && b !== "adeuk"; }) };
     $$("[data-mtobox]").forEach(function (b) { var on = !!has[b.getAttribute("data-mtobox")], x = $("input", b); b.hidden = !on; x.required = on; if (!on) x.checked = false; });
   }
+  // 이름 새긴 키트가 담겼을 때만 따로 동의받는다. 미리 체크하지 않고, '모두 동의'와 저장해 둔 주문서에도 넣지 않는다
+  function enBoxes(c) { var b = $("[data-enbox]"); if (!b) return; var on = c.some(function (i) { return i.en && !i.np; }), x = $("input", b); b.hidden = !on; x.required = on; if (!on) x.checked = false; }
   function drawCart(d, L) {
     var c = cart(), form = $("[data-checkout]"), sub = 0, ok = true;
     c = c.filter(function (i) { return L[i.sku] || (d.sets || {})[i.sku]; }); saveCart(c);
@@ -297,7 +301,7 @@
     var bdisc = ok && BD.n > 1 && BD.pct > 0 && qty >= BD.n ? Math.floor((sub * BD.pct) / 1000) * 10 : 0, cdisc = Math.min(sub - bdisc, cpnOf(sub));
     form.hidden = false; SUB = sub; setTimeout(function () { var aa = $("[data-allagree]", form); if (aa) { var A = ["mkt", "mtoAgree", "mtoAgree2", "agree"].map(function (k) { return form[k]; }).filter(function (x) { return x && !x.closest("[hidden]"); }); aa.checked = A.length > 0 && A.every(function (x) { return x.checked; }); } }, 0); // 모두 동의 칸 맞추기
     var lead = $("[data-cartlead]"); if (lead) { var ad = c.some(function (i) { var l = L[i.sku], S = (d.sets || {})[i.sku]; return (l && l.b === "adeuk") || (S && S.b === "adeuk"); }); lead.hidden = !ad; lead.textContent = nd(((d.cfg || {}).days || {}).adeuk || "주문 제작, 결제 후 약 2~3주 뒤 도착해요."); }
-    mtoBoxes(c, d, L);
+    mtoBoxes(c, d, L); enBoxes(c);
     if (IX.on && lead) { lead.hidden = true; }
     var G = (d.cfg || {}).gift || {}, gb = $("[data-giftbox]"), isG = !IX.on && !!(form.isGift && form.isGift.checked), wrap = isG && form.gwrap.checked ? G.wrap || 0 : 0;
     if (gb) { gb.hidden = G.on === false || IX.on; $("[data-wrapfee]").textContent = G.wrap ? "(+" + won(G.wrap) + ")" : "(무료)"; }
@@ -423,7 +427,7 @@
       btn.disabled = true; m.textContent = intl ? "Preparing your order…" : "주문서를 만드는 중…";
       fetch("/api/shop/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
         items: cart(), coupon: CPN && cpnOf(SUB) ? CPN.code : "", buyer: { name: f.name.value, phone: f.phone.value, email: f.email.value }, gift: !intl && f.isGift && f.isGift.checked ? { from: f.gfrom.value, phone: f.gphone.value, msg: f.gmsg.value, wrap: f.gwrap.checked } : null,
-        zip: intl ? f.ipostal.value : f.zip.value, addr1: intl ? f.iline1.value : f.addr1.value, addr2: intl ? f.iline2.value : f.addr2.value, memo: f.memo.value, agree: f.agree.checked, mtoOk: f.mtoAgree.checked, mtoV: f.mtoAgree.getAttribute("data-v"), mtoOk2: f.mtoAgree2.checked, mkt: !intl && !!(f.mkt && f.mkt.checked), ref: src(),
+        zip: intl ? f.ipostal.value : f.zip.value, addr1: intl ? f.iline1.value : f.addr1.value, addr2: intl ? f.iline2.value : f.addr2.value, memo: f.memo.value, agree: f.agree.checked, mtoOk: f.mtoAgree.checked, mtoV: f.mtoAgree.getAttribute("data-v"), mtoOk2: f.mtoAgree2.checked, enOk: !!f.enAgree.checked, enV: f.enAgree.getAttribute("data-v"), mkt: !intl && !!(f.mkt && f.mkt.checked), ref: src(),
         intl: intl ? { country: f.icountry.value, city: f.icity.value, state: f.istate.value, pm: ipm } : null, widget: !intl && !!TW,
       }) }).then(function (r) { return r.json(); }).then(function (o) {
         if (!o.ok) throw new Error(o.message || (intl ? "We couldn't create your order." : "주문서를 만들지 못했어요."));
@@ -493,16 +497,19 @@
         (o.gift ? '<p class="od__gift"><b>선물</b> → ' + esc(o.gift.to) + " 님" + (o.gift.wrap ? ", 선물 포장" : "") + (o.gift.msg ? "<br>메시지 카드: “" + esc(o.gift.msg) + "”" : "") + "</p>" : "") +
         (o.mto && o.status === "paid" ? '<p class="muted">주문 제작 상품이 들어 있어 발송이 조금 늦을 수 있어요.</p>' : "") + (o.days ? '<p class="muted">' + esc(o.days) + "</p>" : "") + cpnBox(o.rvCpn) + (o.receipt ? '<p><a href="' + esc(o.receipt) + '" target="_blank" rel="noopener">카드 영수증 보기</a> <span class="muted">(사업자 지출 증빙으로 쓸 수 있어요)</span></p>' : "") + '<p class="muted">주문 번호와 휴대폰 뒷자리 4자리로 언제든 이 화면을 다시 볼 수 있어요. 취소, 문의는 ' + esc(o.phone) + " 로 연락 주세요.</p></div>";
       var act = "";
-      if (o.canCancel) act += '<div class="od__act"><p><b>' + (o.ad ? "지금 바로 취소할 수 있어요" : "제작을 시작하기 전이라 바로 취소할 수 있어요") + (o.cancelBy && !o.ad ? " (" + esc(when(o.cancelBy)) + "까지)" : "") + '.</b> 취소하면 결제한 ' + won(o.total) + '이 전액 환불돼요.' + (o.ad ? " 제작이 시작된 뒤에도 발송 전에는 고객센터 " + esc(o.phone) + " 로 알려 주시면 취소해 드려요." : "") + '</p><button type="button" class="btn btn--ghost" data-cancel>주문 취소</button><p class="od__m" role="status" aria-live="polite"></p></div>';
+      if (o.canCancel) act += '<div class="od__act"><p><b>' + (o.ad ? "지금 바로 취소할 수 있어요" : "제작을 시작하기 전이라 바로 취소할 수 있어요") + (o.cancelBy && !o.ad ? " (" + esc(when(o.cancelBy)) + "까지)" : "") + '.</b> 취소하면 결제한 ' + won(o.total) + '이 전액 환불돼요.' + (o.en ? " 이름을 새기기 시작한 뒤에는 마음이 바뀌어도 취소할 수 없어요." : o.ad ? " 제작이 시작된 뒤에도 발송 전에는 고객센터 " + esc(o.phone) + " 로 알려 주시면 취소해 드려요." : "") + '</p><button type="button" class="btn btn--ghost" data-cancel>주문 취소</button><p class="od__m" role="status" aria-live="polite"></p></div>';
       if (o.canReview) act += '<form class="od__act rvf" data-rvform><p><b>상품은 어떠셨나요?</b> 별점과 짧은 후기를 남겨 주세요. 이름은 첫 글자만 보여요.</p><div class="rvf__stars" role="radiogroup" aria-label="별점">' +
         [5, 4, 3, 2, 1].map(function (n) { return '<label><input type="radio" name="stars" value="' + n + '"' + (n === 5 ? " checked" : "") + '><span aria-hidden="true">★</span><b class="sr">' + n + "점</b></label>"; }).join("") +
         '</div><textarea name="text" rows="3" maxlength="500" required placeholder="예: 부품이 깔끔하고 조립 설명이 쉬웠어요."></textarea><label class="rvf__ph">사진 (선택, 3장까지)<input type="file" name="ph" accept="image/*" multiple></label><button class="btn btn--main">후기 남기기</button><p class="od__m" role="status" aria-live="polite"></p></form>';
       if (o.reviewed) act += '<p class="muted">후기를 남겨 주셔서 고맙습니다.</p>';
-      if (o.ad && o.status === "making" && !o.track) act += '<div class="od__act"><p><b>발송 전에는 언제든 취소할 수 있어요.</b> 제작이 시작됐으니 고객센터 ' + esc(o.phone) + ' 로 알려 주세요. 결제한 금액을 모두 돌려 드려요.</p></div>';
+      var pre = (o.status === "paid" || o.status === "making") && !o.track; // 이름 새긴 키트 (관리자가 '새김 시작'을 누르면 enAt)
+      if (o.enAt) act += '<div class="od__act"><p><b>' + esc(when(o.enAt)) + "에 이름을 새기기 시작했어요.</b> 이제 마음이 바뀌어도 이름을 새긴 키트는 취소하거나 반품할 수 없어요. 글자가 틀렸거나 상품에 문제가 있으면 교환하거나 환불해 드려요." + (pre && !o.enAll ? " 이름을 새기지 않은 다른 상품은 발송 전에 취소할 수 있으니 고객센터 " + esc(o.phone) + " 로 알려 주세요." : "") + "</p></div>";
+      else if (o.en && o.status === "making" && pre) act += '<div class="od__act"><p><b>이름을 새기기 전이라 취소할 수 있어요.</b> 고객센터 ' + esc(o.phone) + " 로 알려 주시면 결제한 금액을 모두 돌려 드려요. 이름을 새기기 시작한 뒤에는 마음이 바뀌어도 취소할 수 없어요.</p></div>";
+      if (o.ad && !o.en && o.status === "making" && !o.track) act += '<div class="od__act"><p><b>발송 전에는 언제든 취소할 수 있어요.</b> 제작이 시작됐으니 고객센터 ' + esc(o.phone) + ' 로 알려 주세요. 결제한 금액을 모두 돌려 드려요.</p></div>';
       var RK = { defect: "파손, 누락, 다른 상품", exchange: "교환", change: "단순 변심 반품" };
       if (o.ret) act += '<div class="od__act"><p><b>' + esc(RK[o.ret.k] || "교환과 반품") + " 신청" + (o.ret.st === "done" ? "을 처리했어요" : "을 받았어요") + "</b> (" + esc(o.ret.d) + ")" + (o.ret.st === "done" ? "" : ", 1~2일 안에 연락드릴게요. 급하시면 " + esc(o.phone) + " 로 연락 주세요.") + "</p></div>";
-      else if (o.canReturn) act += '<details class="od__act"><summary>교환과 반품 신청</summary><form class="retf" data-retform><label class="fld">무엇을 원하세요?<select name="kind"><option value="defect">부품이 깨졌거나 빠졌거나 다른 상품이 왔어요</option><option value="exchange">다른 색상, 상품으로 바꾸고 싶어요</option>' +
-        (o.change7 ? '<option value="change">마음이 바뀌어 반품할래요 (' + (o.ad ? "반품 택배비는 실제 금액만, 최대 10,000원" : "왕복 배송비는 손님 부담") + ')</option>' : "") + '</select></label>' + (o.ad ? '<label class="fld" data-want>어떻게 해결해 드릴까요?<select name="want"><option value="parts">부품만 새로 받기</option><option value="swap">전체 교환</option><option value="refund">환불</option></select></label>' : "") + '<label class="fld">자세한 사유<textarea name="reason" rows="3" maxlength="300" required placeholder="예: 꼬리 부품 하나가 부러져 왔어요. 사진은 카카오톡으로 보낼게요."></textarea></label>' +
+      else if (o.canReturn) act += '<details class="od__act"><summary>교환과 반품 신청</summary><form class="retf" data-retform><label class="fld">무엇을 원하세요?<select name="kind"><option value="defect">부품이 깨졌거나 빠졌거나 다른 상품이 왔어요' + (o.en ? ", 글자가 틀려요" : "") + "</option>" + (o.enAt && o.enAll ? "" : '<option value="exchange">다른 색상, 상품으로 바꾸고 싶어요' + (o.enAt ? " (이름 새긴 키트는 빼고)" : "") + "</option>") +
+        (o.change7 && !(o.enAt && o.enAll) ? '<option value="change">마음이 바뀌어 반품할래요 (' + (o.ad ? "반품 택배비는 실제 금액만, 최대 10,000원" : "왕복 배송비는 손님 부담") + (o.enAt ? ", 이름 새긴 키트는 빼고" : "") + ')</option>' : "") + '</select></label>' + (o.ad ? '<label class="fld" data-want>어떻게 해결해 드릴까요?<select name="want"><option value="parts">부품만 새로 받기</option><option value="swap">전체 교환</option><option value="refund">환불</option></select></label>' : "") + '<label class="fld">자세한 사유<textarea name="reason" rows="3" maxlength="300" required placeholder="예: 꼬리 부품 하나가 부러져 왔어요. 사진은 카카오톡으로 보낼게요."></textarea></label>' +
         '<p class="muted">' + (o.ad ? "핀을 끼우거나 조립한 뒤에는 마음이 바뀌어도 교환과 반품이 어려워요. 상품에 문제가 있으면 조립한 뒤에도 교환하거나 환불해 드려요." : "조립을 시작해 핀을 끼운 상품은 단순 변심 반품이 어려워요.") + ' 사진이 있으면 신청 뒤 연락드릴 때 보내 주세요.</p><button class="btn btn--main">신청하기</button><p class="od__m" role="status" aria-live="polite"></p></form></details>';
       if (act) od.querySelector(".od__card").insertAdjacentHTML("beforeend", act);
       var cb = od.querySelector("[data-cancel]");
