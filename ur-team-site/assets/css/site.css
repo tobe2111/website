@@ -2397,6 +2397,8 @@ a.prod:hover b { color: var(--accent); }
 .tl__form input:not([type]), .tl__form input[type=text], .tl__form input[type=number] { min-height: 42px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; font: inherit; font-size: 15px; width: 100%; min-width: 0; }
 .tl__two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tl__two > label { min-width: 0; }
+.tl__form [hidden]{display:none}
+.tl__two>label{min-width:0;align-content:end}.tl__two select,.tl__two input{width:100%;min-width:0;box-sizing:border-box}
 .tl__fc { max-width: 560px; }
 .tl__ckbox { margin-top: 8px; }
 .tl__ckgo { width: 100%; margin-top: 10px; }
