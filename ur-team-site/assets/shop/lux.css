@@ -222,3 +222,81 @@
 /* 제품 영상 (세로): 다른 사진처럼 각지게, 단추도 각지게 */
 .ax .axvid__box { border-radius: 0; background: #0d0c0b; }
 .ax .axvid__b { border-radius: 0; border-color: rgba(240, 233, 220, .4); color: #f0e9dc; }
+
+/* ── 덜어내기 (2026-12-22 사장님 '좀 조잡한데?'): 구역은 적게, 카드에는 이름과 값만, 사진은 바탕에 스며들게 ── */
+.hc__b, .axt__sci, .axt__real, .axt__140, .oxc__k, .oxc__d, .ax .pre__big { display: none; }
+.axt h3, .hc h3, .oxc h3 { font-size: 18px; font-weight: 400; line-height: 1.4; }
+.axt__txt, .hc__txt, .oxc__txt { gap: 2px; padding-top: 16px; }
+.axt__meta, .oxc__m { color: var(--mut2); font-size: 13.5px; }
+.axt__price, .hc__price, .oxc__price { padding-top: 4px; font-size: 14.5px; color: var(--mut); }
+.pre b { color: var(--mut); } .pre small { color: var(--mut2); font-size: 12.5px; }
+/* 회색 받침대가 네모나게 잘려 보이지 않게, 사진 둘레를 바탕색으로 녹인다 */
+.axt__pic, .hc__pic--a { position: relative; aspect-ratio: 4 / 3; background: var(--bg); }
+.axt__pic img, .hc__pic--a img { filter: saturate(.55) brightness(.96) contrast(1.06); }
+.axt__pic::after, .hc__pic--a::after { content: ""; position: absolute; inset: -1px; pointer-events: none; background: linear-gradient(0deg, var(--bg) 0%, rgba(13, 12, 11, .5) 14%, transparent 34%), linear-gradient(90deg, var(--bg) 0%, transparent 13%, transparent 87%, var(--bg) 100%), linear-gradient(180deg, var(--bg) 0%, transparent 14%); }
+/* 첫 화면 */
+.hsearch:not(:target):not(:focus-within):not(:has([data-search-res]:not([hidden]))):not(:has(.hsearch__msg:not(:empty))) { display: none; }
+.hsearch { padding-top: 72px; scroll-margin-top: 40px; }
+.hpick__h { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
+.hpick__h h2 { margin: 0; }
+.hpick .hgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.hpick + .hpick .hgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.axd__facts { display: none; }
+/* 출시 알림: 접힌 한 칸 */
+.nt--fold > :not(.nt__top):not(.nt__open) { display: none !important; }
+.nt--fold .nt__lang { display: none; }
+.nt__open { margin-top: 18px; }
+.oxnt .nt--fold { text-align: center; } .oxnt .nt--fold .nt__top { justify-content: center; }
+/* 상품 화면: 같은 말을 두 번 하지 않는다 */
+.axpd__no, .axplate__dl { display: none; }
+.axshots__g figure:nth-child(n + 5) { display: none; }
+.axshots__g figcaption { display: none; }
+.ax .faq__l { border-bottom: 1px solid var(--line); margin-top: 32px; }
+.ax .faq details { border-top: 1px solid var(--line); }
+.ax .faq summary { display: flex; justify-content: space-between; gap: 20px; align-items: center; min-height: 64px; cursor: pointer; font-size: 16.5px; list-style: none; }
+.ax .faq summary::-webkit-details-marker { display: none; }
+.ax .faq summary::after { content: "+"; color: var(--mut2); font-weight: 300; font-size: 20px; } .ax .faq details[open] summary::after { content: "\2212"; }
+.ax .faq details p { margin: 0; padding: 0 40px 28px 0; max-width: 720px; color: var(--mut); line-height: 1.75; }
+/* 온등 */
+.osh-rooms__l--txt { display: flex; flex-wrap: wrap; gap: 0 32px; }
+.osh-rooms__l--txt a { display: flex; align-items: center; min-height: 48px; aspect-ratio: auto; background: none; overflow: visible; }
+.osh-rooms__l--txt a::after { display: none; }
+.osh-rooms__l--txt span { position: static; padding: 0; background: none; } .osh-rooms__l--txt small { display: none; }
+.osh__more { text-align: center; margin-top: 56px; }
+@media (max-width: 1000px) { .hpick .hgrid, .hpick + .hpick .hgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .axs { display: none; } .crumb { display: none; }
+  .axt h3, .hc h3, .oxc h3 { font-size: 15.5px; }
+  /* 글씨가 뼈 위에 겹치지 않게: 사진은 위, 글은 아래 */
+  .hslide { height: auto; display: flex; flex-direction: column; }
+  .hslide img { position: static; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; }
+  .hslide::after { background: linear-gradient(180deg, transparent 60%, var(--bg) 100%); bottom: auto; height: auto; aspect-ratio: 1 / 1; }
+  .hslide__txt { position: static; padding: 8px 20px 64px; max-width: none; }
+  .hslide h1, .hslide h2 { font-size: 34px; margin-bottom: 26px; }
+  .hslide__k { margin-bottom: 12px; }
+  .axa-bento { display: grid; }
+}
+
+/* 브랜드 칸: 큰 사진 하나, 이름, 대표 몇 점 */
+.hpick__pic { display: block; overflow: hidden; height: clamp(380px, 44vw, 640px); margin-bottom: 30px; }
+.hpick__pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; transition: transform 1.4s var(--ease); }
+.hpick__pic--ondeung img { height: 122%; object-position: 50% 0; }
+.hpick__pic:hover img { transform: scale(1.02); }
+.hpick__h h2 small { font: 400 14px/1.4 inherit; font-size: 14px; letter-spacing: 0; color: var(--mut); margin-left: 18px; }
+/* 세로 사진: 네모 자국 없이 */
+.axt__pic:has(img.tall)::before, .hc__pic:has(img.tall)::before { display: none; }
+.axt__pic img.tall, .hc__pic img.tall { width: 100%; height: 100%; object-fit: contain; -webkit-mask-image: radial-gradient(ellipse 27% 62% at 50% 50%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 27% 62% at 50% 50%, #000 55%, transparent 100%); }
+.axshots__g figure:nth-child(n + 4) { display: none; }
+@media (max-width: 760px) {
+  .hpick__pic { margin-inline: -20px; height: auto; aspect-ratio: 1 / 1; margin-bottom: 22px; }
+  .hpick__h h2 small { display: block; margin: 6px 0 0; }
+  .hpick .hgrid > li:nth-child(n + 5) { display: none; }
+  .axa-bento { grid-template-columns: 1fr 1fr; grid-template-rows: auto; overflow: visible; }
+  .axa-bento > a { grid-area: auto !important; width: auto; height: auto; aspect-ratio: 1 / 1; }
+  .axa-bento > a:first-child { grid-column: 1 / -1 !important; aspect-ratio: 4 / 3; }
+  .osh-hero > img { height: auto; aspect-ratio: 1 / 1; object-fit: cover; opacity: 1; }
+  .osh-hero__t { position: static; padding: 8px 20px 0; background: none; }
+  .osh-hero::after { content: ""; position: absolute; top: 0; left: 0; right: 0; aspect-ratio: 1 / 1; background: linear-gradient(180deg, transparent 65%, var(--bg)); pointer-events: none; }
+  .osh-hero { position: relative; }
+}
+@media (max-width: 760px) { .hgift__f, .hgift__c { max-width: 100%; min-width: 0; margin-inline: 0; } }

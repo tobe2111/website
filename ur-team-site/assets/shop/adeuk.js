@@ -86,6 +86,16 @@
   }
   function vszOn(v) { $$("[data-vsz]").forEach(function (x) { x.setAttribute("aria-pressed", x.getAttribute("data-vsz") === String(v) ? "true" : "false"); }); }
   $$("[data-sz]").forEach(function (b) { b.addEventListener("click", function () { setTimeout(paint, 0); var L = +b.getAttribute("data-len"); if (viewer && L) viewer.len(L); vszOn(b.getAttribute("data-sz")); }); });
+  // 출시 알림 칸은 제목과 단추만 보이게 접어 둔다. 단추나 '출시 알림 받기' 링크를 누르면 펼쳐진다
+  var folds = $$("form.nt").map(function (f) {
+    var top = $(".nt__top", f), b = d.createElement("button"); if (!top) return null;
+    b.type = "button"; b.className = "btn btn--main nt__open"; b.textContent = "알림 신청하기"; top.insertAdjacentElement("afterend", b); f.classList.add("nt--fold");
+    var open = function (foc) { f.classList.remove("nt--fold"); b.hidden = true; if (foc) { var i = $("input[name=email]", f); if (i) i.focus({ preventScroll: true }); } };
+    b.addEventListener("click", function () { open(true); }); return { f: f, open: open };
+  }).filter(Boolean);
+  function openFold() { folds.forEach(function (x) { if (!x.f.closest("[hidden]")) x.open(false); }); }
+  d.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest('a[href="#buy"], a[href="#notify"]'); if (a) openFold(); });
+  if (location.hash === "#notify") openFold();
   // 제품 영상: 화면에 들어오면 받아서 재생, 벗어나면 멈춤. 손님이 멈추면 다시 켜기 전까지 그대로. 움직임 줄이기 · 데이터 절약이면 누를 때만 재생
   $$("[data-axvid]").forEach(function (box) {
     var v = $("video", box), b = $("[data-axvid-b]", box), hold = reduce || !!(navigator.connection && navigator.connection.saveData);
@@ -118,19 +128,11 @@
     makeDots(); auto();
     slidesReset = function () { cur = 0; tr.scrollLeft = 0; makeDots(); auto(); };
   }
-  var tabs = $$(".htabs [role=tab]");
-  tabs.forEach(function (t, i) {
-    var pick = function () { tabs.forEach(function (x) { var on = x === t; x.setAttribute("aria-selected", on ? "true" : "false"); x.tabIndex = on ? 0 : -1; $("#" + x.getAttribute("aria-controls")).hidden = !on; }); };
-    t.addEventListener("click", pick);
-    t.addEventListener("keydown", function (e) { var j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : -9; if (j === -9) return; var n = tabs[(j + tabs.length) % tabs.length]; n.focus(); n.click(); });
-  });
-
   // 카드 원본: '지금 구매할 수 있어요' 목록에 모든 상품 카드가 있다 (shop.js 가 가격을 채움). 다른 칸은 여기서 복사해 쓴다.
   var hs = $("[data-home-sale]"), POOL = hs ? $$("li[data-sku]", hs) : [], P = {};
   var okX = function (x) { return x && x.on && x.price > 0 && (x.stock == null || x.stock > 0 || !!x.mto); }; // shop.js 의 onSale 과 같음
   var priceOf = function (li) { var v = [P[li.getAttribute("data-sku")], P[li.getAttribute("data-alt")]].filter(okX).map(function (x) { return x.price; }); return v.length ? Math.min.apply(Math, v) : 0; };
   var onLi = function (li) { return priceOf(li) > 0; };
-  var launched = function (li) { var x = P[li.getAttribute("data-sku")], y = P[li.getAttribute("data-alt")]; return !!((x && x.on && x.price > 0) || (y && y.on && y.price > 0)); }; // 품절이어도 판매는 연 상품
   var bySku = function (s) { return POOL.filter(function (li) { return li.getAttribute("data-sku") === s || li.getAttribute("data-alt") === s; })[0]; };
   var clone = function (li) { var c = li.cloneNode(true); c.hidden = false; $$("img", c).forEach(function (im) { im.loading = "lazy"; }); return c; };
   var safeUrl = function (u) { return typeof u === "string" && u.length < 600 && (/^\/(?!\/)[^\s"'<>\\]*$/.test(u) || /^https:\/\/[^\s"'<>\\]+$/.test(u)); };
@@ -200,22 +202,11 @@
     });
     sec.hidden = !n;
   }
-  function soonAndTabs() { // 판매 중인 것을 앞으로, 아직 판매를 열지 않은 것은 '곧 출시' 칸으로
+  function soonAndTabs() { // 브랜드마다 대표 몇 점: 판매 중인 것을 앞으로
     $$(".htab .hgrid").forEach(function (ul) {
       var L = $$("li[data-sku]", ul), on = L.filter(onLi);
       on.concat(L.filter(function (li) { return !onLi(li); })).forEach(function (li) { ul.appendChild(li); });
-      if (on.length) L.forEach(function (li) { li.hidden = !onLi(li) && !launched(li); });
     });
-    var sec = $("[data-home-soon]"); if (!sec) return;
-    var S = POOL.filter(function (li) { return !launched(li); }), ul = $("ul", sec), more = $("[data-soon-more]", sec), SHOW = 0; // 위 브랜드 칸과 같은 상품이라 처음에는 접어 둔다
-    if (!S.length) return;
-    S.forEach(function (li, i) { var c = clone(li); if (i >= SHOW) c.hidden = true; ul.appendChild(c); });
-    $("[data-soon-n]", sec).textContent = S.length;
-    if (S.length > SHOW) {
-      var b = $("button", more); more.hidden = false; b.textContent = "준비 중인 상품 모두 보기 (" + S.length + ")";
-      b.onclick = function () { var open = b.getAttribute("aria-expanded") !== "true"; $$("li", ul).forEach(function (li, i) { if (i >= SHOW) li.hidden = !open; }); b.setAttribute("aria-expanded", open ? "true" : "false"); b.textContent = open ? "접기" : "준비 중인 상품 모두 보기 (" + S.length + ")"; if (open) { var f = $$("li", ul)[SHOW]; f = f && $("a", f); if (f) f.focus(); } };
-    }
-    sec.hidden = false;
   }
   var homeDone = false;
   function home(e) {

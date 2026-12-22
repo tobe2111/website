@@ -6,7 +6,8 @@
   var $ = function (s, r) { return (r || d).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
   var form = $("[data-osh-form]", sec), list = $("[data-osh-list]", sec), items = $$("li.oxc", list), sort = $("[data-osh-sort]", sec);
   var cats = {}; $$('input[name="c"]', form).forEach(function (i) { cats[i.value] = i.parentNode.querySelector("span").textContent; });
-  var P = {};
+  items.forEach(function (li, k) { li.setAttribute("data-i", k); }); // 추천순 = 화면에 적힌 순서
+  var P = {}, SHOW = 12, lim = SHOW, more = $("[data-osh-more]", sec); // 처음에는 12점만, 더 보기로 24점씩
   function info(li) { var sku = (li.querySelector("[data-price]") || {}).getAttribute ? li.querySelector("[data-price]").getAttribute("data-price") : "", x = P[sku] || null;
     var sale = !!(x && x.on && x.price > 0 && (x.stock == null || x.stock > 0 || x.mto)); return { sale: sale, price: sale ? x.price : 0, h: +li.getAttribute("data-h") || 0, c: li.getAttribute("data-c"), i: +li.getAttribute("data-i") }; }
   function vals(n) { return $$('input[name="' + n + '"]:checked', form).map(function (i) { return i.value; }); }
@@ -22,7 +23,8 @@
       else if (s === "ha" || s === "hd") { if (!A.h !== !B.h) return A.h ? -1 : 1; if (A.h !== B.h) return s === "ha" ? A.h - B.h : B.h - A.h; }
       else if (A.sale !== B.sale) return A.sale ? -1 : 1; // 추천순: 지금 살 수 있는 것 먼저, 그다음 원래 순서
       return A.i - B.i; });
-    rows.forEach(function (r) { list.appendChild(r[0]); });
+    var k = 0; rows.forEach(function (r) { list.appendChild(r[0]); if (!r[0].hidden && ++k > lim) r[0].hidden = true; });
+    if (more) { more.hidden = n <= lim; $("button", more).textContent = "더 보기 (" + (n - lim) + ")"; }
     $$("[data-osh-cnt]", sec).forEach(function (e) { e.textContent = n; });
     $("[data-osh-empty]", sec).hidden = n > 0;
     var pills = c.map(function (v) { return ["c", v, cats[v]]; }).concat(h.map(function (v) { return ["h", v, HN[v]]; }), p.map(function (v) { return ["p", v, PN[v]]; }), sale ? [["sale", "1", "지금 살 수 있는 것"]] : []);
@@ -34,9 +36,10 @@
     $$("[data-qc]", sec).forEach(function (b) { var v = b.getAttribute("data-qc"); var on = v ? c.length === 1 && c[0] === v : !c.length; b.setAttribute("aria-pressed", String(on));
       if (on && b.parentNode.scrollWidth > b.parentNode.clientWidth) b.parentNode.scrollLeft = Math.max(0, b.offsetLeft - b.parentNode.offsetLeft - 60); });
   }
-  function setCats(v) { $$('input[name="c"]', form).forEach(function (i) { i.checked = v.indexOf(i.value) >= 0; }); draw(); }
+  function setCats(v) { $$('input[name="c"]', form).forEach(function (i) { i.checked = v.indexOf(i.value) >= 0; }); lim = SHOW; draw(); }
   function reset() { $$("input", form).forEach(function (i) { i.checked = false; }); draw(); }
-  form.addEventListener("change", draw); sort.addEventListener("change", draw);
+  if (more) $("button", more).addEventListener("click", function () { var at = lim; lim += 24; draw(); var f = $$("li.oxc:not([hidden]) a", list)[at]; if (f) f.focus({ preventScroll: true }); });
+  form.addEventListener("change", function () { lim = SHOW; draw(); }); sort.addEventListener("change", draw);
   $$("[data-osh-reset]", sec).forEach(function (b) { b.addEventListener("click", reset); });
   $$("[data-qc]", sec).forEach(function (b) { b.addEventListener("click", function () { var v = b.getAttribute("data-qc"); setCats(v ? [v] : []); }); });
   $$("[data-room]").forEach(function (a) { a.addEventListener("click", function () { setCats([a.getAttribute("data-room")]); }); });
