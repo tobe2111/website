@@ -63,5 +63,27 @@
  "t-rex": [
   "01",
   "03"
+ ],
+ "velociraptor": [
+  "01",
+  "03"
+ ],
+ "t-rex-roaring-140": [
+  "01",
+  "03"
+ ],
+ "velociraptor-140": [
+  "01",
+  "03"
+ ],
+ "deinonychus": [
+  "01"
+ ],
+ "stegosaurus-140": [
+  "01"
+ ],
+ "t-rex-roaring": [
+  "01",
+  "03"
  ]
 }
