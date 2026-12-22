@@ -2532,7 +2532,7 @@ function tdDraw() { const now = Date.now(), L = (SH.orders || []).filter((o) => 
   const opened = new Set([...document.querySelectorAll("#tdRows details[open]")].map((d) => d.closest("[data-td]").dataset.td));
   $("#tdCnt").textContent = L.length ? `${L.length}건` : "";
   const G = new Map(), plus = (t, n) => G.set(t, (G.get(t) || 0) + n);
-  $("#tdRows").innerHTML = L.map(({ o, t0, due, d }) => { const T = o.todo || {}, its = flat(o.items), pk = its.map((i) => ({ i, p: tdPack(i) })), left = Math.ceil((due - now) / 864e5), fabs = o.fabs || (o.fab ? [o.fab] : []), ad = pk.some((x) => x.p), jlcBy = t0 + Math.max(1, lateD(o) - 9) * 864e5;
+  $("#tdRows").innerHTML = L.map(({ o, t0, due, d }) => { const T = o.todo || {}, its = flat(o.items), pk = its.map((i) => ({ i, p: tdPack(i) })), left = Math.ceil((due - now) / 864e5), fabs = o.fabs || (o.fab ? [o.fab] : []), ad = pk.some((x) => x.p), jlcBy = t0 + Math.max(1, Math.min(14, lateD(o)) - 9) * 864e5;
     if (!T.parts) for (const { p } of pk) if (p) { p.lines.forEach((l) => plus(l.t, l.n)); } if (!T.pack) for (const { i, p } of pk) if (p && p.box) plus("상자 " + p.box, i.qty);
     const st = left <= 0 ? ["r", `${1 - left > 1 ? -left + "일 " : ""}늦음`] : left <= 4 ? ["a", `${left}일 남음`] : ["g", `${left}일 남음`], sent = fabs.length && fabs.every((f) => f.sent), m = tdMoney(o);
     const nm = (i) => esc(i.name.replace(/^(아득|온등)\s*/, "")) + (i.qty > 1 ? ` ${i.qty}세트` : ""), many = pk.filter((x) => x.p).length > 1, li = (k, done, t, sub) => `<li class="${done ? "ok" : ""}">${k ? `<label class="chk"><input type="checkbox" data-tdk="${k}"${done ? " checked" : ""}> <b>${t}</b></label>` : `<span class="chk"><i>${done ? "✓" : "○"}</i> <b>${t}</b></span>`}${sub ? `<div class="muted">${sub}</div>` : ""}</li>`;
