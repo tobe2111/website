@@ -268,6 +268,14 @@ test("리포트 누락 경보, 12:30 이 지나도 오늘 받아야 할 고객�
   assert.equal((await watchReports(env, noon + 600000, async () => ({ sent: true }))).skipped, "done");
   const page = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
   assert.match(page, /오늘 리포트 누락/);
+  // 메일 설정이 없는 실제 사이트: 실행 키가 있으면 보낼 편지함으로, 둘 다 없으면 보냈다고 하지 않음
+  await D.setSetting(env.DB, MISSING_KEY, "");
+  assert.equal((await watchReports({ DB: env.DB }, noon)).mailed, 0);
+  await D.setSetting(env.DB, MISSING_KEY, "");
+  assert.equal((await watchReports({ DB: env.DB, GITHUB_ACTIONS_TOKEN: "ghp_x" }, noon)).mailed, 1);
+  const box = await D.all(env.DB, "SELECT kind, subject, html FROM ads_outbox");
+  assert.equal(box.length, 1); assert.equal(box[0].kind, "ops"); assert.match(box[0].subject, /2곳/);
+  await D.run(env.DB, "DELETE FROM ads_outbox");
   // 다 받은 날은 조용
   await D.setSetting(env.DB, MISSING_KEY, "");
   await D.run(env.DB, "UPDATE ads_clients SET sent_on=? WHERE enabled=1", A.kstToday());

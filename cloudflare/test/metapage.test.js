@@ -268,6 +268,16 @@ test("광고주 주간 요약 메일: 이메일 넣은 계정만 · 월요일 10
   assert.doesNotMatch(mails[0].html, /마진/);
   assert.ok(!/—/.test(mails[0].html));
   assert.equal((await M.sendWeeklyDigests(env, mon + 3600000, send)).sent, 0, "같은 주는 한 번만");
+  // 메일 설정이 없어도 실행 키가 있으면 보낼 편지함으로 (주간 요약 · 급한 신호), 같은 것을 두 번 넣지 않음
+  const envQ = { DB: env.DB, GITHUB_ACTIONS_TOKEN: "ghp_x" }, box = async () => (await env.DB.prepare("SELECT customer_id, kind, to_addr FROM ads_outbox").all()).results;
+  await setSetting(env.DB, "meta_weekly:5550001", "");
+  assert.equal((await M.sendWeeklyDigests({ DB: env.DB }, mon)).skipped, "no-email");
+  assert.equal((await M.sendWeeklyDigests(envQ, mon)).sent, 1); assert.equal((await M.sendWeeklyDigests(envQ, mon)).sent, 0);
+  const al = { ...REPORT(), alerts: [{ type: "t", level: "높음", date: "2026-12-14", title: "광고 멈춤", detail: "x" }] };
+  assert.equal(await M.sendAlertMail({ DB: env.DB }, env.DB, a, al), false);
+  assert.equal(await M.sendAlertMail(envQ, env.DB, a, al), true); assert.equal(await M.sendAlertMail(envQ, env.DB, a, al), false);
+  assert.deepEqual((await box()).map((b) => [b.customer_id, b.kind, b.to_addr]), [["메타 5550001", "weekly", "owner@example.com"], ["메타 5550001", "alert", "owner@example.com"]]);
+  await env.DB.prepare("DELETE FROM ads_outbox").run();
   const pv = await f("/super/meta/5550001/weekly", { headers: { cookie: jar } });
   assert.equal(pv.status, 200);
   assert.match(await pv.text(), /받는 곳: owner@example.com/);
