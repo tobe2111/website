@@ -7,6 +7,7 @@
 //   ② 광고 계정 숫자: 구매 전환이 있는지, 최근에 실제로 잡혔는지 (매일 자동 분석이 올린 리포트)
 // 결제 완료 페이지는 주문을 해야 열려 직접 볼 수 없다. 그래서 '구매가 잡히는지'는 ②로만 판단한다.
 import { checkWebhookUrl } from "./apiv1.js";
+import { effTracked } from "./ads.js";
 
 const MAX_HTML = 1_500_000;
 const HOPS = 4;
@@ -170,11 +171,12 @@ export function checklist({ scan = null, google = null, naver = null, meta = nul
   // 네이버
   const nv = scan && scan.naver;
   const pages = naver && naver.tracking && Array.isArray(naver.tracking.pages) ? naver.tracking.pages : [];
+  const naverTracked = effTracked(naver);     // 구매는 잡히지만 마진 · 건수 때문에 클릭 효율로 판단하는 계정
   const wcsOk = store ? true : nv ? nv.wcs : pages.length ? pages.some((p) => p.wcs) : null;
   out.push({ key: "naver", name: "네이버", rows: [
     row("홈페이지에 네이버 공통 스크립트", wcsOk, store ? "스마트스토어: 자동" : wcsOk == null ? "홈페이지를 읽지 못했습니다" : wcsOk ? `있음 (wcslog)${inBox(nv)}` : "보이지 않습니다", FIX.naverWcs),
-    row("최근 구매가 잡힘", naver && naver.mode ? naver.mode !== "efficiency" : null,
-      (naver && naver.mode ? (naver.mode === "efficiency" ? "리포트가 클릭 효율로만 판단 중 (구매가 안 잡힘)" : (naver.tracking && naver.tracking.summary) || "리포트가 매출 · 문의로 판단 중")
+    row("최근 구매가 잡힘", naver && naver.mode ? naver.mode !== "efficiency" || naverTracked : null,
+      (naver && naver.mode ? (naver.mode === "efficiency" && !naverTracked ? "리포트가 클릭 효율로만 판단 중 (구매가 안 잡힘)" : (naver.tracking && naver.tracking.summary) || "리포트가 매출 · 문의로 판단 중")
         : "네이버 고객을 고르지 않았습니다") + (nv && nv.via === "gtm" && nv.conversion ? " · 태그 관리자에 네이버 전환 스크립트 있음" : ""), store ? FIX.smartstore : FIX.naverBuy),
   ] });
 

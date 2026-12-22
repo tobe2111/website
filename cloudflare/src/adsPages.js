@@ -861,6 +861,7 @@ export async function adsMonthly(ctx) {
     ${kpi("광고비", won(t.cost), dl("cost"))}
     ${kpi("클릭", `${Math.round(num0(t.clk)).toLocaleString("ko-KR")}회`, dl("clk"))}
     ${leadsMode ? kpi("판단 기준", "홈페이지 문의", "", "광고로 온 문의 수 · 문의 1건 비용으로 판단")
+      : A.effTracked(m) ? kpi("전환매출", won(t.sales), delta(num0(t.sales), num0(pv.sales)), `${A.effWhy(m)} 클릭 효율로 판단`)
       : eff ? kpi("전환 추적", "설정 안 됨", "", "이익 계산 불가 · 클릭 효율로만 판단")
       : kpi("전환매출", won(t.sales), delta(num0(t.sales), num0(pv.sales)), `ROAS ${pct(t.roas)}`)}
     ${eff ? kpi("전환", `${Math.round(num0(t.conv)).toLocaleString("ko-KR")}건`, dl("conv"))
@@ -1129,7 +1130,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <input type="hidden" name="_csrf" value="${esc(csrf)}" />
       <div class="ads-quick-head" aria-hidden="true"><span>고객 · 최근 28일 광고비</span><span>받을 메일</span><span>마진율 %</span><span>발송</span></div>
       ${qs.map((c) => `<div class="ads-quick-row"><input type="hidden" name="id" value="${esc(c.customer_id)}" />
-        <div class="ads-quick-name"><b>${esc(c.name)}</b><span class="ads-muted ads-small">${won(c.last_cost)}${c.last_mode === "efficiency" ? " · 전환 추적 없음" : ""}</span></div>
+        <div class="ads-quick-name"><b>${esc(c.name)}</b><span class="ads-muted ads-small">${won(c.last_cost)}${c.last_mode === "efficiency" ? (A.clientTracked(c) ? " · 클릭 효율로 판단" : " · 전환 추적 없음") : ""}</span></div>
         <label><span class="sr-only">${esc(c.name)} 받을 메일</span><input type="text" name="email_${esc(c.customer_id)}" value="${esc(c.email)}" placeholder="ceo@example.com" autocomplete="off" /></label>
         <label><span class="sr-only">${esc(c.name)} 마진율</span><input type="number" name="margin_${esc(c.customer_id)}" value="${esc(c.margin)}" min="1" max="100" step="0.5" inputmode="decimal" /></label>
         <label class="ads-check"><input type="checkbox" name="on_${esc(c.customer_id)}" value="1" /> 켜기</label></div>`).join("")}
@@ -1385,7 +1386,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <td><a href="#c-${esc(c.customer_id)}"><b>${esc(c.name)}</b></a><span class="ads-sub2">${A.isManaged(c) ? "AI 관리" : "관리 꺼짐"} · ${c.enabled ? "발송 켜짐" : "발송 꺼짐"}${c.frequency && c.frequency !== "daily" ? ` · ${esc(A.FREQUENCIES[c.frequency] || "")}` : ""}</span></td>
       <td>${esc(c.manager || "-")}</td><td class="ads-l">${riskBadges(c) || '<span class="ads-muted">-</span>'}</td>
       <td>${c.last_at ? won(c.last_cost) : "-"}</td>
-      <td>${c.last_at ? (c.last_mode === "efficiency" ? '<span class="ads-muted">추적 없음</span>' : c.last_mode === "leads" ? '<span class="ads-muted">문의 기준</span>' : `<b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>`) : "-"}</td>
+      <td>${c.last_at ? (c.last_mode === "efficiency" ? '<span class="ads-muted">' + (A.clientTracked(c) ? "효율 기준" : "추적 없음") + "</span>" : c.last_mode === "leads" ? '<span class="ads-muted">문의 기준</span>' : `<b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>`) : "-"}</td>
       <td>${planCell(c)}</td>
       <td>${c.coupang_at ? `<b class="${c.coupang_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.coupang_profit)}</b>` : "-"}</td>
       <td>${c.last_at ? esc(stamp(c.last_at)) : "-"}</td><td>${Number(c.view_count) || 0}회${c.last_view_at ? `<span class="ads-sub2">${esc(stamp(c.last_view_at))}</span>` : ""}</td></tr>`;

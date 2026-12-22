@@ -168,6 +168,8 @@
   // 문의 기준(leads), 홈페이지 문의 추적으로 판단했지만 문의 1건 가치를 몰라 이익 금액은 없는 계정. 이익 칸은 효율 모드처럼 숨김
   var LEADS = !!(R && R.mode === "leads");
   var EFF = !!(R && R.mode === "efficiency") || LEADS;
+  // 전환은 잡히지만 클릭 효율로 판단하는 까닭 (ads.js EFF_REASON 과 같은 이름), 없으면 정말 전환 추적이 없는 계정
+  var EFFWHY = R && R.mode === "efficiency" ? { fewConv: "전환이 아직 적어", noBaseline: "마진율을 모르고 매출이 광고비보다 적어", noValue: "전환에 제대로 된 매출 금액이 없어" }[R.effReason] || "" : "";
   var LI = R && R.leads && typeof R.leads === "object" ? R.leads : null;
   // 마진율을 아직 넣지 않은 고객, 기본값(예: 25%)으로 계산한 '실제 이익 · 손해'를 앞에 내세우면
   // 광고를 못하는 것처럼 보이고 사실과도 다를 수 있음. 매출 · 배수만 보여 주고 이익은 마진을 넣은 뒤에.
@@ -194,13 +196,16 @@
       '<p class="ads-muted ads-small">업데이트 ' + esc(String(R.generatedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>", "ads-headpanel");
     var effNote = LEADS ? '<div class="ads-alert is-info"><b>홈페이지 문의 추적으로 판단했습니다</b><p>광고로 들어온 손님이 전화 · 카톡 · 상담 신청을 몇 번 했는지 키워드별로 세어, ' +
       "계정 평균보다 문의를 싸게 받는 키워드는 키우고 비싸게 받는 키워드는 줄이도록 판단했습니다. 문의 1건이 평균 얼마의 매출로 이어지는지 알려 주시면 실제 이익까지 계산해 드립니다.</p></div>"
+      : EFFWHY ? '<div class="ads-alert is-info"><b>지금은 클릭 효율을 기준으로 판단합니다</b><p>전환 ' + cnt(t.conv) + "건 · 매출 " + won(t.sales) + "이 잡히고 있지만, " + EFFWHY +
+      " 실제 남은 돈(이익)은 아직 계산하지 않습니다. 광고비보다 값을 하는 키워드는 클릭이 비싸도 입찰가를 내리지 않습니다." +
+      (R.effReason === "noBaseline" ? (BASE ? ' <a href="' + esc(BASE) + '/setup">마진율을 넣으면</a>' : " 마진율을 넣으면") + " 다음 리포트부터 실제 이익으로 판단합니다." : "") + "</p></div>"
       : EFF ? '<div class="ads-alert is-info"><b>이 계정은 전환 추적이 설정돼 있지 않습니다</b><p>그래서 광고로 실제 남은 돈(이익)은 계산할 수 없고, 클릭 효율로만 판단했습니다. ' +
       "네이버 광고시스템에서 <b>전환 추적(프리미엄 로그 분석)</b>을 설정하면 다음 리포트부터 키워드별 실제 이익까지 계산해 드립니다.</p></div>" : "";
     // 전환 추적 설치로 이끄는 단추, 설치 안내 · 우리 코드 받기(고객 링크) · 유어팀에 맡기기
     var trackCta = '<p class="ads-track-cta"><a class="btn btn-ghost btn-sm" href="/ads/guide/tracking" target="_blank" rel="noopener">설치 안내 보기 ↗</a>' +
       (BASE && !data.leadTracking ? '<a class="btn btn-primary btn-sm" href="' + esc(BASE) + '/setup#track">유어팀 추적 코드 받기</a>' : "") +
       '<a class="btn btn-ghost btn-sm" href="https://ur-team.com/contact/?topic=' + encodeURIComponent("문의 추적 설치") + '" target="_blank" rel="noopener">유어팀에 설치 맡기기 ↗</a></p>';
-    if (EFF && !LEADS) effNote = effNote.replace(/<\/div>$/, trackCta + "</div>");
+    if (EFF && !LEADS && !EFFWHY) effNote = effNote.replace(/<\/div>$/, trackCta + "</div>");
     // (우리 문의 추적 코드 받기는 위 trackCta 단추로, 같은 안내를 두 번 띄우지 않음)
     // 기준선 대비, 시작 전 성과와 지금(같은 계산)을 나란히. 좋아진 쪽은 초록
     function baselinePanel() {
@@ -228,7 +233,7 @@
         ? kpi("광고로 온 문의", cnt(LI.matched) + "건", "문의 1건에 " + won(LI.cpl) + " · 전화 · 카톡 · 신청", "is-up") +
           kpi("아낄 수 있는 돈", "약 " + won(R.saving), "문의를 비싸게 받는 키워드를 줄였을 때 (같은 기간 기준)", "is-up")
         : EFF
-        ? kpi("전환 추적", "설정 안 됨", "이익 계산 불가 · 클릭 효율로만 판단", "is-warn") +
+        ? (EFFWHY ? kpi("광고로 생긴 매출", won(t.sales), "전환 " + cnt(t.conv) + "건 · 클릭 효율로 판단", "", spSales) : kpi("전환 추적", "설정 안 됨", "이익 계산 불가 · 클릭 효율로만 판단", "is-warn")) +
           kpi("아낄 수 있는 돈", "약 " + won(R.saving), "효율 낮은 키워드를 줄였을 때 (같은 기간 기준)", "is-up")
         : NOMARGIN
         ? kpi("네이버 표시 ROAS", pct((R.naverShown || t).roas), "전환매출 " + won((R.naverShown || t).sales)) +
@@ -265,7 +270,7 @@
     }
     // 같은 문제(전환 추적)를 상자 두 개로 말하지 않는다, 점검 상자가 뜨면 위의 '클릭 효율로만 판단' 상자는 빼고,
     // 그 상자가 하던 말(그래서 이익을 못 계산함)만 점검 상자에 한 줄로 붙인다. 단추도 한 벌만 남는다.
-    if (track && EFF && !LEADS) {
+    if (track && EFF && !LEADS && !EFFWHY) {
       effNote = "";
       track = track.replace("</p>", " 그래서 광고로 실제 남은 돈(이익)은 계산할 수 없고, 클릭 효율로만 판단했습니다.</p>");
     }
@@ -720,10 +725,10 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
     var chCost = CHN.reduce(function (a, c) { return a + n(CH[c[0]].totals.cost); }, 0);
     var cost = n(nt.cost) + n(ct.cost) + chCost;
     var profitKpi = EFF
-      ? kpi("실제 남은 돈", "쿠팡만 " + won(ct.profit), LEADS ? "네이버는 문의 수로 판단해 금액은 계산하지 않습니다" : "네이버는 전환 추적이 없어 이익을 알 수 없습니다", n(ct.profit) >= 0 ? "is-up" : "is-down")
+      ? kpi("실제 남은 돈", "쿠팡만 " + won(ct.profit), LEADS ? "네이버는 문의 수로 판단해 금액은 계산하지 않습니다" : "네이버는 " + (EFFWHY || "전환 추적이 없어") + " 이익을 계산하지 않습니다", n(ct.profit) >= 0 ? "is-up" : "is-down")
       : kpi("광고로 실제 남은 돈", won(n(nt.profit) + n(ct.profit)), "네이버 " + won(nt.profit) + " · 쿠팡 " + won(ct.profit), n(nt.profit) + n(ct.profit) >= 0 ? "is-up" : "is-down");
     if (!C && NOMARGIN) profitKpi = kpi("광고로 생긴 구매 매출", won(nt.sales), "마진율을 넣으면 실제 이익을 계산합니다");
-    else if (!C) profitKpi = EFF ? kpi("실제 남은 돈", "알 수 없음", LEADS ? "네이버는 문의 수로 판단해 금액은 계산하지 않습니다" : "네이버는 전환 추적이 없어 이익을 알 수 없습니다", "is-warn")
+    else if (!C) profitKpi = EFF ? kpi("실제 남은 돈", "알 수 없음", LEADS ? "네이버는 문의 수로 판단해 금액은 계산하지 않습니다" : "네이버는 " + (EFFWHY || "전환 추적이 없어") + " 이익을 계산하지 않습니다", "is-warn")
       : kpi("광고로 실제 남은 돈", won(nt.profit), "네이버 기준 (메타 · 구글은 이익을 계산하지 않습니다)", n(nt.profit) >= 0 ? "is-up" : "is-down");
     else if (!R) profitKpi = kpi("광고로 실제 남은 돈", won(ct.profit), "쿠팡 기준", n(ct.profit) >= 0 ? "is-up" : "is-down");
     var parts = [R ? "네이버 " + won(nt.cost) : "", C ? "쿠팡 " + won(ct.cost) : ""].concat(CHN.map(function (c) { return c[1] + " " + won(CH[c[0]].totals.cost); })).filter(Boolean);
@@ -732,7 +737,7 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
       kpi("아낄 수 있는 광고비", "약 " + won((R ? n(R.saving) : 0) + (C ? n(C.saving) : 0)), "추천대로 조정했을 때", "is-up") + "</div>";
     var row = function (label, per, t, profit) { return "<tr><td>" + esc(label) + '</td><td class="ads-muted">' + esc(per) + "</td><td>" + won(t.cost) + "</td><td>" + profit + "</td></tr>"; };
     var table = panel('<h2 class="ads-h3">매체별</h2><div class="table-scroll"><table class="ads-table"><thead><tr><th>매체</th><th>기간</th><th>광고비</th><th class="ads-l">실제 이익</th></tr></thead><tbody>' +
-      (R ? row("네이버 검색광고", (np.since || "") + " ~ " + (np.until || ""), nt, LEADS ? '<span class="ads-muted">문의 ' + cnt(LI ? LI.matched : 0) + "건</span>" : EFF ? '<span class="ads-muted">전환 추적 없음</span>' : NOMARGIN ? '<span class="ads-muted">마진율 입력 전</span>' : '<b class="' + tone(nt.profit) + '">' + won(nt.profit) + "</b>") : "") +
+      (R ? row("네이버 검색광고", (np.since || "") + " ~ " + (np.until || ""), nt, LEADS ? '<span class="ads-muted">문의 ' + cnt(LI ? LI.matched : 0) + "건</span>" : EFF ? '<span class="ads-muted">' + (EFFWHY ? "매출 " + won(nt.sales) + " · 효율 기준" : "전환 추적 없음") + "</span>" : NOMARGIN ? '<span class="ads-muted">마진율 입력 전</span>' : '<b class="' + tone(nt.profit) + '">' + won(nt.profit) + "</b>") : "") +
       (C ? row("쿠팡 광고", cp.since ? cp.since + " ~ " + cp.until : "올린 보고서 기간", ct, '<b class="' + tone(ct.profit) + '">' + won(ct.profit) + "</b>") : "") +
       CHN.map(function (c) { var tt = CH[c[0]].totals; return row(c[1] + " 광고", (np.since || "") + " ~ " + (np.until || ""), tt, '<span class="ads-muted">ROAS ' + pct(tt.roas != null ? tt.roas : (n(tt.cost) ? n(tt.sales) / n(tt.cost) : 0)) + " (이익 계산 안 함)</span>"); }).join("") +
       '</tbody></table></div><p class="ads-muted ads-small">두 매체의 기간이 다를 수 있습니다. 네이버는 매일 아침 최근 ' + esc(n(np.days) || 14) + "일, 쿠팡은 올린 보고서의 기간입니다.</p>");
