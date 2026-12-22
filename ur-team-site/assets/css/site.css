@@ -95,6 +95,7 @@ main { overflow-x: clip; }
 .nav__group:hover .nav__drop, .nav__group:focus-within .nav__drop { opacity: 1; visibility: visible; transform: none; }
 .nav__drop a { padding: 10px 20px; font-size: 15px; color: var(--ink-2); }
 .nav__drop a:hover { color: var(--accent); background: var(--bg-2); }
+.nav__drop--2 { grid-template-columns: repeat(2, max-content); }
 .hd__cta { min-height: 40px; padding: 0 20px; font-size: 15px; }
 .burger { display: none; width: 44px; height: 44px; margin-left: auto; border: 0; background: none; cursor: pointer; position: relative; }
 .burger span { position: absolute; left: 11px; right: 11px; height: 2px; background: var(--ink); transition: .3s var(--ease); }
