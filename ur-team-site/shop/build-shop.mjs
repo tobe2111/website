@@ -59,6 +59,12 @@ export function buildShop({ ROOT, DIST, site }) {
   for (const p of A) { // 사장님이 고른 새 이름 · 실제 동물 자료 · 검색엔진용 제목
     if (NAME_FIX[p.code]) p.name = NAME_FIX[p.code] + (p.big ? " (140%)" : "");
     const R = REAL[p.code]; if (R) { p.real = R; if (!p.sci) p.sci = R.sci; }
+    // 살았던 시대는 한국어로만: 영어로 적혀 온 것은 옮기고, 뒤의 (68–66 Ma) 같은 표기는 뺀다
+    const EN = { "Late Cretaceous": "후기 백악기", "Early Cretaceous": "전기 백악기", "Late Jurassic": "후기 쥐라기", "Middle Jurassic": "중기 쥐라기", "Early Jurassic": "전기 쥐라기", "Late Triassic": "후기 트라이아스기", Pleistocene: "플라이스토세" };
+    const en = Object.keys(EN).find((k) => (p.era || "").startsWith(k));
+    if (en) p.era = EN[en] + (R && R.when ? ", " + R.when.replace(/^약 /, "") : "");
+    p.era = (p.era || "").replace(/\s*\([^)]*\b[Mk]a\)$/, "");
+    if (/[A-Za-z]/.test(p.era)) throw new Error("살았던 시대에 영어가 남음: " + p.slug + " " + p.era);
     p.base = p.name.replace(/ \(140%\)$/, "");
     p.title = `${p.base} 화석 골격 조립 키트${p.big ? " 140% 큰 판" : ""}`;
   }
