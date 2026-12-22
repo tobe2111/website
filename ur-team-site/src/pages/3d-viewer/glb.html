@@ -15,7 +15,7 @@
           <span>STL · OBJ · 3MF · STEP · IGES · PLY · OFF · GLB · glTF · AMF · VRML(WRL) · X3D · DAE · ZIP. 풀컬러 · 겉면 그림도 그대로 보입니다(그림 파일은 모델과 함께 고르거나 ZIP으로).</span>
         </label>
 
-        <div class="tl__view"><canvas data-view aria-label="3D 모델 보기. 끌어서 돌리고, 휠로 확대합니다" role="img"></canvas><p class="tl__hint">끌어서 돌리기 · 휠로 확대</p></div>
+        <div class="tl__view"><canvas data-view aria-label="3D 모델 보기. 끌어서 돌리고, 휠로 확대합니다" role="img"></canvas><p class="tl__hint">끌어서 돌리기 · 휠이나 두 손가락으로 확대</p></div>
         <p class="tl__msg" data-msg role="status" aria-live="polite">파일은 서버로 올라가지 않고, 이 브라우저 안에서만 처리됩니다.</p>
         <dialog class="tl__pop" data-offer aria-labelledby="tl-pop-h">
           <button type="button" class="tl__pop-x" data-offer-close aria-label="닫기">×</button>
@@ -100,7 +100,7 @@
   <div class="wrap faq">
     <div class="head"><h2 class="h2">자주 묻는 질문</h2></div>
     <div class="acc">
-      <details open><summary><span class="l">Q1</span>GLB 파일은 어떤 프로그램으로 여나요?</summary><div class="acc__body"><p>이 페이지에서 바로 열 수 있고, Blender와 웹 3D 뷰어도 엽니다. 크기 · 부피 같은 출력 정보까지 보려면 이 페이지가 편합니다. 그림이 들어 있으면 모델이 색을 입은 채로 보입니다.</p></div></details>
+      <details open><summary><span class="l">Q1</span>GLB 파일은 어떤 프로그램으로 여나요?</summary><div class="acc__body"><p>설치 없이 여는 가장 쉬운 방법은 웹 뷰어입니다. 이 페이지에 GLB 파일을 끌어다 놓으면 바로 열립니다. 모양을 고치려면 무료 프로그램 Blender에서 가져오기(Import) → glTF 2.0을 고르면 됩니다. 크기 · 부피 같은 출력 정보까지 보려면 이 페이지가 편합니다. 그림이 들어 있으면 모델이 색을 입은 채로 보입니다.</p></div></details>
       <details><summary><span class="l">Q2</span>GLB와 glTF는 같은 건가요?</summary><div class="acc__body"><p>같은 표준입니다. glTF는 JSON 글자 파일에 데이터(.bin)와 그림을 따로 두고, GLB는 그것을 파일 하나로 묶었습니다. 둘 다 이 뷰어에서 열립니다. 웹에 올릴 때는 하나로 묶인 GLB가 편합니다.</p></div></details>
       <details><summary><span class="l">Q3</span>GLB 모델을 실물로 출력할 수 있나요?</summary><div class="acc__body"><p>STL이나 3MF로 바꾸면 출력할 수 있습니다. 이 도구는 m를 mm로 바꾸고 방향도 출력 기준에 맞춥니다. 다만 화면용 모델은 수리가 필요한 경우가 많아 열린 모서리를 먼저 확인하세요. 크기는 '가장 긴 변 (mm)'으로 정할 수 있습니다.</p></div></details>
       <details><summary><span class="l">Q4</span>파일이 서버에 올라가나요?</summary><div class="acc__body"><p>아닙니다. 변환과 미리보기는 모두 지금 쓰시는 브라우저 안에서 처리되고, 파일은 어디에도 전송되지 않습니다. 회사 도면처럼 밖으로 내보내기 어려운 파일도 안심하고 쓰실 수 있습니다.</p></div></details>
@@ -109,7 +109,7 @@
       <details><summary><span class="l">Q7</span>분할 파일은 어떻게 합치나요?</summary><div class="acc__body"><p>같은 폴더에 모든 조각(.001, .002 …)을 둔 뒤, 반디집이나 7-Zip 에서 첫 조각(.001)을 열고 압축을 풀면 원래 파일이 나옵니다.</p></div></details>
       <details><summary><span class="l">Q8</span>변환한 파일을 실제로 출력할 수 있나요?</summary><div class="acc__body"><p>네. 유어팀이 출력 전에 모델 파일의 문제점(구멍, 얇은 벽, 받침이 필요한 곳 등)을 검토해 피드백을 드리고, FDM · SLA 장비 62대로 출력해 드립니다. 견적은 크기 · 소재 · 수량에 따라 정해지고, 보통 8~15일 안에 배송합니다. 변환기에서 연 모델의 크기와 부피는 견적 문의서에 자동으로 채워집니다.</p></div></details>
       <details><summary><span class="l">Q9</span>GLB와 FBX는 무엇이 다른가요?</summary><div class="acc__body"><p>GLB는 웹 · AR에서 바로 보여 주려고 만든 공개 표준이고, 모양 · 재질 · 그림을 파일 하나에 담습니다. FBX는 게임 · 영상 제작 프로그램끼리 모델과 움직임을 주고받을 때 많이 쓰는 형식입니다. 이 뷰어는 GLB를 열고 FBX는 열지 않습니다. FBX는 Blender에서 불러와 GLB로 내보내면 됩니다.</p></div></details>
-      <details><summary><span class="l">Q10</span>GLB 파일은 어떻게 만드나요?</summary><div class="acc__body"><p>Blender의 내보내기에서 glTF 2.0(.glb)을 고르거나, 가지고 있는 모델을 <a href="/3d-converter/stl-to-glb/">STL → GLB</a> · <a href="/3d-converter/obj-to-glb/">OBJ → GLB</a> 변환기에 넣으면 됩니다.</p></div></details>
+      <details><summary><span class="l">Q10</span>GLB 파일은 어떻게 만드나요?</summary><div class="acc__body"><p>Blender의 내보내기에서 glTF 2.0(.glb)을 고르거나, 가지고 있는 모델을 <a href="/3d-converter/stl-to-glb/">STL → GLB</a> · <a href="/3d-converter/obj-to-glb/">OBJ → GLB</a> 변환기에 넣으면 됩니다.</p></div></details><details><summary><span class="l">Q11</span>휴대폰에서도 GLB 파일을 열 수 있나요?</summary><div class="acc__body"><p>네. 휴대폰 브라우저로 이 페이지를 열고 파일을 고르면 됩니다. 앱을 설치하지 않아도 되고, 한 손가락으로 돌리고 두 손가락으로 확대할 수 있습니다. 파일이 아주 크면 휴대폰 메모리가 모자랄 수 있으니 그때는 컴퓨터에서 열어 주세요.</p></div></details><details><summary><span class="l">Q12</span>GLB를 열었는데 색이 안 보이거나 하얗게 나와요</summary><div class="acc__body"><p>파일에 색 그림이 들어 있지 않은 경우가 많습니다. glTF에서 그림 파일(png · jpg)을 따로 두고 모델만 옮기면 색이 빠지니, 그림까지 한 파일에 담는 GLB로 다시 내보내거나 폴더 전체를 ZIP으로 묶어 열어 보세요.</p></div></details>
     </div>
   </div>
 </section>
