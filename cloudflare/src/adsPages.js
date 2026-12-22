@@ -21,7 +21,7 @@ import { naverAdsReady, naverCall, sealCreds } from "./naverAds.js";
 import { askEnabled, askClaude, compactContext, ASK_MAX_CHARS, ASK_PER_DAY } from "./adsAi.js";
 import { turnstileWidget, turnstileScript, turnstileVerify } from "./turnstile.js";
 import { back } from "./http.js";
-import { cap, EMAIL_RE } from "./util.js";
+import { cap, EMAIL_RE, maskEmail } from "./util.js";
 
 // 머리글: 파란 기본 마크 대신 유어팀 글자 로고 + '광고 리포트'
 const PRODUCT = { name: "유어팀 광고 리포트", home: "/ads", mark: "storefront", nav: false, logo: "/img/urteam-logo.png", logoLabel: "광고 리포트" };
@@ -350,7 +350,7 @@ export async function adsDashboard(ctx) {
         <ol class="ads-start" aria-label="시작 순서">
           ${step(marginSet, !marginSet, "순마진율 넣기", "판매가에서 원가 · 수수료 · 배송비를 빼고 남는 비율입니다. 모르시면 '몰라요'를 고르면 지금까지의 광고 성과를 기준으로 판단합니다.")}
           ${step(keyed, !keyed && marginSet, "네이버 광고 키 넣기", "네이버 광고 화면에서 복사해 붙여넣는 두 줄입니다. 찾는 순서는 설정 화면에 적어 두었습니다. 저장하면 잠가 두고 다시 보여 주지 않습니다.")}
-          ${step(false, keyed, "첫 리포트 받기", keyed ? "만드는 중입니다. 15분이 지나도 그대로면 담당자에게 알려 주세요." : "키를 저장하는 순간 만들기 시작합니다. 그 뒤로는 매일 아침 8시에 새로 옵니다.")}
+          ${step(false, keyed, "첫 리포트 받기", keyed ? "만드는 중입니다. 15분이 지나도 그대로면 담당자에게 알려 주세요." : "키를 저장하는 순간 만들기 시작합니다. 그 뒤로는 매일 아침 8시에 새 숫자로 바뀌고, 설정에서 받을 메일을 적으시면 메일로도 보내 드립니다.")}
         </ol>
         <p class="ads-start-cta"><a class="btn ${keyed ? "btn-ghost" : "btn-primary"}" href="/ads/r/${esc(c.token)}/setup">${keyed ? "설정 보기" : "설정 시작하기 (2분)"}</a>
           <a class="btn btn-ghost" href="/ads/demo" target="_blank" rel="noopener">완성된 리포트 예시 보기</a></p>
@@ -446,7 +446,7 @@ function dashData(ctx, c, report, coupang, actions, months) {
     canDelete: Number(actions[i].applied) !== 1 && (operator || A.canClientDelete(actions[i])) }));
   return { name: c.name, report, coupang, actions: list, saved: A.totalSaved(list), appliedSaved: A.totalSaved(list.filter((a) => a.applied && !a.undoneAt)), months, actionKinds: A.ACTIONS,
     csrf: ctx.csrf || "", operator, base: `/ads/r/${c.token}`, firstVisit: !operator && Number(c.view_count || 0) < 3, canAsk: askEnabled(ctx.env), askMax: ASK_MAX_CHARS,
-    settings: { margin: c.margin, marginConfirmed: !!c.margin_confirmed, autopilot: !!c.autopilot, organic: c.organic, minClicks: c.min_clicks,
+    settings: { margin: c.margin, marginConfirmed: !!c.margin_confirmed, autopilot: !!c.autopilot, noMail: !String(c.email || "").trim(), organic: c.organic, minClicks: c.min_clicks,
       marginUnknown: !!c.margin_unknown && !c.margin_confirmed, baseline: A.baselineRoasOf(c) > 0 ? A.parseBaseline(c.baseline) : null },
     // 승인형 적용, 로그인한 운영사이고 네이버 광고 API 열쇠가 있을 때만 단추가 생긴다
     apply: operator && (naverAdsReady(ctx.env) || !!c.naver_creds) ? `/super/ads/client/${c.customer_id}/apply` : "" };
@@ -479,6 +479,7 @@ export async function adsSetupPage(ctx) {
   if (!c) return notFoundResponse(ctx);
   const q = ctx.query;
   const base = `/ads/r/${c.token}`;
+  const mailTo = String(c.email || "").split(/[;,]/).map((e) => maskEmail(e.trim())).filter(Boolean).join(", ");
   const field = (title, input, hint = "") => `<label class="ads-field"><span class="ads-field-k">${title}</span>${input}${hint ? `<span class="ads-field-h">${hint}</span>` : ""}</label>`;
   const body = `<div class="ads ads-app"><div class="container ads-narrow">
     ${flash(q.get("msg") || "", q.get("err") ? "err" : "ok")}
@@ -517,6 +518,10 @@ export async function adsSetupPage(ctx) {
             ["full", "전부 자동", "기본 자동에 더해 새 광고 문구 · 새 키워드 시험 등록(3주 뒤 안 되면 끔) · 홍보문구 등록 · 잘 되는 캠페인 예산 올림 · 손해 캠페인 예산 줄임까지."]]
             .map(([v, t, d]) => `<label class="ads-agree"><input type="radio" name="auto_level" value="${v}"${(c.autopilot ? (c.autopilot_plus ? "full" : "basic") : "report") === v ? " checked" : ""} />
             <span><b>${t}</b><span class="ads-field-h">${d}</span></span></label>`).join("")}</div>
+        <div class="ads-setsec" id="mail"><h2 class="ads-h3">아침 메일 ${!mailTo ? '<span class="ads-tag">아직 없음</span>' : c.enabled ? '<span class="ads-tag is-new">받는 중</span>' : '<span class="ads-tag">꺼짐</span>'}</h2>
+          ${mailTo ? `<p class="ads-field-h">받는 주소: <b>${esc(mailTo)}</b>. ${c.enabled ? "주소를 바꾸거나 그만 받으시려면" : "지금은 메일을 보내지 않습니다. 받으시려면"} 담당자에게 말씀해 주세요. (이 링크를 가진 다른 사람이 바꾸지 못하게 여기서는 바꿀 수 없습니다)</p>`
+            : field("받을 메일 주소 (선택)", '<input type="email" name="mail_to" maxlength="120" autocomplete="email" inputmode="email" placeholder="ceo@example.com" />',
+              "적으시면 아침마다 성과와 할 일을 메일로 보내 드립니다. 비워 두면 메일은 가지 않고 이 링크에서만 보실 수 있습니다. 저장한 뒤에는 담당자를 통해서만 바꿀 수 있으니 주소를 한 번 더 확인해 주세요.")}</div>
         <div class="ads-actions"><button class="btn btn-primary">저장</button><a class="btn btn-ghost" href="${base}">리포트로 돌아가기</a></div>
       </form></section>
     ${await trackSection(ctx, c, base)}</div></div>`;
@@ -602,6 +607,9 @@ export async function adsSetupSave(ctx) {
   const margin = Number(f.get("margin"));
   if (!(margin >= 1 && margin <= 90)) return back(to, "순마진율은 1~90 사이 숫자로 넣어 주세요.", true);
   const goal = f.get("goal") === "growth" ? "growth" : "profit";
+  // 받을 메일은 비어 있을 때만 고객이 적을 수 있음: 링크를 가진 누군가가 다른 주소로 돌려놓지 못하게
+  const mailTo = String(c.email || "").trim() ? "" : String(f.get("mail_to") || "").trim().toLowerCase();
+  if (mailTo && (mailTo.length > 120 || /[,;<>"]/.test(mailTo) || !EMAIL_RE.test(mailTo))) return back(to, "받을 메일 주소를 다시 확인해 주세요. 한 곳만 적을 수 있습니다.", true);
   const nk = String(f.get("naver_api_key") || "").trim(), ns = String(f.get("naver_secret") || "").trim();
   let sealed = null;
   if (nk || ns) {
@@ -632,9 +640,15 @@ export async function adsSetupSave(ctx) {
   await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?, margin_unknown=?, goal=?, autopilot=?, autopilot_plus=?, autopilot_on_at=?, spend_guard=?, max_daily_cost=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
     ...[margin, confirmed, unknown ? 1 : 0, goal, autopilotV ? 1 : 0, plusV ? 1 : 0, onAt, guardPct, maxDaily, ...(sealed ? [sealed] : []), c.customer_id]);
   if (unknown) await A.ensureBaseline(ctx.db, c.customer_id);
+  let mailSet = false;
+  if (mailTo) {
+    await D.run(ctx.db, "UPDATE ads_clients SET email=?, enabled=1 WHERE customer_id=? AND TRIM(email)=''", mailTo, c.customer_id);
+    mailSet = (await A.getClient(ctx.db, c.customer_id)).email === mailTo;
+  }
+  const mailNote = mailSet ? ` 아침 메일은 ${maskEmail(mailTo)} 로 ${A.isManaged(c) ? "다음 아침 분석부터 보내 드립니다." : "담당자가 AI 관리를 켜면 보내 드립니다."}` : "";
   await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
     actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 고객 링크 화면` : "고객(링크)", action: "광고설정고객변경",
-    detail: `고객번호 ${c.customer_id} · 마진 ${unknown ? "모름(이전 성과 기준)" : margin} · 목표 ${goal} · 운영 방식 ${op ? "(운영사 화면, 그대로)" : { report: "보고만", basic: "기본 자동", full: "전부 자동" }[level]} · 광고비 증가 한도 +${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
+    detail: `고객번호 ${c.customer_id} · 마진 ${unknown ? "모름(이전 성과 기준)" : margin} · 목표 ${goal} · 운영 방식 ${op ? "(운영사 화면, 그대로)" : { report: "보고만", basic: "기본 자동", full: "전부 자동" }[level]} · 광고비 증가 한도 +${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}${mailSet ? ` · 아침 메일 켬(${maskEmail(mailTo)})` : ""}` }).catch(() => {});
   if (!op && autopilotV && !c.autopilot && f.get("from") === "mail")
     await D.logAudit(ctx.db, { associationId: null, userId: null, actorName: "고객(링크)", action: MAIL_AUTO_ON,
       detail: `고객번호 ${c.customer_id} · ${{ basic: "기본 자동", full: "전부 자동" }[level]}` }).catch(() => {});
@@ -644,13 +658,13 @@ export async function adsSetupSave(ctx) {
     try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
   }
   // 키를 넣었으면 리포트 화면으로 보낸다: '만드는 중'이 거기 보이고, 다 되면 저절로 바뀐다
-  if (sealed) return back(`/ads/r/${c.token}`, "저장했습니다. 네이버 키가 맞는지 확인하고 잠가 두었습니다. 첫 리포트를 만들기 시작했습니다." + (!op && autopilotV && !c.autopilot ? " " + (await autoOnNote(ctx, c, true)) : ""));
+  if (sealed) return back(`/ads/r/${c.token}`, "저장했습니다. 네이버 키가 맞는지 확인하고 잠가 두었습니다. 첫 리포트를 만들기 시작했습니다." + (!op && autopilotV && !c.autopilot ? " " + (await autoOnNote(ctx, c, true)) : "") + mailNote);
   // 자동 운영을 켜거나 끈 순간에는 '그래서 이제 무엇이 일어나나'를 말해 준다 (운영사 화면은 운영 방식을 안 바꿈)
   if (!op && autopilotV && !c.autopilot)
-    return back(to, await autoOnNote(ctx, c));
+    return back(to, (await autoOnNote(ctx, c)) + mailNote);
   if (!op && !autopilotV && c.autopilot)
-    return back(to, "자동 운영을 껐습니다. 이제 광고는 바꾸지 않고, 리포트와 아침 메일은 그대로 갑니다.");
-  return back(to, "저장했습니다. 다음 리포트부터 반영됩니다.");
+    return back(to, "자동 운영을 껐습니다. 이제 광고는 바꾸지 않고, " + (c.enabled && String(c.email || "").trim() ? "리포트와 아침 메일은 그대로 갑니다." : "리포트는 그대로 나옵니다.") + mailNote);
+  return back(to, "저장했습니다. 다음 리포트부터 반영됩니다." + mailNote);
 }
 
 // 리포트 화면에서 바로 마진율만 넣기, 설정 화면까지 가지 않아도 되게 (설정 화면의 다른 값은 건드리지 않음)
