@@ -545,7 +545,7 @@ body.drawer-open{overflow:hidden}
   <div class="card">
     <div class="hd"><h2>문의함</h2><div class="hd__act"><button class="btn sm" type="button" id="iload">새로 고침</button><button class="btn sm pri" type="button" id="inew">+ 결제 링크 만들기</button></div></div>
     <div class="seg" id="icat" role="tablist" aria-label="문의 종류"></div>
-    <div class="fbar"><label class="fbar__f"><span class="sr">상태</span><select id="ifl"><option value="">모든 상태</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 견적 (3일+)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><label class="fbar__q"><span class="sr">찾기</span><input type="search" id="iq" placeholder="이름, 연락처, 내용, 문의 번호로 찾기"></label><span class="muted" id="icnt"></span></div>
+    <div class="fbar"><label class="fbar__f"><span class="sr">상태</span><select id="ifl"><option value="">모든 상태</option><option value="need">답장 필요</option><option value="new">신규</option><option value="quoted">견적 보냄</option><option value="stale">답 없는 손님 (3일+)</option><option value="accepted">주문 확정</option><option value="paid">결제 완료</option><option value="making">제작 중</option><option value="shipped">발송</option><option value="done">완료</option><option value="lost">보류 · 취소</option></select></label><label class="fbar__q"><span class="sr">찾기</span><input type="search" id="iq" placeholder="이름, 연락처, 내용, 문의 번호로 찾기"></label><span class="muted" id="icnt"></span></div>
     <form id="inewf" class="card" hidden style="margin-top:12px;background:#f7f8fa">
       <h3 style="margin-top:0">손님 결제 링크 만들기</h3>
       <p class="muted">손님 이름과 금액만 넣으면 카드로 결제할 수 있는 링크가 만들어집니다. 카톡 · 문자로 보내면 손님이 링크에서 바로 결제하고, 결제되면 문의함 상태와 장부가 자동으로 바뀝니다.</p>
@@ -565,7 +565,7 @@ body.drawer-open{overflow:hidden}
         <p class="muted" style="margin:8px 0 0">이 링크를 손님에게 카톡이나 문자로 보내 주세요. 유효 기간은 14일입니다.</p>
       </div>
     </form>
-    <p class="muted">홈페이지 상담 · 견적 신청서로 들어온 문의입니다. 메일과 같은 내용이 여기에도 쌓이고, 받은 날부터 365일 뒤 자동으로 지워집니다.</p>
+    <p class="muted">홈페이지 상담 · 견적 신청서로 들어온 문의입니다. 메일과 같은 내용이 여기에도 쌓이고, 설정 · 백업에서 연결하면 메일로 직접 온 문의도 들어옵니다. 24시간 넘게 답하지 않은 문의는 휴대폰으로 알려 드립니다. 받은 날부터 365일 뒤 자동으로 지워집니다.</p>
     <div class="sum" id="iSum" style="margin-top:12px"></div>
     <div class="scroll" style="margin-top:12px"><table class="itbl"><thead><tr><th>받은 때</th><th>분야</th><th>이름 · 연락처</th><th>내용</th><th>상태</th><th class="n">금액</th></tr></thead><tbody id="irows"></tbody></table></div>
   </div>
@@ -579,7 +579,7 @@ body.drawer-open{overflow:hidden}
       <label>금액 (부가세 포함, 원)<input id="idAmount" inputmode="numeric"></label>
     </div>
     <label style="margin-top:10px">메모 (고객에게 안 보임)<textarea id="idNotes" rows="3"></textarea></label>
-    <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="idSave">저장</button><button class="btn" type="button" id="idFollow" hidden>연락했어요 (3일 뒤 다시 알림)</button><button class="btn" type="button" id="idDone">완료 처리 · 장부에 매출 기록</button><span class="muted" id="idMsg" role="status"></span><button class="btn danger" type="button" id="idDel">삭제</button></div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="idSave">저장</button><button class="btn" type="button" id="idAns" hidden>답장했어요 (답장 필요에서 빼기)</button><button class="btn" type="button" id="idFollow" hidden>연락했어요 (3일 뒤 다시 알림)</button><button class="btn" type="button" id="idDone">완료 처리 · 장부에 매출 기록</button><span class="muted" id="idMsg" role="status"></span><button class="btn danger" type="button" id="idDel">삭제</button></div>
     <div id="idX">
     <h3>외주 생산 (JLC · 다른 업체): 장비에 없는 소재</h3><datalist id="fabV"><option value="JLC"><option value="PCBWay"><option value="Craftcloud"><option value="Xometry"><option value="Shapeways"><option value="국내 업체"></datalist>
     <p class="muted">JLC 홈페이지(jlc3dp.com)에서 이 파일 가격을 확인해 달러 금액을 넣으면, 즉시 견적 설정(마진 · 관부가세 · 환율)대로 손님 가격을 계산합니다. JLC 에 실제로 주문했으면 주문 번호도 넣어 두세요. 그 뒤로는 실제 금액 · 제작 진행 · 국제 송장이 2시간마다 저절로 채워집니다.</p>
@@ -1097,6 +1097,19 @@ body.drawer-open{overflow:hidden}
     <div class="row" style="margin-top:8px"><label>시험 받을 번호<input id="lkPhone" inputmode="tel" placeholder="010-0000-0000"></label><button class="btn" type="button" id="lkTest">시험 보내기</button><span class="muted" id="lkMsg" role="status"></span></div>
     <details style="margin-top:8px"><summary class="muted">등록할 템플릿 문구 보기</summary><pre id="lkTpl" style="white-space:pre-wrap;background:#f4f5f7;padding:12px;font:inherit;font-size:13px"></pre></details>
   </div>
+  <div class="card" id="mlCard" hidden><h2>메일 문의 자동 등록</h2>
+    <p class="muted">회사 Gmail 로 직접 온 문의를 10분마다 문의함에 넣습니다. 메일로 답장하면 '답장함'으로 바뀌고, 24시간 넘게 답하지 않으면 휴대폰으로 알려 드립니다. 메일을 보내거나 지우지 않습니다.</p>
+    <p id="mlState" class="muted">불러오는 중…</p>
+    <div class="row"><button class="btn pri" type="button" id="mlMake">연결 코드 만들고 복사</button><button class="btn" type="button" id="mlOff" hidden>연결 끊기</button><span class="muted" id="mlMsg" role="status"></span></div>
+    <textarea id="mlCode" rows="5" readonly hidden aria-label="연결 코드" style="width:100%;margin-top:8px;font-family:monospace;font-size:12px"></textarea>
+    <details style="margin-top:8px"><summary class="muted">연결하는 방법 (처음 한 번, 약 3분)</summary><ol style="line-height:1.8;padding-left:20px">
+      <li>컴퓨터에서 <b>문의 메일을 받는 회사 계정</b>(jiwon@ur-team.com)으로 구글에 로그인합니다.</li>
+      <li>위 '연결 코드 만들고 복사'를 누릅니다.</li>
+      <li><a href="https://script.google.com/create" target="_blank" rel="noopener">구글 앱스 스크립트 새 프로젝트</a>를 열고, 적혀 있는 글을 모두 지운 뒤 붙여넣고 저장(Ctrl+S)합니다.</li>
+      <li>위쪽 함수 고르기에서 <b>setup</b> 을 고르고 '실행'을 누릅니다. 권한을 물으면 회사 계정을 고르고 허용합니다. '확인하지 않은 앱' 화면이 나오면 '고급' → '이동'을 누릅니다(직접 만든 코드라 나오는 안내입니다).</li>
+      <li>아래에 '연결됐습니다'가 보이면 끝입니다. 최근 14일 문의도 함께 들어옵니다.</li></ol>
+      <p class="muted">자동으로 못 알아본 문의는 Gmail 에서 '문의' 라벨을 붙이면 10분 안에 들어옵니다. 연결 코드는 비밀번호와 같으니 다른 사람에게 보내지 마세요.</p></details>
+  </div>
   <div class="card" id="aiCard" hidden><h2>AI 3D 만들기 (사진 → 3D)</h2>
     <p class="muted">손님이 사진 · 글로 3D 모델을 만드는 유료 도구(/3d-tools/image-to-3d/)입니다. 로그인한 손님이 토스페이먼츠로 카드를 등록해 월 구독하면(매달 자동결제) 한 달 횟수만큼 만들고, 다 쓰면 추가 횟수를 삽니다. 한 번 만들 때마다 AI 엔진 회사에 비용이 나갑니다(대략 1번에 300~600원). 바꾼 가격 · 횟수는 새로 구독하거나 다음 결제일부터 적용됩니다. 사이트 전체 하루 한도는 엔진 비용이 갑자기 늘지 않게 막는 안전장치입니다. 이 기기(관리자)는 결제 없이 만들 수 있습니다. 열쇠는 Cloudflare Pages → Settings → Variables and Secrets 에 Secret 으로 넣습니다: Tripo = TRIPO_API_KEY, Meshy = MESHY_API_KEY, Hunyuan3D = TENCENT_SECRET_ID · TENCENT_SECRET_KEY. 열쇠를 넣은 뒤에는 다시 배포해야 적용됩니다.</p>
     <p id="aiState" class="muted">불러오는 중…</p>
@@ -1311,7 +1324,7 @@ $("#urows").addEventListener("click", async (e) => { const b = e.target.closest(
   if (!confirm(b.dataset.udel + " 계정을 지울까요? 그 사람은 바로 로그아웃됩니다.")) return; drawUsers(await users("DELETE", null, "?id=" + encodeURIComponent(b.dataset.udel))); });
 // ── 문의함 새 글 배지 · 휴대폰 알림 ─────────────────────────
 async function inboxBadge() {
-  try { const r = await fetch("/api/admin/leads", { credentials: "same-origin" }); if (!r.ok) return; const j = await r.json(), n = (j.rows || []).filter((l) => l.status === "new").length;
+  try { const r = await fetch("/api/admin/leads", { credentials: "same-origin" }); if (!r.ok) return; const j = await r.json(), n = (j.rows || []).filter(needAns).length;
     const b = $("#inboxBadge"); b.textContent = n > 99 ? "99+" : String(n); b.hidden = !n; document.title = (n ? `(${n}) ` : "") + document.title.replace(/^\(\d+\+?\) /, ""); } catch (e) {}
 }
 inboxBadge(); setInterval(inboxBadge, 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) inboxBadge(); });
@@ -1320,7 +1333,7 @@ async function alertState() {
   $("#alertState").textContent = `문자${j.via ? "(" + j.via + ")" : ""} ${j.sms ? "켜짐" : "연결 안 됨"} · 텔레그램 ${j.tg ? "켜짐" : "연결 안 됨"}`; $("#alertTest").disabled = !(j.sms || j.tg);
 }
 alertState().catch(() => {});
-setTimeout(() => lkLoad().catch(() => {}), 0); // lkLoad 는 아래에 있다
+setTimeout(() => { lkLoad().catch(() => {}); mlLoad().catch(() => {}); }, 0); // lkLoad · mlLoad 는 아래에 있다
 setTimeout(() => aiLoad().catch(() => {}), 0);
 async function aiLoad() { // AI 3D 만들기 (사장님만)
   const r = await fetch("/api/admin/ai3d", { credentials: "same-origin" }); if (!r.ok) return; const j = await r.json(); if (j.kv === false) return;
@@ -1339,6 +1352,20 @@ async function aiLoad() { // AI 3D 만들기 (사장님만)
 $("#aiForm").addEventListener("submit", async (e) => { e.preventDefault(); $("#aiMsg").textContent = "저장 중…"; const eng = {}; document.querySelectorAll("#aiEng input[data-eng]").forEach((c) => (eng[c.dataset.eng] = c.checked));
   const j = await (await fetch("/api/admin/ai3d", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ on: $("#aiOn").checked, price: $("#aiPrice").value, quota: $("#aiQuota").value, xn: $("#aiXn").value, xprice: $("#aiXprice").value, daily: $("#aiDaily").value, eng }) })).json().catch(() => ({}));
   $("#aiMsg").textContent = j.ok ? "저장했습니다." : "저장하지 못했습니다."; aiLoad(); });
+async function mlLoad() { // 메일 문의 자동 등록 (사장님만)
+  const r = await fetch("/api/admin/mailleads", { credentials: "same-origin" }); if (!r.ok) return; const j = await r.json(); if (j.kv === false) return;
+  $("#mlCard").hidden = false; $("#mlOff").hidden = !j.on; $("#mlMake").textContent = j.on ? "연결 코드 새로 만들고 복사" : "연결 코드 만들고 복사";
+  $("#mlState").textContent = !j.on ? "꺼짐 — 아직 연결하지 않았습니다." : !j.seen ? "코드는 만들었고, 아직 Gmail 에서 신호가 오지 않았습니다. 아래 방법대로 setup 을 실행해 주세요."
+    : Date.now() - j.seen > 864e5 ? `멈춤 — 마지막 신호 ${tKST(j.seen)}. 다시 연결해 주세요.` : `켜짐 — 등록한 메일 문의 ${j.n}건${j.last ? ` · 마지막 등록 ${tKST(j.last)}` : ""}`;
+}
+$("#mlMake").addEventListener("click", async () => {
+  if (!$("#mlOff").hidden && !confirm("새 코드를 만들면 지금 연결된 코드는 바로 멈춥니다. 구글 앱스 스크립트 내용도 새 코드로 바꿔야 합니다. 만들까요?")) return;
+  $("#mlMsg").textContent = "만드는 중…"; const j = await (await fetch("/api/admin/mailleads", { method: "POST", credentials: "same-origin" })).json().catch(() => ({}));
+  if (!j.ok) { $("#mlMsg").textContent = "만들지 못했습니다. 잠시 뒤 다시 눌러 주세요."; return; }
+  $("#mlCode").hidden = false; $("#mlCode").value = j.script; let ok = true; try { await navigator.clipboard.writeText(j.script); } catch { ok = false; $("#mlCode").select(); }
+  $("#mlMsg").textContent = ok ? "복사했습니다. 구글 앱스 스크립트에 붙여넣어 주세요." : "아래 글을 모두 복사해 주세요."; mlLoad(); });
+$("#mlOff").addEventListener("click", async () => { if (!confirm("메일 문의 자동 등록을 끊을까요? 이미 들어온 문의는 그대로 남습니다.")) return;
+  await fetch("/api/admin/mailleads", { method: "DELETE", credentials: "same-origin" }); $("#mlCode").hidden = true; $("#mlCode").value = ""; $("#mlMsg").textContent = "끊었습니다."; mlLoad(); });
 async function lkLoad() { // 3D 문의 접수 알림톡 (사장님만)
   const r = await fetch("/api/admin/leadkakao", { credentials: "same-origin" }); if (!r.ok) return; const j = await r.json(); if (j.kv === false) return;
   $("#lkCard").hidden = false; $("#lkCode").value = j.code || ""; $("#lkOn").checked = !!j.on; $("#lkTpl").textContent = j.tpl ? `템플릿 이름: ${j.tpl.name}\n\n${j.tpl.body}` : "";
@@ -1506,7 +1533,15 @@ async function inbox() {
   LEADS = j.rows || []; LSMS = !!j.sms; drawInbox();
 }
 // 견적을 보내고 3일 넘게 답이 없는 손님 (서버의 staleLead 와 같은 기준). '연락했어요'를 누르면 3일 동안 빠진다
-const FOLLOW = 3 * 864e5, stale = (l, now = Date.now()) => l.status === "quoted" && now - (l.quotedAt || l.updatedAt || l.at || now) > FOLLOW && !(l.followAt && now - l.followAt < FOLLOW);
+// 마지막 '손님 말'(in) · 마지막 '우리 답'(out): 서버 _worker.js 의 leadIO · needAns · staleLead 와 같은 기준 — 한쪽을 고치면 같이 고친다
+const leadIO = (l) => { const m = l.mail || {}, last = (a) => Math.max(0, ...(a || []).map((x) => +x.at || 0)), said = Math.max(+m.out || 0, last(l.replies));
+  return { in: Math.max((l.at || 0) - 1, +m.in || 0, last(l.asks)), said, out: Math.max(said, l.ansAt || 0, l.quotedAt || 0, l.followAt || 0) }; };
+const NO_ANS = (l) => l.funnel === "shop-notify" || l.funnel === "ai3d" || /^\[소개서 다운로드\]/.test(l.message || "");
+const needAns = (l) => { if (l.status !== "new" && l.status !== "quoted") return false; if (NO_ANS(l)) return l.status === "new"; const t = leadIO(l); return t.in >= t.out; }; // 화면에서는 알림 신청 · 구독 기록도 '신규'면 센다(휴대폰 알림에서는 뺌)
+const FOLLOW = 3 * 864e5, stale = (l, now = Date.now()) => { const t = leadIO(l); if (needAns(l) || (l.followAt && now - l.followAt < FOLLOW)) return false;
+  if (l.status === "quoted") return now - Math.max(l.quotedAt || l.updatedAt || l.at || now, t.said) > FOLLOW;
+  return l.status === "new" && t.said > t.in && !(l.ansAt > t.said) && now - t.said > FOLLOW && now - t.said < 14 * 864e5; };
+const stName = (l) => (l.status === "new" && !needAns(l) ? "답장함" : l.status === "quoted" && needAns(l) ? "견적 보냄 · 답장 필요" : ST[l.status] || l.status);
 // 문의 종류 — 들어온 페이지 · 경로 · 신청서의 '관심 분야'로 저절로 나눈다 (서버 저장 없음, 화면에서만)
 const LCAT = [["all", "전체"], ["3d", "3D 견적"], ["dist", "수출 · 유통"], ["mkt", "마케팅"], ["shop", "쇼핑몰"], ["etc", "기타"]];
 const LCAT_N = Object.fromEntries(LCAT);
@@ -1527,20 +1562,20 @@ function leadCat(l) {
 }
 let ICAT = (() => { try { return localStorage.getItem("ut-icat") || "all"; } catch (e) { return "all"; } })();
 function drawInbox() {
-  { const n = LEADS.filter((l) => l.status === "new").length, b = $("#inboxBadge"); b.textContent = n > 99 ? "99+" : String(n); b.hidden = !n; }
+  { const n = LEADS.filter(needAns).length, b = $("#inboxBadge"); b.textContent = n > 99 ? "99+" : String(n); b.hidden = !n; }
   for (const l of LEADS) l._c = leadCat(l);
   if (!LCAT_N[ICAT]) ICAT = "all";
   $("#icat").innerHTML = LCAT.filter(([k]) => k === "all" || k === ICAT || LEADS.some((l) => l._c === k) || k !== "etc").map(([k, n]) => {
-    const inC = LEADS.filter((l) => k === "all" || l._c === k), nw = inC.filter((l) => l.status === "new").length;
-    return `<button type="button" role="tab" data-c="${k}" aria-selected="${k === ICAT}">${n}<span class="seg__n">${inC.length}</span>${nw ? `<em class="seg__new" title="신규 ${nw}건">${nw}</em>` : ""}</button>`; }).join("");
+    const inC = LEADS.filter((l) => k === "all" || l._c === k), nw = inC.filter(needAns).length;
+    return `<button type="button" role="tab" data-c="${k}" aria-selected="${k === ICAT}">${n}<span class="seg__n">${inC.length}</span>${nw ? `<em class="seg__new" title="답장 필요 ${nw}건">${nw}</em>` : ""}</button>`; }).join("");
   const pool = LEADS.filter((l) => ICAT === "all" || l._c === ICAT), c = (k) => pool.filter((l) => l.status === k).length;
   const fl = $("#ifl").value, q0 = ($("#iq").value || "").trim().toLowerCase(), qn = (q0.match(/\d{4}-\d{4}/) || [])[0];
   // 손님이 카톡에 '문의 번호 1216-0042' 를 붙여 보내면 그 줄을 통째로 붙여도 번호로 찾는다 (번호는 종류 · 상태와 상관없이 모든 문의에서)
   const byNo = qn ? LEADS.filter((l) => l.no === qn) : [], q = qn && byNo.length ? "" : q0;
-  const rows = byNo.length ? byNo : pool.filter((l) => (!fl || (fl === "stale" ? stale(l) : l.status === fl)) && (!q || [l.name, l.phone, l.email, l.message, l.page, l.no].join(" ").toLowerCase().includes(q)));
+  const rows = byNo.length ? byNo : pool.filter((l) => (!fl || (fl === "stale" ? stale(l) : fl === "need" ? needAns(l) : l.status === fl)) && (!q || [l.name, l.phone, l.email, l.message, l.page, l.no].join(" ").toLowerCase().includes(q)));
   $("#icnt").textContent = `${rows.length}건`;
-  $("#iSum").innerHTML = `<div><small>신규</small><b class="${c("new") ? "bad" : ""}">${c("new")}</b></div><div><small>견적 보냄</small><b>${c("quoted")}</b></div><div><small>주문 확정 · 제작 중</small><b>${c("accepted") + c("making")}</b></div><div><small>완료 금액 합계</small><b class="good">${won(pool.filter((l) => l.status === "done").reduce((s, l) => s + (+l.amount || 0), 0))}원</b></div>`;
-  $("#irows").innerHTML = rows.map((l) => `<tr data-id="${esc(l.id)}" style="cursor:pointer"${l.status === "new" ? ' class="is-new"' : ""}><td>${tKST(l.at)}${l.no ? `<br><span class="muted">${esc(l.no)}</span>` : ""}</td><td><span class="ctag ctag--${l._c}">${LCAT_N[l._c]}</span></td><td><b>${esc(l.name || "")}</b><br><span class="muted">${esc(l.phone || "")} ${esc(l.email || "")}</span></td><td>${esc((l.message || "").slice(0, 90))}${l.file ? '<br><span class="muted">📎 ' + esc(l.file.name) + "</span>" : ""}</td><td><span class="tag ${l.status === "new" ? "sale" : "cost"}">${ST[l.status] || l.status}</span></td><td class="n">${l.amount ? won(l.amount) : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">${q || fl ? "조건에 맞는 문의가 없습니다." : "문의가 없습니다."}</td></tr>`;
+  $("#iSum").innerHTML = `<div><small>답장 필요</small><b class="${pool.some(needAns) ? "bad" : ""}">${pool.filter(needAns).length}</b></div><div><small>견적 보냄</small><b>${c("quoted")}</b></div><div><small>주문 확정 · 제작 중</small><b>${c("accepted") + c("making")}</b></div><div><small>완료 금액 합계</small><b class="good">${won(pool.filter((l) => l.status === "done").reduce((s, l) => s + (+l.amount || 0), 0))}원</b></div>`;
+  $("#irows").innerHTML = rows.map((l) => `<tr data-id="${esc(l.id)}" style="cursor:pointer"${needAns(l) ? ' class="is-new"' : ""}><td>${tKST(l.at)}${l.no ? `<br><span class="muted">${esc(l.no)}</span>` : ""}</td><td><span class="ctag ctag--${l._c}">${LCAT_N[l._c]}</span></td><td><b>${esc(l.name || "")}</b><br><span class="muted">${esc(l.phone || "")} ${esc(l.email || "")}</span></td><td>${esc((l.message || "").slice(0, 90))}${l.file ? '<br><span class="muted">📎 ' + esc(l.file.name) + "</span>" : ""}</td><td><span class="tag ${needAns(l) ? "sale" : "cost"}">${stName(l)}</span></td><td class="n">${l.amount ? won(l.amount) : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">${q || fl ? "조건에 맞는 문의가 없습니다." : "문의가 없습니다."}</td></tr>`;
 }
 $("#icat").addEventListener("click", (e) => { const b = e.target.closest("button[data-c]"); if (!b) return; ICAT = b.dataset.c; try { localStorage.setItem("ut-icat", ICAT); } catch (e2) {} drawInbox(); });
 $("#iq").addEventListener("input", () => { drawInbox(); // 문의 번호로 딱 하나 찾으면 바로 연다
@@ -1548,7 +1583,7 @@ $("#iq").addEventListener("input", () => { drawInbox(); // 문의 번호로 딱 
   if (hit && hit.length === 1 && (!cur || cur.id !== hit[0].id || $("#idet").hidden)) openLead(hit[0].id); });
 // 한눈에 '지금 할 일' → 문의함을 그 상태 · 종류로 걸러서 연다
 document.addEventListener("click", (e) => { const b = e.target.closest("#dTodo [data-go], #dNewCat [data-gocat]"); if (!b) return;
-  if (b.dataset.gocat) { ICAT = b.dataset.gocat; $("#ifl").value = "new"; } else { ICAT = "all"; $("#ifl").value = b.dataset.go; }
+  if (b.dataset.gocat) { ICAT = b.dataset.gocat; $("#ifl").value = "need"; } else { ICAT = "all"; $("#ifl").value = b.dataset.go; }
   try { localStorage.setItem("ut-icat", ICAT); } catch (e2) {} $("#iq").value = ""; document.querySelector('nav [data-tab="inbox"]').click(); });
 $("#irows").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) openLead(tr.dataset.id); });
 $("#ifl").addEventListener("change", drawInbox); $("#iload").addEventListener("click", inbox);
@@ -1612,6 +1647,7 @@ function openLead(id) {
   $("#idBody").innerHTML = `<table class="calc">${[["연락처", cur.phone], ["이메일", cur.email], ["들어온 페이지", cur.page], ["예산", cur.budget], ["알게 된 경로", cur.funnel], ["광고", [cur.utm_source, cur.utm_medium, cur.utm_campaign].filter(Boolean).join(" / ")], ["이전 페이지", cur.referrer]]
     .filter(([, v]) => v).map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table><pre style="white-space:pre-wrap;background:#f4f5f7;padding:12px;margin-top:10px;font:inherit">${esc(cur.message || "")}</pre>` +
     (f ? `<p>📎 ${esc(f.name)} (${(f.size / 1048576).toFixed(2)} MB) <a class="btn sm" href="${fileUrl}">내려받기</a> ${MESH.test(f.name) ? `<a class="btn sm" target="_blank" href="/3d-viewer/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">3D 뷰어로 보기</a> <a class="btn sm" target="_blank" href="/3d-tools/stl-check/?src=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(f.name)}">오류 검사</a>` : ""}</p>` : "") +
+    (cur.mail ? `<div class="note" style="margin-top:10px"><b>메일 대화</b> — 손님 마지막 메일 ${cur.mail.in ? tKST(cur.mail.in) : "없음"} · 우리 마지막 답장 ${cur.mail.out ? tKST(cur.mail.out) : "<b>아직 없음</b>"}${/^https:\/\/mail\.google\.com\//.test(cur.mail.url || "") ? ` <a class="btn sm" target="_blank" rel="noopener" href="${esc(cur.mail.url)}">Gmail 에서 열기 · 답장</a>` : ""}${cur.mail.last ? `<p style="margin:6px 0 0;white-space:pre-wrap">가장 최근 내용: ${esc(cur.mail.last)}</p>` : ""}</div>` : "") +
     replyBox(cur) +
     (cur.fileDrop ? `<p class="muted">⚠ 손님이 올린 ${esc(cur.fileDrop.name)} (${(cur.fileDrop.size / 1048576).toFixed(1)} MB) 는 너무 커서 받지 못했어요 — 손님께 파일을 다시 받아 주세요.</p>` : "") +
     ((cur.asks || []).length ? `<div class="note" style="margin-top:10px"><b>견적서에서 온 추가 문의 · 수정 요청 ${cur.asks.length}건</b>${cur.asks.map((a) => `<p style="margin:6px 0 0">${new Date(a.at).toLocaleString("ko-KR")} — ${esc(a.msg || "(글 없음)")}${a.file ? ` · 📎 ${esc(a.file)}` : ""}</p>`).join("")}<p class="muted" style="margin:6px 0 0">금액이 바뀌면 견적서를 새로 만들어 보내 주세요. 이 문의에는 결제 독촉 문자가 가지 않습니다.</p></div>` : "") +
@@ -1639,7 +1675,7 @@ function openLead(id) {
   $("#qItems").innerHTML = ""; qRow({ name: (cur.message || "").match(/\[만들 물건\] ([^\n]+)/)?.[1]?.slice(0, 80) || "3D프린팅 출력", qty: 1 });
   const x = cur.ext || {}; $("#xUsd").value = x.usd || ""; $("#xShip").value = x.ship || ""; $("#xNo").value = x.no || ""; $("#xKrw").value = x.krw || ""; $("#xV").value = x.v || ""; $("#xDom").checked = !!x.dom; $("#xEv").value = x.ev || "tax_invoice"; xDomUI(); $("#xDuty").value = x.duty || ""; $("#xCvat").value = x.cvat || ""; $("#xStage").value = x.stage || ""; $("#xCarrier").value = x.carrier || ""; $("#xTrack").value = x.track || ""; $("#xEta").value = x.eta || ""; $("#xJst").textContent = x.jst ? `자동 추적: ${x.jst}${x.jstAt ? " · " + new Date(x.jstAt).toLocaleDateString("ko-KR") : ""}${x.auto ? " · 금액은 JLC 실제 값" : ""}` : (x.no ? "JLC 번호를 넣으면 몇 시간 안에 금액 · 진행 · 국제 송장이 저절로 채워져요" : ""); xCalc();
   { const q = cur.status === "quoted", days = Math.floor((Date.now() - (cur.quotedAt || cur.updatedAt || cur.at)) / 864e5);
-    $("#idFollow").hidden = !q;
+    $("#idFollow").hidden = !q; $("#idAns").hidden = !needAns(cur);
     if (q) $("#idBody").insertAdjacentHTML("afterbegin", `<p class="note${stale(cur) ? " warn" : ""}">견적을 보낸 지 ${days}일${cur.followAt ? ` · 마지막 연락 ${tKST(cur.followAt).slice(0, 10)}` : ""}${stale(cur) ? ". 답이 없어요. 전화나 문자로 한 번 연락해 보세요." : ""}</p>`); }
   $("#idet").scrollTop = 0;
 }
@@ -1664,6 +1700,7 @@ async function saveLead(extra) {
   return r.ok && j.ok;
 }
 $("#idShipNo").addEventListener("change", () => { if ($("#idShipNo").value.trim() && $("#idCarrier").value && !["shipped", "done"].includes($("#idStatus").value)) $("#idStatus").value = "shipped"; });
+$("#idAns").addEventListener("click", async () => { const ok = await saveLead({ ansAt: Date.now() }); if (ok) { openLead(cur.id); drawInbox(); } $("#idMsg").textContent = ok ? "답장한 것으로 표시했습니다. 손님이 메일로 다시 답하면 '답장 필요'로 돌아옵니다." : "저장하지 못했습니다."; });
 $("#idFollow").addEventListener("click", async () => { const ok = await saveLead({ followAt: Date.now() }); if (ok) openLead(cur.id); $("#idMsg").textContent = ok ? "연락 기록을 남겼습니다. 3일 뒤에도 답이 없으면 다시 알려 드립니다." : "저장하지 못했습니다."; });
 $("#idSave").addEventListener("click", async () => { $("#idMsg").textContent = (await saveLead()) ? "저장했습니다." : "저장하지 못했습니다."; });
 $("#idDone").addEventListener("click", async () => {
@@ -1710,14 +1747,14 @@ async function dash() {
   const tn = (p) => TOOLN[p] || p;
   $("#dTools").innerHTML = Object.entries(by).sort((a, b) => b[1].lead - a[1].lead || b[1].open - a[1].open).slice(0, 10).map(([p, v]) => `<tr><td>${esc(tn(p))}</td><td class="n">${won(v.open)}</td><td class="n">${won(v.lead)}</td><td class="n">${v.open ? (v.lead / v.open * 100).toFixed(1) + "%" : "-"}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">이 달 도구 기록이 없습니다.</td></tr>';
   const todo = [], c = (k) => LEADS.filter((l) => l.status === k).length; // [문장, 문의함 상태 거르기, 급함]
-  if (c("new")) todo.push([`답하지 않은 새 문의 ${c("new")}건`, "견적서나 답장을 보내 주세요.", "new", 1]);
-  { const st = LEADS.filter((l) => stale(l)); if (st.length) todo.push([`견적 보내고 3일 넘게 답이 없는 손님 ${st.length}명`, `${st.slice(0, 3).map((l) => l.name || "이름 없음").join(", ")}${st.length > 3 ? " 외" : ""}, 연락해 보세요.`, "stale", 1]); }
+  { const nd = LEADS.filter(needAns).length; if (nd) todo.push([`답장이 필요한 문의 ${nd}건`, "견적서나 답장을 보내 주세요.", "need", 1]); }
+  { const st = LEADS.filter((l) => stale(l)); if (st.length) todo.push([`견적 · 답장을 보내고 3일 넘게 답이 없는 손님 ${st.length}명`, `${st.slice(0, 3).map((l) => l.name || "이름 없음").join(", ")}${st.length > 3 ? " 외" : ""}, 연락해 보세요.`, "stale", 1]); }
   if (c("accepted")) todo.push([`주문 확정, 입금 기다리는 건 ${c("accepted")}건`, "입금되면 상태를 '결제 완료'로 바꿔 주세요.", "accepted"]);
   if (c("paid")) todo.push([`결제 완료, 제작 시작 전 ${c("paid")}건`, "제작을 시작하면 '제작 중'으로 바꿔 주세요.", "paid"]);
   if (c("making")) todo.push([`제작 중 ${c("making")}건`, "발송하면 택배사와 송장 번호를 넣어 주세요.", "making"]);
   $("#dTodo").innerHTML = todo.length ? todo.map(([t, d, st, hot]) => `<li><button type="button" data-go="${st}"${hot ? ' class="hot"' : ""}><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></button></li>`).join("") : '<li class="todo__none">밀린 일이 없습니다.</li>';
-  { const nw = LEADS.filter((l) => l.status === "new"), cats = LCAT.filter(([k]) => k !== "all").map(([k, n]) => [k, n, nw.filter((l) => leadCat(l) === k).length]).filter((x) => x[2]);
-    $("#dNewCat").innerHTML = cats.map(([k, n, v]) => `<button type="button" class="ctag ctag--${k}" data-gocat="${k}">${n} 새 문의 ${v}</button>`).join(""); }
+  { const nw = LEADS.filter(needAns), cats = LCAT.filter(([k]) => k !== "all").map(([k, n]) => [k, n, nw.filter((l) => leadCat(l) === k).length]).filter((x) => x[2]);
+    $("#dNewCat").innerHTML = cats.map(([k, n, v]) => `<button type="button" class="ctag ctag--${k}" data-gocat="${k}">${n} 답장 필요 ${v}</button>`).join(""); }
   if (typeof perf === "function") perf();
   if (ME.owner) fetch("/api/admin/jlc/balance", { credentials: "same-origin" }).then((r) => r.json()).then((b) => { // JLC 선불 잔액
     const el = $("#dJlcBal"); if (!el) return;
