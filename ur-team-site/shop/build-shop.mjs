@@ -122,13 +122,8 @@ export function buildShop({ ROOT, DIST, site }) {
     ["핀·끼움", "핀과 끼움"], ["아득 · 온등", "아득과 온등"], ["끌어서 돌리기 · 당겨서 확대", "끌어서 돌리고 당겨서 확대"], ["가로 · 높이", "가로와 높이"], ["후기 · 교환 안내", "후기와 교환 안내"], ["권장 연령 · 난이도", "권장 연령과 난이도"]];
   const nodot = (h) => { for (const [a, b] of DOT_PH) h = h.split(a).join(b); return h.replace(/\s*·\s*/g, ", "); };
   const NT_EN = { "새 판을 다듬고 있어요.": "We are refining a new version.", "시험 제작을 마치는 대로 판매를 열어요.": "Sales open as soon as test production is done.", "곧 판매를 시작해요.": "Coming soon." };
-  const NT_CC = [["US", "United States"], ["JP", "Japan"], ["CN", "China"], ["TW", "Taiwan"], ["HK", "Hong Kong"], ["SG", "Singapore"], ["CA", "Canada"], ["AU", "Australia"], ["GB", "United Kingdom"], ["DE", "Germany"], ["FR", "France"],
-    ["NL", "Netherlands"], ["BE", "Belgium"], ["ES", "Spain"], ["IT", "Italy"], ["PT", "Portugal"], ["AT", "Austria"], ["CH", "Switzerland"], ["IE", "Ireland"], ["SE", "Sweden"], ["NO", "Norway"], ["DK", "Denmark"], ["FI", "Finland"],
-    ["PL", "Poland"], ["CZ", "Czechia"], ["NZ", "New Zealand"], ["MY", "Malaysia"], ["TH", "Thailand"], ["VN", "Vietnam"], ["PH", "Philippines"], ["ID", "Indonesia"], ["IN", "India"], ["MO", "Macau"], ["MN", "Mongolia"],
-    ["AE", "United Arab Emirates"], ["SA", "Saudi Arabia"], ["IL", "Israel"], ["TR", "Turkey"], ["MX", "Mexico"], ["BR", "Brazil"], ["CL", "Chile"], ["AR", "Argentina"], ["ZA", "South Africa"]].sort((a, b) => (a[1] < b[1] ? -1 : 1));
-  // 출시 알림 동의 문구 (사장님 확인 뒤 라이브)
-  const NT_AGREE_KO = `<b>[필수] 개인정보 수집, 이용 동의</b> 출시 알림을 보내려고 이메일이나 휴대폰 번호, 그리고 남겨 주신 이름, 나라, 주소를 모아요. 알림에만 쓰고, 최대 1년(알림을 보내면 그날부터 1년) 보관한 뒤 저절로 지워요. 동의하지 않으면 알림을 신청할 수 없어요. <a href="https://ur-team.com/privacy/" target="_blank">개인정보처리방침</a>`;
-  const NT_AGREE_EN = `<b>Required: consent to collect personal data.</b> UR TEAM collects your email or phone number, and the name, country and address you choose to give, only to send you this launch alert. We keep it for up to 1 year (1 year from the alert once it is sent), then delete it automatically. We can't sign you up without this consent. <a href="https://ur-team.com/privacy/" target="_blank">Privacy policy</a>`;
+  const NT_AGREE_KO = `<b>[필수] 개인정보 수집, 이용 동의</b> 출시 알림을 보내려고 이메일 또는 휴대폰 번호를 모아요. 알림에만 쓰고, 최대 1년(알림을 보내면 그날부터 1년) 보관한 뒤 저절로 지워요. 동의하지 않으면 알림을 신청할 수 없어요. <a href="https://ur-team.com/privacy/" target="_blank">개인정보처리방침</a>`;
+  const NT_AGREE_EN = `<b>Required: consent to collect personal data.</b> UR TEAM collects your email or phone number only to send you this launch alert. We keep it for up to 1 year (1 year from the alert once it is sent), then delete it automatically. We can't sign you up without this consent. <a href="https://ur-team.com/privacy/" target="_blank">Privacy policy</a>`;
   // 검색엔진 소유 확인 (shop 주소용): site.json 의 shop.verification { google, naver, bing } 에 적은 코드만 (공개되는 값이라 비밀 아님)
   const SHOP_VERIFY = Object.entries({ google: "google-site-verification", naver: "naver-site-verification", bing: "msvalidate.01" }).filter(([k]) => site.shop?.verification?.[k]).map(([k, n]) => `<meta name="${n}" content="${esc(site.shop.verification[k])}">`).join("");
   const TONE = " lt"; // 밝은 바탕 (2026-12-23 사장님: 밝은 바탕, 일반 글씨, 쇼핑몰답게). 색과 글씨 크기는 assets/shop/tone.css
@@ -541,21 +536,16 @@ ${brand === "adeuk" ? `<input type="hidden" data-opt value="${esc(p.color || "")
 <p class="bx__days" data-days>${brand === "adeuk" ? "주문 제작, 결제 후 약 2~3주 뒤 도착해요." : ""}</p></div>
 <div class="bx__soon">${notifyForm(brand, p.sku, p.name, p.ready === false && brand === "adeuk" ? "새 판을 다듬고 있어요." : brand === "ondeung" ? "시험 제작을 마치는 대로 판매를 열어요." : "곧 판매를 시작해요.")}</div></div>`;
   }
-  // 출시 알림 신청 (2026-12-16 사용자 요청: 해외 손님도). 이메일이나 휴대폰 번호 중 하나만 있으면 된다. 이름, 나라, 배송 주소는 선택.
+  // 출시 알림 신청 (2026-12-16 사용자 요청: 해외 손님도). 2026-12-23 사장님: 이메일 또는 휴대폰 번호 한 칸과 동의만. 이름, 나라, 주소는 받지 않는다.
   // 한국어가 기본이고, 브라우저 언어가 한국어가 아니면 shop.js 가 data-nen(영어) 문구로 바꾼다. 'English' 단추로도 바꿀 수 있다.
   function notifyForm(brand, sku, name, lead) {
     const pick = !brand && !sku; // 쇼핑몰 전체 칸: 관심 상품을 고른다
     const en = (t) => esc(t).replace(/"/g, "&quot;");
-    return `<form class="nt" data-notify><div class="nt__top"><p class="nt__h"><b data-nen="Get a launch alert">출시 알림 받기</b><span data-nen="${en((NT_EN[lead] || "Coming soon.") + " We will let you know the day it goes on sale.")}">${esc(lead)} 판매를 여는 날 알려 드릴게요.</span></p><button type="button" class="nt__lang" data-ntlang lang="en">English</button></div>
+    return `<form class="nt" data-notify novalidate><div class="nt__top"><p class="nt__h"><b data-nen="Get a launch alert">출시 알림 받기</b><span data-nen="${en((NT_EN[lead] || "Coming soon.") + " We will let you know the day it goes on sale.")}">${esc(lead)} 판매를 여는 날 알려 드릴게요.</span></p><button type="button" class="nt__lang" data-ntlang lang="en">English</button></div>
 <input type="hidden" name="message" value="[쇼핑몰 출시 알림] ${brand ? esc(BRAND[brand].ko) + " " : ""}${esc(name)}${sku ? " (" + esc(sku) + ")" : ""}"><input type="hidden" name="funnel" value="shop-notify"><input type="hidden" name="lang" value=""><input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
 ${pick ? `<label class="fld"><span data-nen="Interested in">관심 상품</span><select name="pick"><option value="쇼핑몰 전체" data-nen="Both ADEUK and ONDEUNG">아득과 온등 모두</option><option value="아득 전체" data-nen="ADEUK fossil skeleton kits">아득 공룡 화석 키트</option><option value="온등 전체" data-nen="ONDEUNG Korean pattern lamps">온등 한국 무늬 조명</option></select></label>` : ""}
-<div class="nt__row"><label class="fld"><span data-nen="Email">이메일</span><input name="email" type="email" autocomplete="email" maxlength="80" placeholder="name@example.com"></label><label class="fld"><span data-nen="Phone (with country code)">휴대폰 번호</span><input name="phone" autocomplete="tel" inputmode="tel" maxlength="24" placeholder="010-0000-0000" data-nen-ph="+1 555 123 4567"></label></div>
-<p class="nt__hint" data-nen="Email or phone, one is enough.">이메일이나 휴대폰 번호 중 하나만 있어도 돼요. 해외 번호는 +국가번호부터 적어 주세요.</p>
-<div class="nt__row"><label class="fld"><span data-nen="Name (optional)">이름 (선택)</span><input name="name" autocomplete="name" maxlength="40"></label><label class="fld"><span data-nen="Country">나라</span><select name="country" autocomplete="country"><option value="KR" data-nen="South Korea">대한민국</option>${NT_CC.map(([c, n]) => `<option value="${c}">${n}</option>`).join("")}<option value="ZZ" data-nen="Other">기타</option></select></label></div>
-<details class="nt__more"><summary data-nen="Add a shipping address (optional)">배송 주소도 남기기 (선택)</summary>
-<label class="fld"><span data-nen="Address">주소</span><input name="addr1" autocomplete="address-line1" maxlength="150" placeholder="도로명 주소" data-nen-ph="Street address"><input name="addr2" autocomplete="address-line2" maxlength="80" placeholder="상세 주소" data-nen-ph="Apartment, suite, unit (optional)"></label>
-<div class="nt__row"><label class="fld"><span data-nen="City">도시</span><input name="city" autocomplete="address-level2" maxlength="60"></label><label class="fld"><span data-nen="State or province">주, 도</span><input name="state" autocomplete="address-level1" maxlength="60"></label></div>
-<label class="fld"><span data-nen="Postal code">우편번호</span><input name="zip" autocomplete="postal-code" maxlength="12"></label></details>
+<label class="fld"><span data-nen="Email or phone number">이메일 또는 휴대폰 번호</span><input name="contact" type="text" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="80" placeholder="name@example.com 또는 010-0000-0000" data-nen-ph="name@example.com or +1 555 123 4567"></label>
+<p class="nt__hint" data-nen="For a phone number, start with + and your country code.">해외 번호는 +국가번호부터 적어 주세요.</p>
 <label class="agree"><input type="checkbox" name="agree" value="1" required><span data-nen="${en(NT_AGREE_EN)}">${NT_AGREE_KO}</span></label>
 <button class="btn btn--main" data-nen="Sign up">알림 신청</button><p class="nt__msg" role="status" aria-live="polite"></p></form>`;
   }

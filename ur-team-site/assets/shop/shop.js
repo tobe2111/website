@@ -237,30 +237,40 @@
 
   // ── 출시 알림 신청 → 관리자 문의함 (해외 손님도: 이메일이나 휴대폰 하나면 된다, 영어 문구는 data-nen) ──
   function ntEn() { try { var v = localStorage.getItem("ur-shop-lang"); if (v) return v === "en"; } catch (e) {} return !/^ko\b/i.test(navigator.language || "ko"); }
+  // 한 칸에 적은 글이 이메일인지 휴대폰 번호인지 (여기서 나눠 email 또는 phone 으로 보내고, 서버가 다시 확인한다)
+  function ntWho(v) {
+    v = String(v || "").trim(); if (!v) return { why: "empty" };
+    if (/@|[a-z가-힣]/i.test(v)) return /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(v) ? { email: v } : { why: "email" };
+    var d = v.replace(/\D/g, "");
+    if (/^\+/.test(v)) return d.length >= 8 && d.length <= 15 && d.charAt(0) !== "0" && !(/^82/.test(d) && !/^820?1\d{8,9}$/.test(d)) ? { phone: "+" + d } : { why: "intl" };
+    return /^01\d{8,9}$/.test(d) ? { phone: d } : { why: "phone" };
+  }
+  var NT_WHY = { empty: ["이메일이나 휴대폰 번호를 넣어 주세요.", "Please enter your email or phone number."], email: ["이메일 주소를 다시 봐 주세요. 예: name@example.com", "Please check the email address. Example: name@example.com"],
+    intl: ["번호를 다시 봐 주세요. 해외 번호는 +국가번호부터 적어요. 예: +1 555 123 4567", "Please check the number. Example: +1 555 123 4567"], phone: ["휴대폰 번호를 다시 봐 주세요. 예: 010-1234-5678. 해외 번호는 +국가번호부터 적어요.", "Please check the number. Start with + and your country code, for example +1 555 123 4567."] };
   function ntLang(f, en) {
     $$("[data-nen]", f).forEach(function (el) { if (!el.hasAttribute("data-nko")) el.setAttribute("data-nko", el.innerHTML); el.innerHTML = en ? el.getAttribute("data-nen") : el.getAttribute("data-nko"); });
     $$("[data-nen-ph]", f).forEach(function (el) { if (!el.hasAttribute("data-nko-ph")) el.setAttribute("data-nko-ph", el.placeholder || ""); el.placeholder = en ? el.getAttribute("data-nen-ph") : el.getAttribute("data-nko-ph"); });
     f.elements.lang.value = en ? "en" : ""; f.setAttribute("lang", en ? "en" : "ko");
     var t = $("[data-ntlang]", f); if (t) { t.textContent = en ? "한국어" : "English"; t.setAttribute("lang", en ? "ko" : "en"); }
-    if (en && f.country.value === "KR" && !f.getAttribute("data-cc")) f.country.value = "US"; // 영어로 보는 분은 대개 해외 (직접 고르면 그대로 둔다)
-    if (!en && !f.getAttribute("data-cc")) f.country.value = "KR";
   }
   $$("[data-notify]").forEach(function (f) {
     ntLang(f, ntEn());
-    f.country.addEventListener("change", function () { f.setAttribute("data-cc", "1"); });
     var t = $("[data-ntlang]", f); if (t) t.addEventListener("click", function () { var en = f.elements.lang.value !== "en"; try { localStorage.setItem("ur-shop-lang", en ? "en" : "ko"); } catch (e) {} $$("[data-notify]").forEach(function (g) { ntLang(g, en); }); });
     f.addEventListener("submit", function (e) {
       e.preventDefault();
       var en = f.elements.lang.value === "en", m = $(".nt__msg", f), btn = $("button[type=submit],button:not([type])", f);
-      if (!f.email.value.trim() && f.phone.value.replace(/\D/g, "").length < 8) { m.textContent = en ? "Please enter your email or phone number." : "이메일이나 휴대폰 번호 중 하나를 넣어 주세요."; (f.email.value ? f.phone : f.email).focus(); return; }
+      var c = ntWho(f.contact.value);
+      if (c.why) { m.textContent = NT_WHY[c.why][en ? 1 : 0]; f.contact.setAttribute("aria-invalid", "true"); f.contact.focus(); return; }
+      f.contact.removeAttribute("aria-invalid");
+      if (!f.agree.checked) { m.textContent = en ? "Please tick the consent box to sign up." : "개인정보 수집에 동의해 주셔야 신청할 수 있어요."; f.agree.focus(); return; }
       if (f.pick) f.message.value = "[쇼핑몰 출시 알림] " + f.pick.value;
-      var fd = new FormData(f); fd.delete("pick");
+      var fd = new FormData(f); fd.delete("pick"); fd.delete("contact"); fd.append(c.email ? "email" : "phone", c.email || c.phone);
       fd.append("page", location.pathname); btn.disabled = true; m.textContent = en ? "Sending..." : "보내는 중…";
       fetch("/api/lead", { method: "POST", body: fd }).then(function (r) {
         if (!r.ok) throw 0;
         var re = f.getAttribute("data-re");
         m.textContent = en ? (re ? "You're on the list. We'll let you know when it's back." : "You're on the list. We'll let you know the day it goes on sale.") : (re ? "신청했어요. 다시 들어오면 알려 드릴게요." : "신청했어요. 판매를 여는 날 알려 드릴게요.");
-        var keep = f.message.value, cc = f.country.value, lg = f.elements.lang.value; f.reset(); f.message.value = keep; f.country.value = cc; f.elements.lang.value = lg;
+        var keep = f.message.value, lg = f.elements.lang.value; f.reset(); f.message.value = keep; f.elements.lang.value = lg;
       }).catch(function () { m.textContent = en ? "Something went wrong. Please try again in a moment." : "보내지 못했어요. 잠시 뒤 다시 시도해 주세요."; }).then(function () { btn.disabled = false; });
     });
   });
