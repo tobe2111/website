@@ -3364,7 +3364,7 @@ async function shopBrandsLoad(env) { // 새 브랜드를 관리자 화면에서 
 }
 // make: 결제 뒤 몇 시간이 지나면 저절로 '제작 중'(그 전까지 손님이 직접 취소 가능) · late: 며칠 안에 송장이 없으면 손님께 지연 안내 · low: 재고 부족 알림 기준 · report: 사장님 아침 보고
 const SHOP_CFG0 = { ship: 0, free: 0, days: { adeuk: "주문 제작, 결제 후 약 2주 뒤 도착해요 (주말, 공휴일 빼고)", ondeung: "" }, make: 24, late: 14, low: 2, report: true, bundle: { n: 0, pct: 0 }, remind: true,
-  mtoDays: "재고가 없을 때는 주문을 받고 만들어요. 결제 후 보통 10~14일 안에 발송", gift: { on: true, wrap: 0 }, rvCpn: { type: "won", v: 0, days: 60 },
+  mtoDays: "재고가 없을 때는 주문을 받고 만들어요. 결제 후 약 2주 뒤 도착해요 (주말, 공휴일 빼고)", gift: { on: true, wrap: 0 }, rvCpn: { type: "won", v: 0, days: 60 },
   intl: { on: false, card: true, paypal: false, usd: 0, ship: {}, days: "" } };
 // intl: 해외 판매(기본 꺼짐). on 이 켜지고 ship 에 나라(ISO 2자리)별 배송비(원)가 있어야 주문서에 '해외 배송'이 보인다. card: 토스 해외카드(원화 결제), paypal: 토스 페이팔(달러 결제, usd = 1달러에 몇 원으로 계산할지)
 // mtoDays: '주문 제작'을 켠 상품이 품절일 때 보일 발송 안내 · gift: 선물 주문(보내는 분 · 메시지 카드 · 포장비 wrap 원) · rvCpn: 후기 감사 쿠폰(v 0 이면 끔, days 쓸 수 있는 날)
@@ -3564,7 +3564,16 @@ const SHOP_FIX_20261207 = { "ADEUK-DN-v3-3": 52400, "ADEUK-MM-v5-1": 74200, "ADE
   "ADEUK-GG-v1-6": 162700, "ADEUK-GG-v1-6-140": 311600, "ADEUK-TX-rev6-7": 168500, "ADEUK-BQ-v12": 196000, "ADEUK-BR-v12": 251300, "ADEUK-TR-v0-9-3": 261400, "ADEUK-TR-v0-9-3-140": 574500 };
 // 2026-12-21 사장님 결정(허브 전달): 기가노토 140% 를 2026-12-08 확정가 394,300원으로. 다른 값 · 판매 켜기 · 재고는 그대로.
 const SHOP_FIX_20261221 = { "ADEUK-GG-v1-6-140": 394300 };
-async function shopFixOnce(env, kv, origin) { await shopFixPrice(env, kv, origin, "shop:fix:20261221", SHOP_FIX_20261221).catch(() => 0);
+// 2026-12-22 사장님 승인: ① 배송 안내를 '약 2주 뒤 도착'으로 통일(저장된 옛 기본 문구만, 직접 고친 문구는 그대로) ② 새 판(v1.6)으로 바뀌어 목록에 없는 카르노타우루스 옛 줄(v1.5)을 지움. 지운 값은 표시 줄에 남겨 되돌릴 수 있다.
+async function shopTidy(env, kv, origin) { const mark = "shop:fix:20261222"; if (await kv.get(mark)) return 0;
+  const L = await shopLite(env, origin); if (!L["ADEUK-CA-v1-6"]) return 0; // 상품 목록을 못 읽으면 다음에 다시
+  const cfg = await kv.get("shop:cfg", "json"), sku = "ADEUK-CA-v1-5", old = L[sku] ? null : await kv.get("shop:p:" + sku, "json"), was = cfg && cfg.mtoDays, k = {};
+  if (was && /10\s*~\s*14일 안에 발송/.test(was)) { k.mtoDays = was; await kv.put("shop:cfg", JSON.stringify({ ...cfg, mtoDays: SHOP_CFG0.mtoDays })); }
+  if (old && !old.active) { k.product = { ...old, sku }; }
+  await kv.put(mark, JSON.stringify({ at: Date.now(), ...k })); if (k.product) await kv.delete("shop:p:" + sku);
+  await shopPub(kv); return 1;
+}
+async function shopFixOnce(env, kv, origin) { await shopTidy(env, kv, origin).catch(() => 0); await shopFixPrice(env, kv, origin, "shop:fix:20261221", SHOP_FIX_20261221).catch(() => 0);
   if (await kv.get("shop:fix:20261207")) return 0;
   const L = await shopLite(env, origin); if (!Object.keys(L).length) return 0; let n = 0;
   for (const [sku, price] of Object.entries(SHOP_FIX_20261207)) { const l = L[sku], old = (await kv.get("shop:p:" + sku, "json")) || {}; if (!l && !old.name) continue;
