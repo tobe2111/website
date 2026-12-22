@@ -14,7 +14,8 @@ if (file) {
   }
   writeFileSync(F, JSON.stringify(W, null, 1).replace(/\[\n\s+(\d+),\n\s+("[^"]*")\n\s+\]/g, "[$1, $2]") + "\n");
 }
-const days = Object.keys(W.history).sort(), cur = W.history[days.at(-1)] || {}, prev = W.history[days.at(-2)] || {};
+const days = Object.keys(W.history).sort(), cur = W.history[days.at(-1)] || {}, prev = {};
+for (const d of days.slice(0, -1)) Object.assign(prev, W.history[d]); // 검색어마다 가장 최근에 잰 값과 비교(그날 일부만 쟀어도 비교가 됨)
 const say = v => !v ? "-" : v[0] ? v[0] + "위" : "100위 밖";
 console.log(`순위 ${days.at(-1)} (지난번 ${days.at(-2) || "없음"})`);
 for (const t of W.targets) {
