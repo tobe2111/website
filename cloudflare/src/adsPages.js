@@ -104,7 +104,7 @@ export async function adsLanding(ctx) {
       ${feat("M5 12l4 4 10-10", "키워드별 할 일", "올리기 · 유지 · 내리기 · 끄기를 실제 이익 기준으로. 데이터가 적은 것은 섣불리 판단하지 않습니다.")}
       ${feat("M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6", "AI 자동 운영 (선택)", "동의하시면 AI 가 입찰가 조정 · 엉뚱한 검색어 제외 · 진 광고 문구 끄기를 직접 합니다.")}
       ${feat("M12 8v4l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "1시간마다 감시", "평소의 3배 넘게 쓰는데 성과가 없는 키워드는 그날만 입찰가를 낮추고 다음 날 다시 판단합니다.")}
-      ${feat("M3 12a9 9 0 1 0 3-6.7M3 4v5h5", "바꾼 것은 모두 기록 · 되돌리기", "무엇을 왜 바꿨는지 남기고, 결과가 나쁘면 스스로 되돌립니다. 원하시면 담당자가 버튼 하나로 되돌려 드립니다.")}
+      ${feat("M3 12a9 9 0 1 0 3-6.7M3 4v5h5", "바꾼 것은 모두 기록 · 되돌리기", "무엇을 왜 바꿨는지 남기고, 결과가 나쁘면 스스로 되돌립니다. 원하시면 리포트에서 직접, 또는 담당자가 되돌려 드립니다.")}
     </div>
   </div></section>
 
@@ -441,7 +441,8 @@ const leadData = (c, leads, weekly) => ({
 const isOperator = (ctx) => !!(ctx.user && ctx.user.role === "SUPERADMIN");
 function dashData(ctx, c, report, coupang, actions, months) {
   const operator = isOperator(ctx);
-  const list = A.actionsWithEffect(actions, report, coupang).map((a, i) => ({ ...a,
+  const undoIds = operator ? new Set() : A.clientUndoIds(actions);   // 고객이 직접 되돌릴 수 있는 것 (자동 운영이 바꾼 것 중 일부)
+  const list = A.actionsWithEffect(actions, report, coupang).map((a, i) => ({ ...a, clientUndo: undoIds.has(Number(a.id)),
     canDelete: Number(actions[i].applied) !== 1 && (operator || A.canClientDelete(actions[i])) }));
   return { name: c.name, report, coupang, actions: list, saved: A.totalSaved(list), appliedSaved: A.totalSaved(list.filter((a) => a.applied && !a.undoneAt)), months, actionKinds: A.ACTIONS,
     csrf: ctx.csrf || "", operator, base: `/ads/r/${c.token}`, firstVisit: !operator && Number(c.view_count || 0) < 3, canAsk: askEnabled(ctx.env), askMax: ASK_MAX_CHARS,
@@ -509,7 +510,7 @@ export async function adsSetupPage(ctx) {
             ${field("하루 광고비 상한 (원 · 0이면 없음)", `<input type="number" name="max_daily_cost" min="0" step="1000" value="${esc(c.max_daily_cost || 0)}" inputmode="numeric" />`,
               "부가세 포함. 이 금액을 넘게 하는 조치(입찰가 · 예산 올림)는 자동으로 하지 않습니다")}</div></div>
         <div class="ads-setsec" id="mode"><h2 class="ads-h3">운영 방식</h2>
-          <p class="ads-field-h">사내에 마케터가 없으면 '기본 자동' 이상을 권합니다. 어느 쪽이든 위 광고비 한도 안에서만 움직이고, 모든 조치는 리포트에 남고, 되돌리고 싶으면 담당자에게 말씀하시면 됩니다.
+          <p class="ads-field-h">사내에 마케터가 없으면 '기본 자동' 이상을 권합니다. 어느 쪽이든 위 광고비 한도 안에서만 움직이고, 모든 조치는 리포트의 조치 기록에 남고, 되돌리고 싶으면 거기서 '되돌리기'를 누르시거나 담당자에게 말씀하시면 됩니다.
             처음 1주(매출 추적이 없으면 2주)는 손해 나는 광고를 줄이는 일만 하고(광고비를 늘리는 조치는 그 뒤부터), 설날 · 추석 앞뒤와 업체명 키워드는 건드리지 않습니다.</p>
           ${[["report", "보고만 받기", "매일 리포트와 '지금 할 일'만 받고, 바꾸는 건 직접 합니다."],
             ["basic", "기본 자동", "입찰가 조정(키워드 · 쇼핑 상품마다 주 1회, ±30% 안) · 손해만 나는 키워드 끄기 · 제외 키워드 · 진 광고 문구 끄기를 매일 알아서 하고, 역효과가 나면 스스로 되돌립니다."],
@@ -580,14 +581,14 @@ const mailAutoOnCount = (db) => D.first(db, "SELECT COUNT(*) AS n FROM audit_log
   .then((r) => (r && r.n) || 0).catch(() => 0);
 
 // 고객이 자동 운영을 켠 순간의 안내. 켜도 바로 돌지 않는 경우(키 없음 · 관리 꺼짐 · 전체 멈춤)를 '내일부터 합니다'라고 하지 않게,
-// 실제로 도는 조건(ads.js autopilotRunInner)과 같은 것을 봄. 되돌리기 단추는 운영사에게만 있어 '담당자에게'라고 적음
+// 실제로 도는 조건(ads.js autopilotRunInner)과 같은 것을 봄. 고객 단추로 못 되돌리는 조치도 있어(clientUndoable) '담당자에게'를 함께 적음
 async function autoOnNote(ctx, c, hasKey = false) {
   if (!A.isManaged(c)) return "자동 운영을 켰습니다. 다만 이 계정은 아직 AI 관리가 꺼져 있어 시작하지 않습니다. 담당자에게 말씀해 주세요.";
   if (!hasKey && !c.naver_creds && !naverAdsReady(ctx.env))
     return "자동 운영을 켰습니다. 다만 네이버 광고 키가 아직 없어 시작하지 못합니다. 설정 화면의 '네이버 광고 API 키' 칸을 채우면 그다음 아침부터 시작합니다.";
   if ((await D.getSetting(ctx.db, A.AUTOPILOT_PAUSE_KEY)) === "1")
     return "자동 운영을 켰습니다. 다만 지금은 운영사가 모든 고객의 자동 운영을 잠시 멈춰 둔 상태라, 다시 열리면 시작합니다.";
-  return "자동 운영을 켰습니다. 다음 아침 분석부터 시작하고, 처음 1주(매출 추적이 없으면 2주)는 손해 나는 광고를 줄이는 일만 합니다. 바꾼 것은 모두 리포트의 조치 기록에 남고, 되돌리고 싶으면 담당자에게 말씀하시면 됩니다.";
+  return "자동 운영을 켰습니다. 다음 아침 분석부터 시작하고, 처음 1주(매출 추적이 없으면 2주)는 손해 나는 광고를 줄이는 일만 합니다. 바꾼 것은 모두 리포트의 조치 기록에 남고, 되돌리고 싶으면 거기서 '되돌리기'를 누르시거나 담당자에게 말씀하시면 됩니다.";
 }
 
 export async function adsSetupSave(ctx) {
@@ -711,6 +712,20 @@ export async function adsDeleteAction(ctx) {
   if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
   const r = await A.deleteAction(ctx.db, c.customer_id, ctx.params.aid, { operator: isOperator(ctx) });
   return r.error ? json({ error: r.error }, 403, NOSTORE) : json({ ok: true }, 200, NOSTORE);
+}
+
+// 고객(링크)이 자동 운영이 바꾼 것을 직접 되돌림, 무엇을 되돌릴 수 있는지 · 광고비 한도는 A.clientUndo 가 봄
+export async function adsClientUndo(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return json({ error: "링크가 맞지 않습니다." }, 404, NOSTORE);
+  if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
+  if (!(await A.takeQuota(ctx.db, "clientundo:" + c.customer_id, A.CLIENT_UNDO_PER_DAY))) return json({ error: "오늘은 되돌리기를 너무 많이 했습니다. 내일 다시 하시거나 담당자에게 말씀해 주세요." }, 429, NOSTORE);
+  const r = await A.clientUndo(ctx.env, ctx.db, c, ctx.params.aid);
+  if (r.error) return json({ error: r.error }, 400, NOSTORE);
+  const op = isOperator(ctx);
+  await D.logAudit(ctx.db, { associationId: null, userId: op ? ctx.user.id : null, actorName: op ? `운영사(${ctx.user.name || ""}) · 고객 링크 화면` : "고객(링크)",
+    action: "광고고객되돌림", detail: `고객번호 ${c.customer_id} · ${r.action} · ${r.name}` }).catch(() => {});
+  return json({ ok: true, restDays: r.restDays }, 200, NOSTORE);
 }
 
 // ---------- 승인형 적용 (운영사) ----------

@@ -152,6 +152,7 @@ export const GLOBAL = [
   ["POST", "/ads/r/:token/actions", adsPages.adsMarkAction],
   ["POST", "/ads/r/:token/margin", adsPages.adsClientMargin],
   ["POST", "/ads/r/:token/actions/:aid/delete", adsPages.adsDeleteAction],
+  ["POST", "/ads/r/:token/actions/:aid/undo", adsPages.adsClientUndo],
   ["POST", "/ads/r/:token/coupang", adsPages.adsClientCoupang],
   ["POST", "/ads/r/:token/ask", adsPages.adsAsk],
   ["POST", "/ads/r/:token/leads/:lid", adsPages.adsMarkLead],
