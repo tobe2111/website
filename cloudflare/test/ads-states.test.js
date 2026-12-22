@@ -200,3 +200,28 @@ test("멈춤 감지: 막힌 이유가 날마다 바뀌어도 오래 한 일이 �
   assert.ok(!(await A.noteTaskState(db, id, "undo", skip("b"), day(40))).stuck);
   await db.prepare("DELETE FROM settings WHERE key LIKE 'apstate:%'").run();
 });
+
+test("새 문구: 반응형 광고(RSA_AD)는 기존 제목 · 설명에 새 것을 더해 만들고, 모자라거나 겹치면 보내지 않음", async () => {
+  const N = await import("../src/naverAds.js");
+  const as = (linkType, text, inspectStatus = "ELIGIBLE") => ({ linkType, assetType: "TEXT", assetData: { text }, inspectStatus, nccAssetId: "ast-1" });
+  const d1 = "튼튼한 원목으로 만든 침대를 만나 보세요", d2 = "주문하면 바로 준비해 보내 드리는 침대입니다";
+  const base = { type: "RSA_AD", nccAdgroupId: "grp-a", ad: { pc: { final: "https://x", display: "https://x", punyCode: "x" }, mobile: { final: "https://m" } },
+    assets: [as("HEADLINE", "하나"), as("HEADLINE", "둘"), as("HEADLINE", "막힘", "REJECTED"), as("DESCRIPTION", d1), as("DESCRIPTION", d2)] };
+  const sent = [];
+  const opts = { fetchImpl: async (u, i) => { sent.push(JSON.parse(i.body)); return { ok: true, status: 200, json: async () => ({ nccAdId: "nad-n" }) }; } };
+  const nd = "새로 쓴 설명은 스무 글자가 넘어야 등록이 됩니다";
+  const r = await N.createAdLike(envKeys, "1", base, "새 제목", nd, opts, [{ headline: "다른 제목", description: "짧음" }]);
+  assert.ok(r.ok, JSON.stringify(r));
+  const texts = (k) => sent[0].assets.filter((x) => x.linkType === k).map((x) => x.assetData.text);
+  assert.deepEqual(texts("HEADLINE"), ["새 제목", "다른 제목", "하나", "둘"]);
+  assert.deepEqual(texts("DESCRIPTION"), [nd, d1, d2]);
+  assert.deepEqual(sent[0].ad, { pc: { final: "https://x" }, mobile: { final: "https://m" } });
+  assert.ok(!JSON.stringify(sent[0]).includes("ast-1"));
+  // 이미 있는 제목 · 설명이 모자란 광고는 네이버에 보내지 않음
+  assert.match((await N.createAdLike(envKeys, "1", base, "하나", nd, opts)).error, /이미 있는 제목/);
+  assert.match((await N.createAdLike(envKeys, "1", { ...base, assets: [] }, "새", nd, opts)).error, /모자랍니다/);
+  assert.equal(sent.length, 1);
+  // 많아도 네이버 한도(제목 15 · 설명 4)를 넘지 않음
+  const many = N.rsaAssets({ assets: [...Array.from({ length: 15 }, (_, i) => as("HEADLINE", `h${i}`)), ...[1, 2, 3, 4].map((i) => as("DESCRIPTION", d1 + i))] }, [{ headline: "새", description: nd }]).assets;
+  assert.equal(many.length, 19);
+});

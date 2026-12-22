@@ -2378,7 +2378,7 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const got = await getObject(env, cid, "ad", m[1], opts);
     if (!got.ok || !got.data) return { error: got.error || "기존 광고를 읽지 못했습니다.", manual: [`${sg.headline} / ${sg.description}`] };
     if (ac.adgroupId && got.data.nccAdgroupId && got.data.nccAdgroupId !== ac.adgroupId) return { error: "광고그룹이 리포트와 다릅니다. 새 리포트 뒤 다시 해 주세요." };
-    const r = await createAdLike(env, cid, got.data, sg.headline, sg.description, opts);
+    const r = await createAdLike(env, cid, got.data, sg.headline, sg.description, opts, ac.suggestions.filter((x) => x && x !== sg));
     if (!r.ok) return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual: [`${sg.headline} / ${sg.description}`] };
     const created = Array.isArray(r.data) ? r.data[0] || {} : r.data || {};
     await logApplied(db, client, { by: opts && opts.by, itemId, name: sg.headline, level: "ad", campaign: ac.campaign, op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
