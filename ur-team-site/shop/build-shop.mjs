@@ -59,6 +59,7 @@ export function buildShop({ ROOT, DIST, site }) {
   for (const b of PB) { BRAND[b.k] = { ko: b.name, en: b.en || b.k.toUpperCase(), line: b.line || "", kind: b.kind || "", partner: true }; for (const p of b.items) p.colors = p.colors || []; }
   for (const p of A) { p.colors = ADEUK_COLORS.map((c) => c.n); p.color = ADEUK_COLORS[0].n; } // 아득은 모든 키트가 같은 7색
   for (const p of A) { // 사장님이 고른 새 이름 · 실제 동물 자료 · 검색엔진용 제목
+    if (p.code === "TX" && !p.big && !(p.dims && p.dims[0])) p.dims = [611, null, null]; // 2026-12-23 사장님: 걷는 티렉스 기본 크기 길이 61 cm (원본 상품표에 길이가 비어 있을 때만)
     if (NAME_FIX[p.code]) p.name = NAME_FIX[p.code] + (p.big ? " (140%)" : "");
     const R = REAL[p.code]; if (R) { p.real = R; if (!p.sci) p.sci = R.sci; }
     // 살았던 시대는 한국어로만: 영어로 적혀 온 것은 옮기고, 뒤의 (68–66 Ma) 같은 표기는 뺀다
