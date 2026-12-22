@@ -1,0 +1,139 @@
+{
+ "targets": [
+  {
+   "kw": "3d프린팅 가격",
+   "url": "/3d-printing/price/",
+   "vol": 3600
+  },
+  {
+   "kw": "3d프린터 출력 대행",
+   "url": "/3d-printing/",
+   "vol": 2900
+  },
+  {
+   "kw": "3d프린팅 업체",
+   "url": "/3d-printing/",
+   "vol": 1000
+  },
+  {
+   "kw": "3d프린팅 견적",
+   "url": "/3d-printing/",
+   "vol": 140
+  },
+  {
+   "kw": "3d 출력 대행",
+   "url": "/3d-printing/",
+   "vol": 140
+  },
+  {
+   "kw": "3d프린터 출력 비용",
+   "url": "/3d-printing/price/",
+   "vol": 90
+  },
+  {
+   "kw": "3d프린팅 가격표",
+   "url": "/3d-printing/price/"
+  },
+  {
+   "kw": "키링 제작",
+   "url": "/3d-printing/keyring/",
+   "vol": 2400
+  },
+  {
+   "kw": "키링 3d프린팅",
+   "url": "/3d-printing/keyring/"
+  },
+  {
+   "kw": "키캡 제작",
+   "url": "/3d-printing/keycap/",
+   "vol": 1600
+  },
+  {
+   "kw": "키캡 3d프린팅",
+   "url": "/3d-printing/keycap/"
+  },
+  {
+   "kw": "케이크 토퍼 3d프린팅",
+   "url": "/3d-printing/cake-topper/"
+  },
+  {
+   "kw": "3d프린팅 케이스 제작",
+   "url": "/3d-printing/enclosure/"
+  },
+  {
+   "kw": "3d프린팅 소량 생산",
+   "url": "/3d-printing/small-batch/"
+  },
+  {
+   "kw": "금속 3d 프린팅",
+   "url": "/3d-printing/metal/",
+   "vol": 720
+  },
+  {
+   "kw": "풀컬러 3d프린팅",
+   "url": "/3d-printing/full-color/"
+  },
+  {
+   "kw": "나일론 3d프린팅",
+   "url": "/3d-printing/nylon/"
+  },
+  {
+   "kw": "투명 레진 3d프린팅",
+   "url": "/3d-printing/clear-resin/"
+  },
+  {
+   "kw": "stl 뷰어",
+   "url": "/3d-viewer/stl/",
+   "vol": 590
+  },
+  {
+   "kw": "stp 뷰어",
+   "url": "/3d-viewer/step/",
+   "vol": 880
+  },
+  {
+   "kw": "step 뷰어",
+   "url": "/3d-viewer/step/",
+   "vol": 210
+  },
+  {
+   "kw": "glb 뷰어",
+   "url": "/3d-viewer/glb/",
+   "vol": 260
+  },
+  {
+   "kw": "step stl 변환",
+   "url": "/3d-converter/step-to-stl/"
+  },
+  {
+   "kw": "stl 3mf 변환",
+   "url": "/3d-converter/stl-to-3mf/"
+  }
+ ],
+ "history": {
+  "2026-12-22": {
+   "3d프린팅 가격": [47, "/3d-printing/"],
+   "3d프린터 출력 대행": [34, "/3d-printing/"],
+   "3d프린팅 업체": [32, "/3d-printing/"],
+   "stl 뷰어": [23, "/3d-viewer/stl/"],
+   "키링 제작": [0, ""],
+   "3d프린팅 견적": [46, ""],
+   "3d프린터 출력 비용": [36, ""],
+   "3d 출력 대행": [42, ""],
+   "3d프린팅 소량 생산": [19, ""],
+   "키캡 3d프린팅": [0, ""],
+   "glb 뷰어": [18, ""],
+   "step 뷰어": [59, ""],
+   "stl 3mf 변환": [30, ""],
+   "step stl 변환": [9, ""],
+   "풀컬러 3d프린팅": [0, ""],
+   "나일론 3d프린팅": [0, ""],
+   "투명 레진 3d프린팅": [20, ""],
+   "키링 3d프린팅": [32, ""],
+   "3d프린팅 가격표": [0, ""],
+   "키캡 제작": [0, ""],
+   "금속 3d 프린팅": [0, ""],
+   "stp 뷰어": [65, ""]
+  }
+ }
+}
