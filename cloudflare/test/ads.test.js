@@ -1171,14 +1171,16 @@ test("아침 메일의 '자동 운영 켜기'로 와서 켠 고객만 따로 센
   const cnt = async () => Number((/아침 메일의 '자동 운영 켜기'로 고객이 직접 켠 곳: 최근 30일 <b>(\d+)곳/.exec(
     await (await f("/super/ads", { headers: { cookie: superJar } })).text()) || [])[1] ?? -1);
   const before = (await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='자동운영켬_아침메일'").first()).n;
+  const msgs = [];
   const save = async (id, q, body) => {
     const c = await A.getClient(env.DB, id);
     const url = `/ads/r/${c.token}/setup`;
     const page = await f(url + q);
     const h = await page.text();
     const from = /name="from" value="mail"/.test(h);
-    await f(url, { method: "POST", headers: { origin: BASE, "content-type": "application/x-www-form-urlencoded", cookie: jarOf(page) },
+    const r = await f(url, { method: "POST", headers: { origin: BASE, "content-type": "application/x-www-form-urlencoded", cookie: jarOf(page) },
       body: new URLSearchParams({ _csrf: csrfIn(h) || "x", margin: "30", ...(from ? { from: "mail" } : {}), ...body }) });
+    msgs.push(decodeURIComponent(r.headers.get("location") || ""));
     return from;
   };
   assert.equal(await save("8811", "?from=mail", { auto_level: "basic" }), true, "메일 링크로 열면 표시가 폼에 실린다");
@@ -1186,6 +1188,11 @@ test("아침 메일의 '자동 운영 켜기'로 와서 켠 고객만 따로 센
   assert.equal(await cnt(), before + 1, "메일로 온 한 곳만");
   await save("8811", "?from=mail", { auto_level: "full" });   // 이미 켜져 있던 고객이 바꾼 것은 다시 세지 않음
   assert.equal(await cnt(), before + 1);
+  // 켠 순간 · 끈 순간에는 이제 무엇이 일어나는지 알려 준다
+  assert.match(msgs[0], /자동 운영을 켰습니다\. 다음 아침 분석부터/);
+  assert.match(msgs[2], /저장했습니다/);   // 켜진 채로 방식만 바꾼 것
+  await save("8811", "", { auto_level: "report" });
+  assert.match(msgs[3], /자동 운영을 껐습니다/);
 });
 
 test("쿠팡 목표 광고수익률: 손익분기 × 부가세 ÷ 실제 매출 비율 × 여유 10%", () => {
