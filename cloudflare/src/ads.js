@@ -1698,7 +1698,7 @@ export function isBrandKeyword(name, client, item = null) {
 //   negatives 매일  '살 사람이 아닌 말'이 든 제외 키워드 후보만 등록 (하루 10개까지, 나머지 후보는 사람이 봄)
 // 리포트에 '높음' 이상 신호(광고비 급증 · 클릭 0 등)가 있으면 그날은 아무것도 바꾸지 않는다.
 //   ── 확장 운영(고객별 두 번째 스위치, 기본 꺼짐), 네이버에 새로 만들거나 돈을 더 쓰는 일 ──
-//   copy      월요일 AI 가 쓴 새 문구를 같은 광고그룹에 추가 (기존 문구와 겨루고, 진 쪽은 abtest 가 끔)
+//   copy      7일에 한 번 AI 가 쓴 새 문구를 같은 광고그룹에 추가 (기존 문구와 겨루고, 진 쪽은 abtest 가 끔)
 //   expand    매일  손님이 실제로 검색한 말을 새 키워드로 시험 등록(하루 5개 · 동시에 15개까지) · 3주 지나 '끄기 검토'거나 돈만 쓰고 안 팔렸으면 스스로 끔
 //   budget    월요일 돈을 버는데(증액) 하루 예산이 일찍 떨어지고 최근 7일도 늘 모자란 캠페인 예산 올림 (계정이 흑자일 때만, 2개)
 export const AUTOPILOT_TASKS = ["undo", "bids", "abtest", "negatives", "shift", "copy", "expand", "budget"];
@@ -1814,16 +1814,18 @@ export const STUCK_DAYS = 3;
 export const TASK_STATE_PREFIX = "apstate:";
 // 이유가 날마다 바뀌면 위 세기는 매번 처음으로 돌아감. 12-22 투모로우: 확장 운영을 켠 뒤 새 키워드가 한 개도 등록되지 않았는데
 // 막힌 이유가 '마진율 확인 필요' ↔ '줄인 광고비만큼만'으로 오가 알림이 울리지 않았음 → 이유와 상관없이 '마지막으로 실제로 한 날'부터도 셈.
-// 할 일이 없는 게 정상일 수 있는 일(되돌리기 · 지는 문구 끄기 · 예산)은 세지 않음. 새 문구는 월요일에만이라 두 번 거르면
+// 할 일이 없는 게 정상일 수 있는 일(되돌리기 · 지는 문구 끄기 · 예산)은 세지 않음. 새 문구는 7일에 한 번이라 두 번 거르면
 export const QUIET_DAYS = { bids: 10, expand: 10, copy: 15 };
+const COPY_IDLE = "문구를 새로 쓸 약한 광고 · 홍보문구가 빠진 광고그룹이 지금은 없음";
+const RESTING = /겨루는 중/;      // 할 일을 해 두고 결과를 기다리는 것, 오래 조용해도 멈춤이 아님
 const OFF_SKIP = /꺼져 있음|꺼진 고객|전체 멈춤/;
 const dayGap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000) || 0;
 const quietOf = (task, v, today) => {
   const from = v && (v.last || v.first);
-  const days = from && QUIET_DAYS[task] ? dayGap(from, today) : 0;
+  const days = from && QUIET_DAYS[task] && !RESTING.test(v.rest || v.reason || "") ? dayGap(from, today) : 0;
   return days >= (QUIET_DAYS[task] || Infinity) ? { days, since: from, reason: `이유가 바뀌어 가며 실제로 한 일이 없음, 최근 이유: ${v.rest || v.reason || "모름"}` } : null;
 };
-const SCHEDULED_SKIP = /월요일에만|오늘 이미 했음|이번 주에 이미 바꿈|일 뒤 다시|꺼져 있음|꺼진 고객|전체 멈춤|연휴|앞뒤라|지금 돌고 있음|이상 신호|자동 브레이크/;
+const SCHEDULED_SKIP = /월요일에만|겨루는 중|지금은 없음|오늘 이미 했음|이번 주에 이미 바꿈|일 뒤 다시|꺼져 있음|꺼진 고객|전체 멈춤|연휴|앞뒤라|지금 돌고 있음|이상 신호|자동 브레이크/;
 function reasonOf(r) {
   if (!r) return "응답 없음";
   if (r.error) return String(r.error);
@@ -2082,13 +2084,17 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
   } else if (task === "copy") {
     const reg = regulatedOf(client, report);
     if (reg) return { ok: true, done, skipped: [{ name: "AI 새 문구", reason: `${reg}, 광고 문구는 사전 심의가 필요해 AI 가 자동으로 등록하지 않음 (추천만)` }] };
-    if (!isMonday(today)) return { ok: true, skipped: "새 문구는 월요일에만", done: [] };
+    // 새 문구 · 홍보문구는 저마다 7일에 한 번, 요일은 정하지 않음. 예전엔 월요일에만이라 그날 쉬거나 오류가 나면 한 주를 통째로 걸렀음
+    // (12-21 투모로우: 월요일에 대상 광고를 못 읽어 0개 → 고친 뒤에도 다음 월요일까지 기다려야 했음)
+    const lately = new Set((await D.all(db, `SELECT DISTINCT op FROM ads_actions WHERE customer_id=? AND by_who='auto' AND op IN ('add_ad','add_ext') AND applied=1 AND done_at > ?`,
+      client.customer_id, new Date(Date.now() - 6.5 * DAY).toISOString())).map((r) => r.op));
+    if (lately.has("add_ad") && lately.has("add_ext")) return { ok: true, skipped: "새 문구 · 홍보문구는 이번 주에 이미 바꿈, 7일 뒤 다시", done: [] };
     // 같은 광고그룹에 새 문구를 매주 쌓지 않는다: 앞서 넣은 문구가 겨루는 중(4주)이거나 문구가 이미 많으면(노출이 잘게 쪼개져
     // A/B 가 끝나지 않음) 건너뜀. 예전엔 7일 잠금만 있어, 약한 문구가 남아 있으면 그 그룹에 매주 하나씩 늘어났다.
     const recent = await D.all(db, `SELECT apply_json FROM ads_actions WHERE customer_id=? AND op='add_ad' AND applied=1 AND undone_at='' AND done_at > ?`,
       client.customer_id, new Date(Date.now() - COPY_TEST_DAYS * DAY).toISOString());
     const testing = new Set(recent.map((r) => { try { return String((JSON.parse(r.apply_json || "{}") || {}).adgroupId || ""); } catch { return ""; } }).filter(Boolean));
-    const cands = (Array.isArray(report.adCopy) ? report.adCopy : []).filter((x) => x && x.adId && Array.isArray(x.suggestions) && x.suggestions.length);
+    const cands = lately.has("add_ad") ? [] : (Array.isArray(report.adCopy) ? report.adCopy : []).filter((x) => x && x.adId && Array.isArray(x.suggestions) && x.suggestions.length);
     for (const ac of cands) {
       if (done.length >= AUTO_LIMIT.copy) break;
       const gid = String(ac.adgroupId || "");
@@ -2099,10 +2105,11 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     }
     // 확장소재가 모자란 광고그룹에 홍보문구 달기 (한 번에 2곳 · 이미 있으면 건너뜀). 광고가 커져 클릭률이 오름
     let ext = 0;
-    for (const ei of (Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).filter((x) => x && x.adgroupId && Array.isArray(x.promo) && x.promo.length)) {
+    for (const ei of (!lately.has("add_ext") && Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).filter((x) => x && x.adgroupId && Array.isArray(x.promo) && x.promo.length)) {
       if (ext >= 2) break;
       if ((await run(`ext:${ei.adgroupId}`, "add_ext", `${ei.adgroup}: ${ei.promo[0]}`)) === true) ext++;   // 이미 있는 곳은 자리를 차지하지 않게
     }
+    if (!done.length && !skipped.length) skipped.push({ name: "새 문구", reason: lately.size ? "이번 주에 이미 바꿈, 7일 뒤 다시" : COPY_IDLE });
   } else if (task === "expand") {
     // 1) 자동 운영이 시험 등록한 키워드 중 3주 지나 '끄기 검토'인 것은 스스로 끔 (등록을 되돌림 = 끄기)
     const trials = await D.all(db, `SELECT * FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at < ?`,

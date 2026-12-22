@@ -1322,7 +1322,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         <div class="ads-client-toggles">
           <label class="ads-check"><input type="checkbox" name="enabled" value="1"${c.enabled ? " checked" : ""} /> <b>리포트 · 메일 발송</b></label>
           <label class="ads-check" title="매일 아침 자동으로: 역효과 난 조치 되돌리기 · 입찰가 최적화(키워드마다 주 1회) · 월요일 손해만 나는 키워드 · 쇼핑 상품 끄기 · 확실히 진 문구 끄기 · 제외 키워드 등록. 이상 신호가 있는 날은 쉼. 안전장치는 손으로 적용할 때와 같음"><input type="checkbox" name="autopilot" value="1"${c.autopilot ? " checked" : ""} /> <b>자동 운영 (마케터 모드)</b></label>
-          <label class="ads-check" title="자동 운영에 더해: 월요일 AI 새 문구 추가 · 매일 새 키워드 시험 등록(3주 뒤 안 되면 끔) · 월요일 돈 버는 캠페인 예산 올림. 네이버에 새로 만들거나 돈을 더 쓰는 일이라 따로 켭니다"><input type="checkbox" name="autopilot_plus" value="1"${c.autopilot_plus ? " checked" : ""} /> 확장 운영 (새 문구 · 새 키워드 · 예산)</label>
+          <label class="ads-check" title="자동 운영에 더해: 주 1회 AI 새 문구 · 홍보문구 추가 · 매일 새 키워드 시험 등록(3주 뒤 안 되면 끔) · 월요일 돈 버는 캠페인 예산 올림. 네이버에 새로 만들거나 돈을 더 쓰는 일이라 따로 켭니다"><input type="checkbox" name="autopilot_plus" value="1"${c.autopilot_plus ? " checked" : ""} /> 확장 운영 (새 문구 · 새 키워드 · 예산)</label>
           <button class="btn btn-primary btn-xs">저장</button>
         </div>
         <details class="ads-client-adv"><summary>세부 설정 <span class="ads-muted ads-small">자연구매 · 최소 클릭 · 광고비 한도 · 연락처 · 다른 매체 · 네이버 키</span></summary>
