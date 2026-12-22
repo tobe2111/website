@@ -1166,6 +1166,28 @@ test("고객이 자기 링크로 설정: 마진 · 목표 · 자동 운영 동�
   assert.ok(evil.status >= 300);
 });
 
+test("아침 메일의 '자동 운영 켜기'로 와서 켠 고객만 따로 센다 (운영사 콘솔 · 최근 30일)", async () => {
+  await api("POST", "/ads/api/clients/sync", { clients: [{ id: "8811", name: "메일로켬" }, { id: "8812", name: "화면에서켬" }] });
+  const cnt = async () => Number((/아침 메일의 '자동 운영 켜기'로 고객이 직접 켠 곳: 최근 30일 <b>(\d+)곳/.exec(
+    await (await f("/super/ads", { headers: { cookie: superJar } })).text()) || [])[1] ?? -1);
+  const before = (await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='자동운영켬_아침메일'").first()).n;
+  const save = async (id, q, body) => {
+    const c = await A.getClient(env.DB, id);
+    const url = `/ads/r/${c.token}/setup`;
+    const page = await f(url + q);
+    const h = await page.text();
+    const from = /name="from" value="mail"/.test(h);
+    await f(url, { method: "POST", headers: { origin: BASE, "content-type": "application/x-www-form-urlencoded", cookie: jarOf(page) },
+      body: new URLSearchParams({ _csrf: csrfIn(h) || "x", margin: "30", ...(from ? { from: "mail" } : {}), ...body }) });
+    return from;
+  };
+  assert.equal(await save("8811", "?from=mail", { auto_level: "basic" }), true, "메일 링크로 열면 표시가 폼에 실린다");
+  assert.equal(await save("8812", "", { auto_level: "basic" }), false);
+  assert.equal(await cnt(), before + 1, "메일로 온 한 곳만");
+  await save("8811", "?from=mail", { auto_level: "full" });   // 이미 켜져 있던 고객이 바꾼 것은 다시 세지 않음
+  assert.equal(await cnt(), before + 1);
+});
+
 test("쿠팡 목표 광고수익률: 손익분기 × 부가세 ÷ 실제 매출 비율 × 여유 10%", () => {
   const head = ["날짜", "캠페인명", "광고집행 상품명", "키워드", "노출수", "클릭수", "광고비", "직접 전환매출액(14일)", "총 전환매출액(14일)"];
   const rows = [head];

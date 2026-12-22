@@ -485,7 +485,7 @@ export async function adsSetupPage(ctx) {
       <p class="ads-sub">이 값들로 매일 '실제로 남는 돈'을 계산하고, 켜 두시면 마케터처럼 매일 광고를 운영합니다.</p>
       ${c.naver_creds ? "" : `<p class="flash flash-ok ads-first-hint"><b>처음이시면 두 가지만 넣으세요:</b> 순마진율(모르면 '몰라요' 체크)과 네이버 광고 키. 나머지는 안전한 기본값이라 그대로 저장하셔도 됩니다.</p>`}
       <form method="post" action="${base}/setup" class="ads-setform">
-        <input type="hidden" name="_csrf" value="${esc(ctx.csrf || "")}" />
+        <input type="hidden" name="_csrf" value="${esc(ctx.csrf || "")}" />${ctx.query && ctx.query.get("from") === "mail" ? `<input type="hidden" name="from" value="mail" />` : ""}
         <div class="ads-setsec"><h2 class="ads-h3">계산 기준</h2>
           ${field("순마진율 (%)", `<input type="number" name="margin" min="1" max="90" step="0.5" value="${esc(c.margin)}" required inputmode="decimal" />`,
             "판매가에서 원가 · 수수료 · 배송비를 빼고 남는 비율. 예) 1만 원에 팔아 2,500원 남으면 25")}
@@ -574,6 +574,11 @@ export async function adsClientTrack(ctx) {
   return back(to, "문의 추적 설정을 저장했습니다." + (changed ? " 문의 1건 가치가 바뀌어 담당자가 확인할 때까지 자동 운영은 쉽니다." : ""));
 }
 
+// 아침 메일의 '자동 운영 켜기' 링크(/setup?from=mail#mode)로 와서 켠 기록, 운영사 콘솔에서 최근 30일 수로 봄
+const MAIL_AUTO_ON = "자동운영켬_아침메일";
+const mailAutoOnCount = (db) => D.first(db, "SELECT COUNT(*) AS n FROM audit_log WHERE action=? AND created_at >= datetime('now','-30 days')", MAIL_AUTO_ON)
+  .then((r) => (r && r.n) || 0).catch(() => 0);
+
 export async function adsSetupSave(ctx) {
   const c = await clientFromToken(ctx);
   if (!c) return notFoundResponse(ctx);
@@ -618,6 +623,9 @@ export async function adsSetupSave(ctx) {
   await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
     actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 고객 링크 화면` : "고객(링크)", action: "광고설정고객변경",
     detail: `고객번호 ${c.customer_id} · 마진 ${unknown ? "모름(이전 성과 기준)" : margin} · 목표 ${goal} · 운영 방식 ${op ? "(운영사 화면, 그대로)" : { report: "보고만", basic: "기본 자동", full: "전부 자동" }[level]} · 광고비 증가 한도 +${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}` }).catch(() => {});
+  if (!op && autopilotV && !c.autopilot && f.get("from") === "mail")
+    await D.logAudit(ctx.db, { associationId: null, userId: null, actorName: "고객(링크)", action: MAIL_AUTO_ON,
+      detail: `고객번호 ${c.customer_id} · ${{ basic: "기본 자동", full: "전부 자동" }[level]}` }).catch(() => {});
   if (sealed) {
     // 키를 넣었으면 내일 아침까지 기다리지 않게, 이 고객만 시험 분석을 바로 (메일은 운영사에게만 · 광고는 안 바꿈)
     await A.requestRun(ctx.db, { mode: "test", only: c.customer_id, by: op ? (ctx.user && ctx.user.name) || "" : "고객(링크)" }).catch(() => {});
@@ -1012,6 +1020,7 @@ export function startGuide(c, link) {
 
 export async function superAds(ctx, { issued = "" } = {}) {
   const { db, user, csrf, query } = ctx;
+  const mailOnP = mailAutoOnCount(ctx.db);
   const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts, autoPaused, connRaw, agencyRaw, stuck, modeChg] = await Promise.all([
     A.listClients(db),
     D.getSetting(db, A.SYNC_HASH_KEY), D.getSetting(db, A.SYNC_AT_KEY), D.getSetting(db, A.SYNC_LAST_KEY),
@@ -1173,11 +1182,13 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <p class="panel-hint">전환이 잡히기 시작하거나 끊기면 AI 가 판단하는 기준이 바뀝니다. 바뀐 뒤 자동 운영이 무엇을 쉬는지 첫 리포트를 한 번 확인하세요 (마진율 확인이 필요할 수 있음).</p>
     <ul class="ads-todo">${modeChg.slice(0, 20).map((x) => `<li><span class="ads-todo-k">${esc(String(x.at).slice(5))}</span><div><b>${esc(nameOf.get(x.customerId) || x.customerId)}</b>
       <span class="ads-sub2">${esc(x.fromName)} → ${esc(x.toName)}</span></div></li>`).join("")}</ul></section>` : "";
+  const mailOn = await mailOnP;
   const autoPanel = autoOn.length || autoPaused ? `<section class="panel${autoPaused ? " panel-accent" : ""}" id="autopilot">
     <h2 class="panel-title">자동 운영 <span class="badge ${autoPaused ? "badge-no" : "badge-ok"}">${autoPaused ? "전체 멈춤" : "작동 중"}</span></h2>
     <p class="panel-hint">켜진 고객 ${autoOn.length}곳 (확장 운영 ${autoOn.filter((c) => c.autopilot_plus).length}곳). ${autoPaused
       ? "지금은 모든 고객의 자동 운영이 멈춰 있습니다. 리포트 · 메일은 그대로 나갑니다."
       : "네이버 정책 변경 등 이상한 일이 생기면 아래 단추로 모든 고객의 자동 운영을 한 번에 멈출 수 있습니다."}</p>
+    <p class="panel-hint" id="mail-auto-on">아침 메일의 '자동 운영 켜기'로 고객이 직접 켠 곳: 최근 30일 <b>${mailOn}곳</b></p>
     ${autoTodo && !autoPaused ? `<div class="flash flash-warn" id="autopilot-todo"><p><b>켜면 성과가 더 나는데 꺼져 있는 것</b></p><ul class="ads-small">${autoTodo}</ul></div>` : ""}
     <form method="post" action="/super/ads/autopilot-pause" class="inline-form"${autoPaused ? "" : ` data-confirm="모든 고객의 자동 운영을 멈출까요? 리포트 · 메일은 그대로 나갑니다."`}>
       <input type="hidden" name="pause" value="${autoPaused ? "0" : "1"}" />
