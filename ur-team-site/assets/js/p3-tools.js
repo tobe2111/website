@@ -1333,7 +1333,7 @@
   const MAT = { pla: [1.24, "PLA"], petg: [1.27, "PETG"], abs: [1.04, "ABS"], asa: [1.07, "ASA"], tpu: [1.21, "TPU"], resin: [1.12, EN ? "Resin (SLA)" : "레진 (SLA)"] };
   let lastCalc = null, lastCheck = null, PRICE = {};
   const priceReady = fetch("/api/price").then((r) => r.json()).then((j) => { PRICE = j || {}; calc(); qbtn(); }).catch(() => {});
-  let QS = { jlc: false }; fetch("/api/quote/status").then((r) => r.json()).then((j) => { QS = j ? { ...j, jlc: !!(j.on ?? j.jlc) } : QS; qbtn(); }).catch(() => {});
+  let QS = { jlc: false }; fetch("/api/quote/status").then((r) => r.json()).then((j) => { QS = j ? { ...j, jlc: !!(j.on ?? j.jlc) } : QS; calc(); qbtn(); }).catch(() => {});
   function gram(g) { return g > 0 && g < 0.1 ? (EN ? "under 0.1 g" : "0.1 g 미만") : `${fmt(g, 1)} g`; }
   function calc() {
     const box = $("[data-calc]"); if (!box) return;
@@ -1346,8 +1346,10 @@
     const rows = [[EN ? "Material used" : "쓰이는 재료", `${fmt(cm3, 2)} cm³`], [EN ? "Weight (1 pc)" : "무게 (1개)", gram(g)],
       resin ? [EN ? "Resin" : "레진 양", `${fmt(cm3, 1)} ml`] : [EN ? "Filament length" : "필라멘트 길이", `${fmt(len, 2)} m`]];
     if (qty > 1) rows.push([EN ? `Total for ${qty}` : `${qty}개 합계`, `${fmt(g * qty, 1)} g`]);
-    const rate = +PRICE[m] || 0, price = rate ? Math.max(+PRICE.min || 0, Math.round(g * qty * rate / 100) * 100) : 0;
+    const off = QS.jlc && !QS.own; // 유어팀 장비 가격을 꺼 두면 그 단가로 금액을 어림하지 않는다 (즉시 견적과 어긋난다)
+    const rate = off ? 0 : +PRICE[m] || 0, price = rate ? Math.max(+PRICE.min || 0, Math.round(g * qty * rate / 100) * 100) : 0;
     if (price) rows.push([EN ? "Estimated price" : "예상 금액", `${EN ? "about ₩" : "약 "}${fmt(price, 0)}${EN ? "" : "원"}`]);
+    else if (off) rows.push([EN ? "Price" : "금액", EN ? "See the instant quote by material" : "소재별 즉시 견적에서 확인"]);
     lastCalc = { g: g * qty, one: g, mat: MAT[m][1], qty, price, min: price > 0 && price === (+PRICE.min || 0) };
     out.textContent = "";
     for (const [a, b] of rows) { const r2 = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a; dd.textContent = b; r2.append(dt, dd); out.appendChild(r2); }
@@ -1572,7 +1574,7 @@
     : [["나일론 PA12 · SLS", "튼튼하고 약간 휘는 기능 부품"], ["나일론 PA12 · MJF", "정밀하고 표면이 매끈함"], ["스테인리스 316L · 금속", "금속 부품, 높은 강도"], ["알루미늄 AlSi10Mg · 금속", "가벼운 금속 부품"], ["투명 레진 · SLA", "속이 비치는 부품, 유어팀 직접 출력", 1], ["고정밀 특수 레진", "아주 섬세한 모델"]];
   // 풀컬러 모델이면 '견적 요청' 줄 맨 앞에 풀컬러 줄
   const FULLC = EN ? ["Full color", "Prints the colors and textures of your file"] : ["풀컬러 (색 그대로)", "파일의 색 · 겉면 그림 그대로 출력"];
-  const specialRows = () => (parts.some((p) => p.on && fancy(p)) ? [FULLC, ...SPECIAL] : SPECIAL).map(([label, why, own]) => ({ label, how: own ? why : `${QL.partner} · ${why}`, days: own ? QL.d1 : (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, ask: true }));
+  const specialRows = () => (parts.some((p) => p.on && fancy(p)) ? [FULLC, ...SPECIAL] : SPECIAL).map(([label, why, own]) => ({ label, how: own ? why : `${QL.partner} · ${why}`, days: own && !(QS.jlc && !QS.own) ? QL.d1 : (QS.days || "10~18") + (EN ? " days" : "일"), ok: true, krw: 0, ask: true }));
   const OWN = [["pla", "FDM · PLA"], ["petg", "FDM · PETG"], ["abs", "FDM · ABS"], ["asa", "FDM · ASA"], ["tpu", "FDM · TPU"], ["resin", EN ? "SLA · Resin" : "SLA · 레진"]];
   let qdlg = null, qrun = 0, qcache = { key: "", id: "", opts: null };
   function qbtn() {
