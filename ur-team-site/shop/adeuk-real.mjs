@@ -1,6 +1,7 @@
 // 아득 상세 페이지의 '진짜 ○○는요' 자료 — 실제 동물 이야기 (키트 코드별).
 // 숫자는 널리 알려진 학계 추정치라 모두 '약'을 붙인다. 쇼핑몰 문구에는 가운뎃점을 쓰지 않는다(사장님 규칙).
 //   ma: 살던 때(백만 년 전) [처음, 끝] — 시간 여행 막대에 점을 찍는다. lenM: 몸길이(m), '실제의 약 1/N' 계산용 (없으면 생략)
+//   note: 추정인 점 안내 · src: 확인한 자료 [이름, 주소] — 이야기 구역 맨 아래에 보인다
 //   wiki: [한국어 위키백과 문서, 영어 위키백과 문서] — 검색엔진 구조화 자료(about.sameAs)에만 쓴다
 export const REAL = {
   TX: {
@@ -73,7 +74,9 @@ export const REAL = {
     sci: "Spinosaurus aegyptiacus", ko: "스피노사우루스", wiki: ["스피노사우루스", "Spinosaurus"],
     intro: "스피노사우루스(Spinosaurus aegyptiacus)는 약 9,900만 년 전부터 9,300만 년 전까지 북아프리카에 살았던 커다란 육식 공룡이에요. 이름은 '가시 도마뱀'이라는 뜻이고, 주로 물고기를 먹었어요.",
     when: "약 9,900만~9,300만 년 전", where: "북아프리카 이집트와 모로코", len: "약 14 m", lenM: 14, wt: "약 7톤", food: "주로 물고기",
-    fun: "처음 발견된 화석은 1944년 제2차 세계대전 폭격으로 사라졌어요. 등의 돛은 1.5 m 가 넘는 가시뼈로 되어 있었어요.", ma: [99, 93],
+    fun: "처음 발견된 화석은 1944년 제2차 세계대전 폭격으로 사라졌어요. 등의 돛은 1.6 m가 넘는 가시뼈로 되어 있었어요.", ma: [99, 93],
+    note: "두 발로 선 이 모습은 2022년 연구를 바탕으로 한 추정이에요. 물속에서 얼마나 잘 헤엄쳤는지는 학자마다 의견이 달라요.",
+    src: [["Sereno 외, eLife, 2022 (몸길이, 몸무게, 자세)", "https://elifesciences.org/articles/80092"], ["카네기 자연사박물관 (발견과 1944년 폭격)", "https://carnegiemnh.org/the-strange-saga-of-spinosaurus-the-semiaquatic-dinosaurian-superpredator/"]],
   },
   VR: {
     sci: "Velociraptor mongoliensis", ko: "벨로키랍토르", wiki: ["벨로키랍토르", "Velociraptor"],
