@@ -2134,6 +2134,44 @@ test("아침 메일: 고객이 설정에서 받을 메일을 직접 적으면 �
   await save({ mail_to: "thief@x.kr" });
   c = await A.getClient(env.DB, "84101"); assert.deepEqual([c.email, c.enabled], ["boss@shop.kr", 0], "운영사가 끈 발송은 고객 링크로 못 켬");
 });
+test("메일 그만 받기: 여는 것만으로는 안 꺼짐 · 스스로 끈 것만 다시 켬 · 잘못 온 메일은 운영사만 · 여러 주소면 한 곳만", async () => {
+  await A.syncClients(env.DB, [{ id: "84201", name: "그만고객" }]);
+  const set = (q) => D.run(env.DB, `UPDATE ads_clients SET ${q} WHERE customer_id='84201'`);
+  const cl = () => A.getClient(env.DB, "84201");
+  await set("managed=1, email='boss@shop.kr', enabled=1, lead_alert=1, last_at='2026-12-01', last_cost=1000");
+  const base = `/ads/r/${await tokenOf("84201")}`;
+  const post = async (path, body, origin = BASE) => {
+    const page = await f(base + path), h = await page.text();
+    const r = await f(base + path, { method: "POST", headers: { origin, "content-type": "application/x-www-form-urlencoded", cookie: jarOf(page) }, body: new URLSearchParams({ _csrf: csrfIn(h) || "x", ...body }) });
+    return { h, msg: decodeURIComponent(r.headers.get("location") || "") };
+  };
+  const badges = async () => A.risksOf(await cl(), null).map((r) => r.key);
+  const g = await (await f(base + "/mail")).text();
+  assert.match(g, /bo\*\*@shop\.kr/); assert.doesNotMatch(g, /boss@shop/); assert.equal((await cl()).enabled, 1, "열기만 하면 그대로");
+  await post("/mail", { leads: "1" }, "https://evil.example"); assert.equal((await cl()).enabled, 1);
+  // 아침 메일만 끔 · 문의 알림은 그대로 · 설정에서 다시 켬
+  assert.match((await post("/mail", {})).msg, /새 문의 알림 메일은 그대로/);
+  let c = await cl(); assert.deepEqual([c.enabled, c.lead_alert, A.mailStopOf(c)], [0, 1, "client"]); assert.ok((await badges()).includes("mailstop"));
+  assert.doesNotMatch(await (await f("/super/ads", { headers: { cookie: superJar } })).text(), /name="email_84201"/, "빠른 시작이 다시 켜자고 권하지 않음");
+  const s = await post("/setup", { margin: "30", auto_level: "report", mail_on: "1" });
+  assert.match(s.h, /아침 메일 다시 받기/); assert.match(s.msg, /아침 메일은 bo\*\*@shop\.kr 로/);
+  c = await cl(); assert.deepEqual([c.enabled, c.mail_stop], [1, ""]);
+  // 잘못 온 메일: 문의 알림까지 끄고, 고객 링크로는 다시 못 켬
+  await post("/mail", { wrong: "1" });
+  c = await cl(); assert.deepEqual([c.enabled, c.lead_alert, A.mailStopOf(c)], [0, 0, "wrong"]); assert.ok((await badges()).includes("mailwrong"));
+  await post("/setup", { margin: "30", auto_level: "report", mail_on: "1" }); assert.equal((await cl()).enabled, 0);
+  // 운영사가 끈 발송도 고객 링크로 못 켬
+  await set("mail_stop=''"); await post("/setup", { margin: "30", auto_level: "report", mail_on: "1" }); assert.equal((await cl()).enabled, 0);
+  // 운영사가 주소를 고치거나 다시 켜면 표시가 지워짐
+  await set("mail_stop='wrong:2026-12-01'"); c = await cl();
+  await A.updateClientSettings(env.DB, "84201", { ...A.normalizeSettings({ ...c, email: "right@shop.kr", enabled: "" }, c) });
+  c = await cl(); assert.deepEqual([c.email, c.mail_stop], ["right@shop.kr", ""]);
+  // 여러 주소: 고른 한 곳만 빠지고 나머지는 계속 받음
+  await set("email='a1@x.kr, b22@x.kr', enabled=1");
+  assert.match((await post("/mail", { who: "1:다른값" })).msg, /주소를 골라/);
+  await post("/mail", { who: "1:b2*@x.kr" });
+  c = await cl(); assert.deepEqual([c.email, c.enabled], ["a1@x.kr", 1]);
+});
 test("고객이 직접 되돌리기: 자동 운영이 바꾼 것만 · 가장 최근 것만 · 광고비 한도 안에서 · 네이버 값이 실제로 돌아감", async () => {
   await A.syncClients(env.DB, [{ id: "84001", name: "되돌림고객" }, { id: "84002", name: "남의가게" }]);
   await D.run(env.DB, "UPDATE ads_clients SET managed=1, autopilot=1 WHERE customer_id IN ('84001','84002')");

@@ -474,6 +474,45 @@ const NOSTORE = { "cache-control": "no-store" };
 // ---------- 고객이 직접 하는 설정 (자기 링크로) ----------
 // 마진은 사장님이 가장 정확히 압니다, 판단 정확도를 좌우하는 숫자. 네이버 키는 저장 전에 네이버에 실제로 확인.
 export const CLIENT_SETUP_PER_DAY = 10;
+// 메일의 '그만 받기': 여는 것만으로는 꺼지지 않는다 (메일 보안 프로그램이 링크를 미리 열어 봄). 단추를 눌러야 꺼짐
+export async function adsMailStopPage(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return notFoundResponse(ctx);
+  const base = `/ads/r/${c.token}`, q = ctx.query, list = A.mailList(c), leads = !!Number(c.lead_alert), on = list.length && (c.enabled || leads);
+  const opt = (name, type, value, checked, t, d = "") => `<label class="ads-agree"><input type="${type}" name="${name}" value="${esc(value)}"${checked ? " checked" : ""} /> <span><b>${t}</b>${d ? `<span class="ads-field-h">${d}</span>` : ""}</span></label>`;
+  const body = `<div class="ads ads-app"><div class="container ads-narrow">${flash(q.get("msg") || "", q.get("err") ? "err" : "ok")}
+    <section class="ads-panel"><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h2">${on ? "메일을 그만 받으시겠어요?" : "지금은 메일을 보내지 않습니다"}</h1>
+      ${on ? `<p class="ads-sub"><b>${esc(c.name)}</b> 광고 리포트를 ${esc(list.map(maskEmail).join(", "))} 로 보내고 있습니다. 메일을 멈춰도 광고와 자동 운영은 그대로이고 리포트 화면도 매일 새 숫자로 바뀝니다. 다만 AI 가 쓰는 설명 글은 아침 메일을 받는 동안에만 새로 씁니다.</p>
+      <form method="post" action="${base}/mail" class="ads-setform"><input type="hidden" name="_csrf" value="${esc(ctx.csrf || "")}" />
+        ${list.length > 1 ? `<div class="ads-setsec"><h2 class="ads-h3">어느 주소로 그만 받을까요?</h2>${list.map((e, i) => opt("who", "radio", `${i}:${maskEmail(e)}`, i === 0, esc(maskEmail(e)))).join("")}${opt("who", "radio", "all", false, "모두 그만 받기")}</div>` : ""}
+        <div class="ads-setsec">${leads ? opt("leads", "checkbox", "1", true, "새 문의 알림 메일도 그만 받기", list.length > 1 ? "'모두 그만 받기'를 고르셨을 때만 적용됩니다." : "광고로 새 문의가 왔을 때 바로 알려 드리는 메일입니다.") : ""}
+        ${list.length > 1 ? "" : opt("wrong", "checkbox", "1", false, "제 메일이 아니에요 (잘못 온 메일)", "저는 이 가게와 관계가 없습니다. 담당자가 주소를 바로잡을 때까지 어떤 메일도 보내지 않습니다.")}</div>
+        <div class="ads-actions"><button class="btn btn-primary">그만 받기</button><a class="btn btn-ghost" href="${base}">계속 받기</a></div></form>`
+      : `<p class="ads-sub">${A.mailStopOf(c) === "client" ? "마음이 바뀌시면 설정 화면에서 언제든 다시 받으실 수 있습니다." : "메일을 받으시려면 담당자에게 말씀해 주세요."}</p>
+        ${A.mailStopOf(c) === "wrong" ? "" : `<p><a class="btn btn-ghost" href="${base}/setup#mail">설정 화면으로</a></p>`}`}</section></div></div>`;
+  return html(layout({ title: "메일 그만 받기", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD, csrf: ctx.csrf }), 200, PRIVATE_HEADERS);
+}
+export async function adsMailStop(ctx) {
+  const c = await clientFromToken(ctx);
+  if (!c) return notFoundResponse(ctx);
+  const to = `/ads/r/${c.token}/mail`, f = ctx.form;
+  if (!sameOrigin(ctx)) return back(to, "다른 사이트에서 보낸 요청은 받지 않습니다.", true);
+  const list = A.mailList(c), who = String(f.get("who") || "");
+  if (!list.length || !(c.enabled || Number(c.lead_alert))) return back(to, "이미 메일을 보내지 않고 있습니다.");
+  let one = "";
+  if (list.length > 1 && who !== "all") {
+    const i = Number(who.split(":")[0]);
+    one = list[i] && who === `${i}:${maskEmail(list[i])}` ? list[i] : "";
+    if (!one) return back(to, "그만 받을 주소를 골라 주세요.", true);
+  }
+  const wrong = list.length === 1 && f.get("wrong") === "1";
+  const r = await A.stopMail(ctx.db, c, { one, wrong, leads: f.get("leads") === "1" });
+  if (r.error) return back(to, r.error, true);
+  const op = isOperator(ctx);
+  await D.logAudit(ctx.db, { associationId: null, userId: op ? ctx.user.id : null, actorName: op ? `운영사(${ctx.user.name || ""}) · 고객 링크 화면` : "고객(링크)", action: "광고메일그만받기",
+    detail: `고객번호 ${c.customer_id} · ${one ? maskEmail(one) + " 한 곳" : wrong ? "잘못 온 메일" : "모두"}` }).catch(() => {});
+  return back(to, one ? `${maskEmail(one)} 로는 이제 메일을 보내지 않습니다.` : "이제 메일을 보내지 않습니다." + (!wrong && Number(c.lead_alert) && f.get("leads") !== "1" ? " 새 문의 알림 메일은 그대로 갑니다." : ""));
+}
 export async function adsSetupPage(ctx) {
   const c = await clientFromToken(ctx);
   if (!c) return notFoundResponse(ctx);
@@ -519,7 +558,9 @@ export async function adsSetupPage(ctx) {
             .map(([v, t, d]) => `<label class="ads-agree"><input type="radio" name="auto_level" value="${v}"${(c.autopilot ? (c.autopilot_plus ? "full" : "basic") : "report") === v ? " checked" : ""} />
             <span><b>${t}</b><span class="ads-field-h">${d}</span></span></label>`).join("")}</div>
         <div class="ads-setsec" id="mail"><h2 class="ads-h3">아침 메일 ${!mailTo ? '<span class="ads-tag">아직 없음</span>' : c.enabled ? '<span class="ads-tag is-new">받는 중</span>' : '<span class="ads-tag">꺼짐</span>'}</h2>
-          ${mailTo ? `<p class="ads-field-h">받는 주소: <b>${esc(mailTo)}</b>. ${c.enabled ? "주소를 바꾸거나 그만 받으시려면" : "지금은 메일을 보내지 않습니다. 받으시려면"} 담당자에게 말씀해 주세요. (이 링크를 가진 다른 사람이 바꾸지 못하게 여기서는 바꿀 수 없습니다)</p>`
+          ${mailTo ? `<p class="ads-field-h">받는 주소: <b>${esc(mailTo)}</b>. ${c.enabled ? "주소를 바꾸시려면" : A.mailStopOf(c) === "client" ? "메일을 그만 받기로 하셨습니다. 다른 주소로 받으시려면" : "지금은 메일을 보내지 않습니다. 받으시려면"} 담당자에게 말씀해 주세요. (이 링크를 가진 다른 사람이 바꾸지 못하게 여기서는 바꿀 수 없습니다)</p>
+            ${c.enabled ? `<p><a class="btn btn-ghost btn-sm" href="${base}/mail">메일 그만 받기</a></p>`
+              : A.mailStopOf(c) === "client" ? '<label class="ads-agree"><input type="checkbox" name="mail_on" value="1" /> <span><b>아침 메일 다시 받기</b><span class="ads-field-h">체크하고 저장하시면 위 주소로 다시 보내 드립니다.</span></span></label>' : ""}`
             : field("받을 메일 주소 (선택)", '<input type="email" name="mail_to" maxlength="120" autocomplete="email" inputmode="email" placeholder="ceo@example.com" />',
               "적으시면 아침마다 성과와 할 일을 메일로 보내 드립니다. 비워 두면 메일은 가지 않고 이 링크에서만 보실 수 있습니다. 저장한 뒤에는 담당자를 통해서만 바꿀 수 있으니 주소를 한 번 더 확인해 주세요.")}</div>
         <div class="ads-actions"><button class="btn btn-primary">저장</button><a class="btn btn-ghost" href="${base}">리포트로 돌아가기</a></div>
@@ -644,11 +685,15 @@ export async function adsSetupSave(ctx) {
   if (mailTo) {
     await D.run(ctx.db, "UPDATE ads_clients SET email=?, enabled=1 WHERE customer_id=? AND TRIM(email)=''", mailTo, c.customer_id);
     mailSet = (await A.getClient(ctx.db, c.customer_id)).email === mailTo;
+  } else if (f.get("mail_on") === "1" && A.mailStopOf(c) === "client" && A.mailList(c).length) {   // 스스로 끈 고객만 다시 켤 수 있음
+    await D.run(ctx.db, "UPDATE ads_clients SET enabled=1, mail_stop='' WHERE customer_id=? AND enabled=0 AND mail_stop LIKE 'client:%'", c.customer_id);
+    mailSet = true;
   }
-  const mailNote = mailSet ? ` 아침 메일은 ${maskEmail(mailTo)} 로 ${A.isManaged(c) ? "다음 아침 분석부터 보내 드립니다." : "담당자가 AI 관리를 켜면 보내 드립니다."}` : "";
+  const mailShown = mailTo ? maskEmail(mailTo) : A.mailList(c).map(maskEmail).join(", ");
+  const mailNote = mailSet ? ` 아침 메일은 ${mailShown} 로 ${A.isManaged(c) ? "다음 아침 분석부터 보내 드립니다." : "담당자가 AI 관리를 켜면 보내 드립니다."}` : "";
   await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
     actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 고객 링크 화면` : "고객(링크)", action: "광고설정고객변경",
-    detail: `고객번호 ${c.customer_id} · 마진 ${unknown ? "모름(이전 성과 기준)" : margin} · 목표 ${goal} · 운영 방식 ${op ? "(운영사 화면, 그대로)" : { report: "보고만", basic: "기본 자동", full: "전부 자동" }[level]} · 광고비 증가 한도 +${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}${mailSet ? ` · 아침 메일 켬(${maskEmail(mailTo)})` : ""}` }).catch(() => {});
+    detail: `고객번호 ${c.customer_id} · 마진 ${unknown ? "모름(이전 성과 기준)" : margin} · 목표 ${goal} · 운영 방식 ${op ? "(운영사 화면, 그대로)" : { report: "보고만", basic: "기본 자동", full: "전부 자동" }[level]} · 광고비 증가 한도 +${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}${mailSet ? ` · 아침 메일 켬(${mailShown})` : ""}` }).catch(() => {});
   if (!op && autopilotV && !c.autopilot && f.get("from") === "mail")
     await D.logAudit(ctx.db, { associationId: null, userId: null, actorName: "고객(링크)", action: MAIL_AUTO_ON,
       detail: `고객번호 ${c.customer_id} · ${{ basic: "기본 자동", full: "전부 자동" }[level]}` }).catch(() => {});
@@ -1156,7 +1201,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const cuLog = await cuLogP, cuBy = new Map();
   for (const x of cuLog) { const v = cuBy.get(x.customerId) || { ask: 0, done: 0 }; v[x.ask ? "ask" : "done"]++; cuBy.set(x.customerId, v); }
   const risk = new Map(clients.map((c) => [c.customer_id, A.risksOf(c, wins.get(c.customer_id), Date.now(), undefined, undos.get(c.customer_id) || 0, cuBy.get(c.customer_id))]));
-  const RCLS = { undoask: "badge-no", cundo: "badge-wait", stale: "badge-no", loss: "badge-no", alerts: "badge-no", undo: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
+  const RCLS = { mailwrong: "badge-no", mailstop: "badge-wait", undoask: "badge-no", cundo: "badge-wait", stale: "badge-no", loss: "badge-no", alerts: "badge-no", undo: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
   const riskBadges = (c) => risk.get(c.customer_id).map((r) => `<span class="badge ${RCLS[r.key] || "badge-muted"}"${r.why ? ` title="${esc(r.why.join(" · "))}"` : ""}>${esc(r.label)}</span>`).join(" ");
   const managers = [...new Set(clients.map((c) => c.manager).filter(Boolean))].sort();
   const sum = (k) => on.reduce((a, c) => a + (Number(c[k]) || 0), 0);
@@ -1179,9 +1224,9 @@ export async function superAds(ctx, { issued = "" } = {}) {
   try { missing = JSON.parse((await D.getSetting(db, "ads_report_missing")) || "null"); } catch {}
   const todayK = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   // 빠른 시작, 리포트는 만들어지는데 발송이 꺼진 고객을 광고비 큰 순서로. 메일 · 마진 · 발송을 한 화면에서 한 번에
-  const qs = clients.filter((c) => !c.enabled && c.last_at).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0)).slice(0, 8);
+  const qs = clients.filter((c) => !c.enabled && !A.mailStopOf(c) && c.last_at).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0)).slice(0, 8);
   const quickPanel = qs.length ? `<section class="panel" id="quick-start">
-    <h2 class="panel-title">빠른 시작, 리포트 발송 켜기 <span class="badge badge-wait">발송 꺼진 고객 ${clients.filter((c) => !c.enabled).length}곳</span></h2>
+    <h2 class="panel-title">빠른 시작, 리포트 발송 켜기 <span class="badge badge-wait">발송 꺼진 고객 ${clients.filter((c) => !c.enabled && !A.mailStopOf(c)).length}곳</span></h2>
     <p class="panel-hint">광고비가 큰 곳부터 3~5곳만 먼저 켜 보세요. 받을 메일과 마진율(고객에게 확인한 값)을 넣고 한 번에 저장합니다. 자동 운영은 여기서 켜지 않습니다.</p>
     <form method="post" action="/super/ads/quick-start" class="ads-quick">
       <input type="hidden" name="_csrf" value="${esc(csrf)}" />
@@ -1469,7 +1514,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         : `<p class="panel-hint">지금 챙길 고객이 없습니다. 손해 · 이상 신호 · 되돌리기 권함 · 이탈 위험 · 오래된 리포트가 생기면 여기 먼저 뜹니다.</p>`}
       <div class="table-scroll"><table class="ads-table ads-board"><thead><tr><th>고객</th><th>담당자</th><th class="ads-l">표시</th><th>28일 광고비</th><th>네이버 이익</th><th>할 일 효과</th><th>쿠팡 이익</th><th>마지막 리포트</th><th>대시보드 조회</th></tr></thead>
       <tbody data-ads-board>${clients.slice().sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id))).map(tr).join("")}</tbody></table></div>
-      <details class="ads-help ads-small"><summary>표시 뜻</summary>      <p>되돌리기 요청: 고객이 자동 운영이 바꾼 것을 되돌리려 했지만 광고비 한도에 막힘, 연락 필요. 고객이 되돌림: 최근 14일에 3번 이상 직접 되돌림. 이탈 위험: 30일 넘게 대시보드를 안 봄 · 최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음 · 발송 켜짐인데 받을 메일 없음. 리포트 오래됨: 발송 켜짐인데 2일 넘게 새 리포트가 없음. 되돌리기 권함: 네이버에 적용한 조치 뒤 하루 이익이 크게(절반 넘게) 줄었음 (고객 대시보드의 조치 기록에서 되돌리기).</p></details>
+      <details class="ads-help ads-small"><summary>표시 뜻</summary>      <p>메일 주소 틀림: 받은 사람이 자기 메일이 아니라고 함, 주소 확인과 링크 재발급 필요. 고객이 메일 끔: 메일의 '그만 받기'를 누름. 되돌리기 요청: 고객이 자동 운영이 바꾼 것을 되돌리려 했지만 광고비 한도에 막힘, 연락 필요. 고객이 되돌림: 최근 14일에 3번 이상 직접 되돌림. 이탈 위험: 30일 넘게 대시보드를 안 봄 · 최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음 · 발송 켜짐인데 받을 메일 없음. 리포트 오래됨: 발송 켜짐인데 2일 넘게 새 리포트가 없음. 되돌리기 권함: 네이버에 적용한 조치 뒤 하루 이익이 크게(절반 넘게) 줄었음 (고객 대시보드의 조치 기록에서 되돌리기).</p></details>
     </section>`;
   })() : "";
 

@@ -148,6 +148,8 @@ export const GLOBAL = [
   ["GET", "/ads/r/:token/m/:ym", adsPages.adsMonthly],
   ["GET", "/ads/r/:token/setup", adsPages.adsSetupPage],
   ["POST", "/ads/r/:token/setup", adsPages.adsSetupSave],
+  ["GET", "/ads/r/:token/mail", adsPages.adsMailStopPage],
+  ["POST", "/ads/r/:token/mail", adsPages.adsMailStop],
   // 조치함, 고객(링크) · 운영사(로그인) 모두 같은 화면에서. 권한은 핸들러가 토큰 · 세션으로 본다
   ["POST", "/ads/r/:token/actions", adsPages.adsMarkAction],
   ["POST", "/ads/r/:token/margin", adsPages.adsClientMargin],

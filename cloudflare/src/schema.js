@@ -1048,6 +1048,7 @@ CREATE TABLE IF NOT EXISTS ads_clients (
   max_daily_cost  INTEGER NOT NULL DEFAULT 0,
   goal            TEXT NOT NULL DEFAULT 'profit',
   naver_creds     TEXT NOT NULL DEFAULT '',
+  mail_stop       TEXT NOT NULL DEFAULT '',  -- 메일 '그만 받기': client:날짜 · wrong:날짜
   setup_brief     TEXT NOT NULL DEFAULT '',
   target_roas     INTEGER NOT NULL DEFAULT 0,
   track_key       TEXT NOT NULL DEFAULT '',
@@ -2255,6 +2256,7 @@ async function migrateColumns(db) {
       ["conv_basis", "TEXT NOT NULL DEFAULT 'purchase'"], ["refund_rate", "TEXT NOT NULL DEFAULT ''"], ["product_margins", "TEXT NOT NULL DEFAULT ''"], ["experiment", "INTEGER NOT NULL DEFAULT 0"], ["last_backtest", "TEXT NOT NULL DEFAULT ''"],
       ["autopilot", "INTEGER NOT NULL DEFAULT 0"], ["autopilot_plus", "INTEGER NOT NULL DEFAULT 0"], ["goal", "TEXT NOT NULL DEFAULT 'profit'"], ["naver_creds", "TEXT NOT NULL DEFAULT ''"],
       ["spend_guard", "INTEGER NOT NULL DEFAULT 15"], ["max_daily_cost", "INTEGER NOT NULL DEFAULT 0"], ["margin_confirmed", "INTEGER NOT NULL DEFAULT 0"], ["autopilot_on_at", "TEXT NOT NULL DEFAULT ''"], ["sent_on", "TEXT NOT NULL DEFAULT ''"],
+      ["mail_stop", "TEXT NOT NULL DEFAULT ''"],   // 메일의 '그만 받기': 'client:날짜'(고객이 끔) · 'wrong:날짜'(남의 메일로 감)
       ["setup_brief", "TEXT NOT NULL DEFAULT ''"], ["target_roas", "INTEGER NOT NULL DEFAULT 0"],
       ["track_key", "TEXT NOT NULL DEFAULT ''"], ["track_seen", "TEXT NOT NULL DEFAULT ''"], ["track_done", "TEXT NOT NULL DEFAULT ''"], ["track_org", "TEXT NOT NULL DEFAULT ''"], ["lead_value", "INTEGER NOT NULL DEFAULT 0"], ["lead_alert", "INTEGER NOT NULL DEFAULT 0"],
       ["last_plan", "INTEGER NOT NULL DEFAULT 0"], ["last_plan_n", "INTEGER NOT NULL DEFAULT 0"],
