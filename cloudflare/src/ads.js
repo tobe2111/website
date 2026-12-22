@@ -613,7 +613,8 @@ export async function handleApi({ env, db, url, request }) {
     if (!c) return jres({ error: "없는 고객입니다." }, 404);
     const tasks = {};
     for (const t of AUTOPILOT_TASKS) tasks[t] = marginGate(c, v.report || null, t);
-    return jres({ autopilot: !!c.autopilot, tasks, contractBreak: Object.values(tasks).includes(CONTRACT_BREAK) });
+    const expand = c.autopilot ? await expandPreview(db, c).catch((e) => ({ error: String((e && e.name) || "오류") })) : null;
+    return jres({ autopilot: !!c.autopilot, tasks, expand, contractBreak: Object.values(tasks).includes(CONTRACT_BREAK) });
   }
   if (path === "/ads/api/managed-count") {
     // 아침 실행이 묶음 수를 정하려고, 'AI 관리' 고객 수만 (키 · 이름 없음)
@@ -1441,6 +1442,35 @@ export function newKeywordDaily(report, itemId) {
   const days = Number(pk.costDays) > 0 ? Number(pk.costDays) : Number(report.period && report.period.days) || 1;
   return Math.max(newKeywordFloor(report), Number(pk.estDaily) || 0, (Number(pk.cost) || 0) / days);
 }
+async function isWarm(db, client, report, today) {
+  let early = [];
+  try { early = JSON.parse((await D.getSetting(db, WARM_EARLY_KEY)) || "[]") || []; } catch {}
+  return !(Array.isArray(early) && early.includes(String(client.customer_id)))
+    && (!client.autopilot_on_at || dayNum(today) - dayNum(client.autopilot_on_at) < warmupDays(report));
+}
+// 지금 저장된 리포트로 새 키워드 등록을 돌리면 몇 개가 되겠나 (읽기만, 네이버를 부르지 않음).
+// 12-22: 새 키워드가 몇 주 동안 0개였는데 다음 날 아침이 돼야 까닭을 알 수 있었음. 금액은 가려서 돌려줌 (공개 기록에 남음)
+export async function expandPreview(db, client, today = kstToday()) {
+  const report = await attachControls(db, client.customer_id, await getReport(db, client.customer_id));
+  if (!report) return { candidates: 0, fits: 0, why: "리포트 없음" };
+  const cands = (Array.isArray(report.positiveKeywords) ? report.positiveKeywords : []).filter((x) => x && x.term && x.adgroupId && x.kind !== "lead");
+  const live = await D.first(db, `SELECT COUNT(*) AS n FROM ads_actions WHERE customer_id=? AND op='add_keyword' AND by_who='auto' AND applied=1 AND undone_at='' AND done_at >= ?`,
+    client.customer_id, new Date(Date.now() - TRIAL_DAYS * DAY).toISOString());
+  const room = Math.max(0, Math.min(AUTO_LIMIT.expand, MAX_TRIALS - Number((live && live.n) || 0)));
+  const warm = await isWarm(db, client, report, today);
+  const stop = regulatedOf(client, report) || marginGate(client, report, "expand") || (await autoBrake(db, client)) || holidayFreeze(today) || "";
+  const guard = await spendGuard(db, client, report, { warm });
+  const why = {};
+  let fits = 0;
+  for (const k of cands) {
+    if (stop || fits >= room) break;
+    const g = guard.check(`pos:${k.adgroupId}|${k.term}`, "add_keyword", {});
+    if (g.ok) { fits++; guard.commit(g.d); } else why[g.reason] = (why[g.reason] || 0) + 1;
+  }
+  const hide = (s) => String(s).replace(/[\d,.]+(원|%)/g, "○$1");
+  return { candidates: cands.length, room, live: Number((live && live.n) || 0), fits, warm, stop: hide(stop),
+    why: hide(Object.entries(why).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} ${n}개`).slice(0, 3).join(" / ")) };
+}
 export async function spendGuard(db, client, report, { warm = false } = {}) {
   const days = Number(report && report.period && report.period.days) || 0;
   const base = days > 0 ? (Number(report.totals && report.totals.cost) || 0) / days : 0;
@@ -1897,10 +1927,7 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   const wd = warmupDays(report);     // 추적 있는 계정 7일 · 없는 계정 14일
   // 운영사가 '지켜보기를 일찍 끝냄'으로 정한 고객 (12-16 사용자 결정: 투모로우는 바로 확장 운영). 광고비 한도 규칙은 그대로
   // (전환 추적이 없는 계정은 이번 주 줄인 광고비만큼만 옮기고, 예산은 흑자일 때만 올림)
-  let early = [];
-  try { early = JSON.parse((await D.getSetting(db, WARM_EARLY_KEY)) || "[]") || []; } catch {}
-  const warm = !(Array.isArray(early) && early.includes(String(client.customer_id)))
-    && (!client.autopilot_on_at || dayNum(today) - dayNum(client.autopilot_on_at) < wd);
+  const warm = await isWarm(db, client, report, today);
   if (warm && WARM_SKIP_TASKS.includes(task))
     return { ok: true, skipped: `켠 뒤 ${wd}일은 손해 줄이기만, 새 키워드 · 새 문구는 그 뒤부터`, done: [] };
   // 마진율을 모르는 고객은 '기준선으로 판단한 리포트'로만 움직임, 기준선이 막 잡힌 날의 리포트는 기본 마진(25%)으로 판단한 것이라 다음 실행부터

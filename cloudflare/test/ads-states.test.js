@@ -169,9 +169,14 @@ test("새 키워드 시험: 효율 기준 계정은 줄인 광고비 안에서, 
   const none = await go();
   assert.equal(none.done.length, 0); assert.equal(posted.length, 0); assert.match(JSON.stringify(none.skipped), /줄인 광고비만큼만/);
   assert.ok(none.skipped.length <= 5);
+  // 미리보기(읽기만)도 같은 답, 네이버를 부르지 않고 금액은 가림
+  const cl = await A.getClient(env.DB, id);
+  const p0 = await A.expandPreview(env.DB, cl, MONDAY);
+  assert.equal(p0.candidates, 8); assert.equal(p0.fits, 0); assert.match(p0.why, /줄인 광고비만큼만.* 8개/);
   // 하루 1,000원을 줄였으면 600원짜리 하나만, 둘째는 넘어서 안 됨
   await D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, done_at, before_json, by_who, op, applied, apply_json)
     VALUES (?,'naver','nkw-1','k1','감액',?,?,'auto','bid_down',1,?)`, id, new Date().toISOString(), JSON.stringify({ perDay: { cost: 5000 } }), JSON.stringify({ beforeValue: 1000, afterValue: 800 }));
+  assert.equal((await A.expandPreview(env.DB, cl, MONDAY)).fits, 1); assert.equal(posted.length, 0);
   const one = await go();
   assert.deepEqual(posted, ["알맞은"], JSON.stringify(one));
   // 새 키워드가 어림보다 많이 쓰면 실제 광고비로 셈
