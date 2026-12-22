@@ -13,6 +13,8 @@ import { REAL, NAME_FIX } from "./adeuk-real.mjs";
 // 받침판 크기 글: 숫자가 있으면 괄호 앞에 mm ("225.9 × 278.4 mm (2조각 …)"), 숫자가 없으면 mm 를 붙이지 않는다
 const plMm = (t) => (!t ? "" : !/\d\s*×/.test(t) ? t : /\(/.test(t) ? t.replace(/\s*\(/, " mm (") : t + " mm");
 // 2026-12-22 사장님: 쇼핑몰 손님 화면에 3D 프린팅 얘기를 쓰지 않는다. 상품표(catalog.json)의 제작 용어도 여기서 거른다
+// 손님에게 필요 없는 제작 메모(도면 판 번호 · 계산 근거 · 부품 코드 · 등급)를 뺀다
+const memo = (t) => String(t || "").replace(/\s*\([^)]*\brev[^)]*\)/g, "").replace(/레진 키 [A-Z]{2}-\d+, /g, "").replace(/\s*\((?:L등급[^)]*|통일 규격)\)/g, "").replace(/,\s*L등급/g, "").trim();
 const plNote = (t) => String(t || "").replace(/밤부\s*/g, "").replace(/FDM\s*/g, "").replace(/\s*직접 출력/g, "").replace(/\(?채움\s*\d+\s*%\)?,?\s*/g, "").replace(/^2단, /, "2단 구성, ").replace(/,\s*$/, "").trim();
 const noPrint = (t) => String(t || "").replace(/한 번에 뽑음/g, "한 번에 빚음").replace(/직접 뽑아/g, "하나씩 빚어").replace(/따로 뽑아/g, "따로 빚어");
 const plOne = (p) => { const t = (p.plate || "") + " " + (p.plateNote || ""), m = t.match(/(\d)\s*조각/), n = m ? +m[1] : /두 조각|2단/.test(t) ? 2 : 1; return "학명 이름표가 새겨진 받침판 1개" + (n > 1 ? ` (${n}조각, 끼워 맞춤)` : ""); };
@@ -280,7 +282,7 @@ ${kAfter}</ol>
     const cphoto = (k) => { const f = `/assets/shop/adeuk/${p.slug}/color-${k}-1600.webp`; return existsSync(join(ROOT, f)) ? f : ""; };
     const swatches = `<fieldset class="axsw" data-swatches><legend>색상 <b data-swname>${esc(ADEUK_COLORS[0].n)}</b> <span class="axsw__mto" data-swmto hidden>주문 제작</span> <span class="axsw__st" data-swst></span></legend>
 <div class="axsw__l">${ADEUK_COLORS.map((c, i) => `<label class="axsw__o" title="${esc(c.n)}"><input type="radio" name="axc" value="${esc(c.n)}" data-k="${c.k}" data-hex="${c.hex}" data-note="${esc(c.note)}"${c.mto ? ' data-mto="1"' : ""}${cphoto(c.k) ? ` data-photo="${cphoto(c.k)}"` : ""}${i ? "" : " checked"}><span class="axsw__dot axsw__dot--${c.k}" style="--c:${c.hex}"></span><span class="sr">${esc(c.n)}${c.mto ? " (주문 제작)" : ""}</span>${c.mto ? '<span class="axsw__tag" aria-hidden="true">주문 제작</span>' : ""}</label>`).join("")}</div>
-<p class="axsw__note" data-swnote>${esc(ADEUK_COLORS[0].note)}</p><p class="axsw__fine">화면의 색은 실제와 조금 다르게 보일 수 있어요. 색상 레진은 제작처 사정으로 바뀔 수 있고, 안 되면 바로 연락드려요.</p></fieldset>`;
+<p class="axsw__note" data-swnote>${esc(ADEUK_COLORS[0].note)}</p></fieldset>`;
     const sw3d = `<div class="ax3dsw" role="group" aria-label="3D 보기 색 고르기">${ADEUK_COLORS.map((c, i) => `<button type="button" data-sw3d="${c.k}" aria-pressed="${i ? "false" : "true"}" title="${esc(c.n)}"><span style="--c:${c.hex}" class="axsw__dot axsw__dot--${c.k}"></span><span class="sr">${esc(c.n)}</span></button>`).join("")}</div>`;
     // 실제 동물 이야기 '진짜 ○○는요'
     const R = p.real, josa = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 ? "은" : "는"; };
@@ -290,15 +292,15 @@ ${kAfter}</ol>
     const realSec = R ? `<section class="axw axreal" id="real"><h2 class="axr">진짜 ${esc(R.ko)}${josa(R.ko)}요</h2>${R.kind ? `<p class="axreal__kind axr">${esc(R.kind)}</p>` : ""}
 <ul class="axreal__g">${[["살던 때", R.when], ["살던 곳", R.where], [p.code === "QZ" ? "날개 편 길이" : p.code === "MM" ? "어깨 높이" : "몸길이", R.len.replace(/^(날개 편 길이|어깨 높이) /, "")], ["몸무게", R.wt], ["먹이", R.food]].map(([k, v]) => `<li class="axtile axr"><p class="axtile__k">${k}</p><p class="axreal__v">${esc(v)}</p></li>`).join("")}</ul>
 <p class="axreal__fun axr">${esc(R.fun)}</p>${R.pose ? `<p class="axreal__note axr">${esc(R.pose)}</p>` : ""}
-<div class="axreal__time axr" aria-label="살던 때: ${esc(R.when)}"><div class="axreal__bar"><span style="--a:${tpos(R.ma[0]).toFixed(1)}%;--b:${Math.max(tpos(R.ma[1]), tpos(R.ma[0]) + 1.2).toFixed(1)}%"></span></div>
+${kitN ? `<p class="axreal__kit axr">이 키트는 실제의 <b>약 1/<span data-cu="${kitN}">${kitN}</span></b> 크기예요.</p>` : ""}${R.note ? `<p class="axreal__note axr">${esc(R.note)}</p>` : ""}
+<details class="axf axf--in"><summary>더 보기</summary><div class="axreal__time axr" aria-label="살던 때: ${esc(R.when)}"><div class="axreal__bar"><span style="--a:${tpos(R.ma[0]).toFixed(1)}%;--b:${Math.max(tpos(R.ma[1]), tpos(R.ma[0]) + 1.2).toFixed(1)}%"></span></div>
 <ol><li style="--x:0%">트라이아스기</li><li style="--x:22%">쥐라기</li><li style="--x:46%">백악기</li><li style="--x:82%">그 뒤</li><li style="--x:100%">지금</li></ol></div>
-${amM ? `<div class="axreal__size axr"><p class="axtile__k">사람과 견주면</p><ol class="axb"><li class="axb__phone"><span class="axb__n">사람</span><span class="axb__bar"><i style="--w:${((1.7 / Math.max(amM, 1.7)) * 100).toFixed(1)}%"></i></span><span class="axb__v">약 1.7 m</span></li><li><span class="axb__n">${esc(R.ko)}</span><span class="axb__bar"><i style="--w:100%"></i></span><span class="axb__v">${esc(R.len.replace(/^(날개 편 길이|어깨 높이) /, ""))}</span></li></ol></div>` : ""}
-${kitN ? `<p class="axreal__kit axr">이 키트는 실제의 <b>약 1/<span data-cu="${kitN}">${kitN}</span></b> 크기예요.</p>` : ""}${R.note ? `<p class="axreal__note axr">${esc(R.note)}</p>` : ""}${R.src ? `<p class="axreal__note axr">자료: ${R.src.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(", ")}</p>` : ""}</section>` : "";
+${amM ? `<div class="axreal__size axr"><p class="axtile__k">사람과 견주면</p><ol class="axb"><li class="axb__phone"><span class="axb__n">사람</span><span class="axb__bar"><i style="--w:${((1.7 / Math.max(amM, 1.7)) * 100).toFixed(1)}%"></i></span><span class="axb__v">약 1.7 m</span></li><li><span class="axb__n">${esc(R.ko)}</span><span class="axb__bar"><i style="--w:100%"></i></span><span class="axb__v">${esc(R.len.replace(/^(날개 편 길이|어깨 높이) /, ""))}</span></li></ol></div>` : ""}${R.src ? `<p class="axreal__note axr">자료: ${R.src.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(", ")}</p>` : ""}</details></section>` : "";
     const buyArea = !two ? `<p class="axpick">고른 색 <b data-pickn>${esc(ADEUK_COLORS[0].n)}</b><button type="button" data-tosw>바꾸기</button></p>` + facts(p) + buyBox(p, "adeuk") : `<div class="sz" role="radiogroup" aria-label="크기 고르기">${two.map((x) => `<button type="button" role="radio" aria-checked="${x === p}" data-sz="${x.big ? 140 : 100}" data-len="${len(x)}"><b>${x.big ? "140% 큰 판" : "기본 크기"}</b><span>${esc(sizeShort(x) || (x.big ? "1.4배" : ""))}</span></button>`).join("")}</div>
 <p class="axpick">고른 색 <b data-pickn>${esc(ADEUK_COLORS[0].n)}</b><button type="button" data-tosw>바꾸기</button></p>
 ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidden"}>${facts(x)}${buyBox(x, "adeuk")}</div>`).join("\n")}`;
     const rows = [["완성 크기", p.sizeNote], ["축척", p.scale], ["레진 부품", p.parts && `${p.parts}개`], ["받침판", [plMm(p.plate), plNote(p.plateNote)].filter(Boolean).join(" · ")],
-      ["스테인리스 핀", p.pins && `${p.pins}개 — ${p.pinsDetail}`], ["받침봉", p.rods ? `${p.rods}개 — ${p.rodsDetail}` : ""], ["완성 무게", p.weight && `${p.weight.replace(/^약 /, "약 ")} g`.replace(/g g$/, "g").replace(/\(핀 제외\) g/, "g (핀 제외)")],
+      ["스테인리스 핀", p.pins && `${p.pins}개 — ${memo(p.pinsDetail)}`], ["받침봉", p.rods ? `${p.rods}개 — ${memo(p.rodsDetail)}` : ""], ["완성 무게", p.weight && `${memo(p.weight).replace(/^약 /, "약 ")} g`.replace(/g g$/, "g").replace(/\(핀 제외\) g/, "g (핀 제외)")],
       ["접착제", p.glue], ["권장 연령 · 난이도", p.age], ["조립 시간", p.time], ["실제 크기", p.realLen], ["살았던 시대", p.era], ["색상", `${ADEUK_COLORS.map((c) => c.n).join(" · ")} (기본 ${ADEUK_COLORS[0].n})`]].filter(([, v]) => v);
     const box = [`레진 부품 ${p.parts}개`, p.pins && `스테인리스 핀 ${p.pins}개 (여분 포함)`, p.rods && `받침봉 ${p.rods}개`, plOne(p)].filter(Boolean);
     const age = (x) => (String(x.era || "").match(/^[^,]+/) || [""])[0], idx = A.indexOf(p), rest = A.filter((x) => x.slug !== p.slug && x.code !== p.code && !x.big);
@@ -348,19 +350,20 @@ ${swatches}<div class="gal__thumbs">${gal.map((x, i) => `<button type="button"${
 <div class="axpd__buy" id="buy"><p class="axpd__no">아득 표본 ${esc(p.code)}${p.big && !pair ? ", 140% 큰 판" : ""}</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="axpd__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
 <p class="axpd__desc">${esc(R ? R.intro : p.desc)}</p>${R && R.kind ? `<p class="axpd__kind">${esc(R.kind)}</p>` : ""}
 ${buyArea}
+<p class="axsw__fine">화면의 색은 실제와 조금 다르게 보일 수 있어요. 색상 레진은 제작처 사정으로 바뀔 수 있고, 안 되면 바로 연락드려요.</p>
 <p class="axpd__upd">업데이트 <time datetime="${kday}">${kday}</time></p></div></section>
 ${vidSec}
 <section class="axw ax3dsec" id="view">${mdl ? `<h2 class="axr" data-fbt="실제 크기 비교">돌려 보고, 크기를 재 보세요.</h2><p class="axsec__sub axr" data-fbt="옆의 휴대폰(14.7 cm)과 같은 비율로 그렸어요.">끌어서 돌리고, 두 손가락이나 휠로 당겨 볼 수 있어요. 옆의 휴대폰은 71.5 × 146.6 mm 실제 크기 비율이에요.</p>` : `<h2 class="axr">실제 크기 비교</h2><p class="axsec__sub axr">옆의 휴대폰(14.7 cm)과 같은 비율로 그렸어요. 3D 보기는 준비 중이에요.</p>`}
 ${vsz}<div class="ax3d${mdl ? "" : " is-fb"}" data-ax3d${mdl ? ` data-model="${mdl}"${p.code === "TR" ? ' data-pose="1.95,0.1,0.74,0.25"' : p.code === "SP" ? ' data-pose="1.7,0.12,0.74,0.15"' : ""}` : ""} data-len="${L0}">${mdl ? `<canvas aria-label="${esc(p.name)} 3D 보기 — 끌어서 돌릴 수 있어요" role="img"></canvas><p class="ax3d__hint" aria-hidden="true">끌어서 돌리기 · 당겨서 확대</p><p class="ax3d__len" data-ax3dlen></p>` : ""}${fb}</div>${mdl ? sw3d : ""}</section>
 ${realSec}
 ${shots}
-${plateSec}
-<section class="axw axspec" id="spec"><div class="axtile"><p class="axtile__k">아득 소장품 ${esc(p.code)}</p><h2>${esc(p.name)}</h2>${p.sci ? `<p class="axspec__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
-<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div></section>
-<section class="axw axsteps"><h2 class="axr">세 단계면 완성.</h2><ol class="axsteps__l">
+<div class="axw axfs"><details class="axf"><summary>받침판</summary>${plateSec}</details>
+<details class="axf"><summary>사양</summary><section class="axw axspec" id="spec"><div class="axtile"><p class="axtile__k">아득 소장품 ${esc(p.code)}</p><h2>${esc(p.name)}</h2>${p.sci ? `<p class="axspec__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
+<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div></section></details>
+<details class="axf"><summary>조립 순서</summary><section class="axw axsteps"><h2 class="axr">세 단계면 완성.</h2><ol class="axsteps__l">
 <li class="axtile axr"><span>1</span><h3>부품 확인</h3><p>상자를 열고 번호가 새겨진 뼈 ${p.parts ? p.parts + "개" : ""}와 핀을 확인해요.</p></li>
 <li class="axtile axr"><span>2</span><h3>번호대로 끼우기</h3><p>배치 그림의 번호 순서대로 핀을 꽂아 뼈를 이어요. 접착제는 쓰지 않아요.</p></li>
-<li class="axtile axr"><span>3</span><h3>받침판에 세우기</h3><p>받침봉을 받침판에 꽂고 골격을 올리면 끝${p.time ? `. 보통 ${esc(p.time)}` : ""}.</p></li></ol></section>
+<li class="axtile axr"><span>3</span><h3>받침판에 세우기</h3><p>받침봉을 받침판에 꽂고 골격을 올리면 끝${p.time ? `. 보통 ${esc(p.time)}` : ""}.</p></li></ol></section></details></div>
 ${faq(p, "adeuk")}
 ${reviewSec(p.sku)}
 <section class="axw axmore"><h2>${same.length ? `같은 ${esc(age(p))}의 표본` : "함께 보면 좋은 표본"}</h2><ul class="axts">${others.map(aCard).join("")}</ul></section>

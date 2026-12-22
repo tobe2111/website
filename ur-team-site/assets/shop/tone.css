@@ -131,3 +131,22 @@
 @media (max-width: 760px) { /* 휴대폰 배너: 머리부터 꼬리까지 */
   .ax .hslide img, .ax .hslide::after { aspect-ratio: 4 / 3; } .ax .hslide img { object-position: 62% 50%; }
 }
+/* 접는 칸: 받침판, 사양, 조립 순서, 진짜 이야기 더 보기 */
+.axfs { margin-top: clamp(48px, 5.5vw, 80px); }
+.axf { border-top: 1px solid var(--line); } .axfs .axf:last-child { border-bottom: 1px solid var(--line); }
+.axf > summary { display: flex; justify-content: space-between; align-items: center; min-height: 60px; cursor: pointer; list-style: none; font-size: 17px; font-weight: 700; color: var(--ink); }
+.axf > summary::-webkit-details-marker { display: none; }
+.axf > summary::after { content: "+"; color: var(--mut2); font-weight: 300; font-size: 22px; } .axf[open] > summary::after { content: "\2212"; }
+.axf > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ax .axfs .axf > section { max-width: none; margin: 0; padding: 4px 0 36px; }
+.ax .axfs .axspec .axtile__k, .ax .axfs .axspec h2, .ax .axfs .axspec__sci, .ax .axfs .axplate .axtile__k { display: none; } .ax .axfs .axspec dl { margin-top: 0; }
+.axf--in { margin-top: 24px; border-bottom: 1px solid var(--line); } .axf--in > summary { min-height: 52px; font-size: 15px; font-weight: 600; } .axf--in[open] { padding-bottom: 24px; }
+.axpd__buy .axsw__fine { margin: 14px 0 0; line-height: 1.6; }
+/* 온등: 분류 목록과 상품 사이 두 겹 여백 없애기 */
+.ox #collection.osh { margin-top: 0; }
+@media (max-width: 760px) { /* 휴대폰 상품 화면: 이름과 가격이 빨리 보이게, 설명은 가격 뒤에 */
+  .ax .axpd__gal .axsw { margin: 10px 0 8px; } .ax .axpd__gal .axsw__note { min-height: 0; margin-top: 4px; font-size: 13px; } .ax .axpd__gal .gal__thumbs { margin-top: 0; }
+  .ax .axpd__buy { display: flex; flex-direction: column; } .ax .axpd__buy > * { order: 1; } .ax .axpd__desc, .ax .axpd__kind { order: 2; } .ax .axpd__buy .axsw__fine { order: 3; } .ax .axpd__upd { order: 4; }
+  .ax .axpd__desc { margin-top: 24px; }
+}
+.axf #spec, .axf #plate { scroll-margin-top: 190px; }
