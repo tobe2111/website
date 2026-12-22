@@ -157,14 +157,26 @@ export function createAdLike(env, cid, base, headline, description, opts = {}, o
   return naverCall(env, cid, "POST", "/ncc/ads", { ...opts, body: b.body });
 }
 
-// 확장소재, 광고그룹에 붙은 것 읽기 · 홍보문구 새로 달기. 모양은 실제 계정의 응답에서 확인한 것
-// (PROMOTION adExtension={basicText, additionalText}). ⚠️ 등록 호출은 실제 계정으로 확인 전, 거절되면 '직접 등록' 안내
+// 확장소재, 광고그룹에 붙은 것 읽기 · 홍보문구 새로 달기
 export const listExtensions = (env, cid, adgroupId, opts = {}) => (!NAVER_ID.test(String(adgroupId || "")) ? Promise.resolve(badId(adgroupId))
   : naverCall(env, cid, "GET", "/ncc/ad-extensions", { ...opts, query: `ownerId=${encodeURIComponent(adgroupId)}` }));
-export const createPromotion = (env, cid, adgroupId, basicText, additionalText, opts = {}) =>
-  // 공식 예제(naver/searchad-apidoc AdManagementSample)처럼 customerId 도 함께
-  naverCall(env, cid, "POST", "/ncc/ad-extensions", { ...opts, body: { customerId: Number(cid), ownerId: adgroupId, type: "PROMOTION",
-    adExtension: { basicText, ...(additionalText ? { additionalText } : {}) } } });
+// 홍보문구의 종류는 광고그룹 유형마다 다름: 파워링크 = DESCRIPTION(그룹당 2개 · 웹사이트 채널 번호 필수), 쇼핑검색 = PROMOTION(채널 번호를 넣으면 안 됨).
+// 12-23 투모로우: 파워링크 그룹에 PROMOTION 을 보내 3개 모두 'Invalid ad extension type'(4003) 으로 거절됨.
+// 모양은 네이버 공식 답변(naver/searchad-apidoc 이슈 1353 · 353)과 같게.
+export const isPromo = (x) => !!x && ["DESCRIPTION", "PROMOTION"].includes(String(x.type || "").toUpperCase());
+const PROMO_CHARS = /^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9 ~!#$%&():;?=+,\-./"']{1,14}$/;      // 이 밖의 글자(가운뎃점 · 이모지 등)는 네이버가 받지 않음
+export const promoTextOk = (t) => PROMO_CHARS.test(String(t || "").trim());
+export function promoBody(cid, group, texts) {
+  const g = group || {}, list = (texts || []).map((t) => String(t || "").trim()).filter(promoTextOk);
+  if (!list.length) return { error: "네이버가 받지 않는 글자가 있거나 14자를 넘는 홍보문구입니다." };
+  const type = String(g.adgroupType || "").toUpperCase();
+  const base = { customerId: Number(cid), ownerId: g.nccAdgroupId };
+  if (type === "SHOPPING") return { body: { ...base, type: "PROMOTION", adExtension: { basicText: list[0], ...(list[1] ? { additionalText: list[1] } : {}) } } };
+  if (type !== "WEB_SITE") return { error: `홍보문구를 달 수 없는 광고그룹 유형입니다 (${type || "모름"}).` };
+  if (!g.pcChannelId || !g.mobileChannelId) return { error: "광고그룹에 연결된 웹사이트 채널이 없어 홍보문구를 달 수 없습니다." };
+  return { body: { ...base, type: "DESCRIPTION", pcChannelId: g.pcChannelId, mobileChannelId: g.mobileChannelId, userLock: false, adExtension: { description: list[0] } } };
+}
+export const createExtension = (env, cid, body, opts = {}) => naverCall(env, cid, "POST", "/ncc/ad-extensions", { ...opts, body });
 
 // 처음 세팅 (세팅안 → 네이버): 비즈채널 읽기 · 캠페인 · 광고그룹 · 키워드 묶음 · 문구 만들기 · 실패하면 캠페인째 지우기.
 // 모양은 네이버 공식 예제(naver/searchad-apidoc)와 같게. ⚠️ 실제 계정으로 확인 전, 거절되면 만든 캠페인을 지우고 '직접 등록' 안내

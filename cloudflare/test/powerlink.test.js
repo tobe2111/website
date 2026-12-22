@@ -769,7 +769,7 @@ test("홈페이지 읽기, 첫 화면에 번호가 없으면 회사소개를 더
 
 test("읽는 방식이 바뀌면 사업자번호를 못 찾았던 곳만 한 번 더 읽는다", async () => {
   const env = await env0(); const db = env.DB;
-  const ins = (k, biz, err) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,footer_at,footer_error) VALUES (?,?,?,?,?,1,?,?,?)", k, k, `https://${k}/`, "2026-12-01", "2026-12-01", biz, "2026-12-05 00:00:00", err);
+  const ins = (k, biz, err) => D.run(db, "INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,footer_at,footer_error) VALUES (?,?,?,?,?,1,?,?,?)", k, k, `https://${k}/`, "2026-12-01", "2026-12-01", biz, new Date(Date.now() - 86400000).toISOString().slice(0, 19).replace("T", " "), err);   // 어제 읽은 것 (고정 날짜면 30일 뒤 다시 읽을 때가 되어 깨짐)
   await ins("has.kr", "120-81-47521", ""); await ins("miss.kr", "", "하단에서 사업자 정보를 찾지 못함"); await ins("map.kr", "", "업체 홈페이지가 아님(지도 · 블로그 등)");
   const opened = [];
   await P.runFooterFill(env, { fetcher: async (u) => { opened.push(u); return { info: P.parseFooter("") }; }, limit: 8 });
@@ -1020,7 +1020,7 @@ test("읽는 방식 3판, 이미 읽어 둔 칸도 DB 안에서 한 번 다듬�
   const env = await env0(); const db = env.DB;
   await D.setSetting(db, "powerlink_footer_v", "2");
   await D.run(db, `INSERT INTO powerlink_ads (key,name,url,first_seen,last_seen,days,biz_no,biz_name,ceo,mail_order_no,footer_at)
-    VALUES ('x.kr','x','https://x.kr','2026-12-05','2026-12-05',1,'120-81-47521','(상호) : 주식회사 엑스','이사','번호','2026-12-05 00:00:00')`);
+    VALUES ('x.kr','x','https://x.kr','2026-12-05','2026-12-05',1,'120-81-47521','(상호) : 주식회사 엑스','이사','번호',?)`, new Date(Date.now() - 86400000).toISOString().slice(0, 19).replace("T", " "));
   const opened = [];
   await P.runFooterFill(env, { fetcher: async (u) => { opened.push(u); return { info: P.parseFooter("") }; } });
   assert.deepEqual(opened, [], "사업자번호가 있는 곳은 다시 열지 않는다");

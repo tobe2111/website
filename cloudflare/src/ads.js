@@ -17,7 +17,7 @@ import * as D from "./db.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
 import { newTrackKey, cleanDone, leadSummary, winsSummary, forgetOrgKeys } from "./adsTrack.js";
-import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, listRestrictedKeywords, deleteRestrictedKeywords, createKeyword, createAdLike, adLikeBody, levelOf, sealCreds, openCreds, listExtensions, createPromotion,
+import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, listRestrictedKeywords, deleteRestrictedKeywords, createKeyword, createAdLike, adLikeBody, levelOf, sealCreds, openCreds, listExtensions, createExtension, promoBody, isPromo,
   listChannels, createCampaign, createAdgroup, createKeywords, createTextAd, deleteCampaign } from "./naverAds.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
@@ -664,7 +664,8 @@ export async function handleApi({ env, db, url, request }) {
     for (const t of AUTOPILOT_TASKS) tasks[t] = marginGate(c, v.report || null, t);
     const expand = c.autopilot ? await expandPreview(db, c).catch((e) => ({ error: String((e && e.name) || "오류") })) : null;
     const copy = c.autopilot && v.adIds ? await copyPreview(env, db, c, v.adIds).catch((e) => ({ error: String((e && e.name) || "오류") })) : null;
-    return jres({ autopilot: !!c.autopilot, tasks, expand, copy, contractBreak: Object.values(tasks).includes(CONTRACT_BREAK) });
+    const promo = c.autopilot && v.adIds ? await promoPreview(env, db, c).catch((e) => ({ error: String((e && e.name) || "오류") })) : null;
+    return jres({ autopilot: !!c.autopilot, tasks, expand, copy, promo, contractBreak: Object.values(tasks).includes(CONTRACT_BREAK) });
   }
   if (path === "/ads/api/managed-count") {
     // 아침 실행이 묶음 수를 정하려고, 'AI 관리' 고객 수만 (키 · 이름 없음)
@@ -1553,6 +1554,22 @@ export async function copyPreview(env, db, client, adIds, opts = {}) {
   out.why = [...new Set(out.why)];
   return out;
 }
+// 리허설용: 오늘 아침 리포트의 홍보문구 초안을 지금 등록한다면 보낼 내용이 만들어지는지 (읽기만 · 개수와 칸 이름만)
+export async function promoPreview(env, db, client, opts = {}) {
+  opts = await withCreds(env, client, opts);
+  const report = await getReport(db, client.customer_id);
+  const ideas = (report && Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).filter((x) => x && x.adgroupId && Array.isArray(x.promo) && x.promo.length).slice(0, 4);
+  const out = { checked: 0, ok: 0, why: [], shape: "" };
+  for (const ei of ideas) {
+    const got = await getObject(env, client.customer_id, "adgroup", String(ei.adgroupId), opts);
+    out.checked++;
+    if (!got.ok || !got.data) { out.why.push("광고그룹을 읽지 못함"); continue; }
+    const b = promoBody(client.customer_id, got.data, ei.promo);
+    if (b.error) out.why.push(b.error); else { out.ok++; out.shape = out.shape || `${b.body.type} · 채널 ${b.body.pcChannelId ? "있음" : "없음"}`; }
+  }
+  out.why = [...new Set(out.why)];
+  return out;
+}
 export async function spendGuard(db, client, report, { warm = false } = {}) {
   const days = Number(report && report.period && report.period.days) || 0;
   const base = days > 0 ? (Number(report.totals && report.totals.cost) || 0) / days : 0;
@@ -1916,6 +1933,9 @@ export const TASK_STATE_PREFIX = "apstate:";
 // 막힌 이유가 '마진율 확인 필요' ↔ '줄인 광고비만큼만'으로 오가 알림이 울리지 않았음 → 이유와 상관없이 '마지막으로 실제로 한 날'부터도 셈.
 // 할 일이 없는 게 정상일 수 있는 일(되돌리기 · 지는 문구 끄기 · 예산)은 세지 않음. 새 문구는 7일에 한 번이라 두 번 거르면
 export const QUIET_DAYS = { bids: 10, expand: 10, copy: 15 };
+// 할 일이 없는 게 정상인 날의 이유 ('지금은 없음'은 멈춤으로 세지 않음). 12-23 투모로우: 이 세 가지가 이유 없이 끝나 '멈춤 의심 3일째'로 잘못 울림
+const IDLE_REASON = { undo: "되돌릴 만큼 나빠진 조치가 지금은 없음", abtest: "승패가 갈린 광고 문구가 지금은 없음",
+  negatives: "자동으로 막을 검색어(살 사람이 아닌 말)가 지금은 없음" };
 const COPY_IDLE = "문구를 새로 쓸 약한 광고 · 홍보문구가 빠진 광고그룹이 지금은 없음";
 const RESTING = /겨루는 중/;      // 할 일을 해 두고 결과를 기다리는 것, 오래 조용해도 멈춤이 아님
 const OFF_SKIP = /꺼져 있음|꺼진 고객|전체 멈춤/;
@@ -1946,6 +1966,8 @@ export async function noteTaskState(db, cid, task, r, today = kstToday()) {
     if (n) cur = { ...cur, streak: 0, reason: "" };
   } else if (n) {
     cur = { day: today, done: n, streak: 0, since: "", reason: "" };
+  } else if (/지금은 없음/.test(reason)) {
+    cur = { day: today, done: 0, streak: 0, since: "", reason: "", rest: reason };      // 할 일이 없음을 확인한 날: 앞서 세던 것도 처음부터
   } else if (SCHEDULED_SKIP.test(reason)) {
     cur = { day: today, done: 0, streak: prev ? prev.streak || 0 : 0, since: prev ? prev.since || "" : "", reason: prev ? prev.reason || "" : "", rest: reason };
   } else {
@@ -2300,6 +2322,7 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
     for (const b of (Array.isArray(report.budgetLimited) ? report.budgetLimited : []).filter((x) => x && x.campaignId && x.verdict === "증액" && x.steady === true /* 최근 7일도 늘 모자란 곳만 */).slice(0, AUTO_LIMIT.budget))
       await run(String(b.campaignId), "budget_up", b.campaign || "");
   }
+  if (IDLE_REASON[task] && !done.length && !skipped.length) skipped.push({ name: "오늘", reason: IDLE_REASON[task] });
   return { ok: true, done, skipped };
 }
 
@@ -2540,14 +2563,19 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const manual = [`${ei.adgroup}: ${promo.join(" / ")}`];
     const have = await listExtensions(env, cid, m[1], opts);
     if (!have.ok) return { error: have.error || "광고그룹의 확장소재를 읽지 못했습니다.", manual };
-    if ((Array.isArray(have.data) ? have.data : []).some((x) => x && x.type === "PROMOTION" && x.status !== "DELETED" && !isRejected(x)))   // 반려된 것은 나가지 않으니 '있음'이 아님
+    if ((Array.isArray(have.data) ? have.data : []).some((x) => isPromo(x) && x.status !== "DELETED" && !isRejected(x)))   // 반려된 것은 나가지 않으니 '있음'이 아님
       return { error: "이 광고그룹에는 이미 홍보문구가 있습니다.", manual };
-    if (preview) return { preview: true, label: `'${ei.adgroup}' 에 홍보문구 '${promo[0]}'${promo[1] ? ` · '${promo[1]}'` : ""} 등록 (네이버 검수 뒤 노출)`, before: "", after: promo[0] };
-    const r = await createPromotion(env, cid, m[1], promo[0], promo[1] || "", opts);
+    const grp = await getObject(env, cid, "adgroup", m[1], opts);
+    if (!grp.ok || !grp.data) return { error: grp.error || "광고그룹을 읽지 못했습니다.", manual };
+    const pb = promoBody(cid, grp.data, promo);
+    if (pb.error) return { error: pb.error, manual };
+    const x = pb.body.adExtension, first = x.description || x.basicText, second = x.additionalText || "";
+    if (preview) return { preview: true, label: `'${ei.adgroup}' 에 홍보문구 '${first}'${second ? ` · '${second}'` : ""} 등록 (네이버 검수 뒤 노출)`, before: "", after: first };
+    const r = await createExtension(env, cid, pb.body, opts);
     if (!r.ok) return { error: `${r.error} 네이버 광고시스템 → 광고그룹 → 확장소재에서 직접 등록해 주세요.`, manual };
     const created = Array.isArray(r.data) ? r.data[0] || {} : r.data || {};
-    await logApplied(db, client, { by: opts && opts.by, itemId, name: `홍보문구: ${promo[0]}`, level: "extension", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
-      apply: { level: "extension", field: "userLock", objId: String(created.nccAdExtensionId || ""), adgroupId: m[1], created: true, beforeValue: "", afterValue: promo[0], status: r.status } });
+    await logApplied(db, client, { by: opts && opts.by, itemId, name: `홍보문구: ${first}`, level: "extension", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
+      apply: { level: "extension", field: "userLock", objId: String(created.nccAdExtensionId || ""), adgroupId: m[1], created: true, beforeValue: "", afterValue: first, status: r.status } });
     return { ok: true };
   }
   if (op === "device_weight") {

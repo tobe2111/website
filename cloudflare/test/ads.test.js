@@ -1690,13 +1690,15 @@ test("홍보문구 등록: 리포트 초안을 그 광고그룹에 · 이미 있
     extensionIdeas: [{ adgroup: "그룹A", adgroupId: "grp-a1", promo: ["당일 출고", "무료 시안"], sublinks: [] },
       { adgroup: "그룹B", adgroupId: "grp-b1", promo: ["전국 설치"], sublinks: [] }] };
   await api("PUT", "/ads/api/reports/660003", rep);
-  const store = { "grp-b1": [{ type: "PROMOTION", nccAdExtensionId: "ext-old" }] };
+  const web = (id) => ({ nccAdgroupId: id, adgroupType: "WEB_SITE", pcChannelId: "bsn-1", mobileChannelId: "bsn-2" });
+  const exts = { "grp-b1": [{ type: "DESCRIPTION", nccAdExtensionId: "ext-old" }] };
+  const store = { "grp-a1": web("grp-a1"), "grp-b1": web("grp-b1") };
   const calls = [];
   const fetchImpl = async (u, init) => {
     const url = new URL(String(u)), m = init.method, body = init.body ? JSON.parse(init.body) : undefined;
     calls.push({ m, path: url.pathname, query: url.search, body });
     const j = (st, d) => ({ ok: st < 300, status: st, json: async () => d });
-    if (m === "GET" && url.pathname === "/ncc/ad-extensions") return j(200, store[url.searchParams.get("ownerId")] || []);
+    if (m === "GET" && url.pathname === "/ncc/ad-extensions") return j(200, exts[url.searchParams.get("ownerId")] || []);
     if (m === "POST" && url.pathname === "/ncc/ad-extensions") { const e = { ...body, nccAdExtensionId: "ext-new1", userLock: false }; store["ext-new1"] = e; return j(200, e); }
     if (m === "GET") { const o = store[url.pathname.split("/").pop()]; return o ? j(200, { ...o }) : j(404, {}); }
     if (m === "PUT") { store[body.nccAdExtensionId] = body; return j(200, body); }
@@ -1708,7 +1710,7 @@ test("홍보문구 등록: 리포트 초안을 그 광고그룹에 · 이미 있
   assert.match(p.label, /당일 출고/);
   assert.equal((await A.applyAction(env2, env.DB, c, { itemId: "ext:grp-a1", op: "add_ext", expected: String(p.after) }, rep, o)).ok, true);
   const post = calls.find((x) => x.m === "POST");
-  assert.deepEqual(post.body, { customerId: 660003, ownerId: "grp-a1", type: "PROMOTION", adExtension: { basicText: "당일 출고", additionalText: "무료 시안" } });
+  assert.deepEqual(post.body, { customerId: 660003, ownerId: "grp-a1", type: "DESCRIPTION", pcChannelId: "bsn-1", mobileChannelId: "bsn-2", userLock: false, adExtension: { description: "당일 출고" } });
   assert.match((await A.applyAction(env2, env.DB, c, { itemId: "ext:grp-b1", op: "add_ext", preview: true }, rep, o)).error, /이미 홍보문구/);
   const act = await D.first(env.DB, "SELECT id FROM ads_actions WHERE customer_id='660003' AND op='add_ext'");
   assert.equal((await A.undoAction(env2, env.DB, c, act.id, o)).ok, true);
