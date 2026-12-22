@@ -1164,7 +1164,7 @@ export function actionsWithEffect(actions, report, coupang, today) {
     try { ap = a.apply_json ? JSON.parse(a.apply_json) : {}; } catch {}
     return { id: a.id, platform: a.platform, itemId: a.item_id, op: a.op, itemName: a.item_name, campaign: a.campaign, level: a.level, action: a.action, memo: a.memo,
       doneAt: a.done_at, by: a.by_who, beforeTotals: { cost: before.cost, profit: before.profit, days: before.days }, effect: actionEffect(a, report, coupang, today),
-      applied: !!a.applied, undoneAt: a.undone_at || "", change: a.applied ? { before: ap.beforeValue, after: ap.afterValue, field: ap.field } : null,
+      applied: !!a.applied, undoneAt: a.undone_at || "", undoneBy: ap.undoBy === "client" ? "client" : "", change: a.applied ? { before: ap.beforeValue, after: ap.afterValue, field: ap.field } : null,
       canUndo: !!a.applied && !a.undone_at && a.op !== "negative" && Date.now() - Date.parse(a.done_at) <= UNDO_DAYS * DAY };
   }).map((x) => ({ ...x, suggestUndo: x.canUndo && !!x.effect && !x.effect.measuring && !!x.effect.worse }));
 }
@@ -1196,10 +1196,12 @@ export async function costWindows(db, today = kstToday()) {
   return out;
 }
 // 고객 한 곳의 위험 표시. 무거운 순서대로.
-export function risksOf(c, win, now = Date.now(), today = kstToday(now), undo = 0) {
+export function risksOf(c, win, now = Date.now(), today = kstToday(now), undo = 0, cu = null) {
   const out = [];
   const since = (iso) => (iso ? (now - Date.parse(iso)) / DAY : Infinity);
   if (undo > 0) out.push({ key: "undo", label: `되돌리기 권함 ${undo}`, w: 4, why: ["네이버에 적용한 조치 뒤 하루 이익이 크게(절반 넘게) 줄었음"] });
+  if (cu && cu.ask > 0) out.push({ key: "undoask", label: `되돌리기 요청 ${cu.ask}`, w: 5, why: ["고객이 되돌리려 했지만 광고비 한도에 막혀 담당자 연락을 기다림"] });
+  if (cu && cu.done >= 3) out.push({ key: "cundo", label: `고객이 되돌림 ${cu.done}`, w: 3, why: ["최근 14일 자동 운영이 바꾼 것을 여러 번 되돌림, 자동 운영이 마음에 안 드는지 확인"] });
   if (c.enabled && c.last_at && since(c.last_at) > 2) out.push({ key: "stale", label: "리포트 오래됨", w: 5 });
   if (c.last_at && c.last_mode === "profit" && Number(c.last_profit) < 0) out.push({ key: "loss", label: "손해 중", w: 4 });
   if (Number(c.last_alerts) > 0) out.push({ key: "alerts", label: `이상 신호 ${Number(c.last_alerts)}`, w: 4 });
@@ -2727,7 +2729,7 @@ export async function undoAction(env, db, client, aid, opts = {}) {
   await D.run(db, "UPDATE ads_actions SET undone_at=? WHERE id=?", at, a.id);
   const r = await putObject(env, client.customer_id, ap.level, modified, ap.field, opts);
   if (!r.ok) { await D.run(db, "UPDATE ads_actions SET undone_at='' WHERE id=?", a.id).catch(() => {}); return { error: r.error }; }
-  await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, undoStatus: r.status }), a.id).catch(() => {});
+  await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, undoStatus: r.status, ...(opts.undoBy ? { undoBy: opts.undoBy } : {}) }), a.id).catch(() => {});
   return { ok: true };
 }
 
@@ -2762,6 +2764,18 @@ export function clientUndoIds(rows) {
   for (const a of rows) if (Number(a.applied) === 1 && !a.undone_at) last.set(a.item_id, Math.max(last.get(a.item_id) || 0, Number(a.id)));
   return new Set(rows.filter((a) => clientUndoable(a) && last.get(a.item_id) === Number(a.id)).map((a) => Number(a.id)));
 }
+// 콘솔용: 최근 14일 고객이 직접 되돌린 것(done) · 한도에 막혀 담당자를 기다리는 것(ask, 그 뒤 되돌려졌으면 빠짐)
+export const CLIENT_UNDO_VIEW_DAYS = 14;
+export async function clientUndoLog(db, now = Date.now()) {
+  const since = new Date(now - CLIENT_UNDO_VIEW_DAYS * DAY).toISOString();
+  const rows = await D.all(db, `SELECT id, customer_id, item_name, action, op, undone_at, apply_json FROM ads_actions WHERE applied=1 AND by_who='auto' AND done_at > ?
+    AND ((undone_at > ? AND apply_json LIKE '%"undoBy":"client"%') OR (undone_at='' AND apply_json LIKE '%"undoAsk":"%'))`, new Date(now - (UNDO_DAYS + CLIENT_UNDO_VIEW_DAYS) * DAY).toISOString(), since);
+  return rows.map((r) => {
+    let ap = {}; try { ap = JSON.parse(r.apply_json || "{}") || {}; } catch {}
+    return { id: r.id, customerId: r.customer_id, name: r.item_name, action: r.action, ask: !r.undone_at, at: r.undone_at || String(ap.undoAsk || ""),
+      change: ap.field === "bidAmt" ? { before: ap.beforeValue, after: ap.afterValue } : null };
+  }).filter((x) => x.at > since).sort((a, b) => Number(b.ask) - Number(a.ask) || (a.at < b.at ? 1 : -1));
+}
 // 고객마다 한 번에 하나씩: 여러 개를 동시에 눌러 각각은 한도 안인데 합치면 넘는 일이 없게
 export async function clientUndo(env, db, client, aid, opts = {}) {
   const key = `clientundo-lock:${client.customer_id}`;
@@ -2783,12 +2797,17 @@ async function clientUndoInner(env, db, client, aid, opts) {
     const genAt = Date.parse((report && report.generatedAt) || "");
     if (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY) return { error: "최신 리포트가 없어 광고비가 얼마나 늘지 알 수 없습니다." + ASK };
     const g = (await spendGuard(db, client, report)).checkDelta(d);
+    if (!g.ok) {
+      // 고객은 되돌리고 싶은데 한도에 막힘 = 담당자 연락을 기다리는 상태. 콘솔이 보여 주게 조치에 적어 둠
+      let ap = {}; try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
+      await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=? AND undone_at=''", JSON.stringify({ ...ap, undoAsk: new Date().toISOString() }), a.id).catch(() => {});
+    }
     if (!g.ok) return { error: `되돌리면 하루 광고비가 약 ${Math.round(d).toLocaleString("ko-KR")}원 늘어, 정해 둔 한도 때문에 멈췄습니다 (${g.reason}).${ASK}`, guard: true };
     let ap = {}; try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
     if ((ap.field === "bidAmt" || ap.field === "adAttr") && Number(client.max_bid) > 0 && Number(ap.beforeValue) > Number(client.max_bid))
       return { error: `되돌릴 값이 최고 입찰가(${client.max_bid}원)보다 높습니다.` + ASK };
   }
-  const r = await undoAction(env, db, client, a.id, opts);
+  const r = await undoAction(env, db, client, a.id, { undoBy: "client", ...opts });
   return r.ok ? { ok: true, name: a.item_name, action: a.action, restDays: UNDO_COOLDOWN_DAYS } : r;
 }
 

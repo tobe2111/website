@@ -1052,6 +1052,7 @@ export function startGuide(c, link) {
 export async function superAds(ctx, { issued = "" } = {}) {
   const { db, user, csrf, query } = ctx;
   const mailOnP = mailAutoOnCount(ctx.db);
+  const cuLogP = A.clientUndoLog(ctx.db).catch(() => []);
   const [clients, hasKey, keyAt, lastRun, monthsBy, actCounts, autoPaused, connRaw, agencyRaw, stuck, modeChg] = await Promise.all([
     A.listClients(db),
     D.getSetting(db, A.SYNC_HASH_KEY), D.getSetting(db, A.SYNC_AT_KEY), D.getSetting(db, A.SYNC_LAST_KEY),
@@ -1138,8 +1139,10 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const shadow = await shadowP;
   const scores = new Map();
   (await scoreP).forEach((sc, i) => { if (sc) scores.set(autoCl[i].customer_id, sc); });
-  const risk = new Map(clients.map((c) => [c.customer_id, A.risksOf(c, wins.get(c.customer_id), Date.now(), undefined, undos.get(c.customer_id) || 0)]));
-  const RCLS = { stale: "badge-no", loss: "badge-no", alerts: "badge-no", undo: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
+  const cuLog = await cuLogP, cuBy = new Map();
+  for (const x of cuLog) { const v = cuBy.get(x.customerId) || { ask: 0, done: 0 }; v[x.ask ? "ask" : "done"]++; cuBy.set(x.customerId, v); }
+  const risk = new Map(clients.map((c) => [c.customer_id, A.risksOf(c, wins.get(c.customer_id), Date.now(), undefined, undos.get(c.customer_id) || 0, cuBy.get(c.customer_id))]));
+  const RCLS = { undoask: "badge-no", cundo: "badge-wait", stale: "badge-no", loss: "badge-no", alerts: "badge-no", undo: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
   const riskBadges = (c) => risk.get(c.customer_id).map((r) => `<span class="badge ${RCLS[r.key] || "badge-muted"}"${r.why ? ` title="${esc(r.why.join(" · "))}"` : ""}>${esc(r.label)}</span>`).join(" ");
   const managers = [...new Set(clients.map((c) => c.manager).filter(Boolean))].sort();
   const sum = (k) => on.reduce((a, c) => a + (Number(c[k]) || 0), 0);
@@ -1213,6 +1216,14 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <p class="panel-hint">전환이 잡히기 시작하거나 끊기면 AI 가 판단하는 기준이 바뀝니다. 바뀐 뒤 자동 운영이 무엇을 쉬는지 첫 리포트를 한 번 확인하세요 (마진율 확인이 필요할 수 있음).</p>
     <ul class="ads-todo">${modeChg.slice(0, 20).map((x) => `<li><span class="ads-todo-k">${esc(String(x.at).slice(5))}</span><div><b>${esc(nameOf.get(x.customerId) || x.customerId)}</b>
       <span class="ads-sub2">${esc(x.fromName)} → ${esc(x.toName)}</span></div></li>`).join("")}</ul></section>` : "";
+  const cuAsk = cuLog.filter((x) => x.ask).length;
+  const cuClient = new Map(clients.map((c) => [c.customer_id, c]));
+  const undoPanel = cuLog.length ? `<section class="panel" id="client-undo">
+    <h2 class="panel-title">고객이 되돌린 것 ${cuAsk ? `<span class="badge badge-no">연락 필요 ${cuAsk}건</span> ` : ""}<span class="badge badge-muted">최근 ${A.CLIENT_UNDO_VIEW_DAYS}일 되돌림 ${cuLog.length - cuAsk}건</span></h2>
+    <p class="panel-hint">고객이 리포트에서 자동 운영이 바꾼 것을 직접 되돌린 기록입니다. '연락 필요'는 되돌리면 광고비가 한도를 넘어 막힌 것이라, 고객과 이야기한 뒤 리포트의 조치 기록에서 되돌려 주세요. 되돌리면 이 목록에서 빠집니다.</p>
+    <ul class="ads-todo">${cuLog.slice(0, 20).map((x) => { const c = cuClient.get(x.customerId); return `<li><span class="ads-todo-k">${esc(stamp(x.at).split(" ")[0])}</span><div>
+      ${x.ask ? '<span class="badge badge-no">연락 필요</span> ' : ""}<b>${c ? `<a href="/ads/r/${esc(c.token)}" target="_blank" rel="noopener">${esc(c.name || x.customerId)}</a>` : esc(x.customerId)}</b>
+      <span class="ads-sub2">${esc(x.name)} · ${esc(x.action)}${x.change ? ` (입찰가 ${Number(x.change.before).toLocaleString("ko-KR")}원 → ${Number(x.change.after).toLocaleString("ko-KR")}원)` : ""}${x.ask ? "을 되돌리고 싶어 함" : "을 되돌림"}</span></div></li>`; }).join("")}</ul>${cuLog.length > 20 ? `<p class="panel-hint">외 ${cuLog.length - 20}건</p>` : ""}</section>` : "";
   const mailOn = await mailOnP;
   const autoPanel = autoOn.length || autoPaused ? `<section class="panel${autoPaused ? " panel-accent" : ""}" id="autopilot">
     <h2 class="panel-title">자동 운영 <span class="badge ${autoPaused ? "badge-no" : "badge-ok"}">${autoPaused ? "전체 멈춤" : "작동 중"}</span></h2>
@@ -1444,7 +1455,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
         : `<p class="panel-hint">지금 챙길 고객이 없습니다. 손해 · 이상 신호 · 되돌리기 권함 · 이탈 위험 · 오래된 리포트가 생기면 여기 먼저 뜹니다.</p>`}
       <div class="table-scroll"><table class="ads-table ads-board"><thead><tr><th>고객</th><th>담당자</th><th class="ads-l">표시</th><th>28일 광고비</th><th>네이버 이익</th><th>할 일 효과</th><th>쿠팡 이익</th><th>마지막 리포트</th><th>대시보드 조회</th></tr></thead>
       <tbody data-ads-board>${clients.slice().sort((a, b) => A.riskScore(risk.get(b.customer_id)) - A.riskScore(risk.get(a.customer_id))).map(tr).join("")}</tbody></table></div>
-      <details class="ads-help ads-small"><summary>표시 뜻</summary>      <p>이탈 위험: 30일 넘게 대시보드를 안 봄 · 최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음 · 발송 켜짐인데 받을 메일 없음. 리포트 오래됨: 발송 켜짐인데 2일 넘게 새 리포트가 없음. 되돌리기 권함: 네이버에 적용한 조치 뒤 하루 이익이 크게(절반 넘게) 줄었음 (고객 대시보드의 조치 기록에서 되돌리기).</p></details>
+      <details class="ads-help ads-small"><summary>표시 뜻</summary>      <p>되돌리기 요청: 고객이 자동 운영이 바꾼 것을 되돌리려 했지만 광고비 한도에 막힘, 연락 필요. 고객이 되돌림: 최근 14일에 3번 이상 직접 되돌림. 이탈 위험: 30일 넘게 대시보드를 안 봄 · 최근 4주 광고비가 이전 4주보다 30% 넘게 줄었음 · 발송 켜짐인데 받을 메일 없음. 리포트 오래됨: 발송 켜짐인데 2일 넘게 새 리포트가 없음. 되돌리기 권함: 네이버에 적용한 조치 뒤 하루 이익이 크게(절반 넘게) 줄었음 (고객 대시보드의 조치 기록에서 되돌리기).</p></details>
     </section>`;
   })() : "";
 
@@ -1535,7 +1546,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${missingPanel}${stuckPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
+      ${missingPanel}${stuckPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}

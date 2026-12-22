@@ -2148,12 +2148,24 @@ test("고객이 직접 되돌리기: 자동 운영이 바꾼 것만 · 가장 �
     assert.equal((await undo("new")).status, 400, "두 번은 안 됨");
     assert.equal((await undo("up")).status, 200); assert.equal(store["nkw-up"].bidAmt, 500);
     assert.equal(Number((await D.first(env.DB, "SELECT COUNT(*) AS n FROM audit_log WHERE action='광고고객되돌림'")).n), 2);
+    // 운영사 콘솔: 되돌린 것 2건 · 한도에 막혀 연락을 기다리는 것 1건, 담당자가 되돌리면 요청은 빠짐
+    let log = (await A.clientUndoLog(env.DB)).filter((x) => x.customerId === "84001");
+    assert.deepEqual(log.map((x) => [x.name, x.ask]).sort(), [["big", true], ["new", false], ["up", false]]); assert.equal(log[0].name, "big", "연락 필요가 맨 위");
+    const con = await (await f("/super/ads", { headers: { cookie: superJar } })).text();
+    assert.match(con, /id="client-undo"[\s\S]*연락 필요 1건[\s\S]*되돌림 2건/); assert.match(con, /되돌리기 요청 1/);
+    const op = await A.undoAction(env, env.DB, await A.getClient(env.DB, "84001"), ids.big);
+    assert.equal(op.ok, true, op.error);
+    log = (await A.clientUndoLog(env.DB)).filter((x) => x.customerId === "84001");
+    assert.deepEqual(log.map((x) => x.name).sort(), ["new", "up"], "담당자가 한 것은 고객이 되돌린 것으로 세지 않음");
     await D.setSetting(env.DB, A.AUTOPILOT_PAUSE_KEY, "1");
     assert.match((await undo("old")).error, /멈춰 둔/);
   } finally { await D.setSetting(env.DB, A.AUTOPILOT_PAUSE_KEY, "0"); globalThis.fetch = realFetch; env = env0; }
   // 한꺼번에 눌러도 한 번에 하나만
   const c = await A.getClient(env.DB, "84001"), e2 = { ...env, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" };
   store["nkw-same"].bidAmt = 800;
+  await D.run(env.DB, "DELETE FROM ads_actions WHERE id=?", ids.big);      // 담당자가 되돌린 하루 5천원이 이번 주 증가 한도를 다 써서, 빼고 봄
   const rs = await Promise.all([1, 2, 3].map(() => A.clientUndo(e2, env.DB, c, ids.old, { fetchImpl: mock.fn })));
   assert.equal(rs.filter((r) => r.ok).length, 1); assert.equal(store["nkw-same"].bidAmt, 1000);
+  assert.ok(A.risksOf({}, null, Date.now(), undefined, 0, { ask: 0, done: 3 }).some((r) => r.key === "cundo"));
+  assert.equal(A.risksOf({}, null, Date.now(), undefined, 0, { ask: 0, done: 2 }).length, 0);
 });

@@ -761,7 +761,7 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
           (!APPLY && BASE && a.clientUndo ? ' <button type="button" class="ads-mark" data-cundo="' + esc(a.id) + '" aria-label="' + esc(a.itemName + " " + a.action) + ' 되돌리기">되돌리기</button>' : "") + "</td>" +
         "<td>" + esc(a.action) + (a.applied ? ' <span class="ads-tag is-new">네이버에 적용</span>' : "") +
           (a.change && a.change.field === "bidAmt" ? '<span class="ads-sub2">입찰가 ' + won(a.change.before) + " → " + won(a.change.after) + "</span>" : "") +
-          (a.undoneAt ? '<span class="ads-sub2">되돌림 ' + esc(String(a.undoneAt).slice(0, 10)) + "</span>" : "") +
+          (a.undoneAt ? '<span class="ads-sub2">되돌림 ' + esc(String(a.undoneAt).slice(0, 10)) + (a.undoneBy === "client" ? " · 사장님이" : "") + "</span>" : "") +
           (a.memo ? '<span class="ads-sub2">' + esc(a.memo) + "</span>" : "") + (APPLY && a.canUndo ? ' <button type="button" class="ads-mark" data-undo="' + esc(a.id) + '">되돌리기</button>' : "") + "</td>" +
         '<td class="ads-l">' + eff + (a.canDelete ? ' <button type="button" class="ads-mark" data-unmark="' + esc(a.id) + '">지우기</button>' : "") + "</td></tr>";
     }).join("");
