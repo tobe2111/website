@@ -50,13 +50,13 @@ export async function sendEmail(env, { to, subject, html }) {
 }
 
 // 공용 이메일 레이아웃 (인라인 스타일, 메일 클라이언트 호환)
-export function mailShell(title, inner, siteName = "상인회 플랫폼") {
+export function mailShell(title, inner, siteName = "상인회 플랫폼", foot = "본인이 요청하지 않았다면 이 메일을 무시하세요.") {
   return `<div style="margin:0;padding:24px;background:#f5f5f7;font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif">
   <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:32px;border:1px solid #e8e8ed">
     <div style="font-size:13px;font-weight:700;color:#0b6e4f;margin-bottom:14px">${siteName}</div>
     <h1 style="margin:0 0 14px;font-size:20px;color:#1d1d1f">${title}</h1>
     <div style="font-size:15px;line-height:1.7;color:#515154">${inner}</div>
-    <p style="margin:24px 0 0;font-size:12px;color:#86868b">본인이 요청하지 않았다면 이 메일을 무시하세요.</p>
+    <p style="margin:24px 0 0;font-size:12px;color:#86868b">${foot}</p>
   </div></div>`;
 }
 
