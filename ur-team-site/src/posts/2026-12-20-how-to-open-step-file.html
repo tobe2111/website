@@ -1,4 +1,5 @@
-<!-- {"title": "STEP 파일 여는 법, CAD 프로그램 없이 STP 파일 바로 열기", "seoTitle": "STEP 파일 여는 법, 설치 없이 STP 열기", "date": "2026-12-20", "category": "3D프린팅", "summary": "STEP(STP) 파일은 브라우저 STEP 뷰어에 끌어 놓으면 설치 · 가입 없이 바로 열립니다. 크기 · 부품 확인, 안 열릴 때 확인할 것, 3D프린팅용 STL로 바꾸는 법까지 정리했습니다.", "cover": "/assets/img/blog/step-to-stl-conversion-cover.webp", "keywords": ["STEP 파일 여는 법", "STP 파일 열기", "STEP 파일 열기", "STEP 뷰어", "STP 뷰어", "step 파일 stl 변환", "how to open step file"]} -->
+<!-- {"title": "STP 파일이란? STEP과 차이, CAD 없이 무료로 여는 법", "seoTitle": "STP 파일이란? STEP과 차이 · 설치 없이 여는 법", "date": "2026-12-20", "category": "3D프린팅", "summary": "STP 파일은 설계 프로그램끼리 3D 모델을 주고받는 국제 표준 형식이고, STEP 파일과 같은 파일입니다. 설치 없이 여는 법, STL과 차이, 오토캐드에서 여는 법, 변환 방법까지 정리했습니다.", "cover": "/assets/img/blog/step-to-stl-conversion-cover.webp", "keywords": ["STP 파일", "STP 파일 열기", "STEP 파일", "STEP 파일 여는 법", "STP 뷰어", "STP STL 차이", "step 파일 stl 변환"], "updated": "2026-12-22"} -->
+<p>STP 파일은 설계(CAD) 프로그램끼리 3D 모델을 주고받을 때 쓰는 국제 표준(ISO 10303) 형식입니다. STP와 STEP은 확장자 표기만 다른 같은 파일이라, .stp를 .step으로 이름만 바꿔도 똑같이 열립니다.</p>
 <p>STEP(STP) 파일은 설계 프로그램이 없어도 열 수 있습니다. 유어팀의 무료 <a href="/3d-viewer/step/">STEP 뷰어</a>에 .step · .stp 파일을 끌어 놓으면 설치 · 회원가입 없이 몇 초 안에 열리고, 파일은 서버로 올라가지 않습니다. 같은 화면에서 크기(mm) · 부품을 확인하고, 3D프린팅용 STL로 바로 바꿀 수도 있습니다.</p>
 <p><strong>핵심 요약</strong></p>
 <ul>
@@ -8,8 +9,8 @@
   <li>출력하려면 STL이나 3MF로 바꾸고, 원본 STEP은 따로 보관합니다.</li>
 </ul>
 
-<h2>STEP 파일은 무엇인가요?</h2>
-<p>STEP(확장자 .step · .stp, 국제 표준 ISO 10303)은 설계 프로그램끼리 3D 모델을 주고받을 때 쓰는 형식입니다. 곡면을 수식 그대로 담아 정밀하기 때문에, 협력사나 고객이 도면 대신 STEP 파일을 보내는 경우가 많습니다. 문제는 받는 쪽에 설계 프로그램이 없는 경우가 많고, 3D프린터용 프로그램(슬라이서)은 대개 STL · 3MF 같은 형식을 요구한다는 점입니다.</p>
+<h2>STP 파일과 STEP 파일은 무엇이 다른가요?</h2>
+<p>내용은 같습니다. 예전 프로그램이 확장자를 세 글자로 맞추던 습관 때문에 .stp도 함께 쓰입니다. 곡면을 수식 그대로 담아 정밀하기 때문에, 협력사나 고객이 도면 대신 STEP 파일을 보내는 경우가 많습니다. 문제는 받는 쪽에 설계 프로그램이 없는 경우가 많고, 3D프린터용 프로그램(슬라이서)은 대개 STL · 3MF 같은 형식을 요구한다는 점입니다.</p>
 
 <h2>STEP 파일은 어떻게 여나요?</h2>
 <ol>
@@ -31,3 +32,25 @@
 
 <h2>STEP 파일 그대로 출력을 맡길 수 있나요?</h2>
 <p>네. 유어팀은 STEP · STL · OBJ · 3MF · IGES를 모두 받습니다. 출력 전에 얇은 벽 · 구멍 · 받침이 필요한 곳을 검토해 알려 드리고, 견적은 크기 · 소재 · 수량에 따라 정해집니다. <a href="/3d-printing/">3D프린팅 출력 대행</a> 페이지에서 파일을 올리면 소재별 금액이 바로 나옵니다.</p>
+
+<h2>STP 파일과 STL 파일의 차이</h2>
+<table>
+  <thead><tr><th>비교</th><th>STP(STEP)</th><th>STL</th></tr></thead>
+  <tbody>
+    <tr><td>모양을 담는 법</td><td>곡면을 수식으로 정확하게</td><td>작은 삼각형으로 나눠서</td></tr>
+    <tr><td>단위</td><td>파일에 적혀 있음</td><td>적혀 있지 않음</td></tr>
+    <tr><td>설계 수정</td><td>CAD에서 고치기 쉬움</td><td>고치기 어려움</td></tr>
+    <tr><td>주로 쓰는 곳</td><td>설계 · 가공 · 협력사 전달</td><td>3D프린팅</td></tr>
+  </tbody>
+</table>
+<p>STP에서 STL로 바꾸기는 쉽지만, 반대로 STL을 원래의 설계 파일로 되돌리기는 어렵습니다. 그래서 원본 STP는 꼭 보관하세요. 더 자세한 비교는 <a href="/blog/2025-08-08-step-file-vs-mesh-3d-printing/">STEP 파일과 STL 차이</a>에 있습니다.</p>
+
+<section class="post-faq">
+<h2>자주 묻는 질문</h2>
+<div class="acc">
+  <details open><summary><span class="l">Q1</span>STP 파일은 무엇으로 여나요?</summary><div class="acc__body"><p>보기만 한다면 브라우저에서 여는 <a href="/3d-viewer/step/">STP 뷰어</a>가 가장 간단합니다. 모양을 고치려면 SolidWorks · Fusion 360 · Inventor 같은 3D 설계 프로그램이 필요합니다.</p></div></details>
+  <details><summary><span class="l">Q2</span>오토캐드에서 STP 파일을 여는 방법은 무엇인가요?</summary><div class="acc__body"><p>오토캐드에서는 '열기' 대신 '가져오기(IMPORT)' 명령으로 STP 파일을 고릅니다. 오토캐드가 없거나 가져오기가 안 되면 웹 뷰어로 모양과 치수를 먼저 확인하세요.</p></div></details>
+  <details><summary><span class="l">Q3</span>STP 파일을 어떻게 변환하나요?</summary><div class="acc__body"><p>3D프린팅용이라면 <a href="/3d-converter/step-to-stl/">STEP → STL 변환</a>, 용량을 줄이려면 <a href="/3d-converter/step-to-3mf/">STEP → 3MF 변환</a>을 씁니다. 둘 다 무료이고 파일을 서버로 보내지 않습니다.</p></div></details>
+  <details><summary><span class="l">Q4</span>휴대폰에서도 STP 파일이 열리나요?</summary><div class="acc__body"><p>네. 휴대폰 브라우저에서 같은 뷰어를 열고 파일을 고르면 됩니다. 부품이 많은 큰 조립품은 컴퓨터가 낫습니다.</p></div></details>
+</div>
+</section>
