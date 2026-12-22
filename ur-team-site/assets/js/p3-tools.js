@@ -1048,9 +1048,16 @@
     if (ms.over) ms.over();
   }
   const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
-  cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
-  cv.addEventListener("pointermove", (e) => { if (!drag) return; yaw += (e.clientX - drag.x) * 0.01; pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - drag.y) * 0.008)); drag = { x: e.clientX, y: e.clientY }; kick(); });
-  const up = () => { drag = null; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  // 손가락 하나 = 돌리기, 둘 = 벌리고 오므려 확대 · 축소
+  const pts = new Map(); let gap = 0;
+  const gapOf = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  cv.addEventListener("touchstart", (e) => { if (info && e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false }); // 두 손가락일 때 화면이 밀리지 않게
+  cv.addEventListener("pointerdown", (e) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag = pts.size > 1 ? null : { x: e.clientX, y: e.clientY }; gap = pts.size === 2 ? gapOf() : 0; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointermove", (e) => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2 && gap && info) { const g = gapOf(); if (g > 0) { zoom = Math.max(0.3, Math.min(6, zoom * g / gap)); gap = g; kick(); } return; }
+    if (!drag) return; yaw += (e.clientX - drag.x) * 0.01; pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - drag.y) * 0.008)); drag = { x: e.clientX, y: e.clientY }; kick(); });
+  const up = (e) => { pts.delete(e.pointerId); drag = null; gap = 0; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
   cv.addEventListener("wheel", (e) => { if (!info) return; e.preventDefault(); zoom = Math.max(0.3, Math.min(6, zoom * Math.exp(-e.deltaY * 0.0012))); kick(); }, { passive: false });
   addEventListener("resize", kick);
   // 화면 좌표 ↔ 모델 좌표는 위 꼭짓점 셰이더와 똑같이 계산한다 (셰이더를 고치면 여기도 같이)
