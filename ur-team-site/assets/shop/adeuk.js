@@ -197,7 +197,7 @@
       if (on.length) L.forEach(function (li) { li.hidden = !onLi(li) && !launched(li); });
     });
     var sec = $("[data-home-soon]"); if (!sec) return;
-    var S = POOL.filter(function (li) { return !launched(li); }), ul = $("ul", sec), more = $("[data-soon-more]", sec), SHOW = 10;
+    var S = POOL.filter(function (li) { return !launched(li); }), ul = $("ul", sec), more = $("[data-soon-more]", sec), SHOW = 0; // 위 브랜드 칸과 같은 상품이라 처음에는 접어 둔다
     if (!S.length) return;
     S.forEach(function (li, i) { var c = clone(li); if (i >= SHOW) c.hidden = true; ul.appendChild(c); });
     $("[data-soon-n]", sec).textContent = S.length;
