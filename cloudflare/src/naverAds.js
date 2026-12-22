@@ -119,7 +119,34 @@ export const createKeyword = (env, cid, adgroupId, keyword, opts = {}) =>
 
 // 새 광고 문구, 같은 광고그룹의 기존 광고 객체를 본떠(type · 연결 URL 등 그대로) 제목 · 설명만 바꿔 만든다.
 // ⚠️ 실제 계정으로 확인 전. 거절되면 '직접 등록' 안내.
-export function createAdLike(env, cid, base, headline, description, opts = {}) {
+// 반응형(RSA_AD)은 제목 3~15개 · 설명 2~4개가 ad 가 아니라 assets 에 있음: 기존 것에 새 제목 · 설명을 맨 앞에 더해 만든다
+// (12-22 투모로우 파워링크 광고가 모두 반응형. 예전 모양으로 보내면 assets 가 없어 거절됨)
+export const RSA_LIMIT = { headMin: 3, headMax: 15, descMin: 2, descMax: 4, headLen: 15, descLenMin: 20, descLen: 45 };
+export function rsaAssets(base, more) {
+  const L = RSA_LIMIT, text = (v) => String(v || "").trim();
+  const have = (kind) => (Array.isArray(base.assets) ? base.assets : [])
+    .filter((x) => x && String(x.linkType || "").toUpperCase() === kind && !/REJECT/i.test(String(x.inspectStatus || "")))
+    .map((x) => text(x.assetData && x.assetData.text));
+  const uniq = (a) => [...new Set(a.filter(Boolean))];
+  const fresh = uniq(more.map((m) => text(m.headline))).filter((t) => t.length <= L.headLen && !have("HEADLINE").includes(t));
+  const heads = uniq([...fresh, ...have("HEADLINE")]).slice(0, L.headMax);
+  const newDesc = uniq(more.map((m) => text(m.description))).filter((t) => t.length >= L.descLenMin && t.length <= L.descLen);
+  // 새 설명은 하나만: 기존 설명을 밀어내지 않게
+  const descs = uniq([...newDesc.slice(0, 1), ...have("DESCRIPTION")]).slice(0, L.descMax);
+  if (!fresh.length) return { error: "이미 있는 제목과 같은 제안이라 더할 것이 없습니다." };
+  if (heads.length < L.headMin || descs.length < L.descMin) return { error: `반응형 광고는 제목 ${L.headMin}개 · 설명 ${L.descMin}개가 필요한데 모자랍니다.` };
+  const one = (linkType) => (t) => ({ linkType, assetType: "TEXT", assetData: { text: t } });
+  return { assets: [...heads.map(one("HEADLINE")), ...descs.map(one("DESCRIPTION"))] };
+}
+export function createAdLike(env, cid, base, headline, description, opts = {}, others = []) {
+  if (String(base.type || "").toUpperCase() === "RSA_AD") {
+    const r = rsaAssets(base, [{ headline, description }, ...others]);
+    if (r.error) return Promise.resolve({ ok: false, status: 0, error: r.error });
+    const { pc, mobile } = base.ad || {};
+    const link = (d) => (d && d.final ? { final: d.final } : null);
+    return naverCall(env, cid, "POST", "/ncc/ads", { ...opts, body: { type: base.type, nccAdgroupId: base.nccAdgroupId,
+      ad: { ...(link(pc) ? { pc: link(pc) } : {}), ...(link(mobile) ? { mobile: link(mobile) } : {}) }, assets: r.assets } });
+  }
   const ad = { ...(base.ad || {}), headline, description };
   return naverCall(env, cid, "POST", "/ncc/ads", { ...opts, body: { type: base.type, nccAdgroupId: base.nccAdgroupId, ad } });
 }
