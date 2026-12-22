@@ -108,6 +108,26 @@
   {
    "kw": "stl 3mf 변환",
    "url": "/3d-converter/stl-to-3mf/"
+  },
+  {
+   "kw": "3d프린터 출력대행 비용",
+   "url": "/3d-printing/price/",
+   "vol": 480
+  },
+  {
+   "kw": "3d프린팅 후가공",
+   "url": "/3d-printing/finishing/",
+   "vol": 170
+  },
+  {
+   "kw": "3d프린팅 도색",
+   "url": "/3d-printing/finishing/",
+   "vol": 210
+  },
+  {
+   "kw": "3d프린터 퍼티",
+   "url": "/3d-printing/finishing/",
+   "vol": 110
   }
  ],
  "history": {
