@@ -176,7 +176,7 @@
 .axreal__kit { margin: 22px 0 0; font-size: clamp(19px, 2.4vw, 28px); color: var(--mut); }
 .axreal__kit b { color: var(--ink); font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) { .axreal__g { grid-template-columns: repeat(2, minmax(0, 1fr)); } .axreal__g li:first-child { grid-column: 1 / -1; } }
-@media (max-width: 520px) { .axreal__time { padding: 20px 16px 16px; } .axreal__time li:nth-child(4) { display: none; } }
+@media (max-width: 520px) { .axreal__time { padding: 20px 16px 16px; } .axreal__time li:nth-child(4) { display: none; } .axreal__time ol { font-size: 11px; letter-spacing: -.04em; } .axreal__time li:nth-child(2) { transform: translateX(-30%); } }
 /* 맨 아래 NOTICE · 고객 안내 */
 .cs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 40px; padding-top: clamp(48px, 7vw, 96px); align-items: start; }
 .cs h2 { font-size: clamp(22px, 2.4vw, 28px); letter-spacing: .02em; margin: 0 0 12px; }

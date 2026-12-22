@@ -512,8 +512,8 @@ dl.faq--doc { border: 0; padding: 0; margin: 8px 0 0; }
 .mto[hidden] { display: none; }
 
 /* 아래 고정 단추 줄 (2026-12-22 사장님): 상품 = 장바구니 담기 · 바로 구매, 주문서 = 결제하기. shop.js payBar */
-.paybar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 38; background: var(--pb-bg, var(--bg)); border-top: 1px solid var(--line); padding: 10px 20px calc(10px + env(safe-area-inset-bottom)); }
-.paybar__in { max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.paybar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 38; background: color-mix(in srgb, var(--pb-bg, var(--bg)) 97%, transparent); border-top: 1px solid var(--line); padding: 10px 20px calc(10px + env(safe-area-inset-bottom)); }
+.paybar__in { max-width: calc(var(--w) - 48px); margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
 .paybar__t { margin: 0; display: grid; min-width: 0; line-height: 1.35; }
 .paybar__t small { font-size: 13px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .paybar__t b { font-size: 19px; font-variant-numeric: tabular-nums; }
