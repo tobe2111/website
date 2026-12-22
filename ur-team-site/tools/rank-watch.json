@@ -158,6 +158,66 @@
    "kw": "3d프린팅 활용 사례",
    "url": "/blog/2026-12-22-3d-printing-use-cases/",
    "vol": 140
+  },
+  {
+   "kw": "피규어 제작",
+   "url": "/3d-printing/figure-goods/",
+   "vol": 720
+  },
+  {
+   "kw": "피규어 주문제작",
+   "url": "/3d-printing/figure-goods/",
+   "vol": 590
+  },
+  {
+   "kw": "굿즈 제작",
+   "url": "/3d-printing/figure-goods/",
+   "vol": 4400
+  },
+  {
+   "kw": "금속 3d프린팅 가격",
+   "url": "/3d-printing/metal/",
+   "vol": 170
+  },
+  {
+   "kw": "pcb 제작",
+   "url": "/3d-printing/pcb/",
+   "vol": 480
+  },
+  {
+   "kw": "시제품 제작",
+   "url": "/3d-printing/prototype/",
+   "vol": 210
+  },
+  {
+   "kw": "3d프린팅 외주",
+   "url": "/3d-printing/",
+   "vol": 210
+  },
+  {
+   "kw": "대형 3d프린팅",
+   "url": "/3d-printing/large/",
+   "vol": 210
+  },
+  {
+   "kw": "모형 제작",
+   "url": "/3d-printing/architecture/",
+   "vol": 210
+  },
+  {
+   "kw": "건축 모형 제작",
+   "url": "/3d-printing/architecture/",
+   "vol": 110
+  },
+  {
+   "kw": "3d 모델링 외주",
+   "url": "/3d-printing/modeling/",
+   "vol": 110
+  },
+  {
+   "kw": "흉상 제작",
+   "url": "/3d-printing/modeling/",
+   "vol": 210
   }
  ],
  "history": {
@@ -184,6 +244,20 @@
    "키캡 제작": [0, ""],
    "금속 3d 프린팅": [0, ""],
    "stp 뷰어": [65, ""]
+  },
+  "2026-12-23": {
+   "피규어 제작": [0, ""],
+   "피규어 주문제작": [0, ""],
+   "굿즈 제작": [0, ""],
+   "금속 3d프린팅 가격": [0, ""],
+   "pcb 제작": [54, ""],
+   "시제품 제작": [0, ""],
+   "3d프린팅 외주": [24, ""],
+   "대형 3d프린팅": [0, ""],
+   "모형 제작": [0, ""],
+   "건축 모형 제작": [0, ""],
+   "3d 모델링 외주": [0, ""],
+   "흉상 제작": [0, ""]
   }
  }
 }
