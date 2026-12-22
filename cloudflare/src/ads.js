@@ -541,6 +541,28 @@ export async function updateClientSettings(db, id, s) {
 // 메일의 '그만 받기' 상태: 'client'(고객이 끔, 설정에서 다시 켤 수 있음) · 'wrong'(남의 메일로 감, 운영사만 켬) · ''
 export const mailStopOf = (c) => (c && !Number(c.enabled) ? String(c.mail_stop || "").split(":")[0] : "");
 export const mailList = (c) => String((c && c.email) || "").split(/[;,]/).map((e) => e.trim()).filter(Boolean);
+// 확인 메일에 넣는 '그만 받기' 전용 열쇠: 고객번호.해시. 리포트 링크(token)를 되짚어 낼 수 없고, 링크를 새로 발급하면 같이 바뀜
+const mailKeyHash = async (c) => (await sha256Hex("mailstop:" + c.token)).slice(0, 40);
+export const mailKeyOf = async (c) => `${c.customer_id}.${await mailKeyHash(c)}`;
+export async function getClientByMailKey(db, key) {
+  const m = /^(\d{1,20})\.([0-9a-f]{40})$/.exec(String(key || ""));
+  const c = m && await getClient(db, m[1]);
+  return c && c.token && timingSafeEqual(await mailKeyHash(c), m[2]) ? c : null;
+}
+// 고객이 주소를 처음 적었을 때 한 통. 주소가 틀렸을 수 있으니 리포트 링크 · 숫자는 넣지 않는다
+export async function sendMailConfirm(env, c, to, origin) {
+  const { emailEnabled, sendEmail, mailShell } = await import("./email.js");
+  if (!emailEnabled(env) || !origin) return { skipped: true };
+  const e = (x) => String(x || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
+  const stop = `${origin}/ads/mail/${await mailKeyOf(c)}`;
+  return sendEmail(env, { to, subject: `[유어팀 광고 리포트] ${String(c.name || "").replace(/[\r\n]+/g, " ")} 리포트를 이 주소로 보내 드립니다`,
+    html: mailShell("이 주소로 광고 리포트를 보내 드립니다",
+      `<p><b>${e(c.name)}</b> 광고 리포트의 받는 주소로 이 메일이 등록되었습니다. ${isManaged(c) ? "다음 아침 분석부터 보내 드립니다." : "담당자가 AI 관리를 켜면 보내 드립니다."}</p>
+       <p>맞다면 아무것도 하지 않으셔도 됩니다. 메일이 스팸함에 있었다면 '스팸 아님'을 눌러 주세요.</p>
+       <p><b>등록한 적이 없으신가요?</b> 아래를 누르고 '제 메일이 아니에요'를 골라 주시면 더 보내지 않습니다.</p>
+       <p><a href="${e(stop)}">제가 등록한 것이 아니에요 · 메일 그만 받기</a></p>`,
+      "유어팀 광고 리포트", "광고 성과 숫자와 리포트 주소는 안전을 위해 이 메일에 넣지 않았습니다.") });
+}
 // one = 여러 주소 중 그만 받을 한 곳(없으면 모두) · wrong = 남의 메일로 갔음 · leads = 새 문의 알림 메일도 끔
 export async function stopMail(db, c, { one = "", wrong = false, leads = true } = {}) {
   const list = mailList(c);

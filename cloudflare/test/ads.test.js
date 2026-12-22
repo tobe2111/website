@@ -2172,6 +2172,39 @@ test("메일 그만 받기: 여는 것만으로는 안 꺼짐 · 스스로 끈 �
   await post("/mail", { who: "1:b2*@x.kr" });
   c = await cl(); assert.deepEqual([c.email, c.enabled], ["a1@x.kr", 1]);
 });
+test("확인 메일: 주소를 처음 적으면 한 통 · 리포트로 가는 주소는 안 들어감 · 전용 링크로 끌 수 있음 · 실패하면 사실대로", async () => {
+  await A.syncClients(env.DB, [{ id: "84301", name: "확인<b>고객" }]);
+  const reset = () => D.run(env.DB, "UPDATE ads_clients SET managed=1, email='', enabled=0, mail_stop='' WHERE customer_id='84301'");
+  await reset();
+  const token = await tokenOf("84301"), url = `/ads/r/${token}/setup`, env0 = env, realFetch = globalThis.fetch, sent = [];
+  let status = 200;
+  globalThis.fetch = async (u, init) => { if (String(u).includes("resend")) { sent.push(JSON.parse(init.body)); return new Response("{}", { status }); } return realFetch(u, init); };
+  const post = async (path, body) => {
+    const page = await f(path), h = await page.text();
+    const r = await f(path, { method: "POST", headers: { origin: BASE, "content-type": "application/x-www-form-urlencoded", cookie: jarOf(page) }, body: new URLSearchParams({ _csrf: csrfIn(h) || "x", ...body }) });
+    return { h, msg: decodeURIComponent(r.headers.get("location") || "") };
+  };
+  const save = (mail) => post(url, { margin: "30", auto_level: "report", mail_to: mail });
+  try {
+    assert.doesNotMatch((await save("a@shop.kr")).msg, /확인 메일/, "메일 발송 설정이 없으면 보냈다고 하지 않음"); assert.equal(sent.length, 0);
+    env = { ...env0, RESEND_API_KEY: "re_x", MAIL_FROM: "a@b.kr" };
+    await reset();
+    assert.match((await save("boss@shop.kr")).msg, /방금 확인 메일을 보냈으니/);
+    assert.equal(sent.length, 1); assert.deepEqual(sent[0].to, ["boss@shop.kr"]);
+    assert.ok(!sent[0].html.includes(token) && !/ads\/r\//.test(sent[0].html), "리포트 주소가 새면 안 됨"); assert.match(sent[0].html, /확인&lt;b&gt;고객/);
+    assert.doesNotMatch(sent[0].html, /이 메일을 무시하세요/);
+    await save("other@shop.kr"); assert.equal(sent.length, 1, "이미 적힌 뒤에는 또 보내지 않음");
+    const stop = new URL(/href="([^"]+\/ads\/mail\/[^"]+)"/.exec(sent[0].html)[1]).pathname;
+    const bad = stop.slice(0, -1) + (stop.endsWith("0") ? "1" : "0");
+    assert.equal((await f(bad)).status, 404);
+    const r = await post(stop, { wrong: "1" });
+    assert.ok(!r.h.includes(token), "그만 받기 전용 화면에도 리포트 주소가 없음"); assert.match(r.msg, /^\/ads\/mail\//);
+    assert.ok(!(await (await f(stop)).text()).includes(token));
+    assert.equal(A.mailStopOf(await A.getClient(env.DB, "84301")), "wrong");
+    status = 500; await reset();
+    assert.match((await save("boss@shop.kr")).msg, /확인 메일을 보내지 못했습니다/);
+  } finally { env = env0; globalThis.fetch = realFetch; }
+});
 test("고객이 직접 되돌리기: 자동 운영이 바꾼 것만 · 가장 최근 것만 · 광고비 한도 안에서 · 네이버 값이 실제로 돌아감", async () => {
   await A.syncClients(env.DB, [{ id: "84001", name: "되돌림고객" }, { id: "84002", name: "남의가게" }]);
   await D.run(env.DB, "UPDATE ads_clients SET managed=1, autopilot=1 WHERE customer_id IN ('84001','84002')");

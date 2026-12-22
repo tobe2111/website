@@ -465,6 +465,11 @@ function sameOrigin(ctx) {
   if (site === "same-origin") return true;
   return !o || o === ctx.url.origin || /^https:\/\/ads\.ur-team\.com$/i.test(o);
 }
+// 메일 · 고객 링크에 넣을 공개 주소
+async function publicOrigin(ctx) {
+  const origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
+  return /\.workers\.dev$/i.test((ctx.url && ctx.url.hostname) || "") ? (await D.getSetting(ctx.db, "ads_public_origin").catch(() => "")) || origin : origin;
+}
 async function clientFromToken(ctx) {
   if (offSite(ctx)) return null;
   const t = String((ctx.params && ctx.params.token) || "");
@@ -475,27 +480,33 @@ const NOSTORE = { "cache-control": "no-store" };
 // 마진은 사장님이 가장 정확히 압니다, 판단 정확도를 좌우하는 숫자. 네이버 키는 저장 전에 네이버에 실제로 확인.
 export const CLIENT_SETUP_PER_DAY = 10;
 // 메일의 '그만 받기': 여는 것만으로는 꺼지지 않는다 (메일 보안 프로그램이 링크를 미리 열어 봄). 단추를 눌러야 꺼짐
+// 리포트 링크로 열면 clientFromToken, 확인 메일에서 열면 그만 받기 전용 열쇠(keyed: 리포트로 가는 길을 보여 주지 않음)
+async function mailStopClient(ctx) {
+  const key = ctx.params && ctx.params.key;
+  const c = key ? (offSite(ctx) ? null : await A.getClientByMailKey(ctx.db, key)) : await clientFromToken(ctx);
+  return { c, keyed: !!key, self: key ? `/ads/mail/${key}` : c ? `/ads/r/${c.token}/mail` : "" };
+}
 export async function adsMailStopPage(ctx) {
-  const c = await clientFromToken(ctx);
+  const { c, keyed, self } = await mailStopClient(ctx);
   if (!c) return notFoundResponse(ctx);
   const base = `/ads/r/${c.token}`, q = ctx.query, list = A.mailList(c), leads = !!Number(c.lead_alert), on = list.length && (c.enabled || leads);
   const opt = (name, type, value, checked, t, d = "") => `<label class="ads-agree"><input type="${type}" name="${name}" value="${esc(value)}"${checked ? " checked" : ""} /> <span><b>${t}</b>${d ? `<span class="ads-field-h">${d}</span>` : ""}</span></label>`;
   const body = `<div class="ads ads-app"><div class="container ads-narrow">${flash(q.get("msg") || "", q.get("err") ? "err" : "ok")}
     <section class="ads-panel"><p class="ads-eyebrow">유어팀 광고 리포트</p><h1 class="ads-h2">${on ? "메일을 그만 받으시겠어요?" : "지금은 메일을 보내지 않습니다"}</h1>
-      ${on ? `<p class="ads-sub"><b>${esc(c.name)}</b> 광고 리포트를 ${esc(list.map(maskEmail).join(", "))} 로 보내고 있습니다. 메일을 멈춰도 광고와 자동 운영은 그대로이고 리포트 화면도 매일 새 숫자로 바뀝니다. 다만 AI 가 쓰는 설명 글은 아침 메일을 받는 동안에만 새로 씁니다.</p>
-      <form method="post" action="${base}/mail" class="ads-setform"><input type="hidden" name="_csrf" value="${esc(ctx.csrf || "")}" />
+      ${on ? `<p class="ads-sub"><b>${esc(c.name)}</b> 광고 리포트를 ${esc(list.map(maskEmail).join(", "))} 로 ${c.enabled ? "보내고 있습니다" : "문의 알림을 보내고 있습니다"}. 메일을 멈춰도 광고와 자동 운영은 그대로이고 리포트 화면도 매일 새 숫자로 바뀝니다. 다만 AI 가 쓰는 설명 글은 아침 메일을 받는 동안에만 새로 씁니다.</p>
+      <form method="post" action="${self}" class="ads-setform"><input type="hidden" name="_csrf" value="${esc(ctx.csrf || "")}" />
         ${list.length > 1 ? `<div class="ads-setsec"><h2 class="ads-h3">어느 주소로 그만 받을까요?</h2>${list.map((e, i) => opt("who", "radio", `${i}:${maskEmail(e)}`, i === 0, esc(maskEmail(e)))).join("")}${opt("who", "radio", "all", false, "모두 그만 받기")}</div>` : ""}
         <div class="ads-setsec">${leads ? opt("leads", "checkbox", "1", true, "새 문의 알림 메일도 그만 받기", list.length > 1 ? "'모두 그만 받기'를 고르셨을 때만 적용됩니다." : "광고로 새 문의가 왔을 때 바로 알려 드리는 메일입니다.") : ""}
         ${list.length > 1 ? "" : opt("wrong", "checkbox", "1", false, "제 메일이 아니에요 (잘못 온 메일)", "저는 이 가게와 관계가 없습니다. 담당자가 주소를 바로잡을 때까지 어떤 메일도 보내지 않습니다.")}</div>
-        <div class="ads-actions"><button class="btn btn-primary">그만 받기</button><a class="btn btn-ghost" href="${base}">계속 받기</a></div></form>`
-      : `<p class="ads-sub">${A.mailStopOf(c) === "client" ? "마음이 바뀌시면 설정 화면에서 언제든 다시 받으실 수 있습니다." : "메일을 받으시려면 담당자에게 말씀해 주세요."}</p>
-        ${A.mailStopOf(c) === "wrong" ? "" : `<p><a class="btn btn-ghost" href="${base}/setup#mail">설정 화면으로</a></p>`}`}</section></div></div>`;
+        <div class="ads-actions"><button class="btn btn-primary">그만 받기</button>${keyed ? "" : `<a class="btn btn-ghost" href="${base}">계속 받기</a>`}</div></form>`
+      : `<p class="ads-sub">${A.mailStopOf(c) === "client" ? "마음이 바뀌시면 리포트의 설정 화면에서 언제든 다시 받으실 수 있습니다." : "메일을 받으시려면 담당자에게 말씀해 주세요."}</p>
+        ${keyed || A.mailStopOf(c) === "wrong" ? "" : `<p><a class="btn btn-ghost" href="${base}/setup#mail">설정 화면으로</a></p>`}`}</section></div></div>`;
   return html(layout({ title: "메일 그만 받기", body, product: PRODUCT, noIndex: true, head: CSS() + PRIVATE_HEAD, csrf: ctx.csrf }), 200, PRIVATE_HEADERS);
 }
 export async function adsMailStop(ctx) {
-  const c = await clientFromToken(ctx);
+  const { c, self } = await mailStopClient(ctx);
   if (!c) return notFoundResponse(ctx);
-  const to = `/ads/r/${c.token}/mail`, f = ctx.form;
+  const to = self, f = ctx.form;
   if (!sameOrigin(ctx)) return back(to, "다른 사이트에서 보낸 요청은 받지 않습니다.", true);
   const list = A.mailList(c), who = String(f.get("who") || "");
   if (!list.length || !(c.enabled || Number(c.lead_alert))) return back(to, "이미 메일을 보내지 않고 있습니다.");
@@ -681,16 +692,21 @@ export async function adsSetupSave(ctx) {
   await D.run(ctx.db, `UPDATE ads_clients SET margin=?, margin_confirmed=?, margin_unknown=?, goal=?, autopilot=?, autopilot_plus=?, autopilot_on_at=?, spend_guard=?, max_daily_cost=?${sealed ? ", naver_creds=?" : ""} WHERE customer_id=?`,
     ...[margin, confirmed, unknown ? 1 : 0, goal, autopilotV ? 1 : 0, plusV ? 1 : 0, onAt, guardPct, maxDaily, ...(sealed ? [sealed] : []), c.customer_id]);
   if (unknown) await A.ensureBaseline(ctx.db, c.customer_id);
-  let mailSet = false;
+  let mailSet = false, sent = {};
   if (mailTo) {
     await D.run(ctx.db, "UPDATE ads_clients SET email=?, enabled=1 WHERE customer_id=? AND TRIM(email)=''", mailTo, c.customer_id);
     mailSet = (await A.getClient(ctx.db, c.customer_id)).email === mailTo;
+    if (mailSet) {
+      sent = await A.sendMailConfirm(ctx.env, c, mailTo, await publicOrigin(ctx)).catch(() => ({ error: "send" }));
+      if (sent.error) await D.logAudit(ctx.db, { associationId: null, userId: null, actorName: "시스템", action: "광고확인메일실패", detail: `고객번호 ${c.customer_id} · ${maskEmail(mailTo)}` }).catch(() => {});
+    }
   } else if (f.get("mail_on") === "1" && A.mailStopOf(c) === "client" && A.mailList(c).length) {   // 스스로 끈 고객만 다시 켤 수 있음
     await D.run(ctx.db, "UPDATE ads_clients SET enabled=1, mail_stop='' WHERE customer_id=? AND enabled=0 AND mail_stop LIKE 'client:%'", c.customer_id);
     mailSet = true;
   }
   const mailShown = mailTo ? maskEmail(mailTo) : A.mailList(c).map(maskEmail).join(", ");
-  const mailNote = mailSet ? ` 아침 메일은 ${mailShown} 로 ${A.isManaged(c) ? "다음 아침 분석부터 보내 드립니다." : "담당자가 AI 관리를 켜면 보내 드립니다."}` : "";
+  const mailNote = mailSet ? ` 아침 메일은 ${mailShown} 로 ${A.isManaged(c) ? "다음 아침 분석부터 보내 드립니다." : "담당자가 AI 관리를 켜면 보내 드립니다."}${sent.sent ? " 방금 확인 메일을 보냈으니 왔는지 봐 주세요. 안 보이면 스팸함을 보시고, 거기도 없으면 담당자에게 말씀해 주세요."
+    : sent.error ? " 다만 방금 확인 메일을 보내지 못했습니다. 주소가 맞는지 담당자에게 확인해 주세요." : ""}` : "";
   await D.logAudit(ctx.db, { associationId: null, userId: op && ctx.user ? ctx.user.id : null,
     actorName: op ? `운영사(${(ctx.user && ctx.user.name) || ""}) · 고객 링크 화면` : "고객(링크)", action: "광고설정고객변경",
     detail: `고객번호 ${c.customer_id} · 마진 ${unknown ? "모름(이전 성과 기준)" : margin} · 목표 ${goal} · 운영 방식 ${op ? "(운영사 화면, 그대로)" : { report: "보고만", basic: "기본 자동", full: "전부 자동" }[level]} · 광고비 증가 한도 +${guardPct}%${maxDaily ? ` · 하루 상한 ${maxDaily}원` : ""}${sealed ? " · 네이버 키 저장" : ""}${mailSet ? ` · 아침 메일 켬(${mailShown})` : ""}` }).catch(() => {});
@@ -1150,8 +1166,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   try { runSum = JSON.parse((await D.getSetting(db, A.RUN_SUMMARY_KEY)) || "null"); } catch {}
   try { runReq = JSON.parse((await D.getSetting(db, A.RUN_REQ_KEY)) || "null"); } catch {}
   // 고객에게 줄 링크는 늘 공개 주소(ads.ur-team.com)로, 콘솔을 workers.dev 로 열어도 고객 링크가 내부 주소로 나가지 않게
-  let origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
-  if (/\.workers\.dev$/i.test((ctx.url && ctx.url.hostname) || "")) origin = (await D.getSetting(db, "ads_public_origin").catch(() => "")) || origin;
+  const origin = await publicOrigin(ctx);
   const on = clients.filter((c) => c.enabled);
   const wins = await winsP;
   // 문의 추적, 최근 14일 광고 방문 · 문의 수 (고객마다 한 번에)

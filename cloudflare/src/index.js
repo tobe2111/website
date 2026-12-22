@@ -150,6 +150,9 @@ export const GLOBAL = [
   ["POST", "/ads/r/:token/setup", adsPages.adsSetupSave],
   ["GET", "/ads/r/:token/mail", adsPages.adsMailStopPage],
   ["POST", "/ads/r/:token/mail", adsPages.adsMailStop],
+  // 확인 메일용: 리포트를 열 수 없는 '그만 받기' 전용 주소 (주소를 잘못 적어 남에게 갔을 때 리포트가 새지 않게)
+  ["GET", "/ads/mail/:key", adsPages.adsMailStopPage],
+  ["POST", "/ads/mail/:key", adsPages.adsMailStop],
   // 조치함, 고객(링크) · 운영사(로그인) 모두 같은 화면에서. 권한은 핸들러가 토큰 · 세션으로 본다
   ["POST", "/ads/r/:token/actions", adsPages.adsMarkAction],
   ["POST", "/ads/r/:token/margin", adsPages.adsClientMargin],
