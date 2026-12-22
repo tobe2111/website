@@ -82,6 +82,16 @@
    "url": "/3d-printing/clear-resin/"
   },
   {
+   "kw": "stl 파일",
+   "url": "/blog/2025-01-14-stl-file-format-basics/",
+   "vol": 1000
+  },
+  {
+   "kw": "step to stl",
+   "url": "/blog/2025-04-23-step-to-stl-conversion/",
+   "vol": 210
+  },
+  {
    "kw": "stl 뷰어",
    "url": "/3d-viewer/stl/",
    "vol": 590
