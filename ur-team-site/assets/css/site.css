@@ -2691,7 +2691,7 @@ a.prod:hover b { color: var(--accent); }
 .prose .ask-in span { display: block; margin-top: 2px; font-size: 15px; color: var(--muted); }
 .prose .ask-in p { margin: 0; display: flex; gap: 8px; flex-wrap: wrap; }
 .prose .ask-in a { text-decoration: none; }
-.prose .ask-in .btn--blue { color: #fff; }
+.prose .ask-in .btn--blue, .prose .ask-in .btn--blue .arr { color: #fff; }
 .prose .ask-in .btn--kakao { color: #191600; }
 .post__cta { scroll-margin-top: calc(var(--hd) + 16px); }
 .ask-bar { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 45; width: min(640px, calc(100% - 24px)); transform: translate(-50%, 0); display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 18px; background: var(--ink); color: #fff; border-radius: var(--r); box-shadow: 0 14px 34px -14px rgba(15, 18, 22, .55); transition: transform .35s var(--ease), opacity .35s; }

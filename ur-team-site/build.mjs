@@ -792,6 +792,46 @@ const POST_MODELS = {
   "2026-12-08-toy-model-idea-prototype-3d-printing": ["/3d-printing/models/toy/", "장난감 3D 모델 고르기"], "2025-05-05-3d-printed-educational-teaching-aids": ["/3d-printing/models/edu/", "교육 · 과학 3D 모델 고르기"],
   "2026-01-07-custom-trophy-plaque-3d-printing": ["/3d-printing/models/decor/sculpt/", "오브제 · 조각 3D 모델 고르기"], "2026-02-05-name-keychain-3d-maker": ["/3d-printing/models/toy/keychain/", "키링 3D 모델 고르기"],
 };
+// 검색으로 들어온 사람이 글을 다 읽지 않아도 도구를 바로 쓰게: 도구가 답인 글은 목차 위에 단추 상자를 둔다 (2026-12-22)
+const POST_TOP = {
+  "2025-04-03-stl-file-viewer-online": ["/3d-viewer/stl/", "STL 파일, 지금 바로 열어 보세요", "STL 뷰어 열기"],
+  "2026-12-20-how-to-open-step-file": ["/3d-viewer/step/", "STEP 파일, 지금 바로 열어 보세요", "STEP 뷰어 열기"],
+  "2025-04-23-step-to-stl-conversion": ["/3d-converter/step-to-stl/", "STEP 파일을 STL로 바로 바꿔 보세요", "STEP STL 변환하기"],
+  "2025-05-15-iges-file-open-convert": ["/3d-converter/iges-to-stl/", "IGES 파일을 열고 STL로 바로 바꿔 보세요", "IGES 파일 열기"],
+  "2026-12-20-3mf-to-stl-conversion": ["/3d-converter/3mf-to-stl/", "3MF 파일을 STL로 바로 바꿔 보세요", "3MF STL 변환하기"],
+  "2026-12-20-glb-obj-to-stl-conversion": ["/3d-converter/glb-to-stl/", "GLB · OBJ 파일을 STL로 바로 바꿔 보세요", "STL로 변환하기"],
+  "2025-09-03-stl-repair-online": ["/3d-tools/stl-repair/", "구멍 난 STL, 지금 바로 고쳐 보세요", "STL 자동 수리"],
+  "2025-12-24-mesh-errors-holes-normals-non-manifold": ["/3d-tools/stl-check/", "내 파일에 오류가 있는지 바로 확인해 보세요", "STL 오류 검사"],
+  "2025-08-21-3d-printing-tolerance-fit-clearance": ["/3d-tools/fit-tolerance/", "축과 구멍 지름을 바로 계산해 보세요", "공차 계산하기"],
+  "2026-02-05-name-keychain-3d-maker": ["/3d-tools/keychain-maker/", "이름만 넣으면 키링 모델이 바로 나옵니다", "키링 만들기"],
+  "2026-03-10-logo-text-3d-modeling": ["/3d-tools/logo-to-3d/", "로고 그림을 3D 모델로 바로 바꿔 보세요", "로고 3D로 만들기"],
+  "2026-05-07-polygon-count-file-size-3d-printing": ["/3d-tools/stl-reduce/", "무거운 STL, 지금 바로 줄여 보세요", "STL 용량 줄이기"],
+  "2026-05-22-3d-printing-split-large-parts": ["/3d-tools/stl-split/", "큰 모델을 바로 나눠 잘라 보세요", "모델 나눠 자르기"],
+  "2026-07-20-send-large-3d-files": ["/3d-converter/split-zip/", "큰 3D 파일을 바로 압축 · 분할해 보세요", "파일 압축 · 분할"],
+  "2026-02-27-3d-print-units-scale-mistakes": ["/3d-tools/stl-resize/", "모델 크기를 바로 확인하고 고쳐 보세요", "STL 크기 조절"],
+  "2025-11-19-photo-lithophane-maker": ["/3d-tools/lithophane/", "사진을 바로 리토판 모델로 바꿔 보세요", "리토판 만들기"],
+};
+const POST_TOP_EN = {
+  "2026-12-20-how-to-open-step-file": ["/en/3d-viewer/step/", "Open your STEP file now", "Open the STEP viewer"],
+  "2026-12-20-3mf-to-stl-conversion": ["/en/3d-converter/3mf-to-stl/", "Convert your 3MF file now", "Convert 3MF to STL"],
+  "2026-12-20-glb-to-stl-conversion": ["/en/3d-converter/glb-to-stl/", "Convert your GLB file now", "Convert GLB to STL"],
+  "2026-12-20-how-to-convert-iges-to-stl": ["/en/3d-converter/iges-to-stl/", "Convert your IGES file now", "Convert IGES to STL"],
+  "2026-12-20-how-to-convert-step-to-obj": ["/en/3d-converter/step-to-obj/", "Convert your STEP file now", "Convert STEP to OBJ"],
+  "2026-12-20-3d-printing-fit-tolerance": ["/en/3d-tools/fit-tolerance/", "Work out your clearance now", "Open the fit calculator"],
+  "2026-12-20-filament-weight-calculation": ["/en/3d-tools/filament-calculator/", "Convert filament grams and metres now", "Open the calculator"],
+  "2026-12-20-how-to-estimate-3d-print-time": ["/en/3d-tools/print-time/", "Estimate your print time now", "Open the time calculator"],
+  "2026-12-20-how-to-make-qr-code-keychain": ["/en/3d-tools/qr-keychain/", "Make your QR keychain now", "Make a QR keychain"],
+  "2026-12-20-how-to-repair-stl-file": ["/en/3d-tools/stl-repair/", "Repair your STL file now", "Repair an STL"],
+  "2026-12-20-how-to-split-large-stl": ["/en/3d-tools/stl-split/", "Cut your model into parts now", "Split an STL"],
+  "2026-12-20-how-to-turn-logo-into-3d-model": ["/en/3d-tools/logo-to-3d/", "Turn your logo into a 3D model now", "Logo to 3D"],
+  "2026-12-20-stl-file-compressor": ["/en/3d-converter/split-zip/", "Compress your STL file now", "Compress an STL"],
+};
+const postTop = (lang, slug) => {
+  const EN = lang === "en", t = (EN ? POST_TOP_EN : POST_TOP)[slug];
+  if (!t) return "";
+  return `<div class="prose"><aside class="ask-in" aria-label="${EN ? "Free tool" : "무료 도구"}"><div><b>${t[1]}</b><span>${EN ? "Free, no sign-up. Your file stays in your browser." : "무료 · 설치 · 가입 없음. 파일은 서버로 올라가지 않습니다."}</span></div>` +
+    `<p><a class="btn btn--blue" href="${t[0]}">${t[2]} <span class="arr">→</span></a></p></aside></div>`;
+};
 function postTools(lang, slug) {
   const EN = lang === "en", pm = !EN && POST_MODELS[slug];
   const tools = EN ? [["/en/3d-viewer/", "Free 3D viewer"], ["/en/3d-viewer/step/", "STEP viewer"], ["/en/3d-converter/step-to-stl/", "STEP to STL"], ["/en/3d-tools/print-weight/", "Print weight calculator"], ["/en/3d-tools/filament-calculator/", "Filament calculator"], ["/en/3d-converter/split-zip/", "STL compressor"]]
@@ -1004,7 +1044,7 @@ function renderPosts(lang) {
     const page = `<!-- ${JSON.stringify({ title: p.seoTitle || p.title, description: p.seoDesc || p.summary || excerpt(p.body), // seoTitle · seoDesc: 검색 결과용 짧은 제목 · 설명(없으면 본 제목 · 요약)
       nav: "blog", image: p.cover })} -->\n` +
       (lang === "ko" && SECTION(p.category) === "p3" ? tpl.replace("<!--@ cta -->", "<!--@ cta-p3 -->") : tpl).replace(/\{\{post(\w+)\}\}/g, (_, k) => ({ Title: esc(p.title), Date: p.date, DateDot: p.date.replace(/-/g, "."), Views: viewsTag(p, lang, true),
-        Category: hubOf(lang, p.category) ? `<a class="post__topic" href="${hubOf(lang, p.category).url}">${esc(p.category)}</a>` : esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: toc, Aside: (aside + askBar(p)).replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="${esc(p.coverAlt || p.title)}">` : "", Related: related(p) })[k] ?? "");
+        Category: hubOf(lang, p.category) ? `<a class="post__topic" href="${hubOf(lang, p.category).url}">${esc(p.category)}</a>` : esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: postTop(lang, p.slug) + toc, Aside: (aside + askBar(p)).replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="${esc(p.coverAlt || p.title)}">` : "", Related: related(p) })[k] ?? "");
     const path = `/blog/${p.slug}/`, url = LANGS[lang].prefix + path;
     return renderRaw(page, p.file, { path, url, out: url.replace(/^\//, "") + "index.html" }, lang, p);
   });
