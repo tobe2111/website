@@ -946,7 +946,8 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
     "</ol><p class=\"ads-small ads-muted\">매일 아침 8시에 새 숫자로 바뀝니다. 처음 1~2주는 숫자가 쌓이는 중이라 '확실도 낮음'이 많을 수 있습니다.</p>" +
     '<button type="button" class="btn btn-ghost btn-sm" data-guide-ok>알겠어요</button></section>' : "";
   if (REMARGIN && !data.operator) { var genAt = String(R.generatedAt || ""); waitForNew(function (t) { var m = /"generatedAt":"([^"]*)"/.exec(t); return !!m && m[1] !== genAt; }); }
-  var setupLink = data.base ? '<p class="ads-small"><a href="' + esc(data.base) + '/setup">⚙ 설정 (마진 · 목표 · 네이버 키 · 자동 운영)</a></p>' : "";
+  var setupLink = data.base ? '<p class="ads-small"><a href="' + esc(data.base) + '/setup">⚙ 설정 (마진 · 목표 · 네이버 키 · 자동 운영 · 아침 메일)</a>' +
+    (data.settings && data.settings.noMail && !data.operator ? '</p><p class="ads-small">아침 메일을 받을 주소가 아직 없습니다. <a class="btn btn-ghost btn-sm" href="' + esc(data.base) + '/setup#mail">받을 메일 적기</a>' : "") + "</p>" : "";
   app.innerHTML = demoBar + setupLink + alertBox + guide + tabs + panes.map(function (p, i) {
     return '<div class="ads-pane" role="tabpanel" id="pane-' + p[0] + '"' + (i === 0 ? "" : " hidden") + ">" + p[2]() + "</div>";
   }).join("") + leadListPanel() + weeklyPanel() + askPanel() + actionsPanel() + monthsPanel() + uploadPanel();

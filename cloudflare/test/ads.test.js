@@ -2109,6 +2109,31 @@ test("엔진 리허설용 읽기 전용 API: 고객 설정 읽기 · 자동 운�
   assert.equal((await api("POST", "/ads/api/gate-preview", { customerId: "nope", report: {} })).status, 404);
 });
 
+test("아침 메일: 고객이 설정에서 받을 메일을 직접 적으면 발송이 켜짐 · 이미 적힌 주소는 링크로 못 바꿈", async () => {
+  await A.syncClients(env.DB, [{ id: "84101", name: "메일고객" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET managed=1, email='', enabled=0 WHERE customer_id='84101'");
+  const url = `/ads/r/${await tokenOf("84101")}/setup`;
+  const save = async (body) => {
+    const page = await f(url), h = await page.text();
+    const r = await f(url, { method: "POST", headers: { origin: BASE, "content-type": "application/x-www-form-urlencoded", cookie: jarOf(page) },
+      body: new URLSearchParams({ _csrf: csrfIn(h) || "x", margin: "30", auto_level: "report", ...body }) });
+    return { h, msg: decodeURIComponent(r.headers.get("location") || "") };
+  };
+  let r = await save({ mail_to: "" });
+  assert.match(r.h, /name="mail_to"/); assert.doesNotMatch(r.msg, /아침 메일/);
+  assert.equal((await A.getClient(env.DB, "84101")).enabled, 0, "비워 두면 그대로");
+  for (const bad of ["없는메일", "a@b.kr,c@d.kr", "<x>@b.kr"]) assert.match((await save({ mail_to: bad })).msg, /주소를 다시 확인/);
+  assert.equal((await A.getClient(env.DB, "84101")).email, "");
+  r = await save({ mail_to: " Boss@Shop.kr " });
+  assert.match(r.msg, /아침 메일은 bo\*\*@shop\.kr 로 다음 아침 분석부터/);
+  let c = await A.getClient(env.DB, "84101"); assert.deepEqual([c.email, c.enabled], ["boss@shop.kr", 1]);
+  r = await save({ mail_to: "thief@x.kr" });
+  assert.match(r.h, /받는 중/); assert.doesNotMatch(r.h, /name="mail_to"|boss@shop\.kr/, "주소는 가려서만 보여 줌");
+  c = await A.getClient(env.DB, "84101"); assert.equal(c.email, "boss@shop.kr", "링크로는 못 바꿈");
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=0 WHERE customer_id='84101'");
+  await save({ mail_to: "thief@x.kr" });
+  c = await A.getClient(env.DB, "84101"); assert.deepEqual([c.email, c.enabled], ["boss@shop.kr", 0], "운영사가 끈 발송은 고객 링크로 못 켬");
+});
 test("고객이 직접 되돌리기: 자동 운영이 바꾼 것만 · 가장 최근 것만 · 광고비 한도 안에서 · 네이버 값이 실제로 돌아감", async () => {
   await A.syncClients(env.DB, [{ id: "84001", name: "되돌림고객" }, { id: "84002", name: "남의가게" }]);
   await D.run(env.DB, "UPDATE ads_clients SET managed=1, autopilot=1 WHERE customer_id IN ('84001','84002')");
