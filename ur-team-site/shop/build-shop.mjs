@@ -363,8 +363,7 @@ ${plateSec}
 ${faq(p, "adeuk")}
 ${reviewSec(p.sku)}
 <section class="axw axmore"><h2>${same.length ? `같은 ${esc(age(p))}의 표본` : "함께 보면 좋은 표본"}</h2><ul class="axts">${others.map(aCard).join("")}</ul></section>
-${csInfo()}
-<div class="axbar" data-axbar hidden><div><b>${esc(p.name.replace(/ \(140%\)$/, ""))}</b><span data-axbar-p></span></div><a class="axbtn" href="#buy">구매하기</a></div>`,
+${csInfo()}`,
     });
   }
 
@@ -446,8 +445,7 @@ ${dm ? `<section class="axw axsize oxsz"><h2 class="axr">손에 쥐면 이만해
 <dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div></section>
 ${faq(p, "ondeung")}
 ${reviewSec(p.sku)}
-<section class="axw axmore"><h2>${same.length ? `${esc(p.cat)} 무늬 더 보기` : `${esc(sn)} 더 보기`}</h2><ul class="oxgrid oxgrid--more">${more.map(oCard).join("")}</ul></section>
-<div class="axbar" data-axbar hidden><div><b>${esc(p.name)}</b><span data-axbar-p></span></div><a class="axbtn" href="#buy">구매하기</a></div>`,
+<section class="axw axmore"><h2>${same.length ? `${esc(p.cat)} 무늬 더 보기` : `${esc(sn)} 더 보기`}</h2><ul class="oxgrid oxgrid--more">${more.map(oCard).join("")}</ul></section>`,
     });
   }
 
@@ -648,7 +646,7 @@ ${APOL_B.map(([h, x]) => `<details class="cs__b"><summary>${h}</summary>${x}</de
 <div class="mto" data-enbox hidden><p id="en-t" data-en="A kit engraved with your name is made only for you. Once we start engraving, you can't cancel or return any part of that kit for a change of mind. Before engraving starts, you can cancel at any time for a full refund. If the lettering is wrong or the item is faulty, we will exchange or refund it.">${APOL.named}</p><label class="agree"><input type="checkbox" name="enAgree" data-v="2026-12-22" aria-describedby="en-t"><span data-en="[Required] I understand and agree that once engraving starts, I can't cancel or return any part of the engraved kit for a change of mind.">[필수] 이름을 새기기 시작한 뒤에는 마음이 바뀌어도 키트 전체를 취소하거나 반품할 수 없다는 것을 확인했고 동의해요.</span></label></div>
 <div data-mtobox="etc" hidden><label class="agree"><input type="checkbox" name="mtoAgree2"><span data-en="&lt;b&gt;Made to order.&lt;/b&gt; Once we start making your item (usually one day after payment), we can't accept cancellations or returns for a change of mind. Damaged or faulty items are always replaced or refunded. Import duties and taxes in your country, if any, are paid by you."><b>주문 제작 상품</b>이라 제작을 시작한 뒤(결제 뒤 보통 하루)에는 단순 변심에 의한 취소와 반품이 제한될 수 있다는 것을 확인했어요. 불량이나 파손은 언제나 교환, 환불돼요.</span></label></div>
 <label class="agree"><input type="checkbox" name="agree" required><span data-en="I have checked my order and agree to the &lt;a href=&quot;/shop/guide/&quot; target=&quot;_blank&quot;&gt;shipping and refund policy&lt;/a&gt; and to the use of my name, contact details and address to process this order.">주문 내용을 확인했고, <a href="/shop/guide/" target="_blank">배송 · 교환 · 환불 안내</a>와 주문 처리를 위한 개인정보(이름 · 연락처 · 주소) 수집 · 이용에 동의해요.</span></label>
-<button class="btn btn--main btn--big" data-pay>결제하기</button><p class="co__msg" role="status" aria-live="polite"></p><p class="muted" data-en="Payment is processed securely by Toss Payments. Your order is confirmed once payment is complete.">결제는 토스페이먼츠 결제창에서 진행돼요. 결제가 끝나기 전에는 주문이 확정되지 않아요.</p></form></div></section>`,
+<div class="paybar"><div class="paybar__in"><p class="co__msg" role="status" aria-live="polite"></p><p class="paybar__t"><small data-bartl>결제 금액</small><b data-bartot></b></p><div class="paybar__b"><button class="btn btn--main" data-pay>결제하기</button></div></div></div><p class="muted" data-en="Payment is processed securely by Toss Payments. Your order is confirmed once payment is complete.">결제는 토스페이먼츠 결제창에서 진행돼요. 결제가 끝나기 전에는 주문이 확정되지 않아요.</p></form></div></section>`,
   });
   page({ path: "/shop/order/", brand: "", noindex: true, title: "주문 조회 | 아득 · 온등", desc: "주문 번호와 휴대폰 뒷자리로 주문 진행 상황을 확인해요.",
     body: `<section class="wrap od"><div data-order></div><form class="od__form" data-lookup><h1>주문 조회</h1><p class="muted">결제 완료 문자에 적힌 주문 번호와 휴대폰 번호 뒷자리 4자리를 넣어 주세요.</p>
