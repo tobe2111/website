@@ -78,7 +78,8 @@ export async function naverCall(env, customerId, method, path, { query = "", bod
 
 // 네이버 오류를 사장님 · 운영사가 읽을 말로
 export function naverError(status, data) {
-  const said = data && (data.title || data.detail || data.message) ? String(data.title || data.detail || data.message).slice(0, 200) : "";
+  // 제목(title)은 분류일 뿐이고 진짜 이유는 detail 에 있음 (예: 'Invalid ad extension type' · '비즈채널이 연결될 수 없는 …')
+  const said = data ? [...new Set([data.title, data.detail, data.message].filter(Boolean).map((x) => String(x).trim()))].join(" · ").slice(0, 200) : "";
   const code = data && data.code ? ` (코드 ${String(data.code).slice(0, 20)})` : "";
   if (status === 401 || status === 403) return `네이버가 권한을 거절했습니다. 운영사 콘솔의 네이버 광고 API 열쇠와 이 광고주에 대한 관리 권한을 확인해 주세요.${code}`;
   if (status === 404) return `네이버에 그 항목이 없습니다. 이미 지워졌거나 번호가 바뀌었을 수 있습니다.${code}`;
@@ -138,17 +139,22 @@ export function rsaAssets(base, more) {
   const one = (linkType) => (t) => ({ linkType, assetType: "TEXT", assetData: { text: t } });
   return { assets: [...heads.map(one("HEADLINE")), ...descs.map(one("DESCRIPTION"))] };
 }
-export function createAdLike(env, cid, base, headline, description, opts = {}, others = []) {
+// 네이버에 보낼 내용 만들기만 (리허설이 실제 광고로 미리 만들어 봄, 보내지 않음)
+export function adLikeBody(base, headline, description, others = []) {
   if (String(base.type || "").toUpperCase() === "RSA_AD") {
     const r = rsaAssets(base, [{ headline, description }, ...others]);
-    if (r.error) return Promise.resolve({ ok: false, status: 0, error: r.error });
+    if (r.error) return { error: r.error };
     const { pc, mobile } = base.ad || {};
     const link = (d) => (d && d.final ? { final: d.final } : null);
-    return naverCall(env, cid, "POST", "/ncc/ads", { ...opts, body: { type: base.type, nccAdgroupId: base.nccAdgroupId,
-      ad: { ...(link(pc) ? { pc: link(pc) } : {}), ...(link(mobile) ? { mobile: link(mobile) } : {}) }, assets: r.assets } });
+    return { body: { type: base.type, nccAdgroupId: base.nccAdgroupId,
+      ad: { ...(link(pc) ? { pc: link(pc) } : {}), ...(link(mobile) ? { mobile: link(mobile) } : {}) }, assets: r.assets } };
   }
-  const ad = { ...(base.ad || {}), headline, description };
-  return naverCall(env, cid, "POST", "/ncc/ads", { ...opts, body: { type: base.type, nccAdgroupId: base.nccAdgroupId, ad } });
+  return { body: { type: base.type, nccAdgroupId: base.nccAdgroupId, ad: { ...(base.ad || {}), headline, description } } };
+}
+export function createAdLike(env, cid, base, headline, description, opts = {}, others = []) {
+  const b = adLikeBody(base, headline, description, others);
+  if (b.error) return Promise.resolve({ ok: false, status: 0, error: b.error });
+  return naverCall(env, cid, "POST", "/ncc/ads", { ...opts, body: b.body });
 }
 
 // 확장소재, 광고그룹에 붙은 것 읽기 · 홍보문구 새로 달기. 모양은 실제 계정의 응답에서 확인한 것

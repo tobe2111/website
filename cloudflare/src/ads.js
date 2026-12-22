@@ -17,7 +17,7 @@ import * as D from "./db.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
 import { newTrackKey, cleanDone, leadSummary, winsSummary, forgetOrgKeys } from "./adsTrack.js";
-import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, listRestrictedKeywords, deleteRestrictedKeywords, createKeyword, createAdLike, levelOf, sealCreds, openCreds, listExtensions, createPromotion,
+import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, listRestrictedKeywords, deleteRestrictedKeywords, createKeyword, createAdLike, adLikeBody, levelOf, sealCreds, openCreds, listExtensions, createPromotion,
   listChannels, createCampaign, createAdgroup, createKeywords, createTextAd, deleteCampaign } from "./naverAds.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
@@ -618,7 +618,8 @@ export async function handleApi({ env, db, url, request }) {
     const tasks = {};
     for (const t of AUTOPILOT_TASKS) tasks[t] = marginGate(c, v.report || null, t);
     const expand = c.autopilot ? await expandPreview(db, c).catch((e) => ({ error: String((e && e.name) || "오류") })) : null;
-    return jres({ autopilot: !!c.autopilot, tasks, expand, contractBreak: Object.values(tasks).includes(CONTRACT_BREAK) });
+    const copy = c.autopilot && v.adIds ? await copyPreview(env, db, c, v.adIds).catch((e) => ({ error: String((e && e.name) || "오류") })) : null;
+    return jres({ autopilot: !!c.autopilot, tasks, expand, copy, contractBreak: Object.values(tasks).includes(CONTRACT_BREAK) });
   }
   if (path === "/ads/api/managed-count") {
     // 아침 실행이 묶음 수를 정하려고, 'AI 관리' 고객 수만 (키 · 이름 없음)
@@ -1483,6 +1484,26 @@ export async function expandPreview(db, client, today = kstToday()) {
   const hide = (s) => String(s).replace(/[\d,.]+(원|%)/g, "○$1");
   return { candidates: cands.length, room, live: Number((live && live.n) || 0), fits, warm, stop: hide(stop),
     why: hide(Object.entries(why).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} ${n}개`).slice(0, 3).join(" / ")) };
+}
+// 리허설용: 새 문구를 지금 등록한다면 네이버에 보낼 내용이 제대로 만들어지는지, 실제 광고를 읽어 만들어만 봄 (보내지 않음 · 개수와 칸 이름만 돌려줌)
+export async function copyPreview(env, db, client, adIds, opts = {}) {
+  opts = await withCreds(env, client, opts);
+  const ids = (Array.isArray(adIds) ? adIds : []).map(String).filter((x) => x.startsWith("nad-")).slice(0, 3);
+  const out = { checked: 0, ok: 0, why: [], shape: "" };
+  for (const id of ids) {
+    const got = await getObject(env, client.customer_id, "ad", id, opts);
+    out.checked++;
+    if (!got.ok || !got.data) { out.why.push("광고를 읽지 못함"); continue; }
+    const b = adLikeBody(got.data, "확인용 새 제목", "네이버에 보내지 않는 확인용 설명 문구입니다 스무 글자");
+    const ad = (b.body && b.body.ad) || {};
+    const bad = b.error || (!b.body.nccAdgroupId ? "광고그룹 번호 없음" : !(ad.pc && ad.pc.final) && !(ad.mobile && ad.mobile.final) ? "연결 주소 없음" : "");
+    if (bad) out.why.push(bad); else out.ok++;
+    if (!out.shape) out.shape = `${String(got.data.type || "?").slice(0, 30)} · 연결 칸 ${Object.keys(ad).join("+") || "없음"} · 원래 광고 칸 ${Object.keys(got.data.ad || {}).join("+") || "없음"}`
+      + ((b.body && b.body.assets) ? ` · 제목 ${b.body.assets.filter((x) => x.linkType === "HEADLINE").length}개 · 설명 ${b.body.assets.filter((x) => x.linkType === "DESCRIPTION").length}개` : "")
+      + ((Array.isArray(got.data.assets) ? got.data.assets : []).some((x) => x && x.pin) ? " · 고정된 제목 있음" : "");
+  }
+  out.why = [...new Set(out.why)];
+  return out;
 }
 export async function spendGuard(db, client, report, { warm = false } = {}) {
   const days = Number(report && report.period && report.period.days) || 0;

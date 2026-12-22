@@ -230,3 +230,21 @@ test("새 문구: 반응형 광고(RSA_AD)는 기존 제목 · 설명에 새 것
   const many = N.rsaAssets({ assets: [...Array.from({ length: 15 }, (_, i) => as("HEADLINE", `h${i}`)), ...[1, 2, 3, 4].map((i) => as("DESCRIPTION", d1 + i))] }, [{ headline: "새", description: nd }]).assets;
   assert.equal(many.length, 19);
 });
+
+test("리허설: 새 문구로 보낼 내용을 실제 광고로 만들어만 봄 (네이버를 바꾸지 않음) · 거절 이유는 자세한 쪽까지", async () => {
+  const N = await import("../src/naverAds.js");
+  await A.syncClients(env.DB, [{ id: "7990", name: "cp" }]);
+  const c = await A.getClient(env.DB, "7990");
+  const as = (linkType, text) => ({ linkType, assetType: "TEXT", assetData: { text } });
+  const rsa = { nccAdId: "nad-1", nccAdgroupId: "grp-1", type: "RSA_AD", ad: { pc: { final: "https://x.kr" }, mobile: { final: "https://x.kr" } },
+    assets: [as("HEADLINE", "하나"), as("HEADLINE", "둘"), as("HEADLINE", "셋"), as("DESCRIPTION", "설명 문구는 스무 글자가 넘어야 하는 첫째 설명"), as("DESCRIPTION", "설명 문구는 스무 글자가 넘어야 하는 둘째 설명")] };
+  const store = { "nad-1": rsa, "nad-2": { ...rsa, nccAdId: "nad-2", ad: {} } }, methods = [];
+  const fetchImpl = async (u, init) => { methods.push(init.method); const o = store[new URL(String(u)).pathname.split("/").pop()];
+    return { ok: !!o, status: o ? 200 : 404, json: async () => o || {} }; };
+  const r = await A.copyPreview(envKeys, env.DB, c, ["nad-1", "nad-2", "nad-3", "grp-9"], { fetchImpl });
+  assert.equal(r.checked, 3); assert.equal(r.ok, 1);
+  assert.deepEqual(r.why, ["연결 주소 없음", "광고를 읽지 못함"]);
+  assert.match(r.shape, /RSA_AD · 연결 칸 pc\+mobile .*제목 4개/);
+  assert.ok(methods.every((m) => m === "GET"), methods.join());
+  assert.match(N.naverError(400, { title: "Invalid type", detail: "비즈채널이 연결될 수 없음", code: 4003 }), /Invalid type · 비즈채널이 연결될 수 없음.*코드 4003/);
+});
