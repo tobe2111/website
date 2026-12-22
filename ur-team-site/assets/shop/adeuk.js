@@ -86,6 +86,16 @@
   }
   function vszOn(v) { $$("[data-vsz]").forEach(function (x) { x.setAttribute("aria-pressed", x.getAttribute("data-vsz") === String(v) ? "true" : "false"); }); }
   $$("[data-sz]").forEach(function (b) { b.addEventListener("click", function () { setTimeout(paint, 0); var L = +b.getAttribute("data-len"); if (viewer && L) viewer.len(L); vszOn(b.getAttribute("data-sz")); }); });
+  // 제품 영상: 화면에 들어오면 받아서 재생, 벗어나면 멈춤. 손님이 멈추면 다시 켜기 전까지 그대로. 움직임 줄이기 · 데이터 절약이면 누를 때만 재생
+  $$("[data-axvid]").forEach(function (box) {
+    var v = $("video", box), b = $("[data-axvid-b]", box), hold = reduce || !!(navigator.connection && navigator.connection.saveData);
+    v.muted = true;
+    var lab = function () { b.textContent = v.paused ? "재생" : "멈춤"; b.setAttribute("aria-label", v.paused ? "영상 재생" : "영상 멈춤"); };
+    var play = function () { var q = v.play(); if (q && q.catch) q.catch(lab); };
+    v.addEventListener("play", lab); v.addEventListener("pause", lab); lab();
+    b.addEventListener("click", function () { hold = !v.paused; if (v.paused) play(); else v.pause(); });
+    if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { var on = es[es.length - 1].isIntersecting; if (!on) v.pause(); else if (!hold) play(); }, { threshold: .35 }).observe(box);
+  });
   // 뷰어 바로 위 크기 단추: 100% 와 140% 는 구매 상자와 함께 바뀐다
   $$("[data-vsz]").forEach(function (b) { b.addEventListener("click", function () {
     var v = b.getAttribute("data-vsz"); if (!viewer) return;
