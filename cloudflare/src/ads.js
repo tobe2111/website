@@ -162,6 +162,12 @@ export async function getReport(db, id) {
 }
 
 // 화면 · 자동 실행에 내보내는 모양 (옛 KV 대시보드와 같은 키 이름)
+// 아침 실행 · 리허설이 받아 가는 고객 설정 전부. 지켜보기를 일찍 끝낸 고객도 알려 줌 (메일이 '손해 줄이기만 하는 중'이라고 잘못 말하지 않게)
+async function clientsOut(db) {
+  const early = await warmEarlyIds(db), out = {};
+  for (const r of await listClients(db)) out[r.customer_id] = { ...clientOut(r), autopilotWarmEarly: early.includes(String(r.customer_id)) };
+  return out;
+}
 export function clientOut(r) {
   const o = {
     name: r.name, naverName: r.naver_name, loginId: r.login_id, email: r.email,
@@ -215,8 +221,7 @@ export async function syncClients(db, list) {
   }
   const addedIds = before.size ? rows.filter((r) => !before.has(r.id)).map((r) => r.id) : []; // 맨 처음 연동(전부 새것)은 빼고
   const added = rows.filter((r) => !before.has(r.id)).length;
-  const clients = {};
-  for (const r of await listClients(db)) clients[r.customer_id] = clientOut(r);
+  const clients = await clientsOut(db);
   return { added, addedIds, clients };
 }
 
@@ -599,8 +604,7 @@ export async function handleApi({ env, db, url, request }) {
   if (path === "/ads/api/configs") {
     // 엔진 리허설용: 고객 설정을 읽기만 (sync 처럼 고객을 등록하거나 '마지막 실행' 시각을 바꾸지 않음)
     if (m !== "GET") return jres({ error: "지원하지 않는 요청입니다." }, 405);
-    const clients = {};
-    for (const r of await listClients(db)) clients[r.customer_id] = clientOut(r);
+    const clients = await clientsOut(db);
     return jres({ clients });
   }
   if (path === "/ads/api/gate-preview") {
@@ -1442,10 +1446,11 @@ export function newKeywordDaily(report, itemId) {
   const days = Number(pk.costDays) > 0 ? Number(pk.costDays) : Number(report.period && report.period.days) || 1;
   return Math.max(newKeywordFloor(report), Number(pk.estDaily) || 0, (Number(pk.cost) || 0) / days);
 }
+async function warmEarlyIds(db) {
+  try { const v = JSON.parse((await D.getSetting(db, WARM_EARLY_KEY)) || "[]"); return Array.isArray(v) ? v.map(String) : []; } catch { return []; }
+}
 async function isWarm(db, client, report, today) {
-  let early = [];
-  try { early = JSON.parse((await D.getSetting(db, WARM_EARLY_KEY)) || "[]") || []; } catch {}
-  return !(Array.isArray(early) && early.includes(String(client.customer_id)))
+  return !(await warmEarlyIds(db)).includes(String(client.customer_id))
     && (!client.autopilot_on_at || dayNum(today) - dayNum(client.autopilot_on_at) < warmupDays(report));
 }
 // 지금 저장된 리포트로 새 키워드 등록을 돌리면 몇 개가 되겠나 (읽기만, 네이버를 부르지 않음).

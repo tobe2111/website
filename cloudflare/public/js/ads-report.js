@@ -241,7 +241,7 @@
         : kpi("광고로 생긴 매출", won(t.sales), "네이버 표시 ROAS " + pct((R.naverShown || t).roas), "", spSales) +
           kpi("광고로 실제 남은 돈", won(t.profit), "손해 중인 광고비 " + won(R.lossCost), n(t.profit) >= 0 ? "is-up" : "is-down", spProfit)) + "</div>" +
       (!NOMARGIN && !REMARGIN && !EFF && MARGIN_OK && !AUTOPILOT && BASE && !data.operator ? '<div class="ads-note-info">자동 운영이 꺼져 있어 아래 할 일을 직접 하셔야 합니다. ' +
-        '켜 두면 입찰가 조정 · 손해 키워드 끄기 · 제외 키워드를 광고비 증가 +15% 한도 안에서 매일 알아서 하고, 바뀐 것은 모두 기록 · 되돌릴 수 있습니다.' +
+        '켜 두면 입찰가 조정 · 손해 키워드 끄기 · 제외 키워드를 광고비 증가 +15% 한도 안에서 매일 알아서 하고, 바뀐 것은 모두 기록되며, 말씀하시면 담당자가 되돌립니다.' +
         '<form class="ads-margin-form" data-margin-form><input type="hidden" name="margin" value="' + esc(data.settings.margin) + '" /><input type="hidden" name="autopilot" value="1" />' +
         '<button class="btn btn-primary btn-sm" data-level="1">기본 자동 켜기</button><button class="btn btn-ghost btn-sm" data-level="full">전부 자동 켜기</button>' +
         '<span class="ads-small" data-margin-msg role="status"></span></form>' +
@@ -642,7 +642,7 @@
 A("rp-setup") + fold("세팅 점검 · 더 아낄 수 있는 곳", (R.setupPlan ? R.setupPlan.score + " / " + R.setupPlan.total + " 잘 됨" : "") + (arr(R.insights).length ? " · 제안 " + arr(R.insights).length + "개" : ""), setup + insights + budget + breakdown + draft) +
 A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + negN + "개" : "", arr(R.adCopy).length ? "문구 제안" : "", arr(cdg.low).length ? "덜 눌리는 키워드 " + arr(cdg.low).length + "개" : ""].filter(Boolean).join(" · "), neg + posKw + adTests + adCopy + extIdeas + ctrPanel + lowQ + sug) +
       fold("검증 · 학습 기록", "", expLine + btLine) +
-      '<p class="ads-muted ads-small ads-center">' + (AUTOPILOT ? "자동 운영이 켜져 있어 입찰가 · 끄기 · 제외 키워드 등은 정해진 한도 안에서 알아서 바뀝니다. 바뀐 것은 모두 조치 기록에 남고 되돌릴 수 있습니다."
+      '<p class="ads-muted ads-small ads-center">' + (AUTOPILOT ? "자동 운영이 켜져 있어 입찰가 · 끄기 · 제외 키워드 등은 정해진 한도 안에서 알아서 바뀝니다. 바뀐 것은 모두 조치 기록에 남고, 말씀하시면 담당자가 되돌립니다."
         : "자동 운영이 꺼져 있어 광고 설정은 자동으로 바뀌지 않습니다. 추천 조치는 담당자와 상의한 뒤 반영됩니다.") + (EFF ? "" : " · 실제 이익 = 전환매출 × 마진율 − 광고비") + "</p>";
   }
 
@@ -755,7 +755,7 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
         : "하루 광고비 " + won(b.cost) + " → " + won(af.cost) + (R && R.mode === "efficiency" ? "" : "<br>하루 이익 " + won(b.profit) + " → " + won(af.profit)) +
           "<br>" + (n(e.saved) >= 0 ? '<b class="ads-up">아낀 광고비 약 ' + won(e.saved) + "</b>" : '<b class="ads-down">광고비 ' + won(-n(e.saved)) + " 증가</b>") +
           (e.gone ? ' <span class="ads-muted">(최신 리포트에 없음, 꺼진 것으로 봄)</span>' : "") +
-          (a.suggestUndo ? '<br><b class="ads-down">역효과, 조치 뒤 이익이 줄었습니다. 되돌리기를 권합니다.</b>' : "");
+          (a.suggestUndo ? '<br><b class="ads-down">역효과, 조치 뒤 이익이 줄었습니다. 되돌리기를 권합니다.' + (APPLY ? "" : " 담당자에게 말씀해 주세요.") + '</b>' : "");
       return "<tr><td>" + esc(String(a.doneAt || "").slice(0, 10)) + '<span class="ads-sub2">' + (a.by === "auto" ? "자동 운영" : a.by === "operator" ? "담당자" : "사장님") + "</span></td>" +
         '<td class="ads-name">' + esc(a.itemName) + '<span class="ads-sub2">' + (a.platform === "coupang" ? "쿠팡" : "네이버") + " · " + esc(a.campaign) + "</span></td>" +
         "<td>" + esc(a.action) + (a.applied ? ' <span class="ads-tag is-new">네이버에 적용</span>' : "") +
@@ -814,7 +814,7 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
     post(BASE + "/margin", { margin: f.margin.value, unknown: unk ? "1" : "", autopilot: lv || (ap ? "1" : "") }).then(function (j) {
       btn.disabled = false;
       // 자동 운영을 지금 켰으면 '이제 무엇이 일어나나'를 읽을 시간을 준 뒤 새로 고침
-      var on = j && j.ok && j.turnedOn ? " 자동 운영도 켰습니다: 다음 아침 분석부터 정해 둔 한도 안에서 알아서 바꾸고, 바꾼 것은 아침 메일과 이 화면에 남아 버튼 하나로 되돌릴 수 있습니다." : "", wait = on ? 6000 : 1200;
+      var on = j && j.ok && j.autoNote ? " " + j.autoNote : "", wait = on ? 6000 : 1200;
       if (j && j.ok && j.unknown) { msg.textContent = "저장했습니다. 시작 전 성과를 기준선으로 다시 계산합니다 (5~15분, 다 되면 화면이 저절로 바뀝니다)." + on; setTimeout(function () { location.reload(); }, wait); }
       else if (j && j.ok && !j.confirmed) msg.textContent = "운영사로 저장했습니다, 고객 확인은 운영 콘솔의 '마진 확인함'으로 해 주세요.";
       else if (j && j.ok) { msg.textContent = "저장했습니다. 새 마진으로 다시 계산합니다 (5~15분, 다 되면 화면이 저절로 바뀝니다)." + on; setTimeout(function () { location.reload(); }, wait); }
@@ -941,7 +941,7 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
     '<ol class="ads-guide-list">' +
     '<li>바로 아래 <b>굵은 글씨 한 줄</b>이 오늘의 결론입니다. 광고비로 얼마를 벌었고, 할 일을 하면 한 달에 얼마가 더 남는지.</li>' +
     '<li><b>지금 할 일</b>은 효과가 큰 순서입니다. 위에서부터 하나씩 하시면 되고, 다 하지 않으셔도 됩니다.</li>' +
-    '<li>직접 하기 번거로우면 <b>자동 운영</b>을 켜세요. 정해 둔 광고비 한도 안에서만 움직이고, 바꾼 것은 모두 기록돼 되돌릴 수 있습니다.</li>' +
+    '<li>직접 하기 번거로우면 <b>자동 운영</b>을 켜세요. 정해 둔 광고비 한도 안에서만 움직이고, 바꾼 것은 모두 기록되고, 말씀하시면 담당자가 되돌립니다.</li>' +
     "</ol><p class=\"ads-small ads-muted\">매일 아침 8시에 새 숫자로 바뀝니다. 처음 1~2주는 숫자가 쌓이는 중이라 '확실도 낮음'이 많을 수 있습니다.</p>" +
     '<button type="button" class="btn btn-ghost btn-sm" data-guide-ok>알겠어요</button></section>' : "";
   if (REMARGIN && !data.operator) { var genAt = String(R.generatedAt || ""); waitForNew(function (t) { var m = /"generatedAt":"([^"]*)"/.exec(t); return !!m && m[1] !== genAt; }); }
