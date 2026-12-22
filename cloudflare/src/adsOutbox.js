@@ -1,4 +1,4 @@
-// 광고 고객에게 바로 가는 메일 (확인 메일 · 새 문의 알림).
+// 광고 메일 (고객: 확인 메일 · 새 문의 알림 · 구글/메타 주간 요약과 급한 신호, 운영자: 분석 멈춤 · 리포트 누락 · 열쇠 만료 경고).
 // 이 사이트에는 메일 발송 설정(RESEND)이 없고, 아침 메일은 GitHub 자동 실행이 회사 메일로 보낸다.
 // 그래서 설정이 있으면 바로 보내고, 없으면 '보낼 편지함'에 넣어 5분마다 도는 깨우기(adsKick)가
 // 메일 보내기 실행(revate naver-ads-mail.yml)을 시작하게 한다. 둘 다 안 되면 보냈다고 하지 않는다.
@@ -20,10 +20,18 @@ export async function sendAdsMail(env, db, { cid, kind, to, subject, html }, now
   return { queued: true };
 }
 
+// 보낼 길이 있으면 보내는 함수, 하나도 없으면 null. 편지함에 넣은 것도 '보냄'으로 쳐서 같은 메일을 또 만들지 않게 함
+export async function adsSender(env, db, cid, kind) {
+  const env2 = await withStoredKeys(env, db, db).catch(() => env);
+  if (!emailEnabled(env2) && !String(env2.GITHUB_ACTIONS_TOKEN || "").trim()) return null;
+  return async (m) => { const r = await sendAdsMail(env2, db, { cid, kind, ...m }); return { ...r, sent: !!(r && (r.sent || r.queued)) }; };
+}
+const KIND = { confirm: "확인 메일", lead: "새 문의 알림", ops: "운영자 경고", weekly: "주간 요약", alert: "급한 신호" };
+
 const drop = async (db, r, why) => {
   await D.run(db, "DELETE FROM ads_outbox WHERE id=?", r.id);
   await D.logAudit(db, { associationId: null, userId: null, actorName: "시스템", action: "광고메일실패",
-    detail: `고객번호 ${r.customer_id} · ${r.kind === "confirm" ? "확인 메일" : "새 문의 알림"} · ${why}` }).catch(() => {});
+    detail: `${r.customer_id ? `고객번호 ${r.customer_id} · ` : ""}${KIND[r.kind] || "메일"} · ${why}` }).catch(() => {});
 };
 const READY = "tries < ? AND (claimed_at='' OR claimed_at < ?)";
 

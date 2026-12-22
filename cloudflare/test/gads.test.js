@@ -387,6 +387,13 @@ test("고객사 주간 요약 메일: 월요일 10시 뒤 한 번 · 받을 이�
   assert.doesNotMatch(h, /—/);
   assert.equal((await G.sendWeeklyDigests(env, now + 3600000, send)).sent, 0);   // 같은 주 두 번 안 보냄
   assert.equal(mails.length, 1);
+  // 메일 설정이 없어도 실행 키가 있으면 보낼 편지함으로 (주간 요약 · 급한 신호), 같은 것을 두 번 넣지 않음
+  const envQ = { DB: env.DB, GITHUB_ACTIONS_TOKEN: "ghp_x" }, box = async () => (await env.DB.prepare("SELECT customer_id, kind, to_addr FROM ads_outbox").all()).results;
+  await setSetting(env.DB, `gads_weekly:${CID}`, "");
+  assert.equal((await G.sendWeeklyDigests({ DB: env.DB }, now)).skipped, "no-email");
+  assert.equal((await G.sendWeeklyDigests(envQ, now)).sent, 1); assert.equal((await G.sendWeeklyDigests(envQ, now)).sent, 0);
+  assert.deepEqual((await box()).map((b) => [b.kind, b.to_addr]), [["weekly", "boss@example.com"]]);
+  await env.DB.prepare("DELETE FROM ads_outbox").run();
 
   // 오래된 리포트(3일 넘음) · 연습용 데이터는 보내지 않는다
   await setSetting(env.DB, `gads_weekly:${CID}`, "");

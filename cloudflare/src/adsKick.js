@@ -10,7 +10,7 @@
 import * as D from "./db.js";
 import { esc } from "./util.js";
 import { withStoredKeys } from "./keys.js";
-import { outboxWaiting } from "./adsOutbox.js";
+import { adsSender, outboxWaiting } from "./adsOutbox.js";
 import { RUN_REQ_KEY, RUN_SUMMARY_KEY, SEND_LAST_KEY, WARM_EARLY_KEY } from "./ads.js";
 
 export const ADS_REPO = "tobe2111/revate";
@@ -75,12 +75,10 @@ export async function watchToken(env, now = Date.now(), send = null) {
   if (!msg) return { skipped: "ok" };
   const today = ymd(kst(now));
   if ((await D.getSetting(db, "ads_token_warn_day")) === today) return { skipped: "done" };
-  const { withStoredKeys } = await import("./keys.js");
-  const env2 = await withStoredKeys(env, db, db).catch(() => env);
-  const { emailEnabled, sendEmail, mailShell } = await import("./email.js");
-  const sender = send || ((m) => sendEmail(env2, m));
+  const { mailShell } = await import("./email.js");
+  const sender = send || await adsSender(env, db, "", "ops");
   await D.setSetting(db, "ads_token_warn_day", today);
-  if (!send && !emailEnabled(env2)) return { msg, mailed: 0 };
+  if (!sender) return { msg, mailed: 0 };
   const ops = (await D.all(db, "SELECT email FROM users WHERE role='SUPERADMIN' AND email != ''")).map((u) => u.email).slice(0, 3);
   let mailed = 0;
   for (const to of ops) {
@@ -264,10 +262,9 @@ export async function watchReports(env, now = Date.now(), send = null) {
       : "오늘 아침 자동 실행이 한 번도 오지 않았습니다. GitHub 실행이 시작되지 않았을 수 있습니다 (열쇠 칸의 GitHub 실행 키 만료 · GitHub 장애)." };
   await D.setSetting(db, MISSING_KEY, JSON.stringify(out));
   if (!missing.length) return out;
-  const { emailEnabled, sendEmail, mailShell } = await import("./email.js");
-  const env2 = await withStoredKeys(env, db, db).catch(() => env);
-  const sender = send || ((m) => sendEmail(env2, m));
-  if (!send && !emailEnabled(env2)) return { ...out, mailed: 0 };
+  const { mailShell } = await import("./email.js");
+  const sender = send || await adsSender(env, db, "", "ops");
+  if (!sender) return { ...out, mailed: 0 };
   const ops = (await D.all(db, "SELECT email FROM users WHERE role='SUPERADMIN' AND email != ''")).map((u) => u.email).slice(0, 3);
   const esc = (x) => String(x || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
   let mailed = 0;

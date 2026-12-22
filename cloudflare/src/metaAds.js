@@ -296,11 +296,9 @@ export async function watchMeta(env, now = Date.now(), send = null, opts = {}) {
   }
   await D.setSetting(db, META_WATCH_KEY, JSON.stringify(out));
   if (!out.problems.length) return out;
-  const { emailEnabled, sendEmail, mailShell } = await import("./email.js");
-  const { withStoredKeys } = await import("./keys.js");
-  const env3 = await withStoredKeys(env, db, db).catch(() => env);
-  if (!send && !emailEnabled(env3)) return { ...out, mailed: 0 };
-  const sender = send || ((m) => sendEmail(env3, m));
+  const { mailShell } = await import("./email.js"), { adsSender } = await import("./adsOutbox.js");
+  const sender = send || await adsSender(env, db, "", "ops");
+  if (!sender) return { ...out, mailed: 0 };
   const ops = (await D.all(db, "SELECT email FROM users WHERE role='SUPERADMIN' AND email != ''")).map((u) => u.email).slice(0, 3);
   const e = (x) => String(x || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
   let mailed = 0;
@@ -355,11 +353,8 @@ export async function sendWeeklyDigests(env, now = Date.now(), send = null) {
   const week = t.toISOString().slice(0, 10);
   const accounts = (await listAccounts(db)).filter((a) => a.managed && emailOk(a.report_email));
   if (!accounts.length) return { sent: 0 };
-  const { emailEnabled, sendEmail } = await import("./email.js");
-  const { withStoredKeys } = await import("./keys.js");
-  const env2 = await withStoredKeys(env, db, db).catch(() => env);
-  if (!send && !emailEnabled(env2)) return { skipped: "no-email" };
-  const sender = send || ((m) => sendEmail(env2, m));
+  const { adsSender } = await import("./adsOutbox.js");
+  if (!send && !(await adsSender(env, db, "", "weekly"))) return { skipped: "no-email" };
   let sent = 0;
   for (const a of accounts.slice(0, 50)) {
     if ((await D.getSetting(db, weeklyKey(a.account_id))) === week) continue;
@@ -367,6 +362,7 @@ export async function sendWeeklyDigests(env, now = Date.now(), send = null) {
     const gen = Date.parse((report && report.generatedAt) || "");
     if (!report || (report.account && report.account.demo) || !Number.isFinite(gen) || now - gen > 3 * DAY) continue;
     const m = await weeklyMail(db, a, report, now);
+    const sender = send || await adsSender(env, db, `메타 ${a.account_id}`, "weekly");
     const r = await sender({ to: a.report_email, ...m }).catch(() => null);
     if (r && r.sent) { sent++; await D.setSetting(db, weeklyKey(a.account_id), week); }
   }
@@ -395,11 +391,8 @@ export async function sendAlertMail(env, db, account, report, send = null) {
   if ((await D.getSetting(db, alertKey(account.account_id))) === sig) return false;
   let sender = send;
   if (!sender) {
-    const { emailEnabled, sendEmail } = await import("./email.js");
-    const { withStoredKeys } = await import("./keys.js");
-    const env2 = await withStoredKeys(env, db, db).catch(() => env);
-    if (!emailEnabled(env2)) return false;
-    sender = (m) => sendEmail(env2, m);
+    sender = await (await import("./adsOutbox.js")).adsSender(env, db, `메타 ${account.account_id}`, "alert");
+    if (!sender) return false;
   }
   const r = await sender({ to: account.report_email, ...(await alertMail(account, report)) }).catch(() => null);
   if (!(r && r.sent)) return false;
