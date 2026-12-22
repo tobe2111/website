@@ -30,6 +30,29 @@
   <div class="wrap">
     <h2 class="h2">How many metres are in 1 kg?</h2>
     <p class="lead">A 1 kg spool of 1.75 mm PLA holds about 335 m. Length = weight ÷ density ÷ cross-section (π × radius²). ABS is lighter, so 1 kg is longer (about 400 m); 2.85 mm filament is much shorter (about 126 m of PLA).</p>
+    <h3 class="tl__h3">Filament length and weight by material</h3>
+    <div class="tl__fmt"><table><thead><tr><th scope="col">Material</th><th scope="col">1 kg, 1.75 mm</th><th scope="col">1 m, 1.75 mm</th><th scope="col">1 kg, 2.85 mm</th><th scope="col">Density</th></tr></thead><tbody>
+<tr><th scope="row">PLA</th><td>335 m</td><td>2.98 g</td><td>126 m</td><td>1.24 g/cm³</td></tr>
+<tr><th scope="row">PETG</th><td>327 m</td><td>3.05 g</td><td>123 m</td><td>1.27 g/cm³</td></tr>
+<tr><th scope="row">ABS</th><td>400 m</td><td>2.50 g</td><td>151 m</td><td>1.04 g/cm³</td></tr>
+<tr><th scope="row">ASA</th><td>389 m</td><td>2.57 g</td><td>146 m</td><td>1.07 g/cm³</td></tr>
+<tr><th scope="row">TPU</th><td>344 m</td><td>2.91 g</td><td>130 m</td><td>1.21 g/cm³</td></tr>
+<tr><th scope="row">PC</th><td>346 m</td><td>2.89 g</td><td>131 m</td><td>1.20 g/cm³</td></tr>
+<tr><th scope="row">Nylon (PA)</th><td>365 m</td><td>2.74 g</td><td>138 m</td><td>1.14 g/cm³</td></tr>
+</tbody></table></div>
+    <h3 class="tl__h3">Grams to metres chart (1.75 mm)</h3>
+    <div class="tl__fmt"><table><thead><tr><th scope="col">Weight</th><th scope="col">PLA</th><th scope="col">PETG</th><th scope="col">ABS</th><th scope="col">TPU</th></tr></thead><tbody>
+<tr><th scope="row">10 g</th><td>3 m</td><td>3 m</td><td>4 m</td><td>3 m</td></tr>
+<tr><th scope="row">50 g</th><td>17 m</td><td>16 m</td><td>20 m</td><td>17 m</td></tr>
+<tr><th scope="row">100 g</th><td>34 m</td><td>33 m</td><td>40 m</td><td>34 m</td></tr>
+<tr><th scope="row">250 g</th><td>84 m</td><td>82 m</td><td>100 m</td><td>86 m</td></tr>
+<tr><th scope="row">500 g</th><td>168 m</td><td>164 m</td><td>200 m</td><td>172 m</td></tr>
+<tr><th scope="row">750 g</th><td>251 m</td><td>246 m</td><td>300 m</td><td>258 m</td></tr>
+<tr><th scope="row">1,000 g</th><td>335 m</td><td>327 m</td><td>400 m</td><td>344 m</td></tr>
+</tbody></table></div>
+    <p class="tl__small">Calculated from typical densities. Filled filaments (carbon fibre, wood, metal) have a different density, so check the value printed by the maker.</p>
+    <h3 class="tl__h3">How to find the filament left on a spool</h3>
+    <ol class="tl__steps"><li>Weigh the whole spool on a kitchen scale.</li><li>Subtract the weight of the empty spool. Plastic spools are usually 200–280 g, cardboard 130–180 g.</li><li>Choose “Filament left on a spool” above and enter both numbers to get the remaining weight and length.</li></ol>
   </div>
 </section>
 <section class="sec sec--soft" id="faq">
@@ -37,9 +60,9 @@
     <div class="head"><h2 class="h2">FAQ</h2></div>
     <div class="acc">
       <details open><summary><span class="l">Q1</span>How do I measure what is left on a spool?</summary><div class="acc__body"><p>Weigh the spool, subtract the empty spool weight (plastic spools are usually 200–280 g, cardboard 130–180 g), and choose “Filament left on a spool”.</p></div></details>
-      <details><summary><span class="l">Q2</span>Are my files uploaded?</summary><div class="acc__body"><p>No. Everything runs inside your browser and your files are not sent anywhere. Only when you ask for a print quote is the model attached to your message.</p></div></details>
+      <details><summary><span class="l">Q2</span>How many grams does 1 metre of filament weigh?</summary><div class="acc__body"><p>One metre of 1.75 mm PLA weighs about 2.98 g, PETG about 3.05 g and ABS about 2.50 g. For 2.85 mm PLA it is about 7.9 g.</p></div></details>
       <details><summary><span class="l">Q3</span>Is it free?</summary><div class="acc__body"><p>It is free and unlimited, with no sign-up or payment. File size is limited only by your computer's memory.</p></div></details>
-      <details><summary><span class="l">Q4</span>What if a file has several parts?</summary><div class="acc__body"><p>Parts in 3MF, OBJ (o/g), glTF nodes and multi-solid ASCII STL are listed separately with their own colors. Hide parts, download them together or one file per part. Loose pieces inside a single STL can be split too.</p></div></details>
+      <details><summary><span class="l">Q4</span>Is there enough filament left for my print?</summary><div class="acc__body"><p>Compare the remaining weight with the weight your slicer shows for the print, supports included. If the two are close, use a fuller spool: the empty spool weight varies by maker, so the result can be off by some tens of grams.</p></div></details>
       <details><summary><span class="l">Q5</span>Can you print it for me?</summary><div class="acc__body"><p>Yes. UrTeam runs 62 FDM and SLA printers in Korea. We review your file, send feedback on problems, and print the corrected model. Upload a file to see prices by material.</p></div></details>
       <details><summary><span class="l">Q6</span>How many prints can I get from 1 kg of PLA?</summary><div class="acc__body"><p>It depends on the model. If you have the 3D file, put it in the 3D print weight calculator to get the weight of one print, then divide 1,000 g by that weight.</p></div></details>
       <details><summary><span class="l">Q7</span>What is the difference between 1.75 mm and 2.85 mm filament?</summary><div class="acc__body"><p>It is the filament diameter. Most printers (Bambu Lab, Creality, Prusa and others) use 1.75 mm; some, such as Ultimaker, use 2.85 mm. Use only the diameter your printer takes.</p></div></details>
