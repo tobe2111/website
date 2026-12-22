@@ -47,6 +47,13 @@
     if (im && cur) { var ns = cur.getAttribute("data-src"); if (im.getAttribute("src") !== ns) { im.classList.add("is-swap"); var pre = new Image(); pre.onload = pre.onerror = function () { im.src = ns; im.classList.remove("is-swap"); }; pre.src = ns; } }
     if (note) note.hidden = !(pv && cur && cur.hasAttribute("data-cbase"));
     if (c.photo && im) im.src = c.photo;
+    // 휴대폰: 큰 사진이 화면 위로 지나가 있으므로, 색 고르는 칸 바로 위에도 그 색을 입힌 사진을 보여 준다
+    var pb = $(".gal__thumbs [data-cbase]");
+    if (pb) {
+      var pi = $(".axsw__pv", sw);
+      if (!pi) { pi = d.createElement("img"); pi.className = "axsw__pv"; pi.width = 640; pi.height = 427; pi.loading = "lazy"; sw.insertBefore(pi, $(".axsw__l", sw)); }
+      pi.src = pb.getAttribute("data-cbase") + (pv ? "-c-" + c.k : "") + "-640.webp"; pi.alt = c.n + " 색상 미리보기 이미지";
+    }
     if (viewer) viewer.color(c.k, c.hex);
     bar();
   }

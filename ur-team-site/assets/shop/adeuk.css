@@ -516,3 +516,6 @@
 .axvid__b:hover { background: rgba(0, 0, 0, .85); }
 .axvid h2 { font-size: clamp(32px, 4.6vw, 48px); }
 @media (max-width: 760px) { .axvid { padding-top: 72px; } .axvid__in { grid-template-columns: minmax(0, 1fr); gap: 20px; } .axvid__t { order: -1; } .axvid__box { width: min(100%, 340px); margin-inline: auto; } }
+/* 색 고르는 칸의 색상 미리보기 사진 (휴대폰만: PC 는 큰 사진이 옆에 따라다닌다) */
+.axsw__pv { display: none; }
+@media (max-width: 900px) { .axsw__pv { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; margin: 12px 0 18px; background: #0b0b0c; } }
