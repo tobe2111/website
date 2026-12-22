@@ -1,8 +1,8 @@
-<!-- {"title": "STL Viewer Online · open STL files free (no install)", "name": "STL viewer", "description": "Free online STL viewer: open STL files in your browser, no install or sign-up. Check size, volume, print weight and holes, and convert to STL or 3MF. Nothing is uploaded.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["stl viewer", "stl viewer online", "open stl file", "stl file viewer", "free stl viewer"]} -->
+<!-- {"title": "STL Viewer Online · open STL files free (no install)", "name": "STL viewer", "description": "Free online STL viewer: open STL files in your browser, no install. Measure distances and hole diameters, cut sections and check for holes. Nothing is uploaded.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["stl viewer", "stl viewer online", "open stl file", "stl file viewer", "free stl viewer"]} -->
 <section class="tl-top">
   <div class="wrap">
     <h1 class="h1">STL viewer online · open STL files</h1>
-    <p class="lead">Open STL files in your browser, with their size in mm, volume, estimated print weight and a check for open edges (holes). Nothing is uploaded.</p>
+    <p class="lead">Open STL files in your browser, with their size in mm, volume, estimated print weight and a check for open edges (holes). Measure distances and hole diameters, or cut a section. Nothing is uploaded.</p>
   </div>
 </section>
 <section class="tl" data-p3tool data-preset="stl">
@@ -81,6 +81,13 @@
     <h3 class="tl__h3">Common problems when opening</h3>
     <ul class="tl__notes"><li>Wrong size: STL has no unit, so models made in inches or meters look too small or too big. Change Original unit.</li><li>Open edges: gaps between faces can ruin a print. Check the count in the model info.</li><li>File too big: if it will not fit in an email, convert to 3MF or use ZIP and split.</li><li>No color: STL holds shape only, so a plain gray model is normal.</li></ul>
     <p class="tl__small">For other formats, see <a href="/en/3d-viewer/#all">viewers by file type</a>.</p>
+  </div>
+</section>
+<section class="sec" id="measure">
+  <div class="wrap">
+    <h2 class="h2">Measure and section an STL file online</h2>
+    <dl class="spec" style="margin-top:20px"><div><dt>Distance</dt><dd>Click two points to get the straight distance and the X, Y and Z lengths in mm</dd></div><div><dt>Hole diameter</dt><dd>Click three points spread around the edge of a hole to get its diameter and radius</dd></div><div><dt>Section view</dt><dd>Cut the model along X, Y or Z to see wall thickness and hollow areas. Move the cut with the slider</dd></div><div><dt>Clicking accurately</dt><dd>Clicks near a corner or hole edge snap to the nearest vertex. Zoom in with the + button for small details</dd></div></dl>
+    <p class="note" style="margin-top:16px">This measures the shape stored in the file. A printed part differs slightly depending on material and printer, so leave clearance between parts that fit together.</p>
   </div>
 </section>
 <section class="sec sec--soft" id="faq">

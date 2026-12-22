@@ -965,14 +965,14 @@
     prog = gl.createProgram();
     // uM: 0 = 부품 한 색, 1 = 꼭짓점마다 색, 2 = 겉면 그림, 3 = 둘 다. uDim: 다른 부품을 가리킬 때 흐리게
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, `#version 300 es
-      in vec3 aP; in vec3 aC; in vec2 aT; uniform vec3 uC; uniform float uS, uYaw, uPitch, uAsp; out vec3 vP; out vec3 vC; out vec2 vT;
+      in vec3 aP; in vec3 aC; in vec2 aT; uniform vec3 uC; uniform float uS, uYaw, uPitch, uAsp; out vec3 vP; out vec3 vO; out vec3 vC; out vec2 vT;
       void main(){ vec3 p=(aP-uC)*uS; p=vec3(p.x,p.z,-p.y); float c=cos(uYaw),s=sin(uYaw); p=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x); c=cos(uPitch); s=sin(uPitch); p=vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);
-        p.z-=3.0; vP=p; vC=aC; vT=aT; gl_Position=vec4(p.x*2.4/max(uAsp,1.),p.y*2.4*min(uAsp,1.),(p.z*10.5+10.)/-9.5,-p.z); }`));
+        p.z-=3.0; vP=p; vO=aP; vC=aC; vT=aT; gl_Position=vec4(p.x*2.4/max(uAsp,1.),p.y*2.4*min(uAsp,1.),(p.z*10.5+10.)/-9.5,-p.z); }`));
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
-      precision highp float; in vec3 vP; in vec3 vC; in vec2 vT; uniform vec3 uCol; uniform float uA, uDim; uniform int uM; uniform sampler2D uTex; out vec4 o;
-      void main(){ vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.z<0.) n=-n; vec3 L=normalize(vec3(.4,.7,.6));
+      precision highp float; in vec3 vP; in vec3 vO; in vec3 vC; in vec2 vT; uniform vec4 uCut; uniform vec3 uCol; uniform float uA, uDim; uniform int uM; uniform sampler2D uTex; out vec4 o;
+      void main(){ vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(uCut.xyz,vO)>uCut.w) discard; if(n.z<0.) n=-n; vec3 L=normalize(vec3(.4,.7,.6));
         float k=.32+.62*max(dot(n,L),0.)+.14*max(dot(n,normalize(vec3(-.7,.1,.5))),0.); float sp=pow(max(dot(n,normalize(L+vec3(0,0,1))),0.),40.);
-        vec3 b=uCol; if((uM&1)!=0) b*=vC; if((uM&2)!=0) b*=texture(uTex,vT).rgb; b=mix(b,b*.25+.6,uDim);
+        vec3 b=uCol; if((uM&1)!=0) b*=vC; if((uM&2)!=0) b*=texture(uTex,vT).rgb; b=mix(b,b*.25+.6,uDim); if(dot(uCut.xyz,uCut.xyz)>0.&&!gl_FrontFacing) b=mix(b,vec3(.96,.62,.38),.65);
         o=vec4(b*k+sp*.25,uA); }`));
     gl.linkProgram(prog);
   }
@@ -1008,8 +1008,11 @@
     });
     for (const [img, t] of glTex) if (!used.has(img)) { gl.deleteTexture(t); glTex.delete(img); } // 더 이상 안 쓰는 그림은 지운다
     gl.bindVertexArray(null);
-    zoom = 1; kick();
+    zoom = 1; ms.pts = []; ms.cut = 1; if (ms.sync) ms.sync(); kick();
   }
+  // 치수 재기 · 단면 보기 (뷰어 · 변환 페이지에서만 단추가 나온다). pts = 고른 점(모델 좌표 mm), cut = 1 이면 자르지 않음
+  const ms = { mode: "", pts: [], ax: 0, sg: 1, cut: 1, sync: null, over: null };
+  const cutPlane = () => { if (ms.cut >= 1 || !info) return [0, 0, 0, 1]; const v = [0, 0, 0, ms.sg * (info.mn[ms.ax] + info.size[ms.ax] * ms.cut)]; v[ms.ax] = ms.sg; return v; };
   function draw() {
     raf = 0; if (!gl || !info) return;
     const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
@@ -1017,7 +1020,7 @@
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
     gl.useProgram(prog);
     gl.uniform3fv(U("uC"), info.mn.map((v, k) => v + info.size[k] / 2)); gl.uniform1f(U("uS"), 2 / Math.max(1e-6, Math.hypot(...info.size)) * zoom);
-    gl.uniform1f(U("uYaw"), yaw); gl.uniform1f(U("uPitch"), pitch); gl.uniform1f(U("uAsp"), w / h); gl.uniform1i(U("uTex"), 0);
+    gl.uniform1f(U("uYaw"), yaw); gl.uniform1f(U("uPitch"), pitch); gl.uniform1f(U("uAsp"), w / h); gl.uniform1i(U("uTex"), 0); gl.uniform4fv(U("uCut"), cutPlane());
     const one = (i) => {
       const { c, a } = colOf(i), f = fx[i], p = parts[i]; gl.uniform1f(U("uDim"), hi < 0 || hi === i ? 0 : 1); gl.uniform1f(U("uA"), a);
       if (f) { // 파일 색 · 그림 (사람이 색을 고르면 그 한 색으로)
@@ -1031,6 +1034,7 @@
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     parts.forEach((p, i) => { if (p.on && colOf(i).a < 1) one(i); });
     gl.depthMask(true); gl.disable(gl.BLEND);
+    if (ms.over) ms.over();
   }
   const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
   cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
@@ -1038,6 +1042,83 @@
   const up = () => { drag = null; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
   cv.addEventListener("wheel", (e) => { if (!info) return; e.preventDefault(); zoom = Math.max(0.3, Math.min(6, zoom * Math.exp(-e.deltaY * 0.0012))); kick(); }, { passive: false });
   addEventListener("resize", kick);
+  // 화면 좌표 ↔ 모델 좌표는 위 꼭짓점 셰이더와 똑같이 계산한다 (셰이더를 고치면 여기도 같이)
+  const camK = () => ({ c: info.mn.map((v, k) => v + info.size[k] / 2), s: 2 / Math.max(1e-6, Math.hypot(...info.size)) * zoom, cy: Math.cos(yaw), sy: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch), w: cv.clientWidth, h: cv.clientHeight, asp: cv.clientWidth / Math.max(1, cv.clientHeight) });
+  const toScreen = (K, x, y, z) => {
+    const a = (x - K.c[0]) * K.s, b = (z - K.c[2]) * K.s, e = -(y - K.c[1]) * K.s, X = K.cy * a + K.sy * e, Z1 = K.cy * e - K.sy * a, Y = K.cp * b - K.sp * Z1, D = 3 - (K.sp * b + K.cp * Z1);
+    return [(X * 2.4 / Math.max(K.asp, 1) / D + 1) * K.w / 2, (1 - Y * 2.4 * Math.min(K.asp, 1) / D) * K.h / 2, D];
+  };
+  function pickAt(px, py) { // 누른 자리의 겉면 점. 가까이에 꼭짓점이 있으면 그 꼭짓점에 붙인다 (모서리 · 구멍 가장자리를 정확히 재려고)
+    const K = camK(), P = cutPlane(), kept = (x, y, z) => P[0] * x + P[1] * y + P[2] * z <= P[3] + 1e-6;
+    const inv = (X, Y, Z) => { const b = K.cp * Y + K.sp * Z, Z1 = K.cp * Z - K.sp * Y, a = K.cy * X - K.sy * Z1, e = K.sy * X + K.cy * Z1; return [a / K.s, -e / K.s, b / K.s]; };
+    const q = inv(0, 0, 3), o = q.map((v, k) => v + K.c[k]), dir = inv((px / K.w * 2 - 1) * Math.max(K.asp, 1) / 2.4, (1 - py / K.h * 2) / 2.4 / Math.min(K.asp, 1), -1);
+    let best = Infinity;
+    for (const p of parts) if (p.on) {
+      const V = p.pos, I = p.idx;
+      for (let i = 0; i < I.length; i += 3) {
+        const A = I[i] * 3, B = I[i + 1] * 3, C = I[i + 2] * 3, ax = V[A], ay = V[A + 1], az = V[A + 2], e1 = V[B] - ax, e2 = V[B + 1] - ay, e3 = V[B + 2] - az, f1 = V[C] - ax, f2 = V[C + 1] - ay, f3 = V[C + 2] - az;
+        const h1 = dir[1] * f3 - dir[2] * f2, h2 = dir[2] * f1 - dir[0] * f3, h3 = dir[0] * f2 - dir[1] * f1, det = e1 * h1 + e2 * h2 + e3 * h3; if (!det) continue;
+        const s1 = o[0] - ax, s2 = o[1] - ay, s3 = o[2] - az, u = (s1 * h1 + s2 * h2 + s3 * h3) / det; if (u < 0 || u > 1) continue;
+        const q1 = s2 * e3 - s3 * e2, q2 = s3 * e1 - s1 * e3, q3 = s1 * e2 - s2 * e1, v = (dir[0] * q1 + dir[1] * q2 + dir[2] * q3) / det; if (v < 0 || u + v > 1) continue;
+        const t = (f1 * q1 + f2 * q2 + f3 * q3) / det; if (t > 1e-6 && t < best && kept(o[0] + dir[0] * t, o[1] + dir[1] * t, o[2] + dir[2] * t)) best = t;
+      }
+    }
+    let hit = best < Infinity ? o.map((v, k) => v + dir[k] * best) : null, near = 14, snap = null; // best = 카메라에서의 깊이
+    for (const p of parts) if (p.on) for (let i = 0, V = p.pos; i < V.length; i += 3) {
+      if (!kept(V[i], V[i + 1], V[i + 2])) continue;
+      const S = toScreen(K, V[i], V[i + 1], V[i + 2]); const e = Math.hypot(S[0] - px, S[1] - py); if (e >= near || (hit && S[2] > best + 0.01 + e * 8 / K.h)) continue; // 겉면이 비스듬할수록 깊이가 달라지므로 화면 거리만큼 봐준다. 뒤에 숨은 점은 빠진다
+      const g = e + (hit ? 0 : S[2] * 2); if (g < near) { near = g; snap = [V[i], V[i + 1], V[i + 2]]; }
+    }
+    return snap || hit;
+  }
+  const circle3 = ([a, b, c]) => { // 세 점을 지나는 원
+    const u = b.map((v, k) => v - a[k]), v = c.map((x, k) => x - a[k]), X = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], L2 = (p) => p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
+    const n = X(u, v), m = 2 * L2(n); if (m < 1e-9 * L2(u) * L2(v) || !m) return null;
+    const t1 = X(n, u).map((x) => x * L2(v)), t2 = X(v, n).map((x) => x * L2(u)), o = t1.map((x, k) => (x + t2[k]) / m);
+    return { c: o.map((x, k) => x + a[k]), r: Math.sqrt(L2(o)), u: u.map((x) => x / Math.sqrt(L2(u))), n: n.map((x) => x / Math.sqrt(L2(n))) };
+  };
+  if (gl && /\/3d-(viewer|converter)\//.test(location.pathname)) {
+    const T = EN ? { bar: "Measure and section", d: "Distance", o: "Hole diameter", s: "Section view", in: "Zoom in", out: "Zoom out", ax: "Cut direction", pos: "Cut position", first: "Open a file first.", d0: "Click two points on the model. Corners and hole edges snap.", d1: "Now click the second point.", o0: "Click three points on the edge of a hole or circle.", more: (n) => `${n} more point${n > 1 ? "s" : ""}.`, line: "Those points are on one line. Click three points spread around the edge.", dist: "Distance", dia: "Diameter", rad: "radius", miss: "Click on the model surface." }
+      : { bar: "치수 재기와 단면 보기", d: "거리 재기", o: "구멍 지름", s: "단면 보기", in: "확대", out: "축소", ax: "자르는 방향", pos: "자르는 위치", first: "파일을 먼저 열어 주세요.", d0: "모델에서 두 점을 눌러 주세요. 모서리와 구멍 가장자리에는 저절로 붙습니다.", d1: "두 번째 점을 눌러 주세요.", o0: "구멍이나 원의 가장자리에서 세 점을 눌러 주세요.", more: (n) => `${n}점 더 눌러 주세요.`, line: "세 점이 한 줄에 있습니다. 가장자리를 따라 떨어진 세 점을 눌러 주세요.", dist: "거리", dia: "지름", rad: "반지름", miss: "모델 겉면을 눌러 주세요." };
+    const bar = d.createElement("div"); bar.className = "tl__ms"; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", T.bar);
+    bar.innerHTML = `<div class="tl__msb"><button type="button" data-m="d" aria-pressed="false">${T.d}</button><button type="button" data-m="o" aria-pressed="false">${T.o}</button><button type="button" data-sec aria-pressed="false">${T.s}</button><button type="button" data-z="1.3" aria-label="${T.in}">+</button><button type="button" data-z="0.77" aria-label="${T.out}">−</button></div>
+      <div class="tl__msc" hidden><select aria-label="${T.ax}"><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select><input type="range" min="1" max="99" value="50" aria-label="${T.pos}"></div>
+      <p class="tl__mso" role="status" aria-live="polite" hidden></p>`;
+    const view = root.querySelector(".tl__view"), out = bar.querySelector(".tl__mso"), secB = bar.querySelector("[data-sec]"), secC = bar.querySelector(".tl__msc"), sel = secC.querySelector("select"), rng = secC.querySelector("input"), modeB = [...bar.querySelectorAll("[data-m]")];
+    view.after(bar);
+    const NS = "http://www.w3.org/2000/svg", ov = d.createElementNS(NS, "svg"); ov.setAttribute("class", "tl__ov"); ov.setAttribute("aria-hidden", "true"); view.appendChild(ov);
+    const el = (n, a) => { const e = d.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); ov.appendChild(e); return e; }, need = () => (ms.mode === "o" ? 3 : 2);
+    const face = () => { ms.sg = [-Math.sin(yaw) * Math.cos(pitch), -Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch)][ms.ax] < 0 ? -1 : 1; }; // 카메라 쪽 절반을 잘라 낸다
+    const hush = () => { if (nudgeEl) nudgeEl.remove(); }; // 견적 안내 카드가 휴대폰에서 3D 화면을 가리지 않게
+    const tell = (t) => { out.textContent = t; out.hidden = !t; };
+    function report(bad) {
+      const n = ms.pts.length, P = ms.pts; if (!ms.mode) return tell("");
+      if (!info) return tell(T.first); if (bad) return tell(T.miss);
+      if (ms.mode === "d") { if (n < 2) return tell(n ? T.d1 : T.d0); const v = P[1].map((x, k) => Math.abs(x - P[0][k])); return tell(`${T.dist} ${fmt(Math.hypot(...v), 2)} mm (X ${fmt(v[0], 2)} · Y ${fmt(v[1], 2)} · Z ${fmt(v[2], 2)})`); }
+      if (n < 3) return tell(n ? T.more(3 - n) : T.o0); const c = circle3(P); tell(c ? `${T.dia} ${fmt(c.r * 2, 2)} mm (${T.rad} ${fmt(c.r, 2)} mm)` : T.line);
+    }
+    ms.over = () => {
+      ov.textContent = ""; if (!ms.pts.length || !info) return;
+      const K = camK(), S = (p) => toScreen(K, ...p), Q = ms.pts.map(S); ov.setAttribute("viewBox", `0 0 ${K.w} ${K.h}`); let at = null, txt = "";
+      if (ms.mode === "d" && Q.length === 2) { el("line", { x1: Q[0][0], y1: Q[0][1], x2: Q[1][0], y2: Q[1][1] }); at = [(Q[0][0] + Q[1][0]) / 2, (Q[0][1] + Q[1][1]) / 2]; txt = `${fmt(Math.hypot(...ms.pts[1].map((x, k) => x - ms.pts[0][k])), 2)} mm`; }
+      const c = ms.mode === "o" && Q.length === 3 && circle3(ms.pts);
+      if (c) { const w = [c.n[1] * c.u[2] - c.n[2] * c.u[1], c.n[2] * c.u[0] - c.n[0] * c.u[2], c.n[0] * c.u[1] - c.n[1] * c.u[0]], pt = []; for (let i = 0; i <= 48; i++) { const t = i / 24 * Math.PI, g = S(c.c.map((x, k) => x + c.r * (Math.cos(t) * c.u[k] + Math.sin(t) * w[k]))); pt.push(g[0].toFixed(1) + "," + g[1].toFixed(1)); } el("polyline", { points: pt.join(" ") }); at = S(c.c); txt = `Ø ${fmt(c.r * 2, 2)} mm`; }
+      for (const g of Q) el("circle", { cx: g[0], cy: g[1], r: 5 });
+      if (at) { const t = el("text", { x: Math.max(50, Math.min(K.w - 50, at[0])), y: Math.max(20, at[1] - 12), "text-anchor": "middle" }); t.textContent = txt; }
+    };
+    ms.sync = () => { const cutting = ms.cut < 1; secB.setAttribute("aria-pressed", cutting); secC.hidden = !cutting; report(); };
+    modeB.forEach((b) => b.addEventListener("click", () => { ms.mode = ms.mode === b.dataset.m ? "" : b.dataset.m; hush(); ms.pts = []; modeB.forEach((x) => x.setAttribute("aria-pressed", ms.mode === x.dataset.m)); view.classList.toggle("is-ms", !!ms.mode); report(); kick(); }));
+    secB.addEventListener("click", () => { if (!info) { tell(T.first); return; } ms.cut = ms.cut < 1 ? 1 : rng.value / 100; face(); hush(); ms.pts = []; ms.sync(); kick(); });
+    sel.addEventListener("change", () => { ms.ax = +sel.value; face(); ms.pts = []; report(); kick(); });
+    rng.addEventListener("input", () => { ms.cut = rng.value / 100; kick(); });
+    bar.querySelectorAll("[data-z]").forEach((b) => b.addEventListener("click", () => { zoom = Math.max(0.3, Math.min(6, zoom * +b.dataset.z)); kick(); }));
+    let dn = null; cv.addEventListener("pointerdown", (e) => { dn = [e.clientX, e.clientY]; });
+    cv.addEventListener("pointerup", (e) => {
+      if (!ms.mode || !info || !dn || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 5) return;
+      const b = cv.getBoundingClientRect(), p = pickAt(e.clientX - b.left, e.clientY - b.top); if (!p) return report(true);
+      if (ms.pts.length >= need()) ms.pts = []; ms.pts.push(p); report(); kick();
+    });
+  }
 
   // ── 화면: 파일 받기 · 부품 목록 · 정보 표시 · 내려받기 ──────────────────
   const fmt = (n, k = 1) => n.toLocaleString(EN ? "en-US" : "ko-KR", { maximumFractionDigits: k });

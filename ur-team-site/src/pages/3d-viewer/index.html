@@ -1,8 +1,8 @@
-<!-- {"title": "무료 온라인 3D 뷰어 · STL OBJ 3MF GLB 파일 열기", "name": "무료 3D 뷰어", "description": "무료 온라인 3D 뷰어. STL · OBJ · 3MF · GLB · PLY 파일을 설치 없이 브라우저에서 열고 크기 · 부피 · 출력 무게 · 열린 모서리를 확인합니다. 부품별 색 구분, PNG 저장도 됩니다.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["온라인 3D 뷰어", "무료 3D 뷰어", "3D 모델 파일", "3D 파일 열기", "3D 파일 변환", "STL 파일 열기", "3D프린팅"]} -->
+<!-- {"title": "무료 온라인 3D 뷰어 · STL OBJ 3MF GLB 파일 열기", "name": "무료 3D 뷰어", "description": "무료 온라인 3D 뷰어. STL · OBJ · 3MF · GLB · PLY 파일을 설치 없이 브라우저에서 열고 크기 · 부피 · 출력 무게 · 열린 모서리를 확인합니다. 치수 재기, 단면 보기도 됩니다.", "nav": "print3d", "image": "/assets/img/p3/adeuk-tx.webp", "app": true, "keywords": ["온라인 3D 뷰어", "무료 3D 뷰어", "3D 모델 파일", "3D 파일 열기", "3D 파일 변환", "STL 파일 열기", "3D프린팅"]} -->
 <section class="tl-top">
   <div class="wrap">
     <h1 class="h1">무료 온라인 3D 뷰어</h1>
-    <p class="lead">설치 없이 3D 파일 열기: STL · OBJ · 3MF · GLB · PLY 파일을 바로 열어 돌려 봅니다. 부품이 여럿이면 색을 달리해 보여 주고(부품마다 색을 직접 골라 볼 수도 있습니다), 크기와 부피, 출력에 드는 재료 무게, 구멍 난 곳(열린 모서리)을 함께 확인합니다.</p>
+    <p class="lead">설치 없이 3D 파일 열기: STL · OBJ · 3MF · GLB · PLY 파일을 바로 열어 돌려 봅니다. 부품이 여럿이면 색을 달리해 보여 주고(부품마다 색을 직접 골라 볼 수도 있습니다), 크기와 부피, 출력에 드는 재료 무게, 구멍 난 곳(열린 모서리)을 함께 확인합니다. 거리와 구멍 지름을 재고 단면도 볼 수 있습니다.</p>
   </div>
 </section>
 <section class="tl" data-p3tool data-preset="stl">
@@ -99,6 +99,13 @@
         </tbody>
       </table>
     </div>
+  </div>
+</section>
+<section class="sec" id="measure">
+  <div class="wrap">
+    <h2 class="h2">3D 뷰어에서 치수 재기 · 단면 보기</h2>
+    <dl class="spec" style="margin-top:20px"><div><dt>거리 재기</dt><dd>두 점을 누르면 직선 거리와 X · Y · Z 방향 길이가 mm로 나옵니다</dd></div><div><dt>구멍 지름</dt><dd>구멍 가장자리에서 떨어진 세 점을 누르면 지름과 반지름을 계산합니다</dd></div><div><dt>단면 보기</dt><dd>모델을 X · Y · Z 방향으로 잘라 벽 두께와 속 빈 곳을 봅니다. 막대로 자르는 위치를 옮깁니다</dd></div><div><dt>정확하게 누르려면</dt><dd>모서리와 구멍 가장자리 근처를 누르면 가장 가까운 꼭짓점에 저절로 붙습니다. 작은 곳은 + 단추로 확대하세요</dd></div></dl>
+    <p class="note" style="margin-top:16px">파일에 저장된 모양을 재는 기능입니다. 출력물의 실제 치수는 재료와 장비에 따라 조금 달라지므로, 끼워 맞추는 부품은 <a href="/3d-tools/fit-tolerance/">끼움 공차 계산기</a>로 틈을 더해 주세요.</p>
   </div>
 </section>
 <section class="sec sec--soft" id="faq">
