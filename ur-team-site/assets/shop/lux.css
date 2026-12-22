@@ -231,9 +231,9 @@
 .axt__price, .hc__price, .oxc__price { padding-top: 4px; font-size: 14.5px; color: var(--mut); }
 .pre b { color: var(--mut); } .pre small { color: var(--mut2); font-size: 12.5px; }
 /* 회색 받침대가 네모나게 잘려 보이지 않게, 사진 둘레를 바탕색으로 녹인다 */
-.axt__pic, .hc__pic--a { position: relative; aspect-ratio: 4 / 3; background: var(--bg); }
+.axt__pic, .hc__pic--a { position: relative; aspect-ratio: 4 / 3; background: #0d0c0b; }
 .axt__pic img, .hc__pic--a img { filter: saturate(.55) brightness(.96) contrast(1.06); }
-.axt__pic::after, .hc__pic--a::after { content: ""; position: absolute; inset: -1px; pointer-events: none; background: linear-gradient(0deg, var(--bg) 0%, rgba(13, 12, 11, .5) 14%, transparent 34%), linear-gradient(90deg, var(--bg) 0%, transparent 13%, transparent 87%, var(--bg) 100%), linear-gradient(180deg, var(--bg) 0%, transparent 14%); }
+.axt__pic::after, .hc__pic--a::after { content: ""; position: absolute; inset: -1px; pointer-events: none; background: linear-gradient(0deg, #0d0c0b 0%, rgba(13, 12, 11, .5) 14%, transparent 34%), linear-gradient(90deg, #0d0c0b 0%, transparent 13%, transparent 87%, #0d0c0b 100%), linear-gradient(180deg, #0d0c0b 0%, transparent 14%); }
 /* 첫 화면 */
 .hsearch:not(:target):not(:focus-within):not(:has([data-search-res]:not([hidden]))):not(:has(.hsearch__msg:not(:empty))) { display: none; }
 .hsearch { padding-top: 72px; scroll-margin-top: 40px; }
@@ -300,3 +300,4 @@
   .osh-hero { position: relative; }
 }
 @media (max-width: 760px) { .hgift__f, .hgift__c { max-width: 100%; min-width: 0; margin-inline: 0; } }
+@media (min-width: 761px) { .axa-bento { grid-template-columns: 2fr 1fr; grid-template-rows: repeat(2, clamp(200px, 21vw, 300px)); } .axa-bento .axa-ph:first-child { grid-column: 1; grid-row: 1 / 3; } }
