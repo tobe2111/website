@@ -1345,11 +1345,12 @@ const APPLY_GAP_DAYS = 7;
 // 자동 운영은 되돌린 항목을 한 측정 기간(28일) 동안 건드리지 않는다, 되돌리면 바로 다시 올리는 줄다리기 방지
 const UNDO_COOLDOWN_DAYS = 28;
 async function recentlyApplied(db, cid, itemId, auto = false) {
+  // 네이버 검수에서 반려돼 끈 문구는 '되돌림'이 아님: 28일을 기다리지 않고 7일 뒤 다른 문구로 다시
   // '돈 새는 키워드'로 그날만 낮춘 것 · 그 되돌림은 잠금에서 뺌, 다음 날 평소 판단이 이어지게 (예전엔 28일 동안 그 키워드를 못 건드렸음)
   const notRunaway = ` AND apply_json NOT LIKE '%"tag":"runaway"%'`;
   if (await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND done_at > ?" + notRunaway,
     String(cid), String(itemId), new Date(Date.now() - APPLY_GAP_DAYS * DAY).toISOString())) return true;
-  return auto && !!(await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND undone_at != '' AND undone_at > ?" + notRunaway,
+  return auto && !!(await D.first(db, "SELECT id FROM ads_actions WHERE customer_id=? AND item_id=? AND applied=1 AND undone_at != '' AND undone_at > ? AND apply_json NOT LIKE '%\"rejected\":true%'" + notRunaway,
     String(cid), String(itemId), new Date(Date.now() - UNDO_COOLDOWN_DAYS * DAY).toISOString()));
 }
 // preview=true 면 네이버에서 지금 값만 읽어 '전 → 후' 를 돌려준다(바꾸지 않음).
@@ -1722,6 +1723,28 @@ export function marginGate(client, report, task) {
     return CONTRACT_BREAK;
   return "";
 }
+// 네이버 검수에서 반려됐는가 (엔진 optimize.review_block 과 같은 기준: 값 이름은 네이버가 바꿀 수 있어 넓게)
+const isRejected = (x) => /REJECT/i.test(`${(x && x.inspectStatus) || ""} ${(x && x.statusReason) || ""}`);
+// 자동 운영이 넣은 새 문구 · 홍보문구가 검수에서 반려됐는지 보고, 반려됐으면 끄고 기록함. 예전엔 등록만 하고 결과를 안 봐서
+// 한 번도 안 나간 문구가 '겨루는 중'으로 4주 동안 그 그룹의 자리를 차지했음. 돌려주는 것: 반려된 문구들 · 이번에 알릴 말
+async function sweepRejected(env, db, client, opts) {
+  const parse = (a) => { try { return JSON.parse(a.apply_json || "{}") || {}; } catch { return {}; } };
+  const rows = await D.all(db, `SELECT id, item_name, apply_json, undone_at FROM ads_actions WHERE customer_id=? AND by_who='auto' AND op IN ('add_ad','add_ext') AND applied=1 AND done_at > ?`,
+    client.customer_id, new Date(Date.now() - 90 * DAY).toISOString());
+  const texts = new Set(), notes = [];
+  for (const a of rows) {
+    const ap = parse(a);
+    if (ap.rejected) { texts.add(String(ap.afterValue || "")); continue; }
+    if (a.undone_at || !ap.objId) continue;
+    const got = await getObject(env, client.customer_id, ap.level, ap.objId, opts).catch(() => null);
+    if (!got || !got.ok || !isRejected(got.data)) continue;          // 못 읽었으면 모르는 것, 그대로 둠
+    texts.add(String(ap.afterValue || ""));
+    const u = await undoAction(env, db, client, a.id, opts);
+    if (u && u.ok) await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, rejected: true }), a.id);
+    notes.push({ name: a.item_name, rejected: true, reason: u && u.ok ? "네이버 검수에서 반려되어 끔, 7일 뒤 다시 다른 문구로" : `네이버 검수에서 반려됨, 끄지 못함: ${(u && u.error) || "알 수 없음"}` });
+  }
+  return { texts, notes };
+}
 const COPY_TEST_DAYS = 28, MAX_GROUP_ADS = 4;   // 새 문구는 그룹마다 4주에 하나 · 문구 4개까지
 const AUTO_LIMIT = { undo: 5, abtest: 5, negatives: 10, copy: 3, expand: 5, budget: 2, stop: 10 };
 // '중단 검토'(어떤 입찰가로도 이익이 안 나는) 키워드를 자동 운영이 그대로 두면, 시뮬레이션(못 본 30개 계정 × 2개 시장)에서
@@ -2089,11 +2112,13 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
   } else if (task === "copy") {
     const reg = regulatedOf(client, report);
     if (reg) return { ok: true, done, skipped: [{ name: "AI 새 문구", reason: `${reg}, 광고 문구는 사전 심의가 필요해 AI 가 자동으로 등록하지 않음 (추천만)` }] };
+    const bad = await sweepRejected(env, db, client, o);      // 쉬는 날에도 매일 확인
+    skipped.push(...bad.notes);
     // 새 문구 · 홍보문구는 저마다 7일에 한 번, 요일은 정하지 않음. 예전엔 월요일에만이라 그날 쉬거나 오류가 나면 한 주를 통째로 걸렀음
     // (12-21 투모로우: 월요일에 대상 광고를 못 읽어 0개 → 고친 뒤에도 다음 월요일까지 기다려야 했음)
     const lately = new Set((await D.all(db, `SELECT DISTINCT op FROM ads_actions WHERE customer_id=? AND by_who='auto' AND op IN ('add_ad','add_ext') AND applied=1 AND done_at > ?`,
       client.customer_id, new Date(Date.now() - 6.5 * DAY).toISOString())).map((r) => r.op));
-    if (lately.has("add_ad") && lately.has("add_ext")) return { ok: true, skipped: "새 문구 · 홍보문구는 이번 주에 이미 바꿈, 7일 뒤 다시", done: [] };
+    if (lately.has("add_ad") && lately.has("add_ext") && !bad.notes.length) return { ok: true, skipped: "새 문구 · 홍보문구는 이번 주에 이미 바꿈, 7일 뒤 다시", done: [] };
     // 같은 광고그룹에 새 문구를 매주 쌓지 않는다: 앞서 넣은 문구가 겨루는 중(4주)이거나 문구가 이미 많으면(노출이 잘게 쪼개져
     // A/B 가 끝나지 않음) 건너뜀. 예전엔 7일 잠금만 있어, 약한 문구가 남아 있으면 그 그룹에 매주 하나씩 늘어났다.
     const recent = await D.all(db, `SELECT apply_json FROM ads_actions WHERE customer_id=? AND op='add_ad' AND applied=1 AND undone_at='' AND done_at > ?`,
@@ -2105,12 +2130,14 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       const gid = String(ac.adgroupId || "");
       if (gid && testing.has(gid)) { skipped.push({ name: ac.headline || ac.adId, reason: "앞서 넣은 새 문구가 아직 겨루는 중" }); continue; }
       if (Number(ac.groupAds) >= MAX_GROUP_ADS) { skipped.push({ name: ac.headline || ac.adId, reason: `이 광고그룹 문구가 이미 ${MAX_GROUP_ADS}개 이상` }); continue; }
-      await run(`copy:${ac.adId}|0`, "add_ad", ac.suggestions[0].headline || "");
+      const k = ac.suggestions.findIndex((x) => x && x.headline && !bad.texts.has(String(x.headline)));
+      if (k < 0 || k > 9) { skipped.push({ name: ac.headline || ac.adId, reason: "제안이 모두 전에 반려된 문구라 새 제안을 기다림" }); continue; }
+      await run(`copy:${ac.adId}|${k}`, "add_ad", ac.suggestions[k].headline);
       if (gid) testing.add(gid);
     }
     // 확장소재가 모자란 광고그룹에 홍보문구 달기 (한 번에 2곳 · 이미 있으면 건너뜀). 광고가 커져 클릭률이 오름
     let ext = 0;
-    for (const ei of (!lately.has("add_ext") && Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).filter((x) => x && x.adgroupId && Array.isArray(x.promo) && x.promo.length)) {
+    for (const ei of (!lately.has("add_ext") && Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).filter((x) => x && x.adgroupId && Array.isArray(x.promo) && x.promo.length && !bad.texts.has(String(x.promo[0]).trim()))) {
       if (ext >= 2) break;
       if ((await run(`ext:${ei.adgroupId}`, "add_ext", `${ei.adgroup}: ${ei.promo[0]}`)) === true) ext++;   // 이미 있는 곳은 자리를 차지하지 않게
     }
@@ -2439,7 +2466,7 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const manual = [`${ei.adgroup}: ${promo.join(" / ")}`];
     const have = await listExtensions(env, cid, m[1], opts);
     if (!have.ok) return { error: have.error || "광고그룹의 확장소재를 읽지 못했습니다.", manual };
-    if ((Array.isArray(have.data) ? have.data : []).some((x) => x && x.type === "PROMOTION" && x.status !== "DELETED"))
+    if ((Array.isArray(have.data) ? have.data : []).some((x) => x && x.type === "PROMOTION" && x.status !== "DELETED" && !isRejected(x)))   // 반려된 것은 나가지 않으니 '있음'이 아님
       return { error: "이 광고그룹에는 이미 홍보문구가 있습니다.", manual };
     if (preview) return { preview: true, label: `'${ei.adgroup}' 에 홍보문구 '${promo[0]}'${promo[1] ? ` · '${promo[1]}'` : ""} 등록 (네이버 검수 뒤 노출)`, before: "", after: promo[0] };
     const r = await createPromotion(env, cid, m[1], promo[0], promo[1] || "", opts);
