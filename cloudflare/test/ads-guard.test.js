@@ -326,9 +326,10 @@ test("확장 운영: 꺼져 있으면 안 함 · 새 문구 추가(월) · 새 �
   assert.match((await runAP(envKeys, env.DB, c, "copy", o, "2026-11-30")).skipped, /확장 운영/);   // 확장은 따로 켜야
   await D.run(env.DB, "UPDATE ads_clients SET autopilot_plus=1 WHERE customer_id='5004'");
   c = await A.getClient(env.DB, "5004");
-  assert.match((await runAP(envKeys, env.DB, c, "copy", o, "2026-12-01")).skipped, /월요일/);
-  const cp = await runAP(envKeys, env.DB, c, "copy", o, "2026-11-30");
+  const cp = await runAP(envKeys, env.DB, c, "copy", o, "2026-12-01");       // 화요일에도 함 (월요일을 놓쳐도 한 주를 거르지 않게)
   assert.equal(cp.done.length, 1, JSON.stringify(cp));
+  const again = await runAP(envKeys, env.DB, c, "copy", o, "2026-12-02");    // 7일 안에는 다시 하지 않음 (주 1회는 그대로)
+  assert.equal(again.done.length, 0); assert.match(JSON.stringify(again.skipped), /이번 주에 이미 바꿈/);
   const post = mock.calls.find((x) => x.m === "POST" && x.path === "/ncc/ads");
   assert.equal(post.body.nccAdgroupId, "grp-b");
   assert.equal(post.body.ad.headline, "새 제목");
@@ -1239,6 +1240,12 @@ test("멈춤 감지: 같은 이유로 며칠째 아무것도 못 하면 stuck, �
   // 예정된 쉼은 멈춤이 아님
   for (const d of ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"]) r = await A.noteTaskState(db, "6001", "copy", { ok: true, skipped: "새 문구는 월요일에만", done: [] }, d);
   assert.equal(r.stuck, undefined);
+  // 새 문구가 겨루는 4주는 조용해도 멈춤이 아님 · 쓸 곳이 없다는 말이 15일 이어지면 알림 (문구를 못 읽는 것일 수 있음)
+  for (let i = 1; i <= 28; i++) r = await A.noteTaskState(db, "6003", "copy", { ok: true, done: i === 1 ? [{ name: "x" }] : [], skipped: [{ name: "g", reason: "앞서 넣은 새 문구가 아직 겨루는 중" }] }, `2026-11-${String(i).padStart(2, "0")}`);
+  assert.equal(r.stuck, undefined);
+  assert.ok(!(await A.stuckTasks(db, "2026-11-28")).some((x) => x.customerId === "6003"));     // 콘솔도 같은 답
+  for (let i = 1; i <= 16; i++) r = await A.noteTaskState(db, "6004", "copy", { ok: true, done: [], skipped: [{ name: "새 문구", reason: "약한 광고가 지금은 없음" }] }, `2026-11-${String(i).padStart(2, "0")}`);
+  assert.ok(r.stuck);
   // 한 번 하면 풀림
   await A.noteTaskState(db, "6001", "expand", { ok: true, done: [{ name: "x" }] }, "2026-12-13");
   assert.ok(!(await A.stuckTasks(db)).some((x) => x.task === "expand"));
