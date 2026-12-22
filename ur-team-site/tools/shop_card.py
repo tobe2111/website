@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""아득 목록 카드용 3:2 사진: 첫 사진(어두운 스튜디오)을 잘라 모든 공룡이 칸 안에서 비슷한 크기로 보이게 한다.
+사진을 새로 그리지 않는다. 자르기만 하고, 세로 사진은 옆 배경만 이어 붙인다. 첫 사진이 바뀌면 다시 돌린다.
+  python3 ur-team-site/tools/shop_card.py   →  assets/shop/adeuk/<slug>/card.webp (필요: pillow numpy scipy)"""
+import json, os
+import numpy as np
+from PIL import Image, ImageFilter
+from scipy import ndimage as nd
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for p in json.load(open(R + "/shop/catalog.json"))["adeuk"]:
+    f = p["photos"][0]["f"]
+    im = Image.open(R + f + "-1600.webp").convert("RGB"); W, H = im.size
+    a = np.asarray(im.resize((640, 640 * H // W))).astype(float); h, w = a.shape[:2]
+    lum = a.mean(2); m = (lum > 150) if p["slug"].startswith("spino") else (lum > 95) & (a[..., 0] - a[..., 2] > 4)
+    m = nd.binary_opening(m); ys, xs = np.where(m)
+    x0, x1 = np.percentile(xs, [.3, 99.7]) / w * W; y0, y1 = np.percentile(ys, [.3, 99.7]) / h * H
+    y1 = min(H, y1 + .1 * H)  # 받침판까지
+    hh = max((x1 - x0) / .8 * 2 / 3, (y1 - y0) / .84); cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    if (x1 - x0) / W > .6: hh = H  # 꼬리 끝은 어두워 자로 잘 안 잡힌다: 긴 공룡은 사진 그대로
+    if W >= H:
+        hh = min(hh, H, W * 2 / 3); ww = hh * 3 / 2
+        X = min(max(cx - ww / 2, 0), W - ww); Y = min(max(cy - hh / 2, 0), H - hh)
+        out = im.crop((round(X), round(Y), round(X + ww), round(Y + hh)))
+    else:  # 세로 사진: 양옆 배경을 이어 붙인다
+        hh = min(hh, H); Y = min(max(cy - hh / 2, 0), H - hh); c = im.crop((0, round(Y), W, round(Y + hh))); ww = round(hh * 3 / 2); ox = round(ww / 2 - cx)
+        b = np.asarray(c.filter(ImageFilter.GaussianBlur(40))); pad = np.empty((c.height, ww, 3), np.uint8)
+        k = np.clip((np.arange(ww) - ox) / W, 0, 1)[None, :, None]; pad[:] = b[:, 30:31] * (1 - k) + b[:, -31:-30] * k  # 왼쪽 끝 색에서 오른쪽 끝 색으로
+        pi = Image.fromarray(pad).filter(ImageFilter.GaussianBlur(10)); n = 460  # 이음새를 부드럽게
+        mk = np.full((c.height, W), 255, np.uint8); t = np.linspace(0, 1, n); r = (255 * t * t * (3 - 2 * t)).astype(np.uint8); mk[:, :n] = r; mk[:, -n:] = r[::-1]
+        pi.paste(c, (ox, 0), Image.fromarray(mk)); out = pi
+    out.resize((960, 640), Image.LANCZOS).save(f"{R}{os.path.dirname(f)}/card.webp", quality=84, method=6)
