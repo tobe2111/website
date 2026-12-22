@@ -12,7 +12,7 @@
   var sw = $("[data-swatches]"), DATA = null, viewer = null;
   function curColor() { var r = sw && $("input:checked", sw); return r ? { n: r.value, k: r.getAttribute("data-k"), hex: r.getAttribute("data-hex"), note: r.getAttribute("data-note"), mto: r.getAttribute("data-mto") === "1", photo: r.getAttribute("data-photo") } : null; }
   function visBox() { return $$("[data-buy]").filter(function (b) { return !b.closest("[hidden]"); })[0]; }
-  function paint() {
+  function paint(picked) {
     if (!sw) return;
     var c = curColor(); if (!c) return;
     $$("[data-opt]").forEach(function (o) { o.value = c.n; });
@@ -40,6 +40,9 @@
     // 사진: 색 미리보기 사진이 있는 장면은 그 색으로 (기본 화이트는 원래 사진)
     var pv = c.k !== "w9600";
     $$(".gal__thumbs [data-cbase]").forEach(function (b) { b.setAttribute("data-src", b.getAttribute("data-cbase") + (pv ? "-c-" + c.k : "") + "-1600.webp"); });
+    // 색 사진이 없는 장면을 보고 있었다면, 색이 보이는 첫 사진으로 옮긴다
+    var g0 = $("[data-gal]"), cu0 = g0 && $(".gal__thumbs [aria-current]", g0), first = g0 && $$(".gal__thumbs [data-cbase]", g0).filter(function (b) { return !b.closest("[hidden]"); })[0];
+    if (picked === true && pv && cu0 && first && !cu0.hasAttribute("data-cbase")) first.click();
     var g = $("[data-gal]"), cur = g && $(".gal__thumbs [aria-current]", g), im = g && $(".gal__main img", g), note = g && $("[data-cnote]", g);
     if (im && cur) { var ns = cur.getAttribute("data-src"); if (im.getAttribute("src") !== ns) { im.classList.add("is-swap"); var pre = new Image(); pre.onload = pre.onerror = function () { im.src = ns; im.classList.remove("is-swap"); }; pre.src = ns; } }
     if (note) note.hidden = !(pv && cur && cur.hasAttribute("data-cbase"));
@@ -48,7 +51,7 @@
     bar();
   }
   window.urAdeukPaint = paint; // shop.js 의 받침판 고르기가 부른다
-  if (sw) $$("input", sw).forEach(function (r) { r.addEventListener("change", paint); });
+  if (sw) $$("input", sw).forEach(function (r) { r.addEventListener("change", function () { paint(true); }); });
   $$("[data-sw3d]").forEach(function (b) { b.addEventListener("click", function () { var r = sw && $('input[data-k="' + b.getAttribute("data-sw3d") + '"]', sw); if (r) { r.checked = true; paint(); } }); });
   // 사진을 넘길 때도 미리보기 표시를 맞춘다 (사진 바꾸기는 shop.js)
   $$(".gal__thumbs button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(function () { var n = $("[data-cnote]"), c = curColor(); if (n) n.hidden = !(c && c.k !== "w9600" && b.hasAttribute("data-cbase")); }, 0); }); });
