@@ -6,7 +6,7 @@ import vm from "node:vm";
 import { readFileSync, mkdtempSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 const st = new URL("../static/", import.meta.url), dir = mkdtempSync(join(tmpdir(), "w-"));
 copyFileSync(new URL("_worker.js", st), join(dir, "w.mjs"));
 const worker = (await import(join(dir, "w.mjs"))).default;
@@ -29,26 +29,26 @@ function setup() {
 }
 // 흉내 Gmail
 function gmail(w) {
-  const threads = [], props = new Map(), labels = new Map(), logs = []; let triggers = 0;
+  const threads = [], props = new Map(), labels = new Map(), logs = [], out = []; let triggers = 0, broke = false;
   const msg = (o) => ({ isDraft: () => !!o.draft, isInTrash: () => false, getDate: () => new Date(o.at), getFrom: () => o.from, getTo: () => o.to || "jiwon@ur-team.com", getCc: () => "", getSubject: () => o.subject || "", getPlainBody: () => o.body || "",
-    getHeader: (h) => (o.h || {})[h] || "", getAttachments: () => (o.files || []).map((n) => ({ getName: () => n })) });
+    getHeader: (h) => (o.h || {})[h] || "", reply: (b, x) => out.push({ to: o.from, body: b, reply: true, name: x.name }), getAttachments: () => (o.files || []).map((n) => ({ getName: () => n })) });
   const mk = (id, ms, spam) => { const t = { id, ms, spam, lb: new Set(), getId: () => id, getMessages: () => t.ms.map(msg), getPermalink: () => "https://mail.google.com/mail/u/0/#inbox/" + id, getLastMessageDate: () => new Date(Math.max(...t.ms.map((x) => x.at))),
       getLabels: () => [...t.lb].map((n) => ({ getName: () => n })), addLabel: (l) => t.lb.add(l.getName()), moveToInbox: () => { t.spam = false; } }; threads.push(t); return t; };
   const lab = (n) => ({ getName: () => n, getThreads: () => threads.filter((t) => t.lb.has(n)) });
   const box = { Logger: { log: (s) => logs.push(s) }, Date, console,
-    GmailApp: { getUserLabelByName: (n) => (labels.has(n) ? lab(n) : null), createLabel: (n) => { labels.set(n, 1); return lab(n); }, getThreadById: (id) => threads.find((t) => t.id === id),
+    GmailApp: { sendEmail: (to, subject, body) => { if (broke) throw new Error("한도 초과"); out.push({ to, subject, body }); }, getUserLabelByName: (n) => (labels.has(n) ? lab(n) : null), createLabel: (n) => { labels.set(n, 1); return lab(n); }, getThreadById: (id) => threads.find((t) => t.id === id),
       search: (q, i) => { if (q.startsWith("in:spam")) return threads.filter((t) => t.spam && /formsubmit/.test(t.ms[0].from)); const a = +q.match(/^after:(\d+)$/)[1] * 1000; return threads.filter((t) => !t.spam && t.ms.some((x) => x.at >= a)).slice(i, i + 100); } },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v), deleteAllProperties: () => props.clear() }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v), getProperties: () => Object.fromEntries(props), deleteProperty: (k) => props.delete(k) }) },
     ScriptApp: { getProjectTriggers: () => [], deleteTrigger() {}, newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => triggers++ }) }) }) },
-    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) } };
+    LockService: { getUserLock: () => ({ tryLock: () => true, releaseLock() {} }), getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) } };
   // UrlFetchApp 은 기다리지 않는 함수라, 서버 답을 미리 받을 수 없다 → 스크립트를 비동기로 바꿔 돌린다
   box.UrlFetchApp = { fetch: async (u, o) => { const r = await w.call(new URL(u).pathname, JSON.parse(o.payload), o.headers), t = await r.text(); return { getResponseCode: () => r.status, getContentText: () => t }; } };
   let src = readFileSync(new URL("admin/mail/inbox.txt", st), "utf8").replace("__KEY__", KEY);
   new vm.Script(src); // 원본 그대로의 문법 확인
-  src = src.replace(/function (setup|scan|scan_|call_)\(/g, "async function $1(").replace(/const flush = \(\) =>/, "const flush = async () =>").replace(/(?<!async )(?<!function )\b(call_|scan_|scan|flush)\(/g, (m0, f, i, s) => (/(function|await) $/.test(s.slice(Math.max(0, i - 9), i)) ? m0 : "await " + m0))
+  src = src.replace(/function (setup|scan|scan_|outbox|outbox_|call_)\(/g, "async function $1(").replace(/const flush = \(\) =>/, "const flush = async () =>").replace(/(?<!async )(?<!function )\b(call_|scan_|scan|outbox_|flush)\(/g, (m0, f, i, s) => (/(function|await) $/.test(s.slice(Math.max(0, i - 9), i)) ? m0 : "await " + m0))
     .replace("const r = UrlFetchApp", "const r = await UrlFetchApp").replace(/\(await call_\((.*?)\)\)/g, "(await call_($1))").replace('await call_({ op: "hello" }).rules', '(await call_({ op: "hello" })).rules').replace("return await scan_()", "return await scan_()");
   vm.createContext(box); vm.runInContext(src, box);
-  return { mk, threads, logs, run: (f) => vm.runInContext(f + "()", box), trig: () => triggers };
+  return { mk, threads, logs, out, props, fail: (v) => (broke = v), run: (f) => vm.runInContext(f + "()", box), trig: () => triggers };
 }
 const cust = (o) => ({ from: '"정신영" <Jung@example.com>', subject: "가공품 견적 요청", body: "6품목 견적 부탁드립니다.\n연락처 010-1234-5678", at: T - 3600e3, ...o });
 
@@ -64,7 +64,7 @@ test("문의 메일만 등록하고 광고 · 자동 메일 · 우리가 보낸 
   await g.run("setup");
   const L = w.leads(); assert.equal(L.length, 1, JSON.stringify(L.map((l) => l.message)));
   assert.equal(L[0].email, "jung@example.com"); assert.equal(L[0].name, "정신영"); assert.equal(L[0].phone, "010-1234-5678");
-  assert.match(L[0].message, /도면\.pdf/); assert.match(L[0].no, /^1222-0001$/); assert.equal(sp.spam, false); assert.equal(g.trig(), 1);
+  assert.match(L[0].message, /도면\.pdf/); assert.match(L[0].no, /^1222-0001$/); assert.equal(sp.spam, false); assert.equal(g.trig(), 2);
   assert.equal(w.sent.length, 0, "처음 가져올 때는 알림을 쏟아 내지 않는다");
   const p = w.stat.puts; T += 6e5; await g.run("scan"); assert.equal(w.leads().length, 1, "다시 봐도 두 번 등록하지 않는다"); assert.equal(w.stat.puts, p, "달라진 게 없으면 저장하지 않는다");
 });
@@ -111,5 +111,25 @@ test("열쇠가 틀리면 막고, 하루 넘게 신호가 없으면 한 번 알�
   assert.equal((await w.call("/api/lead/mail", null, { authorization: "Bearer " + KEY })).status, 400);
   await g.run("setup"); T += 26 * 3600e3; await w.cron(); await w.cron(); assert.equal(w.sent.filter((s) => s.includes("멈춰")).length, 1);
   await g.run("scan"); assert.equal(JSON.parse(w.m.get("mailead:cfg")).down, undefined);
+});
+async function admin(w, body) { // 로그인한 사장님으로 문의 고치기
+  const V = "f8bb9edb9e0af3e522ddf94c4c7f7d811cdb93e5ad49911dea57b8e4a5e1301c", exp = String(T + 1e7), sig = createHmac("sha256", Buffer.from(V, "hex")).update("admin|" + exp).digest("base64url");
+  return (await worker.fetch(new Request("https://ur-team.com/api/admin/leads", { method: "PUT", headers: { cookie: `ut_admin=${exp}.${sig}`, "content-type": "application/json" }, body: JSON.stringify(body) }), w.env, {})).json();
+}
+test("문의함에서 메일 보내기: 한 번만 나가고, 손님 메일에 이어 답장하며, 답장함이 된다", async () => {
+  const w = setup(), g = gmail(w); g.mk("thread-41", [cust({})]); await g.run("setup"); const id = w.leads()[0].id;
+  assert.equal((await admin(w, { id, mail: { body: "부가세 [별도/포함] 입니다" } })).error, "blank");
+  const r = await admin(w, { id, mail: { subject: "Re", body: "견적은 10만원입니다." } }); assert.ok(r.ok); assert.equal((await admin(w, { id, mail: { body: "견적은 10만원입니다." } })).error, "wait");
+  const oid = r.lead.mails[0].id, item = w.m.get("mailead:o:" + oid); T += 6e4; await g.run("outbox"); assert.equal(g.out.length, 1); assert.equal(g.out[0].reply, true); assert.equal(g.out[0].body, "견적은 10만원입니다.");
+  assert.equal(w.leads()[0].mails[0].st, "sent"); assert.ok(w.leads()[0].mail.out >= T);
+  w.m.set("mailead:o:" + oid, item); T += 6e4; await g.run("outbox"); assert.equal(g.out.length, 1, "서버가 같은 글을 또 내줘도 두 번 보내지 않는다");
+  g.props.set("s:" + oid, "try " + T); w.m.set("mailead:o:" + oid, item); T += 6e4; await g.run("outbox"); assert.equal(g.out.length, 1, "도중에 끊긴 글은 다시 보내지 않는다");
+});
+test("메일 보내기: 홈페이지 문의는 새 메일로, 실패하면 알리고, 연결이 없으면 막고, 하루 지난 글은 보내지 않는다", async () => {
+  const w = setup(), g = gmail(w), id = "20261222100000-aaaaaa"; w.m.set("lead:" + id, JSON.stringify({ status: "new", at: T - 3600e3, name: "손님", email: "web@example.com" }));
+  assert.equal((await admin(w, { id, mail: { body: "안녕하세요" } })).error, "nolink"); await g.run("setup");
+  g.fail(true); assert.ok((await admin(w, { id, mail: { body: "안녕하세요" } })).ok); await g.run("outbox"); assert.equal(w.leads()[0].mails[0].st, "fail"); assert.ok(w.sent.some((s) => s.includes("나가지 않았어요"))); assert.equal(w.leads()[0].mail, undefined);
+  g.fail(false); assert.ok((await admin(w, { id, mail: { subject: "답변", body: "안녕하세요 2" } })).ok); await g.run("outbox"); assert.deepEqual(g.out, [{ to: "web@example.com", subject: "답변", body: "안녕하세요 2" }]);
+  assert.ok((await admin(w, { id, mail: { body: "안녕하세요 3" } })).ok); T += 25 * 3600e3; await g.run("outbox"); assert.equal(g.out.length, 1); assert.equal(w.leads()[0].mails[2].st, "fail");
 });
 test.after(() => { Date.now = realNow; });

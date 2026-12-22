@@ -5,7 +5,8 @@
 //   2) 내가 메일로 답장했거나 손님이 다시 답하면 문의함에도 반영합니다 (24시간 미답변 알림이 정확해집니다).
 //   3) 스팸함에 들어간 홈페이지 상담 신청 메일(formsubmit.co)을 받은편지함으로 꺼냅니다.
 // 자동으로 못 알아본 문의는 메일에 '문의' 라벨을 붙이면 10분 안에 등록됩니다.
-// 메일을 보내거나 지우지 않습니다. 광고 · 자동 메일의 내용은 홈페이지로 보내지 않습니다.
+//   4) 관리자 문의함에서 '메일로 보내기'를 누른 답장을 1분 안에 이 계정으로 보냅니다. 그 밖의 메일은 보내지 않습니다.
+// 메일을 지우지 않습니다. 광고 · 자동 메일의 내용은 홈페이지로 보내지 않습니다.
 //
 // 처음 한 번: 위쪽 함수 고르기에서 setup 을 고르고 '실행'을 누릅니다. 멈추려면 stop 을 실행합니다.
 // ※ KEY 는 비밀번호와 같습니다. 이 코드를 다른 사람에게 보내지 마세요.
@@ -20,23 +21,63 @@ function setup() {
   GmailApp.getUserLabelByName(LABEL_ASK) || GmailApp.createLabel(LABEL_ASK);
   GmailApp.getUserLabelByName(LABEL_DONE) || GmailApp.createLabel(LABEL_DONE);
   const props = PropertiesService.getScriptProperties();
-  props.deleteAllProperties();
   props.setProperty("cursor", String(Date.now() - FIRST_DAYS * 864e5));
   props.setProperty("backfillUntil", String(Date.now()));
   call_({ op: "hello" }); // 연결 코드가 맞는지 먼저 확인
   ScriptApp.newTrigger("scan").timeBased().everyMinutes(10).create();
+  ScriptApp.newTrigger("outbox").timeBased().everyMinutes(1).create();
   const n = scan();
   Logger.log("연결됐습니다. 지난 " + FIRST_DAYS + "일 메일에서 문의 " + n + "건을 문의함과 맞췄습니다. 이제 10분마다 저절로 돕니다.");
 }
 
 function stop() {
-  ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === "scan").forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.getProjectTriggers().filter((t) => ["scan", "outbox"].includes(t.getHandlerFunction())).forEach((t) => ScriptApp.deleteTrigger(t));
 }
 
 function scan() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return 0;
   try { return scan_(); } finally { lock.releaseLock(); }
+}
+
+// 관리자 문의함에서 보내기를 누른 답장 발송. 같은 답장은 절대 두 번 보내지 않는다:
+// 보내기 직전에 표시(try)를 남기고, 도중에 끊긴 것은 다시 보내지 않고 '보낸편지함 확인'으로 알린다.
+function outbox() {
+  const lock = LockService.getUserLock();
+  if (!lock.tryLock(1000)) return 0;
+  try { return outbox_(); } finally { lock.releaseLock(); }
+}
+
+function outbox_() {
+  const props = PropertiesService.getScriptProperties();
+  const j = call_({ op: "outbox", seen: props.getProperty("outSeen") || "" });
+  let n = 0;
+  for (const x of j.items || []) {
+    const k = "s:" + x.id, was = props.getProperty(k) || "";
+    let ok = was.indexOf("ok") === 0, err = "";
+    if (was && !ok) err = "보내는 도중 끊겼습니다. Gmail 보낸편지함에서 나갔는지 확인해 주세요.";
+    if (!was) {
+      props.setProperty(k, "try " + Date.now());
+      try { send_(x); ok = true; n++; props.setProperty(k, "ok " + Date.now()); }
+      catch (e) { err = String(e.message || e).slice(0, 200); }
+    }
+    call_({ op: "outdone", id: x.id, ok: ok, err: err });
+  }
+  if ((j.flag || "") !== (props.getProperty("outSeen") || "")) {
+    props.setProperty("outSeen", j.flag || "");
+    const all = props.getProperties(); // 한 달 지난 표시는 지운다
+    for (const k in all) if (k.indexOf("s:") === 0 && Date.now() - Number(all[k].split(" ")[1]) > 30 * 864e5) props.deleteProperty(k);
+  }
+  return n;
+}
+
+function send_(x) {
+  const opt = { name: "유어팀" };
+  let t = null;
+  try { t = x.tid ? GmailApp.getThreadById(x.tid) : null; } catch (e) { t = null; }
+  const from = t ? t.getMessages().filter((m) => !m.isDraft() && addr_(m.getFrom()) === x.to) : [];
+  if (from.length) from[from.length - 1].reply(x.body, opt); // 손님 메일에 이어서 답장
+  else GmailApp.sendEmail(x.to, x.subject, x.body, opt);
 }
 
 function scan_() {

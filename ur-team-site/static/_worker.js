@@ -282,7 +282,7 @@ async function admin(req, env, url) {
   if (p === "/api/admin/leads") { // 문의함
     if (!kv) return J({ kv: false });
     if (req.method === "GET") { const rows = await listJson(kv, "lead:", 500), cfg = (await shopPubGet(kv).catch(() => ({ cfg: SHOP_CFG0 }))).cfg; // 답장 초안은 볼 때마다 지금 설정으로 만든다
-      return J({ kv: true, sms: custSmsOn(env), rows: (only3d ? rows.filter(is3dLead) : rows).map((r) => ({ ...r, draft: replyDraft(r, cfg) })) }); }
+      const mc = await kv.get("mailead:cfg", "json").catch(() => null); return J({ kv: true, sms: custSmsOn(env), gmail: mailOn(mc), rows: (only3d ? rows.filter(is3dLead) : rows).map((r) => ({ ...r, draft: replyDraft(r, cfg) })) }); }
     const b = await req.json().catch(() => ({})), id = String(b.id || "");
     if (req.method === "POST") { // 관리자가 직접 추가하는 문의 (전화 · 카톡으로 받은 손님) — 바로 계산기 · 견적서를 쓸 수 있게
       const now = Date.now(), s = (v, n) => String(v || "").trim().slice(0, n);
@@ -308,6 +308,7 @@ async function admin(req, env, url) {
       L.replies = [...(L.replies || []), { at: Date.now(), t, by: who }].slice(-20); L.updatedAt = Date.now();
       await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }); return J({ ok: true, lead: L });
     }
+    if (b.mail) return leadMailQueue(kv, id, L, b.mail, who); // 답장을 회사 Gmail 로 보내기 (사람이 확인하고 누른 것만) [mail]
     const was = L.status;
     for (const k of ["status", "notes", "amount", "doneAt", "ledgerId"]) if (k in b) L[k] = typeof b[k] === "string" ? b[k].slice(0, 4000) : b[k];
     if (L.status === "quoted" && was !== "quoted" && !L.quotedAt) L.quotedAt = Date.now(); // 견적 후속 연락 알림의 기준
@@ -1387,6 +1388,38 @@ async function mailLeadAdmin(req, env, url) {
   }
   return J({ on: !!c.hash, at: c.at, seen: c.seen, n: c.n || 0, last: c.last });
 }
+// 관리자 문의함 '메일로 보내기' [mail]: 보낼 글을 KV mailead:o:<번호> 에 넣고 mailead:oflag 를 바꾸면, Gmail 스크립트(outbox)가 1분마다 가져가 보내고 결과를 알려 준다.
+// 두 번 보내지 않는 책임은 스크립트의 표시(s:<번호>)에 있다 — 여기서 같은 글을 여러 번 내줘도 한 번만 나간다. 하루 넘게 못 보낸 글은 뒤늦게 나가지 않게 실패로 바꾼다.
+const mailOn = (c) => !!(c && c.hash && c.seen && Date.now() - c.seen < 864e5);
+async function leadMailQueue(kv, id, L, m, who, now = Date.now()) {
+  const to = String(L.email || "").trim().toLowerCase(), body = String(m.body || "").replace(/\r/g, "").trim().slice(0, 8000), subject = String(m.subject || "").replace(/\s+/g, " ").trim().slice(0, 150) || "유어팀입니다. 문의 주신 내용 답변드립니다";
+  if (!/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(to)) return J({ error: "email" });
+  if (body.length < 5) return J({ error: "short" });
+  if (/\[[^\]\n]*\/[^\]\n]*\]/.test(subject + "\n" + body)) return J({ error: "blank" }); // '[별도/포함]' 처럼 고르지 않은 빈칸이 남은 글
+  if (!mailOn(await kv.get("mailead:cfg", "json"))) return J({ error: "nolink" });
+  if ((L.mails || []).some((x) => x.st === "wait" && now - x.at < 864e5)) return J({ error: "wait" });
+  const oid = rid(16); await kv.put("mailead:o:" + oid, JSON.stringify({ lead: id, to, subject, body, tid: (L.mail && L.mail.tid) || "", at: now }), { expirationTtl: 7 * 86400 });
+  L.mails = [...(L.mails || []), { id: oid, at: now, t: body, by: who, st: "wait" }].slice(-20); L.updatedAt = now;
+  await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }); await kv.put("mailead:oflag", String(now));
+  return J({ ok: true, lead: L });
+}
+async function mailOut(env, kv, b, now) {
+  if (b.op === "outbox") {
+    const flag = (await kv.get("mailead:oflag")) || ""; if (!flag || (flag === String(b.seen || "") && now - +flag > 5 * 6e4 && Math.floor(now / 6e4) % 30)) return QJ({ ok: true, flag, items: [] }); // 새로 보낼 게 없으면 목록을 읽지 않는다 (KV 목록 읽기 한도). 5분은 KV 가 늦게 보일 때를 위한 여유, 30분마다 한 번은 놓친 것이 없는지 다시 본다
+    const items = []; for (const { id, ...x } of await listJson(kv, "mailead:o:", 20)) { if (now - x.at > 864e5) await mailDone(env, kv, id, x, false, "하루 넘게 Gmail 연결이 멈춰 보내지 못했습니다.", now); else items.push({ id, to: x.to, subject: x.subject, body: x.body, tid: x.tid }); }
+    return QJ({ ok: true, flag, items });
+  }
+  const id = String(b.id || ""), x = /^\w{16}$/.test(id) && (await kv.get("mailead:o:" + id, "json")); if (x) await mailDone(env, kv, id, x, !!b.ok, String(b.err || "").slice(0, 200), now);
+  return QJ({ ok: true });
+}
+async function mailDone(env, kv, oid, x, ok, err, now) {
+  const L = await kv.get("lead:" + x.lead, "json");
+  if (L) { const h = (L.mails || []).find((v) => v.id === oid); if (h) { h.st = ok ? "sent" : "fail"; if (ok) h.sentAt = now; else h.err = err; }
+    if (ok) L.mail = { ...(L.mail || {}), out: Math.max((L.mail && L.mail.out) || 0, now) }; L.updatedAt = now;
+    await kv.put("lead:" + x.lead, JSON.stringify(L), { expirationTtl: LEAD_TTL }); }
+  await kv.delete("mailead:o:" + oid);
+  if (!ok) await ownerAlert(env, `${(L && L.name) || "손님"}님께 보내는 메일이 나가지 않았어요: ${err || "알 수 없는 오류"} · ur-team.com/admin/#inbox`).catch(() => {});
+}
 async function leadMail(req, env, now = Date.now()) {
   const kv = store(env); if (!kv) return QJ({ error: "kv" }, 503);
   const key = (String(req.headers.get("authorization") || "").match(/^Bearer (\w{20,80})$/) || [])[1], c = key && (await kv.get("mailead:cfg", "json"));
@@ -1395,6 +1428,7 @@ async function leadMail(req, env, now = Date.now()) {
   let b; try { b = JSON.parse(raw); } catch { return QJ({ error: "json" }, 400); }
   if (!b || typeof b !== "object") return QJ({ error: "json" }, 400);
   if (b.op === "hello") { if (!c.seen || c.down || now - c.seen > 3 * 3600e3) { c.seen = now; delete c.down; await kv.put("mailead:cfg", JSON.stringify(c)); } return QJ({ ok: true, rules: MAIL_RULES }); } // 살아 있다는 표시는 3시간에 한 번만 쓴다
+  if (b.op === "outbox" || b.op === "outdone") return mailOut(env, kv, b, now);
   if (b.op !== "sync") return QJ({ error: "op" }, 400);
   const S = (v, n) => String(v ?? "").replace(/\u0000/g, "").trim().slice(0, n), T = (v) => { const t = Math.round(+v || 0); return t > 0 && t <= now + 6e5 ? Math.min(t, now) : 0; };
   const tidOk = (t) => /^[\w-]{6,40}$/.test(t), link = (u) => (/^https:\/\/mail\.google\.com\//.test(u || "") ? S(u, 300) : ""), save = (id, L) => kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
@@ -1452,7 +1486,7 @@ function replyDraft(L, cfg) {
   const m = String(L.message || ""), d = is3dLead(L) || /3d|3D|프린팅|출력/.test(m), hit = [], body = [];
   for (const [k, re, f] of REPLY_RULES) if (re.test(m)) { const t = f(cfg || SHOP_CFG0, d); if (t) { hit.push(k); body.push(t); } }
   const name = String(L.name || "").trim();
-  const t = [`안녕하세요, 유어팀입니다. ${name ? name + "님, " : ""}문의 주셔서 고맙습니다.`, ...(body.length ? body.slice(0, 4) : ["말씀하신 내용을 확인하고 바로 연락드리겠습니다."]), "더 궁금하신 점은 이 번호로 답장 주시거나 카카오톡 '유어팀'으로 물어봐 주세요."].join("\n\n");
+  const t = [`안녕하세요, 유어팀입니다. ${name ? name + "님, " : ""}문의 주셔서 고맙습니다.`, ...(body.length ? body.slice(0, 4) : ["말씀하신 내용을 확인하고 바로 연락드리겠습니다."]), "더 궁금하신 점은 이 메시지에 답장 주시거나 카카오톡 '유어팀'으로 물어봐 주세요."].join("\n\n");
   return { t, hit };
 }
 // ── 3D프린팅 문의 접수 알림톡 (SENS) ──

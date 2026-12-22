@@ -1098,7 +1098,7 @@ body.drawer-open{overflow:hidden}
     <details style="margin-top:8px"><summary class="muted">등록할 템플릿 문구 보기</summary><pre id="lkTpl" style="white-space:pre-wrap;background:#f4f5f7;padding:12px;font:inherit;font-size:13px"></pre></details>
   </div>
   <div class="card" id="mlCard" hidden><h2>메일 문의 자동 등록</h2>
-    <p class="muted">회사 Gmail 로 직접 온 문의를 10분마다 문의함에 넣습니다. 메일로 답장하면 '답장함'으로 바뀌고, 24시간 넘게 답하지 않으면 휴대폰으로 알려 드립니다. 스팸함에 들어간 홈페이지 상담 신청 메일도 받은편지함으로 꺼냅니다. 메일을 보내거나 지우지 않습니다.</p>
+    <p class="muted">회사 Gmail 로 직접 온 문의를 10분마다 문의함에 넣습니다. 메일로 답장하면 '답장함'으로 바뀌고, 24시간 넘게 답하지 않으면 휴대폰으로 알려 드립니다. 스팸함에 들어간 홈페이지 상담 신청 메일도 받은편지함으로 꺼냅니다. 연결하면 문의함에서 답장을 메일로 바로 보낼 수도 있습니다. 직접 보내기를 누른 답장만 나가고, 메일을 지우지 않습니다.</p>
     <p id="mlState" class="muted">불러오는 중…</p>
     <div class="row"><button class="btn pri" type="button" id="mlMake">연결 코드 만들고 복사</button><button class="btn" type="button" id="mlOff" hidden>연결 끊기</button><span class="muted" id="mlMsg" role="status"></span></div>
     <textarea id="mlCode" rows="5" readonly hidden aria-label="연결 코드" style="width:100%;margin-top:8px;font-family:monospace;font-size:12px"></textarea>
@@ -1501,7 +1501,7 @@ $("#pw").addEventListener("submit", async (e) => { e.preventDefault(); const f =
 
 // ── 문의함 · 견적서 ─────────────────────────────────────────
 const ST = { new: "신규", quoted: "견적 보냄", accepted: "주문 확정", paid: "결제 완료", making: "제작 중", shipped: "발송", done: "완료", lost: "보류 · 취소" };
-let LEADS = [], cur = null, LSMS = false;
+let LEADS = [], cur = null, LSMS = false, LGM = false;
 const tKST = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
 const MESH = /\.(stl|obj|3mf|ply|off|glb|gltf|amf|step|stp|iges|igs)$/i;
 // ── 3D 의뢰 후기: 기본 숨김, 사장님이 '공개'를 누른 것만 3D 메인 페이지에 실린다 ──
@@ -1530,7 +1530,7 @@ async function inbox() {
   p3rv().catch(() => {});
   const j = await (await fetch("/api/admin/leads", { credentials: "same-origin" })).json().catch(() => ({}));
   if (!j.kv) { $("#irows").innerHTML = '<tr><td colspan="6" class="muted">서버 저장 공간이 연결되어 있지 않습니다.</td></tr>'; return; }
-  LEADS = j.rows || []; LSMS = !!j.sms; drawInbox();
+  LEADS = j.rows || []; LSMS = !!j.sms; LGM = !!j.gmail; drawInbox();
 }
 // 견적을 보내고 3일 넘게 답이 없는 손님 (서버의 staleLead 와 같은 기준). '연락했어요'를 누르면 3일 동안 빠진다
 // 마지막 '손님 말'(in) · 마지막 '우리 답'(out): 서버 _worker.js 의 leadIO · needAns · staleLead 와 같은 기준 — 한쪽을 고치면 같이 고친다
@@ -1626,15 +1626,28 @@ $("#inewf").addEventListener("submit", async (e) => {
 });
 // 답장 초안: 서버가 자주 묻는 질문에서 찾아 만든 글 → 사장님이 고쳐서 복사하거나 문자로 보낸다 (저절로 보내지 않음)
 const RH = { ship: "배송 기간", fee: "배송비", return: "교환 · 반품", gift: "선물", build: "조립", stock: "재입고 · 출시", track: "주문 조회", price3d: "3D 견적", file3d: "3D 파일" };
+const MST = (r) => (r.st === "sent" ? "보냄" : r.st === "fail" ? "실패: " + esc(r.err || "") : Date.now() - r.at > 6e5 ? "아직 안 나감 (설정 · 백업에서 Gmail 연결을 확인해 주세요)" : "보내는 중 (1분 안에 나갑니다)");
 function replyBox(L) {
   const d = L.draft; if (!d || (!L.phone && !L.email)) return "";
-  const sent = (L.replies || []).map((r) => `<p class="muted" style="margin:6px 0 0">${new Date(r.at).toLocaleString("ko-KR")} 문자로 보냄 — ${esc(r.t.slice(0, 80))}${r.t.length > 80 ? "…" : ""}</p>`).join("");
+  const sent = (L.replies || []).map((r) => `<p class="muted" style="margin:6px 0 0">${new Date(r.at).toLocaleString("ko-KR")} 문자로 보냄 — ${esc(r.t.slice(0, 80))}${r.t.length > 80 ? "…" : ""}</p>`).join("") + (L.mails || []).map((r) => `<p class="muted" style="margin:6px 0 0">${tKST(r.at)} 메일 ${MST(r)} — ${esc(r.t.slice(0, 80))}${r.t.length > 80 ? "…" : ""}</p>`).join("");
+  const subj = L.funnel === "mail" ? "Re: " + ((L.message || "").split("\n")[0].replace("[메일 문의] ", "") || "문의") : "유어팀입니다. 문의 주신 내용 답변드립니다";
   return `<div class="note" style="margin-top:10px"><b>답장 초안</b> ${d.hit.length ? `<span class="muted">(${d.hit.map((k) => RH[k] || k).join(" · ")} 질문으로 보고 만든 글 — 확인 · 고쳐서 보내세요)</span>` : `<span class="muted">(맞는 자주 묻는 질문이 없어 인사만 만들었어요)</span>`}
     <textarea id="rpT" rows="7" style="width:100%;margin-top:6px;font:inherit">${esc(d.t)}</textarea>
-    <div class="row" style="margin-top:6px"><button class="btn sm" type="button" id="rpCopy">복사</button>${L.phone && LSMS ? ` <button class="btn sm pri" type="button" id="rpSend">문자로 보내기</button>` : ""} <span class="muted" id="rpMsg" role="status">${L.phone && !LSMS ? "문자 열쇠(네이버 SENS 또는 알리고)를 넣으면 여기서 바로 보낼 수 있어요." : ""}</span></div>${sent}</div>`;
+    ${L.email && LGM ? `<label style="display:block;margin-top:6px">메일 제목${L.funnel === "mail" ? ' <span class="muted">(손님 메일에 이어서 답장하면 원래 제목으로 나갑니다)</span>' : ""}<input id="rpSubj" maxlength="150" value="${esc(subj)}" style="width:100%"></label>` : ""}
+    <div class="row" style="margin-top:6px">${L.email && LGM ? '<button class="btn sm pri" type="button" id="rpMail">메일로 보내기</button> ' : ""}<button class="btn sm" type="button" id="rpCopy">복사</button>${L.phone && LSMS ? ` <button class="btn sm pri" type="button" id="rpSend">문자로 보내기</button>` : ""} <span class="muted" id="rpMsg" role="status">${L.phone && !LSMS ? "문자 열쇠(네이버 SENS 또는 알리고)를 넣으면 문자로도 보낼 수 있어요." : ""}${L.email && !LGM ? " 설정 · 백업에서 '메일 문의 자동 등록'을 연결하면 여기서 메일로 바로 보낼 수 있어요." : ""}</span></div>${sent}</div>`;
 }
 document.addEventListener("click", async (e) => {
   if (e.target.id === "rpCopy") { try { await navigator.clipboard.writeText($("#rpT").value); e.target.textContent = "복사됨"; } catch { $("#rpT").select(); } return; }
+  if (e.target.id === "rpMail" && cur) { const t = $("#rpT").value.trim(), s = $("#rpSubj").value.trim(), L = cur, say = (m) => { if (cur === L && $("#rpMsg")) $("#rpMsg").textContent = m; };
+    const bl = (s + "\n" + t).match(/\[[^\]\n]*\/[^\]\n]*\]/); if (bl) return say(`아직 고르지 않은 빈칸이 있습니다: ${bl[0]} — 고쳐서 보내 주세요.`);
+    if (t.length < 5) return say("보낼 글을 적어 주세요."); if (!confirm(`${L.name || "손님"}님(${L.email})께 회사 Gmail 로 이 글을 보낼까요?\n\n${t.slice(0, 300)}${t.length > 300 ? "…" : ""}`)) return;
+    e.target.disabled = true; say("보내는 중…");
+    const j = await (await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: L.id, mail: { subject: s, body: t } }) })).json().catch(() => ({}));
+    if (!j.ok) { e.target.disabled = false; return say({ nolink: "Gmail 연결이 끊겨 있습니다. 설정 · 백업에서 다시 연결해 주세요.", email: "손님 이메일 주소를 확인해 주세요.", blank: "아직 고르지 않은 빈칸이 있습니다. 고쳐서 보내 주세요.", wait: "앞서 보낸 메일이 아직 나가는 중입니다. 잠시 뒤 다시 보내 주세요." }[j.error] || "보내지 못했습니다. 잠시 뒤 다시 눌러 주세요."); }
+    Object.assign(L, j.lead); say("보내기를 눌렀습니다. 1분 안에 나가고, 결과를 여기에 알려 드립니다."); const oid = L.mails[L.mails.length - 1].id;
+    for (const ms of [45e3, 45e3, 90e3, 180e3]) { await new Promise((r) => setTimeout(r, ms)); const g = await fetch("/api/admin/leads", { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({})), n = (g.rows || []).find((l) => l.id === L.id), h = n && (n.mails || []).find((x) => x.id === oid);
+      if (h && h.st !== "wait") { Object.assign(L, { mails: n.mails, mail: n.mail }); drawInbox(); if (cur === L) $("#idAns").hidden = !needAns(L); say(h.st === "sent" ? "메일이 나갔습니다." : "나가지 않았습니다: " + (h.err || "")); if (h.st !== "sent") e.target.disabled = false; return; } }
+    return say("아직 나가지 않았습니다. 설정 · 백업에서 Gmail 연결을 확인해 주세요."); }
   if (e.target.id !== "rpSend" || !cur) return; const t = $("#rpT").value.trim(); if (t.length < 5) return;
   if (!confirm(`${cur.name || "손님"}님(${cur.phone})께 이 글을 문자로 보낼까요?`)) return; e.target.disabled = true; $("#rpMsg").textContent = "보내는 중…";
   const j = await (await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: cur.id, reply: t }) })).json().catch(() => ({}));

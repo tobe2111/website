@@ -430,3 +430,4 @@ node --experimental-sqlite cloudflare/scripts/a11y.mjs        # 접근성 실측
   무엇을 문의로 볼지는 서버 `MAIL_RULES`(고치면 스크립트를 다시 붙여넣지 않아도 됨), 못 알아본 것은 Gmail 라벨 '문의'. 메일로 답장 · 손님 재답장은 `lead.mail.out · in` 에 반영. 스팸함의 formsubmit.co 메일은 받은편지함으로 꺼냄.
   '답장 필요' = `needAns`(마지막 손님 말 ≥ 마지막 우리 답, `leadIO`) — 서버 · 관리자 화면 두 곳에 같은 식. `unansAlert` 가 24시간 · 3일 · 7일에 사장님 알림(2시간마다 `/api/shop/track`, 8~22시, KV `alert:unans`). 카톡 · 전화로 답했으면 '답장했어요'(`ansAt`).
   KV 앞머리 `lead:` 에 설정값을 넣으면 문의 목록에 섞인다(`lead:kakao` 는 `listJson` 이 거름) — 새 설정은 다른 앞머리로. 시험: `node --test ur-team-site/tools/lead-mail.test.mjs`.
+  **문의함에서 메일 보내기**(사장님 12-22): `PUT /api/admin/leads {id, mail:{subject, body}}` → `leadMailQueue` 가 KV `mailead:o:<번호>` 에 넣고, 같은 스크립트의 `outbox`(1분마다)가 회사 Gmail 로 보낸 뒤 결과를 `lead.mails` 에 남긴다. 사람이 누른 것만 나간다. 두 번 발송 막기는 스크립트의 `s:<번호>` 표시, 하루 넘게 못 보낸 글은 실패 처리, `[별도/포함]` 같은 빈칸이 남으면 막음. 첨부 파일은 아직 못 보냄.
