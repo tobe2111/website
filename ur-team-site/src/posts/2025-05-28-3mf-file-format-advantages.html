@@ -1,4 +1,4 @@
-<!-- {"title": "3MF 파일이란, STL 대신 3MF를 쓰면 좋은 경우", "date": "2025-05-28", "category": "3D프린팅", "summary": "3MF 파일은 형상과 함께 단위 · 색 · 여러 부품 · 출력 설정을 한 파일에 묶는 3D프린팅용 형식입니다. STL과 무엇이 다른지, 3MF가 유리한 경우와 보낼 때 주의할 점을 정리했습니다.", "cover": "/assets/img/blog/3mf-file-format-advantages-cover.webp"} -->
+<!-- {"title": "3MF 파일이란? 여는 법과 STL과의 차이, 바꾸는 법", "seoTitle": "3MF 파일이란? 여는 법 · STL과 차이 · 변환", "date": "2025-05-28", "updated": "2026-12-22", "keywords": ["3MF 파일", "3MF 파일 열기", "3MF STL 차이", "3mf to stl", "STL 3MF 변환"], "category": "3D프린팅", "summary": "3MF 파일은 모양 · 단위 · 색 · 출력 설정을 한 파일에 묶는 3D프린팅용 형식입니다. 설치 없이 여는 법, STL과 차이, 서로 바꾸는 법, 보낼 때 주의할 점을 정리했습니다.", "cover": "/assets/img/blog/3mf-file-format-advantages-cover.webp"} -->
 <p>3MF 파일은 3D프린팅을 위해 만든 형식으로, 형상뿐 아니라 단위, 색과 재료, 여러 부품의 이름과 배치, 출력 설정까지 한 파일 안에 묶어 담습니다. 겉으로는 파일 하나지만 안은 압축된 꾸러미라 같은 형상이라도 STL보다 용량이 작은 경우가 많습니다. 크기 혼동을 줄이고 싶거나 부품이 여럿인 일이라면 STL 대신 3MF를 쓰는 편이 유리합니다.</p>
 <p><strong>핵심 요약</strong></p>
 <ul>
@@ -6,6 +6,13 @@
   <li>부품 여러 개를 이름과 위치를 유지한 채 한 파일로 넘길 수 있습니다.</li>
   <li>압축된 꾸러미라 같은 형상의 STL보다 용량이 작은 경우가 많습니다.</li>
   <li>슬라이서 설정이 함께 저장된 3MF는 받는 쪽 장비와 맞지 않을 수 있어, 형상만 쓰겠다고 알려 주는 것이 좋습니다.</li>
+</ul>
+
+<h2>3MF 파일은 어떻게 여나요?</h2>
+<ul>
+  <li><strong>보기만 할 때</strong>: 무료 <a href="/3d-viewer/3mf/">3MF 뷰어</a>에 파일을 끌어 놓습니다. 설치 · 회원가입이 없고 파일은 서버로 올라가지 않습니다.</li>
+  <li><strong>직접 출력할 때</strong>: Bambu Studio · PrusaSlicer · Cura 같은 슬라이서에서 엽니다. 다른 프린터용 설정이 들어 있으면 '모양만 가져오기'를 고릅니다.</li>
+  <li><strong>STL이 필요할 때</strong>: <a href="/3d-converter/3mf-to-stl/">3MF → STL 변환기</a>로 바꿉니다. 색과 출력 설정은 빠집니다.</li>
 </ul>
 
 <h2>3MF 파일 안에는 무엇이 들어 있나요?</h2>

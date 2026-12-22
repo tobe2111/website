@@ -238,6 +238,41 @@
    "kw": "모형 제작 업체",
    "url": "/3d-printing/architecture/",
    "vol": 90
+  },
+  {
+   "kw": "stp 파일",
+   "url": "/blog/2026-12-20-how-to-open-step-file/",
+   "vol": 880
+  },
+  {
+   "kw": "step 파일",
+   "url": "/blog/2026-12-20-how-to-open-step-file/",
+   "vol": 590
+  },
+  {
+   "kw": "glb 파일",
+   "url": "/blog/2025-10-14-glb-gltf-file-3d-printing/",
+   "vol": 880
+  },
+  {
+   "kw": "obj 파일",
+   "url": "/3d-viewer/obj/",
+   "vol": 320
+  },
+  {
+   "kw": "igs 파일",
+   "url": "/blog/2025-05-15-iges-file-open-convert/",
+   "vol": 210
+  },
+  {
+   "kw": "3mf 파일",
+   "url": "/blog/2025-05-28-3mf-file-format-advantages/",
+   "vol": 170
+  },
+  {
+   "kw": "x_t 파일",
+   "url": "/blog/2026-12-22-x-t-file-open-convert/",
+   "vol": 170
   }
  ],
  "history": {
@@ -263,7 +298,14 @@
    "3d프린팅 가격표": [0, ""],
    "키캡 제작": [0, ""],
    "금속 3d 프린팅": [0, ""],
-   "stp 뷰어": [65, ""]
+   "stp 뷰어": [65, ""],
+   "stp 파일": [0, ""],
+   "step 파일": [0, ""],
+   "glb 파일": [53, ""],
+   "obj 파일": [0, ""],
+   "igs 파일": [0, ""],
+   "3mf 파일": [56, ""],
+   "x_t 파일": [0, ""]
   },
   "2026-12-23": {
    "피규어 제작": [0, ""],
