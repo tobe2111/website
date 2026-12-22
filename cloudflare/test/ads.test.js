@@ -1642,6 +1642,8 @@ test("리포트 화면에서 마진율과 함께 '자동 운영도 켜기', 고�
   const base = `/ads/r/${await tokenOf("880002")}`;
   const r = await clientPost(`${base}/margin`, { margin: "40", autopilot: "1" });
   assert.equal(r.status, 200);
+  assert.equal((await r.json()).turnedOn, true, "지금 켰다는 것을 화면이 알 수 있게");
+  assert.equal((await (await clientPost(`${base}/margin`, { margin: "41", autopilot: "1" })).json()).turnedOn, false, "이미 켜져 있으면 아님");
   const c = await A.getClient(env.DB, "880002");
   assert.equal(Number(c.autopilot), 1); assert.equal(Number(c.margin_confirmed), 1); assert.ok(c.autopilot_on_at);
   await D.setSetting(env.DB, A.RUN_REQ_KEY, "");

@@ -813,9 +813,11 @@ A("rp-search") + fold("검색어 · 광고 문구", [negN ? "제외 후보 " + n
     var lv = e.submitter && e.submitter.getAttribute("data-level"), unk = !!(e.submitter && e.submitter.getAttribute("data-unknown"));
     post(BASE + "/margin", { margin: f.margin.value, unknown: unk ? "1" : "", autopilot: lv || (ap ? "1" : "") }).then(function (j) {
       btn.disabled = false;
-      if (j && j.ok && j.unknown) { msg.textContent = "저장했습니다. 시작 전 성과를 기준선으로 다시 계산합니다 (5~15분, 다 되면 화면이 저절로 바뀝니다)."; setTimeout(function () { location.reload(); }, 1200); }
+      // 자동 운영을 지금 켰으면 '이제 무엇이 일어나나'를 읽을 시간을 준 뒤 새로 고침
+      var on = j && j.ok && j.turnedOn ? " 자동 운영도 켰습니다: 다음 아침 분석부터 정해 둔 한도 안에서 알아서 바꾸고, 바꾼 것은 아침 메일과 이 화면에 남아 버튼 하나로 되돌릴 수 있습니다." : "", wait = on ? 6000 : 1200;
+      if (j && j.ok && j.unknown) { msg.textContent = "저장했습니다. 시작 전 성과를 기준선으로 다시 계산합니다 (5~15분, 다 되면 화면이 저절로 바뀝니다)." + on; setTimeout(function () { location.reload(); }, wait); }
       else if (j && j.ok && !j.confirmed) msg.textContent = "운영사로 저장했습니다, 고객 확인은 운영 콘솔의 '마진 확인함'으로 해 주세요.";
-      else if (j && j.ok) { msg.textContent = "저장했습니다. 새 마진으로 다시 계산합니다 (5~15분, 다 되면 화면이 저절로 바뀝니다)."; setTimeout(function () { location.reload(); }, 1200); }
+      else if (j && j.ok) { msg.textContent = "저장했습니다. 새 마진으로 다시 계산합니다 (5~15분, 다 되면 화면이 저절로 바뀝니다)." + on; setTimeout(function () { location.reload(); }, wait); }
       else msg.textContent = (j && j.error) || "저장하지 못했습니다.";
     }, function () { btn.disabled = false; msg.textContent = "연결이 끊겼습니다. 다시 해 주세요."; });
   });

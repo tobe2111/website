@@ -668,7 +668,7 @@ export async function adsClientMargin(ctx) {
   // 새 마진으로 이 고객만 다시 계산 (시험 = 메일은 운영사에게만 · 광고는 안 바꿈), 내일 아침까지 옛 마진 숫자가 남지 않게
   await A.requestRun(ctx.db, { mode: "test", only: c.customer_id, by: op ? (ctx.user && ctx.user.name) || "" : "고객(링크)" }).catch(() => {});
   try { const { kickAds } = await import("./adsKick.js"); await kickAds(ctx.env); } catch {}
-  return json({ ok: true, margin, unknown, confirmed: !!confirmed, autopilot: autoOn || !!c.autopilot, full: plusOn || !!c.autopilot_plus }, 200, NOSTORE);
+  return json({ ok: true, margin, unknown, confirmed: !!confirmed, turnedOn: autoOn, autopilot: autoOn || !!c.autopilot, full: plusOn || !!c.autopilot_plus }, 200, NOSTORE);
 }
 
 export async function adsMarkAction(ctx) {
