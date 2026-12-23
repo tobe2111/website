@@ -229,3 +229,16 @@
   .paybar--away[data-on="0"] { transform: translateY(100%); visibility: hidden; }
 }
 .ax .axq input:focus-visible { outline: none; box-shadow: 0 1px 0 var(--ink); } /* 밑줄이 굵어지는 것으로 초점을 보인다 */
+/* 맨 아래 만든 나라 한 줄 (사장님: 작게) */
+.cs__made { margin: 14px 0 0; font-size: 12px; line-height: 1.6; color: var(--mut); }
+/* 누르는 자리만 44px 이상으로 넓힌다 (보이는 크기는 그대로) */
+.axsw__o::before, .ax3dsw button::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+.ax3dsw button { position: relative; }
+.axlink { position: relative; }
+.axlink::after { content: ""; position: absolute; inset: -12px -6px; }
+/* 휴대폰: 구역 사이 빈칸 줄이기 */
+@media (max-width: 760px) {
+  .ax .axmore { padding-bottom: 32px; }
+  .ax .axfeat { padding-bottom: 48px; }
+  .ax .nt-sec { padding-bottom: 48px; }
+}
