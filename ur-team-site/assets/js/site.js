@@ -28,14 +28,14 @@
   const EN = root.lang === "en";
   const L = EN ? {
     menuOpen: "Open menu", menuClose: "Close menu",
-    needName: "Please enter your company and name.", needPhone: "Please enter your phone number.", needEmail: "Please enter a valid email address.",
+    needName: "Please enter your company and name.", needPhone: "Please enter your phone number.", needEmail: "Please enter a valid email address.", badPhone: "Please check your phone number.",
     needAgree: "Please agree to the collection and use of personal information.",
     off: "Online submissions are not open yet. Please reach us by KakaoTalk or phone.", sending: "Sending…",
     done: "Thank you. We received your request and will contact you within one business day.", fail: "Sending failed. Please try again, or reach us by KakaoTalk or phone.", submit: "Send",
     fileBig: "The file is larger than {n}MB. Please paste a share link instead, or send it by KakaoTalk or email.",
   } : {
     menuOpen: "메뉴 열기", menuClose: "메뉴 닫기",
-    needName: "이름 또는 업체명을 적어 주세요.", needPhone: "연락처를 적어 주세요.", needEmail: "이메일 주소를 정확히 적어 주세요.",
+    needName: "이름 또는 업체명을 적어 주세요.", needPhone: "연락처를 적어 주세요.", needEmail: "이메일 주소를 정확히 적어 주세요.", badPhone: "연락처 번호를 확인해 주세요.",
     needAgree: "개인정보 수집 · 이용에 동의해 주세요.",
     off: "지금은 온라인 접수 준비 중입니다. 카카오톡이나 전화로 문의해 주세요.", sending: "보내는 중…",
     done: "상담 신청이 접수되었습니다. 영업일 기준 1일 안에 연락드리겠습니다.", fail: "보내지 못했습니다. 다시 한 번 눌러 주시거나 카카오톡 · 전화로 문의해 주세요.", submit: "상담 신청하기",
@@ -340,8 +340,10 @@
         const el = f.querySelector(`[name="${n}"]`);
         if (el && !el.value.trim()) { e.preventDefault(); say(m, false); el.focus(); return; }
       }
-      const em = f.querySelector('[name="email"]'); // 문의는 연락처 · 이메일 둘 다 받는다
-      if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())) { e.preventDefault(); say(L.needEmail, false); em.focus(); return; }
+      const ph = f.querySelector('[name="phone"]'); // 연락처는 필수: 서버도 숫자 8자리부터 받는다
+      if (ph && ph.value.replace(/\D/g, "").length < 8) { e.preventDefault(); say(L.badPhone, false); ph.focus(); return; }
+      const em = f.querySelector('[name="email"]'); // 이메일은 required 칸에서만 필수, 선택 칸은 적었을 때만 모양을 본다
+      if (em && (em.required || em.value.trim()) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())) { e.preventDefault(); say(L.needEmail, false); em.focus(); return; }
       const agree = f.querySelector('[name="agree"]');
       if (agree && !agree.checked) { e.preventDefault(); say(L.needAgree, false); agree.focus(); return; }
       // 첨부 파일(견적 문의): 메일 전달 서비스가 받는 크기를 넘으면 보내기 전에 알린다
