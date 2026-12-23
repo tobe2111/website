@@ -153,3 +153,31 @@
 .ax .nt__open[hidden] { display: none; }
 /* 상품 사진 바로 아래 안내 한 줄 */
 .ax .gal__cg { margin: 10px 0 0; font-size: 12px; line-height: 1.6; color: var(--mut); word-break: keep-all; }
+
+/* 아득 첫 화면 영상 (2026-12-23 사장님). PC 는 검은 바탕 오른쪽에 영상, 왼쪽에 글. 휴대폰은 영상 아래 글 */
+.ax .axd--v .axd__vid { position: relative; overflow: hidden; background: #050505; }
+.axd__vid img, .axd__vid video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* 사진이 먼저 사라진 뒤 영상이 나타난다 (겹쳐 보이지 않게) */
+.axd__vid img { transition: opacity .45s; } .axd__vid video { opacity: 0; transition: opacity .5s .4s; } .axd__vid.is-on img { opacity: 0; } .axd__vid.is-on video { opacity: 1; }
+.axd__cg { position: absolute; z-index: 1; left: 16px; bottom: 14px; padding: 3px 8px; border-radius: 3px; background: rgba(0, 0, 0, .6); font-size: 12px; color: #e6e2da; }
+.ax .axd--v .axvid__b { z-index: 1; top: auto; bottom: 8px; right: 12px; border-radius: 4px; background: rgba(0, 0, 0, .55); font-size: 13px; }
+@media (max-width: 1000px) { .ax .axd--v .axd__vid { width: 100%; aspect-ratio: 21 / 16; } .ax .axd--v .axd__txt { padding-top: 28px; } }
+@media (min-width: 1001px) {
+  .ax .axd--v { --vw: min(80vw, 1370px); position: relative; display: flex; align-items: center; max-width: none; min-height: calc(var(--vw) * .525); padding: 0; background: #050505; }
+  .ax .axd--v .axd__vid { position: absolute; right: max(0px, (100vw - 1920px) / 2); top: 0; bottom: 0; width: var(--vw); }
+  .ax .axd--v .axd__vid::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #050505 0%, rgba(5, 5, 5, .9) 18%, rgba(5, 5, 5, .5) 32%, rgba(5, 5, 5, 0) 48%), linear-gradient(270deg, #050505, rgba(5, 5, 5, 0) max(0px, min(160px, (100vw - 1920px) * 9))); }
+  .ax .axd--v .axd__txt { width: 100%; max-width: var(--w); margin: 0 auto; padding: 0 clamp(20px, 4vw, 56px); pointer-events: none; } .ax .axd--v .axd__txt > * { max-width: 400px; pointer-events: auto; }
+  .ax .axd--v h1 { color: #f5f1ea; } .ax .axd--v .axd__sub, .ax .axd--v .axd__link { color: #d6d2ca !important; } .ax .axd--v .axd__link { text-decoration-color: rgb(214 210 202 / .5); }
+  .ax .axd--v .axd__btn { background: #f5f1ea; color: #14110d !important; } .ax .axd--v .axd__btn:hover { background: #fff; }
+  .axd__cg { left: auto; right: 96px; bottom: 26px; } .ax .axd--v .axvid__b { right: 20px; bottom: 12px; }
+}
+/* 옆으로 넘기는 영상 모음 */
+.axreel { padding-top: clamp(56px, 6vw, 88px); } .axreel .axsec__sub { margin: 6px 0 0; font-size: 14px; }
+.ax .axreel h2 { font-size: clamp(20px, 2vw, 26px); font-weight: 700; }
+.axreel__c { display: flex; gap: 6px; } .axreel__c button { min-width: 44px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; } .axreel__c button:hover { border-color: var(--ink); }
+.axreel__l { list-style: none; margin: 18px 0 0; padding: 0; display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; } .axreel__l::-webkit-scrollbar { display: none; }
+.axreel__l li { flex: 0 0 240px; scroll-snap-align: start; } .axreel__l a { display: block; color: var(--ink); text-decoration: none; } .axreel__l b { display: block; margin-top: 10px; font-size: 15px; font-weight: 600; word-break: keep-all; }
+.axreel__v { position: relative; display: block; aspect-ratio: 9 / 16; overflow: hidden; border-radius: 4px; background: #0b0b0c; } .axreel__v img, .axreel__v video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .axreel__v video { opacity: 0; transition: opacity .4s; } .axreel__v video.is-on { opacity: 1; }
+@media (max-width: 640px) { .ax .axreel h2 { font-size: 20px; } .axreel__l { gap: 12px; margin-inline: -20px; padding-inline: 20px; scroll-padding-inline: 20px; } .axreel__l li { flex-basis: 62vw; } .axreel__l b { font-size: 14px; } }
+/* 상품 페이지에 영상이 두 개일 때 */
+@media (min-width: 761px) { .axvid__in--2 { grid-template-columns: auto auto minmax(0, 1fr); gap: clamp(16px, 2.5vw, 36px); } .axvid__in--2 .axvid__box { width: min(340px, 30vw, 43vh); } }

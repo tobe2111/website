@@ -199,20 +199,22 @@ ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt=
   const sized = aSorted.filter((p) => p.dims && p.dims[0]).sort((a, b) => b.dims[0] - a.dims[0]), maxL = Math.max(...sized.map((p) => p.dims[0]));
   const bar = (n, mm, cls, href) => `<li class="${cls || ""}"><span class="axb__n">${href ? `<a href="${href}">${esc(n)}</a>` : esc(n)}</span><span class="axb__bar"><i style="--w:${((mm / maxL) * 100).toFixed(1)}%"></i></span><span class="axb__v">${mm >= 1000 ? (mm / 10).toFixed(0) + " cm" : mm < 200 ? Math.round(mm) + " mm" : cm(mm)}</span></li>`;
   const txParts = tx.parts || A.find((p) => p.code === "TR").parts;
-  // 아득 첫 화면 A안 (dino-kits 공통/쇼핑몰_시안/HeroA): 생활 사진 슬라이드 + 공룡별 사진 줄
+  // 아득 첫 화면 (2026-12-23 사장님): 조립 영상. 사진을 먼저 보이고 영상은 화면이 다 뜬 뒤 adeuk.js [data-hero] 가 화면 너비에 맞는 파일 하나만 받는다
+  // 느린 인터넷, 데이터 절약, 움직임 줄이기면 사진만. 파일: assets/shop/video/hero-pc(1280×672), hero-phone(840×640)
   function heroA() {
-    const L = (slug, n) => (LIFE[slug] || [])[n - 1];
-    // 스피노사우루스는 옛 판 사진이라 뺐다(2026-12-22 사장님). v4.8 사진이 오면 사장님 확인 뒤 ["spinosaurus", 1, …] 를 다시 넣는다. 5장 · 6장이면 넘김 시간이 저절로 맞는다(adeuk.css .axd--5)
-    // D안 (사장님 확정 2026-12-08): 여러 공룡, 사진을 자르지 않음(흐린 배경 + 통째로 보이는 사진)
-    const DS = [["t-rex", 1, "걷는 티라노사우루스", "Tyrannosaurus rex"], ["brachiosaurus-rearing", 4, "뒷발로 일어선 브라키오사우루스", "Brachiosaurus altithorax"], ["velociraptor", 3, "벨로키랍토르", "Velociraptor mongoliensis"],
-      ["quetzalcoatlus", 2, "케찰코아틀루스", "Quetzalcoatlus northropi"], ["t-rex-roaring", 3, "포효하는 티라노사우루스", "Tyrannosaurus rex"]]
-      .map(([slug, n, name, sci]) => ({ x: L(slug, n), name, sci })).filter((d) => d.x);
-    return `<section class="axd${DS.length === 5 ? " axd--5" : ""}" aria-label="아득 화석 골격 키트"><div class="axd__ph">${DS.map((d, i) => `<figure class="axd__s" style="--i:${i}"><img class="axd__bk" src="${d.x.f}-640.webp" alt="" width="${d.x.w}" height="${d.x.h}"${i ? ' loading="lazy" decoding="async"' : ""}><img class="axd__fit" src="${d.x.f}-1600.webp" srcset="${d.x.f}-640.webp 640w, ${d.x.f}-1600.webp 1600w" sizes="(max-width: 1000px) 100vw, 76vw" alt="${esc(d.x.alt)}" width="${d.x.w}" height="${d.x.h}"${i ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'}><figcaption class="axd__cap">${esc(d.name)}<br><i lang="la">${esc(d.sci)}</i></figcaption></figure>`).join("")}
-<div class="axd__bars" aria-hidden="true">${DS.map((d, i) => `<span><i style="--i:${i}"></i></span>`).join("")}</div></div><div class="axd__shade" aria-hidden="true"></div>
+    const V = (f) => `/assets/shop/video/${f}?v=${ver("assets/shop/video/" + f)}`;
+    return `<section class="axd axd--v" aria-label="아득 화석 골격 키트"><div class="axd__vid" data-hero><picture><source media="(max-width: 1000px)" srcset="${V("hero-phone.webp")}" width="840" height="640"><img src="${V("hero-pc.webp")}" alt="받침판 위에 선 걷는 티라노사우루스 화석 골격 키트" width="1280" height="672" fetchpriority="high"></picture><video data-pc="${V("hero-pc.mp4")}" data-phone="${V("hero-phone.mp4")}" muted loop playsinline preload="none" tabindex="-1" aria-label="뼈가 하나씩 맞춰져 티라노사우루스가 완성되는 3D 연출 영상, 소리 없음"></video><span class="axd__cg">3D 연출 화면</span><button type="button" class="axvid__b" data-hero-b hidden>멈춤</button></div>
 <div class="axd__txt"><h1>6,600만 년 전 공룡이,<br>당신 책상 위 피규어로.</h1>
 <p class="axd__sub">실제 화석 비율로 만든 뼈를 번호 따라 끼우면, <br>책상 위에 작은 자연사 박물관이.</p>
 <p class="axd__cta"><a class="axd__btn" href="#collection">공룡 고르기</a><a class="axd__link" href="/shop${aUrl(tx)}#view">3D로 크기 보기 &gt;</a></p>
 <ul class="axd__facts"><li><b>${aSorted.length}종</b> 공룡과 매머드</li><li><b>0방울</b> 접착제 필요 없음</li><li><b>약 2~3주</b> 주문 후 하나씩 제작</li><li><b>무료배송</b> 우체국 택배</li></ul></div></section>`;
+  }
+  // 옆으로 넘기는 영상 모음: shop/videos.json 에 있는 상품 영상을 그대로 쓴다. 재생은 adeuk.js [data-reel] 이 한 번에 하나만
+  function reelA() {
+    const L = aSorted.filter((p) => p.ready && VIDEOS[p.slug] && existsSync(join(ROOT, `assets/shop/video/${p.slug}.mp4`)));
+    const V = (p, x) => `/assets/shop/video/${p.slug}.${x}?v=${ver(`assets/shop/video/${p.slug}.${x}`)}`;
+    return L.length ? `<section class="axw axreel" id="videos"><div class="axhead"><h2 class="axr">영상으로 보기</h2><div class="axreel__c"><button type="button" data-reel-b hidden>멈춤</button><button type="button" data-reel-p aria-label="앞 영상">‹</button><button type="button" data-reel-n aria-label="다음 영상">›</button></div></div><p class="axsec__sub">실물 촬영이 아니라 3D로 만든 연출 화면이에요.</p>
+<ul class="axreel__l" data-reel>${L.map((p) => `<li><a href="/shop${aUrl(p)}"><span class="axreel__v" data-src="${V(p, "mp4")}"><img src="${V(p, "webp")}" alt="" width="720" height="1280" loading="lazy" decoding="async"></span><b>${esc(p.name)}</b></a></li>`).join("")}</ul></section>` : "";
   }
   function lifeA() { // 생활 사진 한 묶음 (목록 아래)
     const tr = A.find((x) => x.slug === "t-rex-roaring"), L = (slug, n) => (LIFE[slug] || [])[n - 1];
@@ -228,6 +230,7 @@ ${heroA()}
 <section class="axw" id="collection"><div class="axhead"><h2 class="axr">전체 상품 <span class="cnt">${aSorted.length}</span></h2>
 <div class="chips" role="group" aria-label="크기와 시대로 거르기"><button type="button" class="chip" aria-pressed="true" data-filter="">전체</button><button type="button" class="chip" aria-pressed="false" data-filter="big">140% 큰 판</button>${ERAS.filter((e) => aSorted.some((p) => eraOf(p) === e)).map((e) => `<button type="button" class="chip" aria-pressed="false" data-filter="${e}">${e}</button>`).join("")}</div></div>
 <ul class="axts" data-filter-list>${aSorted.map(aCard).join("")}</ul></section>
+${reelA()}
 ${lifeA()}
 <section class="axw sets" id="sets" data-sets="adeuk" hidden><div class="axhead"><h2>세트</h2></div><ul class="sets__l"></ul></section>
 <section class="axw axfeat" aria-label="아득의 특징"><div class="axfeat__g">
@@ -328,7 +331,9 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const shots = ph.length > 1 ? `<section class="axw axshots" id="detail"><h2 class="axr">가까이 보기</h2><p class="axsec__sub axr">작은 뼈 하나까지 나눠 만들었어요.</p><div class="axshots__g">${ph.slice(1).map((x) => `<figure class="axr"><img src="${x.f}-1600.webp" alt="${esc(p.name)} ${esc(x.cap)}" width="${x.w}" height="${x.h}" loading="lazy">${x.cap ? `<figcaption>${esc(x.cap)}</figcaption>` : ""}</figure>`).join("")}</div></section>` : "";
     // 제품 영상: assets/shop/video/<상품 주소 이름>.mp4 + .webp(표지) 두 파일만 넣으면 저절로 나온다 (허브가 확인한 720×1280, 소리 없는 영상)
     //   3D 로 만든 화면이라 실물 촬영이 아니라는 말을 꼭 붙인다. 재생 · 멈춤은 adeuk.js [data-axvid]
-    const vF = `assets/shop/video/${p.slug}`, vidSec = existsSync(join(ROOT, vF + ".mp4")) && existsSync(join(ROOT, vF + ".webp")) ? `<section class="axw axvid" id="video"><div class="axvid__in"><div class="axvid__box" data-axvid><video src="/${vF}.mp4?v=${ver(vF + ".mp4")}" poster="/${vF}.webp?v=${ver(vF + ".webp")}" width="720" height="1280" muted loop playsinline preload="none" aria-label="${esc(p.name)} 3D 연출 영상, 소리 없음"></video><button type="button" class="axvid__b" data-axvid-b>재생</button></div>
+    // videos.json 에서 "of" 가 이 상품인 줄은 제품 영상 옆에 덧붙인다 (예: 그림자 영상)
+    const vMore = Object.entries(VIDEOS).filter(([, v]) => v.of === p.slug);
+    const vF = `assets/shop/video/${p.slug}`, vidSec = existsSync(join(ROOT, vF + ".mp4")) && existsSync(join(ROOT, vF + ".webp")) ? `<section class="axw axvid" id="video"><div class="axvid__in${vMore.length ? " axvid__in--2" : ""}"><div class="axvid__box" data-axvid><video src="/${vF}.mp4?v=${ver(vF + ".mp4")}" poster="/${vF}.webp?v=${ver(vF + ".webp")}" width="720" height="1280" muted loop playsinline preload="none" aria-label="${esc(p.name)} 3D 연출 영상, 소리 없음"></video><button type="button" class="axvid__b" data-axvid-b>재생</button></div>${vMore.map(([k]) => { const f = `assets/shop/video/${k}`; return `<div class="axvid__box" data-axvid><video src="/${f}.mp4?v=${ver(f + ".mp4")}" poster="/${f}.webp?v=${ver(f + ".webp")}" width="720" height="1280" muted loop playsinline preload="none" aria-label="${esc(p.name)} 그림자 3D 연출 영상, 소리 없음"></video><button type="button" class="axvid__b" data-axvid-b>재생</button></div>`; }).join("")}
 <div class="axvid__t"><h2 class="axr">영상으로 보기</h2><p class="axsec__sub axr">실물 촬영이 아니라 3D로 만든 연출 화면이에요.</p></div></div></section>` : "";
     // 받침판 크기: 'cm 두 자리 + 두께' 로 짧게, mm 원래 값과 덧붙임 설명은 마우스를 올리면(title)
     const pm = String(p.plate || "").match(/^([\d.]+)\s*×\s*([\d.]+)\s*×\s*([\d.]+)/), c1 = (v) => (+v / 10).toFixed(1).replace(/\.0$/, "");
@@ -341,7 +346,7 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
 <div class="axr"><p class="axtile__k">받침판</p><h2>이름을 새긴 받침판.</h2><p class="axsec__sub">모든 키트에 검정 받침판이 함께 와요. 골격을 세우고, 무엇인지 알려 줘요.</p><dl class="axplate__dl">${plateRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "크기" && pTip ? ` title="${esc(pTip)}"` : ""}>${esc(v)}</dd></div>`).join("")}</dl></div></div></section>`;
     // 구글용 영상 정보. 올린 때와 길이는 shop/videos.json (영상을 새로 넣으면 한 줄 추가)
     const vI = VIDEOS[p.slug]; if (vidSec && !vI) throw new Error(`shop/videos.json 에 ${p.slug} 영상의 올린 때(at)와 길이(sec)를 적어 주세요`);
-    const vLd = vidSec ? [{ "@type": "VideoObject", name: `${p.name} 화석 골격 조립 키트, 3D 연출 영상`, description: `${p.name} 화석 골격 조립 키트의 뼈가 하나씩 맞춰져 완성되는 모습을 3D로 만든 연출 영상이에요. 실물 촬영이 아니에요.`, thumbnailUrl: [`${SHOP}/${vF}.webp?v=${ver(vF + ".webp")}`], uploadDate: vI.at, duration: `PT${vI.sec}S`, contentUrl: `${SHOP}/${vF}.mp4?v=${ver(vF + ".mp4")}`, inLanguage: "ko" }] : [];
+    const vLd = vidSec ? [{ "@type": "VideoObject", name: `${p.name} 화석 골격 조립 키트, 3D 연출 영상`, description: `${p.name} 화석 골격 조립 키트의 뼈가 하나씩 맞춰져 완성되는 모습을 3D로 만든 연출 영상이에요. 실물 촬영이 아니에요.`, thumbnailUrl: [`${SHOP}/${vF}.webp?v=${ver(vF + ".webp")}`], uploadDate: vI.at, duration: `PT${vI.sec}S`, contentUrl: `${SHOP}/${vF}.mp4?v=${ver(vF + ".mp4")}`, inLanguage: "ko" }, ...vMore.map(([k, v]) => { const f = `assets/shop/video/${k}`; return { "@type": "VideoObject", name: `${p.name} 그림자, 3D 연출 영상`, description: `벽에 비친 그림자에서 ${p.name} 화석 골격 조립 키트가 드러나는 모습을 3D로 만든 연출 영상이에요. 실물 촬영이 아니에요.`, thumbnailUrl: [`${SHOP}/${f}.webp?v=${ver(f + ".webp")}`], uploadDate: v.at, duration: `PT${v.sec}S`, contentUrl: `${SHOP}/${f}.mp4?v=${ver(f + ".mp4")}`, inLanguage: "ko" }; })] : [];
     const fb = `<div class="ax3d__fb">${scl}<img src="${wide.f}-1600.webp" alt="${esc(p.name)} ${esc(wide.cap || "")}" width="${wide.w}" height="${wide.h}" loading="lazy"></div>`;
     page({ path: `/shop/adeuk/${p.slug}/`, noindex: aBase(p) !== p, brand: "adeuk", ax: true, title: seoT, desc: mdesc.slice(0, 155), img: main.f + "-1600.webp", ld: [ld, ...vLd, faqLd(p, "adeuk")],
       crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"], [p.name, `/shop/adeuk/${p.slug}/`]],
