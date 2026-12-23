@@ -217,3 +217,15 @@
 .hslide__lg { position: absolute; z-index: 1; top: 14px; right: 20px; width: 54px; aspect-ratio: 169 / 96; background: url("brand/adeuk-ivory.png") 0 0 / contain no-repeat; opacity: .62; pointer-events: none; }
 .hslide__lg--o { width: 44px; aspect-ratio: 144 / 96; background-image: url("brand/ondeung-ivory.png"); }
 @media (min-width: 761px) { .hslide__lg { top: 28px; right: auto; left: max(clamp(20px, 4vw, 56px), calc((100% - var(--w)) / 2 + 56px)); width: 104px; } .hslide__lg--o { width: 78px; } }
+/* 돋보기를 누르면 머리 아래에 열리는 검색칸 (첫 화면 말고 다른 화면) */
+.axq { position: absolute; left: 0; right: 0; top: 100%; background: var(--bg); border-bottom: 1px solid var(--line); }
+.axq[hidden] { display: none; }
+.axq > div { display: flex; align-items: center; gap: 12px; height: 64px; }
+.axq input { flex: 1; min-width: 0; height: 44px; border: 0; border-bottom: 1px solid var(--ink); background: none; color: var(--ink); font: inherit; font-size: 16px; border-radius: 0; outline-offset: 4px; }
+.axq button { border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; min-width: 44px; min-height: 44px; cursor: pointer; }
+/* 알림 신청 칸이 보일 때 휴대폰의 겹치는 단추 숨기기 (구매 · 장바구니 단추는 숨기지 않는다) */
+@media (max-width: 760px) {
+  .paybar[data-on="0"] { transition: transform .2s, visibility .2s; }
+  .paybar--away[data-on="0"] { transform: translateY(100%); visibility: hidden; }
+}
+.ax .axq input:focus-visible { outline: none; box-shadow: 0 1px 0 var(--ink); } /* 밑줄이 굵어지는 것으로 초점을 보인다 */
