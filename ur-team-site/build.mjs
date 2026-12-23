@@ -665,7 +665,8 @@ const p3PageAsk = (html, name) => {
 // 무료 3D 도구(뷰어 · 변환기 · 도구): 끝에 있던 '견적 받기' 단추 상자를 그 자리에서 바로 적는 짧은 문의 칸으로 바꾼다
 const p3ToolAsk = (html, name) => html.replace(/<section class="cta">\s*<div class="wrap">(?:(?!<\/section>)[\s\S])*?href="\/3d-printing\/#quote"[\s\S]*?<\/section>/, () =>
   `<section class="sec sec--light"><div class="wrap">` + p3Ask({ id: "inq", title: "이 모델, 실물로 만들어 드릴까요?", text: "크기와 개수만 적어 주세요. 파일을 함께 올리시면 만들 수 있는지, 고칠 곳이 있는지 먼저 확인하고 금액을 알려 드립니다.",
-    hint: "예: 지금 연 파일을 높이 10cm로 2개, 흰색으로. 책상 위에 둘 거예요", from: esc(name), fromKey: "보고 온 페이지" }) + `</div></section>`);
+    hint: "예: 지금 연 파일을 높이 10cm로 2개, 흰색으로. 책상 위에 둘 거예요", from: esc(name), fromKey: "보고 온 페이지" }) + `</div></section>
+<div class="ask-bar" data-ask-bar data-after="${/<section class="tl[" ]/.test(html) ? "section.tl" : ".tl-top"}" data-end="#inq" hidden><p><b>${/data-p3tool/.test(html) ? "3D 모델, 실물로 만들어 드릴까요?" : "만들고 싶은 물건이 있으세요?"}</b></p><a class="btn btn--blue" href="#inq">견적 문의하기</a><button type="button" class="ask-bar__x" data-ask-x aria-label="닫기">×</button></div>`);
 
 function renderRaw(raw, file, route, lang, post, hub) {
   const { meta, body: rawBody } = metaOf(raw, file);
