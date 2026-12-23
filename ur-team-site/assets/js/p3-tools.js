@@ -1200,7 +1200,7 @@
   // 결과 창(무게 계산 · 출력 검사): 모델이 아주 작게 읽혀 크기를 묻는 중이면, 손님이 크기를 정한 뒤에 띄운다
   // (그 전에 띄우면 몇 mm 짜리로 계산한 '0 g · 최소 금액'이 나와 말이 안 된다)
   let popLater = false;
-  const popResult = () => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) { if (QS.jlc) openQuote(); else resultCalc(); } }; // 무게 계산 페이지: 즉시 견적이 켜져 있으면 공장 실제 가격 창을 바로 띄운다
+  const popResult = () => { if ($("[data-check-out]")) resultCheck(); else if ($("[data-calc]")) resultCalc(); }; // 무게 계산 페이지: 무게를 먼저 보여 주고, 금액은 그 창의 단추를 누를 때 (그때 파일을 보낸다)
   function popNow() { if (!popLater) return; popLater = false; setTimeout(popResult, 350); }
   async function load(files, opt) {
     files = [...files].filter(Boolean); if (!files.length) return;
@@ -1253,7 +1253,7 @@
       const loose = parts.length < 400 ? parts.reduce((n, p) => n + (p.idx.length < 6e6 ? Math.max(0, islands(p).size - 1) : 0), 0) : 0;
       $("[data-islands]").hidden = !loose;
       if (loose) $("[data-islands]").textContent = L.splitN(loose + parts.length);
-      say(parts.length > 1 ? L.manyParts(parts.length) : L.done);
+      say(QS.jlc && root.hasAttribute("data-compare") ? (EN ? "Ready. Sending your file to calculate the quote." : "준비됐습니다. 견적을 계산하려고 파일을 보냅니다.") : parts.length > 1 ? L.manyParts(parts.length) : L.done);
       if (ctx.miss.size) { const ms = [...ctx.miss].slice(0, 3).join(", ") + (ctx.miss.size > 3 ? ` +${ctx.miss.size - 3}` : "");
         say(EN ? `Some texture images were not included (${ms}), so those surfaces show the base color. Choose the images together with the model, or upload everything as one .zip.` : `겉면 그림 파일(${ms})이 없어 그 부분은 기본 색으로 보입니다. 그림 파일을 모델과 함께 고르거나 ZIP 하나로 묶어 올려 주세요.`); }
       busy(false);
@@ -1264,7 +1264,7 @@
   function use(list, name, quiet) { // 읽은 부품(또는 만든 모델)을 화면에 올린다
     parts = list; parts.forEach((p) => { p.on = true; if (!p.col) p.autoCol = p.fileCol || nameColor(p.name) || null; }); scaleNow = 1; if ($("[data-resize]")) $("[data-resize]").value = 100;
     baseName = name; upload(); refresh(); root.classList.add("is-ready"); offer(false);
-    if (QS.jlc) setTimeout(() => partnerOpts().catch(() => {}), 50); // 모델을 열자마자 공장에 미리 올려 분석을 시작 → 견적 창을 열 때 기다림이 줄어든다
+    if (QS.jlc && root.hasAttribute("data-compare")) setTimeout(() => partnerOpts().catch(() => {}), 50); // 견적 화면에서만 미리 보낸다. 도구(뷰어 · 변환 · 계산)는 '파일이 서버로 올라가지 않는다'고 약속하므로, 손님이 견적을 누르기 전에는 절대 보내지 않는다 (2026-12-24)
     if (!quiet) { beacon("open"); nudge(0); }
     if (root.hasAttribute("data-compare")) setTimeout(() => { priceReady.then(() => { openQuote(); runCompare(true); }); }, 250); // 견적 비교 페이지: 파일을 열면 팝업으로 바로 소재별 견적, 아래에는 비교 카드
   }
@@ -1517,8 +1517,9 @@
     if (!info || !lastCalc) return;
     showResult(EN ? "Estimate" : "계산 결과", (EN ? `About ${gram(lastCalc.g)} of ${lastCalc.mat}` : `${lastCalc.mat} ${lastCalc.g < 0.1 ? "" : "약 "}${gram(lastCalc.g)}`) + (lastCalc.price ? (EN ? ` · about ₩${fmt(lastCalc.price, 0)}` : ` · 약 ${fmt(lastCalc.price, 0)}원`) : ""), $("[data-calc-out]"),
       EN ? "Supports and brims are not included; real prints are usually 10–30 % heavier. Send the file and we will review it and quote by the actual material weight." : (lastCalc.min ? "아주 작은 모델이라 최소 금액이 적용되었습니다. " : "") + (lastCalc.price ? "예상 금액은 모델 출력만 계산한 참고 값이며, 크기 · 난이도 · 후처리에 따라 달라집니다. 상세한 견적은 문의 부탁드립니다. " : "") + "받침(서포트)과 바닥판은 빠진 값이라 실제로는 보통 10~30% 더 나옵니다. 파일을 보내 주시면 출력 전에 검토해 피드백을 드리고, 실제로 쓰인 재료 무게로 정확히 견적해 드립니다.",
-      EN ? "Get a print quote" : "이 무게로 출력 견적 받기");
+      QS.jlc ? (EN ? "See prices by material" : "소재별 금액 바로 보기") : EN ? "Get a print quote" : "이 무게로 출력 견적 받기");
   }
+  if ($("[data-calc]")) $("[data-result-cta]")?.addEventListener("click", (e) => { if (!QS.jlc) return; e.preventDefault(); e.stopImmediatePropagation(); $("[data-result]").close(); openQuote(); }, true);
   function resultCheck() {
     if (!info || !lastCheck) return;
     showResult(EN ? "Check result" : "검사 결과", lastCheck.head, $("[data-check-out] ul.tl__ck"),
