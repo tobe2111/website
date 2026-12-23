@@ -625,7 +625,7 @@ function render(file, lang) {
 }
 
 // 3D프린팅 짧은 문의 칸(한국어): 글 끝과 소재 · 용도별 페이지 끝에 그 자리에서 바로 묻게 한다.
-// 이름 · 연락처 · 만들 물건만 받고 사진 · 스케치 · 파일은 선택(5MB 이하). 접수 방식은 상담 페이지 폼과 같다(site.js 의 data-lead).
+// 이름 · 연락처 · 이메일(문의는 휴대폰 · 이메일 둘 다 받는다, 서버도 없으면 거절) · 만들 물건을 받고 사진 · 스케치 · 파일은 선택(5MB 이하). 접수 방식은 상담 페이지 폼과 같다(site.js 의 data-lead).
 const p3Ask = ({ id, title, text, hint, from, fromKey }) => `<aside class="post__cta post__cta--p3" id="${id}">
       <div class="post__cta-tx"><b>${title}</b>
         <p>${text}</p>
@@ -641,6 +641,7 @@ const p3Ask = ({ id, title, text, hint, from, fromKey }) => `<aside class="post_
           <label><span>이름 (또는 업체명)</span><input name="name" required maxlength="60" autocomplete="name" placeholder="예: 홍길동"></label>
           <label><span>연락처</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
         </div>
+        <label><span>이메일 (견적서 받을 주소)</span><input name="email" type="email" required maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
         <label><span>사진 · 스케치 · 3D 파일 (선택, 5MB 이하 한 개)</span><input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
         <label class="agree"><input type="checkbox" name="agree" value="1" required><span>상담 회신을 위한 개인정보 수집 · 이용에 동의합니다 (<a href="/privacy/" target="_blank">개인정보처리방침</a>).</span></label>
@@ -660,6 +661,10 @@ const p3PageAsk = (html, name) => {
   return html.replace(re, (_, title, text, pre) => p3Ask({ id: "inq", title, text, hint: P3_HINT(pre), from: esc(name), fromKey: "보고 온 페이지" }))
     .replaceAll('href="/3d-printing/#quote" data-prefill=', 'href="#inq" data-prefill=');
 };
+// 무료 3D 도구(뷰어 · 변환기 · 도구): 끝에 있던 '견적 받기' 단추 상자를 그 자리에서 바로 적는 짧은 문의 칸으로 바꾼다
+const p3ToolAsk = (html, name) => html.replace(/<section class="cta">\s*<div class="wrap">(?:(?!<\/section>)[\s\S])*?href="\/3d-printing\/#quote"[\s\S]*?<\/section>/, () =>
+  `<section class="sec sec--light"><div class="wrap">` + p3Ask({ id: "inq", title: "이 모델, 실물로 만들어 드릴까요?", text: "크기와 개수만 적어 주세요. 파일을 함께 올리시면 만들 수 있는지, 고칠 곳이 있는지 먼저 확인하고 금액을 알려 드립니다.",
+    hint: "예: 지금 연 파일을 높이 10cm로 2개, 흰색으로. 책상 위에 둘 거예요", from: esc(name), fromKey: "보고 온 페이지" }) + `</div></section>`);
 
 function renderRaw(raw, file, route, lang, post, hub) {
   const { meta, body: rawBody } = metaOf(raw, file);
@@ -685,6 +690,7 @@ function renderRaw(raw, file, route, lang, post, hub) {
   let body = (post ? rawBody : withTopic(rawBody))
     .replace(/<!--@\s*([\w-]+)\s*-->/g, (_, n) => partial(lang, n === "cta" && sec ? "cta-" + sec : n));
   if (sec === "p3" && !post) body = p3PageAsk(body, meta.name || meta.title);
+  if (lang === "ko" && !post && /^\/3d-(viewer|converter|tools)\//.test(route.path)) body = p3ToolAsk(body, meta.name || meta.title);
   const inq = body.includes('id="inq"');
   if (sec && !post) body += sec === "mk"
     ? `\n<nav class="rf-mbar" aria-label="빠른 상담"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}">네이버 광고 무료 점검</a><a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`
@@ -993,12 +999,12 @@ function renderPosts(lang) {
     "당근 · 지역 마케팅": "일반 마케팅,당근마켓", "블로그 · 콘텐츠": "일반 마케팅,블로그 마케팅", "마케팅 전략 · 성과": "일반 마케팅",
     "병원 마케팅": "병원 마케팅", "국내 유통": "국내 유통", "해외 수출": "해외 수출" };
   const contactFor = (p) => `/contact/?${new URLSearchParams({ ...(TOPIC_FORM[p.category] ? { topic: TOPIC_FORM[p.category] } : {}), from: p.title })}`.replace(/&/g, "&amp;");
-  // 글 끝 상담: 이름 · 연락처만 적으면 바로 접수되는 짧은 폼 + 카카오톡 · 전화
+  // 글 끝 상담: 이름 · 연락처 · 이메일만 적으면 바로 접수되는 짧은 폼 + 카카오톡 · 전화
   // (상담 페이지로 한 번 더 넘어가지 않아도 되게. 접수 방식은 상담 페이지 폼과 같다)
   const EN_ = lang === "en";
   const aside = `<aside class="post__cta" id="ask">
       <div class="post__cta-tx"><b>${EN_ ? "How would this apply to your business?" : "이 주제, 우리 회사에는 어떻게 적용할까요?"}</b>
-        <p>${EN_ ? "Leave your name and number and we will call you back. Consultations are free, and you get a full written quote before anything starts." : "이름과 연락처만 남기시면 담당자가 연락드립니다. 상담은 무료이고, 시작 전에 모든 비용이 적힌 견적서를 드립니다."}</p></div>
+        <p>${EN_ ? "Leave your name, number and email and we will call you back. Consultations are free, and you get a full written quote before anything starts." : "이름, 연락처, 이메일만 남기시면 담당자가 연락드립니다. 상담은 무료이고, 시작 전에 모든 비용이 적힌 견적서를 드립니다."}</p></div>
       <form class="qform" method="post" action="{{formAction}}" data-lead novalidate>
         <p class="msg" data-msg role="status" aria-live="polite"></p>
         <input type="hidden" name="message" value="">{{topicField}}
@@ -1007,6 +1013,7 @@ function renderPosts(lang) {
           <label><span>${EN_ ? "Company · name" : "업체명 · 담당자"}</span><input name="name" required maxlength="60" autocomplete="organization" placeholder="${EN_ ? "e.g. UrTeam / Jane" : "예: 유어팀 / 홍길동"}"></label>
           <label><span>${EN_ ? "Phone" : "연락처"}</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
         </div>
+        <label><span>${EN_ ? "Email" : "이메일"}</span><input name="email" type="email" required maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
         <label class="qform__q"><span>${EN_ ? "Question (optional)" : "궁금한 점 (선택)"}</span><input maxlength="300" data-msg-part="문의 내용" placeholder="${EN_ ? "e.g. Our ads cost too much per lead" : "예: 광고비 대비 문의가 적어요"}"></label>
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
         <label class="agree"><input type="checkbox" name="agree" value="1" required><span>${EN_ ? 'I agree to the collection and use of my details for this consultation (<a href="/en/privacy/" target="_blank">privacy policy</a>).' : '상담 회신을 위한 개인정보 수집 · 이용에 동의합니다 (<a href="/privacy/" target="_blank">개인정보처리방침</a>).'}</span></label>
