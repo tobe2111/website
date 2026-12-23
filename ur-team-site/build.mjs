@@ -637,7 +637,7 @@ const p3Ask = ({ id, title, text, hint, from, fromKey }) => `<aside class="post_
         <input type="hidden" data-msg-part="관심 분야" value="3D프린팅 제작">
         <input type="hidden" data-msg-part="${fromKey}" value="${from}">
         <label><span>만들고 싶은 것</span><textarea rows="2" maxlength="600" data-msg-part="만들 물건" data-draft placeholder="${hint}"></textarea></label>
-        <label class="qform__up"><span data-up>사진이나 파일 붙이기 (5MB 이하)</span><input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
+        <label class="qform__up"><span data-up>사진이나 파일 붙이기</span><input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
         <div class="qform__row">
           <label><span>이름</span><input name="name" required maxlength="60" autocomplete="name" placeholder="홍길동"></label>
           <label><span>연락처</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
@@ -695,7 +695,7 @@ function renderRaw(raw, file, route, lang, post, hub) {
   const inq = body.includes('id="inq"');
   if (sec && !post) body += sec === "mk"
     ? `\n<nav class="rf-mbar" aria-label="빠른 상담"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}">네이버 광고 무료 점검</a><a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`
-    : `\n<nav class="rf-mbar" aria-label="빠른 견적"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 견적</a>${inq ? `<a class="btn btn--ghost" href="#inq">문의하기</a>` : ""}<a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`;
+    : `\n<nav class="rf-mbar" aria-label="빠른 견적"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 견적</a>${inq || body.includes('id="quote"') ? `<a class="btn btn--ghost" href="#${inq ? "inq" : "quote"}">문의하기</a>` : ""}<a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`;
   // 마케팅 상품 탭: 지금 보고 있는 상품에 표시
   if (meta.tab) body = body.replace(`data-tab="${meta.tab}"`, `data-tab="${meta.tab}" aria-current="page"`);
   const { path, url, out } = route;
