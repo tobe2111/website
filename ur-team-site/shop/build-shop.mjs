@@ -182,7 +182,7 @@ ${head}${ax ? `<link rel="stylesheet" href="/assets/shop/lux.css?v=${luxV}"><lin
   const tx = A.find((p) => p.slug === "t-rex") || A[0];
   // ── 아득 ─────────────────────────────────────────
   // 목록에는 공룡마다 카드 하나 — 140% 큰 판은 기본판 페이지 안에서 고른다
-  // 사진 안내 (2026-12-23 사장님). 실물을 찍은 사진으로 바꾸면 이 줄과 csInfo 의 같은 뜻 줄을 함께 뺀다
+  // 사진 안내 (2026-12-23 사장님). 실물을 찍은 사진으로 바꾸면 이 줄과 csInfo 의 같은 뜻 줄을 함께 뺀다. 온등 상품 페이지도 같은 줄을 쓴다
   const CG_NOTE = "사진은 실물 촬영이 아니라 제품 모양 그대로 만든 연출 이미지예요. 실제 제품과 색과 표면이 조금 다를 수 있어요.";
   const aPair = (p) => (!p.big && p.pair && A.find((x) => x.slug === p.pair)) || null;
   const ERAS = ["트라이아스기", "쥐라기", "백악기", "빙하기"];
@@ -436,7 +436,7 @@ ${sizedO.length ? `<section class="axw axsize" id="size"><h2 class="axr">책상 
       body: `<nav class="axs" aria-label="${esc(p.name)} 메뉴"><div class="axs__in"><b class="axs__t">${esc(p.name)}</b><div class="axs__l"><a href="#spec">사양</a><a href="#how">켜는 법</a><a href="#faq">질문</a><a class="axs__buy" href="#buy">구매하기</a></div></div></nav>
 <nav class="crumb axw" aria-label="현재 위치"><a href="/shop/ondeung/">온등</a> <span>/</span> <a href="/shop/ondeung/#s-${p.series}">${esc(sn)}</a> <span>/</span> ${esc(p.name)}</nav>
 <section class="axpd axw oxpd"><div class="axpd__gal gal" data-gal><figure class="gal__main">${main ? `<img src="${main[0]}" alt="온등 ${esc(p.name)} — ${esc(main[1])}" width="600" height="750" fetchpriority="high">` : ""}<figcaption>${main ? esc(main[1]) : ""}</figcaption></figure>
-${shots.length > 1 ? `<div class="gal__thumbs">${shots.map((x, i) => `<button type="button" data-src="${x[0]}" data-cap="${esc(x[1])}" aria-label="${esc(x[1])}"${i ? "" : ' aria-current="true"'}><img src="${x[0]}" alt="" width="120" height="150" loading="lazy"></button>`).join("")}</div>` : ""}</div>
+${shots.length > 1 ? `<div class="gal__thumbs">${shots.map((x, i) => `<button type="button" data-src="${x[0]}" data-cap="${esc(x[1])}" aria-label="${esc(x[1])}"${i ? "" : ' aria-current="true"'}><img src="${x[0]}" alt="" width="120" height="150" loading="lazy"></button>`).join("")}</div>` : ""}<p class="gal__cg">${CG_NOTE}</p></div>
 <div class="axpd__buy" id="buy"><p class="axpd__no">${esc(p.code)} · ${esc(p.cat)} 무늬</p><h1>${esc(p.name)}</h1>
 <p class="axpd__desc">${esc(p.desc)}</p>
 <ul class="axfacts">${facts.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
