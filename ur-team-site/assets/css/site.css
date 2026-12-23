@@ -2723,7 +2723,7 @@ a.prod:hover b { color: var(--accent); }
 .ask-bar__x:hover { color: #fff; background: rgba(255, 255, 255, .1); }
 @media (max-width: 520px) { .ask-bar { gap: 8px; padding-left: 14px; } .ask-bar p { font-size: 14px; } .ask-bar .btn { padding: 0 12px; font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { .ask-bar { transition: none; } }
-.float.is-ask { transform: translateY(16px); opacity: 0; pointer-events: none; }
+.float.is-ask, .float.is-form { transform: translateY(16px); opacity: 0; pointer-events: none; }
 
 /* ── 특수 소재 페이지 (/3d-printing/nylon · metal · clear-resin) ───────────── */
 .sp-top { padding-top: 28px; padding-bottom: 36px; }
@@ -5073,3 +5073,18 @@ img, svg, a { -webkit-user-drag: none; }
 .kdone p.kdone__no { margin-top: 2px; }
 .kdone__no b { color: #374151; font-weight: 600; font-variant-numeric: tabular-nums; }
 .kdone__toast { margin: 0; padding: 9px 12px; border-radius: 10px; background: #111827; color: #fff; font-size: 13px; text-align: center; }
+
+/* 3D프린팅 짧은 문의 칸 (글 끝 · 소재 · 용도별 페이지 끝) */
+.qform textarea { width: 100%; padding: 12px 14px; font: inherit; font-size: 16px; line-height: 1.5; color: var(--ink); background: #fff; border: 1px solid transparent; border-radius: var(--r); resize: vertical; }
+.qform textarea:focus-visible { outline: 3px solid #8fb0ff; outline-offset: 1px; }
+.qform input[type="file"]:not(.hp) { height: auto; padding: 11px 12px; font-size: 14px; }
+.post__cta--p3 { margin-top: 40px; border-radius: var(--r); scroll-margin-top: calc(var(--hd) + 16px); }
+.post__cta .qform__pts { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 15px; line-height: 1.55; color: rgba(255, 255, 255, .85); }
+.qform__pts li { position: relative; padding-left: 18px; }
+.qform__pts li::before { content: ""; position: absolute; left: 0; top: .5em; width: 8px; height: 5px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
+.qform__file a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.sec .post__cta--p3 { margin-top: 0; }
+.prose .ask-in .ask-in__file { width: 100%; font-size: 14px; }
+.prose .ask-in .ask-in__file a { text-decoration: underline; text-underline-offset: 3px; }
+.rf-mbar:has(a:nth-child(3)) { grid-template-columns: minmax(0, 1.35fr) minmax(0, .9fr) minmax(0, .9fr); gap: 6px; }
+.rf-mbar:has(a:nth-child(3)) .btn { padding: 0 6px; font-size: 14px; }
