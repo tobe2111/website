@@ -90,7 +90,7 @@ export function makeEnv(extra = {}) {
   const { bare, ...rest } = extra;
   return {
     DB: makeD1(bare), MEDIA: makeR2(), ASSETS: makeAssets(),
-    SESSION_SECRET: "test-secret-cf", PUBLIC_SCHEME: "https",
+    SESSION_SECRET: "test-secret-cf", PUBLIC_SCHEME: "https", IGNORE_HOLIDAY_TODAY: "1",
     ...rest,
   };
 }
