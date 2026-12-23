@@ -204,6 +204,7 @@ ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt=
   function heroA() {
     const V = (f) => `/assets/shop/video/${f}?v=${ver("assets/shop/video/" + f)}`;
     return `<section class="axd axd--v" aria-label="아득 화석 골격 키트"><div class="axd__vid" data-hero><picture><source media="(max-width: 1000px)" srcset="${V("hero-phone.webp")}" width="840" height="640"><img src="${V("hero-pc.webp")}" alt="받침판 위에 선 걷는 티라노사우루스 화석 골격 키트" width="1280" height="672" fetchpriority="high"></picture><video data-pc="${V("hero-pc.mp4")}" data-phone="${V("hero-phone.mp4")}" muted loop playsinline preload="none" tabindex="-1" aria-label="뼈가 하나씩 맞춰져 티라노사우루스가 완성되는 3D 연출 영상, 소리 없음"></video><span class="axd__cg">3D 연출 화면</span><button type="button" class="axvid__b" data-hero-b hidden>멈춤</button></div>
+<div class="axd__lg" aria-hidden="true"><img src="/assets/shop/brand/adeuk-ivory.png" alt="" width="169" height="96"></div>
 <div class="axd__txt"><h1>6,600만 년 전 공룡이,<br>당신 책상 위 피규어로.</h1>
 <p class="axd__sub">실제 화석 비율로 만든 뼈를 번호 따라 끼우면, <br>책상 위에 작은 자연사 박물관이.</p>
 <p class="axd__cta"><a class="axd__btn" href="#collection">공룡 고르기</a><a class="axd__link" href="/shop${aUrl(tx)}#view">3D로 크기 보기 &gt;</a></p>

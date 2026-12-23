@@ -196,3 +196,8 @@
 .axcg { display: block; margin-top: 4px; color: var(--mut); font-size: 13px; line-height: 1.5; }
 .axvid__f { position: relative; } .axvid__f .axcg { position: absolute; top: 100%; left: 0; margin-top: 8px; }
 @media (max-width: 760px) { .axvid__f { width: min(100%, 340px); margin-inline: auto; } .axvid__f .axcg { position: static; } }
+/* 첫 화면 영상 위 작은 로고 (영상 파일은 그대로, 화면 크기에 맞춰 얹음) */
+.ax .axd--v { position: relative; }
+.axd__lg { position: absolute; z-index: 1; top: 0; left: 0; right: 0; max-width: var(--w); margin: 0 auto; padding: 14px 20px; pointer-events: none; }
+.axd__lg img { display: block; width: 66px; height: auto; opacity: .62; }
+@media (min-width: 1001px) { .axd__lg { padding: 30px clamp(20px, 4vw, 56px); } .axd__lg img { width: 104px; } }
