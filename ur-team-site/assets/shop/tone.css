@@ -181,3 +181,14 @@
 @media (max-width: 640px) { .ax .axreel h2 { font-size: 20px; } .axreel__l { gap: 12px; margin-inline: -20px; padding-inline: 20px; scroll-padding-inline: 20px; } .axreel__l li { flex-basis: 62vw; } .axreel__l b { font-size: 14px; } }
 /* 상품 페이지에 영상이 두 개일 때 */
 @media (min-width: 761px) { .axvid__in--2 { grid-template-columns: auto auto minmax(0, 1fr); gap: clamp(16px, 2.5vw, 36px); } .axvid__in--2 .axvid__box { width: min(340px, 30vw, 43vh); } }
+
+/* 손가락으로 누르기 쉽게: 머리말, 꼬리말, 배너 단추의 누르는 칸을 키운다 (보이는 크기는 그대로) */
+.ax .axh__brands a, .ax .axh__util a, .ax .axs__l a:not(.axs__buy), .ax .axf__nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.ax .axf__nav { row-gap: 0; }
+.ax .hslides__dots button, .ax .hslides__dots button[aria-current="true"] { height: 44px; margin-block: -10px; }
+@media (max-width: 640px) { .ax .axs__l a:not(.axs__buy) { display: none; } }
+/* 휴대폰에서 닫힌 필터 창은 키보드와 화면 낭독에서도 숨긴다 */
+@media (max-width: 1000px) { .osh__f { visibility: hidden; transition: transform .35s var(--ease), visibility 0s .35s; } .osh--open .osh__f { visibility: visible; transition: transform .35s var(--ease); } }
+/* 상자 안내 (상자 속 QR) */
+.ax .kbox { padding-top: clamp(32px, 5vw, 64px); padding-bottom: 80px; } .ax .kbox h1 { font-size: clamp(24px, 3vw, 34px); } .ax .kbox__steps h2 { font-size: 18px; font-weight: 700; } .ax .kbtn { border-radius: 4px; } .ax .kbox__steps figure img { border-radius: 4px; background: #000; }
+.ax .kbtn:not(.kbtn--line) { color: var(--on); } .ax .kbox__steps figure { max-width: 520px; }

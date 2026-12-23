@@ -225,8 +225,6 @@
 .axt h3 small { background: linear-gradient(100deg, var(--mut) 40%, #fff 50%, var(--mut) 60%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: ax-sheen 3.2s ease-in-out infinite; }
 .axt__real { margin: 0; font-size: 13px; color: var(--mut2); }
 /* animation-timeline 을 모르는 브라우저: 화면에 들어올 때 adeuk.js 가 is-in 을 붙인다 */
-.ax-io .axr { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s var(--ease, ease); }
-.ax-io .axr.is-in { opacity: 1; transform: none; }
 .ax-io .axb__bar i { transform: scaleX(0); transition: transform 1s var(--ease, ease); }
 .ax-io .is-in .axb__bar i, .ax-io .axb.is-in .axb__bar i { transform: scaleX(1); }
 .ax .sz { gap: 10px; margin: 0; }
@@ -240,7 +238,7 @@
 .axsw { border: 0; margin: 0; padding: 0; min-width: 0; }
 .axsw__mto, .axsw__tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .02em; padding: 2px 6px; border-radius: 4px; background: rgba(110, 75, 47, .28); color: #E2C9AE; vertical-align: 1px; }
 .axsw__mto[hidden] { display: none; }
-.axsw__tag { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 4px); white-space: nowrap; font-size: 9.5px; padding: 1px 4px; pointer-events: none; }
+.axsw__tag { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 4px); white-space: nowrap; font-size: 11px; padding: 1px 4px; pointer-events: none; }
 .axsw__l:has(.axsw__tag) { padding-bottom: 16px; }
 .axsw legend { padding: 0; font-size: 15px; color: var(--mut); }
 .axsw legend b { color: var(--ink); font-weight: 600; margin-left: 4px; }
@@ -342,7 +340,6 @@
 
 /* 스크롤 등장 · 막대 자라기 — animation-timeline 을 아는 브라우저만. 모르면 처음부터 다 보인다 */
 @supports (animation-timeline: view()) {
-  .axr { animation: ax-rise linear both; animation-timeline: view(); animation-range: entry 0% cover 28%; }
   .axb__bar i { animation: ax-grow linear both; animation-timeline: view(); animation-range: entry 10% cover 40%; }
 }
 @keyframes ax-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
