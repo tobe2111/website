@@ -128,3 +128,10 @@ node --experimental-sqlite cloudflare/test-e2e/send-drill.mjs # 발송 리허설
 node --experimental-sqlite cloudflare/scripts/measure.mjs     # 성능 실측
 node --experimental-sqlite cloudflare/scripts/a11y.mjs        # 접근성 실측 (WCAG AA)
 ```
+
+## 고객 메일 초안에는 카카오 채팅 링크를 무조건 넣습니다
+
+사용자 요청(2026-12-23): 고객에게 보낼 메일 · 답장 초안을 만들 때는 **매번, 따로 말하지 않아도** 아래 링크를 본문 끝 안내와 서명에 넣습니다.
+
+- 카카오톡 채팅: https://pf.kakao.com/_AITdn/chat
+- 초안을 보여 주기 전에 이 링크가 들어 있는지 확인합니다.
