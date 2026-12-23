@@ -1780,7 +1780,7 @@ test("투모로우 지켜보기 일찍 끝내기: 투모로우만 한 번 목록
   await D.run(db, "UPDATE ads_clients SET autopilot_plus=1, margin_unknown=1, margin_confirmed=1, autopilot_on_at=? WHERE customer_id IN ('79001','79002')", A.kstToday ? A.kstToday() : new Date().toISOString().slice(0, 10));
   const rep = { ...REPORT, mode: "efficiency", generatedAt: new Date().toISOString(), items: [] };
   for (const id of ["79001", "79002"]) await A.saveReport(db, id, rep, JSON.stringify(rep));
-  const env2 = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s" };
+  const env2 = { DB: db, NAVER_ADS_API_KEY: "k", NAVER_ADS_SECRET: "s", IGNORE_HOLIDAY_TODAY: "1" };
   const other = await A.autopilotRun(env2, db, await A.getClient(db, "79001"), "copy", { fetchImpl: async () => ({ ok: true, status: 200, json: async () => [] }) });
   const tm = await A.autopilotRun(env2, db, await A.getClient(db, "79002"), "copy", { fetchImpl: async () => ({ ok: true, status: 200, json: async () => [] }) });
   assert.match(String(other.skipped || ""), /손해 줄이기만/);

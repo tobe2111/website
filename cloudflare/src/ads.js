@@ -2042,11 +2042,13 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
     if (brake) return { ok: true, skipped: brake, brake: true, done: [] };
   }
   // 설날 · 추석 앞뒤엔 손님 흐름이 크게 흔들려 평소 기준 판단이 틀어짐, 광고비가 움직이는 조치는 쉼
-  const hol = holidayFreeze(today);
+  // 시험(IGNORE_HOLIDAY_TODAY)은 '오늘'이 명절이어도 평소처럼 돌게: 안 그러면 명절 앞뒤 한 달 동안 시험이 깨져 배포가 막힘. 날짜를 정해 부르면 그대로 봄
+  const plainDay = !!env.IGNORE_HOLIDAY_TODAY && today === kstToday();
+  const hol = plainDay ? "" : holidayFreeze(today);
   if (hol) return { ok: true, skipped: `${hol} 앞뒤라 자동 운영은 쉼 (연휴 데이터로는 좋고 나쁨을 가를 수 없음)`, done: [] };
   // 연휴가 끝나도 판단 기간(28일)에 연휴의 출렁임이 남아 있는 동안은 '끄기'와 '역효과 되돌리기'를 하지 않음
   // (손님이 빠진 연휴 탓에 멀쩡한 키워드가 손해처럼 · 좋은 조치가 역효과처럼 보임). 입찰가는 ±30% 안이라 계속.
-  const holTail = holidayTail(today);
+  const holTail = plainDay ? "" : holidayTail(today);
   if (holTail && task === "undo") return { ok: true, skipped: `${holTail} 뒤 4주는 '역효과'를 연휴 탓과 가르기 어려워 되돌리지 않음`, done: [] };
   if (holTail && task === "abtest") return { ok: true, skipped: `${holTail} 뒤 4주는 문구 끄기를 쉼 (연휴 데이터가 판단 기간에 남아 있음)`, done: [] };
   opts = await withCreds(env, client, opts);

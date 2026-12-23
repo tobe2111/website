@@ -1,0 +1,32 @@
+# 매주 한 번, 시계를 5주 앞당겨 시험을 모두 돌려 본다 (배포 · 외부 발송 없음).
+#
+# 왜: 시험에 날짜가 박혀 있으면 멀쩡하던 시험이 어느 날부터 깨져, 코드와 상관없이 모든 배포가 막힌다.
+# 12-23 에 하나가 그날부터 깨졌고, 찾아보니 1월 초 · 설 연휴에 깨질 것이 더 있었다.
+# 여기서 실패하면 '한 달쯤 뒤에 배포가 막힌다'는 뜻이니 그 시험을 날짜에 묶이지 않게 고친다.
+
+name: 앞으로 깨질 시험 찾기 (매주)
+
+on:
+  schedule:
+    - cron: "17 18 * * 6"      # 일요일 새벽 3:17 (한국)
+  workflow_dispatch:
+  pull_request:
+    paths: [".github/workflows/future-tests.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  future:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update -q && sudo apt-get install -y -q faketime
+      - name: 5주 뒤 날짜로 시험
+        run: |
+          echo "가정한 날짜: $(faketime -f '+35d' date +%F)"
+          faketime -f '+35d' npm run test:fast
