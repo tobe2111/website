@@ -414,13 +414,13 @@ function jsonld(ctx) {
       svc.name = "네이버 광고 AI 자동화 운영"; svc.serviceType = "네이버 광고 대행 · AI 자동 운영";
       svc.alternateName = ["네이버 광고 대행", "AI 마케팅", "마케팅 대행"];
     }
-    // 3D프린팅: 시작 가격을 기계가 읽게 (원화, 부가세 포함 여부는 페이지 본문 기준)
+    // 3D프린팅: 맡길 수 있는 일을 기계가 읽게
     if (path === "/3d-printing/") {
       svc.serviceType = lang === "en" ? "3D printing service" : "3D프린팅 출력 대행";
-      // 모델링 + 프린팅은 시작 가격을 적지 않고 자료를 보고 무료 견적 (사용자 결정 2026-12-06) → 가격 없이 설명만
-      svc.offers = [["3D프린팅", "3D printing", 5000], ["3D 모델링 + 프린팅", "3D modeling + printing", 0]].map(([ko, en, price]) => price ? ({
-        "@type": "Offer", name: lang === "en" ? en : ko, priceCurrency: "KRW", priceSpecification: { "@type": "PriceSpecification", minPrice: price, priceCurrency: "KRW" }, url: canonical + "#price" }) : ({
-        "@type": "Offer", name: lang === "en" ? en : ko, description: lang === "en" ? "Free quote from your sketches, photos or drawings. Unlimited revisions." : "자료(스케치 · 사진 · 도면)를 보고 무료 견적. 수정 무제한.", url: canonical + "#price" }));
+      // 금액은 적지 않는다 (사용자 결정 2026-12-22 '전체 모두'): 화면에서 뺀 시작 가격이 검색 자료에만 남지 않게
+      svc.offers = [["3D프린팅", "3D printing", "3D 파일을 올리면 크기 · 소재 · 수량에 맞춘 금액이 회원가입 없이 바로 나옵니다.", "Upload a 3D file and see the price for your size, material and quantity right away. No sign-up."],
+        ["3D 모델링 + 프린팅", "3D modeling + printing", "자료(스케치 · 사진 · 도면)를 보고 무료 견적. 수정 무제한.", "Free quote from your sketches, photos or drawings. Unlimited revisions."]].map(([ko, en, dKo, dEn]) => ({
+        "@type": "Offer", name: lang === "en" ? en : ko, description: lang === "en" ? dEn : dKo, url: canonical + "#price" }));
       svc.isRelatedTo = { "@type": "WebApplication", name: lang === "en" ? "3D file converter" : "3D 파일 변환기", url: BASE + "/3d-converter/" };
     }
     // 홈페이지 제작: 가격표(#price)의 요금제 카드에서 이름 · 초기 제작비 · 월 이용료를 그대로 읽는다 (부가세 포함이라고 페이지에 적혀 있음).
