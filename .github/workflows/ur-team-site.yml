@@ -42,7 +42,7 @@ jobs:
         run: node ur-team-site/check.mjs
 
       - name: 메일 문의 자동 등록 · 미답변 알림 시험
-        run: node --test ur-team-site/tools/lead-mail.test.mjs ur-team-site/tools/gsc-pick.test.mjs
+        run: node --test ur-team-site/tools/lead-mail.test.mjs ur-team-site/tools/gsc-pick.test.mjs ur-team-site/tools/lead-in.test.mjs
 
       - name: 검색 노출 100점 지키기 (문제가 생기면 실패 → 메일로 알림, 사이트 배포는 막지 않음)
         run: |
