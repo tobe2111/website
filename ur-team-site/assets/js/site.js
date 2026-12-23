@@ -333,12 +333,30 @@
     if (draft) try { if (!draft.value) draft.value = sessionStorage.getItem("ut-ask") || "";
       draft.addEventListener("input", () => { try { sessionStorage.setItem("ut-ask", draft.value); } catch (e) {} }); } catch (e) {}
     if (f.classList.contains("qform")) f.addEventListener("input", () => { if (out && out.classList.contains("err")) { out.textContent = ""; out.className = "msg"; } }); // 고치기 시작하면 오류 문구를 지운다
-    if (up && fileIn) { const say0 = up.textContent; fileIn.addEventListener("change", () => {
-      const x = fileIn.files[0], old = up.parentNode.querySelector("img"); if (old) { URL.revokeObjectURL(old.src); old.remove(); }
-      up.textContent = x ? `${x.name} (${EN ? "tap to change" : "바꾸려면 누르세요"})` : say0;
-      f.querySelector(".p3-attached")?.remove();
-      if (x && /^image\//.test(x.type)) { const im = new Image(); im.alt = ""; im.src = URL.createObjectURL(x); up.before(im); }
-    }); }
+    // 휴대폰 사진은 5MB 를 넘는 일이 흔하다 → 3MB 넘는 사진은 긴 변 2400px 로 줄여 붙인다. 못 줄인 사진 · 큰 파일은 고른 자리에서 바로 알리고, 문의는 그대로 보낼 수 있게 칸을 비운다
+    const shrink = async (x) => { const im = new Image(), u = URL.createObjectURL(x);
+      try { im.src = u; await im.decode(); const k = Math.min(1, 2400 / Math.max(im.naturalWidth, im.naturalHeight)), c = d.createElement("canvas");
+        c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+        const b = await new Promise((r) => c.toBlob(r, "image/jpeg", .88)); return b && b.size < x.size ? new File([b], x.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : x;
+      } catch (e) { return x; } finally { URL.revokeObjectURL(u); } };
+    if (up && fileIn) { const say0 = up.textContent, lim = (Number(fileIn.dataset.maxMb) || 5) * 1048576; let turn = 0;
+      const big = d.createElement("input"); big.type = "hidden"; big.dataset.msgPart = "붙이지 못한 파일"; f.appendChild(big);
+      fileIn.addEventListener("change", async () => {
+        const my = ++turn; let x = fileIn.files[0]; const old = up.parentNode.querySelector("img"); if (old) { URL.revokeObjectURL(old.src); old.remove(); }
+        f.querySelector(".p3-attached")?.remove(); big.value = "";
+        if (x && x.size > 3 * 1048576 && /^image\/(jpe?g|png|webp)$/.test(x.type) && window.DataTransfer) {
+          up.textContent = EN ? "Preparing your photo…" : "사진을 준비하는 중…";
+          const job = shrink(x); f._photo = job; const y = await job; if (my !== turn) return; f._photo = null;
+          if (y !== x) { const dt = new DataTransfer(); dt.items.add(y); fileIn.files = dt.files; x = y; }
+        } else f._photo = null;
+        if (x && x.size > lim) { const mb = (x.size / 1048576).toFixed(1); fileIn.value = ""; big.value = `${x.name} (${mb}MB)`;
+          const note = d.createElement("p"); note.className = "p3-attached"; note.setAttribute("role", "status");
+          note.textContent = EN ? `${x.name} (${mb} MB) is too large to attach here. Send this form first, then send the file by KakaoTalk or email.` : `${x.name} (${mb}MB)은 커서 여기에 붙지 않습니다. 문의를 먼저 보내고, 파일은 카카오톡이나 이메일로 보내 주세요.`;
+          fileIn.closest("label").after(note); x = null; }
+        up.textContent = x ? `${x.name} (${EN ? "tap to change" : "바꾸려면 누르세요"})` : say0;
+        if (x && /^image\//.test(x.type)) { const im = new Image(); im.alt = ""; im.src = URL.createObjectURL(x); up.before(im); }
+      }); }
     // 휴대폰 번호: 숫자만 눌러도 010-1234-5678 로 끊어 준다 (지우는 중 · 가운데를 고치는 중에는 건드리지 않는다)
     const tel = !EN && f.querySelector('[name="phone"]');
     if (tel) tel.addEventListener("input", (e) => { const n = tel.value.replace(/\D/g, "");
@@ -355,6 +373,7 @@
     if (ref) ref.value = src.referrer || "";
     for (const k of ["utm_source", "utm_medium", "utm_campaign"]) { const el = f.querySelector(`[name="${k}"]`); if (el && !el.value && src[k]) el.value = src[k]; }
     f.addEventListener("submit", (e) => {
+      if (f._photo) { e.preventDefault(); f._photo.then(() => setTimeout(() => f.requestSubmit(), 0)); return; } // 사진을 줄이는 중이면 끝난 뒤 이어서 보낸다
       const need = [["name", L.needName], ["phone", L.needPhone]];
       for (const [n, m] of need) {
         const el = f.querySelector(`[name="${n}"]`);
