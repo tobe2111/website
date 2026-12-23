@@ -334,7 +334,7 @@ export async function adsDashboard(ctx) {
     c.track_key ? leadList(ctx.db, c.customer_id).catch(() => []) : [], weeklyScore(ctx.db, c.customer_id).catch(() => [])]);
   const title = `${c.name} 광고 리포트`;
   if (viewP) await viewP;
-  if (report) delete report.diagnostics; // 운영사용 점검 메모는 고객에게 보내지 않는다
+  if (report) { delete report.diagnostics; report.tracking = A.honestTracking(report.tracking); } // 운영사용 점검 메모는 고객에게 보내지 않는다
   const note = flash(ctx.query.get("msg") || "", ctx.query.get("err") ? "err" : "ok");
   if (!report && !coupang) {
     // 처음 링크를 연 사장님이 '무엇을 하면 언제 무엇이 오는지'를 한눈에 보게: 3단계와 지금 어디인지
@@ -592,6 +592,7 @@ async function trackSection(ctx, c, base) {
     <h2 class="ads-h2">광고로 온 손님의 전화 · 카톡 · 신청을 셉니다 <span class="ads-tag${st.key === "ok" ? " is-new" : ""}">${esc(st.label)}</span></h2>
     <p class="ads-sub">홈페이지에 코드 한 줄을 붙이면, 네이버 광고로 들어온 손님이 전화번호 · 카카오톡 · 톡톡 · 예약 버튼을 누르거나 상담 신청서를 냈는지 키워드별로 셉니다.
       그러면 '문의가 나는 키워드'에 광고비를 더 쓰도록 판단합니다. 이름 · 전화번호 같은 개인정보는 받지 않습니다. <a href="/ads/guide/tracking#ours" target="_blank" rel="noopener">설치 안내 ↗</a></p>
+    ${A.clientPlatform(c) ? `<p class="flash flash-ok"><b>지금 광고는 네이버 ${esc(A.clientPlatform(c))}로 바로 연결됩니다.</b> 거기에는 코드를 붙일 수 없습니다. 홈페이지가 따로 있고 광고를 그쪽으로 보내실 때만 쓰세요. <a href="/ads/guide/tracking#local" target="_blank" rel="noopener">전화 · 예약을 세는 방법 ↗</a></p>` : ""}
     ${code ? `<div class="ads-setsec"><h3 class="ads-h3">① 이 한 줄을 홈페이지 모든 화면의 &lt;head&gt; 안에 붙여 주세요</h3>
       <pre class="code-block" data-select-all>${esc(code)}</pre>
       <p><button type="button" class="btn btn-ghost btn-sm" data-copy="${esc(code)}">코드 복사</button></p>
@@ -977,7 +978,7 @@ export async function adsMonthly(ctx) {
     ${kpi("클릭", `${Math.round(num0(t.clk)).toLocaleString("ko-KR")}회`, dl("clk"))}
     ${leadsMode ? kpi("판단 기준", "홈페이지 문의", "", "광고로 온 문의 수 · 문의 1건 비용으로 판단")
       : A.effTracked(m) ? kpi("전환매출", won(t.sales), delta(num0(t.sales), num0(pv.sales)), `${A.effWhy(m)} 클릭 효율로 판단`)
-      : eff ? kpi("전환 추적", "설정 안 됨", "", "이익 계산 불가 · 클릭 효율로만 판단")
+      : eff ? kpi("전환 추적", A.clientPlatform(c) ? "코드 못 붙임" : "설정 안 됨", "", "이익 계산 불가 · 클릭 효율로만 판단")
       : kpi("전환매출", won(t.sales), delta(num0(t.sales), num0(pv.sales)), `ROAS ${pct(t.roas)}`)}
     ${eff ? kpi("전환", `${Math.round(num0(t.conv)).toLocaleString("ko-KR")}건`, dl("conv"))
       : kpi("광고로 실제 남은 돈", won(t.profit), dl("profit"))}
@@ -1101,10 +1102,10 @@ function tuningLine(c) {
     <form method="post" action="/super/ads/client/${esc(c.customer_id)}/tuning/reset" class="inline-form" data-confirm="판정 기준을 기본값으로 되돌릴까요?"><button class="btn btn-ghost btn-xs">기본값으로</button></form></div>`;
 }
 // 전환 추적 점검 결과 (운영사용 표)
-const TRACK_LABEL = { ok: ["정상", "badge-ok"], missing: ["추적 없음", "badge-no"], broken: ["추적 고장", "badge-no"], unknown: ["확인 못 함", "badge-wait"] };
+const TRACK_LABEL = { ok: ["정상", "badge-ok"], missing: ["추적 없음", "badge-no"], broken: ["추적 고장", "badge-no"], unknown: ["확인 못 함", "badge-wait"], platform: ["코드 못 붙임", "badge-muted"] };
 function trackingBlock(c) {
   let t = null;
-  try { t = c.last_tracking ? JSON.parse(c.last_tracking) : null; } catch {}
+  try { t = c.last_tracking ? A.honestTracking(JSON.parse(c.last_tracking)) : null; } catch {}
   if (!t) return "";
   const [label, cls] = TRACK_LABEL[t.status] || TRACK_LABEL.unknown;
   const yes = (v) => (v ? "✓" : "✗");
@@ -1272,7 +1273,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <input type="hidden" name="_csrf" value="${esc(csrf)}" />
       <div class="ads-quick-head" aria-hidden="true"><span>고객 · 최근 28일 광고비</span><span>받을 메일</span><span>마진율 %</span><span>발송</span></div>
       ${qs.map((c) => `<div class="ads-quick-row"><input type="hidden" name="id" value="${esc(c.customer_id)}" />
-        <div class="ads-quick-name"><b>${esc(c.name)}</b><span class="ads-muted ads-small">${won(c.last_cost)}${c.last_mode === "efficiency" ? (A.clientTracked(c) ? " · 클릭 효율로 판단" : " · 전환 추적 없음") : ""}</span>
+        <div class="ads-quick-name"><b>${esc(c.name)}</b><span class="ads-muted ads-small">${won(c.last_cost)}${c.last_mode === "efficiency" ? (A.clientTracked(c) ? " · 클릭 효율로 판단" : A.clientPlatform(c) ? ` · 광고가 ${A.clientPlatform(c)}로 감` : " · 전환 추적 없음") : ""}</span>
           <span class="ads-quick-ask">${askButton(c, `${origin}/ads/r/${c.token}`, csrf)}<span class="ads-small ${askedLine(c).again ? "ads-down" : "ads-muted"}" data-asked-line="${esc(c.customer_id)}">${esc(askedLine(c).text)}</span></span></div>
         <label><span class="sr-only">${esc(c.name)} 받을 메일</span><input type="text" name="email_${esc(c.customer_id)}" value="${esc(c.email)}" placeholder="ceo@example.com" autocomplete="off" /></label>
         <label><span class="sr-only">${esc(c.name)} 마진율</span><input type="number" name="margin_${esc(c.customer_id)}" value="${esc(c.margin)}" min="1" max="100" step="0.5" inputmode="decimal" /></label>
@@ -1539,7 +1540,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <td><a href="#c-${esc(c.customer_id)}"><b>${esc(c.name)}</b></a><span class="ads-sub2">${A.isManaged(c) ? "AI 관리" : "관리 꺼짐"} · ${c.enabled ? "발송 켜짐" : "발송 꺼짐"}${c.frequency && c.frequency !== "daily" ? ` · ${esc(A.FREQUENCIES[c.frequency] || "")}` : ""}</span></td>
       <td>${esc(c.manager || "-")}</td><td class="ads-l">${riskBadges(c) || '<span class="ads-muted">-</span>'}</td>
       <td>${c.last_at ? won(c.last_cost) : "-"}</td>
-      <td>${c.last_at ? (c.last_mode === "efficiency" ? '<span class="ads-muted">' + (A.clientTracked(c) ? "효율 기준" : "추적 없음") + "</span>" : c.last_mode === "leads" ? '<span class="ads-muted">문의 기준</span>' : `<b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>`) : "-"}</td>
+      <td>${c.last_at ? (c.last_mode === "efficiency" ? '<span class="ads-muted">' + (A.clientTracked(c) ? "효율 기준" : A.clientPlatform(c) ? `${esc(A.clientPlatform(c))} 광고` : "추적 없음") + "</span>" : c.last_mode === "leads" ? '<span class="ads-muted">문의 기준</span>' : `<b class="${c.last_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.last_profit)}</b>`) : "-"}</td>
       <td>${planCell(c)}</td>
       <td>${c.coupang_at ? `<b class="${c.coupang_profit >= 0 ? "ads-up" : "ads-down"}">${won(c.coupang_profit)}</b>` : "-"}</td>
       <td>${c.last_at ? esc(stamp(c.last_at)) : "-"}</td><td>${Number(c.view_count) || 0}회${c.last_view_at ? `<span class="ads-sub2">${esc(stamp(c.last_view_at))}</span>` : ""}</td></tr>`;

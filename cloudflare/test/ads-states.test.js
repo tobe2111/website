@@ -130,6 +130,23 @@ test("사람 결정이 필요한 멈춤은 하루만 지나도 '멈춤 의심'�
   assert.deepEqual(s.map((x) => [x.task, x.human]), [["bids", true]]);
 });
 
+test("플레이스 · 블로그로 가는 광고: 코드를 설치하라고 하지 않음 (12-23, 추적 없음 10곳 중 8곳)", async () => {
+  const page = (url) => ({ url, status: 200, ok: false, notes: ["네이버 공통 스크립트(wcslog.js)가 없음"] });
+  const t = (...u) => ({ status: "missing", summary: "설치되어 있지 않습니다", pages: u.map(page) });
+  const place = "https://map.naver.com/p/entry/place/1", blog = "https://blog.naver.com/a", own = "https://shop.kr/";
+  assert.equal(A.platformLanding(t(place, blog)), "플레이스 · 블로그");
+  for (const x of [t(place, own), t(), t("https://map.naver.com.evil.kr/"), null]) assert.equal(A.platformLanding(x), "");
+  const h = A.honestTracking(t(place)); assert.equal(h.status, "platform"); assert.deepEqual(h.pages[0].notes, []); assert.match(h.summary, /붙일 수 없어/);
+  assert.equal(A.honestTracking({ ...t(place), status: "ok" }).status, "ok"); assert.equal(A.honestTracking(t(own)).status, "missing"); assert.equal(A.honestTracking(null), null);
+  assert.equal(JSON.parse(A.trackingOf({ tracking: t(place) })).status, "platform");
+  const c = { name: "가게", last_at: new Date().toISOString(), last_mode: "efficiency", last_sales: 0, last_tracking: JSON.stringify(t(place)) };
+  assert.ok(!A.risksOf(c).some((r) => r.key === "notrack")); assert.ok(!A.clientTodo(c).includes("track"));
+  assert.ok(!A.readinessOf(c).steps.some((s) => s.key === "track"));
+  const { startGuide } = await import("../src/adsPages.js");
+  assert.doesNotMatch(startGuide(c, "https://x/ads/r/t"), /코드 한 줄/);
+  assert.match(startGuide({ ...c, last_tracking: JSON.stringify(t(own)) }, "https://x/ads/r/t"), /코드 한 줄/);
+});
+
 test("전환이 잡히는데 클릭 효율로 판단하는 고객에게 '전환 추적 없음'이라고 말하지 않음 (12-22)", async () => {
   const prev = { last_mode: "profit", last_at: "2026-12-21" };
   const v = await A.noteModeChange(env.DB, "7401", prev, { mode: "efficiency", effReason: "noBaseline" });

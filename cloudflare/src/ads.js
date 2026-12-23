@@ -1256,7 +1256,7 @@ export function risksOf(c, win, now = Date.now(), today = kstToday(now), undo = 
   if (c.enabled && c.last_at && since(c.last_at) > 2) out.push({ key: "stale", label: "리포트 오래됨", w: 5 });
   if (c.last_at && c.last_mode === "profit" && Number(c.last_profit) < 0) out.push({ key: "loss", label: "손해 중", w: 4 });
   if (Number(c.last_alerts) > 0) out.push({ key: "alerts", label: `이상 신호 ${Number(c.last_alerts)}`, w: 4 });
-  if (c.last_mode === "efficiency" && !clientTracked(c) && !(c.track_seen && now - Date.parse(c.track_seen) < 3 * DAY)) out.push({ key: "notrack", label: "전환 추적 없음", w: 2 });
+  if (c.last_mode === "efficiency" && !clientTracked(c) && !clientPlatform(c) && !(c.track_seen && now - Date.parse(c.track_seen) < 3 * DAY)) out.push({ key: "notrack", label: "전환 추적 없음", w: 2 });
   // 이탈 위험
   const churn = [];
   if (c.enabled && since(c.added_at) > 30 && since(c.last_view_at) > 30) churn.push("30일 넘게 대시보드를 안 봄");
@@ -1279,7 +1279,7 @@ export function readinessOf(c, agencyKey = false) {
     ["track", "전환 추적", (clientTracked(c) && (!track || track.status === "ok")) || (!!c.track_seen && Date.now() - Date.parse(c.track_seen) < 3 * DAY),
       "네이버 전환 추적(프리미엄 로그분석) 또는 우리 문의 추적 코드, 없으면 무엇이 문의 · 매출로 이어지는지 못 잼"],
     ["auto", "자동 운영", !!c.autopilot, "고객 동의 후 켬 (켠 뒤 1주(전환 추적 없으면 2주)는 손해 줄이기만, 늘리는 조치는 그 뒤부터)"],
-  ];
+  ].filter((s) => s[0] !== "track" || s[2] || !clientPlatform(c));      // 코드를 붙일 수 없는 고객에게는 할 일로 세지 않음
   return { done: steps.filter((s) => s[2]).length, total: steps.length, steps: steps.map(([key, label, ok, how]) => ({ key, label, ok, how })) };
 }
 // 고객별 '역효과, 되돌리기 권함' 개수. 되돌릴 수 있는 적용 기록이 있는 고객만 리포트를 읽는다.
@@ -2985,9 +2985,26 @@ async function clientUndoInner(env, db, client, aid, opts) {
 }
 
 // ---------- 전환 추적 점검 (report.tracking) ----------
-const TRACK_STATUS = ["ok", "missing", "broken", "unknown"];
+const TRACK_STATUS = ["ok", "missing", "broken", "unknown", "platform"];
+// 광고가 네이버 플레이스 · 블로그로만 가는 고객: 네이버 화면이라 추적 코드를 붙일 수 없음 (12-23: '추적 없음' 10곳 중 8곳).
+// 이런 고객에게 '코드를 설치하세요'라고 하지 않게, 어디로 가는지 이름을 돌려줌 (내 홈페이지로도 가면 "")
+const PLATFORM_HOSTS = [["플레이스", /(^|\.)(map\.naver\.com|place\.naver\.com|naver\.me)$/], ["블로그", /(^|\.)(blog|post|cafe)\.naver\.com$/]];
+export function platformLanding(t) {
+  const pages = t && Array.isArray(t.pages) ? t.pages : [];
+  const names = pages.map((p) => { try { const h = new URL(String((p && p.url) || "")).hostname; return (PLATFORM_HOSTS.find(([, re]) => re.test(h)) || [""])[0]; } catch { return ""; } });
+  return names.length && names.every(Boolean) ? [...new Set(names)].join(" · ") : "";
+}
+export function clientPlatform(c) {
+  try { const t = JSON.parse((c && c.last_tracking) || "null"); return t && t.status !== "ok" ? platformLanding(t) : ""; } catch { return ""; }
+}
+// 예전 분석이 '미설치'로 남긴 것도 바로잡음
+export function honestTracking(t) {
+  const where = t && typeof t === "object" && t.status !== "ok" ? platformLanding(t) : "";
+  return where ? { ...t, status: "platform", summary: `광고가 네이버 ${where}로 바로 연결됩니다. 네이버 화면이라 추적 코드를 붙일 수 없어, 클릭 효율로만 판단합니다. 전화 · 예약은 전화번호 확장소재와 네이버 예약 · 톡톡으로 확인하세요.`,
+    pages: t.pages.map((p) => ({ ...p, ok: Number(p.status) > 0 && Number(p.status) < 400, notes: Number(p.status) >= 400 ? p.notes : [] })) } : t;
+}
 export function trackingOf(report) {
-  const t = report && report.tracking;
+  const t = honestTracking(report && report.tracking);
   if (!t || typeof t !== "object") return "";
   const status = TRACK_STATUS.includes(t.status) ? t.status : "unknown";
   const pages = (Array.isArray(t.pages) ? t.pages : []).slice(0, 20).map((p) => ({
@@ -3198,7 +3215,7 @@ export function clientTodo(c, now = Date.now()) {
   if (!c.naver_creds && !c.last_at) out.push("key");              // 리포트가 이미 나오면 키를 또 부탁하지 않음
   if (!c.margin_confirmed && !c.margin_unknown) out.push("margin");
   if (!String(c.email || "").trim() && !mailStopOf(c)) out.push("mail");
-  if (c.last_at && !clientTracked(c) && !(c.track_seen && now - Date.parse(c.track_seen) < 3 * DAY)) out.push("track");
+  if (c.last_at && !clientTracked(c) && !clientPlatform(c) && !(c.track_seen && now - Date.parse(c.track_seen) < 3 * DAY)) out.push("track");
   return out;
 }
 // 부탁 문구를 복사한 때를 적어 둠 (누구에게 보냈고 누가 아직 안 열었는지 보이게). 보내는 것은 사람이 함

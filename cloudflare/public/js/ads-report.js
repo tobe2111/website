@@ -194,15 +194,18 @@
       (Number(st.refund) > 0 ? " · 반품·취소 " + esc(st.refund) + "% 반영" : "") +
       (R.convBasis && R.convBasis.name ? ' · <span class="ads-tag">' + esc(R.convBasis.name) + " 기준</span>" : "") + "</p></div>" +
       '<p class="ads-muted ads-small">업데이트 ' + esc(String(R.generatedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>", "ads-headpanel");
+    // 광고가 네이버 플레이스 · 블로그로만 감: 코드를 붙일 수 없으니 설치하라고 하지 않음
+    var PLAT = !!(R.tracking && R.tracking.status === "platform");
     var effNote = LEADS ? '<div class="ads-alert is-info"><b>홈페이지 문의 추적으로 판단했습니다</b><p>광고로 들어온 손님이 전화 · 카톡 · 상담 신청을 몇 번 했는지 키워드별로 세어, ' +
       "계정 평균보다 문의를 싸게 받는 키워드는 키우고 비싸게 받는 키워드는 줄이도록 판단했습니다. 문의 1건이 평균 얼마의 매출로 이어지는지 알려 주시면 실제 이익까지 계산해 드립니다.</p></div>"
       : EFFWHY ? '<div class="ads-alert is-info"><b>지금은 클릭 효율을 기준으로 판단합니다</b><p>전환 ' + cnt(t.conv) + "건 · 매출 " + won(t.sales) + "이 잡히고 있지만, " + EFFWHY +
       " 실제 남은 돈(이익)은 아직 계산하지 않습니다. 광고비보다 값을 하는 키워드는 클릭이 비싸도 입찰가를 내리지 않습니다." +
       (R.effReason === "noBaseline" ? (BASE ? ' <a href="' + esc(BASE) + '/setup">마진율을 넣으면</a>' : " 마진율을 넣으면") + " 다음 리포트부터 실제 이익으로 판단합니다." : "") + "</p></div>"
+      : EFF && PLAT ? '<div class="ads-alert is-info"><b>지금은 클릭 효율을 기준으로 판단합니다</b><p>' + esc(R.tracking.summary) + "</p></div>"
       : EFF ? '<div class="ads-alert is-info"><b>이 계정은 전환 추적이 설정돼 있지 않습니다</b><p>그래서 광고로 실제 남은 돈(이익)은 계산할 수 없고, 클릭 효율로만 판단했습니다. ' +
       "네이버 광고시스템에서 <b>전환 추적(프리미엄 로그 분석)</b>을 설정하면 다음 리포트부터 키워드별 실제 이익까지 계산해 드립니다.</p></div>" : "";
     // 전환 추적 설치로 이끄는 단추, 설치 안내 · 우리 코드 받기(고객 링크) · 유어팀에 맡기기
-    var trackCta = '<p class="ads-track-cta"><a class="btn btn-ghost btn-sm" href="/ads/guide/tracking" target="_blank" rel="noopener">설치 안내 보기 ↗</a>' +
+    var trackCta = PLAT ? '<p class="ads-track-cta"><a class="btn btn-ghost btn-sm" href="/ads/guide/tracking#local" target="_blank" rel="noopener">전화 · 예약을 세는 방법 ↗</a></p>' : '<p class="ads-track-cta"><a class="btn btn-ghost btn-sm" href="/ads/guide/tracking" target="_blank" rel="noopener">설치 안내 보기 ↗</a>' +
       (BASE && !data.leadTracking ? '<a class="btn btn-primary btn-sm" href="' + esc(BASE) + '/setup#track">유어팀 추적 코드 받기</a>' : "") +
       '<a class="btn btn-ghost btn-sm" href="https://ur-team.com/contact/?topic=' + encodeURIComponent("문의 추적 설치") + '" target="_blank" rel="noopener">유어팀에 설치 맡기기 ↗</a></p>';
     if (EFF && !LEADS && !EFFWHY) effNote = effNote.replace(/<\/div>$/, trackCta + "</div>");
@@ -233,7 +236,7 @@
         ? kpi("광고로 온 문의", cnt(LI.matched) + "건", "문의 1건에 " + won(LI.cpl) + " · 전화 · 카톡 · 신청", "is-up") +
           kpi("아낄 수 있는 돈", "약 " + won(R.saving), "문의를 비싸게 받는 키워드를 줄였을 때 (같은 기간 기준)", "is-up")
         : EFF
-        ? (EFFWHY ? kpi("광고로 생긴 매출", won(t.sales), "전환 " + cnt(t.conv) + "건 · 클릭 효율로 판단", "", spSales) : kpi("전환 추적", "설정 안 됨", "이익 계산 불가 · 클릭 효율로만 판단", "is-warn")) +
+        ? (EFFWHY ? kpi("광고로 생긴 매출", won(t.sales), "전환 " + cnt(t.conv) + "건 · 클릭 효율로 판단", "", spSales) : kpi("전환 추적", PLAT ? "코드 못 붙임" : "설정 안 됨", "이익 계산 불가 · 클릭 효율로만 판단", "is-warn")) +
           kpi("아낄 수 있는 돈", "약 " + won(R.saving), "효율 낮은 키워드를 줄였을 때 (같은 기간 기준)", "is-up")
         : NOMARGIN
         ? kpi("네이버 표시 ROAS", pct((R.naverShown || t).roas), "전환매출 " + won((R.naverShown || t).sales)) +
@@ -256,7 +259,7 @@
           '<p class="ads-small">잘 모르겠으면 "1만 원어치 팔면 원가 · 배송비 · 수수료 빼고 얼마가 남나"를 생각해 보세요. 3,500원이면 35%입니다.</p>' : "") + "</div>" : "");
     // 전환 추적 점검, 문제가 있을 때만 크게 알린다(운영사용 상세 표는 운영사 콘솔에)
     var tr = R.tracking && typeof R.tracking === "object" ? R.tracking : null, track = "";
-    if (tr && tr.status && tr.status !== "ok" && !LI) {   // 우리 문의 추적이 돌고 있으면 네이버 추적 경고는 뺌
+    if (tr && tr.status && tr.status !== "ok" && !PLAT && !LI) {   // 우리 문의 추적이 돌고 있으면 네이버 추적 경고는 뺌
       var TT = { missing: "전환 추적이 설치돼 있지 않습니다", broken: "전환 추적이 제대로 동작하지 않습니다", unknown: "전환 추적 상태를 확인하지 못했습니다" };
       var bad = arr(tr.pages).filter(function (p) { return p && !p.ok; }).length;
       track = '<div class="ads-alert ' + (tr.status === "unknown" ? "is-info" : "is-warn") + '"><b>' + esc(TT[tr.status] || TT.unknown) + "</b>" +
