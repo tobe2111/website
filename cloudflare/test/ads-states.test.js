@@ -300,3 +300,31 @@ test("반응형 광고: 새로 넣은 제목이 모두 반려됐을 때만 시�
   assert.deepEqual(st, { add_keyword: { "PAUSED/UNDER_REVIEW/KEYWORD_UNDER_REVIEW": 1 }, add_ad: { "ELIGIBLE/APPROVED": 1 }, "새 제목": { REJECTED: 1 } });
   assert.ok(methods.every((m) => m === "GET")); assert.doesNotMatch(JSON.stringify(st), /비밀키워드/);
 });
+
+test("추가제목 · 추가설명: 네이버 공식 모양 그대로 · 빠진 종류만 · 한 주에 광고그룹 2곳", async () => {
+  const N = await import("../src/naverAds.js");
+  const web = { nccAdgroupId: "grp-1", adgroupType: "WEB_SITE", pcChannelId: "bsn-1", mobileChannelId: "bsn-1" };
+  const base = { ownerId: "grp-1", pcChannelId: "bsn-1", mobileChannelId: "bsn-1", userLock: false };
+  assert.deepEqual(N.extBody("1", web, "HEADLINE", ["원목 · 침대", "퀸 원목 침대"]).body, { type: "HEADLINE", ...base, adExtension: { headline: "퀸 원목 침대" } });
+  assert.deepEqual(N.extBody("1", web, "DESCRIPTION_EXTRA", ["원목으로 만든 퀸 침대입니다."]).body, { type: "DESCRIPTION_EXTRA", ...base, adExtension: { description: "원목으로 만든 퀸 침대입니다." } });
+  assert.match(N.extBody("1", { ...web, adgroupType: "SHOPPING" }, "HEADLINE", ["침대"]).error, /파워링크/);
+  assert.match(N.extBody("1", web, "HEADLINE", ["열다섯 글자를 훌쩍 넘는 추가 제목"]).error, /15자/);
+
+  await A.syncClients(env.DB, [{ id: "7994", name: "ext" }]);
+  await D.run(env.DB, "UPDATE ads_clients SET enabled=1, autopilot=1, autopilot_plus=1, margin_confirmed=1, autopilot_on_at='2026-01-01' WHERE customer_id='7994'");
+  const idea = (g) => ({ adgroup: g, adgroupId: g, promo: ["원목 침대"], titles: ["퀸 원목 침대"], extras: ["원목으로 만든 퀸 침대입니다."], sublinks: [] });
+  const rep = { ...REPORT_KINDS[Object.keys(REPORT_KINDS)[0]], generatedAt: new Date().toISOString(), adCopy: [], alerts: [], extensionIdeas: [idea("grp-1"), idea("grp-2"), idea("grp-3")] };
+  await A.saveReport(env.DB, "7994", rep, JSON.stringify(rep));
+  const posted = [];
+  const fetchImpl = async (u, i) => {
+    const url = new URL(String(u)), g = url.searchParams.get("ownerId") || url.pathname.split("/").pop();
+    if (i.method === "POST") { posted.push(JSON.parse(i.body)); return { ok: true, status: 200, json: async () => ({ nccAdExtensionId: `ext-${posted.length}` }) }; }
+    if (url.pathname === "/ncc/ad-extensions") return { ok: true, status: 200, json: async () => (g === "grp-1" ? [{ type: "HEADLINE", status: "ELIGIBLE" }] : []) };   // 1번 그룹엔 추가제목이 이미 있음
+    return { ok: true, status: 200, json: async () => ({ ...web, nccAdgroupId: g }) };
+  };
+  const c = await A.getClient(env.DB, "7994");
+  const pv = await A.promoPreview(envKeys, env.DB, c, { fetchImpl });
+  assert.equal(pv.checked, 9); assert.equal(pv.ok, 9); assert.equal(posted.length, 0);
+  const r = await A.autopilotRun(envKeys, env.DB, c, "copy", { fetchImpl }, "2026-12-01");
+  assert.deepEqual(posted.map((x) => `${x.ownerId} ${x.type}`), ["grp-1 DESCRIPTION", "grp-1 DESCRIPTION_EXTRA", "grp-2 DESCRIPTION", "grp-2 HEADLINE", "grp-2 DESCRIPTION_EXTRA"], JSON.stringify(r));
+});
