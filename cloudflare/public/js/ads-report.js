@@ -385,9 +385,10 @@
     var extIdeas = ei.length ? panel('<h2 class="ads-h3">확장소재 문구 초안 <span class="ads-tag">AI 제안</span></h2><p class="ads-muted ads-small">확장소재가 없거나 부족한 광고그룹에 붙일 문구입니다. 광고 문구에 있는 사실로만 썼습니다, 확인 후 네이버 광고시스템에서 등록해 주세요.</p>' +
       ei.map(function (x) { return '<div class="ads-copy"><p class="ads-small ads-muted">' + esc(x.adgroup) + "</p>" +
         (arr(x.promo).length ? "<p>홍보문구: " + arr(x.promo).map(function (t) { return "<b>" + esc(t) + '</b> <button type="button" class="ads-mark" data-copy-text="' + esc(t) + '">복사</button>'; }).join(" · ") + "</p>" : "") +
+        [["추가제목", x.titles], ["추가설명", x.extras]].map(function (k) { return arr(k[1]).length ? "<p>" + k[0] + ": " + arr(k[1]).map(function (t) { return "<b>" + esc(t) + '</b> <button type="button" class="ads-mark" data-copy-text="' + esc(t) + '">복사</button>'; }).join(" · ") + "</p>" : ""; }).join("") +
         (arr(x.sublinks).length ? "<p>서브링크 이름: <b>" + arr(x.sublinks).map(esc).join("</b> · <b>") + '</b> <button type="button" class="ads-mark" data-copy-text="' + esc(arr(x.sublinks).join("\n")) + '">복사</button></p>' : "") + "</div>"; }).join("") +
       '<ol class="ads-small ads-muted"><li>네이버 광고시스템 → 해당 광고그룹 → <b>확장소재</b> 탭 → <b>+ 새 확장소재</b></li>' +
-      '<li>유형에서 <b>홍보문구</b>를 고르고 위 문구를 <b>복사</b>해 붙여 넣기 · 서브링크는 이름마다 연결할 페이지 주소를 넣기</li>' +
+      '<li>유형에서 <b>홍보문구</b>(추가제목 · 추가설명도 같음)를 고르고 위 문구를 <b>복사</b>해 붙여 넣기 · 서브링크는 이름마다 연결할 페이지 주소를 넣기</li>' +
       '<li>저장하면 네이버 검수(보통 하루 안) 뒤 광고에 붙습니다. 붙은 뒤 2주 클릭률을 리포트가 비교해 드립니다.</li></ol>') : "";
     // 세팅 점검표, 파워링크를 어떻게 세팅해야 성과가 나는지 영역별로 (고칠 것부터)
     var sp = R.setupPlan && arr(R.setupPlan.items).length ? R.setupPlan : null;

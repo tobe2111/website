@@ -176,6 +176,24 @@ export function promoBody(cid, group, texts) {
   if (!g.pcChannelId || !g.mobileChannelId) return { error: "광고그룹에 연결된 웹사이트 채널이 없어 홍보문구를 달 수 없습니다." };
   return { body: { ...base, type: "DESCRIPTION", pcChannelId: g.pcChannelId, mobileChannelId: g.mobileChannelId, userLock: false, adExtension: { description: list[0] } } };
 }
+// 추가제목 · 추가설명: 파워링크 광고그룹만 (공식 답변: naver/searchad-apidoc 이슈 1353). 자리마다 받는 칸 이름과 글자 수가 다름
+export const EXT_KINDS = {
+  "": { field: "promo", label: "홍보문구", max: 14 },
+  HEADLINE: { field: "titles", label: "추가제목", max: 15, key: "headline" },
+  DESCRIPTION_EXTRA: { field: "extras", label: "추가설명", max: 45, key: "description" },
+};
+const EXT_TEXT = /^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9 ~!#$%&():;?=+,\-./"']+$/;
+export const extTextOk = (kind, t) => { const x = String(t || "").trim(), k = EXT_KINDS[kind]; return !!k && !!x && x.length <= k.max && EXT_TEXT.test(x); };
+export const hasExtKind = (x, kind) => (kind ? !!x && String(x.type || "").toUpperCase() === kind : isPromo(x));
+export function extBody(cid, group, kind, texts) {
+  if (!kind) return promoBody(cid, group, texts);
+  const k = EXT_KINDS[kind], g = group || {}, t = k && (texts || []).map((x) => String(x || "").trim()).find((x) => extTextOk(kind, x));
+  if (!k) return { error: "모르는 확장소재 종류입니다." };
+  if (!t) return { error: `네이버가 받지 않는 글자가 있거나 ${k.max}자를 넘는 ${k.label}입니다.` };
+  if (String(g.adgroupType || "").toUpperCase() !== "WEB_SITE") return { error: `${k.label}은 파워링크 광고그룹에만 달 수 있습니다.` };
+  if (!g.pcChannelId || !g.mobileChannelId) return { error: `광고그룹에 연결된 웹사이트 채널이 없어 ${k.label}을 달 수 없습니다.` };
+  return { body: { type: kind, ownerId: g.nccAdgroupId, pcChannelId: g.pcChannelId, mobileChannelId: g.mobileChannelId, userLock: false, adExtension: { [k.key]: t } } };
+}
 export const createExtension = (env, cid, body, opts = {}) => naverCall(env, cid, "POST", "/ncc/ad-extensions", { ...opts, body });
 
 // 처음 세팅 (세팅안 → 네이버): 비즈채널 읽기 · 캠페인 · 광고그룹 · 키워드 묶음 · 문구 만들기 · 실패하면 캠페인째 지우기.

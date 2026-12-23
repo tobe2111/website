@@ -17,7 +17,7 @@ import * as D from "./db.js";
 import { parseTable } from "./csv.js";
 import { sendVia, notifyEnabled, costOf } from "./notify.js";
 import { newTrackKey, cleanDone, leadSummary, winsSummary, forgetOrgKeys } from "./adsTrack.js";
-import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, listRestrictedKeywords, deleteRestrictedKeywords, createKeyword, createAdLike, adLikeBody, levelOf, sealCreds, openCreds, listExtensions, createExtension, promoBody, isPromo,
+import { naverAdsReady, naverCall, getObject, putObject, addRestrictedKeyword, listRestrictedKeywords, deleteRestrictedKeywords, createKeyword, createAdLike, adLikeBody, levelOf, sealCreds, openCreds, listExtensions, createExtension, extBody, extTextOk, hasExtKind, EXT_KINDS,
   listChannels, createCampaign, createAdgroup, createKeywords, createTextAd, deleteCampaign } from "./naverAds.js";
 
 // 운영사 콘솔에서 발급하는 '연동 키'. 원문은 발급 화면에 한 번만 보여 주고, 여기에는 지문(SHA-256)만 둔다.
@@ -1366,7 +1366,7 @@ export async function superAdsAlimtalk(ctx) {
 export const BID_FLOOR = 70;
 export const MAX_CHANGE = 0.3;
 export const APPLY_OPS = { bid_down: "입찰가 낮춤", bid_up: "입찰가 올림", off: "광고 끔", negative: "제외 키워드 등록",
-  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", add_ext: "홍보문구 등록", add_ad: "새 광고 문구 추가", device_weight: "기기 입찰 가중치 낮춤", setup_create: "세팅안으로 새로 만듦" };
+  add_keyword: "키워드 등록", budget_up: "하루 예산 올림", budget_down: "하루 예산 줄임", add_ext: "확장소재 등록", add_ad: "새 광고 문구 추가", device_weight: "기기 입찰 가중치 낮춤", setup_create: "세팅안으로 새로 만듦" };
 // 기기 입찰 가중치, 네이버 API 명세(ncc-heroes-ncc.json): PUT /ncc/adgroups/{id}?fields=networkBidWeight, 10~500%
 const WEIGHT_FIELD = { PC: "pcNetworkBidWeight", MOBILE: "mobileNetworkBidWeight" };
 const WEIGHT_MIN = 10;
@@ -1559,15 +1559,19 @@ export async function copyPreview(env, db, client, adIds, opts = {}) {
 export async function promoPreview(env, db, client, opts = {}) {
   opts = await withCreds(env, client, opts);
   const report = await getReport(db, client.customer_id);
-  const ideas = (report && Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).filter((x) => x && x.adgroupId && Array.isArray(x.promo) && x.promo.length).slice(0, 4);
-  const out = { checked: 0, ok: 0, why: [], shape: "" };
+  const ideas = (report && Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).filter((x) => x && x.adgroupId).slice(0, 4);
+  const out = { checked: 0, ok: 0, why: [], shape: "" }, shapes = new Set();
   for (const ei of ideas) {
     const got = await getObject(env, client.customer_id, "adgroup", String(ei.adgroupId), opts);
-    out.checked++;
-    if (!got.ok || !got.data) { out.why.push("광고그룹을 읽지 못함"); continue; }
-    const b = promoBody(client.customer_id, got.data, ei.promo);
-    if (b.error) out.why.push(b.error); else { out.ok++; out.shape = out.shape || `${b.body.type} · 채널 ${b.body.pcChannelId ? "있음" : "없음"}`; }
+    if (!got.ok || !got.data) { out.checked++; out.why.push("광고그룹을 읽지 못함"); continue; }
+    for (const [kind, k] of Object.entries(EXT_KINDS)) {
+      if (!Array.isArray(ei[k.field]) || !ei[k.field].length) continue;
+      out.checked++;
+      const b = extBody(client.customer_id, got.data, kind, ei[k.field]);
+      if (b.error) out.why.push(b.error); else { out.ok++; shapes.add(`${b.body.type} · 채널 ${b.body.pcChannelId ? "있음" : "없음"}`); }
+    }
   }
+  out.shape = [...shapes].join(", ");
   out.why = [...new Set(out.why)];
   return out;
 }
@@ -2261,11 +2265,17 @@ async function autopilotTask(env, db, client, task, opts, today, report, holTail
       await run(`copy:${ac.adId}|${k}`, "add_ad", ac.suggestions[k].headline);
       if (gid) testing.add(gid);
     }
-    // 확장소재가 모자란 광고그룹에 홍보문구 달기 (한 번에 2곳 · 이미 있으면 건너뜀). 광고가 커져 클릭률이 오름
+    // 확장소재가 모자란 광고그룹에 홍보문구 · 추가제목 · 추가설명 달기 (한 주에 광고그룹 2곳, 그 그룹에 빠진 종류를 한 번에). 광고가 커져 클릭률이 오름
     let ext = 0;
-    for (const ei of (!lately.has("add_ext") && Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).filter((x) => x && x.adgroupId && Array.isArray(x.promo) && x.promo.length && !bad.texts.has(String(x.promo[0]).trim()))) {
+    for (const ei of (!lately.has("add_ext") && Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).filter((x) => x && x.adgroupId)) {
       if (ext >= 2) break;
-      if ((await run(`ext:${ei.adgroupId}`, "add_ext", `${ei.adgroup}: ${ei.promo[0]}`)) === true) ext++;   // 이미 있는 곳은 자리를 차지하지 않게
+      let any = false;
+      for (const [kind, k] of Object.entries(EXT_KINDS)) {
+        const n = (Array.isArray(ei[k.field]) ? ei[k.field] : []).map((t) => String(t || "").trim()).findIndex((t) => extTextOk(kind, t) && !bad.texts.has(t));
+        if (n < 0) continue;
+        if ((await run(`ext:${ei.adgroupId}${kind || n ? `|${kind}` : ""}${n ? `|${n}` : ""}`, "add_ext", `${ei.adgroup}: ${String(ei[k.field][n]).trim()}`)) === true) any = true;   // 이미 있는 곳은 자리를 차지하지 않게
+      }
+      if (any) ext++;
     }
     if (!done.length && !skipped.length) skipped.push({ name: "새 문구", reason: lately.size ? "이번 주에 이미 바꿈, 7일 뒤 다시" : COPY_IDLE });
   } else if (task === "expand") {
@@ -2589,27 +2599,28 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     return { ok: true };
   }
   if (op === "add_ext") {
-    // itemId = ext:{광고그룹 ID}, 리포트의 'AI 확장소재 초안' 중 홍보문구를 그 광고그룹에 단다 (이미 홍보문구가 있으면 하지 않음)
-    const m = /^ext:(grp-[A-Za-z0-9-]{1,60})$/.exec(String(itemId));
+    // itemId = ext:{광고그룹 ID}|{종류}|{몇 번째}, 리포트의 'AI 확장소재 초안'을 그 광고그룹에 단다 (종류가 없으면 홍보문구 · 같은 종류가 이미 있으면 하지 않음)
+    const m = /^ext:(grp-[A-Za-z0-9-]{1,60})(?:\|(|HEADLINE|DESCRIPTION_EXTRA)(?:\|(\d))?)?$/.exec(String(itemId));
+    const kind = (m && m[2]) || "", spec = EXT_KINDS[kind];
     const ei = m && (Array.isArray(report.extensionIdeas) ? report.extensionIdeas : []).find((x) => x && x.adgroupId === m[1]);
-    const promo = ei && Array.isArray(ei.promo) ? ei.promo.map((t) => String(t || "").trim()).filter((t) => t && t.length <= 14) : [];
+    const promo = ei && Array.isArray(ei[spec.field]) ? ei[spec.field].map((t) => String(t || "").trim()).slice(Number(m[3]) || 0).filter((t) => t && t.length <= spec.max) : [];
     if (!ei || !promo.length) return { error: "최신 리포트에 없는 확장소재 초안입니다." };
     if (controlUnder(report, { adgroupId: m[1] })) return { error: CONTROL_MSG };
     const manual = [`${ei.adgroup}: ${promo.join(" / ")}`];
     const have = await listExtensions(env, cid, m[1], opts);
     if (!have.ok) return { error: have.error || "광고그룹의 확장소재를 읽지 못했습니다.", manual };
-    if ((Array.isArray(have.data) ? have.data : []).some((x) => isPromo(x) && x.status !== "DELETED" && !isRejected(x)))   // 반려된 것은 나가지 않으니 '있음'이 아님
-      return { error: "이 광고그룹에는 이미 홍보문구가 있습니다.", manual };
+    if ((Array.isArray(have.data) ? have.data : []).some((x) => hasExtKind(x, kind) && x.status !== "DELETED" && !isRejected(x)))   // 반려된 것은 나가지 않으니 '있음'이 아님
+      return { error: `이 광고그룹에는 이미 ${spec.label}${kind ? "이" : "가"} 있습니다.`, manual };
     const grp = await getObject(env, cid, "adgroup", m[1], opts);
     if (!grp.ok || !grp.data) return { error: grp.error || "광고그룹을 읽지 못했습니다.", manual };
-    const pb = promoBody(cid, grp.data, promo);
+    const pb = extBody(cid, grp.data, kind, promo);
     if (pb.error) return { error: pb.error, manual };
-    const x = pb.body.adExtension, first = x.description || x.basicText, second = x.additionalText || "";
-    if (preview) return { preview: true, label: `'${ei.adgroup}' 에 홍보문구 '${first}'${second ? ` · '${second}'` : ""} 등록 (네이버 검수 뒤 노출)`, before: "", after: first };
+    const x = pb.body.adExtension, first = x.headline || x.description || x.basicText, second = x.additionalText || "";
+    if (preview) return { preview: true, label: `'${ei.adgroup}' 에 ${spec.label} '${first}'${second ? ` · '${second}'` : ""} 등록 (네이버 검수 뒤 노출)`, before: "", after: first };
     const r = await createExtension(env, cid, pb.body, opts);
     if (!r.ok) return { error: `${r.error} 네이버 광고시스템 → 광고그룹 → 확장소재에서 직접 등록해 주세요.`, manual };
     const created = Array.isArray(r.data) ? r.data[0] || {} : r.data || {};
-    await logApplied(db, client, { by: opts && opts.by, itemId, name: `홍보문구: ${first}`, level: "extension", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
+    await logApplied(db, client, { by: opts && opts.by, itemId, name: `${spec.label}: ${first}`, level: "extension", campaign: "", op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
       apply: { level: "extension", field: "userLock", objId: String(created.nccAdExtensionId || ""), adgroupId: m[1], created: true, beforeValue: "", afterValue: first, status: r.status } });
     return { ok: true };
   }
