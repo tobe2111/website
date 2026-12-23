@@ -35,7 +35,7 @@
     fileBig: "The file is larger than {n}MB. Please paste a share link instead, or send it by KakaoTalk or email.",
   } : {
     menuOpen: "메뉴 열기", menuClose: "메뉴 닫기",
-    needName: "업체명 · 담당자를 적어 주세요.", needPhone: "연락처를 적어 주세요.", needEmail: "이메일 주소를 정확히 적어 주세요.",
+    needName: "이름 또는 업체명을 적어 주세요.", needPhone: "연락처를 적어 주세요.", needEmail: "이메일 주소를 정확히 적어 주세요.",
     needAgree: "개인정보 수집 · 이용에 동의해 주세요.",
     off: "지금은 온라인 접수 준비 중입니다. 카카오톡이나 전화로 문의해 주세요.", sending: "보내는 중…",
     done: "상담 신청이 접수되었습니다. 영업일 기준 1일 안에 연락드리겠습니다.", fail: "보내지 못했습니다. 다시 한 번 눌러 주시거나 카카오톡 · 전화로 문의해 주세요.", submit: "상담 신청하기",
@@ -880,6 +880,10 @@
     fromHash(!!location.hash);
   })();
 
+  // 짧은 문의 칸(.post__cta)이 화면에 있는 동안은 오른쪽 아래 떠 있는 버튼을 숨긴다 — 휴대폰에서 동의 칸 · 보내기 단추를 가렸다
+  (() => { const q = document.querySelectorAll(".post__cta"), fl = document.querySelector(".float"); if (!q.length || !fl || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver((es) => es.forEach((e) => fl.classList.toggle("is-form", e.isIntersecting))); q.forEach((x) => io.observe(x)); })();
+
   // 블로그 글 아래 띠 상담 안내: 글 중간 상담 상자를 지나 내려가면 보이고, 글 끝 상담 칸이 보이면 숨긴다.
   // 닫으면 이번 방문 동안은 다시 띄우지 않는다. 띠가 보이는 동안 오른쪽 아래 떠 있는 버튼은 잠시 숨긴다.
   (() => {
@@ -978,7 +982,9 @@
   });
   // 특수 소재 페이지 등: data-prefill 단추를 누르면 견적 문의서의 '만들 물건' 칸을 미리 채운다
   d.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("[data-prefill]"); if (!a) return;
-    try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = a.dataset.prefill; sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (er) {} });
+    try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = a.dataset.prefill; sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (er) {}
+    // 같은 페이지의 짧은 문의 칸으로 가는 단추면 커서를 만들 물건 칸에 놓는다 (적는 요령은 칸 안 흐린 글씨로 보인다)
+    if (a.getAttribute("href") === "#inq") { const t = d.querySelector('#inq textarea'); if (t) setTimeout(() => t.focus({ preventScroll: true }), 500); } });
   // ── AI 마케팅: 운영 기록이 한 줄씩 올라오는 콘솔 (화면에 보일 때만 돌고, 움직임 줄이기면 다 보인 채로 둔다)
   d.querySelectorAll("[data-aim-console]").forEach((box) => {
     const log = box.querySelector("[data-aim-log]"), rows = log ? [...log.children] : [];

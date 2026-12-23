@@ -624,6 +624,43 @@ function render(file, lang) {
   return renderRaw(readFileSync(file, "utf8"), file, routeOf(file, lang), lang);
 }
 
+// 3D프린팅 짧은 문의 칸(한국어): 글 끝과 소재 · 용도별 페이지 끝에 그 자리에서 바로 묻게 한다.
+// 이름 · 연락처 · 만들 물건만 받고 사진 · 스케치 · 파일은 선택(5MB 이하). 접수 방식은 상담 페이지 폼과 같다(site.js 의 data-lead).
+const p3Ask = ({ id, title, text, hint, from, fromKey }) => `<aside class="post__cta post__cta--p3" id="${id}">
+      <div class="post__cta-tx"><b>${title}</b>
+        <p>${text}</p>
+        <ul class="qform__pts"><li>3D 파일이 없어도 됩니다. 사진 · 스케치 · 말로 된 설명이면 충분합니다</li><li>1개부터 맡고, 견적은 무료입니다. 영업일 기준 1일 안에 연락드립니다</li><li>금액을 보고 결정하세요. 묻기만 하셔도 괜찮습니다</li></ul>
+        <p class="qform__file">3D 파일이 있다면 <a href="/3d-printing/price/">파일을 올려 금액 바로 보기</a></p></div>
+      <form class="qform" method="post" action="${esc(site.form?.endpoint || "#")}" data-lead novalidate>
+        <p class="msg" data-msg role="status" aria-live="polite"></p>
+        <input type="hidden" name="message" value="">
+        <input type="hidden" data-msg-part="관심 분야" value="3D프린팅 제작">
+        <input type="hidden" data-msg-part="${fromKey}" value="${from}">
+        <label class="qform__q"><span>무엇을 만들고 싶으세요?</span><textarea rows="3" maxlength="600" data-msg-part="만들 물건" placeholder="${hint}"></textarea></label>
+        <div class="qform__row">
+          <label><span>이름 (또는 업체명)</span><input name="name" required maxlength="60" autocomplete="name" placeholder="예: 홍길동"></label>
+          <label><span>연락처</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+        </div>
+        <label><span>사진 · 스케치 · 3D 파일 (선택, 5MB 이하 한 개)</span><input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="agree"><input type="checkbox" name="agree" value="1" required><span>상담 회신을 위한 개인정보 수집 · 이용에 동의합니다 (<a href="/privacy/" target="_blank">개인정보처리방침</a>).</span></label>
+        <button class="btn btn--blue btn--lg" type="submit">무료로 견적 물어보기 <span class="arr">→</span></button>
+      </form>
+      <p class="post__cta-alt"><span>바로 물어보고 싶다면</span><a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카카오톡으로 사진 보내기</a><a class="btn btn--ghost" href="tel:${esc(site.phone)}">전화 ${esc(site.phone)}</a></p>
+    </aside>`;
+// 소재 · 용도별 페이지(/3d-printing/<이름>/): 끝에 있던 '견적 요청' 상자를 그 문구 그대로 짧은 문의 칸으로 바꾸고, 첫 화면 견적 단추도 그 칸으로 보낸다
+const P3_HINT = (pre) => { const m = pre.match(/\(([^)]*)\)/), ks = m ? m[1].split(",").map((x) => x.split(":")[0].trim()).filter(Boolean) : [];
+  return ks.length > 1 ? `적어 주시면 좋은 것: ${ks.join(", ")}` : "예: 어디에 쓰는 물건인지, 대략의 크기, 필요한 개수와 날짜"; };
+const p3PageAsk = (html, name) => {
+  const re = /<div class="sp-cta" data-reveal>\s*<div><h2 class="h3">([\s\S]*?)<\/h2><p>([\s\S]*?)<\/p><\/div>\s*<div class="btns"><a class="btn btn--blue btn--lg" href="\/3d-printing\/#quote" data-prefill="([^"]*)">[\s\S]*?<\/div>\s*<\/div>/;
+  // 가격 페이지: '파일 올리고 가격 보기' 상자는 두고, 파일이 없는 손님을 위한 칸을 그 아래에 하나 더 둔다
+  if (/<div class="sp-cta" data-reveal>[\s\S]*?href="\/3d-printing\/#compare"/.test(html) && !re.test(html))
+    return html.replace(/(<div class="sp-cta" data-reveal>[\s\S]*?<\/a>[\s\S]*?<\/div>\s*<\/div>)/, (m) => m + `\n<div style="margin-top:20px">` + p3Ask({ id: "inq", title: "3D 파일이 없으신가요?", text: "만들 물건과 대략의 크기만 적어 주세요. 만들 수 있는지와 금액을 무료로 알려 드립니다.", hint: P3_HINT(""), from: esc(name), fromKey: "보고 온 페이지" }) + `</div>`);
+  if (!re.test(html)) return html;
+  return html.replace(re, (_, title, text, pre) => p3Ask({ id: "inq", title, text, hint: P3_HINT(pre), from: esc(name), fromKey: "보고 온 페이지" }))
+    .replaceAll('href="/3d-printing/#quote" data-prefill=', 'href="#inq" data-prefill=');
+};
+
 function renderRaw(raw, file, route, lang, post, hub) {
   const { meta, body: rawBody } = metaOf(raw, file);
   const t = T(lang);
@@ -647,9 +684,11 @@ function renderRaw(raw, file, route, lang, post, hub) {
     : /^\/marketing\/(?!hospital\/|global-patients\/)/.test(route.path) ? "mk" : /^\/3d-printing\//.test(route.path) ? "p3" : "";
   let body = (post ? rawBody : withTopic(rawBody))
     .replace(/<!--@\s*([\w-]+)\s*-->/g, (_, n) => partial(lang, n === "cta" && sec ? "cta-" + sec : n));
+  if (sec === "p3" && !post) body = p3PageAsk(body, meta.name || meta.title);
+  const inq = body.includes('id="inq"');
   if (sec && !post) body += sec === "mk"
     ? `\n<nav class="rf-mbar" aria-label="빠른 상담"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}">네이버 광고 무료 점검</a><a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`
-    : `\n<nav class="rf-mbar" aria-label="빠른 견적"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 견적</a><a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`;
+    : `\n<nav class="rf-mbar" aria-label="빠른 견적"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 견적</a>${inq ? `<a class="btn btn--ghost" href="#inq">문의하기</a>` : ""}<a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`;
   // 마케팅 상품 탭: 지금 보고 있는 상품에 표시
   if (meta.tab) body = body.replace(`data-tab="${meta.tab}"`, `data-tab="${meta.tab}" aria-current="page"`);
   const { path, url, out } = route;
@@ -1007,20 +1046,29 @@ function renderPosts(lang) {
   const ASK = { "병원 마케팅": ["우리 병원에는 어떻게 적용할까요?", "진료과 · 지역에 맞춰 무료로 진단해 드립니다."],
     "해외 수출": ["우리 제품, 수출할 수 있을까요?", "품목 · 국가에 맞춰 무료로 먼저 검토해 드립니다."],
     "국내 유통": ["우리 제품에 맞는 판로가 궁금하다면", "공구 · 라이브커머스 · 납품 중 맞는 길을 무료로 짚어 드립니다."],
-    "3D프린팅": ["이 모델, 출력하면 얼마일까요?", "파일을 올리면 재료별 출력 견적을 바로 드립니다."] };
+  };
+  // 3D프린팅 글은 읽는 까닭이 셋으로 갈린다: 파일이 있는 사람 · 직접 뽑다 막힌 사람 · 재료를 고르는 사람 · 그 밖(만들 물건만 있는 사람)
+  const P3ASK = [
+    [/(^|-)(stl|step|stp|obj|3mf|glb|gltf|iges|igs|x-t|viewer|converter|mesh)(-|$)/, "slug", "이 파일, 출력하면 얼마일까요?", "파일을 붙이거나 만들 물건을 적어 주시면 재료와 금액을 무료로 알려 드립니다.", "예: 가진 STL 파일을 10cm 크기로 2개, 흰색"],
+    [/stringing|layer|warp|(^|-)bed(-|$)|nozzle|clog|fail|calibrat|slicer|brim|first-layer|retraction/, "slug", "직접 뽑기 어렵다면 맡겨 보세요", "안 나오는 파일이나 만들 물건을 알려 주시면 맞는 방식과 금액을 무료로 알려 드립니다.", "예: 집 프린터로 자꾸 실패하는 부품, 손바닥 크기, 1개"],
+    [/재료|소재|재질|공차|두께|강도|필라멘트|퍼티|\b(abs|pla|petg|tpu|asa)\b|나일론|레진/i, "title", "어떤 재료가 맞을지 모르겠다면", "쓰는 곳과 크기만 적어 주세요. 맞는 재료와 금액을 무료로 알려 드립니다.", "예: 창가에 두는 화분 받침, 지름 15cm, 물에 닿음, 2개"],
+  ];
+  const p3AskOf = (p) => { const hit = P3ASK.find(([re, k]) => re.test(k === "slug" ? p.slug : p.title));
+    return hit ? hit.slice(2) : ["만들고 싶은 물건이 있으세요?", "사진이나 스케치 한 장이면 됩니다. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 카페 계산대에 둘 로고 조형물, 손바닥 크기, 흰색, 1개"]; };
   const isAx = (p) => /automation|ai-adoption|(^|-)ax(-|$)/.test(p.slug || "");
   const askOf = (p) => EN_ ? ["How would this apply to your business?", "Free consultation. Leave your number and we will call you back."]
     : isAx(p) ? ["우리 회사는 무엇부터 자동화할까요?", "반복 업무를 함께 짚고 자동화 순서를 무료로 제안해 드립니다."]
+    : p.category === "3D프린팅" ? p3AskOf(p)
     : ASK[p.category] || ["내 네이버 광고, 새는 돈이 있을까요?", "키워드마다 실제로 남는 돈 기준으로 무료로 점검해 드립니다."];
-  const askHref = (p) => !EN_ && p.category === "3D프린팅" ? "/3d-printing/#quote" : "#ask";
-  const askBtn = (p) => EN_ ? "Free consultation" : p.category === "3D프린팅" ? "출력 견적 받기" : SECTION(p.category) === "mk" && p.category !== "병원 마케팅" ? "무료 점검 받기" : "무료 상담 받기";
+  const askHref = () => "#ask";
+  const askBtn = (p) => EN_ ? "Free consultation" : p.category === "3D프린팅" ? "무료로 물어보기" : SECTION(p.category) === "mk" && p.category !== "병원 마케팅" ? "무료 점검 받기" : "무료 상담 받기";
   // 글 끝 갈래별 안내: 마케팅 글 → 네이버 광고 무료 점검 · 대행비 0원, 3D프린팅 글 → 파일 올리면 즉시 견적 · 가격 안내 (서로 섞지 않는다)
   const nextBox = (p) => {
     if (EN_) return "";
     const g = SECTION(p.category);
     if (g === "p3") return `<aside class="rf-next rf-next--p3" aria-label="3D프린팅 견적 안내"><p class="rf-next__k">3D프린팅 견적</p><b>파일 올리면 즉시 견적</b>` +
       `<p>모델 파일을 올리면 재료별 무게와 예상 금액이 바로 나옵니다. 견적은 크기 · 소재 · 수량에 따라 정해지고, 1개부터 맡습니다.</p>` +
-      `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/">3D프린팅 가격 · 비용</a><a class="btn btn--ghost" href="/3d-printing/#quote">견적 문의</a></p></aside>`;
+      `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/">3D프린팅 가격 · 비용</a></p></aside>`;
     if (g === "mk" && p.category !== "병원 마케팅") return `<aside class="rf-next rf-next--mk" aria-label="네이버 광고 무료 점검 안내"><p class="rf-next__k">네이버 광고 AI 자동화</p><b>내 네이버 광고 무료 점검 받기</b>` +
       `<p>검색광고 대행비는 0원이고, 네이버에 내는 광고비만 쓰시면 됩니다. AI 마케터가 매일 아침 키워드마다 실제로 남는 돈을 보고 입찰가를 고칩니다.</p>` +
       `<p class="rf-next__btns"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}&amp;from=${encodeURIComponent(p.title)}">무료 점검 받기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/marketing/naver-marketing/#payback">대행비 0원</a><a class="btn btn--ghost" href="/marketing/ai-marketing/">AI 마케팅 알아보기</a></p></aside>`;
@@ -1029,15 +1077,18 @@ function renderPosts(lang) {
   // 글 첫머리 한 줄 요약: 본문에 '핵심 요약'이 없으면 글 요약(summary)으로 만든다 (AI 답변이 인용하기 좋게)
   const tldr = (html, p) => (EN_ || /핵심 요약/.test(html) || !p.summary) ? html : `<p class="rf-tldr"><strong>한 줄 요약</strong> ${esc(p.summary)}</p>\n` + html;
   const inlineAsk = (html, p) => {
-    const [h, sub] = askOf(p);
+    const [h, sub] = askOf(p), p3 = !EN_ && p.category === "3D프린팅";
     const box = `<aside class="ask-in" aria-label="${EN_ ? "Consultation" : "상담 안내"}"><div><b>${esc(h)}</b><span>${esc(sub)}</span></div>` +
       `<p><a class="btn btn--blue" href="${askHref(p)}" data-ask-go>${askBtn(p)} <span class="arr">→</span></a>` +
-      (EN_ ? "" : `<a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카카오톡</a>`) + `</p></aside>`;
+      (EN_ ? "" : `<a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카카오톡</a>`) + `</p>` + (p3 ? `<p class="ask-in__file"><a href="/3d-printing/price/">3D 파일이 있다면 금액 바로 보기 →</a></p>` : "") + `</aside>`;
     const m = html.match(/<p><strong>(?:핵심 요약|Key points|In short|Summary)<\/strong><\/p>\s*<(ul|ol)>[\s\S]*?<\/\1>/);
     if (m) return html.slice(0, m.index + m[0].length) + "\n" + box + html.slice(m.index + m[0].length);
     let n = 0; const at = html.replace(/<h2[\s>]/g, (x) => (++n === 2 ? "\u0000" : x)).indexOf("\u0000");
     return at > 0 ? html.slice(0, at) + box + "\n" + html.slice(at) : html;
   };
+  // 3D프린팅 글 끝 문의 칸: 마케팅 상담용 문구 대신 '무엇을 만들고 싶으세요?'를 묻고 사진 · 파일을 받는다. 공유 단추는 그대로
+  const p3Aside = (p) => { const [title, text, hint] = p3AskOf(p);
+    return p3Ask({ id: "ask", title, text, hint, from: "{{postTitle}}", fromKey: "읽고 온 글" }) + aside.slice(aside.indexOf("</aside>") + 8); };
   const askBar = (p) => `<div class="ask-bar" data-ask-bar hidden><p><b>${esc(askOf(p)[0])}</b></p><a class="btn btn--blue" href="${askHref(p)}" data-ask-go>${askBtn(p)}</a>` +
     `<button type="button" class="ask-bar__x" data-ask-x aria-label="${EN_ ? "Close" : "닫기"}">×</button></div>`;
   return all.map((p) => {
@@ -1045,7 +1096,7 @@ function renderPosts(lang) {
     const page = `<!-- ${JSON.stringify({ title: p.seoTitle || p.title, description: p.seoDesc || p.summary || excerpt(p.body), // seoTitle · seoDesc: 검색 결과용 짧은 제목 · 설명(없으면 본 제목 · 요약)
       nav: "blog", image: p.cover })} -->\n` +
       (lang === "ko" && SECTION(p.category) === "p3" ? tpl.replace("<!--@ cta -->", "<!--@ cta-p3 -->") : tpl).replace(/\{\{post(\w+)\}\}/g, (_, k) => ({ Title: esc(p.title), Date: p.date, DateDot: p.date.replace(/-/g, "."), Views: viewsTag(p, lang, true),
-        Category: hubOf(lang, p.category) ? `<a class="post__topic" href="${hubOf(lang, p.category).url}">${esc(p.category)}</a>` : esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: postTop(lang, p.slug) + toc, Aside: (aside + askBar(p)).replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="${esc(p.coverAlt || p.title)}">` : "", Related: related(p) })[k] ?? "");
+        Category: hubOf(lang, p.category) ? `<a class="post__topic" href="${hubOf(lang, p.category).url}">${esc(p.category)}</a>` : esc(p.category || t.blogDefaultCategory), Body: tocBody, Toc: postTop(lang, p.slug) + toc, Aside: ((!EN_ && p.category === "3D프린팅" ? p3Aside(p) : aside) + askBar(p)).replace("{{postTitle}}", esc(p.title)).replace("{{topicField}}", !EN_ && TOPIC_FORM[p.category] ? TOPIC_FORM[p.category].split(",").map((v, i) => `<input type="hidden" data-msg-part="${i ? "마케팅 상품" : "관심 분야"}" value="${esc(v)}">`).join("") : ""), Cover: p.cover ? `<img class="post__cover" src="${esc(p.cover)}" alt="${esc(p.coverAlt || p.title)}">` : "", Related: related(p) })[k] ?? "");
     const path = `/blog/${p.slug}/`, url = LANGS[lang].prefix + path;
     return renderRaw(page, p.file, { path, url, out: url.replace(/^\//, "") + "index.html" }, lang, p);
   });
