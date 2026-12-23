@@ -196,6 +196,14 @@
     A.onclick = function () { go("add"); }; N.onclick = function () { go("now"); };
     new MutationObserver(later).observe(buy, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class", "disabled"] });
     buy.addEventListener("change", later); sync();
+    // 알림 신청 칸이 보이는 동안 휴대폰에서는 같은 일을 하는 아래 단추를 잠시 숨긴다 (판매 중인 상품의 구매 단추는 늘 보인다: CSS 의 data-on="0")
+    if ("IntersectionObserver" in window) {
+      var vis = [], ob = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { var i = vis.indexOf(e.target); if (e.isIntersecting) { if (i < 0) vis.push(e.target); } else if (i >= 0) vis.splice(i, 1); });
+        el.classList.toggle("paybar--away", vis.length > 0);
+      }, { rootMargin: "-60px 0px -110px 0px" });
+      $$("[data-notify]", buy).forEach(function (f) { ob.observe(f); });
+    }
   })();
 
   // ── 아득 크기 고르기 (기본 · 140% 큰 판이 한 페이지에) ──

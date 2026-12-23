@@ -231,7 +231,7 @@
 .axt__pic, .hc__pic--a { position: relative; aspect-ratio: 3 / 2; background: #0b0b0b; }
 .axt__pic img, .hc__pic--a img { width: 100%; height: 100%; object-fit: cover; filter: saturate(.8); }
 /* 첫 화면 */
-.hsearch:not(:target):not(:focus-within):not(:has([data-search-res]:not([hidden]))):not(:has(.hsearch__msg:not(:empty))) { display: none; }
+.hsearch:not(.is-open):not(:target):not(:focus-within):not(:has([data-search-res]:not([hidden]))):not(:has(.hsearch__msg:not(:empty))) { display: none; }
 .hsearch { padding-top: 72px; scroll-margin-top: 40px; }
 .hpick__h { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
 .hpick__h h2 { margin: 0; }

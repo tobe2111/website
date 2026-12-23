@@ -257,7 +257,7 @@
   if (sf) {
     var qi = $("#hq", sf), res = $("[data-search-res]"), msg = $("#hq-msg"), IDX = null, st = 0;
     var CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
-    var norm = function (s) { return String(s || "").toLowerCase().replace(/[\s·・\-_(),.%]/g, ""); };
+    var norm = function (s) { return String(s || "").toLowerCase().replace(/[\s·・\-_(),.%]/g, "").replace(/사우르스|싸우루스|싸우르스/g, "사우루스"); }; // 자주 틀리는 표기를 하나로
     var cho = function (s) { return s.replace(/[가-힣]/g, function (c) { return CHO.charAt(Math.floor((c.charCodeAt(0) - 44032) / 588)); }); };
     var load = function () { return IDX ? Promise.resolve(IDX) : fetch("/shop/search.json").then(function (r) { return r.json(); }).catch(function () { return []; }).then(function (L) {
       var seen = {};
@@ -265,7 +265,7 @@
       if (!IDX.length) IDX = POOL.map(function (li) { var nm = norm($("h3", li).textContent); return { li: li, n: nm, t: nm, c: cho(nm) }; }); // 목록 파일이 없으면 카드 이름만으로
       return IDX; }); };
     var show = function (q) {
-      var raw = String(q || "").trim().slice(0, 40), words = raw.split(/\s+/).map(norm).filter(Boolean);
+      var raw = String(q || "").trim().slice(0, 40), words = raw.replace(/\s+(?=[사싸]우[루르]스)/g, "").split(/\s+/).map(norm).filter(Boolean);
       if (!words.length) { res.hidden = true; res.innerHTML = ""; msg.textContent = ""; return; }
       load().then(function (I) {
         var hits = I.map(function (x) {
@@ -283,9 +283,27 @@
     sf.addEventListener("submit", function (e) { e.preventDefault(); clearTimeout(st); show(qi.value); try { history.replaceState(null, "", qi.value.trim() ? "?q=" + encodeURIComponent(qi.value.trim()) + "#search" : location.pathname); } catch (x) {} });
     var q0 = new URLSearchParams(location.search).get("q");
     if (q0) { qi.value = q0.slice(0, 40); show(q0); }
-    var focusQ = function () { if (location.hash === "#search") { qi.focus(); } };
-    focusQ(); window.addEventListener("hashchange", focusQ);
+    // 돋보기: 누르는 그 순간 칸을 열고 바로 글자를 칠 수 있게 (휴대폰은 누른 순간에 초점을 줘야 자판이 뜬다)
+    var sec = sf.closest(".hsearch"), openQ = function () { sec.classList.add("is-open"); qi.focus(); };
+    if (location.hash === "#search" && !q0) openQ();
+    $$("a.axh__q").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); openQ(); sec.scrollIntoView(); }); });
   }
+  // 검색칸이 없는 화면: 돋보기를 누르면 머리 바로 아래에 검색칸을 연다. 찾으면 첫 화면의 결과로 간다
+  if (!sf) $$("a.axh__q").forEach(function (a) {
+    var bar = null, hd = a.closest(".axh"); if (!hd) return; a.setAttribute("aria-expanded", "false");
+    var set = function (on) { bar.hidden = !on; a.setAttribute("aria-expanded", on ? "true" : "false"); if (on) $("input", bar).focus(); };
+    a.addEventListener("click", function (e) {
+      e.preventDefault();
+      if (!bar) {
+        bar = d.createElement("form"); bar.className = "axq"; bar.setAttribute("role", "search"); bar.hidden = true;
+        bar.innerHTML = '<div class="axw"><input type="search" name="q" aria-label="상품 검색" placeholder="공룡 이름, 무늬, 브랜드로 찾기" autocomplete="off" enterkeyhint="search" maxlength="40"><button type="submit">검색</button></div>';
+        hd.appendChild(bar);
+        bar.addEventListener("submit", function (ev) { ev.preventDefault(); var v = $("input", bar).value.trim(); if (v) location.href = a.getAttribute("href").split("#")[0] + "?q=" + encodeURIComponent(v) + "#search"; });
+        bar.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { set(false); a.focus(); } });
+      }
+      set(bar.hidden);
+    });
+  });
   if (hs) { if (window.urShopData) home(); else d.addEventListener("urshop:ready", home); }
 
   // ── 3D 보기 ──
