@@ -1145,6 +1145,14 @@ export function askedLine(c, now = Date.now()) {
   const again = !seen && days >= ASK_WAIT_DAYS;
   return { text: `${stamp(c.asked_at)} 문구 복사 · ${seen ? `고객이 열어 봄 ${stamp(c.last_view_at)}` : again ? `${days}일째 안 열어 봄, 다시 부탁할 때` : "아직 안 열어 봄"}`, again };
 }
+// 광고가 며칠째 멈춘 고객에게 보낼 문구. 일부러 끈 것일 수도 있으니 묻는 말로, 까닭을 알 때만 까닭을 적는다
+export function stoppedAsk(c, days, link, alert = null) {
+  const cause = alert && alert.type === "stopped" ? alert.cause : "";
+  const how = cause === "balance" ? "비즈머니(광고 충전금)가 거의 남지 않아 멈춘 것으로 보입니다. 네이버 광고시스템 오른쪽 위 '비즈머니'에서 충전하시면 다시 나갑니다."
+    : cause === "off" ? "켜져 있는 광고가 하나도 없는 상태입니다. 꺼 두셨거나 네이버 검수에서 막힌 것일 수 있습니다."
+      : "비즈머니(광고 충전금)가 떨어졌거나, 광고가 꺼졌거나, 네이버 검수에서 막혔을 수 있습니다.";
+  return `[유어팀 광고 리포트] ${c.name || ""} 사장님, 네이버 광고가 ${days}일째 나가지 않고 있습니다.\n\n${how}\n\n일부러 끄신 거라면 그대로 두셔도 됩니다. 아니라면 이 메시지에 답장 주세요, 함께 확인해 드리겠습니다.\n\n리포트 보기: ${link}`;
+}
 const askButton = (c, link, csrf) => `<button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(startGuide(c, link))}" data-asked="${esc(c.customer_id)}" data-csrf="${esc(csrf)}" title="카톡 · 문자로 보낼 부탁 문구, 고객이 아직 안 넣은 것만 들어갑니다">부탁 문구 복사</button>`;
 
 export async function superAds(ctx, { issued = "" } = {}) {
@@ -1239,7 +1247,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const cuLog = await cuLogP, cuBy = new Map();
   for (const x of cuLog) { const v = cuBy.get(x.customerId) || { ask: 0, done: 0 }; v[x.ask ? "ask" : "done"]++; cuBy.set(x.customerId, v); }
   const risk = new Map(clients.map((c) => [c.customer_id, A.risksOf(c, wins.get(c.customer_id), Date.now(), undefined, undos.get(c.customer_id) || 0, cuBy.get(c.customer_id))]));
-  const RCLS = { mailwrong: "badge-no", mailstop: "badge-wait", undoask: "badge-no", cundo: "badge-wait", stale: "badge-no", loss: "badge-no", alerts: "badge-no", undo: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
+  const RCLS = { stopped: "badge-no", mailwrong: "badge-no", mailstop: "badge-wait", undoask: "badge-no", cundo: "badge-wait", stale: "badge-no", loss: "badge-no", alerts: "badge-no", undo: "badge-no", notrack: "badge-wait", churn: "badge-wait" };
   const riskBadges = (c) => risk.get(c.customer_id).map((r) => `<span class="badge ${RCLS[r.key] || "badge-muted"}"${r.why ? ` title="${esc(r.why.join(" · "))}"` : ""}>${esc(r.label)}</span>`).join(" ");
   const managers = [...new Set(clients.map((c) => c.manager).filter(Boolean))].sort();
   const sum = (k) => on.reduce((a, c) => a + (Number(c[k]) || 0), 0);
@@ -1281,6 +1289,18 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <div class="ads-client-toggles"><label class="ads-check"><input type="checkbox" name="confirmed" value="1" /> 적은 마진율은 고객에게 확인한 값입니다</label>
         <button class="btn btn-primary btn-sm">한 번에 저장</button></div>
     </form></section>` : "";
+  // 광고가 멈춘 고객: 다른 무엇보다 먼저. 돈이 안 나가니 다른 표에서는 '조용한 고객'으로만 보인다
+  const halted = clients.filter((c) => (wins.get(c.customer_id) || {}).stopped).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0));
+  const haltReps = await Promise.all(halted.slice(0, 20).map((c) => A.getReport(db, c.customer_id).catch(() => null)));
+  const CAUSE = { balance: "비즈머니 부족", off: "켜진 광고 없음", unknown: "까닭 확인 필요" };
+  const haltPanel = halted.length ? `<section class="panel panel-accent" id="ads-halted">
+    <h2 class="panel-title">광고가 멈춘 고객 <span class="badge badge-no">${halted.length}곳</span></h2>
+    <p class="panel-hint">${A.STOP_DAYS}일 이상 광고비가 0원입니다. 일부러 끈 것인지 먼저 물어보세요. '안내 문구 복사'를 눌러 카톡으로 보내면 됩니다.</p>
+    <ul class="ads-todo">${halted.map((c, i) => {
+      const r = haltReps[i], al = (r && Array.isArray(r.alerts) ? r.alerts : []).find((x) => x && x.type === "stopped") || null, days = wins.get(c.customer_id).stopped;
+      return `<li><span class="ads-todo-k">${days}일째</span><div><b>${esc(c.name)}</b><span class="ads-sub2">최근 28일 광고비 ${won(c.last_cost)}${al && CAUSE[al.cause] ? ` · ${CAUSE[al.cause]}` : ""}</span></div>
+      <button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-copy="${esc(stoppedAsk(c, days, `${origin}/ads/r/${c.token}`, al))}">안내 문구 복사</button></li>`;
+    }).join("")}</ul></section>` : "";
   // 오늘 손볼 곳, 고객마다 가장 급한 한 가지(높은 경고 · 끌 키워드 · 예산 옮기기 · 올릴 키워드). 광고비 큰 순서로 10곳
   const todoRows = [];
   const poolReps = await poolP;
@@ -1647,7 +1667,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${missingPanel}${stuckPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
+      ${missingPanel}${haltPanel}${stuckPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}

@@ -130,6 +130,20 @@ test("사람 결정이 필요한 멈춤은 하루만 지나도 '멈춤 의심'�
   assert.deepEqual(s.map((x) => [x.task, x.human]), [["bids", true]]);
 });
 
+test("광고가 며칠째 멈춘 고객을 콘솔에서 알림 (12-23, 멈춘 6곳 중 5곳이 경고 없음)", async () => {
+  const day = (n) => new Date(Date.now() + 9 * 3600000 - n * 86400000).toISOString().slice(0, 10);
+  await A.syncClients(env.DB, [{ id: "7501", name: "멈춘가게" }, { id: "7502", name: "도는가게" }, { id: "7503", name: "주말쉼" }, { id: "7504", name: "원래쉼" }]);
+  const put = (id, f) => Promise.all(Array.from({ length: 14 }, (_, i) => env.DB.prepare("INSERT INTO ads_history (customer_id, date, cost, profit) VALUES (?,?,?,0)").bind(id, day(i + 1), f(i)).run()));
+  await put("7501", (i) => (i < 10 ? 0 : 5000)); await put("7502", () => 5000); await put("7503", (i) => (i < 2 ? 0 : 5000)); await put("7504", () => 0);
+  const w = await A.costWindows(env.DB);
+  assert.deepEqual(["7501", "7502", "7503", "7504"].map((id) => w.get(id).stopped), [10, 0, 0, 0]);
+  assert.equal(A.stoppedDays({ last: day(9), spent: day(20), recent: 1 }), 0);          // 기록이 끊긴 곳은 멈춤이라 단정하지 않음
+  assert.ok(A.risksOf({ last_at: "x" }, w.get("7501")).some((r) => r.key === "stopped" && /10일/.test(r.label)));
+  const { stoppedAsk } = await import("../src/adsPages.js"), c = { name: "멈춘가게" };
+  assert.match(stoppedAsk(c, 10, "L", { type: "stopped", cause: "balance" }), /10일째.*충전/s);
+  assert.match(stoppedAsk(c, 10, "L"), /떨어졌거나/); assert.match(stoppedAsk(c, 10, "L"), /일부러 끄신/);
+});
+
 test("플레이스 · 블로그로 가는 광고: 코드를 설치하라고 하지 않음 (12-23, 추적 없음 10곳 중 8곳)", async () => {
   const page = (url) => ({ url, status: 200, ok: false, notes: ["네이버 공통 스크립트(wcslog.js)가 없음"] });
   const t = (...u) => ({ status: "missing", summary: "설치되어 있지 않습니다", pages: u.map(page) });

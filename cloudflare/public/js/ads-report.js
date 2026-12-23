@@ -194,6 +194,11 @@
       (Number(st.refund) > 0 ? " · 반품·취소 " + esc(st.refund) + "% 반영" : "") +
       (R.convBasis && R.convBasis.name ? ' · <span class="ads-tag">' + esc(R.convBasis.name) + " 기준</span>" : "") + "</p></div>" +
       '<p class="ads-muted ads-small">업데이트 ' + esc(String(R.generatedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>", "ads-headpanel");
+    // 광고비가 며칠째 0원 (3일부터, 주말만 쉬는 가게는 안 걸림). 멈춘 광고에 '한 달 +N만 원 효과'라고 하지 않음
+    var ALLD = arr(R.daily).filter(function (d) { return d && d.date; }), HALT = 0;
+    while (HALT < ALLD.length && !n(ALLD[ALLD.length - 1 - HALT].cost) && !n(ALLD[ALLD.length - 1 - HALT].clk)) HALT++;
+    if (HALT < 3 || !n(t.cost)) HALT = 0;
+    var haltAlert = arr(R.alerts).some(function (a) { return a && a.type === "stopped"; });
     // 광고가 네이버 플레이스 · 블로그로만 감: 코드를 붙일 수 없으니 설치하라고 하지 않음
     var PLAT = !!(R.tracking && R.tracking.status === "platform");
     var effNote = LEADS ? '<div class="ads-alert is-info"><b>홈페이지 문의 추적으로 판단했습니다</b><p>광고로 들어온 손님이 전화 · 카톡 · 상담 신청을 몇 번 했는지 키워드별로 세어, ' +
@@ -229,14 +234,18 @@
         row("ctr", "클릭률 (본 사람 중 누른 비율)", p2) + row("cpc", "클릭당 비용", won, true) + "</tbody></table></div>" +
         (BASE ? '<p class="ads-small">마진율을 알게 되면 <a href="' + esc(BASE) + '/setup">설정</a>에서 넣어 주세요, 실제로 남는 돈까지 계산합니다.</p>' : "") + "</div>";
     }
+    // 매장(플레이스)으로 가는 광고: 채울 수 없는 '전환 추적' 칸 대신 동네 검색에서 몇 번째로 보였는지 (노출 수로 무게를 둔 평균)
+    var RANK = PLAT ? (function () {
+      var s = 0, w = 0; arr(R.campaigns).forEach(function (c) { if (c && n(c.rank) > 0 && n(c.imp) > 0) { s += n(c.rank) * n(c.imp); w += n(c.imp); } });
+      return w ? s / w : 0; })() : 0;
     var kpis = '<div class="ads-kpis">' +
-      kpi("어제 광고비", won(y.cost), "클릭 " + cnt(y.clk) + "회 · 전환매출 " + won(y.sales)) +
+      kpi("어제 광고비", won(y.cost), "클릭 " + cnt(y.clk) + "회" + (PLAT && !n(t.sales) ? "" : " · 전환매출 " + won(y.sales))) +
       kpi(days + "일 광고비", won(t.cost), "클릭 " + cnt(t.clk) + "회 · 클릭당 " + won(n(t.clk) ? n(t.cost) / n(t.clk) : 0), "", spCost) +
       (LEADS && LI
         ? kpi("광고로 온 문의", cnt(LI.matched) + "건", "문의 1건에 " + won(LI.cpl) + " · 전화 · 카톡 · 신청", "is-up") +
           kpi("아낄 수 있는 돈", "약 " + won(R.saving), "문의를 비싸게 받는 키워드를 줄였을 때 (같은 기간 기준)", "is-up")
         : EFF
-        ? (EFFWHY ? kpi("광고로 생긴 매출", won(t.sales), "전환 " + cnt(t.conv) + "건 · 클릭 효율로 판단", "", spSales) : kpi("전환 추적", PLAT ? "코드 못 붙임" : "설정 안 됨", "이익 계산 불가 · 클릭 효율로만 판단", "is-warn")) +
+        ? (EFFWHY ? kpi("광고로 생긴 매출", won(t.sales), "전환 " + cnt(t.conv) + "건 · 클릭 효율로 판단", "", spSales) : RANK ? kpi("평균 노출 순위", RANK.toFixed(1) + "위", "노출 " + cnt(t.imp) + "회 · 네이버 검색 · 지도에서 광고가 보인 자리") : kpi("전환 추적", PLAT ? "코드 못 붙임" : "설정 안 됨", "이익 계산 불가 · 클릭 효율로만 판단", "is-warn")) +
           kpi("아낄 수 있는 돈", "약 " + won(R.saving), "효율 낮은 키워드를 줄였을 때 (같은 기간 기준)", "is-up")
         : NOMARGIN
         ? kpi("네이버 표시 ROAS", pct((R.naverShown || t).roas), "전환매출 " + won((R.naverShown || t).sales)) +
@@ -568,7 +577,7 @@
     var spTodo = R.setupPlan ? arr(R.setupPlan.items).filter(function (i) { return i && i.status === "todo"; })[0] : null;
     if (spTodo && todo.length < 4) todo.push(["세팅", spTodo.area + ", " + spTodo.title, spTodo.action || ""]);
     // 엔진이 세운 실행 계획표가 있으면 그것을 쓴다, 기대 효과(원) 큰 순 · 확실도 · 며칠째 대기
-    var PLAN_KIND = { money: "충전", stop: "끄기", down: "낮추기", up: "올리기", neg: "막기", add: "키워드", budget: "예산", segment: "시간·기기", copy: "문구", quality: "품질", ext: "확장소재", setup: "세팅" };
+    var PLAN_KIND = { money: "충전", resume: "다시 켜기", stop: "끄기", down: "낮추기", up: "올리기", neg: "막기", add: "키워드", budget: "예산", segment: "시간·기기", copy: "문구", quality: "품질", ext: "확장소재", setup: "세팅" };
     var plan = arr(R.plan).filter(function (x) { return x && x.title; });
     // 마진율을 고객에게 확인하기 전, 손해로 보이는 키워드가 실제로는 이익일 수 있어 '끄기' 앞에 주의를 붙임
     function line(k, v) { return v ? "<div>" + (k ? "<dt>" + esc(k) + "</dt>" : "<dt></dt>") + "<dd>" + esc(v) + "</dd></div>" : ""; }
@@ -583,7 +592,7 @@
       if (n(x.pendingDays) >= 3) meta.push('<em class="ads-plan-late">' + cnt(x.pendingDays) + "일째 대기" + (single && one > 0 ? ", 그동안 약 " + won(one * n(x.pendingDays)) : "") + "</em>");
       var eff = String(x.effect || "").replace(/\s*\(어림\)\s*$/, "");
       var barW = planMax > 0 && one > 0 ? Math.max(3, Math.round(one / planMax * 100)) : 0;
-      return '<li class="ads-plan k-' + esc(x.kind || "etc") + (x.kind === "money" ? " is-urgent" : "") + '">' +
+      return '<li class="ads-plan k-' + esc(x.kind || "etc") + (x.kind === "money" || x.kind === "resume" ? " is-urgent" : "") + '">' +
         '<span class="ads-plan-no" title="' + (i + 1) + '번째">' + esc(PLAN_KIND[x.kind] || "할 일") + "</span>" +
         '<div class="ads-plan-body"><div class="ads-plan-head"><b class="ads-plan-title">' + esc(x.title) + "</b>" +
         (eff ? '<span class="ads-plan-eff">' + esc(eff) + "</span>" : "") + "</div>" +
@@ -597,7 +606,7 @@
     }
     var planTotal = plan.reduce(function (a, x) { return a + Math.max(n(x.saveDay), n(x.gainDay)); }, 0);
     var todoPanel = plan.length ? panel('<div class="ads-plan-top"><h2 class="ads-h3">지금 할 일</h2>' +
-        (planTotal > 0 ? '<span class="ads-plan-sum">모두 하면 한 달 약 <b>' + won(planTotal * 30) + "</b></span>" : "") + "</div>" +
+        (planTotal > 0 && !HALT ? '<span class="ads-plan-sum">모두 하면 한 달 약 <b>' + won(planTotal * 30) + "</b></span>" : "") + "</div>" +
         '<p class="ads-muted ads-small">효과가 큰 순서입니다. ' + (AUTOPILOT ? "'자동 운영이 처리'는 따로 하지 않으셔도 됩니다." : "'자동 운영 가능'은 자동 운영을 켜면 알아서 합니다.") + "</p>" +
         '<ol class="ads-plans">' + plan.slice(0, 5).map(planRow).join("") + "</ol>" +
         (plan.length > 5 ? '<details class="ads-fold"><summary><b>나머지 ' + cnt(plan.length - 5) + "개</b></summary><ol class=\"ads-plans\">" + plan.slice(5).map(function (x, i) { return planRow(x, i + 5); }).join("") + "</ol></details>" : "") +
@@ -618,26 +627,26 @@
     var vk = cst ? cst[1] : BL && NOMARGIN && !EFF && be > 0 ? (roas >= be ? "좋음" : roas >= be * 0.85 ? "주의" : "위험") : (!EFF && !NOMARGIN && be > 0 ? (n(t.profit) >= 0 ? "좋음" : roas >= be * 0.85 ? "주의" : "위험") : "");
     var vtxt = (BL && NOMARGIN ? { "좋음": "좋음, 시작 전보다 효율이 좋습니다", "주의": "주의, 시작 전 효율 바로 아래", "위험": "위험, 시작 전보다 효율이 낮습니다" }
       : { "좋음": "좋음, 광고로 남는 돈이 나고 있습니다", "주의": "주의, 손익분기 바로 아래", "위험": "위험, 광고비가 새고 있습니다" })[vk] || "";
-    var line1 = EFF ? "광고비 " + man(t.cost) + ", 클릭 " + cnt(t.clk) + "회." : "광고비 " + man(t.cost) + "으로 매출 " + man(t.sales) + ".";
-    var line2 = planTotal > 0 && nPlan ? "할 일 " + cnt(Math.min(nPlan, 5)) + "개만 하면 <em>한 달 +" + esc(man(planTotal * 30)) + "</em> " + (NOMARGIN || EFF ? "효과가 납니다." : "더 남습니다.") : "";
-    var lead2 = plan[0] ? "가장 큰 할 일: " + String(plan[0].title || "") + (plan[0].why ? ", " + String(plan[0].why) : "") : "";
+    var line1 = HALT ? "광고가 " + HALT + "일" + (HALT === ALLD.length ? " 넘게" : "째") + " 멈춰 있습니다." : EFF ? "광고비 " + man(t.cost) + ", 클릭 " + cnt(t.clk) + "회." : "광고비 " + man(t.cost) + "으로 매출 " + man(t.sales) + ".";
+    var line2 = HALT ? "다시 켜는 것이 먼저입니다." : planTotal > 0 && nPlan ? "할 일 " + cnt(Math.min(nPlan, 5)) + "개만 하면 <em>한 달 +" + esc(man(planTotal * 30)) + "</em> " + (NOMARGIN || EFF ? "효과가 납니다." : "더 남습니다.") : "";
+    var lead2 = HALT ? "멈추기 전까지 최근 " + days + "일 동안 광고비 " + won(t.cost) + ", 클릭 " + cnt(t.clk) + "회. " + (haltAlert ? "" : "비즈머니 잔액, 꺼 둔 캠페인, 네이버 검수 보류를 확인해 주세요. 일부러 끄셨다면 그대로 두셔도 됩니다.") : plan[0] ? "가장 큰 할 일: " + String(plan[0].title || "") + (plan[0].why ? ", " + String(plan[0].why) : "") : "";
     if (lead2.length > 110) lead2 = lead2.slice(0, 108) + "…";
     if (BL && NOMARGIN && !EFF) be = n(BL.roas) / 100;
-    var gauge = !EFF && (!NOMARGIN || BL) && be > 0 ? (function () {
+    var gauge = !HALT && !EFF && (!NOMARGIN || BL) && be > 0 ? (function () {
       var max = Math.max(be * 1.5, roas * 1.1, 1), at = Math.min(100, roas / max * 100), bp = be / max * 100, gap = Math.round((roas - be) * 100);
       var beName = BL && NOMARGIN ? "시작 전" : "손익분기";
       return '<div class="ads-gauge"><div class="ads-gauge-t"><span>광고 수익률 (실제 ROAS)</span><span>' + (BL && NOMARGIN ? "이전 성과 기준" : "마진 " + esc(st.margin) + "% 기준") + "</span></div>" +
         '<div class="ads-gauge-bar' + (roas >= be ? " is-ok" : "") + '"><i style="width:' + at.toFixed(1) + '%"></i><span class="ads-gauge-be" style="left:' + bp.toFixed(1) + '%">' + beName + " " + pct(be) + "</span>" +
         '<span class="ads-gauge-me" style="left:' + at.toFixed(1) + '%"></span></div><div class="ads-gauge-l"><span>0%</span><span>' + pct(max) + "</span></div>" +
         '<p class="ads-gauge-big"><b>' + pct(roas) + "</b><span>" + (gap >= 0 ? beName + "보다 <em class=\"ads-up\">" + gap + "%p 위</em>" : beName + "까지 <em class=\"ads-warn\">" + (-gap) + "%p</em> 남음") + "</span></p></div>";
-    })() : planTotal > 0 ? '<div class="ads-gauge ads-gauge-sum"><div class="ads-gauge-t"><span>할 일을 모두 하면</span></div><p class="ads-gauge-big"><b>+' + esc(man(planTotal * 30)) + "</b><span>한 달 효과 (어림)</span></p></div>" : "";
+    })() : planTotal > 0 && !HALT ? '<div class="ads-gauge ads-gauge-sum"><div class="ads-gauge-t"><span>할 일을 모두 하면</span></div><p class="ads-gauge-big"><b>+' + esc(man(planTotal * 30)) + "</b><span>한 달 효과 (어림)</span></p></div>" : "";
     var heroTag = data.demo ? "h2" : "h1";
     var hero = panel('<div class="ads-hero2"><div class="ads-hero2-main"><p class="ads-hero2-eye"><b>' + esc(NAME) + "</b> 님 · 네이버 광고 · " + esc(String(p.since || "").slice(5).replace("-", "/")) + " – " + esc(String(p.until || "").slice(5).replace("-", "/")) + " (" + esc(days) + "일)" +
       (R.convBasis && R.convBasis.name ? ' · <span class="ads-tag">' + esc(R.convBasis.name) + " 기준</span>" : "") + "</p>" +
-      (vtxt ? '<span class="ads-verdict is-' + { "좋음": "ok", "주의": "warn", "위험": "bad" }[vk] + '"><i></i>' + esc(vtxt) + "</span>" : "") +
+      (vtxt && !HALT ? '<span class="ads-verdict is-' + { "좋음": "ok", "주의": "warn", "위험": "bad" }[vk] + '"><i></i>' + esc(vtxt) + "</span>" : "") +
       // 예시 화면은 맨 위 '매일 아침 이런 리포트를 받습니다' 가 이 쪽의 제목(h1)이라, 결론 줄은 그 아래 제목(h2)으로 둔다
       "<" + heroTag + ' class="ads-hero2-h">' + esc(line1) + (line2 ? "<br>" + line2 : "") + "</" + heroTag + ">" + (lead2 ? '<p class="ads-hero2-sub">' + esc(lead2) + "</p>" : "") +
-      '<p class="ads-hero2-meta">' + (BL && NOMARGIN ? "이전 성과 기준 (시작 전 ROAS " + esc(Math.round(n(BL.roas))) + "%)" : NOMARGIN ? "마진율 입력 전" : "마진 " + esc(st.margin != null ? st.margin : "-") + "% 기준") + (Number(st.refund) > 0 ? " · 반품·취소 " + esc(st.refund) + "% 반영" : "") +
+      '<p class="ads-hero2-meta">' + (BL && NOMARGIN ? "이전 성과 기준 (시작 전 ROAS " + esc(Math.round(n(BL.roas))) + "%)" : PLAT && EFF && !EFFWHY ? "클릭 효율 기준" : NOMARGIN ? "마진율 입력 전" : "마진 " + esc(st.margin != null ? st.margin : "-") + "% 기준") + (Number(st.refund) > 0 ? " · 반품·취소 " + esc(st.refund) + "% 반영" : "") +
       " · 업데이트 " + esc(String(R.generatedAt || "").replace("T", " ").slice(0, 16)) + "</p></div>" + gauge + "</div>", "ads-heropanel");
     // 휴대폰에서 화면이 길어 원하는 칸까지 한참 내려야 함: 맨 위에 '바로 가기' 줄 (있는 칸만)
     var A = function (id) { return '<a class="ads-anchor" id="' + id + '" aria-hidden="true"></a>'; };
