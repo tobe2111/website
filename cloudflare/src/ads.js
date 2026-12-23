@@ -1235,12 +1235,20 @@ export const recordView = (db, id) =>
   D.run(db, "UPDATE ads_clients SET view_count=view_count+1, last_view_at=? WHERE customer_id=?", new Date().toISOString(), String(id));
 
 // ---------- 대행사 현황판 · 이탈 위험 ----------
+// 광고비가 며칠째 0원인지. 최근 4주에 광고비를 쓴 적이 있는 곳만 (원래 쉬는 계정 · 기록이 끊긴 계정은 0). 주말만 쉬는 곳이 안 걸리게 3일부터
+export const STOP_DAYS = 3;
+export function stoppedDays(w, today = kstToday()) {
+  if (!w || !w.last || !w.spent || !(Number(w.recent) > 0) || dayNum(today) - dayNum(w.last) > 3) return 0;
+  const d = dayNum(w.last) - dayNum(w.spent);
+  return d >= STOP_DAYS ? d : 0;
+}
 // 최근 4주와 그 앞 4주 광고비 합 (고객별)
 export async function costWindows(db, today = kstToday()) {
   const t = dayNum(today), a = ymdOf(t - 27), b = ymdOf(t - 55), out = new Map();
   for (const r of await D.all(db, `SELECT customer_id, SUM(CASE WHEN date >= ? THEN cost ELSE 0 END) AS recent,
-      SUM(CASE WHEN date < ? THEN cost ELSE 0 END) AS prev, MIN(date) AS first FROM ads_history WHERE date >= ? AND date <= ? GROUP BY customer_id`, a, a, b, today))
-    out.set(r.customer_id, r);
+      SUM(CASE WHEN date < ? THEN cost ELSE 0 END) AS prev, MIN(date) AS first, MAX(date) AS last, MAX(CASE WHEN cost > 0 THEN date END) AS spent
+      FROM ads_history WHERE date >= ? AND date <= ? GROUP BY customer_id`, a, a, b, today))
+    out.set(r.customer_id, { ...r, stopped: stoppedDays(r, today) });
   return out;
 }
 // 고객 한 곳의 위험 표시. 무거운 순서대로.
@@ -1255,6 +1263,7 @@ export function risksOf(c, win, now = Date.now(), today = kstToday(now), undo = 
   if (cu && cu.done >= 3) out.push({ key: "cundo", label: `고객이 되돌림 ${cu.done}`, w: 3, why: ["최근 14일 자동 운영이 바꾼 것을 여러 번 되돌림, 자동 운영이 마음에 안 드는지 확인"] });
   if (c.enabled && c.last_at && since(c.last_at) > 2) out.push({ key: "stale", label: "리포트 오래됨", w: 5 });
   if (c.last_at && c.last_mode === "profit" && Number(c.last_profit) < 0) out.push({ key: "loss", label: "손해 중", w: 4 });
+  if (win && win.stopped) out.push({ key: "stopped", label: `광고 멈춤 ${win.stopped}일`, w: 5, why: ["광고비가 0원. 비즈머니 잔액 · 검수 보류 · 꺼 둔 캠페인 확인"] });
   if (Number(c.last_alerts) > 0) out.push({ key: "alerts", label: `이상 신호 ${Number(c.last_alerts)}`, w: 4 });
   if (c.last_mode === "efficiency" && !clientTracked(c) && !clientPlatform(c) && !(c.track_seen && now - Date.parse(c.track_seen) < 3 * DAY)) out.push({ key: "notrack", label: "전환 추적 없음", w: 2 });
   // 이탈 위험
@@ -2104,7 +2113,7 @@ async function autopilotRunInner(env, db, client, task, opts = {}, today = kstTo
   const genAt = Date.parse(report.generatedAt || "");
   if (!Number.isFinite(genAt) || Date.now() - genAt > REPORT_MAX_AGE_DAYS * DAY)
     return { ok: true, skipped: "리포트가 오래돼 오늘은 바꾸지 않음", done: [] };
-  if ((Array.isArray(report.alerts) ? report.alerts : []).some((a) => a && a.level === "높음"))
+  if ((Array.isArray(report.alerts) ? report.alerts : []).some((a) => a && (a.level === "높음" || a.type === "stopped")))
     return { ok: true, skipped: "이상 신호가 있어 오늘은 바꾸지 않음", done: [] };
   // 같은 날 같은 일을 두 번 하지 않음 (예비 실행 · 다시 보내기가 자동 운영을 또 부르면 새 키워드 · 문구 · 되돌리기가 겹쳐 쌓임).
   // 입찰가는 하루 여러 번(15개씩 이어서) 부르므로 BIDS_CALLS_PER_DAY 까지.
