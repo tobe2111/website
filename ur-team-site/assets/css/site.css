@@ -3598,7 +3598,6 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 
 /* 사업부 색 */
 .z-p3, .gw-door--p3 { --accent: #b93f0d; --accent-ink: #8f300a; }
-.z-p3 .btn--blue:hover { background: var(--accent-ink); }
 
 /* 머리말: 사업부 이름표 · 윗선 */
 .z-mk .hd, .z-p3 .hd { box-shadow: inset 0 2px 0 var(--accent); }
@@ -5074,3 +5073,44 @@ img, svg, a { -webkit-user-drag: none; }
 .prose .ask-in .ask-in__file a { text-decoration: underline; text-underline-offset: 3px; }
 .rf-mbar:has(a:nth-child(3)) { grid-template-columns: minmax(0, 1.35fr) minmax(0, .9fr) minmax(0, .9fr); gap: 6px; }
 .rf-mbar:has(a:nth-child(3)) .btn { padding: 0 6px; font-size: 14px; }
+
+/* ── 누르는 반응 (2026-12-23 사장님 요청: 움직이는 그림이 아니라 버튼 · 입력칸이 손님 동작에 답하게). 저절로 움직이는 것은 두지 않는다 ── */
+/* 버튼: 마우스를 올리면 왼쪽부터 색이 차오르고, 누르면 살짝 눌린다 */
+.btn { transition: background-size .38s var(--ease), background-color .25s, color .25s, border-color .25s, transform .16s var(--ease); }
+.btn:active, .pqh__pick:active, .kdone__chat:active, .kdone__friend:active { transform: scale(.97); }
+.btn--blue, .btn--ghost, .pqh__pick { background-image: linear-gradient(var(--accent-ink), var(--accent-ink)); background-size: 0 100%; background-repeat: no-repeat; background-origin: border-box; }
+.btn--ghost { background-image: linear-gradient(var(--ink), var(--ink)); }
+.pqh__pick { transition: background-size .38s var(--ease), transform .16s var(--ease); }
+@media (hover: hover) {
+  .btn--blue:hover, .pqh__pick:hover { background: linear-gradient(var(--accent-ink), var(--accent-ink)) 0 0 / 100% 100% no-repeat border-box var(--accent); }
+  .btn--ghost:hover { background: linear-gradient(var(--ink), var(--ink)) 0 0 / 100% 100% no-repeat border-box transparent; }
+}
+@media (hover: none) { .btn--blue:active, .pqh__pick:active { background-size: 100% 100%; } }
+/* 파일 칸: 파일을 끌고 오면 화살표가 올라가 '여기에 놓으세요'를 알린다 */
+.pqh__ic { transition: transform .3s var(--ease); }
+.pqh__drop:is(:hover, .is-over) .pqh__ic { transform: translateY(-5px); }
+/* 보내는 중: 버튼 안에서 도는 표시 */
+.btn.is-sending { cursor: progress; }
+.btn.is-sending::before { content: ""; flex: none; width: 17px; height: 17px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: btn-spin .8s linear infinite; }
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+/* 빠뜨린 칸: 빨간 밑줄과 함께 한 번 흔들어 어디인지 알려 준다. 적기 시작하면 사라진다 */
+.is-miss { animation: miss .38s ease both; }
+.qform :is(textarea, input:not([type="checkbox"], [type="file"], .hp)).is-miss { --accent: #c62828; border-color: #c62828; background-size: 100% 2px; }
+@keyframes miss { 25% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
+/* 동의 칸을 누르면 톡 하고 체크된다 */
+.agree input:checked { animation: tick .28s var(--ease); }
+@keyframes tick { 50% { transform: scale(1.22); } }
+/* 자주 묻는 질문 · 더 적기: 뚝 열리지 않고 부드럽게 펼쳐진다 (지원하지 않는 브라우저는 예전처럼 바로 열림) */
+@supports (interpolate-size: allow-keywords) {
+  .acc details, .fmore { interpolate-size: allow-keywords; }
+  :is(.acc details, .fmore)::details-content { height: 0; overflow: clip; transition: height .34s var(--ease), content-visibility .34s allow-discrete; }
+  :is(.acc details, .fmore)[open]::details-content { height: auto; }
+}
+@media (hover: hover) { .acc summary .t, .acc summary > :not(.l) { transition: color .2s; } .acc summary:hover > :not(.l) { color: var(--accent); } }
+@media (prefers-reduced-motion: reduce) {
+  .btn, .pqh__pick, .pqh__ic { transition: none; }
+  .is-miss, .agree input:checked { animation: none; }
+  .btn:active, .pqh__pick:active, .kdone__chat:active, .kdone__friend:active, .pqh__drop:is(:hover, .is-over) .pqh__ic { transform: none; }
+  .btn.is-sending::before { animation-duration: 2.4s; }
+  :is(.acc details, .fmore)::details-content { transition: none; }
+}
