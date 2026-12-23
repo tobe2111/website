@@ -206,3 +206,7 @@
 .ax img, .ax video, .ax canvas { -webkit-touch-callout: none; -webkit-user-drag: none; -webkit-user-select: none; user-select: none; }
 .ax a:has(img) { -webkit-touch-callout: none; }
 @media print { .ax img, .ax video, .ax canvas { visibility: hidden !important; } }
+/* 상품 사진 위 작은 로고. 사진 파일은 그대로 두어 네이버, 구글 쇼핑에는 로고 없는 사진이 간다 */
+.ax .gal__main, .axshots__g figure, .axplate__pic, .axa-ph { position: relative; }
+.ax .gal__main::after, .axshots__g figure::after, .axplate__pic::after, .axa-ph::after { content: ""; position: absolute; z-index: 1; top: clamp(8px, 3.4%, 26px); left: clamp(8px, 3%, 28px); width: clamp(36px, 13%, 96px); aspect-ratio: 169 / 96; background: url("brand/adeuk-ivory.png") 0 0 / contain no-repeat; opacity: .66; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .6)) drop-shadow(0 0 5px rgba(0, 0, 0, .35)); pointer-events: none; }
+.ax .oxpd .gal__main::after { aspect-ratio: 144 / 96; width: clamp(48px, 14%, 80px); background-image: url("brand/ondeung-ivory.png"); }
