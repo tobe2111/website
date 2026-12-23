@@ -1544,7 +1544,7 @@ a.prod:hover b { color: var(--accent); }
 @media (max-width: 760px) {
   .prose table { font-size: 14px; }
   .prose thead th { white-space: normal; }
-  .prose th, .prose td { padding: 9px 8px; word-break: keep-all; overflow-wrap: anywhere; }
+  .prose th, .prose td { padding: 9px 6px; word-break: keep-all; overflow-wrap: break-word; }
   .prose th:first-child, .prose td:first-child { padding-left: 0; }
 }
 
@@ -4918,7 +4918,7 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
 .pqh__ln { display: block; animation: pqhRise .7s var(--ease) both; }
 .pqh__ln--b { color: var(--accent); animation-delay: .1s; }
 .pqh__ln--k { margin-bottom: 14px; font-size: 15px; font-weight: 500; letter-spacing: 0; line-height: 1.4; color: var(--muted); }
-.pqh__lead { margin: 0 0 6px; font-size: 16px; line-height: 1.65; color: var(--muted); text-align: end; word-break: keep-all; animation: pqhUp .7s .2s var(--ease) both; }
+.pqh__lead { margin: 0 0 6px; font-size: 16px; line-height: 1.65; color: var(--muted); text-align: end; word-break: keep-all; }
 .pqh__lead-k { display: block; margin-bottom: 10px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; line-height: 1.4; color: var(--ink); }
 .pqh__lead em { font-style: normal; font-weight: 700; color: var(--accent); }
 @keyframes pqhUp { from { opacity: 0; transform: translateY(14px); } }
@@ -5023,7 +5023,7 @@ html[lang="en"] :is(.tl__pop, .cmp-res) .tl__qt tr.is-best::before { content: "L
   .pqh__more { margin-top: 28px; text-align: center; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pqh__ln, .pqh__lead, .pqh__mg, .pqh__drop, .pqh__f, .pqh__ny, .pqh__nx, .pqh__ants rect, .pqh__ic svg { animation: none; }
+  .pqh__ln, .pqh__mg, .pqh__drop, .pqh__f, .pqh__ny, .pqh__nx, .pqh__ants rect, .pqh__ic svg { animation: none; }
   .pqh__f { opacity: 0; }
   .pqh__part rect, .pqh__cd, .pqh__ck { animation: none; opacity: 1; transform: none; }
   .pqh__fl { animation: none; transform: none; }
