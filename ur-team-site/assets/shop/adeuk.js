@@ -108,6 +108,35 @@
     b.addEventListener("click", function () { hold = !v.paused; if (v.paused) play(); else v.pause(); });
     if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { var on = es[es.length - 1].isIntersecting; if (!on) v.pause(); else if (!hold) play(); }, { threshold: .35 }).observe(box);
   });
+  // 아득 첫 화면 영상: 화면이 다 뜬 뒤에, 너비에 맞는 파일 하나만 받는다. 느린 인터넷 · 데이터 절약 · 움직임 줄이기면 사진만(누르면 재생)
+  $$("[data-hero]").forEach(function (box) {
+    var v = $("video", box), b = $("[data-hero-b]", box), cn = navigator.connection || {}, hold = reduce || !!cn.saveData || /2g|3g/.test(cn.effectiveType || ""), seen = true, ready = false;
+    v.muted = true; b.hidden = false;
+    var lab = function () { b.textContent = v.paused ? "재생" : "멈춤"; b.setAttribute("aria-label", v.paused ? "첫 화면 영상 재생" : "첫 화면 영상 멈춤"); };
+    var play = function () { if (!v.src) v.src = v.getAttribute(matchMedia("(max-width: 1000px)").matches ? "data-phone" : "data-pc"); var q = v.play(); if (q && q.catch) q.catch(lab); };
+    var auto = function () { if (ready && seen && !hold && v.paused) play(); };
+    v.addEventListener("playing", function () { box.classList.add("is-on"); }); v.addEventListener("play", lab); v.addEventListener("pause", lab); lab();
+    b.addEventListener("click", function () { hold = !v.paused; if (v.paused) play(); else v.pause(); });
+    if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { seen = es[es.length - 1].isIntersecting; if (seen) auto(); else v.pause(); }, { threshold: .2 }).observe(box);
+    var go = function () { setTimeout(function () { ready = true; auto(); }, 300); };
+    if (d.readyState === "complete") go(); else window.addEventListener("load", go);
+  });
+  // 영상 모음: 영상 칸 하나를 카드 사이로 옮겨 가며 한 번에 하나만 재생. 끝나면 화면에 보이는 다음 카드로
+  $$("[data-reel]").forEach(function (ul) {
+    var sec = ul.closest("section"), b = $("[data-reel-b]", sec), C = $$(".axreel__v", ul), v = d.createElement("video"), at = -1, seen = false, tm = 0;
+    var hold = reduce || !!(navigator.connection && navigator.connection.saveData);
+    v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("aria-hidden", "true"); v.tabIndex = -1; b.hidden = false;
+    var lab = function () { b.textContent = hold ? "재생" : "멈춤"; b.setAttribute("aria-label", hold ? "영상 모음 재생" : "영상 모음 멈춤"); };
+    var vis = function () { var r = ul.getBoundingClientRect(), L = []; C.forEach(function (c, i) { var q = c.getBoundingClientRect(); if (q.left >= Math.max(0, r.left) - 12 && q.right <= Math.min(innerWidth, r.right) + 12) L.push(i); }); return L; };
+    var show = function (i) { if (i !== at) { at = i; v.classList.remove("is-on"); C[i].appendChild(v); v.src = C[i].getAttribute("data-src"); } var q = v.play(); if (q && q.catch) q.catch(function () {}); };
+    var tick = function () { if (!seen || hold) { v.pause(); return; } var L = vis(); if (L.length) show(L.indexOf(at) < 0 ? L[0] : at); };
+    v.addEventListener("playing", function () { v.classList.add("is-on"); });
+    v.addEventListener("ended", function () { var L = vis(); if (!L.length || hold || !seen) return; var n = L[(L.indexOf(at) + 1) % L.length]; if (n === at) v.currentTime = 0; show(n); });
+    b.addEventListener("click", function () { hold = !hold; lab(); tick(); }); lab();
+    ul.addEventListener("scroll", function () { clearTimeout(tm); tm = setTimeout(tick, 180); }, { passive: true });
+    [["[data-reel-p]", -1], ["[data-reel-n]", 1]].forEach(function (x) { $(x[0], sec).addEventListener("click", function () { ul.scrollBy({ left: x[1] * Math.max(C[0].offsetWidth, ul.clientWidth * .8), behavior: reduce ? "auto" : "smooth" }); }); });
+    if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { seen = es[es.length - 1].isIntersecting; tick(); }, { threshold: .4 }).observe(ul);
+  });
   // 뷰어 바로 위 크기 단추: 100% 와 140% 는 구매 상자와 함께 바뀐다
   $$("[data-vsz]").forEach(function (b) { b.addEventListener("click", function () {
     var v = b.getAttribute("data-vsz"); if (!viewer) return;
