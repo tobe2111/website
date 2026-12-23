@@ -443,6 +443,16 @@
    "kw": "3d프린팅 서비스",
    "url": "/3d-printing/",
    "vol": 70
+  },
+  {
+   "kw": "3d프린터 출력대행 후기",
+   "url": "/blog/2026-12-23-3d-printing-service-reviews/",
+   "vol": 90
+  },
+  {
+   "kw": "stl 파일 열기",
+   "url": "/3d-viewer/stl/",
+   "vol": 90
   }
  ],
  "history": {
