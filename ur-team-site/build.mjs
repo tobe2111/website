@@ -1051,7 +1051,7 @@ function renderPosts(lang) {
   const P3ASK = [
     [/(^|-)(stl|step|stp|obj|3mf|glb|gltf|iges|igs|x-t|viewer|converter|mesh)(-|$)/, "slug", "이 파일, 출력하면 얼마일까요?", "파일을 붙이거나 만들 물건을 적어 주시면 재료와 금액을 무료로 알려 드립니다.", "예: 가진 STL 파일을 10cm 크기로 2개, 흰색"],
     [/stringing|layer|warp|(^|-)bed(-|$)|nozzle|clog|fail|calibrat|slicer|brim|first-layer|retraction/, "slug", "직접 뽑기 어렵다면 맡겨 보세요", "안 나오는 파일이나 만들 물건을 알려 주시면 맞는 방식과 금액을 무료로 알려 드립니다.", "예: 집 프린터로 자꾸 실패하는 부품, 손바닥 크기, 1개"],
-    [/재료|소재|재질|공차|두께|강도|필라멘트|퍼티|\b(abs|pla|petg|tpu|asa)\b|나일론|레진/i, "title", "어떤 재료가 맞을지 모르겠다면", "쓰는 곳과 크기만 적어 주세요. 맞는 재료와 금액을 무료로 알려 드립니다.", "예: 창가에 두는 화분 받침, 지름 15cm, 물에 닿음, 2개"],
+    [/^(?!.*만들기).*(재료|소재|재질|공차|두께|강도|필라멘트|퍼티|\b(abs|pla|petg|tpu|asa)\b|나일론|레진)/i, "title", "어떤 재료가 맞을지 모르겠다면", "쓰는 곳과 크기만 적어 주세요. 맞는 재료와 금액을 무료로 알려 드립니다.", "예: 창가에 두는 화분 받침, 지름 15cm, 물에 닿음, 2개"],
   ];
   const p3AskOf = (p) => { const hit = P3ASK.find(([re, k]) => re.test(k === "slug" ? p.slug : p.title));
     return hit ? hit.slice(2) : ["만들고 싶은 물건이 있으세요?", "사진이나 스케치 한 장이면 됩니다. 만들 수 있는지와 금액을 무료로 알려 드립니다.", "예: 카페 계산대에 둘 로고 조형물, 손바닥 크기, 흰색, 1개"]; };
