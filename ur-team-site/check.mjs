@@ -25,6 +25,9 @@ for (const f of walk(DIST).filter((x) => x.endsWith(".html"))) {
   pages++;
   const html = readFileSync(f, "utf8");
   const where = f.slice(DIST.length);
+  // 문의서(data-lead)는 이름 · 휴대폰 · 이메일 칸이 모두 있어야 한다. 하나라도 없으면 서버(/api/lead)가 거절해 관리자 문의함에 남지 않는다
+  for (const m of html.matchAll(/<form\b[^>]*\bdata-lead\b[\s\S]*?<\/form>/g)) for (const n of ["name", "phone", "email", "message", "agree"])
+    if (!m[0].includes(`name="${n}"`)) bad.push(`${where}: 문의서에 ${n} 칸이 없음 (서버가 문의를 받지 않음)`);
   for (const m of html.matchAll(/\b(?:href|src|poster)="(\/[^"]*)"/g)) {
     if (m[1].startsWith("//")) continue;
     if (/^\/3d-printing\/models\/[a-z]+\/([a-z]+\/)?$/.test(m[1])) continue; // 서버가 만드는 3D 모델 몰 분류 페이지 (_worker.js mmCatPage)
