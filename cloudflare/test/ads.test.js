@@ -1735,6 +1735,23 @@ test("시작 안내 문구: 없는 것만 순서대로 · 설정 화면 링크",
   assert.doesNotMatch(t2, /SA API/); assert.doesNotMatch(t2, /순마진율/);
 });
 
+test("부탁 문구: 리포트가 나오는 고객에겐 리포트부터, 빈 것만 · 보낸 기록과 안 열어 본 고객", async () => {
+  const { startGuide, askedLine } = await import("../src/adsPages.js");
+  const at = new Date().toISOString(), L = "https://ads.example/ads/r/tok", base = { name: "가나", naver_creds: "", last_at: at, last_mode: "efficiency", email: "", mail_stop: "" };
+  const t = startGuide(base, L);
+  assert.match(t, /리포트 보기: https:\/\/ads\.example\/ads\/r\/tok\n/); assert.match(t, /두 가지만/); assert.match(t, /받을 메일/); assert.match(t, /몰라요/); assert.match(t, /코드 한 줄/);
+  assert.doesNotMatch(t, /SA API|시작하려면|첫 리포트|—/);
+  assert.deepEqual(A.clientTodo({ ...base, margin_unknown: 1, email: "a@b.kr", track_seen: at }), []);
+  assert.deepEqual(A.clientTodo({ ...base, margin_confirmed: 1, mail_stop: "client:2026-12-01", track_seen: at }), [], "메일을 끈 고객에게 메일을 또 부탁하지 않음");
+  assert.doesNotMatch(startGuide({ ...base, margin_confirmed: 1, email: "a@b.kr" }, L), /\/setup/);
+  const now = Date.parse("2026-12-20T00:00:00Z");
+  assert.equal(askedLine({}, now).again, false);
+  assert.equal(askedLine({ asked_at: "2026-12-16T00:00:00Z" }, now).again, true);
+  assert.equal(askedLine({ asked_at: "2026-12-19T00:00:00Z" }, now).again, false);
+  assert.match(askedLine({ asked_at: "2026-12-16T00:00:00Z", last_view_at: "2026-12-17T00:00:00Z" }, now).text, /고객이 열어 봄/);
+  assert.match(askedLine({ asked_at: "2026-12-16T00:00:00Z", last_view_at: "2026-12-10T00:00:00Z" }, now).text, /다시 부탁/);
+});
+
 test("아침 실행 결과: 묶음마다 알려 준 수를 모아 콘솔 한 줄, 0곳 · 실패 · 결과 없음은 빨갛게", async () => {
   const { runSummaryLine } = await import("../src/adsPages.js");
   const at = (iso) => Date.parse(iso + "+09:00");

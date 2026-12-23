@@ -535,7 +535,8 @@ export async function adsSetupPage(ctx) {
     ${flash(q.get("msg") || "", q.get("err") ? "err" : "ok")}
     <section class="ads-panel"><p class="ads-eyebrow">유어팀 광고 리포트 · 설정</p><h1 class="ads-h2">${esc(c.name)} 님</h1>
       <p class="ads-sub">이 값들로 매일 '실제로 남는 돈'을 계산하고, 켜 두시면 마케터처럼 매일 광고를 운영합니다.</p>
-      ${c.naver_creds ? "" : `<p class="flash flash-ok ads-first-hint"><b>처음이시면 두 가지만 넣으세요:</b> 순마진율(모르면 '몰라요' 체크)과 네이버 광고 키. 나머지는 안전한 기본값이라 그대로 저장하셔도 됩니다.</p>`}
+      ${(() => { const t = A.clientTodo(c), n = [t.includes("margin") ? "순마진율(모르면 '몰라요' 체크)" : "", t.includes("key") ? "네이버 광고 키" : "", t.includes("mail") ? '<a href="#mail">아침 메일 받을 주소</a>' : ""].filter(Boolean);
+        return n.length ? `<p class="flash flash-ok ads-first-hint"><b>${["", "한 가지만", "두 가지만", "세 가지만"][n.length]} 넣으세요:</b> ${n.join(", ")}. 나머지는 안전한 기본값이라 그대로 저장하셔도 됩니다.</p>` : ""; })()}
       <form method="post" action="${base}/setup" class="ads-setform">
         <input type="hidden" name="_csrf" value="${esc(ctx.csrf || "")}" />${ctx.query && ctx.query.get("from") === "mail" ? `<input type="hidden" name="from" value="mail" />` : ""}
         <div class="ads-setsec"><h2 class="ads-h3">계산 기준</h2>
@@ -1115,14 +1116,35 @@ function trackingBlock(c) {
 
 // 업체 사장님께 보낼 시작 안내, 네이버 광고 키는 광고 계정마다 따로라, 사장님이 직접 넣는 것이 가장 빠름
 export function startGuide(c, link) {
+  const todo = A.clientTodo(c), name = `[유어팀 광고 리포트] ${c.name || ""} 사장님`;
+  // 리포트가 이미 나오는 고객: 보여 줄 것이 있으니 리포트부터, 부탁은 2분 안에 되는 것만
+  if (c.last_at) {
+    const need = [todo.includes("margin") ? "순마진율: 1만 원어치 팔면 원가 · 배송비 · 수수료를 빼고 남는 돈의 비율 (3,500원이면 35). 모르시면 '마진율을 몰라요'에 체크" : "",
+      todo.includes("mail") ? "리포트를 받을 메일 주소 (아래쪽 '아침 메일' 칸)" : ""].filter(Boolean);
+    return `${name}, 네이버 광고 분석 리포트가 준비돼 있습니다. 로그인 없이 바로 보실 수 있습니다.\n\n리포트 보기: ${link}\n\n`
+      + (need.length ? `아래${need.length > 1 ? " 두 가지만" : "만"} 넣어 주시면 '실제로 남는 돈' 기준으로 더 정확히 봐 드립니다 (2분).\n\n넣는 곳: ${link}/setup\n\n${need.map((t, i) => `${i + 1}) ${t}`).join("\n")}\n\n` : "")
+      + (todo.includes("track") ? "지금은 광고로 온 손님이 실제로 문의 · 구매했는지 셀 수 없어 클릭까지만 보입니다. 홈페이지 관리하시는 분이 계시면 알려 주세요, 코드 한 줄로 셀 수 있습니다.\n\n" : "")
+      + "이 링크는 사장님 전용이니 다른 분께 전달하지 말아 주세요.";
+  }
   const steps = [];
-  if (!c.naver_creds) steps.push("네이버 광고(searchad.naver.com) 로그인 → 오른쪽 위에서 우리 가게 광고 계정 선택 → 왼쪽 '도구' → 'SA API 사용 관리' → 액세스라이선스 · 비밀키를 복사해 설정 화면의 '네이버 광고 API 키' 두 칸에 붙여넣기 (처음이면 'API 사용 신청'부터)");
-  if (!c.margin_confirmed) steps.push("순마진율 넣기, 1만 원어치 팔면 원가 · 배송비 · 수수료 빼고 남는 돈의 비율 (3,500원이면 35)");
+  if (todo.includes("key")) steps.push("네이버 광고(searchad.naver.com) 로그인 → 오른쪽 위에서 우리 가게 광고 계정 선택 → 왼쪽 '도구' → 'SA API 사용 관리' → 액세스라이선스 · 비밀키를 복사해 설정 화면의 '네이버 광고 API 키' 두 칸에 붙여넣기 (처음이면 'API 사용 신청'부터)");
+  if (todo.includes("margin")) steps.push("순마진율 넣기, 1만 원어치 팔면 원가 · 배송비 · 수수료 빼고 남는 돈의 비율 (3,500원이면 35). 모르시면 '마진율을 몰라요'에 체크");
+  if (todo.includes("mail")) steps.push("리포트를 받을 메일 주소 넣기 (아래쪽 '아침 메일' 칸)");
   steps.push("운영 방식 고르기, 보고만 받기 / 기본 자동 / 전부 자동 (마케터가 따로 없으면 '기본 자동' 이상 권장) → 저장");
-  return `[유어팀 광고 리포트] ${c.name || ""} 사장님, 광고 리포트를 시작하려면 아래만 해 주세요 (5분).\n\n설정 화면: ${link}/setup\n\n`
+  return `${name}, 광고 리포트를 시작하려면 아래만 해 주세요 (5분).\n\n설정 화면: ${link}/setup\n\n`
     + steps.map((t, i) => `${i + 1}) ${t}`).join("\n")
     + "\n\n키는 저장할 때 네이버에 맞는지 확인하고 잠가 두며, 다시 보여 주지 않습니다. 저장하면 5~15분 안에 첫 리포트가 만들어집니다.";
 }
+// 부탁을 보냈는지 · 고객이 그 뒤 열어 봤는지 (last_view_at 은 운영사가 연 것을 세지 않음)
+const ASK_WAIT_DAYS = 3;
+export function askedLine(c, now = Date.now()) {
+  if (!c.asked_at) return { text: "아직 부탁 안 함", again: false };
+  const seen = c.last_view_at && Date.parse(c.last_view_at) > Date.parse(c.asked_at);
+  const days = Math.floor((now - Date.parse(c.asked_at)) / 86400000);
+  const again = !seen && days >= ASK_WAIT_DAYS;
+  return { text: `${stamp(c.asked_at)} 문구 복사 · ${seen ? `고객이 열어 봄 ${stamp(c.last_view_at)}` : again ? `${days}일째 안 열어 봄, 다시 부탁할 때` : "아직 안 열어 봄"}`, again };
+}
+const askButton = (c, link, csrf) => `<button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(startGuide(c, link))}" data-asked="${esc(c.customer_id)}" data-csrf="${esc(csrf)}" title="카톡 · 문자로 보낼 부탁 문구, 고객이 아직 안 넣은 것만 들어갑니다">부탁 문구 복사</button>`;
 
 export async function superAds(ctx, { issued = "" } = {}) {
   const { db, user, csrf, query } = ctx;
@@ -1240,14 +1262,18 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const todayK = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   // 빠른 시작, 리포트는 만들어지는데 발송이 꺼진 고객을 광고비 큰 순서로. 메일 · 마진 · 발송을 한 화면에서 한 번에
   const qs = clients.filter((c) => !c.enabled && !A.mailStopOf(c) && c.last_at).sort((a, b) => (Number(b.last_cost) || 0) - (Number(a.last_cost) || 0)).slice(0, 8);
+  const askAgain = clients.filter((c) => !c.enabled && !A.mailStopOf(c) && askedLine(c).again).length;
   const quickPanel = qs.length ? `<section class="panel" id="quick-start">
     <h2 class="panel-title">빠른 시작, 리포트 발송 켜기 <span class="badge badge-wait">발송 꺼진 고객 ${clients.filter((c) => !c.enabled && !A.mailStopOf(c)).length}곳</span></h2>
-    <p class="panel-hint">광고비가 큰 곳부터 3~5곳만 먼저 켜 보세요. 받을 메일과 마진율(고객에게 확인한 값)을 넣고 한 번에 저장합니다. 자동 운영은 여기서 켜지 않습니다.</p>
+    <p class="panel-hint">광고비가 큰 곳부터 3~5곳만 먼저 켜 보세요. <b>메일 · 마진을 모르면 '부탁 문구 복사'</b>를 눌러 고객에게 카톡으로 보내세요, 고객이 직접 넣으면 발송이 저절로 켜집니다.
+      이미 알고 있으면 여기 적고 한 번에 저장합니다. 자동 운영은 여기서 켜지 않습니다.</p>
+    ${askAgain ? `<p class="flash flash-err">부탁한 지 ${ASK_WAIT_DAYS}일이 넘도록 링크를 안 열어 본 고객 ${askAgain}곳, 다시 보내거나 전화해 보세요.</p>` : ""}
     <form method="post" action="/super/ads/quick-start" class="ads-quick">
       <input type="hidden" name="_csrf" value="${esc(csrf)}" />
       <div class="ads-quick-head" aria-hidden="true"><span>고객 · 최근 28일 광고비</span><span>받을 메일</span><span>마진율 %</span><span>발송</span></div>
       ${qs.map((c) => `<div class="ads-quick-row"><input type="hidden" name="id" value="${esc(c.customer_id)}" />
-        <div class="ads-quick-name"><b>${esc(c.name)}</b><span class="ads-muted ads-small">${won(c.last_cost)}${c.last_mode === "efficiency" ? (A.clientTracked(c) ? " · 클릭 효율로 판단" : " · 전환 추적 없음") : ""}</span></div>
+        <div class="ads-quick-name"><b>${esc(c.name)}</b><span class="ads-muted ads-small">${won(c.last_cost)}${c.last_mode === "efficiency" ? (A.clientTracked(c) ? " · 클릭 효율로 판단" : " · 전환 추적 없음") : ""}</span>
+          <span class="ads-quick-ask">${askButton(c, `${origin}/ads/r/${c.token}`, csrf)}<span class="ads-small ${askedLine(c).again ? "ads-down" : "ads-muted"}" data-asked-line="${esc(c.customer_id)}">${esc(askedLine(c).text)}</span></span></div>
         <label><span class="sr-only">${esc(c.name)} 받을 메일</span><input type="text" name="email_${esc(c.customer_id)}" value="${esc(c.email)}" placeholder="ceo@example.com" autocomplete="off" /></label>
         <label><span class="sr-only">${esc(c.name)} 마진율</span><input type="number" name="margin_${esc(c.customer_id)}" value="${esc(c.margin)}" min="1" max="100" step="0.5" inputmode="decimal" /></label>
         <label class="ads-check"><input type="checkbox" name="on_${esc(c.customer_id)}" value="1" /> 켜기</label></div>`).join("")}
@@ -1395,7 +1421,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       <div class="ads-client-quick">
         <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs" title="운영사로 로그인한 채 열면 추천마다 '적용' 단추가 보입니다">대시보드 열기 · 적용 ↗</a>
         <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(link)}">고객 링크 복사</button>
-        ${!c.naver_creds || !c.margin_confirmed ? `<button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(startGuide(c, link))}" title="카톡 · 문자로 보낼 시작 안내, 사장님이 직접 키 · 마진율 · 운영 방식을 넣게">시작 안내 문구 복사</button>` : ""}
+        ${A.clientTodo(c).length ? `${askButton(c, link, csrf)}<span class="ads-small ads-muted" data-asked-line="${esc(c.customer_id)}">${esc(askedLine(c).text)}</span>` : ""}
         ${actCounts.get(c.customer_id) ? `<span class="ads-small">조치 기록 <b>${actCounts.get(c.customer_id)}건</b> (효과는 대시보드에서)</span>` : ""}
       </div>
       <details class="ads-client-more" data-client-more>
