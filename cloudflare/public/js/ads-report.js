@@ -404,9 +404,9 @@
       '<li>저장하면 네이버 검수(보통 하루 안) 뒤 광고에 붙습니다. 붙은 뒤 2주 클릭률을 리포트가 비교해 드립니다.</li></ol>') : "";
     // 확장소재를 단 뒤 클릭률이 정말 달라졌는지 (단 날 앞뒤 같은 길이 비교 · 우연이거나 순위 탓이면 그렇게 말함)
     var pctOf = function (v) { return (Number(v) * 100).toFixed(2) + "%"; };
-    var EV = { up: "클릭률이 올랐습니다 (우연이 아닐 가능성이 큼)", down: "클릭률이 내렸습니다 (우연이 아닐 가능성이 큼)", unclear: "아직 우연일 수 있는 차이입니다", rank: "그 사이 순위가 달라져 확장소재 덕인지 가르기 어렵습니다", few: "클릭이 적어 아직 말하기 이릅니다" };
+    var EV = { up: "클릭률이 올랐습니다 (평소 오르내리던 폭보다 큼)", down: "클릭률이 내렸습니다 (평소 오르내리던 폭보다 큼)", unclear: "평소에도 오르내리던 폭 안이라, 확장소재 덕이라고 말하기 어렵습니다", rank: "그 사이 순위가 달라져 확장소재 덕인지 가르기 어렵습니다", few: "클릭이 적어 아직 말하기 이릅니다" };
     var ee = arr(R.extEffect).filter(function (x) { return x && x.adgroup && EV[x.verdict]; });
-    var extEffect = ee.length ? panel('<h2 class="ads-h3">확장소재를 단 뒤 달라진 점</h2><p class="ads-muted ads-small">단 날 앞뒤를 같은 기간으로 견줬습니다. 결론을 낼 때는, 견줄 만한 다른 광고그룹이 있으면 함께 오르내린 만큼을 뺐습니다.</p>' +
+    var extEffect = ee.length ? panel('<h2 class="ads-h3">확장소재를 단 뒤 달라진 점</h2><p class="ads-muted ads-small">단 날 앞뒤 2주를 견주고, 그 광고그룹이 평소 오르내리던 폭보다 확실히 클 때만 올랐다 · 내렸다고 말합니다. 결론을 낼 때는, 견줄 만한 다른 광고그룹이 있으면 함께 오르내린 만큼을 뺐습니다.</p>' +
       ee.map(function (x) { return '<div class="ads-copy"><p class="ads-small ads-muted">' + esc(x.adgroup) + " · " + esc(arr(x.kinds).join(", ")) + " · " + esc(x.since) + " 등록</p><p>앞 " + esc(x.days) + "일 <b>" + pctOf(x.ctrBefore) + "</b> → 뒤 " + esc(x.days) + "일 <b>" + pctOf(x.ctrAfter) + "</b><br>" + EV[x.verdict] + "</p></div>"; }).join("")) : "";
     // 세팅 점검표, 파워링크를 어떻게 세팅해야 성과가 나는지 영역별로 (고칠 것부터)
     var sp = R.setupPlan && arr(R.setupPlan.items).length ? R.setupPlan : null;
