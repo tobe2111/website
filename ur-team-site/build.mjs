@@ -625,7 +625,7 @@ function render(file, lang) {
 }
 
 // 3D프린팅 짧은 문의 칸(한국어): 글 끝과 소재 · 용도별 페이지 끝에 그 자리에서 바로 묻게 한다.
-// 이름 · 연락처 · 이메일(문의는 휴대폰 · 이메일 둘 다 받는다, 서버도 없으면 거절) · 만들 물건을 받고 사진 · 스케치 · 파일은 선택(5MB 이하). 접수 방식은 상담 페이지 폼과 같다(site.js 의 data-lead).
+// 이름 · 연락처(필수, 서버도 없으면 거절) · 만들 물건을 받고 이메일(2026-12-23 부터 선택) · 사진 · 스케치 · 파일은 선택(5MB 이하). 접수 방식은 상담 페이지 폼과 같다(site.js 의 data-lead).
 const p3Ask = ({ id, title, text, hint, from, fromKey }) => `<aside class="post__cta post__cta--p3" id="${id}">
       <div class="post__cta-tx"><b>${title}</b>
         <p>${text}</p>
@@ -639,9 +639,9 @@ const p3Ask = ({ id, title, text, hint, from, fromKey }) => `<aside class="post_
         <label class="qform__q"><span>무엇을 만들고 싶으세요?</span><textarea rows="3" maxlength="600" data-msg-part="만들 물건" placeholder="${hint}"></textarea></label>
         <div class="qform__row">
           <label><span>이름 (또는 업체명)</span><input name="name" required maxlength="60" autocomplete="name" placeholder="예: 홍길동"></label>
-          <label><span>연락처</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+          <label><span>연락처 (필수)</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
         </div>
-        <label><span>이메일 (견적서 받을 주소)</span><input name="email" type="email" required maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
+        <label><span>이메일 (선택, 견적서를 메일로 받으실 때)</span><input name="email" type="email" maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
         <label><span>사진 · 스케치 · 3D 파일 (선택, 5MB 이하 한 개)</span><input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
         <label class="agree"><input type="checkbox" name="agree" value="1" required><span>상담 회신을 위한 개인정보 수집 · 이용에 동의합니다 (<a href="/privacy/" target="_blank">개인정보처리방침</a>).</span></label>
@@ -999,21 +999,21 @@ function renderPosts(lang) {
     "당근 · 지역 마케팅": "일반 마케팅,당근마켓", "블로그 · 콘텐츠": "일반 마케팅,블로그 마케팅", "마케팅 전략 · 성과": "일반 마케팅",
     "병원 마케팅": "병원 마케팅", "국내 유통": "국내 유통", "해외 수출": "해외 수출" };
   const contactFor = (p) => `/contact/?${new URLSearchParams({ ...(TOPIC_FORM[p.category] ? { topic: TOPIC_FORM[p.category] } : {}), from: p.title })}`.replace(/&/g, "&amp;");
-  // 글 끝 상담: 이름 · 연락처 · 이메일만 적으면 바로 접수되는 짧은 폼 + 카카오톡 · 전화
+  // 글 끝 상담: 이름 · 연락처만 적으면(이메일은 선택) 바로 접수되는 짧은 폼 + 카카오톡 · 전화
   // (상담 페이지로 한 번 더 넘어가지 않아도 되게. 접수 방식은 상담 페이지 폼과 같다)
   const EN_ = lang === "en";
   const aside = `<aside class="post__cta" id="ask">
       <div class="post__cta-tx"><b>${EN_ ? "How would this apply to your business?" : "이 주제, 우리 회사에는 어떻게 적용할까요?"}</b>
-        <p>${EN_ ? "Leave your name, number and email and we will call you back. Consultations are free, and you get a full written quote before anything starts." : "이름, 연락처, 이메일만 남기시면 담당자가 연락드립니다. 상담은 무료이고, 시작 전에 모든 비용이 적힌 견적서를 드립니다."}</p></div>
+        <p>${EN_ ? "Leave your name and number and we will call you back. Consultations are free, and you get a full written quote before anything starts." : "이름과 연락처만 남기시면 담당자가 연락드립니다. 상담은 무료이고, 시작 전에 모든 비용이 적힌 견적서를 드립니다."}</p></div>
       <form class="qform" method="post" action="{{formAction}}" data-lead novalidate>
         <p class="msg" data-msg role="status" aria-live="polite"></p>
         <input type="hidden" name="message" value="">{{topicField}}
         <input type="hidden" data-msg-part="읽고 온 글" value="{{postTitle}}">
         <div class="qform__row">
           <label><span>${EN_ ? "Company · name" : "업체명 · 담당자"}</span><input name="name" required maxlength="60" autocomplete="organization" placeholder="${EN_ ? "e.g. UrTeam / Jane" : "예: 유어팀 / 홍길동"}"></label>
-          <label><span>${EN_ ? "Phone" : "연락처"}</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+          <label><span>${EN_ ? "Phone (required)" : "연락처 (필수)"}</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
         </div>
-        <label><span>${EN_ ? "Email" : "이메일"}</span><input name="email" type="email" required maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
+        <label><span>${EN_ ? "Email (optional)" : "이메일 (선택)"}</span><input name="email" type="email" maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
         <label class="qform__q"><span>${EN_ ? "Question (optional)" : "궁금한 점 (선택)"}</span><input maxlength="300" data-msg-part="문의 내용" placeholder="${EN_ ? "e.g. Our ads cost too much per lead" : "예: 광고비 대비 문의가 적어요"}"></label>
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
         <label class="agree"><input type="checkbox" name="agree" value="1" required><span>${EN_ ? 'I agree to the collection and use of my details for this consultation (<a href="/en/privacy/" target="_blank">privacy policy</a>).' : '상담 회신을 위한 개인정보 수집 · 이용에 동의합니다 (<a href="/privacy/" target="_blank">개인정보처리방침</a>).'}</span></label>

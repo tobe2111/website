@@ -2167,6 +2167,8 @@ a.prod:hover b { color: var(--accent); }
 .p3-cmp { margin-top: clamp(36px, 5vw, 64px); }
 .p3-cmp > p { margin-top: 8px; max-width: 44em; color: var(--muted); }
 .p3-cmp__scroll { margin-top: 20px; overflow-x: auto; }
+/* 표 안 링크는 누를 수 있어 보이게 모두 밑줄 (2026-12-23 사장님) */
+.p3-cmp a:not(.btn), .tl__fmt a:not(.btn), .tbl a:not(.btn) { text-decoration: underline; text-underline-offset: 3px; }
 .p3-cmp table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 15px; }
 .p3-cmp th, .p3-cmp td { padding: 14px 18px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
 .p3-cmp thead th { font-size: 16px; font-weight: 600; border-bottom: 1px solid var(--ink); border-top: 3px solid transparent; }

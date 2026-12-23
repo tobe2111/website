@@ -1529,8 +1529,11 @@ async function leadIn(req, env) {
   const lead = { status: "new", at: now, notes: "" };
   for (const k of LEAD_KEYS) { const v = String(f.get(k) || "").trim(); if (v) lead[k] = v.slice(0, k === "message" ? 4000 : 300); }
   if (!lead.name && !lead.phone && !lead.email) return new Response(null, { status: 400 });
-  if (lead.funnel !== "shop-notify" && !/^\[소개서 다운로드\]/.test(lead.message || "")) { // 문의는 휴대폰 · 이메일 둘 다 받는다 (2026-12-19 사장님)
-    if (String(lead.phone || "").replace(/\D/g, "").length < 8 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email || "")) return new Response(null, { status: 400 });
+  if (lead.funnel !== "shop-notify" && !/^\[소개서 다운로드\]/.test(lead.message || "")) { // 문의는 휴대폰 필수 · 이메일 선택 (2026-12-23 사장님, 그 전에는 둘 다 필수)
+    if (String(lead.phone || "").replace(/\D/g, "").length < 8) return new Response(null, { status: 400 });
+    if (lead.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email)) { // 잘못 적은 이메일 때문에 문의를 잃지 않는다: 적은 글자는 내용에 남긴다
+      lead.message = ((lead.message ? lead.message + "\n" : "") + "[이메일 확인 필요] " + lead.email).slice(0, 4300); delete lead.email;
+    }
   }
   if (lead.funnel === "shop-notify") { // 출시 · 재입고 알림: 이메일이나 휴대폰 하나는 있어야 하고, 개인정보 동의를 받아야 한다
     for (const k of ["name", "country", "addr1", "addr2", "city", "state", "zip"]) delete lead[k]; // 2026-12-23 사장님: 연락처 한 가지만 모은다 (예전 화면이 보내도 저장하지 않음)
