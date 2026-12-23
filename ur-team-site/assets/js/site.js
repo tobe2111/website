@@ -372,19 +372,21 @@
     const ref = f.querySelector('[name="referrer"]'), src = utSrc();
     if (ref) ref.value = src.referrer || "";
     for (const k of ["utm_source", "utm_medium", "utm_campaign"]) { const el = f.querySelector(`[name="${k}"]`); if (el && !el.value && src[k]) el.value = src[k]; }
+    // 빠뜨린 칸으로 데려가 한 번 흔들어 알려 준다. 고치기 시작하면 표시를 지운다
+    const miss = (el) => { el.focus(); el.classList.remove("is-miss"); void el.offsetWidth; el.classList.add("is-miss"); el.addEventListener("input", () => el.classList.remove("is-miss"), { once: true }); };
     f.addEventListener("submit", (e) => {
       if (f._photo) { e.preventDefault(); f._photo.then(() => setTimeout(() => f.requestSubmit(), 0)); return; } // 사진을 줄이는 중이면 끝난 뒤 이어서 보낸다
       const need = [["name", L.needName], ["phone", L.needPhone]];
       for (const [n, m] of need) {
         const el = f.querySelector(`[name="${n}"]`);
-        if (el && !el.value.trim()) { e.preventDefault(); say(m, false); el.focus(); return; }
+        if (el && !el.value.trim()) { e.preventDefault(); say(m, false); miss(el); return; }
       }
       const ph = f.querySelector('[name="phone"]'); // 연락처는 필수: 서버도 숫자 8자리부터 받는다
-      if (ph && ph.value.replace(/\D/g, "").length < 8) { e.preventDefault(); say(L.badPhone, false); ph.focus(); return; }
+      if (ph && ph.value.replace(/\D/g, "").length < 8) { e.preventDefault(); say(L.badPhone, false); miss(ph); return; }
       const em = f.querySelector('[name="email"]'); // 이메일은 required 칸에서만 필수, 선택 칸은 적었을 때만 모양을 본다
-      if (em && (em.required || em.value.trim()) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())) { e.preventDefault(); say(L.needEmail, false); em.focus(); return; }
+      if (em && (em.required || em.value.trim()) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())) { e.preventDefault(); say(L.needEmail, false); miss(em); return; }
       const agree = f.querySelector('[name="agree"]');
-      if (agree && !agree.checked) { e.preventDefault(); say(L.needAgree, false); agree.focus(); return; }
+      if (agree && !agree.checked) { e.preventDefault(); say(L.needAgree, false); miss(agree); return; }
       // 첨부 파일(견적 문의): 메일 전달 서비스가 받는 크기를 넘으면 보내기 전에 알린다
       const fileEl = f.querySelector('input[type="file"]'), picked = fileEl && fileEl.files && fileEl.files[0];
       const maxMb = Number(fileEl?.dataset.maxMb) || 5;
@@ -421,7 +423,7 @@
       try { const v = sessionStorage.getItem("ut-ab-adv"); if (v && !sessionStorage.getItem("ut-ab:lead")) { sessionStorage.setItem("ut-ab:lead", "1"); navigator.sendBeacon?.(`/api/t?e=ab&p=/lead/${v}`); } } catch (e5) {}
       const btn = f.querySelector('button[type="submit"]');
       const label = btn?.textContent;
-      if (btn) { btn.disabled = true; btn.textContent = L.sending; }
+      if (btn) { btn.disabled = true; btn.textContent = L.sending; btn.classList.add("is-sending"); }
       // 메일로 받을 때(FormSubmit): 페이지를 떠나지 않고 보내고, 여기서 접수 완료를 알린다
       if (/^https:\/\/formsubmit\.co\/ajax\//.test(f.action)) {
         const v = (n) => (f.querySelector(`[name="${n}"]`)?.value || "").trim();
@@ -469,7 +471,7 @@
           .catch((er) => inbox.then((ok) => { if (!ok) throw er; }))
           .then(() => { f.reset(); say(L.done, true); })
           .catch(() => say(L.fail, false))
-          .finally(() => { if (btn) { btn.disabled = false; btn.textContent = label || L.submit; } });
+          .finally(() => { if (btn) { btn.classList.remove("is-sending"); btn.disabled = false; btn.textContent = label || L.submit; } });
       }
     });
   });
