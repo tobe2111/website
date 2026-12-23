@@ -151,3 +151,5 @@
 }
 .axf #spec, .axf #plate { scroll-margin-top: 190px; }
 .ax .nt__open[hidden] { display: none; }
+/* 상품 사진 바로 아래 안내 한 줄 */
+.ax .gal__cg { margin: 10px 0 0; font-size: 12px; line-height: 1.6; color: var(--mut); word-break: keep-all; }
