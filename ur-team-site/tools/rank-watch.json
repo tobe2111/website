@@ -453,6 +453,26 @@
    "kw": "stl 파일 열기",
    "url": "/3d-viewer/stl/",
    "vol": 90
+  },
+  {
+   "kw": "3d프린팅 모델링",
+   "url": "/blog/2026-12-23-3d-printing-modeling-guide/",
+   "vol": 1300
+  },
+  {
+   "kw": "실리콘 몰드 만들기",
+   "url": "/blog/2026-12-23-silicone-mold-making-3d-printing/",
+   "vol": 260
+  },
+  {
+   "kw": "실리콘 몰드 제작",
+   "url": "/blog/2026-12-23-silicone-mold-making-3d-printing/",
+   "vol": 170
+  },
+  {
+   "kw": "stl 파일 뷰어",
+   "url": "/3d-viewer/stl/",
+   "vol": 480
   }
  ],
  "history": {
