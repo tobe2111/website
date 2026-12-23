@@ -626,28 +626,29 @@ function render(file, lang) {
 
 // 3D프린팅 짧은 문의 칸(한국어): 글 끝과 소재 · 용도별 페이지 끝에 그 자리에서 바로 묻게 한다.
 // 이름 · 연락처(필수, 서버도 없으면 거절) · 만들 물건을 받고 이메일(2026-12-23 부터 선택) · 사진 · 스케치 · 파일은 선택(5MB 이하). 접수 방식은 상담 페이지 폼과 같다(site.js 의 data-lead).
+// 모양(2026-12-23 사장님이 고른 시안): 흰 바탕 · 밑줄 칸, 이름과 연락처는 한 줄, 이메일만 비워도 된다.
+const askAlt = (en) => `<p class="qform__alt">${en ? "Rather not type?" : "글로 쓰기 번거로우면"} <a href="${esc(site.kakao)}" target="_blank" rel="noopener">${en ? "Chat on KakaoTalk" : "카카오톡으로 사진 보내기"}</a><a href="tel:${esc(site.phone)}">${en ? "Call" : "전화"} ${esc(site.phone)}</a></p>`;
 const p3Ask = ({ id, title, text, hint, from, fromKey }) => `<aside class="post__cta post__cta--p3" id="${id}">
       <div class="post__cta-tx"><b>${title}</b>
-        <p>${text}</p>
-        <ul class="qform__pts"><li>3D 파일이 없어도 됩니다. 사진 · 스케치 · 말로 된 설명이면 충분합니다</li><li>1개부터 맡고, 견적은 무료입니다. 영업일 기준 1일 안에 연락드립니다</li><li>금액을 보고 결정하세요. 묻기만 하셔도 괜찮습니다</li></ul>
-        <p class="qform__file">3D 파일이 있다면 <a href="/3d-printing/price/">파일을 올려 금액 바로 보기</a></p></div>
+        <p>${text} 영업일 기준 1일 안에 연락드려요.</p>
+        <p class="qform__file">3D 파일이 있다면 <a href="/3d-printing/price/">금액 바로 보기</a></p></div>
       <form class="qform" method="post" action="${esc(site.form?.endpoint || "#")}" data-lead novalidate>
-        <p class="msg" data-msg role="status" aria-live="polite"></p>
         <input type="hidden" name="message" value="">
         <input type="hidden" data-msg-part="관심 분야" value="3D프린팅 제작">
         <input type="hidden" data-msg-part="${fromKey}" value="${from}">
-        <label class="qform__q"><span>무엇을 만들고 싶으세요?</span><textarea rows="3" maxlength="600" data-msg-part="만들 물건" placeholder="${hint}"></textarea></label>
+        <label><span>만들고 싶은 것</span><textarea rows="2" maxlength="600" data-msg-part="만들 물건" data-draft placeholder="${hint}"></textarea></label>
+        <label class="qform__up"><span data-up>사진이나 파일 붙이기 (5MB 이하)</span><input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
         <div class="qform__row">
-          <label><span>이름 (또는 업체명)</span><input name="name" required maxlength="60" autocomplete="name" placeholder="예: 홍길동"></label>
-          <label><span>연락처 (필수)</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+          <label><span>이름</span><input name="name" required maxlength="60" autocomplete="name" placeholder="홍길동"></label>
+          <label><span>연락처</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
         </div>
-        <label><span>이메일 (선택, 견적서를 메일로 받으실 때)</span><input name="email" type="email" maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
-        <label><span>사진 · 스케치 · 3D 파일 (선택, 5MB 이하 한 개)</span><input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
+        <label><span>견적서 받을 이메일 <i>없으면 비워 두세요</i></span><input name="email" type="email" maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <label class="agree"><input type="checkbox" name="agree" value="1" required><span>상담 회신을 위한 개인정보 수집 · 이용에 동의합니다 (<a href="/privacy/" target="_blank">개인정보처리방침</a>).</span></label>
-        <button class="btn btn--blue btn--lg" type="submit">무료로 견적 물어보기 <span class="arr">→</span></button>
+        <label class="agree"><input type="checkbox" name="agree" value="1" required><span>답을 드리기 위한 개인정보 수집 · 이용에 동의합니다 (<a href="/privacy/" target="_blank">자세히</a>)</span></label>
+        <p class="msg" data-msg role="status" aria-live="polite"></p>
+        <button class="btn btn--blue btn--lg" type="submit">무료로 물어보기</button>
+        ${askAlt(false)}
       </form>
-      <p class="post__cta-alt"><span>바로 물어보고 싶다면</span><a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카카오톡으로 사진 보내기</a><a class="btn btn--ghost" href="tel:${esc(site.phone)}">전화 ${esc(site.phone)}</a></p>
     </aside>`;
 // 소재 · 용도별 페이지(/3d-printing/<이름>/): 끝에 있던 '견적 요청' 상자를 그 문구 그대로 짧은 문의 칸으로 바꾸고, 첫 화면 견적 단추도 그 칸으로 보낸다
 const P3_HINT = (pre) => { const m = pre.match(/\(([^)]*)\)/), ks = m ? m[1].split(",").map((x) => x.split(":")[0].trim()).filter(Boolean) : [];
@@ -1006,20 +1007,20 @@ function renderPosts(lang) {
       <div class="post__cta-tx"><b>${EN_ ? "How would this apply to your business?" : "이 주제, 우리 회사에는 어떻게 적용할까요?"}</b>
         <p>${EN_ ? "Leave your name and number and we will call you back. Consultations are free, and you get a full written quote before anything starts." : "이름과 연락처만 남기시면 담당자가 연락드립니다. 상담은 무료이고, 시작 전에 모든 비용이 적힌 견적서를 드립니다."}</p></div>
       <form class="qform" method="post" action="{{formAction}}" data-lead novalidate>
-        <p class="msg" data-msg role="status" aria-live="polite"></p>
         <input type="hidden" name="message" value="">{{topicField}}
         <input type="hidden" data-msg-part="읽고 온 글" value="{{postTitle}}">
         <div class="qform__row">
           <label><span>${EN_ ? "Company · name" : "업체명 · 담당자"}</span><input name="name" required maxlength="60" autocomplete="organization" placeholder="${EN_ ? "e.g. UrTeam / Jane" : "예: 유어팀 / 홍길동"}"></label>
-          <label><span>${EN_ ? "Phone (required)" : "연락처 (필수)"}</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+          <label><span>${EN_ ? "Phone" : "연락처"}</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
         </div>
-        <label><span>${EN_ ? "Email (optional)" : "이메일 (선택)"}</span><input name="email" type="email" maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
-        <label class="qform__q"><span>${EN_ ? "Question (optional)" : "궁금한 점 (선택)"}</span><input maxlength="300" data-msg-part="문의 내용" placeholder="${EN_ ? "e.g. Our ads cost too much per lead" : "예: 광고비 대비 문의가 적어요"}"></label>
+        <label><span>${EN_ ? "Email <i>optional</i>" : "이메일 <i>없으면 비워 두세요</i>"}</span><input name="email" type="email" maxlength="120" inputmode="email" autocomplete="email" placeholder="name@example.com"></label>
+        <label class="qform__q"><span>${EN_ ? "Question <i>optional</i>" : "궁금한 점 <i>없으면 비워 두세요</i>"}</span><input maxlength="300" data-msg-part="문의 내용" placeholder="${EN_ ? "e.g. Our ads cost too much per lead" : "예: 광고비 대비 문의가 적어요"}"></label>
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
         <label class="agree"><input type="checkbox" name="agree" value="1" required><span>${EN_ ? 'I agree to the collection and use of my details for this consultation (<a href="/en/privacy/" target="_blank">privacy policy</a>).' : '상담 회신을 위한 개인정보 수집 · 이용에 동의합니다 (<a href="/privacy/" target="_blank">개인정보처리방침</a>).'}</span></label>
-        <button class="btn btn--blue btn--lg" type="submit">${EN_ ? "Request a free call" : "무료 상담 받기"} <span class="arr">→</span></button>
+        <p class="msg" data-msg role="status" aria-live="polite"></p>
+        <button class="btn btn--blue btn--lg" type="submit">${EN_ ? "Request a free call" : "무료 상담 받기"}</button>
+        ${askAlt(EN_).replace("사진 보내기", "상담하기")}
       </form>
-      <p class="post__cta-alt"><span>${EN_ ? "Prefer to chat?" : "바로 물어보고 싶다면"}</span><a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1.1.1 1.6.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>${EN_ ? "KakaoTalk" : "카카오톡 상담"}</a><a class="btn btn--ghost" href="tel:${esc(site.phone)}">${EN_ ? "Call" : "전화"} ${esc(site.phone)}</a></p>
     </aside>
     <p class="post__share"><span>이 글 공유</span><button type="button" class="btn btn--ghost" data-share>공유하기</button><button type="button" class="btn btn--ghost" data-copy data-done="주소를 복사했습니다">주소 복사</button></p>`;
   // 3D프린팅 글 끝: 글 주제에 맞는 무료 3D 도구로 이어 준다 (도구에서 견적 문의로 이어진다)

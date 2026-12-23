@@ -264,6 +264,7 @@
     const KIC = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#191600" d="M12 3.2C6.5 3.2 2 6.7 2 11c0 2.8 1.9 5.2 4.7 6.6l-1 3.6c-.1.3.3.6.6.4l4.3-2.8c.5.1 1 .1 1.4.1 5.5 0 10-3.5 10-7.9S17.5 3.2 12 3.2z"/></svg>';
     const showNo = () => { const el = out && out.querySelector(".kdone__no"); if (!el) return; el.hidden = !leadNo; el.querySelector("b").textContent = leadNo; };
     const say = (text, ok) => { if (!out) return; out.textContent = text; out.className = "msg " + (ok ? "ok" : "err");
+      if (ok && f.classList.contains("qform")) { f.classList.add("is-done"); try { sessionStorage.removeItem("ut-ask"); } catch (e) {} } // 짧은 문의 칸: 접수되면 적는 칸을 접고 완료만 보인다
       if (ok && text === L.done && !EN) {
         const box = d.createElement("div"); box.className = "kdone";
         box.innerHTML = `<a class="kdone__chat" href="${kakaoUrl}" target="_blank" rel="noopener">${KIC}<span>카카오톡으로 빠르게 상담</span></a>` +
@@ -324,6 +325,22 @@
         };
       } catch (e) {} };
     } catch (e) {}
+    // 짧은 문의 칸: 적던 내용은 다른 글을 보고 와도 남아 있게(이 탭에서만, 이름 · 연락처는 저장하지 않음), 고른 사진은 작게 보여 준다
+    const draft = f.querySelector("[data-draft]"), up = f.querySelector("[data-up]");
+    if (draft) try { if (!draft.value) draft.value = sessionStorage.getItem("ut-ask") || "";
+      draft.addEventListener("input", () => { try { sessionStorage.setItem("ut-ask", draft.value); } catch (e) {} }); } catch (e) {}
+    if (f.classList.contains("qform")) f.addEventListener("input", () => { if (out && out.classList.contains("err")) { out.textContent = ""; out.className = "msg"; } }); // 고치기 시작하면 오류 문구를 지운다
+    if (up && fileIn) { const say0 = up.textContent; fileIn.addEventListener("change", () => {
+      const x = fileIn.files[0], old = up.parentNode.querySelector("img"); if (old) { URL.revokeObjectURL(old.src); old.remove(); }
+      up.textContent = x ? `${x.name} (바꾸려면 누르세요)` : say0;
+      f.querySelector(".p3-attached")?.remove();
+      if (x && /^image\//.test(x.type)) { const im = new Image(); im.alt = ""; im.src = URL.createObjectURL(x); up.before(im); }
+    }); }
+    // 휴대폰 번호: 숫자만 눌러도 010-1234-5678 로 끊어 준다 (지우는 중 · 가운데를 고치는 중에는 건드리지 않는다)
+    const tel = !EN && f.querySelector('[name="phone"]');
+    if (tel) tel.addEventListener("input", (e) => { const n = tel.value.replace(/\D/g, "");
+      if (/^delete/.test(e.inputType || "") || !/^01\d/.test(n) || /[^\d\s-]/.test(tel.value) || tel.selectionStart !== tel.value.length) return;
+      tel.value = n.length < 4 ? n : n.length < 8 ? `${n.slice(0, 3)}-${n.slice(3)}` : n.length === 10 ? `${n.slice(0, 3)}-${n.slice(3, 6)}-${n.slice(6)}` : `${n.slice(0, 3)}-${n.slice(3, 7)}-${n.slice(7, 11)}`; });
     if (q.get("sent")) say(q.get("sent"), true);
     if (q.get("err")) say(q.get("err"), false);
     // 어디서 왔는지(광고 링크의 utm, 들어오기 전 페이지) — 어떤 광고가 상담을 만들었는지 보려고
