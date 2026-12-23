@@ -20,15 +20,13 @@
       </div>
     </aside>
 
-    <form class="form" id="form" method="post" action="{{formAction}}" data-lead data-reveal="right" novalidate>
+    <form class="qform" id="form" method="post" action="{{formAction}}" data-lead novalidate>
       <h2 class="h3">Request a consultation online</h2>
       {{formOff}}
-      <p class="msg" data-msg role="status" aria-live="polite"></p>
       <input type="hidden" name="return" value="/en/contact/">
       <input type="hidden" name="message" value="">
       <input type="hidden" name="utm_source"><input type="hidden" name="utm_medium"><input type="hidden" name="utm_campaign"><input type="hidden" name="referrer">
 
-      <p class="fstep"><i>1</i>What would you like to discuss?</p>
       <fieldset class="chips">
         <legend>Areas of interest <small>(select all that apply)</small></legend>
         <label><input type="checkbox" value="General Marketing" data-msg-part="Areas of interest"><span>General Marketing</span></label>
@@ -38,25 +36,21 @@
         <label><input type="checkbox" value="Global Export" data-msg-part="Areas of interest"><span>Global Export</span></label>
         <label><input type="checkbox" value="3D Printing" data-msg-part="Areas of interest"><span>3D Printing</span></label>
       </fieldset>
-
-      <p class="fstep"><i>2</i>How can we reach you?</p>
-      <div class="f2">
-        <label><span>Company and contact name <b aria-hidden="true">*</b></span><input name="name" required maxlength="60" autocomplete="organization" placeholder="e.g. UrTeam / Alex Kim"></label>
-        <label><span>Phone <b aria-hidden="true">*</b></span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+      <label><span>Your inquiry</span><textarea rows="2" maxlength="800" data-msg-part="Inquiry" placeholder="e.g. we want to launch our product in Korea"></textarea></label>
+      <div class="qform__row">
+        <label><span>Company and name</span><input name="name" required maxlength="60" autocomplete="organization" placeholder="UrTeam / Alex Kim"></label>
+        <label><span>Phone</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="+82 10-0000-0000"></label>
       </div>
-      <label><span>Email <b aria-hidden="true">*</b></span><input name="email" type="email" required maxlength="120" autocomplete="email" placeholder="name@company.com"></label>
-
-      <p class="fstep"><i>3</i>Tell us briefly what you need</p>
-      <label>Your inquiry<textarea rows="3" maxlength="800" data-msg-part="Inquiry"></textarea></label>
+      <label><span>Email</span><input name="email" type="email" required maxlength="120" inputmode="email" autocomplete="email" placeholder="name@company.com"></label>
 
       <details class="fmore">
-        <summary><b>Add more detail</b><small>Optional · helps us prepare a sharper first call</small></summary>
+        <summary>Add more detail <small>optional</small></summary>
         <div class="fmore__body">
-      <div class="f2">
-        <label>Monthly ad budget<input name="budget" maxlength="40" placeholder="e.g. KRW 3 million"></label>
-        <label>Company URL<input type="url" maxlength="200" data-msg-part="Company URL" placeholder="https://"></label>
+      <div class="qform__row">
+        <label><span>Monthly ad budget</span><input name="budget" maxlength="40" placeholder="e.g. KRW 3 million"></label>
+        <label><span>Company URL</span><input type="url" maxlength="200" data-msg-part="Company URL" placeholder="https://"></label>
       </div>
-      <label>How did you hear about us?<input name="funnel" maxlength="40" placeholder="e.g. Naver search, referral"></label>
+      <label><span>How did you hear about us?</span><input name="funnel" maxlength="40" placeholder="e.g. Naver search, referral"></label>
 
       <fieldset class="chips" data-for="mk">
         <legend>Marketing services of interest <small>(for marketing inquiries)</small></legend>
@@ -86,14 +80,14 @@
         <label><input type="checkbox" value="Global Export" data-msg-part="Preferred channels"><span>Global Export</span></label>
       </fieldset>
 
-      <label>Current challenges<textarea rows="3" maxlength="600" data-msg-part="Current challenges" placeholder="Tell us what frustrates you most right now."></textarea></label>
-      <label>Strengths and differentiators<textarea rows="3" maxlength="600" data-msg-part="Strengths" placeholder="Tell us what makes your product or service stand out."></textarea></label>
+      <label><span>Current challenges</span><textarea rows="3" maxlength="600" data-msg-part="Current challenges" placeholder="Tell us what frustrates you most right now."></textarea></label>
+      <label><span>Strengths and differentiators</span><textarea rows="3" maxlength="600" data-msg-part="Strengths" placeholder="Tell us what makes your product or service stand out."></textarea></label>
         </div>
       </details>
 
       <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label class="agree"><input type="checkbox" name="agree" value="1" required>
-        <span>I agree to the collection and use of my personal information. <b aria-hidden="true">*</b>
+        <span>I agree to the collection and use of my personal information.
           <details><summary>View details</summary>
             <p><strong>Information collected</strong> Company and contact name, phone number, email, and inquiry details (budget, company URL, referral source and anything else you provide)</p>
             <p><strong>Purpose</strong> To confirm and respond to your consultation request</p>
@@ -104,6 +98,7 @@
         </span>
       </label>
       {{turnstile}}
+      <p class="msg" data-msg role="status" aria-live="polite"></p>
       <button class="btn btn--blue btn--lg btn--block" type="submit">Contact us <span class="arr">→</span></button>
     </form>
   </div>

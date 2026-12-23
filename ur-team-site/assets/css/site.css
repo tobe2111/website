@@ -532,14 +532,6 @@ a.prod:hover b { color: var(--accent); }
 .contact__map { margin-top: 24px; border: 1px solid var(--line); }
 .contact__map iframe { width: 100%; height: 220px; border: 0; }
 .contact__map p { padding: 12px 16px; font-size: 14px; color: var(--muted); }
-.form { display: grid; gap: 22px; padding: clamp(28px, 4vw, 48px); background: var(--bg-2); }
-.form label { display: grid; gap: 8px; font-size: 15px; font-weight: 600; }
-.form label b, .form legend b, .agree b { color: #c62828; }
-.form input:not([type="checkbox"]), .form textarea { width: 100%; min-height: 52px; padding: 12px 16px; border-radius: var(--r); border: 1px solid var(--line-2); background: #fff; font: inherit; font-size: 16px; font-weight: 400; color: var(--ink); transition: border-color .2s, box-shadow .2s; }
-.form textarea { resize: vertical; min-height: 104px; }
-.form input:focus, .form textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(23, 71, 230, .15); }
-.form ::placeholder { color: #8a9099; }
-.form .f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .chips { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .chips legend { width: 100%; padding: 0; margin-bottom: 10px; font-size: 15px; font-weight: 600; }
 .chips legend small { font-weight: 400; color: var(--muted); }
@@ -707,7 +699,6 @@ a.prod:hover b { color: var(--accent); }
   .vs > * + *, .hub > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
   .bubble { grid-template-columns: 1fr; gap: 6px; }
   .flow { grid-template-columns: 1fr 1fr; row-gap: 72px; }
-  .form .f2 { grid-template-columns: 1fr; }
   .ft__in { grid-template-columns: 1fr; }
   .ft__nav { grid-template-columns: 1fr 1fr; }
   .trio { grid-template-columns: 1fr; }
@@ -1426,19 +1417,11 @@ a.prod:hover b { color: var(--accent); }
 }
 
 /* 상담 신청서: 3단계 + '더 자세히' 접기 */
-.fstep { display: flex; align-items: center; gap: 10px; margin: 26px 0 12px; font-size: 16px; font-weight: 700; color: var(--ink); }
-.form .fstep:first-of-type { margin-top: 8px; }
-.fstep i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
-.fmore { margin: 18px 0 6px; border: 1px solid var(--line); background: #fff; }
-.fmore > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 18px; }
-.fmore > summary::-webkit-details-marker { display: none; }
-.fmore > summary b { font-size: 15px; }
-.fmore > summary b::before { content: "+ "; color: var(--accent); }
-.fmore[open] > summary b::before { content: "− "; }
-.fmore > summary small { font-size: 13px; color: var(--muted); }
-.fmore__body { padding: 4px 18px 18px; border-top: 1px solid var(--line); }
+.fmore { border-bottom: 1px solid var(--line); }
+.fmore > summary { padding: 6px 0 14px; font-size: 16px; font-weight: 600; cursor: pointer; }
+.fmore > summary small { margin-left: 4px; font-size: 15px; font-weight: 400; color: var(--muted); }
+.fmore__body { display: grid; gap: 24px; padding: 14px 0 30px; }
 .fmore fieldset[hidden] { display: none; }
-.fmore__body { display: grid; gap: 16px; padding-top: 16px; }
 
 /* 용어 사전 (/glossary/) */
 .gloss-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
@@ -1589,6 +1572,7 @@ a.prod:hover b { color: var(--accent); }
 .qform .agree { display: flex; gap: 10px; align-items: flex-start; }
 .qform .agree input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); }
 .qform .agree span { font-size: 14px; font-weight: 400; line-height: 1.55; color: var(--ink-2); }
+.qform .chips label > span { display: inline-flex; font-weight: 500; }
 .qform .btn[type="submit"] { width: 100%; justify-content: center; margin-top: -8px; }
 .qform .msg.err { padding: 0; border: 0; background: none; font-size: 15px; }
 .qform__alt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: -8px; font-size: 15px; color: var(--muted); }
@@ -1730,7 +1714,7 @@ a.prod:hover b { color: var(--accent); }
 .js .pains-chart.is-in path { stroke-dashoffset: 0; }
 @media (prefers-reduced-motion: reduce) { .js .pains-chart path { stroke-dashoffset: 0; transition: none; } }
 @media (max-width: 960px) { .pains-split__img.pains-chart { aspect-ratio: 4 / 5; max-width: 360px; width: 100%; margin-inline: auto; } }
-@media (max-width: 960px) { .contact .form { order: -1; } }
+@media (max-width: 960px) { .contact .qform { order: -1; } }
 
 /* ── 홈페이지 제작 (/homepage/) ──
    첫 화면의 창은 실제로 만든 화면을 업종별로 갈아 끼운다(뜻: "업종마다 다른 홈페이지").
@@ -2202,10 +2186,6 @@ a.prod:hover b { color: var(--accent); }
 .p3-tip { display: grid; grid-template-columns: 76px 1fr; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 .p3-tip b { color: var(--accent); }
 .p3-tip span { color: var(--muted); }
-.p3-hint, .p3-opt { font-weight: 400; font-size: 13px; color: var(--muted); }
-.p3-opt { margin-left: 8px; }
-.form input[type="file"] { padding: 10px 12px; min-height: 52px; cursor: pointer; }
-.form input[type="file"]::file-selector-button { margin-right: 12px; padding: 6px 14px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--bg-2); font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; }
 @media (max-width: 960px) {
   .p3-top__head { grid-template-columns: 1fr; align-items: start; }
   .p3-sl__body { grid-template-columns: 1fr; }

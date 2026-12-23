@@ -412,16 +412,24 @@
       <a class="quick" href="mailto:{{email}}"><b>Send by email</b><span>{{email}}</span></a>
     </aside>
 
-    <form class="form" id="form" method="post" action="{{formAction}}" data-lead novalidate>
+    <form class="qform" id="form" method="post" action="{{formAction}}" data-lead novalidate>
       <h2 class="h3">Request a 3D printing quote</h2>
       {{formOff}}
-      <p class="msg" data-msg role="status" aria-live="polite"></p>
       <input type="hidden" name="return" value="/en/3d-printing/">
       <input type="hidden" name="message" value="">
       <input type="hidden" name="utm_source"><input type="hidden" name="utm_medium"><input type="hidden" name="utm_campaign"><input type="hidden" name="referrer">
       <input type="hidden" value="3D프린팅 제작" data-msg-part="관심 분야">
 
-      <p class="fstep"><i>1</i>What do you need?</p>
+      <label><span>What would you like made?</span><textarea rows="2" maxlength="800" data-msg-part="Item" data-draft placeholder="e.g. two logo sculptures for a cafe counter, palm-sized, white"></textarea></label>
+      <label class="qform__up"><span data-up>Attach a photo or file (up to 5 MB)</span><input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
+      <div class="qform__row">
+        <label><span>Name</span><input name="name" required maxlength="60" autocomplete="name" placeholder="Alex Kim"></label>
+        <label><span>Phone</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="+82 10-0000-0000"></label>
+      </div>
+      <label><span>Email for your quote</span><input name="email" type="email" required maxlength="120" inputmode="email" autocomplete="email" placeholder="name@company.com"></label>
+      <details class="fmore">
+        <summary>Add quantity, size and date <small>optional</small></summary>
+        <div class="fmore__body">
       <fieldset class="chips">
         <legend>Service <small>(select all that apply)</small></legend>
         <label><input type="checkbox" value="출력만" data-msg-part="Service needed"><span>I have a file · print only</span></label>
@@ -430,31 +438,18 @@
         <label><input type="checkbox" value="강의 문의" data-msg-part="Service needed"><span>Classes</span></label>
         <label><input type="checkbox" value="아직 모르겠어요" data-msg-part="Service needed"><span>Not sure yet</span></label>
       </fieldset>
-
-      <p class="fstep"><i>2</i>What to make</p>
-      <label>What is it?<textarea rows="3" maxlength="800" data-msg-part="Item" placeholder="e.g. a logo sculpture for a cafe counter, palm-sized, white"></textarea></label>
-      <div class="f2">
-        <label>Quantity<input maxlength="40" data-msg-part="Quantity" placeholder="e.g. 1 / 50"></label>
-        <label>Size (approx.)<input maxlength="60" data-msg-part="Size" placeholder="e.g. 10 × 8 × 15 cm"></label>
+      <div class="qform__row">
+        <label><span>Quantity</span><input maxlength="40" data-msg-part="Quantity" placeholder="e.g. 1 / 50"></label>
+        <label><span>Size (approx.)</span><input maxlength="60" data-msg-part="Size" placeholder="e.g. 10 × 8 × 15 cm"></label>
       </div>
-      <label>Needed by<input maxlength="60" data-msg-part="Needed by" placeholder="e.g. by Dec 20 / no rush"></label>
-
-      <p class="fstep"><i>3</i>File or sketch <small class="p3-opt">optional</small></p>
-      <label>Attach a file <small class="p3-hint">One file up to 5 MB · STL, STEP, OBJ, 3MF, image, PDF, ZIP</small>
-        <input type="file" name="attachment" data-max-mb="5" accept=".stl,.step,.stp,.obj,.3mf,.zip,.pdf,.png,.jpg,.jpeg,.webp"></label>
-      <label>File link <small class="p3-hint">For large or multiple files, paste a Google Drive or other share link</small>
-        <input type="url" maxlength="300" data-msg-part="File link" placeholder="https://"></label>
-
-      <p class="fstep"><i>4</i>How can we reach you?</p>
-      <div class="f2">
-        <label><span>Name and company <b aria-hidden="true">*</b></span><input name="name" required maxlength="60" autocomplete="name" placeholder="e.g. Alex Kim / UrTeam"></label>
-        <label><span>Phone <b aria-hidden="true">*</b></span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="e.g. +82 10-0000-0000"></label>
-      </div>
-      <label><span>Email <b aria-hidden="true">*</b></span><input name="email" type="email" required maxlength="120" autocomplete="email" placeholder="name@company.com"></label>
+      <label><span>Needed by</span><input maxlength="60" data-msg-part="Needed by" placeholder="e.g. by Dec 20 / no rush"></label>
+      <label><span>File link <i>For large or multiple files, paste a Google Drive or other share link</i></span><input type="url" maxlength="300" data-msg-part="File link" placeholder="https://"></label>
+        </div>
+      </details>
 
       <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label class="agree"><input type="checkbox" name="agree" value="1" required>
-        <span>I agree to the collection and use of my personal information. <b aria-hidden="true">*</b>
+        <span>I agree to the collection and use of my personal information.
           <details><summary>View details</summary>
             <p><strong>Information collected</strong> Name and company, phone number, email, inquiry details (item, quantity, size and anything else you provide), attached file</p>
             <p><strong>Purpose</strong> To prepare and send a quote and carry out the work</p>
@@ -465,6 +460,7 @@
         </span>
       </label>
       {{turnstile}}
+      <p class="msg" data-msg role="status" aria-live="polite"></p>
       <button class="btn btn--blue btn--lg btn--block" type="submit">Send quote request</button>
     </form>
   </div>
