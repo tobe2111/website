@@ -1978,7 +1978,8 @@ export const TASK_STATE_PREFIX = "apstate:";
 export const QUIET_DAYS = { bids: 10, expand: 10, copy: 15 };
 // 할 일이 없는 게 정상인 날의 이유 ('지금은 없음'은 멈춤으로 세지 않음). 12-23 투모로우: 이 세 가지가 이유 없이 끝나 '멈춤 의심 3일째'로 잘못 울림
 const IDLE_REASON = { undo: "되돌릴 만큼 나빠진 조치가 지금은 없음", abtest: "승패가 갈린 광고 문구가 지금은 없음",
-  negatives: "자동으로 막을 검색어(살 사람이 아닌 말)가 지금은 없음" };
+  negatives: "자동으로 막을 검색어(살 사람이 아닌 말)가 지금은 없음",
+  shift: "예산을 서로 옮길 캠페인(손해 나는 곳 · 예산이 모자란 잘 되는 곳)이 지금은 없음" };
 const COPY_IDLE = "문구를 새로 쓸 약한 광고 · 홍보문구가 빠진 광고그룹이 지금은 없음";
 const RESTING = /겨루는 중/;      // 할 일을 해 두고 결과를 기다리는 것, 오래 조용해도 멈춤이 아님
 const OFF_SKIP = /꺼져 있음|꺼진 고객|전체 멈춤/;
