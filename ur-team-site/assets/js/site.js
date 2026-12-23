@@ -934,16 +934,13 @@
   (() => {
     const bar = document.querySelector("[data-ask-bar]");
     if (!bar || sessionStorageGet("askx")) return;
-    const box = document.querySelector(".ask-in"), end = document.querySelector("#ask"), fl = document.querySelector(".float");
+    const box = document.querySelector(bar.dataset.after || ".ask-in"), end = document.querySelector(bar.dataset.end || "#ask"), fl = document.querySelector(".float");
     let past = false, near = false, off = false;
     const set = () => { const on = past && !near && !off; bar.hidden = !on; if (fl) fl.classList.toggle("is-ask", on); };
-    const io = new IntersectionObserver((es) => es.forEach((e) => {
-      if (e.target === box) past = !e.isIntersecting && e.boundingClientRect.top < 0;
-      if (e.target === end) near = e.isIntersecting || e.boundingClientRect.top < 0;
-      set();
-    }));
-    if (box) io.observe(box); else past = true;
-    if (end) io.observe(end);
+    // 화면 아래(위)를 아주 길게 잡아, 목차 · 빠른 스크롤로 상자를 건너뛰어도 '지나갔다'를 놓치지 않는다
+    const see = (el, rootMargin, fn) => new IntersectionObserver((es) => { fn(es[es.length - 1].isIntersecting); set(); }, { rootMargin }).observe(el);
+    if (box) see(box, "0px 0px 1000000px 0px", (v) => { past = !v; }); else past = true;
+    if (end) see(end, "1000000px 0px 0px 0px", (v) => { near = v; });
     bar.querySelector("[data-ask-x]").addEventListener("click", () => { off = true; sessionStorageSet("askx", "1"); set(); });
   })();
 

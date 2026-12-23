@@ -1275,6 +1275,7 @@
     const key = "p3-nudge:" + location.pathname; try { if (sessionStorage.getItem(key)) return; } catch (e) {}
     setTimeout(() => {
       if (!parts.length || qdlg) return; // 견적 창을 이미 본 손님에게는 다시 권하지 않는다
+      { const q = d.querySelector("#inq form[data-lead], #quote form[data-lead]"), r = q && q.getBoundingClientRect(); if (r && r.top < innerHeight && r.bottom > 0) return; } // 문의를 적는 중이면 가리지 않는다
       if (d.querySelector("dialog[open]")) return nudge(n + 1); // 결과 · 견적 창이 떠 있으면 닫힌 뒤에
       try { sessionStorage.setItem(key, "1"); } catch (e) {}
       if (!nudgeEl) {
@@ -1666,6 +1667,20 @@
     if (nm) setTimeout(() => { nm.focus({ preventScroll: true }); if (nm === it) it.setSelectionRange(it.value.length, it.value.length); }, 500);
     return true;
   }
+  // 도구 페이지 끝의 짧은 문의 칸: 적기 시작하면 지금 열어 둔 모델을 붙여 준다 (무엇이 붙었는지 보이고, '빼기'로 뺄 수 있다. 보내기 전에는 어디에도 올라가지 않는다)
+  (() => { const f = d.querySelector("#inq form[data-lead]"), fi = f && f.querySelector('input[type="file"][name="attachment"]'); if (!fi || !window.DataTransfer) return;
+    let busy = false, off = false;
+    fi.addEventListener("change", () => { off = true; }); // 손님이 직접 고른 파일이 먼저
+    f.addEventListener("focusin", async (e) => {
+      d.querySelector(".p3-nudge")?.classList.remove("is-on"); // 떠 있던 견적 안내 카드가 문의 칸을 가리지 않게
+      if (busy || off || e.target === fi || !parts.length || fi.files.length) return; busy = true;
+      try { const on = chosen(); if (!on.length) return; const blob = await pack3mf(on), name = safe(baseName) + ".3mf"; if (off || fi.files.length || blob.size > 5 * 1024 * 1024) return;
+        const dt = new DataTransfer(); dt.items.add(new File([blob], name, { type: "model/3mf" })); fi.files = dt.files;
+        f.querySelector(".p3-attached")?.remove();
+        const note = d.createElement("p"), x = d.createElement("button"); note.className = "p3-attached"; note.setAttribute("role", "status"); note.textContent = `보시던 모델을 함께 보냅니다: ${name} `;
+        x.type = "button"; x.textContent = "빼기"; x.addEventListener("click", () => { fi.value = ""; off = true; note.remove(); }); note.appendChild(x); fi.closest("label").after(note);
+      } catch (er) {} finally { busy = false; }
+    }); })();
   d.addEventListener("click", (e) => {
     const a = e.target.closest?.('a[href^="/3d-printing/#quote"], a[href^="/en/3d-printing/#quote"]');
     if (!a || !parts.length || e.ctrlKey || e.metaKey) return;
