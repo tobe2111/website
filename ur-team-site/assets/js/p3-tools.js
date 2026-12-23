@@ -1650,7 +1650,7 @@
   // 문의서가 이 페이지에 있으면(3D 메인) 다른 페이지로 가지 않고, 창을 닫고 그 자리에서 채워 보여 준다
   // (같은 주소로 이동하면 창이 그대로 열린 채 뒤 페이지만 움직여 손님이 무슨 일이 일어났는지 모른다)
   function formHere(item, h) {
-    const home = EN ? "/en/3d-printing/" : "/3d-printing/", f = location.pathname === home && d.querySelector("#quote form[data-lead], form#form[data-lead]");
+    const home = EN ? "/en/3d-printing/" : "/3d-printing/", f = location.pathname === home ? d.querySelector("#quote form[data-lead], form#form[data-lead]") : d.querySelector("#inq form[data-lead]"); // 도구 페이지는 끝의 짧은 문의 칸
     if (!f) return false;
     d.querySelectorAll("dialog[open]").forEach((x) => { try { x.close(); } catch (e) {} });
     const it = f.querySelector(`[data-msg-part="${EN ? "Item" : "만들 물건"}"]`); if (it && item) it.value = item;
@@ -1662,7 +1662,8 @@
       fi.closest("label")?.parentNode.querySelector(".p3-attached")?.remove();
       const note = d.createElement("p"); note.className = "p3-attached"; note.textContent = EN ? `Attached the model you were viewing: ${h.name}` : `보시던 모델을 첨부했습니다: ${h.name}`; (fi.closest("label") || fi).after(note);
     } catch (e) {}
-    const tgt = d.getElementById("quote") || f; tgt.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (h && h.big) { const old = f.querySelector(".p3-attached"); if (old) old.remove(); const n = d.createElement("p"); n.className = "p3-attached"; n.textContent = EN ? `${h.name} is over 5 MB, so it is not attached. Send this form first, then send the file by KakaoTalk or email.` : `${h.name} 은 5MB가 넘어 붙지 않았습니다. 문의를 먼저 보내고, 파일은 카카오톡이나 이메일로 보내 주세요.`; const u = fi && fi.closest("label"); if (u) u.after(n); }
+    const tgt = location.pathname === home ? d.getElementById("quote") || f : d.getElementById("inq"); tgt.scrollIntoView({ behavior: "smooth", block: "start" });
     const nm = item && /: $/.test(item) && it ? it : f.querySelector('[name="name"]'); // 소재 추천 요청이면 '쓰는 곳:' 바로 뒤에서 이어 적게
     if (nm) setTimeout(() => { nm.focus({ preventScroll: true }); if (nm === it) it.setSelectionRange(it.value.length, it.value.length); }, 500);
     return true;
@@ -1864,7 +1865,7 @@
       <div class="tl__qmodel"><div class="tl__qview"><span class="tl__qhint" aria-hidden="true">${EN ? "Drag to rotate" : "끌어서 돌려 보기"}</span></div><div class="tl__qside"><dl class="tl__qinfo"></dl><label class="tl__qqty">${QL.qty}<input type="number" min="1" max="1000" value="1" inputmode="numeric"></label></div></div><div class="tl__pop-basis"></div><p class="tl__qadv">${EN ? "Not sure which material?" : "소재를 모르겠다면"} <button type="button">${EN ? "Get a recommendation" : "용도 알려 주고 추천받기"}</button></p><div class="tl__pop-body"></div><p class="tl__small">${QL.note}</p>`;
     qdlg.querySelector(".tl__pop-x").addEventListener("click", () => qdlg.close());
     qdlg.querySelector(".tl__qadv button").addEventListener("click", (e) => { e.target.disabled = true; if (!EN && !OWNER) try { sessionStorage.setItem("ut-ab-adv", AB); } catch (er) {} choose({ adv: 1 }); setTimeout(() => { e.target.disabled = false; }, 6000); });
-    qdlg.addEventListener("close", viewHome); // 견적 창을 닫으면 3D 화면을 원래 자리로 돌려놓는다
+    qdlg.addEventListener("close", viewHome); qdlg.addEventListener("close", afterQuote); // 견적 창을 닫으면 3D 화면을 원래 자리로 돌려놓는다
     qdlg.addEventListener("click", (e) => { if (e.target === qdlg) qdlg.close(); });
     let t = 0; qdlg.querySelector("input").addEventListener("input", () => { clearTimeout(t); t = setTimeout(fillQuote, 500); });
     root.appendChild(qdlg); return qdlg;
@@ -1891,6 +1892,7 @@
     const fd = new FormData(); fd.append("file", blob, safe(baseName) + ".stl"); fd.append("name", safe(baseName) + ".stl");
     const up = await (await fetch("/api/quote/upload", { method: "POST", body: fd })).json().catch(() => ({})); if (!up.id) { qcache.why = "업로드 실패"; return qcache; }
     qcache.id = up.id;
+    say(EN ? "Ready. Your file was sent only to calculate the quote." : "준비됐습니다. 파일은 견적을 계산하려고만 보냈습니다."); // '어디에도 올라가지 않았습니다'가 견적 뒤에도 남아 있던 것
     const until = Date.now() + 90000; // 공장 분석은 보통 10~50초 (붐비면 더). 90초까지는 기다리고, 그래도 안 되면 '견적 요청' 줄로 문의를 받는다
     while (Date.now() < until) { const o = await post("/api/quote/options", { id: up.id }).catch(() => ({ failed: true })); if (o.done || o.failed) { qcache.opts = o.options || []; if (o.failed) qcache.why = "공장 분석 실패"; break; } await new Promise((r) => setTimeout(r, 1200)); }
     if (!qcache.opts) { qcache.opts = []; qcache.why = "공장 분석 90초 넘김"; }
@@ -1923,7 +1925,7 @@
       const noneMake = opts.length && !opts.some((o) => o.ok); // 공장이 '이 모델은 못 만든다'고 답함 (대개 너무 큼 · 단위 문제) → 시스템 고장이 아니다
       if (!done.length && noneMake) { body.textContent = ""; body.appendChild(tooBig(opts, qty)); qdlg.classList.remove("is-wait"); return; }
       if (!done.length) qfail(q.why || (opts.length ? "소재 가격 모두 실패" : "만들 수 있는 소재 없음"));
-      body.textContent = ""; if (done.length) abHit("view");
+      body.textContent = ""; if (done.length) { abHit("view"); const lo = done[0].krw, hi = done[done.length - 1].krw; seenQ = hi > lo ? `${wonFmt(lo)} ~ ${wonFmt(hi)}` : wonFmt(lo); }
       { const sn = done.length && sentNote(); if (sn) body.appendChild(sn); } body.appendChild(done.length && !qOpen() ? gateBox(done, qty) : qtable(done.length ? done : specialRows(), false)); qdlg.classList.remove("is-wait");
     } catch (e) { if (run === qrun) { qfail("오류 " + (e && e.message || "")); body.textContent = ""; body.appendChild(qtable(rows.length ? rows : specialRows(), false)); qdlg.classList.remove("is-wait"); } }
   }
@@ -2134,9 +2136,30 @@
     dl.textContent = ""; for (const [a, b] of rows) { const r = d.createElement("div"), dt = d.createElement("dt"), dd = d.createElement("dd"); dt.textContent = a; dd.textContent = b; r.append(dt, dd); dl.appendChild(r); }
   }
   function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); viewInto(dl); quickInfo(); fillQuote(); beacon("quote"); }
+  // ── 금액을 보고 창을 닫은 손님에게 한 줄: 파일 · 수량 · 본 금액이 적힌 문의서로 (2026-12-24)
+  // 이미 문의했거나 닫기를 누르면 다시 띄우지 않는다. A/B 두 화면에 똑같이 나온다.
+  let seenQ = "", afterBar = null, asked = false;
+  function afterQuote() {
+    if (!seenQ || asked || OWNER || qSent() || !parts.length) return;
+    try { if (sessionStorage.getItem("ut-aq")) return; } catch (e) {}
+    setTimeout(() => {
+      if (asked || d.querySelector("dialog[open]")) return;
+      if (!afterBar) {
+        afterBar = d.createElement("div"); afterBar.className = "ask-bar ask-bar--aq"; afterBar.hidden = true; afterBar.setAttribute("role", "status");
+        afterBar.innerHTML = `<p><b>${EN ? "Questions about this quote?" : "방금 본 견적, 궁금한 점이 있으세요?"}</b><small>${EN ? "We attach your file for you" : "올리신 파일은 저절로 붙어요"}</small></p><button type="button" class="btn btn--blue">${EN ? "Ask us" : "문의하기"}</button><button type="button" class="ask-bar__x" aria-label="${EN ? "Close" : "닫기"}">×</button>`;
+        const off = () => { afterBar.hidden = true; d.querySelector(".float")?.classList.remove("is-ask"); try { sessionStorage.setItem("ut-aq", "1"); } catch (e) {} };
+        afterBar.querySelector(".ask-bar__x").addEventListener("click", off);
+        afterBar.querySelector(".btn").addEventListener("click", () => { off(); if (!EN) try { sessionStorage.setItem("ut-ab-adv", AB); } catch (e) {} window.gtag && gtag("event", "p3_after_quote", { lead_page: location.pathname }); choose({ after: seenQ }); });
+        d.querySelector("[data-ask-bar]")?.remove(); // 도구 페이지의 같은 띠와 겹치지 않게
+        d.body.appendChild(afterBar);
+      }
+      d.querySelector(".float")?.classList.add("is-ask"); requestAnimationFrame(() => { afterBar.hidden = false; });
+    }, 500);
+  }
   function choose(r, q) {
+    asked = true;
     const qty = q || Math.max(1, Math.round(+(qdlg ? qdlg.querySelector("input").value : 1) || 1));
-    try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = r.adv ? (EN ? `${baseName} · ${qty} pcs · please recommend a material. Use: ` : `${baseName} · ${qty}개 · 소재 추천 요청. 쓰는 곳: `) : `${baseName} · ${r.label} (${r.how}) ${qty}${EN ? " pcs" : "개"} · ` + (r.ask ? (EN ? "special material, please quote" : "특수 소재 견적 요청") : `${EN ? "instant quote" : "즉시 견적"} ${wonFmt(r.krw)}`); sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
+    try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = r.after ? (EN ? `${baseName} · ${qty} pcs · asking about the instant quote I just saw (${r.after}). Use: ` : `${baseName} · ${qty}개 · 방금 본 즉시 견적(${r.after})으로 문의. 쓰는 곳: `) : r.adv ? (EN ? `${baseName} · ${qty} pcs · please recommend a material. Use: ` : `${baseName} · ${qty}개 · 소재 추천 요청. 쓰는 곳: `) : `${baseName} · ${r.label} (${r.how}) ${qty}${EN ? " pcs" : "개"} · ` + (r.ask ? (EN ? "special material, please quote" : "특수 소재 견적 요청") : `${EN ? "instant quote" : "즉시 견적"} ${wonFmt(r.krw)}`); sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
     const item = (() => { try { return JSON.parse(sessionStorage.getItem("p3-prefill") || "{}").item; } catch (e) { return ""; } })();
     Promise.race([handoff(), new Promise((res) => setTimeout(res, 4000))]).catch(() => null)
       .then((h) => { if (!formHere(item, h)) location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; });

@@ -2714,6 +2714,8 @@ a.prod:hover b { color: var(--accent); }
 .ask-bar .btn { min-height: 42px; padding: 0 16px; }
 .ask-bar__x { flex: none; width: 36px; height: 36px; border: 0; background: transparent; color: rgba(255, 255, 255, .7); font-size: 22px; line-height: 1; cursor: pointer; border-radius: var(--r); }
 .ask-bar__x:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+.ask-bar--aq small { display: block; font-size: 13px; opacity: .8; }
+@media (max-width: 760px) { body:has(.rf-mbar) .ask-bar--aq { bottom: calc(74px + env(safe-area-inset-bottom)); } }
 @media (max-width: 520px) { .ask-bar { gap: 8px; padding-left: 14px; } .ask-bar p { font-size: 14px; } .ask-bar .btn { padding: 0 12px; font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { .ask-bar { transition: none; } }
 .float.is-ask, .float.is-form { transform: translateY(16px); opacity: 0; pointer-events: none; }
