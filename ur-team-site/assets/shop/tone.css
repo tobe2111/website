@@ -192,3 +192,7 @@
 /* 상자 안내 (상자 속 QR) */
 .ax .kbox { padding-top: clamp(32px, 5vw, 64px); padding-bottom: 80px; } .ax .kbox h1 { font-size: clamp(24px, 3vw, 34px); } .ax .kbox__steps h2 { font-size: 18px; font-weight: 700; } .ax .kbtn { border-radius: 4px; } .ax .kbox__steps figure img { border-radius: 4px; background: #000; }
 .ax .kbtn:not(.kbtn--line) { color: var(--on); } .ax .kbox__steps figure { max-width: 520px; }
+/* 글자 없는 영상 아래의 '3D 연출 화면' (videos.json 의 cg) */
+.axcg { display: block; margin-top: 4px; color: var(--mut); font-size: 13px; line-height: 1.5; }
+.axvid__f { position: relative; } .axvid__f .axcg { position: absolute; top: 100%; left: 0; margin-top: 8px; }
+@media (max-width: 760px) { .axvid__f { width: min(100%, 340px); margin-inline: auto; } .axvid__f .axcg { position: static; } }
