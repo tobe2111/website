@@ -49,6 +49,7 @@ const PHONE_MM = 147; // 크기 비교용 휴대폰 (71.5 × 146.6 × 7.8 mm)
 
 export function buildShop({ ROOT, DIST, site }) {
   const cat = JSON.parse(readFileSync(join(ROOT, "shop", "catalog.json"), "utf8"));
+  const VIDEOS = JSON.parse(readFileSync(join(ROOT, "shop", "videos.json"), "utf8")); // 제품 영상의 올린 때와 길이
   for (const x of cat.ondeung || []) if (x.desc) x.desc = noPrint(x.desc);
   const LIFE = existsSync(join(ROOT, "shop", "lifestyle.json")) ? JSON.parse(readFileSync(join(ROOT, "shop", "lifestyle.json"), "utf8")) : {}; // 아득 생활 사진 (책상 · 선반에 둔 모습)
   const A = cat.adeuk, O = cat.ondeung;
@@ -181,6 +182,8 @@ ${head}${ax ? `<link rel="stylesheet" href="/assets/shop/lux.css?v=${luxV}"><lin
   const tx = A.find((p) => p.slug === "t-rex") || A[0];
   // ── 아득 ─────────────────────────────────────────
   // 목록에는 공룡마다 카드 하나 — 140% 큰 판은 기본판 페이지 안에서 고른다
+  // 사진 안내 (2026-12-23 사장님). 실물을 찍은 사진으로 바꾸면 이 줄과 csInfo 의 같은 뜻 줄을 함께 뺀다
+  const CG_NOTE = "사진은 실물 촬영이 아니라 제품 모양 그대로 만든 연출 이미지예요. 실제 제품과 색과 표면이 조금 다를 수 있어요.";
   const aPair = (p) => (!p.big && p.pair && A.find((x) => x.slug === p.pair)) || null;
   const ERAS = ["트라이아스기", "쥐라기", "백악기", "빙하기"];
   const eraOf = (p) => { const m = p.real && p.real.ma && p.real.ma[0]; return !m ? "" : m >= 201 ? "트라이아스기" : m >= 145 ? "쥐라기" : m >= 66 ? "백악기" : "빙하기"; };
@@ -190,7 +193,8 @@ ${head}${ax ? `<link rel="stylesheet" href="/assets/shop/lux.css?v=${luxV}"><lin
 <div class="axt__txt">${p.sci ? `<p class="axt__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}<h3>${esc(p.name)}${p.big && !aBase(p).pair ? " <small>140%</small>" : ""}</h3>
 ${p.real ? `<p class="axt__real">${esc(p.real.kind ? p.real.kind.replace(/이에요$|예요$/, "") : `${p.real.when.replace(/^약 /, "")}, ${p.real.where}`)}</p>` : ""}<p class="axt__meta">${esc([sizeShort(p) || (p.parts && `부품 ${p.parts}개`)].filter(Boolean).join(", "))}</p>${aPair(p) ? '<p class="axt__140">140% 큰 판도 있어요</p>' : ""}
 ${p.ready ? `<p class="axt__price" data-price="${p.sku}"${aPair(p) ? ` data-alt="${aPair(p).sku}"` : ""}></p>` : '<p class="axt__price axt__soon">준비 중</p>'}<span class="axt__go" aria-hidden="true">자세히 보기</span></div></a></li>`;
-  const aSorted = [...A].filter((p) => aBase(p) === p).sort((a, b) => (b.ready - a.ready) || (a.big - b.big) || a.name.localeCompare(b.name, "ko"));
+  // 목록 순서: 포효하는 티라노사우루스가 맨 앞 (2026-12-23 사장님), 나머지는 이름순
+  const aSorted = [...A].filter((p) => aBase(p) === p).sort((a, b) => (b.ready - a.ready) || ((b.slug === "t-rex-roaring") - (a.slug === "t-rex-roaring")) || (a.big - b.big) || a.name.localeCompare(b.name, "ko"));
   // 크기 막대: 휴대폰(147 mm) 옆에 키트 길이를 같은 비율로
   const sized = aSorted.filter((p) => p.dims && p.dims[0]).sort((a, b) => b.dims[0] - a.dims[0]), maxL = Math.max(...sized.map((p) => p.dims[0]));
   const bar = (n, mm, cls, href) => `<li class="${cls || ""}"><span class="axb__n">${href ? `<a href="${href}">${esc(n)}</a>` : esc(n)}</span><span class="axb__bar"><i style="--w:${((mm / maxL) * 100).toFixed(1)}%"></i></span><span class="axb__v">${mm >= 1000 ? (mm / 10).toFixed(0) + " cm" : mm < 200 ? Math.round(mm) + " mm" : cm(mm)}</span></li>`;
@@ -335,13 +339,16 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const plateRows = [["크기", pSize], ["무게", pWt && `약 ${Math.round(+pWt)} g`], ["재료", "검정 PLA"], ["새긴 글자", p.sci ? `학명 ${p.sci}${R && R.when ? `와 살던 때` : ""}` : "학명 이름표"], ["세우는 방법", [p.rods && `받침봉 ${p.rods}개`, "발과 받침판을 핀으로 고정"].filter(Boolean).join(", ")]].filter(([, v]) => v);
     const plateSec = `<section class="axw axplate" id="plate"><div class="axplate__in"><figure class="axplate__pic axr"><img src="${plateImg.f}-1600.webp" srcset="${plateImg.f}-640.webp 640w, ${plateImg.f}-1600.webp 1600w" sizes="(max-width: 760px) 100vw, 50vw" alt="${esc(plateImg.alt)}" width="${plateImg.w}" height="${plateImg.h}" loading="lazy" decoding="async"></figure>
 <div class="axr"><p class="axtile__k">받침판</p><h2>이름을 새긴 받침판.</h2><p class="axsec__sub">모든 키트에 검정 받침판이 함께 와요. 골격을 세우고, 무엇인지 알려 줘요.</p><dl class="axplate__dl">${plateRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "크기" && pTip ? ` title="${esc(pTip)}"` : ""}>${esc(v)}</dd></div>`).join("")}</dl></div></div></section>`;
+    // 구글용 영상 정보. 올린 때와 길이는 shop/videos.json (영상을 새로 넣으면 한 줄 추가)
+    const vI = VIDEOS[p.slug]; if (vidSec && !vI) throw new Error(`shop/videos.json 에 ${p.slug} 영상의 올린 때(at)와 길이(sec)를 적어 주세요`);
+    const vLd = vidSec ? [{ "@type": "VideoObject", name: `${p.name} 화석 골격 조립 키트, 3D 연출 영상`, description: `${p.name} 화석 골격 조립 키트의 뼈가 하나씩 맞춰져 완성되는 모습을 3D로 만든 연출 영상이에요. 실물 촬영이 아니에요.`, thumbnailUrl: [`${SHOP}/${vF}.webp?v=${ver(vF + ".webp")}`], uploadDate: vI.at, duration: `PT${vI.sec}S`, contentUrl: `${SHOP}/${vF}.mp4?v=${ver(vF + ".mp4")}`, inLanguage: "ko" }] : [];
     const fb = `<div class="ax3d__fb">${scl}<img src="${wide.f}-1600.webp" alt="${esc(p.name)} ${esc(wide.cap || "")}" width="${wide.w}" height="${wide.h}" loading="lazy"></div>`;
-    page({ path: `/shop/adeuk/${p.slug}/`, noindex: aBase(p) !== p, brand: "adeuk", ax: true, title: seoT, desc: mdesc.slice(0, 155), img: main.f + "-1600.webp", ld: [ld, faqLd(p, "adeuk")],
+    page({ path: `/shop/adeuk/${p.slug}/`, noindex: aBase(p) !== p, brand: "adeuk", ax: true, title: seoT, desc: mdesc.slice(0, 155), img: main.f + "-1600.webp", ld: [ld, ...vLd, faqLd(p, "adeuk")],
       crumbs: [["쇼핑몰", "/shop/"], ["아득", "/shop/adeuk/"], [p.name, `/shop/adeuk/${p.slug}/`]],
       body: `<nav class="axs" aria-label="${esc(p.name)} 메뉴"><div class="axs__in"><b class="axs__t">${esc(p.name.replace(/ \(140%\)$/, ""))}</b><div class="axs__l"><a href="#view">3D로 보기</a><a href="#real">진짜 이야기</a><a href="#spec">사양</a><a href="#notice">안내</a><a class="axs__buy" href="#buy">구매하기</a></div></div></nav>
 <nav class="crumb axw" aria-label="현재 위치"><a href="/shop/adeuk/">아득</a> <span>/</span> ${esc(p.name)}</nav>
 <section class="axpd axw"><div class="axpd__l"><div class="axpd__gal gal" data-gal><figure class="gal__main"><img${tall(main)} src="${main.f}-1600.webp" alt="${esc(p.name)} 화석 피규어 조립 키트, ${esc(main.cap || "전체 모습")}" width="${main.w}" height="${main.h}" fetchpriority="high"${cbase(main)}><figcaption>${esc(main.cap)}</figcaption><span class="gal__cnote" data-cnote hidden>색상 미리보기 이미지</span></figure>
-${swatches}<div class="gal__thumbs">${gal.map((x, i) => `<button type="button"${x.sz ? ` data-szbox="${x.sz}"${p.big ? "" : " hidden"}` : ""} data-src="${x.f}-1600.webp" data-cap="${esc(x.cap)}"${x.alt ? ` data-alt="${esc(x.alt)}"` : ""}${x.h > x.w ? " data-tall" : ""}${cbase(x)} aria-label="${esc(x.alt || x.cap || "사진 " + (i + 1))}"${i ? "" : ' aria-current="true"'}><img${tall(x)} src="${x.f}-640.webp" alt="" width="120" height="${Math.round((x.h * 120) / x.w)}" loading="lazy"></button>`).join("")}</div></div>
+${swatches}<div class="gal__thumbs">${gal.map((x, i) => `<button type="button"${x.sz ? ` data-szbox="${x.sz}"${p.big ? "" : " hidden"}` : ""} data-src="${x.f}-1600.webp" data-cap="${esc(x.cap)}"${x.alt ? ` data-alt="${esc(x.alt)}"` : ""}${x.h > x.w ? " data-tall" : ""}${cbase(x)} aria-label="${esc(x.alt || x.cap || "사진 " + (i + 1))}"${i ? "" : ' aria-current="true"'}><img${tall(x)} src="${x.f}-640.webp" alt="" width="120" height="${Math.round((x.h * 120) / x.w)}" loading="lazy"></button>`).join("")}</div><p class="gal__cg">${CG_NOTE}</p></div>
 <div class="axbox"><h2>상자 안에 든 것</h2><ul>${box.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>뼈는 레진으로, 받침판은 검정 PLA 로 만들어요.</p></div></div>
 <div class="axpd__buy" id="buy"><p class="axpd__no">아득 표본 ${esc(p.code)}${p.big && !pair ? ", 140% 큰 판" : ""}</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="axpd__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
 <p class="axpd__desc">${esc(R ? R.intro : p.desc)}</p>${R && R.kind ? `<p class="axpd__kind">${esc(R.kind)}</p>` : ""}
@@ -576,6 +583,7 @@ ${pick ? `<label class="fld"><span data-nen="Interested in">관심 상품</span>
     return `<section class="axw cs" id="notice"><div class="cs__col"><h2>NOTICE <small>구매 전 확인해 주세요</small></h2>${blk("제품 주의사항", [
       "하나씩 만드는 제품이라 표면에 아주 작은 결이나 자국이 있을 수 있어요. 제품 특성이며 불량이 아니에요.",
       "화면의 색은 모니터와 조명에 따라 실제와 조금 다를 수 있어요. 색상 미리보기 이미지는 이해를 돕기 위한 합성 이미지예요.",
+      "상품 사진과 영상은 실물 촬영이 아니라 제품 모양 그대로 만든 연출 이미지예요. 실제 제품과 색과 표면이 조금 다를 수 있어요.",
       "가는 뼈(갈비뼈, 꼬리 끝, 발가락)는 떨어뜨리거나 세게 누르면 부러질 수 있어요. 핀은 번호에 맞춰 끼우고, 맞지 않으면 억지로 넣지 말고 문의해 주세요.",
       "직사광선과 뜨거운 곳(차 안, 난방기 옆)을 피해 보관해 주세요. 색이 변하거나 휠 수 있어요.",
       "어린이용 제품이 아니에요. 만 14세 이상을 위한 수집용 모형이에요. 작은 부품과 금속 핀이 있으니 어린아이 손이 닿지 않는 곳에 보관해 주세요.",
