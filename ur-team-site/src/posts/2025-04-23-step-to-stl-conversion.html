@@ -1,5 +1,5 @@
 <!-- {"title": "STEP 파일 STL 변환 방법, 설치 없이 STP를 3D프린팅용 파일로 바꾸기", "seoTitle": "STEP 파일 STL 변환 방법, 설치 없이 바꾸기", "date": "2025-04-23", "updated": "2026-12-23", "category": "3D프린팅", "summary": "STEP(STP) 파일은 브라우저 변환기에 끌어 놓고 형식을 STL로 고르면 바로 바뀝니다. 조립품 부품 나누기, 단위, 변환하면 빠지는 정보와 원본 프로그램에서 내보낼 때와의 차이까지 정리했습니다.", "cover": "/assets/img/blog/step-to-stl-conversion-cover.webp"} -->
-<p>STEP 파일을 STL로 바꾸려면 설계 프로그램이 없어도 됩니다. 브라우저 변환기에 STEP(STP) 파일을 끌어 놓고 '바꿀 형식'을 STL로 둔 뒤 내려받으면 끝납니다. 다만 STL로 바꾸는 순간 치수 · 설계 이력 같은 설계 정보는 빠지므로, 원본 STEP은 따로 보관해 두는 것이 원칙입니다.</p>
+<p>STEP 파일을 STL로 바꾸려면 설계 프로그램이 없어도 됩니다. <a href="/3d-converter/step-to-stl/">무료 STEP STL 변환기</a>에 STEP(STP) 파일을 끌어 놓고 '바꿀 형식'을 STL로 둔 뒤 내려받으면 끝납니다. 다만 STL로 바꾸는 순간 치수 · 설계 이력 같은 설계 정보는 빠지므로, 원본 STEP은 따로 보관해 두는 것이 원칙입니다.</p>
 <p><strong>핵심 요약</strong></p>
 <ul>
   <li>STEP은 곡면을 수식으로 담는 설계 교환 형식이고, STL은 겉면을 삼각형으로 나눈 출력용 형식입니다.</li>
@@ -36,6 +36,29 @@
   </tbody>
 </table>
 <p>STL 대신 3MF가 필요하면 <a href="/3d-converter/step-to-3mf/">STEP → 3MF</a>로 바꿉니다. 3MF는 안이 압축돼 있어 같은 모델이라도 파일이 작아지는 경우가 많습니다.</p>
+
+<h2>STEP to STL 변환 방법 세 가지를 비교하면?</h2>
+<table>
+  <thead><tr><th scope="col">방법</th><th scope="col">좋은 점</th><th scope="col">주의할 점</th></tr></thead>
+  <tbody>
+    <tr><td>서버에 올리는 변환 사이트</td><td>컴퓨터가 느려도 됨</td><td>파일이 남의 서버로 갑니다. 공개 전 제품 도면이면 약관을 먼저 확인</td></tr>
+    <tr><td>브라우저 안에서 바꾸는 변환기</td><td>설치가 없고 파일이 밖으로 나가지 않음</td><td>큰 조립품은 내 컴퓨터 성능만큼 걸림</td></tr>
+    <tr><td>설계 프로그램에서 내보내기</td><td>곡면을 얼마나 곱게 나눌지 직접 정함</td><td>프로그램과 사용법이 필요</td></tr>
+  </tbody>
+</table>
+<p>유어팀 변환기는 두 번째 방식입니다. 회사 도면처럼 밖으로 보내기 어려운 파일도 내 컴퓨터 안에서 바꿀 수 있습니다.</p>
+
+<h2>설계 프로그램별로 STL은 어디서 내보내나요?</h2>
+<table>
+  <thead><tr><th scope="col">프로그램</th><th scope="col">내보내는 곳</th><th scope="col">곡면 설정</th></tr></thead>
+  <tbody>
+    <tr><td>SolidWorks</td><td>파일 → 다른 이름으로 저장 → 형식에서 STL</td><td>저장 창의 옵션에서 해상도</td></tr>
+    <tr><td>Fusion</td><td>파일 → 내보내기 → STL, 또는 본체를 오른쪽 클릭해 메시로 저장</td><td>정밀도(Refinement)</td></tr>
+    <tr><td>FreeCAD</td><td>왼쪽 목록에서 부품 선택 → 파일 → 내보내기 → STL Mesh</td><td>Mesh 작업대에서 편차 값 조절</td></tr>
+    <tr><td>Onshape</td><td>부품을 오른쪽 클릭 → Export → STL</td><td>Resolution</td></tr>
+  </tbody>
+</table>
+<p>메뉴 이름은 버전에 따라 조금 다를 수 있습니다. 단위는 mm로 두고, 둥근 면이 중요하면 중간보다 한 단계 곱게 내보내면 충분합니다.</p>
 
 <h2>원본 프로그램에서 내보내는 것과 무엇이 다른가요?</h2>
 <p>설계 프로그램이 있다면 그 프로그램의 내보내기에서 바로 STL로 저장하는 방법이 가장 정확합니다. 삼각형을 얼마나 촘촘하게 나눌지 직접 정할 수 있기 때문입니다. 반대로 STEP만 받았고 프로그램이 없는 경우, 예를 들어 협력사가 보낸 도면을 출력용으로 바꿔야 할 때는 브라우저 변환기가 빠릅니다. SolidWorks(SLDPRT) · Fusion 360(F3D) 원본은 브라우저에서 열리지 않으니, 받을 때부터 STEP으로 달라고 요청하는 것이 좋습니다.</p>
