@@ -879,11 +879,32 @@ const postTop = (lang, slug) => {
   return `<div class="prose"><aside class="ask-in" aria-label="${EN ? "Free tool" : "무료 도구"}"><div><b>${t[1]}</b><span>${EN ? "Free, no sign-up. Your file stays in your browser." : "무료 · 설치 · 가입 없음. 파일은 서버로 올라가지 않습니다."}</span></div>` +
     `<p><a class="btn btn--blue" href="${t[0]}">${t[2]} <span class="arr">→</span></a></p></aside></div>`;
 };
+// 글 주제 → 맞는 제작 페이지. 제목을 위에서부터 보고 처음 맞는 것 하나 (예전에는 모든 글이 '시제품 제작' 하나로만 이어졌음, 2026-12-23)
+const POST_SVC = {
+  ko: [[/총액으로|가격 비교 사이트/, "small-batch", "3D프린팅 소량 생산"], [/^3D프린터 재료/, "parts", "플라스틱 부품 제작"], [/키캡/, "keycap", "키캡 제작"], [/키링|각인|명판/, "keyring", "키링 제작"], [/토퍼/, "cake-topper", "케이크 토퍼 제작"], [/트로피|상패|기념패/, "trophy", "트로피 제작"],
+    [/PCB|거버/, "pcb", "PCB 제작"], [/졸업|수업|학교|교구|교육용|공모전|메이커스페이스|진로/, "student", "졸업작품 · 과제 제작"], [/건축|조감/, "architecture", "건축 모형 제작"],
+    [/풀컬러|컬러 3D|다색/, "full-color", "풀컬러 3D프린팅"], [/금속|티타늄|스테인리스/, "metal", "금속 3D프린팅"], [/투명|고정밀/, "clear-resin", "투명 레진 3D프린팅"],
+    [/흉상|피규어|굿즈|기념품|장난감|공룡|미니어처|코스프레|캐릭터|반려동물/, "figure-goods", "피규어 · 굿즈 제작"], [/나일론|SLS|MJF/, "nylon", "나일론 3D프린팅"],
+    [/케이스|하우징|아두이노/, "enclosure", "케이스 · 하우징 제작"], [/도색|연마|퍼티|서페이서|후가공|후처리|층 결|착색|표면|서포트|아이언싱|실 거미줄/, "finishing", "3D프린팅 후가공"],
+    [/대형|분할|나눠|큰 모델|간판|진열|무대|지형 모형/, "large", "대형 · 분할 출력"], [/소량 생산|대량 단가|플라스틱 주문/, "small-batch", "3D프린팅 소량 생산"], [/시제품|목업|금형|크라우드펀딩|프로토타입/, "prototype", "시제품 제작"],
+    [/부품|기어|지그|고정구|브래킷|역설계|단종|공차|나사|강도|끼움|조립|CNC|레이저|TPU|탄소|ABS|ASA|내열|열에|PETG|야외용|스냅핏|게이지|인필|외벽/, "parts", "플라스틱 부품 제작"],
+    [/모델링|스케치|도면|스캔|로고|저작권|AI|STL|STEP|IGES|3MF|OBJ|메시|메쉬|폴리곤|렌더|점검표|단위와/, "modeling", "3D 모델링 의뢰"],
+    [/레진|SLA/, "clear-resin", "고정밀 레진 3D프린팅"],
+    [/업체|대행|외주|견적|비용|단가|가격|납기|재주문|포장|검수|출고|의뢰|플랫폼|주문/, "small-batch", "3D프린팅 소량 생산"]],
+  en: [[/keychain/i, "keyring", "Custom keychains"], [/metal/i, "metal", "Metal 3D printing"], [/nylon|SLS|MJF/i, "nylon", "Nylon 3D printing"], [/clear resin/i, "clear-resin", "Clear resin 3D printing"],
+    [/\bparts?\b|\bFit\b|Tolerance|STEP|IGES/, "parts", "Custom plastic parts"]],
+};
+const EN_P3 = new Set(readdirSync(join(ROOT, "src/en/pages/3d-printing")).map((f) => f.replace(/\.html$/, "")));
+function postSvc(lang, slug) {
+  const title = posts(lang).find((x) => x.slug === slug)?.title || "", r = POST_SVC[lang].find(([re]) => re.test(title));
+  if (r && lang === "en" && !EN_P3.has(r[1])) return null;
+  return r ? [`${LANGS[lang].prefix}/3d-printing/${r[1]}/`, r[2]] : lang === "en" ? null : ["/3d-printing/prototype/", "시제품 제작"];
+}
 function postTools(lang, slug) {
-  const EN = lang === "en", pm = !EN && POST_MODELS[slug];
+  const EN = lang === "en", pm = !EN && POST_MODELS[slug], sv = postSvc(lang, slug);
   const tools = EN ? [["/en/3d-viewer/", "Free 3D viewer"], ["/en/3d-viewer/step/", "STEP viewer"], ["/en/3d-converter/step-to-stl/", "STEP to STL"], ["/en/3d-tools/print-weight/", "Print weight calculator"], ["/en/3d-tools/filament-calculator/", "Filament calculator"], ["/en/3d-converter/split-zip/", "STL compressor"]]
     : [["/3d-viewer/", "무료 3D 뷰어"], ["/3d-converter/", "3D 파일 변환기"], ["/3d-tools/print-weight/", "무게 · 견적 계산기"], ["/3d-tools/", "무료 3D 도구 모음"]];
-  return `<ul class="tl__links">${[...(pm ? [pm] : []), ...tools, ...TOOL_SVC[EN ? "en" : "ko"].slice(0, EN ? 2 : 4)].map(([u, n]) => `<li><a href="${u}">${n}</a></li>`).join("")}</ul>`;
+  return `<ul class="tl__links">${[...(sv ? [sv] : []), ...(pm ? [pm] : []), ...tools, ...TOOL_SVC[EN ? "en" : "ko"].slice(0, EN ? 2 : 3)].map(([u, n]) => `<li><a href="${u}">${n}</a></li>`).join("")}</ul>`;
 }
 function toolGuide(path, lang) {
   const p = path.replace(/^\/en/, "");
