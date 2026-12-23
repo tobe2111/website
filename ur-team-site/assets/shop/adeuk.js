@@ -65,7 +65,7 @@
     if (!(window.CSS && CSS.supports && CSS.supports("animation-timeline: view()"))) {
       d.documentElement.classList.add("ax-io");
       var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } }); }, { rootMargin: "0px 0px -8% 0px" });
-      $$(".axr, .axb").forEach(function (el) { io.observe(el); });
+      $$(".axb").forEach(function (el) { io.observe(el); });
     }
   }
   var cartN = $("[data-cart-n]"), cartA = $(".axh__cart");

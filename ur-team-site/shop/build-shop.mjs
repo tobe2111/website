@@ -129,7 +129,7 @@ export function buildShop({ ROOT, DIST, site }) {
   // 검색엔진 소유 확인 (shop 주소용): site.json 의 shop.verification { google, naver, bing } 에 적은 코드만 (공개되는 값이라 비밀 아님)
   const SHOP_VERIFY = Object.entries({ google: "google-site-verification", naver: "naver-site-verification", bing: "msvalidate.01" }).filter(([k]) => site.shop?.verification?.[k]).map(([k, n]) => `<meta name="${n}" content="${esc(site.shop.verification[k])}">`).join("");
   const TONE = " lt"; // 밝은 바탕 (2026-12-23 사장님: 밝은 바탕, 일반 글씨, 쇼핑몰답게). 색과 글씨 크기는 assets/shop/tone.css
-  function page({ path, title, desc, brand, body, img, noindex, ld = [], crumbs, ax, head = "" }) { // head: 그 페이지에만 더 읽을 CSS · JS
+  function page({ path, title, desc, brand, body, img, noindex, ld = [], crumbs, ax, head = "", file }) { // head: 그 페이지에만 더 읽을 CSS · JS, file: 404 처럼 정해진 파일 이름
     const url = SHOP + path.replace(/^\/shop/, "");
     const graph = [orgLd, { "@type": "WebSite", "@id": SHOP + "/#site", name: "유어팀 쇼핑몰 (아득과 온등)", url: SHOP + "/", publisher: { "@id": site.url + "/#org" } }, ...ld];
     if (crumbs) graph.push({ "@type": "BreadcrumbList", itemListElement: crumbs.map(([n, u], i) => ({ "@type": "ListItem", position: i + 1, name: n, item: SHOP + u.replace(/^\/shop/, "") })) });
@@ -145,7 +145,7 @@ ${ax ? "" : `<link rel="preconnect" href="https://fonts.googleapis.com"><link re
 `}<link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/assets/shop/shop.css?v=${cssV}">${ax ? `<link rel="stylesheet" href="/assets/shop/adeuk.css?v=${axCssV}">` : ""}${ax ? `<link rel="stylesheet" href="/assets/shop/ondeung.css?v=${oxCssV}">` : ""}
 ${head}${ax ? `<link rel="stylesheet" href="/assets/shop/lux.css?v=${luxV}"><link rel="stylesheet" href="/assets/shop/tone.css?v=${ver("assets/shop/tone.css")}">` : ""}<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph })}</script>${site.ga ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${site.ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${site.ga}'${/\/(order|cart)\//.test(path) ? ",{page_location:location.origin+location.pathname}" : ""});</script>` : ""}
 </head><body class="t-${brand || "home"}${ax ? " ax" + TONE : ""}${ax && brand === "ondeung" ? " ox" : ""}">${ax ? axHeader(brand) : header(brand)}<main id="main">${body}</main>${ax ? axFooter(brand) : footer(brand)}<script src="/assets/shop/shop.js?v=${jsV}" defer></script>${ax ? `<script src="/assets/shop/adeuk.js?v=${axJsV}" defer></script>` : ""}</body></html>`;
-    const out = join(DIST, path, "index.html");
+    const out = join(DIST, file || join(path, "index.html"));
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, nodot(html));
     if (!noindex) { urls.push(url); // 사진: 구조화 데이터의 image + 대표 사진 (140% 사진은 140% 페이지에만 있으므로 그대로)
@@ -244,13 +244,13 @@ ${lifeA()}
   const boxList = (p) => [p.parts && `레진 부품 ${p.parts}개`, p.pins && `스테인리스 핀 ${p.pins}개 (여분 포함)`, p.rods && `받침봉 ${p.rods}개`, plOne(p)].filter(Boolean);
   const kAfter = `<li><h2>다 만들었다면</h2><p>주문 조회에서 주문 번호와 휴대폰 뒷자리를 넣고 별점과 한 줄 후기를 남겨 주세요. <b data-rvcpn></b></p><a class="kbtn" href="/shop/order/">후기 남기기</a></li>
 <li><h2>깨졌거나 모자란 부품이 있다면</h2><p>받은 날부터 3개월 안에 주문 조회의 <b>교환 · 반품 신청</b>을 눌러 사진과 함께 알려 주세요. 배송비는 저희가 내고 새로 보내 드려요.</p><a class="kbtn kbtn--line" href="/shop/order/">교환 · 반품 신청</a></li>`;
-  for (const p of A) page({ path: `/shop/k/adeuk/${p.slug}/`, brand: "adeuk", noindex: true, title: `${p.name} 상자 안내 | 아득`, desc: `${p.name} 키트의 부품 확인 · 조립 그림 · 후기 · 교환 안내`, img: p.photos[0].f + "-1600.webp",
+  for (const p of A) page({ path: `/shop/k/adeuk/${p.slug}/`, brand: "adeuk", ax: true, noindex: true, title: `${p.name} 상자 안내 | 아득`, desc: `${p.name} 키트의 부품 확인 · 조립 그림 · 후기 · 교환 안내`, img: p.photos[0].f + "-1600.webp",
     body: `<section class="wrap kbox"><p class="kbox__k">상자 안내</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="kbox__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
 <ol class="kbox__steps"><li><h2>부품부터 확인해요</h2><ul>${boxList(p).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${p.time ? `<p class="muted">조립 시간 ${esc(p.time)}${p.glue ? ` · 접착제 ${esc(p.glue)}` : ""}</p>` : ""}</li>
 <li><h2>조립 그림</h2>${p.manual ? `<p>번호가 새겨진 부품을 그림의 순서대로 끼워요. 큰 뼈는 굵은 핀, 작은 뼈는 가는 핀이에요.</p><figure><a href="${p.manual}"><img src="${p.manual}" alt="${esc(p.name)} 부품 배치 그림" loading="lazy"></a><figcaption>그림을 누르면 크게 볼 수 있어요</figcaption></figure>` : `<p>번호가 새겨진 부품을 <a href="/shop/adeuk/${p.slug}/">상품 페이지</a> 사진의 모습대로 끼워요.</p>`}</li>
 ${kAfter}</ol>
 <p class="kbox__more"><a href="/shop/adeuk/${p.slug}/">상품 페이지</a> · <a href="/shop/adeuk/">다른 표본 보기</a></p></section>` });
-  for (const p of O) page({ path: `/shop/k/ondeung/${p.slug}/`, brand: "ondeung", noindex: true, title: `${p.name} 상자 안내 | 온등`, desc: `온등 ${p.name}의 후기 · 교환 안내`, img: p.photo,
+  for (const p of O) page({ path: `/shop/k/ondeung/${p.slug}/`, brand: "ondeung", ax: true, noindex: true, title: `${p.name} 상자 안내 | 온등`, desc: `온등 ${p.name}의 후기 · 교환 안내`, img: p.photo,
     body: `<section class="wrap kbox"><p class="kbox__k">상자 안내</p><h1>${esc(p.name)}</h1>${p.photo ? `<figure class="kbox__pic"><img src="${p.photo}" alt="${esc(p.name)}" width="600" height="600"></figure>` : ""}
 <ol class="kbox__steps">${kAfter}</ol>
 <p class="kbox__more"><a href="/shop/ondeung/${p.slug}/">상품 페이지</a> · <a href="/shop/ondeung/">다른 조명 보기</a></p></section>` });
@@ -308,7 +308,7 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const box = [`레진 부품 ${p.parts}개`, p.pins && `스테인리스 핀 ${p.pins}개 (여분 포함)`, p.rods && `받침봉 ${p.rods}개`, plOne(p)].filter(Boolean);
     const age = (x) => (String(x.era || "").match(/^[^,]+/) || [""])[0], idx = A.indexOf(p), rest = A.filter((x) => x.slug !== p.slug && x.code !== p.code && !x.big);
     const same = age(p) ? rest.filter((x) => age(x) === age(p)) : [], rot = rest.slice(idx % Math.max(1, rest.length)).concat(rest.slice(0, idx % Math.max(1, rest.length)));
-    const others = [...new Set([...same, ...rot.sort((a, b) => b.ready - a.ready)])].slice(0, 3); // 같은 시대 먼저, 나머지는 페이지마다 다르게
+    const others = [...new Set([...same, ...rot.sort((a, b) => b.ready - a.ready)])].slice(0, 4); // 같은 시대 먼저, 나머지는 페이지마다 다르게
     const R0 = p.real, dino = !(R0 && R0.kind), mdesc = R0 ? `${p.base} 화석 피규어, ${dino ? "공룡 뼈" : "뼈"} 조립 키트, 아득. ${R0.intro.split(". ")[0].replace(/\.$/, "")}. 번호 새긴 뼈를 핀으로 끼워 세워요.` : p.desc;
     const seoT = `${p.base} 화석 피규어, ${dino ? "공룡 뼈" : "뼈"} 조립 키트${p.big ? " 140% 큰 판" : ""} | 아득`; // 검색 결과 제목 (화면의 상품 이름은 그대로)
     const kw = [...new Set([`${p.base} 피규어`, `${(R0 && R0.ko) || p.base} 피규어`, `${(R0 && R0.ko) || p.base} 화석`, `${(R0 && R0.ko) || p.base} 모형`, dino ? "공룡 피규어" : "", dino ? "공룡 화석 모형" : "", dino ? "공룡 뼈 조립 키트" : "화석 골격 모형", "화석 골격 조립 키트", "골격 모형", p.sci || ""].filter(Boolean))].join(", ");
@@ -429,7 +429,8 @@ ${sizedO.length ? `<section class="axw axsize" id="size"><h2 class="axr">책상 
   for (const p of O) {
     const [sn, sd] = ONDEUNG_SERIES[p.series];
     const same = O.filter((x) => x.cat === p.cat && x.code !== p.code);
-    const more = (same.length >= 3 ? same : same.concat(O.filter((x) => x.series === p.series && x.cat !== p.cat && x.code !== p.code))).slice(0, 6);
+    const oneCat = same.length >= 4; // 네 칸을 채운다. 같은 무늬가 모자라면 같은 시리즈에서 더하고 제목도 시리즈 이름으로
+    const more = (oneCat ? same : same.concat(O.filter((x) => x.series === p.series && x.cat !== p.cat && x.code !== p.code))).slice(0, 4);
     const shots = [[oBig(p), p.series === "H" ? "불을 켠 모습" : "갓의 짜임"], O_SCENE[p.code] && [`/assets/img/p3/ondeung-d-${O_SCENE[p.code]}.webp`, "방 안에 놓은 모습"]].filter((x) => x && x[0]);
     const main = shots[0];
     const dm = oDims(p);
@@ -457,7 +458,7 @@ ${dm ? `<section class="axw axsize oxsz"><h2 class="axr">손에 쥐면 이만해
 <dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div></section>
 ${faq(p, "ondeung")}
 ${reviewSec(p.sku)}
-<section class="axw axmore"><h2>${same.length ? `${esc(p.cat)} 무늬 더 보기` : `${esc(sn)} 더 보기`}</h2><ul class="oxgrid oxgrid--more">${more.map(oCard).join("")}</ul></section>`,
+<section class="axw axmore"><h2>${oneCat ? `${esc(p.cat)} 무늬 더 보기` : `${esc(sn)} 더 보기`}</h2><ul class="oxgrid oxgrid--more">${more.map(oCard).join("")}</ul></section>`,
     });
   }
 
@@ -759,7 +760,8 @@ ${APOL_B.map(([h, x]) => `<details class="cs__b"><summary>${h}</summary>${x}</de
     "",
   ].join("\n").replace(/\s*·\s*/g, ", "));
   // 없는 주소 (Pages 는 가장 가까운 404.html 을 쓴다)
-  writeFileSync(join(DIST, "shop", "404.html"), nodot(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>페이지를 찾을 수 없어요 | 아득과 온등</title><link rel="stylesheet" href="/assets/fonts/pretendard/pretendard.css"><link rel="stylesheet" href="/assets/shop/shop.css?v=${cssV}"></head><body class="t-home">${header("")}<main class="wrap doc"><h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 판매를 마친 상품일 수 있어요.</p><p><a href="/shop/adeuk/">아득 둘러보기</a>, <a href="/shop/ondeung/">온등 둘러보기</a></p></main>${footer("")}</body></html>`));
+  page({ path: "/shop/404/", file: "shop/404.html", brand: "", ax: true, noindex: true, title: "페이지를 찾을 수 없어요 | 아득과 온등", desc: "주소가 바뀌었거나 판매를 마친 상품일 수 있어요.",
+    body: `<section class="wrap doc"><h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 판매를 마친 상품일 수 있어요.</p><p><a href="/shop/adeuk/">아득 둘러보기</a>, <a href="/shop/ondeung/">온등 둘러보기</a></p></section>` });
   // 사장님 규칙 검사: 쇼핑몰 화면(HTML · llms.txt)에 가운뎃점이 남아 있으면 빌드를 멈춘다
   const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : /\.(html|txt)$/.test(e.name) ? [join(d, e.name)] : []);
   const dotted = walk(join(DIST, "shop")).filter((f) => readFileSync(f, "utf8").includes("·"));
