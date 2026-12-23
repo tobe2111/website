@@ -201,3 +201,8 @@
 .axd__lg { position: absolute; z-index: 1; top: 0; left: 0; right: 0; max-width: var(--w); margin: 0 auto; padding: 14px 20px; pointer-events: none; }
 .axd__lg img { display: block; width: 66px; height: auto; opacity: .62; }
 @media (min-width: 1001px) { .axd__lg { padding: 30px clamp(20px, 4vw, 56px); } .axd__lg img { width: 104px; } }
+@media (max-width: 760px) { .axd__lg img { margin-left: auto; } }
+/* 사진과 영상 가져가기 막기 (오른쪽 단추 등은 shop.js) */
+.ax img, .ax video, .ax canvas { -webkit-touch-callout: none; -webkit-user-drag: none; -webkit-user-select: none; user-select: none; }
+.ax a:has(img) { -webkit-touch-callout: none; }
+@media print { .ax img, .ax video, .ax canvas { visibility: hidden !important; } }
