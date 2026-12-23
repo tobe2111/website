@@ -3543,13 +3543,7 @@ async function shopTidy(env, kv) { const mark = "shop:fix:20261222b"; if (await 
   if (was && /약 2주 뒤/.test(was)) { k.days = was; await kv.put("shop:cfg", JSON.stringify({ ...cfg, days: { ...cfg.days, adeuk: was.replace("약 2주 뒤", "약 2~3주 뒤") } })); }
   await kv.put(mark, JSON.stringify({ at: Date.now(), ...k })); await shopPub(kv); return 1;
 }
-// 2026-12-23 사장님이 맡김("너가 다 해줘"): 벨로키랍토르 두 크기의 판매가만 한 번 바꾼다(지금 값이 옛 값과 같을 때만, 판매 켜기 · 재고는 그대로). 끝나면 이 함수는 지운다.
-async function shopVrPrice(kv) { const mark = "shop:fix:20261223vr"; if (await kv.get(mark)) return 0; const was = {};
-  for (const [sku, o, n] of [["ADEUK-VR-v9-3", 13700, 29900], ["ADEUK-VR-v9-5-140", 21900, 39900]]) { const P = await kv.get("shop:p:" + sku, "json");
-    if (P && P.price === o) { was[sku] = o; await kv.put("shop:p:" + sku, JSON.stringify({ ...P, price: n, at: Date.now() })); } }
-  await kv.put(mark, JSON.stringify({ at: Date.now(), was })); await shopPub(kv); return 1;
-}
-async function shopFixOnce(env, kv, origin) { await shopVrPrice(kv).catch(() => 0); return shopTidy(env, kv).catch(() => 0); }
+async function shopFixOnce(env, kv, origin) { return shopTidy(env, kv).catch(() => 0); } // 옛 '한 번만 가격 넣기'는 끝나서 없앰: 배포로 판매가가 바뀌지 않는다
 // 아득 키트 코드: ADEUK-TR-v0-9-3-140 → "TR-140" (관리자 jkKit 와 같음)
 const akit = (sku) => { const m = String(sku || "").match(/^ADEUK-([A-Z]{2})-.*?(-140)?$/); return m ? m[1] + (m[2] || "") : ""; };
 // 색 추가 금액: 키트별 값(pub.colk) → 없으면 색 공통 값(pub.col[k].fee). 둘 다 없으면 null = '준비 중'
