@@ -596,4 +596,20 @@
   function nd(t) { return String(t == null ? "" : t).replace(/\s*·\s*/g, ", "); }
   window.urNd = nd;
   function esc(t) { return nd(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  // 사진 · 영상 가져가기 막기: 오른쪽 단추, 끌어서 저장, 페이지 저장. 글 쓰는 칸과 골라 둔 글자(주문 번호 복사)는 그대로 쓴다.
+  // 화면 캡처는 웹에서 막을 수 없어 영상 로고로 표시한다. 인쇄할 때 사진 숨기기는 tone.css.
+  if (document.body.classList.contains("ax")) {
+    var pic = function (t) { return t && t.closest && t.closest("img, picture, video, canvas"); };
+    document.addEventListener("contextmenu", function (e) {
+      var t = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+      if (!pic(t) && ((t && t.closest("input, textarea, select, [contenteditable]")) || String(getSelection()))) return;
+      e.preventDefault();
+    });
+    document.addEventListener("dragstart", function (e) { if (pic(e.target) || (e.target.querySelector && e.target.querySelector("img, video, canvas"))) e.preventDefault(); });
+    document.addEventListener("keydown", function (e) { if ((e.ctrlKey || e.metaKey) && !e.altKey && e.code === "KeyS") e.preventDefault(); });
+    var lock = function (v) { v.disablePictureInPicture = true; v.disableRemotePlayback = true; v.setAttribute("controlslist", "nodownload noremoteplayback"); };
+    $$("video").forEach(lock);
+    document.addEventListener("play", function (e) { if (e.target.tagName === "VIDEO") lock(e.target); }, true);
+  }
 })();
