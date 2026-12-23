@@ -372,7 +372,7 @@ ${shots}
 <details class="axf"><summary>조립 순서</summary><section class="axw axsteps"><h2 class="axr">세 단계면 완성.</h2><ol class="axsteps__l">
 <li class="axtile axr"><span>1</span><h3>부품 확인</h3><p>상자를 열고 번호가 새겨진 뼈 ${p.parts ? p.parts + "개" : ""}와 핀을 확인해요.</p></li>
 <li class="axtile axr"><span>2</span><h3>번호대로 끼우기</h3><p>배치 그림의 번호 순서대로 핀을 꽂아 뼈를 이어요. 접착제는 쓰지 않아요.</p></li>
-<li class="axtile axr"><span>3</span><h3>받침판에 세우기</h3><p>받침봉을 받침판에 꽂고 골격을 올리면 끝${p.time ? `. 보통 ${esc(p.time)}` : ""}.</p></li></ol></section></details></div>
+<li class="axtile axr"><span>3</span><h3>받침판에 세우기</h3><p>${p.rods ? "받침봉을 받침판에 꽂고 골격을 올리면 끝" : "받침판에 핀을 꽂고 발을 맞춰 끼우면 끝"}${p.time ? `. 보통 ${esc(p.time)}` : ""}.</p></li></ol></section></details></div>
 ${faq(p, "adeuk")}
 ${reviewSec(p.sku)}
 <section class="axw axmore"><h2>${same.length ? `같은 ${esc(age(p))}의 표본` : "함께 보면 좋은 표본"}</h2><ul class="axts">${others.map(aCard).join("")}</ul></section>
