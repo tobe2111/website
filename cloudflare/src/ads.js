@@ -665,7 +665,8 @@ export async function handleApi({ env, db, url, request }) {
     const expand = c.autopilot ? await expandPreview(db, c).catch((e) => ({ error: String((e && e.name) || "오류") })) : null;
     const copy = c.autopilot && v.adIds ? await copyPreview(env, db, c, v.adIds).catch((e) => ({ error: String((e && e.name) || "오류") })) : null;
     const promo = c.autopilot && v.adIds ? await promoPreview(env, db, c).catch((e) => ({ error: String((e && e.name) || "오류") })) : null;
-    return jres({ autopilot: !!c.autopilot, tasks, expand, copy, promo, contractBreak: Object.values(tasks).includes(CONTRACT_BREAK) });
+    const added = c.autopilot && v.adIds ? await addedStatus(env, db, c).catch((e) => ({ 오류: { [String((e && e.name) || "오류")]: 1 } })) : null;
+    return jres({ autopilot: !!c.autopilot, tasks, expand, copy, promo, added, contractBreak: Object.values(tasks).includes(CONTRACT_BREAK) });
   }
   if (path === "/ads/api/managed-count") {
     // 아침 실행이 묶음 수를 정하려고, 'AI 관리' 고객 수만 (키 · 이름 없음)
@@ -1813,6 +1814,35 @@ export function marginGate(client, report, task) {
 }
 // 네이버 검수에서 반려됐는가 (엔진 optimize.review_block 과 같은 기준: 값 이름은 네이버가 바꿀 수 있어 넓게)
 const isRejected = (x) => /REJECT/i.test(`${(x && x.inspectStatus) || ""} ${(x && x.statusReason) || ""}`);
+// 반응형 광고는 제목마다 따로 검수함: 광고는 살아 있어도 새로 넣은 제목이 모두 반려됐으면 예전과 같은 제목만 나가니 시험이 아님.
+// fresh = 등록할 때 새로 넣은 제목들. 하나라도 살아 있거나, 목록에서 찾지 못하면(모르면) 반려로 보지 않음
+export function newTextsRejected(ad, fresh) {
+  const assets = (ad && Array.isArray(ad.assets) ? ad.assets : []).filter((x) => x && String(x.linkType || "").toUpperCase() === "HEADLINE");
+  const want = (Array.isArray(fresh) ? fresh : []).map((t) => String(t || "").trim()).filter(Boolean);
+  return want.length > 0 && want.every((t) => {
+    const same = assets.filter((x) => String((x.assetData && x.assetData.text) || "").trim() === t);
+    return same.length > 0 && same.every(isRejected);
+  });
+}
+// 리허설용: 자동 운영이 최근 30일에 등록해 켜 둔 것들이 지금 네이버에서 어떤 상태인지 (읽기만 · 상태 이름과 개수만, 이름 · 번호 없음)
+export async function addedStatus(env, db, client, opts = {}) {
+  opts = await withCreds(env, client, opts);
+  const rows = await D.all(db, `SELECT op, apply_json FROM ads_actions WHERE customer_id=? AND by_who='auto' AND op IN ('add_ad','add_ext','add_keyword') AND applied=1 AND undone_at='' AND done_at > ? ORDER BY id DESC LIMIT 25`,
+    client.customer_id, new Date(Date.now() - 30 * DAY).toISOString());
+  const out = {}, code = (v) => String(v || "").replace(/[^A-Za-z_]/g, "").slice(0, 40);
+  const add = (op, k) => { out[op] = out[op] || {}; out[op][k] = (out[op][k] || 0) + 1; };
+  for (const a of rows) {
+    let ap = {};
+    try { ap = JSON.parse(a.apply_json || "{}") || {}; } catch {}
+    if (!ap.objId) { add(a.op, "번호 없음"); continue; }
+    const got = await getObject(env, client.customer_id, ap.level, ap.objId, opts).catch(() => null);
+    if (!got || !got.ok || !got.data) { add(a.op, "못 읽음"); continue; }
+    add(a.op, [code(got.data.status), code(got.data.inspectStatus), code(got.data.statusReason)].filter(Boolean).join("/") || "상태 없음");
+    for (const x of Array.isArray(got.data.assets) ? got.data.assets : [])
+      if (x && x.assetData && String(x.assetData.text || "").trim() === String(ap.afterValue || "").trim()) add("새 제목", code(x.inspectStatus) || "상태 없음");
+  }
+  return out;
+}
 // 자동 운영이 넣은 새 문구 · 홍보문구가 검수에서 반려됐는지 보고, 반려됐으면 끄고 기록함. 예전엔 등록만 하고 결과를 안 봐서
 // 한 번도 안 나간 문구가 '겨루는 중'으로 4주 동안 그 그룹의 자리를 차지했음. 돌려주는 것: 반려된 문구들 · 이번에 알릴 말
 // 새 키워드도 같음: 반려된 키워드가 노출 0 인 채로 시험 자리와 '이번 주 늘린 광고비' 몫을 차지했음
@@ -1823,11 +1853,11 @@ async function sweepRejected(env, db, client, opts, ops) {
   const texts = new Set(), notes = [];
   for (const a of rows) {
     const ap = parse(a);
-    if (ap.rejected) { texts.add(String(ap.afterValue || "")); continue; }
+    if (ap.rejected) { for (const t of [ap.afterValue, ...(Array.isArray(ap.fresh) ? ap.fresh : [])]) texts.add(String(t || "")); continue; }
     if (a.undone_at || !ap.objId || Date.now() - Date.parse(a.done_at) > 30 * DAY) continue;     // 네이버에 묻는 것은 최근 30일 것만
     const got = await getObject(env, client.customer_id, ap.level, ap.objId, opts).catch(() => null);
-    if (!got || !got.ok || !isRejected(got.data)) continue;          // 못 읽었으면 모르는 것, 그대로 둠
-    texts.add(String(ap.afterValue || ""));
+    if (!got || !got.ok || !(isRejected(got.data) || newTextsRejected(got.data, ap.fresh))) continue;          // 못 읽었으면 모르는 것, 그대로 둠
+    for (const t of [ap.afterValue, ...(Array.isArray(ap.fresh) ? ap.fresh : [])]) texts.add(String(t || ""));
     const u = await undoAction(env, db, client, a.id, opts);
     if (u && u.ok) await D.run(db, "UPDATE ads_actions SET apply_json=? WHERE id=?", JSON.stringify({ ...ap, rejected: true }), a.id);
     notes.push({ name: a.item_name, rejected: true, reason: u && u.ok ? (ops.includes("add_keyword") ? "네이버 검수에서 반려되어 끔, 빈자리에 다른 키워드를 시험" : "네이버 검수에서 반려되어 끔, 7일 뒤 다시 다른 문구로") : `네이버 검수에서 반려됨, 끄지 못함: ${(u && u.error) || "알 수 없음"}` });
@@ -2548,11 +2578,14 @@ async function applyCore(env, db, client, { itemId, op, expected, preview }, rep
     const got = await getObject(env, cid, "ad", m[1], opts);
     if (!got.ok || !got.data) return { error: got.error || "기존 광고를 읽지 못했습니다.", manual: [`${sg.headline} / ${sg.description}`] };
     if (ac.adgroupId && got.data.nccAdgroupId && got.data.nccAdgroupId !== ac.adgroupId) return { error: "광고그룹이 리포트와 다릅니다. 새 리포트 뒤 다시 해 주세요." };
-    const r = await createAdLike(env, cid, got.data, sg.headline, sg.description, opts, ac.suggestions.filter((x) => x && x !== sg));
+    const others = ac.suggestions.filter((x) => x && x !== sg);
+    const made = adLikeBody(got.data, sg.headline, sg.description, others), had = new Set((Array.isArray(got.data.assets) ? got.data.assets : []).map((x) => String((x && x.assetData && x.assetData.text) || "").trim()));
+    const fresh = ((made.body && made.body.assets) || []).filter((x) => x.linkType === "HEADLINE" && !had.has(x.assetData.text)).map((x) => x.assetData.text);
+    const r = await createAdLike(env, cid, got.data, sg.headline, sg.description, opts, others);
     if (!r.ok) return { error: `${r.error} 네이버 광고시스템에서 직접 등록해 주세요.`, manual: [`${sg.headline} / ${sg.description}`] };
     const created = Array.isArray(r.data) ? r.data[0] || {} : r.data || {};
     await logApplied(db, client, { by: opts && opts.by, itemId, name: sg.headline, level: "ad", campaign: ac.campaign, op, stats: { cost: 0, clk: 0, sales: 0, profit: 0 }, report,
-      apply: { level: "ad", field: "userLock", objId: String(created.nccAdId || ""), adgroupId: got.data.nccAdgroupId, created: true, beforeValue: "", afterValue: sg.headline, status: r.status } });
+      apply: { level: "ad", field: "userLock", objId: String(created.nccAdId || ""), adgroupId: got.data.nccAdgroupId, created: true, beforeValue: "", afterValue: sg.headline, ...(fresh.length ? { fresh } : {}), status: r.status } });
     return { ok: true };
   }
   if (op === "add_ext") {
