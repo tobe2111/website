@@ -5479,6 +5479,9 @@ const MM_HOW = { figure: ["SLA 레진", "얼굴 · 비늘 같은 작은 결이 �
   edu: ["FDM 또는 SLA", "수업용 여러 개는 FDM(PLA), 세밀한 표본은 SLA 레진으로 뽑습니다.", "/3d-printing/"], arch: ["SLA 레진 또는 FDM", "창틀 · 장식처럼 가는 부분이 많으면 SLA, 큰 모형은 FDM 으로 나눠 뽑아 붙입니다.", "/3d-printing/"],
   wear: ["FDM", "가면 · 헬멧처럼 큰 소품은 FDM(PLA · PETG)으로 나눠 뽑고, 작은 장신구는 SLA 레진으로 뽑습니다.", "/3d-printing/large/"] };
 const MM_HOW_DEF = ["FDM (PLA · PETG)", "생활용품 · 거치대 · 수납처럼 쓰는 물건은 튼튼하고 값이 합리적인 FDM(PLA · PETG)을 먼저 권합니다. 열이나 힘을 받는 곳이면 소재를 바꿔 드립니다.", "/3d-printing/"];
+// 분류 → 맞는 제작 안내 페이지(모델을 보다가 '내 것으로 만들고 싶은' 손님이 바로 가게)
+const MM_SVC = { figure: ["/3d-printing/figure-goods/", "피규어 제작"], animal: ["/3d-printing/figure-goods/", "피규어 제작"], "toy.keychain": ["/3d-printing/keyring/", "키링 제작"],
+  arch: ["/3d-printing/architecture/", "건축 모형 제작"], "edu.gear": ["/3d-printing/parts/", "플라스틱 부품 제작"], "tool.clamp": ["/3d-printing/parts/", "플라스틱 부품 제작"], wear: ["/3d-printing/large/", "대형 · 분할 출력"] };
 const mmJo = (w, a, b) => { const c = String(w).trim().slice(-1).charCodeAt(0); return c >= 0xac00 && c <= 0xd7a3 ? ((c - 0xac00) % 28 ? a : b) : a + "(" + b + ")"; }; // 받침 따라 은/는 · 을/를
 function mmGeo(o) { // o: { name, en, by, cat, licKo, sell, kind: "mall"|"mk", price }
   const nm = o.name, how = (o.cat && MM_HOW[o.cat.k]) || MM_HOW_DEF, catTxt = o.cat ? o.cat.ko + (o.cat.sub ? " › " + o.cat.sub : "") : "3D 프린팅 모델";
@@ -5685,7 +5688,7 @@ async function mmCatPage(req, env, url) {
   const seg = url.pathname.split("/").filter(Boolean).slice(2), c = mmCatInfo(seg.join(".")), base = "https://ur-team.com";
   const tpl = await env.ASSETS.fetch(new Request(new URL("/3d-printing/models/", url.origin), { headers: req.headers }));
   if (!c || seg.length > 2) return new Response(tpl.body, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex" } });
-  const tip = MM_TIP[c.key] || (c.sk ? MM_TIP[c.k] : "") || "", canon = base + mmCatPath(c.key), how = MM_HOW[c.k] || MM_HOW_DEF, ko = c.ko, full = c.sk ? `${c.main} › ${ko}` : ko;
+  const tip = MM_TIP[c.key] || (c.sk ? MM_TIP[c.k] : "") || "", canon = base + mmCatPath(c.key), how = MM_HOW[c.k] || MM_HOW_DEF, svc = MM_SVC[c.key] || MM_SVC[c.k], ko = c.ko, full = c.sk ? `${c.main} › ${ko}` : ko;
   const items = await mmItemsFor(req, env, url, c.key, 24).catch(() => []);
   const title = `${ko} 3D 모델 · ${ko} STL 3D프린팅 출력 | 유어팀 3D 모델 몰`;
   const desc = `${ko} 3D 모델 모음. 출력물 판매가 허락된 공개 ${ko} 3D 모델(STL)과 유어팀 작가 모델을 고르면, 유어팀 3D프린팅이 원하는 크기 · 색 · 소재로 출력해 택배로 보내 드립니다.`;
@@ -5704,7 +5707,7 @@ async function mmCatPage(req, env, url) {
   const subs = `<nav class="mm-catsubs" aria-label="${mmEsc(c.main)} 작은 분류"><a href="${mmCatPath(c.k)}"${c.sk ? "" : ' aria-current="page"'}>${mmEsc(c.main)} 전체</a>${c.subs.map((x) => `<a href="${mmCatPath(x.key)}"${x.key === c.key ? ' aria-current="page"' : ""}>${mmEsc(x.ko)}</a>`).join("")}</nav>`;
   const after = `<section class="sec sec--tight"><div class="wrap"><div class="mm-geo"><h2 class="h3">${mmEsc(ko)} 3D 모델 출력, 한눈에</h2><p class="mm-def">${mmEsc(lead)}</p>${tip ? `<p><b>출력 도움말</b> ${mmEsc(tip)}</p>` : ""}
 <dl class="spec"><div><dt>분류</dt><dd>${mmEsc(full)}</dd></div><div><dt>추천 출력 방식</dt><dd>${mmEsc(how[0])}</dd></div><div><dt>출력하는 곳</dt><dd>유어팀 3D프린팅 (출력 뒤 택배 발송)</dd></div></dl>
-${MM_POST[c.key] ? `<p class="mm-links">읽어 보기: <a href="/blog/${MM_POST[c.key][1]}/">${mmEsc(MM_POST[c.key][0])}</a></p>` : ""}<p class="mm-links">더 알아보기: <a href="${how[2]}">유어팀 3D프린팅 서비스</a> · <a href="/3d-printing/price/">3D프린팅 가격 기준</a> · <a href="/3d-printing/models/">전체 3D 모델</a> · <a href="/3d-printing/creators/">3D 모델 작가 입점</a></p></div>
+${MM_POST[c.key] ? `<p class="mm-links">읽어 보기: <a href="/blog/${MM_POST[c.key][1]}/">${mmEsc(MM_POST[c.key][0])}</a></p>` : ""}<p class="mm-links">더 알아보기: ${svc ? `<a href="${svc[0]}">${svc[1]}</a> · ` : ""}<a href="/3d-printing/">3D프린팅 출력 대행</a> · <a href="/3d-printing/price/">3D프린팅 가격 기준</a> · <a href="/3d-printing/models/">전체 3D 모델</a> · <a href="/3d-printing/creators/">3D 모델 작가 입점</a></p></div>
 <section class="mm-faq" aria-labelledby="mm-faq-h"><h2 class="h3" id="mm-faq-h">${mmEsc(ko)} 3D 모델, 자주 묻는 질문</h2>${qa.map(([q, a]) => `<details><summary>${mmEsc(q)}</summary><p>${mmEsc(a)}</p></details>`).join("")}</section><nav class="mm-catsubs" aria-label="다른 분류" style="margin-top:18px"><b style="align-self:center;font-size:14px;margin-right:4px">다른 분류</b>${MM_CATLIST.filter((x) => x.k !== c.k).map((x) => `<a href="${mmCatPath(x.k)}">${mmEsc(x.ko)} 3D 모델</a>`).join("")}</nav></div></section>`;
   const set = (v) => ({ element(el) { el.setAttribute("content", v); } });
   let lead1 = true;
