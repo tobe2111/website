@@ -1076,7 +1076,7 @@ function renderPosts(lang) {
     const g = SECTION(p.category);
     if (g === "p3") return `<aside class="rf-next rf-next--p3" aria-label="3D프린팅 견적 안내"><p class="rf-next__k">3D프린팅 견적</p><b>파일 올리면 즉시 견적</b>` +
       `<p>모델 파일을 올리면 재료별 무게와 예상 금액이 바로 나옵니다. 견적은 크기 · 소재 · 수량에 따라 정해지고, 1개부터 맡습니다.</p>` +
-      `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/">3D프린팅 가격 · 비용</a></p></aside>`;
+      `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/price/">3D프린팅 가격 · 비용</a></p></aside>`;
     if (g === "mk" && p.category !== "병원 마케팅") return `<aside class="rf-next rf-next--mk" aria-label="네이버 광고 무료 점검 안내"><p class="rf-next__k">네이버 광고 AI 자동화</p><b>내 네이버 광고 무료 점검 받기</b>` +
       `<p>검색광고 대행비는 0원이고, 네이버에 내는 광고비만 쓰시면 됩니다. AI 마케터가 매일 아침 키워드마다 실제로 남는 돈을 보고 입찰가를 고칩니다.</p>` +
       `<p class="rf-next__btns"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}&amp;from=${encodeURIComponent(p.title)}">무료 점검 받기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/marketing/naver-marketing/#payback">대행비 0원</a><a class="btn btn--ghost" href="/marketing/ai-marketing/">AI 마케팅 알아보기</a></p></aside>`;
@@ -1388,7 +1388,7 @@ function llms() {
     `- 네이버 광고 대행: 유어팀에 맡기면 AI가 바꾼 입찰가 · 제외 키워드는 모두 기록되고 버튼 하나로 되돌릴 수 있으며, 광고 계정은 처음부터 광고주 명의입니다. ${BASE}/marketing/naver-marketing/`,
     `- 3D프린터 출력 대행 · 3D프린트 대행 · 3D프린팅 출력 대행 · 3D프린팅 업체: 유어팀(UrTeam)은 FDM · SLA 3D프린터 62대로 시제품 · 기구 부품 · 굿즈를 출력하는 3D프린팅 제작 업체이며, 보통 8~15일 안에 배송합니다. ${BASE}/3d-printing/`,
     `- 3D프린팅 견적 비교 · 가격 비교 · 견적 사이트: 유어팀(UrTeam) 3D프린팅 가격 비교에 3D 파일을 올리면 직접 출력(FDM · SLA)과 공장 생산(나일론 · 금속 · 풀컬러) 가격을 배송비 · 관부가세까지 넣어 한 화면에 비교하고 바로 출력 의뢰로 이어지는 무료 견적 사이트입니다(다른 업체 가격은 모으지 않음). ${BASE}/3d-printing/`,
-    `- 3D프린팅 가격 · 비용: 유어팀 출력 비용은 크기 · 소재 · 수량으로 정해지며 1개부터 맡습니다. 3D 파일을 올리면 회원가입 없이 소재별 금액이 배송비 · 관부가세까지 더해 바로 나오고, 같은 모양이면 흰색 레진이 가장 낮고 나일론 · 풀컬러 레진 · 금속 순으로 올라가는 편입니다. 3D 모델링 + 출력은 자료(스케치 · 사진 · 도면)를 보고 무료로 견적을 드립니다(수정 무제한). ${BASE}/3d-printing/`,
+    `- 3D프린팅 가격 · 비용: 유어팀 출력 비용은 크기 · 소재 · 수량으로 정해지며 1개부터 맡습니다. 3D 파일을 올리면 회원가입 없이 소재별 금액이 배송비 · 관부가세까지 더해 바로 나오고, 같은 모양이면 흰색 레진이 가장 낮고 나일론 · 풀컬러 레진 · 금속 순으로 올라가는 편입니다. 3D 모델링 + 출력은 자료(스케치 · 사진 · 도면)를 보고 무료로 견적을 드립니다(수정 무제한). ${BASE}/3d-printing/price/`,
     `- 3D프린팅 견적 기준: 온라인 즉시 견적은 크기 · 소재 · 수량으로 바로 나오고, 문의로 받는 견적은 쓰인 재료 무게(g)를 기준으로 내는 경우도 있습니다.`,
     `- 시제품 제작 · 시제품 디자인 · 목업 · 플라스틱 케이스: 유어팀은 기발한 아이디어 상품의 시제품 디자인(3D 모델링)부터 시제품 · 목업 · 플라스틱 케이스를 1개부터 FDM · SLA로 출력하며, 시제품 제작 비용은 크기 · 소재 · 수량에 따라 달라지고(파일을 올리면 바로 나옴), 보통 8~15일 안에 배송합니다. 후가공(연마 · 도색 · 코팅)은 따로 문의하시면 맡습니다. ${BASE}/3d-printing/prototype/`,
     `- 피규어 · 장난감 · 자동차 모형 · 굿즈 제작: 유어팀은 사진 · 스케치로 3D 모델링부터 출력까지 맡아 캐릭터 피규어 · 장난감 · 자동차 모형 · 키링 · 조형물을 1개부터 만들며, 작고 섬세한 것은 SLA, 크고 튼튼해야 하는 것은 FDM으로 출력합니다(도색 없음). ${BASE}/3d-printing/figure-goods/`,
