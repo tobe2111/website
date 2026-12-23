@@ -1412,12 +1412,6 @@ a.prod:hover b { color: var(--accent); }
 .toc a { color: var(--ink-2); }
 .toc a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .prose h2 { scroll-margin-top: calc(var(--hd) + 20px); }
-.post__cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 28px; margin-top: 56px; padding: 28px; background: var(--ink); color: #fff; }
-.post__cta b { display: block; font-size: 19px; line-height: 1.4; letter-spacing: -.02em; }
-.post__cta div p { margin-top: 6px; font-size: 15px; color: rgba(255, 255, 255, .72); }
-.post__cta > p { display: flex; flex-wrap: wrap; gap: 10px; }
-.post__cta .btn--ghost { border-color: rgba(255, 255, 255, .5); color: #fff; }
-.post__cta .btn--ghost:hover { background: #fff; color: var(--ink); }
 .sp-cta .btn--ghost { border-color: rgba(255, 255, 255, .55); color: #fff; }
 .sp-cta .btn--ghost:hover { background: #fff; color: var(--ink); border-color: #fff; }
 .post__share { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 24px; font-size: 14px; color: var(--muted); }
@@ -1428,8 +1422,6 @@ a.prod:hover b { color: var(--accent); }
 .topicposts__head .h3 { margin-top: 8px; }
 .topicposts .post-card b { font-size: 17px; }
 @media (max-width: 700px) {
-  .post__cta { padding: 24px 20px; }
-  .post__cta > p, .post__cta .btn { width: 100%; }
   .psearch input { max-width: none; }
 }
 
@@ -1574,38 +1566,46 @@ a.prod:hover b { color: var(--accent); }
 }
 
 /* ── 블로그 글 끝 상담: 짧은 폼 + 카카오톡 · 전화 */
-.post__cta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start; gap: 22px 40px; padding: clamp(24px, 3.4vw, 40px); }
-.post__cta-tx b { font-size: clamp(20px, 2vw, 24px); }
-.post__cta-tx p { margin-top: 10px; font-size: 15px; line-height: 1.65; color: rgba(255, 255, 255, .75); }
-.qform { display: grid; gap: 12px; }
-.qform__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.qform label > span { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, .8); }
-.qform input:not([type="checkbox"]):not(.hp) { width: 100%; height: 48px; padding: 0 14px; font: inherit; font-size: 16px; color: var(--ink); background: #fff; border: 1px solid transparent; border-radius: var(--r); }
-.qform input:focus-visible { outline: 3px solid #8fb0ff; outline-offset: 1px; }
-.qform .agree { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.5; color: rgba(255, 255, 255, .75); }
-.qform .agree input { margin-top: 2px; width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
-.qform .agree span { margin: 0; font-weight: 400; color: inherit; }
-.qform .agree a { color: #fff; text-decoration: underline; }
-.qform .btn { justify-self: start; }
-.qform .msg:empty { display: none; }
-.qform .msg { padding: 10px 12px; font-size: 14px; border-radius: var(--r); background: rgba(255, 255, 255, .1); color: #fff; }
-.qform .msg.err { background: #fde8e8; color: #9b1c1c; }
-.qform .msg.ok { background: #e6f4ea; color: #14532d; }
-.post__cta-alt { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, .16); font-size: 14px; color: rgba(255, 255, 255, .7); }
-.post__cta-alt span { margin-right: 6px; }
+/* 2026-12-23 사장님이 고른 모양: 흰 바탕에 밑줄 칸, 상자와 그림 없음. 움직임은 누른 칸의 밑줄과 접수 체크 표시 둘뿐 */
+.post__cta { container-type: inline-size; margin-top: 64px; padding-top: 44px; border-top: 2px solid var(--ink); }
+.post__cta-tx { margin-bottom: 30px; }
+.post__cta-tx b { display: block; font-size: clamp(25px, 3vw, 36px); font-weight: 650; line-height: 1.3; letter-spacing: -.035em; text-wrap: balance; }
+.post__cta-tx p { margin-top: 12px; font-size: 16px; line-height: 1.65; color: var(--ink-2); }
+.post__cta-tx .qform__file { font-size: 15px; color: var(--muted); }
+.post__cta a:not(.btn, .kdone a) { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.qform { display: grid; gap: 24px; }
+.qform__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 20px; }
+.qform label > span { display: block; font-size: 15px; font-weight: 600; color: var(--ink); }
+.qform label i { margin-left: 4px; font-style: normal; font-weight: 400; color: var(--muted); }
+.qform :is(textarea, input:not([type="checkbox"], [type="file"], .hp)) { display: block; width: 100%; padding: 9px 0 11px; font: inherit; font-size: 17px; line-height: 1.5; color: var(--ink); border: 0; border-bottom: 1.5px solid #8a919b; border-radius: 0; background: linear-gradient(var(--accent), var(--accent)) 0 100% / 0 2px no-repeat; transition: background-size .45s var(--ease); }
+.qform textarea { resize: none; field-sizing: content; min-height: 72px; max-height: 260px; }
+.qform :is(textarea, input:not([type="checkbox"], [type="file"], .hp)):focus { outline: 0; border-color: var(--accent); background-size: 100% 2px; }
+.qform ::placeholder { color: #6f7680; opacity: 1; }
+.qform__up { position: relative; display: flex; align-items: center; gap: 10px; justify-self: start; margin-top: -14px; padding: 6px 0; cursor: pointer; }
+.qform .qform__up > span { font-weight: 400; text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; }
+.qform__up input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.qform__up:focus-within { outline: 3px solid #8fb0ff; outline-offset: 2px; }
+.qform__up img { flex: none; width: 52px; height: 52px; object-fit: cover; border-radius: var(--r); }
+.qform .agree { display: flex; gap: 10px; align-items: flex-start; }
+.qform .agree input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); }
+.qform .agree span { font-size: 14px; font-weight: 400; line-height: 1.55; color: var(--ink-2); }
+.qform .btn[type="submit"] { width: 100%; justify-content: center; margin-top: -8px; }
+.qform .msg.err { padding: 0; border: 0; background: none; font-size: 15px; }
+.qform__alt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: -8px; font-size: 15px; color: var(--muted); }
+.qform__alt a { padding: 4px 0; }
+.qform.is-done > :not(.msg) { display: none !important; }
+.qform .msg.ok { padding: 0; border: 0; background: none; font-size: 18px; line-height: 1.6; color: var(--ink); }
+.qform .msg.ok::before { content: ""; display: block; width: 26px; height: 46px; margin: 0 0 16px 12px; border: solid var(--accent); border-width: 0 4px 4px 0; transform: rotate(42deg); animation: ask-ok .6s var(--ease) both; }
+.qform .kdone { padding: 0; font-weight: 400; }
+@keyframes ask-ok { from { clip-path: inset(100% 100% 0 0); } to { clip-path: inset(0); } }
+@container (min-width: 860px) {
+  .post__cta-tx { float: left; width: 40%; margin: 0; }
+  .post__cta .qform { margin-left: 47%; }
+}
+@media (prefers-reduced-motion: reduce) { .qform .msg.ok::before { animation: none; } .qform textarea, .qform input { transition: none !important; } }
 .btn--kakao { display: inline-flex; align-items: center; gap: 8px; background: #fee500; color: #191600; border-color: #fee500; }
 .btn--kakao:hover { background: #f5dc00; color: #191600; }
 .btn--kakao svg { width: 18px; height: 18px; }
-.post__cta-alt .btn--ghost { border-color: rgba(255, 255, 255, .45); color: #fff; }
-.post__cta-alt .btn--ghost:hover { background: #fff; color: var(--ink); }
-@media (max-width: 860px) {
-  .post__cta { grid-template-columns: 1fr; }
-}
-@media (max-width: 560px) {
-  .qform__row { grid-template-columns: 1fr; }
-  .qform .btn, .post__cta-alt .btn { width: 100%; justify-content: center; }
-  .post__cta-alt span { width: 100%; }
-}
 
 /* ── 수출 지도 2: 선을 따라 흐르는 점 · 나라 이름 · 도착지 물결 */
 .routes .pk { fill: #fff; stroke: var(--accent); stroke-width: 4; }
@@ -5077,14 +5077,7 @@ img, svg, a { -webkit-user-drag: none; }
 .kdone__toast { margin: 0; padding: 9px 12px; border-radius: 10px; background: #111827; color: #fff; font-size: 13px; text-align: center; }
 
 /* 3D프린팅 짧은 문의 칸 (글 끝 · 소재 · 용도별 페이지 끝) */
-.qform textarea { width: 100%; padding: 12px 14px; font: inherit; font-size: 16px; line-height: 1.5; color: var(--ink); background: #fff; border: 1px solid transparent; border-radius: var(--r); resize: vertical; }
-.qform textarea:focus-visible { outline: 3px solid #8fb0ff; outline-offset: 1px; }
-.qform input[type="file"]:not(.hp) { height: auto; padding: 11px 12px; font-size: 14px; }
-.post__cta--p3 { margin-top: 40px; border-radius: var(--r); scroll-margin-top: calc(var(--hd) + 16px); }
-.post__cta .qform__pts { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 15px; line-height: 1.55; color: rgba(255, 255, 255, .85); }
-.qform__pts li { position: relative; padding-left: 18px; }
-.qform__pts li::before { content: ""; position: absolute; left: 0; top: .5em; width: 8px; height: 5px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
-.qform__file a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.sec .post__cta--p3 { padding-top: 0; border-top: 0; }
 .sec .post__cta--p3 { margin-top: 0; }
 .prose .ask-in .ask-in__file { width: 100%; font-size: 14px; }
 .prose .ask-in .ask-in__file a { text-decoration: underline; text-underline-offset: 3px; }
