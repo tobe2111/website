@@ -1,4 +1,4 @@
-<!-- {"title": "3D프린팅 최소 벽 두께, 1.5mm보다 얇으면 생기는 일과 설계 기준", "date": "2025-01-28", "category": "3D프린팅", "summary": "3D프린팅 최소 벽 두께는 보통 1.5~2mm 이상을 권장합니다. 얇은 벽이 깨지거나 아예 출력되지 않는 원리, 부위별로 두께를 정하는 기준, 파일을 보내기 전 점검표를 정리했습니다.", "cover": "/assets/img/blog/3d-printing-minimum-wall-thickness-cover.webp"} -->
+<!-- {"title": "3D프린팅 최소 벽 두께, 1.5mm보다 얇으면 생기는 일과 설계 기준", "date": "2025-01-28", "updated": "2026-12-23", "category": "3D프린팅", "summary": "3D프린팅 최소 벽 두께는 보통 1.5~2mm 이상을 권장합니다. 얇은 벽이 깨지거나 아예 출력되지 않는 원리, 부위별로 두께를 정하는 기준, 파일을 보내기 전 점검표를 정리했습니다.", "cover": "/assets/img/blog/3d-printing-minimum-wall-thickness-cover.webp"} -->
 <p>3D프린팅에서 벽 두께는 일반적으로 1.5~2mm 이상으로 잡는 것이 안전합니다. 그보다 얇으면 출력 중에 벽이 흔들려 휘거나, 다 만든 뒤 서포트를 떼다가 깨지기 쉽고, 아주 얇은 부분은 슬라이서가 아예 길을 만들지 못해 빠져 버리기도 합니다. 다만 이 값은 출발점일 뿐이고, 장비와 재료, 그 벽이 하는 일에 따라 조정합니다.</p>
 <p><strong>핵심 요약</strong></p>
 <ul>
@@ -27,6 +27,19 @@
     <tr><td>빛을 통과시키는 조명 갓</td><td>두께가 곧 밝기와 무늬</td><td>얇게 하되 기준 아래로는 내리지 않음</td></tr>
   </tbody>
 </table>
+
+<h2>3D프린터 최소 두께는 노즐 크기로 어떻게 계산하나요?</h2>
+<p>FDM 3D프린터의 최소 두께는 <strong>선 폭 × 줄 수</strong>로 계산합니다. 가장 흔한 0.4mm 노즐에서 선 폭을 0.4mm로 잡으면 아래와 같습니다. 실제 선 폭은 슬라이서 설정에 따라 조금 넓게 잡히기도 하니, 쓰는 설정값을 넣어 다시 계산해 보세요.</p>
+<table>
+  <thead><tr><th><span style="white-space:nowrap">선 수</span></th><th><span style="white-space:nowrap">0.4mm</span> 노즐</th><th><span style="white-space:nowrap">0.6mm</span> 노즐</th><th>어디에 쓰나</th></tr></thead>
+  <tbody>
+    <tr><td><span style="white-space:nowrap">1줄</span></td><td><span style="white-space:nowrap">0.4mm</span></td><td><span style="white-space:nowrap">0.6mm</span></td><td>출력은 되어도 손으로 쉽게 찢어짐. 장식용 꽃병 정도</td></tr>
+    <tr><td><span style="white-space:nowrap">2줄</span></td><td><span style="white-space:nowrap">0.8mm</span></td><td><span style="white-space:nowrap">1.2mm</span></td><td>힘을 받지 않는 얇은 덮개. 맡기는 파일로는 권하지 않음</td></tr>
+    <tr><td><span style="white-space:nowrap">3줄</span></td><td><span style="white-space:nowrap">1.2mm</span></td><td><span style="white-space:nowrap">1.8mm</span></td><td>작은 케이스 벽</td></tr>
+    <tr><td><span style="white-space:nowrap">4줄</span></td><td><span style="white-space:nowrap">1.6mm</span></td><td><span style="white-space:nowrap">2.4mm</span></td><td>일반 벽. 유어팀이 권하는 1.5~2mm가 이 구간</td></tr>
+  </tbody>
+</table>
+<p>두께를 선 폭의 배수로 맞추면 줄 사이에 틈이 남지 않아, 같은 재료로도 더 단단합니다. 예를 들어 0.4mm 노즐이라면 1.4mm보다 1.6mm가 깔끔하게 채워집니다. 바닥과 천장은 줄 수가 아니라 <a href="/blog/2025-10-10-3d-printing-layer-height/">층 높이</a> × 층 수로 정해지므로 따로 봅니다. 0.2mm 층으로 1mm 바닥을 만들면 다섯 층입니다.</p>
 
 <h2>벽이 너무 얇으면 실제로 어떤 일이 생기나요?</h2>
 <p>가장 흔한 것은 세 가지입니다. 첫째, 파일에는 있던 벽이 출력물에서 사라집니다. 슬라이서가 선을 넣을 자리를 못 찾아서입니다. 둘째, 벽이 출력 중에 흔들려 층이 어긋나고 표면이 물결칩니다. 키가 큰 얇은 벽일수록 심합니다. 셋째, 다 나온 뒤 서포트를 떼거나 조립할 때 금이 갑니다. 층과 층이 붙은 면은 일반적으로 층 안쪽보다 약하기 때문에, 얇은 벽은 그 면을 따라 쉽게 갈라집니다.</p>
