@@ -922,8 +922,9 @@ function toolGuide(path, lang) {
         <b>${esc(x.title)}</b></div>
       </a>`).join("") + `\n    </div>` : "";
   // 영문 변환기는 서로 잇는 줄이 없어(들어오는 링크 0) 형식 변환 목록을 함께 둔다
-  const conv = EN ? `\n    <ul class="tl__links">` + ["step-to-stl", "step-to-3mf", "iges-to-stl", "3mf-to-stl", "obj-to-stl", "glb-to-stl", "gltf-to-stl", "stl-to-obj", "stl-to-3mf", "stl-to-glb", "obj-to-glb", "ply-to-stl"]
-    .filter((c) => `/3d-converter/${c}/` !== p).map((c) => `<li><a href="/en/3d-converter/${c}/">${c.toUpperCase().replace(/-TO-/, " to ").replace("GLTF", "glTF")}</a></li>`).join("") + `</ul>` : "";
+  const conv = EN ? `\n    <ul class="tl__links">` + ["step-to-stl", "step-to-3mf", "iges-to-stl", "3mf-to-stl", "obj-to-stl", "glb-to-stl", "gltf-to-stl", "stl-to-obj", "stl-to-3mf", "stl-to-glb", "obj-to-glb", "ply-to-stl", "step-to-obj", "3mf-to-obj", "3mf-to-glb", "glb-to-obj", "obj-to-3mf", "stl-to-ply", "amf-to-stl", "off-to-stl"]
+    .filter((c) => `/3d-converter/${c}/` !== p).map((c) => `<li><a href="/en/3d-converter/${c}/">${c.toUpperCase().replace(/-TO-/, " to ").replace("GLTF", "glTF")}</a></li>`).join("") +
+    ["stl", "step", "3mf", "obj", "glb", "ply"].filter((c) => `/3d-viewer/${c}/` !== p).map((c) => `<li><a href="/en/3d-viewer/${c}/">${c.toUpperCase()} viewer</a></li>`).join("") + `</ul>` : "";
   return `<section class="sec sec--soft topicposts"><div class="wrap">
     <div class="topicposts__head"><div><p class="eyebrow">${EN ? "Guides" : "안내 글"}</p><h2 class="h3">${EN ? "Guides and next steps" : "이 도구와 함께 보면 좋은 글 · 서비스"}</h2></div></div>
     ${cards}
@@ -985,15 +986,36 @@ function renderPosts(lang) {
   const t = T(lang);
   const tpl = partial(lang, "post");
   const all = posts(lang);
-  // 글 아래 '함께 읽으면 좋은 글' 세 편: 같은 분류의 글을 먼저, 모자라면 최신 글로 채운다
+  // 글 아래 '함께 읽으면 좋은 글' 세 편. 본문에 드문 낱말을 많이 함께 쓴 글일수록(제목 낱말은 8배), 같은 분야일수록 먼저 고른다
+  // 그것만 보면 몇 편에 몰리고 한 번도 안 뽑히는 글이 생겨, 들어오는 링크가 3개 미만인 글은 비슷한 글의 셋째 자리에 바꿔 넣는다 (2026-12-23)
+  const relPick = new Map();
+  {
+    const cat = (x) => x.category || t.blogDefaultCategory;
+    const cut = (s) => s.replace(/[^0-9A-Za-z가-힣 ]/g, " ").toLowerCase().split(/\s+/).map((w) => (w.length >= 3 ? w.replace(/(에서|으로|은|는|이|가|을|를|의|에|로|과|와|도)$/, "") : w)).filter((w) => w.length >= 2 && !/^\d+$/.test(w));
+    const tf = all.map((x) => { const m = new Map(); for (const [s, k] of [[x.title, 8], [x.summary || "", 3], [plain(x.body), 1]]) for (const w of cut(s)) m.set(w, (m.get(w) || 0) + k); return m; });
+    const df = new Map(); for (const m of tf) for (const w of m.keys()) df.set(w, (df.get(w) || 0) + 1);
+    const vec = new Map(all.map((x, i) => {
+      const top = [...tf[i]].filter(([w]) => df.get(w) > 1).map(([w, n]) => [w, (1 + Math.log(n)) * Math.log(all.length / df.get(w))]).sort((a, b) => b[1] - a[1]).slice(0, 60);
+      const len = Math.hypot(...top.map(([, v]) => v)) || 1; return [x.slug, new Map(top.map(([w, v]) => [w, v / len]))];
+    }));
+    const score = (p, x) => { let n = 0; const mine = vec.get(p.slug); for (const [w, v] of vec.get(x.slug)) if (mine.has(w)) n += v * mine.get(w); return n + (cat(x) === cat(p) ? 0.03 : 0); };
+    const inb = new Map(all.map((x) => [x.slug, 0])), add = (k, d) => inb.has(k) && inb.set(k, inb.get(k) + d), rank = new Map(), used = new Set();
+    for (const p of all) {
+      const near = all.filter((x) => x.slug !== p.slug && SECTION(cat(x)) === SECTION(cat(p))).map((x) => [score(p, x), x]).sort((a, b) => b[0] - a[0]).slice(0, 25).map(([, x]) => x);
+      rank.set(p.slug, near); relPick.set(p.slug, near.slice(0, 3));
+      for (const x of near.slice(0, 3)) add(x.slug, 1);
+      for (const k of new Set([...p.body.matchAll(/href="(?:\/en)?\/blog\/([^"\/#]+)/g)].map((m) => m[1]))) if (k !== p.slug) add(k, 1);
+    }
+    for (const p of [...all].sort((a, b) => inb.get(a.slug) - inb.get(b.slug))) for (const src of rank.get(p.slug)) {
+      if (inb.get(p.slug) >= 3) break;
+      const pk = relPick.get(src.slug);
+      if (pk.length < 3 || pk.includes(p) || used.has(src.slug) || inb.get(pk[2].slug) < 4) continue;
+      add(pk[2].slug, -1); pk[2] = p; add(p.slug, 1); used.add(src.slug);
+    }
+  }
   const related = (p) => {
     const cat = (x) => x.category || t.blogDefaultCategory;
-    // 제목에 같은 낱말이 많을수록, 같은 분야일수록, 날짜가 가까울수록 먼저 고른다 (글마다 다른 3편이 나오게)
-    const words = (x) => new Set((x.title + " " + (x.summary || "")).replace(/[^0-9A-Za-z가-힣 ]/g, " ").split(/\s+/).filter((w) => w.length >= 2));
-    const mine = words(p);
-    const score = (x) => { let n = 0; for (const w of words(x)) if (mine.has(w)) n++; return n * 3 + (cat(x) === cat(p) ? 5 : 0) - Math.abs(Date.parse(x.date) - Date.parse(p.date)) / (864e5 * 365); };
-    const rest = all.filter((x) => x.slug !== p.slug && SECTION(cat(x)) === SECTION(cat(p))).map((x) => [score(x), x]).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
-    const pick = rest.slice(0, 3);
+    const pick = relPick.get(p.slug);
     if (!pick.length) return "";
     const same = all.filter((x) => cat(x) === cat(p)).length;
     const hub = hubOf(lang, cat(p));
