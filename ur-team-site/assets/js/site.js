@@ -28,7 +28,7 @@
   const EN = root.lang === "en";
   const L = EN ? {
     menuOpen: "Open menu", menuClose: "Close menu",
-    needName: "Please enter your company and name.", needPhone: "Please enter your phone number.", needEmail: "Please enter a valid email address.", badPhone: "Please check your phone number.",
+    needName: "Please enter your name.", needPhone: "Please enter your phone number.", needEmail: "Please enter a valid email address.", badPhone: "Please check your phone number.",
     needAgree: "Please agree to the collection and use of personal information.",
     off: "Online submissions are not open yet. Please reach us by KakaoTalk or phone.", sending: "Sending…",
     done: "Thank you. We received your request and will contact you within one business day.", fail: "Sending failed. Please try again, or reach us by KakaoTalk or phone.", submit: "Send",
