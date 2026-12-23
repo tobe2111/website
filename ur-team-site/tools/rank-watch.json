@@ -136,7 +136,7 @@
   },
   {
    "kw": "3d프린터 퍼티",
-   "url": "/3d-printing/finishing/",
+   "url": "/blog/2026-12-23-3d-print-putty-types/",
    "vol": 110
   },
   {
@@ -303,6 +303,31 @@
    "kw": "지그 제작",
    "url": "/blog/2026-01-28-3d-printed-jigs-and-fixtures/",
    "vol": 170
+  },
+  {
+   "kw": "피규어 도색",
+   "url": "/blog/2026-12-23-figure-painting-guide/",
+   "vol": 590
+  },
+  {
+   "kw": "피규어 도색 의뢰",
+   "url": "/blog/2026-12-23-figure-painting-guide/",
+   "vol": 320
+  },
+  {
+   "kw": "아세톤 훈증",
+   "url": "/blog/2026-12-23-abs-acetone-vapor-smoothing/",
+   "vol": 170
+  },
+  {
+   "kw": "abs 훈증",
+   "url": "/blog/2026-12-23-abs-acetone-vapor-smoothing/",
+   "vol": 170
+  },
+  {
+   "kw": "폴리 퍼티",
+   "url": "/blog/2026-12-23-3d-print-putty-types/",
+   "vol": 210
   }
  ],
  "history": {
