@@ -282,3 +282,21 @@ test("멈춤 감지: 할 일이 없는 게 정상인 날은 멈춤으로 세지 
   assert.ok(!r.stuck);
   assert.ok(!(await A.stuckTasks(env.DB, "2026-12-04")).some((x) => x.customerId === "7992"));
 });
+
+test("반응형 광고: 새로 넣은 제목이 모두 반려됐을 때만 시험 실패로 봄 · 등록한 것의 검수 상태는 이름 없이 개수만", async () => {
+  const h = (text, inspectStatus) => ({ linkType: "HEADLINE", assetData: { text }, inspectStatus });
+  const ad = { inspectStatus: "APPROVED", assets: [h("예전", "APPROVED"), h("새것", "REJECTED"), h("다른 새것", "APPROVED")] };
+  assert.equal(A.newTextsRejected(ad, ["새것"]), true);
+  assert.equal(A.newTextsRejected(ad, ["새것", "다른 새것"]), false);     // 하나라도 살아 있으면 시험은 계속
+  assert.equal(A.newTextsRejected(ad, ["모르는 제목"]), false);
+  assert.equal(A.newTextsRejected(ad, undefined), false);                  // 기록이 없는 예전 등록
+  await A.syncClients(env.DB, [{ id: "7993", name: "st" }]);
+  const ins = (op, level, objId, afterValue) => D.run(env.DB, `INSERT INTO ads_actions (customer_id, platform, item_id, item_name, action, op, done_at, by_who, applied, undone_at, apply_json) VALUES ('7993','naver',?,?,'x',?,?,'auto',1,'',?)`,
+    objId, afterValue, op, new Date().toISOString(), JSON.stringify({ level, objId, afterValue }));
+  await ins("add_ad", "ad", "nad-9", "새것"); await ins("add_keyword", "keyword", "nkw-9", "비밀키워드");
+  const methods = [];
+  const fetchImpl = async (u, i) => { methods.push(i.method); return { ok: true, status: 200, json: async () => (String(u).includes("nad-9") ? { status: "ELIGIBLE", ...ad } : { status: "PAUSED", inspectStatus: "UNDER_REVIEW", statusReason: "KEYWORD_UNDER_REVIEW" }) }; };
+  const st = await A.addedStatus(envKeys, env.DB, await A.getClient(env.DB, "7993"), { fetchImpl });
+  assert.deepEqual(st, { add_keyword: { "PAUSED/UNDER_REVIEW/KEYWORD_UNDER_REVIEW": 1 }, add_ad: { "ELIGIBLE/APPROVED": 1 }, "새 제목": { REJECTED: 1 } });
+  assert.ok(methods.every((m) => m === "GET")); assert.doesNotMatch(JSON.stringify(st), /비밀키워드/);
+});
