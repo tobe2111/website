@@ -363,7 +363,7 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
 <nav class="crumb axw" aria-label="현재 위치"><a href="/shop/adeuk/">아득</a> <span>/</span> ${esc(p.name)}</nav>
 <section class="axpd axw"><div class="axpd__l"><div class="axpd__gal gal" data-gal><figure class="gal__main"><img${tall(main)} src="${main.f}-1600.webp" alt="${esc(p.name)} 화석 피규어 조립 키트, ${esc(main.cap || "전체 모습")}" width="${main.w}" height="${main.h}" fetchpriority="high"${cbase(main)}><figcaption>${esc(main.cap)}</figcaption><span class="gal__cnote" data-cnote hidden>색상 미리보기 이미지</span></figure>
 ${swatches}<div class="gal__thumbs">${gal.map((x, i) => `<button type="button"${x.sz ? ` data-szbox="${x.sz}"${p.big ? "" : " hidden"}` : ""} data-src="${x.f}-1600.webp" data-cap="${esc(x.cap)}"${x.alt ? ` data-alt="${esc(x.alt)}"` : ""}${x.h > x.w ? " data-tall" : ""}${cbase(x)} aria-label="${esc(x.alt || x.cap || "사진 " + (i + 1))}"${i ? "" : ' aria-current="true"'}><img${tall(x)} src="${x.f}-640.webp" alt="" width="120" height="${Math.round((x.h * 120) / x.w)}" loading="lazy"></button>`).join("")}</div><p class="gal__cg">${CG_NOTE}</p></div>
-<div class="axbox"><h2>상자 안에 든 것</h2><ul>${box.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>뼈는 레진으로, 받침판은 검정 PLA 로 만들어요.</p></div></div>
+<div class="axbox"><h2>상자 안에 든 것</h2><ul>${box.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>뼈는 레진으로, 받침판은 검정 PLA로 만들어요.</p></div></div>
 <div class="axpd__buy" id="buy"><p class="axpd__no">아득 표본 ${esc(p.code)}${p.big && !pair ? ", 140% 큰 판" : ""}</p><h1>${esc(p.name)}</h1>${p.sci ? `<p class="axpd__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
 <p class="axpd__desc">${esc(R ? R.intro : p.desc)}</p>${R && R.kind ? `<p class="axpd__kind">${esc(R.kind)}</p>` : ""}
 ${buyArea}
@@ -611,7 +611,7 @@ ${pick ? `<label class="fld"><span data-nen="Interested in">관심 상품</span>
       "우체국 택배로 보내요. 보내는 날 송장 번호를 문자로 알려 드려요.",
       "<span data-cs-ship>배송비는 무료예요.</span> 제주와 도서산간은 추가 배송비 5,000원이 있어요."], true)}
 ${APOL_B.map(([h, x]) => `<details class="cs__b"><summary>${h}</summary>${x}</details>`).join("\n")}
-<p class="cs__more"><a href="/shop/guide/">배송, 교환, 환불 안내 전체 보기</a></p></div></section>`;
+<p class="cs__more"><a href="/shop/guide/">배송, 교환, 환불 안내 전체 보기</a></p><p class="cs__made">만든 나라: 뼈 부품 중국, 받침판과 포장 한국</p></div></section>`;
   }
   function shipNote(brand) {
     return `<section class="wrap ship"><h2>배송 · 교환 안내</h2><ul><li>결제를 마치면 주문 번호와 함께 안내 문자를 보내 드려요. 발송 예정일은 위 구매 상자에 적혀 있어요.</li>
