@@ -24,6 +24,10 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: calc(var(--hd) + 16px); }
+/* 프리텐다드가 오기 전에 잠깐 보이는 기기 글꼴(Noto)을 같은 폭으로 줄여, 글꼴이 바뀔 때 줄 수가 달라져 화면이 밀리지 않게 한다.
+   95% 는 사이트 글 2만 6천 자의 실제 폭을 재서 구한 값(보통 95.2, 굵게 94.3). 이 글꼴이 없는 기기는 다음 글꼴로 넘어간다 */
+@font-face { font-family: "Pretendard Fallback"; font-weight: 100 500; src: local("Noto Sans KR"), local("Noto Sans KR Regular"), local("NotoSansKR-Regular"), local("Noto Sans CJK KR"), local("Noto Sans CJK KR Regular"), local("NotoSansCJKkr-Regular"); size-adjust: 95.2%; ascent-override: 100%; descent-override: 25.3%; line-gap-override: 0%; }
+@font-face { font-family: "Pretendard Fallback"; font-weight: 501 900; src: local("Noto Sans KR Bold"), local("NotoSansKR-Bold"), local("Noto Sans CJK KR Bold"), local("NotoSansCJKkr-Bold"); size-adjust: 94.3%; ascent-override: 101%; descent-override: 25.6%; line-gap-override: 0%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
   font-family: "Pretendard Variable", Pretendard, "Pretendard Fallback", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
@@ -2352,6 +2356,9 @@ a.prod:hover b { color: var(--accent); }
 .tl__res-b { display: flex; flex-wrap: wrap; gap: 8px; }
 .tl__res-s { margin: 0; font-size: 13px; color: var(--muted); }
 .tl__gen [hidden] { display: none; }
+/* 끼움 공차 결과가 채워지기 전에도 같은 높이를 비워 두어 아래 화면이 밀리지 않게 한다 */
+.tl__fit:empty { min-height: 229px; }
+@media (max-width: 760px) { .tl__fit:empty { min-height: 252px; } }
 .tl__fit { min-width: 0; }
 .tl__fit .tl__info { margin-top: 0; background: #fff; padding: 0 12px; }
 .tl__fit .tl__small { margin: 8px 0 0; }
