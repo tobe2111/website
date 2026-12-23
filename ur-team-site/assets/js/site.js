@@ -367,8 +367,8 @@
         fd.append("page", location.pathname); fd.append("lang", EN ? "en" : "ko");
         { const src = utSrc(); for (const k of ["referrer", "utm_source", "utm_medium", "utm_campaign"]) if (src[k] && !fd.get(k)) fd.append(k, src[k]); }
         try { const ab = localStorage.getItem("ut-qab"); if (ab === "open" || ab === "gate") fd.append("ab", ab); } catch (e5) {} // 3D 견적 A/B 시험: 어느 쪽 손님의 문의인지
-        return fetch("/api/lead", { method: "POST", body: fd, keepalive: !picked }).then((r) => r.json()).then((j) => { if (j && /^\d{4}-\d{4}$/.test(j.no || "")) { leadNo = j.no; showNo(); } }).catch(() => {});
-      } catch (e3) { return Promise.resolve(); } };
+        return fetch("/api/lead", { method: "POST", body: fd, keepalive: !picked }).then((r) => r.json()).then((j) => { if (j && /^\d{4}-\d{4}$/.test(j.no || "")) { leadNo = j.no; showNo(); return true; } return false; }).catch(() => false);
+      } catch (e3) { return Promise.resolve(false); } };
       if (f.getAttribute("action") === "#") {
         e.preventDefault();
         say(L.off, false);
@@ -399,7 +399,7 @@
           return;
         }
         e.preventDefault();
-        toInbox();
+        const inbox = toInbox();
         const utm = ["utm_source", "utm_medium", "utm_campaign"].map(v).filter(Boolean).join(" / ");
         // 메일은 대표님이 읽기 쉽게: 한국어 항목 이름, 빈 칸은 빼고, 중요한 것부터
         const KO = { "Service needed": "필요한 일", "Item": "만들 물건", "Quantity": "수량", "Size": "크기", "Needed by": "필요한 날짜", "File link": "파일 링크", "Areas of interest": "관심 분야", "Inquiry": "문의 내용", "Company URL": "회사 URL", "Marketing services": "마케팅 상품",
@@ -422,6 +422,8 @@
         if (v("email")) data._replyto = v("email");
         fetch(f.action, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data) })
           .then((r) => r.json().catch(() => ({})).then((j) => { if (!r.ok || String(j.success) !== "true") throw new Error(j.message || r.status); }))
+          // 메일 서비스가 막혀도(광고 차단기 등) 문의함에 들어갔으면 접수된 것이다. 둘 다 안 됐을 때만 실패로 알린다
+          .catch((er) => inbox.then((ok) => { if (!ok) throw er; }))
           .then(() => { f.reset(); say(L.done, true); })
           .catch(() => say(L.fail, false))
           .finally(() => { if (btn) { btn.disabled = false; btn.textContent = label || L.submit; } });
