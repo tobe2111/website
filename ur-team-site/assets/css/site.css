@@ -37,6 +37,9 @@ body {
 img, video, svg, iframe { display: block; max-width: 100%; }
 img { height: auto; }
 a { color: inherit; text-decoration: none; }
+/* 본문 문장 속 링크는 글씨와 구분되게 밑줄 (2026-12-24: 100쪽 넘게 일반 글씨처럼 보이던 것). :where 라서 따로 정한 모양이 있으면 그쪽이 이긴다 */
+:where(main) :where(p, dd) > a:where(:not([class])) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+:where(main) :where(p, dd) > a:where(:not([class])):hover { text-decoration-thickness: 2px; }
 h1, h2, h3, h4, p, figure, ul, dl, dd { margin: 0; }
 button { font: inherit; color: inherit; }
 strong { font-weight: 600; color: inherit; }
@@ -2162,6 +2165,7 @@ a.prod:hover b { color: var(--accent); }
 .p3-cmp thead th { font-size: 16px; font-weight: 600; border-bottom: 1px solid var(--ink); border-top: 3px solid transparent; }
 .p3-cmp thead td { border-bottom: 1px solid var(--ink); }
 .p3-cmp tbody th { width: 9em; font-weight: 500; color: var(--muted); padding-left: 0; }
+.p3-cmp thead th:first-child { padding-left: 0; }
 .p3-cmp[data-on="fdm"] tr > :nth-child(2), .p3-cmp[data-on="sla"] tr > :nth-child(3) { background: #f2f5ff; }
 .p3-cmp[data-on="fdm"] thead th:nth-child(2), .p3-cmp[data-on="sla"] thead th:nth-child(3) { border-top-color: var(--accent); color: var(--accent); }
 .p3-sl__slice { position: absolute; right: 12px; top: 12px; margin: 0; width: 148px; background: #12161b; border: 1px solid #343b45; pointer-events: none; }
