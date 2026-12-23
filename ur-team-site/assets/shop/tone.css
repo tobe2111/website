@@ -212,3 +212,8 @@
 .ax .oxpd .gal__main::after, .oxlight figure::after { aspect-ratio: 144 / 96; width: clamp(48px, 14%, 80px); background-image: url("brand/ondeung-ivory.png"); }
 .osh-hero .axd__lg img { width: 44px; } @media (min-width: 761px) { .osh-hero .axd__lg { padding: 26px clamp(20px, 4vw, 56px); } .osh-hero .axd__lg img { width: 78px; } }
 @media (min-width: 761px) and (max-width: 1000px) { .ax .osh-hero__t > p:not([class]) { max-width: 265px; } }
+/* 쇼핑몰 맨 앞 화면 넘기는 사진 위 로고 */
+.ax .hslide { position: relative; }
+.hslide__lg { position: absolute; z-index: 1; top: 14px; right: 20px; width: 54px; aspect-ratio: 169 / 96; background: url("brand/adeuk-ivory.png") 0 0 / contain no-repeat; opacity: .62; pointer-events: none; }
+.hslide__lg--o { width: 44px; aspect-ratio: 144 / 96; background-image: url("brand/ondeung-ivory.png"); }
+@media (min-width: 761px) { .hslide__lg { top: 28px; right: auto; left: max(clamp(20px, 4vw, 56px), calc((100% - var(--w)) / 2 + 56px)); width: 104px; } .hslide__lg--o { width: 78px; } }
