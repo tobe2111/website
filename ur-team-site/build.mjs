@@ -677,6 +677,8 @@ const P3_HINT_EN = (pre) => { const m = pre.match(/\(([^)]*)\)/), ks = m ? m[1].
   return ks.length > 1 ? `Helpful to include: ${ks.join(", ")}` : "e.g. what it is for, rough size, quantity and the date you need it"; };
 const p3PageAskEn = (html, name) => {
   const re = /<div class="sp-cta" data-reveal>\s*<div><h2 class="h3">([\s\S]*?)<\/h2><p>([\s\S]*?)<\/p><\/div>\s*<div class="btns"><a class="btn btn--blue btn--lg" href="\/en\/3d-printing\/#quote" data-prefill="([^"]*)">[\s\S]*?<\/div>\s*<\/div>/;
+  // 영어 가격 페이지: 파일이 없는 손님을 위한 칸을 끝에 둔다 (한국어 가격 화면과 같게)
+  if (!re.test(html) && /data-compare id="compare"/.test(html)) return html + `\n<section class="sec sec--light"><div class="wrap">` + p3AskEn({ id: "inq", title: "No 3D file yet?", text: "Tell us what you want made and roughly how big it is. We tell you for free whether it can be made and what it costs.", hint: P3_HINT_EN(""), from: esc(name) }) + `</div></section>`;
   if (!re.test(html)) return html;
   return html.replace(re, (_, title, text, pre) => p3AskEn({ id: "inq", title, text, hint: P3_HINT_EN(pre), from: esc(name) }))
     .replaceAll('href="/en/3d-printing/#quote" data-prefill=', 'href="#inq" data-prefill=');
@@ -734,7 +736,7 @@ function renderRaw(raw, file, route, lang, post, hub) {
   const inq = body.includes('id="inq"');
   if (sec && !post) body += sec === "mk"
     ? `\n<nav class="rf-mbar" aria-label="빠른 상담"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}">네이버 광고 무료 점검</a><a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`
-    : `\n<nav class="rf-mbar" aria-label="빠른 견적"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 견적</a>${inq || body.includes('id="quote"') ? `<a class="btn btn--ghost" href="#${inq ? "inq" : "quote"}">문의하기</a>` : ""}<a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`;
+    : `\n<nav class="rf-mbar" aria-label="빠른 견적"><a class="btn btn--blue" href="/3d-printing/#compare">파일 올리고 견적</a>${inq || body.includes('id="quote"') ? `<a class="btn btn--ghost" href="#${inq ? "inq" : "quote"}">문의하기</a>` : ""}<a class="btn btn--kakao" href="${esc(site.kakao)}" target="_blank" rel="noopener">카톡 상담</a></nav>`;
   // 마케팅 상품 탭: 지금 보고 있는 상품에 표시
   if (meta.tab) body = body.replace(`data-tab="${meta.tab}"`, `data-tab="${meta.tab}" aria-current="page"`);
   const { path, url, out } = route;
@@ -1158,7 +1160,7 @@ function renderPosts(lang) {
     const g = SECTION(p.category);
     if (g === "p3") return `<aside class="rf-next rf-next--p3" aria-label="3D프린팅 견적 안내"><p class="rf-next__k">3D프린팅 견적</p><b>파일 올리면 즉시 견적</b>` +
       `<p>모델 파일을 올리면 재료별 무게와 예상 금액이 바로 나옵니다. 견적은 크기 · 소재 · 수량에 따라 정해지고, 1개부터 맡습니다.</p>` +
-      `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-tools/print-weight/">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/price/">3D프린팅 가격 · 비용</a></p></aside>`;
+      `<p class="rf-next__btns"><a class="btn btn--blue" href="/3d-printing/#compare">파일 올리고 예상 금액 보기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/3d-printing/price/">3D프린팅 가격 · 비용</a></p></aside>`;
     if (g === "mk" && p.category !== "병원 마케팅") return `<aside class="rf-next rf-next--mk" aria-label="네이버 광고 무료 점검 안내"><p class="rf-next__k">네이버 광고 AI 자동화</p><b>내 네이버 광고 무료 점검 받기</b>` +
       `<p>검색광고 대행비는 0원이고, 네이버에 내는 광고비만 쓰시면 됩니다. AI 마케터가 매일 아침 키워드마다 실제로 남는 돈을 보고 입찰가를 고칩니다.</p>` +
       `<p class="rf-next__btns"><a class="btn btn--blue" href="/contact/?topic=${encodeURIComponent("네이버 광고 무료 점검")}&amp;from=${encodeURIComponent(p.title)}">무료 점검 받기 <span class="arr">→</span></a><a class="btn btn--ghost" href="/marketing/naver-marketing/#payback">대행비 0원</a><a class="btn btn--ghost" href="/marketing/ai-marketing/">AI 마케팅 알아보기</a></p></aside>`;
