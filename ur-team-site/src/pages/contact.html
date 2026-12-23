@@ -20,15 +20,13 @@
       </div>
     </aside>
 
-    <form class="form" id="form" method="post" action="{{formAction}}" data-lead data-reveal="right" novalidate>
+    <form class="qform" id="form" method="post" action="{{formAction}}" data-lead novalidate>
       <h2 class="h3">온라인 상담 신청</h2>
       {{formOff}}
-      <p class="msg" data-msg role="status" aria-live="polite"></p>
       <input type="hidden" name="return" value="/contact/">
       <input type="hidden" name="message" value="">
       <input type="hidden" name="utm_source"><input type="hidden" name="utm_medium"><input type="hidden" name="utm_campaign"><input type="hidden" name="referrer"><input type="hidden" data-msg-part="읽고 온 글" data-from>
 
-      <p class="fstep"><i>1</i>무엇을 상담받고 싶으세요?</p>
       <fieldset class="chips">
         <legend>관심 분야 <small>여러 개 골라도 됩니다</small></legend>
         <label><input type="checkbox" value="네이버 광고 무료 점검" data-msg-part="관심 분야"><span>네이버 광고 무료 점검</span></label>
@@ -39,25 +37,21 @@
         <label><input type="checkbox" value="해외 수출" data-msg-part="관심 분야"><span>해외 수출</span></label>
         <label><input type="checkbox" value="3D프린팅 제작" data-msg-part="관심 분야"><span>3D프린팅 제작</span></label>
       </fieldset>
-
-      <p class="fstep"><i>2</i>연락받으실 곳</p>
-      <div class="f2">
-        <label><span>업체명 · 담당자 <b aria-hidden="true">*</b></span><input name="name" required maxlength="60" autocomplete="organization" placeholder="예: 유어팀 / 홍길동"></label>
-        <label><span>연락처 <b aria-hidden="true">*</b></span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+      <label><span>문의 내용</span><textarea rows="2" maxlength="800" data-msg-part="문의 내용" placeholder="예: 병원 신규 환자를 늘리고 싶어요"></textarea></label>
+      <div class="qform__row">
+        <label><span>업체명 · 담당자</span><input name="name" required maxlength="60" autocomplete="organization" placeholder="유어팀 / 홍길동"></label>
+        <label><span>연락처</span><input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
       </div>
-      <label><span>이메일 <b aria-hidden="true">*</b></span><input name="email" type="email" required maxlength="120" autocomplete="email" placeholder="name@company.com"></label>
-
-      <p class="fstep"><i>3</i>궁금한 점을 짧게 적어 주세요</p>
-      <label>문의 내용<textarea rows="3" maxlength="800" data-msg-part="문의 내용"></textarea></label>
+      <label><span>이메일</span><input name="email" type="email" required maxlength="120" inputmode="email" autocomplete="email" placeholder="name@company.com"></label>
 
       <details class="fmore">
-        <summary><b>더 자세히 알려 주기</b><small>선택 · 적어 주시면 첫 상담이 훨씬 구체적입니다</small></summary>
+        <summary>더 자세히 적기 <small>선택</small></summary>
         <div class="fmore__body">
-      <div class="f2">
-        <label>월 광고 예산<input name="budget" maxlength="40" placeholder="예: 300만 원"></label>
-        <label>회사 URL<input type="url" maxlength="200" data-msg-part="회사 URL" placeholder="https://"></label>
+      <div class="qform__row">
+        <label><span>월 광고 예산</span><input name="budget" maxlength="40" placeholder="예: 300만 원"></label>
+        <label><span>회사 URL</span><input type="url" maxlength="200" data-msg-part="회사 URL" placeholder="https://"></label>
       </div>
-      <label>상담 신청 경로<input name="funnel" maxlength="40" placeholder="예: 네이버 검색, 지인 소개"></label>
+      <label><span>상담 신청 경로</span><input name="funnel" maxlength="40" placeholder="예: 네이버 검색, 지인 소개"></label>
 
       <fieldset class="chips" data-for="mk">
         <legend>관심 마케팅 상품 <small>(마케팅 상담 시)</small></legend>
@@ -88,14 +82,14 @@
         <label><input type="checkbox" value="해외 수출" data-msg-part="희망 채널"><span>해외 수출</span></label>
       </fieldset>
 
-      <label>업체 문제점<textarea rows="3" maxlength="600" data-msg-part="업체 문제점" placeholder="지금 가장 답답한 점을 적어 주세요."></textarea></label>
-      <label>업체 차별점(강점)<textarea rows="3" maxlength="600" data-msg-part="업체 차별점" placeholder="우리 제품 · 서비스만의 강점을 적어 주세요."></textarea></label>
+      <label><span>업체 문제점</span><textarea rows="3" maxlength="600" data-msg-part="업체 문제점" placeholder="지금 가장 답답한 점을 적어 주세요."></textarea></label>
+      <label><span>업체 차별점(강점)</span><textarea rows="3" maxlength="600" data-msg-part="업체 차별점" placeholder="우리 제품 · 서비스만의 강점을 적어 주세요."></textarea></label>
         </div>
       </details>
 
       <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label class="agree"><input type="checkbox" name="agree" value="1" required>
-        <span>개인정보 수집 · 이용에 동의합니다. <b aria-hidden="true">*</b>
+        <span>개인정보 수집 · 이용에 동의합니다.
           <details><summary>내용 보기</summary>
             <p><strong>수집 항목</strong> 업체명 · 담당자, 연락처, 이메일, 상담 내용(예산, 회사 URL, 신청 경로 등 적어 주신 것)</p>
             <p><strong>이용 목적</strong> 상담 신청 확인과 회신</p>
@@ -106,6 +100,7 @@
         </span>
       </label>
       {{turnstile}}
+      <p class="msg" data-msg role="status" aria-live="polite"></p>
       <button class="btn btn--blue btn--lg btn--block" type="submit">상담 신청하기 <span class="arr">→</span></button>
     </form>
   </div>

@@ -1654,6 +1654,7 @@
     d.querySelectorAll("dialog[open]").forEach((x) => { try { x.close(); } catch (e) {} });
     const it = f.querySelector(`[data-msg-part="${EN ? "Item" : "만들 물건"}"]`); if (it && item) it.value = item;
     const sz = f.querySelector(`[data-msg-part="${EN ? "Size" : "크기"}"]`); if (sz && info && !sz.value) sz.value = info.size.map((v) => Math.round(v)).join(" × ") + " mm";
+    const more = f.querySelector(".fmore"); if (more && sz && sz.value) more.open = true;
     const fi = f.querySelector('input[type="file"][name="attachment"]');
     if (fi && h && h.blob && !h.big && window.DataTransfer) try {
       const dt = new DataTransfer(); dt.items.add(new File([h.blob], h.name, { type: "model/3mf" })); fi.files = dt.files;

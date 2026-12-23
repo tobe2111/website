@@ -304,6 +304,9 @@
       // 어느 무료 도구에서 왔는지 — 메일에 '유입 도구'로 실린다
       if (pre && pre.src && f.querySelector('input[type="file"]')) { const h = d.createElement("input"); h.type = "hidden"; h.dataset.msgPart = EN ? "From tool" : "유입 도구"; h.value = `${pre.src} (${pre.srcPath})`; f.appendChild(h); f.dataset.fromTool = pre.srcPath; }
     } catch (e) {}
+    // 접어 둔 '더 적기' 안에 미리 채워진 값이 있으면 펼쳐서 보여 준다
+    const more = f.querySelector(".fmore");
+    if (more && [...more.querySelectorAll('input:not([type="checkbox"]), textarea')].some((el) => el.value)) more.open = true;
     // 무료 도구에서 보던 모델(3MF)을 첨부 칸에 자동으로 넣는다
     const fileIn = f.querySelector('input[type="file"]');
     if (fileIn && window.indexedDB && window.DataTransfer) try {
@@ -314,7 +317,7 @@
         g.onsuccess = () => {
           const h = g.result; if (!h || Date.now() - h.at > 3 * 3600e3) return;
           const note = d.createElement("p"); note.className = "p3-attached";
-          if (h.big || !h.blob) { note.textContent = EN ? `Your model (${h.name}, ${(h.size / 1048576).toFixed(1)} MB) is too large to attach here. Please send it by KakaoTalk or paste a share link below.` : `보시던 모델(${h.name}, ${(h.size / 1048576).toFixed(1)} MB)은 5MB 가 넘어 자동으로 붙이지 못했습니다. 카카오톡으로 보내 주시거나 아래에 공유 링크를 붙여 주세요.`; }
+          if (h.big || !h.blob) { if (more) more.open = true; note.textContent = EN ? `Your model (${h.name}, ${(h.size / 1048576).toFixed(1)} MB) is too large to attach here. Please send it by KakaoTalk or paste a share link below.` : `보시던 모델(${h.name}, ${(h.size / 1048576).toFixed(1)} MB)은 5MB 가 넘어 자동으로 붙이지 못했습니다. 카카오톡으로 보내 주시거나 아래에 공유 링크를 붙여 주세요.`; }
           else {
             const dt = new DataTransfer(); dt.items.add(new File([h.blob], h.name, { type: "model/3mf" })); fileIn.files = dt.files;
             note.textContent = EN ? `Attached the model you were viewing: ${h.name} (${(h.size / 1048576).toFixed(2)} MB). ` : `보시던 모델을 첨부했습니다: ${h.name} (${(h.size / 1048576).toFixed(2)} MB) `;
@@ -332,7 +335,7 @@
     if (f.classList.contains("qform")) f.addEventListener("input", () => { if (out && out.classList.contains("err")) { out.textContent = ""; out.className = "msg"; } }); // 고치기 시작하면 오류 문구를 지운다
     if (up && fileIn) { const say0 = up.textContent; fileIn.addEventListener("change", () => {
       const x = fileIn.files[0], old = up.parentNode.querySelector("img"); if (old) { URL.revokeObjectURL(old.src); old.remove(); }
-      up.textContent = x ? `${x.name} (바꾸려면 누르세요)` : say0;
+      up.textContent = x ? `${x.name} (${EN ? "tap to change" : "바꾸려면 누르세요"})` : say0;
       f.querySelector(".p3-attached")?.remove();
       if (x && /^image\//.test(x.type)) { const im = new Image(); im.alt = ""; im.src = URL.createObjectURL(x); up.before(im); }
     }); }
