@@ -4674,6 +4674,10 @@ div.case-card:hover { transform: none; border-top-color: var(--ink); }
 .p3-cart .btn{min-height:44px}
 .p3-cart__x{min-height:44px;padding:0 10px;border:0;background:none;color:#cfd5dd;text-decoration:underline;cursor:pointer;font:inherit}
 .p3-cart__list{margin:0 0 8px;padding-left:18px;font-size:14px;color:#4a515b}
+.p3-mode[hidden],.cmp-payf label[hidden]{display:none}
+.cmp-payf textarea{width:100%;min-height:76px;padding:8px 10px;border:1px solid #c9ced6;border-radius:4px;font:inherit;line-height:1.5;resize:vertical;box-sizing:border-box}
+.tl__qadv{margin:14px 0 0;font-size:14px;color:var(--muted)}
+.tl__qadv button{padding:6px 0;border:0;background:none;font:inherit;font-weight:600;color:var(--accent);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .p3-mode{border:0;margin:0;padding:0;display:grid;gap:6px}
 .p3-mode label{display:flex!important;gap:8px;align-items:center;font-size:14px}
 .p3-mode input{width:auto;min-height:0}

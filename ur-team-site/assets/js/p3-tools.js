@@ -1562,7 +1562,7 @@
     const go = (f) => { rescale(scaleNow * f); fillQuote(); quickInfo(); };
     for (const f of [0.1, 1 / 25.4]) if (mx * f >= 5) { const b = d.createElement("button"); b.type = "button"; b.className = "btn btn--ghost"; b.textContent = EN ? `×${fmt(f, 3)} · ${fmt(mx * f, 0)} mm` : `${f === 0.1 ? "1/10 로" : "inch 였어요 (1/25.4)"} · ${fmt(mx * f, 0)} mm`; b.addEventListener("click", () => go(f)); row.appendChild(b); }
     const lab = d.createElement("label"); lab.className = "tl__big-in"; lab.textContent = EN ? "Longest side (mm)" : "가장 긴 변을 직접 (mm)";
-    const inp = d.createElement("input"); inp.type = "number"; inp.min = "5"; inp.step = "1"; inp.inputMode = "decimal"; inp.placeholder = "예) 180";
+    const inp = d.createElement("input"); inp.type = "number"; inp.min = "5"; inp.step = "1"; inp.inputMode = "decimal"; inp.placeholder = EN ? "e.g. 180" : "예) 180";
     const ok = d.createElement("button"); ok.type = "button"; ok.className = "btn btn--blue"; ok.textContent = EN ? "Re-quote" : "이 크기로 다시 견적";
     ok.addEventListener("click", () => { const v = +inp.value; if (v >= 5 && mx > 0) go(v / mx); else inp.focus(); });
     lab.appendChild(inp); row.append(lab, ok); box.appendChild(row);
@@ -1662,7 +1662,8 @@
       const note = d.createElement("p"); note.className = "p3-attached"; note.textContent = EN ? `Attached the model you were viewing: ${h.name}` : `보시던 모델을 첨부했습니다: ${h.name}`; (fi.closest("label") || fi).after(note);
     } catch (e) {}
     const tgt = d.getElementById("quote") || f; tgt.scrollIntoView({ behavior: "smooth", block: "start" });
-    const nm = f.querySelector('[name="name"]'); if (nm) setTimeout(() => nm.focus({ preventScroll: true }), 500);
+    const nm = item && /: $/.test(item) && it ? it : f.querySelector('[name="name"]'); // 소재 추천 요청이면 '쓰는 곳:' 바로 뒤에서 이어 적게
+    if (nm) setTimeout(() => { nm.focus({ preventScroll: true }); if (nm === it) it.setSelectionRange(it.value.length, it.value.length); }, 500);
     return true;
   }
   d.addEventListener("click", (e) => {
@@ -1845,8 +1846,9 @@
     if (qdlg) return qdlg;
     qdlg = d.createElement("dialog"); qdlg.className = "tl__pop tl__pop--wide";
     qdlg.innerHTML = `<button type="button" class="tl__pop-x" aria-label="${EN ? "Close" : "닫기"}">×</button><p class="tl__pop-k">${QL.k}</p><h2>${QL.h}</h2>
-      <div class="tl__qmodel"><div class="tl__qview"><span class="tl__qhint" aria-hidden="true">${EN ? "Drag to rotate" : "끌어서 돌려 보기"}</span></div><div class="tl__qside"><dl class="tl__qinfo"></dl><label class="tl__qqty">${QL.qty}<input type="number" min="1" max="1000" value="1" inputmode="numeric"></label></div></div><div class="tl__pop-basis"></div><div class="tl__pop-body"></div><p class="tl__small">${QL.note}</p>`;
+      <div class="tl__qmodel"><div class="tl__qview"><span class="tl__qhint" aria-hidden="true">${EN ? "Drag to rotate" : "끌어서 돌려 보기"}</span></div><div class="tl__qside"><dl class="tl__qinfo"></dl><label class="tl__qqty">${QL.qty}<input type="number" min="1" max="1000" value="1" inputmode="numeric"></label></div></div><div class="tl__pop-basis"></div><p class="tl__qadv">${EN ? "Not sure which material?" : "소재를 모르겠다면"} <button type="button">${EN ? "Get a recommendation" : "용도 알려 주고 추천받기"}</button></p><div class="tl__pop-body"></div><p class="tl__small">${QL.note}</p>`;
     qdlg.querySelector(".tl__pop-x").addEventListener("click", () => qdlg.close());
+    qdlg.querySelector(".tl__qadv button").addEventListener("click", (e) => { e.target.disabled = true; if (!EN && !OWNER) try { sessionStorage.setItem("ut-ab-adv", AB); } catch (er) {} choose({ adv: 1 }); setTimeout(() => { e.target.disabled = false; }, 6000); });
     qdlg.addEventListener("close", viewHome); // 견적 창을 닫으면 3D 화면을 원래 자리로 돌려놓는다
     qdlg.addEventListener("click", (e) => { if (e.target === qdlg) qdlg.close(); });
     let t = 0; qdlg.querySelector("input").addEventListener("input", () => { clearTimeout(t); t = setTimeout(fillQuote, 500); });
@@ -1882,6 +1884,7 @@
   async function fillQuote() {
     qwaitAt = Date.now();
     const run = ++qrun, body = qdlg.querySelector(".tl__pop-body"), qty = Math.max(1, Math.min(1000, Math.round(+qdlg.querySelector("input").value || 1)));
+    qdlg.querySelector(".tl__qadv").hidden = !qOpen(); // A/B 'gate' 화면에는 연락처 칸이 이미 있으니 보이지 않는다
     const bs = qdlg.querySelector(".tl__pop-basis"); bs.textContent = ""; bs.appendChild(basisBox(qty, true));
     let rows = ownRows(qty); body.textContent = ""; body.appendChild(qtable(QS.jlc ? rows : rows.concat(specialRows()), QS.jlc));
     if (QS.jlc) qdlg.querySelector(".tl__pop-body").closest("dialog").classList.add("is-wait");
@@ -2052,14 +2055,16 @@
       pdlg.innerHTML = `<button type="button" class="tl__pop-x" aria-label="닫기">×</button><p class="tl__pop-k" data-pk>바로 결제</p><h2 data-pt></h2><ul class="p3-cart__list" data-pl></ul>
         <form class="cmp-payf"><fieldset class="p3-mode"><legend class="tl__small">어떻게 할까요?</legend><label><input type="radio" name="mode" value="pay" checked> 지금 카드 결제</label><label><input type="radio" name="mode" value="quote"> 견적서 받고 문의하기 (결제는 나중에 · 회사 결재용)</label></fieldset>
         <label>이름<input name="name" required maxlength="40" autocomplete="name"></label><label>휴대폰<input name="phone" required inputmode="tel" maxlength="30" autocomplete="tel"></label>
+        <label>이메일<input name="email" type="email" required maxlength="80" autocomplete="email"></label>
         <label data-co hidden>궁금한 점 · 바꾸고 싶은 점 (선택)<textarea name="msg" maxlength="1000" rows="3" placeholder="예) 구멍을 조금 키우고 싶어요 / 20개면 얼마인가요?"></textarea></label>
         <label data-co hidden>회사 · 기관 이름 (선택, 견적서에 적힘)<input name="company" maxlength="60" autocomplete="organization"></label>
-        <label>이메일<input name="email" type="email" required maxlength="80" autocomplete="email"></label><input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+        <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
         <label class="cmp-agree"><input type="checkbox" name="agree" value="1" required> <span data-ag></span></label>
-        <p class="tl__small">모델을 고치거나 수량 · 소재를 바꿀 수도 있다면 <b>견적서 받고 문의하기</b>를 고르세요. 견적서 화면에서 질문 · 고친 파일을 보낼 수 있고, 결제는 확정된 뒤에 하면 됩니다.</p><button class="btn btn--blue" type="submit"></button><button class="btn btn--ghost" type="button" data-add>다른 모델도 함께 맡기기 (바구니에 담기)</button><p class="tl__small" data-pm role="status"></p></form>`;
+        <p class="tl__small" data-ph>모델을 고치거나 수량 · 소재를 바꿀 수도 있다면 <b>견적서 받고 문의하기</b>를 고르세요. 견적서 화면에서 질문 · 고친 파일을 보낼 수 있고, 결제는 확정된 뒤에 하면 됩니다.</p><button class="btn btn--blue" type="submit"></button><button class="btn btn--ghost" type="button" data-add>다른 모델도 함께 맡기기 (바구니에 담기)</button><p class="tl__small" data-pm role="status"></p></form>`;
       const fm = pdlg.querySelector("form");
       const modeUI = () => { const q = fm.mode.value === "quote";
         pdlg.querySelector("[data-pk]").textContent = q ? "견적서 받고 문의하기" : "바로 결제"; pdlg.querySelectorAll("[data-co]").forEach((x) => { x.hidden = !q; });
+        pdlg.querySelector("[data-ph]").hidden = q; // 이미 문의를 고른 손님에게는 같은 안내를 되풀이하지 않는다
         pdlg.querySelector("[data-ag]").textContent = q ? "자동 견적 금액으로 견적서를 받고, 결제 뒤 파일 검토에서 금액이 달라지면 제작 전에 연락받는 데 동의합니다. (견적서는 7일 동안 유효)" : "자동 견적 금액으로 먼저 결제하고, 파일 검토 뒤 금액이 달라지면 제작 전에 연락받는 데 동의합니다. (원치 않으면 전액 환불)";
         fm.querySelector("button[type=submit]").textContent = q ? "견적서 받고 문의 보내기" : "주문서 만들고 결제하기"; };
       fm.querySelectorAll("[name=mode]").forEach((x) => x.addEventListener("change", modeUI)); pdlg._mode = modeUI;
@@ -2089,7 +2094,7 @@
       root.appendChild(pdlg);
     }
     pdlg._r = r ? { r, qty } : null;
-    const fm = pdlg.querySelector("form"); fm.mode.value = mode === "quote" ? "quote" : "pay"; pdlg._mode();
+    const fm = pdlg.querySelector("form"); fm.mode.value = mode === "quote" ? "quote" : "pay"; pdlg.querySelector(".p3-mode").hidden = mode === "quote"; pdlg._mode(); // '이 소재로 문의'로 들어오면 결제 방법을 다시 묻지 않는다
     const all = QCART.map((l) => [l.name, l.r, l.qty]).concat(r ? [[baseName, r, qty]] : []);
     pdlg.querySelector("[data-pt]").textContent = all.length > 1 ? `모델 ${all.length}개 · 합계 ${wonFmt(cartSum(all.map((a) => ({ r: a[1] }))))}` : r ? `${r.label} · ${qty}개 · ${wonFmt(r.krw)}` : "";
     pdlg.querySelector("[data-pl]").innerHTML = ""; if (all.length > 1) all.forEach(([n, rr, qq]) => { const li = d.createElement("li"); li.textContent = `${n} · ${rr.label} · ${qq}개 · ${wonFmt(rr.krw)}`; pdlg.querySelector("[data-pl]").appendChild(li); });
@@ -2116,7 +2121,7 @@
   function openQuote() { if (!parts.length) return; const dl = qdialog(); if (!dl.open) dl.showModal(); viewInto(dl); quickInfo(); fillQuote(); beacon("quote"); }
   function choose(r, q) {
     const qty = q || Math.max(1, Math.round(+(qdlg ? qdlg.querySelector("input").value : 1) || 1));
-    try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = `${baseName} · ${r.label} (${r.how}) ${qty}${EN ? " pcs" : "개"} · ` + (r.ask ? (EN ? "special material, please quote" : "특수 소재 견적 요청") : `${EN ? "instant quote" : "즉시 견적"} ${wonFmt(r.krw)}`); sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
+    try { const pf = JSON.parse(sessionStorage.getItem("p3-prefill") || "{}"); pf.item = r.adv ? (EN ? `${baseName} · ${qty} pcs · please recommend a material. Use: ` : `${baseName} · ${qty}개 · 소재 추천 요청. 쓰는 곳: `) : `${baseName} · ${r.label} (${r.how}) ${qty}${EN ? " pcs" : "개"} · ` + (r.ask ? (EN ? "special material, please quote" : "특수 소재 견적 요청") : `${EN ? "instant quote" : "즉시 견적"} ${wonFmt(r.krw)}`); sessionStorage.setItem("p3-prefill", JSON.stringify(pf)); } catch (e) {}
     const item = (() => { try { return JSON.parse(sessionStorage.getItem("p3-prefill") || "{}").item; } catch (e) { return ""; } })();
     Promise.race([handoff(), new Promise((res) => setTimeout(res, 4000))]).catch(() => null)
       .then((h) => { if (!formHere(item, h)) location.href = EN ? "/en/3d-printing/#quote" : "/3d-printing/#quote"; });
