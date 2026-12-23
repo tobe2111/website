@@ -59,6 +59,14 @@ export function buildShop({ ROOT, DIST, site }) {
   const PB = (Array.isArray(PJ.brands) ? PJ.brands : []).filter((b) => b && /^[a-z][a-z0-9]{1,19}$/.test(b.k) && !P_RESERVED.has(b.k) && b.name && (b.items || []).length);
   for (const b of PB) { BRAND[b.k] = { ko: b.name, en: b.en || b.k.toUpperCase(), line: b.line || "", kind: b.kind || "", partner: true }; for (const p of b.items) p.colors = p.colors || []; }
   for (const p of A) { p.colors = ADEUK_COLORS.map((c) => c.n); p.color = ADEUK_COLORS[0].n; } // 아득은 모든 키트가 같은 7색
+  // 받침판에 세우는 방법 (2026-12-23 사장님 확인, 조립 자료 기준). foot: 발 핀, slot: 발을 홈에, rod: 봉으로만, four: 네 발 핀. 없는 키트(TC)는 확정 뒤에 넣는다
+  const STAND = { AK: "four", ST: "four", TR: "foot", TX: "foot", BQ: "foot", BR: "foot", DN: "slot", MM: "slot", QZ: "slot", VR: "slot", CA: "rod", DP: "rod", GG: "rod", SP: "rod" };
+  const RODS_USED = { DP: 2 }; // 받침봉 3개 중 1개는 여분
+  const standOf = (p) => {
+    const k = (p.sku.match(/^ADEUK-([A-Z]{2})/) || [])[1], n = `받침봉 ${RODS_USED[k] || p.rods}개`;
+    return { four: "네 발을 핀으로 받침판에 고정", foot: `${n}와 발 핀으로 고정`, slot: `${n}로 세우고, 발은 받침판 홈에 맞춰 끼움`, rod: `${n}로 세움` }[STAND[k]] || [p.rods && n, "발과 받침판을 핀으로 고정"].filter(Boolean).join(", ");
+  };
+  for (const p of A) if (p.pins === 0) p.glue = "필요 없음 (접착제 없이 눌러 끼우는 방식)"; // 핀이 없는 키트 (벨로키랍토르)
   for (const p of A) { // 사장님이 고른 새 이름 · 실제 동물 자료 · 검색엔진용 제목
     if (p.code === "TX" && !p.big && !(p.dims && p.dims[0])) p.dims = [611, null, null]; // 2026-12-23 사장님: 걷는 티렉스 기본 크기 길이 61 cm (원본 상품표에 길이가 비어 있을 때만)
     if (NAME_FIX[p.code]) p.name = NAME_FIX[p.code] + (p.big ? " (140%)" : "");
@@ -310,10 +318,10 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const age = (x) => (String(x.era || "").match(/^[^,]+/) || [""])[0], idx = A.indexOf(p), rest = A.filter((x) => x.slug !== p.slug && x.code !== p.code && !x.big);
     const same = age(p) ? rest.filter((x) => age(x) === age(p)) : [], rot = rest.slice(idx % Math.max(1, rest.length)).concat(rest.slice(0, idx % Math.max(1, rest.length)));
     const others = [...new Set([...same, ...rot.sort((a, b) => b.ready - a.ready)])].slice(0, 4); // 같은 시대 먼저, 나머지는 페이지마다 다르게
-    const R0 = p.real, dino = !(R0 && R0.kind), mdesc = R0 ? `${p.base} 화석 피규어, ${dino ? "공룡 뼈" : "뼈"} 조립 키트, 아득. ${R0.intro.split(". ")[0].replace(/\.$/, "")}. 번호 새긴 뼈를 핀으로 끼워 세워요.` : p.desc;
+    const R0 = p.real, dino = !(R0 && R0.kind), mdesc = R0 ? `${p.base} 화석 피규어, ${dino ? "공룡 뼈" : "뼈"} 조립 키트, 아득. ${R0.intro.split(". ")[0].replace(/\.$/, "")}. ${p.pins === 0 ? "꼬리를 끼우고 받침봉에 세워요." : "번호 새긴 뼈를 핀으로 끼워 세워요."}` : p.desc;
     const seoT = `${p.base} 화석 피규어, ${dino ? "공룡 뼈" : "뼈"} 조립 키트${p.big ? " 140% 큰 판" : ""} | 아득`; // 검색 결과 제목 (화면의 상품 이름은 그대로)
     const kw = [...new Set([`${p.base} 피규어`, `${(R0 && R0.ko) || p.base} 피규어`, `${(R0 && R0.ko) || p.base} 화석`, `${(R0 && R0.ko) || p.base} 모형`, dino ? "공룡 피규어" : "", dino ? "공룡 화석 모형" : "", dino ? "공룡 뼈 조립 키트" : "화석 골격 모형", "화석 골격 조립 키트", "골격 모형", p.sci || ""].filter(Boolean))].join(", ");
-    const ld = { "@type": LD_PROD, name: p.title, ...(p.sci ? { alternateName: p.sci } : {}), description: mdesc, sku: p.sku, brand: { "@type": "Brand", name: "아득 (Adeuk)" }, image: ph.slice(0, 4).map((x) => SHOP + x.f + "-1600.webp"), category: "화석 골격 조립 키트", keywords: kw, material: "레진, 스테인리스 핀, PLA 받침판",
+    const ld = { "@type": LD_PROD, name: p.title, ...(p.sci ? { alternateName: p.sci } : {}), description: mdesc, sku: p.sku, brand: { "@type": "Brand", name: "아득 (Adeuk)" }, image: ph.slice(0, 4).map((x) => SHOP + x.f + "-1600.webp"), category: "화석 골격 조립 키트", keywords: kw, material: p.pins === 0 ? "레진, 스테인리스 받침봉, PLA 받침판" : "레진, 스테인리스 핀, PLA 받침판",
       ...(R0 ? { about: { "@type": "Thing", name: R0.ko, alternateName: R0.sci, sameAs: [`https://ko.wikipedia.org/wiki/${encodeURIComponent(R0.wiki[0])}`, `https://en.wikipedia.org/wiki/${encodeURIComponent(R0.wiki[1].replace(/ /g, "_"))}`] } } : {}) };
     const mdl = A_MODEL[p.code] && existsSync(join(ROOT, `assets/models/${A_MODEL[p.code]}.bin`)) ? `/assets/models/${A_MODEL[p.code]}.bin?v=${createHash("sha1").update(readFileSync(join(ROOT, `assets/models/${A_MODEL[p.code]}.bin`))).digest("hex").slice(0, 8)}` : ""; // ?v= 파일이 바뀌면 주소도 바뀐다 (Cloudflare 7일 캐시를 건너뛰기)
     const L0 = len(two ? two[0] : p), wide = ph.slice(1).find((x) => x.w >= x.h) || main;
@@ -342,7 +350,7 @@ ${two.map((x) => `<div data-szbox="${x.big ? 140 : 100}"${x === p ? "" : " hidde
     const pTip = [plMm(p.plate), /한 조각/.test(p.plateNote || "") && "한 조각"].filter(Boolean).join(", ");
     const pWt = (String(p.plateNote || "").match(/약?\s*([\d.]+)\s*g/) || [])[1];
     const plateImg = existsSync(join(ROOT, `assets/shop/adeuk/plate/${p.code.toLowerCase()}-1600.webp`)) ? { f: `/assets/shop/adeuk/plate/${p.code.toLowerCase()}`, w: 1600, h: 1067, alt: `${p.name} 받침판에 새긴 학명과 시대, 가까이 본 모습` } : { f: main.f, w: main.w, h: main.h, alt: `${p.name} 받침판` };
-    const plateRows = [["크기", pSize], ["무게", pWt && `약 ${Math.round(+pWt)} g`], ["재료", "검정 PLA"], ["새긴 글자", p.sci ? `학명 ${p.sci}${R && R.when ? `와 살던 때` : ""}` : "학명 이름표"], ["세우는 방법", [p.rods && `받침봉 ${p.rods}개`, "발과 받침판을 핀으로 고정"].filter(Boolean).join(", ")]].filter(([, v]) => v);
+    const plateRows = [["크기", pSize], ["무게", pWt && `약 ${Math.round(+pWt)} g`], ["재료", "검정 PLA"], ["새긴 글자", p.sci ? `학명 ${p.sci}${R && R.when ? `와 살던 때` : ""}` : "학명 이름표"], ["세우는 방법", standOf(p)]].filter(([, v]) => v);
     const plateSec = `<section class="axw axplate" id="plate"><div class="axplate__in"><figure class="axplate__pic axr"><img src="${plateImg.f}-1600.webp" srcset="${plateImg.f}-640.webp 640w, ${plateImg.f}-1600.webp 1600w" sizes="(max-width: 760px) 100vw, 50vw" alt="${esc(plateImg.alt)}" width="${plateImg.w}" height="${plateImg.h}" loading="lazy" decoding="async"></figure>
 <div class="axr"><p class="axtile__k">받침판</p><h2>이름을 새긴 받침판.</h2><p class="axsec__sub">모든 키트에 검정 받침판이 함께 와요. 골격을 세우고, 무엇인지 알려 줘요.</p><dl class="axplate__dl">${plateRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd${k === "크기" && pTip ? ` title="${esc(pTip)}"` : ""}>${esc(v)}</dd></div>`).join("")}</dl></div></div></section>`;
     // 구글용 영상 정보. 올린 때와 길이는 shop/videos.json (영상을 새로 넣으면 한 줄 추가)
@@ -370,13 +378,13 @@ ${shots}
 <details class="axf"><summary>사양</summary><section class="axw axspec" id="spec"><div class="axtile"><p class="axtile__k">아득 소장품 ${esc(p.code)}</p><h2>${esc(p.name)}</h2>${p.sci ? `<p class="axspec__sci"><i lang="la">${esc(p.sci)}</i></p>` : ""}
 <dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div></section></details>
 <details class="axf"><summary>조립 순서</summary><section class="axw axsteps"><h2 class="axr">세 단계면 완성.</h2><ol class="axsteps__l">
-<li class="axtile axr"><span>1</span><h3>부품 확인</h3><p>상자를 열고 번호가 새겨진 뼈 ${p.parts ? p.parts + "개" : ""}와 핀을 확인해요.</p></li>
-<li class="axtile axr"><span>2</span><h3>번호대로 끼우기</h3><p>배치 그림의 번호 순서대로 핀을 꽂아 뼈를 이어요. 접착제는 쓰지 않아요.</p></li>
+<li class="axtile axr"><span>1</span><h3>부품 확인</h3><p>상자를 열고 번호가 새겨진 뼈 ${p.parts ? p.parts + "개" : ""}${p.pins === 0 ? "와 받침봉을" : "와 핀을"} 확인해요.</p></li>
+<li class="axtile axr"><span>2</span><h3>번호대로 끼우기</h3><p>${p.pins === 0 ? "꼬리를 몸통 홈에 맞춰 눌러 끼워요." : "배치 그림의 번호 순서대로 핀을 꽂아 뼈를 이어요."} 접착제는 쓰지 않아요.</p></li>
 <li class="axtile axr"><span>3</span><h3>받침판에 세우기</h3><p>${p.rods ? "받침봉을 받침판에 꽂고 골격을 올리면 끝" : "받침판에 핀을 꽂고 발을 맞춰 끼우면 끝"}${p.time ? `. 보통 ${esc(p.time)}` : ""}.</p></li></ol></section></details></div>
 ${faq(p, "adeuk")}
 ${reviewSec(p.sku)}
 <section class="axw axmore"><h2>${same.length ? `같은 ${esc(age(p))}의 표본` : "함께 보면 좋은 표본"}</h2><ul class="axts">${others.map(aCard).join("")}</ul></section>
-${csInfo()}`,
+${csInfo(p)}`,
     });
   }
 
@@ -578,7 +586,7 @@ ${pick ? `<label class="fld"><span data-nen="Interested in">관심 상품</span>
   function faqQ(p, brand) { // 자주 묻는 질문 — 상품표에 있는 사실과 쇼핑몰 규칙만 쓴다 (모르는 것은 적지 않음)
     const Q = [];
     if (brand === "adeuk") {
-      Q.push(["조립이 어렵나요?", [p.parts && `부품 ${p.parts}개에 모두 번호가 있어, 부품 배치 그림의 순서대로 핀을 끼우면 돼요.`, p.glue && `접착제: ${p.glue}.`, p.time && `조립 시간: ${p.time}.`, p.age && `권장: ${p.age}.`].filter(Boolean).join(" ")]);
+      Q.push(["조립이 어렵나요?", [p.pins === 0 ? `부품이 ${p.parts}개뿐이라 꼬리를 끼우고 받침봉에 올리면 돼요.` : p.parts && `부품 ${p.parts}개에 모두 번호가 있어, 부품 배치 그림의 순서대로 핀을 끼우면 돼요.`, p.glue && `접착제: ${p.glue}.`, p.time && `조립 시간: ${p.time}.`, p.age && `권장: ${p.age}.`].filter(Boolean).join(" ")]);
       if (p.sizeNote) Q.push(["완성하면 얼마나 큰가요?", `${p.sizeNote}${p.scale ? `, 실물의 ${p.scale}` : ""}${p.realLen ? `. 실제 ${p.name}는 ${p.realLen}예요` : ""}.`]);
       if ((p.colors || []).length) Q.push(["색상은 어떻게 고르나요?", `구매 상자에서 ${p.colors.join(" · ")} 중에 골라요. 받침판은 모든 색상에서 검정이에요.`]);
     } else if (p.size) Q.push(["크기가 얼마나 되나요?", `지름 ${p.size.split("×")[0]} × 높이 ${p.size.split("×")[1] || ""} mm 예요.`]);
@@ -588,15 +596,15 @@ ${pick ? `<label class="fld"><span data-nen="Interested in">관심 상품</span>
     else Q.push(["부품이 깨져서 왔다면요?", "받은 날부터 3개월 안에 주문 조회 화면의 '교환 · 반품 신청'을 눌러 주세요. 배송비는 저희가 내고 새로 보내 드려요."]);
     return Q;
   }
-  function csInfo() { // 상품 페이지 맨 아래: 주의사항 + 배송, 교환과 반품, 교환과 반품이 어려운 경우 (값은 사장님 확정 2026-12-07)
+  function csInfo(p) { // 상품 페이지 맨 아래: 주의사항 + 배송, 교환과 반품, 교환과 반품이 어려운 경우 (값은 사장님 확정 2026-12-07)
     const blk = (t, L, open) => `<details class="cs__b"${open ? " open" : ""}><summary>${t}</summary><ul>${L.map((x) => `<li>${x}</li>`).join("")}</ul></details>`;
     return `<section class="axw cs" id="notice"><div class="cs__col"><h2>NOTICE <small>구매 전 확인해 주세요</small></h2>${blk("제품 주의사항", [
       "하나씩 만드는 제품이라 표면에 아주 작은 결이나 자국이 있을 수 있어요. 제품 특성이며 불량이 아니에요.",
       "화면의 색은 모니터와 조명에 따라 실제와 조금 다를 수 있어요. 색상 미리보기 이미지는 이해를 돕기 위한 합성 이미지예요.",
       "상품 사진과 영상은 실물 촬영이 아니라 제품 모양 그대로 만든 연출 이미지예요. 실제 제품과 색과 표면이 조금 다를 수 있어요.",
-      "가는 뼈(갈비뼈, 꼬리 끝, 발가락)는 떨어뜨리거나 세게 누르면 부러질 수 있어요. 핀은 번호에 맞춰 끼우고, 맞지 않으면 억지로 넣지 말고 문의해 주세요.",
+      "가는 뼈(갈비뼈, 꼬리 끝, 발가락)는 떨어뜨리거나 세게 누르면 부러질 수 있어요. " + (p.pins === 0 ? "꼬리는 홈에" : "핀은 번호에") + " 맞춰 끼우고, 맞지 않으면 억지로 넣지 말고 문의해 주세요.",
       "직사광선과 뜨거운 곳(차 안, 난방기 옆)을 피해 보관해 주세요. 색이 변하거나 휠 수 있어요.",
-      "어린이용 제품이 아니에요. 만 14세 이상을 위한 수집용 모형이에요. 작은 부품과 금속 핀이 있으니 어린아이 손이 닿지 않는 곳에 보관해 주세요.",
+      "어린이용 제품이 아니에요. 만 14세 이상을 위한 수집용 모형이에요. 작은 부품과 금속 " + (p.pins === 0 ? "받침봉이" : "핀이") + " 있으니 어린아이 손이 닿지 않는 곳에 보관해 주세요.",
       "장식용 모형이에요. 장난감처럼 던지거나 흔들지 말아 주세요. 먼지는 부드러운 붓이나 마른 천으로 털고, 물이나 알코올, 강한 세정제는 쓰지 마세요."], true)}</div>
 <div class="cs__col"><h2>CUSTOMER SERVICE <small>고객 안내</small></h2>${blk("배송 안내", [
       "<span data-cs-days>주문 제작 상품이에요. 결제 후 약 2~3주 뒤 도착해요 (주말, 공휴일 빼고).</span>",
