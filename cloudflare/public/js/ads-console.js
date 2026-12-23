@@ -21,6 +21,14 @@
     var text = b.getAttribute("data-copy") || "";
     var done = function () { var t = b.textContent; b.textContent = "복사됨"; setTimeout(function () { b.textContent = t; }, 1500); };
     copyText(text, done);
+    // 부탁 문구를 복사하면 그때를 적어 둠 (누구에게 보냈는지)
+    var cid = b.getAttribute("data-asked");
+    if (cid) fetch("/super/ads/client/" + encodeURIComponent(cid) + "/asked", { method: "POST", credentials: "same-origin",
+      headers: { "content-type": "application/x-www-form-urlencoded" }, body: "_csrf=" + encodeURIComponent(b.getAttribute("data-csrf") || "") })
+      .then(function (r) {
+        if (!r.ok || r.redirected) return;
+        document.querySelectorAll('[data-asked-line="' + cid + '"]').forEach(function (el) { el.textContent = "방금 문구 복사 · 카톡으로 보내 주세요"; });
+      }).catch(function () {});
   });
 
   // 쿠팡 보고서 올리기, 파일은 이 브라우저 안에서만 읽고 계산한다. 서버로는 결과(JSON)만 간다.

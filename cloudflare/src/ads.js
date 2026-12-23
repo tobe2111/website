@@ -3192,6 +3192,22 @@ export async function superAdsManaged(ctx) {
 }
 
 // 고객 카드의 '심의 업종', 자동(이름 · 키워드로 판단) / 심의 업종 / 아님
+// 고객이 직접 넣어 줘야 하는 것 중 아직 빈 것 (부탁 문구 · 고객 설정 화면 · 빠른 시작이 같은 기준을 씀)
+export function clientTodo(c, now = Date.now()) {
+  const out = [];
+  if (!c.naver_creds && !c.last_at) out.push("key");              // 리포트가 이미 나오면 키를 또 부탁하지 않음
+  if (!c.margin_confirmed && !c.margin_unknown) out.push("margin");
+  if (!String(c.email || "").trim() && !mailStopOf(c)) out.push("mail");
+  if (c.last_at && !clientTracked(c) && !(c.track_seen && now - Date.parse(c.track_seen) < 3 * DAY)) out.push("track");
+  return out;
+}
+// 부탁 문구를 복사한 때를 적어 둠 (누구에게 보냈고 누가 아직 안 열었는지 보이게). 보내는 것은 사람이 함
+export async function superAdsAsked(ctx) {
+  const c = await getClient(ctx.db, ctx.params.id);
+  if (!c) return jres({ error: "없는 고객입니다." }, 404);
+  await D.run(ctx.db, "UPDATE ads_clients SET asked_at=? WHERE customer_id=?", new Date().toISOString(), c.customer_id);
+  return jres({ ok: true });
+}
 export async function superAdsRegulated(ctx) {
   const c = await getClient(ctx.db, ctx.params.id);
   if (!c) return back(HERE, "없는 고객입니다.", true);

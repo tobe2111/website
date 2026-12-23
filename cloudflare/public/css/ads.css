@@ -435,6 +435,7 @@
 .ads-quick-name{display:grid;min-width:0}
 .ads-quick-name b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ads-quick input[type=text],.ads-quick input[type=number]{font:inherit;width:100%;min-width:0;min-height:40px;padding:6px 10px;border:1px solid var(--ads-line2);border-radius:var(--ads-r);background:#fff}
+.ads-quick-ask{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:6px}
 .ads-quick .ads-check{margin:0}
 .ads-quick .ads-client-toggles{padding-top:12px}
 @media (max-width:640px){.ads-quick-head{display:none}.ads-quick-row{grid-template-columns:1fr 6rem;grid-template-areas:"n n" "e e" "m o"}.ads-quick-name{grid-area:n}.ads-quick-row>label:nth-of-type(1){grid-area:e}.ads-quick-row>label:nth-of-type(2){grid-area:m}.ads-quick-row>label:nth-of-type(3){grid-area:o}}
