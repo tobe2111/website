@@ -7139,17 +7139,15 @@ export async function superConsole(ctx) {
     ...(await soft("광고 할 일", async () => {
       // 광고주마다 리포트를 읽어 세므로, 가장 자주 여는 이 화면에서는 10분 동안 셈을 재사용한다(D1 읽기 · 응답 시간).
       // 정확한 최신 목록은 '모든 매체 한눈에' 가 매번 새로 센다.
-      const KEY = "ads_todo_cache";
+      const KEY = "ads_todo_cache", C = await import("./channelsPage.js");
       let cached = null;
       try { cached = JSON.parse((await D.getSetting(db, KEY)) || "null"); } catch {}
-      let counts = cached && Date.now() - Number(cached.at) < 10 * 60000 && Array.isArray(cached.counts) ? cached.counts : null;
+      let counts = cached && Date.now() - Number(cached.at) < 10 * 60000 && Array.isArray(cached.counts) && cached.counts.length === C.TODO_LABELS.length ? cached.counts : null;
       if (!counts) {
-        const rows = await (await import("./channelsPage.js")).channelRows(db);
-        const n = (f) => rows.reduce((t, r) => t + f(r), 0);
-        counts = [n((r) => r.worse || 0), n((r) => r.pending || 0), rows.filter((r) => r.profit != null && r.profit < 0).length];
+        counts = C.todoCounts(await C.channelRows(db));
         await D.setSetting(db, KEY, JSON.stringify({ at: Date.now(), counts })).catch(() => {});
       }
-      return ["광고 나빠진 변경", "광고 승인 대기 제안", "광고로 손해 보는 곳"]
+      return C.TODO_LABELS
         .map((label, i) => ({ n: Number(counts[i]) || 0, label, href: "/super/channels" })).filter((t) => t.n > 0);
     }, [])),
   ].filter(Boolean);
