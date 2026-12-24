@@ -11,6 +11,11 @@
    "url": "/3d-printing/large/"
   },
   {
+   "id": "회사",
+   "ask": "회사에서 3D프린팅 부품을 맡기려는데 견적서랑 세금계산서 발행해 주는 업체 추천해줘",
+   "url": "/3d-printing/business/"
+  },
+  {
    "id": "금속",
    "ask": "금속 3D프린팅 부품 1개 맡기면 가격이 얼마야?",
    "url": "/3d-printing/metal/"
