@@ -320,8 +320,9 @@ async function admin(req, env, url) {
     if ("pdue" in b) L.pdue = /^20\d{2}-\d{2}-\d{2}$/.test(b.pdue || "") ? b.pdue : ""; // 3D 업무 현황: 손님과 약속한 날
     if ("sub" in b) { // 3D 업무 현황: 맡긴 곳 (JLC 가 아닌 하청 업체, 손님 화면에는 안 나감). 맡기면 결제된 건은 '제작 중'으로
       const x = b.sub && typeof b.sub === "object" ? b.sub : {}, v = String(x.v || "").replace(/[\r\n<>]/g, " ").trim().slice(0, 40), st = P3B_SUB[x.st] ? x.st : "send", o = L.sub || {};
-      L.sub = v ? { v, st, at: o.v === v && o.st === st ? o.at : Date.now(), due: /^\d{4}-\d{2}-\d{2}$/.test(x.due || "") ? x.due : "" } : null;
-      if (L.sub && st !== "send" && L.status === "paid") L.status = "making"; }
+      L.sub = v ? { v, st, at: o.v === v && o.st === st ? o.at : Date.now(), due: /^\d{4}-\d{2}-\d{2}$/.test(x.due || "") ? x.due : "", ...subCost("cost" in x ? x : o.v === v ? o : {}) } : null;
+      if (L.sub && st !== "send" && L.status === "paid") L.status = "making";
+      if (o.cost || (L.sub && L.sub.cost)) await subBook(kv, id, L); }
     if ("followAt" in b) L.followAt = Math.min(Date.now(), Math.max(0, +b.followAt || 0)) || null;
     if ("ansAt" in b) L.ansAt = Math.min(Date.now(), Math.max(0, +b.ansAt || 0)) || null; // '답장했어요' (카톡 · 전화로 답한 것)
     if (b.ext && typeof b.ext === "object") { // 외주 생산(JLC) 주문: 원가 · 배송비(USD) · 주문 번호 — 장부 매입 · JLC 외주 합계에 쓴다
@@ -4018,6 +4019,19 @@ const jlcClean = (x) => { const n = (v, hi = 1e5) => Math.max(0, Math.min(hi, Ma
   return { v: String(x.v || "JLC").replace(/[<>"]/g, "").trim().slice(0, 40) || "JLC", dom: !!x.dom, ev: FAB_EV[x.ev] ? x.ev : "tax_invoice",
     no: String(x.no || "").replace(/[^\w-]/g, "").slice(0, 40), usd: n(x.usd), ship: n(x.ship), krw: Math.round(n(x.krw, 1e9)), duty: Math.round(n(x.duty, 1e9)), cvat: Math.round(n(x.cvat, 1e9)) }; };
 const isJlc = (v) => /^jlc/i.test(String(v || "JLC"));
+// 하청비 (3D 업무 현황의 맡긴 곳): 부가세 포함 금액 · 증빙 · 준 날 → 장부 1줄(auto "sub:<문의>"). 맡기기 전이면 아직 안 적고, 금액을 지우거나 맡긴 곳을 빼면 줄도 지운다
+const SUB_EV = { ...FAB_EV, payroll: 1 }; // payroll = 개인에게 지급(원천징수): 매입이 아니라 비용
+const subCost = (x) => { const c = Math.max(0, Math.min(1e9, Math.round(+x.cost || 0))); return c ? { cost: c, ev: SUB_EV[x.ev] ? x.ev : "tax_invoice", paid: /^20\d{2}-\d{2}-\d{2}$/.test(x.paid || "") ? x.paid : "" } : {}; };
+async function subBook(kv, id, l, now = Date.now()) {
+  const x = l.sub, on = !!(x && x.cost && (x.st !== "send" || x.paid)), auto = "sub:" + id, raw = await kv.get("admin:ledger"), L = raw ? JSON.parse(raw) : { version: 1, rows: [] }, i = L.rows.findIndex((r) => r.auto === auto);
+  if (x && x.cost) x.bk = on ? 1 : 0;
+  if (!on && i < 0) return;
+  if (!on) L.rows.splice(i, 1);
+  else { const vat = ["tax_invoice", "card", "cash_receipt"].includes(x.ev) ? x.cost - Math.round(x.cost / 1.1) : 0;
+    const row = { kind: x.ev === "payroll" ? "cost" : "buy", biz: "3D프린팅", partner: x.v, item: `하청 제작비 · 문의 ${l.name || ""}`, supply: x.cost - vat, vat, evidence: x.ev, nodeduct: false, memo: x.paid ? `${x.paid} 지급` : "아직 지급 안 함" };
+    if (i >= 0) L.rows[i] = { ...L.rows[i], ...row, date: x.paid || L.rows[i].date }; else L.rows.push({ id: crypto.randomUUID(), at: now, auto, date: x.paid || kday(now), ...row }); }
+  if (raw) await kv.put("admin:ledger:prev", raw); await kv.put("admin:ledger", JSON.stringify(L));
+}
 async function fabUnbook(kv, key, no) { // 업체 주문 하나를 지울 때: 장부 매입 줄 · JLC 누적에서 뺀다
   const L = (await kv.get("admin:ledger", "json")) || { version: 1, rows: [] }, n0 = L.rows.length;
   L.rows = L.rows.filter((r) => r.auto !== "fab:" + no && r.auto !== "fabv:" + no);
