@@ -1510,7 +1510,7 @@
     scrollTo({ top: scrollY + a - Math.max(64, Math.min(90, bar)) - 10, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
   function use(list, name, quiet) { // 읽은 부품(또는 만든 모델)을 화면에 올린다
-    parts = list; parts.forEach((p) => { p.on = true; if (!p.col) p.autoCol = p.fileCol || nameColor(p.name) || null; }); scaleNow = 1; if ($("[data-resize]")) $("[data-resize]").value = 100;
+    parts = list; parts.forEach((p) => { p.on = true; if (!p.col) p.autoCol = p.fileCol || nameColor(p.name) || null; }); scaleNow = 1; unitNow = +$("[data-scale]")?.value || 1; if ($("[data-resize]")) $("[data-resize]").value = 100;
     baseName = name; upload(); refresh(); root.classList.add("is-ready"); offer(false);
     if (QS.jlc && root.hasAttribute("data-compare")) setTimeout(() => partnerOpts().catch(() => {}), 50); // 견적 화면에서만 미리 보낸다. 도구(뷰어 · 변환 · 계산)는 '파일이 서버로 올라가지 않는다'고 약속하므로, 손님이 견적을 누르기 전에는 절대 보내지 않는다 (2026-12-24)
     if (!quiet) { beacon("open"); nudge(0); }
@@ -1687,7 +1687,7 @@
   $("[data-offer]")?.addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }); // 바깥 어두운 곳을 누르면 닫기
 
   // ── 크기 조절 (%, 또는 가장 긴 변 mm) ─────────────────────────────
-  let scaleNow = 1;
+  let scaleNow = 1, unitNow = 1;
   function rescale(f) {
     if (!parts.length || !(f > 0)) return;
     const r = f / scaleNow; scaleNow = f;
@@ -1697,6 +1697,14 @@
     if (rz) rz.value = +(f * 100).toFixed(2);
     if (lg && info) lg.value = +Math.max(...info.size).toFixed(2);
   }
+  // 원본 단위를 파일을 연 뒤에 바꿔도 크기 · 무게 · 견적이 바로 따라오게 한다 (예전에는 열기 전에 골라야만 적용됐다)
+  $("[data-scale]")?.addEventListener("change", (e) => {
+    const u = +e.target.value; if (!parts.length || !(u > 0) || u === unitNow) return;
+    const r = u / unitNow; unitNow = u;
+    for (const p of parts) { for (let i = 0; i < p.pos.length; i++) p.pos[i] *= r; p.st = null; }
+    upload(); refresh(); root.querySelector(".tl__unit")?.remove(); popNow();
+    if (info) say(EN ? `Read as ${e.target.selectedOptions[0].textContent.split(" ")[0]}. The longest side is now ${fmt(Math.max(...info.size), 1)} mm.` : `${e.target.selectedOptions[0].textContent.split(" ")[0]} 파일로 읽었습니다. 가장 긴 변이 ${fmt(Math.max(...info.size), 1)} mm 입니다.`);
+  });
   $("[data-resize]")?.addEventListener("change", (e) => rescale(+e.target.value / 100));
   $("[data-longest]")?.addEventListener("change", (e) => { if (info) rescale(scaleNow * +e.target.value / Math.max(...info.size)); });
 
