@@ -539,6 +539,9 @@ export async function superTrack(ctx) {
   const ma = mid ? mAccounts.find((a) => a.account_id === mid) : null;
   const [gRep, nRep, mRep] = await Promise.all([ga ? G.getReport(db, ga.customer_id) : null, nc ? A.getReport(db, nc.customer_id) : null, ma ? M.getReport(db, ma.account_id) : null]);
   let url = String(query.get("url") || "").trim().slice(0, 300);
+  // 광고를 누르면 실제로 열리는 주소 (자동 분석이 광고비가 큰 순서로 보냄). 태그는 이 페이지에 있어야 하므로 먼저 본다
+  const land = !url && gRep && Array.isArray(gRep.landing) ? gRep.landing.map((x) => String((x && x.url) || "")).find((u) => /^https?:\/\/.{3,}/i.test(u)) || "" : "";
+  if (land) url = land.slice(0, 300);
   if (!url && ga) url = String((G.parseSetupBrief(ga.setup_brief) || {}).url || "");
   if (!url && nRep && nRep.tracking && Array.isArray(nRep.tracking.pages) && nRep.tracking.pages[0]) url = String((nRep.tracking.pages.find((p) => p && !A.platformLanding({ pages: [p] })) || {}).url || "");      // 플레이스 · 블로그는 네이버 화면이라 읽지 않음
   let scan = null, siteErr = "", siteUrl = "";
@@ -561,8 +564,9 @@ export async function superTrack(ctx) {
   const only = query.get("url") ? null : [ga && "google", nc && !where && "naver", ma && "meta"].filter(Boolean);
   const res = where && !(only && only.length) ? { sections: [], todo: 0, builder: null } : T.checklist({ scan, google: gRep, naver: nRep, meta: mRep, only });
   const opt = (list, cur, idOf, nameOf) => list.map((x) => `<option value="${esc(idOf(x))}"${idOf(x) === cur ? " selected" : ""}>${esc(nameOf(x))}</option>`).join("");
+  // 자동으로 찾은 주소는 흐린 글씨로만: 값으로 넣으면 계정만 바꿔 다시 눌렀을 때 앞 고객의 주소를 점검하게 된다
   const form = `<form method="get" action="/super/track" class="ads-form">
-      <label>홈페이지 주소 <input name="url" value="${esc(url)}" placeholder="https://내가게.com" /></label>
+      <label>홈페이지 주소 <input name="url" value="${esc(query.get("url") ? url : "")}" placeholder="${esc(url || "https://내가게.com")}" /></label>
       <label>구글 계정 <select name="gads"><option value="">고르지 않음</option>${opt(gAccounts, gid, (a) => G.digits(a.customer_id), (a) => a.name || G.dashed(a.customer_id))}</select></label>
       <label>네이버 고객 <select name="naver"><option value="">고르지 않음</option>${opt(nClients, nid, (c) => String(c.customer_id), (c) => c.name || String(c.customer_id))}</select></label>
       <label>메타 계정 <select name="meta"><option value="">고르지 않음</option>${opt(mAccounts, mid, (a) => a.account_id, (a) => a.name || a.account_id)}</select></label>
@@ -572,6 +576,7 @@ export async function superTrack(ctx) {
     </tbody></table></div>`).join("");
   const result = !ran ? `<p class="empty">홈페이지 주소를 넣거나 광고 계정을 고른 뒤 <b>점검</b>을 누르세요.</p>`
     : `${siteErr ? `<p class="honest-line">${esc(siteErr)}</p>` : siteUrl ? `<p class="ads-small">읽은 페이지: ${esc(siteUrl)}${scan && scan.google.boxes && scan.google.boxes.length ? ` · 태그 관리자 ${esc(scan.google.boxes.join(", "))} 안쪽까지 읽음` : ""}${res.builder ? ` · 만든 곳: <b>${esc(res.builder.name)}</b>` : ""}</p>${scan && scan.google.failed && scan.google.failed.length ? `<p class="honest-line">${esc(scan.google.failed.join(" "))}</p>` : ""}` : ""}
+      ${land ? `<p class="ads-small">구글 광고를 누르면 열리는 주소를 자동으로 가져왔습니다. 다른 페이지를 보려면 위에 주소를 바꿔 넣으세요.</p>` : ""}
       ${auto.length ? `<p class="ads-small">네이버 고객에 묶인 ${auto.join(" · ")} 계정도 함께 봤습니다.</p>` : ""}
       ${where ? `<p><b>${esc(nc.name || "이 고객")}의 네이버 광고는 네이버 ${esc(where)}로 바로 갑니다</b></p><p class="ads-small">네이버 화면이라 추적 코드를 붙일 수 없습니다. 고장이 아니니 고칠 것도 없고, 클릭 효율로만 판단합니다. 전화 · 예약 건수를 고객에게 물어보는 편이 정확합니다. 따로 홈페이지가 있으면 위 칸에 주소를 넣고 점검하세요.</p>` : ""}
       ${where && !(only && only.length) ? "" : `<p><b>${res.todo ? `고칠 것 ${res.todo}개` : "고칠 것이 보이지 않습니다"}</b></p>${sections}`}`;

@@ -259,6 +259,13 @@ test("구매 추적 점검표: 계정을 고르면 리포트의 구매 전환 �
     assert.match(page, /고칠 것 \d+개/);
     assert.match(page, /메타 픽셀/);
     assert.ok(!/—/.test(page.replace(/<script[\s\S]*?<\/script>/g, "")));
+    // 주소를 안 넣어도 리포트의 '광고를 누르면 열리는 주소'를 읽는다. 칸에는 값으로 넣지 않아 다음 고객에게 섞이지 않는다
+    seen.length = 0;
+    await f("/ads/api/gads/reports/1234567890", { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ ...rep, landing: [{ url: "javascript:x" }, { url: "https://shop.example.com/land?a=1", cost: 5 }] }) });
+    const autoPage = await (await f("/super/track?gads=1234567890", { headers: { cookie: jar } })).text();
+    assert.equal(seen[0], "https://shop.example.com/land?a=1");
+    assert.match(autoPage, /자동으로 가져왔습니다/);
+    assert.match(autoPage, /name="url" value="" placeholder="https:\/\/shop\.example\.com\/land/);
     const bad = await (await f("/super/track?url=https://192.168.0.1/", { headers: { cookie: jar } })).text();
     assert.match(bad, /내부망/);
   } finally { globalThis.fetch = real; }
