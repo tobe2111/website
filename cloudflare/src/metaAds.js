@@ -5,6 +5,7 @@
 // 바꾸는 것은 revate metaads/apply.py 와 같은 두 가지뿐: 광고세트 하루 예산 · 손해 나는 광고세트 / 소재 끄기.
 // 반영한 것은 기록에 남고, 그 사이 메타에서 값이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
 import * as D from "./db.js";
+import { stoppedNote } from "./util.js";
 
 export const META_KEY_NAMES = ["META_ACCESS_TOKEN", "META_APP_SECRET"];
 const VERSION = "v26.0";
@@ -352,18 +353,18 @@ export async function weeklyMail(db, account, report, now = Date.now()) {
   const acts = await D.all(db, "SELECT * FROM meta_actions WHERE account_id=? AND undone_at='' AND done_at > ? ORDER BY id DESC LIMIT 20", digits(account.account_id), since);
   const eff = Array.isArray(report.effects) ? report.effects : [];
   const sm = report.effectsSummary || {};
-  const pending = planItems(report).length;
+  const pending = planItems(report).length, stop = stoppedNote(report, now);
   const row = (k, v) => `<tr><td style="padding:6px 0;color:#6e6e73">${k}</td><td style="padding:6px 0;text-align:right;font-weight:700">${v}</td></tr>`;
   const kpi = `<table style="width:100%;border-collapse:collapse;font-size:15px">
     ${row(`광고비 (지난 ${Number((report.period || {}).days) || 28}일)`, won(t.cost))}
     ${prof ? row("광고로 생긴 매출", won(t.sales)) + row("실제 광고 수익률", mpct(t.realRoas)) : ""}${prof && known ? row("광고로 남은 돈 (원가 · 광고비 뺀 뒤)", won(t.profit)) : ""}</table>`;
   const did = acts.length ? `<ul style="padding-left:18px;margin:6px 0">${acts.slice(0, 10).map((x) =>
     `<li style="margin:3px 0">${mesc(LEVELS[x.level] || "")} ${mesc(KINDS[x.kind] || x.kind)} · ${mesc(x.name)} <span style="color:#6e6e73">(${mesc(showVal(x.kind, x.kind === "pause" ? x.before_v : Number(x.before_v)))} → ${mesc(showVal(x.kind, x.kind === "pause" ? x.after_v : Number(x.after_v)))})</span></li>`).join("")}</ul>`
-    : `<p style="margin:6px 0;color:#6e6e73">지난주에는 바꾼 것이 없습니다. 데이터를 더 모으는 중이거나, 지금 설정이 잘 맞고 있다는 뜻입니다.</p>`;
+    : `<p style="margin:6px 0;color:#6e6e73">지난주에는 바꾼 것이 없습니다. ${stop ? "광고가 멈춰 있어 새로 판단할 자료가 없습니다." : "데이터를 더 모으는 중이거나, 지금 설정이 잘 맞고 있다는 뜻입니다."}</p>`;
   const effLine = eff.length ? `<p style="margin:6px 0">그동안 바꾼 것 ${Number(sm.measured) || eff.length}건을 바꾸기 전과 비교했더니 <b>${Number(sm.better) || 0}건이 좋아졌습니다</b>.`
     + (Number(sm.profitGain) > 0 ? ` ${prof ? "남는 돈이" : "광고비를"} 바꾸기 전보다 <b>${won(sm.profitGain)}</b> ${prof ? "늘었습니다" : "아꼈습니다"}.` : "") + `</p>`
     + `<p style="margin:6px 0;font-size:12px;color:#86868b">바꾼 날 앞뒤를 같은 날수로 견준 값이라 계절 · 경쟁 영향도 섞여 있습니다.</p>` : "";
-  const inner = `<p style="margin:0 0 12px">${mesc(name)} 메타(페이스북 · 인스타그램) 광고의 지난주 운영 요약입니다.</p>
+  const inner = `<p style="margin:0 0 12px">${mesc(name)} 메타(페이스북 · 인스타그램) 광고의 지난주 운영 요약입니다.</p>${stop}
     <h2 style="font-size:16px;margin:18px 0 6px">성과</h2>${kpi}
     <h2 style="font-size:16px;margin:18px 0 6px">지난주 바꾼 것</h2>${did}
     ${effLine ? `<h2 style="font-size:16px;margin:18px 0 6px">바꾼 것의 효과</h2>${effLine}` : ""}
