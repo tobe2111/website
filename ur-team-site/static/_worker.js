@@ -171,7 +171,7 @@ async function admin(req, env, url) {
   const perms = owner ? Object.keys(PERMS) : permsOf((await adminUsers(env)).find((u) => u.id === who));
   { // 주소별로 필요한 권한. "owner" 는 사장님 계정만
     const read = req.method === "GET";
-    const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
+    const NEED = { "/api/admin/data": ["ledger"], "/api/admin/leads": read ? ["inbox", "dash", "p3"] : ["inbox", "p3"], "/api/admin/p3board": ["inbox", "p3"], "/api/admin/lead-file": ["inbox", "p3"], "/api/admin/qdocs": ["inbox", "p3"], "/api/admin/bank": read ? ["inbox", "p3"] : ["inbox"],
       "/api/admin/stats": ["stats", "dash"], "/api/admin/flow": ["stats", "dash"], "/api/admin/quote": read ? ["quote", "inbox", "p3"] : ["quote"], "/api/admin/quotes": ["quote"], "/api/admin/qdigest": ["quote"], "/api/admin/jlc/orders": ["quote"], "/api/admin/subs": ["subs"], "/api/admin/price": ["settings"],
       "/api/admin/jlc": "owner", "/api/admin/jlcorder": "owner", "/api/admin/vendors": "owner", "/api/admin/rfq": ["inbox", "p3"], "/api/admin/users": "owner", "/api/admin/models": "owner", "/api/admin/mk": "owner", "/api/admin/mk-file": "owner", "/api/admin/leadkakao": "owner", "/api/admin/mailleads": "owner", "/api/admin/ai3d": "owner", "/api/admin/vault": "owner", "/api/admin/vault-file": "owner", "/api/admin/products": "owner", "/api/admin/archive": "owner", "/api/admin/shop": "owner", "/api/admin/jlczip": "owner", "/api/admin/shop/refund": "owner", "/api/admin/shop/partners": "owner", "/api/admin/shop/settle": "owner", "/api/admin/jlc/balance": "owner", "/api/admin/jlc/model": "owner", "/api/admin/jlc/materials": "owner", "/api/admin/jlc/cost": "owner", "/api/admin/jlc/kitpart": "owner", "/api/admin/kitcost/refresh": "owner", "/api/admin/pcb": "owner", "/api/admin/parts": "owner", "/api/admin/brands": "owner", "/api/admin/backup": "owner", "/api/admin/recon": ["ledger"], "/api/admin/p3reviews": read ? ["inbox", "p3"] : "owner" };
     const need = NEED[p] || (p.startsWith("/api/admin/subs") ? ["subs"] : null);
@@ -282,7 +282,7 @@ async function admin(req, env, url) {
   if (p === "/api/admin/leads") { // 문의함
     if (!kv) return J({ kv: false });
     if (req.method === "GET") { const rows = await listJson(kv, "lead:", 500), cfg = (await shopPubGet(kv).catch(() => ({ cfg: SHOP_CFG0 }))).cfg; // 답장 초안은 볼 때마다 지금 설정으로 만든다
-      const mc = await kv.get("mailead:cfg", "json").catch(() => null); return J({ kv: true, sms: custSmsOn(env), gmail: mailOn(mc), rows: (only3d ? rows.filter(is3dLead) : rows).map((r) => ({ ...r, draft: replyDraft(r, cfg) })) }); }
+      const mc = await kv.get("mailead:cfg", "json").catch(() => null), board = url.searchParams.get("board") === "1" ? await p3bInfo(env, kv, rows, owner || perms.includes("quote")) : undefined; return J({ board, kv: true, sms: custSmsOn(env), gmail: mailOn(mc), rows: (only3d ? rows.filter(is3dLead) : rows).map((r) => ({ ...r, draft: replyDraft(r, cfg) })) }); }
     const b = await req.json().catch(() => ({})), id = String(b.id || "");
     if (req.method === "POST") { // 관리자가 직접 추가하는 문의 (전화 · 카톡으로 받은 손님) — 바로 계산기 · 견적서를 쓸 수 있게
       const now = Date.now(), s = (v, n) => String(v || "").trim().slice(0, n);
@@ -316,6 +316,7 @@ async function admin(req, env, url) {
     if (L.status !== was && ["paid", "making", "shipped", "done"].includes(L.status) && !L.paidAt) L.paidAt = Date.now();
     if (L.status !== was && L.status === "shipped" && !L.shipAt) L.shipAt = Date.now(); // 3D 의뢰 후기 부탁 문자의 기준 (발송 · 완료 5일 뒤)
     if (L.status !== was && L.status === "done" && !(+L.doneAt > 0)) L.doneAt = Date.now();
+    if ("md" in b) { const v = P3B_MD[b.md] ? b.md : ""; if (v !== (L.md || "")) { L.md = v; L.mdAt = Date.now(); } } // 3D 업무 현황: 모델링 진행
     if ("followAt" in b) L.followAt = Math.min(Date.now(), Math.max(0, +b.followAt || 0)) || null;
     if ("ansAt" in b) L.ansAt = Math.min(Date.now(), Math.max(0, +b.ansAt || 0)) || null; // '답장했어요' (카톡 · 전화로 답한 것)
     if (b.ext && typeof b.ext === "object") { // 외주 생산(JLC) 주문: 원가 · 배송비(USD) · 주문 번호 — 장부 매입 · JLC 외주 합계에 쓴다
@@ -331,6 +332,7 @@ async function admin(req, env, url) {
     await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL });
     return J({ ok: true, lead: L });
   }
+  if (p === "/api/admin/p3board" && req.method === "POST") return J(await p3Board(env, kv, await req.json().catch(() => ({})), only3d)); // 3D 업무 현황: JLC · 택배 새로 확인 · 입금 확인
   if (p === "/api/admin/lead-file") {
     const id = url.searchParams.get("id") || ""; if (!kv || !/^[\w-]{6,40}$/.test(id)) return new Response("", { status: 404 });
     if (only3d && !is3dLead(await kv.get("lead:" + id, "json"))) return NOPERM();
@@ -4081,6 +4083,17 @@ async function jlcActualSave(kv, batches) {
   }
   if (ch) { const keep = Object.entries(A).sort((a, b) => String(b[1].at).localeCompare(String(a[1].at))).slice(0, 100); await kv.put("jlc:actual", JSON.stringify(Object.fromEntries(keep))); }
 }
+async function jlcOrderMap(env) { // JLC 3D 주문 목록(최근 100줄, 읽기만) → 번호별로 찾기 쉽게
+  const map = {}, batches = [];
+  for (let pg = 1; pg <= 5; pg++) {
+    const r = await jlc(env, TDP.orders, { currentPage: pg, pageRows: 20 }), d = dataOf(r) || {};
+    if (!okOf(r)) return { error: jlcWhy(r).msg || "list", map, batches };
+    for (const b of d.list || []) { const xs = b.paidOrderList || []; if (b.batchNum && xs.length) batches.push({ no: b.batchNum, xs });
+      for (const x of xs) { (map[x.orderNo] = map[x.orderNo] || []).push(x); if (b.batchNum) (map[b.batchNum] = map[b.batchNum] || []).push(x); } }
+    if (!d.pages || pg >= d.pages) break;
+  }
+  return { map, batches };
+}
 async function jlcAuto(env, now = Date.now()) {
   const kv = store(env); if (!kv) return { on: false };
   const out = { wait: 0, told: 0, synced: 0, sent: 0 }, orders = await listJson(kv, "shop:o:", 500), cfg = (await shopPubGet(kv)).cfg;
@@ -4111,16 +4124,10 @@ async function jlcAuto(env, now = Date.now()) {
   if (cfg.jlcQuote !== false) { try { out.quote = await jlcAutoQuote(env, kv, orders.map((o) => ({ ...o, id: o.id })), now); } catch { out.quote = "error"; } }
   const want = []; for (const o of orders) for (const f of o.fabs || []) if (isJlc(f.v) && !f.dom && f.no && !f.gone) want.push([o, f]);
   const waiting = orders.filter((o) => o.src === "shop" && o.paidAt && ["paid", "making"].includes(o.status) && !(o.fabs && o.fabs.length) && !o.fab && !o.track);
-  const leads = (await listJson(kv, "lead:", 500)).filter((l) => l.ext && l.ext.no && isJlc(l.ext.v) && !l.ext.dom && !l.ext.gone && !l.ext.sent2 && !["done", "lost", "canceled"].includes(l.status));
+  const leads = (await listJson(kv, "lead:", 500)).filter(jlcLeadWant);
   if (!want.length && !waiting.length && !leads.length) return out;
-  const map = {}, batches = []; // JLC 주문 번호 · 묶음 번호 → 주문들
-  for (let pg = 1; pg <= 5; pg++) {
-    const r = await jlc(env, TDP.orders, { currentPage: pg, pageRows: 20 }), d = dataOf(r) || {};
-    if (!okOf(r)) { out.error = jlcWhy(r).msg || "list"; return out; }
-    for (const b of d.list || []) { const xs = b.paidOrderList || []; if (b.batchNum && xs.length) batches.push({ no: b.batchNum, xs });
-      for (const x of xs) { (map[x.orderNo] = map[x.orderNo] || []).push(x); if (b.batchNum) (map[b.batchNum] = map[b.batchNum] || []).push(x); } }
-    if (!d.pages || pg >= d.pages) break;
-  }
+  const jl = await jlcOrderMap(env); if (jl.error) { out.error = jl.error; return out; }
+  const { map, batches } = jl; // JLC 주문 번호 · 묶음 번호 → 주문들
   await jlcActualSave(kv, batches).catch(() => {});
   const touched = new Map();
   if (cfg.fabPrep !== false && waiting.length) { // ④ JLC 주문 자동 연결 — 사장님이 JLC 에서 결제만 하면, 파일 이름(DN-01… · JLC_DN_…)과 수량으로 어느 쇼핑몰 주문인지 찾아 붙인다
@@ -4176,16 +4183,18 @@ async function jlcAuto(env, now = Date.now()) {
   }
   for (const [id, o] of touched) { const { id: _, ...v } = o; await shopSave(kv, id, v); }
   if (leads.length) out.leads = await jlcLeadSync(env, kv, leads, map, now, calls).catch(() => "error");
+  await p3bSnap(kv, orders, batches, now).catch(() => {});
   return out;
 }
 // ⑤ 3D 의뢰(문의함) 외주 주문 자동 추적: 사장님이 문의의 '외주 생산 (JLC)'에 JLC 주문 번호(D… 또는 W…)만 넣으면
 //    실제 금액 → 장부 매입 · JLC 주문 합계, 진행 단계 → 손님 주문 조회 '해외 공장 제작 중', JLC 출발 → 국제 송장 · 도착 예정일 '국제 배송 중',
 //    JLC 가 약속한 제작 시간보다 2일 넘게 늦으면 사장님께 한 번 알린다. 돈이 나가는 일은 하지 않는다(읽기만).
 const INTL_OF = (s) => (/dhl/i.test(s) ? "dhl" : /fedex/i.test(s) ? "fedex" : /ups/i.test(s) ? "ups" : /ems|post/i.test(s) ? "ems" : s ? "other" : "");
+const jlcLeadWant = (l) => l.ext && l.ext.no && isJlc(l.ext.v) && !l.ext.dom && !l.ext.gone && !l.ext.sent2 && !["done", "lost", "canceled"].includes(l.status);
 async function jlcLeadSync(env, kv, leads, map, now = Date.now(), calls = 0) {
   const out = { n: 0, synced: 0, sent: 0, late: 0 };
   for (const L of leads) {
-    const x = L.ext, rows = map[x.no]; if (!rows || !rows.length) continue; out.n++;
+    const x = L.ext, rows = map[x.no], st0 = L.status; if (!rows || !rows.length) continue; out.n++;
     let ch = false; const r2 = (v) => Math.round(v * 100) / 100;
     const usd = r2(rows.reduce((t, r) => t + (+r.productFee || 0), 0)), ship = r2(rows.reduce((t, r) => t + (+r.shippingCharge || 0) + (+r.tariffChargesMoney || 0), 0));
     if (usd > 0 && (Math.abs((x.usd || 0) - usd) > 0.009 || Math.abs((x.ship || 0) - ship) > 0.009)) {
@@ -4215,9 +4224,72 @@ async function jlcLeadSync(env, kv, leads, map, now = Date.now(), calls = 0) {
         await ownerAlert(env, `JLC ${x.no} 이(가) 약속보다 2일 넘게 늦어요 (3D 의뢰 · ${L.name || ""}, 지금 '${name || "접수"}') — 손님께 미리 연락하면 좋아요`).catch(() => {}); }
     }
     if (x.sent && !x.sent2 && L.ship && L.ship.no) { x.sent2 = now; ch = true; } // 국내 송장까지 들어가면 추적 끝
-    if (ch) { L.ext = x; L.updatedAt = now; const { id, ...v } = L; await kv.put("lead:" + id, JSON.stringify(v), { expirationTtl: LEAD_TTL }); }
+    if (ch) { L.ext = x; L.updatedAt = now; const { id, ...v } = L, c = (await kv.get("lead:" + id, "json").catch(() => null)) || v; // 확인하는 몇 초 사이 사람이 고친 것(입금 확인 · 모델링 · 메모)은 지킨다
+      if (c.ext && c.ext.no !== x.no) continue;
+      c.ext = x; if (v.book) c.book = v.book; if (L.status !== st0 && c.status === st0) c.status = L.status; c.updatedAt = now; L.status = c.status;
+      await kv.put("lead:" + id, JSON.stringify(c), { expirationTtl: LEAD_TTL }); }
   }
   return out;
+}
+
+// ── 3D 업무 현황 (관리자 '3D 업무 현황' 탭) ─────────────────────────────
+// 문의함의 3D 의뢰만 모아 결제 · 모델링 · JLC 제작 · 배송을 한 화면에. 단계 나누기는 화면(admin/index.html 의 b3Stage)이 하고,
+// 서버는 ① 견적서의 결제 기록 붙이기 ② JLC · 택배 새로 확인(읽기만, 돈이 나가는 주문은 안 함) ③ 계좌이체 입금 확인 · 되돌리기만 한다.
+const P3B_MD = { todo: "모델링 필요", doing: "모델링 중", check: "손님 확인 중", done: "모델링 끝" };
+const P3B_BANK = "계좌이체";
+// JLC 주문 목록 사진 한 장 (KV p3b:jlc): 어느 문의에 이어졌는지는 화면이 번호로 찾는다. 쇼핑몰 주문에 이어진 것 · 아득 키트 부품은 뺀다
+async function p3bSnap(kv, orders, batches, now) {
+  const used = new Set(); for (const o of orders) for (const f of [...(o.fabs || []), o.fab].filter(Boolean)) { used.add(f.no); if (f.jno) used.add(f.jno); }
+  const rows = [];
+  for (const B of batches) { if (used.has(B.no) || B.xs.some((x) => used.has(x.orderNo))) continue;
+    const t = (x) => Date.parse(String(x.createTime || x.payTime || "").replace(" ", "T") + "+08:00") || 0, fn = (x) => String(x.fileName || (x.productInfo || {}).fileName || "").slice(0, 80);
+    if (B.xs.every((x) => /^(?:JLC_)?[A-Z]{2}-\d{2}|^JLC_[A-Z]{2}_/.test(fn(x)))) continue;
+    rows.push({ no: B.no, nos: B.xs.map((x) => x.orderNo), at: Math.min(...B.xs.map(t)), files: B.xs.slice(0, 3).map(fn), n: B.xs.length, qty: B.xs.reduce((s, x) => s + (+(x.productInfo || {}).quantity || 0), 0),
+      usd: Math.round(B.xs.reduce((s, x) => s + (+x.productFee || 0) + (+x.shippingCharge || 0) + (+x.tariffChargesMoney || 0), 0) * 100) / 100,
+      pay: B.xs.some((x) => x.closeReason) ? "closed" : B.xs.every((x) => !x.payStatus || x.payStatus === "paySuccess") ? "paid" : "wait" }); }
+  await kv.put("p3b:jlc", JSON.stringify({ at: now, rows: rows.slice(0, 40) }));
+}
+async function p3bInfo(env, kv, rows, money) { // 문의 줄에 견적서 결제 기록(q)을 붙이고 JLC 마지막 확인 시각을 준다
+  const want = rows.filter((l) => l.qdoc && is3dLead(l) && l.status !== "lost");
+  for (let i = 0; i < want.length; i += 25) await Promise.all(want.slice(i, i + 25).map(async (l) => { const q = await kv.get("qdoc:" + l.qdoc, "json").catch(() => null); if (!q) return; const p = q.payment || {};
+    l.q = { no: q.no, item: (q.items || [])[0] ? q.items[0].name + (q.items.length > 1 ? ` 외 ${q.items.length - 1}개` : "") : "", total: qdocSum(q).total, acceptedAt: q.acceptedAt || 0, paidAt: q.paidAt || 0, viewedAt: q.viewedAt || 0, method: q.paidAt ? p.method || "카드" : "", bank: !!(q.paidAt && !p.key), receipt: p.receipt || "", end: q.at + (q.validDays || 14) * 864e5 }; }));
+  const s = (await kv.get("p3b:jlc", "json").catch(() => null)) || { at: 0, rows: [] }; if (!money) s.rows = s.rows.map(({ usd, ...r }) => r);
+  return { at: s.at, jlc: s.rows, on: jlcKeys(env), trk: trkOn(env), err: s.err || "" };
+}
+async function p3Board(env, kv, b, only3d, now = Date.now()) {
+  if (!kv) return { error: "저장 공간이 없습니다." };
+  if (b.op === "sync") { // 지금 확인: 1분에 한 번만 (여러 기기에서 열어 두어도 JLC 를 자주 부르지 않게)
+    const last = (await kv.get("p3b:jlc", "json").catch(() => null)) || { at: 0, rows: [] };
+    if (now - (+(await kv.get("p3b:lock")) || 0) < 60e3) return { ok: true, skip: true, at: last.at };
+    await kv.put("p3b:lock", String(now), { expirationTtl: 120 });
+    const all = await listJson(kv, "lead:", 500), out = { ok: true, at: now };
+    if (jlcKeys(env)) { const jl = await jlcOrderMap(env);
+      if (jl.error) { out.error = "JLC 에서 주문을 받아 오지 못했습니다: " + jl.error; out.at = last.at; await kv.put("p3b:jlc", JSON.stringify({ ...last, err: out.error })); }
+      else { out.leads = await jlcLeadSync(env, kv, all.filter(jlcLeadWant), jl.map, now).catch(() => "error"); await p3bSnap(kv, await listJson(kv, "shop:o:", 500), jl.batches, now); } }
+    if (trkOn(env)) for (const l of all.filter((l) => l.status === "shipped" && is3dLead(l) && l.ship && TRK_ID[l.ship.carrier] && l.ship.no && (l.trk || {}).code !== "DELIVERED" && now - (l.trkAt || 0) > 10 * 60e3).slice(0, 15)) {
+      const r = await trackFetch(env, l.ship.carrier, l.ship.no); if (!r) continue;
+      const c = await kv.get("lead:" + l.id, "json"); if (!c || !c.ship || c.ship.no !== l.ship.no) continue;
+      const e = r.ev[r.ev.length - 1]; c.trkAt = now; c.trk = { code: r.code, name: TRK_ST[r.code] || "", at: e ? e.t : "", d: e ? e.d : "" }; await kv.put("lead:" + l.id, JSON.stringify(c), { expirationTtl: LEAD_TTL }); }
+    return out;
+  }
+  const id = String(b.id || ""); if (!/^[\w-]{6,40}$/.test(id)) return { error: "문의를 찾지 못했습니다." };
+  const L = await kv.get("lead:" + id, "json"); if (!L || (only3d && !is3dLead(L))) return { error: "문의를 찾지 못했습니다." };
+  const q = L.qdoc ? await kv.get("qdoc:" + L.qdoc, "json").catch(() => null) : null;
+  const save = async () => { L.updatedAt = now; await kv.put("lead:" + id, JSON.stringify(L), { expirationTtl: LEAD_TTL }); if (q) await kv.put("qdoc:" + L.qdoc, JSON.stringify(q), { expirationTtl: LEAD_TTL }); return { ok: true, lead: { id, ...L } }; };
+  if (b.op === "bank") { // 계좌이체 입금 확인: 견적서도 '결제 완료'로 바꿔 손님이 카드로 한 번 더 결제하지 못하게 한다
+    if (q && q.paidAt) return { error: "이미 결제가 확인된 견적입니다. 화면을 새로 고쳐 주세요." };
+    if (!["new", "quoted", "accepted"].includes(L.status)) return { error: "이미 결제 다음 단계입니다. 화면을 새로 고쳐 주세요." };
+    L.bankFrom = L.status; L.status = "paid"; L.payHow = "bank"; L.paidAt = now; L.acceptedAt = L.acceptedAt || now;
+    if (q) { q.bankAcc = q.acceptedAt || 0; q.acceptedAt = q.acceptedAt || now; q.paidAt = now; q.payment = { method: P3B_BANK, approvedAt: new Date(now).toISOString() }; if (!L.amount) L.amount = qdocSum(q).total; }
+    return save();
+  }
+  if (b.op === "unbank") { // 잘못 눌렀을 때 되돌리기 (카드 결제는 여기서 못 되돌린다)
+    if (L.payHow !== "bank" || L.status !== "paid" || (q && q.payment && q.payment.key)) return { error: "되돌릴 수 있는 입금 확인이 아닙니다." };
+    L.status = L.bankFrom || "accepted"; delete L.payHow; delete L.paidAt; if (L.status !== "accepted") delete L.acceptedAt; delete L.bankFrom;
+    if (q) { q.acceptedAt = q.bankAcc || 0; if (!q.acceptedAt) delete q.acceptedAt; delete q.paidAt; delete q.payment; delete q.bankAcc; }
+    return save();
+  }
+  return { error: "모르는 요청입니다." };
 }
 
 // ══ 세금 자동화 (매일 정기 작업) ══════════════════════════════════════════════

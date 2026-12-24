@@ -317,6 +317,8 @@
   관리자 → 설정 · 백업 → '3D 도구 무제한' 카드에서 기기별로 켜고 끈다. 비밀번호를 바꾸면 모든 기기에서 풀린다.
 - 2026-11-30: GitHub Secret `TOOLS_CRON_KEY` 확인 — 수동 실행 응답 200(키 일치). 정기 작업은 **기본 갈래**(seocho)에 있어야 돌아서 `tools-sub-renew.yml` 을 그 갈래에도 넣음.
   토스 답변: 자동결제에 간편결제(네이버페이 · 토스페이)는 **불가** → 간편결제는 30일 이용권(일반 결제창)으로만.
+- 2026-12-24 **3D 업무 현황**(관리자 탭 `p3b`, 권한 inbox 또는 p3): 3D 의뢰만 문의 · 견적 → 입금 대기 → 모델링 → 제작 준비 → 제작 중 → 해외 배송 → 국내 배송 → 완료. 단계 나누기는 화면 `b3Stage`, 자료는 `/api/admin/leads?board=1`(견적서 결제 기록 `l.q`),
+  `POST /api/admin/p3board {op}`: `sync`(JLC · 택배 읽기만, 1분에 한 번, KV `p3b:jlc`) · `bank`(계좌이체 입금 확인 → 문의 paid + 견적서 paidAt · 계좌이체, 카드 이중 결제 막음) · `unbank`(되돌리기). 모델링 단계는 `lead.md`(todo · doing · check · done). 입금 확인은 장부에 적지 않는다(매출은 '완료 처리'에서 한 번).
 - 남은 것: 구글(`GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET`) 또는 카카오(유어딜 앱 `KAKAO_REST_API_KEY` · `KAKAO_CLIENT_SECRET`) 로그인 키,
   GitHub Actions Secret `TOOLS_CRON_KEY`(= `CRON_KEY` 와 같은 값). 설정 상태는 관리자 → '구독' 탭 맨 위 줄에서 보인다.
 
