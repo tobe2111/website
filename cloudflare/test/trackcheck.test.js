@@ -165,3 +165,26 @@ test("주간 요약: 멈춘 광고를 '잘 맞고 있다'고 쓰지 않음 · �
   assert.match((await M.weeklyMail(db, { account_id: "7654321", name: "가게" }, rep(1), now)).html, /10일째/);
   assert.doesNotMatch((await G.weeklyMail(db, { customer_id: "1234567890", name: "가게" }, rep(80), now)).html, /10일째/);
 });
+
+test("고객에게 보낼 문구: 문제가 있는 것만, 카카오 채팅 링크는 늘", () => {
+  const google = { totals: { clk: 21407 }, conversionSetup: { status: "no_purchase", purchase: 0, title: "x", actions: [{ name: "신청", kind: "문의", on: true, recent: 0 }, { name: "페이지 조회", kind: "페이지 방문", on: true, recent: 0 }] } };
+  const none = T.scanTags("<html></html>", "https://a.example.com/"), tagged = T.scanTags(PAGE, "https://a.example.com/");
+  const ask = (o, i = 0) => T.fixAsk(T.checklist(o).sections[i], { name: "가게", url: "https://a.example.com/land" });
+  const a = ask({ scan: none, google });
+  assert.match(a, /1\. 홈페이지 모든 페이지에 구글 태그를 붙여/);
+  assert.match(a, /2\. 상담 · 신청을 마친 화면/);
+  assert.match(a, /https:\/\/a\.example\.com\/land/);
+  assert.match(a, /pf\.kakao\.com\/_AITdn\/chat/);
+  const b = ask({ scan: tagged, google });
+  assert.match(b, /페이지를 본 기록이 0건/);
+  assert.match(b, /신청이 몇 건이었는지/);
+  assert.doesNotMatch(b, /지금은 보이지 않습니다/);
+  assert.match(ask({ scan: none }, 2), /메타 픽셀을 붙여/);
+  assert.equal(ask({ scan: tagged }, 2), "", "문제가 없으면 문구도 없음");
+  assert.equal(ask({ google: { conversionSetup: { status: "no_purchase", purchase: 0, title: "x", actions: [] } } }), "", "구글 계정 안에서 우리가 할 일은 부탁하지 않음");
+  assert.equal(ask({ scan: T.scanTags("", "https://smartstore.naver.com/x") }), "", "붙일 수 없는 곳");
+  assert.match(T.trackAsk("가게"), /pf\.kakao\.com/);
+  for (const s of [a, b, T.trackAsk("가게")]) assert.ok(!s.includes("\u2014"));
+  google.conversionSetup.actions[1].recent = 50;
+  assert.match(ask({ scan: tagged, google }), /정말 없었는지/);
+});
