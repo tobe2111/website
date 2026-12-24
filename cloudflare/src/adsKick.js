@@ -33,11 +33,46 @@ const WATCH_MINUTE = 10;
 
 // 오늘(한국 날짜) 리포트가 아직 안 온 분석 대상 계정 수
 const MEDIA = [
-  { key: "google", file: "google-ads.yml", from: 7 * 60 + 40,
+  { key: "google", file: "google-ads.yml", from: 7 * 60 + 40, reports: "gads_reports",
     sql: "SELECT COUNT(*) AS n FROM gads_accounts a LEFT JOIN gads_reports r ON r.customer_id=a.customer_id WHERE a.managed=1 AND (r.updated_at IS NULL OR r.updated_at < ?)" },
-  { key: "meta", file: "meta-ads.yml", from: 7 * 60 + 50,
+  { key: "meta", file: "meta-ads.yml", from: 7 * 60 + 50, reports: "meta_reports",
     sql: "SELECT COUNT(*) AS n FROM meta_accounts a LEFT JOIN meta_reports r ON r.account_id=a.account_id WHERE a.managed=1 AND (r.updated_at IS NULL OR r.updated_at < ?)" },
 ];
+
+// ---------- 구글 · 메타 화면의 [지금 분석] ----------
+// 광고를 바꾸는 단추가 아니라 아침 분석을 지금 한 번 더 돌리는 단추. 여러 번 눌러 겹쳐 돌지 않게 10분에 한 번
+const MEDIA_GAP_MS = 10 * 60e3, MEDIA_LATE_MS = 20 * 60e3;
+export const mediaRunKey = (key) => `ads_media_run:${key}`;
+export async function runMedia(env, key, by = "", now = Date.now(), fetchImpl = fetch) {
+  const m = MEDIA.find((x) => x.key === key), db = env.DB;
+  const token = String((await withStoredKeys(env, db, db)).GITHUB_ACTIONS_TOKEN || "").trim();
+  if (!m || !token) return { ok: false, text: "GitHub 실행 키가 없어 시작하지 못했습니다. '설정 · 보안 → 열쇠 칸'에 넣어 주세요." };
+  const raw = (await D.getSetting(db, mediaRunKey(key))) || "";
+  let st = {};
+  try { st = JSON.parse(raw || "{}") || {}; } catch {}
+  const left = MEDIA_GAP_MS - (now - Date.parse(st.at || 0));
+  if (left > 0) return { ok: false, text: `방금 시작했습니다. ${Math.ceil(left / 60e3)}분 뒤에 다시 누를 수 있습니다.` };
+  // 먼저 '시작함'으로 찜 (두 사람이 동시에 눌러도 한 번만)
+  const mine = JSON.stringify({ at: new Date(now).toISOString(), by: String(by).slice(0, 40) });
+  const won = raw ? await db.prepare("UPDATE settings SET value=? WHERE key=? AND value=?").bind(mine, mediaRunKey(key), raw).run()
+    : await db.prepare("INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO NOTHING").bind(mediaRunKey(key), mine).run();
+  if (won && won.meta && won.meta.changes === 0) return { ok: false, text: "방금 다른 분이 시작했습니다." };
+  const r = await dispatch(token, m.file, { mode: "sync" }, fetchImpl);
+  if (r.ok) return { ok: true, text: "분석을 시작했습니다. 보통 2~3분 걸립니다. 잠시 뒤 새로고침해 주세요." };
+  await D.setSetting(db, mediaRunKey(key), "{}");                       // 시작 못 했으면 바로 다시 누를 수 있게
+  return { ok: false, text: r.status === 401 ? "GitHub 실행 키가 거절됐습니다(만료되었거나 지워짐). 새 키로 바꿔 주세요."
+    : `분석을 시작하지 못했습니다${r.status ? ` (GitHub 응답 ${r.status})` : ""}. 잠시 뒤 다시 눌러 주세요.` };
+}
+// 누른 뒤 어떻게 됐나: running 도는 중 · done 새 리포트가 옴 · late 20분이 지나도 안 옴 · "" 최근에 누른 적 없음
+export async function mediaRunState(db, key, now = Date.now()) {
+  const m = MEDIA.find((x) => x.key === key);
+  let st = {};
+  try { st = JSON.parse((await D.getSetting(db, mediaRunKey(key))) || "{}") || {}; } catch {}
+  const at = Date.parse(st.at || "");
+  if (!m || !Number.isFinite(at) || now - at > 86400e3) return { state: "", wait: false };
+  const got = await D.first(db, `SELECT COUNT(*) AS n FROM ${m.reports} WHERE updated_at > ?`, new Date(at).toISOString().slice(0, 19).replace("T", " ")).catch(() => null);
+  return { state: got && Number(got.n) ? "done" : now - at > MEDIA_LATE_MS ? "late" : "running", at: st.at, wait: now - at < MEDIA_GAP_MS };
+}
 
 const kst = (ms) => new Date(ms + KST);
 const ymd = (d) => d.toISOString().slice(0, 10);

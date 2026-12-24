@@ -7,7 +7,7 @@ import { layout, assetUrl, flash } from "./render.js";
 import { html, back } from "./http.js";
 import * as D from "./db.js";
 import * as M from "./metaAds.js";
-import { side, alertsBlock, insightsBlock } from "./gadsPages.js";
+import { side, alertsBlock, insightsBlock, runNowRow } from "./gadsPages.js";
 import { prepList, prepBadge } from "./adsNav.js";
 
 const HERE = "/super/meta";
@@ -111,7 +111,7 @@ export function effectsBlock(a, report, actions = [], csrf = "") {
 }
 
 export function reportBlock(a, report, csrf, done = new Set(), actions = []) {
-  if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 지금 보려면 GitHub → Actions → <b>메타 광고 AI 리포트</b> → Run workflow 에서 <b>sync</b> 를 누르세요.</p>`;
+  if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 바로 보려면 위 <b>지금 분석</b>을 누르세요.</p>`;
   const t = report.totals || {}, prof = report.mode === "profit", known = Number(a.margin_confirmed) === 1, held = Number(report.marginHeld) || 0;
   const sets = (report.adsets || []).slice(0, 15).map((s) => `<tr><td class="ads-l">${esc(s.name)}<span class="ads-sub2">${esc(s.campaign || "")}</span></td>
     <td>${M.won(s.cost)}</td><td>${prof ? pct(s.realRoas) : "-"}</td><td>${prof && known ? M.won(s.profit) : "-"}</td>
@@ -139,6 +139,13 @@ export function reportBlock(a, report, csrf, done = new Set(), actions = []) {
     ${tired ? `<details class="ads-diag"><summary>지친 소재 (새 소재로 바꿀 때)</summary><ul class="ads-small">${tired}</ul></details>` : ""}
     ${sets ? `<details class="ads-diag"><summary>광고세트 판정</summary><div class="table-scroll"><table class="ads-table"><thead><tr><th class="ads-l">광고세트</th><th>광고비</th><th>실제 ROAS</th><th>실제 이익</th><th class="ads-l">판정</th></tr></thead><tbody>${sets}</tbody></table></div></details>` : ""}
     <p class="ads-small ads-muted">리포트 ${esc(stamp(report.generatedAt))} · ${esc((report.period || {}).since || "")} ~ ${esc((report.period || {}).until || "")}</p>`;
+}
+
+export async function superMetaRun(ctx) {
+  const { runMedia } = await import("./adsKick.js");
+  const r = await runMedia(ctx.env, "meta", ctx.user.name);
+  if (r.ok) await audit(ctx, "메타광고지금분석", "");
+  return back(HERE, r.text, !r.ok);
 }
 
 export async function superMeta(ctx) {
@@ -176,11 +183,12 @@ export async function superMeta(ctx) {
   const prep = [
     [!missing.length, "메타 토큰 넣기", `<a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 <code>META_ACCESS_TOKEN</code>(시스템 사용자 토큰, ads_management 권한)을 넣습니다. 앱 시크릿(<code>META_APP_SECRET</code>)도 넣으면 더 안전합니다.`],
     [accounts.length > 0, "광고 계정 추가", found.length ? "아래 '아직 추가하지 않은 광고 계정'에서 고릅니다. 마진율은 나중에 넣어도 됩니다." : missing.length ? "토큰을 넣으면 볼 수 있는 계정을 불러와 골라서 추가합니다." : `<a href="${HERE}/discover">토큰으로 볼 수 있는 계정 불러오기</a>에서 골라서 추가합니다.`],
-    [anyReport, "첫 분석", "계정을 넣은 다음 날 아침 자동 실행 뒤에 제안이 올라옵니다."],
+    [anyReport, "첫 분석", "계정을 넣은 다음 날 아침 자동으로 돌고, 바로 보려면 아래 <b>지금 분석</b>을 누릅니다."],
   ];
   const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">메타 연결 ${prepBadge(prep)}</h2>
     ${prepList(prep) || `<p class="panel-hint">메타 앱이 아직 '개발' 단계거나 광고 관리 권한 검수 전이면, 앱을 만든 사람이 관리하는 광고 계정만 바뀝니다.</p>`}
-    ${missing.length ? "" : `<p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/check">연결 확인</a> 토큰 · 권한 · 계정마다 접근이 되는지 읽기만 해서 알려 줍니다.</p>`}</section>`;
+    ${missing.length ? "" : `<p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/check">연결 확인</a> 토큰 · 권한 · 계정마다 접근이 되는지 읽기만 해서 알려 줍니다.</p>`}
+    ${!missing.length && accounts.some((a) => a.managed) ? await runNowRow(db, "meta", `${HERE}/run`, csrf) : ""}</section>`;
   const addPanel = `<details class="panel panel-fold"${accounts.length || found.length ? "" : " open"}><summary class="panel-title">메타 계정 추가</summary>
     <p class="panel-hint">광고 관리자 주소의 <b>act=</b> 뒤 숫자(광고 계정 번호)를 넣으면(마진율은 모르면 비워 두기), 다음 아침 자동 실행부터 분석해 '적용하면 바뀔 것'을 올립니다. 토큰을 가진 비즈니스가 이 광고 계정에 접근 권한이 있어야 합니다.</p>
     ${missing.length ? "" : `<p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/discover">토큰으로 볼 수 있는 계정 불러오기</a> 번호를 찾아 옮겨 적지 않고 골라서 추가합니다.</p>`}

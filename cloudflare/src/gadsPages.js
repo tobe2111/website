@@ -30,6 +30,18 @@ function sameOrigin(ctx) {
   return !o || o === ctx.url.origin || /^https:\/\/ads\.ur-team\.com$/i.test(o);
 }
 
+// [지금 분석] 줄: 구글 · 메타 화면이 함께 씀
+export async function runNowRow(db, key, action, csrf) {
+  const { mediaRunState } = await import("./adsKick.js");
+  const s = await mediaRunState(db, key);
+  const note = s.state === "running" ? `분석하는 중입니다 (${esc(stamp(s.at))} 시작). 보통 2~3분 걸립니다. <a href="${action.replace(/\/run$/, "")}" style="text-decoration:underline">새로고침</a>`
+    : s.state === "done" ? `${esc(stamp(s.at))}에 시작한 분석이 끝나 새 리포트가 올라왔습니다.`
+    : s.state === "late" ? `${esc(stamp(s.at))}에 시작한 분석의 결과가 오지 않았습니다. 최근 28일 광고비가 없는 계정이면 정상이고, 아니면 연결 확인을 눌러 주세요.`
+    : "매일 아침 자동으로 돌지만, 설정을 바꿨거나 바로 보고 싶을 때 누르세요.";
+  return `<form method="post" action="${action}" class="ads-row"><input type="hidden" name="_csrf" value="${esc(csrf)}" />
+    <button class="btn btn-ghost btn-sm"${s.wait ? " disabled" : ""}>지금 분석</button><span class="ads-small ads-muted" role="status">${note}</span></form>`;
+}
+
 // 처음 세팅안 요청 칸: 업종을 적으면 다음 자동 실행부터 사흘 동안(캠페인이 없는 계정은 계속) 세팅안을 만든다
 function setupFields(a) {
   const b = (a && G.parseSetupBrief(a.setup_brief)) || {};
@@ -241,7 +253,7 @@ export function setupBlock(a, report, csrf, made = false) {
 }
 
 function reportBlock(a, report, applied, undo = null) {
-  if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 지금 보려면 GitHub → Actions → <b>구글 광고 AI 리포트</b> → Run workflow 에서 <b>sync</b> 를 누르세요.</p>`;
+  if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 바로 보려면 위 <b>지금 분석</b>을 누르세요.</p>`;
   const t = report.totals || {}, prof = report.mode === "profit", known = Number(a.margin_confirmed) === 1, held = Number(report.marginHeld) || 0;
   const camps = (report.campaigns || []).slice(0, 12).map((c) => `<tr><td>${esc(c.name)}<span class="ads-sub2">${esc(c.channelKo || "")} · ${esc(c.biddingKo || "")}</span></td>
     <td>${won(c.cost)}</td><td>${prof ? pct(c.realRoas) : "-"}</td><td>${prof && known ? won(c.profit) : "-"}</td>
@@ -306,13 +318,14 @@ export async function superGads(ctx) {
     [!missing.length, "구글 열쇠 넣기", `<a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 ${missing.map((k) => `<code>${esc(k)}</code>`).join(" ")} 를 넣습니다. 받는 법은 revate 저장소 <code>googleads/README.md</code>.`],
     [!!G.digits(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID), "관리자 계정 번호 넣기", "열쇠 칸에 <code>GOOGLE_ADS_LOGIN_CUSTOMER_ID</code>(관리자 계정 10자리)를 넣으면 연결된 광고주를 골라 추가할 수 있습니다."],
     [accounts.length > 0, "광고 계정 추가", "아래 목록에서 고르거나 '구글 계정 추가'에 고객 ID 를 넣습니다. 마진율은 나중에 넣어도 됩니다."],
-    [anyReport, "첫 분석", "계정을 넣은 다음 날 아침 자동 실행 뒤에 제안이 올라옵니다."],
+    [anyReport, "첫 분석", "계정을 넣은 다음 날 아침 자동으로 돌고, 바로 보려면 아래 <b>지금 분석</b>을 누릅니다."],
   ];
   const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">구글 연결 ${prepBadge(prep)}</h2>
     ${prepList(prep) || `<p class="panel-hint">구글 클라우드 프로젝트가 아직 <b>테스트</b> 단계면 테스트 계정만 바뀝니다. 실제 계정은 'Explorer' 이상, 광고주 연결 초대는 'Basic' 이상이 필요합니다.</p>`}
     <div class="ads-row"><button type="button" class="btn btn-ghost btn-sm" data-gads-check>연결 확인</button>
       <span class="ads-small ads-muted">로그인과 연결된 광고주 목록을 읽기만 해서 확인</span></div>
     <div data-gads-check-out aria-live="polite"></div>
+    ${!missing.length && accounts.some((a) => a.managed) ? await runNowRow(db, "google", `${HERE}/run`, csrf) : ""}
   </section>`;
   // 관리자 계정에 이미 연결된 광고주: 매일 아침 찾아 둔 목록에서 골라 한 번에 추가 (번호를 손으로 치지 않게)
   const have = new Set(accounts.map((a) => G.digits(a.customer_id)));
@@ -404,6 +417,13 @@ export async function superGadsDelete(ctx) {
 }
 
 // [연결 확인]: 로그인 · 계정 목록 · 관리자 계정 아래 광고주 (JSON). 읽기만 한다.
+export async function superGadsRun(ctx) {
+  const { runMedia } = await import("./adsKick.js");
+  const r = await runMedia(ctx.env, "google", ctx.user.name);
+  if (r.ok) await audit(ctx, "구글광고지금분석", "");
+  return back(HERE, r.text, !r.ok);
+}
+
 export async function superGadsCheck(ctx) {
   if (!sameOrigin(ctx)) return json({ error: "다른 사이트에서 보낸 요청은 받지 않습니다." }, 403, NOSTORE);
   const { withStoredKeys } = await import("./keys.js");
