@@ -341,10 +341,10 @@ body{word-break:keep-all;overflow-wrap:break-word}
 th,td.n{white-space:nowrap}
 @media(max-width:700px){
   .scroll{-webkit-overflow-scrolling:touch}
-  .scroll>table:not(.itbl):not(.sp-t){min-width:max-content}
-  .scroll>table:not(.itbl):not(.sp-t) td{min-width:4.5em;max-width:15em}
+  .scroll>table:not(.itbl):not(.sp-t):not(.mcard){min-width:max-content}
+  .scroll>table:not(.itbl):not(.sp-t):not(.mcard) td{min-width:4.5em;max-width:15em}
   .card table:not(.itbl):not(.sp-t):not(.calc){display:block;overflow-x:auto;max-width:100%}
-  .scroll>table:not(.itbl):not(.sp-t){display:table}
+  .scroll>table:not(.itbl):not(.sp-t):not(.mcard){display:table}
   .sum b{font-size:19px;white-space:nowrap}
 }
 /* 쇼핑몰 탭: 자주 안 쓰는 카드는 묶어서 접어 둔다 */
@@ -469,6 +469,30 @@ p.clamp{margin-bottom:0}.row+.scroll{margin-top:8px}.b3act input{width:170px}
 .sp-more{display:none}.b3sub{flex-wrap:wrap}.b3t .c7{white-space:normal}.b3t .c7 .btn{white-space:nowrap}.b3t .c7 small{max-width:150px}.b3t .c4 select.md-doing{width:112px}
 @media(min-width:761px) and (max-width:1420px){.b3sub{max-width:250px}.b3sub select:first-child{max-width:150px}.b3t .c1{max-width:200px}}
 header .brand{display:flex;align-items:center;gap:8px}header .brand img{display:block;width:95px;height:18px}header .brand span{margin:0;line-height:1;padding-top:3px}@media(min-width:901px){header .brand{padding-bottom:10px}}
+/* 휴대폰: 장부 · 쇼핑몰 주문은 표 대신 한 줄 카드, 누르면 펼침 */
+.m-more,.lt .xl{display:none}
+table:has(>tbody>tr:only-child>td.muted[colspan])>thead{display:none}
+.scroll>table:has(>tbody>tr:only-child>td.muted[colspan]){min-width:0!important}.scroll>table>tbody>tr:only-child>td.muted[colspan]{max-width:none!important;white-space:normal;border:0}
+.fold{margin-top:12px;border:1px solid var(--line);border-radius:9px;padding:0 12px}.fold>summary{cursor:pointer;font-weight:600;font-size:13.5px;min-height:42px;display:flex;align-items:center;gap:8px;list-style:none}.fold>summary::-webkit-details-marker{display:none}.fold>summary::before{content:"";width:7px;height:7px;border:solid #8a919c;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s;flex:none;margin:0 3px}.fold[open]>summary::before{transform:rotate(45deg)}.fold[open]{padding-bottom:12px}.fold>summary>span{white-space:nowrap}.fold>summary small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;color:var(--muted);font-size:12.5px}
+.ck{grid-template-columns:minmax(0,1fr)}.ck>li.ckf{padding:0;border:0;background:none}.ckf .fold{margin:0}.ckf .ck{margin:0}
+.morerow{display:block;width:100%;margin-top:8px}
+@media(max-width:900px){.scroll:has(>.mcard){border:0;border-radius:0;max-height:none;overflow:visible}.mcard,.mcard>tbody{display:block}.mcard>thead{display:none}.mcard>tbody>tr{border-bottom:1px solid #eceff3}.mcard>tbody>tr:only-child:has(>td[colspan]){display:block}.mcard>tbody>tr{background:none!important}.mcard>tbody>tr>td{border:0;padding:0;text-align:left;background:none!important}
+  .mcard .m-more{display:grid;place-items:center;width:32px;height:44px;padding:0;border:0;background:none;cursor:pointer}.mcard .m-more::before{content:"";width:8px;height:8px;border:solid #8a919c;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .15s}.mcard .is-more .m-more::before{transform:translateY(2px) rotate(225deg)}.mcard tr.is-more{background:#f6f8ff!important}
+  .lt>tbody>tr:not(:has(>td[colspan])){display:grid;grid-template-columns:auto auto minmax(0,1fr) auto 32px;gap:3px 8px;align-items:center;padding:9px 0;cursor:pointer}
+  .lt td:nth-child(4){grid-area:1/1/2/4;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lt td:nth-child(4) br{display:none}.lt td:nth-child(4) .muted{font-weight:400;margin-left:6px}.lt td:nth-child(8){grid-area:1/4;font-weight:700;white-space:nowrap}
+  .lt td:nth-child(2){grid-area:2/1}.lt td:nth-child(1){grid-area:2/2;font-size:12.5px;color:var(--muted)}.lt td:nth-child(3){grid-area:2/3/3/5;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lt td:nth-child(9){grid-area:1/5/3/6}.lt td:nth-child(9) .btn{display:none}.lt td:nth-child(n+5):nth-child(-n+7){display:none}
+  .lt .is-more td:nth-child(4){white-space:normal}.lt .is-more .xl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;grid-column:1/-1;padding-top:8px;font-size:13px;color:var(--ink2)}.lt .is-more .xl .btn{border:1px solid var(--line)!important;background:#fff!important;padding:0 14px!important;margin:0}.lt .is-more .xl [data-edit]{margin-left:auto}
+  .ot>tbody>tr:not(:has(>td[colspan])){display:grid;grid-template-columns:minmax(0,1fr) auto 32px;gap:3px 8px;align-items:center;padding:11px 0}
+  .ot td:nth-child(3){grid-area:1/1}.ot td:nth-child(3) br,.ot td:nth-child(1) br{display:none}.ot td:nth-child(3) .muted{margin-left:6px;font-size:12.5px}.ot td:nth-child(5){grid-area:1/2;font-weight:700;text-align:right;white-space:nowrap}.ot td:nth-child(5) :is(br,.muted){display:none}
+  .ot td:nth-child(1){grid-area:3/1/4/3;font-size:12.5px;color:var(--muted)}.ot td:nth-child(1) .muted{margin-left:6px}.ot td:nth-child(2){display:none}.ot td:nth-child(4){grid-area:2/1/3/3;font-size:13.5px}.ot tr:not(.is-more) td:nth-child(4)>:not(b.bad){display:none}.ot tr:not(.is-more) td:nth-child(4)>b.bad{display:block}
+  .ot td:nth-child(6){grid-column:1/-1}.ot td:nth-child(7){grid-column:1/-1}.ot td:nth-child(8),.ot td:nth-child(9){grid-column:1/-1}.ot tr:not(.is-more) td:nth-child(n+6):nth-child(-n+9){display:none}.ot td:nth-child(10){grid-area:1/3/4/4}
+  .ot .is-more td:nth-child(5) :is(br,.muted){display:inline}.ot .is-more td:nth-child(5) .muted{display:block}.ot .is-more td:nth-child(5) br{display:none}.ot .is-more td:nth-child(7){display:grid;grid-template-columns:minmax(0,130px) minmax(0,1fr);gap:8px}.ot .is-more td:nth-child(7) :is(select,input){width:100%!important;margin:0}.ot .is-more td:nth-child(7)>:is(b,span){grid-column:1/-1}.ot td:nth-child(7) br,.ot td:nth-child(8) br,.ot td:nth-child(9) br{display:none}.ot .is-more td:nth-child(8){display:flex;gap:8px}.ot .is-more td:nth-child(8) .btn{margin:0!important;flex:1}.ot .is-more td:nth-child(8) [data-save]{background:var(--accent);color:#fff;border-color:var(--accent)}.ot td:nth-child(6) select{width:100%}
+  .pt>tbody>tr:not(:has(>td[colspan])){display:flex;flex-wrap:wrap;gap:2px 10px;padding:10px 0;font-size:13px}.pt td:nth-child(1),.pt td:nth-child(7){display:none}.pt td:nth-child(2){flex:1 1 55%;font-weight:600;font-size:14px}.pt td:nth-child(5){margin-left:auto;font-size:14px}.pt td:nth-child(2),.pt td:nth-child(5){order:-1}
+  .pt td:nth-child(3)::before{content:"원가 ";color:var(--muted)}.pt td:nth-child(4)::before{content:"판매 ";color:var(--muted)}.pt td:nth-child(6)::before{content:"추천 ";color:var(--muted)}.pt td:nth-child(8){margin-left:auto}.pt td:nth-child(8) .btn{min-height:30px;padding:0 8px;border:0;background:none}
+  .ostag{display:inline-block!important}}
+@media(min-width:901px){.ot td:nth-child(10),.ot th:nth-child(10){display:none}}
+.ostag{display:none;margin-left:6px;padding:1px 7px;border-radius:9px;background:#eef1f5;color:#3b4452;font-size:12px;font-weight:600}.ostag.go{background:#fff1dc;color:#8a4b00}
 .sp-sum,.sp-see,.sp-moren,.sp-help span{display:none}
 @media(max-width:1100px){.sp-q{max-width:none;flex-basis:100%}.sp-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px;max-width:calc(100% + 24px)}.sp-chips button{flex:none}
   .sp-help{width:auto;height:auto;min-height:34px;border:0;background:none!important;color:var(--accent)!important;font-size:0}.sp-help span{display:inline;font-size:13px}.sp-info:not(:has([aria-expanded=true])) .sp-kit{display:none}
@@ -573,7 +597,7 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
       <button class="btn" type="button" id="csv">엑셀(CSV)로 받기</button>
     </div>
     <div class="sum" id="listSum"></div>
-    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>날짜</th><th>구분</th><th>사업</th><th>거래처 · 내용</th><th>증빙</th><th class="n">공급가액</th><th class="n">부가세</th><th class="n">합계</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="scroll" style="margin-top:12px"><table class="mcard lt"><thead><tr><th>날짜</th><th>구분</th><th>사업</th><th>거래처 · 내용</th><th>증빙</th><th class="n">공급가액</th><th class="n">부가세</th><th class="n">합계</th><th></th></tr></thead><tbody id="rows"></tbody></table></div><button class="btn morerow" type="button" id="rowsMore" hidden></button>
   </div>
   <div class="card" id="impCard"><h2>카드 명세서 · 통장 내역 한꺼번에 넣기</h2>
     <p class="muted">카드사 · 은행 홈페이지에서 내려받은 <b>엑셀을 CSV 로 저장한 파일</b>을 고르거나, 표를 복사해 아래 칸에 붙여 넣으세요. 날짜 · 가게 이름 · 금액을 찾아 장부 줄로 바꿉니다.
@@ -592,14 +616,15 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
   <div class="card">
     <div class="row"><label>연도<select id="ty"></select></label><label>과세 유형<select id="ttype"><option value="general">일반과세자</option><option value="simple">간이과세자</option></select></label>
       <label id="rateWrap" hidden>업종 부가가치율<select id="trate"><option value="15">15% (소매 · 음식점)</option><option value="20" selected>20% (제조업 · 농임어업)</option><option value="25">25% (숙박업)</option><option value="30">30% (건설 · 운수 · 정보통신)</option><option value="40">40% (그 밖의 서비스)</option></select></label>
+    </div><p class="muted" id="tNext"></p>
+    <div class="sum" id="taxSum" style="margin-top:12px"></div>
+    <details class="fold"><summary>계산 기준과 저절로 하는 일 <small>가족 수, 공제, 마감 알림</small></summary><div class="row">
       <label>부양가족 수 (본인 포함)<input id="tfam" type="number" min="1" max="20" value="1" style="width:110px"></label>
       <label>그 밖의 소득공제 (원)<input id="tded" inputmode="numeric" value="0" style="width:150px"></label>
       <label class="chk" style="align-self:center"><input type="checkbox" id="tcard" checked> 카드 · 현금영수증 매출 세액공제 적용</label></div>
     <div class="row" style="margin-top:10px"><label class="chk"><input type="checkbox" id="trem" checked> 신고 · 납부 마감 14일 전 · 3일 전 · 당일에 휴대폰 알림</label>
       <label class="chk"><input type="checkbox" id="tfee" checked> 매달 지난달 토스 결제 수수료를 장부 '매입'에 저절로 기록</label>
-      <label class="chk"><input type="checkbox" id="trec" checked> 매달 3일에 지난달 토스 결제와 장부를 맞춰 보고 빠진 매출을 저절로 채움</label></div>
-    <p class="muted" id="tNext"></p>
-    <div class="sum" id="taxSum" style="margin-top:16px"></div>
+      <label class="chk"><input type="checkbox" id="trec" checked> 매달 3일에 지난달 토스 결제와 장부를 맞춰 보고 빠진 매출을 저절로 채움</label></div></details>
     <h3>부가가치세 (반기마다 신고)</h3>
     <div id="vatTables" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))"></div>
     <h3>종합소득세 (다음 해 5월 신고)</h3>
@@ -846,7 +871,7 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
     <p class="note" id="shLink" style="margin-top:10px">불러오는 중…</p>
     <div class="sum" id="shSum" style="margin-top:10px"></div>
     <p class="muted" style="margin-top:10px">결제가 끝난 주문은 '결제 완료'로 들어옵니다. <b>공장 주문 준비</b>를 열면 모델 아카이브에서 찾은 업체용 파일, 드라이브 폴더, 영어/중국어 주문 메모가 나옵니다. 업체에 주문한 뒤 '제작 중'으로 바꾸고, 물건을 보낼 때 <b>택배사, 송장 번호만 넣고 저장</b>하면 저절로 '발송'이 되고 손님에게 발송 알림이 갑니다. 그 뒤에는 배송 조회 열쇠가 있으면 택배사 기록을 몇 시간마다 받아 와 손님 주문 조회 화면에 보여 주고, 도착하면 '완료'로 바꾸고 배송 완료 알림까지 보냅니다.</p>
-    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>주문일</th><th>브랜드</th><th>주문자</th><th>상품</th><th class="n">금액</th><th>상태</th><th>송장</th><th></th><th>환불</th></tr></thead><tbody id="shRows"></tbody></table></div>
+    <div class="scroll" style="margin-top:12px"><table class="mcard ot"><thead><tr><th>주문일</th><th>브랜드</th><th>주문자</th><th>상품</th><th class="n">금액</th><th>상태</th><th>송장</th><th></th><th>환불</th><th></th></tr></thead><tbody id="shRows"></tbody></table></div>
   </div>
   <div class="card sp-card" id="spCard"><div class="sp-top"><h2>상품, 가격, 재고 <span class="sp-cnt" id="spCnt"></span></h2></div>
     <div class="sp-bar">
@@ -1171,6 +1196,10 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
 <section data-panel="vault" hidden>
   <div class="card" id="pcCard"><h2>브랜드 제품 원가표 (온등 · 아득 · 새 브랜드)</h2>
     <p class="muted">제품 하나를 만드는 데 드는 돈을 줄마다 더해 <b>개당 원가</b>를 냅니다. 자체 출력은 무게 × 원/g, 외주(JLC)는 달러 원가 + 배송비에 관부가세 · 환율을 곱한 값(마진 없음), 부품 · 포장 · 인건비는 원 단위로 넣습니다. '마진 계산기에서 보기'를 누르면 해외 판매 마진 계산기(margin.ur-team.com)에 제품 이름과 원가만 넘어갑니다. JLC 3D 연동이 승인되면 외주 줄의 달러 원가를 모델 파일로 자동으로 받아 오게 할 예정입니다.</p>
+    <div id="caBox" style="margin-top:14px"></div>
+    <label style="margin-top:10px;max-width:280px">추천 판매가 기준: 판매가의 몇 %를 남길까요<input id="pcTarget" type="number" min="5" max="60" step="1" value="30"></label>
+    <div class="scroll" style="margin-top:14px"><table class="mcard pt"><thead><tr><th>브랜드</th><th>제품</th><th class="n">개당 원가</th><th class="n">판매가</th><th class="n">남는 돈 (마진율)</th><th class="n" title="개당 원가 + 배송비에 부가세 · 결제 수수료(비어 있으면 3.3%)를 넣고, 판매가의 목표 % 가 남도록 계산">추천 판매가</th><th>고친 날</th><th></th></tr></thead><tbody id="pcRows"></tbody></table></div>
+    <details class="fold" id="pcForm"><summary><span id="pcFormT">+ 제품 원가 넣기</span></summary>
     <div class="grid">
       <label>브랜드<span class="selbtn"><select id="pcBrand" data-brands><option value="ondeung">온등</option><option value="adeuk">아득</option><option value="etc">기타</option></select><button class="btn sm" type="button" id="brAdd">+ 새 브랜드</button></span></label>
       <label>제품 이름<input id="pcName" maxlength="80" placeholder="예: 온등 달항아리 무드등"></label>
@@ -1184,10 +1213,8 @@ header nav button i svg{width:16px;height:16px;fill:none;stroke:currentColor;str
     <label style="margin-top:10px">메모<input id="pcMemo" maxlength="500"></label>
     <p class="note" id="pcSum" style="margin-top:10px">줄을 넣으면 원가가 계산됩니다.</p>
     <div class="row" style="margin-top:8px"><button class="btn pri" type="button" id="pcSave">저장</button><button class="btn" type="button" id="pcNew">새 제품</button><a class="btn" id="pcMargin" target="_blank" rel="noopener" href="https://margin.ur-team.com/">마진 계산기에서 보기 ↗</a><span class="muted" id="pcMsg" role="status"></span></div>
-    <div id="caBox" style="margin-top:14px"></div>
-    <label style="margin-top:10px;max-width:280px">추천 판매가 기준: 판매가의 몇 %를 남길까요<input id="pcTarget" type="number" min="5" max="60" step="1" value="30"></label>
-    <div class="scroll" style="margin-top:14px"><table><thead><tr><th>브랜드</th><th>제품</th><th class="n">개당 원가</th><th class="n">판매가</th><th class="n">남는 돈 (마진율)</th><th class="n" title="개당 원가 + 배송비에 부가세 · 결제 수수료(비어 있으면 3.3%)를 넣고, 판매가의 목표 % 가 남도록 계산">추천 판매가</th><th>고친 날</th><th></th></tr></thead><tbody id="pcRows"></tbody></table></div>
-  </div>
+    </details>
+      </div>
   <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">모델 아카이브 (업체 주문용)</h2><p class="muted" style="margin:4px 0 0">온등 106종 · 아득 공룡 키트를 한 화면에서 찾고, 드라이브 폴더 열기와 중국 업체용 주문 메모 복사를 합니다.</p></div><a class="btn pri" href="/admin/archive/">모델 아카이브 열기 →</a></div></div>
   <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">작가 입점 · 모델 파일 판매</h2><p class="muted" style="margin:4px 0 0">작가가 올린 모델 확인 · 승인, 작가 정산 계좌, 달별 정산(수수료 10%) · 지급 완료 표시를 합니다.</p></div><a class="btn pri" href="/admin/mk/">작가 판매 관리 열기 →</a></div></div>
   <div class="card"><h2>모델 보관함 (온등 · 아득 원본)</h2>
@@ -1372,14 +1399,20 @@ function listRows() {
   const y = $("#ly").value, m = $("#lm").value, k = $("#lk").value, b = $("#lb").value;
   return DB.rows.filter((r) => r.date.startsWith(y + (m ? "-" + m : "")) && (!k || r.kind === k) && (!b || r.biz === b)).sort((a, c) => c.date.localeCompare(a.date) || c.at - a.at);
 }
+let rowsMax = 50;
 function render() {
   const rows = listRows(), s = (k, f) => rows.filter((r) => r.kind === k).reduce((t, r) => t + f(r), 0);
   const sale = s("sale", (r) => r.supply), buy = s("buy", (r) => r.supply), cost = s("cost", (r) => r.supply);
   $("#listSum").innerHTML = `<div><small>매출 (공급가액)</small><b>${won(sale)}원</b></div><div><small>매입 (공급가액)</small><b>${won(buy)}원</b></div><div><small>기타 경비</small><b>${won(cost)}원</b></div><div><small>남은 금액 (매출 − 매입 − 경비)</small><b class="${sale - buy - cost < 0 ? "bad" : "good"}">${won(sale - buy - cost)}원</b></div>`;
-  $("#rows").innerHTML = rows.map((r) => `<tr><td>${r.date}</td><td><span class="tag ${r.kind}">${KN[r.kind]}</span></td><td>${esc(r.biz || "")}</td><td>${esc(r.partner)}${r.item ? "<br><span class=muted>" + esc(r.item) + "</span>" : ""}${r.memo ? "<br><span class=muted>" + esc(r.memo) + "</span>" : ""}</td><td>${(Object.fromEntries(EV[r.kind] || [])[r.evidence] || EVN[r.evidence]) || ""}${r.nodeduct ? "<br><span class=muted>불공제</span>" : ""}</td><td class="n">${won(r.supply)}</td><td class="n">${won(r.vat)}</td><td class="n">${won(r.supply + r.vat)}</td><td><button class="btn sm" data-edit="${r.id}">수정</button> <button class="btn sm" data-del="${r.id}">삭제</button></td></tr>`).join("") || `<tr><td colspan="9" class="muted">이 기간에 기록이 없습니다. '기록 입력'에서 첫 기록을 남겨 주세요.</td></tr>`;
+  const evn = (r) => (Object.fromEntries(EV[r.kind] || [])[r.evidence] || EVN[r.evidence]) || ""; $("#rowsMore").hidden = rows.length <= rowsMax; $("#rowsMore").textContent = `50줄 더 보기 (남은 기록 ${rows.length - rowsMax}줄)`;
+  $("#rows").innerHTML = rows.slice(0, rowsMax).map((r) => `<tr><td>${r.date}</td><td><span class="tag ${r.kind}">${KN[r.kind]}</span></td><td>${esc(r.biz || "")}</td><td>${esc(r.partner)}${r.item ? "<br><span class=muted>" + esc(r.item) + "</span>" : ""}${r.memo ? "<br><span class=muted>" + esc(r.memo) + "</span>" : ""}</td><td>${(Object.fromEntries(EV[r.kind] || [])[r.evidence] || EVN[r.evidence]) || ""}${r.nodeduct ? "<br><span class=muted>불공제</span>" : ""}</td><td class="n">${won(r.supply)}</td><td class="n">${won(r.vat)}</td><td class="n">${won(r.supply + r.vat)}</td><td><button class="btn sm" data-edit="${r.id}">수정</button> <button class="btn sm" data-del="${r.id}">삭제</button><button class="m-more" type="button" aria-expanded="false" aria-label="${esc(r.partner)} 자세히"></button></td><td class="xl"><span>공급가액 ${won(r.supply)}원</span><span>부가세 ${won(r.vat)}원</span><span>${evn(r)}${r.nodeduct ? ", 불공제" : ""}</span><button class="btn sm" data-edit="${r.id}">수정</button><button class="btn sm" data-del="${r.id}">삭제</button></td></tr>`).join("") || `<tr><td colspan="9" class="muted">이 기간에 기록이 없습니다. '기록 입력'에서 첫 기록을 남겨 주세요.</td></tr>`;
   tax();
 }
-["#ly", "#lm", "#lk", "#lb"].forEach((q) => $(q).addEventListener("change", render));
+["#ly", "#lm", "#lk", "#lb"].forEach((q) => $(q).addEventListener("change", () => { rowsMax = 50; render(); }));
+$("#rowsMore").addEventListener("click", () => { rowsMax += 50; render(); });
+// 휴대폰 한 줄 카드: 줄을 누르면 펼침
+document.addEventListener("click", (e) => { const m = e.target.closest(".m-more"), tr = (m || (!e.target.closest("button, a, input, select, label, summary, textarea") && e.target.closest(".lt > tbody > tr, .ot > tbody > tr:not(.is-more)")) || document.body).closest("tr"); if (!tr || !matchMedia("(max-width:900px)").matches) return;
+  const b = tr.querySelector(".m-more"); if (!b) return; b.setAttribute("aria-expanded", String(tr.classList.toggle("is-more"))); });
 $("#rows").addEventListener("click", (e) => {
   const d = e.target.dataset;
   if (d.del && confirm("이 기록을 지울까요?")) { DB.rows = DB.rows.filter((r) => r.id !== d.del); (DB.del = DB.del || []).push(d.del); persist(); render(); }
@@ -2127,8 +2160,14 @@ async function dash() {
   $("#dTodo").innerHTML = todo.length ? todo.map(([t, d, st, hot]) => `<li><button type="button" data-go="${st}"${hot ? ' class="hot"' : ""}><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></button></li>`).join("") : '<li class="todo__none">밀린 일이 없습니다.</li>';
   { const nw = LEADS.filter(needAns), cats = LCAT.filter(([k]) => k !== "all").map(([k, n]) => [k, n, nw.filter((l) => leadCat(l) === k).length]).filter((x) => x[2]);
     $("#dNewCat").innerHTML = cats.map(([k, n, v]) => `<button type="button" class="ctag ctag--${k}" data-gocat="${k}">${n} 답장 필요 ${v}</button>`).join(""); }
-  if (typeof perf === "function") perf();
+  if (typeof perf === "function") perf(); shTodo(todo.length).catch(() => {});
 }
+let SHT = null; // 쇼핑몰 주문에서 할 일 (1분 동안은 다시 묻지 않는다)
+async function shTodo(n) { if (!ME.owner) return; if (!SHT || Date.now() - SHT.at > 6e4) { const r = await fetch("/api/admin/shop?todo=1", { credentials: "same-origin" }); if (!r.ok) return; SHT = { ...(await r.json()).todo, at: Date.now() }; }
+  const L = [[SHT.ret, `쇼핑몰 교환, 반품 신청 ${SHT.ret}건`, "손님께 연락하고 처리해 주세요.", 1], [SHT.paid, `쇼핑몰 새 주문 ${SHT.paid}건`, "공장에 주문하거나 만들기를 시작해 주세요.", 1], [SHT.making, `쇼핑몰 제작 중 ${SHT.making}건`, "보냈으면 송장 번호를 넣어 주세요.", 0]].filter((x) => x[0]);
+  document.querySelectorAll("#dTodo [data-goshop]").forEach((b) => b.parentElement.remove()); if (!L.length) return; if (!n) $("#dTodo").innerHTML = "";
+  $("#dTodo").insertAdjacentHTML("afterbegin", L.map(([, t, d, hot]) => `<li><button type="button" data-goshop${hot ? ' class="hot"' : ""}><b>${t}</b><span>${d}</span><i aria-hidden="true">›</i></button></li>`).join("")); }
+$("#dTodo").addEventListener("click", (e) => { if (!e.target.closest("[data-goshop]")) return; document.querySelector('nav button[data-tab="shop"]').click(); subTabs("shop", "주문"); });
 async function jlcBox() { // JLC 외주 합계 · 선불 잔액 (3D 업무 현황 → JLC 주문)
   if (ME.owner) fetch("/api/admin/jlc/balance", { credentials: "same-origin" }).then((r) => r.json()).then((b) => { // JLC 선불 잔액
     const el = $("#dJlcBal"); if (!el) return;
@@ -2517,12 +2556,13 @@ function drawShop() { try { epDraw(); } catch (e) {}
   const inM = SH.orders.filter((o) => (!br || o.brand === br) && tKST(o.at).startsWith(m) && !["canceled", "refunded", "pending"].includes(o.status)), wait = SH.orders.filter((o) => (!br || o.brand === br) && ["paid", "making"].includes(o.status)).length;
   const low = SH.products.filter((p) => (!br || p.brand === br) && p.stock != null && p.stock <= 3 && p.active).length, sell = SH.products.filter((p) => (!br || p.brand === br) && p.active && p.price > 0).length;
   $("#shSum").innerHTML = `<div><small>이번 달 주문</small><b>${inM.length}건</b></div><div><small>이번 달 매출</small><b class="good">${won(inM.reduce((s, o) => s + o.total, 0))}원</b></div><div><small>발송 기다리는 주문</small><b class="${wait ? "bad" : ""}">${wait}건</b></div><div><small>판매 중 상품</small><b>${sell}개</b></div><div><small>재고 3개 이하</small><b class="${low ? "bad" : ""}">${low}개</b></div>`;
-  $("#shRows").innerHTML = os.map((o) => `<tr data-shid="${esc(o.id)}"><td>${esc(tKST(o.at))}<br><span class="muted">${esc(o.id)}</span></td><td>${esc(BRN[o.brand] || "아득 · 온등")}</td><td><b>${esc(o.buyer?.name || "")}</b><br><span class="muted">${esc(o.buyer?.phone || "")}</span></td>
+  const opn = new Set([...document.querySelectorAll("#shRows tr.is-more")].map((t) => t.dataset.shid)); // 펼쳐 둔 주문은 다시 그려도 그대로
+  $("#shRows").innerHTML = os.map((o) => `<tr data-shid="${esc(o.id)}"${opn.has(o.id) ? ' class="is-more"' : ""}><td>${esc(tKST(o.at))}<br><span class="muted">${esc(o.id)}</span><span class="ostag${["paid", "making"].includes(o.status) ? " go" : ""}">${esc(SH.st[o.status] || o.status)}</span></td><td>${esc(BRN[o.brand] || "아득 · 온등")}</td><td><b>${esc(o.buyer?.name || "")}</b><br><span class="muted">${esc(o.buyer?.phone || "")}</span></td>
     <td>${o.items.map((i) => esc(i.name + (iopt(i) ? ` (${iopt(i)})` : "") + " × " + i.qty)).join("<br>")}${o.addr ? `<br><span class="muted">${esc(o.addr)}</span>` : ""}${o.intl ? `<br><b>해외 주문 ${esc(o.intl.country)}, ${o.currency === "USD" ? "페이팔 US$" + esc(o.usd) : "해외카드"}</b> <span class="muted">${esc(o.buyer?.email || "")}</span>` : ""}${o.memo ? `<br><span class="muted">메모: ${esc(o.memo)}</span>` : ""}${o.gift ? `<br><b>선물${o.gift.wrap ? " · 포장" : ""}</b> → ${esc(o.to?.name || "")} ${esc(o.to?.phone || "")}${o.gift.msg ? `<br><span class="muted">메시지 카드: ${esc(o.gift.msg)}</span>` : ""}` : ""}${o.mto ? '<br><b class="bad">주문 제작 (재고 없을 때 받은 주문)</b>' : ""}${shAgree(o)}${shEngr(o)}${o.status === "pending" ? "" : shMake(o)}${o.ret ? `<br><b class="${o.ret.st === "req" ? "bad" : ""}">${esc({ defect: "파손 · 누락 · 다른 상품", exchange: "교환", change: "단순 변심 반품" }[o.ret.k] || "교환 · 반품")} 신청${o.ret.want ? `, ${esc({ parts: "부품만 새로 받기", swap: "전체 교환", refund: "환불" }[o.ret.want] || "")}` : ""}${o.ret.part ? ", 이름 새긴 키트는 빼고" : ""}${o.ret.st === "req" ? "" : " (처리 완료)"}</b> <span class="muted">${esc(tKST(o.ret.at))}: ${esc(o.ret.why)}</span>${o.ret.st === "req" ? ` <button class="btn sm" type="button" data-retdone>처리 완료</button>` : ""}` : ""}</td><td class="n">${won(o.total)}원${o.ship ? `<br><span class="muted">배송비 ${won(o.ship)}</span>` : ""}${o.disc ? `<br><span class="muted">쿠폰 ${esc(o.coupon || "")} −${won(o.disc)}</span>` : ""}</td>
     <td><select class="shs">${Object.entries(SH.st).map(([k, v]) => `<option value="${k}"${k === o.status ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>${o.payment?.receipt ? `<br><a href="${esc(o.payment.receipt)}" target="_blank" rel="noopener">영수증</a>` : ""}</td>
     <td><select class="shc"><option value="">택배사</option>${Object.entries(SHC).map(([k, v]) => `<option value="${k}"${k === (o.carrier || (o.intl ? "ems" : "epost")) ? " selected" : ""}>${v}</option>`).join("")}</select><input class="sht" value="${esc(o.track || "")}" placeholder="송장 번호" style="width:130px">${o.trkLabel ? `<br><b>${esc(o.trkLabel)}</b>` : ""}${o.shipSms ? '<br><span class="muted">발송 알림 보냄</span>' : ""}${o.nt?.done ? '<br><span class="muted">배송 완료 알림 보냄</span>' : ""}</td>
     <td><button class="btn sm" type="button" data-save>저장</button>${["paid", "making"].includes(o.status) && !o.track ? `<br><button class="btn sm" type="button" data-epost="${esc(o.id)}" style="margin-top:4px">우체국 접수 정보</button>` : ""}</td>
-    <td>${o.status === "refunded" ? `<span class="muted">환불 완료${o.refund ? " " + won(o.refund.total) + "원" : ""}</span>` : o.status === "pending" ? "" : `<button class="btn sm" type="button" data-shrefund>환불</button>${o.refund && o.refund.total ? `<br><span class="muted">부분 환불 ${won(o.refund.total)}원</span>` : ""}`}</td></tr>`).join("") || '<tr><td colspan="9" class="muted">주문이 없습니다. (결제를 마치지 않은 주문은 \'결제 대기\'로 보였다가 이틀 뒤 저절로 지워집니다)</td></tr>';
+    <td>${o.status === "refunded" ? `<span class="muted">환불 완료${o.refund ? " " + won(o.refund.total) + "원" : ""}</span>` : o.status === "pending" ? "" : `<button class="btn sm" type="button" data-shrefund>환불</button>${o.refund && o.refund.total ? `<br><span class="muted">부분 환불 ${won(o.refund.total)}원</span>` : ""}`}</td><td><button class="m-more" type="button" aria-expanded="${opn.has(o.id)}" aria-label="${esc(o.buyer?.name || o.id)} 주문 자세히"></button></td></tr>`).join("") || '<tr><td colspan="10" class="muted">주문이 없습니다. (결제를 마치지 않은 주문은 \'결제 대기\'로 보였다가 이틀 뒤 저절로 지워집니다)</td></tr>';
   spDraw();
 }
 function snsDraw() { const S = SH.sns || { rows: [], tok: {} }, BN = { adeuk: "아득", ondeung: "온등" }, KN = { new: "새 상품", review: "좋은 후기", week: "이번 주 소개" };
@@ -2598,7 +2638,9 @@ async function ckDraw() {
   ];
   const must = L.filter((x) => x[3]), okN = must.filter((x) => x[0]).length;
   $("#ckSum").textContent = `꼭 필요한 것 ${okN} / ${must.length}`; $("#ckSum").className = okN === must.length ? "good" : "bad";
-  $("#ckRows").innerHTML = L.map(([ok, t, d, m]) => `<li class="${ok ? "ok" : m ? "no" : "opt"}"><b>${ok ? "✓" : m ? "✗" : "○"} ${esc(t)}</b>${m ? "" : ' <small class="muted">(선택)</small>'}<br><span class="muted">${esc(d)}</span></li>`).join("");
+  const li = ([ok, t, d, m]) => `<li class="${ok ? "ok" : m ? "no" : "opt"}"><b>${ok ? "✓" : m ? "✗" : "○"} ${esc(t)}</b>${m ? "" : ' <small class="muted">(선택)</small>'}<br><span class="muted">${esc(d)}</span></li>`;
+  const see = (x) => !x[0] && (x[3] || x[1] === "오늘 결제 실패" || (x[1] === "판매 상품의 원가표" && sell.length)), fold = (t, l) => (l.length ? `<li class="ckf"><details class="fold"><summary><span>${t} ${l.length}개</span> <small>${esc(l.map((x) => x[1].replace(/ \(.*\)/, "")).join(", "))}</small></summary><ul class="ck">${l.map(li).join("")}</ul></details></li>` : "");
+  $("#ckRows").innerHTML = L.filter(see).map(li).join("") + fold("해 두면 좋은 것", L.filter((x) => !x[0] && !see(x))) + fold("다 된 것", L.filter((x) => x[0]));
 }
 // 매출 · 마진 보고
 const rpLS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
@@ -3432,7 +3474,7 @@ function pcMarginOf(unit, price, feePct, ship) { if (!price) return null; const 
   return { price, vat, fee, ship, left, rate: left / price * 100 }; }
 const pcUnit = (r) => Math.round((r.lines || []).reduce((s, l) => s + pcVal(l.kind, l.a, l.b, l.qty, l.nd), 0));
 document.querySelectorAll("[data-pcadd]").forEach((b) => b.addEventListener("click", () => { pcLine({ kind: b.dataset.pcadd }); pcCalc(); }));
-function pcOpen(r) { pcId = r ? r.id : ""; $("#pcBrand").value = r ? r.brand : "ondeung"; $("#pcName").value = r ? r.name : ""; $("#pcBatch").value = r ? r.batch : 1; $("#pcMemo").value = r ? r.memo || "" : ""; $("#pcPrice").value = r && r.price ? r.price : ""; $("#pcFee").value = r && r.fee ? r.fee : ""; $("#pcShip").value = r && r.shipCost ? r.shipCost : "";
+function pcOpen(r) { pcId = r ? r.id : ""; $("#pcFormT").textContent = r ? r.name + " 원가 고치기" : "+ 제품 원가 넣기"; if (r) $("#pcForm").open = true; $("#pcBrand").value = r ? r.brand : "ondeung"; $("#pcName").value = r ? r.name : ""; $("#pcBatch").value = r ? r.batch : 1; $("#pcMemo").value = r ? r.memo || "" : ""; $("#pcPrice").value = r && r.price ? r.price : ""; $("#pcFee").value = r && r.fee ? r.fee : ""; $("#pcShip").value = r && r.shipCost ? r.shipCost : "";
   $("#pcLines").innerHTML = ""; (r ? r.lines : []).forEach(pcLine); if (!r) pcLine({ kind: "print" }); pcCalc(); $("#pcMsg").textContent = r ? `'${r.name}' 을(를) 불러왔습니다.` : ""; }
 function pcDraw() { $("#pcRows").innerHTML = PC.rows.map((r) => { const u = pcUnit(r), m = pcMarginOf(u, r.price || 0, r.fee || 0, r.shipCost || 0);
   return `<tr><td>${esc(BRN[r.brand] || "기타")}</td><td><a href="#vault" data-pcopen="${esc(r.id)}">${esc(r.name)}</a>${r.auto ? ' <span style="font-size:11px;padding:1px 6px;border-radius:9px;background:#e8f1ff;color:#1f4fbf" title="모델 보관함 파일로 JLC 원가를 7일마다 저절로 다시 계산합니다">자동</span>' : ""}</td><td class="n">${won(u)}원</td><td class="n">${r.price ? won(r.price) + "원" : "-"}</td><td class="n">${m ? `<b class="${m.left < 0 ? "bad" : ""}">${won(m.left)}원</b> (${m.rate.toFixed(1)}%)` : "-"}</td><td class="n">${pcSuggest(u, r)}</td><td>${esc(tKST(r.at || 0).slice(0, 10))}</td><td><button class="btn sm" data-pcdel="${esc(r.id)}">지우기</button></td></tr>`; }).join("") || '<tr><td colspan="8" class="muted">저장한 제품이 없습니다.</td></tr>'; }

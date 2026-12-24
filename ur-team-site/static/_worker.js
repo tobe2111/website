@@ -4849,6 +4849,9 @@ function actualClean(x) { x = x && typeof x === "object" ? x : {}; const n = (v,
   return /^[A-Z]{2}(_140)?$/.test(k) && r.n > 0 && ACT_F.some((f) => r[f] > 0) ? r : null; }
 async function shopAdmin(req, env, kv, url) {
   if (!kv) return J({ kv: false });
+  if (req.method === "GET" && url.searchParams.get("todo")) { // 한눈에 '지금 할 일': 건수만
+    const L = await listJson(kv, "shop:o:", 1000), n = (f) => L.filter(f).length;
+    return J({ kv: true, todo: { paid: n((o) => o.status === "paid" && !o.track), making: n((o) => o.status === "making" && !o.track), ret: n((o) => o.ret && o.ret.st === "req") } }); }
   if (req.method === "PUT") {
     const b = await req.json().catch(() => ({}));
     if (b.gmc === "sync") { const r = await gmcSync(env, url.origin, { force: true }).catch((e) => e.message); return J({ ok: true, r, gmc: await gmcView(env, kv) }); } // 구글 쇼핑 '지금 보내기'
