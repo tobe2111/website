@@ -475,6 +475,10 @@ export function pastSwing(weekly, days, valueOf, seen) {
   const diffs = sums.slice(L).map((x, i) => (x - sums[i]) / (7 * L));
   return diffs.length >= SCORE_SWING_MIN ? Math.sqrt(diffs.reduce((a, d) => a + d * d, 0) / diffs.length) : null;
 }
+async function weeklyPastOf(db, cid) {
+  const wr = await D.first(db, "SELECT json_extract(json, '$.weeklyPast') AS w FROM ads_reports WHERE customer_id=?", cid).catch(() => null);
+  try { const w = JSON.parse((wr && wr.w) || "[]"); return Array.isArray(w) ? w : []; } catch { return []; }
+}
 const swingVerdict = (perDay, swing) => (swing == null ? "" : Math.abs(perDay) <= SCORE_SWING_X * swing ? "usual" : perDay > 0 ? "up" : "down");
 const shiftDay = (ymd, k) => new Date(Date.parse(ymd + "T00:00:00Z") + k * DAY).toISOString().slice(0, 10);
 export async function aiScorecard(db, client, today = kstToday()) {
@@ -489,9 +493,7 @@ export async function aiScorecard(db, client, today = kstToday()) {
   if (!mine[0] || !mine[1] || mine[0].n < days * 0.8 || mine[1].n < days * 0.8) return { pending: true, days, reason: "비교할 자료가 모자람" };
   // 매출을 모르는 계정(전환 추적 없음 · 금액 없음): '이익' = −광고비 라 줄이기만 해도 좋아 보임 → 이익으로 채점하지 않고
   // 광고비 · 클릭 · 전환을 그대로 보여 줌. 전환이 충분히 잡히면 확실히 줄었는지(우연 아닌지) 봄
-  const wr = await D.first(db, "SELECT json_extract(json, '$.weeklyPast') AS w FROM ads_reports WHERE customer_id=?", client.customer_id).catch(() => null);
-  let weekly = [];
-  try { weekly = JSON.parse((wr && wr.w) || "[]"); } catch {}
+  const weekly = await weeklyPastOf(db, client.customer_id);
   if (!(mine[0].sales > 0) && !(mine[1].sales > 0)) {
     const swing = pastSwing(weekly, days, (w) => Number(w[2]) || 0, (w) => Number(w[2]) > 0);
     const verdict = swingVerdict((mine[1].conv - mine[0].conv) / days, swing);
@@ -1802,6 +1804,21 @@ export function increasePrereq(client, report, cap) {
 }
 export const PROFIT_BRAKE_RATIO = 0.6;      // 최근 7일 하루 이익이 그 전 2주 평균의 60% 아래로
 export const PROFIT_BRAKE_MIN = 30000;      // … 그리고 한 주 이익이 3만원 넘게 줄었을 때만 (작은 계정의 흔들림으로 서지 않게)
+// 브레이크가 섰을 때 '줄어든 만큼'이 이 계정이 평소에도 오르내리던 폭 안인가. 쉬는 것은 같고 안내만 다름
+// (12-24: 지난 기록으로 보니 이익 브레이크가 16주 중 11주에 걸려, 매번 '원인을 확인해 주세요'라고 하면 진짜 문제를 못 알아봄)
+const brakeAdvice = (usual) => (usual ? "이 계정이 평소에도 오르내리던 폭 안이라 급히 볼 일은 아님" : "원인을 확인해 주세요");
+async function usualDrop(db, cid, dropPerDay, rows, kind) {
+  const weekly = await weeklyPastOf(db, cid);
+  if (kind === "conv") {
+    const sw = pastSwing(weekly, 7, (w) => Number(w[2]) || 0, (w) => Number(w[2]) > 0);
+    return sw != null && dropPerDay <= SCORE_SWING_X * sw;
+  }
+  const t = (k) => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+  if (!(t("sales") > 0)) return false;
+  const rate = (t("profit") + t("cost")) / t("sales");
+  const sw = pastSwing(weekly, 7, (w) => (Number(w[3]) || 0) * rate - (Number(w[0]) || 0), (w) => Number(w[3]) > 0);
+  return sw != null && dropPerDay <= SCORE_SWING_X * sw;
+}
 export async function autoBrake(db, client) {
   const rows = await D.all(db, "SELECT date, cost, profit, conv, sales FROM ads_history WHERE customer_id=? ORDER BY date DESC LIMIT 23", client.customer_id).catch(() => []);
   if (rows.length < 10) return "";
@@ -1814,15 +1831,19 @@ export async function autoBrake(db, client) {
   if (rows.length >= 16) {
     const pAvg = (xs) => xs.reduce((a, r) => a + (Number(r.profit) || 0), 0) / xs.length;
     const pRecent = pAvg(rows.slice(2, 9)), pPrev = pAvg(rows.slice(9, 23));
-    if (pPrev > 0 && pRecent < pPrev * PROFIT_BRAKE_RATIO && (pPrev - pRecent) * 7 >= PROFIT_BRAKE_MIN)
-      return `이익 브레이크: 최근 7일 하루 이익(약 ${Math.round(pRecent).toLocaleString("ko-KR")}원)이 그 전 2주 평균(약 ${Math.round(pPrev).toLocaleString("ko-KR")}원)보다 ${Math.round((1 - pRecent / pPrev) * 100)}% 줄어 새 조치는 쉬고 역효과 난 조치만 되돌림, 원인을 확인해 주세요 (회복되면 다시 함)`;
+    if (pPrev > 0 && pRecent < pPrev * PROFIT_BRAKE_RATIO && (pPrev - pRecent) * 7 >= PROFIT_BRAKE_MIN) {
+      const usual = await usualDrop(db, client.customer_id, pPrev - pRecent, rows.slice(2, 23), "profit");
+      return `이익 브레이크: 최근 7일 하루 이익(약 ${Math.round(pRecent).toLocaleString("ko-KR")}원)이 그 전 2주 평균(약 ${Math.round(pPrev).toLocaleString("ko-KR")}원)보다 ${Math.round((1 - pRecent / pPrev) * 100)}% 줄어 새 조치는 쉬고 역효과 난 조치만 되돌림, ${brakeAdvice(usual)} (회복되면 다시 함)`;
+    }
   }
   // 전환 브레이크, 매출을 모르는 계정은 이익 브레이크가 못 섬('이익' = −광고비). 전환이 잡히면 최근 7일 vs 그 전 2주(같은 길이로 환산)를 봄
   if (rows.length >= 23 && rows.every((r) => !(Number(r.sales) > 0))) {
     const cSum = (xs) => xs.reduce((a, r) => a + (Number(r.conv) || 0), 0);
     const cRecent = cSum(rows.slice(2, 9)), cPrev = cSum(rows.slice(9, 23)) / 2;
-    if (convDropped(cPrev, cRecent))
-      return `전환 브레이크: 최근 7일 전환(${Math.round(cRecent * 10) / 10}건)이 그 전 2주의 주 평균(${Math.round(cPrev * 10) / 10}건)보다 ${Math.round((1 - cRecent / cPrev) * 100)}% 줄어 새 조치는 쉬고 역효과 난 조치만 되돌림, 원인을 확인해 주세요 (회복되면 다시 함)`;
+    if (convDropped(cPrev, cRecent)) {
+      const usual = await usualDrop(db, client.customer_id, (cPrev - cRecent) / 7, rows.slice(2, 23), "conv");
+      return `전환 브레이크: 최근 7일 전환(${Math.round(cRecent * 10) / 10}건)이 그 전 2주의 주 평균(${Math.round(cPrev * 10) / 10}건)보다 ${Math.round((1 - cRecent / cPrev) * 100)}% 줄어 새 조치는 쉬고 역효과 난 조치만 되돌림, ${brakeAdvice(usual)} (회복되면 다시 함)`;
+    }
   }
   if (!(prev > 0) || recent <= prev * BRAKE_RATIO) return "";
   return `자동 브레이크: 최근 3일 하루 광고비(약 ${Math.round(recent).toLocaleString("ko-KR")}원)가 그 전 2주 평균보다 ${Math.round((recent / prev - 1) * 100)}% 늘어 오늘은 바꾸지 않음, 원인을 확인해 주세요 (정상으로 돌아오면 다시 함)`;
