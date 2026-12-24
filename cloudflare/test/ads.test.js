@@ -1413,6 +1413,25 @@ test("구글 · 메타 아침 분석도 이 사이트가 제시간에 시작 (�
   assert.deepEqual(await go("15:00"), []);
 });
 
+test("구글 · 메타 [지금 분석]: 한 번 누르면 10분 쉼 · 도는 중 → 새 리포트 옴 · 실패하면 바로 다시", async () => {
+  const { runMedia, mediaRunState } = await import("../src/adsKick.js");
+  const db = makeEnv().DB, env2 = { DB: db, GITHUB_ACTIONS_TOKEN: "github_pat_" + "a".repeat(40) }, calls = [];
+  const fx = (status) => async (u) => { calls.push(String(u).split("/").at(-2)); return { ok: status === 204, status }; };
+  const t0 = Date.parse("2026-12-25T05:00:00Z"), min = 60e3;
+  assert.match((await runMedia({ DB: db }, "google", "", t0, fx(204))).text, /실행 키가 없어/);
+  assert.match((await runMedia(env2, "google", "", t0, fx(500))).text, /시작하지 못했습니다/);
+  assert.equal((await mediaRunState(db, "google", t0)).state, "");
+  assert.ok((await runMedia(env2, "google", "운영자", t0, fx(204))).ok);
+  assert.match((await runMedia(env2, "google", "", t0 + 3 * min, fx(204))).text, /7분 뒤/);
+  assert.deepEqual(calls, ["google-ads.yml", "google-ads.yml"]);
+  assert.ok((await runMedia(env2, "meta", "", t0, fx(204))).ok);                  // 매체마다 따로
+  assert.equal((await mediaRunState(db, "google", t0 + 2 * min)).state, "running");
+  assert.equal((await mediaRunState(db, "google", t0 + 25 * min)).state, "late");
+  await db.prepare("INSERT INTO gads_reports (customer_id, json, updated_at) VALUES ('1','{}','2026-12-25 05:02:00')").run();
+  assert.equal((await mediaRunState(db, "google", t0 + 3 * min)).state, "done");
+  assert.ok((await runMedia(env2, "google", "", t0 + 11 * min, fx(204))).ok);
+});
+
 test("받아 준 아침 실행이 90분 지나도 한 번도 오지 않으면(시작하자마자 죽음) 한 번 더 시작", async () => {
   const { kickAds } = await import("../src/adsKick.js");
   const db = makeEnv().DB;

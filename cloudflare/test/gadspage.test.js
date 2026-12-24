@@ -266,3 +266,20 @@ test("구매 추적 점검표: 계정을 고르면 리포트의 구매 전환 �
   assert.match(gads, /\/super\/track\?gads=1234567890/);
   await post("/super/gads/account/1234567890/delete", {});
 });
+
+test("[지금 분석]: 열쇠와 분석할 계정이 있을 때만 보이고, 누르면 분석을 시작한다", async () => {
+  const keep = { ...env }, old = globalThis.fetch, sent = [];
+  Object.assign(env, { GOOGLE_ADS_CLIENT_ID: "a", GOOGLE_ADS_CLIENT_SECRET: "b", GOOGLE_ADS_REFRESH_TOKEN: "c", GITHUB_ACTIONS_TOKEN: "github_pat_" + "a".repeat(40) });
+  globalThis.fetch = async (u) => { if (String(u).includes("/dispatches")) { sent.push(String(u)); return new Response(null, { status: 204 }); } return new Response("{}", { status: 400 }); };
+  try {
+    await env.DB.prepare("INSERT OR IGNORE INTO gads_accounts (customer_id, name, managed) VALUES ('5554443333','지금가게',1)").run();
+    assert.match(await (await f("/super/gads", { headers: { cookie: jar } })).text(), /action="\/super\/gads\/run"/);
+    const r = await post("/super/gads/run", {});
+    assert.equal(r.status, 303);
+    assert.match(decodeURIComponent(r.headers.get("location")), /분석을 시작했습니다/);
+    assert.match(sent[0], /google-ads\.yml/);
+    const h = await (await f("/super/gads", { headers: { cookie: jar } })).text();
+    assert.match(h, /분석하는 중입니다/);
+    assert.match(h, /disabled>지금 분석/);
+  } finally { globalThis.fetch = old; for (const k of Object.keys(env)) if (!(k in keep)) delete env[k]; }
+});
