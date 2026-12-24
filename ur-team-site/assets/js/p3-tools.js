@@ -1235,9 +1235,9 @@
   }
   const dropGl = (list) => { if (gl) for (const p of list) if (p.vao && p.gen === glGen) { gl.deleteVertexArray(p.vao); p.bufs.forEach((b) => gl.deleteBuffer(b)); p.vao = null; } };
 
-  // 얇은 벽: 겉면을 잘게 나눠 안쪽으로 곧게 들어갔을 때 맞은편 면이 기준보다 가까우면 빨갛게 칠한다
+  // 얇은 벽: 겉면을 잘게 나눠 안쪽으로 곧게 들어갔을 때 맞은편 면까지의 거리를 잰다 (lim 보다 두꺼운 곳은 재지 않음)
   async function findThin(lim, live) {
-    const out = [], T = lim; let total = 0, red = 0, tick = performance.now();
+    const out = [], T = lim; let total = 0, tick = performance.now();
     const rest = async (force) => { if (force || performance.now() - tick > 24) { await new Promise((r) => setTimeout(r)); tick = performance.now(); } return live(); };
     for (const p of chosen()) {
       const V = p.pos, I = p.idx, nt = I.length / 3; if (!nt) continue;
@@ -1270,34 +1270,36 @@
         const ux = S[o + 3] - S[o], uy = S[o + 4] - S[o + 1], uz = S[o + 5] - S[o + 2], wx = S[o + 6] - S[o], wy = S[o + 7] - S[o + 1], wz = S[o + 8] - S[o + 2];
         r[0] = (uy * wz - uz * wy) * flip; r[1] = (uz * wx - ux * wz) * flip; r[2] = (ux * wy - uy * wx) * flip; const l = Math.hypot(r[0], r[1], r[2]); if (l) { r[0] /= l; r[1] /= l; r[2] /= l; } return l;
       };
-      const nA = [0, 0, 0], nB = [0, 0, 0], pos = [];
+      const nA = [0, 0, 0], nB = [0, 0, 0], pos = [], th = [], ars = [];
       for (let t = 0; t < N; t++) {
         const o = t * 9, ar = nrm(o, nA); if (!ar) continue; total += ar;
-        const ox = (S[o] + S[o + 3] + S[o + 6]) / 3, oy = (S[o + 1] + S[o + 4] + S[o + 7]) / 3, oz = (S[o + 2] + S[o + 5] + S[o + 8]) / 3, dx = -nA[0], dy = -nA[1], dz = -nA[2]; let hit = false, last = -1;
-        for (let s = 0, n = Math.ceil(T / C * 3); s <= n && !hit; s++) {
-          const l = T * s / n, c = (cell(oz + dz * l, 2) * G[1] + cell(oy + dy * l, 1)) * G[0] + cell(ox + dx * l, 0); if (c === last) continue; last = c;
+        const ox = (S[o] + S[o + 3] + S[o + 6]) / 3, oy = (S[o + 1] + S[o + 4] + S[o + 7]) / 3, oz = (S[o + 2] + S[o + 5] + S[o + 8]) / 3, dx = -nA[0], dy = -nA[1], dz = -nA[2]; let hit = Infinity, last = -1;
+        for (let s = 0, n = Math.ceil(T / C * 3); s <= n; s++) {
+          const l = T * s / n; if (l > hit + C) break; const c = (cell(oz + dz * l, 2) * G[1] + cell(oy + dy * l, 1)) * G[0] + cell(ox + dx * l, 0); if (c === last) continue; last = c;
           for (let j = start[c]; j < start[c + 1]; j++) {
             const g = items[j]; if (g === t || seen[g] === t + 1) continue; seen[g] = t + 1; const w = g * 9;
             const e1 = S[w + 3] - S[w], e2 = S[w + 4] - S[w + 1], e3 = S[w + 5] - S[w + 2], f1 = S[w + 6] - S[w], f2 = S[w + 7] - S[w + 1], f3 = S[w + 8] - S[w + 2];
             const h1 = dy * f3 - dz * f2, h2 = dz * f1 - dx * f3, h3 = dx * f2 - dy * f1, det = e1 * h1 + e2 * h2 + e3 * h3; if (!det) continue;
             const s1 = ox - S[w], s2 = oy - S[w + 1], s3 = oz - S[w + 2], u = (s1 * h1 + s2 * h2 + s3 * h3) / det; if (u < -1e-5 || u > 1.00001) continue;
             const q1 = s2 * e3 - s3 * e2, q2 = s3 * e1 - s1 * e3, q3 = s1 * e2 - s2 * e1, v = (dx * q1 + dy * q2 + dz * q3) / det; if (v < -1e-5 || u + v > 1.00001) continue;
-            const m = (f1 * q1 + f2 * q2 + f3 * q3) / det; if (m < 1e-4 || m >= T - 1e-3) continue;
-            nrm(w, nB); if (nB[0] * dx + nB[1] * dy + nB[2] * dz > .5) { hit = true; break; } // 맞은편 면이 대체로 마주 볼 때만 벽으로 본다
+            const m = (f1 * q1 + f2 * q2 + f3 * q3) / det; if (m < 1e-4 || m >= Math.min(hit, T - 1e-3)) continue;
+            nrm(w, nB); if (nB[0] * dx + nB[1] * dy + nB[2] * dz > .5) hit = m; // 맞은편 면이 대체로 마주 볼 때만 벽으로 본다
           }
         }
-        if (hit) { red += ar; for (let k = 0; k < 9; k++) pos.push(S[o + k]); }
+        if (hit < T) { th.push(hit); ars.push(ar); for (let k = 0; k < 9; k++) pos.push(S[o + k]); }
         if (!(t % 512) && !(await rest())) return null;
       }
-      if (pos.length) out.push({ pos: new Float32Array(pos), idx: Uint32Array.from({ length: pos.length / 3 }, (_, i) => i), col: [1.4, .24, .2], thin: true });
+      if (pos.length) out.push({ pos: new Float32Array(pos), th, ars });
       if (!(await rest(true))) return null;
     }
-    return { out, part: total ? red / total : 0 };
+    const under = (v) => out.reduce((a, p) => a + p.th.reduce((b, t, i) => b + (t < v - 1e-3 ? p.ars[i] : 0), 0), 0) / (total || 1); // v 보다 얇은 겉면의 비율
+    const parts3 = (v) => out.map((p) => { const ix = []; p.th.forEach((t, i) => { if (t < v - 1e-3) ix.push(i * 3, i * 3 + 1, i * 3 + 2); }); return { pos: p.pos, idx: Uint32Array.from(ix), col: [1.4, .24, .2], thin: true }; }).filter((p) => p.idx.length);
+    return { under, parts3 };
   }
 
   if (root.querySelector(".tl__view")) {
-    const T = EN ? { size: "Dimensions", three: "3D", front: "Front", side: "Side", top: "Top", dir: "View direction", unit: "Unit", cmp: "Compare size", none: "None", thin: "Show thin walls", lim: "Limit", run: "Looking for thin walls…", no: (v) => `No walls thinner than ${v} mm were found.`, yes: (v, p) => `Red areas are walls thinner than ${v} mm (about ${p}% of the surface). They may break or not print.`, note: " This is a rough automatic check. We review files again before printing.", big: "This model has too many triangles to check here. Reduce it first, or send it to us.", cell: "1 grid square = ", off: "Tick at least one part to check." }
-      : { size: "치수 표시", three: "입체", front: "앞", side: "옆", top: "위", dir: "보는 방향", unit: "단위", cmp: "크기 비교", none: "선택 안 함", thin: "얇은 벽 보기", lim: "기준", run: "얇은 벽을 찾는 중…", no: (v) => `${v} mm보다 얇은 벽을 찾지 못했습니다.`, yes: (v, p) => `빨간 곳은 벽이 ${v} mm보다 얇습니다(겉면의 약 ${p}%). 부러지거나 출력되지 않을 수 있습니다.`, note: " 자동으로 대략 살펴본 결과이며, 맡기시면 출력 전에 사람이 다시 확인합니다.", big: "삼각형이 너무 많아 여기서는 확인하기 어렵습니다. 용량을 줄인 뒤 다시 열거나 파일을 보내 주세요.", cell: "바닥 한 칸 = ", off: "부품을 하나 이상 켜 주세요." };
+    const T = EN ? { size: "Dimensions", three: "3D", front: "Front", side: "Side", top: "Top", dir: "View direction", unit: "Unit", cmp: "Compare size", none: "None", thin: "Show thin walls", lim: "Limit", run: "Looking for thin walls…", no: (v) => `No walls thinner than ${v} mm were found.`, yes: (v, p) => `Red areas are walls thinner than ${v} mm (about ${p}% of the surface).${v > 1.5 ? "" : " They may break or not print."}`, note: " This is a rough automatic check. We review files again before printing.", rows: [[.8, "Under 0.8 mm"], [1.2, "0.8 to 1.2 mm"], [1.5, "1.2 to 1.5 mm"], [2, "1.5 to 2 mm"], [3, "2 to 3 mm"]], rest: "3 mm or more, or not measured", big: "This model has too many triangles to check here. Reduce it first, or send it to us.", cell: "1 grid square = ", off: "Tick at least one part to check." }
+      : { size: "치수 표시", three: "입체", front: "앞", side: "옆", top: "위", dir: "보는 방향", unit: "단위", cmp: "크기 비교", none: "선택 안 함", thin: "얇은 벽 보기", lim: "기준", run: "얇은 벽을 찾는 중…", no: (v) => `${v} mm보다 얇은 벽을 찾지 못했습니다.`, yes: (v, p) => `빨간 곳은 벽이 ${v} mm보다 얇습니다(겉면의 약 ${p}%).${v > 1.5 ? "" : " 부러지거나 출력되지 않을 수 있습니다."}`, note: " 자동으로 대략 살펴본 결과이며, 맡기시면 출력 전에 사람이 다시 확인합니다.", rows: [[.8, "0.8 mm 미만"], [1.2, "0.8~1.2 mm"], [1.5, "1.2~1.5 mm"], [2, "1.5~2 mm"], [3, "2~3 mm"]], rest: "3 mm 이상 · 재지 못한 곳", big: "삼각형이 너무 많아 여기서는 확인하기 어렵습니다. 용량을 줄인 뒤 다시 열거나 파일을 보내 주세요.", cell: "바닥 한 칸 = ", off: "부품을 하나 이상 켜 주세요." };
     const view = root.querySelector(".tl__view"), NS = "http://www.w3.org/2000/svg", svg = (c) => { const s = d.createElementNS(NS, "svg"); s.setAttribute("class", c); s.setAttribute("aria-hidden", "true"); return s; }, floor = svg("tl__floor"), ov = svg("tl__dims");
     cv.before(floor); cv.after(ov);
     const top = d.createElement("div"); top.className = "tl__dm"; top.hidden = true;
@@ -1318,18 +1320,24 @@
     dimB.addEventListener("click", () => { dm.on = !dm.on; paint(); kick(); });
     row.querySelector("[data-ref]").addEventListener("change", (e) => { dm.ref = e.target.value; dropGl(refParts); placeRef(); zoom = 1; if (nudgeEl) nudgeEl.remove(); kick(); });
     const thinOff = () => { dm.job++; dm.thin = false; dropGl(thinParts); thinParts = []; thinB.setAttribute("aria-pressed", "false"); limW.hidden = true; say2(""); kick(); };
+    const tOut = $("[data-thin-out]"), pct = (v) => (v < .02 ? "0%" : v < 1 ? `${fmt(Math.max(.1, v), 1)}%` : `${fmt(v, 0)}%`); // 벽 두께 검사 페이지: 두께별로 겉면이 얼마나 되는지 표로
+    function table(r) {
+      if (!tOut) return; tOut.textContent = ""; const dl = d.createElement("dl"); dl.className = "tl__info"; let was = 0;
+      for (const [v, k] of T.rows) { const now = r.under(v) * 100, w = d.createElement("div"), a = d.createElement("dt"), b = d.createElement("dd"); a.textContent = k; b.textContent = pct(now - was); was = now; w.append(a, b); dl.appendChild(w); }
+      const w = d.createElement("div"), a = d.createElement("dt"), b = d.createElement("dd"); a.textContent = T.rest; b.textContent = pct(100 - was); w.append(a, b); dl.appendChild(w); tOut.appendChild(dl);
+    }
     async function thinOn() {
       const me = ++dm.job; dm.thin = true; dropGl(thinParts); thinParts = []; thinB.setAttribute("aria-pressed", "true"); limW.hidden = false; kick();
-      if (!chosen().length) return say2(T.off); if (info.tris > 2.5e6) return say2(T.big);
-      if (nudgeEl) nudgeEl.remove(); say2(T.run);
-      let r; try { r = await findThin(dm.lim, () => me === dm.job); } catch (e) { r = me === dm.job ? { fail: 1 } : null; }
-      if (!r || me !== dm.job) return; if (r.fail) return say2(T.big);
-      const pc = r.part * 100; if (pc < .02) return say2(T.no(dm.lim) + T.note);
-      thinParts = r.out; say2(T.yes(dm.lim, pc < 1 ? fmt(Math.max(.1, pc), 1) : fmt(pc, 0)) + T.note); kick();
+      if (!chosen().length) return say2(T.off); if (info.tris > 2.5e6) { if (tOut) tOut.textContent = T.big; return say2(T.big); }
+      if (nudgeEl) nudgeEl.remove(); let r = dm.found; // 한 번 재 두면 기준을 바꿔도 다시 재지 않는다
+      if (!r) { say2(T.run); if (tOut) tOut.textContent = T.run; try { r = await findThin(3, () => me === dm.job); } catch (e) { r = me === dm.job ? { fail: 1 } : null; } }
+      if (!r || me !== dm.job) return; if (r.fail) { if (tOut) tOut.textContent = T.big; return say2(T.big); } dm.found = r; table(r);
+      const pc = r.under(dm.lim) * 100; if (pc < .02) return say2(T.no(dm.lim) + T.note);
+      thinParts = r.parts3(dm.lim); say2(T.yes(dm.lim, pc < 1 ? fmt(Math.max(.1, pc), 1) : fmt(pc, 0)) + T.note); kick();
     }
     thinB.addEventListener("click", () => (dm.thin ? thinOff() : thinOn()));
     row.querySelector("[data-lim]").addEventListener("change", (e) => { dm.lim = +e.target.value; thinOn(); });
-    dm.reset = () => { top.hidden = row.hidden = !info; view.classList.toggle("is-on", !!info); thinOff(); dropGl(refParts); placeRef(); };
+    dm.reset = () => { top.hidden = row.hidden = !info; view.classList.toggle("is-on", !!info); dm.found = null; thinOff(); dropGl(refParts); placeRef(); if (tOut && info) thinOn(); };
 
     // 화면 위 그림: 바닥 눈금은 모델 뒤(canvas 아래), 치수선은 모델 앞에
     dm.over = () => {

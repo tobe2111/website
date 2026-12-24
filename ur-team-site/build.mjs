@@ -870,6 +870,7 @@ function topicSection([topic, pickFn], lang) {
 const TOOL_TOPIC = [
   [/step|iges/, /step|stp|iges|cad/i], [/3mf/, /3mf/i], [/obj/, /obj/i], [/glb|gltf/, /glb|gltf|obj-vs/i], [/ply|off|amf/, /stl-file-format|file-format|obj-vs/i],
   [/split-zip|stl-reduce/, /polygon|file-size|split|용량/i], [/print-time/, /print-time|weight|filament|무게|필라멘트|-cost-|\bpla\b/i], [/filament|weight/, /weight|filament|무게|필라멘트|-cost-|\bpla\b/i],
+  [/wall-thickness/, /wall-thickness|wall-count|벽 두께|modeling-guide/i],
   [/stl-repair|stl-check/, /repair|error|check|오류/i], [/stl-resize/, /resize|scale|크기/i], [/stl-split/, /split|large|분할/i],
   [/keychain|qr/, /keychain|키링|name|명판/i], [/lithophane/, /lithophane|리토판/i], [/fit-tolerance/, /tolerance|fit|공차/i],
   [/logo-to-3d/, /logo|로고|sign|간판/i], [/image-to-3d/, /scan|figure|피규어|ai/i], [/3d-viewer/, /viewer|뷰어|stl-file|file-format/i],
@@ -900,6 +901,7 @@ const POST_TOP = {
   "2026-12-20-glb-obj-to-stl-conversion": ["/3d-converter/glb-to-stl/", "GLB · OBJ 파일을 STL로 바로 바꿔 보세요", "STL로 변환하기"],
   "2025-09-03-stl-repair-online": ["/3d-tools/stl-repair/", "구멍 난 STL, 지금 바로 고쳐 보세요", "STL 자동 수리"],
   "2025-12-24-mesh-errors-holes-normals-non-manifold": ["/3d-tools/stl-check/", "내 파일에 오류가 있는지 바로 확인해 보세요", "STL 오류 검사"],
+  "2025-01-28-3d-printing-minimum-wall-thickness": ["/3d-tools/wall-thickness/", "내 모델의 얇은 벽을 바로 찾아 보세요", "벽 두께 검사하기"],
   "2025-08-21-3d-printing-tolerance-fit-clearance": ["/3d-tools/fit-tolerance/", "축과 구멍 지름을 바로 계산해 보세요", "공차 계산하기"],
   "2026-02-05-name-keychain-3d-maker": ["/3d-tools/keychain-maker/", "이름만 넣으면 키링 모델이 바로 나옵니다", "키링 만들기"],
   "2026-03-10-logo-text-3d-modeling": ["/3d-tools/logo-to-3d/", "로고 그림을 3D 모델로 바로 바꿔 보세요", "로고 3D로 만들기"],
@@ -1119,6 +1121,7 @@ function renderPosts(lang) {
     <p class="post__share"><span>이 글 공유</span><button type="button" class="btn btn--ghost" data-share>공유하기</button><button type="button" class="btn btn--ghost" data-copy data-done="주소를 복사했습니다">주소 복사</button></p>`;
   // 3D프린팅 글 끝: 글 주제에 맞는 무료 3D 도구로 이어 준다 (도구에서 견적 문의로 이어진다)
   const P3T = [
+    [/wall|thick|얇|두께|modeling|모델링/, "/3d-tools/wall-thickness/", "STL 벽 두께 검사", "얇은 벽을 빨간색으로 찾아 줍니다"],
     [/mesh|error|repair|hole|normal|manifold|오류|수리/, "/3d-tools/stl-check/", "STL 오류 검사", "파일에 구멍 · 뒤집힌 면이 있는지 바로 검사합니다"],
     [/stl|obj|3mf|glb|gltf|step|format|file|파일|형식/, "/3d-converter/", "3D 파일 변환기", "STL · OBJ · 3MF · GLB를 서로 바꿉니다"],
     [/cost|price|weight|batch|quote|비용|단가|견적|무게/, "/3d-tools/print-weight/", "3D프린팅 무게 계산기", "모델을 올리면 재료별 출력 무게를 계산합니다"],
