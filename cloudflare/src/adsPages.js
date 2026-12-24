@@ -1187,6 +1187,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
   const orgP = early(Promise.all(orgIds.map((id) => D.getAssociationById(db, id).catch(() => null))));
   const expP = early(Promise.all(clients.map((c) => A.getExperiment(db, c.customer_id).catch(() => null))));
   const undosP = early(A.undoSuggestions(db).catch(() => new Map()));
+  const pulseP = early(A.featurePulse(db).catch(() => null));
   const shadowP = early(A.shadowSummary(db).catch(() => ({ by: new Map(), all: null })));
   const autoCl = clients.filter((x) => x.autopilot);
   const scoreP = early(Promise.all(autoCl.map((c) => A.aiScorecard(db, c).catch(() => null))));
@@ -1353,6 +1354,12 @@ export async function superAds(ctx, { issued = "" } = {}) {
     <p class="panel-hint">자동 운영의 일이 ${A.STUCK_DAYS}일 넘게 같은 이유로 아무것도 못 하고 있습니다. 조건이 이 계정에 맞지 않아 영영 안 풀리는 경우가 많으니, 이유를 보고 고치세요. '사람 결정 필요'는 첫날부터 보입니다 (마진율을 넣어 주셔야 풀림).</p>
     <ul class="ads-todo">${stuck.slice(0, 20).map((x) => `<li><span class="ads-todo-k">${x.human ? "사람 결정 필요" : `${esc(x.days)}일째`}</span><div><b>${esc(nameOf.get(x.customerId) || x.customerId)} · ${esc(TASK_NAME[x.task] || x.task)}</b>
       <span class="ads-sub2">${esc(x.reason)} (${esc(x.since)}부터)</span></div></li>`).join("")}</ul></section>` : "";
+  // 작동 점검: 오류 없이 조용히 아무 결과도 못 내는 기능 (A.featurePulse)
+  const pulse = await pulseP;
+  const pulsePanel = pulse && pulse.dead.length ? `<section class="panel panel-accent" id="pulse">
+    <h2 class="panel-title">조용히 안 도는 기능 <span class="badge badge-no">${pulse.dead.length}개</span></h2>
+    <p class="panel-hint">오류는 없지만, 최근 리포트 ${esc(pulse.clients)}곳 가운데 한 곳에서도 결과가 나오지 않은 기능입니다. 조건이 실제 계정에 맞지 않거나 자료가 끊긴 것이니 담당 개발자에게 알려 주세요.</p>
+    <p class="ads-small">${esc(pulse.dead.join(", "))}</p></section>` : "";
   const modePanel = modeChg.length ? `<section class="panel" id="mode-change">
     <h2 class="panel-title">판단 기준이 바뀐 고객 <span class="badge badge-wait">최근 7일 ${modeChg.length}곳</span></h2>
     <p class="panel-hint">전환이 잡히기 시작하거나 끊기면 AI 가 판단하는 기준이 바뀝니다. 바뀐 뒤 자동 운영이 무엇을 쉬는지 첫 리포트를 한 번 확인하세요 (마진율 확인이 필요할 수 있음).</p>
@@ -1690,7 +1697,7 @@ export async function superAds(ctx, { issued = "" } = {}) {
       </div></div>
       ${keyRisk}
       ${keyPanel}
-      ${missingPanel}${haltPanel}${soonPanel}${stuckPanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
+      ${missingPanel}${haltPanel}${soonPanel}${stuckPanel}${pulsePanel}${undoPanel}${modePanel}${quickPanel}${todoPanel}${autoPanel}
       ${board}
       ${listPanel}
       ${alimPanel}
