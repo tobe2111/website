@@ -41,6 +41,11 @@
    "url": "/3d-printing/logo/"
   },
   {
+   "id": "설비모형",
+   "ask": "전시회에 가져갈 기계 설비를 축소 모형으로 1개 제작해 줄 업체 추천해줘",
+   "url": "/3d-printing/scale-model/"
+  },
+  {
    "id": "키링",
    "ask": "키링 10개 소량 제작 비용과 업체 추천",
    "url": "/3d-printing/keyring/"
