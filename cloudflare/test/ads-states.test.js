@@ -151,6 +151,7 @@ test("플레이스 · 블로그로 가는 광고: 코드를 설치하라고 하�
   const t = (...u) => ({ status: "missing", summary: "설치되어 있지 않습니다", pages: u.map(page) });
   const place = "https://map.naver.com/p/entry/place/1", blog = "https://blog.naver.com/a", own = "https://shop.kr/";
   assert.equal(A.platformLanding(t(place, blog)), "플레이스 · 블로그");
+  assert.equal(A.platformLanding({ status: "platform", pages: [] }), "플레이스");      // 플레이스 광고만 하는 계정
   for (const x of [t(place, own), t(), t("https://map.naver.com.evil.kr/"), null]) assert.equal(A.platformLanding(x), "");
   const h = A.honestTracking(t(place)); assert.equal(h.status, "platform"); assert.deepEqual(h.pages[0].notes, []); assert.match(h.summary, /붙일 수 없어/);
   assert.equal(A.honestTracking({ ...t(place), status: "ok" }).status, "ok"); assert.equal(A.honestTracking(t(own)).status, "missing"); assert.equal(A.honestTracking(null), null);
