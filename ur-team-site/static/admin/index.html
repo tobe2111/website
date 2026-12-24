@@ -493,6 +493,8 @@ p.clamp{margin-bottom:0}.row+.scroll{margin-top:8px}.b3act input{width:170px}
 @media(max-width:1100px){.sp-t tbody tr{padding:10px 4px;gap:6px 12px;grid-template-columns:minmax(0,1fr) 116px}.sp-t tbody tr:not(.is-more) td:is([data-l="받침판 없이"],[data-l="재고"],[data-l="제안가"]),.sp-t tbody tr:not(.is-more):not(.is-loss) td[data-l="남는 돈"]{display:none}
   .sp-t tbody tr.is-dirty td{display:flex!important}.sp-t td[data-l="판매가"]{flex-direction:row;align-items:center}.sp-t td[data-l="판매가"]::before{white-space:nowrap}.sp-t td.c{padding:4px 10px}
   .sp-t td.sp-act{flex-direction:row;align-items:center;justify-content:space-between}.sp-t td.sp-act .btn{width:auto}.sp-more{display:inline-block;min-height:30px;padding:0;border:0;background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--accent);cursor:pointer}}
+.b3foot{display:flex;flex-wrap:wrap;gap:4px 12px;padding:9px 16px;border-top:1px solid var(--line);font-size:13px;color:#5b6472}.b3t tr[data-jno]{cursor:default;background:#f8fafc}.b3t tr[data-jno] .b3name{cursor:default;text-decoration:none}.b3t .c7 select{max-width:150px;margin-top:3px}
+@media(max-width:760px){.b3t .c4:empty{display:none}.b3t tr[data-jno] .c7 select{max-width:116px}.b3t tr[data-jno] .c7 small{display:block;max-width:116px}}
 </style>
 </head>
 <body>
@@ -626,16 +628,14 @@ p.clamp{margin-bottom:0}.row+.scroll{margin-top:8px}.b3act input{width:170px}
       <div class="b3act"><input type="search" id="b3Q" placeholder="이름, 내용, 번호로 찾기" aria-label="3D 업무 찾기"><span class="muted" id="b3At" role="status"></span><button class="btn sm" type="button" id="b3Sync">새로 확인</button></div></div>
     <p class="note warn" id="b3Err" hidden></p>
     <div class="b3wrap"><table class="b3t"><thead><tr><th>손님</th><th>단계</th><th>결제</th><th>모델링</th><th>제작 · 배송</th><th>지남</th><th>할 일</th></tr></thead><tbody id="b3List"><tr><td colspan="7" class="muted">불러오는 중…</td></tr></tbody></table></div>
+    <div class="b3foot"><span>JLC 외주 합계</span><span id="dJlc">불러오는 중…</span><span id="dJlcBal"></span></div>
   </div>
-  <div class="card" id="b3JlcCard"><h2>JLC 주문</h2>
-    <div id="dJlc">불러오는 중…</div><p class="note" id="dJlcBal" style="margin-top:8px"></p>
-    <h3>어느 손님 것인지 모르는 주문</h3><p class="muted">손님을 고르고 '이어 주기'를 누르면 제작 · 배송 상태가 그 손님 줄에 저절로 나옵니다.</p>
-    <div class="scroll" style="margin-top:8px"><table><thead><tr><th>주문한 날</th><th>JLC 번호</th><th>파일</th><th class="n">수량</th><th>JLC 결제</th><th>어느 손님 것인가요?</th></tr></thead><tbody id="b3Jlc"></tbody></table></div></div>
   <div class="card" id="b3ShopCard"><h2>맡기는 곳</h2><p class="muted">JLC 말고 제작을 맡기는 하청 업체입니다. 넣어 두면 의뢰마다 고를 수 있습니다. 손님에게는 보이지 않습니다.</p>
     <ul class="b3shops" id="b3Shops"></ul>
     <form id="b3ShopF" class="row" style="margin-top:12px"><label style="flex:0 1 320px">업체와 담당자<input name="name" maxlength="40" required placeholder="예: ○○대학교 ○○○ 선생님"></label><label class="chk" style="align-self:end"><input type="checkbox" name="fdm" checked> FDM은 보통 여기에 맡김</label><button class="btn" style="align-self:end">넣기</button></form></div>
   <div class="card" id="b3HelpCard"><h2>도움말</h2>
-    <p><b>저절로 바뀌는 것</b>: 카드 결제 완료, 손님의 계좌이체 주문 확정, JLC 제작 단계와 출발, 국제 송장, 국내 택배 상태(택배 조회 열쇠가 있을 때). 열어 두면 3분마다 다시 불러옵니다.</p>
+    <p><b>JLC 주문</b>: JLC 에 있는 3D프린팅 주문은 여기서 넣지 않아도 저절로 한 줄씩 나옵니다(결제 전, 제작 중, 해외 배송). 손님 의뢰로 만든 주문이면 그 줄에서 손님을 골라 이어 주세요. 그러면 손님 줄 하나로 합쳐집니다. 국제 배송 중인 물건이 도착하면 '받음'을 누르세요. PCB 주문은 나오지 않습니다.</p>
+    <p style="margin-top:8px"><b>저절로 바뀌는 것</b>: 카드 결제 완료, 손님의 계좌이체 주문 확정, JLC 제작 단계와 출발, 국제 송장, 국내 택배 상태(택배 조회 열쇠가 있을 때). 열어 두면 3분마다 다시 불러옵니다.</p>
     <p style="margin-top:8px"><b>직접 누르는 것</b>: 모델링 단계, 계좌이체 '입금 확인', 제작 시작, 하청 업체에 맡김과 받음, 국내 송장 번호. 통장은 자동으로 읽지 못하니 입금은 통장에서 확인하고 눌러 주세요.</p></div>
 </section>
 
@@ -1743,29 +1743,42 @@ function b3Row(l) {
     <td class="c5">${b3Make(l)}</td><td class="c6">${b3Ago(b3Since(l, s))}</td>
     <td class="c7">${a ? `<button type="button" class="btn sm${a.hot ? " pri" : ""}" data-b3="${a.k}">${a.t}</button>${a.why ? `<small class="${a.hot ? "bad" : "muted"}">${esc(a.why)}</small>` : ""}` : ""}</td></tr>`;
 }
+// JLC 에서 읽은 주문 한 건 = 한 줄 (문의에 이어진 것은 그 문의 줄에 합쳐 보인다)
+const B3KIT = { AK: "안킬로사우루스", BQ: "네 발 브라키오사우루스", BR: "일어선 브라키오사우루스", CA: "카르노타우루스", DN: "데이노니쿠스", DP: "디플로도쿠스", GG: "기가노토사우루스", MM: "털매머드", QZ: "케찰코아틀루스", SP: "스피노사우루스", ST: "스테고사우루스", TC: "트리케라톱스", TR: "포효하는 티라노", TX: "걷는 티라노", VR: "벨로키랍토르" };
+const b3JStage = (r) => (r.done ? "done" : r.sent ? "intl" : r.pay === "wait" ? "ready" : "make");
+function b3JAct(r) { const today = tKST(Date.now()).slice(0, 10); if (r.done) return null;
+  if (r.pay === "wait") return { hot: 1, why: "JLC 사이트에서 결제해야 만들기 시작해요" };
+  if (r.sent) return r.eta && r.eta < today ? { t: "받음", hot: 1, why: "도착 예상일이 지났어요" } : { t: "받음", hot: 0 };
+  return r.due && Date.now() > r.due + 2 * 864e5 ? { hot: 1, why: "JLC 가 약속한 날보다 늦어요" } : null; }
+function b3JRow(r, can2) { const s = b3JStage(r), a = b3JAct(r), kit = r.kit || [], shop = r.shop || [], day = (t) => tKST(t).slice(5, 10).replace("-", "/");
+  const st = r.pay === "wait" ? "" : r.sent ? `${b3Trk(B3C[r.carrier], r.track)} ${r.track ? "" : "<b>출발함</b> "}<small>${r.sentAt ? day(r.sentAt) + " 출발" : ""}${r.eta && !r.done ? `, ${r.eta.slice(5).replace("-", "/")} 도착 예상` : ""}</small>` : `<b>${r.jst ? esc(b3Jst(r.jst)) : "단계 확인 전"}</b> <small>${r.jstAt ? day(r.jstAt) + "부터" : ""}${r.ask && r.ask < r.n ? ` 부품 ${r.ask}/${r.n} 확인` : ""}${r.due ? ` ${day(r.due)} 출발 약속` : ""}</small>`;
+  return `<tr data-jno="${esc(r.no)}"><td class="c1"><span class="b3name">${kit.length ? `아득 ${esc(kit.map((k) => B3KIT[k] || k).join(", "))}` : shop.length ? "쇼핑몰 주문" : "JLC 주문"}</span><span class="b3item" title="${esc((r.files || []).join(", "))}">${shop.length ? `주문 ${esc(shop.join(", "))}, ` : ""}${esc((r.files || []).filter(Boolean)[0] || r.mat || "파일 이름 없음")}${r.n > 1 ? ` 외 ${r.n - 1}개` : ""}</span></td>
+    <td class="c2"><span class="b3st s-${s}">${r.pay === "wait" ? "JLC 결제 전" : B3N[s]}</span></td><td class="c3">${r.usd ? `<b class="b3amt">$${r.usd.toFixed(2)}</b>` : ""}<span class="b3p ${r.pay === "wait" ? "wait" : "ok"}">${r.pay === "wait" ? "JLC 결제 대기" : "JLC 결제함"}</span></td>
+    <td class="c4"></td><td class="c5">${st}${st ? "<br>" : ""}<small>JLC ${esc(r.no)}</small></td><td class="c6">${b3Ago(r.sentAt || r.at)}</td>
+    <td class="c7">${a && a.t ? `<button type="button" class="btn sm${a.hot ? " pri" : ""}" data-jgot>${a.t}</button>` : r.got ? '<button type="button" class="b3undo" data-jgot="un">받음 되돌리기</button>' : ""}${a && a.why ? `<small class="bad">${esc(a.why)}</small>` : ""}${!r.done && !kit.length && !shop.length && can2.length ? `<select data-jlink aria-label="JLC ${esc(r.no)} 손님 고르기"><option value="">손님 고르기</option>${can2.map((l) => `<option value="${esc(l.id)}">${esc((l.name || "이름 없음") + ", " + b3Item(l).slice(0, 24))}</option>`).join("")}</select>` : ""}</td></tr>`; }
 function b3Draw() {
-  const L = LEADS.filter(b3Is).map((l) => ({ l, s: b3Stage(l), a: b3Act(l) })), n = (k) => L.filter((r) => r.s === k).length, hot = L.filter((r) => r.a && r.a.hot).length, live = L.filter((r) => r.s !== "done").length, od = B3S.map(([k]) => k);
+  const nos = new Set(LEADS.filter((l) => l.status !== "lost").map((l) => l.ext && l.ext.no).filter(Boolean)), can2 = LEADS.filter((l) => b3Is(l) && !(l.ext && l.ext.no) && ["accepted", "paid", "making"].includes(l.status));
+  const jl = ((B3.info || {}).jlc || []).filter((r) => r.pay !== "closed" && !nos.has(r.no) && !(r.nos || []).some((n) => nos.has(n))), T = (x) => (x.j ? x.j.sentAt || x.j.at : b3Since(x.l, x.s));
+  const L = [...LEADS.filter(b3Is).map((l) => ({ l, s: b3Stage(l), a: b3Act(l) })), ...jl.map((j) => ({ j, s: b3JStage(j), a: b3JAct(j) }))], n = (k) => L.filter((r) => r.s === k).length, hot = L.filter((r) => r.a && r.a.hot).length, live = L.filter((r) => r.s !== "done").length, od = B3S.map(([k]) => k);
   { const b = $("#b3Badge"); b.textContent = hot > 99 ? "99+" : String(hot); b.hidden = !hot; }
   $("#b3Steps").innerHTML = [["", "진행 중", live], ["hot", "급한 일", hot], ...B3S.map(([k, t]) => [k, t, n(k)])].map(([k, t, c]) => `<button type="button" data-s="${k}" aria-pressed="${B3.f === k}"${c ? "" : ' class="zero"'}>${t} <b>${c}</b></button>`).join("");
   const q = $("#b3Q").value.trim().toLowerCase();
-  const rows = L.filter(({ l, s, a }) => (q ? [l.name, l.phone, l.no, b3Item(l), l.message, (l.ext || {}).no].join(" ").toLowerCase().includes(q) : B3.f === "hot" ? a && a.hot : B3.f ? s === B3.f : s !== "done"))
-    .sort((x, y) => ((y.a && y.a.hot) || 0) - ((x.a && x.a.hot) || 0) || od.indexOf(x.s) - od.indexOf(y.s) || b3Since(x.l, x.s) - b3Since(y.l, y.s));
-  $("#b3List").innerHTML = rows.map((r) => b3Row(r.l)).join("") || `<tr><td colspan="7" class="muted b3none">${q ? "찾는 의뢰가 없습니다." : B3.f ? "이 단계의 일이 없습니다." : "진행 중인 3D 의뢰가 없습니다."}</td></tr>`;
+  const rows = L.filter(({ l, j, s, a }) => (q ? (j ? ["jlc", j.no, ...(j.nos || []), ...(j.files || []), ...(j.kit || []).flatMap((k) => [k, B3KIT[k]]), ...(j.shop || []), j.mat, j.kit && j.kit.length ? "아득 키트" : ""] : [l.name, l.phone, l.no, b3Item(l), l.message, (l.ext || {}).no, l.ext && l.ext.no ? "jlc" : ""]).join(" ").toLowerCase().includes(q) : B3.f === "hot" ? a && a.hot : B3.f ? s === B3.f : s !== "done"))
+    .sort((x, y) => ((y.a && y.a.hot) || 0) - ((x.a && x.a.hot) || 0) || od.indexOf(x.s) - od.indexOf(y.s) || T(x) - T(y));
+  $("#b3List").innerHTML = rows.map((r) => (r.j ? b3JRow(r.j, can2) : b3Row(r.l))).join("") || `<tr><td colspan="7" class="muted b3none">${q ? "찾는 의뢰가 없습니다." : B3.f ? "이 단계의 일이 없습니다." : "진행 중인 3D 의뢰가 없습니다."}</td></tr>`;
   $("#b3Shops").innerHTML = ((B3.info || {}).shops || []).map((x) => `<li><b>${esc(x.name)}</b>${x.fdm ? ' <span class="tag sale">FDM 기본</span>' : ""}<button type="button" class="btn sm" data-n="${esc(x.name)}">빼기</button></li>`).join("");
-  const I = B3.info || {}, nos = new Set(LEADS.map((l) => l.ext && l.ext.no).filter(Boolean)), un = (I.jlc || []).filter((r) => r.pay !== "closed" && !nos.has(r.no) && !(r.nos || []).some((n) => nos.has(n))), can2 = LEADS.filter((l) => b3Is(l) && !(l.ext && l.ext.no) && ["accepted", "paid", "making"].includes(l.status));
-  $("#b3Jlc").innerHTML = un.map((r) => `<tr data-no="${esc(r.no)}"><td>${r.at ? tKST(r.at).slice(5, 10).replace("-", "/") : ""}</td><td>${esc(r.no)}</td><td>${esc(r.files.join(", "))}${r.n > 3 ? ` 외 ${r.n - 3}개` : ""}</td><td class="n">${won(r.qty)}</td><td>${r.pay === "paid" ? "결제됨" : '<b class="bad">결제 대기</b>'}${r.usd ? ` $${r.usd.toFixed(2)}` : ""}</td><td>${can2.length ? `<span class="b3link"><select aria-label="${esc(r.no)} 손님 고르기"><option value="">손님 고르기</option>${can2.map((l) => `<option value="${esc(l.id)}">${esc((l.name || "이름 없음") + ", " + b3Item(l).slice(0, 24))}</option>`).join("")}</select><button type="button" class="btn sm" data-link>이어 주기</button></span>` : '<span class="muted">이을 수 있는 의뢰가 없습니다</span>'}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">모두 손님과 이어져 있습니다.</td></tr>';
 }
 function b3Msg(t) { $("#b3Err").hidden = !t; $("#b3Err").textContent = t || ""; }
 async function b3Load() { let j = {}; try { j = await (await fetch("/api/admin/leads?board=1", { credentials: "same-origin" })).json(); } catch (e) {}
   if (!j.kv || !j.rows) { b3Msg("의뢰를 불러오지 못했습니다. 잠시 뒤 '새로 확인'을 눌러 주세요."); return false; }
   LEADS = j.rows; LSMS = !!j.sms; LGM = !!j.gmail; B3.info = j.board || {}; B3.on = true; drawInbox();
-  $("#b3At").textContent = !B3.info.on ? "JLC 연결 안 됨" : B3.info.at ? `JLC ${tKST(B3.info.at).slice(11, 16)} 확인` : "JLC 확인 전"; b3Msg(B3.info.err || ""); return true; }
+  $("#b3At").textContent = !B3.info.on ? "JLC 연결 안 됨" : B3.info.at ? `JLC ${tKST(B3.info.at).slice(11, 16)} 확인, 주문 ${B3.info.cnt ?? (B3.info.jlc || []).length}건` : "JLC 확인 전"; b3Msg(B3.info.err || ""); return true; }
 const b3Post = async (b) => (await fetch("/api/admin/p3board", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).json().catch(() => ({ error: "서버가 답하지 않습니다." }));
-function b3Sync() { if (B3.busy) return B3.busy; const b = $("#b3Sync"); b.disabled = true; b.textContent = "확인하는 중…";
-  B3.busy = (async () => { let j; try { j = await b3Post({ op: "sync" }); await b3Load(); if (j.error) b3Msg(j.error); else if (j.skip) $("#b3At").textContent += " (1분 안에 이미 확인함)"; } catch (e) { b3Msg("확인하지 못했습니다. 인터넷 연결을 봐 주세요."); }
+function b3Sync(ev, now) { if (B3.busy) return B3.busy; const b = $("#b3Sync"); b.disabled = true; b.textContent = "확인하는 중…";
+  B3.busy = (async () => { let j; try { j = await b3Post(now === 1 ? { op: "sync", now: 1 } : { op: "sync" }); await b3Load(); if (j.error) b3Msg(j.error); else if (j.skip) $("#b3At").textContent += " (1분 안에 이미 확인함)"; } catch (e) { b3Msg("확인하지 못했습니다. 인터넷 연결을 봐 주세요."); }
     finally { b.disabled = false; b.textContent = "새로 확인"; B3.busy = null; } })(); return B3.busy; }
 async function b3Open() { if (!B3.jlc) { B3.jlc = 1; setTimeout(() => jlcBox().catch(() => {}), 600); } const ok = await b3Load(); if (ok && Date.now() - (B3.info.at || 0) > 10 * 60e3) b3Sync(); }
-const b3Seen = () => !$('[data-panel="p3b"]').hidden && !document.hidden && $("#idet").hidden && !(document.activeElement && document.activeElement.closest("#b3List select, #b3List input, #b3Jlc select, #b3ShopF input"));
+const b3Seen = () => !$('[data-panel="p3b"]').hidden && !document.hidden && $("#idet").hidden && !(document.activeElement && document.activeElement.closest("#b3List select, #b3List input, #b3ShopF input"));
 setInterval(() => { if (b3Seen() && !B3.busy) b3Open(); }, 180e3);
 document.addEventListener("visibilitychange", () => { if (B3.on && b3Seen() && !B3.busy) b3Open(); });
 async function b3Put(l, body) { const r = await fetch("/api/admin/leads", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: l.id, ...body }) }), j = await r.json().catch(() => ({}));
@@ -1773,10 +1786,16 @@ async function b3Put(l, body) { const r = await fetch("/api/admin/leads", { meth
 $("#b3Sync").addEventListener("click", b3Sync);
 $("#b3Steps").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; B3.f = b.dataset.s; $("#b3Q").value = ""; b3Draw(); const n = $(`#b3Steps [data-s="${b.dataset.s}"]`); if (n) n.focus({ preventScroll: true }); });
 $("#b3Q").addEventListener("input", b3Draw);
-$("#b3List").addEventListener("change", async (e) => { const u = e.target.closest("[data-b3sub]");
+$("#b3List").addEventListener("change", async (e) => { const k = e.target.closest("[data-jlink]");
+  if (k) { const no = k.closest("tr").dataset.jno, l = LEADS.find((x) => x.id === k.value); if (!l) return;
+    if (!confirm(`JLC 주문 ${no} 을(를) ${l.name || "이 손님"} 의뢰에 이을까요? JLC 금액은 장부 매입에도 적힙니다.`)) { k.value = ""; return; }
+    k.disabled = true; if (await b3Put(l, { ext: { ...(l.ext || {}), v: "JLC", no } })) b3Sync(null, 1); return; }
+  const u = e.target.closest("[data-b3sub]");
   if (u) { const l = LEADS.find((x) => x.id === u.closest("[data-id]").dataset.id), k = u.dataset.b3sub; if (!l || (k === "due" && u.value && u.value < "2026")) return; const v = u.value; u.blur(); return b3Put(l, { sub: k === "v" ? (v ? { v, st: l.status === "making" ? "make" : "send", due: "" } : null) : { ...l.sub, [k]: v } }); }
   const s = e.target.closest("[data-b3md]"); if (!s) return; const l = LEADS.find((x) => x.id === s.closest("[data-id]").dataset.id); if (!l) return; const v = s.value; s.blur(); await b3Put(l, { md: v }); });
-$("#b3List").addEventListener("click", async (e) => { const b = e.target.closest("[data-b3]"); if (!b) { const tr = e.target.closest("tr[data-id]"); if (tr && !e.target.closest("select, input, a, button") && !String(getSelection())) openLead(tr.dataset.id); return; } const id = b.closest("[data-id]").dataset.id, l = LEADS.find((x) => x.id === id), k = b.dataset.b3; if (!l) return;
+$("#b3List").addEventListener("click", async (e) => { const g = e.target.closest("[data-jgot]");
+  if (g) { g.disabled = true; const j = await b3Post({ op: "jgot", no: g.closest("tr").dataset.jno, un: g.dataset.jgot === "un" ? 1 : 0 }); await b3Load(); if (j.error) b3Msg(j.error); return; }
+  const b = e.target.closest("[data-b3]"); if (!b) { const tr = e.target.closest("tr[data-id]"); if (tr && !e.target.closest("select, input, a, button") && !String(getSelection())) openLead(tr.dataset.id); return; } const id = b.closest("[data-id]").dataset.id, l = LEADS.find((x) => x.id === id), k = b.dataset.b3; if (!l) return;
   if (k === "open") return openLead(id);
   const amt = l.amount || (l.q && l.q.total) || 0;
   if (k === "bank" && !confirm(`${l.name || "이 손님"}${amt ? ` ${won(amt)}원` : ""} 입금을 통장에서 확인하셨나요?\n\n'확인'을 누르면 결제 완료로 바뀌고, 손님 견적서에도 '계좌이체 결제 완료'로 보입니다.`)) return;
@@ -1788,9 +1807,6 @@ $("#b3List").addEventListener("click", async (e) => { const b = e.target.closest
   if (k === "give") return b3Put(c, { sub: { ...(c.sub || { v: b3Def(c).name, due: "" }), st: "make" } });
   if (k === "make") return b3Put(c, { status: "making" });
   const j = await b3Post({ op: k, id }); await b3Load(); if (j.error) b3Msg(j.error); });
-$("#b3Jlc").addEventListener("click", async (e) => { const b = e.target.closest("[data-link]"); if (!b) return; const tr = b.closest("tr"), id = tr.querySelector("select").value, l = LEADS.find((x) => x.id === id); if (!l) { b3Msg("먼저 손님을 골라 주세요."); return; }
-  if (!confirm(`JLC 주문 ${tr.dataset.no} 을(를) ${l.name || "이 손님"} 의뢰에 이을까요? JLC 금액은 장부 매입에도 적힙니다.`)) return;
-  b.disabled = true; if (await b3Put(l, { ext: { ...(l.ext || {}), v: "JLC", no: tr.dataset.no } })) b3Sync(); });
 async function b3Shop(b) { const j = await b3Post({ op: "shop", ...b }); if (j.shops) { B3.info.shops = j.shops; b3Msg(""); b3Draw(); } else b3Msg(j.error || "저장하지 못했습니다."); return !!j.shops; }
 $("#b3ShopF").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; if (await b3Shop({ name: f.name.value, fdm: f.fdm.checked })) f.reset(); });
 $("#b3Shops").addEventListener("click", (e) => { const b = e.target.closest("[data-n]"); if (b && confirm(`${b.dataset.n} 을(를) 목록에서 뺄까요? 이미 맡긴 일의 기록은 남습니다.`)) b3Shop({ name: b.dataset.n, del: 1 }); });
@@ -3354,7 +3370,7 @@ document.querySelectorAll("details.shg").forEach((d) => { d.open = true; }); // 
 // [이름, 카드(번호 또는 제목 앞머리)…] — 안 적힌 카드는 제목으로 저절로 탭이 된다. 끝에 배열이 있으면 그 안에서 한 번 더 나눈다(배열에 적은 것끼리는 묶음)
 const SUBS = {
   dash: [["오늘", ["#dTodoCard", "#pfCard"]], ["손님 흐름", ["손님 흐름"]]],
-  p3b: [["업무", [".b3top"]], ["JLC 주문", ["#b3JlcCard"]], ["맡기는 곳", ["#b3ShopCard"]], ["도움말", ["#b3HelpCard"]]],
+  p3b: [["업무", [".b3top"]], ["맡기는 곳", ["#b3ShopCard"]], ["도움말", ["#b3HelpCard"]]],
   inbox: [["문의", [":first"]], ["3D 후기", ["3D 의뢰 후기"]], ["입금 안내", ["입금 안내"]]],
   quote: [["설정", ["즉시 견적 설정"]], ["견적 기록", ["즉시 견적 기록"]], ["PCB · 부품", ["#pcbCard"]]],
   subs: [["3D 도구 구독", ["3D 도구 구독"]], ["출력소 입점", ["출력소 입점"]]],
