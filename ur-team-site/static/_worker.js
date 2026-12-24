@@ -317,6 +317,10 @@ async function admin(req, env, url) {
     if (L.status !== was && L.status === "shipped" && !L.shipAt) L.shipAt = Date.now(); // 3D 의뢰 후기 부탁 문자의 기준 (발송 · 완료 5일 뒤)
     if (L.status !== was && L.status === "done" && !(+L.doneAt > 0)) L.doneAt = Date.now();
     if ("md" in b) { const v = P3B_MD[b.md] ? b.md : ""; if (v !== (L.md || "")) { L.md = v; L.mdAt = Date.now(); } } // 3D 업무 현황: 모델링 진행
+    if ("sub" in b) { // 3D 업무 현황: 맡긴 곳 (JLC 가 아닌 하청 업체, 손님 화면에는 안 나감). 맡기면 결제된 건은 '제작 중'으로
+      const x = b.sub && typeof b.sub === "object" ? b.sub : {}, v = String(x.v || "").replace(/[\r\n<>]/g, " ").trim().slice(0, 40), st = P3B_SUB[x.st] ? x.st : "send", o = L.sub || {};
+      L.sub = v ? { v, st, at: o.v === v && o.st === st ? o.at : Date.now(), due: /^\d{4}-\d{2}-\d{2}$/.test(x.due || "") ? x.due : "" } : null;
+      if (L.sub && st !== "send" && L.status === "paid") L.status = "making"; }
     if ("followAt" in b) L.followAt = Math.min(Date.now(), Math.max(0, +b.followAt || 0)) || null;
     if ("ansAt" in b) L.ansAt = Math.min(Date.now(), Math.max(0, +b.ansAt || 0)) || null; // '답장했어요' (카톡 · 전화로 답한 것)
     if (b.ext && typeof b.ext === "object") { // 외주 생산(JLC) 주문: 원가 · 배송비(USD) · 주문 번호 — 장부 매입 · JLC 외주 합계에 쓴다
@@ -4237,6 +4241,7 @@ async function jlcLeadSync(env, kv, leads, map, now = Date.now(), calls = 0) {
 // 서버는 ① 견적서의 결제 기록 붙이기 ② JLC · 택배 새로 확인(읽기만, 돈이 나가는 주문은 안 함) ③ 계좌이체 입금 확인 · 되돌리기만 한다.
 const P3B_MD = { todo: "모델링 필요", doing: "모델링 중", check: "손님 확인 중", done: "모델링 끝" };
 const P3B_BANK = "계좌이체";
+const P3B_SUB = { send: "맡기기 전", make: "제작 중", got: "받음" }; // 하청 업체 목록은 KV p3b:shops [{name, fdm}] — 업체 · 담당자 이름은 공개 저장소에 적지 않는다
 // JLC 주문 목록 사진 한 장 (KV p3b:jlc): 어느 문의에 이어졌는지는 화면이 번호로 찾는다. 쇼핑몰 주문에 이어진 것 · 아득 키트 부품은 뺀다
 async function p3bSnap(kv, orders, batches, now) {
   const used = new Set(); for (const o of orders) for (const f of [...(o.fabs || []), o.fab].filter(Boolean)) { used.add(f.no); if (f.jno) used.add(f.jno); }
@@ -4254,7 +4259,7 @@ async function p3bInfo(env, kv, rows, money) { // 문의 줄에 견적서 결제
   for (let i = 0; i < want.length; i += 25) await Promise.all(want.slice(i, i + 25).map(async (l) => { const q = await kv.get("qdoc:" + l.qdoc, "json").catch(() => null); if (!q) return; const p = q.payment || {};
     l.q = { no: q.no, item: (q.items || [])[0] ? q.items[0].name + (q.items.length > 1 ? ` 외 ${q.items.length - 1}개` : "") : "", total: qdocSum(q).total, acceptedAt: q.acceptedAt || 0, paidAt: q.paidAt || 0, viewedAt: q.viewedAt || 0, method: q.paidAt ? p.method || "카드" : "", bank: !!(q.paidAt && !p.key), receipt: p.receipt || "", end: q.at + (q.validDays || 14) * 864e5 }; }));
   const s = (await kv.get("p3b:jlc", "json").catch(() => null)) || { at: 0, rows: [] }; if (!money) s.rows = s.rows.map(({ usd, ...r }) => r);
-  return { at: s.at, jlc: s.rows, on: jlcKeys(env), trk: trkOn(env), err: s.err || "" };
+  return { shops: (await kv.get("p3b:shops", "json").catch(() => null)) || [], at: s.at, jlc: s.rows, on: jlcKeys(env), trk: trkOn(env), err: s.err || "" };
 }
 async function p3Board(env, kv, b, only3d, now = Date.now()) {
   if (!kv) return { error: "저장 공간이 없습니다." };
@@ -4271,6 +4276,12 @@ async function p3Board(env, kv, b, only3d, now = Date.now()) {
       const c = await kv.get("lead:" + l.id, "json"); if (!c || !c.ship || c.ship.no !== l.ship.no) continue;
       const e = r.ev[r.ev.length - 1]; c.trkAt = now; c.trk = { code: r.code, name: TRK_ST[r.code] || "", at: e ? e.t : "", d: e ? e.d : "" }; await kv.put("lead:" + l.id, JSON.stringify(c), { expirationTtl: LEAD_TTL }); }
     return out;
+  }
+  if (b.op === "shop") { // 맡기는 곳 넣기 · 고치기 · 빼기 (del)
+    const name = String(b.name || "").replace(/[\r\n<>]/g, " ").trim().slice(0, 40); if (!name) return { error: "업체 이름을 넣어 주세요." };
+    let list = ((await kv.get("p3b:shops", "json").catch(() => null)) || []).filter((x) => x.name !== name);
+    if (!b.del) { if (b.fdm) list = list.map((x) => ({ ...x, fdm: 0 })); list = [...list, { name, fdm: b.fdm ? 1 : 0 }].slice(-20); }
+    await kv.put("p3b:shops", JSON.stringify(list)); return { ok: true, shops: list };
   }
   const id = String(b.id || ""); if (!/^[\w-]{6,40}$/.test(id)) return { error: "문의를 찾지 못했습니다." };
   const L = await kv.get("lead:" + id, "json"); if (!L || (only3d && !is3dLead(L))) return { error: "문의를 찾지 못했습니다." };
