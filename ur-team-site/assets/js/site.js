@@ -441,7 +441,21 @@
           f.action = f.action.replace("/ajax/", "/");
           f.enctype = "multipart/form-data";
           e.preventDefault(); // 문의함에 먼저 남긴 뒤(최대 8초) 폼을 그대로 보낸다
-          Promise.race([toInbox(), new Promise((r) => setTimeout(r, 8000))]).finally(() => { if (leadNo) hid("_next", location.origin + location.pathname + "?sent=" + encodeURIComponent(L.done) + "&no=" + leadNo); HTMLFormElement.prototype.submit.call(f); });
+          Promise.race([toInbox(), new Promise((r) => setTimeout(r, 8000))]).finally(() => {
+            const back = () => f.querySelectorAll("input:disabled, textarea:disabled").forEach((el) => { el.disabled = false; });
+            if (leadNo) { // 문의함에 들어갔으면 접수된 것이다: 메일은 숨은 창으로 보내고, 손님은 이 화면에서 접수 완료를 본다 (메일 서비스가 막혀도 오류 화면을 보지 않게)
+              const ajax = f.action.replace("formsubmit.co/", "formsubmit.co/ajax/"), box = d.createElement("iframe");
+              box.name = "ut-mail"; box.hidden = true; box.title = ""; d.body.appendChild(box);
+              hid("_next", location.origin + "/robots.txt"); f.target = "ut-mail";
+              HTMLFormElement.prototype.submit.call(f);
+              f.removeAttribute("target"); f.action = ajax; f.removeAttribute("enctype"); back();
+              for (const n of ["_subject", "_template", "_captcha", "_next", "_replyto"]) f.querySelector(`input[type="hidden"][name="${n}"]`)?.remove();
+              f.reset(); say(L.done, true);
+              if (btn) { btn.classList.remove("is-sending"); btn.disabled = false; btn.textContent = label || L.submit; }
+              return;
+            }
+            HTMLFormElement.prototype.submit.call(f); // 문의함이 안 되면 예전처럼 메일 서비스 화면을 거쳐 돌아온다
+          });
           return;
         }
         e.preventDefault();
@@ -1195,3 +1209,10 @@ document.addEventListener("click", (e) => {
   const ev = h.startsWith("tel:") ? "call_click" : /pf\.kakao\.com|open\.kakao\.com/.test(h) ? "kakao_click" : "";
   if (ev) try { window.gtag && gtag("event", ev, { lead_page: location.pathname }); } catch (e2) {}
 }, true);
+
+// 휴대폰: 문의 칸이 화면에 들어오면 아래 고정 띠를 내린다 (보내기 버튼을 가리지 않게)
+(() => {
+  const bar = document.querySelector(".rf-mbar"), f = bar && [...document.querySelectorAll("form")].find((x) => x.elements.phone && x.elements.agree);
+  if (!f || !("IntersectionObserver" in window)) return;
+  new IntersectionObserver((es) => bar.classList.toggle("is-off", es[es.length - 1].isIntersecting), { rootMargin: "-35% 0px -20% 0px" }).observe(f);
+})();
