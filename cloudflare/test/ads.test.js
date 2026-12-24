@@ -2304,3 +2304,20 @@ test("고객이 직접 되돌리기: 자동 운영이 바꾼 것만 · 가장 �
   assert.ok(A.risksOf({}, null, Date.now(), undefined, 0, { ask: 0, done: 3 }).some((r) => r.key === "cundo"));
   assert.equal(A.risksOf({}, null, Date.now(), undefined, 0, { ask: 0, done: 2 }).length, 0);
 });
+
+test("성적표: 평소 오르내리는 폭의 2.5배를 넘을 때만 좋아졌다 · 나빠졌다고 말함 (12-24)", async () => {
+  const db = makeEnv().DB, day = (i) => new Date(Date.parse("2026-11-01T00:00:00Z") + i * 86400000).toISOString().slice(0, 10);
+  const score = async (id, after, weekly) => {
+    await A.syncClients(db, [{ id, name: "S" + id }]);
+    await D.run(db, "UPDATE ads_clients SET autopilot=1, autopilot_on_at='2026-11-01' WHERE customer_id=?", id);
+    for (let i = -28; i < 28; i++) await D.run(db, "INSERT INTO ads_history (customer_id, date, cost, profit, sales) VALUES (?,?,?,?,?)", id, day(i), 1000, i < 0 ? 1000 : after, 4000);   // 매출 1원의 이익 0.5원
+    await D.run(db, "INSERT INTO ads_reports (customer_id, json, updated_at) VALUES (?,?,datetime('now')) ON CONFLICT(customer_id) DO UPDATE SET json=excluded.json", id, JSON.stringify({ weeklyPast: weekly }));
+    return A.aiScorecard(db, await A.getClient(db, id), "2026-12-05");
+  };
+  const weeks = (amp) => Array.from({ length: 24 }, (_, i) => [7000, 70, 3, 28000 + (Math.floor(i / 4) % 2 ? amp : -amp)]);
+  const calm = await score("82101", 1500, weeks(500)), wild = await score("82102", 1500, weeks(20000)), bad = await score("82103", 200, weeks(500)), none = await score("82104", 1500, weeks(500).slice(0, 5));
+  assert.deepEqual([calm.verdict, wild.verdict, bad.verdict, none.verdict], ["up", "usual", "down", ""]);
+  assert.match(A.scorecardLine(calm), /이익이 확실히 늘었음/);
+  assert.match(A.scorecardLine(wild), /아직 좋아졌다 · 나빠졌다고 말할 수 없음/);
+  assert.match(A.scorecardLine(none), /결론은 보류/);
+});

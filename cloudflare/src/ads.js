@@ -464,6 +464,18 @@ async function windowStats(db, cid, since, until) {
   const r = await D.first(db, "SELECT COUNT(*) AS n, SUM(cost) AS cost, SUM(profit) AS profit, SUM(clk) AS clk, SUM(conv) AS conv, SUM(sales) AS sales FROM ads_history WHERE customer_id=? AND date>=? AND date<=?", cid, since, until).catch(() => null);
   return r && Number(r.n) ? { n: Number(r.n), cost: Number(r.cost) || 0, profit: Number(r.profit) || 0, clk: Number(r.clk) || 0, conv: Number(r.conv) || 0, sales: Number(r.sales) || 0 } : null;
 }
+// 평소 흔들리는 폭: 켜기 전 주별 기록(리포트 weeklyPast: [광고비, 클릭, 전환, 매출])에서 같은 길이 두 기간의 차이를 모아 냄 (하루 기준).
+// 12-24 실제 계정 2곳에서 아무 일 없던 날로 재 보니 4주 이익이 앞 4주와 보통 76% 달랐음 → 이 폭의 2.5배를 넘을 때만 좋아졌다 · 나빠졌다고 말함 (헛판정 0~3%)
+export const SCORE_SWING_X = 2.5, SCORE_SWING_MIN = 8;
+export function pastSwing(weekly, days, valueOf, seen) {
+  const all = (Array.isArray(weekly) ? weekly : []).filter(Array.isArray);
+  const first = all.findIndex((w) => seen(w));                    // 추적을 달기 전(매출 · 전환이 아예 없던 때)은 평소가 아님
+  const v = first < 0 ? [] : all.slice(first).map(valueOf), L = Math.max(1, Math.min(4, Math.round(days / 7)));
+  const sums = v.map((_, i) => (i + L <= v.length ? v.slice(i, i + L).reduce((a, x) => a + x, 0) : null)).filter((x) => x != null);
+  const diffs = sums.slice(L).map((x, i) => (x - sums[i]) / (7 * L));
+  return diffs.length >= SCORE_SWING_MIN ? Math.sqrt(diffs.reduce((a, d) => a + d * d, 0) / diffs.length) : null;
+}
+const swingVerdict = (perDay, swing) => (swing == null ? "" : Math.abs(perDay) <= SCORE_SWING_X * swing ? "usual" : perDay > 0 ? "up" : "down");
 const shiftDay = (ymd, k) => new Date(Date.parse(ymd + "T00:00:00Z") + k * DAY).toISOString().slice(0, 10);
 export async function aiScorecard(db, client, today = kstToday()) {
   const on = String((client && client.autopilot_on_at) || "");
@@ -477,7 +489,18 @@ export async function aiScorecard(db, client, today = kstToday()) {
   if (!mine[0] || !mine[1] || mine[0].n < days * 0.8 || mine[1].n < days * 0.8) return { pending: true, days, reason: "비교할 자료가 모자람" };
   // 매출을 모르는 계정(전환 추적 없음 · 금액 없음): '이익' = −광고비 라 줄이기만 해도 좋아 보임 → 이익으로 채점하지 않고
   // 광고비 · 클릭 · 전환을 그대로 보여 줌. 전환이 충분히 잡히면 확실히 줄었는지(우연 아닌지) 봄
-  if (!(mine[0].sales > 0) && !(mine[1].sales > 0)) return { days, before: mine[0], after: mine[1], basis: "activity", warn: convDropped(mine[0].conv, mine[1].conv) };
+  const wr = await D.first(db, "SELECT json_extract(json, '$.weeklyPast') AS w FROM ads_reports WHERE customer_id=?", client.customer_id).catch(() => null);
+  let weekly = [];
+  try { weekly = JSON.parse((wr && wr.w) || "[]"); } catch {}
+  if (!(mine[0].sales > 0) && !(mine[1].sales > 0)) {
+    const swing = pastSwing(weekly, days, (w) => Number(w[2]) || 0, (w) => Number(w[2]) > 0);
+    const verdict = swingVerdict((mine[1].conv - mine[0].conv) / days, swing);
+    return { days, before: mine[0], after: mine[1], basis: "activity", swing, verdict, warn: convDropped(mine[0].conv, mine[1].conv) && verdict !== "usual" };
+  }
+  // 광고비를 빼기 전 매출 1원의 이익 (마진 · 수수료), 매출이 있는 쪽 기간에서
+  const g = mine[0].sales > 0 ? mine[0] : mine[1], rate = (g.profit + g.cost) / g.sales;
+  const swing = pastSwing(weekly, days, (w) => (Number(w[3]) || 0) * rate - (Number(w[0]) || 0), (w) => Number(w[3]) > 0);
+  const verdict = swingVerdict((mine[1].profit - mine[0].profit) / days, swing);
   const change = (a, b) => (Math.abs(a.profit) > 0 ? (b.profit - a.profit) / Math.abs(a.profit) : null);
   const my = change(mine[0], mine[1]);
   // 비교 고객 전부의 앞 · 뒤 기간을 한 번에 센다. 예전에는 고객마다 2번씩 차례로 물어, 고객이 많으면 콘솔이 그만큼 느려졌다.
@@ -493,7 +516,7 @@ export async function aiScorecard(db, client, today = kstToday()) {
     if (a.n && b.n && a.n >= days * 0.8 && b.n >= days * 0.8 && a.profit > 0) peers.push(change(a, b));
   }
   const peer = peers.length >= 3 ? median(peers) : null;
-  return { days, before: mine[0], after: mine[1], change: my, peer, peers: peers.length, adjusted: my != null && peer != null ? my - peer : null };
+  return { days, before: mine[0], after: mine[1], swing, verdict, change: my, peer, peers: peers.length, adjusted: my != null && peer != null ? my - peer : null };
 }
 // 같은 길이 두 기간의 전환 수가 '확실히' 줄었나 (포아송: 차이 ÷ √합 이 −1.96 아래), 앞 기간 10건 이상 · 30% 넘게 줄었을 때만
 export const CONV_DROP_MIN = 10, CONV_DROP_RATIO = 0.7;
@@ -501,6 +524,15 @@ export function convDropped(before, after) {
   const b = Number(before) || 0, a = Number(after) || 0;
   if (b < CONV_DROP_MIN || a >= b * CONV_DROP_RATIO) return false;
   return (a - b) / Math.sqrt(a + b) < -1.96;
+}
+// 결론부터: 평소 흔들리는 폭과 견준 말. 예전에는 '+40%'만 보여 우연한 차이도 AI 덕(탓)으로 읽혔음
+function scoreVerdict(s) {
+  const what = s.basis === "activity" ? "전환" : "이익";
+  const w = s.swing == null ? "" : s.basis === "activity" ? `±${(Math.round(s.swing * SCORE_SWING_X * 10) / 10).toLocaleString("ko-KR")}건` : `±${Math.round(s.swing * SCORE_SWING_X).toLocaleString("ko-KR")}원`;
+  if (s.verdict === "up") return ` → ${what}이 확실히 늘었음 (이 계정이 평소 오르내리는 폭 하루 ${w}보다 큼)`;
+  if (s.verdict === "down") return ` → ${what}이 확실히 줄었음 (이 계정이 평소 오르내리는 폭 하루 ${w}보다 큼)`;
+  if (s.verdict === "usual") return ` → 아직 좋아졌다 · 나빠졌다고 말할 수 없음 (이 계정이 평소 오르내리는 폭 하루 ${w} 안)`;
+  return " → 평소 오르내리는 폭을 아직 몰라 결론은 보류 (참고 숫자)";
 }
 export function scorecardLine(s) {
   if (!s) return "";
@@ -510,13 +542,13 @@ export function scorecardLine(s) {
     const one = (n) => (Math.round((n / Math.max(1, s.days)) * 10) / 10).toLocaleString("ko-KR");
     return `${s.warn ? "⚠ " : ""}AI 관리 성적표 (켠 뒤 ${s.days}일 vs 그 전 ${s.days}일, 매출을 몰라 이익으로는 채점하지 않음): 하루 광고비 ${per(s.before.cost)}원 → ${per(s.after.cost)}원`
       + ` · 클릭 ${per(s.before.clk)} → ${per(s.after.clk)} · 전환 ${one(s.before.conv)} → ${one(s.after.conv)}`
-      + (s.warn ? " · 전환이 우연이 아닌 만큼 줄었음, 줄이는 조치는 쉼 (원인을 확인해 주세요)" : "");
+      + (s.warn ? " · 전환이 우연이 아닌 만큼 줄었음, 줄이는 조치는 쉼 (원인을 확인해 주세요)" : "") + scoreVerdict(s);
   }
   const pct = (x) => `${x >= 0 ? "+" : ""}${Math.round(x * 100)}%`;
   const won = (n) => `${Math.round(n / Math.max(1, s.days)).toLocaleString("ko-KR")}원`;
   return `AI 관리 성적표 (켠 뒤 ${s.days}일 vs 그 전 ${s.days}일): 하루 이익 ${won(s.before.profit)} → ${won(s.after.profit)}`
     + (s.change != null ? ` (${pct(s.change)})` : "")
-    + (s.peer != null ? ` · 같은 기간 다른 업체 ${s.peers}곳 ${pct(s.peer)} · 계절 보정 후 AI 몫 ${pct(s.adjusted)}` : " · 비교할 다른 업체가 3곳 미만이라 계절 보정 전 숫자");
+    + (s.peer != null ? ` · 같은 기간 다른 업체 ${s.peers}곳 ${pct(s.peer)} · 계절 보정 후 AI 몫 ${pct(s.adjusted)}` : " · 비교할 다른 업체가 3곳 미만이라 계절 보정 전 숫자") + scoreVerdict(s);
 }
 
 // ---------- 업체 간 학습 (그림자 운영 채점 → 모든 고객의 판단 기준) ----------
