@@ -507,20 +507,45 @@ export async function superGadsWeekly(ctx) {
 // 구매 추적 점검표 (/super/track): 홈페이지 첫 화면의 태그 + 광고 계정 리포트를 합쳐 '무엇을 고칠지' 쉬운 말로
 const MARK = { true: ["badge-ok", "됨"], false: ["badge-no", "고칠 것"], null: ["badge-muted", "확인 못 함"] };
 // 고객마다 매출이 잡히는지, 안 잡히면 고칠 수 있는 곳인지 (점검 화면을 처음 열면 보이는 목록)
-function trackOverview(A, clients, calls = []) {
+// 플레이스 · 블로그로 가는 고객 한 줄: 물어볼 문구 복사 + 답장으로 온 숫자 넣기. 자동으로 셀 수 없어 사람이 물어야만 성과를 안다
+const callSpan = (o) => `${Number(o.month.slice(5))}월${o.done ? " 한 달" : ` 1일부터 ${Number(o.through.slice(8))}일까지`}`;
+export function callsAsk(name, o, link = "") {
+  return `[유어팀 광고 리포트] ${name ? `${name} 사장님, ` : ""}${callSpan(o)} 전화 · 예약이 모두 몇 건쯤이었는지 알려 주실 수 있을까요?\n\n지금 광고는 네이버 화면으로 바로 연결돼 손님이 전화했는지 자동으로 셀 수 없습니다. 건수를 알려 주시면 1건에 광고비가 얼마 들었는지 계산해 드립니다. 네이버 스마트플레이스 통계나 가게 기록을 보시면 되고, 정확하지 않아도 괜찮습니다.\n\n이 메시지에 숫자만 답장해 주세요. (예: 12)${link ? `\n직접 넣으실 수도 있습니다: ${link}` : ""}\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
+}
+function callsRow(c, name, where, m, origin, csrf) {
+  const open = (m && m.open) || [], o = open.find((x) => x.done && !x.saved) || open.find((x) => !x.saved) || open[0];
+  const s = o && o.saved, last = m && m.past[0];
+  const per = (x) => (x.n > 0 ? `${x.n}건, 1건에 광고비 약 ${won(x.cost / x.n)}` : "0건");
+  return `<li><div><b><a href="/super/track?naver=${esc(c.customer_id)}">${esc(name)}</a></b><span class="ads-sub2">네이버 ${esc(where)} · 최근 28일 광고비 ${won(c.last_cost)}${s ? ` · ${callSpan({ ...o, done: o.done && s.through === o.through, through: s.through })} <b>${per(s)}</b>` : last ? ` · ${Number(last.month.slice(5))}월 ${per(last)}` : ""}</span>
+    ${o ? `<form method="post" action="/super/track/calls" class="ads-margin-form"><input type="hidden" name="_csrf" value="${esc(csrf)}" /><input type="hidden" name="customer_id" value="${esc(c.customer_id)}" /><input type="hidden" name="month" value="${esc(o.month)}" />
+      <label class="ads-small" style="align-items:center">${callSpan(o)} <input name="n" inputmode="numeric" maxlength="7" placeholder="예: 12" value="${s ? esc(s.n) : ""}" /> 건</label><button class="btn btn-ghost btn-xs">${s ? "고치기" : "저장"}</button>
+      <button type="button" class="btn btn-ghost btn-xs" data-copy="${esc(callsAsk(name, o, origin && c.token ? `${origin}/ads/r/${c.token}` : ""))}">물어볼 문구 복사</button></form>`
+      : `<span class="ads-sub2">1일부터 빠짐없이 쌓인 광고비 기록이 아직 없어, 건수는 다음 달부터 넣을 수 있습니다.</span>`}</div></li>`;
+}
+export async function superTrackCalls(ctx) {
+  const A = await import("./ads.js"), id = String(ctx.form.get("customer_id") || "").replace(/[^0-9]/g, "");
+  if (!sameOrigin(ctx)) return back("/super/track", "다른 사이트에서 보낸 요청은 받지 않습니다.", true);
+  const c = id && (await A.listClients(ctx.db)).find((x) => String(x.customer_id) === id);
+  if (!c) return back("/super/track", "고객을 찾지 못했습니다.", true);
+  const r = await A.saveCalls(ctx.db, id, ctx.form.get("month"), ctx.form.get("n"));
+  if (r.error) return back("/super/track", r.error, true);
+  await audit(ctx, "광고전화건수입력", `고객번호 ${id} · ${ctx.form.get("month")} · ${r.n == null ? "지움" : `${r.n}건`}`);
+  return back("/super/track", `${c.name || id}: ${r.n == null ? "건수를 지웠습니다." : `${r.n}건으로 저장했습니다.`}`);
+}
+function trackOverview(A, clients, months = {}, origin = "", csrf = "") {
   const live = clients.filter((c) => c.last_at && Number(c.last_cost) > 0).map((c) => ({ c, s: A.trackState(c) }));
   if (!live.length) return "";
   const of = (...k) => live.filter((x) => k.includes(x.s.key)).sort((a, b) => Number(b.c.last_cost) - Number(a.c.last_cost));
   const nm = (c) => c.name || c.naver_name || String(c.customer_id);
   const link = (c) => `/super/track?naver=${esc(c.customer_id)}`;
-  const called = (c) => { const x = calls.find((r) => r.customer_id === String(c.customer_id)); return x ? ` · ${Number(x.month.slice(5))}월 ${x.n}건${x.n > 0 ? `, 1건에 ${won(x.cost / x.n)}` : ""}` : ""; };
   const fix = of("install", "silent"), wait = of("unknown"), plat = of("platform"), ok = of("ok", "lead");
   const list = (xs, sub) => xs.map((x) => `<a href="${link(x.c)}">${esc(nm(x.c))}</a>${sub ? sub(x) : ""}`).join(", ");
   return `<section class="panel" id="track-all"><h2 class="panel-title">네이버 고객 매출 추적 <span class="badge badge-muted">최근 광고비가 있는 ${live.length}곳</span></h2>
     ${fix.length ? `<h3 class="ads-h3">고치면 되는 곳 ${fix.length}곳</h3><ul class="ads-todo">${fix.map(({ c, s }) => `<li><div><b><a href="${link(c)}">${esc(nm(c))}</a></b><span class="ads-sub2">최근 28일 광고비 ${won(c.last_cost)} · ${s.key === "silent" ? "코드는 있는데 구매가 한 건도 잡히지 않음. 결제 · 문의 완료 페이지의 전환 스크립트를 확인" : "홈페이지에 네이버 추적 코드가 없음. 다른 회사 사이트 안의 페이지면 붙일 수 없을 수 있음"}</span></div>
       ${s.key === "install" ? `<button type="button" class="btn btn-ghost btn-xs" style="margin-left:auto" data-copy="${esc(T.trackAsk(nm(c)))}">안내 문구 복사</button>` : ""}</li>`).join("")}</ul>` : `<p class="panel-hint">지금 코드를 붙이거나 고쳐야 하는 고객이 없습니다.</p>`}
     ${ok.length ? `<p class="ads-small"><b>매출 · 문의가 잡히는 곳 ${ok.length}곳</b>: ${list(ok)}</p>` : ""}
-    ${plat.length ? `<p class="ads-small"><b>네이버 화면으로 바로 가서 붙일 수 없는 곳 ${plat.length}곳</b>: ${list(plat, (x) => ` <span class="ads-muted">(${esc(x.s.where)}${called(x.c)})</span>`)}. 고장이 아니니 할 일이 없습니다. 고객 리포트에 전화 · 예약 건수를 넣는 칸이 있습니다. 고객이 넣거나 물어봐서 대신 넣으면 1건당 광고비가 나옵니다.</p>` : ""}
+    ${plat.length ? `<h3 class="ads-h3" id="track-calls">전화 · 예약 건수를 물어봐야 하는 곳 ${plat.length}곳</h3><p class="ads-small">광고가 네이버 화면(플레이스 · 블로그)으로 바로 가서 추적 코드를 붙일 수 없습니다. 고장이 아닙니다. 문구를 복사해 고객에게 보내고, 답장으로 온 숫자를 넣으면 1건당 광고비가 나옵니다.</p>
+      <ul class="ads-todo">${plat.map(({ c, s }) => callsRow(c, nm(c), s.where, months[c.customer_id], origin, csrf)).join("")}</ul>` : ""}
     ${wait.length ? `<p class="ads-small"><b>광고에 연결된 주소를 아직 못 찾은 곳 ${wait.length}곳</b>: ${list(wait)}. 다음 아침 분석에서 다시 찾습니다.</p>` : ""}</section>`;
 }
 export async function superTrack(ctx) {
@@ -563,6 +588,13 @@ export async function superTrack(ctx) {
   const where = nc && !url && A.trackState(nc).key === "platform" ? A.clientPlatform(nc) : "";
   const only = query.get("url") ? null : [ga && "google", nc && !where && "naver", ma && "meta"].filter(Boolean);
   const res = where && !(only && only.length) ? { sections: [], todo: 0, builder: null } : T.checklist({ scan, google: gRep, naver: nRep, meta: mRep, only });
+  let overview = "";
+  if (!ran) {
+    const plat = nClients.filter((c) => c.last_at && Number(c.last_cost) > 0 && A.trackState(c).key === "platform");
+    const months = Object.fromEntries(await Promise.all(plat.map(async (c) => [c.customer_id, await A.callMonths(db, c.customer_id).catch(() => null)])));
+    const origin = plat.length && ctx.url ? await import("./adsPages.js").then((P) => P.publicOrigin(ctx)).catch(() => "") : "";
+    overview = flash(query.get("msg") || "", query.get("err") ? "err" : "ok") + trackOverview(A, nClients, months, origin, csrf);
+  }
   const opt = (list, cur, idOf, nameOf) => list.map((x) => `<option value="${esc(idOf(x))}"${idOf(x) === cur ? " selected" : ""}>${esc(nameOf(x))}</option>`).join("");
   // 자동으로 찾은 주소는 흐린 글씨로만: 값으로 넣으면 계정만 바꿔 다시 눌렀을 때 앞 고객의 주소를 점검하게 된다
   const form = `<form method="get" action="/super/track" class="ads-form">
@@ -586,7 +618,7 @@ export async function superTrack(ctx) {
     <div class="dash-head"><div><h1 class="dash-title">구매 추적 점검</h1>
       <p class="dash-sub">광고가 구매를 셀 수 있게 붙어 있는지, 무엇을 고치면 되는지 봅니다</p></div></div>
     <div class="console-grid">${side("track")}<div class="console-main">
-      ${ran ? `<p class="ads-small"><a href="/super/track">← 전체 고객 보기</a></p>` : trackOverview(A, nClients, await db.prepare("SELECT customer_id, month, n, cost FROM ads_calls ORDER BY month DESC LIMIT 500").all().then((r) => r.results || []).catch(() => []))}
+      ${ran ? `<p class="ads-small"><a href="/super/track">← 전체 고객 보기</a></p>` : overview}
       <section class="panel">${ran ? "" : `<h2 class="panel-title">한 곳 자세히 점검</h2>`}${form}</section>
       <section class="panel">${result}</section>
       <p class="honest-line">홈페이지 첫 화면만 읽습니다. 결제 완료 페이지는 주문을 해야 열려 직접 볼 수 없어, 구매가 실제로 잡히는지는 광고 계정의 숫자로 판단합니다.

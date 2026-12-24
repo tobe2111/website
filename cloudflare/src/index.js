@@ -217,6 +217,7 @@ export const GLOBAL = [
   ["POST", "/super/channels/link", channelsPage.superChannelsLink, "SUPERADMIN"],
   ["GET", "/super/gads", gadsPages.superGads, "SUPERADMIN"],
   ["GET", "/super/track", gadsPages.superTrack, "SUPERADMIN"],
+  ["POST", "/super/track/calls", gadsPages.superTrackCalls, "SUPERADMIN"],
   ["GET", "/super/meta", metaPages.superMeta, "SUPERADMIN"],
   ["POST", "/super/meta/run", metaPages.superMetaRun, "SUPERADMIN"],
   ["POST", "/super/meta/found", metaPages.superMetaFound, "SUPERADMIN"],

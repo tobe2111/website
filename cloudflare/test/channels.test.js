@@ -203,7 +203,8 @@ test("구매 추적 점검: 고칠 수 있는 고객만 할 일로, 플레이스
     fetchImpl: async (u) => { seen.push(String(u)); return new Response("<html></html>", { status: 200 }); } })).text();
   const all = await run("");
   assert.match(all, /고치면 되는 곳 2곳/);
-  assert.match(all, /붙일 수 없는 곳 1곳<\/b>: <a[^>]*>식당/);
+  assert.match(all, /물어봐야 하는 곳 1곳[\s\S]*>식당</);
+  assert.match(all, /건수는 다음 달부터/, "이 달 1일부터의 광고비 기록이 없으면 넣는 칸 대신 안내");
   assert.match(all, /data-copy="\[유어팀 광고 리포트\] 골프 사장님/);
   assert.match(all, /https:\/\/ads\.ur-team\.com\/ads\/guide\/tracking/, "고객이 열 수 있는 주소");
   const place = await run("naver=1");
@@ -240,4 +241,33 @@ test("전화 · 예약 건수: 광고비가 1일부터 다 쌓인 달만 받고,
   assert.equal((await A.callMonths(e.DB, "1", Date.parse("2027-02-02T03:00:00Z"))).past[0].month, "2026-12");
   await A.saveCalls(e.DB, "1", "2026-12", "", Date.parse("2027-01-03T03:00:00Z"));
   assert.equal((await A.callMonths(e.DB, "1", Date.parse("2027-01-03T03:00:00Z"))).open[1].saved, null, "비우면 지움");
+});
+
+test("전화 · 예약 건수 묻기: 점검 화면에서 문구 복사 · 답장 숫자 저장, 할 일에서 빠짐", async () => {
+  const { superTrack, superTrackCalls, callsAsk } = await import("../src/gadsPages.js"), { todoItems } = await import("../src/channelsPage.js");
+  const e = makeEnv(); await ensureSchema(e.DB);
+  const tr = JSON.stringify({ status: "platform", pages: [{ url: "https://map.naver.com/p/entry/place/1", status: 200 }] });
+  await D.run(e.DB, "INSERT INTO ads_clients (customer_id, name, added_at, token, last_at, last_mode, last_cost, last_tracking) VALUES ('1','식당<b>','2026-12-01','tok1',?,'efficiency',5000,?)", new Date().toISOString(), tr);
+  await D.run(e.DB, "INSERT INTO ads_reports (customer_id, json) VALUES ('1', ?)", JSON.stringify({ generatedAt: new Date().toISOString(), mode: "efficiency", totals: { cost: 5000, sales: 0 }, tracking: JSON.parse(tr) }));
+  // 지난달을 통째로 채움 (오늘이 며칠이든 넣을 달이 있게)
+  const k = new Date(Date.now() + 9 * 3600000), a = Date.UTC(k.getUTCFullYear(), k.getUTCMonth() - 1, 1), b = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), 1), ym = new Date(a).toISOString().slice(0, 7);
+  for (let d = a; d < b; d += 86400000) await D.run(e.DB, "INSERT INTO ads_history (customer_id, date, cost) VALUES ('1', ?, 1000)", new Date(d).toISOString().slice(0, 10));
+  const url = new URL("https://app.ur-team.com/super/track"), user = { id: 1, name: "운영" };
+  const view = async () => (await superTrack({ db: e.DB, env: e, url, user, csrf: "c", query: new URLSearchParams("") })).text();
+  const p = await view();
+  assert.match(p, /data-copy="\[유어팀 광고 리포트\] 식당&lt;b&gt; 사장님, \d+월 한 달 전화/);
+  assert.match(p, /https:\/\/app\.ur-team\.com\/ads\/r\/tok1/);
+  assert.match(p, new RegExp(`name="month" value="${ym}"`));
+  assert.match(todoItems(await channelRows(e.DB)).join(" "), /물어볼 광고주 1곳/);
+  const post = (o, h = {}) => superTrackCalls({ db: e.DB, env: e, url, user, form: new URLSearchParams(o), request: new Request(url, { headers: h }) });
+  assert.match(decodeURIComponent((await post({ customer_id: "1", month: ym, n: "3" }, { "sec-fetch-site": "cross-site" })).headers.get("location")), /다른 사이트/);
+  assert.match(decodeURIComponent((await post({ customer_id: "9", month: ym, n: "3" })).headers.get("location")), /찾지 못/);
+  assert.match(decodeURIComponent((await post({ customer_id: "1", month: ym, n: "많이" })).headers.get("location")), /숫자/);
+  assert.match(decodeURIComponent((await post({ customer_id: "1", month: ym, n: "10건" })).headers.get("location")), /10건으로/);
+  assert.match(await view(), /10건, 1건에 광고비 약/);
+  assert.doesNotMatch(todoItems(await channelRows(e.DB)).join(" "), /물어볼 광고주 1곳/);
+  const ask = callsAsk("식당", { month: "2026-12", through: "2026-12-23", done: false }, "https://x/ads/r/t");
+  assert.match(ask, /12월 1일부터 23일까지 전화/);
+  assert.match(ask, /pf\.kakao\.com\/_AITdn\/chat/);
+  assert.ok(!ask.includes("\u2014"));
 });

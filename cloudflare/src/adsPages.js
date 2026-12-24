@@ -467,7 +467,7 @@ function sameOrigin(ctx) {
   return !o || o === ctx.url.origin || /^https:\/\/ads\.ur-team\.com$/i.test(o);
 }
 // 메일 · 고객 링크에 넣을 공개 주소
-async function publicOrigin(ctx) {
+export async function publicOrigin(ctx) {
   const origin = (ctx.url && ctx.url.origin) || ORIGIN || "";
   return /\.workers\.dev$/i.test((ctx.url && ctx.url.hostname) || "") ? (await D.getSetting(ctx.db, "ads_public_origin").catch(() => "")) || origin : origin;
 }
