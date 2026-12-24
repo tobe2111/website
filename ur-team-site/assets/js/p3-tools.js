@@ -967,7 +967,8 @@
 
   // ── 화면: WebGL 뷰어 (부품마다 색을 달리해 그린다) ─────────────────────
   const cv = $("canvas[data-view]"), gl = cv.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true });
-  let prog, vao, parts = [], ranges = [], info = null, hi = -1, yaw = 0.7, pitch = 0.55, zoom = 1, drag = null, raf = 0;
+  let prog, vao, parts = [], ranges = [], info = null, hi = -1, yaw = 0.7, pitch = 0.55, zoom = 1, flat = 0, drag = null, raf = 0; // flat: 0 = 원근, 1 = 도면처럼 평평하게 (앞 · 옆 · 위)
+  const camL = () => 3 / (1 - .97 * flat); // 카메라까지의 거리. 멀수록 평평하게 보인다
   const COLORS = [[.15, .36, .96], [.93, .45, .12], [.12, .62, .42], [.78, .2, .5], [.55, .38, .9], [.85, .68, .1], [.1, .6, .75], [.6, .4, .25], [.4, .55, .15], [.9, .3, .3]];
   const colOf = (i) => parts[i].col || parts[i].autoCol || { c: parts.length === 1 ? COLORS[0] : COLORS[i % COLORS.length], a: 1 };
   const colorOf = (i) => colOf(i).c;
@@ -979,14 +980,15 @@
     prog = gl.createProgram();
     // uM: 0 = 부품 한 색, 1 = 꼭짓점마다 색, 2 = 겉면 그림, 3 = 둘 다. uDim: 다른 부품을 가리킬 때 흐리게
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, `#version 300 es
-      in vec3 aP; in vec3 aC; in vec2 aT; uniform vec3 uC; uniform float uS, uYaw, uPitch, uAsp; out vec3 vP; out vec3 vO; out vec3 vC; out vec2 vT;
+      in vec3 aP; in vec3 aC; in vec2 aT; uniform vec3 uC; uniform float uS, uYaw, uPitch, uAsp, uL; out vec3 vP; out vec3 vO; out vec3 vC; out vec2 vT;
       void main(){ vec3 p=(aP-uC)*uS; p=vec3(p.x,p.z,-p.y); float c=cos(uYaw),s=sin(uYaw); p=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x); c=cos(uPitch); s=sin(uPitch); p=vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);
-        p.z-=3.0; vP=p; vO=aP; vC=aC; vT=aT; gl_Position=vec4(p.x*2.4/max(uAsp,1.),p.y*2.4*min(uAsp,1.),(p.z*10.5+10.)/-9.5,-p.z); }`));
+        vP=p; p.z-=uL; vO=aP; vC=aC; vT=aT; float q=.8*uL,n=uL-2.5,f=uL+7.; gl_Position=vec4(p.x*q/max(uAsp,1.),p.y*q*min(uAsp,1.),(p.z*(f+n)+2.*f*n)/-9.5,-p.z); }`));
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
-      precision highp float; in vec3 vP; in vec3 vO; in vec3 vC; in vec2 vT; uniform vec4 uCut; uniform vec3 uCol; uniform float uA, uDim; uniform int uM; uniform sampler2D uTex; out vec4 o;
+      precision highp float; in vec3 vP; in vec3 vO; in vec3 vC; in vec2 vT; uniform vec4 uCut; uniform vec3 uCol; uniform float uA, uDim, uDk, uHz; uniform int uM; uniform sampler2D uTex; out vec4 o;
       void main(){ vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(uCut.xyz,vO)>uCut.w) discard; if(n.z<0.) n=-n; vec3 L=normalize(vec3(.4,.7,.6));
         float k=.32+.62*max(dot(n,L),0.)+.14*max(dot(n,normalize(vec3(-.7,.1,.5))),0.); float sp=pow(max(dot(n,normalize(L+vec3(0,0,1))),0.),40.);
         vec3 b=uCol; if((uM&1)!=0) b*=vC; if((uM&2)!=0) b*=texture(uTex,vT).rgb; b=mix(b,b*.25+.6,uDim); if(dot(uCut.xyz,uCut.xyz)>0.&&!gl_FrontFacing) b=mix(b,vec3(.96,.62,.38),.65);
+        k*=1.-uDk*clamp(.5-.5*vP.z/uHz,0.,1.);
         o=vec4(b*k+sp*.25,uA); }`));
     gl.linkProgram(prog);
   }
@@ -995,11 +997,11 @@
     // 그래픽이 중간에 끊기면(절전 · 그래픽 드라이버 재시작) 되살아났을 때 다시 그린다
     let lostT = 0;
     cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lostT = setTimeout(() => vnote(EN ? "The 3D view stopped. Please reload the page and open the file again." : "3D 화면이 멈췄습니다. 페이지를 새로고침한 뒤 파일을 다시 열어 주세요."), 2500); });
-    cv.addEventListener("webglcontextrestored", () => { clearTimeout(lostT); vnote(""); glInit(); fx = []; glBufs = []; glTex = new Map(); vao = null; const z = zoom; if (info) { upload(); zoom = z; } });
+    cv.addEventListener("webglcontextrestored", () => { clearTimeout(lostT); vnote(""); glInit(); glGen++; fx = []; glBufs = []; glTex = new Map(); vao = null; const z = zoom; if (info) { upload(); zoom = z; } });
   }
   const U = (n) => gl.getUniformLocation(prog, n);
   // 파일 색 · 그림으로 그리는 부품은 삼각형을 풀어(꼭짓점 자리마다) 따로 올리고, 나머지는 예전처럼 한 버퍼에 모아 그린다
-  let fx = [], glBufs = [], glTex = new Map();
+  let fx = [], glBufs = [], glTex = new Map(), glGen = 0;
   function upload() {
     if (!gl) { zoom = 1; ms.pts = []; ms.cut = 1; if (ms.sync) ms.sync(); vnote(EN ? "Graphics acceleration is off in this browser, so you are seeing a simplified view." : "이 브라우저는 그래픽 가속이 꺼져 있어 간단한 그림으로 보여 드립니다."); kick(); return; }
     for (const b of glBufs) gl.deleteBuffer(b); glBufs = []; for (const f of fx) if (f) gl.deleteVertexArray(f.vao); fx = []; if (vao) gl.deleteVertexArray(vao);
@@ -1034,17 +1036,21 @@
   // 치수 재기 · 단면 보기 (뷰어 · 변환 페이지에서만 단추가 나온다). pts = 고른 점(모델 좌표 mm), cut = 1 이면 자르지 않음
   const ms = { mode: "", pts: [], ax: 0, sg: 1, cut: 1, sync: null, over: null };
   const cutPlane = () => { if (ms.cut >= 1 || !info) return [0, 0, 0, 1]; const v = [0, 0, 0, ms.sg * (info.mn[ms.ax] + info.size[ms.ax] * ms.cut)]; v[ms.ax] = ms.sg; return v; };
+  const shade = () => { // 평평하게 볼 때는 높이 차이가 안 보이므로 먼 곳을 조금 어둡게 [세기, 화면 깊이의 절반]
+    const b = scene(), e = [Math.sin(yaw) * Math.cos(pitch), Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch)];
+    return [flat * .5, Math.max(1e-6, e.reduce((a, v, k) => a + Math.abs(v) * b.size[k], 0) / Math.max(1e-6, Math.hypot(...b.size)) * zoom)];
+  };
   function draw2d() { // WebGL 없이 그리기: 가까운 면이 앞에 오게 점마다 깊이를 비교한다 (작은 크기로 그려 늘린다)
     const cw = cv.clientWidth, ch = cv.clientHeight; if (!c2 || !cw || !ch) return;
     const r = Math.min(1, 640 / cw), w = Math.round(cw * r), h = Math.round(ch * r); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    const im = c2.createImageData(w, h), px = im.data, zb = new Float32Array(w * h), K = { ...camK(), w, h }, P = cutPlane();
-    parts.forEach((p, i) => {
-      if (!p.on) return; const c = colOf(i).c, dim = hi >= 0 && hi !== i, n = p.pos.length / 3, V = new Float32Array(n * 3), I = p.idx;
-      for (let k = 0; k < n; k++) { const q = toScreen(K, p.pos[k * 3], p.pos[k * 3 + 1], p.pos[k * 3 + 2]); V[k * 3] = q[0]; V[k * 3 + 1] = q[1]; V[k * 3 + 2] = 1 / q[2]; }
-      const f = 2.4 * h / 2 * Math.min(K.asp, 1), vx = (a) => (V[a] - w / 2) / f / V[a + 2], vy = (a) => (h / 2 - V[a + 1]) / f / V[a + 2];
+    const im = c2.createImageData(w, h), px = im.data, zb = new Float32Array(w * h), K = { ...camK(), w, h }, P = cutPlane(), [dk, hz] = shade();
+    parts.concat(extras()).forEach((p, i) => {
+      const ex = i >= parts.length; if (!ex && !p.on) return; const c = ex ? p.col : colOf(i).c, dim = !ex && hi >= 0 && hi !== i, lift = p.thin ? .012 : 0, n = p.pos.length / 3, V = new Float32Array(n * 3), I = p.idx;
+      for (let k = 0; k < n; k++) { const q = toScreen(K, p.pos[k * 3], p.pos[k * 3 + 1], p.pos[k * 3 + 2]); V[k * 3] = q[0]; V[k * 3 + 1] = q[1]; V[k * 3 + 2] = 1 / (q[2] - lift); }
+      const f = .8 * K.L * h / 2 * Math.min(K.asp, 1), vx = (a) => (V[a] - w / 2) / f / V[a + 2], vy = (a) => (h / 2 - V[a + 1]) / f / V[a + 2];
       for (let t = 0; t < I.length; t += 3) {
         const a = I[t] * 3, b = I[t + 1] * 3, e = I[t + 2] * 3;
-        if (ms.cut < 1) { let s = 0; for (const q of [a, b, e]) s += P[0] * p.pos[q] + P[1] * p.pos[q + 1] + P[2] * p.pos[q + 2]; if (s / 3 > P[3]) continue; }
+        if (ms.cut < 1 && (!ex || p.thin)) { let s = 0; for (const q of [a, b, e]) s += P[0] * p.pos[q] + P[1] * p.pos[q + 1] + P[2] * p.pos[q + 2]; if (s / 3 > P[3]) continue; }
         const ax = V[a], ay = V[a + 1], bx = V[b], by = V[b + 1], ex = V[e], ey = V[e + 1], ar = (bx - ax) * (ey - ay) - (ex - ax) * (by - ay); if (!ar) continue;
         const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, ex) - .5)), x1 = Math.min(w - 1, Math.floor(Math.max(ax, bx, ex) - .5)), y0 = Math.max(0, Math.ceil(Math.min(ay, by, ey) - .5)), y1 = Math.min(h - 1, Math.floor(Math.max(ay, by, ey) - .5));
         if (x0 > x1 || y0 > y1) continue;
@@ -1053,20 +1059,20 @@
         const li = .32 + .62 * Math.max(0, nx * .398 + ny * .697 + nz * .597) + .14 * Math.max(0, nx * -.808 + ny * .115 + nz * .577), R = c.map((v) => Math.min(255, (dim ? v * .25 + .6 : v) * li * 255));
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
           const u = ((ex - bx) * (y + .5 - by) - (ey - by) * (x + .5 - bx)) / ar, v = ((ax - ex) * (y + .5 - ey) - (ay - ey) * (x + .5 - ex)) / ar, s = 1 - u - v; if (u < 0 || v < 0 || s < 0) continue;
-          const D = u * V[a + 2] + v * V[b + 2] + s * V[e + 2], o = y * w + x; if (D <= zb[o]) continue; zb[o] = D; px[o * 4] = R[0]; px[o * 4 + 1] = R[1]; px[o * 4 + 2] = R[2]; px[o * 4 + 3] = 255;
+          const D = u * V[a + 2] + v * V[b + 2] + s * V[e + 2], o = y * w + x; if (D <= zb[o]) continue; zb[o] = D; const m = dk ? 1 - dk * Math.max(0, Math.min(1, .5 - .5 * (K.L - 1 / D) / hz)) : 1; px[o * 4] = R[0] * m; px[o * 4 + 1] = R[1] * m; px[o * 4 + 2] = R[2] * m; px[o * 4 + 3] = 255;
         }
       }
     });
-    c2.putImageData(im, 0, 0); if (ms.over) ms.over();
+    c2.putImageData(im, 0, 0); if (ms.over) ms.over(); if (dm.over) dm.over();
   }
   function draw() {
-    raf = 0; if (!info) return; if (!gl) return draw2d(); if (gl.isContextLost()) return;
+    raf = 0; if (!info) { if (dm.over) dm.over(); return; } if (!gl) return draw2d(); if (gl.isContextLost()) return;
     const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
     gl.useProgram(prog);
-    gl.uniform3fv(U("uC"), info.mn.map((v, k) => v + info.size[k] / 2)); gl.uniform1f(U("uS"), 2 / Math.max(1e-6, Math.hypot(...info.size)) * zoom);
-    gl.uniform1f(U("uYaw"), yaw); gl.uniform1f(U("uPitch"), pitch); gl.uniform1f(U("uAsp"), w / h); gl.uniform1i(U("uTex"), 0); gl.uniform4fv(U("uCut"), cutPlane());
+    const box = scene(); gl.uniform3fv(U("uC"), box.mn.map((v, k) => v + box.size[k] / 2)); gl.uniform1f(U("uS"), 2 / Math.max(1e-6, Math.hypot(...box.size)) * zoom);
+    gl.uniform1f(U("uYaw"), yaw); gl.uniform1f(U("uPitch"), pitch); gl.uniform1f(U("uL"), camL()); const sd = shade(); gl.uniform1f(U("uDk"), sd[0]); gl.uniform1f(U("uHz"), sd[1]); gl.uniform1f(U("uAsp"), w / h); gl.uniform1i(U("uTex"), 0); gl.uniform4fv(U("uCut"), cutPlane());
     const one = (i) => {
       const { c, a } = colOf(i), f = fx[i], p = parts[i]; gl.uniform1f(U("uDim"), hi < 0 || hi === i ? 0 : 1); gl.uniform1f(U("uA"), a);
       if (f) { // 파일 색 · 그림 (사람이 색을 고르면 그 한 색으로)
@@ -1077,10 +1083,11 @@
     };
     // 불투명한 부품을 먼저, 투명한 부품(투명 커버 등)은 나중에 겹쳐 그린다
     parts.forEach((p, i) => { if (p.on && colOf(i).a >= 1) one(i); });
+    drawExtras(); gl.uniform4fv(U("uCut"), cutPlane());
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     parts.forEach((p, i) => { if (p.on && colOf(i).a < 1) one(i); });
     gl.depthMask(true); gl.disable(gl.BLEND);
-    if (ms.over) ms.over();
+    if (ms.over) ms.over(); if (dm.over) dm.over();
   }
   const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
   // 손가락 하나 = 돌리기, 둘 = 벌리고 오므려 확대 · 축소
@@ -1091,20 +1098,20 @@
   cv.addEventListener("pointermove", (e) => {
     if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 2 && gap && info) { const g = gapOf(); if (g > 0) { zoom = Math.max(0.3, Math.min(6, zoom * g / gap)); gap = g; kick(); } return; }
-    if (!drag) return; yaw += (e.clientX - drag.x) * 0.01; pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - drag.y) * 0.008)); drag = { x: e.clientX, y: e.clientY }; kick(); });
+    if (!drag) return; flat = flat > .02 ? flat * .8 : 0; yaw += (e.clientX - drag.x) * 0.01; pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - drag.y) * 0.008)); drag = { x: e.clientX, y: e.clientY }; kick(); });
   const up = (e) => { pts.delete(e.pointerId); drag = null; gap = 0; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
   cv.addEventListener("wheel", (e) => { if (!info) return; e.preventDefault(); zoom = Math.max(0.3, Math.min(6, zoom * Math.exp(-e.deltaY * 0.0012))); kick(); }, { passive: false });
   addEventListener("resize", kick);
   // 화면 좌표 ↔ 모델 좌표는 위 꼭짓점 셰이더와 똑같이 계산한다 (셰이더를 고치면 여기도 같이)
-  const camK = () => ({ c: info.mn.map((v, k) => v + info.size[k] / 2), s: 2 / Math.max(1e-6, Math.hypot(...info.size)) * zoom, cy: Math.cos(yaw), sy: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch), w: cv.clientWidth, h: cv.clientHeight, asp: cv.clientWidth / Math.max(1, cv.clientHeight) });
+  const camK = (b = scene()) => ({ c: b.mn.map((v, k) => v + b.size[k] / 2), s: 2 / Math.max(1e-6, Math.hypot(...b.size)) * zoom, L: camL(), cy: Math.cos(yaw), sy: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch), w: cv.clientWidth, h: cv.clientHeight, asp: cv.clientWidth / Math.max(1, cv.clientHeight) });
   const toScreen = (K, x, y, z) => {
-    const a = (x - K.c[0]) * K.s, b = (z - K.c[2]) * K.s, e = -(y - K.c[1]) * K.s, X = K.cy * a + K.sy * e, Z1 = K.cy * e - K.sy * a, Y = K.cp * b - K.sp * Z1, D = 3 - (K.sp * b + K.cp * Z1);
-    return [(X * 2.4 / Math.max(K.asp, 1) / D + 1) * K.w / 2, (1 - Y * 2.4 * Math.min(K.asp, 1) / D) * K.h / 2, D];
+    const a = (x - K.c[0]) * K.s, b = (z - K.c[2]) * K.s, e = -(y - K.c[1]) * K.s, X = K.cy * a + K.sy * e, Z1 = K.cy * e - K.sy * a, Y = K.cp * b - K.sp * Z1, D = K.L - (K.sp * b + K.cp * Z1), f = .8 * K.L;
+    return [(X * f / Math.max(K.asp, 1) / D + 1) * K.w / 2, (1 - Y * f * Math.min(K.asp, 1) / D) * K.h / 2, D];
   };
   function pickAt(px, py) { // 누른 자리의 겉면 점. 가까이에 꼭짓점이 있으면 그 꼭짓점에 붙인다 (모서리 · 구멍 가장자리를 정확히 재려고)
     const K = camK(), P = cutPlane(), kept = (x, y, z) => P[0] * x + P[1] * y + P[2] * z <= P[3] + 1e-6;
     const inv = (X, Y, Z) => { const b = K.cp * Y + K.sp * Z, Z1 = K.cp * Z - K.sp * Y, a = K.cy * X - K.sy * Z1, e = K.sy * X + K.cy * Z1; return [a / K.s, -e / K.s, b / K.s]; };
-    const q = inv(0, 0, 3), o = q.map((v, k) => v + K.c[k]), dir = inv((px / K.w * 2 - 1) * Math.max(K.asp, 1) / 2.4, (1 - py / K.h * 2) / 2.4 / Math.min(K.asp, 1), -1);
+    const q = inv(0, 0, K.L), f = .8 * K.L, o = q.map((v, k) => v + K.c[k]), dir = inv((px / K.w * 2 - 1) * Math.max(K.asp, 1) / f, (1 - py / K.h * 2) / f / Math.min(K.asp, 1), -1);
     let best = Infinity;
     for (const p of parts) if (p.on) {
       const V = p.pos, I = p.idx;
@@ -1130,7 +1137,7 @@
     const t1 = X(n, u).map((x) => x * L2(v)), t2 = X(v, n).map((x) => x * L2(u)), o = t1.map((x, k) => (x + t2[k]) / m);
     return { c: o.map((x, k) => x + a[k]), r: Math.sqrt(L2(o)), u: u.map((x) => x / Math.sqrt(L2(u))), n: n.map((x) => x / Math.sqrt(L2(n))) };
   };
-  if (gl && /\/3d-(viewer|converter)\//.test(location.pathname)) {
+  if (/\/3d-(viewer|converter)\//.test(location.pathname)) {
     const T = EN ? { bar: "Measure and section", d: "Distance", o: "Hole diameter", s: "Section view", in: "Zoom in", out: "Zoom out", ax: "Cut direction", pos: "Cut position", first: "Open a file first.", d0: "Click two points on the model. Corners and hole edges snap.", d1: "Now click the second point.", o0: "Click three points on the edge of a hole or circle.", more: (n) => `${n} more point${n > 1 ? "s" : ""}.`, line: "Those points are on one line. Click three points spread around the edge.", dist: "Distance", dia: "Diameter", rad: "radius", miss: "Click on the model surface." }
       : { bar: "치수 재기와 단면 보기", d: "거리 재기", o: "구멍 지름", s: "단면 보기", in: "확대", out: "축소", ax: "자르는 방향", pos: "자르는 위치", first: "파일을 먼저 열어 주세요.", d0: "모델에서 두 점을 눌러 주세요. 모서리와 구멍 가장자리에는 저절로 붙습니다.", d1: "두 번째 점을 눌러 주세요.", o0: "구멍이나 원의 가장자리에서 세 점을 눌러 주세요.", more: (n) => `${n}점 더 눌러 주세요.`, line: "세 점이 한 줄에 있습니다. 가장자리를 따라 떨어진 세 점을 눌러 주세요.", dist: "거리", dia: "지름", rad: "반지름", miss: "모델 겉면을 눌러 주세요." };
     const bar = d.createElement("div"); bar.className = "tl__ms"; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", T.bar);
@@ -1147,15 +1154,15 @@
     function report(bad) {
       const n = ms.pts.length, P = ms.pts; if (!ms.mode) return tell("");
       if (!info) return tell(T.first); if (bad) return tell(T.miss);
-      if (ms.mode === "d") { if (n < 2) return tell(n ? T.d1 : T.d0); const v = P[1].map((x, k) => Math.abs(x - P[0][k])); return tell(`${T.dist} ${fmt(Math.hypot(...v), 2)} mm (X ${fmt(v[0], 2)} · Y ${fmt(v[1], 2)} · Z ${fmt(v[2], 2)})`); }
-      if (n < 3) return tell(n ? T.more(3 - n) : T.o0); const c = circle3(P); tell(c ? `${T.dia} ${fmt(c.r * 2, 2)} mm (${T.rad} ${fmt(c.r, 2)} mm)` : T.line);
+      if (ms.mode === "d") { if (n < 2) return tell(n ? T.d1 : T.d0); const v = P[1].map((x, k) => Math.abs(x - P[0][k])); return tell(`${T.dist} ${lenX(Math.hypot(...v))} (X ${lenX(v[0])} · Y ${lenX(v[1])} · Z ${lenX(v[2])})`); }
+      if (n < 3) return tell(n ? T.more(3 - n) : T.o0); const c = circle3(P); tell(c ? `${T.dia} ${lenX(c.r * 2)} (${T.rad} ${lenX(c.r)})` : T.line);
     }
     ms.over = () => {
       ov.textContent = ""; if (!ms.pts.length || !info) return;
       const K = camK(), S = (p) => toScreen(K, ...p), Q = ms.pts.map(S); ov.setAttribute("viewBox", `0 0 ${K.w} ${K.h}`); let at = null, txt = "";
-      if (ms.mode === "d" && Q.length === 2) { el("line", { x1: Q[0][0], y1: Q[0][1], x2: Q[1][0], y2: Q[1][1] }); at = [(Q[0][0] + Q[1][0]) / 2, (Q[0][1] + Q[1][1]) / 2]; txt = `${fmt(Math.hypot(...ms.pts[1].map((x, k) => x - ms.pts[0][k])), 2)} mm`; }
+      if (ms.mode === "d" && Q.length === 2) { el("line", { x1: Q[0][0], y1: Q[0][1], x2: Q[1][0], y2: Q[1][1] }); at = [(Q[0][0] + Q[1][0]) / 2, (Q[0][1] + Q[1][1]) / 2]; txt = lenX(Math.hypot(...ms.pts[1].map((x, k) => x - ms.pts[0][k]))); }
       const c = ms.mode === "o" && Q.length === 3 && circle3(ms.pts);
-      if (c) { const w = [c.n[1] * c.u[2] - c.n[2] * c.u[1], c.n[2] * c.u[0] - c.n[0] * c.u[2], c.n[0] * c.u[1] - c.n[1] * c.u[0]], pt = []; for (let i = 0; i <= 48; i++) { const t = i / 24 * Math.PI, g = S(c.c.map((x, k) => x + c.r * (Math.cos(t) * c.u[k] + Math.sin(t) * w[k]))); pt.push(g[0].toFixed(1) + "," + g[1].toFixed(1)); } el("polyline", { points: pt.join(" ") }); at = S(c.c); txt = `Ø ${fmt(c.r * 2, 2)} mm`; }
+      if (c) { const w = [c.n[1] * c.u[2] - c.n[2] * c.u[1], c.n[2] * c.u[0] - c.n[0] * c.u[2], c.n[0] * c.u[1] - c.n[1] * c.u[0]], pt = []; for (let i = 0; i <= 48; i++) { const t = i / 24 * Math.PI, g = S(c.c.map((x, k) => x + c.r * (Math.cos(t) * c.u[k] + Math.sin(t) * w[k]))); pt.push(g[0].toFixed(1) + "," + g[1].toFixed(1)); } el("polyline", { points: pt.join(" ") }); at = S(c.c); txt = `Ø ${lenX(c.r * 2)}`; }
       for (const g of Q) el("circle", { cx: g[0], cy: g[1], r: 5 });
       if (at) { const t = el("text", { x: Math.max(50, Math.min(K.w - 50, at[0])), y: Math.max(20, at[1] - 12), "text-anchor": "middle" }); t.textContent = txt; }
     };
@@ -1171,6 +1178,193 @@
       const b = cv.getBoundingClientRect(), p = pickAt(e.clientX - b.left, e.clientY - b.top); if (!p) return report(true);
       if (ms.pts.length >= need()) ms.pts = []; ms.pts.push(p); report(); kick();
     });
+  }
+
+  // ── 치수선 · 바닥 눈금 · 앞/옆/위 보기 · 실물 크기 비교 · 얇은 벽 표시 (3D 화면이 있는 모든 도구) ──────────
+  const dm = { on: true, unit: "mm", ref: "", lim: 1.5, thin: false, job: 0, vx: [], box: null };
+  try { if (localStorage.getItem("p3-unit") === "cm") dm.unit = "cm"; } catch (e) {}
+  const len = (v) => (dm.unit === "cm" ? `${fmt(v / 10, 2)} cm` : `${fmt(v, 1)} mm`); // 화면에 보이는 길이 (고른 단위로)
+  const lenX = (v) => (dm.unit === "cm" ? `${fmt(v / 10, 3)} cm` : `${fmt(v, 2)} mm`); // 직접 잰 값은 한 자리 더
+  // 비교할 물건: 기본은 없음. 실제 크기(mm)로 모델 오른쪽에 세워 둔다. 휴대폰은 회사마다 달라 6.1인치 안팎의 보통 크기
+  const slab = (w, h, t, r, x, z, y, col, n = 10) => { // 모서리가 둥근 판 (가운데 x, 바닥 z, 앞면 y)
+    const e = []; for (const [cx, cz, a0] of [[w / 2 - r, h - r, 0], [r - w / 2, h - r, 1], [r - w / 2, r, 2], [w / 2 - r, r, 3]]) for (let i = 0; i <= n; i++) { const a = (a0 + i / n) * Math.PI / 2; e.push([x + cx + r * Math.cos(a), z + cz + r * Math.sin(a)]); }
+    const N = e.length, pos = [x, y, z + h / 2, x, y + t, z + h / 2], idx = []; for (const q of e) pos.push(q[0], y, q[1]); for (const q of e) pos.push(q[0], y + t, q[1]);
+    for (let i = 0; i < N; i++) { const j = (i + 1) % N, a = 2 + i, b = 2 + j; idx.push(0, a, b, 1, b + N, a + N, a, a + N, b + N, a, b + N, b); }
+    return { pos, idx, col };
+  };
+  const spin = (prof, x, y, z, col, n = 28, sy = 1) => { // 옆모습을 돌려 만든 모양 (사람)
+    const pos = [], idx = []; for (const [r, h] of prof) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; pos.push(x + r * Math.cos(a), y + r * sy * Math.sin(a), z + h); }
+    for (let k = 0; k < prof.length - 1; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = k * n + i, b = k * n + j; idx.push(a, b, b + n, a, b + n, a + n); }
+    return { pos, idx, col };
+  };
+  const REFS = {
+    coin: { n: EN ? "500 won coin" : "500원 동전", s: EN ? "26.5 mm across" : "지름 26.5 mm", w: 26.5, h: 26.5, t: 2, f: (x, z, y) => [slab(26.5, 26.5, 2, 13.25, x, z, y, [.74, .75, .77], 16), slab(23.5, 23.5, .3, 11.75, x, z + 1.5, y - .3, [.82, .83, .85], 16)] },
+    card: { n: EN ? "Credit card" : "신용카드", s: "85.6 × 54 mm", w: 85.6, h: 53.98, t: .76, f: (x, z, y) => [slab(85.6, 53.98, .76, 3.2, x, z, y, [.2, .27, .4]), slab(12, 9.5, .3, 1.5, x - 26, z + 24, y - .3, [.85, .7, .35])] },
+    phone: { n: EN ? "Smartphone" : "휴대폰", s: EN ? "about 147 × 72 mm" : "약 147 × 72 mm", w: 71.5, h: 146.6, t: 7.8, f: (x, z, y) => [slab(71.5, 146.6, 7.8, 10, x, z, y, [.16, .17, .19]), slab(66.5, 141.6, .4, 8, x, z + 2.5, y - .4, [.55, .63, .74])] },
+    a4: { n: EN ? "A4 paper" : "A4 용지", s: "210 × 297 mm", w: 210, h: 297, t: .6, f: (x, z, y) => [slab(210, 297, .6, .5, x, z, y, [.97, .97, .96], 1)] },
+    man: { n: EN ? "Person" : "사람", s: EN ? "170 cm tall" : "키 170 cm", w: 440, h: 1700, t: 440, f: (x, z, y) => {
+      const c = [.45, .5, .58], ball = (r, h, e = 1) => { const a = []; for (let i = 0; i <= 10; i++) { const t = -Math.PI / 2 + i / 10 * Math.PI; a.push([r * Math.cos(t), h + r * e * Math.sin(t)]); } return a; }, Y = y + 220;
+      const leg = (s) => spin([[0, 0], [62, 0], [58, 60], [52, 120], [66, 420], [62, 480], [86, 800], [80, 880], [0, 900]], x + s * 88, Y, z, c), arm = (s) => spin([[0, 700], [34, 715], [38, 780], [34, 900], [46, 1080], [58, 1340], [48, 1395], [0, 1415]], x + s * 235, Y, z, c);
+      return [leg(-1), leg(1), arm(-1), arm(1), spin([[0, 800], [165, 810], [172, 900], [145, 1070], [195, 1300], [200, 1370], [150, 1420], [62, 1450], [54, 1520], [0, 1520]], x, Y, z, c, 32, .62), spin(ball(92, 1582, 1.28), x, Y, z, c)];
+    } },
+  };
+  let refBox = null, refParts = [], thinParts = [];
+  const scene = () => { // 화면에 맞출 범위: 모델 + 비교하는 물건
+    if (!refBox) return info; const mn = info.mn.map((v, k) => Math.min(v, refBox.mn[k])), mx = info.mn.map((v, k) => Math.max(v + info.size[k], refBox.mx[k]));
+    return { mn, size: mx.map((v, k) => v - mn[k]) };
+  };
+  const extras = () => refParts.concat(thinParts);
+  function placeRef() {
+    const R = REFS[dm.ref]; refParts = []; refBox = null; if (!R || !info) return;
+    const w = info.size[0], x = info.mn[0] + w + Math.max(R.w * .18, w * .1) + R.w / 2, y = info.mn[1] + info.size[1] / 2 - R.t / 2, z = info.mn[2];
+    refParts = R.f(x, z, y).map((p) => ({ pos: new Float32Array(p.pos), idx: new Uint32Array(p.idx), col: p.col }));
+    refBox = { mn: [x - R.w / 2, y - .5, z], mx: [x + R.w / 2, y + R.t, z + R.h] };
+  }
+  function drawExtras() { // 비교하는 물건과 얇은 곳(빨강)을 모델과 같은 깊이로 그린다
+    for (const p of extras()) {
+      if (!p.vao || p.gen !== glGen) {
+        p.gen = glGen; p.vao = gl.createVertexArray(); gl.bindVertexArray(p.vao); p.bufs = [gl.createBuffer(), gl.createBuffer()]; const aP = gl.getAttribLocation(prog, "aP");
+        gl.bindBuffer(gl.ARRAY_BUFFER, p.bufs[0]); gl.bufferData(gl.ARRAY_BUFFER, p.pos, gl.STATIC_DRAW); gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.bufs[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.idx, gl.STATIC_DRAW);
+      }
+      gl.uniform1i(U("uM"), 0); gl.uniform1f(U("uDim"), 0); gl.uniform1f(U("uA"), 1); gl.uniform3fv(U("uCol"), p.col); gl.uniform4fv(U("uCut"), p.thin ? cutPlane() : [0, 0, 0, 1]);
+      if (p.thin) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2); gl.depthFunc(gl.LEQUAL); }
+      gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.idx.length, gl.UNSIGNED_INT, 0);
+      if (p.thin) { gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthFunc(gl.LESS); }
+    }
+  }
+  const dropGl = (list) => { if (gl) for (const p of list) if (p.vao && p.gen === glGen) { gl.deleteVertexArray(p.vao); p.bufs.forEach((b) => gl.deleteBuffer(b)); p.vao = null; } };
+
+  // 얇은 벽: 겉면을 잘게 나눠 안쪽으로 곧게 들어갔을 때 맞은편 면이 기준보다 가까우면 빨갛게 칠한다
+  async function findThin(lim, live) {
+    const out = [], T = lim; let total = 0, red = 0, tick = performance.now();
+    const rest = async (force) => { if (force || performance.now() - tick > 24) { await new Promise((r) => setTimeout(r)); tick = performance.now(); } return live(); };
+    for (const p of chosen()) {
+      const V = p.pos, I = p.idx, nt = I.length / 3; if (!nt) continue;
+      const b = { mn: [Infinity, Infinity, Infinity], mx: [-Infinity, -Infinity, -Infinity] }; let vol = 0;
+      for (let i = 0; i < V.length; i++) { const k = i % 3; if (V[i] < b.mn[k]) b.mn[k] = V[i]; if (V[i] > b.mx[k]) b.mx[k] = V[i]; }
+      for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, c = I[i + 1] * 3, e = I[i + 2] * 3; vol += V[a] * (V[c + 1] * V[e + 2] - V[c + 2] * V[e + 1]) - V[a + 1] * (V[c] * V[e + 2] - V[c + 2] * V[e]) + V[a + 2] * (V[c] * V[e + 1] - V[c + 1] * V[e]); }
+      if (!(await rest())) return null;
+      const side = b.mx.map((v, k) => v - b.mn[k]), mxs = Math.max(...side, 1e-6), flip = vol < 0 ? -1 : 1;
+      const edge = (i) => { const a = I[i] * 3, c = I[i + 1] * 3, e = I[i + 2] * 3; return Math.sqrt(Math.max((V[a] - V[c]) ** 2 + (V[a + 1] - V[c + 1]) ** 2 + (V[a + 2] - V[c + 2]) ** 2, (V[e] - V[c]) ** 2 + (V[e + 1] - V[c + 1]) ** 2 + (V[e + 2] - V[c + 2]) ** 2, (V[a] - V[e]) ** 2 + (V[a + 1] - V[e + 1]) ** 2 + (V[a + 2] - V[e + 2]) ** 2)); };
+      // 큰 삼각형은 h 보다 작게 나눈다. 조각이 너무 많아지면 h 를 키운다
+      const cap = Math.max(4e5, nt * 1.05); let h = Math.max(mxs / 110, Math.min(T, mxs / 40)), cnt = 0;
+      for (let k = 0; k < 24; k++) { cnt = 0; for (let i = 0; i < I.length && cnt <= cap; i += 3) { const n = Math.min(160, Math.ceil(edge(i) / h)) || 1; cnt += n * n; } if (cnt <= cap) break; h *= 1.35; if (!(await rest())) return null; }
+      const S = new Float32Array(cnt * 9); let q = 0;
+      for (let i = 0; i < I.length; i += 3) {
+        const a = I[i] * 3, c = I[i + 1] * 3, e = I[i + 2] * 3, n = Math.min(160, Math.ceil(edge(i) / h)) || 1; if (q + n * n * 9 > S.length) break;
+        const pt = (u, v) => { for (let k = 0; k < 3; k++) S[q++] = V[a + k] + (V[c + k] - V[a + k]) * u / n + (V[e + k] - V[a + k]) * v / n; };
+        for (let u = 0; u < n; u++) for (let v = 0; v < n - u; v++) { pt(u, v); pt(u + 1, v); pt(u, v + 1); if (u + v < n - 1) { pt(u + 1, v); pt(u + 1, v + 1); pt(u, v + 1); } }
+        if (!(i % 3000) && !(await rest())) return null;
+      }
+      const N = q / 9, C = Math.max(mxs / 140, h * .6, T / 4), G = side.map((v) => Math.floor(v / C) + 1), cell = (x, k) => Math.max(0, Math.min(G[k] - 1, Math.floor((x - b.mn[k]) / C)));
+      const start = new Uint32Array(G[0] * G[1] * G[2] + 1), rng = (t, f) => {
+        const o = t * 9, lo = [0, 0, 0], hi = [0, 0, 0]; for (let k = 0; k < 3; k++) { lo[k] = cell(Math.min(S[o + k], S[o + 3 + k], S[o + 6 + k]), k); hi[k] = cell(Math.max(S[o + k], S[o + 3 + k], S[o + 6 + k]), k); }
+        for (let z = lo[2]; z <= hi[2]; z++) for (let y = lo[1]; y <= hi[1]; y++) for (let x = lo[0]; x <= hi[0]; x++) f((z * G[1] + y) * G[0] + x);
+      };
+      for (let t = 0; t < N; t++) { rng(t, (c) => start[c + 1]++); if (!(t % 4096) && !(await rest())) return null; }
+      for (let i = 1; i < start.length; i++) start[i] += start[i - 1];
+      const fill = start.slice(0, -1), items = new Uint32Array(start[start.length - 1]);
+      for (let t = 0; t < N; t++) { rng(t, (c) => { items[fill[c]++] = t; }); if (!(t % 4096) && !(await rest())) return null; }
+      const seen = new Uint32Array(N), nrm = (o, r) => {
+        const ux = S[o + 3] - S[o], uy = S[o + 4] - S[o + 1], uz = S[o + 5] - S[o + 2], wx = S[o + 6] - S[o], wy = S[o + 7] - S[o + 1], wz = S[o + 8] - S[o + 2];
+        r[0] = (uy * wz - uz * wy) * flip; r[1] = (uz * wx - ux * wz) * flip; r[2] = (ux * wy - uy * wx) * flip; const l = Math.hypot(r[0], r[1], r[2]); if (l) { r[0] /= l; r[1] /= l; r[2] /= l; } return l;
+      };
+      const nA = [0, 0, 0], nB = [0, 0, 0], pos = [];
+      for (let t = 0; t < N; t++) {
+        const o = t * 9, ar = nrm(o, nA); if (!ar) continue; total += ar;
+        const ox = (S[o] + S[o + 3] + S[o + 6]) / 3, oy = (S[o + 1] + S[o + 4] + S[o + 7]) / 3, oz = (S[o + 2] + S[o + 5] + S[o + 8]) / 3, dx = -nA[0], dy = -nA[1], dz = -nA[2]; let hit = false, last = -1;
+        for (let s = 0, n = Math.ceil(T / C * 3); s <= n && !hit; s++) {
+          const l = T * s / n, c = (cell(oz + dz * l, 2) * G[1] + cell(oy + dy * l, 1)) * G[0] + cell(ox + dx * l, 0); if (c === last) continue; last = c;
+          for (let j = start[c]; j < start[c + 1]; j++) {
+            const g = items[j]; if (g === t || seen[g] === t + 1) continue; seen[g] = t + 1; const w = g * 9;
+            const e1 = S[w + 3] - S[w], e2 = S[w + 4] - S[w + 1], e3 = S[w + 5] - S[w + 2], f1 = S[w + 6] - S[w], f2 = S[w + 7] - S[w + 1], f3 = S[w + 8] - S[w + 2];
+            const h1 = dy * f3 - dz * f2, h2 = dz * f1 - dx * f3, h3 = dx * f2 - dy * f1, det = e1 * h1 + e2 * h2 + e3 * h3; if (!det) continue;
+            const s1 = ox - S[w], s2 = oy - S[w + 1], s3 = oz - S[w + 2], u = (s1 * h1 + s2 * h2 + s3 * h3) / det; if (u < -1e-5 || u > 1.00001) continue;
+            const q1 = s2 * e3 - s3 * e2, q2 = s3 * e1 - s1 * e3, q3 = s1 * e2 - s2 * e1, v = (dx * q1 + dy * q2 + dz * q3) / det; if (v < -1e-5 || u + v > 1.00001) continue;
+            const m = (f1 * q1 + f2 * q2 + f3 * q3) / det; if (m < 1e-4 || m >= T - 1e-3) continue;
+            nrm(w, nB); if (nB[0] * dx + nB[1] * dy + nB[2] * dz > .5) { hit = true; break; } // 맞은편 면이 대체로 마주 볼 때만 벽으로 본다
+          }
+        }
+        if (hit) { red += ar; for (let k = 0; k < 9; k++) pos.push(S[o + k]); }
+        if (!(t % 512) && !(await rest())) return null;
+      }
+      if (pos.length) out.push({ pos: new Float32Array(pos), idx: Uint32Array.from({ length: pos.length / 3 }, (_, i) => i), col: [1.4, .24, .2], thin: true });
+      if (!(await rest(true))) return null;
+    }
+    return { out, part: total ? red / total : 0 };
+  }
+
+  if (root.querySelector(".tl__view")) {
+    const T = EN ? { size: "Dimensions", three: "3D", front: "Front", side: "Side", top: "Top", dir: "View direction", unit: "Unit", cmp: "Compare size", none: "None", thin: "Show thin walls", lim: "Limit", run: "Looking for thin walls…", no: (v) => `No walls thinner than ${v} mm were found.`, yes: (v, p) => `Red areas are walls thinner than ${v} mm (about ${p}% of the surface). They may break or not print.`, note: " This is a rough automatic check. We review files again before printing.", big: "This model has too many triangles to check here. Reduce it first, or send it to us.", cell: "1 grid square = ", off: "Tick at least one part to check." }
+      : { size: "치수 표시", three: "입체", front: "앞", side: "옆", top: "위", dir: "보는 방향", unit: "단위", cmp: "크기 비교", none: "선택 안 함", thin: "얇은 벽 보기", lim: "기준", run: "얇은 벽을 찾는 중…", no: (v) => `${v} mm보다 얇은 벽을 찾지 못했습니다.`, yes: (v, p) => `빨간 곳은 벽이 ${v} mm보다 얇습니다(겉면의 약 ${p}%). 부러지거나 출력되지 않을 수 있습니다.`, note: " 자동으로 대략 살펴본 결과이며, 맡기시면 출력 전에 사람이 다시 확인합니다.", big: "삼각형이 너무 많아 여기서는 확인하기 어렵습니다. 용량을 줄인 뒤 다시 열거나 파일을 보내 주세요.", cell: "바닥 한 칸 = ", off: "부품을 하나 이상 켜 주세요." };
+    const view = root.querySelector(".tl__view"), NS = "http://www.w3.org/2000/svg", svg = (c) => { const s = d.createElementNS(NS, "svg"); s.setAttribute("class", c); s.setAttribute("aria-hidden", "true"); return s; }, floor = svg("tl__floor"), ov = svg("tl__dims");
+    cv.before(floor); cv.after(ov);
+    const top = d.createElement("div"); top.className = "tl__dm"; top.hidden = true;
+    top.innerHTML = `<div role="group" aria-label="${T.dir}">${[["three", .7, .55], ["front", 0, 0], ["side", -Math.PI / 2, 0], ["top", 0, Math.PI / 2]].map(([k, y, p]) => `<button type="button" data-y="${y}" data-p="${p}" aria-pressed="false">${T[k]}</button>`).join("")}</div><div role="group" aria-label="${T.unit}"><button type="button" data-u="mm">mm</button><button type="button" data-u="cm">cm</button><button type="button" data-dim>${T.size}</button></div>`;
+    view.before(top);
+    const row = d.createElement("div"); row.className = "tl__dx"; row.hidden = true;
+    row.innerHTML = `<label>${T.cmp} <select data-ref><option value="">${T.none}</option>${Object.entries(REFS).map(([k, r]) => `<option value="${k}">${r.n} (${r.s})</option>`).join("")}</select></label><button type="button" data-thin aria-pressed="false">${T.thin}</button><label data-lim-w hidden>${T.lim} <select data-lim>${[0.8, 1, 1.2, 1.5, 2, 3].map((v) => `<option${v === 1.5 ? " selected" : ""} value="${v}">${v} mm</option>`).join("")}</select></label><p class="tl__mso" role="status" aria-live="polite" hidden></p>`;
+    view.after(row);
+    const dirB = [...top.querySelectorAll("[data-y]")], uB = [...top.querySelectorAll("[data-u]")], dimB = top.querySelector("[data-dim]"), thinB = row.querySelector("[data-thin]"), limW = row.querySelector("[data-lim-w]"), say2 = (t) => { const o = row.querySelector(".tl__mso"); o.textContent = t; o.hidden = !t; };
+    const paint = () => { uB.forEach((b) => b.setAttribute("aria-pressed", b.dataset.u === dm.unit)); dimB.setAttribute("aria-pressed", dm.on); }; paint();
+    let glide = 0;
+    dirB.forEach((b) => b.addEventListener("click", () => { // 고른 방향으로 짧게 돌려 보여 준다
+      const y1 = +b.dataset.y, p1 = +b.dataset.p, y0 = Math.atan2(Math.sin(yaw - y1), Math.cos(yaw - y1)) + y1, p0 = pitch, f0 = flat, f1 = b.dataset.p === "0.55" ? 0 : 1, t0 = performance.now(), D = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 260, me = ++glide;
+      const step = (t) => { if (me !== glide) return; const k = Math.min(1, Math.max(0, (t - t0) / D)), e = 1 - (1 - k) ** 3; yaw = y0 + (y1 - y0) * e; pitch = p0 + (p1 - p0) * e; flat = f0 + (f1 - f0) * e; if (k === 1) { yaw = y1; pitch = p1; } kick(); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+    }));
+    cv.addEventListener("pointerdown", () => { glide++; });
+    uB.forEach((b) => b.addEventListener("click", () => { dm.unit = b.dataset.u; try { localStorage.setItem("p3-unit", dm.unit); } catch (e) {} paint(); show(); if (ms.sync) ms.sync(); kick(); }));
+    dimB.addEventListener("click", () => { dm.on = !dm.on; paint(); kick(); });
+    row.querySelector("[data-ref]").addEventListener("change", (e) => { dm.ref = e.target.value; dropGl(refParts); placeRef(); zoom = 1; if (nudgeEl) nudgeEl.remove(); kick(); });
+    const thinOff = () => { dm.job++; dm.thin = false; dropGl(thinParts); thinParts = []; thinB.setAttribute("aria-pressed", "false"); limW.hidden = true; say2(""); kick(); };
+    async function thinOn() {
+      const me = ++dm.job; dm.thin = true; dropGl(thinParts); thinParts = []; thinB.setAttribute("aria-pressed", "true"); limW.hidden = false; kick();
+      if (!chosen().length) return say2(T.off); if (info.tris > 2.5e6) return say2(T.big);
+      if (nudgeEl) nudgeEl.remove(); say2(T.run);
+      let r; try { r = await findThin(dm.lim, () => me === dm.job); } catch (e) { r = me === dm.job ? { fail: 1 } : null; }
+      if (!r || me !== dm.job) return; if (r.fail) return say2(T.big);
+      const pc = r.part * 100; if (pc < .02) return say2(T.no(dm.lim) + T.note);
+      thinParts = r.out; say2(T.yes(dm.lim, pc < 1 ? fmt(Math.max(.1, pc), 1) : fmt(pc, 0)) + T.note); kick();
+    }
+    thinB.addEventListener("click", () => (dm.thin ? thinOff() : thinOn()));
+    row.querySelector("[data-lim]").addEventListener("change", (e) => { dm.lim = +e.target.value; thinOn(); });
+    dm.reset = () => { top.hidden = row.hidden = !info; view.classList.toggle("is-on", !!info); thinOff(); dropGl(refParts); placeRef(); };
+
+    // 화면 위 그림: 바닥 눈금은 모델 뒤(canvas 아래), 치수선은 모델 앞에
+    dm.over = () => {
+      floor.textContent = ov.textContent = ""; if (!info || cv.parentNode !== view) return;
+      const K = camK(), S = (p) => toScreen(K, ...p), sc = scene(), put = (g, n, a, t) => { const e = d.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t) e.textContent = t; g.appendChild(e); return e; };
+      floor.setAttribute("viewBox", `0 0 ${K.w} ${K.h}`); ov.setAttribute("viewBox", `0 0 ${K.w} ${K.h}`);
+      const near = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < .01; dirB.forEach((b) => b.setAttribute("aria-pressed", near(yaw, +b.dataset.y) && near(pitch, +b.dataset.p)));
+      if (!dm.on) return;
+      const z = info.mn[2];
+      if (pitch > .06) { // 바닥 아래에서 올려다볼 때는 눈금을 숨긴다
+        const big = Math.max(sc.size[0], sc.size[1], sc.size[2] * .5, 1e-3); let g = 1; for (const k of [1, 5, 10, 50, 100, 500, 1e3, 5e3, 1e4, 5e4, 1e5]) { g = k; if (big / k <= 16) break; }
+        const pad = Math.max(3, Math.ceil(big * .35 / g)), x0 = info.mn[0] - pad * g, y0 = info.mn[1] - pad * g, nx = Math.ceil((sc.mn[0] + sc.size[0] - info.mn[0]) / g) + pad * 2, ny = Math.ceil((sc.mn[1] + sc.size[1] - info.mn[1]) / g) + pad * 2, path = ["", ""];
+        const line = (a, b, m) => { // 카메라 뒤로 넘어가는 부분은 잘라 낸다
+          let A = S(a), B = S(b); const lim = .5; if (A[2] < lim && B[2] < lim) return; const cut = (p, q, P, Q) => { const t = (lim - P[2]) / (Q[2] - P[2]); return S(p.map((v, k) => v + (q[k] - v) * t)); };
+          if (A[2] < lim) A = cut(a, b, A, B); else if (B[2] < lim) B = cut(b, a, B, A); path[m] += `M${A[0].toFixed(1)} ${A[1].toFixed(1)}L${B[0].toFixed(1)} ${B[1].toFixed(1)}`; };
+        for (let i = 0; i <= nx; i++) line([x0 + i * g, y0, z], [x0 + i * g, y0 + ny * g, z], (i - pad) % 5 ? 0 : 1); for (let i = 0; i <= ny; i++) line([x0, y0 + i * g, z], [x0 + nx * g, y0 + i * g, z], (i - pad) % 5 ? 0 : 1);
+        put(floor, "path", { d: path[0] }); put(floor, "path", { d: path[1], class: "is-5" });
+        put(ov, "text", { x: 12, y: K.w < 480 ? 20 : K.h - 12, class: "is-note" }, T.cell + (g >= 1000 ? `${g / 1000} m` : dm.unit === "cm" ? `${fmt(g / 10, 1)} cm` : g >= 10 ? `${g} mm (${g / 10} cm)` : `${g} mm`));
+      }
+      const mid = S(info.mn.map((v, k) => v + info.size[k] / 2)), a = info.mn, b = a.map((v, k) => v + info.size[k]);
+      if (refBox) { const R = REFS[dm.ref], p = S([(refBox.mn[0] + refBox.mx[0]) / 2, refBox.mn[1], refBox.mx[2]]); for (const x of [refBox.mn[0], refBox.mx[0]]) for (const y of [refBox.mn[1], refBox.mx[1]]) p[1] = Math.min(p[1], S([x, y, refBox.mx[2]])[1]); if (p[2] > .3) { const t = `${R.n} · ${R.s}`, half = t.length * 4.4; put(ov, "text", { x: Math.max(half, Math.min(K.w - half, p[0])), y: Math.max(K.w < 480 ? 36 : 66, p[1] - 9), class: "is-ref" }, t); } }
+      if (ms.mode) return; // 직접 재는 동안에는 치수선을 잠시 숨긴다
+      const dim = (p, q, v) => { // 모서리에서 화면 바깥쪽으로 조금 띄워 긋는다
+        const P = S(p), Q = S(q); if (P[2] < .3 || Q[2] < .3) return; const dx = Q[0] - P[0], dy = Q[1] - P[1], L = Math.hypot(dx, dy); if (L < 26) return;
+        let nx = -dy / L, ny = dx / L; if ((P[0] + dx / 2 - mid[0]) * nx + (P[1] + dy / 2 - mid[1]) * ny < 0) { nx = -nx; ny = -ny; }
+        const o = K.w < 480 ? 16 : 24, A = [P[0] + nx * o, P[1] + ny * o], B = [Q[0] + nx * o, Q[1] + ny * o], ux = dx / L, uy = dy / L, ar = (C, s) => `M${C[0]} ${C[1]}l${(ux * 9 - uy * 4) * s} ${(uy * 9 + ux * 4) * s}l${uy * 8 * s} ${-ux * 8 * s}z`;
+        put(ov, "path", { d: `M${P[0]} ${P[1]}L${A[0] + nx * 4} ${A[1] + ny * 4}M${Q[0]} ${Q[1]}L${B[0] + nx * 4} ${B[1] + ny * 4}`, class: "is-ext" }); put(ov, "path", { d: `M${A[0]} ${A[1]}L${B[0]} ${B[1]}`, class: "is-line" }); put(ov, "path", { d: ar(A, 1) + ar(B, -1), class: "is-tip" });
+        const t = len(v), w = t.length * (K.w < 480 ? 7 : 7.8) + 14, H = K.w < 480 ? 21 : 24, x = Math.max(w / 2 + 4, Math.min(K.w - w / 2 - 4, (A[0] + B[0]) / 2)), y = Math.max(H / 2 + 4, Math.min(K.h - H / 2 - 4, (A[1] + B[1]) / 2));
+        put(ov, "rect", { x: x - w / 2, y: y - H / 2, width: w, height: H, rx: 4 }); put(ov, "text", { x, y: y + 4.5, class: "is-num" }, t);
+      };
+      const eye = [-Math.sin(yaw) * Math.cos(pitch), -Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch)], fx0 = eye[0] > .02 ? b[0] : eye[0] < -.02 ? a[0] : a[0], fy0 = eye[1] > .02 ? b[1] : a[1], bz = pitch < -.06 ? b[2] : a[2]; // 카메라에 가까운 쪽 모서리
+      if (Math.abs(eye[0]) < .96) dim([a[0], fy0, bz], [b[0], fy0, bz], info.size[0]);
+      if (Math.abs(eye[1]) < .96) dim([fx0, a[1], bz], [fx0, b[1], bz], info.size[1]);
+      if (Math.abs(eye[2]) < .96) { let best = null, far = -1; for (const x of [a[0], b[0]]) for (const y of [a[1], b[1]]) { const s = S([x, y, (a[2] + b[2]) / 2]), g = s[0] - mid[0], v = Math.abs(g) + (refBox ? (g < 0 ? K.w : 0) : g > 0 ? 1 : 0); if (v > far) { far = v; best = [x, y]; } } dim([...best, a[2]], [...best, b[2]], info.size[2]); }
+    };
   }
 
   // ── 화면: 파일 받기 · 부품 목록 · 정보 표시 · 내려받기 ──────────────────
@@ -1341,7 +1535,7 @@
   function refresh() { // 보이는 부품만으로 정보를 다시 계산한다
     const on = chosen();
     info = on.length ? analyze(on.length > 1 ? merge(on) : on[0]) : null;
-    list(); show(); calc(); check(); kick(); qbtn();
+    if (dm.reset) dm.reset(); list(); show(); calc(); check(); kick(); qbtn();
   }
   function list() {
     const box = $("[data-parts]"), wrap = $("[data-parts-wrap]");
@@ -1385,7 +1579,7 @@
     const dl = $("[data-info]"); dl.textContent = "";
     if (!info) { dl.innerHTML = `<div><dt>${L.size}</dt><dd>${L.noneShown}</dd></div>`; return; }
     const s = info.size, rows = [
-      [L.size, `${fmt(s[0])} × ${fmt(s[1])} × ${fmt(s[2])} mm`], [L.tris, fmt(info.tris, 0)], [L.verts, fmt(info.verts, 0)],
+      [L.size, dm.unit === "cm" ? `${fmt(s[0] / 10, 2)} × ${fmt(s[1] / 10, 2)} × ${fmt(s[2] / 10, 2)} cm` : `${fmt(s[0])} × ${fmt(s[1])} × ${fmt(s[2])} mm`], [L.tris, fmt(info.tris, 0)], [L.verts, fmt(info.verts, 0)],
       [L.vol, `${fmt(info.vol / 1000, 2)} cm³`], [L.area, `${fmt(info.area / 100, 1)} cm²`],
       [L.solid, `${fmt(info.solid, 1)} g`], [L.est, `${EN ? "about " : "약 "}${fmt(info.est, 1)} g`],
       [L.open, info.open ? `${fmt(info.open, 0)} ${L.notClosed}` : L.closed],
@@ -1569,7 +1763,7 @@
     if (!info || !lastCheck) return;
     showResult(EN ? "Check result" : "검사 결과", lastCheck.head, $("[data-check-out] ul.tl__ck"),
       lastCheck.bad ? (EN ? "We can review and fix the file, then print it." : "문제가 있는 파일도 괜찮습니다. 유어팀이 파일을 검토해 문제점을 피드백 드리고, 바로잡은 모델로 출력까지 진행합니다.")
-        : (EN ? "Automatic checks cannot see thin walls or support needs. We review every file by hand before printing." : "자동 검사로는 부분적으로 얇은 벽, 받침이 필요한 기울기까지는 알 수 없습니다. 출력 전에 사람이 직접 한 번 더 검토해 드립니다."),
+        : (EN ? "Use 'Show thin walls' under the 3D view to look for thin areas. Support needs are not checked automatically, so we review every file by hand before printing." : "부분적으로 얇은 벽은 3D 화면 아래 '얇은 벽 보기'로 살펴보세요. 받침이 필요한 기울기는 자동으로 알 수 없어, 출력 전에 사람이 직접 한 번 더 검토해 드립니다."),
       lastCheck.bad ? (EN ? "Ask us to review and fix" : "파일 검토 · 수정 요청하기") : (EN ? "Get a print quote" : "이 모델 출력 견적 받기"), !!(info && info.open) || /뒤집힌|Inverted/.test(lastCheck.head + ($("[data-check-out]")?.textContent || "")) && lastCheck.bad > 0);
   }
   root.querySelectorAll("[data-result-close]").forEach((b) => b.addEventListener("click", () => $("[data-result]").close()));
