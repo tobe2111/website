@@ -55,7 +55,9 @@ const BASE = `http://127.0.0.1:${srv.address().port}`;
 
 const pwRoot = execSync("npm root -g").toString().trim();
 const { chromium } = await import(path.join(pwRoot, "playwright/index.mjs"));
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" }).catch(() => chromium.launch());
+// 바깥 주소(글꼴 CDN)는 막는다. 그 서버가 느리면 networkidle 을 기다리다 30초 만에 검사 전체가 넘어진다
+const args = ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost", "--no-proxy-server"];
+const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium", args }).catch(() => chromium.launch({ args }));
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 
 // 서명 완료시키기 — 서명 자체는 다른 드릴에서 이미 확인했으므로 여기선 서버로 바로 끝낸다

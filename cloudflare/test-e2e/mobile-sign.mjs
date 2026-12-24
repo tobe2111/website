@@ -51,7 +51,9 @@ const BASE = `http://127.0.0.1:${srv.address().port}`;
 
 const pwRoot = execSync("npm root -g").toString().trim();
 const { chromium } = await import(path.join(pwRoot, "playwright/index.mjs"));
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" }).catch(() => chromium.launch());
+// 바깥 주소(글꼴 CDN)는 막는다. 그 서버가 느리면 networkidle 을 기다리다 30초 만에 검사 전체가 넘어진다
+const args = ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost", "--no-proxy-server"];
+const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium", args }).catch(() => chromium.launch({ args }));
 
 let pass = 0, fail = 0;
 const ok = (c, n, extra = "") => { if (c) { pass++; console.log("  ✓", n, extra); } else { fail++; console.error("  ✗", n, extra); } };
