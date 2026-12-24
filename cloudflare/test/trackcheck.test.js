@@ -140,6 +140,11 @@ test("상담 · 신청형 업체: 문의 전환이 있으면 구매 전환을 �
   assert.equal(c.sections[0].rows[1].ok, true);
   assert.match(c.sections[0].rows[2].note, /최근 30일 0건/);
   assert.match(c.sections[0].rows[2].fix, /신청이 있었는지/);
+  const quiet = conv(0); quiet.conversionSetup.actions[1].recent = 0; quiet.totals = { clk: 21407 };
+  assert.match(g(quiet).sections[0].rows[2].note, /페이지 조회까지 모두 0건/);
+  assert.match(g(quiet).sections[0].rows[2].fix, /태그가 작동하지 않는/);
+  quiet.totals.clk = 300;
+  assert.match(g(quiet).sections[0].rows[2].fix, /신청이 있었는지/);
   assert.equal(g(conv(4)).todo, 0);
   assert.equal(g(conv(null)).sections[0].rows[2].ok, null);
   c = g(conv(3, "장바구니"));                       // 문의가 아닌 전환만 있으면 예전처럼 구매 전환 안내
