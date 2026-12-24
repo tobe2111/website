@@ -6,7 +6,7 @@ import * as D from "./db.js";
 import * as G from "./googleAds.js";
 import * as M from "./metaAds.js";
 import { back } from "./http.js";
-import { esc, KAKAO_CHAT } from "./util.js";
+import { esc, KAKAO_CHAT, callName } from "./util.js";
 import { askedLine } from "./adsPages.js";
 import { callSpan, sameOrigin } from "./gadsPages.js";
 
@@ -50,11 +50,12 @@ export function mediaAsks(kind, cell) {
   }
   if (!(cell.cost > 0)) return out;
   if (cell.why === "마진 확인 전") out.push({ k: "마진율", margin: kind, text: MARGIN_ASK });
-  if (!cell.tracked && !cell.counted && cell.cost >= QUIET_COST) out.push({ k: `${s} 성과 확인`, text: `${m} 광고를 보고 온 손님의 신청 · 구매가 광고 계정에 한 건도 잡히지 않습니다. 최근 한 달 동안 홈페이지로 들어온 신청 · 주문이 몇 건쯤이었는지, 홈페이지를 관리하시는 분이 계신지 알려 주세요. 실제로 있었다면 세는 장치부터 점검하겠습니다.` });
+  if (cell.silent && !cell.counted) out.push({ k: `${s} 태그 확인`, text: `${s} 광고를 누른 횟수는 ${Math.round(cell.silent).toLocaleString("ko-KR")}번인데, 홈페이지를 본 기록이 0건입니다. 홈페이지에 구글 태그(방문 · 신청을 세는 코드)가 빠져 있는 것으로 보입니다. 홈페이지를 관리하시는 분의 연락처와, 최근 한 달 동안 들어온 신청 · 주문이 몇 건쯤이었는지 알려 주세요.` });
+  else if (!cell.tracked && !cell.counted && cell.cost >= QUIET_COST) out.push({ k: `${s} 성과 확인`, text: `${m} 광고를 보고 온 손님의 신청 · 구매가 광고 계정에 한 건도 잡히지 않습니다. 최근 한 달 동안 홈페이지로 들어온 신청 · 주문이 몇 건쯤이었는지, 홈페이지를 관리하시는 분이 계신지 알려 주세요. 실제로 있었다면 세는 장치부터 점검하겠습니다.` });
   return out;
 }
 export function contactText(c, asks, link = "") {
-  const list = asks.slice(0, MAX_ASKS), head = `[유어팀 광고 리포트] ${c.name ? `${c.name} ${c.kind ? "담당자님" : "사장님"}, ` : ""}`;
+  const list = asks.slice(0, MAX_ASKS), head = `[유어팀 광고 리포트] ${callName(c.name, c.kind ? "담당자님" : "사장님")}, `;
   return `${head}${list.length > 1 ? `${list.length}가지만 확인 부탁드립니다.\n\n${list.map((a, i) => `${i + 1}) ${a.text}`).join("\n\n")}` : list[0].text}
 
 이 메시지에 답장 주시면 됩니다.${link ? `\n\n리포트 보기: ${link}` : ""}\n\n카카오톡 채팅: ${KAKAO_CHAT}`;

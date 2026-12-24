@@ -4,7 +4,7 @@
 // 제안 한 줄마다 [미리보기] → 구글의 지금 값과 바뀔 값(전 → 후)을 확인 → [적용] 을 눌러야 구글 광고가 바뀐다.
 // 반영한 것은 '바꾼 기록'에 남고, 구글 값이 그 사이 다른 손에 바뀌지 않았으면 [되돌리기] 한 번으로 원래대로.
 import { adsSide, prepList, prepBadge } from "./adsNav.js";
-import { esc, KAKAO_CHAT, kstStamp } from "./util.js";
+import { esc, KAKAO_CHAT, kstStamp, callName } from "./util.js";
 import { layout, assetUrl, flash } from "./render.js";
 import { html, json, back } from "./http.js";
 import * as D from "./db.js";
@@ -226,7 +226,7 @@ export { KAKAO_CHAT };
 export function stopAsk(kind, name, al) {
   const m = kind === "meta" ? "메타(인스타그램 · 페이스북)" : "구글", n = Number(al.days) || 1;
   const how = al.why ? `${m}에서 확인되는 까닭은 '${String(al.why)}'입니다.` : `결제 수단에 문제가 있거나, 광고가 검토에서 거절됐거나, ${kind === "meta" ? "광고세트가 꺼진" : "캠페인이 꺼졌거나 끝난"} 것일 수 있습니다.`;
-  return `[유어팀 광고 리포트] ${name ? `${name} 담당자님, ` : ""}${m} 광고가 ${n > 1 ? `${n}일째` : "어제"} 나가지 않${n > 1 ? "고 있습니다" : "았습니다"}.\n\n${how}\n\n일부러 멈추신 거라면 그대로 두셔도 됩니다. 아니라면 답장 주세요, 함께 확인해 드리겠습니다.\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
+  return `[유어팀 광고 리포트] ${callName(name, "담당자님")}, ${m} 광고가 ${n > 1 ? `${n}일째` : "어제"} 나가지 않${n > 1 ? "고 있습니다" : "았습니다"}.\n\n${how}\n\n일부러 멈추신 거라면 그대로 두셔도 됩니다. 아니라면 답장 주세요, 함께 확인해 드리겠습니다.\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
 }
 
 export function alertsBlock(report, kind = "", name = "") {
@@ -510,7 +510,7 @@ const MARK = { true: ["badge-ok", "됨"], false: ["badge-no", "고칠 것"], nul
 // 플레이스 · 블로그로 가는 고객 한 줄: 물어볼 문구 복사 + 답장으로 온 숫자 넣기. 자동으로 셀 수 없어 사람이 물어야만 성과를 안다
 export const callSpan = (o) => `${Number(o.month.slice(5))}월${o.done ? " 한 달" : ` 1일부터 ${Number(o.through.slice(8))}일까지`}`;
 export function callsAsk(name, o, link = "") {
-  return `[유어팀 광고 리포트] ${name ? `${name} 사장님, ` : ""}${callSpan(o)} 전화 · 예약이 모두 몇 건쯤이었는지 알려 주실 수 있을까요?\n\n지금 광고는 네이버 화면으로 바로 연결돼 손님이 전화했는지 자동으로 셀 수 없습니다. 건수를 알려 주시면 1건에 광고비가 얼마 들었는지 계산해 드립니다. 네이버 스마트플레이스 통계나 가게 기록을 보시면 되고, 정확하지 않아도 괜찮습니다.\n\n이 메시지에 숫자만 답장해 주세요. (예: 12)${link ? `\n직접 넣으실 수도 있습니다: ${link}` : ""}\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
+  return `[유어팀 광고 리포트] ${callName(name)}, ${callSpan(o)} 전화 · 예약이 모두 몇 건쯤이었는지 알려 주실 수 있을까요?\n\n지금 광고는 네이버 화면으로 바로 연결돼 손님이 전화했는지 자동으로 셀 수 없습니다. 건수를 알려 주시면 1건에 광고비가 얼마 들었는지 계산해 드립니다. 네이버 스마트플레이스 통계나 가게 기록을 보시면 되고, 정확하지 않아도 괜찮습니다.\n\n이 메시지에 숫자만 답장해 주세요. (예: 12)${link ? `\n직접 넣으실 수도 있습니다: ${link}` : ""}\n\n카카오톡 채팅: ${KAKAO_CHAT}`;
 }
 function callsRow(c, name, where, m, origin, csrf) {
   const open = (m && m.open) || [], o = open.find((x) => x.done && !x.saved) || open.find((x) => !x.saved) || open[0];

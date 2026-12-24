@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./shim.js";
 import * as D from "../src/db.js";
 import { ensureSchema } from "../src/schema.js";
+import { callName } from "../src/util.js";
 import { asksOf, contactText, contactList, contactPanel } from "../src/contactPlan.js";
 import { superChannels } from "../src/channelsPage.js";
 import { startGuide, balanceAsk, reviewAsk, stoppedAsk } from "../src/adsPages.js";
@@ -108,4 +109,25 @@ test("답장 숫자를 그 자리에서: 마진율은 묶인 매체에도, 따�
   assert.match(await post({ kind: "naver", client: "1", month: ym, calls: "" }), /숫자로/);
   assert.match(await post({ kind: "naver", client: "1", month: ym, calls: "12건" }), /전화 · 예약 12건/);
   assert.equal((await D.first(e.DB, "SELECT n FROM ads_calls")).n, 12);
+});
+
+test("부르는 말: 로그인 아이디나 '계정 B'로 부르지 않는다", () => {
+  assert.equal(callName("퍼펙트사인2"), "퍼펙트사인2 사장님");
+  for (const n of ["ynw0512", "sm123012", "hueatt", "", null, undefined, "계정 B"]) assert.equal(callName(n), "사장님");
+  assert.equal(callName("애드클래스 계정 B", "담당자님"), "애드클래스 담당자님");
+  assert.equal(callName("ABC Studio"), "ABC Studio 사장님");
+  assert.match(stoppedAsk({ name: "ynw0512" }, 4, L), /^\[유어팀 광고 리포트\] 사장님, /);
+});
+test("구글 태그가 조용하면 태그부터 묻고, 마진율을 모른다고 한 고객은 다시 묻지 않는다", async () => {
+  const G = await import("../src/googleAds.js"), { channelRows, todoItems } = await import("../src/channelsPage.js"), { fetchSite } = await import("../src/trackCheck.js");
+  const e = makeEnv(); await ensureSchema(e.DB); const at = new Date().toISOString();
+  await G.saveAccount(e.DB, "3334445555", G.normalizeAccount((k) => ({ name: "g" })[k]));
+  await G.saveReport(e.DB, "3334445555", { generatedAt: at, mode: "efficiency", totals: { cost: 1487053, sales: 0, clk: 20063 }, proposals: [], alerts: [], insights: [{ type: "tag_silent" }] });
+  await D.run(e.DB, "INSERT INTO ads_clients (customer_id,name,added_at,token,last_at,last_mode,last_cost,last_sales,margin_unknown) VALUES ('1','모름집','2026-12-01','t',?,'efficiency',5000,9000,1)", at);
+  await D.run(e.DB, "INSERT INTO ads_reports (customer_id,json) VALUES ('1',?)", JSON.stringify({ generatedAt: at, mode: "efficiency", totals: { cost: 5000, sales: 9000 } }));
+  const chan = await channelRows(e.DB), rows = await contactList(e.DB, await D.all(e.DB, "SELECT * FROM ads_clients"), Date.now(), chan);
+  assert.deepEqual(rows.map((r) => keys(r.asks)), [["구글 태그 확인"]]); assert.match(rows[0].asks[0].text, /20,063번/);
+  assert.doesNotMatch(todoItems(chan).join(" "), /마진율을 물어볼/);
+  const r = await fetchSite("https://shop.example.com", { fetchImpl: async () => new Response("", { status: 526 }) });
+  assert.match(r.error, /보안 인증서/);
 });
