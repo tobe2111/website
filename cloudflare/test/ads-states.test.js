@@ -60,6 +60,8 @@ for (const [sName, st] of Object.entries(CLIENT_STATES)) for (const [rName, rk] 
       out[task] = r;
       assert.ok(r && !r.error, `${task}: 오류 ${r && r.error}`);
       if (typeof r.skipped === "string") assert.match(r.skipped, ALLOWED_TASK_SKIP, `${task}: 이름 없는 쉼 '${r.skipped}' (새 쉼 조건이면 ALLOWED_TASK_SKIP 에 분류)`);
+      // 아무것도 안 했으면 반드시 이유가 있어야 함. 이유가 없으면 3일 뒤 '멈춤 의심'이 잘못 울림 (12-23 세 가지 · 12-24 예산 옮기기)
+      assert.ok((r.done || []).length || (typeof r.skipped === "string" ? r.skipped : (r.skipped || []).some((x) => x && x.reason)), `${task}: 아무것도 안 했는데 이유가 없음`);
     }
     // 마진을 몰라도 할 수 있는 일은 어떤 상태에서도 마진 · 기준선 때문에 쉬지 않음
     for (const task of A.MARGIN_FREE_TASKS)
