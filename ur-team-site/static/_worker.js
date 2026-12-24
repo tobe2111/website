@@ -130,11 +130,11 @@ async function ssoCheck(env, url) {
 }
 const tries = new Map();
 const HTML_HEAD = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "x-frame-options": "DENY", "referrer-policy": "same-origin" };
-const loginPage = (msg) => new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>관리자 로그인 | 유어팀</title>
+const loginPage = (msg) => new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>관리자 로그인 | 유어팀</title><link rel="icon" href="/assets/img/favicon-96.png" type="image/png">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f5f7;font:15px/1.5 Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#0f1216}
-form{width:min(360px,calc(100% - 32px));background:#fff;border:1px solid #dfe3e8;padding:28px}h1{font-size:19px;margin:0 0 18px}label{display:grid;gap:4px;font-size:13px;font-weight:600;margin-bottom:12px;color:#353b44}
+form{width:min(360px,calc(100% - 32px));background:#fff;border:1px solid #dfe3e8;padding:28px}h1{display:flex;align-items:center;gap:10px;font-size:14px;color:#646b75;margin:0 0 20px}label{display:grid;gap:4px;font-size:13px;font-weight:600;margin-bottom:12px;color:#353b44}
 input{min-height:44px;padding:0 12px;border:1px solid #c9ced6;border-radius:4px;font:inherit}button{width:100%;min-height:46px;border:0;border-radius:4px;background:#1747e6;color:#fff;font:inherit;font-weight:700;cursor:pointer}
-p{color:#a32020;font-size:14px;margin:0 0 12px}</style></head><body><form method="post" action="/admin/login"><h1>유어팀 관리자</h1>${msg ? `<p role="alert">${msg}</p>` : ""}
+p{color:#a32020;font-size:14px;margin:0 0 12px}</style></head><body><form method="post" action="/admin/login"><h1><img src="/assets/img/urteam_black.webp" alt="유어팀" width="137" height="26">관리자</h1>${msg ? `<p role="alert">${msg}</p>` : ""}
 <label>아이디<input name="id" autocomplete="username" required autofocus></label><label>비밀번호<input name="pw" type="password" autocomplete="current-password" required></label><button>로그인</button></form></body></html>`,
   { status: msg ? 401 : 200, headers: HTML_HEAD });
 async function admin(req, env, url) {
@@ -634,7 +634,7 @@ async function admin(req, env, url) {
   const page = await env.ASSETS.fetch(new Request(new URL("/admin/", url.origin), { headers: req.headers }));
   const h = new Headers(page.headers);
   for (const [k, v] of Object.entries(HTML_HEAD)) h.set(k, v);
-  h.delete("content-length");
+  h.delete("content-length"); h.set("cache-control", "private, no-cache"); // 화면 틀만(손님 자료 없음): 매번 로그인을 확인하고, 바뀐 게 없으면 304 로 다시 받지 않는다
   return new Response(page.body, { status: page.status, headers: h });
 }
 
