@@ -1400,3 +1400,24 @@ test("작동 점검: 오류 없이 한 곳에서도 결과가 안 나오는 기�
   for (const id of ["1", "2"]) await D.run(db, "INSERT INTO ads_shadow (customer_id, day, item_id, name, op, before_json) VALUES (?,?,'nkw-1','a','eff_down','{}')", id, day);
   assert.ok(!(await A.featurePulse(db)).dead.includes("업체 간 학습 기록"));
 });
+
+test("주 1회 계산하는 결과는 다음 날 리포트에 지워지지 않고 8일까지 이어짐 (12-24)", async () => {
+  const db = makeEnv().DB;
+  await D.run(db, "INSERT INTO ads_clients (customer_id, name, token, added_at, managed) VALUES ('7','a','t7','2026-12-01',1)");
+  const save = async (day, extra = {}) => {
+    const rep = { generatedAt: day + "T08:00:00+09:00", totals: { cost: 1 }, ...extra };
+    await A.saveReport(db, "7", rep, JSON.stringify(rep));
+    const j = JSON.parse((await D.first(db, "SELECT json FROM ads_reports WHERE customer_id='7'")).json);
+    return [j, (await D.first(db, "SELECT last_backtest FROM ads_clients WHERE customer_id='7'")).last_backtest];
+  };
+  await save("2026-12-21", { backtest: { stopPrecision: 0.8, upPrecision: 0.6, summary: "s", windows: [] }, demand: { next4: 0.3 } });
+  let [j, bt] = await save("2026-12-22");
+  assert.equal(j.demand.next4, 0.3); assert.equal(j.weeklyAt.demand, "2026-12-21"); assert.ok(bt.includes("0.8"));
+  [j] = await save("2026-12-23");
+  assert.equal(j.weeklyAt.backtest, "2026-12-21");                        // 이어 붙여도 만든 날은 그대로
+  [j] = await save("2026-12-28", { demand: { next4: 0.1 } });
+  assert.equal(j.demand.next4, 0.1); assert.equal(j.weeklyAt.demand, "2026-12-28"); assert.ok(j.backtest);
+  [j, bt] = await save("2026-12-30");
+  assert.equal(j.backtest, undefined); assert.equal(bt, "");               // 9일 지난 것은 버림
+  assert.equal(A.carryWeekly("{깨진", { generatedAt: "2026-12-30" }), false);
+});
