@@ -520,6 +520,8 @@
         fetch(box.getAttribute("data-model")).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { build(b); kC = kT = kOf(); SC = scene(); swT = 0; lenTxt(); box.classList.add("is-ready"); kick(); }).catch(fb); }
       if (seen) kick();
     }, { rootMargin: "300px 0px" }).observe(box);
+    // 안내 글은 화면이 절반 넘게 보인 뒤 3.5초면 사라진다 (받침판을 가리지 않게)
+    var hio = new IntersectionObserver(function (es) { if (!es[0].isIntersecting) return; hio.disconnect(); setTimeout(function () { box.classList.add("is-used"); }, 3500); }, { threshold: 0.5 }); hio.observe(box);
     return {
       color: function (k, h) { want = hex(h || "#ECEBE6"); alphaW = k === "clear" ? 0.38 : 1; fossil = k === "fossil" ? 1 : 0; kick(); },
       len: function (L) { len0 = L; RM = null; box.classList.remove("is-real"); retarget(); },
