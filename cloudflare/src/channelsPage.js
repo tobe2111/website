@@ -19,11 +19,16 @@ const DAY = 86400000;
 
 const SIDE = adsSide("channels");
 
-// 한 매체 칸: {cost, sales, profit|null, at, days, link}
-function cellOf(rep, link) {
+// 한 매체 칸: {cost, sales, profit|null, tracked, why, alert, at, days, link}
+// known: 마진율을 사람이 넣었는지. 모르면 이익 · 손해를 말하지 않는다 (기본 마진으로 계산한 손해를 사실처럼 보이지 않게)
+function cellOf(rep, link, known = true, now = Date.now()) {
   if (!rep || !rep.totals) return null;
-  const t = rep.totals, prof = rep.mode === "profit";
-  return { cost: Number(t.cost) || 0, sales: Number(t.sales) || 0, profit: prof ? Number(t.profit) || 0 : null,
+  const t = rep.totals, tracked = rep.mode === "profit", al = Array.isArray(rep.alerts) ? rep.alerts.filter(Boolean) : [];
+  const fresh = now - Date.parse(rep.generatedAt || "") < 2 * DAY;      // 오래된 리포트의 잔액 · 멈춤은 지금과 다름
+  const bal = al.find((x) => x.type === "balance" && Number.isFinite(Number(x.daysLeft)));
+  return { cost: Number(t.cost) || 0, sales: Number(t.sales) || 0, tracked, profit: tracked && known ? Number(t.profit) || 0 : null,
+    why: !tracked ? "매출 기록 없음" : known ? "" : "마진 확인 전",
+    alert: !fresh ? null : al.some((x) => x.type === "stopped") ? { type: "stopped" } : bal ? { type: "balance", days: Number(bal.daysLeft) } : null,
     at: rep.generatedAt || "", days: Number((rep.period || {}).days) || 0, link,
     // 승인해 바꾼 뒤 나빠진 변경 (되돌린 것은 다음 리포트에서 빠진다)
     worse: (Array.isArray(rep.effects) ? rep.effects : []).filter((e) => e && e.verdict === "나빠짐").length };
@@ -37,8 +42,8 @@ export async function channelRows(db, now = Date.now()) {
   // 메타 AI 리포트(meta_reports): 누르고 산 구매만 인정 · 마진 반영이라 네이버 리포트 안의 메타 칸보다 정확
   const metaCell = async (a) => {
     const rep = await M.getReport(db, a.account_id);
-    const c = cellOf(rep && !(rep.account && rep.account.demo) ? rep : null, `/super/meta#m-${a.account_id}`);
-    if (c) { c.pending = M.planItems(rep).length; c.ai = true; if (Number(a.margin_confirmed) !== 1) c.profit = null; }      // 마진율을 모르면 이익을 말하지 않음
+    const c = cellOf(rep && !(rep.account && rep.account.demo) ? rep : null, `/super/meta#m-${a.account_id}`, Number(a.margin_confirmed) === 1, now);
+    if (c) { c.pending = M.planItems(rep).length; c.ai = true; }
     return c;
   };
   const gById = new Map(gAccounts.map((a) => [G.digits(a.customer_id), a]));
@@ -46,9 +51,8 @@ export async function channelRows(db, now = Date.now()) {
   const rows = [];
   const gadsCell = async (a) => {
     const rep = await G.getReport(db, a.customer_id);
-    const c = cellOf(rep && !(rep.account && rep.account.demo) ? rep : null, `/super/gads#g-${G.digits(a.customer_id)}`);
+    const c = cellOf(rep && !(rep.account && rep.account.demo) ? rep : null, `/super/gads#g-${G.digits(a.customer_id)}`, Number(a.margin_confirmed) === 1, now);
     if (!c) return null;
-    if (Number(a.margin_confirmed) !== 1) c.profit = null;      // 마진율을 모르면 이익을 말하지 않음
     const applied = await G.appliedProposalIds(db, a.customer_id, rep.generatedAt ? new Date(Date.parse(rep.generatedAt) - DAY).toISOString() : "");
     c.pending = (rep.proposals || []).filter((p) => !applied.has(p.id)).length;
     c.ai = true;
@@ -62,12 +66,12 @@ export async function channelRows(db, now = Date.now()) {
     if (mLinked) mUsed.add(mid);
     const [rep, gCell, mCell] = await Promise.all([A.getReport(db, c.customer_id),
       gLinked ? gadsCell(gById.get(gid)) : null, mLinked ? metaCell(mById.get(mid)) : null]);
-    const ch = (rep && rep.channels) || {};
+    const ch = (rep && rep.channels) || {}, known = Number(c.margin_confirmed) === 1, link = `/super/ads#c-${c.customer_id}`;
     let google = gCell;
-    if (!google && ch.google) google = cellOf({ ...ch.google, generatedAt: rep.generatedAt, period: rep.period }, `/super/ads#c-${c.customer_id}`);
-    const naver = cellOf(rep, `/super/ads#c-${c.customer_id}`);
+    if (!google && ch.google) google = cellOf({ ...ch.google, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
+    const naver = cellOf(rep, link, known, now);
     let meta = mCell;
-    if (!meta && ch.meta) meta = cellOf({ ...ch.meta, generatedAt: rep.generatedAt, period: rep.period }, `/super/ads#c-${c.customer_id}`);
+    if (!meta && ch.meta) meta = cellOf({ ...ch.meta, generatedAt: rep.generatedAt, period: rep.period }, link, known, now);
     if (!naver && !google && !meta) return null;
     return { name: c.name || c.naver_name || c.customer_id, naver, google, meta, client: c.customer_id,
       linked: { google: gLinked ? gid : "", meta: mLinked ? mid : "" } };
@@ -82,6 +86,11 @@ export async function channelRows(db, now = Date.now()) {
     const cells = [r.naver, r.google, r.meta].filter(Boolean);
     r.cost = cells.reduce((s, c) => s + c.cost, 0);
     r.sales = cells.reduce((s, c) => s + c.sales, 0);
+    // 수익률은 매출이 잡히는 매체끼리만 (매출 기록이 없는 광고비를 넣으면 0% 처럼 보인다)
+    r.trackedCost = cells.reduce((s, c) => s + (c.tracked ? c.cost : 0), 0);
+    r.trackedSales = cells.reduce((s, c) => s + (c.tracked ? c.sales : 0), 0);
+    r.stopped = cells.some((c) => c.alert && c.alert.type === "stopped");
+    r.low = !r.stopped && cells.some((c) => c.alert && c.alert.type === "balance");
     // 남은 돈 합계는 모든 칸이 이익을 계산했을 때만 (일부만 더하면 실제보다 좋아 보인다)
     r.profit = cells.every((c) => c.profit != null) ? cells.reduce((s, c) => s + c.profit, 0) : null;
     r.pending = ((r.google && r.google.pending) || 0) + ((r.meta && r.meta.pending) || 0);
@@ -95,9 +104,10 @@ export async function channelRows(db, now = Date.now()) {
 function cellHtml(c, label = "") {
   const l = label ? ` data-l="${label}"` : "";
   if (!c) return `<td class="ads-muted ch-empty"${l}>-</td>`;
-  const p = c.profit == null ? `<span class="ads-muted">이익 계산 전</span>`
+  const al = !c.alert ? "" : ` · <b class="ch-loss">${c.alert.type === "stopped" ? "광고 멈춤" : c.alert.days < 1 ? "충전금 오늘 바닥" : `충전금 ${Math.floor(c.alert.days)}일치`}</b>`;
+  const p = c.profit == null ? `<span class="ads-muted">${esc(c.why || "이익 계산 전")}</span>`
     : `<span class="${c.profit < 0 ? "ch-loss" : "ch-gain"}">${won(c.profit)}</span>`;
-  return `<td${l}><a href="${esc(c.link)}">${won(c.cost)}</a><br><span class="ads-small">${p}${c.pending ? ` · 제안 ${c.pending}건` : ""}${c.worse ? ` · <b class="ch-loss">나빠짐 ${c.worse}건</b>` : ""}</span></td>`;
+  return `<td${l}><a href="${esc(c.link)}">${won(c.cost)}</a><br><span class="ads-small">${p}${al}${c.pending ? ` · 제안 ${c.pending}건` : ""}${c.worse ? ` · <b class="ch-loss">나빠짐 ${c.worse}건</b>` : ""}</span></td>`;
 }
 
 // 같은 광고주의 구글 · 메타 계정을 네이버 고객에 묶는다 (모든 매체 한눈에서 한 줄로 합쳐 보이게).
@@ -129,17 +139,32 @@ export async function superChannelsLink(ctx) {
 // 오늘 할 일: 표를 다 훑지 않아도 손댈 곳이 먼저 보이게. 급한 것(나빠진 변경)부터.
 const firstLink = (r) => { const c = [r.google, r.meta, r.naver].find((x) => x && (x.worse || x.pending)) || r.naver || r.google || r.meta; return c ? c.link : "/super/channels"; };
 export function todoItems(rows) {
-  const names = (list) => list.slice(0, 4).map((r) => `<a href="${esc(firstLink(r))}">${esc(r.name)}</a>`).join(", ") + (list.length > 4 ? ` 외 ${list.length - 4}곳` : "");
+  const names = (list, link = firstLink) => list.slice(0, 4).map((r) => `<a href="${esc(link(r))}">${esc(r.name)}</a>`).join(", ") + (list.length > 4 ? ` 외 ${list.length - 4}곳` : "");
+  const cellBy = (f) => (r) => ([r.naver, r.google, r.meta].find((c) => c && f(c)) || { link: firstLink(r) }).link;
   const out = [];
+  // 광고가 멈췄거나 곧 멈출 곳이 가장 먼저 (안내 문구는 네이버 광고 화면 위쪽에 있다)
+  const stopped = rows.filter((r) => r.stopped), low = rows.filter((r) => r.low);
+  if (stopped.length) out.push(`<b>광고가 멈춘 광고주 ${stopped.length}곳</b>: 일부러 끈 것인지 물어보세요. ${names(stopped, cellBy((c) => c.alert && c.alert.type === "stopped"))}`);
+  if (low.length) out.push(`<b>충전금이 곧 떨어질 광고주 ${low.length}곳</b>: ${names(low, cellBy((c) => c.alert && c.alert.type === "balance"))}`);
+  if ([...stopped, ...low].some((r) => r.naver && r.naver.alert)) out[out.length - 1] += ` · <a href="/super/ads">보낼 안내 문구 보기</a>`;
   const worse = rows.filter((r) => r.worse);
   if (worse.length) out.push(`<b>되돌릴지 볼 변경 ${worse.reduce((s, r) => s + r.worse, 0)}건</b>: 승인해 바꾼 뒤 나빠졌습니다. ${names(worse)}`);
   const pend = rows.filter((r) => r.pending);
   if (pend.length) out.push(`<b>승인 기다리는 제안 ${pend.reduce((s, r) => s + r.pending, 0)}건</b>: ${names(pend)}`);
   const loss = rows.filter((r) => r.profit != null && r.profit < 0);
   if (loss.length) out.push(`<b>광고로 손해 보는 광고주 ${loss.length}곳</b>: ${names(loss)}`);
+  const ask = rows.filter((r) => [r.naver, r.google, r.meta].some((c) => c && c.tracked && c.profit == null && c.cost > 0));
+  if (ask.length) out.push(`<b>마진율을 물어볼 광고주 ${ask.length}곳</b>: 매출은 잡히는데 마진율을 몰라 남는 돈을 계산하지 못합니다. ${names(ask, cellBy((c) => c.tracked && c.profit == null))}`);
   const stale = rows.filter((r) => r.stale);
   if (stale.length) out.push(`<b>분석이 사흘 넘게 멈춘 광고주 ${stale.length}곳</b>: 자동 실행을 확인해 주세요. ${names(stale)}`);
   return out;
+}
+
+// 운영사 첫 화면 '할 일'에 쓰는 숫자 (pages.js): 이름과 순서를 여기 한 곳에서만 정한다
+export const TODO_LABELS = ["광고 멈춤 · 충전 필요", "광고 나빠진 변경", "광고 승인 대기 제안", "광고로 손해 보는 곳"];
+export function todoCounts(rows) {
+  const n = (f) => rows.reduce((t, r) => t + (Number(f(r)) || 0), 0);
+  return [rows.filter((r) => r.stopped || r.low).length, n((r) => r.worse), n((r) => r.pending), rows.filter((r) => r.profit != null && r.profit < 0).length];
 }
 
 const hiddenCsrf = (csrf) => `<input type="hidden" name="_csrf" value="${esc(csrf)}" />`;
@@ -164,19 +189,22 @@ export async function superChannels(ctx) {
   const clients = allClients.slice(0, 300);
   const unlinkedN = rows.filter((r) => r.unlinked).length;
   const sum = (k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
-  const cost = sum("cost"), sales = sum("sales");
-  const losing = rows.filter((r) => r.profit != null && r.profit < 0).length;
-  const pending = sum("pending");
+  const cost = sum("cost"), tCost = sum("trackedCost"), tSales = sum("trackedSales"), trackedN = rows.filter((r) => r.trackedCost > 0).length;
+  const counts = todoCounts(rows);
+  // 광고비도 할 일도 없는 광고주는 표 아래에 이름만. 결과가 하나도 없는 매체는 칸을 만들지 않는다
+  const quiet = rows.filter((r) => !r.cost && !r.unlinked && !r.pending && !r.worse && !r.stopped && !r.low && !r.stale), main = rows.filter((r) => !quiet.includes(r));
+  const kinds = [["naver", "네이버"], ["google", "구글"], ["meta", "메타"]].filter(([k]) => main.some((r) => r[k])), multi = kinds.length > 1;
+  const missing = [["google", "구글"], ["meta", "메타"]].filter(([k]) => !rows.some((r) => r[k])).map((x) => x[1]);
   // 운영사 첫 화면 '할 일' 숫자도 방금 센 값으로 바꿔 둔다 (pages.js 가 10분 동안 재사용)
-  await D.setSetting(db, "ads_todo_cache", JSON.stringify({ at: Date.now(), counts: [sum("worse"), pending, losing] })).catch(() => {});
-  const table = rows.length ? `<div class="table-scroll"><table class="ads-table ads-stack ch-table">
+  await D.setSetting(db, "ads_todo_cache", JSON.stringify({ at: Date.now(), counts })).catch(() => {});
+  const table = main.length ? `<div class="table-scroll"><table class="ads-table ads-stack ch-table">
     <caption class="sr-only">광고주별 매체 광고비와 광고로 남은 돈</caption>
-    <thead><tr><th scope="col">광고주</th><th scope="col">네이버</th><th scope="col">구글</th><th scope="col">메타</th>
-      <th scope="col">광고비 합계</th><th scope="col">광고 수익률</th><th scope="col">남은 돈 합계</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><th scope="row">${esc(r.name)}${r.stale ? ` <span class="badge badge-muted">분석 오래됨</span>` : ""}${linkForm(r, clients, csrf)}</th>
-      ${cellHtml(r.naver, "네이버")}${cellHtml(r.google, "구글")}${cellHtml(r.meta, "메타")}
-      <td data-l="광고비 합계">${won(r.cost)}</td><td data-l="광고 수익률">${r.cost ? pct(r.sales / r.cost) : "-"}</td>
-      <td data-l="남은 돈 합계">${r.profit == null ? `<span class="ads-muted">-</span>` : `<b class="${r.profit < 0 ? "ch-loss" : "ch-gain"}">${won(r.profit)}</b>`}</td></tr>`).join("")}</tbody>
+    <thead><tr><th scope="col">광고주</th>${kinds.map((k) => `<th scope="col">${k[1]}</th>`).join("")}
+      ${multi ? `<th scope="col">광고비 합계</th>` : ""}<th scope="col">광고 수익률</th>${multi ? `<th scope="col">남은 돈 합계</th>` : ""}</tr></thead>
+    <tbody>${main.map((r) => `<tr><th scope="row">${esc(r.name)}${r.stale ? ` <span class="badge badge-muted">분석 오래됨</span>` : ""}${linkForm(r, clients, csrf)}</th>
+      ${kinds.map(([k, l]) => cellHtml(r[k], l)).join("")}
+      ${multi ? `<td data-l="광고비 합계">${won(r.cost)}</td>` : ""}<td data-l="광고 수익률"${r.trackedCost ? "" : ` class="ads-muted ch-empty"`}>${r.trackedCost ? pct(r.trackedSales / r.trackedCost) : "-"}</td>
+      ${multi ? `<td data-l="남은 돈 합계">${r.profit == null ? `<span class="ads-muted">-</span>` : `<b class="${r.profit < 0 ? "ch-loss" : "ch-gain"}">${won(r.profit)}</b>`}</td>` : ""}</tr>`).join("")}</tbody>
   </table></div>` : `<p class="empty">아직 분석 리포트가 있는 광고주가 없습니다. 네이버는 <a href="/super/ads">네이버 광고</a>, 구글은 <a href="/super/gads">구글 광고</a>에서 등록합니다.</p>`;
   const body = `<section class="dash dash-shell ads"><div class="container">
     <div class="dash-head"><div><h1 class="dash-title">모든 매체 한눈에</h1>
@@ -187,14 +215,16 @@ export async function superChannels(ctx) {
       <section class="panel"><div class="kpi-grid">
         <div class="kpi"><span class="kpi-k">광고주</span><b class="kpi-v">${rows.length}곳</b></div>
         <div class="kpi"><span class="kpi-k">전체 광고비</span><b class="kpi-v">${won(cost)}</b></div>
-        <div class="kpi"><span class="kpi-k">전체 광고 수익률</span><b class="kpi-v">${cost ? pct(sales / cost) : "-"}</b></div>
-        <div class="kpi"><span class="kpi-k">손해 보는 광고주 · 검토 대기 제안</span><b class="kpi-v">${losing}곳 · ${pending}건</b></div>
+        <div class="kpi"><span class="kpi-k">광고 수익률${trackedN ? ` · 매출이 잡히는 ${trackedN}곳` : ""}</span><b class="kpi-v">${tCost ? pct(tSales / tCost) : "-"}</b></div>
+        <div class="kpi"><span class="kpi-k">연락할 광고주 (멈춤 · 충전)</span><b class="kpi-v">${counts[0]}곳</b></div>
       </div></section>
       ${(() => { const t = todoItems(rows); return t.length ? `<section class="panel ch-todo"><h2 class="panel-title">오늘 할 일</h2><ul>${t.map((x) => `<li>${x}</li>`).join("")}</ul></section>`
-        : rows.length ? `<p class="honest-line">지금 손댈 곳이 없습니다: 나빠진 변경 · 승인 대기 제안 · 손해 보는 광고주가 없습니다.</p>` : ""; })()}
-      <section class="panel">${table}</section>
+        : rows.length ? `<p class="honest-line">지금 손댈 곳이 없습니다: 멈춘 광고 · 나빠진 변경 · 승인 대기 제안 · 손해 보는 광고주가 없습니다.</p>` : ""; })()}
+      <section class="panel">${table}
+        ${quiet.length ? `<p class="ads-small ads-muted">최근 광고비가 없는 광고주 ${quiet.length}곳: ${quiet.map((r) => `<a href="${esc(firstLink(r))}">${esc(r.name)}</a>`).join(", ")}</p>` : ""}
+        ${rows.length && missing.length ? `<p class="ads-small ads-muted">${missing.join(" · ")} 칸은 첫 분석 결과가 들어오면 생깁니다.</p>` : ""}</section>
       <p class="honest-line">기간은 매체마다 가장 최근 분석(보통 지난 28일) 기준이라 날짜가 조금씩 다를 수 있습니다.
-        '남은 돈'은 원가 · 광고비를 뺀 값이고, 한 매체라도 이익을 계산하지 못했으면 합계를 비워 둡니다. 같은 손님이 두 매체를 거쳐 사면 양쪽 매출에 함께 잡힐 수 있습니다.</p>
+        '남은 돈'은 원가 · 광고비를 뺀 값이라 마진율을 넣은 광고주만 보여 주고, 한 매체라도 계산하지 못했으면 합계를 비워 둡니다. 광고 수익률은 매출이 잡히는 광고비만으로 셉니다. 같은 손님이 두 매체를 거쳐 사면 양쪽 매출에 함께 잡힐 수 있습니다.</p>
     </div></div></div></section>`;
   return html(layout({ title: "모든 매체 한눈에", console: "super", user, body, csrf,
     head: `<link rel="stylesheet" href="${assetUrl("/css/ads.css")}" />` }), 200, NOSTORE);

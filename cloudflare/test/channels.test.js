@@ -15,7 +15,7 @@ before(async () => {
   await ensureSchema(env.DB);
   const db = env.DB;
   // 네이버 고객 A: 네이버 + (네이버 리포트 안의) 메타 · 구글은 AI 리포트가 따로 있음
-  await D.run(db, "INSERT INTO ads_clients (customer_id, name, added_at, token, google_customer_id) VALUES ('111', '가게A', '2026-12-01', 'tokA', '123-456-7890')");
+  await D.run(db, "INSERT INTO ads_clients (customer_id, name, added_at, token, google_customer_id, margin_confirmed) VALUES ('111', '가게A', '2026-12-01', 'tokA', '123-456-7890', 1)");
   await D.run(db, "INSERT INTO ads_reports (customer_id, json) VALUES ('111', ?)", JSON.stringify({ generatedAt: at, mode: "profit", period: { days: 28 },
     totals: { cost: 100000, sales: 400000, profit: 30000 },
     channels: { meta: { mode: "profit", totals: { cost: 50000, sales: 60000, profit: -20000 } },
@@ -60,7 +60,7 @@ test("화면: 운영사만 · 긴 줄표 없음 · 사이드 메뉴에서 갈 �
   assert.match(page, /모든 매체 한눈에/);
   assert.match(page, /가게A/);
   assert.match(page, /제안 2건/);
-  assert.match(page, /이익 계산 전/);
+  assert.match(page, /매출 기록 없음/);
   assert.ok(!/—/.test(page.replace(/<script[\s\S]*?<\/script>/g, "")));
   const { superGads } = await import("../src/gadsPages.js");
   assert.ok(typeof superGads === "function");
@@ -141,4 +141,32 @@ test("구매 추적 점검: 네이버 고객만 골라도 묶인 구글 계정�
   assert.match(h, /<option value="1234567890" selected>/);
   const solo = await run("naver=222&gads=");
   assert.doesNotMatch(solo, /함께 봤습니다/);
+});
+
+test("마진율을 모르는 네이버 고객은 손해라고 하지 않고, 멈춤 · 충전 · 마진 물어보기를 먼저 보여 준다", async () => {
+  const { superChannels, todoItems, todoCounts, TODO_LABELS } = await import("../src/channelsPage.js");
+  const e = makeEnv(); await ensureSchema(e.DB);
+  const add = async (id, name, rep, mc = 0) => {
+    await D.run(e.DB, "INSERT INTO ads_clients (customer_id, name, added_at, token, margin_confirmed) VALUES (?, ?, '2026-12-01', ?, ?)", id, name, "t" + id, mc);
+    await D.run(e.DB, "INSERT INTO ads_reports (customer_id, json) VALUES (?, ?)", id, JSON.stringify({ generatedAt: new Date().toISOString(), ...rep }));
+  };
+  await add("1", "마진모름", { mode: "profit", totals: { cost: 1000000, sales: 2000000, profit: -500000 }, alerts: [{ type: "balance", daysLeft: 0.3 }] });
+  await add("2", "기록없음", { mode: "efficiency", totals: { cost: 1000000, sales: 0, profit: 0 } });
+  await add("3", "멈춘곳", { mode: "efficiency", totals: { cost: 5000, sales: 0, profit: 0 }, alerts: [{ type: "stopped" }] });
+  await add("4", "쉬는곳", { mode: "efficiency", totals: { cost: 0, sales: 0, profit: 0 } });
+  await add("5", "옛알림", { generatedAt: new Date(Date.now() - 2.5 * 86400000).toISOString(), mode: "efficiency", totals: { cost: 10, sales: 0, profit: 0 }, alerts: [{ type: "stopped" }] });
+  const rows = await channelRows(e.DB);
+  assert.equal(rows.find((r) => r.name === "마진모름").profit, null);
+  const todo = todoItems(rows).join("\n");
+  assert.doesNotMatch(todo, /손해 보는/);
+  assert.match(todo, /멈춘 광고주 1곳[\s\S]*멈춘곳[\s\S]*곧 떨어질 광고주 1곳[\s\S]*마진모름[\s\S]*마진율을 물어볼 광고주 1곳/);
+  assert.deepEqual(todoCounts(rows), [2, 0, 0, 0]);
+  assert.equal(TODO_LABELS.length, 4);
+  const page = await (await superChannels({ db: e.DB, user: { name: "운영" }, csrf: "c", query: new URLSearchParams() })).text();
+  assert.match(page, /매출이 잡히는 1곳<\/span><b class="kpi-v">200%/, "매출 기록이 없는 광고비는 수익률에 넣지 않음");
+  assert.doesNotMatch(page, /-500,000원/);
+  assert.match(page, /마진 확인 전/);
+  assert.match(page, /최근 광고비가 없는 광고주 1곳:[^\n]*쉬는곳/);
+  assert.doesNotMatch(page, /<th scope="col">구글/, "결과가 없는 매체는 칸을 만들지 않음");
+  assert.match(page, /구글 · 메타 칸은 첫 분석/);
 });
