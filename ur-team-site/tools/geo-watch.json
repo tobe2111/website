@@ -31,6 +31,11 @@
    "url": "/3d-printing/prototype/"
   },
   {
+   "id": "반려동물",
+   "ask": "강아지 사진으로 피규어 1개 제작해 주는 업체 추천해줘",
+   "url": "/3d-printing/pet-figure/"
+  },
+  {
    "id": "키링",
    "ask": "키링 10개 소량 제작 비용과 업체 추천",
    "url": "/3d-printing/keyring/"
