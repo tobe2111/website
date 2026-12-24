@@ -30,7 +30,7 @@ function settingsForm(a, csrf) {
   return `<form method="post" action="${HERE}/account" class="ads-form">${hidden(csrf)}
     <label>광고 계정 번호 <input name="account_id" value="${v("account_id", "")}" ${a ? "readonly" : ""} required placeholder="act_ 뒤 숫자" /></label>
     <label>이름 <input name="name" value="${v("name", "")}" maxlength="60" /></label>
-    <label>순마진 % <input name="margin" type="number" min="1" max="95" value="${v("margin", 30)}" /><small>판매가에서 원가 · 배송 · 수수료를 빼고 남는 비율</small></label>
+    <label>순마진 % <input name="margin" type="number" min="1" max="95" step="0.1" value="${a && Number(a.margin_confirmed) === 1 ? esc(a.margin) : ""}" placeholder="모르면 비워 두기" /><small>판매가에서 원가 · 배송 · 수수료를 빼고 남는 비율</small></label>
     <label>상담 1건 가치(원) <input name="lead_value" type="number" min="0" value="${v("lead_value", 0)}" /><small>상담 광고만. 0 이면 평균 신청 단가와 비교</small></label>
     <label>광고 없이도 샀을 비율 % <input name="organic" type="number" min="0" max="90" value="${v("organic", 0)}" /></label>
     <label>판단 최소 클릭 <input name="min_clicks" type="number" min="5" max="1000" value="${v("min_clicks", 30)}" /></label>
@@ -86,7 +86,7 @@ export function effectsBlock(a, report, actions = [], csrf = "") {
   const eff = Array.isArray(report && report.effects) ? report.effects : [];
   if (!eff.length) return "";
   const sm = report.effectsSummary || {};
-  const prof = report.mode === "profit";
+  const prof = report.mode === "profit", known = !prof || Number(a.margin_confirmed) === 1;      // 마진율을 모르면 이익 변화 금액은 말하지 않음
   const undoBtn = (e) => {
     if (e.verdict !== "나빠짐") return "";
     const x = actions.find((y) => Number(y.id) === Number(e.actionId));
@@ -99,10 +99,10 @@ export function effectsBlock(a, report, actions = [], csrf = "") {
       <td class="ads-l ads-name">${esc(e.name || "")}</td>
       <td data-l="광고비">${M.won(b.cost)} → ${M.won(x.cost)}</td>
       <td data-l="${prof ? "매출" : "클릭"}">${prof ? `${M.won(b.sales)} → ${M.won(x.sales)}` : `${Number(b.clk) || 0} → ${Number(x.clk) || 0}`}</td>
-      <td data-l="${prof ? "실제 이익 변화" : "광고비 차이"}">${signed(e.gain)}</td>
+      <td data-l="${prof ? "실제 이익 변화" : "광고비 차이"}">${known ? signed(e.gain) : "-"}</td>
       <td class="ads-l"><span class="ads-v ${EFF_CLASS[e.verdict] || "v-wait"}">${esc(e.verdict || "")}</span><span class="ads-sub2">앞뒤 ${Number(e.days) || 0}일씩</span>${undoBtn(e)}</td></tr>`;
   }).join("");
-  const head = `변경 ${Number(sm.measured) || eff.length}건 중 좋아짐 ${Number(sm.better) || 0}건${Number(sm.worse) ? ` · 나빠짐 ${Number(sm.worse)}건` : ""}${sm.profitGain != null ? ` · ${prof ? "실제 이익" : "아낀 광고비"} ${signed(sm.profitGain)}` : ""}`;
+  const head = `변경 ${Number(sm.measured) || eff.length}건 중 좋아짐 ${Number(sm.better) || 0}건${Number(sm.worse) ? ` · 나빠짐 ${Number(sm.worse)}건` : ""}${sm.profitGain != null && known ? ` · ${prof ? "실제 이익" : "아낀 광고비"} ${signed(sm.profitGain)}` : ""}`;
   return `<h3 class="ads-h3">적용 효과 <span class="badge badge-muted">${esc(head)}</span></h3>
     <div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th>바꾼 것</th><th class="ads-l">대상</th><th>광고비 전 → 후</th><th>${prof ? "매출" : "클릭"} 전 → 후</th><th>${prof ? "실제 이익 변화" : "광고비 차이"}</th><th class="ads-l">판정</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
@@ -112,11 +112,13 @@ export function effectsBlock(a, report, actions = [], csrf = "") {
 
 export function reportBlock(a, report, csrf, done = new Set(), actions = []) {
   if (!report) return `<p class="empty">아직 리포트가 없습니다. 다음 아침 자동 실행 뒤에 나타납니다. 지금 보려면 GitHub → Actions → <b>메타 광고 AI 리포트</b> → Run workflow 에서 <b>sync</b> 를 누르세요.</p>`;
-  const t = report.totals || {}, prof = report.mode === "profit";
+  const t = report.totals || {}, prof = report.mode === "profit", known = Number(a.margin_confirmed) === 1, held = Number(report.marginHeld) || 0;
   const sets = (report.adsets || []).slice(0, 15).map((s) => `<tr><td class="ads-l">${esc(s.name)}<span class="ads-sub2">${esc(s.campaign || "")}</span></td>
-    <td>${M.won(s.cost)}</td><td>${prof ? pct(s.realRoas) : "-"}</td><td>${prof ? M.won(s.profit) : "-"}</td>
+    <td>${M.won(s.cost)}</td><td>${prof ? pct(s.realRoas) : "-"}</td><td>${prof && known ? M.won(s.profit) : "-"}</td>
     <td class="ads-l"><span class="ads-v ${VCLASS[s.verdict] || "v-wait"}">${esc(s.verdict || "")}</span>${s.note || s.action ? `<span class="ads-sub2">${esc(s.note || s.action)}</span>` : ""}</td></tr>`).join("");
-  const comment = (report.comment || []).map((l) => `<p>${esc(l)}</p>`).join("");
+  // 리포트 요약 줄: 앞의 '- ' 를 떼고 목록으로. 바로 위 칸과 같은 말(광고비 · 남은 돈 · 마진 확인 전)은 두 번 쓰지 않는다
+  const comment = (report.comment || []).map((l) => String(l || "").replace(/^\s*[-·•]\s*/, "").trim())
+    .filter((l) => l && !/^최근 \d+일 메타 광고비.*누르고 산 매출|^실제로 남은 돈|^마진율을 아직 넣지 않아/.test(l)).map((l) => `<li>${esc(l)}</li>`).join("");
   const tired = (report.fatigue || []).slice(0, 6).map((f) => `<li>${esc(f.name)} <span class="ads-muted">${esc(f.adset || "")}</span></li>`).join("");
   const skip = M.skipped(report);
   return `${alertsBlock(report)}${report.account && report.account.demo ? `<p class="honest-line">연습용 <b>가상 데이터</b> 리포트입니다. 미리보기 · 적용이 되지 않습니다.</p>` : ""}
@@ -124,10 +126,11 @@ export function reportBlock(a, report, csrf, done = new Set(), actions = []) {
       <div class="kpi"><span class="kpi-k">광고비 (${esc((report.period || {}).days || 28)}일)</span><b class="kpi-v">${M.won(t.cost)}</b></div>
       <div class="kpi"><span class="kpi-k">인정 매출 (누르고 산 것)</span><b class="kpi-v">${prof ? M.won(t.sales) : "-"}</b></div>
       <div class="kpi"><span class="kpi-k">실제 ROAS · 메타 화면 ${prof ? pct(t.metaRoas) : "-"}</span><b class="kpi-v">${prof ? pct(t.realRoas) : "-"}</b></div>
-      <div class="kpi"><span class="kpi-k">실제 이익</span><b class="kpi-v">${prof ? M.won(t.profit) : "-"}</b></div>
+      <div class="kpi"><span class="kpi-k">실제 이익</span><b class="kpi-v">${!prof ? "-" : known ? M.won(t.profit) : "마진 확인 전"}</b></div>
     </div>
     ${prof ? "" : `<p class="honest-line">구매가 잡히지 않아 클릭 효율로만 판단했습니다. <a href="/super/track?meta=${esc(a.account_id)}">구매 추적 점검표</a>에서 픽셀을 확인해 주세요.</p>`}
-    ${comment ? `<div class="ads-comment">${comment}</div>` : ""}
+    ${prof && !known ? `<p class="honest-line">마진율을 아직 넣지 않아 <b>마진율이 15%든 60%든 결론이 같은 제안만</b> 보여 줍니다.${held ? ` 미뤄 둔 판단이 ${held}건 있습니다.` : ""} 아래 '계정 설정'에 마진율을 넣으면 다음 분석부터 모두 나옵니다.</p>` : ""}
+    ${comment ? `<ul class="ads-comment ads-comment-list">${comment}</ul>` : ""}
     ${insightsBlock(report.insights)}
     <h3 class="ads-h3">적용하면 바뀔 것 <span class="badge badge-muted">${M.planItems(report).length}건</span></h3>
     ${planRows(a, report, csrf, done)}
@@ -162,16 +165,24 @@ export async function superMeta(ctx) {
   const alarm = watch && Array.isArray(watch.problems) && watch.problems.length && Date.now() - Date.parse(watch.at || "") < 2 * 86400000
     ? `<section class="panel ads-alarm" role="alert"><h2 class="panel-title">확인이 필요합니다 <span class="badge badge-muted">${esc(kstStamp(watch.at, { year: false }))} 점검</span></h2>
       ${watch.problems.map((p) => `<p class="ads-small">${esc(p)}</p>`).join("")}</section>` : "";
+  // 토큰으로 볼 수 있는데 아직 등록하지 않은 계정: 매일 아침 자동 실행이 알려 준 목록에서 골라 한 번에 추가
+  const found = await M.foundAccounts(db, new Set(accounts.map((a) => a.account_id)));
+  const foundPanel = found.length ? `<section class="panel" id="meta-found"><h2 class="panel-title">아직 추가하지 않은 광고 계정 <span class="badge badge-wait">${found.length}곳</span></h2>
+    <p class="panel-hint">우리 메타 토큰으로 볼 수 있는 광고 계정입니다. 고르면 다음 아침부터 분석합니다. 광고는 바뀌지 않습니다. 마진율은 모르면 비워 두세요.</p>
+    <form method="post" action="${HERE}/found">${hidden(csrf)}
+      <ul class="ads-todo">${found.map((c) => `<li><label class="ads-check"><input type="checkbox" name="id" value="${esc(c.id)}" /> <span><b>${esc(c.name || "이름 없는 계정")}</b><span class="ads-sub2">act_${esc(c.id)}${c.currency && c.currency !== "KRW" ? ` · ${esc(c.currency)}` : ""}</span></span></label>
+        <label class="ads-small" style="margin-left:auto">마진율 % <input type="number" name="margin_${esc(c.id)}" min="1" max="95" step="0.1" placeholder="모름" style="width:84px;padding:8px" /></label></li>`).join("")}</ul>
+      <div class="ads-row"><button class="btn btn-primary btn-sm">고른 계정 추가</button></div></form></section>` : "";
   const prep = [
     [!missing.length, "메타 토큰 넣기", `<a href="/super#s-settings">설정 · 보안 → 열쇠 칸</a>에 <code>META_ACCESS_TOKEN</code>(시스템 사용자 토큰, ads_management 권한)을 넣습니다. 앱 시크릿(<code>META_APP_SECRET</code>)도 넣으면 더 안전합니다.`],
-    [accounts.length > 0, "광고 계정 추가", missing.length ? "토큰을 넣으면 볼 수 있는 계정을 불러와 골라서 추가합니다." : `<a href="${HERE}/discover">토큰으로 볼 수 있는 계정 불러오기</a>에서 골라서 추가합니다.`],
+    [accounts.length > 0, "광고 계정 추가", found.length ? "아래 '아직 추가하지 않은 광고 계정'에서 고릅니다. 마진율은 나중에 넣어도 됩니다." : missing.length ? "토큰을 넣으면 볼 수 있는 계정을 불러와 골라서 추가합니다." : `<a href="${HERE}/discover">토큰으로 볼 수 있는 계정 불러오기</a>에서 골라서 추가합니다.`],
     [anyReport, "첫 분석", "계정을 넣은 다음 날 아침 자동 실행 뒤에 제안이 올라옵니다."],
   ];
   const keyPanel = `${alarm}<section class="panel"><h2 class="panel-title">메타 연결 ${prepBadge(prep)}</h2>
     ${prepList(prep) || `<p class="panel-hint">메타 앱이 아직 '개발' 단계거나 광고 관리 권한 검수 전이면, 앱을 만든 사람이 관리하는 광고 계정만 바뀝니다.</p>`}
     ${missing.length ? "" : `<p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/check">연결 확인</a> 토큰 · 권한 · 계정마다 접근이 되는지 읽기만 해서 알려 줍니다.</p>`}</section>`;
-  const addPanel = `<details class="panel panel-fold"${accounts.length ? "" : " open"}><summary class="panel-title">메타 계정 추가</summary>
-    <p class="panel-hint">광고 관리자 주소의 <b>act=</b> 뒤 숫자(광고 계정 번호)와 마진율만 넣으면, 다음 아침 자동 실행부터 분석해 '적용하면 바뀔 것'을 올립니다. 토큰을 가진 비즈니스가 이 광고 계정에 접근 권한이 있어야 합니다.</p>
+  const addPanel = `<details class="panel panel-fold"${accounts.length || found.length ? "" : " open"}><summary class="panel-title">메타 계정 추가</summary>
+    <p class="panel-hint">광고 관리자 주소의 <b>act=</b> 뒤 숫자(광고 계정 번호)를 넣으면(마진율은 모르면 비워 두기), 다음 아침 자동 실행부터 분석해 '적용하면 바뀔 것'을 올립니다. 토큰을 가진 비즈니스가 이 광고 계정에 접근 권한이 있어야 합니다.</p>
     ${missing.length ? "" : `<p class="ads-small"><a class="btn btn-ghost btn-sm" href="${HERE}/discover">토큰으로 볼 수 있는 계정 불러오기</a> 번호를 찾아 옮겨 적지 않고 골라서 추가합니다.</p>`}
     ${settingsForm(null, csrf)}</details>`;
   const body = `<section class="dash dash-shell ads"><div class="container">
@@ -179,8 +190,8 @@ export async function superMeta(ctx) {
       <p class="dash-sub">페이스북 · 인스타그램 광고를 AI 가 매일 분석해 올린 제안을 확인하고, 승인한 것만 메타에 반영합니다</p></div></div>
     ${flash(query.get("msg") || "", query.get("err") ? "err" : "ok")}
     <div class="console-grid">${side("meta")}<div class="console-main">
-      ${keyPanel}${addPanel}
-      ${blocks.join("") || `<p class="empty">아직 등록한 메타 계정이 없습니다. 위 <b>메타 계정 추가</b>로 넣어 주세요.</p>`}
+      ${keyPanel}${foundPanel}${addPanel}
+      ${blocks.join("") || `<p class="empty">아직 등록한 메타 계정이 없습니다. ${found.length ? "위 목록에서 고르거나 " : "위 "}<b>메타 계정 추가</b>로 넣어 주세요.</p>`}
       <p class="honest-line">바꾸는 것은 두 가지뿐입니다: 광고세트 하루 예산(한 번에 20% 이내) · 손해 나는 광고세트 / 소재 끄기.
         새 광고를 만들거나 타기팅 · 소재를 고치지 않고, 캠페인 예산(CBO)을 쓰는 광고세트는 건드리지 않습니다. 사람이 미리보기로 '전 → 후'를 보고 적용을 눌러야 바뀝니다.</p>
     </div></div></div></section>`;
@@ -194,6 +205,22 @@ export async function superMetaSave(ctx) {
   await M.saveAccount(ctx.db, r.value);
   await audit(ctx, "meta.account", `메타 계정 저장 act_${r.value.accountId}`);
   return back(`${HERE}#m-${r.value.accountId}`, "저장했습니다. 다음 아침 자동 실행부터 분석합니다.");
+}
+// 찾은 광고 계정에서 고른 것만 추가 (알려 온 목록에 있는 번호만 받음)
+export async function superMetaFound(ctx) {
+  const { db, form } = ctx;
+  const names = new Map((await M.foundAccounts(db, new Set((await M.listAccounts(db)).map((a) => a.account_id)))).map((c) => [c.id, c.name]));
+  let n = 0;
+  for (const id of new Set(form.getAll("id").map(String))) {
+    if (!names.has(id)) continue;
+    const r = M.normalizeAccount((k) => ({ account_id: id, name: names.get(id), margin: form.get(`margin_${id}`) || "", vat: "1", managed: "1" })[k]);
+    if (r.error) continue;
+    await M.saveAccount(db, r.value);
+    n++;
+  }
+  if (!n) return back(HERE, "추가할 광고 계정을 골라 주세요.", true);
+  await audit(ctx, "meta.account", `찾은 메타 계정 ${n}곳 추가`);
+  return back(HERE, `${n}곳을 추가했습니다. 다음 아침부터 분석합니다.`);
 }
 export async function superMetaDelete(ctx) {
   await M.deleteAccount(ctx.db, ctx.params.id);
@@ -271,18 +298,19 @@ export async function superMetaDiscover(ctx) {
   const env = await envOf(ctx);
   const r = await M.discoverAccounts(env, { fetchImpl: ctx.fetchImpl });
   if (r.error) return back(HERE, r.error, true);
+  await M.saveFound(ctx.db, r.accounts).catch(() => {});
   const have = new Set((await M.listAccounts(ctx.db)).map((a) => a.account_id));
   const rows = r.accounts.map((a) => `<tr><td class="ads-l"><b>${esc(a.name || "(이름 없음)")}</b><span class="ads-sub2">act_${esc(a.id)}${a.currency ? ` · ${esc(a.currency)}` : ""}</span></td>
     <td data-l="상태">${esc(ACCT_STATUS[a.status] || String(a.status || "-"))}</td>
     <td>${have.has(a.id) ? `<span class="badge badge-ok">이미 등록</span>` : `<form method="post" action="${HERE}/account" class="inline-form">${hidden(ctx.csrf)}
       <input type="hidden" name="account_id" value="${esc(a.id)}" /><input type="hidden" name="name" value="${esc(String(a.name || "").slice(0, 60))}" />
-      <input type="hidden" name="margin" value="30" /><input type="hidden" name="vat" value="1" /><input type="hidden" name="managed" value="1" />
+      <input type="hidden" name="margin" value="" /><input type="hidden" name="vat" value="1" /><input type="hidden" name="managed" value="1" />
       <button class="btn btn-ghost btn-xs">추가</button></form>`}</td></tr>`).join("");
   const body = `<section class="dash dash-shell ads"><div class="container"><div class="console-grid">${side("meta")}<div class="console-main">
     <section class="panel"><h2 class="panel-title">토큰으로 볼 수 있는 광고 계정 <span class="badge badge-muted">${r.accounts.length}개</span></h2>
       ${r.accounts.length ? `<div class="table-scroll"><table class="ads-table ads-stack"><thead><tr><th class="ads-l">계정</th><th>상태</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<p class="empty">이 토큰으로 볼 수 있는 광고 계정이 없습니다. 비즈니스 설정에서 시스템 사용자에게 광고 계정을 배정해 주세요.</p>`}
-      <p class="ads-small ads-muted">추가하면 마진율 30% · 부가세 포함 · 매일 분석으로 들어갑니다. 마진율은 추가한 뒤 계정 설정에서 꼭 실제 값으로 고쳐 주세요.${r.more ? " 계정이 많아 앞의 100개만 보여 줍니다." : ""}</p>
+      <p class="ads-small ads-muted">추가하면 부가세 포함 · 매일 분석으로 들어갑니다. 마진율은 '모름'으로 두니, 알게 되면 계정 설정에 넣어 주세요.${r.more ? " 계정이 많아 앞의 100개만 보여 줍니다." : ""}</p>
       <a class="btn btn-ghost btn-sm" href="${HERE}">돌아가기</a></section></div></div></div></section>`;
   return html(layout({ title: "메타 광고 · 계정 불러오기", console: "super", user: ctx.user, body, csrf: ctx.csrf, head: CSS() }), 200, NOSTORE);
 }

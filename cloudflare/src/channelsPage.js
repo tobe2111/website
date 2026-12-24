@@ -38,7 +38,7 @@ export async function channelRows(db, now = Date.now()) {
   const metaCell = async (a) => {
     const rep = await M.getReport(db, a.account_id);
     const c = cellOf(rep && !(rep.account && rep.account.demo) ? rep : null, `/super/meta#m-${a.account_id}`);
-    if (c) { c.pending = M.planItems(rep).length; c.ai = true; }
+    if (c) { c.pending = M.planItems(rep).length; c.ai = true; if (Number(a.margin_confirmed) !== 1) c.profit = null; }      // 마진율을 모르면 이익을 말하지 않음
     return c;
   };
   const gById = new Map(gAccounts.map((a) => [G.digits(a.customer_id), a]));

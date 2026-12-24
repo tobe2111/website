@@ -217,6 +217,7 @@ export const GLOBAL = [
   ["GET", "/super/gads", gadsPages.superGads, "SUPERADMIN"],
   ["GET", "/super/track", gadsPages.superTrack, "SUPERADMIN"],
   ["GET", "/super/meta", metaPages.superMeta, "SUPERADMIN"],
+  ["POST", "/super/meta/found", metaPages.superMetaFound, "SUPERADMIN"],
   ["POST", "/super/meta/account", metaPages.superMetaSave, "SUPERADMIN"],
   ["POST", "/super/meta/account/:id/delete", metaPages.superMetaDelete, "SUPERADMIN"],
   ["POST", "/super/meta/:id/apply", metaPages.superMetaApply, "SUPERADMIN"],
